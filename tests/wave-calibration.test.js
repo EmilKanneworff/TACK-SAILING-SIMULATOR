@@ -39,17 +39,16 @@ test('default sea is moderate, moving continuously, and larger seas remain selec
   await page.waitForFunction(() => window.SAILING_GAME);
   const result = await page.evaluate(() => {
     const P = SailPhysics, env = { ...SAILING_GAME.env, speed: 5 };
-    const height = waves => P.waveHeightUnit(P.waveProfileFor(env).short*P.windWaveTarget(env)) * P.seaTarget({ ...env, waves });
+    const height = waveHeight => P.LONG_HEIGHT_UNIT * P.seaTarget({ ...env, waveHeight });
     const samples = [];
     for (let i = 0; i < 1200; i++) {
       const t = i / 60, a = P.waveAt(23, -5000, t, env), b = P.waveAt(23, -5000, t + .001, env);
       samples.push({ h: a.height, slope: Math.hypot(a.dx, a.dy), derivativeError: Math.abs((b.height - a.height) / .001 - a.velocity) });
     }
-    return { calm: height(0), small: height(.35), large: height(.85), range: Math.max(...samples.map(s => s.h)) - Math.min(...samples.map(s => s.h)), maxSlope: Math.max(...samples.map(s => s.slope)), derivativeError: Math.max(...samples.map(s => s.derivativeError)) };
+    return { calm: height(0), small: height(env.waveHeight), large: height(.85), range: Math.max(...samples.map(s => s.h)) - Math.min(...samples.map(s => s.h)), maxSlope: Math.max(...samples.map(s => s.slope)), derivativeError: Math.max(...samples.map(s => s.derivativeError)) };
   });
   expect(result.calm).toBe(0);
-  expect(result.small).toBeGreaterThan(.18);
-  expect(result.small).toBeLessThan(.27);
+  expect(result.small).toBeCloseTo(.35,6);
   expect(result.large).toBeGreaterThan(result.small * 2);
   expect(result.range).toBeGreaterThan(.1);
   expect(result.maxSlope).toBeLessThan(.15);
@@ -106,7 +105,7 @@ test('wave fronts stay coherent across the chosen direction and pass spaced prob
   await page.waitForFunction(()=>window.SAILING_GAME);
   const readings=await page.evaluate(()=>{
     const P=SailPhysics;
-    const env={...SAILING_GAME.env,waves:.85,speed:12,direction:270,shelter:false};
+    const env={...SAILING_GAME.env,waveHeight:.85,wavePeriod:P.BASE_WAVE_PERIOD,speed:12,direction:270,shelter:false};
     return [[270,env],[35,{...env,swellDirection:35}]].map(([from,conditions])=>{
       const bearing=from*P.DEG,forwardX=-Math.sin(bearing),forwardY=-Math.cos(bearing);
       const sample=(along,across,t,profile=conditions)=>P.waveAt(

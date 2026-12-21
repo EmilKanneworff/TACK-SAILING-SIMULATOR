@@ -56,6 +56,15 @@ const DEFAULT_ENV=Object.freeze({speed:5,direction:0,gusts:.20,waves:.35,autoBal
   const LONG_HEIGHT_UNIT=4*Math.sqrt(WAVE_COMPONENTS.reduce((sum,w)=>sum+(w.windSea?0:(w.amplitude*w.swellGain)**2),0)/2);
   const SHORT_HEIGHT_UNIT=4*Math.sqrt(WAVE_COMPONENTS.reduce((sum,w)=>sum+(w.windSea?w.amplitude**2:0),0)/2);
   const CHOP_SCALE=CHOP_HEIGHT/SHORT_HEIGHT_UNIT;
+  // As short seas build, transfer variance from the strongest train
+  // to the crossing trains. Sum of squared amplitudes stays constant.
+  const primaryPower=WAVE_COMPONENTS[FIRST_CHOP].amplitude**2;
+  const tailPower=(SHORT_HEIGHT_UNIT**2)/8-primaryPower;
+  function windSeaShape(p){
+    const rough=p.managed?smooth(.30,.50,p.short/CHOP_SCALE):0;
+    const main=1-.16*rough;
+    return {main,tail:Math.sqrt(1+(1-main*main)*primaryPower/tailPower),bend:CREST_BEND+.19*rough};
+  }
   function windWaveTarget(env){
     const wind=Number.isFinite(env?.speed)?env.speed:DEFAULT_ENV.speed;
     const strength=wind<5?Math.sqrt(Math.max(0,wind)/5):1+clamp((wind-5)/15,0,1)*.51;
@@ -81,14 +90,18 @@ const DEFAULT_ENV=Object.freeze({speed:5,direction:0,gusts:.20,waves:.35,autoBal
     // Keep the default sea as the reference. Shorter periods bring the
     // crests closer together through dispersion at the same swell height.
     const roughness=managed?chop-DEFAULT_CHOP:0;
-    const periodScale=1-roughness*(roughness<0?.53:.42);
+    // Only infer a period from chop when no swell period was specified.
+    const periodScale=Number.isFinite(env.wavePeriod)?1:1-roughness*(roughness<0?.53:.42);
     const swellBend=SWELL_BEND+roughness*(roughness<0?.70:.14);
     const shortPeriod=CHOP_PERIOD*(1-.13*roughness);
     const short=managed?CHOP_SCALE*chop:clamp(env.shortSea??sea?.short??1,0,2);
+    // Let secondary fronts cross at wider angles in rough seas. The main
+    // bearing, component energies and swell in calm conditions stay fixed.
+    const spread=(sea?.spread??1)*(1+2.6*smooth(.45,1,chop));
     const seeded=root.SailingWind.seedPhase(env.windSeed)-root.SailingWind.seedPhase(root.SailingWind.CONFIG.seed);
     return {angle:wrap((BASE_WAVE_DIRECTION-incoming)*DEG),windAngle:wrap((BASE_WAVE_DIRECTION-wind)*DEG),
       coupled:!managed&&(env.speed??DEFAULT_ENV.speed)>.05&&!separateSwell,
-      period:period/BASE_WAVE_PERIOD*periodScale,short,shortPeriod,swellBend,spread:sea?.spread??1,seed:managed?seeded:0,managed};
+      period:period/BASE_WAVE_PERIOD*periodScale,short,shortPeriod,swellBend,spread,seed:managed?seeded:0,managed};
   }
   function advanceWaveProfile(s,env){
     const desired=waveProfileFor(env),p=s.waveProfile;
@@ -141,6 +154,7 @@ const DEFAULT_ENV=Object.freeze({speed:5,direction:0,gusts:.20,waves:.35,autoBal
     const {angle,windAngle=angle,period,short,shortPeriod=CHOP_PERIOD,swellBend=SWELL_BEND,spread=1,seed=0,managed=false}=profile;
     if(old&&old.angle===angle&&old.windAngle===windAngle&&old.period===period&&old.short===short
       &&old.shortPeriod===shortPeriod&&old.swellBend===swellBend&&old.spread===spread&&old.seed===seed&&old.managed===managed)return old;
+    const chop=windSeaShape(profile);
     const terms=WAVE_COMPONENTS.map((w,i)=>{
       const stretch=w.windSea?(managed?shortPeriod:1):period*(managed?w.managedPeriod:1);
       const k=w.k/(stretch*stretch),omega=w.omega/stretch;
@@ -148,8 +162,8 @@ const DEFAULT_ENV=Object.freeze({speed:5,direction:0,gusts:.20,waves:.35,autoBal
       const rotation=(w.windSea?windAngle:angle)+w.spreadAngle*(width-1);
       const c=Math.cos(rotation),s=Math.sin(rotation);
       const forwardX=(w.kx*c-w.ky*s)/w.k,forwardY=(w.kx*s+w.ky*c)/w.k;
-      return {k,omega,forwardX,forwardY,directionLength:Math.hypot(forwardX,forwardY),amplitude:w.amplitude*(w.windSea?short:managed?w.swellGain:1),
-        bend:(managed&&!w.windSea?swellBend:CREST_BEND)*k,phase:w.phase+seed*(i+1),windSea:w.windSea};
+      return {k,omega,forwardX,forwardY,directionLength:Math.hypot(forwardX,forwardY),amplitude:w.amplitude*(w.windSea?short*(i===FIRST_CHOP?chop.main:chop.tail):managed?w.swellGain:1),
+        bend:(w.windSea?chop.bend:managed?swellBend:CREST_BEND)*k,phase:w.phase+seed*(i+1),windSea:w.windSea};
     });
     const prepared={angle,windAngle,period,short,shortPeriod,swellBend,spread,seed,managed,terms,exposure:null,path:null};
     waveBands.set(profile,prepared);
@@ -187,7 +201,10 @@ const DEFAULT_ENV=Object.freeze({speed:5,direction:0,gusts:.20,waves:.35,autoBal
     const profile=inputEnv?.waveProfile,from=profile?.from||waveProfileFor(inputEnv),to=profile?.to||from;
     const blend=waveBlendAt(time,profile);
     const flat=!scale&&!scaleRate&&!((from.managed&&from.short)||(to.managed&&to.short));
-    return {scale,scaleRate,component,profile,from,to,blend,flat,
+    // Reuse the prepared spectrum for all samples taken at this instant.
+    const fromBand=flat||blend===1?null:waveBand(from);
+    const toBand=flat||blend===0?null:waveBand(to);
+    return {scale,scaleRate,component,profile,from,to,blend,flat,fromBand,toBand,
       wind:flat?null:windWaveAt(time,profile,inputEnv)};
   }
   // One sampler belongs to one sea state and one integration instant.
@@ -214,8 +231,7 @@ const DEFAULT_ENV=Object.freeze({speed:5,direction:0,gusts:.20,waves:.35,autoBal
     const attenuate=(local,gain,xSlope,ySlope)=>({
       v:local.v*gain,dx:local.dx*gain+local.v*xSlope,dy:local.dy*gain+local.v*ySlope
     });
-    const addBand=(p,weight)=>{
-      const band=waveBand(p);
+    const addBand=(p,band,weight)=>{
       const terms=bands?[]:null;
       if(terms)bands.push({terms,managed:p.managed});
       const field=covered?band.exposure||waveExposureField(p,band):null;
@@ -226,7 +242,7 @@ const DEFAULT_ENV=Object.freeze({speed:5,direction:0,gusts:.20,waves:.35,autoBal
         const acrossDepth=(local,limit,k)=>{
           if(site.depth*k>=5&&site.depth>=limit)return local;
           const gain=coast.waveGain(site.depth,limit,k);
-          const slope=(coast.waveGain(site.depth+.02,limit,k)-coast.waveGain(site.depth-.02,limit,k))*25;
+          const slope=heightOnly?0:(coast.waveGain(site.depth+.02,limit,k)-coast.waveGain(site.depth-.02,limit,k))*25;
           return attenuate(local,gain,slope*site.dx,slope*site.dy);
         };
         swell=acrossDepth(swell,coast.swellDepth,band.terms[0].k);
@@ -252,7 +268,7 @@ const DEFAULT_ENV=Object.freeze({speed:5,direction:0,gusts:.20,waves:.35,autoBal
       for(let i=start;i<end;i++){
         const w=band.terms[i],local=w.windSea?chop:swell,travel=w.windSea?chopPath:swellPath;
         const amplitude=w.amplitude*(w.windSea?windScale:waveScale),a=amplitude*local.v;
-        const driven=w.amplitude*local.v*(w.windSea?windScaleRate:waveRate)+amplitude*(w.windSea?chopRate:swellRate);
+        const driven=heightOnly?0:w.amplitude*local.v*(w.windSea?windScaleRate:waveRate)+amplitude*(w.windSea?chopRate:swellRate);
         if(!a&&!driven)continue;
         const {forwardX,forwardY}=w;
         const q=w.k*(x*forwardX+y*forwardY+travel.v)-w.omega*time+w.phase,sin=Math.sin(q);
@@ -290,10 +306,10 @@ const DEFAULT_ENV=Object.freeze({speed:5,direction:0,gusts:.20,waves:.35,autoBal
       }
       return {height:profileHeight,depth:profileDepth};
     };
-    if(blend===1)addBand(to,1);
-    else if(blend===0)addBand(from,1);
+    if(blend===1)addBand(to,prepared.toBand,1);
+    else if(blend===0)addBand(from,prepared.fromBand,1);
     else{
-      const a=addBand(from,1-blend),b=addBand(to,blend);
+      const a=addBand(from,prepared.fromBand,1-blend),b=addBand(to,prepared.toBand,blend);
       if(heightOnly)return height;
       const phase=(time-profile.start)/PROFILE_SECONDS,rate=6*phase*(1-phase)/PROFILE_SECONDS;
       velocity+=(b.height-a.height)*rate;waterVz+=(b.depth-a.depth)*rate;
@@ -565,16 +581,36 @@ function mastWindage(s,c,a,env,wet,exposure){
  const forward=pressure*(air.x*a.fx+air.y*a.fy),side=pressure*(air.x*a.rx+air.y*a.ry);
  return {forward,side,...forceMoment(s,point,forward,side)};
 }
-// Signed depth/chord relative to the sail normal. Pressure is N/m² of the
-// reefed planform. The cut limits the available depth once the panels are taut.
-function pressureDraft(current,pressurePa,cut,dt,response){
- const target=cut*Math.tanh((pressurePa??0)/5);
- return current+(target-current)*(-Math.expm1(-dt/response));
+// One damped mode per height, in signed depth/chord. A pressure reversal
+// first empties the pocket, then accelerates the fabric onto the other tack.
+// Integrate on the physics clock so rendering and mesh resolution do not
+// change the motion. Normal pressure already acts on the boat in aero().
+function advancePanel(rig,key,section,flow,cut,aws,frequency,dt){
+ const pressure=section?.pressurePa??flow?.pressurePa??0;
+ const speed=section?.localAirSpeed??flow?.localAirSpeed??aws;
+ const loose=smooth(.14,.93,section?.luff??flow?.luff??0);
+ const unsupported=loose*smooth(.12,1.6,speed);
+ const target=cut*Math.tanh(pressure/5)*(1-.78*loose);
+ const omega=frequency*(1+.28*smooth(0,20,Math.abs(pressure)));
+ let x=rig[key]??0,velocity=rig[key+'Rate']??0;
+ const steps=Math.max(1,Math.ceil(dt*60)),h=dt/steps;
+ for(let i=0;i<steps;i++){
+  velocity=(velocity+h*omega*omega*(target-x))/(1+h*1.35*omega);
+  x+=h*velocity;
+ }
+ rig[key]=x;
+ rig[key+'Rate']=velocity;
+ const previous=rig[key+'Loose']??0;
+ rig[key+'Loose']=previous+(unsupported-previous)*(-Math.expm1(-dt/(unsupported>previous?.075:.14)));
+}
+function sailPanelAt(lower,middle,upper,v){
+ if(middle==null)return lower+(upper-lower)*smooth(.25,.82,v);
+ return v<13/27?lower+(middle-lower)*smooth(7/45,13/27,v)
+                :middle+(upper-middle)*smooth(13/27,7/9,v);
 }
 function mainDraftAt(rig,height){
  if(rig?.mainDraft==null)return undefined;
- const head=rig.headDraft??rig.mainDraft;
- return rig.mainDraft+(head-rig.mainDraft)*smooth(.25,.82,height);
+ return sailPanelAt(rig.mainDraft,rig.midDraft,rig.headDraft??rig.mainDraft,height);
 }
 // Cloth response is stepped with the forces and shared with the rendered sail.
 function updateRig(s,c,dt,lively=false){
@@ -593,12 +629,13 @@ function updateRig(s,c,dt,lively=false){
   const cut=old.camber,sections=previous.sections;
   // Lower panels load first. Local wind shear and twist can also leave the
   // head feathered while the lower sail continues to draw.
-  old.mainDraft=pressureDraft(old.mainDraft??0,sections?.[0]?.pressurePa??previous.pressurePa,cut,dt,.17);
-  old.headDraft=pressureDraft(old.headDraft??0,sections?.at(-1)?.pressurePa??previous.pressurePa,cut,dt,.29);
+  advancePanel(old,'mainDraft',sections?.[0],previous,cut,speed,19,dt);
+  advancePanel(old,'midDraft',sections?.[1],previous,cut,speed,16,dt);
+  advancePanel(old,'headDraft',sections?.at(-1),previous,cut,speed,13,dt);
  }
  if(c.jibArea){
   const jib=s.sail?.jib;
-  old.jibDraft=pressureDraft(old.jibDraft??0,jib?.pressurePa,jib?.cutCamber??c.camber,dt,.19);
+  advancePanel(old,'jibDraft',null,jib,jib?.cutCamber??c.camber,speed,21,dt);
  }
  const mean=old.apparentSpeed??speed;
  old.apparentSpeed=mean+(speed-mean)*(1-Math.exp(-dt/.52));
@@ -625,6 +662,12 @@ function updateRig(s,c,dt,lively=false){
   old.jibFill=prior+(target-prior)*(1-Math.exp(-dt/.40));
  }
  old.flutterPhase=(old.flutterPhase??0)+dt*(7.5+.52*Math.min(21,speed));
+ // Short folds are convected by the apparent wind, even in a light breeze.
+ // They travel faster than the whole leech oscillates. Do not wrap the
+ // angle here: the renderer interpolates it between consecutive states.
+ old.ripplePhase=(old.ripplePhase??0)+dt*(6+2.6*Math.min(11,speed));
+ const breeze=s.capsized||s.recovering?0:smooth(.10,2,speed)*(.48+.52*smooth(1,8,speed));
+ old.rippleWind=(old.rippleWind??0)+(breeze-(old.rippleWind??0))*(-Math.expm1(-dt/.10));
  return old;
 }
 function sailFlutter(rig,height,jib=false){
@@ -931,7 +974,8 @@ function updateCrew(s,controls,env,dt,sail){
 function hydrostatics(s,inputEnv,withDamping=true,searchWater){
  if(configFor(s).kind==='foiler'&&root.FoilingPhysics)return root.FoilingPhysics.hullLoads(s,inputEnv,root.FoilingPhysics.massProperties(s),withDamping,searchWater);
  const c=configFor(s),env={...environment(inputEnv),waveCurrent:s.seaState??seaTarget(inputEnv),waveCurrentRate:s.seaStateRate||0,waveProfile:s.waveProfile},data=hullSamples(c),a=axes(s.theta),ch=Math.cos(s.heel||0),sh=Math.sin(s.heel||0),cp=Math.cos(s.pitch||0),sp=Math.sin(s.pitch||0);
- const sampleWater=searchWater?.sample??waveAt,surfaceHeight=searchWater?.height??waveHeightAt;
+ const instant=searchWater??waterForInstant(s.time,env);
+ const sampleWater=instant?.sample??waveAt,surfaceHeight=instant?.height??waveHeightAt;
  let buoyancy=0,verticalDamping=0,rollBuoyancy=0,pitchBuoyancy=0,rollHydroDamping=0,pitchHydroDamping=0,submergedVolume=0,centerX=0,centerY=0,centerZ=0,waveFx=0,waveFy=0,waveRoll=0,wavePitch=0,waveYaw=0;
  for(const p of data.points){
   const oy=ch*p.y-sh*p.z,rr=sh*p.y+ch*p.z,ff=cp*p.x-sp*oy,up=sp*p.x+cp*oy;
@@ -1703,6 +1747,6 @@ function recover(s,env,nowMs){const R=root.SailingRecovery;if(!R)throw Error('Op
 function instruments(s,target,env){const a=axes(s.theta),w=s.wind,speed=Math.hypot(s.vx,s.vy);
  const logSpeed=Math.hypot(s.vx-(s.waterX||0),s.vy-(s.waterY||0));
  const flow=waterVelocity(s,env?waveAt(s.x,s.y,s.time,{...env,waveCurrent:s.seaState,waveProfile:s.waveProfile},Math.max(0,-s.heave)):undefined),waterX=s.vx-flow.x,waterY=s.vy-flow.y,waterSpeed=Math.hypot(waterX,waterY);let distance=null,vmg=null,bearing=null;if(target){const dx=target.x-s.x,dy=target.y-s.y;distance=Math.hypot(dx,dy);vmg=distance>1e-8?(s.vx*dx+s.vy*dy)/distance:0;bearing=wrap360(Math.atan2(dx,dy)/DEG);}return{speed,knots:speed*1.9438444924,waterSpeed,waterKnots:waterSpeed*1.9438444924,logKnots:logSpeed*1.9438444924,heading:wrap360(90-s.theta/DEG),course:speed>.03?wrap360(Math.atan2(s.vx,s.vy)/DEG):null,leeway:waterSpeed>.03?Math.atan2(waterX*a.rx+waterY*a.ry,waterX*a.fx+waterY*a.fy):null,tws:w.tws,twd:w.twd,twa:w.twa,aws:w.aws,awa:w.awa,heel:s.heel,sheet:s.sheet,boom:s.boom,distance,vmg,bearing,boatId:s.boatId,crewPose:s.crewPose,heave:s.heave,pitch:s.pitch,vmgWind:w.tws>.01?-(waterX*w.vx+waterY*w.vy)/w.tws:null};}
-root.SailPhysics={CONFIG,DEFAULT_ENV,environment,WAVE_COMPONENTS,BASE_WAVE_DIRECTION,BASE_WAVE_PERIOD,WAVE_HEIGHT_UNIT,LONG_HEIGHT_UNIT,SHORT_HEIGHT_UNIT,CREST_BEND,SWELL_BEND,PROFILE_SECONDS,MAX_WAVE_HEIGHT,CHOP_PERIOD,CHOP_SPREAD,CHOP_HEIGHT,SWELL_SPREAD,waveHeightUnit,windWaveAt,windWaveTarget,waveProfileFor,waveBlendAt,advanceWaveProfile,advanceSea,waveExposureField,waveExposureAt,wavePathField,DEG,clamp,wrap,wrap360,configFor,createState,step,windAt,waveAt,waveHeightAt,seaTarget,aero,sailCoefficients,aftSailLoading,loadedChordArm,foil,windForState,instruments,sheetFromTrim,trimFromSheet,limitSheetTravel,advanceTrimLine,boomLimit,sheetRateFor,updateSheet,sheetTorque,integrateMass,recover,refresh,axes,windwardCrewSide,crewEpoch,bodyPoint,rudderContacts,bodyOffset,pointMotion,waterVelocity,waterContact,bowWaterContact,hydrostatics,equilibriumHeave,waterForHeaveSearch,waterForInstant,hullSamples,updateCrew,updateRig,updateBoom,mainDraftAt,sailFlutter,sailAirAt,updateHelm,steeringDiagnostic,finishSteeringDiagnostic,backingBoomTorque};
+root.SailPhysics={windSeaShape,CONFIG,DEFAULT_ENV,environment,WAVE_COMPONENTS,BASE_WAVE_DIRECTION,BASE_WAVE_PERIOD,WAVE_HEIGHT_UNIT,LONG_HEIGHT_UNIT,SHORT_HEIGHT_UNIT,CREST_BEND,SWELL_BEND,PROFILE_SECONDS,MAX_WAVE_HEIGHT,CHOP_PERIOD,CHOP_SPREAD,CHOP_HEIGHT,SWELL_SPREAD,waveHeightUnit,windWaveAt,windWaveTarget,waveProfileFor,waveBlendAt,advanceWaveProfile,advanceSea,waveExposureField,waveExposureAt,wavePathField,DEG,clamp,wrap,wrap360,configFor,createState,step,windAt,waveAt,waveHeightAt,seaTarget,aero,sailCoefficients,aftSailLoading,loadedChordArm,foil,windForState,instruments,sheetFromTrim,trimFromSheet,limitSheetTravel,advanceTrimLine,boomLimit,sheetRateFor,updateSheet,sheetTorque,integrateMass,recover,refresh,axes,windwardCrewSide,crewEpoch,bodyPoint,rudderContacts,bodyOffset,pointMotion,waterVelocity,waterContact,bowWaterContact,hydrostatics,equilibriumHeave,waterForHeaveSearch,waterForInstant,hullSamples,updateCrew,updateRig,updateBoom,mainDraftAt,sailPanelAt,sailFlutter,sailAirAt,updateHelm,steeringDiagnostic,finishSteeringDiagnostic,backingBoomTorque};
 
 });

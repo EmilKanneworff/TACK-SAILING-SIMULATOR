@@ -324,7 +324,6 @@ and application hashes so results can be matched to this deliverable.
 @media(max-width:850px){.brand{display:none}.topbar{left:10px;right:auto}.tools .icon-text{width:auto;min-width:0;padding:0 8px}.tools .icon-text span{display:inline!important;font-size:10px}.course-card,.ac75-mode .course-card{top:56px}}
 
 #flightClearanceText,.flight-compact .support-track,.flight-compact .support-caption{display:none}.flight-compact{width:auto;min-width:85px}
-.sea-presets{display:flex;gap:6px}.sea-presets button{flex:1;padding:8px 5px;border:1px solid var(--line);border-radius:7px;background:rgba(255,255,255,.06);color:inherit;font-size:10px}.sea-presets button[aria-pressed=true]{background:rgba(112,221,202,.2);color:var(--teal)}
 
 .tools #settingsButton{width:auto;min-width:0;padding:0 9px}.tools .camera-choice{order:4;display:flex;align-items:center;gap:5px;padding:0 9px;border:1px solid var(--line);border-radius:10px;background:rgba(15,44,52,.9);height:38px;font-size:11px;color:var(--text)}
 .camera-choice-icon{display:none;width:13px;height:13px;flex:none}.camera-choice select{max-width:100px;border:0;outline:0;background:#183a44;color:#fff;font:inherit;padding:5px 3px;border-radius:5px}
@@ -540,6 +539,10 @@ body.easy-crew .pose-buttons{display:none}
       <span><small class="dock-label">Vind fra <b id="compactWindFrom">N</b></small><strong id="compactWindSpeed">5,0 <em>m/s</em></strong></span>
       <span><small class="dock-label">Kurs</small><strong id="compactHeading">075°</strong></span>
     </button>
+    <div class="sailing-readings">
+      <span title="Den orange pil viser vinklen på den vind, sejlet mærker. BB er bagbord, SB er styrbord.">Relativ vind <b id="dockAwa">—</b></span>
+      <span id="dockProgress"><span id="progressLabel">Krængning</span> <b id="progressReading">—</b></span>
+    </div>
   </div>
 
   <section class="trim-card" aria-label="Sejltrim og ror">
@@ -564,7 +567,11 @@ body.easy-crew .pose-buttons{display:none}
       <h3 class="dock-label"><span id="trimTitle">Skøde</span> <span class="keycap" id="trimInKey">↑</span> <span class="keycap" id="trimOutKey">↓</span></h3>
       <b id="sheetValue">60 %</b>
     </div>
-    <input id="sheetControl" class="sheet-range" type="range" min="0" max="100" value="60" step=".1" aria-label="Skøde · 0 procent helt slækket, 100 procent helt indhalet">
+    <div class="trim-slider">
+      <button id="easeKey" class="keycap hold-control" type="button" aria-label="Slæk skødet" title="Hold for at slække (↓)">↓</button>
+      <input id="sheetControl" class="sheet-range" type="range" min="0" max="100" value="60" step=".1" aria-label="Skøde · 0 procent helt slækket, 100 procent helt indhalet">
+      <button id="haulKey" class="keycap hold-control" type="button" aria-label="Hal skødet ind" title="Hold for at hale ind (↑)">↑</button>
+    </div>
     <div class="range-labels"><span id="sheetMinLabel">Helt slækket</span><span id="sheetMaxLabel">Helt indhalet</span></div>
     <div class="sheet-feedback"><span id="sheetLine"></span><span id="sheetFlow"></span></div>
     <div class="helm-feedback" aria-label="Ønsket drejeretning og faktisk rorvinkel">
@@ -706,6 +713,12 @@ body.easy-crew .pose-buttons{display:none}
     <div id="chopHelp" class="weather-scale weather-endpoints"><span>0 % · Ingen kort sø</span><span>100 % · Tæt, stejl sø</span></div>
     <small id="chopPeriodHelp" class="weather-scale">Mere chop gør også de lange bølger kortere og stejlere.</small>
    </div>
+   <div class="sea-presets" role="group" aria-label="Vælg bølgehøjde og kort sø">
+    <button type="button" data-height="0" data-chop="0">Fladt vand</button>
+    <button type="button" data-height=".35" data-chop=".35">Let sø</button>
+    <button type="button" data-height=".7" data-chop=".75">Kort sø</button>
+    <button type="button" data-height="1.15" data-chop=".82">Grov sø</button>
+   </div>
    <p class="weather-note" id="liveSea" hidden></p>
    <p class="weather-note" id="windAtBoat"><span id="liveWindLabel">Vind ved båden</span><span><b id="liveWind">—</b><span id="windShelter" hidden> · I læ</span></span></p>
   </section>
@@ -797,7 +810,7 @@ body.easy-crew .pose-buttons{display:none}
     <p id="lobbyMessage" role="status"></p>
   </div>
 </section>
-<section class="modal-layer boat-picker" id="boatPicker" role="dialog" aria-label="Bådvalg" aria-modal="true" hidden><div class="modal"><button class="close" data-close="boatPicker" aria-label="Luk bådvalg">×</button><h2>Vælg din båd</h2><div class="boat-options" role="group" aria-label="Vælg båd"><button class="boat-option" data-boat="laser" aria-pressed="false"><img loading="lazy" src="assets/model-laser.webp" alt=""><strong>Laserjolle</strong><span>Let og aktiv</span></button><button class="boat-option" data-boat="dinghy" aria-pressed="false"><img loading="lazy" src="assets/model-dinghy.webp" alt=""><strong>Racer 32</strong><span>Let racer · tre i besætningen</span></button><button class="boat-option" data-boat="yacht" aria-pressed="false"><img loading="lazy" src="assets/model-yacht.webp" alt=""><strong>Turbåd 43</strong><span>Lettest at sejle</span></button><button class="boat-option" data-boat="ac75" aria-pressed="false"><img loading="lazy" src="assets/model-ac75.webp" alt=""><strong>Foilmonohull</strong><span>Præcis og krævende</span></button><button class="boat-option" data-boat="ac72" aria-pressed="false"><img loading="lazy" src="assets/model-ac72.webp" alt=""><strong>Foilkatamaran</strong><span>Hurtig foiling</span></button></div><a href="assets/sammenlign.html" target="_blank" rel="noopener">Sammenlign størrelser</a></div></section>
+<section class="modal-layer boat-picker" id="boatPicker" role="dialog" aria-label="Bådvalg" aria-modal="true" hidden><div class="modal"><button class="close" data-close="boatPicker" aria-label="Luk bådvalg">×</button><h2>Vælg din båd</h2><div class="boat-options" role="group" aria-label="Vælg båd"><button class="boat-option" data-boat="laser" aria-pressed="false"><img fetchpriority="low" src="assets/model-laser.webp" alt=""><strong>Laserjolle</strong><span>Let og aktiv</span></button><button class="boat-option" data-boat="dinghy" aria-pressed="false"><img fetchpriority="low" src="assets/model-dinghy.webp" alt=""><strong>Racer 32</strong><span>Let racer · tre i besætningen</span></button><button class="boat-option" data-boat="yacht" aria-pressed="false"><img fetchpriority="low" src="assets/model-yacht.webp" alt=""><strong>Turbåd 43</strong><span>Lettest at sejle</span></button><button class="boat-option" data-boat="ac75" aria-pressed="false"><img fetchpriority="low" src="assets/model-ac75.webp" alt=""><strong>Foilmonohull</strong><span>Præcis og krævende</span></button><button class="boat-option" data-boat="ac72" aria-pressed="false"><img fetchpriority="low" src="assets/model-ac72.webp" alt=""><strong>Foilkatamaran</strong><span>Hurtig foiling</span></button></div><a href="assets/sammenlign.html" target="_blank" rel="noopener">Sammenlign størrelser</a></div></section>
 <section class="modal-layer" id="help" hidden=""><div class="modal"><button class="close" data-close="help" aria-label="Luk hjælp">×</button><div class="eyebrow">LÆR BÅDEN AT KENDE</div><h2>Kurs. Trim. Balance.</h2><p>Vindpile på vandet viser, hvor den lokale vind blæser hen. Instrumenterne viser, hvor vinden kommer fra.</p><div class="foil-help" id="foilHelp" hidden=""><div class="help-grid"><span>← / →</span><span>Vælg drejning mod bagbord / styrbord, også ved bakning. Hold for et skarpere sving; slip for at afvikle drejningen.</span><span>↑ / ↓</span><span>Hal ind / slæk ud. Sejltrimmet bliver stående.</span><span>1 / 2 / 3</span><span>På Svær vælger 1–3 stilling på den valgte side. På Let flytter besætningen sig selv.</span><span>Q / E</span><span>Q vælger bagbord. E vælger styrbord. Valget bevares gennem vendinger.</span><span>Skærmknapper</span><span>Pause, genstart, kamera og bådvalg.</span></div><p><b>Byg fart først.</b> Begynd på en åben kurs med slækket sejl. Når farten stiger, trækker den relative vind frem; hal gradvist ind med korte tryk på ↑. For stramt sejl giver ikke automatisk mere fart: hold øje med den orange relative vind og sejlrådet.</p><p><b>Lad løftet vokse.</b> Foilerne overtager vægten, når strømningen kan bære båden. Højde, pitch, foilnedsænkning og kontakt med bølgerne bestemmer kræfterne. Der er ingen knap til takeoff.</p><p><b>Sejl rolige vendinger.</b> Brug korte rortryk ved høj fart. På monohullen sænker besætningen den nye foil før den gamle hæves. Katamaranen holder begge løftende sværd nede og fordeler støtten over fire foilflader som en tilgivende spilforenkling. Store rorudslag bremser og kan koste løft. For lidt sejltryk, lav fart eller en foil tæt på overfladen kan give touchdown.</p><p><b>Vingesejlet.</b> På katamaranen styrer ↑ / ↓ den samlede vingeåbning. Den stive vinge drejer sammenhængende; dens belastning og strømning vises i instrumenterne. Mere indtrimning kan også give stall og mindre fremdrift.</p><p><b>Automatisk foiltrim.</b> Flapper, rorflader og monohullens bevægelige arme justeres automatisk med begrænset hastighed og korrektion. Reguleringen tillader krængning i sving og korte reaktioner på bølger og pust. Instrumenterne viser de faktiske indstillinger.</p><p><b>Flyvehøjde:</b> Afstanden fra skrogbunden midtskibs til den lokale vandoverflade. På katamaranen vises den laveste af de to skrogbunde. Foilernes dybde vises separat. Begge hovedfoils kan være nede under acceleration og manøvrer.</p><p><b>Banen:</b> Vælg op/ned med gates eller trekant. Begge baner har seks ben og 30 sekunders nedtælling. Se rute, rundingspile og næste mål på kortet. Cup-bådene får længere baner og mere plads til runding.</p></div><div class="help-grid dinghy-only"><span>← / →</span><span>Vælg drejning mod bagbord / styrbord, også ved bakning. Hold for et skarpere sving; slip for at afvikle drejningen.</span><span>↑ / ↓</span><span>Hal ind / slæk ud. Skødet bliver stående.</span><span>1 · 2 · 3</span><span>På Svær vælger 1–3 stilling på den valgte side. På Let flytter besætningen selv vægten.</span><span>Q / E</span><span>Q vælger bagbord. E vælger styrbord. Valget bevares gennem vendinger.</span><span>C · Mellemrum</span><span>Skift kamera · Pause og fortsæt</span><span>R · H · V · B</span><span>Genstart · Hjælp · Vejr og vind · Vælg båd (sætter på pause)</span><span>Touch</span><span>Træk rorkontrollen til venstre. Skødeskyderen til højre bliver stående. Begge kan bruges samtidig.</span></div><p class="help-tip"><b>Ror og trim:</b> Korte tryk giver små rorudslag. Hold en pil for at dreje mere. Brug ↑ og ↓ til skødet. På Let flytter besætningen vægten, også gennem en vending. Roret skal have vandstrøm for at dreje båden.</p><div class="help-tip dinghy-only"><p><b>Vejr og vind:</b> Tryk V eller vælg Vejr øverst. Vælg mellem solskin, overskyet, regn, tåge, bygevejr og solnedgang. Vindstyrke, retning, pust, bølger, regn, skyer og tåge kan justeres hver for sig.</p><p><b>På kryds:</b> Hold vinden skråt forfra. Hal ind, til sejlet trækker uden at stalle. Skift hals ved at dreje stævnen gennem vinden med restfart.</p><p><b>Med vinden:</b> Slæk gradvist ud. På læns skubber vinden på sejlet; dragdomineret strømning er normal her.</p><p><b>Gennem banen:</b> Sejl gennem hver lysende port i pilens retning, med den orange bøje om bagbord. Sejl mellem gatebøjerne og rund en af dem udad, eller rund trekantens mærker om bagbord. Følg ruten i rækkefølge. En forkert passage bliver ved med at være aktiv, så den kan rettes.</p><p><b>Vægtplacering på Svær.</b> 2 – Kant er den tilgivende standardstilling. Brug 1 – Inde i svag vind og 3 – Hæng, når sejltrykket kræver større modvægt. Fuld hængning kan give overbalance ved et vindhul. Kroppen og det beregnede tyngdepunkt flyttes sammen. På kølbåden flytter én person kun lidt på den samlede balance.</p><p><b>Krængning:</b> Stor krængning koster fart. Slæk i et pust. Ved kæntring flyder jollen videre. Automatisk opretning starter med det samme og afleverer kontrollen senest efter fem sekunder, mens fanen er aktiv. Sejlet aflastes, og besætningen sættes ind i båden. Øvelsens rekord bortfalder.</p></div><div class="help-tip"><p><b>Små korrektioner:</b> Korte styretryk giver små kurskorrektioner. Et længere tryk øger gradvist den ønskede drejehastighed. Modsat pil begynder straks at bremse drejningen. De lysende pile viser din kommando; rorvisningen viser den faktiske vinkel. Følsomhed, kontrolhastighed, fysisk dæmpning og kamera kan justeres hver for sig i Vejr.</p><p><b>Kom ud af vindøjet:</b> Hold venstre eller højre pil, indtil stævnen peger ud på en sejlbar kurs. Roret skal have vandstrøm for at kunne dreje båden. På Let kan du selv slå sejlbakning til under Sejlhjælp. Indstillingen “Bak sejlet i vindøjet” giver desuden besætningen lov til kortvarigt at bakke sejlet. Fremdriften kræver stadig en brugbar kurs og passende trim.</p><p><b>Se, hvor vinden går hen:</b> De fine strøg på vandet driver med den sande vind. Grønne og orange pile på instrumentet viser derimod, hvor vinden kommer fra. Kyst, fyr, mole og kølvand ligger fast i verden.</p></div><button class="primary" data-close="help">Tilbage til vandet <span>→</span></button></div></section>
 <section class="modal-layer" id="details" hidden=""><div class="modal"><button class="close" data-close="details" aria-label="Luk instrumenter">×</button><div class="eyebrow">SAMME TILSTAND · ALLE INSTRUMENTER</div><h2>Vind &amp; bevægelse</h2><div class="detail-grid"><div><small>TWS · sand vindhastighed</small><b id="twsDetail">—</b></div><div><small>TWD · sand vind fra</small><b id="twdDetail">—</b></div><div><small>TWA · sand vindvinkel</small><b id="twaDetail">—</b></div><div><small>AWS · relativ vindhastighed</small><b id="awsDetail">—</b></div><div><small>AWA · relativ vindvinkel</small><b id="awaDetail">—</b></div><div><small>VMG mod næste mærke</small><b id="vmgDetail">—</b></div></div><p>Grøn viser sand vind. Orange viser relativ vind. Pilene viser, hvor vinden kommer <b>fra</b>. Både bådens fart og dens kurs ændrer den relative vind. Vindvinklen er ubestemt ved næsten nul vind.</p>
   <details open=""><summary>Den fysiske model</summary><p>Fysisk funderet spilsimulation — ikke en valideret Laser-polar. Bådparametrene ligger samlet i <code>SailingBoats.CONFIGS</code> i denne fil. Racer 32 og Turbåd 43 er fiktive. Laserens kraftkoefficienter er spilværdier. Fysikken kører med fast tidsstep 1/60 s og semi-implicit Euler. Foileren bruger yderligere deltrin til hurtige kraftændringer; grafikken interpolerer mellem tilstandene.</p><table class="details-table"><tbody><tr><td>Bådmodeller</td><td>Laserjolle, Racer 32, Turbåd 43 og America’s Cup med to varianter: AC75-inspireret monohull og AC72-inspireret katamaran. Laserjollen har sværd. Racer 32 og Turbåd 43 har ballastkøl. Monohullen har bevægelige foil-arme og et T-ror. Katamaranen har to særskilte skrog, løftende sværd og to rorfoils. Laserjollen har én sejler på 75 kg, og Racer 32 har tre på 80 kg. Turbåd 43 har fire på 75 kg. Begge Cup-varianter har deres egen besætningsmasse og fordeling.</td></tr><tr><td>Vind &amp; vand</td><td>Vind er en vektor. Relativ vind = luftens hastighed − bådens hastighed. Ingen strøm. Samme bølgefunktion bruges ved skrogets opdriftspunkter og i havets grafik.</td></tr><tr><td>Sejl</td><td>Lift + drag, glatte koefficientkurver, flere højdestriber og fast twist. Læns er dragdomineret. Sejlformen følger beregnet belastning; den er ikke en stof- eller CFD-simulation.</td></tr><tr><td>Storskøde &amp; bom</td><td>Skødet sætter en maksimal åbningsvinkel. Bommen har inerti og dæmpning. En dokumenteret empirisk leech-snap-model med hysterese hjælper bomningen.</td></tr><tr><td>Skrog &amp; foiler</td><td>Empirisk skrogmodstand samt sværd-, køl- og rorkræfter. Laserjollens vandmodstand og medbevægelige vandmasse følger skrog, sværd og rors neddykning. Roret bruger lokal vandhastighed inklusive rotation. Ved bakning vender inputomsætningen med hysterese; de fysiske vandkræfter bevares. Laserjollen og Racer 32 bruger en empirisk planingsmodel med løft og modstand fra neddykkede skrogdele.</td></tr><tr><td>Balance</td><td>Dynamisk rulning, hævning og pitch. Opdrift virker ved de neddykkede skrogdele; vægten virker ved bådens og kroppens tyngdepunkter. Sejl, sværd og ror bidrager med momenter. På Let vælger besætningen side og vægtplacering. På Svær vælger spilleren stilling med 1, 2 og 3 og kan flytte vægten frem og tilbage med X og Z. Q vælger bagbord og E styrbord. 1–3 ændrer kun stillingen.</td></tr><tr><td>Vandlinje</td><td>Fordelt opdrift og vanddæmpning styrer flydehøjden. En skrogmaske fjerner kun vandfragmenter inde i skroget; cockpittet kan overskylles, når rælingen går under.</td></tr><tr><td>Kæntring</td><td>Væltningen sker gennem fysikken. Lukkede opdriftsrum og en forenklet rigkontakt med vandet holder jollen flydende. Opretning starter automatisk. En monoton tidsmåling styrer aflastning, assisterede momenter og om nødvendigt en kontrolleret afslutning til en sikker flydeposition. Normalvarighed 3–4,4 s; watchdog ved 4,5 s. En suspenderet fane færdiggør et udløbet forløb ved første aktive opdatering. Ingen fuld væskesimulation af vand inde i cockpittet.</td></tr><tr><td>Bevægelsesmodel</td><td>Integrationen forskyder kræfter og momenter fra skrogets referencepunkt til det bevægelige tyngdepunkt. Inertitensoren følger besætning og foil-arme. Tyngdekraften går lodret ned og tælles én gang. Denne model tilnærmer vandets medbevægelige masse og dæmpning.</td></tr><tr><td>Vægtbevægelse</td><td>Krop og tyngdepunkt bruger samme glatte posefunktion. Både hastighed og acceleration er begrænset. Bevægelsen ind igen er hurtigere end fuld udlægning. På Svær vælger Q eller E siden, og 1–3 ændrer stillingen. Efter opretning vender besætningen tilbage mod den valgte placering. På Let vælger besætningen selv sin side og vægtplacering. Position 2 er standard; position 3 kan stadig give overbalance.</td></tr><tr><td>Fast rigtrim</td><td>Moderat vang og udhal; neutral cunningham. Fast grundbugt og twist specificeret i konfigurationen. Ingen særskilt rigtrim.</td></tr><tr><td>Foiling</td><td>Begge Cup-modeller beregner lokale vandstrømme, løft, modstand og momenter for hver foil. Nedsænkning, flap og orientering ændrer kræfterne. To flapfelter på hver hovedvinge fordeler løftet langs spændet; dette er en dokumenteret spilforenkling. Skroget aflastes gennem kraftbalancen; dets vandmodstand aftager med vandkontakten. Ventilation fra overfladen har forsinket opbygning og genopretning. Kavitation er ikke modelleret.</td></tr><tr><td>Katamaran</td><td>Opdrift, lokal vandkontakt og modstand beregnes for hvert af de to skrog. Begge løftende sværd holdes nede under normal sejlads; de og de to agterste rorfoils fordeler kræfterne over bredden. Denne firepunktsstøtte er et bevidst tilgivende spilvalg. Den stive vinges projektionsareal tælles én gang. Større stabilitet og højere topfart end monohullen er valgt i spilkalibreringen; det er ikke validerede AC72-data. Automatisk regulerede flapper og rortrim er en spilforenkling, ikke AC72-klasseregler.</td></tr><tr><td>Kontrolrespons</td><td>Holdte taster aflæses ved hvert fysiktrin. Et kort tryk gælder i mindst ét fysiktrin. Progressivt rorudslag med separat aktuatorhastighed. Ved slip går roret tilbage mod midten. Båden drejer efter den faktiske vandstrøm ved roret og sejltrykket. Kontrolvisningen opdateres hvert billede; kameraet har sin egen indstilling.</td></tr><tr><td>Foilbesætning</td><td>Automatikken betjener de samme flapper, pitchtrim og foil-arme, som skaber kræfterne. Begrænset reaktionshastighed og arbejdsområde; ingen låst flyvehøjde eller fartbonus. Spilleren bestemmer kurs og sejltrim. Tasterne 1–3 ændrer vægtfordelingen inden for de faste cockpitpladser. Q/E vælger side for den bevægelige del af besætningen.</td></tr><tr><td>Ror</td><td>Pilene styrer rorvinklen på begge niveauer. Neddykket areal og strømmen ved rorbladet bestemmer drejekraften.</td></tr><tr><td>Kystkontakt</td><td>Havbunden følger den synlige kyst. Kontakt ved skrog, køl, sværd, ror og foils giver elastisk modkraft og dæmpende friktion. Dette er en enkel spiltilnærmelse uden skader eller opmålt dybdekort.</td></tr></tbody></table><pre id="configSummary" class="code-note"></pre></details>
@@ -828,14 +841,31 @@ body.easy-crew .pose-buttons{display:none}
   <div class="modal race-preview">
     <button class="close" data-close="racePreview" aria-label="Luk banevalg">×</button>
     <h2 id="raceSetupTitle">Banevalg</h2>
-    <div class="race-choices" role="group" aria-label="Banetype">
-      <button type="button" data-racetype="gates" aria-pressed="true">Op/ned</button>
-      <button type="button" data-racetype="triangle" aria-pressed="false">Trekant</button>
+    <div class="race-options">
+      <div class="race-choices" role="group" aria-label="Banetype">
+        <button type="button" data-racetype="gates" aria-pressed="true">
+          <svg viewBox="0 0 32 32" aria-hidden="true"><path d="M17 26V6l-7 2 4 18"/><circle cx="17" cy="6" r="2.5"/><circle cx="10" cy="8" r="2"/><circle cx="11" cy="26" r="2"/><circle cx="21" cy="26" r="2"/></svg>Op/ned
+        </button>
+        <button type="button" data-racetype="triangle" aria-pressed="false">
+          <svg viewBox="0 0 32 32" aria-hidden="true"><path d="M23 26V5L6 16l17 10"/><circle cx="23" cy="5" r="2.5"/><circle cx="6" cy="16" r="2.5"/><circle cx="23" cy="26" r="2.5"/></svg>Trekant
+        </button>
+      </div>
+      <label><span id="raceBoatLabel">Båd</span><select id="raceBoat"></select></label>
+      <label>Banevariant<select id="courseVariant"><option value="short">Kort</option><option value="long">Lang</option><option value="custom" hidden>Min bane</option></select></label>
     </div>
-    <label for="courseVariant">Banevariant</label> <select id="courseVariant"><option value="short">Kort</option><option value="long">Lang</option><option value="custom" hidden>Min bane</option></select>
     <div class="preview-layout">
       <canvas id="racePreviewMap" width="720" height="600" aria-label="Baneoversigt. Nord er op. Træk og zoom."></canvas>
-      <div class="preview-copy"><h3 id="previewCourseName"></h3><p id="previewRoute"></p><p id="previewRules"></p><p id="previewScale" class="muted"></p></div>
+      <div class="preview-copy">
+        <h3 id="previewCourseName"></h3>
+        <p id="previewRoute"></p>
+        <dl class="race-distances" aria-label="Banemål" aria-live="polite">
+          <div><dt>Rute i alt</dt><dd id="previewDistance"></dd></div>
+          <div><dt>Første ben</dt><dd id="previewLeg"></dd></div>
+          <div><dt>Startlinje</dt><dd id="previewStart"></dd></div>
+          <div><dt id="previewWidthLabel">Gatebredde</dt><dd id="previewWidth"></dd></div>
+        </dl>
+        <p id="previewRules"></p><p id="previewScale" class="muted"></p>
+      </div>
     </div>
     <div class="two-buttons"><button type="button" class="primary" id="beginRace" disabled>Start kapsejlads</button><button type="button" id="editCourse">Baneeditor</button></div>
   </div>
@@ -980,13 +1010,15 @@ class SailingMap {
    this.goal={x:this.state?.x||0,y:this.state?.y||0,scale:.16};
   }else{
    const points=[...(m.buoys||[]),m.spawn,m.origin,m.startLine?.a,m.startLine?.b,m.finishLine?.a,m.finishLine?.b].filter(finitePoint);
-   const b=m.bounds||{};
-   if(Number.isFinite(b.minX))points.push({x:b.minX,y:b.minY},{x:b.maxX,y:b.maxY});
    if(!points.length)return;
    const xs=points.map(p=>p.x),ys=points.map(p=>p.y),minX=Math.min(...xs),maxX=Math.max(...xs),minY=Math.min(...ys),maxY=Math.max(...ys);
    const plot=this._plot();
-   this.fitScale=Math.min((plot.right-plot.left-48)/Math.max(25,maxX-minX),(plot.bottom-plot.top-44)/Math.max(25,maxY-minY));
-   this.goal={x:(minX+maxX)/2,y:(minY+maxY)/2,scale:clamp(this.fitScale,.003,10)};
+   // Fit the sailed route and approach, keeping the highest mark and its
+   // label below the race clock overlaid on the small chart.
+   const compact=this.options.fullBleed&&this.height<165;
+   const header=this.options.fullBleed?(compact?27:36):0;
+   this.fitScale=clamp(Math.min((plot.right-plot.left-48)/Math.max(25,maxX-minX),(plot.bottom-plot.top-(compact?28:50)-header)/Math.max(25,maxY-minY)),.003,10);
+   this.goal={x:(minX+maxX)/2,y:(minY+maxY)/2+header/(2*this.fitScale),scale:this.fitScale};
    this._setMode('course');
   }
   this.minScale=Math.max(.0015,Math.min(.008,this.fitScale*.10));this.maxScale=Math.max(.8,this.fitScale*30);
@@ -1130,7 +1162,8 @@ class SailingMap {
  }
  _drawLabels(plot){
   const c=this.ctx,occupied=[{left:9,right:27,top:plot.top,bottom:plot.top+28}];
-  if(this.options.windIndicator)occupied.push({left:this.width-61,right:this.width,top:0,bottom:33});
+  if(this.options.windIndicator)occupied.push({left:this.model?0:this.width-61,right:this.width,top:0,bottom:33});
+  for(const {screen:p} of this.lastFrame.buoys)occupied.push({left:p.x-5,right:p.x+5,top:p.y-5,bottom:p.y+5});
   const boat=this.lastFrame.boat?.screen;
   if(boat)occupied.push({left:boat.x-10,right:boat.x+10,top:boat.y-10,bottom:boat.y+10});
   this.lastFrame.labels=[];
@@ -1143,7 +1176,7 @@ class SailingMap {
    while(c.measureText(name).width>maxWidth&&chars.length){chars.pop();name=chars.join('')+'…';}
    const halfWidth=(c.measureText(name).width+6)*.5,halfHeight=size*.62+2;
    const step=2*halfHeight;
-   for(const [dx,dy] of [[0,0],[0,-step],[0,step],[0,-step*2],[0,step*2],[halfWidth+8,0],[-halfWidth-8,0]]){
+   for(const [dx,dy] of [[0,0],[halfWidth+8,0],[-halfWidth-8,0],[0,-step],[0,step],[0,-step*2],[0,step*2]]){
     const x=clamp(point.x+dx,plot.left+halfWidth+2,plot.right-halfWidth-2),y=point.y+dy;
     const box={left:x-halfWidth,right:x+halfWidth,top:y-halfHeight,bottom:y+halfHeight};
     if(box.top<plot.top+2||box.bottom>plot.bottom-2||occupied.some(other=>box.left<other.right&&box.right>other.left&&box.top<other.bottom&&box.bottom>other.top))continue;
@@ -1222,14 +1255,24 @@ class SailingMap {
  }
  _drawTrack(){
   if(this.track.length<2)return;const now=this.state?.time??this.state?.t??0,maxAge=100,segments=[];
-  const start=Math.max(1,this.track.length-500);
+  const c=this.ctx,start=Math.max(1,this.track.length-500);
+  // Batch adjacent ages. Each segment starts its own subpath so a rescue
+  // or a gap in the recorded track never draws a line across the chart.
+  let band=-1;
+  c.lineWidth=1.35;c.setLineDash([]);
   for(let i=start;i<this.track.length;i++){
    const a=this.track[i-1],b=this.track[i];
    if(!finitePoint(a)||!finitePoint(b)||b.break||b.discontinuity||b.breakBefore||a.segment!==undefined&&b.segment!==undefined&&a.segment!==b.segment)continue;
    const age=Number.isFinite(b.t)?Math.max(0,now-b.t):Number.isFinite(b.time)?Math.max(0,now-b.time):(this.track.length-i)*.7;
    if(age>maxAge)continue;const alpha=.07+.57*(1-age/maxAge),p=this.worldToScreen(a),q=this.worldToScreen(b);
-   this._line([p,q],`rgba(155,223,231,${alpha.toFixed(3)})`,1.35);segments.push({from:a,to:b,alpha});
+   const next=Math.round(alpha*32);
+   if(band!==next){
+    if(band>=0)c.stroke();
+    band=next;c.beginPath();c.strokeStyle=`rgba(155,223,231,${band/32})`;
+   }
+   c.moveTo(p.x,p.y);c.lineTo(q.x,q.y);segments.push({from:a,to:b,alpha});
   }
+  if(band>=0)c.stroke();
   this.lastFrame.trackSegments=segments;
  }
  _routeStart(){const l=this.model?.startLine;return finitePoint(l?.a)&&finitePoint(l?.b)?{x:(l.a.x+l.b.x)/2,y:(l.a.y+l.b.y)/2}:this.model?.spawn||{x:0,y:0};}
@@ -1240,7 +1283,7 @@ class SailingMap {
    const visit=route[i];if(!finitePoint(visit))continue;
    const from=this.worldToScreen(previous),to=this.worldToScreen(visit),dx=to.x-from.x,dy=to.y-from.y,length=Math.hypot(dx,dy);
    const active=racing&&i===idx,past=racing&&i<idx||this.course?.phase==='finished';
-   const stroke=active?'#78e1cf':past?'rgba(137,179,184,.19)':'rgba(162,199,200,.34)';
+   const stroke=active?'#78e1cf':past?'rgba(137,179,184,.19)':'rgba(161,215,220,.61)';
    // Repeated legs deliberately retain one physical route. Only the current
    // visit is highlighted; no false extra markers or waypoint sequence.
    if(length>4){
@@ -1299,7 +1342,7 @@ class SailingMap {
   this.lastFrame.roundings=[];
   for(const visit of visits)for(const arc of this._roundingsFor(visit)){
    const buoy=this.model.buoys.find(b=>b.id===arc.buoyId);if(!buoy)continue;
-   const centre=this.worldToScreen(buoy),radius=clamp((this.model.roundingRadius||12)*this.view.scale,10,21),pts=[];
+   const centre=this.worldToScreen(buoy),radius=clamp((this.model.roundingRadius||12)*this.view.scale,this.height<165?6:10,21),pts=[];
    const sweep=Number.isFinite(arc.sweep)?arc.sweep:Math.abs(arc.endAngle-arc.startAngle),rotation=arc.rotation||1;
    for(let i=0;i<=28;i++){const a=arc.startAngle+rotation*sweep*i/28;pts.push({x:centre.x+Math.cos(a)*radius,y:centre.y-Math.sin(a)*radius});}
    const color=preview?'rgba(130,222,204,.72)':'#8ce9c9';this._line(pts,color,preview?1.25:1.85);
@@ -1309,17 +1352,19 @@ class SailingMap {
  }
  _drawBuoys(){
   const c=this.ctx,plot=this._plot(),active=new Set(this.course?.activeBuoyIds?.()||this.course?.target?.()?.buoyIds||[]),centre=this._routeStart();
+  const compact=this.options.fullBleed&&this.height<165;
   this.lastFrame.buoys=[];
   for(const buoy of this.model?.buoys||[]){
    const p=this.worldToScreen(buoy),isActive=active.has(buoy.id),selected=this.selectedId===buoy.id;
-   if(selected||isActive){c.beginPath();c.arc(p.x,p.y,selected?9:8,0,TAU);c.strokeStyle=selected?'#fff5cc':'rgba(148,239,211,.85)';c.lineWidth=selected?1.9:1.2;c.stroke();}
-   c.beginPath();c.arc(p.x,p.y,4.4,0,TAU);c.fillStyle=colour(buoy.color);c.fill();c.strokeStyle='#0b2430';c.lineWidth=1.5;c.stroke();
+   if(selected||isActive){c.beginPath();c.arc(p.x,p.y,selected?9:compact?5.5:8,0,TAU);c.strokeStyle=selected?'#fff5cc':'rgba(148,239,211,.85)';c.lineWidth=selected?1.9:1.2;c.stroke();}
+   c.beginPath();c.arc(p.x,p.y,compact?3.2:4.4,0,TAU);c.fillStyle=colour(buoy.color);c.fill();c.strokeStyle='#0b2430';c.lineWidth=compact?1:1.5;c.stroke();
    // Labels stay attached to their actual buoy. Start-line labels are offset
    // horizontally so close line endpoints do not cover the START/MÅL label.
    const isLine=buoy.role==='start'||buoy.role==='finish'||buoy.role==='line'||(this.model?.startLine?.buoyIds||[]).includes(buoy.id);
    if(p.x>=plot.left&&p.x<=plot.right&&p.y>=plot.top&&p.y<=plot.bottom){
-    const dx=isLine?(buoy.x<centre.x?-14:14):0;
-    this._queueLabel(buoy.label||buoy.id,{x:p.x+dx,y:p.y+(isLine?-3:-12)},isActive?'#effff5':'#d3e4e3',isActive?10.5:10,selected||isActive?3:1);
+    const gate=this.model.gateGroups?.find(g=>g.buoyIds.includes(buoy.id));
+    const dx=gate?(buoy.x<gate.x?-18:18):isLine?(buoy.x<centre.x?-14:14):0;
+    this._queueLabel(buoy.label||buoy.id,{x:p.x+dx,y:p.y+(dx?-3:-14)},isActive?'#effff5':'#d3e4e3',isActive?10.5:10,selected||isActive?3:1);
    }
    this.lastFrame.buoys.push({id:buoy.id,position:{x:buoy.x,y:buoy.y},screen:p,active:selected||isActive,color:colour(buoy.color),label:buoy.label});
   }
@@ -1375,6 +1420,7 @@ class SailingMap {
   const northTop=p.top+(fullBleed?7:0);
   this._arrow({x:18,y:northTop+25},{x:18,y:northTop+10},'#b5d3d9',1.3,4);
   this._text('N',18,northTop+4,'#e3eeec',9,'center',true);
+  if(fullBleed&&this.height<165&&this.mode==='course')return;
   if(!fullBleed){c.fillStyle='#0d303b';c.fillRect(0,this.height-24,this.width,24);}
   const metres=niceLength(53/this.view.scale),pixels=metres*this.view.scale;
   const x=fullBleed?46:12,y=this.height-(fullBleed?19:10);
@@ -1431,9 +1477,9 @@ const GRAPHICS_PROFILES={
   balanced:{waterSegments:120,waterFade:[205,355],waterOptics:[135,300],waterDetail:.85,pixelRatio:1.4,pixelBudget:1_100_000,scale:.84,
     detailRanges:[70,195,480],fixtureRange:90,shadows:false,reflectionSize:288,reflectionInterval:.092,shoreFoam:true,birds:false,ambientFoam:true,rainDrops:260},
   low:{waterSegments:96,waterFade:[140,240],waterOptics:[58,125],farRingGrowth:.026,waterDetail:.64,pixelRatio:1,pixelBudget:390_000,scale:.74,
-    compactSails:true,detailRanges:[52,135,310],fixtureRange:64,shadows:false,reflectionSize:0,reflectionInterval:0,shoreFoam:false,birds:false,ambientFoam:false,rainDrops:95},
-  minimum:{waterSegments:96,waterFade:[100,170],waterOptics:[42,96],farRingGrowth:.045,waterDetail:.50,pixelRatio:1,pixelBudget:215_000,scale:.58,
-    compactSails:true,detailRanges:[38,95,210],fixtureRange:46,shadows:false,reflectionSize:0,reflectionInterval:0,shoreFoam:false,birds:false,ambientFoam:false,rainDrops:0}
+    landRange:2600,filmSpacing:.42,compactSails:true,detailRanges:[52,135,310],fixtureRange:64,shadows:false,reflectionSize:0,reflectionInterval:0,shoreFoam:false,birds:false,ambientFoam:false,rainDrops:95},
+  minimum:{waterSegments:80,waterFade:[100,170],waterOptics:[42,96],farRingGrowth:.045,waterDetail:.50,pixelRatio:1,pixelBudget:215_000,scale:.58,
+    landRange:2050,filmSpacing:.52,compactSails:true,detailRanges:[38,95,210],fixtureRange:46,shadows:false,reflectionSize:0,reflectionInterval:0,shoreFoam:false,birds:false,ambientFoam:false,rainDrops:0}
 };
 const distanceToBounds=(bounds,x,z)=>Math.hypot(
   Math.max(bounds.min.x-x,0,x-bounds.max.x),Math.max(bounds.min.z-z,0,z-bounds.max.z));
@@ -1452,7 +1498,7 @@ class SailingScene {
     this.camera=new THREE.PerspectiveCamera(48,1,.12,VIEW_DISTANCE);
     this.cpuDetail=0;this.gpuTiming=null;this.gpuMs=null;
     this.clock=0; this.lastTime=-1; this.cameraTheta=0; this.cameraReady=false; this.cameraMode=-1; this.cameraResponse=1;
-    this.wakes=[]; this.spray=[]; this.sprayPool=[]; this.markKey=''; this.quality='high';
+    this.wakes=[]; this.spray=[]; this.sprayPool=[]; this.quality='high';
     this.waterMeshes=new Map();this.boatSilhouettes=new Map();
     this.V=(x=0,y=0,z=0)=>new THREE.Vector3(x,y,z);
     this.skyProjection=`
@@ -1531,8 +1577,11 @@ class SailingScene {
         ${this.skyProjection}
         void main(){vec3 dir=normalize(vP);float h=max(0.,dir.y);vec3 c=mix(bottom,top,pow(clamp(h*3.2,0.,1.),.64));
           vec2 panoramaUV=skyCoordinates(dir);
-          vec3 photo=mix(skySample(skyPhoto,panoramaUV,0.),skySample(skyOvercast,panoramaUV,0.),overcastMix);
-          c=mix(c,photo*1.10,photoMix*smoothstep(-.015,.06,dir.y));
+          vec3 day=skySample(skyPhoto,panoramaUV,0.);
+          // Bring out the blue between clouds while preserving bright tops.
+          day*=mix(vec3(.62,.85,1.14),vec3(1.13),smoothstep(.20,.67,day.r));
+          vec3 photo=mix(day,skySample(skyOvercast,panoramaUV,0.),overcastMix);
+          c=mix(c,photo,photoMix*smoothstep(-.015,.06,dir.y));
           float solar=max(0.,dot(dir,sunDir));
           c+=pow(solar,46.)*vec3(.21,.17,.11)*(1.-overcastMix)+pow(solar,15.)*vec3(.48,.18,.045)*warmth;
           c=mix(c,horizon,distanceHaze*(1.-smoothstep(.012,.14,dir.y)));
@@ -1551,7 +1600,7 @@ class SailingScene {
     const sunTexture=new T.CanvasTexture(c);sunTexture.colorSpace=T.SRGBColorSpace;const sunSprite=this.sunSprite=new T.Sprite(new T.SpriteMaterial({map:sunTexture,transparent:true,depthWrite:false,fog:false}));sunSprite.position.set(-460,520,-650);sunSprite.scale.set(190,190,1);this.scene.add(sunSprite);
   }
   buildRippleNormals(){
-    const T=this.T,size=128,bytes=new Uint8Array(size*size*4);
+    const T=this.T,{width:size,data:foam}=this.hullWater.texture.image,bytes=new Uint8Array(size*size*4);
     // Integer frequencies keep the tile continuous at both wrapping edges.
     // This stores the gradient of one periodic height field in linear space.
     const spectrum=[
@@ -1571,6 +1620,8 @@ class SailingScene {
       const offset=(y*size+x)*4;
       bytes[offset]=Math.round(127.5+127.5*clamp(dx,-1,1));
       bytes[offset+1]=Math.round(127.5+127.5*clamp(dy,-1,1));
+      // Reuse the foam pattern in the spare channel of the ripple lookup.
+      bytes[offset+2]=Math.round(.46*foam[offset]+.44*foam[offset+1]+.10*foam[offset+2]);
       bytes[offset+3]=255;
     }
     const texture=new T.DataTexture(bytes,size,size,T.RGBAFormat);
@@ -1592,12 +1643,13 @@ class SailingScene {
       sunDir:{value:this.V(-.45,.72,-.52).normalize()},nearColor:{value:new T.Color('#138c96')},deepColor:{value:new T.Color('#277b98')},horizonColor:{value:new T.Color('#c1e1e6')},hullInverse:{value:new T.Matrix4()},hullBounds:{value:new T.Vector4(-2.1,2.2,.685,.222)},hullShape:{value:new T.Vector4(.34,.08,1.7,.04)},hullStations:{value:Array.from({length:16},()=>new T.Vector2(0,0))},hullStationCount:{value:0},hullCount:{value:1},hullOffsets:{value:new T.Vector2(0,0)},cockpitBox:{value:new T.Vector4(-1.25,.32,.35,.015)},cockpitWet:{value:0},cockpitRadius:{value:.12},cockpitTaper:{value:1}};
     Object.assign(this.waterUniforms,{windChopDrift:{value:new T.Vector4()},
       waterDetail:{value:1},waterFade:{value:new T.Vector2()},waterOptics:{value:new T.Vector2()},waveManaged:{value:new T.Vector2()},waveSeed:{value:new T.Vector2()},wavePathFrom:{value:null},wavePathTo:{value:null},
+      chopFrom:{value:this.V(1,1,this.P.CREST_BEND)},chopTo:{value:this.V(1,1,this.P.CREST_BEND)},
       waveShape:{value:new T.Vector4(this.P.CHOP_PERIOD,this.P.SWELL_BEND,this.P.CHOP_PERIOD,this.P.SWELL_BEND)}});
     const wc=this.P.WAVE_COMPONENTS,n=x=>'('+Number(x).toFixed(9)+')';
     const wavesGLSL=`
       ${depth.shader}
       ${global.SailingShelter.shader}
-      uniform vec3 waveFrom,waveTo;uniform float waveBlend,windWaveScale;
+      uniform vec3 waveFrom,waveTo,chopFrom,chopTo;uniform float waveBlend,windWaveScale;
       uniform vec2 waveWindAngles,waveCoupled,waveSpread,waveManaged,waveSeed;
       uniform vec4 waveShape;
       uniform sampler2D wavePathFrom,wavePathTo;
@@ -1643,7 +1695,7 @@ class SailingScene {
         swell=vec3(swell.x*limit.x,swell.yz*limit.x+swell.x*slope);
         chop=vec3(chop.x*limit.x,chop.yz*limit.x+chop.x*slope);
       }
-      vec4 waveOne(vec2 p,vec3 profile,vec2 shape,float windAngle,float coupled,float spread,float managed,float seed,sampler2D exposureMap,sampler2D pathMap,vec2 radial,vec2 spacing,float d){
+      vec4 waveOne(vec2 p,vec3 profile,vec3 chopSpectrum,vec2 shape,float windAngle,float coupled,float spread,float managed,float seed,sampler2D exposureMap,sampler2D pathMap,vec2 radial,vec2 spacing,float d){
         float h=0.,dx=0.,dz=0.,curvature=0.;
         
         vec2 tangent=vec2(-radial.y,radial.x);
@@ -1662,25 +1714,28 @@ class SailingScene {
         WAVE_TERMS
         return vec4(h,dx,dz,curvature);
       }
+      vec4 waveAtDepth(vec2 p,vec2 radial,vec2 spacing,float d){
+        if(waveBlend>=1.)return waveOne(p,waveTo,chopTo,waveShape.zw,waveWindAngles.y,waveCoupled.y,waveSpread.y,waveManaged.y,waveSeed.y,waveExposureTo,wavePathTo,radial,spacing,d);
+        return mix(waveOne(p,waveFrom,chopFrom,waveShape.xy,waveWindAngles.x,waveCoupled.x,waveSpread.x,waveManaged.x,waveSeed.x,waveExposureFrom,wavePathFrom,radial,spacing,d),
+          waveOne(p,waveTo,chopTo,waveShape.zw,waveWindAngles.y,waveCoupled.y,waveSpread.y,waveManaged.y,waveSeed.y,waveExposureTo,wavePathTo,radial,spacing,d),waveBlend);
+      }
       vec4 waveWithLod(vec2 p,vec2 radial,vec2 spacing){
-        float d=waveShelterEnabled>.5?seaDepth(p):40.;
-        if(waveBlend>=1.)return waveOne(p,waveTo,waveShape.zw,waveWindAngles.y,waveCoupled.y,waveSpread.y,waveManaged.y,waveSeed.y,waveExposureTo,wavePathTo,radial,spacing,d);
-        return mix(waveOne(p,waveFrom,waveShape.xy,waveWindAngles.x,waveCoupled.x,waveSpread.x,waveManaged.x,waveSeed.x,waveExposureFrom,wavePathFrom,radial,spacing,d),
-          waveOne(p,waveTo,waveShape.zw,waveWindAngles.y,waveCoupled.y,waveSpread.y,waveManaged.y,waveSeed.y,waveExposureTo,wavePathTo,radial,spacing,d),waveBlend);
+        return waveAtDepth(p,radial,spacing,waveShelterEnabled>.5?seaDepth(p):40.);
       }
       vec4 wave(vec2 p){return waveWithLod(p,vec2(1.,0.),vec2(0.));}
     `;
     this.waveComponents=wc;this.waveShaderTemplate=wavesGLSL;
+    const firstChop=wc.findIndex(w=>w.windSea);
     this.waveTermStrings=wc.map((w,i)=>{
       const path=w.windSea?'y':'x';
       const period=w.windSea?'mix(1.,shape.x,managed)'
         :w.managedPeriod===1?'profile.y':`profile.y*mix(1.,${n(w.managedPeriod)},managed)`;
       const scale=w.windSea
-        ?`mix(sea,1.,managed)*profile.z*windWaveScale${w.managedOnly?'*managed':''}`
+        ?`mix(sea,1.,managed)*profile.z*windWaveScale*chopSpectrum.${i===firstChop?'x':'y'}${w.managedOnly?'*managed':''}`
         :`sea*mix(1.,${n(w.swellGain)},managed)`;
       const exposure=w.windSea?'shortSea':'swell',bearing=w.windSea?'windAngle':'profile.x';
       const width=w.windSea?`mix(spread,${n(this.P.CHOP_SPREAD)},managed)`:`spread*mix(1.,${n(this.P.SWELL_SPREAD)},managed)`;
-      const bend=w.windSea?n(this.P.CREST_BEND):`mix(${n(this.P.CREST_BEND)},shape.y,managed)`;
+      const bend=w.windSea?'chopSpectrum.z':`mix(${n(this.P.CREST_BEND)},shape.y,managed)`;
       return `{
         float amplitude=${n(w.amplitude)}*(${scale});
         if(amplitude>0.){
@@ -1709,20 +1764,25 @@ class SailingScene {
     });
     this.waveShader=wavesGLSL.replace('WAVE_TERMS',this.waveTermStrings.join(''));
     const vertex=`uniform float time;uniform float sea;uniform vec2 waterFade;attribute vec2 waveSpacing;
+      uniform float windSpeed,windDirection,gustStrength;varying vec4 vSite;
+      ${global.SailingWind.shader}
       varying vec3 vWorld;varying vec2 vSlope;varying float vCurvature,vWake;${this.waveShader}
       ${global.SailingHullWater.waveShader}
       void main(){vec4 p=modelMatrix*vec4(position,1.);
         float radius=length(position.xz);
+        // Wind gusts and depth vary across metres. Sample them on the water
+        // grid, then interpolate across each facet instead of per pixel.
+        float d=seaDepth(p.xz);
+        vSite=vec4(radius<170.?localWind(p.xz):vec3(0.,0.,windSpeed),d);
         vec4 w=vec4(0.);
         if(radius<waterFade.y){
           vec2 radial=radius>.01?position.xz/radius:vec2(1.,0.);
-          w=waveWithLod(p.xz,radial,waveSpacing)*(1.-smoothstep(waterFade.x,waterFade.y,radius));
+          w=waveAtDepth(p.xz,radial,waveSpacing,waveShelterEnabled>.5?d:40.)*(1.-smoothstep(waterFade.x,waterFade.y,radius));
         }
         vec4 contact=contactWave(p.xz);p.y=w.x+contact.x;vWorld=p.xyz;vSlope=w.yz+contact.yz;vCurvature=w.w;vWake=contact.w;gl_Position=projectionMatrix*viewMatrix*p;}`;
     const fragment=`uniform float time;uniform float windSpeed;uniform float windDirection;uniform float gustStrength;uniform float rain;uniform float fogDensity;uniform float sunStrength;uniform vec3 sunTint;uniform sampler2D rippleNormals;
       uniform sampler2D skyPhoto,skyOvercast;uniform float photoMix,overcastMix;uniform vec3 skyBlue;uniform vec3 skyCloud;uniform float cloudCover;uniform vec3 sunDir;uniform vec3 nearColor;uniform vec3 deepColor;uniform vec3 horizonColor;uniform int waterView;
-      ${depth.shader}
-      ${global.SailingWind.shader}
+      varying vec4 vSite;
       uniform float seaRipples,waterDetail;
       uniform vec4 windChopDrift;
       uniform vec2 waterOptics;
@@ -1753,23 +1813,44 @@ class SailingScene {
         return hullCount>1&&maskOneHull(p-vec3(0.,0.,hullOffsets.y));
       }
       float hashWater(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
-      vec2 chopSlope(vec2 p,vec3 air,float distanceToEye){
-        if(air.z<=.05||distanceToEye>=112.)return vec2(0.);
+      vec2 chopSlope(vec2 p,vec3 air,float distanceToEye,out float bubbles){
+        bubbles=0.;
+        if(air.z<=.05)return vec2(0.);
         // Fine capillary ripples soften reflections in moving air. Swell
         // shape and slopes come from the same fronts as mesh and buoyancy.
-        vec2 windUV=p*.47-windChopDrift.xy;
-        windUV+=.045*sin(p.yx*vec2(.36,.22)+p*.18);
-        float mipBias=mix(-.45,1.25,smoothstep(12.,105.,distanceToEye));
-        vec2 fine=texture2D(rippleNormals,windUV,mipBias).rg*2.-1.;
+        // The long waves compress the ripples as their faces steepen.
+        // Distort in world space so the texture stays put when turning.
+        vec2 advected=p+.34*vSlope+.09*vWorld.y*air.xy;
+        vec2 windUV=advected*.58-windChopDrift.xy;
+        windUV+=.083*sin(p.yx*vec2(.36,.22)+p*.18);
+        float mipBias=mix(-.85,.1,smoothstep(16.,105.,distanceToEye));
+        vec3 ripple=texture2D(rippleNormals,windUV,mipBias).rgb;
+        vec2 fine=ripple.rg*2.-1.;
+        bubbles=ripple.b;
         // Cross ripples break up the repeating highlights near the hull.
-        if(waterDetail>=.9&&distanceToEye<42.){
-          vec2 crossUV=vec2(p.y,-p.x)*.29-windChopDrift.zw;
-          vec2 crossSlope=texture2D(rippleNormals,crossUV,mipBias).rg*2.-1.;
-          fine+=vec2(-crossSlope.y,crossSlope.x)*(.52*(1.-smoothstep(16.,42.,distanceToEye)));
+        if(waterDetail>.6){
+          vec2 crossUV=vec2(advected.y,-advected.x)*.136-windChopDrift.zw;
+          crossUV+=vec2(.027,-.039)*vWorld.y+vec2(.014,.017)*fine;
+          vec3 crossing=texture2D(rippleNormals,crossUV,mipBias).rgb;
+          vec2 crossSlope=crossing.rg*2.-1.;
+          bubbles=mix(bubbles,crossing.b,.32);
+          fine+=vec2(-crossSlope.y,crossSlope.x)*.83;
+          // Short wavelets move at a different phase speed. Fade the
+          // finest band before it becomes smaller than a screen pixel.
+          if(waterDetail>.8&&distanceToEye<31.){
+            vec2 grainUV=mat2(.8,.6,-.6,.8)*(advected*1.52)-windChopDrift.xy*2.;
+            vec3 grain=texture2D(rippleNormals,grainUV+.02*fine,-.42).rgb;
+            float fade=1.-smoothstep(10.,31.,distanceToEye);
+            fine+=mat2(.8,-.6,.6,.8)*(grain.rg*2.-1.)*(.92*fade);
+            bubbles=mix(bubbles,grain.b,fade*.33);
+          }
         }
-        float windDetail=smoothstep(.05,7.,air.z)*(1.-smoothstep(23.,112.,distanceToEye));
+        float windDetail=smoothstep(.05,6.,air.z)*(1.-smoothstep(60.,145.,distanceToEye));
         vec2 alongWind=air.xy*dot(fine,air.xy);
-        return (.69*fine+.46*alongWind)*(windDetail*(.057+.109*seaRipples));
+        // Capillary roughness rises on the windward face. Sheltered
+        // troughs carry fewer broken reflections than exposed crests.
+        float exposure=clamp(1.+.27*vWorld.y+1.25*dot(vSlope,air.xy),.60,1.65);
+        return (.94*fine+.56*alongWind)*(windDetail*(.096+.148*seaRipples)*exposure);
       }
       float sunGlint(vec3 normal,vec3 eye,float roughness){
         vec3 halfVector=normalize(sunDir+eye);
@@ -1797,13 +1878,14 @@ class SailingScene {
         float smoothSea=1.-smoothstep(0.,.35,seaRipples);
         float faceTilt=clamp(dot(vSlope,eye.xz)*mix(7.4,13.4,smoothSea),-1.,1.);
         float crestLight=smoothstep(mix(.004,.0018,smoothSea),mix(.034,.016,smoothSea),vCurvature);
-        float waveLight=1.+(.36*faceTilt+.15*crestLight)*(1.-smoothstep(.30,.80,eye.y));
+        float waveLight=1.+(.31*faceTilt+.12*crestLight)*(1.-smoothstep(.30,.80,eye.y));
+        vec3 offshore=deepColor*vec3(.34,.54,.56);
         vec3 farColor=vec3(0.);
         if(simplified>0.){
           float reflectedY=reflect(-eye,farNormal).y;
           float farSkyVisible=smoothstep(-.22,.15,reflectedY);
           vec3 farSky=mix(horizonColor*.61,skyBlue,smoothstep(0.,.58,reflectedY));
-          vec3 farBody=deepColor*vec3(.48,.55,.72)*clamp(1.+2.6*dot(farNormal-vec3(0.,1.,0.),sunDir),.57,1.36);
+          vec3 farBody=offshore*clamp(1.+2.6*dot(farNormal-vec3(0.,1.,0.),sunDir),.57,1.36);
           farColor=mix(farBody,farSky,farFresnel*mix(.16,.74,farSkyVisible))*waveLight;
         }
         if(simplified>=1.){
@@ -1813,12 +1895,13 @@ class SailingScene {
           return;
         }
         if(maskHull(vWorld))discard;
-        float depth=seaDepth(vWorld.xz);
+        float depth=vSite.w;
         vec3 air=vec3(0.,0.,windSpeed);
         vec2 small=vec2(0.);
-        if(distanceToEye<112.){
-          air=localWind(vWorld.xz);
-          small=chopSlope(vWorld.xz,air,distanceToEye)
+        float bubbles=0.;
+        if(distanceToEye<145.){
+          air=vSite.xyz;
+          small=chopSlope(vWorld.xz,air,distanceToEye,bubbles)
             *(waterDetail>=1.?1.:1.-smoothstep(125.*waterDetail,185.*waterDetail,distanceToEye));
         }
         float disturbed=smoothstep(.006,.095,abs(vWake));
@@ -1842,7 +1925,10 @@ class SailingScene {
         float elevation=max(0.,reflected.y);
         vec3 sky=mix(horizonColor*.73,skyBlue,smoothstep(0.,.68,elevation));
         vec3 photo=sky;
-        bool photoRange=waterDetail>=1.||distanceToEye<220.*waterDetail;
+        // The small buffer can't resolve distant reflected cloud detail.
+        // Use the analytic sky beyond the boat on low, everywhere on minimum.
+        float photoEnd=waterDetail<.6?0.:waterDetail<.7?54.:220.*waterDetail;
+        bool photoRange=waterDetail>=1.||distanceToEye<photoEnd;
         #if __VERSION__ >= 300
           if(photoMix>0.&&photoRange){
         #else
@@ -1854,15 +1940,14 @@ class SailingScene {
           if(overcastMix<=0.)photo=skySample(skyPhoto,uv,bias);
           else if(overcastMix>=1.)photo=skySample(skyOvercast,uv,bias);
           else photo=mix(skySample(skyPhoto,uv,bias),skySample(skyOvercast,uv,bias),overcastMix);
-          if(waterDetail<1.)photo=mix(photo,sky,smoothstep(150.*waterDetail,220.*waterDetail,distanceToEye));
+          if(waterDetail<1.)photo=mix(photo,sky,smoothstep(.68*photoEnd,photoEnd,distanceToEye));
         }
-        vec3 body=mix(nearColor*.73,deepColor*vec3(.48,.55,.72),smoothstep(5.,19.,depth));
-        body=mix(body,vec3(.039,.105,.095),(1.-smoothstep(.7,7.,depth))*.58);
-        body=mix(body,vec3(dot(body,vec3(.2126,.7152,.0722))),.14*smoothstep(7.,27.,depth));
+        vec3 body=mix(nearColor*vec3(.55,1.14,.91),offshore,smoothstep(4.,22.,depth));
+        body=mix(body,vec3(.078,.196,.146),(1.-smoothstep(.7,7.,depth))*.66);
         float skyVisible=smoothstep(-.22,.17,reflected.y);
         // Broad sky reflections stay visible between the glints. Wind
         // roughness scatters the sharper cloud image on the facing water.
-        vec3 incoming=mix(sky,photo*.94,photoMix*mix(.64,.28,smoothstep(.12,9.,air.z)));
+        vec3 incoming=mix(sky,photo*.91,photoMix*mix(.65,.39,smoothstep(.12,9.,air.z)));
         vec3 reflection=mix(body*.88,incoming,skyVisible);
         if(boatReflectionEnabled>.5&&distanceToEye<112.){
           vec4 projected=boatReflectionMatrix*vec4(vWorld.x,boatReflectionHeight,vWorld.z,1.);
@@ -1877,13 +1962,26 @@ class SailingScene {
         float fresnel=.0204+.9796*pow(1.-clamp(dot(eye,optical),0.,1.),5.);
         float reflectance=mix(fresnel,farFresnel,smoothstep(55.,300.,distanceToEye));
         float light=clamp(1.+2.6*(dot(surfaceNormal,sunDir)-sunDir.y),.57,1.36);
-        float relief=clamp(vWorld.y/.66,-1.,1.)*.12*(1.-smoothstep(130.,300.,distanceToEye));
+        float relief=clamp(vWorld.y/.58,-1.,1.)*.26*(1.-smoothstep(130.,300.,distanceToEye));
         float crestTone=.065*smoothstep(.006,.052,vCurvature)*(1.-smoothstep(95.,245.,distanceToEye));
         float wakeCrest=smoothstep(.014,.12,vWake),wakeTrough=smoothstep(.012,.13,-vWake);
         body*=light*(.94+relief+crestTone+.29*wakeCrest-.19*wakeTrough);
-        float roughness=.106+.024*disturbed+.068*smoothstep(2.,15.,air.z)+.048*smoothstep(35.,140.,distanceToEye);
+        // Light scattered through a breaking crest uses the wave curvature
+        // already calculated for the water mesh.
+        float scatter=smoothstep(.02,.24,vCurvature)*(.28+.72*max(0.,faceTilt));
+        body+=vec3(.004,.016,.014)*(scatter+.85*wakeCrest)*sunStrength*(1.-simplified);
+        float roughness=.036+.033*disturbed+.043*smoothstep(2.,15.,air.z)+.104*smoothstep(16.,98.,distanceToEye);
         vec3 glint=sunTint*sunGlint(optical,eye,roughness)*sunStrength*(1.-smoothstep(170.,650.,distanceToEye));
-        vec3 color=mix(body,reflection,reflectance*.80)*waveLight+glint;
+        // Light transmitted through thin, backlit crests and broken
+        // whitecaps. Both follow resolved waves, not screen coordinates.
+        float edging=smoothstep(.04,.31,vCurvature)*smoothstep(.035,.22,length(vSlope));
+        float through=edging*(.38+.62*max(0.,-dot(eye,sunDir)));
+        body+=vec3(.008,.066,.059)*through*sunStrength;
+        float occlusion=1.-.24*smoothstep(.01,.20,-vCurvature);
+        vec3 color=mix(body,reflection,reflectance*.91)*waveLight*occlusion+glint;
+        float ridge=smoothstep(.12,.46,vCurvature)*smoothstep(.10,.29,length(vSlope));
+        float foam=ridge*smoothstep(.40,.66,bubbles+.14*length(small))*smoothstep(4.,11.,air.z);
+        color=mix(color,vec3(.77,.88,.88)*(.36+.51*sunStrength),foam*.86);
         color=mix(mix(color,farColor,simplified),horizonColor,fog);
         if(waterView==1){
           vec3 geometryNormal=normalize(cross(dFdx(vWorld),dFdy(vWorld)));geometryNormal*=sign(geometryNormal.y);
@@ -1928,7 +2026,7 @@ class SailingScene {
     const geometry=this.waterSamples.geometry,{x,y}=this.waterSampleOrigin;
     for(let k=0;k<25;k++){
       const east=x+(k%5-2)*4,north=y+(Math.floor(k/5)-2)*4;
-      geometry.attributes.position.setXYZ(k,east,this.P.waveAt(east,north,s.time,env).height+.033,-north);
+      geometry.attributes.position.setXYZ(k,east,this.P.waveHeightAt(east,north,s.time,env)+.033,-north);
     }
     const c=this.P.configFor(s),bow=this.P.bowWaterContact(s,c,env);
     const beam=global.SailingBoats.halfBeamAt(c,0);
@@ -1959,12 +2057,12 @@ class SailingScene {
     g.setAttribute('waveSpacing',new T.Float32BufferAttribute(spacing,2));
     g.setIndex(indices);return g;
   }
-  buildIslandTerrain(island,material,{sand,grass,stone,darkGrass}){
+  buildIslandTerrain(island,material,{sand,grass,stone,darkGrass,trees,hash}){
     const T=this.T,W=global.SailingWorld,scale=global.ArchipelagoData.horizontalScale,maxEdge=105*scale,tileSize=1100*scale;
     const contour=island.points.map(p=>new T.Vector2(p.x,p.y));
     const faces=T.ShapeUtils.triangulateShape(contour,[]);
     const positions=[],colors=[],indices=[],vertices=new Map(),tiles=new Map(),point=new T.Vector3();
-    const meadow=new T.Color(0xb6a770),wetSand=new T.Color(0x8b856b);
+    const meadow=new T.Color(0xb6ab70),wetSand=new T.Color(0x887e61);
     const heightAt=(x,y)=>Math.max(0,W.islandSample(island,x,y).height);
     const vertex=(p,height)=>{
       const {x,y}=p,key=x+':'+y;
@@ -1974,7 +2072,8 @@ class SailingScene {
       const shade=.5+.5*Math.sin(x*.031+y*.022)*Math.cos(x*.015-y*.026);
       const field=.5+.5*Math.sin(x*.011-y*.019+1.6*Math.sin(y*.033));
       const beach=wetSand.clone().lerp(sand,clamp(h/.75,0,1));
-      const pasture=grass.clone().lerp(meadow,field*(.18+.33*shade)).lerp(darkGrass,(1-field)*.35);
+      const grove=global.SailingWind.grove(x,y);
+      const pasture=grass.clone().lerp(meadow,field*(.18+.38*shade)).lerp(darkGrass,grove*.76);
       const color=beach.lerp(pasture,clamp(h/(1.9+1.15*shade),0,1));
       const index=positions.length/3;
       positions.push(x,h,-y);colors.push(color.r,color.g,color.b);
@@ -1989,6 +2088,19 @@ class SailingScene {
       if(!tile){tile={indices:[],bounds:new T.Box3()};tiles.set(key,tile);}
       tile.indices.push(a,b,c);indices.push(a,b,c);
       for(const index of [a,b,c])tile.bounds.expandByPoint(point.fromArray(positions,index*3));
+      // Sample by ground area, so dense shoreline triangulation doesn't
+      // create a wall of trees. Each trunk sits on the rendered triangle.
+      const h=(positions[a*3+1]+positions[b*3+1]+positions[c*3+1])/3;
+      if(h<2.8||!island.forest)return;
+      const area=1.5*Math.abs((positions[3*a]-x)*(positions[3*b+2]-z)-(positions[3*b]-x)*(positions[3*a+2]-z));
+      const seed=x*17+z*13;
+      if(area<22||hash(seed)>area*island.forest*global.SailingWind.grove(x,-z)/345)return;
+      for(const i of [a,b,c]){
+        const weight=.43+.28*hash(i+seed);
+        const height=h+(positions[i*3+1]-h)*weight;
+        if(height>1.8)trees.push({x:x+(positions[i*3]-x)*weight,y:-(z+(positions[i*3+2]-z)*weight),
+          h:height,size:4.7+hash(i*19+seed)*5.8});
+      }
     };
     const length2=(a,b)=>(a.x-b.x)**2+(a.y-b.y)**2;
     const divide=(a,b,c)=>{
@@ -2046,14 +2158,39 @@ class SailingScene {
       if(!regions.has(regionKey))regions.set(regionKey,[]);
       regions.get(regionKey).push({mesh,...tile});
     }
-    // At sea draw the same shoreline triangles with fewer submissions.
+    // Collapse only dry interior vertices in the distant index. Keep a full
+    // edge around each region so adjacent detail levels share their seams.
+    const regionSize=3*tileSize,cell=regionSize/32,clusters=new Map();
+    const edge=v=>Math.abs(v-Math.round(v/regionSize)*regionSize)<=maxEdge;
+    const coarse=new Uint32Array(normals.count);
+    for(let i=0;i<coarse.length;i++){
+      const x=positions[i*3],h=positions[i*3+1],z=positions[i*3+2];
+      coarse[i]=i;
+      if(h<=1||edge(x)||edge(z))continue;
+      const key=Math.floor(x/cell)*65536+Math.floor(z/cell);
+      if(!clusters.has(key))clusters.set(key,i);
+      coarse[i]=clusters.get(key);
+    }
     for(const tiles of regions.values()){
       if(tiles.length===1){this.terrainRegions.push({bounds:tiles[0].bounds,tiles});continue;}
       const bounds=new T.Box3();
       for(const tile of tiles)bounds.union(tile.bounds);
-      const merged=makeLand(tiles.flatMap(tile=>tile.indices),bounds,this.simpleLandMaterial);
+      const full=tiles.flatMap(tile=>tile.indices);
+      const merged=makeLand(full,bounds,this.simpleLandMaterial);
       merged.visible=false;
-      this.terrainRegions.push({bounds,tiles,merged});
+      let distant;
+      if(full.length>1200){
+        const reduced=[];
+        for(let i=0;i<full.length;i+=3){
+          const a=coarse[full[i]],b=coarse[full[i+1]],c=coarse[full[i+2]];
+          if(a!==b&&b!==c&&c!==a)reduced.push(a,b,c);
+        }
+        if(reduced.length<full.length*.85){
+          distant=makeLand(reduced,bounds,this.simpleLandMaterial);
+          distant.visible=false;
+        }
+      }
+      this.terrainRegions.push({bounds,tiles,merged,distant});
     }
   }
   coastSectors(items,locate){
@@ -2090,15 +2227,14 @@ class SailingScene {
     const T=this.T,W=global.SailingWorld;this.coast=new T.Group();this.coast.name='Fixed world coastline';this.scene.add(this.coast);this.coastTerrain=[];this.terrainRegions=[];
     this.coastDecorations=new T.Group();this.coast.add(this.coastDecorations);this.decorationSectors=[];
     if(!W)return;
-    const sand=new T.Color('#ac986c'),grass=new T.Color('#5b7541'),stone=new T.Color('#969682'),darkGrass=new T.Color('#344d2c');
+    const sand=new T.Color('#c3ad80'),grass=new T.Color('#59734c'),stone=new T.Color('#969682'),darkGrass=new T.Color('#254a39');
     const hash=x=>{const a=Math.sin(x*127.1+311.7)*43758.5453;return a-Math.floor(a);};
     const maps=this.surfaceAssets.maps,landMaterial=global.SailingGraphics.groundMaterial(T,maps);
     this.landMaterial=landMaterial;
-    landMaterial.polygonOffset=true;
-    landMaterial.polygonOffsetUnits=-1;
-    this.simpleLandMaterial=new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide,polygonOffset:true,polygonOffsetUnits:-1});
+    this.simpleLandMaterial=global.SailingGraphics.groundMaterial(T,maps,false);
     this.coast.userData.photographicMaterials=true;
-    for(const island of W.ISLANDS)this.buildIslandTerrain(island,landMaterial,{sand,grass,stone,darkGrass});
+    const trees=[];
+    for(const island of W.ISLANDS)this.buildIslandTerrain(island,landMaterial,{sand,grass,stone,darkGrass,trees,hash});
     // Farmland patches and a narrow road follow the same terrain coordinates.
     // These visual details do not alter the shoreline or seabed collision.
     const fieldVertices=[],fieldColors=[],tones=['#819456','#a6a15d','#718e56','#b4a36b','#68834e'];
@@ -2140,7 +2276,7 @@ class SailingScene {
       });
       mesh.name=name;this.coastDecorations.add(mesh);this.coastDetail(mesh,0);
     }
-    this.planCoastTrees(W.ISLANDS,hash);
+    this.planCoastTrees(trees);
     const matrix=new T.Matrix4(),position=this.V(),rotation=new T.Quaternion(),scale=this.V();
     // Thin broken foam at actual world-space shore contours gives a clear
     // land/water boundary. Its height reads the same surface as the hulls.
@@ -2160,16 +2296,8 @@ class SailingScene {
     }
     this.shoreFoamTiles=[];
   }
-  planCoastTrees(islands,hash){
+  planCoastTrees(candidates){
     const T=this.T;
-    const candidates=[];
-    for(const [k,island] of islands.entries())for(let i=0;i<700;i++){
-      const chance=hash(i*17+k*151),cover=island.forest*1.48;
-      if(chance>cover)continue;
-      const x=island.minX+hash(i*7+k*191)*(island.maxX-island.minX);
-      const y=island.minY+hash(i*11+k*37)*(island.maxY-island.minY);
-      if(chance<=cover*global.SailingWind.grove(x,y))candidates.push({x,y,island,size:4.9+hash(i+k*29)*6.6});
-    }
     this.treeSectors=Array.from(this.coastSectors(candidates,q=>q),points=>{
       const bounds=new T.Box3().setFromPoints(points.map(q=>this.V(q.x,0,-q.y)));
       return {bounds,points,pending:true};
@@ -2188,15 +2316,9 @@ class SailingScene {
     this.treeQueue.sort((a,b)=>a.distance-b.distance);
   }
   buildCoastTreeSector({sector}){
-    const T=this.T,W=global.SailingWorld;
+    const T=this.T,trees=sector.points;
     sector.pending=false;
-    const trees=[];
-    for(const q of sector.points){
-      const terrain=W.islandSample(q.island,q.x,q.y);
-      if(terrain.distance< -8&&terrain.height>1.2)trees.push({...q,h:terrain.height});
-    }
     sector.points=null;
-    if(!trees.length)return;
     if(!this.treeGraphics){
       const canopy=new T.SphereGeometry(1,11,7),foliage=canopy.attributes.position;
       for(let i=0;i<foliage.count;i++){
@@ -2205,7 +2327,10 @@ class SailingScene {
       }
       canopy.computeVertexNormals();
       const smallCanopy=new T.SphereGeometry(1,6,4),trunkGeometry=new T.CylinderGeometry(.30,.44,1,5);
-      const woodMaterial=new T.MeshLambertMaterial({color:'#716d56'}),leafMaterial=new T.MeshLambertMaterial({color:'#2c563e'});
+      // At distances where trunks are culled, extend the canopy to the soil.
+      smallCanopy.scale(1.1,1.3,1.1).translate(0,-.26,0);
+      const woodMaterial=new T.MeshLambertMaterial({color:'#716d56'}),leafMaterial=new T.MeshLambertMaterial({color:'#809c65'});
+      leafMaterial.onBeforeCompile=this.simpleLandMaterial.onBeforeCompile;
       this.treeGraphics={canopy,smallCanopy,trunkGeometry,woodMaterial,leafMaterial};
     }
     const {canopy,smallCanopy,trunkGeometry,woodMaterial,leafMaterial}=this.treeGraphics;
@@ -2216,10 +2341,10 @@ class SailingScene {
     trees.forEach((q,i)=>{
       position.set(q.x,q.h+q.size*.20,-q.y);scale.set(q.size*.15,q.size*.40,q.size*.15);
       matrix.compose(position,rotation,scale);trunks.setMatrixAt(i,matrix);
-      position.y=q.h+q.size*.59;scale.set(q.size*.35,q.size*.42,q.size*.35);
+      position.y=q.h+q.size*.59;scale.set(q.size*.44,q.size*.42,q.size*.39);
       matrix.compose(position,rotation,scale);crowns.setMatrixAt(i,matrix);
       const seed=Math.sin((q.x*41+19)*127.1+311.7)*43758.5453;
-      crowns.setColorAt(i,tone.copy(darkerLeaf).lerp(lighterLeaf,(seed-Math.floor(seed))*.38));
+      crowns.setColorAt(i,tone.copy(darkerLeaf).lerp(lighterLeaf,seed-Math.floor(seed)));
     });
     this.coastDecorations.add(trunks,crowns);
     this.coastDetail(trunks,0);
@@ -2311,13 +2436,17 @@ class SailingScene {
     const {x,z}=this.camera.position,budget=this.graphicsProfile,origin=this.sceneRangeEye;
     if(!origin||Math.hypot(x-origin.x,z-origin.z)>=8){
       this.sceneRangeEye={x,z};
-      const [near,middle,far]=budget.detailRanges,landRange=VIEW_DISTANCE;
+      const [near,middle,far]=budget.detailRanges;
+      const landRange=budget.landRange??VIEW_DISTANCE;
+      const houseRange=budget.landRange?far*3:landRange;
       const detailScale=1-.16*this.cpuDetail;
-      for(const {bounds,tiles,merged} of this.terrainRegions){
+      for(const {bounds,tiles,merged,distant} of this.terrainRegions){
         const distance=distanceToBounds(bounds,x,z);
         const visible=distance<landRange;
-        const useTiles=visible&&(!merged||inDetailRange(distance,middle+65,!merged.visible));
-        if(merged)merged.visible=visible&&!useTiles;
+        const useTiles=visible&&(!merged||inDetailRange(distance,middle+65,!merged.visible&&!distant?.visible));
+        if(distant)distant.visible=visible&&!useTiles&&!!budget.landRange&&
+          !inDetailRange(distance,far,!distant.visible);
+        if(merged)merged.visible=visible&&!useTiles&&!distant?.visible;
         for(const {mesh,bounds} of tiles){
           const range=useTiles?distanceToBounds(bounds,x,z):Infinity;
           mesh.visible=range<landRange;
@@ -2334,8 +2463,8 @@ class SailingScene {
         }
       }
       for(const node of this.landmarkNodes){
-        const {shoreBounds}=node.userData;
-        if(shoreBounds)node.visible=distanceToBounds(shoreBounds,x,z)<landRange;
+        const {shoreBounds,kind}=node.userData;
+        if(shoreBounds)node.visible=distanceToBounds(shoreBounds,x,z)<(kind==='house'?houseRange:landRange);
       }
       for(const b of this.moored)b.group.visible=inDetailRange(Math.hypot(b.x-x,b.z-z),620,b.group.visible);
       this.queueCoastTrees(s,x,z,far*detailScale);
@@ -2455,6 +2584,7 @@ class SailingScene {
           return buildFixtures(g,items);
         }});
       }
+      g.userData.kind=landmark.kind;
       if(g.children.length)g.userData.shoreBounds=new T.Box3().setFromObject(g);
     }
     if(!this.lighthouseLamp){this.lighthouseLamp=this.mesh(new T.SphereGeometry(.01),this.mat('#e4d9b5',{emissive:'#ffd595',emissiveIntensity:.2}),this.coast);this.lighthouseLamp.visible=false;}
@@ -2487,6 +2617,7 @@ class SailingScene {
     set(this.scene.background,a.skyBottom,this.clearAtmosphere.skyBottom);
     set(this.scene.fog.color,a.horizon,this.clearAtmosphere.horizon);
     this.sky.material.uniforms.horizon.value.copy(this.scene.fog.color);
+    this.sky.material.uniforms.distanceHaze.value=clamp(a.fog*3.4,0,1);
     this.scene.fog.density=a.fogDensity??.00013;
     set(this.hemi.color,a.hemiSky,this.clearAtmosphere.hemiSky);set(this.hemi.groundColor,a.hemiGround,this.clearAtmosphere.hemiGround);this.hemi.intensity=a.hemiIntensity;
     set(this.sun.color,a.sunColor,this.clearAtmosphere.sunColor);this.sun.intensity=a.sunIntensity*(1-.14*overcast);this.renderer.toneMappingExposure=a.exposure;
@@ -2503,7 +2634,7 @@ class SailingScene {
     if(this.deckMaterial)this.deckMaterial.roughness=(this.isFoiler?.38:this.laserDetailed?.57:.72)-.2*a.rain;
     this.shoreWindowMaterial.emissiveIntensity=.02+.7*a.sunWarmth+.04*a.clouds;this.lighthouseLamp.material.emissiveIntensity=.22+1.5*a.sunWarmth+a.fog*(.3+.7*Math.pow(Math.max(0,Math.sin(s.time*1.6)),6));
     for(const b of this.moored){
-      if(b.group.visible&&(b.x-s.x)**2+(b.z+s.y)**2<460**2)b.group.position.y=this.P.waveAt(b.x,-b.z,s.time,env).height+.1;
+      if(b.group.visible&&(b.x-s.x)**2+(b.z+s.y)**2<460**2)b.group.position.y=this.P.waveHeightAt(b.x,-b.z,s.time,env)+.1;
     }
     if(this.farCoast){this.farCoast.visible=!!this.isFoiler;for(const o of this.farCoast.children){o.material.opacity=.20*(1-a.fog)*Math.max(.18,1-a.rain*.65);o.material.color.copy(this.scene.fog.color).lerp(new this.T.Color('#688d8c'),.38);}}
     this.birds.visible=this.graphicsProfile.birds&&Math.hypot(this.birdAnchor.x-this.camera.position.x,this.birdAnchor.y+this.camera.position.z)<950;
@@ -2847,7 +2978,7 @@ class SailingScene {
     const sections=m.hullSections,sx=m.length/4.23,sz=m.beam/1.37,deck=m.deckY;
     this.rig={mastTop:m.mastHeight??deck+5.92,boomY:m.boomY??deck+.758,boomLength:m.boomLength??2.73*Math.sqrt(m.sailArea/7.06),foot:m.sailFoot??2.67*Math.sqrt(m.sailArea/7.06)};
     this.rig.luff=m.sailLuff??this.rig.mastTop-this.rig.boomY;
-    if(this.isCat){this.buildCatamaran();this.updateFoilSailDetail();this.configureWaterMask();this.cameraReady=false;this.cameraMode=-1;return;}
+    if(this.isCat){this.buildCatamaran();this.configureWaterMask();this.cameraReady=false;this.cameraMode=-1;return;}
     if(this.laserDetailed){
       const detail=global.TackLaserDetail;
       const shell=detail.create(T,'Hull'),moulding=detail.create(T,'Deck');
@@ -2910,7 +3041,7 @@ class SailingScene {
       const wg=new T.BufferGeometry();wg.setAttribute('position',new T.Float32BufferAttribute(wallP,3));wg.setIndex(wallI);wg.computeVertexNormals();this.mesh(wg,this.mat('#e1e8e5',{side:T.DoubleSide}),this.hull).receiveShadow=true;
       const coaming=(m.racingYacht?hole.filter(p=>p.x>c.x0+.09):hole).map(p=>this.V(p.x,deck+.012,-p.y));this.mesh(new T.TubeGeometry(new T.CatmullRomCurve3(coaming),72,.013,5,false),white,this.hull);
     }
-    if(this.isFoiler){this.buildFoilerRig();this.updateFoilSailDetail();this.configureWaterMask();this.cameraReady=false;this.cameraMode=-1;return;}
+    if(this.isFoiler){this.buildFoilerRig();this.configureWaterMask();this.cameraReady=false;this.cameraMode=-1;return;}
     if(this.isYacht){this.buildYachtRig();this.configureWaterMask();this.cameraReady=false;this.cameraMode=-1;return;}
     // One central hiking strap: the same feet coordinates used by the crew model
     // remain beneath this flexible webbing when the sailor hangs from the side.
@@ -2933,10 +3064,11 @@ class SailingScene {
     this.boomPivot=new T.Group();this.boomPivot.position.set(this.mastX,this.rig.boomY,0);this.hull.add(this.boomPivot);
     this.boom=this.cylinder([-.015,0,0],[-this.rig.boomLength,0,0],.028,sportCarbon||metal,this.boomPivot);this.boom.castShadow=true;this.cylinder([-.04,0,0],[-.04,-.18,0],.038,black,this.boomPivot);
     this.vang=this.line([[this.mastX,deck+.06,0],[this.mastX-.9,this.rig.boomY,0]],'#d8be7d',this.hull);
-    this.sailRows=28;this.sailCols=20;const pos=[],uv=[],tri=[];
-    for(let j=0;j<=this.sailRows;j++)for(let i=0;i<=this.sailCols;i++){pos.push(0,0,0);uv.push(i/this.sailCols,j/this.sailRows);if(j<this.sailRows&&i<this.sailCols){const a=j*(this.sailCols+1)+i,b=a+this.sailCols+1;tri.push(a,b,a+1,a+1,b,b+1);}}
-    const sg=new T.BufferGeometry();sg.setAttribute('position',new T.Float32BufferAttribute(pos,3));sg.setAttribute('uv',new T.Float32BufferAttribute(uv,2));sg.setIndex(tri);sg.computeVertexNormals();
-    this.sailMesh=this.mesh(sg,new T.MeshPhysicalMaterial({map:this.makeSailTexture(),bumpMap:this.detailTexture('cloth'),bumpScale:.002,color:'#fffdf2',side:T.DoubleSide,roughness:.73,metalness:0,transparent:true,opacity:.97,depthWrite:true,transmission:0}),this.hull);this.sailCloth(this.sailMesh.material);this.sailMesh.castShadow=true;this.sailMesh.receiveShadow=true;this.sailMesh.frustumCulled=false;this.sailMesh.userData.grid={rows:this.sailRows,cols:this.sailCols};
+    this.sailRows=28;this.sailCols=20;
+    this.sailMesh=this.makeSailGrid(this.sailRows,this.sailCols,new T.MeshPhysicalMaterial({
+      map:this.makeSailTexture(),color:'#fffdf2',side:T.DoubleSide,roughness:.73,metalness:0,
+      transparent:true,opacity:.97,depthWrite:true,transmission:0
+    }));
     this.sailEdge=this.line(Array.from({length:57},()=>[0,0,0]),'#aab6b8',this.hull,.65);this.telltales=[];for(const v of [.29,.52,.73])for(const side of [-1,1])this.telltales.push({line:this.line(Array.from({length:9},()=>[0,0,0]),side<0?'#ec7354':'#30a9a4',this.hull),v,side});
     this.sheetLine=this.line(Array.from({length:37},()=>[0,0,0]),'#d9caa7',this.hull);
     // The tiller is forward of the hinge, opposite the deflected blade.
@@ -3386,7 +3518,14 @@ class SailingScene {
     this.updateSailGrid(this.sailMesh,s,false);
     if(jibUp)this.updateSailGrid(this.jibMesh,s,true);
     for(const [line,jib] of [[this.sailEdge,false],[this.jibEdge,true]]){if(jib&&!jibUp)continue;const p=line.geometry.attributes.position.array,n=p.length/3,half=Math.ceil(n/2);for(let i=0;i<n;i++){const u=i<half?1:0,v=i<half?i/(half-1):(n-1-i)/(n-half-1),q=jib?this.jibFoilerPoint(u,v,s):this.mainFoilerPoint(u,v,s);p[i*3]=q.x;p[i*3+1]=q.y;p[i*3+2]=q.z;}line.geometry.attributes.position.needsUpdate=true;}
-    for(const b of this.mainBattens){const p=b.line.geometry.attributes.position.array;for(let i=0;i<17;i++){const q=this.mainFoilerPoint(.36+.63*i/16,b.v,s);p[i*3]=q.x;p[i*3+1]=q.y;p[i*3+2]=q.z+.008;}b.line.geometry.attributes.position.needsUpdate=true;}
+    for(const b of this.mainBattens){
+      const p=b.line.geometry.attributes.position,row=this.mainFoilerRow(b.v,s);
+      for(let i=0;i<17;i++){
+        const q=this.sailRowPoint(row,.36+.63*i/16,0);
+        p.setXYZ(i,q.x,q.y,q.z+.008);
+      }
+      p.needsUpdate=true;
+    }
     const top=this.foilerMastPoint(this.rig.mastTop,s);this.updateLine(this.forestay,[this.jibFoilerPoint(0,0,s,true),this.jibFoilerPoint(0,1,s,true)]);this.updateLine(this.backstay,[this.V(m.hullSections[0][0]+.25,deck,0),top]);
     for(let i=0;i<2;i++){const side=i?1:-1;this.updateLine(this.shrouds[i],[this.V(this.mastX-.60,deck,side*m.beam*.43),this.foilerMastPoint(this.rig.mastTop*.53,s).add(this.V(-.18,0,side*m.beam*.36)),top]);}
     const clew=this.mainFoilerPoint(1,0,s);this.updateLine(this.mainSheet,[clew,this.V(c.x1-.40,deck+.06,0)]);this.updateLine(this.vang,[this.V(this.mastX,deck+.10,0),this.V(this.mastX-Math.cos(s.boom)*1.6,this.rig.boomY,Math.sin(s.boom)*1.6)]);for(const sheet of this.jibSheets)sheet.visible=jibUp;
@@ -3442,7 +3581,7 @@ class SailingScene {
     const {hoist,fill,sideBlend:side}=sp;
     const inflated=clamp((fill/hoist-.18)/.60,0,1),cloth=hoist*(.50+.50*inflated*inflated*(3-2*inflated));
     const flap=sp.flutter??0,collapse=clamp(((sp.luff??0)-.40)/.60,0,1),deck=m.deckY;
-    const phase=s.time*(code0?9:gennaker?8:7);
+    const phase=(s.rig?.ripplePhase??s.time*18)*(code0?.65:gennaker?.57:.48);
     const mesh=code0?this.code0Mesh:gennaker?this.gennakerMesh:this.spinnakerMesh;
     const {rows,cols}=mesh.userData.grid,positions=mesh.geometry.attributes.position;
     if(asymmetric){
@@ -3458,7 +3597,9 @@ class SailingScene {
           const u=i/cols,along=chord*u,billow=(code0?.72:2.08)*Math.sin(Math.PI*u)*span*fill;
           // The tack and head stay fixed. A curl moves the cloth just aft of
           // the luff; only a collapsed sail flaps visibly at the leech as well.
-          const curl=u*(1-u)**6*17,shake=flap*span*(curl*Math.sin(phase+v*7-u*9)+.50*collapse*u**3*Math.sin(phase+v*10));
+          const curl=u*(1-u)**6*17;
+          const shake=flap*span*(curl*Math.sin(phase+v*7-u*9)+collapse*
+            (.38*Math.sin(Math.PI*u)*Math.sin(phase*1.35-v*6-u*13)+.62*u**3*Math.sin(phase+v*10-3)));
           positions.setXYZ(j*(cols+1)+i,
             leadingX-Math.cos(beta)*along+billow+shake*Math.sin(beta),
             base+luff*v*hoist,
@@ -3475,7 +3616,8 @@ class SailingScene {
         for(let i=0;i<=cols;i++){
           const u=i/cols,spread=(2*u-1)*width,belly=Math.sin(Math.PI*u)*span*fill*4.6;
           positions.setXYZ(j*(cols+1)+i,
-            m.mastX+1.3*(1-v)+belly+flap*span*Math.abs(2*u-1)**4*Math.sin(phase+v*8+u*3),
+            m.mastX+1.3*(1-v)+belly+flap*span*(Math.abs(2*u-1)**4*Math.sin(phase+v*8+u*3)
+              +.42*collapse*Math.sin(phase*1.4-v*5-11*u)),
             bottom+(top-bottom)*v*hoist,
             spread+side*.65*hoist*(1-v));
         }
@@ -3507,23 +3649,24 @@ class SailingScene {
     this.sailCloth(material);
     const mesh=this.mesh(this.sailGridGeometry(rows,cols),material,parent);mesh.castShadow=true;mesh.receiveShadow=true;mesh.frustumCulled=false;mesh.userData.grid={rows,cols,fullRows:rows,fullCols:cols,compact:false};return mesh;
   }
-  updateFoilSailDetail(){
-    if(!this.isFoiler)return;
-    const compact=!!this.graphicsProfile?.compactSails;
-    for(const mesh of this.isCat?[this.jibMesh]:[this.sailMesh,this.sailSkinMesh,this.jibMesh]){
-      const grid=mesh.userData.grid;
-      if(grid.compact===compact)continue;
-      const scale=compact?.63:1;
-      const rows=Math.ceil(grid.fullRows*scale),cols=Math.ceil(grid.fullCols*scale);
-      mesh.geometry.dispose();
-      mesh.geometry=this.sailGridGeometry(rows,cols);
-      Object.assign(grid,{rows,cols,compact});
-    }
-  }
   sailCloth(material){
     material.bumpMap?.dispose();material.bumpMap=null;
     material.normalMap=global.SailingGraphics.sailWeave(this.T,this.rig.foot,this.rig.luff);
     material.normalScale.set(.065,.065);
+    // Thin sailcloth scatters some sunlight through its back. Use the
+    // displaced surface normal, without a second pass or a shadow map.
+    material.onBeforeCompile=shader=>{
+      shader.fragmentShader=shader.fragmentShader.replace('#include <opaque_fragment>',`
+        #if NUM_DIR_LIGHTS > 0
+          float backLight=max(0.,-dot(normal,directionalLights[0].direction));
+          outgoingLight+=diffuseColor.rgb*directionalLights[0].color*(.14*backLight);
+        #endif
+        // A grazing line of sight crosses more fibres at a crease.
+        float facing=abs(dot(normal,normalize(vViewPosition)));
+        outgoingLight*=.72+.28*smoothstep(.04,.85,facing);
+        #include <opaque_fragment>
+      `);
+    };
   }
   mainFoilerRow(v,s){
     const m=this.model,a=s.sail?.main||s.sail||{},side=s.rig?.sideBlend??a.side??s.sail?.side??(Math.sign(s.boom)||1),angle=(s.boom??a.angle??0)+side*(a.twist??s.sail?.twist??m.baseTwist??.08)*(this.isFoiler?v:v*v);
@@ -3531,7 +3674,7 @@ class SailingScene {
     const height=this.rig.boomY+this.rig.luff*v*(a.luffScale??1),base=this.foilerMastPoint(height,s),edge=Math.max(0,Math.sin(Math.PI*v));
     return {base,width,cos:Math.cos(angle),sin:Math.sin(angle),
       camber:(this.P.mainDraftAt(s.rig,v)??side*(a.camber??m.camber))*width*Math.pow(edge,.35),
-      thickness:.016*width*Math.pow(edge,.3),...this.clothMotion(s.rig,v,width*(m.id==='yacht'?.48:.60)),flutterEdge:.10};
+      thickness:.016*width*Math.pow(edge,.3),...this.clothMotion(s.rig,v,width*(m.id==='yacht'?.48:.60))};
   }
   updateTelltale(t,point,s,length,chord){
     const flow=(t.jib?s.sail?.jib:s.sail?.main)||s.sail||{};
@@ -3562,28 +3705,51 @@ class SailingScene {
     }
     position.needsUpdate=true;
   }
-  clothMotion(rig,v,width,jib=false){
-    const phase=(rig?.flutterPhase??0)-v*9+(jib?1.9:0);
-    const amplitude=width*((jib?rig?.jibFlutter:rig?.flutter)??0)*Math.sin(Math.PI*v);
-    return {flutter:amplitude*Math.sin(phase),fold:amplitude*Math.cos(phase)};
+  clothMotion(rig={},v,width,jib=false){
+    // A row shares one pressure response across its chord. The mast/stay,
+    // head and foot stay attached, while the free edge can shed a wave.
+    const span=Math.sin(Math.PI*v),scale=Math.min(width,3.8)*span;
+    const loose=jib?rig.jibDraftLoose??0:this.P.sailPanelAt(rig.mainDraftLoose??0,rig.midDraftLoose,rig.headDraftLoose??0,v);
+    const rate=jib?rig.jibDraftRate??0:this.P.sailPanelAt(rig.mainDraftRate??0,rig.midDraftRate,rig.headDraftRate??0,v);
+    const wind=rig.rippleWind??0,slack=wind*loose;
+    const impulse=clamp(rate*.95,-1,1);
+    const phase=(rig.flutterPhase??0)-v*9+(jib?1.9:0);
+    const amplitude=(jib?rig.jibFlutter:rig.flutter)??0;
+    const travel=(rig.ripplePhase??0)*(jib?1.13:1)+(jib?2.7:0);
+    const wave=travel+v*5.2+.65*Math.sin(travel*.23+v*3);
+    const crease=travel*1.43-v*12+.6*Math.sin(travel*.31+v*5);
+    const burst=.76+.24*Math.sin(travel*.39-4*v);
+    const fold=scale*(.0028*wind+.073*slack*burst+.025*Math.abs(impulse));
+    const fine=scale*(.0017*wind+.023*slack+.009*Math.abs(impulse));
+    return {
+      flutter:scale*(amplitude*Math.sin(phase)+.095*slack*burst*Math.sin(wave-3.1)+.026*impulse),
+      foldSin:fold*Math.sin(wave),foldCos:fold*Math.cos(wave),
+      fineSin:fine*Math.sin(crease),fineCos:fine*Math.cos(crease),
+      // Folds take up chord length instead of stretching a flat sheet.
+      takeUp:scale*(.050*slack*burst+.010*impulse*impulse)
+    };
   }
   sailColumn(u){
-    // Maximum fullness at 40% chord. A loose panel can ripple behind the
-    // luff; the luff itself stays on its spar or stay.
-    const span=Math.sin(Math.PI*u),envelope=5*u*(1-u)**6;
+    // Cache the spatial half of sin(phase - k*u) once per mesh column.
+    // A broad fold starts near the luff and a finer ripple runs to the leech.
+    const span=Math.sin(Math.PI*u),envelope=span*(1.12-.78*u)+8*u*(1-u)**7;
+    const fine=u*(1.6-.6*u);
     return {u,profile:u*(1-u)*(1.6-u)/.288,span,edge:u**4,
-      foldCos:envelope*Math.cos(12*u),foldSin:envelope*Math.sin(12*u)};
+      foldCos:envelope*Math.cos(10*u),foldSin:envelope*Math.sin(10*u),
+      fineCos:fine*Math.cos(17*u),fineSin:fine*Math.sin(17*u)};
   }
   sailRowDepth(row,column,skin){
-    return row.camber*column.profile+skin*row.thickness*column.span+
-      row.flutter*(column.edge+row.flutterEdge*column.span+column.foldCos)-row.fold*column.foldSin;
+    return row.camber*column.profile+skin*row.thickness*column.span+row.flutter*column.edge+
+      row.foldSin*column.foldCos-row.foldCos*column.foldSin+
+      row.fineSin*column.fineCos-row.fineCos*column.fineSin;
   }
   mainFoilerPoint(u,v,s,skin=0){
     return this.sailRowPoint(this.mainFoilerRow(v,s),u,skin);
   }
   sailRowPoint(row,u,skin){
     const {base,width,cos,sin}=row,depth=this.sailRowDepth(row,this.sailColumn(u),skin);
-    return this.V(base.x-cos*width*u+sin*depth,base.y,base.z+sin*width*u+cos*depth);
+    const along=(width-row.takeUp)*u;
+    return this.V(base.x-cos*along+sin*depth,base.y,base.z+sin*along+cos*depth);
   }
   foilerMastPoint(y,s){const v=clamp((y-this.rig.boomY)/this.rig.luff,0,1),load=clamp(s.sail?.load||0,0,1),side=s.rig?.sideBlend??s.sail?.side??1;return this.V(this.mastX-(this.isYacht?.10:.34)*load*v*v,y,side*(this.isYacht?.055:.20)*load*v*v);}
   jibFoilerRow(v,s,fullStay=false){
@@ -3595,18 +3761,29 @@ class SailingScene {
     const sailTwist=m.racingYacht?m.baseTwist:s.sail?.twist??m.baseTwist??.035,twist=side*sailTwist*.7*(v-.33),beta=angle+twist;
     return {base,width,cos:Math.cos(beta),sin:Math.sin(beta),
       camber:(s.rig?.jibDraft??side*(a.camber??m.camber))*width*Math.sin(Math.PI*v),
-      thickness:0,...this.clothMotion(s.rig,v,width*(m.id==='yacht'?.45:.58),true),flutterEdge:.15};
+      thickness:0,...this.clothMotion(s.rig,v,width*(m.id==='yacht'?.45:.58),true)};
   }
   jibFoilerPoint(u,v,s,fullStay=false){
     return this.sailRowPoint(this.jibFoilerRow(v,s,fullStay),u,0);
   }
   updateSailGrid(mesh,s,jib,skin=0){
-    const grid=mesh.userData.grid,{rows,cols}=grid,position=mesh.geometry.attributes.position;
+    // Only the visible cloth is resampled. The same row functions drive
+    // the luff, clew and pressure response on every graphics profile.
+    const grid=mesh.userData.grid,compact=!!this.graphicsProfile?.compactSails||this.cpuDetail>0;
+    if(grid.compact!==compact){
+      const rows=compact?Math.ceil(grid.fullRows*.63):grid.fullRows;
+      const cols=compact?(this.boatId==='laser'?15:Math.ceil(grid.fullCols*.63)):grid.fullCols;
+      mesh.geometry.dispose();
+      mesh.geometry=this.sailGridGeometry(rows,cols);
+      Object.assign(grid,{rows,cols,compact});
+      if(mesh===this.sailMesh){this.sailRows=rows;this.sailCols=cols;}
+    }
+    const {rows,cols}=grid,position=mesh.geometry.attributes.position;
     if(grid.samples?.length!==cols+1)grid.samples=Array.from({length:cols+1},(_,i)=>this.sailColumn(i/cols));
     let index=0;
     for(let j=0;j<=rows;j++){
       const v=j/rows,row=jib?this.jibFoilerRow(v,s):this.isFoiler||this.isYacht?this.mainFoilerRow(v,s):this.laserSailRow(v,s);
-      const {base,width,cos,sin}=row;
+      const {base,cos,sin}=row,width=row.width-row.takeUp;
       for(const column of grid.samples){
         const u=column.u,depth=this.sailRowDepth(row,column,skin);
         position.setXYZ(index++,base.x-cos*width*u+sin*depth,base.y,base.z+sin*width*u+cos*depth);
@@ -3748,7 +3925,14 @@ class SailingScene {
     this.updateSailGrid(this.sailMesh,s,false,1);this.updateSailGrid(this.sailSkinMesh,s,false,-1);this.updateSailGrid(this.jibMesh,s,true);
     const leech=(line,jib)=>{const a=line.geometry.attributes.position.array,n=a.length/3,half=Math.ceil(n/2);for(let i=0;i<n;i++){const p=jib?this.jibFoilerPoint(i<half?1:0,i<half?i/(half-1):(n-1-i)/(n-half-1),s):this.mainFoilerPoint(i<half?1:0,i<half?i/(half-1):(n-1-i)/(n-half-1),s,0);a[i*3]=p.x;a[i*3+1]=p.y;a[i*3+2]=p.z;}line.geometry.attributes.position.needsUpdate=true;};leech(this.sailEdge,false);leech(this.jibEdge,true);
     this.updateLine(this.forestay,[this.jibFoilerPoint(0,0,s),this.jibFoilerPoint(0,1,s,true)]);
-    for(const b of this.mainBattens){const p=b.line.geometry.attributes.position.array,angle=(s.boom||0)+b.side*(s.sail?.twist||0)*b.v;for(let i=0;i<17;i++){const q=this.mainFoilerPoint(.05+.94*i/16,b.v,s,b.side);q.x+=Math.sin(angle)*b.side*.006;q.z+=Math.cos(angle)*b.side*.006;p[i*3]=q.x;p[i*3+1]=q.y;p[i*3+2]=q.z;}b.line.geometry.attributes.position.needsUpdate=true;}
+    for(const b of this.mainBattens){
+      const p=b.line.geometry.attributes.position,row=this.mainFoilerRow(b.v,s);
+      for(let i=0;i<17;i++){
+        const q=this.sailRowPoint(row,.05+.94*i/16,b.side);
+        p.setXYZ(i,q.x+row.sin*b.side*.006,q.y,q.z+row.cos*b.side*.006);
+      }
+      p.needsUpdate=true;
+    }
     for(let i=0;i<2;i++){const side=i?1:-1;this.updateLine(this.shrouds[i],[this.V(this.mastX-.5,m.deckY,side*2),this.foilerMastPoint(14,s).add(this.V(0,0,side*1.2)),this.foilerMastPoint(23,s)]);}
     this.updateLine(this.mainSheet,[this.mainFoilerPoint(1,0,s,0),this.V(-7.8,m.deckY+.03,0)]);for(const wheel of this.acHelmWheels)wheel.rotation.x=-(s.rudder||0)*4;
     for(const t of this.telltales){
@@ -3851,7 +4035,7 @@ class SailingScene {
     const draft=this.P.mainDraftAt(s.rig,v)??side*(sail.camber??this.model.camber);
     return {base,width:w,cos:Math.cos(beta),sin:Math.sin(beta),
       camber:draft*w*Math.pow(Math.sin(Math.PI*v),.65),thickness:0,
-      ...this.clothMotion(s.rig,v,w*.68),flutterEdge:.16};
+      ...this.clothMotion(s.rig,v,w*.68)};
   }
   sailPoint(u,v,s){return this.sailRowPoint(this.laserSailRow(v,s),u,0);}
   updateBoat(s,env,dt){
@@ -3871,8 +4055,8 @@ class SailingScene {
     if(this.isCat){this.updateCatBoat(s,env);return;}
     if(this.isFoiler){this.updateFoilerBoat(s,env,dt);return;}
     if(this.isYacht){this.updateYachtBoat(s,env,dt);return;}
-    const m=this.model,c=this.cockpitFor(),wp=this.P.waveAt(s.x,s.y,s.time,env);
-    this.boatRoot.position.set(s.x,s.heave??wp.height,-s.y);this.heading.rotation.y=s.theta;
+    const m=this.model,c=this.cockpitFor();
+    this.boatRoot.position.set(s.x,s.heave??this.P.waveHeightAt(s.x,s.y,s.time,env),-s.y);this.heading.rotation.y=s.theta;
     // Exact same Rz(pitch)*Rx(heel) composition as the force model.
     this.hull.rotation.set(s.heel,0,s.pitch||0,'ZXY');
     this.boomPivot.rotation.y=s.boom;this.rudder.rotation.y=s.rudder;
@@ -3880,7 +4064,14 @@ class SailingScene {
     for(let i=0;i<this.mast.length;i++){const a=deck+(this.rig.mastTop-deck)*i/12,b=deck+(this.rig.mastTop-deck)*(i+1)/12;
       this.rod(this.mast[i],[this.mastX-.075*load*Math.pow(clamp((a-this.rig.boomY-.01)/this.rig.luff,0,1),2),a,0],[this.mastX-.075*load*Math.pow(clamp((b-this.rig.boomY-.01)/this.rig.luff,0,1),2),b,0]);}
     this.updateSailGrid(this.sailMesh,s,false);
-    for(const batten of this.sportBattens||[]){const a=batten.line.geometry.attributes.position.array;for(let i=0;i<17;i++){const p=this.sailPoint((batten.start??.035)+(1-(batten.start??.035))*.98*i/16,batten.v,s);a[i*3]=p.x;a[i*3+1]=p.y;a[i*3+2]=p.z+.003;}batten.line.geometry.attributes.position.needsUpdate=true;}
+    for(const batten of this.sportBattens||[]){
+      const a=batten.line.geometry.attributes.position,row=this.laserSailRow(batten.v,s),start=batten.start??.035;
+      for(let i=0;i<17;i++){
+        const p=this.sailRowPoint(row,start+(1-start)*.98*i/16,0);
+        a.setXYZ(i,p.x,p.y,p.z+.003);
+      }
+      a.needsUpdate=true;
+    }
     for(const g of this.sailGrommets){g.mesh.position.copy(this.sailPoint(g.u,g.v,s));g.mesh.rotation.y=s.boom+Math.sign(s.boom||1)*(s.sail?.twist||0)*g.v*g.v;}
     const ea=this.sailEdge.geometry.attributes.position.array;for(let i=0;i<57;i++){const p=i<29?this.sailPoint(1,i/28,s):this.sailPoint(0,(56-i)/27,s);ea[i*3]=p.x;ea[i*3+1]=p.y;ea[i*3+2]=p.z;}this.sailEdge.geometry.attributes.position.needsUpdate=true;
     for(const t of this.telltales){
@@ -3936,14 +4127,20 @@ class SailingScene {
         const point=i<prepend?head:track[i-prepend],age=Math.max(0,time-point.t),speed=point.speed;
         const pulse=.88+.12*Math.sin(point.t*9.4+side*2.7);
         const fromCorner=point.wakeSide!=null;
+        const prior=i===prepend?head:track[i-prepend-1];
+        const detached=fromCorner&&(i===0?!head:prior?.segment!==point.segment);
+        const trailing=fromCorner&&track[i-prepend+1]?.segment!==point.segment;
         // Turbulence spreads fastest just after separation at the transom.
-        const spread=fromCorner?point.wakeSide*3*(-Math.expm1(-age/3))*clamp(speed*.12,0,.72)
+        const spread=fromCorner?point.wakeSide*1.65*(-Math.expm1(-age/3))*clamp(speed*.12,0,.72)
           :foil||point.segment!=null?0:sign*((point.beam||1.37)*.23+age*.12*Math.min(speed,6));
         const width=point.segment!=null?(point.width+age*(foil?.022:fromCorner?.068:.17))*pulse
           :foil?point.width+age*.019:weight*(.10+Math.min(speed,8)*.028+age*.025)*pulse;
-        const strength=point.segment!=null?point.strength*(foil?.65:1)*Math.pow(Math.max(0,1-age/point.life),1.72):
+        // At speed even a narrow wet strip entrains air. Keep the two
+        // ribbons visible as the stern lifts, but never span dry gaps.
+        const foam=fromCorner?point.strength+(Math.sqrt(point.strength)-point.strength)*clamp((speed-1.6)/2.4,0,1):point.strength;
+        const strength=point.segment!=null?foam*(foil?.65:1)*Math.pow(Math.max(0,1-age/point.life),1.72):
           point.strength*(foil?.73:clamp(speed*.22,0,.81))*Math.pow(Math.max(0,1-age/life),1.9);
-        const churn=clamp((point.wakeHeight??0)*4.3,0,1)*Math.exp(-age*.82);
+        const churn=clamp((point.wakeHeight??0)*4.3+(fromCorner?strength*1.45:0),0,1)*Math.exp(-age*(fromCorner?.32:.82));
         const sin=point.dirY??Math.sin(point.theta),cos=point.dirX??Math.cos(point.theta);
         const omega=point.period>0?2*Math.PI/point.period:0;
         const orbitalTime=omega?Math.sin(omega*age)/omega:0;
@@ -3955,11 +4152,11 @@ class SailingScene {
           const baseX=point.x+sin*offset,baseY=point.y-cos*offset;
           const x=baseX+driftX,y=baseY+driftY;
           uv[j*2]=baseX;uv[j*2+1]=-baseY;
-          pa[j*3]=x;pa[j*3+1]=point.segment==null?this.P.waveAt(x,y,time,env).height+.022:.033;pa[j*3+2]=-y;
-          aa[j]=strength*(i+1===length?.45:1);
+          pa[j*3]=x;pa[j*3+1]=point.segment==null?this.P.waveHeightAt(x,y,time,env)+.022:.033;pa[j*3+2]=-y;
+          aa[j]=strength*(detached||trailing?0:i+1===length?.45:1);
           fa[j]=churn;
         }
-        if(i===0||(i===prepend?head:track[i-prepend-1]).segment!==point.segment)continue;
+        if(i===0||prior?.segment!==point.segment)continue;
         for(let edge=0;edge<rails-1;edge++){
           const a=start-rails+edge,b=start+edge;
           indices[indexCount++]=a;indices[indexCount++]=a+1;indices[indexCount++]=b;
@@ -3974,7 +4171,7 @@ class SailingScene {
   buildEffects(){
     const T=this.T;
     this.wakeGeometry=this.foamRibbonGeometry(220,2,7);
-    const material=new T.ShaderMaterial({transparent:true,depthWrite:false,side:T.DoubleSide,
+    const material=new T.ShaderMaterial({transparent:true,depthWrite:false,side:T.DoubleSide,forceSinglePass:true,
       uniforms:{...this.waterUniforms,color:{value:new T.Color('#dcefe9')},density:{value:.00013},light:{value:1},foamPattern:{value:this.hullWater.texture}},
       vertexShader:`uniform float time,sea;attribute float alpha,across,fresh;attribute vec2 pattern;varying vec2 foamAt;varying float edge,opacity,airBubbles,distanceToEye;
         ${this.waveShader}
@@ -3992,10 +4189,10 @@ class SailingScene {
           float coverage=smoothstep(.32,.68,densitySample)*mix(.24+.58*detail.b,1.,smoothstep(.48,.76,densitySample));
           float bubbles=smoothstep(.43,.75,detail.g+cells.r*.21);
           float core=(1.-smoothstep(.17,.49,abs(edge-.5)))*airBubbles;
-          float churn=core*mix(.24,.91,bubbles+.09*detail.b);
+          float churn=core*mix(.78,1.,bubbles+.09*detail.b);
           float clarity=exp(-pow(density*distanceToEye,2.));
-          vec3 shaded=mix(color*vec3(.60,.76,.80),color,airBubbles)*mix(.52,1.08,max(bubbles,churn))*light;
-          gl_FragColor=vec4(shaded,opacity*boundary*max(coverage,churn)*clarity);
+          vec3 shaded=mix(color*vec3(.60,.76,.80),color,airBubbles)*mix(.58,1.32,max(bubbles,churn))*light;
+          gl_FragColor=vec4(shaded,min(1.,opacity*1.51)*boundary*max(coverage,churn)*clarity);
           #include <tonemapping_fragment>
           #include <colorspace_fragment>
         }`});
@@ -4059,7 +4256,7 @@ class SailingScene {
     if(hit.kind!=='appendage'&&hit.depth>Math.min(.22,this.model.beam*.09))return;
     const sin=Math.sin(s.theta),cos=Math.cos(s.theta);
     const random=index=>{
-      const value=Math.sin(s.time*137.27+side*37.31+index*91.79)*43758.5453;
+      const value=Math.sin(s.time*137.27+hit.x*13.7+side*37.31+index*91.79)*43758.5453;
       return value-Math.floor(value);
     };
     for(let i=0;i<count;i++){
@@ -4072,7 +4269,7 @@ class SailingScene {
       p.vy=(hit.waterY||0)+(hit.relativeY??s.vy)*drift-cos*outward;
       p.ax=wind.vx*.12;p.ay=wind.vy*.12;p.t=s.time;
       p.vh=(.24+speed*.049+energy*.81)*(.44+1.14*rise);
-      p.size=.012+grain*grain*(.036+.026*energy);p.alpha=.25+.38*scatter;
+      p.size=.014+grain*grain*(.058+.039*energy);p.alpha=.31+.44*scatter;
       p.landing=energy>.66&&i===count-1?{dirX:hit.dirX,dirY:hit.dirY,driftX:hit.driftX,driftY:hit.driftY}:null;
       this.spray.push(p);
     }
@@ -4108,10 +4305,12 @@ class SailingScene {
         const elapsed=time-(fx.emitted[h.id]??-Infinity);
         const hit=h.impact>.095&&(h.kind!=='appendage'||h.piercing),side=h.side;
         const running=h.kind==='bow'?h.strength*.56:h.kind==='side'?h.strength*clamp(.14+Math.max(0,h.outward)*.43,0,.83):h.kind==='stern'?h.strength*.39:h.piercing?h.strength*.22:0;
-        if(elapsed<(hit?.13:.080)||(!hit&&running<.38))continue;
+        // Continuous bow spray uses the waterline intersections below.
+        // Reserve the contact search for impacts and piercing appendages.
+        if(elapsed<(hit?.09:.08)||(!hit&&(h.kind!=='appendage'||running<.18)))continue;
         fx.emitted[h.id]=time;
         const energy=clamp(h.impact*1.65+running*.55,0,2),speed=Math.min(9,h.speed);
-        const count=Math.max(1,Math.round(dropletBudget*(2+18*h.impact+5*running)));
+        const count=Math.max(1,Math.round(dropletBudget*(3+35*h.impact+8*running)));
         const sign=side||((Math.sin(time*97)>0)?1:-1);
         const source=this.spraySource(s,env,h,sign),wind=this.P.windAt(source.x,source.y,time,env);
         this.emitBowSpray(s,source,sign,speed,energy,count,wind);
@@ -4127,14 +4326,22 @@ class SailingScene {
     const lifetime=.88,budget=this.quality==='low'?300:g.attributes.position.count;
     let visible=0;
     const first=Math.max(0,this.spray.length-budget);
+    let heightAt;
     for(const [i,p] of this.spray.entries()){
       const age=time-p.t,halfSquare=.5*age*age;
       if(i<first||age>lifetime){this.sprayPool.push(p);continue;}
       const x=p.x+p.vx*age+p.ax*halfSquare,y=p.y+p.vy*age+p.ay*halfSquare,z=p.h+p.vh*age-9.81*halfSquare;
-      if(age>.045&&age*9.81>p.vh*.74&&(z<=(sea.surfaceHeight(this,x,y)??(this.P.waveAt(x,y,time,env).height+sea.contactHeight(x,y)))+.008)){
-        if(p.landing&&this.quality!=='low')this.addImpactFoam({...p.landing,x,y},time,.29);
-        this.sprayPool.push(p);
-        continue;
+      if(age>.045&&age*9.81>p.vh*.74){
+        let surface=sea.surfaceHeight(this,x,y);
+        if(surface==null){
+          heightAt??=this.P.waterForInstant(time,env)?.height??this.P.waveHeightAt;
+          surface=heightAt(x,y,time,env)+sea.contactHeight(x,y);
+        }
+        if(z<=surface+.008){
+          if(p.landing&&this.quality!=='low')this.addImpactFoam({...p.landing,x,y},time,.29);
+          this.sprayPool.push(p);
+          continue;
+        }
       }
       pp[visible*3]=x;pp[visible*3+1]=z;pp[visible*3+2]=-y;
       op[visible]=(p.alpha??.63)*Math.pow(Math.max(0,1-age/lifetime),1.45);
@@ -4158,7 +4365,7 @@ class SailingScene {
     const fresh=geometry.attributes.fresh.array,sea=this.hullWater;
     const sample=p=>{
       const w=p.clone().applyMatrix4(this.hull.matrixWorld);
-      const height=sea.surfaceHeight(this,w.x,-w.z)??(this.P.waveAt(w.x,-w.z,s.time,env).height+sea.contactHeight(w.x,-w.z));
+      const height=sea.surfaceHeight(this,w.x,-w.z)??(this.P.waveHeightAt(w.x,-w.z,s.time,env)+sea.contactHeight(w.x,-w.z));
       return {local:p,world:w,d:w.y-height};
     };
     const resolution=this.quality==='low'?10:18,sectionPoints=this.quality==='low'?8:12;
@@ -4166,6 +4373,10 @@ class SailingScene {
     if(!stations.some(h=>h.strength+h.impact>.055)){geometry.setDrawRange(0,0);return;}
     let count=0;
     const pressure=h=>h.strength*.78+h.impact*.43;
+    const sprayInterval=this.quality==='low'?.085:.043;
+    const elapsed=s.time-(fx.lastRailSpray??-Infinity);
+    const railSpray=this.foamPoints.visible&&!s.capsized&&!s.recovering&&elapsed>=sprayInterval;
+    if(railSpray)fx.lastRailSpray=s.time;
     for(const [hullIndex,offset] of offsets.entries()){
       let previous=[null,null],previousWash=[1,1];
       const sides=[-1,1].map(side=>stations.filter(h=>h.side===side&&h.hullIndex===hullIndex));
@@ -4200,7 +4411,17 @@ class SailingScene {
             const strength=clamp(pressure(aft)*(1-at)+pressure(fore)*at,0,.84);
             if(strength<.025)continue;
             const impact=clamp(aft.impact*(1-at)+fore.impact*at,0,1);
-            const width=.023+strength*(.16+Math.min(.30,w*.13))*(.69+.44*at*at)+.09*impact;
+            const width=.026+strength*(.23+Math.min(.33,w*.17))*(.76+.55*at*at)+.12*impact;
+            // Spray leaves the moving wet edge. An emerging shoulder
+            // breaks the sheet into separate bursts, even at constant speed.
+            if(railSpray&&x>0&&x<m.length*.35&&wash[side]>.4&&fore.speed>1.8){
+              const edge=next[side],speed=Math.min(9,fore.speed);
+              const drive=strength*clamp((speed-1.8)/2.6,0,1)*clamp(.65+.55*fore.closing,.12,1.4);
+              const rate=(this.quality==='low'?100:420)*drive;
+              const n=Math.round(rate*Math.min(elapsed,.10)*10/resolution);
+              if(n>0)this.emitBowSpray(s,{...fore,x:edge.x,y:-edge.z,height:edge.y,depth:0},
+                side*2-1,speed,.18+.63*drive,n,s.wind);
+            }
             const direction=side*2-1,outward=this.V(Math.sin(s.theta)*direction,0,Math.cos(s.theta)*direction);
             const points=[previous[side],previous[side].clone().addScaledVector(outward,width),next[side],next[side].clone().addScaledVector(outward,width)];
             for(const corner of [0,1,2,1,3,2]){
@@ -4241,13 +4462,44 @@ class SailingScene {
       vertices.push(p.x+dx*width*3.8,.075,-p.y-dy*width*3.8,p.x-dy*width*1.75,.075,-p.y-dx*width*1.75,p.x+dy*width*1.75,.075,-p.y+dx*width*1.75);indices.push(k,k+1,k+2);
     }
     const geometry=new T.BufferGeometry();geometry.setAttribute('position',new T.Float32BufferAttribute(vertices,3));geometry.setIndex(indices);geometry.computeBoundingSphere();
-    const mesh=this.mesh(geometry,new T.MeshBasicMaterial({color,transparent:true,opacity,side:T.DoubleSide,depthTest:true,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-1}),parent);
+    // Keep the ribbon buffers static. Follow the same wave field, local wake
+    // and distance fade as the water, without resampling on the CPU.
+    const material=new T.ShaderMaterial({
+      uniforms:{...this.waterUniforms,waterOrigin:{value:this.water.position},tint:{value:new T.Color(color)},opacity:{value:opacity}},
+      transparent:true,side:T.DoubleSide,forceSinglePass:true,depthWrite:false,
+      polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-1,
+      vertexShader:`uniform float time,sea;uniform vec3 waterOrigin;uniform vec2 waterFade;
+        ${this.waveShader}
+        ${global.SailingHullWater.waveShader}
+        void main(){
+          vec3 p=position;
+          float radius=distance(p.xz,waterOrigin.xz);
+          if(radius<waterFade.y)p.y+=wave(p.xz).x*(1.-smoothstep(waterFade.x,waterFade.y,radius));
+          p.y+=contactWave(p.xz).x;
+          gl_Position=projectionMatrix*modelViewMatrix*vec4(p,1.);
+        }`,
+      fragmentShader:`uniform vec3 tint;uniform float opacity;
+        void main(){
+          gl_FragColor=vec4(tint,opacity);
+          #include <colorspace_fragment>
+        }`
+    });
+    const mesh=this.mesh(geometry,material,parent);
     mesh.renderOrder=5;mesh.userData.waterRibbon=true;mesh.userData.baseOpacity=opacity;mesh.userData.worldPath=points.map(p=>({x:p.x,y:p.y}));return mesh;
   }
-  markRibbonWave(mesh,s,env){
-    const pos=mesh.geometry.attributes.position,a=pos.array;
-    for(let i=0;i<a.length;i+=3)a[i+1]=(this.P.waveAt(a[i],-a[i+2],s.time,env).height||0)+.075;
-    pos.needsUpdate=true;
+  buoyGeometry(color){
+    // A continuous inflatable profile, with a dark skirt and reflective band.
+    // Vertex colours keep all surfaces in a single draw.
+    const T=this.T,profile=[[.34,-.16],[.52,.025],[.54,.07],[.54,.12],[.50,.15],
+      [.47,.33],[.47,.34],[.445,.48],[.445,.49],[.375,.84],[.34,.91],[.08,1.10],[0,1.11]];
+    const geometry=new T.LatheGeometry(profile.map(([r,y])=>new T.Vector2(r,y)),18);
+    const colors=[],hue=new T.Color(color),band=new T.Color('#fff9dc'),skirt=new T.Color('#19383f');
+    for(let i=0;i<geometry.attributes.position.count;i++){
+      const y=profile[i%profile.length][1];
+      (y<.14?skirt:y>=.34&&y<=.48?band:hue).toArray(colors,i*3);
+    }
+    geometry.setAttribute('color',new T.Float32BufferAttribute(colors,3));
+    return geometry;
   }
   buildMarks(course){
     const T=this.T,model=course.model,buoys=model?.buoys||[],length=this.model?.length||4.23;
@@ -4257,25 +4509,34 @@ class SailingScene {
     this.markGroup.traverse(o=>{if(o.skeleton)o.skeleton.dispose();if(o.geometry)geometries.add(o.geometry);for(const mat of [].concat(o.material||[])){materials.add(mat);if(mat.map)textures.add(mat.map);}});
     for(const o of geometries)o.dispose();for(const o of textures)o.dispose();for(const o of materials)o.dispose();
     this.markGroup.clear();this.marks=[];this.markVisits=[];this.raceLines=[];
-    this.courseVisualAudit={version:12,type:model?.type||null,buoys:[],roundings:[],lines:[],activeBuoyIds:[],activeVisit:null};
+    this.courseVisualAudit={version:model?.meta?.version,type:course.mode==='free'?null:model?.type,buoys:[],roundings:[],lines:[],activeBuoyIds:[],activeVisit:null};
     if(!model||course.mode==='free')return;
     const scaleDefault=clamp(Math.sqrt(length/4.23),1,2.15),lookup=new Map(buoys.map(b=>[b.id,b]));
+    const bodies=new Map(),paint=this.mat('#ffffff',{vertexColors:true,roughness:.38}),trim=this.mat('#193b44');
+    const ringGeometry=new T.TorusGeometry(.78,.045,5,36);
+    const ringPaint=new T.MeshBasicMaterial({color:'#fff1ac',transparent:true,opacity:.85,depthWrite:false});
     for(const mark of buoys){
       const scale=Number.isFinite(mark.scale)?mark.scale:scaleDefault,g=new T.Group();g.position.set(mark.x,0,-mark.y);g.scale.setScalar(scale);this.markGroup.add(g);
-      if(mark.role==='start-boat'){const hull=this.mesh(new T.BoxGeometry(3.8,.45,1.35),this.mat('#f1f0e6',{roughness:.6}),g);hull.position.set(0,.32,0);const cabin=this.mesh(new T.BoxGeometry(1.15,.55,.9),this.mat('#385765'),g);cabin.position.set(.25,.82,0);}
       g.userData={courseBuoy:true,id:mark.id,world:{x:mark.x,y:mark.y},role:mark.role,label:mark.label};
-      const color=mark.color||'#f1a04a',body=this.mat(color,{roughness:.47}),band=this.mat('#f5f2d8'),trim=this.mat('#375853');
-      this.mesh(new T.CylinderGeometry(.36,.51,.78,20),body,g).position.y=.40;
-      this.mesh(new T.ConeGeometry(.36,.38,20),body,g).position.y=.98;
-      this.mesh(new T.CylinderGeometry(.442,.46,.13,20),band,g).position.y=.32;
-      const waterRing=this.mesh(new T.TorusGeometry(.47,.042,6,24),trim,g);waterRing.rotation.x=Math.PI/2;waterRing.position.y=.055;
-      const top=this.mesh(new T.TorusGeometry(.055,.012,5,10),trim,g);top.position.y=1.20;
-      const pennantPole=this.cylinder([0,1.10,0],[0,1.58,0],.013,trim,g),flagGeometry=new T.BufferGeometry();
-      flagGeometry.setAttribute('position',new T.Float32BufferAttribute([0,1.55,0,.33,1.43,0,0,1.32,0],3));flagGeometry.computeVertexNormals();
-      const pennant=this.mesh(flagGeometry,new T.MeshBasicMaterial({color,side:T.DoubleSide}),g);
-      const hoop=this.mesh(new T.TorusGeometry(.76,.028,6,40),new T.MeshBasicMaterial({color:'#ffe2a0',transparent:true,opacity:.70,depthWrite:false}),g);hoop.rotation.x=-Math.PI/2;hoop.position.y=.075;
-      const label=new T.Sprite(new T.SpriteMaterial({map:this.makeLabel(mark.label||mark.id,false,color),transparent:true,depthTest:false,depthWrite:false}));label.position.y=2.12;label.scale.set(2.4,1.05,1);label.renderOrder=8;g.add(label);
-      this.marks.push({group:g,label,hoop,details:[top,pennant,pennantPole],mark,current:false,scale});
+      const color=mark.color||'#f1a04a',committee=mark.role==='start-boat';
+      if(committee){
+        const white=this.mat('#f6f3df');
+        const hull=this.mesh(new T.CylinderGeometry(1,.72,.68,12),white,g);
+        hull.scale.set(2.25,1,.85);hull.position.y=.18;
+        this.mesh(new T.BoxGeometry(1.48,.61,1),trim,g).position.set(.14,.81,0);
+        this.mesh(new T.BoxGeometry(1.75,.11,1.22),white,g).position.set(.14,1.15,0);
+      }else{
+        if(!bodies.has(color))bodies.set(color,this.buoyGeometry(color));
+        this.mesh(bodies.get(color),paint,g);
+      }
+      const top=committee?2.45:1.75;
+      const pole=this.cylinder([0,1.08,0],[0,top,0],.018,trim,g),flagGeometry=new T.BufferGeometry();
+      flagGeometry.setAttribute('position',new T.Float32BufferAttribute([0,0,0,.58,-.16,0,0,-.34,0],3));
+      const pennant=this.mesh(flagGeometry,new T.MeshBasicMaterial({color,side:T.DoubleSide,toneMapped:false}),g);
+      pennant.position.y=top;if(committee)pennant.scale.setScalar(1.65);
+      const hoop=this.mesh(ringGeometry,ringPaint,g);hoop.rotation.x=-Math.PI/2;hoop.position.y=.09;
+      const label=new T.Sprite(new T.SpriteMaterial({map:this.makeLabel(mark.label||mark.id,false,color),transparent:true,depthWrite:false,toneMapped:false}));label.position.y=top+.66;label.scale.set(2.4,1.05,1);label.renderOrder=8;g.add(label);
+      this.marks.push({group:g,label,hoop,pole,pennant,committee,mark,current:false,scale});
       this.courseVisualAudit.buoys.push({id:mark.id,x:mark.x,y:mark.y,sceneX:g.position.x,sceneZ:g.position.z,label:mark.label,color,scale});
     }
     const radius=model.roundingRadius||Math.max(5,length*.9),arrowWidth=clamp(radius*.075,.34,1.7);
@@ -4311,55 +4572,61 @@ class SailingScene {
         for(let k=0;k<=8;k++){const q=(k/8-.5)*d;path.push({x:cx+n.x*q,y:cy+n.y*q});}
         const arrow=this.markWaterRibbon(path,scaleDefault*.35,kind==='start'?'#ffad37':'#4299ed',.66,true,group);arrow.userData={...arrow.userData,lineKind:kind,direction:{x:n.x,y:n.y}};arrows.push(arrow);
       }
-      const label=new T.Sprite(new T.SpriteMaterial({map:this.makeLabel(kind==='start'?'START':'MÅL',false,kind==='start'?'#ffad37':'#4299ed'),transparent:true,depthTest:false,depthWrite:false}));label.position.set(center.x,1.7*scaleDefault,-center.y);label.renderOrder=7;group.add(label);
       group.userData={courseLine:true,kind,world:{a:{...a},b:{...b},normal:{...n}}};
-      this.raceLines.push({kind,line,group,water,arrows,label,center});this.courseVisualAudit.lines.push({kind,a:{...a},b:{...b},normal:{...n}});
+      this.raceLines.push({kind,line,group,water,arrows,center});this.courseVisualAudit.lines.push({kind,a:{...a},b:{...b},normal:{...n}});
     }
   }
   updateMarks(s,env,course,options={}){
-    const model=course.model,buoys=model?.buoys||[];
-    // A deterministic geometry signature also handles selecting another
-    // course with the same hull. Wind and route progress are intentionally
-    // excluded: the laid course cannot drift when wind changes.
-    const signature=JSON.stringify({boat:this.boatId,mode:course.mode,type:model?.type,buoys:buoys.map(m=>[m.id,m.x,m.y,m.label,m.color,m.scale]),radius:model?.roundingRadius,start:model?.startLine,finish:model?.finishLine,route:(model?.route||[]).map(v=>[v.id,v.kind,v.buoyIds,v.incoming,v.roundings])});
-    if(signature!==this.markKey){this.markKey=signature;this.buildMarks(course);}
-    if(!model||course.mode==='free')return;
+    // The laid model is immutable. New races and editor changes supply a
+    // new model, while wind changes and progress keep the same reference.
+    const model=course.mode==='free'?null:course.model;
+    if(this.markModel!==model||this.markBoat!==this.boatId){
+      this.markModel=model;this.markBoat=this.boatId;this.buildMarks(course);
+    }
+    if(!model)return;
     const activeIds=new Set(typeof course.activeBuoyIds==='function'?course.activeBuoyIds():[]),target=typeof course.target==='function'?course.target():model.route?.[course.index],phase=course.phase||'preview';
     this.courseVisualAudit.activeBuoyIds=[...activeIds];this.courseVisualAudit.activeVisit=target?.id||null;this.courseVisualAudit.phase=phase;
     const scaleDefault=clamp(Math.sqrt((this.model?.length||4.23)/4.23),1,2.15),length=this.model?.length||4.23,near=Math.max(90,length*18),far=Math.max(430,length*56),pixelHeight=2*Math.tan(this.camera.fov*Math.PI/360)/Math.max(1,this.canvas.clientHeight||global.innerHeight||720),showHelpers=options.helpers!==false;
+    const [waveNear,waveFar]=this.graphicsProfile.waterFade;
+    const flagYaw=-Math.PI/2-(env.direction||0)*Math.PI/180;
+    const starting=['preview','countdown','starting'].includes(phase),finishing=target?.kind==='finish'||course.finished;
     for(const item of this.marks){
-      const mark=item.mark,w=this.P.waveAt(mark.x,mark.y,s.time,env),active=activeIds.has(mark.id)&&!course.finished;
-      item.group.position.y=w.height||0;item.group.rotation.x=(w.dy||0)*.4;item.group.rotation.z=-(w.dx||0)*.4;
-      item.hoop.visible=active;item.hoop.scale.setScalar(1+.045*Math.sin(s.time*1.8));
+      const mark=item.mark,active=activeIds.has(mark.id)&&!course.finished;
+      const distance=Math.hypot(mark.x-s.x,mark.y-s.y);
+      const fadeWave=1-this.T.MathUtils.smoothstep(distance,waveNear,waveFar);
+      const w=fadeWave>0?this.P.waveAt(mark.x,mark.y,s.time,env):null;
+      item.group.position.y=(w?.height||0)*fadeWave;item.group.rotation.x=(w?.dy||0)*.4*fadeWave;item.group.rotation.z=-(w?.dx||0)*.4*fadeWave;
+      item.hoop.visible=active;
+      if(active){
+        const pulse=1+.045*Math.sin(s.time*1.8);
+        item.hoop.scale.set(item.committee?3.2*pulse:pulse,item.committee?1.55*pulse:pulse,1);
+      }
       if(item.current!==active){item.label.material.map.dispose();item.label.material.map=this.makeLabel(mark.label||mark.id,active,mark.color||'#f1a04a');item.current=active;}
-      const distance=Math.hypot(mark.x-s.x,mark.y-s.y),cameraDistance=this.camera.position.distanceTo(item.group.position),fade=clamp((far-distance)/(far-near),0,1);
-      item.label.visible=active?distance<far*1.7:distance<near*.95;item.label.material.opacity=active?.67+.33*fade:.40+.30*fade;
+      const cameraDistance=this.camera.position.distanceTo(item.group.position),fade=clamp((far-distance)/(far-near),0,1);
+      item.label.visible=active?distance<far*1.7:!starting&&!finishing&&distance<near*.65;item.label.material.opacity=active?.67+.33*fade:.40+.30*fade;
       const height=clamp(cameraDistance*pixelHeight*(active?27:23),.8*scaleDefault,19*scaleDefault)/item.scale;
+      item.label.position.y=item.pennant.position.y+.55*height+.15;
       item.label.scale.set(height*256/112,height,1);
-      for(const detail of item.details)detail.visible=distance<near;
+      item.pole.visible=item.pennant.visible=distance<near;
+      item.pennant.rotation.y=flagYaw;
     }
     for(const item of this.markVisits){
       const active=phase==='racing'&&!course.finished&&item.visit.id===target?.id,distance=Math.hypot(item.visit.x-s.x,item.visit.y-s.y),fade=clamp((near*1.3-distance)/(near*.55),0,1);
       item.group.visible=showHelpers&&active&&fade>0;
-      if(item.group.visible)for(const ribbon of item.ribbons){ribbon.material.opacity=ribbon.userData.baseOpacity*fade;this.markRibbonWave(ribbon,s,env);}
+      if(item.group.visible)for(const ribbon of item.ribbons)ribbon.material.uniforms.opacity.value=ribbon.userData.baseOpacity*fade;
     }
-    const starting=['preview','countdown','starting'].includes(phase),finishing=target?.kind==='finish'||course.finished;
     for(const item of this.raceLines){
       // These courses share start/finish endpoints. Draw exactly one line and
       // only its currently legal direction, never contradictory arrows.
       const selected=starting?item.kind==='start':item.kind==='finish',distance=Math.hypot(item.center.x-s.x,item.center.y-s.y),emphasis=starting||finishing;
       item.group.visible=showHelpers&&selected&&distance<far;
       if(!item.group.visible)continue;
-      item.water.material.opacity=emphasis?.46:.18;this.markRibbonWave(item.water,s,env);
-      for(const arrow of item.arrows){arrow.visible=emphasis&&distance<near*1.5;if(arrow.visible)this.markRibbonWave(arrow,s,env);}
-      item.label.visible=emphasis||distance<near*.5;item.label.material.opacity=emphasis?.9:.48;
-      item.label.position.y=(this.P.waveAt(item.center.x,item.center.y,s.time,env).height||0)+1.65*scaleDefault;
-      const distance3=this.camera.position.distanceTo(item.label.position),h=clamp(distance3*pixelHeight*25,1*scaleDefault,15*scaleDefault);item.label.scale.set(h*256/112,h,1);
+      item.water.material.uniforms.opacity.value=emphasis?.72:.22;
+      for(const arrow of item.arrows)arrow.visible=emphasis&&distance<near*1.5;
     }
-    const lines=this.raceLines.filter(item=>item.group.visible).map(item=>item.label);
     const active=this.marks.filter(item=>item.current).map(item=>item.label);
     const other=this.marks.filter(item=>!item.current).map(item=>item.label);
-    this.spaceMarkLabels(starting||finishing?[...lines,...active,...other]:[...active,...lines,...other]);
+    this.spaceMarkLabels([...active,...other]);
   }
   spaceMarkLabels(labels){
     const camera=this.camera;
@@ -4386,12 +4653,12 @@ class SailingScene {
     const m=this.model,aspect=this.camera.aspect,narrow=clamp((.95-aspect)/.5,0,1),heel=Math.abs(Math.sin(s.heel||0)),fit=Math.max(1,.76/aspect)*(1+1.65*narrow*heel)*(1+.22*heel);
     // The follow view fits the mast, which otherwise makes both keelboats
     // fill a similar share of the screen. Give the smaller racer more room.
-    const cameraDistance=Math.max(m.length*1.92,m.mastTop*1.61*Math.max(.72,Math.cos(s.heel||0)));
+    const cameraDistance=Math.max(m.length*1.92,m.mastTop*(m.id==='laser'?1.85:1.66)*Math.max(.72,Math.cos(s.heel||0)));
     const view=this.camera.view,touchLandscape=aspect>1&&view?.enabled;
     const dockFit=touchLandscape?1+1.65*view.offsetY/view.fullHeight:1;
     const distance=cameraDistance*fit*dockFit*(m.racingYacht?1.09:1),f=this.V(Math.cos(s.theta),0,-Math.sin(s.theta)),r=this.V(Math.sin(s.theta),0,Math.cos(s.theta));
     const laser=m.id==='laser',side=(laser?.235-.18*narrow:.34-.275*narrow)*distance;
-    const eyeHeight=distance*(laser?.276:.33),base=this.V(s.x,0,-s.y);
+    const eyeHeight=distance*(laser?.238:.33),base=this.V(s.x,0,-s.y);
     const pos=base.clone().addScaledVector(f,-distance).addScaledVector(r,side).add(this.V(0,eyeHeight,0));
     const direction=f.clone().addScaledVector(r,(laser?-.15:-.105)*(1-narrow*.5)).normalize();
     const pitch=Math.atan(.32*Math.tan(50*Math.PI/360)),target=pos.clone().addScaledVector(direction,distance*2.1);
@@ -4403,7 +4670,7 @@ class SailingScene {
     const {camera,hull}=this, {head}=(this.helmPerson||this.person);
     // The face looks down its local +Z axis. Use its animated eye position, including ducking.
     const eye=head.localToWorld(this.V(0,.025,.106));
-    const water=this.P.waveAt(eye.x,-eye.z,s.time,env).height;
+    const water=this.P.waveHeightAt(eye.x,-eye.z,s.time,env);
     eye.y=Math.max(eye.y,water+.16);
 
     const forward=this.V(Math.cos(s.theta),0,-Math.sin(s.theta));
@@ -4453,12 +4720,17 @@ class SailingScene {
       const outside=base.clone().addScaledVector(f,-2.1).addScaledVector(rigRight,side*3.5).add(this.V(0,2.5,0));
       pos.lerp(outside,escape);target.lerp(base.clone().addScaledVector(rigRight,.8*heelSin).add(this.V(0,.18,0)),escape);
     }
-    else if(mode===3){pos=base.clone().addScaledVector(f,-2.7*fit).addScaledVector(r,9.8*fit).add(this.V(0,2.45*fit,0));target=base.clone().addScaledVector(rigRight,1.25*heelSin).add(this.V(0,1.9*Math.max(.16,Math.cos(s.heel))*Math.max(1,boatScale),0));}
+    else if(mode===3){
+      // Low quarter view, anchored to the horizon. Follow just a fraction
+      // of heave so the bow's clearance and its re-entry remain visible.
+      pos=this.V(s.x,1.3*fit+.20*s.heave,-s.y).addScaledVector(f,-3.15*fit).addScaledVector(r,6.65*fit);
+      target=this.V(s.x,1.04*fit+.33*s.heave,-s.y).addScaledVector(rigRight,.8*heelSin);
+    }
     else{({pos,target}=this.navigationFrame(s));}
     const changed=mode!==this.cameraMode;this.cameraMode=mode;const fieldOfView=mode===2?58:mode===0?50:48;if(this.camera.fov!==fieldOfView){this.camera.fov=fieldOfView;this.camera.updateProjectionMatrix();}
     if(reset||changed||!this.camTarget){this.camera.position.copy(pos);this.camTarget=target.clone();}
     else{this.camera.position.lerp(pos,1-Math.exp(-dt*(mode===2?14:7)*this.cameraResponse));this.camTarget.lerp(target,1-Math.exp(-dt*10*this.cameraResponse));}
-    if(mode===2){const water=this.P.waveAt(this.camera.position.x,-this.camera.position.z,s.time,env).height;this.camera.position.y=Math.max(this.camera.position.y,water+.34);}
+    if(mode===2||mode===3){const water=this.P.waveHeightAt(this.camera.position.x,-this.camera.position.z,s.time,env);this.camera.position.y=Math.max(this.camera.position.y,water+.34);}
     this.camera.up.set(0,1,0);this.camera.lookAt(this.camTarget);
     this.sky.position.copy(base);
   }
@@ -4515,7 +4787,6 @@ class SailingScene {
       this.waterUniforms.waterOptics.value.fromArray(profile.waterOptics);
       if(!this.waterMeshes.has(id))this.waterMeshes.set(id,this.waterGeometry(profile));
       this.water.geometry=this.waterMeshes.get(id);
-      this.updateFoilSailDetail();
     }
     if(changed||this.renderScale!==renderScale){this.renderScale=renderScale;this.updatePixelBudget();}
   }
@@ -4594,16 +4865,17 @@ class SailingScene {
         return textureFor(f.data,f,f.size,f.size);
       };
       uniforms.waveExposureFrom.value=waveTexture(from);
-      uniforms.waveExposureTo.value=waveTexture(to);
+      uniforms.waveExposureTo.value=from===to?uniforms.waveExposureFrom.value:waveTexture(to);
       const pathTexture=p=>{
         if(!p.managed)return uniforms.waveExposureTo.value;
         const f=this.P.wavePathField(p);
         return textureFor(f.data,f,f.width,f.height);
       };
       uniforms.wavePathFrom.value=pathTexture(from);
-      uniforms.wavePathTo.value=pathTexture(to);
+      uniforms.wavePathTo.value=from===to?uniforms.wavePathFrom.value:pathTexture(to);
       const fields=wind.field(env.direction??0),windTexture=f=>textureFor('wind:'+f.direction,f,f.width,f.height);
-      uniforms.windFieldFrom.value=windTexture(fields.a);uniforms.windFieldTo.value=windTexture(fields.b);
+      uniforms.windFieldFrom.value=windTexture(fields.a);
+      uniforms.windFieldTo.value=fields.a===fields.b?uniforms.windFieldFrom.value:windTexture(fields.b);
       uniforms.windFieldBlend.value=fields.blend;
     }
     uniforms.waveShelterEnabled.value=uniforms.windFieldEnabled.value=enabled?1:0;
@@ -4611,6 +4883,9 @@ class SailingScene {
     uniforms.waveFrom.value.set(from.angle,from.period,from.short);uniforms.waveTo.value.set(to.angle,to.period,to.short);uniforms.waveBlend.value=this.P.waveBlendAt(s.time,wp);
     uniforms.waveShape.value.set(from.shortPeriod??this.P.CHOP_PERIOD,from.swellBend??this.P.SWELL_BEND,to.shortPeriod??this.P.CHOP_PERIOD,to.swellBend??this.P.SWELL_BEND);
     uniforms.waveWindAngles.value.set(from.windAngle??from.angle,to.windAngle??to.angle);
+    const chopFrom=this.P.windSeaShape(from),chopTo=from===to?chopFrom:this.P.windSeaShape(to);
+    uniforms.chopFrom.value.set(chopFrom.main,chopFrom.tail,chopFrom.bend);
+    uniforms.chopTo.value.set(chopTo.main,chopTo.tail,chopTo.bend);
     uniforms.waveSpread.value.set(from.spread??1,to.spread??1);
     uniforms.waveManaged.value.set(Number(!!from.managed),Number(!!to.managed));
     uniforms.waveSeed.value.set(from.seed??0,to.seed??0);
@@ -4720,6 +4995,8 @@ global.SailingScene=SailingScene;
 (function(){
 'use strict';
 const query=new URLSearchParams(location.search);
+const dockVariant=/^[acd]$/.test(query.get('dock'))?query.get('dock'):'b';
+document.documentElement.dataset.dock=dockVariant;
 if(query.has('vinddata'))return;
 if(query.get('vis')==='baade'){
   globalThis.SailingComparison.start();
@@ -4861,9 +5138,10 @@ class SeaAudio{
     this.windGain.gain.setTargetAtTime(on*clamp(s.wind.aws/13,0,1)*.32,t,.18);
     const flight=s.foiling,hullWet=flight?clamp(flight.hullWetFraction||0,0,1):1;
     this.seaGain.gain.setTargetAtTime(on*clamp(s.speed/(flight?14:5),0,1)*(.22+.04*Math.sin(s.time*2))*hullWet,t,.14);
-    const cloth=Math.max(s.rig?.flutter??0,s.rig?.jibFlutter??0,(s.spinnaker?.flutter??0)*.32);
-    const flutter=cloth*(.67+.33*Math.sin(s.rig?.flutterPhase??0)**2);
-    this.flapGain.gain.setTargetAtTime(on*flutter,t,.15);
+    const rig=s.rig,loose=Math.max(rig?.mainDraftLoose??0,rig?.midDraftLoose??0,rig?.headDraftLoose??0,rig?.jibDraftLoose??0);
+    const cloth=Math.max(rig?.flutter??0,rig?.jibFlutter??0,(s.spinnaker?.flutter??0)*.32,.052*loose*(rig?.rippleWind??0));
+    const flutter=cloth*(.48+.52*Math.sin(rig?.flutterPhase??0)**2);
+    this.flapGain.gain.setTargetAtTime(on*flutter,t,.048);
     this.rainGain.gain.setTargetAtTime(on*W.read(s,env).rain*.19,t,.35);
     this.foilGain.gain.setTargetAtTime(on*(flight?clamp(s.speed/30,0,1)*clamp(flight.liftFraction||0,0,1)*.21:0),t,.22);
     const impact=Math.max(clamp(s.hydro?.slamSeverity||0,0,1)*.45,(s.rig?.gybeImpact??0)*.60);
@@ -5009,14 +5287,23 @@ function openPanel(id,opener=document.activeElement,toggle=true){
 }
 function selectedCourse(settings=env){
   const model=settings.courseVariant==='custom'&&editor?.saved?editor.compile(editor.saved):undefined;
+  if(model&&!globalThis.FriVindLobby?.fleet?.session){
+    // A longer hull can put the customary starting position ashore.
+    // Resolve the launch once so preview and race use the same point.
+    const {x,y}=R.safeLocation(model.spawn,B.get(settings.boatId),model.spawn.theta);
+    model.spawn={...model.spawn,x,y};
+  }
   return new SailingCourse(settings,'course',settings.courseType,model);
 }
 function trimAtLaunch(spawn,model,wind){
   if(wind.speed<.65)return spawn;
   const {awa}=P.windForState({...spawn,time:0},env,wind);
   // Settle the rig on the leeward side before the first physics step.
-  // Ease the initial angle of attack in strong wind.
-  const attack=clamp(16-1.5*Math.max(0,wind.speed-8),6,16)*DEG;
+  // Sheet in slightly on the two slowest starts from rest. Ease the
+  // extra trim out in stronger winds, before the heavy-air setting.
+  const slowStart=(model.id==='yacht'||model.id==='ac75')&&spawn.vx===0&&spawn.vy===0;
+  const extra=slowStart?5*clamp((8-wind.speed)/3,0,1):0;
+  const attack=(clamp(16-1.5*Math.max(0,wind.speed-8),6,16)+extra)*DEG;
   const opening=clamp(Math.abs(awa??0)-attack,model.boomMin,model.boomMax);
   return {...spawn,sheet:(model.boomMax-opening)/(model.boomMax-model.boomMin),boom:-(Math.sign(awa)||1)*opening};
 }
@@ -5125,16 +5412,7 @@ function reset(which=mode,preparedCourse){
   }
   let initial=spawn?{vx:0,vy:0,...spawn}:{};
   if(spawn&&mode==='course'&&!fleet?.inWorld){
-    const model=B.get(env.boatId),{centre,normal}=course.model.startLine;
-    const setback=(centre.x-initial.x)*normal.x+(centre.y-initial.y)*normal.y;
-    // Use the same minimum approach space as custom courses when the
-    // smaller boats begin building way during the countdown.
-    if(setback<24){
-      const remaining=24-setback;
-      const mark={x:initial.x-remaining*normal.x,y:initial.y-remaining*normal.y};
-      const {x,y}=R.safeLocation(mark,model,initial.theta);
-      Object.assign(initial,{x,y});
-    }
+    const model=B.get(env.boatId);
     const wind=P.windAt(initial.x,initial.y,0,{...env,gusts:0});
     initial=trimAtLaunch(initial,model,wind);
   }
@@ -5146,8 +5424,13 @@ function reset(which=mode,preparedCourse){
   for(const id of gamePanels)$(id).hidden=true;
   paused=false;updatePanelPause();clearInput();
   $('courseCard').classList.toggle('free-card',mode==='free');$('courseCard').hidden=!started;
-  $('sheetControl').value=String(Math.round(P.trimFromSheet(state.sheet,state)*100));raceMap?.fitCourse(course);
-  if(raceMap)$('mapView').value=raceMap.mode;
+  $('sheetControl').value=String(Math.round(P.trimFromSheet(state.sheet,state)*100));
+  if(raceMap){
+    raceMap.resize();
+    raceMap.fitCourse(course);
+    raceMap.lastRenderAt=0;
+    $('mapView').value=raceMap.mode;
+  }
   syncPause();syncSettings();updateUI();
   if(started){
     if(mode==='course')beginRace();
@@ -5181,22 +5464,36 @@ function startView(which,preparedCourse){
 }
 function showRacePreview(){
   const fleet=globalThis.FriVindLobby?.fleet;
-  const settings={...env,courseScaleBoatId:fleet?.inWorld?fleet.largestBoat():undefined};
+  const shared=!!fleet?.session;
+  const boat=$('raceBoat');
+  boat.disabled=shared;
+  $('raceBoatLabel').textContent=shared?'Største båd':'Båd';
+  if(shared)boat.value=fleet.largestBoat();
+  const settings={...env,boatId:shared?env.boatId:boat.value,courseScaleBoatId:shared?boat.value:undefined};
   const preview=selectedCourse(settings);
-  const model=preview.model,triangle=model.type==='triangle';
+  const model=preview.model,triangle=model.type==='triangle',fixed=model.variant==='custom';
   const custom=$('courseVariant').querySelector('[value=custom]');
   custom.hidden=!editor?.saved;
   custom.textContent=editor?.saved?.name||'Min bane';
-  document.querySelectorAll('[data-racetype]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.racetype===env.courseType)));
+  document.querySelectorAll('[data-racetype]').forEach(b=>b.setAttribute('aria-pressed',String(!fixed&&b.dataset.racetype===model.type)));
   $('previewCourseName').textContent=model?.name||(triangle?'Trekant':'Op / ned med gates');
   $('courseVariant').value=env.courseVariant;
   $('previewRoute').textContent='Start → '+model.route.map(v=>v.label).join(' → ');
-  $('previewRules').textContent=model.variant==='custom'?'Lagt med referencevind fra '+model.meta.referenceWind.direction+'°. Følg pilene ved linjer og mærker.':triangle?'1 og 2 om bagbord. Vælg én gatebøje; sejl derefter mod mål over topmærket.':'1 og 1a om bagbord. Vælg én gatebøje; sidste ben går direkte til mål.';
-  const route=preview.route;let total=0,previousPoint=model.startLine.centre;
-  for(const point of route){if(previousPoint)total+=Math.hypot(point.x-previousPoint.x,point.y-previousPoint.y);previousPoint=point;}
-  $('previewScale').textContent=(globalThis.FriVindLobby?.fleet?.inWorld?'Fælles bane':B.get(env.boatId).name)+' · ca. '+(total>=1000?(total/1000).toFixed(1).replace('.',',')+' km':Math.round(total)+' m')+' mellem mærkerne. Kryds og rundinger gør den sejlede vej længere. Banen bliver liggende ved vindskift.';
-  previewMap?.update({...state,...model.spawn},settings,preview,[],0);
-  previewMap?.resize();previewMap?.fitCourse(preview);previewMap?.draw();
+  $('previewRules').textContent=fixed?'Referencevind fra '+model.meta.referenceWind.direction+'°. Følg pilene ved linjer og mærker.':
+    'Rund 1 og '+(triangle?'2':'1a')+' om bagbord. Sejl gennem gaten og rund én af bøjerne udad.';
+  const distance=(a,b)=>Math.hypot(b.x-a.x,b.y-a.y);
+  const metres=n=>Math.round(n)+' m';
+  let total=0,previousPoint=model.startLine.centre;
+  for(const point of model.route){total+=distance(previousPoint,point);previousPoint=point;}
+  $('previewDistance').textContent=total<1000?metres(total):(total/1000).toFixed(2).replace('.',',')+' km';
+  $('previewLeg').textContent=metres(distance(model.startLine.centre,model.route[0]));
+  $('previewStart').textContent=metres(distance(model.startLine.a,model.startLine.b));
+  $('previewWidthLabel').textContent=fixed?'Mållinje':'Gatebredde';
+  $('previewWidth').textContent=metres(fixed?distance(model.finishLine.a,model.finishLine.b):model.gateWidth);
+  $('previewScale').textContent=(fixed?'Gemte mærker ligger fast ved bådskift.':shared?'Alle sejler samme bane, tilpasset den største båd.':'Banen er tilpasset '+B.get(settings.boatId).name+'.')+' Afstandene er målt i lige linje uden kryds og rundinger.';
+  const wind=P.windAt(model.spawn.x,model.spawn.y,0,settings);
+  previewMap.resize();
+  previewMap.update({...model.spawn,wind},settings,preview,[],0);
 }
 function beginRace(){
   const now=performance.now();course.beginCountdown(now,state);lastFrame=now;
@@ -5334,8 +5631,13 @@ const compassWords=['nord','nordøst','øst','sydøst','syd','sydvest','vest','n
 const compassName=d=>compassNames[Math.round(d/45)%8];
 const speedLabel=speed=>fmt(speed).replace('.',',')+'\u00a0m/s';
 const weatherInputs=[...document.querySelectorAll('[data-weather-key]')];
+const seaPresets=[...document.querySelectorAll('.sea-presets button')];
 function syncWeatherFields(){
   const locked=weatherLocked();
+  for(const button of seaPresets){
+    button.disabled=locked;
+    button.setAttribute('aria-pressed',String(env.waveHeight===+button.dataset.height&&env.chop===+button.dataset.chop));
+  }
   for(const input of weatherInputs){
     const key=input.dataset.weatherKey;
     // Both ends point north; keep the handle at its chosen end locally.
@@ -5489,6 +5791,13 @@ function bind(){
       globalThis.FriVindLobby?.fleet?.flushWeather();
     };
   }
+  for(const button of seaPresets){
+    button.onclick=()=>{
+      if(weatherLocked())return;
+      applyWeather({waveHeight:+button.dataset.height,chop:+button.dataset.chop});
+      if(!started)settingChanged();
+    };
+  }
   window.addEventListener('pagehide',()=>{clearInput();if(weatherSaveTimer!==null)saveWeather();});
   const chart=$('courseCard'),mapView=$('mapView');
   const chartToggle=$('expandChart');
@@ -5516,12 +5825,21 @@ function bind(){
   $('telemetryToggle').onclick=$('compactWind').onclick=()=>{toggleMobileCrew(false);toggleTelemetry();};
   $('telemetryClose').onclick=()=>toggleTelemetry(false);$('viewButton').onclick=()=>{closePanel('settings');toggleView();};$('boatMenuButton').onclick=()=>openPanel('boatPicker');
   $('raceButton').onclick=()=>start(mode==='free'?'course':'free');
-  for(const id of ['raceSetup','introCourseSetup'])$(id).onclick=e=>openPanel('racePreview',e.currentTarget);
+  for(const boat of B.LIST)$('raceBoat').add(new Option(boat.name,boat.id));
+  for(const id of ['raceSetup','introCourseSetup'])$(id).onclick=e=>{
+    $('raceBoat').value=env.boatId;
+    openPanel('racePreview',e.currentTarget);
+  };
+  $('raceBoat').onchange=showRacePreview;
   document.querySelectorAll('[data-racetype]').forEach(b=>b.onclick=()=>{env.courseType=b.dataset.racetype;if(env.courseVariant==='custom')env.courseVariant='short';showRacePreview();});
   $('editCourse').onclick=e=>openPanel('courseEditor',e.currentTarget);
   $('personalEditor').onclick=e=>openPanel('courseEditor',e.currentTarget);
   $('courseVariant').onchange=()=>{env.courseVariant=$('courseVariant').value;showRacePreview();};
-  $('beginRace').onclick=()=>start('course',previewMap.course);
+  $('beginRace').onclick=()=>{
+    // Previewing another boat must leave the current sail intact until start.
+    if(!globalThis.FriVindLobby?.fleet?.session)env.boatId=previewMap.course.config.id;
+    start('course',previewMap.course);
+  };
   bindMapResize();
   for(const [id,factor] of [['mapZoomIn',1.4],['mapZoomOut',1/1.4]])$(id).onclick=()=>{raceMap.goal.scale=clamp(raceMap.goal.scale*factor,raceMap.minScale,raceMap.maxScale);raceMap.zoomAnchor=null;raceMap.draw();};
   mapView.onchange=()=>{
@@ -5679,7 +5997,7 @@ function bind(){
   function helmMove(e){if(e.pointerId!==helmPointer)return;const r=helm.getBoundingClientRect();touchSteer=clamp((e.clientX-r.left-r.width/2)/(r.width*.34),-1,1);pendingTouchSteer=touchSteer;$('helmThumb').style.transform='translateX('+(touchSteer*r.width*.29)+'px)';helm.setAttribute('aria-valuenow',String(Math.round(touchSteer*100)));}
   helm.addEventListener('pointerdown',e=>{e.preventDefault();helmPointer=e.pointerId;helm.setPointerCapture(e.pointerId);helmMove(e);audio.start();});helm.addEventListener('pointermove',helmMove);
   for(const name of ['pointerup','pointercancel','lostpointercapture'])helm.addEventListener(name,e=>{if(e.pointerId===helmPointer){if(name!=='pointerup')pendingTouchSteer=null;helmPointer=null;touchSteer=0;$('helmThumb').style.transform='translateX(0px)';helm.setAttribute('aria-valuenow','0');}});
-  for(const [id,code] of [['steerLeftKey','HelmPort'],['steerRightKey','HelmStarboard'],['touchHaul','TrimHaul'],['touchEase','TrimEase']]){
+  for(const [id,code] of [['steerLeftKey','HelmPort'],['steerRightKey','HelmStarboard'],['touchHaul','TrimHaul'],['touchEase','TrimEase'],['haulKey','TrimHaul'],['easeKey','TrimEase']]){
     const button=$(id);
     button.addEventListener('pointerdown',event=>{
       if(event.button!==0||heldButtons.has(button)||!started||paused||modalPaused||graphicsUnavailable)return;
@@ -5894,13 +6212,16 @@ function updateRenderBudget(seconds,active){
   frames=fpsWindow=physicsWindowMs=graphicsWindowMs=0;
   if(quality!=='auto')return;
   const tier=renderTiers.indexOf(effectiveQuality);
-  loadKind=physics>.52?'physics':graphics>.46?'scene':gpu>=12?'gpu':'headroom';
+  loadKind=physics>.52?'physics':gpu>=12?'gpu':graphics>.46?'scene':gpu==null?'unmeasured':'headroom';
   slowWindows=fps<47?slowWindows+1:0;
   steadyWindows=fps>=55&&acc<.034?steadyWindows+1:0;
   if(slowWindows>=2){
-    if(loadKind==='gpu'&&tier<renderTiers.length-1){
+    // Some WebGL drivers expose no GPU timer, or stop returning samples.
+    // If trimming scene work didn't help, also try a smaller drawing buffer.
+    const lowerResolution=loadKind==='gpu'||(gpu==null&&(loadKind==='unmeasured'||cpuDetail===2));
+    if(lowerResolution&&tier<renderTiers.length-1){
       effectiveQuality=renderTiers[tier+1];
-    }else if((loadKind==='physics'||loadKind==='scene'||gpu==null)&&cpuDetail<2){
+    }else if(cpuDetail<2){
       cpuDetail++;
     }else return;
     if(recentUpgrade>0)recoveryWindows=25;
@@ -5961,12 +6282,17 @@ function frame(now){
     globalThis.FriVindLobby?.render(renderDt);
     world.timedDraw(()=>world.update(render,weather,course,renderDt,{cameraMode,quality:effectiveQuality,helpers:env.helpers,windArrows:personal.windArrows,rudderDebug:debug,paused:!active}),auto);
     if(auto)graphicsWindowMs+=performance.now()-renderStart;
-    if(started&&raceMap&&!$('courseCard').hidden&&(!raceMap.lastRenderAt||now-raceMap.lastRenderAt>=(touchLayout.matches?90:55))){
+    const chartInterval=(touchLayout.matches?90:55)+cpuDetail*25;
+    if(started&&raceMap&&!$('courseCard').hidden&&(!raceMap.lastRenderAt||now-raceMap.lastRenderAt>=chartInterval)){
       raceMap.remoteBoats=fleet?.mapBoats()||[];
       const mapDt=raceMap.lastRenderAt?Math.min(.12,(now-raceMap.lastRenderAt)/1000):renderDt;
       raceMap.lastRenderAt=now;raceMap.update(render,weather,course,track,mapDt);
     }
-    if(!$('racePreview').hidden&&previewMap?.course)previewMap.update(previewMap.state,previewMap.env,previewMap.course,[],renderDt);
+    if(!$('racePreview').hidden&&previewMap?.course){
+      const shared=!!fleet?.session,boat=$('raceBoat');
+      if(shared!==boat.disabled||shared&&boat.value!==fleet.largestBoat())showRacePreview();
+      else previewMap.update(previewMap.state,previewMap.env,previewMap.course,[],renderDt);
+    }
   }
   audio.update(state,active);
   updateLiveControls();
@@ -5993,7 +6319,7 @@ function updateLiveControls(){
   if(!state)return;
   const demand=steeringInput(touchSteer),left=demand<-.02,right=demand>.02;
   const up=haulPressed(),down=easePressed();
-  for(const [id,on] of [['steerLeftKey',left],['steerRightKey',right],['trimInKey',up],['trimOutKey',down],['touchHaul',up],['touchEase',down]])$(id).classList.toggle('input-active',on);
+  for(const [id,on] of [['steerLeftKey',left],['steerRightKey',right],['trimInKey',up],['trimOutKey',down],['touchHaul',up],['touchEase',down],['haulKey',up],['easeKey',down]])$(id).classList.toggle('input-active',on);
   setText($('helmIntent'),left===right?'Ror · neutral':left?'Mod bagbord':'Mod styrbord');
   const r=state.rudder/DEG,c=P.configFor(state);
   setText($('rudderValue'),(r<-.005?'−':r>.005?'+':'')+fmt(Math.abs(r)).replace('.',',')+'°');
@@ -6021,11 +6347,15 @@ function updateLiveControls(){
   }else if(loaded)feedback=sail.luff>.55?'Sejl luffer':'Sejl trækker';
   setText($('sheetFlow'),state.recovering?'':canTrim?feedback:extraSailStatus(trimSail)||'Fok rullet ind');
   const slider=$('sheetControl');
-  slider.disabled=$('touchHaul').disabled=$('touchEase').disabled=!canTrim;
+  slider.disabled=$('haulKey').disabled=$('easeKey').disabled=$('touchHaul').disabled=$('touchEase').disabled=!canTrim;
   slider.setAttribute('aria-label',(selected==='jib'?'Fokkeskøde':selected==='extra'?cruiserSailName(trimSail)+' · skøde':label)+' · 0 % '+min.toLowerCase()+', 100 % '+max.toLowerCase());
   if(sheetPointer===null){
     const value=String(Math.round(appliedPercent*10)/10);
     if(slider.value!==value)slider.value=value;
+  }
+  if(dockVariant!=='a'){
+    const fill=slider.value+'%';
+    if(slider.style.getPropertyValue('--fill')!==fill)slider.style.setProperty('--fill',fill);
   }
 }
 function activeTrimSail(selected){
@@ -6344,12 +6674,13 @@ function updateUI(now=performance.now()){if(!state||!course)return;
   syncForeAft(crewTarget.foreAft);
   for(const id of ['foreAftSetting','mobileForeAft'])$(id).disabled=state.recovering||state.capsized;
   setText($('crewPoseLabel'),(isYacht()?['','Inde i cockpittet','På cockpitkanten',state.boatId==='dinghy'?'I trapez':'På sidedækket'][selectedPose]:POSES[selectedPose])+(Math.abs((state.crewPoseBlend||selectedPose)-selectedPose)>.08?' …':''));
-  const small=innerWidth<=850;
+  const small=innerWidth<=850||(innerWidth>1240&&innerWidth<1340);
   const poses=['Inde','Kant',state.boatId==='dinghy'?'Trapez':isYacht()?'Dæk':'Hæng'];
   for(let p=1;p<=3;p++){
     const button=$('pose'+p),label=foiler?['Midten','Normal','Ude'][p-1]:poses[p-1];
-    setText(button,small||foiler?String(p):p+' – '+label);
+    setText(button,small||foiler?String(p):p+' '+label);
     button.setAttribute('aria-label',p+' · '+label);
+    if(button.title!==label)button.title=label;
   }
   if(foiler)setText($('crewPoseLabel'),'Besætning '+selectedPose+' · '+['','midten','normal','ude'][selectedPose]);
   const easy=env.difficulty==='easy';
@@ -6364,12 +6695,13 @@ function updateUI(now=performance.now()){if(!state||!course)return;
   setText(sideLabel,sideName+(manualSide&&!sideMotion?' · Q/E':''));
   sideLabel.title=manualSide?'Q vælger bagbord, E vælger styrbord. 1–3 ændrer stilling på den valgte side.':'';
   document.querySelectorAll('[data-pose]').forEach(b=>{b.setAttribute('aria-pressed',String(+b.dataset.pose===selectedPose));b.disabled=state.capsized||state.recovering;});
-  $('recoverPanel').hidden=!started||physicalCapsize||(!state.capsized&&!state.recovering);$('recoverButton').disabled=true;$('recoverButton').hidden=true;$('sheetControl').disabled=!!state.recovering;
+  $('recoverPanel').hidden=!started||physicalCapsize||(!state.capsized&&!state.recovering);$('recoverButton').disabled=true;$('recoverButton').hidden=true;
   const rescue=state.recoveryState,phase=rescue?.phase;
   setText($('recoveryTitle'),phase==='stabilize'?'Finder en stabil vandlinje':'Båden rettes automatisk op');
   setText($('recoveryDescription'),phase==='unload'?'Sejlet aflastes, og rotationen bremses.':phase==='stabilize'?'Skrog, besætning og sejl bringes roligt tilbage til sejlads.':'Besætningen får hjælp til at rejse båden. Du behøver ikke trykke på noget.');
   $('recoveryProgress').hidden=!state.recovering;$('recoveryLabel').hidden=!state.recovering;$('recoveryProgress').value=clamp(state.recovery||0,0,1);setText($('recoveryLabel'),fmt(rescue?.elapsed||0,1).replace('.',',')+' s · fuld kontrol senest ved 5,0 s');
   updateSpeedReadout(i,now);
+  if(dockVariant==='b')updateSailingReadings(i,heelText,now);
   setText($('heel'),fmt(Math.abs(state.heel)/DEG,0)+'° '+(state.heel>=0?'SB':'BB'));$('heelDot').style.left=(50+clamp(state.heel/DEG,-45,45)/45*48)+'%';$('heelDot').style.background=Math.abs(state.heel)>25*DEG?'var(--orange)':'var(--teal)';
   updateRigControls();$('crewControl').hidden=!manualSide||!started;
   $('mobileCrewToggle').hidden=easy;
@@ -6459,6 +6791,38 @@ function windAngleText(angle,short=false){
   const degrees=Math.min(180,Math.round(Math.abs(angle)/DEG));
   const side=degrees===0||degrees===180?'':angle<0?(short?' BB':' bagbord'):(short?' SB':' styrbord');
   return degrees+'°'+side;
+}
+let approachSample;
+function updateSailingReadings(ins,heelText,now){
+  setText($('dockAwa'),windAngleText(ins.awa,true));
+  const progress=$('dockProgress');
+  let label='Krængning',reading=heelText,help='BB er bagbord, SB er styrbord.',early=false;
+  if(course.phase==='countdown'){
+    if(approachSample?.course!==course||now<approachSample.at||now-approachSample.at>=200){
+      approachSample={course,at:now,forecast:course.startApproach(state)};
+    }
+    const forecast=approachSample.forecast;
+    if(forecast){
+      const {distance,margin,seconds}=forecast;
+      early=distance<0||margin>.5;
+      label='Startlinje';
+      reading=Math.round(Math.abs(distance))+' m'+(distance<0?' over':'');
+      help='Afstand fra skroget vinkelret på startlinjen. Hold hele båden bag linjen ved start.';
+      if(margin!==null){
+        label=Math.round(distance)+' m';
+        reading=Math.abs(margin)<=.5?'På tid':Math.round(Math.abs(margin))+' s for '+(early?'tidligt':'sent');
+        help='Linjen krydses om ca. '+Math.round(seconds)+' s ved samme fart og kurs.';
+      }
+    }
+  }else if(ins.vmg!=null){
+    label='Mod mærket';
+    reading=fmt(ins.vmg*1.943844).replace('.',',')+' kn';
+    help='VMG er din fart direkte mod næste mål. Et minus betyder, at du sejler væk fra det.';
+  }
+  progress.classList.toggle('early',early);
+  if(progress.title!==help)progress.title=help;
+  setText($('progressLabel'),label);
+  setText($('progressReading'),reading);
 }
 function updateCompactUI(ins){
   $('boatMenuButton').title=B.get(state).name+' · vælg båd';
@@ -6617,7 +6981,9 @@ try{
   $('startLocationMap').setAttribute('aria-label','Søkort. Brug piletasterne til at flytte startstedet.');
   const entrants=()=>{
     const fleet=globalThis.FriVindLobby?.fleet;
-    return fleet?.inWorld&&fleet.players.length?fleet.players.map(player=>B.get(player.boat)):[B.get(env.boatId)];
+    if(fleet?.session&&fleet.players.length)return fleet.players.map(player=>B.get(player.boat));
+    const fromPreview=!$('racePreview').hidden||(!$('courseEditor').hidden&&panelOpeners.get('courseEditor')===$('editCourse'));
+    return [B.get(fromPreview?$('raceBoat').value:env.boatId)];
   };
   editor=new FriVindCourseEditor({env:()=>env,entrants,
     boat:()=>entrants().reduce((largest,boat)=>boat.length>largest.length?boat:largest),

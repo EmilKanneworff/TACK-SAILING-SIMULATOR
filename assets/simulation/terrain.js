@@ -138,6 +138,6 @@ function contact(s,c,env={}){
  }
  return out;
 }
-g.SailingWorld={ISLANDS,LANDMARKS,ROADS:DATA.roads||[],bounds:areaBounds,version:DATA.version,radius,islandSample,shorePoint,sample,heightAt,contact};
+g.SailingWorld={ISLANDS,LANDMARKS,ROADS:DATA.roads||[],bounds:areaBounds,version:DATA.version,radius,islandSample,shorePoint,sample,heightAt,seabedDepth,contact};
 
 });

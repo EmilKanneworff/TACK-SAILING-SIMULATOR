@@ -1,5 +1,5 @@
 'use strict';
-const { introOption } = require('../scripts/browser-setup.cjs');
+const { introOption, chooseSail } = require('../scripts/browser-setup.cjs');
 const {test,expect}=require('@playwright/test');const {spawn}=require('node:child_process');const {pathToFileURL}=require('node:url');const path=require('node:path');
 test.use({launchOptions:{executablePath:process.env.CHROME_PATH||'/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',args:['--enable-unsafe-swiftshader']}});
 test('all three crew positions change actual centre of mass and roll moment without changing mass',async({page})=>{
@@ -8,17 +8,47 @@ test('all three crew positions change actual centre of mass and roll moment with
  for(const boat of results){for(const side of [-1,1]){const positions=boat.positions.filter(p=>p.side===side);for(const p of positions)expect(p.mass).toBeCloseTo(positions[0].mass,6);for(let i=1;i<3;i++){expect((positions[i].cg-positions[i-1].cg)*side,boat.boat).toBeGreaterThan(.008);expect(Math.abs(positions[i].gravityMoment-positions[i-1].gravityMoment),boat.boat).toBeGreaterThan(100)}}}
 });
 test('camera cycles during sailing and weather and preferences are separate',async({page})=>{
- const errors=[];page.on('pageerror',e=>errors.push(e.message));await page.goto(pathToFileURL(path.resolve('index.html')).href);await page.waitForFunction(()=>window.SAILING_GAME);await page.click('#startButton');await page.keyboard.down('ArrowRight');await page.waitForTimeout(150);expect(await page.evaluate(()=>SAILING_GAME.state.steerIntent)).toBe(1);const before=await page.evaluate(()=>SAILING_GAME.state.time);for(const [mode,label] of [[1,'Overblik'],[2,'Cockpit'],[3,'Side'],[0,'Følge']]){await page.click('#cameraButton');await expect(page.locator('#cameraButton')).toContainText(label);await page.waitForFunction(m=>SAILING_GAME.scene.cameraMode===m,mode)}await page.keyboard.up('ArrowRight');await page.waitForTimeout(200);expect(await page.evaluate(()=>SAILING_GAME.state.time)).toBeGreaterThan(before);expect(await page.evaluate(()=>SAILING_GAME.state.steerIntent)).toBe(0);await page.keyboard.press('c');await page.waitForFunction(()=>SAILING_GAME.scene.cameraMode===1);
+ const errors=[];page.on('pageerror',e=>errors.push(e.message));await page.goto(pathToFileURL(path.resolve('index.html')).href);await page.waitForFunction(()=>window.SAILING_GAME);await page.click('#startButton');await page.keyboard.down('ArrowRight');await page.waitForTimeout(150);expect(await page.evaluate(()=>SAILING_GAME.state.steerIntent)).toBe(1);const before=await page.evaluate(()=>SAILING_GAME.state.time);for(const [mode,label] of [[1,'Overblik'],[2,'Cockpit'],[3,'Side'],[4,'Førsteperson'],[0,'Følge']]){await page.click('#cameraButton');await expect(page.locator('#cameraButton')).toContainText(label);await page.waitForFunction(m=>SAILING_GAME.scene.cameraMode===m,mode)}await page.keyboard.up('ArrowRight');await page.waitForTimeout(200);expect(await page.evaluate(()=>SAILING_GAME.state.time)).toBeGreaterThan(before);expect(await page.evaluate(()=>SAILING_GAME.state.steerIntent)).toBe(0);await page.keyboard.press('c');await page.waitForFunction(()=>SAILING_GAME.scene.cameraMode===1);
  await page.click('#settingsButton');await expect(page.locator('#weatherControls')).toBeVisible();await expect(page.locator('#personalControls')).toBeHidden();await page.click('[data-close="settings"]');await page.click('#preferencesButton');await expect(page.locator('#personalControls')).toBeVisible();await expect(page.locator('#weatherControls')).toBeHidden();await expect(page.locator('#soundSetting')).toBeVisible();await page.click('[data-close="settings"]');expect(errors).toEqual([]);
 });
 test('navigation, map and sailing controls fit without overlaps',async({page})=>{
- for(const [width,height] of [[320,600],[390,844],[1280,800]]){await page.setViewportSize({width,height});await page.goto(pathToFileURL(path.resolve('index.html')).href);await page.waitForFunction(()=>window.SAILING_GAME);await (await introOption(page, '#introBoat')).selectOption('yacht');await page.click('#startButton');await expect(page.locator('#gennakerButton')).toBeVisible();await page.waitForTimeout(200);const r=await page.evaluate(()=>{const rect=id=>{const a=document.getElementById(id).getBoundingClientRect();return {left:a.left,right:a.right,top:a.top,bottom:a.bottom,width:a.width}};return {map:rect('courseCard'),dock:rect('sailingDock'),coach:rect('coach'),sails:rect('downwindControls'),buttons:['cameraButton','boatMenuButton','settingsButton','raceButton','preferencesButton'].map(rect),trim:rect('sheetControl'),pose:rect('balanceCard')}});expect(r.map.right).toBeLessThanOrEqual(width);expect(r.map.top).toBeLessThan(20);for(let i=1;i<r.buttons.length;i++)expect(r.buttons[i].top).toBeGreaterThanOrEqual(r.buttons[i-1].bottom-1);expect(r.buttons[0].top).toBeGreaterThanOrEqual(r.map.bottom);expect(r.sails.bottom).toBeLessThan(r.dock.top);expect(r.coach.bottom).toBeLessThanOrEqual(r.sails.top);expect(r.pose.right<=r.trim.left+1||r.trim.right<=r.pose.left+1||r.pose.bottom<=r.trim.top+1||r.trim.bottom<=r.pose.top+1).toBe(true);if(width<=850)expect(r.coach.right).toBeLessThanOrEqual(r.buttons[0].left);const camera=await page.evaluate(()=>SAILING_GAME.scene.cameraMode);await page.click('#cameraButton');await page.waitForFunction(value=>SAILING_GAME.scene.cameraMode===value,(camera+1)%4)}
+ for(const [width,height] of [[320,600],[390,844],[1280,800]]){
+  await page.setViewportSize({width,height});
+  await page.goto(pathToFileURL(path.resolve('index.html')).href);
+  await page.waitForFunction(()=>window.SAILING_GAME);
+  await (await introOption(page,'#introBoat')).selectOption('yacht');
+  await page.click('#startButton');
+  await page.waitForFunction(()=>SAILING_GAME.state.time>.15);
+  const r=await page.evaluate(()=>{
+   const rect=id=>document.getElementById(id).getBoundingClientRect().toJSON();
+   return {map:rect('courseCard'),dock:rect('sailingDock'),coach:rect('coach'),
+    buttons:['cameraButton','boatMenuButton','settingsButton','raceButton','preferencesButton'].map(rect),
+    trim:rect('sheetControl'),pose:rect('balanceCard')};
+  });
+  expect(r.map.right).toBeLessThanOrEqual(width);
+  expect(r.map.top).toBeLessThan(20);
+  for(let i=1;i<r.buttons.length;i++)expect(r.buttons[i].top).toBeGreaterThanOrEqual(r.buttons[i-1].bottom-1);
+  expect(r.buttons[0].top).toBeGreaterThanOrEqual(r.map.bottom);
+  expect(r.coach.bottom).toBeLessThanOrEqual(r.dock.top);
+  expect(r.pose.right<=r.trim.left+1||r.trim.right<=r.pose.left+1||r.pose.bottom<=r.trim.top+1||r.trim.bottom<=r.pose.top+1).toBe(true);
+  if(width<=850)expect(r.coach.right).toBeLessThanOrEqual(r.buttons[0].left);
+  await chooseSail(page,'gennaker');
+  await expect(page.locator('#gennakerButton')).toBeVisible();
+  await expect(page.locator('#coach')).toBeHidden();
+  const panel=await page.locator('.sail-plan-panel').boundingBox();
+  expect(panel.y+panel.height).toBeLessThan(r.dock.top);
+  await page.keyboard.press('Escape');
+  await expect(page.locator('.sail-plan-panel')).toBeHidden();
+  const camera=await page.evaluate(()=>SAILING_GAME.scene.cameraMode);
+  await page.click('#cameraButton');
+  await page.waitForFunction(value=>SAILING_GAME.scene.cameraMode===value,(camera+1)%5);
+ }
 });
 test('hard steering no longer produces a rudder warning',async({page})=>{
  await page.goto(pathToFileURL(path.resolve('index.html')).href);await page.waitForFunction(()=>window.SAILING_GAME);await page.click('#startButton');await page.keyboard.down('ArrowRight');for(let i=0;i<8;i++){await page.waitForTimeout(250);const msg=await page.locator('#coach').innerText();expect(msg.toLowerCase()).not.toMatch(/rorudslag|roret bremser|mindre udslag/)}await page.keyboard.up('ArrowRight');
 });
 test('the cruiser sail buttons stay clear of sailing controls on a narrow screen',async({page})=>{
- await page.setViewportSize({width:320,height:844});await page.goto(pathToFileURL(path.resolve('index.html')).href);await page.waitForFunction(()=>window.SAILING_GAME);await (await introOption(page, '#introBoat')).selectOption('yacht');await page.click('#startButton');await expect(page.locator('#gennakerButton')).toBeVisible();await page.waitForTimeout(150);const rects=await page.evaluate(()=>{const a=document.querySelector('#downwindControls').getBoundingClientRect(),b=document.querySelector('#sailingDock').getBoundingClientRect();return {bottom:a.bottom,dockTop:b.top,left:a.left,right:a.right}});expect(rects.bottom).toBeLessThan(rects.dockTop);expect(rects.left).toBeGreaterThanOrEqual(0);expect(rects.right).toBeLessThanOrEqual(320);await page.click('#gennakerButton');await expect(page.locator('#gennakerButton')).toHaveText('Tag gennaker ned');
+ await page.setViewportSize({width:320,height:844});await page.goto(pathToFileURL(path.resolve('index.html')).href);await page.waitForFunction(()=>window.SAILING_GAME);await (await introOption(page, '#introBoat')).selectOption('yacht');await page.click('#startButton');await chooseSail(page,'gennaker');await expect(page.locator('#gennakerButton')).toBeVisible();await page.waitForTimeout(150);const rects=await page.evaluate(()=>{const a=document.querySelector('#downwindControls').getBoundingClientRect(),b=document.querySelector('#sailingDock').getBoundingClientRect();return {bottom:a.bottom,dockTop:b.top,left:a.left,right:a.right}});expect(rects.bottom).toBeLessThan(rects.dockTop);expect(rects.left).toBeGreaterThanOrEqual(0);expect(rects.right).toBeLessThanOrEqual(320);await page.click('#gennakerButton');await expect(page.locator('#sailPlan')).not.toHaveAttribute('open','');await page.click('#sailPlanToggle');await expect(page.locator('#gennakerButton')).toHaveText('Tag gennaker ned');
 });
 
 test('guest camera selection stays local and does not pause multiplayer',async({browser})=>{

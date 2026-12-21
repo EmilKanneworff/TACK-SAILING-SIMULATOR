@@ -137,12 +137,15 @@ class RoomSimulation {
     const line = model.startLine;
     const width = Math.hypot(line.b.x-line.a.x,line.b.y-line.a.y);
     const tangent = { x:(line.b.x-line.a.x)/width, y:(line.b.y-line.a.y)/width };
-    const spacing = Math.max(5,largest.beam*1.6,largest.length*.48);
-    const columns = Math.max(1,Math.min(players.size,Math.floor(width*.88/spacing)));
+    // At 55° to the wind adjacent hulls project along the line. Leave
+    // room for the whole hull and for the wide catamaran's two floats.
+    const spacing = Math.max(5,largest.beam*1.9,largest.length*1.08);
+    const columns = Math.min(players.size,1+Math.floor(width*.84/spacing));
+    const approach = model.meta.startSetback ?? Math.max(24,largest.length*2.4);
     return new Map([...players.values()].map((player,i) => {
       const row=Math.floor(i/columns), rowLength=Math.min(columns,players.size-row*columns);
       const lateral=(i%columns-(rowLength-1)/2)*spacing;
-      const setback=Math.max(24,largest.length*2.4)+row*Math.max(13,largest.length*1.6);
+      const setback=approach+row*Math.max(13,largest.length*1.6);
       return [player.id,{ x:line.centre.x+tangent.x*lateral-line.normal.x*setback,
         y:line.centre.y+tangent.y*lateral-line.normal.y*setback, theta:model.spawn.theta, vx:0,vy:0 }];
     }));

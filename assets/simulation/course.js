@@ -24,10 +24,21 @@ const wrap=a=>Math.atan2(Math.sin(a),Math.cos(a)),positive=a=>(a%TAU+TAU)%TAU;
 const mix=(a,b,t)=>a+(b-a)*t,along=(p,c,d)=>dot(sub(p,c),d);
 const interpolate=(a,b,t)=>({x:mix(a.x,b.x,t),y:mix(a.y,b.y,t),theta:(a.theta||0)+wrap((b.theta||0)-(a.theta||0))*t,heel:(a.heel||0)+wrap((b.heel||0)-(a.heel||0))*t,pitch:(a.pitch||0)+wrap((b.pitch||0)-(a.pitch||0))*t});
 const monotonic=()=>typeof performance!=='undefined'?performance.now():Date.now();
-const courseDistanceScale=g.ArchipelagoData?.horizontalScale??1;
-// Game course dimensions based on useful upwind VMG and turning room.
-// These are design values, not measured boat polars or racing class rules.
-const SIZES={laser:{length:210,gateWidth:36,roundingRadius:11,expectedUpwindVMG:1.8},dinghy:{length:280,gateWidth:50,roundingRadius:16,expectedUpwindVMG:2.45},yacht:{length:480,gateWidth:118,roundingRadius:40,expectedUpwindVMG:3.8},ac75:{length:960,gateWidth:230,roundingRadius:76,expectedUpwindVMG:7.6},ac72:{length:1120,gateWidth:270,roundingRadius:86,expectedUpwindVMG:8.8}};
+// Game metres, independent of the compressed geography. Aim for about
+// 50 seconds of useful upwind VMG, leaving at least the boat profile's
+// multiple of a 50 m practice leg for tacks. Wider reaches give faster
+// boats more time to turn at the offset and on the triangle's wing.
+const SIZES={
+ laser:  {expectedUpwindVMG:1.8,gateWidth:16, roundingRadius:5, reach:1},
+ dinghy: {expectedUpwindVMG:3.0,gateWidth:34, roundingRadius:10,reach:1.1},
+ yacht:  {expectedUpwindVMG:3.8,gateWidth:48, roundingRadius:14,reach:1.2},
+ ac75:   {expectedUpwindVMG:7.6,gateWidth:88, roundingRadius:27,reach:1.3},
+ ac72:   {expectedUpwindVMG:8.8,gateWidth:104,roundingRadius:32,reach:1.4}
+};
+for(const [id,size] of Object.entries(SIZES)){
+ const minimumLeg=50*(g.SailingBoats?.get(id).courseScale??1);
+ size.length=Math.round(Math.max(minimumLeg,50*size.expectedUpwindVMG));
+}
 const TYPES={gates:'Op/ned',triangle:'Trekant'};
 function planeCross(a,b,c,n){const x=along(a,c,n),y=along(b,c,n);return x<=EPS&&y>EPS&&y-x>EPS?clamp(-x/(y-x),0,1):null;}
 function closestSegment(a,b,p){const d=sub(b,a),q=dot(d,d),t=q>EPS?clamp(dot(sub(p,a),d)/q,0,1):0;return len(sub(add(a,mul(d,t)),p));}
@@ -36,24 +47,32 @@ function rounding(buoy,incoming,outgoing,side='port'){
  const rotation=side==='port'?1:-1,start=mul(right(incoming),rotation),end=mul(right(outgoing),rotation),startAngle=Math.atan2(start.y,start.x),sweep=positive(rotation*(Math.atan2(end.y,end.x)-startAngle))||TAU;
  return {buoyId:buoy.id,side,rotation,startAngle,endAngle:startAngle+rotation*sweep,sweep,entryDirection:{...incoming},outgoingDirection:{...outgoing}};
 }
-function terrainPlacement(localPoints,axis,rt,shapeCentre,margin){
- // Validate the tactical envelope, including tacking room and turns, using
- // the actual contact-physics bathymetry, not a separate decorative coast.
- const terrain=g.SailingWorld,raw=boundsOf(localPoints,margin),samples=[],step=55*courseDistanceScale,
-  nx=Math.max(2,Math.ceil((raw.maxX-raw.minX)/step)),ny=Math.max(2,Math.ceil((raw.maxY-raw.minY)/step));
- for(let i=0;i<=nx;i++)for(let j=0;j<=ny;j++)samples.push({x:mix(raw.minX,raw.maxX,i/nx),y:mix(raw.minY,raw.maxY,j/ny)});
- const candidates=[{x:0,y:0}];for(const distance of[250,500,750,1000,1400,1900,2500,3200,4000,5000])for(let k=0;k<24;k++){const a=k*TAU/24,radius=distance*courseDistanceScale;candidates.push({x:Math.cos(a)*radius,y:Math.sin(a)*radius});}
- let chosen=null,best=-Infinity;
- for(const centre of candidates){const origin=sub(centre,add(mul(rt,shapeCentre.x),mul(axis,shapeCentre.y)));let depth=90,safe=true;for(const q of samples){const p=add(origin,add(mul(rt,q.x),mul(axis,q.y))),h=terrain?terrain.heightAt(p.x,p.y):-90;depth=Math.min(depth,-h);if(h> -10){safe=false;break;}}if(safe){chosen={origin,depth,centre};break;}if(depth>best){best=depth;chosen={origin,depth,centre};}}
- return {...chosen,localBounds:raw,checkedSamples:samples.length};
+// From Faaborg bay to open water between Lyø and Avernakø. Test a disk
+// enclosing the full tactical rectangle, including the pre-start area.
+// Distance to the nearest coastline bounds depth across the disk at any
+// wind angle, without sampling a large grid for each course preview.
+const raceAreas=[[-100,-130],[30,-250],[100,-370],[-170,-1150],[-480,-1390],[-580,-1750],[-610,-1920]];
+function terrainPlacement(localBounds,axis,rt){
+ const {minX,maxX,minY,maxY}=localBounds,terrain=g.SailingWorld;
+ const radius=Math.hypot(maxX-minX,maxY-minY)/2;
+ const offset=add(mul(rt,(minX+maxX)/2),mul(axis,(minY+maxY)/2));
+ for(const [index,[x,y]] of raceAreas.entries()){
+  const clearance=terrain?terrain.sample(x,y).distance-radius:Infinity;
+  const depth=terrain?terrain.seabedDepth(Math.max(0,clearance)):90;
+  if(depth>=10)return {origin:sub({x,y},offset),depth,checkedSamples:index+1};
+ }
+ throw Error('Der er ikke plads til banen på dybt vand.');
 }
 function makeModel(env,c,type){
- const base=SIZES[c.id]||SIZES.laser,sz={...base,length:base.length*courseDistanceScale,
-  gateWidth:base.gateWidth*courseDistanceScale,roundingRadius:base.roundingRadius*courseDistanceScale};
+ const sz=SIZES[c.id]||SIZES.laser;
  const L=sz.length,a=(90-(Number(env.direction)||0))*PI/180,axis={x:Math.cos(a),y:Math.sin(a)},rt=right(axis),isTriangle=type==='triangle',variant=env.courseVariant==='long'?'long':'short';
- const turn=sz.roundingRadius,lineWidth=Math.max(7*c.length,sz.gateWidth*.82),lineU=-.24*L,finishU=isTriangle?1.24*L:lineU;
- const tactical=[{x:-.90*L,y:0},{x:.48*L,y:0},{x:-.90*L,y:1.24*L},{x:.48*L,y:1.24*L},{x:0,y:lineU}],centre={x:isTriangle?-.20*L:0,y:.5*L},placed=terrainPlacement(tactical,axis,rt,centre,turn*1.4+c.length),origin=placed.origin;
- const point=(r,u)=>add(origin,add(mul(rt,r),mul(axis,u))),buoyScale=clamp(Math.sqrt(c.length/4.23),1,2.15),buoyRadius=.65*buoyScale,buoys=[];
+ const turn=sz.roundingRadius,lineWidth=Math.ceil(Math.max(36,7*c.length,12*c.beam)),lineU=-.24*L,finishU=isTriangle?1.24*L:lineU;
+ const setback=Math.max(24,c.length*2.4,10*sz.expectedUpwindVMG);
+ const reach=L*sz.reach,wingWidth=.64*reach,offsetWidth=.18*reach;
+ const tackRoom=Math.max(.42*L,lineWidth/2),margin=turn*1.25+c.length*.65;
+ const lb=boundsOf([{x:isTriangle?-wingWidth:-tackRoom,y:lineU-setback},{x:tackRoom,y:isTriangle?finishU:L}],margin);
+ const placed=terrainPlacement(lb,axis,rt),origin=placed.origin;
+ const point=(r,u)=>add(origin,add(mul(rt,r),mul(axis,u))),buoyScale=clamp(Math.sqrt(c.length/4.23),1,2.15),buoys=[];
  const buoy=(id,label,r,u,color,role,scale=buoyScale)=>{const b={id,label,name:label,...point(r,u),color,role,radius:.65*scale,scale};buoys.push(b);return b;};
  const startA=buoy('start-port','S',-lineWidth/2,lineU,'#ff9f36','start'),startB=buoy('start-starboard','S',lineWidth/2,lineU,'#ff9f36','start-boat'),lineCentre=point(0,lineU);
  const startLine={id:'start',a:{x:startA.x,y:startA.y},b:{x:startB.x,y:startB.y},normal:{...axis},centre:lineCentre,buoyIds:[startA.id,startB.id],label:'Start'};
@@ -62,8 +81,8 @@ function makeModel(env,c,type){
  else finishLine={...startLine,id:'finish',normal:neg(axis),label:'Mål'};
  const one=buoy('mark-1','1',0,L,'#ffad37','windward');
  let targets,gateGroups=[];
- if(isTriangle){const two=buoy('mark-2','2',-.72*L,.53*L,'#ffad37','wing');const left=buoy('gate-left','3s',-sz.gateWidth/2,0,'#ffad37','leeward'),rightBuoy=buoy('gate-right','3b',sz.gateWidth/2,0,'#ffad37','leeward');const gate={id:'gate-3',label:'Gate 3',...point(0,0),pair:[left,rightBuoy]};gateGroups.push({id:gate.id,label:gate.label,buoyIds:gate.pair.map(b=>b.id),x:gate.x,y:gate.y});targets=variant==='long'?[one,two,gate,one,gate]:[one,two,gate];}
- else {const offset=buoy('mark-1a','1a',-.18*L,.94*L,'#e04b3f','offset',buoyScale*.72);const left=buoy('gate-left','2s',-sz.gateWidth/2,0,'#ffad37','leeward'),rightBuoy=buoy('gate-right','2b',sz.gateWidth/2,0,'#ffad37','leeward');const gate={id:'gate-2',label:'Gate 2',...point(0,0),pair:[left,rightBuoy]};gateGroups.push({id:gate.id,label:gate.label,buoyIds:gate.pair.map(b=>b.id),x:gate.x,y:gate.y});targets=variant==='long'?[one,offset,gate,one,offset,gate,one,offset]:[one,offset,gate,one,offset];}
+ if(isTriangle){const two=buoy('mark-2','2',-wingWidth,.53*L,'#ffad37','wing');const left=buoy('gate-left','3s',-sz.gateWidth/2,0,'#ffad37','leeward'),rightBuoy=buoy('gate-right','3b',sz.gateWidth/2,0,'#ffad37','leeward');const gate={id:'gate-3',label:'Gate 3',...point(0,0),pair:[left,rightBuoy]};gateGroups.push({id:gate.id,label:gate.label,buoyIds:gate.pair.map(b=>b.id),x:gate.x,y:gate.y});targets=variant==='long'?[one,two,gate,one,gate]:[one,two,gate];}
+ else {const offset=buoy('mark-1a','1a',-offsetWidth,L-offsetWidth/3,'#e04b3f','offset',buoyScale*.72);const left=buoy('gate-left','2s',-sz.gateWidth/2,0,'#ffad37','leeward'),rightBuoy=buoy('gate-right','2b',sz.gateWidth/2,0,'#ffad37','leeward');const gate={id:'gate-2',label:'Gate 2',...point(0,0),pair:[left,rightBuoy]};gateGroups.push({id:gate.id,label:gate.label,buoyIds:gate.pair.map(b=>b.id),x:gate.x,y:gate.y});targets=variant==='long'?[one,offset,gate,one,offset,gate,one,offset]:[one,offset,gate,one,offset];}
  const route=[];
  for(let i=0;i<targets.length;i++){
   const target=targets[i],from=i?targets[i-1]:lineCentre,to=targets[i+1]||finishLine.centre,incoming=unit(sub(target,from)),outgoing=unit(sub(to,target));
@@ -71,8 +90,13 @@ function makeModel(env,c,type){
   else route.push({id:'visit-'+(i+1),kind:'round',label:target.label,x:target.x,y:target.y,buoyIds:[target.id],side:'port',incoming,outgoing,roundings:[rounding(target,incoming,outgoing,'port')]});
  }
  route.push({id:'visit-'+(targets.length+1),kind:'finish',label:'Mål',...finishLine.centre,buoyIds:finishLine.buoyIds,side:'line',incoming:{...finishLine.normal},outgoing:{...finishLine.normal},line:finishLine,roundings:[]});
- const lb=placed.localBounds,corners=[point(lb.minX,lb.minY),point(lb.minX,lb.maxY),point(lb.maxX,lb.minY),point(lb.maxX,lb.maxY)],spawnPoint=point(-lineWidth*.16,lineU-Math.max(c.length*2.4,L*.105));
- return {type,variant,name:TYPES[type],axis,right:rt,origin,buoys,gateGroups,startLine,finishLine,route,bounds:boundsOf(corners),roundingRadius:turn,gateWidth:sz.gateWidth,spawn:{...spawnPoint,theta:Math.atan2(axis.y,axis.x)-55*PI/180},meta:{version:12,length:L,gateWidth:sz.gateWidth,startLineWidth:lineWidth,startOffset:lineU,roundingRadius:turn,expectedUpwindVMG:sz.expectedUpwindVMG,expectedUpwindSeconds:L/sz.expectedUpwindVMG,minimumDepth:placed.depth,terrainSamples:placed.checkedSamples,tacticalCorners:corners,calibration:'Banestørrelse er spilkalibrering.'}};
+ const corners=[point(lb.minX,lb.minY),point(lb.minX,lb.maxY),point(lb.maxX,lb.minY),point(lb.maxX,lb.maxY)],spawnPoint=point(-lineWidth*.16,lineU-setback);
+ return {type,variant,name:TYPES[type],axis,right:rt,origin,buoys,gateGroups,startLine,finishLine,route,
+  bounds:boundsOf(corners),roundingRadius:turn,gateWidth:sz.gateWidth,
+  spawn:{...spawnPoint,theta:Math.atan2(axis.y,axis.x)-55*PI/180},
+  meta:{version:13,scaleBoatId:c.id,length:L,gateWidth:sz.gateWidth,startLineWidth:lineWidth,startOffset:lineU,
+   startSetback:setback,roundingRadius:turn,expectedUpwindVMG:sz.expectedUpwindVMG,expectedUpwindSeconds:L/sz.expectedUpwindVMG,
+   minimumDepth:placed.depth,terrainSamples:placed.checkedSamples,tacticalCorners:corners,calibration:'Banestørrelse er spilkalibrering.'}};
 }
 const hullCache=new Map();
 function hullGeometry(c){
@@ -136,6 +160,23 @@ class SailingCourse{
   if(state)this._lastState=interpolate(state,state,0);return events;
  }
  invalidate(reason){if(this.mode==='course'&&!this.finished){this.valid=false;this.invalidReason=reason;}}
+ // Forecast only. The race still judges the actual swept hull at the gun.
+ startApproach(state){
+  if(this.phase!=='countdown'||!this.model?.startLine)return null;
+  const line=this.model.startLine,c=this.config;
+  let distance=Infinity;
+  for(const p of projectedHull(state,c))distance=Math.min(distance,-along(p,line.a,line.normal));
+  const result={distance,seconds:null,margin:null};
+  if(distance<0||state.vx*line.normal.x+state.vy*line.normal.y<.1)return result;
+  const lookahead=60;
+  const end={...state,x:state.x+state.vx*lookahead,y:state.y+state.vy*lookahead};
+  const t=sweptHullCross(state,end,c,line);
+  if(t!==null){
+   result.seconds=t*lookahead;
+   result.margin=this.countdown-result.seconds;
+  }
+  return result;
+ }
  target(){if(this.mode!=='course'||this.finished)return null;return this.started?this.route[this.index]||null:this.startVisit;}
  activeBuoyIds(){return this.target()?.buoyIds?.slice()||[];}
   status(){if(this.mode!=='course')return'Fri sejlads';if(this.phase==='preview')return this.model.name+' · Baneoversigt';if(this.phase==='countdown')return'Start om '+Math.ceil(this.countdown)+' s';if(this.phase==='starting')return this.ocs?'Tilbage over startlinjen':'Start! Kryds linjen i pilens retning';if(this.finished)return'Mål · '+this.model.name;return'Trin '+(this.index+1)+' af '+this.route.length+' · Næste: '+this.route[this.index].label;}

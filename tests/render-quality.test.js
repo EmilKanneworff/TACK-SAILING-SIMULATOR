@@ -55,10 +55,13 @@ test('low graphics lowers the drawing resolution and keeps the active frame cade
     reflection: SAILING_GAME.scene.hullWater.uniforms.boatReflectionEnabled.value,
     activeScenery: SAILING_GAME.scene.decorationSectors.filter(t => t.mesh.visible).length,
     availableScenery: SAILING_GAME.scene.decorationSectors.length,
-    coastPreserved: SAILING_GAME.scene.terrainRegions.every(({merged,tiles})=>!merged||
+    simplified: SAILING_GAME.scene.terrainRegions.filter(region=>region.distant?.visible).length,
+    coastPreserved: SAILING_GAME.scene.terrainRegions.every(({merged,tiles,distant})=>!merged||
       (merged.geometry.index.count===tiles.reduce((sum,t)=>sum+t.mesh.geometry.index.count,0)&&
         tiles.every(t=>t.mesh.geometry.attributes.position===merged.geometry.attributes.position)&&
-        !(merged.visible&&tiles.some(t=>t.mesh.visible)))),
+        (!distant||(distant.geometry.attributes.position===merged.geometry.attributes.position&&
+           distant.geometry.index.count<merged.geometry.index.count&&!(merged.visible&&distant.visible)))&&
+        !((merged.visible||distant?.visible)&&tiles.some(t=>t.mesh.visible)))),
     visibleShores: SAILING_GAME.scene.coastTerrain.filter(tile => tile.visible).length,
     fog: SAILING_GAME.scene.scene.fog.density,
     weatherFog: SAILING_GAME.scene.atmosphere.fogDensity,
@@ -75,30 +78,50 @@ test('low graphics lowers the drawing resolution and keeps the active frame cade
   expect(result.pendingTrees).toBeGreaterThan(0);
   expect(result.fog).toBeCloseTo(result.weatherFog,7);
   expect(result.visibleShores).toBeGreaterThan(0);
+  expect(result.simplified).toBeGreaterThan(0);
   expect(result.activeScenery).toBeLessThan(result.availableScenery * .6);
   expect(result.waterRadius).toBeGreaterThan(10000);
 });
 
-test('foil sail geometry follows graphics quality and restores full detail', async ({ page }) => {
+test('changing quality restores the small boat waterline and distant land', async ({page})=>{
+  await page.goto(game);
+  await page.waitForFunction(()=>window.SAILING_GAME);
+  const rows=await page.evaluate(()=>{
+    const {scene,env,course}=SAILING_GAME;
+    const state=SailPhysics.createState({boatId:'laser',time:4},env);
+    return ['high','low','high'].map(quality=>{
+      scene.update(state,env,course,1/60,{quality});
+      const {width,height}=scene.hullWetUniforms.surface.value.image;
+      return {pixels:width*height,waterline:scene.hullWater.surfaceHeight(scene,state.x,state.y),
+        reduced:scene.terrainRegions.some(r=>r.distant?.visible)};
+    });
+  });
+  expect(rows[1].pixels).toBeLessThan(rows[0].pixels);
+  expect(rows[2].pixels).toBe(rows[0].pixels);
+  expect(rows[1].waterline).toBeCloseTo(rows[0].waterline,3);
+  expect(rows.map(r=>r.reduced)).toEqual([false,true,false]);
+});
+
+test('cloth sails on each boat follow graphics quality and restore full detail', async ({ page }) => {
   await page.goto(game);
   await page.waitForFunction(() => window.SAILING_GAME);
   const render = await page.evaluate(() => {
     const {scene,env}=SAILING_GAME;
-    return ['ac75','ac72'].map(boat=>{
+    return ['laser','dinghy','yacht','ac75','ac72'].map(boat=>{
       const state=SailPhysics.createState({boatId:boat},env);
       const counts=quality=>{
         scene.update(state,env,SAILING_GAME.course,1/60,{quality});
-        return [scene.sailMesh,scene.jibMesh].map(mesh=>mesh.geometry.attributes.position.count);
+        const cloth=boat==='laser'?[scene.sailMesh]:boat==='ac72'?[scene.jibMesh]:[scene.sailMesh,scene.jibMesh];
+        return cloth.map(mesh=>mesh.geometry.attributes.position.count);
       };
       const full=counts('high'),reduced=counts('low'),restored=counts('high');
       return {full,reduced,restored};
     });
   });
   for(const {full,reduced,restored} of render){
-    expect(reduced[1]).toBeLessThan(full[1]*.5);
+    for(let i=0;i<full.length;i++)expect(reduced[i]).toBeLessThan(full[i]*.5);
     expect(restored).toEqual(full);
   }
-  expect(render[0].reduced[0]).toBeLessThan(render[0].full[0]*.5);
   await expect(page.locator('#fatal')).toBeHidden();
 });
 
@@ -244,11 +267,11 @@ test('auto lowers resolution for GPU load and keeps it for CPU load', async ({ p
     let cpuCost = 0;
     scene.update = () => window.spend(cpuCost);
     scene.timedDraw = callback => callback();
-    const step = (frames, frameMs, gpuMs, cost = 0) => {
+    const step = (frames, frameMs, gpuMs, cost = 0, sampleAge = 0) => {
       cpuCost = cost;
       for (let i = 0; i < frames; i++) {
         scene.gpuMs = gpuMs;
-        scene.gpuAt = performance.now();
+        scene.gpuAt = performance.now() - sampleAge;
         window.tickGame(frameMs - cost);
       }
       return SAILING_GAME.performanceBudget;
@@ -267,7 +290,15 @@ test('auto lowers resolution for GPU load and keeps it for CPU load', async ({ p
       const gpuTriangles = scene.water.geometry.index.count / 3;
       setQuality('3');
       const manual = step(80, 40, 16);
-      return { start, cpu, recovered, gpu, manual, cpuTriangles, gpuTriangles, far: scene.camera.far };
+      setQuality('0');
+      const noTimer = step(60, 40, null);
+      const stale = step(60, 40, 2, 0, 2000);
+      const minimumTriangles = scene.water.geometry.index.count / 3;
+      const sustained = step(125, 40, null, 24);
+      setQuality('1');
+      const fixed = step(60, 40, null);
+      return { start, cpu, recovered, gpu, manual, noTimer, stale, sustained, fixed,
+        cpuTriangles, gpuTriangles, minimumTriangles, far: scene.camera.far };
     } finally { scene.update = update; scene.timedDraw = timedDraw; }
   });
   expect(result).toMatchObject({
@@ -275,9 +306,14 @@ test('auto lowers resolution for GPU load and keeps it for CPU load', async ({ p
     cpu: { tier: 'balanced', cpuDetail: 1, load: 'scene' },
     recovered: { cpuDetail: 0 },
     gpu: { tier: 'low', cpuDetail: 0, load: 'gpu' },
-    manual: { tier: 'high', cpuDetail: 0 }, far: 8000
+    manual: { tier: 'high', cpuDetail: 0 }, far: 8000,
+    noTimer: { tier: 'low', load: 'unmeasured' },
+    stale: { tier: 'minimum', load: 'unmeasured' },
+    sustained: { tier: 'minimum', cpuDetail: 2 },
+    fixed: { tier: 'low', cpuDetail: 0 }
   });
   expect(result.gpuTriangles).toBeLessThan(result.cpuTriangles);
+  expect(result.minimumTriangles).toBeLessThan(result.gpuTriangles);
 });
 
 

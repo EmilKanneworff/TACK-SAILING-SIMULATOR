@@ -30,3 +30,71 @@ test('all course previews, small map and 3D scene agree on marks and gate arrows
 test('finish requires the correct direction between line ends and is awarded only once',async({page})=>{
  await page.goto(pathToFileURL(path.resolve('index.html')).href);await page.waitForFunction(()=>window.SAILING_GAME);const results=await page.evaluate(()=>{const all=[];for(const type of ['gates','triangle']){const c=new SailingCourse({...SAILING_GAME.env,courseVariant:'short'},'course',type),f=c.model.finishLine,n=f.normal,along={x:f.b.x-f.a.x,y:f.b.y-f.a.y},width=Math.hypot(along.x,along.y),r={x:along.x/width,y:along.y/width},point=(d,offset=0)=>({x:f.centre.x+n.x*d+r.x*offset,y:f.centre.y+n.y*d+r.y*offset,theta:Math.atan2(n.y,n.x),heel:0,pitch:0});let ms=31000;c.beginCountdown(0,point(-30));c.advanceClock(30000,point(-30));c.started=true;c.phase='racing';c.index=c.route.length-1;c.update(point(30),point(-30),1,{nowMs:ms+=1000});const wrong=c.finished;c.update(point(-30,width),point(30,width),1,{nowMs:ms+=1000});const outside=c.finished;c.update(point(-30),point(30),1,{nowMs:ms+=1000});const accepted=c.finished;const duplicate=c.update(point(-30),point(30),1,{nowMs:ms+=1000});all.push({type,wrong,outside,accepted,extra:duplicate.filter(e=>e.type==='finish').length})}return all});for(const r of results)expect(r,JSON.stringify(r)).toMatchObject({wrong:false,outside:false,accepted:true,extra:0});
 });
+
+test('boat selection previews real distances and changes the boat only at race start',async({page})=>{
+  test.setTimeout(60000);
+  const errors=[];
+  page.on('pageerror',error=>errors.push(error.message));
+  page.on('console',message=>{if(message.text().includes('Shader Error'))errors.push(message.text());});
+  await page.goto(pathToFileURL(path.resolve('index.html')).href);
+  await page.click('#startButton');
+  await page.click('#preferencesButton');
+  await page.click('#raceSetup');
+  await page.click('[data-racetype="triangle"]');
+  for(const id of ['laser','dinghy','yacht','ac75','ac72']){
+    await page.selectOption('#raceBoat',id);
+    const data=await page.evaluate(()=>{
+      const {state,previewMap}=SAILING_GAME,m=previewMap.course.model;
+      const distance=(a,b)=>Math.hypot(b.x-a.x,b.y-a.y);
+      const points=[m.startLine.centre,...m.route];
+      const total=m.route.reduce((sum,p,i)=>sum+distance(p,points[i]),0);
+      return {id:m.meta.scaleBoatId,active:state.boatId,first:distance(points[0],points[1]),
+        line:distance(m.startLine.a,m.startLine.b),gate:m.gateWidth,
+        total:total<1000?Math.round(total)+' m':(total/1000).toFixed(2).replace('.',',')+' km'};
+    });
+    expect(data).toMatchObject({id,active:'laser'});
+    await expect(page.locator('#previewLeg')).toHaveText(Math.round(data.first)+' m');
+    await expect(page.locator('#previewStart')).toHaveText(Math.round(data.line)+' m');
+    await expect(page.locator('#previewWidth')).toHaveText(data.gate+' m');
+    await expect(page.locator('#previewDistance')).toHaveText(data.total);
+  }
+  await page.click('#beginRace');
+  await page.waitForFunction(()=>SAILING_GAME.scene.markModel===SAILING_GAME.course.model);
+  const result=await page.evaluate(()=>{
+    const {state,course,scene,previewMap,map}=SAILING_GAME;
+    const ribbon=scene.raceLines[0].water;
+    return {boat:state.boatId,scale:course.model.meta.scaleBoatId,
+      shared:course.model===previewMap.model&&map.model===course.model,
+      waveTime:ribbon.material.uniforms.time===scene.waterUniforms.time,
+      version:ribbon.geometry.attributes.position.version,
+      top:Math.min(...map.lastFrame.buoys.map(b=>b.screen.y))};
+  });
+  expect(result).toMatchObject({boat:'ac72',scale:'ac72',shared:true,waveTime:true,version:0});
+  expect(result.top).toBeGreaterThan(35);
+  expect(errors).toEqual([]);
+});
+
+test('an open shared preview resizes when the largest entrant changes boat',async({page})=>{
+  await page.goto(pathToFileURL(path.resolve('index.html')).href);
+  await page.waitForFunction(()=>window.SAILING_GAME);
+  await page.evaluate(()=>{
+    const fleet=FriVindLobby.fleet;
+    fleet.session='test';
+    fleet.id='host';
+    fleet.roster([{id:'host',boat:'laser',host:true},{id:'guest',boat:'yacht'}],'lobby');
+  });
+  await page.click('#introSetup summary');
+  await page.click('#introCourseSetup');
+  const selector=page.locator('#raceBoat');
+  await expect(selector).toBeDisabled();
+  await expect(selector).toHaveValue('yacht');
+  await expect(page.locator('#previewLeg')).toHaveText('248 m');
+  for(const [boat,leg] of [['ac72','546 m'],['laser','112 m']]){
+    await page.evaluate(boat=>FriVindLobby.fleet.roster([
+      {id:'host',boat:'laser',host:true},{id:'guest',boat}
+    ],'lobby'),boat);
+    await expect(selector).toHaveValue(boat);
+    await expect(page.locator('#previewLeg')).toHaveText(leg);
+    expect(await page.evaluate(()=>SAILING_GAME.state.boatId)).toBe('laser');
+  }
+});

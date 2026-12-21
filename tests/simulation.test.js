@@ -1032,3 +1032,24 @@ test('Laser crew joints do not kick the hull as the boom passes a stationary cre
     }
   }
 });
+
+test('explicit swell period stays independent of wind chop',()=>{
+  const P=createSimulation().physics;
+  for(const chop of [0,.35,.85,1]){
+    const profile=P.waveProfileFor({waveHeight:1.35,chop,wavePeriod:3.85});
+    assert.ok(Math.abs(profile.period*P.BASE_WAVE_PERIOD-3.85)<1e-10);
+  }
+  const inferred=chop=>P.waveProfileFor({waveHeight:1.35,chop}).period;
+  assert.ok(inferred(0)>inferred(1));
+});
+
+test('short crossing trains share the same total wave energy as the chop setting changes',()=>{
+  const P=createSimulation().physics;
+  const [main,...tail]=P.WAVE_COMPONENTS.filter(w=>w.windSea);
+  const a=main.amplitude**2,b=tail.reduce((sum,w)=>sum+w.amplitude**2,0);
+  for(const chop of [0,.3,.45,.6,.85,1]){
+    const shape=P.windSeaShape(P.waveProfileFor({waveHeight:.45,chop}));
+    assert.ok(Math.abs(a*shape.main**2+b*shape.tail**2-a-b)<1e-10);
+    if(chop>.3)assert.ok(shape.tail>shape.main&&shape.bend>P.CREST_BEND);
+  }
+});

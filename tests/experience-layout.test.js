@@ -1,5 +1,5 @@
 'use strict';
-const { introOption, dragMap } = require('../scripts/browser-setup.cjs');
+const { introOption, dragMap, chooseSail } = require('../scripts/browser-setup.cjs');
 
 const { test, expect } = require('@playwright/test');
 const { pathToFileURL } = require('node:url');
@@ -8,8 +8,81 @@ const path = require('node:path');
 test.use({ launchOptions: { executablePath: process.env.CHROME_PATH || '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', args: ['--enable-unsafe-swiftshader'] } });
 const game = pathToFileURL(path.resolve('index.html')).href;
 
+test('dock previews keep controls in bounds and restore B by default',async({page})=>{
+  test.setTimeout(60000);
+  for(const variant of ['a','b','c','d']){
+    await page.goto(game+'?dock='+variant);
+    await page.click('#introCourse');
+    await page.waitForFunction(()=>SAILING_GAME.state.time>.15);
+    await expect(page.locator('html')).toHaveAttribute('data-dock',variant);
+    await expect(page.locator('#sheetControl')).toBeEnabled();
+    if(variant!=='a'){
+      const synced=await page.locator('#sheetControl').evaluate(el=>el.style.getPropertyValue('--fill')===el.value+'%');
+      expect(synced).toBe(true);
+    }
+    for(const width of [1440,1280,1200,390]){
+      await page.setViewportSize({width,height:840});
+      await expect(page.locator('#pose3')).toHaveText((width===1440||width===1200)?'3 Hæng':'3');
+      const overflow=await page.locator('#sailingDock, #sailingDock > *, #sailingDock .card-heading, #pose3')
+        .evaluateAll(nodes=>nodes.filter(n=>n.scrollWidth>n.clientWidth+1).map(n=>n.id||n.className));
+      expect(overflow,variant+' '+width).toEqual([]);
+    }
+  }
+  await page.goto(game);
+  await expect(page.locator('html')).toHaveAttribute('data-dock','b');
+});
+
+test('B supports holding either sheet control and changing the sea without changing wind',async({page})=>{
+  await page.setViewportSize({width:1440,height:840});
+  await page.goto(process.env.TACK_URL||game);
+  await page.click('#startButton');
+  await page.waitForFunction(()=>SAILING_GAME.state.time>.15);
+  await expect(page.locator('#progressLabel')).toHaveText('Krængning');
+  for(const [id,sign] of [['easeKey',-1],['haulKey',1]]){
+    const before=Number(await page.locator('#sheetControl').inputValue());
+    const box=await page.locator('#'+id).boundingBox();
+    await page.mouse.move(box.x+box.width/2,box.y+box.height/2);
+    await page.mouse.down();
+    await expect.poll(async()=>sign*(Number(await page.locator('#sheetControl').inputValue())-before)).toBeGreaterThan(1);
+    await page.mouse.up();
+  }
+  const weather=()=>page.evaluate(()=>{
+    const {speed,direction,waveHeight,chop}=SAILING_GAME.env;
+    return {speed,direction,waveHeight,chop};
+  });
+  const initial=await weather();
+  await page.click('#settingsButton');
+  for(const [name,waveHeight,chop] of [['Kort sø',.7,.75],['Grov sø',1.15,.82],['Fladt vand',0,0],['Let sø',.35,.35]]){
+    const button=page.getByRole('button',{name,exact:true});
+    await button.click();
+    await expect(button).toHaveAttribute('aria-pressed','true');
+    await expect.poll(weather).toEqual({...initial,waveHeight,chop});
+  }
+});
+
 test.describe('phone sailing',()=>{
   test.use({hasTouch:true,isMobile:true,viewport:{width:390,height:664},deviceScaleFactor:3});
+
+  test('selecting a lowered gennaker keeps the dock steady until the sail is hoisted',async({page})=>{
+    await page.setViewportSize({width:320,height:600});
+    await page.goto(process.env.TACK_URL||game);
+    await (await introOption(page,'#introBoat')).selectOption('yacht');
+    await page.locator('#startButton').tap();
+    await chooseSail(page,'gennaker');
+    await expect(page.locator('#sheetControl')).toBeDisabled();
+    const positions=await page.locator('#gennakerButton').evaluate(async button=>{
+      const tops=new Set();
+      for(let i=0;i<12;i++){
+        await new Promise(resolve=>requestAnimationFrame(resolve));
+        tops.add(button.getBoundingClientRect().top);
+      }
+      return tops.size;
+    });
+    expect(positions).toBe(1);
+    await page.locator('#gennakerButton').tap();
+    await page.locator('#sailPlanToggle').tap();
+    await expect(page.locator('#gennakerButton')).toHaveText('Tag gennaker ned');
+  });
 
   test('large touch buttons operate helm and sheet at once in both orientations',async({page})=>{
     await page.goto(process.env.TACK_URL||game);
