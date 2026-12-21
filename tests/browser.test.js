@@ -427,8 +427,34 @@ test('all five boats accept the manual side commands on hard in calm air',async(
   }
  }
 });
-test('the mobile chart resizes by touch and keeps zoom and navigation',async({browser})=>{
+test('the phone race chart expands, zooms and returns to a readable countdown',async({browser})=>{
   const context=await browser.newContext({viewport:{width:390,height:844},hasTouch:true});
+  try{
+    const page=await context.newPage();
+    await page.goto(pathToFileURL(path.resolve('index.html')).href);
+    await page.tap('#introCourse');
+    const chart=page.locator('#courseCard'),controls=chart.locator('.map-controls');
+    const before=await chart.boundingBox();
+    await expect(controls).toBeHidden();
+    await page.tap('#expandChart');
+    await expect(controls).toBeVisible();
+    expect((await chart.boundingBox()).width).toBeGreaterThan(before.width);
+    const scale=await page.evaluate(()=>SAILING_GAME.map.goal.scale);
+    await page.tap('#mapZoomIn');
+    expect(await page.evaluate(()=>SAILING_GAME.map.goal.scale)).toBeGreaterThan(scale);
+    await page.tap('#expandChart');
+    await expect(controls).toBeHidden();
+    expect(await chart.boundingBox()).toEqual(before);
+    await expect(page.locator('#nextMark')).toHaveText('Start om');
+    expect(await page.locator('#nextMark').evaluate(el=>el.scrollWidth<=el.clientWidth)).toBe(true);
+    await page.tap('#preferencesButton');
+    await expect(page.locator('#touchBoatMenu')).toBeVisible();
+    await expect(page.locator('#touchRaceMenu')).toBeVisible();
+  }finally{await context.close();}
+});
+
+test('the tablet chart resizes by touch and keeps zoom and navigation',async({browser})=>{
+  const context=await browser.newContext({viewport:{width:1024,height:844},hasTouch:true});
   try{
     const page=await context.newPage();
     await page.goto(pathToFileURL(path.resolve('index.html')).href);

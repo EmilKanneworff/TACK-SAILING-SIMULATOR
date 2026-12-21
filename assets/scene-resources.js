@@ -115,17 +115,31 @@
     return crew;
   }
 
-  function groundMaterial(T,maps){
-    const material=new T.MeshStandardMaterial({vertexColors:true,envMapIntensity:.20,roughness:.96,side:T.DoubleSide});
+  function groundMaterial(T,maps,detailed=true){
+    const options={vertexColors:true,side:T.DoubleSide,polygonOffset:true,polygonOffsetUnits:-1};
+    const material=detailed
+      ?new T.MeshStandardMaterial({...options,envMapIntensity:.20,roughness:.96})
+      :new T.MeshLambertMaterial(options);
     material.onBeforeCompile=shader=>{
+      // The islands are compressed horizontally. Give successive ridges
+      // a little aerial perspective even before the weather fog takes over.
+      shader.fragmentShader=shader.fragmentShader.replace('#include <opaque_fragment>',`
+        #if defined(USE_FOG) && defined(FOG_EXP2)
+          float airLight=min(.30, vFogDepth*min(.00024,1.35*fogDensity));
+          outgoingLight=mix(outgoingLight,fogColor*.58,airLight);
+        #endif
+        #include <opaque_fragment>
+      `);
+      if(!detailed)return;
       for(const key of ['sand','grass','earth','stone'])shader.uniforms['site_'+key]={value:maps[key]};
       shader.vertexShader='varying vec3 sitePosition;\n'+shader.vertexShader.replace('#include <begin_vertex>',
         '#include <begin_vertex>\n sitePosition=(modelMatrix*vec4(position,1.)).xyz;');
       shader.fragmentShader=`varying vec3 sitePosition;
         uniform sampler2D site_sand,site_grass,site_earth,site_stone;
-        ${shader.fragmentShader}`.replace('#include <map_fragment>',`
+        ${shader.fragmentShader}`.replace('#include <color_fragment>',`
+        #include <color_fragment>
         float siteDistance=distance(cameraPosition,sitePosition);
-        if(siteDistance<950.){
+        if(siteDistance<260.){
           vec2 site=sitePosition.xz;
           float macro=sin(site.x*.088+sin(site.y*.071))*cos(site.y*.064-site.x*.027);
           float coast=smoothstep(.17,2.55,sitePosition.y+macro*.61);
@@ -138,7 +152,9 @@
           vec3 stone=texture2D(site_stone,site/5.2).rgb;
           vec3 photographic=mix(sand,mix(grass,soil,smoothstep(.18,.83,macro)*.48),coast);
           photographic=mix(photographic,stone,.78*rocks);
-          diffuseColor.rgb=mix(diffuseColor.rgb,photographic*1.26,.78*(1.-smoothstep(230.,950.,siteDistance)));
+          // Blend after vertex colours, so the two albedos don't multiply
+          // and darken the near coast. Fade back to the distant palette.
+          diffuseColor.rgb=mix(diffuseColor.rgb,photographic*1.12,.66*(1.-smoothstep(24.,260.,siteDistance)));
         }
       `);
     };

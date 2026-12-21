@@ -141,7 +141,13 @@ test('GPU wave shader matches the physics field at sampled coordinates',async({p
   const uniforms={...world.waterUniforms,coord:{value:new T.Vector2()}};
   const material=new T.ShaderMaterial({uniforms,vertexShader:'void main(){gl_Position=vec4(position,1.);}',
    fragmentShader:`uniform float time;uniform float sea;uniform vec2 coord;${world.waveShader}
-     void main(){gl_FragColor=vec4(.5+wave(coord).x/6.,(seaDepth(coord)+8.)/48.,0.,1.);}`});
+     // Eight bits across six metres quantizes the sample in 23.5 mm
+     // steps, wider than the 15 mm tolerance. Pack each value in two bytes.
+     vec2 packSample(float v){
+       float code=floor(clamp(v,0.,1.)*65535.+.5);
+       return vec2(floor(code/256.),mod(code,256.))/255.;
+     }
+     void main(){gl_FragColor=vec4(packSample(.5+wave(coord).x/6.),packSample((seaDepth(coord)+8.)/48.));}`});
   const scene=new T.Scene(),quad=new T.Mesh(new T.PlaneGeometry(2,2),material),camera=new T.OrthographicCamera(-1,1,1,-1,0,1);
   const target=new T.WebGLRenderTarget(1,1),old=renderer.getRenderTarget(),pixel=new Uint8Array(4);
   scene.add(quad);
@@ -158,8 +164,9 @@ test('GPU wave shader matches the physics field at sampled coordinates',async({p
    }
    uniforms.coord.value.set(x,-y);
    renderer.setRenderTarget(target);renderer.render(scene,camera);renderer.readRenderTargetPixels(target,0,0,1,1,pixel);
-   return {gpu:(pixel[0]/255-.5)*6,cpu:P.waveAt(x,y,time,{...field,waveCurrent:s.seaState,waveProfile:s.waveProfile}).height,
-    gpuDepth:pixel[1]/255*48-8,cpuDepth:SailingWaterDepth.sample(x,y).depth};
+   const unpack=i=>(pixel[i]*256+pixel[i+1])/65535;
+   return {gpu:(unpack(0)-.5)*6,cpu:P.waveAt(x,y,time,{...field,waveCurrent:s.seaState,waveProfile:s.waveProfile}).height,
+    gpuDepth:unpack(2)*48-8,cpuDepth:SailingWaterDepth.sample(x,y).depth};
   });
   renderer.setRenderTarget(old);target.dispose();material.dispose();quad.geometry.dispose();
   return values;
@@ -231,16 +238,18 @@ test('foil support status avoids rapid flicker while water contact and lift vary
  await page.waitForFunction(()=>window.SAILING_GAME);
  const launches=await page.evaluate(()=>{
   const P=SailPhysics,direction=225;
-  const env={...SAILING_GAME.env,boatId:'ac75',difficulty:'hard',waves:.85,speed:16,direction,shelter:false};
+  const env={...SAILING_GAME.env,boatId:'ac75',difficulty:'hard',waveHeight:.85,speed:16,direction,shelter:false};
   const heading=(90-direction-112)*P.DEG;
   // Offset the start along the wave train to exercise different initial crests.
   return [-12,0,12].map(x=>{
-   const state=P.createState({x,y:-5000,theta:heading,sheet:.55,vx:0,vy:0},env);
+   // Use the heavy-air trim from the AC75 launch trials. An overpowered
+   // capsized boat never exercises the support phase transitions.
+   const state=P.createState({x,y:-5000,theta:heading,sheet:.25,vx:0,vy:0},env);
    const transitions=[],wet=[];
    let last=null,lastTime=0,maxLift=0;
    for(let step=0;step<3000;step++){
     const rudder=P.clamp(2.1*P.wrap(state.theta-heading)+1.12*state.omega,-.8,.8);
-    P.step(state,{steer:rudder,steerDigital:false,trim:0,crewPose:2},env,1/60);
+    P.step(state,{steer:rudder,steerDigital:false,trim:0,crewPose:2,rig:{reef:2}},env,1/60);
     const phase=state.foiling.support?.phase;
     if(phase!==last){
      transitions.push({from:last,to:phase,dwell:state.time-lastTime});

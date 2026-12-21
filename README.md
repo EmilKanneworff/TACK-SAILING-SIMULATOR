@@ -8,6 +8,10 @@ Se [grafikgennemgangen](gennemgang/grafik/README.md) for besætning, materialer,
 
 Se [vindgennemgangen](gennemgang/lae/README.md) for vindkort, kalibrering og prøvesejlads ud af læ.
 
+Bundbjælke **B** er standard. Hold ↓ eller ↑ ved skødet for at slække eller hale ind. På brede skærme viser bjælken relativ vind og krængning. I kapsejlads erstatter afstanden til startlinjen krængningen under nedtællingen. Hvis den aktuelle fart og kurs fører skroget over linjen mellem bøjerne inden for 60 sekunder, vises også, hvor tidligt eller sent du rammer den. Under sejlads mod et mærke vises farten mod mærket (VMG).
+
+Vælg **Vejr → Kort sø** eller **Grov sø** og **Kamera → Side** for at se Laserjollens vandkontakt. Søvalget ændrer bølgehøjde og kort sø og bevarer vindindstillingerne. Se [klippet fra Lyø](gennemgang/bundbjaelke/soegangen.mp4) eller [sammenlign de fire bundbjælker](gennemgang/bundbjaelke/index.html). Du kan stadig afprøve `/?dock=a`, `/?dock=b`, `/?dock=c` og `/?dock=d` uden at gemme valget.
+
 ## Kør lokalt
 
 Kræver Node.js og npm. Start frontend og live-tjeneste i hver sin terminal.
@@ -69,15 +73,27 @@ De tidligere, bevarede præsentationsbilleder i `assets/` er genereret med OpenA
 
 ## Kapsejladsbaner
 
-Version 12 af banemodellen har Op/ned og Trekant i kort og lang udgave. Modellens mærker, linjer og sekvens bruges af kort, 3D-scene og passageregistrering. Banen lægges efter vindretningen ved opsætning og flyttes ikke ved senere vindskift. Geometrien og rutevalgene bygger på [Dansk Sejlunions kapsejladsbaner](https://dansksejlunion.dk/kapsejlads/information-om-maerkebaade/kapsejladsbanen) og opgavebeskrivelsen. Banestørrelser er spilkalibrering.
+Åbn **Opsætning → Banevalg** på forsiden eller **Menu → Banevalg** under sejlads. Vælg båd og en kort eller lang udgave af **Op/ned** eller **Trekant**. Kortet og målene opdateres med det samme. I solospil skifter du først båd, når du trykker **Start kapsejlads**. Knappen **Kapsejlads** på forsiden starter direkte med den valgte båd.
+
+Standardbanerne tilpasser ben, bredde, rundinger og plads før start til bådtypen. I fælles løb sejler alle samme bane, dimensioneret efter den længste båd. Afstandene i oversigten er i lige linje. Kryds og rundinger gør den sejlede distance længere.
+
+| Båd | Første ben fra start til mærke 1 | Startlinje | Gatebredde |
+|---|---:|---:|---:|
+| Laserjolle | 112 m | 36 m | 16 m |
+| Racer 32 | 186 m | 69 m | 34 m |
+| Turbåd 43 | 248 m | 92 m | 48 m |
+| Foilmonohull | 496 m | 145 m | 88 m |
+| Foilkatamaran | 546 m | 168 m | 104 m |
+
+Banemodellen i version 13 bruger samme mærker, linjer og rækkefølge på kortet, i 3D og ved registrering af passager. Banen lægges på dybt vand efter vindretningen ved opsætning og ligger fast ved senere vindskift. Ruterne bygger på [Dansk Sejlunions kapsejladsbaner](https://dansksejlunion.dk/kapsejlads/information-om-maerkebaade/kapsejladsbanen). Målene er tilpasset spillet.
 
 Alle fire standardruter er gennemsejlet med fysisk ror og trim. Separate geometriprøver dækker blandt andet rundingsside, gatevalg, tyvstart, genstart ved redning og hurtige linjepassager. Kort Trekant er derudover gennemført med seks tilsluttede browserklienter og fælles resultat. Nye spillere venter med at deltage, til værten har åbnet lobbyen igen.
 
-Åbn **Kapsejlads** og vælg **Baneeditor** i baneopsætningen. Indstil referencevinden. Vælg **Læg udkast** for et forslag, eller **Byg selv** for at placere start, mærker og mål på et tomt søkort. Redigér derefter rækkefølgen og rundingssiderne. Stedernes position er fast under sejlads, også efter vejrskift. **Tilpas til aktuel vind** ændrer placeringen eksplicit med mulighed for at fortryde. Baner gemmes i browserens eget bibliotek og kan eksporteres og importeres som JSON. En gæst kan redigere sine egne baner. Værten vælger den fælles bane, og de andre klienter modtager modellen, når løbet startes.
+Vælg **Baneeditor** i **Banevalg**, og indstil referencevinden. Vælg **Læg udkast** for et forslag, eller **Byg selv** for at placere start, mærker og mål på et tomt søkort. Redigér derefter rækkefølgen og rundingssiderne. Gemte mærker og linjer bliver liggende ved skift af båd eller vejr. **Tilpas til aktuel vind** ændrer placeringen med mulighed for at fortryde. Baner gemmes i browserens eget bibliotek og kan eksporteres og importeres som JSON. En gæst kan redigere sine egne baner. Værten vælger den fælles bane, og de andre klienter modtager modellen, når løbet startes.
 
 ## Det Sydfynske Øhav omkring Faaborg
 
-Spillets udgave af øhavet bruger en fjerdedel af de geografiske afstande. Fra Faaborgs færgeleje er der i lige linje cirka 770 m til Bjørnø Bro, 1.740 m til Lyø Havn og 1.527 m til Avernakø Havn. Søkortets målestok viser afstandene i spillet og bruger de samme koordinater som bådene, kysterne og havnene. Standardbanernes ben følger samme skala, og startlinjen afpasses efter bådenes længde. Gemte baner fra det tidligere kort omregnes, når de åbnes.
+Spillets udgave af øhavet bruger en fjerdedel af de geografiske afstande. Fra Faaborgs færgeleje er der i lige linje cirka 770 m til Bjørnø Bro, 1.740 m til Lyø Havn og 1.527 m til Avernakø Havn. Søkortets målestok viser afstandene i spillet og bruger de samme koordinater som bådene, kysterne og havnene. Standardbanerne måles direkte i spillets meter. Gemte baner fra det tidligere kort omregnes, når de åbnes.
 
 Kystlinjer, veje og stednavne er udtrukket og forenklet fra OpenStreetMap. Terrænhøjden er interpoleret fra Copernicus GLO-30. Det samme terræn bruges af landkontakt, kystlæ og 3D-scenen, mens bølgefeltet også bruger vandstrækningen op mod vinden. Havbunden er en beregnet spilmodel, og havnenes bygningsdetaljer er stiliserede. [Datakilder og licenser](ASSETS.md)
 
@@ -116,7 +132,9 @@ Vindfeltets vektorer beskriver luftens bevægelse **mod** en retning i verdensko
 
 De bløde storsejl integreres over tre højdesektioner; hver får sin egen relative vind, angrebsvinkel, effektive dybde og belastning. Et separat forsejl tælles én gang. Lift- og dragkoefficienterne, stallovergangen, skødets maksimale fem graders elastiske overtræk og dæmpningen er spilparametre, ikke vindtunnelmålinger. Sektionsarealerne summerer til modellens referenceareal. Det stive katamaransejl beregnes som ét vingeareal med flap og separat fok, mens monohullens to synlige sejlduge tilsammen er ét hovedsejl. Foilriggene bruger ét repræsentativt angrebspunkt pr. sejl; der er ikke implementeret et fuldt sektionsintegral for dem.
 
-`state.rig` opdateres ved hvert fysiktrin og indeholder side, glidende sideskift, bug, twist og fyldning. Den samme tilstand påvirker både kræfter og de store ændringer i mesh. Telltales på jollen anvender den nærmeste aerodynamiske sektion; små vibrationer beregnes visuelt af simulationstiden og giver ikke ekstra kræfter. Besætningsside er separat. Skødeindstillingen ændrer en vinkelgrænse; når bommen strækker skødet, kan linen kun trække indad. Rigdata indgår i de autoritative snapshots, og andre både interpoleres visuelt mellem snapshots. Animationen følger simulationstid og står stille ved pause.
+`state.rig` opdateres ved hvert fysiktrin og indeholder sejlets side, sideskift, bug, twist og fyldning. Besætningens placering styres separat. Skødet begrænser bommens vinkel og kan kun trække, når det er stramt. Andre bådes bevægelser interpoleres mellem serverens opdateringer. Animationen følger simulationstiden og står stille ved pause.
+
+[Se Laserjollen blafre og fylde sejlet igen](gennemgang/sejldug/sejldug.mp4). Storsejlets bug reagerer på vindtrykket med forskellig hastighed forneden, i midten og i toppen. Fokken reagerer på sit eget tryk. Når en del af sejlet mister trykket, bevæger folderne sig fra forlig til agterlig med en hastighed, der afhænger af den relative vind. De små folder påvirker lys og lyd. De giver ingen ekstra fremdrift oven i de beregnede sejlkræfter. Lav grafik bruger færre punkter til at tegne den samme bevægelse.
 
 På **Svær** kan et vindskift på læns slå en udslækket bom over. Skødet fanger bommen, og ændringen i bommens bevægelse påvirker bådens drejning. Vindpust og sejlets angrebsvinkel bestemmer, hvor meget den bløde dug blafrer. Den samme bevægelse påvirker sejlkræfter, grafik og lyd. Katamaranens vinge er stiv, mens fokken kan blafre. [RYA om kurser og ustabilitet på læns](https://www.rya.org.uk/training/do-you-know-your-points-of-sail/) · [North Sails om blafrende sejl og rorbalance](https://www.northsails.com/en-us/blogs/north-sails-blog/steering-upwind)
 
@@ -134,7 +152,7 @@ Katamaranen har et opdelt stift vingeprofil med flap og en separat, blød fok. V
 
 ## Visuel kontrol og ydelse
 
-**Grafikkvalitet** står på **Auto** som standard. Spillet sænker 3D-opløsning og detaljeafstand efter vedvarende lav billedhastighed og hæver dem gradvist igen. Skyderen kan også sættes på **Lav**, **Mellem** eller **Høj**. Alle niveauer bruger samme vejrsigt, kystkonturer og synsafstand til andre både. Se [ydelsesmålingen](gennemgang/ydelse/README.md) for målinger, reproduktion og billeder.
+**Grafikkvalitet** står på **Auto** som standard. Ved vedvarende lav billedhastighed forenkler spillet blandt andet sejldug og kystdetaljer. Det kan sænke 3D-opløsningen, selv når browseren mangler tidsmålinger fra grafikkortet. Detaljerne vender gradvist tilbage, når der er plads til dem. Du kan også vælge **Lav**, **Mellem** eller **Høj**. Alle niveauer bruger samme sejlfysik, vejrsigt, kystkonturer og synsafstand til andre både. Se [den tidligere ydelsesmåling](gennemgang/ydelse/README.md) for målemetode og billeder.
 
 Bådenes geometri og animationer bygges i `index.html`. `gennemgang/modelkontrol/sammenlign.html` sammenstiller den aktuelle model med de valgte referencebilleder, herunder et manuelt justerbart overlay. Referencerne er kun til kontrol og er ikke spillets assets. `node scripts/boat-presentations.cjs` genskaber alle fem bådvælgerbilleder fra spillets scene, mens spillet kører lokalt på port 5173.
 

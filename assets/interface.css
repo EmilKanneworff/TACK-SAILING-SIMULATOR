@@ -49,6 +49,42 @@ details > summary:focus-visible{outline:2px solid var(--orange);outline-offset:2
 }
 
 .modal,#settings.drawer{border-radius:var(--dialog-radius)}
+.race-options{
+ display:grid;grid-template-columns:1.55fr 1fr .85fr;align-items:end;gap:14px;
+ margin:18px 0 20px;
+}
+.race-options label{display:grid;gap:6px;min-width:0;font-size:12px;color:var(--muted)}
+#racePreview select{width:100%;height:44px;font-size:14px}
+#racePreview select:disabled{opacity:1;background-image:none;padding-right:12px}
+.race-options .race-choices{margin:0;gap:6px}
+.race-options .race-choices button{
+ display:flex;align-items:center;justify-content:center;gap:7px;min-height:44px;
+ padding:8px 6px;font-size:14px;font-weight:600;
+}
+.race-options button[aria-pressed=true]{color:var(--teal)}
+.race-options svg{width:24px;height:24px;fill:currentColor}
+.race-options path{stroke:currentColor;fill:none;stroke-width:1.6}
+.preview-copy{align-self:center;min-width:0}
+.preview-copy p:last-child{margin-bottom:0}
+.race-distances{
+ display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:14px 0;padding:14px 0;
+ border-block:1px solid var(--line);font-variant-numeric:tabular-nums;
+}
+.race-distances dt{color:var(--muted);font-size:12px}
+.race-distances dd{margin:3px 0 0;font-size:21px;font-weight:600;line-height:1.1}
+.race-distances div:first-child dd{color:var(--teal)}
+@media(max-width:700px){
+ .race-options{grid-template-columns:1.1fr 1fr;gap:10px;margin:12px 0}
+ .race-options .race-choices{grid-column:1/-1}
+ #racePreview select{font-size:13px;padding-left:9px;padding-right:30px}
+ .race-distances{margin:10px 0;padding:10px 0;gap:10px}
+ .race-distances dd{font-size:18px}
+}
+@media(max-width:600px){
+ .race-preview #racePreviewMap{height:clamp(200px,30dvh,290px)}
+ .race-preview .two-buttons{display:grid;grid-template-columns:1.35fr 1fr;gap:6px}
+ .race-preview .two-buttons button{width:100%;margin:0;padding:10px 5px}
+}
 .sailing-dock,.telemetry-panel{border-radius:var(--card-radius)}
 .modal .close,#settings .close,#telemetryClose{border-radius:var(--control-radius)}
 #telemetryClose{
@@ -335,8 +371,12 @@ body.clear-view #hud .course-card{display:none}
 #sailPlanToggle::after{content:"";width:7px;height:6px;background:var(--select-caret) center / contain no-repeat}
 #sailPlan[open] #sailPlanToggle{border-color:#75c5b6}
 #sailPlan[open] #sailPlanToggle::after{transform:rotate(180deg)}
+/* Keep the open sail picker above the camera and weather buttons. */
+#sailingDock:has(#sailPlan[open]){z-index:13}
+#hud:has(#sailPlan[open]) #coach{display:none}
 .sail-plan-panel{
  position:absolute;bottom:calc(100% + 8px);left:50%;transform:translateX(-50%);z-index:2;
+ max-height:calc(100dvh - var(--footer-height,150px) - 16px);overflow-y:auto;
  width:min(430px,calc(100vw - 28px));padding:8px;border:1px solid #54777e;
  border-radius:13px;background:#112f3b;box-shadow:0 10px 25px #0019235e;
 }
@@ -518,6 +558,13 @@ body.easy-crew #dockForeAft{display:grid;place-items:center;min-height:var(--doc
   z-index:12;width:min(520px,calc(100% - 16px - env(safe-area-inset-left) - env(safe-area-inset-right)));
   height:min(46dvh,360px);
  }
+ #hud .course-card:not(.chart-expanded) .map-race-status{
+  left:24px;right:36px;padding:4px;gap:3px;align-items:center
+ }
+ #hud .course-card:not(.chart-expanded) #nextMark{font-size:11px}
+ #hud .course-card:not(.chart-expanded) #raceTime{font-size:12px}
+ #hud .course-card:not(.chart-expanded) .map-wind{width:26px}
+ #hud .course-card:not(.chart-expanded) .map-wind span:first-child{display:none}
  #expandChart{
   position:absolute;display:grid;place-items:center;z-index:2;left:3px;bottom:3px;
   width:44px;height:44px;padding:0;background:#0b2b36ee;color:#dff7f2;font-size:23px;
@@ -620,3 +667,98 @@ body.easy-crew #dockForeAft{display:grid;place-items:center;min-height:var(--doc
  #sailingDock .helm-feedback > div:first-child{grid-template-columns:repeat(2,minmax(0,94px)) 1fr repeat(2,minmax(0,94px))}
  #sailingDock .trim-card .card-heading{left:auto;width:min(50%,196px)}
 }
+
+/* B is the default. Keep the other three dock previews available. */
+[data-dock] #sailingDock{
+ --muted:#bad2d5;--control-radius:8px;
+ font-variant-numeric:tabular-nums;background:#0b2933f7;
+}
+[data-dock] #sailingDock .dock-label{font-weight:550}
+[data-dock] #sailingDock .pose-buttons{gap:2px}
+[data-dock] #sailingDock .pose-buttons button{padding-inline:1px}
+[data-dock] #sailingDock .pose-buttons button[aria-pressed=true]{
+ color:#082c32;background:#89e2d0;border-color:transparent;font-weight:650
+}
+[data-dock] #sailingDock .helm-feedback #rudderValue{color:#d2e6e5}
+[data-dock] #sailingDock .sheet-feedback{color:#c3dcdc}
+[data-dock] #sailingDock #sheetValue{white-space:nowrap}
+@media(min-width:1241px) and (max-width:1340px){
+ [data-dock] #sailingDock .card-heading .keycap{display:none}
+ [data-dock] #sailingDock .card-heading{gap:4px}
+}
+@media(min-width:1241px){
+ [data-dock] #sailingDock{grid-template-columns:1.24fr .87fr 1.18fr}
+}
+[data-dock=a] #sailingDock{--dock-control-bg:#ffffff08}
+[data-dock=a] #sailingDock .dock-label{color:#c8dedd}
+[data-dock=a] #sailingDock .pose-buttons button:not([aria-pressed=true]){border-color:transparent}
+[data-dock=a] #sailingDock .pose-buttons{background:#ffffff08;border-radius:8px}
+[data-dock=a] #sailingDock .keycap:not(button){background:none;border-color:transparent}
+[data-dock=b] #sailingDock{background:#0b2232fa}
+[data-dock=b] #sailingDock .speed-readout strong{color:#91f5df;font-size:clamp(21px,2vw,29px)}
+[data-dock=b] #sailingDock .compact-wind strong{font-weight:570}
+[data-dock=b] #sailingDock .wind-ring{stroke:#81cbc7;stroke-dasharray:1.5 2.42;stroke-width:3}
+[data-dock=c] #sailingDock #sheetValue,[data-dock=c] #sailingDock #sheetFlow{color:#93eddc}
+[data-dock=c] #sailingDock .trim-card{background:#68e0d90c;border-inline:1px solid #ace0e62e}
+[data-dock=c] #sailingDock .dock-fittings{border-inline-start:0}
+[data-dock=c] #sailingDock .helm-feedback button:not(.touch-sail){background:#23505a}
+:is([data-dock=b],[data-dock=c],[data-dock=d]) #sailingDock .sheet-range{
+ background:linear-gradient(to right,#7be3ce var(--fill,0%),#41626c var(--fill,0%))
+}
+[data-dock=d] #sailingDock{background:#061f2bfa;--dock-control-bg:#ffffff0b}
+[data-dock=d] #sailingDock .dock-navigation{background:#123640;border-radius:10px}
+[data-dock=d] #sailingDock .dock-fittings{background:#123640;border-radius:10px}
+[data-dock=d] #sailingDock > *{border:0}
+[data-dock=d] #sailingDock .pose-buttons button[aria-pressed=true]{background:#ffcf8e;color:#122e39}
+@media(min-width:1001px){
+ [data-dock=d] #sailingDock{padding:7px;column-gap:4px}
+ [data-dock=d] #sailingDock > *{padding-inline:9px}
+}
+
+.sailing-readings{display:none}
+[data-dock=b] #sailingDock #sheetFlow{color:#92eddc}
+[data-dock=b] #sailingDock .pose-buttons button[aria-pressed=true]{background:#92eddb;color:#092833;font-weight:650}
+@media(min-width:360px) and (min-height:740px), (min-width:1001px) and (min-height:620px){
+ [data-dock=b] #sailingDock .sailing-readings{
+  display:flex;grid-column:1 / -1;align-items:center;justify-content:space-evenly;
+  margin-top:5px;border-top:1px solid var(--line);padding-top:6px;
+  color:#bcd3da;font-size:clamp(11px,.85vw,13px);line-height:16px;white-space:nowrap
+ }
+ .sailing-readings b{font-weight:600;margin-left:3px;color:#effaf8}
+ .sailing-readings #dockAwa,.sailing-readings .early b{color:#ffb47c}
+ [data-dock=b] #sailingDock .dock-navigation:has(#flightCompact:not([hidden])) .sailing-readings{display:none}
+}
+@media(min-width:1001px){
+ [data-dock=b] #sailingDock{--dock-control-height:40px;padding-block:11px}
+ [data-dock=b] #sailingDock .dock-label{font-size:12px}
+ [data-dock=b] #sailingDock .helm-feedback button.keycap{height:30px;min-width:36px;font-size:14px}
+ [data-dock=b] #sailingDock :is(.range-labels,.sheet-feedback,#helmIntent,#dockForeAft){font-size:11px}
+ [data-dock=b] #sailingDock .sheet-range{height:5px;margin-block:10px}
+ [data-dock=b] #sailingDock .compact-wind strong{font-size:clamp(19px,1.8vw,26px)}
+}
+@media(min-width:1340px){
+ [data-dock=b] #sailingDock{width:min(1210px,calc(100% - 2 * (var(--rail-width) + 20px)))}
+ [data-dock=b] #sailingDock .pose-buttons button{font-size:12px}
+}
+.trim-slider{display:contents}
+#sailingDock .trim-slider button{display:none}
+@media(min-width:1001px), (pointer:fine) and (min-width:851px){
+ [data-dock=b] #sailingDock .card-heading .keycap{display:none}
+ [data-dock=b] #sailingDock .trim-slider{
+  display:grid;grid-template-columns:30px minmax(0,1fr) 30px;align-items:center;gap:8px;margin-top:3px
+ }
+ [data-dock=b] #sailingDock .trim-slider button{
+  display:grid;place-items:center;height:28px;font-size:15px;cursor:pointer
+ }
+ [data-dock=b] #sailingDock .trim-slider button:hover{border-color:#86e9d8}
+ [data-dock=b] #sailingDock .trim-slider input{min-width:0;margin:0}
+}
+.sea-presets{display:grid;grid-template-columns:repeat(4,1fr);gap:5px;margin:10px 0}
+#weatherControls .sea-presets button{
+ color:inherit;font-size:13px;font-weight:550;min-height:40px;padding:4px;
+ border:1px solid var(--line);border-radius:8px;background:#ffffff0b
+}
+#weatherControls .sea-presets button[aria-pressed=true]{color:#102d32;background:#93eddc}
+#weatherControls .sea-presets button:hover{border-color:#93eddc}
+@media(max-width:420px){.sea-presets{grid-template-columns:repeat(2,1fr)}}
+@media(pointer:coarse){#weatherControls .sea-presets button{min-height:44px}}

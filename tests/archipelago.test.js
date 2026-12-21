@@ -66,19 +66,24 @@ test('dry shore triangles rise above calm water and offscreen terrain tiles are 
 });
 test('courses and their tactical envelopes stay in deep water in changing wind',async({page})=>{
  test.setTimeout(90000);await page.goto(pathToFileURL(path.resolve('index.html')).href);await page.waitForFunction(()=>window.SAILING_GAME);
- const cases=await page.evaluate(()=>SailingBoats.LIST.flatMap(boat=>['gates','triangle'].flatMap(type=>[0,90,180,270].map(direction=>{
+ const cases=await page.evaluate(()=>SailingBoats.LIST.flatMap(boat=>['gates','triangle'].flatMap(type=>[0,45,90,135,180,225,270,315].map(direction=>{
   const {model:m}=new SailingCourse({...SAILING_GAME.env,boatId:boat.id,direction},'course',type);
+  const b=SailingWorld.bounds;
   return {boatId:boat.id,type,direction,length:m.meta.length,depth:m.meta.minimumDepth,
    startWidth:m.meta.startLineWidth,boatLength:boat.length,spawnDepth:-SailingWorld.heightAt(m.spawn.x,m.spawn.y),
+   insideChart:m.bounds.minX>=b.minX&&m.bounds.maxX<=b.maxX&&m.bounds.minY>=b.minY&&m.bounds.maxY<=b.maxY,
+   cornerDepth:Math.min(...m.meta.tacticalCorners.map(c=>-SailingWorld.heightAt(c.x,c.y))),
    markDepth:Math.min(...m.buoys.map(b=>-SailingWorld.heightAt(b.x,b.y)))};
  }))));
- const originalLegs={laser:210,dinghy:280,yacht:480,ac75:960,ac72:1120};
+ const legs={laser:90,dinghy:150,yacht:200,ac75:400,ac72:440};
  for(const c of cases){
-  expect(c.length).toBe(originalLegs[c.boatId]/4);
+  expect(c.length).toBe(legs[c.boatId]);
   expect(c.startWidth).toBeGreaterThanOrEqual(7*c.boatLength);
+  expect(c.insideChart,JSON.stringify(c)).toBe(true);
   expect(c.depth,JSON.stringify(c)).toBeGreaterThanOrEqual(10);
+  expect(c.cornerDepth,JSON.stringify(c)).toBeGreaterThanOrEqual(10);
   expect(c.markDepth,JSON.stringify(c)).toBeGreaterThanOrEqual(10);
-  expect(c.spawnDepth,JSON.stringify(c)).toBeGreaterThan(5);
+  expect(c.spawnDepth,JSON.stringify(c)).toBeGreaterThanOrEqual(10);
  }
 });
 test('shore contact remains bounded and recovery returns the boat to navigable water',async({page})=>{

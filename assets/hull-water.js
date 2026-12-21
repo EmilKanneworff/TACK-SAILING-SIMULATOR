@@ -107,7 +107,7 @@ class HullWater {
     if(actor.boatRoot===actor.hullWaterBound)return;
     actor.hullWaterBound=actor.boatRoot;
     const T=this.T,wet={plane:{value:new T.Vector4()},film:{value:new T.Vector4()},active:{value:0},
-      bounds:{value:new T.Vector4()},basis:{value:new T.Vector2(1,0)},datum:{value:0},sampled:{value:0},surface:{value:null}};
+      bounds:{value:new T.Vector4()},basis:{value:new T.Vector2(1,0)},datum:{value:0},sampled:{value:0},surface:{value:null},resolution:{value:new T.Vector2()}};
     actor.hullWetUniforms=wet;
     const surface=actor.laserHullSurfaces||[actor.hullMesh,actor.laserStripe,...(actor.catHulls||[]).map(h=>h.shell)];
     const optical=[...surface,actor.daggerboard,actor.keel];
@@ -122,12 +122,12 @@ class HullWater {
       if(!material?.isMeshStandardMaterial)continue;
       material.onBeforeCompile=shader=>{
         Object.assign(shader.uniforms,{hullWaterPlane:wet.plane,hullWetFilm:wet.film,hullWaterActive:wet.active,
-          hullSurface:wet.surface,hullSurfaceBounds:wet.bounds,hullSurfaceBasis:wet.basis,hullSeaDatum:wet.datum,hullSurfaceSampled:wet.sampled});
+          hullSurface:wet.surface,hullResolution:wet.resolution,hullSurfaceBounds:wet.bounds,hullSurfaceBasis:wet.basis,hullSeaDatum:wet.datum,hullSurfaceSampled:wet.sampled});
         shader.vertexShader='varying vec3 contactWorld;\n'+shader.vertexShader.replace('#include <project_vertex>',
           '#include <project_vertex>\ncontactWorld=(modelMatrix*vec4(transformed,1.)).xyz;');
         shader.fragmentShader=`
           uniform vec4 hullWaterPlane,hullWetFilm,hullSurfaceBounds;
-          uniform vec2 hullSurfaceBasis;
+          uniform vec2 hullSurfaceBasis,hullResolution;
           uniform float hullWaterActive,hullSeaDatum,hullSurfaceSampled;
           uniform sampler2D hullSurface;
           varying vec3 contactWorld;
@@ -137,7 +137,7 @@ class HullWater {
           vec2 starboard=vec2(-hullSurfaceBasis.y,hullSurfaceBasis.x);
           vec2 uv=.5+vec2(dot(delta,hullSurfaceBasis),dot(delta,starboard))*hullSurfaceBounds.zw;
           if(hullSurfaceSampled>.5&&all(greaterThanEqual(uv,vec2(0.)))&&all(lessThanEqual(uv,vec2(1.)))){
-            vec2 encoded=texture2D(hullSurface,(uv*vec2(${SURFACE_COLUMNS-1}.,${SURFACE_ROWS-1}.)+.5)/vec2(${SURFACE_COLUMNS}.,${SURFACE_ROWS}.)).rg;
+            vec2 encoded=texture2D(hullSurface,(uv*(hullResolution-1.)+.5)/hullResolution).rg;
             waterHeight=contactWorld.y-hullSeaDatum-${SURFACE_RANGE}.*(dot(encoded,vec2(256./257.,1./257.))-.5);
           }
           float side=smoothstep(.43,.57,uv.y),along=smoothstep(.27,.73,uv.x);
@@ -173,20 +173,29 @@ class HullWater {
 
   updateSurface(fx){
     const {actor,state:s,env}=fx,wet=actor.hullWetUniforms,m=actor.model;
-    const {fx:fxAxis,fy:fyAxis,rx,ry}=this.scene.P.axes(s.theta);
+    const P=this.scene.P,{fx:fxAxis,fy:fyAxis,rx,ry}=P.axes(s.theta);
+    // All texels share the same sea state and time, including on a remote boat.
+    const heightAt=P.waterForInstant(s.time,env)?.height??P.waveHeightAt;
     const length=m.length*1.19+1.15,width=(actor.isCat?Math.max(...m.hullOffsets.map(Math.abs))*2+(m.hullBeam??m.beam):m.beam)+1.12;
-    if(!wet.surface.value){
-      const T=this.T,map=new T.DataTexture(new Uint8Array(SURFACE_COLUMNS*SURFACE_ROWS*4),SURFACE_COLUMNS,SURFACE_ROWS,T.RGBAFormat);
+    // Only the visual wet line is resampled. Keep the full grid on long
+    // and wide hulls, where a texel would otherwise span a short wave.
+    const spacing=this.scene.graphicsProfile?.filmSpacing;
+    const columns=spacing?Math.min(SURFACE_COLUMNS,2*Math.ceil(length/(2*spacing))+1):SURFACE_COLUMNS;
+    const rows=spacing?Math.min(SURFACE_ROWS,2*Math.ceil(width/(2*spacing))+1):SURFACE_ROWS;
+    if(wet.surface.value?.image.width!==columns||wet.surface.value.image.height!==rows){
+      wet.surface.value?.dispose();
+      wet.resolution.value.set(columns,rows);
+      const T=this.T,map=new T.DataTexture(new Uint8Array(columns*rows*4),columns,rows,T.RGBAFormat);
       map.minFilter=map.magFilter=T.LinearFilter;map.generateMipmaps=false;
       wet.surface.value=map;
     }
     const map=wet.surface.value,bytes=map.image.data,datum=s.heave||0;
-    for(let j=0;j<SURFACE_ROWS;j++)for(let i=0;i<SURFACE_COLUMNS;i++){
-      const f=(i/(SURFACE_COLUMNS-1)-.5)*length,r=(j/(SURFACE_ROWS-1)-.5)*width;
+    for(let j=0;j<rows;j++)for(let i=0;i<columns;i++){
+      const f=(i/(columns-1)-.5)*length,r=(j/(rows-1)-.5)*width;
       const x=s.x+f*fxAxis+r*rx,y=s.y+f*fyAxis+r*ry;
-      const surface=this.scene.P.waveAt(x,y,s.time,env).height+this.contactHeight(x,y);
+      const surface=heightAt(x,y,s.time,env)+this.contactHeight(x,y);
       const value=Math.round(65535*limit(.5+(surface-datum)/SURFACE_RANGE));
-      const k=(j*SURFACE_COLUMNS+i)*4;
+      const k=(j*columns+i)*4;
       bytes[k]=value>>8;bytes[k+1]=value&255;
     }
     wet.bounds.value.set(s.x,-s.y,1/length,1/width);
@@ -198,11 +207,12 @@ class HullWater {
     const {bounds,basis,datum,sampled,surface}=actor.hullWetUniforms;
     if(!sampled.value)return null;
     const b=bounds.value,d=basis.value,dx=x-b.x,dz=-y-b.y;
-    const u=(.5+(dx*d.x+dz*d.y)*b.z)*(SURFACE_COLUMNS-1);
-    const v=(.5+(-dx*d.y+dz*d.x)*b.w)*(SURFACE_ROWS-1);
-    if(u<0||v<0||u>SURFACE_COLUMNS-1||v>SURFACE_ROWS-1)return null;
-    const i=Math.min(SURFACE_COLUMNS-2,Math.floor(u)),j=Math.min(SURFACE_ROWS-2,Math.floor(v));
-    const bytes=surface.value.image.data,base=(j*SURFACE_COLUMNS+i)*4,row=SURFACE_COLUMNS*4;
+    const {width:columns,height:rows}=surface.value.image;
+    const u=(.5+(dx*d.x+dz*d.y)*b.z)*(columns-1);
+    const v=(.5+(-dx*d.y+dz*d.x)*b.w)*(rows-1);
+    if(u<0||v<0||u>columns-1||v>rows-1)return null;
+    const i=Math.min(columns-2,Math.floor(u)),j=Math.min(rows-2,Math.floor(v));
+    const bytes=surface.value.image.data,base=(j*columns+i)*4,row=columns*4;
     const read=k=>bytes[k]*256+bytes[k+1],a=u-i,c=v-j;
     return datum.value+SURFACE_RANGE*(mix(mix(read(base),read(base+4),a),mix(read(base+row),read(base+row+4),a),c)/65535-.5);
   }
@@ -322,14 +332,23 @@ class HullWater {
       const wakeHeight=limit(profile.wave*(.58+.45*displacement)*(activity*2.60+discharge*.32+stern.impact*.20),0,.36);
       this.track(fx,'h'+index,makingWake&&wetHull>.022&&trackContact.speed>.36&&activity>.018?trackContact:null,
         {spacing:profile.spacing,width,life:profile.life,strength:limit(activity*(1.10+.14*displacement)+stern.impact*.13),wakeHeight},s);
+      const aftStation=-model.length*.22;
+      const keel=model.id==='laser'&&makingWake?probe(aftStation,0,actor.bottomAt(aftStation,0)):null;
       if(!actor.isCat)for(const side of [-1,1]){
         const corner=sternProbes[side<0?1:2],shoulder=shoulders[side<0?1:3];
-        const forwardMix=(1-smooth(-.08,.045,corner.depth))*shoulder.wet*.82;
+        // A planing transom can run dry on both sides while the aft
+        // bottom is still wet. Locate the release between keel and chine.
+        const innerWet=keel?smooth(0,.08,keel.depth)*(1-smooth(.05,.35,Math.abs(s.heel))):0;
+        const innerWash=innerWet*(1-shoulder.wet);
+        const inward=keel&&keel.depth>0&&shoulder.depth<0?-shoulder.depth/(keel.depth-shoulder.depth):0;
+        const releaseX=shoulder.x+(keel?keel.x-shoulder.x:0)*inward;
+        const releaseY=shoulder.y+(keel?keel.y-shoulder.y:0)*inward;
+        const forwardMix=(1-smooth(-.08,.045,corner.depth))*Math.max(shoulder.wet,innerWash);
         const current=flow({
           relativeX:mix(corner.relativeX,shoulder.relativeX,forwardMix),relativeY:mix(corner.relativeY,shoulder.relativeY,forwardMix),
           waterX:mix(corner.waterX,shoulder.waterX,forwardMix),waterY:mix(corner.waterY,shoulder.waterY,forwardMix)
         });
-        const immersion=Math.max(smooth(-.035,.07,corner.depth)*wetHull,.87*shoulder.wet);
+        const immersion=Math.max(smooth(-.035,.07,corner.depth)*wetHull,.87*shoulder.wet,.55*innerWash);
         const pressure=smooth(.46,3.35,current.speed)*immersion;
         const impact=smooth(.35,1.55,corner.closing)*corner.entry*immersion;
         const key=side<0?'sternPort':'sternStarboard';
@@ -339,9 +358,9 @@ class HullWater {
         // As the corner emerges, follow the water releasing from the wet
         // quarter ahead of it. The detached trace keeps its world position.
         const contact=makingWake&&immersion>.025&&current.speed>.48&&strength>.020
-          ?{x:mix(corner.x,shoulder.x,forwardMix),y:mix(corner.y,shoulder.y,forwardMix),...current}:null;
+          ?{x:mix(corner.x,releaseX,forwardMix),y:mix(corner.y,releaseY,forwardMix),...current}:null;
         this.track(fx,key,contact,{
-          spacing:profile.spacing,width:width*(.37+.25*pressure),life:profile.life,strength,
+          spacing:profile.spacing,width:width*(.30+.20*pressure),life:profile.life,strength,
           wakeHeight:wakeHeight*immersion,wakeSide:side
         },s);
       }
@@ -516,7 +535,8 @@ class HullWater {
     const samples=[[0,0],[-m.length*.24,0],[m.length*.24,0],[0,-m.beam*.32],[0,m.beam*.32]];
     // Anchor the common reflection pass to the surface beneath the boat.
     // A small footprint average removes short ripples from the mirror pose.
-    const plane=samples.reduce((sum,[f,r])=>sum+P.waveAt(s.x+f*fx+r*rx,s.y+f*fy+r*ry,s.time,env).height,0)/samples.length;
+    const heightAt=P.waterForInstant(s.time,env)?.height??P.waveHeightAt;
+    const plane=samples.reduce((sum,[f,r])=>sum+heightAt(s.x+f*fx+r*rx,s.y+f*fy+r*ry,s.time,env),0)/samples.length;
     if(camera.position.y<=plane+.21){u.boatReflectionEnabled.value=0;return;}
     u.boatReflectionEnabled.value=1;
     camera.getWorldDirection(this.look);mirror.position.copy(camera.position);

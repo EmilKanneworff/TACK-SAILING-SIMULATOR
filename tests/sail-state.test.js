@@ -173,6 +173,47 @@ test('cloth depth follows pressure across a fixed boom on both tacks',async({pag
   for(let i=0;i<3;i++)expect(phase.clew[i]).toBeCloseTo(calm.clew[i],6);
  }
 });
+test('light air moves loose cloth, folds travel aft and local pressure steadies only the loaded panels',async({page})=>{
+ await page.goto(process.env.TACK_URL||pathToFileURL(path.resolve('index.html')).href);
+ await page.waitForFunction(()=>window.SAILING_GAME?.scene?.sailMesh);
+ const results=await page.evaluate(()=>{
+  const {scene}=SAILING_GAME,P=SailPhysics,model=P.configFor('laser');
+  const run=(aws,loaded)=>{
+   const sections=[0,1,2].map(i=>({localAirSpeed:aws,luff:i<loaded?0:1,pressurePa:i<loaded?14:0}));
+   const main={sections,luff:1-loaded/3,twist:0,load:loaded/3};
+   const s={boatId:'laser',sheet:.5,boom:0,sail:{wind:{aws},main}};
+   const step=()=>P.updateRig(s,model,1/60);
+   for(let i=0;i<180;i++)step();
+   const samples=[],mast=scene.sailPoint(0,.5,s),clew=scene.sailPoint(1,0,s);
+   let drift=0;
+   for(let i=0;i<120;i++){
+    step();
+    drift=Math.max(drift,mast.distanceTo(scene.sailPoint(0,.5,s)),clew.distanceTo(scene.sailPoint(1,0,s)));
+    samples.push([scene.sailPoint(.15,.48,s).z,scene.sailPoint(.32,.48,s).z,
+      scene.sailPoint(.18,.16,s).z,scene.sailPoint(.18,.78,s).z,scene.sailPoint(1,.48,s).z]);
+   }
+   const range=index=>{
+    const values=samples.map(row=>row[index]);
+    return Math.max(...values)-Math.min(...values);
+   };
+   const error=delay=>samples.slice(0,-6).reduce((sum,row,i)=>sum+(row[0]-samples[i+delay][1])**2,0);
+   return {drift,front:range(0),bottom:range(2),top:range(3),edge:range(4),
+     delayed:Math.min(...[2,3,4,5,6].map(error)),simultaneous:error(0)};
+  };
+  return {calm:run(0,0),breeze:run(1.5,0),loose:run(7,0),partial:run(7,2),filled:run(7,3)};
+ });
+ const {calm,breeze,loose,partial,filled}=results;
+ for(const r of Object.values(results))expect(r.drift).toBeLessThan(1e-6);
+ expect(calm.edge).toBeLessThan(.0001);
+ expect(breeze.front).toBeGreaterThan(.01);
+ expect(loose.front).toBeGreaterThan(breeze.front);
+ expect(loose.delayed).toBeLessThan(.5*loose.simultaneous);
+ expect(loose.edge).toBeGreaterThan(.08);
+ expect(partial.bottom).toBeLessThan(.2*loose.bottom);
+ expect(partial.top).toBeGreaterThan(.8*loose.top);
+ expect(filled.edge).toBeLessThan(.02);
+});
+
 test('rig evolution is independent of rendering frame rate',async({page})=>{
  await page.goto(pathToFileURL(path.resolve('index.html')).href);await page.waitForFunction(()=>window.SAILING_GAME);
  const runs=await page.evaluate(()=>[30,60,120].map(fps=>{const e={...SAILING_GAME.env,boatId:'laser',speed:6,direction:0,gusts:.2,waves:.12},s=SailPhysics.createState({x:0,y:-5000,boatId:'laser'},e);let acc=0;for(let frame=0;frame<fps*8;frame++){acc+=1/fps;while(acc+1e-12>=1/60){SailPhysics.step(s,{steer:s.time<2?.2:0,trim:s.time<2?.3:0,crewPose:2},e,1/60);acc-=1/60}}return{x:s.x,y:s.y,boom:s.boom,camber:s.rig.camber,twist:s.rig.twist,fill:s.rig.fill,side:s.rig.sideBlend};}));for(const r of runs.slice(1))for(const key of Object.keys(r))expect(r[key]).toBeCloseTo(runs[0][key],8);
