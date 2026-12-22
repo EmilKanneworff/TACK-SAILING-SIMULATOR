@@ -253,3 +253,45 @@ test('the first sail impact produces spray at the waterline without modifying th
   expect(result.stable).toBe(true);
   expect(result.wet).toBeGreaterThan(0);
 });
+
+test('the gear on deck answers the wind, the sheet and the crew', async ({ page }) => {
+  const errors = []; page.on('pageerror', error => errors.push(error.message));
+  await page.clock.install();
+  await page.goto(game);
+  await page.locator('#startButton:enabled').waitFor();
+  await page.click('#startButton');
+  const report = await page.evaluate(() => {
+    const { scene, env } = SAILING_GAME, D = Math.PI / 180, dt = 1 / 60, out = {};
+    Object.assign(env, { speed: 7, direction: 0, gusts: 0, difficulty: 'easy', shelter: false });
+    for (const id of ['laser', 'dinghy', 'yacht', 'ac75', 'ac72']) {
+      const h = 25 * D, v = id.startsWith('ac') ? 12 : 3;
+      const s = SailPhysics.createState({ boatId: id, x: 0, y: -13000, theta: h, vx: v * Math.cos(h), vy: v * Math.sin(h), sheet: .3, crewPose: 2 }, env);
+      const actor = scene.createBoatActor(id), fit = actor.fittings;
+      const step = sheetTarget => { SailPhysics.step(s, { crewPose: 2, sheetTarget }, env, dt); actor.updateBoat(s, env, dt); };
+      for (let i = 0; i < 120; i++) step(.3);
+      const before = { turn: fit.turn, grind: fit.grind };
+      let hauled = 0;
+      for (let i = 0; i < 25; i++) { step(1); hauled = Math.max(hauled, fit.haul); }
+      const vane = fit.vane.getWorldDirection(scene.V(0, 0, 0)) && scene.V(1, 0, 0).applyQuaternion(fit.vane.quaternion);
+      const error = Math.acos(Math.min(1, vane.x * Math.cos(s.wind.awa) + vane.z * Math.sin(s.wind.awa))) / D;
+      const static_ = ['boat-fittings', 'boat-metalwork'].map(name => actor.hull.getObjectByName(name).geometry.index.count / 3);
+      const crank = fit.cranks?.[0]?.crank, hands = crank && fit.cranks[0].person.hands[1].position;
+      out[id] = { error, hauled, turned: fit.turn !== before.turn, ground: fit.grind !== before.grind, triangles: static_[0] + static_[1],
+        grip: crank ? Math.abs(Math.hypot(hands.x - crank.x, hands.y - crank.y) - crank.radius) : null,
+        flag: fit.flag ? [...fit.flag.geometry.attributes.position.array].every(Number.isFinite) : null };
+      actor.disposeBoat();
+    }
+    return out;
+  });
+  for (const [id, r] of Object.entries(report)) {
+    const story = id + ' ' + JSON.stringify(r);
+    expect(r.error, story).toBeLessThan(12);
+    expect(r.hauled, story).toBeGreaterThan(.2);
+    expect(r.turned, story).toBe(true);
+    // The merged gear must stay cheap on a modest machine.
+    expect(r.triangles, story).toBeLessThan(16000);
+    if (r.grip !== null) { expect(r.ground, story).toBe(true); expect(r.grip, story).toBeLessThan(.05); }
+  }
+  expect(report.yacht.flag).toBe(true);
+  expect(errors).toEqual([]);
+});
