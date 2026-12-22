@@ -2784,7 +2784,9 @@ class SailingScene {
         const time=this.windStrokeTime+(j+.5)*dt;
         for(const stroke of strokes){
           if(stroke.retry!==undefined)continue;
-          const wind=this.P.windAt(stroke.x,stroke.y,time,env);
+          // Read the wind halfway along the step, reached with the last known air.
+          const wind=this.P.windAt(stroke.x+(stroke.vx??0)*dt*.5,stroke.y+(stroke.vy??0)*dt*.5,time,env);
+          stroke.vx=wind.vx;stroke.vy=wind.vy;
           stroke.x+=wind.vx*dt;stroke.y+=wind.vy*dt;
         }
       }
@@ -3197,7 +3199,8 @@ class SailingScene {
     const mean=(m.mainArea??260)/this.rig.luff;return mean*(1.65-1.30*v);
   }
   wingRow(v,s){
-    const angle=(s.wing?.angle??s.boom??0)+Math.sign(s.boom||1)*(s.wing?.twist||0)*v*v;
+    const m=this.model;
+    const angle=(s.wing?.angle??s.boom??0)+Math.sign(s.boom||1)*((s.wing?.twist||0)+(s.rig?.headEase??0)*(m.headTwist?.angle??0))*v*v;
     const flap=(s.wing?.flap??0)*(1-.25*v);
     return {chord:this.wingChord(v),height:this.rig.boomY+this.rig.luff*v,
       cos:Math.cos(angle),sin:Math.sin(angle),cosFlap:Math.cos(flap),sinFlap:Math.sin(flap)};

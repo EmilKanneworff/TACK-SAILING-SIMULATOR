@@ -117,7 +117,7 @@
    jibTackX:4.55,jibTackY:.77,jibHeadX:1.20,jibHeadY:12.5,jibLuff:12.20,
    daggerArea:1.95,daggerDepth:2.40,daggerCPY:-1.0,daggerChord:1.18,daggerX:.10,rudderArea:.62,rudderDepth:2.00,rudderChord:.44,rudderX:-4.24,rudderOffsets:[-.90,.90],
    yawInertia:17400,rollInertia:1850,pitchInertia:17500,boomInertia:32,boomDamping:90,
-   hullLinearDrag:21,hullQuadraticDrag:24,hullWaveDrag:1.65,hullWaveHeelDrag:2.5,hullLateralLinear:160,hullCrossflowCD:.85,
+   hullLinearDrag:3,hullQuadraticDrag:21,hullWaveDrag:1.82,hullWaveHeelDrag:2.5,hullLateralLinear:160,hullCrossflowCD:.85,
    yawLinearDamping:1170,yawQuadraticDamping:1540,heaveDamping:10800,rollDamping:2500,pitchDamping:6600,
    boomMin:4*D,boomMax:83*D,sheetRate:.24,sheetCurve:.82,sheetReleaseRate:.43,sheetReleaseKeyRate:1.05,sheetRunFactor:3,rudderMax:28*D,rudderRate:1.64,baseTwist:5*D,pressureTwist:34*D,sailCLMax:1.3,foilProfileCD:.008,
    cockpitMinX:-4.24,cockpitMaxX:-.64,cockpitHalfWidth:1.00,cockpitFloorY:.37,cockpitRadius:.16,crewX:-3.25,crewOffsets:[0,1.13,2.26],crewFloatVolume:.216,
@@ -137,7 +137,7 @@
    jibTackX:5.7,jibTackY:1.13,jibHeadX:1.5,jibHeadY:16.9,jibLuff:16.3,
    daggerArea:2.90,daggerDepth:3.15,daggerCPY:-1.325,daggerChord:1.65,daggerX:.25,rudderArea:.82,rudderChord:.62,rudderX:-5.25,
    yawInertia:76000,rollInertia:4200,pitchInertia:76000,boomInertia:110,boomDamping:280,
-   hullLinearDrag:110,hullQuadraticDrag:55,hullWaveDrag:4.8,hullWaveHeelDrag:2.5,hullLateralLinear:260,hullCrossflowCD:.85,
+   hullLinearDrag:8,hullQuadraticDrag:48,hullWaveDrag:5.6,hullWaveHeelDrag:2.5,hullLateralLinear:260,hullCrossflowCD:.85,
    yawLinearDamping:2800,yawQuadraticDamping:3600,heaveDamping:21000,rollDamping:6500,pitchDamping:14000,
    boomMin:5*D,boomMax:83*D,sheetRate:.20,sheetCurve:.78,sheetReleaseKeyRate:.95,sheetRunFactor:2,rudderMax:26*D,rudderRate:.9,baseTwist:6*D,
    sailProfileCD:.026,sailInducedCD:.10,sailCLMax:1.3,foilProfileCD:.009,
@@ -162,6 +162,8 @@
    sailCPChord:4.85,sailCPHeight:10.0,mainCPX:-1.85,mainCPHeight:10.0,jibCPX:5.4,jibCPHeight:8.5,
    jibTackX:9.3,jibTackY:1.35,jibHeadX:3,jibHeadY:23,jibLuff:21.65,
    heavyAir:{main:.58,jib:.56},
+   // Travel and speed of the leech when the crew spills the head of the main.
+   headTwist:{hold:-.04,angle:15*D,open:1.1,close:.35},
    crewStations:[-3.1,-4.2,-5.3,-6.4].flatMap(x=>[-1,1].map(side=>({x,y:1.65,z:side*1.25,mass:90}))),
    boomMin:1.0*D,boomMax:82*D,sheetRate:.22,sheetCurve:.68,sheetReleaseKeyRate:.90,baseTwist:2.0*D,camber:.065,
    sailLiftSlope:5.6,sailCLMax:1.45,sailProfileCD:.016,sailInducedCD:.065,sailPlateCD:1.2,stallStart:17*D,stallEnd:30*D,
@@ -171,7 +173,7 @@
    foilFlapMin:-10*D,foilFlapMax:17*D,foilFlapRate:22*D,foilDifferentialMax:3*D,foilIncidence:0,
    foilLiftSlope:5.6,foilCLMax:1.45,foilAttachedLimit:1.04,foilProfileCD:.0085,foilInducedCD:.038,foilPlateCD:1.20,
    foilStallStart:14*D,foilStallEnd:25*D,foilStrutArea:.95,foilStrutCD:.004,
-   foilVentDepth:.16,foilVentLoss:.88,foilVentOnset:.45,foilVentRecovery:2.4,
+   foilVentDepth:.16,foilVentDrag:.022,foilVentLoss:.88,foilVentOnset:.45,foilVentRecovery:2.4,
    rudderX:-9,rudderY:-2.45,rudderSpan:2.8,rudderWingArea:.85,rudderArea:.82,rudderDepth:3.5,rudderChord:.26,
    // Large held turns get full travel, so the boat can tack through the wind on
    // its foils. Short corrections keep the fine range.
@@ -193,7 +195,7 @@
    foilTrimLoadTime:.45,flightHeightRateGain:1.2,flightVerticalRateGain:1.65,flightClimbRate:.95,flightDescentRate:.85,
    flightBankGain:.36,flightBankLimit:1.5*D,flightTurnHeightReduction:.30,flightClimbPitchGain:.012,flightRollAccelLimit:.95,flightPitchAccelLimit:.70,foilStrutVentCoupling:.70,
    helmFlightInitialFraction:.66,helmFlightGrowthSeconds:.14,
-   foilOverlapSeconds:6,foilSideHysteresis:8*D,foilSingleLoadFraction:.16,foilKeepLoadFraction:.22,foilSingleConfirmSeconds:4,
+   foilOverlapSeconds:6,foilSideHysteresis:8*D,foilSingleLoadFraction:.18,foilKeepLoadFraction:.34,foilSingleConfirmSeconds:4,
    ironsSpeed:1.1,ironsYawAcceleration:.025,ironsMaxYawRate:5*D,
    capsizeAngle:72*D,
 
@@ -210,6 +212,8 @@
    hullCGX:-.15,hullCGY:.58,rigCGY:13.0,
    sailArea:260,mainArea:205,jibArea:55,jibTackX:12.0,jibTackY:1.9,jibHeadX:2.2,jibHeadY:31.5,mastX:2.2,mastTop:40,boomY:1.8,boomLength:11.12,sailLuff:38.2,
    heavyAir:{jib:.56,wingFlap:.22,wingLift:.68},
+   // The flap has its own twist control, so the head can be eased by itself.
+   headTwist:{hold:.12,angle:9*D,open:1.1,close:.35},
    wingSections:[[0,11.12],[.18,10.55],[.43,8.2],[.68,5.4],[.88,2.6],[1,.9]],wingFlapFraction:.28,wingFlapMax:11*D,wingFlapRate:38*D,
    sailCPChord:3.30,sailCPHeight:15.0,mainCPX:-1.1,mainCPHeight:15.0,jibCPX:4,jibCPHeight:9,
    crewStations:[-2.2,-3.25,-4.3,-5.35,-6.4].flatMap(x=>[-1,1].map(side=>({x,y:1.94,z:side*5.88,mass:90}))).concat([{x:-7.3,y:1.92,z:0,mass:90}]),

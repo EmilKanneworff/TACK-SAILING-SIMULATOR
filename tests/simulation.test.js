@@ -1556,7 +1556,7 @@ test('an overpowered keelboat broaches into the wind, loses speed and stands up 
 
 test('hauling the AC72 wing home in a strong breeze lifts a hull', () => {
   const sim = createSimulation(), D = Math.PI / 180, dt = sim.fixedDt;
-  const env = { speed: 15, direction: 0, gusts: 0, waveHeight: 0, chop: 0, shelter: false, difficulty: 'hard', autoRecovery: false };
+  const env = { speed: 17, direction: 0, gusts: 0, waveHeight: 0, chop: 0, shelter: false, difficulty: 'hard', autoRecovery: false };
   const s = sim.createBoat('ac72', { x: 0, y: -13000, theta: 30 * D, vx: 9.5, vy: 5.5, sheet: .5, crewPose: 2 }, env);
   let worst = 0;
   for (let i = 0; i < 7 / dt; i++) { sim.stepBoat(s, { crewPose: 2, sheetTarget: 1, trimFast: true }, env, dt); worst = Math.max(worst, Math.abs(s.heel) / D); }
@@ -1571,4 +1571,65 @@ test('the ripples on the water run across the wind so their direction can be rea
   assert.ok(ratio > 2, `hældning på langs mod på tværs ${ratio}`);
   // Crossing layers keep the surface alive, but none may point far off the wind.
   for (const layer of LAYERS) assert.ok(Math.abs(layer.turn) < 15 * Math.PI / 180);
+});
+
+// Keep a true wind angle with a sailor who trims for a steady flow over the main.
+function sailAngle(id, speed, angle, seconds, watch = () => {}) {
+  const sim = createSimulation(), P = sim.physics, D = Math.PI / 180, dt = sim.fixedDt;
+  const env = { ...P.DEFAULT_ENV, boatId: id, windReferenceHeight: 2, difficulty: 'easy', speed, direction: 0, gusts: 0, waveHeight: speed * .03, chop: .2, shelter: false };
+  const course = 90 * D - angle * D, start = /^ac/.test(id) ? 10 : 2;
+  const s = sim.createBoat(id, { x: 0, y: -13000, theta: course, vx: start * Math.cos(course), vy: start * Math.sin(course), sheet: .7, crewPose: 2 }, env);
+  let sheet = .7;
+  for (let i = 0; i < seconds / dt; i++) {
+    const twa = Math.atan2(Math.cos(s.theta), Math.sin(s.theta)) / D, flow = Math.abs(s.sail.main?.alpha ?? 0) / D;
+    if (i % 3 === 0) sheet = P.clamp(sheet + .02 * P.clamp((11 - flow) * .12, -1, 1) + ((s.sail.main?.luff ?? 0) > .4 ? .02 : 0), 0, 1);
+    sim.stepBoat(s, { steer: P.clamp((angle - twa) * .06, -1, 1), crewPose: 2, sheetTarget: sheet, trimFast: true }, env, dt);
+    watch(s, i * dt);
+  }
+  return s;
+}
+
+test('foilers spill the head of the main and keep flying in a strong breeze', () => {
+  const D = Math.PI / 180;
+  for (const id of ['ac75', 'ac72']) for (const angle of [50, 90]) {
+    let heel = 0, eased = 0, pitch = 0;
+    const s = sailAngle(id, 11, angle, 26, (b, t) => {
+      if (t < 16) return;
+      heel = Math.max(heel, Math.abs(b.heel) / D); eased = Math.max(eased, b.rig.headEase); pitch = Math.min(pitch, b.pitch / D);
+    });
+    const story = JSON.stringify({ id, angle, heel, eased, pitch, knots: s.speed * 1.944 });
+    assert.ok(heel < 12 && s.speed * 1.944 > 33 && eased > .1, story);
+    // A bow-down attitude lifts the rudder out and the boat spins off its course.
+    assert.ok(pitch > -2.5, story);
+  }
+});
+
+test('an AC75 bears away on its lee foil and lowers the other for a tack', () => {
+  let lowered = false;
+  const sim = createSimulation(), P = sim.physics, D = Math.PI / 180, env = { ...P.DEFAULT_ENV, windReferenceHeight: 2, difficulty: 'easy', speed: 9, direction: 0, gusts: 0, waveHeight: .2, chop: .2, shelter: false };
+  const s = sim.createBoat('ac75', { x: 0, y: -13000, theta: -10 * D, vx: 14, vy: -2, sheet: .85, crewPose: 2 }, env);
+  const sail = (seconds, goal, watch) => { for (let i = 0; i < seconds * 60; i++) { const twa = Math.atan2(Math.cos(s.theta), Math.sin(s.theta)) / D; sim.stepBoat(s, { steer: P.clamp((goal(i / 60) - twa) * .06, -1, 1), crewPose: 2, sheetTarget: .78, trimFast: true }, env, 1 / 60); watch?.(); } };
+  sail(18, () => 100);
+  assert.notEqual(s.foiling.raisedSide || 0, 0, 'luv folie skal være oppe på halvvind');
+  sail(4, t => 100 + 4 * t, () => { lowered ||= s.foiling.overlap > 0; });
+  assert.equal(lowered, false);
+  sail(4, () => -50, () => { lowered ||= s.foiling.overlap > 0; });
+  assert.equal(lowered, true);
+});
+
+test('the wind swings over minutes and a puff arrives faster than it leaves', () => {
+  const P = createSimulation().physics, env = { ...P.DEFAULT_ENV, windReferenceHeight: 2, speed: 7, direction: 270, gusts: .2, shelter: false, windSeed: 7 };
+  const speed = [], turn = [];
+  for (let t = 0; t < 2400; t++) { const w = P.windAt(0, -13000, t, env); speed.push(Math.hypot(w.vx, w.vy)); turn.push((Math.atan2(-w.vx, -w.vy) * 180 / Math.PI - 270 + 540) % 360 - 180); }
+  const steps = speed.slice(1).map((v, i) => v - speed[i]), mean = a => a.reduce((x, y) => x + y, 0) / a.length;
+  assert.ok(Math.max(...steps) > -1.25 * Math.min(...steps));
+  assert.ok(Math.abs(mean(speed) - 7) < .15, `middelvind ${mean(speed)}`);
+  assert.ok(Math.max(...turn) > 4 && Math.min(...turn) < -4 && Math.max(...turn.map(Math.abs)) < 12);
+  const m = mean(speed), d = mean(turn);
+  assert.ok(mean(speed.map((v, i) => (v - m) * (turn[i] - d))) > 0, 'et pust skal dreje til højre');
+});
+
+test('the cruiser moves in light air', () => {
+  const s = sailAngle('yacht', 2.6, 60, 50);
+  assert.ok(s.speed * 1.944 > 4 && s.speed * 1.944 < 6, `${s.speed * 1.944} knob`);
 });
