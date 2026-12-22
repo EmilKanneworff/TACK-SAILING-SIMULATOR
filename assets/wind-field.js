@@ -278,12 +278,20 @@
     [.58,.023,0,0,.82,.010], [.29,.049,.012,1.8,0,0], [.13,.011,-.014,.5,0,0]
   ]);
   const seedPhase=seed=>Math.abs(Math.trunc(Number.isFinite(seed)?seed:CONFIG.seed))%6283*.001;
+  // A puff arrives as a sharp front and dies away slowly. The second harmonic
+  // steepens the leading side of every wave of wind that passes the boat.
+  const FRONT=.30,PEAK=.16;
+  // Slow swings of the wind itself, several minutes long. A puff brings air
+  // down from above, which in the northern hemisphere has veered to the right.
+  const swings=Object.freeze([[.64,.0034,.0011,.7],[.36,.0079,-.0023,2.1]]),VEER=10;
+  const swingRange=gusts=>36*gusts/(1+1.6*gusts);
   function variation(along,across,phase){
     let gust=0;
     for(const [weight,x,y,bend,curve,period] of terms){
-      gust+=weight*Math.sin(x*along+y*across+bend+phase+curve*Math.sin(period*across));
+      const at=x*along+y*across+bend+phase+curve*Math.sin(period*across);
+      gust+=weight*(Math.sin(at)+FRONT*Math.sin(2*at));
     }
-    return gust;
+    return gust+PEAK*(gust*gust-.23);
   }
   // Neutral marine log profile (TU Delft, Offshore Wind Climate). Keep
   // instrument, gust and water shader speeds at the 2 m reference height.
@@ -303,7 +311,9 @@
       const d=direction*DEG,sin=Math.sin(d),cos=Math.cos(d),phase=seedPhase(env.windSeed);
       const along=x*sin+y*cos+speed*.84*time,across=x*cos-y*sin;
       gust=clamp(variation(along,across,phase)+1.05*turbulence*Math.sin(.097*along-.056*across+phase),-1,1);
-      shift=gusts*(7*Math.sin(.017*along+.013*across+phase)+21*turbulence*Math.sin(.072*along+.039*across+phase));
+      let swing=0;
+      for(const [weight,x,y,bend] of swings)swing+=weight*Math.sin(x*along+y*across+bend+phase);
+      shift=swingRange(gusts)*swing+gusts*(VEER*gust+7*Math.sin(.017*along+.013*across+phase)+21*turbulence*Math.sin(.072*along+.039*across+phase));
     }
     const meanSpeed=speed*exposure*heightFactor(height,env.windReferenceHeight);
     const strength=Math.max(0,meanSpeed*(1+gusts*gust)),bearing=wrap(direction+shift),a=bearing*DEG;
@@ -313,10 +323,13 @@
   // Evaluate exactly the same lookup, coordinates and travelling phases on the water.
   const fixed=n=>Number(n).toFixed(5);
   const gustShader=terms.map(([weight,x,y,bend,curve,period])=>
-    `${fixed(weight)}*sin(${fixed(x)}*along+${fixed(y)}*across+${fixed(bend)}+windSeedPhase+${fixed(curve)}*sin(${fixed(period)}*across))`).join('+');
+    `${fixed(weight)}*puff(${fixed(x)}*along+${fixed(y)}*across+${fixed(bend)}+windSeedPhase+${fixed(curve)}*sin(${fixed(period)}*across))`).join('+');
+  const swingShader=swings.map(([weight,x,y,bend])=>
+    `${fixed(weight)}*sin(${fixed(x)}*along+${fixed(y)}*across+${fixed(bend)}+windSeedPhase)`).join('+');
   const shader=`
     uniform sampler2D windFieldFrom,windFieldTo;
     uniform float windFieldBlend,windFieldEnabled,windSeedPhase;
+    float puff(float at){return sin(at)+${fixed(FRONT)}*sin(2.*at);}
     vec3 localWind(vec2 p){
       float a=windDirection*0.017453292519943,si=sin(a),co=cos(a);
       vec2 world=vec2(p.x,-p.y);
@@ -327,8 +340,10 @@
         terrain=mix(texture2D(windFieldFrom,cell).rgb,texture2D(windFieldTo,cell).rgb,windFieldBlend);
       }
       float along=dot(world,vec2(si,co))+windSpeed*.84*time,across=dot(world,vec2(co,-si));
-      float g=clamp(${gustShader}+1.05*terrain.b*sin(.097*along-.056*across+windSeedPhase),-1.,1.);
-      float heading=a+.017453292519943*gustStrength*(7.*sin(.017*along+.013*across+windSeedPhase)+21.*terrain.b*sin(.072*along+.039*across+windSeedPhase));
+      float v=${gustShader};
+      float g=clamp(v+${fixed(PEAK)}*(v*v-.23)+1.05*terrain.b*sin(.097*along-.056*across+windSeedPhase),-1.,1.);
+      float swing=36.*gustStrength/(1.+1.6*gustStrength)*(${swingShader});
+      float heading=a+.017453292519943*(swing+gustStrength*(${fixed(VEER)}*g+7.*sin(.017*along+.013*across+windSeedPhase)+21.*terrain.b*sin(.072*along+.039*across+windSeedPhase)));
       return vec3(-sin(heading),cos(heading),max(0.,windSpeed*terrain.r*(1.+gustStrength*g)));
     }
   `;

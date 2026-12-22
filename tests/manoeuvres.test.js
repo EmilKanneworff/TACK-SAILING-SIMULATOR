@@ -140,10 +140,11 @@ test('Laser on hard can gybe in chop and recover from a loaded reach on either t
  const runs=await page.evaluate(()=>{
   const P=SailPhysics,D=P.DEG;
   return [-1,1].flatMap(side=>['gybe','release'].map(manoeuvre=>{
+   const sail=time=>{
    const gybe=manoeuvre==='gybe',course=side*(gybe?155:95),theta=(90-course)*D;
    const env={...SAILING_GAME.env,boatId:'laser',difficulty:'hard',shelter:false,speed:gybe?8.5:12,
      waveHeight:gybe?.30:.50,chop:gybe?.23:.35,gusts:gybe?0:.34};
-   const s=P.createState({x:0,y:-5000,theta,sheet:gybe?.38:.61,vx:3.6*Math.cos(theta),vy:3.6*Math.sin(theta),crewSide:-side,crewSideBlend:-side},env);
+   const s=P.createState({x:0,y:-5000,theta,sheet:gybe?.38:.61,vx:3.6*Math.cos(theta),vy:3.6*Math.sin(theta),crewSide:-side,crewSideBlend:-side,time},env);
    let peakHeel=0,crossed=false,run=0;
    for(let i=0;i<600&&!s.capsized;i++){
     const t=i/60,target=gybe&&t>=2?(90+side*145)*D:theta;
@@ -157,6 +158,15 @@ test('Laser on hard can gybe in chop and recover from a loaded reach on either t
     if(t>=6)run+=s.speed/240;
    }
    return {side,manoeuvre,peakHeel,capsized:s.capsized,gybes:s.gybeCount,crewSide:s.crewSide,courseChange:P.wrap(theta-s.theta)/D,sheet:s.sheet,speed:run};
+   };
+   // Speed after the release depends on the next puff, so sail through eight.
+   const run=sail(0);
+   if(manoeuvre==='release'){
+    const more=[17,34,51,68,85,102,119].map(sail);
+    run.capsized||=more.some(other=>other.capsized);
+    run.speed=more.reduce((sum,other)=>sum+other.speed,run.speed)/8;
+   }
+   return run;
   }));
  });
  for(const run of runs){

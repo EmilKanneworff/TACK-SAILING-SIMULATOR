@@ -203,6 +203,12 @@ I en vending på Racer 32 og turbåden skifter besætningen side en efter en, og
 
 Bådene har udstyr efter fotografier af rigtige både: skinner, aflastere, fald, spil, luger, skridflader, sprayhood, anker, rulletromle, radar, bagstag og trapez. Det meste er samlet i to figurer pr. båd, så det koster to tegnekald. Vindfanen drejer efter den relative vind, Dannebrog på turbåden slapper af i let vind, spilhåndtaget drejer, når der hales i storskødet, og grinderne på AC75 og AC72 arbejder hurtigere, når der trimmes.
 
+**Folier i hård vind.** Når sejlet krænger mere, end læ folie kan bære, åbner besætningen toppen af storsejlet eller vingen. Toppen mister sin kraft først, så krængningen falder hurtigere end fremdriften. På **Let** kan de tage det hele. På de sværere trin tager de kun cirka en tredjedel, og resten skal du selv fire. Under en almindelig drejning bliver luv folie oppe. Den går først ned, når båden er på vej gennem vinden.
+
+**Vindspring og pust.** Vinden svinger langsomt fra side til side over nogle minutter, cirka fem grader til hver side ved den normale indstilling. Et pust kommer brat, dør langsomt ud og drejer lidt til højre. Det kan bruges: vend, når vinden drejer imod dig.
+
+**Fart i let vind.** Kølbådenes skrogmodstand følger nu vandets friktion og bølgemodstanden uden et ekstra led, der bremsede ved lav fart. Farten er sammenlignet med ORC-tal for Melges 32 og en offentliggjort farttabel for Hallberg-Rassy 412. Bådene i spillet er fiktive og har andre sejl, så tallene er et pejlemærke og ikke et facit.
+
 **Læs vinden på vandet.** Krusningerne ligger på tværs af vinden og driver med den. Under cirka 2 m/s er vandet blankt. Et vindstød ses som et mørkere felt, der bevæger sig hen mod båden, fordi det er samme vindfelt, som rammer sejlene. Over cirka 8 m/s samler skummet sig i tynde striber langs vinden.
 
 I kamera **Cockpit** og **Førsteperson** sætter skumsprøjt og regn dråber på linsen. I fælles kapsejlads viser søkortet stillingen: hvem der fører, og hvor mange meter de andre mangler.
