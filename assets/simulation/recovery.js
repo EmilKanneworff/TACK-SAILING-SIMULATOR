@@ -15,6 +15,14 @@
 'use strict';
 const D=Math.PI/180,PI=Math.PI;
 const CONFIG=Object.freeze({unloadSeconds:.25,physicalTargetSeconds:2.80,minimumFinishSeconds:3.0,fallbackStartSeconds:3.50,fallbackEndSeconds:4.40,deadlineSeconds:4.45,watchdogSeconds:4.50,sheet:.02,sailLoadFraction:.02,targetWindAngle:75*D,rollKp:16,rollKd:8,pitchKp:16,pitchKd:8,yawKp:3.2,yawKd:3.7,maxRollAcceleration:4.2,maxPitchAcceleration:3.5,maxYawAcceleration:1.8,translationDragRate:1.05,maxTranslationDeceleration:7,stableAngle:4*D,stableRotationRate:7*D,stableVerticalRate:.18,stableHeaveError:.07,stableHeadingError:8*D,stableHoldSeconds:.10});
+// The Laser sailor rights the boat from the daggerboard. Keys pair seconds
+// with a stage of the climb in boats.js. A sailor who fell in swims first.
+const board=(late,keys)=>Object.freeze({...CONFIG,keys,floatSeconds:2.4+late,liftStartSeconds:3.5+late,liftSeconds:5.0+late,uprightSeconds:6.6+late,
+ aboardStartSeconds:7.0+late,aboardSeconds:7.6+late,floatingHeel:92*D,liftedHeel:70*D,maxPitchAcceleration:2.2,minimumFinishSeconds:7.65+late,
+ fallbackStartSeconds:8.1+late,fallbackEndSeconds:8.9+late,deadlineSeconds:8.95+late,watchdogSeconds:9+late});
+const DRY=board(0,[[0,0],[1.15,.5],[2.15,1],[2.95,2],[3.7,3],[5.1,3],[6.05,4],[6.95,5]]);
+const SWIM=board(2.2,[[0,0],[3.7,1],[4.55,1.5],[5.2,2],[5.9,3],[7.3,3],[8.25,4],[9.15,5]]);
+const timing=s=>!boats()?.get(s)?.crewSlipAngle?CONFIG:s.crewDry?DRY:SWIM;
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x)),mix=(a,b,t)=>a+(b-a)*t,wrap=x=>Math.atan2(Math.sin(x),Math.cos(x)),finite=(x,otherwise=0)=>Number.isFinite(x)?x:otherwise;
 const smooth=t=>{t=clamp(t,0,1);return t*t*(3-2*t);},smoothDerivative=t=>t<=0||t>=1?0:6*t*(1-t);
 const physics=()=>root.SailPhysics,boats=()=>root.SailingBoats,foils=()=>root.FoilingPhysics;
@@ -34,7 +42,7 @@ function spawnClearance(c,heading){
  const world=root.SailingWorld;
  const requiredDepth=Math.max(2,c.daggerDepth||0,c.foilDrop||0,c.rudderDepth||0)+1.2;
  const halfLength=c.length*.57,halfWidth=Math.max(c.beam*.58,(c.foilHingeZ||0)+(c.foilOutreach||0)+(c.foilSpan||0)*.5),P=physics(),axis=P.axes(heading);
- const clear=(x,y)=>{if(!Number.isFinite(x)||!Number.isFinite(y))return false;for(const f of [-halfLength,0,halfLength])for(const r of [-halfWidth,0,halfWidth])if(world.heightAt(x+axis.fx*f+axis.rx*r,y+axis.fy*f+axis.ry*r)>-requiredDepth)return false;return true;};
+ const clear=(x,y)=>{if(!Number.isFinite(x)||!Number.isFinite(y)||world.dockClear?.(x,y,Math.hypot(halfLength,halfWidth))===false)return false;for(const f of [-halfLength,0,halfLength])for(const r of [-halfWidth,0,halfWidth])if(world.heightAt(x+axis.fx*f+axis.rx*r,y+axis.fy*f+axis.ry*r)>-requiredDepth)return false;return true;};
  return {clear,requiredDepth};
 }
 function safeLocation(s,c,heading){
@@ -50,6 +58,7 @@ function safeLocation(s,c,heading){
 function solvedState(s,env,plan){
  const P=physics(),c=boats().get(s),where=safeLocation(s,c,plan.heading),sheet=Math.min(CONFIG.sheet,finite(s.sheet,CONFIG.sheet));
  const fresh=P.createState({boatId:s.boatId,massScale:s.massScale||1,x:where.x,y:where.y,theta:plan.heading,time:finite(s.time),vx:0,vy:0,omega:0,heel:0,heelRate:0,pitch:0,pitchRate:0,heaveVelocity:0,crewPose:1,crewPoseBlend:1,crewSide:plan.side,crewSideBlend:plan.side,crewSwim:0,cockpitWet:0,sheet,rudder:0,boom:0,boomRate:0,seaState:s.seaState,atmosphere:s.atmosphere,waveProfile:s.waveProfile,seaStateRate:s.seaStateRate,
+  sailSet:s.sailSet?{...s.sailSet}:undefined,
   cruiserRig:s.cruiserRig?{...s.cruiserRig,jibSheet:null,extraSheet:null}:undefined}, {...env,crewPose:1});
  if(fresh.foils)for(const f of Object.values(fresh.foils))Object.assign(f,{arm:0,armRate:0,armAcceleration:0,targetArm:0,deployment:1,flap:0,flapInner:0,flapOuter:0,flapRate:0,targetFlap:0,ventilation:0});
  if(fresh.foiling)Object.assign(fresh.foiling,{windwardSide:plan.side,leewardSide:-plan.side,raisedSide:0,overlap:c.foilOverlapSeconds||3,activeFoil:'both',commandedFoil:'both',status:'waterborne',slamSeverity:0});
@@ -73,12 +82,34 @@ function solvedState(s,env,plan){
 function start(s,env,nowMs){
  if(env?.autoRecovery===false)return{started:false};
  if(active(s)){s.recoveryState.repeatedStartCount++;return{started:false,record:s.recoveryState};}
- const now=monotonicNow(nowMs),initial=statePoint(s),plan=windPlan(s,env),r={id:(s.lastRecovery?.id||s.recoveryState?.id||0)+1,active:true,startMs:now,lastMs:now,elapsed:0,phase:'unload',initial,plan,usedFallback:false,fallback:null,stableSince:null,completedAtMs:null,completedElapsedSeconds:null,deadlineMs:now+CONFIG.deadlineSeconds*1000,watchdogMs:now+CONFIG.watchdogSeconds*1000,clock:'monotonic milliseconds supplied by caller',repeatedStartCount:0};
+ const now=monotonicNow(nowMs),initial=statePoint(s),plan=windPlan(s,env),r={id:(s.lastRecovery?.id||s.recoveryState?.id||0)+1,active:true,startMs:now,lastMs:now,elapsed:0,phase:'unload',initial,plan,usedFallback:false,fallback:null,stableSince:null,completedAtMs:null,completedElapsedSeconds:null,deadlineMs:now+timing(s).deadlineSeconds*1000,watchdogMs:now+timing(s).watchdogSeconds*1000,clock:'monotonic milliseconds supplied by caller',repeatedStartCount:0};
+ delete s.capsizeMotion;
+ // Keep one side for the whole climb, also when nobody has fallen out yet.
+ if(!(s.crewSwim>.02)){s.crewFall=Math.sign(wrap(finite(s.heel)))||1;s.crewDry=false;}
  s.recoveryState=r;s.recovering=true;s.capsized=true;s.recovery=0;s.recoveryAeroScale=1;s.gybeTarget=0;s.crewPose=1;s.crewSide=plan.side;s.helmHoldSeconds=0;s.steerIntent=0;s.helmAssist={active:false,level:0,moment:0,backAngle:0};s.steering=null;
  if(s.foiling)s.foiling.overlap=boats().get(s).foilOverlapSeconds||3;
  return{started:true,record:r};
 }
+// Where the sailor is during the rescue: in the water, at the board, aboard.
+function boardCrew(s,e){
+ const plan=timing(s);if(!plan.keys)return;
+ let i=0;while(i<plan.keys.length-2&&e>=plan.keys[i+1][0])i++;
+ const [t0,a]=plan.keys[i],[t1,b]=plan.keys[i+1];
+ s.crewRight=Math.max(s.crewRight||0,mix(a,b,clamp((e-t0)/(t1-t0),0,1)));
+ s.crewSwim=e<plan.aboardStartSeconds?Math.max(s.crewSwim||0,clamp(e/.4,0,1)):1-smooth((e-plan.aboardStartSeconds)/(plan.aboardSeconds-plan.aboardStartSeconds));
+}
+function boardTarget(s){
+ const r=s.recoveryState,plan=timing(s),e=r.elapsed,from=wrap(r.initial.heel),side=Math.sign(from)||1,turn=wrap(r.plan.heading-r.initial.theta);
+ let heel=from,heelRate=0;
+ for(const [start,end,angle] of [[plan.unloadSeconds,plan.floatSeconds,side*plan.floatingHeel],[plan.liftStartSeconds,plan.liftSeconds,side*plan.liftedHeel],[plan.liftSeconds-.15,plan.uprightSeconds,0]]){
+  const u=(e-start)/(end-start);if(u<=0)break;
+  heelRate=heelRate*(1-smooth(u))+(angle-heel)*smoothDerivative(u)/(end-start);heel=mix(heel,angle,smooth(u));
+ }
+ const v=clamp((e-.8)/5.4,0,1),ease=smooth(v),d=smoothDerivative(v)/5.4,pitch=wrap(r.initial.pitch),level=clamp((e-.25)/3,0,1);
+ return{heel:r.initial.heel-from+heel,pitch:r.initial.pitch-pitch*smooth(level),heelRate,pitchRate:-pitch*smoothDerivative(level)/3,theta:r.initial.theta+turn*ease,yawRate:turn*d};
+}
 function target(s){
+ if(timing(s).keys)return boardTarget(s);
  const r=s.recoveryState,e=r.elapsed,span=CONFIG.physicalTargetSeconds-CONFIG.unloadSeconds,u=clamp((e-CONFIG.unloadSeconds)/span,0,1),ease=smooth(u),d=smoothDerivative(u)/span;
  const h=wrap(r.initial.heel),p=wrap(r.initial.pitch),baseH=r.initial.heel-h,baseP=r.initial.pitch-p,deltaTheta=wrap(r.plan.heading-r.initial.theta);
  return{heel:baseH+h*(1-ease),pitch:baseP+p*(1-ease),heelRate:-h*d,pitchRate:-p*d,theta:r.initial.theta+deltaTheta*ease,yawRate:deltaTheta*d};
@@ -131,7 +162,7 @@ function hermite(a,v,b,t,duration){const t2=t*t,t3=t2*t;return(2*t3-3*t2+1)*a+(t
 function hermiteVelocity(a,v,b,t,duration){return((6*t*t-6*t)*a+(3*t*t-4*t+1)*v*duration+(-6*t*t+6*t)*b)/duration;}
 function projectFallback(s,env){
  const r=s.recoveryState,f=r?.fallback;if(!r?.active||!f)return;
- const duration=Math.max(.05,CONFIG.fallbackEndSeconds-f.startElapsed),u=clamp((r.elapsed-f.startElapsed)/duration,0,1),ease=smooth(u),A=f.start,Z=f.target;
+ const duration=Math.max(.05,timing(s).fallbackEndSeconds-f.startElapsed),u=clamp((r.elapsed-f.startElapsed)/duration,0,1),ease=smooth(u),A=f.start,Z=f.target;
  for(const [p,v,cap]of [['x','vx',10],['y','vy',10],['heave','heaveVelocity',2],['heel','heelRate',1.8],['pitch','pitchRate',1.4],['theta','omega',1.3],['boom','boomRate',2]]){
   const start=A[p],end=(p==='heel'||p==='pitch')?start-wrap(start):p==='theta'||p==='boom'?start+wrap(Z[p]-start):Z[p],velocity=clamp(A[v],-cap,cap);s[p]=hermite(start,velocity,end,u,duration);s[v]=hermiteVelocity(start,velocity,end,u,duration);
  }
@@ -146,28 +177,54 @@ function finish(s,env,nowMs,reason){
  // A physically settled course is already usable (checked in isStable).
  // Do not rotate it instantly merely to recover the nominal 75-degree TWA.
  const now=Math.max(r.lastMs,monotonicNow(nowMs)),plan=reason==='force-settled'?{...r.plan,heading:s.theta}:r.fallback?{...r.plan,heading:r.fallback.target.theta}:currentRecoveryPlan(s,env),solved=solvedState(s,env,plan),elapsed=(now-r.startMs)/1000;r.plan=plan;
- const crewTarget=s.crewTarget,history={id:r.id,startMs:r.startMs,completedAtMs:now,elapsedSeconds:elapsed,deadlineSeconds:CONFIG.deadlineSeconds,reason,usedFallback:r.usedFallback,relocated:!!(solved.where.relocated||r.fallback?.safeLocation.relocated),position:{x:solved.fresh.x,y:solved.fresh.y},heading:solved.fresh.theta,sheet:solved.fresh.sheet,crewPose:1,waterline:solved.fresh.heave,clock:'monotonic wall time',lateAfterInactiveGap:elapsed>5,overdueSeconds:Math.max(0,elapsed-CONFIG.deadlineSeconds)};
+ const crewTarget=s.crewTarget,history={id:r.id,startMs:r.startMs,completedAtMs:now,elapsedSeconds:elapsed,deadlineSeconds:timing(s).deadlineSeconds,reason,usedFallback:r.usedFallback,relocated:!!(solved.where.relocated||r.fallback?.safeLocation.relocated),position:{x:solved.fresh.x,y:solved.fresh.y},heading:solved.fresh.theta,sheet:solved.fresh.sheet,crewPose:1,waterline:solved.fresh.heave,clock:'monotonic wall time',lateAfterInactiveGap:elapsed>timing(s).deadlineSeconds+.55,overdueSeconds:Math.max(0,elapsed-timing(s).deadlineSeconds)};
  // A sailor reboards inside. A pre-capsize full hike would roll an unloaded dinghy to windward.
  const reboardedInside=s.boatId==='laser'&&crewTarget?.pose===3&&(s.crewDifficulty??env.difficulty)!=='easy';
  Object.assign(s,solved.fresh,{reboardedInside});if(crewTarget)s.crewTarget=crewTarget;
  Object.assign(r,{active:false,phase:'complete',lastMs:now,elapsed,completedAtMs:now,completedElapsedSeconds:elapsed,reason,stableSince:null});s.recoveryState=r;s.lastRecovery=history;s.recovering=false;s.capsized=false;s.recovery=1;s.recoveryAeroScale=1;s.helmHoldSeconds=0;s.steerIntent=0;s.helmTarget=0;s.helmAssist={active:false,level:0,moment:0};s.steering=null;s.gybeTarget=0;
  return{completed:true,record:history};
 }
+// A knockdown is a physical event before it becomes a rescue. The clock
+// here is simulated time, so pausing or dropping frames cannot skip impact.
+function observe(s,c,hydro){
+ if(active(s))return;
+ const roll=Math.abs(wrap(s.heel)),pitch=Math.abs(wrap(s.pitch));
+ if(!s.capsized&&(roll>c.capsizeAngle||c.kind==='foiler'&&pitch>65*D)){
+  s.capsized=true;s.gybeTarget=0;
+  s.capsizeMotion={start:s.time,settled:0,touched:false,ready:false};
+ }
+ const m=s.capsizeMotion;
+ if(!m)return;
+ m.touched ||= hydro.rigWet>.02||!!hydro.immersedMain;
+ const age=s.time-m.start;
+ if(roll<Math.min(c.capsizeAngle*.68,55*D)&&pitch<32*D&&!hydro.immersedMain&&hydro.rigWet<.02){
+  // The keel or the crew righted the boat under its own power.
+  s.capsized=false;delete s.capsizeMotion;return;
+ }
+ const slow=Math.abs(s.heelRate)<.32&&Math.abs(s.pitchRate)<.28;
+ if(!slow)m.settled=0;
+ else if(!m.settled)m.settled=s.time;
+ const span=Math.sqrt(c.mastTop/c.gravity);
+ m.ready=age>1.6*span&&m.touched&&slow&&s.time-m.settled>.36||age>3.6*span;
+}
 function update(s,env,nowMs){
  if(!s||env?.autoRecovery===false)return{started:false,completed:false};let started=false;
- if(s.capsized&&!active(s)){start(s,env,nowMs);started=true;}
+ if(s.capsized&&!active(s)){
+  if(s.capsizeMotion&&!s.capsizeMotion.ready)return {started:false,completed:false};
+  start(s,env,nowMs);started=true;
+ }
  if(!active(s))return{started,completed:false};
- const r=s.recoveryState,now=Math.max(r.lastMs,monotonicNow(nowMs));r.lastMs=now;r.elapsed=(now-r.startMs)/1000;s.recovery=clamp(r.elapsed/CONFIG.fallbackEndSeconds,0,1);s.recovering=true;s.crewPose=1;
+ const r=s.recoveryState,plan=timing(s),now=Math.max(r.lastMs,monotonicNow(nowMs));r.lastMs=now;r.elapsed=(now-r.startMs)/1000;s.recovery=clamp(r.elapsed/plan.fallbackEndSeconds,0,1);s.recovering=true;s.crewPose=1;boardCrew(s,r.elapsed);
  const released=smooth(r.elapsed/CONFIG.unloadSeconds);s.sheet=Math.min(s.sheet,mix(r.initial.sheet,Math.min(r.initial.sheet,CONFIG.sheet),released));s.recoveryAeroScale=mix(1,CONFIG.sailLoadFraction,smooth(r.elapsed/.15));
- if(r.elapsed>=CONFIG.deadlineSeconds)return{started,...finish(s,env,now,r.elapsed>5?'deadline-after-inactive-gap':'deadline')};
- if(r.elapsed>=CONFIG.fallbackStartSeconds){beginFallback(s,env);projectFallback(s,env);if(r.elapsed>=CONFIG.fallbackEndSeconds)return{started,...finish(s,env,now,'controlled-stabilization')};}
+ if(r.elapsed>=plan.deadlineSeconds)return{started,...finish(s,env,now,r.elapsed>plan.deadlineSeconds+.55?'deadline-after-inactive-gap':'deadline')};
+ if(r.elapsed>=plan.fallbackStartSeconds){beginFallback(s,env);projectFallback(s,env);if(r.elapsed>=plan.fallbackEndSeconds)return{started,...finish(s,env,now,'controlled-stabilization')};}
  else{
   r.phase=r.elapsed<CONFIG.unloadSeconds?'unload':'righting';
-  if(r.elapsed>=CONFIG.minimumFinishSeconds){if(isStable(s,env)){if(r.stableSince==null)r.stableSince=now;if(now-r.stableSince>=CONFIG.stableHoldSeconds*1000)return{started,...finish(s,env,now,'force-settled')};}else r.stableSince=null;}
+  if(r.elapsed>=plan.minimumFinishSeconds){if(isStable(s,env)){if(r.stableSince==null)r.stableSince=now;if(now-r.stableSince>=CONFIG.stableHoldSeconds*1000)return{started,...finish(s,env,now,'force-settled')};}else r.stableSince=null;}
  }
  return{started,completed:false,record:r};
 }
 function postStep(s,env){if(active(s)&&s.recoveryState.fallback)projectFallback(s,env);}
-root.SailingRecovery={CONFIG,active,start,update,forces,boomTorque,postStep,isStable,spawnClearance,safeLocation,solvedState,finish};
+root.SailingRecovery={CONFIG,timing,observe,active,start,update,forces,boomTorque,postStep,isStable,spawnClearance,safeLocation,solvedState,finish};
 
 });

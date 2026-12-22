@@ -27,13 +27,13 @@ function neutral(control = {}) {
 
 function roomWeather(patch, current = Settings.defaults) {
   const env = Settings.normalize(patch ?? {}, current);
-  return { ...env, windSeed: current.windSeed };
+  return { ...env, windReferenceHeight: Settings.WIND_REFERENCE_HEIGHT, windSeed: current.windSeed };
 }
 
 class RoomSimulation {
   constructor(env) {
-    this.env = env;
-    this.world = makeWorld(env);
+    this.env = { ...env, windReferenceHeight: Settings.WIND_REFERENCE_HEIGHT };
+    this.world = makeWorld(this.env);
     this.boats = new Map();
     this.races = new Map();
     this.acks = {};
@@ -180,7 +180,7 @@ class RoomSimulation {
         controlSensitivity:control.controlSensitivity,motionDamping:control.motionDamping},fixedDt,world,now);
       if (player.lastSeq>=0) this.acks[id] = player.lastSeq;
       const race = this.races.get(id);
-      if (race && (state.ground?.contact || state.recovering || state.capsized)) race.invalidate('Kontakt med bunden eller automatisk opretning');
+      if (race && (state.ground?.contact || state.recovering || state.capsized)) race.invalidate(state.ground?.dockId?'Kontakt med mole eller bro':'Kontakt med bunden eller automatisk opretning');
     }
     const contacts = Sim.resolveContacts([...this.boats].map(([id,state])=>({id,state})));
     for (const [id,race] of this.races) {
@@ -201,8 +201,19 @@ class RoomSimulation {
     }]));
     return { env:this.env, time:this.world.time, mode:this.model?'course':'free', model:this.model, serial:this.serial,
       races, acks:this.acks, results:[...this.finished.values()].sort((a,b)=>a.time-b.time),
-      boats:Object.fromEntries([...this.boats].map(([id,s])=>[id,packBoat(s)])) };
+      boats:Object.fromEntries([...this.boats].map(([id,s])=>[id,compact(packBoat(s))])) };
   }
+}
+
+// A micrometre is far below what prediction or drawing can show. Shorter
+// numbers halve the traffic, and the parsing work in every sailor's browser.
+function compact(value) {
+  if (typeof value==='number') return Number.isInteger(value)||!Number.isFinite(value)?value:Math.round(value*1e6)/1e6;
+  if (Array.isArray(value)) return value.map(compact);
+  if (!value||typeof value!=='object') return value;
+  const result={};
+  for (const key in value) if (value[key]!==undefined) result[key]=compact(value[key]);
+  return result;
 }
 
 // Transmit state used by rendering and local prediction. The server keeps the

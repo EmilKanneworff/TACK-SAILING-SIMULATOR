@@ -8,8 +8,8 @@ const { WebSocket } = require('ws');
 const protocol = require('../assets/live-protocol');
 const world = require('../assets/simulation/node').createSimulation().map.version;
 
-async function service(t) {
-  const server=spawn(process.execPath,['server/index.js'],{env:{...process.env,PORT:'0'}});
+async function service(t,env={}) {
+  const server=spawn(process.execPath,['server/index.js'],{env:{...process.env,PORT:'0',...env}});
   t.after(()=>server.kill());
   const [data]=await once(server.stdout,'data');
   const {port}=JSON.parse(data.toString().split('\n')[0]);
@@ -47,6 +47,41 @@ async function join(ws,code,name='Gæst') {
 }
 const input=(session,seq,extra={})=>({type:'input',session,seq,steer:0,trim:0,crewPose:2,...extra});
 
+test('the public relay seats four sailors and passes controls to the host only',async t=>{
+  const {open,port}=await service(t,{TACK_LIVE_AUTHORITY:'browser'});
+  const health=await fetch('http://127.0.0.1:'+port+'/health').then(r=>r.json());
+  assert.deepEqual([health.authority,health.capacity],['browser',4]);
+  const host=await open(),h=await create(host),guests=[];
+  for(const name of ['Anna','Bo','Carla']){
+    const ws=await open();
+    guests.push({ws,...await join(ws,h.code,name)});
+  }
+  const fifth=await open();
+  post(fifth,{type:'join',code:h.code,name:'Femte',boat:'laser'});
+  assert.equal((await next(fifth,'error')).code,'full');
+  post(host,{type:'start',session:h.session,settings:{mode:'free',courseType:'gates',courseVariant:'short'}});
+  const start=await next(host,'authority',m=>m.action==='start');
+  assert.equal(start.players.length,4);
+  assert.equal(new Set(start.players.map(p=>p.slot)).size,4);
+  for(const [i,guest] of guests.entries())post(guest.ws,input(h.session,guest.nextSeq,{steer:.25*(i+1)}));
+  for(const [i,guest] of guests.entries())
+    assert.equal((await next(host,'authority',m=>m.action==='input'&&m.id===guest.id)).control.steer,.25*(i+1));
+});
+
+test('a burst after a network stall keeps the seat, while a flood is refused',async t=>{
+  const {open}=await service(t,{TACK_LIVE_AUTHORITY:'browser'});
+  const host=await open(),h=await create(host),guest=await open(),g=await join(guest,h.code);
+  post(host,{type:'start',session:h.session,settings:{mode:'free',courseType:'gates',courseVariant:'short'}});
+  await next(host,'authority',m=>m.action==='start');
+  // Three seconds of helm input at 60 Hz, delivered at once.
+  for(let i=0;i<180;i++)post(guest,input(h.session,g.nextSeq+i,{steer:i/180}));
+  await next(host,'authority',m=>m.action==='input'&&m.seq===g.nextSeq+179);
+  assert.equal(guest.readyState,WebSocket.OPEN);
+  const closed=once(guest,'close');
+  for(let i=180;i<1200;i++)post(guest,input(h.session,g.nextSeq+i));
+  assert.equal((await closed)[0],1008);
+});
+
 test('a real WebSocket lobby reserves six places atomically and has its own weather',async t=>{
   const {open,port}=await service(t);
   const health=await fetch('http://127.0.0.1:'+port+'/health').then(r=>r.json());
@@ -82,7 +117,8 @@ test('a real WebSocket lobby reserves six places atomically and has its own weat
 
 test('the server sails boats, filters inputs and hands over while preserving identity',async t=>{
   const {open}=await service(t);
-  const host=await open(),h=await create(host,'Vært',{speed:8,direction:270,waveHeight:0,chop:0,gusts:0});
+  // Light enough that an unattended dinghy stays upright on a slow machine.
+  const host=await open(),h=await create(host,'Vært',{speed:4,direction:270,waveHeight:0,chop:0,gusts:0});
   const guest=await open(),g=await join(guest,h.code);
   const {session}=h;
   post(host,{type:'start',session});

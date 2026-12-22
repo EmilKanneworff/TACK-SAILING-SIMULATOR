@@ -60,7 +60,10 @@ test('a hard crew command survives the safety posture during righting', async ({
     SAILING_GAME.state.heel = 2;
     SAILING_GAME.state.heelRate = 0;
   });
-  await page.clock.runFor(750);
+  await page.clock.runFor(450);
+  expect(await page.evaluate(()=>!!SAILING_GAME.state.capsizeMotion&&!SAILING_GAME.state.recovering)).toBe(true);
+  for(let i=0;i<32&&!await page.evaluate(()=>SAILING_GAME.state.recovering);i++)await page.clock.runFor(100);
+  await page.clock.runFor(100);
   const during = await page.evaluate(() => ({
     recovering: SAILING_GAME.state.recovering,
     actual: SAILING_GAME.state.crewPose,
@@ -70,7 +73,7 @@ test('a hard crew command survives the safety posture during righting', async ({
   await expect(page.locator('#pose2')).toHaveAttribute('aria-pressed', 'true');
   await expect(page.locator('#crewStarboard')).toHaveAttribute('aria-pressed', 'true');
   await expect(page.locator('#foreAftSetting')).toHaveValue('50');
-  await page.clock.runFor(4350);
+  await page.clock.runFor(11200);
   const after = await page.evaluate(() => ({
     command: SAILING_GAME.state.crewTarget.pose,
     pose: SAILING_GAME.state.crewPose,
@@ -110,7 +113,8 @@ test('Turbåd 43 moves the rendered and physical crew onto the side deck from th
   expect(inside.pose).toBeLessThan(1.01);
   expect(inside.visibleZ).toBeLessThan(.2);
   expect(onDeck.pose).toBeGreaterThan(2.98);
-  expect(onDeck.physicalZ - inside.physicalZ).toBeGreaterThan(1.55);
+  // Mean of three sailors on the side deck and one at the wheel.
+  expect(onDeck.physicalZ - inside.physicalZ).toBeGreaterThan(1.3);
   expect(onDeck.visibleZ).toBeCloseTo(onDeck.physicalZ, 1);
   expect(onDeck).toMatchObject({ side: 1, people: 4 });
 });
@@ -184,7 +188,7 @@ test('a fully hiking Laser sailor reboards to windward, sets off and steers afte
   await page.evaluate(() => {
     Object.assign(SAILING_GAME.state,{capsized:true,heel:1.8,heelRate:0});
   });
-  await page.clock.runFor(5100);
+  await page.clock.runFor(11400);
   const result = await page.evaluate(() => {
     const {state,scene} = SAILING_GAME;
     return {recovering:state.recovering,recovered:!!state.lastRecovery,side:state.crewSide,
@@ -221,4 +225,31 @@ test('a fully hiking Laser sailor reboards to windward, sets off and steers afte
   const underway=await read();
   expect(underway).toMatchObject({pose:3,side:1,recoveries:1,capsized:false});
   expect(underway.way).toBeGreaterThan(sailing.way);
+});
+
+test('the first sail impact produces spray at the waterline without modifying the physical state',async({page})=>{
+  await page.goto(game);
+  await page.click('#startButton');
+  const result=await page.evaluate(()=>{
+    const {scene,env,course}=SAILING_GAME,P=SailPhysics;
+    const field={...env,boatId:'laser',speed:5,direction:0,gusts:.1,waveHeight:.22,chop:.4,
+      shelter:false,difficulty:'hard',windReferenceHeight:2};
+    const s=TackSimulation.createBoat('laser',{x:0,y:-8000,theta:0,heel:1.12,heelRate:1.4,vx:1.6,
+      vy:0,crewSide:1,crewPose:2,sheet:.68},field);
+    let at;
+    for(let i=0;i<140;i++){
+      P.step(s,{},field,1/60);
+      at=s.hydro.immersedMain?.entry;
+      if(at)break;
+    }
+    if(!at)return null;
+    const before=JSON.stringify(s);
+    scene.update(s,field,course,1/60,{quality:'low',cameraMode:0,windArrows:false});
+    const drops=scene.spray.filter(d=>Math.hypot(at.x-d.x,at.y-d.y)<.2&&d.h>=at.height);
+    return {drops:drops.length,stable:JSON.stringify(s)===before,wet:s.hydro.immersedMain.area};
+  });
+  expect(result).not.toBeNull();
+  expect(result.drops).toBeGreaterThan(0);
+  expect(result.stable).toBe(true);
+  expect(result.wet).toBeGreaterThan(0);
 });

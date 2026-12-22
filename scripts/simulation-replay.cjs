@@ -74,7 +74,10 @@ function verifyReference() {
     ...require('../tests/fixtures/simulation-easy-crew-hysteresis.json'),
     ...require('../tests/fixtures/simulation-bottom-pressure.json'),
     ...require('../tests/fixtures/simulation-laser-footwork.json'),
-    ...require('../tests/fixtures/simulation-laser-transom.json')
+    ...require('../tests/fixtures/simulation-laser-transom.json'),
+    ...require('../tests/fixtures/simulation-crew-lever.json'),
+    ...require('../tests/fixtures/simulation-wind-sea.json'),
+    ...require('../tests/fixtures/simulation-boat-review.json')
   ].map(run => [run.name, run]));
   const expected = reference.map(run => corrections.get(run.name) ?? run);
   verify(actual, expected);

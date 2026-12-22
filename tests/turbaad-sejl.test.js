@@ -22,7 +22,7 @@ test('four crew move the actual mass and all three sails produce different downw
   return {type,last:samples.at(-1),finite:samples.every(p=>Number.isFinite(p.speed)&&Number.isFinite(p.heel))};
  });
  return {boatMass:c.mass,crewMass:c.crewMass,poses,runs};});
- expect(r.boatMass).toBe(9600);expect(r.crewMass).toBe(300);for(const p of r.poses){expect(p.mass).toBeCloseTo(300,6);expect(p.members).toHaveLength(4);for(const m of p.members)expect(m.mass).toBeCloseTo(75,6)}expect(r.poses[2].cg.z).toBeGreaterThan(r.poses[0].cg.z);for(const v of r.runs)expect(v.finite).toBe(true);for(const run of [r.runs[1],r.runs[3],r.runs[5]]){expect(run.last.hoist).toBeGreaterThan(.99);expect(run.last.drive).toBeGreaterThan(100);expect(Math.abs(run.last.jib)).toBeLessThan(.01)}expect(r.runs[1].last.speed).toBeGreaterThan(r.runs[0].last.speed);expect(r.runs[3].last.speed).toBeGreaterThan(r.runs[2].last.speed);expect(r.runs[1].last.area).toBe(115);expect(r.runs[3].last.area).toBe(90);expect(r.runs[5].last.area).toBe(105);expect(r.runs[5].last.speed).toBeGreaterThan(r.runs[4].last.speed);
+ expect(r.boatMass).toBe(9600);expect(r.crewMass).toBe(300);for(const p of r.poses){expect(p.mass).toBeCloseTo(300,6);expect(p.members).toHaveLength(4);for(const m of p.members)expect(m.mass).toBeCloseTo(75,6)}expect(r.poses[2].cg.z).toBeGreaterThan(r.poses[0].cg.z);for(const v of r.runs)expect(v.finite).toBe(true);for(const run of [r.runs[1],r.runs[3],r.runs[5]]){expect(run.last.hoist).toBeGreaterThan(.99);expect(run.last.drive).toBeGreaterThan(100);expect(Math.abs(run.last.jib)).toBeLessThan(.01)}expect(r.runs[1].last.speed).toBeGreaterThan(r.runs[0].last.speed);expect(r.runs[3].last.speed).toBeGreaterThan(r.runs[2].last.speed);expect(r.runs[1].last.area).toBe(145);expect(r.runs[3].last.area).toBe(90);expect(r.runs[5].last.area).toBe(130);expect(r.runs[5].last.speed).toBeGreaterThan(r.runs[4].last.speed);
 });
 test('switching sails lowers the old sail before showing the new one',async({page})=>{
  await page.clock.install();
@@ -133,7 +133,8 @@ for(const {type,button,waiting,bearing} of [
   await page.click('#settingsButton');
   await page.locator('#windDirection').fill(bearing);
   await page.keyboard.press('Escape');
-  await page.clock.runFor(7800);
+  // Four seconds of hoisting, then a moment before the cloth snaps full.
+  await page.clock.runFor(9800);
   const filled=await sail();
   expect(filled.sp).toMatchObject({type,phase:'up',hoist:1,waitingFor:null});
   expect(filled.sp.fill).toBeGreaterThan(.45);
@@ -187,8 +188,8 @@ test('hard-mode luff advice names the deployed sail and its actual lowering butt
  }
 });
 test('Gennaker and four crew are synchronised between two live browser clients',async({browser})=>{
- test.setTimeout(60000);const services=[spawn(process.execPath,['server/index.js'],{env:{...process.env,PORT:'33122'},stdio:['ignore','pipe','inherit']}),spawn(process.execPath,['server/static.js'],{env:{...process.env,FRONTEND_PORT:'34122'},stdio:['ignore','pipe','inherit']})];await Promise.all(services.map(p=>new Promise((resolve,reject)=>{p.stdout.once('data',resolve);p.once('error',reject)})));const cs=[],errors=[];
- try{for(let i=0;i<2;i++){const c=await browser.newContext();cs.push(c);const p=await c.newPage();p.on('pageerror',e=>errors.push(e.message));await p.addInitScript(()=>window.FRI_VIND_REALTIME_URL='ws://127.0.0.1:33122');await p.goto(process.env.TACK_URL||'http://127.0.0.1:34122');await p.waitForFunction(()=>window.SAILING_GAME);if(i)await (await introOption(p, '#introBoat')).selectOption('yacht');await (await introOption(p, '#introLobby')).click();await p.fill('#lobbyName',i?'Gæst':'Vært');if(i){await p.fill('#lobbyCodeInput',await cs[0].pages()[0].locator('#lobbyCode').innerText());await p.click('#lobbyJoin')}else await p.click('#lobbyCreate');await expect(p.locator('#lobbyRoom')).toBeVisible();}const h=cs[0].pages()[0],g=cs[1].pages()[0];await h.click('#lobbySail');await g.waitForFunction(()=>FriVindLobby.fleet.synced);const id=await g.evaluate(()=>FriVindLobby.fleet.id);
+ test.setTimeout(120000);const services=[spawn(process.execPath,['server/index.js'],{env:{...process.env,PORT:'33122'},stdio:['ignore','pipe','inherit']}),spawn(process.execPath,['server/static.js'],{env:{...process.env,FRONTEND_PORT:'34122'},stdio:['ignore','pipe','inherit']})];await Promise.all(services.map(p=>new Promise((resolve,reject)=>{p.stdout.once('data',resolve);p.once('error',reject)})));const cs=[],errors=[];
+ try{for(let i=0;i<2;i++){const c=await browser.newContext();cs.push(c);const p=await c.newPage();p.on('pageerror',e=>errors.push(e.message));await p.addInitScript(()=>{window.FRI_VIND_REALTIME_URL='ws://127.0.0.1:33122';const Native=WebSocket;window.testSockets=[];window.WebSocket=class extends Native{constructor(...args){super(...args);testSockets.push(this);}};});await p.goto(process.env.TACK_URL||'http://127.0.0.1:34122');await p.waitForFunction(()=>window.SAILING_GAME);if(i)await (await introOption(p, '#introBoat')).selectOption('yacht');await (await introOption(p, '#introLobby')).click();await p.fill('#lobbyName',i?'Gæst':'Vært');if(i){await p.fill('#lobbyCodeInput',await cs[0].pages()[0].locator('#lobbyCode').innerText());await p.click('#lobbyJoin')}else await p.click('#lobbyCreate');await expect(p.locator('#lobbyRoom')).toBeVisible();}const h=cs[0].pages()[0],g=cs[1].pages()[0];await h.click('#lobbySail');await g.waitForFunction(()=>FriVindLobby.fleet.synced);const id=await g.evaluate(()=>FriVindLobby.fleet.id);
  await operateExtraSail(g,'#gennakerButton');
  await g.keyboard.press('3');
  await expect.poll(()=>h.evaluate(id=>{
@@ -226,6 +227,19 @@ test('Gennaker and four crew are synchronised between two live browser clients',
   const reduced=18.0-(18.0-2.0)*.44;
   return Math.abs(head-reduced)<.16&&Math.abs(s.sail.main.area-26.88)<.01&&Math.abs(s.sail.jib.area-18.56)<.01;
  },id,{timeout:20000});
+ // A lost connection must not undo the sail plan the sailor has chosen.
+ await g.evaluate(()=>testSockets.at(-1).close());
+ await g.waitForFunction(()=>testSockets.length===2&&FriVindLobby.fleet.synced,null,{timeout:12000});
+ const rejoinedAt=await h.evaluate(id=>FriVindLobby.fleet.boats.get(id).time,id);
+ await h.waitForFunction(([id,time])=>FriVindLobby.fleet.boats.get(id).time>time+1.5,[id,rejoinedAt]);
+ for(const page of [g,h]){
+  const rig=await page.evaluate(id=>{
+   const s=FriVindLobby.fleet.id===id?SAILING_GAME.state:FriVindLobby.fleet.boats.get(id),r=s.cruiserRig;
+   return {reef:r.reef,headsail:r.headsail,sheetError:Math.abs(r.jibSheet-SailPhysics.sheetFromTrim(.22,s))};
+  },id);
+  expect(rig.reef).toBe(2);expect(rig.headsail).toBe(1);expect(rig.sheetError).toBeLessThan(.002);
+ }
+ await expect(g.locator('#sailPlanName')).toHaveText('Fok');
  expect(errors).toEqual([]);
  }finally{await Promise.all(cs.map(c=>c.close()));services.forEach(p=>p.kill())}
 });

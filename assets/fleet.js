@@ -14,14 +14,14 @@ function visualPose(view,now){
  if(from===to||t===1)return to;
  const draw=blendFields(from,to,t,[
   'x','y','vx','vy','omega','heave','heaveVelocity','heel','heelRate','pitch','pitchRate',
-  'rudder','boom','boomRate','crewPoseBlend','crewSideBlend','crewPoseVelocity','crewSideVelocity','crewForeAft','crewDuck','crewSwim'
+  'rudder','boom','boomRate','crewPoseBlend','crewSideBlend','crewPoseVelocity','crewSideVelocity','crewForeAft','crewDuck','crewSwim','crewRight','crewFloat'
  ]);
  if(Number.isFinite(from.theta)&&Number.isFinite(to.theta))draw.theta=from.theta+P.wrap(to.theta-from.theta)*t;
  draw.rig=blendFields(from.rig,to.rig,t,['sideBlend','camber','mainDraft','headDraft','jibDraft','twist','fill','reef','flutter','jibFlutter','jibFill','flutterPhase','gybeImpact']);
  draw.cruiserRig=blendFields(from.cruiserRig,to.cruiserRig,t,['reef','headsail','jibSheet','extraSheet']);
  draw.wing=blendFields(from.wing,to.wing,t,['angle','flap','twist','jibAngle','load']);
  draw.spinnaker=from.spinnaker?.type===to.spinnaker?.type
-  ?blendFields(from.spinnaker,to.spinnaker,t,['hoist','fill','luff','sideBlend','flutter']):to.spinnaker;
+  ?blendFields(from.spinnaker,to.spinnaker,t,['hoist','fill','luff','sideBlend','flutter','swing','sheet','curl','snatch']):to.spinnaker;
  if(to.foils)draw.foils=Object.fromEntries(Object.entries(to.foils).map(([key,foil])=>[key,
   blendFields(from.foils?.[key],foil,t,['arm','armRate','flap','flapInner','flapOuter','deployment'])]));
  if(to.sail){
@@ -37,10 +37,18 @@ function visualPose(view,now){
  draw.crewJoints=undefined;
  return draw;
 }
+// The parts of a boat a sailor would see or feel if the prediction was wrong.
+const poseOf=s=>({time:s.time,x:s.x,y:s.y,theta:s.theta,vx:s.vx,vy:s.vy,omega:s.omega,heel:s.heel,pitch:s.pitch||0,
+ heave:s.heave||0,rudder:s.rudder,sheet:s.sheet,boom:s.boom,
+ flags:[s.boatId,!!s.capsized,!!s.recovering,!!s.ground?.contact,s.spinnaker?.type,!!s.spinnaker?.requested,s.lastRecovery?.id].join()});
+const turn=a=>Math.abs(Math.atan2(Math.sin(a),Math.cos(a)));
+const samePose=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y)<.05&&turn(a.theta-b.theta)<.01&&Math.hypot(a.vx-b.vx,a.vy-b.vy)<.08&&
+ Math.abs(a.omega-b.omega)<.03&&Math.abs(a.heel-b.heel)<.02&&Math.abs(a.pitch-b.pitch)<.02&&Math.abs(a.heave-b.heave)<.05&&
+ Math.abs(a.rudder-b.rudder)<.03&&Math.abs(a.sheet-b.sheet)<.02&&turn(a.boom-b.boom)<.05;
 class Fleet {
  constructor(bridge,send){
   this.bridge=bridge;this.send=send;this.players=[];this.boats=new Map();this.actors=new Map();
-  this.silhouettes=new Map();this.views=new Map();this.inputSeq=0;this.lastSnapshot=-1;this.pending=[];
+  this.silhouettes=new Map();this.views=new Map();this.inputSeq=0;this.lastSnapshot=-1;this.pending=[];this.history=[];this.replayedAt=-Infinity;this.replayMs=0;
  }
  joined(room,players){
   if(this.session!==room.session)this.clear();
@@ -111,20 +119,46 @@ class Fleet {
    this.send({type:'settings',env:this.bridge.sharedWeather()});
   },100);
  }
+ remember(state){
+  this.history.push(poseOf(state));
+  if(this.history.length>120)this.history.splice(0,60);
+ }
+ // Replaying every unacknowledged step is the dearest work a client does.
+ // Leave the prediction alone while the authority agrees with it, and cap
+ // the share of a slow processor that small corrections may take.
+ keepPrediction(my,now){
+  const local=this.bridge.state(),server=poseOf(my),step=this.pending[0]?.dt||1/60;
+  if(my.recovering||local.recovering||!this.history.length)return false;
+  if(Math.abs(local.time-(my.time+this.pending.length*step))>step*4.5)return false;
+  let own=null;
+  for(let i=this.history.length-1;i>=0&&!own;i--)if(Math.abs(this.history[i].time-my.time)<=step*.51)own=this.history[i];
+  if(!own||own.flags!==server.flags)return false;
+  const age=now-this.replayedAt;
+  if(samePose(own,server))return age<500;
+  return Math.hypot(own.x-server.x,own.y-server.y)<1&&age<Math.min(400,this.replayMs*5);
+ }
  receive(packet){
   if(!this.inWorld)return;
   this.serverTime=packet.time;
   if(!this.host)this.bridge.weather(packet.env);
   this.bridge.results(packet.results||[]);
+  this.races=packet.races||null;
   const ownRace=packet.races?.[this.id],my=packet.boats[this.id];
   if(packet.mode==='free')this.bridge.free();
   else if(ownRace&&packet.model)this.bridge.race({...ownRace,model:packet.model});
   if(my){
    const ack=packet.acks?.[this.id]??-1;
    const newStart=this.serial!==packet.serial||!this.synced||this.boatId!==my.boatId;
+   // After a lost connection the same boat sails on with the same sail plan.
+   const rejoined=newStart&&this.serial===packet.serial&&this.boatId===my.boatId;
    this.serial=packet.serial;this.boatId=my.boatId;
    this.pending=newStart?[]:this.pending.filter(p=>p.seq>ack);
-   this.bridge.correct(my,this.pending,newStart);
+   const started=performance.now();
+   if(newStart||!this.keepPrediction(my,started)){
+    this.history=[];
+    this.bridge.correct(my,this.pending,newStart,rejoined);
+    this.replayedAt=performance.now();this.replayMs=this.replayedAt-started;
+   }
    this.synced=true;
    this.bridge.wait(false);
   }
@@ -228,7 +262,7 @@ class Fleet {
   for(const actor of this.actors.values())actor.disposeBoat();
   this.actors.clear();
   for(const id of this.silhouettes.keys())this.dropSilhouette(id);
-  this.boats.clear();this.views.clear();this.pending=[];this.lastControl=null;
+  this.boats.clear();this.views.clear();this.pending=[];this.history=[];this.replayedAt=-Infinity;this.lastControl=null;
   this.inWorld=false;this.synced=false;this.lastInput=-Infinity;this.serial=null;this.serverTime=0;
  }
  clear(){

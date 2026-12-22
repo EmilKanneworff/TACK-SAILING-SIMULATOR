@@ -69,6 +69,65 @@ function shorePoint(i,a,offset=0){
 const LANDMARKS=DATA.landmarks;
 const areaBounds={...DATA.bounds},mapMargin=50*DATA.horizontalScale;
 for(const i of ISLANDS.filter(q=>q.id!=='fyn')){areaBounds.minX=Math.min(areaBounds.minX,i.minX-mapMargin);areaBounds.maxX=Math.max(areaBounds.maxX,i.maxX+mapMargin);areaBounds.minY=Math.min(areaBounds.minY,i.minY-mapMargin);areaBounds.maxY=Math.max(areaBounds.maxY,i.maxY+mapMargin);}
+// Index only fixed structures. A moving buoy is a visual aid, not a wall.
+// Expand each bucket by the reach of the largest boat to avoid searching
+// neighbouring cells or testing hundreds of pier segments in open water.
+const dockGrid=new Map(),cell=x=>Math.floor(x/32),key=(i,j)=>i*65536+j;
+for(const harbour of g.SeaChart?.ports||[])for(const [id,stone,path] of harbour.docks){
+ for(let i=1;i<path.length;i++){
+  const [x,y]=path[i-1],[u,v]=path[i],dx=u-x,dy=v-y,len2=dx*dx+dy*dy;
+  if(len2<.01)continue;
+  const edge={id,x,y,dx,dy,len2,half:stone?.725:.425};
+  for(let col=cell(Math.min(x,u)-22);col<=cell(Math.max(x,u)+22);col++)
+   for(let row=cell(Math.min(y,v)-22);row<=cell(Math.max(y,v)+22);row++){
+    const k=key(col,row);
+    if(!dockGrid.has(k))dockGrid.set(k,[]);
+    dockGrid.get(k).push(edge);
+   }
+ }
+}
+function nearestDock(edges,x,y,radius){
+ let hit=null,best=0;
+ for(const e of edges){
+  const px=x-e.x,py=y-e.y,t=clamp((px*e.dx+py*e.dy)/e.len2,0,1);
+  const dx=px-e.dx*t,dy=py-e.dy*t,d2=dx*dx+dy*dy,reach=radius+e.half;
+  if(d2>=reach*reach)continue;
+  const distance=Math.sqrt(d2),penetration=reach-distance;
+  if(penetration<=best)continue;
+  best=penetration;
+  const len=distance||Math.sqrt(e.len2);
+  hit={nx:(distance?dx:-e.dy)/len,ny:(distance?dy:e.dx)/len,penetration,id:e.id};
+ }
+ return hit;
+}
+function dockClear(x,y,radius){
+ const edges=dockGrid.get(key(cell(x),cell(y)));
+ return !edges||!nearestDock(edges,x,y,radius);
+}
+function dockContact(s,c,out,edges){
+ const P=g.SailPhysics,axis=P.axes(s.theta),mass=c.mass*(s.massScale||1);
+ const offsets=c.hullOffsets||[0],share=mass/(5*offsets.length),radius=clamp(.19*c.beam,.26,.88);
+ for(const offset of offsets)for(const fraction of [-.42,-.22,0,.22,.42]){
+  const x=fraction*c.length,beam=g.SailingBoats.halfBeamAt(c,x);
+  let nearest=null;
+  for(const side of [-1,0,1]){
+   const p={x,y:c.deckY*.4,z:offset+side*Math.max(0,beam-radius)};
+   const wp=P.bodyPoint(s,p);
+   if(wp.z>c.hullDepth*.55+1)continue;
+   const hit=nearestDock(edges,wp.x,wp.y,radius);
+   if(hit&&(!nearest||hit.penetration>nearest.hit.penetration))nearest={hit,wp,p};
+  }
+  if(!nearest)continue;
+  const {hit:{nx,ny,penetration,id},wp,p}=nearest,q=P.bodyOffset(s,p),v=P.pointMotion(s,q,axis);
+  const approach=v.x*nx+v.y*ny;
+  const force=share*clamp(625*penetration-46*approach,0,125);
+  const fx=force*nx,fy=force*ny;
+  const moment=P.forceMoment(s,p,fx*axis.fx+fy*axis.fy,fx*axis.rx+fy*axis.ry);
+  out.fx+=fx;out.fy+=fy;out.yaw+=moment.yaw;out.roll+=moment.roll;out.pitch+=moment.pitch;
+  out.contact=true;out.dockId=id;
+  if(!out.point||force>out.peak){out.peak=force;out.part='pier';out.point={...wp,penetration};}
+ }
+}
 const contactCache=new Map();
 function contactPoints(c){
  if(contactCache.has(c.id))return contactCache.get(c.id);
@@ -87,6 +146,8 @@ function contactPoints(c){
 }
 function contact(s,c,env={}){
  const mid=sample(s.x,s.y),out={fx:0,fy:0,fz:0,yaw:0,roll:0,pitch:0,contact:false,depth:-mid.height,distance:mid.distance,peak:0,part:null,point:null};
+ const docks=dockGrid.get(key(cell(s.x),cell(s.y)));
+ if(docks&&g.SailPhysics)dockContact(s,c,out,docks);
  // Entire hull/appendages are far above the deep seabed in ordinary sailing.
  if(mid.distance>Math.max(95,c.length*3))return out;
  // Near the coast the midpoint can still be safely over deep water. Account
@@ -138,6 +199,6 @@ function contact(s,c,env={}){
  }
  return out;
 }
-g.SailingWorld={ISLANDS,LANDMARKS,ROADS:DATA.roads||[],bounds:areaBounds,version:DATA.version,radius,islandSample,shorePoint,sample,heightAt,seabedDepth,contact};
+g.SailingWorld={ISLANDS,LANDMARKS,dockClear,ROADS:DATA.roads||[],bounds:areaBounds,version:DATA.version,radius,islandSample,shorePoint,sample,heightAt,seabedDepth,contact};
 
 });

@@ -223,7 +223,7 @@ test('a wind shift across the stern moves the boom and loads the sheet on hard',
  await page.goto(process.env.TACK_URL||pathToFileURL(path.resolve('index.html')).href);
  const results=await page.evaluate(()=>{
   const P=SailPhysics,D=P.DEG;
-  function run(boatId,difficulty,trim=.15,crewPose=boatId==='laser'?1:2){
+  function run(boatId,difficulty,trim=.15,crewPose=boatId==='laser'?1:2,steps=198){
    const env={...P.DEFAULT_ENV,boatId,difficulty,direction:5,speed:10,waves:0,gusts:0,shelter:false,ironsHelp:false,autoBalance:false};
    const s=P.createState({boatId,theta:-Math.PI/2,x:0,y:-5000,vx:0,vy:-1.8,boom:P.boomLimit(trim,boatId),sheet:trim,crewPose,crewSide:-1},env);
    const step=()=>P.step(s,{steer:0,trim:0,crewPose},env,1/60);
@@ -231,7 +231,7 @@ test('a wind shift across the stern moves the boom and loads the sheet on hard',
    const before=s.boom,was=s.gybeCount;
    env.direction=344;env.speed=12;
    let shock=0,flutter=0,jibFlutter=0,peakRoll=0,reaction=0,peakYaw=0,across=0;
-   for(let i=0;i<198;i++){
+   for(let i=0;i<steps;i++){
     step();
     across=Math.min(across,s.boom);
     shock=Math.max(shock,s.rig.gybeImpact);
@@ -244,7 +244,7 @@ test('a wind shift across the stern moves the boom and loads the sheet on hard',
    return {before,across,shock,flutter,jibFlutter,peakRoll,peakYaw,reaction,gybes:s.gybeCount-was,capsized:s.capsized};
   }
   return {soft:['laser','dinghy','yacht','ac75'].map(boat=>({boat,easy:run(boat,'easy'),hard:run(boat,'hard')})),
-   sheeted:run('yacht','hard',.92),wing:run('ac72','hard'),laserOnEdge:run('laser','hard',.15,2)};
+   sheeted:run('yacht','hard',.92),wing:run('ac72','hard'),laserOnEdge:run('laser','hard',.15,2,300)};
  });
  for(const {boat,easy,hard} of results.soft){
   expect(easy.shock,boat).toBe(0);

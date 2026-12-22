@@ -8,7 +8,7 @@
 
   const baseStep=g.ArchipelagoData?.fieldBounds?25:10;
   const CONFIG=Object.freeze({
-    referenceHeight:2,maxSpeed:20,gridStep:baseStep*(g.ArchipelagoData?.horizontalScale??1),directionStep:5,maxDeficit:.78,
+    referenceHeight:g.SailingSettings?.WIND_REFERENCE_HEIGHT??2,roughnessLength:.0002,maxSpeed:20,gridStep:baseStep*(g.ArchipelagoData?.horizontalScale??1),directionStep:5,maxDeficit:.78,
     terrainMemory:155,landFetch:55,edgeFade:140,seed:2647
   });
   const B=Object.freeze(g.ArchipelagoData?.fieldBounds??{minX:-1300,maxX:1300,minY:-1500,maxY:600});
@@ -285,6 +285,15 @@
     }
     return gust;
   }
+  // Neutral marine log profile (TU Delft, Offshore Wind Climate). Keep
+  // instrument, gust and water shader speeds at the 2 m reference height.
+  const referenceLog=Math.log(CONFIG.referenceHeight/CONFIG.roughnessLength);
+  function heightFactor(z,reference){
+    // Without a measurement height, imposed uniform flow stays uniform.
+    if(!(reference>CONFIG.roughnessLength)||z===reference)return 1;
+    const denominator=reference===CONFIG.referenceHeight?referenceLog:Math.log(reference/CONFIG.roughnessLength);
+    return Math.log(Math.max(CONFIG.roughnessLength,z)/CONFIG.roughnessLength)/denominator;
+  }
   function at(x,y,time,env={},height=CONFIG.referenceHeight){
     env ||= {};
     const speed=env.speed??5,direction=wrap(env.direction??0),gusts=env.gusts??.20;
@@ -296,8 +305,9 @@
       gust=clamp(variation(along,across,phase)+1.05*turbulence*Math.sin(.097*along-.056*across+phase),-1,1);
       shift=gusts*(7*Math.sin(.017*along+.013*across+phase)+21*turbulence*Math.sin(.072*along+.039*across+phase));
     }
-    const strength=Math.max(0,speed*exposure*(1+gusts*gust)),bearing=wrap(direction+shift),a=bearing*DEG;
-    return {vx:-strength*Math.sin(a),vy:-strength*Math.cos(a),speed:strength,direction:bearing,gust,exposure,meanSpeed:speed*exposure,turbulence};
+    const meanSpeed=speed*exposure*heightFactor(height,env.windReferenceHeight);
+    const strength=Math.max(0,meanSpeed*(1+gusts*gust)),bearing=wrap(direction+shift),a=bearing*DEG;
+    return {vx:-strength*Math.sin(a),vy:-strength*Math.cos(a),speed:strength,direction:bearing,gust,exposure,meanSpeed,turbulence};
   }
 
   // Evaluate exactly the same lookup, coordinates and travelling phases on the water.

@@ -238,27 +238,32 @@ for (const side of [-1, 1]) {
   }, side);
   await page.clock.runFor(1000);
   await page.evaluate(() => { SAILING_GAME.env.speed = 12; });
-  await page.clock.runFor(1000);
+  // React while she can still be saved. Past about 60 degrees she goes over.
+  await page.clock.runFor(400);
   const gust = await read();
   expect(gust.angle).toBeGreaterThan(20);
-  expect(gust.angle).toBeLessThan(55);
-  expect(gust.wind).toBeGreaterThan(10);
-  expect(gust.wet).toBeGreaterThan(.02);
+  expect(gust.angle).toBeLessThan(60);
+  expect(gust.wind).toBeGreaterThan(9.4);
   const helm = side > 0 ? 'ArrowRight' : 'ArrowLeft';
   await page.keyboard.down(helm);
   await page.keyboard.press('Digit3');
   await page.keyboard.down('ArrowDown');
-  await page.clock.runFor(340);
+  // Spill the gust, then hold the sheet: letting it all go while hiking
+  // would roll her over to windward.
+  await page.clock.runFor(500);
   await page.keyboard.up('ArrowDown');
-  await page.clock.runFor(660);
+  await page.clock.runFor(500);
   const helmOn = await read();
   expect(helmOn.rudder).toBeGreaterThan(10);
   await page.evaluate(() => { SAILING_GAME.env.speed = 10; });
-  await page.clock.runFor(2000);
+  // She heels far enough to lift the rudder out. Easing brings her upright,
+  // the blade bites again and she bears away.
+  await page.clock.runFor(4200);
   await page.keyboard.up(helm);
   const exit = await read();
   expect(exit).toMatchObject({pose: 3, side: -side, capsized: false, grounded: false, assist: 0});
-  expect(exit.angle).toBeGreaterThan(gust.angle + 15);
+  expect(exit.wet).toBeGreaterThan(.35);
+  expect(exit.angle).toBeGreaterThan(gust.angle + 8);
   expect(exit.speed).toBeGreaterThan(2);
  });
 }

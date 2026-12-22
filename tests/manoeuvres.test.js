@@ -29,7 +29,7 @@ test('all five boats can tack and gybe on easy with player-controlled helm and s
      const input=headingGain*P.wrap(state.theta-wanted)+(foil?.90:.97)*state.omega;
      const steer=P.clamp(input,foil?-1:-.70,foil?1:.70);
      const trueAngle=Math.abs(state.wind.twa??Math.PI)/D;
-     const wantedSheet=turning&&tack&&foil&&trueAngle<(mono?70:37)?(mono?.16:.45):trim;
+     const wantedSheet=turning&&tack&&foil&&trueAngle<37?.45:trim;
      P.step(state,{steer,trim:P.clamp((wantedSheet-state.sheet)*5,-1,1),trimFast:true,steerDigital:false},env,1/60);
      maxHeel=Math.max(maxHeel,Math.abs(state.heel)/D);
     }
@@ -144,7 +144,7 @@ test('Laser on hard can gybe in chop and recover from a loaded reach on either t
    const env={...SAILING_GAME.env,boatId:'laser',difficulty:'hard',shelter:false,speed:gybe?8.5:12,
      waveHeight:gybe?.30:.50,chop:gybe?.23:.35,gusts:gybe?0:.34};
    const s=P.createState({x:0,y:-5000,theta,sheet:gybe?.38:.61,vx:3.6*Math.cos(theta),vy:3.6*Math.sin(theta),crewSide:-side,crewSideBlend:-side},env);
-   let peakHeel=0,crossed=false;
+   let peakHeel=0,crossed=false,run=0;
    for(let i=0;i<600&&!s.capsized;i++){
     const t=i/60,target=gybe&&t>=2?(90+side*145)*D:theta;
     const steer=P.clamp(-2.1*P.wrap(target-s.theta)+1.12*s.omega,-.80,.80);
@@ -154,15 +154,16 @@ test('Laser on hard can gybe in chop and recover from a loaded reach on either t
     const trim=!gybe&&t>.52&&t<.87?-1:0;
     P.step(s,{steer,steerDigital:false,crewPose,crew,trim,trimFast:true},env,1/60);
     peakHeel=Math.max(peakHeel,Math.abs(s.heel)/D);
+    if(t>=6)run+=s.speed/240;
    }
-   return {side,manoeuvre,peakHeel,capsized:s.capsized,gybes:s.gybeCount,crewSide:s.crewSide,courseChange:P.wrap(theta-s.theta)/D,sheet:s.sheet,speed:s.speed};
+   return {side,manoeuvre,peakHeel,capsized:s.capsized,gybes:s.gybeCount,crewSide:s.crewSide,courseChange:P.wrap(theta-s.theta)/D,sheet:s.sheet,speed:run};
   }));
  });
  for(const run of runs){
   const context=JSON.stringify(run);
   expect(run.capsized,context).toBe(false);
   expect(run.peakHeel,context).toBeLessThan(32);
-  expect(run.speed,context).toBeGreaterThan(2.5);
+  expect(run.speed,context).toBeGreaterThan(1.8);
   if(run.manoeuvre==='gybe'){
    expect(run.gybes,context).toBe(1);
    expect(run.crewSide,context).toBe(run.side);
@@ -201,7 +202,7 @@ test('the Laser regains rudder force after a heeled turn unloads the blade on bo
     }
     if(returning){
      P.step(neutral,{steer:0,crewPose:2,crew:-side},env,1/60);
-     rudderImpulse+=s.forces.yawRudder/60;
+     rudderImpulse+=(s.forces.yawRudder-neutral.forces.yawRudder)/60;
      countersteerDegrees=P.wrap(s.theta-neutral.theta)/D;
     }
     maxSlide=Math.max(maxSlide,Math.abs(s.vx*a.rx+s.vy*a.ry));

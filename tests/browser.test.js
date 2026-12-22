@@ -295,11 +295,15 @@ test('the on-screen rudder turns the Laser and releases even outside the button'
   await page.mouse.move(box.x+box.width/2,box.y+box.height/2);
   await page.mouse.down();
   await page.mouse.move(20,80);
-  await page.clock.runFor(680);
+  // The blade starts the turn. Once the stern swings, the water it meets
+  // turns the moment the other way, also on a flat sea.
+  await page.clock.runFor(100);
+  const entry=await read();
+  expect(entry.rudderMoment).toBeGreaterThan(0);
+  await page.clock.runFor(580);
   const held=await read();
   expect(held).toMatchObject({input:-1,ground:false});
   expect(held.rudder).toBeLessThan(-.22);
-  expect(held.rudderMoment).toBeGreaterThan(0);
   expect(held.heading-start.heading).toBeGreaterThan(.08);
   await page.mouse.up();
   await page.clock.runFor(370);

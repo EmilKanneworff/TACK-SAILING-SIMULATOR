@@ -86,50 +86,75 @@ test('the held haul key crosses 0 to 50 faster than 50 to 100 and taps are fine 
  expect(change).toBeLessThan(.5);
 });
 
-for(const control of ['keyboard','slider']){
- test('mainsheet eases slowly above 50% and faster below with '+control,async({page})=>{
-  await page.clock.install();
-  await page.goto(process.env.TACK_URL||pathToFileURL(path.resolve('index.html')).href);
-  await page.click('#startButton');
-  await page.evaluate(()=>{
-   const {state,env}=SAILING_GAME,P=SailPhysics;
-   Object.assign(env,{speed:4,direction:0,gusts:0,waveHeight:0,chop:0,shelter:false});
-   Object.assign(state,TackSimulation.createBoat('laser',{x:0,y:-9500,time:state.time,theta:8*P.DEG,
-    vx:1.7,vy:0,sheet:1,crewSide:-1,crewPose:2},env));
-  });
-  const slider=page.locator('#sheetControl');
-  const sample=async (ms)=>{
-   await page.clock.runFor(ms);
-   return page.evaluate(()=>{
-    const {applied,time,limitDegrees}=SAILING_GAME.sheetDiagnostics;
-    const shown=parseFloat(document.getElementById('sheetValue').textContent.replace(',','.'));
-    const handle=document.getElementById('sheetControl').valueAsNumber;
-    return {applied,time,limitDegrees,shown,handle};
-   });
-  };
-  await slider.fill('100');
-  expect((await sample(500)).applied).toBeCloseTo(100,2);
-  if(control==='keyboard'){
-   await page.locator('#sea').focus();
-   await page.keyboard.down('ArrowDown');
-  }else await slider.fill('0');
-  const upperStart=await sample(200);
-  const upperEnd=await sample(800);
-  const lowerStart=await sample(1720);
-  const lowerEnd=await sample(220);
-  expect(upperEnd.applied).toBeGreaterThan(50);
-  expect(lowerStart.applied).toBeLessThan(50);
-  expect(lowerEnd.applied).toBeGreaterThan(5);
-  for(const row of [upperStart,upperEnd,lowerStart,lowerEnd]){
-   expect(Math.abs(row.shown-row.applied)).toBeLessThan(.06);
-   expect(row.handle).toBe(row.shown);
-  }
-  const rate=(start,end,key)=>(end[key]-start[key])/(end.time-start.time);
-  const high=-rate(upperStart,upperEnd,'shown'),low=-rate(lowerStart,lowerEnd,'shown');
-  expect(high).toBeCloseTo(20,0);
-  expect(low).toBeGreaterThan(1.6*high);
-  expect(rate(lowerStart,lowerEnd,'limitDegrees')).toBeGreaterThan(1.6*rate(upperStart,upperEnd,'limitDegrees'));
-  expect((await sample(650)).applied).toBe(0);
-  if(control==='keyboard')await page.keyboard.up('ArrowDown');
+test('mainsheet slider eases slowly above 50% and faster below',async({page})=>{
+ await page.clock.install();
+ await page.goto(process.env.TACK_URL||pathToFileURL(path.resolve('index.html')).href);
+ await page.click('#startButton');
+ await page.evaluate(()=>{
+  const {state,env}=SAILING_GAME,P=SailPhysics;
+  Object.assign(env,{speed:4,direction:0,gusts:0,waveHeight:0,chop:0,shelter:false});
+  Object.assign(state,TackSimulation.createBoat('laser',{x:0,y:-9500,time:state.time,theta:8*P.DEG,
+   vx:1.7,vy:0,sheet:1,crewSide:-1,crewPose:2},env));
  });
-}
+ const slider=page.locator('#sheetControl');
+ const sample=async (ms)=>{
+  await page.clock.runFor(ms);
+  return page.evaluate(()=>{
+   const {applied,time,limitDegrees}=SAILING_GAME.sheetDiagnostics;
+   const shown=parseFloat(document.getElementById('sheetValue').textContent.replace(',','.'));
+   const handle=document.getElementById('sheetControl').valueAsNumber;
+   return {applied,time,limitDegrees,shown,handle};
+  });
+ };
+ await slider.fill('100');
+ expect((await sample(500)).applied).toBeCloseTo(100,2);
+ await slider.fill('0');
+ const upperStart=await sample(200);
+ const upperEnd=await sample(800);
+ const lowerStart=await sample(1720);
+ const lowerEnd=await sample(220);
+ expect(upperEnd.applied).toBeGreaterThan(50);
+ expect(lowerStart.applied).toBeLessThan(50);
+ expect(lowerEnd.applied).toBeGreaterThan(5);
+ for(const row of [upperStart,upperEnd,lowerStart,lowerEnd]){
+  expect(Math.abs(row.shown-row.applied)).toBeLessThan(.06);
+  expect(row.handle).toBe(row.shown);
+ }
+ const rate=(start,end,key)=>(end[key]-start[key])/(end.time-start.time);
+ const high=-rate(upperStart,upperEnd,'shown'),low=-rate(lowerStart,lowerEnd,'shown');
+ expect(high).toBeCloseTo(20,0);
+ expect(low).toBeGreaterThan(1.6*high);
+ expect(rate(lowerStart,lowerEnd,'limitDegrees')).toBeGreaterThan(1.6*rate(upperStart,upperEnd,'limitDegrees'));
+ expect((await sample(650)).applied).toBe(0);
+});
+test('a tap on the ease key trims finely and holding it lets the mainsheet run',async({page})=>{
+ await page.clock.install();
+ await page.goto(process.env.TACK_URL||pathToFileURL(path.resolve('index.html')).href);
+ await page.click('#startButton');
+ await page.evaluate(()=>{
+  const {state,env}=SAILING_GAME,P=SailPhysics;
+  Object.assign(env,{speed:4,direction:0,gusts:0,waveHeight:0,chop:0,shelter:false});
+  Object.assign(state,TackSimulation.createBoat('laser',{x:0,y:-9500,time:state.time,theta:8*P.DEG,
+   vx:1.7,vy:0,sheet:1,crewSide:-1,crewPose:2},env));
+ });
+ const applied=()=>page.evaluate(()=>SAILING_GAME.sheetDiagnostics.applied);
+ await page.locator('#sheetControl').fill('100');
+ await page.clock.runFor(500);
+ await page.locator('#sea').focus();
+ const press=async ms=>{
+  await page.keyboard.down('ArrowDown');
+  await page.clock.runFor(ms);
+  await page.keyboard.up('ArrowDown');
+  await page.clock.runFor(100);
+  return applied();
+ };
+ // Repeated taps never add up to a running sheet.
+ let last=100;
+ for(let tap=0;tap<3;tap++){
+  const now=await press(150);
+  expect(last-now).toBeGreaterThan(1);
+  expect(last-now).toBeLessThan(6);
+  last=now;
+ }
+ expect(await press(1000)).toBe(0);
+});
