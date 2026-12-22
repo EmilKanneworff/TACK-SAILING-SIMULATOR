@@ -1458,6 +1458,61 @@ test('a sailor who falls out to windward climbs back into a Laser that stands up
   assert.ok(s.crewPose === 1 && s.crewTarget.pose === 3 && !s.capsized && !s.lastRecovery && s.crewSwim === 0, story);
 });
 
+test('an automatic crew sits still in light air and never rocks the boat along', () => {
+  const sim = createSimulation(), P = sim.physics, D = P.DEG;
+  for (const id of ['laser', 'dinghy', 'yacht']) for (const speed of [1.5, 2, 3]) {
+    const knots = {};
+    for (const difficulty of ['easy', 'hard']) {
+      const env = { ...P.DEFAULT_ENV, boatId: id, windReferenceHeight: 2, difficulty, speed, direction: 0, gusts: 0, waveHeight: 0, chop: 0, shelter: false };
+      const s = sim.createBoat(id, { x: 0, y: -13000, theta: 45 * D, vx: 1, vy: 1, sheet: .9, crewPose: 1 }, env);
+      let sum = 0, roll = 0;
+      for (let i = 0; i < 60 * 30; i++) {
+        const twa = Math.atan2(Math.cos(s.theta), Math.sin(s.theta)) / D;
+        sim.stepBoat(s, { steer: P.clamp((47 - twa) * .06, -1, 1), crewPose: 1, crew: P.windwardCrewSide(s.wind) || 0, sheetTarget: .9, trimFast: true }, env, 1 / 60);
+        if (i >= 60 * 22) { sum += s.speed / 480; roll = Math.max(roll, Math.abs(s.heelRate) / D); }
+      }
+      knots[difficulty] = sum;
+      assert.ok(roll < 1.5, `${id} ${speed} m/s ${difficulty}: ${roll}`);
+    }
+    assert.ok(Math.abs(knots.easy / knots.hard - 1) < .12, `${id} ${speed}: ${JSON.stringify(knots)}`);
+  }
+});
+
+test('the crew of a keelboat crosses in turn and nobody shares a place amidships', () => {
+  const sim = createSimulation(), B = globalThis.SailingBoats || sim.profiles;
+  for (const id of ['dinghy', 'yacht']) {
+    const pose = (degree, side) => B.crewPose(id, degree, side).members;
+    for (const degree of [1, 1.3, 2]) for (let side = -1; side <= 1.001; side += .1) {
+      const crew = pose(degree, side);
+      for (const [i, a] of crew.entries()) {
+        for (const [k, q] of a.knees.entries()) assert.ok(Math.abs(Math.hypot(q.x - a.hips[k].x, q.y - a.hips[k].y, q.z - a.hips[k].z) - .47) < .02);
+        for (const b of crew.slice(i + 1)) assert.ok(Math.hypot(a.pelvis.x - b.pelvis.x, a.pelvis.z - b.pelvis.z) > .42, `${id} ${degree} ${side.toFixed(1)}`);
+      }
+    }
+    const sides = pose(2, 0).map(member => member.side);
+    assert.ok(new Set(sides.map(v => v.toFixed(2))).size === sides.length, JSON.stringify(sides));
+  }
+  // The helmsman stands aft of the wheel when the boat is head to wind.
+  assert.ok(pose0().pelvis.x < -3.93 - .35);
+  function pose0() { return B.crewPose('yacht', 1, 0).members[0]; }
+});
+
+test('the cruiser turns inside three and a half boat lengths under full helm', () => {
+  const sim = createSimulation(), P = sim.physics;
+  const env = { ...P.DEFAULT_ENV, boatId: 'yacht', difficulty: 'easy', speed: 0, direction: 0, gusts: 0, waveHeight: 0, chop: 0, shelter: false };
+  const s = sim.createBoat('yacht', { x: 0, y: -13000, theta: 0, vx: 3.2, vy: 0, sheet: 0, crewPose: 1 }, env);
+  let turned = 0, last = s.theta;
+  for (let i = 0; i < 60 * 40 && turned < Math.PI; i++) {
+    // A steady push along the keel stands in for the sails.
+    const a = P.axes(s.theta), push = 1.6 * (3.2 - s.vx * a.fx - s.vy * a.fy) / 60;
+    s.vx += push * a.fx; s.vy += push * a.fy;
+    sim.stepBoat(s, { steer: 1, crewPose: 1, sheetTarget: 0 }, env, 1 / 60);
+    turned += Math.abs(P.wrap(s.theta - last)); last = s.theta;
+  }
+  const lengths = Math.abs(s.y + 13000) / P.configFor(s).length;
+  assert.ok(turned >= Math.PI && lengths > 2 && lengths < 3.6, `${lengths}`);
+});
+
 test('a Laser rescue stays calm from any heel, side, wind and moment', () => {
   const sim = createSimulation(), P = sim.physics;
   let seed = 7; const random = () => (seed = seed * 16807 % 2147483647) / 2147483647;
@@ -1506,4 +1561,14 @@ test('hauling the AC72 wing home in a strong breeze lifts a hull', () => {
   let worst = 0;
   for (let i = 0; i < 7 / dt; i++) { sim.stepBoat(s, { crewPose: 2, sheetTarget: 1, trimFast: true }, env, dt); worst = Math.max(worst, Math.abs(s.heel) / D); }
   assert.ok(worst > 14, `krængning ${worst}`);
+});
+
+test('the ripples on the water run across the wind so their direction can be read', () => {
+  const { build, LAYERS } = require('../assets/water-detail.js'), { data, size } = build(128);
+  let along = 0, across = 0;
+  for (let i = 0; i < size * size; i++) { along += (data[i * 4] - 127.5) ** 2; across += (data[i * 4 + 1] - 127.5) ** 2; }
+  const ratio = Math.sqrt(along / across);
+  assert.ok(ratio > 2, `hældning på langs mod på tværs ${ratio}`);
+  // Crossing layers keep the surface alive, but none may point far off the wind.
+  for (const layer of LAYERS) assert.ok(Math.abs(layer.turn) < 15 * Math.PI / 180);
 });

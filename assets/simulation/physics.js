@@ -1092,12 +1092,16 @@ function automaticCrewTarget(s,c,controls,wind,sail,dt){
  // Anticipate roll from the sail and current roll velocity. Correction is
  // applied through the existing crew mass points and their available travel.
  const heel=wrap(s.heel),predicted=heel+.32*s.heelRate;
- const demand=-(.82*(sail?.rollMoment||0)/Math.max(1,limit)+3.7*predicted);
+ // In light air every quick correction rocks the boat along like an oar.
+ // The crew then sits still and only answers a lasting heel.
+ const alert=smooth(1.6,4,wind.tws||0);
+ const steady=(calm,brisk)=>calm+(brisk-calm)*alert;
+ const demand=-(.82*(sail?.rollMoment||0)/Math.max(1,limit)*steady(.3,1)+steady(.4,3.7)*(heel+.32*alert*s.heelRate));
  const angle=Math.abs(wind.twa??PI);
  const inTack=wind.tws>.6&&angle<23*DEG&&(Math.abs(controls.steer||0)>.19||Math.abs(s.omega)>.12);
  const crossingEye=inTack&&Math.abs(predicted)<19*DEG;
  const crossing=s.crewSideBlend*side<.46;
- const load=clamp(demand*side,0,1),extend=1+2*load**.57;
+ const load=clamp(demand*side,0,1),extend=1+2*((load+.05)**.57-.1813)/.8469;
  const pose=crossingEye?1:crossing&&Math.abs(predicted)<21*DEG?Math.min(1.25,extend):extend;
  s.crewSide=side;
  s.crewPose=Math.round(pose);

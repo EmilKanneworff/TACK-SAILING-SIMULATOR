@@ -199,6 +199,12 @@ I hård vind kan båden skære op, miste fart eller kæntre. Slæk med **↓**. 
 
 En kæntret Laserjolle rejses fra sværdet. Vælter den til læ, kravler sejleren tørskoet over den høje side og ned på sværdet. Vælter den til luv, fordi skødet slippes under fuld hængning, falder sejleren i vandet. Den tomme jolle kan rejse sig selv; så kravler sejleren ombord og sætter sig i cockpittet. Lægger jollen sig helt ned, svømmer sejleren uden om agterspejlet til sværdet. Derfra er forløbet ens: Sejleren læner sig bagud på sværdet, løfter masten fri og kravler ombord. Det tager cirka 8 sekunder til læ og 10 til luv, hurtigere end i virkeligheden.
 
+I en vending på Racer 32 og turbåden skifter besætningen side en efter en, og turbådens rorsmand går bag om rattet. På **Let** sidder besætningen stille i svag vind, så de ikke rokker båden frem. Når du haler ind, klikker spillet eller skødeblokken.
+
+Bådene har udstyr efter fotografier af rigtige både: skinner, aflastere, fald, spil, luger, skridflader, sprayhood, anker, rulletromle, radar, bagstag og trapez. Det meste er samlet i to figurer pr. båd, så det koster to tegnekald. Vindfanen drejer efter den relative vind, Dannebrog på turbåden slapper af i let vind, spilhåndtaget drejer, når der hales i storskødet, og grinderne på AC75 og AC72 arbejder hurtigere, når der trimmes.
+
+**Læs vinden på vandet.** Krusningerne ligger på tværs af vinden og driver med den. Under cirka 2 m/s er vandet blankt. Et vindstød ses som et mørkere felt, der bevæger sig hen mod båden, fordi det er samme vindfelt, som rammer sejlene. Over cirka 8 m/s samler skummet sig i tynde striber langs vinden.
+
 I kamera **Cockpit** og **Førsteperson** sætter skumsprøjt og regn dråber på linsen. I fælles kapsejlads viser søkortet stillingen: hvem der fører, og hvor mange meter de andre mangler.
 
 På foilmonohullen kan du også rebe storsejl og fok med **Reb begge sejl** i bundbjælken.

@@ -51,7 +51,7 @@ function coursePilot(course,windBearing,{gateChoice=0,wait=0,retry=false}={}){
       if(retry&&course.started&&range&&target>Math.min(range.last+2,route.length-2))target=range.first;
       const point=route[target],distance=Math.hypot(point.x-state.x,point.y-state.y);
       const hullLength=SailingBoats.get(state).length;
-      const arrival=hullLength>10?hullLength*.60:3;
+      const arrival=Math.max(3,hullLength*.60);
       if(course.started&&distance<(point.tag==='Start'?9:point.tag==='Mål'?7:arrival)&&target<route.length-1)target++;
       const along=(state.x-startLine.centre.x)*axis.x+(state.y-startLine.centre.y)*axis.y;
       destination=course.started?route[target]:now<course.gunAtMs||!course.startArmed||along>10?back:front;

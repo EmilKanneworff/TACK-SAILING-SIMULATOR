@@ -8,9 +8,9 @@
   const SIZE=256,SLOPE_RANGE=3.4,CHOPPY=.44;
   // Tile lengths in metres. The ratios share no small common multiple.
   const LAYERS=Object.freeze([
-    Object.freeze({length:17.3,turn:.30,speed:1.92}),
-    Object.freeze({length:10.9,turn:-.37,speed:1.52}),
-    Object.freeze({length:2.9,turn:.11,speed:.79})
+    Object.freeze({length:17.3,turn:.17,speed:1.92}),
+    Object.freeze({length:10.9,turn:-.21,speed:1.52}),
+    Object.freeze({length:2.9,turn:.07,speed:.79})
   ]);
   function random(seed){
     return ()=>{seed=seed+0x6D2B79F5|0;let t=Math.imul(seed^seed>>>15,1|seed);
@@ -47,7 +47,7 @@
       const x=i<n/2?i:i-n,y=j<n/2?j:j-n,k=Math.hypot(x,y);
       // The physical spectrum and mesh already hold everything longer.
       if(k<3.5||k>n*.36||x<=0)continue;
-      const cosine=x/k,narrow=8/Math.pow(k/4,.62);
+      const cosine=x/k,narrow=11/Math.pow(k/4,.62);
       const low=1-Math.exp(-Math.pow(k/5.2,4)),high=Math.exp(-Math.pow(k/(n*.27),4));
       const a=low*high*Math.pow(cosine,narrow)/(k*k),p=a*gauss(),q=a*gauss(),at=j*n+i;
       hr[at]=p;hi[at]=q;

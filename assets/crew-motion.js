@@ -3,6 +3,7 @@
   'use strict';
 
   const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
+  const mix=(a,b,t)=>a+(b-a)*t;
   const smooth=x=>{const t=clamp(x,0,1);return t*t*(3-2*t);};
   const advance=(p,x,y,z)=>{p.x+=x;p.y+=y;p.z+=z;};
   const distance=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y,a.z-b.z);
@@ -202,6 +203,12 @@
       const loading=4*hoist*(1-hoist),work=index===1?.16:index===2?.095:.034;
       advance(out.hands[1],work*(1-trim*1.7)+loading*.14,loading*(index===1?.12:.045)-.045,-side*.07);
       if(cockpit)hold(0,{x:out.pelvis.x-.22,y:scene.model.deckY+.16,z:side*(cockpit.halfWidth+.04)},.6+loading*.28);
+      const hauling=scene.winchWork,handle=index===1&&scene.winchHandles?.find(h=>h.side===Math.sign(side));
+      if(handle&&hauling.haul>.02){
+        // The trimmer leans over the winch and follows the handle round.
+        const at=handle.mesh.position,turn=handle.mesh.rotation.y;
+        hold(1,{x:at.x+.25*Math.cos(turn),y:at.y+.10,z:at.z-.25*Math.sin(turn)},smooth(hauling.haul*1.5));
+      }
     }else if(scene.isFoiler){
       const wheel=scene.foilingCrew?.[index]?.wheel;
       if(wheel){
@@ -209,6 +216,13 @@
         for(let i=0;i<2;i++){
           const angle=(i===0?-1:1)*1.18-(s.rudder||0)*4;
           hold(i,{x:wheel.position.x,y:wheel.position.y+radius*Math.cos(angle),z:wheel.position.z+radius*Math.sin(angle)},1);
+        }
+      }else if(scene.foilingCrew?.[index]?.crank){
+        // Both fists on the grinder, half a turn apart.
+        const {x,y,z,angle,radius,width}=scene.foilingCrew[index].crank;
+        for(let i=0;i<2;i++){
+          const a=angle+(i?0:Math.PI);
+          hold(i,{x:x+radius*Math.cos(a),y:y+radius*Math.sin(a),z:z+(i?1:-1)*width},1);
         }
       }else{
         // One hand braces at the thigh, the other works inboard as the rig
@@ -219,6 +233,17 @@
       }
     }
 
+    const wire=scene.model.racingYacht?smooth((poseBlend-2.05)/.6)*smooth((Math.abs(side)-.4)/.5):0;
+    if(wire>0){
+      // Out on the wire the aft hand keeps the trapeze handle. The other
+      // rests on the thigh with the sheet, or stays on the tiller.
+      const x=scene.mastX-out.pelvis.x,y=scene.rig.mastTop*.67-out.pelvis.y,z=-out.pelvis.z,reach=.66/Math.hypot(x,y,z);
+      blendPoint(out.hands[0],{x:out.pelvis.x+x*reach,y:out.pelvis.y+y*reach,z:out.pelvis.z+z*reach},wire);
+      if(index){
+        const hip=out.hips[1],knee=out.knees[1];
+        blendPoint(out.hands[1],{x:mix(hip.x,knee.x,.45),y:mix(hip.y,knee.y,.45)+.10,z:mix(hip.z,knee.z,.45)},wire);
+      }
+    }
     for(let i=0;i<2;i++){
       out.knees[i]=solve(out.hips[i],out.feet[i],body.hips[i],body.knees[i],body.feet[i]);
       out.elbows[i]=solve(out.shoulders[i],out.hands[i],body.shoulders[i],body.elbows[i],body.hands[i]);

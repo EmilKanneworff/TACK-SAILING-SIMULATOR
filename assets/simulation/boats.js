@@ -125,7 +125,7 @@
    ironsSpeed:.8,ironsYawAcceleration:.045,ironsMaxYawRate:7*D,flotationVolume:15,color:'#163e66'}),
   yacht:make('yacht','Turbåd 43','Nem og stabil turbåd på 13,1 meter.',{
    // The immersed spade needs less travel once there is flow over the blade.
-   helmInitialFraction:.36,helmGrowthSeconds:.39,helmSpeedReference:2.7,helmMinimumFraction:.37,
+   helmInitialFraction:.36,helmGrowthSeconds:.39,helmSpeedReference:3.8,helmMinimumFraction:.45,
    crewPoseRate:1.95,crewPoseAcceleration:6.2,crewPoseResponse:.16,
    crewPoseReturnRate:1.95,crewPoseReturnAcceleration:6.2,crewPoseReturnResponse:.16,
    kind:'keelboat',length:13.1,beam:4.05,hullDepth:1.75,deckY:1.08,rocker:.32,chinePower:2.4,
@@ -407,6 +407,12 @@
  }
  function crewPose(model,degree,side,swim=0,offset=0,single=false,motion=null,advanceDuck){
   const p=get(model),asked=clamp(degree,1,3);
+  // In a tack the crew change sides one after the other, not as one block.
+  // The order follows the boat's own side blend, so mass and picture agree.
+  const place=single&&p.crewOffsets?p.crewOffsets.indexOf(offset)/(p.crewOffsets.length-1)*2-1:0;
+  if(place||single&&p.crewOffsets){
+   const u=clamp((clamp(side,-1,1)*1.55+.55*place+1)/2,0,1);side=2*u*u*(3-2*u)-1;
+  }
   // On the cruiser the aftmost sailor steers and stays within reach of the wheel.
   const helm=p.id==='yacht'&&offset===p.crewOffsets[0],requested=helm?Math.min(asked,2):asked,sg=clamp(side,-1,1),overboard=p.crewSlipAngle&&motion?clamp(swim,0,1):0,k=overboard?0:clamp(swim,0,1);
   const smooth=a=>{const q=clamp(a,0,1);return q*q*(3-2*q);};
@@ -416,10 +422,10 @@
    ?smooth((1-Math.abs(sg))/.57)*smooth((Math.abs(motion.crewSideVelocity??0)-.08)/.45):0;
   const d=mix(requested,Math.min(requested,1.2),inboard);
   const lo=Math.min(1,Math.floor(d-1)),u=d-1-lo,t=u*u*u*(u*(u*6-15)+10);
-  const x=p.crewX+offset+(helm?0:motion?.crewForeAft??0)*p.crewForeAftRange;
+  const seatX=p.crewX+offset+(helm?0:motion?.crewForeAft??0)*p.crewForeAftRange;
   const cruiser=p.id==='yacht';
-  const edge=p.kind==='keelboat'?halfBeamAt(p,x):p.beam*.5;
-  const trapezeFeet=p.racingYacht?[halfBeamAt(p,x+.27)-.04,halfBeamAt(p,x-.27)-.04]:null;
+  const edge=p.kind==='keelboat'?halfBeamAt(p,seatX):p.beam*.5;
+  const trapezeFeet=p.racingYacht?[halfBeamAt(p,seatX+.27)-.04,halfBeamAt(p,seatX-.27)-.04]:null;
   // Fixed human segment lengths across all hulls and through the transfer.
   // A two-link solve locates each knee/elbow; feet remain under the strap.
   // The Laser's middle stance sits just inside the coaming with a small lean.
@@ -434,7 +440,7 @@
    {r:.10,y:p.cockpit.floorY+.34,lean:.02,foot:.12},
    {r:p.cockpit.halfWidth-.16,y:p.deckY+.025,lean:.14,foot:.49},
    // Sit inside the lifelines with boots on the same side deck.
-   {r:edge-.17,y:p.deckY+.19,lean:.26,foot:Math.min(halfBeamAt(p,x+.27),halfBeamAt(p,x-.27))-.49}
+   {r:edge-.17,y:p.deckY+.19,lean:.26,foot:Math.min(halfBeamAt(p,seatX+.27),halfBeamAt(p,seatX-.27))-.49}
   ]:[{r:.03,y:p.deckY+.075,lean:.03},{r:p.cockpit.halfWidth-.065,y:p.deckY+.015,lean:.17},{r:edge-p.crewHikingInset,y:p.deckY+.105,lean:p.crewHikingLean}];
   // Quintic interpolation gives zero first/second pose derivatives at each
   // named stance. Passing position2 therefore cannot kick the physical CG
@@ -445,7 +451,7 @@
   if(laserMotion&&advanceDuck){
    let target=0;
    if(!motion.capsized&&!motion.recovering){
-    const headAtRest=point(x,y+Math.cos(lean)*.715,r*sg+Math.sin(lean)*.715);
+    const headAtRest=point(seatX,y+Math.cos(lean)*.715,r*sg+Math.sin(lean)*.715);
     const nextAngle=motion.boom+(motion.boomRate||0)*.19;
     const nearestAngle=clamp(Math.atan2(headAtRest.z,p.mastX-headAtRest.x),
      Math.min(motion.boom,nextAngle),Math.max(motion.boom,nextAngle));
@@ -455,14 +461,20 @@
    }
    duck=advanceDuck(target);
   }
-  const fold=.64*duck,hipY=y-.135*duck,vertical=Math.cos(lean)*Math.cos(fold),lateral=Math.sin(lean)*Math.cos(fold);
-  const pelvis=point(x,hipY,r*sg);
-  const chest=point(x+Math.sin(fold)*torso,hipY+vertical*torso,r*sg+lateral*torso);
+  // Amidships everybody has a place of their own. The helmsman stands behind
+  // the wheel, the others work on either side of the cockpit.
+  const seatNumber=single&&p.crewOffsets?p.crewOffsets.indexOf(offset):-1;
+  const lane=([0,.46,-.46,0][seatNumber]??0)*(1-smooth(d-1));
+  const z=r*sg+lane,middle=seatNumber>=0?1-smooth(Math.abs(z)/.5):0;
+  const x=seatX-(helm?.42*middle:0),stand=middle*Math.min(cruiser?.36:.26,Math.max(0,p.boomY-.10-(y+.715)));
+  const fold=.64*duck,hipY=y+stand-.135*duck,vertical=Math.cos(lean)*Math.cos(fold),lateral=Math.sin(lean)*Math.cos(fold);
+  const pelvis=point(x,hipY,z);
+  const chest=point(x+Math.sin(fold)*torso,hipY+vertical*torso,z+lateral*torso);
   const head=point(chest.x+Math.sin(fold)*.225,chest.y+vertical*.225,chest.z+lateral*.225);
   let footY=p.cockpit.floorY+.11;
   if(trapezeFeet)footY=mix(footY,p.deckY+.025,smooth(d-2));
   if(cruiser&&lo===1)footY=mix(footY,p.deckY+.045,smooth(1.9*t))+.085*Math.sin(Math.PI*t);
-  const hips=[point(x+.18,hipY,r*sg),point(x-.18,hipY,r*sg)];
+  const hips=[point(x+.18,hipY,z),point(x-.18,hipY,z)];
   const stepDirection=laserMotion?Math.sign(motion.crewSideVelocity||0):0;
   const transfer=(sg*stepDirection+1)*.5;
   const feet=hips.map((_,i)=>{
@@ -474,7 +486,7 @@
    // the aft boot under the crouched hip can flip a folded knee and jerk
    // the crew's physical centre of mass as the boat changes tack.
    return point(x+(i===0?1:-1)*(.27+reach),footY+k*.12+reach,
-    sg*(foot+k*.23)+stepDirection*.115*swing);
+    sg*(foot+k*.23)+lane+stepDirection*.115*swing);
   });
   const stepping=laserMotion?smooth((Math.abs(motion.crewSideVelocity||0)-.1)/.8):0;
   const knees=hips.map((h,i)=>{
