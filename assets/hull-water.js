@@ -226,6 +226,10 @@ class HullWater {
     if(!hit){fx.previous[id]=null;return track;}
     const to={...hit,...params,t:time};
     if(!from){fx.segment++;to.segment=fx.segment;to.serial=0;track.unshift(to);fx.previous[id]=to;fx.distance[id]=0;return track;}
+    // The release point can move aft between the quarter and the transom as the
+    // stern lifts. Wait there until the boat has passed it, so the trace never
+    // folds back over itself.
+    if((to.x-from.x)*(to.dirX??0)+(to.y-from.y)*(to.dirY??0)<0)return track;
     const distance=Math.hypot(to.x-from.x,to.y-from.y),spacing=params.spacing;
     let offset=spacing-(fx.distance[id]||0);
     to.segment=from.segment;
@@ -271,8 +275,9 @@ class HullWater {
     // Only the background current can transport detached foam indefinitely.
     const band=s.waveProfile?.to??P.waveProfileFor(env);
     const windSea=P.windWaveAt(s.time,s.waveProfile,env).scale*(band.managed?1:s.seaState);
+    const shortSea=P.WAVE_COMPONENTS.find(w=>w.windSea);
     const period=s.seaState*P.LONG_HEIGHT_UNIT>=windSea*band.short*P.SHORT_HEIGHT_UNIT
-      ?band.period*P.BASE_WAVE_PERIOD:2*Math.PI*band.shortPeriod/P.WAVE_COMPONENTS.find(w=>w.windSea).omega;
+      ?band.period*P.BASE_WAVE_PERIOD:2*Math.PI*band.shortPeriod*(band.managed?shortSea.managedPeriod:1)/shortSea.omega;
     const flow=contact=>{
       const {relativeX,relativeY}=contact,speed=Math.hypot(relativeX,relativeY);
       return {speed,dirX:speed>.025?relativeX/speed:forwardX,dirY:speed>.025?relativeY/speed:forwardY,

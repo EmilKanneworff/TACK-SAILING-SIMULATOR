@@ -16,6 +16,8 @@ export interface ControlInput {
   /** Absolute mainsheet actuator target, in line travel on [0, 1]. */
   sheetTarget?: number;
   trimFast?: boolean;
+  /** Held trim key: 1 hauls, -1 eases. Easing for half a second lets the sheet run. */
+  trimKey?: -1 | 0 | 1;
   crewPose?: CrewPose;
   /** Absolute crew command. Null means hold the last accepted target. */
   crewInput?: (CrewTarget & { epoch: number }) | null;

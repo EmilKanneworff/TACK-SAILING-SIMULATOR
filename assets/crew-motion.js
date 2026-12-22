@@ -67,16 +67,24 @@
     return out;
   }
 
-  function balance(previous,s,_dt,bow){
-    const speed=s.vx*Math.cos(s.theta)+s.vy*Math.sin(s.theta),rise=s.heaveVelocity||0;
+  function balance(previous,s,_dt,bow,station){
+    if(previous&&s.time===previous.time&&previous.x===s.x&&previous.y===s.y)return previous;
+    // Differentiate the velocity at this seat in world axes first. Turning
+    // at constant speed still produces a lateral acceleration.
+    const P=global.SailPhysics;
+    const v=station?P.pointMotion(s,P.bodyOffset(s,station)):{x:s.vx,y:s.vy,z:s.heaveVelocity||0};
+    const vx=v.x,vy=v.y,rise=v.z;
     if(!previous||s.time<previous.time||s.time-previous.time>.5||distance(previous,{x:s.x,y:s.y,z:0})>30){
-      return {x:s.x,y:s.y,z:0,time:s.time,speed,rise,sheet:s.sheet??0,fore:0,side:0,horizonRoll:0,compression:0,brace:0,trim:0};
+      return {x:s.x,y:s.y,z:0,time:s.time,vx,vy,rise,sheet:s.sheet??0,fore:0,side:0,horizonRoll:0,compression:0,brace:0,trim:0};
     }
     if(s.time===previous.time)return previous;
     const step=s.time-previous.time,mix=1-Math.exp(-step*7);
-    const forward=clamp((speed-previous.speed)/step,-5,5),vertical=clamp((rise-previous.rise)/step,-7,7);
+    const ax=(vx-previous.vx)/step,ay=(vy-previous.vy)/step;
+    const cos=Math.cos(s.theta),sin=Math.sin(s.theta);
+    const lateral=clamp(ax*sin-ay*cos,-6,6);
+    const forward=clamp(ax*cos+ay*sin,-5,5),vertical=clamp((rise-previous.rise)/step,-7,7);
     const fore=clamp(-.018*forward+.10*(s.pitchRate||0)+.05*Math.sin(s.pitch||0),-.095,.095);
-    const side=clamp(-.11*(s.heelRate||0)-.049*Math.sin(s.heel||0)-.010*speed*(s.omega||0),-.10,.10);
+    const side=clamp(-.11*(s.heelRate||0)-.049*Math.sin(s.heel||0)-.010*lateral,-.10,.10);
     const horizonRoll=clamp(-.56*(s.heel||0),-.36,.36);
     const compression=clamp(-.009*vertical,-.070,.025);
     const bowImpact=bow?smooth((bow.closing-.34)/1.35)*(1-smooth((Math.abs(bow.depth)-.08)/.29)):0;
@@ -84,7 +92,7 @@
     // takes the initial impact before the bow touches.
     const brace=Math.max(bowImpact,smooth((vertical-1.8)/4.7)*smooth((-previous.rise-.12)/.75));
     const sheet=s.sheet??0,trim=smooth(Math.abs(sheet-previous.sheet)/(step*.44));
-    return {x:s.x,y:s.y,z:0,time:s.time,speed,rise,sheet,
+    return {x:s.x,y:s.y,z:0,time:s.time,vx,vy,rise,sheet,
       fore:previous.fore+(fore-previous.fore)*mix,side:previous.side+(side-previous.side)*mix,
       horizonRoll:previous.horizonRoll+(horizonRoll-previous.horizonRoll)*mix,
       compression:previous.compression+(compression-previous.compression)*mix,
@@ -104,8 +112,8 @@
     return global.SailingBoats.jointBetween(root,end,upper,lower,bend);
   };
 
-  function pose(scene,body,s,index){
-    if(!body||!s||s.capsized||s.recovering)return body;
+  function pose(scene,body,s,index,localBalance){
+    if(!body||!s||s.capsized||s.recovering||body.overboard)return body;
     const out={...body};
     for(const key of ['pelvis','chest','head'])out[key]={...body[key]};
     for(const key of ['hips','knees','feet','shoulders','elbows','hands'])out[key]=body[key].map(point=>({...point}));
@@ -116,7 +124,7 @@
     const crossing=clamp(Math.abs(sideRate)*2.2,0,1);
     const duck=crossing*Math.pow(clamp(1-Math.abs(side),0,1),1.25);
     const direction=Math.sign(sideRate)||1,transfer=clamp((side*direction+1)*.5,0,1);
-    const balance=scene.crewBalance||{fore:0,side:clamp(-.11*(s.heelRate||0),-.08,.08),compression:0,brace:0,trim:0};
+    const balance=localBalance||scene.crewBalance||{fore:0,side:clamp(-.11*(s.heelRate||0),-.08,.08),compression:0,brace:0,trim:0};
     out.horizonRoll=(balance.horizonRoll||0)*(1-.72*(body.duck||duck));
     if(body.sharedMotion&&scene.laserDetailed)return laserPose(scene,out,body,s,balance,transfer,crossing,side,direction,poseBlend);
     const professional=scene.isFoiler?.50:scene.isYacht?.68:1;

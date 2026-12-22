@@ -204,7 +204,8 @@ test('the wave trial starts offshore with an active cockpit and movable crew', a
   const {scene} = SAILING_GAME;
   return [scene.person, ...scene.racingCrew.map(member => member.person)].map(person => person.head.position.z);
  });
- expect(after.every((z,i) => Math.abs(z-before.crew[i]) > .1)).toBe(true);
+ // The skipper stays by the wheel. The other three move to the rail.
+ expect(after.filter((z,i) => Math.abs(z-before.crew[i]) > .1)).toHaveLength(3);
  await page.click('#preferencesButton');
  await page.keyboard.press('Escape');
  await page.click('#settingsButton');
@@ -330,9 +331,9 @@ test('the Laser sails into coastal shelter and out while arrows advect with loca
   const start=ArchipelagoData.fromMetric(-2280,-3060);
   const s=P.createState({boatId:'laser',...start,theta:0,vx:4,vy:0,sheet:.36},e);
   const points=[];
-  for(let step=0;step<=2880;step++){
+  for(let step=0;step<=3600;step++){
    P.step(s,{steer:0,trim:0,crewPose:2},e,1/60);
-   if(![0,1920,2880].includes(step))continue;
+   if(![0,1920,3600].includes(step))continue;
    scene.updateCamera(s,1/60,0,true,e);
    scene.updateWindStrokes(s,e,true);
    const index=scene.windStrokes.findIndex(arrow=>arrow.shown),arrow=scene.windStrokes[index],x=arrow.x,y=arrow.y,dt=.06;
@@ -413,4 +414,35 @@ test('calm air hides water arrows and reads Vindstille on the instrument',async(
  await expect(page.locator('#compactWindSpeed')).toHaveText('Vindstille');
  await page.click('#settingsButton');
  await expect(page.locator('#liveWind')).toHaveText('Vindstille');
+});
+
+test('crew react to acceleration at their own seats during pitch, roll and a turn',async({page})=>{
+ await page.goto(pathToFileURL(path.resolve('index.html')).href);
+ await page.waitForFunction(()=>window.SAILING_GAME);
+ const data=await page.evaluate(()=>{
+  const C=SailingCrewMotion,scene=SAILING_GAME.scene;
+  const start={x:0,y:-5000,vx:4,vy:0,theta:0,time:0,heel:0,pitch:0};
+  const moved={...start,time:.1,pitchRate:.1,heelRate:.1};
+  const seat=(x,z)=>({x,y:.5,z});
+  const sample=(p,state=moved)=>{
+   const before=C.balance(null,start,.1,null,p);
+   return C.balance(before,state,.1,null,p);
+  };
+  const bodies=SailingBoats.crewPose('yacht',2,1).members;
+  scene.crewBow=null;
+  for(const s of [start,moved])bodies.forEach((b,i)=>scene.animatedCrewPose(b,s,i));
+  const history=scene.crewBalances.slice(0,bodies.length);
+  const frozen=history.every((row,i)=>row===C.balance(row,moved,0,null,bodies[i].cg));
+  const turning=sample(seat(0,0),{...start,time:.1,theta:.1,vx:4*Math.cos(.1),vy:4*Math.sin(.1)});
+  return {bow:sample(seat(2,0)),stern:sample(seat(-2,0)),port:sample(seat(0,-2)),
+   starboard:sample(seat(0,2)),turning,frozen,heave:history.map(a=>a.rise),reference:SAILING_GAME.env.windReferenceHeight};
+ });
+ expect(data.reference).toBe(2);
+ expect(data.bow.compression).toBeLessThan(0);
+ expect(data.stern.compression).toBeGreaterThan(0);
+ expect(data.port.compression).toBeCloseTo(data.bow.compression,9);
+ expect(data.starboard.compression).toBeCloseTo(data.stern.compression,9);
+ expect(data.turning.side).toBeGreaterThan(0);
+ expect(data.frozen).toBe(true);
+ expect(new Set(data.heave).size).toBe(4);
 });

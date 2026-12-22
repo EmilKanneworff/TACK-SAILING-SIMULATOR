@@ -100,7 +100,7 @@ test('shore contact remains bounded and recovery returns the boat to navigable w
   }
   for(let i=0;i<900;i++)step();
   R.start(s,e,t);
-  for(let i=0;i<330;i++)step();
+  for(let i=0;i<680;i++)step();
   return {contacts,max,depth:-SailingWorld.heightAt(s.x,s.y),recovering:s.recovering,capsized:s.capsized};
  });
  expect(r.contacts).toBeGreaterThan(0);expect(r.max).toBeLessThan(8);expect(r.depth).toBeGreaterThan(2);expect(r.capsized).toBe(false);expect(r.recovering).toBe(false);
@@ -109,7 +109,10 @@ test('the beach stays shallow and all five boats clear the coastal shelf',async(
  await page.goto(process.env.TACK_URL||pathToFileURL(path.resolve('index.html')).href);await page.waitForFunction(()=>window.SAILING_GAME);
  const checkpoints=await page.evaluate(()=>{
   const P=SailPhysics,W=SailingWorld,weather={...P.DEFAULT_ENV,speed:0,waves:0,gusts:0};
-  const x=ArchipelagoData.fromMetric(230,0).x,coast=W.ISLANDS.find(i=>i.id==='fyn').chartCoast;
+  // The old cross-section now intersects Faaborg Havnebad. Check that
+  // pier explicitly, then sample the same shelf 12.5 game metres east.
+  if(W.dockClear(57.5,5.22,1))throw Error('Missing Havnebad pier');
+  const x=ArchipelagoData.fromMetric(280,0).x,coast=W.ISLANDS.find(i=>i.id==='fyn').chartCoast;
   const crossings=coast.slice(1).flatMap((b,i)=>{const a=coast[i];return (a.x>x)!==(b.x>x)?[a.y+(b.y-a.y)*(x-a.x)/(b.x-a.x)]:[];});
   const shore=Math.min(...crossings);
   return [0,1,2.5,5,10,15,40].map(offset=>{
@@ -181,4 +184,34 @@ test('named settlements and island roads appear on the shared chart and in the s
  expect(r.detail).toEqual(shoreNames);
  for(const place of r.settlements)expect(place.height,place.name).toBeGreaterThanOrEqual(0);
  expect(r.roads).toEqual(expect.arrayContaining(['avernako-route','lyo-route','bjorno-route']));expect(r.roadVertices).toBeGreaterThan(0);expect(r.fieldVertices).toBeGreaterThan(0);expect(r.stones).toBeGreaterThan(0);for(const house of r.houses)expect(house.height,house.name).toBeGreaterThanOrEqual(0);
+});
+
+test('marked routes, harbour geometry and moving seamarks remain separate from race marks',async({page})=>{
+ await page.goto(process.env.TACK_URL||pathToFileURL(path.resolve('index.html')).href);
+ await page.click('#startButton');
+ const check=await page.evaluate(()=>{
+  const {scene,env,state,course}=SAILING_GAME,shore=scene.harbourScene;
+  const sample=(x,y,time)=>{
+   const s={...state,x,y,time};
+   shore.update(s,env);
+   const matrix=new THREE.Matrix4();
+   shore.cylinders.getMatrixAt(0,matrix);
+   return {id:shore.near[0]?.m[0],x:matrix.elements[12],z:matrix.elements[14],y:matrix.elements[13],
+    count:shore.near.length,ports:shore.landmarks.filter(h=>h.group.visible).map(h=>h.port.id)};
+  };
+  const courseMarks=JSON.stringify(course.model?.buoys);
+  const a=sample(-118,-67,1),b=sample(-118,-67,1.35),lyo=sample(-1300,-1080,2);
+  return {a,b,lyo,ports:shore.landmarks.length,unchanged:courseMarks===JSON.stringify(course.model?.buoys),
+   batched:shore.cylinders.isInstancedMesh&&shore.tops.isInstancedMesh&&shore.landmarks.every(h=>h.parts.length===2)};
+ });
+ expect(check.ports).toBe(7);
+ expect(check.batched&&check.unchanged).toBe(true);
+ expect(check.a.id).toBe(796256931);
+ expect(check.a.count).toBeLessThanOrEqual(24);
+ expect(Math.abs(check.a.x+118)).toBeLessThan(1);
+ expect(Math.abs(check.a.z-67)).toBeLessThan(1);
+ expect(check.a.y).not.toEqual(check.b.y);
+ expect(check.a.ports).toContain('faaborg-havn');
+ expect(check.lyo.ports).toContain('lyo-havn');
+ expect(check.lyo.ports).not.toContain('faaborg-havn');
 });

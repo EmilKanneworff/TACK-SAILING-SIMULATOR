@@ -4,7 +4,8 @@
  * Main+jib projected areas count once. Moving 1265kg foil assemblies are
  * counted once in mass/CG/inertia. Automatic controls command only actuators;
  * every displacement, acceleration, roll and pitch follows integrated forces.
- * Ventilation models entrained surface air; cavitation is not simulated.
+ * Ventilation models entrained surface air. Cavitation adds section drag once
+ * the suction peak passes the vapour pressure, which caps the top speed.
  */
 (function(install){
  if(typeof module!=='undefined'&&module.exports)module.exports=install;
@@ -94,10 +95,18 @@ function foilSection(o){
  return {c,speed,stream,liftDirection,flowAngle,incidence,q,wet,ventilation,
   liftScale:(1-c.foilVentLoss*ventilation)*efficiency,extraDrag:.035*ventilation};
 }
+// Cavitation number against an estimate of the section's suction peak: a
+// thickness share plus one that grows with lift. Foils near one metre deep.
+const FREE_PRESSURE=101325+1025*9.81-1700;
+function cavitationDrag(speed,cl){
+ if(speed<14)return 0;
+ const number=FREE_PRESSURE/(.5*1025*speed*speed),peak=.24+.72*Math.abs(cl);
+ return .075*smooth(0,.38,peak-number);
+}
 function foilElement(o){
  const sec=foilSection(o),{c,q,wet,speed,stream,liftDirection,flowAngle,incidence,ventilation,liftScale,extraDrag}=sec;
  const polar=foilCoefficients(incidence-flowAngle,o.flap||0,c);
- const cl=o.coefficients?.cl??polar.cl,cd=o.coefficients?.cd??polar.cd;
+ const cl=o.coefficients?.cl??polar.cl,cd=o.coefficients?.cd??polar.cd+cavitationDrag(speed,cl);
  const lift=q*cl*liftScale,drag=q*(cd+extraDrag);
  const liftForce=mul(liftDirection,lift),dragForce=mul(stream,-drag),force=add(liftForce,dragForce);
  return {force,liftForce,dragForce,liftDirection,lift,drag,alpha:polar.alpha,cl,cd,stall:polar.stall,
@@ -105,7 +114,7 @@ function foilElement(o){
 }
 function sectionVertical(sec,flap){
  const polar=foilCoefficients(sec.incidence-sec.flowAngle,flap,sec.c);
- return sec.q*(polar.cl*sec.liftScale*sec.liftDirection.z-(polar.cd+sec.extraDrag)*sec.stream.z);
+ return sec.q*(polar.cl*sec.liftScale*sec.liftDirection.z-(polar.cd+cavitationDrag(sec.speed,polar.cl)+sec.extraDrag)*sec.stream.z);
 }
 
 // Invert the same bounded, possibly non-monotone vertical force as foilElement.
@@ -212,7 +221,8 @@ function aero(s,inputEnv,overrideWind){
  const jibAngle=c.rigidWing?(s.wing?.jibAngle??s.boom*.78)
   :s.rig?.jibSheet==null?coupled:manualJibAngle(s,c,wind.awa,jibSheet);
  const scaleMain=B.foilerSailScale(c,'main',s.rig?.reef),scaleJib=B.foilerSailScale(c,'jib',s.rig?.reef);
- const areaMain=c.mainArea*scaleMain**2,areaJib=c.jibArea*scaleJib**2,activeArea=areaMain+areaJib;
+ const spreadMain=B.sailSpread(c,'main',s),spreadJib=B.sailSpread(c,'jib',s);
+ const areaMain=c.mainArea*scaleMain**2*spreadMain,areaJib=c.jibArea*scaleJib**2*spreadJib,activeArea=areaMain+areaJib;
  const result={wind,fx:0,fy:0,drive:0,sideForce:0,rollMoment:0,pitchMoment:0,yawMoment:0,alpha:0,cl:0,cd:0,lift:0,drag:0,luff:0,stall:0,exposure:0,qArea:0,twist,camber:c.camber,side};
  const flutter=P.sailFlutter(s.rig,.58);
  const along=bodyVector(s,V(1,0,0)),across=bodyVector(s,V(0,0,1));
@@ -223,14 +233,14 @@ function aero(s,inputEnv,overrideWind){
   const jibShape=c.rigidWing&&name==='jib'?1-.8*wingRelease(jibSheet):1;
   const clothCamber=jibShape*(s.rig?.camber??c.camber)*(.55+.45*(s.rig?.fill??1));
   const camber=c.rigidWing?c.camber*jibShape:clothCamber*Math.abs(s.rig?.sideBlend??1);
-  const point=V(name==='main'?c.mastX-chordArm*scale*Math.cos(beta):mix(c.jibTackX,px,scale),mix(foot,py,scale),(name==='main'?chordArm:1.8)*scale*Math.sin(beta)),wp=bodyPoint(s,point),water=P.waveHeightAt(wp.x,wp.y,s.time,env),exposure=smooth(-.1,.5,wp.z-water);
+  const point=V(name==='main'?c.mastX-chordArm*scale*Math.cos(beta):mix(c.jibTackX,px,scale),mix(foot,py,scale*(name==='main'?spreadMain:1)),(name==='main'?chordArm:1.8)*scale*Math.sin(beta)),wp=bodyPoint(s,point),water=P.waveHeightAt(wp.x,wp.y,s.time,env),exposure=smooth(-.1,.5,wp.z-water);
   const span=bodyVector(s,V(0,1,0)),chord=bodyVector(s,V(-Math.cos(beta),0,Math.sin(beta))),localAir=P.sailAirAt(s,env,point,overrideWind,name==='main'?s.boomRate||0:0),air=V(localAir.x,localAir.y,localAir.z),sectionFlow=sub(air,mul(span,dot(air,span))),sectionSpeed=len(sectionFlow),angle=sectionSpeed>1e-8?Math.atan2(dot(cross(sectionFlow,chord),span),dot(sectionFlow,chord)):0,co=sailPolar(angle+(c.rigidWing&&name==='main'?(s.wing?.flap||0)*.28:0),c,camber);
   // Model flap depowering while retaining the fixed wing area and profile drag.
   const liftScale=c.rigidWing&&name==='main'?mix(1,c.heavyAir?.wingLift??1,s.rig?.reef??0):1;
   const cl=co.cl*liftScale,cd=co.cd-c.sailInducedCD*(co.cl*co.cl-cl*cl);
   const q=.5*c.airDensity*sectionSpeed*sectionSpeed*area*exposure*clamp(s.recoveryAeroScale??1,0,1),L=q*cl,drag=q*cd,force=add(mul(unit(cross(sectionFlow,span)),L),mul(unit(air),drag)),ff=force.x*a.fx+force.y*a.fy,rr=force.x*a.rx+force.y*a.ry,m=addForce(acc,s,point,force,name),weight=area/activeArea;
   const pressurePa=(dot(force,along)*Math.sin(beta)+dot(force,across)*Math.cos(beta))/area;
-  const sail={area,pressurePa,cutCamber:c.camber*jibShape,luffScale:scale,chordScale:scale,trim:name==='main'?s.sheet:jibSheet,angle:beta,alpha:co.folded,cl,cd,lift:L,drag,drive:ff,sideForce:rr,rollMoment:m.roll,load:clamp(Math.hypot(ff,rr)/(area*170),0,1),luff:co.luff,stall:co.stall,exposure,side,point,force,twist,camber:clothCamber,fill:s.rig?.fill??0,localAirSpeed:sectionSpeed,localAwa:Math.atan2(-dot(air,across),-dot(air,along))};result[name]=sail;
+  const sail={area,pressurePa,cutCamber:c.camber*jibShape,luffScale:name==='main'?scale*spreadMain:scale,chordScale:name==='jib'?scale*spreadJib:scale,trim:name==='main'?s.sheet:jibSheet,angle:beta,alpha:co.folded,cl,cd,lift:L,drag,drive:ff,sideForce:rr,rollMoment:m.roll,load:clamp(Math.hypot(ff,rr)/(area*170),0,1),luff:co.luff,stall:co.stall,exposure,side,point,force,twist,camber:clothCamber,fill:s.rig?.fill??0,localAirSpeed:sectionSpeed,localAwa:Math.atan2(-dot(air,across),-dot(air,along))};result[name]=sail;
   result.alpha+=co.folded*weight;result.cl+=cl*weight;result.cd+=cd*weight;result.luff+=co.luff*weight;result.stall+=co.stall*weight;result.exposure+=exposure*weight;result.lift+=L;result.drag+=drag;result.qArea+=q;result.drive+=ff;result.sideForce+=rr;
  }
  const unloaded=c.rigidWing
@@ -244,8 +254,8 @@ const displacedCache=new Map();
 function displacedGroups(c){if(displacedCache.has(c.id))return displacedCache.get(c.id);const data=P.hullSamples(c),patches=hullPatches(c),out={data,groups:(c.hullOffsets||[0]).map(offset=>({offset,cells:offset?data.points.map(p=>({...p,z:p.z+offset})):data.points,patches:offset?patches.map(p=>({...p,z:p.z+offset})):patches}))};displacedCache.set(c.id,out);return out;}
 function hullLoads(s,inputEnv,properties,withDamping=true,searchWater){
  const c=cfg(s),env={...envFor(inputEnv),waveCurrent:s.seaState,waveCurrentRate:s.seaStateRate||0,waveProfile:s.waveProfile},acc=accumulator(),prepared=displacedGroups(c),data=prepared.data,m=properties||massProperties(s),cp=Math.cos(s.pitch),sp=Math.sin(s.pitch),ch=Math.cos(s.heel),sh=Math.sin(s.heel),offsets=c.hullOffsets||[0],damping=clamp(env.motionDamping??1,.35,2),ax=P.axes(s.theta),hulls=[];
- const water=searchWater??P.waterForInstant(s.time,env);
- const sampleWater=water?.sample??P.waveAt,surfaceHeight=water?.height??P.waveHeightAt;
+ const water=searchWater??P.waterForInstant(s.time,env),buoyancyOnly=water?.buoyancyOnly;
+ const sampleWater=water?.sample??P.waveAt,surfaceHeight=water?.height??P.waveHeightAt,sampleCell=water?.cell??sampleWater,crest=water?.crest??Infinity;
  let buoyancy=0,submergedVolume=0,wetArea=0,area=0,slamForce=0,slamPeak=0,rigWet=0,buoyancyRoll=0,buoyancyPitch=0,rollCrew=0,pitchCrew=0,hullF=0,hullR=0,coamingClearance=Infinity,clearance=Infinity,clearanceRate=0;
  // Each catamaran hull has its own displacement integral, local entry
  // pressure and drag application point. There is no buoyant bridge volume.
@@ -255,28 +265,35 @@ function hullLoads(s,inputEnv,properties,withDamping=true,searchWater){
    const x=s.x+forward*ax.fx+r*ax.rx,y=s.y+forward*ax.fy+r*ax.ry,z=s.heave+up;
    const span=Math.max(.025,Math.abs(sp)*p.dx+Math.abs(cp*ch)*p.dy+Math.abs(cp*sh)*p.dz);
    const threshold=z-span*.5-1e-9,depth=Math.max(0,-s.heave-up);
-   if(threshold>0&&surfaceHeight(x,y,s.time,env,depth)<=threshold)continue;
-   const w=sampleWater(x,y,s.time,env,depth);
+   if(threshold>=crest||threshold>0&&surfaceHeight(x,y,s.time,env,depth)<=threshold)continue;
+   const w=sampleCell(x,y,s.time,env,depth);
    const fraction=clamp(.5+(w.height-s.heave-up)/span,0,1)*(p.dryAir?1-(s.cockpitWet||0):1);
    if(fraction<=0)continue;
    const volume=p.volume*fraction,fb=c.waterDensity*c.gravity*volume;
+   if(buoyancyOnly){buoyancy+=fb;continue;}
    const vel=s.heaveVelocity-s.heelRate*cp*r+s.pitchRate*forward-w.waterVz;
    const fd=withDamping?clamp(-c.heaveDamping*damping*volume/(m.mass/c.waterDensity)*vel,-.85*fb,fb*3):0,fz=fb+fd;
    acc.force.z+=fz;acc.roll-=cp*r*fz;acc.pitch+=forward*fz;
-   addForce(acc,s,p,V(c.waterDensity*volume*w.waterAx,c.waterDensity*volume*w.waterAy,0),'wave pressure');
+   // Same force and moment as addForce, without allocating a diagnostic
+   // object and transforming the position a second time for each cell.
+   const fx=c.waterDensity*volume*w.waterAx,fy=c.waterDensity*volume*w.waterAy;
+   const ff=fx*ax.fx+fy*ax.fy,rr=fx*ax.rx+fy*ax.ry;
+   acc.force.x+=fx;acc.force.y+=fy;
+   acc.roll+=ff*sp*r+rr*uy;acc.pitch-=ff*up;acc.yaw+=ff*r-rr*forward;
    buoyancy+=fb;hBuoyancy+=fb;submergedVolume+=volume;buoyancyRoll-=cp*r*fb;buoyancyPitch+=forward*fb;
   }
+  if(buoyancyOnly)continue;
   for(const p of group.patches){
    const wp=bodyPoint(s,p),threshold=wp.z-.015-1e-9,submerged=Math.max(0,-wp.z);
    area+=p.area;hArea+=p.area;
-   if(threshold>0&&surfaceHeight(wp.x,wp.y,s.time,env,submerged)<=threshold)continue;
+   if(threshold>=crest||threshold>0&&surfaceHeight(wp.x,wp.y,s.time,env,submerged)<=threshold)continue;
    const w=sampleWater(wp.x,wp.y,s.time,env,submerged),depth=w.height-wp.z,contact=smooth(-.015,.08,depth);
    wetArea+=contact*p.area;hWetArea+=contact*p.area;
    if(!withDamping||contact===0)continue;
    const vel=pointVelocity(s,p),down=Math.max(0,w.velocity+w.dx*vel.x+w.dy*vel.y-vel.z);
    const entry=contact*(1-smooth(.10,.55,depth)),n=bodyVector(s,p.normal);
    const pressure=.5*c.waterDensity*c.hullSlamCoefficient*p.area*down*down*entry*Math.max(0,n.z)
-     *smooth(0,.3,-dot(n,sub(vel,V(w.waterVx,w.waterVy,w.waterVz))));
+     *smooth(0,.3,-dot(n,sub(vel,P.waterVelocity(s,w))));
    if(pressure>0){const force=mul(n,pressure);addForce(acc,s,p,force);slamForce+=Math.max(0,force.z);hSlam+=Math.max(0,force.z);slamPeak=Math.max(slamPeak,down);}
   }
   const wetFraction=clamp(hWetArea/(hArea||1),0,1),wetDrag=Math.pow(wetFraction,.80),badHeel=1+1.5*Math.sin(s.heel)**2,dragPoint=V(0,c.deckY-c.hullDepth*.64,offset),local=pointVelocity(s,dragPoint),dragWorld=bodyPoint(s,dragPoint),orbital=sampleWater(dragWorld.x,dragWorld.y,s.time,env,Math.max(0,-dragWorld.z)),flow=P.waterVelocity(s,orbital),u=(local.x-flow.x)*ax.fx+(local.y-flow.y)*ax.fy,v=(local.x-flow.x)*ax.rx+(local.y-flow.y)*ax.ry,ff=-(c.hullLinearDrag*u+c.hullQuadraticDrag*u*Math.abs(u)+c.hullWaveDrag*u*Math.abs(u)**3)*wetDrag*badHeel/offsets.length,rr=-(c.hullLateralLinear*v+c.hullLateralQuadratic*v*Math.abs(v))*wetDrag*badHeel/offsets.length;
@@ -293,15 +310,27 @@ function hullLoads(s,inputEnv,properties,withDamping=true,searchWater){
  const weight=m.mass*c.gravity;
  const {roll:gravityRoll,pitch:gravityPitch}=addForce(acc,s,m.cg,V(0,0,-weight));
  // Sealed mast/wing and crew volume retain flotation after a capsize.
- for(let i=0;i<9;i++){const p=V(c.mastX,c.boomY+(i+.5)/9*(c.mastTop-c.boomY),0),wp=bodyPoint(s,p),w=sampleWater(wp.x,wp.y,s.time,env),wet=smooth(-.05,.4,w.height-wp.z);rigWet+=wet/9;if(!wet)continue;const fb=wet*c.mastFloatVolume/9*c.waterDensity*c.gravity,vel=pointVelocity(s,p),drag=withDamping?mul(sub(vel,V(0,0,w.velocity)),-wet*(c.rigDragLinear+c.rigDragQuadratic*len(vel))):V();addForce(acc,s,p,add(V(0,0,fb),drag));buoyancy+=fb;}
+ for(let i=0;i<9;i++){
+  const p=V(c.mastX,c.boomY+(i+.5)/9*(c.mastTop-c.boomY),0),wp=bodyPoint(s,p);
+  const w=sampleWater(wp.x,wp.y,s.time,env,Math.max(0,-wp.z)),wet=smooth(-.05,.4,w.height-wp.z);
+  rigWet+=wet/9;if(!wet)continue;
+  const fb=wet*c.mastFloatVolume/9*c.waterDensity*c.gravity;
+  buoyancy+=fb;
+  if(buoyancyOnly)continue;
+  const relative=sub(pointVelocity(s,p),P.waterVelocity(s,w));
+  const drag=withDamping?mul(relative,-wet*(c.rigDragLinear+c.rigDragQuadratic*len(relative))):V();
+  addForce(acc,s,p,add(V(0,0,fb),drag));
+ }
  const crew=B.foilerCrewPositions(s);
  for(const p of crew){
   const wp=bodyPoint(s,p),water=surfaceHeight(wp.x,wp.y,s.time,env),wet=smooth(-.03,.4,water-wp.z);
   const fb=wet*c.crewFloatVolume/crew.length*c.waterDensity*c.gravity;
-  addForce(acc,s,p,V(0,0,fb));buoyancy+=fb;
+  buoyancy+=fb;if(buoyancyOnly)continue;
+  addForce(acc,s,p,V(0,0,fb));
   const point=P.bodyOffset(s,p),g=-p.mass*c.gravity*(s.massScale||1);
   rollCrew+=point.dHeel*g;pitchCrew+=point.dPitch*g;
  }
+ if(buoyancyOnly)return {buoyancy,weight};
  const wetFraction=clamp(wetArea/(area||1),0,1),wetDrag=Math.pow(wetFraction,.80);
  const rotationalDamping={roll:-c.rollDamping*s.heelRate*wetDrag*damping,pitch:-c.pitchDamping*s.pitchRate*wetDrag*damping,yaw:-(c.yawLinearDamping*s.omega+c.yawQuadraticDamping*s.omega*Math.abs(s.omega))*wetDrag*damping};acc.roll+=rotationalDamping.roll;acc.pitch+=rotationalDamping.pitch;acc.yaw+=rotationalDamping.yaw;
  return{...acc,hulls,rotationalDamping,waterContactDampingFraction:wetDrag,controlClearance:hulls.reduce((n,h)=>n+h.clearance/hulls.length,0),controlClearanceRate:hulls.reduce((n,h)=>n+h.clearanceRate/hulls.length,0),buoyancy,weight,vertical:acc.force.z,submergedVolume,totalDisplacedVolume:buoyancy/(c.waterDensity*c.gravity),totalVolume:data.volume*offsets.length,hullWetFraction:wetFraction,clearance,clearanceRate,slamForce,slamSeverity:clamp(slamForce/weight,0,4),slamPeak,rigWet,coamingClearance,cockpitWet:s.cockpitWet||0,hullF,hullR,rollBuoyancy:buoyancyRoll,pitchBuoyancy:buoyancyPitch,rollGravity:gravityRoll,pitchGravity:gravityPitch,rollCrew,pitchCrew,cg:m.cg};
@@ -403,6 +432,9 @@ function catFlightReference(s,c,hull,ctrl,forwardSpeed,dt){
 // the current gust, wave, rotation or contact moment. Fast bounded attitude
 // feedback and slower height control are allocated through real foil flaps.
 // No integrator is used, so travel/rate saturation cannot wind up hidden trim.
+// The crew flies lower through a tack or gybe, so the foil on the outside of
+// the turn stays well under the surface and does not draw air.
+function flightHeightFor(s,c){return c.flightHeight-(c.flightTurnHeightReduction??0)*smooth(.09,.26,Math.abs(s.omega));}
 function flightCommands(s,env,dt,m,hull,sail,water){
  const c=cfg(s),cat=isCat(c),f=s.foiling,weight=m.mass*c.gravity,damping=clamp(env.motionDamping??1,.35,2),keys=foilKeys(s);
  const ctrl=f.controller||(f.controller={trimRoll:0,trimPitch:0,trimAeroVertical:0,initialized:false});
@@ -416,7 +448,7 @@ function flightCommands(s,env,dt,m,hull,sail,water){
  else{ctrl.trimRoll+=(externalRoll-ctrl.trimRoll)*blend;ctrl.trimPitch+=(externalPitch-ctrl.trimPitch)*blend;ctrl.trimAeroVertical+=(sail.fz-ctrl.trimAeroVertical)*blend;}
  const axes=P.axes(s.theta),flow=P.waterVelocity(s),forwardSpeed=(s.vx-flow.x)*axes.fx+(s.vy-flow.y)*axes.fy;
  const ride=c.rideControl?catFlightReference(s,c,hull,ctrl,forwardSpeed,dt):null;
- const clearance=ride?.clearance??hull.clearance,clearanceRate=ride?.rate??hull.clearanceRate,targetHeight=ride?.height??c.flightHeight;
+ const clearance=ride?.clearance??hull.clearance,clearanceRate=ride?.rate??hull.clearanceRate,targetHeight=ride?.height??flightHeightFor(s,c);
  const targetVerticalVelocity=clamp((c.flightHeightRateGain??1.20)*(targetHeight-clearance),-(c.flightDescentRate??.85),c.flightClimbRate??.95);
  const verticalAcceleration=clamp((c.flightVerticalRateGain??(cat?1.8:1.65))*(targetVerticalVelocity-clearanceRate),-2.6,2.6);
  const release=(1-smooth(.015,.35,hull.hullWetFraction))*smooth(-.1,.30,clearance),bankMax=c.flightBankLimit??(cat?4*D:7*D),bankGain=c.flightBankGain??(cat?.25:.36),targetHeel=clamp(-Math.atan2(forwardSpeed*s.omega,c.gravity)*bankGain,-bankMax,bankMax)*release;
@@ -454,14 +486,17 @@ function catAutoFoils(s,controls,env,dt,m,hull,sail,water){
   if(!rudder){a.targetArm=0;const targetRate=clamp(-a.arm*1.8,-c.foilArmRate,c.foilArmRate),oldRate=a.armRate;a.armRate=move(oldRate,targetRate,c.foilArmAcceleration*dt);a.armAcceleration=(a.armRate-oldRate)/(dt||1);a.arm=clamp(a.arm+a.armRate*dt,0,c.foilUpAngle);a.deployment=1-a.arm/c.foilUpAngle;}
   let flap=0,flapRate=0,targetMean=0;const targets=[];
   const wetParts=a.parts.reduce((total,p)=>total+p.wet,0);
+  // The windward foils can only pull down so hard. Beyond that the hull lifts
+  // and the crew has to ease the wing, or the boat goes over.
+  const load=Math.max(allocation[k],-(rudder?c.rudderDownforceLimit:c.foilDownforceLimit)*m.mass*c.gravity);
   let saturated=false;
   for(let i=0;i<a.parts.length;i++){
-   const part=a.parts[i],requested=allocation[k]*part.wet/(wetParts||1);
+   const part=a.parts[i],requested=load*part.wet/(wetParts||1);
    const field=rudder?'flap':i===0?'flapInner':'flapOuter',old=a[field]??a.flap;
    const solution=foilFlapTarget(part,requested,low,high,old),target=solution.flap;
    saturated||=solution.saturated;
    a[field]=move(old,s.capsized||s.recovering?0:target,(rudder?c.rudderFlapRate:c.foilFlapRate)*dt);flap+=a[field]/a.parts.length;flapRate+=(a[field]-old)/(dt||1)/a.parts.length;targetMean+=target/a.parts.length;targets.push(target);part.requestedVertical=requested;part.targetFlap=target;}
-  a.flap=flap;a.flapRate=flapRate;a.targetFlap=targetMean;a.targetFlapInner=targets[0];a.targetFlapOuter=targets[1]??targets[0];a.requestedVertical=allocation[k];a.saturated=saturated;
+  a.flap=flap;a.flapRate=flapRate;a.targetFlap=targetMean;a.targetFlapInner=targets[0];a.targetFlapOuter=targets[1]??targets[0];a.requestedVertical=load;a.saturated=saturated||load!==allocation[k];
  }
  f.raisedSide=0;f.commandedFoil='both';f.heightError=f.targetHeight-hull.controlClearance;f.requestedVertical=vertical;f.requestedRoll=roll;f.requestedPitch=pitch;f.controllerSaturated=keys.some(k=>s.foils[k].saturated||Math.abs(s.foils[k].targetFlap-s.foils[k].flap)>.02);
 }
@@ -470,7 +505,7 @@ function autoFoils(s,controls,env,dt,m,hull,sail,water){
  const c=cfg(s),f=s.foiling,w=sail.wind,awa=w.awa,damping=clamp(env.motionDamping??1,.35,2);f.autopilot=true;
  if(awa!=null&&w.aws>.4&&Math.abs(awa)>c.foilSideHysteresis&&Math.abs(awa)<150*D){const side=-Math.sign(awa);if(side!==f.leewardSide){f.overlap=c.foilOverlapSeconds;f.leewardSide=side;}}
  f.windwardSide=-f.leewardSide;if(Math.abs(s.rudder)>2.5*D||Math.abs(s.omega)>.055)f.overlap=c.foilOverlapSeconds;else f.overlap=Math.max(0,(f.overlap||0)-dt);
- const targetHeight=c.flightHeight;f.targetHeight=targetHeight;
+ const targetHeight=flightHeightFor(s,c);f.targetHeight=targetHeight;
  const command=flightCommands(s,env,dt,m,hull,sail,water),desiredVertical=command.vertical,desiredRoll=command.roll,desiredPitch=command.pitch;
  const desired=[];const leverRoll=[],leverPitch=[];
  for(const side of [-1,1,0]){const pose=foilPose(s,side),normal=s.foils[side===0?'rudder':side<0?'port':'starboard'].liftDirection||bodyVector(s,pose.wingNormal),nz=Math.abs(normal.z)>.16?normal.z:Math.sign(normal.z||1)*.16,acc=accumulator();addForce(acc,s,pose.wingCentre,mul(normal,1/nz));leverRoll.push(acc.roll);leverPitch.push(acc.pitch);}
@@ -552,7 +587,7 @@ function autoFoils(s,controls,env,dt,m,hull,sail,water){
  f.commandedFoil=f.overlap>0?'both':canSingle?(f.leewardSide<0?'port':'starboard'):'both';f.heightError=targetHeight-hull.clearance;f.requestedVertical=desiredVertical;f.requestedRoll=desiredRoll;f.requestedPitch=desiredPitch;f.singleFoilCapacity=capacity;f.windwardDemand=windwardDemand;f.controllerSaturated=['port','starboard','rudder'].some(k=>s.foils[k].saturated||Math.abs(s.foils[k].targetFlap-s.foils[k].flap)>.02);
 }
 function equilibrium(s,env,measure){
- const before=s.heave,water=P.waterForHeaveSearch(measure);
+ const before=s.heave,water=P.waterForHeaveSearch(measure,true);
  const properties=water?massProperties(s):null;
  let lo=-4,hi=5;
  try{
@@ -630,10 +665,11 @@ function updateRigidWing(s,c,dt,rescuing){
 }
 function advance(s,controls,env,h){
  const c=cfg(s),rescueActive=!!root.SailingRecovery?.active(s),ctrl=rescueActive?{steer:0,trim:0,crewPose:1,crew:0}:controls||{};s.time+=h;P.advanceSea(s,env,h);// Foil boats use the same keyboard response; the rig retains its own dynamics.
- P.updateSheet(s,c,ctrl,env,h);
+ P.updateSheet(s,c,s.capsizeMotion&&env.autoRecovery!==false?{sheetTarget:0,trimFast:true}:ctrl,env,h);
  if(rescueActive){s.rudder=move(s.rudder,0,h*c.rudderCenterRate);s.helmTarget=0;}else P.updateHelm(s,ctrl,env,h);
  const before=movingMassPoints(s),oldBoomRate=s.boomRate;
  P.updateCrew(s,ctrl,env,h);
+ P.updateSailSet(s,c,ctrl.rig,h);
  updateReef(s,c,ctrl.rig?.reef,h);
  if(Number.isFinite(ctrl.rig?.jibSheet)){
   s.rig.jibSheet=P.advanceTrimLine(s.rig.jibSheet??s.sheet,ctrl.rig.jibSheet,c,env,h);
@@ -644,13 +680,22 @@ function advance(s,controls,env,h){
  let sail=aero(s,env);
  const boom=P.updateBoom(s,c,sail,env,h,lively);
  sail=aero(s,env);
- const waterAt=P.waterForInstant(s.time,{...env,waveCurrent:s.seaState,waveCurrentRate:s.seaStateRate||0,waveProfile:s.waveProfile});
+ const sea={...env,waveCurrent:s.seaState,waveCurrentRate:s.seaStateRate||0,waveProfile:s.waveProfile};
+ const waterAt=P.waterForInstant(s.time,sea);
  const foilWater=waterAt&&foilWaterPasses(waterAt);
  let m=massProperties(s),hull=hullLoads(s,env,m,true,waterAt),water=foilLoads(s,env,h,foilWater);
  autoFoils(s,ctrl,env,h,m,hull,sail,water);
  m=massProperties(s);
  foilWater?.reset();
  water=foilLoads(s,env,0,foilWater);
+ const cloth=P.immersedMain(s,c,sea,sail.main,h);
+ if(cloth){
+  const axes=P.axes(s.theta);
+  hull.force.x+=cloth.forward*axes.fx+cloth.side*axes.rx;
+  hull.force.y+=cloth.forward*axes.fy+cloth.side*axes.ry;
+  hull.force.z+=cloth.vertical;hull.vertical=hull.force.z;
+  hull.roll+=cloth.roll;hull.pitch+=cloth.pitch;hull.yaw+=cloth.yaw;hull.immersedMain=cloth;
+ }
  const gravityAtCg=P.bodyOffset(s,m.cg),gravityRoll=-hull.weight*gravityAtCg.dHeel,gravityPitch=-hull.weight*gravityAtCg.dPitch;
  hull.roll+=gravityRoll-hull.rollGravity;hull.pitch+=gravityPitch-hull.pitchGravity;
  hull.rollGravity=gravityRoll;hull.pitchGravity=gravityPitch;
@@ -688,7 +733,7 @@ function advance(s,controls,env,h){
   {before:before.map(p=>({p})),points:m.moving.map(p=>({p,mass:p.mass})),oldBoomRate,boomInertia:c.boomInertia});
  if(s.foiling.controller)Object.assign(s.foiling.controller,{actualFoilVertical:water.vertical,actualFoilRoll:water.roll,actualFoilPitch:water.pitch,actualRollAcceleration:(s.heelRate-rollRate)/h,actualPitchAcceleration:(s.pitchRate-pitchRate)/h,actualVerticalAcceleration:total.force.z/m.mass,hullDamping:{...hull.rotationalDamping},hullContactFraction:hull.hullWetFraction});
  s.cockpitWet+=(smooth(.03,-.10,hull.coamingClearance)-s.cockpitWet)*(1-Math.exp(-h/(hull.coamingClearance<0?c.floodFillSeconds:c.floodDrainSeconds)));
- if(Math.abs(wrap(s.heel))>c.capsizeAngle||Math.abs(wrap(s.pitch))>65*D)s.capsized=true;
+ root.SailingRecovery.observe(s,c,hull);
  const ax=P.axes(s.theta);s.hydro={...hull,weight:m.mass*c.gravity,cg:m.cg};s.forces={forward:total.force.x*ax.fx+total.force.y*ax.fy,side:total.force.x*ax.rx+total.force.y*ax.ry,world:total.force,vertical:total.force.z,aeroVertical:sail.fz,roll:total.roll,pitch:total.pitch,yaw:total.yaw,yawAssist:0,yawPhysical:physicalYaw,yawRecovery:rescue.yaw,rollPhysical,pitchPhysical,recoveryVertical:rescue.fz,recoveryDrag:{x:rescue.fx,y:rescue.fy},yawRudder:water.rudderYaw,ground,rollSail:sail.rollMoment,rollHull:hull.roll,rollHydro:water.roll,rollCrew:hull.rollCrew,rollDamping:hull.rotationalDamping?.roll||0,pitchDamping:hull.rotationalDamping?.pitch||0,yawDamping:hull.rotationalDamping?.yaw||0,buoyancy:hull.buoyancy,weight:m.mass*c.gravity,hullF:hull.hullF,hullR:hull.hullR,foilVertical:water.vertical,foilDrag:water.foilDrag,inertiaRoll:m.inertiaRoll,inertiaPitch:m.inertiaPitch,inertiaYaw:m.inertiaYaw,armReaction:reaction.force,armReactionRoll:reaction.roll,recoveryRoll,recoveryPitch,boomTorque:boom.torque,boomReaction:boom.reaction,mass:m.mass,board:{forward:0,side:0},rudder:s.foils.rudder||s.foils.rudderPort};
  if(env.forceDiagnostics){
   s.forces.balance=balance;s.forces.ledger=forceLedger;

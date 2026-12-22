@@ -11,8 +11,9 @@ const { RoomSimulation,Sim,neutral,roomWeather } = require('./room');
 const PORT = Number(process.env.PORT || 3001);
 const HOST = process.env.HOST || '0.0.0.0';
 const browserAuthority = process.env.TACK_LIVE_AUTHORITY === 'browser';
-const MAX_PLAYERS = browserAuthority ? 2 : 6, GRACE_MS = 30000, LOBBY_TTL = 60*60*1000;
+const MAX_PLAYERS = browserAuthority ? 4 : 6, GRACE_MS = 30000, LOBBY_TTL = 60*60*1000;
 const MAX_MESSAGE = browserAuthority ? 128*1024 : 65536, MAX_BUFFER = 256*1024;
+const MESSAGES_PER_SECOND = 100, MESSAGE_BURST = 400;
 const playerPalette = ['#fbbf4c','#63cbd7','#ee785c','#bd9cf5','#8dcc6b','#ef89ba'];
 const rooms = new Map(), attempts = new Map();
 const origins = (process.env.TACK_WEB_ORIGINS || '').split(',').map(value=>value.trim()).filter(Boolean);
@@ -206,11 +207,11 @@ function readControl(m,boat) {
       !Number.isFinite(m.trim)||!validUnit(m.trim)||!inRange(m.sheetTarget,0,1)||![1,2,3].includes(m.crewPose)||
       (m.difficulty!==undefined&&!['easy','hard'].includes(m.difficulty))||!validUnit(m.crew)||!validUnit(m.foreAft)||
       ![m.trimFast,m.steerDigital,m.spinnaker,m.ironsHelp].every(validSwitch)||
-      !inRange(m.controlRate,.6,1.6)||!inRange(m.controlSensitivity,.5,1.5)||!inRange(m.motionDamping,.6,1.6)||
+      ![undefined,-1,0,1].includes(m.trimKey)||!inRange(m.controlRate,.6,1.6)||!inRange(m.controlSensitivity,.5,1.5)||!inRange(m.motionDamping,.6,1.6)||
       (m.downwindType!==undefined&&!['spinnaker','gennaker','code0'].includes(m.downwindType))) return null;
   const control={ steer:m.steer,trim:m.trim,sheetTarget:m.sheetTarget,crew:m.crew??0,foreAft:m.foreAft??0,crewPose:m.crewPose,
     difficulty:m.difficulty??'hard',ironsHelp:m.ironsHelp??false,spinnaker:m.spinnaker??false,
-    downwindType:m.downwindType??'spinnaker',trimFast:m.trimFast??true,steerDigital:m.steerDigital??true,
+    downwindType:m.downwindType??'spinnaker',trimFast:m.trimFast??true,trimKey:m.trimKey??0,steerDigital:m.steerDigital??true,
     controlRate:m.controlRate??1,controlSensitivity:m.controlSensitivity??1,motionDamping:m.motionDamping??1 };
   if(m.crewInput!==undefined){
     const input=m.crewInput;
@@ -224,10 +225,10 @@ function readControl(m,boat) {
   const sheet=value=>value===undefined||Number.isFinite(value)&&value>=0&&value<=1;
   if (!rig||typeof rig!=='object'||Array.isArray(rig)||
       (rig.reef!==undefined&&![0,1,2].includes(rig.reef))||(rig.headsail!==undefined&&![0,1].includes(rig.headsail))||
-      !sheet(rig.jibSheet)||!sheet(rig.extraSheet)||
+      !sheet(rig.jibSheet)||!sheet(rig.extraSheet)||!validSwitch(rig.mainDown)||!validSwitch(rig.jibDown)||
       (boat!=='yacht'&&[rig.headsail,rig.extraSheet].some(value=>value!==undefined))||
       (boat==='laser'&&rig.jibSheet!==undefined)) return null;
-  control.rig={reef:rig.reef,headsail:rig.headsail,jibSheet:rig.jibSheet,extraSheet:rig.extraSheet};
+  control.rig={reef:rig.reef,headsail:rig.headsail,jibSheet:rig.jibSheet,extraSheet:rig.extraSheet,mainDown:rig.mainDown,jibDown:rig.jibDown};
   return control;
 }
 
@@ -367,13 +368,18 @@ wss.on('connection',(ws,req)=>{
   ws.ip=process.env.TACK_TRUST_PROXY==='1'&&req.headers['x-forwarded-for']
     ?req.headers['x-forwarded-for'].split(',').at(-1).trim():req.socket.remoteAddress;
   ws.alive=true;
-  ws.windowStart=Date.now();
-  ws.messageCount=0;
+  ws.allowance=MESSAGE_BURST;
+  ws.allowanceAt=Date.now();
   ws.on('pong',()=>{ws.alive=true;});
   ws.on('message',(data,binary)=>{
     const now=Date.now();
-    if (now-ws.windowStart>=1000) { ws.windowStart=now; ws.messageCount=0; }
-    if (++ws.messageCount>100||binary) { ws.close(1008,'For mange eller ugyldige beskeder'); return; }
+    // A pong can wait behind queued helm input. That input proves the link too.
+    ws.alive=true;
+    // A stalled network delivers several seconds of ordinary helm input at
+    // once. Permit that burst, but hold the sustained rate.
+    ws.allowance=Math.min(MESSAGE_BURST,ws.allowance+Math.max(0,now-ws.allowanceAt)*MESSAGES_PER_SECOND/1000);
+    ws.allowanceAt=now;
+    if (--ws.allowance<0||binary) { ws.close(1008,'For mange eller ugyldige beskeder'); return; }
     try { handle(ws,JSON.parse(data.toString())); }
     catch (err) { log('message-error',ws.room,ws.player,{ error:err.name }); fail(ws,'Ugyldig besked.'); }
   });

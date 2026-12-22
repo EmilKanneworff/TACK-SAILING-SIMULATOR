@@ -159,18 +159,23 @@ test('hard steering follows the water at the rudder when drifting or backing',as
  const result=await page.evaluate(()=>{
   const P=SailPhysics;
   const env={...P.DEFAULT_ENV,boatId:'laser',difficulty:'hard',speed:0,waves:0,gusts:0,shelter:false};
-  function sample(vx,waterX){
+  function sample(vx,waterX,steer=.65){
    const state=P.createState({x:0,y:-13000,theta:0,vx,vy:0,waterX,waterY:0,crewPose:1,crewSide:0,crewSideBlend:0},env);
    let impulse=0;
    for(let i=0;i<40;i++){
-    P.step(state,{steer:.65,steerDigital:false,crewPose:1},env,1/60);
+    P.step(state,{steer,steerDigital:false,crewPose:1},env,1/60);
     impulse+=state.forces.yawRudder/60;
    }
    return {rudder:state.rudder,flow:state.steering.localForward,impulse,heading:state.theta,assist:state.forces.yawAssist};
   }
-  return {still:sample(0,0),forward:sample(3,0),reverse:sample(-3,0),stationaryInCurrent:sample(0,3)};
+  return {still:sample(0,0,0),sweep:sample(0,0),forward:sample(3,0),reverse:sample(-3,0),stationaryInCurrent:sample(0,3)};
  });
+ // At rest a stationary rudder has no flow. A moving blade displaces
+ // water briefly even without boat speed, producing a small yaw impulse.
  expect(Math.abs(result.still.impulse)).toBeLessThan(.2);
+ expect(result.sweep.impulse).toBeLessThan(-.2);
+ expect(Math.abs(result.sweep.impulse)).toBeLessThan(.08*Math.abs(result.forward.impulse));
+ expect(Math.abs(result.sweep.heading)).toBeLessThan(.01);
  expect(result.forward.rudder).toBeGreaterThan(.08);
  expect(result.reverse.rudder).toBeLessThan(-.08);
  expect(result.stationaryInCurrent.rudder).toBeLessThan(-.08);

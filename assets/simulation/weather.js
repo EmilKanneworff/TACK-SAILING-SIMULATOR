@@ -12,26 +12,26 @@
   const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
   const finite=(v,fallback)=>typeof v==='number'&&Number.isFinite(v)?v:fallback;
   const COLORS=['skyTop','skyBottom','waterNear','waterDeep','horizon','sunColor','hemiSky','hemiGround','cloudColor'];
-  const BASE={skyTop:'#438ebd',skyBottom:'#c5e0ed',waterNear:'#315d65',waterDeep:'#24495f',horizon:'#9abaca',sunColor:'#fff0d6',hemiSky:'#d3edff',hemiGround:'#315d5d',cloudColor:'#f6fbfa',sunIntensity:2.8,hemiIntensity:1.80,exposure:1.04,sunElevation:.75,sunWarmth:.12};
+  const BASE={skyTop:'#438ebd',skyBottom:'#c5e0ed',waterNear:'#3a6a60',waterDeep:'#35534f',horizon:'#9abaca',sunColor:'#fff0d6',hemiSky:'#d3edff',hemiGround:'#315d5d',cloudColor:'#f6fbfa',sunIntensity:2.8,hemiIntensity:1.80,exposure:1.04,sunElevation:.75,sunWarmth:.12};
   const make=(id,name,description,conditions,visual)=>Object.freeze({id,name,description,...conditions,visual:Object.freeze({...BASE,...visual})});
   const PRESETS=Object.freeze({
     clear:make('clear','Solskin','Klart lys, små skyer og roligt vand.',
       {speed:5,gusts:.20,waves:.35,rain:0,fog:.04,clouds:.18},{}),
     overcast:make('overcast','Overskyet','Et tæt skydække, blødt lys og frisk vind.',
       {speed:6,gusts:.24,waves:.50,rain:0,fog:.16,clouds:.86},
-      {skyTop:'#748b9a',skyBottom:'#c0ccce',waterNear:'#287d82',waterDeep:'#3b697a',horizon:'#a2b8bd',sunColor:'#e1e9e9',hemiSky:'#c8d8e1',cloudColor:'#aabac1',sunIntensity:.85,hemiIntensity:2.35,exposure:1.04,sunElevation:.64,sunWarmth:.02}),
+      {skyTop:'#748b9a',skyBottom:'#c0ccce',waterNear:'#3d726b',waterDeep:'#46635f',horizon:'#a2b8bd',sunColor:'#e1e9e9',hemiSky:'#c8d8e1',cloudColor:'#aabac1',sunIntensity:.85,hemiIntensity:2.35,exposure:1.04,sunElevation:.64,sunWarmth:.02}),
     rain:make('rain','Regn','Synlig regn, mørkere vand og jævne vindpust.',
       {speed:7,gusts:.32,waves:.68,rain:.68,fog:.26,clouds:.96},
-      {skyTop:'#5a6c7d',skyBottom:'#99adb5',waterNear:'#24646e',waterDeep:'#304e65',horizon:'#8da4ae',sunColor:'#c1d6e2',hemiSky:'#a8bdcc',hemiGround:'#2c535a',cloudColor:'#8599a7',sunIntensity:.48,hemiIntensity:2.0,exposure:1.0,sunElevation:.57,sunWarmth:0}),
+      {skyTop:'#5a6c7d',skyBottom:'#99adb5',waterNear:'#335f5a',waterDeep:'#38514f',horizon:'#8da4ae',sunColor:'#c1d6e2',hemiSky:'#a8bdcc',hemiGround:'#2c535a',cloudColor:'#8599a7',sunIntensity:.48,hemiIntensity:2.0,exposure:1.0,sunElevation:.57,sunWarmth:0}),
     fog:make('fog','Tåge','Kort sigtbarhed og let vind. Følg kompas og bøjer.',
       {speed:3,gusts:.10,waves:.22,rain:0,fog:.92,clouds:.62},
-      {skyTop:'#b3c7cd',skyBottom:'#d4dfe0',waterNear:'#719e9e',waterDeep:'#789aa7',horizon:'#cad7d8',sunColor:'#edf0df',hemiSky:'#e0e8e6',cloudColor:'#d3dedf',sunIntensity:.65,hemiIntensity:2.25,exposure:1.08,sunElevation:.60,sunWarmth:.08}),
+      {skyTop:'#b3c7cd',skyBottom:'#d4dfe0',waterNear:'#73958c',waterDeep:'#76908d',horizon:'#cad7d8',sunColor:'#edf0df',hemiSky:'#e0e8e6',cloudColor:'#d3dedf',sunIntensity:.65,hemiIntensity:2.25,exposure:1.08,sunElevation:.60,sunWarmth:.08}),
     squall:make('squall','Bygevejr','Kraftige pust, tæt regn og flere bølgetoppe.',
       {speed:10,gusts:.50,waves:.95,rain:.95,fog:.38,clouds:1},
-      {skyTop:'#354b61',skyBottom:'#7a929e',waterNear:'#205361',waterDeep:'#253f57',horizon:'#728d9c',sunColor:'#afc7db',hemiSky:'#91a9bf',hemiGround:'#243d49',cloudColor:'#657f91',sunIntensity:.30,hemiIntensity:1.75,exposure:1.0,sunElevation:.46,sunWarmth:0}),
+      {skyTop:'#354b61',skyBottom:'#7a929e',waterNear:'#2a4f4c',waterDeep:'#2c4346',horizon:'#728d9c',sunColor:'#afc7db',hemiSky:'#91a9bf',hemiGround:'#243d49',cloudColor:'#657f91',sunIntensity:.30,hemiIntensity:1.75,exposure:1.0,sunElevation:.46,sunWarmth:0}),
     sunset:make('sunset','Solnedgang','Lav sol, varmt lys og en roligere aftenbrise.',
       {speed:4.5,gusts:.14,waves:.30,rain:0,fog:.14,clouds:.28},
-      {skyTop:'#5a789f',skyBottom:'#f2c7a2',waterNear:'#477f88',waterDeep:'#3e617d',horizon:'#d9b9a4',sunColor:'#ffd09b',hemiSky:'#b7c0da',hemiGround:'#716c63',cloudColor:'#f0c7b5',sunIntensity:2.6,hemiIntensity:1.9,exposure:1.12,sunElevation:.12,sunWarmth:1})
+      {skyTop:'#5a789f',skyBottom:'#f2c7a2',waterNear:'#4d7770',waterDeep:'#455d5f',horizon:'#d9b9a4',sunColor:'#ffd09b',hemiSky:'#b7c0da',hemiGround:'#716c63',cloudColor:'#f0c7b5',sunIntensity:2.6,hemiIntensity:1.9,exposure:1.12,sunElevation:.12,sunWarmth:1})
   });
   const LIST=Object.freeze(Object.values(PRESETS));
   const DEFAULTS=Object.freeze({weather:'clear',rain:0,fog:.04,clouds:.18});

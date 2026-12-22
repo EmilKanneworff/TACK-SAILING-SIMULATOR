@@ -83,10 +83,17 @@
    sailArea:7.06,mastX:1.02,mastTop:6.18,mastDragArea:.31,boomY:.98,boomLength:2.73,sailLuff:5.15,sailCPChord:1.04,sailCPHeight:2.66,
    daggerArea:.245,daggerDepth:1.02,daggerChord:.30,daggerX:.05,rudderArea:.105,rudderChord:.205,rudderRake:.10,
    yawInertia:182,rollInertia:57,pitchInertia:220,boomInertia:4.8,boomDamping:10,
-   sheetCurve:.90,sheetReleaseRate:.85,sheetReleaseKeyRate:1.55,
-   hullLinearDrag:2.8,hullQuadraticDrag:2.7,hullWaveDrag:.60,hullWaveRise:{from:.54,to:.70,extra:.40},hullLateralLinear:22,hullCrossflowCD:.82,
+   sheetCurve:.90,sheetReleaseRate:.85,sheetReleaseKeyRate:1.55,sheetRunFactor:5,
+   // Skin friction on 2.6 m² of wet bottom. The wave hump rises near hull
+   // speed and flattens once the hull climbs onto its own bow wave.
+   hullLinearDrag:.8,hullQuadraticDrag:4.1,hullWaveDrag:0,hullWaveHump:{from:.22,to:.66,force:33},trimDrag:700,hullLateralLinear:22,hullCrossflowCD:.82,
    // Passive roll damping gives the sailor time to retract after a warning;
    // the righting curve and capsize angle remain physical, with no immunity.
+   // Share of the ideal sway-water moment left after shedding at the transom
+   // and centreboard. The full moment spun a heeled boat into the wind.
+   attachedSwayFlow:.3,
+   // Beyond this heel a sailor on the high side slides down into the sail.
+   crewSlipAngle:60*D,
    yawLinearDamping:27,yawQuadraticDamping:22,rollDamping:260,
    cockpitMinX:-1.25,cockpitMaxX:.32,cockpitHalfWidth:.35,cockpitFloorY:.04,
    flotationVolume:.86,color:'#608b96'}),
@@ -105,14 +112,14 @@
    shape:[[-.48,.88],[-.36,.98],[-.17,1],[.04,.95],[.24,.77],[.4,.41],[.515,.012]],
    hullMass:880,rigMass:150,equipmentMass:170,ballastMass:760,crewMass:240,hullCGX:-.08,hullCGY:.10,rigCGY:4.4,
    ballastX:.10,ballastY:-1.65,ballastVolume:.096,keelBottomY:-1.80,keelTopY:-.40,keelChord:1.18,keelArea:1.95,
-   sailArea:55,mainArea:35,jibArea:20,mastX:1.20,mastTop:13.6,boomY:1.30,boomLength:4.72,sailLuff:12.1,
+   sailFloggingCD:.09,mastDragArea:2.6,railDragArea:.17,broachYaw:.0032,sailArea:55,mainArea:35,jibArea:20,mastX:1.20,mastTop:13.6,boomY:1.30,boomLength:4.72,sailLuff:12.1,
    sailCPChord:1.90,sailCPHeight:5.85,mainCPX:-.62,mainCPHeight:5.85,jibCPX:1.65,jibCPHeight:5.15,
    jibTackX:4.55,jibTackY:.77,jibHeadX:1.20,jibHeadY:12.5,jibLuff:12.20,
    daggerArea:1.95,daggerDepth:2.40,daggerCPY:-1.0,daggerChord:1.18,daggerX:.10,rudderArea:.62,rudderDepth:2.00,rudderChord:.44,rudderX:-4.24,rudderOffsets:[-.90,.90],
    yawInertia:17400,rollInertia:1850,pitchInertia:17500,boomInertia:32,boomDamping:90,
    hullLinearDrag:21,hullQuadraticDrag:24,hullWaveDrag:1.65,hullWaveHeelDrag:2.5,hullLateralLinear:160,hullCrossflowCD:.85,
    yawLinearDamping:1170,yawQuadraticDamping:1540,heaveDamping:10800,rollDamping:2500,pitchDamping:6600,
-   boomMin:4*D,boomMax:83*D,sheetRate:.24,sheetCurve:.82,sheetReleaseRate:.43,sheetReleaseKeyRate:1.05,rudderMax:28*D,rudderRate:1.64,baseTwist:5*D,pressureTwist:34*D,sailCLMax:1.3,foilProfileCD:.008,
+   boomMin:4*D,boomMax:83*D,sheetRate:.24,sheetCurve:.82,sheetReleaseRate:.43,sheetReleaseKeyRate:1.05,sheetRunFactor:3,rudderMax:28*D,rudderRate:1.64,baseTwist:5*D,pressureTwist:34*D,sailCLMax:1.3,foilProfileCD:.008,
    cockpitMinX:-4.24,cockpitMaxX:-.64,cockpitHalfWidth:1.00,cockpitFloorY:.37,cockpitRadius:.16,crewX:-3.25,crewOffsets:[0,1.13,2.26],crewFloatVolume:.216,
    hydroNx:14,hydroNz:8,hydroNy:5,mastFloatVolume:.027,rigDragLinear:17,rigDragQuadratic:11,rigRollDamping:1700,rigPitchDamping:3300,rigYawDamping:1400,capsizeAngle:100*D,
    ironsSpeed:.8,ironsYawAcceleration:.045,ironsMaxYawRate:7*D,flotationVolume:15,color:'#163e66'}),
@@ -125,16 +132,16 @@
    shape:[[-.48,.69],[-.37,.91],[-.18,1],[.04,.985],[.22,.86],[.38,.53],[.51,.014]],
    hullMass:5200,rigMass:400,equipmentMass:900,ballastMass:2800,crewMass:300,hullCGX:-.08,hullCGY:.18,rigCGY:6.5,
    ballastX:.25,ballastY:-1.88,ballastVolume:.265,keelBottomY:-2.15,keelTopY:-.50,keelChord:1.65,keelArea:2.90,
-   sailArea:80,mainArea:48,jibArea:32,code0Area:90,gennakerArea:105,spinnakerArea:115,mastX:1.5,mastTop:18.2,boomY:2.0,boomLength:5.7,sailLuff:16.0,
+   sailFloggingCD:.09,mastDragArea:7,railDragArea:.34,broachYaw:.0052,sailArea:80,mainArea:48,jibArea:32,code0Area:90,gennakerArea:130,spinnakerArea:145,mastX:1.5,mastTop:18.2,boomY:2.0,boomLength:5.7,sailLuff:16.0,
    sailCPChord:2.3,runningPressureArm:.28,sailCPHeight:7.8,mainCPX:-.8,mainCPHeight:7.8,jibCPX:1.7,jibCPHeight:6.9,
    jibTackX:5.7,jibTackY:1.13,jibHeadX:1.5,jibHeadY:16.9,jibLuff:16.3,
    daggerArea:2.90,daggerDepth:3.15,daggerCPY:-1.325,daggerChord:1.65,daggerX:.25,rudderArea:.82,rudderChord:.62,rudderX:-5.25,
    yawInertia:76000,rollInertia:4200,pitchInertia:76000,boomInertia:110,boomDamping:280,
    hullLinearDrag:110,hullQuadraticDrag:55,hullWaveDrag:4.8,hullWaveHeelDrag:2.5,hullLateralLinear:260,hullCrossflowCD:.85,
    yawLinearDamping:2800,yawQuadraticDamping:3600,heaveDamping:21000,rollDamping:6500,pitchDamping:14000,
-   boomMin:5*D,boomMax:83*D,sheetRate:.20,sheetCurve:.78,sheetReleaseKeyRate:.95,rudderMax:26*D,rudderRate:.9,baseTwist:6*D,
+   boomMin:5*D,boomMax:83*D,sheetRate:.20,sheetCurve:.78,sheetReleaseKeyRate:.95,sheetRunFactor:2,rudderMax:26*D,rudderRate:.9,baseTwist:6*D,
    sailProfileCD:.026,sailInducedCD:.10,sailCLMax:1.3,foilProfileCD:.009,
-   cockpitMinX:-4.85,cockpitMaxX:-1.25,cockpitHalfWidth:1.02,cockpitFloorY:.69,cockpitRadius:.20,crewX:-4.15,crewOffsets:[0,.75,1.50,2.25],
+   cockpitMinX:-4.85,cockpitMaxX:-1.25,cockpitHalfWidth:1.02,cockpitFloorY:.69,cockpitRadius:.20,crewX:-4.15,crewOffsets:[0,.75,1.50,2.25],crewFloatVolume:.288,
    hydroNx:14,hydroNz:8,hydroNy:5,mastFloatVolume:.055,rigDragLinear:45,rigDragQuadratic:32,
    rigRollDamping:9000,rigPitchDamping:18000,rigYawDamping:6000,capsizeAngle:104*D,
    hullWetRigDrag:5,hullWetRigLateralDrag:2.2,
@@ -160,13 +167,15 @@
    sailLiftSlope:5.6,sailCLMax:1.45,sailProfileCD:.016,sailInducedCD:.065,sailPlateCD:1.2,stallStart:17*D,stallEnd:30*D,
    boomInertia:820,boomDamping:3300,gybeTorqueCoefficient:.7,
    foilHingeX:.55,foilHingeY:.75,foilHingeZ:1.9,foilDrop:3.3,foilOutreach:2.7,foilCant:22*D,
-   foilSpan:4.5,foilArea:2.0,foilDownAngle:0,foilUpAngle:1.30,foilArmRate:.30,foilArmAcceleration:.28,
+   foilSpan:4.5,foilArea:2.0,foilDownAngle:0,foilUpAngle:1.30,foilArmRate:.70,foilArmAcceleration:1.2,
    foilFlapMin:-10*D,foilFlapMax:17*D,foilFlapRate:22*D,foilDifferentialMax:3*D,foilIncidence:0,
    foilLiftSlope:5.6,foilCLMax:1.45,foilAttachedLimit:1.04,foilProfileCD:.0085,foilInducedCD:.038,foilPlateCD:1.20,
    foilStallStart:14*D,foilStallEnd:25*D,foilStrutArea:.95,foilStrutCD:.004,
    foilVentDepth:.16,foilVentLoss:.88,foilVentOnset:.45,foilVentRecovery:2.4,
    rudderX:-9,rudderY:-2.45,rudderSpan:2.8,rudderWingArea:.85,rudderArea:.82,rudderDepth:3.5,rudderChord:.26,
-   rudderMax:14*D,waterborneRudderMax:9*D,waterborneSlowRudderMax:13*D,easySlowRudderMax:21*D,rudderRate:105*D,rudderCenterRate:98*D,helmInitialFraction:.28,helmGrowthSeconds:.32,helmSpeedReference:8,helmMinimumFraction:.65,
+   // Large held turns get full travel, so the boat can tack through the wind on
+   // its foils. Short corrections keep the fine range.
+   rudderMax:28*D,helmFlightFineTravel:13*D,waterborneRudderMax:11.5*D,waterborneSlowRudderMax:28*D,easySlowRudderMax:28*D,rudderRate:105*D,rudderCenterRate:98*D,helmInitialFraction:.28,helmGrowthSeconds:.32,helmSpeedReference:8,helmMinimumFraction:.65,
    rudderFlapMin:-12*D,rudderFlapMax:15*D,rudderFlapRate:25*D,
    daggerArea:0,daggerDepth:0,daggerChord:0,daggerX:.55,
    // Intrinsic body inertia plus the point-mass contributions of rig, crew,
@@ -182,7 +191,7 @@
    // steady moments; faster attitude loops leave short disturbances intact.
    flightHeight:.68,flightPitch:1.5*D,pitchKp:3.3,pitchKd:2.6,rollKp:3.8,rollKd:2.8,
    foilTrimLoadTime:.45,flightHeightRateGain:1.2,flightVerticalRateGain:1.65,flightClimbRate:.95,flightDescentRate:.85,
-   flightBankGain:.36,flightBankLimit:7*D,flightClimbPitchGain:.012,flightRollAccelLimit:.95,flightPitchAccelLimit:.70,foilStrutVentCoupling:.70,
+   flightBankGain:.36,flightBankLimit:1.5*D,flightTurnHeightReduction:.30,flightClimbPitchGain:.012,flightRollAccelLimit:.95,flightPitchAccelLimit:.70,foilStrutVentCoupling:.70,
    helmFlightInitialFraction:.66,helmFlightGrowthSeconds:.14,
    foilOverlapSeconds:6,foilSideHysteresis:8*D,foilSingleLoadFraction:.16,foilKeepLoadFraction:.22,foilSingleConfirmSeconds:4,
    ironsSpeed:1.1,ironsYawAcceleration:.025,ironsMaxYawRate:5*D,
@@ -225,6 +234,7 @@
    yawLinearDamping:3200,yawQuadraticDamping:11000,hullAirArea:9,hullAirCD:.32,hullSlamCoefficient:2.0,hullSlamTangentialCD:.30,
    cockpitMinX:-7.5,cockpitMaxX:-1.7,cockpitHalfWidth:.60,cockpitFloorY:1.08,cockpitRadius:.15,
    hydroNx:20,hydroNz:8,hydroNy:5,mastFloatVolume:2.3,crewFloatVolume:.95,rigDragLinear:140,rigDragQuadratic:85,
+   foilDownforceLimit:.40,rudderDownforceLimit:.70,
    flightHeight:.85,flightPitch:.8*D,pitchKp:3.0,pitchKd:3.2,rollKp:3.2,rollKd:3.4,
    rideControl:{waveFilter:.48,fastHeightReduction:.13,immersionHeightReduction:.36},
    foilTrimLoadTime:.30,flightHeightRateGain:1.2,flightVerticalRateGain:1.8,flightClimbRate:.95,flightDescentRate:.85,
@@ -292,8 +302,113 @@
   const along=clamp(x*fx+p.z*fz,0,model.boomLength);
   return Math.hypot(x-fx*along,p.z-fz*along,horizontal?0:p.y-model.boomY);
  }
+ // The capsized Laser sailor. Poses are built level with the horizon and then
+ // turned into the boat's own axes, so gravity and the sea stay upright while
+ // the hull rolls. Falling to leeward the sailor ends on top of the high rail
+ // and rolls over it onto the daggerboard. Falling to windward there is only
+ // the water, and a swim around the stern. Stages from 1 are common: 1 at the
+ // board, 2 standing on it, 3 leaning back, 4 belly over the rail, 5 aboard.
+ const swimRoute=[[-1.10,1.02],[-2.35,.85],[-2.85,.05],[-2.20,-.95],[-.62,-1.12]];
+ function overboardPose(p,s,stage){
+  const heel=s.heel||0,ch=Math.cos(heel),sh=Math.sin(heel),L=s.crewFall||Math.sign(sh)||1,water=s.crewFloat??-(s.heave||0);
+  const smooth=a=>{const q=clamp(a,0,1);return q*q*(3-2*q);};
+  const body=(x,r,u)=>point(x,ch*u+sh*r,ch*r-sh*u),level=(x,y,z)=>({x,r:sh*y+ch*z,u:ch*y-sh*z});
+  const add=(a,b,k)=>({x:a.x+b.x*k,r:a.r+b.r*k,u:a.u+b.u*k});
+  const unit=v=>{const n=Math.hypot(v.x,v.r,v.u)||1;return {x:v.x/n,r:v.r/n,u:v.u/n};};
+  const lerp=(a,b,k)=>({x:mix(a.x,b.x,k),r:mix(a.r,b.r,k),u:mix(a.u,b.u,k)});
+  const reach=(from,to,length)=>{const d=Math.hypot(to.x-from.x,to.r-from.r,to.u-from.u);return d>length?lerp(from,to,length/d):to;};
+  // hips[0] and feet[0] lie forward, shoulders[0] and hands[0] aft, as in the
+  // seated pose. The sailor always comes back facing the boat.
+  const skeleton=(pose,swap=1)=>{
+   const spine=unit(pose.spine),f=pose.facing,across=unit({x:spine.r*f.u-spine.u*f.r,r:spine.u*f.x-spine.x*f.u,u:spine.x*f.r-spine.r*f.x});
+   const chest=add(pose.pelvis,spine,.49),k=-L*swap;
+   const hips=[add(pose.pelvis,across,.10*k),add(pose.pelvis,across,-.10*k)];
+   const shoulders=[add(add(chest,across,-.18*k),spine,-.035),add(add(chest,across,.18*k),spine,-.035)];
+   // Elbows point outwards and down the back. The arm of a swimmer turns at
+   // right angles to this, so the elbow never flips over.
+   const elbows=[-k,k].map(q=>unit(add(add(add({x:0,r:0,u:0},across,Math.sign(q)),spine,-.45),unit(f),-.2)));
+   return {pelvis:pose.pelvis,chest,head:add(chest,unit(lerp(spine,unit(f),pose.nod||0)),.225),hips,shoulders,elbows,
+    feet:pose.feet.map((q,i)=>reach(hips[i],q,.935)),hands:pose.hands.map((q,i)=>reach(shoulders[i],q,.625)),
+    // Knees a little apart, which also keeps a leg from snapping over.
+    knees:[k,-k].map(q=>unit(add(add(add(unit(f),spine,.5),pose.pole||{x:0,r:0,u:0},1.6),across,.45*Math.sign(q))))};
+  };
+  const between=(a,b,k)=>({pelvis:lerp(a.pelvis,b.pelvis,k),spine:lerp(unit(a.spine),unit(b.spine),k),facing:lerp(unit(a.facing),unit(b.facing),k),
+   nod:mix(a.nod||0,b.nod||0,k),pole:lerp(a.pole||{x:0,r:0,u:0},b.pole||{x:0,r:0,u:0},k),feet:a.feet.map((q,i)=>lerp(q,b.feet[i],k)),hands:a.hands.map((q,i)=>lerp(q,b.hands[i],k))});
+  const show=pose=>{
+   const out={};for(const [key,v] of Object.entries(pose))out[key]=Array.isArray(v)?v.map(q=>body(q.x,q.r,q.u)):body(v.x,v.r,v.u);
+   return out;
+  };
+  const railZ=-L*p.beam*.485,atRail=(x,d=.27)=>[level(x-d*.5,p.deckY+.03,railZ),level(x+d*.5,p.deckY+.03,railZ)];
+  const boardX=p.daggerX-.05,seatX=p.crewX,time=s.time||0;
+  // Boots on the board close to the hull, hands on the rail above.
+  const step=r=>[.12,-.12].map(d=>{const q=level(boardX+d,-r,-.02*L);return {...q,u:q.u+.045};});
+  const poses={
+   // Clinging to the high edge with the boots against the far cockpit side.
+   perch:()=>{
+    const seat=level(seatX,p.deckY+.13,-L*.47);
+    return {pelvis:seat,spine:{x:.06,r:-L*.12,u:1},facing:{x:0,r:L,u:-.15},nod:.18,
+     feet:[level(seatX+.24,p.cockpit.floorY+.13,L*.20),level(seatX-.20,p.cockpit.floorY+.13,L*.17)],hands:atRail(seatX+.02,.62)};
+   },
+   // Chest across the topsides, one leg following the other over the edge.
+   roll:()=>{
+    const top=level(seatX+.16,p.deckY-.14,railZ);
+    return {pelvis:{x:top.x,r:top.r-L*.10,u:top.u+.15},spine:{x:.05,r:L*.92,u:.36},facing:{x:0,r:L*.30,u:-1},nod:-.35,pole:{x:0,r:-L*.5,u:1},
+     feet:[{x:top.x+.20,r:top.r-L*.80,u:top.u+.10},{x:top.x-.22,r:top.r-L*.66,u:top.u+.36}],hands:[level(top.x-.24,p.deckY+.05,-L*.40),level(top.x+.24,p.deckY+.05,-L*.40)]};
+   },
+   crouch:()=>{
+    const feet=step(.36),mid=lerp(feet[0],feet[1],.5);
+    return {pelvis:{x:boardX,r:mid.r-L*.27,u:mid.u+.47},spine:{x:0,r:L*.42,u:1},facing:{x:0,r:L,u:-.35},nod:.10,feet,hands:atRail(boardX,.40)};
+   },
+   stand:()=>{
+    const feet=step(.40),mid=lerp(feet[0],feet[1],.5);
+    return {pelvis:{x:boardX,r:mid.r-L*.20,u:mid.u+.83},spine:{x:0,r:L*.16,u:1},facing:{x:0,r:L,u:-.15},nod:.22,feet,hands:atRail(boardX,.34)};
+   },
+   // The weight goes out, arms straight on the sheet, small heaves as it bites.
+   lean:()=>{
+    const feet=step(.47),mid=lerp(feet[0],feet[1],.5),lean=.72+.05*Math.sin(time*4.4),rail=level(boardX,p.deckY+.03,railZ);
+    const pelvis={x:boardX,r:mid.r-L*.80*Math.sin(lean),u:mid.u+.80*Math.cos(lean)},spine={x:0,r:-L*Math.sin(lean*.62),u:Math.cos(lean*.62)};
+    const chest=add(pelvis,unit(spine),.45),grip=lerp(chest,rail,Math.min(1,.52/Math.max(.1,Math.hypot(rail.r-chest.r,rail.u-chest.u))));
+    return {pelvis,spine,facing:{x:0,r:L,u:.35},nod:.12,feet,hands:[{...grip,x:grip.x-.05},{...grip,x:grip.x+.06}]};
+   },
+   // The rail comes down to meet the chest: slide in head first, legs kicking.
+   belly:()=>{
+    const top=level(seatX+.10,p.deckY+.02,railZ),kick=.10*Math.sin(time*9);
+    return {pelvis:{x:top.x,r:top.r-L*.06,u:Math.max(top.u,water+.12)+.15},spine:{x:-.04,r:L,u:.10},facing:{x:0,r:L*.10,u:-1},nod:-.30,
+     feet:[{x:top.x+.15,r:top.r-L*.88,u:top.u+.10+kick},{x:top.x-.17,r:top.r-L*.82,u:top.u+.22-kick}],hands:[level(top.x-.22,p.deckY+.03,L*.10),level(top.x+.26,p.deckY+.03,L*.14)]};
+   },
+   kneel:()=>({pelvis:level(seatX,p.deckY+.13,-L*.30),spine:{x:.05,r:L*.34,u:1},facing:{x:0,r:L,u:-.30},nod:.20,
+    feet:[level(seatX+.16,p.cockpit.floorY+.11,L*.22),level(seatX-.16,p.cockpit.floorY+.11,L*.16)],hands:[level(seatX-.27,p.deckY+.05,L*.26),level(seatX+.27,p.deckY+.05,L*.28)]}),
+   swim:t=>{
+    const along=t=>{
+     const f=clamp(t,0,1)*(swimRoute.length-1),i=Math.min(swimRoute.length-2,Math.floor(f)),u=f-i;
+     const q=[-1,0,1,2].map(j=>swimRoute[clamp(i+j,0,swimRoute.length-1)]);
+     return [0,1].map(k=>.5*(2*q[1][k]+(q[2][k]-q[0][k])*u+(2*q[0][k]-5*q[1][k]+4*q[2][k]-q[3][k])*u*u+(3*q[1][k]-q[0][k]-3*q[2][k]+q[3][k])*u*u*u));
+    };
+    const at=along(t),next=along(Math.min(1,t+.02)),before=along(Math.max(0,t-.02));
+    const way=unit({x:next[0]-before[0],r:L*(next[1]-before[1]),u:0}),prone=smooth(t/.14)*(1-smooth((t-.86)/.14)),stroke=t*27;
+    const pelvis={x:at[0],r:L*at[1],u:water-.52+.40*prone+.02*Math.sin(time*2.1)},spine=unit({x:way.x*prone,r:way.r*prone,u:1-.80*prone});
+    // Before the swim the sailor faces the hull; afterwards the daggerboard.
+    const facing=unit(lerp({x:t>.5?.5:0,r:t>.5?.86*L:-L,u:0},{x:way.x,r:way.r,u:-.9},prone)),side=t<.5?-1:1;
+    const across=unit({x:spine.r*facing.u-spine.u*facing.r,r:spine.u*facing.x-spine.x*facing.u,u:spine.x*facing.r-spine.r*facing.x}),chest=add(pelvis,spine,.49),k=-L*side;
+    return {pelvis,spine,facing,nod:-.25*prone,
+     feet:[1,-1].map(sign=>add(add(add(pelvis,spine,-.80),across,sign*k*.13),{x:0,r:0,u:1},sign*side*.09*Math.sin(stroke*1.7+time*3))),
+     hands:[-1,1].map(sign=>{
+      const turn=stroke+(sign*side>0?0:Math.PI),out=add(add(chest,across,sign*k*.20),way,.46*Math.cos(turn)*prone+.30*(1-prone));
+      return {...out,u:mix(water+.03,chest.u+.34*Math.sin(turn),prone)};
+     })};
+   }
+  };
+  if(!s.crewDry&&stage<=1)return show(skeleton(poses.swim(clamp(stage,0,1)),stage<.5?-1:1));
+  const keys=s.crewDry?[[0,poses.perch],[.5,poses.roll],[1,poses.crouch]]:[[1,()=>poses.swim(1)],[1.5,poses.crouch]];
+  keys.push([2,poses.stand],[3,poses.lean],[4,poses.belly],[5,poses.kneel]);
+  let i=0;while(i<keys.length-2&&stage>=keys[i+1][0])i++;
+  const u=smooth((stage-keys[i][0])/(keys[i+1][0]-keys[i][0]));
+  return show(skeleton(between(keys[i][1](),keys[i+1][1](),u)));
+ }
  function crewPose(model,degree,side,swim=0,offset=0,single=false,motion=null,advanceDuck){
-  const p=get(model),requested=clamp(degree,1,3),sg=clamp(side,-1,1),k=clamp(swim,0,1);
+  const p=get(model),asked=clamp(degree,1,3);
+  // On the cruiser the aftmost sailor steers and stays within reach of the wheel.
+  const helm=p.id==='yacht'&&offset===p.crewOffsets[0],requested=helm?Math.min(asked,2):asked,sg=clamp(side,-1,1),overboard=p.crewSlipAngle&&motion?clamp(swim,0,1):0,k=overboard?0:clamp(swim,0,1);
   const smooth=a=>{const q=clamp(a,0,1);return q*q*(3-2*q);};
   // Cross the Laser cockpit from a low, inboard stance. The same joints
   // carry the body mass and drive the visible sailor during the transfer.
@@ -301,7 +416,7 @@
    ?smooth((1-Math.abs(sg))/.57)*smooth((Math.abs(motion.crewSideVelocity??0)-.08)/.45):0;
   const d=mix(requested,Math.min(requested,1.2),inboard);
   const lo=Math.min(1,Math.floor(d-1)),u=d-1-lo,t=u*u*u*(u*(u*6-15)+10);
-  const x=p.crewX+offset+(motion?.crewForeAft??0)*p.crewForeAftRange;
+  const x=p.crewX+offset+(helm?0:motion?.crewForeAft??0)*p.crewForeAftRange;
   const cruiser=p.id==='yacht';
   const edge=p.kind==='keelboat'?halfBeamAt(p,x):p.beam*.5;
   const trapezeFeet=p.racingYacht?[halfBeamAt(p,x+.27)-.04,halfBeamAt(p,x-.27)-.04]:null;
@@ -385,15 +500,36 @@
    // A vertical arm makes the old downward pole degenerate. Keep each elbow
    // on its own side of the arm in the longitudinal plane as the hand crosses.
    const direction=i===0?-1:1;
-   const bend=laserMotion?point(direction*(shoulder.y-hand.y),direction*(hand.x-shoulder.x),0):point(0,-1,0);
+   // Elbows hang behind and slightly out from the body.
+   const bend=laserMotion?point(direction*.55*(shoulder.y-hand.y),direction*.55*(hand.x-shoulder.x)-.08,sg*.26):point(0,-1,0);
    return jointBetween(shoulder,hand,.32,.31,bend);
   });
+  if(overboard){
+   const u=overboard*overboard*(3-2*overboard),target=overboardPose(p,motion,motion.crewRight||0);
+   // A fall to windward clears the gunwale. The other paths are staged.
+   const over=motion.crewDry||(motion.crewRight||0)>1?0:.09*Math.sin(Math.PI*u);
+   const move=(a,b)=>Object.assign(a,blendPoint(a,b,u),{y:mix(a.y,b.y,u)+over});
+   const bent=(from,to,L1,L2,pole)=>to.map((q,i)=>jointBetween(from[i],q,L1,L2,pole[i]));
+   const limbs=[[knees,hips,feet,.47,.47,bent(target.hips,target.feet,.47,.47,target.knees)],[elbows,shoulders,hands,.32,.31,bent(target.shoulders,target.hands,.32,.31,target.elbows)]];
+   for(const [key,joint] of Object.entries({pelvis,chest,head}))move(joint,target[key]);
+   for(const [key,joints] of Object.entries({hips,feet,shoulders,hands}))joints.forEach((joint,i)=>move(joint,target[key][i]));
+   // Arms fly out in the fall and fold again in the water.
+   if(!motion.crewDry&&(motion.crewRight||0)<1)hands.forEach((hand,i)=>{
+    const a=shoulders[i],d=Math.hypot(hand.x-a.x,hand.y-a.y,hand.z-a.z)||1,longer=mix(1,Math.max(1,.625/d),Math.sin(Math.PI*u));
+    Object.assign(hand,blendPoint(a,hand,longer));
+   });
+   // Knees and elbows travel between their two solved places, at full length.
+   for(const [joints,from,to,L1,L2,place] of limbs)joints.forEach((joint,i)=>{
+    move(joint,place[i]);const middle=midpoint(from[i],to[i]);
+    Object.assign(joint,jointBetween(from[i],to[i],L1,L2,point(joint.x-middle.x,joint.y-middle.y,joint.z-middle.z)));
+   });
+  }
   const segments=[{mass:27,p:midpoint(pelvis,chest)},{mass:8,p:pelvis},{mass:6,p:head}];
   for(let i=0;i<2;i++){segments.push({mass:8,p:midpoint(hips[i],knees[i])},{mass:4,p:midpoint(knees[i],feet[i])},{mass:1,p:feet[i]},{mass:2,p:midpoint(shoulders[i],elbows[i])},{mass:1.5,p:midpoint(elbows[i],hands[i])},{mass:.5,p:hands[i]});}
-  let members;if(p.crewOffsets&&!single){members=p.crewOffsets.map(dx=>crewPose(p,d,sg,k,dx,true,motion));segments.splice(0,segments.length,...members.flatMap(member=>member.segments.map(v=>({mass:v.mass,p:{...v.p}}))));}
+  let members;if(p.crewOffsets&&!single){members=p.crewOffsets.map(dx=>crewPose(p,helm?asked:d,sg,k,dx,true,motion));segments.splice(0,segments.length,...members.flatMap(member=>member.segments.map(v=>({mass:v.mass,p:{...v.p}}))));}
   const total=segments.reduce((n,v)=>n+v.mass,0),targetMass=p.crewOffsets&&single?p.crewMass/p.crewOffsets.length:p.crewMass,cg=point(0,0,0);for(const v of segments){cg.x+=v.p.x*v.mass/total;cg.y+=v.p.y*v.mass/total;cg.z+=v.p.z*v.mass/total;v.mass*=targetMass/total;}
-  return {pelvis,chest,head,hips,knees,feet,shoulders,elbows,hands,cg,segments,lean,degree:d,side:sg,
-   ...(laserMotion?{sharedMotion:true,duck,lookDown:.05+.38*duck,lookYaw:Math.PI/2+clamp((motion.rudder||0)*.8+stepDirection*duck*.25,-.55,.55)}:{}),
+  return {pelvis,chest,head,hips,knees,feet,shoulders,elbows,hands,cg,segments,lean,degree:helm&&!single?asked:d,side:sg,
+   ...(overboard?{overboard,sheetHold:overboard*smooth(((motion.crewRight||0)-1.9)/.5)*(1-smooth(((motion.crewRight||0)-3.2)/.6))}:{}),...(laserMotion?{sharedMotion:true,duck,lookDown:.05+.38*duck,lookYaw:Math.PI/2+clamp((motion.rudder||0)*.8+stepDirection*duck*.25,-.55,.55)}:{}),
    ...(members?{members}:{})};
  }
  function crewPoseAt(s,advanceDuck){
@@ -414,14 +550,39 @@
   return 1-(model.id==='laser'?.16:.22)*reef;
  }
  function headsailScale(setting=0){return Math.sqrt(1-.42*setting);}
+ // A lowered main lies flaked on the boom, and a dinghy sail is wound round
+ // its mast. Both leave a small bundle in the wind; a furled jib does not.
+ function sailSpread(model,name,s){
+  const set=s?.sailSet?.[name]??1;
+  return name==='jib'&&model.kind!=='foiler'?set:mix(name==='main'&&model.id==='laser'?.06:.03,1,set);
+ }
  function foilerSailScale(model,name,reef=0){
   return Math.sqrt(mix(1,model.heavyAir?.[name]??1,reef));
  }
+ // A free-flying sail settles downwind of the mast. The crew squares the pole
+ // aft on a run, which brings the spinnaker out from behind the mainsail.
+ function cruiserSailSwing(type,angle,lee){
+  const open=Math.PI-Math.abs(angle);
+  return lee*(type==='spinnaker'?clamp(.68*open-.30,-.30,.72):clamp(.30+.34*open,.30,.80));
+ }
+ function cruiserSailPoint(model,sp){
+  const spinnaker=sp.type==='spinnaker',side=sp.sideBlend??-1;
+  const swing=sp.swing??(spinnaker?-side*.25:side*.55),reach=spinnaker?2.7:2.5;
+  return {x:model.mastX+reach*Math.cos(swing),y:model.mastTop*(spinnaker?.58:.55),z:reach*Math.sin(swing)};
+ }
+ // Ease as the wind draws aft, and harden up as it comes forward.
+ function cruiserSailSheet(type,angle){
+  const profile=cruiserSails[type]||cruiserSails.spinnaker;
+  return clamp(profile.sheet+.32*(profile.trimAngle*D-Math.abs(angle)),.12,.88);
+ }
  const cruiserSails=Object.freeze({
-  code0:{name:'Code 0',area:'code0Area',open:55,close:48,full:70,shadow:125,shadowLoss:.70,maxWind:14,sheet:.52,drag:.48,lift:.65,hint:'Til skæring og halvvind i let vind'},
-  gennaker:{name:'Gennaker',area:'gennakerArea',open:68,close:61,full:87,shadow:139,shadowLoss:.48,maxWind:17,sheet:.48,drag:.70,lift:.46,hint:'Til slør'},
-  spinnaker:{name:'Spiler',area:'spinnakerArea',open:82,close:70,full:100,shadow:151,shadowLoss:.16,maxWind:19,sheet:.42,drag:1,lift:.28,hint:'Til dybt slør og læns'}
+  code0:{name:'Code 0',area:'code0Area',open:54,close:46,full:66,shadow:125,shadowLoss:.70,maxWind:14,sheet:.52,trimAngle:85,drag:.20,runDrag:.62,lift:1.05,hint:'Til skæring og halvvind i let vind'},
+  gennaker:{name:'Gennaker',area:'gennakerArea',open:64,close:54,full:78,shadow:139,shadowLoss:.48,maxWind:16,sheet:.48,trimAngle:118,drag:.34,runDrag:.86,lift:.94,hint:'Til slør'},
+  spinnaker:{name:'Spiler',area:'spinnakerArea',open:78,close:64,full:90,shadow:151,shadowLoss:.16,maxWind:16,sheet:.42,trimAngle:148,drag:.46,runDrag:1.12,lift:.92,hint:'Til dybt slør og læns'}
  });
- root.SailingBoats={CONFIGS,cruiserSails,LIST:Object.values(CONFIGS),get,halfBeamAt,hullBottom,rudderPoint,laserRudderOutline,insideCockpit,crewPose,crewPoseAt,boomDistance,foilerCrewPositions,softSailReefScale,headsailScale,foilerSailScale,jointBetween,addPointInertia};
+ // Course over ground from the wind that gives the best way to windward,
+ // measured in this model at 4-10 m/s. Used for the chart's laylines.
+ for(const [id,angle] of Object.entries({laser:42,dinghy:43,yacht:46,ac75:61,ac72:64}))CONFIGS[id].upwindCourse=angle;
+ root.SailingBoats={CONFIGS,cruiserSails,cruiserSailPoint,cruiserSailSwing,cruiserSailSheet,LIST:Object.values(CONFIGS),get,halfBeamAt,hullBottom,rudderPoint,laserRudderOutline,insideCockpit,crewPose,crewPoseAt,boomDistance,foilerCrewPositions,softSailReefScale,headsailScale,sailSpread,foilerSailScale,jointBetween,addPointInertia};
 
 });

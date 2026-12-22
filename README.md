@@ -8,7 +8,7 @@ Se [grafikgennemgangen](gennemgang/grafik/README.md) for besætning, materialer,
 
 Se [vindgennemgangen](gennemgang/lae/README.md) for vindkort, kalibrering og prøvesejlads ud af læ.
 
-Bundbjælke **B** er standard. Hold ↓ eller ↑ ved skødet for at slække eller hale ind. På brede skærme viser bjælken relativ vind og krængning. I kapsejlads erstatter afstanden til startlinjen krængningen under nedtællingen. Hvis den aktuelle fart og kurs fører skroget over linjen mellem bøjerne inden for 60 sekunder, vises også, hvor tidligt eller sent du rammer den. Under sejlads mod et mærke vises farten mod mærket (VMG).
+Bundbjælke **B** er standard. Hold ↓ eller ↑ ved skødet for at slække eller hale ind. Et kort tryk på ↓ slækker lidt; holder du tasten nede, løber skødet ud på omkring et halvt sekund. På brede skærme viser bjælken relativ vind og krængning. I kapsejlads erstatter afstanden til startlinjen krængningen under nedtællingen. Hvis den aktuelle fart og kurs fører skroget over linjen mellem bøjerne inden for 60 sekunder, vises også, hvor tidligt eller sent du rammer den. Under sejlads mod et mærke vises farten mod mærket (VMG).
 
 Vælg **Vejr → Kort sø** eller **Grov sø** og **Kamera → Side** for at se Laserjollens vandkontakt. Søvalget ændrer bølgehøjde og kort sø og bevarer vindindstillingerne. Se [klippet fra Lyø](gennemgang/bundbjaelke/soegangen.mp4) eller [sammenlign de fire bundbjælker](gennemgang/bundbjaelke/index.html). Du kan stadig afprøve `/?dock=a`, `/?dock=b`, `/?dock=c` og `/?dock=d` uden at gemme valget.
 
@@ -22,7 +22,7 @@ npm run dev         # http://localhost:5173
 npm run realtime    # WebSocket på port 3001
 ```
 
-Åbn [TACK på localhost](http://localhost:5173/). Vælg **Fri sejlads** eller **Kapsejlads** for at gå i gang. Brug venstre og højre pil til ror, op og ned til trim samt 1–3 til besætningen. Kameraet skifter ét trin pr. tryk. Førsteperson viser udsigten fra rorsmandens øjenhøjde. Før musen over kortet eller tryk på det på touchskærme for at vise kortværktøjerne. Træk i kortets nederste venstre hjørne for at ændre størrelsen. Grafik, kort, kamera og vindpile er personlige valg. Lobbyen bruger en sekscifret kode. Den offentlige gratisversion har to pladser, og den lokale serversimulation kan køre med seks. Værten vælger fælles vejr og bane.
+Åbn [TACK på localhost](http://localhost:5173/). Vælg **Fri sejlads** eller **Kapsejlads** for at gå i gang. Brug venstre og højre pil til ror, op og ned til trim samt 1–3 til besætningen. Kameraet skifter ét trin pr. tryk. Førsteperson viser udsigten fra rorsmandens øjenhøjde. Før musen over kortet eller tryk på det på touchskærme for at vise kortværktøjerne. Træk i kortets nederste venstre hjørne for at ændre størrelsen. Grafik, kort, kamera og vindpile er personlige valg. Lobbyen bruger en sekscifret kode. Den offentlige gratisversion har fire pladser, og den lokale serversimulation kan køre med seks. Værten vælger fælles vejr og bane.
 
 Byg og afprøv produktionsfrontenden med samme lokale live-tjeneste.
 
@@ -41,7 +41,7 @@ Uden en offentlig adresse bruger en lokal HTTP-side WebSocket på samme værtsna
 2. Sæt `TACK_LIVE_AUTHORITY=browser` i Render-miljøet eller i tjenestens startkommando for at bruge gratisversionen. Kontrollér `https://<server>/health` og gennemfør en rigtig WebSocket-oprettelse med `node scripts/smoke-live.cjs wss://<server> https://tack-sailing-simulator.vercel.app`. Svaret viser serverbuild, protokol og verdensversion. Smoke-prøven opretter og lukker en lobby.
 3. Sæt `VITE_REALTIME_URL=wss://<server>` i Vercel **Production** og **Preview**. Byg og deploy på ny. `dist/assets/config.js` i den byggede version skal indeholde adressen. Brug spillets **Sejl sammen** fra den publicerede adresse til den afsluttende prøve.
 
-`render.yaml` vælger én gratis instans og to spillerpladser. En gratis instans kan gå i dvale efter inaktivitet, og næste opstart kan tage omkring et minut. [Render om WebSocket og TLS](https://render.com/docs/websocket) · [Render om Free-instansers dvale](https://render.com/docs/free) · [Vercel om miljøvariabler](https://vercel.com/docs/environment-variables)
+`render.yaml` vælger én gratis instans. Med `TACK_LIVE_AUTHORITY=browser` er der fire spillerpladser. Tjenesten udgives manuelt i Render (`autoDeployTrigger: "off"`), så en ændring i `server/` virker først online efter et nyt deploy der. En gratis instans kan gå i dvale efter inaktivitet, og næste opstart kan tage omkring et minut. [Render om WebSocket og TLS](https://render.com/docs/websocket) · [Render om Free-instansers dvale](https://render.com/docs/free) · [Vercel om miljøvariabler](https://vercel.com/docs/environment-variables)
 
 `TACK_WEB_ORIGINS` kan afgrænse forbindelser til en kommasepareret liste af de godkendte frontendadresser. Med en tom liste kan Production og genererede Preview-adresser forbinde. `TACK_TRUST_PROXY=1` er til brug bag hostingmiljøets proxy. Serveren logger lobby- og spiller-id’er, oprettelse, tilslutning, afbrydelse, fejl og værtskift. Genforbindelsesnøgler behandles gennem WebSocket-forbindelsen og browserens sessionslager.
 
@@ -62,9 +62,10 @@ Browserprøverne bruger Playwright og Chrome. Standardkørslen bruger én testar
 
 - Den offentlige gratisversion bruger én Render-proces til lobbykoder, invitationer, adgang, genforbindelse, fælles indstillinger og videresendelse via WSS. Værtens browser beregner bådene, fælles vand og vind, kollisioner, startlinje, mærker og målgang i en Web Worker. Render samler den fælles resultatliste fra værtens rapporter. Hold værtens fane åben under sejladsen. Værtens browser er en del af fysikkens tillidsmodel.
 - `TACK_LIVE_AUTHORITY=server` er standard lokalt og lader Node køre samme `RoomSimulation` til seks spillere. Begge driftstilstande bruger de samme bådprofiler, kræfter og faste trin på 1/60 sekund. Én instans bør vælges efter målt kapacitet, hvis den skal beregne fysikken for flere aktive både.
-- Gratisversionen sender tilstandsopdateringer op til ca. 15 gange i sekundet. Node-simulationen sender op til ca. 20. Egen båd forudsiges lokalt og rettes efter kvitterede input. Andre både udglattes mellem modtagne tilstande. Forældede positionsopdateringer springes over ved sendekø.
+- Gratisversionen sender tilstandsopdateringer op til ca. 15 gange i sekundet. Node-simulationen sender op til ca. 20. Egen båd forudsiges lokalt. Klienten gemmer de forudsagte trin og sammenligner dem med serverens svar. Den genberegner kun de seneste trin, når de er uenige, og mindst to gange i sekundet. Det er den største besparelse for computere med en langsom processor. Andre både udglattes mellem modtagne tilstande. Forældede positionsopdateringer springes over ved sendekø.
 - Én proces ejer lobbyerne i hukommelsen. En plads er reserveret i 30 sekunder under genforbindelse. Fri sejlads tillader nye deltagere, når der er plads. Kapsejlads låser nye pladser fra nedtællingen, til værten vender tilbage til lobbyen.
 - Ved et kort udfald kan værten genforbinde fra den samme fane og fortsætte med sin worker. Ved lukning, genindlæsning uden en aktiv worker eller overdragelse af værtsrollen går gratisversionen tilbage til lobbyen med de tilbageværende spillere. Værtsrollen går til den først tilsluttede forbundne spiller. Genstart af Render afslutter de midlertidige lobbyer.
+- Efter en genforbindelse beholder sejleren sin sejlføring og sine skøder. Serveren tåler op til 400 ophobede beskeder efter et netværkshak, men afviser vedvarende mere end 100 beskeder i sekundet.
 - `npm run test:physical-fleet` afprøver serverens fysiske sejlads fra start til mål på begge banetyper og kører en særskilt seksbrowserprøve for fælles bane og starttid. `tests/lobby.test.js` afprøver invitation, sejlads og genforbindelse. `tests/latency.test.js` afprøver styringen med 150 ms rundtur.
 
 ## Billeder
@@ -102,9 +103,17 @@ Kystprofilerne fra spillets tidligere komprimerede kort er bevaret i de historis
 
 ## Bølger
 
+Ved beregning af flydehøjden genbruger spillet vandstanden ved hvert prøvepunkt, mens skroget flyttes lodret. Under sejlads bruger skrogets volumenceller også vandets lodrette hastighed og vandrette acceleration. Bundkontakt, ror og foils har fortsat adgang til hele bølgefeltet.
+
+Skrogets volumenceller deler dybde, læ og bølgeretning inden for felter på 1,5 m, mens hver celle følger bølgernes fase og dybdedæmpning præcist. Celler over den højest mulige bølgetop springes over. Afvigelsen fra den fulde beregning var under en tusindedel millimeter efter ni sekunders sejlads.
+
+En mast i vandet møder vandpartiklernes bevægelse i den aktuelle dybde. En bølgetops bevægelse hen over overfladen og vandpartiklernes hastighed er forskellige størrelser. På foilbådene trækkes både strøm og bølgebevægelse fra mastens hastighed, før modstanden beregnes. Se [MIT om bølgebevægelse](https://web.mit.edu/fluids-modules/www/potential_flows/LecturesHTML/lec19/n6.html) og [NASA om modstand og relativ fart](https://www1.grc.nasa.gov/beginners-guide-to-aeronautics/drag-equation/).
+
 Se [vandgennemgangen](gennemgang/vand/README.md) for før/efter-lag, kontrolpunkter og sejlads i mod-, tværs- og medsø.
 
-**Chop** blander to typer sø. Ved 0 % er der lange, bløde dønninger, som kan give båden fart på forsiden og bremse den på bagsiden. Ved 100 % dominerer korte, krydsende vindbølger med bølgelængder på ca. 2–5 m. Vindbølgerne møder skroget hyppigere. **Bølger** bestemmer dønningens højde ved 0 % Chop på åbent vand. Grundvinden kan indstilles til 20 m/s. Vind og kystlæ påvirker den korte sø, og dønningens påvirkning aftager, efterhånden som Chop skrues op. [NOAA om forskellen på vindbølger og dønning](https://www.ndbc.noaa.gov/waveobs.shtml)
+**Bølger** og **Chop** beskriver sammen ét havspektrum. Vindsøen har seks bølgetog på ca. 2,5–11 m ved moderat vind og bliver længere, når søen vokser. Dønningen har fire bølgetog på 19–36 m. Længderne ligger tæt nok til, at der ikke opstår huller eller gentagelser, som øjet fanger. Korte bølger spredes mere omkring vindretningen end lange. Højden følger perioden som i en vindsø med begrænset frit stræk (`H ~ T^1,5`), så høje bølger også er længere og ikke kun stejlere. Farvandet er lavvandet og afskærmet, og kort, stejl sø er derfor det normale. [NOAA om forskellen på vindbølger og dønning](https://www.ndbc.noaa.gov/waveobs.shtml)
+
+Krusninger under ca. 1 m er for små til at flytte en båd og findes kun i grafikken. De ligger i en beregnet normaltekstur ([`assets/water-detail.js`](assets/water-detail.js)), som driver i tre lag med vinden. Vandets glans følger den hældning, vinden giver overfladen, så spejlingen bliver mattere i frisk vind. Skumtoppe kommer på de stejleste bølger, og først når vinden er kraftig nok. Farven er grågrøn som i Østersøen og ikke tropisk blå.
 
 Vandshaderen og bådfysikken deler bølgefelterne og dybdekortet. Spillet beregner kortere bølgelængder over lavere bund med `ω² = gk tanh(kh)` og lægger faseændringen langs indfaldsretningen. Højden kan stige på vej over en banke, før meget lavt vand dæmper bølgerne. Fronterne bruger en repræsentativ periode for hver bølgefamilie. [WMO om bølger i lavt vand](https://www.imgw.pl/sites/default/files/2021-06/guidetowave-analysisandforecasting.pdf)
 
@@ -114,7 +123,19 @@ Hver neddykket volumencelle får ud over lodret opdrift en vandret bølgekraft b
 
 De tidligere målinger og klip i `gennemgang/` viser den forrige bølgekalibrering i mod- og medsø, med og uden foils. De aktuelle browsertests kontrollerer tæt vindsø, bølgedæmpning ved land, bådrespons, fælles vejr i multiplayer og samme bølgehøjder i CPU og GPU.
 
+## Instrumenter og laylines
+
+**Detaljer** åbner tallene fra bådens instrumenter: fart og kurs over grund (SOG, COG), fart i vandet (STW), dybde (DPT), sand og relativ vind (TWS, AWS), fart mod vinden (VMG) og topfart. Med et mærke forude vises også afstand (DTW), pejling (BTW), tid til mærket (TTG) og afstand til laylinen. Dybden bliver orange, når der er lidt vand under kølen.
+
+På kryds tegner kortet to laylines fra næste mærke. Grøn er sidste ben på styrbord halse, rød er bagbord halse. Vinklen er den kurs over grund, som gav bedst fart mod vinden i målinger med hver båd ved 4–10 m/s. Linjerne følger varige vindskift og ikke hvert vindpust.
+
+Foilbådenes modstand stiger brat, når vandet begynder at kavitere omkring foilerne. Modellen sammenligner kavitationstallet med et skøn over foilens største undertryk. Det sætter en øvre grænse for farten.
+
 ## Trim og besætning
+
+Hver sejler reagerer på sin egen plads i båden. Spillet beregner punktets hastighed som `v = v₀ + ω × r` og måler ændringen i verdenskoordinater. Når båden drejer med konstant fart, mærker besætningen derfor stadig en sideacceleration. Ved et bølgeslag kan stævnen bevæge sig op, mens agterenden bevæger sig ned. Overkroppens små reaktioner er animation. Vægten følger den fysiske kropsstilling. Se [MIT om bevægelse af et stift legeme](https://ocw.mit.edu/courses/16-07-dynamics-fall-2009/419be4d742e628d70acfbc5496eab967_MIT16_07F09_Lec25.pdf#page=8).
+
+På **Let** beregner besætningen, hvor meget oprettende moment den kan tilføje ved at flytte sig ud. Beregningen bruger `ΔM = m · g · Δarm`, hvor armen måles vandret på tværs af den krængende båd og korrigeres for stævnens hældning. Skrogets og besætningens faktiske tyngdemomenter indgår én gang i fysikken. På **Svær** vælger spilleren selv side og stilling. Turbåd 43 har fire personer på 75 kg med hver 72 liter modelleret fortrængning ved fuld neddykning. Hver persons opdrift afhænger af vandstanden ved vedkommendes plads. Se [ORC's beregning af oprettende moment, afsnit 4.4](https://orc.org/uploads/files/ORCsy/2025/2025-VPP-Documentation.pdf#page=31).
 
 På både med storsejl ændrer en bevægelse på skyderens slække halvdel, 0–50 %, bommens frie vandring mere end på den stramme halvdel. Ved 0 % er skødet sluppet helt, så vinden kan føre sejlet ud, så langt riggen tillader. På læns kan sejlet stadig trække.
 
@@ -122,11 +143,15 @@ På både med storsejl ændrer en bevægelse på skyderens slække halvdel, 0–
 
 Ved standard kontrolhastighed tager 50–100 % cirka 2,5 simulationssekunder i begge retninger. Under 50 % øges tempoet gradvist, og hver procent giver mere linevandring på et blødt sejl. Procentviseren følger den faktiske trim. Bommens bevægelse og sejlkraften afhænger af vind og båd.
 
-Den assisterede position 2 flytter vægten gradvist gennem båden ved sideskift; position 3 holder den tidligere side, indtil spilleren vælger position 2. Totalmassen er konstant. En browserkontrol med påtvunget kæntring målte automatisk opretning på højst 4,4 aktive sekunder for de fem både i de testede forhold.
+Den assisterede position 2 flytter vægten gradvist gennem båden ved sideskift; position 3 holder den tidligere side, indtil spilleren vælger position 2. Totalmassen er konstant. En browserkontrol med påtvunget kæntring målte automatisk opretning på højst 4,4 aktive sekunder for kølbådene og foilbådene i de testede forhold. Laserjollens længere forløb står under styring nedenfor.
 
 Gæstens kontrolpakker bærer hvert sit sekvensnummer og den faktiske type af trim- og rorinput. Efter genforbindelse venter gæsten på et autoritativt snapshot. Snapshots kvitterer for seneste behandlede input, hvorefter nyere input genafspilles. Dette er en forenklet klientforudsigelse; længere forløb med varierende forsinkelse og pakketab mangler stadig systematisk måling.
 
 ## Sejlmodel
+
+Vindstyrken i vejrpanelet gælder for åbent vand to meter over middelvandstanden. I både solo og multiplayer beregnes vinden i højden `z` med `U(z) = U(2) · ln(z/z₀) / ln(2/z₀)`. Med den valgte ruhedslængde `z₀ = 0,0002 m` svarer 8 m/s ved instrumentet til omtrent 9,4 m/s i 10 meters højde uden læ og vindstød. Det giver høje rigge mere kraft og kan kræve tidligere rebning. Modellen forudsætter neutral atmosfære og konstant ruhed. To meter er spillets valg af målehøjde. Se [TU Delft, Offshore Wind Climate, formel 5](https://ocw.tudelft.nl/wp-content/uploads/Module_4_offshore_wind_climate.pdf#page=5).
+
+Fritstående fysikforsøg uden `windReferenceHeight` bruger fortsat samme frie vind i alle højder. Brug `windReferenceHeight: 2` for at gentage spillets forhold. Bådprofiler og besætningens reaktionstider er tilnærmelser, som endnu mangler sammenligning med målinger om bord.
 
 Vindfeltets vektorer beskriver luftens bevægelse **mod** en retning i verdenskoordinater; vindinstrumentet viser, hvor vinden kommer **fra**. Et sejlpunkt bruger luftens lokale hastighed minus punktets hastighed. Punktets hastighed indeholder bådens translation, rulning, pitch, yaw og for storsejlets angrebspunkter bommens bevægelse. Skrogets position bruges til vandkontakt og grafik. Fysikken integrerer translation og rotation om det aktuelle tyngdepunkt og omregner tilbage til skrogets bevægelse. Det er en forenklet model: de bløde jollers kraftintegral bruger de vandrette komponenter og medtager ikke fuld 3D-strømning rundt om sejlet.
 
@@ -136,6 +161,8 @@ De bløde storsejl integreres over tre højdesektioner; hver får sin egen relat
 
 [Se Laserjollen blafre og fylde sejlet igen](gennemgang/sejldug/sejldug.mp4). Storsejlets bug reagerer på vindtrykket med forskellig hastighed forneden, i midten og i toppen. Fokken reagerer på sit eget tryk. Når en del af sejlet mister trykket, bevæger folderne sig fra forlig til agterlig med en hastighed, der afhænger af den relative vind. De små folder påvirker lys og lyd. De giver ingen ekstra fremdrift oven i de beregnede sejlkræfter. Lav grafik bruger færre punkter til at tegne den samme bevægelse.
 
+Folder fra skødbarmen, buler mellem sømmene og vandrende krusninger lægges på dugens belysning i shaderen. De følger sejlets last, vindstyrke og grad af blafren, men ændrer ikke sejlkræfterne.
+
 På **Svær** kan et vindskift på læns slå en udslækket bom over. Skødet fanger bommen, og ændringen i bommens bevægelse påvirker bådens drejning. Vindpust og sejlets angrebsvinkel bestemmer, hvor meget den bløde dug blafrer. Den samme bevægelse påvirker sejlkræfter, grafik og lyd. Katamaranens vinge er stiv, mens fokken kan blafre. [RYA om kurser og ustabilitet på læns](https://www.rya.org.uk/training/do-you-know-your-points-of-sail/) · [North Sails om blafrende sejl og rorbalance](https://www.northsails.com/en-us/blogs/north-sails-blog/steering-upwind)
 
 Modellen bruger samme lokale vindfelt i pust og på vandet, men er ikke en målt CFD- eller vindprofilmodel. Code 0 og spiler bruger ét repræsentativt angrebspunkt og en kalibreret blanding af løft og tryk. Se [NASA om relativ hastighed](https://www1.grc.nasa.gov/beginners-guide-to-aeronautics/velocity-effects/), [NASA om stall og modstand](https://www1.grc.nasa.gov/beginners-guide-to-aeronautics/inclination-effects-on-drag/), [North Sails om bomnedhal og twist](https://www.northsails.com/en-us/blogs/north-sails-blog/albacore-tuning-guide) og [UK Sailmakers om Code Zero](https://www.uksailmakers.com/racing/spinnakers/code-zero/). `tests/sail-state.test.js` kontrollerer blandt andet vindstille, relativ vind, kvadratisk kraft, spejling, sideskift og pause. `npm run test:six-rigs` anvender seks separate browserklienter og den lokale WebSocket-tjeneste til at kontrollere rigtilstande; den tester ikke et fuldt løb eller længere forsinkelse. Optagelser kan genskabes med `node scripts/record-sails.cjs`.
@@ -144,7 +171,13 @@ Modellen bruger samme lokale vindfelt i pust og på vandet, men er ikke en målt
 
 Bådlisten består af Laserjolle (4,23 m), Racer 32 (9,75 m), Turbåd 43 (13,1 m), foilmonohull og foilkatamaran. De gamle interne identiteter `dinghy` og `yacht` er bevaret i live-protokollen af hensyn til kompatibilitet. Racer 32 er en fiktiv 9,75 m kølbåd. Sejlklar masse er 2.200 kg inklusive 760 kg ballast og tre besætningsmedlemmer på hver 80 kg. Position 3 flytter besætningen ud i trapez. Deres led og masse indgår i tyngdepunkt og inerti. Turbådens model vejer 9.600 kg inklusive fire besætningsmedlemmer på tilsammen 300 kg og har separat ballast og inerti. Besætningens fire positioner indgår i tyngdepunktet og følger den samme animation hos alle spillere. Billederne `assets/model-*.webp` er optaget fra spillets egne 3D-modeller.
 
-Turbåd 43 har tre ekstra forsejl. **Code 0** er et fladt sejl på 90 m² til skæring og halvvind i let vind. Den hvide **gennaker** på 105 m² har en rundere facon til slør. **Spiler** på 115 m² sættes med spilerbom til dybt slør og læns. Hvert sejl har sit eget arbejdsområde i den relative vind. Arealer og grænser er spilkalibrering. [UK Sailmakers om Code 0 og asymmetriske sejl](https://www.uksailmakers.com/2025/04/11/code-zero-reaching-spinnaker/) · [North Sails om gennaker og symmetrisk spiler](https://www.northsails.com/blogs/north-sails-blog/selecting-the-right-downwind-sails-for-your-multihull)
+Turbåd 43 har tre ekstra forsejl. **Code 0** er et fladt sejl på 90 m² til skæring og halvvind i let vind. Den hvide **gennaker** på 130 m² har en rundere facon til slør. **Spiler** på 145 m² sættes med spilerbom til dybt slør og læns. Hvert sejl har sit eget arbejdsområde i den relative vind. Arealer og grænser er spilkalibrering. [UK Sailmakers om Code 0 og asymmetriske sejl](https://www.uksailmakers.com/2025/04/11/code-zero-reaching-spinnaker/) · [North Sails om gennaker og symmetrisk spiler](https://www.northsails.com/blogs/north-sails-blog/selecting-the-right-downwind-sails-for-your-multihull)
+
+Besætningen trimmer det ekstra sejl, indtil du selv vælger det i sejlvælgeren og regulerer skødet. Slækker du for meget, krøller forliget først og falder så sammen. Hal hjem, eller fald af, for at fylde sejlet igen. Haler du for hårdt, staller det og trækker mindre. Sejlet åbner sig først, når det næsten er oppe, og giver et ryk i båden, når det fyldes. Under en bomning skifter spilerbommen side, mens sejlet står foran stævnen.
+
+Slækker du storskødet helt på Racer 32 eller Turbåd 43, slækkes fokken også, så båden taber fart. Indstiller du fokkeskødet selv, bliver det stående.
+
+Åbn sejlvælgeren ved trimmet for at tage storsejlet ned eller rulle fokken ind på alle både med de sejl. Et nedtaget storsejl ligger på bommen, og Laserjollens sejl rulles om masten. Begge dele giver stadig en smule vindmodstand. Katamaranens stive vinge kan ikke tages ned på vandet. Brug **Lav kraft** i stedet.
 
 Vælg ét ekstra sejl ved trimmet. Ved skift tages det første ned, før det næste sættes. Hver sætning eller bjærgning tager fire simulationssekunder, og fokken rulles ind, mens det ekstra sejl sættes. På **Svær** bliver det valgte sejl oppe ved kursændringer. Dugen blafrer og giver modstand, når den mister vinden. Fald af for at fylde sejlet igen, eller tryk på det valgte sejl for at tage det ned. På **Let** venter besætningen på en egnet kurs, bjærger sejlet efter fire sekunder uden for dets arbejdsområde og sætter det igen, når forholdene passer. Vælg **Reb storsejl** direkte i bundbjælken på Laserjollen, Racer 32 og Turbåd 43. På foilmonohullen hedder kontrollen **Reb begge sejl**. På foilkatamaranen reducerer **Vinge og fok** vingens belastning med fladere vingeflap og gør fokken mindre. Under **Instrumenter → Forsejl og skøde** kan du vælge mindre fok på Turbåd 43. På **Svær** vælger du her også, hvilket sejl trimskyderen og piletasterne regulerer.
 
@@ -162,13 +195,21 @@ Bådenes geometri og animationer bygges i `index.html`. `gennemgang/modelkontrol
 
 Styr med piletasterne, eller hold en rorpil i bundbjælken nede. Et kort tryk giver et lille rorudslag. Et længere tryk drejer mere. Når du slipper, går roret tilbage mod midten. Styringen skifter først retning efter vedvarende bakfart gennem vandet. Rorbladet påvirkes løbende af den lokale strømhastighed og neddykning. Foilbådene reagerer hurtigere, når de løfter skroget fri af vandet. På **Let** flytter besætningen vægten automatisk, og sejlbakning i vindøjet kan vælges under **Sejlhjælp**.
 
-I hård vind kan båden skære op, miste fart eller kæntre. Slæk med **↓**. På foilmonohullen kan du også rebe storsejl og fok med **Reb begge sejl** i bundbjælken.
+I hård vind kan båden skære op, miste fart eller kæntre. Slæk med **↓**. Haler du Laserjollens skøde hårdt hjem på halvvind i 11 m/s, vælter den på få sekunder, hvis du holder fast. Slækker du inden for cirka et sekund, retter den sig op. Efter cirka 60° krængning kan den ikke længere rejse sig selv. Kølbådene lægger sig hårdt over, mister fart, skærer op i vinden og rejser sig igen. På foilkatamaranen løfter det ene skrog sig, og på bidevind kan den kæntre.
+
+En kæntret Laserjolle rejses fra sværdet. Vælter den til læ, kravler sejleren tørskoet over den høje side og ned på sværdet. Vælter den til luv, fordi skødet slippes under fuld hængning, falder sejleren i vandet. Den tomme jolle kan rejse sig selv; så kravler sejleren ombord og sætter sig i cockpittet. Lægger jollen sig helt ned, svømmer sejleren uden om agterspejlet til sværdet. Derfra er forløbet ens: Sejleren læner sig bagud på sværdet, løfter masten fri og kravler ombord. Det tager cirka 8 sekunder til læ og 10 til luv, hurtigere end i virkeligheden.
+
+I kamera **Cockpit** og **Førsteperson** sætter skumsprøjt og regn dråber på linsen. I fælles kapsejlads viser søkortet stillingen: hvem der fører, og hvor mange meter de andre mangler.
+
+På foilmonohullen kan du også rebe storsejl og fok med **Reb begge sejl** i bundbjælken.
+
+Foilmonohullen kan stagvende på foils. Hold roret, til stævnen er gennem vinden. Besætningen sænker luvfoilen og flyver lavere i drejet. Tag fart på, før du vender: Under cirka 15 knob går skroget i vandet undervejs.
 
 På Racer 32 læner besætningen sig ud i trapez i position 3. Se [fysikgennemgangen](gennemgang/fysik/README.md) for fart, krængning og måleforhold.
 
 ### Vægt og kamera
 
-Alle tre besætningsvalg flytter faktisk masse og ændrer tyngdepunkt og rullemoment. Mindre bevægelser i hoved, arme og ben er visuelle og ændrer ikke den fysiske massefordeling. På turbåden flytter de fire personer sig gradvist fra cockpit mod luv. På foilbådene flytter besætningen sig inden for arbejdspladserne, så hvert valg giver en særskilt modvægt. Størrelsen af virkningen afhænger af bådens og besætningens masse. Kamera skiftes trinvis med knappen i menuen til højre eller med C. Kortets størrelse gemmes lokalt og kan ændres med hjørnehåndtaget under multiplayer. Vejr og personlige indstillinger vises hver for sig.
+Alle tre besætningsvalg flytter faktisk masse og ændrer tyngdepunkt og rullemoment. Mindre bevægelser i hoved, arme og ben er visuelle og ændrer ikke den fysiske massefordeling. På turbåden bliver rorgængeren ved rattet, mens de tre andre flytter sig gradvist fra cockpit mod luv. På Laserjollen bremser det, hvis vægten er så langt fremme eller agterude, at båden trimmer skævt i forhold til vandet. På foilbådene flytter besætningen sig inden for arbejdspladserne, så hvert valg giver en særskilt modvægt. Størrelsen af virkningen afhænger af bådens og besætningens masse. Kamera skiftes trinvis med knappen i menuen til højre eller med C. Kortets størrelse gemmes lokalt og kan ændres med hjørnehåndtaget under multiplayer. Vejr og personlige indstillinger vises hver for sig.
 
 På **Svær** vælger du vægtpositionen med **1–3**. Trykket placerer besætningen mod den lokale vind i forhold til stævnen. Tryk **2** i vindøjet under en stagvending for at flytte besætningen til den nye side. Ved vind lige for eller agter samt vindstille kan du vælge side med **Q/E** eller de tilsvarende touchknapper. **Z** flytter vægten agterud og **X** fremad. Tryk for et trin, eller hold tasten nede for at flytte vægten længere. Besætningen beholder den valgte placering, når du slipper tasten. Samme indstilling findes som skyder under **Detaljer**. På foilbådene er bevægelsen begrænset til 15 cm frem eller tilbage inden for arbejdspladsen. **↓** slipper skødet hurtigt. Brug **1** til at få vægten ind, hvis jollen er på vej over mod den side, du hænger på. Roret bruger vandstrømmen langs den del af bladet, der er neddykket.
 

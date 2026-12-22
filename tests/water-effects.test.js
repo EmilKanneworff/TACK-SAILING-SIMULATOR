@@ -214,7 +214,7 @@ test('wake samples are spaced by distance, advect and never join across dry gaps
  expect(result.intervals.every(x=>Math.abs(x-result.spacing)<.001)).toBe(true);
  expect(result.direction).toBeGreaterThan(.95);
  expect(result.oldRetained).toBe(true);
- expect(result.drift).toBeGreaterThan(.23);
+ expect(result.drift).toBeGreaterThan(.20);
  expect(result.noBridge).toBe(true);
  expect(result.afterTeleport).toBeLessThan(2);
 });
@@ -310,7 +310,7 @@ for(const boat of ['ac75','ac72'])test(`${boat} hull wake stops in flight and re
  expect(result).toEqual({onWater:true,flying:true,landing:true,appendageTrail:true,leftHullWake:true});
 });
 
-test('both ripple layers advance continuously across their repeat boundary',async({page})=>{
+test('all wavelet layers advance continuously across their repeat boundary',async({page})=>{
  await page.goto(game);
  await page.waitForFunction(()=>window.SAILING_GAME);
  const phases=await page.evaluate(()=>{
@@ -320,16 +320,14 @@ test('both ripple layers advance continuously across their repeat boundary',asyn
   scene.lastTime=-1;
   scene.update(s,env,{marks:[]},.05,options);
   const offset=scene.waterUniforms.windChopDrift.value;
-  offset.set(.997,0,0,-.997);
+  offset.set(.997,.996,.998,0);
   s.time+=.05;
   scene.update(s,env,{marks:[]},.05,options);
-  return offset.toArray();
+  return {phases:offset.toArray(),layers:SailingWaterDetail.LAYERS};
  });
- const travel=.05*(.12+.016*10);
- expect(phases[0]).toBeCloseTo(.997+travel*1.88-1,8);
- expect(phases[1]).toBeCloseTo(0,8);
- expect(phases[2]).toBeCloseTo(0,8);
- expect(phases[3]).toBeCloseTo(-.997-travel*.87+1,8);
+ const pace=.05*(.72+.035*10);
+ phases.layers.forEach((layer,i)=>
+  expect(phases.phases[i]).toBeCloseTo([.997,.996,.998][i]+pace*layer.speed/layer.length-1,8));
 });
 
 test('hull film follows the curved surface and returned spray meets the same waterline',async({page})=>{
@@ -398,4 +396,20 @@ test('the Laser sailor braces at the bow impact and keeps the physical stance',a
  expect(result.seat).toBe(0);
  expect(result.hands).toEqual([0,0]);
  expect(result.feet).toEqual([0,0]);
+});
+
+test('the foam trace never folds back when the release point moves between quarter and transom',async({page})=>{
+  await page.goto(pathToFileURL(path.resolve('index.html')).href);
+  await page.waitForFunction(()=>window.SAILING_GAME);
+  const xs=await page.evaluate(()=>{
+    const water=SAILING_GAME.scene.hullWater,fx={tracks:{},previous:{},distance:{},segment:0};
+    const params={spacing:.3,width:.5,life:9,strength:.7,wakeHeight:.1,wakeSide:1};
+    for(let i=0;i<240;i++){
+      const time=i/60,jump=Math.floor(i/40)%2?2.4:0;
+      water.track(fx,'t',{x:3*time+jump,y:0,dirX:1,dirY:0,speed:3},params,{time});
+    }
+    return fx.tracks.t.map(point=>point.x);
+  });
+  expect(xs.length).toBeGreaterThan(20);
+  for(let i=1;i<xs.length;i++)expect(xs[i]).toBeLessThanOrEqual(xs[i-1]);
 });

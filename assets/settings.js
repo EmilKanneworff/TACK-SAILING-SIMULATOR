@@ -1,6 +1,7 @@
 (function(root){
 'use strict';
 
+const WIND_REFERENCE_HEIGHT=2;
 const MAX_WAVE_HEIGHT=2.5;
 const FIRST_PERSON_CAMERA=4;
 const oldSeaHeights=Object.freeze({calm:0,small:.35,large:.85});
@@ -84,6 +85,9 @@ function live(env,state){
   return state?.windClimate?{...env,...state.windClimate}:env;
 }
 function advanceWind(state,env,dt){
+  // Standalone physics runs may only specify one wind component.
+  if(env.direction==null||env.speed==null||env.gusts==null)
+    env={...env,speed:env.speed??defaults.speed,direction:env.direction??defaults.direction,gusts:env.gusts??defaults.gusts};
   const old=state.windClimate||env;
   const gain=1-Math.exp(-dt/1.05),delta=bearing(env.direction-old.direction+180)-180;
   const ease=(a,b,tolerance)=>Math.abs(b-a)<tolerance?b:a+(b-a)*gain;
@@ -92,7 +96,7 @@ function advanceWind(state,env,dt){
   return live(env,state);
 }
 
-const api={MAX_WAVE_HEIGHT,FIRST_PERSON_CAMERA,seaShape,legacySeaName,defaults,personalDefaults,key,normalize,migrate,personal,load,save,live,advanceWind};
+const api={WIND_REFERENCE_HEIGHT,MAX_WAVE_HEIGHT,FIRST_PERSON_CAMERA,seaShape,legacySeaName,defaults,personalDefaults,key,normalize,migrate,personal,load,save,live,advanceWind};
 if(typeof module!=='undefined'&&module.exports)module.exports=api;
 else root.SailingSettings=api;
 })(globalThis);

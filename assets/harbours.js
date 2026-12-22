@@ -1,0 +1,205 @@
+/* Local chart overlay and batched scene furniture. No tile or network requests. */
+(function(g){
+ 'use strict';
+ const {ports,routes,marks}=g.SeaChart;
+ const colours={port:'#ff493d',starboard:'#36e59a',special:'#ffca36'};
+ const cones={north:[1,1],south:[-1,-1],west:[-1,1],east:[1,-1]};
+ const chartPoint=([x,y])=>({x,y});
+ const lineStyle=['#d9b786','#a5aba3'];
+ function draw(chart,rect){
+  const c=chart.ctx,scale=chart.view.scale,screen=p=>chart.worldToScreen(chartPoint(p));
+  c.save();
+  c.lineCap='round';
+  for(const [,leading,pts] of routes){
+   if(leading&&scale<.32)continue;
+   const path=pts.map(screen);
+   if(!leading&&scale>.2)chart._line(path,'rgba(61,205,222,.12)',Math.min(16,18*scale));
+   chart._line(path,leading?'rgba(246,216,142,.80)':'rgba(144,232,245,.87)',leading?1:1.35,leading?[2,5]:[7,4]);
+  }
+  if(scale>.38)for(const port of ports){
+   const centre=chart.worldToScreen(port),r=185*scale;
+   if(centre.x<rect.left-r||centre.x>rect.right+r||centre.y<rect.top-r||centre.y>rect.bottom+r)continue;
+   for(const [,stone,pts] of port.docks)chart._line(pts.map(screen),lineStyle[stone],Math.max(1,scale*(stone?1.45:.85)));
+  }
+  for(const [,x,y,type] of marks){
+   const p=chart.worldToScreen({x,y});
+   if(p.x<rect.left-6||p.x>rect.right+6||p.y<rect.top-6||p.y>rect.bottom+6)continue;
+   const r=scale<.12?1.65:scale<.34?2.45:3.5;
+   c.save();c.translate(p.x,p.y);c.lineWidth=1.15;c.strokeStyle='#092432';
+   c.fillStyle=colours[type]||'#ffdb54';c.beginPath();
+   if(type==='port')c.rect(-r,-r,r*2,r*2);
+   else if(type==='starboard'){c.moveTo(0,-1.38*r);c.lineTo(r*1.1,r);c.lineTo(-r*1.1,r);c.closePath();}
+   else c.arc(0,0,r,0,Math.PI*2);
+   c.fill();c.stroke();
+   if(cones[type]&&scale>.22){
+    c.fillStyle='#12202b';c.strokeStyle='#ffe792';c.lineWidth=.85;
+    cones[type].forEach((sign,i)=>{
+     const h=-r-7+i*4;
+     c.beginPath();c.moveTo(0,h-2*sign);c.lineTo(2.4,h+1.6*sign);c.lineTo(-2.4,h+1.6*sign);
+     c.closePath();c.fill();c.stroke();
+    });
+   }
+   c.restore();
+  }
+  c.restore();
+ }
+ function makeScene(scene){
+  const T=scene.T,unit=new T.BoxGeometry(),material=new T.MeshLambertMaterial();
+  const helper=new T.Object3D(),colour=new T.Color(),up=new T.Vector3(0,1,0);
+  const batch=(parent,geometry,count,name)=>{
+   const mesh=new T.InstancedMesh(geometry,material,count);
+   mesh.name=name;mesh.count=0;parent.add(mesh);return mesh;
+  };
+  function put(mesh,tint,x,y,z,w,h,d,angle=0,roll=0,pitch=0){
+   const i=mesh.count++;
+   helper.position.set(x,y,z);helper.scale.set(w,h,d);helper.rotation.set(pitch,angle,roll,'YXZ');
+   helper.updateMatrix();mesh.setMatrixAt(i,helper.matrix);mesh.setColorAt(i,colour.set(tint));
+  }
+  const landmarks=[];
+  for(const port of ports){
+   const list=[],details=[];
+   // Raised quay faces follow the same shore vertices used for grounding.
+   const quayRadius={'faaborg-havn':72,'dyreborg-havn':19,'bjorno-havn':11,'lyo-havn':15,'avernako-havn':24,'korshavn-bro':10,'fjellebroen-havn':20}[port.id];
+   for(const island of g.ArchipelagoData.lands){
+    const pts=island.points;
+    for(let i=1;i<pts.length;i++){
+     const a=pts[i-1],b=pts[i],dx=b.x-a.x,dy=b.y-a.y,len=Math.hypot(dx,dy);
+     if(len<1||len>quayRadius||Math.hypot(port.x-a.x,port.y-a.y)>quayRadius||Math.hypot(port.x-b.x,port.y-b.y)>quayRadius)continue;
+     const x=a.x+dx/2,z=-a.y-dy/2,yaw=Math.atan2(dy,dx);
+     list.push(['#756c5e',x,-.21,z,len+.18,2.1,1.15,yaw]);
+     details.push(['#c6ba9f',x,.91,z,len,.16,1.23,yaw]);
+     for(let j=2;j<len;j+=4.5){
+      const px=a.x+dx*j/len,pz=-a.y-dy*j/len;
+      details.push(['#383f42',px,.42,pz,.31,1.18,1.34,yaw],['#302f2b',px,1.08,pz,.42,.3,.36,yaw]);
+     }
+    }
+   }
+   for(const [id,x,y,color,height] of port.beacons){
+    const h=Math.min(height,5.6),tint=color==='green'?'#05934e':'#d43c2b';
+    list.push(['#e4e6dc',x,(h-2)/2,-y,.38,h+2,.38,0],[tint,x,h-.39,-y,.7,.98,.7,0]);
+    details.push(['#ffffde',x,h+.24,-y,.36,.33,.36,0],[tint,x,h+.47,-y,.55,.13,.55,0]);
+   }
+   for(const [id,stone,path] of port.docks){
+    for(let i=1;i<path.length;i++){
+     const [a,b]=path[i-1],[u,v]=path[i],length=Math.hypot(u-a,v-b);
+     if(length<.1)continue;
+     const x=(a+u)/2,z=-(b+v)/2,angle=Math.atan2(v-b,u-a);
+     list.push([stone?'#776f62':'#947454',x,stone?-.35:.48,z,length+.12,stone?1.95:.34,stone?1.45:.85,angle]);
+     if(length<1.6)continue;
+     details.push([stone?'#b4b1a2':'#cfb793',x,stone?.66:.69,z,length,.13,stone?1.13:.92,angle]);
+     if(stone)continue;
+     const n=Math.ceil(length/4);
+     for(let j=0;j<=n;j++){
+      const px=a+(u-a)*j/n,py=b+(v-b)*j/n;
+      for(const side of [-.47,.47])details.push(['#53483c',px-side*Math.sin(angle),-.42,-py-side*Math.cos(angle),.15,3,.15,angle]);
+     }
+     // Small moored boats are decorative. Keep the entrance free.
+     if(length>5){
+      const offset=1.4,xx=x-Math.sin(angle)*offset,zz=z-Math.cos(angle)*offset;
+      if(g.SailingWorld.heightAt(xx,-zz)<-1&&g.SailingWorld.dockClear(xx,-zz,.61)){
+       details.push(['#e4e6df',xx,.24,zz,3.8,.53,1.24,angle],['#466478',xx,.61,zz,1.8,.36,.83,angle],
+        ['#c5ced1',xx,.85,zz,1.94,.13,.90,angle],['#c6c5bb',xx,3.4,zz,.07,6,.07,angle]);
+      }
+     }
+    }
+   }
+   for(const [id,x,y,w,d,a] of port.houses){
+    const base=g.SailingWorld.heightAt(x,y);
+    if(base<-.1)continue;
+    const h=Math.min(4.5,1.65+w*.19),roof=id%3?'#954f36':'#414d54';
+    list.push([[ '#dbcfb3','#9e4438','#d4bf93','#e4dfcd'][id%4],x,base+h*.5-.24,-y,w,h+.48,d,a]);
+    for(const side of [-1,1]){
+     const z=d*.25*side;
+     list.push([roof,x+z*Math.sin(a),base+h+.12+d*.113,-y+z*Math.cos(a),w+.22,.22,d*.60+.10,a,0,side*.42]);
+     for(let j=1;j<=3;j++){
+      const dx=w*(j/4-.5),dz=(d*.5+.02)*side;
+      details.push(['#405764',x+dx*Math.cos(a)+dz*Math.sin(a),base+h*.58,-y-dx*Math.sin(a)+dz*Math.cos(a),w*.135,h*.36,.05,a]);
+     }
+    }
+   }
+   const group=new T.Group();scene.coast.add(group);group.name=port.id;
+   const main=batch(group,unit,list.length,'Havnekant og bygninger');
+   for(const args of list)put(main,...args);
+   main.computeBoundingSphere();
+   const trim=batch(group,unit,Math.min(460,details.length),'Pæle, vinduer og fortøjede både');
+   trim.instanceMatrix.setUsage(T.DynamicDrawUsage);
+   const nearby=[];
+   // Only repack nearby details after a move. Keep distant sheds and
+   // quay silhouettes in their immutable batch.
+   function select(x,y,simple){
+    nearby.length=0;
+    const range=simple?50:115;
+    for(const part of details){
+     const dist=(x-part[1])**2+(y+part[3])**2;
+     if(dist<range*range){part.distance=dist;nearby.push(part);}
+    }
+    const limit=simple?126:460;
+    if(nearby.length>limit)nearby.sort((a,b)=>a.distance-b.distance);
+    trim.count=0;
+    for(let i=0;i<Math.min(limit,nearby.length);i++)put(trim,...nearby[i]);
+    trim.visible=trim.count>0;
+    if(trim.visible){
+     trim.computeBoundingSphere();
+     trim.instanceMatrix.needsUpdate=trim.instanceColor.needsUpdate=true;
+    }
+   }
+   landmarks.push({group,parts:[main,trim],port,select});
+  }
+  const cylinders=batch(scene.coast,new T.CylinderGeometry(.5,.5,1,8),144,'Sømærker');
+  const tops=batch(scene.coast,new T.ConeGeometry(.5,1,8),48,'Topbetegnelser');
+  for(const mesh of [cylinders,tops]){
+   mesh.frustumCulled=false;mesh.instanceMatrix.setUsage(T.DynamicDrawUsage);
+  }
+  const near=[],axis=new T.Vector3(),q=new T.Quaternion(),tilt=new T.Euler();
+  let time=-Infinity,lastX=Infinity,lastY=Infinity,low=null;
+  function update(s,env){
+   const simple=scene.quality==='low'||scene.cpuDetail>0;
+   const moved=(s.x-lastX)**2+(s.y-lastY)**2>64;
+   if(moved||simple!==low||s.time<time){
+    low=simple;lastX=s.x;lastY=s.y;near.length=0;
+    for(const {group,parts,port,select} of landmarks){
+     const distance=Math.hypot(port.x-s.x,port.y-s.y)-(port.id==='faaborg-havn'?152:40);
+     group.visible=distance<(simple?265:510);
+     if(distance<(simple?75:140))select(s.x,s.y,simple);else parts[1].visible=false;
+    }
+    for(const m of marks){
+     const d=(s.x-m[1])**2+(s.y-m[2])**2;
+     if(d<(simple?245:420)**2)near.push({m,d});
+    }
+    near.sort((a,b)=>a.d-b.d);near.length=Math.min(near.length,simple?12:24);
+   }else if(s.time-time<(simple?1/30:1/60))return;
+   time=s.time;cylinders.count=tops.count=0;
+   for(const {m:[,x,y,type],d} of near){
+    const w=scene.P.waveAt(x,y,s.time,env),h=w.height;
+    axis.set(-w.dx*.6,1,w.dy*.6).normalize();
+    q.setFromUnitVectors(up,axis);tilt.setFromQuaternion(q,'YXZ');
+    const part=(mesh,tint,level,width,height,invert=false)=>{
+     put(mesh,tint,x+axis.x*level,h+axis.y*level,-y+axis.z*level,width,height,width,tilt.y,tilt.z+(invert?Math.PI:0),tilt.x);
+    };
+    const cardinal=cones[type],black='#1a2021',yellow='#ffbd00';
+    const color=type==='port'?'#f52416':type==='starboard'?'#00ad57':yellow;
+    const darkBase=type==='south'||type==='east';
+    if(d>(simple?132:260)**2){
+     part(cylinders,cardinal?yellow:color,.85,.53,2.4);
+     part(type==='starboard'?tops:cylinders,cardinal?black:color,2.2,.73,.68);
+     continue;
+    }
+    part(cylinders,cardinal&&darkBase?black:color,.10,.9,.70);
+    part(cylinders,cardinal?(type==='west'?black:darkBase?black:yellow):color,.83,.31,.83);
+    part(cylinders,cardinal?(type==='north'||type==='east'?black:yellow):color,1.55,.29,.69);
+    if(cardinal){
+     cardinal.forEach((sign,i)=>part(tops,black,2.78-i*.54,.64,.50,sign<0));
+    }else{
+     part(type==='starboard'?tops:cylinders,color,2.1,.69,.76);
+     if(d<120**2)part(cylinders,'#f7f1cf',1.45,.31,.16);
+    }
+   }
+   for(const mesh of [cylinders,tops]){
+    mesh.visible=mesh.count>0;
+    if(mesh.visible){mesh.instanceMatrix.needsUpdate=true;mesh.instanceColor.needsUpdate=true;}
+   }
+  }
+  return {update,landmarks,cylinders,tops,near};
+ }
+ g.TackHarbours={draw,makeScene};
+})(globalThis);

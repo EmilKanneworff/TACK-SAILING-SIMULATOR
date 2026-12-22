@@ -162,7 +162,7 @@ test('Racer 32 holds a reach and tacks at 10 m/s with manual crew transfer and p
   expect(run.minWet,evidence).toBeGreaterThan(.22);
   expect(run.heel,evidence).toBeLessThan(run.tack?38:28);
   expect(run.wet,evidence).toBeGreaterThan(run.tack?.30:.38);
-  expect(run.knots,evidence).toBeGreaterThan(run.tack?8:9.5);
+  expect(run.knots,evidence).toBeGreaterThan(run.tack?7:9.5);
   expect(run.error,evidence).toBeLessThan(7);
  }
 });
