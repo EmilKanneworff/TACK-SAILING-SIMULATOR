@@ -628,14 +628,32 @@ function hullWaveForce(c,u,froude,displacementDrag){
  const waveDrag=displacementDrag*(c.hullWaveDrag*(.68+.32*smooth(.12,.44,froude))+(rise?rise.extra*smooth(rise.from,rise.to,froude):0));
  return waveDrag*u*speed**3+(hump?displacementDrag*hump.force*smooth(hump.from,hump.to,froude)*u:0);
 }
-// A displacement hull near hull speed lies on the back of its own bow wave and
-// squats by the stern. The slope is the wave drag over the weight; .45 of it
-// reaches the hull. The moment is that slope against the waterplane stiffness.
-function waveTrim(s,c,force){
- // The sailing boats keep the trim their rigs and crews were tuned with.
- if(c.kind!=='motor')return 0;
- const slope=clamp(-.45*force/(c.mass*c.gravity),-.03,.03)*Math.cos(s.heel)**2;
- return c.waterDensity*c.gravity*.055*c.beam*c.length**3*slope;
+// Bow-up moment per radian of the floating hull: the second moment of the
+// loaded waterplane about its own centre.
+const trimStiffness=new WeakMap();
+function pitchStiffness(c){
+ let stiffness=trimStiffness.get(c);
+ if(stiffness!=null)return stiffness;
+ const level=loadedWaterline(c),step=.02;
+ let area=0,first=0,second=0;
+ for(const p of hullSamples(c).points){
+  const share=y=>clamp(.5+(y-p.y)/p.dy,0,1),plane=p.volume*(share(level+step)-share(level-step))/(2*step);
+  area+=plane;first+=plane*p.x;second+=plane*p.x*p.x;
+ }
+ stiffness=c.waterDensity*c.gravity*(second-first*first/(area||1));
+ trimStiffness.set(c,stiffness);
+ return stiffness;
+}
+// A hull near hull speed lies on the back of its own bow wave and squats by
+// the stern. The slope follows the wave drag over the weight. For the sailing
+// boats the share is read from the towing tests of Sysser 85, a TP52 hull
+// without sail moment (Kleijweg, TU Delft 2016, tables 8.1 and 8.3): no trim
+// at Froude 0.35, then .56 to .67 times residuary drag over weight. The
+// steepest measured slope is 2.4 degrees, so nothing is assumed far beyond it.
+function waveTrim(s,c,force,froude){
+ const drag=-force/(c.mass*c.gravity),upright=Math.cos(s.heel)**2;
+ if(c.kind==='motor')return c.waterDensity*c.gravity*.055*c.beam*c.length**3*clamp(.45*drag,-.03,.03)*upright;
+ return pitchStiffness(c)*clamp(.6*drag*smooth(.33,.47,froude),0,.045)*upright;
 }
 function hullResistance(s,c,a,env,rigWet,planingSupport,waterInertia){
  const fDrag=1+rigWet*c.hullWetRigDrag,rDrag=1+rigWet*c.hullWetRigLateralDrag;
@@ -645,7 +663,7 @@ function hullResistance(s,c,a,env,rigWet,planingSupport,waterInertia){
  // existing empirical heel correction here; skin friction uses wetted area.
  const heelWaveDrag=1+(c.hullWaveHeelDrag??0)*Math.sin(s.heel)**2;
  const displacementDrag=(1-planingSupport)**2*heelWaveDrag;
- let f=0,roll=cross.roll,pitch=0,yaw=cross.yaw,skinF=0,ownWaveF=0;
+ let f=0,roll=cross.roll,pitch=0,yaw=cross.yaw,skinF=0,ownWaveF=0,fastest=0;
  for(const p of cross.longitudinal){
   const q=bodyOffset(s,p),point=bodyPoint(s,p),velocity=pointMotion(s,q,a);
   const w=waveAt(point.x,point.y,s.time,env,Math.max(0,-point.z));
@@ -653,6 +671,7 @@ function hullResistance(s,c,a,env,rigWet,planingSupport,waterInertia){
   const wet=p.w;
   const speed=Math.abs(u);
   const froude=speed/referenceSpeed;
+  fastest=Math.max(fastest,u/referenceSpeed);
   const skin=-(c.hullLinearDrag*u+c.hullQuadraticDrag*u*speed)*wet*fDrag;
   // Fore-and-aft weight matters: a dragging transom at low speed and a buried
   // bow at high speed both cost speed. Measure trim against the local surface.
@@ -663,7 +682,7 @@ function hullResistance(s,c,a,env,rigWet,planingSupport,waterInertia){
   const moment=forceMoment(s,p,along,0);
   f+=along;roll+=moment.roll;pitch+=moment.pitch;yaw+=moment.yaw;skinF+=skin;ownWaveF+=ownWave;
  }
- pitch+=waveTrim(s,c,ownWaveF);
+ pitch+=waveTrim(s,c,ownWaveF,fastest);
  return {f,r:cross.side,roll,pitch,yaw,skinF,ownWaveF};
 }
 const planingStations=[[-.20,.54],[.12,.46]];
