@@ -1005,6 +1005,7 @@ body.easy-crew .pose-buttons{display:none}
 <script src="assets/wind-field.js"></script>
 <!-- TACK_ARCHIPELAGO_FIELDS -->
 <script src="assets/simulation/ferry.js"></script>
+<script src="assets/simulation/gear.js"></script>
 <script src="assets/simulation/physics.js"></script>
 <script src="assets/simulation/foils.js"></script>
 <script src="assets/simulation/recovery.js"></script>
@@ -5653,6 +5654,10 @@ const isFerry=(s=state)=>B.get(s?.boatId||env.boatId).kind==='motor';
 const isYacht=(s=state)=>B.get(s?.boatId||env.boatId).kind==='keelboat';
 const assisted=()=>!!state?.helmAssist?.active;
 const FOIL_STATUS={waterborne:'I vandet',displacement:'Accelererer',accelerating:'Accelererer',lifting:'Løfter',takeoff:'Løfter',foiling:'Foiler',lowLift:'Lavt løft','low-lift':'Lavt løft',touchdown:'Vandkontakt',capsized:'Kæntret',recovering:'Opretning'};
+// What the sailor asks of the boat's gear. The panel orders through TackGear.
+const gearCommand={};
+globalThis.TackGear={command:gearCommand,order(name,value){if(value==null)delete gearCommand[name];else gearCommand[name]=value;}};
+function resetGearControls(order={}){for(const key of Object.keys(gearCommand))delete gearCommand[key];Object.assign(gearCommand,order);}
 const emptyRigCommand=()=>({reef:0,headsail:0,mainDown:false,jibDown:false});
 let trimSail='main',nextTrimSail=null,sailNotice=null,rigCommand=emptyRigCommand(),lastNetworkCorrection=null;
 const keys=new Set(),pendingTaps=new Set();
@@ -5668,7 +5673,7 @@ const copyTree=v=>Array.isArray(v)?v.map(copyTree):v&&typeof v==='object'?Object
 const blendTree=(a,b,t)=>typeof b==='number'&&typeof a==='number'?lerp(a,b,t):Array.isArray(b)?b.map((v,j)=>blendTree(a?.[j],v,t)):b&&typeof b==='object'?Object.fromEntries(Object.entries(b).map(([k,v])=>[k,blendTree(a?.[k],v,t)])):b;
 // The solver replaces sails, forces and crew poses each step. Copy only the
 // fields that interpolation reads from the previous step and that can mutate.
-const snapshot=s=>({...s,rig:copyTree(s.rig),spinnaker:copyTree(s.spinnaker),cruiserRig:copyTree(s.cruiserRig),
+const snapshot=s=>({...s,gear:copyTree(s.gear),rig:copyTree(s.rig),spinnaker:copyTree(s.spinnaker),cruiserRig:copyTree(s.cruiserRig),
   atmosphere:copyAtmosphere(s.atmosphere),
   foils:s.foils&&Object.fromEntries(Object.entries(s.foils).map(([key,foil])=>[key,{...foil}])),
   foiling:s.foiling&&{...s.foiling},wing:s.wing&&{...s.wing}});
@@ -5774,12 +5779,13 @@ function setPause(value,reason='Pause',source='user'){
   syncPause();
 }
 function resetRigControls(){
-  trimSail='main';nextTrimSail=sailNotice=null;rigCommand=emptyRigCommand();
+  trimSail='main';nextTrimSail=sailNotice=null;rigCommand=emptyRigCommand();resetGearControls();
   $('sailPlan').open=false;$('reefSetting').value='0';$('headsailSetting').value='0';
 }
 function releaseRigControls(){
   trimSail='main';nextTrimSail=sailNotice=null;spinCommand=false;
   delete rigCommand.jibSheet;delete rigCommand.extraSheet;
+  for(const key of ['release','heaveTo','preventer','pilot','engine'])delete gearCommand[key];
   $('sailPlan').open=false;
 }
 function discardTrimInput(){for(const code of ['ArrowUp','ArrowDown','KeyW','KeyS','TrimHaul','TrimEase']){keys.delete(code);pendingTaps.delete(code);}sheetPointer=null;sheetTarget=state.sheet;}
@@ -6944,6 +6950,7 @@ function input(){
     trim:clamp(travel/travelLimit,-1,1),sheetTarget:trimKey>0?1:trimKey<0?0:sheetTarget,crewInput:pendingCrew(),crewPose:target.pose,difficulty,
     rig:state.boatId==='yacht'?{...rigCommand}:{reef:rigCommand.reef,jibSheet:rigCommand.jibSheet,mainDown:rigCommand.mainDown,jibDown:rigCommand.jibDown,
       extraSheet:cfg.extraSails?rigCommand.extraSheet:undefined},
+    gear:{...gearCommand},
     motor:isFerry()?bridge.control(Number(haulPressed())-Number(easePressed()),Sim.fixedDt,state):undefined,
     spinnaker:spinCommand,downwindType:spinType,ironsHelp:!!env.ironsHelp,helmHold:!!env.helmHold};
 }
@@ -6953,6 +6960,8 @@ function fixedStep(stepNowMs=performance.now()){
   if(live?.step(control,stepNowMs,Sim.fixedDt)!==false)Sim.stepBoat(state,control,env,Sim.fixedDt,{diagnostics:debug});
   if(live?.fleet?.inWorld)live.fleet.remember(state);
   if(isFerry())bridge.notices(state);
+  // The pilot lets go by itself when the sailor takes the wheel.
+  if(state.gear?.pilot?.dropped)delete gearCommand.pilot;
   if(state.recovering||previous.recovering||control.trimKey)sheetTarget=state.sheet;
   if(!live?.fleet?.inWorld)raceEvents(course.update(previous,state,Sim.fixedDt,{nowMs:stepNowMs,discontinuity:!!(state.recovering||previous.recovering||state.capsized||previous.capsized)}));
   synchronizeRecovery(performance.now());
@@ -6964,6 +6973,7 @@ function interpolate(alpha){
   s.theta=previous.theta+P.wrap(state.theta-previous.theta)*alpha;
   s.rig=blendTree(previous.rig,state.rig,alpha);
   s.cruiserRig=blendTree(previous.cruiserRig,state.cruiserRig,alpha);
+  if(state.gear)s.gear=blendTree(previous.gear,state.gear,alpha);
   s.spinnaker=previous.spinnaker?.type===state.spinnaker?.type?blendTree(previous.spinnaker,state.spinnaker,alpha):state.spinnaker;
   if(state.sail){s.sail={...state.sail};for(const key of ['load','luff','stall','twist','camber','fill'])if(Number.isFinite(previous.sail?.[key])&&Number.isFinite(state.sail[key]))s.sail[key]=lerp(previous.sail[key],state.sail[key],alpha);for(const part of ['main','jib'])if(state.sail[part])s.sail[part]=blendTree(previous.sail?.[part],state.sail[part],alpha);}
   s.atmosphere=copyAtmosphere(state.atmosphere);for(const [k,v] of Object.entries(s.atmosphere)){const p=previous.atmosphere[k];if(Array.isArray(v))s.atmosphere[k]=v.map((n,j)=>lerp(p[j],n,alpha));else if(typeof v==='number')s.atmosphere[k]=lerp(p,v,alpha);}
@@ -7981,6 +7991,7 @@ try{
         rigCommand.reef=Math.round(B.get(s).kind==='foiler'?2*(s.rig?.reefTarget??s.rig?.reef??0):(s.cruiserRig?.reefTarget??s.cruiserRig?.reef??0));
         rigCommand.headsail=Math.round(s.cruiserRig?.headsailTarget??s.cruiserRig?.headsail??0);
         rigCommand.mainDown=!!s.sailSet?.mainDown;rigCommand.jibDown=!!s.sailSet?.jibDown;
+        resetGearControls(globalThis.SailingGear.orders(s));
         $('reefSetting').value=String(rigCommand.reef);
         $('headsailSetting').value=String(rigCommand.headsail);
         track=[];lastTrack=-1;world.lastTime=-1;

@@ -39,7 +39,9 @@ test('the racer sails faster downwind with her gennaker on both tacks', () => {
     const label = JSON.stringify({ wind, twa, side, plain: plain.knots, pulled: pulled.knots });
     assert.equal(plain.boat.spinnaker, undefined, 'no extra state before the first hoist');
     assert.equal(pulled.boat.spinnaker.hoist, 1, label);
-    assert.ok(pulled.boat.spinnaker.fill > .7, label);
+    // In light air the cloth breathes a little, so judge the mean and not one instant.
+    const filling = pulled.log.filter(sample => sample.t > 25);
+    assert.ok(filling.reduce((sum, sample) => sum + sample.fill, 0) / filling.length > .7, label);
     assert.ok(pulled.boat.sail.jib.area < .01, label);
     assert.ok(pulled.knots - plain.knots > least && pulled.knots - plain.knots < most, label);
     assert.equal(Math.sign(pulled.boat.spinnaker.side), Math.sign(pulled.boat.boom), label);

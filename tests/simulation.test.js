@@ -580,6 +580,8 @@ test('manual rudder can hold a run and deep broad reaches while each rig builds 
     const traces = [0, 16, -16].map(heading => {
       const theta = heading * P.DEG;
       const s = createBoat(boat, { x: -1500, y: -1800, theta, sheet: .04, crewPose: 1,
+        // The other tack is a mirror image only with the crew on the other side.
+        crewSide: heading > 0 ? 1 : -1,
         vx: .55 * Math.cos(theta), vy: .55 * Math.sin(theta) }, field);
       let distance = 0, error = 0, count = 0;
       for (let tick = 0; tick < 16 / fixedDt; tick++) {
@@ -778,7 +780,9 @@ test('Turbåd crew gains righting leverage on the side deck and reduces heel wit
   assert.equal(onDeck.sheet, inside.sheet);
   // Three sailors move out. The fourth stays at the wheel.
   assert.ok(onDeck.forces.rollCrew - inside.forces.rollCrew > 3500);
-  assert.ok(Math.abs(inside.heel) - Math.abs(onDeck.heel) > 2.6 * P.DEG);
+  // Floating level she carries more of her broad stern and heels a little less
+  // in both cases, so the crew has slightly less heel to take away.
+  assert.ok(Math.abs(inside.heel) - Math.abs(onDeck.heel) > 2.5 * P.DEG);
   const [helm, ...hiking] = onDeck.crewJoints.members;
   assert.ok(helm.pelvis.z > .5 && helm.pelvis.z < 1.2);
   for (const member of hiking) {

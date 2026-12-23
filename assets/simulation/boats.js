@@ -76,7 +76,7 @@
   if(p.jibArea)p.jibFoot=2*p.jibArea/(p.jibHeadY-p.jibTackY);
   p.crewX=p.crewX??(-.11*p.length);p.crewMax=p.beam*.5+.43;
   p.crewForeAftRange??=p.length*.065;
-  p.massPoints=[...(p.hullOffsets||[0]).map(z=>({mass:p.hullMass/(p.hullOffsets?.length||1),x:p.hullCGX,y:p.hullCGY,z})),{mass:p.rigMass,x:p.mastX-.12,y:p.rigCGY,z:0},{mass:p.equipmentMass,x:-.25,y:p.deckY-.05,z:0}];
+  p.massPoints=[...(p.hullOffsets||[0]).map(z=>({mass:p.hullMass/(p.hullOffsets?.length||1),x:p.hullCGX,y:p.hullCGY,z})),{mass:p.rigMass,x:p.mastX-.12,y:p.rigCGY,z:0},{mass:p.equipmentMass,x:p.equipmentCGX??-.25,y:p.deckY-.05,z:0}];
   if(p.ballastMass)p.massPoints.push({mass:p.ballastMass,x:p.ballastX,y:p.ballastY,z:0,ballast:true});
   if(p.kind!=='foiler'){
    p.intrinsicInertia={roll:p.rollInertia,pitch:p.pitchInertia,yaw:p.yawInertia};
@@ -135,7 +135,9 @@
    planing:true,planingAreaFraction:.13,planingLiftSlope:1.1,planingMaxWeightFraction:.52,
    planingStrips:[[-.65,.28],[0,.44],[.65,.28]],
    shape:[[-.48,.88],[-.36,.98],[-.17,1],[.04,.95],[.24,.77],[.4,.41],[.515,.012]],
-   hullMass:880,rigMass:150,equipmentMass:170,ballastMass:760,crewMass:240,hullCGX:-.08,hullCGY:.10,rigCGY:4.4,
+   // The shell balances at the centroid of its own plan, and winches and
+   // rudder gear sit in the cockpit. She then floats level with the crew aboard.
+   hullMass:880,rigMass:150,equipmentMass:170,equipmentCGX:-.85,ballastMass:760,crewMass:240,hullCGX:-.55,hullCGY:.10,rigCGY:4.4,
    ballastX:.10,ballastY:-1.65,ballastVolume:.096,keelBottomY:-1.80,keelTopY:-.40,keelChord:1.18,keelArea:1.95,
    sailFloggingCD:.04,boomSwingRate:2.8,mastDragArea:2.6,railDragArea:.17,broachYaw:.0032,sailArea:55,mainArea:35,jibArea:20,mastX:1.20,mastTop:13.6,boomY:1.30,boomLength:4.72,sailLuff:12.1,
    sailCPChord:1.90,sailCPHeight:5.85,mainCPX:-.62,mainCPHeight:5.85,jibCPX:1.65,jibCPHeight:5.15,
@@ -155,7 +157,9 @@
    crewPoseReturnRate:1.95,crewPoseReturnAcceleration:6.2,crewPoseReturnResponse:.16,
    kind:'keelboat',length:13.1,beam:4.05,hullDepth:1.75,deckY:1.08,rocker:.32,chinePower:2.4,
    shape:[[-.48,.69],[-.37,.91],[-.18,1],[.04,.985],[.22,.86],[.38,.53],[.51,.014]],
-   hullMass:5200,rigMass:400,equipmentMass:900,ballastMass:2800,crewMass:300,hullCGX:-.08,hullCGY:.18,rigCGY:6.5,
+   // Shell at the centroid of its plan, engine and tanks under the cockpit:
+   // she floats on her lines.
+   hullMass:5200,rigMass:400,equipmentMass:900,equipmentCGX:-2.3,ballastMass:2800,crewMass:300,hullCGX:-.52,hullCGY:.18,rigCGY:6.5,
    ballastX:.25,ballastY:-1.88,ballastVolume:.265,keelBottomY:-2.15,keelTopY:-.50,keelChord:1.65,keelArea:2.90,
    sailFloggingCD:.04,boomSwingRate:1.9,mastDragArea:7,railDragArea:.34,broachYaw:.0052,sailArea:80,mainArea:48,jibArea:32,extraSails:['code0','gennaker','spinnaker'],code0Area:90,gennakerArea:130,spinnakerArea:145,mastX:1.5,mastTop:18.2,boomY:2.0,boomLength:5.7,sailLuff:16.0,
    sailCPChord:2.3,runningPressureArm:.28,sailCPHeight:7.8,mainCPX:-.8,mainCPHeight:7.8,jibCPX:1.7,jibCPHeight:6.9,
@@ -335,6 +339,11 @@
     y:u*u*leading.y+2*u*t*control.y+t*t*trailing.y});
   }
   outline.push({x:root-c*.5,y:blade.root});
+  if(blade.kick){
+   // Tipped up about the bolt at the leading edge of the rudder head.
+   const cos=Math.cos(blade.kick),sin=Math.sin(blade.kick);
+   for(const q of outline){const x=q.x-(root+c*.5),y=q.y-blade.root;q.x=root+c*.5+x*cos+y*sin;q.y=blade.root-x*sin+y*cos;}
+  }
   return outline;
  }
  function insideCockpit(model,x,z){const p=get(model),c=p.cockpit,r=c.radius,ax=Math.max(c.minX+r-x,0,x-(c.maxX-r)),az=Math.max(Math.abs(z)-(c.halfWidth-r),0);return ax*ax+az*az<=r*r&&x>=c.minX&&x<=c.maxX&&Math.abs(z)<=c.halfWidth;}

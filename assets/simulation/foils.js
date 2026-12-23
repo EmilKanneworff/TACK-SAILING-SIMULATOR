@@ -710,7 +710,9 @@ function updateRigidWing(s,c,dt,rescuing){
  wing.twist=move(wing.twist??0,twist,5*D*dt);
 }
 function advance(s,controls,env,h){
- const c=cfg(s),rescueActive=!!root.SailingRecovery?.active(s),ctrl=rescueActive?{steer:0,trim:0,crewPose:1,crew:0}:controls||{};s.time+=h;P.advanceSea(s,env,h);// Foil boats use the same keyboard response; the rig retains its own dynamics.
+ const c=cfg(s),rescueActive=!!root.SailingRecovery?.active(s);let ctrl=rescueActive?{steer:0,trim:0,crewPose:1,crew:0}:controls||{};
+ if(s.gear||controls?.gear)ctrl=root.SailingGear.prepare(s,c,env,h,ctrl,controls?.gear,rescueActive);
+ s.time+=h;P.advanceSea(s,env,h);// Foil boats use the same keyboard response; the rig retains its own dynamics.
  P.updateSheet(s,c,s.capsizeMotion&&env.autoRecovery!==false?{sheetTarget:0,trimFast:true}:ctrl,env,h);
  if(rescueActive){s.rudder=move(s.rudder,0,h*c.rudderCenterRate);s.helmTarget=0;}else P.updateHelm(s,ctrl,env,h);
  const before=movingMassPoints(s),oldBoomRate=s.boomRate;
@@ -748,6 +750,7 @@ function advance(s,controls,env,h){
  hull.rollGravity=gravityRoll;hull.pitchGravity=gravityPitch;
  const air=airHullLoads(s,env),total=accumulator();combine(total,hull);combine(total,sail.accumulator);combine(total,water);combine(total,air);
  const ground=root.SailingWorld?.contact(s,c,env)||{fx:0,fy:0,fz:0,yaw:0,roll:0,pitch:0,contact:false,depth:80,distance:Infinity};s.ground=ground;total.force.x+=ground.fx;total.force.y+=ground.fy;total.force.z+=ground.fz;total.roll+=ground.roll;total.pitch+=ground.pitch;total.yaw+=ground.yaw;
+ if(s.gear){const ax=P.axes(s.theta),g=root.SailingGear.load(s,c,ax,env,h,null);combine(total,{...g,force:V(g.forward*ax.fx+g.side*ax.rx,g.forward*ax.fy+g.side*ax.ry,g.vertical)});}
  // The arm actuator is internal. Its mass transfer is in integrateMass.
  const reaction=accumulator();
  const physicalYaw=total.yaw,rollPhysical=total.roll,pitchPhysical=total.pitch;

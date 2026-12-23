@@ -1,0 +1,643 @@
+/* The boats' gear: board, rudder, anchor, lines, fenders, engine and pilot.
+ * SI units. Orders arrive in controls.gear; what the boat really does is kept
+ * in state.gear, which is plain data and exists only once gear has been used.
+ * Every load is a force at a point on the boat and goes through the ordinary
+ * force model. The agreed names are in docs/udstyr-aftale.md, and the physics
+ * and sources in docs/udstyr.md.
+ */
+(function(install){
+ if(typeof module!=='undefined'&&module.exports)module.exports=install;
+ else install(globalThis);
+})(function(root){
+'use strict';
+const PI=Math.PI,DEG=PI/180,KNOT=.514444,G=9.81;
+const clamp=(x,a,b)=>Math.max(a,Math.min(b,x)),move=(a,b,d)=>a+clamp(b-a,-d,d),mix=(a,b,t)=>a+(b-a)*t;
+const smooth=(a,b,x)=>{const t=clamp((x-a)/(b-a),0,1);return t*t*(3-2*t);};
+const wrap=x=>Math.atan2(Math.sin(x),Math.cos(x)),finite=Number.isFinite;
+const config=s=>root.SailingBoats.get(typeof s==='string'?s:s.boatId);
+
+const GEAR={
+ laser:['board','rudder','anchor','release','vang','berth'],
+ dinghy:['anchor','release','heaveTo','vang','traveller','furl','berth','fenders'],
+ yacht:['anchor','release','heaveTo','vang','traveller','preventer','pilot','mooring','engine','furl','berth','fenders'],
+ ac75:['anchor','release','berth'],
+ ac72:['anchor','release','berth'],
+ ferry:['anchor','pilot','berth','fenders']
+};
+const VANG=.55;
+// Anchor mass, chain and rope lengths, chain mass per metre, hauling speed and
+// pull. The stretch of the rope is its stiffness EA in newtons.
+const ANCHOR={
+ laser:{mass:2.5,chain:2,rope:48,chainMass:.7,EA:2e4,pay:1.2,haul:.55,pull:260,maxDepth:18},
+ dinghy:{mass:10,chain:6,rope:85,chainMass:1.4,EA:6e4,pay:1.2,haul:.5,pull:380,maxDepth:26},
+ yacht:{mass:20,chain:60,rope:70,chainMass:2.3,EA:1.5e5,pay:.8,haul:.45,pull:5000,maxDepth:32},
+ ac75:{mass:16,chain:10,rope:110,chainMass:2.3,EA:1.8e5,pay:1.2,haul:.45,pull:4000,maxDepth:30},
+ ac72:{mass:18,chain:10,rope:110,chainMass:2.3,EA:1.8e5,pay:1.2,haul:.45,pull:4000,maxDepth:30},
+ ferry:{mass:70,chain:110,rope:0,chainMass:4,EA:1e7,pay:.8,haul:.3,pull:11000,maxDepth:30}
+};
+// Holding power as a multiple of the anchor's weight, on a level pull, and how
+// deep the flukes can dig.
+const BOTTOM={
+ sand:{name:'sand',hold:52,dig:1},mud:{name:'mudder',hold:26,dig:1},
+ weed:{name:'ålegræs',hold:10,dig:.55},stone:{name:'sten',hold:14,dig:.5}
+};
+// Mooring lines: stiffness EA and the pull of the crew that takes them in.
+const LINE={laser:[1.5e4,120],dinghy:[6e4,450],yacht:[1.2e5,900],ac75:[1.6e5,900],ac72:[1.6e5,900],ferry:[2.4e5,1600]};
+const FENDER={dinghy:.18,yacht:.25,ferry:.25};
+const LINE_ORDER=[[.42,.22],[-.42,-.22],[.20,-.32],[-.20,.32]];
+// Yacht: 37.5 kW saildrive diesel with a three-blade folding propeller.
+const ENGINE={revs:19.6,diameter:.46,kt0:.300,kt1:.360,wake:.08,astern:.45,idle:.28,spoolSeconds:2.2,reverseSeconds:1.3,clutchSeconds:.6,
+ idleDrag:7,sternDrag:110,walkAstern:.045,walkAhead:.008,race:.42,position:{x:-2.3,y:-1.02,z:0},idleRpm:850,maxRpm:3000};
+// Buoys lie just outside the harbours, with room to swing, in 13-14 m of water
+// and at least 85 m from the routes and marks on the chart.
+const buoys=[['faaborg-1','Faaborg 1',133,-140],['faaborg-2','Faaborg 2',313,-110],['dyreborg-1','Dyreborg 1',-286,-611],
+ ['dyreborg-2','Dyreborg 2',-426,-701],['bjorno-1','Bjørnø 1',94,-671],['bjorno-2','Bjørnø 2',54,-621]].map(([id,name,x,y])=>({id,name,x,y}));
+const LIMIT={anchorSpeed:2*KNOT,mooringSpeed:1.5*KNOT,mooringReach:4,berthSpeed:1.5*KNOT,berthReach:3.5};
+
+const list=boatId=>(GEAR[config(boatId).id]||[]).slice();
+const has=(c,name)=>GEAR[c.id]?.includes(name);
+const world=()=>root.SailingWorld;
+const bedAt=(x,y)=>world()?.heightAt(x,y)??-80;
+
+// There is no survey of the bottom in the chart. Assume what is usual in the
+// archipelago: sand and eelgrass on the shelves, mud in the deep, and a few
+// patches of stone. The patches are fixed in the world.
+function noise(x,y){
+ const cell=(i,j)=>{const n=Math.sin(i*127.1+j*311.7)*43758.5453;return n-Math.floor(n);};
+ const i=Math.floor(x),j=Math.floor(y),u=smooth(0,1,x-i),v=smooth(0,1,y-j);
+ return mix(mix(cell(i,j),cell(i+1,j),u),mix(cell(i,j+1),cell(i+1,j+1),u),v);
+}
+function bottomAt(x,y,depth=-bedAt(x,y)){
+ if(noise(x/45+31,y/45-17)>.84)return 'stone';
+ if(depth<8)return noise(x/38,y/38)>.60?'weed':'sand';
+ return noise(x/90-9,y/90+4)+(depth-14)*.05>.55?'mud':'sand';
+}
+
+// ---- Orders ---------------------------------------------------------------
+const RANGE={board:[0,1],rode:[0,200],vang:[0,1],traveller:[-1,1],engine:[-1,1],furl:[0,1]};
+const SWITCH=['rudderUp','anchor','release','heaveTo','preventer','mooring','berth','fenders'];
+// A clean copy of an order from outside, or null if any field is wrong.
+function sanitize(order){
+ if(order===undefined)return undefined;
+ if(!order||typeof order!=='object'||Array.isArray(order))return null;
+ const out={};
+ for(const [key,[low,high]] of Object.entries(RANGE)){
+  const v=order[key];if(v==null)continue;
+  if(!finite(v)||v<low||v>high)return null;
+  out[key]=v;
+ }
+ for(const key of SWITCH){const v=order[key];if(v==null)continue;if(typeof v!=='boolean')return null;out[key]=v;}
+ if(order.pilot!=null){
+  const p=order.pilot;
+  if(typeof p!=='object'||!['off','course','wind'].includes(p.mode)||(p.value!=null&&(!finite(p.value)||Math.abs(p.value)>1e4)))return null;
+  out.pilot={mode:p.mode,value:p.value==null?undefined:wrap(p.value)};
+ }
+ return out;
+}
+const unusual=o=>o.board!=null&&o.board<1||o.rudderUp||o.anchor||o.release||o.heaveTo||o.vang!=null&&o.vang!==VANG||
+ !!o.traveller||o.preventer||o.pilot&&o.pilot.mode!=='off'||o.mooring||!!o.engine||!!o.furl||o.berth||o.fenders;
+// The order that keeps the boat as she is, for a player who comes back.
+function orders(s){
+ const out={...(s?.gear?.ask||{})};
+ if(s?.gear?.pilot?.dropped||out.pilot?.mode==='off')delete out.pilot;
+ return out;
+}
+
+// ---- What can be done now -------------------------------------------------
+const speedOf=s=>Math.hypot(s.vx-(s.waterX||0),s.vy-(s.waterY||0));
+const bowPoint=c=>({x:c.hullSections.at(-1)[0],y:c.deckY+.05,z:0});
+const depthAt=(s,c)=>{const p=root.SailPhysics.bodyPoint(s,bowPoint(c));return -bedAt(p.x,p.y);};
+const HOVE=globalThis.HOVEX||{dinghy:{sheet:.62,helm:1,jib:50},yacht:{sheet:.65,helm:1,jib:50}};
+const no=reason=>({ok:false,reason}),yes=()=>({ok:true,reason:''});
+const deadWind=s=>!((s.wind?.tws??0)>1.5);
+function available(s,env,name){
+ const c=config(s),g=s.gear;
+ if(!has(c,name))return no('Findes ikke på denne båd');
+ if(s.capsized||s.recovering)return no('Båden er kæntret');
+ const speed=speedOf(s);
+ switch(name){
+  case 'anchor':{
+   if(g?.anchor)return yes();
+   if(speed>LIMIT.anchorSpeed)return no('For høj fart til at ankre');
+   if(s.motor?.moored||g?.berth||g?.mooring)return no('Båden er fortøjet');
+   const depth=depthAt(s,c);
+   if(depth>ANCHOR[c.id].maxDepth)return no('For dybt til ankeret ('+Math.round(depth)+' m)');
+   if(depth<.5)return no('For lavt vand til at ankre');
+   return yes();
+  }
+  case 'heaveTo':
+   if(g?.hove?.on)return yes();
+   if(deadWind(s))return no('For lidt vind til at lægge bi');
+   if((s.sailSet?.jib??1)*(1-(g?.furl??0))<.4)return no('Forsejlet er rullet ind');
+   if((s.spinnaker?.hoist??0)>.05)return no('Tag det store forsejl ned først');
+   if(Math.abs(s.wind.twa??PI)>110*DEG)return no('Luf op, før du lægger bi');
+   return yes();
+  case 'preventer':
+   return g?.preventer||Math.abs(s.boom)>20*DEG?yes():no('Bommen skal være ude');
+  case 'pilot':
+   if(g?.pilot&&!g.pilot.dropped)return yes();
+   if(s.motor?.moored||g?.anchor||g?.berth||g?.mooring)return no('Båden ligger fast');
+   return speed<.6?no('For lidt fart til at styre'):yes();
+  case 'mooring':{
+   if(g?.mooring)return yes();
+   if(g?.anchor||g?.berth)return no('Båden ligger allerede fast');
+   const near=nearestBuoy(s,c);
+   if(!near||near.distance>LIMIT.mooringReach)return no('For langt fra bøjen');
+   return speed>LIMIT.mooringSpeed?no('For høj fart til at fange bøjen'):yes();
+  }
+  case 'berth':{
+   if(g?.berth||s.motor?.moored)return yes();
+   if(g?.anchor||g?.mooring)return no('Båden ligger allerede fast');
+   if(c.kind==='motor'&&root.SailingFerry.canMoor(s))return yes();
+   if(speed>LIMIT.berthSpeed)return no('For høj fart til at fortøje');
+   const dock=nearestDock(s,c);
+   return dock&&dock.distance<=LIMIT.berthReach?yes():no('For langt fra broen');
+  }
+ }
+ return yes();
+}
+
+// ---- Before the forces: gear follows the orders at its own pace -----------
+function prepare(s,c,env,dt,ctrl,order,rescue){
+ const o=order&&typeof order==='object'?order:{};
+ let g=s.gear;
+ if(!g){if(!unusual(o))return ctrl;g=s.gear={};}
+ // Under a capsize nobody works the gear. Only the board is pushed out again.
+ const down=rescue||s.capsized;
+ if(!down){g.ask=Object.fromEntries(Object.entries(o).filter(([,v])=>v!=null).map(([k,v])=>[k,k==='pilot'?{...v}:v]));}
+ const ask=g.ask||{},out={...ctrl};
+ const follow=(key,target,normal,rate)=>{
+  if(g[key]==null&&target===normal)return;
+  g[key]=move(g[key]??normal,target,rate*dt);
+  if(g[key]===normal&&target===normal)delete g[key];
+ };
+ if(has(c,'board'))follow('board',down?1:clamp(finite(ask.board)?ask.board:1,0,1),1,down?1.1:.7);
+ if(has(c,'rudder'))follow('rudderDown',ask.rudderUp&&!down?0:1,1,1);
+ if(has(c,'vang'))follow('vang',clamp(finite(ask.vang)?ask.vang:VANG,0,1),VANG,.4);
+ if(has(c,'traveller'))follow('traveller',clamp(ask.traveller||0,-1,1),0,.6);
+ if(has(c,'furl'))follow('furl',clamp(ask.furl||0,0,1),0,.10);
+ if(has(c,'fenders'))follow('fenders',ask.fenders?1:0,0,.28);
+ if(has(c,'engine'))engineOrder(g,down?0:ask.engine,dt);
+ if(c.kind!=='motor')sheets(s,c,g,ask,out,down,dt);
+ if(has(c,'preventer'))preventer(s,c,g,ask.preventer&&!down);
+ if(has(c,'pilot'))autopilot(s,c,g,ask.pilot,out,env,down,dt);
+ if(c.kind==='motor'&&ask.berth&&(s.motor?.moored||!g.berth&&root.SailingFerry.canMoor(s)))out.motor={...out.motor,moor:true};
+ else if(!down)berthOrder(s,c,g,env,!!ask.berth,dt);
+ if(has(c,'mooring')&&!down){
+  if(!ask.mooring)delete g.mooring;
+  else if(!g.mooring&&available(s,env,'mooring').ok){const near=nearestBuoy(s,c);g.mooring={buoy:near.id,rest:near.distance+.3,tension:0};}
+ }
+ if(!down)anchorOrder(s,c,g,ask,env,dt);
+ const lying=g.anchor&&g.anchor.phase!=='dropping'||g.mooring||g.berth||g.engine;
+ if(lying||g.lying)g.lying=move(g.lying??0,lying?1:0,dt/3);
+ return out;
+}
+function engineOrder(g,order,dt){
+ if(!order&&!g.engine)return;
+ const e=g.engine??={order:0,shaft:0,thrust:0,wash:0,rpm:0},p=ENGINE;
+ e.order=clamp(finite(order)?order:0,-1,1);
+ const asked=Math.abs(e.order),target=asked<.04?0:Math.sign(e.order)*mix(p.idle,1,(asked-.04)/.96),against=target*e.shaft<0;
+ const pace=against?p.reverseSeconds:target&&Math.abs(e.shaft)<p.idle?p.clutchSeconds/p.idle:p.spoolSeconds;
+ e.shaft=move(e.shaft,against?0:target,dt/pace);
+ const wanted=order==null&&!e.shaft?0:p.idleRpm+(p.maxRpm-p.idleRpm)*clamp((Math.abs(e.shaft)-p.idle)/(1-p.idle),0,1);
+ e.rpm=move(e.rpm,wanted,1400*dt);
+ if(order==null&&!e.shaft&&!e.rpm)delete g.engine;
+}
+// Letting go and heaving to both borrow the sheets. The trim the sailor had is
+// kept, and is hauled in again afterwards unless he asks for something else.
+function sheets(s,c,g,ask,out,down,dt){
+ const rig=c.kind==='foiler'?s.rig:s.cruiserRig;
+ const hoveTo=has(c,'heaveTo')&&!!ask.heaveTo&&!down;
+ if(hoveTo&&!g.hove&&!deadWind(s)&&Math.abs(s.wind.twa??PI)<110*DEG)g.hove={on:true,tack:Math.sign(s.wind.awa)||1,back:0,time:0,settled:false};
+ if(g.hove){
+  const h=g.hove;h.on=hoveTo;h.time=hoveTo?h.time+dt:0;
+  h.back=move(h.back,hoveTo?1:0,dt/3);
+  if(!hoveTo&&!h.back)delete g.hove;
+ }
+ const busy=!down&&(ask.release||g.hove?.on);
+ if(busy&&!g.trim)g.trim={sheet:s.sheet,jib:rig?.jibSheet??null,extra:s.cruiserRig?.extraSheet??null,seconds:0};
+ if(busy){
+  const line=(jib,extra)=>{out.rig={...out.rig,...(rig?.jibSheet!=null?{jibSheet:jib}:{}),...((s.spinnaker?.hoist??0)>0?{extraSheet:extra}:{})};};
+  g.trim.seconds=0;
+  out.trimFast=true;
+  if(ask.release){Object.assign(out,{sheetTarget:0,trim:-1,trimKey:-1});line(0,0);}
+  else{
+   // The helmsman first lets her lose her way close to the wind. Then the
+   // helm is lashed to turn her up, whichever way she drifts, and the main
+   // balances the backed jib. From there on she lies by herself.
+   const h=g.hove,flow=s.helmFlowSign??1,H=HOVE[c.id];
+   if(!h.lashed&&speedOf(s)<1.3)h.lashed=true;
+   const luff=clamp(1.8*wrap((s.wind?.twa??0)-h.tack*38*DEG)+2*s.omega,-1,1);
+   h.helm=move(h.helm??0,h.lashed?h.tack*H.helm:luff,.8*dt);
+   Object.assign(out,{sheetTarget:H.sheet,trim:0,trimKey:0,steer:h.helm*flow,steerDigital:false});
+  }
+  const slow=speedOf(s)<1.6&&Math.abs(s.wind?.twa??PI)>25*DEG&&Math.abs(s.wind?.twa??PI)<80*DEG;
+  if(g.hove)g.hove.settled=g.hove.time>12&&slow;
+ }else if(g.trim){
+  const t=g.trim;t.seconds+=dt;
+  // The free-flying sail gets its automatic sheet back, if it had it before.
+  if(t.extra==null&&out.rig?.extraSheet==null&&s.cruiserRig)s.cruiserRig.extraSheet=null;
+  if(!down&&!finite(out.sheetTarget)&&!out.trim)out.sheetTarget=t.sheet;
+  if(!down&&rig?.jibSheet!=null&&t.jib!=null&&out.rig?.jibSheet==null)out.rig={...out.rig,jibSheet:t.jib};
+  if(down||out.trim||Math.abs(s.sheet-(out.sheetTarget??t.sheet))<.004&&t.seconds>3||t.seconds>12)delete g.trim;
+ }
+}
+function preventer(s,c,g,order){
+ if(!order){delete g.preventer;return;}
+ const out=Math.abs(s.boom);
+ if(!g.preventer){if(out<20*DEG)return;g.preventer={side:Math.sign(s.boom),angle:out,load:0};s.gybeTarget=0;}
+ // It is taken in as the boom goes out, and eased when the sheet is hauled.
+ const p=g.preventer;p.angle=Math.min(Math.max(p.angle,p.side*s.boom),root.SailPhysics.boomLimit(s.sheet,c));
+}
+function autopilot(s,c,g,order,out,env,down,dt){
+ const wants=order&&order.mode!=='off'&&(order.mode==='course'||order.mode==='wind');
+ if(!wants){delete g.pilot;return;}
+ const P=root.SailPhysics,steer=out.steer||0;
+ let p=g.pilot;
+ const same=p&&p.asked.mode===order.mode&&p.asked.value===(order.value??null);
+ if(!same){
+  if(down||!available(s,env,'pilot').ok&&!(p&&!p.dropped))return;
+  const twa=s.wind?.twa??0;
+  p=g.pilot={mode:order.mode,asked:{mode:order.mode,value:order.value??null},value:finite(order.value)?wrap(order.value):order.mode==='wind'?twa:s.theta,
+   hand:p&&!p.dropped?p.hand:steer,steer:p?.steer??0,trim:p?.trim??0,twa,slow:0,dropped:null};
+ }
+ if(p.dropped)return;
+ const forward=s.steering?.meanForward??0;
+ p.slow=forward<.3?p.slow+dt:0;
+ if(down)p.dropped='capsize';
+ else if(Math.abs(steer-p.hand)>.08)p.dropped='hand';
+ else if(p.slow>6)p.dropped='slow';
+ if(p.dropped){p.mode='off';p.steer=0;return;}
+ // The wind vane is damped, so that she does not chase every gust.
+ if(finite(s.wind?.twa))p.twa=wrap(p.twa+wrap(s.wind.twa-p.twa)*-Math.expm1(-dt/2.5));
+ const error=p.mode==='course'?wrap(s.theta-p.value):wrap(p.twa-p.value);
+ // Turn towards the course at a bounded rate, then hold it with the rudder.
+ const rate=clamp(-.45*error,-6*DEG,6*DEG),gain=c.helmGain??1,authority=2.2/clamp(forward/3,.5,2);
+ const slip=s.omega-rate;
+ if(Math.abs(error)<12*DEG)p.trim=clamp(p.trim+.35*gain*error*dt,-.6,.6);
+ p.steer=move(p.steer,clamp(authority*(slip*1.6+.35*error)+p.trim,-1,1),1.1*dt);
+ out.steer=Math.sign(p.steer)*Math.pow(Math.min(1,Math.abs(p.steer)/clamp(env.controlSensitivity??1,.35,1.8)),.8);
+ out.steerDigital=false;
+}
+
+// ---- Blades ---------------------------------------------------------------
+// The board slides up through its case. What is left below the hull is shorter,
+// so it also lifts worse for its area and drags more for its lift.
+const slope=ratio=>2*PI*ratio/(2+Math.sqrt(4+ratio*ratio));
+function boardModel(s,c){
+ const down=s.gear?.board;
+ if(down==null||!has(c,'board'))return c;
+ const blade=c.waterBlades.board,span=blade.root-blade.tip,left=Math.max(.02,down);
+ const full=2*span/blade.chord,now=full*left,model=Object.create(c);
+ model.foilLiftSlope=c.foilLiftSlope*slope(now)/slope(full);
+ model.foilCLMax=c.foilCLMax*mix(.72,1,left);
+ model.foilInducedCD=c.foilInducedCD/left;
+ // The tapered lower end is what comes out first.
+ const share=left*(2-(1-blade.taper)*left)/(1+blade.taper);
+ model.waterBlades={...c.waterBlades,board:{...blade,tip:blade.root-span*left,area:blade.area*(down?share:.02)}};
+ return model;
+}
+const kickAngle=down=>(1-down)*84*DEG;
+let kicked=new Map();
+function rudderModel(s,c){
+ const g=s.gear;
+ if(g?.board==null&&g?.rudderDown==null)return c;
+ const model=Object.create(c);
+ if(g.board!=null)model.keelDownwash=(c.keelDownwash||0)*g.board;
+ if(g.rudderDown!=null){
+  // Whole hundredths of a radian, so the wetted outline can be reused.
+  const kick=Math.round(kickAngle(g.rudderDown)*100)/100,whole=c.waterBlades.rudder;
+  let blade=kicked.get(kick);
+  if(!blade){
+   // A blade swept back along the flow keeps only its crosswise share.
+   blade={...whole,whole,kick,area:whole.area*Math.max(.02,Math.cos(kick)**2)};
+   kicked.set(kick,blade);
+  }
+  model.waterBlades={...c.waterBlades,rudder:kick?blade:whole};
+ }
+ return model;
+}
+// How far the lowest point of a blade has been lifted, for the seabed.
+function lifted(s,c,p){
+ const g=s.gear;
+ if(p.kind==='daggerboard'&&g.board!=null){const b=c.waterBlades.board;return {...p,y:mix(b.root,b.tip,g.board)};}
+ if(p.kind==='rudder'&&g.rudderDown!=null){
+  const b=c.waterBlades.rudder,k=kickAngle(g.rudderDown),span=b.root-b.tip;
+  return {...p,x:b.x-span*Math.sin(k),y:b.root-span*Math.cos(k),lifted:true};
+ }
+ return p;
+}
+// Without the board there is nothing to stand on when she lies on her side.
+const rightingGrip=s=>s.gear?.board==null?1:smooth(.1,.8,s.gear.board);
+
+// ---- Sail controls --------------------------------------------------------
+// The kicker holds the boom down. Slack, the boom rises and the head falls off;
+// hard down it closes the leech and bends the mast. At the usual setting it
+// changes nothing.
+function leech(s,c,camber,twist){
+ const v=s.gear.vang;if(v==null)return {camber,twist};
+ if(v>VANG){const t=(v-VANG)/(1-VANG);return {camber:camber*(1-.13*t),twist:twist*(1-.62*t)};}
+ const t=1-v/VANG,load=.35+.65*smooth(2,11,s.sail?.wind?.aws??0);
+ return {camber:camber*(1+.05*t),twist:twist+t*load*(1-.72*s.sheet)*24*DEG};
+}
+// The traveller moves the sheeting point across the boat: 0.9 m each way on a
+// boom that is sheeted about 4.5 m aft of the mast.
+function boomLimit(s,c,limit){
+ const t=s.gear.traveller;
+ return t==null?limit:Math.max(.6*DEG,limit+(Math.sign(s.boom)||1)*t*Math.atan(.9/(c.boomLength*.85)));
+}
+function boomTorque(s,c){
+ const p=s.gear.preventer;if(!p)return 0;
+ const inward=p.angle-p.side*s.boom,rate=-p.side*(s.boomRate||0);
+ const torque=inward>0?c.boomInertia*Math.max(0,120*inward+15*rate):0;
+ p.load=torque/c.boomLength;
+ return p.side*torque;
+}
+// The backed jib is held to windward by its windward sheet.
+function jibAngle(s,base){
+ const h=s.gear.hove;
+ return h?mix(base,h.tack*HOVE[s.boatId].jib*DEG,smooth(0,1,h.back)):base;
+}
+// A part-rolled headsail stands on a thick, uneven roll. Its centre moves
+// towards the stay, and it is fuller and draggier than a sail cut that size.
+function furledPoint(c,p,furl){
+ const luff=c.jibTackX+(c.jibHeadX-c.jibTackX)*(p.y-c.jibTackY)/(c.jibHeadY-c.jibTackY);
+ p.x=mix(p.x,luff,furl);return p;
+}
+function furledShape(co,furl){
+ const bag=4*furl*(1-furl)*.55+.45*furl;
+ co.cl*=1-.20*bag;co.cd+=.05*bag+.10*bag*co.cl*co.cl;return co;
+}
+
+// ---- Anchor ---------------------------------------------------------------
+const angleHold=a=>{
+ // Royal Navy trials: 40% lost at 10° and 60% at 15° between line and bottom.
+ const table=[[0,1],[5.7,.85],[10,.60],[15,.40],[26,.17],[45,.07],[90,.04]],d=clamp(a/DEG,0,90);
+ let i=1;while(d>table[i][0])i++;
+ const [x0,y0]=table[i-1],[x1,y1]=table[i];return mix(y0,y1,(d-x0)/(x1-x0));
+};
+// Shape of a line of chain and rope with horizontal pull H. q below 1 is the
+// share that has left the bottom, above 1 the lift angle at the anchor.
+function hang(k,rode,H,q,points){
+ const chain=Math.min(k.chain,rode),parts=[[chain,k.chainMass*G*.87,1e8],[rode-chain,.3,k.EA]];
+ let grounded=q<1?(1-q)*rode:0,V=q<1?0:H*Math.tan((q-1)*89.5*DEG),span=grounded,rise=0;
+ for(const [length,w,EA] of parts){
+  const rests=Math.min(length,grounded);grounded-=rests;
+  const l=length-rests;if(l<=0)continue;
+  const end=V+w*l,stretch=1+Math.hypot(H,(V+end)/2)/EA;
+  if(points)for(let i=1;i<=6;i++){
+   const v=V+w*l*i/6;
+   points.push([span+stretch*H/w*(Math.asinh(v/H)-Math.asinh(V/H)),rise+stretch*(Math.hypot(H,v)-Math.hypot(H,V))/w]);
+  }
+  span+=stretch*H/w*(Math.asinh(end/H)-Math.asinh(V/H));rise+=stretch*(Math.hypot(H,end)-Math.hypot(H,V))/w;V=end;
+ }
+ return {span,rise,V};
+}
+function settle(k,rode,height,H){
+ let low=0,high=2;
+ for(let i=0;i<24;i++){const q=(low+high)/2;if(hang(k,rode,H,q).rise<height)low=q;else high=q;}
+ const q=(low+high)/2;return {q,...hang(k,rode,H,q)};
+}
+// Pull of a line whose ends are X apart along the bottom and height above it.
+function catenary(k,rode,height,X){
+ const w=Math.min(height,rode)*k.chainMass*G*.87*(rode-height<k.chain?1:.1);
+ if(X<=rode-height)return {H:0,V:w,uplift:0,q:0};
+ let low=Math.log(.5),high=Math.log(4e5);
+ for(let i=0;i<24;i++){const m=(low+high)/2;if(settle(k,rode,height,Math.exp(m)).span<X)low=m;else high=m;}
+ const H=Math.exp((low+high)/2),r=settle(k,rode,height,H);
+ return {H,V:r.V,uplift:r.q>1?(r.q-1)*89.5*DEG:0,q:r.q};
+}
+function anchorOrder(s,c,g,ask,env,dt){
+ const k=ANCHOR[c.id],wants=!!ask.anchor;let a=g.anchor;
+ if(!a){
+  if(!wants||!available(s,env,'anchor').ok)return;
+  a=g.anchor={phase:'dropping',x:s.x,y:s.y,bed:0,fall:0,rode:0,wanted:null,set:0,slide:0,load:0,tension:0,uplift:0,capacity:0,bottom:'sand',dragging:false};
+ }
+ const P=root.SailPhysics,bow=P.bodyPoint(s,bowPoint(c)),full=k.chain+k.rope;
+ if(a.phase==='dropping'||a.phase==='weighing'&&a.fall!=null){
+  // It hangs under the bow, on its way down or up.
+  a.x=bow.x;a.y=bow.y;a.bed=bedAt(bow.x,bow.y);
+  const height=bow.z-a.bed;
+  a.phase=wants?'dropping':'weighing';
+  a.fall=wants?a.fall+k.pay*1.3*dt:Math.max(0,a.fall-k.haul*1.3*dt);a.rode=a.fall;
+  if(wants&&a.fall>=height){
+   Object.assign(a,{phase:'down',rode:height*1.05,set:0,slide:0,bottom:bottomAt(a.x,a.y,-a.bed),scopeHeight:height});delete a.fall;
+  }else if(!wants&&!a.fall)delete g.anchor;
+  return;
+ }
+ a.phase=wants?'down':'weighing';
+ const height=bow.z-a.bed;
+ // Five times the depth unless the sailor asks for another length.
+ a.wanted=wants?clamp(finite(ask.rode)&&ask.rode>0?ask.rode:5*a.scopeHeight,a.scopeHeight*1.05,full):0;
+ // The windlass, or the crew, stops when the line pulls harder than they do.
+ if(a.rode<a.wanted)a.rode=Math.min(a.wanted,a.rode+k.pay*dt);
+ else if(a.rode>a.wanted)a.rode=Math.max(a.wanted,a.rode-k.haul*clamp(1-a.tension/k.pull,0,1)*dt);
+ if(!wants&&a.rode<height*1.06){a.fall=height;a.load=a.tension=a.capacity=a.uplift=0;a.dragging=false;}
+}
+function anchorLoad(s,c,g,frame,dt,pull){
+ const a=g.anchor;if(!a||a.fall!=null)return;
+ const P=root.SailPhysics,k=ANCHOR[c.id],point=bowPoint(c),bow=P.bodyPoint(s,point);
+ const dx=a.x-bow.x,dy=a.y-bow.y,X=Math.hypot(dx,dy);
+ // The boat was lifted to safe water by the rescue. The anchor came along.
+ if(X>a.rode*1.3+8){delete g.anchor;return;}
+ const below=bow.z-bedAt(bow.x,bow.y);
+ if(Math.max(bow.z-a.bed,below)>=a.rode*.995&&below>=a.rode*.995){
+  // Dragged off into deep water. It hangs free until the bottom comes up again.
+  Object.assign(a,{x:bow.x,y:bow.y,bed:bow.z-below,set:0,load:0,tension:0,capacity:0,uplift:0,speed:0,dragging:true});return;
+ }
+ const line=catenary(k,a.rode,clamp(bow.z-a.bed,.2,a.rode*.995),X),nx=X?dx/X:0,ny=X?dy/X:0;
+ const v=P.pointMotion(s,P.bodyOffset(s,point),frame),away=-(v.x*nx+v.y*ny);
+ const drag=line.H?clamp(.10*c.mass*away*line.H/(line.H+.01*c.mass*G),-line.H,line.H):0,H=line.H+drag;
+ pull(point,H*nx,H*ny,-line.V);
+ a.load=H;a.tension=Math.hypot(H,line.V);a.uplift=line.uplift;
+ // It holds until the pull is greater than the bottom can take. Then it
+ // ploughs. A slow, level pull digs it in; a fast drag tears it loose.
+ const kind=BOTTOM[a.bottom],most=k.mass*G*kind.hold*angleHold(a.uplift);
+ a.capacity=most*(.18+.82*a.set);
+ const speed=line.H>a.capacity?Math.min(1.2,(line.H-a.capacity)/(1.4*a.capacity+40)):0;
+ if(speed){
+  a.x-=nx*speed*dt;a.y-=ny*speed*dt;a.bed=bedAt(a.x,a.y);a.bottom=bottomAt(a.x,a.y,-a.bed);
+  a.set=clamp(a.set+(speed<.35?1/1.2:-1/1.5)*speed*dt,0,BOTTOM[a.bottom].dig);
+  a.slide+=speed*dt;
+ }else a.slide*=Math.exp(-dt/8);
+ a.speed=speed;
+ a.dragging=a.dragging?a.slide>.6:a.slide>2.2&&speed>.02;
+}
+
+// ---- Lines to a buoy or a quay -------------------------------------------
+// A line only pulls. Its damping is the give in the rope, never a push.
+function tether(s,c,frame,point,target,rest,pull){
+ const P=root.SailPhysics,[EA]=LINE[c.id],p=P.bodyPoint(s,point);
+ const dx=target.x-p.x,dy=target.y-p.y,dz=target.height-p.z,d=Math.hypot(dx,dy,dz)||1e-6;
+ const stretch=d-rest;if(stretch<=0)return 0;
+ const k=EA/Math.max(1.5,rest),v=P.pointMotion(s,P.bodyOffset(s,point),frame);
+ const rate=-(v.x*dx+v.y*dy+v.z*dz)/d,damp=.35*Math.sqrt(k*c.mass/4)*smooth(0,.03,stretch);
+ const T=Math.max(0,k*stretch+damp*rate);
+ pull(point,T*dx/d,T*dy/d,T*dz/d);
+ return T;
+}
+const gapTo=(s,point,target)=>{const p=root.SailPhysics.bodyPoint(s,point);return Math.hypot(target.x-p.x,target.y-p.y,target.height-p.z);};
+function nearestBuoy(s,c){
+ const p=root.SailPhysics.bodyPoint(s,bowPoint(c));let best=null;
+ for(const b of buoys){const distance=Math.hypot(b.x-p.x,b.y-p.y);if(!best||distance<best.distance)best={...b,distance};}
+ return best;
+}
+function mooringLoad(s,c,g,frame,dt,pull){
+ const m=g.mooring;if(!m)return;
+ const b=buoys.find(b=>b.id===m.buoy),point=bowPoint(c);
+ if(!b||gapTo(s,point,{...b,height:.3})>30){delete g.mooring;return;}
+ const target={x:b.x,y:b.y,height:.3},distance=gapTo(s,point,target);
+ m.tension=tether(s,c,frame,point,target,m.rest,pull);
+ if(m.tension<LINE[c.id][1])m.rest=Math.max(2.6,Math.min(m.rest,distance+.05)-.3*dt);
+}
+// Nearest quay, jetty or pontoon to the hull. Moored boats do not count.
+function nearestDock(s,c){
+ const edges=world()?.docksNear?.(s.x,s.y);if(!edges)return null;
+ const P=root.SailPhysics,a=P.axes(s.theta),half=(c.hullOffsets?.at(-1)??0);let best=null;
+ for(const fraction of [-.45,-.22,0,.22,.48]){
+  const x=fraction*c.length,p={x:s.x+x*a.fx,y:s.y+x*a.fy},beam=half+root.SailingBoats.halfBeamAt(c,x);
+  for(const e of edges){
+   const q=onEdge(e,p.x,p.y),distance=q.distance-e.half-beam;
+   if(!best||distance<best.distance)best={id:e.id,x:q.x,y:q.y,distance,side:Math.sign((q.x-p.x)*a.rx+(q.y-p.y)*a.ry)||1};
+  }
+ }
+ if(best)best.distance=Math.max(0,best.distance);
+ return best;
+}
+function onEdge(e,x,y){
+ const t=clamp(((x-e.x)*e.dx+(y-e.y)*e.dy)/e.len2,0,1),px=e.x+t*e.dx,py=e.y+t*e.dy;
+ return {x:px,y:py,distance:Math.hypot(x-px,y-py)};
+}
+const portNames={'faaborg-havn':'Faaborg','bjorno-havn':'Bjørnø','dyreborg-havn':'Dyreborg','avernako-havn':'Avernakø','korshavn-bro':'Korshavn','fjellebroen-havn':'Fjellebroen','lyo-havn':'Lyø'};
+function portAt(x,y){
+ let best=null;
+ for(const p of root.SeaChart?.ports||[]){const distance=Math.hypot((p.cx??p.x)-x,(p.cy??p.y)-y);if(!best||distance<best.distance)best={port:p,distance};}
+ return best?.port;
+}
+const portName=(x,y)=>portNames[portAt(x,y)?.id]||'Broen';
+function berthOrder(s,c,g,env,order,dt){
+ let b=g.berth;
+ if(!b){
+  if(!order||!available(s,env,'berth').ok)return;
+  const dock=nearestDock(s,c);if(!dock||dock.distance>LIMIT.berthReach)return;
+  b=g.berth={phase:'taking',name:portName(dock.x,dock.y),side:dock.side,time:0,lines:[]};
+ }
+ if(!order){
+  // Let go one line at a time.
+  b.off=(b.off??0)+dt;b.phase='taking';
+  if(b.off>.6){b.off=0;b.lines.pop();}
+  if(!b.lines.length)delete g.berth;
+  return;
+ }
+ b.time+=dt;delete b.off;
+ const next=b.made??0;
+ if(next<LINE_ORDER.length&&b.time>1.2+1.6*next){
+  b.made=next+1;
+  const [from,lead]=LINE_ORDER[next],P=root.SailPhysics,a=P.axes(s.theta),x=from*c.length;
+  const point={x,y:c.deckY,z:b.side*((c.hullOffsets?.at(-1)??0)+root.SailingBoats.halfBeamAt(c,x)*.95)},p=P.bodyPoint(s,point);
+  const wx=p.x+lead*c.length*a.fx,wy=p.y+lead*c.length*a.fy;let best=null;
+  for(const e of world().docksNear(s.x,s.y)||[]){const q=onEdge(e,wx,wy);if(!best||q.distance<best.distance)best=q;}
+  const target=best&&{x:best.x,y:best.y,height:portAt(best.x,best.y)?.deck??1.3};
+  if(target&&gapTo(s,point,target)<6+c.length*.7)b.lines.push({from:point,to:target,rest:gapTo(s,point,target),breast:next<2,tension:0});
+ }
+}
+function berthLoad(s,c,g,frame,dt,pull){
+ const b=g.berth;if(!b)return;
+ const dock=b.phase==='taking'&&b.off==null?nearestDock(s,c):null;
+ if(b.lines.some(l=>gapTo(s,l.from,l.to)>l.rest+c.length+15)){delete g.berth;return;}
+ const lying=dock&&dock.distance<.35+(g.fenders?FENDER[c.id]*.6:0);
+ for(const l of b.lines){
+  l.tension=tether(s,c,frame,l.from,l.to,l.rest,pull);
+  if(b.phase!=='taking'||b.off!=null)continue;
+  // The crew hauls her in on bow and stern lines and takes up the springs.
+  const distance=gapTo(s,l.from,l.to);
+  if(l.breast&&!lying&&l.tension<LINE[c.id][1])l.rest=Math.max(.6,Math.min(l.rest,distance+.02)-.25*dt);
+  else if(!l.breast)l.rest=Math.min(l.rest,distance+.08);
+ }
+ if(dock&&b.made===LINE_ORDER.length&&(lying&&speedOf(s)<.12||b.time>45)){
+  if(!b.lines.length){delete g.berth;return;}
+  b.phase='fast';for(const l of b.lines)l.rest=Math.max(.6,gapTo(s,l.from,l.to)+.05);
+ }
+}
+
+// ---- Fenders --------------------------------------------------------------
+const fenderPad=(s,c)=>(FENDER[c.id]||0)*(s.gear?.fenders??0);
+// Acceleration of a hull station against the quay. The fender gives first; a
+// hit that flattens it meets the hard side behind it.
+function fenderForce(pad,penetration,approach,hard){
+ const soft=clamp(62*Math.min(penetration,pad)-13*approach,0,28);
+ return penetration>pad?soft+hard(penetration-pad):soft;
+}
+
+// ---- Loads on the boat ----------------------------------------------------
+function load(s,c,a,env,dt,other){
+ const g=s.gear;if(!g)return other;
+ const P=root.SailPhysics,out=other?{...other}:{forward:0,side:0,vertical:0,roll:0,pitch:0,yaw:0};
+ const add=(point,forward,side,up=0)=>{
+  const m=P.forceMoment(s,point,forward,side,up);
+  out.forward+=forward;out.side+=side;out.vertical+=up;out.roll+=m.roll;out.pitch+=m.pitch;out.yaw+=m.yaw;
+ };
+ const pull=(point,x,y,z)=>add(point,x*a.fx+y*a.fy,x*a.rx+y*a.ry,z);
+ anchorLoad(s,c,g,a,dt,pull);mooringLoad(s,c,g,a,dt,pull);berthLoad(s,c,g,a,dt,pull);
+ if(g.engine){
+  const e=g.engine,p=ENGINE,u=(s.vx-(s.waterX||0))*a.fx+(s.vy-(s.waterY||0))*a.fy;
+  const screw=root.SailingFerry.propeller(p,c.waterDensity,e.shaft,u);
+  // Ventilated or out of the water it only spins.
+  const wet=smooth(.02,.3,-P.bodyPoint(s,p.position).z);
+  e.thrust=screw.thrust*wet;e.wash=screw.wash*p.race*wet;
+  const still=1-smooth(.05,.3,Math.abs(e.shaft));
+  add(p.position,e.thrust-(p.idleDrag*still+(u<0?p.sternDrag:0))*u*Math.abs(u),-(e.shaft<0?p.walkAstern:p.walkAhead)*Math.abs(e.thrust));
+ }
+ // Lying still or motoring she is held against the wind on her topsides. While
+ // sailing this drag is already part of the tuned sail balance.
+ if(g.lying&&c.kind!=='motor'){
+  const w=s.wind||{},wx=(w.vx||0)-s.vx,wy=(w.vy||0)-s.vy,f=wx*a.fx+wy*a.fy,r=wx*a.rx+wy*a.ry;
+  const q=.5*c.airDensity*Math.hypot(f,r)*g.lying,hulls=c.hullOffsets?.length||1,board=c.deckY+.15;
+  const front=.8*(c.hullBeam||c.beam)*board*hulls+(c.id==='yacht'?2.5:0),side=1.05*c.length*board;
+  add({x:-.02*c.length,y:c.deckY*.6,z:0},q*front*f,q*side*r);
+ }
+ return out;
+}
+const race=s=>s.gear?.engine?.wash||0;
+
+// ---- Reading --------------------------------------------------------------
+function anchorLine(s,c,a){
+ const P=root.SailPhysics,bow=P.bodyPoint(s,bowPoint(c)),top={x:bow.x,y:bow.y,height:bow.z};
+ if(a.fall!=null)return [{x:a.x,y:a.y,height:bow.z-a.fall},top];
+ const k=ANCHOR[c.id],X=Math.hypot(bow.x-a.x,bow.y-a.y),height=bow.z-a.bed,r=catenary(k,a.rode,height,X);
+ const at=(d,h)=>({x:a.x+(X?(bow.x-a.x)/X:0)*d,y:a.y+(X?(bow.y-a.y)/X:0)*d,height:a.bed+h});
+ const points=[at(0,0)];
+ if(!r.H){points.push(at(Math.max(0,X-.4),0));for(let i=1;i<5;i++)points.push(at(Math.max(0,X-.4)+Math.min(X,.4)*i/5,height*i/5));}
+ else{
+  const raw=[];hang(k,a.rode,r.H,r.q,raw);
+  if(r.q<1)points.push(at((1-r.q)*a.rode,0));
+  for(const [d,h] of raw)points.push(at(d,h));
+  points.pop();
+ }
+ points.push(top);return points;
+}
+function read(s,env){
+ const c=config(s),g=s.gear||{},a=g.anchor,near=has(c,'mooring')?nearestBuoy(s,c):null;
+ const m=g.mooring,b=g.berth,moored=s.motor?.moored,dock=b||!has(c,'berth')?null:nearestDock(s,c);
+ const kind=a&&a.fall==null?BOTTOM[a.bottom]:null,p=g.pilot,e=g.engine;
+ return {
+  board:g.board??1,rudderDown:g.rudderDown??1,
+  anchor:a?{phase:a.phase,x:a.x,y:a.y,depth:-a.bed,rode:a.rode,wanted:a.wanted??0,holding:a.phase==='down'&&!a.dragging&&!(a.speed>.02),
+   dragging:a.dragging,load:a.load,capacity:a.capacity,bottom:a.bottom,bottomName:kind?.name??'',set:a.set,line:anchorLine(s,c,a)}
+   :{phase:'stowed',x:s.x,y:s.y,depth:s.ground?.depth??-bedAt(s.x,s.y),rode:0,wanted:0,holding:false,dragging:false,load:0,capacity:0,bottom:'',bottomName:'',set:0,line:[]},
+  release:!!g.ask?.release&&has(c,'release'),
+  heaveTo:{on:!!g.hove?.on,settled:!!g.hove?.on&&g.hove.settled,back:g.hove?.back??0},
+  vang:g.vang??VANG,traveller:g.traveller??0,
+  preventer:{on:!!g.preventer,load:g.preventer?.load??0},
+  pilot:{mode:p&&!p.dropped?p.mode:'off',value:p?.value??0,steer:p?.steer??0,dropped:p?.dropped??null},
+  mooring:{phase:m?'fast':'free',buoy:m?.buoy??near?.id??null,distance:near?.distance??Infinity,load:m?.tension??0},
+  engine:{order:e?.order??0,rpm:e?.rpm??0,thrust:e?.thrust??0,wash:e?.wash??0,shaft:e?.shaft??0},
+  furl:g.furl??0,
+  berth:b?{phase:b.phase,name:b.name,distance:0,lines:b.lines.map(l=>({from:{...l.from},to:{...l.to},tension:l.tension}))}
+   :{phase:moored?'fast':'free',name:moored?root.SailingFerry.nameOf(moored):dock?portName(dock.x,dock.y):'',distance:moored?0:dock?.distance??Infinity,lines:[]},
+  fenders:{out:g.fenders??0,load:s.ground?.fenders?.load??0,side:s.ground?.fenders?.side??0}
+ };
+}
+root.SailingGear={list,has:(id,name)=>has(config(id),name),available,read,buoys,sanitize,orders,prepare,load,race,boardModel,rudderModel,lifted,rightingGrip,leech,
+ boomLimit,boomTorque,jibAngle,furledPoint,furledShape,fenderPad,fenderForce,bottomAt,catenary,angleHold,nearestDock,bowPoint,ANCHOR,BOTTOM,ENGINE,LIMIT,VANG};
+});
