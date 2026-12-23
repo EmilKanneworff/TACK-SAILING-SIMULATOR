@@ -1900,7 +1900,7 @@ function updateBoom(s,c,sail,env,dt,lively){
   -damping*oldRate+(root.SailingRecovery?.boomTorque(s,env)||0)+(s.gear?root.SailingGear.boomTorque(s,c):0);
  const rateLimit=c.boomSwingRate??5.5;
  const speed=clamp(oldRate+torque/c.boomInertia*dt,-rateLimit,rateLimit);
- const stop=Math.min(c.boomMax,limit+5*DEG);
+ const boomMax=s.gear?root.SailingGear.boomStop(s,c):c.boomMax,stop=Math.min(boomMax,limit+5*DEG);
  let stopTorque=0;
  if(c.rigidWing){
   // The rigid wing retains its own rotation stops and flap actuator.

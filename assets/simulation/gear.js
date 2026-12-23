@@ -179,6 +179,8 @@ function prepare(s,c,env,dt,ctrl,order,rescue){
  if(has(c,'vang'))follow('vang',clamp(finite(ask.vang)?ask.vang:VANG,0,1),VANG,.4);
  if(has(c,'traveller'))follow('traveller',clamp(ask.traveller||0,-1,1),0,.6);
  if(has(c,'furl'))follow('furl',clamp(ask.furl||0,0,1),0,.10);
+ // An unstayed mast has no shrouds, so the boom can blow ahead of the beam.
+ if(c.id==='laser')follow('loose',ask.release&&!down?1:0,0,.6);
  if(has(c,'fenders'))follow('fenders',ask.fenders?1:0,0,.28);
  if(has(c,'engine'))engineOrder(g,down?0:ask.engine,dt);
  if(c.kind!=='motor')sheets(s,c,g,ask,out,down,dt);
@@ -346,7 +348,8 @@ function leech(s,c,camber,twist){
 // The traveller moves the sheeting point across the boat: 0.9 m each way on a
 // boom that is sheeted about 4.5 m aft of the mast.
 function boomLimit(s,c,limit){
- const t=s.gear.traveller;
+ const t=s.gear.traveller;limit+=(s.gear.loose??0)*50*DEG;
+const boomStop=(s,c)=>c.boomMax+(s.gear?.loose??0)*50*DEG;
  return t==null?limit:Math.max(.6*DEG,limit+(Math.sign(s.boom)||1)*t*Math.atan(.9/(c.boomLength*.85)));
 }
 function boomTorque(s,c){
@@ -642,5 +645,5 @@ function read(s,env){
  };
 }
 root.SailingGear={list,has:(id,name)=>has(config(id),name),available,read,buoys,sanitize,orders,prepare,load,race,boardModel,rudderModel,lifted,rightingGrip,leech,
- boomLimit,boomTorque,jibAngle,furledPoint,furledShape,fenderPad,fenderForce,bottomAt,catenary,angleHold,nearestDock,bowPoint,ANCHOR,BOTTOM,ENGINE,LIMIT,VANG};
+ boomLimit,boomStop,boomTorque,jibAngle,furledPoint,furledShape,fenderPad,fenderForce,bottomAt,catenary,angleHold,nearestDock,bowPoint,ANCHOR,BOTTOM,ENGINE,LIMIT,VANG};
 });
