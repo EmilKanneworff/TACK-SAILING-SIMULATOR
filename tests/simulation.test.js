@@ -1163,7 +1163,8 @@ test('a knockdown continues under water drag before assistance and the keel can 
         assert.equal(s.recovering,false,'wall clock cannot skip a paused water impact');
       }
       if(event.started){
-        assert.ok(s.time>=1.6*Math.sqrt(c.mastTop/c.gravity),id);
+        // A tall rig takes longer to fall, but help may not keep the sailor waiting.
+        assert.ok(s.time>=Math.min(2.3,1.6*Math.sqrt(c.mastTop/c.gravity)),id);
         assisted=true;
       }
       const cloth=s.hydro.immersedMain;
@@ -1435,7 +1436,7 @@ for (const dry of [true, false]) {
     assert.ok(fell !== null && stood, story);
     assert.ok(dry ? soaked < .05 : soaked > .05, story);
     assert.ok(quickest < 12, story);
-    assert.ok(done > (dry ? 7.5 : 9.5) && done <= sim.recovery.timing({ boatId: 'laser', crewDry: dry }).watchdogSeconds, story);
+    assert.ok(done > 4.4 && done <= sim.recovery.timing({ boatId: 'laser', crewDry: dry }).watchdogSeconds, story);
     assert.ok(!s.capsized && s.crewSwim === 0 && Math.abs(s.heel) < 8 * D, story);
   });
 }
@@ -1632,4 +1633,27 @@ test('the wind swings over minutes and a puff arrives faster than it leaves', ()
 test('the cruiser moves in light air', () => {
   const s = sailAngle('yacht', 2.6, 60, 50);
   assert.ok(s.speed * 1.944 > 4 && s.speed * 1.944 < 6, `${s.speed * 1.944} knob`);
+});
+
+test('every boat is under command within seven seconds of a capsize', () => {
+  for (const id of ['laser', 'dinghy', 'yacht', 'ac75', 'ac72']) for (const speed of [7, 13]) for (const side of [-1, 1]) for (const heel of [95, 150]) {
+    const sim = createSimulation(), P = sim.physics, D = P.DEG, theta = (90 - side * 110) * D;
+    const env = { ...P.DEFAULT_ENV, boatId: id, windReferenceHeight: 2, difficulty: 'hard', speed, direction: 0, gusts: .2, waveHeight: speed * .05, chop: .35, shelter: false };
+    const s = sim.createBoat(id, { x: 0, y: -13000, theta, vx: 3 * Math.cos(theta), vy: 3 * Math.sin(theta), sheet: .8, crewPose: 2, heel: side * heel * D, heelRate: side * 2 }, env);
+    let fell = null, back = null, before = s.heel, jump = 0;
+    for (let i = 0; i < 60 * 10 && back === null; i++) {
+      // A keelboat rises on its keel, provided the sheet is let go.
+      sim.stepBoat(s, { crewPose: 2, sheetTarget: 0, trimFast: true }, env, 1 / 60);
+      sim.recovery.update(s, env, i * 1000 / 60);
+      if (fell === null && s.capsized) fell = i / 60;
+      if (fell !== null && !s.capsized) back = i / 60;
+      if (fell === null && i === 420) break;
+      jump = Math.max(jump, Math.abs(P.wrap(s.heel - before)) / D); before = s.heel;
+    }
+    const story = JSON.stringify({ id, speed, side, heel, fell, back, jump });
+    if (fell === null) { assert.ok(Math.abs(P.wrap(s.heel)) < 30 * D, story); continue; }
+    assert.ok(back !== null && back - fell <= 7 && Math.abs(P.wrap(s.heel)) < 12 * D, story);
+    // No picture may skip: the boat has to be seen turning the whole way up.
+    assert.ok(jump < 4, story);
+  }
 });

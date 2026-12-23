@@ -389,7 +389,7 @@
      return [0,1].map(k=>.5*(2*q[1][k]+(q[2][k]-q[0][k])*u+(2*q[0][k]-5*q[1][k]+4*q[2][k]-q[3][k])*u*u+(3*q[1][k]-q[0][k]-3*q[2][k]+q[3][k])*u*u*u));
     };
     const at=along(t),next=along(Math.min(1,t+.02)),before=along(Math.max(0,t-.02));
-    const way=unit({x:next[0]-before[0],r:L*(next[1]-before[1]),u:0}),prone=smooth(t/.14)*(1-smooth((t-.86)/.14)),stroke=t*27;
+    const way=unit({x:next[0]-before[0],r:L*(next[1]-before[1]),u:0}),prone=smooth(t/.14)*(1-smooth((t-.86)/.14)),stroke=t*17;
     const pelvis={x:at[0],r:L*at[1],u:water-.52+.40*prone+.02*Math.sin(time*2.1)},spine=unit({x:way.x*prone,r:way.r*prone,u:1-.80*prone});
     // Before the swim the sailor faces the hull; afterwards the daggerboard.
     const facing=unit(lerp({x:t>.5?.5:0,r:t>.5?.86*L:-L,u:0},{x:way.x,r:way.r,u:-.9},prone)),side=t<.5?-1:1;
