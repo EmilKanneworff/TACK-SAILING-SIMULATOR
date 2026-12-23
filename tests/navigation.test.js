@@ -16,11 +16,11 @@ test('the sail plan strikes and sets the main and jib in the running game', asyn
   await page.click('#sailPlanToggle');
   await page.click('#hoistMain');
   await page.click('#hoistJib');
-  await expect(page.locator('#hoistMain')).toHaveText('Hejs storsejl');
-  await expect(page.locator('#hoistJib')).toHaveText('Rul fok ud');
+  await expect(page.locator('#hoistMain')).toHaveAttribute('aria-pressed','false');
+  await expect(page.locator('#hoistJib')).toHaveAttribute('aria-pressed','false');
   await page.waitForFunction(() => SAILING_GAME.state.sailSet?.main === 0 && SAILING_GAME.state.sailSet.jib === 0);
-  await expect(page.locator('[data-sail-choice=main] small')).toHaveText('Nede');
-  await expect(page.locator('[data-sail-choice=jib] small')).toHaveText('Rullet ind');
+  await expect(page.locator('#hoistMain small')).toHaveText('Nede');
+  await expect(page.locator('#hoistJib small')).toHaveText('Rullet ind');
   expect(await page.evaluate(() => SAILING_GAME.state.sail.main.area)).toBeLessThan(full * .05);
   await page.click('#hoistMain');
   await page.waitForFunction(area => Math.abs(SAILING_GAME.state.sail.main.area - area) < .001, full, { timeout: 15000 });

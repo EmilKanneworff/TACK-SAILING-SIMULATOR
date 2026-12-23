@@ -92,7 +92,7 @@ async function yachtAction(page,frame,modern) {
   if(modern&&frame===17)await page.click('#sailPlanToggle');
   if(frame===25){await selectLine(page,'jib',modern);await setTrim(page,22);}
   if(frame===48)await page.selectOption('#reefSetting','2');
-  if(modern&&frame===69)await chooseSail(page,'gennaker');
+  if(modern&&frame===69)await page.click('#sailPlanToggle');
   if(frame===77){
     if(modern)await operateExtraSail(page,'#gennakerButton');
     else await page.click('#gennakerButton');

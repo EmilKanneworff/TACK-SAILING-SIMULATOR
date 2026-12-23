@@ -19,16 +19,21 @@ async function dragMap(page, widthDelta, heightDelta) {
   await page.mouse.up();
 }
 
-async function chooseSail(page, name) {
+async function openSails(page) {
   const closed = page.locator('#sailPlan:not([open]) > summary');
   if (await closed.count()) await closed.click();
+}
+
+// Let the sheet trim a sail that is already up.
+async function chooseSail(page, name) {
+  await openSails(page);
   await page.locator('[data-sail-choice="'+name+'"]').click();
 }
 
+// One press sets the sail or takes it down.
 async function operateExtraSail(page, selector) {
-  const name = selector.replace(/^#/, '').replace(/Button$/, '');
-  await chooseSail(page, name);
+  await openSails(page);
   await page.locator(selector).click();
 }
 
-module.exports = { introOption, dragMap, chooseSail, operateExtraSail };
+module.exports = { introOption, dragMap, openSails, chooseSail, operateExtraSail };

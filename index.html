@@ -572,23 +572,45 @@ body.easy-crew .pose-buttons{display:none}
   <section class="trim-card" aria-label="Sejltrim og ror">
     <div class="card-heading">
       <details id="sailPlan">
-        <summary id="sailPlanToggle"><span id="sailPlanIcon" class="sail-plan-icon" data-shape="main" aria-hidden="true"><i></i></span><span id="sailPlanName">Storsejl</span></summary>
-        <section class="sail-plan-panel" aria-label="Vælg sejl at trimme">
-          <div id="sailChoices" role="group" aria-label="Vælg aktivt skøde">
-            <button type="button" data-sail-choice="main" aria-pressed="true"><span class="sail-plan-icon" data-shape="main" aria-hidden="true"><i></i></span><b>Storsejl</b><small></small><span class="sail-area"></span></button>
-            <button type="button" data-sail-choice="jib" aria-pressed="false"><span class="sail-plan-icon" data-shape="jib" aria-hidden="true"><i></i></span><b>Fok</b><small></small><span class="sail-area"></span></button>
-            <button type="button" data-sail-choice="code0" aria-pressed="false"><span class="sail-plan-icon" data-shape="code0" aria-hidden="true"><i></i></span><b>Code 0</b><small></small><span class="sail-area"></span></button>
-            <button type="button" data-sail-choice="gennaker" aria-pressed="false"><span class="sail-plan-icon" data-shape="gennaker" aria-hidden="true"><i></i></span><b>Gennaker</b><small></small><span class="sail-area"></span></button>
-            <button type="button" data-sail-choice="spinnaker" aria-pressed="false"><span class="sail-plan-icon" data-shape="spinnaker" aria-hidden="true"><i></i></span><b>Spiler</b><small></small><span class="sail-area"></span></button>
-          </div>
-          <div id="hoistControls" class="hoist-controls" role="group" aria-label="Sæt eller fjern grundsejl">
-            <button id="hoistMain" type="button" data-hoist="main"><span>Tag storsejl ned</span></button>
-            <button id="hoistJib" type="button" data-hoist="jib"><span>Rul fok ind</span></button>
-          </div>
-          <div id="downwindControls" role="group" aria-label="Hejs eller tag sejl ned" hidden>
-            <button id="code0Button" type="button" data-cruiser-sail="code0" hidden><span>Sæt Code 0</span></button>
-            <button id="gennakerButton" type="button" data-cruiser-sail="gennaker" hidden><span>Sæt gennaker</span></button>
-            <button id="spinnakerButton" type="button" data-cruiser-sail="spinnaker" hidden><span>Sæt spiler</span></button>
+        <summary id="sailPlanToggle" title="Sæt sejl, tag dem ned, og vælg hvilket sejl skødet styrer"><span id="sailPlanIcon" class="sail-plan-icon" data-shape="main" aria-hidden="true"><i></i></span><span id="sailPlanName">Storsejl</span></summary>
+        <section class="sail-plan-panel" aria-label="Sejl">
+          <p id="sailMessage" role="status"></p>
+          <div id="sailChoices" role="group" aria-label="Sæt sejl eller tag dem ned">
+            <div class="sail-card" data-sail-card="main">
+              <button id="hoistMain" class="sail-toggle" type="button" data-sail-toggle="main" aria-pressed="true" aria-label="Storsejl" aria-describedby="mainSailStatus mainSailArea">
+                <span class="sail-card-top"><span class="sail-plan-icon" data-shape="main" aria-hidden="true"><i></i></span><span class="sail-switch" aria-hidden="true"></span></span>
+                <b>Storsejl</b><small id="mainSailStatus"></small><span class="sail-area" id="mainSailArea"></span>
+              </button>
+              <button class="sail-trim" type="button" data-sail-choice="main" aria-pressed="true"><span>Trim</span> <span class="sail-trim-value"></span></button>
+            </div>
+            <div class="sail-card" data-sail-card="jib">
+              <button id="hoistJib" class="sail-toggle" type="button" data-sail-toggle="jib" aria-pressed="true" aria-label="Fok" aria-describedby="jibSailStatus jibSailArea">
+                <span class="sail-card-top"><span class="sail-plan-icon" data-shape="jib" aria-hidden="true"><i></i></span><span class="sail-switch" aria-hidden="true"></span></span>
+                <b>Fok</b><small id="jibSailStatus"></small><span class="sail-area" id="jibSailArea"></span>
+              </button>
+              <button class="sail-trim" type="button" data-sail-choice="jib" aria-pressed="false"><span>Trim</span> <span class="sail-trim-value"></span></button>
+            </div>
+            <div class="sail-card" data-sail-card="code0" hidden>
+              <button id="code0Button" class="sail-toggle" type="button" data-sail-toggle="code0" aria-pressed="false" aria-label="Code 0" aria-describedby="code0SailStatus code0SailArea">
+                <span class="sail-card-top"><span class="sail-plan-icon" data-shape="code0" aria-hidden="true"><i></i></span><span class="sail-switch" aria-hidden="true"></span></span>
+                <b>Code 0</b><small id="code0SailStatus"></small><span class="sail-area" id="code0SailArea"></span>
+              </button>
+              <button class="sail-trim" type="button" data-sail-choice="code0" aria-pressed="false"><span>Trim</span> <span class="sail-trim-value"></span></button>
+            </div>
+            <div class="sail-card" data-sail-card="gennaker" hidden>
+              <button id="gennakerButton" class="sail-toggle" type="button" data-sail-toggle="gennaker" aria-pressed="false" aria-label="Gennaker" aria-describedby="gennakerSailStatus gennakerSailArea">
+                <span class="sail-card-top"><span class="sail-plan-icon" data-shape="gennaker" aria-hidden="true"><i></i></span><span class="sail-switch" aria-hidden="true"></span></span>
+                <b>Gennaker</b><small id="gennakerSailStatus"></small><span class="sail-area" id="gennakerSailArea"></span>
+              </button>
+              <button class="sail-trim" type="button" data-sail-choice="gennaker" aria-pressed="false"><span>Trim</span> <span class="sail-trim-value"></span></button>
+            </div>
+            <div class="sail-card" data-sail-card="spinnaker" hidden>
+              <button id="spinnakerButton" class="sail-toggle" type="button" data-sail-toggle="spinnaker" aria-pressed="false" aria-label="Spiler" aria-describedby="spinnakerSailStatus spinnakerSailArea">
+                <span class="sail-card-top"><span class="sail-plan-icon" data-shape="spinnaker" aria-hidden="true"><i></i></span><span class="sail-switch" aria-hidden="true"></span></span>
+                <b>Spiler</b><small id="spinnakerSailStatus"></small><span class="sail-area" id="spinnakerSailArea"></span>
+              </button>
+              <button class="sail-trim" type="button" data-sail-choice="spinnaker" aria-pressed="false"><span>Trim</span> <span class="sail-trim-value"></span></button>
+            </div>
           </div>
         </section>
       </details>
@@ -854,7 +876,7 @@ body.easy-crew .pose-buttons{display:none}
   </div>
 </section>
 <section class="modal-layer boat-picker" id="boatPicker" role="dialog" aria-label="Bådvalg" aria-modal="true" hidden><div class="modal"><button class="close" data-close="boatPicker" aria-label="Luk bådvalg">×</button><h2>Vælg din båd</h2><div class="boat-options" role="group" aria-label="Vælg båd"><button class="boat-option" data-boat="laser" aria-pressed="false"><img fetchpriority="low" src="assets/model-laser.webp" alt=""><strong>Laserjolle</strong><span>Let og aktiv</span></button><button class="boat-option" data-boat="dinghy" aria-pressed="false"><img fetchpriority="low" src="assets/model-dinghy.webp" alt=""><strong>Racer 32</strong><span>Let racer · tre i besætningen</span></button><button class="boat-option" data-boat="yacht" aria-pressed="false"><img fetchpriority="low" src="assets/model-yacht.webp" alt=""><strong>Turbåd 43</strong><span>Lettest at sejle</span></button><button class="boat-option" data-boat="ac75" aria-pressed="false"><img fetchpriority="low" src="assets/model-ac75.webp" alt=""><strong>Foilmonohull</strong><span>Præcis og krævende</span></button><button class="boat-option" data-boat="ac72" aria-pressed="false"><img fetchpriority="low" src="assets/model-ac72.webp" alt=""><strong>Foilkatamaran</strong><span>Hurtig foiling</span></button><button class="boat-option" data-boat="ferry" aria-pressed="false"><img fetchpriority="low" src="assets/model-ferry.webp" alt=""><strong>Færgen Lillebjørn</strong><span>Motor · bovpropel · agterrampe</span></button></div><a href="assets/sammenlign.html" target="_blank" rel="noopener">Sammenlign størrelser</a></div></section>
-<section class="modal-layer" id="help" hidden=""><div class="modal"><button class="close" data-close="help" aria-label="Luk hjælp">×</button><div class="eyebrow">LÆR BÅDEN AT KENDE</div><h2>Kurs. Trim. Balance.</h2><p>Vindpile på vandet viser, hvor den lokale vind blæser hen. Instrumenterne viser, hvor vinden kommer fra.</p><div class="foil-help" id="foilHelp" hidden=""><div class="help-grid"><span>← / →</span><span>Vælg drejning mod bagbord / styrbord, også ved bakning. Hold for at lægge roret længere over. Slip, og roret bliver stående. 0 lægger det midtskibs.</span><span>↑ / ↓</span><span>Hal ind / slæk ud. Sejltrimmet bliver stående.</span><span>1 / 2 / 3</span><span>På Svær vælger 1–3 stilling på den valgte side. På Let flytter besætningen sig selv.</span><span>Q / E</span><span>Q vælger bagbord. E vælger styrbord. Valget bevares gennem vendinger.</span><span>G eller musen</span><span>Hold G og bevæg musen, eller hold en museknap på vandet og træk, for at kigge rundt.</span><span>Skærmknapper</span><span>Pause, genstart, kamera og bådvalg.</span></div><p><b>Byg fart først.</b> Begynd på en åben kurs med slækket sejl. Når farten stiger, trækker den relative vind frem; hal gradvist ind med korte tryk på ↑. For stramt sejl giver ikke automatisk mere fart: hold øje med den orange relative vind og sejlrådet.</p><p><b>Lad løftet vokse.</b> Foilerne overtager vægten, når strømningen kan bære båden. Højde, pitch, foilnedsænkning og kontakt med bølgerne bestemmer kræfterne. Der er ingen knap til takeoff.</p><p><b>Sejl rolige vendinger.</b> Brug korte rortryk ved høj fart. På monohullen sænker besætningen den nye foil før den gamle hæves. Katamaranen holder begge løftende sværd nede og fordeler støtten over fire foilflader som en tilgivende spilforenkling. Store rorudslag bremser og kan koste løft. For lidt sejltryk, lav fart eller en foil tæt på overfladen kan give touchdown.</p><p><b>Vingesejlet.</b> På katamaranen styrer ↑ / ↓ den samlede vingeåbning. Den stive vinge drejer sammenhængende; dens belastning og strømning vises i instrumenterne. Mere indtrimning kan også give stall og mindre fremdrift.</p><p><b>Automatisk foiltrim.</b> Flapper, rorflader og monohullens bevægelige arme justeres automatisk med begrænset hastighed og korrektion. Reguleringen tillader krængning i sving og korte reaktioner på bølger og pust. Instrumenterne viser de faktiske indstillinger.</p><p><b>Flyvehøjde:</b> Afstanden fra skrogbunden midtskibs til den lokale vandoverflade. På katamaranen vises den laveste af de to skrogbunde. Foilernes dybde vises separat. Begge hovedfoils kan være nede under acceleration og manøvrer.</p><p><b>Banen:</b> Vælg op/ned med gates eller trekant. Begge baner har seks ben og 30 sekunders nedtælling. Se rute, rundingspile og næste mål på kortet. Cup-bådene får længere baner og mere plads til runding.</p></div><div class="help-grid dinghy-only"><span>← / →</span><span>Vælg drejning mod bagbord / styrbord, også ved bakning. Hold for at lægge roret længere over. Slip, og roret bliver stående. 0 lægger det midtskibs.</span><span>↑ / ↓</span><span>Hal ind / slæk ud. Skødet bliver stående.</span><span>1 · 2 · 3</span><span>På Svær vælger 1–3 stilling på den valgte side. På Let flytter besætningen selv vægten.</span><span>Q / E</span><span>Q vælger bagbord. E vælger styrbord. Valget bevares gennem vendinger.</span><span>G eller musen</span><span>Hold G og bevæg musen, eller hold en museknap på vandet og træk, for at kigge rundt. Slip for at se frem igen.</span><span>C · Mellemrum</span><span>Skift kamera · Pause og fortsæt</span><span>R · H · V · B</span><span>Genstart · Hjælp · Vejr og vind · Vælg båd (sætter på pause)</span><span>Touch</span><span>Hold en af drejeknapperne til venstre. Roret bliver stående, når du slipper. Tryk på Sejl ligeud for at rette det op. Træk på vandet for at kigge rundt.</span></div><p class="help-tip"><b>Ror og trim:</b> Korte tryk flytter roret lidt. Hold en pil for at flytte det mere. Roret bliver, hvor du slipper det. Brug ↑ og ↓ til skødet. På Let flytter besætningen vægten, også gennem en vending. Roret skal have vandstrøm for at dreje båden.</p><div class="help-tip dinghy-only"><p><b>Vejr og vind:</b> Tryk V eller vælg Vejr øverst. Vælg mellem solskin, overskyet, regn, tåge, bygevejr og solnedgang. Vindstyrke, retning, pust, bølger, regn, skyer og tåge kan justeres hver for sig.</p><p><b>På kryds:</b> Hold vinden skråt forfra. Hal ind, til sejlet trækker uden at stalle. Skift hals ved at dreje stævnen gennem vinden med restfart.</p><p><b>Med vinden:</b> Slæk gradvist ud. På læns skubber vinden på sejlet; dragdomineret strømning er normal her.</p><p><b>Gennem banen:</b> Sejl gennem hver lysende port i pilens retning, med den orange bøje om bagbord. Sejl mellem gatebøjerne og rund en af dem udad, eller rund trekantens mærker om bagbord. Følg ruten i rækkefølge. En forkert passage bliver ved med at være aktiv, så den kan rettes.</p><p><b>Vægtplacering på Svær.</b> 2 – Kant er den tilgivende standardstilling. Brug 1 – Inde i svag vind og 3 – Hæng, når sejltrykket kræver større modvægt. Fuld hængning kan give overbalance ved et vindhul. Kroppen og det beregnede tyngdepunkt flyttes sammen. På kølbåden flytter én person kun lidt på den samlede balance.</p><p><b>Krængning:</b> Stor krængning koster fart. Slæk i et pust. Ved kæntring flyder jollen videre. Automatisk opretning starter med det samme og afleverer kontrollen senest efter fem sekunder, mens fanen er aktiv. Sejlet aflastes, og besætningen sættes ind i båden. Øvelsens rekord bortfalder.</p></div><div class="help-tip"><p><b>Små korrektioner:</b> Korte styretryk flytter roret få grader. Modsat pil fører det tilbage og holder et øjeblik midtskibs. Under Sejlhjælp kan du vælge, at roret i stedet går tilbage af sig selv. De lysende pile viser din kommando; rorvisningen viser den faktiske vinkel. Følsomhed, kontrolhastighed, fysisk dæmpning og kamera kan justeres hver for sig i Vejr.</p><p><b>Kom ud af vindøjet:</b> Hold venstre eller højre pil, indtil stævnen peger ud på en sejlbar kurs. Roret skal have vandstrøm for at kunne dreje båden. På Let kan du selv slå sejlbakning til under Sejlhjælp. Indstillingen “Bak sejlet i vindøjet” giver desuden besætningen lov til kortvarigt at bakke sejlet. Fremdriften kræver stadig en brugbar kurs og passende trim.</p><p><b>Se, hvor vinden går hen:</b> De fine strøg på vandet driver med den sande vind. Grønne og orange pile på instrumentet viser derimod, hvor vinden kommer fra. Kyst, fyr, mole og kølvand ligger fast i verden.</p></div><button class="primary" data-close="help">Tilbage til vandet <span>→</span></button></div></section>
+<section class="modal-layer" id="help" hidden=""><div class="modal"><button class="close" data-close="help" aria-label="Luk hjælp">×</button><div class="eyebrow">LÆR BÅDEN AT KENDE</div><h2>Kurs. Trim. Balance.</h2><p>Vindpile på vandet viser, hvor den lokale vind blæser hen. Instrumenterne viser, hvor vinden kommer fra.</p><div class="foil-help" id="foilHelp" hidden=""><div class="help-grid"><span>← / →</span><span>Vælg drejning mod bagbord / styrbord, også ved bakning. Hold for at lægge roret længere over. Slip, og roret bliver stående. 0 lægger det midtskibs.</span><span>↑ / ↓</span><span>Hal ind / slæk ud. Sejltrimmet bliver stående.</span><span>1 / 2 / 3</span><span>På Svær vælger 1–3 stilling på den valgte side. På Let flytter besætningen sig selv.</span><span>Q / E</span><span>Q vælger bagbord. E vælger styrbord. Valget bevares gennem vendinger.</span><span>G eller musen</span><span>Hold G og bevæg musen, eller hold en museknap på vandet og træk, for at kigge rundt.</span><span>Sejl</span><span>Åbn sejlknappen ved skødet, og tryk på et sejl for at sætte det eller tage det ned. Trim vælger, hvilket sejl skødet styrer.</span><span>Skærmknapper</span><span>Pause, genstart, kamera og bådvalg.</span></div><p><b>Byg fart først.</b> Begynd på en åben kurs med slækket sejl. Når farten stiger, trækker den relative vind frem; hal gradvist ind med korte tryk på ↑. For stramt sejl giver ikke automatisk mere fart: hold øje med den orange relative vind og sejlrådet.</p><p><b>Lad løftet vokse.</b> Foilerne overtager vægten, når strømningen kan bære båden. Højde, pitch, foilnedsænkning og kontakt med bølgerne bestemmer kræfterne. Der er ingen knap til takeoff.</p><p><b>Sejl rolige vendinger.</b> Brug korte rortryk ved høj fart. På monohullen sænker besætningen den nye foil før den gamle hæves. Katamaranen holder begge løftende sværd nede og fordeler støtten over fire foilflader som en tilgivende spilforenkling. Store rorudslag bremser og kan koste løft. For lidt sejltryk, lav fart eller en foil tæt på overfladen kan give touchdown.</p><p><b>Vingesejlet.</b> På katamaranen styrer ↑ / ↓ den samlede vingeåbning. Den stive vinge drejer sammenhængende; dens belastning og strømning vises i instrumenterne. Mere indtrimning kan også give stall og mindre fremdrift.</p><p><b>Automatisk foiltrim.</b> Flapper, rorflader og monohullens bevægelige arme justeres automatisk med begrænset hastighed og korrektion. Reguleringen tillader krængning i sving og korte reaktioner på bølger og pust. Instrumenterne viser de faktiske indstillinger.</p><p><b>Flyvehøjde:</b> Afstanden fra skrogbunden midtskibs til den lokale vandoverflade. På katamaranen vises den laveste af de to skrogbunde. Foilernes dybde vises separat. Begge hovedfoils kan være nede under acceleration og manøvrer.</p><p><b>Banen:</b> Vælg op/ned med gates eller trekant. Begge baner har seks ben og 30 sekunders nedtælling. Se rute, rundingspile og næste mål på kortet. Cup-bådene får længere baner og mere plads til runding.</p></div><div class="help-grid dinghy-only"><span>← / →</span><span>Vælg drejning mod bagbord / styrbord, også ved bakning. Hold for at lægge roret længere over. Slip, og roret bliver stående. 0 lægger det midtskibs.</span><span>↑ / ↓</span><span>Hal ind / slæk ud. Skødet bliver stående.</span><span>1 · 2 · 3</span><span>På Svær vælger 1–3 stilling på den valgte side. På Let flytter besætningen selv vægten.</span><span>Q / E</span><span>Q vælger bagbord. E vælger styrbord. Valget bevares gennem vendinger.</span><span>G eller musen</span><span>Hold G og bevæg musen, eller hold en museknap på vandet og træk, for at kigge rundt. Slip for at se frem igen.</span><span>C · Mellemrum</span><span>Skift kamera · Pause og fortsæt</span><span>R · H · V · B</span><span>Genstart · Hjælp · Vejr og vind · Vælg båd (sætter på pause)</span><span>Touch</span><span>Hold en af drejeknapperne til venstre. Roret bliver stående, når du slipper. Tryk på Sejl ligeud for at rette det op. Træk på vandet for at kigge rundt.</span></div><p class="help-tip"><b>Ror og trim:</b> Korte tryk flytter roret lidt. Hold en pil for at flytte det mere. Roret bliver, hvor du slipper det. Brug ↑ og ↓ til skødet. På Let flytter besætningen vægten, også gennem en vending. Roret skal have vandstrøm for at dreje båden.</p><div class="help-tip dinghy-only"><p><b>Vejr og vind:</b> Tryk V eller vælg Vejr øverst. Vælg mellem solskin, overskyet, regn, tåge, bygevejr og solnedgang. Vindstyrke, retning, pust, bølger, regn, skyer og tåge kan justeres hver for sig.</p><p><b>På kryds:</b> Hold vinden skråt forfra. Hal ind, til sejlet trækker uden at stalle. Skift hals ved at dreje stævnen gennem vinden med restfart.</p><p><b>Med vinden:</b> Slæk gradvist ud. På læns skubber vinden på sejlet; dragdomineret strømning er normal her.</p><p><b>Gennem banen:</b> Sejl gennem hver lysende port i pilens retning, med den orange bøje om bagbord. Sejl mellem gatebøjerne og rund en af dem udad, eller rund trekantens mærker om bagbord. Følg ruten i rækkefølge. En forkert passage bliver ved med at være aktiv, så den kan rettes.</p><p><b>Vægtplacering på Svær.</b> 2 – Kant er den tilgivende standardstilling. Brug 1 – Inde i svag vind og 3 – Hæng, når sejltrykket kræver større modvægt. Fuld hængning kan give overbalance ved et vindhul. Kroppen og det beregnede tyngdepunkt flyttes sammen. På kølbåden flytter én person kun lidt på den samlede balance.</p><p><b>Krængning:</b> Stor krængning koster fart. Slæk i et pust. Ved kæntring flyder jollen videre. Automatisk opretning starter med det samme og afleverer kontrollen senest efter fem sekunder, mens fanen er aktiv. Sejlet aflastes, og besætningen sættes ind i båden. Øvelsens rekord bortfalder.</p></div><div class="help-tip"><p><b>Små korrektioner:</b> Korte styretryk flytter roret få grader. Modsat pil fører det tilbage og holder et øjeblik midtskibs. Under Sejlhjælp kan du vælge, at roret i stedet går tilbage af sig selv. De lysende pile viser din kommando; rorvisningen viser den faktiske vinkel. Følsomhed, kontrolhastighed, fysisk dæmpning og kamera kan justeres hver for sig i Vejr.</p><p><b>Kom ud af vindøjet:</b> Hold venstre eller højre pil, indtil stævnen peger ud på en sejlbar kurs. Roret skal have vandstrøm for at kunne dreje båden. På Let kan du selv slå sejlbakning til under Sejlhjælp. Indstillingen “Bak sejlet i vindøjet” giver desuden besætningen lov til kortvarigt at bakke sejlet. Fremdriften kræver stadig en brugbar kurs og passende trim.</p><p><b>Se, hvor vinden går hen:</b> De fine strøg på vandet driver med den sande vind. Grønne og orange pile på instrumentet viser derimod, hvor vinden kommer fra. Kyst, fyr, mole og kølvand ligger fast i verden.</p></div><button class="primary" data-close="help">Tilbage til vandet <span>→</span></button></div></section>
 <section class="modal-layer" id="details" hidden=""><div class="modal"><button class="close" data-close="details" aria-label="Luk instrumenter">×</button><div class="eyebrow">SAMME TILSTAND · ALLE INSTRUMENTER</div><h2>Vind &amp; bevægelse</h2><div class="detail-grid"><div><small>TWS · sand vindhastighed</small><b id="twsDetail">—</b></div><div><small>TWD · sand vind fra</small><b id="twdDetail">—</b></div><div><small>TWA · sand vindvinkel</small><b id="twaDetail">—</b></div><div><small>AWS · relativ vindhastighed</small><b id="awsDetail">—</b></div><div><small>AWA · relativ vindvinkel</small><b id="awaDetail">—</b></div><div><small>VMG mod næste mærke</small><b id="vmgDetail">—</b></div></div><p>Grøn viser sand vind. Orange viser relativ vind. Pilene viser, hvor vinden kommer <b>fra</b>. Både bådens fart og dens kurs ændrer den relative vind. Vindvinklen er ubestemt ved næsten nul vind.</p>
   <details open=""><summary>Den fysiske model</summary><p>Fysisk funderet spilsimulation — ikke en valideret Laser-polar. Bådparametrene ligger samlet i <code>SailingBoats.CONFIGS</code> i denne fil. Racer 32 og Turbåd 43 er fiktive. Laserens kraftkoefficienter er spilværdier. Fysikken kører med fast tidsstep 1/60 s og semi-implicit Euler. Foileren bruger yderligere deltrin til hurtige kraftændringer; grafikken interpolerer mellem tilstandene.</p><table class="details-table"><tbody><tr><td>Bådmodeller</td><td>Laserjolle, Racer 32, Turbåd 43 og America’s Cup med to varianter: AC75-inspireret monohull og AC72-inspireret katamaran. Laserjollen har sværd. Racer 32 og Turbåd 43 har ballastkøl. Monohullen har bevægelige foil-arme og et T-ror. Katamaranen har to særskilte skrog, løftende sværd og to rorfoils. Laserjollen har én sejler på 75 kg, og Racer 32 har tre på 80 kg. Turbåd 43 har fire på 75 kg. Begge Cup-varianter har deres egen besætningsmasse og fordeling.</td></tr><tr><td>Vind &amp; vand</td><td>Vind er en vektor. Relativ vind = luftens hastighed − bådens hastighed. Ingen strøm. Samme bølgefunktion bruges ved skrogets opdriftspunkter og i havets grafik.</td></tr><tr><td>Sejl</td><td>Lift + drag, glatte koefficientkurver, flere højdestriber og fast twist. Læns er dragdomineret. Sejlformen følger beregnet belastning; den er ikke en stof- eller CFD-simulation.</td></tr><tr><td>Storskøde &amp; bom</td><td>Skødet sætter en maksimal åbningsvinkel. Bommen har inerti og dæmpning. En dokumenteret empirisk leech-snap-model med hysterese hjælper bomningen.</td></tr><tr><td>Skrog &amp; foiler</td><td>Empirisk skrogmodstand samt sværd-, køl- og rorkræfter. Laserjollens vandmodstand og medbevægelige vandmasse følger skrog, sværd og rors neddykning. Roret bruger lokal vandhastighed inklusive rotation. Ved bakning vender inputomsætningen med hysterese; de fysiske vandkræfter bevares. Laserjollen og Racer 32 bruger en empirisk planingsmodel med løft og modstand fra neddykkede skrogdele.</td></tr><tr><td>Balance</td><td>Dynamisk rulning, hævning og pitch. Opdrift virker ved de neddykkede skrogdele; vægten virker ved bådens og kroppens tyngdepunkter. Sejl, sværd og ror bidrager med momenter. På Let vælger besætningen side og vægtplacering. På Svær vælger spilleren stilling med 1, 2 og 3 og kan flytte vægten frem og tilbage med X og Z. Q vælger bagbord og E styrbord. 1–3 ændrer kun stillingen.</td></tr><tr><td>Vandlinje</td><td>Fordelt opdrift og vanddæmpning styrer flydehøjden. En skrogmaske fjerner kun vandfragmenter inde i skroget; cockpittet kan overskylles, når rælingen går under.</td></tr><tr><td>Kæntring</td><td>Væltningen sker gennem fysikken. Lukkede opdriftsrum og en forenklet rigkontakt med vandet holder jollen flydende. Opretning starter automatisk. En monoton tidsmåling styrer aflastning, assisterede momenter og om nødvendigt en kontrolleret afslutning til en sikker flydeposition. Normalvarighed 3–4,4 s; watchdog ved 4,5 s. En suspenderet fane færdiggør et udløbet forløb ved første aktive opdatering. Ingen fuld væskesimulation af vand inde i cockpittet.</td></tr><tr><td>Bevægelsesmodel</td><td>Integrationen forskyder kræfter og momenter fra skrogets referencepunkt til det bevægelige tyngdepunkt. Inertitensoren følger besætning og foil-arme. Tyngdekraften går lodret ned og tælles én gang. Denne model tilnærmer vandets medbevægelige masse og dæmpning.</td></tr><tr><td>Vægtbevægelse</td><td>Krop og tyngdepunkt bruger samme glatte posefunktion. Både hastighed og acceleration er begrænset. Bevægelsen ind igen er hurtigere end fuld udlægning. På Svær vælger Q eller E siden, og 1–3 ændrer stillingen. Efter opretning vender besætningen tilbage mod den valgte placering. På Let vælger besætningen selv sin side og vægtplacering. Position 2 er standard; position 3 kan stadig give overbalance.</td></tr><tr><td>Fast rigtrim</td><td>Moderat vang og udhal; neutral cunningham. Fast grundbugt og twist specificeret i konfigurationen. Ingen særskilt rigtrim.</td></tr><tr><td>Foiling</td><td>Begge Cup-modeller beregner lokale vandstrømme, løft, modstand og momenter for hver foil. Nedsænkning, flap og orientering ændrer kræfterne. To flapfelter på hver hovedvinge fordeler løftet langs spændet; dette er en dokumenteret spilforenkling. Skroget aflastes gennem kraftbalancen; dets vandmodstand aftager med vandkontakten. Ventilation fra overfladen har forsinket opbygning og genopretning. Kavitation er ikke modelleret.</td></tr><tr><td>Katamaran</td><td>Opdrift, lokal vandkontakt og modstand beregnes for hvert af de to skrog. Begge løftende sværd holdes nede under normal sejlads; de og de to agterste rorfoils fordeler kræfterne over bredden. Denne firepunktsstøtte er et bevidst tilgivende spilvalg. Den stive vinges projektionsareal tælles én gang. Større stabilitet og højere topfart end monohullen er valgt i spilkalibreringen; det er ikke validerede AC72-data. Automatisk regulerede flapper og rortrim er en spilforenkling, ikke AC72-klasseregler.</td></tr><tr><td>Kontrolrespons</td><td>Holdte taster aflæses ved hvert fysiktrin. Et kort tryk gælder i mindst ét fysiktrin. Progressivt rorudslag med separat aktuatorhastighed. Ved slip går roret tilbage mod midten. Båden drejer efter den faktiske vandstrøm ved roret og sejltrykket. Kontrolvisningen opdateres hvert billede; kameraet har sin egen indstilling.</td></tr><tr><td>Foilbesætning</td><td>Automatikken betjener de samme flapper, pitchtrim og foil-arme, som skaber kræfterne. Begrænset reaktionshastighed og arbejdsområde; ingen låst flyvehøjde eller fartbonus. Spilleren bestemmer kurs og sejltrim. Tasterne 1–3 ændrer vægtfordelingen inden for de faste cockpitpladser. Q/E vælger side for den bevægelige del af besætningen.</td></tr><tr><td>Ror</td><td>Pilene styrer rorvinklen på begge niveauer. Neddykket areal og strømmen ved rorbladet bestemmer drejekraften.</td></tr><tr><td>Kystkontakt</td><td>Havbunden følger den synlige kyst. Kontakt ved skrog, køl, sværd, ror og foils giver elastisk modkraft og dæmpende friktion. Dette er en enkel spiltilnærmelse uden skader eller opmålt dybdekort.</td></tr></tbody></table><pre id="configSummary" class="code-note"></pre></details>
   <details><summary>Vejr &amp; synlige detaljer</summary><p>De seks vejrtyper er valgte spilindstillinger. Justér grundvinden fra 0 til 12 m/s; de lokale vindpust kan komme højere op. Vindretning, pust, bølger, regn, skyer og dis kan indstilles hver for sig. Sejlkræfterne følger den faktiske relative vind, uden en særskilt fartbonus for vejrtypen.</p><p>Regn, tåge, skyer, sollys og vandfarver ændres gradvist gennem samme simulationstilstand. Havet følger langsommere efter vind og bølgeniveau. Regnen hælder med vinden, og dråber danner krusninger. Regn og tåge ændrer udsyn og lyd; de tilfører ikke vandvægt eller ændrer skrogfriktion.</p><p>Riggen har blokke, klamper, mastekrave og sejløjer. Sejldug og dæk er tekstureret i kode. Kyst, fyrtårn, mole, strand, klipper og skov er faste verdenskoordinater, fælles for alle fire både. Samme terræn styrer den synlige kyst og havbunden. Grundstødning giver eftergivelige kontaktkræfter og friktion; der er ingen skadesmodel. Fine vindspor driver med den lokale sande vind. Mørke krusningsfelter bruger samme vindpust som sejlkræfterne. Brug C til at skifte mellem følge-, oversigts-, cockpit- og sidekamera.</p></details>
@@ -2002,6 +2024,10 @@ class SailingScene {
         }
         vec3 body=mix(nearColor*vec3(.66,.74,.60),offshore,smoothstep(4.,22.,depth));
         body=mix(body,vec3(.078,.196,.146),(1.-smoothstep(.7,7.,depth))*.66);
+        // Sunlight goes down into clear water and comes back green. A grey sky
+        // lights it far less, and wind-whipped water lets less of it down.
+        float sunlit=smoothstep(.45,1.,sunStrength)*(1.-.35*smoothstep(6.,16.,air.z));
+        body+=vec3(.010,.092,.070)*sunlit*mix(1.35,.62,smoothstep(3.,20.,depth))*(.35+.65*smoothstep(.02,.5,eye.y));
         float skyVisible=smoothstep(-.22,.17,reflected.y);
         // Broad sky reflections stay visible between the glints. Wind
         // roughness scatters the sharper cloud image on the facing water.
@@ -5614,7 +5640,7 @@ const isYacht=(s=state)=>B.get(s?.boatId||env.boatId).kind==='keelboat';
 const assisted=()=>!!state?.helmAssist?.active;
 const FOIL_STATUS={waterborne:'I vandet',displacement:'Accelererer',accelerating:'Accelererer',lifting:'Løfter',takeoff:'Løfter',foiling:'Foiler',lowLift:'Lavt løft','low-lift':'Lavt løft',touchdown:'Vandkontakt',capsized:'Kæntret',recovering:'Opretning'};
 const emptyRigCommand=()=>({reef:0,headsail:0,mainDown:false,jibDown:false});
-let trimSail='main',rigCommand=emptyRigCommand(),lastNetworkCorrection=null;
+let trimSail='main',nextTrimSail=null,sailNotice=null,rigCommand=emptyRigCommand(),lastNetworkCorrection=null;
 const keys=new Set(),pendingTaps=new Set();
 const cameraName=()=>isFerry()&&cameraMode===2?'Agter':isFerry()&&cameraMode===4?'Styrehus':CAMERAS[cameraMode];
 const continuousKeys=new Set(['KeyA','KeyD','KeyW','KeyS','ArrowLeft','ArrowRight','ArrowUp','ArrowDown','KeyZ','KeyX']);
@@ -5730,11 +5756,11 @@ function setPause(value,reason='Pause',source='user'){
   syncPause();
 }
 function resetRigControls(){
-  trimSail='main';rigCommand=emptyRigCommand();
+  trimSail='main';nextTrimSail=sailNotice=null;rigCommand=emptyRigCommand();
   $('sailPlan').open=false;$('reefSetting').value='0';$('headsailSetting').value='0';
 }
 function releaseRigControls(){
-  trimSail='main';spinCommand=false;
+  trimSail='main';nextTrimSail=sailNotice=null;spinCommand=false;
   delete rigCommand.jibSheet;delete rigCommand.extraSheet;
   $('sailPlan').open=false;
 }
@@ -6635,24 +6661,22 @@ function bind(){
   // A slider sets the desired sheet length. Physical sheeting speed stays finite,
   // so even a quick touch drag cannot teleport the boom through its sheet stop.
   for(const button of document.querySelectorAll('[data-sail-choice]'))button.onclick=()=>{
-    trimSail=button.dataset.sailChoice;
-    if(!B.cruiserSails[trimSail]){$('sailPlan').open=false;$('sea').focus({preventScroll:true});}
+    trimSail=button.dataset.sailChoice;nextTrimSail=null;
+    $('sailPlan').open=false;$('sea').focus({preventScroll:true});
     updateUI();
   };
-  for(const button of document.querySelectorAll('[data-hoist]'))button.onclick=()=>{
-    if(!state||state.recovering||state.capsized)return;
-    const key=button.dataset.hoist+'Down';
-    rigCommand[key]=!rigCommand[key];
-    updateSailPlan(P.configFor(state));
+  // One press sets a sail or takes it down. The panel stays open to show the work.
+  for(const button of document.querySelectorAll('[data-sail-toggle]'))button.onclick=event=>{
+    if(!state)return;
+    toggleSail(button.dataset.sailToggle);
+    updateUI();
+    // After a tap Space pauses the game again. A keyboard user stays on the sail.
+    if(event.detail)$('sea').focus({preventScroll:true});
   };
-  for(const button of document.querySelectorAll('[data-cruiser-sail]'))button.onclick=()=>{
-    const type=button.dataset.cruiserSail;
-    if(type!==spinType||!spinCommand)delete rigCommand.extraSheet;
-    spinCommand=!(spinCommand&&spinType===type);spinType=type;trimSail=type;
-    $('sailPlan').open=false;
-    updateUI();$('sea').focus({preventScroll:true});
+  $('sailPlan').ontoggle=()=>{
+    sailNotice=null;
+    if($('sailPlan').open)updateSailPlan(P.configFor(state));
   };
-  $('sailPlan').ontoggle=()=>{if($('sailPlan').open)updateSailPlan(P.configFor(state));};
   document.addEventListener('pointerdown',event=>{
     if(!$('sailPlan').contains(event.target))$('sailPlan').open=false;
   });
@@ -7081,7 +7105,7 @@ function updateLiveControls(){
     else feedback=state.cruiserRig?.extraSheet==null?'Trækker · besætningen trimmer':'Trækker fuldt';
   }
   if((state.sailSet?.[selected]??1)<.5)feedback=selected==='jib'?'Fok rullet ind':c.id==='laser'?'Sejl rullet ind':'Storsejl nede';
-  setText($('sheetFlow'),state.recovering?'':canTrim?feedback:extraSailStatus(trimSail)||'Fok rullet ind');
+  setText($('sheetFlow'),state.recovering?'':canTrim?feedback:selected==='jib'?'Fok rullet ind':selected==='extra'?B.cruiserSails[trimSail].name+' er nede':feedback);
   const slider=$('sheetControl');
   slider.disabled=$('haulKey').disabled=$('easeKey').disabled=$('touchHaul').disabled=$('touchEase').disabled=!canTrim;
   slider.setAttribute('aria-label',(selected==='jib'?'Fokkeskøde':selected==='extra'?cruiserSailName(trimSail)+' · skøde':label)+' · 0 % '+min.toLowerCase()+', 100 % '+max.toLowerCase());
@@ -7122,17 +7146,81 @@ function cruiserSailName(type){
   const name=B.cruiserSails[type].name;
   return type==='code0'?name:name.toLowerCase();
 }
-function cruiserSailDownLabel(type){return 'Tag '+cruiserSailName(type)+' ned';}
-function extraSailStatus(type){
-  if(!B.cruiserSails[type])return '';
-  const sail=state.spinnaker;
-  if(sail?.type===type&&sail.hoist>0){
-    return sail.phase==='lowering'?'Tages ned':sail.phase==='up'?'Sat':'Hejses';
+const definiteSailName=(type,model)=>type==='main'?model.rigidWing?'Vingen':'Storsejlet':
+  {jib:'Fokken',code0:'Code 0',gennaker:'Gennakeren',spinnaker:'Spileren'}[type];
+/* The switch shows the sailor's order, while the level is how much of the sail
+ * the simulation has set so far. The two differ while the crew works. */
+function sailWork(type,model){
+  const extra=state.spinnaker,name=definiteSailName(type,model);
+  const furls=type==='jib'||type==='main'&&model.id==='laser';
+  const furledFor=type==='jib'&&extra?.requested&&extra.hoist>0?extra.type:null;
+  let ordered,level;
+  if(B.cruiserSails[type]){
+    ordered=spinCommand&&spinType===type;
+    level=extra?.type===type?extra.hoist:0;
+  }else{
+    ordered=!rigCommand[type+'Down']&&!furledFor;
+    level=Math.min(state.sailSet?.[type]??1,type==='jib'?1-(extra?.hoist??0):1);
   }
-  if(spinCommand&&spinType===type){
-    return sail?.phase==='waiting'?'Afventer':sail?.type!==type?'Afventer skift':'Hejses';
+  const waiting=ordered&&!!B.cruiserSails[type]&&level===0&&(extra?.phase==='waiting'||extra?.type!==type&&extra?.hoist>0);
+  // On Easy the crew may take an extra sail down although it is still ordered.
+  const doused=ordered&&!!B.cruiserSails[type]&&level>0&&extra.phase==='lowering'&&extra.selected===type;
+  let blocked='';
+  if(state.recovering)blocked='Vent, til båden er rettet op.';
+  else if(state.capsized)blocked='Båden er kæntret. Sejlene kan bruges, når den er rejst.';
+  else if(type==='main'&&model.rigidWing)blocked='Vingen er fast og kan ikke tages ned på vandet.';
+  else if(furledFor)blocked='Fokken er rullet ind, mens '+(furledFor==='code0'?'Code 0':definiteSailName(furledFor,model).toLowerCase())+' er oppe.';
+  const rising=ordered&&!doused;
+  const phase=waiting?'waiting':level>=1&&rising?'up':level<=0&&!rising?'down':rising?'rising':'lowering';
+  const text={waiting:'Venter',up:'Oppe',down:furls?'Rullet ind':'Nede',
+    rising:furls?'Rulles ud…':'Sættes…',lowering:furls?'Rulles ind…':'Tages ned…'}[phase];
+  return {name,ordered,level,phase,doused,blocked,text};
+}
+function toggleSail(type){
+  const model=P.configFor(state),work=sailWork(type,model);
+  sailNotice=type;
+  if(work.blocked)return;
+  if(B.cruiserSails[type]){
+    if(!work.ordered)delete rigCommand.extraSheet;
+    spinCommand=!work.ordered;spinType=type;
+  }else rigCommand[type+'Down']=work.ordered;
+  if(!work.ordered)nextTrimSail=type;
+  else{
+    if(nextTrimSail===type)nextTrimSail=null;
+    if(trimSail===type)trimSail=standingSail(model,type);
   }
-  return 'Nede';
+}
+function standingSail(model,except){
+  const types=['main',...(model.jibArea?['jib']:[]),...(model.extraSails??[])];
+  return types.find(type=>type!==except&&sailWork(type,model).ordered&&sailWork(type,model).level>.001)??'main';
+}
+// The sheet follows a newly set sail once there is cloth to trim, and never
+// changes sail while the sailor is holding it.
+function followTrimSail(model){
+  if(sheetPointer!==null||haulPressed()||easePressed())return;
+  if(nextTrimSail&&sailWork(nextTrimSail,model).level>.001){trimSail=nextTrimSail;nextTrimSail=null;}
+  else if(trimSail!=='main'&&sailWork(trimSail,model).level<=.001){
+    if(!nextTrimSail&&spinCommand&&spinType===trimSail)nextTrimSail=trimSail;
+    trimSail=standingSail(model,trimSail);
+  }
+}
+function sailPanelMessage(model){
+  if(state.recovering||state.capsized)return sailWork('jib',model).blocked;
+  const type=sailNotice??(spinCommand?spinType:null),work=type&&sailWork(type,model);
+  if(work&&(sailNotice||work.phase==='waiting'||work.doused)){
+    if(work.blocked)return work.blocked;
+    if(work.phase==='waiting'){
+      const extra=state.spinnaker;
+      if(extra.type!==type&&extra.hoist>0)return definiteSailName(extra.type,model)+' tages ned først.';
+      const condition={course:'en åbnere kurs',wind:'mere vind',strong:'svagere vind'}[extra.waitingFor];
+      return work.name+' venter på '+condition+'. '+cruiserSailHint(extra.waitingFor,type)+'.';
+    }
+    if(work.doused)return 'Besætningen tager '+(type==='code0'?work.name:work.name.toLowerCase())+' ned, fordi vinden eller kursen ikke passer.';
+    return work.name+({up:' er oppe.',down:work.text==='Nede'?' er nede.':' er rullet ind.'}[work.phase]??' '+work.text.toLowerCase());
+  }
+  if(!model.jibArea)return 'Tryk på sejlet for at rulle det ind eller ud.';
+  if(model.rigidWing)return 'Tryk på fokken for at rulle den ind eller ud.';
+  return 'Tryk på et sejl for at sætte det eller tage det ned.';
 }
 function setSailIcon(icon,sail,relativeHoist=1){
   const chord=Math.round(1000*(sail?.chordScale??1))/1000;
@@ -7141,6 +7229,7 @@ function setSailIcon(icon,sail,relativeHoist=1){
   if(style.transform!==transform)style.transform=transform;
 }
 function updateSailPlan(model){
+  followTrimSail(model);
   const wing=!!model.rigidWing,mainName=wing?'Vinge':'Storsejl';
   const line=selectedTrimLine();
   setText($('sailPlanName'),line==='main'?mainName:line==='jib'?'Fok':B.cruiserSails[trimSail].name);
@@ -7149,54 +7238,53 @@ function updateSailPlan(model){
   if(selectedIcon.dataset.shape!==shape)selectedIcon.dataset.shape=shape;
   const active=activeTrimSail(line);
   setSailIcon(selectedIcon.firstElementChild,active,line==='extra'?(active?.area??0)/model[B.cruiserSails[trimSail].area]:1);
-  const busy=!!(state.recovering||state.capsized),hoistMain=$('hoistMain'),hoistJib=$('hoistJib');
-  hoistMain.disabled=wing||busy;hoistJib.disabled=busy;hoistJib.hidden=!model.jibArea;
-  hoistMain.title=wing?'En stiv vinge kan ikke tages ned på vandet. Vælg lav kraft under Vinge og fok.':'';
-  setText(hoistMain.firstElementChild,wing?'Vingen er fast':model.id==='laser'
-    ?(rigCommand.mainDown?'Rul sejl ud':'Rul sejl om masten'):rigCommand.mainDown?'Hejs storsejl':'Tag storsejl ned');
-  setText(hoistJib.firstElementChild,rigCommand.jibDown?'Rul fok ud':'Rul fok ind');
-  const controls=$('downwindControls');
-  controls.hidden=line!=='extra'||!model.extraSails?.includes(trimSail);
-  if(!controls.hidden){
-    const sail=state.spinnaker;
-    for(const button of controls.querySelectorAll('[data-cruiser-sail]')){
-      const type=button.dataset.cruiserSail,selected=spinCommand&&spinType===type;
-      const waiting=selected&&(sail?.phase==='waiting'||sail?.type!==type);
-      button.hidden=type!==trimSail;
-      button.disabled=!!(state.recovering||state.capsized);
-      button.setAttribute('aria-pressed',String(selected));
-      setText(button.firstElementChild,selected?(waiting?'Annullér '+cruiserSailName(type):cruiserSailDownLabel(type)):'Sæt '+cruiserSailName(type));
-      button.title=waiting&&sail?.waitingFor?cruiserSailHint(sail.waitingFor,type):B.extraSailProfile(model,type).hint;
-    }
-  }
   if(!$('sailPlan').open)return;
+  setText($('sailMessage'),sailPanelMessage(model));
   const reef=model.kind==='foiler'?2*(state.rig?.reef??0):state.cruiserRig?.reef??0;
   const changingReef=Math.abs(+$('reefSetting').value-reef)>.016;
-  for(const button of $('sailChoices').children){
-    const type=button.dataset.sailChoice,profile=B.cruiserSails[type];
-    button.hidden=type==='jib'?!model.jibArea:!!profile&&!model.extraSails?.includes(type);
-    if(button.hidden)continue;
+  let shown=0;
+  for(const card of $('sailChoices').children){
+    const type=card.dataset.sailCard,profile=B.cruiserSails[type];
+    card.hidden=type==='jib'?!model.jibArea:!!profile&&!model.extraSails?.includes(type);
+    if(card.hidden)continue;
+    shown++;
+    const [button,trim]=card.children,work=sailWork(type,model);
     const sail=profile?(state.sail?.spinnaker?.type===type?state.sail.spinnaker:null):state.sail?.[type];
     const area=sail?.area??0;
     const name=type==='main'?mainName:type==='jib'?'Fok':profile.name;
-    const set=state.sailSet?.[type]??1,struck=state.sailSet?.[type+'Down'];
-    const status=profile?extraSailStatus(type):set<1
-      ?struck?(set<.01?(type==='jib'?'Rullet ind':'Nede'):type==='jib'?'Rulles ind':'Tages ned'):type==='jib'?'Rulles ud':'Hejses':type==='jib'
-      ?area<.005?'Rullet ind':changingReef&&model.kind==='foiler'?'Ændres':area<model.jibArea-.005?'Reduceret':'Sat'
-      :changingReef?'Ændres':wing?['Fuld kraft','Dæmpet','Lav kraft'][Math.round(reef)]:['Fuldt sejl','Ét reb','To reb'][Math.round(reef)];
-    const icon=button.firstElementChild;
-    icon.dataset.shape=type==='main'&&wing?'wing':type;
-    setSailIcon(icon.firstElementChild,sail,profile?area/model[profile.area]:1);
-    button.setAttribute('aria-pressed',String(type===trimSail));
+    const fixed=type==='main'&&wing;
+    let status=work.text;
+    if(work.phase==='rising')status+=' '+Math.min(99,Math.floor(100*work.level))+'\u00a0%';
+    else if(work.phase==='up'&&!profile){
+      if(fixed)status=changingReef?'Ændres…':['Fuld kraft','Dæmpet','Lav kraft'][Math.round(reef)];
+      else if(type==='main')status=changingReef?'Rebes…':['Oppe','Oppe, ét reb','Oppe, to reb'][Math.round(reef)];
+      else if(area<model.jibArea-.005)status=changingReef&&model.kind==='foiler'?'Rebes…':'Oppe, mindre';
+    }
+    const icon=button.querySelector('.sail-plan-icon');
+    icon.dataset.shape=fixed?'wing':type;
+    setSailIcon(icon.firstElementChild,sail,profile?work.level:1);
+    if(card.dataset.phase!==work.phase)card.dataset.phase=work.phase;
+    card.classList.toggle('sail-fixed',fixed);
+    button.setAttribute('aria-pressed',String(work.ordered));
+    button.setAttribute('aria-label',name);
+    button.setAttribute('aria-disabled',String(!!work.blocked));
+    button.title=work.blocked||(profile?B.extraSailProfile(model,type).hint:'');
     setText(button.querySelector('b'),name);
-    const line=profile?'extra':type;
-    const applied=area>.005?appliedTrimLine(line):null;
-    const percentage=applied==null?'':Math.round(100*(profile?applied:P.trimFromSheet(applied,model)))+' %';
     setText(button.querySelector('small'),status);
-    const nominal=profile&&area<.005?' / '+model[profile.area]:'';
-    const areaText=fmt(area,area>0&&area<10?1:0).replace('.',',')+nominal+' m²';
-    setText(button.querySelector('.sail-area'),percentage?percentage+' · '+areaText:areaText);
+    // A lowered sail shows the size it will have when set.
+    const shownArea=work.phase==='down'||work.phase==='waiting'?model[profile?profile.area:type+'Area']??model.sailArea:area;
+    setText(button.querySelector('.sail-area'),fmt(shownArea,shownArea<10?1:0).replace('.',',')+' m²');
+    const canTrim=work.level>.001&&!state.recovering&&!state.capsized;
+    trim.classList.toggle('sail-trim-away',!canTrim||!model.jibArea);
+    trim.setAttribute('aria-pressed',String(type===trimSail));
+    setText(trim.firstElementChild,type===trimSail?'Trimmes':'Trim');
+    trim.title=type===trimSail?'Skødet styrer dette sejl':'Lad skødet styre dette sejl';
+    trim.setAttribute('aria-label','Trim '+(profile?cruiserSailName(type):name.toLowerCase()));
+    const applied=canTrim?appliedTrimLine(profile?'extra':type):0;
+    setText(trim.lastElementChild,canTrim?Math.round(100*(profile?applied:P.trimFromSheet(applied,model)))+' %':'');
   }
+  $('sailPlan').style.setProperty('--sails',shown);
+  $('sailPlan').classList.toggle('single-sail',shown===1);
 }
 function updateReefPreview(model){
   const main=state.sail?.main,jib=state.sail?.jib,preview=$('reefPreview');
@@ -7310,7 +7398,7 @@ function coachText(instruments){
       return ['Båden skærer op',env.difficulty==='easy'?'Fald af · besætningen tager gennakeren ned, hvis båden bliver liggende':
         'Slæk gennakerens skøde helt, og fald af. Tag den ned, hvis roret ikke griber.',true];
     if(env.difficulty==='hard'&&extraSail.hoist>.65&&extraSail.luff>.72){
-      return [name+' blafrer','Fald af, eller tryk ”'+cruiserSailDownLabel(spinType)+'”. Fokken kommer automatisk tilbage.',true];
+      return [name+' blafrer','Fald af, eller tryk på '+name+' i sejlvælgeren for at tage sejlet ned. Fokken kommer automatisk tilbage.',true];
     }
   }
   if(assisted())return ['Hjælp i vindøjet','Hold ← eller → · besætningen hjælper stævnen ud af vinden',false];
