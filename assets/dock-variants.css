@@ -192,8 +192,8 @@
 @media(min-width:1241px) and (max-width:1420px){
  :is([data-gear="1"],[data-gear="3"]) #sailingDock .gear-text{font-size:11px;padding-inline:0;letter-spacing:-.015em}
  :is([data-gear="1"],[data-gear="3"]) #sailingDock .gear-buttons{gap:3px}
- [data-gear="1"] #sailingDock{grid-template-columns:minmax(236px,.6fr) minmax(206px,.5fr) minmax(var(--crew,316px),.7fr) minmax(0,1fr) var(--menu)}
- [data-gear="3"] #sailingDock{grid-template-columns:minmax(238px,.58fr) minmax(0,1fr) minmax(var(--crew,312px),.7fr) minmax(0,.52fr) var(--menu)}
+ [data-gear="1"] #sailingDock{grid-template-columns:minmax(236px,.6fr) minmax(206px,.5fr) minmax(var(--crew,316px),.7fr) minmax(0,1fr) var(--menu,)}
+ [data-gear="3"] #sailingDock{grid-template-columns:minmax(238px,.58fr) minmax(0,1fr) minmax(var(--crew,312px),.7fr) minmax(0,.52fr) var(--menu,)}
  :is([data-gear="1"],[data-gear="3"]) #sailingDock .wind-compass{width:42px}
  :is([data-gear="1"],[data-gear="3"]) #sailingDock :is(.speed-readout,.compact-wind) strong{font-size:18px}
  :is([data-gear="1"],[data-gear="3"]) #sailingDock .sailing-readings{font-size:10px;gap:10px}

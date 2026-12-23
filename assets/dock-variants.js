@@ -50,7 +50,9 @@
     }
     choose(id){
       this.variant=VARIANTS.find(v=>v.id===id);
-      const root=document.documentElement.dataset;root.gear=id;root.menu=this.variant.menu;
+      const root=document.documentElement.dataset;root.gear=id;
+      // Without ?dock the menu stays where it has always been, as slim buttons.
+      root.menu=this.reviewing?this.variant.menu:'icons';
       root.gearInside=String(!!this.variant.inside);
       this.placeMenu();if(this.panel.boat)this.build();
     }
