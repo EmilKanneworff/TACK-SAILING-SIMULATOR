@@ -275,6 +275,8 @@ for (const side of [-1, 1]) {
    const now = (await read()).angle;
    course += ((now - last + 540) % 360) - 180;
    last = now;
+   // Holding the helm on past dead downwind would only roll her over by the lee.
+   if (course > 170) break;
   }
   await page.keyboard.up(helm);
   const exit = await read();
