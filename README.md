@@ -241,7 +241,7 @@ En kæntret Laserjolle rejses fra sværdet. Vælter den til læ, kravler sejlere
 
 I en vending på Racer 32 og turbåden skifter besætningen side en efter en, og turbådens rorsmand går bag om rattet. På **Let** sidder besætningen stille i svag vind, så de ikke rokker båden frem. Når du haler ind, klikker spillet eller skødeblokken.
 
-Bådene har udstyr efter fotografier af rigtige både: skinner, aflastere, fald, spil, luger, skridflader, sprayhood, anker, rulletromle, radar, bagstag og trapez. Det meste er samlet i to figurer pr. båd, så det koster to tegnekald. Vindfanen drejer efter den relative vind, Dannebrog på turbåden slapper af i let vind, spilhåndtaget drejer, når der hales i storskødet, og grinderne på AC75 og AC72 arbejder hurtigere, når der trimmes.
+Bådene har udstyr efter fotografier af rigtige både: skinner, aflastere, fald, spil, luger, skridflader, rulletromle, radar, bagstag og trapez. Turbåden har teakdæk, badetrin i hækken, redningskrans og en blå sejltaske på bommen, hvor storsejlet ligger, når det er taget ned. Det meste er samlet i to figurer pr. båd, så det koster to tegnekald. Vindfanen drejer efter den relative vind, Dannebrog på turbåden slapper af i let vind, spilhåndtaget drejer, når der hales i storskødet, og grinderne på AC75 og AC72 arbejder hurtigere, når der trimmes.
 
 **Folier i hård vind.** Når sejlet krænger mere, end læ folie kan bære, åbner besætningen toppen af storsejlet eller vingen. Toppen mister sin kraft først, så krængningen falder hurtigere end fremdriften. På **Let** kan de tage det hele. På de sværere trin tager de kun cirka en tredjedel, og resten skal du selv fire. Under en almindelig drejning bliver luv folie oppe. Den går først ned, når båden er på vej gennem vinden.
 

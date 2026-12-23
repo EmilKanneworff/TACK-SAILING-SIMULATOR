@@ -2,7 +2,7 @@
    canvas that runs from luff to leech and from head (top) to foot. */
 (function(root){
 'use strict';
-const TAU=Math.PI*2;
+const TAU=Math.PI*2,mix=(a,b,t)=>a+(b-a)*t;
 function line(q,points){q.beginPath();points.forEach(([x,y],i)=>i?q.lineTo(x,y):q.moveTo(x,y));q.stroke();}
 function shape(q,points){q.beginPath();points.forEach(([x,y],i)=>i?q.lineTo(x,y):q.moveTo(x,y));q.closePath();}
 // Even cloth is never quite even: broad, faint differences between the panels.
@@ -14,27 +14,28 @@ function mottle(q,strength){
     q.fillStyle=g;q.fillRect(x-r,y-r,2*r,2*r);
   }
 }
-// Cross-cut woven polyester: horizontal cloths with an overlapped, twice
-// stitched seam. Cream white, as Dacron is after a season or two.
-function dacron(q,{panels=15,tone='#f3f1e8',sun=null}={}){
-  const {width:w,height:h}=q.canvas;
+// White laminate cut in gores. Seams fan out of each corner, and the fans from
+// tack and clew meet on one upright seam, so they form nested chevrons.
+function radial(q,{tone='#f3f4f4',seam='rgba(92,101,110,.42)',sun=null}={}){
+  const {width:w,height:h}=q.canvas,X=u=>w*u,Y=v=>h*(1-v),mid=.44,top=.60;
   q.fillStyle=tone;q.fillRect(0,0,w,h);
-  for(let i=0;i<panels;i++){
-    q.fillStyle=i%2?'rgba(120,122,108,.035)':'rgba(255,255,255,.10)';q.fillRect(0,h*i/panels,w,h/panels);
+  const upper=[0,.15,.30,mid,.58,.72,.86,1],join=u=>top-.13*Math.abs(u-mid)/(u<mid?mid:1-mid);
+  const gores=[];
+  for(let i=1;i<upper.length;i++){const a=upper[i-1],b=upper[i];gores.push([[X(a),0],[X(b),0],[X(b),Y(join(b))],[X(a),Y(join(a))]]);}
+  const spine=[0,.13,.24,.345,.445,.53,top];
+  for(const side of [0,1]){
+    const nodes=[...spine.map(v=>[X(mid),Y(v)]),...(side?[.58,.72,.86,1]:[.30,.15,0]).map(u=>[X(u),Y(join(u))])];
+    for(let i=1;i<nodes.length;i++)gores.push([[X(side),h],nodes[i-1],nodes[i]]);
   }
-  mottle(q,.035);
-  for(let i=1;i<panels;i++){
-    const y=h*i/panels,bend=x=>y+10*Math.sin(Math.PI*x/w)-8*x/w;
-    q.fillStyle='rgba(150,150,134,.20)';shape(q,[[0,bend(0)],[w*.5,bend(w*.5)],[w,bend(w)],[w,bend(w)+11],[w*.5,bend(w*.5)+11],[0,bend(0)+11]]);q.fill();
-    q.strokeStyle='rgba(98,100,92,.34)';q.lineWidth=1.3;q.setLineDash([7,3]);
-    for(const d of [2,9])line(q,[[0,bend(0)+d],[w*.25,bend(w*.25)+d],[w*.5,bend(w*.5)+d],[w*.75,bend(w*.75)+d],[w,bend(w)+d]]);
-    q.setLineDash([]);
-  }
-  // A furling genoa carries a strip of acrylic that covers it when rolled up.
-  if(sun){
-    q.fillStyle=sun;q.fillRect(w*.915,0,w*.085,h);q.fillRect(0,h*.957,w,h*.043);
-    q.strokeStyle='rgba(235,238,236,.35)';q.lineWidth=2;q.setLineDash([8,4]);line(q,[[w*.921,0],[w*.921,h*.961],[0,h*.961]]);q.setLineDash([]);
-  }
+  gores.forEach((gore,i)=>{shape(q,gore);q.fillStyle=i%2?'rgba(116,128,138,.045)':'rgba(255,255,255,.16)';q.fill();});
+  mottle(q,.028);
+  q.lineJoin='round';
+  for(const gore of gores){shape(q,gore);q.strokeStyle='rgba(120,130,138,.13)';q.lineWidth=7;q.stroke();q.strokeStyle=seam;q.lineWidth=2;q.stroke();}
+  // Cross seams join the shorter cloths of each fan.
+  q.strokeStyle='rgba(92,101,110,.26)';q.lineWidth=1.6;
+  for(const v of [.72,.84,.93])line(q,upper.map(u=>[X(u),Y(v-.012*Math.abs(u-mid))]));
+  for(const corner of [0,1])for(const reach of [.40,.70])line(q,spine.map(v=>[X(mix(corner,mid,reach)),Y(v*reach)]));
+  if(sun){q.fillStyle=sun;q.fillRect(w*.93,0,w*.07,h);q.fillRect(0,h*.984,w,h*.016);q.strokeStyle='rgba(92,101,110,.35)';line(q,[[w*.93,0],[w*.93,h*.984],[0,h*.984]]);}
 }
 // Rows of reef points with a stout ring in each edge.
 function reefs(q,rows){
@@ -42,11 +43,11 @@ function reefs(q,rows){
   for(const v of rows){
     const y=(1-v)*h;
     for(const x of [0,w]){
-      q.fillStyle='rgba(208,206,190,.75)';q.strokeStyle='rgba(98,100,92,.5)';q.lineWidth=2;
+      q.fillStyle='rgba(214,219,222,.75)';q.strokeStyle='rgba(98,100,92,.5)';q.lineWidth=2;
       const d=x?-1:1;shape(q,[[x,y-62],[x+d*105,y],[x,y+62]]);q.fill();q.stroke();
       q.fillStyle='#8d9391';q.beginPath();q.arc(x+d*20,y,11,0,TAU);q.fill();q.fillStyle='#2e3435';q.beginPath();q.arc(x+d*20,y,6,0,TAU);q.fill();
     }
-    for(let i=1;i<7;i++){q.strokeStyle='rgba(74,80,82,.75)';q.lineWidth=4;line(q,[[w*i/7,y-3],[w*i/7+3,y+34]]);q.fillStyle='rgba(205,203,186,.8)';q.fillRect(w*i/7-13,y-13,26,20);}
+    for(let i=1;i<7;i++){q.strokeStyle='rgba(74,80,82,.75)';q.lineWidth=4;line(q,[[w*i/7,y-3],[w*i/7+3,y+34]]);q.fillStyle='rgba(214,219,222,.8)';q.fillRect(w*i/7-13,y-13,26,20);}
   }
 }
 // Load-path membrane: yarns run in one piece from corner to corner between
@@ -121,6 +122,6 @@ function wing(q,{box,film,rib,top,band}){
   q.fillStyle=box;q.fillRect(0,0,w*.36,h);q.fillStyle='rgba(255,255,255,.07)';q.fillRect(w*.05,0,w*.06,h);
   q.fillStyle=top;q.fillRect(0,0,w,h*.13);q.fillStyle=band;q.fillRect(0,h*.13,w,h*.018);
 }
-root.SailPaint={dacron,reefs,membrane,triRadial,gennaker,wing};
+root.SailPaint={radial,reefs,membrane,triRadial,gennaker,wing};
 if(typeof module!=='undefined'&&module.exports)module.exports=root.SailPaint;
 })(typeof globalThis!=='undefined'?globalThis:this);
