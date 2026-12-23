@@ -93,7 +93,7 @@
   laser:make('laser','Laserjolle','4,23 meter. Let skrog, stort sejl og aktiv balance.',{
    length:4.23,referenceWaterline:3.81,beam:1.37,hullDepth:.385,deckY:.245,rocker:.09,chinePower:6.0,planing:true,planingAreaFraction:.12,planingLiftSlope:1.2,planingMaxWeightFraction:.70,
    planingStrips:[[-.60,.28],[0,.44],[.60,.28]],
-   crewHikingInset:.11,crewHikingLean:1.05,crewForeAftRange:.70,planingTrim:true,crewCrossRate:1.5,boomSwingRate:4.4,sailProfileCD:.022,
+   crewHikingInset:.11,crewHikingLean:1.05,crewForeAftRange:.70,planingTrim:true,crewCrossRate:2.05,boomSwingRate:4.4,
    crewPoseRate:4.2,crewPoseAcceleration:30,crewPoseResponse:.10,
    crewPoseReturnRate:4.8,crewPoseReturnAcceleration:38.4,crewPoseReturnResponse:.095,
    crewSideRate:3.55,crewSideAcceleration:17,crewSideResponse:.09,
@@ -196,7 +196,7 @@
    foilHingeX:.55,foilHingeY:.75,foilHingeZ:1.9,foilDrop:3.8,foilOutreach:2.7,foilCant:22*D,
    foilSpan:4.5,foilArea:2.0,foilDownAngle:0,foilUpAngle:1.30,foilArmRate:.70,foilArmAcceleration:1.2,
    foilFlapMin:-10*D,foilFlapMax:17*D,foilFlapRate:22*D,foilDifferentialMax:3*D,foilIncidence:0,
-   foilLiftSlope:5.6,foilCLMax:1.45,foilAttachedLimit:1.04,foilProfileCD:.0065,foilInducedCD:.030,foilPlateCD:1.20,
+   foilLiftSlope:5.6,foilCLMax:1.10,foilAttachedLimit:.80,foilProfileCD:.0065,foilInducedCD:.030,foilPlateCD:1.20,
    foilStallStart:14*D,foilStallEnd:25*D,foilStrutArea:.95,foilStrutCD:.004,
    foilVentDepth:-.14,foilVentDrag:.022,foilVentLoss:.60,foilVentOnset:.45,foilVentRecovery:2.4,
    rudderX:-9,rudderY:-2.45,rudderSpan:2.8,rudderWingArea:.85,rudderArea:.82,rudderDepth:3.5,rudderChord:.26,
@@ -220,7 +220,7 @@
    foilTrimLoadTime:.45,flightHeightRateGain:1.2,flightVerticalRateGain:1.65,flightClimbRate:.95,flightDescentRate:.85,
    flightBankGain:.36,flightBankLimit:1.5*D,flightTurnHeightReduction:.30,flightClimbPitchGain:.012,flightRollAccelLimit:.95,flightPitchAccelLimit:.70,foilStrutVentCoupling:.70,
    helmFlightInitialFraction:.66,helmFlightGrowthSeconds:.14,
-   foilOverlapSeconds:6,foilSideHysteresis:8*D,foilSingleLoadFraction:.18,foilKeepLoadFraction:.34,foilSingleConfirmSeconds:1,
+   foilOverlapSeconds:6,foilSideHysteresis:8*D,foilSingleLoadFraction:.18,foilKeepLoadFraction:.34,foilSingleConfirmSeconds:4,
    ironsSpeed:1.1,ironsYawAcceleration:.025,ironsMaxYawRate:5*D,
    capsizeAngle:72*D,
 

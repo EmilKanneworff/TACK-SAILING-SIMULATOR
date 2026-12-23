@@ -292,7 +292,8 @@ for(const boat of ['ac75','ac72'])test(`${boat} hull wake stops in flight and re
   SailingWeather.initialize(s,env);scene.buildBoat(boatId);
   const stages={onWater:false,flying:false,landing:false,appendageTrail:false};
   let leftHullWake=false;
-  for(let i=0;i<(boatId==='ac72'?1200:720);i++){
+  // Without wind a foiler glides on until she is down at about eleven knots.
+  for(let i=0;i<1200;i++){
    if(i===300)env.speed=0;
    P.step(s,{steer:i>=300&&i<480?.38:0,steerDigital:true,trim:i>=300?-1:0,crewPose:2},env,1/60);
    if(i%4)continue;

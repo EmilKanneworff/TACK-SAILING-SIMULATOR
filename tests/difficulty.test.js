@@ -36,7 +36,7 @@ test('Z and X keep the selected fore-and-aft weight after release',async({page})
  await page.clock.runFor(1600);
  await expect(target).toHaveValue('-50');
  expect(await offset()).toBeCloseTo(-.5,2);
- await expect(page.locator('#dockForeAft')).toHaveText(/2[12] cm agter/);
+ await expect(page.locator('#dockForeAft')).toHaveText(/35 cm agter/);
  await page.keyboard.down('x');
  await page.clock.runFor(900);
  await page.keyboard.up('x');
