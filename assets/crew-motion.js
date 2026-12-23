@@ -252,7 +252,7 @@
       }
     }else if(scene.isYacht&&index===0&&scene.helmWheel){
       const wheel=scene.helmWheel.position;
-      const angle=side*.90+scene.helmWheel.rotation.x,radius=.43;
+      const angle=side*1.12,radius=scene.helmWheel.userData.radius;
       hold(1,{x:wheel.x,y:wheel.y+Math.cos(angle)*radius,z:wheel.z+Math.sin(angle)*radius},1-duck);
     }else if(scene.isYacht){
       const hoist=s.spinnaker?.hoist||0;
