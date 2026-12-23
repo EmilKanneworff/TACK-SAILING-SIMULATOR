@@ -6,15 +6,15 @@
   'use strict';
   const {make}=global.TackGearPanel,KNOT=.514444,DEG=Math.PI/180,FAVOURITES='fri-vind.dock-favourites.v1';
   const CHEVRON='<svg class="gear-caret" viewBox="0 0 12 8" aria-hidden="true"><path d="m1.5 1.5 4.5 4.5 4.5-4.5"/></svg>';
-  const START={laser:['board','vang','release'],dinghy:['vang','traveller','furl'],yacht:['furl','engine','pilot'],ac75:['release','anchor'],ac72:['release','anchor'],ferry:['pilot','anchor','fenders']};
+  const START={laser:['board','vang'],dinghy:['vang','traveller','furl'],yacht:['furl','engine','pilot'],ac75:['release','anchor'],ac72:['release','anchor'],ferry:['pilot','anchor','fenders']};
 
   const VARIANTS=[
     {id:1,type:'Alt fremme',name:'Knapper med tekst',menu:'burger',build:d=>d.section(d.families().map(f=>d.block(f,'text')))},
     {id:2,type:'Alt fremme',name:'Ikoner med navn',menu:'icons',build:d=>d.section(d.families().map(f=>d.block(f,'icon')))},
     {id:3,type:'Alt fremme',name:'Hver ting på sin plads',menu:'burger',build:d=>{
       const of=id=>d.families().find(f=>f.id===id)?.tools||[],sail=of('sail').filter(t=>t.id!=='furl'),furl=of('sail').filter(t=>t.id==='furl');
-      if(sail.length)d.put(d.block({label:'Sejltrim',tools:sail},'text'),d.dock.querySelector('.trim-card'));
-      if(of('foils').length)d.put(d.block({label:'Sværd og ror',tools:of('foils')},'text'),d.dock.querySelector('.helm-feedback'));
+      const beside=[['Sejltrim',sail],['Sværd og ror',of('foils')]].filter(([,tools])=>tools.length).map(([label,tools])=>d.block({label,tools},'text'));
+      if(beside.length)d.put(make('div',{class:'gear-beside'},...beside),d.dock.querySelector('.trim-card'));
       if(furl.length)d.put(d.block({label:'Rul fok',tools:furl},'text'),d.dock.querySelector('.dock-reef'));
       d.section(d.families().filter(f=>f.id==='harbour').map(f=>d.block(f,'text')));
     }},
@@ -59,8 +59,8 @@
       this.placed=[];this.opened=null;this.tick=null;this.shown='';this.row.hidden=true;this.editing=false;
       delete this.fittings.dataset.tab;this.gear.removeAttribute('data-now');
       (this.variant.inside?this.fittings:this.dock).append(this.gear);
-      if(!this.variant.inside)this.dock.append(this.menu);
-      this.gear.dataset.boat=this.panel.boat;this.variant.build(this);
+      if(!this.touch.matches)this.dock.append(this.menu);
+      this.gear.dataset.boat=this.panel.boat;this.groups=[];this.variant.build(this);
       this.gear.hidden=!this.gear.childElementCount;
     }
 
@@ -70,8 +70,8 @@
       return [['sail','Sejltrim'],['foils','Sværd og ror'],['harbour',motor?'Motor og havn':'Havn']].map(([id,label])=>({id,label,tools:panel.tools(id)})).filter(f=>f.tools.length);
     }
     block(family,kind){
-      return make('div',{class:'gear-block','data-family':family.id||'',role:'group','aria-label':family.label},make('span',{class:'dock-label'},family.label),
-        make('div',{class:'gear-buttons',style:'--count:'+family.tools.length},...family.tools.map(t=>this.panel.button(t,kind))));
+      return make('div',{class:'gear-block','data-family':family.id||'',role:'group','aria-label':family.label,style:'--count:'+family.tools.length},make('span',{class:'dock-label'},family.label),
+        make('div',{class:'gear-buttons'},...family.tools.map(t=>this.panel.button(t,kind))));
     }
     section(children){this.gear.replaceChildren(...children);}
     put(element,home){this.placed.push(element);home.append(element);}
@@ -100,7 +100,7 @@
     place(){
       if(this.folded.hidden)return;
       const dock=this.dock.getBoundingClientRect(),at=this.anchor?.getClientRects().length?this.anchor.getBoundingClientRect():dock,width=this.folded.offsetWidth;
-      this.folded.style.left=Math.max(8,Math.min(innerWidth-width-8,at.left+at.width/2-width/2))+'px';
+      this.folded.style.left=Math.max(8,Math.min(Math.max(dock.right-width,8),at.left+at.width/2-width/2))+'px';
       this.folded.style.bottom=innerHeight-dock.top+6+'px';
       this.folded.style.maxHeight=Math.max(120,dock.top-20)+'px';
     }
@@ -115,7 +115,7 @@
       const same=this.inside===tool.id;this.lowered?.remove();for(const b of this.folded.querySelectorAll('.gear-tool[aria-expanded]'))b.removeAttribute('aria-expanded');
       this.inside=same?null:tool.id;this.control=null;if(same){this.place();return;}
       const control=this.panel.controls(tool);this.lowered=make('div',{class:'gear-lowered'},make('b',{},tool.name),control.root);
-      this.folded.append(this.lowered);anchor.setAttribute('aria-expanded','true');this.control=control;control.sync(this.panel.context());this.place();
+      this.folded.append(this.lowered);anchor.setAttribute('aria-expanded','true');this.control=control;control.sync(this.panel.context());this.place();this.lowered.scrollIntoView({block:'nearest'});
     }
     foldGroup(families,button,label=families[0].label){
       if(!this.folded.hidden&&this.anchor===button){this.close();return;}
@@ -141,8 +141,8 @@
       for(const g of this.groups||[])g.button.setAttribute('aria-expanded',String(g.family.id===this.opened));
       this.all?.setAttribute('aria-expanded',String(this.opened==='all'));
     }
-    allButton(act){
-      const button=make('button',{type:'button',class:'gear-all','aria-expanded':'false','aria-label':'Alt udstyr'},make('span',{},'Alle'));
+    allButton(act,text='Alle'){
+      const button=make('button',{type:'button',class:'gear-all','aria-expanded':'false','aria-label':'Alt udstyr'},make('span',{class:'gear-summary'},text));
       button.insertAdjacentHTML('beforeend',CHEVRON);button.onclick=()=>act(button);return this.all=button;
     }
 
@@ -176,29 +176,28 @@
     }
     static NOW={
       harbour:['I havn',['engine','fenders','berth','anchor','mooring','rudder']],
-      sailing:['Under sejl',['vang','traveller','furl','board','heaveTo','release','pilot','anchor']],
-      downwind:['På læns',['preventer','spinnaker','gennaker','code0','vang','board','furl','release','pilot','anchor']],
+      sailing:['Under sejl',['vang','traveller','furl','board','heaveTo','release','rudder','pilot','berth']],
+      downwind:['På læns',['preventer','spinnaker','gennaker','code0','vang','board','furl','release','pilot','berth']],
       capsized:['Kæntret',['righting','board','release']]
     };
     follow(pins){
-      const label=make('span',{class:'dock-label','aria-live':'polite'}),buttons=make('div',{class:'gear-buttons'}),now=make('div',{class:'gear-block gear-now',role:'group','aria-label':'Passer til situationen'},label,buttons);
+      const label=make('span',{class:'dock-label','aria-live':'polite'}),buttons=make('div',{class:'gear-buttons'}),top=make('span',{class:'gear-top'},label),now=make('div',{class:'gear-block gear-now',role:'group','aria-label':'Passer til situationen'},top,buttons);
       const everything=()=>({id:'all',families:this.families()}),parts=[now];let kept;
       if(pins){
         kept=make('div',{class:'gear-buttons'});
         const edit=make('button',{type:'button',class:'gear-edit','aria-pressed':'false'},'Ret');
         edit.onclick=()=>{this.editing=!this.editing;edit.setAttribute('aria-pressed',String(this.editing));edit.textContent=this.editing?'Færdig':'Ret';this.raise(this.editing?everything():null);if(this.editing)this.markPins();};
-        parts.unshift(make('div',{class:'gear-block gear-kept',role:'group','aria-label':'Favoritter'},make('span',{class:'gear-kept-top'},make('span',{class:'dock-label'},'Favoritter'),edit),kept));
+        parts.unshift(make('div',{class:'gear-block gear-kept',role:'group','aria-label':'Favoritter'},make('span',{class:'gear-top'},make('span',{class:'dock-label'},'Favoritter'),edit),kept));
       }
-      const all=this.allButton(()=>{if(this.editing)return;this.raise(this.opened==='all'?null:everything());});
-      parts.push(make('div',{class:'gear-block gear-more'},make('span',{class:'dock-label'},'Udstyr'),all));this.section(parts);
+      top.append(this.allButton(()=>{if(this.editing)return;this.raise(this.opened==='all'?null:everything());}));this.section(parts);
       const show=c=>{
-        const [name,ids]=Dock.NOW[this.now],own=pins?this.favourites():[],limit=pins?3:this.panel.boat==='yacht'?6:4;
+        const [name,ids]=Dock.NOW[this.now],own=pins?this.favourites():[],limit=pins||this.touch.matches?4:6;
         const chosen=ids.map(id=>this.panel.tool(id)).filter(t=>t.on(c)&&!own.includes(t.id)).slice(0,limit),key=this.now+chosen.map(t=>t.id)+own;
         if(key===this.shown)return;this.shown=key;
         if(this.anchor&&this.gear.contains(this.anchor))this.close();
-        this.panel.api.setText(label,name);this.gear.dataset.now=this.now;
-        this.panel.drop(buttons);buttons.style.setProperty('--count',chosen.length);buttons.append(...chosen.map(t=>this.panel.button(t,'text')));now.hidden=!chosen.length;
-        if(kept){this.panel.drop(kept);kept.style.setProperty('--count',Math.max(1,own.length));kept.append(...own.map(id=>this.panel.button(this.panel.tool(id),'text')));if(!own.length)kept.append(make('span',{class:'gear-empty'},'Tryk Ret og vælg'));}
+        this.panel.api.setText(label,chosen.length?name:'Udstyr');this.gear.dataset.now=this.now;
+        this.panel.drop(buttons);buttons.style.setProperty('--count',Math.max(3,chosen.length));buttons.append(...chosen.map(t=>this.panel.button(t,'text')));
+        if(kept){this.panel.drop(kept);kept.style.setProperty('--count',Math.max(3,own.length));kept.append(...own.map(id=>this.panel.button(this.panel.tool(id),'text')));if(!own.length)kept.append(make('span',{class:'gear-empty'},'Tryk Ret og vælg'));}
       };
       this.refresh=()=>{this.shown='';show(this.panel.context());};
       this.now=this.situation(this.panel.context());this.waiting=null;show(this.panel.context());
@@ -253,13 +252,13 @@
       ['anchor',c=>c.speed<1&&c.g.anchor.phase==='stowed'&&!c.reason('anchor'),'Båden ligger næsten stille']
     ];
     advise(){
-      const slot=make('div',{class:'gear-buttons'}),why=make('p',{class:'gear-why','aria-live':'polite'}),block=make('div',{class:'gear-block gear-advice',role:'group','aria-label':'Forslag'},make('span',{class:'dock-label'},'Forslag'),slot,why);
-      const all=this.allButton(button=>this.foldGroup(this.families(),button,'Alt udstyr'));
+      const slot=make('div',{class:'gear-buttons'}),why=make('p',{class:'gear-why','aria-live':'polite'}),block=make('div',{class:'gear-block gear-advice',role:'group','aria-label':'Forslag'},make('span',{class:'dock-label'},'Forslag'),slot);
+      const all=this.allButton(button=>this.foldGroup(this.families(),button,'Alt udstyr'),'Vis alt');
       this.section([block,make('div',{class:'gear-block gear-more'},make('span',{class:'dock-label'},'Udstyr'),all)]);
-      const show=(id,text)=>{this.shown=id+text;if(this.anchor&&slot.contains(this.anchor))this.close();this.panel.drop(slot);if(id)slot.append(this.panel.button(this.panel.tool(id),'icon'));this.panel.api.setText(why,text);block.toggleAttribute('data-calm',!id);};
+      const show=(id,text)=>{this.shown=id+text;if(this.anchor&&slot.contains(this.anchor))this.close();this.panel.drop(slot);slot.replaceChildren(...(id?[this.panel.button(this.panel.tool(id),'text')]:[]),why);this.panel.api.setText(why,text);block.toggleAttribute('data-calm',!id);};
       const read=c=>{
         const s=c.s;c.speed=Math.hypot(s.vx||0,s.vy||0)/KNOT;c.downwind=Math.abs(s.wind?.twa||0)>125*DEG&&c.speed>1;
-        const wind=c.env.windSpeed??c.env.speed??6;c.calm=wind<9;c.windy=wind>8;c.extra=(s.spinnaker?.hoist??0)>.02||c.sail('gennaker').ordered||c.sail('spinnaker').ordered;
+        const wind=c.env.speed??6;c.calm=wind<9;c.windy=wind>8;c.extra=(s.spinnaker?.hoist??0)>.02||c.sail('gennaker').ordered||c.sail('spinnaker').ordered;
         return Dock.ADVICE.find(([id,when])=>this.panel.tool(id).on(c)&&when(c));
       };
       let since=0,next='';

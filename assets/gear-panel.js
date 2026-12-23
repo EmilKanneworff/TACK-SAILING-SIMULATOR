@@ -110,7 +110,8 @@
   // A grey button says why in two or three words. The whole reason is in its
   // title and is said when it is pressed.
   const BRIEF=[[/kæntret/,'Kæntret'],[/høj fart/,'For høj fart'],[/lidt fart/,'For lidt fart'],[/lidt vind/,'For lidt vind'],[/dybt/,'For dybt'],[/lavt vand/,'For lavt'],
-    [/fra broen/,'Ingen bro nær'],[/fra bøjen/,'Ingen bøje nær'],[/fast$|fortøjet$/,'Ligger fast'],[/rullet ind/,'Rullet ind'],[/Bommen/,'Bom inde'],[/Luf op/,'Luf op først'],[/store forsejl/,'Spiler er oppe']];
+    [/fra broen/,'Ingen bro'],[/fra bøjen/,'Ingen bøje'],[/fast$|fortøjet$/,'Ligger fast'],[/rullet ind/,'Rullet ind'],[/Bommen/,'Bom inde'],[/Luf op/,'Luf op først'],[/store forsejl/,'Spiler er oppe']];
+  const CHIP={'For høj fart':'For hurtig','Ingen bøje':'Langt fra','For lidt fart':'For sagte','For lidt vind':'Ingen vind'};
   const brief=reason=>BRIEF.find(([test])=>test.test(reason))?.[1]||reason;
 
   // The big sails are set from the sail chooser. The panel still knows them:
@@ -169,7 +170,7 @@
     draw(parts,c){
       const {root,tool}=parts,v=tool.view(c),{setText}=this.api,name=v.name||tool.name;
       const using=v.pressed||v.lit,off=v.off&&!v.pressed?v.off:'';
-      setText(parts.name,name);setText(parts.state,off&&!using?brief(off):v.state);
+      setText(parts.name,name);setText(parts.state,off&&!using?root.classList.contains('gear-chip')?CHIP[brief(off)]||brief(off):brief(off):v.state);
       const full=v.full||v.state,said=': '+full+(off?'. '+off:'');
       setText(parts.full,said);
       const title=name+' · '+(off||full)+(tool.hint?' ('+tool.hint+')':'');
