@@ -65,7 +65,7 @@ test('all five boats start underway in deep water with manual steering and trim'
   await page.goto(process.env.TACK_URL||pathToFileURL(path.resolve('index.html')).href);
   await (await introOption(page,'#introBoat')).selectOption('yacht');
   await (await introOption(page,'#introDifficulty')).selectOption('hard');
-  await page.clock.pauseAt(await page.evaluate(()=>Date.now()+100));
+  await page.clock.pauseAt(await page.evaluate(()=>Date.now()+1000));
   await page.click('#startButton');
 
   const read=()=>page.evaluate(()=>{
@@ -148,7 +148,10 @@ test('a tap between physics frames gives one input step without sticking',async(
   await page.clock.pauseAt(await page.evaluate(()=>Date.now()+85));
   const read=()=>page.evaluate(()=>{const s=SAILING_GAME.state;return {sheet:s.sheet,time:s.time,helm:s.rudder};});
   await page.evaluate(()=>{SAILING_GAME.env.helmHold=false;});
+  // The helm may be mid-correction. Let it come to rest before the tap.
+  await page.clock.runFor(300);
   const before=await read();
+  expect(before.helm).toBe(0);
   await page.keyboard.press('ArrowRight');
   await page.keyboard.press('ArrowUp');
   expect(await read()).toEqual(before);
