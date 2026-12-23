@@ -4735,8 +4735,9 @@ class SailingScene {
         this.spraySheet.weave(h.id+way,time,fan.map(([aside,up],k)=>power<.03?null:{
           x:h.x-cos*.12,y:h.y-sin*.12,h:h.height+.02,
           vx:h.waterX+s.vx*(.10+.05*up)+sin*way*aside*out,vy:h.waterY+s.vy*(.10+.05*up)-cos*way*aside*out,
-          vh:rise*up*swell,ax:wind.vx*.12,ay:wind.vy*.12,u:h.x*cos+h.y*sin,v:way*k*.42+h.x*.013,
-          strength:power*(1.05-.12*k)}),{interval:low?.05:.034,life:.92});
+          vh:rise*up*swell,ax:wind.vx*.12,ay:wind.vy*.12,u:h.x*cos+h.y*sin,v:way*k*1.15+h.x*.013,
+          // The outer edge lies along the sea and must thin out, not end in a line.
+          strength:k?power*(1.05-.12*k):0}),{interval:low?.05:.034,life:.92});
       }
     }
   }

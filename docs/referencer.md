@@ -103,6 +103,11 @@ Siden 2011 er farven på broens tag og kant skiftet fra blå til orange.
 | AC72 | [Wikipedia](https://en.wikipedia.org/wiki/AC72) | 44,15 knob i 15,8 knob vind, 47,57 knob i 21,8 knob vind, i snit 1,8 gange vindens fart |
 | Lillebjørn | [Shipinfo](https://shipinfo.net/topos/vessel/mmsi/219004145), angivet i spillets README | 8,5 knob målt med AIS |
 
+## Tal om skumtoppe og sprøjt
+
+- Skumtoppenes andel af havet: W = 3,84·10⁻⁶ · U10^3,41 ([Monahan og O'Muircheartaigh 1980](https://researchrepository.universityofgalway.ie/entities/publication/955c2fc7-e4f6-4a44-ab15-7e7073732378), J. Phys. Oceanogr. 10, 2094-2099). Formlen er kontrolleret i [en oversigt fra 2019](https://pmc.ncbi.nlm.nih.gov/articles/PMC6209970), ikke i artiklens egen fulde tekst. Spillets vind er målt i 2 meters højde og ganges med 1,17 for at give U10.
+- Sprøjt fra skroget følger Wagners kile (1932): jo fladere bunden er, og jo hurtigere den møder vandet, desto hurtigere er strålen. Loftet over strålens fart og drypenes størrelse er valgt efter billederne.
+
 ## Kilder, som blev valgt fra
 
 - [Laser on a beam reach](https://www.youtube.com/watch?v=0u2psbaTEqc) og [Laser heavy wind reaching](https://www.youtube.com/watch?v=ZrhoIXW82AY): kameraet sidder på dækket, så vandlinjen ses ikke.

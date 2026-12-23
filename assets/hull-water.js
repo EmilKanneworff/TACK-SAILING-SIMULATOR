@@ -170,8 +170,8 @@ class HullWater {
             // the hull, so it stays where a wave reached and dries from the top.
             vec3 body=vec3(dot(hullFrame[0],vec4(contactWorld,1.)),dot(hullFrame[1],vec4(contactWorld,1.)),dot(hullFrame[2],vec4(contactWorld,1.)));
             float line=wetLineAt(body.z<0.?0:1,body.x*hullLength.x+.5);
-            float runs=.018*sin(body.x*17.+sin(body.x*41.))+.012*sin(body.x*67.);
-            wetFilm=max(wetFilm,hullWaterActive*(1.-smoothstep(-.03,.035,body.y+runs-line))*smoothstep(-.10,-.012,waterHeight));
+            float runs=.010*sin(body.x*5.3+2.*sin(body.x*2.1))+.006*sin(body.x*31.+3.*sin(body.x*7.7));
+            wetFilm=max(wetFilm,.55*hullWaterActive*(1.-smoothstep(-.05,.05,body.y+runs-line))*smoothstep(-.10,-.012,waterHeight));
           }
           roughnessFactor=mix(roughnessFactor,max(.11,roughnessFactor*.53),wetFilm*.78);
         `).replace('#include <opaque_fragment>',`
@@ -233,7 +233,7 @@ class HullWater {
     wet.bounds.value.set(s.x,-s.y,1/length,1/width);
     wet.datum.value=datum;wet.basis.value.set(fxAxis,-fyAxis);wet.sampled.value=1;
     map.needsUpdate=true;
-    this.updateWetLine(fx);
+    if(wet.wetLine)this.updateWetLine(fx);
   }
 
   // How high up the planking is wet, along each side, in the hull's own height.
