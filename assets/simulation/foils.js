@@ -231,9 +231,9 @@ function updateHeadTwist(s,c,easy,dt){
  const held=Math.max(0,f.windwardPull??0)/weight;
  const lee=clamp(lean/D,0,30)+1.3*clamp(s.heelRate*(f.leewardSide||1)/D,-12,12);
  // The wing trimmers work the twist on both settings. On the harder one
- // they do not let the whole wing out: that is the player's sheet.
+ // they keep some of the head drawing: the rest is the player's sheet.
  const flying=smooth(5,9,s.speed)*(s.capsized||s.recovering?0:1);
- const wanted=flying*clamp(4.2*(held-c.headTwist.hold)+.075*(lee-3.5),0,1);
+ const wanted=flying*clamp(4.2*(held-c.headTwist.hold)+.075*(lee-3.5),0,easy?1:.7);
  const old=s.rig.headEase??0;
  s.rig.headEase=move(old,wanted,(wanted>old?c.headTwist.open:c.headTwist.close)*dt);
 }
