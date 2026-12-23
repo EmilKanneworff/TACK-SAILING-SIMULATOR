@@ -11,18 +11,16 @@
       const T=scene.T,geometry=new T.BufferGeometry();
       geometry.setAttribute('position',new T.BufferAttribute(new Float32Array(LIMIT*18),3).setUsage(T.DynamicDrawUsage));
       geometry.setAttribute('shape',new T.BufferAttribute(new Float32Array(LIMIT*24),4).setUsage(T.DynamicDrawUsage));
-      const material=new T.ShaderMaterial({uniforms:scene.waterUniforms,side:T.DoubleSide,transparent:true,depthWrite:false,
-        vertexShader:`uniform float time,sea;attribute vec4 shape;varying vec4 foamShape;varying float distanceToEye;${scene.waveShader}
+      const material=new T.ShaderMaterial({uniforms:{...scene.waterUniforms,foamPattern:{value:scene.hullWater.texture}},side:T.DoubleSide,transparent:true,depthWrite:false,
+        vertexShader:`uniform float time,sea;attribute vec4 shape;varying vec4 foamShape;varying vec2 onWater;varying float distanceToEye;${scene.waveShader}
           ${root.SailingHullWater.waveShader}
-          void main(){foamShape=shape;vec4 p=modelMatrix*vec4(position,1.);p.y=wave(p.xz).x+contactWave(p.xz).x+.033;
+          void main(){foamShape=shape;vec4 p=modelMatrix*vec4(position,1.);onWater=p.xz;p.y=wave(p.xz).x+contactWave(p.xz).x+.033;
           distanceToEye=distance(cameraPosition,p.xyz);gl_Position=projectionMatrix*viewMatrix*p;}`,
-        fragmentShader:`uniform float fogDensity;varying vec4 foamShape;varying float distanceToEye;
-          float hash(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
-          float cells(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);
-            return mix(mix(hash(i),hash(i+vec2(1,0)),f.x),mix(hash(i+vec2(0,1)),hash(i+1.),f.x),f.y);}
-          void main(){float specks=cells(foamShape.xy*vec2(12.,7.)+foamShape.w);
-            float edge=1.-smoothstep(.42,.96,length(foamShape.xy)+.23*(specks-.5));
-            float holes=smoothstep(.28,.72,specks);
+        fragmentShader:`uniform float fogDensity;uniform sampler2D foamPattern;varying vec4 foamShape;varying vec2 onWater;varying float distanceToEye;
+          void main(){vec3 lace=texture2D(foamPattern,onWater*.43+foamShape.w).rgb,fine=texture2D(foamPattern,onWater*1.31+lace.rg*.2).rgb;
+            float specks=.42*lace.r+.30*fine.r+.28*fine.g;
+            float edge=1.-smoothstep(.42,.96,length(foamShape.xy)+1.5*(specks-.5));
+            float holes=smoothstep(.36,.62,specks);
             float alpha=edge*holes*foamShape.z*exp(-pow(distanceToEye*fogDensity,2.));
             gl_FragColor=vec4(vec3(.68,.79,.73)*(.84+.16*specks),alpha);
             #include <tonemapping_fragment>

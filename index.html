@@ -1568,6 +1568,7 @@ if(typeof module!=='undefined'&&module.exports)module.exports=SailingMap;
 <script src="assets/water-detail.js"></script>
 <script src="assets/breaking-foam.js"></script>
 <script src="assets/hull-water.js"></script>
+<script src="assets/spray-sheet.js"></script>
 <script src="assets/ultra.js"></script>
 <script>
 /* Procedural Laser scene. Coordinates: local X forward, Y up, Z starboard;
@@ -4455,7 +4456,7 @@ class SailingScene {
         const slide=point.bow?-Math.expm1(-age*Math.max(.5,speed)/point.run):0;
         const spread=point.bow?point.wakeSide*(point.width*1.25*slide+(point.throwOut||0)*-Math.expm1(-age*.45)):fromCorner?point.wakeSide*point.width*-.12*(-Math.expm1(-age/4))*clamp(speed*.25,0,1)
           :foil||point.segment!=null?0:sign*((point.beam||1.37)*.23+age*.12*Math.min(speed,6));
-        const width=point.bow?point.width*(.22+.82*slide)*(1+.22*Math.log1p(age*.5))*pulse:point.segment!=null?(foil?point.width*(.3+.7*(-Math.expm1(-age*1.3)))+age*.022:fromCorner?point.width*(1+.24*Math.log1p(age*.6)):point.width+age*.03)*pulse
+        const width=point.bow?point.width*(.30+.82*slide)*(1+.40*Math.log1p(age*.9))*pulse:point.segment!=null?(foil?point.width*(.3+.7*(-Math.expm1(-age*1.3)))+age*.022:fromCorner?point.width*(1+.42*Math.log1p(age*.9)):point.width+age*.03)*pulse
           :foil?point.width+age*.019:weight*(.10+Math.min(speed,8)*.028+age*.025)*pulse;
         // At speed even a narrow wet strip entrains air. Keep the two
         // ribbons visible as the stern lifts, but never span dry gaps.
@@ -4468,7 +4469,7 @@ class SailingScene {
         // Well below hull speed the stern leaves little more than smooth water.
         const way=clamp((speed/Math.sqrt(9.81*this.model.length)-.16)/.24,0,1),effort=fromCorner&&!point.bow?.28+.72*way*way*(3-2*way):1;
         const tail=effort*(1-ended*(1-clamp(fromEnd++/6,0,1)));
-        const strength=point.segment!=null?foam*(foil?.5:1)*Math.pow(Math.max(0,1-age/point.life),1.72):
+        const strength=point.segment!=null?foam*(foil?.62+.38*Math.exp(-age*.55):1)*Math.pow(Math.max(0,1-age/point.life),1.72):
           point.strength*(foil?.73:clamp(speed*.22,0,.81))*Math.pow(Math.max(0,1-age/life),1.9);
         // A track that starts in open water grows from nothing instead of a square end.
         const began=point.serial==null?1:clamp(point.serial/7,0,1);
@@ -4478,7 +4479,7 @@ class SailingScene {
         let clean=1;
         if(point.hollow>.2){
           const run=speed*age/point.hollow;
-          clean=.12+.88*clamp(run*1.25-.25,0,1);churn=Math.min(1,churn*clean+.55*Math.exp(-(((run-1.05)*2.6)**2)));
+          clean=.30+.70*clamp(run*1.6-.25,0,1);churn=Math.min(1,churn*clean+.55*Math.exp(-(((run-1.05)*2.6)**2)));
         }
         // Past the hump a sailing hull runs off a clean transom. The white
         // water lies in the two bands from the bow, with dark water between.
@@ -4502,7 +4503,7 @@ class SailingScene {
           const over=edge*2/(rails-1)-1;
           lane[j*2]=run;lane[j*2+1]=side*17+over*(point.width??width);
           // The two sides of a transom shed most of their air at the corners.
-          const lip=fromCorner&&!point.bow&&rails>3?.62+.38*Math.exp(-(((over*point.wakeSide-.33)/.42)**2)):1;
+          const lip=fromCorner&&!point.bow&&rails>3?.80+.20*Math.exp(-(((over*point.wakeSide-.33)/.42)**2)):1;
           pa[j*3]=x;pa[j*3+1]=point.segment==null?this.P.waveHeightAt(x,y,time,env)+.022:.033;pa[j*3+2]=-y;
           aa[j]=strength*clean*began*tail*last*lip*(i===0&&fromCorner?.85:1)*(detached||trailing?0:i+1===length?.45:1);
           fa[j]=churn;
@@ -4555,10 +4556,10 @@ class SailingScene {
           float torn=1.-smoothstep(0.,.46,min(edge,1.-edge)+.55*(patches-.5)+.30*(cells.r-.5));
           // The boat runs out from under the foam and draws it into long threads
           // with open water between, two or three hands apart.
-          vec2 drawn=laneAt+vec2(0.,.34*(patches-.5));
-          float threadsAlong=.62*cloud(drawn*vec2(.42,3.1))+.38*cloud(drawn*vec2(1.1,7.3)+3.);
+          vec2 drawn=laneAt+vec2(0.,1.5*(cloud(foamAt*.8+3.)-.5)+.34*(patches-.5));
+          float threadsAlong=.62*cloud(drawn*vec2(.62,2.4))+.38*cloud(drawn*vec2(1.7,6.1)+3.);
           float gaps=1.-smoothstep(.36,.60,threadsAlong);
-          float amount=clamp(min(.70,opacity*.95)+.22*core-.75*torn*(1.-.35*core)-gaps*(.46-.22*core*opacity),0.,.86);
+          float amount=clamp(min(.70,opacity*.95)+.22*core-.75*torn*(1.-.35*core)-gaps*(.34-.18*core*opacity),0.,.86);
           float coverage=smoothstep(.78-.56*amount,.98-.44*amount,grain)*smoothstep(.015,.14,amount);
           // Old foam hangs together in thin white threads with open water between.
           vec2 bent=foamAt+(cells.rg-.5)*.45;
@@ -4583,38 +4584,43 @@ class SailingScene {
     const sprayCapacity=2400,pg=new T.BufferGeometry();
     pg.setAttribute('position',new T.BufferAttribute(new Float32Array(sprayCapacity*3),3).setUsage(T.DynamicDrawUsage));
     pg.setAttribute('opacity',new T.BufferAttribute(new Float32Array(sprayCapacity),1).setUsage(T.DynamicDrawUsage));
+    pg.setAttribute('seed',new T.BufferAttribute(new Float32Array(sprayCapacity),1).setUsage(T.DynamicDrawUsage));
     pg.setAttribute('size',new T.BufferAttribute(new Float32Array(sprayCapacity),1).setUsage(T.DynamicDrawUsage));
     pg.setDrawRange(0,0);
     this.foamPoints=new T.Points(pg,new T.ShaderMaterial({transparent:true,depthWrite:false,
       uniforms:{...this.waterUniforms,pointScale:{value:800},foamPattern:{value:this.hullWater.texture}},
-      vertexShader:`uniform float time,sea,pointScale;attribute float opacity,size;varying float vA,vGrain;
+      vertexShader:`uniform float time,sea,pointScale;attribute float opacity,size,seed;varying float vA,vGrain,vSeed;
         ${global.SailingHullWater.waveShader}
         ${this.waveShader}
         void main(){
           vec3 p=position;float clearance=p.y-wave(p.xz).x-contactWave(p.xz).x;
           vA=opacity*smoothstep(-.06,.018,clearance);
           vec4 mv=modelViewMatrix*vec4(p,1.);
-          vGrain=clamp(size*5.,.42,2.2);
-          gl_PointSize=clamp(size*pointScale/max(.35,-mv.z),1.,110.);
+          vGrain=size;vSeed=seed;
+          gl_PointSize=clamp(size*pointScale/max(.35,-mv.z),1.,150.);
           gl_Position=projectionMatrix*mv;
         }`,
-      fragmentShader:`uniform float sunStrength;uniform sampler2D foamPattern;varying float vA,vGrain;
+      fragmentShader:`uniform float sunStrength;uniform sampler2D foamPattern;varying float vA,vGrain,vSeed;
         void main(){
           vec2 uv=gl_PointCoord-.5;
-          float radius=length(uv),edge=1.-smoothstep(.14,.49,radius);
-          float highlight=1.-smoothstep(0.,.50,length(uv+vec2(.09,.12)));
-          // Torn water, not beads: each drop cuts its own piece of the foam.
-          // A large one is a handful of fine drops, not a ball of wool.
-          vec3 torn=texture2D(foamPattern,gl_PointCoord*vGrain+vec2(vA*3.7,vA*1.3)).rgb;
-          float loose=smoothstep(.45,1.1,vGrain);
-          edge*=1.7*mix(smoothstep(.34,.62,torn.r),smoothstep(.47,.66,torn.g*.72+torn.r*.28),loose);
-          if(edge*vA<.004)discard;
-          gl_FragColor=vec4(mix(vec3(.56,.71,.77),vec3(1.,1.,.96),highlight)*clamp(.64+sunStrength*.24,.65,.94),edge*vA);
+          float radius=length(uv)*2.,puff=smoothstep(.05,.10,vGrain);
+          // Torn water, not beads and not balls of wool: every puff cuts its
+          // own piece of the foam, in the same grain whatever its size.
+          vec2 at=gl_PointCoord*vGrain*2.7+vec2(vSeed*.713,vSeed*.291);
+          vec3 broad=texture2D(foamPattern,at).rgb,fine=texture2D(foamPattern,at*2.7+.37).rgb;
+          float grain=broad.r*.42+broad.g*.22+fine.r*.16+fine.g*.20;
+          float drop=1.-smoothstep(.30,.98,radius);
+          float torn=smoothstep(.0,.30,1.-radius+(grain-.62)*2.1)*smoothstep(1.,.80,radius)*(.30+.80*smoothstep(.34,.62,grain));
+          float shape=mix(drop,torn,puff);
+          if(shape*vA<.006)discard;
+          float lit=mix(1.-smoothstep(0.,1.,length(uv+vec2(.09,.12))*1.6),clamp(.45-uv.y*.75+(grain-.5)*2.4,0.,1.),puff);
+          gl_FragColor=vec4(mix(vec3(.60,.73,.78),vec3(1.,1.,.985),lit)*clamp(.70+sunStrength*.27,.65,1.),min(1.,shape*vA));
           #include <tonemapping_fragment>
           #include <colorspace_fragment>
         }`
     }));
     this.foamPoints.frustumCulled=false;this.foamPoints.renderOrder=4;this.scene.add(this.foamPoints);
+    this.spraySheet=new global.SailingSpraySheet(this);
     const cg=new T.BufferGeometry(),capacity=2*2*30*12;
     cg.setAttribute('position',new T.BufferAttribute(new Float32Array(capacity*3),3).setUsage(T.DynamicDrawUsage));
     cg.setAttribute('alpha',new T.BufferAttribute(new Float32Array(capacity),1).setUsage(T.DynamicDrawUsage));
@@ -4689,23 +4695,49 @@ class SailingScene {
       this.spray.push(p);
     }
   }
+  // Repeatable noise. Numbers taken from one golden-ratio row fall in lines.
+  sprayRandom(){
+    let n=this.spraySeed=((this.spraySeed??1)+0x6D2B79F5)|0;
+    n=Math.imul(n^n>>>15,1|n);n^=n+Math.imul(n^n>>>7,61|n);
+    return ((n^n>>>14)>>>0)/4294967296;
+  }
   // White water. Fine mist carries the shape of the sheet, droplets its edge.
-  emitWhiteWater(s,edge,side,drive,scale,wanted,along=0,carried=.34,span=.043){
+  emitWhiteWater(s,edge,side,drive,scale,wanted,along=0,carried=.34,span=.043,cloud=1){
     const n=Math.floor(wanted+(this.sheetRemainder||0)),sin=Math.sin(s.theta),cos=Math.cos(s.theta),wind=s.wind||{vx:0,vy:0};
     this.sheetRemainder=wanted+(this.sheetRemainder||0)-n;
     for(let i=0;i<n;i++){
-      this.sprayTurn=((this.sprayTurn||0)+.61803399)%1;
-      const a=this.sprayTurn,b=(a*7.13)%1,c=(a*13.7+.3)%1,mist=b<.45;
+      const a=this.sprayRandom(),b=this.sprayRandom(),c=this.sprayRandom(),mist=b<.45;
       const out=side*(.5+2.1*drive*a)*Math.sqrt(scale),shift=(c-.5)*along;
       const p=this.sprayPool.pop()||{};
       // Spread one burst over the time since the last, or it lands in stripes.
-      const lag=((a*29.3+c)%1)*span;
+      const lag=this.sprayRandom()*span;
       p.x=edge.x+cos*shift-s.vx*lag;p.y=edge.y+sin*shift-s.vy*lag;p.h=edge.h+.03;
       p.vx=s.vx*(carried+.3*c)+sin*out;p.vy=s.vy*(carried+.3*c)-cos*out;
       p.vh=(.7+2.5*drive*c)*Math.sqrt(scale);
       p.ax=wind.vx*(mist?.34:.1);p.ay=wind.vy*(mist?.34:.1);p.t=s.time-lag;
-      p.size=mist?(.10+.20*a)*Math.sqrt(scale):.012+.030*a*a*scale;p.alpha=mist?.30+.34*drive:.60+.35*c;p.landing=null;
+      p.size=mist?(.10+.20*a)*Math.sqrt(scale)*cloud:.012+.030*a*a*scale;p.alpha=mist?.30+.34*drive:.60+.35*c;p.landing=null;
       this.spray.push(p);
+    }
+  }
+  // The cavity behind a strut that cuts the surface closes in white water. The
+  // strut runs on and the water stays, so the plume lies as a long low sheet
+  // behind it: a dozen metres at forty knots, a splash at eight.
+  updateStrutSheets(s,fx){
+    if(!this.isFoiler)return;
+    const time=s.time,sin=Math.sin(s.theta),cos=Math.cos(s.theta),low=this.quality==='low',wind=s.wind||{vx:0,vy:0};
+    for(const h of fx.contacts){
+      if(h.kind!=='appendage')continue;
+      const wet=h.piercing&&!s.recovering?1:0,speed=h.speed,power=wet*this.T.MathUtils.smoothstep(speed,4,17);
+      const lean=h.id.startsWith('rudder')?.86:1,rise=lean*(.8+2.5*power),out=lean*(.55+1.75*power);
+      const swell=.82+.18*Math.sin(time*23+h.x*.31)+.16*Math.sin(time*9.1+h.y);
+      for(const way of [-1,1]){
+        const fan=low?[[1,.12],[.55,.8],[.08,1]]:[[1.12,.06],[.95,.42],[.62,.80],[.30,.98],[.04,1]];
+        this.spraySheet.weave(h.id+way,time,fan.map(([aside,up],k)=>power<.03?null:{
+          x:h.x-cos*.12,y:h.y-sin*.12,h:h.height+.02,
+          vx:h.waterX+s.vx*(.10+.05*up)+sin*way*aside*out,vy:h.waterY+s.vy*(.10+.05*up)-cos*way*aside*out,
+          vh:rise*up*swell,ax:wind.vx*.12,ay:wind.vy*.12,u:h.x*cos+h.y*sin,v:way*k*.42+h.x*.013,
+          strength:power*(1.05-.12*k)}),{interval:low?.05:.034,life:.92});
+      }
     }
   }
   // A lee rail that digs in throws a sheet of water along its whole length,
@@ -4716,10 +4748,10 @@ class SailingScene {
     fx.lastWash=time;
     const speed=Math.hypot(s.vx,s.vy),rate=(low?160:560)*elapsed;
     if(this.isFoiler)for(const h of fx.contacts){
-      // A strut that cuts the surface at speed tears up a plume.
+      // A strut that cuts the surface at speed tears up a plume, which grows
+      // with the pressure on it, so with the speed squared.
       const drive=h.kind==='appendage'&&h.piercing?clamp((h.speed-5)/13,0,1):0;
-      // The plume grows with the pressure on the strut, so with the speed squared.
-      if(drive>.05)for(const way of [-1,1])this.emitWhiteWater(s,{x:h.x,y:h.y,h:h.height},way,.35+.65*drive,1.4+3.2*drive*drive,rate*(.8+4.6*drive*drive),2.2,.16);
+      if(drive>.05)for(const way of [-1,1])this.emitWhiteWater(s,{x:h.x,y:h.y,h:h.height},way,.3+.5*drive,1.1+1.7*drive*drive,rate*(.5+1.7*drive*drive),1.2,.16,.043,1.15);
     }
     const side=Math.sign(s.heel)||1,froude=speed/Math.sqrt(m.length*9.81),
       // Going over, the rail and the topside slap the water as fast as she rolls.
@@ -4794,6 +4826,9 @@ class SailingScene {
     this.updateSwimmerWater(s,fx,env);
     this.updateSailDrip(s,fx);
     this.updateRailWash(s,fx,env);
+    this.spraySheet.mesh.visible=this.foamPoints.visible;
+    if(old!==fx)this.spraySheet.clear();
+    if(this.foamPoints.visible)this.updateStrutSheets(s,fx);
     if(!s.recovering&&!s.capsized&&this.foamPoints.visible){
       fx.emitted??={};
       const dropletBudget=this.quality==='low'?.48:1;
@@ -4856,7 +4891,7 @@ class SailingScene {
   }
   updateSprayGeometry(s,env){
     const time=s.time,sea=this.hullWater;
-    const g=this.foamPoints.geometry,pp=g.attributes.position.array,op=g.attributes.opacity.array,ss=g.attributes.size.array;
+    const g=this.foamPoints.geometry,pp=g.attributes.position.array,op=g.attributes.opacity.array,ss=g.attributes.size.array,sd=g.attributes.seed.array;
     const lifetime=1.15,budget=this.quality==='low'?300:g.attributes.position.count;
     let visible=0;
     const first=Math.max(0,this.spray.length-budget);
@@ -4881,17 +4916,87 @@ class SailingScene {
       pp[visible*3]=x;pp[visible*3+1]=z;pp[visible*3+2]=-y;
       if(Math.abs(x-eye.x)<reach&&Math.abs(y+eye.z)<reach&&Math.abs(z-eye.y)<reach)near++;
       op[visible]=(p.alpha??.63)*Math.pow(Math.max(0,1-age/lifetime),1.45);
-      ss[visible]=p.size+age*.014;
+      ss[visible]=p.size+age*(p.grow??.014);sd[visible]=p.seed??p.size*97%7;
       this.spray[visible++]=p;
     }
     this.spray.length=visible;this.sprayNear=near;
     g.setDrawRange(0,visible);
-    for(const a of ['position','opacity','size'])g.attributes[a].needsUpdate=true;
+    for(const a of ['position','opacity','size','seed'])g.attributes[a].needsUpdate=true;
   }
   addImpactFoam(hit,time,energy){
     const foam=this.surfaceFoam;
     if(!foam||energy<.25)return;
     foam.impact(hit,time,energy);
+  }
+  // How hard the planking is driven into the water where the surface cuts it,
+  // and the water that is thrown off there. Speed, pitching, rolling, waves
+  // and the shape of the hull all come in through that one velocity.
+  weaveHullSpray(s,env,fx,spray,{hullIndex,offset,i,x,next,cut,wash,refresh}){
+    const w=this.halfBeamAt(x),step=Math.min(.12,this.model.length*.02);
+    for(let side=0;side<2;side++){
+      const data=spray[side],edge=next[side],at=cut[side];
+      if(!edge||!at||s.recovering){data.lanes[i]=null;data.launch[i]=null;continue;}
+      if(refresh||!data.launch[i]){
+        const outside=side*2-1,z=at.z-offset,reach=Math.max(.004,w*.06);
+        // Slopes of the shell, read towards the inside where there is a hull.
+        const inner=Math.sign(z||outside)*Math.max(0,Math.min(Math.abs(z),w*.985)-reach),here=this.bottomAt(x,inner);
+        const dx=(this.bottomAt(x,inner)-this.bottomAt(x-step,inner))/step;
+        const dz=(this.bottomAt(x,inner+Math.sign(z||outside)*reach)-here)/reach;
+        const normal=this.V(dx,-1,dz).normalize().transformDirection(this.hull.matrixWorld);
+        const hit=this.P.waterContact(s,{x:at.x,y:at.y,z:at.z},env);
+        // A planing bottom is carried by the water it presses aside, most of
+        // it right where the bottom first meets the sea.
+        const ahead=1-this.T.MathUtils.clamp(((fx.leadingEdge?.[side]??x)-x)/(this.model.length*.34),0,1);
+        const skim=(fx.planing||0)*Math.hypot(hit.relativeX,hit.relativeY)*.30*ahead;
+        const throwOff=global.SailingSpraySheet.launch(normal,{x:hit.relativeX,y:hit.relativeZ,z:-hit.relativeY},skim);
+        data.launch[i]={...(throwOff||{into:0,strength:0,vx:0,vz:0,vh:0}),waterX:hit.waterX,waterY:hit.waterY};
+      }
+      const l=data.launch[i],wind=s.wind||{vx:0,vy:0};
+      data.lanes[i]={x:edge.x,y:-edge.z,h:edge.y+.012,vx:l.waterX+l.vx+s.vx*.10,vy:l.waterY-l.vz+s.vy*.10,vh:l.vh,
+        ax:wind.vx*.10,ay:wind.vy*.10,u:edge.x*Math.cos(s.theta)-edge.z*Math.sin(s.theta),v:x*.8+side*5+hullIndex*9,strength:l.strength*wash[side]};
+    }
+  }
+  releaseHullSpray(s,fx,spray,hullIndex,refresh,way,spacing){
+    const low=this.quality==='low',elapsed=Math.min(.1,this.hullSprayElapsed??.043);
+    for(let side=0;side<2;side++){
+      const {lanes,collar}=spray[side];
+      if(refresh){
+        // White water shed further forward drifts aft along the planking while
+        // it dies, over about a second for a hard bow and at once for a soft.
+        let carried=0,most=0;
+        for(let i=lanes.length-1;i>=0;i--){
+          const own=lanes[i]?.strength??0;most=Math.max(most,own);
+          carried=Math.max(own,carried*Math.exp(-spacing/(.15+way*(.18+.55*carried))));
+          collar[i]+=(carried-collar[i])*.45;
+        }
+        const lead=lanes.findLastIndex(Boolean);
+        (fx.leadingEdge??=[])[side]=lead<0?null:this.model.hullSections[0][0]+lead*spacing;
+        fx.thrown??=[0,0];
+        fx.thrown[side]=hullIndex?Math.max(fx.thrown[side],most):most;
+        if(this.foamPoints.visible)for(let i=0;i<lanes.length;i++){
+          const p=lanes[i];
+          if(p?.strength>.08)this.shedDrops(s,p,(low?110:640)*Math.pow(clamp(this.model.beam/2.9,.55,1.25),-1.3)*p.strength*spacing*elapsed*Math.sqrt(lanes.length/12),spacing);
+        }
+      }
+    }
+  }
+  // Puffs of torn white water with loose drops round them. Near the hull the
+  // puffs lie so close that they close to one white wall; further out they
+  // spread, thin and fall.
+  shedDrops(s,p,wanted,along){
+    let n=Math.floor(wanted);if(this.sprayRandom()<wanted-n)n++;
+    const cos=Math.cos(s.theta),sin=Math.sin(s.theta),reach=Math.max(.3,Math.hypot(p.vx,p.vy,p.vh)),heft=clamp(this.model.beam/2.9,.55,1.25);
+    for(let i=0;i<n;i++){
+      const a=this.sprayRandom(),b=this.sprayRandom(),c=this.sprayRandom(),puff=this.sprayRandom()<.62,q=this.sprayPool.pop()||{};
+      const lag=this.sprayRandom()*.043,shift=(this.sprayRandom()-.5)*along,pace=puff?.30+.75*a:.6+.75*a;
+      q.x=p.x+cos*shift-s.vx*lag;q.y=p.y+sin*shift-s.vy*lag;q.h=p.h+.02;
+      // The faster a puff goes out, the lower it goes.
+      q.vx=p.vx*pace+s.vx*.10*b;q.vy=p.vy*pace+s.vy*.10*b;q.vh=p.vh*(.30+.95*c)*(1.12-.3*a);
+      q.ax=p.ax*(puff?1.6:1);q.ay=p.ay*(puff?1.6:1);q.t=s.time-lag;q.seed=a*9+c;
+      q.size=puff?(.05+.075*b)*(.5+reach*.55)*heft:.010+.022*b*b;q.grow=puff?(.12+.10*reach)*heft:.01;
+      q.alpha=puff?.16+.62*p.strength:.55+.35*b;q.landing=null;
+      this.spray.push(q);
+    }
   }
   updateContactFoam(s,env,fx){
     const m=this.model,geometry=this.contactFoam.geometry;
@@ -4908,7 +5013,7 @@ class SailingScene {
     const stations=fx.contacts.filter(h=>h.kind==='side');
     if(stations.length<2){geometry.setDrawRange(0,0);return;}
     const smoothstep=(low,high,x)=>this.T.MathUtils.smoothstep(x,low,high);
-    const shade=geometry.attributes.shade.array,froude=Math.hypot(s.vx-(s.waterX||0),s.vy-(s.waterY||0))/Math.sqrt(9.81*m.length);
+    const shade=geometry.attributes.shade.array,way=Math.hypot(s.vx-(s.waterX||0),s.vy-(s.waterY||0)),froude=way/Math.sqrt(9.81*m.length);
     let count=0;
     const fast=this.isMotor?0:smoothstep(.42,.72,froude),rise=fx.waveHeight||0;
     const lipAt=(along,at)=>{
@@ -4919,11 +5024,14 @@ class SailingScene {
     const pressure=h=>h.strength*(.18+.55*smoothstep(.22,.55,froude))+h.impact*.43;
     const sprayInterval=this.quality==='low'?.085:.043;
     const elapsed=s.time-(fx.lastRailSpray??-Infinity);
-    const railSpray=this.foamPoints.visible&&!s.recovering&&elapsed>=sprayInterval;
+    const railSpray=!s.recovering&&elapsed>=sprayInterval;
+    this.hullSprayElapsed=elapsed;
     if(railSpray)fx.lastRailSpray=s.time;
+    if(fx.sprayStations!==resolution){fx.sprayStations=resolution;fx.hullSpray=[];}
     for(const [hullIndex,offset] of offsets.entries()){
       let previous=[null,null],previousWash=[1,1];
       // Index of the last quad drawn on each side. Both ends of a strip fade out.
+      const spray=fx.hullSpray[hullIndex]??=[0,1].map(()=>({lanes:Array(resolution+1).fill(null),collar:new Float32Array(resolution+1),launch:[]}));
       const strip=[-1,-1],finish=side=>{
         if(strip[side]<0)return;
         for(const k of [2,4,5,8,10,11])opacity[strip[side]+k]=shade[strip[side]+k]=0;
@@ -4933,7 +5041,7 @@ class SailingScene {
       for(let i=0;i<=resolution;i++){
         const x=first+(last-first)*i/resolution,w=this.halfBeamAt(x),next=[null,null];
         let a=sample(this.V(x,this.bottomAt(x,-w),offset-w));
-        const portRail=a,wash=[1,1];
+        const portRail=a,wash=[1,1],cut=[null,null];
         for(let j=1;j<=sectionPoints;j++){
           const z=(-1+2*j/sectionPoints)*w;
           const b=sample(this.V(x,this.bottomAt(x,z),offset+z));
@@ -4944,16 +5052,17 @@ class SailingScene {
               if((left.d>0)!==(middle.d>0))right=middle;else left=middle;
             }
             const side=a.d>0?0:1;
-            if(!next[side]||side===1)next[side]=left.world.clone().lerp(right.world,.5);
+            if(!next[side]||side===1){next[side]=left.world.clone().lerp(right.world,.5);cut[side]=left.local.clone().lerp(right.local,.5);}
           }
           a=b;
         }
+        this.weaveHullSpray(s,env,fx,spray,{hullIndex,offset,i,x,next,cut,wash,refresh:railSpray,elapsed,resolution});
         for(let side=0;side<2;side++){
             // As the lower rail washes under, the intersection moves onto the
             // deck. Fade at the rail to keep white water outside the cockpit.
             const rail=side===0?portRail:a,band=Math.min(.15,m.beam*.065);
             if(!next[side]&&rail.d<=0&&rail.d>-band){
-              next[side]=rail.world;
+              next[side]=rail.world;cut[side]=rail.local;
               wash[side]=1+rail.d/band;
             }
             if(!previous[side]||!next[side]||sides[side].length<2){finish(side);continue;}
@@ -4961,26 +5070,10 @@ class SailingScene {
             // The stem parts the water and the quarters let it go: both break
             // more of it than the straight run between them.
             const along=(x-first)/(last-first),ends=smoothstep(.70,.97,along)*.55+(1-smoothstep(.02,.20,along))*.30;
-            const strength=clamp(pressure(aft)*(1-at)+pressure(fore)*at+(.10+ends*.9)*smoothstep(.12,.40,froude),0,.92);
+            const strength=clamp(pressure(aft)*(1-at)+pressure(fore)*at+(.10+ends*.9)*smoothstep(.12,.40,froude)+.95*spray[side].collar[i],0,.96);
             const impact=clamp(aft.impact*(1-at)+fore.impact*at,0,1);
             const width=Math.min(.42,m.beam*.13)+strength*(.30+Math.min(.62,w*.30))*(.76+.55*at*at)+.16*impact;
-            // Spray leaves the moving wet edge. An emerging shoulder
-            // breaks the sheet into separate bursts, even at constant speed.
-            if(railSpray&&x>0&&x<m.length*.35&&wash[side]>.4&&fore.speed>1.8){
-              const edge=next[side],speed=Math.min(9,fore.speed);
-              const drive=strength*clamp((speed-1.8)/2.6,0,1)*clamp(.65+.55*fore.closing,.12,1.4);
-              const rate=(this.quality==='low'?100:420)*drive;
-              const n=Math.round(rate*Math.min(elapsed,.10)*10/resolution);
-              if(n>0)this.emitBowSpray(s,{...fore,x:edge.x,y:-edge.z,height:edge.y,depth:0},
-                side*2-1,speed,.18+.63*drive,n,s.wind);
-            }
             const direction=side*2-1;
-            const plane=m.planing&&railSpray&&x>-m.length*.20&&x<m.length*.14?clamp((fore.speed-3.1)/3.2,0,1):0;
-            // A displacement bow rolls a white moustache from the stem back to a
-            // third of the length. It swells each time the bow meets a wave.
-            const roll=!m.planing&&!this.isFoiler&&railSpray&&x>m.length*.17&&x<m.length*.46?smoothstep(.20,.42,froude)*(.22+1.2*clamp(Math.max(fore.closing,0)/.8,0,1)):0;
-            if(roll>.06)this.emitWhiteWater(s,{x:next[side].x,y:-next[side].z,h:next[side].y},direction,Math.min(1,roll)*.55,clamp(m.beam/2.6,.8,1.5),(this.quality==='low'?300:1300)*roll*Math.min(elapsed,.1)*3/resolution,m.length/resolution);
-            if(plane>.05)this.emitWhiteWater(s,{x:next[side].x,y:-next[side].z,h:next[side].y},direction,plane*(.26+1.2*clamp(aft.closing/.7,0,1)),.55+.45*clamp(aft.closing/.7,0,1),(this.quality==='low'?260:1250)*plane*Math.min(elapsed,.1)*3/resolution,m.length/resolution);
             const outward=this.V(Math.sin(s.theta)*direction,0,Math.cos(s.theta)*direction);
             const inner=p=>p.clone().addScaledVector(outward,-Math.min(.06,m.beam*.03));
             const points=[inner(previous[side]),previous[side].clone().addScaledVector(outward,width),inner(next[side]),next[side].clone().addScaledVector(outward,width)];
@@ -5000,6 +5093,7 @@ class SailingScene {
         previous=next;previousWash=wash;
       }
       finish(0);finish(1);
+      this.releaseHullSpray(s,fx,spray,hullIndex,railSpray,way,(last-first)/resolution);
     }
     geometry.setDrawRange(0,count);
     for(const attr of Object.values(geometry.attributes))attr.needsUpdate=true;
@@ -5498,7 +5592,7 @@ class SailingScene {
     uniforms.windWaveScale.value=this.P.windWaveAt(s.time,wp,env).scale;
     const seaScale=env.waveCurrent??0,crests=this.P.crestScale(to,seaScale,uniforms.windWaveScale.value);
     uniforms.whitecap.value.set(1/Math.max(.02,crests.curvature),
-      to.managed?global.THREE.MathUtils.smoothstep(env.speed??5,5.5,15):0,1/Math.max(.05,crests.height));
+      to.managed?global.THREE.MathUtils.smoothstep(crests.curvature,.02,.09):0,1/Math.max(.05,crests.height));
     this.waterUniforms.time.value=s.time;this.waterUniforms.sea.value=env.waveCurrent??env.waves??.4;this.waterUniforms.windSpeed.value=env.speed??5;this.waterUniforms.windDirection.value=env.direction??0;this.waterUniforms.gustStrength.value=env.gusts??.2;
     this.updateAtmosphere(s,env);this.updateBoat(s,env,dt);
     const contact=this.updateEffects(s,env,dt,reset);
@@ -5510,7 +5604,7 @@ class SailingScene {
       if(this.camera.position.y<58)this.updateContactFoam(s,env,contact);
       else this.contactFoam.geometry.setDrawRange(0,0);
     }
-    if(this.foamPoints.visible)this.updateSprayGeometry(s,env);
+    if(this.foamPoints.visible){this.updateSprayGeometry(s,env);this.spraySheet.update(s.time);}
     else if(this.spray.length){this.sprayPool.push(...this.spray);this.spray.length=0;this.foamPoints.geometry.setDrawRange(0,0);}
     this.updateLensDrops(s,options);
     this.surfaceFoam.update(s,env,reset);
