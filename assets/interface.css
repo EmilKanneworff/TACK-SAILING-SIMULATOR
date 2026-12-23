@@ -483,13 +483,13 @@ body.clear-view #hud .course-card{display:none}
  display:grid;align-content:start;gap:4px;width:auto;min-width:0;max-width:none;
  padding:0;margin:0;background:none;text-align:center;
 }
-#sailingDock .pose-buttons{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;margin:0}
+#sailingDock .pose-buttons{display:grid;grid-template-columns:.9fr 1fr 1.24fr 1fr;gap:3px;margin:0}
 body.easy-crew #sailingDock .pose-buttons{display:none}
 #sailingDock .pose-buttons button,#reefSetting,#sailingDock .dock-detail-icon{
  height:var(--dock-control-height);border:1px solid var(--line);border-radius:var(--control-radius);
  background:var(--dock-control-bg);color:var(--cream);
 }
-#sailingDock .pose-buttons button{padding:0 3px;font-size:11px;white-space:nowrap}
+#sailingDock .pose-buttons button{min-width:0;padding:0 2px;font-size:11px;white-space:nowrap}
 #sailingDock .pose-buttons button[aria-pressed=true]{background:#7ae4cf24;color:#b8fff0;border-color:#7ae4cf70}
 #sailingDock .pose-buttons button:hover,#reefSetting:hover,#sailingDock .telemetry-toggle:hover .dock-detail-icon{border-color:#73a5a7}
 #reefSetting{
