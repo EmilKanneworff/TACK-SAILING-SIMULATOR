@@ -44,8 +44,10 @@ const BOTTOM={
  weed:{name:'ålegræs',hold:10,dig:.55},stone:{name:'sten',hold:14,dig:.5}
 };
 // Mooring lines: stiffness EA and the pull of the crew that takes them in.
-const LINE={laser:[1.5e4,120],dinghy:[6e4,450],yacht:[1.2e5,900],ac75:[1.6e5,900],ac72:[1.6e5,900],ferry:[2.4e5,1600]};
+const LINE={laser:[1.5e4,120],dinghy:[6e4,450],yacht:[1.2e5,900],ac75:[1.6e5,1800],ac72:[1.6e5,1800],ferry:[2.4e5,1600]};
 const FENDER={dinghy:.18,yacht:.25,ferry:.25};
+// How long the crew hauls before they say what is wrong.
+const BERTH_SECONDS=25;
 const LINE_ORDER=[[.42,.22],[-.42,-.22],[.20,-.32],[-.20,.32]];
 // Yacht: 37.5 kW saildrive diesel with a three-blade folding propeller.
 const ENGINE={revs:19.6,diameter:.46,kt0:.300,kt1:.360,wake:.08,astern:.45,idle:.28,spoolSeconds:2.2,reverseSeconds:1.3,clutchSeconds:.6,
@@ -177,10 +179,10 @@ function prepare(s,c,env,dt,ctrl,order,rescue){
  if(has(c,'board'))follow('board',down?1:clamp(finite(ask.board)?ask.board:1,0,1),1,down?1.1:.7);
  if(has(c,'rudder'))follow('rudderDown',ask.rudderUp&&!down?0:1,1,1);
  if(has(c,'vang'))follow('vang',clamp(finite(ask.vang)?ask.vang:VANG,0,1),VANG,.4);
- if(has(c,'traveller'))follow('traveller',clamp(ask.traveller||0,-1,1),0,.6);
- if(has(c,'furl'))follow('furl',clamp(ask.furl||0,0,1),0,.10);
  // An unstayed mast has no shrouds, so the boom can blow ahead of the beam.
  if(c.id==='laser')follow('loose',ask.release&&!down?1:0,0,.6);
+ if(has(c,'traveller'))follow('traveller',clamp(ask.traveller||0,-1,1),0,.6);
+ if(has(c,'furl'))follow('furl',clamp(ask.furl||0,0,1),0,.10);
  if(has(c,'fenders'))follow('fenders',ask.fenders?1:0,0,.28);
  if(has(c,'engine'))engineOrder(g,down?0:ask.engine,dt);
  if(c.kind!=='motor')sheets(s,c,g,ask,out,down,dt);
@@ -347,9 +349,9 @@ function leech(s,c,camber,twist){
 }
 // The traveller moves the sheeting point across the boat: 0.9 m each way on a
 // boom that is sheeted about 4.5 m aft of the mast.
+const boomStop=(s,c)=>c.boomMax+(s.gear?.loose??0)*50*DEG;
 function boomLimit(s,c,limit){
  const t=s.gear.traveller;limit+=(s.gear.loose??0)*50*DEG;
-const boomStop=(s,c)=>c.boomMax+(s.gear?.loose??0)*50*DEG;
  return t==null?limit:Math.max(.6*DEG,limit+(Math.sign(s.boom)||1)*t*Math.atan(.9/(c.boomLength*.85)));
 }
 function boomTorque(s,c){
@@ -547,11 +549,19 @@ function berthOrder(s,c,g,env,order,dt){
   if(target&&gapTo(s,point,target)<6+c.length*.7)b.lines.push({from:point,to:target,rest:gapTo(s,point,target),breast:next<2,tension:0});
  }
 }
+// Why the lines cannot bring her in.
+function hindrance(s,dock,touch){
+ const w=s.wind||{},dx=dock.x-s.x,dy=dock.y-s.y,d=Math.hypot(dx,dy)||1;
+ if(touch)return touch==='dock'?'Båden rører noget, før den når broen':'For lavt vand helt inde ved broen';
+ return (w.vx*dx+w.vy*dy)/d<-3?'Vinden holder båden fra broen':'Linerne kan ikke trække båden helt ind';
+}
 function berthLoad(s,c,g,frame,dt,pull){
  const b=g.berth;if(!b)return;
- const dock=b.phase==='taking'&&b.off==null?nearestDock(s,c):null;
+ const dock=b.off==null?nearestDock(s,c):null;
  if(b.lines.some(l=>gapTo(s,l.from,l.to)>l.rest+c.length+15)){delete g.berth;return;}
- const lying=dock&&dock.distance<.35+(g.fenders?FENDER[c.id]*.6:0);
+ // Alongside is against the fenders or the quay itself, or within a step of it
+ // where the hull is kept off by its own shape.
+ const lying=dock&&(dock.distance<.35+(g.fenders?FENDER[c.id]*.6:0)||s.ground?.dockId===dock.id&&dock.distance<.6);
  for(const l of b.lines){
   l.tension=tether(s,c,frame,l.from,l.to,l.rest,pull);
   if(b.phase!=='taking'||b.off!=null)continue;
@@ -560,9 +570,18 @@ function berthLoad(s,c,g,frame,dt,pull){
   if(l.breast&&!lying&&l.tension<LINE[c.id][1])l.rest=Math.max(.6,Math.min(l.rest,distance+.02)-.25*dt);
   else if(!l.breast)l.rest=Math.min(l.rest,distance+.08);
  }
- if(dock&&b.made===LINE_ORDER.length&&(lying&&speedOf(s)<.12||b.time>45)){
-  if(!b.lines.length){delete g.berth;return;}
-  b.phase='fast';for(const l of b.lines)l.rest=Math.max(.6,gapTo(s,l.from,l.to)+.05);
+ if(b.phase==='fast'){
+  // Blown or pushed off again, she is no longer made fast alongside.
+  if(dock&&dock.distance<1.2)return;
+  b.phase='taking';b.time=0;
+ }
+ // Keels and foil arms knock on a bank rather than rest on it.
+ if(s.ground?.contact)b.touch={on:s.ground.dockId?'dock':'bed',left:10};
+ else if(b.touch&&(b.touch.left-=dt)<=0)delete b.touch;
+ const late=b.time>BERTH_SECONDS;
+ b.reason=late&&dock&&!lying?hindrance(s,dock,b.touch?.on):null;
+ if(dock&&b.made===LINE_ORDER.length&&b.lines.length&&(lying||late&&dock.distance<.6)&&speedOf(s)<.12){
+  b.phase='fast';b.reason=null;for(const l of b.lines)l.rest=Math.max(.6,gapTo(s,l.from,l.to)+.05);
  }
 }
 
@@ -639,8 +658,8 @@ function read(s,env){
   mooring:{phase:m?'fast':'free',buoy:m?.buoy??near?.id??null,distance:near?.distance??Infinity,load:m?.tension??0},
   engine:{order:e?.order??0,rpm:e?.rpm??0,thrust:e?.thrust??0,wash:e?.wash??0,shaft:e?.shaft??0},
   furl:g.furl??0,
-  berth:b?{phase:b.phase,name:b.name,distance:0,lines:b.lines.map(l=>({from:{...l.from},to:{...l.to},tension:l.tension}))}
-   :{phase:moored?'fast':'free',name:moored?root.SailingFerry.nameOf(moored):dock?portName(dock.x,dock.y):'',distance:moored?0:dock?.distance??Infinity,lines:[]},
+  berth:b?{phase:b.phase,name:b.name,distance:b.phase==='fast'?0:nearestDock(s,c)?.distance??Infinity,reason:b.reason??'',lines:b.lines.map(l=>({from:{...l.from},to:{...l.to},tension:l.tension}))}
+   :{phase:moored?'fast':'free',name:moored?root.SailingFerry.nameOf(moored):dock?portName(dock.x,dock.y):'',distance:moored?0:dock?.distance??Infinity,reason:'',lines:[]},
   fenders:{out:g.fenders??0,load:s.ground?.fenders?.load??0,side:s.ground?.fenders?.side??0}
  };
 }
