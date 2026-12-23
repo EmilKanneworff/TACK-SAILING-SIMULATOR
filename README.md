@@ -257,9 +257,15 @@ Foilmonohullen kan stagvende på foils. Hold roret, til stævnen er gennem vinde
 
 På Racer 32 læner besætningen sig ud i trapez i position 3. Se [fysikgennemgangen](gennemgang/fysik/README.md) for fart, krængning og måleforhold.
 
+### Grafikkvalitet
+
+**Menu → Grafikkvalitet** har fem trin. **Auto** skifter selv mellem Lav, Mellem og Høj efter computerens fart. **Ultra** vælges kun af spilleren og kræver et godt grafikkort. Det giver himmel i 8192 pixels bredde, træer med blade, marker og levende hegn på bakkerne, skarpere spejlinger og skygger, finere bølger og op til dobbelt skærmopløsning. Den ekstra himmel på cirka 1 MB hentes først, når Ultra vælges.
+
 ### Vægt og kamera
 
 Alle tre besætningsvalg flytter faktisk masse og ændrer tyngdepunkt og rullemoment. Mindre bevægelser i hoved, arme og ben er visuelle og ændrer ikke den fysiske massefordeling. På turbåden bliver rorgængeren ved rattet, mens de tre andre flytter sig gradvist fra cockpit mod luv. På Laserjollen bremser det, hvis vægten er så langt fremme eller agterude, at båden trimmer skævt i forhold til vandet. På foilbådene flytter besætningen sig inden for arbejdspladserne, så hvert valg giver en særskilt modvægt. Størrelsen af virkningen afhænger af bådens og besætningens masse. Kamera skiftes trinvis med knappen i menuen til højre eller med C. Kortets størrelse gemmes lokalt og kan ændres med hjørnehåndtaget under multiplayer. Vejr og personlige indstillinger vises hver for sig.
+
+På **Svær** hænger sejleren som udgangspunkt selv ud, går ind og skifter side med samme fart og rækkevidde som ved tastetryk. Knappen **Auto** lyser, mens det sker. Tryk **1–3**, **Q/E** eller **Z/X** for at overtage vægten, og **4** eller **Auto** for at give den tilbage. Under **Menu → Sejlhjælp** kan refleksen slås helt fra.
 
 På **Svær** vælger du vægtpositionen med **1–3**. Trykket placerer besætningen mod den lokale vind i forhold til stævnen. Tryk **2** i vindøjet under en stagvending for at flytte besætningen til den nye side. Ved vind lige for eller agter samt vindstille kan du vælge side med **Q/E** eller de tilsvarende touchknapper. **Z** flytter vægten agterud og **X** fremad. Tryk for et trin, eller hold tasten nede for at flytte vægten længere. Besætningen beholder den valgte placering, når du slipper tasten. Samme indstilling findes som skyder under **Detaljer**. På foilbådene er bevægelsen begrænset til 15 cm frem eller tilbage inden for arbejdspladsen. **↓** slipper skødet hurtigt. Brug **1** til at få vægten ind, hvis jollen er på vej over mod den side, du hænger på. Roret bruger vandstrømmen langs den del af bladet, der er neddykket.
 

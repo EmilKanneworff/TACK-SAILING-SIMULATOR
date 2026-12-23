@@ -395,7 +395,10 @@
    out.face(q.map(v=>v.p),color,CELL.leaves,q.map(v=>v.d),.62+.13*k);
   }
  }
+ // Every tree of the model being built. Ultra dresses them with leaves.
+ let planted=[];
  function tree(out,extra,x,ground,z,size,tall,seed){
+  planted.push({x,y:ground+size*(tall?.68:.62),z,size,wide:tall?.42:.66,tall:tall?.56:.54,seed});
   const colour=pick(['#7f9a58','#879d5b','#6d8b4f','#93a563','#77924f'],seed),r=size*(tall?.24:.4);
   out.spar([x,ground-.3,z],[x,ground+size*.45,z],.32,'#594c3b',.7);
   crown(out,x,ground+size*.62,z,r,tall?1.5:.95,colour,seed);
@@ -404,7 +407,10 @@
    crown(extra,x+q*Math.cos(a),ground+size*(.5+.18*i),z+q*Math.sin(a),r*(.62+.12*hash(seed+i*3)),tall?1.3:.9,colour,seed+i*31+5);
   }
  }
- const bush=(out,x,ground,z,size,seed)=>crown(out,x,ground+size*.4,z,size*.6,.8,pick(['#7c9551','#6b8848','#8d9f5d'],seed),seed);
+ const bush=(out,x,ground,z,size,seed)=>{
+  planted.push({x,y:ground+size*.4,z,size,wide:.66,tall:.54,seed});
+  crown(out,x,ground+size*.4,z,size*.6,.8,pick(['#7c9551','#6b8848','#8d9f5d'],seed),seed);
+ };
 
  function inPolygon(points,x,y){
   let inside=false;
@@ -718,7 +724,8 @@
    return out.mesh(shared,'Pæle og fortøjede både');
   };
   const small=()=>{const out=writer(T);for(const make of fittings)make(out);furnish(out,port,quays,heightAt);fittings.length=0;return out.mesh(shared,'Udstyr, kviste og biler');};
-  return {parts,middle,small};
+  const trees=planted;planted=[];
+  return {parts,middle,small,trees};
  }
  g.TackHarbourModel={build};
 })(globalThis);

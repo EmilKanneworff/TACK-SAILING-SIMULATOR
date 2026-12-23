@@ -194,6 +194,8 @@ test('focus loss clears held controls and discards accumulated time',async({page
   await page.goto(pathToFileURL(path.resolve('index.html')).href);
   await page.click('#startButton');
   await page.clock.runFor(2500);
+  // The clock only moves when told to, also on a busy computer.
+  await page.clock.pauseAt(await page.evaluate(()=>Date.now()+200));
   await page.keyboard.down('ArrowRight');
   await page.clock.runFor(350);
   const read=()=>page.evaluate(()=>({pause:SAILING_GAME.paused,time:SAILING_GAME.state.time,input:SAILING_GAME.state.steerIntent}));

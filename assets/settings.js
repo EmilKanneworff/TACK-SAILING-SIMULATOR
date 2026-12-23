@@ -55,7 +55,7 @@ function personal(values={}){
   const startLocation=Number.isFinite(point?.x)&&Number.isFinite(point?.y)&&typeof point.mapVersion==='string'
     ?{x:point.x,y:point.y,mapVersion:point.mapVersion}:null;
   return {camera:integer(numeric(values.camera,0),0,FIRST_PERSON_CAMERA),mapDimensions,startLocation,
-    quality:['auto','low','balanced','high'].includes(values.quality)?values.quality:'auto',
+    quality:['auto','low','balanced','high','ultra'].includes(values.quality)?values.quality:'auto',
     volume:clamp(numeric(values.volume,values.soundEnabled===false?0:1),0,1),windArrows:values.windArrows!==false,
     difficulty:values.difficulty==='easy'?'easy':'hard',crewReflex:values.crewReflex!==false};
 }

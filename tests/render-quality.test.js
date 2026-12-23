@@ -353,3 +353,38 @@ test('slow frames retain the fixed-step time and give the same physical result a
   expect(Math.abs(slow.rudder)).toBeGreaterThan(.05);
   for (const key of ['time','x','y','theta','heel','rudder']) expect(slow[key],key).toBeCloseTo(fast[key],7);
 });
+
+test('Ultra adds a sharp sky and leafy trees, and High puts the plain scene back', async ({ page }) => {
+  const errors = [];
+  page.on('pageerror', error => errors.push(error.message));
+  await page.goto(game);
+  await page.waitForFunction(() => window.SAILING_GAME?.scene.skyPhotoLoaded);
+  expect(await page.evaluate(() => typeof TACK_ULTRA_SKY)).toBe('undefined');
+  const choose = value => page.locator('#quality').evaluate((slider, value) => {
+    slider.value = value;
+    slider.dispatchEvent(new Event('change', { bubbles: true }));
+  }, value);
+  await choose('4');
+  await expect(page.locator('#qualityValue')).toHaveText('Ultra');
+  await page.click('#startButton');
+  await page.evaluate(() => {
+    const { state, scene } = SAILING_GAME, port = ArchipelagoData.harbours.find(p => p.id === 'faaborg-havn');
+    Object.assign(state, { x: port.x + 330, y: port.y - 190, vx: 0, vy: 0 });
+    scene.cameraReady = false;
+  });
+  await page.waitForFunction(() => {
+    const { ultra } = SAILING_GAME.scene;
+    return ultra.skyMaps && ultra.near.count > 5 && ultra.far.count > 50;
+  }, null, { timeout: 45000 });
+  const look = () => page.evaluate(() => {
+    const { ultra, sky, waterUniforms, surfaceAssets, graphicsProfile } = SAILING_GAME.scene;
+    return { id: graphicsProfile.id, leafy: ultra.near.visible, plain: ultra.plain.some(crowns => crowns.count > 0),
+      width: sky.material.uniforms.skyPhoto.value.image.width, floor: sky.material.uniforms.skyFloor.value,
+      water: waterUniforms.skyPhoto.value === surfaceAssets.maps.daylight };
+  });
+  expect(await look()).toMatchObject({ id: 'ultra', leafy: true, plain: false, width: 8192, water: true });
+  await choose('3');
+  await page.waitForFunction(() => SAILING_GAME.scene.graphicsProfile.id === 'high');
+  expect(await look()).toMatchObject({ id: 'high', leafy: false, plain: true, width: 2048, floor: 0, water: true });
+  expect(errors).toEqual([]);
+});
