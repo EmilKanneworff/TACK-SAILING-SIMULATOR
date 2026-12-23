@@ -108,7 +108,7 @@ const speedOf=s=>Math.hypot(s.vx-(s.waterX||0),s.vy-(s.waterY||0));
 const bowPoint=c=>({x:c.hullSections.at(-1)[0],y:c.deckY+.05,z:0});
 const depthAt=(s,c)=>{const p=root.SailPhysics.bodyPoint(s,bowPoint(c));return -bedAt(p.x,p.y);};
 // Main sheet and how far the jib is hauled to windward, in degrees.
-const HOVE={dinghy:{sheet:.65,jib:50},yacht:{sheet:.65,jib:50}};
+const HOVE={dinghy:{sheet:.5,jib:50},yacht:{sheet:.6,jib:50}};
 const no=reason=>({ok:false,reason}),yes=()=>({ok:true,reason:''});
 const deadWind=s=>!((s.wind?.tws??0)>1.5);
 function available(s,env,name){
