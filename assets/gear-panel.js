@@ -79,8 +79,8 @@
         value:on&&p.mode==='course'?90-p.value/DEG:0,pressed:!!c.command.pilot,off:c.reason('pilot')};},
       press:(c,p)=>{if(c.command.pilot)p.order('pilot',null);else{p.order('heaveTo',null);p.order('pilot',{mode:'course',value:c.s.theta});}}},
     {id:'anchor',name:'Anker',group:'harbour',key:'KeyY',hint:'Y',part:'anchor',on:has('anchor'),detail:'anchor',
-      view:c=>{const a=c.g.anchor;return {state:{stowed:'Oppe',dropping:'Falder',weighing:'Hives'}[a.phase]||(a.dragging?'Drager':a.holding?'Holder':'Ude'),
-        full:a.phase==='down'?a.dragging?'Ankeret drager':a.holding?'Ankeret holder':'Ankeret har ikke gravet sig fast endnu':undefined,
+      view:c=>{const a=c.g.anchor;return {state:{stowed:'Oppe',dropping:'Falder',weighing:'Hives'}[a.phase]||(a.dragging?'Drager':paying(a)?'Line ud':a.holding?'Holder':'Ude'),
+        full:a.phase==='down'?a.dragging?'Ankeret drager':paying(a)?'Ankerlinen løber ud':a.holding?'Ankeret holder':'Ankeret har ikke gravet sig fast endnu':undefined,
         lit:a.phase!=='stowed',busy:a.dragging||a.phase==='dropping'||a.phase==='weighing',pressed:!!c.command.anchor,off:c.reason('anchor')};},
       press:(c,p)=>{const out=!p.ordered('anchor');p.order('rode',null);p.order('anchor',out||null);if(out)p.order('pilot',null);}},
     {id:'berth',name:'Fortøj',group:'harbour',key:'KeyM',hint:'M',on:c=>c.gear.has('berth')&&c.model.kind!=='motor',
@@ -97,6 +97,8 @@
   ];
   // Orders the crew may refuse or give up. They are taken back, so that a
   // control never claims something the boat is not doing.
+  // Until the ordered line is out, nothing hangs on the anchor yet.
+  const paying=a=>a.wanted-a.rode>1;
   const HELD={anchor:g=>g.anchor.phase!=='stowed',heaveTo:g=>g.heaveTo.on,preventer:g=>g.preventer.on,mooring:g=>g.mooring.phase==='fast',berth:g=>g.berth.phase!=='free',pilot:g=>g.pilot.mode!=='off'};
   const LOST={anchor:'Ankeret er oppe.',heaveTo:'Båden ligger ikke længere bi.',preventer:'Bomsikringen er sluppet.',mooring:'Båden er fri af bøjen.',berth:'Linerne er inde.'};
   const DROPPED={hand:'Autopiloten er slået fra. Du styrer selv.',slow:'Autopiloten slog fra. Båden har for lidt fart.',capsize:'Autopiloten slog fra.'};
@@ -246,7 +248,7 @@
     // What is in use, in one line.
     inUse(c=this.context()){
       const list=[],g=c.g,a=g.anchor;
-      if(a.phase!=='stowed')list.push(a.phase==='down'?(a.dragging?'Ankeret drager':a.holding?'Ankeret holder':'Ankeret graver sig ned')+' · dybde '+metres(a.depth)+' · line '+whole(a.rode)+' m':a.phase==='dropping'?'Ankeret falder':'Ankeret hives');
+      if(a.phase!=='stowed')list.push(a.phase==='down'?(a.dragging?'Ankeret drager':paying(a)?'Ankerlinen løber ud':a.holding?'Ankeret holder':'Ankeret graver sig ned')+' · dybde '+metres(a.depth)+' · line '+whole(a.rode)+' m':a.phase==='dropping'?'Ankeret falder':'Ankeret hives');
       if(g.pilot.mode!=='off')list.push('Autopilot '+(g.pilot.mode==='wind'?windAngle(g.pilot.value):heading(g.pilot.value)));
       if(g.heaveTo.on)list.push(g.heaveTo.settled?'Ligger bi':'Lægger bi');
       if(g.release)list.push('Skøderne er sluppet');
@@ -306,7 +308,7 @@
           setText(hold,out?tool.view(c).state:'Oppe');hold.toggleAttribute('data-warn',!!a.dragging);
           less.disabled=more.disabled=!down;stop.disabled=!c.command.anchor;
           const used=down&&a.capacity>0?Math.min(999,Math.round(100*a.load/a.capacity)):null;
-          setText(note,!out?'Ankeret er oppe.':a.dragging?'Ankeret drager. Giv mere line.':used==null?'':'Bruger '+used+' % af holdekraften i '+(a.bottomName||'bunden')+'.');
+          setText(note,!out?'Ankeret er oppe.':a.dragging?'Ankeret drager. Giv mere line.':paying(a)?'Linen løber ud. Ankeret bider, når den strammer.':used==null?'':'Bruger '+used+' % af holdekraften i '+(a.bottomName||'bunden')+'.');
         };
       }
       root.addEventListener('pointerup',event=>{if(event.target.closest('button'))this.api.focusSea();});

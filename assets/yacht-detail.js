@@ -336,7 +336,7 @@
     const y=roof(SHEET_X,0)+.105;
     metal.tube([[SHEET_X,y,-.80],[SHEET_X,y,.80]],.018,BLACK,7);both(s=>kit.box(SHEET_X,y-.075,s*.76,.07,.14,.05,WHITE));
     // The car with its two sheaves is a part of its own, so it can be hauled along the track.
-    scene.travellerAt={x:SHEET_X,y:y+.03,span:.64,car:own=>{own.box(0,0,0,.12,.05,.15,BLACK);both(s=>block(own,0,.055,s*.05));}};
+    scene.travellerAt={x:SHEET_X,y:y+.03,span:.42,car:own=>{own.box(0,0,0,.12,.05,.15,BLACK);both(s=>block(own,0,.055,s*.05));}};
     // Boarding ladder folded on the step; furling drum, bow roller and mast gear.
     both(s=>tube(metal,[[-6.22,STEP+.035,s*.17],[-5.62,STEP+.050,s*.17]],.014,STEEL,0,7));for(const x of [-6.14,-5.98,-5.82,-5.66])kit.box(x,STEP+.052,0,.055,.022,.36,'#30363a');
     const tack=m.jibTackX,ty=deck(tack);kit.drum(tack,ty+.09,0,.085,.022,BLACK);kit.drum(tack,ty+.14,0,.052,.08,ROPE.pale);kit.drum(tack,ty+.19,0,.085,.022,BLACK);metal.rod([tack,ty,0],[tack-.03,ty+.34,0],.014,BLACK,7);
