@@ -157,6 +157,8 @@
 @media(min-width:1241px){
  [data-menu=burger] #sailingDock{--menu:62px}
  [data-gear] #sailingDock .wind-compass{width:56px}
+ :is([data-gear="1"],[data-gear="2"],[data-gear="3"]) #sailingDock .wind-compass{width:48px}
+ :is([data-gear="1"],[data-gear="2"],[data-gear="3"]) #sailingDock :is(.speed-readout,.compact-wind) strong{font-size:clamp(19px,1.5vw,26px)}
  :is([data-gear="1"],[data-gear="2"]) #sailingDock{grid-template-columns:minmax(0,.93fr) minmax(0,.76fr) minmax(364px,1fr) minmax(0,1.5fr) var(--menu,)}
  [data-gear="3"] #sailingDock{grid-template-columns:minmax(0,.95fr) minmax(0,1.6fr) minmax(364px,1fr) minmax(0,.82fr) var(--menu)}
  :is([data-gear="8"],[data-gear="9"]) #sailingDock{grid-template-columns:minmax(0,1fr) minmax(0,.82fr) minmax(364px,1fr) minmax(0,1.1fr) var(--menu,)}
@@ -186,6 +188,18 @@
  [data-gear] #sailingDock > .gear-row-up{grid-area:1/1/2/-1}
 }
 
+/* Laptops just above the two-row width: names in full, a size smaller. */
+@media(min-width:1241px) and (max-width:1420px){
+ :is([data-gear="1"],[data-gear="3"]) #sailingDock .gear-text{font-size:11px;padding-inline:0;letter-spacing:-.015em}
+ :is([data-gear="1"],[data-gear="3"]) #sailingDock .gear-buttons{gap:3px}
+ [data-gear="1"] #sailingDock{grid-template-columns:minmax(236px,.6fr) minmax(206px,.5fr) minmax(var(--crew,316px),.7fr) minmax(0,1fr) var(--menu)}
+ [data-gear="3"] #sailingDock{grid-template-columns:minmax(238px,.58fr) minmax(0,1fr) minmax(var(--crew,312px),.7fr) minmax(0,.52fr) var(--menu)}
+ :is([data-gear="1"],[data-gear="3"]) #sailingDock .wind-compass{width:42px}
+ :is([data-gear="1"],[data-gear="3"]) #sailingDock :is(.speed-readout,.compact-wind) strong{font-size:18px}
+ :is([data-gear="1"],[data-gear="3"]) #sailingDock .sailing-readings{font-size:10px;gap:10px}
+}
+
+@media(min-width:1301px){[data-gear] #sailingDock{--crew:364px}}
 /* 4: the readings on one thin line, everything else on the next. */
 @media(min-width:1001px),(pointer:fine) and (min-width:851px){
  [data-gear="4"] #sailingDock{display:flex;flex-wrap:wrap;align-items:center;gap:5px 0;padding:6px 6px}
