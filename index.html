@@ -5635,7 +5635,7 @@ function applyLaterOrders(){
   const later=gearLater;gearLater=null;
   if(later&&performance.now()<later.until)for(const [name,value] of Object.entries(later.orders))globalThis.TackGear.order(name,value);
 }
-function resetGearControls(order={}){for(const key of Object.keys(gearCommand))delete gearCommand[key];Object.assign(gearCommand,order);}
+function resetGearControls(order={}){for(const key of Object.keys(gearCommand))delete gearCommand[key];Object.assign(gearCommand,order);gear?.layout?.close();}
 const emptyRigCommand=()=>({reef:0,headsail:0,mainDown:false,jibDown:false});
 let trimSail='main',nextTrimSail=null,sailNotice=null,rigCommand=emptyRigCommand(),lastNetworkCorrection=null;
 const keys=new Set(),pendingTaps=new Set();
