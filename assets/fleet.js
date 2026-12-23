@@ -19,6 +19,10 @@ function visualPose(view,now){
  if(Number.isFinite(from.theta)&&Number.isFinite(to.theta))draw.theta=from.theta+P.wrap(to.theta-from.theta)*t;
  draw.rig=blendFields(from.rig,to.rig,t,['sideBlend','camber','mainDraft','headDraft','jibDraft','twist','headEase','fill','reef','flutter','jibFlutter','jibFill','flutterPhase','gybeImpact']);
  draw.cruiserRig=blendFields(from.cruiserRig,to.cruiserRig,t,['reef','headsail','jibSheet','extraSheet']);
+ if(to.gear){
+  draw.gear=blendFields(from.gear,to.gear,t,['board','rudderDown','vang','traveller','furl','fenders']);
+  draw.gear.anchor=blendFields(from.gear?.anchor,to.gear.anchor,t,['x','y','bed','fall','rode']);
+ }
  draw.wing=blendFields(from.wing,to.wing,t,['angle','flap','twist','jibAngle','load']);
  draw.spinnaker=from.spinnaker?.type===to.spinnaker?.type
   ?blendFields(from.spinnaker,to.spinnaker,t,['hoist','fill','luff','sideBlend','flutter','swing','sheet','curl','snatch']):to.spinnaker;

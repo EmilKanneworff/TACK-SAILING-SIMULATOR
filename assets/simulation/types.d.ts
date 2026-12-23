@@ -28,6 +28,12 @@ export interface ControlInput {
   spinnaker?: boolean;
   downwindType?: 'spinnaker' | 'gennaker' | 'code0';
   rig?: { reef?: number; headsail?: number; jibSheet?: number; extraSheet?: number };
+  /** The rest of the boat's gear; see docs/udstyr-aftale.md. Null and undefined both mean the usual setting. */
+  gear?: {
+    board?: number | null; rudderUp?: boolean | null; anchor?: boolean | null; rode?: number | null; release?: boolean | null; heaveTo?: boolean | null;
+    vang?: number | null; traveller?: number | null; preventer?: boolean | null; mooring?: boolean | null; engine?: number | null; furl?: number | null;
+    berth?: boolean | null; fenders?: boolean | null; pilot?: { mode: 'off' | 'course' | 'wind'; value?: number } | null;
+  };
   /** Ferry only: engine order and bow thruster on [-1, 1], and the switches on the bridge. */
   motor?: { throttle?: number; bow?: number; ramp?: boolean; moor?: boolean; lights?: boolean; searchlight?: boolean; horn?: boolean };
 }
@@ -114,6 +120,8 @@ export interface BoatState extends BoatPose {
   recovering: boolean;
   capsized: boolean;
   forces: Diagnostics;
+  /** What the gear is doing. Exists only once gear has been used; read it with SailingGear.read. */
+  gear?: object;
 }
 
 export type StartState = Partial<BoatPose & Pick<BoatState,

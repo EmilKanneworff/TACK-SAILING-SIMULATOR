@@ -123,7 +123,7 @@ function forces(s,env,properties={}){
  if(!active(s))return{roll:0,pitch:0,yaw:0,fx:0,fy:0,fz:0,boomTorque:0};
  const c=boats().get(s),r=s.recoveryState,t=target(s),mass=properties.mass||c.mass*(s.massScale||1),Iroll=properties.roll||c.rollInertia,Ipitch=properties.pitch||c.pitchInertia,Iyaw=properties.yaw||c.yawInertia;
  const physicalRoll=finite(properties.physicalRoll),physicalPitch=finite(properties.physicalPitch),physicalYaw=finite(properties.physicalYaw),unloading=r.elapsed<CONFIG.unloadSeconds;
- const ar=clamp(unloading?-10*s.heelRate:CONFIG.rollKp*(t.heel-s.heel)+CONFIG.rollKd*(t.heelRate-s.heelRate),-timing(s).maxRollAcceleration,timing(s).maxRollAcceleration);
+ const ar=clamp(unloading?-10*s.heelRate:CONFIG.rollKp*(t.heel-s.heel)+CONFIG.rollKd*(t.heelRate-s.heelRate),-timing(s).maxRollAcceleration,timing(s).maxRollAcceleration)*(s.gear?root.SailingGear.rightingGrip(s):1);
  const ap=clamp(unloading?-10*s.pitchRate:CONFIG.pitchKp*(t.pitch-s.pitch)+CONFIG.pitchKd*(t.pitchRate-s.pitchRate),-timing(s).maxPitchAcceleration,timing(s).maxPitchAcceleration);
  const ay=clamp(unloading?-8*s.omega:CONFIG.yawKp*wrap(t.theta-s.theta)+CONFIG.yawKd*(t.yawRate-s.omega),-CONFIG.maxYawAcceleration,CONFIG.maxYawAcceleration);
  const rollCap=Iroll*8+mass*c.gravity*(c.beam*.65+c.mastTop*.12),pitchCap=Ipitch*7+mass*c.gravity*c.length*.60,yawCap=Iyaw*5+mass*c.gravity*c.length*.20;
