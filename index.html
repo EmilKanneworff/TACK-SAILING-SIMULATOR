@@ -2033,7 +2033,8 @@ class SailingScene {
         // Whitecaps: only the sharpest crests of the present sea break, and
         // the folded wavelets on top of them decide where the foam tears.
         if(whitecap.y>.001){
-          float breaking=.55*vCurvature*whitecap.x+.75*vWorld.y*whitecap.z-mix(2.7,1.05,whitecap.y);
+          // The boat's own waves break by their own rule below.
+          float breaking=.55*vCurvature*whitecap.x+.75*(vWorld.y-vWake)*whitecap.z-mix(2.7,1.05,whitecap.y);
           if(breaking>-.7&&vCurvature>.03){
             // A finer, stretched copy of the folding field gives the lace of
             // bubbles left behind a crest. Fetched only where foam can exist.
@@ -2049,8 +2050,13 @@ class SailingScene {
         if(vWake>wakeBreak*.55&&distanceToEye<140.){
           float curl=smoothstep(wakeBreak,wakeBreak*2.3,vWake*(1.+.75*folding))*smoothstep(-.35,.30,folding+.5*vCurvature);
           vec4 froth=texture2D(rippleNormals,vWorld.xz*.41+.3*vSlope)*2.-1.,fine=texture2D(rippleNormals,vWorld.zx*1.13)*2.-1.;
-          curl*=smoothstep(.02,.60,froth.w+.9*fine.w+.55*(curl-.6));
-          color=mix(color,vec3(.80,.86,.85)*(.34+.48*sunStrength)*light,curl*(.62+.3*fine.z));
+          vec4 lace=texture2D(rippleNormals,vWorld.xz*2.3+.12*froth.xy)*2.-1.;
+          vec4 bubbles=texture2D(rippleNormals,vWorld.zx*vec2(4.7,5.3)+.2*fine.xy)*2.-1.;
+          float torn=.24*froth.w+.55*fine.w+.80*lace.w+.75*bubbles.w;
+          curl*=smoothstep(-.05,1.35,torn+.75*(curl-.62));
+          // Far off the bubbles are too fine to draw. The crest is then only paler.
+          curl*=.30+.70*smoothstep(-.05,.85,lace.w+bubbles.w+.3*fine.w);
+          color=mix(color,vec3(.80,.86,.85)*(.34+.48*sunStrength)*light,curl*(.80+.2*lace.z));
         }
         // From a fresh breeze the foam gathers in thin lines along the wind.
         if(air.z>7.5&&distanceToEye<240.){
@@ -4366,12 +4372,13 @@ class SailingScene {
     for(let i=0;i<total;i++)across[i]=(i%rails)/(rails-1);
     g.setAttribute('across',new T.BufferAttribute(across,1));
     g.setAttribute('pattern',new T.BufferAttribute(new Float32Array(total*2),2).setUsage(T.DynamicDrawUsage));
+    g.setAttribute('lane',new T.BufferAttribute(new Float32Array(total*2),2).setUsage(T.DynamicDrawUsage));
     g.setIndex(new T.BufferAttribute(new Uint16Array((capacity-1)*paths*(rails-1)*6),1).setUsage(T.DynamicDrawUsage));
     Object.assign(g.userData,{capacity,rails});g.setDrawRange(0,0);
     return g;
   }
   writeFoamRibbon(geometry,paths,s,env,foil=false,heads=[]){
-    const {position,alpha,fresh,pattern}=geometry.attributes,pa=position.array,aa=alpha.array,fa=fresh.array,uv=pattern.array,indices=geometry.index.array;
+    const {position,alpha,fresh,pattern}=geometry.attributes,pa=position.array,aa=alpha.array,fa=fresh.array,uv=pattern.array,lane=geometry.attributes.lane.array,indices=geometry.index.array;
     const {capacity:n,rails}=geometry.userData,time=s.time;
     const life=foil?11:19,weight=this.isYacht&&!this.model.racingYacht?1.28:this.isCat?1.13:1;
     aa.fill(0);
@@ -4430,13 +4437,22 @@ class SailingScene {
         const driftX=(point.driftX||0)*age+(point.orbitalX||0)*orbitalTime;
         const driftY=(point.driftY||0)*age+(point.orbitalY||0)*orbitalTime;
         const start=(side*n+i)*rails;
+        // Foam is drawn out along the track. These coordinates belong to the
+        // water that was passed, so the threads lie still as the boat runs on.
+        const run=(point.serial??0)*(point.spacing??1)+(i<prepend?Math.hypot(head.x-track[0].x,head.y-track[0].y):0);
+        // A long track runs out of samples before it runs out of life.
+        const last=samples.length>=216?clamp((length-1-i)/36,0,1):1;
         for(let edge=0;edge<rails;edge++){
           const j=start+edge,offset=spread+(edge*2/(rails-1)-1)*width;
           const baseX=point.x+sin*offset,baseY=point.y-cos*offset;
           const x=baseX+driftX,y=baseY+driftY;
           uv[j*2]=baseX;uv[j*2+1]=-baseY;
+          const over=edge*2/(rails-1)-1;
+          lane[j*2]=run;lane[j*2+1]=side*17+over*(point.width??width);
+          // The two sides of a transom shed most of their air at the corners.
+          const lip=fromCorner&&!point.bow&&rails>3?.62+.38*Math.exp(-(((over*point.wakeSide-.33)/.42)**2)):1;
           pa[j*3]=x;pa[j*3+1]=point.segment==null?this.P.waveHeightAt(x,y,time,env)+.022:.033;pa[j*3+2]=-y;
-          aa[j]=strength*clean*began*tail*(i===0&&fromCorner?.85:1)*(detached||trailing?0:i+1===length?.45:1);
+          aa[j]=strength*clean*began*tail*last*lip*(i===0&&fromCorner?.85:1)*(detached||trailing?0:i+1===length?.45:1);
           fa[j]=churn;
         }
         if(i===0||prior?.segment!==point.segment)continue;
@@ -4449,23 +4465,23 @@ class SailingScene {
     }
     geometry.setDrawRange(0,indexCount);
     geometry.index.needsUpdate=true;
-    position.needsUpdate=alpha.needsUpdate=fresh.needsUpdate=pattern.needsUpdate=true;
+    position.needsUpdate=alpha.needsUpdate=fresh.needsUpdate=pattern.needsUpdate=geometry.attributes.lane.needsUpdate=true;
   }
   buildEffects(){
     const T=this.T;
     this.wakeGeometry=this.foamRibbonGeometry(220,5,7);
     const material=new T.ShaderMaterial({transparent:true,depthWrite:false,side:T.DoubleSide,forceSinglePass:true,
       uniforms:{...this.waterUniforms,color:{value:new T.Color('#dcefe9')},density:{value:.00013},light:{value:1},foamPattern:{value:this.hullWater.texture}},
-      vertexShader:`uniform float time,sea;attribute float alpha,across,fresh;attribute vec2 pattern;varying vec2 foamAt;varying float edge,opacity,airBubbles,distanceToEye;
+      vertexShader:`uniform float time,sea;attribute float alpha,across,fresh;attribute vec2 pattern,lane;varying vec2 foamAt,laneAt;varying float edge,opacity,airBubbles,distanceToEye;
         ${this.waveShader}
         ${global.SailingHullWater.waveShader}
-        void main(){vec4 world=modelMatrix*vec4(position,1.);world.y+=wave(world.xz).x+contactWave(world.xz).x;foamAt=pattern;edge=across;opacity=alpha;
+        void main(){vec4 world=modelMatrix*vec4(position,1.);world.y+=wave(world.xz).x+contactWave(world.xz).x;foamAt=pattern;laneAt=lane;edge=across;opacity=alpha;
         airBubbles=fresh;distanceToEye=length(cameraPosition-world.xyz);vec4 seen=viewMatrix*world;
         // The ribbon and the sea are cut into different triangles. Draw the foam
         // a hair nearer to the eye, or dark splinters of water stab through it.
         seen.xyz*=1.-min(.012,.45/max(1.,distanceToEye));gl_Position=projectionMatrix*seen;}`,
       fragmentShader:`uniform vec3 color;uniform float time,density,light;uniform sampler2D foamPattern;
-        varying vec2 foamAt;varying float edge,opacity,airBubbles,distanceToEye;
+        varying vec2 foamAt,laneAt;varying float edge,opacity,airBubbles,distanceToEye;
         float cell(vec2 p){return fract(sin(dot(p,vec2(41.3,289.1)))*4758.5453);}
         float cloud(vec2 p){vec2 i=floor(p),f=fract(p);f*=f*(3.-2.*f);
           return mix(mix(cell(i),cell(i+vec2(1,0)),f.x),mix(cell(i+vec2(0,1)),cell(i+1.),f.x),f.y);}
@@ -4485,21 +4501,26 @@ class SailingScene {
           float grain=cells.r*.36+detail.g*.34+detail.b*.04+patches*.26;
           float core=(1.-smoothstep(.10,.50,abs(edge-.5)))*airBubbles;
           float torn=1.-smoothstep(0.,.46,min(edge,1.-edge)+.55*(patches-.5)+.30*(cells.r-.5));
-          float amount=clamp(min(.70,opacity*.95)+.26*core-.75*torn*(1.-.35*core),0.,.90);
+          // The boat runs out from under the foam and draws it into long threads
+          // with open water between, two or three hands apart.
+          vec2 drawn=laneAt+vec2(0.,.34*(patches-.5));
+          float threadsAlong=.62*cloud(drawn*vec2(.42,3.1))+.38*cloud(drawn*vec2(1.1,7.3)+3.);
+          float gaps=1.-smoothstep(.36,.60,threadsAlong);
+          float amount=clamp(min(.70,opacity*.95)+.22*core-.75*torn*(1.-.35*core)-gaps*(.46-.22*core*opacity),0.,.86);
           float coverage=smoothstep(.78-.56*amount,.98-.44*amount,grain)*smoothstep(.015,.14,amount);
           // Old foam hangs together in thin white threads with open water between.
-          vec2 bent=foamAt+(cells.rg-.5)*1.1;
-          float wide=texture2D(foamPattern,bent*.33+drift).r,narrow=texture2D(foamPattern,bent.yx*.71-drift).r;
+          vec2 bent=foamAt+(cells.rg-.5)*.45;
+          float wide=texture2D(foamPattern,bent*.57+drift).r,narrow=texture2D(foamPattern,bent.yx*1.13-drift).r;
           float threads=max(1.-smoothstep(.0,.045+.03*detail.g,abs(wide-.50)),.85-.85*smoothstep(.0,.05+.04*detail.r,abs(narrow-.47)));
           threads*=smoothstep(.03,.34,amount)*smoothstep(.30,.62,detail.g*.6+patches*.45);
-          coverage=max(coverage,.58*threads);
+          coverage=max(coverage,.52*threads*(1.-.75*gaps));
           float bubbles=smoothstep(.30,.95,detail.g*.8+detail.b*.25+cells.r*.21);
           float clarity=exp(-pow(density*distanceToEye,2.));
           vec3 shaded=color*mix(.66,1.26,bubbles*.65+.35*coverage)*light;
           // Air still in the water below shows as a pale green, not as fog.
-          float white=coverage*(.80+.20*airBubbles),slick=.34*smoothstep(0.,.34,opacity)*(.45+.8*cells.g);
+          float white=coverage*(.80+.20*airBubbles),slick=.24*smoothstep(0.,.34,opacity)*(.35+.6*cells.g+.4*threadsAlong);
           float alpha=1.-(1.-white)*(1.-slick);
-          shaded=mix(vec3(.10,.27,.26)*light,shaded,white/max(.001,alpha));
+          shaded=mix(vec3(.075,.215,.205)*light,shaded,white/max(.001,alpha));
           gl_FragColor=vec4(shaded,alpha*boundary*clarity);
           #include <tonemapping_fragment>
           #include <colorspace_fragment>
@@ -4902,12 +4923,12 @@ class SailingScene {
                 side*2-1,speed,.18+.63*drive,n,s.wind);
             }
             const direction=side*2-1;
-            const plane=m.planing&&railSpray&&x>-m.length*.42&&x<m.length*.12?clamp((fore.speed-3.1)/3.2,0,1):0;
+            const plane=m.planing&&railSpray&&x>-m.length*.20&&x<m.length*.14?clamp((fore.speed-3.1)/3.2,0,1):0;
             // A displacement bow rolls a white moustache from the stem back to a
             // third of the length. It swells each time the bow meets a wave.
             const roll=!m.planing&&!this.isFoiler&&railSpray&&x>m.length*.17&&x<m.length*.46?smoothstep(.20,.42,froude)*(.22+1.2*clamp(Math.max(fore.closing,0)/.8,0,1)):0;
             if(roll>.06)this.emitWhiteWater(s,{x:next[side].x,y:-next[side].z,h:next[side].y},direction,Math.min(1,roll)*.55,clamp(m.beam/2.6,.8,1.5),(this.quality==='low'?300:1300)*roll*Math.min(elapsed,.1)*3/resolution,m.length/resolution);
-            if(plane>.05)this.emitWhiteWater(s,{x:next[side].x,y:-next[side].z,h:next[side].y},direction,plane*(.55+1.4*clamp(aft.closing/.7,0,1)),1.6,(this.quality==='low'?300:1700)*plane*Math.min(elapsed,.1)*3/resolution,m.length/resolution);
+            if(plane>.05)this.emitWhiteWater(s,{x:next[side].x,y:-next[side].z,h:next[side].y},direction,plane*(.26+1.2*clamp(aft.closing/.7,0,1)),.55+.45*clamp(aft.closing/.7,0,1),(this.quality==='low'?260:1250)*plane*Math.min(elapsed,.1)*3/resolution,m.length/resolution);
             const outward=this.V(Math.sin(s.theta)*direction,0,Math.cos(s.theta)*direction);
             const inner=p=>p.clone().addScaledVector(outward,-Math.min(.06,m.beam*.03));
             const points=[inner(previous[side]),previous[side].clone().addScaledVector(outward,width),inner(next[side]),next[side].clone().addScaledVector(outward,width)];
