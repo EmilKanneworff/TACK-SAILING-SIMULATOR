@@ -1691,6 +1691,7 @@ class SailingScene {
           vec3 day=skySample(skyPhoto,panoramaUV,0.);
           // Bring out the blue between clouds while preserving bright tops.
           day*=mix(vec3(.62,.85,1.14),vec3(1.13),smoothstep(.20,.67,day.r));
+          day=max(vec3(0.),mix(vec3(dot(day,vec3(.2126,.7152,.0722))),day,1.32));
           vec3 photo=mix(day,skySample(skyOvercast,panoramaUV,0.),overcastMix);
           c=mix(c,photo,photoMix*smoothstep(-.015,.06,dir.y));
           float solar=max(0.,dot(dir,sunDir));
@@ -2746,7 +2747,11 @@ class SailingScene {
     const sunDistance=1000;
     this.sunSprite.position.copy(this.V(s.x,0,-s.y)).addScaledVector(sd,sunDistance);this.sunSprite.scale.setScalar(sunDistance*(.17+.08*a.sunWarmth));this.sunSprite.material.opacity=(1-photoMix)*clamp((1-a.clouds*.94)*(1-a.fog*.65),0,1);set(this.sunSprite.material.color,a.sunColor,this.clearAtmosphere.sunColor);
     set(this.waterUniforms.nearColor.value,a.waterNear,this.clearAtmosphere.waterNear);set(this.waterUniforms.deepColor.value,a.waterDeep,this.clearAtmosphere.waterDeep);set(this.waterUniforms.horizonColor.value,a.horizon,this.clearAtmosphere.horizon);set(this.waterUniforms.sunTint.value,a.sunColor,this.clearAtmosphere.sunColor);
-    this.waterUniforms.sunStrength.value=this.sun.intensity/3.1;this.waterUniforms.rain.value=a.rain;this.waterUniforms.fogDensity.value=this.scene.fog.density;
+    this.waterUniforms.sunStrength.value=this.sun.intensity/3.1;
+    // In sunshine the direct light stands out from the light of the sky, so
+    // shapes and shadows show. Under cloud the light comes from everywhere.
+    const sunshine=clamp((this.sun.intensity-1.2)/1.6,0,1);this.sun.intensity*=1+.42*sunshine;this.hemi.intensity*=1-.26*sunshine;
+    this.waterUniforms.rain.value=a.rain;this.waterUniforms.fogDensity.value=this.scene.fog.density;
     this.rainLines.material.uniforms.strength.value=a.rain;this.rainLines.material.uniforms.fogDensity.value=this.scene.fog.density;set(this.rainLines.material.uniforms.color.value,a.skyBottom,this.clearAtmosphere.skyBottom);this.rainLines.material.uniforms.color.value.lerp(new this.T.Color('#e9f4f3'),.3);
     this.materials.white.roughness=(this.isFoiler?.29:.33)-.10*a.rain;
     this.materials.white.envMapIntensity=.18+.24*photoMix;
