@@ -1,0 +1,125 @@
+/* Motor ferry: M/F Lillebjørn, Faaborg-Bjørnø. SI units.
+ * Length 12.50 m, beam 4.23 m, draught 2.03 m, 20 passengers or one small car
+ * are published figures, and so are the single Perkins M215C diesel (158 kW),
+ * the one propeller and the bow thruster. AIS shows about 8.5 knots at most.
+ * Displacement, propeller size, thruster force and gate are estimates.
+ */
+(function(install){
+ if(typeof module!=='undefined'&&module.exports)module.exports=install;
+ else install(globalThis);
+})(function(root){
+'use strict';
+const clamp=(x,a,b)=>Math.max(a,Math.min(b,x)),move=(a,b,d)=>a+clamp(b-a,-d,d);
+const smooth=(a,b,x)=>{const t=clamp((x-a)/(b-a),0,1);return t*t*(3-2*t);};
+const mix=(a,b,t)=>a+(b-a)*t;
+const wrap=x=>Math.atan2(Math.sin(x),Math.cos(x)),KNOT=.514444;
+const PERSON=80,CAR=1250,CAR_PLACES=20;
+const RAMP={seconds:9,length:1.9,maxSpeed:2.5*KNOT};
+// How close the ferry must lie before the crew can get the lines ashore.
+const BERTH={distance:4.5,speed:.75,angle:30*Math.PI/180};
+const ORDER=['faaborg-havn','bjorno-havn'];
+const berths=()=>(root.SeaChart?.ports||[]).filter(p=>p.ferryBerth).map(p=>({id:p.id,...p.ferryBerth}));
+const nameOf=id=>({'faaborg-havn':'Faaborg','bjorno-havn':'Bjørnø','dyreborg-havn':'Dyreborg'})[id]||id;
+
+function create(){
+ return {throttle:0,order:0,shaft:0,thrust:0,wash:0,bow:0,bowForce:0,ramp:0,rampOrder:0,moored:null,moorOrder:false,
+  passengers:0,car:false,waiting:{},exchange:0,delivered:0,trips:0,lights:false,searchlight:false,horn:0,lastPort:null,notice:null};
+}
+const loadMass=m=>m.passengers*PERSON+(m.car?CAR:0);
+function nearestBerth(s){
+ let best=null;
+ for(const b of berths()){
+  const distance=Math.hypot(b.x-s.x,b.y-s.y);
+  if(!best||distance<best.distance)best={...b,distance,off:Math.abs(wrap(s.theta-b.heading))};
+ }
+ return best;
+}
+function canMoor(s,berth=nearestBerth(s)){
+ return !!berth&&berth.distance<BERTH.distance&&berth.off<BERTH.angle&&Math.hypot(s.vx,s.vy)<BERTH.speed;
+}
+// People waiting repeat for the same trip number, also in another browser.
+function crowd(id,trip){
+ const seed=Math.sin((trip+1)*78.233+(id.charCodeAt(0)+id.length)*12.9898)*43758.5453,u=seed-Math.floor(seed);
+ return {passengers:3+Math.floor(u*13),car:trip%3===2};
+}
+function service(s,m,dt){
+ if(!m.moored||m.ramp<.98){m.exchange=0;return;}
+ const id=m.moored;
+ if(m.lastPort!==id){
+  // Everybody on board gets off first, one at a time over the ramp.
+  if(m.passengers||m.car){
+   m.exchange+=dt;
+   if(m.car){if(m.exchange>6){m.car=false;m.exchange=0;m.delivered++;}}
+   else if(m.exchange>.8){m.passengers--;m.delivered++;m.exchange=0;}
+   return;
+  }
+  if(m.lastPort)m.trips++;
+  m.lastPort=id;m.waiting[id]=crowd(id,m.trips);
+ }
+ const queue=m.waiting[id]??=crowd(id,m.trips);
+ if(queue.car){m.exchange+=dt;if(m.exchange>6){queue.car=false;queue.passengers=0;m.car=true;m.exchange=0;}return;}
+ if(queue.passengers>0&&!m.car&&m.passengers<CAR_PLACES){m.exchange+=dt;if(m.exchange>.8){queue.passengers--;m.passengers++;m.exchange=0;}}
+}
+// Before the rudder is solved: engine, gate and lines follow the bridge.
+function prepare(s,c,control,dt){
+ const m=s.motor??=create(),p=c.propulsion,ask=control?.motor||{};
+ if(Number.isFinite(ask.throttle))m.order=clamp(ask.throttle,-1,1);
+ const speed=Math.hypot(s.vx-(s.waterX||0),s.vy-(s.waterY||0));
+ // The gearbox goes through neutral before it takes the other way.
+ // In gear the propeller turns with the idling engine at once, 650 of 2500 rpm.
+ const target=Math.abs(m.order)<.04?0:Math.sign(m.order)*mix(p.idle,1,(Math.abs(m.order)-.04)/.96),against=target*m.shaft<0;
+ const pace=against?p.reverseSeconds:target&&Math.abs(m.shaft)<p.idle?p.clutchSeconds/p.idle:p.spoolSeconds;
+ m.throttle=target;m.shaft=move(m.shaft,against?0:target,dt/pace);
+ m.bow=move(m.bow,clamp(ask.bow||0,-1,1),dt/.7);
+ m.lights=!!ask.lights;m.searchlight=!!ask.searchlight;m.horn=ask.horn?1:Math.max(0,m.horn-dt*3);
+ m.notice=null;
+ if(ask.ramp&&speed>RAMP.maxSpeed&&!m.moored){m.notice='ramp-speed';m.rampOrder=0;}
+ else m.rampOrder=ask.ramp?1:0;
+ m.ramp=move(m.ramp,m.rampOrder,dt/RAMP.seconds);
+ m.moorOrder=!!ask.moor;
+ if(!m.moorOrder)m.moored=null;
+ else if(!m.moored){const b=nearestBerth(s);if(canMoor(s,b))m.moored=b.id;else m.notice='moor-far';}
+ service(s,m,dt);
+ return m;
+}
+// Extra axial speed the propeller race gives the rudder behind it.
+function race(s){return s.motor?.wash||0;}
+function forces(s,c,a,wind,P){
+ const m=s.motor,p=c.propulsion,out={forward:0,side:0,vertical:0,roll:0,pitch:0,yaw:0};
+ const add=(point,forward,side,up=0)=>{const t=P.forceMoment(s,point,forward,side,up);
+  out.forward+=forward;out.side+=side;out.vertical+=up;out.roll+=t.roll;out.pitch+=t.pitch;out.yaw+=t.yaw;};
+ const u=(s.vx-(s.waterX||0))*a.fx+(s.vy-(s.waterY||0))*a.fy;
+ // Open-water thrust, linear in the advance ratio.
+ const n=m.shaft*p.revs,D=p.diameter,area=Math.PI*D*D/4,rho=c.waterDensity,way=Math.sign(n)||1;
+ const kt=n?clamp(p.kt0-p.kt1*way*u*(1-p.wake)/(Math.abs(n)*D),-.15,p.kt0*1.15):0;
+ const thrust=way*rho*n*n*D**4*kt*(n<0?p.astern:1);
+ m.thrust=thrust;
+ m.wash=thrust>0?.72*(Math.sqrt(Math.max(0,u)**2+2*thrust/(rho*area))-Math.max(0,u)):0;
+ // A propeller that stands still is a brake, and the square stern digs in
+ // when she goes astern.
+ const idle=1-smooth(.05,.4,Math.abs(m.shaft));
+ add(p.position,-(p.idleDrag*idle+(u<0?p.sternDrag:0))*u*Math.abs(u),0);
+ add(p.position,thrust,-(n<0?p.walkAstern:p.walkAhead)*Math.abs(thrust));
+ // The tunnel loses its grip when water runs past the openings: about half
+ // is left at 2 knots and next to nothing from 5.
+ m.bowForce=m.bow*p.bowThrust*(1-.9*smooth(0,2.1,Math.abs(u)));
+ add(p.bowPosition,0,m.bowForce);
+ // Air drag on hull and wheelhouse.
+ const f=wind.awx*a.fx+wind.awy*a.fy,r=wind.awx*a.rx+wind.awy*a.ry,q=.5*c.airDensity*Math.hypot(f,r),w=c.windage;
+ add(w.point,q*w.front*f,q*w.side*r);
+ const people=m.passengers*PERSON*c.gravity,car=m.car?CAR*c.gravity:0;
+ if(people)add(c.loadPoints.passengers,0,0,-people);
+ if(car)add(c.loadPoints.car,0,0,-car);
+ // A lowered gate drags through the water once she moves.
+ if(m.ramp>.6&&!m.moored)add({x:c.rampHinge.x-1,y:0,z:0},-(m.ramp-.6)*900*u*Math.abs(u),0);
+ const b=m.moored&&berths().find(b=>b.id===m.moored);
+ if(b){
+  const dx=b.x-s.x,dy=b.y-s.y,k=9000,d=16000,limit=26000;
+  const fx=k*dx-d*s.vx,fy=k*dy-d*s.vy,scale=Math.min(1,limit/(Math.hypot(fx,fy)||1));
+  add({x:0,y:0,z:0},(fx*a.fx+fy*a.fy)*scale,(fx*a.rx+fy*a.ry)*scale);
+  out.yaw+=clamp(-130000*wrap(s.theta-b.heading)-160000*s.omega,-90000,90000);
+ }
+ return out;
+}
+root.SailingFerry={create,prepare,forces,race,canMoor,nearestBerth,berths,nameOf,crowd,loadMass,RAMP,BERTH,PERSON,CAR,ORDER};
+});

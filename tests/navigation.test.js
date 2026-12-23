@@ -74,6 +74,8 @@ test('a shared race lists the sailors by the course they have left', async ({ pa
       : new SailingCourse(SAILING_GAME.env, 'course', 'gates').route;
     const near = (mark, metres) => ({ ...state, x: mark.x + metres, y: mark.y });
     const race = (index, extra = {}) => ({ index, phase: 'racing', started: true, finished: false, time: 60, ...extra });
+    // The free start by the harbour lies close to the first mark. Hang back.
+    Object.assign(state, near(route[0], -200));
     const saved = { route: course.route, players: fleet.players, races: fleet.races, boats: fleet.boats, id: fleet.id, inWorld: fleet.inWorld };
     Object.assign(course, { route });
     Object.assign(fleet, { inWorld: true, id: 'me', players: ['me', 'near', 'far', 'done'].map(id => ({ id, name: id, boat: 'laser' })),

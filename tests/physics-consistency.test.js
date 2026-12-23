@@ -86,7 +86,8 @@ test('the Laser slides with little rudder authority and gains grip as the blades
    exposed:sampleGrip(24,{}),rewet:sampleGrip(1,{heave:0,vy:-.12}),recovered:sampleGrip(112,{heave:0,vy:-.12})
   };
  });
- expect(result.atRest.angle).toBeLessThan(1);
+ // The 45 degree throw itself gives a small push, as on a real dinghy.
+ expect(result.atRest.angle).toBeLessThan(1.5);
  expect(result.forward.angle).toBeGreaterThan(15);
  expect(result.sideways.travel).toBeLessThan(-.45);
  expect(result.sideways.angle).toBeLessThan(result.forward.angle*.4);

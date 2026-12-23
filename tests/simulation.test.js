@@ -1189,7 +1189,8 @@ test('the chart routes clear the piers and actual marking positions are over wat
   require('../assets/sea-chart')(scope);
   const {marks,ports,routes}=scope.SeaChart;
   assert.equal(ports.length,7);
-  assert.ok(ports.every(p=>p.docks.length&&map.landmarks.some(m=>m.id===p.id)));
+  // Bjørnø's landing is solid ground with quay walls, not a pier.
+  assert.ok(ports.every(p=>(p.docks.length||p.id==='bjorno-havn')&&map.landmarks.some(m=>m.id===p.id)));
   assert.equal(new Set(marks.map(m=>m[0])).size,43);
   for(const [id,x,y] of marks){
     assert.ok(W.heightAt(x,y)<-1&&W.dockClear(x,y,.5),String(id));
@@ -1208,7 +1209,7 @@ test('the chart routes clear the piers and actual marking positions are over wat
 
 test('Faaborg breakwater stops a low-speed approach even over deep water', () => {
   const sim=createSimulation(),env={speed:0,waveHeight:0,chop:0,shelter:false};
-  const s=sim.createBoat('laser',{x:-32.1,y:-6,theta:Math.PI/2,vx:0,vy:1.5},env);
+  const s=sim.createBoat('laser',{x:-113.4,y:-109,theta:Math.PI/2,vx:0,vy:1.5},env);
   let impact=false;
   for(let i=0;i<150;i++){
     sim.stepBoat(s,{},env,sim.fixedDt);
@@ -1216,7 +1217,7 @@ test('Faaborg breakwater stops a low-speed approach even over deep water', () =>
       assert.ok(s.ground.contact&&s.ground.depth>2);
       impact=true;
     }
-    assert.ok(s.y<-2);
+    assert.ok(s.y<-104.9);
   }
   assert.ok(impact&&s.vy<0&&s.vy> -1.5);
 });
@@ -1656,4 +1657,26 @@ test('every boat is under command within seven seconds of a capsize', () => {
     // No picture may skip: the boat has to be seen turning the whole way up.
     assert.ok(jump < 4, story);
   }
+});
+
+test('the helmsman holds the course when the helm is released, without extra rudder travel', () => {
+  const P = createSimulation().physics, D = Math.PI/180;
+  const drift = (boatId,speed,sheet,helmHold) => {
+    const env = { ...P.DEFAULT_ENV,boatId,difficulty:'hard',speed,direction:0,waves:.25,gusts:.2,shelter:false,helmHold };
+    const theta = 40*D, v = boatId.startsWith('ac') ? 11 : 3.5;
+    const s = P.createState({ boatId,x:0,y:-5000,theta,sheet,vx:v*Math.cos(theta),vy:v*Math.sin(theta) },env);
+    const run = (frames,steer) => { for (let i=0;i<frames;i++) {
+      P.step(s,{ steer,trim:0 },env,1/60);
+      assert.ok(Math.abs(s.rudder)<=P.configFor(s).rudderMax+1e-9,boatId);
+    } };
+    run(240,0); run(60,1); run(120,0);
+    const heading = s.theta;
+    run(360,0);
+    return Math.abs(P.wrap(s.theta-heading))/D;
+  };
+  for (const [boatId,speed,sheet] of [['laser',6,.7],['dinghy',6,1],['yacht',9,1],['ac75',7,.75],['ac72',7,.75]]) {
+    const held = drift(boatId,speed,sheet,true);
+    assert.ok(held<4,`${boatId}: ${held.toFixed(1)}° in six seconds`);
+  }
+  assert.ok(drift('dinghy',6,1,false)>8,'the free helm still lets her wander');
 });

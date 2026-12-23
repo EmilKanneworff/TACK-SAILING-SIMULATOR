@@ -46,9 +46,29 @@
   inertia.xz-=mass*p.x*p.z;
   inertia.yz-=mass*p.y*p.z;
  }
+ // A batten through the stations: a monotone cubic, so the side is fair and
+ // never bulges past the stations it was drawn from.
+ function fairLine(points,count){
+  const n=points.length,slope=[],tangent=[],out=[];
+  for(let i=0;i<n-1;i++)slope.push((points[i+1][1]-points[i][1])/(points[i+1][0]-points[i][0]));
+  for(let i=0;i<n;i++){
+   if(i===0||i===n-1){tangent.push(slope[i?n-2:0]);continue;}
+   const a=slope[i-1],b=slope[i],h0=points[i][0]-points[i-1][0],h1=points[i+1][0]-points[i][0],w0=2*h1+h0,w1=h1+2*h0;
+   tangent.push(a*b<=0?0:(w0+w1)/(w0/a+w1/b));
+  }
+  const first=points[0][0],last=points[n-1][0];
+  for(let k=0,i=0;k<=count;k++){
+   const x=k===count?last:first+(last-first)*k/count;
+   while(i<n-2&&x>points[i+1][0])i++;
+   const h=points[i+1][0]-points[i][0],t=(x-points[i][0])/h,u=1-t;
+   out.push([x,(1+2*t)*u*u*points[i][1]+t*u*u*h*tangent[i]+t*t*(3-2*t)*points[i+1][1]-t*t*u*h*tangent[i+1]]);
+  }
+  return out;
+ }
  function make(id,name,description,v){
   const p={...COMMON,id,name,label:name,description,...v};p.hullRigMass=p.hullMass+p.rigMass+p.equipmentMass+(p.ballastMass||0)+2*(p.armMass||0);p.mass=p.hullRigMass+p.crewMass;
-  p.hullSections=v.shape.map(([x,w])=>[x*p.length,w*(p.hullBeam||p.beam)*.5]);delete p.shape;
+  // The Laser shell is a finished mesh that follows its own stations.
+  p.hullSections=(id==='laser'?v.shape:fairLine(v.shape,32)).map(([x,w])=>[x*p.length,w*(p.hullBeam||p.beam)*.5]);delete p.shape;
   p.cockpit={minX:p.cockpitMinX,maxX:p.cockpitMaxX,x0:p.cockpitMinX,x1:p.cockpitMaxX,halfWidth:p.cockpitHalfWidth,floorY:p.cockpitFloorY,radius:p.cockpitRadius};
   p.mastHeight=p.mastTop;p.sailFoot=p.boomLength-.06;
   // Flat reference areas in the sail plane, shared by the rig and its mesh.
@@ -73,15 +93,18 @@
   laser:make('laser','Laserjolle','4,23 meter. Let skrog, stort sejl og aktiv balance.',{
    length:4.23,referenceWaterline:3.81,beam:1.37,hullDepth:.385,deckY:.245,rocker:.09,chinePower:6.0,planing:true,planingAreaFraction:.12,planingLiftSlope:1.2,planingMaxWeightFraction:.70,
    planingStrips:[[-.60,.28],[0,.44],[.60,.28]],
-   crewHikingInset:.11,crewHikingLean:1.05,crewForeAftRange:.43,
+   crewHikingInset:.11,crewHikingLean:1.05,crewForeAftRange:.70,planingTrim:true,crewCrossRate:2.05,boomSwingRate:4.4,
    crewPoseRate:4.2,crewPoseAcceleration:30,crewPoseResponse:.10,
    crewPoseReturnRate:4.8,crewPoseReturnAcceleration:38.4,crewPoseReturnResponse:.095,
    crewSideRate:3.55,crewSideAcceleration:17,crewSideResponse:.09,
-   helmInitialFraction:.45,helmGrowthSeconds:.27,
+   // In a developed turn the blade trails the curved flow, so its travel sets
+   // the tightest circle. A dinghy tiller swings past 45°, and keelboat gear
+   // stops near 35°. The travel shrinks with speed, before the blade stalls.
+   helmInitialFraction:.35,helmGrowthSeconds:.27,rudderMax:45*D,rudderRate:2.4,rudderCenterRate:2.5,helmSpeedReference:3.2,helmMinimumFraction:.35,
    shape:[[-.485,.745],[-.390,.876],[-.248,.972],[-.059,1],[.118,.949],[.272,.745],[.390,.438],[.515,.018]],
    hullMass:56,rigMass:10,equipmentMass:2,hullCGX:-.02,hullCGY:-.035,rigCGY:1.65,
    sailArea:7.06,mastX:1.02,mastTop:6.18,mastDragArea:.31,boomY:.98,boomLength:2.73,sailLuff:5.15,sailCPChord:1.04,sailCPHeight:2.66,
-   daggerArea:.245,daggerDepth:1.02,daggerChord:.30,daggerX:.05,rudderArea:.105,rudderChord:.205,rudderRake:.10,
+   daggerArea:.245,daggerDepth:1.02,daggerChord:.30,daggerX:.20,keelDownwash:.5,rudderArea:.105,rudderChord:.205,rudderRake:.10,
    yawInertia:182,rollInertia:57,pitchInertia:220,boomInertia:4.8,boomDamping:10,
    sheetCurve:.90,sheetReleaseRate:.85,sheetReleaseKeyRate:1.55,sheetRunFactor:5,
    // Skin friction on 2.6 m² of wet bottom. The wave hump rises near hull
@@ -102,7 +125,9 @@
   // The stable 'dinghy' identity is retained for existing multiplayer rooms.
   dinghy:make('dinghy','Racer 32','Let kapsejladsbåd på 9,75 meter med tre sejlere i trapez.',{
    shortName:'Racer 32',kind:'keelboat',racingYacht:true,courseScale:2.55,
-   helmInitialFraction:.44,helmGrowthSeconds:.24,
+   // One big asymmetric on a retractable sprit, about 1.9 times the upwind area.
+   extraSails:['gennaker'],gennakerArea:105,gennakerTackX:6.75,gennakerReach:2.9,extraHoistSeconds:3.2,
+   helmInitialFraction:.35,helmGrowthSeconds:.24,helmSpeedReference:4.4,helmMinimumFraction:.42,
    crewPoseRate:2.75,crewPoseAcceleration:16,crewPoseResponse:.10,
    crewPoseReturnRate:2.3,crewPoseReturnAcceleration:9,crewPoseReturnResponse:.13,
    crewSideRate:1.60,crewSideAcceleration:5.5,crewSideResponse:.18,
@@ -112,34 +137,34 @@
    shape:[[-.48,.88],[-.36,.98],[-.17,1],[.04,.95],[.24,.77],[.4,.41],[.515,.012]],
    hullMass:880,rigMass:150,equipmentMass:170,ballastMass:760,crewMass:240,hullCGX:-.08,hullCGY:.10,rigCGY:4.4,
    ballastX:.10,ballastY:-1.65,ballastVolume:.096,keelBottomY:-1.80,keelTopY:-.40,keelChord:1.18,keelArea:1.95,
-   sailFloggingCD:.09,mastDragArea:2.6,railDragArea:.17,broachYaw:.0032,sailArea:55,mainArea:35,jibArea:20,mastX:1.20,mastTop:13.6,boomY:1.30,boomLength:4.72,sailLuff:12.1,
+   sailFloggingCD:.04,boomSwingRate:2.8,mastDragArea:2.6,railDragArea:.17,broachYaw:.0032,sailArea:55,mainArea:35,jibArea:20,mastX:1.20,mastTop:13.6,boomY:1.30,boomLength:4.72,sailLuff:12.1,
    sailCPChord:1.90,sailCPHeight:5.85,mainCPX:-.62,mainCPHeight:5.85,jibCPX:1.65,jibCPHeight:5.15,
    jibTackX:4.55,jibTackY:.77,jibHeadX:1.20,jibHeadY:12.5,jibLuff:12.20,
-   daggerArea:1.95,daggerDepth:2.40,daggerCPY:-1.0,daggerChord:1.18,daggerX:.10,rudderArea:.62,rudderDepth:2.00,rudderChord:.44,rudderX:-4.24,rudderOffsets:[-.90,.90],
+   daggerArea:1.95,daggerDepth:2.40,daggerCPY:-1.0,daggerChord:1.18,daggerX:.55,keelDownwash:.5,rudderArea:.62,rudderDepth:2.00,rudderChord:.44,rudderX:-4.24,rudderOffsets:[-.90,.90],
    yawInertia:17400,rollInertia:1850,pitchInertia:17500,boomInertia:32,boomDamping:90,
    hullLinearDrag:3,hullQuadraticDrag:21,hullWaveDrag:1.82,hullWaveHeelDrag:2.5,hullLateralLinear:160,hullCrossflowCD:.85,
    yawLinearDamping:1170,yawQuadraticDamping:1540,heaveDamping:10800,rollDamping:2500,pitchDamping:6600,
-   boomMin:4*D,boomMax:83*D,sheetRate:.24,sheetCurve:.82,sheetReleaseRate:.43,sheetReleaseKeyRate:1.05,sheetRunFactor:3,rudderMax:28*D,rudderRate:1.64,baseTwist:5*D,pressureTwist:34*D,sailCLMax:1.3,foilProfileCD:.008,
+   boomMin:4*D,boomMax:83*D,sheetRate:.24,sheetCurve:.82,sheetReleaseRate:.43,sheetReleaseKeyRate:1.05,sheetRunFactor:3,rudderMax:35*D,rudderRate:1.64,baseTwist:5*D,pressureTwist:34*D,sailCLMax:1.3,foilProfileCD:.008,
    cockpitMinX:-4.24,cockpitMaxX:-.64,cockpitHalfWidth:1.00,cockpitFloorY:.37,cockpitRadius:.16,crewX:-3.25,crewOffsets:[0,1.13,2.26],crewFloatVolume:.216,
    hydroNx:14,hydroNz:8,hydroNy:5,mastFloatVolume:.027,rigDragLinear:17,rigDragQuadratic:11,rigRollDamping:1700,rigPitchDamping:3300,rigYawDamping:1400,capsizeAngle:100*D,
    ironsSpeed:.8,ironsYawAcceleration:.045,ironsMaxYawRate:7*D,flotationVolume:15,color:'#163e66'}),
   yacht:make('yacht','Turbåd 43','Nem og stabil turbåd på 13,1 meter.',{
    // The immersed spade needs less travel once there is flow over the blade.
-   helmInitialFraction:.36,helmGrowthSeconds:.39,helmSpeedReference:3.8,helmMinimumFraction:.45,
+   helmInitialFraction:.28,helmGrowthSeconds:.39,helmSpeedReference:3.8,helmMinimumFraction:.34,
    crewPoseRate:1.95,crewPoseAcceleration:6.2,crewPoseResponse:.16,
    crewPoseReturnRate:1.95,crewPoseReturnAcceleration:6.2,crewPoseReturnResponse:.16,
    kind:'keelboat',length:13.1,beam:4.05,hullDepth:1.75,deckY:1.08,rocker:.32,chinePower:2.4,
    shape:[[-.48,.69],[-.37,.91],[-.18,1],[.04,.985],[.22,.86],[.38,.53],[.51,.014]],
    hullMass:5200,rigMass:400,equipmentMass:900,ballastMass:2800,crewMass:300,hullCGX:-.08,hullCGY:.18,rigCGY:6.5,
    ballastX:.25,ballastY:-1.88,ballastVolume:.265,keelBottomY:-2.15,keelTopY:-.50,keelChord:1.65,keelArea:2.90,
-   sailFloggingCD:.09,mastDragArea:7,railDragArea:.34,broachYaw:.0052,sailArea:80,mainArea:48,jibArea:32,code0Area:90,gennakerArea:130,spinnakerArea:145,mastX:1.5,mastTop:18.2,boomY:2.0,boomLength:5.7,sailLuff:16.0,
+   sailFloggingCD:.04,boomSwingRate:1.9,mastDragArea:7,railDragArea:.34,broachYaw:.0052,sailArea:80,mainArea:48,jibArea:32,extraSails:['code0','gennaker','spinnaker'],code0Area:90,gennakerArea:130,spinnakerArea:145,mastX:1.5,mastTop:18.2,boomY:2.0,boomLength:5.7,sailLuff:16.0,
    sailCPChord:2.3,runningPressureArm:.28,sailCPHeight:7.8,mainCPX:-.8,mainCPHeight:7.8,jibCPX:1.7,jibCPHeight:6.9,
    jibTackX:5.7,jibTackY:1.13,jibHeadX:1.5,jibHeadY:16.9,jibLuff:16.3,
-   daggerArea:2.90,daggerDepth:3.15,daggerCPY:-1.325,daggerChord:1.65,daggerX:.25,rudderArea:.82,rudderChord:.62,rudderX:-5.25,
+   daggerArea:2.90,daggerDepth:3.15,daggerCPY:-1.325,daggerChord:1.65,daggerX:.80,keelDownwash:.5,rudderArea:.82,rudderChord:.62,rudderX:-5.25,
    yawInertia:76000,rollInertia:4200,pitchInertia:76000,boomInertia:110,boomDamping:280,
    hullLinearDrag:8,hullQuadraticDrag:48,hullWaveDrag:5.6,hullWaveHeelDrag:2.5,hullLateralLinear:260,hullCrossflowCD:.85,
    yawLinearDamping:2800,yawQuadraticDamping:3600,heaveDamping:21000,rollDamping:6500,pitchDamping:14000,
-   boomMin:5*D,boomMax:83*D,sheetRate:.20,sheetCurve:.78,sheetReleaseKeyRate:.95,sheetRunFactor:2,rudderMax:26*D,rudderRate:.9,baseTwist:6*D,
+   boomMin:5*D,boomMax:83*D,sheetRate:.20,sheetCurve:.78,sheetReleaseKeyRate:.95,sheetRunFactor:2,rudderMax:35*D,rudderRate:.9,baseTwist:6*D,
    sailProfileCD:.026,sailInducedCD:.10,sailCLMax:1.3,foilProfileCD:.009,
    cockpitMinX:-4.85,cockpitMaxX:-1.25,cockpitHalfWidth:1.02,cockpitFloorY:.69,cockpitRadius:.20,crewX:-4.15,crewOffsets:[0,.75,1.50,2.25],crewFloatVolume:.288,
    hydroNx:14,hydroNz:8,hydroNy:5,mastFloatVolume:.055,rigDragLinear:45,rigDragQuadratic:32,
@@ -166,14 +191,14 @@
    headTwist:{hold:-.04,angle:15*D,open:1.1,close:.35},
    crewStations:[-3.1,-4.2,-5.3,-6.4].flatMap(x=>[-1,1].map(side=>({x,y:1.65,z:side*1.25,mass:90}))),
    boomMin:1.0*D,boomMax:82*D,sheetRate:.22,sheetCurve:.68,sheetReleaseKeyRate:.90,baseTwist:2.0*D,camber:.065,
-   sailLiftSlope:5.6,sailCLMax:1.45,sailProfileCD:.016,sailInducedCD:.065,sailPlateCD:1.2,stallStart:17*D,stallEnd:30*D,
+   sailLiftSlope:7.2,sailCLMax:1.45,sailProfileCD:.012,sailInducedCD:.045,sailPlateCD:1.2,stallStart:17*D,stallEnd:30*D,
    boomInertia:820,boomDamping:3300,gybeTorqueCoefficient:.7,
-   foilHingeX:.55,foilHingeY:.75,foilHingeZ:1.9,foilDrop:3.3,foilOutreach:2.7,foilCant:22*D,
+   foilHingeX:.55,foilHingeY:.75,foilHingeZ:1.9,foilDrop:3.8,foilOutreach:2.7,foilCant:22*D,
    foilSpan:4.5,foilArea:2.0,foilDownAngle:0,foilUpAngle:1.30,foilArmRate:.70,foilArmAcceleration:1.2,
    foilFlapMin:-10*D,foilFlapMax:17*D,foilFlapRate:22*D,foilDifferentialMax:3*D,foilIncidence:0,
-   foilLiftSlope:5.6,foilCLMax:1.45,foilAttachedLimit:1.04,foilProfileCD:.0085,foilInducedCD:.038,foilPlateCD:1.20,
+   foilLiftSlope:5.6,foilCLMax:1.10,foilAttachedLimit:.80,foilProfileCD:.0065,foilInducedCD:.030,foilPlateCD:1.20,
    foilStallStart:14*D,foilStallEnd:25*D,foilStrutArea:.95,foilStrutCD:.004,
-   foilVentDepth:.16,foilVentDrag:.022,foilVentLoss:.88,foilVentOnset:.45,foilVentRecovery:2.4,
+   foilVentDepth:-.14,foilVentDrag:.022,foilVentLoss:.60,foilVentOnset:.45,foilVentRecovery:2.4,
    rudderX:-9,rudderY:-2.45,rudderSpan:2.8,rudderWingArea:.85,rudderArea:.82,rudderDepth:3.5,rudderChord:.26,
    // Large held turns get full travel, so the boat can tack through the wind on
    // its foils. Short corrections keep the fine range.
@@ -224,9 +249,9 @@
    foilSpan:3.20,foilArea:2.4,foilDownAngle:0,foilUpAngle:1,foilRetraction:3.8,foilArmRate:.34,foilArmAcceleration:.44,
    foilFlapMin:-10*D,foilFlapMax:18*D,foilFlapRate:30*D,foilDifferentialMax:3.5*D,foilIncidence:0,
    foilLiftSlope:5.8,foilCLMax:1.50,foilAttachedLimit:1.12,foilProfileCD:.0105,foilInducedCD:.045,foilPlateCD:1.2,
-   foilStallStart:15*D,foilStallEnd:27*D,foilStrutArea:.72,foilStrutCD:.003,
+   foilStallStart:15*D,foilStallEnd:27*D,foilStrutArea:1.9,foilStrutCD:.003,
    foilVentDepth:.17,foilVentLoss:.84,foilVentOnset:.5,foilVentRecovery:2.5,
-   rudderX:-9.5,rudderY:-3.00,rudderSpan:1.75,rudderWingArea:.45,rudderArea:.37,rudderDepth:4.65,rudderChord:.24,
+   rudderX:-9.5,rudderY:-3.00,rudderSpan:1.75,rudderWingArea:.45,rudderArea:.50,rudderDepth:4.65,rudderChord:.24,
    // A full turn under foil needs more travel than a small course correction.
    rudderMax:28*D,helmFlightFineTravel:13*D,waterborneRudderMax:7*D,waterborneSlowRudderMax:22*D,easySlowRudderMax:22*D,
    rudderRate:100*D,rudderCenterRate:96*D,helmInitialFraction:.27,helmGrowthSeconds:.34,helmSpeedReference:8,helmMinimumFraction:.65,
@@ -246,7 +271,28 @@
    helmFlightInitialFraction:.68,helmFlightGrowthSeconds:.14,
    foilOverlapSeconds:5,foilSideHysteresis:8*D,ironsSpeed:1.1,ironsYawAcceleration:.025,ironsMaxYawRate:5*D,
    capsizeAngle:68*D,
-   flotationVolume:43,color:'#c92331'})
+   flotationVolume:43,color:'#c92331'}),
+  // M/F Lillebjørn, built in Faaborg in 1994 for the route to Bjørnø. Length,
+  // beam and draught are published. The rest is estimated; see ferry.js.
+  ferry:make('ferry','M/F Lillebjørn','Bjørnøfærgen fra 1994 med motor, bovpropel og agterrampe.',{
+   shortName:'Lillebjørn',kind:'motor',length:12.5,referenceWaterline:11.5,beam:4.23,hullDepth:2.10,deckY:1.15,rocker:.34,chinePower:2.9,
+   shape:[[-.5,.90],[-.42,.95],[-.25,1],[.02,1],[.18,.95],[.30,.80],[.40,.53],[.47,.23],[.5,.03]],
+   hullMass:16600,rigMass:160,equipmentMass:2300,ballastMass:3400,crewMass:85,hullCGX:-.68,hullCGY:.15,rigCGY:3.6,
+   ballastX:-.25,ballastY:-1.25,ballastVolume:.42,keelBottomY:-2.03,keelTopY:-.95,keelChord:5.6,keelArea:4.6,
+   helmInitialFraction:.35,helmGrowthSeconds:.45,helmSpeedReference:7,helmMinimumFraction:.7,helmReverseThreshold:.25,helmForwardThreshold:.25,
+   sailArea:2,mastX:-.4,mastTop:6.4,mastDragArea:0,railDragArea:0,broachYaw:0,boomY:3.4,boomLength:.8,sailLuff:1.6,sailCPChord:.3,sailCPHeight:4.0,
+   daggerArea:4.6,daggerDepth:3.18,daggerCPY:-1.5,daggerChord:5.6,daggerX:-1.1,keelDownwash:.45,rudderArea:1.25,rudderDepth:2.95,rudderChord:.85,rudderX:-5.75,
+   foilLiftSlope:2.6,foilInducedCD:.20,foilProfileCD:.012,
+   helmGain:.35,yawInertia:450000,rollInertia:62000,pitchInertia:330000,boomInertia:20,boomDamping:60,
+   hullLinearDrag:60,hullQuadraticDrag:135,hullWaveDrag:17,hullWaveHeelDrag:0,hullLateralLinear:900,hullCrossflowCD:.9,
+   yawLinearDamping:30000,yawQuadraticDamping:330000,heaveDamping:62000,rollDamping:28000,pitchDamping:110000,
+   boomMin:0,boomMax:1*D,sheetRate:.3,rudderMax:35*D,rudderRate:18*D,rudderCenterRate:22*D,
+   cockpitMinX:-6.0,cockpitMaxX:-1.55,cockpitHalfWidth:1.72,cockpitFloorY:.42,cockpitRadius:.15,crewX:.55,crewFloatVolume:.08,
+   hydroNx:16,hydroNz:8,hydroNy:6,mastFloatVolume:.02,rigDragLinear:60,rigDragQuadratic:40,rigRollDamping:9000,rigPitchDamping:18000,rigYawDamping:6000,capsizeAngle:104*D,
+   propulsion:{revs:8.4,diameter:.90,kt0:.48,kt1:.595,wake:.20,astern:.70,idle:.26,clutchSeconds:1.2,spoolSeconds:6,reverseSeconds:4,walkAstern:.075,walkAhead:.018,idleDrag:130,sternDrag:620,
+    position:{x:-5.05,y:-1.35,z:0},bowThrust:3400,bowPosition:{x:4.15,y:-.55,z:0}},
+   windage:{front:15,side:30,point:{x:.2,y:1.55,z:0}},loadPoints:{passengers:{x:-3.4,y:1.4,z:0},car:{x:-3.6,y:1.0,z:0}},rampHinge:{x:-6.1,y:.42},
+   ironsSpeed:0,ironsYawAcceleration:0,ironsMaxYawRate:0,courseScale:4,flotationVolume:40,color:'#f0683c'})
  };
  // Scale the explicit wing outline once to its stated projected area. Physics
  // and the two-element render mesh use this exact, inspectable table.
@@ -255,7 +301,7 @@
  function halfBeamAt(model,x){const p=get(model),a=p.hullSections;if(x<a[0][0]||x>a[a.length-1][0])return 0;for(let i=1;i<a.length;i++)if(x<=a[i][0])return mix(a[i-1][1],a[i][1],(x-a[i-1][0])/(a[i][0]-a[i-1][0]));return a[a.length-1][1];}
  function hullBottom(model,x,z){const p=get(model),w=halfBeamAt(p,x);if(w<=0)return p.deckY;const r=clamp(Math.abs(z)/w,0,1),u=x/(p.length*.52),depth=(p.hullDepth-p.rocker*u*u)*(.58+.42*Math.min(1,w/((p.hullBeam||p.beam)*.25)));return p.deckY-depth*(1-Math.pow(r,p.chinePower));}
  // Use the same span limits as the drawn blades and split twin-rudder area.
- for(const p of [CONFIGS.laser,CONFIGS.dinghy,CONFIGS.yacht]){
+ for(const p of [CONFIGS.laser,CONFIGS.dinghy,CONFIGS.yacht,CONFIGS.ferry]){
   const taper=.82;
   let rudderRoot=p.deckY-.10;
   if(p.id==='laser'){
@@ -265,8 +311,8 @@
    p.rudderOffset=p.rudderChord*.5;
    rudderRoot=hullBottom(p,p.rudderX,0);
   }
-  if(p.id==='yacht')rudderRoot=hullBottom(p,p.rudderX,0);
-  if(p.id==='laser'||p.id==='yacht')p.rudderDepth=p.deckY-rudderRoot+p.rudderArea/(p.rudderChord*(1+taper)*.5);
+  if(p.id==='yacht'||p.id==='ferry')rudderRoot=hullBottom(p,p.rudderX,0);
+  if(p.id==='laser'||p.id==='yacht'||p.id==='ferry')p.rudderDepth=p.deckY-rudderRoot+p.rudderArea/(p.rudderChord*(1+taper)*.5);
   p.waterBlades={
    board:{x:p.daggerX,root:p.keelTopY??hullBottom(p,p.daggerX,0),tip:p.keelBottomY??-p.daggerDepth,chord:p.daggerChord,area:p.daggerArea,taper:.78},
    rudder:{x:p.rudderX,root:rudderRoot,tip:p.deckY-p.rudderDepth,chord:p.rudderChord,area:p.rudderArea,taper,steering:true,
@@ -583,12 +629,12 @@
  }
  function cruiserSailPoint(model,sp){
   const spinnaker=sp.type==='spinnaker',side=sp.sideBlend??-1;
-  const swing=sp.swing??(spinnaker?-side*.25:side*.55),reach=spinnaker?2.7:2.5;
+  const swing=sp.swing??(spinnaker?-side*.25:side*.55),reach=spinnaker?2.7:model.gennakerReach??2.5;
   return {x:model.mastX+reach*Math.cos(swing),y:model.mastTop*(spinnaker?.58:.55),z:reach*Math.sin(swing)};
  }
  // Ease as the wind draws aft, and harden up as it comes forward.
- function cruiserSailSheet(type,angle){
-  const profile=cruiserSails[type]||cruiserSails.spinnaker;
+ function cruiserSailSheet(type,angle,model){
+  const profile=extraSailProfile(model,type);
   return clamp(profile.sheet+.32*(profile.trimAngle*D-Math.abs(angle)),.12,.88);
  }
  const cruiserSails=Object.freeze({
@@ -596,9 +642,18 @@
   gennaker:{name:'Gennaker',area:'gennakerArea',open:64,close:54,full:78,shadow:139,shadowLoss:.48,maxWind:16,sheet:.48,trimAngle:118,drag:.34,runDrag:.86,lift:.94,hint:'Til slør'},
   spinnaker:{name:'Spiler',area:'spinnakerArea',open:78,close:64,full:90,shadow:151,shadowLoss:.16,maxWind:16,sheet:.42,trimAngle:148,drag:.46,runDrag:1.12,lift:.92,hint:'Til dybt slør og læns'}
  });
+ // The light racer sails her gennaker higher and faster than the cruiser does,
+ // and the crew takes it down when she is pressed over too far. She surfs so
+ // fast that the apparent wind alone hides how hard it blows.
+ const racerSails=Object.freeze({
+  gennaker:{...cruiserSails.gennaker,open:62,close:52,full:71,maxWind:10,maxTrueWind:11,sheet:.50,trimAngle:104,drag:.26,lift:1.04,maxHeel:32,hint:'Til slør og læns i skarpe vinkler'}
+ });
+ function extraSailProfile(model,type){
+  return (model?.racingYacht&&racerSails[type])||cruiserSails[type]||cruiserSails.spinnaker;
+ }
  // Course over ground from the wind that gives the best way to windward,
  // measured in this model at 4-10 m/s. Used for the chart's laylines.
  for(const [id,angle] of Object.entries({laser:42,dinghy:43,yacht:46,ac75:61,ac72:64}))CONFIGS[id].upwindCourse=angle;
- root.SailingBoats={CONFIGS,cruiserSails,cruiserSailPoint,cruiserSailSwing,cruiserSailSheet,LIST:Object.values(CONFIGS),get,halfBeamAt,hullBottom,rudderPoint,laserRudderOutline,insideCockpit,crewPose,crewPoseAt,boomDistance,foilerCrewPositions,softSailReefScale,headsailScale,sailSpread,foilerSailScale,jointBetween,addPointInertia};
+ root.SailingBoats={CONFIGS,cruiserSails,extraSailProfile,cruiserSailPoint,cruiserSailSwing,cruiserSailSheet,LIST:Object.values(CONFIGS).filter(c=>c.kind!=='motor'),ALL:Object.values(CONFIGS),get,halfBeamAt,hullBottom,rudderPoint,laserRudderOutline,insideCockpit,crewPose,crewPoseAt,boomDistance,foilerCrewPositions,softSailReefScale,headsailScale,sailSpread,foilerSailScale,jointBetween,addPointInertia};
 
 });

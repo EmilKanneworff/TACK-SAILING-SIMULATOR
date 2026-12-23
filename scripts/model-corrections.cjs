@@ -250,7 +250,7 @@ function weightShifts() {
 }
 
 function waves() {
- const sites=[{x:1400,y:-1580,name:'bredt farvand'},{x:0,y:0,name:'kyst'},{x:0,y:-14000,name:'åben reference',shelter:false}];
+ const sites=[{x:1400,y:-1580,name:'bredt farvand'},{x:0,y:-190,name:'kyst'},{x:0,y:-14000,name:'åben reference',shelter:false}];
  return sites.map(({x,y,name,shelter=true})=>{
   const cases=[];
   for(const waveHeight of [0,2.5]) for(const chop of [0,1]){

@@ -85,6 +85,8 @@ test('a hard crew command survives the safety posture during righting', async ({
 });
 
 test('Turbåd 43 moves the rendered and physical crew onto the side deck from the normal controls', async ({ page }) => {
+ // The weight stays where the player puts it.
+ await page.addInitScript(()=>localStorage.setItem('fri-vind.settings.v3',JSON.stringify({personal:{crewReflex:false}})));
   await page.clock.install();
   await page.goto(game);
   await page.click('#startButton');

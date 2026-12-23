@@ -224,7 +224,9 @@ test('20 m/s from Faaborg leaves trim to the player and accepts keyboard helm an
   await page.clock.runFor(500);before=await read();
   if(before.flight==='foiling'&&before.wet<.02)break;
  }
- expect(before).toMatchObject({wind:20,flight:'foiling',ground:false,cap:false,reef:0,rudder:0});
+ expect(before).toMatchObject({wind:20,flight:'foiling',ground:false,cap:false,reef:0});
+ // The helmsman holds the course with a touch of rudder, no more.
+ expect(Math.abs(before.rudder)).toBeLessThan(.05);
  expect(before.visibleRatio).toBeCloseTo(before.physicalRatio,6);
  await page.keyboard.down('ArrowLeft');
  await page.clock.runFor(1400);

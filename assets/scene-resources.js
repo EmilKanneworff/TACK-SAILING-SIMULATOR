@@ -40,7 +40,7 @@
         resolve();
       })));
     }
-    resources={maps,ready:Promise.all(pending).then(()=>loaded)};
+    resources={maps,reach:{value:260},ready:Promise.all(pending).then(()=>loaded)};
     return resources;
   }
 
@@ -70,7 +70,12 @@
           const lip=front?Math.exp(-((y+.036)**2/.000045+x*x/.0011))*.21:0;
           const brow=front?Math.exp(-((y-.025)**2/.00010+(Math.abs(x)-.033)**2/.00024))*.20:0;
           const chin=Math.max(0,-y-.07)*1.8;
-          colors.push(1-brow-chin,1-lip-brow-chin,1-lip*.96-brow-chin);
+          // Short hair behind and above the ears, a few millimetres proud.
+          const rise=Math.max(0,Math.min(1,(y+.050+Math.max(0,z)*1.5)/.02)),ear=Math.abs(x)>.079&&y>-.05&&y<.035;
+          const hair=ear?0:rise*Math.max(0,Math.min(1,(.052+.4*Math.max(0,y)-z)/.02)),grow=1+.045*hair;
+          position[i]*=grow;position[i+2]=.02+(z-.02)*grow;
+          const mix=(value,dark)=>value+(dark-value)*hair;
+          colors.push(mix(1-brow-chin,.20),mix(1-lip-brow-chin,.17),mix(1-lip*.96-brow-chin,.15));
         }
         geometry.setAttribute('color',new T.Float32BufferAttribute(colors,3));
       }
@@ -131,15 +136,17 @@
         #include <opaque_fragment>
       `);
       if(!detailed)return;
+      shader.uniforms.siteReach=textures(T).reach;
       for(const key of ['sand','grass','earth','stone'])shader.uniforms['site_'+key]={value:maps[key]};
       shader.vertexShader='varying vec3 sitePosition;\n'+shader.vertexShader.replace('#include <begin_vertex>',
         '#include <begin_vertex>\n sitePosition=(modelMatrix*vec4(position,1.)).xyz;');
       shader.fragmentShader=`varying vec3 sitePosition;
+        uniform float siteReach;
         uniform sampler2D site_sand,site_grass,site_earth,site_stone;
         ${shader.fragmentShader}`.replace('#include <color_fragment>',`
         #include <color_fragment>
         float siteDistance=distance(cameraPosition,sitePosition);
-        if(siteDistance<260.){
+        if(siteDistance<siteReach){
           vec2 site=sitePosition.xz;
           float macro=sin(site.x*.088+sin(site.y*.071))*cos(site.y*.064-site.x*.027);
           float coast=smoothstep(.17,2.55,sitePosition.y+macro*.61);
@@ -152,9 +159,27 @@
           vec3 stone=texture2D(site_stone,site/5.2).rgb;
           vec3 photographic=mix(sand,mix(grass,soil,smoothstep(.18,.83,macro)*.48),coast);
           photographic=mix(photographic,stone,.78*rocks);
+          float grain=1.-smoothstep(24.,min(siteReach,900.),siteDistance);
+          if(siteReach>1000.&&sitePosition.y>1.4){
+            // Ultra: a patchwork of fields with hedges on the hills behind the coast.
+            vec2 field=mat2(.940,.342,-.342,.940)*site;
+            field+=9.*vec2(sin(field.y*.013),sin(field.x*.011));
+            float row=floor(field.y/118.);
+            vec2 plot=vec2(field.x/(150.+60.*fract(sin(row*78.2)*437.5))+fract(sin(row*12.9)*4375.5),field.y/118.);
+            vec2 cell=floor(plot),inside=min(fract(plot),1.-fract(plot))*vec2(170.,118.);
+            float kind=fract(sin(dot(cell,vec2(127.1,311.7)))*43758.5453);
+            vec3 crop=kind<.34?vec3(.088,.140,.036):kind<.58?vec3(.130,.168,.048):kind<.76?vec3(.245,.205,.080):kind<.88?vec3(.062,.105,.034):vec3(.128,.100,.062);
+            crop*=.90+.12*sin((kind<.5?field.x:field.y)*2.1)*(1.-smoothstep(60.,220.,siteDistance));
+            crop*=.82+.55*dot(grass,vec3(.45));
+            float hedge=1.-smoothstep(1.4,3.4+siteDistance*.0016,min(inside.x,inside.y));
+            crop=mix(crop,vec3(.026,.046,.017),hedge*.9);
+            float cultivated=smoothstep(1.4,4.5,sitePosition.y)*(1.-rocks*.8);
+            photographic=mix(photographic,crop,cultivated*smoothstep(30.,170.,siteDistance));
+            grain=max(grain,cultivated*(1.-.55*smoothstep(500.,siteReach,siteDistance)));
+          }
           // Blend after vertex colours, so the two albedos don't multiply
           // and darken the near coast. Fade back to the distant palette.
-          diffuseColor.rgb=mix(diffuseColor.rgb,photographic*1.12,.66*(1.-smoothstep(24.,260.,siteDistance)));
+          diffuseColor.rgb=mix(diffuseColor.rgb,photographic*1.12,mix(.66,.92,step(1000.,siteReach))*grain);
         }
       `);
     };

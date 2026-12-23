@@ -75,7 +75,7 @@ function solvedState(s,env,plan){
   fresh.rig.reef=s.rig.reef;
   fresh.rig.reefTarget=s.rig.reefTarget??s.rig.reef;
  }
- if(c.id==='yacht')fresh.spinnaker=null;
+ if(c.id==='yacht'||s.spinnaker)fresh.spinnaker=null;
  P.refresh(fresh,env);
  if(c.kind==='foiler'){const F=foils(),hull=F.hullLoads(fresh,env,F.massProperties(fresh),false);fresh.hydro=hull;F.foilLoads(fresh,env,0);F.updateStatus(fresh,hull);}else fresh.hydro=P.hydrostatics(fresh,env,false);
  fresh.ground=root.SailingWorld?.contact(fresh,c,env)||{contact:false,depth:90};

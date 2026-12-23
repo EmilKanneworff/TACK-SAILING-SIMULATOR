@@ -1,0 +1,52 @@
+'use strict';
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const vm = require('node:vm');
+const scope = vm.createContext({});
+require('../assets/simulation/boats')(scope);
+vm.runInContext(fs.readFileSync(path.resolve(__dirname, '../assets/crew-motion.js'), 'utf8'), scope);
+const { SailingBoats: B, SailingCrewMotion: M } = scope, D = 180 / Math.PI;
+const gap = (a, b) => Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z);
+
+function hike(side, demand, pose = 3) {
+  const s = { boatId: 'laser', crewPoseBlend: pose, crewPose: pose, crewSide: side, crewSideBlend: side, time: 0, boom: -side * .3, rudder: 0, sheet: .8 };
+  const body = B.crewPoseAt(s), scene = { laserDetailed: true, mastX: B.get('laser').mastX, rig: { boomY: .98, boomLength: 2.73 }, model: B.get('laser') };
+  const shown = M.pose(scene, body, s, 0, { hike: demand, fore: 0, side: 0, compression: 0, brace: 0, trim: 0, horizonRoll: 0 });
+  const torso = Math.atan2(shown.chest.y - shown.pelvis.y, side * (shown.chest.z - shown.pelvis.z)) * D;
+  const knee = q => 2 * Math.asin(gap(q.hips[0], q.feet[0]) / .94) * D;
+  return { body, shown, torso, knees: knee(shown), before: knee(body) };
+}
+
+test('the Laser sailor sits up in steady hiking and lies flat in a gust, with the same weight outboard', () => {
+  for (const side of [-1, 1]) {
+    const steady = hike(side, 1), gust = hike(side, 1.65);
+    assert.ok(steady.torso > 43 && steady.torso < 56, 'steady ' + steady.torso);
+    assert.ok(gust.torso < 18 && gust.torso > 0, 'gust ' + gust.torso);
+    assert.ok(steady.knees > steady.before + 20, 'legs ' + [steady.before, steady.knees]);
+    for (const { body, shown } of [steady, gust]) {
+      const seen = M.massCentre(shown), own = M.massCentre(body);
+      for (const axis of ['x', 'y', 'z']) assert.ok(Math.abs(own[axis] - body.cg[axis]) < 1e-9, 'shared segment masses');
+      assert.ok(Math.abs(seen.z - body.cg.z) < .02, 'visible weight ' + [seen.z, body.cg.z]);
+      assert.ok(Math.abs(seen.y - body.cg.y) < .06);
+      for (let i = 0; i < 2; i++) {
+        for (const [a, b, length] of [['hips', 'knees', .47], ['knees', 'feet', .47], ['shoulders', 'elbows', .32], ['elbows', 'hands', .31]])
+          assert.ok(Math.abs(gap(shown[a][i], shown[b][i]) - length) < .004, a + '-' + b);
+      }
+    }
+  }
+});
+
+test('the hiking posture starts and ends at the shared stance without a jump', () => {
+  for (const side of [-1, 1]) {
+    let last = hike(side, 1, 2);
+    for (let pose = 2.01; pose <= 3; pose += .01) {
+      const next = hike(side, 1, pose);
+      for (const joint of ['pelvis', 'chest', 'head']) assert.ok(gap(last.shown[joint], next.shown[joint]) < .03, joint + pose);
+      for (const joint of ['hands', 'knees', 'feet', 'elbows']) for (let i = 0; i < 2; i++)
+        assert.ok(gap(last.shown[joint][i], next.shown[joint][i]) < .05, joint + ' ' + pose);
+      last = next;
+    }
+  }
+});

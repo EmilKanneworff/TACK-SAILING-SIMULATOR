@@ -216,9 +216,13 @@ function updateReef(s,c,requested,dt){
 // lets the head of the main twist open. The top gives up its lift first, so
 // the heeling moment falls much faster than the drive.
 const HEAD_SHARE=.42,HEAD_ARM=1.47,FOOT_ARM=.66;
-function headTrim(s,c){
+function headTrim(s,c,easy){
  const eased=c.headTwist?clamp(s.rig?.headEase??0,0,1):0,top=HEAD_SHARE*(1-1.12*eased),lift=1-HEAD_SHARE+top;
- return {eased,lift,height:((1-HEAD_SHARE)*FOOT_ARM+top*HEAD_ARM)/lift};
+ // With the head fully eased and the windward foils still dragged upwards, the
+ // crew on the easy setting lets the whole wing out until the gust has passed.
+ const held=easy?Math.max(0,s.foiling?.windwardPull??0)/((s.hydro?.weight??0)||Infinity):0;
+ const out=1-0.75*eased*smooth(0.35,0.85,held);
+ return {eased,lift:lift*out,height:((1-HEAD_SHARE)*FOOT_ARM+top*HEAD_ARM)/lift};
 }
 function updateHeadTwist(s,c,easy,dt){
  if(!c.headTwist||!s.rig)return;
@@ -244,7 +248,7 @@ function aero(s,inputEnv,overrideWind){
  const spreadMain=B.sailSpread(c,'main',s),spreadJib=B.sailSpread(c,'jib',s);
  const areaMain=c.mainArea*scaleMain**2*spreadMain,areaJib=c.jibArea*scaleJib**2*spreadJib,activeArea=areaMain+areaJib;
  const result={wind,fx:0,fy:0,drive:0,sideForce:0,rollMoment:0,pitchMoment:0,yawMoment:0,alpha:0,cl:0,cd:0,lift:0,drag:0,luff:0,stall:0,exposure:0,qArea:0,twist:twist+(c.headTwist?.angle??0)*clamp(s.rig?.headEase??0,0,1),camber:c.camber,side};
- const flutter=P.sailFlutter(s.rig,.58),head=headTrim(s,c);
+ const flutter=P.sailFlutter(s.rig,.58),head=headTrim(s,c,env.difficulty==='easy');
  const along=bodyVector(s,V(1,0,0)),across=bodyVector(s,V(0,0,1));
  const aft=c.rigidWing?0:P.aftSailLoading(wind.avx*a.fx+wind.avy*a.fy,aws),chordArm=P.loadedChordArm(c,aft);
  for(const [name,area,scale,beta,px,py]of [['main',areaMain,scaleMain,s.boom+(s.rig?.sideBlend??side)*twist*.35+(c.rigidWing?0:flutter*.48),c.mainCPX,c.mainCPHeight],['jib',areaJib,scaleJib,jibAngle+P.sailFlutter(s.rig,.58,true)*.36,c.jibCPX,c.jibCPHeight]]){

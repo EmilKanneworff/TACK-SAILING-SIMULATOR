@@ -165,7 +165,7 @@ test('the short sea can exist alone and responds to wind, fetch and depth',async
   P.advanceWaveProfile(state,fresh);
   P.advanceWaveProfile(state,windy);
   const growth=[0,6,24,90].map(t=>P.windWaveAt(t,state.waveProfile,windy).scale);
-  const island=SailingWorld.ISLANDS.find(i=>i.id==='bjorno'),x=ArchipelagoData.fromMetric(1500,0).x;
+  const island=SailingWorld.ISLANDS.find(i=>i.id==='bjorno'),x=ArchipelagoData.fromMetric(1500,-3000).x;
   let shore=island.minY;while(SailingWorld.islandSample(island,x,shore).distance>=0)shore++;
   const y=shore-70,lee={...base,chop:1,waveHeight:1.15};
   const leeProfile=P.waveProfileFor(lee);

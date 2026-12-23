@@ -213,7 +213,7 @@ function geometrySweep(runtime) {
 
 function waveSites(runtime) {
  const {SailPhysics:P,SailingWorld:W,SailingWaterDepth:D}=runtime;
- const sites=[{name:'Åbent syd for Lyø',x:-775,y:-2400},{name:'Læ ved Faaborg',x:0,y:0},
+ const sites=[{name:'Åbent syd for Lyø',x:-775,y:-2400},{name:'Læ ved Faaborg',x:0,y:-190},
   {name:'Øst for Svelmø',x:1400,y:-1580}];
  return sites.map(site=>{
   const {x,y}=site,bed=W.sample(x,y);

@@ -571,6 +571,8 @@ test('portrait resizing keeps the boat in frame and enlarged race text leaves th
 });
 
 test('every boat loads the photographic environment and has skinned crew at physical stations',async({page})=>{
+ // The weight stays where the player puts it.
+ await page.addInitScript(()=>localStorage.setItem('fri-vind.settings.v3',JSON.stringify({personal:{crewReflex:false}})));
   test.setTimeout(60000);
   const errors=[];
   page.on('pageerror',error=>errors.push(error.message));

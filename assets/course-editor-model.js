@@ -7,7 +7,7 @@
   } else root.FriVindCourseEditorModel = factory(root.ArchipelagoData);
 })(typeof globalThis !== 'undefined' ? globalThis : this, function (map) {
   'use strict';
-  const MAP = map.version, METRIC_MAP = 'faaborg-metric-1', LEGACY_MAP = 'faaborg-hand-drawn-1', VERSION = 1, TAU = 2 * Math.PI;
+  const MAP = map.version, QUARTER_MAP = map.quarterVersion, METRIC_MAP = 'faaborg-metric-1', LEGACY_MAP = 'faaborg-hand-drawn-1', VERSION = 1, TAU = 2 * Math.PI;
   const add = (a,b) => ({x:a.x+b.x,y:a.y+b.y});
   const sub = (a,b) => ({x:a.x-b.x,y:a.y-b.y});
   const mul = (a,n) => ({x:a.x*n,y:a.y*n});
@@ -34,13 +34,21 @@
     const sum=boats.reduce((n,b)=>n+1.5*b.length+Math.max(0,b.beam||0)*.6,0);
     return sum*(1+Math.max(0,wind-6)*.025+Math.max(0,waves)*.12);
   }
+  // A course from an earlier map keeps its shape and compass directions. It
+  // follows the geographic place of its start line if that is near a harbour.
+  function moved(d) {
+    const scale=d?.map===METRIC_MAP?map.horizontalScale:d?.map===QUARTER_MAP?1:0;
+    if(!scale||!point(d.start?.a)||!point(d.start?.b))return null;
+    const at=mul(centre(d.start),scale),place=map.fromMetric(at.x/map.horizontalScale,at.y/map.horizontalScale),shift=sub(place,at);
+    return p=>({...p,...add(mul(p,scale),shift)});
+  }
   function validate(d, terrain) {
     const issues=[], error=(message)=>issues.push({level:'error',message});
     if (!d || typeof d!=='object' || Array.isArray(d)) return [{level:'error',message:'Filen indeholder ikke en bane.'}];
-    if (d.version!==VERSION || ![MAP,METRIC_MAP,LEGACY_MAP].includes(d.map)) error('Banens version eller kort passer ikke til dette spil.');
-    if (terrain && d.map===METRIC_MAP){
-      const heightAt=terrain;
-      terrain=(x,y)=>{const p=map.fromMetric(x,y);return heightAt(p.x,p.y);};
+    if (d.version!==VERSION || ![MAP,QUARTER_MAP,METRIC_MAP,LEGACY_MAP].includes(d.map)) error('Banens version eller kort passer ikke til dette spil.');
+    if (terrain && moved(d)){
+      const heightAt=terrain,place=moved(d);
+      terrain=(x,y)=>{const p=place({x,y});return heightAt(p.x,p.y);};
     }
     if (typeof d.id!=='string' || !d.id || typeof d.name!=='string' || !d.name.trim() || d.name.length>100) error('Banen mangler et gyldigt navn eller id.');
     if (!d.weather || !Number.isFinite(d.weather.direction) || d.weather.direction<0 || d.weather.direction>=360 || !Number.isFinite(d.weather.speed) || d.weather.speed<0 || d.weather.speed>20) error('Referencevinden er ugyldig.');
@@ -69,8 +77,8 @@
     return issues;
   }
   function onCurrentMap(d){
-    if(d?.map!==METRIC_MAP||validate(d).length)return d;
-    const toPoint=p=>({...p,...map.fromMetric(p.x,p.y)});
+    const toPoint=moved(d);
+    if(!toPoint||validate(d).length)return d;
     const toLine=l=>({...l,a:toPoint(l.a),b:toPoint(l.b)});
     return {...d,map:MAP,start:toLine(d.start),finish:toLine(d.finish),marks:d.marks.map(toPoint)};
   }

@@ -7,6 +7,16 @@ test.use({launchOptions:{executablePath:process.env.CHROME_PATH||
  '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',args:['--enable-unsafe-swiftshader']}});
 const game=process.env.TACK_URL||pathToFileURL(resolve('index.html')).href;
 
+// These tests steer the weight by hand. The sailor's own reflex has its own
+// tests at the end of the file.
+test.beforeEach(async({page},info)=>{
+ if(info.title.startsWith('Auto:'))return;
+ await page.addInitScript(()=>{
+  if(!localStorage.getItem('fri-vind.settings.v3'))
+   localStorage.setItem('fri-vind.settings.v3',JSON.stringify({personal:{crewReflex:false}}));
+ });
+});
+
 async function setUpLaserTack(page,side,{speed=9,difficulty='hard'}={}){
  await page.clock.install();
  await page.goto(game);
@@ -36,7 +46,7 @@ test('Z and X keep the selected fore-and-aft weight after release',async({page})
  await page.clock.runFor(1600);
  await expect(target).toHaveValue('-50');
  expect(await offset()).toBeCloseTo(-.5,2);
- await expect(page.locator('#dockForeAft')).toHaveText(/2[12] cm agter/);
+ await expect(page.locator('#dockForeAft')).toHaveText(/35 cm agter/);
  await page.keyboard.down('x');
  await page.clock.runFor(900);
  await page.keyboard.up('x');
@@ -57,7 +67,7 @@ test('at 285 degrees with 9.7 m/s from west, the Laser suggests bearing away and
  await setUpLaserTack(page,1,{speed:9.7});
  await page.evaluate(()=>{
   const {state,env}=SAILING_GAME,P=SailPhysics,theta=(90-285)*P.DEG,speed=1.9/1.9438444924;
-  Object.assign(env,{direction:270,waveHeight:0,chop:0,crewPose:1});
+  Object.assign(env,{direction:270,waveHeight:0,chop:0,crewPose:1,helmHold:false});
   Object.assign(state,P.createState({boatId:'laser',x:0,y:-5000,theta,
    vx:speed*Math.cos(theta),vy:speed*Math.sin(theta),sheet:1,crewPose:1,crewSide:1},env));
   state.windClimate={speed:9.7,direction:270,gusts:0};
@@ -654,4 +664,33 @@ test('Laser debug shows the rendered rudder, water heights and submerged force p
  await page.keyboard.press('Backquote');
  await page.clock.runFor(70);
  expect(await page.evaluate(()=>SAILING_GAME.scene.rudderDebug.visible)).toBe(false);
+});
+
+test('Auto: the sailor hikes out in 12 m/s, keys 1–3 take over and 4 gives the weight back',async({page})=>{
+ await page.clock.install();
+ await page.goto(game);
+ await page.click('#startButton');
+ await page.clock.pauseAt(await page.evaluate(()=>Date.now()+500));
+ await page.evaluate(()=>{
+  const P=SailPhysics,{env,state}=SAILING_GAME;
+  Object.assign(env,{speed:12,direction:0,waveHeight:.4,gusts:.3,shelter:false});
+  Object.assign(state,P.createState({boatId:'laser',x:0,y:-13000,theta:0,sheet:.37,vx:3.6,vy:0,crew:-1,crewPose:2},env));
+  SailingWeather.initialize(state,env);
+  const sheet=document.getElementById('sheetControl');
+  sheet.value='22';sheet.dispatchEvent(new Event('input',{bubbles:true}));
+  document.getElementById('sea').focus({preventScroll:true});
+ });
+ const read=()=>page.evaluate(()=>{const s=SAILING_GAME.state;return{pose:s.crewPoseBlend,target:s.crewTarget.pose,side:s.crewSide,heel:Math.abs(s.heel)*180/Math.PI,
+  knots:Math.hypot(s.vx,s.vy)*1.944,capsized:s.capsized,auto:document.getElementById('poseAuto').getAttribute('aria-pressed')}});
+ const run=[];
+ for(let i=0;i<24;i++){await page.clock.runFor(500);run.push(await read());}
+ expect(run.some(r=>r.capsized)).toBe(false);
+ expect(Math.max(...run.map(r=>r.pose))).toBeGreaterThan(2.8);
+ expect(run.slice(6).reduce((sum,r)=>sum+r.heel,0)/(run.length-6)).toBeLessThan(15);
+ expect(Math.max(...run.map(r=>r.knots))).toBeGreaterThan(9);
+ expect(run.every(r=>r.side===-1&&r.auto==='true')).toBe(true);
+ await page.keyboard.press('2');
+ for(let i=0;i<6;i++){await page.clock.runFor(300);const now=await read();expect(now.auto).toBe('false');expect(now.target).toBe(2);}
+ await page.keyboard.press('4');await page.clock.runFor(100);
+ expect((await read()).auto).toBe('true');
 });

@@ -28,6 +28,60 @@
     return {reach:mix(a.reach,b.reach),rise:mix(a.rise,b.rise),
       out:mix(a.out??0,b.out??0),look:mix(a.look,b.look)};
   }
+  // How hard the sail asks for weight outboard: 0 light, about 1 in steady full
+  // hiking and up to 2 in a gust, when the boat heels before the sail is eased.
+  function hikeDemand(s){
+    const heel=(s.heel||0)*Math.sign(s.boom||-(s.crewSide||-1));
+    return clamp(Math.abs(s.sail?.rollMoment??430)/430,0,1.5)*.93+smooth((heel-.16)/.18)*.55;
+  }
+  // Torso angle from vertical. Most of the time the sailor sits about 50 degrees
+  // up from the horizontal on straighter legs, and lies out flat only in a gust.
+  const hikeLean=demand=>.48+.16*smooth((demand-.35)/.65)+.68*smooth((demand-1.16)/.44);
+  // The weight stays where the physics has it. A raised torso moves the seat out
+  // over the gunwale and down; a flat one brings it in again.
+  function hikePosture(out,body,demand,amount){
+    if(amount<=0)return;
+    const side=Math.sign(body.side)||1,change=(hikeLean(demand)-Math.abs(body.lean))*amount*side;
+    const cos=Math.cos(change),sin=Math.sin(change),hip=body.pelvis;
+    const turn=(p,from)=>{
+      const y=from.y-hip.y,z=from.z-hip.z;
+      p.y=hip.y+y*cos-z*sin;p.z=hip.z+z*cos+y*sin;
+    };
+    turn(out.chest,body.chest);turn(out.head,body.head);
+    out.shoulders.forEach((p,i)=>turn(p,body.shoulders[i]));
+    // The hands follow half way, still holding tiller extension and sheet.
+    out.hands.forEach((p,i)=>{turn(p,body.hands[i]);blendPoint(p,body.hands[i],.5);});
+    // Shins under the strap rather than heels: the legs straighten.
+    for(const p of out.feet)advance(p,0,.02*amount,-.155*side*amount);
+    const seat=[out.pelvis,...out.hips],upper=[...seat,out.chest,out.head,...out.shoulders];
+    for(let pass=0;pass<4;pass++){
+      for(let i=0;i<2;i++){
+        out.knees[i]=solve(out.hips[i],out.feet[i],body.hips[i],body.knees[i],body.feet[i],true);
+        out.elbows[i]=solve(out.shoulders[i],out.hands[i],body.shoulders[i],body.elbows[i],body.hands[i]);
+      }
+      const now=massCentre(out);
+      // Seat, torso and half of the legs move together: about .88 of the mass.
+      // Lying flat may drop it a little, but never lifts the seat off the rail.
+      const dy=Math.min((body.cg.y-now.y)/.88,hip.y+.02-out.pelvis.y),dz=(body.cg.z-now.z)/.88;
+      for(const p of upper)advance(p,0,dy,dz);
+      for(const p of out.hands)advance(p,0,dy,dz);
+    }
+    for(let i=0;i<2;i++){
+      out.knees[i]=solve(out.hips[i],out.feet[i],body.hips[i],body.knees[i],body.feet[i],true);
+      out.elbows[i]=solve(out.shoulders[i],out.hands[i],body.shoulders[i],body.elbows[i],body.hands[i]);
+    }
+  }
+  // Same segment masses as the shared physics stance in boats.js.
+  function massCentre(q){
+    const c={x:0,y:0,z:0};
+    const add=(mass,...points)=>{for(const p of points)advance(c,p.x*mass/75/points.length,p.y*mass/75/points.length,p.z*mass/75/points.length);};
+    add(27,q.pelvis,q.chest);add(8,q.pelvis);add(6,q.head);
+    for(let i=0;i<2;i++){
+      add(8,q.hips[i],q.knees[i]);add(4,q.knees[i],q.feet[i]);add(1,q.feet[i]);
+      add(2,q.shoulders[i],q.elbows[i]);add(1.5,q.elbows[i],q.hands[i]);add(.5,q.hands[i]);
+    }
+    return c;
+  }
   function laserPose(scene,out,body,s,balance,transfer,crossing,side,direction,poseBlend){
     const index=clamp(Math.floor(poseBlend)-1,0,1);
     const stance=interpolatePose(laserStances[index],laserStances[index+1],poseBlend-index-1);
@@ -35,6 +89,7 @@
     const from=laserTransfer[upper-1],to=laserTransfer[upper];
     const move=interpolatePose(from,to,(transfer-from.at)/(to.at-from.at));
     const duck=body.duck||0,free=1-.80*duck;
+    hikePosture(out,body,balance.hike??1,smooth(poseBlend-2)*(1-duck)*smooth((Math.abs(side)-.55)/.4));
     const breathing=Math.sin(s.time*1.63)*.009;
     const rise=(stance.rise+balance.compression+breathing-balance.brace*.111)*free+move.rise*crossing;
     const fore=(stance.reach+balance.fore+.049*balance.brace)*free+move.reach*crossing;
@@ -76,7 +131,7 @@
     const v=station?P.pointMotion(s,P.bodyOffset(s,station)):{x:s.vx,y:s.vy,z:s.heaveVelocity||0};
     const vx=v.x,vy=v.y,rise=v.z;
     if(!previous||s.time<previous.time||s.time-previous.time>.5||distance(previous,{x:s.x,y:s.y,z:0})>30){
-      return {x:s.x,y:s.y,z:0,time:s.time,vx,vy,rise,sheet:s.sheet??0,fore:0,side:0,horizonRoll:0,compression:0,brace:0,trim:0};
+      return {x:s.x,y:s.y,z:0,time:s.time,vx,vy,rise,sheet:s.sheet??0,hike:hikeDemand(s),fore:0,side:0,horizonRoll:0,compression:0,brace:0,trim:0};
     }
     if(s.time===previous.time)return previous;
     const step=s.time-previous.time,mix=1-Math.exp(-step*7);
@@ -94,6 +149,7 @@
     const brace=Math.max(bowImpact,smooth((vertical-1.8)/4.7)*smooth((-previous.rise-.12)/.75));
     const sheet=s.sheet??0,trim=smooth(Math.abs(sheet-previous.sheet)/(step*.44));
     return {x:s.x,y:s.y,z:0,time:s.time,vx,vy,rise,sheet,
+      hike:previous.hike+(hikeDemand(s)-previous.hike)*(1-Math.exp(-step*2.6)),
       fore:previous.fore+(fore-previous.fore)*mix,side:previous.side+(side-previous.side)*mix,
       horizonRoll:previous.horizonRoll+(horizonRoll-previous.horizonRoll)*mix,
       compression:previous.compression+(compression-previous.compression)*mix,
@@ -158,7 +214,8 @@
     advance(out.chest,reach,settle,lean);
     advance(out.head,reach*1.3,settle-.07*duck,lean*1.22);
 
-    const cockpit=scene.cockpitFor?.();
+    const cockpit=scene.cockpitFor?.(),raised=s.spinnaker?.hoist||0;
+    const hauled=index&&scene.model.racingYacht?smooth(10*raised*(1-raised)):0;
     for(let i=0;i<2;i++){
       advance(out.shoulders[i],reach,settle,lean);
       // Alternate plants during a cross-deck transfer. A hiked jolle keeps
@@ -194,13 +251,13 @@
       }
     }else if(scene.isYacht&&index===0&&scene.helmWheel){
       const wheel=scene.helmWheel.position;
-      const angle=-.90+scene.helmWheel.rotation.x,radius=.43;
+      const angle=side*.90+scene.helmWheel.rotation.x,radius=.43;
       hold(1,{x:wheel.x,y:wheel.y+Math.cos(angle)*radius,z:wheel.z+Math.sin(angle)*radius},1-duck);
     }else if(scene.isYacht){
       const hoist=s.spinnaker?.hoist||0;
       const sail=index===1?s.sail?.jib:index===2&&hoist>0?s.sail?.spinnaker:s.sail?.main;
       const trim=clamp(sail?.trim??s.sheet??.45,0,1);
-      const loading=4*hoist*(1-hoist),work=index===1?.16:index===2?.095:.034;
+      const loading=4*hoist*(1-hoist),hoisting=hauled,work=index===1?.16:index===2?.095:.034;
       advance(out.hands[1],work*(1-trim*1.7)+loading*.14,loading*(index===1?.12:.045)-.045,-side*.07);
       if(cockpit)hold(0,{x:out.pelvis.x-.22,y:scene.model.deckY+.16,z:side*(cockpit.halfWidth+.04)},.6+loading*.28);
       const hauling=scene.winchWork,handle=index===1&&scene.winchHandles?.find(h=>h.side===Math.sign(side));
@@ -208,6 +265,15 @@
         // The trimmer leans over the winch and follows the handle round.
         const at=handle.mesh.position,turn=handle.mesh.rotation.y;
         hold(1,{x:at.x+.25*Math.cos(turn),y:at.y+.10,z:at.z-.25*Math.sin(turn)},smooth(hauling.haul*1.5));
+      }
+      if(hoisting>0){
+        // Racer: one tails the halyard hand over hand, the other gathers cloth
+        // and sheet. Both work close to the chest, whatever seat they have.
+        const pull=(s.time||0)*8.5+index*1.3;
+        for(let i=0;i<2;i++){
+          const at=Math.sin(pull+i*Math.PI);
+          hold(i,{x:out.chest.x+.30+.06*at,y:out.chest.y-.06+.20*at,z:out.chest.z-side*(.12+.05*at)+(i?.05:-.05)},hoisting);
+        }
       }
     }else if(scene.isFoiler){
       const wheel=scene.foilingCrew?.[index]?.wheel;
@@ -233,7 +299,7 @@
       }
     }
 
-    const wire=scene.model.racingYacht?smooth((poseBlend-2.05)/.6)*smooth((Math.abs(side)-.4)/.5):0;
+    const wire=scene.model.racingYacht?(1-hauled)*smooth((poseBlend-2.05)/.6)*smooth((Math.abs(side)-.4)/.5):0;
     if(wire>0){
       // Out on the wire the aft hand keeps the trapeze handle. The other
       // rests on the thigh with the sheet, or stays on the tiller.
@@ -257,5 +323,5 @@
     return out;
   }
 
-  global.SailingCrewMotion={pose,balance};
+  global.SailingCrewMotion={pose,balance,hikeDemand,massCentre};
 })(globalThis);

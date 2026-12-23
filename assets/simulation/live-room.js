@@ -19,8 +19,11 @@ function makeWorld(env) {
   return world;
 }
 
+// An unattended ferry stops her engine and thruster. Gate, lines and lights
+// stay as ordered, so a short dropout cannot cast her off with the ramp down.
 function neutral(control = {}) {
-  return { ...control, steer: 0, trim: 0, sheetTarget: undefined, crew: 0,
+  const motor = control.motor && { ...control.motor, throttle: 0, bow: 0, horn: false };
+  return { ...control, ...(motor && { motor }), steer: 0, trim: 0, sheetTarget: undefined, crew: 0,
     crewInput: control.crewInput === undefined ? undefined : null,
     foreAft: control.foreAft ?? 0, crewPose: control.crewPose ?? 2 };
 }
@@ -176,7 +179,7 @@ class RoomSimulation {
       const player = players.get(id);
       const control = player.ws && now-player.inputAt<700 ? player.control : neutral(player.control);
       before.set(id,{ x:state.x,y:state.y,theta:state.theta,heel:state.heel,pitch:state.pitch,capsized:state.capsized,recovering:state.recovering });
-      Sim.stepFleetBoat(state,control,{...active,ironsHelp:control.ironsHelp,controlRate:control.controlRate,
+      Sim.stepFleetBoat(state,control,{...active,ironsHelp:control.ironsHelp,helmHold:control.helmHold!==false,controlRate:control.controlRate,
         controlSensitivity:control.controlSensitivity,motionDamping:control.motionDamping},fixedDt,world,now);
       if (player.lastSeq>=0) this.acks[id] = player.lastSeq;
       const race = this.races.get(id);

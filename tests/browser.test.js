@@ -65,7 +65,7 @@ test('all five boats start underway in deep water with manual steering and trim'
   await page.goto(process.env.TACK_URL||pathToFileURL(path.resolve('index.html')).href);
   await (await introOption(page,'#introBoat')).selectOption('yacht');
   await (await introOption(page,'#introDifficulty')).selectOption('hard');
-  await page.clock.pauseAt(await page.evaluate(()=>Date.now()+100));
+  await page.clock.pauseAt(await page.evaluate(()=>Date.now()+1000));
   await page.click('#startButton');
 
   const read=()=>page.evaluate(()=>{
@@ -109,6 +109,8 @@ test('solo race trim builds forward drive from rest during the countdown',async(
   await page.goto(process.env.TACK_URL||pathToFileURL(path.resolve('index.html')).href);
   await (await introOption(page,'#introBoat')).selectOption('yacht');
   await page.clock.pauseAt(await page.evaluate(()=>Date.now()+100));
+  // Gusts depend on place. Keep the limit about the boat, not where the course lies.
+  await page.evaluate(()=>{SAILING_GAME.env.gusts=0;});
   await page.click('#introCourse');
   const read=()=>page.evaluate(()=>{
     const {state,course}=SAILING_GAME;
@@ -145,7 +147,11 @@ test('a tap between physics frames gives one input step without sticking',async(
   await page.click('#startButton');
   await page.clock.pauseAt(await page.evaluate(()=>Date.now()+85));
   const read=()=>page.evaluate(()=>{const s=SAILING_GAME.state;return {sheet:s.sheet,time:s.time,helm:s.rudder};});
+  await page.evaluate(()=>{SAILING_GAME.env.helmHold=false;});
+  // The helm may be mid-correction. Let it come to rest before the tap.
+  await page.clock.runFor(300);
   const before=await read();
+  expect(before.helm).toBe(0);
   await page.keyboard.press('ArrowRight');
   await page.keyboard.press('ArrowUp');
   expect(await read()).toEqual(before);
@@ -165,11 +171,34 @@ test('a tap between physics frames gives one input step without sticking',async(
   expect((await read()).helm).toBe(0);
 });
 
+test('the helmsman holds the course after a turn, and the setting frees the helm',async({page})=>{
+  await page.clock.install();
+  await page.goto(pathToFileURL(path.resolve('index.html')).href);
+  await page.click('#startButton');
+  await page.clock.pauseAt(await page.evaluate(()=>Date.now()+85));
+  const read=()=>page.evaluate(()=>{const s=SAILING_GAME.state;return {heading:s.theta/SailPhysics.DEG,helm:s.rudder,course:s.helmCourse,input:s.steerIntent};});
+  expect(await page.locator('#helmHold').isChecked()).toBe(true);
+  await page.keyboard.down('ArrowRight');
+  await page.clock.runFor(700);
+  await page.keyboard.up('ArrowRight');
+  await page.clock.runFor(1700);
+  const settled=await read();
+  expect(settled.input).toBe(0);
+  expect(settled.course).not.toBeNull();
+  await page.clock.runFor(3000);
+  expect(Math.abs((await read()).heading-settled.heading)).toBeLessThan(4);
+  await page.evaluate(()=>{const box=document.getElementById('helmHold');box.checked=false;box.dispatchEvent(new Event('change'));});
+  await page.clock.runFor(600);
+  expect(await read()).toMatchObject({helm:0,course:null});
+});
+
 test('focus loss clears held controls and discards accumulated time',async({page})=>{
   await page.clock.install();
   await page.goto(pathToFileURL(path.resolve('index.html')).href);
   await page.click('#startButton');
   await page.clock.runFor(2500);
+  // The clock only moves when told to, also on a busy computer.
+  await page.clock.pauseAt(await page.evaluate(()=>Date.now()+200));
   await page.keyboard.down('ArrowRight');
   await page.clock.runFor(350);
   const read=()=>page.evaluate(()=>({pause:SAILING_GAME.paused,time:SAILING_GAME.state.time,input:SAILING_GAME.state.steerIntent}));
@@ -268,7 +297,7 @@ test('the on-screen rudder turns the Laser and releases even outside the button'
   await page.clock.pauseAt(await page.evaluate(()=>Date.now()+120));
   await page.evaluate(()=>{
     const {state,env}=SAILING_GAME,P=SailPhysics,theta=-28*P.DEG,speed=5/1.94384;
-    Object.assign(env,{speed:7.8,direction:90,gusts:0,waveHeight:.35,chop:.4,shelter:false});
+    Object.assign(env,{speed:7.8,direction:90,gusts:0,waveHeight:.35,chop:.4,shelter:false,helmHold:false});
     Object.assign(state,TackSimulation.createBoat('laser',{x:0,y:-1500,theta,
       vx:speed*Math.cos(theta),vy:speed*Math.sin(theta),sheet:P.sheetFromTrim(.939,'laser'),
       crewPose:3,crewPoseBlend:3,crewSide:-1,crewSideBlend:-1},env),{windClimate:{speed:7.8,direction:90,gusts:0}});

@@ -8,15 +8,16 @@ const { chromium } = require('@playwright/test');
 const viewport = { width: 1120, height: 700 };
 const deviceScaleFactor = 1.5;
 const stages = [
-  { name: 'havn', boat: 'laser', x: 4, y: -47, heading: -1.5, speed: 2, camera: 0 },
+  { name: 'havn', boat: 'laser', x: 4, y: -150, heading: -1.5, speed: 2, camera: 0 },
+  { name: 'havneindloeb', boat: 'laser', x: -12, y: -150, heading: 1.5, speed: 2, camera: 0 },
   { name: 'kyst', boat: 'yacht', x: -180, y: -340, heading: -.65, speed: 3, camera: 0, turn: true },
   { name: 'aabent', boat: 'laser', x: -1900, y: -2170, heading: -.45, speed: 4, camera: 0 },
   { name: 'opretning', boat: 'laser', x: -1900, y: -2170, heading: -.45, speed: 4, camera: 0, recover: true },
   { name: 'foil', boat: 'ac75', x: -1610, y: -1930, heading: -.40, speed: 11, heave: 1.12, camera: 1 },
   { name: 'seks', boat: 'laser', x: -1900, y: -2170, heading: -.45, speed: 4, camera: 1, fleet: true },
-  { name: 'retur', boat: 'laser', x: 4, y: -47, heading: -1.5, speed: 2, camera: 0 },
+  { name: 'retur', boat: 'laser', x: 4, y: -150, heading: -1.5, speed: 2, camera: 0 },
   { name: 'aabent-igen', boat: 'laser', x: -1900, y: -2170, heading: -.45, speed: 4, camera: 0 },
-  { name: 'retur-igen', boat: 'laser', x: 4, y: -47, heading: -1.5, speed: 2, camera: 0 }
+  { name: 'retur-igen', boat: 'laser', x: 4, y: -150, heading: -1.5, speed: 2, camera: 0 }
 ];
 
 function installProbe() {
