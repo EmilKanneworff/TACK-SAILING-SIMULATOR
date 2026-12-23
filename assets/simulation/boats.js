@@ -339,6 +339,11 @@
     y:u*u*leading.y+2*u*t*control.y+t*t*trailing.y});
   }
   outline.push({x:root-c*.5,y:blade.root});
+  if(blade.kick){
+   // Tipped up about the bolt at the leading edge of the rudder head.
+   const cos=Math.cos(blade.kick),sin=Math.sin(blade.kick);
+   for(const q of outline){const x=q.x-(root+c*.5),y=q.y-blade.root;q.x=root+c*.5+x*cos+y*sin;q.y=blade.root-x*sin+y*cos;}
+  }
   return outline;
  }
  function insideCockpit(model,x,z){const p=get(model),c=p.cockpit,r=c.radius,ax=Math.max(c.minX+r-x,0,x-(c.maxX-r)),az=Math.max(Math.abs(z)-(c.halfWidth-r),0);return ax*ax+az*az<=r*r&&x>=c.minX&&x<=c.maxX&&Math.abs(z)<=c.halfWidth;}

@@ -247,9 +247,13 @@ function dockClear(x,y,radius){
  const edges=dockGrid.get(key(cell(x),cell(y)));
  return !edges||!nearestDock(edges,x,y,radius);
 }
+// Quays, jetties and pontoons a line can be made fast to.
+function docksNear(x,y){
+ return dockGrid.get(key(cell(x),cell(y)))?.filter(e=>e.id!=='moored');
+}
 function dockContact(s,c,out,edges){
  const P=g.SailPhysics,axis=P.axes(s.theta),mass=c.mass*(s.massScale||1);
- const ferry=c.kind==='motor',offsets=c.hullOffsets||[0],share=mass/(5*offsets.length),radius=clamp(.19*c.beam,.26,.88);
+ const ferry=c.kind==='motor',gear=s.gear&&g.SailingGear,pad=gear?gear.fenderPad(s,c):0,offsets=c.hullOffsets||[0],share=mass/(5*offsets.length),radius=clamp(.19*c.beam,.26,.88);
  for(const offset of offsets)for(const fraction of [-.42,-.22,0,.22,.42]){
   const x=fraction*c.length,beam=g.SailingBoats.halfBeamAt(c,x);
   let nearest=null;
@@ -257,14 +261,16 @@ function dockContact(s,c,out,edges){
    const p={x,y:ferry?c.hullCGY:c.deckY*.4,z:offset+side*Math.max(0,beam-radius)};
    const wp=P.bodyPoint(s,p);
    if(wp.z>c.hullDepth*.55+1)continue;
-   const hit=nearestDock(edges,wp.x,wp.y,radius);
+   const hit=nearestDock(edges,wp.x,wp.y,radius+pad);
    if(hit&&(!nearest||hit.penetration>nearest.hit.penetration))nearest={hit,wp,p};
   }
   if(!nearest)continue;
   const {hit:{nx,ny,penetration,id},wp,p}=nearest,q=P.bodyOffset(s,p),v=P.pointMotion(s,q,axis);
   const approach=v.x*nx+v.y*ny;
   // The ferry lies on soft fenders at her rubbing strake: a push, not a kick.
-  const force=share*(ferry?clamp(150*penetration-20*approach,0,30):clamp(625*penetration-46*approach,0,125));
+  const hard=depth=>ferry?clamp(150*depth-20*approach,0,30):clamp(625*depth-46*approach,0,125);
+  const force=share*(pad?gear.fenderForce(pad,penetration,approach,hard):hard(penetration));
+  if(pad){out.fenders??={load:0,side:Math.sign(-nx*axis.rx-ny*axis.ry)||1};out.fenders.load+=force;}
   const fx=force*nx,fy=force*ny;
   const moment=P.forceMoment(s,p,fx*axis.fx+fy*axis.fy,fx*axis.rx+fy*axis.ry);
   out.fx+=fx;out.fy+=fy;out.yaw+=moment.yaw;out.roll+=moment.roll;out.pitch+=moment.pitch;
@@ -305,7 +311,8 @@ function contact(s,c,env={}){
  const foilKeys=c.kind==='foiler'&&s.foils&&F?F.foilKeys(s):[];
  const m=mass/(points.length+foilKeys.length),k=m*9.81/.045,damping=2*Math.sqrt(k*m)*.82;
  function inspect(p){
-  if(c.rudderRake&&p.kind==='rudder')p={...p,...g.SailingBoats.rudderPoint({...c.waterBlades.rudder,z:p.z},1,s.rudder)};
+  if(s.gear)p=g.SailingGear.lifted(s,c,p);
+  if(c.rudderRake&&p.kind==='rudder'&&!p.lifted)p={...p,...g.SailingBoats.rudderPoint({...c.waterBlades.rudder,z:p.z},1,s.rudder)};
   const w=P.bodyPoint(s,p),bed=heightAt(w.x,w.y),penetration=bed-w.z;
   return penetration>0?{p,w,bed,penetration}:null;
  }
@@ -343,6 +350,6 @@ function contact(s,c,env={}){
  }
  return out;
 }
-g.SailingWorld={shownHeight,ISLANDS,LANDMARKS,dockClear,ROADS:DATA.roads||[],bounds:areaBounds,version:DATA.version,radius,islandSample,shorePoint,sample,heightAt,seabedDepth,contact};
+g.SailingWorld={shownHeight,ISLANDS,LANDMARKS,dockClear,docksNear,ROADS:DATA.roads||[],bounds:areaBounds,version:DATA.version,radius,islandSample,shorePoint,sample,heightAt,seabedDepth,contact};
 
 });

@@ -795,13 +795,14 @@ function updateRig(s,c,dt,lively=false){
  const load=clamp(previous.load||0,0,1),luff=clamp(previous.luff||0,0,1),speed=wind.aws||0,fill=(1-luff)*smooth(.08,1.4,speed);
  // Pressure bends the mast: the sail flattens and the upper leech opens.
  const pressed=c.pressureTwist?smooth(c.pressureTwistFrom??9**2,c.pressureTwistFull??15**2,speed**2)*load*(c.id==='laser'?smooth(.12,.45,s.sheet):1):0;
- const targetCamber=c.camber*(.88+.12*(1-s.sheet))/(1+.20*load+pressed*(c.pressureFlattening??0));
+ let targetCamber=c.camber*(.88+.12*(1-s.sheet))/(1+.20*load+pressed*(c.pressureFlattening??0));
  // Under aerodynamic load the Racer's upper leech opens, especially with an eased sheet.
  // The Laser's mast is bent by the sheet, and straightens when it runs out.
  const pressureTwist=pressed*(c.pressureTwist??0)*(1-.55*s.sheet);
  const twistTravel=c.kind==='foiler'?.60:c.id==='laser'?.40*(1-c.vang):.40;
  const baseTwist=c.kind==='foiler'?1.2:1;
- const targetTwist=(c.baseTwist||0)*(baseTwist-twistTravel*s.sheet)+pressureTwist;
+ let targetTwist=(c.baseTwist||0)*(baseTwist-twistTravel*s.sheet)+pressureTwist;
+ if(s.gear)({camber:targetCamber,twist:targetTwist}=root.SailingGear.leech(s,c,targetCamber,targetTwist));
  const blend=1-Math.exp(-dt/0.7);old.camber+=(targetCamber-old.camber)*blend;old.twist+=(targetTwist-old.twist)*blend;old.fill+=(fill-old.fill)*(1-Math.exp(-dt/.45));
  if(!c.rigidWing){
   const cut=old.camber,sections=previous.sections;
@@ -1393,7 +1394,7 @@ function aero(s,inputEnv,overrideWind){
  // The Laser wraps sail around the mast. The keelboats shorten the luff at the reef.
  const mainSpread=B.sailSpread(c,'main',s);
  const mainScale=c.id==='laser'?1:areaScale*mainSpread,chordScale=c.id==='laser'?areaScale*mainSpread:1;
- const jibScale=B.headsailScale(cruiser?.headsail),jibChordScale=jibScale*Math.min(1-(s.spinnaker?.hoist??0),B.sailSpread(c,'jib',s));
+ const jibScale=B.headsailScale(cruiser?.headsail),furl=s.gear?.furl??0,jibChordScale=jibScale*Math.min(1-(s.spinnaker?.hoist??0),B.sailSpread(c,'jib',s))*(1-furl);
  const aft=aftSailLoading(wf,wind.aws),chordArm=loadedChordArm(c,aft)*chordScale;
  const sailPressure=c.kind==='motor'?0:clamp(s.recoveryAeroScale??1,0,1);
  let forceF=0,forceR=0,forceUp=0,cl=0,cd=0,alpha=0,luff=0,stall=0,lift=0,drag=0,rollMoment=0,pitchMoment=0,yawMoment=0,exposure=0;
@@ -1443,13 +1444,15 @@ function aero(s,inputEnv,overrideWind){
   const windSide=reach<150*DEG&&reach>5*DEG?-Math.sign(wind.awa):Math.sign(s.boom||-1);
   const limit=(76-69*jibSheet)*DEG;
   const base=cruiser?.jibSheet==null?coupled:windSide*Math.min(limit,reach);
-  const beta=base+sailFlutter(s.rig,.60,true)*.42;
+  const beta=(s.gear?.hove?root.SailingGear.jibAngle(s,base):base)+sailFlutter(s.rig,.60,true)*.42;
   const tackY=c.jibTackY??c.deckY,p={x:c.jibTackX+(c.jibCPX-c.jibTackX)*jibScale,y:tackY+(c.jibCPHeight-tackY)*jibScale,z:.65*jibScale*Math.sin(beta)};
+  if(furl)root.SailingGear.furledPoint(c,p,furl);
   const air=sailAirAt(s,env,p,overrideWind),wp=air.point,exposed=smooth(-.05,.22,wp.z-waveHeightAt(wp.x,wp.y,s.time,env));
   const airF=air.x*a.fx+air.y*a.fy,airR=air.x*a.rx+air.y*a.ry;
   const jf=along.f*airF+along.r*airR+along.up*air.z,jr=across.f*airF+across.r*airR+across.up*air.z,js=Math.hypot(jf,jr);
   const angle=js>1e-6?Math.atan2(jf*-Math.sin(beta)+jr*-Math.cos(beta),jf*-Math.cos(beta)+jr*Math.sin(beta)):0;
   const camber=c.camber*(.63+.37*(s.rig?.jibFill??1)),co=sailCoefficients(angle,c,camber,aftSailLoading(jf,js));
+  if(furl)root.SailingGear.furledShape(co,furl);
   const q=.5*c.airDensity*js**2*jibArea*exposed*sailPressure,L=q*co.cl,Fd=q*co.cd;
   jibPressure=q;
   const sectionF=js>1e-6?(-jr*L+jf*Fd)/js:0,sectionR=js>1e-6?(jf*L+jr*Fd)/js:0;
@@ -1546,7 +1549,7 @@ function laserRudderShape(blade){
   const points=clipBladePolygon(clipBladePolygon(outline,p=>p.y-low),p=>high-p.y);
   return {points,...bladePolygonArea(points)};
  });
- shape={outline,sections,area:sections.reduce((sum,p)=>sum+p.area,0)};
+ shape={outline,sections,area:blade.whole?laserRudderShape(blade.whole).area:sections.reduce((sum,p)=>sum+p.area,0)};
  laserRudderSections.set(blade,shape);
  return shape;
 }
@@ -1577,7 +1580,7 @@ function laserRudderContact(s,a,blade,angle,env,diagnostics){
  }:undefined};
 }
 function rudderContacts(s,inputEnv){
- const c=configFor(s);
+ const c=s.gear?root.SailingGear.rudderModel(s,configFor(s)):configFor(s);
  if(c.id!=='laser')return null;
  const env={...environment(inputEnv),waveCurrent:s.seaState,waveCurrentRate:s.seaStateRate||0,waveProfile:s.waveProfile};
  const {geometry}=appendageBlade(s,axes(s.theta),c,c.waterBlades.rudder,s.rudder,{...env,forceDiagnostics:true},0,s.forces?.rudder);
@@ -1603,7 +1606,7 @@ function appendageBlade(s,a,model,blade,angle,env,dt,previous,waterInertia){
  const geometry=laser?.diagnostic;
  if(geometry)geometry.sections=[];
  let airSupply=0,wetSpan=0,wetCentre=0,wetAcceleration=0;
- const downwash=blade.steering?keelDownwash(s,model):0,race=blade.steering&&model.propulsion?root.SailingFerry.race(s):0;
+ const downwash=blade.steering?keelDownwash(s,model):0,race=blade.steering?(model.propulsion?root.SailingFerry.race(s):s.gear?.engine?root.SailingGear.race(s):0):0;
  for(let i=0;i<4;i++){
   const fraction=(i+.5)/4;
   const section=laser?.sections[i];
@@ -1869,7 +1872,7 @@ function updateHelm(s,controls,inputEnv,dt){
 }
 function backingBoomTorque(s,c){const h=s.helmAssist;if(!h?.active||Math.abs(s.wind?.twa||0)>30*DEG)return 0;return clamp((h.backAngle-s.boom)*c.boomInertia*20-s.boomRate*c.boomInertia*4,-c.mass*1.2,c.mass*1.2)*h.level;}
 function updateBoom(s,c,sail,env,dt,lively){
- const limit=boomLimit(s.sheet,c),awa=sail.wind.awa,side=Math.sign(s.boom),rig=s.rig;
+ const limit=s.gear?root.SailingGear.boomLimit(s,c,boomLimit(s.sheet,c)):boomLimit(s.sheet,c),awa=sail.wind.awa,side=Math.sign(s.boom),rig=s.rig;
  const hardBoom=lively&&!c.rigidWing&&sail.wind.aws>1;
  const sternMargin=hardBoom?4*DEG:c.gybeHysteresis;
  // The wing can cross at an ordinary running trim, where the sheet stops
@@ -1877,7 +1880,7 @@ function updateBoom(s,c,sail,env,dt,lively){
  const gybeOpening=c.rigidWing?clamp(.75*limit,5*DEG,35*DEG):(hardBoom?28:35)*DEG;
  const openEnough=Math.abs(s.boom)>gybeOpening;
  if(!s.capsized&&!s.recovering&&awa!=null&&Math.abs(awa)>120*DEG&&
-   Math.abs(awa)<PI-sternMargin&&openEnough&&Math.sign(awa)===side&&!s.gybeTarget){
+   Math.abs(awa)<PI-sternMargin&&openEnough&&Math.sign(awa)===side&&!s.gybeTarget&&!s.gear?.preventer){
   s.gybeTarget=-side;s.gybeCount++;
   if(hardBoom){rig.gybeSide=-side;rig.gybeUntil=s.time+2.2;}
  }
@@ -1894,7 +1897,7 @@ function updateBoom(s,c,sail,env,dt,lively){
  const damping=c.boomDamping*(swing?(c.kind==='foiler'?.70:.46):1);
  const lineTorque=sheetTorque(s,limit,c);
  const torque=attached*airTorque+gybeTorque+backingBoomTorque(s,c)+lineTorque
-  -damping*oldRate+(root.SailingRecovery?.boomTorque(s,env)||0);
+  -damping*oldRate+(root.SailingRecovery?.boomTorque(s,env)||0)+(s.gear?root.SailingGear.boomTorque(s,c):0);
  const rateLimit=c.boomSwingRate??5.5;
  const speed=clamp(oldRate+torque/c.boomInertia*dt,-rateLimit,rateLimit);
  const stop=Math.min(c.boomMax,limit+5*DEG);
@@ -2082,11 +2085,13 @@ function knockdownLoad(s,c,a,env){
 }
 function step(s,controls,inputEnv,dt){
  if(configFor(s).kind==='foiler')return root.FoilingPhysics.step(s,controls,inputEnv,dt);
- const env=environment(inputEnv),c=configFor(s),rescueActive=!!root.SailingRecovery?.active(s),ctrl=rescueActive?{steer:0,trim:0,crewPose:1,crew:0}:c.kind==='motor'?{...controls}:controls||{},h=dt==null?c.fixedDt:Math.max(0,Math.min(dt,.05));if(h===0)return s;
+ const env=environment(inputEnv),c=configFor(s),rescueActive=!!root.SailingRecovery?.active(s),h=dt==null?c.fixedDt:Math.max(0,Math.min(dt,.05));if(h===0)return s;
+ let ctrl=rescueActive?{steer:0,trim:0,crewPose:1,crew:0}:c.kind==='motor'?{...controls}:controls||{};
+ if(s.gear||controls?.gear)ctrl=root.SailingGear.prepare(s,c,env,h,ctrl,controls?.gear,rescueActive);
  s.time+=h;advanceSea(s,env,h);
  if(c.kind==='motor'){
   // The bridge stays manned. There is no sheet, sail or live ballast to work.
-  root.SailingFerry.prepare(s,c,controls,h);
+  root.SailingFerry.prepare(s,c,s.gear?{...controls,motor:ctrl.motor}:controls,h);
   Object.assign(ctrl,{trim:0,sheetTarget:undefined,crewPose:1,crewInput:undefined,crew:0,foreAft:0,rig:undefined});
  }
  updateSheet(s,c,s.capsizeMotion&&env.autoRecovery!==false?{sheetTarget:0,trimFast:true}:ctrl,env,h);
@@ -2107,12 +2112,13 @@ function step(s,controls,inputEnv,dt){
  updateCrew(s,ctrl,env,h,sail);
  sail=aero(s,env);const a=axes(s.theta),wetEnv={...env,waveCurrent:s.seaState,waveCurrentRate:s.seaStateRate||0,waveProfile:s.waveProfile};
  const waterInertia=c.id==='laser'?{attached:c.attachedSwayFlow??1,sway:0,firstMoment:0,secondMoment:0,incidentSway:0,incidentFirstMoment:0}:null;
- const blades=c.waterBlades,offsets=c.rudderOffsets??[0];
- const {load:board,moment:bMoment}=appendageBlade(s,a,c,blades.board,0,wetEnv,h,s.forces?.board,waterInertia);
+ const boardModel=s.gear?root.SailingGear.boardModel(s,c):c,rudderModel=s.gear?root.SailingGear.rudderModel(s,c):c;
+ const blades={board:boardModel.waterBlades.board,rudder:rudderModel.waterBlades.rudder},offsets=c.rudderOffsets??[0];
+ const {load:board,moment:bMoment}=appendageBlade(s,a,boardModel,blades.board,0,wetEnv,h,s.forces?.board,waterInertia);
  const rudders=offsets.map((z,i)=>{
   const blade={...blades.rudder,z,area:blades.rudder.area/offsets.length};
   const prior=s.forces?.rudder?.parts?.[i]??s.forces?.rudder;
-  return appendageBlade(s,a,c,blade,s.rudder,wetEnv,h,prior,waterInertia);
+  return appendageBlade(s,a,rudderModel,blade,s.rudder,wetEnv,h,prior,waterInertia);
  });
  const rudder={parts:rudders.map(({load,moment,geometry},i)=>({...load,geometry,x:blades.rudder.x,z:offsets[i],area:blades.rudder.area/offsets.length,wetArea:load.wet*blades.rudder.area/offsets.length,moment}))};
  for(const key of Object.keys(rudders[0].load)){
@@ -2133,7 +2139,8 @@ function step(s,controls,inputEnv,dt){
   ?(1-smooth(.78,1.30,Math.abs(way)))*(1-smooth(28*DEG,42*DEG,Math.abs(sail.wind.awa??PI)))*smooth(.25,.75,sail.main.luff):0;
  const mast=mastExposure?mastWindage(s,c,a,env,wetRig,mastExposure):null;
  const bottom=bottomWindage(s,c,a,env),rail=knockdownLoad(s,c,a,wetEnv);
- const motor=c.kind==='motor'?root.SailingFerry.forces(s,c,a,{awx:(sail.wind.vx||0)-s.vx,awy:(sail.wind.vy||0)-s.vy},root.SailPhysics):null;
+ const engine=c.kind==='motor'?root.SailingFerry.forces(s,c,a,{awx:(sail.wind.vx||0)-s.vx,awy:(sail.wind.vy||0)-s.vy},root.SailPhysics):null;
+ const motor=s.gear?root.SailingGear.load(s,c,a,env,h,engine):engine;
  const forceF=(motor?.forward??0)+sail.drive+board.forward+rudder.forward+hullF+planingSurge+(mast?.forward??0)+(cloth?.forward??0)+(rail?.forward??0);
  const forceR=(motor?.side??0)+sail.sideForce+board.side+rudder.side+hullR+planingSide+(mast?.side??0)+(cloth?.side??0)+(bottom?.side??0);
  const damping=clamp(env.motionDamping??1,.35,2),yawDamping=(-c.yawLinearDamping*s.omega-c.yawQuadraticDamping*s.omega*Math.abs(s.omega)-wetRig*c.rigYawDamping*s.omega)*damping;

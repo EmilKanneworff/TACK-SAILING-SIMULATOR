@@ -228,6 +228,11 @@ function readControl(m,boat) {
     // Kept even when empty, so that neutral() can stop the engine later.
     control.motor={throttle:motor.throttle,bow:motor.bow,ramp:motor.ramp,moor:motor.moor,lights:motor.lights,searchlight:motor.searchlight,horn:motor.horn};
   }
+  if (m.gear!==undefined) {
+    const gear=Sim.gear.sanitize(m.gear);
+    if (!gear) return null;
+    control.gear=gear;
+  }
   if (m.rig===undefined) return control;
   const rig=m.rig;
   const sheet=value=>value===undefined||Number.isFinite(value)&&value>=0&&value<=1;

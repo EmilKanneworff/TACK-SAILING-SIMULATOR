@@ -86,17 +86,20 @@ function prepare(s,c,control,dt){
 }
 // Extra axial speed the propeller race gives the rudder behind it.
 function race(s){return s.motor?.wash||0;}
+// Open-water thrust, linear in the advance ratio, and the race behind it.
+function propeller(p,rho,shaft,u){
+ const n=shaft*p.revs,D=p.diameter,area=Math.PI*D*D/4,way=Math.sign(n)||1;
+ const kt=n?clamp(p.kt0-p.kt1*way*u*(1-p.wake)/(Math.abs(n)*D),-.15,p.kt0*1.15):0;
+ const thrust=way*rho*n*n*D**4*kt*(n<0?p.astern:1);
+ return {n,thrust,wash:thrust>0?.72*(Math.sqrt(Math.max(0,u)**2+2*thrust/(rho*area))-Math.max(0,u)):0};
+}
 function forces(s,c,a,wind,P){
  const m=s.motor,p=c.propulsion,out={forward:0,side:0,vertical:0,roll:0,pitch:0,yaw:0};
  const add=(point,forward,side,up=0)=>{const t=P.forceMoment(s,point,forward,side,up);
   out.forward+=forward;out.side+=side;out.vertical+=up;out.roll+=t.roll;out.pitch+=t.pitch;out.yaw+=t.yaw;};
  const u=(s.vx-(s.waterX||0))*a.fx+(s.vy-(s.waterY||0))*a.fy;
- // Open-water thrust, linear in the advance ratio.
- const n=m.shaft*p.revs,D=p.diameter,area=Math.PI*D*D/4,rho=c.waterDensity,way=Math.sign(n)||1;
- const kt=n?clamp(p.kt0-p.kt1*way*u*(1-p.wake)/(Math.abs(n)*D),-.15,p.kt0*1.15):0;
- const thrust=way*rho*n*n*D**4*kt*(n<0?p.astern:1);
- m.thrust=thrust;
- m.wash=thrust>0?.72*(Math.sqrt(Math.max(0,u)**2+2*thrust/(rho*area))-Math.max(0,u)):0;
+ const {n,thrust,wash}=propeller(p,c.waterDensity,m.shaft,u);
+ m.thrust=thrust;m.wash=wash;
  // A propeller that stands still is a brake, and the square stern digs in
  // when she goes astern.
  const idle=1-smooth(.05,.4,Math.abs(m.shaft));
@@ -123,5 +126,5 @@ function forces(s,c,a,wind,P){
  }
  return out;
 }
-root.SailingFerry={create,prepare,forces,race,canMoor,nearestBerth,berths,nameOf,crowd,loadMass,RAMP,BERTH,PERSON,CAR,ORDER};
+root.SailingFerry={create,prepare,forces,propeller,race,canMoor,nearestBerth,berths,nameOf,crowd,loadMass,RAMP,BERTH,PERSON,CAR,ORDER};
 });

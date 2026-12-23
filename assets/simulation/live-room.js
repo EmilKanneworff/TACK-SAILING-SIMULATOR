@@ -23,7 +23,9 @@ function makeWorld(env) {
 // stay as ordered, so a short dropout cannot cast her off with the ramp down.
 function neutral(control = {}) {
   const motor = control.motor && { ...control.motor, throttle: 0, bow: 0, horn: false };
-  return { ...control, ...(motor && { motor }), steer: 0, trim: 0, sheetTarget: undefined, crew: 0,
+  // Nor does a yacht motor on by herself. Anchor, lines and pilot stay as ordered.
+  const gear = control.gear?.engine ? { ...control.gear, engine: 0 } : control.gear;
+  return { ...control, ...(motor && { motor }), ...(gear && { gear }), steer: 0, trim: 0, sheetTarget: undefined, crew: 0,
     crewInput: control.crewInput === undefined ? undefined : null,
     foreAft: control.foreAft ?? 0, crewPose: control.crewPose ?? 2 };
 }
