@@ -7333,7 +7333,7 @@ function coachText(instruments){
     if(s.flow==='luff')return ['Sejlet aflaster','Hal lidt ind med ↑, eller find en mere åben kurs',true];
     if((flight.hullWetFraction||0)<.03&&(flight.clearance||0)>.12)return ['Foiler','Korte tryk på pilene · trim efter den relative vind',false];
     if((flight.liftFraction||0)>.45)return ['Foilerne aflaster skroget','Hold en rolig kurs og trim i små trin',false];
-    return ['Byg fart til løftet','Find en åben kurs; mere indhaling er ikke altid bedre',false];
+    return ['Byg fart til løftet','Begynd med løst skød, og hal lidt ind med ↑, hver gang farten stiger',false];
   }
   if(state.boatId==='laser'){
     const heelAhead=state.heel+.34*state.heelRate;
