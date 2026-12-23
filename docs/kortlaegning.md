@@ -90,7 +90,7 @@ Nærmeste rigtige båd er Sun Odyssey 439. Tallene er fra målebrevet for "Alba"
 | Mål | Spillet | Virkeligheden | |
 | --- | --- | --- | --- |
 | Længde og bredde | 20,7 og 5,0 m | De samme tal ([Wikipedia](https://en.wikipedia.org/wiki/AC75)) | ✅ |
-| Vægt med besætning | 6.900 kg | 6.940 kg efter 2024-reglen ([Sail-World](https://www.sail-world.com/news/247180/?source=rss)) | ✅ |
+| Vægt med besætning | 6.900 kg | 6.876-6.944 kg efter 2024-reglen ([Sail-World](https://www.sail-world.com/news/247180/?source=rss)) | ✅ |
 | Besætning | 8 personer, 720 kg | 8 i 2024 ([Sail-World](https://www.sail-world.com/news/247180/?source=rss)) | ✅ |
 | Sejl | 165 + 65 m² | 145 + 90 m² ([Wikipedia](https://en.wikipedia.org/wiki/AC75)) | ⚠️ Summen passer næsten, men fordelingen er en anden |
 | Mast | 26,5 m | 26,5 m ([Wikipedia](https://en.wikipedia.org/wiki/AC75)) | ✅ |
