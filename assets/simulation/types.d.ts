@@ -100,6 +100,7 @@ export interface BoatState extends BoatPose {
   crewTarget: CrewTarget;
   /** Hard Laser just reboarded with the sail released. The next crew command resumes manual hiking. */
   reboardedInside?: boolean;
+  crewEase?: number | null;
   /** Active actuator targets and their current physical positions. */
   crewPose: CrewPose;
   crewSide: number;

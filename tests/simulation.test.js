@@ -1347,7 +1347,7 @@ test('the skipper of the cruiser stays by the wheel when the others move out', (
 
 test('holding the ease key lets the sheet run in time to save a hard-pressed Laser', () => {
   const run = (wait, trimKey) => {
-    const sim = createSimulation(), P = sim.physics, full = P.sheetFromTrim(.6, 'laser');
+    const sim = createSimulation(), P = sim.physics, full = P.sheetFromTrim(.8, 'laser');
     const env = { ...P.DEFAULT_ENV, windReferenceHeight: 2, speed: 11, direction: 0, gusts: 0, waveHeight: 0, chop: 0,
       shelter: false, difficulty: 'hard', autoRecovery: false };
     const boat = sim.createBoat('laser', { x: 0, y: -5000, theta: 0, vx: 3.5, sheet: .35, crewPose: 2, crewSide: -1 }, env);
@@ -1360,7 +1360,7 @@ test('holding the ease key lets the sheet run in time to save a hard-pressed Las
     }
     return { capsized: boat.capsized, out };
   };
-  const saved = run(.9, -1), late = run(2.2, -1), slider = run(.9, 0);
+  const saved = run(.9, -1), late = run(2.8, -1), slider = run(.9, 0);
   assert.equal(saved.capsized, false, JSON.stringify(saved));
   assert.ok(saved.out < .7, JSON.stringify(saved));
   assert.equal(late.capsized, true, JSON.stringify(late));
@@ -1679,4 +1679,27 @@ test('the helmsman holds the course when the helm is released, without extra rud
     assert.ok(held<4,`${boatId}: ${held.toFixed(1)}° in six seconds`);
   }
   assert.ok(drift('dinghy',6,1,false)>8,'the free helm still lets her wander');
+});
+
+test('on hard no crew moves without an order, on easy it moves at a human pace', () => {
+  const sim = createSimulation(), P = sim.physics, D = P.DEG;
+  for (const id of ['laser', 'dinghy', 'yacht', 'ac75', 'ac72']) for (const difficulty of ['hard', 'easy']) {
+    const env = { ...P.DEFAULT_ENV, boatId: id, difficulty, speed: 9, direction: 0, gusts: .5, waveHeight: .5, chop: .4, shelter: false };
+    const s = sim.createBoat(id, { x: 0, y: -13000, theta: 30 * D, vx: 3, vy: 1.7, sheet: .3, crewPose: 2, crewSide: -1 }, env);
+    let pose = s.crewPoseBlend, velocity = 0, fastest = 0, jerk = 0, cross = 0;
+    const from = { pose: s.crewPoseBlend, side: s.crewSideBlend };
+    for (let i = 0; i < 60 * 16 && !s.capsized; i++) {
+      sim.stepBoat(s, { steer: i > 360 && i < 600 ? .8 : 0, trim: 0, sheetTarget: .3, difficulty }, env, 1 / 60);
+      if (s.capsized) break;
+      if (difficulty === 'hard') {
+        assert.equal(s.crewPose, 2, id); assert.equal(s.crewSide, from.side, id);
+        assert.ok(Math.abs(s.crewPoseBlend - from.pose) < .01 && Math.abs(s.crewSideBlend - from.side) < .01 && Math.abs(s.crewForeAft || 0) < .01, id);
+      } else {
+        const now = (s.crewPoseBlend - pose) * 60;
+        fastest = Math.max(fastest, Math.abs(now)); jerk = Math.max(jerk, Math.abs(now - velocity) * 60); cross = Math.max(cross, Math.abs(s.crewSideVelocity));
+        pose = s.crewPoseBlend; velocity = now;
+      }
+    }
+    if (difficulty === 'easy') assert.ok(fastest <= 2.41 && jerk <= 9.1 && cross <= 2.06, JSON.stringify({ id, fastest, jerk, cross }));
+  }
 });

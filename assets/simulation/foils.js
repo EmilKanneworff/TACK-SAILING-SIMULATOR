@@ -230,11 +230,12 @@ function updateHeadTwist(s,c,easy,dt){
  // How much of the boat's weight the windward foil would have to pull down.
  const held=Math.max(0,f.windwardPull??0)/weight;
  const lee=clamp(lean/D,0,30)+1.3*clamp(s.heelRate*(f.leewardSide||1)/D,-12,12);
- // On the harder settings the sailor has to ease the sheet in time.
+ // The wing trimmers work the twist on both settings. On the harder one
+ // they do not let the whole wing out: that is the player's sheet.
  const flying=smooth(5,9,s.speed)*(s.capsized||s.recovering?0:1);
- const wanted=flying*clamp(4.2*(held-c.headTwist.hold)+.075*(lee-3.5),0,easy?1:.35);
+ const wanted=flying*clamp(4.2*(held-c.headTwist.hold)+.075*(lee-3.5),0,1);
  const old=s.rig.headEase??0;
- s.rig.headEase=move(old,wanted,(wanted>old?c.headTwist.open*(easy?1:.35):c.headTwist.close)*dt);
+ s.rig.headEase=move(old,wanted,(wanted>old?c.headTwist.open:c.headTwist.close)*dt);
 }
 function wingRelease(sheet){return 1-smooth(0,.32,sheet);}
 function aero(s,inputEnv,overrideWind){
@@ -506,6 +507,13 @@ function catAutoFoils(s,controls,env,dt,m,hull,sail,water){
  const gram=Array.from({length:3},(_,i)=>Array.from({length:3},(_,j)=>columns.reduce((sum,col,k)=>sum+col[i]*col[j]*weights[k],0))),dual=solve3(gram,[vertical,roll,pitch]);
  const totalWeight=weights.reduce((sum,w)=>sum+w,0),allocation=keys.map((_,k)=>dual?weights[k]*columns[k].reduce((sum,a,i)=>sum+a*dual[i],0):vertical*weights[k]/(totalWeight||1));
  f.windwardPull=-keys.reduce((sum,key,k)=>sum+(foilPose(s,key).wingCentre.z*f.windwardSide>0?allocation[k]:0),0);
+ // The windward foils can only pull down so hard. Beyond that the hull lifts
+ // and the crew has to ease the wing, or the boat goes over. The lee foils then
+ // give up the same lift: they carry the boat at her height, and more would
+ // throw her out of the water.
+ const loads=keys.map((key,k)=>Math.max(allocation[k],-(key.startsWith('rudder')?c.rudderDownforceLimit:c.foilDownforceLimit)*m.mass*c.gravity));
+ const excess=loads.reduce((sum,load,k)=>sum+load-allocation[k],0),lifting=loads.reduce((sum,load)=>sum+Math.max(0,load),0);
+ if(excess>0&&lifting>0){const share=1-Math.min(1,excess/lifting);for(let k=0;k<loads.length;k++)if(loads[k]>0)loads[k]*=share;}
  for(let k=0;k<keys.length;k++){
   const key=keys[k],a=s.foils[key],rudder=key.startsWith('rudder'),low=rudder?c.rudderFlapMin:c.foilFlapMin,high=rudder?c.rudderFlapMax:c.foilFlapMax;
   // Both lifting boards remain deployed through normal manoeuvres. They are
@@ -513,9 +521,7 @@ function catAutoFoils(s,controls,env,dt,m,hull,sail,water){
   if(!rudder){a.targetArm=0;const targetRate=clamp(-a.arm*1.8,-c.foilArmRate,c.foilArmRate),oldRate=a.armRate;a.armRate=move(oldRate,targetRate,c.foilArmAcceleration*dt);a.armAcceleration=(a.armRate-oldRate)/(dt||1);a.arm=clamp(a.arm+a.armRate*dt,0,c.foilUpAngle);a.deployment=1-a.arm/c.foilUpAngle;}
   let flap=0,flapRate=0,targetMean=0;const targets=[];
   const wetParts=a.parts.reduce((total,p)=>total+p.wet,0);
-  // The windward foils can only pull down so hard. Beyond that the hull lifts
-  // and the crew has to ease the wing, or the boat goes over.
-  const load=Math.max(allocation[k],-(rudder?c.rudderDownforceLimit:c.foilDownforceLimit)*m.mass*c.gravity);
+  const load=loads[k];
   let saturated=false;
   for(let i=0;i<a.parts.length;i++){
    const part=a.parts[i],requested=load*part.wet/(wetParts||1);

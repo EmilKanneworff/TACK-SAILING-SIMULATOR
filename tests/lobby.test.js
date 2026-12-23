@@ -58,6 +58,7 @@ test('an invitation opens the lobby and two browsers sail without the host tab',
     try{
       await host.waitForFunction(id=>FriVindLobby.fleet.boats.get(id)?.steerIntent===1,id);
     }finally{await guest.keyboard.up('ArrowRight');}
+    await guest.keyboard.press('Digit0');
     await host.waitForFunction(id=>FriVindLobby.fleet.boats.get(id)?.steerIntent===0,id);
     await guest.evaluate(()=>window.sockets.at(-1).close());
     await guest.waitForFunction(()=>window.sockets.length===2&&FriVindLobby.fleet.synced);

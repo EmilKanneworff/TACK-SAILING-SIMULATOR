@@ -34,9 +34,9 @@
     const heel=(s.heel||0)*Math.sign(s.boom||-(s.crewSide||-1));
     return clamp(Math.abs(s.sail?.rollMoment??430)/430,0,1.5)*.93+smooth((heel-.16)/.18)*.55;
   }
-  // Torso angle from vertical. Most of the time the sailor sits about 50 degrees
-  // up from the horizontal on straighter legs, and lies out flat only in a gust.
-  const hikeLean=demand=>.48+.16*smooth((demand-.35)/.65)+.68*smooth((demand-1.16)/.44);
+  // Torso angle from vertical. Most of the time the sailor hangs with the back about 40 degrees
+  // up from the horizontal on straight legs, and lies out flat only in a gust.
+  const hikeLean=demand=>.72+.18*smooth((demand-.35)/.65)+.44*smooth((demand-1.16)/.44);
   // The weight stays where the physics has it. A raised torso moves the seat out
   // over the gunwale and down; a flat one brings it in again.
   function hikePosture(out,body,demand,amount){
@@ -89,7 +89,8 @@
     const from=laserTransfer[upper-1],to=laserTransfer[upper];
     const move=interpolatePose(from,to,(transfer-from.at)/(to.at-from.at));
     const duck=body.duck||0,free=1-.80*duck;
-    hikePosture(out,body,balance.hike??1,smooth(poseBlend-2)*(1-duck)*smooth((Math.abs(side)-.55)/.4));
+    // On Svær the sailor holds the posture the player asked for.
+    hikePosture(out,body,s.crewDifficulty==='hard'?1:balance.hike??1,smooth(poseBlend-2)*(1-duck)*smooth((Math.abs(side)-.55)/.4));
     const breathing=Math.sin(s.time*1.63)*.009;
     const rise=(stance.rise+balance.compression+breathing-balance.brace*.111)*free+move.rise*crossing;
     const fore=(stance.reach+balance.fore+.049*balance.brace)*free+move.reach*crossing;

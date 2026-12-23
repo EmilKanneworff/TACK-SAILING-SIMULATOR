@@ -90,6 +90,7 @@ test.describe('phone sailing',()=>{
     await page.waitForFunction(()=>SAILING_GAME.state.time>.15);
     expect(await page.evaluate(()=>SAILING_GAME.scene.graphicsProfile.id)).toBe('low');
     const cdp=await page.context().newCDPSession(page);
+    await page.locator('#dockMore').tap();
     const buttons=['steerLeftKey','touchEase','touchHaul','steerRightKey'];
     const point=async(id,finger)=>{
       const box=await page.locator('#'+id).boundingBox();
@@ -124,11 +125,16 @@ test.describe('phone sailing',()=>{
       await expect(page.locator('#steerRightKey')).not.toHaveClass(/input-active/);
       await page.waitForFunction(()=>SAILING_GAME.state.steerIntent===-1);
       await cdp.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
+      // The rudder stays over until it is laid amidships.
+      await page.waitForTimeout(200);
+      expect(await page.evaluate(()=>SAILING_GAME.state.steerIntent)).toBeLessThan(-.5);
+      await page.locator('#helmCentre').tap();
       await page.waitForFunction(()=>SAILING_GAME.state.steerIntent===0);
       const hauled=await page.evaluate(()=>SAILING_GAME.state.sheet);
       await cdp.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[right,ease]});
-      await page.waitForFunction(sheet=>SAILING_GAME.state.steerIntent===1&&SAILING_GAME.state.sheet<sheet-.025,hauled);
+      await page.waitForFunction(sheet=>SAILING_GAME.state.steerIntent>.2&&SAILING_GAME.state.sheet<sheet-.025,hauled);
       await cdp.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[right]});
+      await page.evaluate(()=>document.getElementById('helmCentre').click());
       await page.waitForFunction(()=>SAILING_GAME.state.steerIntent===0);
       await expect(page.locator('#touchEase')).toHaveClass(/input-active/);
       const afterRelease=await page.evaluate(()=>SAILING_GAME.state.sheet);
@@ -185,6 +191,30 @@ test.describe('phone sailing',()=>{
     await expect(page.locator('#settings')).toBeHidden();
   });
 
+  test('the folded panel leaves the picture free and keeps every sailing control in reach',async({page})=>{
+    await page.goto(process.env.TACK_URL||game);
+    await page.locator('#startButton').tap();
+    for(const [width,height,most] of [[390,760,.27],[390,664,.30],[844,390,.27],[667,340,.31]]){
+      await page.setViewportSize({width,height});
+      await expect.poll(()=>page.evaluate(()=>document.getElementById('sea').clientWidth)).toBe(width);
+      const dock=await page.locator('#sailingDock').boundingBox();
+      expect(dock.height/height,width+'x'+height).toBeLessThan(most);
+      const boxes=[];
+      for(const id of ['steerLeftKey','steerRightKey','touchHaul','touchEase','sheetControl','dockMore','sailPlanToggle']){
+        const box=await page.locator('#'+id).boundingBox();boxes.push([id,box]);
+        expect(box.x,id).toBeGreaterThanOrEqual(dock.x);expect(box.x+box.width,id).toBeLessThanOrEqual(dock.x+dock.width);
+        expect(box.y+box.height,id).toBeLessThanOrEqual(dock.y+dock.height);
+      }
+      for(const [a,p] of boxes)for(const [b,q] of boxes)if(a<b)
+        expect(p.x+p.width<=q.x+1||q.x+q.width<=p.x+1||p.y+p.height<=q.y+1||q.y+q.height<=p.y+1,a+' over '+b+' at '+width).toBe(true);
+      await expect(page.locator('#pose3')).toBeHidden();
+      await page.locator('#dockMore').tap();
+      await expect(page.locator('#pose3')).toBeVisible();await expect(page.locator('#reefSetting')).toBeVisible();
+      await page.locator('#dockMore').tap();
+      await expect(page.locator('#reefSetting')).toBeHidden();
+    }
+  });
+
   test('a long press on a sailing button keeps steering without opening text actions',async({page})=>{
     await page.goto(process.env.TACK_URL||game);
     await page.locator('#startButton').tap();
@@ -215,6 +245,8 @@ test.describe('phone sailing',()=>{
     }finally{
       await cdp.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
     }
+    await expect(helm).not.toHaveClass(/input-active/);
+    await page.locator('#helmCentre').tap();
     await page.waitForFunction(()=>SAILING_GAME.state.steerIntent===0);
     await expect(helm).not.toHaveClass(/input-active/);
   });
@@ -305,7 +337,7 @@ test('the start picker rejects land, starts at a map point and remembers it',asy
   await page.keyboard.press('Escape');
   await expect(page.locator('#startLocationButton')).toBeFocused();
   await page.click('#startLocationButton');
-  await picker.locator('select').selectOption('svelmo');
+  await picker.locator('#startLocationPreset').selectOption('svelmo');
   await launch.click();
   expect(await page.evaluate(()=>{
     const s=SAILING_GAME.state;
@@ -328,7 +360,7 @@ test('all start areas offer a safe launch for the foil catamaran on a touch scre
     await page.locator('#startLocationButton').tap();
     const picker=page.locator('#startLocationPicker'),launch=picker.locator('#startAtLocation');
     for(const area of ['bjorno','lyo','svelmo','avernako','default','open']){
-      await picker.locator('select').selectOption(area);
+      await picker.locator('#startLocationPreset').selectOption(area);
       await expect(launch,area).toBeEnabled();
       await expect(picker.getByRole('status')).toContainText('Dybde');
     }
@@ -517,6 +549,7 @@ test('camera click and shortcut preserve the player’s held steering',async({pa
     expect(await page.evaluate(()=>SAILING_GAME.state.steerIntent)).toBe(1);
   }
   await page.keyboard.up('ArrowRight');
+  await page.keyboard.press('Digit0');
   await page.waitForFunction(()=>SAILING_GAME.state.steerIntent===0);
   await expect(page.locator('#cameraButton')).toHaveText('Kamera · Førsteperson');
   await page.reload();

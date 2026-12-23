@@ -518,21 +518,24 @@ class HullWater {
           ?{x:mix(corner.x,releaseX,forwardMix),y:mix(corner.y,releaseY,forwardMix),...current}:null;
         this.track(fx,key,contact,{
           spacing:profile.spacing,width:beam*(.42+.05*pressure),life:profile.life,strength,
-          wakeHeight:wakeHeight*immersion,wakeSide:side,hollow:transom
+          wakeHeight:wakeHeight*immersion,wakeSide:side,hollow:transom,clear:actor.isMotor?0:smooth(.42,.72,way/Math.sqrt(G*model.length))
         },s);
       }
       // The bow wave breaks along both sides and lies there as a band of foam
       // that the hull runs out of. It takes a wave of some height to break, so
       // a heavy ferry has it at six knots and a slim racer hardly at eight.
       if(!actor.isCat&&!actor.isFoiler){
-        const breaks=makingWake?smooth(.045,.17,height)*(1-.6*planing)+.5*smooth(.3,1.1,bow.closing)*bow.entry:0;
-        const stem=model.length*.40,out=actor.halfBeamAt(stem);
+        // A fast light boat lifts her bow, and the water is thrown aside where
+        // the bottom meets it further aft. Those two bands are then the wake.
+        const fast=actor.isMotor?0:smooth(.42,.72,way/Math.sqrt(G*model.length));
+        const breaks=makingWake?Math.max(smooth(.045,.17,height)*(1-.6*planing),.95*fast)+.5*smooth(.3,1.1,bow.closing)*bow.entry:0;
+        const stem=model.length*mix(.40,model.id==='laser'?.06:.22,fast),out=actor.halfBeamAt(stem);
         for(const side of [-1,1]){
           const hit=probe(stem,offset+side*out*.8,actor.bottomAt(stem,side*out*.8)),key=side<0?'bowPort':'bowStarboard';
           const target=limit(breaks*smooth(-.7,-.1,hit.depth+height)),before=fx.strengths[key]??0;
           const strength=fx.strengths[key]=mix(before,target,1-Math.exp(-dt/.25));
           this.track(fx,key,makingWake&&strength>.04?{...hit,...flow(hit)}:null,
-            {spacing:profile.spacing,width:beam*.14+4.6*height,life:profile.life*.55,strength:strength*.9,wakeSide:side,bow:true,run:model.length*.20},s);
+            {spacing:profile.spacing,width:beam*(.14+.10*fast)+4.6*height,life:profile.life*.55,strength:strength*.9,wakeSide:side,bow:true,run:model.length*.20,throwOut:beam*.55*fast},s);
         }
       }
       if(actor.isYacht&&!actor.isCat){

@@ -24,7 +24,7 @@
       this.chain=[];
       this.bones=[this.root,this.upperBody];
       const vertices=[], colors=[], indices=[], skinIndices=[], weights=[],uv=[];
-      const sides=10,stride=sides+1;
+      const sides=12,stride=sides+1;
       const cached=garmentMeshes.get(seated);
 
       for(const limb of limbs)for(const side of [0,1]){
@@ -40,25 +40,37 @@
         this.chain.push(chain);
         if(cached)continue;
         const b=this.bones.indexOf(start),base=vertices.length/3,length=first+second;
-        const distances=[-.025,first*.17,first*.76,first,first+second*.32,length];
-        for(let row=0;row<distances.length;row++){
-          const distance=distances[row];
-          const hinged=blend((distance-first+.075)/.15);
-          const cuff=blend((distance-length+.064)/.064);
-          const waist=1-blend((distance+.025)/.12);
+        // Six measured girths, joined by a smooth curve. The sleeve closes in a
+        // round cap at the shoulder and the hip, so no open end shows.
+        const stations=[0,first*.17,first*.76,first,first+second*.32,length];
+        const girthAt=d=>{
+          let i=0;while(i<4&&d>stations[i+1])i++;
+          return limb.girth[i]+(limb.girth[i+1]-limb.girth[i])*blend((d-stations[i])/(stations[i+1]-stations[i]));
+        };
+        const top=limb.girth[0],rows=[[-top*.96,top*.24],[-top*.78,top*.62],[-top*.42,top*.90]];
+        for(const d of [0,.17,.45,.76].map(k=>k*first).concat(first-.045,first,first+.045,first+second*.32,first+second*.65,length))rows.push([d,girthAt(d)]);
+        const ring=(distance,radius,rowWeights,row)=>{
           for(let j=0;j<=sides;j++){
-            const angle=2*Math.PI*j/sides, radius=limb.girth[row]*(1+.055*Math.cos(angle*3+row));
-            vertices.push(x+Math.cos(angle)*radius,limb.y-distance,Math.sin(angle)*radius*(leg?.88:.93));
+            const angle=2*Math.PI*j/sides,folded=radius*(1+.03*Math.cos(angle*3+row));
+            vertices.push(x+Math.cos(angle)*folded,limb.y-distance,Math.sin(angle)*folded*(leg?.92:.95));
             uv.push(j/sides*1.8,distance*5);
-            const panel=row===3||row===4, seam=j===2||j===7;
-            const shade=(seam?.72:panel?.84:.97)+.05*Math.cos(angle+row*.45);
+            const seam=j===2||j===8,shade=(seam?.78:.93)+.05*Math.cos(angle+row*.45);
             colors.push(shade,shade,shade);
-            skinIndices.push(b,b+1,b+2,leg?0:1);
-            weights.push((1-hinged)*(1-waist),(1-cuff)*hinged,cuff,waist*(1-hinged));
+            skinIndices.push(b,b+1,b+2,leg?0:1);weights.push(...rowWeights);
           }
+        };
+        for(const [row,[distance,radius]] of rows.entries()){
+          const hinged=blend((distance-first+.04)/.08),cuff=blend((distance-length+.064)/.064);
+          ring(distance,radius,[1-hinged,(1-cuff)*hinged,cuff*hinged,0],row);
         }
-        for(let row=0;row<distances.length-1;row++)for(let j=0;j<sides;j++){
-          const a=base+row*stride+j,b=a+stride,c=a+1;
+        // Two tubes that meet at an angle pinch flat. A ball in the joint keeps
+        // the knee and the elbow round however far they bend.
+        const joint=limb.girth[3]*1.03,ball=[-.98,-.72,-.26,.26,.72,.98];
+        const ballBase=vertices.length/3;
+        for(const [row,k] of ball.entries())ring(first+k*joint,Math.sqrt(1-k*k)*joint,[.5,.5,0,0],row);
+        const tubes=[[base,rows.length],[ballBase,ball.length]];
+        for(const [from,count] of tubes)for(let row=0;row<count-1;row++)for(let j=0;j<sides;j++){
+          const a=from+row*stride+j,b=a+stride,c=a+1;
           indices.push(a,c,b,c,c+stride,b);
         }
       }

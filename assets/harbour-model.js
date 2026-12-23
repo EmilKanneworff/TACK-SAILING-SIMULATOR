@@ -13,7 +13,7 @@
  const ROOFS=['#bd6c4c','#4b4d50','#74746f','#8d9291','#8f8068','#3a3c3f'];
  const TILES=['#c07350','#ad6248','#99604a','#c97f58','#b26a4e','#a0664f','#c97450'];
  const CELL={plain:0,window:1,door:2,hatch:3,tiles:4,boards:5,slate:6,stone:7,brick:8,brickwindow:9,frame:10,framewindow:11,boardwindow:12,gate:13,thatch:14,deck:15,
-  concrete:16,rubble:17,leaves:18,skylight:19,shop:20,twin:21,pair:22,seam:23,brickdoor:24,lantern:25};
+  concrete:16,rubble:17,leaves:18,skylight:19,shop:20,twin:21,pair:22,seam:23,brickdoor:24,lantern:25,clad:26};
  const COLS=8,ROWS=4,S=128;
  let shared;
  // Texture cells. A second canvas marks where the wall colour applies, so
@@ -66,6 +66,8 @@
   cell(CELL.shop,()=>{own(0,26,S,82,'#34373a');for(let x=4;x<S;x+=31){own(x,30,27,72,'#48606a');own(x,30,27,18,'#7e959c');}});
   cell(CELL.pair,()=>{bricks();casement(24,22,32,84,4,'#ece8dd');casement(74,22,32,84,4,'#ece8dd');});
   cell(CELL.lantern,()=>{own(16,10,96,108,'#f0ede2');own(24,20,80,90,'#3a474c');for(let i=1;i<4;i++)own(24+i*20-1,20,3,90,'#f0ede2');own(24,62,80,3,'#f0ede2');});
+  // Overlapping horizontal boards: a lit lower edge over a deep shadow.
+  cell(CELL.clad,()=>{for(let y=0,k=0;y<S;y+=25.6,k++){tint(0,y,S,25.6,`rgba(0,0,0,${.04+.12*hash(k+.4)})`);tint(0,y+20.5,S,2,'rgba(255,225,200,.22)');tint(0,y+22.5,S,3.4,'rgba(0,0,0,.62)');}speckle(150,.16,34,2,.4);});
   const colour=c.getImageData(0,0,S*COLS,S*ROWS),shape=mask.getImageData(0,0,S*COLS,S*ROWS).data,data=new Uint8Array(colour.data);
   for(let i=3;i<data.length;i+=4)data[i]=shape[i-1];
   const map=new T.DataTexture(data,S*COLS,S*ROWS);map.colorSpace=T.SRGBColorSpace;map.generateMipmaps=true;
@@ -613,7 +615,7 @@
  function build(T,port,detail=1){
   const world=g.SailingWorld,{cx,cy,deck}=port,known=new Map();
   // Streets, houses and trees ask for the same points several times.
-  const heightAt=(x,y)=>{const key=x*4096+y;let h=known.get(key);if(h===undefined)known.set(key,h=world.heightAt(x,y));return h;};
+  const heightAt=(x,y)=>{const key=x*4096+y;let h=known.get(key);if(h===undefined)known.set(key,h=world.shownHeight(x,y));return h;};
   const owner=world.sample(cx,cy).island,island=world.ISLANDS.find(i=>i.id===owner);
   shared||=atlasMaterial(T);
   const solid=writer(T),fittings=[],near=make=>fittings.push(make),town=port.radius>200,F=FURNITURE[port.id]||{};
@@ -621,9 +623,10 @@
   const later={face:(...a)=>near(o=>o.face(...a)),spar:(...a)=>near(o=>o.spar(...a)),box:(...a)=>near(o=>o.box(...a))};
   for(const b of port.buildings){
    if(b[0]===586254782)belfry(solid,[...b.slice(0,5),cx+b[5],cy+b[6],b[7],b[8]],heightAt(cx+b[5],cy+b[6]));
+   else if(g.TackLandmarks?.[b[0]])g.TackLandmarks[b[0]]({out:solid,extra:later,heightAt,cx,cy,CELL,angle:b[4],part:b.slice(5)});
    else building(solid,later,b,heightAt,cx,cy,town);
   }
-  for(const b of port.town)building(solid,later,b,heightAt,cx,cy,town);
+  for(const b of port.town)if(!g.TackLandmarks?.[b[0]])building(solid,later,b,heightAt,cx,cy,town);
 
   // Vertical quay faces along exactly the edges used for collision.
   let area=0;island.points.forEach((p,i)=>{const q=island.points[(i+1)%island.points.length];area+=p.x*q.y-q.x*p.y;});

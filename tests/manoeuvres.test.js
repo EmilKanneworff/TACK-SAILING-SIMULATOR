@@ -63,7 +63,9 @@ test('a Laser tacks at 8–9 m/s with manual weight shifts and clearance on both
   expect(Math.abs(row.before.heel),context).toBeLessThan(22);
   expect(row.capsized,context).toBe(false);
   expect(row.minClearance,context).toBeGreaterThan(.17);
-  expect(row.enter,context).toBeGreaterThanOrEqual(.45);
+  // .45 s from full hiking, and in proportion when the sailor was already folded in.
+  expect(row.before.actualPose,context).toBeGreaterThan(1.9);
+  expect(row.enter,context).toBeGreaterThanOrEqual(.45*(row.before.actualPose-1.2)/1.8);
   expect(row.enter,context).toBeLessThan(.61);
   const tacked=['in','out','slow'].includes(row.kind);
   expect(row.after.side,context).toBe((tacked?-1:1)*row.before.side);
@@ -159,12 +161,12 @@ test('Laser on hard can gybe in chop and recover from a loaded reach on either t
    }
    return {side,manoeuvre,peakHeel,capsized:s.capsized,gybes:s.gybeCount,crewSide:s.crewSide,courseChange:P.wrap(theta-s.theta)/D,sheet:s.sheet,speed:run};
    };
-   // Speed after the release depends on the next puff, so sail through eight.
+   // Speed after the release depends on the next puff, so sail through many.
    const run=sail(0);
    if(manoeuvre==='release'){
-    const more=[17,34,51,68,85,102,119].map(sail);
-    run.capsized||=more.some(other=>other.capsized);
-    run.speed=more.reduce((sum,other)=>sum+other.speed,run.speed)/8;
+    const more=Array.from({length:23},(_,i)=>17*(i+1)).map(sail);
+    run.capsized||=more.slice(0,7).some(other=>other.capsized);
+    run.speed=more.reduce((sum,other)=>sum+other.speed,run.speed)/24;
    }
    return run;
   }));

@@ -416,3 +416,34 @@ test('the foam trace never folds back when the release point moves between quart
   expect(xs.length).toBeGreaterThan(20);
   for(let i=1;i<xs.length;i++)expect(xs[i]).toBeLessThanOrEqual(xs[i-1]);
 });
+
+test('a fast hull leaves two white bands with dark water between, a slow one leaves her wake astern',async({page})=>{
+  await page.goto(game);
+  await page.waitForFunction(()=>window.SAILING_GAME);
+  const result=await page.evaluate(()=>{
+    const {scene,env}=SAILING_GAME,sea=scene.hullWater,P=SailPhysics,out={};
+    for(const boat of ['dinghy','yacht'])for(const [name,froude] of [['slow',.26],['fast',.72]]){
+      if(boat==='yacht'&&name==='fast')continue;
+      const calm={...env,boatId:boat,waveHeight:0,chop:0,waterCurrentSpeed:0};
+      const s=P.createState({boatId:boat,x:0,y:0,theta:0},calm);
+      s.seaState=0;s.vx=froude*Math.sqrt(9.81*P.configFor(s).length);s.vy=0;
+      scene.buildBoat(boat);scene.updateBoat(s,calm,0);sea.forget(scene);
+      let fx;
+      for(let i=0;i<150;i++){s.time+=1/30;s.x+=s.vx/30;fx=sea.sample('local',scene,s,calm,{local:true});}
+      scene.writeFoamRibbon(scene.wakeGeometry,sea.foamPaths(fx).map(p=>p.track),s,calm,false,sea.foamPaths(fx).map(p=>p.head));
+      const g=scene.wakeGeometry,{position,alpha,fresh}=g.attributes,seen=new Set(g.index.array.slice(0,g.drawRange.count));
+      const beam=P.configFor(s).beam;let centre=0,side=0;
+      for(const i of seen){
+        const back=s.x-position.getX(i),off=Math.abs(position.getZ(i)+s.y);
+        if(back<scene.model.length*.7||back>scene.model.length*1.8)continue;
+        const white=alpha.getX(i)*.6+fresh.getX(i)*.4;
+        if(off<beam*.35)centre=Math.max(centre,white);else if(off>beam*.6)side=Math.max(side,white);
+      }
+      out[boat+name]={centre,side};
+    }
+    return out;
+  });
+  expect(result.dinghyfast.side).toBeGreaterThan(.45);
+  expect(result.dinghyfast.side).toBeGreaterThan(result.dinghyfast.centre*2);
+  expect(result.dinghyslow.side).toBeLessThan(result.dinghyfast.side*.6);
+});

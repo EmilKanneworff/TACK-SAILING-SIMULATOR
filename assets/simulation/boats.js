@@ -93,7 +93,7 @@
   laser:make('laser','Laserjolle','4,23 meter. Let skrog, stort sejl og aktiv balance.',{
    length:4.23,referenceWaterline:3.81,beam:1.37,hullDepth:.385,deckY:.245,rocker:.09,chinePower:6.0,planing:true,planingAreaFraction:.12,planingLiftSlope:1.2,planingMaxWeightFraction:.70,
    planingStrips:[[-.60,.28],[0,.44],[.60,.28]],
-   crewHikingInset:.11,crewHikingLean:1.05,crewForeAftRange:.70,planingTrim:true,crewCrossRate:2.05,boomSwingRate:4.4,
+   pressureTwist:38*D,pressureFlattening:.4,pressureTwistFrom:49,pressureTwistFull:169,crewHikingInset:.08,crewHikingLean:1.27,crewForeAftRange:.70,planingTrim:true,crewCrossRate:2.05,boomSwingRate:4.4,
    crewPoseRate:4.2,crewPoseAcceleration:30,crewPoseResponse:.10,
    crewPoseReturnRate:4.8,crewPoseReturnAcceleration:38.4,crewPoseReturnResponse:.095,
    crewSideRate:3.55,crewSideAcceleration:17,crewSideResponse:.09,
@@ -285,11 +285,11 @@
    foilLiftSlope:2.6,foilInducedCD:.20,foilProfileCD:.012,
    helmGain:.35,yawInertia:450000,rollInertia:62000,pitchInertia:330000,boomInertia:20,boomDamping:60,
    hullLinearDrag:60,hullQuadraticDrag:135,hullWaveDrag:17,hullWaveHeelDrag:0,hullLateralLinear:900,hullCrossflowCD:.9,
-   yawLinearDamping:30000,yawQuadraticDamping:330000,heaveDamping:62000,rollDamping:28000,pitchDamping:110000,
+   yawLinearDamping:30000,yawQuadraticDamping:330000,heaveDamping:85000,rollDamping:125000,pitchDamping:340000,
    boomMin:0,boomMax:1*D,sheetRate:.3,rudderMax:35*D,rudderRate:18*D,rudderCenterRate:22*D,
    cockpitMinX:-6.0,cockpitMaxX:-1.55,cockpitHalfWidth:1.72,cockpitFloorY:.42,cockpitRadius:.15,crewX:.55,crewFloatVolume:.08,
    hydroNx:16,hydroNz:8,hydroNy:6,mastFloatVolume:.02,rigDragLinear:60,rigDragQuadratic:40,rigRollDamping:9000,rigPitchDamping:18000,rigYawDamping:6000,capsizeAngle:104*D,
-   propulsion:{revs:8.4,diameter:.90,kt0:.48,kt1:.595,wake:.20,astern:.70,idle:.26,clutchSeconds:1.2,spoolSeconds:6,reverseSeconds:4,walkAstern:.075,walkAhead:.018,idleDrag:130,sternDrag:620,
+   propulsion:{revs:8.4,diameter:.90,kt0:.48,kt1:.595,wake:.20,astern:.70,idle:.26,slipOrder:.25,slipShaft:.09,clutchSeconds:.9,spoolSeconds:4,reverseSeconds:3,walkAstern:.075,walkAhead:.018,idleDrag:130,sternDrag:620,
     position:{x:-5.05,y:-1.35,z:0},bowThrust:3400,bowPosition:{x:4.15,y:-.55,z:0}},
    windage:{front:15,side:30,point:{x:.2,y:1.55,z:0}},loadPoints:{passengers:{x:-3.4,y:1.4,z:0},car:{x:-3.6,y:1.0,z:0}},rampHinge:{x:-6.1,y:.42},
    ironsSpeed:0,ironsYawAcceleration:0,ironsMaxYawRate:0,courseScale:4,flotationVolume:40,color:'#f0683c'})
@@ -478,8 +478,9 @@
   const trapezeFeet=p.racingYacht?[halfBeamAt(p,seatX+.27)-.04,halfBeamAt(p,seatX-.27)-.04]:null;
   // Fixed human segment lengths across all hulls and through the transfer.
   // A two-link solve locates each knee/elbow; feet remain under the strap.
-  // The Laser's middle stance sits just inside the coaming with a small lean.
-  // Position3 moves to the outer gunwale and extends the upper body; their
+  // The Laser's middle stance sits just inside the coaming with a small lean. Position3
+  // sits on the very edge on straight legs: weight .67 m out, near the lower end of what
+  // Laser sailors have been measured at: .79 +/- .10 (Schütz et al., ISBS 2011). Their
   // distinct lever arms are computed from these joints, never a bonus.
   const seat=trapezeFeet?[
    {r:.10,y:p.cockpit.floorY+.25,lean:.03,foot:.12},
@@ -491,7 +492,7 @@
    {r:p.cockpit.halfWidth-.16,y:p.deckY+.025,lean:.14,foot:.49},
    // Sit inside the lifelines with boots on the same side deck.
    {r:edge-.17,y:p.deckY+.19,lean:.26,foot:Math.min(halfBeamAt(p,seatX+.27),halfBeamAt(p,seatX-.27))-.49}
-  ]:[{r:.03,y:p.deckY+.075,lean:.03},{r:p.cockpit.halfWidth-.065,y:p.deckY+.015,lean:.17},{r:edge-p.crewHikingInset,y:p.deckY+.105,lean:p.crewHikingLean}];
+  ]:[{r:.03,y:p.deckY+.075,lean:.03},{r:p.cockpit.halfWidth-.065,y:p.deckY+.015,lean:.17},{r:edge-p.crewHikingInset,y:p.deckY+(p.id==='laser'?.075:.105),lean:p.crewHikingLean}];
   // Quintic interpolation gives zero first/second pose derivatives at each
   // named stance. Passing position2 therefore cannot kick the physical CG
   // merely because its seat/torso interpolation changes segment.
@@ -654,6 +655,6 @@
  // Course over ground from the wind that gives the best way to windward,
  // measured in this model at 4-10 m/s. Used for the chart's laylines.
  for(const [id,angle] of Object.entries({laser:42,dinghy:43,yacht:46,ac75:61,ac72:64}))CONFIGS[id].upwindCourse=angle;
- root.SailingBoats={CONFIGS,cruiserSails,extraSailProfile,cruiserSailPoint,cruiserSailSwing,cruiserSailSheet,LIST:Object.values(CONFIGS).filter(c=>c.kind!=='motor'),ALL:Object.values(CONFIGS),get,halfBeamAt,hullBottom,rudderPoint,laserRudderOutline,insideCockpit,crewPose,crewPoseAt,boomDistance,foilerCrewPositions,softSailReefScale,headsailScale,sailSpread,foilerSailScale,jointBetween,addPointInertia};
+ root.SailingBoats={CONFIGS,cruiserSails,extraSailProfile,cruiserSailPoint,cruiserSailSwing,cruiserSailSheet,fairLine,LIST:Object.values(CONFIGS).filter(c=>c.kind!=='motor'),ALL:Object.values(CONFIGS),get,halfBeamAt,hullBottom,rudderPoint,laserRudderOutline,insideCockpit,crewPose,crewPoseAt,boomDistance,foilerCrewPositions,softSailReefScale,headsailScale,sailSpread,foilerSailScale,jointBetween,addPointInertia};
 
 });

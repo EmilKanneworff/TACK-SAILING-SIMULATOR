@@ -774,9 +774,12 @@ function updateRig(s,c,dt,lively=false){
  if(s.boom>.035)old.side=1;else if(s.boom<-.035)old.side=-1;
  old.sideBlend=move(old.sideBlend??old.side,old.side,2.5*dt);
  const load=clamp(previous.load||0,0,1),luff=clamp(previous.luff||0,0,1),speed=wind.aws||0,fill=(1-luff)*smooth(.08,1.4,speed);
- const targetCamber=c.camber*(.88+.12*(1-s.sheet))/(1+.20*load);
+ // Pressure bends the mast: the sail flattens and the upper leech opens.
+ const pressed=c.pressureTwist?smooth(c.pressureTwistFrom??9**2,c.pressureTwistFull??15**2,speed**2)*load*(c.id==='laser'?smooth(.12,.45,s.sheet):1):0;
+ const targetCamber=c.camber*(.88+.12*(1-s.sheet))/(1+.20*load+pressed*(c.pressureFlattening??0));
  // Under aerodynamic load the Racer's upper leech opens, especially with an eased sheet.
- const pressureTwist=c.pressureTwist?smooth(9**2,15**2,speed**2)*load*c.pressureTwist*(1-.55*s.sheet):0;
+ // The Laser's mast is bent by the sheet, and straightens when it runs out.
+ const pressureTwist=pressed*(c.pressureTwist??0)*(1-.55*s.sheet);
  const twistTravel=c.kind==='foiler'?.60:c.id==='laser'?.40*(1-c.vang):.40;
  const baseTwist=c.kind==='foiler'?1.2:1;
  const targetTwist=(c.baseTwist||0)*(baseTwist-twistTravel*s.sheet)+pressureTwist;
@@ -1103,6 +1106,16 @@ function crewTravelMoment(s,c,side){
  const lever=travel.z*Math.cos(s.heel)+side*travel.y*Math.sin(s.heel);
  return c.crewMass*c.gravity*Math.max(0,Math.cos(s.pitch||0)*lever);
 }
+// The stance that puts this share of the Laser sailor's full reach to work.
+let laserReach=null;
+function laserStance(share){
+ if(!laserReach){
+  const z=Array.from({length:41},(_,i)=>B.crewPose('laser',1+i/20,1).cg.z),span=z[40]-z[0];
+  laserReach=z.map(v=>(v-z[0])/span);
+ }
+ let i=1;while(i<40&&laserReach[i]<share)i++;
+ return 1+(i-1+clamp((share-laserReach[i-1])/Math.max(1e-6,laserReach[i]-laserReach[i-1]),0,1))/20;
+}
 function automaticCrewTarget(s,c,controls,wind,sail,dt){
  const side=automaticCrewSide(s,wind,dt),limit=crewTravelMoment(s,c,side);
  // Anticipate roll from the sail and current roll velocity. Correction is
@@ -1112,27 +1125,20 @@ function automaticCrewTarget(s,c,controls,wind,sail,dt){
  // The crew then sits still and only answers a lasting heel.
  const alert=smooth(1.6,4,wind.tws||0);
  const steady=(calm,brisk)=>calm+(brisk-calm)*alert;
- const demand=-(.82*(sail?.rollMoment||0)/Math.max(1,limit)*steady(.3,1)+steady(.4,3.7)*(heel+.32*alert*s.heelRate));
+ // The answer to heel is a moment, so a longer reach needs less of it.
+ const reach=c.id==='laser'?.73:1;
+ const demand=-(.82*(sail?.rollMoment||0)/Math.max(1,limit)*steady(.3,1)+reach*steady(.4,3.7)*(heel+.32*alert*s.heelRate));
  const angle=Math.abs(wind.twa??PI);
  const inTack=wind.tws>.6&&angle<23*DEG&&(Math.abs(controls.steer||0)>.19||Math.abs(s.omega)>.12);
  const crossingEye=inTack&&Math.abs(predicted)<19*DEG;
  const crossing=s.crewSideBlend*side<.46;
- const load=clamp(demand*side,0,1),extend=1+2*((load+.05)**.57-.1813)/.8469;
+ const load=clamp(demand*side,0,1),extend=c.id==='laser'?laserStance(load):1+2*((load+.05)**.57-.1813)/.8469;
  const pose=crossingEye?1:crossing&&Math.abs(predicted)<21*DEG?Math.min(1.25,extend):extend;
  s.crewSide=side;
  s.crewPose=Math.round(pose);
  if(c.id==='laser'&&(crossingEye||crossing))(s.crewTransfer??={}).phase=crossing?'crossing':'prepare';
  else s.crewTransfer=null;
  return pose;
-}
-// Where a sailor would sit now. The boat keeps its own crew state; `memory`
-// holds the side choice between calls.
-function balanceAdvice(s,controls,env,memory){
- const wind=s.sail?.wind??s.wind??windForState(s,env);
- const view=Object.assign(Object.create(s),{crewAuto:memory.sides,crewTransfer:null});
- const pose=automaticCrewTarget(view,configFor(s),controls,wind,s.sail,1/60);
- memory.sides=view.crewAuto;
- return {side:view.crewSide,pose};
 }
 // Gravity decides who stays aboard. Falling to leeward, the Laser sailor ends
 // up clinging to the high edge; falling to windward, in the water below it.
@@ -1165,10 +1171,14 @@ function updateCrew(s,controls,env,dt,sail){
  else s.crewAuto=null;
  const poseTarget=automatic?automaticCrewTarget(s,c,controls,wind,sail??s.sail,dt):manualCrewTarget(s,target);
  const inward=poseTarget<(s.crewPoseBlend??poseTarget);
- crewMotion(s,'crewPoseBlend','crewPoseVelocity',poseTarget,automatic?9:inward?c.crewPoseReturnRate:c.crewPoseRate,
-  automatic?80:inward?c.crewPoseReturnAcceleration:c.crewPoseAcceleration,automatic?.07:inward?c.crewPoseReturnResponse:c.crewPoseResponse,dt);
- crewMotion(s,'crewSideBlend','crewSideVelocity',s.crewSide,automatic?c.crewCrossRate??6:c.crewSideRate,
-  automatic?c.crewCrossRate?c.crewCrossRate*5:45:c.crewSideAcceleration,automatic?c.crewCrossRate?.12:.075:c.crewSideResponse,dt);
+ // On Let the crew works by itself, but at the pace of people: about a second
+ // from the middle to full hiking, and a tack in the time it takes to cross.
+ if(automatic)s.crewEase=(s.crewEase??poseTarget)+(poseTarget-(s.crewEase??poseTarget))*-Math.expm1(-dt/.18);
+ else s.crewEase=null;
+ crewMotion(s,'crewPoseBlend','crewPoseVelocity',automatic?s.crewEase:poseTarget,automatic?2.4:inward?c.crewPoseReturnRate:c.crewPoseRate,
+  automatic?9:inward?c.crewPoseReturnAcceleration:c.crewPoseAcceleration,automatic?.13:inward?c.crewPoseReturnResponse:c.crewPoseResponse,dt);
+ crewMotion(s,'crewSideBlend','crewSideVelocity',s.crewSide,automatic?Math.min(2.15,c.crewCrossRate??2.15):c.crewSideRate,
+  automatic?9:c.crewSideAcceleration,automatic?.14:c.crewSideResponse,dt);
  // Planing, the sailor slides aft to keep the bow up.
  const foreAft=s.capsized||s.recovering?0:automatic?(c.planingTrim?-smooth(2.6,4.2,Math.hypot(s.vx,s.vy)):0):target.foreAft;
  crewMotion(s,'crewForeAft','crewForeAftVelocity',foreAft,2.5,10,.18,dt);
@@ -1743,6 +1753,45 @@ function steadyHelm(s,steer,forward,env,dt){
  s.helmTrim=clamp(s.helmTrim+2.4*gain*gain*error*dt,-.8,.8);
  return clamp(4.5*gain*error+2.2*turn+s.helmTrim,-1,1);
 }
+function helmFlight(s,c){
+ return c.kind==='foiler'?(1-smooth(.015,.30,s.foiling?.hullWetFraction??1))*smooth(-.05,.22,s.foiling?.clearance??-.2):0;
+}
+// How far the blade can be laid over at this speed.
+function helmTravel(c,{steer,digital,easy,flight,speed,forward,heldSeconds}){
+ const waterborneMax=c.waterborneRudderMax??c.rudderMax;
+ const flightMax=c.flightRudderMax??c.rudderMax;
+ let flightTravel=flightMax;
+ if(flight&&c.helmFlightFineTravel!=null){
+  // A held key or a large analogue deflection makes the full travel
+  // available. Short corrections retain the same authority in waves.
+  const largeTurn=digital?smooth(.28,.70,heldSeconds):smooth(.65,1,Math.abs(steer));
+  flightTravel=c.helmFlightFineTravel+(flightMax-c.helmFlightFineTravel)*largeTurn;
+ }
+ // Give the player extra blade travel to finish a slow turn after touching down.
+ const slowMax=(easy?c.easySlowRudderMax:c.waterborneSlowRudderMax)??waterborneMax;
+ const slowTravel=(1-flight)*(1-smooth(3.8,8.5,speed))*(slowMax-waterborneMax);
+ const travel=waterborneMax+flight*(flightTravel-waterborneMax)+slowTravel;
+ // In Hard, use the hull's way through the mean current for the progressive
+ // helm travel. Water at an individual blade can change its force abruptly
+ // without taking the selected travel away during a turn or wave passage.
+ return travel*(c.helmMinimumFraction+(1-c.helmMinimumFraction)/(1+(forward/c.helmSpeedReference)**2));
+}
+// The blade angle an analogue order between 0 and 1 gives her now.
+function helmAngle(s,steer,env){
+ const c=configFor(s),flight=helmFlight(s,c),flow=waterVelocity(s),easy=env.difficulty==='easy';
+ const forward=(easy?s.steering?.localForward:s.steering?.meanForward)??0;
+ return Math.min(1,Math.pow(steer,1.25-.37*flight)*clamp(env.controlSensitivity??1,.35,1.8))*
+  helmTravel(c,{steer,digital:false,easy,flight,speed:Math.hypot(s.vx-flow.x,s.vy-flow.y),forward,heldSeconds:0});
+}
+const helmLimit=(s,env)=>helmAngle(s,1,env);
+// The order that holds a chosen blade angle, whatever her speed is.
+function steerForHelm(s,angle,env){
+ const wanted=Math.abs(angle);
+ if(wanted>=helmLimit(s,env))return Math.sign(angle);
+ let low=0,high=1;
+ for(let i=0;i<14;i++){const middle=(low+high)/2;if(helmAngle(s,middle,env)<wanted)low=middle;else high=middle;}
+ return Math.sign(angle)*(low+high)/2;
+}
 function updateHelm(s,controls,inputEnv,dt){
  const c=configFor(s),env=environment(inputEnv),a=axes(s.theta);
  const p={x:c.rudderX,y:c.rudderY??(c.deckY-c.rudderDepth*.62),z:0},flow=waterVelocity(s);
@@ -1770,37 +1819,20 @@ function updateHelm(s,controls,inputEnv,dt){
   s.helmFlowSign=direction;
   s.helmFlowChangeSeconds=0;
  }
- // With the propeller driving ahead its race sets the flow over the rudder,
- // also while she still slides astern.
- if(c.propulsion&&(s.motor?.thrust||0)>400)s.helmFlowSign=1;
+ // A ship's wheel stays the wheel. Going astern, wheel to starboard still lays
+ // the rudder to starboard and pulls the stern that way, as when a car reverses.
+ if(c.propulsion)s.helmFlowSign=1;
  const steer=clamp(controls.steer||0,-1,1),sign=Math.sign(steer),previousSign=Math.sign(s.steerIntent||0),digital=controls.steerDigital!==false;
  s.helmHoldSeconds=sign&&sign===previousSign?(s.helmHoldSeconds||0)+dt:sign?dt:0;s.steerIntent=steer;
  const sensitivity=clamp(env.controlSensitivity??1,.35,1.8),rate=clamp(env.controlRate??1,.35,2);
- const flight=c.kind==='foiler'?(1-smooth(.015,.30,s.foiling?.hullWetFraction??1))*smooth(-.05,.22,s.foiling?.clearance??-.2):0;
+ const flight=helmFlight(s,c);
  const initial=c.helmInitialFraction+flight*((c.helmFlightInitialFraction??c.helmInitialFraction)-c.helmInitialFraction);
  const growth=c.helmGrowthSeconds+flight*((c.helmFlightGrowthSeconds??c.helmGrowthSeconds)-c.helmGrowthSeconds);
  const progressive=1-(1-initial)*Math.exp(-s.helmHoldSeconds/growth);
  const asked=digital?steer*progressive:sign*Math.pow(Math.abs(steer),1.25-.37*flight);
  const steady=steadyHelm(s,steer,meanForward,env,dt),demand=sign?asked:steady;
  const easy=(controls.difficulty??env.difficulty)==='easy',speed=Math.hypot(s.vx-flow.x,s.vy-flow.y);
- const waterborneMax=c.waterborneRudderMax??c.rudderMax;
- const flightMax=c.flightRudderMax??c.rudderMax;
- let flightTravel=flightMax;
- if(flight&&c.helmFlightFineTravel!=null){
-  // A held key or a large analogue deflection makes the full travel
-  // available. Short corrections retain the same authority in waves.
-  const largeTurn=digital?smooth(.28,.70,s.helmHoldSeconds):smooth(.65,1,Math.abs(steer));
-  flightTravel=c.helmFlightFineTravel+(flightMax-c.helmFlightFineTravel)*largeTurn;
- }
- // Give the player extra blade travel to finish a slow turn after touching down.
- const slowMax=(easy?c.easySlowRudderMax:c.waterborneSlowRudderMax)??waterborneMax;
- const slowTravel=(1-flight)*(1-smooth(3.8,8.5,speed))*(slowMax-waterborneMax);
- const travel=waterborneMax+flight*(flightTravel-waterborneMax)+slowTravel;
- // In Hard, use the hull's way through the mean current for the progressive
- // helm travel. Water at an individual blade can change its force abruptly
- // without taking the selected travel away during a turn or wave passage.
- const helmSpeed=easy?u:meanForward;
- const available=travel*(c.helmMinimumFraction+(1-c.helmMinimumFraction)/(1+(helmSpeed/c.helmSpeedReference)**2));
+ const available=helmTravel(c,{steer,digital,easy,flight,speed,forward:easy?u:meanForward,heldSeconds:s.helmHoldSeconds});
  s.helmTarget=clamp(demand*(sign?sensitivity:1),-1,1)*available*s.helmFlowSign;
  s.helmMaximum=available;s.helmDigital=digital;
  s.rudder=move(s.rudder,s.helmTarget,(sign||steady?c.rudderRate:c.rudderCenterRate)*rate*dt);
@@ -2147,6 +2179,6 @@ function recover(s,env,nowMs){const R=root.SailingRecovery;if(!R)throw Error('Op
 function instruments(s,target,env){const a=axes(s.theta),w=s.wind,speed=Math.hypot(s.vx,s.vy);
  const logSpeed=Math.hypot(s.vx-(s.waterX||0),s.vy-(s.waterY||0));
  const flow=waterVelocity(s,env?waveAt(s.x,s.y,s.time,{...env,waveCurrent:s.seaState,waveProfile:s.waveProfile},Math.max(0,-s.heave)):undefined),waterX=s.vx-flow.x,waterY=s.vy-flow.y,waterSpeed=Math.hypot(waterX,waterY);let distance=null,vmg=null,bearing=null;if(target){const dx=target.x-s.x,dy=target.y-s.y;distance=Math.hypot(dx,dy);vmg=distance>1e-8?(s.vx*dx+s.vy*dy)/distance:0;bearing=wrap360(Math.atan2(dx,dy)/DEG);}return{speed,knots:speed*1.9438444924,waterSpeed,waterKnots:waterSpeed*1.9438444924,logKnots:logSpeed*1.9438444924,heading:wrap360(90-s.theta/DEG),course:speed>.03?wrap360(Math.atan2(s.vx,s.vy)/DEG):null,leeway:waterSpeed>.03?Math.atan2(waterX*a.rx+waterY*a.ry,waterX*a.fx+waterY*a.fy):null,tws:w.tws,twd:w.twd,twa:w.twa,aws:w.aws,awa:w.awa,heel:s.heel,sheet:s.sheet,boom:s.boom,distance,vmg,bearing,boatId:s.boatId,crewPose:s.crewPose,heave:s.heave,pitch:s.pitch,vmgWind:w.tws>.01?-(waterX*w.vx+waterY*w.vy)/w.tws:null};}
-root.SailPhysics={forceMoment,hullWaveForce,immersedMain,windSeaShape,CONFIG,DEFAULT_ENV,environment,WAVE_COMPONENTS,BASE_WAVE_DIRECTION,BASE_WAVE_PERIOD,WAVE_HEIGHT_UNIT,LONG_HEIGHT_UNIT,SHORT_HEIGHT_UNIT,CREST_BEND,SWELL_BEND,PROFILE_SECONDS,MAX_WAVE_HEIGHT,CHOP_PERIOD,CHOP_HEIGHT,SWELL_SPREAD,waveHeightUnit,windWaveAt,windWaveTarget,waveProfileFor,waveBlendAt,advanceWaveProfile,advanceSea,crestScale,waveExposureField,waveExposureAt,wavePathField,DEG,clamp,wrap,wrap360,configFor,createState,step,windAt,waveAt,waveHeightAt,seaTarget,aero,sailCoefficients,aftSailLoading,loadedChordArm,foil,windForState,instruments,sheetFromTrim,trimFromSheet,limitSheetTravel,advanceTrimLine,boomLimit,sheetRateFor,updateSheet,sheetTorque,integrateMass,recover,refresh,axes,windwardCrewSide,balanceAdvice,crewEpoch,bodyPoint,rudderContacts,bodyOffset,pointMotion,waterVelocity,waterContact,bowWaterContact,hydrostatics,equilibriumHeave,waterForHeaveSearch,waterForInstant,hullSamples,updateCrew,updateRig,updateSailSet,updateBoom,mainDraftAt,sailPanelAt,sailFlutter,sailAirAt,updateHelm,steeringDiagnostic,finishSteeringDiagnostic,backingBoomTorque};
+root.SailPhysics={forceMoment,hullWaveForce,immersedMain,windSeaShape,CONFIG,DEFAULT_ENV,environment,WAVE_COMPONENTS,BASE_WAVE_DIRECTION,BASE_WAVE_PERIOD,WAVE_HEIGHT_UNIT,LONG_HEIGHT_UNIT,SHORT_HEIGHT_UNIT,CREST_BEND,SWELL_BEND,PROFILE_SECONDS,MAX_WAVE_HEIGHT,CHOP_PERIOD,CHOP_HEIGHT,SWELL_SPREAD,waveHeightUnit,windWaveAt,windWaveTarget,waveProfileFor,waveBlendAt,advanceWaveProfile,advanceSea,crestScale,waveExposureField,waveExposureAt,wavePathField,DEG,clamp,wrap,wrap360,configFor,createState,step,windAt,waveAt,waveHeightAt,seaTarget,aero,sailCoefficients,aftSailLoading,loadedChordArm,foil,windForState,instruments,sheetFromTrim,trimFromSheet,limitSheetTravel,advanceTrimLine,boomLimit,sheetRateFor,updateSheet,sheetTorque,integrateMass,recover,refresh,axes,windwardCrewSide,crewEpoch,bodyPoint,rudderContacts,bodyOffset,pointMotion,waterVelocity,waterContact,bowWaterContact,hydrostatics,equilibriumHeave,waterForHeaveSearch,waterForInstant,hullSamples,updateCrew,updateRig,updateSailSet,updateBoom,mainDraftAt,sailPanelAt,sailFlutter,sailAirAt,updateHelm,helmLimit,steerForHelm,steeringDiagnostic,finishSteeringDiagnostic,backingBoomTorque};
 
 });

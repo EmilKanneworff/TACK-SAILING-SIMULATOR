@@ -94,18 +94,19 @@ details > summary:focus-visible{outline:2px solid var(--orange);outline-offset:2
 .telemetry-panel > header{column-gap:12px}
 .sailing-menu button,.intro-setup-actions button,#downwindControls button{border-radius:var(--control-radius)}
 .start-location-picker{
- width:min(690px,calc(100vw - 24px));max-height:calc(100dvh - 24px);
- overflow:auto;padding:clamp(16px,4vw,28px);text-align:left;
+ position:relative;width:min(1240px,calc(100vw - 16px));height:calc(100dvh - 16px);max-height:none;
+ display:flex;flex-direction:column;overflow:auto;padding:clamp(10px,2vw,20px);text-align:left;
 }
-.start-location-picker h2{margin:0 52px 12px 0}
+.start-location-picker .close{position:absolute;top:10px;right:10px;margin:0;float:none}
+.start-location-picker h2{margin:4px 52px 8px 0;font-size:1.35rem}
 .start-location-picker select{min-height:44px;margin-left:8px}
-.start-location-picker p{margin:10px 0}
-.start-location-picker #startAtLocation{width:100%;min-height:44px;margin:0}
+.start-location-picker p{margin:6px 0;font-size:.85rem;line-height:1.35}
+.start-location-picker #startAtLocation{justify-content:center;width:100%;min-height:44px;margin:0}
 #startLocationStatus{min-height:1.45em;color:#a4e5d6}
 #startLocationStatus[data-invalid]{color:#ffca9a}
-.start-location-chart{position:relative}
+.start-location-chart{position:relative;flex:1;min-height:150px}
 #startLocationMap{
- display:block;width:100%;height:clamp(190px,50dvh,420px);
+ position:absolute;inset:0;display:block;width:100%;height:100%;
  border-radius:var(--control-radius);background:#0b2b36;
 }
 #startLocationMap:focus-visible{outline:2px solid var(--teal);outline-offset:-2px}
@@ -671,6 +672,42 @@ body.easy-crew #dockForeAft{display:grid;place-items:center;min-height:var(--doc
  #sailingDock > .trim-card{grid-area:2 / 1 / 3 / 3;border-inline-start:none}
  #sailingDock .helm-feedback > div:first-child{grid-template-columns:repeat(2,minmax(0,94px)) 1fr repeat(2,minmax(0,94px))}
  #sailingDock .trim-card .card-heading{left:auto;width:min(50%,196px)}
+}
+
+/* On a phone the picture and the steering buttons come first. Crew, reefs,
+   details and the finer readings wait behind Mere. */
+#dockMore{display:none}
+@media (pointer:coarse) and (max-width:1000px){
+ #sailingDock #dockMore{
+  display:block;position:absolute;right:0;top:0;width:62px;min-height:44px;padding:0;
+  border:1px solid #52717a;border-radius:10px;background:none;color:#f4f7f3;font-size:12px
+ }
+ #sailingDock .dock-navigation{position:relative;padding-right:68px}
+ body:not(.dock-open) #sailingDock .sailing-readings,
+ body:not(.dock-open):not(.ferry-mode) #sailingDock .dock-fittings,
+ body.ferry-mode:not(.dock-open) :is(#telemetryToggle,.bridge-status,[data-toggle=lights],[data-toggle=searchlight],[data-hold=KeyT]){display:none!important}
+ body.ferry-mode:not(.dock-open) #sailingDock .dock-fittings{grid-template-columns:minmax(0,1fr)!important}
+ body:not(.dock-open) #sailingDock{background:#0b2933d9}
+ body:not(.dock-open) #sailingDock .dock-navigation{border-bottom:0;padding-bottom:0}
+ body:not(.dock-open):not(.ferry-mode) #sailingDock > .trim-card{
+  display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;gap:6px 10px;border:0;padding-top:0
+ }
+ body:not(.dock-open) #sailingDock .trim-card .card-heading{position:static;width:auto;margin:0}
+ body:not(.dock-open) #sailingDock .trim-card .card-heading h3{display:none}
+ body:not(.dock-open):not(.ferry-mode) #sailingDock .trim-card :is(.helm-feedback,.sheet-feedback){grid-column:1/-1}
+ body:not(.dock-open) #sailingDock .helm-feedback button.keycap{height:64px}
+}
+@media (pointer:coarse) and (max-width:1000px) and (orientation:landscape){
+ /* The readings sit between the thumbs, so the panel is one low band. */
+ body:not(.dock-open):not(.ferry-mode) #sailingDock{display:block;padding:6px 8px}
+ body:not(.dock-open):not(.ferry-mode) #sailingDock .helm-feedback{border:0;padding:0}
+ body:not(.dock-open):not(.ferry-mode) #sailingDock .helm-feedback > div:first-child{grid-template-columns:repeat(2,76px) 1fr repeat(2,76px)}
+ body:not(.dock-open):not(.ferry-mode) #sailingDock .helm-feedback button.keycap{height:78px}
+ body:not(.dock-open):not(.ferry-mode) #sailingDock .dock-navigation{position:absolute;z-index:1;left:180px;right:180px;top:4px}
+ body:not(.dock-open):not(.ferry-mode) #sailingDock > .trim-card{display:block}
+ body:not(.dock-open):not(.ferry-mode) #sailingDock .trim-card .card-heading{position:absolute;z-index:1;left:180px;bottom:4px}
+ body:not(.dock-open):not(.ferry-mode) #sailingDock #sheetControl{position:absolute;z-index:1;left:345px;width:calc(100% - 525px);bottom:9px;margin:0}
+ body:not(.dock-open):not(.ferry-mode) #sailingDock :is(.sheet-feedback,#flightCompact){display:none}
 }
 
 /* B is the default. Keep the other three dock previews available. */

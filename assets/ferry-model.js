@@ -82,8 +82,16 @@
     // Aft deck, bulwark lining and rail cap.
     for(let i=0;i<8;i++){const a=mix(-6.13,-1.98,i/8),b=mix(-6.13,-1.98,(i+1)/8);kit.box((a+b)/2,GATE.y-.03,0,b-a+.01,.06,2*Math.min(widthAt(scene,a,GATE.y-.06),widthAt(scene,b,GATE.y-.06))-.06,DECK);}
     for(const s of side){
-      const n=10;for(let i=0;i<n;i++){const a=mix(-6.2,-.4,i/n),b=mix(-6.2,-.4,(i+1)/n),z=(widthAt(scene,a,1.6)+widthAt(scene,b,1.6))/2,low=Math.min(widthAt(scene,a,GATE.y),widthAt(scene,b,GATE.y));
-        kit.box((a+b)/2,1.15,s*(Math.min(z,low)-.09),b-a+.01,1.5,.05,WHITE);kit.box((a+b)/2,1.91,s*(z-.06),b-a+.01,.05,.19,GREY);}
+      // The cap follows the side of the hull in one unbroken line.
+      const n=20;for(let i=0;i<n;i++){
+        const a=mix(-6.2,-.4,i/n),b=mix(-6.2,-.4,(i+1)/n);
+        const at=x=>Math.min(widthAt(scene,x,1.6),widthAt(scene,x,GATE.y))-.115,cap=(x,out,y)=>[x,y,s*(widthAt(scene,x,1.9)+out)];
+        const face=(...p)=>kit.quad(...(s>0?p:p.slice().reverse()),GREY);
+        kit.quad(...(s>0?[[b,.40,at(b)],[a,.40,at(a)],[a,1.9,at(a)],[b,1.9,at(b)]]:[[a,.40,-at(a)],[b,.40,-at(b)],[b,1.9,-at(b)],[a,1.9,-at(a)]]),WHITE);
+        face(cap(a,.03,1.935),cap(b,.03,1.935),cap(b,-.17,1.935),cap(a,-.17,1.935));
+        face(cap(a,.03,1.885),cap(b,.03,1.885),cap(b,.03,1.935),cap(a,.03,1.935));
+        face(cap(b,-.17,1.885),cap(a,-.17,1.885),cap(a,-.17,1.935),cap(b,-.17,1.935));
+      }
       // Folding bench along each side of the open deck.
       kit.box(-3.75,.86,s*1.50,2.9,.05,.36,'#8d6b45');for(const x of [-5,-3.8,-2.6])kit.box(x,.63,s*1.50,.05,.42,.30,GREY);
       kit.box(x0+.02,1.15,s*(GATE.half+.05),.10,1.5,.10,WHITE);
@@ -218,7 +226,9 @@
     const beam=scene.mesh(new T.ConeGeometry(2.6,24,20,1,true),new T.MeshBasicMaterial({color:'#fff6d0',transparent:true,opacity:.09,depthWrite:false,side:T.DoubleSide,blending:T.AdditiveBlending}),scene.hull);
     beam.rotation.z=Math.PI/2-.10;beam.position.set(14.8,2.85,.62);beam.visible=false;
     // Wheel and engine lever move with the ship.
-    const wheelKit=new Kit(T);wheelKit.place(new T.TorusGeometry(.23,.018,7,26),WOOD,0,0,0,0,Math.PI/2,0);for(let i=0;i<6;i++){const a=i*Math.PI/3;wheelKit.rod([0,0,0],[0,Math.cos(a)*.27,Math.sin(a)*.27],.011,'#b98a4a',5);}wheelKit.ball(0,0,0,.03,.04,.04,'#c9a24e',8);
+    const wheelKit=new Kit(T);wheelKit.place(new T.TorusGeometry(.23,.018,7,26),WOOD,0,0,0,0,Math.PI/2,0);for(let i=0;i<6;i++){const a=i*Math.PI/3;wheelKit.rod([0,0,0],[0,Math.cos(a)*.27,Math.sin(a)*.27],.011,i?'#b98a4a':'#f3efe2',5);}
+    // The king spoke: up when the wheel is amidships.
+    wheelKit.ball(0,.255,0,.026,.034,.034,'#f3efe2',8);wheelKit.ball(0,0,0,.03,.04,.04,'#c9a24e',8);
     const wheel=wheelKit.build(paint);wheel.rotation.order='ZXY';wheel.rotation.z=.25;wheel.position.set(2.47,2.52,0);scene.hull.add(wheel);
     const leverKit=new Kit(T);leverKit.rod([0,0,0],[0,.17,0],.011,STEEL,6);leverKit.ball(0,.18,0,.03,.03,.03,'#1b1f22',8);const lever=leverKit.build(paint);lever.position.set(2.70,2.43,.42);scene.hull.add(lever);
     // The skipper's eyes, for the camera in the wheelhouse.
@@ -226,12 +236,22 @@
     scene.ferry={lines,wheel,lever,skipper,effects:new global.TackFerryEffects(scene),ramp,wires,propeller,crowd,shore,car,shoreCar,lamps,beam,place,shown:'',shoreShown:'',spin:0,time:0,detach:()=>{for(const item of [shore,shoreCar])scene.scene.remove(item);shore.dispose();scene.ferry.effects.dispose();}};
     scene.boatRoot.userData.ferry=scene.ferry;
   }
+  // Over to starboard the top of the wheel goes to starboard, and so does the
+  // bow. The skipper turns it to the order at once and the steering gear brings
+  // the rudder after. Hard over is a full turn from amidships.
+  function turnWheel(f,s,dt){
+    const c=global.SailingBoats.CONFIGS.ferry,rudder=s.rudder||0,ordered=Number.isFinite(s.helmTarget)?s.helmTarget:rudder;
+    const reach=c.rudderRate*1.8*dt;
+    f.helm=dt?f.helm+Math.max(-reach,Math.min(reach,ordered-f.helm)):Number.isFinite(f.helm)?f.helm:rudder;
+    if(!Number.isFinite(f.helm))f.helm=rudder;
+    f.wheel.rotation.x=f.helm/c.rudderMax*Math.PI*2;
+  }
   function update(scene,s,env){
     const f=scene.ferry,m=s.motor||{},T=scene.T,{ramp,place}=f;
     scene.boatRoot.position.set(s.x,s.heave,-s.y);scene.heading.rotation.y=s.theta;scene.hull.rotation.set(s.heel,0,s.pitch||0,'ZXY');
     const dt=s.time>f.time&&s.time-f.time<.5?s.time-f.time:0;f.time=s.time;
     f.spin=(f.spin+dt*(m.shaft||0)*scene.model.propulsion.revs*Math.PI*2)%(Math.PI*2);f.propeller.rotation.x=f.spin;
-    scene.rudder.rotation.y=s.rudder||0;f.wheel.rotation.x=-(s.rudder||0)*4.5;f.lever.rotation.z=-(m.order||0)*.75;
+    scene.rudder.rotation.y=s.rudder||0;turnWheel(f,s,dt);f.lever.rotation.z=-(m.order||0)*.75;
     // The skipper would block the view from the skipper's own eyes.
     f.skipper.visible=scene.isRemoteActor||scene.cameraMode!==4;
     f.effects.update(scene,s,dt,env);

@@ -99,14 +99,20 @@
     for(let i=0;i<13;i++)kit.box((c.x0+c.x1)*.5,c.floorY+.008,(i-6)*.098,(c.x1-c.x0)*.93,.012,.086,i%2?teak:'#a98358');
     // Sprayhood: canvas over bows, with clear panels towards the sea.
     const hood=[[aft-.10,.80,.98],[aft+.22,.84,.97],[aft+.55,.79,.94],[aft+.96,.46,.86]],cloth=['#20384f','#22405a','#22405a'];
+    // Three bows carry the cloth. Between them it is drawn in a smooth curve.
+    const bend=(q,i)=>{const j=Math.min(2,Math.floor(q)),f=q-j,p=k=>hood[Math.max(0,Math.min(3,k))][i];
+      return .5*(2*p(j)+(p(j+1)-p(j-1))*f+(2*p(j-1)-5*p(j)+4*p(j+1)-p(j+2))*f*f+(3*p(j)-p(j-1)-3*p(j+1)+p(j+2))*f*f*f);};
     const arch=([x,h,w],k)=>{const a=Math.PI*(1-k/12),s=Math.sin(a),co=Math.cos(a);
       return [x,deck+.02+(h-.02)*Math.pow(Math.max(0,s),.42),Math.sign(co)*Math.pow(Math.abs(co),.62)*w];};
-    for(let row=0;row<3;row++)for(let k=0;k<12;k++){
-      const clear=row===2&&(k>=2&&k<=9&&k!==5&&k!==6)||row===1&&(k===1||k===10);
-      const p=[arch(hood[row],k),arch(hood[row],k+1),arch(hood[row+1],k+1),arch(hood[row+1],k)],color=clear?'#6f8791':cloth[row];
-      kit.quad(...p,color);
+    const over=(q,k)=>arch([bend(q,0),bend(q,1),bend(q,2)],k),down=12,round=32;
+    for(let i=0;i<down;i++)for(let j=0;j<round;j++){
+      const q0=i*3/down,q1=(i+1)*3/down,k0=j*12/round,k1=(j+1)*12/round,q=(q0+q1)/2,k=(k0+k1)/2;
+      // Two clear panes forward with a seam between them, one on each side.
+      const clear=q>2.1&&q<2.85&&Math.abs(k-6)>.5&&Math.abs(k-6)<3.6||q>1&&q<1.9&&Math.abs(k-6)>4.1&&Math.abs(k-6)<5.2;
+      const p=[over(q0,k0),over(q0,k1),over(q1,k1),over(q1,k0)],bow=[1,2].some(b=>Math.abs(q-b)<.14);
+      kit.quad(...p,clear?'#5d747e':bow?'#1b3146':'#21405a');
       // The inside is seen from the helm.
-      kit.quad(...p.slice().reverse().map(q=>[q[0],q[1]-.012,q[2]*.988]),clear?'#8ea3a9':'#162a3c');
+      kit.quad(...p.slice().reverse().map(v=>[v[0],v[1]-.012,v[2]*.988]),clear?'#8ea3a9':'#162a3c');
     }
     metal.tube(Array.from({length:13},(_,k)=>arch([aft-.10,.805,.985],k)),.013,STEEL,5);
     // Halyards run aft from the mast foot through clutches to two winches.

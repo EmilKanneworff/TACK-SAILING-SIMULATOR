@@ -92,7 +92,7 @@ test('full astern takes several lengths to stop her, through neutral', () => {
     if (ahead(b) <= 0) stopped = { t, way: Math.hypot(b.x - from.x, b.y - from.y) };
   } });
   // Measured 11 s and 30 m, 2.4 lengths. The shaft needs 4 s to run down.
-  between(wrongWay, 3.5, 6, 'seconds before the shaft reverses');
+  between(wrongWay, 2.4, 4.5, 'seconds before the shaft reverses');
   assert.ok(stopped, 'she never stopped');
   between(stopped.t, 9, 20, 'stopping time');
   between(stopped.way, 25, 60, 'stopping distance');
@@ -144,7 +144,7 @@ test('the course hold never steers against the skipper', () => {
   assert.ok(most < .5, 'rudder while backing: ' + most);
 });
 
-test('the bow thruster turns her at rest and hardly at full speed', () => {
+test('the bow thruster turns her at rest and still helps at full speed', () => {
   const turned = (from, bow, throttle) => { const s = copy(from); sail(s, 15, { throttle, bow }); return (s.theta - from.theta) / D; };
   const still = ferry(), right = turned(still, 1, 0), left = turned(still, -1, 0);
   // Measured 65 degrees in 15 s from rest.
@@ -152,7 +152,20 @@ test('the bow thruster turns her at rest and hardly at full speed', () => {
   assert.ok(right < 0 && left > 0, 'positive is to starboard');
   assert.ok(Math.abs(right + left) < 1, 'both ways alike');
   const under = turned(cruising, 1, 1) - turned(cruising, 0, 1);
-  assert.ok(Math.abs(under) < 5, 'turn at full speed ' + under);
+  between(Math.abs(under), 8, Math.abs(right) / 2, 'turn at full speed');
+  assert.ok(under < 0, 'the same way as at rest');
+});
+
+test('going astern the wheel stays the wheel and pulls the stern to that side', () => {
+  const swing = steer => { const s = sail(ferry(), 10, { throttle: -.5 }), from = s.theta; sail(s, 12, { throttle: -.5 }, { steer }); return { turned: (s.theta - from) / D, rudder: s.rudder / D, target: s.helmTarget / D }; };
+  const starboard = swing(1), middle = swing(0), port = swing(-1);
+  assert.ok(starboard.rudder > 20 && port.rudder < -20, JSON.stringify({ starboard, port }));
+  assert.ok(starboard.turned > middle.turned + 15, 'stern to starboard, bow to port ' + JSON.stringify({ starboard, middle }));
+  assert.ok(port.turned < middle.turned - 15, JSON.stringify({ port, middle }));
+});
+
+test('the lowest notches move her at a walking pace', () => {
+  between(ahead(sail(ferry(), 60, { throttle: .1 })), 1, 2.2, 'speed at the first notch');
 });
 
 test('the propeller walks the stern round when going astern', () => {

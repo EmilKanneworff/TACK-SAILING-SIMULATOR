@@ -62,7 +62,7 @@ async function measure(page,task,quick,tackApproachTrim=.73){
      const s=P.createState(initial,env);
      const target=(90+49*tack)*D,trace=[];
      for(let i=0;i<480;i++)P.step(s,control(s,initial.theta,tackApproachTrim,3),env,dt);
-     const before={speed:P.instruments(s,null,env).waterSpeed,theta:s.theta,side:s.crewSide,boom:s.boom,heel:s.heel/D};
+     const before={speed:P.instruments(s,null,env).waterSpeed,theta:s.theta,side:s.crewSide,actualPose:s.crewPoseBlend,boom:s.boom,heel:s.heel/D};
      const duration=kind==='straight'?3:12;
      let minimum=s.speed,maxHeel=0,turned=null,switched=null,enter=null,pass=null,minClearance=Infinity,minTorsoClearance=Infinity;
      let capsized=false;
