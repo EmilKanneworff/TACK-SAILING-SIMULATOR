@@ -153,7 +153,8 @@ test('Laser on hard can gybe in chop and recover from a loaded reach on either t
     const steer=P.clamp(-2.1*P.wrap(target-s.theta)+1.12*s.omega,-.80,.80);
     if(gybe&&s.gybeCount>0)crossed=true;
     const crew=gybe?(crossed?side:-side):0;
-    const crewPose=gybe?(t>2&&(!crossed||s.crewSideBlend*side<.93)?1:2):t>=.32&&t<1.75?3:2;
+    // The crew only moves when the sailor asks: out for the puff, and in again once the eased boat stands up.
+    const crewPose=gybe?(t>2&&(!crossed||s.crewSideBlend*side<.93)?1:2):t>.87&&s.heel*side<4*D?1:t>=.32&&t<1.75?3:2;
     const trim=!gybe&&t>.52&&t<.87?-1:0;
     P.step(s,{steer,steerDigital:false,crewPose,crew,trim,trimFast:true},env,1/60);
     peakHeel=Math.max(peakHeel,Math.abs(s.heel)/D);

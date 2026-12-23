@@ -3,7 +3,7 @@ const {test,expect}=require('@playwright/test');const {pathToFileURL}=require('n
 test.use({launchOptions:{executablePath:process.env.CHROME_PATH||'/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',args:['--enable-unsafe-swiftshader']}});
 test('cruiser spinnaker builds force smoothly and furls the jib',async({page})=>{
  test.setTimeout(90000);await page.goto(pathToFileURL(path.resolve('index.html')).href);await page.waitForFunction(()=>window.SAILING_GAME);
- const result=await page.evaluate(()=>{const P=SailPhysics,env={...SAILING_GAME.env,boatId:'yacht',speed:7,direction:0,waves:0,gusts:0,crewPose:2};
+ const result=await page.evaluate(()=>{const P=SailPhysics,env={...SAILING_GAME.env,boatId:'yacht',speed:7,direction:0,waves:0,gusts:0,crewPose:2,helmHold:true};
  function voyage(spinnaker){const s=P.createState({boatId:'yacht',x:0,y:-13000,theta:-Math.PI/2,vx:0,vy:-2,sheet:.42},env),samples=[];for(let i=0;i<1200;i++){P.step(s,{steer:0,trim:0,crewPose:2,spinnaker},env,1/60);if(i%60===59)samples.push({t:s.time,speed:Math.hypot(s.vx,s.vy),hoist:s.spinnaker?.hoist,fill:s.spinnaker?.fill,drive:s.sail?.spinnaker?.drive||0,jib:s.sail?.jib?.drive,heel:s.heel})}return samples}
  return {normal:voyage(false),spin:voyage(true)};});
  const end=result.spin.at(-1),baseline=result.normal.at(-1);console.log('SPIN',JSON.stringify({baseline:baseline.speed,withSpinnaker:end.speed,fill:end.fill,drive:end.drive,jib:end.jib}));expect(end.hoist).toBeGreaterThan(.95);expect(end.fill).toBeGreaterThan(.3);expect(end.drive).toBeGreaterThan(100);expect(Math.abs(end.jib)).toBeLessThan(.01);expect(end.speed).toBeGreaterThan(baseline.speed);expect(result.spin.every(x=>Number.isFinite(x.speed)&&Number.isFinite(x.heel))).toBe(true);

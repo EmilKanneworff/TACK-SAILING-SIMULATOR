@@ -130,6 +130,8 @@ test('the ferry starts made fast in Faaborg, in a chosen harbour at its quay, an
     expect(at.moored).toBe(berth); expect(at.off).toBeLessThan(1);
   }
   await choose('open');
+  // Her engine starts with the first step at sea.
+  await page.waitForFunction(() => SAILING_GAME.state.motor);
   const free = await place();
   expect(free.moored).toBe(null);
   expect(Math.hypot(free.x + 1500, free.y + 1800)).toBeLessThan(120);
