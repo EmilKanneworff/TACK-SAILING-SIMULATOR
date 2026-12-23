@@ -191,7 +191,9 @@ Turbåd 43 har tre ekstra forsejl. **Code 0** er et fladt sejl på 90 m² til sk
 
 Racer 32 har én **gennaker** på 105 m², som sættes fra et bovspryd, der skydes ud under hejsningen. Den er stærkest omkring 130-150° fra vinden. Holder du for højt, eller blæser det for hårdt, krænger båden, og roret slipper, så hun skærer op. Slæk da gennakerens skøde helt, og fald af, eller tag sejlet ned. På let niveau venter besætningen i mere end cirka 11 m/s og tager sejlet ned, hvis båden bliver liggende.
 
-Besætningen trimmer det ekstra sejl, indtil du selv vælger det i sejlvælgeren og regulerer skødet. Slækker du for meget, krøller forliget først og falder så sammen. Hal hjem, eller fald af, for at fylde sejlet igen. Haler du for hårdt, staller det og trækker mindre. Sejlet åbner sig først, når det næsten er oppe, og giver et ryk i båden, når det fyldes. Under en bomning skifter spilerbommen side, mens sejlet står foran stævnen.
+Åbn sejlvælgeren ved skødet, og tryk på et sejl for at sætte det eller tage det ned. Et nyt tryk undervejs vender sejlet om. Kontakten viser, hvad du har bedt om, og ikonet viser, hvor meget af sejlet der er oppe. Skødet følger det sejl, du senest har sat; **Trim** under et sejl vælger et andet.
+
+Besætningen trimmer det ekstra sejl, indtil du selv regulerer skødet. Slækker du for meget, krøller forliget først og falder så sammen. Hal hjem, eller fald af, for at fylde sejlet igen. Haler du for hårdt, staller det og trækker mindre. Sejlet åbner sig først, når det næsten er oppe, og giver et ryk i båden, når det fyldes. Under en bomning skifter spilerbommen side, mens sejlet står foran stævnen.
 
 Slækker du storskødet helt på Racer 32 eller Turbåd 43, slækkes fokken også, så båden taber fart. Indstiller du fokkeskødet selv, bliver det stående.
 

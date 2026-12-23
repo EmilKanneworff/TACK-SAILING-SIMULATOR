@@ -1,5 +1,5 @@
 'use strict';
-const { introOption, dragMap, chooseSail } = require('../scripts/browser-setup.cjs');
+const { introOption, dragMap } = require('../scripts/browser-setup.cjs');
 
 const { test, expect } = require('@playwright/test');
 const { pathToFileURL } = require('node:url');
@@ -63,13 +63,15 @@ test('B supports holding either sheet control and changing the sea without chang
 test.describe('phone sailing',()=>{
   test.use({hasTouch:true,isMobile:true,viewport:{width:390,height:664},deviceScaleFactor:3});
 
-  test('selecting a lowered gennaker keeps the dock steady until the sail is hoisted',async({page})=>{
+  test('setting the gennaker keeps the sail panel steady under the finger',async({page})=>{
     await page.setViewportSize({width:320,height:600});
     await page.goto(process.env.TACK_URL||game);
     await (await introOption(page,'#introBoat')).selectOption('yacht');
     await page.locator('#startButton').tap();
-    await chooseSail(page,'gennaker');
-    await expect(page.locator('#sheetControl')).toBeDisabled();
+    await page.locator('#sailPlanToggle').tap();
+    // The mainsheet still works until there is a gennaker to trim.
+    await expect(page.locator('#sheetControl')).toBeEnabled();
+    await page.locator('#gennakerButton').tap();
     const positions=await page.locator('#gennakerButton').evaluate(async button=>{
       const tops=new Set();
       for(let i=0;i<12;i++){
@@ -79,9 +81,8 @@ test.describe('phone sailing',()=>{
       return tops.size;
     });
     expect(positions).toBe(1);
-    await page.locator('#gennakerButton').tap();
-    await page.locator('#sailPlanToggle').tap();
-    await expect(page.locator('#gennakerButton')).toHaveText('Tag gennaker ned');
+    await expect(page.locator('#sailPlan')).toHaveAttribute('open','');
+    await expect(page.locator('#gennakerButton')).toHaveAttribute('aria-pressed','true');
   });
 
   test('large touch buttons operate helm and sheet at once in both orientations',async({page})=>{

@@ -9,7 +9,7 @@ test('cruiser spinnaker builds force smoothly and furls the jib',async({page})=>
  const end=result.spin.at(-1),baseline=result.normal.at(-1);console.log('SPIN',JSON.stringify({baseline:baseline.speed,withSpinnaker:end.speed,fill:end.fill,drive:end.drive,jib:end.jib}));expect(end.hoist).toBeGreaterThan(.95);expect(end.fill).toBeGreaterThan(.3);expect(end.drive).toBeGreaterThan(100);expect(Math.abs(end.jib)).toBeLessThan(.01);expect(end.speed).toBeGreaterThan(baseline.speed);expect(result.spin.every(x=>Number.isFinite(x.speed)&&Number.isFinite(x.heel))).toBe(true);
 });
 test('spinnaker button animates the actual sail and retracts it',async({page})=>{
- await page.goto(pathToFileURL(path.resolve('index.html')).href);await page.waitForFunction(()=>window.SAILING_GAME);await (await introOption(page, '#introBoat')).selectOption('yacht');await page.click('#startButton');await expect(page.locator('#spinnakerButton')).toHaveText('Sæt spiler');await operateExtraSail(page,'#spinnakerButton');await expect(page.locator('#spinnakerButton')).toHaveText('Tag spiler ned');await page.waitForFunction(()=>SAILING_GAME.state.spinnaker?.hoist>.2);expect(await page.evaluate(()=>SAILING_GAME.scene.spinnakerMesh.visible)).toBe(true);await operateExtraSail(page,'#spinnakerButton');await page.waitForFunction(()=>SAILING_GAME.state.spinnaker?.phase==='down',{timeout:15000});await expect(page.locator('#spinnakerButton')).toHaveText('Sæt spiler');
+ await page.goto(pathToFileURL(path.resolve('index.html')).href);await page.waitForFunction(()=>window.SAILING_GAME);await (await introOption(page, '#introBoat')).selectOption('yacht');await page.click('#startButton');await expect(page.locator('#spinnakerButton')).toHaveAttribute('aria-pressed','false');await operateExtraSail(page,'#spinnakerButton');await expect(page.locator('#spinnakerButton')).toHaveAttribute('aria-pressed','true');await page.waitForFunction(()=>SAILING_GAME.state.spinnaker?.hoist>.2);expect(await page.evaluate(()=>SAILING_GAME.scene.spinnakerMesh.visible)).toBe(true);await operateExtraSail(page,'#spinnakerButton');await page.waitForFunction(()=>SAILING_GAME.state.spinnaker?.phase==='down',{timeout:15000});await expect(page.locator('#spinnakerButton')).toHaveAttribute('aria-pressed','false');
 });
 test('catamaran uses one wing area and a separate jib',async({page})=>{await page.goto(pathToFileURL(path.resolve('index.html')).href);await page.waitForFunction(()=>window.SAILING_GAME);const r=await page.evaluate(()=>{const e={...SAILING_GAME.env,boatId:'ac72',speed:8},s=SailPhysics.createState({boatId:'ac72'},e),a=SailPhysics.aero(s,e);return{area:SailingBoats.get('ac72').sailArea,main:a.main?.area,jib:a.jib?.area,flap:s.wing?.flap}});expect(r.main+r.jib).toBe(r.area);expect(r.jib).toBeGreaterThan(0)});
 test('both gybes move the spinnaker side gradually and assistance lowers it after sailing too high',async({page})=>{
@@ -80,9 +80,9 @@ test('the racer hoists, trims and douses her gennaker from the sail panel',async
  await page.goto(pathToFileURL(path.resolve('index.html')).href);await page.waitForFunction(()=>window.SAILING_GAME);
  await (await introOption(page,'#introBoat')).selectOption('dinghy');await page.click('#startButton');
  await page.locator('#sailPlan > summary').click();
- await expect(page.locator('[data-sail-choice="gennaker"]')).toBeVisible();
- await expect(page.locator('[data-sail-choice="gennaker"] .sail-area')).toContainText('105 m²');
- for(const type of ['code0','spinnaker'])await expect(page.locator('[data-sail-choice="'+type+'"]')).toBeHidden();
+ await expect(page.locator('#gennakerButton')).toBeVisible();
+ await expect(page.locator('#gennakerButton .sail-area')).toContainText('105 m²');
+ for(const type of ['code0','spinnaker'])await expect(page.locator('#'+type+'Button')).toBeHidden();
  await page.locator('#sailPlan > summary').click();
  await page.evaluate(()=>{
   const {state:s,env:e}=SAILING_GAME,D=SailPhysics.DEG;
@@ -90,7 +90,7 @@ test('the racer hoists, trims and douses her gennaker from the sail panel',async
   Object.assign(s,SailPhysics.createState({boatId:'dinghy',x:0,y:-13000,theta:-50*D,vx:3*Math.cos(50*D),vy:-3*Math.sin(50*D),sheet:.3},e));
  });
  await operateExtraSail(page,'#gennakerButton');
- await expect(page.locator('#gennakerButton')).toHaveText('Tag gennaker ned');
+ await expect(page.locator('#gennakerButton')).toHaveAttribute('aria-pressed','true');
  await page.waitForFunction(()=>SAILING_GAME.state.spinnaker?.hoist>.9,null,{timeout:30000});
  expect(await page.evaluate(()=>{const w=SAILING_GAME.scene,m=w.gennakerMesh;return {visible:m.visible,tip:w.racerSprit.position.x+w.racerSprit.scale.y/2,tack:w.model.gennakerTackX};}))
   .toMatchObject({visible:true,tip:expect.closeTo(6.75,2),tack:6.75});
@@ -99,7 +99,7 @@ test('the racer hoists, trims and douses her gennaker from the sail panel',async
  await page.keyboard.up('ArrowDown');
  await operateExtraSail(page,'#gennakerButton');
  await page.waitForFunction(()=>SAILING_GAME.state.spinnaker?.phase==='down',null,{timeout:30000});
- await expect(page.locator('#gennakerButton')).toHaveText('Sæt gennaker');
+ await expect(page.locator('#gennakerButton')).toHaveAttribute('aria-pressed','false');
  expect(await page.evaluate(()=>SAILING_GAME.scene.gennakerMesh.visible)).toBe(false);
  expect(errors).toEqual([]);
 });
