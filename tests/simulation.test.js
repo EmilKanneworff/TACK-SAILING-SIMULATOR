@@ -1396,7 +1396,7 @@ test('hauling the Laser sheet home in a strong breeze capsizes her instead of sp
     assert.ok(held.after > 1.5 && held.after < 4, evidence);
     assert.ok(held.turned < 50, evidence);
     // Letting go at once still saves the boat.
-    const eased = haul(11, .8, side);
+    const eased = haul(11, 1, side);
     assert.equal(eased.capsized, false, JSON.stringify(eased));
     assert.ok(eased.heel > 20, JSON.stringify(eased));
   }

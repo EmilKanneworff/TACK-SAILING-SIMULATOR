@@ -84,9 +84,9 @@
         lit:a.phase!=='stowed',busy:a.dragging||a.phase==='dropping'||a.phase==='weighing',pressed:!!c.command.anchor,off:c.reason('anchor')};},
       press:(c,p)=>{const out=!p.ordered('anchor');p.order('rode',null);p.order('anchor',out||null);if(out)p.order('pilot',null);}},
     {id:'berth',name:'Fortøj',group:'harbour',key:'KeyM',hint:'M',on:c=>c.gear.has('berth')&&c.model.kind!=='motor',
-      view:c=>{const b=c.g.berth;return {state:b.phase==='fast'?'Fast':b.phase==='taking'?c.command.berth?'Haler ind':'Kaster los':b.distance<30?metres(b.distance):'Fri',
-        full:b.phase==='fast'?'Fortøjet ved '+b.name:b.phase==='taking'?'Linerne tages':b.distance<30?metres(b.distance)+' til broen':'Fri af broen',
-        pressed:!!c.command.berth,busy:b.phase==='taking',off:c.reason('berth')};},
+      view:c=>{const b=c.g.berth;return {state:b.phase==='fast'?'Fast':b.phase==='taking'?!c.command.berth?'Kaster los':b.reason?'Når ikke ind':'Haler ind':b.distance<30?metres(b.distance):'Fri',
+        full:b.phase==='fast'?'Fortøjet ved '+b.name:b.phase==='taking'?b.reason||'Linerne tages':b.distance<30?metres(b.distance)+' til broen':'Fri af broen',
+        pressed:!!c.command.berth,busy:b.phase==='taking'&&!b.reason,off:c.reason('berth')};},
       press:toggle('berth',(c,p)=>{p.order('pilot',null);p.order('engine',c.command.engine==null?null:0);})},
     {id:'fenders',name:'Fendere',group:'harbour',key:'Digit6',hint:'6',part:null,on:has('fenders'),
       view:c=>{const f=c.g.fenders,goal=c.command.fenders?1:0,still=Math.abs(f.out-goal)<.02;
@@ -220,6 +220,7 @@
     }
     // Orders the crew refuses or gives up are taken back.
     settle(c){
+      const stuck=c.g.berth?.reason||'';if(stuck!==this.stuck){this.stuck=stuck;if(stuck)this.say(stuck+'.',6);}
       const now=performance.now();
       for(const name in this.pending){
         const p=this.pending[name];
@@ -250,7 +251,7 @@
       if(g.heaveTo.on)list.push(g.heaveTo.settled?'Ligger bi':'Lægger bi');
       if(g.release)list.push('Skøderne er sluppet');
       if(g.preventer.on)list.push('Bomsikring sat');
-      if(g.berth.phase!=='free')list.push(g.berth.phase==='fast'?'Fortøjet ved '+g.berth.name:'Linerne tages');
+      if(g.berth.phase!=='free')list.push(g.berth.phase==='fast'?'Fortøjet ved '+g.berth.name:g.berth.reason||'Linerne tages');
       if(g.mooring.phase==='fast')list.push('Fortøjet ved bøjen');
       if(c.gear.has('board')&&g.board<.97)list.push(g.board<.03?'Sværdet er oppe':'Sværdet er '+percent(g.board)+' nede');
       if(c.gear.has('rudder')&&g.rudderDown<.97)list.push('Roret er oppe');

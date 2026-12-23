@@ -195,7 +195,7 @@
     buildVang(){
       const {scene}=this;
       // A solid strut stays. A plain hairline gives way to a rope with slack.
-      this.vangDrop=scene.fittings?.strut?.16:0;
+      this.vangDrop=scene.fittings?.strut||scene.yacht?.16:0;
       if(!this.vangDrop)scene.vang.visible=false;
       this.vang=new Rope(this.T,scene.hull,10,scene.model.id==='laser'?.006:.010,'#d8be7d');
       this.vang.mesh.visible=true;this.vang.mesh.name='vang-tackle';this.lines.push(this.vang);
@@ -211,7 +211,7 @@
         scene.cylinder([x,y,-c.halfWidth*.92],[x,y,c.halfWidth*.92],.022,scene.materials.metal,scene.hull);
       }
       const kit=new global.SailingBoatDetails.Kit(this.T);
-      kit.box(0,.012,0,.15,.05,.17,'#20292d');kit.place(new this.T.TorusGeometry(.042,.014,6,14),'#d9dcd8',0,.065,0);
+      if(own?.car)own.car(kit);else{kit.box(0,.012,0,.15,.05,.17,'#20292d');kit.place(new this.T.TorusGeometry(.042,.014,6,14),'#d9dcd8',0,.065,0);}
       this.car=kit.build(new this.T.MeshStandardMaterial({vertexColors:true,roughness:.5,metalness:.3,envMapIntensity:.5}));
       this.car.name='traveller-car';this.car.position.set(x,y,0);scene.hull.add(this.car);
       this.carLines=[-1,1].map(()=>{const rope=new Rope(this.T,scene.hull,1,.006,'#3d6fa8');rope.mesh.visible=true;this.lines.push(rope);return rope;});

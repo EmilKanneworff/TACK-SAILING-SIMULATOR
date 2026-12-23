@@ -155,11 +155,25 @@ test('the anchor holds with a long line, and drags with a short one in a hard wi
     assert.ok(short.dragging && !short.holding, id);
     assert.ok(short.moved > 15, id + ' ' + short.moved);
   }
-  for (const id of ['laser', 'ac75', 'ac72']) assert.ok(lie(id, 6, undefined, 70).holding, id);
+  assert.ok(lie('laser', 6, undefined, 70).holding);
+  for (const id of ['ac75', 'ac72']) {
+    const held = lie(id, 15);
+    assert.ok(held.holding && held.moved < 6, id + ' ' + held.moved);
+  }
   const swung = lie('yacht', 10, undefined, 220);
   assert.ok(swung.sheer < 65, 'svajer ' + swung.sheer);
   assert.equal(swung.line[0].height.toFixed(1), (-swung.depth).toFixed(1));
   assert.ok(swung.line.length > 4 && swung.line.at(-1).height > 0);
+});
+
+test('an anchored Laser stays upright in 15 m/s with the sail down, or let go with the crew to windward', () => {
+  const asks = { nede: { ...bare, crewPose: 1 }, sluppet: { crewPose: 2, crew: 1, release: true } };
+  for (const [name, { release, ...ask }] of Object.entries(asks)) for (const difficulty of ['hard', 'easy']) {
+    const boat = launch('laser', 15, { ...anchorage, theta: heading(35) });
+    let most = 0;
+    sail(boat, 90, { ...ask, difficulty, gear: { anchor: true, release } }, s => { assert.ok(!s.capsized, name + ' ' + difficulty); most = Math.max(most, Math.abs(s.heel) / D); });
+    assert.ok(most < 30, name + ' ' + most);
+  }
 });
 
 test('a longer line pulls flatter and holds better on every bottom', () => {
@@ -196,6 +210,13 @@ test('the anchor gives no energy, is refused at speed and in deep water, and com
 
 // Beside a quay in Faaborg, with the quay to port of the yacht's hull.
 const quay = { x: 210.48, y: -99.74, theta: -1.7462, towards: { x: .98466, y: -.1745 } };
+const BROADSIDE = {
+  dinghy: { x: 111.08, y: -65.09, theta: -1.5273, nx: 0.9991, ny: 0.0434 },
+  ferry: { x: 210.39, y: -99.73, theta: -1.7462, nx: 0.9847, ny: -0.1745 },
+  yacht: { x: 210.48, y: -99.74, theta: -1.7462, nx: 0.9847, ny: -0.1745 }
+};
+// A corner where the bottom slopes up before the quay, too shallow for foil arms.
+const BANK = { x: -58.77, y: -53.18, theta: 2.9191 };
 test('lines take a boat alongside and hold her against the wind; fenders soften the hit', () => {
   for (const id of ['yacht', 'ferry']) for (const direction of [0, 90, 270]) {
     const boat = launch(id, 9, { x: quay.x, y: quay.y, theta: quay.theta }, { direction });
@@ -225,9 +246,39 @@ test('lines take a boat alongside and hold her against the wind; fenders soften 
   };
   const [hard, soft] = [hit(false), hit(true)];
   assert.ok(hard > 1.6 * soft && soft > 0, hard + ' ' + soft);
+  // Broadside against a long quay, at walking pace.
+  for (const [id, spot] of Object.entries(BROADSIDE)) {
+    const strike = fenders => {
+      const boat = launch(id, 0, spot), c = sim.profiles.get(id), ask = { ...bare, gear: { fenders } };
+      sail(boat, 5, ask);
+      const gap = Gear.nearestDock(boat.s, c).distance - (fenders ? .35 : .1);
+      Object.assign(boat.s, { x: boat.s.x + spot.nx * gap, y: boat.s.y + spot.ny * gap, vx: spot.nx * 1.5, vy: spot.ny * 1.5 });
+      let peak = 0;
+      sail(boat, 4, ask, s => { peak = Math.max(peak, Math.hypot(s.ground.fx, s.ground.fy)); });
+      return peak;
+    };
+    const [without, padded] = [strike(false), strike(true)];
+    assert.ok(padded < .75 * without && padded > 0, id + ' ' + without + ' ' + padded);
+  }
   const quick = launch('yacht', 0, { x: quay.x, y: quay.y, theta: quay.theta, vy: -2 });
   assert.equal(Gear.available(quick.s, quick.env, 'berth').reason, 'For høj fart til at fortøje');
   assert.equal(Gear.available(launch('yacht', 0).s, {}, 'berth').reason, 'For langt fra broen');
+});
+
+test('she is only made fast when she lies at the quay; otherwise the lines say why', () => {
+  for (const [id, spot, direction] of [['ac75', BANK, 0], ['ac75', BANK, 180], ['ac72', quay, 0], ['ac75', quay, 270]]) {
+    const boat = launch(id, 8, { x: spot.x, y: spot.y, theta: spot.theta }, { direction }), c = sim.profiles.get(id);
+    let fast = false;
+    sail(boat, 40, { ...bare, gear: { berth: true } }, s => {
+      if (s.gear.berth?.phase !== 'fast') return;
+      fast = true;
+      assert.ok(Gear.nearestDock(s, c).distance < 1.2, id);
+    });
+    const { phase, reason } = Gear.read(boat.s, boat.env).berth;
+    assert.equal(fast, spot === quay, id + direction);
+    if (spot === quay) assert.equal(reason, '');
+    else assert.deepEqual([phase, reason], ['taking', direction ? 'Vinden holder båden fra broen' : 'For lavt vand helt inde ved broen']);
+  }
 });
 
 test('the berth order puts the ferry in her own berth with her own lines', () => {
@@ -284,7 +335,7 @@ test('letting go stops and rights her, and the old trim comes back', () => {
   }
 });
 
-test('hove to she lies by herself, 45-68 degrees off, drifting 1-2.5 knots', () => {
+test('hove to she lies by herself, 45-68 degrees off, drifting 1-2 knots', () => {
   for (const id of ['yacht', 'dinghy']) for (const wind of [6, 11]) for (const side of [1, -1]) {
     const boat = under(id, wind, 45 * side, 2.5, .8);
     sail(boat, 5, { sheetTarget: .8, crewPose: 1 });
@@ -292,7 +343,7 @@ test('hove to she lies by herself, 45-68 degrees off, drifting 1-2.5 knots', () 
     sail(boat, 90, { sheetTarget: .8, crewPose: 1, gear: { heaveTo: true } }, (s, t) => { if (t > 55) seen.push([Math.abs(s.wind.twa) / D, way(s).speed]); });
     const label = [id, wind, side, seen.at(-1)].join(' ');
     assert.ok(seen.every(([angle]) => angle > 45 && angle < 68), label);
-    assert.ok(seen.every(([, speed]) => speed > .5 && speed < 2.6), label);
+    assert.ok(seen.every(([, speed]) => speed > .5 && speed < 2.1), label);
     assert.ok(boat.s.sail.jib.angle * boat.s.wind.awa > 0, 'fokken er ikke bak');
     assert.equal(Gear.read(boat.s).heaveTo.settled, true, label);
   }

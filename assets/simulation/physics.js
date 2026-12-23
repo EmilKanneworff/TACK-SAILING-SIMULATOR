@@ -1900,7 +1900,7 @@ function updateBoom(s,c,sail,env,dt,lively){
   -damping*oldRate+(root.SailingRecovery?.boomTorque(s,env)||0)+(s.gear?root.SailingGear.boomTorque(s,c):0);
  const rateLimit=c.boomSwingRate??5.5;
  const speed=clamp(oldRate+torque/c.boomInertia*dt,-rateLimit,rateLimit);
- const stop=Math.min(c.boomMax,limit+5*DEG);
+ const boomMax=s.gear?root.SailingGear.boomStop(s,c):c.boomMax,stop=Math.min(boomMax,limit+5*DEG);
  let stopTorque=0;
  if(c.rigidWing){
   // The rigid wing retains its own rotation stops and flap actuator.
@@ -1916,7 +1916,7 @@ function updateBoom(s,c,sail,env,dt,lively){
   s.boomRate=clamp(clamp(speed,(-stop-s.boom)/dt,(stop-s.boom)/dt),-rateLimit,rateLimit);
   s.boom+=s.boomRate*dt;
   stopTorque=c.boomInertia*(s.boomRate-speed)/dt;
-  const lineMoment=Math.abs(lineTorque+(stop<c.boomMax?stopTorque:0));
+  const lineMoment=Math.abs(lineTorque+(stop<boomMax?stopTorque:0));
   s.sheetLoad={limit,stop,taut:lineMoment>1e-6,momentNm:lineMoment,mechanicalStop:stop===c.boomMax&&stopTorque!==0};
  }
  rig.gybeImpact=(rig.gybeImpact??0)*Math.exp(-dt/.30);
