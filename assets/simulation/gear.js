@@ -26,13 +26,15 @@ const GEAR={
 };
 const VANG=.55;
 // Anchor mass, chain and rope lengths, chain mass per metre, hauling speed and
-// pull. The stretch of the rope is its stiffness EA in newtons.
+// pull. The stretch of the rope is its stiffness EA in newtons. The AC boats
+// carry none in a race: theirs is what a cruising boat of their length and
+// windage would carry, handled from the chase boat.
 const ANCHOR={
  laser:{mass:2.5,chain:2,rope:48,chainMass:.7,EA:2e4,pay:1.2,haul:.55,pull:260,maxDepth:18},
  dinghy:{mass:10,chain:6,rope:85,chainMass:1.4,EA:6e4,pay:1.2,haul:.5,pull:380,maxDepth:26},
  yacht:{mass:20,chain:60,rope:70,chainMass:2.3,EA:1.5e5,pay:.8,haul:.45,pull:5000,maxDepth:32},
- ac75:{mass:16,chain:10,rope:110,chainMass:2.3,EA:1.8e5,pay:1.2,haul:.45,pull:4000,maxDepth:30},
- ac72:{mass:18,chain:10,rope:110,chainMass:2.3,EA:1.8e5,pay:1.2,haul:.45,pull:4000,maxDepth:30},
+ ac75:{mass:35,chain:20,rope:100,chainMass:2.3,EA:1.8e5,pay:1.2,haul:.45,pull:4000,maxDepth:30},
+ ac72:{mass:45,chain:20,rope:100,chainMass:2.3,EA:1.8e5,pay:1.2,haul:.45,pull:4000,maxDepth:30},
  ferry:{mass:70,chain:110,rope:0,chainMass:4,EA:1e7,pay:.8,haul:.3,pull:11000,maxDepth:30}
 };
 // Holding power as a multiple of the anchor's weight, on a level pull, and how
