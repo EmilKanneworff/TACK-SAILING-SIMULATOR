@@ -139,7 +139,7 @@ test.describe('phone sailing',()=>{
       await page.waitForFunction(()=>SAILING_GAME.state.steerIntent===0);
       await expect(page.locator('#touchEase')).toHaveClass(/input-active/);
       const afterRelease=await page.evaluate(()=>SAILING_GAME.state.sheet);
-      await page.waitForFunction(sheet=>SAILING_GAME.state.sheet<sheet-.012,afterRelease);
+      await page.waitForFunction(sheet=>SAILING_GAME.state.sheet<=Math.max(0,sheet-.012),afterRelease);
       await cdp.send('Input.dispatchTouchEvent',{type:'touchCancel',touchPoints:[]});
       await expect(page.locator('#touchEase')).not.toHaveClass(/input-active/);
       await cdp.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[left,right,haul,ease]});

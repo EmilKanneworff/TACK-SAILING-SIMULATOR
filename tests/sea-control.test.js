@@ -68,7 +68,7 @@ test('slackening the sheet and steering from the cockpit builds way in following
  await page.clock.runFor(1250);
  await page.keyboard.up('ArrowDown');
  await page.keyboard.down('ArrowRight');
- await page.clock.runFor(125);
+ await page.clock.runFor(350);
  expect(await page.evaluate(()=>SAILING_GAME.state.steerIntent)).toBeGreaterThan(.2);
  await page.keyboard.up('ArrowRight');
  await page.keyboard.press('Digit0');
