@@ -17,9 +17,9 @@ Tallene er målt i modellen med plant vand, uden bølger.
 
 - **Sværd:** Den del, der stikker i vandet, giver sidekraft og modstand. Laser 55° fra vinden i 5 m/s: 1,3° afdrift med sværdet nede, 2,3° halvt oppe og 14,9° helt oppe. På læns giver sværdet oppe cirka 0,1 knob mere. Efter en kæntring trykker besætningen først sværdet ned, for uden det er der intet at stå på.
 - **Ror:** Et opklappet ror er ude af vandet og giver næsten ingen styrekraft.
-- **Anker:** Kæde og tov hænger i en kædelinje og strækker sig. Jo længere linen er, jo fladere trækker den, og jo bedre holder ankeret. Bliver trækket større end holdekraften, drager ankeret, og det kan grave sig fast igen. Ved 14-16 m/s holder Racer 32, turbåden og færgen med normal line på 13 m vand, men alle drager med 20 m line. Ankeret kan kun kastes under 2 knob.
-- **Slip skøder:** Skøderne løber ud, sejlene blafrer, og båden retter sig op. Turbåden er tung og glider længe: fra 5,9 til 3,5 knob på 16 sekunder. Det gamle trim kommer tilbage bagefter.
-- **Læg bi:** Fokken bakkes, og roret lægges, så båden vil op i vinden. Hun ligger cirka 50-65° fra vinden og driver 1-2,5 knob.
+- **Anker:** Kæde og tov hænger i en kædelinje og strækker sig. Jo længere linen er, jo fladere trækker den, og jo bedre holder ankeret. Bliver trækket større end holdekraften, drager ankeret, og det kan grave sig fast igen. Med normal line på 13 m vand holder Racer 32, turbåden og færgen i 14 m/s og AC-bådene i 15 m/s. Racer 32, turbåden og færgen drager med 20 m line i 16 m/s. Ankeret kan kun kastes under 2 knob.
+- **Slip skøder:** Skøderne løber ud, sejlene blafrer, og båden retter sig op. Turbåden er tung og glider længe: fra 5,9 til 3,5 knob på 16 sekunder. Det gamle trim kommer tilbage bagefter. Laserens mast har ingen vanter, så hendes bom kan blæse frem foran tværs.
+- **Læg bi:** Fokken bakkes, og roret lægges, så båden vil op i vinden. Hun ligger cirka 50-65° fra vinden og driver cirka 1 knob i 6 m/s og 1,7-2,1 knob i 11 m/s.
 - **Kicker:** Holder bommen nede. Løs kicker giver mere vrid i sejlet. 0,55 er normalstillingen.
 - **Løjgang:** Flytter bommen cirka 8-12° til hver side.
 - **Bomstrop:** Holder bommen, så en utilsigtet bomning ikke sker. Sejlet bakker i stedet, og linen bærer kraften.
@@ -27,15 +27,15 @@ Tallene er målt i modellen med plant vand, uden bølger.
 - **Bøje:** Kan fanges inden for 4 m og under 1,5 knob. Der ligger to bøjer ved hver af Faaborg, Dyreborg og Bjørnø. Pladserne er valgt til spillet og er ikke rigtige bøjer.
 - **Motor:** 37,5 kW med foldepropel. Fuld kraft frem giver cirka 7,9 knob, halv 5,6 og fuld bak 5,3. Skruestrømmen rammer roret, så båden kan dreje fra stilstand, og hun trækker lidt til siden, når hun bakker.
 - **Rulleforsejl:** Trinløst. Mindre sejl giver mindre fart og krængning.
-- **Fortøjning:** For-, agter- og springliner tages ind én ad gangen og holder elastisk. Kræver under 1,5 knob og højst 3,5 m til broen. Færgen bruger sine egne pladser, når hun ligger ved dem.
-- **Fendere:** Fjeder og dæmper mellem skrog og bro. Turbåden mod kajen med 1,5 m/s: 17 kN med fendere, 36 kN uden.
+- **Fortøjning:** For-, agter- og springliner tages ind én ad gangen og holder elastisk. Kræver under 1,5 knob og højst 3,5 m til broen. Båden er først fortøjet, når hun ligger ved broen. Kan linerne ikke trække hende ind, siger spillet hvorfor, fx lavt vand eller vind fra broen. Færgen bruger sine egne pladser, når hun ligger ved dem.
+- **Fendere:** Fjeder og dæmper mellem skrog og bro. Med siden mod kajen i 1,5 m/s falder det største stød fra 38 til 15 kN på Racer 32, fra 247 til 73 kN på turbåden og fra 271 til 179 kN på færgen.
 
 ## Antagelser
 Disse tal er valgt til spillet og ikke målt:
 - Bundens art er gættet ud fra spillets dybde og sted, ikke fra et havbundskort.
 - Holdekraft pr. kilo anker på sand, mudder, ålegræs og sten, og hvor hurtigt den falder med trækkets vinkel.
 - Vægten af hver båds anker, kæde og liner, fendernes stivhed og tiden for hver bevægelse.
-- AC-bådenes anker og fortøjning. I virkeligheden bugseres og passes de af følgebåde.
+- AC-bådenes anker og fortøjning. I virkeligheden bugseres og passes de af følgebåde. Ankrene er sat til 35 og 45 kg, som på en almindelig båd af samme længde og vindfang. Vægten er ikke lagt til båden.
 
 ## Kilder
 - Linelængde og trækvinkel (5:1 giver cirka 10°, 7:1 cirka 7°): [Maine Cruising, anchor scope](https://pbase.com/mainecruising/anchor_scope&page=all)
@@ -47,7 +47,7 @@ Disse tal er valgt til spillet og ikke målt:
 ## Kendte mangler
 - Linens slid i stævnen er ikke med.
 - AC-bådenes foils styres af sig selv og kan ikke hæves med hånden her.
-- AC-bådene kommer ikke altid helt ind til broen med linerne alene.
-- En Laser for anker i 15 m/s kan kæntre.
+- AC-bådenes foils kan holde dem fra en bro med lavt vand foran.
+- En Laser for anker i 15 m/s kan kæntre, hvis sejlet er oppe, og besætningen sidder midt i båden eller i læ. Tag sejlet ned, eller sæt besætningen til luv. På svær flytter besætningen sig aldrig selv.
 
 Test: `npm run test:gear`
