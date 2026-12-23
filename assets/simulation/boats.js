@@ -245,7 +245,7 @@
    headTwist:{hold:.12,angle:9*D,open:1.1,close:.35},
    wingSections:[[0,11.12],[.18,10.55],[.43,8.2],[.68,5.4],[.88,2.6],[1,.9]],wingFlapFraction:.28,wingFlapMax:11*D,wingFlapRate:38*D,
    sailCPChord:3.30,sailCPHeight:15.0,mainCPX:-1.1,mainCPHeight:15.0,jibCPX:4,jibCPHeight:9,
-   crewStations:[-2.2,-3.25,-4.3,-5.35,-6.4].flatMap(x=>[-1,1].map(side=>({x,y:1.94,z:side*5.88,mass:90}))).concat([{x:-7.3,y:1.92,z:0,mass:90}]),
+   crewStations:[-2.2,-3.25,-4.3,-5.35,-6.4].flatMap(x=>[-1,1].map(side=>({x,y:1.94,z:side*5.88,mass:90}))).concat([{x:-6.62,y:2.51,z:0,mass:90}]),
    boomMin:.7*D,boomMax:84*D,sheetRate:.24,baseTwist:0,camber:.04,
    sailLiftSlope:7.2,sailCLMax:1.50,sailProfileCD:.012,sailInducedCD:.045,sailPlateCD:1.12,stallStart:19*D,stallEnd:33*D,
    boomInertia:1900,boomDamping:4700,gybeTorqueCoefficient:.55,

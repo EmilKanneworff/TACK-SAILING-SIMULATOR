@@ -56,10 +56,10 @@
       this.parent.add(this.waterMesh,this.smokeMesh);
     }
     random(){this.turn=(this.turn+.61803399)%1;return this.turn;}
-    emitWater(scene,s,x,z,flowX,flowZ,size,life,strength,drag=.055,boil=false){
+    emitWater(scene,s,x,z,flowX,flowZ,size,life,strength,drag=.055,boil=false,swell=1){
       const at=scene.P.bodyPoint(s,{x,y:0,z}),a=scene.P.axes(s.theta),jitter=(Math.random()-.5)*.62;
       const f=flowX-flowZ*jitter,r=flowZ+flowX*jitter;
-      this.water.add({run:0,boil,spin:this.random()*6.283,x:at.x,y:at.y,vx:f*a.fx+r*a.rx,vy:f*a.fy+r*a.ry,drag,size:size*(.8+.5*this.random()),life:life*(.8+.4*this.random()),strength,ox:s.waterX||0,oy:s.waterY||0});
+      this.water.add({run:0,boil,swell,spin:this.random()*6.283,x:at.x,y:at.y,vx:f*a.fx+r*a.rx,vy:f*a.fy+r*a.ry,drag,size:size*(.8+.5*this.random()),life:life*(.8+.4*this.random()),strength,ox:s.waterX||0,oy:s.waterY||0});
     }
     update(scene,s,dt,env){
       const m=s.motor||{},shaft=m.shaft||0,bow=m.bow||0,wash=Math.abs(m.wash||0),load=Math.min(1,Math.abs(m.thrust||0)/15000),half=scene.halfBeamAt(-5);
@@ -68,12 +68,15 @@
         // Ahead: the race leaves under the stern, bent by the rudder.
         const power=Math.abs(shaft)*(.35+.65*Math.sqrt(load));
         this.due.race+=dt*detail*17*clamp(power*1.7,0,1)*(Math.abs(shaft)>.03);
+        // Under way the ship runs out from over its race, which is drawn into a
+        // lane no wider than the hull. Lying still it wells up all round.
+        const running=clamp(Math.hypot(s.vx-(s.waterX||0),s.vy-(s.waterY||0))/3.2,0,1);
         while(this.due.race>1){this.due.race--;
           const across=(Math.random()-.5)*2,drag=.05/Math.max(.3,Math.abs(shaft));
           if(shaft>0){const bend=.75*(s.rudder||0),v=(.7+wash*.85)*(1-.45*across*across);
             // Positive rudder sends the race to starboard of the wake. The
             // water wells up under the stern and boils outwards as it drifts aft.
-            this.emitWater(scene,s,-6.5-1.3*Math.random(),across*(1.0+.5*power),-v*Math.cos(bend),v*Math.sin(bend)+across*(.35+.5*power),1.15+.75*power,13,.5+.5*power,drag,true);
+            this.emitWater(scene,s,-6.5-1.3*Math.random(),across*(1.0+.5*power),-v*Math.cos(bend),v*Math.sin(bend)+across*(.35+.5*power)*(1-.75*running),(1.15+.75*power)*(1-.28*running),13,(.5+.5*power)*(1-.18*running),drag,true,1-.55*running);
           }else{const side=across<0?-1:1,v=.7+2.2*power,under=Math.random();
             // Astern: the water is thrown forward, wells up beside the stern and
             // rolls on along both sides of the hull and outwards.
@@ -113,7 +116,7 @@
         // It widens as it runs, and the white water thins out to a pale slick.
         let size=q.size*(1+.6*Math.sqrt(t))+.13*q.run,dx,dy,wx,wy;
         if(q.boil){
-          size=q.size*(.55+.45*Math.min(1,q.age*1.4)+.9*Math.sqrt(t))+.05*q.run;
+          size=q.size*(.55+.45*Math.min(1,q.age*1.4)+.9*q.swell*Math.sqrt(t))+.05*q.swell*q.run;
           const turn=q.spin+.25*q.age/(1+.3*q.age);dx=Math.cos(turn)*size;dy=Math.sin(turn)*size;wx=-dy;wy=dx;
         }else{const long=size*(.95+.16*speed);dx=q.vx/speed*long;dy=q.vy/speed*long;wx=-q.vy/speed*size*.62;wy=q.vx/speed*size*.62;}
         const alpha=q.boil?.52*q.strength*Math.min(1,q.age*2.2)*(1-t)**1.35:.48*q.strength*Math.min(1,q.age*5)*(1-t)**1.2/(1+.22*q.run),lift=scene.hullWater?.contactHeight?.(q.x,q.y)||0;
