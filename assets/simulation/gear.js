@@ -107,7 +107,8 @@ function orders(s){
 const speedOf=s=>Math.hypot(s.vx-(s.waterX||0),s.vy-(s.waterY||0));
 const bowPoint=c=>({x:c.hullSections.at(-1)[0],y:c.deckY+.05,z:0});
 const depthAt=(s,c)=>{const p=root.SailPhysics.bodyPoint(s,bowPoint(c));return -bedAt(p.x,p.y);};
-const HOVE=globalThis.HOVEX||{dinghy:{sheet:.62,helm:1,jib:50},yacht:{sheet:.65,helm:1,jib:50}};
+// Main sheet and how far the jib is hauled to windward, in degrees.
+const HOVE={dinghy:{sheet:.65,jib:50},yacht:{sheet:.65,jib:50}};
 const no=reason=>({ok:false,reason}),yes=()=>({ok:true,reason:''});
 const deadWind=s=>!((s.wind?.tws??0)>1.5);
 function available(s,env,name){
@@ -228,7 +229,7 @@ function sheets(s,c,g,ask,out,down,dt){
    const h=g.hove,flow=s.helmFlowSign??1,H=HOVE[c.id];
    if(!h.lashed&&speedOf(s)<1.3)h.lashed=true;
    const luff=clamp(1.8*wrap((s.wind?.twa??0)-h.tack*38*DEG)+2*s.omega,-1,1);
-   h.helm=move(h.helm??0,h.lashed?h.tack*H.helm:luff,.8*dt);
+   h.helm=move(h.helm??0,h.lashed?h.tack:luff,.8*dt);
    Object.assign(out,{sheetTarget:H.sheet,trim:0,trimKey:0,steer:h.helm*flow,steerDigital:false});
   }
   const slow=speedOf(s)<1.6&&Math.abs(s.wind?.twa??PI)>25*DEG&&Math.abs(s.wind?.twa??PI)<80*DEG;
@@ -447,7 +448,7 @@ function anchorLoad(s,c,g,frame,dt,pull){
  }
  const line=catenary(k,a.rode,clamp(bow.z-a.bed,.2,a.rode*.995),X),nx=X?dx/X:0,ny=X?dy/X:0;
  const v=P.pointMotion(s,P.bodyOffset(s,point),frame),away=-(v.x*nx+v.y*ny);
- const drag=line.H?clamp(.10*c.mass*away*line.H/(line.H+.01*c.mass*G),-line.H,line.H):0,H=line.H+drag;
+ const drag=line.H?clamp(.25*c.mass*away*line.H/(line.H+.01*c.mass*G),-line.H,line.H):0,H=line.H+drag;
  pull(point,H*nx,H*ny,-line.V);
  a.load=H;a.tension=Math.hypot(H,line.V);a.uplift=line.uplift;
  // It holds until the pull is greater than the bottom can take. Then it
@@ -525,13 +526,13 @@ function berthOrder(s,c,g,env,order,dt){
  if(!order){
   // Let go one line at a time.
   b.off=(b.off??0)+dt;b.phase='taking';
-  if(b.off>.6){b.off=0;b.lines.pop();}
+  if(b.off>.9){b.off=0;b.lines.pop();}
   if(!b.lines.length)delete g.berth;
   return;
  }
  b.time+=dt;delete b.off;
  const next=b.made??0;
- if(next<LINE_ORDER.length&&b.time>1.2+1.6*next){
+ if(next<LINE_ORDER.length&&b.time>1.5+2.5*next){
   b.made=next+1;
   const [from,lead]=LINE_ORDER[next],P=root.SailPhysics,a=P.axes(s.theta),x=from*c.length;
   const point={x,y:c.deckY,z:b.side*((c.hullOffsets?.at(-1)??0)+root.SailingBoats.halfBeamAt(c,x)*.95)},p=P.bodyPoint(s,point);
