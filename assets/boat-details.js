@@ -144,10 +144,12 @@
       metal.rod([bow-.15,deck+.70,side*.20],[bow-.20,deck,side*.14],.014,STEEL);
     }
     metal.rod([bow+.16,deck+.70,-.10],[bow+.16,deck+.70,.10],.015,STEEL);
-    // Anchor on the roller, chain to the windlass, locker lid behind it.
-    metal.rod([bow-.10,deck+.13,0],[bow+.55,deck+.12,0],.026,'#98a2a4');
-    for(const side of [-1,1])metal.quad([bow+.62,deck+.10,0],[bow+.18,deck-.02,side*.20],[bow+.12,deck-.10,side*.05],[bow+.50,deck-.10,0],'#98a2a4');
-    for(const side of [1,-1])metal.quad([bow+.50,deck-.10,0],[bow+.12,deck-.10,side*.05],[bow+.18,deck-.02,side*.20],[bow+.62,deck+.10,0],'#7f8a8d');
+    // Anchor on the roller, chain to the windlass, locker lid behind it. The
+    // anchor is a mesh of its own, so it can leave the roller.
+    const anchor=new Kit(kit.T);
+    anchor.rod([bow-.10,deck+.13,0],[bow+.55,deck+.12,0],.026,'#98a2a4');
+    for(const side of [-1,1])anchor.quad([bow+.62,deck+.10,0],[bow+.18,deck-.02,side*.20],[bow+.12,deck-.10,side*.05],[bow+.50,deck-.10,0],'#98a2a4');
+    for(const side of [1,-1])anchor.quad([bow+.50,deck-.10,0],[bow+.12,deck-.10,side*.05],[bow+.18,deck-.02,side*.20],[bow+.62,deck+.10,0],'#7f8a8d');
     metal.rod([bow-.10,deck+.12,0],[bow-.72,deck+.10,0],.012,'#8c9597');
     kit.drum(bow-.80,deck+.07,0,.10,.13,'#3b464b');metal.drum(bow-.80,deck+.16,0,.055,.05,STEEL);
     kit.box(bow-1.35,deck+.012,0,.66,.018,.52,'#f4f3ea');
@@ -176,7 +178,7 @@
     // Reefing pennants wait along the boom.
     boom.tube([[-L+.05,-.085,.03],[-L*.5,-.095,.03],[-.12,-.085,.03]],.007,ROPE[0],4);
     boom.tube([[-L+.05,-.085,-.03],[-L*.5,-.095,-.03],[-.12,-.085,-.03]],.007,ROPE[3],4);
-    return {boom,staff:[stern+.05,deck+.55,.62],ropes:[['mainSheet',.013,ROPE[0]],['jibSheets',.011,ROPE[1]],['shrouds',.006,'#8d9a9d'],['backstay',.006,'#8d9a9d']],strut:.034};
+    return {boom,anchor,staff:[stern+.05,deck+.55,.62],ropes:[['mainSheet',.013,ROPE[0]],['jibSheets',.011,ROPE[1]],['shrouds',.006,'#8d9a9d'],['backstay',.006,'#8d9a9d']],strut:.034};
   }
 
   function racer(kit,metal,scene){
@@ -311,6 +313,7 @@
       this.metal=new T.MeshStandardMaterial({vertexColors:true,roughness:.30,metalness:.72,envMapIntensity:.75});
       const painted=kit.build(this.paint),steel=metal.build(this.metal);
       painted.name='boat-fittings';steel.name='boat-metalwork';scene.hull.add(painted,steel);
+      if(this.spec.anchor){this.anchor=this.spec.anchor.build(this.metal);this.anchor.name='bow-anchor';scene.hull.add(this.anchor);}
       if(this.spec.boom){const cover=this.spec.boom.build(this.paint);cover.name='boom-cover';scene.boomPivot.add(cover);}
       this.haul=0;this.turn=0;this.grind=0;this.vaneAngle=0;this.vaneRate=0;this.flagAngle=0;
       this.buildVane(scene);

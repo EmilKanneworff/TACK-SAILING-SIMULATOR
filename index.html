@@ -472,6 +472,7 @@ body.easy-crew .pose-buttons{display:none}
 .telemetry-panel .dial-card{width:210px;min-width:210px}
 </style>
 <link rel="stylesheet" href="assets/interface.css">
+<link rel="stylesheet" href="assets/dock-variants.css">
 </head>
 <body>
 <canvas id="sea" tabindex="-1" aria-label="3D-sejlads. Venstre og højre styrer. Op og ned trimmer sejlet."></canvas><div id="lensDrops" aria-hidden="true"></div><div id="vignette"></div>
@@ -1562,6 +1563,9 @@ if(typeof module!=='undefined'&&module.exports)module.exports=SailingMap;
 <script src="assets/ferry-model.js"></script>
 <script src="assets/ferry-audio.js"></script>
 <script src="assets/ferry-bridge.js"></script>
+<script src="assets/gear-view.js"></script>
+<script src="assets/gear-panel.js"></script>
+<script src="assets/dock-variants.js"></script>
 <script src="assets/sky-daylight.js"></script>
 <script src="assets/surface-textures.js"></script>
 <script src="assets/scene-resources.js"></script>
@@ -3013,6 +3017,7 @@ class SailingScene {
     }
     if(!root)return;
     root.userData.ferry?.detach();
+    root.userData.gear?.dispose();
     this.scene.remove(root);
     this.hullWater.forget(this);
     this.boatRoot=null;this.winches=this.winchHandles=null;
@@ -3712,7 +3717,7 @@ class SailingScene {
     }
     const top=this.foilerMastPoint(this.rig.mastTop,s);this.updateLine(this.forestay,[this.jibFoilerPoint(0,0,s,true),this.jibFoilerPoint(0,1,s,true)]);this.updateLine(this.backstay,[this.V(m.hullSections[0][0]+.25,deck,0),top]);
     for(let i=0;i<2;i++){const side=i?1:-1;this.updateLine(this.shrouds[i],[this.V(this.mastX-.60,deck,side*m.beam*.43),this.foilerMastPoint(this.rig.mastTop*.53,s).add(this.V(-.18,0,side*m.beam*.36)),top]);}
-    const clew=this.mainFoilerPoint(1,0,s);this.updateLine(this.mainSheet,[clew,this.V(c.x1-.40,deck+.06,0)]);this.updateLine(this.vang,[this.V(this.mastX,deck+.10,0),this.V(this.mastX-Math.cos(s.boom)*1.6,this.rig.boomY,Math.sin(s.boom)*1.6)]);for(const sheet of this.jibSheets)sheet.visible=jibUp;
+    const clew=this.mainFoilerPoint(1,0,s);this.updateLine(this.mainSheet,[clew,this.V(c.x1-.40,deck+.06,this.travellerZ||0)]);this.updateLine(this.vang,[this.V(this.mastX,deck+.10,0),this.V(this.mastX-Math.cos(s.boom)*1.6,this.rig.boomY,Math.sin(s.boom)*1.6)]);for(const sheet of this.jibSheets)sheet.visible=jibUp;
     if(jibUp){
       const jibClew=this.jibFoilerPoint(1,0,s);
       for(let i=0;i<2;i++)this.updateLine(this.jibSheets[i],[jibClew,this.V(c.x1-.35,deck+.20,(i?1:-1)*(c.halfWidth+.16))]);
@@ -3745,7 +3750,7 @@ class SailingScene {
     const trimmer=this.racingCrew?.[0]?.person;
     this.sheetTail.visible=Boolean(trimmer);
     if(trimmer){
-      const hand=trimmer.hands[1].position,lead=this.V(c.x1-.40,deck+.06,0);
+      const hand=trimmer.hands[1].position,lead=this.V(c.x1-.40,deck+.06,this.travellerZ||0);
       const turn=hand.clone().lerp(lead,.5);
       turn.y=Math.max(c.floorY+.05,turn.y-.12);
       this.updateLine(this.sheetTail,[lead,turn,hand]);
@@ -4322,6 +4327,10 @@ class SailingScene {
   }
   sailPoint(u,v,s){return this.sailRowPoint(this.laserSailRow(v,s),u,0);}
   updateBoat(s,env,dt){
+    this.updateBoatModel(s,env,dt);
+    global.SailingGearView?.update(this,s,env);
+  }
+  updateBoatModel(s,env,dt){
     const T=this.T;
     if((s.boatId||'laser')!==this.boatId)this.buildBoat(s.boatId||'laser');
     let bow=null;
@@ -5730,6 +5739,10 @@ class SeaAudio{
     this.impactGain.gain.setTargetAtTime(on*impact,t,.055);
     if(s.boatId==='ferry')this.ferry??=globalThis.TackFerryAudio?.create(this.ctx,this.master);
     this.ferry?.update(s,on);
+    // The yacht's small diesel is the same engine, only quieter.
+    const engine=globalThis.SailingGearView?.engineVoice(s,liveEnv());
+    if(engine)this.engine??=globalThis.TackFerryAudio?.create(this.ctx,this.master);
+    this.engine?.update(engine||{boatId:null},engine?on*.45:0);
     // Hauling a sheet turns a winch, or the ratchet block on the Laser. It
     // clicks once per tooth and louder under load. Easing runs silently.
     const hauled=clamp(s.sheet-(this.sheet??s.sheet),0,.05);this.sheet=s.sheet;
@@ -5741,7 +5754,7 @@ class SeaAudio{
   }
 }
 const audio=new SeaAudio();
-let bridge=null;
+let bridge=null,gear=null;
 function toast(message,seconds=4){$('toast').textContent=message;$('toast').hidden=false;toastTime=performance.now()+seconds*1000;}
 function clearInput(){
   bridge?.release();
@@ -6743,9 +6756,8 @@ function bind(){
       audio.start();
     };
   }
-  bridge=new globalThis.TackFerryBridge({boat:()=>state?.boatId||env.boatId,toast,setText,wake:()=>audio.start()});
   const controlKeys=new Set([...continuousKeys,'KeyQ','KeyE','Space','KeyC','KeyR','KeyH','KeyV','KeyB','KeyG','Digit0','Numpad0','Digit1','Digit2','Digit3','Numpad1','Numpad2','Numpad3','Backquote']);
-  const sailingFields=new Set(['sheetControl','bridgeThrottle','reefSetting','foreAftSetting','mobileForeAft','headsailSetting']);
+  const sailingFields=new Set(['sheetControl','bridgeThrottle','reefSetting','foreAftSetting','mobileForeAft','headsailSetting','gear-furl','gear-vang','gear-traveller']);
   const sailingLetters=new Set(['KeyA','KeyD','KeyW','KeyS','KeyZ','KeyX','KeyQ','KeyE']);
   window.addEventListener('keydown',e=>{
     if(e.code==='Escape'){
@@ -6753,6 +6765,7 @@ function bind(){
       if(panel){e.preventDefault();closePanel(panel);return;}
       if($('sailPlan').open){e.preventDefault();$('sailPlan').open=false;$('sea').focus({preventScroll:true});return;}
       if(!$('telemetryPanel').hidden){e.preventDefault();toggleTelemetry(false);$('telemetryToggle').focus();return;}
+      if(started&&gear.escape()){e.preventDefault();$('sea').focus({preventScroll:true});return;}
       if(started&&(document.activeElement===mapView||document.activeElement===$('sheetControl')||document.activeElement===$('reefSetting'))){e.preventDefault();$('sea').focus({preventScroll:true});return;}
     }
     const activePanel=gamePanels.find(id=>!$(id).hidden);
@@ -6780,6 +6793,7 @@ function bind(){
       return;
     }
     if(started&&!e.repeat&&!e.metaKey&&!e.ctrlKey&&!e.altKey&&bridge.key(e.code)){e.preventDefault();audio.start();return;}
+    if(started&&!e.metaKey&&!e.ctrlKey&&!e.altKey&&gear.key(e)){e.preventDefault();return;}
     if(!controlKeys.has(e.code)&&e.code!=='Escape')return;
     e.preventDefault();if(e.repeat)return;
     if(e.code==='Escape')return;
@@ -6878,9 +6892,27 @@ function toggleMobileCrew(open){
     if($('courseCard').classList.contains('chart-expanded'))$('expandChart').click();
   }
 }
+// Away from the ferry's own quays she ties up with ordinary lines.
+function moorFerry(on){
+  const G=globalThis.SailingGear,order=globalThis.TackGear?.order;if(!G||!order)return false;
+  if(globalThis.TackGear.command.berth){order('berth',null);return true;}
+  if(!on||state.motor?.moored||globalThis.SailingFerry.canMoor(state)||!G.available(state,liveEnv(),'berth').ok)return false;
+  gear.order('berth',true);return true;
+}
+function createGearPanel(){
+  const panel=new globalThis.TackGearPanel({setText,toast,wake:()=>audio.start(),focusSea:()=>$('sea').focus({preventScroll:true}),
+    state:()=>state,env:()=>liveEnv(),scene:()=>world,model:()=>P.configFor(state),
+    ready:()=>started&&!paused&&!modalPaused&&!graphicsUnavailable&&!!state,
+    sail:type=>sailWork(type,P.configFor(state)),
+    toggleSail:type=>{toggleSail(type);updateUI();},
+    chooseSail:type=>{if(sailWork(type,P.configFor(state)).level>.001){trimSail=type;nextTrimSail=null;updateUI();}}});
+  panel.layout=new globalThis.TackDock(panel,{toast});
+  return panel;
+}
 function input(){
   const difficulty=env.difficulty;
   if(R.active(state)||state.capsized)heldHelm.centre();
+  gear?.hands(steeringInput(),haulPressed()||easePressed()||sheetPointer!==null);
   if(R.active(state))return{steer:0,steerDigital:true,trim:0,crewInput:null,crewPose:1,difficulty};
   const trimKeys=canTrimSelectedSail()?Number(haulPressed())-Number(easePressed()):0,cfg=P.configFor(state);
   const selected=selectedTrimLine();
@@ -7164,8 +7196,11 @@ function sailWork(type,model){
     ordered=spinCommand&&spinType===type;
     level=extra?.type===type?extra.hoist:0;
   }else{
-    ordered=!rigCommand[type+'Down']&&!furledFor;
+    const furl=type==='jib'?globalThis.TackGear?.command.furl??0:0;
+    ordered=!rigCommand[type+'Down']&&!furledFor&&furl<.995;
     level=Math.min(state.sailSet?.[type]??1,type==='jib'?1-(extra?.hoist??0):1);
+    // Rolled in on its own stay is the same as taken down.
+    if(type==='jib'&&(state.gear?.furl??0)>.995)level=0;
   }
   const waiting=ordered&&!!B.cruiserSails[type]&&level===0&&(extra?.phase==='waiting'||extra?.type!==type&&extra?.hoist>0);
   // On Easy the crew may take an extra sail down although it is still ordered.
@@ -7188,7 +7223,10 @@ function toggleSail(type){
   if(B.cruiserSails[type]){
     if(!work.ordered)delete rigCommand.extraSheet;
     spinCommand=!work.ordered;spinType=type;
-  }else rigCommand[type+'Down']=work.ordered;
+  }else{
+    rigCommand[type+'Down']=work.ordered;
+    if(type==='jib'&&!work.ordered&&globalThis.TackGear?.command.furl>.995)globalThis.TackGear.order('furl',null);
+  }
   if(!work.ordered)nextTrimSail=type;
   else{
     if(nextTrimSail===type)nextTrimSail=null;
@@ -7568,7 +7606,7 @@ function updateUI(now=performance.now()){if(!state||!course)return;
   if(dockVariant==='b')updateSailingReadings(i,heelText,now);
   setText($('heel'),fmt(Math.abs(state.heel)/DEG,0)+'° '+(state.heel>=0?'SB':'BB'));$('heelDot').style.left=(50+clamp(state.heel/DEG,-45,45)/45*48)+'%';$('heelDot').style.background=Math.abs(state.heel)>25*DEG?'var(--orange)':'var(--teal)';
   bridge?.update(state);
-  updateRigControls();$('crewControl').hidden=!manualSide||!started;
+  updateRigControls();gear?.update();$('crewControl').hidden=!manualSide||!started;
   $('mobileCrewToggle').hidden=easy;
   const crewLabel=manualSide?'Besætning · '+sideName:'Besætning';
   setText($('crewDockLabel'),easy&&touchLayout.matches?'Automatisk vægt':crewLabel);
@@ -7857,6 +7895,8 @@ try{
     if(!globalThis.TackArchipelagoFields)throw Error('Øhavets dybde- og terrændata kunne ikke indlæses. Genindlæs siden. '+(globalThis.TackArchipelagoFieldsError?.message??''));
   }
   if(!P||!W||!B||!R||!globalThis.FoilingPhysics||!globalThis.THREE||!globalThis.SailingScene||!globalThis.SailingMap)throw Error('Den indbyggede spilkode er ikke fuldstændig. Hent filen igen.');
+  bridge=new globalThis.TackFerryBridge({boat:()=>state?.boatId||env.boatId,toast,setText,wake:()=>audio.start(),moor:moorFerry,berthed:()=>!!globalThis.TackGear?.command.berth});
+  gear=createGearPanel();
   reset();world=new SailingScene(THREE,$('sea'),P,effectiveQuality,{boatId:state.boatId});
   raceMap=new SailingMap($('map'),{keepView:true,fullBleed:true,windIndicator:$('mapWind'),onTap:event=>{
     if(!touchLayout.matches&&(event.pointerType==='touch'||event.pointerType==='pen'))$('courseCard').classList.add('map-touch-open');
