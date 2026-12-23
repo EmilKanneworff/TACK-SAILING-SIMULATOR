@@ -1163,7 +1163,8 @@ test('a knockdown continues under water drag before assistance and the keel can 
         assert.equal(s.recovering,false,'wall clock cannot skip a paused water impact');
       }
       if(event.started){
-        assert.ok(s.time>=1.6*Math.sqrt(c.mastTop/c.gravity),id);
+        // A tall rig takes longer to fall, but help may not keep the sailor waiting.
+        assert.ok(s.time>=Math.min(2.3,1.6*Math.sqrt(c.mastTop/c.gravity)),id);
         assisted=true;
       }
       const cloth=s.hydro.immersedMain;
@@ -1188,7 +1189,8 @@ test('the chart routes clear the piers and actual marking positions are over wat
   require('../assets/sea-chart')(scope);
   const {marks,ports,routes}=scope.SeaChart;
   assert.equal(ports.length,7);
-  assert.ok(ports.every(p=>p.docks.length&&map.landmarks.some(m=>m.id===p.id)));
+  // Bjørnø's landing is solid ground with quay walls, not a pier.
+  assert.ok(ports.every(p=>(p.docks.length||p.id==='bjorno-havn')&&map.landmarks.some(m=>m.id===p.id)));
   assert.equal(new Set(marks.map(m=>m[0])).size,43);
   for(const [id,x,y] of marks){
     assert.ok(W.heightAt(x,y)<-1&&W.dockClear(x,y,.5),String(id));
@@ -1207,7 +1209,7 @@ test('the chart routes clear the piers and actual marking positions are over wat
 
 test('Faaborg breakwater stops a low-speed approach even over deep water', () => {
   const sim=createSimulation(),env={speed:0,waveHeight:0,chop:0,shelter:false};
-  const s=sim.createBoat('laser',{x:-32.1,y:-6,theta:Math.PI/2,vx:0,vy:1.5},env);
+  const s=sim.createBoat('laser',{x:-113.4,y:-109,theta:Math.PI/2,vx:0,vy:1.5},env);
   let impact=false;
   for(let i=0;i<150;i++){
     sim.stepBoat(s,{},env,sim.fixedDt);
@@ -1215,7 +1217,7 @@ test('Faaborg breakwater stops a low-speed approach even over deep water', () =>
       assert.ok(s.ground.contact&&s.ground.depth>2);
       impact=true;
     }
-    assert.ok(s.y<-2);
+    assert.ok(s.y<-104.9);
   }
   assert.ok(impact&&s.vy<0&&s.vy> -1.5);
 });
@@ -1435,7 +1437,7 @@ for (const dry of [true, false]) {
     assert.ok(fell !== null && stood, story);
     assert.ok(dry ? soaked < .05 : soaked > .05, story);
     assert.ok(quickest < 12, story);
-    assert.ok(done > (dry ? 7.5 : 9.5) && done <= sim.recovery.timing({ boatId: 'laser', crewDry: dry }).watchdogSeconds, story);
+    assert.ok(done > 4.4 && done <= sim.recovery.timing({ boatId: 'laser', crewDry: dry }).watchdogSeconds, story);
     assert.ok(!s.capsized && s.crewSwim === 0 && Math.abs(s.heel) < 8 * D, story);
   });
 }
@@ -1632,4 +1634,49 @@ test('the wind swings over minutes and a puff arrives faster than it leaves', ()
 test('the cruiser moves in light air', () => {
   const s = sailAngle('yacht', 2.6, 60, 50);
   assert.ok(s.speed * 1.944 > 4 && s.speed * 1.944 < 6, `${s.speed * 1.944} knob`);
+});
+
+test('every boat is under command within seven seconds of a capsize', () => {
+  for (const id of ['laser', 'dinghy', 'yacht', 'ac75', 'ac72']) for (const speed of [7, 13]) for (const side of [-1, 1]) for (const heel of [95, 150]) {
+    const sim = createSimulation(), P = sim.physics, D = P.DEG, theta = (90 - side * 110) * D;
+    const env = { ...P.DEFAULT_ENV, boatId: id, windReferenceHeight: 2, difficulty: 'hard', speed, direction: 0, gusts: .2, waveHeight: speed * .05, chop: .35, shelter: false };
+    const s = sim.createBoat(id, { x: 0, y: -13000, theta, vx: 3 * Math.cos(theta), vy: 3 * Math.sin(theta), sheet: .8, crewPose: 2, heel: side * heel * D, heelRate: side * 2 }, env);
+    let fell = null, back = null, before = s.heel, jump = 0;
+    for (let i = 0; i < 60 * 10 && back === null; i++) {
+      // A keelboat rises on its keel, provided the sheet is let go.
+      sim.stepBoat(s, { crewPose: 2, sheetTarget: 0, trimFast: true }, env, 1 / 60);
+      sim.recovery.update(s, env, i * 1000 / 60);
+      if (fell === null && s.capsized) fell = i / 60;
+      if (fell !== null && !s.capsized) back = i / 60;
+      if (fell === null && i === 420) break;
+      jump = Math.max(jump, Math.abs(P.wrap(s.heel - before)) / D); before = s.heel;
+    }
+    const story = JSON.stringify({ id, speed, side, heel, fell, back, jump });
+    if (fell === null) { assert.ok(Math.abs(P.wrap(s.heel)) < 30 * D, story); continue; }
+    assert.ok(back !== null && back - fell <= 7 && Math.abs(P.wrap(s.heel)) < 12 * D, story);
+    // No picture may skip: the boat has to be seen turning the whole way up.
+    assert.ok(jump < 4, story);
+  }
+});
+
+test('the helmsman holds the course when the helm is released, without extra rudder travel', () => {
+  const P = createSimulation().physics, D = Math.PI/180;
+  const drift = (boatId,speed,sheet,helmHold) => {
+    const env = { ...P.DEFAULT_ENV,boatId,difficulty:'hard',speed,direction:0,waves:.25,gusts:.2,shelter:false,helmHold };
+    const theta = 40*D, v = boatId.startsWith('ac') ? 11 : 3.5;
+    const s = P.createState({ boatId,x:0,y:-5000,theta,sheet,vx:v*Math.cos(theta),vy:v*Math.sin(theta) },env);
+    const run = (frames,steer) => { for (let i=0;i<frames;i++) {
+      P.step(s,{ steer,trim:0 },env,1/60);
+      assert.ok(Math.abs(s.rudder)<=P.configFor(s).rudderMax+1e-9,boatId);
+    } };
+    run(240,0); run(60,1); run(120,0);
+    const heading = s.theta;
+    run(360,0);
+    return Math.abs(P.wrap(s.theta-heading))/D;
+  };
+  for (const [boatId,speed,sheet] of [['laser',6,.7],['dinghy',6,1],['yacht',9,1],['ac75',7,.75],['ac72',7,.75]]) {
+    const held = drift(boatId,speed,sheet,true);
+    assert.ok(held<4,`${boatId}: ${held.toFixed(1)}° in six seconds`);
+  }
+  assert.ok(drift('dinghy',6,1,false)>8,'the free helm still lets her wander');
 });

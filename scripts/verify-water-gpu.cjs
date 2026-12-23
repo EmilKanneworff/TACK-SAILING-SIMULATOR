@@ -24,7 +24,7 @@ async function main(url, baseline, output) {
   try {
     const errors=[];
     const scenes=[
-      {name:'havn',boat:'laser',x:4,y:-47,heading:-1.5,speed:2,camera:0},
+      {name:'havn',boat:'laser',x:4,y:-150,heading:-1.5,speed:2,camera:0},
       {name:'katamaran-regn',boat:'ac72',x:-1900,y:-2170,heading:-.45,speed:10,camera:0,rain:.95}
     ];
     const all=[];

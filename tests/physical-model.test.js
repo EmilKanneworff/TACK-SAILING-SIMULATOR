@@ -90,7 +90,8 @@ test('Laser stagvending works on both halser with direct helm and a smaller fixe
   expect(r.samples.every(s=>s.helmAssist===0)).toBe(true);
   expect(r.samples.filter(s=>s.t>8&&s.t<11).some(s=>s.crewPose<1.25)).toBe(true);
   expect(Math.min(...r.samples.map(s=>s.boomClearance))).toBeGreaterThan(.15);
-  expect(r.end.speed).toBeGreaterThan(2.4);
+  // Speed at a given wind angle is fixed; two degrees of course moves it 8 %.
+  expect(r.end.speed).toBeGreaterThan(.95*before.speed);
  }
  expect(Math.abs(small.end.speed-runs[0].end.speed)).toBeLessThan(.14);
  expect(Math.abs(small.end.heading-runs[0].end.heading)).toBeLessThan(2);

@@ -94,9 +94,25 @@ Vælg **Baneeditor** i **Banevalg**, og indstil referencevinden. Vælg **Læg ud
 
 ## Det Sydfynske Øhav omkring Faaborg
 
-Spillets udgave af øhavet bruger en fjerdedel af de geografiske afstande. Fra Faaborgs færgeleje er der i lige linje cirka 770 m til Bjørnø Bro, 1.740 m til Lyø Havn og 1.527 m til Avernakø Havn. Søkortets målestok viser afstandene i spillet og bruger de samme koordinater som bådene, kysterne og havnene. Standardbanerne måles direkte i spillets meter. Gemte baner fra det tidligere kort omregnes, når de åbnes.
+Spillets udgave af øhavet bruger en fjerdedel af de geografiske afstande på åbent vand, mens Faaborg, Dyreborg og Bjørnø havn er 1:1. Fra Faaborgs færgeleje er der i lige linje cirka 805 m til Bjørnø Bro, 1.754 m til Lyø Havn og 1.567 m til Avernakø Havn. Søkortets målestok viser afstandene i spillet og bruger de samme koordinater som bådene, kysterne og havnene. Standardbanerne måles direkte i spillets meter. Gemte baner og startsteder fra de tidligere kort omregnes, når de åbnes. En bane tæt på en havn flyttes samlet, så form og vindretning bevares.
 
 Kystlinjer, veje og stednavne er udtrukket og forenklet fra OpenStreetMap. Terrænhøjden er interpoleret fra Copernicus GLO-30. Det samme terræn bruges af landkontakt, kystlæ og 3D-scenen, mens bølgefeltet også bruger vandstrækningen op mod vinden. Havbunden er en beregnet spilmodel, og havnenes bygningsdetaljer er stiliserede. [Datakilder og licenser](ASSETS.md)
+
+### Havne i 1:1
+
+Målestokken er 1:1 inden for 300 m af midten af Faaborg Havn, 105 m i Dyreborg og 85 m ved Bjørnø Bro. Derfra trækkes kortet jævnt sammen og går over i kvartmålet henholdsvis 525, 180 og 175 spilmeter fra midten. `fromMetric` og `toMetric` i `assets/archipelago.js` er de eneste steder, hvor omregningen sker.
+
+| Målt i OpenStreetMap | Anslået |
+| --- | --- |
+| Kajkanter, moler, broers placering og længde, bygningers grundplan, veje, parkering, pæle og fyr | Vinduesinddeling, broernes bredde, vanddybde, træer, lamper, pullerter, biler og fortøjede både |
+
+Tagskæg og rygning på husene langs havnene i Faaborg er målt på to dronefotos, som er kalibreret mod grundplanerne (cirka 1 m usikkerhed). Højderne i Dyreborg og på Bjørnø er skønnet efter fotos, og klokketårnets 31 m er en oplyst højde. Værdierne står i `LOOKS` i `scripts/extract-harbours.cjs` og `TRAITS` i `assets/harbour-model.js`. Alle andre huse har skønnede højder og farver.
+
+Kajerne er lodrette og har dybt vand helt ind til kanten. Både, broer, moler og pæle, som er tegnet, kan også påsejles. Uden for 1:1-zonen er der kun plads til et udvalg af husene; de har rigtig størrelse, men står tættere på havnen end i virkeligheden. Faaborgs store lystbådehavn i vest ligger i den sammentrukne zone. Dens broer følger det sammentrukne kort og har færre pladser, mens bådene har rigtig størrelse.
+
+`SeaChart.ports[].ferryBerth` angiver skibets midte og kurs, når det ligger med agterenden mod kajen, og det punkt på kajen, hvor rampen lander. `SeaChart.ferryRoute` er den kortlagte rute mellem Faaborg og Bjørnø.
+
+Havnene bygges første gang, man nærmer sig, som højst fire samlede mesh pr. havn og skjules på afstand. Både og pæle dannes først inden for 240 m og kviste, biler og kajinventar inden for 60 m. Lav grafik udelader det sidste. Kør `node --test tests/harbours.test.js` for målestok, dybde, kollision og færgeruten. `scripts/extract-harbours.cjs` beskriver, hvordan data hentes og bygges igen.
 
 Kystprofilerne fra spillets tidligere komprimerede kort er bevaret i de historiske målinger. Se den aktuelle [læprøve ved Dyreborg](http://localhost:4173/?proeve=lae) og [vindkortet](http://localhost:4173/assets/vindkort.html).
 
@@ -143,7 +159,7 @@ På både med storsejl ændrer en bevægelse på skyderens slække halvdel, 0–
 
 Ved standard kontrolhastighed tager 50–100 % cirka 2,5 simulationssekunder i begge retninger. Under 50 % øges tempoet gradvist, og hver procent giver mere linevandring på et blødt sejl. Procentviseren følger den faktiske trim. Bommens bevægelse og sejlkraften afhænger af vind og båd.
 
-Den assisterede position 2 flytter vægten gradvist gennem båden ved sideskift; position 3 holder den tidligere side, indtil spilleren vælger position 2. Totalmassen er konstant. En browserkontrol med påtvunget kæntring målte automatisk opretning på højst 4,4 aktive sekunder for kølbådene og foilbådene i de testede forhold. Laserjollens længere forløb står under styring nedenfor.
+Den assisterede position 2 flytter vægten gradvist gennem båden ved sideskift; position 3 holder den tidligere side, indtil spilleren vælger position 2. Totalmassen er konstant. En browserkontrol med påtvunget kæntring målte automatisk opretning på højst 4,4 aktive sekunder for kølbådene og foilbådene i de testede forhold. Laserjollens forløb står under styring nedenfor.
 
 Gæstens kontrolpakker bærer hvert sit sekvensnummer og den faktiske type af trim- og rorinput. Efter genforbindelse venter gæsten på et autoritativt snapshot. Snapshots kvitterer for seneste behandlede input, hvorefter nyere input genafspilles. Dette er en forenklet klientforudsigelse; længere forløb med varierende forsinkelse og pakketab mangler stadig systematisk måling.
 
@@ -173,6 +189,8 @@ Bådlisten består af Laserjolle (4,23 m), Racer 32 (9,75 m), Turbåd 43 (13,1 m
 
 Turbåd 43 har tre ekstra forsejl. **Code 0** er et fladt sejl på 90 m² til skæring og halvvind i let vind. Den hvide **gennaker** på 130 m² har en rundere facon til slør. **Spiler** på 145 m² sættes med spilerbom til dybt slør og læns. Hvert sejl har sit eget arbejdsområde i den relative vind. Arealer og grænser er spilkalibrering. [UK Sailmakers om Code 0 og asymmetriske sejl](https://www.uksailmakers.com/2025/04/11/code-zero-reaching-spinnaker/) · [North Sails om gennaker og symmetrisk spiler](https://www.northsails.com/blogs/north-sails-blog/selecting-the-right-downwind-sails-for-your-multihull)
 
+Racer 32 har én **gennaker** på 105 m², som sættes fra et bovspryd, der skydes ud under hejsningen. Den er stærkest omkring 130-150° fra vinden. Holder du for højt, eller blæser det for hårdt, krænger båden, og roret slipper, så hun skærer op. Slæk da gennakerens skøde helt, og fald af, eller tag sejlet ned. På let niveau venter besætningen i mere end cirka 11 m/s og tager sejlet ned, hvis båden bliver liggende.
+
 Besætningen trimmer det ekstra sejl, indtil du selv vælger det i sejlvælgeren og regulerer skødet. Slækker du for meget, krøller forliget først og falder så sammen. Hal hjem, eller fald af, for at fylde sejlet igen. Haler du for hårdt, staller det og trækker mindre. Sejlet åbner sig først, når det næsten er oppe, og giver et ryk i båden, når det fyldes. Under en bomning skifter spilerbommen side, mens sejlet står foran stævnen.
 
 Slækker du storskødet helt på Racer 32 eller Turbåd 43, slækkes fokken også, så båden taber fart. Indstiller du fokkeskødet selv, bliver det stående.
@@ -182,6 +200,26 @@ Slækker du storskødet helt på Racer 32 eller Turbåd 43, slækkes fokken ogs�
 Vælg ét ekstra sejl ved trimmet. Ved skift tages det første ned, før det næste sættes. Hver sætning eller bjærgning tager fire simulationssekunder, og fokken rulles ind, mens det ekstra sejl sættes. På **Svær** bliver det valgte sejl oppe ved kursændringer. Dugen blafrer og giver modstand, når den mister vinden. Fald af for at fylde sejlet igen, eller tryk på det valgte sejl for at tage det ned. På **Let** venter besætningen på en egnet kurs, bjærger sejlet efter fire sekunder uden for dets arbejdsområde og sætter det igen, når forholdene passer. Vælg **Reb storsejl** direkte i bundbjælken på Laserjollen, Racer 32 og Turbåd 43. På foilmonohullen hedder kontrollen **Reb begge sejl**. På foilkatamaranen reducerer **Vinge og fok** vingens belastning med fladere vingeflap og gør fokken mindre. Under **Instrumenter → Forsejl og skøde** kan du vælge mindre fok på Turbåd 43. På **Svær** vælger du her også, hvilket sejl trimskyderen og piletasterne regulerer.
 
 Katamaranen har et opdelt stift vingeprofil med flap og en separat, blød fok. Vinge og fok tæller tilsammen 260 m² i kraftmodellen; flap og profil er dele af vingens areal og giver ikke et ekstra areal. Vingens flap, twist og fokkens vinkel skifter gradvist. Seksbrowserkontrollen bruger den rigtige live-tjeneste; bådkontakt er også kontrolleret med to rigtige klienter. Det fulde seksbådsløb brugte seks Laserjoller, mens den særskilte rigprøve omfattede alle fem bådtyper.
+
+## Færgen Lillebjørn
+
+M/F Lillebjørn sejler mellem Faaborg og Bjørnø. I spillet er den en motorbåd med sin egen kommandobro. Længden på 12,50 m, bredden på 4,23 m, dybgangen på 2,03 m og pladsen til 20 passagerer eller én lille bil er [offentliggjorte tal](https://www.ferry-site.dk/ferry.php?id=lillebj%C3%B8rn1994&lang=da). Motoren er én [Perkins M215C på 158 kW](https://www.faergejournalen.dk/Oe_faerger/lillebjoern_1994.html), og [AIS har vist 8,5 knob](https://shipinfo.net/topos/vessel/mmsi/219004145) på ruten på 3,3 km. Der er ingen offentliggjort topfart. Vægten på cirka 22 ton, skruens størrelse, bovpropellens kraft og rampens mål og tider er skøn.
+
+| Tast | Virkning |
+| --- | --- |
+| ↑ ↓ | Gashåndtag frem og bak. Det standser i neutral. |
+| N | Stop |
+| ← → | Ror |
+| Q E | Bovpropel. Q skubber vand mod bagbord, så stævnen drejer mod styrbord. E gør det modsatte. |
+| F | Sænk eller hæv agterrampen |
+| M | Fortøj eller kast los. Færgen kaster også selv los, når der gives gas frem |
+| L K T | Lanterner, projektør og horn |
+
+Færgen skal føles tung. I gear trækker skruen straks med tomgang, og motoren er 4-5 sekunder om at nå fuld kraft. Gearet går gennem neutral, og roret drejer 18° i sekundet. Når roret slippes med skruen i frem, stopper rorsmanden svinget, også ved lav fart. Færgen løber videre i over et minut, når skruen står stille. Bovpropellen virker bedst ved lav fart, og skruen trækker agterenden til siden, når der bakkes.
+
+Læg til med agterenden mod kajen, fortøj, og sænk rampen. Så går passagererne i land én ad gangen, og nye går om bord. Rampen kan ikke sænkes over 2,5 knob.
+
+Kræfterne ligger i `assets/simulation/ferry.js`, modellen i `assets/ferry-model.js`, betjeningen i `assets/ferry-bridge.js` og lyden i `assets/ferry-audio.js`. Skruestrøm, bovstråle og dieselrøg tegnes i `assets/ferry-effects.js`: strømmen følger skruens retning og rorets vinkel, og røgen bliver mørk, når motoren skal yde hurtigt. Kameraet **Styrehus** (C) ser ud gennem forruderne. Modellen er tegnet efter fotografier, som ikke indgår i spillet.
 
 ## Visuel kontrol og ydelse
 
@@ -193,11 +231,11 @@ Bådenes geometri og animationer bygges i `index.html`. `gennemgang/modelkontrol
 
 ### Følsom foiling og trapez
 
-Styr med piletasterne, eller hold en rorpil i bundbjælken nede. Et kort tryk giver et lille rorudslag. Et længere tryk drejer mere. Når du slipper, går roret tilbage mod midten. Styringen skifter først retning efter vedvarende bakfart gennem vandet. Rorbladet påvirkes løbende af den lokale strømhastighed og neddykning. Foilbådene reagerer hurtigere, når de løfter skroget fri af vandet. På **Let** flytter besætningen vægten automatisk, og sejlbakning i vindøjet kan vælges under **Sejlhjælp**.
+Styr med piletasterne, eller hold en rorpil i bundbjælken nede. Et kort tryk giver et lille rorudslag. Et længere tryk drejer mere. Når du slipper, holder rorsmanden kursen med små modtryk på pinden. Vil du selv styre hele tiden, slår du **Hold kursen, når roret slippes** fra under Sejlhjælp; så går roret tilbage mod midten. Rorsmanden har samme ror og samme fart på hånden som dig, så en båd med for meget sejltryk skærer stadig op. Slæk skødet, mens du falder af. Styringen skifter først retning efter vedvarende bakfart gennem vandet. Rorbladet påvirkes løbende af den lokale strømhastighed og neddykning. Foilbådene reagerer hurtigere, når de løfter skroget fri af vandet. På **Let** flytter besætningen vægten automatisk, og sejlbakning i vindøjet kan vælges under **Sejlhjælp**.
 
 I hård vind kan båden skære op, miste fart eller kæntre. Slæk med **↓**. Haler du Laserjollens skøde hårdt hjem på halvvind i 11 m/s, vælter den på få sekunder, hvis du holder fast. Slækker du inden for cirka et sekund, retter den sig op. Efter cirka 60° krængning kan den ikke længere rejse sig selv. Kølbådene lægger sig hårdt over, mister fart, skærer op i vinden og rejser sig igen. På foilkatamaranen løfter det ene skrog sig, og på bidevind kan den kæntre.
 
-En kæntret Laserjolle rejses fra sværdet. Vælter den til læ, kravler sejleren tørskoet over den høje side og ned på sværdet. Vælter den til luv, fordi skødet slippes under fuld hængning, falder sejleren i vandet. Den tomme jolle kan rejse sig selv; så kravler sejleren ombord og sætter sig i cockpittet. Lægger jollen sig helt ned, svømmer sejleren uden om agterspejlet til sværdet. Derfra er forløbet ens: Sejleren læner sig bagud på sværdet, løfter masten fri og kravler ombord. Det tager cirka 8 sekunder til læ og 10 til luv, hurtigere end i virkeligheden.
+En kæntret Laserjolle rejses fra sværdet. Vælter den til læ, kravler sejleren tørskoet over den høje side og ned på sværdet. Vælter den til luv, fordi skødet slippes under fuld hængning, falder sejleren i vandet. Den tomme jolle kan rejse sig selv; så kravler sejleren ombord og sætter sig i cockpittet. Lægger jollen sig helt ned, svømmer sejleren uden om agterspejlet til sværdet. Derfra er forløbet ens: Sejleren læner sig bagud på sværdet, løfter masten fri og kravler ombord. Fra kæntringen til du igen har styringen, går der højst 7 sekunder på alle fem både. Det er hurtigere end i virkeligheden. Kølbådene rejser sig normalt selv på cirka 3 sekunder, når du slipper skødet. Holder du det i hård vind, kan de blive presset ned igen.
 
 I en vending på Racer 32 og turbåden skifter besætningen side en efter en, og turbådens rorsmand går bag om rattet. På **Let** sidder besætningen stille i svag vind, så de ikke rokker båden frem. Når du haler ind, klikker spillet eller skødeblokken.
 

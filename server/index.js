@@ -206,11 +206,11 @@ function readControl(m,boat) {
   if (!Number.isSafeInteger(m.seq)||m.seq<0||!Number.isFinite(m.steer)||!validUnit(m.steer)||
       !Number.isFinite(m.trim)||!validUnit(m.trim)||!inRange(m.sheetTarget,0,1)||![1,2,3].includes(m.crewPose)||
       (m.difficulty!==undefined&&!['easy','hard'].includes(m.difficulty))||!validUnit(m.crew)||!validUnit(m.foreAft)||
-      ![m.trimFast,m.steerDigital,m.spinnaker,m.ironsHelp].every(validSwitch)||
+      ![m.trimFast,m.steerDigital,m.spinnaker,m.ironsHelp,m.helmHold].every(validSwitch)||
       ![undefined,-1,0,1].includes(m.trimKey)||!inRange(m.controlRate,.6,1.6)||!inRange(m.controlSensitivity,.5,1.5)||!inRange(m.motionDamping,.6,1.6)||
       (m.downwindType!==undefined&&!['spinnaker','gennaker','code0'].includes(m.downwindType))) return null;
   const control={ steer:m.steer,trim:m.trim,sheetTarget:m.sheetTarget,crew:m.crew??0,foreAft:m.foreAft??0,crewPose:m.crewPose,
-    difficulty:m.difficulty??'hard',ironsHelp:m.ironsHelp??false,spinnaker:m.spinnaker??false,
+    difficulty:m.difficulty??'hard',ironsHelp:m.ironsHelp??false,helmHold:m.helmHold??true,spinnaker:m.spinnaker??false,
     downwindType:m.downwindType??'spinnaker',trimFast:m.trimFast??true,trimKey:m.trimKey??0,steerDigital:m.steerDigital??true,
     controlRate:m.controlRate??1,controlSensitivity:m.controlSensitivity??1,motionDamping:m.motionDamping??1 };
   if(m.crewInput!==undefined){
@@ -220,13 +220,22 @@ function readControl(m,boat) {
       ![-1,1].includes(input.side)||![1,2,3].includes(input.pose)||!Number.isFinite(input.foreAft)||!validUnit(input.foreAft)))return null;
     control.crewInput=input&&{order:input.order,epoch:input.epoch,side:input.side,pose:input.pose,foreAft:input.foreAft};
   }
+  if (m.motor!==undefined&&boat!=='ferry') return null;
+  if (boat==='ferry') {
+    const motor=m.motor===undefined?{}:m.motor;
+    if (!motor||typeof motor!=='object'||Array.isArray(motor)||!validUnit(motor.throttle)||!validUnit(motor.bow)||
+        ![motor.ramp,motor.moor,motor.lights,motor.searchlight,motor.horn].every(validSwitch)) return null;
+    // Kept even when empty, so that neutral() can stop the engine later.
+    control.motor={throttle:motor.throttle,bow:motor.bow,ramp:motor.ramp,moor:motor.moor,lights:motor.lights,searchlight:motor.searchlight,horn:motor.horn};
+  }
   if (m.rig===undefined) return control;
   const rig=m.rig;
   const sheet=value=>value===undefined||Number.isFinite(value)&&value>=0&&value<=1;
   if (!rig||typeof rig!=='object'||Array.isArray(rig)||
       (rig.reef!==undefined&&![0,1,2].includes(rig.reef))||(rig.headsail!==undefined&&![0,1].includes(rig.headsail))||
       !sheet(rig.jibSheet)||!sheet(rig.extraSheet)||!validSwitch(rig.mainDown)||!validSwitch(rig.jibDown)||
-      (boat!=='yacht'&&[rig.headsail,rig.extraSheet].some(value=>value!==undefined))||
+      (boat!=='yacht'&&rig.headsail!==undefined)||
+      (!['yacht','dinghy'].includes(boat)&&rig.extraSheet!==undefined)||
       (boat==='laser'&&rig.jibSheet!==undefined)) return null;
   control.rig={reef:rig.reef,headsail:rig.headsail,jibSheet:rig.jibSheet,extraSheet:rig.extraSheet,mainDown:rig.mainDown,jibDown:rig.jibDown};
   return control;

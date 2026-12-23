@@ -37,17 +37,134 @@ function edgesFor(pts){
  shoreEdges.set(pts,edges);
  return edges;
 }
+// Each 1:1 harbour has level ground behind vertical quays and a dredged
+// basin in front of them. Natural shores beside a quay keep their own shelf.
+const HARBOURS=DATA.harbours||[],quayEdges=new WeakMap();
+function quayFlags(i){
+ if(!i.quays)return null;
+ let flags=quayEdges.get(i);
+ if(!flags){
+  flags=new Uint8Array(i.points.length);
+  // Edge k runs from point k-1 to point k.
+  for(const [from,to] of i.quays)flags.fill(1,from+1,to+1);
+  quayEdges.set(i,flags);
+ }
+ return flags;
+}
+function harbourAt(x,y,scale=1.3){
+ for(const h of HARBOURS){
+  const dx=x-h.x,dy=y-h.y,reach=h.radius*scale;
+  if(dx*dx+dy*dy<reach*reach)return h;
+ }
+ return null;
+}
+// The ring around a 1:1 harbour squeezes the land radially. Smooth the
+// surveyed heights over 80 m there, so hills do not turn into spikes.
+const reliefGrids=new Map(),reliefStep=10;
+function reliefGrid(h,sample){
+ let grid=reliefGrids.get(h);
+ if(grid)return grid;
+ const n=2*Math.ceil(h.outer/reliefStep)+1,x0=h.x-(n-1)/2*reliefStep,y0=h.y-(n-1)/2*reliefStep;
+ let values=new Float64Array(n*n);
+ for(let j=0;j<n;j++)for(let i=0;i<n;i++)values[j*n+i]=sample(x0+i*reliefStep,y0+j*reliefStep);
+ for(const [across,down] of [[1,0],[0,1]]){
+  const next=new Float64Array(n*n);
+  for(let j=0;j<n;j++)for(let i=0;i<n;i++){
+   let sum=0;
+   for(let k=-4;k<=4;k++)sum+=(5-Math.abs(k))*values[clamp(j+k*down,0,n-1)*n+clamp(i+k*across,0,n-1)];
+   next[j*n+i]=sum/25;
+  }
+  values=next;
+ }
+ grid={n,x0,y0,values};reliefGrids.set(h,grid);
+ return grid;
+}
+function reliefAt(i,x,y){
+ const sample=g.ArchipelagoRelief?.sample;
+ if(!sample)return Math.max(.14,i.hill);
+ for(const h of HARBOURS){
+  const dx=x-h.x,dy=y-h.y,r2=dx*dx+dy*dy;
+  if(r2>=h.outer*h.outer)continue;
+  const {n,x0,y0,values}=reliefGrid(h,sample),u=(x-x0)/reliefStep,v=(y-y0)/reliefStep;
+  const a=Math.min(n-2,Math.floor(u)),b=Math.min(n-2,Math.floor(v)),p=u-a,q=v-b,k=b*n+a;
+  const even=(values[k]*(1-p)+values[k+1]*p)*(1-q)+(values[k+n]*(1-p)+values[k+n+1]*p)*q;
+  const inner=smooth((h.outer-Math.sqrt(r2))/60);
+  return Math.max(.14,inner===1?even:even*inner+sample(x,y)*(1-inner));
+ }
+ return Math.max(.14,sample(x,y));
+}
+// A coastline has thousands of edges, but only a few can be the nearest one
+// or be crossed by the inside test from a given 32 m square. Those are listed
+// once per square, by way of a 256 m square, and give the same result.
+const shoreTiles=new WeakMap(),COARSE=256,FINE=32;
+function pickEdges(edges,flags,near,cross,x0,y0,size){
+ const cx=x0+size/2,cy=y0+size/2,span=size*Math.SQRT2+1e-6,d=new Float64Array(near.length),least=[Infinity,Infinity];
+ for(let n=0;n<near.length;n++){
+  const k=near[n],px=cx-edges[k],py=cy-edges[k+1],dx=edges[k+3],dy=edges[k+4],t=clamp((px*dx+py*dy)/edges[k+5],0,1),kind=flags&&flags[k/6]?1:0;
+  d[n]=Math.hypot(px-t*dx,py-t*dy);
+  if(d[n]<least[kind])least[kind]=d[n];
+ }
+ const y1=y0+size+1e-6,left=x0-1e-6,low=y0-1e-6;
+ return {
+  near:near.filter((k,n)=>d[n]<=least[flags&&flags[k/6]?1:0]+span),
+  cross:cross.filter(k=>{const a=edges[k+1],b=edges[k+2],x=edges[k];return Math.min(a,b)<=y1&&Math.max(a,b)>=low&&Math.max(x,x+edges[k+3])>=left;})
+ };
+}
+function shoreTile(i,x,y){
+ let tiles=shoreTiles.get(i);
+ if(!tiles){
+  const edges=edgesFor(i.points),all=Int32Array.from({length:edges.length/6},(_,k)=>k*6);
+  tiles={edges,flags:quayFlags(i),all,coarse:new Map(),fine:new Map()};shoreTiles.set(i,tiles);
+ }
+ const col=Math.floor(x/FINE),row=Math.floor(y/FINE),key=col*65536+row;
+ let tile=tiles.fine.get(key);
+ if(tile)return tile;
+ const a=Math.floor(x/COARSE),b=Math.floor(y/COARSE),wide=a*65536+b;
+ let parent=tiles.coarse.get(wide);
+ if(!parent)tiles.coarse.set(wide,parent=pickEdges(tiles.edges,tiles.flags,tiles.all,tiles.all,a*COARSE,b*COARSE,COARSE));
+ tile=pickEdges(tiles.edges,tiles.flags,parent.near,parent.cross,col*FINE,row*FINE,FINE);
+ if(tiles.fine.size>8000)tiles.fine.clear();
+ tiles.fine.set(key,tile);
+ return tile;
+}
+function insideShore(edges,cross,x,y){
+ let inside=false;
+ for(let n=0;n<cross.length;n++){
+  const k=cross[n],ay=edges[k+1];
+  if((ay>y)!==(edges[k+2]>y)&&x<edges[k+3]*(y-ay)/edges[k+4]+edges[k])inside=!inside;
+ }
+ return inside;
+}
+function harbourSample(i,h,x,y){
+ let natural=Infinity,quay=Infinity;
+ const edges=edgesFor(i.points),flags=quayFlags(i),{near,cross}=shoreTile(i,x,y);
+ for(let n=0;n<near.length;n++){
+  const k=near[n],dx=edges[k+3],dy=edges[k+4],px=x-edges[k],py=y-edges[k+1];
+  const t=clamp((px*dx+py*dy)/edges[k+5],0,1),d=(px-t*dx)**2+(py-t*dy)**2;
+  if(flags&&flags[k/6]){if(d<quay)quay=d;}else if(d<natural)natural=d;
+ }
+ const inside=insideShore(edges,cross,x,y);
+ natural=Math.sqrt(natural);quay=Math.sqrt(quay);
+ const distance=Math.min(natural,quay);
+ if(!inside)return {distance,height:-Math.min(seabedDepth(natural),Math.max(h.depth,seabedDepth(quay))),island:i.id};
+ const relief=reliefAt(i,x,y);
+ const dx=x-h.x,dy=y-h.y,r=Math.sqrt(dx*dx+dy*dy)/h.radius;
+ // Level by the water. Surveyed relief takes over inland and outside the zone.
+ const level=(1-smooth((distance-14)/70))*(1-smooth((r-1)/.3));
+ const ground=relief+(h.deck-relief)*level;
+ return {distance:-distance,height:Math.min(distance*(quay<natural?20:.63),ground),island:i.id};
+}
 function islandSample(i,x,y){
- let inside=false,best=Infinity;const edges=edgesFor(i.points);
- for(let k=0;k<edges.length;k+=6){
-  const ax=edges[k],ay=edges[k+1],by=edges[k+2],dx=edges[k+3],dy=edges[k+4],px=x-ax,py=y-ay;
+ const harbour=harbourAt(x,y);
+ if(harbour)return harbourSample(i,harbour,x,y);
+ let best=Infinity;const edges=edgesFor(i.points),{near,cross}=shoreTile(i,x,y);
+ for(let n=0;n<near.length;n++){
+  const k=near[n],dx=edges[k+3],dy=edges[k+4],px=x-edges[k],py=y-edges[k+1];
   const t=clamp((px*dx+py*dy)/edges[k+5],0,1),d=(px-t*dx)**2+(py-t*dy)**2;
   if(d<best)best=d;
-  if((ay>y)!==(by>y)&&x<dx*py/dy+ax)inside=!inside;
  }
- const distance=Math.sqrt(best)*(inside?-1:1);
- const relief=g.ArchipelagoRelief;
- const height=inside?Math.min(-distance*.63,Math.max(.14,relief?.sample(x,y)??i.hill)):-seabedDepth(distance);
+ const inside=insideShore(edges,cross,x,y),distance=Math.sqrt(best)*(inside?-1:1);
+ const height=inside?Math.min(-distance*.63,reliefAt(i,x,y)):-seabedDepth(distance);
  return {distance,height,island:i.id};
 }
 function sample(x,y){
@@ -69,22 +186,36 @@ function shorePoint(i,a,offset=0){
 const LANDMARKS=DATA.landmarks;
 const areaBounds={...DATA.bounds},mapMargin=50*DATA.horizontalScale;
 for(const i of ISLANDS.filter(q=>q.id!=='fyn')){areaBounds.minX=Math.min(areaBounds.minX,i.minX-mapMargin);areaBounds.maxX=Math.max(areaBounds.maxX,i.maxX+mapMargin);areaBounds.minY=Math.min(areaBounds.minY,i.minY-mapMargin);areaBounds.maxY=Math.max(areaBounds.maxY,i.maxY+mapMargin);}
+// Pier widths follow the drawing. Older quarter-scale ports have no width.
 // Index only fixed structures. A moving buoy is a visual aid, not a wall.
 // Expand each bucket by the reach of the largest boat to avoid searching
 // neighbouring cells or testing hundreds of pier segments in open water.
 const dockGrid=new Map(),cell=x=>Math.floor(x/32),key=(i,j)=>i*65536+j;
-for(const harbour of g.SeaChart?.ports||[])for(const [id,stone,path] of harbour.docks){
- for(let i=1;i<path.length;i++){
-  const [x,y]=path[i-1],[u,v]=path[i],dx=u-x,dy=v-y,len2=dx*dx+dy*dy;
-  if(len2<.01)continue;
-  const edge={id,x,y,dx,dy,len2,half:stone?.725:.425};
+function addEdge(id,x,y,u,v,half){
+  const dx=u-x,dy=v-y,len2=dx*dx+dy*dy;
+  if(len2<.01)return;
+  const edge={id,x,y,dx,dy,len2,half};
   for(let col=cell(Math.min(x,u)-22);col<=cell(Math.max(x,u)+22);col++)
    for(let row=cell(Math.min(y,v)-22);row<=cell(Math.max(y,v)+22);row++){
     const k=key(col,row);
     if(!dockGrid.has(k))dockGrid.set(k,[]);
     dockGrid.get(k).push(edge);
    }
+}
+for(const harbour of g.SeaChart?.ports||[]){
+ for(const [id,stone,path,width=stone?1.45:.85] of harbour.docks)for(let i=1;i<path.length;i++)
+  addEdge(id,...path[i-1],...path[i],width/2);
+ const {cx,cy}=harbour;
+ for(const [x,y,bearing,length,kind] of harbour.boats||[]){
+  // Ships are slimmer for their length than yachts.
+  const a=bearing*Math.PI/180,half=length*(kind===2||kind>3?.11:.15),reach=length/2-half,c=Math.cos(a)*reach,d=Math.sin(a)*reach;
+  addEdge('moored',cx+x-c,cy+y-d,cx+x+c,cy+y+d,half);
  }
+ for(const [x,y] of harbour.piles||[])addEdge('pile',cx+x-.06,cy+y,cx+x+.06,cy+y,.12);
+}
+if(g.SeaChart)for(const island of ISLANDS)for(const [from,to] of island.quays||[])for(let i=from+1;i<=to;i++){
+ const a=island.points[i-1],b=island.points[i];
+ addEdge('quay',a.x,a.y,b.x,b.y,.12);
 }
 function nearestDock(edges,x,y,radius){
  let hit=null,best=0;

@@ -363,7 +363,7 @@ test('wind arrows on the sheltered coast follow the strength and direction of gu
   const {scene,env}=SAILING_GAME,P=SailPhysics;
   const weather={...env,speed:8.5,direction:0,gusts:.65,waveHeight:.24,shelter:true};
   // The camera sees both sheltered water east of Dyreborg and the open fjord.
-  const start=ArchipelagoData.fromMetric(-1220,-2274.4);
+  const start=ArchipelagoData.fromMetric(-1388.75,-2293.75);
   const s=P.createState({boatId:'laser',...start,theta:-20*P.DEG},weather);
   scene.updateCamera(s,1/60,0,true,weather);
   const {position,alpha}=scene.windStrokeMesh.geometry.attributes;

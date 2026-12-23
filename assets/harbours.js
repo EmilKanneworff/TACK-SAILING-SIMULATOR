@@ -17,9 +17,22 @@
    chart._line(path,leading?'rgba(246,216,142,.80)':'rgba(144,232,245,.87)',leading?1:1.35,leading?[2,5]:[7,4]);
   }
   if(scale>.38)for(const port of ports){
-   const centre=chart.worldToScreen(port),r=185*scale;
+   const centre=chart.worldToScreen(port),r=(port.scale===1?port.radius*1.5:185)*scale;
    if(centre.x<rect.left-r||centre.x>rect.right+r||centre.y<rect.top-r||centre.y>rect.bottom+r)continue;
-   for(const [,stone,pts] of port.docks)chart._line(pts.map(screen),lineStyle[stone],Math.max(1,scale*(stone?1.45:.85)));
+   if(port.scale===1&&scale>.6){
+    const {cx,cy}=port;
+    c.fillStyle='#8f7b63';c.beginPath();
+    for(const [,,,,a,...parts] of port.buildings)for(let k=0;k<parts.length;k+=4){
+     const [x,y,w,d]=parts.slice(k,k+4),u=Math.cos(a)/2,v=Math.sin(a)/2;
+     [[-1,-1],[1,-1],[1,1],[-1,1]].forEach(([i,j],n)=>{
+      const q=screen([cx+x+i*w*u-j*d*v,cy+y+i*w*v+j*d*u]);
+      if(n)c.lineTo(q.x,q.y);else c.moveTo(q.x,q.y);
+     });
+     c.closePath();
+    }
+    c.fill();
+   }
+   for(const [,stone,pts,width] of port.docks)chart._line(pts.map(screen),lineStyle[stone],Math.max(1,scale*(width||(stone?1.45:.85))));
   }
   for(const [,x,y,type] of marks){
    const p=chart.worldToScreen({x,y});
@@ -57,9 +70,14 @@
   }
   const landmarks=[];
   for(const port of ports){
+   if(port.scale===1){
+    const group=new T.Group();group.name=port.id;group.visible=false;scene.coast.add(group);
+    landmarks.push({group,parts:[],port,select(){}});
+    continue;
+   }
    const list=[],details=[];
    // Raised quay faces follow the same shore vertices used for grounding.
-   const quayRadius={'faaborg-havn':72,'dyreborg-havn':19,'bjorno-havn':11,'lyo-havn':15,'avernako-havn':24,'korshavn-bro':10,'fjellebroen-havn':20}[port.id];
+   const quayRadius={'lyo-havn':15,'avernako-havn':24,'korshavn-bro':10,'fjellebroen-havn':20}[port.id];
    for(const island of g.ArchipelagoData.lands){
     const pts=island.points;
     for(let i=1;i<pts.length;i++){
@@ -158,7 +176,22 @@
    if(moved||simple!==low||s.time<time){
     low=simple;lastX=s.x;lastY=s.y;near.length=0;
     for(const {group,parts,port,select} of landmarks){
-     const distance=Math.hypot(port.x-s.x,port.y-s.y)-(port.id==='faaborg-havn'?152:40);
+     if(port.scale===1){
+      // Built on the first approach, then only switched on and off. Boats and
+      // small fittings follow when they first come within sight.
+      const away=Math.hypot(port.cx-s.x,port.cy-s.y)-port.radius;
+      group.visible=away<(simple?520:900);
+      if(!group.visible)continue;
+      const add=mesh=>{group.add(mesh);return mesh;},built=parts[0]||=g.TackHarbourModel.build(T,port,scene.quality==='low'?0:scene.quality==='high'?2:1);
+      if(built.parts){built.parts.forEach(add);built.parts=null;}
+      const wanted={middle:away<(simple?70:240),small:!simple&&away<60};
+      for(const name of ['middle','small']){
+       if(wanted[name]&&(name==='middle'||built.middleMesh))built[name+'Mesh']||=add(built[name]());
+       if(built[name+'Mesh'])built[name+'Mesh'].visible=wanted[name];
+      }
+      continue;
+     }
+     const distance=Math.hypot(port.x-s.x,port.y-s.y)-40;
      group.visible=distance<(simple?265:510);
      if(distance<(simple?75:140))select(s.x,s.y,simple);else parts[1].visible=false;
     }

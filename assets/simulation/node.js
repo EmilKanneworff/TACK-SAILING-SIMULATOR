@@ -9,7 +9,7 @@ function createSimulation(fieldSamplers = {}) {
   for (const install of [
     require('./boats'), require('../archipelago'), require('../sea-chart'), require('../archipelago-relief'),
     require('./terrain'), require('../shelter'), require('../water-depth'), require('../wind-field'),
-    require('./physics'), require('./foils'), require('./recovery'), require('./weather'), require('./course')
+    require('./ferry'), require('./physics'), require('./foils'), require('./recovery'), require('./weather'), require('./course')
   ]) install(scope);
   return { ...createRuntime(scope), Course: scope.SailingCourse, map: scope.ArchipelagoData, terrain: scope.SailingWorld,
     foils: scope.FoilingPhysics };

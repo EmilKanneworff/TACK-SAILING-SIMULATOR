@@ -1,7 +1,7 @@
 'use strict';
 
 importScripts('settings.js','simulation/boats.js','archipelago.js','sea-chart.js','archipelago-relief.js',
-  'simulation/terrain.js','shelter.js','water-depth.js','wind-field.js','simulation/physics.js',
+  'simulation/terrain.js','shelter.js','water-depth.js','wind-field.js','simulation/ferry.js','simulation/physics.js',
   'simulation/foils.js','simulation/recovery.js','simulation/weather.js','simulation/course.js',
   'course-editor-model.js','collisions.js','simulation/runtime.js','simulation/live-room.js');
 

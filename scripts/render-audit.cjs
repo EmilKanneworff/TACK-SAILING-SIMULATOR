@@ -360,7 +360,7 @@ function installAudit(light) {
 
 const open = { x: -1900, y: -2170, heading: -.45, speed: 4, camera: 0 };
 const stages = [
-  { name: 'havn', boat: 'laser', x: 4, y: -47, heading: -1.5, speed: 2, camera: 0, isolate: true },
+  { name: 'havn', boat: 'laser', x: 4, y: -150, heading: -1.5, speed: 2, camera: 0, isolate: true },
   { ...open, name: 'laser', boat: 'laser', isolate: true },
   { ...open, name: 'racer', boat: 'dinghy' },
   { ...open, name: 'turbaad', boat: 'yacht' },

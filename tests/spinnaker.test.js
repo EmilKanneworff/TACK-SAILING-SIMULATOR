@@ -4,7 +4,7 @@ test.use({launchOptions:{executablePath:process.env.CHROME_PATH||'/Applications/
 test('cruiser spinnaker builds force smoothly and furls the jib',async({page})=>{
  test.setTimeout(90000);await page.goto(pathToFileURL(path.resolve('index.html')).href);await page.waitForFunction(()=>window.SAILING_GAME);
  const result=await page.evaluate(()=>{const P=SailPhysics,env={...SAILING_GAME.env,boatId:'yacht',speed:7,direction:0,waves:0,gusts:0,crewPose:2};
- function voyage(spinnaker){const s=P.createState({boatId:'yacht',theta:-Math.PI/2,vx:0,vy:-2,sheet:.42},env),samples=[];for(let i=0;i<1200;i++){P.step(s,{steer:0,trim:0,crewPose:2,spinnaker},env,1/60);if(i%60===59)samples.push({t:s.time,speed:Math.hypot(s.vx,s.vy),hoist:s.spinnaker?.hoist,fill:s.spinnaker?.fill,drive:s.sail?.spinnaker?.drive||0,jib:s.sail?.jib?.drive,heel:s.heel})}return samples}
+ function voyage(spinnaker){const s=P.createState({boatId:'yacht',x:0,y:-13000,theta:-Math.PI/2,vx:0,vy:-2,sheet:.42},env),samples=[];for(let i=0;i<1200;i++){P.step(s,{steer:0,trim:0,crewPose:2,spinnaker},env,1/60);if(i%60===59)samples.push({t:s.time,speed:Math.hypot(s.vx,s.vy),hoist:s.spinnaker?.hoist,fill:s.spinnaker?.fill,drive:s.sail?.spinnaker?.drive||0,jib:s.sail?.jib?.drive,heel:s.heel})}return samples}
  return {normal:voyage(false),spin:voyage(true)};});
  const end=result.spin.at(-1),baseline=result.normal.at(-1);console.log('SPIN',JSON.stringify({baseline:baseline.speed,withSpinnaker:end.speed,fill:end.fill,drive:end.drive,jib:end.jib}));expect(end.hoist).toBeGreaterThan(.95);expect(end.fill).toBeGreaterThan(.3);expect(end.drive).toBeGreaterThan(100);expect(Math.abs(end.jib)).toBeLessThan(.01);expect(end.speed).toBeGreaterThan(baseline.speed);expect(result.spin.every(x=>Number.isFinite(x.speed)&&Number.isFinite(x.heel))).toBe(true);
 });
@@ -18,7 +18,7 @@ test('both gybes move the spinnaker side gradually and assistance lowers it afte
   const P=SailPhysics,env={...SAILING_GAME.env,boatId:'yacht',speed:7,direction:0,waves:0,gusts:0,difficulty:'easy'};
   return [-1,1].map(direction=>{
    const theta=-Math.PI/2+direction*.4;
-   const state=P.createState({boatId:'yacht',theta,vx:2*Math.cos(theta),vy:2*Math.sin(theta),sheet:.42},env);
+   const state=P.createState({boatId:'yacht',x:0,y:-13000,theta,vx:2*Math.cos(theta),vy:2*Math.sin(theta),sheet:.42},env);
    const points=[];
    // Turning up far enough takes about 26 seconds. Allow the four-second
    // overload timer and subsequent lowering to finish on both tacks.
@@ -73,4 +73,58 @@ test('rounding up keeps the sail flogging on hard and douses it on easy',async({
    expect(windward,label).toMatchObject({phase:'waiting',hoist:0,waitingFor:'course',capsized:false,flutter:0});
   }
  }
+});
+
+test('the racer hoists, trims and douses her gennaker from the sail panel',async({page})=>{
+ test.setTimeout(90000);const errors=[];page.on('pageerror',e=>errors.push(e.message));
+ await page.goto(pathToFileURL(path.resolve('index.html')).href);await page.waitForFunction(()=>window.SAILING_GAME);
+ await (await introOption(page,'#introBoat')).selectOption('dinghy');await page.click('#startButton');
+ await page.locator('#sailPlan > summary').click();
+ await expect(page.locator('[data-sail-choice="gennaker"]')).toBeVisible();
+ await expect(page.locator('[data-sail-choice="gennaker"] .sail-area')).toContainText('105 m²');
+ for(const type of ['code0','spinnaker'])await expect(page.locator('[data-sail-choice="'+type+'"]')).toBeHidden();
+ await page.locator('#sailPlan > summary').click();
+ await page.evaluate(()=>{
+  const {state:s,env:e}=SAILING_GAME,D=SailPhysics.DEG;
+  Object.assign(e,{speed:6,direction:0,gusts:0,shelter:false});
+  Object.assign(s,SailPhysics.createState({boatId:'dinghy',x:0,y:-13000,theta:-50*D,vx:3*Math.cos(50*D),vy:-3*Math.sin(50*D),sheet:.3},e));
+ });
+ await operateExtraSail(page,'#gennakerButton');
+ await expect(page.locator('#gennakerButton')).toHaveText('Tag gennaker ned');
+ await page.waitForFunction(()=>SAILING_GAME.state.spinnaker?.hoist>.9,null,{timeout:30000});
+ expect(await page.evaluate(()=>{const w=SAILING_GAME.scene,m=w.gennakerMesh;return {visible:m.visible,tip:w.racerSprit.position.x+w.racerSprit.scale.y/2,tack:w.model.gennakerTackX};}))
+  .toMatchObject({visible:true,tip:expect.closeTo(6.75,2),tack:6.75});
+ await page.keyboard.down('ArrowDown');
+ await page.waitForFunction(()=>Number.isFinite(SAILING_GAME.state.cruiserRig?.extraSheet)&&SAILING_GAME.state.cruiserRig.extraSheet<SAILING_GAME.state.spinnaker.ideal,null,{timeout:15000});
+ await page.keyboard.up('ArrowDown');
+ await operateExtraSail(page,'#gennakerButton');
+ await page.waitForFunction(()=>SAILING_GAME.state.spinnaker?.phase==='down',null,{timeout:30000});
+ await expect(page.locator('#gennakerButton')).toHaveText('Sæt gennaker');
+ expect(await page.evaluate(()=>SAILING_GAME.scene.gennakerMesh.visible)).toBe(false);
+ expect(errors).toEqual([]);
+});
+
+test('sail numbers read from left to right on both sides of every sail',async({page})=>{
+ test.setTimeout(90000);await page.goto(pathToFileURL(path.resolve('index.html')).href);await page.waitForFunction(()=>window.SAILING_GAME);
+ const results=await page.evaluate(()=>{
+  const T=THREE,scene=SAILING_GAME.scene,renderer=scene.renderer,target=new T.WebGLRenderTarget(200,120),out=[];
+  const camera=new T.OrthographicCamera(-1,1,.6,-.6,.1,10),stage=new T.Scene();stage.add(new T.AmbientLight('#fff',3));
+  // A flat test cloth whose only marking is a box with one dark end.
+  const canvas=document.createElement('canvas');canvas.width=200;canvas.height=120;const q=canvas.getContext('2d');
+  q.fillStyle='#fff';q.fillRect(0,0,200,120);q.fillStyle='#000';q.fillRect(40,40,30,40);canvas.sailMarks=[[40,40,160,80]];
+  const map=new T.CanvasTexture(canvas),material=new T.MeshStandardMaterial({map,side:T.DoubleSide});
+  material.onBeforeCompile=scene.readableMarks(material);stage.add(new T.Mesh(new T.PlaneGeometry(2,1.2),material));
+  for(const side of [1,-1]){
+   camera.position.set(0,0,3*side);camera.lookAt(0,0,0);renderer.setRenderTarget(target);renderer.render(stage,camera);
+   const p=new Uint8Array(200*120*4);renderer.readRenderTargetPixels(target,0,0,200,120,p);renderer.setRenderTarget(null);
+   const at=x=>p[(60*200+x)*4];out.push({side,left:at(55),right:at(145)});
+  }
+  const marks=['laser','dinghy','yacht','ac75','ac72'].map(id=>{
+   const actor=scene.createBoatActor(id),sails=[actor.sailMesh,actor.sailSkinMesh,actor.wingFlap].filter(Boolean);
+   return {id,count:Math.min(...sails.map(m=>m.material.map.image.sailMarks?.length??0)),compiled:sails.every(m=>{const s={uniforms:{},vertexShader:'',fragmentShader:'#include <map_fragment>\n#include <normal_fragment_maps>'};m.material.onBeforeCompile(s);return s.fragmentShader.includes('textureGrad(map,at');})};
+  });
+  return {out,marks};
+ });
+ for(const {side,left,right} of results.out){expect(left,'side '+side).toBeLessThan(60);expect(right,'side '+side).toBeGreaterThan(120);}
+ for(const {id,count,compiled} of results.marks){expect(count,id).toBeGreaterThanOrEqual(2);expect(compiled,id).toBe(true);}
 });

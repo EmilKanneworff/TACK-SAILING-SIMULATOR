@@ -22,17 +22,18 @@ for(const [boatId,type,variant] of scenarios){
    const editor=FriVindCourseEditorModel,island=variant==='island';
    let course;
    if(island){
+    // Laid 45 m south of the true-scale ferry pier in Faaborg.
     const marks=[
-     {id:'west',label:'Vest',x:45,y:-285},
-     {id:'south',label:'Syd',x:170,y:-500},
-     {id:'east',label:'Øst',x:390,y:-465},
-     {id:'northeast',label:'Nordøst',x:385,y:-280},
-     {id:'north',label:'Nord',x:140,y:-160}
+     {id:'west',label:'Vest',x:45,y:-330},
+     {id:'south',label:'Syd',x:170,y:-545},
+     {id:'east',label:'Øst',x:390,y:-510},
+     {id:'northeast',label:'Nordøst',x:385,y:-325},
+     {id:'north',label:'Nord',x:140,y:-205}
     ];
     const draft={version:1,map:editor.MAP,id:'bjorno',name:'Rundt om Bjørnø',
      weather:{direction:0,speed:7},template:type,
-     start:{a:{x:60,y:-190},b:{x:110,y:-190},normal:{x:0,y:-1}},
-     finish:{a:{x:72,y:-186},b:{x:72,y:-134},normal:{x:-1,y:0}},marks,
+     start:{a:{x:60,y:-235},b:{x:110,y:-235},normal:{x:0,y:-1}},
+     finish:{a:{x:72,y:-231},b:{x:72,y:-179},normal:{x:-1,y:0}},marks,
      route:marks.map(mark=>({kind:'round',side:'port',markIds:[mark.id]}))
     };
     const issues=editor.validate(draft,(x,y)=>SailingWorld.heightAt(x,y)+1);

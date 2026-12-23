@@ -293,7 +293,8 @@
     return {cranks:true,vaneAt:[bow+1.56,deck+1.37,0],vaneSize:1.2,ropes:[['catRigLines',.022,'#79868a']],sheet:{x:aftX-.05,y:deck+.46,span:half-1.3}};
   }
 
-  const BUILDERS={laser:dinghy,dinghy:racer,yacht:cruiser,ac75:foiler,ac72:catamaran};
+  const BUILDERS={laser:dinghy,dinghy:racer,yacht:cruiser,ac75:foiler,ac72:catamaran,
+    ferry:(kit,metal,scene)=>global.TackFerry.fittings(kit,metal,scene)};
 
   class Fittings{
     constructor(scene){
@@ -477,5 +478,5 @@
     }
   }
 
-  global.SailingBoatDetails={attach:scene=>new Fittings(scene)};
+  global.SailingBoatDetails={attach:scene=>new Fittings(scene),Kit};
 })(globalThis);

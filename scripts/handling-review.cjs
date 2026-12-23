@@ -104,7 +104,7 @@ async function measure(page,task,quick,tackApproachTrim=.73){
   }
   function lee(){
    const wind=8.5,env={...P.DEFAULT_ENV,boatId:'laser',direction:0,speed:wind,waves:0,gusts:0,shelter:true};
-   const shore={x:230,y:-35.67272727272727};
+   const shore={x:280,y:-69.5};
    const water=(x,y)=>-SailingWorld.heightAt(x,y);
    const windReading=(x,y,direction=0,z=2)=>P.windAt(x,y,0,{...env,direction},z).speed;
    const profile=[2,5,25,50,75,100,150].map(distance=>{

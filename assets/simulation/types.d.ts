@@ -1,4 +1,4 @@
-export type BoatId = 'laser' | 'dinghy' | 'yacht' | 'ac75' | 'ac72';
+export type BoatId = 'laser' | 'dinghy' | 'yacht' | 'ac75' | 'ac72' | 'ferry';
 export type Difficulty = 'easy' | 'hard';
 export type CrewPose = 1 | 2 | 3;
 
@@ -28,6 +28,8 @@ export interface ControlInput {
   spinnaker?: boolean;
   downwindType?: 'spinnaker' | 'gennaker' | 'code0';
   rig?: { reef?: number; headsail?: number; jibSheet?: number; extraSheet?: number };
+  /** Ferry only: engine order and bow thruster on [-1, 1], and the switches on the bridge. */
+  motor?: { throttle?: number; bow?: number; ramp?: boolean; moor?: boolean; lights?: boolean; searchlight?: boolean; horn?: boolean };
 }
 
 export interface FieldInputs {

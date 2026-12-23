@@ -57,7 +57,7 @@ test('at 285 degrees with 9.7 m/s from west, the Laser suggests bearing away and
  await setUpLaserTack(page,1,{speed:9.7});
  await page.evaluate(()=>{
   const {state,env}=SAILING_GAME,P=SailPhysics,theta=(90-285)*P.DEG,speed=1.9/1.9438444924;
-  Object.assign(env,{direction:270,waveHeight:0,chop:0,crewPose:1});
+  Object.assign(env,{direction:270,waveHeight:0,chop:0,crewPose:1,helmHold:false});
   Object.assign(state,P.createState({boatId:'laser',x:0,y:-5000,theta,
    vx:speed*Math.cos(theta),vy:speed*Math.sin(theta),sheet:1,crewPose:1,crewSide:1},env));
   state.windClimate={speed:9.7,direction:270,gusts:0};

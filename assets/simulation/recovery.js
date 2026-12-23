@@ -17,11 +17,13 @@ const D=Math.PI/180,PI=Math.PI;
 const CONFIG=Object.freeze({unloadSeconds:.25,physicalTargetSeconds:2.80,minimumFinishSeconds:3.0,fallbackStartSeconds:3.50,fallbackEndSeconds:4.40,deadlineSeconds:4.45,watchdogSeconds:4.50,sheet:.02,sailLoadFraction:.02,targetWindAngle:75*D,rollKp:16,rollKd:8,pitchKp:16,pitchKd:8,yawKp:3.2,yawKd:3.7,maxRollAcceleration:4.2,maxPitchAcceleration:3.5,maxYawAcceleration:1.8,translationDragRate:1.05,maxTranslationDeceleration:7,stableAngle:4*D,stableRotationRate:7*D,stableVerticalRate:.18,stableHeaveError:.07,stableHeadingError:8*D,stableHoldSeconds:.10});
 // The Laser sailor rights the boat from the daggerboard. Keys pair seconds
 // with a stage of the climb in boats.js. A sailor who fell in swims first.
-const board=(late,keys)=>Object.freeze({...CONFIG,keys,floatSeconds:2.4+late,liftStartSeconds:3.5+late,liftSeconds:5.0+late,uprightSeconds:6.6+late,
- aboardStartSeconds:7.0+late,aboardSeconds:7.6+late,floatingHeel:92*D,liftedHeel:70*D,maxPitchAcceleration:2.2,minimumFinishSeconds:7.65+late,
- fallbackStartSeconds:8.1+late,fallbackEndSeconds:8.9+late,deadlineSeconds:8.95+late,watchdogSeconds:9+late});
-const DRY=board(0,[[0,0],[1.15,.5],[2.15,1],[2.95,2],[3.7,3],[5.1,3],[6.05,4],[6.95,5]]);
-const SWIM=board(2.2,[[0,0],[3.7,1],[4.55,1.5],[5.2,2],[5.9,3],[7.3,3],[8.25,4],[9.15,5]]);
+// The whole event, from the capsize to a boat under command, takes at most
+// seven seconds: the fall below plus this climb.
+const board=keys=>Object.freeze({...CONFIG,keys,floatSeconds:1.55,liftStartSeconds:2.45,liftSeconds:3.20,uprightSeconds:4.35,
+ aboardStartSeconds:4.15,aboardSeconds:4.62,floatingHeel:92*D,liftedHeel:70*D,maxPitchAcceleration:2.8,maxRollAcceleration:5.6,minimumFinishSeconds:4.63,
+ fallbackStartSeconds:4.86,fallbackEndSeconds:5.26,deadlineSeconds:5.30,watchdogSeconds:5.35});
+const DRY=board([[0,0],[.70,.5],[1.30,1],[1.80,2],[2.25,3],[3.25,3],[3.80,4],[4.40,5]]);
+const SWIM=board([[0,0],[.40,.14],[1.35,.86],[1.73,1],[2.24,1.5],[2.64,2],[3.02,3],[3.25,3],[3.80,4],[4.40,5]]);
 const timing=s=>!boats()?.get(s)?.crewSlipAngle?CONFIG:s.crewDry?DRY:SWIM;
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x)),mix=(a,b,t)=>a+(b-a)*t,wrap=x=>Math.atan2(Math.sin(x),Math.cos(x)),finite=(x,otherwise=0)=>Number.isFinite(x)?x:otherwise;
 const smooth=t=>{t=clamp(t,0,1);return t*t*(3-2*t);},smoothDerivative=t=>t<=0||t>=1?0:6*t*(1-t);
@@ -73,7 +75,7 @@ function solvedState(s,env,plan){
   fresh.rig.reef=s.rig.reef;
   fresh.rig.reefTarget=s.rig.reefTarget??s.rig.reef;
  }
- if(c.id==='yacht')fresh.spinnaker=null;
+ if(c.id==='yacht'||s.spinnaker)fresh.spinnaker=null;
  P.refresh(fresh,env);
  if(c.kind==='foiler'){const F=foils(),hull=F.hullLoads(fresh,env,F.massProperties(fresh),false);fresh.hydro=hull;F.foilLoads(fresh,env,0);F.updateStatus(fresh,hull);}else fresh.hydro=P.hydrostatics(fresh,env,false);
  fresh.ground=root.SailingWorld?.contact(fresh,c,env)||{contact:false,depth:90};
@@ -96,7 +98,7 @@ function boardCrew(s,e){
  let i=0;while(i<plan.keys.length-2&&e>=plan.keys[i+1][0])i++;
  const [t0,a]=plan.keys[i],[t1,b]=plan.keys[i+1];
  s.crewRight=Math.max(s.crewRight||0,mix(a,b,clamp((e-t0)/(t1-t0),0,1)));
- s.crewSwim=e<plan.aboardStartSeconds?Math.max(s.crewSwim||0,clamp(e/.4,0,1)):1-smooth((e-plan.aboardStartSeconds)/(plan.aboardSeconds-plan.aboardStartSeconds));
+ s.crewSwim=e<plan.aboardStartSeconds?Math.max(s.crewSwim||0,clamp(e/.85,0,1)):1-smooth((e-plan.aboardStartSeconds)/(plan.aboardSeconds-plan.aboardStartSeconds));
 }
 function boardTarget(s){
  const r=s.recoveryState,plan=timing(s),e=r.elapsed,from=wrap(r.initial.heel),side=Math.sign(from)||1,turn=wrap(r.plan.heading-r.initial.theta);
@@ -105,8 +107,8 @@ function boardTarget(s){
   const u=(e-start)/(end-start);if(u<=0)break;
   heelRate=heelRate*(1-smooth(u))+(angle-heel)*smoothDerivative(u)/(end-start);heel=mix(heel,angle,smooth(u));
  }
- const v=clamp((e-.8)/5.4,0,1),ease=smooth(v),d=smoothDerivative(v)/5.4,pitch=wrap(r.initial.pitch),level=clamp((e-.25)/3,0,1);
- return{heel:r.initial.heel-from+heel,pitch:r.initial.pitch-pitch*smooth(level),heelRate,pitchRate:-pitch*smoothDerivative(level)/3,theta:r.initial.theta+turn*ease,yawRate:turn*d};
+ const yawSpan=plan.uprightSeconds-.8,v=clamp((e-.5)/yawSpan,0,1),ease=smooth(v),d=smoothDerivative(v)/yawSpan,pitch=wrap(r.initial.pitch),level=clamp((e-.25)/2.2,0,1);
+ return{heel:r.initial.heel-from+heel,pitch:r.initial.pitch-pitch*smooth(level),heelRate,pitchRate:-pitch*smoothDerivative(level)/2.2,theta:r.initial.theta+turn*ease,yawRate:turn*d};
 }
 function target(s){
  if(timing(s).keys)return boardTarget(s);
@@ -121,8 +123,8 @@ function forces(s,env,properties={}){
  if(!active(s))return{roll:0,pitch:0,yaw:0,fx:0,fy:0,fz:0,boomTorque:0};
  const c=boats().get(s),r=s.recoveryState,t=target(s),mass=properties.mass||c.mass*(s.massScale||1),Iroll=properties.roll||c.rollInertia,Ipitch=properties.pitch||c.pitchInertia,Iyaw=properties.yaw||c.yawInertia;
  const physicalRoll=finite(properties.physicalRoll),physicalPitch=finite(properties.physicalPitch),physicalYaw=finite(properties.physicalYaw),unloading=r.elapsed<CONFIG.unloadSeconds;
- const ar=clamp(unloading?-10*s.heelRate:CONFIG.rollKp*(t.heel-s.heel)+CONFIG.rollKd*(t.heelRate-s.heelRate),-CONFIG.maxRollAcceleration,CONFIG.maxRollAcceleration);
- const ap=clamp(unloading?-10*s.pitchRate:CONFIG.pitchKp*(t.pitch-s.pitch)+CONFIG.pitchKd*(t.pitchRate-s.pitchRate),-CONFIG.maxPitchAcceleration,CONFIG.maxPitchAcceleration);
+ const ar=clamp(unloading?-10*s.heelRate:CONFIG.rollKp*(t.heel-s.heel)+CONFIG.rollKd*(t.heelRate-s.heelRate),-timing(s).maxRollAcceleration,timing(s).maxRollAcceleration);
+ const ap=clamp(unloading?-10*s.pitchRate:CONFIG.pitchKp*(t.pitch-s.pitch)+CONFIG.pitchKd*(t.pitchRate-s.pitchRate),-timing(s).maxPitchAcceleration,timing(s).maxPitchAcceleration);
  const ay=clamp(unloading?-8*s.omega:CONFIG.yawKp*wrap(t.theta-s.theta)+CONFIG.yawKd*(t.yawRate-s.omega),-CONFIG.maxYawAcceleration,CONFIG.maxYawAcceleration);
  const rollCap=Iroll*8+mass*c.gravity*(c.beam*.65+c.mastTop*.12),pitchCap=Ipitch*7+mass*c.gravity*c.length*.60,yawCap=Iyaw*5+mass*c.gravity*c.length*.20;
  const roll=clamp(Iroll*ar-physicalRoll,-rollCap,rollCap),pitch=clamp(Ipitch*ap-physicalPitch,-pitchCap,pitchCap),yaw=clamp(Iyaw*ay-physicalYaw,-yawCap,yawCap);
@@ -202,10 +204,12 @@ function observe(s,c,hydro){
   s.capsized=false;delete s.capsizeMotion;return;
  }
  const slow=Math.abs(s.heelRate)<.32&&Math.abs(s.pitchRate)<.28;
+ // A keel already lifting the mast gets a moment more to finish the job.
+ const rising=c.kind==='keelboat'&&wrap(s.heel)*s.heelRate<-.2;
  if(!slow)m.settled=0;
  else if(!m.settled)m.settled=s.time;
  const span=Math.sqrt(c.mastTop/c.gravity);
- m.ready=age>1.6*span&&m.touched&&slow&&s.time-m.settled>.36||age>3.6*span;
+ m.ready=age>1.6*span&&m.touched&&slow&&s.time-m.settled>.36||age>Math.min(3.6*span,c.crewSlipAngle?1.55:rising?2.5:2.35);
 }
 function update(s,env,nowMs){
  if(!s||env?.autoRecovery===false)return{started:false,completed:false};let started=false;
