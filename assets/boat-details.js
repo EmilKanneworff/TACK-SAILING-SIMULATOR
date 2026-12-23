@@ -433,7 +433,7 @@
           const crank=crew.crank,seat=crew.centre;if(!seat)return;
           crank.x=seat.x+.43;crank.y=seat.y+.23;crank.z=seat.z;crank.angle=this.grind+i*.7;
           crank.mesh.position.set(crank.x,crank.y,crank.z);crank.mesh.rotation.z=crank.angle;
-          scene.rod(crank.post,[crank.x,crank.y,crank.z],[crank.x+.05,scene.cockpitFor().floorY,crank.z]);
+          scene.rod(crank.post,[crank.x,crank.y,crank.z],[crank.x+.05,scene.isCat&&Math.abs(crank.z)<1?scene.model.deckY+.2:scene.cockpitFor().floorY,crank.z]);
         });
       }
     }
