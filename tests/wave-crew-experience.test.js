@@ -181,6 +181,8 @@ test('overcast weather uses the same sky blend for the visible dome and reflecte
 });
 
 test('the wave trial starts offshore with an active cockpit and movable crew', async ({page}) => {
+ // The weight stays where the player puts it.
+ await page.addInitScript(()=>localStorage.setItem('fri-vind.settings.v3',JSON.stringify({personal:{crewReflex:false}})));
  const url = pathToFileURL(path.resolve('index.html'));
  url.searchParams.set('proeve', 'boelger');
  const errors = [];

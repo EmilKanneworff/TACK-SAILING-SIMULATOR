@@ -677,7 +677,7 @@ test('Auto: the sailor hikes out in 12 m/s, keys 1–3 take over and 4 gives the
   Object.assign(state,P.createState({boatId:'laser',x:0,y:-13000,theta:0,sheet:.37,vx:3.6,vy:0,crew:-1,crewPose:2},env));
   SailingWeather.initialize(state,env);
   const sheet=document.getElementById('sheetControl');
-  sheet.value='37';sheet.dispatchEvent(new Event('input',{bubbles:true}));
+  sheet.value='22';sheet.dispatchEvent(new Event('input',{bubbles:true}));
   document.getElementById('sea').focus({preventScroll:true});
  });
  const read=()=>page.evaluate(()=>{const s=SAILING_GAME.state;return{pose:s.crewPoseBlend,target:s.crewTarget.pose,side:s.crewSide,heel:Math.abs(s.heel)*180/Math.PI,

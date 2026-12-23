@@ -8,6 +8,7 @@
  const worldBounds=g.ArchipelagoData?.fieldBounds;
  const N=worldBounds?461:136,B=Object.freeze(worldBounds??{minX:-2100,maxX:2100,minY:-2680,maxY:620});
  const LIMIT=6500,stepX=(B.maxX-B.minX)/(N-1),stepY=(B.maxY-B.minY)/(N-1);
+ const OPEN_WATER=300,CALM=.10;
  const cache=new Map(),pairs=new Map();
  const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
  const quantize=d=>((Math.round(d)%360)+360)%360;
@@ -43,6 +44,30 @@
   };
  }
 
+ // Moles and quays on nearly every side stop the waves, whichever way they come.
+ // Holds the share of waves let in, for the grid cells around each harbour.
+ let harbourCells;
+ function harbours(){
+  if(harbourCells)return harbourCells;
+  harbourCells=new Map();
+  const ports=(g.ArchipelagoData?.harbours||[]).filter(p=>p.radius>0);
+  if(!ports.length)return harbourCells;
+  const rays=Array.from({length:16},(_,i)=>coastRays(i*22.5+3));
+  for(const port of ports){
+   const reach=port.radius+60;
+   for(let j=Math.max(0,Math.ceil((port.y-reach-B.minY)/stepY));j<N&&B.minY+stepY*j<=port.y+reach;j++)
+    for(let i=Math.max(0,Math.ceil((port.x-reach-B.minX)/stepX));i<N&&B.minX+stepX*i<=port.x+reach;i++){
+     const x=B.minX+stepX*i,y=B.minY+stepY*j,k=j*N+i;
+     if(harbourCells.has(k)||Math.hypot(x-port.x,y-port.y)>reach)continue;
+     let open=0;
+     for(const ray of rays)open+=smooth(ray(x,y)/OPEN_WATER)/rays.length;
+     const letIn=CALM+(1-CALM)*smooth((open-.14)/.34);
+     if(letIn<.999)harbourCells.set(k,letIn);
+    }
+  }
+  return harbourCells;
+ }
+
  function build(direction){
   const centre=coastRays(direction),left=coastRays(direction-9),right=coastRays(direction+9);
   const data=new Uint8Array(N*N*4);
@@ -68,6 +93,7 @@
    data[k+2]=Math.round(255*mix(1,longSea,edge));
    data[k+3]=Math.round(255*mix(1,fetch/LIMIT,edge));
   }
+  for(const [cell,letIn] of harbours())for(let c=0;c<3;c++)data[cell*4+c]=Math.round(data[cell*4+c]*letIn);
   return {direction,data,size:N,bounds:B};
  }
 
