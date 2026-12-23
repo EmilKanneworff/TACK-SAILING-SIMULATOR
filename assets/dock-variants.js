@@ -29,6 +29,7 @@
     {id:10,type:'Følger situationen',name:'Ét forslag ad gangen',menu:'burger',build:d=>d.advise()}
   ];
 
+  const LYING=matchMedia('(pointer:coarse) and (max-width:1000px) and (orientation:landscape)');
   class Dock{
     constructor(panel,api){
       this.panel=panel;this.api=api;this.dock=document.getElementById('sailingDock');this.fittings=this.dock.querySelector('.dock-fittings');
@@ -101,8 +102,11 @@
       if(this.folded.hidden)return;
       const dock=this.dock.getBoundingClientRect(),at=this.anchor?.getClientRects().length?this.anchor.getBoundingClientRect():dock,width=this.folded.offsetWidth;
       this.folded.style.left=Math.max(8,Math.min(Math.max(dock.right-width,8),at.left+at.width/2-width/2))+'px';
-      this.folded.style.bottom=innerHeight-dock.top+6+'px';
-      this.folded.style.maxHeight=Math.max(120,dock.top-20)+'px';
+      // On a phone held sideways the open dock leaves no room above it. There the
+      // fold-out lies over the dock and stops at the steering keys.
+      const top=innerHeight-dock.top>innerHeight*.5&&LYING.matches?innerHeight-112:dock.top;
+      this.folded.style.bottom=innerHeight-top+6+'px';
+      this.folded.style.maxHeight=Math.max(120,top-20)+'px';
     }
     // The controls of one tool: a slider, the engine, the pilot or the anchor.
     fold(tool,anchor){
