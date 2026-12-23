@@ -116,7 +116,7 @@ test.describe('phone sailing',()=>{
       await cdp.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[left,haul]});
       // Leave enough line to ease after releasing the other contact.
       await page.waitForFunction(sheet=>SAILING_GAME.state.steerIntent===-1&&
-        SAILING_GAME.state.sheet>Math.max(.45,sheet+.025),startingSheet);
+        SAILING_GAME.state.sheet>Math.max(.75,sheet+.025),startingSheet);
       // Chromium's WebTouch backend can release one identified contact.
       await cdp.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[haul]});
       await cdp.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{...left,x:right.x,y:right.y}]});
