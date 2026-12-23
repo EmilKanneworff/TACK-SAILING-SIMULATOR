@@ -5615,7 +5615,17 @@ const assisted=()=>!!state?.helmAssist?.active;
 const FOIL_STATUS={waterborne:'I vandet',displacement:'Accelererer',accelerating:'Accelererer',lifting:'Løfter',takeoff:'Løfter',foiling:'Foiler',lowLift:'Lavt løft','low-lift':'Lavt løft',touchdown:'Vandkontakt',capsized:'Kæntret',recovering:'Opretning'};
 // What the sailor asks of the boat's gear. The panel orders through TackGear.
 const gearCommand={};
-globalThis.TackGear={command:gearCommand,order(name,value){if(value==null)delete gearCommand[name];else gearCommand[name]=value;}};
+// Orders given after a restart online, before the server has the new boat ready.
+let gearLater=null;
+globalThis.TackGear={command:gearCommand,order(name,value){
+  if(gearLater)gearLater.orders[name]=value;
+  if(value==null)delete gearCommand[name];else gearCommand[name]=value;
+}};
+function awaitNewBoat(){gearLater={orders:{},until:performance.now()+5000};}
+function applyLaterOrders(){
+  const later=gearLater;gearLater=null;
+  if(later&&performance.now()<later.until)for(const [name,value] of Object.entries(later.orders))globalThis.TackGear.order(name,value);
+}
 function resetGearControls(order={}){for(const key of Object.keys(gearCommand))delete gearCommand[key];Object.assign(gearCommand,order);}
 const emptyRigCommand=()=>({reef:0,headsail:0,mainDown:false,jibDown:false});
 let trimSail='main',nextTrimSail=null,sailNotice=null,rigCommand=emptyRigCommand(),lastNetworkCorrection=null;
@@ -6048,6 +6058,7 @@ function start(which=mode,preparedCourse){
   const live=globalThis.FriVindLobby,fleet=live?.fleet;
   if(fleet?.session){
     if(!fleet.host){toast('Værten vælger sejltilstand.');return;}
+    awaitNewBoat();
     if(which==='free')live.startFree();
     else{
       const race=preparedCourse||selectedCourse({...env,courseScaleBoatId:fleet.largestBoat()});
@@ -6262,6 +6273,7 @@ function chooseBoat(id){
   if(globalThis.FriVindLobby?.boatChanged(id)===false){syncSettings();return;}
   if(id===env.boatId){if(!$('boatPicker').hidden)closePanel('boatPicker');return;}
   crewRequest=null;resetRigControls();speedReadout=null;
+  if(globalThis.FriVindLobby?.fleet?.inWorld)awaitNewBoat();
   if(globalThis.FriVindLobby?.fleet?.inWorld){closePanel('boatPicker');return;}
   if(id==='ferry')ferryStart=null;
   env.boatId=id;env.crewPose=2;reset();
@@ -7920,6 +7932,7 @@ try{
         rigCommand.headsail=Math.round(s.cruiserRig?.headsailTarget??s.cruiserRig?.headsail??0);
         rigCommand.mainDown=!!s.sailSet?.mainDown;rigCommand.jibDown=!!s.sailSet?.jibDown;
         resetGearControls(globalThis.SailingGear.orders(s));
+        applyLaterOrders();
         $('reefSetting').value=String(rigCommand.reef);
         $('headsailSetting').value=String(rigCommand.headsail);
         track=[];lastTrack=-1;world.lastTime=-1;

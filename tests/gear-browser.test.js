@@ -44,6 +44,15 @@ test('the gear follows orders alone and online, and starts clean with a new boat
    await page.waitForFunction(t=>SAILING_GAME.state.time>t+3,from,{timeout:20000});
    expect(await page.evaluate(()=>FriVindLobby.fleet.synced)).toBe(true);
   }else await page.waitForFunction(()=>{const s=SAILING_GAME.state;return Math.abs(SailingGear.read(s,SAILING_GAME.env).vang-.1)<.02;},null,{timeout:20000});
+  if(!process.env.FRI_VIND_SERVER){
+   // An order given in the same instant as a restart is meant for the new boat.
+   for(const vang of [.5,.7]){
+    const serial=await page.evaluate(vang=>{const was=FriVindLobby.fleet.serial;document.querySelector('#restartButton').click();TackGear.order('vang',vang);return was;},vang);
+    await page.waitForFunction(was=>FriVindLobby.fleet.serial!==was&&FriVindLobby.fleet.synced,serial,{timeout:15000});
+    await page.waitForFunction(v=>Math.abs(SailingGear.read(SAILING_GAME.state,SAILING_GAME.env).vang-v)<.02,vang,{timeout:15000});
+    expect(await page.evaluate(()=>TackGear.command.vang)).toBe(vang);
+   }
+  }
   await expect(page.locator('#fatal')).toBeHidden();
   expect(errors).toEqual([]);
  }finally{for(const p of services)p.kill();}
