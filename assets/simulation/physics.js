@@ -1916,7 +1916,7 @@ function updateBoom(s,c,sail,env,dt,lively){
   s.boomRate=clamp(clamp(speed,(-stop-s.boom)/dt,(stop-s.boom)/dt),-rateLimit,rateLimit);
   s.boom+=s.boomRate*dt;
   stopTorque=c.boomInertia*(s.boomRate-speed)/dt;
-  const lineMoment=Math.abs(lineTorque+(stop<c.boomMax?stopTorque:0));
+  const lineMoment=Math.abs(lineTorque+(stop<boomMax?stopTorque:0));
   s.sheetLoad={limit,stop,taut:lineMoment>1e-6,momentNm:lineMoment,mechanicalStop:stop===c.boomMax&&stopTorque!==0};
  }
  rig.gybeImpact=(rig.gybeImpact??0)*Math.exp(-dt/.30);
