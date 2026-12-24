@@ -41,8 +41,31 @@
       });
     }
     if (!['Hull','Deck','Fittings','Vest'].every(name => parts[name]?.length)) throw Error('Laser-modellen mangler dele');
+    fairSides(parts);
     delete global.TackLaserGlb;
     return parts;
+  }
+
+  // The mesh runs straight between eight widths, which shows as corners along
+  // the rail. Bend it to the batten the other boats are drawn with. It passes
+  // through the same widths, so the hull in the water stays the same.
+  function fairSides(parts) {
+    const boats = global.SailingBoats, sections = boats.CONFIGS.laser.hullSections;
+    const curve = boats.fairLine(sections, 96);
+    const widthOf = (line, x) => {
+      let i = 0;
+      while (i < line.length - 2 && x > line[i + 1][0]) i++;
+      const [a, b] = [line[i], line[i + 1]];
+      return a[1] + (b[1] - a[1]) * Math.max(0, Math.min(1, (x - a[0]) / (b[0] - a[0])));
+    };
+    for (const { geometry } of [...parts.Hull, ...parts.Deck]) {
+      const position = geometry.attributes.position;
+      for (let i = 0; i < position.count; i++) {
+        const x = position.getX(i);
+        position.setZ(i, position.getZ(i) * widthOf(curve, x) / widthOf(sections, x));
+      }
+      geometry.computeVertexNormals();
+    }
   }
 
   function available(T) {

@@ -191,7 +191,9 @@ Turbåd 43 har tre ekstra forsejl. **Code 0** er et fladt sejl på 90 m² til sk
 
 Racer 32 har én **gennaker** på 105 m², som sættes fra et bovspryd, der skydes ud under hejsningen. Den er stærkest omkring 130-150° fra vinden. Holder du for højt, eller blæser det for hårdt, krænger båden, og roret slipper, så hun skærer op. Slæk da gennakerens skøde helt, og fald af, eller tag sejlet ned. På let niveau venter besætningen i mere end cirka 11 m/s og tager sejlet ned, hvis båden bliver liggende.
 
-Besætningen trimmer det ekstra sejl, indtil du selv vælger det i sejlvælgeren og regulerer skødet. Slækker du for meget, krøller forliget først og falder så sammen. Hal hjem, eller fald af, for at fylde sejlet igen. Haler du for hårdt, staller det og trækker mindre. Sejlet åbner sig først, når det næsten er oppe, og giver et ryk i båden, når det fyldes. Under en bomning skifter spilerbommen side, mens sejlet står foran stævnen.
+Åbn sejlvælgeren ved skødet, og tryk på et sejl for at sætte det eller tage det ned. Et nyt tryk undervejs vender sejlet om. Kontakten viser, hvad du har bedt om, og ikonet viser, hvor meget af sejlet der er oppe. Skødet følger det sejl, du senest har sat; **Trim** under et sejl vælger et andet.
+
+Besætningen trimmer det ekstra sejl, indtil du selv regulerer skødet. Slækker du for meget, krøller forliget først og falder så sammen. Hal hjem, eller fald af, for at fylde sejlet igen. Haler du for hårdt, staller det og trækker mindre. Sejlet åbner sig først, når det næsten er oppe, og giver et ryk i båden, når det fyldes. Under en bomning skifter spilerbommen side, mens sejlet står foran stævnen.
 
 Slækker du storskødet helt på Racer 32 eller Turbåd 43, slækkes fokken også, så båden taber fart. Indstiller du fokkeskødet selv, bliver det stående.
 
@@ -200,6 +202,29 @@ Slækker du storskødet helt på Racer 32 eller Turbåd 43, slækkes fokken ogs�
 Vælg ét ekstra sejl ved trimmet. Ved skift tages det første ned, før det næste sættes. Hver sætning eller bjærgning tager fire simulationssekunder, og fokken rulles ind, mens det ekstra sejl sættes. På **Svær** bliver det valgte sejl oppe ved kursændringer. Dugen blafrer og giver modstand, når den mister vinden. Fald af for at fylde sejlet igen, eller tryk på det valgte sejl for at tage det ned. På **Let** venter besætningen på en egnet kurs, bjærger sejlet efter fire sekunder uden for dets arbejdsområde og sætter det igen, når forholdene passer. Vælg **Reb storsejl** direkte i bundbjælken på Laserjollen, Racer 32 og Turbåd 43. På foilmonohullen hedder kontrollen **Reb begge sejl**. På foilkatamaranen reducerer **Vinge og fok** vingens belastning med fladere vingeflap og gør fokken mindre. Under **Instrumenter → Forsejl og skøde** kan du vælge mindre fok på Turbåd 43. På **Svær** vælger du her også, hvilket sejl trimskyderen og piletasterne regulerer.
 
 Katamaranen har et opdelt stift vingeprofil med flap og en separat, blød fok. Vinge og fok tæller tilsammen 260 m² i kraftmodellen; flap og profil er dele af vingens areal og giver ikke et ekstra areal. Vingens flap, twist og fokkens vinkel skifter gradvist. Seksbrowserkontrollen bruger den rigtige live-tjeneste; bådkontakt er også kontrolleret med to rigtige klienter. Det fulde seksbådsløb brugte seks Laserjoller, mens den særskilte rigprøve omfattede alle fem bådtyper.
+
+## Bådenes udstyr
+
+Hver båd viser kun det udstyr, den har. Knapperne ligger i bundbjælken. Sværd, ror, anker, sejl, kicker og skødevogn kan også trykkes på selve båden. En grå knap viser hvorfor, den ikke kan bruges nu. Hjælpen (H) viser listen for den valgte båd.
+
+| Tast | Funktion | Laserjolle | Racer 32 | Turbåd 43 | AC75 og AC72 | Færgen |
+| --- | --- | --- | --- | --- | --- | --- |
+| F, Skift+F | Rul fok ind og ud | | ja | ja | | |
+| L | Slip skøder | ja | ja | ja | ja | |
+| I | Læg bi | | ja | ja | | |
+| K, Skift+K | Kicker | ja | ja | ja | | |
+| T, Skift+T | Skødevogn | | ja | ja | | |
+| O | Bomsikring | | | ja | | |
+| J | Sværd | ja | | | | |
+| U | Ror op og ned | ja | | | | |
+| Komma, N, punktum | Motor ned, neutral og op | | | ja | | egne taster |
+| P | Autopilot | | | ja | | ja |
+| Y, 8, 9 | Anker, kortere og længere line | ja | ja | ja | ja | ja |
+| M | Fortøj ved bro | ja | ja | ja | ja | ja |
+| 6 | Fendere | | ja | ja | | ja |
+| 5 | Bøje | | | ja | | |
+
+Værktøjerne står samlet i `assets/gear-panel.js`, og `assets/gear-view.js` tegner udstyret på båden. `assets/gear-dock.js` samler knapperne i bundbjælken: ét felt for hver gruppe (Sejltrim, Sværd og ror, Havn), som folder ud over bjælken ligesom Reb. Kræfterne er beskrevet i `docs/udstyr.md`, og ordrerne i `docs/udstyr-aftale.md`.
 
 ## Færgen Lillebjørn
 
@@ -233,7 +258,7 @@ Bådenes geometri og animationer bygges i `index.html`. `gennemgang/modelkontrol
 
 ### Følsom foiling og trapez
 
-Styr med piletasterne, eller hold en rorpil i bundbjælken nede. Et kort tryk giver et lille rorudslag. Et længere tryk drejer mere. Når du slipper, holder rorsmanden kursen med små modtryk på pinden. Vil du selv styre hele tiden, slår du **Hold kursen, når roret slippes** fra under Sejlhjælp; så går roret tilbage mod midten. Rorsmanden har samme ror og samme fart på hånden som dig, så en båd med for meget sejltryk skærer stadig op. Slæk skødet, mens du falder af. Styringen skifter først retning efter vedvarende bakfart gennem vandet. Rorbladet påvirkes løbende af den lokale strømhastighed og neddykning. Foilbådene reagerer hurtigere, når de løfter skroget fri af vandet. På **Let** flytter besætningen vægten automatisk, og sejlbakning i vindøjet kan vælges under **Sejlhjælp**.
+Styr med piletasterne, eller hold en rorpil i bundbjælken nede. Et kort tryk giver et lille rorudslag. Et længere tryk drejer mere. Når du slipper, bliver roret stående, hvor du slap det. Tast **0** lægger det midtskibs. På **Svær** rører ingen andre end du ved roret, så en båd med lovgirighed drejer langsomt op, til du holder lidt ror imod. På **Let** holder rorsmanden kursen, når roret er midtskibs; det kan slås til og fra under Sejlhjælp. Styringen skifter først retning efter vedvarende bakfart gennem vandet. Rorbladet påvirkes løbende af den lokale strømhastighed og neddykning. Foilbådene reagerer hurtigere, når de løfter skroget fri af vandet. På **Let** flytter besætningen vægten automatisk, og sejlbakning i vindøjet kan vælges under **Sejlhjælp**.
 
 I hård vind kan båden skære op, miste fart eller kæntre. Slæk med **↓**. Haler du Laserjollens skøde hårdt hjem på halvvind i 11 m/s, vælter den på få sekunder, hvis du holder fast. Slækker du inden for cirka et sekund, retter den sig op. Efter cirka 60° krængning kan den ikke længere rejse sig selv. Kølbådene lægger sig hårdt over, mister fart, skærer op i vinden og rejser sig igen. På foilkatamaranen løfter det ene skrog sig, og på bidevind kan den kæntre.
 
@@ -241,7 +266,7 @@ En kæntret Laserjolle rejses fra sværdet. Vælter den til læ, kravler sejlere
 
 I en vending på Racer 32 og turbåden skifter besætningen side en efter en, og turbådens rorsmand går bag om rattet. På **Let** sidder besætningen stille i svag vind, så de ikke rokker båden frem. Når du haler ind, klikker spillet eller skødeblokken.
 
-Bådene har udstyr efter fotografier af rigtige både: skinner, aflastere, fald, spil, luger, skridflader, sprayhood, anker, rulletromle, radar, bagstag og trapez. Det meste er samlet i to figurer pr. båd, så det koster to tegnekald. Vindfanen drejer efter den relative vind, Dannebrog på turbåden slapper af i let vind, spilhåndtaget drejer, når der hales i storskødet, og grinderne på AC75 og AC72 arbejder hurtigere, når der trimmes.
+Bådene har udstyr efter fotografier af rigtige både: skinner, aflastere, fald, spil, luger, skridflader, rulletromle, radar, bagstag og trapez. Turbåden har teakdæk, badetrin i hækken, redningskrans og en blå sejltaske på bommen, hvor storsejlet ligger, når det er taget ned. Det meste er samlet i to figurer pr. båd, så det koster to tegnekald. Vindfanen drejer efter den relative vind, Dannebrog på turbåden slapper af i let vind, spilhåndtaget drejer, når der hales i storskødet, og grinderne på AC75 og AC72 arbejder hurtigere, når der trimmes.
 
 **Folier i hård vind.** Når sejlet krænger mere, end læ folie kan bære, åbner besætningen toppen af storsejlet eller vingen. Toppen mister sin kraft først, så krængningen falder hurtigere end fremdriften. På **Let** kan de tage det hele. På de sværere trin tager de kun cirka en tredjedel, og resten skal du selv fire. Under en almindelig drejning bliver luv folie oppe. Den går først ned, når båden er på vej gennem vinden.
 

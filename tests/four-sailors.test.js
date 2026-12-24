@@ -77,6 +77,7 @@ test('four sailors share one race through the public relay and a fifth is turned
         for(const page of everyone)if(page!==guest)
           await page.waitForFunction(id=>FriVindLobby.fleet.boats.get(id)?.steerIntent===1,id);
       }finally{await guest.keyboard.up('ArrowRight');}
+      await guest.keyboard.press('Digit0');
     }
     const before=await Promise.all(everyone.map(page=>page.evaluate(()=>({time:FriVindLobby.fleet.serverTime,at:performance.now()}))));
     await host.waitForTimeout(6000);

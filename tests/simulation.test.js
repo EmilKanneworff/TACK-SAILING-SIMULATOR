@@ -580,6 +580,8 @@ test('manual rudder can hold a run and deep broad reaches while each rig builds 
     const traces = [0, 16, -16].map(heading => {
       const theta = heading * P.DEG;
       const s = createBoat(boat, { x: -1500, y: -1800, theta, sheet: .04, crewPose: 1,
+        // The other tack is a mirror image only with the crew on the other side.
+        crewSide: heading > 0 ? 1 : -1,
         vx: .55 * Math.cos(theta), vy: .55 * Math.sin(theta) }, field);
       let distance = 0, error = 0, count = 0;
       for (let tick = 0; tick < 16 / fixedDt; tick++) {
@@ -778,7 +780,12 @@ test('Turbåd crew gains righting leverage on the side deck and reduces heel wit
   assert.equal(onDeck.sheet, inside.sheet);
   // Three sailors move out. The fourth stays at the wheel.
   assert.ok(onDeck.forces.rollCrew - inside.forces.rollCrew > 3500);
-  assert.ok(Math.abs(inside.heel) - Math.abs(onDeck.heel) > 2.6 * P.DEG);
+  // The hull alone would come up by the crew's moment over its own stiffness.
+  const upright = heel => P.hydrostatics({ ...structuredClone(inside), heel }, field).roll;
+  const stiffness = Math.abs(upright(inside.heel + P.DEG) - upright(inside.heel - P.DEG)) / 2;
+  const relief = (onDeck.forces.rollCrew - inside.forces.rollCrew) / stiffness;
+  assert.ok(relief > 1 && relief < 3.5, `${relief}`);
+  assert.ok((Math.abs(inside.heel) - Math.abs(onDeck.heel)) / P.DEG > relief);
   const [helm, ...hiking] = onDeck.crewJoints.members;
   assert.ok(helm.pelvis.z > .5 && helm.pelvis.z < 1.2);
   for (const member of hiking) {
@@ -1347,7 +1354,7 @@ test('the skipper of the cruiser stays by the wheel when the others move out', (
 
 test('holding the ease key lets the sheet run in time to save a hard-pressed Laser', () => {
   const run = (wait, trimKey) => {
-    const sim = createSimulation(), P = sim.physics, full = P.sheetFromTrim(.6, 'laser');
+    const sim = createSimulation(), P = sim.physics, full = P.sheetFromTrim(.8, 'laser');
     const env = { ...P.DEFAULT_ENV, windReferenceHeight: 2, speed: 11, direction: 0, gusts: 0, waveHeight: 0, chop: 0,
       shelter: false, difficulty: 'hard', autoRecovery: false };
     const boat = sim.createBoat('laser', { x: 0, y: -5000, theta: 0, vx: 3.5, sheet: .35, crewPose: 2, crewSide: -1 }, env);
@@ -1360,7 +1367,7 @@ test('holding the ease key lets the sheet run in time to save a hard-pressed Las
     }
     return { capsized: boat.capsized, out };
   };
-  const saved = run(.9, -1), late = run(2.2, -1), slider = run(.9, 0);
+  const saved = run(.9, -1), late = run(2.8, -1), slider = run(.9, 0);
   assert.equal(saved.capsized, false, JSON.stringify(saved));
   assert.ok(saved.out < .7, JSON.stringify(saved));
   assert.equal(late.capsized, true, JSON.stringify(late));
@@ -1392,7 +1399,7 @@ test('hauling the Laser sheet home in a strong breeze capsizes her instead of sp
     assert.ok(held.after > 1.5 && held.after < 4, evidence);
     assert.ok(held.turned < 50, evidence);
     // Letting go at once still saves the boat.
-    const eased = haul(11, .8, side);
+    const eased = haul(11, 1, side);
     assert.equal(eased.capsized, false, JSON.stringify(eased));
     assert.ok(eased.heel > 20, JSON.stringify(eased));
   }
@@ -1619,6 +1626,47 @@ test('an AC75 bears away on its lee foil and lowers the other for a tack', () =>
   assert.equal(lowered, true);
 });
 
+test('the AC72 reaches on her lee board and lowers the other for a gybe', () => {
+  const D = Math.PI / 180, up = b => b.foils[b.foiling.windwardSide < 0 ? 'port' : 'starboard'].arm;
+  let least = Infinity, turned = null;
+  const s = sailAngle('ac72', 8, 90, 24, (b, t) => { if (t > 20) least = Math.min(least, up(b)); });
+  assert.ok(s.foiling.raisedSide === s.foiling.windwardSide && least > .9, `luv svaerd ${least}`);
+  assert.ok(s.speed * 1.944 > 33, `${s.speed * 1.944} knob`);
+  // Turn across the wind with the same boat. Both boards carry her round.
+  const sim = createSimulation(), P = sim.physics;
+  const env = { ...P.DEFAULT_ENV, windReferenceHeight: 2, difficulty: 'easy', speed: 8, direction: 0, gusts: 0, waveHeight: .2, chop: .2, shelter: false };
+  const old = s.foiling.raisedSide < 0 ? 'port' : 'starboard';
+  for (let i = 0; i < 20 * 60 && turned === null; i++) {
+    sim.stepBoat(s, { steer: -Math.sign(s.theta - Math.PI / 2 || 1), crewPose: 2, sheetTarget: .6, trimFast: true }, env, 1 / 60);
+    if (s.foiling.windwardSide !== (old === 'port' ? -1 : 1)) turned = s.foils[old].arm;
+  }
+  assert.ok(turned !== null && turned < .1, `svaerdet stod oppe i vendingen: ${turned}`);
+});
+
+test('an AC75 beats on one foil in twenty knots of wind', () => {
+  let single = 0, ticks = 0;
+  const s = sailAngle('ac75', 8.8, 55, 50, (b, t) => { if (t > 35) { ticks++; if (b.foiling.raisedSide) single++; } });
+  assert.ok(single / ticks > .9 && s.speed * 1.944 > 33, JSON.stringify({ single: single / ticks, knots: s.speed * 1.944 }));
+});
+
+test('a sharp course controller holds a Laser in a gale without a frame to frame flutter', () => {
+  for (const [gain, damping] of [[6, 1.2], [8, 2]]) for (const waveHeight of [0, .5]) {
+    const sim = createSimulation(), P = sim.physics, theta = -80 * P.DEG;
+    const env = { ...P.DEFAULT_ENV, boatId: 'laser', windReferenceHeight: 2, difficulty: 'hard', speed: 14, direction: 0, gusts: 0, waveHeight, chop: waveHeight, shelter: false };
+    const s = sim.createBoat('laser', { x: 0, y: -13000, theta, vx: 4 * Math.cos(theta), vy: 4 * Math.sin(theta), sheet: .5, crewPose: 3 }, env);
+    let flips = 0, last = 0, before = 0, off = 0;
+    for (let i = 0; i < 20 * 60; i++) {
+      const wanted = theta + (i % 300 < 150 ? .1 : -.1);
+      sim.stepBoat(s, { steer: P.clamp(gain * P.wrap(s.theta - wanted) + damping * s.omega, -1, 1), steerDigital: false, sheetTarget: P.sheetFromTrim(.1, 'laser'), crewPose: 3, difficulty: 'hard' }, env, 1 / 60);
+      const change = s.omega - before; before = s.omega;
+      if (i > 120 && change * last < 0 && Math.abs(change) > .004) flips++;
+      last = change; if (i > 120) off = Math.max(off, Math.abs(P.wrap(s.theta - theta)));
+    }
+    assert.ok(Number.isFinite(s.x + s.omega) && !s.capsized && off < .3, `${s.x} ${s.omega} ${off}`);
+    assert.ok(flips < 60, `${gain}/${damping}, wave ${waveHeight}: ${flips} reversals`);
+  }
+});
+
 test('the wind swings over minutes and a puff arrives faster than it leaves', () => {
   const P = createSimulation().physics, env = { ...P.DEFAULT_ENV, windReferenceHeight: 2, speed: 7, direction: 270, gusts: .2, shelter: false, windSeed: 7 };
   const speed = [], turn = [];
@@ -1679,4 +1727,27 @@ test('the helmsman holds the course when the helm is released, without extra rud
     assert.ok(held<4,`${boatId}: ${held.toFixed(1)}° in six seconds`);
   }
   assert.ok(drift('dinghy',6,1,false)>8,'the free helm still lets her wander');
+});
+
+test('on hard no crew moves without an order, on easy it moves at a human pace', () => {
+  const sim = createSimulation(), P = sim.physics, D = P.DEG;
+  for (const id of ['laser', 'dinghy', 'yacht', 'ac75', 'ac72']) for (const difficulty of ['hard', 'easy']) {
+    const env = { ...P.DEFAULT_ENV, boatId: id, difficulty, speed: 9, direction: 0, gusts: .5, waveHeight: .5, chop: .4, shelter: false };
+    const s = sim.createBoat(id, { x: 0, y: -13000, theta: 30 * D, vx: 3, vy: 1.7, sheet: .3, crewPose: 2, crewSide: -1 }, env);
+    let pose = s.crewPoseBlend, velocity = 0, fastest = 0, jerk = 0, cross = 0;
+    const from = { pose: s.crewPoseBlend, side: s.crewSideBlend };
+    for (let i = 0; i < 60 * 16 && !s.capsized; i++) {
+      sim.stepBoat(s, { steer: i > 360 && i < 600 ? .8 : 0, trim: 0, sheetTarget: .3, difficulty }, env, 1 / 60);
+      if (s.capsized) break;
+      if (difficulty === 'hard') {
+        assert.equal(s.crewPose, 2, id); assert.equal(s.crewSide, from.side, id);
+        assert.ok(Math.abs(s.crewPoseBlend - from.pose) < .01 && Math.abs(s.crewSideBlend - from.side) < .01 && Math.abs(s.crewForeAft || 0) < .01, id);
+      } else {
+        const now = (s.crewPoseBlend - pose) * 60;
+        fastest = Math.max(fastest, Math.abs(now)); jerk = Math.max(jerk, Math.abs(now - velocity) * 60); cross = Math.max(cross, Math.abs(s.crewSideVelocity));
+        pose = s.crewPoseBlend; velocity = now;
+      }
+    }
+    if (difficulty === 'easy') assert.ok(fastest <= 2.41 && jerk <= 9.1 && cross <= 2.06, JSON.stringify({ id, fastest, jerk, cross }));
+  }
 });

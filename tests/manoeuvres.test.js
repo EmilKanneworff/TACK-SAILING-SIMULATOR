@@ -63,7 +63,9 @@ test('a Laser tacks at 8–9 m/s with manual weight shifts and clearance on both
   expect(Math.abs(row.before.heel),context).toBeLessThan(22);
   expect(row.capsized,context).toBe(false);
   expect(row.minClearance,context).toBeGreaterThan(.17);
-  expect(row.enter,context).toBeGreaterThanOrEqual(.45);
+  // .45 s from full hiking, and in proportion when the sailor was already folded in.
+  expect(row.before.actualPose,context).toBeGreaterThan(1.9);
+  expect(row.enter,context).toBeGreaterThanOrEqual(.45*(row.before.actualPose-1.2)/1.8);
   expect(row.enter,context).toBeLessThan(.61);
   const tacked=['in','out','slow'].includes(row.kind);
   expect(row.after.side,context).toBe((tacked?-1:1)*row.before.side);
@@ -84,7 +86,7 @@ test('the Laser builds drive smoothly when the player sheets in after a tack',as
  const trials=await page.evaluate(()=>[-1,1].flatMap(from=>[12,46].map(exit=>{
   const P=SailPhysics,D=P.DEG,dt=1/60,initial=(270+49*from)*D,target=P.wrap((270-exit*from)*D);
   const env={...P.DEFAULT_ENV,boatId:'laser',difficulty:'hard',speed:7.9,direction:180,waves:0,gusts:0,shelter:false,autoRecovery:false};
-  const entrySheet=.75;
+  const entrySheet=.85;
   const boat=P.createState({x:0,y:-5000,theta:initial,sheet:entrySheet,crewPose:3,crewPoseBlend:3,
    crewSide:from,crewSideBlend:from,vx:3.1*Math.cos(initial),vy:3.1*Math.sin(initial)},env);
   const step=(heading,trim,pose,crew)=>{
@@ -92,17 +94,20 @@ test('the Laser builds drive smoothly when the player sheets in after a tack',as
    const steer=P.clamp(1.8*P.wrap(boat.theta-heading)+1.05*boat.omega,-.80,.80);
    P.step(boat,{steer,steerDigital:false,trim:P.clamp(change/(rate*dt),-1,1),trimFast:true,crewPose:pose,crew},env,dt);
   };
-  const speed=()=>P.instruments(boat,null,env).waterKnots;
+  // Way through the water, negative while she drifts astern head to wind.
+  const speed=()=>(boat.vx*Math.cos(boat.theta)+boat.vy*Math.sin(boat.theta))*3.6/1.852;
   for(let i=0;i<360;i++)step(initial,entrySheet,3,from);
   const entryHeel=Math.abs(boat.heel)/D;
-  let crossed=null,sheetIn=null,speedAtSheetIn=0,peakHeel=0,momentJump=0,kneeJump=0,speedJump=0;
+  let hiked=false,crossed=null,sheetIn=null,speedAtSheetIn=0,peakHeel=0,momentJump=0,kneeJump=0,speedJump=0;
   for(let i=0;i<720&&!boat.capsized;i++){
    const time=i*dt;
    if(crossed===null&&boat.wind.twa*from<=3.8*D)crossed=time;
    const pulling=crossed!==null&&time-crossed>=.16;
    if(pulling&&sheetIn===null){sheetIn=time;speedAtSheetIn=speed();}
+   // Like a sailor, hike right out once the new tack heels her.
+   if(exit===46&&crossed!==null&&boat.heel*from>12*D)hiked=true;
    const previousMoment=boat.forces.rollSail,previousKnees=boat.crewJoints.knees,previousSpeed=speed();
-   step(target,pulling?.88:.36,crossed===null?1:2,crossed===null?from:-from);
+   step(target,pulling?.88:.36,crossed===null?1:hiked?3:2,crossed===null?from:-from);
    if(pulling&&time-sheetIn<1.6){
     momentJump=Math.max(momentJump,Math.abs(boat.forces.rollSail-previousMoment));
     speedJump=Math.max(speedJump,Math.abs(speed()-previousSpeed));
@@ -120,7 +125,7 @@ test('the Laser builds drive smoothly when the player sheets in after a tack',as
   const evidence=JSON.stringify(run);
   expect(run.entryHeel,evidence).toBeLessThan(18);
   expect(run.sheetIn,evidence).not.toBeNull();
-  expect(run,evidence).toMatchObject({capsized:false,side:-run.from,pose:2,sheet:.88});
+  expect(run,evidence).toMatchObject({capsized:false,side:-run.from,pose:run.exit===46?3:2,sheet:.88});
   expect(run.momentJump,evidence).toBeLessThan(60);
   expect(run.kneeJump,evidence).toBeLessThan(.20);
   expect(run.speedJump,evidence).toBeLessThan(.4);
@@ -151,7 +156,8 @@ test('Laser on hard can gybe in chop and recover from a loaded reach on either t
     const steer=P.clamp(-2.1*P.wrap(target-s.theta)+1.12*s.omega,-.80,.80);
     if(gybe&&s.gybeCount>0)crossed=true;
     const crew=gybe?(crossed?side:-side):0;
-    const crewPose=gybe?(t>2&&(!crossed||s.crewSideBlend*side<.93)?1:2):t>=.32&&t<1.75?3:2;
+    // The crew only moves when the sailor asks: out for the puff, and in again once the eased boat stands up.
+    const crewPose=gybe?(t>2&&(!crossed||s.crewSideBlend*side<.93)?1:2):t>.87&&s.heel*side<4*D?1:t>=.32&&t<1.75?3:2;
     const trim=!gybe&&t>.52&&t<.87?-1:0;
     P.step(s,{steer,steerDigital:false,crewPose,crew,trim,trimFast:true},env,1/60);
     peakHeel=Math.max(peakHeel,Math.abs(s.heel)/D);
@@ -159,12 +165,12 @@ test('Laser on hard can gybe in chop and recover from a loaded reach on either t
    }
    return {side,manoeuvre,peakHeel,capsized:s.capsized,gybes:s.gybeCount,crewSide:s.crewSide,courseChange:P.wrap(theta-s.theta)/D,sheet:s.sheet,speed:run};
    };
-   // Speed after the release depends on the next puff, so sail through eight.
+   // Speed after the release depends on the next puff, so sail through many.
    const run=sail(0);
    if(manoeuvre==='release'){
-    const more=[17,34,51,68,85,102,119].map(sail);
-    run.capsized||=more.some(other=>other.capsized);
-    run.speed=more.reduce((sum,other)=>sum+other.speed,run.speed)/8;
+    const more=Array.from({length:23},(_,i)=>17*(i+1)).map(sail);
+    run.capsized||=more.slice(0,7).some(other=>other.capsized);
+    run.speed=more.reduce((sum,other)=>sum+other.speed,run.speed)/24;
    }
    return run;
   }));

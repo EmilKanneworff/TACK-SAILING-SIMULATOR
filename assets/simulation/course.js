@@ -151,6 +151,26 @@ class SailingCourse{
   if(this.mode!=='course'||this.phase!=='preview')return false;
   this.countdownAtMs=nowMs;this.gunAtMs=nowMs+30000;this._clockMs=nowMs;this.phase='countdown';this.countdown=30;this.time=0;this._lastState=state?interpolate(state,state,0):null;return true;
  }
+ // Practice on a leg, from anywhere: no countdown, and no record.
+ beginFrom(index,nowMs=monotonic(),state){
+  if(this.mode!=='course'||this.phase!=='preview'||!(index>=0&&index<this.route.length))return false;
+  this.countdownAtMs=this.gunAtMs=this.startedAtMs=this._clockMs=nowMs;this.countdown=this.time=0;this.phase='racing';this.started=true;this.startArmed=false;
+  this.index=index;this._routeState=null;this._lastState=state?interpolate(state,state,0):null;this.invalidate('Startet ude på banen');return true;
+ }
+ // What a boat lying at this point would sail for: 0 behind the starting line,
+ // otherwise the number of the nearest leg, counted from 1. Laps share their
+ // legs, and the first one is meant.
+ legAt(p){
+  const {startLine:line,route}=this.model;
+  if(-along(p,line.centre,line.normal)>this.config.length*.6)return 0;
+  let best=1,least=Infinity,from=line.centre;
+  route.forEach((to,i)=>{
+   const d=sub(to,from),k=clamp(dot(sub(p,from),d)/Math.max(EPS,dot(d,d)),0,1),away=len(sub(p,add(from,mul(d,k))));
+   if(away<least-Math.max(1,.04*len(d))){least=away;best=i+1;}
+   from=to;
+  });
+  return best;
+ }
  _event(type,message,extra={}){const e={type,message,index:this.index,visitId:this.route[this.index]?.id||null,time:this.time,...extra};this.lastEvent=e;return e;}
  _miss(message,code,events,fraction=0){const key=this.index+':'+code,now=this._clockMs??0;if(key!==this._lastMissKey||now-this._lastMissMs>2500){events.push(this._event('miss',message,{code,fraction}));this._lastMissKey=key;this._lastMissMs=now;}}
  advanceClock(nowMs=monotonic(),state){

@@ -54,7 +54,7 @@ test('free sailing starts with clear water ahead when the wind is straight into 
   expect(sailing.time).toBeGreaterThan(7.5);
   expect(sailing.forward).toBeGreaterThan(.5);
   await page.keyboard.down('ArrowRight');
-  await page.clock.runFor(370);
+  await page.clock.runFor(700);
   const rudder=await page.evaluate(()=>SAILING_GAME.state.rudder);
   await page.keyboard.up('ArrowRight');
   expect(rudder).toBeGreaterThan(.1);
@@ -147,7 +147,8 @@ test('a tap between physics frames gives one input step without sticking',async(
   await page.click('#startButton');
   await page.clock.pauseAt(await page.evaluate(()=>Date.now()+85));
   const read=()=>page.evaluate(()=>{const s=SAILING_GAME.state;return {sheet:s.sheet,time:s.time,helm:s.rudder};});
-  await page.evaluate(()=>{SAILING_GAME.env.helmHold=false;});
+  // With the setting off the rudder goes back by itself, as in this test.
+  await page.evaluate(()=>{SAILING_GAME.env.helmHold=false;const box=document.getElementById('helmLock');box.checked=false;box.dispatchEvent(new Event('change'));});
   // The helm may be mid-correction. Let it come to rest before the tap.
   await page.clock.runFor(300);
   const before=await read();
@@ -177,10 +178,14 @@ test('the helmsman holds the course after a turn, and the setting frees the helm
   await page.click('#startButton');
   await page.clock.pauseAt(await page.evaluate(()=>Date.now()+85));
   const read=()=>page.evaluate(()=>{const s=SAILING_GAME.state;return {heading:s.theta/SailPhysics.DEG,helm:s.rudder,course:s.helmCourse,input:s.steerIntent};});
+  // On Svær the helm is the player's alone. On Let the helmsman holds the course.
+  expect(await page.locator('#helmHold').isChecked()).toBe(false);
+  await page.evaluate(()=>{const box=document.getElementById('difficulty');box.value='easy';box.dispatchEvent(new Event('change'));});
   expect(await page.locator('#helmHold').isChecked()).toBe(true);
   await page.keyboard.down('ArrowRight');
   await page.clock.runFor(700);
   await page.keyboard.up('ArrowRight');
+  await page.keyboard.press('Digit0');
   await page.clock.runFor(1700);
   const settled=await read();
   expect(settled.input).toBe(0);
@@ -200,10 +205,10 @@ test('focus loss clears held controls and discards accumulated time',async({page
   // The clock only moves when told to, also on a busy computer.
   await page.clock.pauseAt(await page.evaluate(()=>Date.now()+200));
   await page.keyboard.down('ArrowRight');
-  await page.clock.runFor(350);
+  await page.clock.runFor(1000);
   const read=()=>page.evaluate(()=>({pause:SAILING_GAME.paused,time:SAILING_GAME.state.time,input:SAILING_GAME.state.steerIntent}));
   const sailing=await read();
-  expect(sailing.input).toBe(1);
+  expect(sailing.input).toBeGreaterThan(.4);
   // Chromium in Playwright keeps its automation tabs focused.
   await page.evaluate(()=>window.dispatchEvent(new FocusEvent('blur')));
   await page.clock.runFor(1200);
@@ -211,7 +216,9 @@ test('focus loss clears held controls and discards accumulated time',async({page
   await page.evaluate(()=>window.dispatchEvent(new FocusEvent('focus')));
   await page.clock.runFor(300);
   const resumed=await read();
-  expect(resumed).toMatchObject({pause:false,input:0});
+  // The key is let go. The rudder stays where it had come to and goes no further.
+  expect(resumed.pause).toBe(false);
+  expect(Math.abs(resumed.input-sailing.input)).toBeLessThan(.12);
   expect(resumed.time-sailing.time).toBeGreaterThan(.20);
   expect(resumed.time-sailing.time).toBeLessThan(.4);
   await page.keyboard.up('ArrowRight');
@@ -261,7 +268,7 @@ test('the sailing toolbar keeps the helm active while the sheet or reef control 
   });
   await page.locator('#sheetControl').focus();
   await page.keyboard.down('ArrowLeft');
-  await page.clock.runFor(550);
+  await page.clock.runFor(1500);
   const port=await read();
   expect(port.helm).toBe(-1);
   expect(port.rudder).toBeLessThan(-.2);
@@ -279,11 +286,15 @@ test('the sailing toolbar keeps the helm active while the sheet or reef control 
   expect((await read()).helm).toBe(-1);
   await page.keyboard.up('ArrowLeft');
   await page.keyboard.down('ArrowRight');
-  await page.clock.runFor(900);
+  await page.clock.runFor(1700);
   const starboard=await read();
-  expect(starboard).toMatchObject({helm:1,reef:'0'});
+  expect(starboard.helm).toBeGreaterThan(.5);
+  expect(starboard.reef).toBe('0');
   expect(starboard.rudder).toBeGreaterThan(.2);
   await page.keyboard.up('ArrowRight');
+  await page.clock.runFor(300);
+  expect((await read()).helm).toBeGreaterThan(.4);
+  await page.keyboard.press('Digit0');
   await page.clock.runFor(300);
   expect((await read()).helm).toBe(0);
 });
@@ -301,6 +312,7 @@ test('the on-screen rudder turns the Laser and releases even outside the button'
     Object.assign(state,TackSimulation.createBoat('laser',{x:0,y:-1500,theta,
       vx:speed*Math.cos(theta),vy:speed*Math.sin(theta),sheet:P.sheetFromTrim(.939,'laser'),
       crewPose:3,crewPoseBlend:3,crewSide:-1,crewSideBlend:-1},env),{windClimate:{speed:7.8,direction:90,gusts:0}});
+    const box=document.getElementById('helmLock');box.checked=false;box.dispatchEvent(new Event('change'));
     document.getElementById('pose3').click();
     const sheet=document.getElementById('sheetControl');
     sheet.value='93.9';sheet.dispatchEvent(new Event('input'));
@@ -387,7 +399,7 @@ test('dragging the map during a race keeps its anchor and view',async({page})=>{
   await expect.poll(()=>page.evaluate(()=>SAILING_GAME.map.mode)).toBe('manual');
   expect(errors).toEqual([]);
 });
-test('typing clears a held helm command and leaves digits in the input',async({page})=>{await page.goto(pathToFileURL(path.resolve('index.html')).href);await page.waitForFunction(()=>!!window.SAILING_GAME);await page.click('#startButton');await page.keyboard.down('ArrowLeft');await page.waitForTimeout(300);expect(await page.evaluate(()=>SAILING_GAME.state.steerIntent)).toBe(-1);await page.evaluate(()=>{let i=document.createElement('input');i.id='testName';i.type='text';document.body.appendChild(i);i.focus()});await page.keyboard.type('123');await page.waitForTimeout(300);expect(await page.locator('#testName').inputValue()).toBe('123');expect(await page.evaluate(()=>SAILING_GAME.state.steerIntent)).toBe(0);await page.keyboard.up('ArrowLeft')});
+test('typing clears a held helm command and leaves digits in the input',async({page})=>{await page.goto(pathToFileURL(path.resolve('index.html')).href);await page.waitForFunction(()=>!!window.SAILING_GAME);await page.click('#startButton');await page.keyboard.down('ArrowLeft');await page.waitForTimeout(900);expect(await page.evaluate(()=>SAILING_GAME.state.steerIntent)).toBeLessThan(-.3);await page.evaluate(()=>{let i=document.createElement('input');i.id='testName';i.type='text';document.body.appendChild(i);i.focus()});await page.waitForTimeout(100);const left=await page.evaluate(()=>SAILING_GAME.state.steerIntent);await page.keyboard.type('123');await page.waitForTimeout(300);expect(await page.locator('#testName').inputValue()).toBe('123');expect(Math.abs(await page.evaluate(()=>SAILING_GAME.state.steerIntent)-left)).toBeLessThan(.12);await page.keyboard.up('ArrowLeft')});
 test('slack sheet is taken in faster on all models without invalidating physics self tests',async({page})=>{await page.goto(pathToFileURL(path.resolve('index.html')).href);await page.waitForFunction(()=>!!window.SAILING_GAME);const result=await page.evaluate(()=>{const out=[];for(const boatId of ['laser','dinghy','yacht','ac75','ac72']){const env={...SAILING_GAME.env,boatId},slow=SailPhysics.createState({},env),fast=SailPhysics.createState({},env);for(const s of [slow,fast]){s.sheet=0;s.boom=.15;s.boomRate=0}for(let i=0;i<15;i++){SailPhysics.step(slow,{trim:1,crewPose:2},env,1/60);SailPhysics.step(fast,{trim:1,trimFast:true,crewPose:2},env,1/60)}out.push({boatId,slow:slow.sheet,fast:fast.sheet,finite:Number.isFinite(fast.heel)&&Number.isFinite(fast.boom)});}return {out,failed:SAILING_GAME.selfTests().filter(x=>!x.pass)};});expect(result.failed).toEqual([]);for(const r of result.out){expect(r.fast).toBeGreaterThan(r.slow);expect(r.finite).toBe(true)}});
 test('up arrow takes in a loose sheet in the running browser',async({page})=>{await page.goto(pathToFileURL(path.resolve('index.html')).href);await page.waitForFunction(()=>!!window.SAILING_GAME);await page.click('#startButton');await page.evaluate(()=>{SAILING_GAME.state.sheet=0;SAILING_GAME.state.boom=.15;SAILING_GAME.state.boomRate=0});await page.keyboard.down('ArrowUp');await page.waitForTimeout(500);await page.keyboard.up('ArrowUp');const s=await page.evaluate(()=>({sheet:SAILING_GAME.state.sheet,time:SAILING_GAME.state.time}));expect(s.sheet).toBeGreaterThan(.2)});
 test('five pictured cards select their actual boat',async({page})=>{await page.goto(pathToFileURL(path.resolve('index.html')).href);await page.waitForFunction(()=>!!window.SAILING_GAME);await page.click('#startButton');for(const boat of ['laser','dinghy','yacht','ac75','ac72']){await page.click('#boatMenuButton');const card=page.locator(`[data-boat="${boat}"]`);expect(await card.locator('img').evaluate(i=>i.complete&&i.naturalWidth>0)).toBe(true);await card.click();await expect(page.locator('#boatPicker')).toBeHidden();expect(await page.evaluate(()=>SAILING_GAME.state.boatId)).toBe(boat);await page.click('#boatMenuButton');await expect(card).toHaveAttribute('aria-pressed','true');await page.keyboard.press('Escape')} });

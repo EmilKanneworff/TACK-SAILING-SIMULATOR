@@ -47,14 +47,15 @@ test('three sailors move the centre of gravity, reduce heel and increase reachin
   return {length:c.length,mass:c.mass,crewMass:c.crewMass,samples,inner:run(2),outboard:run(3),turn:P.wrap(turn.theta-neutral.theta)/P.DEG};
  });
  expect(result.length).toBeCloseTo(9.75,4);
- expect(result.mass).toBe(2200);
+ // Melges 32 at 1714 kg (ORC certificate ITA177M32) and three sailors.
+ expect(result.mass).toBe(1954);
  expect(result.crewMass).toBe(240);
  for(const {members,weight,displaced,cg,expectedCG} of result.samples){
   expect(members).toHaveLength(3);
   for(const member of members)expect(member.mass).toBeCloseTo(80,6);
   for(const key of ['x','y','z'])expect(cg[key]).toBeCloseTo(expectedCG[key],10);
-  expect(weight).toBeCloseTo(2200*9.81,6);
-  expect(displaced).toBeCloseTo(2200/1025,6);
+  expect(weight).toBeCloseTo(1954*9.81,6);
+  expect(displaced).toBeCloseTo(1954/1025,6);
  }
  for(const side of [-1,1]){
   const [,inner,outboard]=result.samples.filter(sample=>sample.side===side);
@@ -76,7 +77,7 @@ test('three sailors move the centre of gravity, reduce heel and increase reachin
 test('going from the rail to trapeze under load flattens the boat and builds speed on the same sheet',async({page})=>{
  await page.goto(game);
  const result=await page.evaluate(()=>{
-  const P=SailPhysics,D=P.DEG,heading=-48*D,sheet=.88;
+  const P=SailPhysics,D=P.DEG,heading=-48*D,sheet=.70;
   const env={...P.DEFAULT_ENV,boatId:'dinghy',difficulty:'hard',speed:12.1,direction:180,waves:0,gusts:0,shelter:false,autoRecovery:false};
   const start=P.createState({x:0,y:-5000,theta:heading,sheet,vx:4.94*Math.cos(heading),vy:4.94*Math.sin(heading),
    crewSide:1,crewPose:2,crewPoseBlend:2,heel:-.55},env);
@@ -103,13 +104,14 @@ test('going from the rail to trapeze under load flattens the boat and builds spe
  });
  const {firstSecond:[railAtOne,trapezeAtOne],rail,trapeze,plants}=result;
  expect(trapezeAtOne.pose).toBeGreaterThan(2.99);
- // A full rig at this wind now balances at greater heel. Verify the
+ // The Racer carries 66 m² since she got a Melges 32's rig, so the sheet is
+ // eased further in the same 23 knots. A full rig balances at greater heel. Verify the
  // transient improves immediately and retain the settled speed/heel checks.
  expect(trapezeAtOne.heel).toBeLessThan(railAtOne.heel-.75);
  expect(trapeze.heel).toBeLessThan(rail.heel-4);
  expect(trapeze.speed).toBeGreaterThan(rail.speed+.30);
  expect(Math.abs(trapeze.heading-rail.heading)).toBeLessThan(2);
- for(const state of [rail,trapeze])expect(state).toMatchObject({sheet:.88,capsized:false});
+ for(const state of [rail,trapeze])expect(state).toMatchObject({sheet:.70,capsized:false});
  for(const plant of plants){
   expect(plant.inset).toBeCloseTo(.04,3);
   expect(plant.reach).toBeGreaterThan(.84);

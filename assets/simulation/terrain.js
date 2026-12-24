@@ -177,6 +177,18 @@ function sample(x,y){
  return best;
 }
 function heightAt(x,y){return sample(x,y).height;}
+// Distances are drawn at a quarter of their length away from the harbours. A
+// hill of full height on a quarter of the ground stands like a volcano, so the
+// drawn land is lower there. Wind and grounding still use the surveyed height.
+function shownHeight(x,y,height=heightAt(x,y)){
+ if(height<=1.5)return height;
+ let far=1;
+ for(const h of HARBOURS){
+  const edge=h.radius*1.3;
+  far=Math.min(far,smooth((Math.hypot(x-h.x,y-h.y)-edge)/Math.max(60,h.outer-edge)));
+ }
+ return 1.5+(height-1.5)*(1-.58*far);
+}
 // Perimeter interpolation for existing shore effects, without changing shape.
 function shorePoint(i,a,offset=0){
  if(typeof i==='string')i=ISLANDS.find(p=>p.id===i);
@@ -235,23 +247,30 @@ function dockClear(x,y,radius){
  const edges=dockGrid.get(key(cell(x),cell(y)));
  return !edges||!nearestDock(edges,x,y,radius);
 }
+// Quays, jetties and pontoons a line can be made fast to.
+function docksNear(x,y){
+ return dockGrid.get(key(cell(x),cell(y)))?.filter(e=>e.id!=='moored');
+}
 function dockContact(s,c,out,edges){
  const P=g.SailPhysics,axis=P.axes(s.theta),mass=c.mass*(s.massScale||1);
- const offsets=c.hullOffsets||[0],share=mass/(5*offsets.length),radius=clamp(.19*c.beam,.26,.88);
+ const ferry=c.kind==='motor',gear=s.gear&&g.SailingGear,pad=gear?gear.fenderPad(s,c):0,offsets=c.hullOffsets||[0],share=mass/(5*offsets.length),radius=clamp(.19*c.beam,.26,.88);
  for(const offset of offsets)for(const fraction of [-.42,-.22,0,.22,.42]){
   const x=fraction*c.length,beam=g.SailingBoats.halfBeamAt(c,x);
   let nearest=null;
   for(const side of [-1,0,1]){
-   const p={x,y:c.deckY*.4,z:offset+side*Math.max(0,beam-radius)};
+   const p={x,y:ferry?c.hullCGY:c.deckY*.4,z:offset+side*Math.max(0,beam-radius)};
    const wp=P.bodyPoint(s,p);
    if(wp.z>c.hullDepth*.55+1)continue;
-   const hit=nearestDock(edges,wp.x,wp.y,radius);
+   const hit=nearestDock(edges,wp.x,wp.y,radius+pad);
    if(hit&&(!nearest||hit.penetration>nearest.hit.penetration))nearest={hit,wp,p};
   }
   if(!nearest)continue;
   const {hit:{nx,ny,penetration,id},wp,p}=nearest,q=P.bodyOffset(s,p),v=P.pointMotion(s,q,axis);
   const approach=v.x*nx+v.y*ny;
-  const force=share*clamp(625*penetration-46*approach,0,125);
+  // The ferry lies on soft fenders at her rubbing strake: a push, not a kick.
+  const hard=depth=>ferry?clamp(150*depth-20*approach,0,30):clamp(625*depth-46*approach,0,125);
+  const force=share*(pad?gear.fenderForce(pad,penetration,approach,hard):hard(penetration));
+  if(pad){out.fenders??={load:0,side:Math.sign(-nx*axis.rx-ny*axis.ry)||1};out.fenders.load+=force;}
   const fx=force*nx,fy=force*ny;
   const moment=P.forceMoment(s,p,fx*axis.fx+fy*axis.fy,fx*axis.rx+fy*axis.ry);
   out.fx+=fx;out.fy+=fy;out.yaw+=moment.yaw;out.roll+=moment.roll;out.pitch+=moment.pitch;
@@ -292,7 +311,8 @@ function contact(s,c,env={}){
  const foilKeys=c.kind==='foiler'&&s.foils&&F?F.foilKeys(s):[];
  const m=mass/(points.length+foilKeys.length),k=m*9.81/.045,damping=2*Math.sqrt(k*m)*.82;
  function inspect(p){
-  if(c.rudderRake&&p.kind==='rudder')p={...p,...g.SailingBoats.rudderPoint({...c.waterBlades.rudder,z:p.z},1,s.rudder)};
+  if(s.gear)p=g.SailingGear.lifted(s,c,p);
+  if(c.rudderRake&&p.kind==='rudder'&&!p.lifted)p={...p,...g.SailingBoats.rudderPoint({...c.waterBlades.rudder,z:p.z},1,s.rudder)};
   const w=P.bodyPoint(s,p),bed=heightAt(w.x,w.y),penetration=bed-w.z;
   return penetration>0?{p,w,bed,penetration}:null;
  }
@@ -330,6 +350,6 @@ function contact(s,c,env={}){
  }
  return out;
 }
-g.SailingWorld={ISLANDS,LANDMARKS,dockClear,ROADS:DATA.roads||[],bounds:areaBounds,version:DATA.version,radius,islandSample,shorePoint,sample,heightAt,seabedDepth,contact};
+g.SailingWorld={shownHeight,ISLANDS,LANDMARKS,dockClear,docksNear,ROADS:DATA.roads||[],bounds:areaBounds,version:DATA.version,radius,islandSample,shorePoint,sample,heightAt,seabedDepth,contact};
 
 });

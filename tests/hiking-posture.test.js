@@ -22,7 +22,7 @@ function hike(side, demand, pose = 3) {
 test('the Laser sailor sits up in steady hiking and lies flat in a gust, with the same weight outboard', () => {
   for (const side of [-1, 1]) {
     const steady = hike(side, 1), gust = hike(side, 1.65);
-    assert.ok(steady.torso > 43 && steady.torso < 56, 'steady ' + steady.torso);
+    assert.ok(steady.torso > 32 && steady.torso < 45, 'steady ' + steady.torso);
     assert.ok(gust.torso < 18 && gust.torso > 0, 'gust ' + gust.torso);
     assert.ok(steady.knees > steady.before + 20, 'legs ' + [steady.before, steady.knees]);
     for (const { body, shown } of [steady, gust]) {

@@ -28,9 +28,9 @@ test('Gennaker is white and the visible cloth follows the simulated lee side',as
    const a=i*(cols+1),b=a+cols+1;
    area+=(p.getY(b)-p.getY(a))*(chord(a)+chord(b))/2;
   }
-  return {visible:mesh.visible,color:mesh.material.color.getHexString(),vertexColors:mesh.material.vertexColors,
+  return {visible:mesh.visible,cloth:mesh.material.map===SAILING_GAME.scene.spinnakerMesh.material.map?'shared':mesh.material.map?'own':'none',vertexColors:mesh.material.vertexColors,
    neg,pos:sumZ(),area,expectedArea:SailingBoats.get('yacht').gennakerArea};
  });
- expect(r.visible).toBe(true);expect(r.color).toBe('f6f6f2');expect(r.vertexColors).toBe(false);expect(r.neg).toBeLessThan(0);expect(r.pos).toBeGreaterThan(0);
+ expect(r.visible).toBe(true);expect(r.cloth).toBe('own');expect(r.vertexColors).toBe(false);expect(r.neg).toBeLessThan(0);expect(r.pos).toBeGreaterThan(0);
  expect(Math.abs(r.area-r.expectedArea)).toBeLessThan(1);
 });

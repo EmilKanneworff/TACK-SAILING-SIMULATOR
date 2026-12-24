@@ -55,7 +55,7 @@ test('switching sails lowers the old sail before showing the new one',async({pag
   await page.clock.runFor(8300);
   expect(await sail()).toMatchObject({state:{type,phase:'up',hoist:1},shown});
  }
- await expect(page.locator('#gennakerButton')).toHaveText('Tag gennaker ned');
+ await expect(page.locator('#gennakerButton')).toHaveAttribute('aria-pressed','true');
  await operateExtraSail(page,'#gennakerButton');
  await page.clock.runFor(4500);
  expect(await sail()).toMatchObject({state:{phase:'down',hoist:0},shown:[false,false,false]});
@@ -148,7 +148,7 @@ for(const {type,button,waiting,bearing} of [
   expect(lowered.visible).toEqual([false,false,false]);
  });
 }
-test('hard-mode luff advice names the deployed sail and its actual lowering button',async({page})=>{
+test('hard-mode luff advice names the deployed sail and the button that lowers it',async({page})=>{
  test.setTimeout(60000);
  await page.clock.install();
  await page.goto(process.env.TACK_URL||pathToFileURL(path.resolve('index.html')).href);
@@ -176,10 +176,10 @@ test('hard-mode luff advice names the deployed sail and its actual lowering butt
    state.windClimate={speed:7,direction:env.direction,gusts:0};
   });
   await page.clock.runFor(2050);
-  const action='Tag '+(type==='code0'?label:label.toLowerCase())+' ned';
-  await expect(page.locator(button)).toHaveText(action);
+  await expect(page.locator(button)).toHaveAttribute('aria-pressed','true');
+  await expect(page.locator(button)).toHaveAccessibleName(label);
   await expect(page.locator('#coachText')).toHaveText(label+' blafrer');
-  await expect(page.locator('#coachSub')).toHaveText('Fald af, eller tryk ”'+action+'”. Fokken kommer automatisk tilbage.');
+  await expect(page.locator('#coachSub')).toHaveText('Fald af, eller tryk på '+label+' i sejlvælgeren for at tage sejlet ned. Fokken kommer automatisk tilbage.');
   await operateExtraSail(page,button);
   await page.clock.runFor(4800);
   const after=await page.evaluate(()=>({phase:SAILING_GAME.state.spinnaker.phase,

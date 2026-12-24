@@ -219,6 +219,7 @@ test('a fully hiking Laser sailor reboards to windward, sets off and steers afte
   await page.keyboard.press('Digit3');
   await page.clock.runFor(1650);
   await page.keyboard.up('ArrowLeft');
+  await page.keyboard.press('Digit0');
   const steered=await read();
   const turn=steered.theta-sailing.theta;
   expect(Math.atan2(Math.sin(turn),Math.cos(turn))*180/Math.PI).toBeGreaterThan(4);

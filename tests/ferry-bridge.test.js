@@ -36,8 +36,9 @@ test('the ferry starts at the quay and leaves on the bridge controls', async ({ 
   await expect.poll(async () => (await motor(page)).ramp, { timeout: 25000 }).toBe(0);
   await page.keyboard.press('KeyM');
   await expect.poll(async () => (await motor(page)).moored).toBe(null);
-  await page.click('[data-lever="1"]'); await page.click('[data-lever="1"]');
-  await expect(page.locator('#bridgeOrder')).toHaveText('Frem 20 %');
+  await page.locator('[data-lever="1"]').hover();
+  await page.mouse.down(); await page.waitForTimeout(500); await page.mouse.up();
+  await expect(page.locator('#bridgeOrder')).toContainText('Frem');
   await expect.poll(async () => (await motor(page)).shaft).toBeGreaterThan(.1);
   await page.keyboard.press('KeyN');
   await expect(page.locator('#bridgeOrder')).toHaveText('Stop');
@@ -76,4 +77,65 @@ test('the lever stops at neutral, and sailing boats keep their own dock', async 
   await page.evaluate(() => document.querySelector('[data-boat="yacht"]').click());
   await expect(page.locator('#bridgePanel')).toBeHidden();
   await expect(page.locator('#sheetControl')).toBeVisible();
+});
+
+test('the lever runs smoothly in per cent, and Stands brings her to rest by herself', async ({ page }) => {
+  await board(page);
+  await page.keyboard.press('KeyF'); await page.keyboard.press('KeyM');
+  const lever = await page.evaluate(() => {
+    const bridge = Object.create(TackFerryBridge.prototype), dt = 1 / 60, seen = [];
+    Object.assign(bridge, { order: { throttle: 0 }, taps: [1], held: new Set(), button: 0, leverHeld: 0 });
+    bridge.control(1, dt); bridge.control(0, dt);
+    const tap = bridge.order.throttle;
+    for (let i = 0; i < 66; i++) { bridge.control(1, dt); seen.push(bridge.order.throttle); }
+    const full = seen.at(-1), step = Math.max(...seen.map((v, i) => v - (seen[i - 1] ?? tap)));
+    for (let i = 0; i < 90; i++) bridge.control(-1, dt);
+    return { tap, full, step, neutral: bridge.order.throttle };
+  });
+  expect(lever.tap).toBeGreaterThan(.01); expect(lever.tap).toBeLessThan(.04);
+  expect(lever.step).toBeLessThan(.025);
+  expect(lever.full).toBe(1);
+  expect(lever.neutral).toBe(0);
+  await page.evaluate(() => { const s = SAILING_GAME.state; s.x = 0; s.y = -13300; s.vx = 2 * Math.cos(s.theta); s.vy = 2 * Math.sin(s.theta); });
+  await page.keyboard.press('KeyX');
+  await expect(page.locator('[data-stand]')).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.locator('#bridgeOrder')).toContainText('Bak');
+  await expect(page.locator('[data-stand]')).toHaveAttribute('aria-pressed', 'false', { timeout: 40000 });
+  await expect(page.locator('#bridgeOrder')).toHaveText('Stop');
+  expect(await page.evaluate(() => { const s = SAILING_GAME.state; return Math.abs(s.vx * Math.cos(s.theta) + s.vy * Math.sin(s.theta)); })).toBeLessThan(.4);
+});
+
+test('the ferry starts made fast in Faaborg, in a chosen harbour at its quay, and elsewhere where she is put', async ({ page }) => {
+  // A place saved for the sailing boats is not hers.
+  await page.addInitScript(() => localStorage.setItem('fri-vind.settings.v3', JSON.stringify({ personal: { startLocation: { x: -1500, y: -1800, mapVersion: '' } } })));
+  await page.goto('http://127.0.0.1:34177');
+  await page.waitForFunction(() => window.SAILING_GAME);
+  await page.evaluate(() => { const pick = document.getElementById('introBoat'); pick.value = 'ferry'; pick.onchange(); });
+  await page.click('#startButton');
+  const place = () => page.evaluate(() => {
+    const s = SAILING_GAME.state, b = SailingFerry.berths().find(b => b.id === s.motor.moored);
+    return { moored: s.motor.moored, off: b ? Math.hypot(s.x - b.x, s.y - b.y) : null, x: s.x, y: s.y };
+  });
+  await expect.poll(async () => (await place()).moored).toBe('faaborg-havn');
+  const choose = id => page.evaluate(id => {
+    document.getElementById('startLocationButton').click();
+    const preset = document.getElementById('startLocationPreset'); preset.value = id; preset.onchange({ target: preset });
+    const status = document.getElementById('startLocationStatus').textContent;
+    document.getElementById('startAtLocation').click();
+    return status;
+  }, id);
+  for (const [id, berth, name] of [['bjorno', 'bjorno-havn', 'Bjørnø'], ['dyreborg', 'dyreborg-havn', 'Dyreborg'], ['default', 'faaborg-havn', 'Faaborg']]) {
+    expect(await choose(id)).toBe('Fortøjet i ' + name + ' havn');
+    const at = await place();
+    expect(at.moored).toBe(berth); expect(at.off).toBeLessThan(1);
+  }
+  await choose('open');
+  // Her engine starts with the first step at sea.
+  await page.waitForFunction(() => SAILING_GAME.state.motor);
+  const free = await place();
+  expect(free.moored).toBe(null);
+  expect(Math.hypot(free.x + 1500, free.y + 1800)).toBeLessThan(120);
+  // Picking the ferry again brings her back to Faaborg.
+  await page.evaluate(() => { document.querySelector('[data-boat="laser"]').click(); document.querySelector('[data-boat="ferry"]').click(); });
+  expect((await place()).moored).toBe('faaborg-havn');
 });

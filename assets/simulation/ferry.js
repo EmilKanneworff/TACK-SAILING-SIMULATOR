@@ -67,7 +67,9 @@ function prepare(s,c,control,dt){
  const speed=Math.hypot(s.vx-(s.waterX||0),s.vy-(s.waterY||0));
  // The gearbox goes through neutral before it takes the other way.
  // In gear the propeller turns with the idling engine at once, 650 of 2500 rpm.
- const target=Math.abs(m.order)<.04?0:Math.sign(m.order)*mix(p.idle,1,(Math.abs(m.order)-.04)/.96),against=target*m.shaft<0;
+ // The lowest notches slip the clutch, so she can be moved at a walking pace.
+ const asked=Math.abs(m.order),inGear=o=>mix(p.idle,1,(o-.04)/.96);
+ const target=asked<.04?0:Math.sign(m.order)*(asked<p.slipOrder?mix(p.slipShaft,inGear(p.slipOrder),(asked-.04)/(p.slipOrder-.04)):inGear(asked)),against=target*m.shaft<0;
  const pace=against?p.reverseSeconds:target&&Math.abs(m.shaft)<p.idle?p.clutchSeconds/p.idle:p.spoolSeconds;
  m.throttle=target;m.shaft=move(m.shaft,against?0:target,dt/pace);
  m.bow=move(m.bow,clamp(ask.bow||0,-1,1),dt/.7);
@@ -84,25 +86,28 @@ function prepare(s,c,control,dt){
 }
 // Extra axial speed the propeller race gives the rudder behind it.
 function race(s){return s.motor?.wash||0;}
+// Open-water thrust, linear in the advance ratio, and the race behind it.
+function propeller(p,rho,shaft,u){
+ const n=shaft*p.revs,D=p.diameter,area=Math.PI*D*D/4,way=Math.sign(n)||1;
+ const kt=n?clamp(p.kt0-p.kt1*way*u*(1-p.wake)/(Math.abs(n)*D),-.15,p.kt0*1.15):0;
+ const thrust=way*rho*n*n*D**4*kt*(n<0?p.astern:1);
+ return {n,thrust,wash:thrust>0?.72*(Math.sqrt(Math.max(0,u)**2+2*thrust/(rho*area))-Math.max(0,u)):0};
+}
 function forces(s,c,a,wind,P){
  const m=s.motor,p=c.propulsion,out={forward:0,side:0,vertical:0,roll:0,pitch:0,yaw:0};
  const add=(point,forward,side,up=0)=>{const t=P.forceMoment(s,point,forward,side,up);
   out.forward+=forward;out.side+=side;out.vertical+=up;out.roll+=t.roll;out.pitch+=t.pitch;out.yaw+=t.yaw;};
  const u=(s.vx-(s.waterX||0))*a.fx+(s.vy-(s.waterY||0))*a.fy;
- // Open-water thrust, linear in the advance ratio.
- const n=m.shaft*p.revs,D=p.diameter,area=Math.PI*D*D/4,rho=c.waterDensity,way=Math.sign(n)||1;
- const kt=n?clamp(p.kt0-p.kt1*way*u*(1-p.wake)/(Math.abs(n)*D),-.15,p.kt0*1.15):0;
- const thrust=way*rho*n*n*D**4*kt*(n<0?p.astern:1);
- m.thrust=thrust;
- m.wash=thrust>0?.72*(Math.sqrt(Math.max(0,u)**2+2*thrust/(rho*area))-Math.max(0,u)):0;
+ const {n,thrust,wash}=propeller(p,c.waterDensity,m.shaft,u);
+ m.thrust=thrust;m.wash=wash;
  // A propeller that stands still is a brake, and the square stern digs in
  // when she goes astern.
  const idle=1-smooth(.05,.4,Math.abs(m.shaft));
  add(p.position,-(p.idleDrag*idle+(u<0?p.sternDrag:0))*u*Math.abs(u),0);
  add(p.position,thrust,-(n<0?p.walkAstern:p.walkAhead)*Math.abs(thrust));
- // The tunnel loses its grip when water runs past the openings: about half
- // is left at 2 knots and next to nothing from 5.
- m.bowForce=m.bow*p.bowThrust*(1-.9*smooth(0,2.1,Math.abs(u)));
+ // The tunnel loses grip when water runs past the openings. It is weaker the
+ // faster she goes, but always worth using: two fifths are left from 5 knots.
+ m.bowForce=m.bow*p.bowThrust*(1-.6*smooth(0,2.6,Math.abs(u)));
  add(p.bowPosition,0,m.bowForce);
  // Air drag on hull and wheelhouse.
  const f=wind.awx*a.fx+wind.awy*a.fy,r=wind.awx*a.rx+wind.awy*a.ry,q=.5*c.airDensity*Math.hypot(f,r),w=c.windage;
@@ -121,5 +126,5 @@ function forces(s,c,a,wind,P){
  }
  return out;
 }
-root.SailingFerry={create,prepare,forces,race,canMoor,nearestBerth,berths,nameOf,crowd,loadMass,RAMP,BERTH,PERSON,CAR,ORDER};
+root.SailingFerry={create,prepare,forces,propeller,race,canMoor,nearestBerth,berths,nameOf,crowd,loadMass,RAMP,BERTH,PERSON,CAR,ORDER};
 });

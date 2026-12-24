@@ -34,9 +34,9 @@
     const heel=(s.heel||0)*Math.sign(s.boom||-(s.crewSide||-1));
     return clamp(Math.abs(s.sail?.rollMoment??430)/430,0,1.5)*.93+smooth((heel-.16)/.18)*.55;
   }
-  // Torso angle from vertical. Most of the time the sailor sits about 50 degrees
-  // up from the horizontal on straighter legs, and lies out flat only in a gust.
-  const hikeLean=demand=>.48+.16*smooth((demand-.35)/.65)+.68*smooth((demand-1.16)/.44);
+  // Torso angle from vertical. Most of the time the sailor hangs with the back about 40 degrees
+  // up from the horizontal on straight legs, and lies out flat only in a gust.
+  const hikeLean=demand=>.72+.18*smooth((demand-.35)/.65)+.44*smooth((demand-1.16)/.44);
   // The weight stays where the physics has it. A raised torso moves the seat out
   // over the gunwale and down; a flat one brings it in again.
   function hikePosture(out,body,demand,amount){
@@ -89,7 +89,8 @@
     const from=laserTransfer[upper-1],to=laserTransfer[upper];
     const move=interpolatePose(from,to,(transfer-from.at)/(to.at-from.at));
     const duck=body.duck||0,free=1-.80*duck;
-    hikePosture(out,body,balance.hike??1,smooth(poseBlend-2)*(1-duck)*smooth((Math.abs(side)-.55)/.4));
+    // On Svær the sailor holds the posture the player asked for.
+    hikePosture(out,body,s.crewDifficulty==='hard'?1:balance.hike??1,smooth(poseBlend-2)*(1-duck)*smooth((Math.abs(side)-.55)/.4));
     const breathing=Math.sin(s.time*1.63)*.009;
     const rise=(stance.rise+balance.compression+breathing-balance.brace*.111)*free+move.rise*crossing;
     const fore=(stance.reach+balance.fore+.049*balance.brace)*free+move.reach*crossing;
@@ -110,6 +111,13 @@
     for(let i=0;i<2;i++){
       advance(out.shoulders[i],fore,rise-.69*sink,lean);
       out.elbows[i]=solve(out.shoulders[i],out.hands[i],body.shoulders[i],body.elbows[i],body.hands[i],true);
+    }
+    // Seated in light air the knees point across the cockpit, a hand apart,
+    // over boots that stay where the physics has them. Straight hiking legs keep their line.
+    const seated=(1-smooth((poseBlend-1.75)/.9))*(1-crossing);
+    if(seated>0)for(let i=0;i<2;i++){
+      const knee=global.SailingBoats.jointBetween(out.hips[i],out.feet[i],.47,.47,{x:0,y:1,z:-(Math.sign(body.side||side)||1)*.50});
+      blendPoint(out.knees[i],knee,seated);
     }
     const turn=clamp((s.omega||0)*.34-(s.rudder||0)*.56,-.35,.35);
     out.lookYaw=Math.PI/2+turn*free+direction*move.look*crossing+.20*balance.trim*side;
@@ -178,7 +186,8 @@
     const side=s.crewSideBlend??body.side??-1,sideRate=s.crewSideVelocity||0;
     const poseBlend=s.crewPoseBlend??body.degree??2,poseRate=s.crewPoseVelocity||0;
     const moving=clamp(Math.abs(sideRate)*1.6+Math.abs(poseRate)*.7,0,1);
-    const crossing=clamp(Math.abs(sideRate)*2.2,0,1);
+    // The foiling crews stay in their own cockpits when the weight changes side.
+    const crossing=body.facing===undefined?clamp(Math.abs(sideRate)*2.2,0,1):0;
     const duck=crossing*Math.pow(clamp(1-Math.abs(side),0,1),1.25);
     const direction=Math.sign(sideRate)||1,transfer=clamp((side*direction+1)*.5,0,1);
     const balance=localBalance||scene.crewBalance||{fore:0,side:clamp(-.11*(s.heelRate||0),-.08,.08),compression:0,brace:0,trim:0};
@@ -187,7 +196,7 @@
     const professional=scene.isFoiler?.50:scene.isYacht?.68:1;
     const breath=Math.sin((s.time||0)*(1.77+index*.023)+index*1.37)*.007;
     const toward=clamp((s.crewPose??poseBlend)-poseBlend,-1,1);
-    const anticipation=(crossing*.045*direction+toward*side*.035)*(1-duck*.7);
+    const anticipation=body.facing!==undefined?0:(crossing*.045*direction+toward*side*.035)*(1-duck*.7);
     const lean=balance.side*professional+anticipation;
     const reach=balance.fore*professional+.13*duck+balance.brace*.036;
     const settle=balance.compression*professional+breath+.034*moving*(1-duck)-.17*duck-balance.brace*.042*professional;
@@ -251,7 +260,7 @@
       }
     }else if(scene.isYacht&&index===0&&scene.helmWheel){
       const wheel=scene.helmWheel.position;
-      const angle=side*.90+scene.helmWheel.rotation.x,radius=.43;
+      const angle=side*1.12,radius=scene.helmWheel.userData.radius;
       hold(1,{x:wheel.x,y:wheel.y+Math.cos(angle)*radius,z:wheel.z+Math.sin(angle)*radius},1-duck);
     }else if(scene.isYacht){
       const hoist=s.spinnaker?.hoist||0;
@@ -276,20 +285,10 @@
         }
       }
     }else if(scene.isFoiler){
-      const wheel=scene.foilingCrew?.[index]?.wheel;
-      if(wheel){
-        const radius=scene.isCat?.27:.20;
-        for(let i=0;i<2;i++){
-          const angle=(i===0?-1:1)*1.18-(s.rudder||0)*4;
-          hold(i,{x:wheel.position.x,y:wheel.position.y+radius*Math.cos(angle),z:wheel.position.z+radius*Math.sin(angle)},1);
-        }
-      }else if(scene.foilingCrew?.[index]?.crank){
-        // Both fists on the grinder, half a turn apart.
-        const {x,y,z,angle,radius,width}=scene.foilingCrew[index].crank;
-        for(let i=0;i<2;i++){
-          const a=angle+(i?0:Math.PI);
-          hold(i,{x:x+radius*Math.cos(a),y:y+radius*Math.sin(a),z:z+(i?1:-1)*width},1);
-        }
+      // Wheel, crank or winch: both hands stay on what they hold.
+      const grips=scene.foilingCrew?.[index]?.grips;
+      if(grips){
+        for(let i=0;i<2;i++)hold(i,grips[i],1);
       }else{
         // One hand braces at the thigh, the other works inboard as the rig
         // loads. The feet remain supported during steady flight.
@@ -314,11 +313,17 @@
       out.knees[i]=solve(out.hips[i],out.feet[i],body.hips[i],body.knees[i],body.feet[i]);
       out.elbows[i]=solve(out.shoulders[i],out.hands[i],body.shoulders[i],body.elbows[i],body.hands[i]);
     }
+    // Crouched in the Racer's cockpit they face across with the knees in front.
+    const crouched=scene.model.racingYacht?(1-smooth((poseBlend-1.75)/.9))*(1-crossing):0;
+    if(crouched>0)for(let i=0;i<2;i++){
+      const knee=global.SailingBoats.jointBetween(out.hips[i],out.feet[i],distance(body.hips[i],body.knees[i]),distance(body.knees[i],body.feet[i]),{x:0,y:1,z:-(Math.sign(body.side||side)||1)*.60});
+      blendPoint(out.knees[i],knee,crouched);
+    }
     const helm=scene.foilingCrew?.[index]?.wheel||(scene.isYacht&&index===0);
     const sight=helm?clamp((s.omega||0)*.34-(s.rudder||0)*.66,-.45,.45):
       (index%3-1)*.14+balance.trim*.24*side;
-    out.lookYaw=Math.PI/2+clamp(sight+sideRate*.30,-.65,.65);
-    out.lookDown=.05+.32*duck+(index%3)*.10+.15*balance.brace+.12*balance.trim*Number(index%3===1)
+    out.lookYaw=Math.PI/2+(body.facing??0)+clamp(sight+sideRate*.30,-.65,.65);
+    out.lookDown=(body.lookLift??.05+(index%3)*.10)+.32*duck+.15*balance.brace+.12*balance.trim*Number(index%3===1)
       -clamp((s.pitchRate||0)*.25,-.13,.13);
     return out;
   }

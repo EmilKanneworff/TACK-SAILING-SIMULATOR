@@ -122,7 +122,7 @@
     }
    }
    for(const [id,x,y,w,d,a] of port.houses){
-    const base=g.SailingWorld.heightAt(x,y);
+    const base=g.SailingWorld.shownHeight(x,y);
     if(base<-.1)continue;
     const h=Math.min(4.5,1.65+w*.19),roof=id%3?'#954f36':'#414d54';
     list.push([[ '#dbcfb3','#9e4438','#d4bf93','#e4dfcd'][id%4],x,base+h*.5-.24,-y,w,h+.48,d,a]);

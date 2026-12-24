@@ -268,12 +268,21 @@ for (const side of [-1, 1]) {
   await page.evaluate(() => { SAILING_GAME.env.speed = 10; });
   // She heels far enough to lift the rudder out. Easing brings her upright,
   // the blade bites again and she bears away.
-  await page.clock.runFor(4200);
+  // Follow her all the way round: she may turn past dead downwind.
+  let last = helmOn.angle, course = helmOn.angle;
+  for (let i = 0; i < 12; i++) {
+   await page.clock.runFor(350);
+   const now = (await read()).angle;
+   course += ((now - last + 540) % 360) - 180;
+   last = now;
+   // Holding the helm on past dead downwind would only roll her over by the lee.
+   if (course > 170) break;
+  }
   await page.keyboard.up(helm);
   const exit = await read();
   expect(exit).toMatchObject({pose: 3, side: -side, capsized: false, grounded: false, assist: 0});
   expect(exit.wet).toBeGreaterThan(.35);
-  expect(exit.angle).toBeGreaterThan(gust.angle + 8);
+  expect(course).toBeGreaterThan(gust.angle + 8);
   expect(exit.speed).toBeGreaterThan(2);
  });
 }
@@ -551,6 +560,7 @@ test.describe('touch controls',()=>{
  test.use({hasTouch:true,isMobile:true,viewport:{width:390,height:844}});
  test('Hard touch input selects both sides and keeps the chosen stance',async({page})=>{
   await setUpLaserTack(page,-1,{speed:7.5});
+  await page.locator('#dockMore').tap();
   await page.locator('#mobileCrewToggle').tap();
   await expect(page.locator('#crewStarboard')).toBeEnabled();
   await expect(page.locator('#crewPort')).toBeEnabled();
@@ -666,31 +676,27 @@ test('Laser debug shows the rendered rudder, water heights and submerged force p
  expect(await page.evaluate(()=>SAILING_GAME.scene.rudderDebug.visible)).toBe(false);
 });
 
-test('Auto: the sailor hikes out in 12 m/s, keys 1–3 take over and 4 gives the weight back',async({page})=>{
+test('on hard the crew stays where the player puts it, through gusts and a tack',async({page})=>{
+ test.setTimeout(60000);
  await page.clock.install();
  await page.goto(game);
+ await page.locator('#startButton:enabled').waitFor();
  await page.click('#startButton');
  await page.clock.pauseAt(await page.evaluate(()=>Date.now()+500));
  await page.evaluate(()=>{
   const P=SailPhysics,{env,state}=SAILING_GAME;
-  Object.assign(env,{speed:12,direction:0,waveHeight:.4,gusts:.3,shelter:false});
-  Object.assign(state,P.createState({boatId:'laser',x:0,y:-13000,theta:0,sheet:.37,vx:3.6,vy:0,crew:-1,crewPose:2},env));
+  Object.assign(env,{difficulty:'hard',speed:8,direction:0,waveHeight:.4,gusts:.5,shelter:false});
+  Object.assign(state,P.createState({boatId:'laser',x:0,y:-13000,theta:0,sheet:.3,vx:3,vy:0,crew:-1,crewPose:2},env));
   SailingWeather.initialize(state,env);
-  const sheet=document.getElementById('sheetControl');
-  sheet.value='22';sheet.dispatchEvent(new Event('input',{bubbles:true}));
   document.getElementById('sea').focus({preventScroll:true});
  });
- const read=()=>page.evaluate(()=>{const s=SAILING_GAME.state;return{pose:s.crewPoseBlend,target:s.crewTarget.pose,side:s.crewSide,heel:Math.abs(s.heel)*180/Math.PI,
-  knots:Math.hypot(s.vx,s.vy)*1.944,capsized:s.capsized,auto:document.getElementById('poseAuto').getAttribute('aria-pressed')}});
- const run=[];
- for(let i=0;i<24;i++){await page.clock.runFor(500);run.push(await read());}
- expect(run.some(r=>r.capsized)).toBe(false);
- expect(Math.max(...run.map(r=>r.pose))).toBeGreaterThan(2.8);
- expect(run.slice(6).reduce((sum,r)=>sum+r.heel,0)/(run.length-6)).toBeLessThan(15);
- expect(Math.max(...run.map(r=>r.knots))).toBeGreaterThan(9);
- expect(run.every(r=>r.side===-1&&r.auto==='true')).toBe(true);
- await page.keyboard.press('2');
- for(let i=0;i<6;i++){await page.clock.runFor(300);const now=await read();expect(now.auto).toBe('false');expect(now.target).toBe(2);}
- await page.keyboard.press('4');await page.clock.runFor(100);
- expect((await read()).auto).toBe('true');
+ const read=()=>page.evaluate(()=>{const s=SAILING_GAME.state;return{pose:s.crewPoseBlend,side:s.crewSideBlend,fore:s.crewForeAft,order:s.crewTarget.order,capsized:s.capsized}});
+ const still=async(pose,side)=>{for(let i=0;i<16;i++){await page.clock.runFor(250);const now=await read();if(now.capsized)break;
+  expect(now.pose).toBeCloseTo(pose,2);expect(now.side).toBeCloseTo(side,2);expect(now.fore).toBeCloseTo(0,2);}};
+ await page.keyboard.press('KeyQ');await page.keyboard.press('Digit2');await page.clock.runFor(1500);
+ const {order}=await read();
+ await still(2,-1);
+ await page.keyboard.down('ArrowLeft');await still(2,-1);await page.keyboard.up('ArrowLeft');
+ expect((await read()).order).toBe(order);
+ await expect(page.locator('#poseAuto')).toHaveCount(0);
 });

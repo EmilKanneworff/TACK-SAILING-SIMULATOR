@@ -89,90 +89,6 @@
     kit.place(new kit.T.TorusGeometry(.032,.012,6,14),'#d9dcd8',car[0],car[1]+.085,car[2]);
   }
 
-  function cruiser(kit,metal,scene){
-    const m=scene.model,c=scene.cockpitFor(),deck=m.deckY,cabin=scene.cabinShape,bow=m.hullSections.at(-1)[0]-.25,stern=m.hullSections[0][0]+.12;
-    const teak='#b08a5c',{roof,aft,front,halfWidth}=cabin;
-    grip(kit,scene,-1.0,bow-.35,x=>x<front+.12?halfWidth+.13:.10,.17,'#d9d5c4');
-    grip(kit,scene,c.x0+.1,-1.05,()=>c.halfWidth+.34,.17,'#d9d5c4');
-    rail(kit,scene,stern,bow+.15,.030,deck+.026,.026,teak);
-    // Teak slats on the cockpit sole.
-    for(let i=0;i<13;i++)kit.box((c.x0+c.x1)*.5,c.floorY+.008,(i-6)*.098,(c.x1-c.x0)*.93,.012,.086,i%2?teak:'#a98358');
-    // Sprayhood: canvas over bows, with clear panels towards the sea.
-    const hood=[[aft-.10,.80,.98],[aft+.22,.84,.97],[aft+.55,.79,.94],[aft+.96,.46,.86]],cloth=['#20384f','#22405a','#22405a'];
-    const arch=([x,h,w],k)=>{const a=Math.PI*(1-k/12),s=Math.sin(a),co=Math.cos(a);
-      return [x,deck+.02+(h-.02)*Math.pow(Math.max(0,s),.42),Math.sign(co)*Math.pow(Math.abs(co),.62)*w];};
-    for(let row=0;row<3;row++)for(let k=0;k<12;k++){
-      const clear=row===2&&(k>=2&&k<=9&&k!==5&&k!==6)||row===1&&(k===1||k===10);
-      const p=[arch(hood[row],k),arch(hood[row],k+1),arch(hood[row+1],k+1),arch(hood[row+1],k)],color=clear?'#6f8791':cloth[row];
-      kit.quad(...p,color);
-      // The inside is seen from the helm.
-      kit.quad(...p.slice().reverse().map(q=>[q[0],q[1]-.012,q[2]*.988]),clear?'#8ea3a9':'#162a3c');
-    }
-    metal.tube(Array.from({length:13},(_,k)=>arch([aft-.10,.805,.985],k)),.013,STEEL,5);
-    // Halyards run aft from the mast foot through clutches to two winches.
-    const pitX=aft+1.42;
-    for(const side of [-1,1]){
-      clutches(kit,pitX,roof,side*.47,4);
-      for(let i=0;i<4;i++){
-        const z=side*.47+(i-1.5)*.062;
-        kit.tube([[m.mastX-.06,roof+.05,side*(.12+.02*i)],[m.mastX-.34,roof+.022,z],[pitX,roof+.026,z]],.007,ROPE[(i+(side>0?1:0))%4],5);
-      }
-      metal.drum(pitX-.30,roof+.045,side*.47,.066,.09,'#3a4347',.058);metal.drum(pitX-.30,roof+.12,side*.47,.050,.07,STEEL,.055);
-      // Cowl vents beside the mast.
-      kit.box(m.mastX+.42,roof+.05,side*.42,.26,.10,.18,'#e9e8df');
-      kit.drum(m.mastX+.46,roof+.15,side*.42,.045,.12,'#e9e8df');
-      kit.place(new kit.T.SphereGeometry(.075,12,8,0,Math.PI*2,0,Math.PI*.6),'#e9e8df',m.mastX+.47,roof+.235,side*.42,0,0,-1.15);
-      // Genoa track with its car on the side deck.
-      const z=side*1.45,x0=-.75,x1=1.0;
-      track(kit,metal,[[x0,deck+.022,z],[x1,deck+.022,z]],[.12,deck+.02,z]);
-      // Canvas pockets for sheets, and the lines spilling out of them.
-      kit.box(c.x1-.62,deck-.20,side*(c.halfWidth-.045),.42,.24,.05,NAVY);
-      kit.coil(c.x1-.62,deck-.07,side*(c.halfWidth-.09),.085,side>0?ROPE[0]:ROPE[1]);
-      // Chainplates and turnbuckles.
-      const shroudZ=side*m.beam*.43;
-      metal.rod([m.mastX-.60,deck,shroudZ],[m.mastX-.60,deck+.24,shroudZ*.985],.019,STEEL);
-      metal.box(m.mastX-.60,deck+.02,shroudZ,.16,.03,.05,STEEL);
-      // Navigation lights in the pulpit, red to port.
-      kit.box(bow-.05,deck+.60,side*.17,.09,.07,.05,side<0?'#b52b26':'#1f8a55');
-      metal.tube([[bow-1.15,deck+.68,side*(scene.halfBeamAt(bow-1.15)-.05)],[bow-.15,deck+.70,side*.20],[bow+.16,deck+.70,side*.10]],.015,STEEL,6);
-      metal.rod([bow-.15,deck+.70,side*.20],[bow-.20,deck,side*.14],.014,STEEL);
-    }
-    metal.rod([bow+.16,deck+.70,-.10],[bow+.16,deck+.70,.10],.015,STEEL);
-    // Anchor on the roller, chain to the windlass, locker lid behind it.
-    metal.rod([bow-.10,deck+.13,0],[bow+.55,deck+.12,0],.026,'#98a2a4');
-    for(const side of [-1,1])metal.quad([bow+.62,deck+.10,0],[bow+.18,deck-.02,side*.20],[bow+.12,deck-.10,side*.05],[bow+.50,deck-.10,0],'#98a2a4');
-    for(const side of [1,-1])metal.quad([bow+.50,deck-.10,0],[bow+.12,deck-.10,side*.05],[bow+.18,deck-.02,side*.20],[bow+.62,deck+.10,0],'#7f8a8d');
-    metal.rod([bow-.10,deck+.12,0],[bow-.72,deck+.10,0],.012,'#8c9597');
-    kit.drum(bow-.80,deck+.07,0,.10,.13,'#3b464b');metal.drum(bow-.80,deck+.16,0,.055,.05,STEEL);
-    kit.box(bow-1.35,deck+.012,0,.66,.018,.52,'#f4f3ea');
-    // Furling drum around the forestay.
-    const tack=m.jibTackX??5.7;
-    kit.drum(tack,deck+.15,0,.095,.03,BLACK);kit.drum(tack,deck+.21,0,.055,.10,ROPE[2]);kit.drum(tack,deck+.27,0,.095,.03,BLACK);
-    kit.tube([[tack,deck+.20,-.05],[tack-1.3,deck+.09,-scene.halfBeamAt(tack-1.3)+.16],[2.6,deck+.09,-scene.halfBeamAt(2.6)+.16],[-.6,deck+.09,-scene.halfBeamAt(-.6)+.16],[c.x1,deck+.07,-c.halfWidth-.36]],.008,ROPE[2],5);
-    // Radar on the mast, steaming light, and gear at the stern.
-    const mast=m.mastX;
-    metal.box(mast+.17,7.42,0,.34,.04,.10,STEEL);kit.ball(mast+.40,7.55,0,.28,.115,.28,'#f1f1ea',16);
-    kit.box(mast+.10,9.2,0,.08,.13,.08,'#e9e8df');
-    kit.box(stern+.10,deck+.45,.98,.22,.50,.36,'#f1f0e8');kit.box(stern+.10,deck+.45,.98,.225,.05,.365,'#b9422f');
-    // Binnacle guard in front of the wheel, compass on top of it.
-    const helm=scene.helmWheel.position;
-    metal.tube([[helm.x+.26,c.floorY,-.20],[helm.x+.22,deck+.60,-.20],[helm.x+.22,deck+.60,.20],[helm.x+.26,c.floorY,.20]],.016,STEEL,6);
-    kit.place(new kit.T.SphereGeometry(.075,14,8,0,Math.PI*2,0,Math.PI/2),'#1d2a30',helm.x+.10,deck+.60,0);
-    // The mainsail stows in a canvas cradle on the boom.
-    const boom=new Kit(kit.T),L=m.boomLength??5.7;
-    for(const side of [-1,1])for(let i=0;i<9;i++){
-      const x=u=>-.28-u*(L-.75),lift=u=>.21-.10*u,w=u=>.115-.035*u,a=i/9,b=(i+1)/9;
-      const p=[[x(a),.02,side*.055],[x(b),.02,side*.055],[x(b),lift(b),side*w(b)],[x(a),lift(a),side*w(a)]];
-      boom.quad(...(side>0?p:p.slice().reverse()),'#20384f');boom.quad(...(side>0?p.slice().reverse():p),'#1a2e41');
-    }
-    for(const x of [-1.7,-3.3,-5.2])boom.place(new kit.T.TorusGeometry(.092,.010,5,14),ROPE[2],x,0,0,0,Math.PI/2,0);
-    boom.box(-L+.02,0,0,.10,.17,.12,'#d4d8d6');
-    // Reefing pennants wait along the boom.
-    boom.tube([[-L+.05,-.085,.03],[-L*.5,-.095,.03],[-.12,-.085,.03]],.007,ROPE[0],4);
-    boom.tube([[-L+.05,-.085,-.03],[-L*.5,-.095,-.03],[-.12,-.085,-.03]],.007,ROPE[3],4);
-    return {boom,staff:[stern+.05,deck+.55,.62],ropes:[['mainSheet',.013,ROPE[0]],['jibSheets',.011,ROPE[1]],['shrouds',.006,'#8d9a9d'],['backstay',.006,'#8d9a9d']],strut:.034};
-  }
-
   function racer(kit,metal,scene){
     const m=scene.model,c=scene.cockpitFor(),deck=m.deckY,bow=m.hullSections.at(-1)[0]-.25,mast=m.mastX;
     const panel='#aeb3ad',dark='#2c363b';
@@ -230,14 +146,6 @@
     grip(kit,scene,c.x1+.55,bow-1.3,x=>x<mast+.7?.62:.16,.20,'#2b444d',undefined,0,.95);
     grip(kit,scene,c.x0-1.9,c.x0-.15,()=>.25,.20,'#2b444d',undefined,0,.95);
     for(const side of [-1,1]){
-      // Rounded fairings shelter the two crew trenches.
-      const z=side*(c.halfWidth+.18),n=14;
-      for(let i=0;i<n;i++){
-        const p=u=>{const x=mix(c.x0-.7,c.x1+1.5,u),h=.36*Math.pow(Math.sin(Math.PI*Math.pow(u,.62)),.55),w=.27*Math.pow(Math.sin(Math.PI*u),.35);
-          return Array.from({length:7},(_,k)=>{const a=Math.PI*k/6;return [x,deck+h*Math.sin(a),z+w*Math.cos(a)];});};
-        const a=p((i+.02)/n),b=p((i+.98+.04*(i<n-1))/n);
-        for(let k=0;k<6;k++)kit.quad(a[k],b[k],b[k+1],a[k+1],k===2||k===3?skin:'#142229');
-      }
       // Jib track, shroud plate, hydraulic lines to the foil arm.
       metal.tube(Array.from({length:7},(_,i)=>{const a=(.10+.19*i/6)*side;return [mast+5.9-5.2*Math.cos(a*1.6),deck+.03,5.2*Math.sin(a*1.6)*.62];}),.022,STEEL,5);
       metal.box(mast-.5,deck+.03,side*2,.30,.05,.10,STEEL);
@@ -245,16 +153,14 @@
       kit.tube([[-1.0,deck+.02,side*.34],[-.05,deck+.02,side*.72],[.65,deck+.02,side*1.70]],.022,BLACK,5);
       kit.box(5.2,deck+.012,side*.62,.62,.018,.44,'#10191e');
     }
-    kit.box((c.x0+c.x1)*.5,c.floorY+.010,0,(c.x1-c.x0)*.97,.012,c.halfWidth*1.9,'#26363d');
     // Curved mainsheet track across the stern and its carriage.
     metal.tube(Array.from({length:11},(_,i)=>{const a=(i/10-.5)*.42;return [-7.8+.5-.5*Math.cos(a*3),deck+.05,1.62*(i/5-1)];}),.030,STEEL,6);
-    // Bulkhead between the crew and the rig, with a flight display each side.
-    kit.ball(c.x1+.55,deck+.02,0,.95,.30,.62,skin,16);
-    for(const side of [-1,1]){kit.box(c.x1-.05,deck+.30,side*.95,.05,.20,.34,'#0f1619',0,0,-.25);kit.box(c.x1-.08,deck+.30,side*.95,.012,.15,.28,'#5fb9b4',0,0,-.25);}
+    // A flight display at the fore end of each trench.
+    for(const side of [-1,1]){kit.box(c.x1+.16,deck+.24,side*1.15,.05,.18,.34,'#0f1619',0,0,-.25);kit.box(c.x1+.13,deck+.24,side*1.15,.012,.13,.28,'#5fb9b4',0,0,-.25);}
     // Umpire and broadcast masts aft, camera and wind wand on the bowsprit.
     for(const [x,z,h] of [[-9.15,.62,1.35],[-9.15,-.62,1.05]]){metal.rod([x,deck,z],[x-.12,deck+h,z],.028,'#59666b',6,.018);kit.ball(x-.12,deck+h+.05,z,.10,.075,.10,pale);}
     metal.rod([m.length*.5+1.55,deck+.18,0],[m.length*.5+1.62,deck+1.15,0],.016,STEEL,5,.009);
-    kit.box(m.length*.5+.9,deck+.30,0,.16,.12,.12,BLACK);
+    kit.box(m.length*.5+.9,deck+.19,0,.16,.12,.12,BLACK);
     kit.drum(mast,deck+.05,0,.44,.10,'#0f1a1f',.36,20);
     kit.tube([[mast+.45,deck+.03,.2],[bow-1.4,deck+.03,.12]],.012,ROPE[1],4);
     return {ropes:[['mainSheet',.030,'#c7d2cb'],['shrouds',.018,'#17242a'],['forestay',.018,'#17242a']],runners:{foot:[-8.7,deck+.05,1.15],height:23},cranks:true,vaneAt:[m.length*.5+1.62,deck+1.17,0],vaneSize:1.1};
@@ -285,15 +191,14 @@
     // Wing-sheet track on the aft beam, jib track on the forward one.
     metal.tube(Array.from({length:13},(_,i)=>[aftX-.05,deck+.40,(i/6-1)*(half-1.2)]),.034,STEEL,6);
     metal.tube(Array.from({length:9},(_,i)=>{const z=(i/4-1)*2.9;return [beamX+.18-.035*z*z*.35,deck+.42,z];}),.028,STEEL,6);
-    // Fairings where the beams enter the hulls, camera masts on the aft beam.
-    for(const x of [beamX,aftX])for(const side of [-1,1])kit.ball(x,deck+.20,side*(half-.95),.62,.24,.55,'#1a262c',14);
+    // Camera masts on the aft beam.
     for(const side of [-1,1]){metal.rod([aftX,deck+.36,side*3.4],[aftX-.1,deck+1.55,side*3.4],.026,'#59666b',6,.018);kit.ball(aftX-.1,deck+1.6,side*3.4,.11,.08,.11,'#dfe3dc');}
     kit.ball(m.mastX,deck+.50,0,.42,.16,.42,'#0f171b',16);
     metal.rod([bow+1.5,deck+.30,0],[bow+1.56,deck+1.35,0],.018,STEEL,5,.010);
     return {cranks:true,vaneAt:[bow+1.56,deck+1.37,0],vaneSize:1.2,ropes:[['catRigLines',.022,'#79868a']],sheet:{x:aftX-.05,y:deck+.46,span:half-1.3}};
   }
 
-  const BUILDERS={laser:dinghy,dinghy:racer,yacht:cruiser,ac75:foiler,ac72:catamaran,
+  const BUILDERS={laser:dinghy,dinghy:racer,yacht:(kit,metal,scene)=>global.TackYacht.fittings(kit,metal,scene),ac75:foiler,ac72:catamaran,
     ferry:(kit,metal,scene)=>global.TackFerry.fittings(kit,metal,scene)};
 
   class Fittings{
@@ -301,10 +206,11 @@
       const T=this.T=scene.T,m=scene.model;
       const kit=new Kit(T),metal=new Kit(T);
       this.spec=BUILDERS[m.id](kit,metal,scene)||{};
-      this.paint=new T.MeshStandardMaterial({vertexColors:true,roughness:.68,envMapIntensity:.28});
+      this.paint=new T.MeshStandardMaterial({vertexColors:true,roughness:.68,envMapIntensity:.28,side:m.id==='yacht'?T.DoubleSide:T.FrontSide});
       this.metal=new T.MeshStandardMaterial({vertexColors:true,roughness:.30,metalness:.72,envMapIntensity:.75});
       const painted=kit.build(this.paint),steel=metal.build(this.metal);
       painted.name='boat-fittings';steel.name='boat-metalwork';scene.hull.add(painted,steel);
+      if(this.spec.anchor){this.anchor=this.spec.anchor.build(this.metal);this.anchor.name='bow-anchor';scene.hull.add(this.anchor);}
       if(this.spec.boom){const cover=this.spec.boom.build(this.paint);cover.name='boom-cover';scene.boomPivot.add(cover);}
       this.haul=0;this.turn=0;this.grind=0;this.vaneAngle=0;this.vaneRate=0;this.flagAngle=0;
       this.buildVane(scene);
@@ -353,7 +259,7 @@
       const q=canvas.getContext('2d');q.fillStyle='#b8152f';q.fillRect(0,0,148,112);q.fillStyle='#f4f1ea';q.fillRect(48,0,16,112);q.fillRect(0,48,148,16);
       const map=new T.CanvasTexture(canvas);map.colorSpace=T.SRGBColorSpace;
       this.flag=scene.mesh(g,new T.MeshStandardMaterial({map,side:T.DoubleSide,roughness:.9,envMapIntensity:.15}),scene.hull);
-      this.flag.name='ensign';this.flag.frustumCulled=false;this.flagSize={cols,rows,length:.86,height:.65};
+      this.flag.name='ensign';this.flag.frustumCulled=false;const [length,height]=this.spec.flag||[.86,.65];this.flagSize={cols,rows,length,height};
     }
     // The rig draws sheets and wire as hairlines. Close up they need a body.
     buildRopes(scene){
@@ -374,24 +280,13 @@
       this.handles=scene.winches.filter((_,i)=>i%2===0).map(winch=>{
         const kit=new Kit(this.T);
         kit.rod([0,0,0],[.25,.012,0],.012,STEEL,6);kit.rod([.25,0,0],[.25,.12,0],.020,BLACK,8);kit.drum(0,.0,0,.035,.04,STEEL);
-        const mesh=kit.build(this.metal);mesh.name='winch-handle';mesh.position.set(winch.x,deck+.285,winch.z);scene.hull.add(mesh);
+        const mesh=kit.build(this.metal);mesh.name='winch-handle';mesh.position.set(winch.x,winch.y??deck+.285,winch.z);scene.hull.add(mesh);
         return {mesh,side:Math.sign(winch.z)};
       });
       scene.winchHandles=this.handles;
     }
-    // Pedestals the grinders keep turning to hold hydraulic pressure.
-    buildCranks(scene){
-      this.cranks=[];
-      for(const crew of scene.foilingCrew){
-        if(crew.wheel)continue;
-        const kit=new Kit(this.T),r=.125,w=.13;
-        kit.rod([0,0,-w],[0,0,w],.016,STEEL,6);
-        for(const side of [-1,1]){kit.rod([0,0,side*w],[side*r,0,side*w],.014,STEEL,5);kit.rod([side*r,0,side*(w-.02)],[side*r,0,side*(w+.12)],.021,BLACK,7);}
-        const handles=kit.build(this.metal);handles.name='grinder-crank';scene.hull.add(handles);
-        const post=this.stick(scene,.036,'#111a1e');
-        crew.crank={mesh:handles,post,radius:r,width:w+.05,angle:0,x:0,y:0,z:0};this.cranks.push(crew);
-      }
-    }
+    // Pedestals the grinders turn to hold hydraulic pressure.
+    buildCranks(scene){this.cranks=global.TackFoiler.pedestals(scene,this.metal);}
     update(scene,s){
       const T=this.T,time=s.time??0,dt=this.time===undefined||time<this.time||time-this.time>.5?0:time-this.time;
       this.time=time;
@@ -419,16 +314,10 @@
       if(this.handles)for(const handle of this.handles){handle.mesh.rotation.y=-this.turn*handle.side+.6;}
       scene.winchWork={haul:this.haul,turn:this.turn};
       if(this.cranks){
-        const adrift=s.capsized||s.recovering;
-        const speed=Math.hypot(s.vx||0,s.vy||0),effort=adrift?0:clamp(speed/9,0,1)*5.2+4.5*clamp(Math.abs(rate)/.12,0,1);
-        this.effort=(this.effort??effort)+(effort-(this.effort??effort))*(1-Math.exp(-dt*3));
-        this.grind=(this.grind+dt*this.effort)%(Math.PI*2);
-        this.cranks.forEach((crew,i)=>{
-          const crank=crew.crank,seat=crew.centre;if(!seat)return;
-          crank.x=seat.x+.43;crank.y=seat.y+.23;crank.z=seat.z;crank.angle=this.grind+i*.7;
-          crank.mesh.position.set(crank.x,crank.y,crank.z);crank.mesh.rotation.z=crank.angle;
-          scene.rod(crank.post,[crank.x,crank.y,crank.z],[crank.x+.05,scene.cockpitFor().floorY,crank.z]);
-        });
+        const effort=global.TackFoiler.demand(s,clamp(Math.abs(rate)/.12,0,1));
+        this.effort=(this.effort??effort)+(effort-(this.effort??effort))*(1-Math.exp(-dt*2.2));
+        this.grind=(this.grind+dt*this.effort*8.5)%(Math.PI*2);scene.grindWork=this.effort;
+        for(const {crank} of this.cranks)crank.angle=this.grind+crank.phase;
       }
     }
     // Runs after the rig has moved, so ropes meet the sails they hold.
@@ -457,6 +346,7 @@
         this.wingCar.position.set(x,y,clamp(Math.sin(angle)*(scene.mastX-x),-span,span));
         scene.rod(this.wingSheet,clew,[x,y+.12,this.wingCar.position.z]);
       }
+      if(scene.yacht)global.TackYacht.follow(scene);
       if(this.flag)this.waveFlag(s);
     }
     waveFlag(s){
