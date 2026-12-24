@@ -140,7 +140,7 @@ Der findes ingen offentlig farttabel, så farten er kun kontrolleret mod enkelte
 | Adfærd | Ikke målt i videoerne | 12 knob: vending på 2,5 s i luften, fra 34 til 24 knob | Virker rimeligt | – | – | – |
 | Vind og bølger | Små krusninger og få skumtoppe (Luna Rossa, 0:32) | Fint i 12 knob. For få skumtoppe i 20 | Se fælles tabel | – | – | – |
 | Sejl | 145 + 90 m² (Wikipedia) | 165 + 65 m² | Forsejlet er for lille | `mainArea` og `jibArea` i `boats.js` | Brug klassens fordeling | 3 |
-| Besætning | Besætningen ses næsten ikke over dækket (Luna Rossa, 0:32 og 0:56) | Otte personer sidder synligt oppe på dækket | De sidder for højt | `crewStations` for `ac75` i `boats.js` | Sænk dem ned i cockpittet | 2 |
+| Besætning | Besætningen ses næsten ikke over dækket (Luna Rossa, 0:32 og 0:56) | Otte personer sidder synligt oppe på dækket | De sidder for højt | `crewStations` for `ac75` i `boats.js` | Sænk dem ned i cockpittet. **Rettet:** besætningen er sænket ned i to gange langs siden (`assets/foiler-detail.js`). Pladserne i `boats.js` er uændrede | 2 |
 | Detaljer og grafik | Bommen er skjult i dækket. Sejl med store mærker | Rigtig form. Egne mærker, som det skal være | Passer | – | – | – |
 
 ## Foilkatamaran (AC72)
@@ -159,8 +159,8 @@ Der findes ingen offentlig farttabel, så farten er kun kontrolleret mod enkelte
 | Adfærd, vending | Ikke målt i videoerne | 12 knob: 2,6 s fra 29 til 21 knob. **6 knob: 14 s, og farten falder til 2,6 knob** | Rimeligt for en katamaran i let vind | – | – | – |
 | Vind og bølger | Krapt vand med skumtoppe (The big boys at play) | For roligt i 20 knob vind | Se fælles tabel | – | – | – |
 | Sejl | Vinge på ca. 260 m² (Wikipedia) | Vinge på 205 m² og fok på 55 m² | Vingen er 21 % for lille | `mainArea` for `ac72` i `boats.js` | 260 m² til vingen. Kontrollér farten bagefter, for den passer i dag | 3 |
-| Besætning | Står bøjet og drejer på håndsving (AC72 foiling cats, 1:13) | Ti sidder stille i skrogene. **Én sidder på den bagerste bjælke med benene frit i luften** | Ser forkert ud agterfra | `crewStations` for `ac72` i `boats.js`: den sidste plads er x -7,3 og midt på bjælken | Flyt personen til et skrog. Få dem på håndsvingene til at bevæge armene | 1 |
-| Detaljer | Runde skrog og strømlinet bro (AC72 foiling cats, 1:00) | Kantede skrog med flade sider og firkantede bjælker | For enkel | `shape` i `boats.js` og bjælkerne i `index.html` | Rundere skrogsider og bjælker | 2 |
+| Besætning | Står bøjet og drejer på håndsving (AC72 foiling cats, 1:13) | Ti sidder stille i skrogene. **Én sidder på den bagerste bjælke med benene frit i luften** | Ser forkert ud agterfra | `crewStations` for `ac72` i `boats.js`: den sidste plads er x -7,3 og midt på bjælken | Flyt personen til et skrog. Få dem på håndsvingene til at bevæge armene. **Rettet:** alle elleve tegnes i skrogene og drejer to og to på håndsving (`assets/foiler-detail.js`). Massen ligger, hvor den lå | 1 |
+| Detaljer | Runde skrog og strømlinet bro (AC72 foiling cats, 1:00) | Kantede skrog med flade sider og firkantede bjælker | For enkel | `shape` i `boats.js` og bjælkerne i `index.html` | Rundere skrogsider og bjælker. **Rettet:** rundede skrogsider over vandlinjen og strømlinede bjælker (`assets/foiler-detail.js`) | 2 |
 | Grafik | Hvidt vand slører skrogene (AC72 foiling cats, 1:00) | Skarpt og rent | Følger af sprøjt | – | – | – |
 
 ## M/F Lillebjørn
