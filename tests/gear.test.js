@@ -197,15 +197,72 @@ test('a longer line pulls flatter and holds better on every bottom', () => {
 test('the anchor gives no energy, is refused at speed and in deep water, and comes home', () => {
   const boat = launch('yacht', 0, { ...anchorage, vx: .5 });
   let fastest = 0;
-  sail(boat, 80, { ...bare, gear: { anchor: true, rode: 30 } }, (s, t) => { if (t > 30) fastest = Math.max(fastest, Math.hypot(s.vx, s.vy)); });
+  // The line is out after 12 seconds, and she has run to its end after a minute.
+  sail(boat, 60, { ...bare, gear: { anchor: true, rode: 30 } }, (s, t) => { if (t > 12) fastest = Math.max(fastest, Math.hypot(s.vx, s.vy)); });
   assert.ok(fastest < .5, String(fastest));
   assert.ok(way(boat.s).speed < .4);
   sail(boat, 2, bare);
   assert.equal(Gear.read(boat.s, boat.env).anchor.phase, 'weighing');
-  sail(boat, 130, bare);
+  sail(boat, 40, bare);
   assert.equal(Gear.read(boat.s, boat.env).anchor.phase, 'stowed');
   assert.equal(Gear.available(under('yacht', 5, 90, 3).s, {}, 'anchor').reason, 'For høj fart til at ankre');
   assert.match(Gear.available(launch('yacht', 5).s, {}, 'anchor').reason, /^For dybt til ankeret/);
+});
+
+// A level bottom ten metres down, for times that can be compared.
+function lieAt(id, wind, lie, extra = {}, depth = 10) {
+  const flat = createSimulation(), env = { ...calm, speed: wind, boatId: id, ...extra };
+  flat.terrain.heightAt = () => -depth;
+  const s = flat.createBoat(id, { x: 0, y: -5000, vx: 0, vy: 0, theta: heading(35) }, env);
+  const stages = [], run = (anchor, seconds, each) => {
+    for (let i = 0; i < seconds * 60; i++) {
+      flat.stepBoat(s, { ...bare, difficulty: 'hard', crewPose: 1, steer: 0, trim: 0, gear: { anchor } }, env, 1 / 60);
+      const { stage } = flat.gear.read(s, env).anchor;
+      if (stages.at(-1) !== stage) stages.push(stage);
+      each?.(s, i / 60);
+      if (!anchor && stage === 'stowed') return i / 60;
+    }
+    return Infinity;
+  };
+  run(true, lie);
+  return { s, stages, run };
+}
+test('the anchor is home within half a minute in ten metres, later in a gale, and never with a jerk', () => {
+  for (const id of BOATS) {
+    const boat = lieAt(id, 8, 60);
+    let pull = 0, fastest = 0;
+    const time = boat.run(false, 60, s => { pull = Math.max(pull, s.gear.anchor?.tension ?? 0); fastest = Math.max(fastest, Math.hypot(s.vx, s.vy)); });
+    healthy(boat.s);
+    assert.ok(time > 12 && time < 32, id + ' ' + time);
+    // The boat is pulled, not thrown: under six knots, and by no more than the windlass has.
+    assert.ok(fastest < 3 && pull < 2.2 * Gear.ANCHOR[id].pull, id + ' ' + fastest + ' ' + pull);
+  }
+  const [easy, heavy] = [4, 18].map(wind => lieAt('yacht', wind, 90).run(false, 90));
+  assert.ok(heavy > 1.25 * easy && heavy < 60, easy + ' ' + heavy);
+  // A chain that comes taut on a wave asked for 139 kN of the ferry before.
+  const rough = lieAt('ferry', 10, 60, { waveHeight: .6 });
+  let peak = 0;
+  assert.ok(rough.run(false, 60, s => { peak = Math.max(peak, s.gear.anchor?.tension ?? 0); }) < 35);
+  assert.ok(peak < 25e3, String(peak));
+});
+
+test('the anchor tells where it is in its work, from the splash until it is home', () => {
+  const boat = lieAt('dinghy', 9, 70);
+  assert.deepEqual(boat.stages.slice(0, 4), ['falling', 'paying', 'slack', 'tightening']);
+  assert.equal(boat.stages.at(-1), 'holding');
+  boat.stages.length = 0;
+  assert.ok(boat.run(false, 60) < 40);
+  assert.equal(boat.stages[0], 'hauling');
+  assert.deepEqual(boat.stages.slice(-3), ['breaking', 'lifting', 'stowed']);
+  // With too little line in a hard wind she drags, and it says so.
+  const short = launch('yacht', 16, { ...anchorage, theta: heading(35) });
+  sail(short, 90, { ...bare, gear: { anchor: true, rode: 20 } });
+  assert.equal(Gear.read(short.s, short.env).anchor.stage, 'dragging');
+  // While it is let go it drops where it went in, and the boat drifts on.
+  const drift = launch('laser', 0, { ...anchorage, vx: .9 });
+  sail(drift, 5, { ...bare, crewPose: 1, gear: { anchor: true } });
+  const { x, line } = Gear.read(drift.s, drift.env).anchor;
+  assert.ok(line.at(-1).x - x > 2, line.at(-1).x + ' ' + x);
 });
 
 // Beside a quay in Faaborg, with the quay to port of the yacht's hull.

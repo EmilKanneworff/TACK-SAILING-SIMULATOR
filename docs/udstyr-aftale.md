@@ -35,6 +35,7 @@ Koordinater er spillets `x` (øst) og `y` (nord) i meter, og højder er over mid
 `berth:{phase:'free'|'taking'|'fast', name, distance, lines:[{from:{x,y,z} i skrogets koordinater, to:{x,y,height} i verden, tension}]}` og `fenders:{out (0-1), load, side}`. `side` er 1 for styrbord og -1 for bagbord. `load` er kraften i newton.
 
 Tilføjet under arbejdet:
+- `anchor.stage` siger, hvor langt ankeret er: `falling` (falder), `paying` (linen løber ud), `slack` (linen er slæk), `tightening` (linen strammer), `digging` (graver sig ned), `holding` (holder), `dragging` (drager), `shortening` (linen hales kortere), `hauling` (båden hales op til ankeret), `breaking` (brækkes løs), `lifting` (fri af bunden) og `stowed` (oppe). `tight` (0-1) er den del af linen, der er løftet fri af bunden, `run` er linens fart i m/s (minus er ind), og `uplift` er trækkets vinkel ved ankeret i radianer. Alt, der viser eller fortæller om ankeret, læser `stage`.
 - `anchor` har også `bottomName` (dansk navn på bunden), `capacity` (det, ankeret kan holde nu) og `set` (0-1, hvor dybt det har gravet sig). Mens det graver sig ned, er både `holding` og `dragging` falske.
 - `heaveTo.back` (0-1) er, hvor langt fokken er bakket, `pilot.dropped` er `'hand'`, `'slow'` eller `'capsize'`, når autopiloten selv har sluppet, og `mooring.load` er kraften i linen.
 - `engine` har også `wash` (skruestrømmens fart i m/s) og `shaft` (-1 til 1). `rpm` er 0, når motoren er slukket. `engine: 0` er frigear i tomgang, og `null` slukker den.

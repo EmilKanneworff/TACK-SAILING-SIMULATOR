@@ -25,18 +25,24 @@ const GEAR={
  ferry:['anchor','pilot','berth','fenders']
 };
 const VANG=.55;
-// Anchor mass, chain and rope lengths, chain mass per metre, hauling speed and
-// pull. The stretch of the rope is its stiffness EA in newtons. The AC boats
-// carry none in a race: theirs is what a cruising boat of their length and
-// windage would carry, handled from the chase boat.
+// Anchor mass, chain and rope lengths, chain mass per metre and the pull of the
+// windlass or the crew. The stretch of the rope is its stiffness EA in newtons.
+// The AC boats carry none in a race: theirs is what a cruising boat of their
+// length and windage would carry, handled from the chase boat.
 const ANCHOR={
- laser:{mass:2.5,chain:2,rope:48,chainMass:.7,EA:2e4,pay:1.2,haul:.55,pull:260,maxDepth:18},
- dinghy:{mass:10,chain:6,rope:85,chainMass:1.4,EA:6e4,pay:1.2,haul:.5,pull:380,maxDepth:26},
- yacht:{mass:20,chain:60,rope:70,chainMass:2.3,EA:1.5e5,pay:.8,haul:.45,pull:5000,maxDepth:32},
- ac75:{mass:35,chain:20,rope:100,chainMass:2.3,EA:1.8e5,pay:1.2,haul:.45,pull:4000,maxDepth:30},
- ac72:{mass:45,chain:20,rope:100,chainMass:2.3,EA:1.8e5,pay:1.2,haul:.45,pull:4000,maxDepth:30},
- ferry:{mass:70,chain:110,rope:0,chainMass:4,EA:1e7,pay:.8,haul:.3,pull:11000,maxDepth:30}
+ laser:{mass:2.5,chain:2,rope:48,chainMass:.7,EA:2e4,pull:260,maxDepth:18},
+ // Her line goes to a cockpit winch. Two hands alone lose to a fresh wind.
+ dinghy:{mass:10,chain:6,rope:85,chainMass:1.4,EA:6e4,pull:1200,maxDepth:26},
+ yacht:{mass:20,chain:60,rope:70,chainMass:2.3,EA:1.5e5,pull:5000,maxDepth:32},
+ ac75:{mass:35,chain:20,rope:100,chainMass:2.3,EA:1.8e5,pull:4000,maxDepth:30},
+ ac72:{mass:45,chain:20,rope:100,chainMass:2.3,EA:1.8e5,pull:4000,maxDepth:30},
+ ferry:{mass:70,chain:110,rope:0,chainMass:4,EA:1e7,pull:11000,maxDepth:30}
 };
+// How fast the line runs, in m/s. By the owner's choice this is a game's pace:
+// a yacht's windlass really makes .3 to .5 m/s, so hauling is seven to ten
+// times too quick. The pull is not, so the boat's weight on the line still slows it.
+// The fall is close to the real one for an anchor with its chain.
+const LINE_SPEED={fall:2.4,pay:3.2,haul:3.4,start:2.5};
 // Holding power as a multiple of the anchor's weight, on a level pull, and how
 // deep the flukes can dig.
 const BOTTOM={
@@ -196,6 +202,7 @@ function prepare(s,c,env,dt,ctrl,order,rescue){
   else if(!g.mooring&&available(s,env,'mooring').ok){const near=nearestBuoy(s,c);g.mooring={buoy:near.id,rest:near.distance+.3,tension:0};}
  }
  if(!down)anchorOrder(s,c,g,ask,env,dt);
+ else if(g.anchor)g.anchor.run=0;
  const lying=g.anchor&&g.anchor.phase!=='dropping'||g.mooring||g.berth||g.engine;
  if(lying||g.lying)g.lying=move(g.lying??0,lying?1:0,dt/3);
  return out;
@@ -418,32 +425,59 @@ function catenary(k,rode,height,X){
  const H=Math.exp((low+high)/2),r=settle(k,rode,height,H);
  return {H,V:r.V,uplift:r.q>1?(r.q-1)*89.5*DEG:0,q:r.q};
 }
+// With less line than this times the depth the pull is steep, 26 degrees, and
+// the anchor can be broken out. That takes a moment: the flukes have to let go.
+const SHORT=2.3,BREAK_SECONDS=1.3;
 function anchorOrder(s,c,g,ask,env,dt){
- const k=ANCHOR[c.id],wants=!!ask.anchor;let a=g.anchor;
+ const k=ANCHOR[c.id],wants=!!ask.anchor,P=root.SailPhysics;let a=g.anchor;
  if(!a){
   if(!wants||!available(s,env,'anchor').ok)return;
-  a=g.anchor={phase:'dropping',x:s.x,y:s.y,bed:0,fall:0,rode:0,wanted:null,set:0,slide:0,load:0,tension:0,uplift:0,capacity:0,bottom:'sand',dragging:false};
+  a=g.anchor={phase:'dropping',x:s.x,y:s.y,bed:0,fall:0,rode:0,wanted:null,run:0,set:0,slide:0,load:0,tension:0,uplift:0,capacity:0,tight:0,back:0,held:false,bottom:'sand',dragging:false};
  }
- const P=root.SailPhysics,bow=P.bodyPoint(s,bowPoint(c)),full=k.chain+k.rope;
- if(a.phase==='dropping'||a.phase==='weighing'&&a.fall!=null){
-  // It hangs under the bow, on its way down or up.
-  a.x=bow.x;a.y=bow.y;a.bed=bedAt(bow.x,bow.y);
-  const height=bow.z-a.bed;
+ const bow=P.bodyPoint(s,bowPoint(c)),full=k.chain+k.rope,off=()=>Math.hypot(a.x-bow.x,a.y-bow.y);
+ // The line gathers speed and slows down again; it never jumps.
+ const run=(speed,left)=>a.run=move(a.run??0,Math.sign(speed)*Math.min(Math.abs(speed),Math.sqrt(2*LINE_SPEED.start*Math.max(0,left))+.1),LINE_SPEED.start*dt);
+ if(a.fall!=null){
+  // Free of the bottom: on its way down, or broken out and on its way home.
+  if(wants&&a.phase==='weighing')a.run=0;
   a.phase=wants?'dropping':'weighing';
-  a.fall=wants?a.fall+k.pay*1.3*dt:Math.max(0,a.fall-k.haul*1.3*dt);a.rode=a.fall;
-  if(wants&&a.fall>=height){
-   Object.assign(a,{phase:'down',rode:height*1.05,set:0,slide:0,bottom:bottomAt(a.x,a.y,-a.bed),scopeHeight:height});delete a.fall;
-  }else if(!wants&&!a.fall)delete g.anchor;
+  if(wants){
+   a.run=move(a.run??0,LINE_SPEED.fall,6*dt);a.fall+=a.run*dt;
+   // It follows the bow until it is in the water. From there it goes straight
+   // down while the boat drifts on.
+   if(a.fall<bow.z){a.x=bow.x;a.y=bow.y;}
+   a.bed=bedAt(a.x,a.y);a.rode=Math.hypot(a.fall,off());
+   const height=bow.z-a.bed;
+   if(a.fall>=height){Object.assign(a,{phase:'down',rode:Math.hypot(height,off())*1.05,set:0,slide:0,tight:0,back:0,held:false,bottom:bottomAt(a.x,a.y,-a.bed),scopeHeight:height});delete a.fall;}
+   return;
+  }
+  a.fall=Math.max(0,a.fall+run(-LINE_SPEED.haul,a.fall+.05)*dt);a.rode=a.fall;
+  if(!a.fall){delete g.anchor;return;}
+  // The line is taut. The anchor slides in along the bottom until the line is
+  // shorter than the depth, and then swings in under the bow.
+  a.bed=bedAt(a.x,a.y);
+  const height=bow.z-a.bed,away=off(),reach=a.fall>height?Math.min(away,Math.sqrt(a.fall*a.fall-height*height)):Math.min(away*Math.exp(-dt/.7),a.fall*.8);
+  if(away>1e-6){a.x=bow.x+(a.x-bow.x)*reach/away;a.y=bow.y+(a.y-bow.y)*reach/away;}
   return;
  }
  a.phase=wants?'down':'weighing';
  const height=bow.z-a.bed;
  // Five times the depth unless the sailor asks for another length.
  a.wanted=wants?clamp(finite(ask.rode)&&ask.rode>0?ask.rode:5*a.scopeHeight,a.scopeHeight*1.05,full):0;
- // The windlass, or the crew, stops when the line pulls harder than they do.
- if(a.rode<a.wanted)a.rode=Math.min(a.wanted,a.rode+k.pay*dt);
- else if(a.rode>a.wanted)a.rode=Math.max(a.wanted,a.rode-k.haul*clamp(1-a.tension/k.pull,0,1)*dt);
- if(!wants&&a.rode<height*1.06){a.fall=height;a.load=a.tension=a.capacity=a.uplift=0;a.dragging=false;}
+ // The windlass, or the crew, slows down under load and stops when the line
+ // pulls as hard as they do.
+ // While the boat is pulled up to the anchor they haul with little more
+ // than half their strength, unless it can stand more. Close to it they stop for a moment
+ // and then use it all, to break it out.
+ if(wants||a.rode>SHORT*height)delete a.heave;else a.heave=(a.heave??0)+dt/BREAK_SECONDS;
+ const left=Math.abs(a.wanted-a.rode),force=a.heave>1?k.pull:a.heave?Math.min(k.pull,.8*a.capacity+1):clamp(.95*a.capacity,.55*k.pull,k.pull);
+ if(a.rode<a.wanted)a.rode=Math.min(a.wanted,a.rode+Math.max(0,run(LINE_SPEED.pay,left))*dt);
+ else if(a.rode>a.wanted)a.rode=Math.max(a.wanted,a.rode+Math.min(0,run(-LINE_SPEED.haul*clamp((1-a.tension/force)/.7,0,1),left))*dt);
+ else a.run=0;
+ // Straight up and down nothing keeps it in the ground.
+ if(!wants&&(a.loose||a.rode<height*1.06)){
+  a.fall=a.rode;a.load=a.tension=a.capacity=a.uplift=a.set=a.tight=0;a.dragging=a.held=false;delete a.loose;delete a.heave;delete a.speed;
+ }
 }
 function anchorLoad(s,c,g,frame,dt,pull){
  const a=g.anchor;if(!a||a.fall!=null)return;
@@ -454,18 +488,23 @@ function anchorLoad(s,c,g,frame,dt,pull){
  const below=bow.z-bedAt(bow.x,bow.y);
  if(Math.max(bow.z-a.bed,below)>=a.rode*.995&&below>=a.rode*.995){
   // Dragged off into deep water. It hangs free until the bottom comes up again.
-  Object.assign(a,{x:bow.x,y:bow.y,bed:bow.z-below,set:0,load:0,tension:0,capacity:0,uplift:0,speed:0,dragging:true});return;
+  Object.assign(a,{x:bow.x,y:bow.y,bed:bow.z-below,set:0,load:0,tension:0,capacity:0,uplift:0,speed:0,tight:0,held:false,dragging:true});return;
  }
  const line=catenary(k,a.rode,clamp(bow.z-a.bed,.2,a.rode*.995),X),nx=X?dx/X:0,ny=X?dy/X:0;
  const v=P.pointMotion(s,P.bodyOffset(s,point),frame),away=-(v.x*nx+v.y*ny);
- const drag=line.H?clamp(.25*c.mass*away*line.H/(line.H+.01*c.mass*G),-line.H,line.H):0,H=line.H+drag;
- pull(point,H*nx,H*ny,-line.V);
- a.load=H;a.tension=Math.hypot(H,line.V);a.uplift=line.uplift;
  // It holds until the pull is greater than the bottom can take. Then it
  // ploughs. A slow, level pull digs it in; a fast drag tears it loose.
- const kind=BOTTOM[a.bottom],most=k.mass*G*kind.hold*angleHold(a.uplift);
+ const kind=BOTTOM[a.bottom],most=k.mass*G*kind.hold*angleHold(line.uplift);
  a.capacity=most*(.18+.82*a.set);
- const speed=line.H>a.capacity?Math.min(1.2,(line.H-a.capacity)/(1.4*a.capacity+40)):0;
+ // Hauled home at a steep angle it is not dragged but broken out.
+ if(a.heave>1&&line.uplift>0&&line.H>a.capacity)a.loose=true;
+ const resist=1.4*a.capacity+40,speed=line.H>a.capacity?Math.min(1.2,(line.H-a.capacity)/resist):0;
+ // A taut chain hardly stretches, so a wave can ask for any pull. The boat
+ // never feels more than the anchor gives while it ploughs through the bottom.
+ const share=line.H>a.capacity?Math.min(1,(a.capacity+1.2*resist)/line.H):1,HL=line.H*share,V=line.V*share;
+ const drag=HL?clamp(.25*c.mass*away*HL/(HL+.01*c.mass*G),-HL,HL):0,H=HL+drag;
+ pull(point,H*nx,H*ny,-V);
+ a.load=H;a.tension=Math.hypot(H,V);a.uplift=line.uplift;
  if(speed){
   a.x-=nx*speed*dt;a.y-=ny*speed*dt;a.bed=bedAt(a.x,a.y);a.bottom=bottomAt(a.x,a.y,-a.bed);
   a.set=clamp(a.set+(speed<.35?1/1.2:-1/1.5)*speed*dt,0,BOTTOM[a.bottom].dig);
@@ -473,6 +512,22 @@ function anchorLoad(s,c,g,frame,dt,pull){
  }else a.slide*=Math.exp(-dt/8);
  a.speed=speed;
  a.dragging=a.dragging?a.slide>.6:a.slide>2.2&&speed>.02;
+ // How much of the line has left the bottom, and whether the boat has come to
+ // rest on it. Smoothed, so that a wave does not change the word on the screen.
+ a.tight=(a.tight??0)+(Math.min(1,line.q)-(a.tight??0))*-Math.expm1(-dt/.8);
+ a.back=(a.back??0)+(away-(a.back??0))*-Math.expm1(-dt/1.5);
+ a.held=a.held?a.tight>.01&&!a.dragging:a.tight>.05&&a.back<.08&&speed<.02;
+}
+// Where the anchor is in its work, for everything that shows or says it.
+function anchorStage(a){
+ if(!a)return 'stowed';
+ if(a.fall!=null)return a.phase==='dropping'?'falling':'lifting';
+ if(a.phase==='weighing')return a.heave?'breaking':'hauling';
+ if(a.dragging)return 'dragging';
+ if(a.wanted==null||a.wanted-a.rode>1)return 'paying';
+ if(a.rode-a.wanted>1)return 'shortening';
+ if(a.speed>.02)return 'digging';
+ return a.held?'holding':a.tight>.03?'tightening':'slack';
 }
 
 // ---- Lines to a buoy or a quay -------------------------------------------
@@ -631,7 +686,10 @@ const race=s=>s.gear?.engine?.wash||0;
 // ---- Reading --------------------------------------------------------------
 function anchorLine(s,c,a){
  const P=root.SailPhysics,bow=P.bodyPoint(s,bowPoint(c)),top={x:bow.x,y:bow.y,height:bow.z};
- if(a.fall!=null)return [{x:a.x,y:a.y,height:bow.z-a.fall},top];
+ if(a.fall!=null){
+  const down=a.phase==='dropping'?a.fall:Math.sqrt(Math.max(0,a.fall*a.fall-(a.x-bow.x)**2-(a.y-bow.y)**2));
+  return [{x:a.x,y:a.y,height:Math.max(a.bed,bow.z-down)},top];
+ }
  const k=ANCHOR[c.id],X=Math.hypot(bow.x-a.x,bow.y-a.y),height=bow.z-a.bed,r=catenary(k,a.rode,height,X);
  const at=(d,h)=>({x:a.x+(X?(bow.x-a.x)/X:0)*d,y:a.y+(X?(bow.y-a.y)/X:0)*d,height:a.bed+h});
  const points=[at(0,0)];
@@ -650,9 +708,9 @@ function read(s,env){
  const kind=a&&a.fall==null?BOTTOM[a.bottom]:null,p=g.pilot,e=g.engine;
  return {
   board:g.board??1,rudderDown:g.rudderDown??1,
-  anchor:a?{phase:a.phase,x:a.x,y:a.y,depth:-a.bed,rode:a.rode,wanted:a.wanted??0,holding:a.phase==='down'&&!a.dragging&&!(a.speed>.02),
+  anchor:a?{phase:a.phase,stage:anchorStage(a),tight:a.fall==null?a.tight??0:1,run:a.run??0,uplift:a.uplift??0,x:a.x,y:a.y,depth:-a.bed,rode:a.rode,wanted:a.wanted??0,holding:a.phase==='down'&&!a.dragging&&!(a.speed>.02),
    dragging:a.dragging,load:a.load,capacity:a.capacity,bottom:a.bottom,bottomName:kind?.name??'',set:a.set,line:anchorLine(s,c,a)}
-   :{phase:'stowed',x:s.x,y:s.y,depth:s.ground?.depth??-bedAt(s.x,s.y),rode:0,wanted:0,holding:false,dragging:false,load:0,capacity:0,bottom:'',bottomName:'',set:0,line:[]},
+   :{phase:'stowed',stage:'stowed',tight:0,run:0,uplift:0,x:s.x,y:s.y,depth:s.ground?.depth??-bedAt(s.x,s.y),rode:0,wanted:0,holding:false,dragging:false,load:0,capacity:0,bottom:'',bottomName:'',set:0,line:[]},
   release:!!g.ask?.release&&has(c,'release'),
   heaveTo:{on:!!g.hove?.on,settled:!!g.hove?.on&&g.hove.settled,back:g.hove?.back??0},
   vang:g.vang??VANG,traveller:g.traveller??0,
@@ -667,5 +725,5 @@ function read(s,env){
  };
 }
 root.SailingGear={list,has:(id,name)=>has(config(id),name),available,read,buoys,sanitize,orders,prepare,load,race,boardModel,rudderModel,lifted,rightingGrip,leech,
- boomLimit,boomStop,boomTorque,jibAngle,furledPoint,furledShape,fenderPad,fenderForce,bottomAt,catenary,angleHold,nearestDock,bowPoint,ANCHOR,BOTTOM,ENGINE,LIMIT,VANG};
+ boomLimit,boomStop,boomTorque,jibAngle,furledPoint,furledShape,fenderPad,fenderForce,bottomAt,catenary,angleHold,nearestDock,bowPoint,ANCHOR,LINE_SPEED,BOTTOM,ENGINE,LIMIT,VANG};
 });
