@@ -1626,6 +1626,29 @@ test('an AC75 bears away on its lee foil and lowers the other for a tack', () =>
   assert.equal(lowered, true);
 });
 
+test('the AC72 reaches on her lee board and lowers the other for a gybe', () => {
+  const D = Math.PI / 180, up = b => b.foils[b.foiling.windwardSide < 0 ? 'port' : 'starboard'].arm;
+  let least = Infinity, turned = null;
+  const s = sailAngle('ac72', 8, 90, 24, (b, t) => { if (t > 20) least = Math.min(least, up(b)); });
+  assert.ok(s.foiling.raisedSide === s.foiling.windwardSide && least > .9, `luv svaerd ${least}`);
+  assert.ok(s.speed * 1.944 > 33, `${s.speed * 1.944} knob`);
+  // Turn across the wind with the same boat. Both boards carry her round.
+  const sim = createSimulation(), P = sim.physics;
+  const env = { ...P.DEFAULT_ENV, windReferenceHeight: 2, difficulty: 'easy', speed: 8, direction: 0, gusts: 0, waveHeight: .2, chop: .2, shelter: false };
+  const old = s.foiling.raisedSide < 0 ? 'port' : 'starboard';
+  for (let i = 0; i < 20 * 60 && turned === null; i++) {
+    sim.stepBoat(s, { steer: -Math.sign(s.theta - Math.PI / 2 || 1), crewPose: 2, sheetTarget: .6, trimFast: true }, env, 1 / 60);
+    if (s.foiling.windwardSide !== (old === 'port' ? -1 : 1)) turned = s.foils[old].arm;
+  }
+  assert.ok(turned !== null && turned < .1, `svaerdet stod oppe i vendingen: ${turned}`);
+});
+
+test('an AC75 beats on one foil in twenty knots of wind', () => {
+  let single = 0, ticks = 0;
+  const s = sailAngle('ac75', 8.8, 55, 50, (b, t) => { if (t > 35) { ticks++; if (b.foiling.raisedSide) single++; } });
+  assert.ok(single / ticks > .9 && s.speed * 1.944 > 33, JSON.stringify({ single: single / ticks, knots: s.speed * 1.944 }));
+});
+
 test('the wind swings over minutes and a puff arrives faster than it leaves', () => {
   const P = createSimulation().physics, env = { ...P.DEFAULT_ENV, windReferenceHeight: 2, speed: 7, direction: 270, gusts: .2, shelter: false, windSeed: 7 };
   const speed = [], turn = [];

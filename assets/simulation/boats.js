@@ -236,7 +236,10 @@
    foilTrimLoadTime:.45,flightHeightRateGain:1.2,flightVerticalRateGain:1.65,flightClimbRate:.95,flightDescentRate:.85,
    flightBankGain:.36,flightBankLimit:1.5*D,flightTurnHeightReduction:.30,flightClimbPitchGain:.012,flightRollAccelLimit:.95,flightPitchAccelLimit:.70,foilStrutVentCoupling:.70,
    helmFlightInitialFraction:.66,helmFlightGrowthSeconds:.14,
-   foilOverlapSeconds:6,foilSideHysteresis:8*D,foilSingleLoadFraction:.18,foilKeepLoadFraction:.34,foilSingleConfirmSeconds:4,
+   // The windward foil comes up once it carries less than this share of the lift.
+   // The flight computer has then already checked that the lee foil and rudder
+   // can make all the loads alone. It goes down again at the higher keep share.
+   foilOverlapSeconds:6,foilSideHysteresis:8*D,foilSingleLoadFraction:.28,foilKeepLoadFraction:.34,foilSingleConfirmSeconds:4,
    ironsSpeed:1.1,ironsYawAcceleration:.025,ironsMaxYawRate:5*D,
    capsizeAngle:72*D,
 
@@ -276,7 +279,9 @@
    heaveDamping:30000,rollDamping:2800,pitchDamping:7000,
    // Totals for BOTH hulls; applied separately at each local water contact.
    hullLinearDrag:100,hullQuadraticDrag:78,hullWaveDrag:.90,hullLateralLinear:850,hullLateralQuadratic:1800,
-   yawLinearDamping:3200,yawQuadraticDamping:11000,hullAirArea:9,hullAirCD:.32,hullSlamCoefficient:2.0,hullSlamTangentialCD:.30,
+   // Air drag of two hulls (1.9), the beams (1.8) and eleven sailors (1.6 m² of
+   // drag area) at the drag coefficient below. The wing has its own drag.
+   yawLinearDamping:3200,yawQuadraticDamping:11000,hullAirArea:16.6,hullAirCD:.32,hullSlamCoefficient:2.0,hullSlamTangentialCD:.30,
    cockpitMinX:-7.5,cockpitMaxX:-1.7,cockpitHalfWidth:.60,cockpitFloorY:1.08,cockpitRadius:.15,
    hydroNx:20,hydroNz:8,hydroNy:5,mastFloatVolume:2.3,crewFloatVolume:.95,rigDragLinear:140,rigDragQuadratic:85,
    foilDownforceLimit:.40,rudderDownforceLimit:.70,
@@ -285,7 +290,7 @@
    foilTrimLoadTime:.30,flightHeightRateGain:1.2,flightVerticalRateGain:1.8,flightClimbRate:.95,flightDescentRate:.85,
    flightBankGain:.25,flightBankLimit:4*D,flightClimbPitchGain:.012,flightRollAccelLimit:.95,flightPitchAccelLimit:.70,foilStrutVentCoupling:.70,
    helmFlightInitialFraction:.68,helmFlightGrowthSeconds:.14,
-   foilOverlapSeconds:5,foilSideHysteresis:8*D,ironsSpeed:1.1,ironsYawAcceleration:.025,ironsMaxYawRate:5*D,
+   foilOverlapSeconds:5,foilSideHysteresis:8*D,foilSingleLoadFraction:.28,foilKeepLoadFraction:.34,foilSingleConfirmSeconds:4,ironsSpeed:1.1,ironsYawAcceleration:.025,ironsMaxYawRate:5*D,
    capsizeAngle:68*D,
    flotationVolume:43,color:'#c92331'}),
   // M/F Lillebjørn, built in Faaborg in 1994 for the route to Bjørnø. Length,
