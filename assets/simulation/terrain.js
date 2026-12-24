@@ -255,7 +255,7 @@ function dockContact(s,c,out,edges){
  const P=g.SailPhysics,axis=P.axes(s.theta),mass=c.mass*(s.massScale||1);
  const ferry=c.kind==='motor',gear=s.gear&&g.SailingGear,pad=gear?gear.fenderPad(s,c):0,offsets=c.hullOffsets||[0],share=mass/(5*offsets.length),radius=clamp(.19*c.beam,.26,.88);
  for(const offset of offsets)for(const fraction of [-.42,-.22,0,.22,.42]){
-  const x=fraction*c.length,beam=g.SailingBoats.halfBeamAt(c,x);
+  const x=fraction*c.length,beam=g.SailingBoats.sideBeamAt(c,x);
   let nearest=null;
   for(const side of [-1,0,1]){
    const p={x,y:ferry?c.hullCGY:c.deckY*.4,z:offset+side*Math.max(0,beam-radius)};

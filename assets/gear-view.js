@@ -290,7 +290,7 @@
       // Lifted from the deck, over the rail and down along the side.
       const lift=mix(Math.PI*.96,-Math.PI/2,out*out*(3-2*out)),c=Math.cos(lift),t=Math.sin(lift);
       for(let i=0;i<fender.places.length;i++){
-        const {x,side}=fender.places[i],rail=scene.halfBeamAt(x)+.03,y=m.kind==='motor'?(x>-1?1.75:1.25):m.deckY+.03;
+        const {x,side}=fender.places[i],rail=global.SailingBoats.sideBeamAt(m,x)+.03,y=m.kind==='motor'?(x>-1?1.75:1.25):m.deckY+.03;
         const pressed=!loaded||loaded===side?squeeze:0;
         const rest=clamp((out-.8)*5,0,1)*fender.r*(1-.45*pressed),near=fender.drop,far=near+fender.length*.5;
         pose.rotation.set(side*(lift+Math.PI/2),0,0);

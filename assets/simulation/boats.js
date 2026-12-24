@@ -296,9 +296,12 @@
   // M/F Lillebjørn, built in Faaborg in 1994 for the route to Bjørnø. Length,
   // beam and draught are published. The rest is estimated; see ferry.js.
   ferry:make('ferry','M/F Lillebjørn','Bjørnøfærgen fra 1994 med motor, bovpropel og agterrampe.',{
-   shortName:'Lillebjørn',kind:'motor',length:12.5,referenceWaterline:11.5,beam:4.23,hullDepth:2.10,deckY:1.15,rocker:.34,chinePower:2.9,
-   shape:[[-.5,.90],[-.42,.95],[-.25,1],[.02,1],[.18,.95],[.30,.80],[.40,.53],[.47,.23],[.5,.03]],
-   hullMass:16600,rigMass:160,equipmentMass:2300,ballastMass:3400,crewMass:85,hullCGX:-.68,hullCGY:.15,rigCGY:3.6,
+   shortName:'Lillebjørn',kind:'motor',length:12.5,referenceWaterline:11.5,beam:4.23,hullDepth:2.0,deckY:1.15,rocker:.26,chinePower:4.2,
+   // The body in the water. The stem rakes forward .85 m from here to the fender.
+   shape:[[-.5,.92],[-.42,.96],[-.25,1],[.04,1],[.16,.95],[.25,.83],[.33,.60],[.39,.33],[.42,.14],[.434,.02]],stemHead:{x:6.4,y:2.0},
+   // The rubbing strake is the widest line, and what meets a quay.
+   strake:[[-6.25,1.93],[-5,2.03],[-3,2.10],[-.5,2.115],[1.4,2.10],[2.6,2.02],[3.6,1.84],[4.4,1.56],[5.1,1.16],[5.6,.79],[5.95,.47],[6.18,.20],[6.29,.045]],
+   hullMass:16600,rigMass:160,equipmentMass:2300,ballastMass:3400,crewMass:85,hullCGX:-1.09,hullCGY:.15,rigCGY:3.6,
    ballastX:-.25,ballastY:-1.25,ballastVolume:.42,keelBottomY:-2.03,keelTopY:-.95,keelChord:5.6,keelArea:4.6,
    helmInitialFraction:.35,helmGrowthSeconds:.45,helmSpeedReference:7,helmMinimumFraction:.7,helmReverseThreshold:.25,helmForwardThreshold:.25,
    sailArea:2,mastX:-.4,mastTop:6.4,mastDragArea:0,railDragArea:0,broachYaw:0,boomY:3.4,boomLength:.8,sailLuff:1.6,sailCPChord:.3,sailCPHeight:4.0,
@@ -311,7 +314,7 @@
    cockpitMinX:-6.0,cockpitMaxX:-1.55,cockpitHalfWidth:1.72,cockpitFloorY:.42,cockpitRadius:.15,crewX:.55,crewFloatVolume:.08,
    hydroNx:16,hydroNz:8,hydroNy:6,mastFloatVolume:.02,rigDragLinear:60,rigDragQuadratic:40,rigRollDamping:9000,rigPitchDamping:18000,rigYawDamping:6000,capsizeAngle:104*D,
    propulsion:{revs:8.4,diameter:.90,kt0:.48,kt1:.595,wake:.20,astern:.70,idle:.26,slipOrder:.25,slipShaft:.09,clutchSeconds:.9,spoolSeconds:4,reverseSeconds:3,walkAstern:.075,walkAhead:.018,idleDrag:130,sternDrag:620,
-    position:{x:-5.05,y:-1.35,z:0},bowThrust:3400,bowPosition:{x:4.15,y:-.55,z:0}},
+    position:{x:-5.05,y:-1.35,z:0},bowThrust:2800,bowPosition:{x:3.35,y:-.45,z:0}},
    windage:{front:15,side:30,point:{x:.2,y:1.55,z:0}},loadPoints:{passengers:{x:-3.4,y:1.4,z:0},car:{x:-3.6,y:1.0,z:0}},rampHinge:{x:-6.1,y:.42},
    ironsSpeed:0,ironsYawAcceleration:0,ironsMaxYawRate:0,courseScale:4,flotationVolume:40,color:'#f0683c'})
  };
@@ -320,6 +323,8 @@
  {const p=CONFIGS.ac72,a=p.wingSections,raw=a.slice(1).reduce((sum,v,i)=>sum+(v[0]-a[i][0])*(v[1]+a[i][1])*.5,0)*p.sailLuff,factor=p.mainArea/raw;p.wingSections=a.map(([v,chord])=>[v,chord*factor]);p.boomLength=p.wingSections[0][1];p.sailFoot=p.boomLength;}
  function get(id){if(id&&typeof id==='object'){if(id.hullSections)return id;id=id.boatId||id.id;}return CONFIGS[id]||CONFIGS.laser;}
  function halfBeamAt(model,x){const p=get(model),a=p.hullSections;if(x<a[0][0]||x>a[a.length-1][0])return 0;for(let i=1;i<a.length;i++)if(x<=a[i][0])return mix(a[i-1][1],a[i][1],(x-a[i-1][0])/(a[i][0]-a[i-1][0]));return a[a.length-1][1];}
+ // Half beam where the hull meets a quay: the strake, or else the waterline.
+ function sideBeamAt(model,x){const p=get(model),a=p.strake;if(!a)return halfBeamAt(p,x);const i=Math.max(1,a.findIndex(q=>q[0]>=x));return x>a[a.length-1][0]?0:mix(a[i-1][1],a[i][1],clamp((x-a[i-1][0])/(a[i][0]-a[i-1][0]),0,1));}
  function hullBottom(model,x,z){const p=get(model),w=halfBeamAt(p,x);if(w<=0)return p.deckY;const r=clamp(Math.abs(z)/w,0,1),u=x/(p.length*.52),depth=(p.hullDepth-p.rocker*u*u)*(.58+.42*Math.min(1,w/((p.hullBeam||p.beam)*.25)));return p.deckY-depth*(1-Math.pow(r,p.chinePower));}
  // Use the same span limits as the drawn blades and split twin-rudder area.
  for(const p of [CONFIGS.laser,CONFIGS.dinghy,CONFIGS.yacht,CONFIGS.ferry]){
@@ -698,6 +703,6 @@
  // Course over ground from the wind that gives the best way to windward,
  // measured in this model at 4-10 m/s. Used for the chart's laylines.
  for(const [id,angle] of Object.entries({laser:42,dinghy:41,yacht:43,ac75:61,ac72:64}))CONFIGS[id].upwindCourse=angle;
- root.SailingBoats={CONFIGS,cruiserSails,extraSailProfile,polarAt,extraSailInducedCD,cruiserSailPoint,cruiserSailSwing,cruiserSailSheet,fairLine,LIST:Object.values(CONFIGS).filter(c=>c.kind!=='motor'),ALL:Object.values(CONFIGS),get,halfBeamAt,hullBottom,rudderPoint,laserRudderOutline,insideCockpit,crewPose,crewPoseAt,boomDistance,foilerCrewPositions,softSailReefScale,headsailScale,sailSpread,foilerSailScale,jointBetween,addPointInertia};
+ root.SailingBoats={CONFIGS,cruiserSails,extraSailProfile,polarAt,extraSailInducedCD,cruiserSailPoint,cruiserSailSwing,cruiserSailSheet,fairLine,LIST:Object.values(CONFIGS).filter(c=>c.kind!=='motor'),ALL:Object.values(CONFIGS),get,halfBeamAt,sideBeamAt,hullBottom,rudderPoint,laserRudderOutline,insideCockpit,crewPose,crewPoseAt,boomDistance,foilerCrewPositions,softSailReefScale,headsailScale,sailSpread,foilerSailScale,jointBetween,addPointInertia};
 
 });

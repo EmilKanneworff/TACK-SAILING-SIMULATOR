@@ -109,7 +109,7 @@ function orders(s){
 
 // ---- What can be done now -------------------------------------------------
 const speedOf=s=>Math.hypot(s.vx-(s.waterX||0),s.vy-(s.waterY||0));
-const bowPoint=c=>({x:c.hullSections.at(-1)[0],y:c.deckY+.05,z:0});
+const bowPoint=c=>({x:c.stemHead?.x??c.hullSections.at(-1)[0],y:c.stemHead?.y??c.deckY+.05,z:0});
 const depthAt=(s,c)=>{const p=root.SailPhysics.bodyPoint(s,bowPoint(c));return -bedAt(p.x,p.y);};
 // Main sheet and how far the jib is hauled to windward, in degrees.
 const HOVE={dinghy:{sheet:.40,jib:63},yacht:{sheet:.42,jib:62}};
@@ -504,7 +504,7 @@ function nearestDock(s,c){
  const edges=world()?.docksNear?.(s.x,s.y);if(!edges)return null;
  const P=root.SailPhysics,a=P.axes(s.theta),half=(c.hullOffsets?.at(-1)??0);let best=null;
  for(const fraction of [-.45,-.22,0,.22,.48]){
-  const x=fraction*c.length,p={x:s.x+x*a.fx,y:s.y+x*a.fy},beam=half+root.SailingBoats.halfBeamAt(c,x);
+  const x=fraction*c.length,p={x:s.x+x*a.fx,y:s.y+x*a.fy},beam=half+root.SailingBoats.sideBeamAt(c,x);
   for(const e of edges){
    const q=onEdge(e,p.x,p.y),distance=q.distance-e.half-beam;
    if(!best||distance<best.distance)best={id:e.id,x:q.x,y:q.y,distance,side:Math.sign((q.x-p.x)*a.rx+(q.y-p.y)*a.ry)||1};
@@ -543,7 +543,7 @@ function berthOrder(s,c,g,env,order,dt){
  if(next<LINE_ORDER.length&&b.time>1.5+2.5*next){
   b.made=next+1;
   const [from,lead]=LINE_ORDER[next],P=root.SailPhysics,a=P.axes(s.theta),x=from*c.length;
-  const point={x,y:c.deckY,z:b.side*((c.hullOffsets?.at(-1)??0)+root.SailingBoats.halfBeamAt(c,x)*.95)},p=P.bodyPoint(s,point);
+  const point={x,y:c.deckY,z:b.side*((c.hullOffsets?.at(-1)??0)+root.SailingBoats.sideBeamAt(c,x)*.95)},p=P.bodyPoint(s,point);
   const wx=p.x+lead*c.length*a.fx,wy=p.y+lead*c.length*a.fy;let best=null;
   for(const e of world().docksNear(s.x,s.y)||[]){const q=onEdge(e,wx,wy);if(!best||q.distance<best.distance)best=q;}
   const target=best&&{x:best.x,y:best.y,height:portAt(best.x,best.y)?.deck??1.3};
