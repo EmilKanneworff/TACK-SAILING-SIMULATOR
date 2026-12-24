@@ -337,6 +337,16 @@ test('letting go stops and rights her, and the old trim comes back', () => {
   }
 });
 
+test('the big foilers also stop when the sheets are let go', () => {
+  for (const id of ['ac75', 'ac72']) for (const angle of [60, 80]) {
+    const boat = under(id, 6, angle, 3), steer = hold(heading(angle)), ask = s => ({ steer: steer(s), steerDigital: false, crewPose: 1, crew: 1 });
+    sail(boat, 10, s => ({ ...ask(s), sheetTarget: .5 }));
+    const before = way(boat.s).ahead;
+    sail(boat, 30, s => ({ ...ask(s), gear: { release: true } }));
+    assert.ok(way(boat.s).ahead < before * .5, `${id} ${angle} ${before} ${way(boat.s).ahead}`);
+  }
+});
+
 test('hove to she lies by herself, 45-68 degrees off, drifting 1-2 knots', () => {
   // The Racer has 66 square metres on two tonnes: above 9 m/s she is reefed first.
   for (const id of ['yacht', 'dinghy']) for (const wind of [6, id === 'yacht' ? 11 : 9]) for (const side of [1, -1]) {

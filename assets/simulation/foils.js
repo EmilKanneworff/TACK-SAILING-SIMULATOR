@@ -249,7 +249,9 @@ function aero(s,inputEnv,overrideWind){
  const c=cfg(s),env={...envFor(inputEnv),waveCurrent:s.seaState,waveCurrentRate:s.seaStateRate||0,waveProfile:s.waveProfile},wind=P.windForState(s,env,overrideWind),a=P.axes(s.theta),aws=wind.aws;
  const side=s.rig?.side??(Math.abs(s.boom)>.005?Math.sign(s.boom):-1),twist=c.rigidWing?(s.wing?.twist||0):(s.rig?.twist??c.baseTwist*(1.2-.6*s.sheet)),acc=accumulator();
  const jibSheet=s.rig?.jibSheet??s.sheet;
- const coupled=s.boom*.78+1.2*D*Math.tanh(s.boom/(2*D));
+ // In a gale her main is right out while the jib keeps its trim, so the jib
+ // only goes when the crew lets the sheets go.
+ const coupled=P.coupledJib(s.boom,s.gear?.jibLoose??0,Math.abs(wind.awa??0));
  const jibAngle=c.rigidWing?(s.wing?.jibAngle??s.boom*.78)
   :s.rig?.jibSheet==null?coupled:manualJibAngle(s,c,wind.awa,jibSheet);
  const scaleMain=B.foilerSailScale(c,'main',s.rig?.reef),scaleJib=B.foilerSailScale(c,'jib',s.rig?.reef);

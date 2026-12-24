@@ -181,6 +181,7 @@ function prepare(s,c,env,dt,ctrl,order,rescue){
  if(has(c,'vang'))follow('vang',clamp(finite(ask.vang)?ask.vang:VANG,0,1),VANG,.4);
  // An unstayed mast has no shrouds, so the boom can blow ahead of the beam.
  if(c.id==='laser')follow('loose',ask.release&&!down?1:0,0,.6);
+ if(c.id==='ac75')follow('jibLoose',ask.release&&!down?1:0,0,1);
  if(has(c,'traveller'))follow('traveller',clamp(ask.traveller||0,-1,1),0,.6);
  if(has(c,'furl'))follow('furl',clamp(ask.furl||0,0,1),0,.10);
  if(has(c,'fenders'))follow('fenders',ask.fenders?1:0,0,.28);
