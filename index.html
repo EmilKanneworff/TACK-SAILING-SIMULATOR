@@ -1569,12 +1569,16 @@ if(typeof module!=='undefined'&&module.exports)module.exports=SailingMap;
 <script src="assets/ferry-effects.js"></script>
 <script src="assets/ferry-model.js"></script>
 <script src="assets/ferry-audio.js"></script>
+<script src="assets/gear-audio.js"></script>
 <script src="assets/ferry-bridge.js"></script>
 <script src="assets/engine-lever.js"></script>
 <script src="assets/trim-guide.js"></script>
 <script src="assets/sheet-faces.js"></script>
 <script src="assets/part-grips.js"></script>
+<script src="assets/gear-effects.js"></script>
+<script src="assets/knocks.js"></script>
 <script src="assets/gear-view.js"></script>
+<script src="assets/anchor-panel.js"></script>
 <script src="assets/gear-panel.js"></script>
 <script src="assets/gear-dock.js"></script>
 <script src="assets/part-actions.js"></script>
@@ -5700,6 +5704,7 @@ class SailingScene {
     this.updateAtmosphere(s,env);this.updateBoat(s,env,dt);
     const contact=this.updateEffects(s,env,dt,reset);
     this.updateWaterSamples(s,env);this.updateRain(s);this.updateCamera(s,dt,options.cameraMode||0,reset,env,options.look);
+    (this.jolt??=new global.TackKnocks.Jolt()).feel(s,dt,this);
     this.updateSceneRange(s);this.ultra.update(s.time,env.speed);this.updateShoreFoam();this.updateWindStrokes(s,env,reset,options.windArrows!==false);this.updateMarks(s,env,course||{marks:[]},options);
     this.foamPoints.material.uniforms.pointScale.value=this.renderer.domElement.height/(2*Math.tan(this.camera.fov*Math.PI/360));
     this.hullWater.publish(s,this.camera);
@@ -5721,7 +5726,7 @@ class SailingScene {
     if(this.rudderDebug)this.rudderDebug.visible=false;
     this.hullWater.reflect(s,env);
     this.updateRudderDebug(s,env,options.rudderDebug);
-    this.render();
+    this.jolt.shake(this.camera,this.boatRoot.position);this.render();this.jolt.still(this.camera);
     this.releaseRetiredBoat();
   }
   draw(){
@@ -5976,6 +5981,8 @@ class SeaAudio{
     const engine=globalThis.SailingGearView?.engineVoice(s,liveEnv());
     if(engine)this.engine??=globalThis.TackFerryAudio?.create(this.ctx,this.master);
     this.engine?.update(engine||{boatId:null},engine?on*.45:0);
+    // Anchor chain, splash, knocks on the hull and creaking fenders.
+    this.gear??=globalThis.TackGearAudio?.create(this.ctx,this.master);this.gear?.update(s,on);
     // Hauling a sheet turns a winch, or the ratchet block on the Laser. It
     // clicks once per tooth and louder under load. Easing runs silently.
     const hauled=clamp(s.sheet-(this.sheet??s.sheet),0,.05);this.sheet=s.sheet;
@@ -7244,7 +7251,7 @@ function fixedStep(stepNowMs=performance.now()){
   if(state.recovering||previous.recovering||control.trimKey)sheetTarget=state.sheet;
   if(!live?.fleet?.inWorld)raceEvents(course.update(previous,state,Sim.fixedDt,{nowMs:stepNowMs,discontinuity:!!(state.recovering||previous.recovering||state.capsized||previous.capsized)}));
   synchronizeRecovery(performance.now());
-  if(state.ground?.contact&&!previous.ground?.contact){const dock=state.ground.dockId;if(!live?.fleet?.inWorld)course.invalidate(dock?'Kontakt med mole eller bro':'Kontakt med havbunden');toast(dock?'Kontakt med mole eller bro':'Lavt vand · kontakt med bunden bremser båden.',4);}
+  if(state.ground?.contact&&!previous.ground?.contact){const dock=state.ground.dockId;if(!live?.fleet?.inWorld)course.invalidate(dock?'Kontakt med mole eller bro':'Kontakt med havbunden');if(!dock)toast('Lavt vand · kontakt med bunden bremser båden.',4);}
   if(!state.recovering&&!state.capsized&&state.time-lastTrack>.35){track.push({x:state.x,y:state.y,t:state.time,time:state.time});lastTrack=state.time;if(track.length>600)track.shift();}
 }
 function interpolate(alpha){
