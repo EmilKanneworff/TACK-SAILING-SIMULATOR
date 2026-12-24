@@ -52,7 +52,7 @@ Energien er lagt sammen fra 1,1 til 4 bådlængder bag båden. Resten går i vir
 | Område | Virkelighed (link + tid) | Mit spil (billede) | Forskel | Årsag | Løsning | Prioritet | Nu |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | Hækbølge | [Gust Response](https://www.youtube.com/watch?v=FzP396MXtgo) 0:15: ru, mørk kam og to rygge | [Ark](foer/ark-laser.jpg), række 1 | Form passer, men overfladen er blank | F4 | F4 | 1 | 6 |
-| Bovbølge og sprøjt | [GBR ILCA 6](https://commons.wikimedia.org/wiki/File:GBR_ILCA_6_dinghy_racing_in_Waymouth_Bay.jpg): vifte til begge sider i dækshøjde | Række 3 | Kun i læ og agter, og for lavt | `SailingSpraySheet.launch`: sprøjt kræver krængning til den side | Kileformel for begge sider, når bunden rammer en bølge | 1 | 5 |
+| Bovbølge og sprøjt | [GBR ILCA 6](https://commons.wikimedia.org/wiki/File:GBR_ILCA_6_dinghy_racing_in_Waymouth_Bay.jpg): vifte til begge sider i dækshøjde | Række 3 | Kun i læ og agter, og for lavt | Ikke fundet helt. `SailingSpraySheet.launch` regner allerede begge sider ud fra farten ind mod skroget. Bølgerne i optagelsen kan være for rolige | Mål farten ind mod bunden i korte, stejle bølger, før noget rettes | 1 | 5 |
 | Kølvand | [Extreme sailing laser](https://www.youtube.com/watch?v=v9-ZjYkzSxc) 0:20: smalt, helt hvidt | Række 3 | Passer nogenlunde. Ender for hurtigt i sving | F2 | F2 | 2 | 6 |
 | Vandlinje | GBR ILCA 6: vandet løfter sig op ad siden | Række 1 og 5, nederste vinkel | Hård, tør kant uden spejling | F1 | F1 | 1 | 4 |
 | Trim og krængning | [British Sailing Team](https://www.youtube.com/watch?v=jOmy2J3SU8Q) 1:50: næsten flad, sejleren hænger med strakte ben | 5° i 10 knob, 11° i 16 knob ved bedste skøde | Krængning passer i let vind. Sejleren sidder foldet | `crewPose` i `boats.js` | Strakt hængestilling | 2 | 6 |
@@ -66,8 +66,8 @@ Energien er lagt sammen fra 1,1 til 4 bådlængder bag båden. Resten går i vir
 | Hækbølge | [Melges 32](https://commons.wikimedia.org/wiki/File:Syc_usmelges32na_1.jpg): bredt, ujævnt hvidt bælte | [Ark](foer/ark-dinghy.jpg), række 2 | Smal stribe med huller | F2, F4 | F2, F4 | 1 | 5 |
 | Bovbølge og sprøjt | [J/99](https://www.youtube.com/watch?v=LVnT3kpa2og) 0:50: skum langs hele siden | Række 3 | Kun små klatter | F3 | F3 | 1 | 5 |
 | Vandlinje | Samme | Række 1, nederste vinkel | Hård kant, ingen spejling | F1 | F1 | 1 | 4 |
-| Trim og krængning | Melges 32: ca. 20-25° (skøn), otte på kanten | 30° ved hurtigste skøde i 16 knob. 42° ved hårdt skøde | Krænger for meget | For lidt vægt på kanten, og på "let" slækker besætningen ikke | Besætningen slækker og fladgør sejlet på "let" | 2 | 5 |
-| Medvind | J/99 0:50: gennaker i 25-30 knob | Ingen gennaker over ca. 18 knob | Mangler | Grænsen for "let" i `physics.js` | Hæv grænsen, når stævnen kan holdes oppe | 2 | 5 |
+| Trim og krængning | Melges 32: ca. 20-25° (skøn), otte på kanten | 30° ved hurtigste skøde i 16 knob. 42° ved hårdt skøde | Krænger for meget | For lidt vægt på kanten, og på "let" slækker eller reber besætningen ikke af sig selv (`physics.js`) | Besætningen slækker og fladgør sejlet på "let" | 2 | 5 |
+| Medvind | J/99 0:50: gennaker i 25-30 knob | Ingen gennaker over ca. 18 knob | Mangler | `maxWind` i `boats.js` og `sp.unsafe` i `physics.js` | Hæv grænsen, når stævnen kan holdes oppe | 2 | 5 |
 | Fart, sving, bremsning | ORC-tal | 10,2 til 5,7 kn i fuldt sving | 13-18 % for hurtig på halvvind i 20 knob | `boats.js`, modstandskurven | Justeres mod ORC | 2 | 6 |
 
 ## Turbåd 43
@@ -87,7 +87,7 @@ Energien er lagt sammen fra 1,1 til 4 bådlængder bag båden. Resten går i vir
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | Spor | [INEOS fra luften](https://commons.wikimedia.org/wiki/File:C.GREGORY-INEOS_BRITANNIA_20240516_DJI_0719.jpg): to lange, hvide striber på vandet | [Ark](foer/ark-ac75.jpg), række 2 | Tågen dækker, men striben på vandet er svag og tågen ender brat | `updateStrutSheets` i `index.html` | Tæt skum på vandet under tågen, som toner ud | 1 | 6 |
 | Sprøjt | [Luna Rossa](https://www.youtube.com/watch?v=jTNv_p5_qxY) 0:56 | Række 2-3 | Højde og længde passer | – | – | 3 | 8 |
-| Flyvning | Luna Rossa 0:56: vandret | 1,8° stævn op | Lidt for meget | `autoFoils` i `foils.js` | Mål 0-1° | 2 | 7 |
+| Flyvning | Luna Rossa 0:56: vandret | 1,8° stævn op | Lidt for meget | `flightPitch` er sat til 1,5° i `boats.js` | Undersøg, om foilerne bærer ved 0-1° | 2 | 7 |
 | Skrog og sejl | Luna Rossa 0:56: bred, næsten firkantet top | Række 1-3 | Trekantet storsejl, for stort forsejl, ens grønt skrog | `boats.js`: 165 + 65 m² mod 145 + 90 m² og `updateSailGrid` | Rigtig form på sejlets top og rigtige arealer | 1 | 5 |
 | Sving og bremsning | [ETNZ](https://www.youtube.com/watch?v=CTrBGgmPXJw) 0:47 | 42 til 26 kn i sving, begge foils i vandet | Ingen tal at måle mod | – | – | 3 | 7 (antaget) |
 
