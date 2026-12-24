@@ -4259,7 +4259,7 @@ class SailingScene {
     if(this.laserDetailed){
       p.torso=new T.Group();this.sailor.add(p.torso);
       p.fallbackVest=this.mesh(geometry.vest,vest,p.torso);
-      p.detailedVest=global.TackLaserDetail.create(T,'Vest',{fabric});
+      p.detailedVest=global.TackLaserDetail.vest(T,fabric);
       p.torso.add(p.detailedVest);
     }else p.torso=this.mesh(geometry.vest,vest,this.sailor);
     p.torso.name='crew-torso';
