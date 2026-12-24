@@ -7894,7 +7894,7 @@ function updateUI(now=performance.now()){if(!state||!course)return;
   syncForeAft(crewTarget.foreAft);
   for(const id of ['foreAftSetting','mobileForeAft'])$(id).disabled=state.recovering||state.capsized;
   setText($('crewPoseLabel'),(isYacht()?['','Inde i cockpittet','På cockpitkanten',state.boatId==='dinghy'?'I trapez':'På sidedækket'][selectedPose]:POSES[selectedPose])+(Math.abs((state.crewPoseBlend||selectedPose)-selectedPose)>.08?' …':''));
-  const small=innerWidth<=850||(innerWidth>1240&&innerWidth<1340);
+  const small=innerWidth<=850;
   const poses=['Inde','Kant',state.boatId==='dinghy'?'Trapez':isYacht()?'Dæk':'Hæng'];
   for(let p=1;p<=3;p++){
     const button=$('pose'+p),label=foiler?['Midten','Normal','Ude'][p-1]:poses[p-1];
