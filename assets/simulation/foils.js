@@ -216,13 +216,19 @@ function updateReef(s,c,requested,dt){
 // lets the head of the main twist open. The top gives up its lift first, so
 // the heeling moment falls much faster than the drive.
 const HEAD_SHARE=.42,HEAD_ARM=1.47,FOOT_ARM=.66;
+// Too slow to fly, the monohull is laid on her side by a sheet that is right in
+// the air. On the easy setting the crew keeps the main open until she is away.
+function pressedDown(s,c){
+ if(c.rigidWing||s.capsized||s.recovering)return 0;
+ return smooth(7,16,s.heel*(s.foiling?.leewardSide||1)/D)*(1-smooth(7,11,s.speed));
+}
 function headTrim(s,c,easy){
  const eased=c.headTwist?clamp(s.rig?.headEase??0,0,1):0,top=HEAD_SHARE*(1-1.12*eased),lift=1-HEAD_SHARE+top;
  // With the head fully eased and the windward foils still dragged upwards, the
  // crew on the easy setting lets the whole wing out until she nearly balances
  // on the lee foil alone. That is faster than dragging the other one along.
  const held=easy?Math.max(0,s.foiling?.windwardPull??0)/((s.hydro?.weight??0)||Infinity):0;
- const out=1-0.75*eased*smooth(.02,.20,held);
+ const out=1-.75*eased*Math.max(smooth(.02,.20,held),easy?pressedDown(s,c):0);
  return {eased,lift:lift*out,height:((1-HEAD_SHARE)*FOOT_ARM+top*HEAD_ARM)/lift};
 }
 function updateHeadTwist(s,c,easy,dt){
@@ -234,7 +240,7 @@ function updateHeadTwist(s,c,easy,dt){
  // The wing trimmers work the twist on both settings. On the harder one
  // they keep some of the head drawing: the rest is the player's sheet.
  const flying=smooth(5,9,s.speed)*(s.capsized||s.recovering?0:1);
- const wanted=flying*clamp(4.2*(held-c.headTwist.hold)+.075*(lee-3.5),0,easy?1:.7);
+ const wanted=Math.max(flying*clamp(4.2*(held-c.headTwist.hold)+.075*(lee-3.5),0,easy?1:.7),easy?pressedDown(s,c):0);
  const old=s.rig.headEase??0;
  s.rig.headEase=move(old,wanted,(wanted>old?c.headTwist.open:c.headTwist.close)*dt);
 }
