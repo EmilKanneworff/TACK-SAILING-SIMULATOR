@@ -221,6 +221,7 @@
       this.metal=new T.MeshStandardMaterial({vertexColors:true,roughness:.30,metalness:.72,envMapIntensity:.75});
       const painted=kit.build(this.paint),steel=metal.build(this.metal);
       painted.name='boat-fittings';steel.name='boat-metalwork';scene.hull.add(painted,steel);
+      if(this.spec.anchor){this.anchor=this.spec.anchor.build(this.metal);this.anchor.name='bow-anchor';scene.hull.add(this.anchor);}
       if(this.spec.boom){const cover=this.spec.boom.build(this.paint);cover.name='boom-cover';scene.boomPivot.add(cover);}
       this.haul=0;this.turn=0;this.grind=0;this.vaneAngle=0;this.vaneRate=0;this.flagAngle=0;
       this.buildVane(scene);

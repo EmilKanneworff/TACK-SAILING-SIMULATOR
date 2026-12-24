@@ -203,6 +203,29 @@ Vælg ét ekstra sejl ved trimmet. Ved skift tages det første ned, før det næ
 
 Katamaranen har et opdelt stift vingeprofil med flap og en separat, blød fok. Vinge og fok tæller tilsammen 260 m² i kraftmodellen; flap og profil er dele af vingens areal og giver ikke et ekstra areal. Vingens flap, twist og fokkens vinkel skifter gradvist. Seksbrowserkontrollen bruger den rigtige live-tjeneste; bådkontakt er også kontrolleret med to rigtige klienter. Det fulde seksbådsløb brugte seks Laserjoller, mens den særskilte rigprøve omfattede alle fem bådtyper.
 
+## Bådenes udstyr
+
+Hver båd viser kun det udstyr, den har. Knapperne ligger i bundbjælken. Sværd, ror, anker, sejl, kicker og skødevogn kan også trykkes på selve båden. En grå knap viser hvorfor, den ikke kan bruges nu. Hjælpen (H) viser listen for den valgte båd.
+
+| Tast | Funktion | Laserjolle | Racer 32 | Turbåd 43 | AC75 og AC72 | Færgen |
+| --- | --- | --- | --- | --- | --- | --- |
+| F, Skift+F | Rul fok ind og ud | | ja | ja | | |
+| L | Slip skøder | ja | ja | ja | ja | |
+| I | Læg bi | | ja | ja | | |
+| K, Skift+K | Kicker | ja | ja | ja | | |
+| T, Skift+T | Skødevogn | | ja | ja | | |
+| O | Bomsikring | | | ja | | |
+| J | Sværd | ja | | | | |
+| U | Ror op og ned | ja | | | | |
+| Komma, N, punktum | Motor ned, neutral og op | | | ja | | egne taster |
+| P | Autopilot | | | ja | | ja |
+| Y, 8, 9 | Anker, kortere og længere line | ja | ja | ja | ja | ja |
+| M | Fortøj ved bro | ja | ja | ja | ja | ja |
+| 6 | Fendere | | ja | ja | | ja |
+| 5 | Bøje | | | ja | | |
+
+Værktøjerne står samlet i `assets/gear-panel.js`, og `assets/gear-view.js` tegner udstyret på båden. `assets/dock-variants.js` lægger knapperne i bundbjælken. Ti forslag til placeringen kan prøves med `?dock=1` til `?dock=10`. Uden valget bruges nummer 1 med den faste menu til højre. Kræfterne er beskrevet i `docs/udstyr.md`, og ordrerne i `docs/udstyr-aftale.md`.
+
 ## Færgen Lillebjørn
 
 M/F Lillebjørn sejler mellem Faaborg og Bjørnø. I spillet er den en motorbåd med sin egen kommandobro. Længden på 12,50 m, bredden på 4,23 m, dybgangen på 2,03 m og pladsen til 20 passagerer eller én lille bil er [offentliggjorte tal](https://www.ferry-site.dk/ferry.php?id=lillebj%C3%B8rn1994&lang=da). Motoren er én [Perkins M215C på 158 kW](https://www.faergejournalen.dk/Oe_faerger/lillebjoern_1994.html), og [AIS har vist 8,5 knob](https://shipinfo.net/topos/vessel/mmsi/219004145) på ruten på 3,3 km. Der er ingen offentliggjort topfart. Vægten på cirka 22 ton, skruens størrelse, bovpropellens kraft og rampens mål og tider er skøn.

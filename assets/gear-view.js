@@ -1,0 +1,456 @@
+/* The boat's gear as it is seen: board, kick-up rudder, anchor and rode,
+   mooring lines, fenders, vang, traveller, preventer, furled headsail and the
+   wash of the yacht's engine. Everything is drawn from SailingGear.read, so a
+   part never moves before the simulation has moved it.
+   Also finds the part under the pointer. Coordinates in the hull: x forward,
+   y up, z to starboard. In the scene: x east, y height, z south. */
+(function(global){
+  'use strict';
+  const clamp=(x,a,b)=>Math.max(a,Math.min(b,x)),mix=(a,b,t)=>a+(b-a)*t;
+  const GLOW='#2f9d8c',SIDES=5,SAILS=['main','jib','code0','gennaker','spinnaker'];
+  // Propeller speed as a share of full speed, negative astern.
+  const shaftOf=e=>clamp(e.shaft||0,-1,1);
+
+  // A rope of fixed topology. Its vertices are rewritten in place.
+  class Rope{
+    constructor(T,parent,segments,radius,color,extra){
+      this.n=segments+1;this.radius=radius;
+      this.path=new Float32Array(this.n*3);
+      const g=this.geometry=new T.BufferGeometry(),index=[];
+      this.position=new T.BufferAttribute(new Float32Array(this.n*SIDES*3),3).setUsage(T.DynamicDrawUsage);
+      this.normal=new T.BufferAttribute(new Float32Array(this.n*SIDES*3),3).setUsage(T.DynamicDrawUsage);
+      for(let i=0;i<segments;i++)for(let j=0;j<SIDES;j++){
+        const a=i*SIDES+j,b=i*SIDES+(j+1)%SIDES;index.push(a,b,a+SIDES,b,b+SIDES,a+SIDES);
+      }
+      g.setAttribute('position',this.position);g.setAttribute('normal',this.normal);g.setIndex(index);
+      this.material=new T.MeshStandardMaterial({color,roughness:.8,envMapIntensity:.25,side:T.DoubleSide,...extra});
+      this.mesh=new T.Mesh(g,this.material);this.mesh.frustumCulled=false;this.mesh.visible=false;parent.add(this.mesh);
+    }
+    // A line between two points that hangs `sag` metres below the straight one.
+    hang(ax,ay,az,bx,by,bz,sag){
+      const p=this.path;
+      for(let i=0;i<this.n;i++){
+        const t=i/(this.n-1);
+        p[i*3]=mix(ax,bx,t);p[i*3+1]=mix(ay,by,t)-4*sag*t*(1-t);p[i*3+2]=mix(az,bz,t);
+      }
+      this.draw();
+    }
+    // Any number of world points {x,y,height}, spread evenly along the rope.
+    follow(points){
+      const p=this.path,last=points.length-1;
+      for(let i=0;i<this.n;i++){
+        const at=i/(this.n-1)*last,k=Math.min(last-1,Math.floor(at)),f=at-k,a=points[k],b=points[k+1];
+        p[i*3]=mix(a.x,b.x,f);p[i*3+1]=mix(a.height,b.height,f);p[i*3+2]=-mix(a.y,b.y,f);
+      }
+      this.draw();
+    }
+    draw(){
+      const p=this.path,n=this.n,out=this.position.array,normals=this.normal.array,r=this.radius;
+      for(let i=0;i<n;i++){
+        const a=Math.max(0,i-1)*3,b=Math.min(n-1,i+1)*3;
+        let tx=p[b]-p[a],ty=p[b+1]-p[a+1],tz=p[b+2]-p[a+2];
+        const l=Math.hypot(tx,ty,tz)||1;tx/=l;ty/=l;tz/=l;
+        // One axis across the rope, level where that is possible.
+        let ux=-tz,uz=tx,m=Math.hypot(ux,uz);
+        if(m<.02){ux=1;uz=0;m=1;}
+        ux/=m;uz/=m;
+        const vx=ty*uz,vy=tz*ux-tx*uz,vz=-ty*ux;
+        for(let j=0;j<SIDES;j++){
+          const angle=j/SIDES*Math.PI*2,c=Math.cos(angle),s=Math.sin(angle),k=(i*SIDES+j)*3;
+          const nx=ux*c+vx*s,ny=vy*s,nz=uz*c+vz*s;
+          normals[k]=nx;normals[k+1]=ny;normals[k+2]=nz;
+          out[k]=p[i*3]+nx*r;out[k+1]=p[i*3+1]+ny*r;out[k+2]=p[i*3+2]+nz*r;
+        }
+      }
+      this.position.needsUpdate=this.normal.needsUpdate=true;
+    }
+    dispose(){this.mesh.removeFromParent();this.geometry.dispose();this.material.dispose();}
+  }
+
+  function anchorMesh(scene,scale){
+    const kit=new global.SailingBoatDetails.Kit(scene.T);
+    // Shank along the y axis, so the anchor hangs from its rode.
+    kit.rod([0,0,0],[0,-.62,0],.026,'#a3adaf',6);
+    for(const side of [-1,1]){
+      kit.quad([.02,-.68,0],[-.10,-.30,side*.20],[.10,-.28,side*.05],[.16,-.60,0],side>0?'#98a2a4':'#7f8a8d');
+      kit.quad([.16,-.60,0],[.10,-.28,side*.05],[-.10,-.30,side*.20],[.02,-.68,0],side>0?'#7f8a8d':'#98a2a4');
+    }
+    const mesh=kit.build(new scene.T.MeshStandardMaterial({vertexColors:true,roughness:.35,metalness:.65,envMapIntensity:.7,side:scene.T.DoubleSide}));
+    mesh.name='anchor-out';mesh.scale.setScalar(scale);mesh.visible=false;return mesh;
+  }
+
+  // The light diesel of the yacht. It borrows the ferry's water and smoke.
+  let Wash=null;
+  const washClass=()=>Wash||=class extends global.TackFerryEffects{
+    update(scene,s,dt,env,engine){
+      const m=scene.model,shaft=engine.shaft,power=Math.abs(shaft),stern=m.hullSections[0][0],cheap=scene.graphicsProfile?.reflectionSize===0;
+      if(dt>0&&power>.02){
+        this.due.race+=dt*(cheap?.5:1)*11*clamp(power*1.6,0,1);
+        while(this.due.race>1){
+          this.due.race--;
+          const across=(Math.random()-.5)*2;
+          if(shaft>0){
+            const bend=.6*(s.rudder||0),v=(.6+2.1*power)*(1-.45*across*across);
+            this.emitWater(scene,s,stern-.25-.8*Math.random(),across*(.40+.3*power),-v*Math.cos(bend),v*Math.sin(bend)+across*(.25+.3*power),.55+.5*power,8,.35+.5*power,.08,true);
+          }else{
+            const side=across<0?-1:1,under=Math.random();
+            this.emitWater(scene,s,stern+.3+2.4*under,side*(scene.halfBeamAt(stern+1+under)+.15+.3*Math.random()),(.5+1.4*power)*(.5+.4*under),side*(.35+.5*Math.random()),.55+.45*power,6,.35+.4*power,.09,true);
+          }
+        }
+      }
+      if(dt>0&&engine.running){
+        // Cooling water and a little grey exhaust at the port quarter.
+        this.due.smoke+=dt*(cheap?1:3)*(.6+power);
+        while(this.due.smoke>1){
+          this.due.smoke--;
+          const at=scene.P.bodyPoint(s,{x:stern-.05,y:.28,z:-scene.halfBeamAt(stern)*.55}),a=scene.P.axes(s.theta);
+          this.smoke.add({x:at.x,y:at.y,h:at.z,vx:s.vx-a.fx*.9,vy:s.vy-a.fy*.9,vh:.25,size:.10+.08*Math.random(),life:1.1+.6*Math.random(),strength:.10+.10*power,shade:.62});
+        }
+      }
+      this.drawWater(scene,s,dt,env);this.drawSmoke(scene,s,dt);
+    }
+  };
+
+  // Yellow mooring buoys with a steel eye and a pick-up line on a small float.
+  class Buoys{
+    constructor(scene){
+      const T=scene.T,kit=new global.SailingBoatDetails.Kit(T);
+      this.scene=scene;
+      kit.ball(0,.16,0,.42,.40,.42,'#f0b521',18);kit.drum(0,.17,0,.425,.07,'#24506b',.425,18);
+      kit.drum(0,.58,0,.055,.12,'#7d888b');kit.place(new T.TorusGeometry(.085,.020,6,16),'#a4adaf',0,.70,0);
+      kit.tube([[0,.62,.04],[.30,.42,.22],[.52,.10,.36],[.72,.03,.48],[1.02,.02,.60]],.016,'#e7e3d2',5);
+      kit.ball(1.10,.06,.63,.12,.09,.09,'#e2572f',10);
+      const material=new T.MeshStandardMaterial({vertexColors:true,roughness:.5,envMapIntensity:.3}),first=kit.build(material);
+      this.group=new T.Group();this.group.name='mooring-buoys';scene.scene.add(this.group);
+      this.items=(global.SailingGear.buoys||[]).map((buoy,i)=>{
+        const mesh=i?new T.Mesh(first.geometry,material):first;
+        mesh.name='mooring-buoy';mesh.castShadow=true;mesh.position.set(buoy.x,0,-buoy.y);this.group.add(mesh);
+        return {buoy,mesh,placed:false};
+      });
+    }
+    update(s,env,mooring){
+      const held=mooring?.phase==='fast'?mooring.buoy?.id??mooring.buoy:null;
+      for(const item of this.items){
+        const {buoy,mesh}=item,distance=Math.hypot(buoy.x-s.x,buoy.y-s.y);
+        mesh.visible=distance<900;
+        if(!mesh.visible||distance>260&&item.placed)continue;
+        item.placed=true;
+        const fast=buoy.id===held,wind=s.wind||{};
+        mesh.position.y=this.scene.P.waveHeightAt(buoy.x,buoy.y,s.time,env)-(fast?.10:0);
+        // The pick-up line streams to leeward; a moored boat pulls the buoy.
+        mesh.rotation.set(.10*Math.sin(s.time*1.3+buoy.x),fast?Math.atan2(s.y-buoy.y,s.x-buoy.x):Math.atan2(wind.vy||0,wind.vx||1),.08*Math.sin(s.time*1.7+buoy.y));
+      }
+    }
+  }
+  let buoys=null;
+
+  class Parts{
+    constructor(scene){
+      const T=scene.T,m=scene.model;
+      this.scene=scene;this.T=T;this.has=new Set(global.SailingGear.list(m.id));
+      this.a=new T.Vector3();this.pose=new T.Object3D();
+      this.time=null;this.lit=null;this.materials={};this.lines=[];this.ropes=[];this.shown={preventer:0,lines:[]};
+      this.bow=m.hullSections.at(-1)[0];this.stern=m.hullSections[0][0];
+      scene.travellerZ=0;
+      if(this.has.has('board')&&scene.daggerboard)this.buildBoard();
+      if(this.has.has('rudder')&&scene.rudder)this.buildRudder();
+      if(this.has.has('anchor'))this.buildAnchor();
+      if(this.has.has('vang')&&scene.vang)this.buildVang();
+      if(this.has.has('traveller')&&scene.mainSheet)this.buildTraveller();
+      if(this.has.has('fenders'))this.buildFenders();
+      if(scene.jibMesh&&scene.forestay&&!scene.isCat)this.buildRoll();
+      for(const sail of SAILS){const mesh=this.sail(sail);if(mesh)this.materials[sail]=[mesh.material];}
+    }
+    sail(name){return this.scene[name==='main'?'sailMesh':name+'Mesh'];}
+    // Shared paint would light up the whole boat, so a part gets its own.
+    own(part,meshes){this.materials[part]=meshes.map(mesh=>mesh.material=mesh.material.clone());}
+    buildBoard(){
+      const {scene}=this,m=scene.model;
+      this.board=scene.daggerboard;this.boardY=this.board.position.y;
+      // Up means flush with the bottom, still held by its case.
+      this.boardLift=m.waterBlades.board.root-m.waterBlades.board.tip-.05;
+      const grip=scene.mesh(new this.T.BoxGeometry(m.daggerChord*.72,.035,.055),scene.materials.black,this.board);
+      grip.position.set(0,.085,.014);grip.name='board-handle';
+      this.own('board',[this.board,grip]);
+    }
+    buildRudder(){
+      const {scene,T}=this,blade=scene.model.waterBlades.rudder,group=scene.rudder;
+      // The blade swings aft about the bolt in the rudder head.
+      const hinge=this.hinge=new T.Group();hinge.name='rudder-hinge';
+      hinge.position.set(-.05,blade.root-group.position.y+.02,0);
+      const mesh=group.children.find(o=>o.isMesh&&o.geometry.type==='ExtrudeGeometry');
+      group.add(hinge);
+      if(mesh){mesh.position.sub(hinge.position);hinge.add(mesh);this.own('rudder',[mesh]);}
+      scene.mesh(new T.CylinderGeometry(.022,.022,.12,10),scene.materials.dark,hinge).rotation.x=Math.PI/2;
+    }
+    buildAnchor(){
+      const {scene}=this,m=scene.model,heavy=m.hullRigMass>2000,laser=m.id==='laser';
+      this.stowed=scene.fittings?.anchor||null;
+      this.anchor=anchorMesh(scene,heavy?1:laser?.45:.7);scene.scene.add(this.anchor);
+      this.rode=new Rope(this.T,scene.scene,scene.isRemoteActor?14:36,heavy?.020:laser?.007:.011,heavy?'#8c9597':'#e3dcc4',heavy?{metalness:.55,roughness:.45}:{});
+      this.rode.mesh.name='anchor-rode';this.lines.push(this.rode);
+      this.materials.anchor=[this.anchor.material,this.rode.material];
+      if(this.stowed)this.materials.anchor.push(this.stowed.material=this.stowed.material.clone());
+    }
+    buildVang(){
+      const {scene}=this;
+      // A solid strut stays. A plain hairline gives way to a rope with slack.
+      this.vangDrop=scene.fittings?.strut||scene.yacht?.16:0;
+      if(!this.vangDrop)scene.vang.visible=false;
+      this.vang=new Rope(this.T,scene.hull,10,scene.model.id==='laser'?.006:.010,'#d8be7d');
+      this.vang.mesh.visible=true;this.vang.mesh.name='vang-tackle';this.lines.push(this.vang);
+      this.materials.vang=[this.vang.material];
+    }
+    buildTraveller(){
+      // A boat model that builds its own track gives the place in travellerAt.
+      const {scene}=this,m=scene.model,c=scene.cockpitFor(),own=scene.travellerAt,x=own?.x??c.x1-.40,y=own?.y??m.deckY+.03;
+      this.track={x,span:own?.span??c.halfWidth*.78};
+      if(!m.racingYacht&&!own){
+        const bridge=scene.mesh(new this.T.BoxGeometry(.13,.05,c.halfWidth*2.06),scene.materials.white,scene.hull);
+        bridge.position.set(x,m.deckY-.02,0);bridge.name='traveller-bridge';
+        scene.cylinder([x,y,-c.halfWidth*.92],[x,y,c.halfWidth*.92],.022,scene.materials.metal,scene.hull);
+      }
+      const kit=new global.SailingBoatDetails.Kit(this.T);
+      if(own?.car)own.car(kit);else{kit.box(0,.012,0,.15,.05,.17,'#20292d');kit.place(new this.T.TorusGeometry(.042,.014,6,14),'#d9dcd8',0,.065,0);}
+      this.car=kit.build(new this.T.MeshStandardMaterial({vertexColors:true,roughness:.5,metalness:.3,envMapIntensity:.5}));
+      this.car.name='traveller-car';this.car.position.set(x,y,0);scene.hull.add(this.car);
+      this.carLines=[-1,1].map(()=>{const rope=new Rope(this.T,scene.hull,1,.006,'#3d6fa8');rope.mesh.visible=true;this.lines.push(rope);return rope;});
+      this.materials.traveller=[this.car.material];
+    }
+    buildFenders(){
+      const {scene,T}=this,m=scene.model,ferry=m.kind==='motor',r=ferry?.17:.12,length=ferry?.62:.52;
+      const spots=ferry?[-4.2,-1.2,1.8]:[m.length*-.27,m.length*-.02,m.length*.17];
+      this.fender={r,length,drop:ferry?.35:m.deckY*.42,places:[-1,1].flatMap(side=>spots.map(x=>({x,side})))};
+      this.fenders=new T.InstancedMesh(new T.CapsuleGeometry(r,length-r*1.2,4,12),
+        new T.MeshStandardMaterial({color:ferry?'#20282b':'#1f3f63',roughness:.45,envMapIntensity:.4}),6);
+      this.lanyards=new T.InstancedMesh(new T.CylinderGeometry(.009,.009,1,5),new T.MeshStandardMaterial({color:'#ece8da',roughness:.8}),6);
+      for(const mesh of [this.fenders,this.lanyards]){mesh.frustumCulled=false;mesh.visible=false;scene.hull.add(mesh);}
+      this.fenders.name='fenders';this.fenders.castShadow=true;this.materials.fenders=[this.fenders.material];
+    }
+    // The rolled part of the headsail wraps the forestay.
+    buildRoll(){
+      const {scene}=this;
+      this.roll=scene.mesh(new this.T.CylinderGeometry(.5,1,1,9),new this.T.MeshStandardMaterial({color:scene.isFoiler?'#2a3438':'#e9e7db',roughness:.8,envMapIntensity:.2}),scene.hull);
+      this.roll.name='rolled-headsail';this.roll.castShadow=true;this.roll.visible=false;
+    }
+
+    update(s,env,gear){
+      // A restart, another boat or a long gap starts from the state itself.
+      const fresh=this.time===null||s.time<this.time-.02||s.time-this.time>3;
+      if(fresh){this.shown.preventer=gear.preventer?.on?1:0;this.shown.lines.length=0;}
+      const step=fresh?0:Math.max(0,s.time-this.time);this.time=s.time;this.hullPlaced=false;
+      if(this.board)this.board.position.y=this.boardY+(1-gear.board)*this.boardLift;
+      if(this.hinge)this.hinge.rotation.z=-(1-gear.rudderDown)*1.72;
+      if(this.vang)this.updateVang(gear);
+      if(this.car)this.updateTraveller(gear);
+      if(this.has.has('preventer'))this.updatePreventer(s,gear,step);
+      if(this.fenders)this.updateFenders(gear);
+      if(this.roll)this.updateRoll(s,gear);
+      if(this.anchor)this.updateAnchor(gear);
+      this.updateShoreLines(s,gear,step);
+      if(this.has.has('engine')&&this.scene.model.kind!=='motor')this.updateEngine(s,env,step,gear);
+    }
+    // Hull coordinates to the scene, with the pose worked out once per frame.
+    toWorld(x,y,z,out){
+      if(!this.hullPlaced){this.scene.hull.updateWorldMatrix(true,false);this.hullPlaced=true;}
+      return out.set(x,y,z).applyMatrix4(this.scene.hull.matrixWorld);
+    }
+    updateVang(gear){
+      const p=this.scene.vang.geometry.attributes.position,last=p.count-1,slack=1-clamp(gear.vang,0,1);
+      this.vang.hang(p.getX(0),p.getY(0),p.getZ(0),p.getX(last),p.getY(last)-this.vangDrop*.4,p.getZ(last),this.vangDrop+slack*slack*.11);
+    }
+    updateTraveller(gear){
+      const {x,span}=this.track,z=clamp(gear.traveller,-1,1)*span,y=this.car.position.y+.02;
+      this.scene.travellerZ=z;this.car.position.z=z;
+      for(let i=0;i<2;i++){const side=i?1:-1;this.carLines[i].hang(x+.05,y,z+side*.08,x+.05,y,side*span*1.16,.004);}
+    }
+    updatePreventer(s,gear,step){
+      const p=gear.preventer||{};
+      const amount=this.shown.preventer=clamp(this.shown.preventer+(p.on?1:-1)*step/1.6,0,1);
+      if(!amount){if(this.preventer)this.preventer.mesh.visible=false;return;}
+      const {scene}=this,m=scene.model;
+      if(!this.preventer){
+        this.preventer=new Rope(this.T,scene.hull,14,.012,'#c4472f');this.preventer.mesh.name='preventer';
+        this.lines.push(this.preventer);
+      }
+      // From the boom, outside the shrouds, to a block on the foredeck.
+      const reach=m.boomLength*.66,side=Math.sign(s.boom)||1,ex=(m.jibTackX??this.bow-1)-1.1;
+      const bx=m.mastX-Math.cos(s.boom)*reach,by=m.boomY-.08,bz=Math.sin(s.boom)*reach;
+      const load=clamp(p.load>1?p.load/2500:p.load||0,0,1);
+      // The crew leads it forward, then takes up the slack.
+      this.preventer.mesh.visible=true;
+      this.preventer.hang(bx,by,bz,mix(bx,ex,amount),mix(by-.7,m.deckY+.06,amount),mix(bz,side*(scene.halfBeamAt(ex)-.12),amount),.22*(1-load)*amount*(1.6-amount));
+    }
+    updateFenders(gear){
+      const f=gear.fenders||{},out=clamp(f.out||0,0,1);
+      this.fenders.visible=this.lanyards.visible=out>.004;
+      if(out<=.004)return;
+      const {scene,fender,pose}=this,m=scene.model,squeeze=clamp(f.load>1?f.load/20000:f.load||0,0,1);
+      const loaded=typeof f.side==='string'?(f.side==='port'?-1:1):Math.sign(f.side||0);
+      // Lifted from the deck, over the rail and down along the side.
+      const lift=mix(Math.PI*.96,-Math.PI/2,out*out*(3-2*out)),c=Math.cos(lift),t=Math.sin(lift);
+      for(let i=0;i<fender.places.length;i++){
+        const {x,side}=fender.places[i],rail=scene.halfBeamAt(x)+.03,y=m.kind==='motor'?(x>-1?1.75:1.25):m.deckY+.03;
+        const pressed=!loaded||loaded===side?squeeze:0;
+        const rest=clamp((out-.8)*5,0,1)*fender.r*(1-.45*pressed),near=fender.drop,far=near+fender.length*.5;
+        pose.rotation.set(side*(lift+Math.PI/2),0,0);
+        pose.position.set(x,y+t*far,side*(rail+c*far+rest));
+        pose.scale.set(1+.22*pressed,1,1-.45*pressed);pose.updateMatrix();this.fenders.setMatrixAt(i,pose.matrix);
+        pose.position.set(x,y+t*near*.5,side*(rail+c*near*.5+rest*.5));
+        pose.scale.set(1,near,1);pose.updateMatrix();this.lanyards.setMatrixAt(i,pose.matrix);
+      }
+      this.fenders.instanceMatrix.needsUpdate=this.lanyards.instanceMatrix.needsUpdate=true;
+    }
+    updateRoll(s,gear){
+      const {scene}=this,spread=global.SailingBoats.sailSpread(scene.model,'jib',s);
+      const rolled=Math.max(1-spread,this.has.has('furl')?gear.furl||0:0,s.spinnaker?.hoist||0);
+      this.roll.visible=rolled>.02;
+      if(!this.roll.visible)return;
+      scene.rod(this.roll,scene.jibFoilerPoint(0,.01,s,true),scene.jibFoilerPoint(0,.96,s,true));
+      const size=scene.isFoiler?.13:scene.model.racingYacht?.05:.075;
+      this.roll.scale.x=this.roll.scale.z=.018+size*Math.sqrt(rolled);
+    }
+    updateAnchor(gear){
+      const a=gear.anchor,out=!!a&&a.phase!=='stowed'&&a.line?.length>1;
+      if(this.stowed)this.stowed.visible=!out;
+      this.anchor.visible=this.rode.mesh.visible=out;
+      if(!out)return;
+      this.rode.follow(a.line);
+      // The anchor sits at whichever end of the rode is the lower.
+      const p=this.rode.path,last=(this.rode.n-1)*3,end=p[last+1]<p[1]?last:0;
+      this.anchor.position.set(p[end],p[end+1],p[end+2]);
+      this.anchor.rotation.set(a.phase==='down'?1.35:0,Math.atan2(p[last]-p[0],p[last+2]-p[2]),0,'YXZ');
+    }
+    shoreRope(i){
+      if(!this.ropes[i]){
+        const {scene}=this,laser=scene.model.id==='laser',heavy=scene.model.hullRigMass>2000;
+        const rope=this.ropes[i]=new Rope(this.T,scene.scene,scene.isRemoteActor?8:16,heavy?.021:laser?.007:.013,'#e9e2cd');
+        rope.mesh.name='mooring-line';this.lines.push(rope);
+      }
+      return this.ropes[i];
+    }
+    // Lines to the quay and the single line to a mooring buoy.
+    updateShoreLines(s,gear,step){
+      const {berth,mooring}=gear,shown=this.shown.lines,{scene}=this;let n=0;
+      // The ferry draws its own lines at its own quays.
+      if(berth&&berth.phase!=='free'&&berth.lines&&!s.motor?.moored)for(const line of berth.lines){
+        if(!line?.from||!line.to)continue;
+        const grow=shown[n]=clamp((shown[n]||0)+step/1.3,0,1),rope=this.shoreRope(n++),a=this.toWorld(line.from.x,line.from.y,line.from.z,this.a);
+        const tx=line.to.x,ty=line.to.height,tz=-line.to.y,far=Math.hypot(tx-a.x,ty-a.y,tz-a.z);
+        const slack=1-clamp(line.tension>1?line.tension/(scene.model.mass*.6):line.tension||0,0,1);
+        // Thrown ashore in an arc, then taken up until it holds the boat.
+        rope.hang(a.x,a.y,a.z,mix(a.x,tx,grow),mix(a.y,ty,grow)+.9*Math.sin(Math.PI*grow)*(1-grow),mix(a.z,tz,grow),Math.min(.55,.13*far)*slack*slack*grow);
+        rope.mesh.visible=true;
+      }
+      const at=mooring?.phase==='fast'&&buoys?.scene.scene===scene.scene?buoys.items.find(q=>q.buoy.id===(mooring.buoy?.id??mooring.buoy)):null;
+      if(at){
+        const rope=this.shoreRope(n++),a=this.toWorld(this.bow-.18,scene.model.deckY+.06,0,this.a),q=at.mesh.position;
+        rope.hang(a.x,a.y,a.z,q.x,q.y+.70,q.z,Math.max(0,.30-.05*Math.hypot(q.x-a.x,q.z-a.z))+.03);
+        rope.mesh.visible=true;
+      }
+      shown.length=n;
+      for(let i=n;i<this.ropes.length;i++)this.ropes[i].mesh.visible=false;
+    }
+    updateEngine(s,env,step,gear){
+      const e=gear.engine||{},running=(e.rpm||0)>50;
+      if(!this.wash){
+        if(!running)return;
+        this.wash=new (washClass())(this.scene);this.motor={shaft:0,running:false};
+        this.wash.waterMesh.name='yacht-wash';this.wash.smokeMesh.name='yacht-exhaust';
+      }
+      this.motor.shaft=shaftOf(e);this.motor.running=running;
+      if(running||this.wash.live||this.wash.smokeMesh.visible)this.wash.update(this.scene,s,step,env,this.motor);
+    }
+
+    light(part,on){
+      for(const material of this.materials[part]||[])if(material.emissive){
+        material.emissive.set(on?GLOW:'#000000');material.emissiveIntensity=on?(SAILS.includes(part)?.35:1.1):1;
+      }
+    }
+    highlight(part){
+      if(part===this.lit)return;
+      if(this.lit)this.light(this.lit,false);
+      this.lit=part;if(part)this.light(part,true);
+    }
+    dispose(){
+      for(const rope of this.lines)rope.dispose();
+      if(this.anchor){this.anchor.removeFromParent();this.anchor.geometry.dispose();this.anchor.material.dispose();}
+      this.wash?.dispose();
+    }
+
+    // Places to take hold of: a line through the part and its thickness.
+    grips(){
+      const m=this.scene.model,deck=m.deckY,laser=m.id==='laser',list=[];
+      if(this.board)list.push({part:'board',a:[m.daggerX,deck-.02,0],b:[m.daggerX,deck+.08+this.board.position.y-this.boardY,0],r:.13});
+      if(this.hinge){
+        const up=clamp(-this.hinge.rotation.z/1.72,0,1);
+        list.push({part:'rudder',a:[m.rudderX-.05,deck+.05,0],b:[m.rudderX-.05-up*.75,mix(-.12,this.hinge.position.y+deck-.1,up),0],r:.13});
+      }
+      if(this.anchor)list.push({part:'anchor',a:[this.bow-.35,deck+.08,0],b:[this.bow+.18,deck+.02,0],r:laser?.10:.26});
+      if(this.car){const z=this.car.position.z;list.push({part:'traveller',a:[this.track.x,deck+.05,z-.1],b:[this.track.x,deck+.05,z+.1],r:.16});}
+      if(this.vang){const p=this.vang.path,k=p.length-3;list.push({part:'vang',a:[p[0],p[1],p[2]],b:[p[k],p[k+1],p[k+2]],r:laser?.07:.13});}
+      return list;
+    }
+  }
+
+  function partsOf(scene){
+    const root=scene.boatRoot;
+    if(!root||!global.SailingGear)return null;
+    return root.userData.gear||(root.userData.gear=new Parts(scene));
+  }
+  function update(scene,s,env){
+    const parts=partsOf(scene);if(!parts)return;
+    const gear=global.SailingGear.read(s,env);
+    if(!scene.isRemoteActor){
+      if(buoys?.scene!==scene)buoys=new Buoys(scene);
+      buoys.update(s,env,gear.mooring);
+    }
+    parts.update(s,env,gear);
+  }
+
+  // The part under the pointer. Small parts win over the sails behind them.
+  let ray=null;
+  function pick(scene,x,y,reach=16){
+    const parts=scene.boatRoot?.userData.gear;if(!parts)return null;
+    const T=scene.T,box=scene.canvas.getBoundingClientRect(),camera=scene.camera;
+    ray||={caster:new T.Raycaster(),at:new T.Vector2(),p:new T.Vector3(),q:new T.Vector3(),on:new T.Vector3(),line:new T.Vector3(),hits:[]};
+    const {caster,at,p,q,on,line,hits}=ray;
+    at.set((x-box.left)/box.width*2-1,1-(y-box.top)/box.height*2);caster.setFromCamera(at,camera);
+    const perPixel=2*Math.tan(camera.fov*Math.PI/360)/box.height;
+    let best=null,score=1;
+    const test=(part,r)=>{
+      const near=Math.sqrt(caster.ray.distanceSqToSegment(p,q,on,line))/Math.max(r,reach*perPixel*on.distanceTo(camera.position));
+      if(near<score){score=near;best=part;}
+    };
+    scene.hull.updateWorldMatrix(true,false);
+    for(const {part,a,b,r} of parts.grips()){
+      p.fromArray(a).applyMatrix4(scene.hull.matrixWorld);q.fromArray(b).applyMatrix4(scene.hull.matrixWorld);test(part,r);
+    }
+    if(buoys?.scene===scene&&parts.has.has('mooring'))for(const {mesh} of buoys.items){
+      if(!mesh.visible||mesh.position.distanceTo(camera.position)>160)continue;
+      p.copy(mesh.position);q.copy(p);q.y+=.6;test('mooring',.45);
+    }
+    if(best)return best;
+    let nearest=Infinity;
+    for(const sail of SAILS){
+      const mesh=parts.sail(sail);if(!mesh?.visible)continue;
+      hits.length=0;mesh.geometry.computeBoundingSphere();caster.intersectObject(mesh,false,hits);
+      if(hits[0]?.distance<nearest){nearest=hits[0].distance;best=sail;}
+    }
+    return best;
+  }
+  const highlight=(scene,part)=>scene.boatRoot?.userData.gear?.highlight(part);
+
+  // The ferry's diesel, smaller and quieter, for the yacht's auxiliary engine.
+  const voice={boatId:'ferry',time:0,motor:{shaft:0,throttle:0,thrust:0,bow:0,horn:0,ramp:0,moored:null}};
+  function engineVoice(s,env){
+    const G=global.SailingGear;
+    if(!s?.gear||!G||s.boatId==='ferry'||!G.list(s.boatId).includes('engine'))return null;
+    const e=G.read(s,env).engine;
+    if(!(e?.rpm>50))return null;
+    voice.time=s.time;Object.assign(voice.motor,{shaft:shaftOf(e),throttle:e.order||0,thrust:(e.thrust||0)*3});
+    return voice;
+  }
+
+  global.SailingGearView={update,pick,highlight,engineVoice};
+})(globalThis);

@@ -81,6 +81,8 @@
       this.order.throttle=Math.abs(ahead)<.08?0:Math.max(-1,Math.min(1,-ahead/1.6));
     }
     toggle(name){
+      // At any other quay she lies on ordinary mooring lines.
+      if(name==='moor'&&this.api.moor?.(!this.order.moor)){this.order.throttle=0;this.standing=false;return;}
       this.order[name]=!this.order[name];
       // Making fast means stopping the engine first.
       if(name==='moor'&&this.order.moor){this.order.throttle=0;this.standing=false;}
@@ -149,9 +151,9 @@
       this.standButton.setAttribute('aria-pressed',String(this.standing));this.standButton.classList.toggle('input-active',this.standing);
       const shaft=m.shaft||0;this.shaft.style.left=(shaft<0?50+shaft*50:50)+'%';this.shaft.style.width=Math.abs(shaft)*50+'%';
       for(const b of this.panel.querySelectorAll('[data-toggle]')){
-        const name=b.dataset.toggle,label=b.querySelector('span'),down=!!o[name];b.setAttribute('aria-pressed',String(down));
+        const name=b.dataset.toggle,label=b.querySelector('span'),down=!!o[name]||name==='moor'&&!!this.api.berthed?.();b.setAttribute('aria-pressed',String(down));
         if(name==='ramp')set(label,m.ramp>.02&&m.ramp<.98?(m.rampOrder?'Rampe ned ':'Rampe op ')+Math.round(m.ramp*100)+' %':down?'Hæv rampe':'Sænk rampe');
-        if(name==='moor')set(label,m.moored?'Kast los':'Fortøj');
+        if(name==='moor')set(label,m.moored||down?'Kast los':'Fortøj');
       }
       for(const b of this.panel.querySelectorAll('[data-hold]'))b.classList.toggle('input-active',this.held.has(b.dataset.hold));
       set(this.loadText,m.car?'1 bil om bord':m.passengers+' af 20 passagerer');

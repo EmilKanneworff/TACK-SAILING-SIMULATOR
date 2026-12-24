@@ -109,8 +109,10 @@
     // Foredeck, hatch, windlass and anchor.
     const deckN=14;for(let i=0;i<deckN;i++){const a=mix(-.05,6.05,i/deckN),b=mix(-.05,6.05,(i+1)/deckN),w=Math.max(.05,Math.min(widthAt(scene,a,FORE),widthAt(scene,b,FORE))-.03);kit.box((a+b)/2,FORE-.03,0,b-a+.01,.06,w*2,DECK);}
     kit.box(4.05,FORE+.22,0,.95,.44,1.05,WHITE);kit.box(4.05,FORE+.46,0,1.0,.05,1.1,GREY);kit.box(5.25,FORE+.15,0,.34,.30,.30,BLACK);
-    metal.box(6.62,2.38,0,.72,.07,.36,'#8d9598');metal.rod([6.55,2.32,0],[7.02,1.96,0],.045,'#4a5357');
-    for(const s of side)metal.rod([7.00,1.94,0],[6.82,2.06,s*.22],.05,'#3a4347',5,.015);
+    metal.box(6.62,2.38,0,.72,.07,.36,'#8d9598');
+    const anchor=new global.SailingBoatDetails.Kit(scene.T);
+    anchor.rod([6.55,2.32,0],[7.02,1.96,0],.045,'#4a5357');
+    for(const s of side)anchor.rod([7.00,1.94,0],[6.82,2.06,s*.22],.05,'#3a4347',5,.015);
     // Lower cabin and wheelhouse. Walls lean slightly inwards.
     const wall=(at,length,y0,y1,holes,lit)=>{
       // at(u,y,inset) maps a flat panel to the hull. Each panel has an outer
@@ -174,7 +176,7 @@
     kit.box(-1.1,-1.45,0,5.6,1.16,.22,RED);kit.box(-4.55,-1.98,0,2.6,.10,.18,RED);kit.box(-4.1,-1.2,0,.8,.65,.30,RED);metal.rod([-4.2,-1.35,0],[-5.0,-1.35,0],.05,'#a58a4c',8);
     for(const s of side)for(const x of [-5.6,-2.6])metal.drum(x,2.02,s*1.86,.055,.20,'#59646a');
     kit.place(new kit.T.TorusGeometry(.30,.065,8,20),'#ef5a2a',cabinBack(1.75)-.06,1.75,-1.0,0,Math.PI/2,0);
-    return {vaneAt:[mastX,6.60,0],vaneSize:.8,staff:[-5.95,1.95,1.55],ferry:true};
+    return {anchor,vaneAt:[mastX,6.60,0],vaneSize:.8,staff:[-5.95,1.95,1.55],ferry:true};
   }
   // The bridge as the skipper sees it. The front windows look over the desk.
   function interior(kit,metal){

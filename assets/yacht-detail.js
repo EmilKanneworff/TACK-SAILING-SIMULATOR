@@ -335,12 +335,17 @@
     // Traveller across the roof, on two feet clear of the hatch.
     const y=roof(SHEET_X,0)+.105;
     metal.tube([[SHEET_X,y,-.80],[SHEET_X,y,.80]],.018,BLACK,7);both(s=>kit.box(SHEET_X,y-.075,s*.76,.07,.14,.05,WHITE));
-    kit.box(SHEET_X,y+.03,0,.12,.05,.15,BLACK);both(s=>block(kit,SHEET_X,y+.085,s*.05));
+    // The car with its two sheaves is a part of its own, so it can be hauled along the track.
+    scene.travellerAt={x:SHEET_X,y:y+.03,span:.42,car:own=>{own.box(0,0,0,.12,.05,.15,BLACK);both(s=>block(own,0,.055,s*.05));}};
     // Boarding ladder folded on the step; furling drum, bow roller and mast gear.
     both(s=>tube(metal,[[-6.22,STEP+.035,s*.17],[-5.62,STEP+.050,s*.17]],.014,STEEL,0,7));for(const x of [-6.14,-5.98,-5.82,-5.66])kit.box(x,STEP+.052,0,.055,.022,.36,'#30363a');
     const tack=m.jibTackX,ty=deck(tack);kit.drum(tack,ty+.09,0,.085,.022,BLACK);kit.drum(tack,ty+.14,0,.052,.08,ROPE.pale);kit.drum(tack,ty+.19,0,.085,.022,BLACK);metal.rod([tack,ty,0],[tack-.03,ty+.34,0],.014,BLACK,7);
     tube(kit,[[tack,ty+.13,-.05],...range(4.4,-4.0,10).map(x=>[x,deck(x)+.06,-(rim(x)-.045)])],.0055,ROPE.pale,0,4);
     metal.rod([bow-.17,deck(bow)+.045,-.04],[bow-.17,deck(bow)+.045,.04],.026,BLACK,10);both(s=>metal.box(bow-.20,deck(bow)+.03,s*.045,.20,.06,.010,STEEL));
+    // The anchor rests on the roller as a mesh of its own, so it can leave it.
+    const anchor=new global.SailingBoatDetails.Kit(T),ay=deck(bow)+.095,steel='#98a2a4';
+    anchor.rod([bow-.62,ay,0],[bow+.10,ay-.01,0],.020,steel);
+    both(s=>{const p=[[bow+.15,ay-.02,0],[bow-.12,ay-.13,s*.17],[bow-.17,ay-.20,s*.04],[bow+.06,ay-.20,0]];anchor.quad(...p,steel);anchor.quad(...p.slice().reverse(),'#7f8a8d');});
     metal.box(m.mastX+.17,7.42,0,.34,.04,.10,BLACK);kit.ball(m.mastX+.40,7.55,0,.28,.115,.28,'#f1f1ea',16);kit.box(m.mastX+.12,9.2,0,.08,.13,.08,'#2c3033');
     kit.place(lathe(T,[[.17,0],[.165,.05],[.13,.075],[0,.08]],18),BLACK,m.mastX,roof(m.mastX,0)-.012,0);
 
@@ -351,7 +356,7 @@
     boom.add(pipe(T,[[-L+.05,-.080,.035],[-L*.5,-.088,.035],[-.12,-.080,.035]],.006,{sides:4}),ROPE.main);
     boom.add(pipe(T,[[-L+.05,-.080,-.035],[-L*.5,-.088,-.035],[-.12,-.080,-.035]],.006,{sides:4}),ROPE.green);
     scene.yachtMarks=marks;
-    return {boom,staff:[aft+.02,D+.50,1.30],flag:[.62,.47]};
+    return {boom,anchor,staff:[aft+.02,D+.50,1.30],flag:[.62,.47]};
   }
   // A small sheave between dark cheeks.
   function block(kit,x,y,z){
@@ -422,8 +427,8 @@
     }
     position.needsUpdate=true;
     // Mainsheet from the boom to the traveller and back.
-    const cos=Math.cos(s.boom),sin=Math.sin(s.boom),boomY=scene.rig.boomY,hang=d=>V(m.mastX-cos*d,boomY-.16,sin*d),car=shape.roof(SHEET_X,0)+.20;
-    scene.updateLine(scene.mainSheet,[hang(2.04),V(SHEET_X,car,.05),hang(2.24),V(SHEET_X,car,-.05)]);
+    const cos=Math.cos(s.boom),sin=Math.sin(s.boom),boomY=scene.rig.boomY,hang=d=>V(m.mastX-cos*d,boomY-.16,sin*d),car=shape.roof(SHEET_X,0)+.20,z=scene.travellerZ||0;
+    scene.updateLine(scene.mainSheet,[hang(2.04),V(SHEET_X,car,z+.05),hang(2.24),V(SHEET_X,car,z-.05)]);
     scene.updateLine(scene.vang,[V(m.mastX-.10,y.foot+.10,0),V(m.mastX-cos*1.55,boomY-.06,sin*1.55)]);
     const top=scene.foilerMastPoint(scene.rig.mastTop,s),quarter=BULKHEAD+.06,out=shape.beam(quarter)-.12;
     scene.updateLine(scene.backstay,[V(quarter,D,-out),top,V(quarter,D,out)]);
