@@ -9,13 +9,13 @@ Skala 1-10, hvor 10 ligner virkeligheden helt. Karaktererne er et skøn ud fra o
 | Båd | Kølvand | Vandkontakt og sprøjt | Fart og trim | Besætning | Skrog og detaljer | Hvorfor ikke højere |
 | --- | --- | --- | --- | --- | --- | --- |
 | Laserjolle | 8 | **7** | 8 | 8 | 8 | Under plan flyver der mest vand i læ. På fotoet af GBR ILCA 6 flyver det til begge sider |
-| Racer 32 | 8 | **7** | 8 | **7** | 8 | Sprøjtet er mindre end på J/99 og Melges 32 i 25 knob vind. Tre i trapez, hvor den rigtige har omkring otte på kanten |
+| Racer 32 | 8 | **7** | 8 | **7** | 8 | Sprøjtet er mindre end på J/99 og Melges 32 i 25 knob vind. Fire i trapez, hvor den rigtige har omkring otte på kanten |
 | Turbåd 43 | 8 | 8 | 8 | 8 | 8 | Agterskibet er smallere end på en Oceanis 43 |
 | AC75 | 8 | 8 | 8 | 8 | 8 | Sprøjtet når nu op mod dækket som hos Luna Rossa, men tågen er mere ensartet end på video. Ingen offentlig farttabel at kontrollere mod |
 | AC72 | 8 | 8 | 8 | 8 | **7** | På video er væggen af vand tættere, når et skrog rører havet. Sværdene er lige, hvor de rigtige er buede |
 | M/F Lillebjørn | 8 | 8 | 8 | 8 | 8 | Ingen video af den rigtige færge |
 
-**Under 8 efter tre runder:** Laserens og Racerens sprøjt når ikke op på fotoene af de vildeste øjeblikke. Spillets sprøjt følger skrogets fart mod vandet i netop den bølge, og optagelserne har roligere bølger end fotoene. Mere sprøjt ville kræve et tal uden fysisk grund, og det er fravalgt. AC-bådenes sprøjt blev lavet om efter en ny gennemgang af 15 billeder fra 9 videoer. Racer 32 beholder tre i trapez efter ejerens valg. AC72's sværd kræver en ny model af foilene.
+**Under 8 efter tre runder:** Laserens og Racerens sprøjt når ikke op på fotoene af de vildeste øjeblikke. Spillets sprøjt følger skrogets fart mod vandet i netop den bølge, og optagelserne har roligere bølger end fotoene. Mere sprøjt ville kræve et tal uden fysisk grund, og det er fravalgt. AC-bådenes sprøjt blev lavet om efter en ny gennemgang af 15 billeder fra 9 videoer. Racer 32 beholder fire i trapez efter ejerens valg. AC72's sværd kræver en ny model af foilene.
 
 ## Før og efter
 
@@ -65,12 +65,12 @@ Fart i knob på fladt vand. Vinden er i 10 meters højde. Hver celle er **spil /
 
 | Båd | Vinkel | 6 knob | 12 knob | 20 knob |
 | --- | --- | --- | --- | --- |
-| Racer 32 | 60° | 6,4 / 6,8 | 7,8 / 7,9 | 8,4 / 8,3 |
-| Racer 32 | 90° | 6,8 / 6,8 | 9,6 / 8,8 | 11,7 / 10,2 |
-| Racer 32 | 150° | 5,3 / 5,2 | 8,7 / 8,3 | 15,4 / 14,3 |
-| Turbåd 43 | 60° | 5,5 / 5,2 | 7,6 / 7,6 | 8,2 / 8,2 |
-| Turbåd 43 | 90° | 5,8 / 5,6 | 7,9 / 8,1 | 8,7 / 8,9 |
-| Turbåd 43 | 150° | 4,6 / 4,2 | 7,6 / 7,2 | 9,2 / 8,7 |
+| Racer 32 | 60° | 6,3 / 6,8 | 7,9 / 7,9 | 8,2 / 8,3 |
+| Racer 32 | 90° | 6,3 / 6,8 | 9,4 / 8,8 | 11,2 / 10,2 |
+| Racer 32 | 150° | 5,0 / 5,2 | 8,3 / 8,3 | 14,3 / 14,3 |
+| Turbåd 43 | 60° | 5,0 / 5,2 | 7,6 / 7,6 | 8,1 / 8,2 |
+| Turbåd 43 | 90° | 5,1 / 5,6 | 7,8 / 8,1 | 8,5 / 8,9 |
+| Turbåd 43 | 150° | 4,2 / 4,2 | 7,5 / 7,2 | 9,1 / 8,7 |
 
 "Rigtig" er beregnede målebreve for Melges 32 og Sun Odyssey 439 ([ORC 2024](https://github.com/jieter/orc-data)). Laseren sejler 6,7 knob ved 60°, 7,1 ved 90° og 4,9 på læns i 12 knob vind. [Day 2017](https://strathprints.strath.ac.uk/59980/1/Day_OE_2017_Performance_prediction_for_sailing_dinghies.pdf) giver ca. 6,3, 7,4 og på fladt vand 5,2-5,5.
 

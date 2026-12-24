@@ -6,7 +6,7 @@ const {spawn}=require('node:child_process');
 const path=require('node:path');
 test.use({launchOptions:{executablePath:process.env.CHROME_PATH||'/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',args:['--enable-unsafe-swiftshader']}});
 const game=process.env.TACK_URL||pathToFileURL(path.resolve('index.html')).href;
-test('three sailors move the centre of gravity, reduce heel and increase reaching speed in trapezes',async({page})=>{
+test('four sailors move the centre of gravity, reduce heel and increase reaching speed in trapezes',async({page})=>{
  await page.goto(game);
  await page.waitForFunction(()=>window.SAILING_GAME);
  const result=await page.evaluate(()=>{
@@ -47,15 +47,15 @@ test('three sailors move the centre of gravity, reduce heel and increase reachin
   return {length:c.length,mass:c.mass,crewMass:c.crewMass,samples,inner:run(2),outboard:run(3),turn:P.wrap(turn.theta-neutral.theta)/P.DEG};
  });
  expect(result.length).toBeCloseTo(9.75,4);
- // Melges 32 at 1714 kg (ORC certificate ITA177M32) and three sailors.
- expect(result.mass).toBe(1954);
- expect(result.crewMass).toBe(240);
+ // Melges 32 at 1714 kg (ORC certificate ITA177M32) and four sailors.
+ expect(result.mass).toBe(2034);
+ expect(result.crewMass).toBe(320);
  for(const {members,weight,displaced,cg,expectedCG} of result.samples){
-  expect(members).toHaveLength(3);
+  expect(members).toHaveLength(4);
   for(const member of members)expect(member.mass).toBeCloseTo(80,6);
   for(const key of ['x','y','z'])expect(cg[key]).toBeCloseTo(expectedCG[key],10);
-  expect(weight).toBeCloseTo(1954*9.81,6);
-  expect(displaced).toBeCloseTo(1954/1025,6);
+  expect(weight).toBeCloseTo(2034*9.81,6);
+  expect(displaced).toBeCloseTo(2034/1025,6);
  }
  for(const side of [-1,1]){
   const [,inner,outboard]=result.samples.filter(sample=>sample.side===side);
@@ -172,8 +172,8 @@ test('guest racing crew pose reaches the host through the real live service',asy
  test.setTimeout(60000);const services=[spawn(process.execPath,['server/index.js'],{env:{...process.env,PORT:'33120'},stdio:['ignore','pipe','inherit']}),spawn(process.execPath,['server/static.js'],{env:{...process.env,FRONTEND_PORT:'34120'},stdio:['ignore','pipe','inherit']})];await Promise.all(services.map(p=>new Promise((resolve,reject)=>{p.stdout.once('data',resolve);p.once('error',reject)})));const contexts=[],errors=[];
  try{for(let i=0;i<2;i++){const c=await browser.newContext({viewport:{width:900,height:600}});contexts.push(c);const p=await c.newPage();p.on('pageerror',e=>errors.push(e.message));await p.addInitScript(()=>window.FRI_VIND_REALTIME_URL='ws://127.0.0.1:33120');await p.goto('http://127.0.0.1:34120');await p.waitForFunction(()=>window.SAILING_GAME);if(i)await (await introOption(p, '#introBoat')).selectOption('dinghy');await (await introOption(p, '#introLobby')).click();await p.fill('#lobbyName',i?'Gæst':'Vært');if(i){await p.fill('#lobbyCodeInput',await contexts[0].pages()[0].locator('#lobbyCode').innerText());await p.click('#lobbyJoin')}else await p.click('#lobbyCreate');await expect(p.locator('#lobbyRoom')).toBeVisible();}
  const host=contexts[0].pages()[0],guest=contexts[1].pages()[0];await host.click('#lobbySail');await host.waitForFunction(()=>FriVindLobby.fleet.actors.size===1);await guest.waitForFunction(()=>FriVindLobby.fleet.synced);await guest.keyboard.press('3');
- await host.waitForFunction(()=>{const f=FriVindLobby.fleet,s=[...f.boats.values()][0],a=[...f.actors.values()][0];return s?.boatId==='dinghy'&&s.crewPose===3&&s.crewPoseBlend>2.9&&a?.visibleCrewPose?.members?.length===3&&a?.racingCrew?.length===2&&a.trapezeLines?.filter(x=>x.visible).length===3},null,{timeout:20000});
- const state=await host.evaluate(()=>{const f=FriVindLobby.fleet,s=[...f.boats.values()][0],a=[...f.actors.values()][0];const people=[a.person,...a.racingCrew.map(c=>c.person)];const joints=SailingBoats.crewPoseAt(s);return {crew:joints.members.length,visualCrew:people.length,mass:joints.segments.reduce((n,v)=>n+v.mass,0),head:joints.members.map(m=>Math.abs(m.head.z)),visualError:people.map((p,i)=>p.belt.position.distanceTo(a.V(a.visibleCrewPose.members[i].pelvis.x,a.visibleCrewPose.members[i].pelvis.y,a.visibleCrewPose.members[i].pelvis.z))),renderedMass:a.visibleCrewPose.segments.reduce((sum,v)=>sum+v.mass,0),side:Math.abs(s.crewSideBlend)}});expect(state.crew).toBe(3);expect(state.visualCrew).toBe(3);expect(state.mass).toBeCloseTo(240,5);expect(state.head.every(z=>z>1.35)).toBe(true);expect(state.visualError.every(e=>e<.001)).toBe(true);expect(state.renderedMass).toBeCloseTo(240,5);expect(state.side).toBeGreaterThan(.9);expect(errors).toEqual([]);
+ await host.waitForFunction(()=>{const f=FriVindLobby.fleet,s=[...f.boats.values()][0],a=[...f.actors.values()][0];return s?.boatId==='dinghy'&&s.crewPose===3&&s.crewPoseBlend>2.9&&a?.visibleCrewPose?.members?.length===4&&a?.racingCrew?.length===3&&a.trapezeLines?.filter(x=>x.visible).length===4},null,{timeout:20000});
+ const state=await host.evaluate(()=>{const f=FriVindLobby.fleet,s=[...f.boats.values()][0],a=[...f.actors.values()][0];const people=[a.person,...a.racingCrew.map(c=>c.person)];const joints=SailingBoats.crewPoseAt(s);return {crew:joints.members.length,visualCrew:people.length,mass:joints.segments.reduce((n,v)=>n+v.mass,0),head:joints.members.map(m=>Math.abs(m.head.z)),visualError:people.map((p,i)=>p.belt.position.distanceTo(a.V(a.visibleCrewPose.members[i].pelvis.x,a.visibleCrewPose.members[i].pelvis.y,a.visibleCrewPose.members[i].pelvis.z))),renderedMass:a.visibleCrewPose.segments.reduce((sum,v)=>sum+v.mass,0),side:Math.abs(s.crewSideBlend)}});expect(state.crew).toBe(4);expect(state.visualCrew).toBe(4);expect(state.mass).toBeCloseTo(320,5);expect(state.head.every(z=>z>1.35)).toBe(true);expect(state.visualError.every(e=>e<.001)).toBe(true);expect(state.renderedMass).toBeCloseTo(320,5);expect(state.side).toBeGreaterThan(.9);expect(errors).toEqual([]);
  await guest.click('#preferencesButton');
  await expect(guest.locator('#personalControls')).toBeVisible();
  const before=await host.evaluate(()=>SAILING_GAME.state.time);

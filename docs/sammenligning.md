@@ -37,18 +37,18 @@ Fart i knob på fladt vand, vind i 10 meters højde. "Rigtig" er målebrevene fo
 
 | Båd | Vinkel | 6 knob vind: før / nu / rigtig | 12 knob: før / nu / rigtig | 20 knob: før / nu / rigtig |
 | --- | --- | --- | --- | --- |
-| Racer 32 | 60° | 5,1 / 6,4 / 6,8 | 7,7 / 7,8 / 7,9 | 8,5 / 8,4 / 8,3 |
-| Racer 32 | 90° | 5,2 / 6,8 / 6,8 | 8,1 / 9,6 / 8,8 | 10,3 / 11,7 / 10,2 |
-| Racer 32 | 150° | 3,8 / 5,3 / 5,2 | 7,7 / 8,7 / 8,3 | 11,1 / 15,4 / 14,3 |
-| Turbåd 43 | 60° | 4,6 / 5,5 / 5,2 | 6,7 / 7,6 / 7,6 | 7,9 / 8,2 / 8,2 |
-| Turbåd 43 | 90° | 4,6 / 5,8 / 5,6 | 6,8 / 7,9 / 8,1 | 8,8 / 8,7 / 8,9 |
-| Turbåd 43 | 150° | 3,5 / 4,6 / 4,2 | 6,6 / 7,6 / 7,2 | 9,2 / 9,2 / 8,7 |
+| Racer 32 | 60° | 5,1 / 6,3 / 6,8 | 7,7 / 7,9 / 7,9 | 8,5 / 8,2 / 8,3 |
+| Racer 32 | 90° | 5,2 / 6,3 / 6,8 | 8,1 / 9,4 / 8,8 | 10,3 / 11,2 / 10,2 |
+| Racer 32 | 150° | 3,8 / 5,0 / 5,2 | 7,7 / 8,3 / 8,3 | 11,1 / 14,3 / 14,3 |
+| Turbåd 43 | 60° | 4,6 / 5,0 / 5,2 | 6,7 / 7,6 / 7,6 | 7,9 / 8,1 / 8,2 |
+| Turbåd 43 | 90° | 4,6 / 5,1 / 5,6 | 6,8 / 7,8 / 8,1 | 8,8 / 8,5 / 8,9 |
+| Turbåd 43 | 150° | 3,5 / 4,2 / 4,2 | 6,6 / 7,5 / 7,2 | 9,2 / 9,1 / 8,7 |
 
 Laserens 7,4 knob på halvvind og 6,7 på læns i 12 knob vind er målt med surf på bølger. På fladt vand regner samme kilde (Day 2017) med ca. 5,2-5,5 knob på læns. Spillet giver nu 7,1 på halvvind og 4,9-5,1 på læns.
 
 AC75 og AC72 løfter nu luvfoilen i 20 knob vind, når sejlet er trimmet. `tests/polar.test.js` holder øje med farten, og `tests/simulation.test.js` med foilene.
 
-Racer 32 er stadig 13-18 % for hurtig på 90-110° i 20 knob vind. Hun vejer 389 kg mindre end målebrevets båd, fordi tre i trapez erstatter 629 kg besætning.
+Racer 32 var 15 % for hurtig på 90° i 20 knob vind. Fokken manglede den modstand, den får, når skødet er fri af skinnen og ikke længere kan holde sejlet i form ([ORC VPP 2023](https://orc2.orc.org/rules/ORC%20VPP%20Documentation%202023.pdf), tabel 5.4: 0,04 ved 27° og 0,35 ved 60° relativ vind). Med den rettelse, fire i trapez og en gennaker på 103 m² er hun 10 % for hurtig dér og inden for 8 % i de andre punkter. Hun vejer 309 kg mindre end målebrevets båd, og det giver ca. 3 % mere fart.
 
 ## Fælles for alle både
 

@@ -13,7 +13,7 @@ Mål på vandlinje og dybgang er taget på den flydende båd i spillet. Kilder s
 | Båd | Længde / vandlinje | Bredde | Dybgang | Vægt | Skrog | Fart i 6 / 12 / 20 knob vind (halvvind) | Mangler eller afviger |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | Laserjolle | 4,23 / 3,67 m | 1,37 m | 0,95 m | 143 kg | Planende | 4,6 / 7,9 / 10,5 kn | Sejler 75 kg, den rigtige model bruger 80-85 kg |
-| Racer 32 | 9,75 / 8,93 m | 3,10 m | 2,12 m | 1.954 kg | Planende med køl | 7,1 / 10,1 / 12,6 kn | 240 kg besætning mod 629 kg. Tre i trapez er ejerens valg |
+| Racer 32 | 9,75 / 8,93 m | 3,10 m | 2,12 m | 2.034 kg | Planende med køl | 7,1 / 10,1 / 12,6 kn | 320 kg besætning mod 629 kg. Fire i trapez er ejerens valg |
 | Turbåd 43 | 13,10 / 12,52 m | 4,05 m | 2,07 m | 9.600 kg | Deplacement | 5,5 / 7,8 / 8,2 kn | Agterspejlet er for smalt |
 | AC75 | 20,7 / 16,3 m | 5,0 m | ca. 3 m | 6.900 kg | Foilbåd | 5,2 / 43 / 53 kn | Stort forsejl og lille storsejl. Vandlinjen er ikke skrevet ind |
 | AC72 | 22 / 20,4 m | 14 m | ca. 3,3 m | 6.900 kg | Flerskrog, foiler | 7,9 / 24 / 30 kn | Vinge 205 m² mod ca. 260. Lige sværd. Dybgang op til 4,4 m i virkeligheden |
@@ -68,7 +68,7 @@ Energien er lagt sammen fra 1,1 til 4 bådlængder bag båden. Resten går i vir
 | Vandlinje | Samme | Række 1, nederste vinkel | Hård kant, ingen spejling | F1 | F1 | 1 | 4 |
 | Trim og krængning | Melges 32: ca. 20-25° (skøn), otte på kanten | 30° ved hurtigste skøde i 16 knob. 42° ved hårdt skøde | Krænger for meget | For lidt vægt på kanten, og på "let" slækker eller reber besætningen ikke af sig selv (`physics.js`) | Besætningen slækker og fladgør sejlet på "let" | 2 | 5 |
 | Medvind | J/99 0:50: gennaker i 25-30 knob | Ingen gennaker over ca. 18 knob | Mangler | `maxWind` i `boats.js` og `sp.unsafe` i `physics.js` | Hæv grænsen, når stævnen kan holdes oppe | 2 | 5 |
-| Fart, sving, bremsning | ORC-tal | 10,2 til 5,7 kn i fuldt sving | 13-18 % for hurtig på halvvind i 20 knob | `boats.js`, modstandskurven | Justeres mod ORC | 2 | 6 |
+| Fart, sving, bremsning | ORC-tal | 10,2 til 5,7 kn i fuldt sving | Var 15 % for hurtig på halvvind i 20 knob, nu 10 % | `easedJib` i `physics.js`: fokken manglede modstand uden for skinnen | Modstand efter ORC VPP 2023, tabel 5.4 | 2 | 8 |
 
 ## Turbåd 43
 

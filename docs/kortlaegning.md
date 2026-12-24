@@ -36,12 +36,12 @@ Vandlinje og dybgang er målt på den båd, spillet faktisk lader flyde: Jeg sat
 | Bredde | 1,37 m | 3,10 m | 4,05 m | 5,00 m | 14,00 m | 4,23 m |
 | Bredde i vandlinjen, målt | 1,03 m | 1,87 m | 2,55 m | 2,40 m | 0,87 m pr. skrog | 3,17 m |
 | Dybgang, målt | 0,95 m | 2,12 m | 2,07 m | ca. 3 m med foilerne nede | ca. 3,3 m med foilerne nede | 2,28 m |
-| Vægt | 143 kg | 1.954 kg | 9.600 kg | 6.900 kg | 6.900 kg | 22.545 kg |
+| Vægt | 143 kg | 2.034 kg | 9.600 kg | 6.900 kg | 6.900 kg | 22.545 kg |
 | Heraf køl | – | 760 kg | 2.800 kg | – | – | 3.400 kg |
 | Storsejl + forsejl | 7,06 m² | 42,6 + 23,6 m² | 48 + 32 m² | 165 + 65 m² | 205 + 55 m² | – |
-| Ekstra sejl | – | Gennaker 125 m² | Code 0 90, gennaker 130, spiler 145 m² | – | – | – |
+| Ekstra sejl | – | Gennaker 103 m² | Code 0 90, gennaker 130, spiler 145 m² | – | – | – |
 | Skrogtype | Fladbundet, kan plane | Flad agter, kan plane | Deplacement | Skrog i luften, to foilarme | To smalle skrog, fire foiler | Deplacement, en skrue |
-| Besætning | 1 (75 kg) | 3 (240 kg) | 4 (300 kg) | 8 (720 kg) | 11 (990 kg) | 1 (85 kg) |
+| Besætning | 1 (75 kg) | 4 (320 kg) | 4 (300 kg) | 8 (720 kg) | 11 (990 kg) | 1 (85 kg) |
 
 ## Sammenlignet med rigtige både
 
@@ -65,9 +65,9 @@ Nærmeste rigtige båd er Melges 32. Tallene er fra målebrevet for "Big Bang" i
 | Længde og bredde | 9,75 og 3,10 m | 9,69 og 2,94 m | ✅ |
 | Dybgang | 2,12 m | 2,14 m | ✅ Rettet fra 1,68 m |
 | Vægt uden besætning | 1.714 kg | 1.714 kg | ✅ Rettet fra 1.960 kg |
-| Besætning | **3 personer, 240 kg** | 629 kg efter målebrevet, altså 7-8 personer | ⚠️ Men de tre hænger i trapez, hvilket Melges 32 ikke gør |
+| Besætning | **4 personer, 320 kg** | 629 kg efter målebrevet, altså 7-8 personer | ⚠️ Men de fire hænger i trapez, hvilket Melges 32 ikke gør |
 | Sejl | 42,6 + 23,6 m² | 42,6 + 23,6 m² | ✅ Rettet fra 35 + 20 m² |
-| Gennaker | 125 m² | 125 m² | ✅ Rettet fra 105 m² |
+| Gennaker | 103 m² | 125 m² i målebrevet. [Melges](https://melges.com/melges-32/) sælger 103 og 121 m² | ✅ Den mindste af de to, så dugen går fri af vandet |
 | Vandlinje til bølgeberegning (`referenceWaterline`) | – | – | ❓ Kølvandet gætter på 91 % af længden |
 
 ### Turbåd 43
@@ -117,7 +117,7 @@ Nærmeste rigtige båd er Sun Odyssey 439. Tallene er fra målebrevet for "Alba"
 
 ## Det vigtigste at rette her
 
-1. **Racer 32's besætning** er tre i trapez (240 kg) mod 629 kg på den rigtige båd. Sejl, køl og vægt er rettet (se `sammenligning.md`).
+1. **Racer 32's besætning** er fire i trapez (320 kg) mod 629 kg på den rigtige båd. Sejl, køl og vægt er rettet (se `sammenligning.md`).
 2. **Racer 32 og Turbåd 43 ligger med stævnen nede, allerede når de ligger stille** (0,5° og 1,0°). Derfor løfter bagenden sig, før sejlene trækker. Det er under rettelse i `agent/trim`.
 3. **`referenceWaterline` mangler på fire både.** Kølvandet gætter på 91 % af længden i stedet.
 4. **Færgen ligger 25 cm for dybt**, og dens vægt er et skøn.
