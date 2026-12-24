@@ -193,9 +193,9 @@ class FoamMap{
       if(white>.02)for(const side of [-1,1]){
         const rows=[];let out=0;
         for(let i=0;i<=9;i++){
-          const u=i/9,d=u*(run+.45),x=stem+.45-d,beat=1+.16*Math.sin(t*5.3+side+7*u)+.10*Math.sin(t*9.7+4*u);
+          const u=i/9,d=u*(run+.75),x=stem+.75-d,beat=1+.16*Math.sin(t*5.3+side+7*u)+.10*Math.sin(t*9.7+4*u);
           // The crest leaves the side at a slant and is left behind.
-          out=Math.max(out,(x<stem?w(x):0)+(.42+.85*Math.pow(u,.8))*(.45+.55*white)*Math.min(1,m.beam/4)*beat);
+          out=Math.max(out,(x<stem?w(x):0)+(.50+.95*Math.pow(u,.8))*(.45+.55*white)*Math.min(1,m.beam/4)*beat);
           const power=white*(1-u*u*u)*(.75+.25*beat);
           rows.push({a:at(x,side*(x<stem?Math.max(0,w(x)-.12):-.05)),b:at(x-.10*d,side*out),amount:[power,.42*power,.85*power,0]});
         }
@@ -262,7 +262,7 @@ const lift=`
   float foamRise(vec2 p){
     vec4 laid=textureLod(foamMap,(p-foamDrift)*foamFrame.z,1.);
     float lump=(textureLod(foamTile,(p-foamDrift)/6.1+vec2(time*.012,0.),3.).x*2.-1.)*3.2;
-    return laid.x*(.30+.13*lump)+laid.y*(.07+.03*lump)+laid.z*.05*lump;
+    return laid.x*(.38+.06*lump)+laid.y*(.07+.03*lump)+laid.z*.05*lump;
   }
   vec3 foamHeap(vec2 p,float away){
     if(foamFrame.w<.5||away>70.)return vec3(0.);
