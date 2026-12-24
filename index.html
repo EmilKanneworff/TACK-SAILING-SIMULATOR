@@ -1572,6 +1572,8 @@ if(typeof module!=='undefined'&&module.exports)module.exports=SailingMap;
 <script src="assets/gear-audio.js"></script>
 <script src="assets/ferry-bridge.js"></script>
 <script src="assets/engine-lever.js"></script>
+<script src="assets/trim-guide.js"></script>
+<script src="assets/sheet-faces.js"></script>
 <script src="assets/part-grips.js"></script>
 <script src="assets/gear-effects.js"></script>
 <script src="assets/knocks.js"></script>
@@ -5992,7 +5994,7 @@ class SeaAudio{
   }
 }
 const audio=new SeaAudio();
-let bridge=null,gear=null,engineLever=null;
+let bridge=null,gear=null,engineLever=null,sheetFace=null;
 function toast(message,seconds=4){$('toast').textContent=message;$('toast').hidden=false;toastTime=performance.now()+seconds*1000;}
 function clearInput(){
   bridge?.release();engineLever?.release();
@@ -7204,7 +7206,7 @@ function input(){
   if(R.active(state)||state.capsized)heldHelm.centre();
   gear?.hands(steeringInput(),!underEngine&&(haulPressed()||easePressed()||sheetPointer!==null));
   if(R.active(state))return{steer:0,steerDigital:true,trim:0,crewInput:null,crewPose:1,difficulty};
-  const trimKeys=!underEngine&&canTrimSelectedSail()?Number(haulPressed())-Number(easePressed()):0,cfg=P.configFor(state);
+  const trimKeys=!underEngine&&canTrimSelectedSail()&&!sheetFace?.take(power)?Number(haulPressed())-Number(easePressed()):0,cfg=P.configFor(state);
   const selected=selectedTrimLine();
   const time=clamp(env.controlRate??1,.35,2)*Sim.fixedDt;
   if(selected!=='main'&&trimKeys){
@@ -7454,6 +7456,7 @@ function updateLiveControls(){
     const value=String(Math.round(appliedPercent*10)/10);
     if(slider.value!==value)slider.value=value;
   }
+  sheetFace?.update(state,env,selected,appliedPercent/100,canTrim&&!isFerry()&&!engineLever?.on);
   if(dockVariant!=='a'){
     const fill=slider.value+'%';
     if(slider.style.getPropertyValue('--fill')!==fill)slider.style.setProperty('--fill',fill);
@@ -8226,6 +8229,7 @@ try{
   if(!P||!W||!B||!R||!globalThis.FoilingPhysics||!globalThis.THREE||!globalThis.SailingScene||!globalThis.SailingMap)throw Error('Den indbyggede spilkode er ikke fuldstændig. Hent filen igen.');
   bridge=new globalThis.TackFerryBridge({boat:()=>state?.boatId||env.boatId,toast,setText,wake:()=>audio.start(),moor:moorFerry,berthed:()=>!!globalThis.TackGear?.command.berth});
   engineLever=createEngineLever();
+  const face=globalThis.TackSheetFace.FACES[+new URLSearchParams(location.search).get('skoede')-1];if(face&&matchMedia('(min-width:1001px)').matches)sheetFace=globalThis.TackDebugFace=new globalThis.TackSheetFace(P,face,setText);
   gear=createGearPanel();
   reset();world=new SailingScene(THREE,$('sea'),P,effectiveQuality,{boatId:state.boatId});
   raceMap=new SailingMap($('map'),{keepView:true,fullBleed:true,windIndicator:$('mapWind'),onTap:event=>{
