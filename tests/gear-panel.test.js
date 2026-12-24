@@ -225,3 +225,34 @@ test('the fold-out opens from the keyboard and gives the helm back', async ({ pa
   // As with the game's other panels, the helm has the keys again.
   await expect(page.locator('#sea')).toBeFocused();
 });
+
+test('the dock goes away and comes back, and she still answers her keys', async ({ page }) => {
+  await sail(page, 'yacht');
+  const dock = page.locator('#sailingDock'), tab = page.locator('#dockToggle');
+  await page.locator('button[data-family=sail]').click();
+  await tab.click();
+  await expect(dock).toBeHidden(); await expect(page.locator('#gearFold')).toBeHidden();
+  await expect(tab).toHaveAttribute('aria-expanded', 'false'); await expect(page.locator('#sea')).toBeFocused();
+  // A tool's own controls still open, inside the screen.
+  await page.keyboard.press('KeyF');
+  const fold = page.locator('#gearFold');
+  if (await fold.isVisible()) {
+    const box = await fold.boundingBox(), size = page.viewportSize();
+    expect(box.y).toBeGreaterThan(0); expect(box.y + box.height).toBeLessThanOrEqual(size.height);
+  }
+  await page.keyboard.press('ArrowRight', { delay: 300 });
+  expect(await page.evaluate(() => Math.abs(SAILING_GAME.state.helmTarget ?? SAILING_GAME.state.rudder))).toBeGreaterThan(0);
+  await page.keyboard.press('Digit7');
+  await expect(dock).toBeVisible(); await expect(tab).toHaveAttribute('aria-expanded', 'true');
+});
+
+test('on a phone the steering keys stay when the dock is put away', async ({ browser }) => {
+  const context = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true }), page = await context.newPage();
+  await sail(page, 'laser');
+  await page.locator('#dockToggle').tap();
+  await expect(page.locator('#speedCard')).toBeHidden();
+  for (const id of ['steerLeftKey', 'steerRightKey', 'touchHaul', 'touchEase']) await expect(page.locator('#' + id)).toBeVisible();
+  await page.locator('#dockToggle').tap();
+  await expect(page.locator('#speedCard')).toBeVisible();
+  await context.close();
+});

@@ -55,7 +55,8 @@
     }
     place(){
       if(this.folded.hidden)return;
-      const dock=this.dock.getBoundingClientRect(),at=this.anchor?.getClientRects().length?this.anchor.getBoundingClientRect():dock,width=this.folded.offsetWidth;
+      // With the dock put away the fold-out stands at the bottom of the screen.
+      const seen=this.dock.getBoundingClientRect(),dock=seen.height?seen:new DOMRect(0,innerHeight-30,innerWidth,30),at=this.anchor?.getClientRects().length&&this.anchor!==this.dock?this.anchor.getBoundingClientRect():dock,width=this.folded.offsetWidth;
       this.folded.style.left=Math.max(8,Math.min(Math.max(dock.right-width,8),at.left+at.width/2-width/2))+'px';
       // On a phone held sideways the open dock leaves no room above it. There the
       // fold-out lies over the dock and stops at the steering keys.

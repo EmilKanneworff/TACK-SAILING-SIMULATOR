@@ -180,3 +180,42 @@ test('the planking stays wet where a wave reached and dries from the top',async(
   expect(at(21.9)-at(3.9)).toBeLessThan(.04);
   expect(Math.abs(result.starboard-result.port)).toBeGreaterThan(.5);
 });
+
+test('foil spray stands higher the faster she flies, and fine water hangs in the air',async({page})=>{
+  await open(page);
+  const result=await page.evaluate(()=>{
+    const {scene}=SAILING_GAME,out={};
+    for(const boat of ['ac75','ac72'])out[boat]=[6,12,20].map(speed=>{
+      sail(boat,{speed,wind:9,change:s=>{s.heave=1.1;}});
+      const g=scene.foamPoints.geometry,n=g.drawRange.count,p=g.attributes.position,heights=[];
+      for(let i=0;i<n;i++)heights.push(p.getY(i));
+      return {n,top:heights.sort((a,b)=>a-b)[Math.floor(n*.98)]||0,wild:heights.some(h=>!Number.isFinite(h))};
+    });
+    // One heavy drop and one of mist, thrown up equally hard.
+    const drop=fall=>{const {s,live}=sail('laser',{seconds:.2,wind:9}),q={x:s.x+30,y:s.y,h:.2,vx:0,vy:0,vh:4,ax:0,ay:0,t:s.time,size:.1,alpha:1,landing:null};scene.flight(q,fall,{vx:10,vy:0},3);
+      let up=0,air=0;for(let i=0;i<60;i++){s.time+=1/30;scene.spray=scene.spray.filter(p=>p===q);if(!i)scene.spray=[q];scene.updateSprayGeometry(s,live);if(!scene.spray.includes(q))break;up=Math.max(up,scene.foamPoints.geometry.attributes.position.getY(0));air=i/30;}
+      return {up,air};};
+    out.stone=drop(0);out.mist=drop(2);return out;
+  });
+  console.log(JSON.stringify(result));
+  for(const boat of ['ac75','ac72']){
+    const [slow,mid,fast]=result[boat];
+    expect(fast.wild).toBe(false);
+    expect(mid.top,boat).toBeGreaterThan(slow.top);expect(fast.top,boat).toBeGreaterThan(mid.top*1.3);
+    // About deck height at forty knots, and never a wall over the boat.
+    expect(fast.top,boat).toBeGreaterThan(1.1);expect(fast.top,boat).toBeLessThan(4);
+  }
+  // The air stops mist sooner, and then holds it up.
+  expect(result.mist.up).toBeLessThan(result.stone.up);
+  expect(result.mist.air).toBeGreaterThan(result.stone.air*.75);
+});
+
+test('a planing hull leaves white water across her wake, and a slow one does not',async({page})=>{
+  await open(page);
+  const result=await page.evaluate(()=>['laser','yacht'].map(boat=>[.25,.8].map(froude=>{
+    const {fx}=sail(boat,{speed:froude*Math.sqrt(9.81*SailingBoats.get(boat).length),waves:.6,seconds:4,wind:9});
+    return Math.max(0,...(fx.tracks.sternPort||[]).map(p=>p.boil||0));
+  })));
+  console.log(JSON.stringify(result));
+  for(const [slow,fast] of result){expect(slow).toBe(0);expect(fast).toBeGreaterThan(.4);}
+});

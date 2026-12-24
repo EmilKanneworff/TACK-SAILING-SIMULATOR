@@ -11,11 +11,11 @@ Skala 1-10, hvor 10 ligner virkeligheden helt. Karaktererne er et skøn ud fra o
 | Laserjolle | 8 | **7** | 8 | 8 | 8 | Under plan flyver der mest vand i læ. På fotoet af GBR ILCA 6 flyver det til begge sider |
 | Racer 32 | 8 | **7** | 8 | **7** | 8 | Sprøjtet er mindre end på J/99 og Melges 32 i 25 knob vind. Tre i trapez, hvor den rigtige har omkring otte på kanten |
 | Turbåd 43 | 8 | 8 | 8 | 8 | 8 | Agterskibet er smallere end på en Oceanis 43 |
-| AC75 | 8 | **7** | 8 | 8 | 8 | På video af Luna Rossa når sprøjtet fra foilen op i dækshøjde med tåge bagud. I spillet er det lavere. Ingen offentlig farttabel at kontrollere mod |
-| AC72 | 8 | **7** | 8 | 8 | **7** | Sprøjtet er meget mindre end på video. Sværdene er lige, hvor de rigtige er buede |
+| AC75 | 8 | 8 | 8 | 8 | 8 | Sprøjtet når nu op mod dækket som hos Luna Rossa, men tågen er mere ensartet end på video. Ingen offentlig farttabel at kontrollere mod |
+| AC72 | 8 | 8 | 8 | 8 | **7** | På video er væggen af vand tættere, når et skrog rører havet. Sværdene er lige, hvor de rigtige er buede |
 | M/F Lillebjørn | 8 | 8 | 8 | 8 | 8 | Ingen video af den rigtige færge |
 
-**Under 8 efter tre runder:** Laserens og Racerens sprøjt når ikke op på fotoene af de vildeste øjeblikke. Spillets sprøjt følger skrogets fart mod vandet i netop den bølge, og optagelserne har roligere bølger end fotoene. Mere sprøjt ville kræve et tal uden fysisk grund, og det er fravalgt. AC-bådenes sprøjt fik først 8, men blev sat ned efter en ny gennemgang af 15 billeder fra 9 videoer. Racer 32 beholder tre i trapez efter ejerens valg. AC72's sværd kræver en ny model af foilene.
+**Under 8 efter tre runder:** Laserens og Racerens sprøjt når ikke op på fotoene af de vildeste øjeblikke. Spillets sprøjt følger skrogets fart mod vandet i netop den bølge, og optagelserne har roligere bølger end fotoene. Mere sprøjt ville kræve et tal uden fysisk grund, og det er fravalgt. AC-bådenes sprøjt blev lavet om efter en ny gennemgang af 15 billeder fra 9 videoer. Racer 32 beholder tre i trapez efter ejerens valg. AC72's sværd kræver en ny model af foilene.
 
 ## Før og efter
 
@@ -30,6 +30,10 @@ Venstre side er før, højre er efter. Samme vind, bølger, kurs og kamera. Skø
 | ![AC75 før og efter](billeder/ac75.jpg) | ![AC72 før og efter](billeder/ac72.jpg) | ![Lillebjørn før og efter](billeder/ferry.jpg) |
 
 Referencebillederne ligger ikke i projektet, fordi andre har rettighederne. Brug linkene i [referencer.md](referencer.md).
+
+![AC75, AC72, Laser og Racer 32 i 20 knob vind](billeder/sproejt.jpg)
+
+Sprøjt og spor i 20 knob vind. Til venstre før den sidste rettelse, til højre efter. Fra toppen: AC75, AC72, Laser og Racer 32.
 
 ## Fejl, årsag og rettelse
 
@@ -46,6 +50,9 @@ Referencebillederne ligger ikke i projektet, fordi andre har rettighederne. Brug
 | AC75 fra stilstand | Lagde sig 52° over på "let" | Skødet var rigtigt til flyvning, men for stramt ved lav fart | Besætningen slækker, til hun flyver. Nu ca. 6° ved 70 % skøde |
 | AC75 fra menuen | Spillet gik i stå | En værdi manglede i det første skridt. Fejlen opstod under dette arbejde og har ikke været udgivet | Rettet, og `tests/first-seconds.test.js` starter nu alle både på begge niveauer |
 | AC75 slip skøder | Hun sejlede videre med næsten samme fart | Kun storsejlet blev sluppet. Fokken stod stadig trimmet og trak | Fokken slippes med. På 60° i 6 m/s falder farten fra 5,7 til 0,8 knob på 30 sekunder |
+| Foilernes sprøjt | En lav stribe, uanset om båden sejlede 25 eller 50 knob | Sprøjtets fart var et fast tal på højst 3,3 m/s, og for mange små prikker gjorde sporet kort | Farten følger nu bådens: 0,49 gange farten, regnet ud fra Hoerners modstand for sprøjt (1965). Skyen når op mod dækket ved 40 knob |
+| Tåge og fine dråber | Al tåge faldt som sten | Luftens modstand manglede | Fine dråber synker med deres egen faste fart (Gunn og Kinzer 1949) og driver med vinden. Gælder alle både |
+| Spor efter planende både | Grønt vand med pletter bag Laser og Racer 32, hvor videoerne viser et helt hvidt spor | Skumtegningen kunne højst dække 70 % af vandet | Skrog, der sejler fra deres egen bølge, pisker vandet helt hvidt. Kølbåde gør det i bølger, men ikke på fladt vand |
 | Hav | For få skumtoppe | Skum begyndte først ved for meget vind | Dækning efter Monahan og O'Muircheartaigh (1980) |
 | Besætning | Sad oven på spil, for højt eller frit i luften | Pladserne passede ikke til dækket | Nye stillinger på alle både, og AC-besætninger ved håndsving |
 | Færgen | Kasseformet, gyngede i havn og drejede forkert i bak | Lige linjer, bølger inde i havnen og fejl i rorets retning | Buet linje, skrå stævn, roligt havnevand og rettet styring |
