@@ -239,7 +239,7 @@
       // A restart, another boat or a long gap starts from the state itself.
       const fresh=this.time===null||s.time<this.time-.02||s.time-this.time>3;
       if(fresh){this.shown.preventer=gear.preventer?.on?1:0;this.shown.lines.length=0;}
-      const step=fresh?0:Math.max(0,s.time-this.time);this.time=s.time;this.hullPlaced=false;
+      const step=fresh?0:Math.max(0,s.time-this.time);this.time=s.time;this.state=s;this.hullPlaced=false;
       if(this.board)this.board.position.y=this.boardY+(1-gear.board)*this.boardLift;
       if(this.hinge)this.hinge.rotation.z=-(1-gear.rudderDown)*1.72;
       if(this.vang)this.updateVang(gear);
@@ -349,7 +349,7 @@
         rope.hang(a.x,a.y,a.z,q.x,q.y+.70,q.z,Math.max(0,.30-.05*Math.hypot(q.x-a.x,q.z-a.z))+.03);
         rope.mesh.visible=true;
       }
-      shown.length=n;
+      this.shownMooring=!!at;shown.length=n;
       for(let i=n;i<this.ropes.length;i++)this.ropes[i].mesh.visible=false;
     }
     updateEngine(s,env,step,gear){
@@ -368,10 +368,17 @@
         material.emissive.set(on?GLOW:'#000000');material.emissiveIntensity=on?(SAILS.includes(part)?.35:1.1):1;
       }
     }
+    // Nothing to see of it now: stowed, rolled up or taken down.
+    away(part){
+      const own=part==='anchor'?[this.stowed,this.anchor]:part==='fenders'?[this.fenders]:SAILS.includes(part)?[this.sail(part)]:null;
+      return !!own&&!own.some(mesh=>mesh?.visible);
+    }
     highlight(part){
       if(part===this.lit)return;
       if(this.lit)this.light(this.lit,false);
       this.lit=part;if(part)this.light(part,true);
+      // What has no paint of its own gets a soft light around it instead.
+      global.TackPartGrips?.halo(this,this.materials[part]&&!this.away(part)?null:part);
     }
     dispose(){
       for(const rope of this.lines)rope.dispose();
@@ -390,7 +397,7 @@
       if(this.anchor)list.push({part:'anchor',a:[this.bow-.35,deck+.08,0],b:[this.bow+.18,deck+.02,0],r:laser?.10:.26});
       if(this.car){const z=this.car.position.z;list.push({part:'traveller',a:[this.track.x,deck+.05,z-.1],b:[this.track.x,deck+.05,z+.1],r:.16});}
       if(this.vang){const p=this.vang.path,k=p.length-3;list.push({part:'vang',a:[p[0],p[1],p[2]],b:[p[k],p[k+1],p[k+2]],r:laser?.07:.13});}
-      return list;
+      return list.concat(global.TackPartGrips?.grips(this)||[]);
     }
   }
 
@@ -418,14 +425,16 @@
     const {caster,at,p,q,on,line,hits}=ray;
     at.set((x-box.left)/box.width*2-1,1-(y-box.top)/box.height*2);caster.setFromCamera(at,camera);
     const perPixel=2*Math.tan(camera.fov*Math.PI/360)/box.height;
-    let best=null,score=1;
+    let best=null,score=Infinity;
+    // On the part itself comes first, and then what is nearest on the screen.
     const test=(part,r)=>{
-      const near=Math.sqrt(caster.ray.distanceSqToSegment(p,q,on,line))/Math.max(r,reach*perPixel*on.distanceTo(camera.position));
+      const off=Math.sqrt(caster.ray.distanceSqToSegment(p,q,on,line)),pixels=off/(perPixel*on.distanceTo(camera.position)),near=off<r?off/r:pixels<reach?1+pixels:Infinity;
       if(near<score){score=near;best=part;}
     };
     scene.hull.updateWorldMatrix(true,false);
-    for(const {part,a,b,r} of parts.grips()){
-      p.fromArray(a).applyMatrix4(scene.hull.matrixWorld);q.fromArray(b).applyMatrix4(scene.hull.matrixWorld);test(part,r);
+    for(const {part,a,b,r,world} of parts.grips()){
+      p.fromArray(a);q.fromArray(b);if(!world){p.applyMatrix4(scene.hull.matrixWorld);q.applyMatrix4(scene.hull.matrixWorld);}
+      test(part,r);
     }
     if(buoys?.scene===scene&&parts.has.has('mooring'))for(const {mesh} of buoys.items){
       if(!mesh.visible||mesh.position.distanceTo(camera.position)>160)continue;

@@ -190,7 +190,11 @@ test('the board answers a click on the boat, and a drag still looks around', asy
       if (SailingGearView.pick(SAILING_GAME.scene, x, y, 6) === 'board') return { x, y };
     return null;
   });
+  // A press opens the board's card, and the order is given there.
   await page.mouse.click(again.x, again.y);
+  expect(await orders(page)).toEqual({});
+  await expect(page.locator('#gearFold')).toHaveAttribute('aria-label', 'Sværd');
+  await page.locator('#gearFold').getByRole('button', { name: 'Halvt', exact: true }).click();
   expect(await orders(page)).toEqual({ board: .5 });
 });
 

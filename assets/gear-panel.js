@@ -287,10 +287,7 @@
           setText(output,slider.text(v,c));input.setAttribute('aria-valuetext',output.textContent);input.disabled=!!tool.view(c).off;
         };
       }else if(tool.detail==='pilot'){
-        const top=row(),turns=row(),course=button(top,'Hold kurs','Hold kursen',c=>this.order('pilot',{mode:'course',value:c.s.theta})),wind=button(top,'Hold vindvinkel','Hold vinklen til vinden',c=>this.order('pilot',{mode:'wind',value:c.s.wind?.twa??0}));
-        // Plus is to starboard in both modes. That lowers theta, and brings a
-        // wind on the starboard side closer to the bow.
-        const turn=degrees=>c=>{const p=c.command.pilot;if(p)this.order('pilot',{mode:p.mode,value:wrap(p.value-degrees*DEG)});};
+        const top=row(),turns=row(),course=button(top,'Hold kurs','Hold kursen',()=>this.pilotHold('course')),wind=button(top,'Hold vindvinkel','Hold vinklen til vinden',()=>this.pilotHold('wind')),turn=degrees=>()=>this.pilotTurn(degrees);
         const steps=[button(turns,'−10°','10 grader mod bagbord',turn(-10)),button(turns,'−1°','1 grad mod bagbord',turn(-1))];
         const value=make('output');turns.append(value);
         steps.push(button(turns,'+1°','1 grad mod styrbord',turn(1)),button(turns,'+10°','10 grader mod styrbord',turn(10)));
@@ -324,6 +321,16 @@
     stopEngine(){this.order('engine',null);}
     setEngine(v){this.order('engine',v);if(v){this.order('heaveTo',null);if(this.ordered('berth'))this.order('berth',null);}}
     stepEngine(by){const now=global.TackGear?.command.engine??0,next=clamp(Math.round((now+by)*10)/10,-1,1);this.setEngine(now*next<0?0:next);}
+    pilotHold(mode){const {s}=this.context();this.order('pilot',{mode,value:mode==='course'?s.theta:s.wind?.twa??0});}
+    // Plus is to starboard in both modes. That lowers theta, and brings a wind on
+    // the starboard side closer to the bow.
+    pilotTurn(degrees){const p=global.TackGear?.command.pilot;if(p)this.order('pilot',{mode:p.mode,value:wrap(p.value-degrees*DEG)});}
+    // One notch on a tool that slides.
+    step(tool,sign){
+      const c=this.context(),{slider}=tool,off=tool.view(c).off;if(off){this.say(off+'.');return;}
+      const next=clamp(slider.get(c)+sign*tool.step,slider.min,slider.max);
+      slider.set(Math.round(next*100)/100,this);this.say(tool.name+': '+slider.text(next,c),2);
+    }
     stepRode(by){
       const a=this.context().g.anchor;if(a.phase!=='down'){this.say('Ankeret skal ligge på bunden først.');return;}
       const most=global.SailingGear.ANCHOR?.[this.boat],full=most?most.chain+most.rope:120;
@@ -343,15 +350,11 @@
       }
       if((code==='Digit8'||code==='Digit9')&&c.g.anchor.phase!=='stowed')return run(()=>this.stepRode(code==='Digit9'?5:-5));
       const tool=TOOLS.find(t=>t.key===code&&t.on(c));if(!tool)return false;
-      if(tool.step)return run(()=>{
-        const off=tool.view(c).off;if(off){this.say(off+'.');return;}
-        const {slider}=tool,next=clamp(slider.get(c)+(shiftKey?-1:1)*tool.step,slider.min,slider.max);
-        slider.set(Math.round(next*100)/100,this);this.say(tool.name+': '+slider.text(next,c),2);
-      });
+      if(tool.step)return run(()=>this.step(tool,shiftKey?-1:1));
       if(!repeat){if(tool.view(c).pressed)run(()=>this.turnOff(tool));else this.press(tool);}
       return true;
     }
-    escape(){return !!this.layout?.close();}
+    escape(){return !!this.layout?.close()||!!this.card?.reveal(false);}
 
     // ---- The boat itself -------------------------------------------------
     pointer(){
@@ -359,15 +362,16 @@
       this.sea=sea;this.tip=make('div',{class:'part-tip','aria-hidden':'true',hidden:''},make('b'),make('small'),make('kbd'));
       document.getElementById('hud').append(this.tip);
       sea.addEventListener('pointerdown',event=>{
-        this.hover(null);this.layout?.close();
+        // A part's card waits for the press to end: a drag only turns the camera.
+        this.hover(null);if(!this.card?.shown)this.layout?.close();
         down=event.isPrimary&&event.button===0?{id:event.pointerId,x:event.clientX,y:event.clientY,at:performance.now()}:null;
       });
       sea.addEventListener('pointerup',event=>{
         const from=down;down=null;
-        if(!from||from.id!==event.pointerId||performance.now()-from.at>450||!this.api.ready())return;
+        if(!from||from.id!==event.pointerId||performance.now()-from.at>700||!this.api.ready())return;
         const touch=event.pointerType!=='mouse';
         if(Math.hypot(event.clientX-from.x,event.clientY-from.y)>(touch?10:5))return;
-        this.pressPart(global.SailingGearView?.pick(this.api.scene(),event.clientX,event.clientY,touch?24:14));
+        this.card?.press(global.SailingGearView?.pick(this.api.scene(),event.clientX,event.clientY,touch?24:14)||null,event);
       });
       sea.addEventListener('pointercancel',()=>{down=null;});
       sea.addEventListener('pointermove',event=>{
@@ -382,28 +386,19 @@
     }
     hover(part,x=0,y=0){
       if(!part&&!this.hovered)return;
-      const tool=part&&this.tool(part),{setText}=this.api;
+      const {setText}=this.api;
       if(part!==this.hovered){
-        this.hovered=part;this.sea.classList.toggle('on-part',!!part);this.light(part);this.tip.hidden=!tool;
-        if(tool){
-          const v=tool.view(this.context()),[name,state,key]=this.tip.children;
-          setText(name,v.name||tool.name);setText(state,v.off&&!v.pressed&&!tool.sail?v.off:v.full||v.state);
-          setText(key,tool.hint||'');key.hidden=!tool.hint;
+        const about=part&&this.card?.actions.describe(part);
+        this.hovered=part;this.sea.classList.toggle('on-part',!!about);this.light(part);this.tip.hidden=!about;
+        if(about){
+          const [name,state,key]=this.tip.children;
+          setText(name,about.name);setText(state,about.reason||about.state);setText(key,about.key||'');key.hidden=!about.key;
         }
       }
-      if(tool)this.tip.style.transform='translate('+Math.min(x+16,innerWidth-this.tip.offsetWidth-8)+'px,'+Math.max(8,y-40)+'px)';
+      if(!this.tip.hidden)this.tip.style.transform='translate('+Math.min(x+16,innerWidth-this.tip.offsetWidth-8)+'px,'+Math.max(8,y-40)+'px)';
     }
-    light(part){const scene=this.api.scene?.();if(scene)global.SailingGearView?.highlight(scene,part);}
-    pressPart(part){
-      const tool=part&&this.tool(part);if(!tool)return;
-      if(tool.sail){
-        // The canvas is large and is pressed by accident. Choosing which sail
-        // the sheet trims is harmless.
-        this.api.chooseSail(tool.sail);const v=tool.view(this.context());
-        this.say(v.name+': '+v.full+'. Skødet styrer det nu.',3);return;
-      }
-      this.press(tool,this.layout?.buttonOf(tool.id));
-    }
+    // The part whose card is open stays lit.
+    light(part){const scene=this.api.scene?.();if(scene)global.SailingGearView?.highlight(scene,part||this.card?.shown||null);}
   }
   const sailIcon=type=>'<span class="sail-plan-icon" data-shape="'+type+'" aria-hidden="true"><i></i></span>';
   // Boats without the gear simulation still sail; they only have no gear.

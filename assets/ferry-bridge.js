@@ -69,26 +69,28 @@
       this.order.throttle=now*change<0&&next*change>=0?0:Math.max(-1,Math.min(1,next));
       return now*change<0&&this.order.throttle===0;
     }
-    neutral(){this.standing=false;this.braking=null;this.order.throttle=0;}
+    // Sets the lever by hand. Close to the middle it falls into neutral.
+    setThrottle(v){this.standing=false;this.braking=null;this.order.throttle=Math.abs(v)<.04?0:Math.max(-1,Math.min(1,v));}
+    neutral(){this.setThrottle(0);}
     stand(){this.standing=!this.standing;this.braking=null;if(!this.standing)this.order.throttle=0;}
     shaftOf(state){return state.motor?.shaft;}
     // Brings her to rest as a skipper does it: a firm pull against the way until
     // the shaft has just enough left in it, and then out of gear. `cut` is set
-    // while it runs down. If wind or sea still carry her, one more pull is given.
+    // while it runs down. If wind or sea still carry her, she gets up to two more.
     standStill(state){
       const shaft=this.shaftOf(state);if(shaft==null)return;
       const way=state.vx*Math.cos(state.theta)+state.vy*Math.sin(state.theta);
       // Where she ends if the shaft is let go now: it still pulls as it stops.
-      const ahead=way+shaft*Math.abs(shaft)*.9,b=this.braking??={from:Math.sign(ahead)||1,cut:0};
-      if(ahead*b.from<.08){b.cut||=1;this.order.throttle=0;}
+      const ahead=way+shaft*Math.abs(shaft)*.9,b=this.braking??={from:Math.sign(ahead)||1,cut:0,pulls:1};
+      if(ahead*b.from<-.1){b.cut||=1;this.order.throttle=0;}
       else if(!b.cut)this.order.throttle=-b.from*Math.max(.35,Math.min(1,Math.abs(ahead)/1.6));
       if(b.cut&&Math.abs(shaft)<.12){
-        if(Math.abs(way)<.3||b.again)this.neutral();else this.braking={from:Math.sign(ahead)||1,cut:0,again:true};
+        if(Math.abs(way)<.2||b.pulls>2)this.neutral();else this.braking={from:Math.sign(ahead)||1,cut:0,pulls:b.pulls+1};
       }
     }
     wire(root,slider){
       this.slider=slider;
-      slider.oninput=()=>{const v=+slider.value/100;this.standing=false;this.order.throttle=Math.abs(v)<.04?0:v;};
+      slider.oninput=()=>this.setThrottle(+slider.value/100);
       // The next key should steer the ship, not the slider.
       slider.onchange=()=>document.getElementById('sea').focus({preventScroll:true});
       for(const b of root.querySelectorAll('[data-lever]')){
@@ -120,12 +122,20 @@
       const panel=this.mountPanel('bridge','Kommandobro',PANEL);
       this.loadText=$('bridgeLoad');this.berthText=$('bridgeBerth');this.revsText=$('bridgeRevs');
       for(const b of panel.querySelectorAll('[data-toggle]'))b.onclick=()=>this.toggle(b.dataset.toggle);
-      for(const b of panel.querySelectorAll('[data-hold]')){
-        const release=()=>this.held.delete(b.dataset.hold);
-        b.onpointerdown=e=>{b.setPointerCapture?.(e.pointerId);this.held.add(b.dataset.hold);api.wake();};
-        b.onpointerup=b.onpointercancel=b.onlostpointercapture=b.onblur=release;
-        b.onkeydown=e=>{if(e.code==='Enter'||e.code==='Space'){e.preventDefault();e.stopPropagation();this.held.add(b.dataset.hold);}};b.onkeyup=release;
-      }
+      for(const b of panel.querySelectorAll('[data-hold]'))this.holdButton(b,b.dataset.hold);
+    }
+    // Works for as long as it is held down, with a finger or from the keyboard.
+    holdButton(b,code){
+      const release=()=>this.held.delete(code);
+      b.onpointerdown=e=>{b.setPointerCapture?.(e.pointerId);this.held.add(code);this.api.wake();};
+      b.onpointerup=b.onpointercancel=b.onlostpointercapture=b.onblur=release;
+      b.onkeydown=e=>{if(e.code==='Enter'||e.code==='Space'){e.preventDefault();e.stopPropagation();this.held.add(code);}};b.onkeyup=release;
+    }
+    // What the button for an order says, and whether it is on.
+    face(name,state){
+      const m=state.motor||{},on=!!this.order[name]||name==='moor'&&!!this.api.berthed?.(),key=Object.keys(KEYS).find(code=>KEYS[code]===name)?.slice(3);
+      return {on,key,label:name==='ramp'?m.ramp>.02&&m.ramp<.98?(m.rampOrder?'Rampe ned ':'Rampe op ')+Math.round(m.ramp*100)+' %':on?'Hæv rampe':'Sænk rampe'
+        :name==='moor'?m.moored||on?'Kast los':'Fortøj':{lights:'Lanterner',searchlight:'Projektør'}[name]};
     }
     get active(){return this.api.boat()==='ferry';}
     reset(state){this.order=fresh();this.held.clear();this.standing=false;this.leverHeld=0;this.taps=[];this.said=null;this.leaving=null;if(state?.motor?.moored){this.order.moor=true;this.order.ramp=state.motor.ramp>.5;}}
@@ -144,7 +154,7 @@
       // Counted here, so two quick taps between two steps both move the lever.
       if(code==='ArrowUp'||code==='KeyW')this.taps.push(1);else if(code==='ArrowDown'||code==='KeyS')this.taps.push(-1);
       if(KEYS[code]){this.toggle(KEYS[code]);return true;}
-      if(code==='KeyN'){this.order.throttle=0;this.standing=false;return true;}
+      if(code==='KeyN'){this.neutral();return true;}
       if(code==='KeyX'){this.stand();return true;}
       if(HELD.includes(code)){this.held.add(code);return true;}
       return /^(Digit|Numpad)[123]$/.test(code)||code==='KeyZ';
@@ -190,9 +200,7 @@
       set(this.orderText,word);this.slider.setAttribute('aria-valuetext',word);
       this.showStand();const shaft=m.shaft||0;this.showShaft(shaft);
       for(const b of this.panel.querySelectorAll('[data-toggle]')){
-        const name=b.dataset.toggle,label=b.querySelector('span'),down=!!o[name]||name==='moor'&&!!this.api.berthed?.();b.setAttribute('aria-pressed',String(down));
-        if(name==='ramp')set(label,m.ramp>.02&&m.ramp<.98?(m.rampOrder?'Rampe ned ':'Rampe op ')+Math.round(m.ramp*100)+' %':down?'Hæv rampe':'Sænk rampe');
-        if(name==='moor')set(label,m.moored||down?'Kast los':'Fortøj');
+        const face=this.face(b.dataset.toggle,state),label=b.querySelector('span');b.setAttribute('aria-pressed',String(face.on));if(label)set(label,face.label);
       }
       for(const b of this.panel.querySelectorAll('[data-hold]'))b.classList.toggle('input-active',this.held.has(b.dataset.hold));
       set(this.loadText,m.car?'1 bil om bord':m.passengers+' af 20 passagerer');
