@@ -9,12 +9,12 @@
   const PANEL=`
 <div class="bridge-panel" role="group" aria-label="Bådens udstyr">
   <div class="bridge-buttons">
-    <button type="button" data-hold="KeyQ" title="Motorerne trækker hver sin vej, så båden drejer på stedet mod bagbord" aria-label="Drej på stedet mod bagbord. Hold nede"><span aria-hidden="true">◀</span> På stedet <kbd>Q</kbd></button>
-    <button type="button" data-hold="KeyE" title="Motorerne trækker hver sin vej, så båden drejer på stedet mod styrbord" aria-label="Drej på stedet mod styrbord. Hold nede">På stedet <span aria-hidden="true">▶</span> <kbd>E</kbd></button>
+    <button type="button" data-press="KeyQ" title="Motorerne trækker hver sin vej, så båden drejer på stedet mod bagbord" aria-label="Drej på stedet mod bagbord. Hold nede"><span aria-hidden="true">◀</span> På stedet <kbd>Q</kbd></button>
+    <button type="button" data-press="KeyE" title="Motorerne trækker hver sin vej, så båden drejer på stedet mod styrbord" aria-label="Drej på stedet mod styrbord. Hold nede">På stedet <span aria-hidden="true">▶</span> <kbd>E</kbd></button>
     <button type="button" data-order="moor" aria-pressed="false"><span>Fortøj</span> <kbd>M</kbd></button>
     <button type="button" data-order="lights" aria-pressed="false">Lanterner <kbd>L</kbd></button>
     <button type="button" data-stand aria-pressed="false" title="Tager gassen af og bakker til sidst, til båden ligger stille. Tryk igen for at afbryde">Brems <kbd>X</kbd></button>
-    <button type="button" data-hold="KeyT" aria-label="Horn. Hold nede">Horn <kbd>T</kbd></button>
+    <button type="button" data-press="KeyT" aria-label="Horn. Hold nede">Horn <kbd>T</kbd></button>
   </div>
   <div class="bridge-status"><span title="Bagbord motor, omdrejninger i minuttet"></span><span title="Styrbord motor, omdrejninger i minuttet"></span></div>
 </div>`;
@@ -70,7 +70,7 @@
       this.helpPage=document.createElement('div');this.helpPage.className='craft-help';document.querySelector('#help .modal').append(this.helpPage);
       const panel=this.mountPanel('craft','Styreplads',PANEL);this.status=[...panel.querySelectorAll('.bridge-status span')];
       for(const b of panel.querySelectorAll('[data-order]'))b.onclick=()=>this.toggle(b.dataset.order);
-      for(const b of panel.querySelectorAll('[data-hold]'))this.holdButton(b,b.dataset.hold);
+      for(const b of panel.querySelectorAll('[data-press]'))this.holdButton(b,b.dataset.press);
     }
     // For the card beside a part that is pressed on the boat itself.
     get id(){return 'craft';}
@@ -126,7 +126,7 @@
       for(const b of this.panel.querySelectorAll('[data-order]')){
         const face=this.face(b.dataset.order),label=b.querySelector('span');b.setAttribute('aria-pressed',String(face.on));if(label)set(label,face.label);
       }
-      for(const b of this.panel.querySelectorAll('[data-hold]'))b.classList.toggle('input-active',this.held.has(b.dataset.hold));
+      for(const b of this.panel.querySelectorAll('[data-press]'))b.classList.toggle('input-active',this.held.has(b.dataset.press));
       craft.readings(m).forEach((text,i)=>set(this.status[i],text));
     }
     advice(state){
