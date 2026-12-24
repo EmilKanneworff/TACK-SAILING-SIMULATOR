@@ -302,10 +302,7 @@
           setText(force,c.g.engine.rpm>50?Math.round(c.g.engine.rpm/50)*50+' o/min':'Slukket');
         };
       }else if(tool.detail==='pilot'){
-        const top=row(),turns=row(),course=button(top,'Hold kurs','Hold kursen',c=>this.order('pilot',{mode:'course',value:c.s.theta})),wind=button(top,'Hold vindvinkel','Hold vinklen til vinden',c=>this.order('pilot',{mode:'wind',value:c.s.wind?.twa??0}));
-        // Plus is to starboard in both modes. That lowers theta, and brings a
-        // wind on the starboard side closer to the bow.
-        const turn=degrees=>c=>{const p=c.command.pilot;if(p)this.order('pilot',{mode:p.mode,value:wrap(p.value-degrees*DEG)});};
+        const top=row(),turns=row(),course=button(top,'Hold kurs','Hold kursen',()=>this.pilotHold('course')),wind=button(top,'Hold vindvinkel','Hold vinklen til vinden',()=>this.pilotHold('wind')),turn=degrees=>()=>this.pilotTurn(degrees);
         const steps=[button(turns,'−10°','10 grader mod bagbord',turn(-10)),button(turns,'−1°','1 grad mod bagbord',turn(-1))];
         const value=make('output');turns.append(value);
         steps.push(button(turns,'+1°','1 grad mod styrbord',turn(1)),button(turns,'+10°','10 grader mod styrbord',turn(10)));
@@ -333,6 +330,16 @@
     stopEngine(){this.order('engine',null);this.say('Motoren er slukket.',2);}
     setEngine(v){this.order('engine',v);if(v){this.order('heaveTo',null);if(this.ordered('berth'))this.order('berth',null);}}
     stepEngine(by){const now=global.TackGear?.command.engine??0,next=clamp(Math.round((now+by)*10)/10,-1,1);this.setEngine(now*next<0?0:next);}
+    pilotHold(mode){const {s}=this.context();this.order('pilot',{mode,value:mode==='course'?s.theta:s.wind?.twa??0});}
+    // Plus is to starboard in both modes. That lowers theta, and brings a wind on
+    // the starboard side closer to the bow.
+    pilotTurn(degrees){const p=global.TackGear?.command.pilot;if(p)this.order('pilot',{mode:p.mode,value:wrap(p.value-degrees*DEG)});}
+    // One notch on a tool that slides.
+    step(tool,sign){
+      const c=this.context(),{slider}=tool,off=tool.view(c).off;if(off){this.say(off+'.');return;}
+      const next=clamp(slider.get(c)+sign*tool.step,slider.min,slider.max);
+      slider.set(Math.round(next*100)/100,this);this.say(tool.name+': '+slider.text(next,c),2);
+    }
     stepRode(by){
       const a=this.context().g.anchor;if(a.phase!=='down'){this.say('Ankeret skal ligge på bunden først.');return;}
       const most=global.SailingGear.ANCHOR?.[this.boat],full=most?most.chain+most.rope:120;
@@ -354,11 +361,7 @@
       }
       if((code==='Digit8'||code==='Digit9')&&c.g.anchor.phase!=='stowed')return run(()=>this.stepRode(code==='Digit9'?5:-5));
       const tool=TOOLS.find(t=>t.key===code&&t.on(c));if(!tool)return false;
-      if(tool.step)return run(()=>{
-        const off=tool.view(c).off;if(off){this.say(off+'.');return;}
-        const {slider}=tool,next=clamp(slider.get(c)+(shiftKey?-1:1)*tool.step,slider.min,slider.max);
-        slider.set(Math.round(next*100)/100,this);this.say(tool.name+': '+slider.text(next,c),2);
-      });
+      if(tool.step)return run(()=>this.step(tool,shiftKey?-1:1));
       if(!repeat){if(tool.view(c).pressed)run(()=>this.turnOff(tool));else this.press(tool);}
       return true;
     }

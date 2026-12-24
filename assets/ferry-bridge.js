@@ -40,12 +40,12 @@
       const panel=document.createElement('section');panel.id='bridgePanel';panel.setAttribute('aria-label','Kommandobro');panel.innerHTML=PANEL;
       document.querySelector('#sailingDock .dock-fittings').prepend(panel);
       this.slider=$('bridgeThrottle');this.orderText=$('bridgeOrder');this.shaft=$('bridgeShaft');this.loadText=$('bridgeLoad');this.berthText=$('bridgeBerth');this.revsText=$('bridgeRevs');this.panel=panel;
-      this.slider.oninput=()=>{const v=+this.slider.value/100;this.standing=false;this.order.throttle=Math.abs(v)<.04?0:v;};
+      this.slider.oninput=()=>this.setThrottle(+this.slider.value/100);
       // The next key should steer the ship, not the slider.
       this.slider.onchange=()=>document.getElementById('sea').focus({preventScroll:true});
       for(const b of lever.querySelectorAll('[data-lever]')){
         const step=+b.dataset.lever;
-        if(!step){b.onclick=()=>{this.standing=false;this.order.throttle=0;};continue;}
+        if(!step){b.onclick=()=>this.setThrottle(0);continue;}
         // Held down, the button runs the lever exactly as the arrow keys do.
         const release=()=>{if(this.button===step){this.button=0;this.blocked=false;this.leverHeld=0;}};
         b.onpointerdown=e=>{b.setPointerCapture?.(e.pointerId);this.button=step;this.taps.push(step);api.wake();};
@@ -54,12 +54,21 @@
       }
       this.standButton=panel.querySelector('[data-stand]');this.standButton.onclick=()=>this.stand();
       for(const b of panel.querySelectorAll('[data-toggle]'))b.onclick=()=>this.toggle(b.dataset.toggle);
-      for(const b of panel.querySelectorAll('[data-hold]')){
-        const release=()=>this.held.delete(b.dataset.hold);
-        b.onpointerdown=e=>{b.setPointerCapture?.(e.pointerId);this.held.add(b.dataset.hold);api.wake();};
-        b.onpointerup=b.onpointercancel=b.onlostpointercapture=b.onblur=release;
-        b.onkeydown=e=>{if(e.code==='Enter'||e.code==='Space'){e.preventDefault();e.stopPropagation();this.held.add(b.dataset.hold);}};b.onkeyup=release;
-      }
+      for(const b of panel.querySelectorAll('[data-hold]'))this.holdButton(b,b.dataset.hold);
+    }
+    // Works for as long as it is held down, with a finger or from the keyboard.
+    holdButton(b,code){
+      const release=()=>this.held.delete(code);
+      b.onpointerdown=e=>{b.setPointerCapture?.(e.pointerId);this.held.add(code);this.api.wake();};
+      b.onpointerup=b.onpointercancel=b.onlostpointercapture=b.onblur=release;
+      b.onkeydown=e=>{if(e.code==='Enter'||e.code==='Space'){e.preventDefault();e.stopPropagation();this.held.add(code);}};b.onkeyup=release;
+    }
+    setThrottle(v){this.standing=false;this.order.throttle=Math.abs(v)<.04?0:Math.max(-1,Math.min(1,v));}
+    // What the button for an order says, and whether it is on.
+    face(name,state){
+      const m=state.motor||{},on=!!this.order[name]||name==='moor'&&!!this.api.berthed?.(),key=Object.keys(KEYS).find(code=>KEYS[code]===name)?.slice(3);
+      return {on,key,label:name==='ramp'?m.ramp>.02&&m.ramp<.98?(m.rampOrder?'Rampe ned ':'Rampe op ')+Math.round(m.ramp*100)+' %':on?'Hæv rampe':'Sænk rampe'
+        :name==='moor'?m.moored||on?'Kast los':'Fortøj':{lights:'Lanterner',searchlight:'Projektør'}[name]};
     }
     get active(){return this.api.boat()==='ferry';}
     reset(state){this.order=fresh();this.held.clear();this.standing=false;this.leverHeld=0;this.taps=[];this.said=null;this.leaving=null;if(state?.motor?.moored){this.order.moor=true;this.order.ramp=state.motor.ramp>.5;}}
@@ -94,7 +103,7 @@
       // Counted here, so two quick taps between two steps both move the lever.
       if(code==='ArrowUp'||code==='KeyW')this.taps.push(1);else if(code==='ArrowDown'||code==='KeyS')this.taps.push(-1);
       if(KEYS[code]){this.toggle(KEYS[code]);return true;}
-      if(code==='KeyN'){this.order.throttle=0;this.standing=false;return true;}
+      if(code==='KeyN'){this.setThrottle(0);return true;}
       if(code==='KeyX'){this.stand();return true;}
       if(HELD.includes(code)){this.held.add(code);return true;}
       return /^(Digit|Numpad)[123]$/.test(code)||code==='KeyZ';
@@ -153,9 +162,7 @@
       this.standButton.setAttribute('aria-pressed',String(this.standing));this.standButton.classList.toggle('input-active',this.standing);
       const shaft=m.shaft||0;this.shaft.style.left=(shaft<0?50+shaft*50:50)+'%';this.shaft.style.width=Math.abs(shaft)*50+'%';
       for(const b of this.panel.querySelectorAll('[data-toggle]')){
-        const name=b.dataset.toggle,label=b.querySelector('span'),down=!!o[name]||name==='moor'&&!!this.api.berthed?.();b.setAttribute('aria-pressed',String(down));
-        if(name==='ramp')set(label,m.ramp>.02&&m.ramp<.98?(m.rampOrder?'Rampe ned ':'Rampe op ')+Math.round(m.ramp*100)+' %':down?'Hæv rampe':'Sænk rampe');
-        if(name==='moor')set(label,m.moored||down?'Kast los':'Fortøj');
+        const face=this.face(b.dataset.toggle,state),label=b.querySelector('span');b.setAttribute('aria-pressed',String(face.on));if(label)set(label,face.label);
       }
       for(const b of this.panel.querySelectorAll('[data-hold]'))b.classList.toggle('input-active',this.held.has(b.dataset.hold));
       set(this.loadText,m.car?'1 bil om bord':m.passengers+' af 20 passagerer');

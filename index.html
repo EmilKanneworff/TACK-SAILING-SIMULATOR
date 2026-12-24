@@ -6937,12 +6937,7 @@ function bind(){
     if(!$('sailPlan').contains(event.target))$('sailPlan').open=false;
   });
   $('sheetControl').oninput=()=>{
-    if(R.active(state)||!canTrimSelectedSail())return;
-    const value=clamp(+$('sheetControl').value/100,0,1);
-    const selected=selectedTrimLine();
-    if(selected==='main')sheetTarget=P.sheetFromTrim(value,state);
-    else if(selected==='jib')rigCommand.jibSheet=P.sheetFromTrim(value,state);
-    else rigCommand.extraSheet=value;
+    setSheet(trimSail,+$('sheetControl').value/100);
     audio.start();
   };
   $('reefSetting').onchange=event=>{
@@ -6966,27 +6961,7 @@ function bind(){
   function helmMove(e){if(e.pointerId!==helmPointer)return;const r=helm.getBoundingClientRect();touchSteer=clamp((e.clientX-r.left-r.width/2)/(r.width*.34),-1,1);pendingTouchSteer=touchSteer;$('helmThumb').style.transform='translateX('+(touchSteer*r.width*.29)+'px)';helm.setAttribute('aria-valuenow',String(Math.round(touchSteer*100)));}
   helm.addEventListener('pointerdown',e=>{e.preventDefault();helmPointer=e.pointerId;helm.setPointerCapture(e.pointerId);helmMove(e);audio.start();});helm.addEventListener('pointermove',helmMove);
   for(const name of ['pointerup','pointercancel','lostpointercapture'])helm.addEventListener(name,e=>{if(e.pointerId===helmPointer){if(name!=='pointerup')pendingTouchSteer=null;helmPointer=null;touchSteer=0;$('helmThumb').style.transform='translateX(0px)';helm.setAttribute('aria-valuenow','0');}});
-  for(const [id,code] of [['steerLeftKey','HelmPort'],['steerRightKey','HelmStarboard'],['touchHaul','TrimHaul'],['touchEase','TrimEase'],['haulKey','TrimHaul'],['easeKey','TrimEase']]){
-    const button=$(id);
-    button.addEventListener('pointerdown',event=>{
-      if(event.button!==0||heldButtons.has(button)||!started||paused||modalPaused||graphicsUnavailable)return;
-      event.preventDefault();
-      button.setPointerCapture(event.pointerId);
-      heldButtons.set(button,event.pointerId);
-      keys.add(code);
-      pendingTaps.add(code);
-      audio.start();
-    });
-    for(const type of ['pointerup','pointercancel','lostpointercapture'])button.addEventListener(type,event=>{
-      if(event.pointerId!==heldButtons.get(button))return;
-      heldButtons.delete(button);
-      keys.delete(code);
-      if(type!=='pointerup')pendingTaps.delete(code);
-    });
-    button.addEventListener('click',event=>{
-      if(event.detail===0&&!event.pointerType&&started&&!paused&&!modalPaused&&!graphicsUnavailable)pendingTaps.add(code);
-    });
-  }
+  for(const [id,code] of [['steerLeftKey','HelmPort'],['steerRightKey','HelmStarboard'],['touchHaul','TrimHaul'],['touchEase','TrimEase'],['haulKey','TrimHaul'],['easeKey','TrimEase']])holdKey($(id),code);
   for(const [id,value] of [['crewPort',-1],['crewStarboard',1]]){
     $(id).onclick=()=>{
       setCrewSide(value);
@@ -7130,6 +7105,27 @@ function steeringInput(touch=helmPointer===null?pendingTouchSteer:touchSteer){
   return clamp(Number(right)-Number(left)+(touch??0),-1,1);
 }
 function centreHelm(){heldHelm.centre();pendingTouchSteer=null;}
+// A button that does the same as a held key.
+function holdKey(button,code){
+  button.addEventListener('pointerdown',event=>{
+    if(event.button!==0||heldButtons.has(button)||!started||paused||modalPaused||graphicsUnavailable)return;
+    event.preventDefault();
+    button.setPointerCapture(event.pointerId);
+    heldButtons.set(button,event.pointerId);
+    keys.add(code);
+    pendingTaps.add(code);
+    audio.start();
+  });
+  for(const type of ['pointerup','pointercancel','lostpointercapture'])button.addEventListener(type,event=>{
+    if(event.pointerId!==heldButtons.get(button))return;
+    heldButtons.delete(button);
+    keys.delete(code);
+    if(type!=='pointerup')pendingTaps.delete(code);
+  });
+  button.addEventListener('click',event=>{
+    if(event.detail===0&&!event.pointerType&&started&&!paused&&!modalPaused&&!graphicsUnavailable)pendingTaps.add(code);
+  });
+}
 function setForeAftTarget(value){
   requestCrew({foreAft:clamp(value,-1,1)});
 }
@@ -7344,15 +7340,25 @@ function setText(element,value){
   const text=String(value);
   if(element.textContent!==text)element.textContent=text;
 }
-function selectedTrimLine(){return B.cruiserSails[trimSail]?'extra':trimSail;}
+const trimLineOf=type=>B.cruiserSails[type]?'extra':type;
+function selectedTrimLine(){return trimLineOf(trimSail);}
 function appliedTrimLine(line){
   if(line==='main')return state.sheet;
   if(line==='jib'&&isFoiler())return state.rig?.jibSheet??state.sheet;
   return state.cruiserRig?.[line==='jib'?'jibSheet':'extraSheet']??(line==='extra'?state.spinnaker?.sheet:null)??state.sheet;
 }
-function canTrimSelectedSail(){
-  const line=selectedTrimLine();
-  return line==='main'||(line==='jib'?state.sail?.jib?.area>.001:state.spinnaker?.type===trimSail&&state.spinnaker.hoist>.001);
+function canTrimSail(type){
+  const line=trimLineOf(type);
+  return line==='main'||(line==='jib'?state.sail?.jib?.area>.001:state.spinnaker?.type===type&&state.spinnaker.hoist>.001);
+}
+const canTrimSelectedSail=()=>canTrimSail(trimSail);
+// Orders the sheet of one sail, from 0 all the way out to 1 all the way in.
+function setSheet(type,share){
+  if(R.active(state)||!canTrimSail(type))return;
+  const value=clamp(share,0,1),line=trimLineOf(type);
+  if(line==='main')sheetTarget=P.sheetFromTrim(value,state);
+  else if(line==='jib')rigCommand.jibSheet=P.sheetFromTrim(value,state);
+  else rigCommand.extraSheet=value;
 }
 function updateLiveControls(){
   if(!state)return;
@@ -7505,10 +7511,10 @@ function followTrimSail(model){
     trimSail=standingSail(model,trimSail);
   }
 }
-function sailPanelMessage(model){
+function sailPanelMessage(model,asked=sailNotice){
   if(state.recovering||state.capsized)return sailWork('jib',model).blocked;
-  const type=sailNotice??(spinCommand?spinType:null),work=type&&sailWork(type,model);
-  if(work&&(sailNotice||work.phase==='waiting'||work.doused)){
+  const type=asked??(spinCommand?spinType:null),work=type&&sailWork(type,model);
+  if(work&&(asked||work.phase==='waiting'||work.doused)){
     if(work.blocked)return work.blocked;
     if(work.phase==='waiting'){
       const extra=state.spinnaker;
