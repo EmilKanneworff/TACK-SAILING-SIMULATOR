@@ -286,7 +286,7 @@ På Racer 32 læner besætningen sig ud i trapez i position 3. Se [fysikgennemga
 
 ### Grafikkvalitet
 
-**Menu → Grafikkvalitet** har fem trin. **Auto** skifter selv mellem Lav, Mellem og Høj efter computerens fart. **Ultra** vælges kun af spilleren og kræver et godt grafikkort. Det giver himmel i 8192 pixels bredde, træer med blade, marker og levende hegn på bakkerne, skarpere spejlinger og skygger, finere bølger og op til dobbelt skærmopløsning. Den ekstra himmel på cirka 1 MB hentes først, når Ultra vælges.
+**Menu → Grafikkvalitet** har fem trin. **Auto** skifter selv mellem Lav, Mellem og Høj efter computerens fart. **Ultra** vælges kun af spilleren og kræver et godt grafikkort. Det giver solglimt, der blænder, bløde skygger i hjørner (`assets/film.js`), de fineste krusninger på vandet, himmel i 8192 pixels bredde, træer med blade, marker og levende hegn på bakkerne, skarpere spejlinger og skygger, finere bølger og op til dobbelt skærmopløsning. Den ekstra himmel på cirka 1 MB hentes først, når Ultra vælges.
 
 ### Vægt og kamera
 

@@ -1577,6 +1577,7 @@ if(typeof module!=='undefined'&&module.exports)module.exports=SailingMap;
 <script src="assets/breaking-foam.js"></script>
 <script src="assets/hull-water.js"></script>
 <script src="assets/spray-sheet.js"></script>
+<script src="assets/film.js"></script>
 <script src="assets/ultra.js"></script>
 <script>
 /* Procedural Laser scene. Coordinates: local X forward, Y up, Z starboard;
@@ -1726,7 +1727,7 @@ class SailingScene {
     const bathymetryMap=new T.DataTexture(depth.data(),depth.width,depth.height,T.RGBAFormat);
     bathymetryMap.minFilter=bathymetryMap.magFilter=T.LinearFilter;bathymetryMap.needsUpdate=true;
     const sky=this.sky.material.uniforms;
-    this.waterUniforms={...this.hullWater.uniforms,skyPhoto:{value:sky.skyPhoto.value},skyOvercast:{value:sky.skyOvercast.value},overcastMix:sky.overcastMix,photoMix:sky.photoMix,skyBlue:sky.top,skyCloud:sky.cloudColor,cloudCover:sky.cover,windFieldFrom:{value:null},windFieldTo:{value:null},windFieldBlend:{value:0},windFieldEnabled:{value:0},windSeedPhase:{value:0},waveShelterEnabled:{value:0},waveExposureFrom:{value:null},waveExposureTo:{value:null},waveFrom:{value:new T.Vector3(0,1,1)},waveTo:{value:new T.Vector3(0,1,1)},waveBlend:{value:1},waveWindAngles:{value:new T.Vector2()},waveSpread:{value:new T.Vector2(1,1)},seaRipples:{value:1},waveCoupled:{value:new T.Vector2()},windWaveScale:{value:1},waveFlow:{value:new T.Vector2(0,1)},rippleNormals:{value:global.SailingWaterDetail.texture(T)},detailAxis:{value:new T.Vector2(0,1)},detailShare:{value:1},whitecap:{value:new T.Vector3(1,0,1)},bathymetryMap:{value:bathymetryMap},waterView:{value:0},time:{value:0},sea:{value:.4},windSpeed:{value:5},windDirection:{value:0},gustStrength:{value:.2},rain:{value:0},fogDensity:{value:.0018},sunStrength:{value:1},sunTint:{value:new T.Color('#fff0d6')},
+    this.waterUniforms={...this.hullWater.uniforms,skyPhoto:{value:sky.skyPhoto.value},skyOvercast:{value:sky.skyOvercast.value},overcastMix:sky.overcastMix,photoMix:sky.photoMix,skyBlue:sky.top,skyCloud:sky.cloudColor,cloudCover:sky.cover,windFieldFrom:{value:null},windFieldTo:{value:null},windFieldBlend:{value:0},windFieldEnabled:{value:0},windSeedPhase:{value:0},waveShelterEnabled:{value:0},waveExposureFrom:{value:null},waveExposureTo:{value:null},waveFrom:{value:new T.Vector3(0,1,1)},waveTo:{value:new T.Vector3(0,1,1)},waveBlend:{value:1},waveWindAngles:{value:new T.Vector2()},waveSpread:{value:new T.Vector2(1,1)},seaRipples:{value:1},waveCoupled:{value:new T.Vector2()},windWaveScale:{value:1},waveFlow:{value:new T.Vector2(0,1)},rippleNormals:{value:global.SailingWaterDetail.texture(T)},detailAxis:{value:new T.Vector2(0,1)},detailShare:{value:1},whitecap:{value:new T.Vector3(1,0,1)},bathymetryMap:{value:bathymetryMap},waterView:{value:0},brightest:{value:2.30},boatShade:{value:null},boatShadeMatrix:{value:new T.Matrix4()},boatShadeOn:{value:0},time:{value:0},sea:{value:.4},windSpeed:{value:5},windDirection:{value:0},gustStrength:{value:.2},rain:{value:0},fogDensity:{value:.0018},sunStrength:{value:1},sunTint:{value:new T.Color('#fff0d6')},
       sunDir:{value:this.V(-.45,.72,-.52).normalize()},nearColor:{value:new T.Color('#138c96')},deepColor:{value:new T.Color('#277b98')},horizonColor:{value:new T.Color('#c1e1e6')},hullInverse:{value:new T.Matrix4()},hullBounds:{value:new T.Vector4(-2.1,2.2,.685,.222)},hullShape:{value:new T.Vector4(.34,.08,1.7,.04)},hullStations:{value:Array.from({length:16},()=>new T.Vector2(0,0))},hullStationCount:{value:0},hullCount:{value:1},hullOffsets:{value:new T.Vector2(0,0)},cockpitBox:{value:new T.Vector4(-1.25,.32,.35,.015)},cockpitWet:{value:0},cockpitRadius:{value:.12},cockpitTaper:{value:1}};
     Object.assign(this.waterUniforms,{windChopDrift:{value:new T.Vector4()},
       waterDetail:{value:1},waterFade:{value:new T.Vector2()},waterOptics:{value:new T.Vector2()},waveManaged:{value:new T.Vector2()},waveSeed:{value:new T.Vector2()},wavePathFrom:{value:null},wavePathTo:{value:null},
@@ -1895,7 +1896,7 @@ class SailingScene {
       }`;
     const fragment=`uniform float time;uniform float windSpeed;uniform float windDirection;uniform float gustStrength;uniform float rain;uniform float fogDensity;uniform float sunStrength;uniform vec3 sunTint;uniform float detailShare;uniform vec3 whitecap;
       ${global.SailingWaterDetail.shader}
-      uniform sampler2D skyPhoto,skyOvercast;uniform float photoMix,overcastMix;uniform vec3 skyBlue;uniform vec3 skyCloud;uniform float cloudCover;uniform vec3 sunDir;uniform vec3 nearColor;uniform vec3 deepColor;uniform vec3 horizonColor;uniform int waterView;
+      uniform sampler2D skyPhoto,skyOvercast;uniform float photoMix,overcastMix;uniform vec3 skyBlue;uniform vec3 skyCloud;uniform float cloudCover;uniform vec3 sunDir;uniform vec3 nearColor;uniform vec3 deepColor;uniform vec3 horizonColor;uniform int waterView;uniform float brightest;uniform sampler2D boatShade;uniform mat4 boatShadeMatrix;uniform float boatShadeOn;
       varying vec4 vSite;
       uniform float seaRipples,waterDetail;
       uniform vec2 waterOptics;
@@ -1938,6 +1939,11 @@ class SailingScene {
         else field*=1.3;
         if(waterDetail>.8&&distanceToEye<34.)
           field.xy+=wavelets2(carried,-.4).xy*(.52*(1.-smoothstep(12.,34.,distanceToEye)));
+        // The finest ripples, a hand's breadth down to a finger's. The same
+        // sample drawn 3.7 times smaller also runs 3.7 times slower, .21 m/s,
+        // close to the .23 m/s of the slowest wave water can carry.
+        if(waterDetail>1.05&&distanceToEye<22.)
+          field.xy+=wavelets2(carried*3.7+.21*field.xy,-.3).xy*(.46*(1.-smoothstep(5.,22.,distanceToEye)));
         return vec3(field.xy*strength,field.z);
       }
       // Mean Fresnel reflectance of a rough surface (Bruneton et al. 2010).
@@ -1954,7 +1960,28 @@ class SailingScene {
         float lightShadow=noL+sqrt(a2+(1.-a2)*noL*noL);
         float grazing=1.-max(0.,dot(eye,halfVector));
         float fresnel=.0204+.9796*pow(grazing,5.);
-        return min(2.30,distribution*fresnel*noL/(viewShadow*lightShadow));
+        return min(brightest,distribution*fresnel*noL/(viewShadow*lightShadow));
+      }
+      // The sun is mirrored by thousands of small facets, and each one flashes
+      // for a moment. The mean light is unchanged, but it comes as sparks. The
+      // cells follow the size of a pixel, so the sparks stay small far off.
+      float sparks(vec2 p,float size){
+        float level=log2(max(size,.0001)),low=floor(level),sum=0.;
+        for(int i=0;i<2;i++){
+          float cell=exp2(low+float(i))*2.2;vec2 at=p/cell,home=floor(at);
+          float seed=hashWater(home+low+float(i)),beat=time*(2.6+3.*seed)+seed*19.;
+          float lit=hashWater(home*1.37+floor(beat)+7.3),inside=1.-smoothstep(.12,.50,length(at-home-.5));
+          sum+=(i==0?1.-fract(level):fract(level))*smoothstep(.80,.97,lit)*inside*sin(3.14159*fract(beat));
+        }
+        return sum*32.;
+      }
+      // Share of the sun that gets past the boat and her sails to the water.
+      float sunPastBoat(vec3 p){
+        vec4 q=boatShadeMatrix*vec4(p,1.);vec3 at=q.xyz/q.w;
+        if(boatShadeOn<.5||min(at.x,at.y)<.004||max(at.x,at.y)>.996||at.z>1.)return 1.;
+        float lit=0.;vec2 wide=vec2(1.6)/vec2(textureSize(boatShade,0));
+        for(int y=-1;y<=1;y++)for(int x=-1;x<=1;x++)lit+=step(at.z-.0006,dot(textureLod(boatShade,at.xy+vec2(x,y)*wide,0.),vec4(.99609375,.99609375/256.,.99609375/65536.,1./16777216.)));
+        return lit/9.;
       }
       void main(){
         vec3 view=cameraPosition-vWorld;
@@ -2075,13 +2102,20 @@ class SailingScene {
         // Light that has passed through the water: brighter where a face turns
         // to the sun, and green where a crest is thin and lit from behind.
         float light=clamp(1.+2.1*(dot(normalize(mix(surfaceNormal,optical,.5)),sunDir)-sunDir.y),.52,1.55);
+        float pastBoat=distanceToEye<160.?sunPastBoat(vWorld):1.;
+        light*=mix(1.-.46*smoothstep(.3,.95,sunStrength),1.,pastBoat);
         float wakeCrest=smoothstep(.12,1.35,vWake/wakeBreak),wakeTrough=smoothstep(.12,1.5,-vWake/wakeBreak);
         body*=light*(1.+.34*wakeCrest-.26*wakeTrough);
         float crest=smoothstep(.25,1.9,vCurvature*whitecap.x);
         float backlit=.25+.75*max(0.,-dot(normalize(eye.xz+1e-4),normalize(sunDir.xz)));
         body+=nearColor*vec3(.10,.115,.085)*crest*backlit*sunStrength*(.4+.6*max(0.,1.-eye.y));
         float roughness=.045+.30*rough+.033*disturbed+.09*smoothstep(16.,98.,distanceToEye);
-        vec3 glint=sunTint*sunGlint(optical,eye,roughness)*sunStrength*(1.-smoothstep(170.,650.,distanceToEye));
+        vec3 glint=sunTint*sunGlint(optical,eye,roughness)*sunStrength*pastBoat*(1.-smoothstep(170.,650.,distanceToEye));
+        if(brightest>3.){
+          // Up close the ripples themselves make the sparks.
+          float apart=sqrt(length(dFdx(vWorld.xz))*length(dFdy(vWorld.xz)));
+          glint*=mix(1.,sparks(vWorld.xz,apart),smoothstep(3.,22.,distanceToEye)*.85);
+        }
         // Facets below the horizon see other water, not sky.
         vec3 color=mix(body,reflection,reflectance)*gustShade+glint;
         // Whitecaps cover the share of the sea that the local wind gives:
@@ -2163,6 +2197,11 @@ class SailingScene {
     this.water=this.mesh(this.waterGeometry(GRAPHICS_PROFILES[quality]),new T.ShaderMaterial({uniforms:this.waterUniforms,vertexShader:vertex,fragmentShader:fragment,
       extensions:{derivatives:true},transparent:true,depthWrite:true}));
     this.water.frustumCulled=false;this.water.renderOrder=1;
+    // The shadow picture is ready when the sea is drawn.
+    this.water.onBeforeRender=()=>{
+      const u=this.waterUniforms,map=this.sun.shadow.map;
+      u.boatShadeOn.value=this.renderer.shadowMap.enabled&&map?1:0;u.boatShade.value=map?map.texture:null;u.boatShadeMatrix.value.copy(this.sun.shadow.matrix);
+    };
     this.waterMeshes.set(quality,this.water.geometry);
   }
   updateWindRipples(env,dt,reset){
@@ -5479,6 +5518,10 @@ class SailingScene {
       this.sky.scale.setScalar(5);
       this.renderer.shadowMap.enabled=profile.shadows;
       this.ultra.set(id==='ultra');
+      const filmed=id==='ultra'&&global.SailingFilm.available(this.renderer);
+      if(!filmed){this.film?.dispose();this.film=null;}else this.film??=new global.SailingFilm(this.T,this.renderer);
+      // A screen shows a glint as white at most. The film holds it as it is.
+      this.waterUniforms.brightest.value=filmed?26:2.30;
       if(profile.shoreFoam&&this.coast&&!this.shoreFoam)this.buildShoreFoam(global.SailingWorld.ISLANDS);
       if(this.shoreFoam)this.shoreFoam.visible=profile.shoreFoam;
       this.sceneRangeEye=this.shoreFoamEye=null;
@@ -5621,16 +5664,19 @@ class SailingScene {
     this.render();
     this.releaseRetiredBoat();
   }
+  draw(){
+    if(this.film)this.film.render(this.scene,this.camera);else this.renderer.render(this.scene,this.camera);
+  }
   render(){
     if(this.cameraMode!==FIRST_PERSON_CAMERA){
-      this.renderer.render(this.scene,this.camera);
+      this.draw();
       return;
     }
     const {head,cap,brim,glasses}=this.helmPerson||this.person;
     const face=[head,cap,brim,glasses];
     // Hide the viewing sailor's face and headwear for this camera pass only.
     for(const part of face)part.layers.disable(0);
-    try{this.renderer.render(this.scene,this.camera);}
+    try{this.draw();}
     finally{for(const part of face)part.layers.enable(0);}
   }
   resize(){
@@ -5645,7 +5691,7 @@ class SailingScene {
     this.camera.updateProjectionMatrix();
   }
   dispose(){
-    this.disposeBoat();
+    this.disposeBoat();this.film?.dispose();this.film=null;
     const geometries=new Set(this.waterMeshes.values()),materials=new Set(this.fixtureMaterials),textures=new Set();
     for(const geometry of this.fixtureGeometry||[])geometries.add(geometry);
     for(const {fineGeometry,coarseGeometry} of this.decorationSectors||[]){

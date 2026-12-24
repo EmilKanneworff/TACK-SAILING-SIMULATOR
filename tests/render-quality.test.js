@@ -388,3 +388,47 @@ test('Ultra adds a sharp sky and leafy trees, and High puts the plain scene back
   expect(await look()).toMatchObject({ id: 'high', leafy: false, plain: true, width: 2048, floor: 0, water: true });
   expect(errors).toEqual([]);
 });
+
+test('Ultra keeps light brighter than white, High writes straight to the screen', async ({ page }) => {
+  const errors = [];
+  page.on('pageerror', error => errors.push(error.message));
+  page.on('console', message => { if (/GL_INVALID|shader error|feedback loop/i.test(message.text())) errors.push(message.text()); });
+  await page.goto(game);
+  await page.waitForFunction(() => window.SAILING_GAME);
+  const result = await page.evaluate(() => {
+    window.requestAnimationFrame = () => 0;
+    const { scene, state, env } = SAILING_GAME, { renderer, camera } = scene, live = { ...env, speed: 6, clouds: .1, gusts: 0 }, out = {};
+    const s = SailPhysics.createState({ boatId: 'yacht', x: 0, y: -9000, theta: .4, vx: 2 }, live);
+    scene.buildBoat('yacht');
+    const follow = scene.updateCamera;
+    // Down on the lee side, looking towards the sun.
+    scene.updateCamera = () => { camera.position.set(s.x + 12, 5, -s.y + 15); camera.lookAt(s.x - 3, 1.5, -s.y - 3); camera.updateMatrixWorld(true); };
+    const shot = quality => {
+      for (let i = 0; i < 4; i++) { s.time += 1 / 30; scene.update(s, live, { marks: [] }, 1 / 30, { quality, cameraMode: 0, windArrows: false }); }
+      scene.render();
+      const gl = renderer.getContext(), w = gl.drawingBufferWidth, h = gl.drawingBufferHeight, p = new Uint8Array(w * h * 4);
+      gl.readPixels(0, 0, w, h, gl.RGBA, gl.UNSIGNED_BYTE, p);
+      let sum = 0; for (let i = 0; i < p.length; i += 4) sum += p[i] + p[i + 1] + p[i + 2];
+      return { film: !!scene.film, mean: sum / (w * h * 3), shade: scene.waterUniforms.boatShadeOn.value, brightest: scene.waterUniforms.brightest.value };
+    };
+    out.high = shot('high'); out.ultra = shot('ultra');
+    if (scene.film) {
+      const { picture } = scene.film, w = picture.width, h = picture.height >> 1, light = new Uint16Array(w * h * 4);
+      renderer.readRenderTargetPixels(picture, 0, 0, w, h, light);
+      // Half floats above 1.0 start at 0x3c00, and 0x7c00 is infinity.
+      out.over = 0; out.broken = 0;
+      for (let i = 0; i < light.length; i += 4) { const v = light[i + 1]; if (v > 0x4000 && v < 0x7c00) out.over++; if ((v & 0x7c00) === 0x7c00) out.broken++; }
+    }
+    out.back = shot('high'); out.low = shot('low');
+    scene.updateCamera = follow;
+    return out;
+  });
+  console.log(JSON.stringify(result));
+  expect(errors).toEqual([]);
+  expect(result.high).toMatchObject({ film: false, shade: 1, brightest: 2.3 });
+  expect(result.back.film).toBe(false); expect(result.low).toMatchObject({ film: false, shade: 0 });
+  if (!result.ultra.film) return; // No float pictures on this graphics card.
+  expect(result.over).toBeGreaterThan(0); expect(result.broken).toBe(0);
+  // The same exposure, not a brighter or darker game.
+  expect(Math.abs(result.ultra.mean / result.high.mean - 1)).toBeLessThan(.15);
+});
