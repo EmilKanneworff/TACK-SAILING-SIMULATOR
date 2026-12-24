@@ -85,9 +85,10 @@ function create(ctx,destination){
   to(g.output.gain,on,.08);
   g.engines.forEach((voice,i)=>{
    const e=m.engines[i],rpm=Math.max(300,number(e.rpm)),turns=rpm/FULL,load=clamp(number(e.load)),free=1-clamp(number(e.wet??1));
-   const hunt=1+(1-smooth(.12,.35,turns))*(.013*Math.sin(time*(2.1+i*.4))+.008*Math.sin(time*5.7+i));
+   const hunt=1+(1-smooth(.12,.35,turns))*(.013*Math.sin(time*(2.1+i*.4))+.008*Math.sin(time*5.7+i))+.0016*Math.sin(time*(.31+i*.17)+i*2);
    to(voice.motor.playbackRate,rpm/BASE*hunt,.05);
-   to(voice.body.gain,mix(.30,.52,turns)+.22*load+.25*free*turns,.10);
+   // The far engine is a little fainter, so the two never cancel out.
+   to(voice.body.gain,(i?.72:1)*(mix(.33,.58,turns)+.24*load+.25*free*turns),.10);
    to(voice.lowpass.frequency,240+520*turns+900*load*turns+1500*free*turns,.10);
    to(voice.hum.frequency,mix(96,190,turns),.15);
    to(voice.roar.gain,(.04+.42*turns*turns*(.35+.65*load))+.35*free*turns,.12);

@@ -89,7 +89,7 @@
       if(last&&(Math.hypot(now.x-last.x,now.z-last.z)>4||s.time<last.t))this.path.length=0;
       this.path.unshift({...now,rx:a.rx,rz:-a.ry,t:s.time,V,sway,wet,drive});
       while(this.path.length>2&&s.time-this.path.at(-1).t>KEEP)this.path.pop();
-      const plane=smooth(5.5,11,V),semi=smooth(1.6,4.8,V),t=s.time;
+      const plane=smooth(5.5,11,V),fast=smooth(11,24,V),semi=smooth(1.6,4.8,V),t=s.time;
       if(V>.4){
         // Rows along the path she has run, close together near the stern.
         const rows=[];let next=0;
@@ -99,19 +99,21 @@
           const beat=(q,k)=>.80+.20*Math.sin(q.t*7.1+k)*Math.sin(q.t*3.3+2*k);
           // The breadth she has pressed smooth, and the churned strip in it.
           const turn=q=>Math.min(1.4,Math.abs(q.sway)*.22);
-          strip(()=>0,q=>w(stern)*.95+.5*q.age,q=>[0,0,.50*semi*q.wet*Math.exp(-q.age/1.2),semi*q.wet],0);
+          strip(()=>0,q=>w(stern)*.95+.5*q.age,q=>[0,0,.32*semi*q.wet*Math.exp(-q.age/1.0),semi*q.wet],0);
           // Two streams that run together a short way behind her into one band.
-          for(const [i,e] of list.entries())if(e.way>0)strip(q=>e.z*(1-.62*smooth(0,.45,q.age)),q=>.15+.09*q.drive+(.62*Math.pow(q.age,.62)+.5*turn(q))*(.45+.55*plane),q=>{
-            const p=q.wet*smooth(.06,.62,q.drive)*smooth(1.2,4.5,q.V)*(.90+.10*beat(q,i));return [1.15*p*Math.exp(-q.age/1.5),.98*p,.95*p*Math.exp(-q.age/2),0];},.8);
+          for(const [i,e] of list.entries())if(e.way>0)strip(q=>e.z*(1-.62*smooth(0,.45,q.age)),q=>.15+.09*q.drive+(.46*Math.pow(q.age,.55)+.5*turn(q))*(.45+.55*plane),q=>{
+            const p=q.wet*smooth(.06,.62,q.drive)*smooth(1.2,4.5,q.V)*(.90+.10*beat(q,i));// It holds its white longer the faster she goes and the harder she turns.
+            const last=.75+.05*q.V+turn(q);return [1.15*p*Math.exp(-q.age/last),(.26+.72*fast)*p,.95*p*Math.exp(-q.age/2.4),0];},.8);
           // Where the hollow behind the transom closes, two crests run out from
-          // the middle and break as they go.
-          for(const side of [-1,1])strip(q=>{const d=Math.max(0,q.age*Math.max(3,q.V)-.8-.10*q.V)/Math.max(3,q.V);return side*(.12+2.55*d-.24*d*d);},q=>.20+.15*Math.sqrt(q.age)+.006*q.V,q=>{
-            const d=smooth(.5+.06*q.V,1.6+.16*q.V,q.age*q.V),p=q.wet*d*smooth(3.6,9,q.V)*(.70+.30*q.drive)*beat(q,side+5)*Math.exp(-q.age/3.2);return [1.2*p,.12*p,.70*p,0];},1.0);
+          // the middle and break as they go. They leave little: what lies between
+          // them and the band is dark water.
+          for(const side of [-1,1])strip(q=>{const d=Math.max(0,q.age*Math.max(3,q.V)-.8-.10*q.V)/Math.max(3,q.V);return side*(.12+3.7*d-.32*d*d);},q=>.24+.12*Math.sqrt(q.age)+.006*q.V,q=>{
+            const d=smooth(.5+.06*q.V,1.6+.16*q.V,q.age*q.V),p=q.wet*d*smooth(3.6,9,q.V)*(.70+.30*q.drive)*beat(q,side+5)*Math.exp(-q.age/3.2);return [.98*p,.03*p,.30*p,0];},.8);
           // What the sheets beside her leave as they fall behind.
           for(const side of [-1,1]){
             const share=q=>clamp(1+side*q.sway*.17,.4,1.7);
-            strip(q=>side*(w(stern)*.80+.42+.026*q.V*share(q)+1.0*q.age),q=>.30+.014*q.V+.20*Math.sqrt(q.age),q=>{
-              const p=q.wet*(.42*smooth(2.2,5.5,q.V)+.45*smooth(6,14,q.V))*share(q)*beat(q,side+3);return [.80*p*Math.exp(-q.age/.38),.15*p*Math.exp(-q.age/.8),.75*p*Math.exp(-q.age/.9),0];},1.3);
+            strip(q=>side*(w(stern)*.80+.42+.026*q.V*share(q)+.55*q.age),q=>.28+.013*q.V+.14*Math.sqrt(q.age),q=>{
+              const p=q.wet*(.42*smooth(2.2,5.5,q.V)+.45*smooth(6,14,q.V))*share(q)*beat(q,side+3);return [.85*p*Math.exp(-q.age/.42),.10*p*Math.exp(-q.age/.7),.60*p*Math.exp(-q.age/.7),0];},1.3);
           }
         }
         // Under the sheets beside the hull, from where the bottom meets the sea.

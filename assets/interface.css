@@ -715,7 +715,7 @@ body.easy-crew #dockForeAft{display:grid;place-items:center;min-height:var(--doc
  #sailingDock .dock-navigation{position:relative;padding-right:68px}
  body:not(.dock-open) #sailingDock .sailing-readings,
  body:not(.dock-open):not(.lever-mode) #sailingDock .dock-fittings,
- body.lever-mode:not(.dock-open) :is(#telemetryToggle,.bridge-status,[data-toggle=lights],[data-toggle=searchlight],[data-hold=KeyT]){display:none!important}
+ body.lever-mode:not(.dock-open) :is(#telemetryToggle,.bridge-status,[data-toggle=lights],[data-toggle=searchlight],[data-order=lights],[data-hold=KeyT]){display:none!important}
  body.lever-mode:not(.dock-open) #sailingDock .dock-fittings{grid-template-columns:minmax(0,1fr)!important}
  body:not(.dock-open) #sailingDock{background:#0b2933d9}
  body:not(.dock-open) #sailingDock .dock-navigation{border-bottom:0;padding-bottom:0}

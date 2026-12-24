@@ -1,0 +1,168 @@
+// RIB 600 in the game itself: the picker, her bar and keys, cameras, water and sound.
+const { test, expect } = require('@playwright/test');
+const { spawn } = require('node:child_process');
+test.use({ viewport: { width: 1280, height: 720 }, launchOptions: { executablePath: process.env.CHROME_PATH || '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', args: ['--enable-unsafe-swiftshader'] } });
+
+let server;
+// One server for each worker, so the tests can run side by side.
+const PORT = String(34600 + Number(process.env.TEST_PARALLEL_INDEX || 0));
+test.beforeAll(async () => {
+  server = spawn(process.execPath, ['server/static.js'], { env: { ...process.env, FRONTEND_PORT: PORT }, stdio: ['ignore', 'pipe', 'inherit'] });
+  await new Promise((resolve, reject) => { server.stdout.once('data', resolve); server.once('error', reject); });
+});
+test.afterAll(() => server?.kill());
+
+async function aboard(page) {
+  const errors = [];
+  page.on('pageerror', e => errors.push(e.message));
+  await page.goto('http://127.0.0.1:' + PORT);
+  await page.waitForFunction(() => window.SAILING_GAME);
+  await page.evaluate(() => { const pick = document.getElementById('introBoat'); pick.value = 'rib'; pick.onchange(); });
+  await page.click('#startButton');
+  // Open water, clear of the harbour.
+  await page.evaluate(() => { const s = SAILING_GAME.state; s.x = 0; s.y = -13000; });
+  await page.waitForFunction(() => SAILING_GAME.state.motor?.engines);
+  return errors;
+}
+const motor = page => page.evaluate(() => {
+  const m = SAILING_GAME.state.motor;
+  return { order: m.order, bow: m.bow, lights: m.lights, horn: m.horn, gears: m.engines.map(e => e.gear), rpm: Math.min(...m.engines.map(e => e.rpm)) };
+});
+
+test('the picker shows RIB 600, and she has her own bar and help', async ({ page }) => {
+  const errors = await aboard(page);
+  await page.keyboard.press('KeyB');
+  const card = page.locator('[data-boat="rib"]');
+  await expect(card).toContainText('RIB 600');
+  await expect(card).toContainText('To motorer · 600 hk');
+  await expect(card).toHaveAttribute('aria-pressed', 'true');
+  expect(await card.locator('img').evaluate(img => img.decode().then(() => img.naturalWidth))).toBe(960);
+  await page.click('[data-close="boatPicker"]');
+  await expect(page.locator('#craftPanel')).toBeVisible();
+  await expect(page.locator('#craftLever')).toBeVisible();
+  for (const other of ['#bridgePanel', '#enginePanel', '#sheetControl']) await expect(page.locator(other)).toBeHidden();
+  await page.keyboard.press('KeyH');
+  await expect(page.locator('.craft-help')).toBeVisible();
+  await expect(page.locator('.craft-help h2')).toHaveText('Gas. Rat. Bølger.');
+  await expect(page.locator('#telltaleHelp')).toBeHidden();
+  await page.click('[data-close="help"]');
+  // Another boat gets her own bar and the common help back.
+  await page.evaluate(() => document.querySelector('[data-boat="yacht"]').click());
+  await expect(page.locator('#craftPanel')).toBeHidden();
+  await expect(page.locator('#sheetControl')).toBeVisible();
+  expect(errors).toEqual([]);
+});
+
+test('lever, neutral, brake and the turn on the spot work from the keys', async ({ page }) => {
+  test.setTimeout(90000);
+  const errors = await aboard(page);
+  await page.keyboard.down('ArrowUp'); await page.waitForTimeout(700); await page.keyboard.up('ArrowUp');
+  await expect(page.locator('#craftOrder')).toContainText('Frem');
+  await expect.poll(async () => (await motor(page)).rpm, { timeout: 20000 }).toBeGreaterThan(1500);
+  expect((await motor(page)).gears).toEqual([1, 1]);
+  await page.keyboard.press('KeyN');
+  await expect(page.locator('#craftOrder')).toContainText('Neutral');
+  await page.keyboard.press('KeyX');
+  await expect(page.locator('#craftPanel [data-stand]')).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.locator('#craftPanel [data-stand]')).toHaveAttribute('aria-pressed', 'false', { timeout: 40000 });
+  await page.evaluate(() => { const s = SAILING_GAME.state; s.vx = s.vy = 0; });
+  // Q turns her to port: the port engine goes astern and the other ahead.
+  const from = await page.evaluate(() => SAILING_GAME.state.theta);
+  await page.keyboard.down('KeyQ');
+  await expect.poll(async () => (await motor(page)).gears, { timeout: 15000 }).toEqual([-1, 1]);
+  await page.waitForTimeout(2500);
+  await page.keyboard.up('KeyQ');
+  expect(await page.evaluate(() => SAILING_GAME.state.theta) - from).toBeGreaterThan(.05);
+  await expect.poll(async () => (await motor(page)).bow).toBe(0);
+  await page.keyboard.press('KeyL');
+  await expect.poll(async () => (await motor(page)).lights).toBe(true);
+  await page.keyboard.down('KeyT');
+  await expect.poll(async () => (await motor(page)).horn).toBe(1);
+  await page.keyboard.up('KeyT');
+  // Nothing to tie up to out here, and she says why.
+  await page.keyboard.press('KeyM');
+  await expect(page.locator('#toast')).toContainText('bro');
+  expect(errors).toEqual([]);
+});
+
+test('she makes fast at a jetty, and power on the lines lets her go', async ({ page }) => {
+  test.setTimeout(90000);
+  const errors = await aboard(page);
+  const found = await page.evaluate(() => {
+    const s = SAILING_GAME.state, port = SeaChart.ports.find(p => p.id === 'faaborg-havn');
+    // Along the first quay in Faaborg where she can lie, a little off it.
+    for (const e of SailingWorld.docksNear(port.ferryBerth.x, port.ferryBerth.y)) {
+      const L = Math.sqrt(e.len2); if (L < 11) continue;
+      for (const side of [-1, 1]) for (const off of [2, 2.8, 3.6]) {
+        Object.assign(s, { x: e.x + e.dx / 2 - e.dy / L * side * off, y: e.y + e.dy / 2 + e.dx / L * side * off, theta: Math.atan2(e.dy, e.dx), vx: 0, vy: 0, omega: 0 });
+        if (SailingWorld.heightAt(s.x, s.y) < -1.5 && SailingGear.available(s, SAILING_GAME.env, 'berth').ok) return true;
+      }
+    }
+    return false;
+  });
+  expect(found).toBe(true);
+  await page.keyboard.press('KeyM');
+  await expect(page.locator('#craftPanel [data-order="moor"]')).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.locator('#craftPanel [data-order="moor"]')).toContainText('Kast los');
+  await page.keyboard.down('ArrowUp'); await page.waitForTimeout(500); await page.keyboard.up('ArrowUp');
+  await expect(page.locator('#craftPanel [data-order="moor"]')).toHaveAttribute('aria-pressed', 'false');
+  expect(errors).toEqual([]);
+});
+
+test('every camera keeps her in the picture at speed, and one stands at the wheel', async ({ page }) => {
+  test.setTimeout(60000);
+  const errors = await aboard(page);
+  const views = await page.evaluate(() => {
+    const G = SAILING_GAME, w = G.scene, P = SailPhysics, T = THREE, out = [];
+    window.requestAnimationFrame = () => 0; w.render = () => {};
+    const env = { ...P.DEFAULT_ENV, boatId: 'rib', shelter: false, speed: 4, waveHeight: .2, gusts: 0, direction: 0 };
+    const s = TackSimulation.createBoat('rib', { x: 0, y: -13000, theta: .4, vx: 20, vy: 8, sheet: .5, crewPose: 2 }, env);
+    for (let mode = 0; mode < 5; mode++) {
+      for (let i = 0; i < 90; i++) { TackSimulation.stepBoat(s, { steer: 0, trim: 0, motor: { throttle: 1, bow: 0 } }, env, 1 / 60); if (i % 3 === 2) w.update(s, env, { marks: [] }, 1 / 20, { quality: 'low', cameraMode: mode }); }
+      const at = w.camera.position, boat = w.boatRoot.position, bow = w.hull.localToWorld(new T.Vector3(mode === 4 || mode === 2 ? 4 : 0, .8, 0)).project(w.camera);
+      out.push({ mode, away: at.distanceTo(boat), above: at.y, x: bow.x, y: bow.y, z: bow.z });
+    }
+    return out;
+  });
+  for (const v of views) { expect(Math.abs(v.x), 'camera ' + v.mode).toBeLessThan(.7); expect(Math.abs(v.y), 'camera ' + v.mode).toBeLessThan(.95); expect(v.z).toBeLessThan(1); expect(v.above).toBeGreaterThan(.3); }
+  expect(views[0].away).toBeGreaterThan(12); expect(views[0].away).toBeLessThan(26);
+  expect(views[4].away).toBeLessThan(4);
+  expect(errors).toEqual([]);
+});
+
+test('the sea is cut where her hull is, and nowhere outside it', async ({ page }) => {
+  await aboard(page);
+  const mask = await page.evaluate(() => {
+    const w = SAILING_GAME.scene, u = w.waterUniforms, n = u.hullStationCount.value, form = u.hullForm.value.slice(0, n), rows = u.hullStations.value.slice(0, n);
+    const cut = (x, r) => { let i = 1; while (i < n - 1 && x > rows[i].x) i++; const a = rows[i - 1], b = rows[i], t = (x - a.x) / (b.x - a.x), m = (p, q) => p + (q - p) * t;
+      const deck = m(a.z, b.z), keel = m(a.w, b.w), full = m(form[i - 1].x, form[i].x), rise = m(form[i - 1].y, form[i].y);
+      return { half: m(a.y, b.y), bottom: keel + (deck - keel) * ((1 - rise) * r ** full + rise * r) }; };
+    const off = [];
+    for (let x = -4; x < 4; x += .4) for (const r of [0, .3, .6, .9]) { const c = cut(x, r); off.push(Math.abs(c.bottom - SailingBoats.hullBottom('rib', x, r * c.half))); }
+    return { rise: form.map(f => f.y), worst: Math.max(...off), mean: off.reduce((a, b) => a + b) / off.length };
+  });
+  for (const r of mask.rise) { expect(r).toBeGreaterThanOrEqual(0); expect(r).toBeLessThanOrEqual(1); }
+  expect(mask.mean).toBeLessThan(.08); expect(mask.worst).toBeLessThan(.30);
+});
+
+test('the engines sound at the pitch of their revolutions, and are still when the game is', async ({ page }) => {
+  await aboard(page);
+  const heard = await page.evaluate(async () => {
+    const listen = async (rpm, load, volume) => {
+      const rate = 22050, ctx = new OfflineAudioContext(1, rate * 2, rate), voice = TackOutboardAudio.create(ctx, ctx.destination);
+      const state = t => ({ boatId: 'rib', time: t, vx: 0, vy: 0, motor: { engines: [0, 1].map(() => ({ rpm, load, wet: 1, gear: 1 })), slam: 0, wetArea: 4, horn: 0 } });
+      for (let t = .01; t < 2; t += .1) ctx.suspend(t).then(() => { voice.update(state(t), volume); ctx.resume(); });
+      const d = (await ctx.startRendering()).getChannelData(0).slice(rate);
+      const power = f => { let a = 0, b = 0; for (let i = 0; i < d.length; i++) { const q = 2 * Math.PI * f * i / rate; a += d[i] * Math.cos(q); b += d[i] * Math.sin(q); } return Math.hypot(a, b) / d.length; };
+      // The strongest tone near the firing frequency: three strokes a turn.
+      const fire = rpm / 60 * 3; let best = 0, at = 0;
+      for (let f = fire * .7; f < fire * 1.3; f += .5) { const p = power(f); if (p > best) { best = p; at = f; } }
+      return { rms: Math.sqrt(d.reduce((s, v) => s + v * v, 0) / d.length), pitch: at / fire };
+    };
+    return { idle: await listen(700, .08, .7), full: await listen(6000, 1, .7), off: await listen(6000, 1, 0) };
+  });
+  expect(heard.idle.pitch).toBeCloseTo(1, 1); expect(heard.full.pitch).toBeCloseTo(1, 1);
+  expect(heard.full.rms).toBeGreaterThan(heard.idle.rms * 1.5);
+  expect(heard.full.rms).toBeLessThan(.45);
+  expect(heard.off.rms).toBe(0);
+});

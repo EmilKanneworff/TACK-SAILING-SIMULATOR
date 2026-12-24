@@ -10,7 +10,7 @@
     rib:{
       dip:.13,
       chase:{back:16.5,side:3.4,up:6.2,look:[12,.2],grow:.20},
-      top:{up:33,grow:.45,back:9,look:-9},
+      top:{up:32,grow:.45,back:19,look:-2.5},
       side:{out:14.5,up:1.75,ahead:1.6,look:.75,grow:.10},
       aboard:{eye:[-2.72,2.72,.50],look:[5.2,.62,-.10],fov:66}
     }

@@ -1,6 +1,6 @@
 # TACK · Sailing Simulator
 
-Sejlspil med fem bådtyper, fri sejlads og kapsejlads i Det Sydfynske Øhav omkring Faaborg. `index.html` er udviklingsudgaven og indlæser blandt andet himmel, besætningsrig og øhav fra `assets/`. `index (11).html` er den uændrede baseline fra den tidligere gennemgang. Three.js med MIT-licens og den oprindelige dokumentation er indlejret i HTML-filen.
+Sejlspil med fem sejlbåde og to motorbåde, fri sejlads og kapsejlads i Det Sydfynske Øhav omkring Faaborg. `index.html` er udviklingsudgaven og indlæser blandt andet himmel, besætningsrig og øhav fra `assets/`. `index (11).html` er den uændrede baseline fra den tidligere gennemgang. Three.js med MIT-licens og den oprindelige dokumentation er indlejret i HTML-filen.
 
 Se [den nye vejrmenu](gennemgang/vejrmenu/README.md) for før/efter og layoutmålinger. Se [afleveringen](gennemgang/aflevering/README.md) for de seneste prøvesejladser, seksbådsløbet, bådprofiler, klip og ydelsesmålinger.
 
@@ -250,6 +250,35 @@ Færgen skal føles tung. I gear trækker skruen straks med tomgang, og motoren 
 Læg til med agterenden mod kajen, fortøj, og sænk rampen. Så går passagererne i land én ad gangen, og nye går om bord. Rampen kan ikke sænkes over 2,5 knob.
 
 Kræfterne ligger i `assets/simulation/ferry.js`, modellen i `assets/ferry-model.js`, betjeningen i `assets/ferry-bridge.js` og lyden i `assets/ferry-audio.js`. Skruestrøm, bovstråle og dieselrøg tegnes i `assets/ferry-effects.js`: strømmen følger skruens retning og rorets vinkel, og røgen bliver mørk, når motoren skal yde hurtigt. Kameraet **Styrehus** (C) ser ud gennem forruderne. Modellen er tegnet efter fotografier, som ikke indgår i spillet.
+
+## RIB 600
+
+En åben gummibåd med to påhængsmotorer på 300 hk. Den er 9,45 m lang og 2,70 m bred. Farten ved hvert omdrejningstal og tiderne til 20 og 30 knob er målt på en rigtig båd af samme størrelse. Spillet rammer dem alle inden for 5 %:
+
+![Målt og simuleret fart](docs/billeder/rib-fart.svg)
+
+| | Målt | Spillet |
+| --- | --- | --- |
+| Topfart, 2300 kg | 52,2 knob | 52,9 knob |
+| Topfart, let last | ca. 55 knob | 54,1 knob |
+| 0-20 knob | 5,1 s | 4,9 s |
+| 0-30 knob | 6,8 s | 6,9 s |
+
+Spillet begynder med let last. `npm run measure:rib` sejler målingerne igen og tegner grafen.
+
+| Tast | Virkning |
+| --- | --- |
+| ↑ ↓ | Gashåndtag frem og bak. Det standser i neutral. |
+| ← → | Rat. Begge motorer drejer. |
+| Q E | Drej på stedet mod bagbord eller styrbord: den ene motor går frem, den anden bak |
+| X | Brems, til båden ligger stille |
+| N | Neutral |
+| M | Fortøj eller kast los |
+| L T | Lanterner og horn |
+
+Bunden er delt i strimler på tværs af skroget. Hver strimmel møder vandet med sin egen fart og vinkel, så opdrift, pukkelfart, krængning i sving, hop og slag kommer af det samme tryk. Skruerne mister trykket, når de slår luft ned i vandet eller kommer fri af det. På Let tager rorsmanden selv gas af, når båden flyver. På Svær gør spilleren det, og fuld gas i høj sø kan vælte båden.
+
+Kræfterne ligger i `assets/simulation/powerboat.js` og skrogets linjer i `assets/simulation/powerboat-lines.js`. Modellen er `assets/rib-model.js`, betjeningen `assets/craft-helm.js`, kameraerne `assets/craft-camera.js` og lyden `assets/outboard-audio.js`. `assets/fast-water.js` lægger propelstrømme, sprøjt og skum ud fra fart, tryk og våd bund. `assets/craft-kit.js` er byggeklodserne til modellen. Dele, der er lavet til RIB'en, kan bruges af de næste hurtige fartøjer.
 
 ## Visuel kontrol og ydelse
 

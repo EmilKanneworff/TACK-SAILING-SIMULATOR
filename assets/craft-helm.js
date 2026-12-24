@@ -9,17 +9,33 @@
   const PANEL=`
 <div class="bridge-panel" role="group" aria-label="Bådens udstyr">
   <div class="bridge-buttons">
-    <button type="button" data-hold="KeyQ" title="Motorerne trækker hver sin vej, så båden drejer på stedet mod bagbord" aria-label="Drej på stedet mod bagbord. Hold nede"><span aria-hidden="true">◀</span> Drej <kbd>Q</kbd></button>
-    <button type="button" data-hold="KeyE" title="Motorerne trækker hver sin vej, så båden drejer på stedet mod styrbord" aria-label="Drej på stedet mod styrbord. Hold nede">Drej <span aria-hidden="true">▶</span> <kbd>E</kbd></button>
-    <button type="button" data-toggle="moor" aria-pressed="false"><span>Fortøj</span> <kbd>M</kbd></button>
-    <button type="button" data-toggle="lights" aria-pressed="false">Lanterner <kbd>L</kbd></button>
+    <button type="button" data-hold="KeyQ" title="Motorerne trækker hver sin vej, så båden drejer på stedet mod bagbord" aria-label="Drej på stedet mod bagbord. Hold nede"><span aria-hidden="true">◀</span> På stedet <kbd>Q</kbd></button>
+    <button type="button" data-hold="KeyE" title="Motorerne trækker hver sin vej, så båden drejer på stedet mod styrbord" aria-label="Drej på stedet mod styrbord. Hold nede">På stedet <span aria-hidden="true">▶</span> <kbd>E</kbd></button>
+    <button type="button" data-order="moor" aria-pressed="false"><span>Fortøj</span> <kbd>M</kbd></button>
+    <button type="button" data-order="lights" aria-pressed="false">Lanterner <kbd>L</kbd></button>
     <button type="button" data-stand aria-pressed="false" title="Tager gassen af og bakker til sidst, til båden ligger stille. Tryk igen for at afbryde">Brems <kbd>X</kbd></button>
     <button type="button" data-hold="KeyT" aria-label="Horn. Hold nede">Horn <kbd>T</kbd></button>
   </div>
   <div class="bridge-status"><span title="Bagbord motor, omdrejninger i minuttet"></span><span title="Styrbord motor, omdrejninger i minuttet"></span></div>
 </div>`;
 
+  // Her own page of help. The rest of the page is about sails.
+  const COMMON=[['Y','Kast eller hæv ankeret.'],['C · G','Skift kamera · Hold G, og bevæg musen for at kigge rundt. Du kan også trække på vandet.'],['Mellemrum · R','Pause og fortsæt · Begynd forfra'],['H · V · B','Hjælp · Vejr og vind · Vælg båd']];
+  const page=({eyebrow,title,intro,keys,tips})=>'<div class="eyebrow">'+eyebrow+'</div><h2>'+title+'</h2><p>'+intro+'</p><div class="help-grid">'+[...keys,...COMMON].map(([key,text])=>'<span>'+key+'</span><span>'+text+'</span>').join('')+'</div>'+tips.map(([name,text])=>'<p><b>'+name+'</b> '+text+'</p>').join('');
+
   const RIB={
+    help:{eyebrow:'RIB 600',title:'Gas. Rat. Bølger.',intro:'En åben gummibåd på 9,45 meter med to motorer på 300 hk. Med let last når den cirka 54 knob.',keys:[
+      ['↑ / ↓','Skub gashåndtaget frem eller tilbage. Hold tasten nede, og det løber hurtigt. Det bliver, hvor du slipper det, og standser i neutral.'],
+      ['← / →','Drej rattet. Begge motorer drejer med. 0 retter rattet op.'],
+      ['Q / E','Drej på stedet mod bagbord / styrbord. Den ene motor går frem, den anden bak.'],
+      ['X · N','Brems, til båden ligger stille · Neutral, så båden glider'],
+      ['M','Fortøj ved en bro, eller kast los.'],
+      ['L · T','Lanterner · Horn']],tips:[
+      ['Kom op at plane.','Giv rigeligt gas. Stævnen løfter sig først. Ved cirka 19 knob falder den igen, og båden bliver hurtig og let at styre.'],
+      ['Sving.','Båden lægger sig indad i svinget. Ved høj fart bliver svinget stort, så tag lidt af gassen først.'],
+      ['Bølger.','Båden kan hoppe. På Let tager rorsmanden selv gas af, når den flyver. På Svær gør du det selv, og fuld gas i høj sø kan vælte den.'],
+      ['I havnen.','Sejl under 5 knob. Så laver båden næsten ingen bølger, og Q og E drejer den på stedet.']]},
+    difficulty:{easy:'Du styrer gas og rat. Rorsmanden tager selv lidt af gassen, når båden hopper på bølgerne.',hard:'Du styrer alt. Gassen bliver, hvor du slipper den, også når båden flyver hen over bølgerne.'},
     camera:'DREJ PÅ STEDET Q / E · BREMS X · FORTØJ M',cameras:{4:'Ved rattet'},
     quay:'Tag gassen af, og drej fri med Q eller E',
     readings(m){return ['Bb ','Sb '].map((side,i)=>{const e=m.engines[i];return side+global.TackLever.revs(e.rpm)+(e.gear<0?' bak':'');});},
@@ -31,7 +47,7 @@
       if(m.slam>1.6&&way>20)return ['Hårdt slag mod bølgen','Tag lidt af gassen i høj sø',true];
       if(gas&&gas*m.shaft<0)return ['Gearet skifter','Motorerne går gennem frigear først',false];
       if(spinning&&Math.abs(way)<7)return ['Drejer på stedet','Den ene motor går frem, den anden bak',false];
-      if(!gas)return Math.abs(way)<.6?['Båden ligger stille','Giv frem med ↑ · drej på stedet med Q og E',false]:['Båden glider','Motorerne er i frigear. Tryk X for at bremse',false];
+      if(!gas)return Math.abs(way)<.6?['Båden ligger stille','Giv frem med ↑ · drej på stedet med Q og E',false]:['Båden glider','Motorerne er i frigear. Tryk Brems (X) for at standse',false];
       if(gas<0)return ['Bakker','Styr med ← og → · motorerne trækker agterenden med',false];
       if(way<6&&gas<.2)return ['Havnefart','Så langsomt laver båden næsten ingen bølger',false];
       if(way<19)return gas<.3?['Stævnen løfter sig','Giv mere gas for at komme op at plane',false]:['På vej op at plane','Hold gassen. Stævnen falder igen, når båden planer',false];
@@ -45,8 +61,9 @@
     constructor(api){
       super();this.api=api;this.order=fresh();this.held=new Set();this.leverHeld=0;this.taps=[];this.button=0;this.standing=false;
       this.mount('craft','båden glider');
+      this.helpPage=document.createElement('div');this.helpPage.className='craft-help';document.querySelector('#help .modal').append(this.helpPage);
       const panel=this.mountPanel('craft','Styreplads',PANEL);this.status=[...panel.querySelectorAll('.bridge-status span')];
-      for(const b of panel.querySelectorAll('[data-toggle]'))b.onclick=()=>this.toggle(b.dataset.toggle);
+      for(const b of panel.querySelectorAll('[data-order]'))b.onclick=()=>this.toggle(b.dataset.order);
       for(const b of panel.querySelectorAll('[data-hold]')){
         const code=b.dataset.hold,release=()=>this.held.delete(code);
         b.onpointerdown=e=>{b.setPointerCapture?.(e.pointerId);this.held.add(code);api.wake();};
@@ -88,14 +105,16 @@
       const down=c=>this.held.has(c)?1:0;
       return {throttle:Math.abs(o.throttle)<.03&&!push?0:o.throttle,bow:down('KeyE')-down('KeyQ'),lights:o.lights,horn:!!down('KeyT')};
     }
-    notices(){}
+    // The cord on the helmsman's wrist stops the engines when she goes over.
+    notices(state){if(state.capsized||state.recovering)this.neutral();}
     update(state){
       const craft=this.craft,m=state.motor;document.body.classList.toggle('craft-mode',!!craft);
+      if(craft&&craft!==this.shown){this.shown=craft;this.helpPage.innerHTML=page(craft.help);}
       if(!craft||!m?.engines)return;
       const set=this.api.setText,fast=!!this.api.berthed(),word=this.word(state,fast);
       this.showSlider();set(this.orderText,word);this.slider.setAttribute('aria-valuetext',word);this.showShaft(clamp(m.shaft||0,-1,1));this.showStand();
-      for(const b of this.panel.querySelectorAll('[data-toggle]')){
-        const moor=b.dataset.toggle==='moor';b.setAttribute('aria-pressed',String(moor?fast:this.order[b.dataset.toggle]));
+      for(const b of this.panel.querySelectorAll('[data-order]')){
+        const moor=b.dataset.order==='moor';b.setAttribute('aria-pressed',String(moor?fast:this.order[b.dataset.order]));
         if(moor)set(b.querySelector('span'),fast?'Kast los':'Fortøj');
       }
       for(const b of this.panel.querySelectorAll('[data-hold]'))b.classList.toggle('input-active',this.held.has(b.dataset.hold));
@@ -113,6 +132,7 @@
     get now(){return this.craft.craft?this.craft:this.ferry;}
     // The words the page shows about her elsewhere.
     get cameraWords(){return this.craft.craft?.camera||'BOVPROPEL Q / E · RAMPE F · FORTØJ M';}
+    difficultyWords(easy){return this.craft.craft?.difficulty[easy?'easy':'hard'];}
     get quayWords(){return this.craft.craft?.quay||'Sæt motoren i neutral, og skub fri med bovpropellen';}
     cameraName(mode){return (this.craft.craft?.cameras||(this.ferry.active?{2:'Agter',4:'Styrehus'}:{}))[mode];}
     get order(){return this.now.order;}
