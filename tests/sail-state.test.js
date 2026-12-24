@@ -8,7 +8,7 @@ test('the dock reef setting changes the reference geometry and sail loads on all
  await page.clock.install();
  const expected={
   laser:[[7.06,0],[5.9304,0],[4.8008,0]],
-  dinghy:[[35,20],[27.3,20],[19.6,20]],
+  dinghy:[[42.6,23.6],[33.228,23.6],[23.856,23.6]],
   yacht:[[48,32],[37.44,32],[26.88,32]],
   ac75:[[165,65],[130.35,50.7],[95.7,36.4]],
   ac72:[[205,55],[205,42.9],[205,30.8]]
@@ -34,8 +34,8 @@ test('the dock reef setting changes the reference geometry and sail loads on all
     // Integrate flat chord widths over height without twist, camber or flutter.
     function planform(point){
      let area=0,lastWidth=0,lastY=0;
-     for(let i=0;i<=512;i++){
-      const luff=point(0,i/512),leech=point(1,i/512);
+     for(let i=0;i<=1024;i++){
+      const luff=point(0,i/1024),leech=point(1,i/1024);
       const width=Math.hypot(leech.x-luff.x,leech.z-luff.z);
       if(i>0)area+=(width+lastWidth)*.5*(luff.y-lastY);
       lastWidth=width;lastY=luff.y;

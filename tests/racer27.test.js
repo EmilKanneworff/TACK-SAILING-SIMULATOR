@@ -77,7 +77,7 @@ test('three sailors move the centre of gravity, reduce heel and increase reachin
 test('going from the rail to trapeze under load flattens the boat and builds speed on the same sheet',async({page})=>{
  await page.goto(game);
  const result=await page.evaluate(()=>{
-  const P=SailPhysics,D=P.DEG,heading=-48*D,sheet=.80;
+  const P=SailPhysics,D=P.DEG,heading=-48*D,sheet=.70;
   const env={...P.DEFAULT_ENV,boatId:'dinghy',difficulty:'hard',speed:12.1,direction:180,waves:0,gusts:0,shelter:false,autoRecovery:false};
   const start=P.createState({x:0,y:-5000,theta:heading,sheet,vx:4.94*Math.cos(heading),vy:4.94*Math.sin(heading),
    crewSide:1,crewPose:2,crewPoseBlend:2,heel:-.55},env);
@@ -104,13 +104,14 @@ test('going from the rail to trapeze under load flattens the boat and builds spe
  });
  const {firstSecond:[railAtOne,trapezeAtOne],rail,trapeze,plants}=result;
  expect(trapezeAtOne.pose).toBeGreaterThan(2.99);
- // A full rig at this wind balances at greater heel. Verify the
+ // The Racer carries 66 m² since she got a Melges 32's rig, so the sheet is
+ // eased further in the same 23 knots. A full rig balances at greater heel. Verify the
  // transient improves immediately and retain the settled speed/heel checks.
  expect(trapezeAtOne.heel).toBeLessThan(railAtOne.heel-.75);
  expect(trapeze.heel).toBeLessThan(rail.heel-4);
  expect(trapeze.speed).toBeGreaterThan(rail.speed+.30);
  expect(Math.abs(trapeze.heading-rail.heading)).toBeLessThan(2);
- for(const state of [rail,trapeze])expect(state).toMatchObject({sheet:.80,capsized:false});
+ for(const state of [rail,trapeze])expect(state).toMatchObject({sheet:.70,capsized:false});
  for(const plant of plants){
   expect(plant.inset).toBeCloseTo(.04,3);
   expect(plant.reach).toBeGreaterThan(.84);
