@@ -57,7 +57,7 @@
   // ---- The jolt ------------------------------------------------------------
   // The boat stops and the people on board go on. The camera and the crew hang
   // on a stiff damped spring from her, and the real change of speed kicks it.
-  const STIFF=24,DAMP=.38;
+  const STIFF=42,DAMP=.3;
   class Jolt{
     constructor(){this.x=this.y=this.vx=this.vy=0;this.n=0;this.kick=0;this.calm=!!global.matchMedia?.('(prefers-reduced-motion: reduce)').matches;}
     feel(s,dt,scene){
@@ -69,20 +69,20 @@
       }else this.n=this.kick=0;
       if(!this.x&&!this.y&&!this.vx&&!this.vy)return;
       for(let left=Math.min(dt,.1);left>1e-5;){
-        const h=Math.min(left,1/120);left-=h;
+        const h=Math.min(left,1/240);left-=h;
         this.vx-=(STIFF*STIFF*this.x+2*DAMP*STIFF*this.vx)*h;this.vy-=(STIFF*STIFF*this.y+2*DAMP*STIFF*this.vy)*h;
         this.x+=this.vx*h;this.y+=this.vy*h;
       }
       if(Math.hypot(this.x,this.y)<2e-4&&Math.hypot(this.vx,this.vy)<5e-3)this.x=this.y=this.vx=this.vy=0;
       // The crew sways with it, a hand's width at the most.
       const crew=scene?.sailor;if(!crew)return;
-      const c=Math.cos(s.theta),n=Math.sin(s.theta),far=clamp(1.6,0,.09/Math.max(1e-6,Math.hypot(this.x,this.y)));
+      const c=Math.cos(s.theta),n=Math.sin(s.theta),far=clamp(9,0,.09/Math.max(1e-6,Math.hypot(this.x,this.y)));
       crew.position.set((this.x*c+this.y*n)*far,0,(this.x*n-this.y*c)*far);
     }
     // Laid on the camera for one picture and taken off again.
     shake(camera,centre){
       this.on=!this.calm&&(this.x||this.y);if(!this.on)return;
-      const away=camera.position.distanceTo(centre),size=Math.hypot(this.x,this.y),k=Math.min(1.5*clamp(away/5,1,10),.03*Math.max(away,3)/size);
+      const away=camera.position.distanceTo(centre),size=Math.hypot(this.x,this.y),k=Math.min(9*clamp(away/5,1,10),.03*Math.max(away,3)/size);
       this.at=this.at?.copy(camera.position)||camera.position.clone();
       camera.position.x+=this.x*k;camera.position.z-=this.y*k;camera.position.y-=size*k*.35;
     }
