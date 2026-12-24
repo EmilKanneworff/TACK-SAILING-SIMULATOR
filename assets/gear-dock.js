@@ -31,11 +31,13 @@
 
     // ---- Groups --------------------------------------------------------------
     families(){
-      const {panel}=this,motor=panel.tool('engine').on(panel.context());
-      return [['sail','Sejltrim'],['foils','Sværd og ror'],['harbour',motor?'Motor og havn':'Havn']].map(([id,label])=>({id,label,tools:panel.tools(id)})).filter(f=>f.tools.length);
+      const {panel}=this;
+      return [['sail','Sejltrim'],['foils','Sværd og ror'],['engine','Motor'],['harbour','Havn']].map(([id,label])=>({id,label,tools:panel.tools(id)})).filter(f=>f.tools.length);
     }
     summary(family){
-      const c=this.panel.context(),busy=family.tools.map(t=>[t,t.view(c)]).filter(([,v])=>v.pressed||v.lit);
+      const c=this.panel.context();
+      if(family.id==='engine')return family.tools[0].view(c).state;
+      const busy=family.tools.map(t=>[t,t.view(c)]).filter(([,v])=>v.pressed||v.lit);
       return busy.length?busy.map(([t,v])=>t.name+' '+v.state.toLowerCase()).join(' · '):family.id==='harbour'?'Intet i brug':'Normalt';
     }
     chooser(family){
@@ -66,6 +68,7 @@
     }
     foldGroup(family,button){
       if(!this.folded.hidden&&this.anchor===button){this.close();return;}
+      if(family.id==='engine'){this.fold(family.tools[0],button);return;}
       this.open(button,family.label,make('div',{class:'gear-buttons',role:'group','aria-label':family.label,style:'--count:'+family.tools.length},...family.tools.map(t=>this.panel.button(t))));
       this.place();
     }

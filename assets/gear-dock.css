@@ -171,3 +171,9 @@
  html:root body.dock-away #sailingDock .rudder-track{display:none!important}
  html:root body.dock-away #sailingDock button{pointer-events:auto}
 }
+/* The engine's own switch: the word says how it is, and the knob shows it. */
+.gear-controls .gear-switch{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:44px;padding:0 12px;font-size:14px;font-weight:600}
+.gear-switch i{position:relative;flex:none;width:44px;height:24px;border-radius:12px;background:#0b2230;border:1px solid #73a5a7;transition:background .16s}
+.gear-switch i::after{content:"";position:absolute;top:2px;left:2px;width:18px;height:18px;border-radius:50%;background:#c9dcdc;transition:transform .16s}
+.gear-switch[aria-checked=true] i{background:#92eddb;border-color:#92eddb}
+.gear-switch[aria-checked=true] i::after{background:#092833;transform:translateX(20px)}

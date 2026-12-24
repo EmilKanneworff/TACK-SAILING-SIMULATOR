@@ -72,8 +72,8 @@
         lit:!!(c.s.recovering||c.s.capsized),full:c.s.recovering?'Sejleren står på sværdet og rejser båden':'Båden er kæntret'}),
       status:true},
 
-    {id:'engine',name:'Motor',group:'harbour',hint:', N .',on:has('engine'),detail:'engine',
-      view:c=>{const o=c.command.engine;return {state:o==null&&!(c.g.engine.rpm>50)?'Slukket':!o?'Neutral':(o>0?'Frem ':'Bak ')+percent(Math.abs(o)),lit:o!=null,off:c.reason('engine')};}},
+    {id:'engine',name:'Motor',group:'engine',hint:'N',on:has('engine'),detail:'engine',
+      view:c=>{const o=c.command.engine,rpm=c.g.engine.rpm;return {state:o==null?rpm>50?'Stopper':'Slukket':rpm<800?'Starter':!o?'Tændt, neutral':(o>0?'Frem ':'Bak ')+percent(Math.abs(o)),lit:o!=null,off:c.reason('engine')};}},
     {id:'pilot',name:'Autopilot',group:'harbour',key:'KeyP',hint:'P',on:has('pilot'),detail:'pilot',
       view:c=>{const p=c.g.pilot,on=p.mode!=='off';return {state:on?p.mode==='wind'?windAngle(p.value):heading(p.value):'Fra',full:on?p.mode==='wind'?'Holder vinklen til vinden':'Holder kursen':'Fra',
         value:on&&p.mode==='course'?90-p.value/DEG:0,pressed:!!c.command.pilot,off:c.reason('pilot')};},
@@ -114,7 +114,7 @@
     furl:'Forsejlet rulles ind i trin. Skift+F ruller det ud.',release:'Sejlene blafrer, og farten går af båden.',heaveTo:'Båden ligger næsten stille, mens fokken står bak.',
     vang:'Stram kickeren, så bommen holdes nede. Skift+K slækker.',traveller:'Flyt skødevognen mod styrbord. Skift+T flytter den mod bagbord.',preventer:'Sæt bomsikring på læns, så bommen ikke slår over.',
     board:'Løft sværdet i trin. Med sværdet oppe driver båden mere til siden, men glider lettere.',rudder:'Løft roret op eller sænk det. Med roret oppe kan båden næsten ikke styres.',
-    engine:'Skru ned og bak, neutral, skru op og frem.',pilot:'Autopiloten holder kursen. Rører du roret, styrer du selv.',
+    engine:'N tænder motoren, sætter den i neutral og slukker den igen. Punktum giver gas frem, komma bakker.',pilot:'Autopiloten holder kursen. Rører du roret, styrer du selv.',
     anchor:'Kast eller hæv anker, når farten er under 2 knob. 8 haler 5 meter line ind, og 9 giver 5 meter mere.',berth:'Gør fast ved en bro, eller kast los.',fenders:'Sæt fendere ud, eller tag dem ind.',mooring:'Gør fast ved en bøje, eller slip den.'
   };
 
@@ -287,12 +287,19 @@
           setText(output,slider.text(v,c));input.setAttribute('aria-valuetext',output.textContent);input.disabled=!!tool.view(c).off;
         };
       }else if(tool.detail==='engine'){
+        const main=row(),onOff=button(main,'','Tænd motoren (N)',c=>c.command.engine==null?this.startEngine():this.stopEngine());
+        onOff.classList.add('gear-switch');onOff.setAttribute('role','switch');onOff.dataset.tool='engine';
+        const word=make('span'),knob=make('i',{'aria-hidden':'true'});onOff.append(word,knob);
         const gears=row(),power=row(),set=v=>this.setEngine(v),back=button(gears,'Bak','Bak (,)',()=>set(-.5)),idle=button(gears,'Neutral','Neutral (N)',()=>set(0)),ahead=button(gears,'Frem','Frem (.)',()=>set(.5));
         button(power,'−','Mindre kraft',()=>this.stepEngine(-.1));const force=make('output');power.append(force);button(power,'+','Mere kraft',()=>this.stepEngine(.1));
-        const stop=button(power,'Sluk','Sluk motoren',()=>this.order('engine',null));
+        const work=[...gears.children,...power.querySelectorAll('button')];
         sync=c=>{
-          const o=c.command.engine;for(const [b,on] of [[back,o<0],[idle,o===0],[ahead,o>0]])b.setAttribute('aria-pressed',String(on));
-          stop.disabled=o==null;setText(force,c.g.engine.rpm>50?Math.round(c.g.engine.rpm/50)*50+' o/min':'Slukket');
+          const o=c.command.engine,label=o==null?'Tænd motoren (N)':'Sluk motoren';
+          setText(word,o==null?'Motoren er slukket':c.g.engine.rpm<800?'Motoren starter':'Motoren er tændt');
+          onOff.setAttribute('aria-checked',String(o!=null));if(onOff.title!==label){onOff.title=label;onOff.setAttribute('aria-label',label);}
+          for(const b of work)b.disabled=o==null;
+          for(const [b,on] of [[back,o<0],[idle,o===0],[ahead,o>0]])b.setAttribute('aria-pressed',String(on));
+          setText(force,c.g.engine.rpm>50?Math.round(c.g.engine.rpm/50)*50+' o/min':'Slukket');
         };
       }else if(tool.detail==='pilot'){
         const top=row(),turns=row(),course=button(top,'Hold kurs','Hold kursen',c=>this.order('pilot',{mode:'course',value:c.s.theta})),wind=button(top,'Hold vindvinkel','Hold vinklen til vinden',c=>this.order('pilot',{mode:'wind',value:c.s.wind?.twa??0}));
@@ -322,6 +329,8 @@
       root.addEventListener('pointerup',event=>{if(event.target.closest('button'))this.api.focusSea();});
       return {root,sync};
     }
+    startEngine(){this.order('engine',0);this.say('Motoren starter.',2);}
+    stopEngine(){this.order('engine',null);this.say('Motoren er slukket.',2);}
     setEngine(v){this.order('engine',v);if(v){this.order('heaveTo',null);if(this.ordered('berth'))this.order('berth',null);}}
     stepEngine(by){const now=global.TackGear?.command.engine??0,next=clamp(Math.round((now+by)*10)/10,-1,1);this.setEngine(now*next<0?0:next);}
     stepRode(by){
@@ -335,11 +344,13 @@
       const {code,shiftKey,repeat}=event;if(!this.api.ready()||!this.boat)return false;
       const c=this.context(),run=act=>{act();this.api.wake();this.update();return true;};
       if(c.gear.has('engine')){
-        const push=sign=>{const now=c.command.engine??0;if(now)this.stepEngine(sign*.1);else this.setEngine(sign*.5);
-          const v=c.command.engine;this.say('Motor: '+(v?(v>0?'frem ':'bak ')+percent(Math.abs(v)):'neutral'),2);};
+        const push=sign=>{const off=c.command.engine==null,now=c.command.engine??0;if(now)this.stepEngine(sign*.1);else this.setEngine(sign*.5);
+          const v=c.command.engine;this.say((off?'Motoren starter: ':'Motor: ')+(v?(v>0?'frem ':'bak ')+percent(Math.abs(v)):'neutral'),2);};
         if(code==='Comma')return run(()=>push(-1));
         if(code==='Period')return run(()=>push(1));
-        if(code==='KeyN')return run(()=>this.setEngine(0));
+        if(code==='KeyN')return repeat||run(()=>{
+          const o=c.command.engine;if(o==null)this.startEngine();else if(o){this.setEngine(0);this.say('Motor: neutral',2);}else this.stopEngine();
+        });
       }
       if((code==='Digit8'||code==='Digit9')&&c.g.anchor.phase!=='stowed')return run(()=>this.stepRode(code==='Digit9'?5:-5));
       const tool=TOOLS.find(t=>t.key===code&&t.on(c));if(!tool)return false;

@@ -51,7 +51,7 @@ const BERTH_SECONDS=25;
 const LINE_ORDER=[[.42,.22],[-.42,-.22],[.20,-.32],[-.20,.32]];
 // Yacht: 37.5 kW saildrive diesel with a three-blade folding propeller.
 const ENGINE={revs:19.6,diameter:.46,kt0:.300,kt1:.360,wake:.08,astern:.45,idle:.28,spoolSeconds:2.2,reverseSeconds:1.3,clutchSeconds:.6,
- idleDrag:7,sternDrag:110,walkAstern:.045,walkAhead:.008,race:.42,position:{x:-2.3,y:-1.02,z:0},idleRpm:850,maxRpm:3000};
+ idleDrag:7,sternDrag:110,walkAstern:.045,walkAhead:.008,race:.42,position:{x:-2.3,y:-1.02,z:0},idleRpm:850,maxRpm:3000,startRate:620};
 // Buoys lie just outside the harbours, with room to swing, in 13-14 m of water
 // and at least 85 m from the routes and marks on the chart.
 const buoys=[['faaborg-1','Faaborg 1',133,-140],['faaborg-2','Faaborg 2',313,-110],['dyreborg-1','Dyreborg 1',-286,-611],
@@ -99,7 +99,7 @@ function sanitize(order){
  return out;
 }
 const unusual=o=>o.board!=null&&o.board<1||o.rudderUp||o.anchor||o.release||o.heaveTo||o.vang!=null&&o.vang!==VANG||
- !!o.traveller||o.preventer||o.pilot&&o.pilot.mode!=='off'||o.mooring||!!o.engine||!!o.furl||o.berth||o.fenders;
+ !!o.traveller||o.preventer||o.pilot&&o.pilot.mode!=='off'||o.mooring||o.engine!=null||!!o.furl||o.berth||o.fenders;
 // The order that keeps the boat as she is, for a player who comes back.
 function orders(s){
  const out={...(s?.gear?.ask||{})};
@@ -200,15 +200,17 @@ function prepare(s,c,env,dt,ctrl,order,rescue){
  if(lying||g.lying)g.lying=move(g.lying??0,lying?1:0,dt/3);
  return out;
 }
+// Null is a stopped engine and 0 one that idles in neutral. The starter turns
+// it for a good second before it runs, and only a running engine takes a gear.
 function engineOrder(g,order,dt){
- if(!order&&!g.engine)return;
+ if(order==null&&!g.engine)return;
  const e=g.engine??={order:0,shaft:0,thrust:0,wash:0,rpm:0},p=ENGINE;
  e.order=clamp(finite(order)?order:0,-1,1);
- const asked=Math.abs(e.order),target=asked<.04?0:Math.sign(e.order)*mix(p.idle,1,(asked-.04)/.96),against=target*e.shaft<0;
+ const asked=Math.abs(e.order),runs=e.rpm>=p.idleRpm*.95,target=asked<.04||!runs?0:Math.sign(e.order)*mix(p.idle,1,(asked-.04)/.96),against=target*e.shaft<0;
  const pace=against?p.reverseSeconds:target&&Math.abs(e.shaft)<p.idle?p.clutchSeconds/p.idle:p.spoolSeconds;
  e.shaft=move(e.shaft,against?0:target,dt/pace);
  const wanted=order==null&&!e.shaft?0:p.idleRpm+(p.maxRpm-p.idleRpm)*clamp((Math.abs(e.shaft)-p.idle)/(1-p.idle),0,1);
- e.rpm=move(e.rpm,wanted,1400*dt);
+ e.rpm=move(e.rpm,wanted,(wanted&&!runs?p.startRate:1400)*dt);
  if(order==null&&!e.shaft&&!e.rpm)delete g.engine;
 }
 // Letting go and heaving to both borrow the sheets. The trim the sailor had is

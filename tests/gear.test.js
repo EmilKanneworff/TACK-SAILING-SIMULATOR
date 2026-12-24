@@ -59,7 +59,7 @@ test('every boat lists only gear such a boat has', () => {
 
 test('gear left alone changes nothing, bit for bit', () => {
   const usual = { board: 1, rudderUp: false, anchor: false, release: false, heaveTo: false, vang: .55, traveller: 0, preventer: false,
-    pilot: { mode: 'off' }, mooring: false, engine: 0, furl: 0, berth: false, fenders: false };
+    pilot: { mode: 'off' }, mooring: false, engine: null, furl: 0, berth: false, fenders: false };
   for (const id of BOATS) {
     const runs = [undefined, {}, usual].map(gear => {
       const boat = launch(id, 9, { vx: 1 }, { gusts: .3, waveHeight: .5 });
@@ -291,6 +291,22 @@ test('the berth order puts the ferry in her own berth with her own lines', () =>
   assert.equal(Gear.read(boat.s, boat.env).berth.phase, 'fast');
   sail(boat, 1, { motor: { throttle: 0 }, gear: {} });
   assert.equal(boat.s.motor.moored, null);
+});
+
+test('the yacht engine is switched on and off, and drives only while it runs', () => {
+  const boat = launch('yacht', 0, { theta: 0 }), read = () => Gear.read(boat.s, boat.env).engine;
+  const way = () => Math.hypot(boat.s.vx, boat.s.vy);
+  sail(boat, 1, { ...bare, gear: { engine: 1 } });
+  assert.ok(read().rpm > 300 && read().rpm < 850 && read().shaft === 0, 'the starter turns the engine before it takes a gear');
+  sail(boat, 1, { ...bare, gear: { engine: 0 } });
+  assert.deepEqual([read().rpm, read().shaft], [850, 0], 'it idles in neutral');
+  assert.ok(way() < .05, 'and neutral does not move her');
+  sail(boat, 15, { ...bare, gear: { engine: 1 } });
+  const driven = way();
+  assert.ok(driven > 1.5);
+  sail(boat, 15, { ...bare, gear: { engine: null } });
+  assert.equal(boat.s.gear?.engine, undefined, 'off is off');
+  assert.ok(way() < driven * .8, 'and she loses her way');
 });
 
 test('the yacht makes 7-8 knots under engine and backs slower, with a little prop walk', () => {
