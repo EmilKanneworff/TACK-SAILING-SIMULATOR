@@ -15,7 +15,8 @@
    *
    * A wedge that enters water squeezes a jet out along its side which runs
    * faster than the wedge itself, and the flatter the wedge the faster: about
-   * (pi/2)/tan(deadrise) times (Wagner 1932). What counts is the speed at
+   * (pi/2)/tan(deadrise) times (Wagner 1932). An upright side only lifts the
+   * water as high as the speed it was met with. What counts is the speed at
    * right angles to the planking, so a blunt bow, a slamming bow and a flat
    * planing bottom all follow the same rule. normal points out of the hull,
    * slip is the velocity of the planking through the water, both with y up.
@@ -24,7 +25,7 @@
     const into=Math.max(0,normal.x*slip.x+normal.y*slip.y+normal.z*slip.z)+skim;
     if(!(into>.12))return null;
     const across=Math.hypot(normal.x,normal.z),down=Math.max(0,-normal.y),way=Math.hypot(slip.x,slip.z);
-    const jet=Math.min(into*(1.45+Math.min(3.4,1.1*down/Math.max(.05,across))),1.5+.62*way);
+    const jet=Math.min(into*(1+Math.min(3.85,1.55*down/Math.max(.05,across))),1.5+.62*way);
     const flat=across>1e-4?1/across:0;
     // Along the planking, and the push of the planking itself on top.
     const side=down*jet*.85+across*into*.8,rise=Math.max(across*jet*.9,.21*jet)+.2*into;
