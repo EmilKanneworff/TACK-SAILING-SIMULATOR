@@ -112,6 +112,15 @@
       advance(out.shoulders[i],fore,rise-.69*sink,lean);
       out.elbows[i]=solve(out.shoulders[i],out.hands[i],body.shoulders[i],body.elbows[i],body.hands[i],true);
     }
+    // Seated in light air the knees point across the cockpit, a hand apart,
+    // over boots set close together. Straight hiking legs keep their line.
+    const seated=(1-smooth((poseBlend-1.75)/.9))*(1-crossing);
+    if(seated>0)for(let i=0;i<2;i++){
+      out.feet[i].x=mix(out.feet[i].x,out.pelvis.x+(i===0?.13:-.13),seated);
+      out.hips[i].x=mix(out.hips[i].x,out.pelvis.x+(i===0?.13:-.13),seated);
+      const knee=global.SailingBoats.jointBetween(out.hips[i],out.feet[i],.47,.47,{x:i===0?.22:-.22,y:1,z:-(Math.sign(body.side||side)||1)*.50});
+      blendPoint(out.knees[i],knee,seated);
+    }
     const turn=clamp((s.omega||0)*.34-(s.rudder||0)*.56,-.35,.35);
     out.lookYaw=Math.PI/2+turn*free+direction*move.look*crossing+.20*balance.trim*side;
     out.lookDown=(body.lookDown??.05)+stance.look*free+move.look*.4*crossing+
