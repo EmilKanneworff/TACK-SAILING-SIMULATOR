@@ -14,6 +14,7 @@ const profiles={
   dinghy:{wake:.46,wave:.11,spacing:.48,life:26,response:.15},
   yacht:{wake:.62,wave:.155,spacing:.61,life:32,response:.27},
   ferry:{wake:.72,wave:.17,spacing:.61,life:34,response:.30,beside:.30},
+  rib:{wake:.80,wave:.14,spacing:.52,life:26,response:.20,beside:.65},
   ac75:{wake:.46,wave:.15,spacing:.67,life:22,response:.23},
   ac72:{wake:.42,wave:.12,spacing:.67,life:20,response:.20}
 };

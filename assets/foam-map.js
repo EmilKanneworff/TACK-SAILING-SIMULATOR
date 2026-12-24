@@ -177,6 +177,8 @@ class FoamMap{
 
   // ---- What a boat does to the water --------------------------------------
   draw(actor,s,fx,dt){
+    // A craft that planes lays its own track.
+    if(actor.craft?.effects?.lay)return actor.craft.effects.lay(this,actor,s,fx,dt);
     const m=actor.model,P=this.scene.P,a=P.axes(s.theta),D=this.drift;
     const at=(x,z)=>({x:s.x+x*a.fx+z*a.rx-D.x,z:-(s.y+x*a.fy+z*a.ry)-D.z});
     const ahead=(s.vx-(s.waterX||0))*a.fx+(s.vy-(s.waterY||0))*a.fy,V=Math.max(0,ahead);

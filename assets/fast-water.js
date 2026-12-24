@@ -1,0 +1,136 @@
+/* The water behind a craft that planes. Foam is laid in the foam map along the
+   path she has run: the streams from the propellers, the sheets thrown out
+   from under the bottom and the two white arms outside them. Spray flies as
+   drops. All of it follows the speed, thrust and wetted length of the
+   simulation, so nothing is seen where nothing touches the water. */
+(function(global){
+  'use strict';
+  const {clamp,mix,smooth}=global.TackCraftKit,KEEP=3.4;
+  class Pool{
+    constructor(size){this.items=Array.from({length:size},()=>({life:0}));this.next=0;}
+    add(values){const p=this.items[this.next];this.next=(this.next+1)%this.items.length;Object.assign(p,values);p.age=0;}
+    age(dt){for(const q of this.items){
+      if(!(q.life>0))continue;q.age+=dt;if(q.age>=q.life){q.life=0;continue;}
+      q.x+=(q.vx+q.ox)*dt;q.y+=(q.vy+q.oy)*dt;const speed=Math.hypot(q.vx,q.vy)||1e-4,fade=1/Math.sqrt(1+2*q.drag*speed*speed*dt);q.vx*=fade;q.vy*=fade;q.run+=speed*fade*dt;}}
+  }
+  class FastWater{
+    constructor(scene){this.scene=scene;this.water=new Pool(scene.isRemoteActor?90:220);this.path=[];this.due=[0,0];this.shed=0;this.turn=0;this.near=0;this.wetness=1;}
+    random(){this.turn=(this.turn+.61803399)%1;return this.turn;}
+    // Where the machinery drives the water: one entry for each stream.
+    streams(s){
+      const p=this.scene.model.propulsion,m=s.motor||{};
+      return (m.engines||[]).map((e,i)=>({x:p.positions[i].x,z:p.positions[i].z,power:Math.pow(clamp(Math.abs(e.thrust||0)/4200,0,1),.45)*(e.wet??1),wash:Math.max(0,e.wash||0),way:(e.gear||0)<0?-1:e.gear?1:0,angle:s.rudder||0}));
+    }
+    update(scene,s,dt,env){
+      if(!(dt>0))return;
+      const P=scene.P,a=P.axes(s.theta),V=(s.vx-(s.waterX||0))*a.fx+(s.vy-(s.waterY||0))*a.fy,detail=scene.graphicsProfile?.reflectionSize===0?.55:1;
+      // Lying still or moving slowly the race wells up in two small swirls.
+      const slow=1-smooth(4,8,Math.abs(V)),list=this.streams(s);
+      list.forEach((q,i)=>{
+        this.due[i]=(this.due[i]||0)+dt*detail*(3+13*q.power)*slow*(q.way?1:0);
+        while(this.due[i]>1){this.due[i]--;
+          const across=Math.random()*2-1,v=(.35+q.wash*.62)*(1-.4*across*across)*q.way,jitter=(Math.random()-.5)*.5,back=q.way>0?-.35-.5*Math.random():.5+.9*Math.random();
+          const at=P.bodyPoint(s,{x:q.x+back,y:0,z:q.z+across*.16+(q.way<0?Math.sign(q.z)*.25:0)}),f=-v*Math.cos(q.angle),r=v*Math.sin(q.angle)+v*jitter+(q.way<0?Math.sign(q.z)*.4*q.power:0);
+          this.water.add({run:0,boil:true,swell:.45+.35*q.power,spin:this.random()*6.283,x:at.x,y:at.y,vx:f*a.fx+r*a.rx,vy:f*a.fy+r*a.ry,drag:.16,size:(.26+.42*q.power)*(.8+.5*this.random()),life:5+4*this.random(),strength:(.16+.80*q.power)*slow,ox:s.waterX||0,oy:s.waterY||0});
+        }
+      });
+      this.water.age(dt);this.throwDrops(scene,s,a,V,dt,list,env);
+    }
+    // The edge where the bottom leaves the water, from the front of the wet part
+    // to the stern. Each point throws water aside, most where it first meets.
+    edges(scene,s,env,V,lanes){
+      const P=scene.P,L=global.PowerboatLines.LINES[scene.model.id],a=P.axes(s.theta),wind=s.wind||{vx:0,vy:0},sway=(s.vx-(s.waterX||0))*a.rx+(s.vy-(s.waterY||0))*a.ry;
+      const out=[[],[]],slam=clamp((s.motor?.slam||0)*.35,0,1.2),stern=L.transom+.3,front=clamp(L.transom+(s.motor?.wetLength||0)+.35,stern+.8,3.9);let led=null;
+      for(let i=0;i<=lanes;i++){
+        const x=mix(front,stern,i/lanes),k=L.keel(x),c=L.chineY(x),w=L.chineZ(x),hit=P.waterContact(s,{x,y:k,z:0},env);
+        for(const [n,side] of [[0,-1],[1,1]]){
+          // Heel puts one chine deeper than the other.
+          const deep=hit.depth+side*Math.sin(s.heel||0)*w*.6;if(deep<=.012){out[n].push(null);continue;}
+          led??=x;const wet=Math.min(1,deep/Math.max(.05,c-k)*1.4),z=side*(w*wet+.03),at=P.bodyPoint(s,{x,y:mix(k,c,wet),z}),level=P.waveHeightAt(at.x,at.y,s.time,env);
+          const share=clamp(1+side*sway*.17,.4,1.8),lead=Math.exp(-Math.max(0,led-x)/2.6),push=(.12+.115*V)*share*(.35+.65*lead)+1.6*slam,rise=(.35+.062*V)*share*(.30+.70*lead)+1.5*slam;
+          out[n].push({x:at.x,y:at.y,h:Math.max(level,at.z)+.02,vx:s.vx*.16+a.rx*side*push,vy:s.vy*.16+a.ry*side*push,vh:rise,ax:wind.vx*.1,ay:wind.vy*.1,
+            u:(s.x*a.fx+s.y*a.fy)*.9+x*.4,v:x*.9+side*4,strength:clamp(smooth(3.5,11,V)*(.30+.75*lead)*share+slam,0,1),open:true});
+        }
+      }
+      return out;
+    }
+    // Torn water that leaves the bottom, the transom and the propellers.
+    throwDrops(scene,s,a,V,dt,list,env){
+      if(!scene.foamPoints?.visible)return;
+      const low=scene.quality==='low',own=!scene.isRemoteActor;
+      if(own&&V>3.2){const sides=this.edges(scene,s,env,V,low?6:12);this.last=sides;
+        sides.forEach((threads,i)=>scene.spraySheet.weave('craft'+i,s.time,threads,{interval:.036,life:.62}));}
+      this.shed+=dt;const step=low?.08:.04;if(this.shed<step)return;
+      const elapsed=Math.min(.12,this.shed),wet=clamp((s.motor?.wetArea??2)/2.2,0,1),fast=smooth(5,17,V)*wet;this.shed=0;
+      const wind=s.wind||{vx:0,vy:0},stern=scene.model.hullSections[0][0],half=scene.halfBeamAt(stern),many=scene.isRemoteActor?.4:1;
+      if(own&&V>3.2)for(const threads of this.last)for(const p of threads)if(p?.strength>.06)scene.shedDrops(s,{...p,vh:p.vh*1.05},(low?26:170)*p.strength*elapsed*(low?2:1),.45);
+      if(fast<.03)return;
+      for(const q of list){
+        const power=q.power*fast;if(power<.03)continue;
+        const at=scene.P.bodyPoint(s,{x:q.x-.25,y:0,z:q.z}),h=scene.P.waveHeightAt(at.x,at.y,s.time,env);
+        // Blades near the surface throw a low fan up and aft.
+        // The faster she goes, the more of it hangs as a white cloud.
+        const cloud=power*(.35+1.3*smooth(13,26,V));
+        for(const [rise,aside,share] of [[1.6+.27*V,0,.6],[1.3+.19*V,.9,.25],[1.3+.19*V,-.9,.25]])
+          scene.shedDrops(s,{x:at.x,y:at.y,h:h+.15,vx:a.fx*V*.10+a.rx*aside*(1+.04*V),vy:a.fy*V*.10+a.ry*aside*(1+.04*V),vh:rise,ax:wind.vx*.12,ay:wind.vy*.12,strength:Math.min(1,power*1.15)},(low?90:760)*many*cloud*share*elapsed,.6);
+      }
+      for(const side of [-1,1]){
+        const at=scene.P.bodyPoint(s,{x:stern+.1,y:0,z:side*half*.70}),h=scene.P.waveHeightAt(at.x,at.y,s.time,env);
+        scene.shedDrops(s,{x:at.x,y:at.y,h,vx:a.fx*V*.12+a.rx*side*1.2,vy:a.fy*V*.12+a.ry*side*1.2,vh:.9+.15*V,ax:wind.vx*.12,ay:wind.vy*.12,strength:.7*fast},(low?20:150)*many*fast*(.3+smooth(13,26,V))*elapsed,.7);
+      }
+    }
+    // Called by the foam map, once for each picture it keeps.
+    lay(map,actor,s,fx,dt){
+      const m=actor.model,P=actor.P||this.scene.P,a=P.axes(s.theta),D=map.drift,stern=m.hullSections[0][0],stem=m.hullSections.at(-1)[0];
+      const V=(s.vx-(s.waterX||0))*a.fx+(s.vy-(s.waterY||0))*a.fy,sway=(s.vx-(s.waterX||0))*a.rx+(s.vy-(s.waterY||0))*a.ry,motor=s.motor||{},upright=smooth(1.2,.6,Math.abs(s.heel||0));
+      const place=(x,z)=>({x:s.x+x*a.fx+z*a.rx-D.x,z:-(s.y+x*a.fy+z*a.ry)-D.z}),w=x=>actor.halfBeamAt(clamp(x,stern,stem));
+      const list=this.streams(s),drive=list.reduce((q,e)=>q+e.power,0)/Math.max(1,list.length),wet=clamp((motor.wetArea??3)/1.6,0,1)*upright;
+      const now=place(stern-.35,0),last=this.path[0];
+      if(last&&(Math.hypot(now.x-last.x,now.z-last.z)>4||s.time<last.t))this.path.length=0;
+      this.path.unshift({...now,rx:a.rx,rz:-a.ry,t:s.time,V,sway,wet,drive});
+      while(this.path.length>2&&s.time-this.path.at(-1).t>KEEP)this.path.pop();
+      const plane=smooth(5.5,11,V),semi=smooth(1.6,4.8,V),t=s.time;
+      if(V>.4){
+        // Rows along the path she has run, close together near the stern.
+        const rows=[];let next=0;
+        for(const q of this.path){const age=t-q.t;if(age>=next-1e-4){rows.push({...q,age});next=age+.03+.07*age;}}
+        if(rows.length>1){
+          const strip=(centre,half,amount,torn=1,inner=-1)=>map.band(rows.map(q=>{const c=centre(q),h=half(q);return {a:{x:q.x+q.rx*(c-h),z:q.z+q.rz*(c-h)},b:{x:q.x+q.rx*(c+h),z:q.z+q.rz*(c+h)},amount:amount(q)};}),torn,inner);
+          const beat=(q,k)=>.80+.20*Math.sin(q.t*7.1+k)*Math.sin(q.t*3.3+2*k);
+          // The breadth she has pressed smooth, and the churned strip in it.
+          const turn=q=>Math.min(1.4,Math.abs(q.sway)*.22);
+          strip(()=>0,q=>w(stern)*.95+.5*q.age,q=>[0,0,.50*semi*q.wet*Math.exp(-q.age/1.2),semi*q.wet],0);
+          // Two streams that run together a short way behind her into one band.
+          for(const [i,e] of list.entries())if(e.way>0)strip(q=>e.z*(1-.62*smooth(0,.45,q.age)),q=>.15+.09*q.drive+(.62*Math.pow(q.age,.62)+.5*turn(q))*(.45+.55*plane),q=>{
+            const p=q.wet*smooth(.06,.62,q.drive)*smooth(1.2,4.5,q.V)*(.90+.10*beat(q,i));return [1.15*p*Math.exp(-q.age/1.5),.98*p,.95*p*Math.exp(-q.age/2),0];},.8);
+          // Where the hollow behind the transom closes, two crests run out from
+          // the middle and break as they go.
+          for(const side of [-1,1])strip(q=>{const d=Math.max(0,q.age*Math.max(3,q.V)-.8-.10*q.V)/Math.max(3,q.V);return side*(.12+2.55*d-.24*d*d);},q=>.20+.15*Math.sqrt(q.age)+.006*q.V,q=>{
+            const d=smooth(.5+.06*q.V,1.6+.16*q.V,q.age*q.V),p=q.wet*d*smooth(3.6,9,q.V)*(.70+.30*q.drive)*beat(q,side+5)*Math.exp(-q.age/3.2);return [1.2*p,.12*p,.70*p,0];},1.0);
+          // What the sheets beside her leave as they fall behind.
+          for(const side of [-1,1]){
+            const share=q=>clamp(1+side*q.sway*.17,.4,1.7);
+            strip(q=>side*(w(stern)*.80+.42+.026*q.V*share(q)+1.0*q.age),q=>.30+.014*q.V+.20*Math.sqrt(q.age),q=>{
+              const p=q.wet*(.42*smooth(2.2,5.5,q.V)+.45*smooth(6,14,q.V))*share(q)*beat(q,side+3);return [.80*p*Math.exp(-q.age/.38),.15*p*Math.exp(-q.age/.8),.75*p*Math.exp(-q.age/.9),0];},1.3);
+          }
+        }
+        // Under the sheets beside the hull, from where the bottom meets the sea.
+        const front=clamp(stern+(motor.wetLength??6)+.25,stern+.6,stem-.3),white=wet*(.30*smooth(1.8,4.5,V)+.62*plane);
+        if(white>.02)for(const side of [-1,1]){
+          const share=clamp(1+side*sway*.17,.4,1.7),out=(.25+.042*V)*share,q=[];
+          for(let i=0;i<=8;i++){const u=i/8,x=mix(front,stern-.35,u),d=front-x,beat=1+.18*Math.sin(t*9.1+side+8*u)+.10*Math.sin(t*15.7+5*u),hull=Math.min(w(x),1.35)*mix(.45,.80,smooth(0,.35,u));
+            const power=white*share*Math.min(1,.25+2.2*u)*(.8+.2*beat);q.push({a:place(x,side*(hull-.10)),b:place(x-.12*d,side*(hull+.12+out*(1-Math.exp(-d/1.7))*beat)),amount:[Math.min(1,power),.08*power,.8*power,0]});}
+          map.band(q,1.1,-.35);
+        }
+      }
+      // The swirls of slow running, as they drift.
+      for(const p of this.water.items){
+        if(!(p.life>0)||p.size<=0)continue;const age=p.age/p.life,fade=(1-age)*(1-age)*p.strength*Math.min(1,.25+p.age*3);if(fade<.02)continue;
+        const size=p.size*(.45+.4*Math.min(1,p.age)+.8*(p.swell??1)*Math.sqrt(age));
+        map.disc(p.x-D.x,-p.y-D.z,size,[clamp(fade*.8*Math.exp(-p.age/.7),0,1),.50*fade*Math.exp(-p.age/2.2),clamp(fade*1.2,0,1),.7*fade],p.spin||0,1.3);
+      }
+    }
+    dispose(){this.path.length=0;}
+  }
+  global.TackFastWater=FastWater;
+})(globalThis);

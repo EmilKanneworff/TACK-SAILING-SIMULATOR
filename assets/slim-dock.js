@@ -20,7 +20,7 @@
   const tick=(degrees,from,to,name='')=>{const [x1,y1]=at(degrees,from),[x2,y2]=at(degrees,to);return node('line',{x1,y1,x2,y2,class:'slim-tick '+name});};
   const word=(text,degrees,r,turn=false)=>{const [x,y]=at(degrees,r);return node('text',{x,y,class:'slim-mark',...(turn?{transform:`rotate(${degrees} ${x} ${y})`}:{})},text);};
   // Full scale of the speed dial in knots.
-  const SCALE={laser:16,dinghy:20,yacht:12,ac75:50,ac72:45,ferry:10};
+  const SCALE={laser:16,dinghy:20,yacht:12,ac75:50,ac72:45,ferry:10,rib:60};
 
   // Turn the short way round, also past north.
   const near=(old,next)=>old==null?next:old+((next-old+540)%360+360)%360-180;
