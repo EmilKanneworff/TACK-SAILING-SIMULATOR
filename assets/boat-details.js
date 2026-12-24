@@ -146,14 +146,6 @@
     grip(kit,scene,c.x1+.55,bow-1.3,x=>x<mast+.7?.62:.16,.20,'#2b444d',undefined,0,.95);
     grip(kit,scene,c.x0-1.9,c.x0-.15,()=>.25,.20,'#2b444d',undefined,0,.95);
     for(const side of [-1,1]){
-      // Rounded fairings shelter the two crew trenches.
-      const z=side*(c.halfWidth+.18),n=14;
-      for(let i=0;i<n;i++){
-        const p=u=>{const x=mix(c.x0-.7,c.x1+1.5,u),h=.36*Math.pow(Math.sin(Math.PI*Math.pow(u,.62)),.55),w=.27*Math.pow(Math.sin(Math.PI*u),.35);
-          return Array.from({length:7},(_,k)=>{const a=Math.PI*k/6;return [x,deck+h*Math.sin(a),z+w*Math.cos(a)];});};
-        const a=p((i+.02)/n),b=p((i+.98+.04*(i<n-1))/n);
-        for(let k=0;k<6;k++)kit.quad(a[k],b[k],b[k+1],a[k+1],k===2||k===3?skin:'#142229');
-      }
       // Jib track, shroud plate, hydraulic lines to the foil arm.
       metal.tube(Array.from({length:7},(_,i)=>{const a=(.10+.19*i/6)*side;return [mast+5.9-5.2*Math.cos(a*1.6),deck+.03,5.2*Math.sin(a*1.6)*.62];}),.022,STEEL,5);
       metal.box(mast-.5,deck+.03,side*2,.30,.05,.10,STEEL);
@@ -161,16 +153,14 @@
       kit.tube([[-1.0,deck+.02,side*.34],[-.05,deck+.02,side*.72],[.65,deck+.02,side*1.70]],.022,BLACK,5);
       kit.box(5.2,deck+.012,side*.62,.62,.018,.44,'#10191e');
     }
-    kit.box((c.x0+c.x1)*.5,c.floorY+.010,0,(c.x1-c.x0)*.97,.012,c.halfWidth*1.9,'#26363d');
     // Curved mainsheet track across the stern and its carriage.
     metal.tube(Array.from({length:11},(_,i)=>{const a=(i/10-.5)*.42;return [-7.8+.5-.5*Math.cos(a*3),deck+.05,1.62*(i/5-1)];}),.030,STEEL,6);
-    // Bulkhead between the crew and the rig, with a flight display each side.
-    kit.ball(c.x1+.55,deck+.02,0,.95,.30,.62,skin,16);
-    for(const side of [-1,1]){kit.box(c.x1-.05,deck+.30,side*.95,.05,.20,.34,'#0f1619',0,0,-.25);kit.box(c.x1-.08,deck+.30,side*.95,.012,.15,.28,'#5fb9b4',0,0,-.25);}
+    // A flight display at the fore end of each trench.
+    for(const side of [-1,1]){kit.box(c.x1+.16,deck+.24,side*1.15,.05,.18,.34,'#0f1619',0,0,-.25);kit.box(c.x1+.13,deck+.24,side*1.15,.012,.13,.28,'#5fb9b4',0,0,-.25);}
     // Umpire and broadcast masts aft, camera and wind wand on the bowsprit.
     for(const [x,z,h] of [[-9.15,.62,1.35],[-9.15,-.62,1.05]]){metal.rod([x,deck,z],[x-.12,deck+h,z],.028,'#59666b',6,.018);kit.ball(x-.12,deck+h+.05,z,.10,.075,.10,pale);}
     metal.rod([m.length*.5+1.55,deck+.18,0],[m.length*.5+1.62,deck+1.15,0],.016,STEEL,5,.009);
-    kit.box(m.length*.5+.9,deck+.30,0,.16,.12,.12,BLACK);
+    kit.box(m.length*.5+.9,deck+.19,0,.16,.12,.12,BLACK);
     kit.drum(mast,deck+.05,0,.44,.10,'#0f1a1f',.36,20);
     kit.tube([[mast+.45,deck+.03,.2],[bow-1.4,deck+.03,.12]],.012,ROPE[1],4);
     return {ropes:[['mainSheet',.030,'#c7d2cb'],['shrouds',.018,'#17242a'],['forestay',.018,'#17242a']],runners:{foot:[-8.7,deck+.05,1.15],height:23},cranks:true,vaneAt:[m.length*.5+1.62,deck+1.17,0],vaneSize:1.1};
@@ -201,8 +191,7 @@
     // Wing-sheet track on the aft beam, jib track on the forward one.
     metal.tube(Array.from({length:13},(_,i)=>[aftX-.05,deck+.40,(i/6-1)*(half-1.2)]),.034,STEEL,6);
     metal.tube(Array.from({length:9},(_,i)=>{const z=(i/4-1)*2.9;return [beamX+.18-.035*z*z*.35,deck+.42,z];}),.028,STEEL,6);
-    // Fairings where the beams enter the hulls, camera masts on the aft beam.
-    for(const x of [beamX,aftX])for(const side of [-1,1])kit.ball(x,deck+.20,side*(half-.95),.62,.24,.55,'#1a262c',14);
+    // Camera masts on the aft beam.
     for(const side of [-1,1]){metal.rod([aftX,deck+.36,side*3.4],[aftX-.1,deck+1.55,side*3.4],.026,'#59666b',6,.018);kit.ball(aftX-.1,deck+1.6,side*3.4,.11,.08,.11,'#dfe3dc');}
     kit.ball(m.mastX,deck+.50,0,.42,.16,.42,'#0f171b',16);
     metal.rod([bow+1.5,deck+.30,0],[bow+1.56,deck+1.35,0],.018,STEEL,5,.010);
@@ -295,19 +284,8 @@
       });
       scene.winchHandles=this.handles;
     }
-    // Pedestals the grinders keep turning to hold hydraulic pressure.
-    buildCranks(scene){
-      this.cranks=[];
-      for(const crew of scene.foilingCrew){
-        if(crew.wheel)continue;
-        const kit=new Kit(this.T),r=.125,w=.13;
-        kit.rod([0,0,-w],[0,0,w],.016,STEEL,6);
-        for(const side of [-1,1]){kit.rod([0,0,side*w],[side*r,0,side*w],.014,STEEL,5);kit.rod([side*r,0,side*(w-.02)],[side*r,0,side*(w+.12)],.021,BLACK,7);}
-        const handles=kit.build(this.metal);handles.name='grinder-crank';scene.hull.add(handles);
-        const post=this.stick(scene,.036,'#111a1e');
-        crew.crank={mesh:handles,post,radius:r,width:w+.05,angle:0,x:0,y:0,z:0};this.cranks.push(crew);
-      }
-    }
+    // Pedestals the grinders turn to hold hydraulic pressure.
+    buildCranks(scene){this.cranks=global.TackFoiler.pedestals(scene,this.metal);}
     update(scene,s){
       const T=this.T,time=s.time??0,dt=this.time===undefined||time<this.time||time-this.time>.5?0:time-this.time;
       this.time=time;
@@ -335,16 +313,10 @@
       if(this.handles)for(const handle of this.handles){handle.mesh.rotation.y=-this.turn*handle.side+.6;}
       scene.winchWork={haul:this.haul,turn:this.turn};
       if(this.cranks){
-        const adrift=s.capsized||s.recovering;
-        const speed=Math.hypot(s.vx||0,s.vy||0),effort=adrift?0:clamp(speed/9,0,1)*5.2+4.5*clamp(Math.abs(rate)/.12,0,1);
-        this.effort=(this.effort??effort)+(effort-(this.effort??effort))*(1-Math.exp(-dt*3));
-        this.grind=(this.grind+dt*this.effort)%(Math.PI*2);
-        this.cranks.forEach((crew,i)=>{
-          const crank=crew.crank,seat=crew.centre;if(!seat)return;
-          crank.x=seat.x+.43;crank.y=seat.y+.23;crank.z=seat.z;crank.angle=this.grind+i*.7;
-          crank.mesh.position.set(crank.x,crank.y,crank.z);crank.mesh.rotation.z=crank.angle;
-          scene.rod(crank.post,[crank.x,crank.y,crank.z],[crank.x+.05,scene.isCat&&Math.abs(crank.z)<1?scene.model.deckY+.2:scene.cockpitFor().floorY,crank.z]);
-        });
+        const effort=global.TackFoiler.demand(s,clamp(Math.abs(rate)/.12,0,1));
+        this.effort=(this.effort??effort)+(effort-(this.effort??effort))*(1-Math.exp(-dt*2.2));
+        this.grind=(this.grind+dt*this.effort*8.5)%(Math.PI*2);scene.grindWork=this.effort;
+        for(const {crank} of this.cranks)crank.angle=this.grind+crank.phase;
       }
     }
     // Runs after the rig has moved, so ropes meet the sails they hold.

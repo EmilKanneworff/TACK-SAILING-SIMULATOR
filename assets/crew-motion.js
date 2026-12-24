@@ -179,7 +179,8 @@
     const side=s.crewSideBlend??body.side??-1,sideRate=s.crewSideVelocity||0;
     const poseBlend=s.crewPoseBlend??body.degree??2,poseRate=s.crewPoseVelocity||0;
     const moving=clamp(Math.abs(sideRate)*1.6+Math.abs(poseRate)*.7,0,1);
-    const crossing=clamp(Math.abs(sideRate)*2.2,0,1);
+    // The foiling crews stay in their own cockpits when the weight changes side.
+    const crossing=body.facing===undefined?clamp(Math.abs(sideRate)*2.2,0,1):0;
     const duck=crossing*Math.pow(clamp(1-Math.abs(side),0,1),1.25);
     const direction=Math.sign(sideRate)||1,transfer=clamp((side*direction+1)*.5,0,1);
     const balance=localBalance||scene.crewBalance||{fore:0,side:clamp(-.11*(s.heelRate||0),-.08,.08),compression:0,brace:0,trim:0};
@@ -188,7 +189,7 @@
     const professional=scene.isFoiler?.50:scene.isYacht?.68:1;
     const breath=Math.sin((s.time||0)*(1.77+index*.023)+index*1.37)*.007;
     const toward=clamp((s.crewPose??poseBlend)-poseBlend,-1,1);
-    const anticipation=(crossing*.045*direction+toward*side*.035)*(1-duck*.7);
+    const anticipation=body.facing!==undefined?0:(crossing*.045*direction+toward*side*.035)*(1-duck*.7);
     const lean=balance.side*professional+anticipation;
     const reach=balance.fore*professional+.13*duck+balance.brace*.036;
     const settle=balance.compression*professional+breath+.034*moving*(1-duck)-.17*duck-balance.brace*.042*professional;
@@ -277,20 +278,10 @@
         }
       }
     }else if(scene.isFoiler){
-      const wheel=scene.foilingCrew?.[index]?.wheel;
-      if(wheel){
-        const radius=scene.isCat?.27:.20;
-        for(let i=0;i<2;i++){
-          const angle=(i===0?-1:1)*1.18-(s.rudder||0)*4;
-          hold(i,{x:wheel.position.x,y:wheel.position.y+radius*Math.cos(angle),z:wheel.position.z+radius*Math.sin(angle)},1);
-        }
-      }else if(scene.foilingCrew?.[index]?.crank){
-        // Both fists on the grinder, half a turn apart.
-        const {x,y,z,angle,radius,width}=scene.foilingCrew[index].crank;
-        for(let i=0;i<2;i++){
-          const a=angle+(i?0:Math.PI);
-          hold(i,{x:x+radius*Math.cos(a),y:y+radius*Math.sin(a),z:z+(i?1:-1)*width},1);
-        }
+      // Wheel, crank or winch: both hands stay on what they hold.
+      const grips=scene.foilingCrew?.[index]?.grips;
+      if(grips){
+        for(let i=0;i<2;i++)hold(i,grips[i],1);
       }else{
         // One hand braces at the thigh, the other works inboard as the rig
         // loads. The feet remain supported during steady flight.
@@ -318,8 +309,8 @@
     const helm=scene.foilingCrew?.[index]?.wheel||(scene.isYacht&&index===0);
     const sight=helm?clamp((s.omega||0)*.34-(s.rudder||0)*.66,-.45,.45):
       (index%3-1)*.14+balance.trim*.24*side;
-    out.lookYaw=Math.PI/2+clamp(sight+sideRate*.30,-.65,.65);
-    out.lookDown=.05+.32*duck+(index%3)*.10+.15*balance.brace+.12*balance.trim*Number(index%3===1)
+    out.lookYaw=Math.PI/2+(body.facing??0)+clamp(sight+sideRate*.30,-.65,.65);
+    out.lookDown=(body.lookLift??.05+(index%3)*.10)+.32*duck+.15*balance.brace+.12*balance.trim*Number(index%3===1)
       -clamp((s.pitchRate||0)*.25,-.13,.13);
     return out;
   }
