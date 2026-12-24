@@ -91,7 +91,7 @@ test('the racer ignores sails she does not carry', () => {
   for (const downwindType of ['code0', 'spinnaker']) {
     const { boat } = sail({ wind: 7, twa: 145, seconds: 3, controls: () => ({ spinnaker: true, downwindType }) });
     assert.equal(boat.spinnaker.hoist, 0);
-    assert.equal(boat.sail.jib.area, 20);
+    assert.equal(boat.sail.jib.area, sim.profiles.get('dinghy').jibArea);
   }
 });
 

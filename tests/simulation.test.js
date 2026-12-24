@@ -780,9 +780,12 @@ test('Turbåd crew gains righting leverage on the side deck and reduces heel wit
   assert.equal(onDeck.sheet, inside.sheet);
   // Three sailors move out. The fourth stays at the wheel.
   assert.ok(onDeck.forces.rollCrew - inside.forces.rollCrew > 3500);
-  // Floating level she carries more of her broad stern and heels a little less
-  // in both cases, so the crew has slightly less heel to take away.
-  assert.ok(Math.abs(inside.heel) - Math.abs(onDeck.heel) > 2.5 * P.DEG);
+  // The hull alone would come up by the crew's moment over its own stiffness.
+  const upright = heel => P.hydrostatics({ ...structuredClone(inside), heel }, field).roll;
+  const stiffness = Math.abs(upright(inside.heel + P.DEG) - upright(inside.heel - P.DEG)) / 2;
+  const relief = (onDeck.forces.rollCrew - inside.forces.rollCrew) / stiffness;
+  assert.ok(relief > 1 && relief < 3.5, `${relief}`);
+  assert.ok((Math.abs(inside.heel) - Math.abs(onDeck.heel)) / P.DEG > relief);
   const [helm, ...hiking] = onDeck.crewJoints.members;
   assert.ok(helm.pelvis.z > .5 && helm.pelvis.z < 1.2);
   for (const member of hiking) {
