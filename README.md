@@ -235,7 +235,8 @@ I havnene dæmper moler og kajer bølgerne. Spillet ser efter åbent vand i 16 r
 | Tast | Virkning |
 | --- | --- |
 | ↑ ↓ | Gashåndtag frem og bak. Det standser i neutral. |
-| N | Stop |
+| N | Neutral: skruen kobles fra, og færgen glider videre |
+| X | Brems: motoren bakker selv, til færgen ligger stille |
 | ← → | Ror |
 | Q E | Bovpropel. Q skubber vand mod bagbord, så stævnen drejer mod styrbord. E gør det modsatte. |
 | F | Sænk eller hæv agterrampen |

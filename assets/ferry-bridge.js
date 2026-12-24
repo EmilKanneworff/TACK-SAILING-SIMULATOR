@@ -5,12 +5,12 @@
   'use strict';
   const HTML=`
 <div class="bridge-lever">
-  <span class="dock-label">Motor <span class="keycap">↑</span> <span class="keycap">↓</span></span><b id="bridgeOrder" role="status">Stop</b>
+  <span class="dock-label">Motor <span class="keycap">↑</span> <span class="keycap">↓</span></span><b id="bridgeOrder" role="status">Neutral</b>
   <div class="lever-row">
     <button type="button" class="keycap" data-lever="-1" aria-label="Træk håndtaget tilbage. Hold nede for mere">−</button>
     <input id="bridgeThrottle" class="sheet-range" type="range" min="-100" max="100" step="1" value="0" aria-label="Gashåndtag. Under nul er bak, over nul er frem">
     <button type="button" class="keycap" data-lever="1" aria-label="Skub håndtaget frem. Hold nede for mere">+</button>
-    <button type="button" class="keycap lever-stop" data-lever="0" title="Neutral (N)">Stop</button>
+    <button type="button" class="keycap lever-stop" data-lever="0" title="Skruen kobles fra, og færgen glider videre af sig selv (N)">Neutral</button>
   </div>
   <div class="shaft-track" title="Hvad skruen faktisk gør. Motoren følger langsomt efter håndtaget."><i id="bridgeShaft"></i></div>
 </div>`;
@@ -23,7 +23,7 @@
     <button type="button" data-toggle="moor" aria-pressed="false"><span>Fortøj</span> <kbd>M</kbd></button>
     <button type="button" data-toggle="lights" aria-pressed="false">Lanterner <kbd>L</kbd></button>
     <button type="button" data-toggle="searchlight" aria-pressed="false">Projektør <kbd>K</kbd></button>
-    <button type="button" data-stand aria-pressed="false" title="Automatisk opbremsning: motoren går imod farten, til færgen ligger stille. Tryk igen for at afbryde">Stands <kbd>X</kbd></button>
+    <button type="button" data-stand aria-pressed="false" title="Motoren bakker selv, til færgen ligger stille, og går så i neutral. Tryk igen for at afbryde">Brems <kbd>X</kbd></button>
     <button type="button" data-hold="KeyT" aria-label="Horn. Hold nede">Horn <kbd>T</kbd></button>
   </div>
   <div class="bridge-status"><span id="bridgeLoad"></span><span id="bridgeRevs" title="Motorens omdrejninger i minuttet"></span><span id="bridgeBerth"></span></div>
@@ -146,7 +146,9 @@
       if(!on||!state.motor)return;
       const m=state.motor,o=this.order,set=this.api.setText,value=String(Math.round(o.throttle*100));
       if(this.slider.value!==value&&document.activeElement!==this.slider||Math.abs(this.slider.value-value)>4)this.slider.value=value;
-      const word=Math.abs(o.throttle)<.03?'Stop':(o.throttle>0?'Frem ':'Bak ')+Math.round(Math.abs(o.throttle)*100)+' %';
+      // Out of gear she carries her way for minutes, so the word says so.
+      const speed=Math.hypot(state.vx,state.vy)*1.943844,gear=(o.throttle>0?'Frem ':'Bak ')+Math.round(Math.abs(o.throttle)*100)+' %';
+      const word=this.standing?'Bremser':Math.abs(o.throttle)>=.03?gear:speed>.4&&!m.moored?'Neutral · glider':'Neutral';
       set(this.orderText,word);this.slider.setAttribute('aria-valuetext',word);
       this.standButton.setAttribute('aria-pressed',String(this.standing));this.standButton.classList.toggle('input-active',this.standing);
       const shaft=m.shaft||0;this.shaft.style.left=(shaft<0?50+shaft*50:50)+'%';this.shaft.style.width=Math.abs(shaft)*50+'%';
@@ -181,7 +183,7 @@
         return ['Alle er om bord','Giv frem med ↑. Rampe og trosser klares af besætningen',false];
       }
       if(m.ramp>.3&&speed>1.5)return ['Rampen er nede','Hæv rampen med F, før du sejler',true];
-      if(this.standing)return ['Færgen standses','Motoren går imod farten, til hun ligger stille',false];
+      if(this.standing)return ['Færgen bremser','Motoren arbejder imod farten, til hun ligger stille',false];
       if(state.ground?.contact&&speed<2.5)return ['Færgen ligger mod kajen','Bak fri med ↓, og drej stævnen væk med Q eller E',true];
       const leaving=b&&this.leaving===b.id;
       if(leaving&&b.distance>=130)this.leaving=null;
@@ -199,6 +201,7 @@
       }
       if(m.throttle&&m.throttle*m.shaft<0)return ['Gearet skifter','Skruen skal stoppe, før den går den anden vej',false];
       if(Math.abs(m.throttle-m.shaft)>.25)return ['Motoren følger håndtaget','22 ton tager tid at sætte i gang og standse',false];
+      if(!m.throttle&&speed>=.4)return ['Færgen glider','Motoren er i neutral. Tryk X for at bremse helt ned',false];
       if(speed<.4)return ['Færgen ligger stille','Giv frem med ↑ · bovpropel med Q og E',false];
       return ['På vej mod '+(this.destination(state,b)||'åbent vand'),'Begynd drejet i god tid, og tag farten af tidligt',false];
     }
