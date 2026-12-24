@@ -1003,6 +1003,10 @@ function internalAngularMomentum(points,before,cg,dt,boomMomentum=0){
  }
  return momentum;
 }
+// How hard the blades hold back a turn about the centre of mass, Nm per rad/s.
+function bladeYawDamping(c,cg,parts){
+ return parts.reduce((sum,[blade,load])=>sum+.5*c.waterDensity*blade.area*load.wet*load.speed*c.foilLiftSlope*(1-load.stall)*(blade.x-cg.x)**2,0);
+}
 // Translate and rotate about the instantaneous centre of mass. Forces and
 // moments arrive about the hull origin in the same convention as pointMotion.
 function integrateMass(s,dt,mass,cg,originInertia,force,moment,waterInertia,balance,motion){
@@ -1034,11 +1038,18 @@ function integrateMass(s,dt,mass,cg,originInertia,force,moment,waterInertia,bala
   z:s.omega+frame.sp*s.heelRate
  });
  const yawAboutCG=moment.yaw-originMoment.yaw;
+ let yawTorque=yawAboutCG;
+ if(waterInertia?.yawDamping){
+  // The blades meet the turn as it changes within the step. Solving for the
+  // yaw rate at its end keeps a light boat calm at speed.
+  const w=waterInertia,water=w.secondMoment-cg.x*(2*w.firstMoment-cg.x*w.sway);
+  yawTorque/=1+w.yawDamping*dt/(inertia.yaw+Math.max(0,water));
+ }
  const pitchAboutCG=moment.pitch-originMoment.pitch,rollAboutCG=moment.roll-originMoment.roll;
  // The heel axis is pitched. Its moment already contains a projection
  // of the vertical moment, which must be removed to recover the spatial torque.
- const along=(rollAboutCG-frame.sp*yawAboutCG)/(Math.sign(frame.cp||1)*Math.max(.001,Math.abs(frame.cp)));
- const torque=toLocal(frame,{x:along*axis.fx+pitchAboutCG*axis.rx,y:along*axis.fy+pitchAboutCG*axis.ry,z:yawAboutCG});
+ const along=(rollAboutCG-frame.sp*yawTorque)/(Math.sign(frame.cp||1)*Math.max(.001,Math.abs(frame.cp)));
+ const torque=toLocal(frame,{x:along*axis.fx+pitchAboutCG*axis.rx,y:along*axis.fy+pitchAboutCG*axis.ry,z:yawTorque});
  const zero={x:0,y:0,z:0};
  const internal=motion?internalAngularMomentum(motion.points,adrift?motion.points:motion.before,cg,dt,motion.boomInertia*s.boomRate):zero;
  const oldInternal=previous?.internalMomentum??{x:0,y:(motion?.boomInertia||0)*(motion?.oldBoomRate||0),z:0};
@@ -1057,7 +1068,7 @@ function integrateMass(s,dt,mass,cg,originInertia,force,moment,waterInertia,bala
   spin=toWorld(nextFrame,multiplyInertia(inverse,addScaled(toLocal(nextFrame,worldMomentum),internal,-1)));
  }
  if(balance){
-  balance.yawAboutCG=yawAboutCG;balance.yawApplied=yawAboutCG+yawWater;balance.yawWater=yawWater;
+  balance.yawAboutCG=yawAboutCG;balance.yawApplied=yawTorque+yawWater;balance.yawWater=yawWater;
   balance.yawInertia=1/dot3(verticalAxis,multiplyInertia(inverse,verticalAxis));
   balance.inertiaAtCG=inertia;balance.torqueAboutCG=toWorld(frame,torque);
   balance.internalMomentum=internal;
@@ -1662,6 +1673,26 @@ function keelDownwash(s,model){
  const angle=clamp(board.crossFlow/board.axialFlow,-.35,.35);
  return model.keelDownwash*angle*(1-board.stall)*Math.min(1,board.wet)*smooth(.15,.6,board.axialFlow);
 }
+// A blade that is swung quickly gets part of its lift at once. The rest builds
+// up as the water passes the chord (R. T. Jones, NACA 681, aspect ratio 3).
+// Returns the part of the angle of attack that has not yet become lift.
+const LIFT_LAG={share:.283,rate:.540},STALL_ONSET=14*DEG;
+function bladeLiftLag(sections,axis,blade,angle,dt,previous){
+ let ahead=0,over=0;
+ for(const {contact,areaFraction} of sections){
+  const f=contact.relativeX*axis.a.fx+contact.relativeY*axis.a.fy,r=contact.relativeX*axis.a.rx+contact.relativeY*axis.a.ry,up=contact.relativeZ;
+  ahead+=areaFraction*(axis.along.f*f+axis.along.r*r+axis.along.up*up);
+  over+=areaFraction*(axis.across.f*f+axis.across.r*r+axis.across.up*up);
+ }
+ const wet=sections.reduce((sum,section)=>sum+section.areaFraction,0);
+ if(!wet)return {flowAngle:null,lag:0};
+ const fold=x=>x-PI*Math.round(x/PI);
+ const flowAngle=fold(Math.atan2(over,ahead)+angle),old=previous?.flowAngle??flowAngle;
+ const passed=2*Math.hypot(ahead,over)/wet*dt/blade.chord;
+ const lag=(previous?.liftLag||0)*Math.exp(-LIFT_LAG.rate*passed)+LIFT_LAG.share*fold(flowAngle-old);
+ // Attached flow cannot owe more lift than it can carry before it stalls.
+ return {flowAngle,lag:clamp(lag,-STALL_ONSET,STALL_ONSET)};
+}
 function appendageBlade(s,a,model,blade,angle,env,dt,previous,waterInertia){
  const along=bodyOffset(s,{x:1,y:0,z:0}),across=bodyOffset(s,{x:0,y:0,z:1}),span=bodyOffset(s,{x:0,y:1,z:0});
  const verticalSpan=blade.root-blade.tip,band=verticalSpan/4,moment={roll:0,pitch:0,yaw:0};
@@ -1673,6 +1704,7 @@ function appendageBlade(s,a,model,blade,angle,env,dt,previous,waterInertia){
  const geometry=laser?.diagnostic;
  if(geometry)geometry.sections=[];
  let airSupply=0,wetSpan=0,wetCentre=0,wetAcceleration=0;
+ const build=laser&&bladeLiftLag(laser.sections,{a,along,across},blade,angle,dt,previous),lagSlope=build?Math.tan(build.lag):0;
  const downwash=blade.steering?keelDownwash(s,model):0,race=blade.steering&&model.propulsion?root.SailingFerry.race(s):0;
  for(let i=0;i<4;i++){
   const fraction=(i+.5)/4;
@@ -1693,7 +1725,7 @@ function appendageBlade(s,a,model,blade,angle,env,dt,previous,waterInertia){
   if(!immersed)continue;
   const p=contact.point;
   const f=contact.relativeX*a.fx+contact.relativeY*a.fy,r=contact.relativeX*a.rx+contact.relativeY*a.ry,up=contact.relativeZ;
-  const own=along.f*f+along.r*r+along.up*up,u=own+race,v=across.f*f+across.r*r+across.up*up-downwash*own;
+  const own=along.f*f+along.r*r+along.up*up,u=own+race,v=across.f*f+across.r*r+across.up*up-downwash*own-lagSlope*u;
   const nearSurface=1-smooth(blade.chord*.35,blade.chord*1.5,contact.depth);
   const ventilation=(previous?.ventilation||0)*(.30+.70*nearSurface);
   const force=foil(u,v,angle,blade.area*areaFraction,model,ventilation,blade.steering);
@@ -1725,6 +1757,7 @@ function appendageBlade(s,a,model,blade,angle,env,dt,previous,waterInertia){
   const mass=model.waterDensity*PI*(blade.chord*.5)**2*wetSpan**2/(wetSpan+blade.chord*.5)*normal**2;
   addSwayWaterMass(waterInertia,mass,wetCentre/wetSpan,wetAcceleration/wetSpan);
  }
+ if(build){load.flowAngle=build.flowAngle;load.liftLag=build.lag;}
  return {load,moment,geometry};
 }
 // Each soft rig sets the curvature of its control scale. Solver, replay and
@@ -2259,6 +2292,7 @@ function step(s,controls,inputEnv,dt){
   if(motor)forceLedger.motor=at(motor,motor);
   steering=steeringDiagnostic(s,hydro.cg,ctrl,env,h,samples,forceLedger,controls?.steer||0);
  }
+ if(waterInertia)waterInertia.yawDamping=bladeYawDamping(c,hydro.cg,[[blades.board,board],[blades.rudder,rudder]]);
  integrateMass(s,h,c.mass,hydro.cg,inertia,force,{roll:rollMoment,pitch:pitchMoment,yaw:yawMoment},waterInertia,balance,
   {points:crewSegments,before:beforeCrew,oldBoomRate,boomInertia:c.boomInertia});
  const floodTarget=smooth(.025,-.065,hydro.coamingClearance);s.cockpitWet+=(floodTarget-s.cockpitWet)*(1-Math.exp(-h/(floodTarget>s.cockpitWet?c.floodFillSeconds:c.floodDrainSeconds)));
