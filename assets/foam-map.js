@@ -61,6 +61,11 @@ class FoamMap{
   get on(){return this.able&&!!SIZES[this.scene.graphicsProfile?.id]&&!this.scene.hullWater.layers.has('skumkort');}
   // The boats that draw here. The others still trail their foam as ribbons.
   draws(actor){return !!actor.isMotor&&this.on;}
+  // Whether the picture reaches this far. A boat outside it has a ribbon.
+  holds(x,y,room=8){
+    if(!this.min)return true;
+    const u=x-this.drift.x-this.min.x,v=-y-this.drift.z-this.min.z;return Math.min(u,v)>room&&Math.max(u,v)<this.width-room;
+  }
   covers(actor){return this.draws(actor)&&(!actor.isRemoteActor||Math.abs(this.time-actor.foamTime)<.5);}
 
   // The torn water itself. The crests of the sea wear it too.

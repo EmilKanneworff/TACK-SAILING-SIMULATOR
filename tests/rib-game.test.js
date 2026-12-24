@@ -194,3 +194,50 @@ test('the engines sound at the pitch of their revolutions, and are still when th
   expect(heard.full.rms).toBeLessThan(.45);
   expect(heard.off.rms).toBe(0);
 });
+
+test('another player sees her sail, with her helmsman, her lights and a wake at any distance', async ({ browser }) => {
+  test.setTimeout(90000);
+  const live = String(Number(PORT) - 1000), service = spawn(process.execPath, ['server/index.js'], { env: { ...process.env, PORT: live }, stdio: ['ignore', 'pipe', 'inherit'] });
+  const contexts = [], errors = [];
+  try {
+    await new Promise((resolve, reject) => { service.stdout.once('data', resolve); service.once('error', reject); });
+    let code;
+    for (const boat of ['rib', 'laser']) {
+      const context = await browser.newContext({ viewport: { width: 900, height: 600 } }), page = await context.newPage();
+      contexts.push(context); page.on('pageerror', e => errors.push(e.message));
+      await page.addInitScript(url => { window.FRI_VIND_REALTIME_URL = url; }, 'ws://127.0.0.1:' + live);
+      await page.goto('http://127.0.0.1:' + PORT);
+      await page.waitForFunction(() => window.SAILING_GAME);
+      await page.evaluate(id => { const pick = document.getElementById('introBoat'); pick.value = id; pick.onchange(); }, boat);
+      await page.click('#introLobby');
+      await page.fill('#lobbyName', boat);
+      if (code) { await page.fill('#lobbyCodeInput', code); await page.click('#lobbyJoin'); } else await page.click('#lobbyCreate');
+      await expect(page.locator('#lobbyRoom')).toBeVisible();
+      code ??= await page.locator('#lobbyCode').innerText();
+    }
+    const [host, guest] = contexts.map(c => c.pages()[0]);
+    await host.click('#lobbySail');
+    for (const page of [host, guest]) await page.waitForFunction(() => FriVindLobby.fleet.actors.size === 1, null, { timeout: 15000 });
+    await host.bringToFront();
+    await host.keyboard.press('KeyL');
+    await host.keyboard.down('ArrowUp');
+    await guest.waitForFunction(() => { const b = [...FriVindLobby.fleet.boats.values()][0]; return b.boatId === 'rib' && b.motor?.engines?.every(e => e.rpm > 2500) && Math.hypot(b.vx, b.vy) > 4; }, null, { timeout: 30000 });
+    await host.keyboard.up('ArrowUp');
+    await guest.bringToFront();
+    await expect.poll(() => guest.evaluate(() => {
+      const actor = [...FriVindLobby.fleet.actors.values()][0];
+      return { craft: !!actor.craft, crew: !!actor.craft?.person, lit: actor.craft?.lamps.every(l => l.visible) };
+    }), { timeout: 10000 }).toMatchObject({ craft: true, crew: true, lit: true });
+    // Beyond the picture of the foam near the guest, the wake is a ribbon.
+    await guest.waitForFunction(() => {
+      const scene = SAILING_GAME.scene, actor = [...FriVindLobby.fleet.actors.values()][0], fx = [...scene.hullWater.actors.values()].find(a => a.actor === actor);
+      if (!fx) return false;
+      const own = SAILING_GAME.state, far = Math.hypot(fx.x - own.x, fx.y - own.y) > 45, track = fx.tracks.sternPort || [];
+      return far && !scene.foamMap.covers(actor) && track.length > 6 && track[0].strength > .5 && track[0].hollow < 3 && scene.fleetWakeMesh.geometry.drawRange.count > 100;
+    }, null, { timeout: 30000 });
+    expect(errors).toEqual([]);
+  } finally {
+    await Promise.all(contexts.map(c => c.close()));
+    service.kill();
+  }
+});

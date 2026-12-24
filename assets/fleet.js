@@ -259,7 +259,9 @@ class Fleet {
     actor.boatRoot.position.set(draw.x,draw.heave,-draw.y);
     actor.heading.rotation.y=draw.theta;actor.hull.rotation.set(draw.heel,0,draw.pitch||0,'ZXY');
    }
-   scene.hullWater.remote(id,actor,draw,env,distance<(scene.quality==='low'?20:50));
+   // A fast craft is soon far off, and her white track is seen from afar.
+   const reach=actor.craft?3.6:1;
+   scene.hullWater.remote(id,actor,draw,env,distance<(scene.quality==='low'?20:50)*reach);
   }
  }
  resetWorld(){

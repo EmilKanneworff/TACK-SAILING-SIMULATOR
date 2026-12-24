@@ -21,6 +21,8 @@
       const p=this.scene.model.propulsion,m=s.motor||{};
       return (m.engines||[]).map((e,i)=>({x:p.positions[i].x,z:p.positions[i].z,power:Math.pow(clamp(Math.abs(e.thrust||0)/4200,0,1),.45)*(e.wet??1),wash:Math.max(0,e.wash||0),way:(e.gear||0)<0?-1:e.gear?1:0,angle:s.rudder||0}));
     }
+    // How white the propellers beat the water behind her, from 0 to 1.
+    churn(s){const list=this.streams(s);return smooth(3,9,Math.hypot(s.vx,s.vy))*smooth(.15,.8,s.motor?.wetArea??0)*smooth(.1,.6,list.reduce((sum,q)=>sum+(q.way>0?q.power:0),0)/Math.max(1,list.length));}
     update(scene,s,dt,env){
       if(!(dt>0))return;
       const P=scene.P,a=P.axes(s.theta),V=(s.vx-(s.waterX||0))*a.fx+(s.vy-(s.waterY||0))*a.fy,detail=scene.graphicsProfile?.reflectionSize===0?.55:1;

@@ -5733,7 +5733,7 @@ class SailingScene {
     this.contactFoam.material.visible=!this.foamMap.covers(this);
     const foaming=[];
     for(const fx of this.hullWater.actors.values()){
-      if(!this.foamMap.draws(fx.actor)||Math.abs(s.time-fx.time)>.4||Math.hypot(fx.x-s.x,fx.y-s.y)>60)continue;
+      if(!this.foamMap.draws(fx.actor)||Math.abs(s.time-fx.time)>.4||Math.hypot(fx.x-s.x,fx.y-s.y)>60||!fx.local&&!this.foamMap.holds(fx.x,fx.y))continue;
       fx.actor.foamTime=s.time;foaming.push({actor:fx.actor,s:fx.state,fx});
     }
     this.foamMap.update(s,foaming);this.slowWake.update(s,this);

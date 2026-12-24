@@ -553,7 +553,9 @@ class HullWater {
       fx.tossed=mix(fx.tossed??0,smooth(.04,.22,Math.max(Math.abs(stern.closing),Math.abs(bow.closing)*.6)),1-Math.exp(-dt/3));
       // A hull that has outrun her own wave tears the water up behind her. A
       // keelboat does so when the sea tosses her; on flat water she runs clean.
-      const boil=actor.isMotor?0:smooth(.44,.74,way/Math.sqrt(G*model.length))*(model.id==='laser'?1:fx.tossed);
+      // Two big propellers fill the hollow behind her transom with foam at once.
+      const churned=actor.craft?.effects?.churn?.(s)??0;
+      const boil=actor.isMotor?churned:smooth(.44,.74,way/Math.sqrt(G*model.length))*(model.id==='laser'?1:fx.tossed);
       const keel=model.id==='laser'&&makingWake?probe(aftStation,0,actor.bottomAt(aftStation,0)):null;
       if(!actor.isCat)for(const side of [-1,1]){
         const corner=sternProbes[side<0?1:2],shoulder=shoulders[side<0?1:3];
@@ -574,15 +576,15 @@ class HullWater {
         const impact=smooth(.35,1.55,corner.closing)*corner.entry*immersion;
         const key=side<0?'sternPort':'sternStarboard';
         const previous=fx.strengths[key]??0;
-        const strength=mix(previous,Math.max(limit((pressure*churning+.27*impact)*(.91+.15*displacement)),.75*limit(planing*2.5)),1-Math.exp(-dt/profile.response));
+        const strength=mix(previous,Math.max(limit((pressure*churning+.27*impact)*(.91+.15*displacement)),.75*limit(planing*2.5),.8*churned),1-Math.exp(-dt/profile.response));
         fx.strengths[key]=strength;
         // As the corner emerges, follow the water releasing from the wet
         // quarter ahead of it. The detached trace keeps its world position.
-        const contact=makingWake&&(immersion>.025||planing>.1)&&current.speed>.48&&strength>.020
+        const contact=makingWake&&(immersion>.025||planing>.1||churned>.1)&&current.speed>.48&&strength>.020
           ?{x:mix(corner.x,releaseX,forwardMix),y:mix(corner.y,releaseY,forwardMix),...current}:null;
         this.track(fx,key,contact,{
           spacing:profile.spacing,width:beam*(.36+.05*pressure+(model.id==='laser'?0:.14*smooth(.42,.72,way/Math.sqrt(G*model.length)))),life:profile.life,strength,
-          wakeHeight:wakeHeight*immersion,wakeSide:side,hollow:transom,boil,
+          wakeHeight:wakeHeight*immersion,wakeSide:side,hollow:transom*(1-churned),boil,
           // The flat run of a dinghy leaves a strip of fine bubbles straight aft.
           // A keelboat has dark water there on a flat sea. Tossed about by the
           // waves she churns the whole width of her wake into one torn band.
