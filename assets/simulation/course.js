@@ -100,7 +100,7 @@ function makeModel(env,c,type){
 }
 const hullCache=new Map();
 function hullGeometry(c){
- if(hullCache.has(c.id))return hullCache.get(c.id);const vertices=[],edges=[],sections=c.hullSections||[[-c.length/2,c.beam/2],[c.length/2,c.beam/2]],B=g.SailingBoats;
+ if(hullCache.has(c.id))return hullCache.get(c.id);const vertices=[],edges=[],B=g.SailingBoats,sections=c.lines?.filter((_,i)=>i%5===0)||c.hullSections||[[-c.length/2,c.beam/2],[c.length/2,c.beam/2]];
  for(const offset of c.hullOffsets||[0]){let previous=null;for(const[x,w]of sections){const coords=[[w,c.deckY],[0,c.deckY],[-w,c.deckY],[-w*.5,B?.hullBottom(c,x,-w*.5)??c.deckY-c.hullDepth],[0,B?.hullBottom(c,x,0)??c.deckY-c.hullDepth],[w*.5,B?.hullBottom(c,x,w*.5)??c.deckY-c.hullDepth]],ring=[];for(const[z,y]of coords){ring.push(vertices.length);vertices.push({x,y,z:z+offset});}for(let i=0;i<ring.length;i++){edges.push([ring[i],ring[(i+1)%ring.length]]);if(previous)edges.push([previous[i],ring[i]]);}previous=ring;}}
  const out={vertices,edges};hullCache.set(c.id,out);return out;
 }

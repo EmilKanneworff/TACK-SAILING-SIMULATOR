@@ -988,7 +988,9 @@ test('Laser only applies blade loads at submerged points on the rendered profile
   const profile = sim.profiles.get('laser');
   const transom = profile.hullSections[0][0];
   const blade = profile.waterBlades.rudder;
-  assert.equal(blade.x, transom);
+  // The pintles stand off the transom, right under the edge of the deck that hangs over it.
+  assert.equal(blade.x, -2.05);
+  assert.ok(blade.x < transom);
   assert.equal(blade.root, sim.profiles.hullBottom(profile, transom, 0));
   assert.ok(sim.profiles.laserRudderOutline(blade).every(point => blade.x + point.x <= transom + 1e-9));
   const field = { speed: 0, waveHeight: 0, chop: 0, shelter: false };
