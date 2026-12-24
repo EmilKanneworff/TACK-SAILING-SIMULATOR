@@ -665,28 +665,30 @@ test('releasing the manual gennaker sheet spills its load while the sail stays h
   assert.ok(eased.sail.spinnaker.drive < held.sail.spinnaker.drive * .15);
 });
 
-test('the Laser pitches more often in pure chop than in long swell', () => {
+test('the Laser pitches more often and far harder in pure chop than in long swell', () => {
   const sim = createSimulation(), P = sim.physics;
-  const countPitchReversals = chop => {
+  const pitching = chop => {
     const field = { boatId: 'laser', shelter: false, speed: 10, direction: 270,
       waveHeight: 1, chop, gusts: 0, autoBalance: false };
     const boat = sim.createBoat('laser', { x: 0, y: -9500, vx: -2.5, vy: 0,
       theta: Math.PI, boom: 0, sheet: 0, crewPose: 1 }, field);
-    let turns = 0, previousSign = 0;
+    let turns = 0, previousSign = 0, square = 0;
     for (let tick = 0; tick < 1800; tick++) {
       const steer = P.clamp(P.wrap(boat.theta - Math.PI) * 2 + boat.omega * .9, -1, 1);
       sim.stepBoat(boat, { steer, steerDigital: false, crewPose: 1 }, field, sim.fixedDt);
+      if (tick >= 120) square += boat.pitchRate ** 2 / 1680;
       if (Math.abs(boat.pitchRate) < .015) continue;
       const sign = Math.sign(boat.pitchRate);
       if (previousSign && sign !== previousSign) turns++;
       previousSign = sign;
     }
     assert.ok(!boat.capsized);
-    return turns;
+    return { turns, rate: Math.sqrt(square) };
   };
-  const swell = countPitchReversals(0);
-  assert.ok(swell >= 10);
-  assert.ok(countPitchReversals(1) >= 1.5 * swell);
+  // At the same height the crests of a young sea come closer and stand steeper.
+  const swell = pitching(0), chop = pitching(1);
+  assert.ok(swell.turns >= 10 && chop.turns >= 1.25 * swell.turns, JSON.stringify({ swell, chop }));
+  assert.ok(chop.rate >= 2.5 * swell.rate, JSON.stringify({ swell, chop }));
 });
 
 test('independent simulations can sample separate fluids', () => {
@@ -988,7 +990,9 @@ test('Laser only applies blade loads at submerged points on the rendered profile
   const profile = sim.profiles.get('laser');
   const transom = profile.hullSections[0][0];
   const blade = profile.waterBlades.rudder;
-  assert.equal(blade.x, transom);
+  // The pintles stand off the transom, right under the edge of the deck that hangs over it.
+  assert.equal(blade.x, -2.05);
+  assert.ok(blade.x < transom);
   assert.equal(blade.root, sim.profiles.hullBottom(profile, transom, 0));
   assert.ok(sim.profiles.laserRudderOutline(blade).every(point => blade.x + point.x <= transom + 1e-9));
   const field = { speed: 0, waveHeight: 0, chop: 0, shelter: false };

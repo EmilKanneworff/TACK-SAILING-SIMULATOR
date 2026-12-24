@@ -564,12 +564,12 @@ function hullDragSamples(c){
  let referenceArea=0;
  for(const [x,share] of stations){
   const beam=B.halfBeamAt(c,x);
-  const perimeter=[{x,y:c.deckY,z:-beam}];
+  const deck=B.deckAt(c,x),perimeter=[{x,y:deck,z:-beam}];
   for(const fraction of [-.93,-.69,-.40,0,.40,.69,.93]){
    const z=beam*fraction;
    perimeter.push({x,y:B.hullBottom(c,x,z),z});
   }
-  perimeter.push({x,y:c.deckY,z:beam});
+  perimeter.push({x,y:deck,z:beam});
   const levelGirth=wettedGirth(perimeter,p=>waterline-p.y).length;
   const length=share*(keelboat?hullEnd-hullStart:(c.referenceWaterline??c.length*.91));
   const levelWeight=smooth(-.07,.09,waterline-B.hullBottom(c,x,.38*beam)-c.hullDepth*.16);
@@ -1109,7 +1109,7 @@ function hullSamples(model){
  for(let ix=0;ix<nx;ix++){
   const x=x0+(ix+.5)*dx,w=B.halfBeamAt(c,x),dz=2*w/nz;
   for(let iz=0;iz<nz;iz++){
-   const z=-w+(iz+.5)*dz,bottom=B.hullBottom(c,x,z),inside=B.insideCockpit(c,x,z),floor=Math.max(bottom,c.cockpit.floorY),layers=inside?[[bottom,floor,3,false],[floor,c.deckY,2,true]]:[[bottom,c.deckY,ny,false]];
+   const z=-w+(iz+.5)*dz,bottom=B.hullBottom(c,x,z),deck=B.deckAt(c,x,z),inside=B.insideCockpit(c,x,z),floor=Math.max(bottom,B.cockpitFloorAt(c,x)),layers=inside?[[bottom,floor,3,false],[floor,deck,2,true]]:[[bottom,deck,ny,false]];
    for(const [low,top,count,dryAir]of layers){if(top<=low)continue;const dy=(top-low)/count;
     for(let iy=0;iy<count;iy++){const v=dx*dy*dz;points.push({x,y:low+(iy+.5)*dy,z,dx,dy,dz,volume:v,dryAir});outerVolume+=v;if(!dryAir)volume+=v;}
    }
@@ -1361,9 +1361,9 @@ function hydrostatics(s,inputEnv,withDamping=true,searchWater){
  if(instant?.buoyancyOnly)return {buoyancy:buoyancy+rigBuoyancy,weight:-gravity};
  const totalDisplacedVolume=submergedVolume+(rigBuoyancy+keelBuoyancy)/(c.waterDensity*c.gravity)+crewDisplacement;
  const cc=c.cockpit;let coamingClearance=Infinity,floorClearance=Infinity,deckClearance=Infinity;
- for(let i=0;i<6;i++)for(const side of [-1,1]){const x=cc.minX+(cc.maxX-cc.minX)*i/5,p=bodyPoint(s,{x,y:c.deckY,z:side*cc.halfWidth}),water=surfaceHeight(p.x,p.y,s.time,env);coamingClearance=Math.min(coamingClearance,p.z-water);}
+ for(let i=0;i<6;i++)for(const side of [-1,1]){const x=cc.minX+(cc.maxX-cc.minX)*i/5,p=bodyPoint(s,{x,y:B.deckAt(c,x,cc.halfWidth),z:side*cc.halfWidth}),water=surfaceHeight(p.x,p.y,s.time,env);coamingClearance=Math.min(coamingClearance,p.z-water);}
  for(const z of [-cc.halfWidth*.65,0,cc.halfWidth*.65]){const p=bodyPoint(s,{x:(cc.minX+cc.maxX)/2,y:cc.floorY,z}),water=surfaceHeight(p.x,p.y,s.time,env);floorClearance=Math.min(floorClearance,p.z-water);}
- for(const x of [c.hullSections[0][0]+.15,0,c.hullSections.at(-1)[0]-.15])for(const side of [-1,1]){const p=bodyPoint(s,{x,y:c.deckY,z:side*B.halfBeamAt(c,x)*.95}),water=surfaceHeight(p.x,p.y,s.time,env);deckClearance=Math.min(deckClearance,p.z-water);}
+ for(const x of [c.hullSections[0][0]+.15,0,c.hullSections.at(-1)[0]-.15])for(const side of [-1,1]){const p=bodyPoint(s,{x,y:B.deckAt(c,x),z:side*B.halfBeamAt(c,x)*.95}),water=surfaceHeight(p.x,p.y,s.time,env);deckClearance=Math.min(deckClearance,p.z-water);}
  let slam=0;
  if(withDamping&&!s.capsized){
   const shoulder=c.length*.32,span=B.halfBeamAt(c,shoulder)*.61;

@@ -12,7 +12,7 @@ Alt begynder i **`assets/simulation/boats.js`**. Her står hver båds mål, væg
 
 | Del | Fysik | Billede |
 | --- | --- | --- |
-| Skrog og vandlinje | `hydrostatics`, `hullSamples` og `equilibriumHeave` i `physics.js`; foilbåde: `hullLoads` i `foils.js` | `buildBoat`, `buildRacerDeck`, `buildCruiserDeck` og `buildCatamaran` i `index.html`; detaljer i `boat-details.js`, `laser-detail.js` og `ferry-model.js` |
+| Skrog og vandlinje | `hydrostatics`, `hullSamples` og `equilibriumHeave` i `physics.js`; foilbåde: `hullLoads` i `foils.js` | `buildBoat`, `buildRacerDeck`, `buildCruiserDeck` og `buildCatamaran` i `index.html`; detaljer i `boat-details.js`, `laser-model.js` og `ferry-model.js` |
 | Modstand | `hullResistance`, `hullDragSamples` og `hullWaveForce` i `physics.js` | – |
 | Trim (stævn op eller ned) | `waveTrim`, `planingLoad` og sejlets vippemoment i `aero` | `updateBoat` i `index.html` |
 | Bølger og hav | `waveAt`, `analyticWaveAt` og `advanceSea` i `physics.js` | `buildWater`, `water-detail.js` og `breaking-foam.js` |
@@ -53,7 +53,8 @@ Vandlinje og dybgang er målt på den båd, spillet faktisk lader flyde: Jeg sat
 | --- | --- | --- | --- |
 | Længde, bredde, sejl | 4,23 m, 1,37 m, 7,06 m² | De samme tal ([Wikipedia](https://en.wikipedia.org/wiki/Laser_(dinghy))) | ✅ |
 | Skrogets vægt | 56 kg | 59 kg ([Wikipedia](https://en.wikipedia.org/wiki/Laser_(dinghy))) | ✅ |
-| Vandlinje | 3,67 m | 3,81 m ([Wikipedia](https://en.wikipedia.org/wiki/Laser_(dinghy))) | ✅ |
+| Vandlinje ved 160 kg | 3,78 m lang, 1,09 m bred, 0,093 m dyb | 3,80 m, 1,11 m og 0,094 m, scannet skrog ([Day 2017](https://strathprints.strath.ac.uk/59980/1/Day_OE_2017_Performance_prediction_for_sailing_dinghies.pdf)) | ✅ Rettet fra 3,69 m, 1,04 m og 0,076 m |
+| Fribord ved 160 kg, målt til undersiden af lønningen | 0,18 m agter, 0,20 m midtskibs, 0,315 m i stævnen | De samme tal på [Days](https://strathprints.strath.ac.uk/59980/1/Day_OE_2017_Performance_prediction_for_sailing_dinghies.pdf) linjetegning | ✅ Var et fladt dæk 0,31 m over vandet |
 | Sejler | 75 kg | 80 kg plus 5 kg tøj i den videnskabelige fartmodel; 78-83 kg regnes for bedst ([Day 2017](https://strathprints.strath.ac.uk/59980/1/Day_OE_2017_Performance_prediction_for_sailing_dinghies.pdf)) | ⚠️ let |
 
 ### Racer 32

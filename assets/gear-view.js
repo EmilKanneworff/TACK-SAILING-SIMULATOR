@@ -168,9 +168,10 @@
       const {scene}=this,m=scene.model;
       this.board=scene.daggerboard;this.boardY=this.board.position.y;
       // Up means flush with the bottom, still held by its case.
-      this.boardLift=m.waterBlades.board.root-m.waterBlades.board.tip-.05;
+      // A Laser's boom stops the board a little before that.
+      this.boardLift=Math.min(m.waterBlades.board.root-m.waterBlades.board.tip-.05,m.boomY-.05-scene.boardHead);
       const grip=scene.mesh(new this.T.BoxGeometry(m.daggerChord*.72,.035,.055),scene.materials.black,this.board);
-      grip.position.set(0,.085,.014);grip.name='board-handle';
+      grip.position.set(0,scene.boardHead+.005,.014);grip.name='board-handle';
       this.own('board',[this.board,grip]);
     }
     buildRudder(){
@@ -181,7 +182,7 @@
       const mesh=group.children.find(o=>o.isMesh&&o.geometry.type==='ExtrudeGeometry');
       group.add(hinge);
       if(mesh){mesh.position.sub(hinge.position);hinge.add(mesh);this.own('rudder',[mesh]);}
-      scene.mesh(new T.CylinderGeometry(.022,.022,.12,10),scene.materials.dark,hinge).rotation.x=Math.PI/2;
+      scene.mesh(new T.CylinderGeometry(.014,.014,.062,10),scene.materials.dark,hinge).rotation.x=Math.PI/2;
     }
     buildAnchor(){
       const {scene}=this,m=scene.model,heavy=m.hullRigMass>2000,laser=m.id==='laser';
@@ -344,7 +345,7 @@
       }
       const at=mooring?.phase==='fast'&&buoys?.scene.scene===scene.scene?buoys.items.find(q=>q.buoy.id===(mooring.buoy?.id??mooring.buoy)):null;
       if(at){
-        const rope=this.shoreRope(n++),a=this.toWorld(this.bow-.18,scene.model.deckY+.06,0,this.a),q=at.mesh.position;
+        const rope=this.shoreRope(n++),head=scene.model.stemHead,a=this.toWorld(head?.x??this.bow-.18,head?.y??scene.model.deckY+.06,0,this.a),q=at.mesh.position;
         rope.hang(a.x,a.y,a.z,q.x,q.y+.70,q.z,Math.max(0,.30-.05*Math.hypot(q.x-a.x,q.z-a.z))+.03);
         rope.mesh.visible=true;
       }
