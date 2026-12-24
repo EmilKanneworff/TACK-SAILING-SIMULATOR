@@ -472,7 +472,7 @@ body.easy-crew .pose-buttons{display:none}
 .telemetry-panel .dial-card{width:210px;min-width:210px}
 </style>
 <link rel="stylesheet" href="assets/interface.css">
-<link rel="stylesheet" href="assets/dock-variants.css">
+<link rel="stylesheet" href="assets/gear-dock.css">
 </head>
 <body>
 <canvas id="sea" tabindex="-1" aria-label="3D-sejlads. Venstre og højre styrer. Op og ned trimmer sejlet."></canvas><div id="lensDrops" aria-hidden="true"></div><div id="vignette"></div>
@@ -1568,7 +1568,7 @@ if(typeof module!=='undefined'&&module.exports)module.exports=SailingMap;
 <script src="assets/ferry-bridge.js"></script>
 <script src="assets/gear-view.js"></script>
 <script src="assets/gear-panel.js"></script>
-<script src="assets/dock-variants.js"></script>
+<script src="assets/gear-dock.js"></script>
 <script src="assets/sky-daylight.js"></script>
 <script src="assets/surface-textures.js"></script>
 <script src="assets/scene-resources.js"></script>
@@ -6993,7 +6993,7 @@ function createGearPanel(){
     sail:type=>sailWork(type,P.configFor(state)),
     toggleSail:type=>{toggleSail(type);updateUI();},
     chooseSail:type=>{if(sailWork(type,P.configFor(state)).level>.001){trimSail=type;nextTrimSail=null;updateUI();}}});
-  panel.layout=new globalThis.TackDock(panel,{toast});
+  panel.layout=new globalThis.TackDock(panel);
   return panel;
 }
 function input(){

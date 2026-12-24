@@ -2,7 +2,7 @@
    A tool in TOOLS says which boats have it, what it is doing now, why it cannot
    be used, and what a press does. This file answers the keys, lets the player
    press the same parts on the boat itself, and makes buttons that follow the
-   real state. dock-variants.js decides where the buttons sit in the dock.
+   real state. gear-dock.js decides where the buttons sit in the dock.
    Orders go through TackGear and are read back from SailingGear.read, so a
    button always shows what the boat has really done. See docs/udstyr-aftale.md. */
 (function(global){
@@ -122,7 +122,6 @@
   // title and is said when it is pressed.
   const BRIEF=[[/kæntret/,'Kæntret'],[/høj fart/,'For høj fart'],[/lidt fart/,'For lidt fart'],[/lidt vind/,'For lidt vind'],[/dybt/,'For dybt'],[/lavt vand/,'For lavt'],
     [/fra broen/,'Ingen bro'],[/fra bøjen/,'Ingen bøje'],[/fast$|fortøjet$/,'Ligger fast'],[/rullet ind/,'Rullet ind'],[/Bommen/,'Bom inde'],[/Luf op/,'Luf op først'],[/store forsejl/,'Spiler er oppe']];
-  const CHIP={'For høj fart':'For hurtig','Ingen bøje':'Langt fra','For lidt fart':'For sagte','For lidt vind':'Ingen vind'};
   const brief=reason=>BRIEF.find(([test])=>test.test(reason))?.[1]||reason;
 
   // The big sails are set from the sail chooser. The panel still knows them:
@@ -156,18 +155,13 @@
     say(text,seconds=4){this.api.toast(text,seconds);}
 
     // ---- Buttons ----------------------------------------------------------
-    // kind: 'text' name over state, 'icon' icon and state with the name below,
-    // 'chip' icon over state. A tool may have more than one button.
-    button(tool,kind='text'){
+    // The name over an icon and the state.
+    button(tool){
       const name=make('span',{class:'gear-name'},tool.name),state=make('small',{class:'gear-state','aria-hidden':'true'}),full=make('span',{class:'sr-only'});
-      const root=make(tool.status?'div':'button',{class:'gear-tool gear-'+kind,'data-tool':tool.id,...(tool.status?{role:'status'}:{type:'button','aria-keyshortcuts':tool.hint&&tool.hint.length===1?tool.hint:null})});
+      const root=make(tool.status?'div':'button',{class:'gear-tool gear-card','data-tool':tool.id,...(tool.status?{role:'status'}:{type:'button','aria-keyshortcuts':tool.hint&&tool.hint.length===1?tool.hint:null})});
       const parts={root,tool,name,state,full};
-      if(kind==='text')root.append(name,state);
-      else{
-        const face=make('span',{class:'gear-face',html:tool.sail?sailIcon(tool.sail):svg(tool.icon||tool.id)});parts.svg=face.firstElementChild;
-        face.append(state);root.append(face,name);
-      }
-      root.append(full);
+      const face=make('span',{class:'gear-face',html:tool.sail?sailIcon(tool.sail):svg(tool.icon||tool.id)});parts.svg=face.firstElementChild;
+      face.append(state);root.append(face,name,full);
       if(tool.detail)root.setAttribute('aria-haspopup','dialog');
       root.onclick=event=>{this.press(tool,root);if(event.detail&&!tool.detail)this.api.focusSea();};
       root.addEventListener('pointerenter',event=>{if(event.pointerType==='mouse')this.light(tool.part||null);});
@@ -181,7 +175,7 @@
     draw(parts,c){
       const {root,tool}=parts,v=tool.view(c),{setText}=this.api,name=v.name||tool.name;
       const using=v.pressed||v.lit,off=v.off&&!v.pressed?v.off:'';
-      setText(parts.name,name);setText(parts.state,off&&!using?root.classList.contains('gear-chip')?CHIP[brief(off)]||brief(off):brief(off):v.state);
+      setText(parts.name,name);setText(parts.state,off&&!using?brief(off):v.state);
       const full=v.full||v.state,said=': '+full+(off?'. '+off:'');
       setText(parts.full,said);
       const title=name+' · '+(off||full)+(tool.hint?' ('+tool.hint+')':'');

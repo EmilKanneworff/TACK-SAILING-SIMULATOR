@@ -1,6 +1,6 @@
 'use strict';
 // The boats' gear in the dock and on the boat: what is shown, what it orders,
-// and that every layout keeps every function within reach.
+// and that every function is within reach on every screen.
 const { introOption } = require('../scripts/browser-setup.cjs');
 const path = require('node:path');
 const { pathToFileURL } = require('node:url');
@@ -21,9 +21,9 @@ const errors = [];
 test.beforeEach(({ page }) => { errors.length = 0; page.on('pageerror', e => errors.push(e.message)); });
 test.afterEach(() => expect(errors).toEqual([]));
 
-async function sail(page, boat, dock = 0) {
+async function sail(page, boat) {
   await page.clock.install();
-  await page.goto(game + (dock ? '?dock=' + dock : ''));
+  await page.goto(game);
   await page.waitForFunction(() => window.SAILING_GAME && window.TackGear);
   await page.locator('#quality').evaluate(s => { s.value = '1'; s.dispatchEvent(new Event('change', { bubbles: true })); });
   await (await introOption(page, '#introBoat')).selectOption(boat);
@@ -43,9 +43,23 @@ async function openWater(page, { twa = 60, speed = 5, vx = 2 } = {}) {
 }
 const read = page => page.evaluate(() => SailingGear.read(SAILING_GAME.state, SAILING_GAME.env));
 const orders = page => page.evaluate(() => ({ ...TackGear.command }));
-const tool = (page, id) => page.locator(`#sailingDock [data-tool=${id}]`).first();
+// The gear lies in groups that fold out: open the one that holds the tool.
+async function tool(page, id) {
+  const button = page.locator(`#gearFold [data-tool=${id}]`);
+  for (const group of await page.locator('#gearDock [data-family]').all()) {
+    if (await button.count()) break;
+    await group.click();
+  }
+  return button;
+}
 const change = (page, boat) => page.evaluate(b => document.querySelector(`[data-boat="${b}"]`).click(), boat);
-const shown = page => page.evaluate(() => [...new Set([...document.querySelectorAll('#sailingDock button[data-tool]')].map(b => b.dataset.tool))].sort());
+const shown = page => page.evaluate(() => {
+  const found = [];
+  for (const group of document.querySelectorAll('#gearDock [data-family]')) {
+    group.click(); found.push(...[...document.querySelectorAll('#gearFold button[data-tool]')].map(b => b.dataset.tool)); group.click();
+  }
+  return found.sort();
+});
 
 test('each boat shows its own gear and nothing else', async ({ page }) => {
   test.setTimeout(120000);
@@ -55,28 +69,28 @@ test('each boat shows its own gear and nothing else', async ({ page }) => {
     await page.waitForFunction(b => SAILING_GAME.state.boatId === b, boat);
     await page.clock.runFor(300);
     expect(await shown(page), boat).toEqual([...gear].sort());
-    for (const id of gear) await expect(tool(page, id), boat + ' ' + id).toHaveAccessibleName(/\S/);
+    for (const id of gear) await expect(await tool(page, id), boat + ' ' + id).toHaveAccessibleName(/\S/);
   }
 });
 
 test('board and rudder move with their buttons and are drawn as they stand', async ({ page }) => {
   await sail(page, 'laser');
-  await tool(page, 'board').click();
+  await (await tool(page, 'board')).click();
   expect(await orders(page)).toEqual({ board: .5 });
   await page.clock.runFor(400);
   const moving = (await read(page)).board;
   expect(moving).toBeGreaterThan(.5); expect(moving).toBeLessThan(1);
-  await expect(tool(page, 'board')).toContainText('Løftes');
+  await expect(await tool(page, 'board')).toContainText('Løftes');
   await page.clock.runFor(4000);
-  await expect(tool(page, 'board')).toContainText('Halvt');
-  await tool(page, 'board').click(); await page.clock.runFor(4000);
-  await expect(tool(page, 'board')).toContainText('Oppe');
-  await tool(page, 'rudder').click(); await page.clock.runFor(4000);
+  await expect(await tool(page, 'board')).toContainText('Halvt');
+  await (await tool(page, 'board')).click(); await page.clock.runFor(4000);
+  await expect(await tool(page, 'board')).toContainText('Oppe');
+  await (await tool(page, 'rudder')).click(); await page.clock.runFor(4000);
   expect(await orders(page)).toEqual({ board: 0, rudderUp: true });
-  await expect(tool(page, 'rudder')).toContainText('Oppe');
-  await tool(page, 'rudder').click(); await tool(page, 'board').click(); await page.clock.runFor(5000);
+  await expect(await tool(page, 'rudder')).toContainText('Oppe');
+  await (await tool(page, 'rudder')).click(); await (await tool(page, 'board')).click(); await page.clock.runFor(5000);
   expect(await orders(page)).toEqual({});
-  await expect(tool(page, 'board')).toContainText('Nede');
+  await expect(await tool(page, 'board')).toContainText('Nede');
 });
 
 test('keys give the same orders as the buttons', async ({ page }) => {
@@ -100,7 +114,7 @@ test('keys give the same orders as the buttons', async ({ page }) => {
 
 test('a grey button says why and gives no order', async ({ page }) => {
   await sail(page, 'yacht'); await openWater(page, { vx: 4 });
-  const anchor = tool(page, 'anchor');
+  const anchor = await tool(page, 'anchor');
   await expect(anchor).toHaveAttribute('aria-disabled', 'true');
   await expect(anchor).toContainText(/For (høj fart|dybt)/);
   await anchor.click({ force: true }); await page.clock.runFor(100);
@@ -110,7 +124,7 @@ test('a grey button says why and gives no order', async ({ page }) => {
 
 test('a hand on the helm takes over from the autopilot', async ({ page }) => {
   await sail(page, 'yacht');
-  await tool(page, 'pilot').click(); await page.clock.runFor(1500);
+  await (await tool(page, 'pilot')).click(); await page.clock.runFor(1500);
   expect((await read(page)).pilot.mode).toBe('course');
   await page.keyboard.down('ArrowLeft'); await page.clock.runFor(500); await page.keyboard.up('ArrowLeft'); await page.clock.runFor(300);
   expect((await orders(page)).pilot).toBeUndefined();
@@ -147,7 +161,7 @@ test('changing boat, restarting and quick clicks in the middle of a movement', a
   for (const boat of ['laser', 'yacht', 'dinghy', 'ac75', 'ferry', 'ac72', 'laser']) {
     await change(page, boat); await page.waitForFunction(b => SAILING_GAME.state.boatId === b, boat); await page.clock.runFor(200);
     expect(await orders(page), boat).toEqual({});
-    for (const id of GEAR[boat]) for (let i = 0; i < 3; i++) { await tool(page, id).evaluate(b => b.click()); await page.clock.runFor(30); }
+    for (const id of GEAR[boat]) for (let i = 0; i < 3; i++) { await (await tool(page, id)).evaluate(b => b.click()); await page.clock.runFor(30); }
     await page.evaluate(() => document.querySelector('#restartButton').click()); await page.clock.runFor(200);
     expect(await orders(page), boat).toEqual({});
     await expect(page.locator('#gearFold')).toBeHidden();
@@ -155,22 +169,24 @@ test('changing boat, restarting and quick clicks in the middle of a movement', a
   await expect(page.locator('#fatal')).toBeHidden();
 });
 
-// Everything a layout hides must be one or two presses away.
-const reach = page => page.evaluate(async () => {
-  const found = new Set(), look = () => document.querySelectorAll('#sailingDock button[data-tool],#gearFold button[data-tool]')
-    .forEach(b => { if (b.checkVisibility()) found.add(b.dataset.tool); });
-  const more = document.getElementById('dockMore'); if (more.checkVisibility() && !document.body.classList.contains('dock-open')) more.click();
-  look();
-  for (const s of ['[data-family]', '[data-tab]', '.gear-all']) for (let i = 0; i < document.querySelectorAll('#gearDock ' + s).length; i++) {
-    document.querySelectorAll('#gearDock ' + s)[i].click(); look();
+// Every function must be two presses away, three on a phone.
+const reach = page => page.evaluate(() => {
+  const found = [], more = document.getElementById('dockMore');
+  if (more.checkVisibility() && !document.body.classList.contains('dock-open')) more.click();
+  for (const group of document.querySelectorAll('#gearDock [data-family]')) {
+    if (!group.checkVisibility()) continue;
+    group.click();
+    const fold = document.getElementById('gearFold').getBoundingClientRect();
+    if (fold.left >= 0 && fold.right <= innerWidth && fold.top >= 0) found.push(...[...document.querySelectorAll('#gearFold button[data-tool]')].filter(b => b.checkVisibility()).map(b => b.dataset.tool));
+    group.click();
   }
-  return [...found].sort();
+  return found.sort();
 });
 const crowded = page => page.evaluate(() => {
   const dock = document.getElementById('sailingDock').getBoundingClientRect(), out = [];
   if (dock.left < 0 || dock.right > innerWidth || dock.top < 0 || dock.bottom > innerHeight + 1) out.push('dock');
-  const list = [...document.querySelectorAll('#sailingDock button[data-tool],#sailingDock .gear-pick,#sailingDock .keycap,#sailingDock .dock-reef select,#menuButton')]
-    .filter(e => e.checkVisibility()).map(e => [e.dataset.tool || e.id || e.className, e.getBoundingClientRect()]);
+  const list = [...document.querySelectorAll('#sailingDock .gear-pick,#sailingDock .keycap,#sailingDock .dock-reef select,#sailingDock .pose-buttons button')]
+    .filter(e => e.checkVisibility()).map(e => [e.dataset.family || e.id || e.className, e.getBoundingClientRect()]);
   list.forEach(([a, p], i) => list.slice(i + 1).forEach(([b, q]) => {
     if (Math.min(p.right, q.right) - Math.max(p.left, q.left) > 1 && Math.min(p.bottom, q.bottom) - Math.max(p.top, q.top) > 1) out.push(a + '/' + b);
   }));
@@ -179,31 +195,28 @@ const crowded = page => page.evaluate(() => {
 for (const [size, touch] of [[{ width: 1440, height: 900 }, false], [{ width: 1024, height: 768 }, false], [{ width: 390, height: 844 }, true], [{ width: 844, height: 390 }, true]])
   test.describe(`${size.width} by ${size.height}`, () => {
     test.use({ viewport: size, hasTouch: touch, isMobile: touch });
-    test('all ten layouts keep every function and nothing overlaps', async ({ page }) => {
-      test.setTimeout(240000);
-      await sail(page, 'yacht', 1);
-      for (let dock = 1; dock <= 10; dock++) {
-        await expect(page.locator('html')).toHaveAttribute('data-gear', String(dock));
-        for (const boat of ['yacht', 'laser', 'ferry']) {
-          await change(page, boat); await page.waitForFunction(b => SAILING_GAME.state.boatId === b, boat);
-          await page.evaluate(() => document.body.classList.remove('dock-open')); await page.clock.runFor(250);
-          expect(await crowded(page), `${dock} ${boat}`).toEqual([]);
-          expect(await reach(page), `${dock} ${boat}`).toEqual(expect.arrayContaining(GEAR[boat]));
-          await page.keyboard.press('Escape');
-        }
-        await page.evaluate(() => document.querySelector('#dockReview button:last-child').click()); await page.clock.runFor(100);
+    test('every function is within reach and nothing overlaps', async ({ page }) => {
+      test.setTimeout(120000);
+      await sail(page, 'yacht');
+      for (const boat of Object.keys(GEAR)) {
+        await change(page, boat); await page.waitForFunction(b => SAILING_GAME.state.boatId === b, boat);
+        await page.evaluate(() => document.body.classList.remove('dock-open')); await page.clock.runFor(250);
+        expect(await crowded(page), boat).toEqual([]);
+        expect(await reach(page), boat).toEqual([...GEAR[boat]].sort());
+        expect(await crowded(page), boat + ' open').toEqual([]);
       }
     });
   });
 
-test('without ?dock there is no switcher, and the menu stands where it did', async ({ page }) => {
+test('the menu stands where it did, with a name on every picture', async ({ page }) => {
   await sail(page, 'yacht');
-  await expect(page.locator('#dockReview')).toHaveCount(0);
-  for (const id of ['#cameraButton', '#boatMenuButton', '#raceButton']) await expect(page.locator(id)).toBeVisible();
+  for (const id of ['#cameraButton', '#boatMenuButton', '#raceButton']) {
+    await expect(page.locator(id)).toBeVisible(); await expect(page.locator(id)).toHaveAccessibleName(/\S/);
+  }
 });
 
 test('the fold-out opens from the keyboard and gives the helm back', async ({ page }) => {
-  await sail(page, 'yacht', 5);
+  await sail(page, 'yacht');
   const pick = page.locator('button[data-family=sail]');
   await pick.focus(); await page.keyboard.press('Enter');
   await expect(page.locator('#gearFold')).toBeVisible(); await expect(pick).toHaveAttribute('aria-expanded', 'true');
@@ -211,19 +224,4 @@ test('the fold-out opens from the keyboard and gives the helm back', async ({ pa
   await expect(page.locator('#gearFold')).toBeHidden(); await expect(pick).toHaveAttribute('aria-expanded', 'false');
   // As with the game's other panels, the helm has the keys again.
   await expect(page.locator('#sea')).toBeFocused();
-});
-
-test('the suggested tools follow the sailing, and favourites are remembered', async ({ page }) => {
-  await sail(page, 'yacht', 9);
-  const now = () => page.locator('#gearDock').getAttribute('data-now');
-  expect(await now()).toBe('sailing');
-  await openWater(page, { twa: 160 }); await page.clock.runFor(6000);
-  expect(await now()).toBe('downwind');
-  await page.locator('.gear-edit').click(); await page.locator('#gearRow [data-tool=fenders]').click(); await page.locator('.gear-edit').click();
-  const kept = () => page.locator('.gear-kept [data-tool]').evaluateAll(list => list.map(b => b.dataset.tool));
-  expect(await kept()).toContain('fenders');
-  const before = await kept();
-  await page.reload(); await page.waitForFunction(() => window.SAILING_GAME && document.querySelector('.gear-kept'));
-  await (await introOption(page, '#introBoat')).selectOption('yacht'); await page.click('#startButton'); await page.clock.runFor(500);
-  expect(await kept()).toEqual(before);
 });

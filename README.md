@@ -224,7 +224,7 @@ Hver båd viser kun det udstyr, den har. Knapperne ligger i bundbjælken. Sværd
 | 6 | Fendere | | ja | ja | | ja |
 | 5 | Bøje | | | ja | | |
 
-Værktøjerne står samlet i `assets/gear-panel.js`, og `assets/gear-view.js` tegner udstyret på båden. `assets/dock-variants.js` lægger knapperne i bundbjælken. Ti forslag til placeringen kan prøves med `?dock=1` til `?dock=10`. Uden valget bruges nummer 1 med den faste menu til højre. Kræfterne er beskrevet i `docs/udstyr.md`, og ordrerne i `docs/udstyr-aftale.md`.
+Værktøjerne står samlet i `assets/gear-panel.js`, og `assets/gear-view.js` tegner udstyret på båden. `assets/gear-dock.js` samler knapperne i bundbjælken: ét felt for hver gruppe (Sejltrim, Sværd og ror, Havn), som folder ud over bjælken ligesom Reb. Kræfterne er beskrevet i `docs/udstyr.md`, og ordrerne i `docs/udstyr-aftale.md`.
 
 ## Færgen Lillebjørn
 
