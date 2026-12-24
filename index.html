@@ -1864,17 +1864,8 @@ class SailingScene {
           w=waveAtDepth(p.xz,radial,waveSpacing,waveShelterEnabled>.5?d:40.)*(1.-smoothstep(waterFade.x,waterFade.y,radius));
         }
         vec4 contact=contactWave(p.xz);p.y=w.x+contact.x;vWorld=p.xyz;vSlope=w.yz+contact.yz;vCurvature=w.w;vWake=contact.w;gl_Position=projectionMatrix*viewMatrix*p;}`;
-    const fragment=`uniform float time;uniform float windSpeed;uniform float windDirection;uniform float gustStrength;uniform float rain;uniform float fogDensity;uniform float sunStrength;uniform vec3 sunTint;uniform float detailShare;uniform vec3 whitecap;
-      ${global.SailingWaterDetail.shader}
-      uniform sampler2D skyPhoto,skyOvercast;uniform float photoMix,overcastMix;uniform vec3 skyBlue;uniform vec3 skyCloud;uniform float cloudCover;uniform vec3 sunDir;uniform vec3 nearColor;uniform vec3 deepColor;uniform vec3 horizonColor;uniform int waterView;
-      varying vec4 vSite;
-      uniform float seaRipples,waterDetail;
-      uniform vec2 waterOptics;
-      uniform mat4 hullInverse;uniform vec4 hullBounds;uniform vec4 hullShape;uniform vec2 hullStations[16];uniform int hullStationCount;uniform int hullCount;uniform vec2 hullOffsets;uniform vec4 cockpitBox;uniform float cockpitWet;uniform float cockpitRadius;uniform float cockpitTaper;
-      uniform sampler2D boatReflection;uniform mat4 boatReflectionMatrix;uniform float boatReflectionEnabled,boatReflectionHeight;
-      uniform int contactWindowCount;uniform vec4 contactWindows[12],contactWindowBounds;
-      uniform float wakeBreak;varying vec3 vWorld;varying vec2 vSlope;varying float vCurvature,vWake,vSpread;
-      ${this.skyProjection}
+    // Where the boat is, no water and no foam is drawn.
+    const hullMask=this.hullMask=`uniform mat4 hullInverse;uniform vec4 hullBounds;uniform vec4 hullShape;uniform vec2 hullStations[16];uniform int hullStationCount;uniform int hullCount;uniform vec2 hullOffsets;uniform vec4 cockpitBox;uniform float cockpitWet;uniform float cockpitRadius;uniform float cockpitTaper;
       float hullWidth(float x){float w=0.;for(int i=0;i<15;i++){if(i<hullStationCount-1){vec2 a=hullStations[i],b=hullStations[i+1];if(x>=a.x&&x<=b.x)w=mix(a.y,b.y,(x-a.x)/max(.0001,b.x-a.x));}}return w;}
       bool maskOneHull(vec3 p){
         if(p.x<hullBounds.x||p.x>hullBounds.y||abs(p.z)>hullBounds.z||p.y>hullBounds.w)return false;
@@ -1895,7 +1886,18 @@ class SailingScene {
         // Above-water hulls cannot discard the water below their real bottoms.
         if(maskOneHull(p-vec3(0.,0.,hullOffsets.x)))return true;
         return hullCount>1&&maskOneHull(p-vec3(0.,0.,hullOffsets.y));
-      }
+      }`;
+    const fragment=`uniform float time;uniform float windSpeed;uniform float windDirection;uniform float gustStrength;uniform float rain;uniform float fogDensity;uniform float sunStrength;uniform vec3 sunTint;uniform float detailShare;uniform vec3 whitecap;
+      ${global.SailingWaterDetail.shader}
+      uniform sampler2D skyPhoto,skyOvercast;uniform float photoMix,overcastMix;uniform vec3 skyBlue;uniform vec3 skyCloud;uniform float cloudCover;uniform vec3 sunDir;uniform vec3 nearColor;uniform vec3 deepColor;uniform vec3 horizonColor;uniform int waterView;
+      varying vec4 vSite;
+      uniform float seaRipples,waterDetail;
+      uniform vec2 waterOptics;
+      ${hullMask}
+      uniform sampler2D boatReflection;uniform mat4 boatReflectionMatrix;uniform float boatReflectionEnabled,boatReflectionHeight;
+      uniform int contactWindowCount;uniform vec4 contactWindows[12],contactWindowBounds;
+      uniform float wakeBreak;varying vec3 vWorld;varying vec2 vSlope;varying float vCurvature,vWake,vSpread;
+      ${this.skyProjection}
       float hashWater(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
       // Below about two metres a second the air only strokes the surface and
       // the water stays glassy. Above that the wavelets rise quickly.
@@ -2039,12 +2041,26 @@ class SailingScene {
         vec3 reflection=mix(body*.88,incoming,skyVisible);
         if(boatReflectionEnabled>.5&&distanceToEye<112.){
           vec4 projected=boatReflectionMatrix*vec4(vWorld.x,boatReflectionHeight,vWorld.z,1.);
-          vec2 reflectedUV=projected.xy/max(.01,projected.w)*.5+.5+(slope+small*.75)*vec2(.11,-.11);
-          if(projected.w>0.&&min(reflectedUV.x,reflectedUV.y)>0.&&max(reflectedUV.x,reflectedUV.y)<1.){
-            float blur=.12+.8*disturbed+1.8*smoothstep(.035,.34,length(small)+length(slope)*.28);
-            vec4 boat=texture2D(boatReflection,reflectedUV,blur);
-            float scatter=1.-.74*smoothstep(.03,.26,length(slope)*.6+.055*air.z*.3);
-            reflection=mix(reflection,boat.rgb/max(.16,boat.a),clamp(boat.a*scatter*.77,0.,.77));
+          // A facet that tilts one degree turns the mirrored ray two. How far that
+          // moves the picture grows with the way from the water to the thing seen,
+          // so the topsides stay sharp and the sails are drawn out in long streaks.
+          vec3 beside=(hullInverse*vec4(vWorld,1.)).xyz;
+          float flatEye=max(.12,length(eye.xz));
+          float way=clamp(length(max(abs(beside.xz)-vec2(hullShape.w*.48,hullBounds.z),0.))/flatEye,.25,16.);
+          vec2 ahead=-eye.xz/flatEye,tilt=slope+small*.75;
+          float bend=2.4*way/(way+distanceToEye);
+          vec2 upright=vec2(0.,bend),reflectedUV=projected.xy/max(.01,projected.w)*.5+.5
+            +bend*vec2(-.6*eye.y*dot(tilt,vec2(-ahead.y,ahead.x)),-dot(tilt,ahead));
+          if(projected.w>0.&&min(reflectedUV.x,reflectedUV.y)>-.1&&max(reflectedUV.x,reflectedUV.y)<1.1){
+            // The wavelets too small to draw: half of the slope variance
+            // .003+.00512 U that Cox and Munk (1954) measured in sun glitter.
+            float spread=sqrt(.5*(.003+.00512*air.z));
+            float blur=clamp(log2(1.+bend*spread*170.),.12+.8*disturbed,4.5);
+            vec4 boat=vec4(0.);
+            for(int i=-2;i<=2;i++){vec2 at=reflectedUV+upright*spread*float(i)*.75;
+              boat+=texture2D(boatReflection,clamp(at,0.,1.),blur)*(i==0?.32:abs(i)==1?.23:.11);}
+            boat*=smoothstep(-.1,.04,min(reflectedUV.x,reflectedUV.y))*smoothstep(1.1,.96,max(reflectedUV.x,reflectedUV.y));
+            reflection=mix(reflection,boat.rgb/max(.16,boat.a),clamp(boat.a*.8,0.,.8));
           }
         }
         float reflectance=roughFresnel(dot(eye,optical),rough*smoothstep(8.,120.,distanceToEye));
@@ -4494,20 +4510,24 @@ class SailingScene {
     this.wakeGeometry=this.foamRibbonGeometry(220,5,7);
     const material=new T.ShaderMaterial({transparent:true,depthWrite:false,side:T.DoubleSide,forceSinglePass:true,
       uniforms:{...this.waterUniforms,color:{value:new T.Color('#dcefe9')},density:{value:.00013},light:{value:1},foamPattern:{value:this.hullWater.texture}},
-      vertexShader:`uniform float time,sea;attribute float alpha,across,fresh;attribute vec2 pattern,lane;varying vec2 foamAt,laneAt;varying float edge,opacity,airBubbles,distanceToEye;
+      vertexShader:`uniform float time,sea;uniform mat4 hullInverse;uniform vec4 hullBounds,hullShape;attribute float alpha,across,fresh;attribute vec2 pattern,lane;varying vec2 foamAt,laneAt;varying float edge,opacity,airBubbles,distanceToEye;varying vec3 foamWorld;
         ${this.waveShader}
         ${global.SailingHullWater.waveShader}
-        void main(){vec4 world=modelMatrix*vec4(position,1.);world.y+=wave(world.xz).x+contactWave(world.xz).x;foamAt=pattern;laneAt=lane;edge=across;opacity=alpha;
+        void main(){vec4 world=modelMatrix*vec4(position,1.);world.y+=wave(world.xz).x+contactWave(world.xz).x;foamWorld=world.xyz;foamAt=pattern;laneAt=lane;edge=across;opacity=alpha;
         airBubbles=fresh;distanceToEye=length(cameraPosition-world.xyz);vec4 seen=viewMatrix*world;
         // The ribbon and the sea are cut into different triangles. Draw the foam
         // a hair nearer to the eye, or dark splinters of water stab through it.
-        seen.xyz*=1.-min(.012,.45/max(1.,distanceToEye));gl_Position=projectionMatrix*seen;}`,
+        // Close to the boat less, or the foam under the stern shows on her step.
+        vec3 aboard=(hullInverse*world).xyz;
+        float clearOf=length(max(abs(aboard.xz)-vec2(hullShape.w*.5,hullBounds.z),0.));
+        seen.xyz*=1.-min(.012,.45/max(1.,distanceToEye))*mix(.3,1.,smoothstep(0.,2.5,clearOf));gl_Position=projectionMatrix*seen;}`,
       fragmentShader:`uniform vec3 color;uniform float time,density,light;uniform sampler2D foamPattern;
-        varying vec2 foamAt,laneAt;varying float edge,opacity,airBubbles,distanceToEye;
+        varying vec2 foamAt,laneAt;varying float edge,opacity,airBubbles,distanceToEye;varying vec3 foamWorld;
+        ${this.hullMask}
         float cell(vec2 p){return fract(sin(dot(p,vec2(41.3,289.1)))*4758.5453);}
         float cloud(vec2 p){vec2 i=floor(p),f=fract(p);f*=f*(3.-2.*f);
           return mix(mix(cell(i),cell(i+vec2(1,0)),f.x),mix(cell(i+vec2(0,1)),cell(i+1.),f.x),f.y);}
-        void main(){if(opacity<.002)discard;
+        void main(){if(opacity<.002||maskHull(foamWorld))discard;
           vec2 drift=vec2(time*.007,-time*.005);
           vec3 cells=mix(texture2D(foamPattern,foamAt*vec2(.31,.27)+drift).rgb,texture2D(foamPattern,mat2(.6,.8,-.8,.6)*foamAt*.223-drift).rgb,.5);
           cells=clamp((cells-.5)*1.35+.5,0.,1.);
