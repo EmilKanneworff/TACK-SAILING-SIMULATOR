@@ -109,6 +109,15 @@
     element.append(...children);return element;
   };
 
+  // What each tool does, for the help panel.
+  const DOES={
+    furl:'Forsejlet rulles ind i trin. Skift+F ruller det ud.',release:'Sejlene blafrer, og farten går af båden.',heaveTo:'Båden ligger næsten stille, mens fokken står bak.',
+    vang:'Stram kickeren, så bommen holdes nede. Skift+K slækker.',traveller:'Flyt skødevognen mod styrbord. Skift+T flytter den mod bagbord.',preventer:'Sæt bomsikring på læns, så bommen ikke slår over.',
+    board:'Løft sværdet i trin. Med sværdet oppe driver båden mere til siden, men glider lettere.',rudder:'Løft roret op eller sænk det. Med roret oppe kan båden næsten ikke styres.',
+    engine:'Skru ned og bak, neutral, skru op og frem.',pilot:'Autopiloten holder kursen. Rører du roret, styrer du selv.',
+    anchor:'Kast eller hæv anker, når farten er under 2 knob. 8 haler 5 meter line ind, og 9 giver 5 meter mere.',berth:'Gør fast ved en bro, eller kast los.',fenders:'Sæt fendere ud, eller tag dem ind.',mooring:'Gør fast ved en bøje, eller slip den.'
+  };
+
   // A grey button says why in two or three words. The whole reason is in its
   // title and is said when it is pressed.
   const BRIEF=[[/kæntret/,'Kæntret'],[/høj fart/,'For høj fart'],[/lidt fart/,'For lidt fart'],[/lidt vind/,'For lidt vind'],[/dybt/,'For dybt'],[/lavt vand/,'For lavt'],
@@ -214,13 +223,18 @@
       const c=this.context();
       if(this.boat!==c.model.id){
         this.boat=c.model.id;this.pending={};this.reasons={};this.reasonsAt=-1;this.light(null);
-        c.gear=new Set(global.SailingGear?.list(c.model.id)||[]);this.readReasons(c,true);this.layout?.build();
+        c.gear=new Set(global.SailingGear?.list(c.model.id)||[]);this.readReasons(c,true);this.layout?.build();this.fillHelp(c);
       }
       this.readReasons(c);this.settle(c);
       for(const parts of this.views.values())this.draw(parts,c);
       this.layout?.update(c);
     }
     // Orders the crew refuses or gives up are taken back.
+    fillHelp(c){
+      const threads=document.getElementById('telltaleHelp');if(threads)threads.hidden=c.model.kind==='motor';
+      const list=document.getElementById('gearHelp');if(!list)return;
+      list.replaceChildren(...TOOLS.filter(t=>DOES[t.id]&&t.on(c)).flatMap(t=>[make('span',{},t.hint.replace(/^, N \.$/,'Komma · N · Punktum')),make('span',{},make('b',{},t.name+': '),DOES[t.id])]));
+    }
     settle(c){
       const stuck=c.g.berth?.reason||'';if(stuck!==this.stuck){this.stuck=stuck;if(stuck)this.say(stuck+'.',6);}
       const now=performance.now();

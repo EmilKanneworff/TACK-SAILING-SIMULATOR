@@ -159,7 +159,7 @@
  [data-gear] #sailingDock .wind-compass{width:56px}
  :is([data-gear="1"],[data-gear="2"],[data-gear="3"]) #sailingDock .wind-compass{width:48px}
  :is([data-gear="1"],[data-gear="2"],[data-gear="3"]) #sailingDock :is(.speed-readout,.compact-wind) strong{font-size:clamp(19px,1.5vw,26px)}
- :is([data-gear="1"],[data-gear="2"]) #sailingDock{grid-template-columns:minmax(0,.93fr) minmax(0,.76fr) minmax(364px,1fr) minmax(0,1.5fr) var(--menu,)}
+ :is([data-gear="1"],[data-gear="2"]) #sailingDock{grid-template-columns:minmax(0,.92fr) minmax(0,.79fr) minmax(364px,1fr) minmax(0,1.5fr) var(--menu,)}
  [data-gear="3"] #sailingDock{grid-template-columns:minmax(0,.95fr) minmax(0,1.6fr) minmax(364px,1fr) minmax(0,.82fr) var(--menu)}
  :is([data-gear="8"],[data-gear="9"]) #sailingDock{grid-template-columns:minmax(0,1fr) minmax(0,.82fr) minmax(364px,1fr) minmax(0,1.1fr) var(--menu,)}
  [data-gear="10"] #sailingDock{grid-template-columns:minmax(0,1.05fr) minmax(0,.88fr) minmax(364px,1fr) minmax(0,.9fr) var(--menu)}
@@ -315,7 +315,7 @@
  :is([data-gear="1"],[data-gear="2"]) .gear-dock{flex-wrap:nowrap;gap:12px}
  [data-gear="1"] .gear-dock .gear-buttons{gap:3px}
  [data-gear="1"] .gear-text{font-size:11px}
- html[data-gear] body:not(.ferry-mode) #sailingDock{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:4px 8px;padding:6px 8px}
+ html[data-gear] body:not(.ferry-mode) #sailingDock{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:4px 8px;padding:3px 8px}
  html[data-gear] body:not(.ferry-mode) #sailingDock .dock-navigation{position:absolute;z-index:1;left:180px;right:180px;top:auto;bottom:43px;border:0;padding-bottom:0!important}
  html[data-gear] body:not(.ferry-mode) #sailingDock .dock-fittings{grid-area:2/1/3/3;border:0;padding-top:0}
  html[data-gear] body:not(.ferry-mode) #sailingDock > .trim-card{display:flex;flex-direction:column;border:0;padding-top:5px}
@@ -326,4 +326,13 @@
  html[data-gear] body:not(.ferry-mode) #sailingDock .helm-feedback{width:100%;border:0;padding:0;margin:0}
  html[data-gear] body:not(.ferry-mode) #sailingDock .helm-feedback > div:first-child{grid-template-columns:repeat(2,76px) 1fr repeat(2,76px)}
  html[data-gear] body:not(.ferry-mode) #sailingDock .helm-feedback button.keycap{height:78px}
+}
+
+/* A narrow window with a mouse: the gear lies on one line that slides sideways. */
+@media(pointer:fine) and (max-width:850px){
+ :is([data-gear="1"],[data-gear="2"],[data-gear="3"],[data-gear="4"]) .gear-dock{display:flex;flex-wrap:nowrap;gap:12px;overflow-x:auto;scrollbar-width:none;margin:0;padding:0}
+ :is([data-gear="1"],[data-gear="2"],[data-gear="3"],[data-gear="4"]) .gear-dock .gear-block{flex:none;margin:0;padding:0;border:0}
+ :is([data-gear="1"],[data-gear="2"],[data-gear="3"],[data-gear="4"]) .gear-dock .dock-label{display:none!important}
+ :is([data-gear="1"],[data-gear="2"],[data-gear="3"],[data-gear="4"]) .gear-dock .gear-buttons{display:flex!important;gap:4px}
+ :is([data-gear="1"],[data-gear="2"],[data-gear="3"],[data-gear="4"]) .gear-dock .gear-tool{flex:none;width:72px}
 }
