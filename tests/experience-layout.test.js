@@ -392,6 +392,8 @@ test('the speed log damps short spikes, follows sustained changes and resets wit
   await page.click('#startButton');
   await expect(speed).toHaveText('5,0');
 
+  // The spike must last 180 ms, also when the machine is busy.
+  await page.clock.pauseAt(await page.evaluate(()=>Date.now()+1500));
   await page.clock.runFor(180);
   await page.evaluate(()=>window.waterSpeedSample=7);
   await page.clock.runFor(180);
