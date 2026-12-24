@@ -894,7 +894,7 @@ function updateRig(s,c,dt,lively=false){
  if(c.rigidWing)old.flutter=0;
  else advanceCloth('flutter',previous,flexibility,gybe);
  if(s.sail?.jib){
-  advanceCloth('jibFlutter',s.sail.jib,flexibility*.84*(1-(s.spinnaker?.hoist??0)),gybe*.30);
+  advanceCloth('jibFlutter',s.sail.jib,flexibility*.84,gybe*.30);
   const prior=old.jibFill??fill,target=s.sail.jib.area>0?(1-s.sail.jib.luff)*smooth(.08,1.4,speed):0;
   old.jibFill=prior+(target-prior)*(1-Math.exp(-dt/.40));
  }
@@ -1436,14 +1436,15 @@ function coupledJib(boom,released,reach){
 }
 function sailCoefficients(alpha,model,camber,aft=0){const c=model?configFor(model):CONFIG,shape=clamp((camber??c.camber)/c.camber,.7,1.2),folded=.5*Math.atan2(Math.sin(2*alpha),Math.cos(2*alpha)),aa=Math.abs(folded),stall=smooth(c.stallStart,c.stallEnd,aa),luff=1-smooth(1.5*DEG,7*DEG,aa),attached=c.sailCLMax*Math.tanh(c.sailLiftSlope*folded/c.sailCLMax),separated=.90+(.5*c.sailPlateCD-.90)*aft,cl=((1-stall)*attached+stall*separated*Math.sin(2*alpha))*shape,cd=c.sailProfileCD+c.sailInducedCD*cl*cl+c.sailPlateCD*Math.sin(alpha)**2*stall+(c.sailFloggingCD??0)*luff;return{cl,cd,luff,stall,folded};}
 // Freed off the wind, a working jib's sheet no longer pulls its leech down and
-// the mainsail takes its wind. Share of the best lift it can still reach, by
-// apparent wind angle: ORC VPP 2023, headsail lift coefficients.
-const jibShare=[[50,1],[60,.86],[100,.28],[150,0],[180,0]];
+// the mainsail takes its wind. By apparent wind angle: the share of the best
+// lift it can still reach, and the drag it gains over a jib sheeted hard, both
+// from the headsail coefficients of ORC VPP 2023, table 5.4.
+const freedJib=[[27,1,0],[50,1,.213],[60,.86,.313],[100,.28,.693],[150,0,.913],[180,0,.863]];
 function easedJib(awa){
- const angle=awa/DEG;
- if(angle<=50)return 1;
- const i=jibShare.findIndex(p=>p[0]>=angle),[a,from]=jibShare[i-1]??jibShare[3],[b,to]=jibShare[i]??jibShare[4];
- return from+(to-from)*(angle-a)/(b-a);
+ const angle=awa/DEG,i=freedJib.findIndex(p=>p[0]>=angle);
+ if(i<=0)return i?{lift:0,drag:freedJib.at(-1)[2]}:{lift:1,drag:0};
+ const [a,l0,d0]=freedJib[i-1],[b,l1,d1]=freedJib[i],t=(angle-a)/(b-a);
+ return {lift:l0+(l1-l0)*t,drag:d0+(d1-d0)*t};
 }
 function cruiserSailWind(s,c,env,sp,overrideWind){
  const point=B.cruiserSailPoint(c,sp);
@@ -1482,7 +1483,11 @@ function aero(s,inputEnv,overrideWind){
  // The Laser wraps sail around the mast. The keelboats shorten the luff at the reef.
  const mainSpread=B.sailSpread(c,'main',s);
  const mainScale=c.id==='laser'?1:areaScale*mainSpread,chordScale=c.id==='laser'?areaScale*mainSpread:1;
- const jibScale=B.headsailScale(cruiser?.headsail),furl=s.gear?.furl??0,jibChordScale=jibScale*Math.min(1-(s.spinnaker?.hoist??0),B.sailSpread(c,'jib',s))*(1-furl);
+ const jibScale=B.headsailScale(cruiser?.headsail),furl=s.gear?.furl??0,jibSpread=B.sailSpread(c,'jib',s)*(1-furl),jibChordScale=jibScale*jibSpread;
+ // The sails are set one by one, as the sailor likes. A jib left standing behind
+ // a gennaker or a spinnaker lies in its slowed air and spoils some of its flow
+ // in turn, which is why most crews roll it in. Both shares are estimates.
+ const extraUp=clamp(s.spinnaker?.fill??0,0,1),jibAir=1-.60*extraUp,extraAir=1-.12*jibSpread*Math.min(1,jibScale);
  const aft=aftSailLoading(wf,wind.aws),chordArm=loadedChordArm(c,aft)*chordScale;
  const sailPressure=c.kind==='motor'?0:clamp(s.recoveryAeroScale??1,0,1);
  let forceF=0,forceR=0,forceUp=0,cl=0,cd=0,alpha=0,luff=0,stall=0,lift=0,drag=0,rollMoment=0,pitchMoment=0,yawMoment=0,exposure=0;
@@ -1539,7 +1544,11 @@ function aero(s,inputEnv,overrideWind){
   const angle=js>1e-6?Math.atan2(jf*-Math.sin(beta)+jr*-Math.cos(beta),jf*-Math.cos(beta)+jr*Math.sin(beta)):0;
   const camber=c.camber*(.63+.37*(s.rig?.jibFill??1)),co=sailCoefficients(angle,c,camber,aftSailLoading(jf,js));
   if(furl)root.SailingGear.furledShape(co,furl);
-  const q=.5*c.airDensity*js**2*jibArea*exposed*sailPressure,L=q*co.cl*easedJib(Math.atan2(Math.abs(jr),-jf)),Fd=q*co.cd;
+  const eased=easedJib(Math.atan2(Math.abs(jr),-jf));
+  // A stalled jib already carries that drag as a plate, and a slack one streams.
+  const plate=c.sailPlateCD*Math.sin(angle)**2*co.stall;
+  co.cd+=Math.max(0,eased.drag-plate)*(1-co.luff)*(1-furl);
+  const q=.5*c.airDensity*js**2*jibArea*exposed*sailPressure*jibAir,L=q*co.cl*eased.lift,Fd=q*co.cd;
   jibPressure=q;
   const sectionF=js>1e-6?(-jr*L+jf*Fd)/js:0,sectionR=js>1e-6?(jf*L+jr*Fd)/js:0;
   const ff=along.f*sectionF+across.f*sectionR,rr=along.r*sectionF+across.r*sectionR,up=along.up*sectionF+across.up*sectionR;
@@ -1553,7 +1562,7 @@ function aero(s,inputEnv,overrideWind){
   const sp=s.spinnaker,profile=B.extraSailProfile(c,sp.type),nominalArea=c[profile.area],area=nominalArea*sp.hoist;
   const {point,speed,angle,forward,across:sectionAcross}=cruiserSailWind(s,c,env,sp,overrideWind);
   const wp=bodyPoint(s,point),exposed=smooth(-.05,.22,wp.z-waveHeightAt(wp.x,wp.y,s.time,env));
-  const pressure=.5*c.airDensity*speed**2*area*sailPressure*exposed;
+  const pressure=.5*c.airDensity*speed**2*area*sailPressure*exposed*extraAir;
   // Filling cloth is stopped by its own corners, felt as a short snatch.
   const load=pressure*clamp(sp.fill/sp.hoist,0,1)*(1+(sp.snatch??0));
   // Attached flow drives the sail on a reach. It separates as the wind draws

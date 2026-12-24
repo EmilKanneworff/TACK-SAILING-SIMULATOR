@@ -178,6 +178,20 @@
 .gear-switch i::after{content:"";position:absolute;top:2px;left:2px;width:18px;height:18px;border-radius:50%;background:#c9dcdc;transition:transform .16s}
 .gear-switch[aria-checked=true] i{background:#92eddb;border-color:#92eddb}
 .gear-switch[aria-checked=true] i::after{background:#092833;transform:translateX(20px)}
+/* A picture for each sail that is set. The bright one has the sheet. */
+.sheet-sails{display:flex;gap:4px}
+.sheet-sails[hidden]{display:none}
+.sheet-sails button{display:grid;place-items:center;width:30px;height:28px;padding:0;border:1px solid var(--line);border-radius:7px;background:#a0d0d014;color:var(--cream);touch-action:manipulation}
+.sheet-sails button:hover{border-color:#73a5a7}
+.sheet-sails button[aria-pressed=true]{background:#92eddb;border-color:#92eddb;color:#0d5a55}
+.sheet-sails button[hidden]{display:none}
+.sheet-sails .sail-plan-icon{width:16px;height:19px}
+.sheet-sails button[aria-pressed=true] .sail-plan-icon{color:#0d5a55}
+@media(pointer:coarse) and (max-width:1000px){
+ .sheet-sails button{width:44px;height:44px}
+ .card-heading:has(.sheet-sails:not([hidden])) #sailPlanName{display:none}
+}
+@media(pointer:coarse) and (max-width:1000px) and (orientation:landscape){.sheet-sails{display:none}}
 /* The narrow dock, the second of its three stages. */
 .slim-dock{
  position:fixed;z-index:10;left:50%;bottom:calc(8px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);display:flex;align-items:center;gap:20px;

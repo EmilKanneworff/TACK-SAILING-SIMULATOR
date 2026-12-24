@@ -78,25 +78,32 @@ test('a second click midway turns the sail around', async ({ page }) => {
   await expect(status(page, '#hoistJib')).toHaveText('Oppe');
 });
 
-test('the sheet follows the sail that was set and returns when it comes down', async ({ page }) => {
+test('every sail is set by itself, and the sheet moves only when the sailor picks another sail', async ({ page }) => {
   await sail(page, 'yacht', 'hard');
   await heading(page, 128);
   await openSails(page);
   await expect(page.locator('[data-sail-choice=gennaker]')).toBeHidden();
   await page.click('#gennakerButton');
   await page.clock.runFor(1500);
-  await expect(page.locator('#sailPlanName')).toHaveText('Gennaker');
-  await expect(page.locator('[data-sail-choice=gennaker]')).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.locator('#sailPlanName')).toHaveText('Storsejl');
   await expect(status(page, '#gennakerButton')).toHaveText(/^Sættes… \d+\s%$/);
-  // The crew furls the jib behind the gennaker, so its switch explains itself.
-  await expect(page.locator('#hoistJib')).toHaveAttribute('aria-disabled', 'true');
-  await page.click('#hoistJib', { force: true });
-  await page.clock.runFor(200);
-  await expect(page.locator('#sailMessage')).toHaveText('Fokken er rullet ind, mens gennakeren er oppe.');
+  await page.clock.runFor(4000);
+  await expect(status(page, '#hoistJib')).toHaveText('Oppe');
+  await expect(page.locator('#hoistJib')).not.toHaveAttribute('aria-disabled', 'true');
+
+  // The gennaker's picture by the sheet hands her sheet to the sailor.
+  await page.click('[data-sheet-sail=gennaker]');
+  await expect(page.locator('#sailPlanName')).toHaveText('Gennaker');
+  await expect(page.locator('[data-sheet-sail=gennaker]')).toHaveAttribute('aria-pressed', 'true');
+
+  // The jib can be rolled in and out behind her.
+  await openSails(page);
+  await page.click('#hoistJib');
   await page.clock.runFor(4000);
   await expect(status(page, '#hoistJib')).toHaveText('Rullet ind');
+  await isOn(page, '#gennakerButton', true);
 
-  // Another downwind sail replaces the first.
+  // Another downwind sail needs the same halyard, so it replaces the first.
   await page.click('#code0Button');
   await page.clock.runFor(500);
   await isOn(page, '#gennakerButton', false);
@@ -104,12 +111,14 @@ test('the sheet follows the sail that was set and returns when it comes down', a
   await expect(status(page, '#code0Button')).toHaveText('Venter');
   await expect(page.locator('#sailMessage')).toHaveText('Gennakeren tages ned først.');
   await page.clock.runFor(5500);
-  await expect(page.locator('#sailPlanName')).toHaveText('Code 0');
 
+  // With the sail down, its sheet goes back to the mainsail. The jib stays in.
   await page.click('#code0Button');
-  await page.clock.runFor(500);
+  await page.clock.runFor(5000);
   await expect(page.locator('#sailPlanName')).toHaveText('Storsejl');
-  await page.clock.runFor(4500);
+  await expect(status(page, '#hoistJib')).toHaveText('Rullet ind');
+  await page.click('#hoistJib');
+  await page.clock.runFor(4000);
   await expect(status(page, '#hoistJib')).toHaveText('Oppe');
   await page.click('[data-sail-choice=jib]');
   await expect(page.locator('#sailPlanName')).toHaveText('Fok');

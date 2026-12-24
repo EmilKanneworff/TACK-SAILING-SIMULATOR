@@ -32,7 +32,7 @@
     // ---- Groups --------------------------------------------------------------
     families(){
       const {panel}=this;
-      return [['sail','Sejltrim'],['foils','Sværd og ror'],['engine','Motor'],['harbour','Havn']].map(([id,label])=>({id,label,tools:panel.tools(id)})).filter(f=>f.tools.length);
+      return [['sail','Indstil sejl'],['foils','Sværd og ror'],['engine','Motor'],['harbour','Havn']].map(([id,label])=>({id,label,tools:panel.tools(id)})).filter(f=>f.tools.length);
     }
     summary(family){
       const c=this.panel.context();

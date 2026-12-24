@@ -42,7 +42,8 @@ test('the racer sails faster downwind with her gennaker on both tacks', () => {
     // In light air the cloth breathes a little, so judge the mean and not one instant.
     const filling = pulled.log.filter(sample => sample.t > 25);
     assert.ok(filling.reduce((sum, sample) => sum + sample.fill, 0) / filling.length > .7, label);
-    assert.ok(pulled.boat.sail.jib.area < .01, label);
+    // Setting one sail never takes another down.
+    assert.equal(pulled.boat.sail.jib.area, sim.profiles.get('dinghy').jibArea, label);
     assert.ok(pulled.knots - plain.knots > least && pulled.knots - plain.knots < most, label);
     assert.equal(Math.sign(pulled.boat.spinnaker.side), Math.sign(pulled.boat.boom), label);
     assert.ok(!pulled.boat.capsized && pulled.heel < 15, label);

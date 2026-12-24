@@ -303,7 +303,7 @@
     }
     updateRoll(s,gear){
       const {scene}=this,spread=global.SailingBoats.sailSpread(scene.model,'jib',s);
-      const rolled=Math.max(1-spread,this.has.has('furl')?gear.furl||0:0,s.spinnaker?.hoist||0);
+      const rolled=Math.max(1-spread,this.has.has('furl')?gear.furl||0:0);
       this.roll.visible=rolled>.02;
       if(!this.roll.visible)return;
       scene.rod(this.roll,scene.jibFoilerPoint(0,.01,s,true),scene.jibFoilerPoint(0,.96,s,true));
