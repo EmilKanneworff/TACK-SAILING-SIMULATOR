@@ -167,8 +167,11 @@ export interface RuntimeComponents {
     safeLocation(state: BoatState, profile: object, heading: number): { x: number; y: number };
   };
   SailingBoats: { get(id: BoatId): object };
+  /** Presses the fenders between two boats and writes down knocks. */
+  SailingGear?: object;
   FriVindCollisions: {
-    resolve(entries: { id: string; state: BoatState }[], boats: RuntimeComponents['SailingBoats']): {
+    resolve(entries: { id: string; state: BoatState }[], boats: RuntimeComponents['SailingBoats'],
+      gear?: object): {
       pairs: object[];
       touched: Set<string>;
     };

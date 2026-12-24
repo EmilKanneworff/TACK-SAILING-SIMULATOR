@@ -51,7 +51,15 @@ const BOTTOM={
 };
 // Mooring lines: stiffness EA and the pull of the crew that takes them in.
 const LINE={laser:[1.5e4,120],dinghy:[6e4,450],yacht:[1.2e5,900],ac75:[1.6e5,1800],ac72:[1.6e5,1800],ferry:[2.4e5,1600]};
-const FENDER={dinghy:.18,yacht:.25,ferry:.35};
+// Air-filled fenders, in metres: how thick and how long they are, and where they
+// hang on each side, as a share of her length from the middle. The sizes follow
+// the usual rule, an inch of thickness for every four or five feet of boat and
+// one fender for every ten feet.
+const FENDER={
+ dinghy:{across:.20,length:.58,at:[-.32,-.13,.05,.21]},
+ yacht:{across:.25,length:.76,at:[-.32,-.13,.05,.21]},
+ ferry:{across:.35,length:1,at:[-.36,-.14,.08,.27]}
+};
 // How long the crew hauls before they say what is wrong.
 const BERTH_SECONDS=25;
 const LINE_ORDER=[[.42,.22],[-.42,-.22],[.20,-.32],[-.20,.32]];
@@ -190,7 +198,12 @@ function prepare(s,c,env,dt,ctrl,order,rescue){
  if(c.id==='ac75')follow('jibLoose',ask.release&&!down?1:0,0,1);
  if(has(c,'traveller'))follow('traveller',clamp(ask.traveller||0,-1,1),0,.6);
  if(has(c,'furl'))follow('furl',clamp(ask.furl||0,0,1),0,.10);
- if(has(c,'fenders'))follow('fenders',ask.fenders?1:0,0,.28);
+ if(has(c,'fenders')){
+  // With the hull hard against the quay there is no room to get them down.
+  // The crew leans on them until she comes off a little.
+  const jammed=ask.fenders&&g.fenders>.8&&g.fenders<1&&s.ground?.fenders?.press.some(x=>x>.5);
+  follow('fenders',ask.fenders?jammed?.98:1:0,0,.28);
+ }
  if(has(c,'engine'))engineOrder(g,down?0:ask.engine,dt);
  if(c.kind!=='motor')sheets(s,c,g,ask,out,down,dt);
  if(has(c,'preventer'))preventer(s,c,g,ask.preventer&&!down);
@@ -619,7 +632,7 @@ function berthLoad(s,c,g,frame,dt,pull){
  if(b.lines.some(l=>gapTo(s,l.from,l.to)>l.rest+c.length+15)){delete g.berth;return;}
  // Alongside is against the fenders or the quay itself, or within a step of it
  // where the hull is kept off by its own shape.
- const lying=dock&&(dock.distance<.35+(g.fenders?FENDER[c.id]*.6:0)||s.ground?.dockId===dock.id&&dock.distance<.6);
+ const lying=dock&&(dock.distance<.35+(g.fenders?FENDER[c.id].across*.6:0)||s.ground?.dockId===dock.id&&dock.distance<.6);
  for(const l of b.lines){
   l.tension=tether(s,c,frame,l.from,l.to,l.rest,pull);
   if(b.phase!=='taking'||b.off!=null)continue;
@@ -644,13 +657,146 @@ function berthLoad(s,c,g,frame,dt,pull){
 }
 
 // ---- Fenders --------------------------------------------------------------
-const fenderPad=(s,c)=>(FENDER[c.id]||0)*(s.gear?.fenders??0);
-// Acceleration of a hull station against the quay. The fender gives first; a
-// hit that flattens it meets the hard side behind it.
-function fenderForce(pad,penetration,approach,hard){
- // A thick fender takes the same blow over a longer way.
- const give=Math.min(1,.25/pad)**2,soft=give*clamp(62*Math.min(penetration,pad)-13*approach,0,28);
- return penetration>pad?soft+hard(penetration-pad):soft;
+// A fender is a bag of air in a skin of vinyl. Squeezed by the share s of its
+// thickness it lies flat over a width of pi/2 * D * s, and the air behind that
+// patch has 1-s^2 of its room left, so the pressure climbs like p*V^1.4. With a
+// skin that does not stretch this gives the force and energy in the catalogues
+// of large pneumatic fenders within a tenth. A vinyl skin does stretch, and
+// only STRETCH of the rise is left. With two thirds of its thickness gone it
+// bulges out to the sides and pushes no harder. The stretch, the LOSS in the
+// skin and that limit, FLAT, are estimates.
+const AIR=101325,FILL=15000,STRETCH=.4,LOSS=.4,FLAT=.68;
+// What the crew can push with to get a fender down in a narrow gap, in newtons.
+const SHOVE=700;
+function fenderForce(f,squeeze,closing){
+ const s=clamp(squeeze,0,FLAT);
+ if(!s)return 0;
+ const pressure=FILL+STRETCH*(AIR+FILL)*((1-s*s)**-1.4-1);
+ return pressure*Math.PI/2*f.across*(f.length-f.across/3)*s*(1+LOSS*clamp(closing/.1,-1,1));
+}
+// Where they hang: the skin of the hull behind each fender, port side first.
+const hung=new Map();
+function fenderPlaces(c){
+ if(!hung.has(c.id)){
+  const f=FENDER[c.id],y=c.kind==='motor'?c.hullCGY:c.deckY*.4;
+  hung.set(c.id,f?[-1,1].flatMap(side=>f.at.map(at=>({x:at*c.length,y,side,beam:root.SailingBoats.sideBeamAt(c,at*c.length)}))):[]);
+ }
+ return hung.get(c.id);
+}
+// Presses the fenders against whatever `nearest` finds: a quay, a pile or
+// another hull. A fender only works where it hangs. `apply` gets its push.
+function fend(s,c,nearest,apply){
+ const out=s.gear?.fenders,f=FENDER[c.id];
+ if(!f||!(out>.8))return null;
+ const P=root.SailPhysics,axis=P.axes(s.theta),r=f.across/2,press=[];let load=0,slide=0,side=0,most=0;
+ fenderPlaces(c).forEach((place,i)=>{
+  press.push(0);
+  // A circle of the fender's own thickness, as far in as the flat fender goes.
+  const p={x:place.x,y:place.y,z:place.side*(place.beam-r)},at=P.bodyPoint(s,p),hit=nearest(at,r+f.across);
+  if(!hit)return;
+  const facing=-place.side*(hit.nx*axis.rx+hit.ny*axis.ry);
+  if(facing<.3)return;
+  const squeeze=1+(hit.penetration-f.across)/(f.across*facing);
+  if(squeeze<=0)return;
+  const v=P.pointMotion(s,P.bodyOffset(s,p),axis),vx=v.x-(hit.vx||0),vy=v.y-(hit.vy||0),closing=-(vx*hit.nx+vy*hit.ny);
+  let force=fenderForce(f,squeeze,closing);
+  if(out<1)force=Math.min(force,SHOVE*(out-.8)/.2);
+  press[i]=clamp(squeeze,0,1);load+=force;
+  if(force>most){most=force;side=place.side;slide=vx*axis.fx+vy*axis.fy;}
+  apply({p,at,place,hit,force,closing});
+ });
+ return load?{load,side,slide,press}:null;
+}
+// Another boat's side as a line of short edges, in her own axes.
+const outlines=new Map();
+function outline(c){
+ if(!outlines.has(c.id)){
+  const ring=[],at=[-.5,-.42,-.3,-.15,0,.15,.3,.42,.5];
+  for(const f of at)ring.push([f*c.length,root.SailingBoats.sideBeamAt(c,f*.98*c.length)]);
+  outlines.set(c.id,[...ring,...ring.map(([x,z])=>[x,-z]).reverse()]);
+ }
+ return outlines.get(c.id);
+}
+function nearestSide(b,c,at,reach){
+ const P=root.SailPhysics,axis=P.axes(b.theta),dx=at.x-b.x,dy=at.y-b.y,x=dx*axis.fx+dy*axis.fy,right=dx*axis.rx+dy*axis.ry,ring=outline(c);let best=null;
+ for(const offset of c.hullOffsets||[0]){
+  const z=right-offset;let near=Infinity,px=0,pz=0;
+  for(let i=0;i<ring.length;i++){
+   const [ax,az]=ring[i],[bx,bz]=ring[(i+1)%ring.length],ex=bx-ax,ez=bz-az,t=clamp(((x-ax)*ex+(z-az)*ez)/(ex*ex+ez*ez||1),0,1),d=Math.hypot(x-ax-t*ex,z-az-t*ez);
+   if(d<near){near=d;px=ax+t*ex;pz=az+t*ez;}
+  }
+  const inside=Math.abs(x)<c.length/2&&Math.abs(z)<root.SailingBoats.sideBeamAt(c,x),away=inside?-near:near;
+  if(away>=reach||best&&best.away<=away)continue;
+  const k=(inside?-1:1)/(near||1),f=near?(x-px)*k:0,r=near?(z-pz)*k:Math.sign(z)||1;
+  best={away,f,r,x:px,z:pz+offset,offset};
+ }
+ if(!best)return null;
+ const v=P.pointMotion(b,{f:best.x,r:best.z,up:0},axis);
+ return {nx:best.f*axis.fx+best.r*axis.rx,ny:best.f*axis.fy+best.r*axis.ry,penetration:reach-best.away,vx:v.x,vy:v.y,x:best.x,z:best.z,offset:best.offset};
+}
+// Two boats side by side: the fenders of each push both of them apart. Only
+// the speeds change, by equal and opposite pushes at the same spot.
+function fendOff(a,ca,b,cb,dt){
+ for(const [s,c,o,co] of [[a,ca,b,cb],[b,cb,a,ca]]){
+  if(!(s.gear?.fenders>.8)||!FENDER[c.id])continue;
+  const P=root.SailPhysics;let total=0,most=null;
+  const give=(boat,model,at,fx,fy)=>{
+   const mass=model.mass*(boat.massScale||1);boat.vx+=fx*dt/mass;boat.vy+=fy*dt/mass;
+   boat.omega+=((at.x-boat.x)*fy-(at.y-boat.y)*fx)*dt/model.yawInertia;
+  };
+  const found=fend(s,c,(at,reach)=>nearestSide(o,co,at,reach),({at,place,hit,force,closing})=>{
+   total+=force;if(!most||force>most.force)most={force,closing,place,hit};
+   give(s,c,at,force*hit.nx,force*hit.ny);give(o,co,at,-force*hit.nx,-force*hit.ny);
+  });
+  if(!found)continue;
+  s.ground={...s.ground,fenders:found};
+  const {place,hit,closing}=most,own=P.axes(s.theta),his=P.axes(o.theta);
+  const mark=(boat,model,x,side,nx,ny,axis)=>knock(boat,model,{against:'boat',hull:false,work:0,force:total,closing,x,z:0,side,nx,ny,across:nx*axis.rx+ny*axis.ry,slide:found.slide},dt);
+  mark(s,c,place.x,place.side,hit.nx,hit.ny,own);mark(o,co,hit.x,Math.sign(hit.z)||1,-hit.nx,-hit.ny,his);
+ }
+}
+
+// ---- Knocks and scratches --------------------------------------------------
+// The energy in joules that leaves a mark in the side: the light laminate of
+// the dinghies takes least, and the ferry's strake is made for it. These are
+// estimates. Drop tests on thin glass laminate mark it from some ten joules,
+// with a much smaller thing than a quay.
+const MARK={laser:40,dinghy:60,yacht:90,ac75:60,ac72:60,ferry:1500},MOST_MARKS=10,APART=.6;
+// Writes down that she touched something. `hit` tells what, where along the
+// hull, how fast it closed, the force and the work done on the hull itself.
+// It costs nothing until she touches, and it stays with the boat.
+function knock(s,c,hit,dt){
+ const now=s.time,soft=!hit.work&&!hit.hull,mass=c.mass*(s.massScale||1);
+ const t=s.touch??={n:0,at:-9,hull:-9,energy:0,load:0,slide:0,last:null,marks:[]};
+ const since=now-(soft?t.at:t.hull);
+ if(!t.last||since>APART||since<0){
+  // The part of her weight that is behind a blow this far from the middle.
+  const arm=hit.x*Math.abs(hit.across),behind=1/(1/mass+arm*arm/c.yawInertia);
+  t.n++;t.energy=0;t.last={soft,against:hit.against,side:hit.side,x:hit.x,speed:Math.max(0,hit.closing),energy:.5*behind*hit.closing**2,mass,force:0,kick:0,nx:hit.nx,ny:hit.ny,marked:false};
+ }
+ const l=t.last;
+ t.energy=t.energy*Math.exp(-(now-t.at)/.5)+hit.work;
+ t.load=hit.force/mass;t.slide=Math.abs(hit.slide);
+ l.kick+=hit.force/mass*dt;l.force=Math.max(l.force,hit.force);
+ t.at=now;if(soft)return t;
+ t.hull=now;
+ // A pile is narrower than a quay, and bites with half the energy.
+ const thin=hit.against==='pile',need=MARK[c.id]*(thin?.5:1),z=hit.z||0,near=t.marks.find(m=>m.side===hit.side&&m.z===z&&Math.abs(hit.x-m.x)<m.length/2+.25);
+ if(t.energy>need){
+  const deep=clamp(Math.sqrt(t.energy/need)/6,.15,1),length=(thin?.1+.2*deep:.2+.7*deep)*Math.sqrt(c.length/10);
+  if(!near){
+   if(t.marks.length>=MOST_MARKS)t.marks.splice(t.marks.reduce((least,m,i,all)=>m.deep<all[least].deep?i:least,0),1);
+   t.marks.push({x:hit.x,z,side:hit.side,length,deep});
+  }else if(deep>near.deep){near.deep=deep;stretch(near,hit.x,length);}
+  l.marked=true;
+ }
+ // Pressed hard and sliding along, she draws the scratch out.
+ if(near&&hit.force>.04*mass*9.81&&t.slide>.03){stretch(near,hit.x,near.length*.5);}
+ return t;
+}
+function stretch(mark,x,length){
+ const from=Math.min(mark.x-mark.length/2,x-length/2),to=Math.max(mark.x+mark.length/2,x+length/2);
+ mark.x=(from+to)/2;mark.length=to-from;
 }
 
 // ---- Loads on the boat ----------------------------------------------------
@@ -721,9 +867,9 @@ function read(s,env){
   furl:g.furl??0,
   berth:b?{phase:b.phase,name:b.name,distance:b.phase==='fast'?0:nearestDock(s,c)?.distance??Infinity,reason:b.reason??'',lines:b.lines.map(l=>({from:{...l.from},to:{...l.to},tension:l.tension}))}
    :{phase:moored?'fast':'free',name:moored?root.SailingFerry.nameOf(moored):dock?portName(dock.x,dock.y):'',distance:moored?0:dock?.distance??Infinity,reason:'',lines:[]},
-  fenders:{out:g.fenders??0,load:s.ground?.fenders?.load??0,side:s.ground?.fenders?.side??0}
+  fenders:{out:g.fenders??0,load:s.ground?.fenders?.load??0,side:s.ground?.fenders?.side??0,jammed:!!g.ask?.fenders&&g.fenders>=.97&&g.fenders<1,slide:s.ground?.fenders?.slide??0,press:s.ground?.fenders?.press??[]}
  };
 }
 root.SailingGear={list,has:(id,name)=>has(config(id),name),available,read,buoys,sanitize,orders,prepare,load,race,boardModel,rudderModel,lifted,rightingGrip,leech,
- boomLimit,boomStop,boomTorque,jibAngle,furledPoint,furledShape,fenderPad,fenderForce,bottomAt,catenary,angleHold,nearestDock,bowPoint,ANCHOR,LINE_SPEED,BOTTOM,ENGINE,LIMIT,VANG};
+ boomLimit,boomStop,boomTorque,jibAngle,furledPoint,furledShape,fend,fendOff,fenderForce,fenderPlaces,knock,FENDER,MARK,bottomAt,catenary,angleHold,nearestDock,bowPoint,ANCHOR,LINE_SPEED,BOTTOM,ENGINE,LIMIT,VANG};
 });
