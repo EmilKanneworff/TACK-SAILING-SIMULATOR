@@ -107,7 +107,7 @@
     }
     drawWater(scene,s,dt,env){
       const P=scene.P,height=(P.waterForInstant?P.waterForInstant(s.time,env)?.height:null)||P.waveHeightAt;
-      const p=this.position.array,c=this.color.array,uv=this.uv.array;let n=0;
+      const p=this.position.array,c=this.color.array,uv=this.uv.array,foamed=scene.foamMap?.covers(scene);let n=0;
       for(const q of this.water.items){
         if(!(q.life>0))continue;q.age+=dt;if(q.age>=q.life){q.life=0;continue;}
         q.x+=(q.vx+q.ox)*dt;q.y+=(q.vy+q.oy)*dt;const before=Math.hypot(q.vx,q.vy)||1e-4,fade=1/Math.sqrt(1+2*q.drag*before*before*dt);q.vx*=fade;q.vy*=fade;
@@ -127,7 +127,7 @@
         k=n*8;const left=q.boil?.504:0,right=q.boil?1:.496;uv[k]=uv[k+6]=left;uv[k+2]=uv[k+4]=right;
         n++;
       }
-      this.sheet.setDrawRange(0,n*6);this.waterMesh.visible=n>0;
+      this.sheet.setDrawRange(0,n*6);this.waterMesh.visible=n>0&&!foamed;
       if(n){this.position.needsUpdate=this.color.needsUpdate=this.uv.needsUpdate=true;}
       this.live=n;
     }

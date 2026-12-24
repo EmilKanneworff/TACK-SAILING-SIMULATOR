@@ -110,7 +110,7 @@ ${LAYERS.map(({length,turn},i)=>{
       return vec4((along*t.x+across*t.y)*${f(SLOPE_RANGE)},t.z,t.w);
     }`;}).join('\n')}
   `;
-  const api={build,texture,shader,LAYERS,SLOPE_RANGE};
+  const api={build,texture,shader,random,inverse,LAYERS,SLOPE_RANGE};
   if(typeof module!=='undefined'&&module.exports)module.exports=api;
   root.SailingWaterDetail=api;
 })(globalThis);

@@ -622,7 +622,11 @@ class HullWater {
         const core=Math.max(height*pressed,profile.wave*.66*Math.max(bow.impact,root.impact));
         // The bow crest is as short as the waves that leave it.
         const ahead=root===bow?model.length*.075:0;
-        if(core>.004)fx.packets.push({...root,x:root.x+forwardX*ahead,y:root.y+forwardY*ahead,amplitude:core,len:limit(way*way*.45,model.length*.14,model.length*.30),width:Math.max(1.02,beam*.98),phase:0});
+        if(core>.004&&actor.isMotor&&root===bow){
+          // A bluff stem stops the water and heaps it up against itself.
+          const stem=model.hullSections.at(-1)[0]-bowX-.35;
+          fx.packets.push({...root,x:root.x+forwardX*stem,y:root.y+forwardY*stem,amplitude:core,len:model.length*.17,width:beam*.72,phase:0,heap:true});
+        }else if(core>.004)fx.packets.push({...root,x:root.x+forwardX*ahead,y:root.y+forwardY*ahead,amplitude:core,len:limit(way*way*.45,model.length*.14,model.length*.30),width:Math.max(1.02,beam*.98),phase:0});
         for(const h of shoulders.filter((_,i)=>i%2===0)){
           const power=.8*height*h.strength+.24*profile.wave*h.impact;
           if(power<=.004)continue;
@@ -726,7 +730,7 @@ class HullWater {
     const inView=nearby.filter(([,fx])=>fx.local||Math.hypot(fx.x-camera.position.x,fx.y+camera.position.z)<=36);
     const light=(this.scene.graphicsProfile?.waterSegments||144)<120;
     for(const [,fx] of inView){
-      for(const p of fx.packets.slice(0,fx.local?(fx.actor.isCat?6:4):1))push(p);
+      for(const p of fx.packets.slice(0,fx.local?(fx.actor.isCat?6:4):1))push(p,0,0,p.heap?.0001:0);
       this.wakeWaves(fx,s.time,s,push,!fx.local?{along:1,arms:1}:light?{along:fx.actor.isCat?2:4,arms:fx.actor.isCat?2:3,inner:1}:{along:fx.actor.isCat?3:5,arms:fx.actor.isCat?3:4,inner:2});
       for(const p of fx.windows){
         if(windows===MAX_WINDOWS||camera.position.y>=47)break;
