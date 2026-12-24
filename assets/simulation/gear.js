@@ -613,13 +613,12 @@ function load(s,c,a,env,dt,other){
   const still=1-smooth(.05,.3,Math.abs(e.shaft));
   add(p.position,e.thrust-(p.idleDrag*still+(u<0?p.sternDrag:0))*u*Math.abs(u),-(e.shaft<0?p.walkAstern:p.walkAhead)*Math.abs(e.thrust));
  }
- // Lying still or motoring she is held against the wind on her topsides. While
- // sailing this drag is already part of the tuned sail balance.
- if(g.lying&&c.kind!=='motor'){
+ // The topsides catch the wind on every boat (hullWindage). Lying still or
+ // motoring, the cruiser's deckhouse and sprayhood count as well; while sailing
+ // that drag is already part of the tuned sail balance.
+ if(g.lying&&c.id==='yacht'){
   const w=s.wind||{},wx=(w.vx||0)-s.vx,wy=(w.vy||0)-s.vy,f=wx*a.fx+wy*a.fy,r=wx*a.rx+wy*a.ry;
-  const q=.5*c.airDensity*Math.hypot(f,r)*g.lying,hulls=c.hullOffsets?.length||1,board=c.deckY+.15;
-  const front=.8*(c.hullBeam||c.beam)*board*hulls+(c.id==='yacht'?2.5:0),side=1.05*c.length*board;
-  add({x:-.02*c.length,y:c.deckY*.6,z:0},q*front*f,q*side*r);
+  add({x:-.02*c.length,y:c.deckY*1.3,z:0},.5*c.airDensity*Math.hypot(f,r)*g.lying*2.5*f,0);
  }
  return out;
 }

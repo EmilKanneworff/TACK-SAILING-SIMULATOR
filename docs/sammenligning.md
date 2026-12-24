@@ -27,6 +27,29 @@ Skrevet 23. december 2026. Beskriver spillet, som det er **i dag**, før rettels
 | 9 | Færgen | Ingen hvid krave ved stævnen, og den røde bund ses midt på siden | Grænsen for skum og bølgehøjden i `hull-water.js` |
 | 10 | Alle | For få skumtoppe i 20 knob vind | `uniforms.whitecap` i `SailingScene.update` i `index.html` |
 
+## Efter rettelsen af fart og foils
+
+Punkt 2, 4, 5 og 7 er rettet. Tabellerne længere nede viser spillet **før** rettelsen.
+
+**Fejl i de gamle målinger:** Optagelserne kørte uden vindprofilen, som spillet selv bruger (`windReferenceHeight: 2`). Vinden var derfor for svag oppe i sejlene, og alle fartforskelle så for store ud. Tallene her er målt med vindprofilen, både før og efter. `scripts/optag-baade.cjs` er rettet.
+
+Fart i knob på fladt vand, vind i 10 meters højde. "Rigtig" er målebrevene for Melges 32 og Sun Odyssey 439 (ORC 2024):
+
+| Båd | Vinkel | 6 knob vind: før / nu / rigtig | 12 knob: før / nu / rigtig | 20 knob: før / nu / rigtig |
+| --- | --- | --- | --- | --- |
+| Racer 32 | 60° | 5,1 / 6,4 / 6,8 | 7,7 / 7,8 / 7,9 | 8,5 / 8,4 / 8,3 |
+| Racer 32 | 90° | 5,2 / 6,8 / 6,8 | 8,1 / 9,6 / 8,8 | 10,3 / 11,7 / 10,2 |
+| Racer 32 | 150° | 3,8 / 5,3 / 5,2 | 7,7 / 8,7 / 8,3 | 11,1 / 15,4 / 14,3 |
+| Turbåd 43 | 60° | 4,6 / 5,5 / 5,2 | 6,7 / 7,6 / 7,6 | 7,9 / 8,2 / 8,2 |
+| Turbåd 43 | 90° | 4,6 / 5,8 / 5,6 | 6,8 / 7,9 / 8,1 | 8,8 / 8,7 / 8,9 |
+| Turbåd 43 | 150° | 3,5 / 4,6 / 4,2 | 6,6 / 7,6 / 7,2 | 9,2 / 9,2 / 8,7 |
+
+Laserens 7,4 knob på halvvind og 6,7 på læns i 12 knob vind er målt med surf på bølger. På fladt vand regner samme kilde (Day 2017) med ca. 5,2-5,5 knob på læns. Spillet giver nu 7,1 på halvvind og 4,9-5,1 på læns.
+
+AC75 og AC72 løfter nu luvfoilen i 20 knob vind, når sejlet er trimmet. `tests/polar.test.js` holder øje med farten, og `tests/simulation.test.js` med foilene.
+
+Racer 32 er stadig 13-18 % for hurtig på 90-110° i 20 knob vind. Hun vejer 389 kg mindre end målebrevets båd, fordi tre i trapez erstatter 629 kg besætning.
+
 ## Fælles for alle både
 
 | Område | Virkeligheden (kilde + tidspunkt) | Spillet i dag | Forskel | Årsag i koden | Løsning | Prioritet |

@@ -69,7 +69,8 @@ async function measure(page,task,quick,tackApproachTrim=.73){
      for(let i=0;i<duration/dt;i++){
       const t=i*dt;
       const clear=pass!==null&&t-pass>.40;
-      const pose=kind==='out'&&clear||kind==='slow'&&t>7?2:1;
+      // A sailor never sits up under the boom, however long the boat hangs in the wind.
+      const pose=(kind==='out'||kind==='slow'&&t>7)&&clear?2:1;
       const wanted=kind==='straight'||(kind==='abort'&&t>1.0)?initial.theta:target;
       const u=control(s,wanted,.73,pose);
       u.crew=turned===null?before.side:-before.side;

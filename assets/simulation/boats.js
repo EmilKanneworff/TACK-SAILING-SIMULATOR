@@ -14,7 +14,12 @@
  'use strict';
  const D=Math.PI/180,clamp=(x,a,b)=>Math.max(a,Math.min(b,x)),mix=(a,b,t)=>a+(b-a)*t;
  const COMMON={kind:'dinghy',crewMass:75,gravity:9.81,airDensity:1.225,waterDensity:1025,
-  sailLiftSlope:5.25,sailCLMax:1.22,sailProfileCD:.038,sailInducedCD:.13,sailPlateCD:1.26,stallStart:18*D,stallEnd:33*D,
+  // Stall blends in before the attached curve reaches sailCLMax. Each soft rig's
+  // value is set so the peak of the blended section equals the ORC VPP 2023
+  // sail plan: 1.35 for the Laser, 1.46 for the Racer and 1.39 for the cruiser.
+  // sailProfileCD carries the mast and rigging in the wake of a drawing sail.
+  // A plate square to the wind has the ORC mainsail's 1.35 on a dead run.
+  sailLiftSlope:5.25,sailCLMax:1.22,sailProfileCD:.038,sailInducedCD:.13,sailPlateCD:1.32,stallStart:18*D,stallEnd:33*D,
   foilLiftSlope:4.1,foilCLMax:1.10,foilInducedCD:.085,
   boomMin:7*D,boomMax:86*D,sheetRate:.27,rudderMax:28*D,rudderRate:1.7,
   // These are independently tunable game controls: target sensitivity,
@@ -103,13 +108,14 @@
    helmInitialFraction:.35,helmGrowthSeconds:.27,rudderMax:45*D,rudderRate:2.4,rudderCenterRate:2.5,helmSpeedReference:3.2,helmMinimumFraction:.35,
    shape:[[-.485,.745],[-.390,.876],[-.248,.972],[-.059,1],[.118,.949],[.272,.745],[.390,.438],[.515,.018]],
    hullMass:56,rigMass:10,equipmentMass:2,hullCGX:-.02,hullCGY:-.035,rigCGY:1.65,
-   sailArea:7.06,mastX:1.02,mastTop:6.18,mastDragArea:.31,boomY:.98,boomLength:2.73,sailLuff:5.15,sailCPChord:1.04,sailCPHeight:2.66,
+   sailCLMax:2.06,sailProfileCD:.040,sailInducedCD:.078,sailArea:7.06,mastX:1.02,mastTop:6.18,mastDragArea:.21,boomY:.98,boomLength:2.73,sailLuff:5.15,sailCPChord:1.04,sailCPHeight:2.66,
    daggerArea:.245,daggerDepth:1.02,daggerChord:.30,daggerX:.20,keelDownwash:.5,rudderArea:.105,rudderChord:.205,rudderRake:.10,
    yawInertia:182,rollInertia:57,pitchInertia:220,boomInertia:4.8,boomDamping:10,
    sheetCurve:.90,sheetReleaseRate:.85,sheetReleaseKeyRate:1.55,sheetRunFactor:5,
-   // Skin friction on 2.6 m² of wet bottom. The wave hump rises near hull
-   // speed and flattens once the hull climbs onto its own bow wave.
-   hullLinearDrag:.8,hullQuadraticDrag:4.1,hullWaveDrag:0,hullWaveHump:{from:.22,to:.66,force:33},trimDrag:700,hullLateralLinear:22,hullCrossflowCD:.82,
+   // Wave and form resistance in thousandths of the weight, from Froude .125 in
+   // steps of .025: towing-tank drag of a full-size Laser at 160 kg (Day 2017,
+   // figure 2) less turbulent friction.
+   residuary:[.03,.1,.12,.35,.8,1.3,2.5,3.8,5.6,8.3,11.7,17,22.8,29.1,35.3,41.4,47.1,52.6,57.2,60.9,63.4,65.6,67.7,70.1,72.8,75.7],trimDrag:700,hullLateralLinear:22,hullCrossflowCD:.82,
    // Passive roll damping gives the sailor time to retract after a warning;
    // the righting curve and capsize angle remain physical, with no immunity.
    // Share of the ideal sway-water moment left after shedding at the transom
@@ -126,27 +132,32 @@
   dinghy:make('dinghy','Racer 32','Let kapsejladsbåd på 9,75 meter med tre sejlere i trapez.',{
    shortName:'Racer 32',kind:'keelboat',racingYacht:true,courseScale:2.55,
    // One big asymmetric on a retractable sprit, about 1.9 times the upwind area.
-   extraSails:['gennaker'],gennakerArea:105,gennakerTackX:6.75,gennakerReach:2.9,extraHoistSeconds:3.2,
+   extraSails:['gennaker'],gennakerArea:125,gennakerTackX:6.75,gennakerReach:2.9,extraHoistSeconds:3.2,
    helmInitialFraction:.35,helmGrowthSeconds:.24,helmSpeedReference:4.4,helmMinimumFraction:.42,
    crewPoseRate:2.75,crewPoseAcceleration:16,crewPoseResponse:.10,
    crewPoseReturnRate:2.3,crewPoseReturnAcceleration:9,crewPoseReturnResponse:.13,
    crewSideRate:1.60,crewSideAcceleration:5.5,crewSideResponse:.18,
-   length:9.75,beam:3.10,hullDepth:1.05,deckY:.68,rocker:.18,chinePower:3.0,
+   length:9.75,referenceWaterline:8.93,beam:3.10,hullDepth:1.05,deckY:.68,rocker:.18,chinePower:3.0,
    planing:true,planingAreaFraction:.13,planingLiftSlope:1.1,planingMaxWeightFraction:.52,
    planingStrips:[[-.65,.28],[0,.44],[.65,.28]],
    shape:[[-.48,.88],[-.36,.98],[-.17,1],[.04,.95],[.24,.77],[.4,.41],[.515,.012]],
+   // Sail areas, draught, bulb depth and weight follow the Melges 32 (ORC 2024
+   // certificate ITA177M32). Residuary resistance is the ORC VPP 2023 surface at
+   // the hull's own length/volume and beam/draught ratios, 7.3 and 5.3.
    // The shell balances at the centroid of its own plan, and winches and
    // rudder gear sit in the cockpit. She then floats level with the crew aboard.
-   hullMass:880,rigMass:150,equipmentMass:170,equipmentCGX:-.85,ballastMass:760,crewMass:240,hullCGX:-.55,hullCGY:.10,rigCGY:4.4,
-   ballastX:.10,ballastY:-1.65,ballastVolume:.096,keelBottomY:-1.80,keelTopY:-.40,keelChord:1.18,keelArea:1.95,
-   sailFloggingCD:.04,boomSwingRate:2.8,mastDragArea:2.6,railDragArea:.17,broachYaw:.0032,sailArea:55,mainArea:35,jibArea:20,mastX:1.20,mastTop:13.6,boomY:1.30,boomLength:4.72,sailLuff:12.1,
+   hullMass:700,rigMass:130,equipmentMass:124,equipmentCGX:-.85,ballastMass:760,crewMass:240,hullCGX:-.55,hullCGY:.10,rigCGY:4.4,
+   ballastX:.10,ballastY:-2.12,ballastVolume:.096,keelBottomY:-2.27,keelTopY:-.40,keelChord:.80,keelArea:1.35,
+   sailFloggingCD:.04,boomSwingRate:2.8,mastDragArea:.54,railDragArea:.17,broachYaw:.0032,sailArea:66.2,mainArea:42.6,jibArea:23.6,mastX:1.20,mastTop:13.6,boomY:1.30,boomLength:4.72,sailLuff:12.1,
    sailCPChord:1.90,sailCPHeight:5.85,mainCPX:-.62,mainCPHeight:5.85,jibCPX:1.65,jibCPHeight:5.15,
    jibTackX:4.55,jibTackY:.77,jibHeadX:1.20,jibHeadY:12.5,jibLuff:12.20,
-   daggerArea:1.95,daggerDepth:2.40,daggerCPY:-1.0,daggerChord:1.18,daggerX:.55,keelDownwash:.5,rudderArea:.62,rudderDepth:2.00,rudderChord:.44,rudderX:-4.24,rudderOffsets:[-.90,.90],
-   yawInertia:17400,rollInertia:1850,pitchInertia:17500,boomInertia:32,boomDamping:90,
-   hullLinearDrag:3,hullQuadraticDrag:21,hullWaveDrag:1.82,hullWaveHeelDrag:2.5,hullLateralLinear:160,hullCrossflowCD:.85,
+   daggerArea:1.35,daggerDepth:2.95,daggerCPY:-1.25,daggerChord:.80,daggerX:.55,keelDownwash:.5,rudderArea:.62,rudderDepth:2.00,rudderChord:.44,rudderX:-4.24,rudderOffsets:[-.90,.90],
+   yawInertia:15200,rollInertia:1620,pitchInertia:15300,boomInertia:32,boomDamping:90,
+   residuary:[.05,.10,.19,.36,.64,1.1,1.7,2.5,3.6,5.3,9.2,16.8,23.4,29.4,35.0,40.3,45.1,49.4,53.2,56.6,59.7,62.3,64.6,66.5],hullWaveHeelDrag:2.5,hullLateralLinear:160,hullCrossflowCD:.85,
    yawLinearDamping:1170,yawQuadraticDamping:1540,heaveDamping:10800,rollDamping:2500,pitchDamping:6600,
-   boomMin:4*D,boomMax:83*D,sheetRate:.24,sheetCurve:.82,sheetReleaseRate:.43,sheetReleaseKeyRate:1.05,sheetRunFactor:3,rudderMax:35*D,rudderRate:1.64,baseTwist:5*D,pressureTwist:34*D,sailCLMax:1.3,foilProfileCD:.008,
+   // Full sail heels her 20° in an apparent wind of 6.4 m/s. From there the crew
+   // bends the mast, flattest at the 12.5 m/s of a beat in 20 knots.
+   boomMin:4*D,boomMax:83*D,sheetRate:.24,sheetCurve:.82,sheetReleaseRate:.43,sheetReleaseKeyRate:1.05,sheetRunFactor:3,rudderMax:35*D,rudderRate:1.64,baseTwist:5*D,pressureTwist:34*D,pressureFlattening:.4,pressureTwistFrom:41,pressureTwistFull:156,sailCLMax:2.59,sailProfileCD:.037,sailInducedCD:.138,foilProfileCD:.008,
    cockpitMinX:-4.24,cockpitMaxX:-.64,cockpitHalfWidth:1.00,cockpitFloorY:.37,cockpitRadius:.16,crewX:-3.25,crewOffsets:[0,1.13,2.26],crewFloatVolume:.216,
    hydroNx:14,hydroNz:8,hydroNy:5,mastFloatVolume:.027,rigDragLinear:17,rigDragQuadratic:11,rigRollDamping:1700,rigPitchDamping:3300,rigYawDamping:1400,capsizeAngle:100*D,
    ironsSpeed:.8,ironsYawAcceleration:.045,ironsMaxYawRate:7*D,flotationVolume:15,color:'#163e66'}),
@@ -155,21 +166,22 @@
    helmInitialFraction:.28,helmGrowthSeconds:.39,helmSpeedReference:3.8,helmMinimumFraction:.34,
    crewPoseRate:1.95,crewPoseAcceleration:6.2,crewPoseResponse:.16,
    crewPoseReturnRate:1.95,crewPoseReturnAcceleration:6.2,crewPoseReturnResponse:.16,
-   kind:'keelboat',length:13.1,beam:4.05,hullDepth:1.75,deckY:1.08,rocker:.32,chinePower:2.4,
+   kind:'keelboat',length:13.1,referenceWaterline:12.5,beam:4.05,hullDepth:1.75,deckY:1.08,rocker:.32,chinePower:2.4,
    shape:[[-.48,.69],[-.37,.91],[-.18,1],[.04,.985],[.22,.86],[.38,.53],[.51,.014]],
    // Shell at the centroid of its plan, engine and tanks under the cockpit:
    // she floats on her lines.
    hullMass:5200,rigMass:400,equipmentMass:900,equipmentCGX:-2.3,ballastMass:2800,crewMass:300,hullCGX:-.52,hullCGY:.18,rigCGY:6.5,
+   // Residuary resistance: ORC VPP 2023 at length/volume 5.9, beam/draught 3.0.
    ballastX:.25,ballastY:-1.88,ballastVolume:.265,keelBottomY:-2.15,keelTopY:-.50,keelChord:1.65,keelArea:2.90,
-   sailFloggingCD:.04,boomSwingRate:1.9,mastDragArea:7,railDragArea:.34,broachYaw:.0052,sailArea:80,mainArea:48,jibArea:32,extraSails:['code0','gennaker','spinnaker'],code0Area:90,gennakerArea:130,spinnakerArea:145,mastX:1.5,mastTop:18.2,boomY:2.0,boomLength:5.7,sailLuff:16.0,
+   sailFloggingCD:.04,boomSwingRate:1.9,mastDragArea:1.8,railDragArea:.34,broachYaw:.0052,sailArea:80,mainArea:48,jibArea:32,extraSails:['code0','gennaker','spinnaker'],code0Area:90,gennakerArea:130,spinnakerArea:145,mastX:1.5,mastTop:18.2,boomY:2.0,boomLength:5.7,sailLuff:16.0,
    sailCPChord:2.3,runningPressureArm:.28,sailCPHeight:7.8,mainCPX:-.8,mainCPHeight:7.8,jibCPX:1.7,jibCPHeight:6.9,
    jibTackX:5.7,jibTackY:1.13,jibHeadX:1.5,jibHeadY:16.9,jibLuff:16.3,
    daggerArea:2.90,daggerDepth:3.15,daggerCPY:-1.325,daggerChord:1.65,daggerX:.80,keelDownwash:.5,rudderArea:.82,rudderChord:.62,rudderX:-5.25,
    yawInertia:76000,rollInertia:4200,pitchInertia:76000,boomInertia:110,boomDamping:280,
-   hullLinearDrag:8,hullQuadraticDrag:48,hullWaveDrag:5.6,hullWaveHeelDrag:2.5,hullLateralLinear:260,hullCrossflowCD:.85,
+   residuary:[.04,.08,.16,.31,.58,1.0,1.7,2.6,3.9,6.1,12.3,25.6,38.1,49.3,58.8,66.8,73.4,78.7,82.9,86.4,89.6,92.5,95.1,97.5],hullWaveHeelDrag:2.5,hullLateralLinear:260,hullCrossflowCD:.85,
    yawLinearDamping:2800,yawQuadraticDamping:3600,heaveDamping:21000,rollDamping:6500,pitchDamping:14000,
    boomMin:5*D,boomMax:83*D,sheetRate:.20,sheetCurve:.78,sheetReleaseKeyRate:.95,sheetRunFactor:2,rudderMax:35*D,rudderRate:.9,baseTwist:6*D,
-   sailProfileCD:.026,sailInducedCD:.10,sailCLMax:1.3,foilProfileCD:.009,
+   sailProfileCD:.046,sailInducedCD:.10,sailCLMax:2.23,foilProfileCD:.009,
    cockpitMinX:-4.85,cockpitMaxX:-1.25,cockpitHalfWidth:1.02,cockpitFloorY:.69,cockpitRadius:.20,crewX:-4.15,crewOffsets:[0,.75,1.50,2.25],crewFloatVolume:.288,
    hydroNx:14,hydroNz:8,hydroNy:5,mastFloatVolume:.055,rigDragLinear:45,rigDragQuadratic:32,
    rigRollDamping:9000,rigPitchDamping:18000,rigYawDamping:6000,capsizeAngle:104*D,
@@ -224,7 +236,10 @@
    foilTrimLoadTime:.45,flightHeightRateGain:1.2,flightVerticalRateGain:1.65,flightClimbRate:.95,flightDescentRate:.85,
    flightBankGain:.36,flightBankLimit:1.5*D,flightTurnHeightReduction:.30,flightClimbPitchGain:.012,flightRollAccelLimit:.95,flightPitchAccelLimit:.70,foilStrutVentCoupling:.70,
    helmFlightInitialFraction:.66,helmFlightGrowthSeconds:.14,
-   foilOverlapSeconds:6,foilSideHysteresis:8*D,foilSingleLoadFraction:.18,foilKeepLoadFraction:.34,foilSingleConfirmSeconds:4,
+   // The windward foil comes up once it carries less than this share of the lift.
+   // The flight computer has then already checked that the lee foil and rudder
+   // can make all the loads alone. It goes down again at the higher keep share.
+   foilOverlapSeconds:6,foilSideHysteresis:8*D,foilSingleLoadFraction:.28,foilKeepLoadFraction:.34,foilSingleConfirmSeconds:4,
    ironsSpeed:1.1,ironsYawAcceleration:.025,ironsMaxYawRate:5*D,
    capsizeAngle:72*D,
 
@@ -264,7 +279,9 @@
    heaveDamping:30000,rollDamping:2800,pitchDamping:7000,
    // Totals for BOTH hulls; applied separately at each local water contact.
    hullLinearDrag:100,hullQuadraticDrag:78,hullWaveDrag:.90,hullLateralLinear:850,hullLateralQuadratic:1800,
-   yawLinearDamping:3200,yawQuadraticDamping:11000,hullAirArea:9,hullAirCD:.32,hullSlamCoefficient:2.0,hullSlamTangentialCD:.30,
+   // Air drag of two hulls (1.9), the beams (1.8) and eleven sailors (1.6 m² of
+   // drag area) at the drag coefficient below. The wing has its own drag.
+   yawLinearDamping:3200,yawQuadraticDamping:11000,hullAirArea:16.6,hullAirCD:.32,hullSlamCoefficient:2.0,hullSlamTangentialCD:.30,
    cockpitMinX:-7.5,cockpitMaxX:-1.7,cockpitHalfWidth:.60,cockpitFloorY:1.08,cockpitRadius:.15,
    hydroNx:20,hydroNz:8,hydroNy:5,mastFloatVolume:2.3,crewFloatVolume:.95,rigDragLinear:140,rigDragQuadratic:85,
    foilDownforceLimit:.40,rudderDownforceLimit:.70,
@@ -273,7 +290,7 @@
    foilTrimLoadTime:.30,flightHeightRateGain:1.2,flightVerticalRateGain:1.8,flightClimbRate:.95,flightDescentRate:.85,
    flightBankGain:.25,flightBankLimit:4*D,flightClimbPitchGain:.012,flightRollAccelLimit:.95,flightPitchAccelLimit:.70,foilStrutVentCoupling:.70,
    helmFlightInitialFraction:.68,helmFlightGrowthSeconds:.14,
-   foilOverlapSeconds:5,foilSideHysteresis:8*D,ironsSpeed:1.1,ironsYawAcceleration:.025,ironsMaxYawRate:5*D,
+   foilOverlapSeconds:5,foilSideHysteresis:8*D,foilSingleLoadFraction:.28,foilKeepLoadFraction:.34,foilSingleConfirmSeconds:4,ironsSpeed:1.1,ironsYawAcceleration:.025,ironsMaxYawRate:5*D,
    capsizeAngle:68*D,
    flotationVolume:43,color:'#c92331'}),
   // M/F Lillebjørn, built in Faaborg in 1994 for the route to Bjørnø. Length,
@@ -647,23 +664,40 @@
   const profile=extraSailProfile(model,type);
   return clamp(profile.sheet+.32*(profile.trimAngle*D-Math.abs(angle)),.12,.88);
  }
+ // Force coefficients of an asymmetric spinnaker by apparent wind angle, without
+ // induced drag: ORC VPP 2023, asymmetric tacked on a pole. The mainsail's
+ // shadow on a sail tacked on the centreline is taken off separately; shadow
+ // and shadowLoss follow the ratio between the two ORC tables.
+ const gennakerPolar=Object.freeze({angle:[0,28,41,50,60,67,75,100,115,130,150,170,180],
+  drag:[0,.154,.235,.285,.335,.365,.40,.515,.59,.68,.702,.655,.635],
+  lift:[0,.017,.698,.92,1.08,1.125,1.13,1.035,.95,.71,.391,.115,0]});
+ function polarAt(polar,angle){
+  const a=clamp(angle/D,0,180);let i=1;while(polar.angle[i]<a)i++;
+  const t=(a-polar.angle[i-1])/(polar.angle[i]-polar.angle[i-1]);
+  return {lift:mix(polar.lift[i-1],polar.lift[i],t),drag:mix(polar.drag[i-1],polar.drag[i],t)};
+ }
+ // Induced drag per lift coefficient squared, for the whole sail plan over the
+ // rig's height above the water (ORC VPP 2023, equations 5.44 to 5.46).
+ function extraSailInducedCD(model,profile){
+  return .026+(model.mainArea+model[profile.area])/(Math.PI*model.mastTop**2);
+ }
  const cruiserSails=Object.freeze({
   code0:{name:'Code 0',area:'code0Area',open:54,close:46,full:66,shadow:125,shadowLoss:.70,maxWind:14,sheet:.52,trimAngle:85,drag:.20,runDrag:.62,lift:1.05,hint:'Til skæring og halvvind i let vind'},
-  gennaker:{name:'Gennaker',area:'gennakerArea',open:64,close:54,full:78,shadow:139,shadowLoss:.48,maxWind:16,sheet:.48,trimAngle:118,drag:.34,runDrag:.86,lift:.94,hint:'Til slør'},
+  gennaker:{name:'Gennaker',area:'gennakerArea',open:64,close:54,full:78,shadow:115,shadowLoss:.66,maxWind:16,sheet:.48,trimAngle:118,polar:gennakerPolar,hint:'Til slør'},
   spinnaker:{name:'Spiler',area:'spinnakerArea',open:78,close:64,full:90,shadow:151,shadowLoss:.16,maxWind:16,sheet:.42,trimAngle:148,drag:.46,runDrag:1.12,lift:.92,hint:'Til dybt slør og læns'}
  });
  // The light racer sails her gennaker higher and faster than the cruiser does,
  // and the crew takes it down when she is pressed over too far. She surfs so
  // fast that the apparent wind alone hides how hard it blows.
  const racerSails=Object.freeze({
-  gennaker:{...cruiserSails.gennaker,open:62,close:52,full:71,maxWind:10,maxTrueWind:11,sheet:.50,trimAngle:104,drag:.26,lift:1.04,maxHeel:32,hint:'Til slør og læns i skarpe vinkler'}
+  gennaker:{...cruiserSails.gennaker,open:62,close:52,full:71,maxWind:10,maxTrueWind:11,sheet:.50,trimAngle:104,maxHeel:32,hint:'Til slør og læns i skarpe vinkler'}
  });
  function extraSailProfile(model,type){
   return (model?.racingYacht&&racerSails[type])||cruiserSails[type]||cruiserSails.spinnaker;
  }
  // Course over ground from the wind that gives the best way to windward,
  // measured in this model at 4-10 m/s. Used for the chart's laylines.
- for(const [id,angle] of Object.entries({laser:42,dinghy:43,yacht:46,ac75:61,ac72:64}))CONFIGS[id].upwindCourse=angle;
- root.SailingBoats={CONFIGS,cruiserSails,extraSailProfile,cruiserSailPoint,cruiserSailSwing,cruiserSailSheet,fairLine,LIST:Object.values(CONFIGS).filter(c=>c.kind!=='motor'),ALL:Object.values(CONFIGS),get,halfBeamAt,hullBottom,rudderPoint,laserRudderOutline,insideCockpit,crewPose,crewPoseAt,boomDistance,foilerCrewPositions,softSailReefScale,headsailScale,sailSpread,foilerSailScale,jointBetween,addPointInertia};
+ for(const [id,angle] of Object.entries({laser:42,dinghy:41,yacht:43,ac75:61,ac72:64}))CONFIGS[id].upwindCourse=angle;
+ root.SailingBoats={CONFIGS,cruiserSails,extraSailProfile,polarAt,extraSailInducedCD,cruiserSailPoint,cruiserSailSwing,cruiserSailSheet,fairLine,LIST:Object.values(CONFIGS).filter(c=>c.kind!=='motor'),ALL:Object.values(CONFIGS),get,halfBeamAt,hullBottom,rudderPoint,laserRudderOutline,insideCockpit,crewPose,crewPoseAt,boomDistance,foilerCrewPositions,softSailReefScale,headsailScale,sailSpread,foilerSailScale,jointBetween,addPointInertia};
 
 });

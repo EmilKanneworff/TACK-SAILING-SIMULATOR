@@ -780,9 +780,12 @@ test('Turbåd crew gains righting leverage on the side deck and reduces heel wit
   assert.equal(onDeck.sheet, inside.sheet);
   // Three sailors move out. The fourth stays at the wheel.
   assert.ok(onDeck.forces.rollCrew - inside.forces.rollCrew > 3500);
-  // Floating level she carries more of her broad stern and heels a little less
-  // in both cases, so the crew has slightly less heel to take away.
-  assert.ok(Math.abs(inside.heel) - Math.abs(onDeck.heel) > 2.5 * P.DEG);
+  // The hull alone would come up by the crew's moment over its own stiffness.
+  const upright = heel => P.hydrostatics({ ...structuredClone(inside), heel }, field).roll;
+  const stiffness = Math.abs(upright(inside.heel + P.DEG) - upright(inside.heel - P.DEG)) / 2;
+  const relief = (onDeck.forces.rollCrew - inside.forces.rollCrew) / stiffness;
+  assert.ok(relief > 1 && relief < 3.5, `${relief}`);
+  assert.ok((Math.abs(inside.heel) - Math.abs(onDeck.heel)) / P.DEG > relief);
   const [helm, ...hiking] = onDeck.crewJoints.members;
   assert.ok(helm.pelvis.z > .5 && helm.pelvis.z < 1.2);
   for (const member of hiking) {
@@ -1621,6 +1624,47 @@ test('an AC75 bears away on its lee foil and lowers the other for a tack', () =>
   assert.equal(lowered, false);
   sail(4, () => -50, () => { lowered ||= s.foiling.overlap > 0; });
   assert.equal(lowered, true);
+});
+
+test('the AC72 reaches on her lee board and lowers the other for a gybe', () => {
+  const D = Math.PI / 180, up = b => b.foils[b.foiling.windwardSide < 0 ? 'port' : 'starboard'].arm;
+  let least = Infinity, turned = null;
+  const s = sailAngle('ac72', 8, 90, 24, (b, t) => { if (t > 20) least = Math.min(least, up(b)); });
+  assert.ok(s.foiling.raisedSide === s.foiling.windwardSide && least > .9, `luv svaerd ${least}`);
+  assert.ok(s.speed * 1.944 > 33, `${s.speed * 1.944} knob`);
+  // Turn across the wind with the same boat. Both boards carry her round.
+  const sim = createSimulation(), P = sim.physics;
+  const env = { ...P.DEFAULT_ENV, windReferenceHeight: 2, difficulty: 'easy', speed: 8, direction: 0, gusts: 0, waveHeight: .2, chop: .2, shelter: false };
+  const old = s.foiling.raisedSide < 0 ? 'port' : 'starboard';
+  for (let i = 0; i < 20 * 60 && turned === null; i++) {
+    sim.stepBoat(s, { steer: -Math.sign(s.theta - Math.PI / 2 || 1), crewPose: 2, sheetTarget: .6, trimFast: true }, env, 1 / 60);
+    if (s.foiling.windwardSide !== (old === 'port' ? -1 : 1)) turned = s.foils[old].arm;
+  }
+  assert.ok(turned !== null && turned < .1, `svaerdet stod oppe i vendingen: ${turned}`);
+});
+
+test('an AC75 beats on one foil in twenty knots of wind', () => {
+  let single = 0, ticks = 0;
+  const s = sailAngle('ac75', 8.8, 55, 50, (b, t) => { if (t > 35) { ticks++; if (b.foiling.raisedSide) single++; } });
+  assert.ok(single / ticks > .9 && s.speed * 1.944 > 33, JSON.stringify({ single: single / ticks, knots: s.speed * 1.944 }));
+});
+
+test('a sharp course controller holds a Laser in a gale without a frame to frame flutter', () => {
+  for (const [gain, damping] of [[6, 1.2], [8, 2]]) for (const waveHeight of [0, .5]) {
+    const sim = createSimulation(), P = sim.physics, theta = -80 * P.DEG;
+    const env = { ...P.DEFAULT_ENV, boatId: 'laser', windReferenceHeight: 2, difficulty: 'hard', speed: 14, direction: 0, gusts: 0, waveHeight, chop: waveHeight, shelter: false };
+    const s = sim.createBoat('laser', { x: 0, y: -13000, theta, vx: 4 * Math.cos(theta), vy: 4 * Math.sin(theta), sheet: .5, crewPose: 3 }, env);
+    let flips = 0, last = 0, before = 0, off = 0;
+    for (let i = 0; i < 20 * 60; i++) {
+      const wanted = theta + (i % 300 < 150 ? .1 : -.1);
+      sim.stepBoat(s, { steer: P.clamp(gain * P.wrap(s.theta - wanted) + damping * s.omega, -1, 1), steerDigital: false, sheetTarget: P.sheetFromTrim(.1, 'laser'), crewPose: 3, difficulty: 'hard' }, env, 1 / 60);
+      const change = s.omega - before; before = s.omega;
+      if (i > 120 && change * last < 0 && Math.abs(change) > .004) flips++;
+      last = change; if (i > 120) off = Math.max(off, Math.abs(P.wrap(s.theta - theta)));
+    }
+    assert.ok(Number.isFinite(s.x + s.omega) && !s.capsized && off < .3, `${s.x} ${s.omega} ${off}`);
+    assert.ok(flips < 60, `${gain}/${damping}, wave ${waveHeight}: ${flips} reversals`);
+  }
 });
 
 test('the wind swings over minutes and a puff arrives faster than it leaves', () => {

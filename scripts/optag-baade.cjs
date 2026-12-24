@@ -27,7 +27,7 @@ const HOEJDER=[.02,.10,.2,.32,.44,.56,.68,.8,.9,1];
  * kode kan køre i Node og i browseren. */
 function forloeb(Sim,P,B,job){
   const D=Math.PI/180,FIN=job.fin??60,id=job.id,model=B.get(id),foiler=model.kind==='foiler',motor=model.kind==='motor';
-  const env={...P.DEFAULT_ENV,...(job.env||{}),boatId:id,difficulty:'easy',helmHold:true,ironsHelp:false,speed:job.vind/1.94384,direction:0,gusts:0,
+  const env={...P.DEFAULT_ENV,...(job.env||{}),boatId:id,difficulty:'easy',helmHold:true,ironsHelp:false,speed:job.vind/1.94384,windReferenceHeight:2,direction:0,gusts:0,
     shelter:false,waveHeight:job.boelge,chop:.35,clouds:.2,rain:0,fog:0,daylight:0};
   delete env.waves;
   const kryds=foiler?55:45,slaek=foiler?140:id==='laser'?160:150;
@@ -171,7 +171,7 @@ async function optag(browser,job,o){
   const navn=`${job.id}-${job.vind}kn-${job.scene}`,fps=15;
   try{
     await page.addInitScript(({job,q})=>localStorage.setItem('fri-vind.settings.v3',JSON.stringify({
-      weather:{speed:job.vind/1.94384,direction:0,gusts:0,waveHeight:job.boelge,chop:.35,clouds:.2,rain:0,fog:0,daylight:0},
+      weather:{speed:job.vind/1.94384,windReferenceHeight:2,direction:0,gusts:0,waveHeight:job.boelge,chop:.35,clouds:.2,rain:0,fog:0,daylight:0},
       personal:{quality:q,difficulty:'easy',windArrows:false,volume:0}})),{job,q:o.kvalitet});
     await page.goto(`http://127.0.0.1:${o.port}/`);
     await page.waitForFunction(()=>window.SAILING_GAME,null,{timeout:30000});
