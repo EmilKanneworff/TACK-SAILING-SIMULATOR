@@ -22,7 +22,8 @@ const GEAR={
  yacht:['anchor','release','heaveTo','vang','traveller','preventer','pilot','mooring','engine','furl','berth','fenders'],
  ac75:['anchor','release','berth'],
  ac72:['anchor','release','berth'],
- ferry:['anchor','pilot','berth','fenders']
+ ferry:['anchor','pilot','berth','fenders'],
+ rib:['anchor','berth']
 };
 const VANG=.55;
 // Anchor mass, chain and rope lengths, chain mass per metre, hauling speed and
@@ -35,7 +36,8 @@ const ANCHOR={
  yacht:{mass:20,chain:60,rope:70,chainMass:2.3,EA:1.5e5,pay:.8,haul:.45,pull:5000,maxDepth:32},
  ac75:{mass:35,chain:20,rope:100,chainMass:2.3,EA:1.8e5,pay:1.2,haul:.45,pull:4000,maxDepth:30},
  ac72:{mass:45,chain:20,rope:100,chainMass:2.3,EA:1.8e5,pay:1.2,haul:.45,pull:4000,maxDepth:30},
- ferry:{mass:70,chain:110,rope:0,chainMass:4,EA:1e7,pay:.8,haul:.3,pull:11000,maxDepth:30}
+ ferry:{mass:70,chain:110,rope:0,chainMass:4,EA:1e7,pay:.8,haul:.3,pull:11000,maxDepth:30},
+ rib:{mass:12,chain:6,rope:60,chainMass:1.6,EA:7e4,pay:1.2,haul:.5,pull:450,maxDepth:22}
 };
 // Holding power as a multiple of the anchor's weight, on a level pull, and how
 // deep the flukes can dig.
@@ -44,7 +46,7 @@ const BOTTOM={
  weed:{name:'ålegræs',hold:10,dig:.55},stone:{name:'sten',hold:14,dig:.5}
 };
 // Mooring lines: stiffness EA and the pull of the crew that takes them in.
-const LINE={laser:[1.5e4,120],dinghy:[6e4,450],yacht:[1.2e5,900],ac75:[1.6e5,1800],ac72:[1.6e5,1800],ferry:[2.4e5,1600]};
+const LINE={laser:[1.5e4,120],dinghy:[6e4,450],yacht:[1.2e5,900],ac75:[1.6e5,1800],ac72:[1.6e5,1800],ferry:[2.4e5,1600],rib:[5e4,500]};
 const FENDER={dinghy:.18,yacht:.25,ferry:.35};
 // How long the crew hauls before they say what is wrong.
 const BERTH_SECONDS=25;

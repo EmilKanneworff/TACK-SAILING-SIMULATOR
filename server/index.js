@@ -220,8 +220,9 @@ function readControl(m,boat) {
       ![-1,1].includes(input.side)||![1,2,3].includes(input.pose)||!Number.isFinite(input.foreAft)||!validUnit(input.foreAft)))return null;
     control.crewInput=input&&{order:input.order,epoch:input.epoch,side:input.side,pose:input.pose,foreAft:input.foreAft};
   }
-  if (m.motor!==undefined&&boat!=='ferry') return null;
-  if (boat==='ferry') {
+  const motorboat=Sim.profiles.get(boat).kind==='motor';
+  if (m.motor!==undefined&&!motorboat) return null;
+  if (motorboat) {
     const motor=m.motor===undefined?{}:m.motor;
     if (!motor||typeof motor!=='object'||Array.isArray(motor)||!validUnit(motor.throttle)||!validUnit(motor.bow)||
         ![motor.ramp,motor.moor,motor.lights,motor.searchlight,motor.horn].every(validSwitch)) return null;

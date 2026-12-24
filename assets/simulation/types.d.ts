@@ -1,4 +1,4 @@
-export type BoatId = 'laser' | 'dinghy' | 'yacht' | 'ac75' | 'ac72' | 'ferry';
+export type BoatId = 'laser' | 'dinghy' | 'yacht' | 'ac75' | 'ac72' | 'ferry' | 'rib';
 export type Difficulty = 'easy' | 'hard';
 export type CrewPose = 1 | 2 | 3;
 
@@ -34,7 +34,8 @@ export interface ControlInput {
     vang?: number | null; traveller?: number | null; preventer?: boolean | null; mooring?: boolean | null; engine?: number | null; furl?: number | null;
     berth?: boolean | null; fenders?: boolean | null; pilot?: { mode: 'off' | 'course' | 'wind'; value?: number } | null;
   };
-  /** Ferry only: engine order and bow thruster on [-1, 1], and the switches on the bridge. */
+  /** Ferry and RIB: engine order and bow thruster on [-1, 1], and the switches on the bridge.
+   * On the RIB `bow` works the two engines against each other. */
   motor?: { throttle?: number; bow?: number; ramp?: boolean; moor?: boolean; lights?: boolean; searchlight?: boolean; horn?: boolean };
 }
 

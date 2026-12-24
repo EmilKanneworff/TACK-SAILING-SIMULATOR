@@ -267,7 +267,8 @@ function dockContact(s,c,out,edges){
   if(!nearest)continue;
   const {hit:{nx,ny,penetration,id},wp,p}=nearest,q=P.bodyOffset(s,p),v=P.pointMotion(s,q,axis);
   const approach=v.x*nx+v.y*ny;
-  // The ferry lies on soft fenders at her rubbing strake: a push, not a kick.
+  // The ferry lies on soft fenders at her rubbing strake, and the RIB on her
+  // tubes: a push, not a kick.
   const hard=depth=>ferry?clamp(150*depth-20*approach,0,30):clamp(625*depth-46*approach,0,125);
   const force=share*(pad?gear.fenderForce(pad,penetration,approach,hard):hard(penetration));
   if(pad){out.fenders??={load:0,side:Math.sign(-nx*axis.rx-ny*axis.ry)||1};out.fenders.load+=force;}
