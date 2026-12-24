@@ -1587,7 +1587,15 @@ if(typeof module!=='undefined'&&module.exports)module.exports=SailingMap;
 const TAU=Math.PI*2, clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
 const {FIRST_PERSON_CAMERA}=global.SailingSettings;
 const VIEW_DISTANCE=8000, WATER_RADIUS=11000, REMOTE_BOAT_RANGE=1850;
-const GRAPHICS_PROFILES={
+// Light that comes back up out of the water, per unit of light from the sky.
+  // The coastal Baltic returns about two parts in a hundred, most of it green,
+  // for the water is full of algae and yellow with matter from the land.
+  const SEA_COLOURS={
+    1:{seaDeep:[.36,.30,.33],seaSun:[.004,.014,.008],seaShoal:[.066,.098,.062]},
+    2:{seaDeep:[.36,.36,.34],seaSun:[.003,.026,.021],seaShoal:[.060,.124,.090]},
+    3:{seaDeep:[.54,.60,.58],seaSun:[.010,.092,.070],seaShoal:[.078,.196,.146]}
+  };
+  const GRAPHICS_PROFILES={
   // Chosen by hand only. Auto stops at high.
   ultra:{waterSegments:240,waterFade:[330,620],waterOptics:[260,560],waterDetail:1.1,pixelRatio:2,pixelBudget:5_200_000,scale:1,
     detailRanges:[240,700,2400],fixtureRange:320,shadows:true,reflectionSize:1024,reflectionInterval:.016,shoreFoam:true,birds:true,ambientFoam:true,rainDrops:1100},
@@ -1623,6 +1631,12 @@ class SailingScene {
     this.skyProjection=`
       vec2 skyCoordinates(vec3 direction){
         return vec2(atan(direction.z,direction.x)/6.2831853+.5,asin(clamp(direction.y,-1.,1.))/3.14159265+.5);
+      }
+      // Bring out the blue between clouds while preserving bright tops. The
+      // water mirrors the same sky as the one overhead.
+      vec3 skyGrade(vec3 day){
+        day*=mix(vec3(.62,.85,1.14),vec3(1.13),smoothstep(.20,.67,day.r));
+        return max(vec3(0.),mix(vec3(dot(day,vec3(.2126,.7152,.0722))),day,1.32));
       }
       vec3 skySample(sampler2D image,vec2 uv,float bias){
         #if __VERSION__ >= 300
@@ -1698,10 +1712,7 @@ class SailingScene {
         void main(){vec3 dir=normalize(vP);float h=max(0.,dir.y);vec3 c=mix(bottom,top,pow(clamp(h*3.2,0.,1.),.64));
           vec2 panoramaUV=skyCoordinates(dir);
           panoramaUV.y=(panoramaUV.y-skyFloor)/(1.-skyFloor);
-          vec3 day=skySample(skyPhoto,panoramaUV,0.);
-          // Bring out the blue between clouds while preserving bright tops.
-          day*=mix(vec3(.62,.85,1.14),vec3(1.13),smoothstep(.20,.67,day.r));
-          day=max(vec3(0.),mix(vec3(dot(day,vec3(.2126,.7152,.0722))),day,1.32));
+          vec3 day=skyGrade(skySample(skyPhoto,panoramaUV,0.));
           vec3 photo=mix(day,skySample(skyOvercast,panoramaUV,0.),overcastMix);
           c=mix(c,photo,photoMix*smoothstep(-.015,.06,dir.y));
           float solar=max(0.,dot(dir,sunDir));
@@ -1728,7 +1739,9 @@ class SailingScene {
     bathymetryMap.minFilter=bathymetryMap.magFilter=T.LinearFilter;bathymetryMap.needsUpdate=true;
     const sky=this.sky.material.uniforms;
     this.waterUniforms={...this.hullWater.uniforms,skyPhoto:{value:sky.skyPhoto.value},skyOvercast:{value:sky.skyOvercast.value},overcastMix:sky.overcastMix,photoMix:sky.photoMix,skyBlue:sky.top,skyCloud:sky.cloudColor,cloudCover:sky.cover,windFieldFrom:{value:null},windFieldTo:{value:null},windFieldBlend:{value:0},windFieldEnabled:{value:0},windSeedPhase:{value:0},waveShelterEnabled:{value:0},waveExposureFrom:{value:null},waveExposureTo:{value:null},waveFrom:{value:new T.Vector3(0,1,1)},waveTo:{value:new T.Vector3(0,1,1)},waveBlend:{value:1},waveWindAngles:{value:new T.Vector2()},waveSpread:{value:new T.Vector2(1,1)},seaRipples:{value:1},waveCoupled:{value:new T.Vector2()},windWaveScale:{value:1},waveFlow:{value:new T.Vector2(0,1)},rippleNormals:{value:global.SailingWaterDetail.texture(T)},detailAxis:{value:new T.Vector2(0,1)},detailShare:{value:1},whitecap:{value:new T.Vector3(1,0,1)},bathymetryMap:{value:bathymetryMap},waterView:{value:0},brightest:{value:2.30},boatShade:{value:null},boatShadeMatrix:{value:new T.Matrix4()},boatShadeOn:{value:0},time:{value:0},sea:{value:.4},windSpeed:{value:5},windDirection:{value:0},gustStrength:{value:.2},rain:{value:0},fogDensity:{value:.0018},sunStrength:{value:1},sunTint:{value:new T.Color('#fff0d6')},
-      sunDir:{value:this.V(-.45,.72,-.52).normalize()},nearColor:{value:new T.Color('#138c96')},deepColor:{value:new T.Color('#277b98')},horizonColor:{value:new T.Color('#c1e1e6')},hullInverse:{value:new T.Matrix4()},hullBounds:{value:new T.Vector4(-2.1,2.2,.685,.222)},hullShape:{value:new T.Vector4(.34,.08,1.7,.04)},hullStations:{value:Array.from({length:16},()=>new T.Vector2(0,0))},hullStationCount:{value:0},hullCount:{value:1},hullOffsets:{value:new T.Vector2(0,0)},cockpitBox:{value:new T.Vector4(-1.25,.32,.35,.015)},cockpitWet:{value:0},cockpitRadius:{value:.12},cockpitTaper:{value:1}};
+      sunDir:{value:this.V(-.45,.72,-.52).normalize()},nearColor:{value:new T.Color('#138c96')},deepColor:{value:new T.Color('#277b98')},horizonColor:{value:new T.Color('#c1e1e6')},seaDeep:{value:new T.Vector3()},seaSun:{value:new T.Vector3()},seaShoal:{value:new T.Vector3()},hullInverse:{value:new T.Matrix4()},hullBounds:{value:new T.Vector4(-2.1,2.2,.685,.222)},hullShape:{value:new T.Vector4(.34,.08,1.7,.04)},hullStations:{value:Array.from({length:16},()=>new T.Vector2(0,0))},hullStationCount:{value:0},hullCount:{value:1},hullOffsets:{value:new T.Vector2(0,0)},cockpitBox:{value:new T.Vector4(-1.25,.32,.35,.015)},cockpitWet:{value:0},cockpitRadius:{value:.12},cockpitTaper:{value:1}};
+    const colour=SEA_COLOURS[new URLSearchParams(global.location?.search||'').get('vand')]||SEA_COLOURS[1];
+    for(const key in colour)this.waterUniforms[key].value.set(...colour[key]);
     Object.assign(this.waterUniforms,{windChopDrift:{value:new T.Vector4()},
       waterDetail:{value:1},waterFade:{value:new T.Vector2()},waterOptics:{value:new T.Vector2()},waveManaged:{value:new T.Vector2()},waveSeed:{value:new T.Vector2()},wavePathFrom:{value:null},wavePathTo:{value:null},
       chopFrom:{value:this.V(1,1,this.P.CREST_BEND)},chopTo:{value:this.V(1,1,this.P.CREST_BEND)},
@@ -1896,7 +1909,7 @@ class SailingScene {
       }`;
     const fragment=`uniform float time;uniform float windSpeed;uniform float windDirection;uniform float gustStrength;uniform float rain;uniform float fogDensity;uniform float sunStrength;uniform vec3 sunTint;uniform float detailShare;uniform vec3 whitecap;
       ${global.SailingWaterDetail.shader}
-      uniform sampler2D skyPhoto,skyOvercast;uniform float photoMix,overcastMix;uniform vec3 skyBlue;uniform vec3 skyCloud;uniform float cloudCover;uniform vec3 sunDir;uniform vec3 nearColor;uniform vec3 deepColor;uniform vec3 horizonColor;uniform int waterView;uniform float brightest;uniform sampler2D boatShade;uniform mat4 boatShadeMatrix;uniform float boatShadeOn;
+      uniform sampler2D skyPhoto,skyOvercast;uniform float photoMix,overcastMix;uniform vec3 skyBlue;uniform vec3 skyCloud;uniform float cloudCover;uniform vec3 sunDir;uniform vec3 nearColor;uniform vec3 deepColor;uniform vec3 horizonColor;uniform vec3 seaDeep,seaSun,seaShoal;uniform int waterView;uniform float brightest;uniform sampler2D boatShade;uniform mat4 boatShadeMatrix;uniform float boatShadeOn;
       varying vec4 vSite;
       uniform float seaRipples,waterDetail;
       uniform vec2 waterOptics;
@@ -1999,7 +2012,7 @@ class SailingScene {
         float farRough=detailShare*rippleSlope(air.z);
         vec3 farNormal=normalize(vec3(-vSlope.x,1.,-vSlope.y)+vec3(lean.x,0.,lean.y)*farRough*1.15);
         float farFresnel=roughFresnel(dot(farNormal,eye),farRough);
-        vec3 offshore=deepColor*vec3(.54,.60,.58);
+        vec3 offshore=deepColor*seaDeep;
         vec3 skyHigh=mix(skyBlue,skyCloud*.62,.30+.45*cloudCover);
         vec3 farColor=vec3(0.);
         if(simplified>0.){
@@ -2056,21 +2069,22 @@ class SailingScene {
           vec3 ray=normalize(vec3(reflected.x,max(.022,reflected.y),reflected.z));
           vec2 uv=skyCoordinates(ray);
           float bias=1.2+13.*rough+1.8*smoothstep(85.,400.,distanceToEye);
-          if(overcastMix<=0.)photo=skySample(skyPhoto,uv,bias);
+          if(overcastMix<=0.)photo=skyGrade(skySample(skyPhoto,uv,bias));
           else if(overcastMix>=1.)photo=skySample(skyOvercast,uv,bias);
-          else photo=mix(skySample(skyPhoto,uv,bias),skySample(skyOvercast,uv,bias),overcastMix);
+          else photo=mix(skyGrade(skySample(skyPhoto,uv,bias)),skySample(skyOvercast,uv,bias),overcastMix);
           if(waterDetail<1.)photo=mix(photo,sky,smoothstep(.68*photoEnd,photoEnd,distanceToEye));
         }
-        vec3 body=mix(nearColor*vec3(.66,.74,.60),offshore,smoothstep(4.,22.,depth));
-        body=mix(body,vec3(.078,.196,.146),(1.-smoothstep(.7,7.,depth))*.66);
+        vec3 body=offshore*mix(1.25,1.,smoothstep(3.,14.,depth));
+        // Over sand in the shallows the bottom itself lights the water up.
+        body=mix(body,seaShoal*(.45+.55*sunStrength),(1.-smoothstep(.4,4.5,depth))*.72);
         // Sunlight goes down into clear water and comes back green. A grey sky
         // lights it far less, and wind-whipped water lets less of it down.
         float sunlit=smoothstep(.45,1.,sunStrength)*(1.-.35*smoothstep(6.,16.,air.z));
-        body+=vec3(.010,.092,.070)*sunlit*mix(1.35,.62,smoothstep(3.,20.,depth))*(.35+.65*smoothstep(.02,.5,eye.y));
+        body+=seaSun*sunlit*mix(1.35,.62,smoothstep(3.,20.,depth))*(.35+.65*smoothstep(.02,.5,eye.y));
         float skyVisible=smoothstep(-.22,.17,reflected.y);
         // Broad sky reflections stay visible between the glints. Wind
         // roughness scatters the sharper cloud image on the facing water.
-        vec3 incoming=mix(sky,photo*.91,photoMix*mix(.65,.39,smoothstep(.12,9.,air.z)));
+        vec3 incoming=mix(sky,photo,photoMix*mix(.86,.45,smoothstep(.12,9.,air.z)));
         vec3 reflection=mix(body*.88,incoming,skyVisible);
         if(boatReflectionEnabled>.5&&distanceToEye<112.){
           vec4 projected=boatReflectionMatrix*vec4(vWorld.x,boatReflectionHeight,vWorld.z,1.);
@@ -2087,7 +2101,7 @@ class SailingScene {
           if(projected.w>0.&&min(reflectedUV.x,reflectedUV.y)>-.1&&max(reflectedUV.x,reflectedUV.y)<1.1){
             // The wavelets too small to draw: half of the slope variance
             // .003+.00512 U that Cox and Munk (1954) measured in sun glitter.
-            float spread=sqrt(.5*(.003+.00512*air.z));
+            float spread=sqrt(.5*(.0006+.0052*air.z));
             // Chosen here: the ripples make the screen derivatives jump from one
             // block of pixels to the next, and the picture with them.
             float blur=clamp(log2(1.+bend*spread*170.),.12+.8*disturbed,4.5);
@@ -2095,7 +2109,7 @@ class SailingScene {
             for(int i=-2;i<=2;i++){vec2 at=reflectedUV+upright*spread*float(i)*.75;
               boat+=textureLod(boatReflection,clamp(at,0.,1.),blur)*(i==0?.32:abs(i)==1?.23:.11);}
             boat*=smoothstep(-.1,.04,min(reflectedUV.x,reflectedUV.y))*smoothstep(1.1,.96,max(reflectedUV.x,reflectedUV.y));
-            reflection=mix(reflection,boat.rgb/max(.16,boat.a),clamp(boat.a*.8,0.,.8));
+            reflection=mix(reflection,boat.rgb/max(.05,boat.a),clamp(boat.a*.96,0.,.96));
           }
         }
         float reflectance=roughFresnel(dot(eye,optical),rough*smoothstep(8.,120.,distanceToEye));
