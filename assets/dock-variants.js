@@ -63,7 +63,7 @@
       delete this.fittings.dataset.tab;this.gear.removeAttribute('data-now');
       (this.variant.inside?this.fittings:this.dock).append(this.gear);
       if(!this.touch.matches)this.dock.append(this.menu);
-      this.gear.dataset.boat=this.panel.boat;this.groups=[];this.variant.build(this);
+      this.gear.dataset.gearOf=this.panel.boat;this.groups=[];this.variant.build(this);
       this.gear.hidden=!this.gear.childElementCount;
     }
 
