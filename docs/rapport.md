@@ -1,6 +1,6 @@
 # Rapport: bådene mod virkeligheden (fase 6)
 
-Skrevet 24. december 2026. Rapporten viser, hvad der var forkert, hvorfor, hvad der er rettet, og hvad der stadig mangler. Tallene kommer fra `scripts/optag-baade.cjs` og `tests/polar.test.js`. Kilderne står i [referencer.md](referencer.md), og den første fejlliste i [sammenligning.md](sammenligning.md).
+Skrevet 24. december 2026 og ført ajour samme aften efter runden med hav, Laserskrog, anker og færge. Rapporten viser, hvad der var forkert, hvorfor, hvad der er rettet, og hvad der stadig mangler. Tallene kommer fra `scripts/optag-baade.cjs` og `tests/polar.test.js`. Kilderne står i [referencer.md](referencer.md), og den første fejlliste i [sammenligning.md](sammenligning.md).
 
 ## Karakterer
 
@@ -13,7 +13,7 @@ Skala 1-10, hvor 10 ligner virkeligheden helt. Karaktererne er et skøn ud fra o
 | Turbåd 43 | 8 | 8 | 8 | 8 | 8 | Agterskibet er smallere end på en Oceanis 43 |
 | AC75 | 8 | 8 | 8 | 8 | 8 | Sprøjtet når nu op mod dækket som hos Luna Rossa, men tågen er mere ensartet end på video. Ingen offentlig farttabel at kontrollere mod |
 | AC72 | 8 | 8 | 8 | 8 | **7** | På video er væggen af vand tættere, når et skrog rører havet. Sværdene er lige, hvor de rigtige er buede |
-| M/F Lillebjørn | 8 | 8 | 8 | 8 | 8 | Ingen video af den rigtige færge |
+| M/F Lillebjørn | **7** | **7** | 8 | 8 | 8 | Skummet står skarpere og hvidere end på videoen fra Bjørnø-færgen, og skibets spejling er for mørk. Målt mod flere fotos end i første runde, derfor lavere tal end før |
 
 **Under 8 efter tre runder:** Laserens og Racerens sprøjt når ikke op på fotoene af de vildeste øjeblikke. Spillets sprøjt følger skrogets fart mod vandet i netop den bølge, og optagelserne har roligere bølger end fotoene. Mere sprøjt ville kræve et tal uden fysisk grund, og det er fravalgt. AC-bådenes sprøjt blev lavet om efter en ny gennemgang af 15 billeder fra 9 videoer. Racer 32 beholder fire i trapez efter ejerens valg. AC72's sværd kræver en ny model af foilene.
 
@@ -55,7 +55,12 @@ Sprøjt og spor i 20 knob vind. Til venstre før den sidste rettelse, til højre
 | Foilernes sprøjt | En lav stribe, uanset om båden sejlede 25 eller 50 knob | Sprøjtets fart var et fast tal på højst 3,3 m/s, og for mange små prikker gjorde sporet kort | Farten følger nu bådens: 0,49 gange farten, regnet ud fra Hoerners modstand for sprøjt (1965). Skyen når op mod dækket ved 40 knob |
 | Tåge og fine dråber | Al tåge faldt som sten | Luftens modstand manglede | Fine dråber synker med deres egen faste fart (Gunn og Kinzer 1949) og driver med vinden. Gælder alle både |
 | Spor efter planende både | Grønt vand med pletter bag Laser og Racer 32, hvor videoerne viser et helt hvidt spor | Skumtegningen kunne højst dække 70 % af vandet | Skrog, der sejler fra deres egen bølge, pisker vandet helt hvidt. Kølbåde gør det i bølger, men ikke på fladt vand |
-| Hav | For få skumtoppe | Skum begyndte først ved for meget vind | Dækning efter Monahan og O'Muircheartaigh (1980) |
+| Hav | Bølgerne var for lange og for flade til farvandet, så bådene kunne ikke surfe på dem | Længden fulgte åbent hav, hvor vinden har langt at løbe | Højde, længde og spredning følger COWI's beregnede bølger i Faaborg Fjord. Turbåden rider nu op til 7,7 s på en bølge i 13 m/s, før 3,7 s |
+| Skumtoppe | Hvide toppe i let vind | En formel, der også gav skum i 3 m/s | Dækning efter [Callaghan m.fl. 2008](https://data-ww3.ifremer.fr/BIB/Callaghan_etal_GRL2008.pdf): intet skum under 3,7 m/s |
+| Fart, der ikke kunne ses | Båden så ud til at ligge stille ved 2 knob | Bølgerne fra en langsom båd er kortere end havets net kan bære | De tegnes som fine krusninger i vandets overflade efter Kelvins bølgemønster (`slow-wake.js`) |
+| Laserens skrog | For kort vandlinje, for fladt og med dækket i forkert højde | Målene var skønnet | Skroget følger et scannet, rigtigt skrog ([Day 2017](https://strathprints.strath.ac.uk/59980/1/Day_OE_2017_Performance_prediction_for_sailing_dinghies.pdf)) i både fysik og billede |
+| Anker | Tog 1-4 minutter at få hjem, og man så ikke, hvad det lavede | Spillet i samme tempo som et rigtigt ankerspil | Hjemme på 11-34 s efter ejerens valg, 7-10 gange så hurtigt som i virkeligheden. Et sidebillede viser line og bund |
+| Fendere | Gjorde ingen forskel | Stød blev regnet ens hele vejen rundt | En fender virker, hvor den hænger. Turbåden mod kajen i 2 knob: 131 kN uden og 45 kN med |
 | Besætning | Sad oven på spil, for højt eller frit i luften | Pladserne passede ikke til dækket | Nye stillinger på alle både, og AC-besætninger ved håndsving |
 | Færgen | Kasseformet, gyngede i havn og drejede forkert i bak | Lige linjer, bølger inde i havnen og fejl i rorets retning | Buet linje, skrå stævn, roligt havnevand og rettet styring |
 
@@ -87,6 +92,15 @@ Målt på en Apple M5 med 32 GB i Chrome 1440×900 med dobbelt opløsning, uden 
 | Høj | 227 | 118 | 345 | 213 |
 | Ultra | 114 | 97 | 164 | 103 |
 
+Efter aftenens ændringer er to af tilfældene målt igen, før og efter hinanden på samme maskine. Den havde andet arbejde imens, så tallene er lavere end i tabellen og kan svinge med 10 %:
+
+| Niveau | Turbåd på havet, før → nu | Færge på havet, før → nu |
+| --- | --- | --- |
+| Lav | 297 → 288 | 455 → 476 |
+| Mellem | 254 → 233 | 286 → 303 |
+| Høj | 213 → 169 | 263 → 222 |
+| Ultra | 108 → 63 | 127 → 77 |
+
 Målet var 60 på normal og 30 på Ultra. Fysikken er den samme på alle niveauer. **Svage maskiner er ikke prøvet.**
 
 ## Test, hvor betingelserne er ændret
@@ -97,6 +111,11 @@ Bådene sejler anderledes nu. Derfor er disse test ændret med vilje:
 - Reb, trapez og rotation måler nu de nye sejl og den nye modstand.
 - Roret holdes længere i test af flåde, hav, touch og opretning, fordi det er finere.
 - Læg bi med Racer 32 prøves i 6 og 9 m/s i stedet for 11. I 11 m/s driver hun 2,3 knob med fulde sejl.
+- Bølgetestene i `waves`, `late-wave` og `wave-calibration` bruger de kortere bølger fra Faaborg Fjord. Grænserne er regnet om efter dem, og grunden står ved hver.
+- AC72 i 15 m/s prøves med 55 og 70 % skøde fra flere steder i bølgerne. Med 80 % kæntrer hun fra halvdelen af stederne, også i den udgivne version. Den gamle test begyndte bare et heldigt sted.
+- AC75's sving i 20 m/s måles efter 2,1 s i stedet for 1,4 s, fordi en enkelt bølge afgjorde resultatet så tidligt.
+- Turbådens spiler skal fylde på den nye side et sted i svinget, og ikke netop 14,9 s inde.
+- Færgens stop måles i skibets egen tid, og grænsen er 25 s.
 - Beskeden om vind fra broen prøves med turbåden i 18 m/s. AC75 rører altid bunden først på det sted.
 
 ## Kendte mangler
@@ -105,8 +124,9 @@ Bådene sejler anderledes nu. Derfor er disse test ændret med vilje:
 - **Laser:** taber mere fart i vendinger end før og går hurtigere op i vinden, hvis man hænger for lidt på "svær".
 - **Turbåd 43:** Code 0 og spiler bruger ældre tal. Agterskibet er ikke gjort bredere.
 - **AC75:** kommer langsomt i gang, hvis skødet er over ca. 90 %. Slæk først.
+- **Laser:** rider en bølge i ca. 5 s, hvor en rigtig kan ride i 15 s. Sværdet stikker 0,95 m ned, og på den målte båd er det 0,79 m.
 - **AC72:** lige sværd. Vingen kan skære gennem besætningen i læ, når den er helt slækket.
-- **Alle:** skroget synker ikke ned i sin egen bølge, og den tegnede stævn stikker lidt dybere end fysikkens.
+- **Alle:** kølvandet fra én båd vugger ikke de andre. Skroget glider uden modstand langs kajen. Sejlets kraft kommer fra en tabel og ikke fra dugens egen bevægelse. Skroget synker ikke ned i sin egen bølge, og den tegnede stævn stikker lidt dybere end fysikkens.
 - Udstyrets mangler står i [udstyr.md](udstyr.md).
 
 ## Ikke kontrolleret
