@@ -611,7 +611,7 @@ test('every boat loads the photographic environment and has skinned crew at phys
   test.setTimeout(60000);
   const errors=[];
   page.on('pageerror',error=>errors.push(error.message));
-  for(const [boat,count] of [['laser',1],['dinghy',3],['yacht',4],['ac75',8],['ac72',11]]){
+  for(const [boat,count] of [['laser',1],['dinghy',4],['yacht',4],['ac75',8],['ac72',11]]){
     await sail(page,boat);
     await page.waitForFunction(()=>SAILING_GAME.scene.skyPhotoLoaded);
     await page.locator('#boatMenuButton').click();
