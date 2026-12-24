@@ -220,7 +220,7 @@ const HEAD_SHARE=.42,HEAD_ARM=1.47,FOOT_ARM=.66;
 // the air. On the easy setting the crew keeps the main open until she is away.
 function pressedDown(s,c){
  if(c.rigidWing||s.capsized||s.recovering)return 0;
- return smooth(7,16,s.heel*(s.foiling?.leewardSide||1)/D)*(1-smooth(7,11,s.speed));
+ return smooth(7,16,s.heel*(s.foiling?.leewardSide||1)/D)*(1-smooth(7,11,s.speed||0));
 }
 function headTrim(s,c,easy){
  const eased=c.headTwist?clamp(s.rig?.headEase??0,0,1):0,top=HEAD_SHARE*(1-1.12*eased),lift=1-HEAD_SHARE+top;
