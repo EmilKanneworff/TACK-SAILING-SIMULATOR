@@ -1968,13 +1968,14 @@ class SailingScene {
         vec4 field=wavelets0(carried,bias)*.74;
         if(waterDetail>.6)field+=wavelets1(carried,bias)*.66;
         else field*=1.3;
-        if(waterDetail>.8&&distanceToEye<34.)
-          field.xy+=wavelets2(carried,-.4).xy*(.52*(1.-smoothstep(12.,34.,distanceToEye)));
+        vec2 bent=.21*field.xy;
+        if(waterDetail>.8&&distanceToEye<60.)
+          field.xy+=wavelets2(carried,-.3).xy*(.80*(1.-smoothstep(18.,60.,distanceToEye)));
         // The finest ripples, a hand's breadth down to a finger's. The same
         // sample drawn 3.7 times smaller also runs 3.7 times slower, .21 m/s,
         // close to the .23 m/s of the slowest wave water can carry.
-        if(waterDetail>1.05&&distanceToEye<22.)
-          field.xy+=wavelets2(carried*3.7+.21*field.xy,-.3).xy*(.46*(1.-smoothstep(5.,22.,distanceToEye)));
+        if(waterDetail>.95&&distanceToEye<30.)
+          field.xy+=wavelets2(carried*3.7+bent,.2).xy*(.78*(1.-smoothstep(7.,30.,distanceToEye)));
         return vec3(field.xy*strength,field.z);
       }
       ${global.SailingFoamMap.shader}
@@ -2059,6 +2060,34 @@ class SailingScene {
         // Water a hull has been through: torn lumps while it churns, and
         // afterwards a smooth streak where the wind finds no ripples to hold.
         vec4 laid=foamLaid(vWorld.xz,distanceToEye);vec2 onFoam=vWorld.xz-foamDrift;
+        // Whitecaps cover the share of the sea that the local wind gives:
+        // 3.18e-5 (U10-3.70)^3, and from 10 m/s 4.82e-6 (U10+1.98)^3 (Callaghan
+        // et al. 2008, doi 10.1029/2008GL036165). None at all below 3.7 m/s, one
+        // part in seven hundred in 12 knots and one in seventy-five in 20.
+        // \`breaking\` counts standard deviations above the breaking level.
+        float breaking=-9.,capBack=0.;vec2 onWind=vec2(dot(vWorld.xz,detailAxis),dot(vWorld.xz,vec2(-detailAxis.y,detailAxis.x)));
+        float capShare=whitecap.y*min(3.18e-5*pow(max(0.,1.17*air.z-3.70),3.),4.82e-6*pow(1.17*air.z+1.98,3.));
+        if(capShare>.0001){
+          // The highest crests are the ones that break. Beyond the fine part
+          // of the grid the short waves are missing, so a drawn sea of the
+          // same length and speed stands in for them.
+          float lost=smoothstep(14.,58.,vSpread);
+          vec4 drawn=texture2D(rippleNormals,onWind/vec2(26.,37.)-vec2(windChopDrift.y,0.),-1.6)*2.-1.;
+          vec4 group=texture2D(rippleNormals,onWind.yx/vec2(173.,131.)-vec2(0.,windChopDrift.w),-1.)*2.-1.;
+          float crestOf=.62*vCurvature*whitecap.x+.62*(vWorld.y-vWake)*whitecap.z+(.35+2.9*lost)*drawn.w+.6*group.w;
+          // How many standard deviations up the breaking part begins.
+          float t=sqrt(-2.*log(capShare)),level=t-(2.30753+.27061*t)/(1.+.99229*t+.04481*t*t);
+          breaking=crestOf-(level*.90-.28-.06*lost);
+          // The crest tumbles down the lee face. Behind it, on the back of
+          // the wave, bubbles lie in torn threads for a few seconds.
+          capBack=smoothstep(-.02,.07,-dot(vSlope,detailAxis));
+        }
+        // Near the eye a cap is the same torn water as the foam of a boat.
+        float capNear=foamReady>.5&&waterDetail>.6?1.-smoothstep(110.,180.,distanceToEye):0.;
+        if(capNear>0.&&breaking>-1.2){
+          float tumbling=smoothstep(-.12,.95,breaking),left=smoothstep(-1.2,.35,breaking)*(.30+.70*capBack);
+          laid.xyz=max(laid.xyz,capNear*vec3(.86*tumbling,.50*left,.55*tumbling+.18*left));
+        }
         vec4 lumps=vec4(0.),grain=vec4(0.);bool churned=max(laid.x,max(laid.y,laid.z))>.012;
         if(churned){
           lumps=tornWater(onFoam+vec2(time*.07,0.),6.1,0.);
@@ -2084,6 +2113,10 @@ class SailingScene {
           optical=normalize(optical+vec3(fromDrop.x,0.,fromDrop.y)*ring*.027/max(radius,.025));
         }
 
+        // A wavelet that leans away from the eye is hidden behind its neighbour.
+        // What shows is the part that still faces us.
+        float least=max(.03,.45*dot(eye,surfaceNormal)),away=least-dot(eye,optical);
+        optical=normalize(optical+eye*.8*(away+sqrt(away*away+.004)));
         vec3 reflected=reflect(-eye,optical);
         float elevation=max(0.,reflected.y);
         vec3 sky=mix(horizonColor*.80,skyHigh,smoothstep(0.,.68,elevation));
@@ -2166,37 +2199,14 @@ class SailingScene {
         }
         // Facets below the horizon see other water, not sky.
         vec3 color=mix(body,reflection,reflectance)*gustShade+glint;
-        // Whitecaps cover the share of the sea that the local wind gives:
-        // W = 3.84e-6 U10^3.41 (Monahan and O'Muircheartaigh 1980,
-        // doi 10.1175/1520-0485(1980)010<2094:OPLDOO>2.0.CO;2). That is one part
-        // in three hundred in 12 knots and one in fifty in 20.
-        if(whitecap.y>.001){
-          float share=whitecap.y*min(.2,3.84e-6*pow(1.17*air.z,3.41));
-          if(share>.0001){
-            vec2 onWind=vec2(dot(vWorld.xz,detailAxis),dot(vWorld.xz,vec2(-detailAxis.y,detailAxis.x)));
-            // The highest crests are the ones that break. Beyond the fine part
-            // of the grid the short waves are missing, so a drawn sea of the
-            // same length and speed stands in for them.
-            float lost=smoothstep(14.,58.,vSpread);
-            vec4 drawn=texture2D(rippleNormals,onWind/vec2(26.,37.)-vec2(windChopDrift.y,0.),-1.6)*2.-1.;
-            vec4 group=texture2D(rippleNormals,onWind.yx/vec2(173.,131.)-vec2(0.,windChopDrift.w),-1.)*2.-1.;
-            float crestOf=.62*vCurvature*whitecap.x+.62*(vWorld.y-vWake)*whitecap.z+(.35+2.9*lost)*drawn.w+.6*group.w;
-            // How many standard deviations up the breaking part begins.
-            float t=sqrt(-2.*log(share)),level=t-(2.30753+.27061*t)/(1.+.99229*t+.04481*t*t);
-            float over=crestOf-(level*.90-.28-.06*lost);
-            if(over>-1.4){
-              vec4 lace=texture2D(rippleNormals,onWind*vec2(.25,.21)+.1*vSlope-vec2(windChopDrift.y*.5,0.))*2.-1.;
-              vec4 torn=texture2D(rippleNormals,vWorld.zx*.83+.15*lace.xy)*2.-1.;
-              float ragged=.55*folding+.9*lace.w+.8*torn.w;
-              // The crest tumbles down the lee face. Behind it, on the back of
-              // the wave, bubbles lie in torn threads for a few seconds.
-              float back=smoothstep(-.02,.07,-dot(vSlope,detailAxis));
-              float tumbling=smoothstep(.05,.42,over+.55*ragged);
-              float left=.62*smoothstep(-.75,.5,over+.45*lace.w+.45*back)*smoothstep(.10,.62,torn.w+.7*lace.z+.35*folding);
-              float foam=max(tumbling*(.62+.38*smoothstep(-.35,.55,torn.w+.5*lace.z)),left);
-              color=mix(color,vec3(.80,.86,.85)*(.40+.50*sunStrength)*light,min(.95,foam));
-            }
-          }
+        if(breaking>-1.4&&capNear<1.){
+          vec4 lace=texture2D(rippleNormals,onWind*vec2(.25,.21)+.1*vSlope-vec2(windChopDrift.y*.5,0.))*2.-1.;
+          vec4 torn=texture2D(rippleNormals,vWorld.zx*.83+.15*lace.xy)*2.-1.;
+          float ragged=.55*folding+.9*lace.w+.8*torn.w;
+          float tumbling=smoothstep(.05,.42,breaking+.55*ragged);
+          float left=.62*smoothstep(-.75,.5,breaking+.45*lace.w+.45*capBack)*smoothstep(.10,.62,torn.w+.7*lace.z+.35*folding);
+          float foam=max(tumbling*(.62+.38*smoothstep(-.35,.55,torn.w+.5*lace.z)),left);
+          color=mix(color,vec3(.80,.86,.85)*(.40+.50*sunStrength)*light,(1.-capNear)*min(.95,foam));
         }
         // The boat's own crest curls over where it stands high and steep.
         if(vWake>wakeBreak*.55&&distanceToEye<140.){

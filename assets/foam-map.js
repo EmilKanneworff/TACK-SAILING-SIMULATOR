@@ -52,7 +52,7 @@ class FoamMap{
   constructor(scene){
     this.scene=scene;const T=this.T=scene.T,gl=scene.renderer;
     this.able=gl.capabilities.isWebGL2&&(gl.extensions.has('EXT_color_buffer_float')||gl.extensions.has('EXT_color_buffer_half_float'));
-    this.uniforms={foamMap:{value:null},foamTile:{value:null},foamFrame:{value:new T.Vector4()},foamDrift:{value:new T.Vector2()}};
+    this.uniforms={foamMap:{value:null},foamTile:{value:null},foamFrame:{value:new T.Vector4()},foamReady:{value:0},foamDrift:{value:new T.Vector2()}};
     this.drift={x:0,z:0};this.min=null;this.time=null;this.trail=new Map();
     this.position=new Float32Array(MAX_CORNERS*2);this.amount=new Float32Array(MAX_CORNERS*4);this.across=new Float32Array(MAX_CORNERS*3);
     this.index=new Uint16Array(MAX_CORNERS*3);this.corners=this.indices=0;
@@ -63,6 +63,13 @@ class FoamMap{
   draws(actor){return !!actor.isMotor&&this.on;}
   covers(actor){return this.draws(actor)&&(!actor.isRemoteActor||Math.abs(this.time-actor.foamTime)<.5);}
 
+  // The torn water itself. The crests of the sea wear it too.
+  weave(){
+    if(this.uniforms.foamReady.value)return;
+    const T=this.T,n=this.scene.graphicsProfile.id==='low'?128:256,torn=new T.DataTexture(tile(n),n,n,T.RGBAFormat);
+    torn.wrapS=torn.wrapT=T.RepeatWrapping;torn.magFilter=T.LinearFilter;torn.minFilter=T.LinearMipmapLinearFilter;torn.generateMipmaps=true;torn.anisotropy=4;torn.needsUpdate=true;
+    this.uniforms.foamTile.value=torn;this.uniforms.foamReady.value=1;
+  }
   build(){
     const T=this.T,[size,width]=SIZES[this.scene.graphicsProfile.id];
     if(this.target?.width===size)return;
@@ -72,9 +79,6 @@ class FoamMap{
     this.uniforms.foamMap.value=this.target.texture;
     if(this.stage)return;
     this.stage=new T.Scene();this.eye=new T.Camera();
-    const n=this.scene.graphicsProfile.id==='low'?128:256,torn=new T.DataTexture(tile(n),n,n,T.RGBAFormat);
-    torn.wrapS=torn.wrapT=T.RepeatWrapping;torn.magFilter=T.LinearFilter;torn.minFilter=T.LinearMipmapLinearFilter;torn.generateMipmaps=true;torn.anisotropy=4;torn.needsUpdate=true;
-    this.uniforms.foamTile.value=torn;
     const noise=this.uniforms.foamTile,shared=this.shared={noise,width:{value:width},from:{value:new T.Vector2()},before:{value:new T.Vector2()},
       base:{value:new T.Vector2()},fade:{value:new T.Vector4()},hullAt:{value:new T.Vector4()},hullSize:{value:new T.Vector2()},hull:{value:Array.from({length:STATIONS},()=>new T.Vector2())}};
     // Multiplies what lies there: it fades, and it is wiped where the picture
@@ -142,6 +146,7 @@ class FoamMap{
   }
 
   update(s,boats){
+    if(this.on)this.weave();
     if(!this.on||!boats.length){this.uniforms.foamFrame.value.w=0;this.min=null;this.time=null;return;}
     this.build();
     const gap=this.time==null?Infinity:s.time-this.time,dt=limit(gap,0,.1),fresh=!(gap>=0&&gap<1.5);this.time=s.time;
@@ -240,7 +245,7 @@ class FoamMap{
 
 // Read by the sea. `laid` is what the picture holds at this point.
 const shader=`
-  uniform sampler2D foamMap,foamTile;uniform vec4 foamFrame;uniform vec2 foamDrift;
+  uniform sampler2D foamMap,foamTile;uniform vec4 foamFrame;uniform vec2 foamDrift;uniform float foamReady;
   vec4 foamLaid(vec2 p,float distanceToEye){
     if(foamFrame.w<.5||distanceToEye>190.)return vec4(0.);
     vec2 at=(p-foamFrame.xy)*foamFrame.z;float inside=min(min(at.x,at.y),1.-max(at.x,at.y));
