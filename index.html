@@ -420,12 +420,12 @@ and application hashes so results can be matched to this deliverable.
 .intro-difficulty{display:flex;flex-wrap:wrap;justify-content:space-between;gap:7px 14px;align-items:center;margin:0 0 16px;font-size:.9rem}
 .intro-difficulty select{min-height:44px}
 .intro-difficulty small{flex-basis:100%;color:#36565b}
-#bridgeLever,#bridgePanel{display:none}
-@media(min-width:851px){.ferry-mode .sailing-dock{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,.8fr) minmax(374px,1.2fr)!important}}
-@media(min-width:851px) and (max-width:1240px){.ferry-mode .sailing-dock{grid-template-columns:minmax(0,1fr) minmax(400px,1.6fr)!important}}
-.ferry-mode #bridgeLever{display:block}.ferry-mode #bridgePanel{display:block;flex:1;min-width:0}.ferry-mode .sailing-dock .dock-fittings{display:grid;grid-template-columns:minmax(0,1fr) 46px!important;align-items:center;gap:10px}.ferry-mode .sailing-dock .telemetry-toggle{position:static;grid-column:2!important;grid-row:1!important;width:auto;min-width:0}.ferry-mode .sailing-dock .dock-fittings{flex:1.6 0 360px;max-width:none}.ferry-mode .sailing-dock .dock-navigation{min-width:0}
-.ferry-mode .trim-card>:is(.card-heading,.trim-slider,.range-labels,.sheet-feedback),.ferry-mode .dock-reef,.ferry-mode #balanceCard,.ferry-mode #crewControl,.ferry-mode #foreAftControls,.ferry-mode .helm-feedback .touch-sail{display:none!important}
-.ferry-mode .sailing-dock .trim-card{max-width:340px;flex:1 1 170px}
+:is(#bridgeLever,#bridgePanel,#engineLever,#enginePanel){display:none}
+@media(min-width:851px){.lever-mode .sailing-dock{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,.8fr) minmax(374px,1.2fr)!important}}
+@media(min-width:851px) and (max-width:1240px){.lever-mode .sailing-dock{grid-template-columns:minmax(0,1fr) minmax(400px,1.6fr)!important}}
+.ferry-mode #bridgeLever,.engine-mode #engineLever{display:block}.ferry-mode #bridgePanel,.engine-mode #enginePanel{display:block;flex:1;min-width:0}.lever-mode .sailing-dock .dock-fittings{display:grid;grid-template-columns:minmax(0,1fr) 46px!important;align-items:center;gap:10px}.lever-mode .sailing-dock .telemetry-toggle{position:static;grid-column:2!important;grid-row:1!important;width:auto;min-width:0}.lever-mode .sailing-dock .dock-fittings{flex:1.6 0 360px;max-width:none}.lever-mode .sailing-dock .dock-navigation{min-width:0}
+.lever-mode .trim-card>:is(.card-heading,.trim-slider,.range-labels,.sheet-feedback),.lever-mode .dock-reef,.lever-mode #balanceCard,.lever-mode #crewControl,.lever-mode #foreAftControls,.lever-mode .helm-feedback .touch-sail{display:none!important}
+.lever-mode .sailing-dock .trim-card{max-width:340px;flex:1 1 170px}
 .bridge-lever{display:grid;grid-template-columns:1fr auto;gap:2px 8px;align-items:center}.bridge-lever .lever-row,.bridge-lever .shaft-track{grid-column:1/3}
 .bridge-lever b{font-variant-numeric:tabular-nums;font-size:.85rem}
 .lever-row{display:flex;align-items:center;gap:6px}.lever-row input{flex:1;min-width:0;background-image:linear-gradient(90deg,transparent calc(50% - 1px),currentColor 0,currentColor calc(50% + 1px),transparent 0)}
@@ -436,9 +436,9 @@ and application hashes so results can be matched to this deliverable.
 .bridge-status{display:flex;justify-content:space-between;gap:10px;margin-top:4px;font-size:.74rem;font-variant-numeric:tabular-nums}
 .boat-picker .boat-options{grid-template-columns:repeat(6,minmax(0,1fr))}
 @media(max-width:1000px){.boat-picker .boat-options{grid-template-columns:repeat(3,minmax(0,1fr))}}
-@media(max-width:850px){.ferry-mode .sailing-dock .dock-fittings{grid-column:1/-1;min-width:0}.bridge-buttons kbd{display:none}.boat-picker .boat-options{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:850px){.lever-mode .sailing-dock .dock-fittings{grid-column:1/-1;min-width:0}.bridge-buttons kbd{display:none}.boat-picker .boat-options{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(pointer:coarse){.bridge-buttons kbd,.bridge-lever .keycap:not([data-lever]){display:none}.bridge-buttons button{min-height:38px}}
-@media(pointer:coarse) and (max-height:480px){.ferry-mode .sailing-dock .trim-card{display:grid;grid-template-columns:1fr auto;gap:10px;align-items:end}.ferry-mode .sailing-dock .helm-feedback{margin:0;padding:0;border:0}.bridge-buttons{grid-template-columns:repeat(7,auto)}.bridge-buttons button{font-size:.66rem;padding:3px}.ferry-mode .sailing-dock .dock-navigation{display:none}}
+@media(pointer:coarse) and (max-height:480px){.lever-mode .sailing-dock .trim-card{display:grid;grid-template-columns:1fr auto;gap:10px;align-items:end}.lever-mode .sailing-dock .helm-feedback{margin:0;padding:0;border:0}.bridge-buttons{grid-template-columns:repeat(7,auto)}.bridge-buttons button{font-size:.66rem;padding:3px}.lever-mode .sailing-dock .dock-navigation{display:none}}
 body.easy-crew .pose-buttons{display:none}
 .intro-setup{margin-top:16px}
 .intro-setup summary{min-height:44px;font-size:.9rem;font-weight:550;color:#274b52}
@@ -1568,6 +1568,7 @@ if(typeof module!=='undefined'&&module.exports)module.exports=SailingMap;
 <script src="assets/ferry-model.js"></script>
 <script src="assets/ferry-audio.js"></script>
 <script src="assets/ferry-bridge.js"></script>
+<script src="assets/engine-lever.js"></script>
 <script src="assets/gear-view.js"></script>
 <script src="assets/gear-panel.js"></script>
 <script src="assets/gear-dock.js"></script>
@@ -5928,7 +5929,7 @@ function applyLaterOrders(){
   const later=gearLater;gearLater=null;
   if(later&&performance.now()<later.until)for(const [name,value] of Object.entries(later.orders))globalThis.TackGear.order(name,value);
 }
-function resetGearControls(order={}){for(const key of Object.keys(gearCommand))delete gearCommand[key];Object.assign(gearCommand,order);gear?.layout?.close();}
+function resetGearControls(order={}){for(const key of Object.keys(gearCommand))delete gearCommand[key];Object.assign(gearCommand,order);gear?.layout?.close();engineLever?.reset();}
 const emptyRigCommand=()=>({reef:0,headsail:0,mainDown:false,jibDown:false});
 let trimSail='main',nextTrimSail=null,sailNotice=null,rigCommand=emptyRigCommand(),lastNetworkCorrection=null;
 const keys=new Set(),pendingTaps=new Set();
@@ -6030,10 +6031,10 @@ class SeaAudio{
   }
 }
 const audio=new SeaAudio();
-let bridge=null,gear=null;
+let bridge=null,gear=null,engineLever=null;
 function toast(message,seconds=4){$('toast').textContent=message;$('toast').hidden=false;toastTime=performance.now()+seconds*1000;}
 function clearInput(){
-  bridge?.release();
+  bridge?.release();engineLever?.release();
   crewRequest=null;globalThis.FriVindLobby?.release();keys.clear();pendingTaps.clear();
   for(const [button,id] of heldButtons)if(button.hasPointerCapture(id))button.releasePointerCapture(id);
   heldButtons.clear();
@@ -7081,7 +7082,7 @@ function bind(){
       if(sailingFields.has(field)&&/^(Digit|Numpad)[123]$/.test(e.code)){e.preventDefault();if(!e.repeat)setPose(+e.code.slice(-1));}
       return;
     }
-    if(started&&!e.repeat&&!e.metaKey&&!e.ctrlKey&&!e.altKey&&bridge.key(e.code)){e.preventDefault();audio.start();return;}
+    if(started&&!e.repeat&&!e.metaKey&&!e.ctrlKey&&!e.altKey&&(bridge.key(e.code)||engineLever.key(e.code))){e.preventDefault();audio.start();return;}
     if(started&&!e.metaKey&&!e.ctrlKey&&!e.altKey&&gear.key(e)){e.preventDefault();return;}
     if(!controlKeys.has(e.code)&&e.code!=='Escape')return;
     e.preventDefault();if(e.repeat)return;
@@ -7214,12 +7215,37 @@ function createGearPanel(){
   panel.layout=new globalThis.TackDock(panel);
   return panel;
 }
+// Under engine the sails come down, and the ones that stood go up again after.
+function createEngineLever(){
+  const level=type=>sailWork(type,P.configFor(state)).level,down=()=>!['main','jib',spinType].some(type=>level(type)>.001);
+  // The common rule on a boat of this kind: one reef from 10 m/s, two from 13.
+  const reefFor=speed=>speed>=13?2:speed>=10?1:0;
+  return new globalThis.TackEngineLever({setText,wake:()=>audio.start(),
+    command:()=>isFerry()?null:globalThis.TackGear.command.engine??null,
+    set:v=>gear.setEngine(v),stop:()=>gear.stopEngine(),lowering:()=>!down(),
+    lowerSails(){
+      const model=P.configFor(state),stood={main:!rigCommand.mainDown&&!model.rigidWing,jib:!!model.jibArea&&!rigCommand.jibDown,extra:spinCommand?spinType:null};
+      if(!down())toast('Motoren starter, og sejlene tages ned',4);
+      if(stood.jib)rigCommand.jibDown=true;
+      spinCommand=false;nextTrimSail=null;for(const name of ['heaveTo','release','preventer'])globalThis.TackGear.order(name,null);
+      return stood;
+    },
+    // The crew takes the headsails first, and then the main.
+    lowerNext(stood){if(stood?.main&&!rigCommand.mainDown&&level('jib')<.4&&level(spinType)<.4)rigCommand.mainDown=true;},
+    setSails(stood){
+      if(stood.main)rigCommand.mainDown=false;if(stood.jib)rigCommand.jibDown=false;
+      if(stood.extra&&!spinCommand){spinCommand=true;spinType=stood.extra;}
+      const reef=reefFor(state.wind.speed??env.speed),more=stood.main&&reef>(rigCommand.reef||0);
+      toast(!stood.main&&!stood.jib?'Motoren er slukket':more?'Motoren er slukket, og sejlene sættes. Det blæser: tag '+(reef>1?'to reb':'ét reb')+' i storsejlet':'Motoren er slukket, og sejlene sættes igen',more?7:4);
+    }});
+}
 function input(){
   const difficulty=env.difficulty;
+  const power=Number(haulPressed())-Number(easePressed()),underEngine=engineLever.step(state.capsized||R.active(state)?0:power,Sim.fixedDt,state);
   if(R.active(state)||state.capsized)heldHelm.centre();
-  gear?.hands(steeringInput(),haulPressed()||easePressed()||sheetPointer!==null);
+  gear?.hands(steeringInput(),!underEngine&&(haulPressed()||easePressed()||sheetPointer!==null));
   if(R.active(state))return{steer:0,steerDigital:true,trim:0,crewInput:null,crewPose:1,difficulty};
-  const trimKeys=canTrimSelectedSail()?Number(haulPressed())-Number(easePressed()):0,cfg=P.configFor(state);
+  const trimKeys=!underEngine&&canTrimSelectedSail()?Number(haulPressed())-Number(easePressed()):0,cfg=P.configFor(state);
   const selected=selectedTrimLine();
   const time=clamp(env.controlRate??1,.35,2)*Sim.fixedDt;
   if(selected!=='main'&&trimKeys){
@@ -7250,7 +7276,7 @@ function input(){
     rig:state.boatId==='yacht'?{...rigCommand}:{reef:rigCommand.reef,jibSheet:rigCommand.jibSheet,mainDown:rigCommand.mainDown,jibDown:rigCommand.jibDown,
       extraSheet:cfg.extraSails?rigCommand.extraSheet:undefined},
     gear:{...gearCommand},
-    motor:isFerry()?bridge.control(Number(haulPressed())-Number(easePressed()),Sim.fixedDt,state):undefined,
+    motor:isFerry()?bridge.control(power,Sim.fixedDt,state):undefined,
     spinnaker:spinCommand,downwindType:spinType,ironsHelp:!!env.ironsHelp,helmHold:!!env.helmHold};
 }
 function fixedStep(stepNowMs=performance.now()){
@@ -7742,6 +7768,8 @@ function coachText(instruments){
     if(state.ground?.contact)return ['Kontakt med havbunden','Bak stille ud mod dybere vand',true];
     const advice=bridge.advice(state);if(advice)return advice;
   }
+  if(!state.ground?.contact&&!state.ground?.dockId){const advice=engineLever.advice(state);if(advice)return advice;}
+  else if(engineLever.on)return ['Kontakt med kaj eller bund','Sæt motoren i neutral, og bak stille fri',true];
   if(state.ground?.dockId)return ['Kontakt med havnekant','Slæk skødet, og styr fri af broen',true];
   if(state.ground?.contact)return ['Kontakt med havbunden','Slæk, og styr mod dybere vand · båden bremser mod bunden',true];
   if(env.difficulty==='hard'&&!P.configFor(state).rigidWing){
@@ -7925,7 +7953,7 @@ function updateUI(now=performance.now()){if(!state||!course)return;
   if(started&&!state.recovering)topSpeed={knots:Math.max(topSpeed.knots,i.logKnots),boatId:state.boatId,time:state.time};
   if(dockVariant==='b')updateSailingReadings(i,heelText,now);
   setText($('heel'),fmt(Math.abs(state.heel)/DEG,0)+'° '+(state.heel>=0?'SB':'BB'));$('heelDot').style.left=(50+clamp(state.heel/DEG,-45,45)/45*48)+'%';$('heelDot').style.background=Math.abs(state.heel)>25*DEG?'var(--orange)':'var(--teal)';
-  bridge?.update(state);
+  bridge?.update(state);engineLever?.update(state);document.body.classList.toggle('lever-mode',isFerry()||engineLever.on);
   updateSlimDock(i,heelText);
   updateRigControls();gear?.update();$('crewControl').hidden=!manualSide||!started;
   $('mobileCrewToggle').hidden=easy;
@@ -8228,6 +8256,7 @@ try{
   }
   if(!P||!W||!B||!R||!globalThis.FoilingPhysics||!globalThis.THREE||!globalThis.SailingScene||!globalThis.SailingMap)throw Error('Den indbyggede spilkode er ikke fuldstændig. Hent filen igen.');
   bridge=new globalThis.TackFerryBridge({boat:()=>state?.boatId||env.boatId,toast,setText,wake:()=>audio.start(),moor:moorFerry,berthed:()=>!!globalThis.TackGear?.command.berth});
+  engineLever=createEngineLever();
   gear=createGearPanel();
   reset();world=new SailingScene(THREE,$('sea'),P,effectiveQuality,{boatId:state.boatId});
   raceMap=new SailingMap($('map'),{keepView:true,fullBleed:true,windIndicator:$('mapWind'),onTap:event=>{

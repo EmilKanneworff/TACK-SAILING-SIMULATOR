@@ -1,0 +1,71 @@
+/* The auxiliary engine's lever, the same one as on the ferry's bridge. While the
+   engine is on the sails are down, and the lever stands where the sheet was:
+   the keys that hauled and eased now give power ahead and astern. The engine
+   itself is a tool in gear-panel.js, and every order to it ends there. */
+(function(global){
+  'use strict';
+  const PANEL=`
+<div class="bridge-panel" role="group" aria-label="Motor">
+  <div class="bridge-buttons">
+    <button type="button" data-engine-off title="Sluk motoren, og sæt sejlene igen, som de var">Sæt sejl <kbd>M</kbd></button>
+    <button type="button" data-stand aria-pressed="false" title="Motoren bakker selv, til båden ligger stille, og går så i neutral. Tryk igen for at afbryde">Brems <kbd>X</kbd></button>
+  </div>
+  <div class="bridge-status"><span id="engineSails"></span><span id="engineRevs" title="Motorens omdrejninger i minuttet"></span></div>
+</div>`;
+  class EngineLever extends global.TackLever{
+    constructor(api){
+      super();this.api=api;this.order={throttle:0};this.sent=0;this.leverHeld=0;this.taps=[];this.button=0;this.standing=false;this.on=false;this.sails=null;
+      this.mount('engine','båden glider');
+      const panel=this.mountPanel('engine','Motor',PANEL),$=id=>document.getElementById(id);
+      panel.querySelector('[data-engine-off]').onclick=()=>api.stop();
+      this.sailsText=$('engineSails');this.revsText=$('engineRevs');
+    }
+    shaftOf(state){return state.gear?.engine?.shaft??0;}
+    // Another boat, or the same one from the start. Her sails are her own.
+    reset(){this.on=false;this.sails=null;this.standing=false;this.taps=[];this.order.throttle=this.sent=0;this.show();}
+    // Once in every simulation step, before the orders go to the boat.
+    step(push,dt,state){
+      const command=this.api.command(),on=command!=null;
+      if(on!==this.on){
+        this.on=on;this.standing=false;this.taps=[];
+        if(on)this.sails=this.api.lowerSails();else if(this.sails){this.api.setSails(this.sails);this.sails=null;}
+        this.show();
+      }
+      if(!on)return false;
+      this.api.lowerNext(this.sails);
+      // A gear chosen elsewhere moves this lever too.
+      if(command!==this.sent){this.order.throttle=command;this.standing=false;}
+      this.run(push,dt,state);
+      const v=Math.abs(this.order.throttle)<.03&&!push&&!this.button?0:Math.round(this.order.throttle*100)/100;
+      if(v!==command)this.api.set(v);
+      this.sent=v;
+      return true;
+    }
+    // Returns true when the key belongs to the engine.
+    key(code){
+      if(!this.on)return false;
+      if(code==='ArrowUp'||code==='KeyW')this.taps.push(1);else if(code==='ArrowDown'||code==='KeyS')this.taps.push(-1);
+      if(code==='KeyN'||code==='Space'){this.neutral();return true;}
+      if(code==='KeyX'){this.stand();return true;}
+      return code==='KeyZ';
+    }
+    release(){this.button=0;}
+    show(){document.body.classList.toggle('engine-mode',this.on);}
+    update(state){
+      if(!this.on)return;
+      const e=state.gear?.engine,set=this.api.setText,starting=!(e?.rpm>800),word=starting?'Starter':this.word(state,state.gear?.berth);
+      this.showSlider();set(this.orderText,word);this.slider.setAttribute('aria-valuetext',word);this.showShaft(e?.shaft??0);this.showStand();
+      set(this.sailsText,this.api.lowering()?'Sejlene tages ned':'Sejlene er nede');set(this.revsText,global.TackLever.revs(e?.rpm||0));
+    }
+    // What to do next under engine.
+    advice(state){
+      if(!this.on)return null;
+      const speed=Math.hypot(state.vx,state.vy)*1.943844;
+      if(this.api.lowering())return ['Sejlene tages ned','Motoren er klar om et øjeblik',false];
+      if(this.standing)return ['Båden bremser','Motoren arbejder imod farten, til hun ligger stille',false];
+      if(Math.abs(this.order.throttle)>=.03)return ['Sejler for motor','Mellemrum er neutral · M sætter sejlene igen',false];
+      return speed>=.4?['Båden glider','Motoren er i neutral. Tryk X for at bremse helt ned',false]:['Motoren er i neutral','Giv frem med ↑ eller bak med ↓',false];
+    }
+  }
+  global.TackEngineLever=EngineLever;
+})(globalThis);

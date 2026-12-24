@@ -45,9 +45,13 @@ const read = page => page.evaluate(() => SailingGear.read(SAILING_GAME.state, SA
 const orders = page => page.evaluate(() => ({ ...TackGear.command }));
 // The gear lies in groups that fold out: open the one that holds the tool.
 async function tool(page, id) {
+  // The engine is one press on its own field, with no group to open.
+  const own = page.locator(`#gearDock [data-tool=${id}]`);
+  if (await own.count()) return own;
   const button = page.locator(`#gearFold [data-tool=${id}]`);
   for (const group of await page.locator('#gearDock [data-family]').all()) {
     if (await button.count()) break;
+    if (!await group.isVisible()) continue; // Under engine the sails' groups are away.
     await group.click();
   }
   return button;
@@ -56,6 +60,7 @@ const change = (page, boat) => page.evaluate(b => document.querySelector(`[data-
 const shown = page => page.evaluate(() => {
   const found = [];
   for (const group of document.querySelectorAll('#gearDock [data-family]')) {
+    if (group.dataset.tool) { found.push(group.dataset.tool); continue; }
     group.click(); found.push(...[...document.querySelectorAll('#gearFold button[data-tool]')].map(b => b.dataset.tool)); group.click();
   }
   return found.sort();
@@ -112,20 +117,38 @@ test('keys give the same orders as the buttons', async ({ page }) => {
   expect((await press('KeyU')).rudderUp).toBe(true);
 });
 
-test('the yacht engine has its own switch in the dock, and N turns it on and off', async ({ page }) => {
-  await sail(page, 'yacht');
-  const field = page.locator('#gearDock [data-family=engine]'), engine = async () => (await orders(page)).engine;
-  await expect(field).toContainText('Slukket');
-  await field.click();
-  const knob = page.locator('#gearFold .gear-switch'), ahead = page.locator('#gearFold').getByRole('button', { name: /^Frem/ });
-  await expect(knob).toHaveAttribute('aria-checked', 'false'); await expect(ahead).toBeDisabled();
-  await knob.click(); await page.clock.runFor(2500);
-  expect(await engine()).toBe(0); expect((await read(page)).engine.rpm).toBe(850);
-  await expect(field).toContainText('Tændt'); await expect(knob).toHaveAttribute('aria-checked', 'true');
-  await ahead.click(); await page.clock.runFor(100); expect(await engine()).toBe(.5);
-  await knob.click(); await page.clock.runFor(100); expect(await engine()).toBeUndefined();
-  const press = async () => { await page.keyboard.press('KeyN'); await page.clock.runFor(80); return engine(); };
-  expect(await press()).toBe(0); expect(await press()).toBeUndefined();
+test('M starts the yacht engine with the sails down, and M again sets them as they were', async ({ page }) => {
+  await sail(page, 'yacht'); await openWater(page, { vx: 2 });
+  const field = page.locator('#gearDock [data-family=engine]'), lever = page.locator('#engineLever');
+  const now = () => page.evaluate(() => { const s = SAILING_GAME.state; return { engine: TackGear.command.engine, main: s.sailSet?.main ?? 1, jib: s.sailSet?.jib ?? 1, reef: Math.round(s.cruiserRig?.reefTarget ?? 0) }; });
+  await page.locator('#reefSetting').selectOption('1'); await page.clock.runFor(2500);
+  await expect(field).toContainText('Slukket'); await expect(lever).toBeHidden();
+  await page.keyboard.press('KeyM'); await page.clock.runFor(1000);
+  await expect(lever).toBeVisible(); await expect(page.locator('#sheetControl')).toBeHidden(); await expect(field).toBeHidden();
+  // The jib goes first, then the main, and the engine idles in neutral.
+  let s = await now(); expect(s.engine).toBe(0); expect(s.main).toBeGreaterThan(s.jib);
+  await page.clock.runFor(6500); s = await now(); expect([s.main, s.jib]).toEqual([0, 0]);
+  expect((await read(page)).engine.rpm).toBe(850);
+  await page.keyboard.down('ArrowUp'); await page.clock.runFor(700); await page.keyboard.up('ArrowUp'); await page.clock.runFor(100);
+  expect((await now()).engine).toBeGreaterThan(.4); await expect(page.locator('#engineOrder')).toContainText('Frem');
+  await page.keyboard.press('Space'); await page.clock.runFor(100); expect((await now()).engine).toBe(0);
+  await page.keyboard.press('KeyM'); await page.clock.runFor(8000);
+  s = await now(); expect(s).toEqual({ engine: undefined, main: 1, jib: 1, reef: 1 });
+  await expect(lever).toBeHidden(); await expect(page.locator('#sheetControl')).toBeVisible();
+});
+
+test('a boat without an engine says so', async ({ page }) => {
+  await sail(page, 'laser'); await page.keyboard.press('KeyM'); await page.clock.runFor(100);
+  await expect(page.locator('#toast')).toContainText('ingen motor'); expect(await orders(page)).toEqual({});
+});
+
+test('the engine lever on the yacht is the lever on the ferry', async ({ page }) => {
+  await sail(page, 'yacht'); await page.keyboard.press('KeyM'); await page.clock.runFor(500);
+  const shape = id => page.locator(id + ' .bridge-lever').evaluate(e => [...e.querySelectorAll('*')].map(n => n.tagName + '.' + n.className).join(' '));
+  const box = async id => { const b = await page.locator(id).boundingBox(); return [b.x, b.width].map(Math.round); };
+  const own = await shape('#engineLever'), place = await box('#engineLever');
+  await change(page, 'ferry'); await page.clock.runFor(500);
+  expect(await shape('#bridgeLever')).toBe(own); expect(await box('#bridgeLever')).toEqual(place);
 });
 
 test('a grey button says why and gives no order', async ({ page }) => {
@@ -191,6 +214,7 @@ const reach = page => page.evaluate(() => {
   if (more.checkVisibility() && !document.body.classList.contains('dock-open')) more.click();
   for (const group of document.querySelectorAll('#gearDock [data-family]')) {
     if (!group.checkVisibility()) continue;
+    if (group.dataset.tool) { found.push(group.dataset.tool); continue; }
     group.click();
     const fold = document.getElementById('gearFold').getBoundingClientRect();
     if (fold.left >= 0 && fold.right <= innerWidth && fold.top >= 0) found.push(...[...document.querySelectorAll('#gearFold button[data-tool]')].filter(b => b.checkVisibility()).map(b => b.dataset.tool));

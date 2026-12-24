@@ -42,9 +42,11 @@
     }
     chooser(family){
       const text=make('span',{class:'gear-summary'}),button=make('button',{type:'button',class:'gear-pick','aria-label':family.label,'aria-expanded':'false','data-family':family.id},text);
-      button.insertAdjacentHTML('beforeend',CHEVRON);button.onclick=()=>this.foldGroup(family,button);
+      // The engine is one press: on, with the sails down, or off again.
+      if(family.id==='engine'){button.removeAttribute('aria-expanded');button.dataset.tool='engine';button.append(make('kbd',{},'M'));button.onclick=()=>{this.panel.toggleEngine();this.panel.api.focusSea();};}
+      else{button.insertAdjacentHTML('beforeend',CHEVRON);button.onclick=()=>this.foldGroup(family,button);}
       this.groups.push({family,text,button});
-      return make('div',{class:'gear-block'},make('span',{class:'dock-label'},family.label),button);
+      return make('div',{class:'gear-block','data-block':family.id},make('span',{class:'dock-label'},family.label),button);
     }
 
     // ---- The fold-out above the dock -----------------------------------------
@@ -68,11 +70,10 @@
     }
     foldGroup(family,button){
       if(!this.folded.hidden&&this.anchor===button){this.close();return;}
-      if(family.id==='engine'){this.fold(family.tools[0],button);return;}
       this.open(button,family.label,make('div',{class:'gear-buttons',role:'group','aria-label':family.label,style:'--count:'+family.tools.length},...family.tools.map(t=>this.panel.button(t))));
       this.place();
     }
-    // The controls of one tool: a slider, the engine, the pilot or the anchor.
+    // The controls of one tool: a slider, the pilot or the anchor.
     // From a button in an open group they come under the group, and from a key
     // they come alone.
     fold(tool,anchor){

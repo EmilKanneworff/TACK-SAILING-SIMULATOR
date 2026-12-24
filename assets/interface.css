@@ -714,34 +714,34 @@ body.easy-crew #dockForeAft{display:grid;place-items:center;min-height:var(--doc
  }
  #sailingDock .dock-navigation{position:relative;padding-right:68px}
  body:not(.dock-open) #sailingDock .sailing-readings,
- body:not(.dock-open):not(.ferry-mode) #sailingDock .dock-fittings,
- body.ferry-mode:not(.dock-open) :is(#telemetryToggle,.bridge-status,[data-toggle=lights],[data-toggle=searchlight],[data-hold=KeyT]){display:none!important}
- body.ferry-mode:not(.dock-open) #sailingDock .dock-fittings{grid-template-columns:minmax(0,1fr)!important}
+ body:not(.dock-open):not(.lever-mode) #sailingDock .dock-fittings,
+ body.lever-mode:not(.dock-open) :is(#telemetryToggle,.bridge-status,[data-toggle=lights],[data-toggle=searchlight],[data-hold=KeyT]){display:none!important}
+ body.lever-mode:not(.dock-open) #sailingDock .dock-fittings{grid-template-columns:minmax(0,1fr)!important}
  body:not(.dock-open) #sailingDock{background:#0b2933d9}
  body:not(.dock-open) #sailingDock .dock-navigation{border-bottom:0;padding-bottom:0}
- body:not(.dock-open):not(.ferry-mode) #sailingDock > .trim-card{
+ body:not(.dock-open):not(.lever-mode) #sailingDock > .trim-card{
   display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;gap:6px 10px;border:0;padding-top:0
  }
  body:not(.dock-open) #sailingDock .trim-card .card-heading{position:static;width:auto;margin:0}
  body:not(.dock-open) #sailingDock .trim-card .card-heading h3{display:none}
- body:not(.dock-open):not(.ferry-mode) #sailingDock .trim-card :is(.helm-feedback,.sheet-feedback){grid-column:1/-1}
+ body:not(.dock-open):not(.lever-mode) #sailingDock .trim-card :is(.helm-feedback,.sheet-feedback){grid-column:1/-1}
  body:not(.dock-open) #sailingDock .helm-feedback button.keycap{height:64px}
 }
 @media (pointer:coarse) and (max-width:1000px) and (orientation:landscape){
  /* The readings sit between the thumbs, so the panel is one low band. */
- body:not(.dock-open):not(.ferry-mode) #sailingDock{display:block;padding:6px 8px}
- body:not(.dock-open):not(.ferry-mode) #sailingDock .helm-feedback{border:0;padding:0}
- body:not(.dock-open):not(.ferry-mode) #sailingDock .helm-feedback > div:first-child{grid-template-columns:repeat(2,76px) 1fr repeat(2,76px)}
- body:not(.dock-open):not(.ferry-mode) #sailingDock .helm-feedback button.keycap{height:78px}
+ body:not(.dock-open):not(.lever-mode) #sailingDock{display:block;padding:6px 8px}
+ body:not(.dock-open):not(.lever-mode) #sailingDock .helm-feedback{border:0;padding:0}
+ body:not(.dock-open):not(.lever-mode) #sailingDock .helm-feedback > div:first-child{grid-template-columns:repeat(2,76px) 1fr repeat(2,76px)}
+ body:not(.dock-open):not(.lever-mode) #sailingDock .helm-feedback button.keycap{height:78px}
  /* Measure from the dock, not the sail button low in it, to keep the helm free. */
  #sailingDock{contain:layout}
  .sail-plan-panel{position:fixed;left:0;transform:none}
  #sailMessage{margin-bottom:5px}
- body:not(.dock-open):not(.ferry-mode) #sailingDock .dock-navigation{position:absolute;z-index:1;left:180px;right:180px;top:4px}
- body:not(.dock-open):not(.ferry-mode) #sailingDock > .trim-card{display:block}
- body:not(.dock-open):not(.ferry-mode) #sailingDock .trim-card .card-heading{position:absolute;z-index:1;left:180px;bottom:4px}
- body:not(.dock-open):not(.ferry-mode) #sailingDock #sheetControl{position:absolute;z-index:1;left:352px;width:calc(100% - 532px);bottom:9px;margin:0}
- body:not(.dock-open):not(.ferry-mode) #sailingDock :is(.sheet-feedback,#flightCompact){display:none}
+ body:not(.dock-open):not(.lever-mode) #sailingDock .dock-navigation{position:absolute;z-index:1;left:180px;right:180px;top:4px}
+ body:not(.dock-open):not(.lever-mode) #sailingDock > .trim-card{display:block}
+ body:not(.dock-open):not(.lever-mode) #sailingDock .trim-card .card-heading{position:absolute;z-index:1;left:180px;bottom:4px}
+ body:not(.dock-open):not(.lever-mode) #sailingDock #sheetControl{position:absolute;z-index:1;left:352px;width:calc(100% - 532px);bottom:9px;margin:0}
+ body:not(.dock-open):not(.lever-mode) #sailingDock :is(.sheet-feedback,#flightCompact){display:none}
 }
 
 /* B is the default. Keep the other three dock previews available. */
