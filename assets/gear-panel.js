@@ -365,7 +365,7 @@
       if(!repeat){if(tool.view(c).pressed)run(()=>this.turnOff(tool));else this.press(tool);}
       return true;
     }
-    escape(){return !!this.layout?.close();}
+    escape(){return !!this.layout?.close()||!!this.card?.reveal(false);}
 
     // ---- The boat itself -------------------------------------------------
     pointer(){
@@ -373,7 +373,8 @@
       this.sea=sea;this.tip=make('div',{class:'part-tip','aria-hidden':'true',hidden:''},make('b'),make('small'),make('kbd'));
       document.getElementById('hud').append(this.tip);
       sea.addEventListener('pointerdown',event=>{
-        this.hover(null);this.layout?.close();
+        // A part's card waits for the press to end: a drag only turns the camera.
+        this.hover(null);if(!this.card?.shown)this.layout?.close();
         down=event.isPrimary&&event.button===0?{id:event.pointerId,x:event.clientX,y:event.clientY,at:performance.now()}:null;
       });
       sea.addEventListener('pointerup',event=>{
@@ -381,7 +382,7 @@
         if(!from||from.id!==event.pointerId||performance.now()-from.at>450||!this.api.ready())return;
         const touch=event.pointerType!=='mouse';
         if(Math.hypot(event.clientX-from.x,event.clientY-from.y)>(touch?10:5))return;
-        this.pressPart(global.SailingGearView?.pick(this.api.scene(),event.clientX,event.clientY,touch?24:14));
+        this.card?.press(global.SailingGearView?.pick(this.api.scene(),event.clientX,event.clientY,touch?24:14)||null,event);
       });
       sea.addEventListener('pointercancel',()=>{down=null;});
       sea.addEventListener('pointermove',event=>{
@@ -396,28 +397,19 @@
     }
     hover(part,x=0,y=0){
       if(!part&&!this.hovered)return;
-      const tool=part&&this.tool(part),{setText}=this.api;
+      const {setText}=this.api;
       if(part!==this.hovered){
-        this.hovered=part;this.sea.classList.toggle('on-part',!!part);this.light(part);this.tip.hidden=!tool;
-        if(tool){
-          const v=tool.view(this.context()),[name,state,key]=this.tip.children;
-          setText(name,v.name||tool.name);setText(state,v.off&&!v.pressed&&!tool.sail?v.off:v.full||v.state);
-          setText(key,tool.hint||'');key.hidden=!tool.hint;
+        const about=part&&this.card?.actions.describe(part);
+        this.hovered=part;this.sea.classList.toggle('on-part',!!about);this.light(part);this.tip.hidden=!about;
+        if(about){
+          const [name,state,key]=this.tip.children;
+          setText(name,about.name);setText(state,about.reason||about.state);setText(key,about.key||'');key.hidden=!about.key;
         }
       }
-      if(tool)this.tip.style.transform='translate('+Math.min(x+16,innerWidth-this.tip.offsetWidth-8)+'px,'+Math.max(8,y-40)+'px)';
+      if(!this.tip.hidden)this.tip.style.transform='translate('+Math.min(x+16,innerWidth-this.tip.offsetWidth-8)+'px,'+Math.max(8,y-40)+'px)';
     }
-    light(part){const scene=this.api.scene?.();if(scene)global.SailingGearView?.highlight(scene,part);}
-    pressPart(part){
-      const tool=part&&this.tool(part);if(!tool)return;
-      if(tool.sail){
-        // The canvas is large and is pressed by accident. Choosing which sail
-        // the sheet trims is harmless.
-        this.api.chooseSail(tool.sail);const v=tool.view(this.context());
-        this.say(v.name+': '+v.full+'. Skødet styrer det nu.',3);return;
-      }
-      this.press(tool,this.layout?.buttonOf(tool.id));
-    }
+    // The part whose card is open stays lit.
+    light(part){const scene=this.api.scene?.();if(scene)global.SailingGearView?.highlight(scene,part||this.card?.shown||null);}
   }
   const sailIcon=type=>'<span class="sail-plan-icon" data-shape="'+type+'" aria-hidden="true"><i></i></span>';
   // Boats without the gear simulation still sail; they only have no gear.

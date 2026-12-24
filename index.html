@@ -473,6 +473,7 @@ body.easy-crew .pose-buttons{display:none}
 </style>
 <link rel="stylesheet" href="assets/interface.css">
 <link rel="stylesheet" href="assets/gear-dock.css">
+<link rel="stylesheet" href="assets/part-card.css">
 </head>
 <body>
 <canvas id="sea" tabindex="-1" aria-label="3D-sejlads. Venstre og højre styrer. Op og ned trimmer sejlet."></canvas><div id="lensDrops" aria-hidden="true"></div><div id="vignette"></div>
@@ -1571,6 +1572,8 @@ if(typeof module!=='undefined'&&module.exports)module.exports=SailingMap;
 <script src="assets/gear-view.js"></script>
 <script src="assets/gear-panel.js"></script>
 <script src="assets/gear-dock.js"></script>
+<script src="assets/part-actions.js"></script>
+<script src="assets/part-card.js"></script>
 <script src="assets/slim-dock.js"></script>
 <script src="assets/sky-daylight.js"></script>
 <script src="assets/surface-textures.js"></script>
@@ -6971,7 +6974,7 @@ function bind(){
     };
   }
   const controlKeys=new Set([...continuousKeys,'KeyQ','KeyE','Space','KeyC','KeyR','KeyH','KeyV','KeyB','KeyG','Digit0','Numpad0','Digit1','Digit2','Digit3','Digit7','Numpad7','Numpad1','Numpad2','Numpad3','Backquote']);
-  const sailingFields=new Set(['sheetControl','bridgeThrottle','reefSetting','foreAftSetting','mobileForeAft','headsailSetting','gear-furl','gear-vang','gear-traveller']);
+  const sailingFields=new Set(['sheetControl','bridgeThrottle','reefSetting','foreAftSetting','mobileForeAft','headsailSetting','gear-furl','gear-vang','gear-traveller','part-sheet','part-throttle','part-fore-aft']);
   const sailingLetters=new Set(['KeyA','KeyD','KeyW','KeyS','KeyZ','KeyX','KeyQ','KeyE']);
   window.addEventListener('keydown',e=>{
     if(e.code==='Escape'){
@@ -7158,6 +7161,8 @@ function createGearPanel(){
     toggleSail:type=>{toggleSail(type);updateUI();},
     chooseSail:type=>{if(sailWork(type,P.configFor(state)).level>.001){trimSail=type;nextTrimSail=null;updateUI();}}});
   panel.layout=new globalThis.TackDock(panel);
+  panel.card=new globalThis.TackPartCard(panel,{bridge:()=>bridge,holdKey,sailMessage:type=>sailPanelMessage(P.configFor(state),type),setSheet,
+    sheet:type=>{const line=trimLineOf(type),applied=appliedTrimLine(line);return {can:canTrimSail(type)&&!R.active(state)&&!state.capsized,chosen:type===trimSail,value:line==='extra'?applied:P.trimFromSheet(applied,P.configFor(state))};}});
   return panel;
 }
 function input(){

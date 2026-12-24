@@ -24,7 +24,7 @@
       for(const button of document.querySelectorAll('.tools button'))if(!button.title&&!button.getAttribute('aria-label'))button.title=button.textContent.trim();
     }
     build(){
-      this.close();this.groups=[];
+      this.close();this.panel.card?.reveal(false);this.groups=[];
       this.gear.replaceChildren(...this.families().map(f=>this.chooser(f)));
       this.gear.hidden=!this.gear.childElementCount;
     }
@@ -48,15 +48,17 @@
     }
 
     // ---- The fold-out above the dock -----------------------------------------
-    open(anchor,label,content){
-      this.close();document.getElementById('sailPlan').open=false;
-      this.anchor=anchor;this.folded.setAttribute('aria-label',label);
+    // A part of the boat has its card here too. It finds its own place.
+    open(anchor,label,content,card){
+      this.close();this.panel.card?.reveal(false);document.getElementById('sailPlan').open=false;
+      this.anchor=anchor;this.card=card||null;this.folded.setAttribute('aria-label',label);
       const done=make('button',{type:'button',class:'gear-close','aria-label':'Luk'},'×');done.onclick=()=>this.close(true);
       this.folded.replaceChildren(make('div',{class:'gear-fold-top'},make('b',{},label),done),content);
-      this.folded.hidden=false;anchor.setAttribute('aria-expanded','true');this.place();
+      this.folded.hidden=false;anchor?.setAttribute('aria-expanded','true');this.place();
     }
     place(){
       if(this.folded.hidden)return;
+      if(this.card){this.card.place(this.folded);return;}
       // With the dock put away the fold-out stands at the bottom of the screen.
       const seen=this.dock.getBoundingClientRect(),dock=seen.height?seen:new DOMRect(0,innerHeight-30,innerWidth,30),at=this.anchor?.getClientRects().length&&this.anchor!==this.dock?this.anchor.getBoundingClientRect():dock,width=this.folded.offsetWidth;
       this.folded.style.left=Math.max(8,Math.min(Math.max(dock.right-width,8),at.left+at.width/2-width/2))+'px';
@@ -91,16 +93,12 @@
       if(this.folded.hidden)return false;
       const anchor=this.anchor;anchor?.setAttribute('aria-expanded','false');
       this.panel.drop(this.folded);this.folded.hidden=true;this.anchor=this.control=this.inside=this.lowered=null;
+      const card=this.card;this.card=null;card?.closed(focus);
       if(focus&&anchor?.getClientRects().length)anchor.focus({preventScroll:true});
       return true;
     }
-    // Where a tool's controls belong when a key asks for them.
-    buttonOf(id){
-      for(const {root,tool} of this.panel.views.values())if(tool.id===id&&root.getClientRects().length)return root;
-      return this.groups.find(g=>g.family.tools.some(t=>t.id===id))?.button||this.dock;
-    }
     update(c){
-      this.control?.sync(c);
+      this.card?.sync(c);this.control?.sync(c);
       for(const g of this.groups){const text=this.summary(g.family);this.panel.api.setText(g.text,text);if(g.said!==text)g.button.title=g.family.label+': '+(g.said=text);}
     }
   }

@@ -1,0 +1,69 @@
+/* The card beside a part of the boat, and the names on all the parts. The card
+   is the dock's fold-out with the dock's colours, buttons and sliders. */
+.gear-fold.part-card{width:300px;background:#143540f2}
+.part-card .gear-fold-top{justify-content:flex-start;gap:8px}
+.part-card .gear-fold-top b{white-space:nowrap}
+.part-card .gear-close{margin-inline-start:auto}
+.card-state{overflow:hidden;color:#b9d2d2;font-size:12px;white-space:nowrap;text-overflow:ellipsis;font-variant-numeric:tabular-nums}
+.part-card [hidden]{display:none!important}
+.part-card kbd,.part-label kbd{padding:0 5px;border:1px solid #ffffff44;border-radius:5px;color:#b9d2d2;font:inherit;font-size:11px;font-weight:400;line-height:16px;white-space:nowrap}
+.card-body,.card-field{display:grid;gap:7px;min-width:0}
+.card-body{gap:11px}
+.card-line{display:flex;align-items:center;justify-content:space-between;gap:10px;color:#c9dcdc;font-size:12px}
+.card-line :is(output,b){color:var(--cream);font-size:13px;font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap}
+.card-title{padding-top:9px;border-top:1px solid var(--line);font-size:13px}
+.card-note{margin:0;color:#c9dcdc;font-size:12px;line-height:1.35}
+.card-row{display:grid;grid-template-columns:repeat(auto-fit,minmax(84px,1fr));gap:5px}
+.card-choice{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:5px}
+.card-act{
+ display:flex;align-items:center;justify-content:center;gap:7px;min-width:0;min-height:36px;padding:3px 8px;border:1px solid var(--line);border-radius:8px;background:#a0d0d014;color:var(--cream);
+ font-size:12px;line-height:1.2;touch-action:manipulation;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none;
+}
+.card-act:hover{border-color:#73a5a7}
+.card-act:active{background:#a0d0d033}
+.part-card :is(button,input):focus-visible,.part-label:focus-visible,.parts-toggle:focus-visible{outline:2px solid var(--orange);outline-offset:2px}
+.card-act[aria-pressed=true]{background:#92eddb;border-color:#92eddb;color:#092833;font-weight:650}
+.card-act[aria-pressed=true] kbd{border-color:#0928334d;color:#17474a}
+.card-act[aria-disabled=true]{opacity:.55;cursor:default}
+.card-main{min-height:46px;border-color:#7ae4cf;background:#235662;font-size:14px;font-weight:650}
+.card-main:hover{border-color:#7ae4cf;background:#2b6673}
+.card-slide{display:flex;align-items:center;gap:8px}
+.card-slide .sheet-range{flex:1;min-width:0;height:5px;margin:9px 0;background:linear-gradient(to right,#7be3ce var(--fill,0%),#41626c var(--fill,0%))}
+.card-slide .sheet-range:disabled{opacity:.45}
+.card-end{padding-inline:9px}
+.part-card .gear-buttons{grid-template-columns:repeat(var(--count),minmax(0,1fr))}
+.part-card .gear-card{min-width:0;padding:8px 2px 6px}
+.part-card .gear-card :is(.gear-name,.gear-state){font-size:11px}
+.part-card .tile-key{position:absolute;left:calc(50% + 14px);top:24px;padding:0 3px;border:0;font-size:10px}
+.part-card .gear-card[data-on] .tile-key{color:#17474a}
+.part-card .gear-controls{width:auto;min-width:0}
+/* The card's first button already drops and weighs the anchor. */
+.part-card [data-detail=anchor] .gear-row>button:nth-of-type(3){display:none}
+
+/* What belongs to what */
+.part-lines{position:fixed;inset:0;z-index:7;width:100%;height:100%;pointer-events:none}
+.part-lines path{fill:none;stroke:#7ae4cf;stroke-width:1.3;opacity:.75}
+.part-lines circle{fill:#0a1f26;stroke:#7ae4cf;stroke-width:1.6}
+
+/* The names on all the parts, and the button that brings them out */
+.part-map{position:fixed;inset:0;z-index:8;pointer-events:none}
+.part-label{
+ position:absolute;left:0;top:0;display:flex;align-items:center;gap:7px;min-height:28px;padding:3px 9px;border:1px solid #7ae4cf66;border-radius:8px;background:#0a1f26e6;color:var(--cream);
+ font-size:12px;white-space:nowrap;pointer-events:auto;touch-action:manipulation;-webkit-tap-highlight-color:transparent;
+}
+.part-label:is(:hover,:focus-visible){border-color:#7ae4cf;background:#1b4250}
+.parts-toggle{left:calc(var(--dock-left,12px) + 76px);width:40px}
+.parts-toggle svg,.dock-away .parts-toggle svg{width:16px;height:16px;stroke-width:1.7;transform:none}
+.parts-toggle[aria-pressed=true]{background:#92eddb;color:#092833}
+.dock-slim:not(.dock-side) .parts-toggle{right:calc(50% + var(--slim-half,260px) + 66px)}
+.clear-view :is(.part-map,.part-lines,.parts-toggle){display:none}
+
+@media(pointer:coarse) and (max-width:1000px){
+ .part-card :is(.card-act,.gear-close){min-width:44px;min-height:44px}
+ .part-card .sheet-range{min-height:26px;touch-action:none}
+ .part-card kbd,.part-label kbd{display:none}
+ .part-label{min-width:44px;min-height:44px;justify-content:center;padding-inline:11px}
+ .parts-toggle{left:auto;right:92px;width:48px}
+ .dock-slim:not(.dock-side) .parts-toggle{right:92px}
+}
+@media(forced-colors:active){.part-lines path,.part-lines circle{stroke:CanvasText}}
