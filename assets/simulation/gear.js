@@ -45,7 +45,7 @@ const BOTTOM={
 };
 // Mooring lines: stiffness EA and the pull of the crew that takes them in.
 const LINE={laser:[1.5e4,120],dinghy:[6e4,450],yacht:[1.2e5,900],ac75:[1.6e5,1800],ac72:[1.6e5,1800],ferry:[2.4e5,1600]};
-const FENDER={dinghy:.18,yacht:.25,ferry:.25};
+const FENDER={dinghy:.18,yacht:.25,ferry:.35};
 // How long the crew hauls before they say what is wrong.
 const BERTH_SECONDS=25;
 const LINE_ORDER=[[.42,.22],[-.42,-.22],[.20,-.32],[-.20,.32]];
@@ -591,7 +591,8 @@ const fenderPad=(s,c)=>(FENDER[c.id]||0)*(s.gear?.fenders??0);
 // Acceleration of a hull station against the quay. The fender gives first; a
 // hit that flattens it meets the hard side behind it.
 function fenderForce(pad,penetration,approach,hard){
- const soft=clamp(62*Math.min(penetration,pad)-13*approach,0,28);
+ // A thick fender takes the same blow over a longer way.
+ const give=Math.min(1,.25/pad)**2,soft=give*clamp(62*Math.min(penetration,pad)-13*approach,0,28);
  return penetration>pad?soft+hard(penetration-pad):soft;
 }
 
