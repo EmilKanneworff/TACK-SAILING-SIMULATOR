@@ -197,7 +197,8 @@ test('the engines sound at the pitch of their revolutions, and are still when th
 
 test('another player sees her sail, with her helmsman, her lights and a wake at any distance', async ({ browser }) => {
   test.setTimeout(90000);
-  const live = String(Number(PORT) - 1000), service = spawn(process.execPath, ['server/index.js'], { env: { ...process.env, PORT: live }, stdio: ['ignore', 'pipe', 'inherit'] });
+  // The public set-up: the host's own browser sails every boat, in a worker.
+  const live = String(Number(PORT) - 1000), service = spawn(process.execPath, ['server/index.js'], { env: { ...process.env, PORT: live, TACK_LIVE_AUTHORITY: 'browser' }, stdio: ['ignore', 'pipe', 'inherit'] });
   const contexts = [], errors = [];
   try {
     await new Promise((resolve, reject) => { service.stdout.once('data', resolve); service.once('error', reject); });
