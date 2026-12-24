@@ -467,9 +467,10 @@ function anchorOrder(s,c,g,ask,env,dt){
   a.fall=Math.max(0,a.fall+run(-LINE_SPEED.haul,a.fall+.05)*dt);a.rode=a.fall;
   if(!a.fall){delete g.anchor;return;}
   // The line is taut. The anchor slides in along the bottom until the line is
-  // shorter than the depth, and then swings in under the bow.
+  // nearly as short as the depth, and then lifts and swings in under the bow.
   a.bed=bedAt(a.x,a.y);
-  const height=bow.z-a.bed,away=off(),reach=a.fall>height?Math.min(away,Math.sqrt(a.fall*a.fall-height*height)):Math.min(away*Math.exp(-dt/.7),a.fall*.8);
+  const height=bow.z-a.bed,away=off(),near=a.fall>height?Math.min(away,Math.sqrt(a.fall*a.fall-height*height)):Math.min(away*Math.exp(-dt/.7),a.fall*.8);
+  const reach=Math.min(a.fall,Math.max(near,away-LINE_SPEED.haul*1.5*dt));
   if(away>1e-6){a.x=bow.x+(a.x-bow.x)*reach/away;a.y=bow.y+(a.y-bow.y)*reach/away;}
   return;
  }
@@ -511,10 +512,12 @@ function anchorLoad(s,c,g,frame,dt,pull){
  a.capacity=most*(.18+.82*a.set);
  // Hauled home at a steep angle it is not dragged but broken out.
  if(a.heave>1&&line.uplift>0&&line.H>a.capacity)a.loose=true;
- const resist=1.4*a.capacity+40,speed=line.H>a.capacity?Math.min(1.2,(line.H-a.capacity)/resist):0;
+ const resist=1.4*a.capacity+40,ploughs=a.capacity+1.2*resist;let speed=line.H>a.capacity?Math.min(1.2,(line.H-a.capacity)/resist):0;
  // A taut chain hardly stretches, so a wave can ask for any pull. The boat
  // never feels more than the anchor gives while it ploughs through the bottom.
- const share=line.H>a.capacity?Math.min(1,(a.capacity+1.2*resist)/line.H):1,HL=line.H*share,V=line.V*share;
+ // Hauled in or towed faster than that it comes along: the line gets no longer.
+ if(line.H>ploughs)speed+=Math.max(0,X-Math.sqrt(Math.max(0,a.rode**2-(bow.z-a.bed)**2))*(1+ploughs/k.EA))/dt;
+ const share=line.H>a.capacity?Math.min(1,ploughs/line.H):1,HL=line.H*share,V=line.V*share;
  const drag=HL?clamp(.25*c.mass*away*HL/(HL+.01*c.mass*G),-HL,HL):0,H=HL+drag;
  pull(point,H*nx,H*ny,-V);
  a.load=H;a.tension=Math.hypot(H,V);a.uplift=line.uplift;

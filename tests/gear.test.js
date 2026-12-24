@@ -246,6 +246,26 @@ test('the anchor is home within half a minute in ten metres, later in a gale, an
   assert.ok(peak < 25e3, String(peak));
 });
 
+test('an anchor that loses its hold while it is hauled comes along with its line', () => {
+  // Hauled just as it begins to bite, in five metres, it tears loose.
+  for (const [id, lie] of [['yacht', 56], ['yacht', 60], ['dinghy', 45], ['ac75', 60]]) {
+    const boat = lieAt(id, 8, lie, {}, 5);
+    let last = null, over = 0, jump = 0;
+    boat.stages.length = 0;
+    const time = boat.run(false, 40, s => {
+      const a = s.gear.anchor;
+      if (!a) return;
+      const bow = P.bodyPoint(s, Gear.bowPoint(sim.profiles.get(id)));
+      over = Math.max(over, Math.hypot(a.x - bow.x, a.y - bow.y) - a.rode);
+      if (last) jump = Math.max(jump, Math.hypot(a.x - last.x, a.y - last.y));
+      last = { x: a.x, y: a.y };
+    });
+    assert.ok(time < 20, id + ' ' + time);
+    assert.ok(boat.stages.includes('lifting'), id + ' ' + boat.stages);
+    assert.ok(over < .6 && jump < .4, id + ' ' + over + ' ' + jump);
+  }
+});
+
 test('the anchor tells where it is in its work, from the splash until it is home', () => {
   const boat = lieAt('dinghy', 9, 70);
   assert.deepEqual(boat.stages.slice(0, 4), ['falling', 'paying', 'slack', 'tightening']);
