@@ -160,14 +160,15 @@
     // Near the part, clear of the hull, and over as little else as possible.
     choose(room,width,height){
       const G=global.TackPartGrips,part=G.locate(this.scene,this.shown,this.floor)||this.from||{x:innerWidth/2,y:room.bottom/2},{hull,rig}=G.outline(this.scene)||{hull:{left:part.x-60,right:part.x+60,top:part.y-40,bottom:part.y+40}},gap=26;
-      const things=[[hull,4],[rig||hull,.5]];
+      const things=[[hull,7],[rig||hull,.5]];
       for(const [selector,weight] of [['#hud .tools',2],['#courseCard',.6],['#coach',1],['#sailingDock',.4],['.dock-toggle',9]])for(const e of document.querySelectorAll(selector)){const box=e.getBoundingClientRect();if(box.height)things.push([box,weight]);}
       const xs=[hull.right+gap,hull.left-gap-width,part.x+gap,part.x-gap-width,(rig||hull).right+gap,(rig||hull).left-gap-width,part.x-width/2,room.left,room.right-width],ys=[part.y-height/2,part.y-44,hull.top-gap-height,hull.bottom+gap,room.top,room.bottom-height-30,room.bottom-height];
-      let best=null,least=Infinity;
+      // A sail is large, and much of it still shows behind the card.
+      const hides=this.panel.tool(this.shown)?.sail?12:60;let best=null,least=Infinity;
       for(const x0 of xs)for(const y0 of ys){
         const x=clamp(x0,room.left,Math.max(room.left,room.right-width)),y=clamp(y0,room.top,Math.max(room.top,room.bottom-height)),box={left:x,top:y,right:x+width,bottom:y+height};
         const dx=Math.max(x-part.x,0,part.x-x-width),dy=Math.max(y-part.y,0,part.y-y-height);
-        let cost=Math.hypot(dx,dy)*.06+(dx||dy?0:60);for(const [thing,weight] of things)cost+=overlap(box,thing)*weight/700;
+        let cost=Math.hypot(dx,dy)*.06+(dx||dy?0:hides);for(const [thing,weight] of things)cost+=overlap(box,thing)*weight/700;
         if(cost<least){least=cost;best={x,y};}
       }
       return best;

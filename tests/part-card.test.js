@@ -63,10 +63,10 @@ const find = (page, part, reach = 14) => page.evaluate(({ part, reach }) => {
 }, { part, reach });
 // Some parts are hidden behind a sail or the hull. Then the player takes
 // another view of the boat.
-async function press(page, part) {
+async function press(page, part, touch) {
   for (let turn = 0; turn < 14; turn++) {
-    const at = await find(page, part);
-    if (at) { await page.mouse.click(at.x, at.y); await page.clock.runFor(100); if (await card(page).isVisible()) return true; }
+    const at = await find(page, part, touch ? 24 : 14);
+    if (at) { await (touch ? page.touchscreen.tap(at.x, at.y) : page.mouse.click(at.x, at.y)); await page.clock.runFor(100); if (await card(page).isVisible()) return true; }
     else { await page.keyboard.press('KeyC'); await page.clock.runFor(400); }
   }
   return false;
@@ -97,9 +97,12 @@ for (const boat of Object.keys(PARTS)) test(boat + ': a press on each part opens
 
 test('a card closes again, and a drag on the sea never opens one', async ({ page }) => {
   await sail(page, 'laser');
-  const at = await find(page, 'main');
-  await page.mouse.move(at.x, at.y); await page.clock.runFor(100);
-  await expect(page.locator('.part-tip')).toContainText('Storsejl');
+  // The sail swings out at first, so the mouse goes after it.
+  let at;
+  await expect(async () => {
+    at = await find(page, 'main'); await page.mouse.move(at.x, at.y); await page.clock.runFor(100);
+    await expect(page.locator('.part-tip')).toContainText('Storsejl', { timeout: 200 });
+  }).toPass({ timeout: 20000 });
   await page.mouse.down(); await page.mouse.move(at.x + 60, at.y, { steps: 4 }); await page.mouse.up();
   await expect(card(page)).toBeHidden();
   await reach(page, 'main'); await expect(card(page)).toBeVisible();
@@ -241,7 +244,7 @@ test.describe('on a phone', () => {
       expect(wrong, part).toEqual([]);
       await card(page).getByRole('button', { name: 'Luk' }).tap(); await expect(card(page)).toBeHidden();
     }
-    const at = await find(page, 'main', 24); await page.touchscreen.tap(at.x, at.y); await page.clock.runFor(100);
+    expect(await press(page, 'main', true)).toBe(true);
     await expect(card(page)).toHaveAttribute('data-part', 'main');
   });
 });

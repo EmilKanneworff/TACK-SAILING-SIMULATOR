@@ -379,7 +379,7 @@
       });
       sea.addEventListener('pointerup',event=>{
         const from=down;down=null;
-        if(!from||from.id!==event.pointerId||performance.now()-from.at>450||!this.api.ready())return;
+        if(!from||from.id!==event.pointerId||performance.now()-from.at>700||!this.api.ready())return;
         const touch=event.pointerType!=='mouse';
         if(Math.hypot(event.clientX-from.x,event.clientY-from.y)>(touch?10:5))return;
         this.card?.press(global.SailingGearView?.pick(this.api.scene(),event.clientX,event.clientY,touch?24:14)||null,event);
