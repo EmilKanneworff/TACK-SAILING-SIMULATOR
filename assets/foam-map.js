@@ -210,7 +210,7 @@ class FoamMap{
       }
       // The water from both sides lets go at the corners of the stern and
       // tumbles into the dead water behind it, and the whole breadth churns on.
-      const half=w(stern+.2),tear=smooth(1.6,4.2,V)*upright,now=at(stern,0),churn=smooth(.5,3.6,V)*upright;
+      const half=w(stern+.2),tear=smooth(2.0,4.6,V)*upright,now=at(stern,0),churn=smooth(.5,3.6,V)*upright;
       const from=trail.stern&&Math.hypot(now.x-trail.stern.x,now.z-trail.stern.z)<3?trail.stern:now,turn={x:a.rx,z:-a.ry},dir=trail.dir||turn;
       this.band([[from,dir],[now,turn],[at(stern+.4,0),turn]].map(([c,d])=>({a:{x:c.x-d.x*(half+.35),z:c.z-d.z*(half+.35)},b:{x:c.x+d.x*(half+.35),z:c.z+d.z*(half+.35)},amount:[0,0,.75*churn,churn]})),0);
       // The white water goes on being made for a second behind her.

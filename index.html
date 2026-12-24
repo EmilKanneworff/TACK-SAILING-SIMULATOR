@@ -2201,7 +2201,7 @@ class SailingScene {
           vec4 speck=waterDetail>.8?tornWater(onFoam.yx+.03*grain.zw,.61,0.):vec4(0.);
           // Fresh foam lies in clumps. Old foam is drawn out in threads.
           float field=(.66*lumps.x+.60*mix(grain.y,grain.x,fresh)+.42*mix(speck.y,speck.x,fresh))/(waterDetail>.8?.985:.892);
-          float over=field-foamLevel(white),soft=mix(.42,1.7,blurred);
+          float over=field-foamLevel(white),soft=mix(.42,1.7,blurred)+.30*smoothstep(8.,30.,distanceToEye);
           float cover=smoothstep(-soft,soft,over)*smoothstep(.012,.07,white);
           // Thick foam hides the water. A thin film lets it through.
           float thick=clamp(.30+.45*laid.x+.42*over,.12,1.);
