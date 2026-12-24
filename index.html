@@ -2060,10 +2060,12 @@ class SailingScene {
             // The wavelets too small to draw: half of the slope variance
             // .003+.00512 U that Cox and Munk (1954) measured in sun glitter.
             float spread=sqrt(.5*(.003+.00512*air.z));
+            // Chosen here: the ripples make the screen derivatives jump from one
+            // block of pixels to the next, and the picture with them.
             float blur=clamp(log2(1.+bend*spread*170.),.12+.8*disturbed,4.5);
             vec4 boat=vec4(0.);
             for(int i=-2;i<=2;i++){vec2 at=reflectedUV+upright*spread*float(i)*.75;
-              boat+=texture2D(boatReflection,clamp(at,0.,1.),blur)*(i==0?.32:abs(i)==1?.23:.11);}
+              boat+=textureLod(boatReflection,clamp(at,0.,1.),blur)*(i==0?.32:abs(i)==1?.23:.11);}
             boat*=smoothstep(-.1,.04,min(reflectedUV.x,reflectedUV.y))*smoothstep(1.1,.96,max(reflectedUV.x,reflectedUV.y));
             reflection=mix(reflection,boat.rgb/max(.16,boat.a),clamp(boat.a*.8,0.,.8));
           }
@@ -4910,7 +4912,7 @@ class SailingScene {
         // it right where the bottom first meets the sea.
         const ahead=1-this.T.MathUtils.clamp(((fx.leadingEdge?.[side]??x)-x)/(this.model.length*.34),0,1);
         const skim=(fx.planing||0)*Math.hypot(hit.relativeX,hit.relativeY)*.30*ahead;
-        const throwOff=global.SailingSpraySheet.launch(normal,{x:hit.relativeX,y:hit.relativeZ,z:-hit.relativeY},skim);
+        const throwOff=global.SailingSpraySheet.launch(normal,{x:hit.relativeX,y:hit.relativeZ,z:-hit.relativeY},skim,2*w);
         data.launch[i]={...(throwOff||{into:0,strength:0,vx:0,vz:0,vh:0}),waterX:hit.waterX,waterY:hit.waterY};
       }
       const l=data.launch[i],wind=s.wind||{vx:0,vy:0};

@@ -20,12 +20,17 @@
    * right angles to the planking, so a blunt bow, a slamming bow and a flat
    * planing bottom all follow the same rule. normal points out of the hull,
    * slip is the velocity of the planking through the water, both with y up.
-   * skim is the extra push under the leading edge of a planing bottom. */
-  function launch(normal,slip,skim=0){
+   * skim is the extra push under the leading edge of a planing bottom.
+   * The jet only tears loose when the hull arrives faster than the heap in
+   * front of it can run off as a wave, and a wave as long as the hull is wide
+   * there runs sqrt(g width/2 pi). Slower than that the water just rises.
+   * A planing bottom has already outrun that wave: there the jet never stops. */
+  function launch(normal,slip,skim=0,width=1){
     const into=Math.max(0,normal.x*slip.x+normal.y*slip.y+normal.z*slip.z)+skim;
     if(!(into>.12))return null;
     const across=Math.hypot(normal.x,normal.z),down=Math.max(0,-normal.y),way=Math.hypot(slip.x,slip.z);
-    const jet=Math.min(into*(1+Math.min(3.85,1.55*down/Math.max(.05,across))),1.5+.62*way);
+    const wave=Math.sqrt(G*Math.max(.2,width)/(2*Math.PI)),torn=Math.max(smooth(.35*wave,1.3*wave,into),smooth(.02,.25,skim));
+    const jet=Math.min(into*(1+torn*Math.min(3.85,1.55*down/Math.max(.05,across))),1.5+.62*way);
     const flat=across>1e-4?1/across:0;
     // Along the planking, and the push of the planking itself on top.
     const side=down*jet*.85+across*into*.8,rise=Math.max(across*jet*.9,.21*jet)+.2*into;
