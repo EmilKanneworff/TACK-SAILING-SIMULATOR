@@ -1570,6 +1570,7 @@ if(typeof module!=='undefined'&&module.exports)module.exports=SailingMap;
 <script src="assets/gear-view.js"></script>
 <script src="assets/gear-panel.js"></script>
 <script src="assets/gear-dock.js"></script>
+<script src="assets/slim-dock.js"></script>
 <script src="assets/sky-daylight.js"></script>
 <script src="assets/surface-textures.js"></script>
 <script src="assets/scene-resources.js"></script>
@@ -5842,7 +5843,7 @@ const autoStartQuality=modestDevice?'low':'balanced';
 let state,previous,world,course,raceMap,previewMap,startLocationMap,startLocationChoice,editor,started=false,paused=false,modalPaused=false,mode='free',
   cameraMode=dinghyTrial?3:waveTrial?2:personal.camera,quality=personal.quality,effectiveQuality=quality==='auto'?autoStartQuality:quality,debug=false;
 let acc=0,lastFrame=0,lastUi=0,frames=0,fps=60,fpsWindow=0,toastTime=0,coursePauseAt=null;
-let speedReadout=null;
+let speedReadout=null,slimDock=null;
 const renderTiers=['high','balanced','low','minimum'];
 const qualityChoices=['auto','low','balanced','high','ultra'],qualityNames=['Auto','Lav','Mellem','Høj','Ultra'];
 function syncQualityControl(){
@@ -6856,7 +6857,10 @@ function bind(){
   const layoutHud=()=>{
     layoutFrame=0;
     const dock=$('sailingDock').getBoundingClientRect();
-    const footer=dock.height?Math.max(0,Math.ceil(innerHeight-dock.top)):0;
+    // The narrow dock may stand alone, or over the steering keys of a phone.
+    document.documentElement.style.setProperty('--keys-height',(dock.height?Math.ceil(innerHeight-dock.top):0)+'px');
+    const narrow=document.body.classList.contains('dock-side')?null:slimDock?.root.getBoundingClientRect();
+    const footer=Math.max(0,...[dock,narrow].map(box=>box?.height?Math.ceil(innerHeight-box.top):0));
     // In a narrow window the notices stand to the left, over the dock's tab.
     const noticeBottom=footer+(!touchLayout.matches&&innerWidth<=850?28:8);
     const vars=document.documentElement.style;
@@ -7067,12 +7071,18 @@ function bind(){
   window.addEventListener('pointermove',event=>{if(look.held){look.move(event);sea.classList.toggle('looking',look.held);}});
   for(const type of ['pointerup','pointercancel','lostpointercapture'])sea.addEventListener(type,event=>{look.lift(event);sea.classList.toggle('looking',look.held);});
   sea.addEventListener('contextmenu',event=>event.preventDefault());
-  // The dock can be put away. On a touch screen the steering keys stay.
+  // The dock has three stages: whole, narrow with the main readings, and put
+  // away. On a touch screen the steering keys stay in all of them.
+  const slimFace=globalThis.TackSlimDock.FACES[(+new URLSearchParams(location.search).get('smal')||3)-1]||'mixed';
+  slimDock=new globalThis.TackSlimDock(slimFace);$('hud').append(slimDock.root);
+  let dockStage=0;
   const toggleDock=()=>{
-    const away=document.body.classList.toggle('dock-away'),name=away?'Vis bjælken':'Skjul bjælken';
+    dockStage=(dockStage+1)%3;
+    const slim=dockStage===1,away=dockStage===2,name=['Gør bjælken smal','Skjul bjælken','Vis bjælken'][dockStage];
+    document.body.classList.toggle('dock-slim',slim);document.body.classList.toggle('dock-side',slim&&slimFace==='side');document.body.classList.toggle('dock-away',away);slimDock.show(slim);
     const button=$('dockToggle');
-    button.setAttribute('aria-expanded',String(!away));button.setAttribute('aria-label',name);button.title=name+' (7)';
-    if(away){$('sailPlan').open=false;gear.escape();toggleMobileCrew(false);toggleTelemetry(false);}
+    button.setAttribute('aria-expanded',String(!dockStage));button.setAttribute('aria-label',name);button.title=name+' (7)';
+    if(dockStage){$('sailPlan').open=false;gear.escape();toggleMobileCrew(false);toggleTelemetry(false);}
     sea.focus({preventScroll:true});updateUI();
   };
   $('dockMore').onclick=()=>{
@@ -7666,7 +7676,7 @@ function coachText(instruments){
   if(state.capsized)return ['Båden er kæntret',physicalCapsize?'Fysisk prøve · R starter forfra':state.capsizeMotion?'Skødet slækkes':'Automatisk opretning starter',true];
   if(state.crewOut&&!state.crewDry)return ['Sejleren er i vandet','Den tomme jolle rejser sig · sejleren kravler ombord igen',true];
   if(isFerry()){
-    if(state.ground?.dockId&&!state.motor?.moored)return ['Kontakt med kajen','Sæt motoren i stop, og skub fri med bovpropellen',true];
+    if(state.ground?.dockId&&!state.motor?.moored)return ['Kontakt med kajen','Sæt motoren i neutral, og skub fri med bovpropellen',true];
     if(state.ground?.contact)return ['Kontakt med havbunden','Bak stille ud mod dybere vand',true];
     const advice=bridge.advice(state);if(advice)return advice;
   }
@@ -7854,6 +7864,7 @@ function updateUI(now=performance.now()){if(!state||!course)return;
   if(dockVariant==='b')updateSailingReadings(i,heelText,now);
   setText($('heel'),fmt(Math.abs(state.heel)/DEG,0)+'° '+(state.heel>=0?'SB':'BB'));$('heelDot').style.left=(50+clamp(state.heel/DEG,-45,45)/45*48)+'%';$('heelDot').style.background=Math.abs(state.heel)>25*DEG?'var(--orange)':'var(--teal)';
   bridge?.update(state);
+  updateSlimDock(i,heelText);
   updateRigControls();gear?.update();$('crewControl').hidden=!manualSide||!started;
   $('mobileCrewToggle').hidden=easy;
   const crewLabel=manualSide?'Besætning · '+sideName:'Besætning';
@@ -7964,6 +7975,17 @@ function updateNavigation(ins,mark){
   setText($('navTtg'),seconds==null||seconds>5999?'—':Math.floor(seconds/60)+':'+String(Math.floor(seconds%60)).padStart(2,'0'));
   const lay=raceMap?.layline;
   setText($('navLayline'),!lay?'—':lay.reached?'Vend nu':lay.metres<1000?dk(lay.metres,0)+' m':dk(lay.metres/1852,2)+' sm');
+}
+function updateSlimDock(ins,heelText){
+  if(!slimDock||slimDock.root.hidden)return;
+  const text=id=>$(id).textContent,g=state.gear?.engine,sail=!isFerry();
+  const power=isFerry()?state.motor?.order:g?.order;
+  slimDock.update({boat:state.boatId,heel:state.heel/DEG,knots:speedReadout?.knots??0,speed:text('speed'),heading:ins.heading,windAngle:Number.isFinite(ins.awa)?ins.awa/DEG:null,
+    wind:fmt(ins.tws).replace('.',','),speedText:text('speed')+' knob',windText:ins.tws>=.05?fmt(ins.tws).replace('.',',')+' m/s':'Stille',headingText:text('compactHeading'),
+    apparentText:Number.isFinite(ins.awa)?windAngleText(ins.awa,true):null,progress:[text('progressReading')||heelText,text('progressLabel')],
+    work:!sail||g?[!power?'Neutral':(power>0?'Frem ':'Bak ')+Math.round(100*Math.abs(power))+' %','Motor']:[text('sheetValue'),'Skøde']});
+  const half=Math.ceil(slimDock.root.offsetWidth/2)+'px';
+  if(slimDock.half!==half)document.documentElement.style.setProperty('--slim-half',slimDock.half=half);
 }
 function updateSailingReadings(ins,heelText,now){
   setText($('dockAwa'),windAngleText(ins.awa,true));
