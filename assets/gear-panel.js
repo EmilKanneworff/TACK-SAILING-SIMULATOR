@@ -89,7 +89,7 @@
       press:toggle('berth',(c,p)=>{p.order('pilot',null);p.order('engine',c.command.engine==null?null:0);})},
     {id:'fenders',name:'Fendere',group:'harbour',key:'Digit6',hint:'6',part:null,on:has('fenders'),
       view:c=>{const f=c.g.fenders,goal=c.command.fenders?1:0,still=Math.abs(f.out-goal)<.02;
-        return {state:!still?goal?'Sættes':'Tages ind':goal?'Ude':'Inde',value:f.out,pressed:!!goal,off:c.reason('fenders')};},press:toggle('fenders')},
+        return {state:f.jammed?'Ingen plads':!still?goal?'Sættes':'Tages ind':goal?'Ude':'Inde',value:f.out,pressed:!!goal,off:c.reason('fenders')};},press:toggle('fenders')},
     {id:'mooring',name:'Bøje',group:'harbour',key:'Digit5',hint:'5',part:'mooring',on:has('mooring'),
       view:c=>{const m=c.g.mooring;return {state:m.phase==='fast'?'Fast':m.distance<200?metres(m.distance):'Fri',full:m.phase==='fast'?'Fortøjet ved bøjen':m.distance<200?metres(m.distance)+' til bøjen':'Fri',
         pressed:!!c.command.mooring,off:c.reason('mooring')};},press:toggle('mooring',(c,p)=>p.order('pilot',null))}
@@ -218,6 +218,7 @@
       }
       this.readReasons(c);this.settle(c);
       if(global.TackAnchor)(this.anchorWatch??=new global.TackAnchor.Watch((text,seconds)=>this.say(text,seconds))).update(c.g.anchor,c.model.id,c.gear.has('engine')||c.model.kind==='motor');
+      if(global.TackKnocks)(this.knocks??=new global.TackKnocks.Teller((text,seconds)=>this.say(text,seconds))).update(c.s,c.env);
       for(const parts of this.views.values())this.draw(parts,c);
       this.layout?.update(c);
     }

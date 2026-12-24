@@ -1569,6 +1569,7 @@ if(typeof module!=='undefined'&&module.exports)module.exports=SailingMap;
 <script src="assets/gear-audio.js"></script>
 <script src="assets/ferry-bridge.js"></script>
 <script src="assets/gear-effects.js"></script>
+<script src="assets/knocks.js"></script>
 <script src="assets/gear-view.js"></script>
 <script src="assets/anchor-panel.js"></script>
 <script src="assets/gear-panel.js"></script>
@@ -5700,6 +5701,7 @@ class SailingScene {
     this.updateAtmosphere(s,env);this.updateBoat(s,env,dt);
     const contact=this.updateEffects(s,env,dt,reset);
     this.updateWaterSamples(s,env);this.updateRain(s);this.updateCamera(s,dt,options.cameraMode||0,reset,env,options.look);
+    (this.jolt??=new global.TackKnocks.Jolt()).feel(s,dt,this);
     this.updateSceneRange(s);this.ultra.update(s.time,env.speed);this.updateShoreFoam();this.updateWindStrokes(s,env,reset,options.windArrows!==false);this.updateMarks(s,env,course||{marks:[]},options);
     this.foamPoints.material.uniforms.pointScale.value=this.renderer.domElement.height/(2*Math.tan(this.camera.fov*Math.PI/360));
     this.hullWater.publish(s,this.camera);
@@ -5721,7 +5723,7 @@ class SailingScene {
     if(this.rudderDebug)this.rudderDebug.visible=false;
     this.hullWater.reflect(s,env);
     this.updateRudderDebug(s,env,options.rudderDebug);
-    this.render();
+    this.jolt.shake(this.camera,this.boatRoot.position);this.render();this.jolt.still(this.camera);
     this.releaseRetiredBoat();
   }
   draw(){
@@ -7218,7 +7220,7 @@ function fixedStep(stepNowMs=performance.now()){
   if(state.recovering||previous.recovering||control.trimKey)sheetTarget=state.sheet;
   if(!live?.fleet?.inWorld)raceEvents(course.update(previous,state,Sim.fixedDt,{nowMs:stepNowMs,discontinuity:!!(state.recovering||previous.recovering||state.capsized||previous.capsized)}));
   synchronizeRecovery(performance.now());
-  if(state.ground?.contact&&!previous.ground?.contact){const dock=state.ground.dockId;if(!live?.fleet?.inWorld)course.invalidate(dock?'Kontakt med mole eller bro':'Kontakt med havbunden');toast(dock?'Kontakt med mole eller bro':'Lavt vand · kontakt med bunden bremser båden.',4);}
+  if(state.ground?.contact&&!previous.ground?.contact){const dock=state.ground.dockId;if(!live?.fleet?.inWorld)course.invalidate(dock?'Kontakt med mole eller bro':'Kontakt med havbunden');if(!dock)toast('Lavt vand · kontakt med bunden bremser båden.',4);}
   if(!state.recovering&&!state.capsized&&state.time-lastTrack>.35){track.push({x:state.x,y:state.y,t:state.time,time:state.time});lastTrack=state.time;if(track.length>600)track.shift();}
 }
 function interpolate(alpha){

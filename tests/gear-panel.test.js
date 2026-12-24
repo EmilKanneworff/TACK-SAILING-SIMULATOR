@@ -172,6 +172,43 @@ test('the anchor shows and says each step, in its panel and with the panel close
   await expect(page.locator('.anchor-controls').getByRole('button', { name: 'Kast ankeret (Y)' })).toBeVisible();
 });
 
+test('a knock is told once and leaves scratches in the side; fenders are squeezed and save the paint', async ({ page }) => {
+  test.setTimeout(150000);
+  await sail(page, 'dinghy');
+  const toast = page.locator('#toast');
+  // Drifts broadside into the quay in Faaborg at two knots.
+  const knock = async fenders => {
+    await page.evaluate(out => {
+      const { state, env } = SAILING_GAME, P = SailPhysics, n = { x: .9991, y: .0434 };
+      env.speed = 0; Object.assign(state, P.createState({ boatId: 'dinghy', x: 111.08, y: -65.09, time: state.time, theta: -1.5273, vx: 0, vy: 0, sheet: 0 }, env), { touch: undefined });
+      state.gear = out ? { fenders: 1 } : undefined; TackGear.order('fenders', out || null);
+      const gap = SailingGear.nearestDock(state, SailingBoats.get('dinghy')).distance - .45;
+      state.x += n.x * gap; state.y += n.y * gap; state.vx = n.x; state.vy = n.y;
+    }, fenders);
+    let squeezed = 0;
+    for (let i = 0; i < 24; i++) { await page.clock.runFor(100); squeezed = Math.max(squeezed, ...(await read(page)).fenders.press, 0); }
+    return page.evaluate(({ squeezed }) => {
+      const mesh = SAILING_GAME.scene.hull.getObjectByName('scratches'), { camera, sailor } = SAILING_GAME.scene;
+      return { squeezed, marks: SAILING_GAME.state.touch.marks.length, drawn: !!mesh?.visible && mesh.geometry.attributes.position.count, sway: sailor.position.length(), camera: camera.position.toArray().every(Number.isFinite) };
+    }, { squeezed });
+  };
+  const soft = await knock(true);
+  await expect(toast).toHaveText(/^Fenderne tog stødet mod kajen · \d,\d knob$/);
+  expect(soft).toMatchObject({ marks: 0, drawn: false, camera: true });
+  expect(soft.squeezed).toBeGreaterThan(.3);
+  const hard = await knock(false);
+  await expect(toast).toHaveText(/^Stødte mod kajen med \d,\d knob · skrammer i siden$/);
+  expect(hard.marks).toBeGreaterThan(0); expect(hard.drawn).toBeGreaterThan(20); expect(hard.sway).toBeLessThan(.1);
+  // They go with her out to sea, and a new start gives a clean boat.
+  await page.evaluate(() => { const { state } = SAILING_GAME; state.x = 0; state.y = -5000; });
+  await page.clock.runFor(1500);
+  const visible = () => page.evaluate(() => SAILING_GAME.scene.hull.getObjectByName('scratches').visible);
+  expect(await visible()).toBe(true);
+  await openWater(page);
+  await page.evaluate(() => { delete SAILING_GAME.state.touch; }); await page.clock.runFor(300);
+  expect(await visible()).toBe(false);
+});
+
 test('a hand on the helm takes over from the autopilot', async ({ page }) => {
   await sail(page, 'yacht');
   await (await tool(page, 'pilot')).click(); await page.clock.runFor(1500);

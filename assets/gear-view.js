@@ -144,6 +144,15 @@
   }
   let buoys=null;
 
+  // Navy vinyl with pale ends and two moulded seams, so that one sees it roll.
+  function fenderSkin(T,ferry){
+    const canvas=document.createElement('canvas');canvas.width=64;canvas.height=128;
+    const c=canvas.getContext('2d');c.fillStyle=ferry?'#262f33':'#dfe3e2';c.fillRect(0,0,64,128);
+    c.fillStyle=ferry?'#3b474c':'#1f3f63';c.fillRect(0,0,64,23);c.fillRect(0,105,64,23);
+    c.fillStyle=ferry?'#4d5a60':'#b9c1c2';for(const x of [0,31])c.fillRect(x,0,2,128);
+    if(!ferry){c.fillStyle='#1f3f63';for(const x of [13,18,45,50])c.fillRect(x,30,2,68);}
+    const map=new T.CanvasTexture(canvas);map.colorSpace=T.SRGBColorSpace;return map;
+  }
   class Parts{
     constructor(scene){
       const T=scene.T,m=scene.model;
@@ -218,12 +227,13 @@
       this.materials.traveller=[this.car.material];
     }
     buildFenders(){
-      const {scene,T}=this,m=scene.model,ferry=m.kind==='motor',r=ferry?.17:.12,length=ferry?.62:.52;
-      const spots=ferry?[-4.2,-1.2,1.8]:[m.length*-.27,m.length*-.02,m.length*.17];
-      this.fender={r,length,drop:ferry?.35:m.deckY*.42,places:[-1,1].flatMap(side=>spots.map(x=>({x,side})))};
-      this.fenders=new T.InstancedMesh(new T.CapsuleGeometry(r,length-r*1.2,4,12),
-        new T.MeshStandardMaterial({color:ferry?'#20282b':'#1f3f63',roughness:.45,envMapIntensity:.4}),6);
-      this.lanyards=new T.InstancedMesh(new T.CylinderGeometry(.009,.009,1,5),new T.MeshStandardMaterial({color:'#ece8da',roughness:.8}),6);
+      // The same fenders in the same places as the physics presses on.
+      const {scene,T}=this,m=scene.model,ferry=m.kind==='motor',{across,length}=global.SailingGear.FENDER[m.id],r=across/2;
+      const places=global.SailingGear.fenderPlaces(m).map(({x,side})=>({x,side}));
+      this.fender={r,length,drop:ferry?.35:m.deckY*.22,places,spin:places.map(()=>0),press:places.map(()=>0),lean:places.map(()=>0),turn:new T.Matrix4()};
+      this.fenders=new T.InstancedMesh(new T.CapsuleGeometry(r,length-r*2,5,18),
+        new T.MeshStandardMaterial({map:fenderSkin(T,ferry),roughness:.45,envMapIntensity:.4}),places.length);
+      this.lanyards=new T.InstancedMesh(new T.CylinderGeometry(.009,.009,1,5),new T.MeshStandardMaterial({color:'#ece8da',roughness:.8}),places.length);
       for(const mesh of [this.fenders,this.lanyards]){mesh.frustumCulled=false;mesh.visible=false;scene.hull.add(mesh);}
       this.fenders.name='fenders';this.fenders.castShadow=true;this.materials.fenders=[this.fenders.material];
     }
@@ -244,7 +254,8 @@
       if(this.vang)this.updateVang(gear);
       if(this.car)this.updateTraveller(gear);
       if(this.has.has('preventer'))this.updatePreventer(s,gear,step);
-      if(this.fenders)this.updateFenders(gear);
+      if(this.fenders)this.updateFenders(gear,step);
+      if(this.scratches||s.touch?.marks.length)(this.scratches||=new global.TackKnocks.Scratches(this.scene)).update(s);
       if(this.roll)this.updateRoll(s,gear);
       if(this.anchor)this.updateAnchor(gear,s,env);
       this.updateShoreLines(s,gear,step);
@@ -281,22 +292,24 @@
       this.preventer.mesh.visible=true;
       this.preventer.hang(bx,by,bz,mix(bx,ex,amount),mix(by-.7,m.deckY+.06,amount),mix(bz,side*(scene.halfBeamAt(ex)-.12),amount),.22*(1-load)*amount*(1.6-amount));
     }
-    updateFenders(gear){
+    updateFenders(gear,step){
       const f=gear.fenders||{},out=clamp(f.out||0,0,1);
       this.fenders.visible=this.lanyards.visible=out>.004;
       if(out<=.004)return;
-      const {scene,fender,pose}=this,m=scene.model,squeeze=clamp(f.load>1?f.load/20000:f.load||0,0,1);
-      const loaded=typeof f.side==='string'?(f.side==='port'?-1:1):Math.sign(f.side||0);
+      const {scene,fender,pose}=this,m=scene.model,quick=step?1-Math.exp(-step/.05):1,slow=step?1-Math.exp(-step/.25):1;
       // Lifted from the deck, over the rail and down along the side.
       const lift=mix(Math.PI*.96,-Math.PI/2,out*out*(3-2*out)),c=Math.cos(lift),t=Math.sin(lift);
       for(let i=0;i<fender.places.length;i++){
         const {x,side}=fender.places[i],rail=global.SailingBoats.sideBeamAt(m,x)+.03,y=m.kind==='motor'?(x>-1?1.75:1.25):m.deckY+.03;
-        const pressed=!loaded||loaded===side?squeeze:0;
-        const rest=clamp((out-.8)*5,0,1)*fender.r*(1-.45*pressed),near=fender.drop,far=near+fender.length*.5;
-        pose.rotation.set(side*(lift+Math.PI/2),0,0);
-        pose.position.set(x,y+t*far,side*(rail+c*far+rest));
-        pose.scale.set(1+.22*pressed,1,1-.45*pressed);pose.updateMatrix();this.fenders.setMatrixAt(i,pose.matrix);
-        pose.position.set(x,y+t*near*.5,side*(rail+c*near*.5+rest*.5));
+        // Squeezed it keeps the length of its skin: thinner one way, wider the
+        // other. Caught between two sides it rolls, and drags its lanyard aft.
+        const given=f.press?.[i]||0,pressed=fender.press[i]+=(given-fender.press[i])*quick,along=given?f.slide||0:0;
+        fender.spin[i]+=side*along*step*.5/fender.r;fender.lean[i]+=(clamp(-along*.5,-.45,.45)-fender.lean[i])*slow;
+        const thin=Math.max(.1,1-pressed),rest=clamp((out-.8)*5,0,1)*fender.r*thin,near=fender.drop,far=near+fender.length*.5,lean=fender.lean[i];
+        pose.rotation.set(side*(lift+Math.PI/2),0,lean,'XZY');
+        pose.position.set(x+Math.sin(lean)*far,y+t*far*Math.cos(lean),side*(rail+c*far+rest));
+        pose.scale.set(1+.571*pressed,1,thin);pose.updateMatrix();pose.matrix.multiply(fender.turn.makeRotationY(fender.spin[i]));this.fenders.setMatrixAt(i,pose.matrix);
+        pose.position.set(x+Math.sin(lean)*near*.5,y+t*near*.5*Math.cos(lean),side*(rail+c*near*.5+rest*.5));
         pose.scale.set(1,near,1);pose.updateMatrix();this.lanyards.setMatrixAt(i,pose.matrix);
       }
       this.fenders.instanceMatrix.needsUpdate=this.lanyards.instanceMatrix.needsUpdate=true;

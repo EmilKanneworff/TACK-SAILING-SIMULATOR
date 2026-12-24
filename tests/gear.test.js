@@ -395,6 +395,16 @@ test('a knock without fenders leaves a scratch; fenders take the same blow until
   assert.equal(sail(launch('yacht', 6), 5).touch, undefined);
 });
 
+test('a boat that bumps in the waves for a minute is not told every time', () => {
+  require('../assets/knocks');
+  const said = [], teller = new globalThis.TackKnocks.Teller(text => said.push(text));
+  const boat = launch('yacht', 12, { ...BROADSIDE.yacht }, { direction: 270, waveHeight: .5, chop: .3, gusts: .2 });
+  sail(boat, 60, bare, s => teller.update(s, boat.env));
+  assert.ok(boat.s.touch.n > 8, boat.s.touch.n);
+  assert.match(said[0], /^Stødte mod broen med \d,\d knob · skrammer i siden$/);
+  assert.ok(said.length <= 4, said.join('\n'));
+});
+
 test('fenders cannot be put down in a gap that is too narrow until the crew has shoved her off', () => {
   const boat = launch('yacht', 8, quay, { direction: 270 }), narrow = () => Gear.read(boat.s, boat.env).fenders;
   sail(boat, 28, bare);

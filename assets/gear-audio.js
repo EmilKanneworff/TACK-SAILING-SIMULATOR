@@ -56,7 +56,7 @@ function create(ctx,destination){
   const landed=a&&a.fall==null;
   return {boat:s.boatId,time:number(s.time),run:number(a?.run),chain:a?clamp((number(k?.chain)-number(a.rode))/2+.5,0,1):0,out:!!a,water,landed,
    mass:number(k?.mass),heavy:number(k?.pull)>2000,touches:number(t?.n),blow:t?.last||null,
-   rub:t&&t.on?clamp(number(t.slide),0,3):0,press:number(t?.load),fender:ground.fenders?number(ground.fenders.load):0,roll:number(ground.fenders?.slide)};
+   rub:t&&Math.abs(number(s.time)-t.hull)<.1?clamp(number(t.slide),0,3):0,press:number(t?.load),fender:ground.fenders?number(ground.fenders.load):0,roll:number(ground.fenders?.slide)};
  }
  function silence(t){
   if(!connected)return;
