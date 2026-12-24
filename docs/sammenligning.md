@@ -1,6 +1,6 @@
 # Spillet og virkeligheden (fase 4)
 
-Skrevet 23. december 2026. Beskriver spillet, som det er **i dag**, før rettelserne. Listen skal bruges til at rette spillet bagefter.
+Skrevet 23. december 2026. Beskriver spillet, som det var **før** rettelserne. Hvad der siden er rettet, og hvad der stadig mangler, står i [rapport.md](rapport.md).
 
 ## Sådan læses tabellerne
 
