@@ -17,9 +17,11 @@
       this.panel=panel;this.dock=panel.layout;this.actions=new global.TackPartActions(panel,api);
       this.shown=null;this.map=null;this.views=new Map();
       this.lines=node('svg',{id:'partLines',class:'part-lines','aria-hidden':'true'});$('hud').append(this.lines);
-      this.button=make('button',{id:'partsButton',type:'button',class:'dock-toggle parts-toggle','aria-pressed':'false','aria-label':'Vis, hvad der kan trykkes på',title:'Vis, hvad der kan trykkes på',html:HAND});
+      this.button=make('button',{id:'partsButton',type:'button','aria-pressed':'false','aria-label':'Vis, hvad der kan trykkes på',title:'Vis, hvad der kan trykkes på',html:HAND});
       this.button.onclick=event=>{const on=this.reveal(!this.map);if(event.detail)panel.api.focusSea();else if(on)this.map.items[0]?.label.focus({preventScroll:true});};
-      $('dockToggle').after(this.button);
+      // On a phone the edge of the dock is full, so there it stands in the menu.
+      const settle=()=>{this.button.className=TOUCH.matches?'icon parts-toggle':'dock-toggle parts-toggle';if(TOUCH.matches)document.querySelector('#hud .tools').append(this.button);else $('dockToggle').after(this.button);};
+      settle();TOUCH.addEventListener('change',settle);
       addEventListener('resize',()=>{this.at=null;this.dock.place();if(this.map)this.arrange();});
     }
     get scene(){return this.panel.api.scene();}
@@ -226,28 +228,37 @@
       $('hud').append(root);this.map={root,items};this.button.setAttribute('aria-pressed','true');
       this.arrange();this.run();return true;
     }
-    // Names stand in columns on each side of the boat, in the order of their parts.
+    // Names stand in columns on each side of the boat, in the order of their
+    // parts, clear of the chart, the menu and the message.
     arrange(){
       this.arrangedAt=performance.now();
       const {items}=this.map,room=this.room(),G=global.TackPartGrips,row=TOUCH.matches?46:32,middle=(room.top+room.bottom)/2;
-      if(TOUCH.matches&&innerHeight>innerWidth)room.top=Math.max(room.top,$('courseCard').getBoundingClientRect().bottom+8,document.querySelector('#hud .tools').getBoundingClientRect().bottom+8);
-      const message=$('coach').getBoundingClientRect();if(message.height&&message.top>innerHeight/2)room.bottom=Math.min(room.bottom,message.top-6);
+      // Over the dock only when there is little room above it.
+      if(this.floor-room.top>row*5)room.bottom=Math.min(room.bottom,this.floor-4);
+      const chart=$('courseCard').getBoundingClientRect(),message=$('coach').getBoundingClientRect(),near=[chart,message,...[...document.querySelectorAll('#hud .tools button')].map(b=>b.getBoundingClientRect())].filter(box=>box.height);
       for(const item of items){const at=G.locate(this.scene,item.part,this.floor);item.at=at?.seen?at:{x:at?clamp(at.x,room.left,room.right):innerWidth/2,y:at?clamp(at.y,room.top,room.bottom):middle};item.width=item.label.offsetWidth;}
-      const byX=[...items].sort((a,b)=>a.at.x-b.at.x),half=Math.ceil(items.length/2),low=byX[0].at.x,high=byX.at(-1).at.x,cap=Math.max(1,Math.floor((room.bottom-room.top)/row));
-      for(const [side,list] of [[-1,byX.slice(0,half)],[1,byX.slice(half)]]){
-        list.sort((a,b)=>a.at.y-b.at.y);let edge=side<0?low-34:high+34;
-        for(let n=0;n<list.length;n+=cap){
-          const column=list.slice(n,n+cap),wide=Math.max(...column.map(item=>item.width));
-          edge=side<0?Math.max(edge,room.left+wide):Math.min(edge,room.right-wide);
-          const ys=column.map(item=>item.at.y-row/2);
-          for(let i=0;i<ys.length;i++)ys[i]=Math.max(ys[i],i?ys[i-1]+row:room.top);
-          for(let i=ys.length-1;i>=0;i--)ys[i]=Math.min(ys[i],i<ys.length-1?ys[i+1]-row:room.bottom-row);
-          column.forEach((item,i)=>{
-            const x=side<0?edge-item.width:edge;item.label.style.transform='translate('+x.toFixed(0)+'px,'+ys[i].toFixed(0)+'px)';
-            item.from={x:side<0?edge:edge,y:ys[i]+(row-4)/2};
-          });
-          edge+=side*(wide+10);
+      const byX=[...items].sort((a,b)=>a.at.x-b.at.x),half=Math.ceil(items.length/2),place=(item,x,y,from)=>{item.label.style.transform='translate('+x.toFixed(0)+'px,'+y.toFixed(0)+'px)';item.from=from;};
+      const columns=(side,list,edge)=>{
+        list.sort((a,b)=>a.at.y-b.at.y);
+        while(list.length){
+          const wide=Math.max(...list.map(item=>item.width)),left=side<0?edge-wide:edge,right=left+wide;if(left<room.left-1||right>room.right+1)return false;
+          let {top,bottom}=room;for(const box of near)if(box.left<right&&left<box.right)if(box.top+box.bottom<innerHeight)top=Math.max(top,box.bottom+6);else bottom=Math.min(bottom,box.top-4);
+          const column=list.splice(0,Math.max(1,Math.floor((bottom-top)/row))),ys=column.map(item=>item.at.y-row/2);
+          for(let i=0;i<ys.length;i++)ys[i]=Math.max(ys[i],i?ys[i-1]+row:top);
+          for(let i=ys.length-1;i>=0;i--)ys[i]=Math.min(ys[i],i<ys.length-1?ys[i+1]-row:bottom-row);
+          column.forEach((item,i)=>place(item,side<0?edge-item.width:edge,ys[i],{x:edge,y:ys[i]+(row-4)/2}));
+          edge+=side*(Math.max(...column.map(item=>item.width))+10);
         }
+        return true;
+      };
+      const widest=list=>Math.max(...list.map(item=>item.width)),west=byX.slice(0,half),east=byX.slice(half);
+      const fits=columns(-1,west,Math.max(byX[0].at.x-34,room.left+widest(west)))&columns(1,east,Math.min(byX.at(-1).at.x+34,room.right-(east.length?widest(east):0)));
+      if(fits)return;
+      // Too narrow for that: line by line under the chart, beside the menu.
+      const menu=near.slice(2),left=Math.max(room.left,...menu.filter(box=>box.left<innerWidth/2).map(box=>box.right+8));let x=left,y=Math.max(room.top,chart.bottom+6);
+      for(const item of byX.sort((a,b)=>a.at.y-b.at.y)){
+        if(x>left&&x+item.width>room.right){x=left;y+=row;}
+        place(item,x,y,{x:x+item.width/2,y:y+row-2});x+=item.width+4;
       }
     }
   }

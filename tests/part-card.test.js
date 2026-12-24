@@ -74,6 +74,13 @@ async function press(page, part, touch) {
 
 const reach = async (page, part) => expect(await press(page, part), part + ' can be reached').toBe(true);
 
+// Names that lie over another name, a button or the steering keys, or outside.
+const crowded = page => page.locator('#partMap .part-label').evaluateAll(all => {
+  const box = e => e.getBoundingClientRect(), over = (a, b) => b.height && a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
+  const others = [...document.querySelectorAll('#hud .tools button,#steerLeftKey,#steerRightKey,#touchHaul,#touchEase,#courseCard')].map(box), boxes = all.map(box);
+  return boxes.flatMap((a, i) => a.left < 0 || a.top < 0 || a.right > innerWidth || a.bottom > innerHeight || others.some(b => over(a, b)) || boxes.some((b, j) => j > i && over(a, b)) ? [all[i].textContent] : []);
+});
+
 for (const boat of Object.keys(PARTS)) test(boat + ': a press on each part opens everything it can do', async ({ page }) => {
   test.setTimeout(180000);
   await sail(page, boat);
@@ -210,11 +217,7 @@ test('all the names at once, with the keyboard alone', async ({ page }) => {
   const listed = await names.evaluateAll(all => all.map(b => b.dataset.part));
   for (const part of Object.keys(PARTS.yacht)) expect(listed).toContain(part);
   // No name lies over another, and all are on the screen above the dock.
-  const wrong = () => names.evaluateAll(all => {
-    const boxes = all.map(b => b.getBoundingClientRect()), keys = [...document.querySelectorAll('#steerLeftKey,#touchHaul')].map(e => e.getBoundingClientRect().top).filter(Boolean), floor = Math.min(innerHeight, ...keys);
-    return boxes.flatMap((a, i) => a.left < 0 || a.top < 0 || a.right > innerWidth || a.bottom > floor || boxes.some((b, j) => j > i && a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom) ? [all[i].textContent] : []);
-  });
-  expect(await wrong()).toEqual([]);
+  expect(await crowded(page)).toEqual([]);
   await page.locator('#partMap [data-part=engine]').focus(); await page.keyboard.press('Enter'); await page.clock.runFor(100);
   await expect(card(page)).toHaveAttribute('data-part', 'engine'); await expect(names).toHaveCount(0);
   expect(await page.evaluate(() => document.activeElement.closest('#gearFold') !== null)).toBe(true);
@@ -224,6 +227,19 @@ test('all the names at once, with the keyboard alone', async ({ page }) => {
 
 test.describe('on a phone', () => {
   test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+  test('the names find room on small screens too', async ({ page }) => {
+    test.setTimeout(150000);
+    await sail(page, 'yacht');
+    for (const [width, height] of [[390, 844], [360, 640], [640, 360], [844, 390]]) {
+      await page.setViewportSize({ width, height }); await page.clock.runFor(300);
+      await page.locator('#partsButton').tap(); await page.clock.runFor(100);
+      expect(await crowded(page), width + ' by ' + height).toEqual([]);
+      await page.locator('#partsButton').tap(); await expect(page.locator('#partMap')).toHaveCount(0);
+      // With the helm over, "Sejl ligeud" shows, and it must stay free.
+      await page.keyboard.press('ArrowLeft'); await page.clock.runFor(300); await expect(page.locator('#helmCentre')).toBeVisible();
+      await page.locator('#helmCentre').tap(); await page.clock.runFor(200);
+    }
+  });
   for (const size of [{ width: 390, height: 844 }, { width: 844, height: 390 }]) test('cards leave the steering keys free, ' + size.width + ' wide', async ({ page }) => {
     test.setTimeout(150000);
     await page.setViewportSize(size); await sail(page, 'yacht');

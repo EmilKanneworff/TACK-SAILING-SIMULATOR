@@ -205,7 +205,7 @@ Katamaranen har et opdelt stift vingeprofil med flap og en separat, blød fok. V
 
 ## Bådenes udstyr
 
-Hver båd viser kun det udstyr, den har. Knapperne ligger i bundbjælken. Alt kan også trykkes på selve båden: Peg på en del, så lyser den op med sit navn. Et tryk åbner et kort med alt, delen kan. Sejl, der er nede, sættes fra det sted, de ligger: bommen, forstaget eller fordækket. Knappen med hånden på bjælkens kant viser navnene på alle dele, også dem, der er skjult bag et sejl. En grå knap viser hvorfor, den ikke kan bruges nu. Hjælpen (H) viser listen for den valgte båd. Fanen på bjælkens kant eller tasten 7 skjuler bjælken. På en telefon bliver styreknapperne stående.
+Hver båd viser kun det udstyr, den har. Knapperne ligger i bundbjælken. Alt kan også trykkes på selve båden: Peg på en del, så lyser den op med sit navn. Et tryk åbner et kort med alt, delen kan. Sejl, der er nede, sættes fra det sted, de ligger: bommen, forstaget eller fordækket. Knappen med hånden viser navnene på alle dele. Den sidder på bjælkens kant og på en telefon i menuen. Så finder man også dem, der er skjult bag et sejl. En grå knap viser hvorfor, den ikke kan bruges nu. Hjælpen (H) viser listen for den valgte båd. Fanen på bjælkens kant eller tasten 7 skjuler bjælken. På en telefon bliver styreknapperne stående.
 
 | Tast | Funktion | Laserjolle | Racer 32 | Turbåd 43 | AC75 og AC72 | Færgen |
 | --- | --- | --- | --- | --- | --- | --- |
