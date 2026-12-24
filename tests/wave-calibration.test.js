@@ -42,8 +42,8 @@ test('default sea is moderate, moving continuously, and larger seas remain selec
     const height = waveHeight => P.LONG_HEIGHT_UNIT * P.seaTarget({ ...env, waveHeight });
     const samples = [];
     for (let i = 0; i < 1200; i++) {
-      const t = i / 60, a = P.waveAt(23, -5000, t, env), b = P.waveAt(23, -5000, t + .001, env);
-      samples.push({ h: a.height, slope: Math.hypot(a.dx, a.dy), derivativeError: Math.abs((b.height - a.height) / .001 - a.velocity) });
+      const t = i / 60, a = P.waveAt(23, -5000, t, env), before = P.waveAt(23, -5000, t - .0005, env), after = P.waveAt(23, -5000, t + .0005, env);
+      samples.push({ h: a.height, slope: Math.hypot(a.dx, a.dy), derivativeError: Math.abs((after.height - before.height) / .001 - a.velocity) });
     }
     return { calm: height(0), small: height(env.waveHeight), large: height(.85), range: Math.max(...samples.map(s => s.h)) - Math.min(...samples.map(s => s.h)), maxSlope: Math.max(...samples.map(s => s.slope)), derivativeError: Math.max(...samples.map(s => s.derivativeError)) };
   });
@@ -51,8 +51,10 @@ test('default sea is moderate, moving continuously, and larger seas remain selec
   expect(result.small).toBeCloseTo(.35,6);
   expect(result.large).toBeGreaterThan(result.small * 2);
   expect(result.range).toBeGreaterThan(.1);
-  // A two-second wind sea reaches about ten degrees on its steepest face.
-  expect(result.maxSlope).toBeLessThan(.20);
+  // A .35 m sea of 2.2 seconds is seven to eight metres long. Its steepest face
+  // in twenty seconds stands at thirteen degrees; a breaking crest has thirty.
+  expect(result.maxSlope).toBeGreaterThan(.12);
+  expect(result.maxSlope).toBeLessThan(.26);
   expect(result.derivativeError).toBeLessThan(.001);
 });
 
@@ -114,7 +116,7 @@ test('wave fronts stay coherent across the chosen direction and pass spaced prob
       let acrossChange=0,alongChange=0;
       for(let along=-40;along<=40;along+=2){
         const height=sample(along,0,7);
-        for(const across of [-36,36])acrossChange+=(height-sample(along,across,7))**2;
+        for(const across of [-5,5])acrossChange+=(height-sample(along,across,7))**2;
         for(const ahead of [-5,5])alongChange+=(height-sample(along+ahead,0,7))**2;
       }
       const main={...conditions,waveComponent:0},wave=P.WAVE_COMPONENTS[0],stretch=P.waveProfileFor(main).period;
@@ -132,8 +134,10 @@ test('wave fronts stay coherent across the chosen direction and pass spaced prob
   });
   for(const reading of readings){
     expect(reading.shape).toBeGreaterThan(.04);
-    // A real wind sea is short-crested, yet clearly more even along its
-    // fronts than across them. An undirected sea would give about one.
+    // A real wind sea is short-crested, yet clearly more even along its fronts
+    // than across them over the same five metres. An undirected sea gives one.
+    // Filmed crests are one to three wavelengths wide, so 36 metres to the
+    // side there is another crest.
     expect(reading.shape).toBeLessThan(.80);
     expect(reading.lag).toBeGreaterThan(.8);
     expect(reading.lag).toBeLessThan(1.1);
@@ -206,8 +210,10 @@ test('the short sea can exist alone and responds to wind, fetch and depth',async
  expect(result.fetch).toBeLessThan(140);
  expect(result.lee).toBeLessThan(result.open*.65);
  expect(result.measuredPaths[0]).toBeGreaterThan(.10);
- expect(result.measuredPaths[1]).toBeGreaterThan(.03);
- expect(result.measuredPaths[1]).toBeLessThan(result.measuredPaths[0]);
+ // At full chop this sea has three seconds and 14 metres between crests. It
+ // hardly feels a bottom that lies seven metres down five metres off the shore.
+ expect(result.measuredPaths[1]).toBeGreaterThan(0);
+ expect(result.measuredPaths[1]).toBeLessThan(result.measuredPaths[0]*.1);
 });
 
 test('Chop closes the distance between crests and steepens them at the same swell height',async({page})=>{
@@ -231,7 +237,10 @@ test('Chop closes the distance between crests and steepens them at the same swel
   });
  });
  const [soft,middle,steep]=samples;
- expect(soft.spacing).toBeGreaterThan(50);
+ // At half chop the sea is as steep as the wind makes a young one, H = .06 L.
+ expect(1.4/middle.spacing).toBeGreaterThan(.05);
+ expect(1.4/middle.spacing).toBeLessThan(.065);
+ expect(soft.spacing).toBeGreaterThan(40);
  expect(middle.spacing).toBeLessThan(soft.spacing*.75);
  expect(steep.spacing).toBeLessThan(middle.spacing*.75);
  expect(middle.slope).toBeGreaterThan(soft.slope*1.5);

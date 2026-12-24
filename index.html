@@ -420,12 +420,12 @@ and application hashes so results can be matched to this deliverable.
 .intro-difficulty{display:flex;flex-wrap:wrap;justify-content:space-between;gap:7px 14px;align-items:center;margin:0 0 16px;font-size:.9rem}
 .intro-difficulty select{min-height:44px}
 .intro-difficulty small{flex-basis:100%;color:#36565b}
-#bridgeLever,#bridgePanel{display:none}
-@media(min-width:851px){.ferry-mode .sailing-dock{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,.8fr) minmax(374px,1.2fr)!important}}
-@media(min-width:851px) and (max-width:1240px){.ferry-mode .sailing-dock{grid-template-columns:minmax(0,1fr) minmax(400px,1.6fr)!important}}
-.ferry-mode #bridgeLever{display:block}.ferry-mode #bridgePanel{display:block;flex:1;min-width:0}.ferry-mode .sailing-dock .dock-fittings{display:grid;grid-template-columns:minmax(0,1fr) 46px!important;align-items:center;gap:10px}.ferry-mode .sailing-dock .telemetry-toggle{position:static;grid-column:2!important;grid-row:1!important;width:auto;min-width:0}.ferry-mode .sailing-dock .dock-fittings{flex:1.6 0 360px;max-width:none}.ferry-mode .sailing-dock .dock-navigation{min-width:0}
-.ferry-mode .trim-card>:is(.card-heading,.trim-slider,.range-labels,.sheet-feedback),.ferry-mode .dock-reef,.ferry-mode #balanceCard,.ferry-mode #crewControl,.ferry-mode #foreAftControls,.ferry-mode .helm-feedback .touch-sail{display:none!important}
-.ferry-mode .sailing-dock .trim-card{max-width:340px;flex:1 1 170px}
+:is(#bridgeLever,#bridgePanel,#engineLever,#enginePanel){display:none}
+@media(min-width:851px){.lever-mode .sailing-dock{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,.8fr) minmax(374px,1.2fr)!important}}
+@media(min-width:851px) and (max-width:1240px){.lever-mode .sailing-dock{grid-template-columns:minmax(0,1fr) minmax(400px,1.6fr)!important}}
+.ferry-mode #bridgeLever,.engine-mode #engineLever{display:block}.ferry-mode #bridgePanel,.engine-mode #enginePanel{display:block;flex:1;min-width:0}.lever-mode .sailing-dock .dock-fittings{display:grid;grid-template-columns:minmax(0,1fr) 46px!important;align-items:center;gap:10px}.lever-mode .sailing-dock .telemetry-toggle{position:static;grid-column:2!important;grid-row:1!important;width:auto;min-width:0}.lever-mode .sailing-dock .dock-fittings{flex:1.6 0 360px;max-width:none}.lever-mode .sailing-dock .dock-navigation{min-width:0}
+.lever-mode .trim-card>:is(.card-heading,.trim-slider,.range-labels,.sheet-feedback),.lever-mode .dock-reef,.lever-mode #balanceCard,.lever-mode #crewControl,.lever-mode #foreAftControls,.lever-mode .helm-feedback .touch-sail{display:none!important}
+.lever-mode .sailing-dock .trim-card{max-width:340px;flex:1 1 170px}
 .bridge-lever{display:grid;grid-template-columns:1fr auto;gap:2px 8px;align-items:center}.bridge-lever .lever-row,.bridge-lever .shaft-track{grid-column:1/3}
 .bridge-lever b{font-variant-numeric:tabular-nums;font-size:.85rem}
 .lever-row{display:flex;align-items:center;gap:6px}.lever-row input{flex:1;min-width:0;background-image:linear-gradient(90deg,transparent calc(50% - 1px),currentColor 0,currentColor calc(50% + 1px),transparent 0)}
@@ -436,9 +436,9 @@ and application hashes so results can be matched to this deliverable.
 .bridge-status{display:flex;justify-content:space-between;gap:10px;margin-top:4px;font-size:.74rem;font-variant-numeric:tabular-nums}
 .boat-picker .boat-options{grid-template-columns:repeat(6,minmax(0,1fr))}
 @media(max-width:1000px){.boat-picker .boat-options{grid-template-columns:repeat(3,minmax(0,1fr))}}
-@media(max-width:850px){.ferry-mode .sailing-dock .dock-fittings{grid-column:1/-1;min-width:0}.bridge-buttons kbd{display:none}.boat-picker .boat-options{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:850px){.lever-mode .sailing-dock .dock-fittings{grid-column:1/-1;min-width:0}.bridge-buttons kbd{display:none}.boat-picker .boat-options{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(pointer:coarse){.bridge-buttons kbd,.bridge-lever .keycap:not([data-lever]){display:none}.bridge-buttons button{min-height:38px}}
-@media(pointer:coarse) and (max-height:480px){.ferry-mode .sailing-dock .trim-card{display:grid;grid-template-columns:1fr auto;gap:10px;align-items:end}.ferry-mode .sailing-dock .helm-feedback{margin:0;padding:0;border:0}.bridge-buttons{grid-template-columns:repeat(7,auto)}.bridge-buttons button{font-size:.66rem;padding:3px}.ferry-mode .sailing-dock .dock-navigation{display:none}}
+@media(pointer:coarse) and (max-height:480px){.lever-mode .sailing-dock .trim-card{display:grid;grid-template-columns:1fr auto;gap:10px;align-items:end}.lever-mode .sailing-dock .helm-feedback{margin:0;padding:0;border:0}.bridge-buttons{grid-template-columns:repeat(7,auto)}.bridge-buttons button{font-size:.66rem;padding:3px}.lever-mode .sailing-dock .dock-navigation{display:none}}
 body.easy-crew .pose-buttons{display:none}
 .intro-setup{margin-top:16px}
 .intro-setup summary{min-height:44px;font-size:.9rem;font-weight:550;color:#274b52}
@@ -473,9 +473,10 @@ body.easy-crew .pose-buttons{display:none}
 </style>
 <link rel="stylesheet" href="assets/interface.css">
 <link rel="stylesheet" href="assets/gear-dock.css">
+<link rel="stylesheet" href="assets/part-card.css">
 </head>
 <body>
-<canvas id="sea" tabindex="-1" aria-label="3D-sejlads. Venstre og højre styrer. Op og ned trimmer sejlet."></canvas><div id="lensDrops" aria-hidden="true"></div><div id="vignette"></div>
+<canvas id="sea" tabindex="-1" aria-label="3D-sejlads. Venstre og højre styrer. Op haler sejlet ind, og ned slækker det."></canvas><div id="lensDrops" aria-hidden="true"></div><div id="vignette"></div>
 <main id="boatComparison" hidden>
   <header class="comparison-header">
     <div>
@@ -535,7 +536,7 @@ body.easy-crew .pose-buttons{display:none}
   <div class="touch-helm hold-control" id="touchHelm" role="slider" tabindex="0" aria-label="Ror. Træk mod bagbord eller styrbord" aria-valuemin="-100" aria-valuemax="100" aria-valuenow="0"><div id="helmThumb">ROR</div><small>BAGBORD ↔ STYRBORD</small></div>
   
   
-  <div class="bottom-hints" hidden=""><div class="keys"><span><kbd>← →</kbd> Kurs</span><span><kbd>↑ ↓</kbd> Sejltrim</span><span><kbd>1 2 3</kbd> Vægt</span><span class="foil-only">Foils betjenes af besætningen</span><span><kbd>H</kbd> Hjælp</span></div><span class="camera-label" id="cameraLabel">FØLGEKAMERA · BALANCEHJÆLP</span></div>
+  <div class="bottom-hints" hidden=""><div class="keys"><span><kbd>← →</kbd> Kurs</span><span><kbd>↑ ↓</kbd> Skøde</span><span><kbd>1 2 3</kbd> Vægt</span><span class="foil-only">Foils betjenes af besætningen</span><span><kbd>H</kbd> Hjælp</span></div><span class="camera-label" id="cameraLabel">FØLGEKAMERA · BALANCEHJÆLP</span></div>
   <div class="toast" id="toast" role="status" hidden=""></div>
   <div class="recover glass" id="recoverPanel" hidden=""><h2 id="recoveryTitle">Båden er kæntret</h2><p id="recoveryDescription">Besætningen får hjælp til at rejse båden. Opretningen starter automatisk.</p><button id="recoverButton" hidden="" disabled="">Automatisk opretning</button><progress id="recoveryProgress" value="0" max="1" hidden=""></progress><small id="recoveryLabel" hidden="">Retter op …</small></div>
   <aside class="debug glass" id="debug" hidden=""><strong>FYSIK / FAST 60 Hz</strong><pre id="debugValues"></pre><button id="selfTest">Kør kontrolscenarier</button><div id="testResults" class="test-results" hidden=""></div></aside>
@@ -570,7 +571,7 @@ body.easy-crew .pose-buttons{display:none}
     <button id="dockMore" type="button" aria-controls="sailingDock" aria-expanded="false">Mere</button>
   </div>
 
-  <section class="trim-card" aria-label="Sejltrim og ror">
+  <section class="trim-card" aria-label="Skøde og ror">
     <div class="card-heading">
       <details id="sailPlan">
         <summary id="sailPlanToggle" title="Sæt sejl, tag dem ned, og vælg hvilket sejl skødet styrer"><span id="sailPlanIcon" class="sail-plan-icon" data-shape="main" aria-hidden="true"><i></i></span><span id="sailPlanName">Storsejl</span></summary>
@@ -582,39 +583,40 @@ body.easy-crew .pose-buttons{display:none}
                 <span class="sail-card-top"><span class="sail-plan-icon" data-shape="main" aria-hidden="true"><i></i></span><span class="sail-switch" aria-hidden="true"></span></span>
                 <b>Storsejl</b><small id="mainSailStatus"></small><span class="sail-area" id="mainSailArea"></span>
               </button>
-              <button class="sail-trim" type="button" data-sail-choice="main" aria-pressed="true"><span>Trim</span> <span class="sail-trim-value"></span></button>
+              <button class="sail-trim" type="button" data-sail-choice="main" aria-pressed="true"><span>Styr</span> <span class="sail-trim-value"></span></button>
             </div>
             <div class="sail-card" data-sail-card="jib">
               <button id="hoistJib" class="sail-toggle" type="button" data-sail-toggle="jib" aria-pressed="true" aria-label="Fok" aria-describedby="jibSailStatus jibSailArea">
                 <span class="sail-card-top"><span class="sail-plan-icon" data-shape="jib" aria-hidden="true"><i></i></span><span class="sail-switch" aria-hidden="true"></span></span>
                 <b>Fok</b><small id="jibSailStatus"></small><span class="sail-area" id="jibSailArea"></span>
               </button>
-              <button class="sail-trim" type="button" data-sail-choice="jib" aria-pressed="false"><span>Trim</span> <span class="sail-trim-value"></span></button>
+              <button class="sail-trim" type="button" data-sail-choice="jib" aria-pressed="false"><span>Styr</span> <span class="sail-trim-value"></span></button>
             </div>
             <div class="sail-card" data-sail-card="code0" hidden>
               <button id="code0Button" class="sail-toggle" type="button" data-sail-toggle="code0" aria-pressed="false" aria-label="Code 0" aria-describedby="code0SailStatus code0SailArea">
                 <span class="sail-card-top"><span class="sail-plan-icon" data-shape="code0" aria-hidden="true"><i></i></span><span class="sail-switch" aria-hidden="true"></span></span>
                 <b>Code 0</b><small id="code0SailStatus"></small><span class="sail-area" id="code0SailArea"></span>
               </button>
-              <button class="sail-trim" type="button" data-sail-choice="code0" aria-pressed="false"><span>Trim</span> <span class="sail-trim-value"></span></button>
+              <button class="sail-trim" type="button" data-sail-choice="code0" aria-pressed="false"><span>Styr</span> <span class="sail-trim-value"></span></button>
             </div>
             <div class="sail-card" data-sail-card="gennaker" hidden>
               <button id="gennakerButton" class="sail-toggle" type="button" data-sail-toggle="gennaker" aria-pressed="false" aria-label="Gennaker" aria-describedby="gennakerSailStatus gennakerSailArea">
                 <span class="sail-card-top"><span class="sail-plan-icon" data-shape="gennaker" aria-hidden="true"><i></i></span><span class="sail-switch" aria-hidden="true"></span></span>
                 <b>Gennaker</b><small id="gennakerSailStatus"></small><span class="sail-area" id="gennakerSailArea"></span>
               </button>
-              <button class="sail-trim" type="button" data-sail-choice="gennaker" aria-pressed="false"><span>Trim</span> <span class="sail-trim-value"></span></button>
+              <button class="sail-trim" type="button" data-sail-choice="gennaker" aria-pressed="false"><span>Styr</span> <span class="sail-trim-value"></span></button>
             </div>
             <div class="sail-card" data-sail-card="spinnaker" hidden>
               <button id="spinnakerButton" class="sail-toggle" type="button" data-sail-toggle="spinnaker" aria-pressed="false" aria-label="Spiler" aria-describedby="spinnakerSailStatus spinnakerSailArea">
                 <span class="sail-card-top"><span class="sail-plan-icon" data-shape="spinnaker" aria-hidden="true"><i></i></span><span class="sail-switch" aria-hidden="true"></span></span>
                 <b>Spiler</b><small id="spinnakerSailStatus"></small><span class="sail-area" id="spinnakerSailArea"></span>
               </button>
-              <button class="sail-trim" type="button" data-sail-choice="spinnaker" aria-pressed="false"><span>Trim</span> <span class="sail-trim-value"></span></button>
+              <button class="sail-trim" type="button" data-sail-choice="spinnaker" aria-pressed="false"><span>Styr</span> <span class="sail-trim-value"></span></button>
             </div>
           </div>
         </section>
       </details>
+      <span id="sheetSails" class="sheet-sails" role="group" aria-label="Vælg hvilket sejl skødet styrer" hidden></span>
       <h3 class="dock-label"><span id="trimTitle">Skøde</span> <span class="keycap" id="trimInKey">↑</span> <span class="keycap" id="trimOutKey">↓</span></h3>
       <b id="sheetValue">60 %</b>
     </div>
@@ -878,7 +880,7 @@ body.easy-crew .pose-buttons{display:none}
   </div>
 </section>
 <section class="modal-layer boat-picker" id="boatPicker" role="dialog" aria-label="Bådvalg" aria-modal="true" hidden><div class="modal"><button class="close" data-close="boatPicker" aria-label="Luk bådvalg">×</button><h2>Vælg din båd</h2><div class="boat-options" role="group" aria-label="Vælg båd"><button class="boat-option" data-boat="laser" aria-pressed="false"><img fetchpriority="low" src="assets/model-laser.webp" alt=""><strong>Laserjolle</strong><span>Let og aktiv</span></button><button class="boat-option" data-boat="dinghy" aria-pressed="false"><img fetchpriority="low" src="assets/model-dinghy.webp" alt=""><strong>Racer 32</strong><span>Let racer · tre i besætningen</span></button><button class="boat-option" data-boat="yacht" aria-pressed="false"><img fetchpriority="low" src="assets/model-yacht.webp" alt=""><strong>Turbåd 43</strong><span>Lettest at sejle</span></button><button class="boat-option" data-boat="ac75" aria-pressed="false"><img fetchpriority="low" src="assets/model-ac75.webp" alt=""><strong>Foilmonohull</strong><span>Præcis og krævende</span></button><button class="boat-option" data-boat="ac72" aria-pressed="false"><img fetchpriority="low" src="assets/model-ac72.webp" alt=""><strong>Foilkatamaran</strong><span>Hurtig foiling</span></button><button class="boat-option" data-boat="ferry" aria-pressed="false"><img fetchpriority="low" src="assets/model-ferry.webp" alt=""><strong>Færgen Lillebjørn</strong><span>Motor · bovpropel · agterrampe</span></button></div><a href="assets/sammenlign.html" target="_blank" rel="noopener">Sammenlign størrelser</a></div></section>
-<section class="modal-layer" id="help" hidden=""><div class="modal"><button class="close" data-close="help" aria-label="Luk hjælp">×</button><div class="eyebrow">LÆR BÅDEN AT KENDE</div><h2>Kurs. Trim. Balance.</h2><p>Vindpile på vandet viser, hvor den lokale vind blæser hen. Instrumenterne viser, hvor vinden kommer fra.</p><div class="foil-help" id="foilHelp" hidden=""><div class="help-grid"><span>← / →</span><span>Vælg drejning mod bagbord / styrbord, også ved bakning. Hold for at lægge roret længere over. Slip, og roret bliver stående. 0 lægger det midtskibs.</span><span>↑ / ↓</span><span>Hal ind / slæk ud. Sejltrimmet bliver stående.</span><span>1 / 2 / 3</span><span>På Svær vælger 1–3 stilling på den valgte side. På Let flytter besætningen sig selv.</span><span>Q / E</span><span>Q vælger bagbord. E vælger styrbord. Valget bevares gennem vendinger.</span><span>G eller musen</span><span>Hold G og bevæg musen, eller hold en museknap på vandet og træk, for at kigge rundt.</span><span>Sejl</span><span>Åbn sejlknappen ved skødet, og tryk på et sejl for at sætte det eller tage det ned. Trim vælger, hvilket sejl skødet styrer.</span><span>7</span><span>Skjuler bjælken i bunden eller henter den frem. Fanen på bjælkens kant gør det samme.</span><span>Skærmknapper</span><span>Pause, genstart, kamera og bådvalg.</span></div><p><b>Byg fart først.</b> Begynd på en åben kurs med slækket sejl. Når farten stiger, trækker den relative vind frem; hal gradvist ind med korte tryk på ↑. For stramt sejl giver ikke automatisk mere fart: hold øje med den orange relative vind og sejlrådet.</p><p><b>Lad løftet vokse.</b> Foilerne overtager vægten, når strømningen kan bære båden. Højde, pitch, foilnedsænkning og kontakt med bølgerne bestemmer kræfterne. Der er ingen knap til takeoff.</p><p><b>Sejl rolige vendinger.</b> Brug korte rortryk ved høj fart. På monohullen sænker besætningen den nye foil før den gamle hæves. Katamaranen holder begge løftende sværd nede og fordeler støtten over fire foilflader som en tilgivende spilforenkling. Store rorudslag bremser og kan koste løft. For lidt sejltryk, lav fart eller en foil tæt på overfladen kan give touchdown.</p><p><b>Vingesejlet.</b> På katamaranen styrer ↑ / ↓ den samlede vingeåbning. Den stive vinge drejer sammenhængende; dens belastning og strømning vises i instrumenterne. Mere indtrimning kan også give stall og mindre fremdrift.</p><p><b>Automatisk foiltrim.</b> Flapper, rorflader og monohullens bevægelige arme justeres automatisk med begrænset hastighed og korrektion. Reguleringen tillader krængning i sving og korte reaktioner på bølger og pust. Instrumenterne viser de faktiske indstillinger.</p><p><b>Flyvehøjde:</b> Afstanden fra skrogbunden midtskibs til den lokale vandoverflade. På katamaranen vises den laveste af de to skrogbunde. Foilernes dybde vises separat. Begge hovedfoils kan være nede under acceleration og manøvrer.</p><p><b>Banen:</b> Vælg op/ned med gates eller trekant. Begge baner har seks ben og 30 sekunders nedtælling. Se rute, rundingspile og næste mål på kortet. Cup-bådene får længere baner og mere plads til runding.</p></div><div class="help-grid dinghy-only"><span>← / →</span><span>Vælg drejning mod bagbord / styrbord, også ved bakning. Hold for at lægge roret længere over. Slip, og roret bliver stående. 0 lægger det midtskibs.</span><span>↑ / ↓</span><span>Hal ind / slæk ud. Skødet bliver stående.</span><span>1 · 2 · 3</span><span>På Svær vælger 1–3 stilling på den valgte side. På Let flytter besætningen selv vægten.</span><span>Q / E</span><span>Q vælger bagbord. E vælger styrbord. Valget bevares gennem vendinger.</span><span>G eller musen</span><span>Hold G og bevæg musen, eller hold en museknap på vandet og træk, for at kigge rundt. Slip for at se frem igen.</span><span>C · Mellemrum</span><span>Skift kamera · Pause og fortsæt</span><span>R · H · V · B</span><span>Genstart · Hjælp · Vejr og vind · Vælg båd (sætter på pause)</span><span>Touch</span><span>Hold en af drejeknapperne til venstre. Roret bliver stående, når du slipper. Tryk på Sejl ligeud for at rette det op. Træk på vandet for at kigge rundt.</span></div><h3>Bådens udstyr</h3><p>Brug knapperne i bundbjælken eller tasterne her. Du kan også trykke på sværd, ror, anker og sejl på selve båden. En grå knap viser, hvorfor den ikke kan bruges nu.</p><div class="help-grid" id="gearHelp"></div><p class="help-tip" id="telltaleHelp"><b>Trådene på sejlet:</b> De viser, om sejlet står rigtigt. Når trådene på begge sider ligger fladt bagud, trækker sejlet bedst. Blafrer tråden i luv, så hal ind eller fald lidt af. Blafrer tråden i læ, så slæk ud eller luf lidt op.</p><p class="help-tip"><b>Ror og trim:</b> Korte tryk flytter roret lidt. Hold en pil for at flytte det mere. Roret bliver, hvor du slipper det. Brug ↑ og ↓ til skødet. På Let flytter besætningen vægten, også gennem en vending. Roret skal have vandstrøm for at dreje båden.</p><div class="help-tip dinghy-only"><p><b>Vejr og vind:</b> Tryk V eller vælg Vejr øverst. Vælg mellem solskin, overskyet, regn, tåge, bygevejr og solnedgang. Vindstyrke, retning, pust, bølger, regn, skyer og tåge kan justeres hver for sig.</p><p><b>På kryds:</b> Hold vinden skråt forfra. Hal ind, til sejlet trækker uden at stalle. Skift hals ved at dreje stævnen gennem vinden med restfart.</p><p><b>Med vinden:</b> Slæk gradvist ud. På læns skubber vinden på sejlet; dragdomineret strømning er normal her.</p><p><b>Gennem banen:</b> Sejl gennem hver lysende port i pilens retning, med den orange bøje om bagbord. Sejl mellem gatebøjerne og rund en af dem udad, eller rund trekantens mærker om bagbord. Følg ruten i rækkefølge. En forkert passage bliver ved med at være aktiv, så den kan rettes.</p><p><b>Vægtplacering på Svær.</b> 2 – Kant er den tilgivende standardstilling. Brug 1 – Inde i svag vind og 3 – Hæng, når sejltrykket kræver større modvægt. Fuld hængning kan give overbalance ved et vindhul. Kroppen og det beregnede tyngdepunkt flyttes sammen. På kølbåden flytter én person kun lidt på den samlede balance.</p><p><b>Krængning:</b> Stor krængning koster fart. Slæk i et pust. Ved kæntring flyder jollen videre. Automatisk opretning starter med det samme og afleverer kontrollen senest efter fem sekunder, mens fanen er aktiv. Sejlet aflastes, og besætningen sættes ind i båden. Øvelsens rekord bortfalder.</p></div><div class="help-tip"><p><b>Små korrektioner:</b> Korte styretryk flytter roret få grader. Modsat pil fører det tilbage og holder et øjeblik midtskibs. Under Sejlhjælp kan du vælge, at roret i stedet går tilbage af sig selv. De lysende pile viser din kommando; rorvisningen viser den faktiske vinkel. Følsomhed, kontrolhastighed, fysisk dæmpning og kamera kan justeres hver for sig i Vejr.</p><p><b>Kom ud af vindøjet:</b> Hold venstre eller højre pil, indtil stævnen peger ud på en sejlbar kurs. Roret skal have vandstrøm for at kunne dreje båden. På Let kan du selv slå sejlbakning til under Sejlhjælp. Indstillingen “Bak sejlet i vindøjet” giver desuden besætningen lov til kortvarigt at bakke sejlet. Fremdriften kræver stadig en brugbar kurs og passende trim.</p><p><b>Se, hvor vinden går hen:</b> De fine strøg på vandet driver med den sande vind. Grønne og orange pile på instrumentet viser derimod, hvor vinden kommer fra. Kyst, fyr, mole og kølvand ligger fast i verden.</p></div><button class="primary" data-close="help">Tilbage til vandet <span>→</span></button></div></section>
+<section class="modal-layer" id="help" hidden=""><div class="modal"><button class="close" data-close="help" aria-label="Luk hjælp">×</button><div class="eyebrow">LÆR BÅDEN AT KENDE</div><h2>Kurs. Trim. Balance.</h2><p>Vindpile på vandet viser, hvor den lokale vind blæser hen. Instrumenterne viser, hvor vinden kommer fra.</p><div class="foil-help" id="foilHelp" hidden=""><div class="help-grid"><span>← / →</span><span>Vælg drejning mod bagbord / styrbord, også ved bakning. Hold for at lægge roret længere over. Slip, og roret bliver stående. 0 lægger det midtskibs.</span><span>↑ / ↓</span><span>Hal ind / slæk ud. Sejltrimmet bliver stående.</span><span>1 / 2 / 3</span><span>På Svær vælger 1–3 stilling på den valgte side. På Let flytter besætningen sig selv.</span><span>Q / E</span><span>Q vælger bagbord. E vælger styrbord. Valget bevares gennem vendinger.</span><span>G eller musen</span><span>Hold G og bevæg musen, eller hold en museknap på vandet og træk, for at kigge rundt.</span><span>Sejl</span><span>Åbn sejlknappen ved skødet, og tryk på et sejl for at sætte det eller tage det ned. Trim vælger, hvilket sejl skødet styrer.</span><span>7</span><span>Skjuler bjælken i bunden eller henter den frem. Fanen på bjælkens kant gør det samme.</span><span>Skærmknapper</span><span>Pause, genstart, kamera og bådvalg.</span></div><p><b>Byg fart først.</b> Begynd på en åben kurs med slækket sejl. Når farten stiger, trækker den relative vind frem; hal gradvist ind med korte tryk på ↑. For stramt sejl giver ikke automatisk mere fart: hold øje med den orange relative vind og sejlrådet.</p><p><b>Lad løftet vokse.</b> Foilerne overtager vægten, når strømningen kan bære båden. Højde, pitch, foilnedsænkning og kontakt med bølgerne bestemmer kræfterne. Der er ingen knap til takeoff.</p><p><b>Sejl rolige vendinger.</b> Brug korte rortryk ved høj fart. På monohullen sænker besætningen den nye foil før den gamle hæves. Katamaranen holder begge løftende sværd nede og fordeler støtten over fire foilflader som en tilgivende spilforenkling. Store rorudslag bremser og kan koste løft. For lidt sejltryk, lav fart eller en foil tæt på overfladen kan give touchdown.</p><p><b>Vingesejlet.</b> På katamaranen styrer ↑ / ↓ den samlede vingeåbning. Den stive vinge drejer sammenhængende; dens belastning og strømning vises i instrumenterne. Mere indtrimning kan også give stall og mindre fremdrift.</p><p><b>Automatisk foiltrim.</b> Flapper, rorflader og monohullens bevægelige arme justeres automatisk med begrænset hastighed og korrektion. Reguleringen tillader krængning i sving og korte reaktioner på bølger og pust. Instrumenterne viser de faktiske indstillinger.</p><p><b>Flyvehøjde:</b> Afstanden fra skrogbunden midtskibs til den lokale vandoverflade. På katamaranen vises den laveste af de to skrogbunde. Foilernes dybde vises separat. Begge hovedfoils kan være nede under acceleration og manøvrer.</p><p><b>Banen:</b> Vælg op/ned med gates eller trekant. Begge baner har seks ben og 30 sekunders nedtælling. Se rute, rundingspile og næste mål på kortet. Cup-bådene får længere baner og mere plads til runding.</p></div><div class="help-grid dinghy-only"><span>← / →</span><span>Vælg drejning mod bagbord / styrbord, også ved bakning. Hold for at lægge roret længere over. Slip, og roret bliver stående. 0 lægger det midtskibs.</span><span>↑ / ↓</span><span>Hal ind / slæk ud. Skødet bliver stående.</span><span>1 · 2 · 3</span><span>På Svær vælger 1–3 stilling på den valgte side. På Let flytter besætningen selv vægten.</span><span>Q / E</span><span>Q vælger bagbord. E vælger styrbord. Valget bevares gennem vendinger.</span><span>G eller musen</span><span>Hold G og bevæg musen, eller hold en museknap på vandet og træk, for at kigge rundt. Slip for at se frem igen.</span><span>C · Mellemrum</span><span>Skift kamera · Pause og fortsæt</span><span>R · H · V · B</span><span>Genstart · Hjælp · Vejr og vind · Vælg båd (sætter på pause)</span><span>Touch</span><span>Hold en af drejeknapperne til venstre. Roret bliver stående, når du slipper. Tryk på Sejl ligeud for at rette det op. Træk på vandet for at kigge rundt.</span></div><h3>Bådens udstyr</h3><p>Brug knapperne i bundbjælken eller tasterne her. Du kan også trykke på selve båden: sejl, ror, anker, besætning og alt andet udstyr. Så åbner et kort med alt, delen kan. Knappen med hånden viser navnene. En grå knap viser, hvorfor den ikke kan bruges nu.</p><div class="help-grid" id="gearHelp"></div><p class="help-tip" id="telltaleHelp"><b>Trådene på sejlet:</b> De viser, om sejlet står rigtigt. Når trådene på begge sider ligger fladt bagud, trækker sejlet bedst. Blafrer tråden i luv, så hal ind eller fald lidt af. Blafrer tråden i læ, så slæk ud eller luf lidt op.</p><p class="help-tip"><b>Ror og trim:</b> Korte tryk flytter roret lidt. Hold en pil for at flytte det mere. Roret bliver, hvor du slipper det. Brug ↑ og ↓ til skødet. På Let flytter besætningen vægten, også gennem en vending. Roret skal have vandstrøm for at dreje båden.</p><div class="help-tip dinghy-only"><p><b>Vejr og vind:</b> Tryk V eller vælg Vejr øverst. Vælg mellem solskin, overskyet, regn, tåge, bygevejr og solnedgang. Vindstyrke, retning, pust, bølger, regn, skyer og tåge kan justeres hver for sig.</p><p><b>På kryds:</b> Hold vinden skråt forfra. Hal ind, til sejlet trækker uden at stalle. Skift hals ved at dreje stævnen gennem vinden med restfart.</p><p><b>Med vinden:</b> Slæk gradvist ud. På læns skubber vinden på sejlet; dragdomineret strømning er normal her.</p><p><b>Gennem banen:</b> Sejl gennem hver lysende port i pilens retning, med den orange bøje om bagbord. Sejl mellem gatebøjerne og rund en af dem udad, eller rund trekantens mærker om bagbord. Følg ruten i rækkefølge. En forkert passage bliver ved med at være aktiv, så den kan rettes.</p><p><b>Vægtplacering på Svær.</b> 2 – Kant er den tilgivende standardstilling. Brug 1 – Inde i svag vind og 3 – Hæng, når sejltrykket kræver større modvægt. Fuld hængning kan give overbalance ved et vindhul. Kroppen og det beregnede tyngdepunkt flyttes sammen. På kølbåden flytter én person kun lidt på den samlede balance.</p><p><b>Krængning:</b> Stor krængning koster fart. Slæk i et pust. Ved kæntring flyder jollen videre. Automatisk opretning starter med det samme og afleverer kontrollen senest efter fem sekunder, mens fanen er aktiv. Sejlet aflastes, og besætningen sættes ind i båden. Øvelsens rekord bortfalder.</p></div><div class="help-tip"><p><b>Små korrektioner:</b> Korte styretryk flytter roret få grader. Modsat pil fører det tilbage og holder et øjeblik midtskibs. Under Sejlhjælp kan du vælge, at roret i stedet går tilbage af sig selv. De lysende pile viser din kommando; rorvisningen viser den faktiske vinkel. Følsomhed, kontrolhastighed, fysisk dæmpning og kamera kan justeres hver for sig i Vejr.</p><p><b>Kom ud af vindøjet:</b> Hold venstre eller højre pil, indtil stævnen peger ud på en sejlbar kurs. Roret skal have vandstrøm for at kunne dreje båden. På Let kan du selv slå sejlbakning til under Sejlhjælp. Indstillingen “Bak sejlet i vindøjet” giver desuden besætningen lov til kortvarigt at bakke sejlet. Fremdriften kræver stadig en brugbar kurs og passende trim.</p><p><b>Se, hvor vinden går hen:</b> De fine strøg på vandet driver med den sande vind. Grønne og orange pile på instrumentet viser derimod, hvor vinden kommer fra. Kyst, fyr, mole og kølvand ligger fast i verden.</p></div><button class="primary" data-close="help">Tilbage til vandet <span>→</span></button></div></section>
 <section class="modal-layer" id="details" hidden=""><div class="modal"><button class="close" data-close="details" aria-label="Luk instrumenter">×</button><div class="eyebrow">SAMME TILSTAND · ALLE INSTRUMENTER</div><h2>Vind &amp; bevægelse</h2><div class="detail-grid"><div><small>TWS · sand vindhastighed</small><b id="twsDetail">—</b></div><div><small>TWD · sand vind fra</small><b id="twdDetail">—</b></div><div><small>TWA · sand vindvinkel</small><b id="twaDetail">—</b></div><div><small>AWS · relativ vindhastighed</small><b id="awsDetail">—</b></div><div><small>AWA · relativ vindvinkel</small><b id="awaDetail">—</b></div><div><small>VMG mod næste mærke</small><b id="vmgDetail">—</b></div></div><p>Grøn viser sand vind. Orange viser relativ vind. Pilene viser, hvor vinden kommer <b>fra</b>. Både bådens fart og dens kurs ændrer den relative vind. Vindvinklen er ubestemt ved næsten nul vind.</p>
   <details open=""><summary>Den fysiske model</summary><p>Fysisk funderet spilsimulation — ikke en valideret Laser-polar. Bådparametrene ligger samlet i <code>SailingBoats.CONFIGS</code> i denne fil. Racer 32 og Turbåd 43 er fiktive. Laserens kraftkoefficienter er spilværdier. Fysikken kører med fast tidsstep 1/60 s og semi-implicit Euler. Foileren bruger yderligere deltrin til hurtige kraftændringer; grafikken interpolerer mellem tilstandene.</p><table class="details-table"><tbody><tr><td>Bådmodeller</td><td>Laserjolle, Racer 32, Turbåd 43 og America’s Cup med to varianter: AC75-inspireret monohull og AC72-inspireret katamaran. Laserjollen har sværd. Racer 32 og Turbåd 43 har ballastkøl. Monohullen har bevægelige foil-arme og et T-ror. Katamaranen har to særskilte skrog, løftende sværd og to rorfoils. Laserjollen har én sejler på 75 kg, og Racer 32 har tre på 80 kg. Turbåd 43 har fire på 75 kg. Begge Cup-varianter har deres egen besætningsmasse og fordeling.</td></tr><tr><td>Vind &amp; vand</td><td>Vind er en vektor. Relativ vind = luftens hastighed − bådens hastighed. Ingen strøm. Samme bølgefunktion bruges ved skrogets opdriftspunkter og i havets grafik.</td></tr><tr><td>Sejl</td><td>Lift + drag, glatte koefficientkurver, flere højdestriber og fast twist. Læns er dragdomineret. Sejlformen følger beregnet belastning; den er ikke en stof- eller CFD-simulation.</td></tr><tr><td>Storskøde &amp; bom</td><td>Skødet sætter en maksimal åbningsvinkel. Bommen har inerti og dæmpning. En dokumenteret empirisk leech-snap-model med hysterese hjælper bomningen.</td></tr><tr><td>Skrog &amp; foiler</td><td>Empirisk skrogmodstand samt sværd-, køl- og rorkræfter. Laserjollens vandmodstand og medbevægelige vandmasse følger skrog, sværd og rors neddykning. Roret bruger lokal vandhastighed inklusive rotation. Ved bakning vender inputomsætningen med hysterese; de fysiske vandkræfter bevares. Laserjollen og Racer 32 bruger en empirisk planingsmodel med løft og modstand fra neddykkede skrogdele.</td></tr><tr><td>Balance</td><td>Dynamisk rulning, hævning og pitch. Opdrift virker ved de neddykkede skrogdele; vægten virker ved bådens og kroppens tyngdepunkter. Sejl, sværd og ror bidrager med momenter. På Let vælger besætningen side og vægtplacering. På Svær vælger spilleren stilling med 1, 2 og 3 og kan flytte vægten frem og tilbage med X og Z. Q vælger bagbord og E styrbord. 1–3 ændrer kun stillingen.</td></tr><tr><td>Vandlinje</td><td>Fordelt opdrift og vanddæmpning styrer flydehøjden. En skrogmaske fjerner kun vandfragmenter inde i skroget; cockpittet kan overskylles, når rælingen går under.</td></tr><tr><td>Kæntring</td><td>Væltningen sker gennem fysikken. Lukkede opdriftsrum og en forenklet rigkontakt med vandet holder jollen flydende. Opretning starter automatisk. En monoton tidsmåling styrer aflastning, assisterede momenter og om nødvendigt en kontrolleret afslutning til en sikker flydeposition. Normalvarighed 3–4,4 s; watchdog ved 4,5 s. En suspenderet fane færdiggør et udløbet forløb ved første aktive opdatering. Ingen fuld væskesimulation af vand inde i cockpittet.</td></tr><tr><td>Bevægelsesmodel</td><td>Integrationen forskyder kræfter og momenter fra skrogets referencepunkt til det bevægelige tyngdepunkt. Inertitensoren følger besætning og foil-arme. Tyngdekraften går lodret ned og tælles én gang. Denne model tilnærmer vandets medbevægelige masse og dæmpning.</td></tr><tr><td>Vægtbevægelse</td><td>Krop og tyngdepunkt bruger samme glatte posefunktion. Både hastighed og acceleration er begrænset. Bevægelsen ind igen er hurtigere end fuld udlægning. På Svær vælger Q eller E siden, og 1–3 ændrer stillingen. Efter opretning vender besætningen tilbage mod den valgte placering. På Let vælger besætningen selv sin side og vægtplacering. Position 2 er standard; position 3 kan stadig give overbalance.</td></tr><tr><td>Fast rigtrim</td><td>Moderat vang og udhal; neutral cunningham. Fast grundbugt og twist specificeret i konfigurationen. Ingen særskilt rigtrim.</td></tr><tr><td>Foiling</td><td>Begge Cup-modeller beregner lokale vandstrømme, løft, modstand og momenter for hver foil. Nedsænkning, flap og orientering ændrer kræfterne. To flapfelter på hver hovedvinge fordeler løftet langs spændet; dette er en dokumenteret spilforenkling. Skroget aflastes gennem kraftbalancen; dets vandmodstand aftager med vandkontakten. Ventilation fra overfladen har forsinket opbygning og genopretning. Kavitation er ikke modelleret.</td></tr><tr><td>Katamaran</td><td>Opdrift, lokal vandkontakt og modstand beregnes for hvert af de to skrog. Begge løftende sværd holdes nede under normal sejlads; de og de to agterste rorfoils fordeler kræfterne over bredden. Denne firepunktsstøtte er et bevidst tilgivende spilvalg. Den stive vinges projektionsareal tælles én gang. Større stabilitet og højere topfart end monohullen er valgt i spilkalibreringen; det er ikke validerede AC72-data. Automatisk regulerede flapper og rortrim er en spilforenkling, ikke AC72-klasseregler.</td></tr><tr><td>Kontrolrespons</td><td>Holdte taster aflæses ved hvert fysiktrin. Et kort tryk gælder i mindst ét fysiktrin. Progressivt rorudslag med separat aktuatorhastighed. Ved slip går roret tilbage mod midten. Båden drejer efter den faktiske vandstrøm ved roret og sejltrykket. Kontrolvisningen opdateres hvert billede; kameraet har sin egen indstilling.</td></tr><tr><td>Foilbesætning</td><td>Automatikken betjener de samme flapper, pitchtrim og foil-arme, som skaber kræfterne. Begrænset reaktionshastighed og arbejdsområde; ingen låst flyvehøjde eller fartbonus. Spilleren bestemmer kurs og sejltrim. Tasterne 1–3 ændrer vægtfordelingen inden for de faste cockpitpladser. Q/E vælger side for den bevægelige del af besætningen.</td></tr><tr><td>Ror</td><td>Pilene styrer rorvinklen på begge niveauer. Neddykket areal og strømmen ved rorbladet bestemmer drejekraften.</td></tr><tr><td>Kystkontakt</td><td>Havbunden følger den synlige kyst. Kontakt ved skrog, køl, sværd, ror og foils giver elastisk modkraft og dæmpende friktion. Dette er en enkel spiltilnærmelse uden skader eller opmålt dybdekort.</td></tr></tbody></table><pre id="configSummary" class="code-note"></pre></details>
   <details><summary>Vejr &amp; synlige detaljer</summary><p>De seks vejrtyper er valgte spilindstillinger. Justér grundvinden fra 0 til 12 m/s; de lokale vindpust kan komme højere op. Vindretning, pust, bølger, regn, skyer og dis kan indstilles hver for sig. Sejlkræfterne følger den faktiske relative vind, uden en særskilt fartbonus for vejrtypen.</p><p>Regn, tåge, skyer, sollys og vandfarver ændres gradvist gennem samme simulationstilstand. Havet følger langsommere efter vind og bølgeniveau. Regnen hælder med vinden, og dråber danner krusninger. Regn og tåge ændrer udsyn og lyd; de tilfører ikke vandvægt eller ændrer skrogfriktion.</p><p>Riggen har blokke, klamper, mastekrave og sejløjer. Sejldug og dæk er tekstureret i kode. Kyst, fyrtårn, mole, strand, klipper og skov er faste verdenskoordinater, fælles for alle fire både. Samme terræn styrer den synlige kyst og havbunden. Grundstødning giver eftergivelige kontaktkræfter og friktion; der er ingen skadesmodel. Fine vindspor driver med den lokale sande vind. Mørke krusningsfelter bruger samme vindpust som sejlkræfterne. Brug C til at skifte mellem følge-, oversigts-, cockpit- og sidekamera.</p></details>
@@ -1560,23 +1562,36 @@ if(typeof module!=='undefined'&&module.exports)module.exports=SailingMap;
 <script src="assets/sail-paint.js"></script>
 <script src="assets/laser-detail.glb.js"></script>
 <script src="assets/laser-detail.js"></script>
+<script src="assets/laser-model.js"></script>
 <script src="assets/boat-details.js"></script>
 <script src="assets/yacht-detail.js"></script>
 <script src="assets/foiler-detail.js"></script>
 <script src="assets/ferry-effects.js"></script>
 <script src="assets/ferry-model.js"></script>
 <script src="assets/ferry-audio.js"></script>
+<script src="assets/gear-audio.js"></script>
 <script src="assets/ferry-bridge.js"></script>
+<script src="assets/engine-lever.js"></script>
+<script src="assets/part-grips.js"></script>
+<script src="assets/gear-effects.js"></script>
+<script src="assets/knocks.js"></script>
 <script src="assets/gear-view.js"></script>
+<script src="assets/anchor-panel.js"></script>
 <script src="assets/gear-panel.js"></script>
 <script src="assets/gear-dock.js"></script>
+<script src="assets/part-actions.js"></script>
+<script src="assets/part-card.js"></script>
+<script src="assets/slim-dock.js"></script>
 <script src="assets/sky-daylight.js"></script>
 <script src="assets/surface-textures.js"></script>
 <script src="assets/scene-resources.js"></script>
 <script src="assets/water-detail.js"></script>
 <script src="assets/breaking-foam.js"></script>
 <script src="assets/hull-water.js"></script>
+<script src="assets/foam-map.js"></script>
+<script src="assets/slow-wake.js"></script>
 <script src="assets/spray-sheet.js"></script>
+<script src="assets/film.js"></script>
 <script src="assets/ultra.js"></script>
 <script>
 /* Procedural Laser scene. Coordinates: local X forward, Y up, Z starboard;
@@ -1586,7 +1601,15 @@ if(typeof module!=='undefined'&&module.exports)module.exports=SailingMap;
 const TAU=Math.PI*2, clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
 const {FIRST_PERSON_CAMERA}=global.SailingSettings;
 const VIEW_DISTANCE=8000, WATER_RADIUS=11000, REMOTE_BOAT_RANGE=1850;
-const GRAPHICS_PROFILES={
+// Light that comes back up out of the water, per unit of light from the sky.
+  // The coastal Baltic returns about two parts in a hundred, most of it green,
+  // for the water is full of algae and yellow with matter from the land.
+  const SEA_COLOURS={
+    1:{seaDeep:[.36,.30,.33],seaSun:[.004,.014,.008],seaShoal:[.066,.098,.062]},
+    2:{seaDeep:[.36,.36,.34],seaSun:[.003,.026,.021],seaShoal:[.060,.124,.090]},
+    3:{seaDeep:[.54,.60,.58],seaSun:[.010,.092,.070],seaShoal:[.078,.196,.146]}
+  };
+  const GRAPHICS_PROFILES={
   // Chosen by hand only. Auto stops at high.
   ultra:{waterSegments:240,waterFade:[330,620],waterOptics:[260,560],waterDetail:1.1,pixelRatio:2,pixelBudget:5_200_000,scale:1,
     detailRanges:[240,700,2400],fixtureRange:320,shadows:true,reflectionSize:1024,reflectionInterval:.016,shoreFoam:true,birds:true,ambientFoam:true,rainDrops:1100},
@@ -1599,6 +1622,20 @@ const GRAPHICS_PROFILES={
   minimum:{waterSegments:80,waterFade:[100,170],waterOptics:[42,96],farRingGrowth:.045,waterDetail:.50,pixelRatio:1,pixelBudget:215_000,scale:.58,
     landRange:2050,filmSpacing:.52,compactSails:true,detailRanges:[38,95,210],fixtureRange:46,shadows:false,reflectionSize:0,reflectionInterval:0,shoreFoam:false,birds:false,ambientFoam:false,rainDrops:0}
 };
+// The cut of the sails that are tacked on the bow. `girth` is the width at the
+// foot, a quarter, half and three quarters up, and at the head, as a share of
+// the foot. Sailmakers give a gennaker a mid-girth of 90 to 105 per cent of its
+// foot (afloat.ie, UK Sailmakers on asymmetric design). The clew flies `rise`
+// metres above the tack; that and the depth are estimates from photographs.
+const ASYMMETRIC_CUT={
+  gennaker:{girth:[1,1.03,.98,.72,.05],angle:.50,belly:1.9,side:.88,lead:.48,rise:2.15},
+  code0:{girth:[1,.80,.56,.30,.03],angle:.47,belly:.72,side:.6,lead:0,rise:1.6}
+};
+function asymmetricGirth(cut,v){
+  const at=i=>i<0?2*cut.girth[0]-cut.girth[1]:cut.girth[Math.min(4,i)],q=clamp(v,0,1)*4,i=Math.min(3,Math.floor(q)),t=q-i;
+  const [a,b,c,d]=[at(i-1),at(i),at(i+1),i===3?-.9:at(i+2)];
+  return Math.max(0,b+.5*t*(c-a+t*(2*a-5*b+4*c-d+t*(3*(b-c)+d-a))));
+}
 const distanceToBounds=(bounds,x,z)=>Math.hypot(
   Math.max(bounds.min.x-x,0,x-bounds.max.x),Math.max(bounds.min.z-z,0,z-bounds.max.z));
 const inDetailRange=(distance,limit,visible)=>distance<limit+(visible?14:0);
@@ -1623,6 +1660,12 @@ class SailingScene {
       vec2 skyCoordinates(vec3 direction){
         return vec2(atan(direction.z,direction.x)/6.2831853+.5,asin(clamp(direction.y,-1.,1.))/3.14159265+.5);
       }
+      // Bring out the blue between clouds while preserving bright tops. The
+      // water mirrors the same sky as the one overhead.
+      vec3 skyGrade(vec3 day){
+        day*=mix(vec3(.62,.85,1.14),vec3(1.13),smoothstep(.20,.67,day.r));
+        return max(vec3(0.),mix(vec3(dot(day,vec3(.2126,.7152,.0722))),day,1.32));
+      }
       vec3 skySample(sampler2D image,vec2 uv,float bias){
         #if __VERSION__ >= 300
           vec2 dx=dFdx(uv),dy=dFdy(uv);
@@ -1637,7 +1680,7 @@ class SailingScene {
     this.surfaceAssets=global.SailingGraphics.textures(THREE);
     this.waterSampleMode=new URLSearchParams(global.location.search).has('vandproever');
     this.ultra=new global.SailingUltra(this);
-    this.buildLights();this.buildSky();this.hullWater=new global.SailingHullWater(this);this.buildWater(quality);
+    this.buildLights();this.buildSky();this.hullWater=new global.SailingHullWater(this);this.foamMap=new global.SailingFoamMap.FoamMap(this);this.slowWake=new global.TackSlowWake.SlowWake(this.T);this.buildWater(quality);
     if(!comparison){
       this.buildCoast();this.buildShoreDetails();this.buildFarCoast();this.buildBoat(boatId);this.buildEffects();
       this.surfaceFoam=new global.SailingBreakingFoam(this);this.breakingFoam=this.surfaceFoam.mesh;
@@ -1697,10 +1740,7 @@ class SailingScene {
         void main(){vec3 dir=normalize(vP);float h=max(0.,dir.y);vec3 c=mix(bottom,top,pow(clamp(h*3.2,0.,1.),.64));
           vec2 panoramaUV=skyCoordinates(dir);
           panoramaUV.y=(panoramaUV.y-skyFloor)/(1.-skyFloor);
-          vec3 day=skySample(skyPhoto,panoramaUV,0.);
-          // Bring out the blue between clouds while preserving bright tops.
-          day*=mix(vec3(.62,.85,1.14),vec3(1.13),smoothstep(.20,.67,day.r));
-          day=max(vec3(0.),mix(vec3(dot(day,vec3(.2126,.7152,.0722))),day,1.32));
+          vec3 day=skyGrade(skySample(skyPhoto,panoramaUV,0.));
           vec3 photo=mix(day,skySample(skyOvercast,panoramaUV,0.),overcastMix);
           c=mix(c,photo,photoMix*smoothstep(-.015,.06,dir.y));
           float solar=max(0.,dot(dir,sunDir));
@@ -1726,8 +1766,10 @@ class SailingScene {
     const bathymetryMap=new T.DataTexture(depth.data(),depth.width,depth.height,T.RGBAFormat);
     bathymetryMap.minFilter=bathymetryMap.magFilter=T.LinearFilter;bathymetryMap.needsUpdate=true;
     const sky=this.sky.material.uniforms;
-    this.waterUniforms={...this.hullWater.uniforms,skyPhoto:{value:sky.skyPhoto.value},skyOvercast:{value:sky.skyOvercast.value},overcastMix:sky.overcastMix,photoMix:sky.photoMix,skyBlue:sky.top,skyCloud:sky.cloudColor,cloudCover:sky.cover,windFieldFrom:{value:null},windFieldTo:{value:null},windFieldBlend:{value:0},windFieldEnabled:{value:0},windSeedPhase:{value:0},waveShelterEnabled:{value:0},waveExposureFrom:{value:null},waveExposureTo:{value:null},waveFrom:{value:new T.Vector3(0,1,1)},waveTo:{value:new T.Vector3(0,1,1)},waveBlend:{value:1},waveWindAngles:{value:new T.Vector2()},waveSpread:{value:new T.Vector2(1,1)},seaRipples:{value:1},waveCoupled:{value:new T.Vector2()},windWaveScale:{value:1},waveFlow:{value:new T.Vector2(0,1)},rippleNormals:{value:global.SailingWaterDetail.texture(T)},detailAxis:{value:new T.Vector2(0,1)},detailShare:{value:1},whitecap:{value:new T.Vector3(1,0,1)},bathymetryMap:{value:bathymetryMap},waterView:{value:0},time:{value:0},sea:{value:.4},windSpeed:{value:5},windDirection:{value:0},gustStrength:{value:.2},rain:{value:0},fogDensity:{value:.0018},sunStrength:{value:1},sunTint:{value:new T.Color('#fff0d6')},
-      sunDir:{value:this.V(-.45,.72,-.52).normalize()},nearColor:{value:new T.Color('#138c96')},deepColor:{value:new T.Color('#277b98')},horizonColor:{value:new T.Color('#c1e1e6')},hullInverse:{value:new T.Matrix4()},hullBounds:{value:new T.Vector4(-2.1,2.2,.685,.222)},hullShape:{value:new T.Vector4(.34,.08,1.7,.04)},hullStations:{value:Array.from({length:16},()=>new T.Vector2(0,0))},hullStationCount:{value:0},hullCount:{value:1},hullOffsets:{value:new T.Vector2(0,0)},cockpitBox:{value:new T.Vector4(-1.25,.32,.35,.015)},cockpitWet:{value:0},cockpitRadius:{value:.12},cockpitTaper:{value:1}};
+    this.waterUniforms={...this.hullWater.uniforms,...this.foamMap.uniforms,...this.slowWake.uniforms,skyPhoto:{value:sky.skyPhoto.value},skyOvercast:{value:sky.skyOvercast.value},overcastMix:sky.overcastMix,photoMix:sky.photoMix,skyBlue:sky.top,skyCloud:sky.cloudColor,cloudCover:sky.cover,windFieldFrom:{value:null},windFieldTo:{value:null},windFieldBlend:{value:0},windFieldEnabled:{value:0},windSeedPhase:{value:0},waveShelterEnabled:{value:0},waveExposureFrom:{value:null},waveExposureTo:{value:null},waveFrom:{value:new T.Vector3(0,1,1)},waveTo:{value:new T.Vector3(0,1,1)},waveBlend:{value:1},waveWindAngles:{value:new T.Vector2()},waveSpread:{value:new T.Vector2(1,1)},seaRipples:{value:1},waveCoupled:{value:new T.Vector2()},windWaveScale:{value:1},waveFlow:{value:new T.Vector2(0,1)},rippleNormals:{value:global.SailingWaterDetail.texture(T)},detailAxis:{value:new T.Vector2(0,1)},detailShare:{value:1},whitecap:{value:new T.Vector3(1,0,1)},bathymetryMap:{value:bathymetryMap},waterView:{value:0},brightest:{value:2.30},boatShade:{value:null},boatShadeMatrix:{value:new T.Matrix4()},boatShadeOn:{value:0},time:{value:0},sea:{value:.4},windSpeed:{value:5},windDirection:{value:0},gustStrength:{value:.2},rain:{value:0},fogDensity:{value:.0018},sunStrength:{value:1},sunTint:{value:new T.Color('#fff0d6')},
+      sunDir:{value:this.V(-.45,.72,-.52).normalize()},nearColor:{value:new T.Color('#138c96')},deepColor:{value:new T.Color('#277b98')},horizonColor:{value:new T.Color('#c1e1e6')},seaDeep:{value:new T.Vector3()},seaSun:{value:new T.Vector3()},seaShoal:{value:new T.Vector3()},hullInverse:{value:new T.Matrix4()},hullBounds:{value:new T.Vector4(-2.1,2.2,.685,.222)},hullSize:{value:4.23},hullDeck:{value:new T.Vector2()},hullStations:{value:Array.from({length:16},()=>new T.Vector4())},hullForm:{value:Array.from({length:16},()=>new T.Vector2())},hullStationCount:{value:0},hullCount:{value:1},hullOffsets:{value:new T.Vector2(0,0)},cockpitBox:{value:new T.Vector4(-1.25,.32,.35,.015)},cockpitWet:{value:0},cockpitRadius:{value:.12},cockpitNose:{value:new T.Vector2()}};
+    const colour=SEA_COLOURS[new URLSearchParams(global.location?.search||'').get('vand')]||SEA_COLOURS[1];
+    for(const key in colour)this.waterUniforms[key].value.set(...colour[key]);
     Object.assign(this.waterUniforms,{windChopDrift:{value:new T.Vector4()},
       waterDetail:{value:1},waterFade:{value:new T.Vector2()},waterOptics:{value:new T.Vector2()},waveManaged:{value:new T.Vector2()},waveSeed:{value:new T.Vector2()},wavePathFrom:{value:null},wavePathTo:{value:null},
       chopFrom:{value:this.V(1,1,this.P.CREST_BEND)},chopTo:{value:this.V(1,1,this.P.CREST_BEND)},
@@ -1854,6 +1896,7 @@ class SailingScene {
     const vertex=`uniform float time;uniform float sea;uniform vec2 waterFade;attribute vec2 waveSpacing;
       uniform float windSpeed,windDirection,gustStrength;varying vec4 vSite;
       ${global.SailingWind.shader}
+      ${global.SailingFoamMap.lift}
       varying vec3 vWorld;varying vec2 vSlope;varying float vCurvature,vWake,vSpread;${this.waveShader}
       ${global.SailingHullWater.waveShader}
       void main(){vec4 p=modelMatrix*vec4(position,1.);
@@ -1869,22 +1912,26 @@ class SailingScene {
           vec2 radial=radius>.01?position.xz/radius:vec2(1.,0.);
           w=waveAtDepth(p.xz,radial,waveSpacing,waveShelterEnabled>.5?d:40.)*(1.-smoothstep(waterFade.x,waterFade.y,radius));
         }
-        vec4 contact=contactWave(p.xz);p.y=w.x+contact.x;vWorld=p.xyz;vSlope=w.yz+contact.yz;vCurvature=w.w;vWake=contact.w;gl_Position=projectionMatrix*viewMatrix*p;}`;
+        vec4 contact=contactWave(p.xz);vec3 heap=foamHeap(p.xz,radius);p.y=w.x+contact.x+heap.x;vWorld=p.xyz;vSlope=w.yz+contact.yz+heap.yz;vCurvature=w.w;vWake=contact.w;gl_Position=projectionMatrix*viewMatrix*p;}`;
     // Where the boat is, no water and no foam is drawn.
-    const hullMask=this.hullMask=`uniform mat4 hullInverse;uniform vec4 hullBounds;uniform vec4 hullShape;uniform vec2 hullStations[16];uniform int hullStationCount;uniform int hullCount;uniform vec2 hullOffsets;uniform vec4 cockpitBox;uniform float cockpitWet;uniform float cockpitRadius;uniform float cockpitTaper;
-      float hullWidth(float x){float w=0.;for(int i=0;i<15;i++){if(i<hullStationCount-1){vec2 a=hullStations[i],b=hullStations[i+1];if(x>=a.x&&x<=b.x)w=mix(a.y,b.y,(x-a.x)/max(.0001,b.x-a.x));}}return w;}
+    const hullMask=this.hullMask=`uniform mat4 hullInverse;uniform vec4 hullBounds;uniform float hullSize;uniform vec4 hullStations[16];uniform vec2 hullForm[16],hullDeck;uniform int hullStationCount;uniform int hullCount;uniform vec2 hullOffsets;uniform vec4 cockpitBox;uniform float cockpitWet;uniform float cockpitRadius;uniform vec2 cockpitNose;
       bool maskOneHull(vec3 p){
         if(p.x<hullBounds.x||p.x>hullBounds.y||abs(p.z)>hullBounds.z||p.y>hullBounds.w)return false;
-        float w=hullWidth(p.x);if(w<.001||abs(p.z)>=w)return false;
-        float u=p.x/(hullShape.w*.52);
-        float depth=(hullShape.x-hullShape.y*u*u)*(.58+.42*min(1.,w/(hullBounds.z*.5)));
-        float bottom=hullBounds.w-depth*(1.-pow(clamp(abs(p.z)/w,0.,1.),hullShape.z));
-        if(p.y<bottom)return false;
-        float ax=max(max(cockpitBox.x+cockpitRadius-p.x,0.),p.x-(cockpitBox.y-cockpitRadius));
-        float cockpitWidth=cockpitBox.z*mix(1.,cockpitTaper,clamp((p.x-cockpitBox.x)/max(.001,cockpitBox.y-cockpitBox.x),0.,1.));
-        float az=max(abs(p.z)-(cockpitWidth-cockpitRadius),0.);
-        bool cockpit=p.x>cockpitBox.x&&p.x<cockpitBox.y&&abs(p.z)<cockpitWidth&&ax*ax+az*az<=cockpitRadius*cockpitRadius&&p.y>cockpitBox.w;
-        return !(cockpit&&cockpitWet>.5);
+        // A station holds its place, half beam, deck edge and keel, and its form
+        // the fullness of the bilge and the rise of the bottom.
+        vec4 s=vec4(0.);vec2 form=vec2(1.,0.);
+        for(int i=0;i<15;i++){if(i<hullStationCount-1){vec4 a=hullStations[i],b=hullStations[i+1];if(p.x>=a.x&&p.x<=b.x){float t=(p.x-a.x)/max(.0001,b.x-a.x);s=mix(a,b,t);form=mix(hullForm[i],hullForm[i+1],t);}}}
+        float w=s.y;if(w<.001||abs(p.z)>=w||p.y>s.z+hullDeck.y*(w*w-p.z*p.z))return false;
+        float r=abs(p.z)/w;
+        if(p.y<s.w+(s.z-hullDeck.x-s.w)*((1.-form.y)*pow(r,form.x)+form.y*r))return false;
+        float open=0.,sole=cockpitBox.w;
+        if(p.x>cockpitBox.x&&p.x<=cockpitBox.y){
+          float a=max(cockpitBox.x+cockpitRadius-p.x,cockpitNose.x>cockpitBox.y?0.:p.x-(cockpitBox.y-cockpitRadius));
+          a=clamp(a,0.,cockpitRadius);open=cockpitBox.z-cockpitRadius+sqrt(cockpitRadius*cockpitRadius-a*a);
+        }else if(p.x>cockpitBox.y&&p.x<cockpitNose.x){
+          open=cockpitBox.z*(cockpitNose.x-p.x)/(cockpitNose.x-cockpitBox.y);sole=cockpitNose.y;
+        }
+        return !(abs(p.z)<open&&p.y>sole&&cockpitWet>.5);
       }
       bool maskHull(vec3 worldP){
         vec3 p=(hullInverse*vec4(worldP,1.)).xyz;
@@ -1895,7 +1942,7 @@ class SailingScene {
       }`;
     const fragment=`uniform float time;uniform float windSpeed;uniform float windDirection;uniform float gustStrength;uniform float rain;uniform float fogDensity;uniform float sunStrength;uniform vec3 sunTint;uniform float detailShare;uniform vec3 whitecap;
       ${global.SailingWaterDetail.shader}
-      uniform sampler2D skyPhoto,skyOvercast;uniform float photoMix,overcastMix;uniform vec3 skyBlue;uniform vec3 skyCloud;uniform float cloudCover;uniform vec3 sunDir;uniform vec3 nearColor;uniform vec3 deepColor;uniform vec3 horizonColor;uniform int waterView;
+      uniform sampler2D skyPhoto,skyOvercast;uniform float photoMix,overcastMix;uniform vec3 skyBlue;uniform vec3 skyCloud;uniform float cloudCover;uniform vec3 sunDir;uniform vec3 nearColor;uniform vec3 deepColor;uniform vec3 horizonColor;uniform vec3 seaDeep,seaSun,seaShoal;uniform int waterView;uniform float brightest;uniform sampler2D boatShade;uniform mat4 boatShadeMatrix;uniform float boatShadeOn;
       varying vec4 vSite;
       uniform float seaRipples,waterDetail;
       uniform vec2 waterOptics;
@@ -1936,10 +1983,18 @@ class SailingScene {
         vec4 field=wavelets0(carried,bias)*.74;
         if(waterDetail>.6)field+=wavelets1(carried,bias)*.66;
         else field*=1.3;
-        if(waterDetail>.8&&distanceToEye<34.)
-          field.xy+=wavelets2(carried,-.4).xy*(.52*(1.-smoothstep(12.,34.,distanceToEye)));
+        vec2 bent=.21*field.xy;
+        if(waterDetail>.8&&distanceToEye<60.)
+          field.xy+=wavelets2(carried,-.3).xy*(.80*(1.-smoothstep(18.,60.,distanceToEye)));
+        // The finest ripples, a hand's breadth down to a finger's. The same
+        // sample drawn 3.7 times smaller also runs 3.7 times slower, .21 m/s,
+        // close to the .23 m/s of the slowest wave water can carry.
+        if(waterDetail>.95&&distanceToEye<30.)
+          field.xy+=wavelets2(carried*3.7+bent,.2).xy*(.78*(1.-smoothstep(7.,30.,distanceToEye)));
         return vec3(field.xy*strength,field.z);
       }
+      ${global.SailingFoamMap.shader}
+      ${global.TackSlowWake.shader}
       // Mean Fresnel reflectance of a rough surface (Bruneton et al. 2010).
       float roughFresnel(float facing,float sigma){
         return .0204+.9796*pow(1.-clamp(facing,0.,1.),5.*exp(-2.69*sigma))/(1.+22.7*pow(sigma,1.5));
@@ -1954,7 +2009,28 @@ class SailingScene {
         float lightShadow=noL+sqrt(a2+(1.-a2)*noL*noL);
         float grazing=1.-max(0.,dot(eye,halfVector));
         float fresnel=.0204+.9796*pow(grazing,5.);
-        return min(2.30,distribution*fresnel*noL/(viewShadow*lightShadow));
+        return min(brightest,distribution*fresnel*noL/(viewShadow*lightShadow));
+      }
+      // The sun is mirrored by thousands of small facets, and each one flashes
+      // for a moment. The mean light is unchanged, but it comes as sparks. The
+      // cells follow the size of a pixel, so the sparks stay small far off.
+      float sparks(vec2 p,float size){
+        float level=log2(max(size,.0001)),low=floor(level),sum=0.;
+        for(int i=0;i<2;i++){
+          float cell=exp2(low+float(i))*2.2;vec2 at=p/cell,home=floor(at);
+          float seed=hashWater(home+low+float(i)),beat=time*(2.6+3.*seed)+seed*19.;
+          float lit=hashWater(home*1.37+floor(beat)+7.3),inside=1.-smoothstep(.12,.50,length(at-home-.5));
+          sum+=(i==0?1.-fract(level):fract(level))*smoothstep(.80,.97,lit)*inside*sin(3.14159*fract(beat));
+        }
+        return sum*32.;
+      }
+      // Share of the sun that gets past the boat and her sails to the water.
+      float sunPastBoat(vec3 p){
+        vec4 q=boatShadeMatrix*vec4(p,1.);vec3 at=q.xyz/q.w;
+        if(boatShadeOn<.5||min(at.x,at.y)<.004||max(at.x,at.y)>.996||at.z>1.)return 1.;
+        float lit=0.;vec2 wide=vec2(1.6)/vec2(textureSize(boatShade,0));
+        for(int y=-1;y<=1;y++)for(int x=-1;x<=1;x++)lit+=step(at.z-.0006,dot(textureLod(boatShade,at.xy+vec2(x,y)*wide,0.),vec4(.99609375,.99609375/256.,.99609375/65536.,1./16777216.)));
+        return lit/9.;
       }
       void main(){
         vec3 view=cameraPosition-vWorld;
@@ -1972,7 +2048,7 @@ class SailingScene {
         float farRough=detailShare*rippleSlope(air.z);
         vec3 farNormal=normalize(vec3(-vSlope.x,1.,-vSlope.y)+vec3(lean.x,0.,lean.y)*farRough*1.15);
         float farFresnel=roughFresnel(dot(farNormal,eye),farRough);
-        vec3 offshore=deepColor*vec3(.54,.60,.58);
+        vec3 offshore=deepColor*seaDeep;
         vec3 skyHigh=mix(skyBlue,skyCloud*.62,.30+.45*cloudCover);
         vec3 farColor=vec3(0.);
         if(simplified>0.){
@@ -1997,6 +2073,47 @@ class SailingScene {
         }
         float disturbed=smoothstep(.006,.095,abs(vWake));
         small*=1.+.45*disturbed;
+        // Water a hull has been through: torn lumps while it churns, and
+        // afterwards a smooth streak where the wind finds no ripples to hold.
+        vec4 laid=foamLaid(vWorld.xz,distanceToEye);vec2 onFoam=vWorld.xz-foamDrift;
+        // Whitecaps cover the share of the sea that the local wind gives:
+        // 3.18e-5 (U10-3.70)^3, and from 10 m/s 4.82e-6 (U10+1.98)^3 (Callaghan
+        // et al. 2008, doi 10.1029/2008GL036165). None at all below 3.7 m/s, one
+        // part in seven hundred in 12 knots and one in seventy-five in 20.
+        // \`breaking\` counts standard deviations above the breaking level.
+        float breaking=-9.,capBack=0.;vec2 onWind=vec2(dot(vWorld.xz,detailAxis),dot(vWorld.xz,vec2(-detailAxis.y,detailAxis.x)));
+        float capShare=whitecap.y*min(3.18e-5*pow(max(0.,1.17*air.z-3.70),3.),4.82e-6*pow(1.17*air.z+1.98,3.));
+        if(capShare>.0001){
+          // The highest crests are the ones that break. Beyond the fine part
+          // of the grid the short waves are missing, so a drawn sea of the
+          // same length and speed stands in for them.
+          float lost=smoothstep(14.,58.,vSpread);
+          vec4 drawn=texture2D(rippleNormals,onWind/vec2(26.,37.)-vec2(windChopDrift.y,0.),-1.6)*2.-1.;
+          vec4 group=texture2D(rippleNormals,onWind.yx/vec2(173.,131.)-vec2(0.,windChopDrift.w),-1.)*2.-1.;
+          float crestOf=.62*vCurvature*whitecap.x+.62*(vWorld.y-vWake)*whitecap.z+(.35+2.9*lost)*drawn.w+.6*group.w;
+          // How many standard deviations up the breaking part begins.
+          float t=sqrt(-2.*log(capShare)),level=t-(2.30753+.27061*t)/(1.+.99229*t+.04481*t*t);
+          breaking=crestOf-(level*.90-.28-.06*lost);
+          // The crest tumbles down the lee face. Behind it, on the back of
+          // the wave, bubbles lie in torn threads for a few seconds.
+          capBack=smoothstep(-.02,.07,-dot(vSlope,detailAxis));
+        }
+        // Near the eye a cap is the same torn water as the foam of a boat.
+        float capNear=foamReady>.5&&waterDetail>.6?1.-smoothstep(110.,180.,distanceToEye):0.;
+        if(capNear>0.&&breaking>-1.2){
+          float tumbling=smoothstep(-.12,.95,breaking),left=smoothstep(-1.2,.35,breaking)*(.30+.70*capBack);
+          laid.xyz=max(laid.xyz,capNear*vec3(.86*tumbling,.50*left,.55*tumbling+.18*left));
+        }
+        vec4 lumps=vec4(0.),grain=vec4(0.);bool churned=max(laid.x,max(laid.y,laid.z))>.012;
+        if(churned){
+          lumps=tornWater(onFoam+vec2(time*.07,0.),6.1,0.);
+          grain=tornWater(vec2(onFoam.y,-onFoam.x)+.05*lumps.zw+vec2(0.,time*.05),1.9,0.);grain.zw=vec2(-grain.w,grain.z);
+          small*=1.-.35*laid.z;
+          small+=(lumps.zw*.33+grain.zw*.25*(1.-smoothstep(20.,90.,distanceToEye)))*laid.z;
+          rough=max(rough,.20*laid.z);
+        }
+        small*=1.-.42*laid.w*(1.-laid.z);
+        if(slowWakeHulls>0)small+=slowWake(vWorld.xz);
         vec2 slope=vSlope;
         vec3 surfaceNormal=normalize(vec3(-slope.x,1.,-slope.y));
         vec2 tilt=slope+small-lean*rough*mix(.35,1.15,smoothstep(20.,160.,distanceToEye));
@@ -2013,6 +2130,10 @@ class SailingScene {
           optical=normalize(optical+vec3(fromDrop.x,0.,fromDrop.y)*ring*.027/max(radius,.025));
         }
 
+        // A wavelet that leans away from the eye is hidden behind its neighbour.
+        // What shows is the part that still faces us.
+        float least=max(.03,.45*dot(eye,surfaceNormal)),away=least-dot(eye,optical);
+        optical=normalize(optical+eye*.8*(away+sqrt(away*away+.004)));
         vec3 reflected=reflect(-eye,optical);
         float elevation=max(0.,reflected.y);
         vec3 sky=mix(horizonColor*.80,skyHigh,smoothstep(0.,.68,elevation));
@@ -2029,21 +2150,22 @@ class SailingScene {
           vec3 ray=normalize(vec3(reflected.x,max(.022,reflected.y),reflected.z));
           vec2 uv=skyCoordinates(ray);
           float bias=1.2+13.*rough+1.8*smoothstep(85.,400.,distanceToEye);
-          if(overcastMix<=0.)photo=skySample(skyPhoto,uv,bias);
+          if(overcastMix<=0.)photo=skyGrade(skySample(skyPhoto,uv,bias));
           else if(overcastMix>=1.)photo=skySample(skyOvercast,uv,bias);
-          else photo=mix(skySample(skyPhoto,uv,bias),skySample(skyOvercast,uv,bias),overcastMix);
+          else photo=mix(skyGrade(skySample(skyPhoto,uv,bias)),skySample(skyOvercast,uv,bias),overcastMix);
           if(waterDetail<1.)photo=mix(photo,sky,smoothstep(.68*photoEnd,photoEnd,distanceToEye));
         }
-        vec3 body=mix(nearColor*vec3(.66,.74,.60),offshore,smoothstep(4.,22.,depth));
-        body=mix(body,vec3(.078,.196,.146),(1.-smoothstep(.7,7.,depth))*.66);
+        vec3 body=offshore*mix(1.25,1.,smoothstep(3.,14.,depth));
+        // Over sand in the shallows the bottom itself lights the water up.
+        body=mix(body,seaShoal*(.45+.55*sunStrength),(1.-smoothstep(.4,4.5,depth))*.72);
         // Sunlight goes down into clear water and comes back green. A grey sky
         // lights it far less, and wind-whipped water lets less of it down.
         float sunlit=smoothstep(.45,1.,sunStrength)*(1.-.35*smoothstep(6.,16.,air.z));
-        body+=vec3(.010,.092,.070)*sunlit*mix(1.35,.62,smoothstep(3.,20.,depth))*(.35+.65*smoothstep(.02,.5,eye.y));
+        body+=seaSun*sunlit*mix(1.35,.62,smoothstep(3.,20.,depth))*(.35+.65*smoothstep(.02,.5,eye.y));
         float skyVisible=smoothstep(-.22,.17,reflected.y);
         // Broad sky reflections stay visible between the glints. Wind
         // roughness scatters the sharper cloud image on the facing water.
-        vec3 incoming=mix(sky,photo*.91,photoMix*mix(.65,.39,smoothstep(.12,9.,air.z)));
+        vec3 incoming=mix(sky,photo,photoMix*mix(.86,.45,smoothstep(.12,9.,air.z)));
         vec3 reflection=mix(body*.88,incoming,skyVisible);
         if(boatReflectionEnabled>.5&&distanceToEye<112.){
           vec4 projected=boatReflectionMatrix*vec4(vWorld.x,boatReflectionHeight,vWorld.z,1.);
@@ -2052,7 +2174,7 @@ class SailingScene {
           // so the topsides stay sharp and the sails are drawn out in long streaks.
           vec3 beside=(hullInverse*vec4(vWorld,1.)).xyz;
           float flatEye=max(.12,length(eye.xz));
-          float way=clamp(length(max(abs(beside.xz)-vec2(hullShape.w*.48,hullBounds.z),0.))/flatEye,.25,16.);
+          float way=clamp(length(max(abs(beside.xz)-vec2(hullSize*.48,hullBounds.z),0.))/flatEye,.25,16.);
           vec2 ahead=-eye.xz/flatEye,tilt=slope+small*.75;
           float bend=2.4*way/(way+distanceToEye);
           vec2 upright=vec2(0.,bend),reflectedUV=projected.xy/max(.01,projected.w)*.5+.5
@@ -2060,7 +2182,7 @@ class SailingScene {
           if(projected.w>0.&&min(reflectedUV.x,reflectedUV.y)>-.1&&max(reflectedUV.x,reflectedUV.y)<1.1){
             // The wavelets too small to draw: half of the slope variance
             // .003+.00512 U that Cox and Munk (1954) measured in sun glitter.
-            float spread=sqrt(.5*(.003+.00512*air.z));
+            float spread=sqrt(.5*(.0006+.0052*air.z));
             // Chosen here: the ripples make the screen derivatives jump from one
             // block of pixels to the next, and the picture with them.
             float blur=clamp(log2(1.+bend*spread*170.),.12+.8*disturbed,4.5);
@@ -2068,53 +2190,40 @@ class SailingScene {
             for(int i=-2;i<=2;i++){vec2 at=reflectedUV+upright*spread*float(i)*.75;
               boat+=textureLod(boatReflection,clamp(at,0.,1.),blur)*(i==0?.32:abs(i)==1?.23:.11);}
             boat*=smoothstep(-.1,.04,min(reflectedUV.x,reflectedUV.y))*smoothstep(1.1,.96,max(reflectedUV.x,reflectedUV.y));
-            reflection=mix(reflection,boat.rgb/max(.16,boat.a),clamp(boat.a*.8,0.,.8));
+            reflection=mix(reflection,boat.rgb/max(.05,boat.a),clamp(boat.a*.96,0.,.96));
           }
         }
         float reflectance=roughFresnel(dot(eye,optical),rough*smoothstep(8.,120.,distanceToEye));
         // Light that has passed through the water: brighter where a face turns
         // to the sun, and green where a crest is thin and lit from behind.
         float light=clamp(1.+2.1*(dot(normalize(mix(surfaceNormal,optical,.5)),sunDir)-sunDir.y),.52,1.55);
+        float pastBoat=distanceToEye<160.?sunPastBoat(vWorld):1.;
+        light*=mix(1.-.46*smoothstep(.3,.95,sunStrength),1.,pastBoat);
         float wakeCrest=smoothstep(.12,1.35,vWake/wakeBreak),wakeTrough=smoothstep(.12,1.5,-vWake/wakeBreak);
         body*=light*(1.+.34*wakeCrest-.26*wakeTrough);
+        // Fine bubbles under the surface scatter the light back, pale green.
+        float milky=clamp(.55*laid.x+.34*laid.y+.10*laid.z,0.,1.);
+        body=mix(body,vec3(.20,.29,.27)*(.30+.70*sunStrength)*light,.62*milky);
         float crest=smoothstep(.25,1.9,vCurvature*whitecap.x);
         float backlit=.25+.75*max(0.,-dot(normalize(eye.xz+1e-4),normalize(sunDir.xz)));
         body+=nearColor*vec3(.10,.115,.085)*crest*backlit*sunStrength*(.4+.6*max(0.,1.-eye.y));
         float roughness=.045+.30*rough+.033*disturbed+.09*smoothstep(16.,98.,distanceToEye);
-        vec3 glint=sunTint*sunGlint(optical,eye,roughness)*sunStrength*(1.-smoothstep(170.,650.,distanceToEye));
+        vec3 glint=sunTint*sunGlint(optical,eye,roughness)*sunStrength*pastBoat*(1.-smoothstep(170.,650.,distanceToEye));
+        if(brightest>3.){
+          // Up close the ripples themselves make the sparks.
+          float apart=sqrt(length(dFdx(vWorld.xz))*length(dFdy(vWorld.xz)));
+          glint*=mix(1.,sparks(vWorld.xz,apart),smoothstep(3.,22.,distanceToEye)*.85);
+        }
         // Facets below the horizon see other water, not sky.
         vec3 color=mix(body,reflection,reflectance)*gustShade+glint;
-        // Whitecaps cover the share of the sea that the local wind gives:
-        // W = 3.84e-6 U10^3.41 (Monahan and O'Muircheartaigh 1980,
-        // doi 10.1175/1520-0485(1980)010<2094:OPLDOO>2.0.CO;2). That is one part
-        // in three hundred in 12 knots and one in fifty in 20.
-        if(whitecap.y>.001){
-          float share=whitecap.y*min(.2,3.84e-6*pow(1.17*air.z,3.41));
-          if(share>.0001){
-            vec2 onWind=vec2(dot(vWorld.xz,detailAxis),dot(vWorld.xz,vec2(-detailAxis.y,detailAxis.x)));
-            // The highest crests are the ones that break. Beyond the fine part
-            // of the grid the short waves are missing, so a drawn sea of the
-            // same length and speed stands in for them.
-            float lost=smoothstep(14.,58.,vSpread);
-            vec4 drawn=texture2D(rippleNormals,onWind/vec2(26.,37.)-vec2(windChopDrift.y,0.),-1.6)*2.-1.;
-            vec4 group=texture2D(rippleNormals,onWind.yx/vec2(173.,131.)-vec2(0.,windChopDrift.w),-1.)*2.-1.;
-            float crestOf=.62*vCurvature*whitecap.x+.62*(vWorld.y-vWake)*whitecap.z+(.35+2.9*lost)*drawn.w+.6*group.w;
-            // How many standard deviations up the breaking part begins.
-            float t=sqrt(-2.*log(share)),level=t-(2.30753+.27061*t)/(1.+.99229*t+.04481*t*t);
-            float over=crestOf-(level*.90-.28-.06*lost);
-            if(over>-1.4){
-              vec4 lace=texture2D(rippleNormals,onWind*vec2(.25,.21)+.1*vSlope-vec2(windChopDrift.y*.5,0.))*2.-1.;
-              vec4 torn=texture2D(rippleNormals,vWorld.zx*.83+.15*lace.xy)*2.-1.;
-              float ragged=.55*folding+.9*lace.w+.8*torn.w;
-              // The crest tumbles down the lee face. Behind it, on the back of
-              // the wave, bubbles lie in torn threads for a few seconds.
-              float back=smoothstep(-.02,.07,-dot(vSlope,detailAxis));
-              float tumbling=smoothstep(.05,.42,over+.55*ragged);
-              float left=.62*smoothstep(-.75,.5,over+.45*lace.w+.45*back)*smoothstep(.10,.62,torn.w+.7*lace.z+.35*folding);
-              float foam=max(tumbling*(.62+.38*smoothstep(-.35,.55,torn.w+.5*lace.z)),left);
-              color=mix(color,vec3(.80,.86,.85)*(.40+.50*sunStrength)*light,min(.95,foam));
-            }
-          }
+        if(breaking>-1.4&&capNear<1.){
+          vec4 lace=texture2D(rippleNormals,onWind*vec2(.25,.21)+.1*vSlope-vec2(windChopDrift.y*.5,0.))*2.-1.;
+          vec4 torn=texture2D(rippleNormals,vWorld.zx*.83+.15*lace.xy)*2.-1.;
+          float ragged=.55*folding+.9*lace.w+.8*torn.w;
+          float tumbling=smoothstep(.05,.42,breaking+.55*ragged);
+          float left=.62*smoothstep(-.75,.5,breaking+.45*lace.w+.45*capBack)*smoothstep(.10,.62,torn.w+.7*lace.z+.35*folding);
+          float foam=max(tumbling*(.62+.38*smoothstep(-.35,.55,torn.w+.5*lace.z)),left);
+          color=mix(color,vec3(.80,.86,.85)*(.40+.50*sunStrength)*light,(1.-capNear)*min(.95,foam));
         }
         // The boat's own crest curls over where it stands high and steep.
         if(vWake>wakeBreak*.55&&distanceToEye<140.){
@@ -2127,6 +2236,22 @@ class SailingScene {
           // Far off the bubbles are too fine to draw. The crest is then only paler.
           curl*=.30+.70*smoothstep(-.05,.85,lace.w+bubbles.w+.3*fine.w);
           color=mix(color,vec3(.80,.86,.85)*(.34+.48*sunStrength)*light,curl*(.80+.2*lace.z));
+        }
+        // The foam the boat has made. It gathers on the lumps of the churned
+        // water, and the older it gets the more open water shows between.
+        if(churned){
+          float blurred=smoothstep(25.,120.,distanceToEye),white=clamp(max(laid.x*1.06,laid.y*.80),0.,.97),fresh=clamp(laid.x*1.6/max(.05,white),0.,1.);
+          vec4 speck=waterDetail>.8?tornWater(onFoam.yx+.03*grain.zw,.61,0.):vec4(0.);
+          // Fresh foam lies in clumps. Old foam is drawn out in threads.
+          float field=(.66*lumps.x+.60*mix(grain.y,grain.x,fresh)+.42*mix(speck.y,speck.x,fresh))/(waterDetail>.8?.985:.892);
+          float over=field-foamLevel(white),soft=mix(.42,1.7,blurred)+.30*smoothstep(8.,30.,distanceToEye);
+          float cover=smoothstep(-soft,soft,over)*smoothstep(.012,.07,white);
+          // Thick foam hides the water. A thin film lets it through.
+          float thick=clamp(.30+.45*laid.x+.42*over,.12,1.);
+          vec3 heap=normalize(vec3(-slope.x-.26*lumps.z-.36*grain.z,1.15,-slope.y-.26*lumps.w-.36*grain.w));
+          float lit=max(0.,dot(heap,sunDir))*pastBoat;
+          vec3 froth=vec3(.80,.86,.87)*(.40+.24*heap.y+.62*sunStrength*lit)*(.80+.20*smoothstep(-1.,1.2,grain.x));
+          color=mix(color,froth,cover*thick);
         }
         // From a fresh breeze the foam gathers in thin lines along the wind.
         if(air.z>7.5&&distanceToEye<240.){
@@ -2163,6 +2288,11 @@ class SailingScene {
     this.water=this.mesh(this.waterGeometry(GRAPHICS_PROFILES[quality]),new T.ShaderMaterial({uniforms:this.waterUniforms,vertexShader:vertex,fragmentShader:fragment,
       extensions:{derivatives:true},transparent:true,depthWrite:true}));
     this.water.frustumCulled=false;this.water.renderOrder=1;
+    // The shadow picture is ready when the sea is drawn.
+    this.water.onBeforeRender=()=>{
+      const u=this.waterUniforms,map=this.sun.shadow.map;
+      u.boatShadeOn.value=this.renderer.shadowMap.enabled&&map?1:0;u.boatShade.value=map?map.texture:null;u.boatShadeMatrix.value.copy(this.sun.shadow.matrix);
+    };
     this.waterMeshes.set(quality,this.water.geometry);
   }
   updateWindRipples(env,dt,reset){
@@ -3019,20 +3149,26 @@ class SailingScene {
   }
   cockpitFor(m=this.model){
     const c=m.cockpit||{},x0=c.x0??c.minX??-m.length*.2955,x1=c.x1??c.maxX??m.length*.0757;
-    // Longer moulded opening aft; the load-bearing mass model stays unchanged.
-    return {x0:m.id==='laser'?x0-.20:x0,x1:m.id==='laser'?x1+.07:x1,halfWidth:c.halfWidth??m.beam*.2555,floorY:c.floorY??m.cockpitFloorY??.015,radius:m.id==='laser'?.055:(c.radius??.12)};
+    return {x0,x1,halfWidth:c.halfWidth??m.beam*.2555,floorY:c.floorY??m.cockpitFloorY??.015,radius:c.radius??.12,noseX:c.noseX??x1,shelfY:c.shelfY??c.floorY??.015};
   }
   configureWaterMask(){
     const m=this.model,c=this.cockpitFor(),u=this.waterUniforms,q=m.hullSections;
-    u.hullBounds.value.set(q[0][0],q[q.length-1][0],(m.hullBeam??m.beam)*.5,m.deckY);
-    u.hullShape.value.set(m.hullDepth,m.rocker??.09,m.chinePower??2.35,m.length);
+    const B=global.SailingBoats,from=q[0][0],to=q[q.length-1][0],deckAt=(x,z)=>B?.deckAt?B.deckAt(m,x,z):m.deckY;
+    u.hullBounds.value.set(from,to,(m.hullBeam??m.beam)*.5,m.lines?Math.max(...m.lines.map(line=>deckAt(line[0],0))):m.deckY);
+    u.hullSize.value=m.length;u.hullDeck.value.set(m.gunwale??0,m.deckCrown??0);
     const offsets=this.isCat?(m.hullOffsets||[-m.beam*.44,m.beam*.44]):[0];u.hullCount.value=offsets.length;u.hullOffsets.value.set(offsets[0],offsets[1]??0);
     // The shader holds sixteen stations. A finer hull is read again at sixteen
-    // places from stern to stem, or its whole fore part would go unmasked.
-    const from=q[0][0],to=q[q.length-1][0],read=q.length>16?Array.from({length:16},(_,i)=>{const x=i===15?to:from+(to-from)*i/15;return [x,this.halfBeamAt(x)];}):q;
-    u.hullStationCount.value=read.length;for(let i=0;i<16;i++)u.hullStations.value[i].set(...read[Math.min(i,read.length-1)]);
-    u.cockpitBox.value.set(c.x0,c.x1,c.halfWidth,c.floorY);u.cockpitRadius.value=c.radius;u.cockpitTaper.value=m.id==='laser'?.82:1;
-    this.coamingSamples=offsets.flatMap(offset=>this.roundedPath(c.x0,c.x1,-c.halfWidth,c.halfWidth,c.radius).getPoints(8).map(p=>this.V(p.x,m.deckY,-p.y+offset)));
+    // places from stern to stem, or its whole fore part would go unmasked. A
+    // raked stem needs them closest together at the bow.
+    const read=q.length>16?Array.from({length:16},(_,i)=>i===15?to:m.lines?to-(to-from)*(1-i/15)**1.4:from+(to-from)*i/15):q.map(p=>p[0]);
+    u.hullStationCount.value=read.length;
+    for(let i=0;i<16;i++){
+      const x=read[Math.min(i,read.length-1)],line=m.lines?.[Math.round((x-from)/(to-from)*(m.lines.length-1))];
+      u.hullStations.value[i].set(x,this.halfBeamAt(x),deckAt(x),this.bottomAt(x,0));u.hullForm.value[i].set(line?.[4]??m.chinePower??2.35,line?.[5]??0);
+    }
+    u.cockpitBox.value.set(c.x0,c.x1,c.halfWidth,c.floorY);u.cockpitRadius.value=c.radius;u.cockpitNose.value.set(c.noseX,c.shelfY);
+    // Round the edge of the cockpit, on both sides.
+    this.coamingSamples=offsets.flatMap(offset=>Array.from({length:26},(_,i)=>{const x=c.x0+(c.noseX-c.x0)*(i>>1)/12,half=B?.cockpitHalfAt?B.cockpitHalfAt(m,x):c.halfWidth;return this.V(x,deckAt(x,half),(i&1?1:-1)*half+offset);}));
   }
   updateWaterMask(s,env){
     this.boatRoot.updateMatrixWorld(true);this.waterUniforms.hullInverse.value.copy(this.hull.matrixWorld).invert();
@@ -3044,10 +3180,9 @@ class SailingScene {
   }
   waterMaskedAt(worldPoint){
     // CPU twin of maskHull in the water shader, exposed for geometric QA.
-    const p=(worldPoint?.isVector3?worldPoint.clone():this.V(worldPoint.x,worldPoint.y,worldPoint.z)).applyMatrix4(this.waterUniforms.hullInverse.value),m=this.model,c=this.cockpitFor(),q=m.hullSections,w=this.halfBeamAt(p.x),offsets=this.isCat?(m.hullOffsets||[]):[0];
-    for(const offset of offsets){const z=p.z-offset;if(p.x<q[0][0]||p.x>q[q.length-1][0]||Math.abs(z)>=w||p.y>m.deckY||p.y<this.bottomAt(p.x,z))continue;
-      const width=c.halfWidth*(1-((m.id==='laser'?.18:0)*clamp((p.x-c.x0)/(c.x1-c.x0),0,1))),ax=Math.max(c.x0+c.radius-p.x,0,p.x-(c.x1-c.radius)),az=Math.max(Math.abs(z)-(width-c.radius),0),inside=p.x>c.x0&&p.x<c.x1&&Math.abs(z)<width&&ax*ax+az*az<=c.radius*c.radius&&p.y>c.floorY;
-      if(!(inside&&this.cockpitWet))return true;
+    const p=(worldPoint?.isVector3?worldPoint.clone():this.V(worldPoint.x,worldPoint.y,worldPoint.z)).applyMatrix4(this.waterUniforms.hullInverse.value),m=this.model,B=global.SailingBoats,q=m.hullSections,w=this.halfBeamAt(p.x),offsets=this.isCat?(m.hullOffsets||[]):[0];
+    for(const offset of offsets){const z=p.z-offset;if(p.x<q[0][0]||p.x>q[q.length-1][0]||Math.abs(z)>=w||p.y>B.deckAt(m,p.x,z)||p.y<this.bottomAt(p.x,z))continue;
+      if(!(this.cockpitWet&&B.insideCockpit(m,p.x,z)&&p.y>B.cockpitFloorAt(m,p.x)))return true;
     }return false;
   }
   foilKeys(s){return global.FoilingPhysics?.foilKeys?.(s)||(this.isCat?['port','starboard','rudderPort','rudderStarboard']:['port','starboard','rudder']);}
@@ -3096,7 +3231,7 @@ class SailingScene {
   }
   createBoatActor(id){
     const actor=Object.create(this);
-    actor.boatRoot=null;actor.boatId=null;actor.isRemoteActor=true;
+    actor.boatRoot=null;actor.boatId=null;actor.isRemoteActor=true;actor.foamTime=NaN;
     actor.retiredBoat=null;
     actor.configureWaterMask=()=>{};actor.updateWaterMask=()=>{};
     actor.buildBoat(id);
@@ -3131,18 +3266,14 @@ class SailingScene {
   }
   buildBoat(id='laser'){
     const T=this.T,m=this.model=this.modelFor(id),c=this.cockpitFor(m);
-    // Laser's moulded well tapers towards the mast, unlike the rounded
-    // rectangular openings used by larger craft. Coordinates stay within the
-    // existing physical cockpit and retain the same floor and deck heights.
-    const cockpitPath=(x0,x1,z0,z1,r)=>{if(m.id!=='laser')return this.roundedPath(x0,x1,z0,z1,r);const p=new T.Path(),mid=(z0+z1)*.5,half=(z1-z0)*.5,front=half*.82,corner=Math.min(r,.09);p.moveTo(x0+corner,z0);p.lineTo(x1-corner,mid-front);p.quadraticCurveTo(x1,mid-front,x1,mid-front+corner);p.lineTo(x1,mid+front-corner);p.quadraticCurveTo(x1,mid+front,x1-corner,mid+front);p.lineTo(x0+corner,z1);p.quadraticCurveTo(x0,z1,x0,z1-corner);p.lineTo(x0,z0+corner);p.quadraticCurveTo(x0,z0,x0+corner,z0);p.closePath();return p;};
     this.boatId=m.id||id;this.isFoiler=m.kind==='foiler';this.isCat=m.hullType==='catamaran';this.isYacht=m.kind==='keelboat';this.isMotor=m.kind==='motor';this.mastX=m.mastX;
     // The incoming boat can retain shared shader programs through its first
     // draw. Only the detached boat's resources survive until that draw.
     this.disposeBoat(!this.isRemoteActor);
     this.axisFore ||= this.V(1,0,0);this.crewGrip ||= new T.Matrix4();this.crewBalance=null;this.crewBalances=[];this.crewBuilt=0;this.helmPerson=null;
     this.cabin=this.helmWheel=this.racerTiller=this.racerTillerExtension=null;
-    this.daggerboard=this.keel=this.catHulls=this.catRudders=this.foilVisuals=this.rudderElevator=this.laserStripe=null;
-    this.laserHullSurfaces=this.hikingStrap=null;
+    this.daggerboard=this.keel=this.catHulls=this.catRudders=this.foilVisuals=this.rudderElevator=null;
+    this.laserHullSurfaces=null;
     this.laserDetailed=m.id==='laser'&&global.TackLaserDetail?.available(T)===true;
     this.boatRoot=new T.Group();this.scene.add(this.boatRoot);this.heading=new T.Group();this.boatRoot.add(this.heading);this.hull=new T.Group();this.heading.add(this.hull);
     this.hull.rotation.order='ZXY';
@@ -3153,21 +3284,13 @@ class SailingScene {
     }
     const white=this.mat(this.isFoiler?'#15343d':'#f4f5ef',{roughness:this.isFoiler?.29:.33,metalness:this.isFoiler?.36:.08}),under=new T.MeshPhysicalMaterial({color:this.isFoiler?'#0b202b':m.racingDinghy?'#1c526e':'#dce9e8',roughness:m.racingDinghy?.27:.36,metalness:this.isFoiler?.28:m.racingDinghy?.18:0,clearcoat:.48,clearcoatRoughness:.24,side:T.DoubleSide}),black=this.mat('#263c43'),metal=this.mat('#becbd1',{metalness:.72,roughness:.25}),dark=this.mat('#30434a'),orange=this.mat('#ed663f');
     this.materials={white,black,metal,dark,orange};
-    const sections=m.hullSections,sx=m.length/4.23,sz=m.beam/1.37,deck=m.deckY;
+    const sections=m.hullSections,sx=m.length/4.23,deck=m.deckY;
     this.rig={mastTop:m.mastHeight??deck+5.92,boomY:m.boomY??deck+.758,boomLength:m.boomLength??2.73*Math.sqrt(m.sailArea/7.06),foot:m.sailFoot??2.67*Math.sqrt(m.sailArea/7.06)};
     this.rig.luff=m.sailLuff??this.rig.mastTop-this.rig.boomY;
     if(this.isMotor){global.TackFerry.build(this);this.fittings=global.SailingBoatDetails.attach(this);this.configureWaterMask();this.cameraReady=false;this.cameraMode=-1;return;}
     if(this.isCat){this.buildCatamaran();this.fittings=global.SailingBoatDetails.attach(this);this.configureWaterMask();this.cameraReady=false;this.cameraMode=-1;return;}
-    if(this.laserDetailed){
-      const detail=global.TackLaserDetail;
-      const shell=detail.create(T,'Hull'),moulding=detail.create(T,'Deck');
-      this.hull.add(shell,moulding,detail.create(T,'Fittings',{deck:this.detailTexture('deck')}));
-      this.laserHullSurfaces=shell.children;
-      this.hullMesh=this.laserHullSurfaces.find(mesh=>mesh.name==='Ivory gelcoat');
-      this.laserStripe=this.laserHullSurfaces.find(mesh=>mesh.name==='Atlantic blue');
-      this.laserStripe.name='laser-blue-gelcoat';
-      this.deckMaterial=moulding.children.find(mesh=>mesh.name==='Moulded deck').material;
-    }else if(m.id==='yacht')global.TackYacht.hull(this);
+    if(m.id==='laser')global.TackLaser.build(this);
+    else if(m.id==='yacht')global.TackYacht.hull(this);
     else if(this.isFoiler){
       const deckPaint=white.clone();deckPaint.bumpMap=this.detailTexture('carbon');deckPaint.bumpScale=.002;
       global.TackFoiler.monohull(this,under,deckPaint);
@@ -3185,28 +3308,12 @@ class SailingScene {
         const start=end*ring,base=vs.length/3;vs.push(hullSections[end][0],deck,0);for(let j=0;j<ring-1;j++){if(end===0)idx.push(base,start+j+1,start+j);else idx.push(base,start+j,start+j+1);}}
 
       const hg=new T.BufferGeometry();hg.setAttribute('position',new T.Float32BufferAttribute(vs,3));hg.setIndex(idx);hg.computeVertexNormals();
-      if(m.id!=='laser')this.finishTopsides(hg,under);
+      this.finishTopsides(hg,under);
       this.hullMesh=this.mesh(hg,under,this.hull);this.hullMesh.castShadow=this.hullMesh.receiveShadow=true;
-      if(m.id==='laser'){
-        // Coloured gelcoat follows the same hull surface as the physics.
-        const vertices=[],triangles=[];
-        for(const side of [-1,1]){
-          const offset=vertices.length/3;
-          for(const [x,w] of hullSections)for(const fraction of [.995,.64]){
-            const z=side*w*fraction;vertices.push(x,this.bottomAt(x,z)-.004,z+side*.008);
-          }
-          for(let i=0;i<hullSections.length-1;i++){const a=offset+i*2;triangles.push(a,a+1,a+2,a+1,a+3,a+2);}
-        }
-        // Wrap the gelcoat stripe around the transom as in the reference.
-        const stern=hullSections[0][0]-.008,w=hullSections[0][1]*.97,base=vertices.length/3;
-        vertices.push(stern,deck-.035,-w,stern,deck-.14,-w,stern,deck-.035,w,stern,deck-.14,w);triangles.push(base,base+1,base+2,base+1,base+3,base+2);
-        const stripeGeometry=new T.BufferGeometry();stripeGeometry.setAttribute('position',new T.Float32BufferAttribute(vertices,3));stripeGeometry.setIndex(triangles);stripeGeometry.computeVertexNormals();
-        this.laserStripe=this.mesh(stripeGeometry,this.mat('#1465b5',{roughness:.32,metalness:.04,side:T.DoubleSide}),this.hull);this.laserStripe.name='laser-blue-gelcoat';
-      }
       const outline=sections.map(([x,z])=>[x,z]).concat(sections.slice().reverse().map(([x,z])=>[x,-z]));
       const shape=new T.Shape();shape.moveTo(...outline[0]);for(const p of outline.slice(1))shape.lineTo(...p);
       if(m.racingYacht){const stern=sections[0][0],h=Math.min(c.halfWidth,sections[0][1]*.85);shape.lineTo(stern,-h);shape.lineTo(c.x1,-h);shape.lineTo(c.x1,h);shape.lineTo(stern,h);shape.closePath();}
-      else{shape.closePath();shape.holes.push(cockpitPath(c.x0,c.x1,-c.halfWidth,c.halfWidth,c.radius));}
+      else{shape.closePath();shape.holes.push(this.roundedPath(c.x0,c.x1,-c.halfWidth,c.halfWidth,c.radius));}
       const dg=new T.ShapeGeometry(shape,18);dg.rotateX(-Math.PI/2);this.deckMaterial=white.clone();this.deckMaterial.bumpMap=this.detailTexture(this.isFoiler?'carbon':'deck');this.deckMaterial.bumpScale=.002;this.deckMaterial.roughness=.72;const deckMesh=this.mesh(dg,this.deckMaterial,this.hull);deckMesh.position.y=deck;deckMesh.castShadow=deckMesh.receiveShadow=true;
       const edgePoints=outline.map(([x,z])=>this.V(x,deck+.008,z));if(!m.racingYacht)edgePoints.push(edgePoints[0].clone());
       const rim=new T.TubeGeometry(new T.CatmullRomCurve3(edgePoints,false,'centripetal'),128,m.racingYacht?.012:.020,5,false);
@@ -3215,38 +3322,29 @@ class SailingScene {
         this.line(edgePoints.map(p=>this.V(p.x,p.y-.055,p.z*1.002)),m.color||'#608b96',this.hull,.88);
         this.line(outline.map(([x,z])=>this.V(x,deck-.038,z*.997)).concat([this.V(outline[0][0],deck-.038,outline[0][1]*.997)]),m.color||'#267a8c',this.hull,.95);
       }
-      const hole=cockpitPath(c.x0,c.x1,-c.halfWidth,c.halfWidth,c.radius).getPoints(12),wallP=[],wallI=[],cx=(c.x0+c.x1)*.5;
+      const hole=this.roundedPath(c.x0,c.x1,-c.halfWidth,c.halfWidth,c.radius).getPoints(12),wallP=[],wallI=[],cx=(c.x0+c.x1)*.5;
       // Floor and sloping walls share the same perimeter, so no light or water
       // shows through a seam when the cockpit is viewed from a low angle.
       const floorShape=new T.Shape(hole.map(p=>new T.Vector2(cx+(p.x-cx)*.90,p.y*.85)));
-      const fg=new T.ShapeGeometry(floorShape);fg.rotateX(-Math.PI/2);const floor=this.mesh(fg,this.mat(m.id==='laser'?'#e5e9e5':m.racingYacht?'#4b5052':'#b4c7c5',{roughness:.8}),this.hull);floor.position.y=c.floorY;floor.receiveShadow=true;
+      const fg=new T.ShapeGeometry(floorShape);fg.rotateX(-Math.PI/2);const floor=this.mesh(fg,this.mat(m.racingYacht?'#4b5052':'#b4c7c5',{roughness:.8}),this.hull);floor.position.y=c.floorY;floor.receiveShadow=true;
       hole.forEach((p,i)=>{wallP.push(p.x,deck,-p.y,cx+(p.x-cx)*.90,c.floorY,-p.y*.85);if(i<hole.length-1){const next=hole[i+1],openAft=m.racingYacht&&p.x<c.x0+.09&&next.x<c.x0+.09;if(!openAft){const a=i*2;wallI.push(a,a+1,a+2,a+2,a+1,a+3);}}});
       const wg=new T.BufferGeometry();wg.setAttribute('position',new T.Float32BufferAttribute(wallP,3));wg.setIndex(wallI);wg.computeVertexNormals();this.mesh(wg,this.mat('#e1e8e5',{side:T.DoubleSide}),this.hull).receiveShadow=true;
       const coaming=(m.racingYacht?hole.filter(p=>p.x>c.x0+.09):hole).map(p=>this.V(p.x,deck+.012,-p.y));this.mesh(new T.TubeGeometry(new T.CatmullRomCurve3(coaming),72,.013,5,false),white,this.hull);
     }
     if(this.isFoiler){this.buildFoilerRig();this.fittings=global.SailingBoatDetails.attach(this);this.configureWaterMask();this.cameraReady=false;this.cameraMode=-1;return;}
     if(this.isYacht){this.buildYachtRig();this.fittings=global.SailingBoatDetails.attach(this);this.configureWaterMask();this.cameraReady=false;this.cameraMode=-1;return;}
-    // One central hiking strap: the same feet coordinates used by the crew model
-    // remain beneath this flexible webbing when the sailor hangs from the side.
-    const strapX=m.crewX??-.58*sx;
-    if(!this.laserDetailed){
-      const strapPts=[this.V(strapX-.52,c.floorY+.025,0),this.V(strapX-.24,c.floorY+.155,0),this.V(strapX+.25,c.floorY+.155,0),this.V(strapX+.49,c.floorY+.025,0)];
-      const strapGeo=new T.BufferGeometry(),sv=[],si=[];for(let j=0;j<4;j++)for(const z of [-.05,.05])sv.push(strapPts[j].x,strapPts[j].y,z);for(let j=0;j<3;j++){const a=j*2;si.push(a,a+1,a+2,a+1,a+3,a+2);}strapGeo.setAttribute('position',new T.Float32BufferAttribute(sv,3));strapGeo.setIndex(si);strapGeo.computeVertexNormals();this.hikingStrap=this.mesh(strapGeo,this.mat(m.id==='laser'?'#94442f':'#233840',{side:T.DoubleSide,roughness:.9}),this.hull);
-      for(const x of [strapX-.52,strapX+.49]){const a=this.mesh(new T.BoxGeometry(.1,.012,.13),metal,this.hull);a.position.set(x,c.floorY+.025,0);}
-    }
-    const boardDepth=m.daggerDepth??.9,boardChord=m.daggerChord??m.daggerArea/boardDepth;
-    let board;if(m.id==='laser'){const profile=new T.Shape();profile.moveTo(-boardChord*.5,.08);profile.lineTo(boardChord*.5,.08);profile.lineTo(boardChord*.39,-boardDepth+.10);profile.quadraticCurveTo(boardChord*.30,-boardDepth,-boardChord*.33,-boardDepth);profile.quadraticCurveTo(-boardChord*.43,-boardDepth+.03,-boardChord*.44,-boardDepth+.12);profile.closePath();board=this.mesh(new T.ExtrudeGeometry(profile,{depth:.028,bevelEnabled:true,bevelSize:.008,bevelThickness:.006,bevelSegments:2}),white,this.hull);board.position.set(m.daggerX,0,-.014);}
+    // From here on only the Laser is left.
+    const strapX=m.crewX??-.58*sx,deckTop=x=>global.TackLaser.deckY(m,x,0);
+    const boardDepth=m.daggerDepth??.9,boardChord=m.daggerChord??m.daggerArea/boardDepth,boardTop=this.boardHead;
+    let board;if(m.id==='laser'){const profile=new T.Shape();profile.moveTo(-boardChord*.5,boardTop);profile.lineTo(boardChord*.5,boardTop);profile.lineTo(boardChord*.39,-boardDepth+.10);profile.quadraticCurveTo(boardChord*.30,-boardDepth,-boardChord*.33,-boardDepth);profile.quadraticCurveTo(-boardChord*.43,-boardDepth+.03,-boardChord*.44,-boardDepth+.12);profile.closePath();board=this.mesh(new T.ExtrudeGeometry(profile,{depth:.028,bevelEnabled:true,bevelSize:.008,bevelThickness:.006,bevelSegments:2}),white,this.hull);board.position.set(m.daggerX,0,-.014);}
     else{board=this.mesh(new T.BoxGeometry(boardChord,boardDepth,.035),white,this.hull);board.position.set(m.daggerX,-boardDepth*.5,0);}board.name='centreboard';this.daggerboard=board;
-    const trunk=this.mesh(new T.BoxGeometry(boardChord+.08,.055,.12),black,this.hull);trunk.position.set(m.daggerX,deck+.028,0);
-    this.travelerX=sections[0][0]+m.length*.064;this.travelerHalfWidth=this.halfBeamAt(this.travelerX)*.88;
-    this.cylinder([sections[sections.length-1][0]-.22,deck+.02,-.04],[sections[sections.length-1][0]-.22,deck+.02,.04],.012,black,this.hull);
-    this.cylinder([this.travelerX,deck+.04,-this.travelerHalfWidth],[this.travelerX,deck+.04,this.travelerHalfWidth],.009,black,this.hull);
-    for(const z of [-this.travelerHalfWidth,this.travelerHalfWidth])this.mesh(new T.SphereGeometry(.033,10,6),metal,this.hull).position.set(this.travelerX,deck+.045,z);
+    // The traveller is a rope from side to side that the lower block lifts.
+    this.travelerRope=[0,1].map(()=>this.cylinder([0,0,0],[0,1,0],.0034,this.mat('#e6e8e4',{roughness:.8}),this.hull));
     const sportCarbon=m.racingDinghy?this.mat('#172b35',{roughness:.28,metalness:.38,bumpMap:this.detailTexture('carbon'),bumpScale:.0015}):null;
     this.mast=[];for(let i=0;i<12;i++){const a=deck+(this.rig.mastTop-deck)*i/12,b=deck+(this.rig.mastTop-deck)*(i+1)/12,seg=this.cylinder([this.mastX,a,0],[this.mastX,b,0],i<6?.032:.025,sportCarbon||(i<6?metal:this.mat('#697b80',{metalness:.45})),this.hull);seg.castShadow=true;this.mast.push(seg);}
     this.boomPivot=new T.Group();this.boomPivot.position.set(this.mastX,this.rig.boomY,0);this.hull.add(this.boomPivot);
     this.boom=this.cylinder([-.015,0,0],[-this.rig.boomLength,0,0],.028,sportCarbon||metal,this.boomPivot);this.boom.castShadow=true;this.cylinder([-.04,0,0],[-.04,-.18,0],.038,black,this.boomPivot);
-    this.vang=this.line([[this.mastX,deck+.06,0],[this.mastX-.9,this.rig.boomY,0]],'#d8be7d',this.hull);
+    this.vang=this.line([[this.mastX,deckTop(this.mastX)+.06,0],[this.mastX-.9,this.rig.boomY,0]],'#d8be7d',this.hull);
     this.sailRows=28;this.sailCols=20;
     this.sailMesh=this.makeSailGrid(this.sailRows,this.sailCols,new T.MeshPhysicalMaterial({
       map:this.makeSailTexture(),color:'#fffdf2',side:T.DoubleSide,roughness:.73,metalness:0,
@@ -3256,29 +3354,16 @@ class SailingScene {
     this.sheetLine=this.line(Array.from({length:37},()=>[0,0,0]),'#d9caa7',this.hull);
     // The tiller is forward of the hinge, opposite the deflected blade.
     this.rudder=new T.Group();this.rudder.position.set(m.rudderX,deck-.03,0);this.hull.add(this.rudder);
-    const blade=m.waterBlades.rudder,headBottom=blade.root-this.rudder.position.y-.04,headTop=.08;
-    const head=this.mesh(new T.BoxGeometry(.14,headTop-headBottom,.09),metal,this.rudder);
-    head.position.set(-.045,(headTop+headBottom)*.5,0);
+    const blade=m.waterBlades.rudder;global.TackLaser.rudderHead(this,blade.root-.04);
     const rs=new T.Shape(
       global.SailingBoats.laserRudderOutline(blade).map(p=>new T.Vector2(p.x,p.y-this.rudder.position.y)));
     rs.closePath();
     const rg=new T.ExtrudeGeometry(rs,{depth:.024,bevelEnabled:true,bevelSegments:1,steps:1,bevelSize:.012,bevelThickness:.006});
     const rm=this.mesh(rg,white,this.rudder);rm.position.z=-.012;
-    this.tillerLength=clamp(m.length*.28,.85,1.44);this.tiller=this.cylinder([-.03,.05,0],[this.tillerLength,.12,0],.022,black,this.rudder);this.extension=this.cylinder([m.rudderX+this.tillerLength,deck+.10,0],[strapX,.6,.3],.015,black,this.hull);
+    this.tillerLength=clamp(m.length*.28,.85,1.44);this.tiller=this.cylinder([-.10,.069,0],[this.tillerLength,.13,0],.016,black,this.rudder);this.extension=this.cylinder([m.rudderX+this.tillerLength,deck+.10,0],[strapX,.6,.3],.015,black,this.hull);
     this.buildSailor();this.addBoatDetails();this.sportBattens=[];
-    if(m.id==='laser'){
-      // Deck fittings, boom ties and a low-profile hatch echo the reference.
-      const blue=this.mat('#245ca1',{roughness:.48}),red=this.mat('#b83f39',{roughness:.6});
-      // Moulded centreboard case and control-line deck fittings.
-      const caseTop=this.mesh(new T.BoxGeometry(.52,.12,.12),white,this.hull);caseTop.position.set(m.daggerX,deck+.06,0);caseTop.name='laser-centreboard-case';
-      for(const side of [-1,1]){const cheek=this.mesh(new T.BoxGeometry(.32,.07,.045),black,this.hull);cheek.position.set(m.daggerX+.27,deck+.045,side*.095);}
-      this.line([[this.mastX+.03,deck+.04,0],[m.daggerX+.35,deck+.04,.06],[c.x1-.08,deck+.04,.13]],'#b94d43',this.hull);
-      const hatch=this.mesh(new T.TorusGeometry(.11,.009,6,32),metal,this.hull);hatch.rotation.x=Math.PI/2;hatch.position.set(this.mastX+.38,deck+.014,-.22);hatch.name='laser-deck-hatch';
-      const hatchCentre=this.mesh(new T.CircleGeometry(.10,32),white,this.hull);hatchCentre.rotation.x=-Math.PI/2;hatchCentre.position.copy(hatch.position).add(this.V(0,-.003,0));
-      for(const x of [-.35,-.52,-.69,-.86,-1.03]){const tie=this.mesh(new T.TorusGeometry(.034,.006,6,14),red,this.boomPivot);tie.rotation.y=Math.PI/2;tie.position.x=x;}
-      for(const z of [-1,1]){const cleat=this.mesh(new T.BoxGeometry(.09,.045,.055),black,this.hull);cleat.position.set(c.x1-.08,deck+.025,z*(c.halfWidth+.06));}
-      const bowFitting=this.mesh(new T.TorusGeometry(.035,.008,6,12),blue,this.hull);bowFitting.position.set(sections.at(-1)[0]-.16,deck+.035,0);
-    }
+    const red=this.mat('#b83f39',{roughness:.6});
+    for(const x of [-.35,-.52,-.69,-.86,-1.03]){const tie=this.mesh(new T.TorusGeometry(.034,.006,6,14),red,this.boomPivot);tie.rotation.y=Math.PI/2;tie.position.x=x;}
     if(m.racingDinghy)this.addSportDinghyDetails();
     else {
       // Four physical-looking battens follow the same deforming sail surface;
@@ -3288,8 +3373,6 @@ class SailingScene {
         const collar=this.mesh(new T.TorusGeometry(.042,.008,6,16),black,this.hull);collar.rotation.x=Math.PI/2;collar.position.set(this.mastX,y,0);
       }
     }
-    const ctex=document.createElement('canvas');ctex.width=512;ctex.height=96;const ctx=ctex.getContext('2d');ctx.font='600 45px Arial';ctx.fillStyle=m.color||'#3c6470';ctx.fillText(m.id==='laser'?'LASER  •  ILCA 7':m.shortName||m.name||'TACK',12,65,488);
-    const decalTexture=new T.CanvasTexture(ctex);decalTexture.colorSpace=T.SRGBColorSpace;const decal=this.mesh(new T.PlaneGeometry(.82,.155),new T.MeshBasicMaterial({map:decalTexture,transparent:true,depthWrite:false,side:T.DoubleSide}),this.hull);decal.rotation.x=-Math.PI/2;decal.position.set(this.mastX+.10,deck+.006,-m.beam*.22);decal.rotation.z=Math.PI;
     this.fittings=global.SailingBoatDetails.attach(this);
     this.configureWaterMask();this.cameraReady=false;this.cameraMode=-1;
   }
@@ -3386,22 +3469,14 @@ class SailingScene {
     const texture=new T.CanvasTexture(c);texture.wrapS=texture.wrapT=T.RepeatWrapping;texture.repeat.set(kind==='carbon'?18:kind==='cloth'?6:3,kind==='carbon'?42:kind==='cloth'?16:3);texture.anisotropy=4;return texture;
   }
   addBoatDetails(){
-    const T=this.T,m=this.materials,cfg=this.model,c=this.cockpitFor(),deck=cfg.deckY,foot=this.rig.foot;
-    const collar=this.mesh(new T.TorusGeometry(.061,.012,7,18),m.black,this.hull);collar.position.set(this.mastX,deck+.023,0);collar.rotation.x=Math.PI/2;
-    const bolts=[[this.mastX-.08,deck+.018,-.07],[this.mastX+.08,deck+.018,.07],[cfg.daggerX-.16,deck+.06,-.045],[cfg.daggerX+.16,deck+.06,.045],[this.travelerX,deck+.018,-this.travelerHalfWidth],[this.travelerX,deck+.018,this.travelerHalfWidth],[c.x0+.13,deck+.018,-c.halfWidth-.06],[c.x0+.13,deck+.018,c.halfWidth+.06],[c.x1-.07,deck+.018,-c.halfWidth-.06],[c.x1-.07,deck+.018,c.halfWidth+.06]];
-    const screws=new T.InstancedMesh(new T.CylinderGeometry(.014,.014,.006,8),m.metal,bolts.length),matrix=new T.Matrix4();for(let i=0;i<bolts.length;i++){matrix.makeTranslation(...bolts[i]);screws.setMatrixAt(i,matrix);}this.hull.add(screws);
-    if(!this.laserDetailed){
-      const nonslip=this.mat('#d9e1dc',{roughness:.85,bumpMap:this.detailTexture('deck'),bumpScale:.002}),padWidth=Math.max(.09,(cfg.beam*.5-c.halfWidth)*.44),padZ=c.halfWidth+padWidth*.8;
-      for(const z of [-padZ,padZ]){const pad=this.mesh(new T.BoxGeometry((c.x1-c.x0)*.82,.004,padWidth),nonslip,this.hull);pad.position.set((c.x0+c.x1)*.5,deck+.008,z);}
-    }
+    const T=this.T,m=this.materials,foot=this.rig.foot;
     const pulley=(parent,x,y,z,r=.047)=>{const group=new T.Group();group.position.set(x,y,z);parent.add(group);this.mesh(new T.TorusGeometry(r,.014,6,16),m.black,group);this.cylinder([0,0,-.018],[0,0,.018],r*.40,m.metal,group);return group;};
     this.sheetBlocks=[pulley(this.boomPivot,-foot*.955,-.038,0),pulley(this.boomPivot,-foot*.525,-.038,0)];
     pulley(this.boomPivot,-foot*.35,-.06,0,.036);
-    this.sheetLead=pulley(this.hull,c.x1-.57,deck+.058,0,.053);
-    this.travelerBlock=pulley(this.hull,this.travelerX,deck+.088,0,.041);
+    this.sheetLead=pulley(this.hull,...this.sheetFoot.toArray(),.036);
+    this.travelerBlock=pulley(this.hull,this.travelerX,.33,0,.026);
     this.line([[-.12,.025,.035],[-foot,.025,.035]],'#d6af69',this.boomPivot);
     const clewStrap=this.mesh(new T.TorusGeometry(.035,.009,5,12),m.black,this.boomPivot);clewStrap.position.set(-foot,0,0);clewStrap.rotation.y=Math.PI/2;
-    for(const z of [-.07,.07]){const cleat=this.mesh(new T.BoxGeometry(.11,.035,.035),m.black,this.hull);cleat.position.set(this.mastX-.18,deck+.038,z);}
     this.sailGrommets=[];for(const [u,v] of [[0,0],[1,0],[0,.997]]){const ring=this.mesh(new T.TorusGeometry(.023,.006,5,12),m.metal,this.hull);this.sailGrommets.push({u,v,mesh:ring});}
     if(!this.laserDetailed){
       this.line([[.201,-.38,0],[.201,.38,0]],'#233c46',this.person.torso,.9);
@@ -3752,6 +3827,20 @@ class SailingScene {
     const scale=area/(luff*mean);
     return {half:v=>scale*outline(v),depth:v=>scale*.62*bag(v)*outline(v)};
   }
+  // The foot that gives the filled, curved cloth the sail's own area.
+  measureAsymmetric(cut,luff,area){
+    const cloth=foot=>{
+      let sum=0;
+      for(let j=0;j<24;j++){
+        const v=(j+.5)/24,chord=foot*asymmetricGirth(cut,v),depth=cut.belly*Math.sin(Math.PI*(.15+.85*v));
+        // Length of the section, which is bowed by .45 of its depth across too.
+        for(let i=0;i<24;i++){const slope=depth*Math.PI*Math.cos(Math.PI*(i+.5)/24)/Math.max(.01,chord);sum+=chord*Math.hypot(1,slope*1.1)*(luff-2*cut.rise*(i+.5)/24*(1-v))/24;}
+      }
+      return sum/24;
+    };
+    let low=0,high=30;for(let i=0;i<30;i++){const foot=(low+high)/2;if(cloth(foot)<area)low=foot;else high=foot;}
+    return low;
+  }
   updateCruiserSailCloth(s){
     const m=this.model,c=this.cockpitFor(),sp=s.spinnaker,shown=(sp?.hoist??0)>.01;
     const code0=sp?.type==='code0',gennaker=sp?.type==='gennaker',asymmetric=code0||gennaker;
@@ -3778,16 +3867,20 @@ class SailingScene {
     const {rows,cols}=mesh.userData.grid,positions=mesh.geometry.attributes.position;
     if(asymmetric){
       const tack=racer?m.gennakerTackX-.03:m.hullSections.at(-1)[0]-.10,base=deck+(racer?.09:.40),luff=m.mastTop*(code0?.96:.95)-base;
-      // The racer's sail has fuller shoulders; its curved cloth measures the model's area.
-      const taper=code0?.62:racer?.42:.45,foot=m[code0?'code0Area':'gennakerArea']*(1+taper)/(luff*(racer?1.18:1));
-      const beta0=(code0?.53:.67)+.34*(1-clamp((sp.sheet??.5)-(sp.ideal??.5)+.5,0,1));
+      const cut=ASYMMETRIC_CUT[sp.type],eased=1-clamp((sp.sheet??.5)-(sp.ideal??.5)+.5,0,1);
+      const foot=(this.asymmetricFeet??={})[sp.type]??=this.measureAsymmetric(cut,luff,m[code0?'code0Area':'gennakerArea']);
+      // The sheet leads aft, so the sail stands closer to the boat on a reach
+      // and swings out before the mast as the wind draws aft.
+      const past=clamp((Math.abs(s.wind?.awa??2)-1.66)/1.05,0,1),deep=code0?0:past*past*(3-2*past);
+      const beta0=cut.angle+.18*deep+.34*eased,rise=cut.rise+.9*Math.max(0,eased-.5);
       for(let j=0;j<=rows;j++){
-        const v=j/rows,span=Math.sin(Math.PI*v),beta=beta0+.14*v;
-        const leadingX=tack+(m.mastX-tack)*v+(code0?0:.48)*span*fill;
-        const leadingZ=side*(code0?.6:.88)*span*fill;
-        const chord=foot*(1-v)**taper*cloth;
+        // The foot is rounded too, so the belly does not end in a flat edge.
+        const v=j/rows,span=Math.sin(Math.PI*v),bag=Math.sin(Math.PI*(.15+.85*v)),beta=beta0+.14*v;
+        const leadingX=tack+(m.mastX-tack)*v+cut.lead*span*fill;
+        const leadingZ=side*cut.side*span*fill;
+        const chord=foot*asymmetricGirth(cut,v)*cloth;
         for(let i=0;i<=cols;i++){
-          const u=i/cols,along=chord*u,billow=(code0?.72:2.08)*Math.sin(Math.PI*u)*span*fill;
+          const u=i/cols,along=chord*u,billow=cut.belly*Math.sin(Math.PI*u)*bag*fill;
           // The tack and head stay fixed. A curl moves the cloth just aft of
           // the luff; only a collapsed sail flaps visibly at the leech as well.
           const curl=u*(1-u)**6*17;
@@ -3795,7 +3888,7 @@ class SailingScene {
             (.38*Math.sin(Math.PI*u)*Math.sin(phase*1.35-v*6-u*13)+.62*u**3*Math.sin(phase+v*10-3)));
           positions.setXYZ(j*(cols+1)+i,
             leadingX-Math.cos(beta)*along+billow+shake*Math.sin(beta),
-            base+luff*v*hoist+(racer?.95*u*(1-v)**2*hoist:0),
+            base+luff*v*hoist+rise*u*(1-v)**2*hoist,
             leadingZ+side*(Math.sin(beta)*along+billow*.45+shake*Math.cos(beta)));
         }
       }
@@ -4256,7 +4349,7 @@ class SailingScene {
     if(this.laserDetailed){
       p.torso=new T.Group();this.sailor.add(p.torso);
       p.fallbackVest=this.mesh(geometry.vest,vest,p.torso);
-      p.detailedVest=global.TackLaserDetail.create(T,'Vest',{fabric});
+      p.detailedVest=global.TackLaserDetail.vest(T,fabric);
       p.torso.add(p.detailedVest);
     }else p.torso=this.mesh(geometry.vest,vest,this.sailor);
     p.torso.name='crew-torso';
@@ -4349,9 +4442,10 @@ class SailingScene {
       const chord=this.sailPoint(.30,t.v,s).sub(point);chord.y=0;chord.normalize();
       this.updateTelltale(t,point,s,.27,chord);
     }
-    const foot=this.rig.foot,by=this.rig.boomY,clew=this.V(this.mastX-Math.cos(s.boom)*foot*.955,by,Math.sin(s.boom)*foot*.955),middle=this.V(this.mastX-Math.cos(s.boom)*foot*.525,by,Math.sin(s.boom)*foot*.525),traveler=this.V(this.travelerX,deck+.058,clamp(clew.z*.28,-this.travelerHalfWidth*.90,this.travelerHalfWidth*.90));
-    this.travelerBlock.position.copy(traveler).add(this.V(0,.025,0));
-    const vangA=this.V(this.mastX,deck+.08,0),vangB=this.V(this.mastX-Math.cos(s.boom)*foot*.35,by,Math.sin(s.boom)*foot*.35);this.updateLine(this.vang,[vangA,vangB]);
+    const foot=this.rig.foot,by=this.rig.boomY,clew=this.V(this.mastX-Math.cos(s.boom)*foot*.955,by,Math.sin(s.boom)*foot*.955),middle=this.V(this.mastX-Math.cos(s.boom)*foot*.525,by,Math.sin(s.boom)*foot*.525),traveler=this.V(this.travelerX,.345,clamp(clew.z*.28,-this.travelerHalfWidth*.90,this.travelerHalfWidth*.90));
+    this.travelerBlock.position.copy(traveler);
+    for(let i=0;i<2;i++){const z=(i?1:-1)*this.travelerHalfWidth;this.rod(this.travelerRope[i],[this.travelerX,global.TackLaser.deckY(m,this.travelerX,z)+.014,z],[traveler.x,traveler.y-.026,traveler.z]);}
+    const vangA=this.V(this.mastX,global.TackLaser.deckY(m,this.mastX,0)+.07,0),vangB=this.V(this.mastX-Math.cos(s.boom)*foot*.35,by,Math.sin(s.boom)*foot*.35);this.updateLine(this.vang,[vangA,vangB]);
     const physicalBody=s.crewJoints||global.SailingBoats.crewPoseAt(s),body=this.animatedCrewPose(physicalBody,s),p=this.person;
     let hands=[this.V(-.78,.61,0),this.V(-.12,.65,0)];
     if(body){
@@ -4359,14 +4453,13 @@ class SailingScene {
       hands=p.hands.map(hand=>hand.position);
       this.visibleCrewCG=body.cg;this.visibleCrewPose=body;
     }
-    const tillerTip=this.V(m.rudderX+Math.cos(s.rudder)*this.tillerLength,deck+.09,-Math.sin(s.rudder)*this.tillerLength);
+    const tillerTip=this.V(m.rudderX+Math.cos(s.rudder)*this.tillerLength,deck+.10,-Math.sin(s.rudder)*this.tillerLength);
     const restingGrip=this.V(tillerTip.x+.74,deck+.13,tillerTip.z-s.rudder*.48);
     this.rod(this.extension,tillerTip,hands[0].clone().lerp(restingGrip,body?.overboard?1:body?.helmRelease||0));
     // Each segment follows the pulley that actually moves with the boom.
-    const laserLead=this.laserDetailed?this.sheetLead.position:this.V(c.x1-.57,deck+.023,0);
-    const laserBlocks=this.laserDetailed?this.sheetBlocks.map(block=>block.position.clone()
-      .applyQuaternion(this.boomPivot.quaternion).add(this.boomPivot.position)):[clew,middle];
-    const anchors=[this.laserDetailed?this.travelerBlock.position:traveler,...laserBlocks,laserLead,body?.overboard?hands[1].clone().lerp(laserLead,Math.min(1,body.overboard*2)):hands[1]];
+    const laserLead=this.sheetLead.position,laserBlocks=this.sheetBlocks.map(block=>block.position.clone()
+      .applyQuaternion(this.boomPivot.quaternion).add(this.boomPivot.position));
+    const anchors=[traveler,...laserBlocks,laserLead,body?.overboard?hands[1].clone().lerp(laserLead,Math.min(1,body.overboard*2)):hands[1]];
     if(body?.sheetHold>0){
       // The sailor on the daggerboard hangs from the sheet, led over the rail.
       const rail=this.V(m.daggerX-.04,deck+.045,-(s.crewFall||1)*m.beam*.49);
@@ -4488,7 +4581,7 @@ class SailingScene {
     this.wakeGeometry=this.foamRibbonGeometry(220,5,7);
     const material=new T.ShaderMaterial({transparent:true,depthWrite:false,side:T.DoubleSide,forceSinglePass:true,
       uniforms:{...this.waterUniforms,color:{value:new T.Color('#dcefe9')},density:{value:.00013},light:{value:1},foamPattern:{value:this.hullWater.texture}},
-      vertexShader:`uniform float time,sea;uniform mat4 hullInverse;uniform vec4 hullBounds,hullShape;attribute float alpha,across,fresh;attribute vec2 pattern,lane;varying vec2 foamAt,laneAt;varying float edge,opacity,airBubbles,distanceToEye;varying vec3 foamWorld;
+      vertexShader:`uniform float time,sea;uniform mat4 hullInverse;uniform vec4 hullBounds;uniform float hullSize;attribute float alpha,across,fresh;attribute vec2 pattern,lane;varying vec2 foamAt,laneAt;varying float edge,opacity,airBubbles,distanceToEye;varying vec3 foamWorld;
         ${this.waveShader}
         ${global.SailingHullWater.waveShader}
         void main(){vec4 world=modelMatrix*vec4(position,1.);world.y+=wave(world.xz).x+contactWave(world.xz).x;foamWorld=world.xyz;foamAt=pattern;laneAt=lane;edge=across;opacity=alpha;
@@ -4497,7 +4590,7 @@ class SailingScene {
         // a hair nearer to the eye, or dark splinters of water stab through it.
         // Close to the boat less, or the foam under the stern shows on her step.
         vec3 aboard=(hullInverse*world).xyz;
-        float clearOf=length(max(abs(aboard.xz)-vec2(hullShape.w*.5,hullBounds.z),0.));
+        float clearOf=length(max(abs(aboard.xz)-vec2(hullSize*.5,hullBounds.z),0.));
         seen.xyz*=1.-min(.012,.45/max(1.,distanceToEye))*mix(.3,1.,smoothstep(0.,2.5,clearOf));gl_Position=projectionMatrix*seen;}`,
       fragmentShader:`uniform vec3 color;uniform float time,density,light;uniform sampler2D foamPattern;
         varying vec2 foamAt,laneAt;varying float edge,opacity,airBubbles,distanceToEye;varying vec3 foamWorld;
@@ -4792,10 +4885,11 @@ class SailingScene {
     const {uniforms}=this.wakeMesh.material;
     uniforms.time.value=time;uniforms.density.value=this.scene.fog.density;
     uniforms.light.value=clamp(.67+this.waterUniforms.sunStrength.value*.26,.64,1);
-    this.wakeMesh.visible=!sea.layers.has('koelvand');
-    this.fleetWakeMesh.visible=this.wakeMesh.visible&&this.graphicsProfile.id!=='minimum';
+    this.wakeMesh.visible=!sea.layers.has('koelvand')&&!this.foamMap.covers(this);
+    const foamed=this.foamMap.covers(this);
+    this.fleetWakeMesh.visible=!sea.layers.has('koelvand')&&this.graphicsProfile.id!=='minimum';
     if(this.fleetWakeMesh.visible){
-      const nearby=[...sea.actors.values()].filter(a=>!a.local&&time-a.time<.35&&time-a.time>-.5)
+      const nearby=[...sea.actors.values()].filter(a=>!a.local&&time-a.time<.35&&time-a.time>-.5&&!(foamed&&this.foamMap.covers(a.actor)))
         .sort((a,b)=>Math.hypot(a.x-s.x,a.y-s.y)-Math.hypot(b.x-s.x,b.y-s.y));
       const paths=nearby.slice(0,this.quality==='low'?1:2).flatMap(a=>sea.foamPaths(a).slice(0,2));
       if(paths.length)this.writeFoamRibbon(this.fleetWakeMesh.geometry,paths.map(p=>p.track),s,env,false,paths.map(p=>p.head));
@@ -5413,7 +5507,7 @@ class SailingScene {
       // same continuous blend as the physical body; the horizon stays level.
       const side=s.crewSideBlend??s.crewSide??(Math.sign(s.crew)||-1),c=this.cockpitFor();
       pos=this.hull.localToWorld(this.V(-this.model.length*.41-narrow*1.25,this.model.deckY+1.16+narrow*.28,side*clamp(this.model.beam*.59,.59,.92)));
-      target=this.hull.localToWorld(this.V(Math.min(this.model.mastX+.28,c.x1+.76),this.model.deckY+.49,0));
+      target=this.hull.localToWorld(this.V(Math.min(this.model.mastX+.28,c.noseX+.76),this.model.deckY+.49,0));
       const cap=clamp((Math.abs(s.heel)-.61)/.70,0,1),escape=cap*cap*(3-2*cap);
       const outside=base.clone().addScaledVector(f,-2.1).addScaledVector(rigRight,side*3.5).add(this.V(0,2.5,0));
       pos.lerp(outside,escape);target.lerp(base.clone().addScaledVector(rigRight,.8*heelSin).add(this.V(0,.18,0)),escape);
@@ -5479,6 +5573,10 @@ class SailingScene {
       this.sky.scale.setScalar(5);
       this.renderer.shadowMap.enabled=profile.shadows;
       this.ultra.set(id==='ultra');
+      const filmed=id==='ultra'&&global.SailingFilm.available(this.renderer);
+      if(!filmed){this.film?.dispose();this.film=null;}else this.film??=new global.SailingFilm(this.T,this.renderer);
+      // A screen shows a glint as white at most. The film holds it as it is.
+      this.waterUniforms.brightest.value=filmed?26:2.30;
       if(profile.shoreFoam&&this.coast&&!this.shoreFoam)this.buildShoreFoam(global.SailingWorld.ISLANDS);
       if(this.shoreFoam)this.shoreFoam.visible=profile.shoreFoam;
       this.sceneRangeEye=this.shoreFoamEye=null;
@@ -5604,6 +5702,7 @@ class SailingScene {
     this.updateAtmosphere(s,env);this.updateBoat(s,env,dt);
     const contact=this.updateEffects(s,env,dt,reset);
     this.updateWaterSamples(s,env);this.updateRain(s);this.updateCamera(s,dt,options.cameraMode||0,reset,env,options.look);
+    (this.jolt??=new global.TackKnocks.Jolt()).feel(s,dt,this);
     this.updateSceneRange(s);this.ultra.update(s.time,env.speed);this.updateShoreFoam();this.updateWindStrokes(s,env,reset,options.windArrows!==false);this.updateMarks(s,env,course||{marks:[]},options);
     this.foamPoints.material.uniforms.pointScale.value=this.renderer.domElement.height/(2*Math.tan(this.camera.fov*Math.PI/360));
     this.hullWater.publish(s,this.camera);
@@ -5611,6 +5710,13 @@ class SailingScene {
       if(this.camera.position.y<58)this.updateContactFoam(s,env,contact);
       else this.contactFoam.geometry.setDrawRange(0,0);
     }
+    this.contactFoam.material.visible=!this.foamMap.covers(this);
+    const foaming=[];
+    for(const fx of this.hullWater.actors.values()){
+      if(!this.foamMap.draws(fx.actor)||Math.abs(s.time-fx.time)>.4||Math.hypot(fx.x-s.x,fx.y-s.y)>60)continue;
+      fx.actor.foamTime=s.time;foaming.push({actor:fx.actor,s:fx.state,fx});
+    }
+    this.foamMap.update(s,foaming);this.slowWake.update(s,this);
     if(this.foamPoints.visible){this.updateSprayGeometry(s,env);this.spraySheet.update(s.time);}
     else if(this.spray.length){this.sprayPool.push(...this.spray);this.spray.length=0;this.foamPoints.geometry.setDrawRange(0,0);}
     this.updateLensDrops(s,options);
@@ -5618,19 +5724,22 @@ class SailingScene {
     if(this.rudderDebug)this.rudderDebug.visible=false;
     this.hullWater.reflect(s,env);
     this.updateRudderDebug(s,env,options.rudderDebug);
-    this.render();
+    this.jolt.shake(this.camera,this.boatRoot.position);this.render();this.jolt.still(this.camera);
     this.releaseRetiredBoat();
+  }
+  draw(){
+    if(this.film)this.film.render(this.scene,this.camera);else this.renderer.render(this.scene,this.camera);
   }
   render(){
     if(this.cameraMode!==FIRST_PERSON_CAMERA){
-      this.renderer.render(this.scene,this.camera);
+      this.draw();
       return;
     }
     const {head,cap,brim,glasses}=this.helmPerson||this.person;
     const face=[head,cap,brim,glasses];
     // Hide the viewing sailor's face and headwear for this camera pass only.
     for(const part of face)part.layers.disable(0);
-    try{this.renderer.render(this.scene,this.camera);}
+    try{this.draw();}
     finally{for(const part of face)part.layers.enable(0);}
   }
   resize(){
@@ -5645,7 +5754,7 @@ class SailingScene {
     this.camera.updateProjectionMatrix();
   }
   dispose(){
-    this.disposeBoat();
+    this.disposeBoat();this.film?.dispose();this.film=null;
     const geometries=new Set(this.waterMeshes.values()),materials=new Set(this.fixtureMaterials),textures=new Set();
     for(const geometry of this.fixtureGeometry||[])geometries.add(geometry);
     for(const {fineGeometry,coarseGeometry} of this.decorationSectors||[]){
@@ -5670,7 +5779,7 @@ class SailingScene {
     for(const texture of textures)if(!texture.userData.sharedGraphics)texture.dispose();
     for(const geometry of geometries)if(!geometry.userData.sharedGraphics)geometry.dispose();
     if(this.gpuTiming?.query)this.renderer.getContext().deleteQuery(this.gpuTiming.query);
-    this.hullWater.target.dispose();this.sun.shadow.dispose();this.renderer.dispose();
+    this.hullWater.target.dispose();this.foamMap.dispose();this.sun.shadow.dispose();this.renderer.dispose();
   }
 }
 global.SailingScene=SailingScene;
@@ -5740,7 +5849,7 @@ const autoStartQuality=modestDevice?'low':'balanced';
 let state,previous,world,course,raceMap,previewMap,startLocationMap,startLocationChoice,editor,started=false,paused=false,modalPaused=false,mode='free',
   cameraMode=dinghyTrial?3:waveTrial?2:personal.camera,quality=personal.quality,effectiveQuality=quality==='auto'?autoStartQuality:quality,debug=false;
 let acc=0,lastFrame=0,lastUi=0,frames=0,fps=60,fpsWindow=0,toastTime=0,coursePauseAt=null;
-let speedReadout=null;
+let speedReadout=null,slimDock=null;
 const renderTiers=['high','balanced','low','minimum'];
 const qualityChoices=['auto','low','balanced','high','ultra'],qualityNames=['Auto','Lav','Mellem','Høj','Ultra'];
 function syncQualityControl(){
@@ -5779,7 +5888,7 @@ function applyLaterOrders(){
   const later=gearLater;gearLater=null;
   if(later&&performance.now()<later.until)for(const [name,value] of Object.entries(later.orders))globalThis.TackGear.order(name,value);
 }
-function resetGearControls(order={}){for(const key of Object.keys(gearCommand))delete gearCommand[key];Object.assign(gearCommand,order);gear?.layout?.close();}
+function resetGearControls(order={}){for(const key of Object.keys(gearCommand))delete gearCommand[key];Object.assign(gearCommand,order);gear?.layout?.close();engineLever?.reset();}
 const emptyRigCommand=()=>({reef:0,headsail:0,mainDown:false,jibDown:false});
 let trimSail='main',nextTrimSail=null,sailNotice=null,rigCommand=emptyRigCommand(),lastNetworkCorrection=null;
 const keys=new Set(),pendingTaps=new Set();
@@ -5870,6 +5979,8 @@ class SeaAudio{
     const engine=globalThis.SailingGearView?.engineVoice(s,liveEnv());
     if(engine)this.engine??=globalThis.TackFerryAudio?.create(this.ctx,this.master);
     this.engine?.update(engine||{boatId:null},engine?on*.45:0);
+    // Anchor chain, splash, knocks on the hull and creaking fenders.
+    this.gear??=globalThis.TackGearAudio?.create(this.ctx,this.master);this.gear?.update(s,on);
     // Hauling a sheet turns a winch, or the ratchet block on the Laser. It
     // clicks once per tooth and louder under load. Easing runs silently.
     const hauled=clamp(s.sheet-(this.sheet??s.sheet),0,.05);this.sheet=s.sheet;
@@ -5881,10 +5992,10 @@ class SeaAudio{
   }
 }
 const audio=new SeaAudio();
-let bridge=null,gear=null;
+let bridge=null,gear=null,engineLever=null;
 function toast(message,seconds=4){$('toast').textContent=message;$('toast').hidden=false;toastTime=performance.now()+seconds*1000;}
 function clearInput(){
-  bridge?.release();
+  bridge?.release();engineLever?.release();
   crewRequest=null;globalThis.FriVindLobby?.release();keys.clear();pendingTaps.clear();
   for(const [button,id] of heldButtons)if(button.hasPointerCapture(id))button.releasePointerCapture(id);
   heldButtons.clear();
@@ -6565,7 +6676,7 @@ function syncSettings(){
   syncWeatherFields();
   updateWeatherWind();
   $('introBoat').value=env.boatId;$('brandBoat').textContent=B.get(env.boatId).name.toUpperCase();
-  $('foilBoatLabel').textContent=cat?'AC72 · KATAMARAN':'AC75 · MONOHULL';$('trimTitle').textContent=cat?'Vingetrim':'Skøde';$('boomLabel').textContent=cat?'Faktisk vinge':'Faktisk bom';
+  $('foilBoatLabel').textContent=cat?'AC72 · KATAMARAN':'AC75 · MONOHULL';$('trimTitle').textContent=cat?'Vinge':'Skøde';$('boomLabel').textContent=cat?'Faktisk vinge':'Faktisk bom';
   $('flightHeightLabel').textContent=cat?'LAVESTE SKROG OVER VAND':'SKROGBUND OVER VAND';$('flightHeight').parentElement.title=cat?'Laveste af de to skrogbunde midtskibs over hver lokal bølgeflade. Negative værdier er neddykket.':'Skrogbunden midtskibs over den lokale bølgeflade. Negative værdier er neddykket.';
   $('rudderTrimLabel').textContent=cat?'Pitch BB/SB':'Pitchtrim';
   for(const key of ['controlSensitivity','controlRate','motionDamping','cameraResponse']){$(key).value=String(env[key]);$(key+'Value').textContent=Math.round(env[key]*100)+' %';}
@@ -6754,7 +6865,10 @@ function bind(){
   const layoutHud=()=>{
     layoutFrame=0;
     const dock=$('sailingDock').getBoundingClientRect();
-    const footer=dock.height?Math.max(0,Math.ceil(innerHeight-dock.top)):0;
+    // The narrow dock may stand alone, or over the steering keys of a phone.
+    document.documentElement.style.setProperty('--keys-height',(dock.height?Math.ceil(innerHeight-dock.top):0)+'px');
+    const narrow=document.body.classList.contains('dock-side')?null:slimDock?.root.getBoundingClientRect();
+    const footer=Math.max(0,...[dock,narrow].map(box=>box?.height?Math.ceil(innerHeight-box.top):0));
     // In a narrow window the notices stand to the left, over the dock's tab.
     const noticeBottom=footer+(!touchLayout.matches&&innerWidth<=850?28:8);
     const vars=document.documentElement.style;
@@ -6810,8 +6924,13 @@ function bind(){
   $('windArrows').onchange=()=>{personal.windArrows=$('windArrows').value==='on';savePreferences();};
   // A slider sets the desired sheet length. Physical sheeting speed stays finite,
   // so even a quick touch drag cannot teleport the boom through its sheet stop.
-  for(const button of document.querySelectorAll('[data-sail-choice]'))button.onclick=()=>{
-    trimSail=button.dataset.sailChoice;nextTrimSail=null;
+  // One press on a sail's picture hands the sheet over to that sail.
+  $('sheetSails').append(...['main','jib','code0','gennaker','spinnaker'].map(type=>{
+    const button=document.createElement('button');button.type='button';button.dataset.sheetSail=type;button.hidden=true;
+    button.innerHTML='<span class="sail-plan-icon" data-shape="'+type+'" aria-hidden="true"><i></i></span>';return button;
+  }));
+  for(const button of document.querySelectorAll('[data-sail-choice],[data-sheet-sail]'))button.onclick=()=>{
+    trimSail=button.dataset.sailChoice??button.dataset.sheetSail;nextTrimSail=null;
     $('sailPlan').open=false;$('sea').focus({preventScroll:true});
     updateUI();
   };
@@ -6831,12 +6950,7 @@ function bind(){
     if(!$('sailPlan').contains(event.target))$('sailPlan').open=false;
   });
   $('sheetControl').oninput=()=>{
-    if(R.active(state)||!canTrimSelectedSail())return;
-    const value=clamp(+$('sheetControl').value/100,0,1);
-    const selected=selectedTrimLine();
-    if(selected==='main')sheetTarget=P.sheetFromTrim(value,state);
-    else if(selected==='jib')rigCommand.jibSheet=P.sheetFromTrim(value,state);
-    else rigCommand.extraSheet=value;
+    setSheet(trimSail,+$('sheetControl').value/100);
     audio.start();
   };
   $('reefSetting').onchange=event=>{
@@ -6860,27 +6974,7 @@ function bind(){
   function helmMove(e){if(e.pointerId!==helmPointer)return;const r=helm.getBoundingClientRect();touchSteer=clamp((e.clientX-r.left-r.width/2)/(r.width*.34),-1,1);pendingTouchSteer=touchSteer;$('helmThumb').style.transform='translateX('+(touchSteer*r.width*.29)+'px)';helm.setAttribute('aria-valuenow',String(Math.round(touchSteer*100)));}
   helm.addEventListener('pointerdown',e=>{e.preventDefault();helmPointer=e.pointerId;helm.setPointerCapture(e.pointerId);helmMove(e);audio.start();});helm.addEventListener('pointermove',helmMove);
   for(const name of ['pointerup','pointercancel','lostpointercapture'])helm.addEventListener(name,e=>{if(e.pointerId===helmPointer){if(name!=='pointerup')pendingTouchSteer=null;helmPointer=null;touchSteer=0;$('helmThumb').style.transform='translateX(0px)';helm.setAttribute('aria-valuenow','0');}});
-  for(const [id,code] of [['steerLeftKey','HelmPort'],['steerRightKey','HelmStarboard'],['touchHaul','TrimHaul'],['touchEase','TrimEase'],['haulKey','TrimHaul'],['easeKey','TrimEase']]){
-    const button=$(id);
-    button.addEventListener('pointerdown',event=>{
-      if(event.button!==0||heldButtons.has(button)||!started||paused||modalPaused||graphicsUnavailable)return;
-      event.preventDefault();
-      button.setPointerCapture(event.pointerId);
-      heldButtons.set(button,event.pointerId);
-      keys.add(code);
-      pendingTaps.add(code);
-      audio.start();
-    });
-    for(const type of ['pointerup','pointercancel','lostpointercapture'])button.addEventListener(type,event=>{
-      if(event.pointerId!==heldButtons.get(button))return;
-      heldButtons.delete(button);
-      keys.delete(code);
-      if(type!=='pointerup')pendingTaps.delete(code);
-    });
-    button.addEventListener('click',event=>{
-      if(event.detail===0&&!event.pointerType&&started&&!paused&&!modalPaused&&!graphicsUnavailable)pendingTaps.add(code);
-    });
-  }
+  for(const [id,code] of [['steerLeftKey','HelmPort'],['steerRightKey','HelmStarboard'],['touchHaul','TrimHaul'],['touchEase','TrimEase'],['haulKey','TrimHaul'],['easeKey','TrimEase']])holdKey($(id),code);
   for(const [id,value] of [['crewPort',-1],['crewStarboard',1]]){
     $(id).onclick=()=>{
       setCrewSide(value);
@@ -6889,7 +6983,7 @@ function bind(){
     };
   }
   const controlKeys=new Set([...continuousKeys,'KeyQ','KeyE','Space','KeyC','KeyR','KeyH','KeyV','KeyB','KeyG','Digit0','Numpad0','Digit1','Digit2','Digit3','Digit7','Numpad7','Numpad1','Numpad2','Numpad3','Backquote']);
-  const sailingFields=new Set(['sheetControl','bridgeThrottle','reefSetting','foreAftSetting','mobileForeAft','headsailSetting','gear-furl','gear-vang','gear-traveller']);
+  const sailingFields=new Set(['sheetControl','bridgeThrottle','reefSetting','foreAftSetting','mobileForeAft','headsailSetting','gear-furl','gear-vang','gear-traveller','part-sheet','part-throttle','part-fore-aft']);
   const sailingLetters=new Set(['KeyA','KeyD','KeyW','KeyS','KeyZ','KeyX','KeyQ','KeyE']);
   window.addEventListener('keydown',e=>{
     if(e.code==='Escape'){
@@ -6924,7 +7018,7 @@ function bind(){
       if(sailingFields.has(field)&&/^(Digit|Numpad)[123]$/.test(e.code)){e.preventDefault();if(!e.repeat)setPose(+e.code.slice(-1));}
       return;
     }
-    if(started&&!e.repeat&&!e.metaKey&&!e.ctrlKey&&!e.altKey&&bridge.key(e.code)){e.preventDefault();audio.start();return;}
+    if(started&&!e.repeat&&!e.metaKey&&!e.ctrlKey&&!e.altKey&&(bridge.key(e.code)||engineLever.key(e.code))){e.preventDefault();audio.start();return;}
     if(started&&!e.metaKey&&!e.ctrlKey&&!e.altKey&&gear.key(e)){e.preventDefault();return;}
     if(!controlKeys.has(e.code)&&e.code!=='Escape')return;
     e.preventDefault();if(e.repeat)return;
@@ -6965,12 +7059,18 @@ function bind(){
   window.addEventListener('pointermove',event=>{if(look.held){look.move(event);sea.classList.toggle('looking',look.held);}});
   for(const type of ['pointerup','pointercancel','lostpointercapture'])sea.addEventListener(type,event=>{look.lift(event);sea.classList.toggle('looking',look.held);});
   sea.addEventListener('contextmenu',event=>event.preventDefault());
-  // The dock can be put away. On a touch screen the steering keys stay.
+  // The dock has three stages: whole, narrow with the main readings, and put
+  // away. On a touch screen the steering keys stay in all of them.
+  const slimFace=globalThis.TackSlimDock.FACES[(+new URLSearchParams(location.search).get('smal')||3)-1]||'mixed';
+  slimDock=new globalThis.TackSlimDock(slimFace);$('hud').append(slimDock.root);
+  let dockStage=0;
   const toggleDock=()=>{
-    const away=document.body.classList.toggle('dock-away'),name=away?'Vis bjælken':'Skjul bjælken';
+    dockStage=(dockStage+1)%3;
+    const slim=dockStage===1,away=dockStage===2,name=['Gør bjælken smal','Skjul bjælken','Vis bjælken'][dockStage];
+    document.body.classList.toggle('dock-slim',slim);document.body.classList.toggle('dock-side',slim&&slimFace==='side');document.body.classList.toggle('dock-away',away);slimDock.show(slim);
     const button=$('dockToggle');
-    button.setAttribute('aria-expanded',String(!away));button.setAttribute('aria-label',name);button.title=name+' (7)';
-    if(away){$('sailPlan').open=false;gear.escape();toggleMobileCrew(false);toggleTelemetry(false);}
+    button.setAttribute('aria-expanded',String(!dockStage));button.setAttribute('aria-label',name);button.title=name+' (7)';
+    if(dockStage){$('sailPlan').open=false;gear.escape();toggleMobileCrew(false);toggleTelemetry(false);}
     sea.focus({preventScroll:true});updateUI();
   };
   $('dockMore').onclick=()=>{
@@ -7018,6 +7118,27 @@ function steeringInput(touch=helmPointer===null?pendingTouchSteer:touchSteer){
   return clamp(Number(right)-Number(left)+(touch??0),-1,1);
 }
 function centreHelm(){heldHelm.centre();pendingTouchSteer=null;}
+// A button that does the same as a held key.
+function holdKey(button,code){
+  button.addEventListener('pointerdown',event=>{
+    if(event.button!==0||heldButtons.has(button)||!started||paused||modalPaused||graphicsUnavailable)return;
+    event.preventDefault();
+    button.setPointerCapture(event.pointerId);
+    heldButtons.set(button,event.pointerId);
+    keys.add(code);
+    pendingTaps.add(code);
+    audio.start();
+  });
+  for(const type of ['pointerup','pointercancel','lostpointercapture'])button.addEventListener(type,event=>{
+    if(event.pointerId!==heldButtons.get(button))return;
+    heldButtons.delete(button);
+    keys.delete(code);
+    if(type!=='pointerup')pendingTaps.delete(code);
+  });
+  button.addEventListener('click',event=>{
+    if(event.detail===0&&!event.pointerType&&started&&!paused&&!modalPaused&&!graphicsUnavailable)pendingTaps.add(code);
+  });
+}
 function setForeAftTarget(value){
   requestCrew({foreAft:clamp(value,-1,1)});
 }
@@ -7049,14 +7170,41 @@ function createGearPanel(){
     toggleSail:type=>{toggleSail(type);updateUI();},
     chooseSail:type=>{if(sailWork(type,P.configFor(state)).level>.001){trimSail=type;nextTrimSail=null;updateUI();}}});
   panel.layout=new globalThis.TackDock(panel);
+  panel.card=new globalThis.TackPartCard(panel,{bridge:()=>bridge,engine:()=>engineLever,holdKey,sailMessage:type=>sailPanelMessage(P.configFor(state),type),setSheet,
+    sheet:type=>{const line=trimLineOf(type),applied=appliedTrimLine(line);return {can:canTrimSail(type)&&!R.active(state)&&!state.capsized,chosen:type===trimSail,value:line==='extra'?applied:P.trimFromSheet(applied,P.configFor(state))};}});
   return panel;
+}
+// Under engine the sails come down, and the ones that stood go up again after.
+function createEngineLever(){
+  const level=type=>sailWork(type,P.configFor(state)).level,down=()=>!['main','jib',spinType].some(type=>level(type)>.001);
+  // The common rule on a boat of this kind: one reef from 10 m/s, two from 13.
+  const reefFor=speed=>speed>=13?2:speed>=10?1:0;
+  return new globalThis.TackEngineLever({setText,wake:()=>audio.start(),
+    command:()=>isFerry()?null:globalThis.TackGear.command.engine??null,
+    set:v=>gear.setEngine(v),stop:()=>gear.stopEngine(),lowering:()=>!down(),
+    lowerSails(){
+      const model=P.configFor(state),stood={main:!rigCommand.mainDown&&!model.rigidWing,jib:!!model.jibArea&&!rigCommand.jibDown,extra:spinCommand?spinType:null};
+      if(!down())toast('Motoren starter, og sejlene tages ned',4);
+      if(stood.jib)rigCommand.jibDown=true;
+      spinCommand=false;nextTrimSail=null;for(const name of ['heaveTo','release','preventer'])globalThis.TackGear.order(name,null);
+      return stood;
+    },
+    // The crew takes the headsails first, and then the main.
+    lowerNext(stood){if(stood?.main&&!rigCommand.mainDown&&level('jib')<.4&&level(spinType)<.4)rigCommand.mainDown=true;},
+    setSails(stood){
+      if(stood.main)rigCommand.mainDown=false;if(stood.jib)rigCommand.jibDown=false;
+      if(stood.extra&&!spinCommand){spinCommand=true;spinType=stood.extra;}
+      const reef=reefFor(state.wind.speed??env.speed),more=stood.main&&reef>(rigCommand.reef||0);
+      toast(!stood.main&&!stood.jib?'Motoren er slukket':more?'Motoren er slukket, og sejlene sættes. Det blæser: tag '+(reef>1?'to reb':'ét reb')+' i storsejlet':'Motoren er slukket, og sejlene sættes igen',more?7:4);
+    }});
 }
 function input(){
   const difficulty=env.difficulty;
+  const power=Number(haulPressed())-Number(easePressed()),underEngine=engineLever.step(state.capsized||R.active(state)?0:power,Sim.fixedDt,state);
   if(R.active(state)||state.capsized)heldHelm.centre();
-  gear?.hands(steeringInput(),haulPressed()||easePressed()||sheetPointer!==null);
+  gear?.hands(steeringInput(),!underEngine&&(haulPressed()||easePressed()||sheetPointer!==null));
   if(R.active(state))return{steer:0,steerDigital:true,trim:0,crewInput:null,crewPose:1,difficulty};
-  const trimKeys=canTrimSelectedSail()?Number(haulPressed())-Number(easePressed()):0,cfg=P.configFor(state);
+  const trimKeys=!underEngine&&canTrimSelectedSail()?Number(haulPressed())-Number(easePressed()):0,cfg=P.configFor(state);
   const selected=selectedTrimLine();
   const time=clamp(env.controlRate??1,.35,2)*Sim.fixedDt;
   if(selected!=='main'&&trimKeys){
@@ -7087,7 +7235,7 @@ function input(){
     rig:state.boatId==='yacht'?{...rigCommand}:{reef:rigCommand.reef,jibSheet:rigCommand.jibSheet,mainDown:rigCommand.mainDown,jibDown:rigCommand.jibDown,
       extraSheet:cfg.extraSails?rigCommand.extraSheet:undefined},
     gear:{...gearCommand},
-    motor:isFerry()?bridge.control(Number(haulPressed())-Number(easePressed()),Sim.fixedDt,state):undefined,
+    motor:isFerry()?bridge.control(power,Sim.fixedDt,state):undefined,
     spinnaker:spinCommand,downwindType:spinType,ironsHelp:!!env.ironsHelp,helmHold:!!env.helmHold};
 }
 function fixedStep(stepNowMs=performance.now()){
@@ -7101,7 +7249,7 @@ function fixedStep(stepNowMs=performance.now()){
   if(state.recovering||previous.recovering||control.trimKey)sheetTarget=state.sheet;
   if(!live?.fleet?.inWorld)raceEvents(course.update(previous,state,Sim.fixedDt,{nowMs:stepNowMs,discontinuity:!!(state.recovering||previous.recovering||state.capsized||previous.capsized)}));
   synchronizeRecovery(performance.now());
-  if(state.ground?.contact&&!previous.ground?.contact){const dock=state.ground.dockId;if(!live?.fleet?.inWorld)course.invalidate(dock?'Kontakt med mole eller bro':'Kontakt med havbunden');toast(dock?'Kontakt med mole eller bro':'Lavt vand · kontakt med bunden bremser båden.',4);}
+  if(state.ground?.contact&&!previous.ground?.contact){const dock=state.ground.dockId;if(!live?.fleet?.inWorld)course.invalidate(dock?'Kontakt med mole eller bro':'Kontakt med havbunden');if(!dock)toast('Lavt vand · kontakt med bunden bremser båden.',4);}
   if(!state.recovering&&!state.capsized&&state.time-lastTrack>.35){track.push({x:state.x,y:state.y,t:state.time,time:state.time});lastTrack=state.time;if(track.length>600)track.shift();}
 }
 function interpolate(alpha){
@@ -7232,15 +7380,25 @@ function setText(element,value){
   const text=String(value);
   if(element.textContent!==text)element.textContent=text;
 }
-function selectedTrimLine(){return B.cruiserSails[trimSail]?'extra':trimSail;}
+const trimLineOf=type=>B.cruiserSails[type]?'extra':type;
+function selectedTrimLine(){return trimLineOf(trimSail);}
 function appliedTrimLine(line){
   if(line==='main')return state.sheet;
   if(line==='jib'&&isFoiler())return state.rig?.jibSheet??state.sheet;
   return state.cruiserRig?.[line==='jib'?'jibSheet':'extraSheet']??(line==='extra'?state.spinnaker?.sheet:null)??state.sheet;
 }
-function canTrimSelectedSail(){
-  const line=selectedTrimLine();
-  return line==='main'||(line==='jib'?state.sail?.jib?.area>.001:state.spinnaker?.type===trimSail&&state.spinnaker.hoist>.001);
+function canTrimSail(type){
+  const line=trimLineOf(type);
+  return line==='main'||(line==='jib'?state.sail?.jib?.area>.001:state.spinnaker?.type===type&&state.spinnaker.hoist>.001);
+}
+const canTrimSelectedSail=()=>canTrimSail(trimSail);
+// Orders the sheet of one sail, from 0 all the way out to 1 all the way in.
+function setSheet(type,share){
+  if(R.active(state)||!canTrimSail(type))return;
+  const value=clamp(share,0,1),line=trimLineOf(type);
+  if(line==='main')sheetTarget=P.sheetFromTrim(value,state);
+  else if(line==='jib')rigCommand.jibSheet=P.sheetFromTrim(value,state);
+  else rigCommand.extraSheet=value;
 }
 function updateLiveControls(){
   if(!state)return;
@@ -7262,7 +7420,7 @@ function updateLiveControls(){
   const activeSheet=appliedTrimLine(selected);
   const appliedPercent=100*(selected==='extra'?activeSheet:P.trimFromSheet(activeSheet,c));
   const wing=selected==='main'&&c.rigidWing;
-  const label=wing?'Vingetrim':'Skøde';
+  const label=wing?'Vinge':'Skøde';
   const sail=activeTrimSail(selected);
   const load=sail,area=sail?.area;
   const loaded=area>0&&load&&Math.hypot(load.drive,load.sideForce,load.fz??load.vertical??0)>area*.1;
@@ -7285,7 +7443,7 @@ function updateLiveControls(){
     else if(collapsed)feedback=ideal-sheet>.1?'Klappet sammen · hal':'Klappet sammen · fald af';
     else if(curl>.35)feedback='Forliget krøller · hal lidt';
     else if(stall>.3)feedback='For hårdt halet · slæk';
-    else feedback=state.cruiserRig?.extraSheet==null?'Trækker · besætningen trimmer':'Trækker fuldt';
+    else feedback=state.cruiserRig?.extraSheet==null?'Trækker · besætningen passer skødet':'Trækker fuldt';
   }
   if((state.sailSet?.[selected]??1)<.5)feedback=selected==='jib'?'Fok rullet ind':c.id==='laser'?'Sejl rullet ind':'Storsejl nede';
   setText($('sheetFlow'),state.recovering?'':canTrim?feedback:selected==='jib'?'Fok rullet ind':selected==='extra'?B.cruiserSails[trimSail].name+' er nede':feedback);
@@ -7336,15 +7494,14 @@ const definiteSailName=(type,model)=>type==='main'?model.rigidWing?'Vingen':'Sto
 function sailWork(type,model){
   const extra=state.spinnaker,name=definiteSailName(type,model);
   const furls=type==='jib'||type==='main'&&model.id==='laser';
-  const furledFor=type==='jib'&&extra?.requested&&extra.hoist>0?extra.type:null;
   let ordered,level;
   if(B.cruiserSails[type]){
     ordered=spinCommand&&spinType===type;
     level=extra?.type===type?extra.hoist:0;
   }else{
     const furl=type==='jib'?globalThis.TackGear?.command.furl??0:0;
-    ordered=!rigCommand[type+'Down']&&!furledFor&&furl<.995;
-    level=Math.min(state.sailSet?.[type]??1,type==='jib'?1-(extra?.hoist??0):1);
+    ordered=!rigCommand[type+'Down']&&furl<.995;
+    level=state.sailSet?.[type]??1;
     // Rolled in on its own stay is the same as taken down.
     if(type==='jib'&&(state.gear?.furl??0)>.995)level=0;
   }
@@ -7355,7 +7512,6 @@ function sailWork(type,model){
   if(state.recovering)blocked='Vent, til båden er rettet op.';
   else if(state.capsized)blocked='Båden er kæntret. Sejlene kan bruges, når den er rejst.';
   else if(type==='main'&&model.rigidWing)blocked='Vingen er fast og kan ikke tages ned på vandet.';
-  else if(furledFor)blocked='Fokken er rullet ind, mens '+(furledFor==='code0'?'Code 0':definiteSailName(furledFor,model).toLowerCase())+' er oppe.';
   const rising=ordered&&!doused;
   const phase=waiting?'waiting':level>=1&&rising?'up':level<=0&&!rising?'down':rising?'rising':'lowering';
   const text={waiting:'Venter',up:'Oppe',down:furls?'Rullet ind':'Nede',
@@ -7373,7 +7529,12 @@ function toggleSail(type){
     rigCommand[type+'Down']=work.ordered;
     if(type==='jib'&&!work.ordered&&globalThis.TackGear?.command.furl>.995)globalThis.TackGear.order('furl',null);
   }
-  if(!work.ordered)nextTrimSail=type;
+  // The sheet stays with the sail the sailor holds. The crew tends a new sail
+  // until the sailor takes over.
+  if(!work.ordered){
+    if(sailWork(trimSail,model).level<=.001)nextTrimSail=type;
+    else if(B.cruiserSails[type])toast('Besætningen passer '+definiteSailName(type,model).replace(/^(?!Code)./,c=>c.toLowerCase())+'s skøde. Tryk på sejlets billede ved skødet for at styre det selv.',5);
+  }
   else{
     if(nextTrimSail===type)nextTrimSail=null;
     if(trimSail===type)trimSail=standingSail(model,type);
@@ -7393,10 +7554,10 @@ function followTrimSail(model){
     trimSail=standingSail(model,trimSail);
   }
 }
-function sailPanelMessage(model){
+function sailPanelMessage(model,asked=sailNotice){
   if(state.recovering||state.capsized)return sailWork('jib',model).blocked;
-  const type=sailNotice??(spinCommand?spinType:null),work=type&&sailWork(type,model);
-  if(work&&(sailNotice||work.phase==='waiting'||work.doused)){
+  const type=asked??(spinCommand?spinType:null),work=type&&sailWork(type,model);
+  if(work&&(asked||work.phase==='waiting'||work.doused)){
     if(work.blocked)return work.blocked;
     if(work.phase==='waiting'){
       const extra=state.spinnaker;
@@ -7422,6 +7583,14 @@ function updateSailPlan(model){
   const wing=!!model.rigidWing,mainName=wing?'Vinge':'Storsejl';
   const line=selectedTrimLine();
   setText($('sailPlanName'),line==='main'?mainName:line==='jib'?'Fok':B.cruiserSails[trimSail].name);
+  const standing=$('sheetSails').children,set=[...standing].map(button=>sailWork(button.dataset.sheetSail,model).level>.001&&(button.dataset.sheetSail!=='jib'||!!model.jibArea)&&(!B.cruiserSails[button.dataset.sheetSail]||!!model.extraSails?.includes(button.dataset.sheetSail)));
+  const several=set.filter(Boolean).length>1;if($('sheetSails').hidden===several)$('sheetSails').hidden=!several;
+  if(several)for(let i=0;i<standing.length;i++){
+    const button=standing[i],type=button.dataset.sheetSail,chosen=String(type===trimSail);
+    if(button.hidden===set[i])button.hidden=!set[i];
+    if(!set[i]||button.getAttribute('aria-pressed')===chosen)continue;
+    button.setAttribute('aria-pressed',chosen);button.title='Lad skødet styre '+definiteSailName(type,model).replace(/^(?!Code)./,c=>c.toLowerCase());button.setAttribute('aria-label',button.title);
+  }
   const selectedIcon=$('sailPlanIcon');
   const shape=line==='main'&&wing?'wing':trimSail;
   if(selectedIcon.dataset.shape!==shape)selectedIcon.dataset.shape=shape;
@@ -7466,9 +7635,9 @@ function updateSailPlan(model){
     const canTrim=work.level>.001&&!state.recovering&&!state.capsized;
     trim.classList.toggle('sail-trim-away',!canTrim||!model.jibArea);
     trim.setAttribute('aria-pressed',String(type===trimSail));
-    setText(trim.firstElementChild,type===trimSail?'Trimmes':'Trim');
+    setText(trim.firstElementChild,type===trimSail?'Styres nu':'Styr');
     trim.title=type===trimSail?'Skødet styrer dette sejl':'Lad skødet styre dette sejl';
-    trim.setAttribute('aria-label','Trim '+(profile?cruiserSailName(type):name.toLowerCase()));
+    trim.setAttribute('aria-label','Styr '+definiteSailName(type,model).replace(/^(?!Code)./,c=>c.toLowerCase())+' med skødet');
     const applied=canTrim?appliedTrimLine(profile?'extra':type):0;
     setText(trim.lastElementChild,canTrim?Math.round(100*(profile?applied:P.trimFromSheet(applied,model)))+' %':'');
   }
@@ -7564,10 +7733,12 @@ function coachText(instruments){
   if(state.capsized)return ['Båden er kæntret',physicalCapsize?'Fysisk prøve · R starter forfra':state.capsizeMotion?'Skødet slækkes':'Automatisk opretning starter',true];
   if(state.crewOut&&!state.crewDry)return ['Sejleren er i vandet','Den tomme jolle rejser sig · sejleren kravler ombord igen',true];
   if(isFerry()){
-    if(state.ground?.dockId&&!state.motor?.moored)return ['Kontakt med kajen','Sæt motoren i stop, og skub fri med bovpropellen',true];
+    if(state.ground?.dockId&&!state.motor?.moored)return ['Kontakt med kajen','Sæt motoren i neutral, og skub fri med bovpropellen',true];
     if(state.ground?.contact)return ['Kontakt med havbunden','Bak stille ud mod dybere vand',true];
     const advice=bridge.advice(state);if(advice)return advice;
   }
+  if(!state.ground?.contact&&!state.ground?.dockId){const advice=engineLever.advice(state);if(advice)return advice;}
+  else if(engineLever.on)return ['Kontakt med kaj eller bund','Sæt motoren i neutral, og bak stille fri',true];
   if(state.ground?.dockId)return ['Kontakt med havnekant','Slæk skødet, og styr fri af broen',true];
   if(state.ground?.contact)return ['Kontakt med havbunden','Slæk, og styr mod dybere vand · båden bremser mod bunden',true];
   if(env.difficulty==='hard'&&!P.configFor(state).rigidWing){
@@ -7587,7 +7758,7 @@ function coachText(instruments){
       return ['Båden skærer op',env.difficulty==='easy'?'Fald af · besætningen tager gennakeren ned, hvis båden bliver liggende':
         'Slæk gennakerens skøde helt, og fald af. Tag den ned, hvis roret ikke griber.',true];
     if(env.difficulty==='hard'&&extraSail.hoist>.65&&extraSail.luff>.72){
-      return [name+' blafrer','Fald af, eller tryk på '+name+' i sejlvælgeren for at tage sejlet ned. Fokken kommer automatisk tilbage.',true];
+      return [name+' blafrer','Fald af, eller tryk på '+name+' i sejlvælgeren for at tage sejlet ned.',true];
     }
   }
   if(assisted())return ['Hjælp i vindøjet','Hold ← eller → · besætningen hjælper stævnen ud af vinden',false];
@@ -7624,13 +7795,13 @@ function coachText(instruments){
     if(loaded.some(f=>(f.ventilation||0)>.25))return ['Foilen trækker luft fra overfladen','Støtte og sidegreb er svækket',true];
     if((flight.clearance||0)>.1&&loaded.some(f=>(f.minimumSubmergence??f.submergence)<.25))return ['Foil tæt på overfladen','Mindre nedsænkning giver mindre støtte og mere afdrift',true];
     if(Math.abs(state.heel)>8*DEG&&(state.forces.rollSail||0)*state.heel>0)return ['Sejltrykket krænger båden','Slæk i små trin med ↓',true];
-    if(Math.abs(state.pitchRate)>.11||Math.abs(state.pitch)>9*DEG)return ['For stor pitchændring','Undgå store korrektioner i kurs og sejltrim',true];
+    if(Math.abs(state.pitchRate)>.11||Math.abs(state.pitch)>9*DEG)return ['For stor pitchændring','Undgå store ændringer af kurs og skøde',true];
     if((flight.clearance||0)>.12&&(flight.liftFraction||0)<.7&&state.heaveVelocity<-.08)return ['Foilerne giver for lidt løft','Hold rolig kurs; restfarten bærer videre, mens båden synker',true];
-    if(downwind&&(flight.liftFraction||0)<.45&&instruments.waterSpeed<5)return ['Byg fart på dyb slør','Skær lidt op fra læns, og trim efter den relative vind',false];
+    if(downwind&&(flight.liftFraction||0)<.45&&instruments.waterSpeed<5)return ['Byg fart på dyb slør','Skær lidt op fra læns, og stil sejlet efter den relative vind',false];
     if(s.flow==='stalled')return ['For stramt sejl til den relative vind','Slæk lidt med ↓ og følg ændringen i fart',true];
     if(s.flow==='luff')return ['Sejlet aflaster','Hal lidt ind med ↑, eller find en mere åben kurs',true];
-    if((flight.hullWetFraction||0)<.03&&(flight.clearance||0)>.12)return ['Foiler','Korte tryk på pilene · trim efter den relative vind',false];
-    if((flight.liftFraction||0)>.45)return ['Foilerne aflaster skroget','Hold en rolig kurs og trim i små trin',false];
+    if((flight.hullWetFraction||0)<.03&&(flight.clearance||0)>.12)return ['Foiler','Korte tryk på pilene · stil sejlet efter den relative vind',false];
+    if((flight.liftFraction||0)>.45)return ['Foilerne aflaster skroget','Hold en rolig kurs, og hal eller slæk lidt ad gangen',false];
     return ['Byg fart til løftet','Begynd med løst skød, og hal lidt ind med ↑, hver gang farten stiger',false];
   }
   if(state.boatId==='laser'){
@@ -7720,7 +7891,7 @@ function updateUI(now=performance.now()){if(!state||!course)return;
   syncForeAft(crewTarget.foreAft);
   for(const id of ['foreAftSetting','mobileForeAft'])$(id).disabled=state.recovering||state.capsized;
   setText($('crewPoseLabel'),(isYacht()?['','Inde i cockpittet','På cockpitkanten',state.boatId==='dinghy'?'I trapez':'På sidedækket'][selectedPose]:POSES[selectedPose])+(Math.abs((state.crewPoseBlend||selectedPose)-selectedPose)>.08?' …':''));
-  const small=innerWidth<=850||(innerWidth>1240&&innerWidth<1340);
+  const small=innerWidth<=850;
   const poses=['Inde','Kant',state.boatId==='dinghy'?'Trapez':isYacht()?'Dæk':'Hæng'];
   for(let p=1;p<=3;p++){
     const button=$('pose'+p),label=foiler?['Midten','Normal','Ude'][p-1]:poses[p-1];
@@ -7751,7 +7922,8 @@ function updateUI(now=performance.now()){if(!state||!course)return;
   if(started&&!state.recovering)topSpeed={knots:Math.max(topSpeed.knots,i.logKnots),boatId:state.boatId,time:state.time};
   if(dockVariant==='b')updateSailingReadings(i,heelText,now);
   setText($('heel'),fmt(Math.abs(state.heel)/DEG,0)+'° '+(state.heel>=0?'SB':'BB'));$('heelDot').style.left=(50+clamp(state.heel/DEG,-45,45)/45*48)+'%';$('heelDot').style.background=Math.abs(state.heel)>25*DEG?'var(--orange)':'var(--teal)';
-  bridge?.update(state);
+  bridge?.update(state);engineLever?.update(state);document.body.classList.toggle('lever-mode',isFerry()||engineLever.on);
+  updateSlimDock(i,heelText);
   updateRigControls();gear?.update();$('crewControl').hidden=!manualSide||!started;
   $('mobileCrewToggle').hidden=easy;
   const crewLabel=manualSide?'Besætning · '+sideName:'Besætning';
@@ -7862,6 +8034,17 @@ function updateNavigation(ins,mark){
   setText($('navTtg'),seconds==null||seconds>5999?'—':Math.floor(seconds/60)+':'+String(Math.floor(seconds%60)).padStart(2,'0'));
   const lay=raceMap?.layline;
   setText($('navLayline'),!lay?'—':lay.reached?'Vend nu':lay.metres<1000?dk(lay.metres,0)+' m':dk(lay.metres/1852,2)+' sm');
+}
+function updateSlimDock(ins,heelText){
+  if(!slimDock||slimDock.root.hidden)return;
+  const text=id=>$(id).textContent,g=state.gear?.engine,sail=!isFerry();
+  const power=isFerry()?state.motor?.order:g?.order;
+  slimDock.update({boat:state.boatId,heel:state.heel/DEG,knots:speedReadout?.knots??0,speed:text('speed'),heading:ins.heading,windAngle:Number.isFinite(ins.awa)?ins.awa/DEG:null,
+    wind:fmt(ins.tws).replace('.',','),speedText:text('speed')+' knob',windText:ins.tws>=.05?fmt(ins.tws).replace('.',',')+' m/s':'Stille',headingText:text('compactHeading'),
+    apparentText:Number.isFinite(ins.awa)?windAngleText(ins.awa,true):null,progress:[text('progressReading')||heelText,text('progressLabel')],
+    work:!sail||g?[!power?'Neutral':(power>0?'Frem ':'Bak ')+Math.round(100*Math.abs(power))+' %','Motor']:[text('sheetValue'),'Skøde']});
+  const half=Math.ceil(slimDock.root.offsetWidth/2)+'px';
+  if(slimDock.half!==half)document.documentElement.style.setProperty('--slim-half',slimDock.half=half);
 }
 function updateSailingReadings(ins,heelText,now){
   setText($('dockAwa'),windAngleText(ins.awa,true));
@@ -8042,6 +8225,7 @@ try{
   }
   if(!P||!W||!B||!R||!globalThis.FoilingPhysics||!globalThis.THREE||!globalThis.SailingScene||!globalThis.SailingMap)throw Error('Den indbyggede spilkode er ikke fuldstændig. Hent filen igen.');
   bridge=new globalThis.TackFerryBridge({boat:()=>state?.boatId||env.boatId,toast,setText,wake:()=>audio.start(),moor:moorFerry,berthed:()=>!!globalThis.TackGear?.command.berth});
+  engineLever=createEngineLever();
   gear=createGearPanel();
   reset();world=new SailingScene(THREE,$('sea'),P,effectiveQuality,{boatId:state.boatId});
   raceMap=new SailingMap($('map'),{keepView:true,fullBleed:true,windIndicator:$('mapWind'),onTap:event=>{

@@ -121,7 +121,8 @@ test('a wind direction and sea change crossfade without jumping and share shader
   return {profile:s.waveProfile,shaderSpread:u.waveSpread.value.toArray(),shaderBlend:u.waveBlend.value,velocity:w.velocity,difference:(later.height-w.height)/.0001};
  });
  expect(result.profile.from.angle).toBeCloseTo(before.angle,7);
- expect(result.profile.to.period).toBeGreaterThan(1);
+ // A higher sea is a longer one.
+ expect(result.profile.to.period).toBeGreaterThan(result.profile.from.period*1.2);
  expect(result.shaderBlend).toBeLessThan(1);
  expect(result.shaderSpread[0]).toBeCloseTo(result.profile.from.spread,3);
  expect(result.shaderSpread[1]).toBeCloseTo(result.profile.to.spread,3);

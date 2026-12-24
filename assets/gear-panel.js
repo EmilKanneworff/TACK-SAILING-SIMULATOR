@@ -72,33 +72,30 @@
         lit:!!(c.s.recovering||c.s.capsized),full:c.s.recovering?'Sejleren står på sværdet og rejser båden':'Båden er kæntret'}),
       status:true},
 
-    {id:'engine',name:'Motor',group:'harbour',hint:', N .',on:has('engine'),detail:'engine',
-      view:c=>{const o=c.command.engine;return {state:o==null&&!(c.g.engine.rpm>50)?'Slukket':!o?'Neutral':(o>0?'Frem ':'Bak ')+percent(Math.abs(o)),lit:o!=null,off:c.reason('engine')};}},
+    {id:'engine',name:'Motor',group:'engine',hint:'M',on:has('engine'),
+      view:c=>{const o=c.command.engine,rpm=c.g.engine.rpm;return {state:o==null?rpm>50?'Stopper':'Slukket':rpm<800?'Starter':!o?'Tændt, neutral':(o>0?'Frem ':'Bak ')+percent(Math.abs(o)),lit:o!=null,off:c.reason('engine')};}},
     {id:'pilot',name:'Autopilot',group:'harbour',key:'KeyP',hint:'P',on:has('pilot'),detail:'pilot',
       view:c=>{const p=c.g.pilot,on=p.mode!=='off';return {state:on?p.mode==='wind'?windAngle(p.value):heading(p.value):'Fra',full:on?p.mode==='wind'?'Holder vinklen til vinden':'Holder kursen':'Fra',
         value:on&&p.mode==='course'?90-p.value/DEG:0,pressed:!!c.command.pilot,off:c.reason('pilot')};},
       press:(c,p)=>{if(c.command.pilot)p.order('pilot',null);else{p.order('heaveTo',null);p.order('pilot',{mode:'course',value:c.s.theta});}}},
     {id:'anchor',name:'Anker',group:'harbour',key:'KeyY',hint:'Y',part:'anchor',on:has('anchor'),detail:'anchor',
-      view:c=>{const a=c.g.anchor;return {state:{stowed:'Oppe',dropping:'Falder',weighing:'Hives'}[a.phase]||(a.dragging?'Drager':paying(a)?'Line ud':a.holding?'Holder':'Ude'),
-        full:a.phase==='down'?a.dragging?'Ankeret drager':paying(a)?'Ankerlinen løber ud':a.holding?'Ankeret holder':'Ankeret har ikke gravet sig fast endnu':undefined,
-        lit:a.phase!=='stowed',busy:a.dragging||a.phase==='dropping'||a.phase==='weighing',pressed:!!c.command.anchor,off:c.reason('anchor')};},
+      view:c=>{const a=c.g.anchor,A=global.TackAnchor;return {state:A.word(a),full:A.sentence(a),
+        lit:a.phase!=='stowed',busy:A.tone(a)==='work'||a.dragging,pressed:!!c.command.anchor,off:c.reason('anchor')};},
       press:(c,p)=>{const out=!p.ordered('anchor');p.order('rode',null);p.order('anchor',out||null);if(out)p.order('pilot',null);}},
-    {id:'berth',name:'Fortøj',group:'harbour',key:'KeyM',hint:'M',on:c=>c.gear.has('berth')&&c.model.kind!=='motor',
+    {id:'berth',name:'Fortøj',group:'harbour',key:'Digit4',hint:'4',on:c=>c.gear.has('berth')&&c.model.kind!=='motor',
       view:c=>{const b=c.g.berth;return {state:b.phase==='fast'?'Fast':b.phase==='taking'?!c.command.berth?'Kaster los':b.reason?'Når ikke ind':'Haler ind':b.distance<30?metres(b.distance):'Fri',
         full:b.phase==='fast'?'Fortøjet ved '+b.name:b.phase==='taking'?!c.command.berth?'Linerne tages ind':b.reason||'Linerne sættes':b.distance<30?metres(b.distance)+' til broen':'Fri af broen',
         pressed:!!c.command.berth,busy:b.phase==='taking'&&!b.reason,off:c.reason('berth')};},
       press:toggle('berth',(c,p)=>{p.order('pilot',null);p.order('engine',c.command.engine==null?null:0);})},
     {id:'fenders',name:'Fendere',group:'harbour',key:'Digit6',hint:'6',part:null,on:has('fenders'),
       view:c=>{const f=c.g.fenders,goal=c.command.fenders?1:0,still=Math.abs(f.out-goal)<.02;
-        return {state:!still?goal?'Sættes':'Tages ind':goal?'Ude':'Inde',value:f.out,pressed:!!goal,off:c.reason('fenders')};},press:toggle('fenders')},
+        return {state:f.jammed?'Ingen plads':!still?goal?'Sættes':'Tages ind':goal?'Ude':'Inde',value:f.out,pressed:!!goal,off:c.reason('fenders')};},press:toggle('fenders')},
     {id:'mooring',name:'Bøje',group:'harbour',key:'Digit5',hint:'5',part:'mooring',on:has('mooring'),
       view:c=>{const m=c.g.mooring;return {state:m.phase==='fast'?'Fast':m.distance<200?metres(m.distance):'Fri',full:m.phase==='fast'?'Fortøjet ved bøjen':m.distance<200?metres(m.distance)+' til bøjen':'Fri',
         pressed:!!c.command.mooring,off:c.reason('mooring')};},press:toggle('mooring',(c,p)=>p.order('pilot',null))}
   ];
   // Orders the crew may refuse or give up. They are taken back, so that a
   // control never claims something the boat is not doing.
-  // Until the ordered line is out, nothing hangs on the anchor yet.
-  const paying=a=>a.wanted-a.rode>1;
   const HELD={anchor:g=>g.anchor.phase!=='stowed',heaveTo:g=>g.heaveTo.on,preventer:g=>g.preventer.on,mooring:g=>g.mooring.phase==='fast',berth:g=>g.berth.phase!=='free',pilot:g=>g.pilot.mode!=='off'};
   const LOST={anchor:'Ankeret er oppe.',heaveTo:'Båden ligger ikke længere bi.',preventer:'Bomsikringen er sluppet.',mooring:'Båden er fri af bøjen.',berth:'Linerne er inde.'};
   const DROPPED={hand:'Autopiloten er slået fra. Du styrer selv.',slow:'Autopiloten slog fra. Båden har for lidt fart.',capsize:'Autopiloten slog fra.'};
@@ -114,7 +111,7 @@
     furl:'Forsejlet rulles ind i trin. Skift+F ruller det ud.',release:'Sejlene blafrer, og farten går af båden.',heaveTo:'Båden ligger næsten stille, mens fokken står bak.',
     vang:'Stram kickeren, så bommen holdes nede. Skift+K slækker.',traveller:'Flyt skødevognen mod styrbord. Skift+T flytter den mod bagbord.',preventer:'Sæt bomsikring på læns, så bommen ikke slår over.',
     board:'Løft sværdet i trin. Med sværdet oppe driver båden mere til siden, men glider lettere.',rudder:'Løft roret op eller sænk det. Med roret oppe kan båden næsten ikke styres.',
-    engine:'Skru ned og bak, neutral, skru op og frem.',pilot:'Autopiloten holder kursen. Rører du roret, styrer du selv.',
+    engine:'M tager sejlene ned og starter motoren. ↑ og ↓ giver gas frem og bak, mellemrum er neutral, og X bremser. M igen sætter sejlene, som de var.',pilot:'Autopiloten holder kursen. Rører du roret, styrer du selv.',
     anchor:'Kast eller hæv anker, når farten er under 2 knob. 8 haler 5 meter line ind, og 9 giver 5 meter mere.',berth:'Gør fast ved en bro, eller kast los.',fenders:'Sæt fendere ud, eller tag dem ind.',mooring:'Gør fast ved en bøje, eller slip den.'
   };
 
@@ -220,6 +217,8 @@
         c.gear=new Set(global.SailingGear?.list(c.model.id)||[]);this.readReasons(c,true);this.layout?.build();this.fillHelp(c);
       }
       this.readReasons(c);this.settle(c);
+      if(global.TackAnchor)(this.anchorWatch??=new global.TackAnchor.Watch((text,seconds)=>this.say(text,seconds))).update(c.g.anchor,c.model.id,c.gear.has('engine')||c.model.kind==='motor');
+      if(global.TackKnocks)(this.knocks??=new global.TackKnocks.Teller((text,seconds)=>this.say(text,seconds))).update(c.s,c.env);
       for(const parts of this.views.values())this.draw(parts,c);
       this.layout?.update(c);
     }
@@ -227,7 +226,7 @@
     fillHelp(c){
       const threads=document.getElementById('telltaleHelp');if(threads)threads.hidden=c.model.kind==='motor';
       const list=document.getElementById('gearHelp');if(!list)return;
-      list.replaceChildren(...TOOLS.filter(t=>DOES[t.id]&&t.on(c)).flatMap(t=>[make('span',{},t.hint.replace(/^, N \.$/,'Komma · N · Punktum')),make('span',{},make('b',{},t.name+': '),DOES[t.id])]));
+      list.replaceChildren(...TOOLS.filter(t=>DOES[t.id]&&t.on(c)).flatMap(t=>[make('span',{},t.hint),make('span',{},make('b',{},t.name+': '),DOES[t.id])]));
     }
     settle(c){
       const stuck=c.g.berth?.reason||'';if(stuck!==this.stuck){this.stuck=stuck;if(stuck)this.say(stuck+'.',6);}
@@ -256,7 +255,7 @@
     // What is in use, in one line.
     inUse(c=this.context()){
       const list=[],g=c.g,a=g.anchor;
-      if(a.phase!=='stowed')list.push(a.phase==='down'?(a.dragging?'Ankeret drager':paying(a)?'Ankerlinen løber ud':a.holding?'Ankeret holder':'Ankeret graver sig ned')+' · dybde '+metres(a.depth)+' · line '+whole(a.rode)+' m':a.phase==='dropping'?'Ankeret falder':'Ankeret hives');
+      if(a.phase!=='stowed')list.push(global.TackAnchor.sentence(a)+(a.phase==='down'?' · dybde '+metres(a.depth)+' · line '+whole(a.rode)+' m':''));
       if(g.pilot.mode!=='off')list.push('Autopilot '+(g.pilot.mode==='wind'?windAngle(g.pilot.value):heading(g.pilot.value)));
       if(g.heaveTo.on)list.push(g.heaveTo.settled?'Ligger bi':'Lægger bi');
       if(g.release)list.push('Skøderne er sluppet');
@@ -286,19 +285,8 @@
           if(input.style.getPropertyValue('--fill')!==fill)input.style.setProperty('--fill',fill);
           setText(output,slider.text(v,c));input.setAttribute('aria-valuetext',output.textContent);input.disabled=!!tool.view(c).off;
         };
-      }else if(tool.detail==='engine'){
-        const gears=row(),power=row(),set=v=>this.setEngine(v),back=button(gears,'Bak','Bak (,)',()=>set(-.5)),idle=button(gears,'Neutral','Neutral (N)',()=>set(0)),ahead=button(gears,'Frem','Frem (.)',()=>set(.5));
-        button(power,'−','Mindre kraft',()=>this.stepEngine(-.1));const force=make('output');power.append(force);button(power,'+','Mere kraft',()=>this.stepEngine(.1));
-        const stop=button(power,'Sluk','Sluk motoren',()=>this.order('engine',null));
-        sync=c=>{
-          const o=c.command.engine;for(const [b,on] of [[back,o<0],[idle,o===0],[ahead,o>0]])b.setAttribute('aria-pressed',String(on));
-          stop.disabled=o==null;setText(force,c.g.engine.rpm>50?Math.round(c.g.engine.rpm/50)*50+' o/min':'Slukket');
-        };
       }else if(tool.detail==='pilot'){
-        const top=row(),turns=row(),course=button(top,'Hold kurs','Hold kursen',c=>this.order('pilot',{mode:'course',value:c.s.theta})),wind=button(top,'Hold vindvinkel','Hold vinklen til vinden',c=>this.order('pilot',{mode:'wind',value:c.s.wind?.twa??0}));
-        // Plus is to starboard in both modes. That lowers theta, and brings a
-        // wind on the starboard side closer to the bow.
-        const turn=degrees=>c=>{const p=c.command.pilot;if(p)this.order('pilot',{mode:p.mode,value:wrap(p.value-degrees*DEG)});};
+        const top=row(),turns=row(),course=button(top,'Hold kurs','Hold kursen',()=>this.pilotHold('course')),wind=button(top,'Hold vindvinkel','Hold vinklen til vinden',()=>this.pilotHold('wind')),turn=degrees=>()=>this.pilotTurn(degrees);
         const steps=[button(turns,'−10°','10 grader mod bagbord',turn(-10)),button(turns,'−1°','1 grad mod bagbord',turn(-1))];
         const value=make('output');turns.append(value);
         steps.push(button(turns,'+1°','1 grad mod styrbord',turn(1)),button(turns,'+10°','10 grader mod styrbord',turn(10)));
@@ -307,23 +295,43 @@
           for(const b of [...steps,stop])b.disabled=!p;
           setText(value,!p?'Fra':p.mode==='wind'?windAngle(p.value):heading(p.value));};
       }else{
-        const read=row(),work=row(),depth=cell(read,'Dybde'),rode=cell(read,'Line ude'),hold=cell(read,'Anker');
+        const A=global.TackAnchor,now=make('p',{class:'anchor-now',role:'status'}),picture=new A.Picture();root.classList.add('anchor-controls');root.append(now,picture.root);
+        const read=row(),work=row(),depth=cell(read,'Dybde'),rode=cell(read,'Line ude'),hold=cell(read,'Træk i linen');
         const less=button(work,'Hal 5 m ind','Hal 5 meter line ind (8)',()=>this.stepRode(-5)),more=button(work,'Giv 5 m line','Giv 5 meter mere line (9)',()=>this.stepRode(5)),stop=button(work,'Hæv','Hæv ankeret (Y)',()=>this.turnOff(tool));
-        const note=make('p',{role:'status'});root.append(note);
+        const note=make('p');root.append(note);
         sync=c=>{
-          const a=c.g.anchor,down=a.phase==='down',out=a.phase!=='stowed';
-          setText(depth,out?metres(Math.max(0,a.depth)):'–');setText(rode,out?whole(a.rode)+(down&&Math.abs(a.wanted-a.rode)>.6?' → '+whole(a.wanted):'')+' m':'–');
-          setText(hold,out?tool.view(c).state:'Oppe');hold.toggleAttribute('data-warn',!!a.dragging);
-          less.disabled=more.disabled=!down;stop.disabled=!c.command.anchor;
-          const used=down&&a.capacity>0?Math.min(999,Math.round(100*a.load/a.capacity)):null;
-          setText(note,!out?'Ankeret er oppe.':a.dragging?'Ankeret drager. Giv mere line.':paying(a)?'Linen løber ud. Ankeret bider, når den strammer.':used==null?'':'Bruger '+used+' % af holdekraften i '+(a.bottomName||'bunden')+'.');
+          const a=c.g.anchor,down=a.phase==='down',out=a.phase!=='stowed',v=tool.view(c),off=!c.command.anchor&&v.off;
+          setText(now,A.sentence(a));if(now.dataset.tone!==A.tone(a))now.dataset.tone=A.tone(a);picture.update(a,c.s,c.model);
+          setText(depth,metres(Math.max(0,a.depth)));setText(rode,out?whole(a.rode)+(down&&Math.abs(a.wanted-a.rode)>.6?' → '+whole(a.wanted):'')+' m':'–');
+          setText(hold,down||a.stage==='hauling'||a.stage==='breaking'?a.load<9950?whole(a.load/9.81)+' kg':(a.load/9810).toFixed(1).replace('.',',')+' t':'–');hold.toggleAttribute('data-warn',!!a.dragging);
+          less.disabled=more.disabled=!down;stop.disabled=!!off;
+          const label=c.command.anchor?'Hæv ankeret':'Kast ankeret';setText(stop,label.split(' ')[0]);if(stop.title!==label+' (Y)'){stop.title=label+' (Y)';stop.setAttribute('aria-label',stop.title);}
+          setText(note,off?off+'.':out?A.advice(a,c.gear.has('engine')||c.model.kind==='motor'):'');
         };
       }
       root.addEventListener('pointerup',event=>{if(event.target.closest('button'))this.api.focusSea();});
       return {root,sync};
     }
+    toggleEngine(){
+      const c=this.context();if(!this.api.ready())return;
+      if(!c.gear.has('engine')){this.say('Denne båd har ingen motor.');return;}
+      this.readReasons(c,true);const off=this.reasons.engine;
+      if(c.command.engine!=null)this.stopEngine();else if(off)this.say(off+'.');else this.order('engine',0);
+      this.api.wake();this.update();
+    }
+    stopEngine(){this.order('engine',null);}
     setEngine(v){this.order('engine',v);if(v){this.order('heaveTo',null);if(this.ordered('berth'))this.order('berth',null);}}
     stepEngine(by){const now=global.TackGear?.command.engine??0,next=clamp(Math.round((now+by)*10)/10,-1,1);this.setEngine(now*next<0?0:next);}
+    pilotHold(mode){const {s}=this.context();this.order('pilot',{mode,value:mode==='course'?s.theta:s.wind?.twa??0});}
+    // Plus is to starboard in both modes. That lowers theta, and brings a wind on
+    // the starboard side closer to the bow.
+    pilotTurn(degrees){const p=global.TackGear?.command.pilot;if(p)this.order('pilot',{mode:p.mode,value:wrap(p.value-degrees*DEG)});}
+    // One notch on a tool that slides.
+    step(tool,sign){
+      const c=this.context(),{slider}=tool,off=tool.view(c).off;if(off){this.say(off+'.');return;}
+      const next=clamp(slider.get(c)+sign*tool.step,slider.min,slider.max);
+      slider.set(Math.round(next*100)/100,this);this.say(tool.name+': '+slider.text(next,c),2);
+    }
     stepRode(by){
       const a=this.context().g.anchor;if(a.phase!=='down'){this.say('Ankeret skal ligge på bunden først.');return;}
       const most=global.SailingGear.ANCHOR?.[this.boat],full=most?most.chain+most.rope:120;
@@ -334,24 +342,20 @@
     key(event){
       const {code,shiftKey,repeat}=event;if(!this.api.ready()||!this.boat)return false;
       const c=this.context(),run=act=>{act();this.api.wake();this.update();return true;};
+      if(code==='KeyM'&&c.model.kind!=='motor'){if(!repeat)this.toggleEngine();return true;}
       if(c.gear.has('engine')){
-        const push=sign=>{const now=c.command.engine??0;if(now)this.stepEngine(sign*.1);else this.setEngine(sign*.5);
-          const v=c.command.engine;this.say('Motor: '+(v?(v>0?'frem ':'bak ')+percent(Math.abs(v)):'neutral'),2);};
+        const push=sign=>{const off=c.command.engine==null,now=c.command.engine??0;if(now)this.stepEngine(sign*.1);else this.setEngine(sign*.5);
+          const v=c.command.engine;this.say((off?'Motoren starter: ':'Motor: ')+(v?(v>0?'frem ':'bak ')+percent(Math.abs(v)):'neutral'),2);};
         if(code==='Comma')return run(()=>push(-1));
         if(code==='Period')return run(()=>push(1));
-        if(code==='KeyN')return run(()=>this.setEngine(0));
       }
       if((code==='Digit8'||code==='Digit9')&&c.g.anchor.phase!=='stowed')return run(()=>this.stepRode(code==='Digit9'?5:-5));
       const tool=TOOLS.find(t=>t.key===code&&t.on(c));if(!tool)return false;
-      if(tool.step)return run(()=>{
-        const off=tool.view(c).off;if(off){this.say(off+'.');return;}
-        const {slider}=tool,next=clamp(slider.get(c)+(shiftKey?-1:1)*tool.step,slider.min,slider.max);
-        slider.set(Math.round(next*100)/100,this);this.say(tool.name+': '+slider.text(next,c),2);
-      });
+      if(tool.step)return run(()=>this.step(tool,shiftKey?-1:1));
       if(!repeat){if(tool.view(c).pressed)run(()=>this.turnOff(tool));else this.press(tool);}
       return true;
     }
-    escape(){return !!this.layout?.close();}
+    escape(){return !!this.layout?.close()||!!this.card?.reveal(false);}
 
     // ---- The boat itself -------------------------------------------------
     pointer(){
@@ -359,15 +363,16 @@
       this.sea=sea;this.tip=make('div',{class:'part-tip','aria-hidden':'true',hidden:''},make('b'),make('small'),make('kbd'));
       document.getElementById('hud').append(this.tip);
       sea.addEventListener('pointerdown',event=>{
-        this.hover(null);this.layout?.close();
+        // A part's card waits for the press to end: a drag only turns the camera.
+        this.hover(null);if(!this.card?.shown)this.layout?.close();
         down=event.isPrimary&&event.button===0?{id:event.pointerId,x:event.clientX,y:event.clientY,at:performance.now()}:null;
       });
       sea.addEventListener('pointerup',event=>{
         const from=down;down=null;
-        if(!from||from.id!==event.pointerId||performance.now()-from.at>450||!this.api.ready())return;
+        if(!from||from.id!==event.pointerId||performance.now()-from.at>700||!this.api.ready())return;
         const touch=event.pointerType!=='mouse';
         if(Math.hypot(event.clientX-from.x,event.clientY-from.y)>(touch?10:5))return;
-        this.pressPart(global.SailingGearView?.pick(this.api.scene(),event.clientX,event.clientY,touch?24:14));
+        this.card?.press(global.SailingGearView?.pick(this.api.scene(),event.clientX,event.clientY,touch?24:14)||null,event);
       });
       sea.addEventListener('pointercancel',()=>{down=null;});
       sea.addEventListener('pointermove',event=>{
@@ -382,28 +387,19 @@
     }
     hover(part,x=0,y=0){
       if(!part&&!this.hovered)return;
-      const tool=part&&this.tool(part),{setText}=this.api;
+      const {setText}=this.api;
       if(part!==this.hovered){
-        this.hovered=part;this.sea.classList.toggle('on-part',!!part);this.light(part);this.tip.hidden=!tool;
-        if(tool){
-          const v=tool.view(this.context()),[name,state,key]=this.tip.children;
-          setText(name,v.name||tool.name);setText(state,v.off&&!v.pressed&&!tool.sail?v.off:v.full||v.state);
-          setText(key,tool.hint||'');key.hidden=!tool.hint;
+        const about=part&&this.card?.actions.describe(part);
+        this.hovered=part;this.sea.classList.toggle('on-part',!!about);this.light(part);this.tip.hidden=!about;
+        if(about){
+          const [name,state,key]=this.tip.children;
+          setText(name,about.name);setText(state,about.reason||about.state);setText(key,about.key||'');key.hidden=!about.key;
         }
       }
-      if(tool)this.tip.style.transform='translate('+Math.min(x+16,innerWidth-this.tip.offsetWidth-8)+'px,'+Math.max(8,y-40)+'px)';
+      if(!this.tip.hidden)this.tip.style.transform='translate('+Math.min(x+16,innerWidth-this.tip.offsetWidth-8)+'px,'+Math.max(8,y-40)+'px)';
     }
-    light(part){const scene=this.api.scene?.();if(scene)global.SailingGearView?.highlight(scene,part);}
-    pressPart(part){
-      const tool=part&&this.tool(part);if(!tool)return;
-      if(tool.sail){
-        // The canvas is large and is pressed by accident. Choosing which sail
-        // the sheet trims is harmless.
-        this.api.chooseSail(tool.sail);const v=tool.view(this.context());
-        this.say(v.name+': '+v.full+'. Skødet styrer det nu.',3);return;
-      }
-      this.press(tool,this.layout?.buttonOf(tool.id));
-    }
+    // The part whose card is open stays lit.
+    light(part){const scene=this.api.scene?.();if(scene)global.SailingGearView?.highlight(scene,part||this.card?.shown||null);}
   }
   const sailIcon=type=>'<span class="sail-plan-icon" data-shape="'+type+'" aria-hidden="true"><i></i></span>';
   // Boats without the gear simulation still sail; they only have no gear.

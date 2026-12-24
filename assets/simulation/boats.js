@@ -1,5 +1,5 @@
 /* FRI VIND / shared hulls and human skeleton. SI metres/kilograms.
- * Laser dimensions follow ILCA7 proportions; all hydrodynamic coefficients,
+ * The Laser hull is a measured one, see its lines. All hydrodynamic coefficients,
  * mass distributions, medium dinghy, 40-foot yacht and AC75 are GAME values.
  * Dinghies use unballasted daggerboards. The yacht has a separate ballast
  * mass and displacement; the foiler has two moving foil assembly masses.
@@ -72,9 +72,15 @@
  }
  function make(id,name,description,v){
   const p={...COMMON,id,name,label:name,description,...v};p.hullRigMass=p.hullMass+p.rigMass+p.equipmentMass+(p.ballastMass||0)+2*(p.armMass||0);p.mass=p.hullRigMass+p.crewMass;
-  // The Laser shell is a finished mesh that follows its own stations.
-  p.hullSections=(id==='laser'?v.shape:fairLine(v.shape,32)).map(([x,w])=>[x*p.length,w*(p.hullBeam||p.beam)*.5]);delete p.shape;
-  p.cockpit={minX:p.cockpitMinX,maxX:p.cockpitMaxX,x0:p.cockpitMinX,x1:p.cockpitMaxX,halfWidth:p.cockpitHalfWidth,floorY:p.cockpitFloorY,radius:p.cockpitRadius};
+  if(v.lines){
+   // Every column of the table is faired by itself, at the same places.
+   const fair=[1,2,3,4,5].map(k=>fairLine(v.lines.map(row=>[row[0],row[k]]),80));
+   p.lines=fair[0].map(([x],i)=>[x,...fair.map(line=>line[i][1])]);
+   p.hullSections=p.lines.map(([x,w])=>[x,w]);
+   p.gunwaleOverhang=p.beam/2-Math.max(...p.lines.map(row=>row[1]));
+  }else p.hullSections=fairLine(v.shape,32).map(([x,w])=>[x*p.length,w*(p.hullBeam||p.beam)*.5]);
+  delete p.shape;
+  p.cockpit={minX:p.cockpitMinX,maxX:p.cockpitMaxX,x0:p.cockpitMinX,x1:p.cockpitMaxX,halfWidth:p.cockpitHalfWidth,floorY:p.cockpitFloorY,radius:p.cockpitRadius,noseX:p.cockpitNoseX??p.cockpitMaxX,shelfY:p.cockpitShelfY??p.cockpitFloorY};
   p.mastHeight=p.mastTop;p.sailFoot=p.boomLength-.06;
   // Flat reference areas in the sail plane, shared by the rig and its mesh.
   if(p.id==='laser')p.sailRoach=(p.sailArea/p.sailLuff-p.sailFoot*.5)*Math.PI*.5;
@@ -93,10 +99,10 @@
   return p;
  }
  const CONFIGS={
-  // Calibrated shallow, flat-bottom section (power6) and shell CG inside
-  // the hull. These are GAME righting parameters, not measured ILCA data.
+  // Along the boat the shell's CG is the centre of the drawn shell and deck.
+  // Its height is a GAME righting parameter. A weighed boat has it higher (Day 2017).
   laser:make('laser','Laserjolle','4,23 meter. Let skrog, stort sejl og aktiv balance.',{
-   length:4.23,referenceWaterline:3.81,beam:1.37,hullDepth:.385,deckY:.245,rocker:.09,chinePower:6.0,planing:true,planingAreaFraction:.12,planingLiftSlope:1.2,planingMaxWeightFraction:.70,
+   length:4.23,referenceWaterline:3.81,beam:1.37,hullDepth:.34,deckY:.245,planing:true,planingAreaFraction:.12,planingLiftSlope:1.2,planingMaxWeightFraction:.70,
    planingStrips:[[-.60,.28],[0,.44],[.60,.28]],
    pressureTwist:38*D,pressureFlattening:.4,pressureTwistFrom:49,pressureTwistFull:169,crewHikingInset:.08,crewHikingLean:1.27,crewForeAftRange:.70,planingTrim:true,crewCrossRate:2.05,boomSwingRate:4.4,
    crewPoseRate:4.2,crewPoseAcceleration:30,crewPoseResponse:.10,
@@ -106,16 +112,26 @@
    // the tightest circle. A dinghy tiller swings past 45°, and keelboat gear
    // stops near 35°. The travel shrinks with speed, before the blade stalls.
    helmInitialFraction:.35,helmGrowthSeconds:.27,rudderMax:45*D,rudderRate:2.4,rudderCenterRate:2.5,helmSpeedReference:3.2,helmMinimumFraction:.35,
-   shape:[[-.485,.745],[-.390,.876],[-.248,.972],[-.059,1],[.118,.949],[.272,.745],[.390,.438],[.515,.018]],
-   hullMass:56,rigMass:10,equipmentMass:2,hullCGX:-.02,hullCGY:-.035,rigCGY:1.65,
+   // Twelve sections of a real hull, scanned by Day and drawn in his figure 1
+   // (Ocean Engineering 2017) with the water at y=0 for 160 kg, and the raked
+   // stem from photographs. Columns: x, half beam and height at the corner under
+   // the gunwale, keel, fullness of the bilge, and rise of the bottom at the
+   // keel. The section formula follows the drawing within 2 mm on average.
+   lines:[[-1.967,.469,.180,0,7.55,.104],[-1.620,.539,.183,-.030,6.34,.081],[-1.274,.593,.187,-.056,6.38,.107],[-.927,.639,.190,-.077,6.96,.118],
+    [-.581,.664,.195,-.090,7.28,.127],[-.235,.656,.203,-.093,6.32,.130],[.112,.623,.214,-.093,5.12,.125],[.458,.575,.227,-.093,4.27,.116],
+    [.804,.510,.242,-.089,3.63,.116],[1.151,.423,.260,-.079,3.13,.176],[1.497,.313,.279,-.062,2.56,.315],[1.68,.246,.290,-.038,2.05,.30],
+    [1.80,.200,.297,-.008,1.68,.28],[1.843,.184,.299,.011,1.58,.27],[1.93,.150,.304,.103,1.45,.30],[2.02,.108,.309,.206,1.35,.35],[2.118,.050,.315,.310,1.30,.40]],
+   // The deck is one mould with a turned-down edge that goes round the boat.
+   gunwale:.042,deckCrown:.106,stemHead:{x:1.85,y:.36},
+   hullMass:56,rigMass:10,equipmentMass:2,hullCGX:-.21,hullCGY:.04,rigCGY:1.65,
    sailCLMax:2.06,sailProfileCD:.040,sailInducedCD:.078,sailArea:7.06,mastX:1.02,mastTop:6.18,mastDragArea:.21,boomY:.98,boomLength:2.73,sailLuff:5.15,sailCPChord:1.04,sailCPHeight:2.66,
-   daggerArea:.245,daggerDepth:1.02,daggerChord:.30,daggerX:.20,keelDownwash:.5,rudderArea:.105,rudderChord:.205,rudderRake:.10,
+   daggerArea:.245,daggerDepth:.95,daggerChord:.30,daggerX:.20,keelDownwash:.5,rudderX:-2.05,rudderArea:.105,rudderChord:.205,rudderRake:.10,
    yawInertia:182,rollInertia:57,pitchInertia:220,boomInertia:4.8,boomDamping:10,
    sheetCurve:.90,sheetReleaseRate:.85,sheetReleaseKeyRate:1.55,sheetRunFactor:5,
    // Wave and form resistance in thousandths of the weight, from Froude .125 in
    // steps of .025: towing-tank drag of a full-size Laser at 160 kg (Day 2017,
    // figure 2) less turbulent friction.
-   residuary:[.03,.1,.12,.35,.8,1.3,2.5,3.8,5.6,8.3,11.7,17,22.8,29.1,35.3,41.4,47.1,52.6,57.2,60.9,63.4,65.6,67.7,70.1,72.8,75.7],trimDrag:700,hullLateralLinear:22,hullCrossflowCD:.82,
+   residuary:[.26,.38,.55,.88,1.38,2.16,3.4,5.06,6.99,9.73,13.6,19,25.5,32.3,39,45.4,51.7,57.6,63,67.2,70,72.3,74.5,77.3,80.5,84],trimDrag:700,hullLateralLinear:22,hullCrossflowCD:.82,
    // Passive roll damping gives the sailor time to retract after a warning;
    // the righting curve and capsize angle remain physical, with no immunity.
    // Share of the ideal sway-water moment left after shedding at the transom
@@ -124,15 +140,19 @@
    // Beyond this heel a sailor on the high side slides down into the sail.
    crewSlipAngle:60*D,
    yawLinearDamping:27,yawQuadraticDamping:22,rollDamping:260,
-   cockpitMinX:-1.25,cockpitMaxX:.32,cockpitHalfWidth:.35,cockpitFloorY:.04,
+   // From the class's deck diagram: a square well, then a shelf that narrows
+   // to a point in front of the daggerboard.
+   cockpitMinX:-1.24,cockpitMaxX:-.19,cockpitNoseX:.38,cockpitShelfY:.20,cockpitHalfWidth:.287,cockpitFloorY:.04,cockpitRadius:.07,
    flotationVolume:.86,color:'#608b96'}),
   // Fictional 32-foot sport keelboat, inspired by the supplied open-cockpit
   // Melges reference. Dimensions and masses are game calibrations, not class data.
   // The stable 'dinghy' identity is retained for existing multiplayer rooms.
-  dinghy:make('dinghy','Racer 32','Let kapsejladsbåd på 9,75 meter med tre sejlere i trapez.',{
+  dinghy:make('dinghy','Racer 32','Let kapsejladsbåd på 9,75 meter med fire sejlere i trapez.',{
    shortName:'Racer 32',kind:'keelboat',racingYacht:true,courseScale:2.55,
-   // One big asymmetric on a retractable sprit, about 1.9 times the upwind area.
-   extraSails:['gennaker'],gennakerArea:125,gennakerTackX:6.75,gennakerReach:2.9,extraHoistSeconds:3.2,
+   // One big asymmetric on a retractable sprit. Melges sells two sizes for the
+   // Melges 32, 103.4 and 121 m2 (melges.com/melges-32). This is the smaller,
+   // all-round one.
+   extraSails:['gennaker'],gennakerArea:103.4,gennakerTackX:6.75,gennakerReach:2.9,extraHoistSeconds:3.2,
    helmInitialFraction:.35,helmGrowthSeconds:.24,helmSpeedReference:4.4,helmMinimumFraction:.42,
    crewPoseRate:2.75,crewPoseAcceleration:16,crewPoseResponse:.10,
    crewPoseReturnRate:2.3,crewPoseReturnAcceleration:9,crewPoseReturnResponse:.13,
@@ -146,7 +166,7 @@
    // the hull's own length/volume and beam/draught ratios, 7.3 and 5.3.
    // The shell balances at the centroid of its own plan, and winches and
    // rudder gear sit in the cockpit. She then floats level with the crew aboard.
-   hullMass:700,rigMass:130,equipmentMass:124,equipmentCGX:-.85,ballastMass:760,crewMass:240,hullCGX:-.55,hullCGY:.10,rigCGY:4.4,
+   hullMass:700,rigMass:130,equipmentMass:124,equipmentCGX:-.85,ballastMass:760,crewMass:320,hullCGX:-.55,hullCGY:.10,rigCGY:4.4,
    ballastX:.10,ballastY:-2.12,ballastVolume:.096,keelBottomY:-2.27,keelTopY:-.40,keelChord:.80,keelArea:1.35,
    sailFloggingCD:.04,boomSwingRate:2.8,mastDragArea:.54,railDragArea:.17,broachYaw:.0032,sailArea:66.2,mainArea:42.6,jibArea:23.6,mastX:1.20,mastTop:13.6,boomY:1.30,boomLength:4.72,sailLuff:12.1,
    sailCPChord:1.90,sailCPHeight:5.85,mainCPX:-.62,mainCPHeight:5.85,jibCPX:1.65,jibCPHeight:5.15,
@@ -158,7 +178,7 @@
    // Full sail heels her 20° in an apparent wind of 6.4 m/s. From there the crew
    // bends the mast, flattest at the 12.5 m/s of a beat in 20 knots.
    boomMin:4*D,boomMax:83*D,sheetRate:.24,sheetCurve:.82,sheetReleaseRate:.43,sheetReleaseKeyRate:1.05,sheetRunFactor:3,rudderMax:35*D,rudderRate:1.64,baseTwist:5*D,pressureTwist:34*D,pressureFlattening:.4,pressureTwistFrom:41,pressureTwistFull:156,sailCLMax:2.59,sailProfileCD:.037,sailInducedCD:.138,foilProfileCD:.008,
-   cockpitMinX:-4.24,cockpitMaxX:-.64,cockpitHalfWidth:1.00,cockpitFloorY:.37,cockpitRadius:.16,crewX:-3.25,crewOffsets:[0,1.13,2.26],crewFloatVolume:.216,
+   cockpitMinX:-4.24,cockpitMaxX:-.64,cockpitHalfWidth:1.00,cockpitFloorY:.37,cockpitRadius:.16,crewX:-3.25,crewOffsets:[0,.96,1.92,2.88],crewFloatVolume:.288,
    hydroNx:14,hydroNz:8,hydroNy:5,mastFloatVolume:.027,rigDragLinear:17,rigDragQuadratic:11,rigRollDamping:1700,rigPitchDamping:3300,rigYawDamping:1400,capsizeAngle:100*D,
    ironsSpeed:.8,ironsYawAcceleration:.045,ironsMaxYawRate:7*D,flotationVolume:15,color:'#163e66'}),
   yacht:make('yacht','Turbåd 43','Nem og stabil turbåd på 13,1 meter.',{
@@ -296,9 +316,12 @@
   // M/F Lillebjørn, built in Faaborg in 1994 for the route to Bjørnø. Length,
   // beam and draught are published. The rest is estimated; see ferry.js.
   ferry:make('ferry','M/F Lillebjørn','Bjørnøfærgen fra 1994 med motor, bovpropel og agterrampe.',{
-   shortName:'Lillebjørn',kind:'motor',length:12.5,referenceWaterline:11.5,beam:4.23,hullDepth:2.10,deckY:1.15,rocker:.34,chinePower:2.9,
-   shape:[[-.5,.90],[-.42,.95],[-.25,1],[.02,1],[.18,.95],[.30,.80],[.40,.53],[.47,.23],[.5,.03]],
-   hullMass:16600,rigMass:160,equipmentMass:2300,ballastMass:3400,crewMass:85,hullCGX:-.68,hullCGY:.15,rigCGY:3.6,
+   shortName:'Lillebjørn',kind:'motor',length:12.5,referenceWaterline:11.5,beam:4.23,hullDepth:2.0,deckY:1.15,rocker:.26,chinePower:4.2,
+   // The body in the water. The stem rakes forward .85 m from here to the fender.
+   shape:[[-.5,.92],[-.42,.96],[-.25,1],[.04,1],[.16,.95],[.25,.83],[.33,.60],[.39,.33],[.42,.14],[.434,.02]],stemHead:{x:6.4,y:2.0},
+   // The rubbing strake is the widest line, and what meets a quay.
+   strake:[[-6.25,1.93],[-5,2.03],[-3,2.10],[-.5,2.115],[1.4,2.10],[2.6,2.02],[3.6,1.84],[4.4,1.56],[5.1,1.16],[5.6,.79],[5.95,.47],[6.18,.20],[6.29,.045]],
+   hullMass:16600,rigMass:160,equipmentMass:2300,ballastMass:3400,crewMass:85,hullCGX:-1.09,hullCGY:.15,rigCGY:3.6,
    ballastX:-.25,ballastY:-1.25,ballastVolume:.42,keelBottomY:-2.03,keelTopY:-.95,keelChord:5.6,keelArea:4.6,
    helmInitialFraction:.35,helmGrowthSeconds:.45,helmSpeedReference:7,helmMinimumFraction:.7,helmReverseThreshold:.25,helmForwardThreshold:.25,
    sailArea:2,mastX:-.4,mastTop:6.4,mastDragArea:0,railDragArea:0,broachYaw:0,boomY:3.4,boomLength:.8,sailLuff:1.6,sailCPChord:.3,sailCPHeight:4.0,
@@ -311,7 +334,7 @@
    cockpitMinX:-6.0,cockpitMaxX:-1.55,cockpitHalfWidth:1.72,cockpitFloorY:.42,cockpitRadius:.15,crewX:.55,crewFloatVolume:.08,
    hydroNx:16,hydroNz:8,hydroNy:6,mastFloatVolume:.02,rigDragLinear:60,rigDragQuadratic:40,rigRollDamping:9000,rigPitchDamping:18000,rigYawDamping:6000,capsizeAngle:104*D,
    propulsion:{revs:8.4,diameter:.90,kt0:.48,kt1:.595,wake:.20,astern:.70,idle:.26,slipOrder:.25,slipShaft:.09,clutchSeconds:.9,spoolSeconds:4,reverseSeconds:3,walkAstern:.075,walkAhead:.018,idleDrag:130,sternDrag:620,
-    position:{x:-5.05,y:-1.35,z:0},bowThrust:3400,bowPosition:{x:4.15,y:-.55,z:0}},
+    position:{x:-5.05,y:-1.35,z:0},bowThrust:2800,bowPosition:{x:3.35,y:-.45,z:0}},
    windage:{front:15,side:30,point:{x:.2,y:1.55,z:0}},loadPoints:{passengers:{x:-3.4,y:1.4,z:0},car:{x:-3.6,y:1.0,z:0}},rampHinge:{x:-6.1,y:.42},
    ironsSpeed:0,ironsYawAcceleration:0,ironsMaxYawRate:0,courseScale:4,flotationVolume:40,color:'#f0683c'})
  };
@@ -319,18 +342,33 @@
  // and the two-element render mesh use this exact, inspectable table.
  {const p=CONFIGS.ac72,a=p.wingSections,raw=a.slice(1).reduce((sum,v,i)=>sum+(v[0]-a[i][0])*(v[1]+a[i][1])*.5,0)*p.sailLuff,factor=p.mainArea/raw;p.wingSections=a.map(([v,chord])=>[v,chord*factor]);p.boomLength=p.wingSections[0][1];p.sailFoot=p.boomLength;}
  function get(id){if(id&&typeof id==='object'){if(id.hullSections)return id;id=id.boatId||id.id;}return CONFIGS[id]||CONFIGS.laser;}
- function halfBeamAt(model,x){const p=get(model),a=p.hullSections;if(x<a[0][0]||x>a[a.length-1][0])return 0;for(let i=1;i<a.length;i++)if(x<=a[i][0])return mix(a[i-1][1],a[i][1],(x-a[i-1][0])/(a[i][0]-a[i-1][0]));return a[a.length-1][1];}
- function hullBottom(model,x,z){const p=get(model),w=halfBeamAt(p,x);if(w<=0)return p.deckY;const r=clamp(Math.abs(z)/w,0,1),u=x/(p.length*.52),depth=(p.hullDepth-p.rocker*u*u)*(.58+.42*Math.min(1,w/((p.hullBeam||p.beam)*.25)));return p.deckY-depth*(1-Math.pow(r,p.chinePower));}
+ // One column of a measured hull at x, from the even rows of its fair table.
+ function lineAt(p,x,column){
+  const a=p.lines,last=a.length-1,at=clamp((x-a[0][0])/(a[last][0]-a[0][0]),0,1)*last,i=Math.min(last-1,Math.floor(at));
+  return mix(a[i][column],a[i+1][column],at-i);
+ }
+ function halfBeamAt(model,x){const p=get(model),a=p.hullSections;if(x<a[0][0]||x>a[a.length-1][0])return 0;if(p.lines)return lineAt(p,x,1);for(let i=1;i<a.length;i++)if(x<=a[i][0])return mix(a[i-1][1],a[i][1],(x-a[i-1][0])/(a[i][0]-a[i-1][0]));return a[a.length-1][1];}
+ // Half beam where the hull meets a quay: the strake, or else the waterline.
+ function sideBeamAt(model,x){const p=get(model),a=p.strake;if(!a)return halfBeamAt(p,x);const i=Math.max(1,a.findIndex(q=>q[0]>=x));return x>a[a.length-1][0]?0:mix(a[i-1][1],a[i][1],clamp((x-a[i-1][0])/(a[i][0]-a[i-1][0]),0,1));}
+ function hullBottom(model,x,z){const p=get(model),w=halfBeamAt(p,x);if(w<=0)return p.deckY;const r=clamp(Math.abs(z)/w,0,1);
+  if(p.lines){const keel=lineAt(p,x,3),rise=lineAt(p,x,5);return keel+(lineAt(p,x,2)-keel)*((1-rise)*Math.pow(r,lineAt(p,x,4))+rise*r);}
+  const u=x/(p.length*.52),depth=(p.hullDepth-p.rocker*u*u)*(.58+.42*Math.min(1,w/((p.hullBeam||p.beam)*.25)));return p.deckY-depth*(1-Math.pow(r,p.chinePower));}
+ // Top of the deck. A moulded deck has a sheer and is crowned to one radius;
+ // the other decks are flat. Without z it is the edge outside the gunwale.
+ function deckAt(model,x,z){
+  const p=get(model);if(!p.lines)return p.deckY;
+  const edge=lineAt(p,x,1)+p.gunwaleOverhang,out=z===undefined?edge:Math.min(edge,Math.abs(z));
+  return lineAt(p,x,2)+p.gunwale+p.deckCrown*(edge*edge-out*out);
+ }
  // Use the same span limits as the drawn blades and split twin-rudder area.
  for(const p of [CONFIGS.laser,CONFIGS.dinghy,CONFIGS.yacht,CONFIGS.ferry]){
   const taper=.82;
   let rudderRoot=p.deckY-.10;
   if(p.id==='laser'){
-   // The pintles are on the transom. The submerged blade begins below the
-   // rudder head, with its leading edge aft of the hinge.
-   p.rudderX=p.hullSections[0][0];
+   // The pintles stand off the transom, clear of the deck's edge. The submerged
+   // blade begins below the rudder head, with its leading edge aft of the hinge.
    p.rudderOffset=p.rudderChord*.5;
-   rudderRoot=hullBottom(p,p.rudderX,0);
+   rudderRoot=hullBottom(p,p.hullSections[0][0],0);
   }
   if(p.id==='yacht'||p.id==='ferry')rudderRoot=hullBottom(p,p.rudderX,0);
   if(p.id==='laser'||p.id==='yacht'||p.id==='ferry')p.rudderDepth=p.deckY-rudderRoot+p.rudderArea/(p.rudderChord*(1+taper)*.5);
@@ -363,7 +401,22 @@
   }
   return outline;
  }
- function insideCockpit(model,x,z){const p=get(model),c=p.cockpit,r=c.radius,ax=Math.max(c.minX+r-x,0,x-(c.maxX-r)),az=Math.max(Math.abs(z)-(c.halfWidth-r),0);return ax*ax+az*az<=r*r&&x>=c.minX&&x<=c.maxX&&Math.abs(z)<=c.halfWidth;}
+ // Floor of the well, and forward of it the shelf that rises to the deck.
+ function cockpitFloorAt(model,x){
+  const c=get(model).cockpit;
+  return x<=c.maxX||c.noseX<=c.maxX?c.floorY:mix(c.shelfY,deckAt(model,c.noseX,0),clamp((x-c.maxX)/(c.noseX-c.maxX),0,1));
+ }
+ // Half the width of the cockpit opening. The corners are round, and the
+ // recess over the shelf narrows to a small round nose.
+ function cockpitHalfAt(model,x){
+  const c=get(model).cockpit,nose=.03;
+  if(x<c.minX||x>Math.max(c.maxX,c.noseX))return 0;
+  if(x>c.maxX)return Math.min(mix(c.halfWidth,nose,(x-c.maxX)/(c.noseX-nose-c.maxX)),x>c.noseX-nose?Math.sqrt(Math.max(0,nose*nose-(x-c.noseX+nose)**2)):Infinity);
+  // The well is square at the front where the shelf begins.
+  const a=Math.max(c.minX+c.radius-x,c.noseX>c.maxX?0:x-(c.maxX-c.radius),0);
+  return c.halfWidth-c.radius+Math.sqrt(Math.max(0,c.radius*c.radius-a*a));
+ }
+ const insideCockpit=(model,x,z)=>Math.abs(z)<=cockpitHalfAt(model,x)&&x>=get(model).cockpit.minX;
  function point(x,y,z){return {x,y,z};}
  function blendPoint(a,b,t){return point(mix(a.x,b.x,t),mix(a.y,b.y,t),mix(a.z,b.z,t));}
  function midpoint(a,b){return blendPoint(a,b,.5);}
@@ -504,10 +557,11 @@
   const trapezeFeet=p.racingYacht?[halfBeamAt(p,seatX+.27)-.04,halfBeamAt(p,seatX-.27)-.04]:null;
   // Fixed human segment lengths across all hulls and through the transfer.
   // A two-link solve locates each knee/elbow; feet remain under the strap.
-  // The Laser's middle stance sits just inside the coaming with a small lean. Position3
+  // The Laser's middle stance sits on the side deck, just outside the well, with a small lean. Position3
   // sits on the very edge on straight legs: weight .67 m out, near the lower end of what
   // Laser sailors have been measured at: .79 +/- .10 (Schütz et al., ISBS 2011). Their
   // distinct lever arms are computed from these joints, never a bonus.
+  const sideSeat=p.cockpit.halfWidth+.04;
   const seat=trapezeFeet?[
    {r:.10,y:p.cockpit.floorY+.25,lean:.03,foot:.12},
    {r:Math.min(edge-.16,p.cockpit.halfWidth+.03),y:p.deckY+.02,lean:.27,foot:.31},
@@ -518,7 +572,7 @@
    {r:p.cockpit.halfWidth-.16,y:p.deckY+.025,lean:.14,foot:.49},
    // Sit inside the lifelines with boots on the same side deck.
    {r:edge-.17,y:p.deckY+.19,lean:.26,foot:Math.min(halfBeamAt(p,seatX+.27),halfBeamAt(p,seatX-.27))-.49}
-  ]:[{r:.03,y:p.deckY+.075,lean:.03},{r:p.cockpit.halfWidth-.065,y:p.deckY+.015,lean:.17},{r:edge-p.crewHikingInset,y:p.deckY+(p.id==='laser'?.075:.105),lean:p.crewHikingLean}];
+  ]:[{r:.03,y:p.deckY+.075,lean:.03},p.id==='laser'?{r:sideSeat,y:deckAt(p,p.crewX,sideSeat)+.015,lean:.17}:{r:p.cockpit.halfWidth-.065,y:p.deckY+.015,lean:.17},{r:edge-p.crewHikingInset,y:p.deckY+(p.id==='laser'?.075:.105),lean:p.crewHikingLean}];
   // Quintic interpolation gives zero first/second pose derivatives at each
   // named stance. Passing position2 therefore cannot kick the physical CG
   // merely because its seat/torso interpolation changes segment.
@@ -698,6 +752,6 @@
  // Course over ground from the wind that gives the best way to windward,
  // measured in this model at 4-10 m/s. Used for the chart's laylines.
  for(const [id,angle] of Object.entries({laser:42,dinghy:41,yacht:43,ac75:61,ac72:64}))CONFIGS[id].upwindCourse=angle;
- root.SailingBoats={CONFIGS,cruiserSails,extraSailProfile,polarAt,extraSailInducedCD,cruiserSailPoint,cruiserSailSwing,cruiserSailSheet,fairLine,LIST:Object.values(CONFIGS).filter(c=>c.kind!=='motor'),ALL:Object.values(CONFIGS),get,halfBeamAt,hullBottom,rudderPoint,laserRudderOutline,insideCockpit,crewPose,crewPoseAt,boomDistance,foilerCrewPositions,softSailReefScale,headsailScale,sailSpread,foilerSailScale,jointBetween,addPointInertia};
+ root.SailingBoats={CONFIGS,cruiserSails,extraSailProfile,polarAt,extraSailInducedCD,cruiserSailPoint,cruiserSailSwing,cruiserSailSheet,fairLine,LIST:Object.values(CONFIGS).filter(c=>c.kind!=='motor'),ALL:Object.values(CONFIGS),get,halfBeamAt,sideBeamAt,hullBottom,deckAt,cockpitFloorAt,cockpitHalfAt,rudderPoint,laserRudderOutline,insideCockpit,crewPose,crewPoseAt,boomDistance,foilerCrewPositions,softSailReefScale,headsailScale,sailSpread,foilerSailScale,jointBetween,addPointInertia};
 
 });

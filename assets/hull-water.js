@@ -13,7 +13,7 @@ const profiles={
   laser:{wake:.46,wave:.103,spacing:.32,life:24,response:.12},
   dinghy:{wake:.46,wave:.11,spacing:.48,life:26,response:.15},
   yacht:{wake:.62,wave:.155,spacing:.61,life:32,response:.27},
-  ferry:{wake:.72,wave:.17,spacing:.61,life:34,response:.30,beside:.42},
+  ferry:{wake:.72,wave:.17,spacing:.61,life:34,response:.30,beside:.30},
   ac75:{wake:.46,wave:.15,spacing:.67,life:22,response:.23},
   ac72:{wake:.42,wave:.12,spacing:.67,life:20,response:.20}
 };
@@ -123,7 +123,7 @@ class HullWater {
       wetLine:{value:Array.from({length:WET_STATIONS/2},()=>new T.Vector4())},frame:{value:Array.from({length:3},()=>new T.Vector4())},hull:{value:new T.Vector3(1,0,0)},
       bounds:{value:new T.Vector4()},basis:{value:new T.Vector2(1,0)},datum:{value:0},sampled:{value:0},surface:{value:null},resolution:{value:new T.Vector2()}};
     actor.hullWetUniforms=wet;
-    const surface=actor.laserHullSurfaces||[actor.hullMesh,actor.laserStripe,...(actor.catHulls||[]).map(h=>h.shell)];
+    const surface=actor.laserHullSurfaces||[actor.hullMesh,...(actor.catHulls||[]).map(h=>h.shell)];
     const optical=[...surface,actor.daggerboard,actor.keel];
     for(const part of [actor.rudder,...Object.values(actor.catRudders||{}),actor.rudderElevator,...Object.values(actor.foilVisuals||{}).flatMap(v=>[v.arm,v.group,v.root,v.wing,v.strut])]){
       part?.traverse?.(node=>{if(node.isMesh)optical.push(node);});
@@ -131,6 +131,8 @@ class HullWater {
     for(const node of [actor.hullMesh,...surface,actor.sailMesh,actor.sailSkinMesh,actor.jibMesh,actor.wingMain,actor.wingFlap]){
       if(node?.isMesh)node.layers.enable(reflectLayer);
     }
+    // Low on the water the whole ship is mirrored, not only the topsides.
+    if(actor.isMotor)actor.hull.traverse(node=>{if(node.isMesh&&!node.material.transparent)node.layers.enable(reflectLayer);});
     const materials=new Set(optical.filter(Boolean).map(node=>node.material));
     for(const material of materials){
       if(!material?.isMeshStandardMaterial)continue;
@@ -620,7 +622,11 @@ class HullWater {
         const core=Math.max(height*pressed,profile.wave*.66*Math.max(bow.impact,root.impact));
         // The bow crest is as short as the waves that leave it.
         const ahead=root===bow?model.length*.075:0;
-        if(core>.004)fx.packets.push({...root,x:root.x+forwardX*ahead,y:root.y+forwardY*ahead,amplitude:core,len:limit(way*way*.45,model.length*.14,model.length*.30),width:Math.max(1.02,beam*.98),phase:0});
+        if(core>.004&&actor.isMotor&&root===bow){
+          // A bluff stem stops the water and heaps it up against itself.
+          const stem=model.hullSections.at(-1)[0]-bowX-.35;
+          fx.packets.push({...root,x:root.x+forwardX*stem,y:root.y+forwardY*stem,amplitude:core,len:model.length*.17,width:beam*.72,phase:0,heap:true});
+        }else if(core>.004)fx.packets.push({...root,x:root.x+forwardX*ahead,y:root.y+forwardY*ahead,amplitude:core,len:limit(way*way*.45,model.length*.14,model.length*.30),width:Math.max(1.02,beam*.98),phase:0});
         for(const h of shoulders.filter((_,i)=>i%2===0)){
           const power=.8*height*h.strength+.24*profile.wave*h.impact;
           if(power<=.004)continue;
@@ -724,7 +730,7 @@ class HullWater {
     const inView=nearby.filter(([,fx])=>fx.local||Math.hypot(fx.x-camera.position.x,fx.y+camera.position.z)<=36);
     const light=(this.scene.graphicsProfile?.waterSegments||144)<120;
     for(const [,fx] of inView){
-      for(const p of fx.packets.slice(0,fx.local?(fx.actor.isCat?6:4):1))push(p);
+      for(const p of fx.packets.slice(0,fx.local?(fx.actor.isCat?6:4):1))push(p,0,0,p.heap?.0001:0);
       this.wakeWaves(fx,s.time,s,push,!fx.local?{along:1,arms:1}:light?{along:fx.actor.isCat?2:4,arms:fx.actor.isCat?2:3,inner:1}:{along:fx.actor.isCat?3:5,arms:fx.actor.isCat?3:4,inner:2});
       for(const p of fx.windows){
         if(windows===MAX_WINDOWS||camera.position.y>=47)break;

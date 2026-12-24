@@ -45,9 +45,13 @@ const read = page => page.evaluate(() => SailingGear.read(SAILING_GAME.state, SA
 const orders = page => page.evaluate(() => ({ ...TackGear.command }));
 // The gear lies in groups that fold out: open the one that holds the tool.
 async function tool(page, id) {
+  // The engine is one press on its own field, with no group to open.
+  const own = page.locator(`#gearDock [data-tool=${id}]`);
+  if (await own.count()) return own;
   const button = page.locator(`#gearFold [data-tool=${id}]`);
   for (const group of await page.locator('#gearDock [data-family]').all()) {
     if (await button.count()) break;
+    if (!await group.isVisible()) continue; // Under engine the sails' groups are away.
     await group.click();
   }
   return button;
@@ -56,6 +60,7 @@ const change = (page, boat) => page.evaluate(b => document.querySelector(`[data-
 const shown = page => page.evaluate(() => {
   const found = [];
   for (const group of document.querySelectorAll('#gearDock [data-family]')) {
+    if (group.dataset.tool) { found.push(group.dataset.tool); continue; }
     group.click(); found.push(...[...document.querySelectorAll('#gearFold button[data-tool]')].map(b => b.dataset.tool)); group.click();
   }
   return found.sort();
@@ -112,6 +117,40 @@ test('keys give the same orders as the buttons', async ({ page }) => {
   expect((await press('KeyU')).rudderUp).toBe(true);
 });
 
+test('M starts the yacht engine with the sails down, and M again sets them as they were', async ({ page }) => {
+  await sail(page, 'yacht'); await openWater(page, { vx: 2 });
+  const field = page.locator('#gearDock [data-family=engine]'), lever = page.locator('#engineLever');
+  const now = () => page.evaluate(() => { const s = SAILING_GAME.state; return { engine: TackGear.command.engine, main: s.sailSet?.main ?? 1, jib: s.sailSet?.jib ?? 1, reef: Math.round(s.cruiserRig?.reefTarget ?? 0) }; });
+  await page.locator('#reefSetting').selectOption('1'); await page.clock.runFor(2500);
+  await expect(field).toContainText('Slukket'); await expect(lever).toBeHidden();
+  await page.keyboard.press('KeyM'); await page.clock.runFor(1000);
+  await expect(lever).toBeVisible(); await expect(page.locator('#sheetControl')).toBeHidden(); await expect(field).toBeHidden();
+  // The jib goes first, then the main, and the engine idles in neutral.
+  let s = await now(); expect(s.engine).toBe(0); expect(s.main).toBeGreaterThan(s.jib);
+  await page.clock.runFor(6500); s = await now(); expect([s.main, s.jib]).toEqual([0, 0]);
+  expect((await read(page)).engine.rpm).toBe(850);
+  await page.keyboard.down('ArrowUp'); await page.clock.runFor(700); await page.keyboard.up('ArrowUp'); await page.clock.runFor(100);
+  expect((await now()).engine).toBeGreaterThan(.4); await expect(page.locator('#engineOrder')).toContainText('Frem');
+  await page.keyboard.press('Space'); await page.clock.runFor(100); expect((await now()).engine).toBe(0);
+  await page.keyboard.press('KeyM'); await page.clock.runFor(8000);
+  s = await now(); expect(s).toEqual({ engine: undefined, main: 1, jib: 1, reef: 1 });
+  await expect(lever).toBeHidden(); await expect(page.locator('#sheetControl')).toBeVisible();
+});
+
+test('a boat without an engine says so', async ({ page }) => {
+  await sail(page, 'laser'); await page.keyboard.press('KeyM'); await page.clock.runFor(100);
+  await expect(page.locator('#toast')).toContainText('ingen motor'); expect(await orders(page)).toEqual({});
+});
+
+test('the engine lever on the yacht is the lever on the ferry', async ({ page }) => {
+  await sail(page, 'yacht'); await page.keyboard.press('KeyM'); await page.clock.runFor(500);
+  const shape = id => page.locator(id + ' .bridge-lever').evaluate(e => [...e.querySelectorAll('*')].map(n => n.tagName + '.' + n.className).join(' '));
+  const box = async id => { const b = await page.locator(id).boundingBox(); return [b.x, b.width].map(Math.round); };
+  const own = await shape('#engineLever'), place = await box('#engineLever');
+  await change(page, 'ferry'); await page.clock.runFor(500);
+  expect(await shape('#bridgeLever')).toBe(own); expect(await box('#bridgeLever')).toEqual(place);
+});
+
 test('a grey button says why and gives no order', async ({ page }) => {
   await sail(page, 'yacht'); await openWater(page, { vx: 4 });
   const anchor = await tool(page, 'anchor');
@@ -120,6 +159,77 @@ test('a grey button says why and gives no order', async ({ page }) => {
   await anchor.click({ force: true }); await page.clock.runFor(100);
   expect((await orders(page)).anchor).toBeUndefined();
   await expect(page.locator('#toast')).toContainText(/\S/);
+});
+
+test('the anchor shows and says each step, in its panel and with the panel closed', async ({ page }) => {
+  test.setTimeout(150000);
+  await sail(page, 'dinghy');
+  await page.evaluate(() => {
+    const { state, env } = SAILING_GAME, P = SailPhysics;
+    env.speed = 9; Object.assign(state, P.createState({ boatId: 'dinghy', x: 133, y: -140, time: state.time, theta: 2.1, vx: 0, vy: 0, sheet: 0 }, env));
+    // Sails down, so that she only drifts.
+    for (const type of ['main', 'jib']) SAILING_GAME.toggleSail?.(type);
+  });
+  const now = page.locator('.anchor-now'), picture = page.locator('.anchor-picture'), toast = page.locator('#toast'), rode = page.locator('.anchor-picture .rode');
+  await (await tool(page, 'anchor')).click(); await page.clock.runFor(400);
+  await expect(now).toHaveText('Ankeret falder mod bunden');
+  await expect(toast).toHaveText('Ankeret falder.');
+  await expect(picture).toHaveAttribute('data-tone', 'work');
+  await page.clock.runFor(8000);
+  await expect(now).toHaveText('Ankeret er på bunden. Linen løber ud');
+  const first = await rode.getAttribute('d');
+  await page.clock.runFor(8000);
+  expect(await rode.getAttribute('d')).not.toBe(first);
+  // With the panel closed the word stands in the dock.
+  await page.keyboard.press('Escape');
+  await expect(page.locator('#gearDock [data-family=harbour]')).toContainText('Anker line ud');
+  await page.keyboard.press('KeyY'); await page.clock.runFor(700);
+  await expect(toast).toHaveText('Båden hales op til ankeret.');
+  // Regret it with the button: she gives line again. Then bring the anchor home.
+  await (await tool(page, 'anchor')).click(); await page.clock.runFor(300);
+  await expect(now).toHaveText('Ankeret er på bunden. Linen løber ud');
+  await page.locator('.anchor-controls').getByRole('button', { name: 'Hæv ankeret (Y)' }).click();
+  await page.clock.runFor(40000);
+  expect((await read(page)).anchor.phase).toBe('stowed');
+  await expect(now).toHaveText('Ankeret er oppe');
+  await expect(page.locator('.anchor-controls').getByRole('button', { name: 'Kast ankeret (Y)' })).toBeVisible();
+});
+
+test('a knock is told once and leaves scratches in the side; fenders are squeezed and save the paint', async ({ page }) => {
+  test.setTimeout(150000);
+  await sail(page, 'dinghy');
+  const toast = page.locator('#toast');
+  // Drifts broadside into the quay in Faaborg at two knots.
+  const knock = async fenders => {
+    await page.evaluate(out => {
+      const { state, env } = SAILING_GAME, P = SailPhysics, n = { x: .9991, y: .0434 };
+      env.speed = 0; Object.assign(state, P.createState({ boatId: 'dinghy', x: 111.08, y: -65.09, time: state.time, theta: -1.5273, vx: 0, vy: 0, sheet: 0 }, env), { touch: undefined });
+      state.gear = out ? { fenders: 1 } : undefined; TackGear.order('fenders', out || null);
+      const gap = SailingGear.nearestDock(state, SailingBoats.get('dinghy')).distance - .45;
+      state.x += n.x * gap; state.y += n.y * gap; state.vx = n.x; state.vy = n.y;
+    }, fenders);
+    let squeezed = 0;
+    for (let i = 0; i < 24; i++) { await page.clock.runFor(100); squeezed = Math.max(squeezed, ...(await read(page)).fenders.press, 0); }
+    return page.evaluate(({ squeezed }) => {
+      const mesh = SAILING_GAME.scene.hull.getObjectByName('scratches'), { camera, sailor } = SAILING_GAME.scene;
+      return { squeezed, marks: SAILING_GAME.state.touch.marks.length, drawn: !!mesh?.visible && mesh.geometry.attributes.position.count, sway: sailor.position.length(), camera: camera.position.toArray().every(Number.isFinite) };
+    }, { squeezed });
+  };
+  const soft = await knock(true);
+  await expect(toast).toHaveText(/^Fenderne tog stødet mod kajen · \d,\d knob$/);
+  expect(soft).toMatchObject({ marks: 0, drawn: false, camera: true });
+  expect(soft.squeezed).toBeGreaterThan(.3);
+  const hard = await knock(false);
+  await expect(toast).toHaveText(/^Stødte mod kajen med \d,\d knob · skrammer i siden$/);
+  expect(hard.marks).toBeGreaterThan(0); expect(hard.drawn).toBeGreaterThan(20); expect(hard.sway).toBeLessThan(.1);
+  // They go with her out to sea, and a new start gives a clean boat.
+  await page.evaluate(() => { const { state } = SAILING_GAME; state.x = 0; state.y = -5000; });
+  await page.clock.runFor(1500);
+  const visible = () => page.evaluate(() => SAILING_GAME.scene.hull.getObjectByName('scratches').visible);
+  expect(await visible()).toBe(true);
+  await openWater(page);
+  await page.evaluate(() => { delete SAILING_GAME.state.touch; }); await page.clock.runFor(300);
+  expect(await visible()).toBe(false);
 });
 
 test('a hand on the helm takes over from the autopilot', async ({ page }) => {
@@ -151,7 +261,11 @@ test('the board answers a click on the boat, and a drag still looks around', asy
       if (SailingGearView.pick(SAILING_GAME.scene, x, y, 6) === 'board') return { x, y };
     return null;
   });
+  // A press opens the board's card, and the order is given there.
   await page.mouse.click(again.x, again.y);
+  expect(await orders(page)).toEqual({});
+  await expect(page.locator('#gearFold')).toHaveAttribute('aria-label', 'Sværd');
+  await page.locator('#gearFold').getByRole('button', { name: 'Halvt', exact: true }).click();
   expect(await orders(page)).toEqual({ board: .5 });
 });
 
@@ -175,6 +289,7 @@ const reach = page => page.evaluate(() => {
   if (more.checkVisibility() && !document.body.classList.contains('dock-open')) more.click();
   for (const group of document.querySelectorAll('#gearDock [data-family]')) {
     if (!group.checkVisibility()) continue;
+    if (group.dataset.tool) { found.push(group.dataset.tool); continue; }
     group.click();
     const fold = document.getElementById('gearFold').getBoundingClientRect();
     if (fold.left >= 0 && fold.right <= innerWidth && fold.top >= 0) found.push(...[...document.querySelectorAll('#gearFold button[data-tool]')].filter(b => b.checkVisibility()).map(b => b.dataset.tool));
@@ -187,6 +302,7 @@ const crowded = page => page.evaluate(() => {
   if (dock.left < 0 || dock.right > innerWidth || dock.top < 0 || dock.bottom > innerHeight + 1) out.push('dock');
   const list = [...document.querySelectorAll('#sailingDock .gear-pick,#sailingDock .keycap,#sailingDock .dock-reef select,#sailingDock .pose-buttons button')]
     .filter(e => e.checkVisibility()).map(e => [e.dataset.family || e.id || e.className, e.getBoundingClientRect()]);
+  for (const [name, box] of list) if (box.left < dock.left - 1 || box.right > dock.right + 1) out.push(name + ' outside');
   list.forEach(([a, p], i) => list.slice(i + 1).forEach(([b, q]) => {
     if (Math.min(p.right, q.right) - Math.max(p.left, q.left) > 1 && Math.min(p.bottom, q.bottom) - Math.max(p.top, q.top) > 1) out.push(a + '/' + b);
   }));
@@ -226,13 +342,22 @@ test('the fold-out opens from the keyboard and gives the helm back', async ({ pa
   await expect(page.locator('#sea')).toBeFocused();
 });
 
-test('the dock goes away and comes back, and she still answers her keys', async ({ page }) => {
+test('the dock goes narrow, then away, then comes back, and she still answers her keys', async ({ page }) => {
   await sail(page, 'yacht');
-  const dock = page.locator('#sailingDock'), tab = page.locator('#dockToggle');
+  const dock = page.locator('#sailingDock'), tab = page.locator('#dockToggle'), slim = page.locator('#slimDock');
+  await expect(slim).toBeHidden();
   await page.locator('button[data-family=sail]').click();
   await tab.click();
-  await expect(dock).toBeHidden(); await expect(page.locator('#gearFold')).toBeHidden();
+  await expect(dock).toBeHidden(); await expect(page.locator('#gearFold')).toBeHidden(); await expect(slim).toBeVisible();
   await expect(tab).toHaveAttribute('aria-expanded', 'false'); await expect(page.locator('#sea')).toBeFocused();
+  // The narrow dock says the same as the whole one, low in the middle.
+  await page.clock.runFor(300);
+  expect(await slim.textContent()).toContain(await page.locator('#speed').textContent());
+  const narrow = await slim.boundingBox(), screen = page.viewportSize();
+  expect(Math.abs(narrow.x + narrow.width / 2 - screen.width / 2)).toBeLessThan(2);
+  expect(narrow.height).toBeLessThan(100); expect(narrow.y + narrow.height).toBeLessThanOrEqual(screen.height);
+  await tab.click();
+  await expect(slim).toBeHidden(); await expect(dock).toBeHidden();
   // A tool's own controls still open, inside the screen.
   await page.keyboard.press('KeyF');
   const fold = page.locator('#gearFold');
@@ -246,12 +371,18 @@ test('the dock goes away and comes back, and she still answers her keys', async 
   await expect(dock).toBeVisible(); await expect(tab).toHaveAttribute('aria-expanded', 'true');
 });
 
-test('on a phone the steering keys stay when the dock is put away', async ({ browser }) => {
+test('on a phone the steering keys stay when the dock is narrow and when it is put away', async ({ browser }) => {
   const context = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true }), page = await context.newPage();
   await sail(page, 'laser');
-  await page.locator('#dockToggle').tap();
-  await expect(page.locator('#speedCard')).toBeHidden();
-  for (const id of ['steerLeftKey', 'steerRightKey', 'touchHaul', 'touchEase']) await expect(page.locator('#' + id)).toBeVisible();
+  for (const stage of ['narrow', 'away']) {
+    await page.locator('#dockToggle').tap(); await page.clock.runFor(300);
+    await expect(page.locator('#speedCard')).toBeHidden();
+    for (const id of ['steerLeftKey', 'steerRightKey', 'touchHaul', 'touchEase']) await expect(page.locator('#' + id)).toBeVisible();
+    if (stage === 'away') { await expect(page.locator('#slimDock')).toBeHidden(); continue; }
+    const slim = await page.locator('#slimDock').boundingBox(), key = await page.locator('#steerLeftKey').boundingBox();
+    expect(slim.x).toBeGreaterThanOrEqual(0); expect(slim.x + slim.width).toBeLessThanOrEqual(390);
+    expect(slim.y + slim.height).toBeLessThanOrEqual(key.y);
+  }
   await page.locator('#dockToggle').tap();
   await expect(page.locator('#speedCard')).toBeVisible();
   await context.close();

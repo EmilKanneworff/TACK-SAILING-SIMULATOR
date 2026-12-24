@@ -15,7 +15,7 @@ test('four crew move the actual mass and all three sails produce different downw
   for(let i=0;i<1200;i++){
    // Compare the rigs on the same point of sail. Code 0 is a light-air sail.
    const steer=P.clamp(3*P.wrap(s.theta-theta)+1.8*s.omega,-1,1);
-   P.step(s,{steer,steerDigital:false,trim:0,crewPose:2,spinnaker:Object.hasOwn(SailingBoats.cruiserSails,type),downwindType:type},field,1/60);
+   P.step(s,{steer,steerDigital:false,trim:0,crewPose:2,spinnaker:Object.hasOwn(SailingBoats.cruiserSails,type),downwindType:type,rig:{jibDown:Object.hasOwn(SailingBoats.cruiserSails,type)}},field,1/60);
    if(i%60===59)samples.push({speed:Math.hypot(s.vx,s.vy),heel:s.heel,drive:s.sail?.spinnaker?.drive||0,
     area:s.sail?.spinnaker?.area||0,hoist:s.spinnaker?.hoist||0,jib:s.sail?.jib?.drive});
   }
@@ -77,17 +77,22 @@ test('the working jib has its own camber and disappears from the rig when furled
   s.spinnaker={...s.spinnaker,type:'gennaker',hoist:1,fill:.85};
   P.refresh(s,field);
   scene.updateYachtBoat(s,field);
+  const beside={area:s.sail.jib.area,mesh:scene.jibMesh.visible,extra:scene.gennakerMesh.visible};
+  s.sailSet={main:1,jib:0,mainDown:false,jibDown:true};
+  P.refresh(s,field);
+  scene.updateYachtBoat(s,field);
   const lines=[scene.jibEdge,...scene.jibSheets,...scene.telltales.filter(t=>t.jib).map(t=>t.line)];
   const furled={area:s.sail.jib.area,drive:s.sail.jib.drive,mesh:scene.jibMesh.visible,
    lines:lines.map(line=>line.visible),stay:scene.forestay.visible,extra:scene.gennakerMesh.visible};
-  s.spinnaker.hoist=s.spinnaker.fill=0;
+  s.spinnaker.hoist=s.spinnaker.fill=0;s.sailSet=null;
   P.refresh(s,field);
   scene.updateYachtBoat(s,field);
-  return {standing,furled,restored:scene.jibMesh.visible&&lines.every(line=>line.visible)};
+  return {standing,beside,furled,restored:scene.jibMesh.visible&&lines.every(line=>line.visible)};
  });
  expect(data.standing.mainSide).toBe(-1);
  expect(data.standing.angle).toBeGreaterThan(.12);
  expect(data.standing.camber).toBeGreaterThan(0);
+ expect(data.beside).toEqual({area:32,mesh:true,extra:true});
  expect(data.furled).toMatchObject({area:0,drive:0,mesh:false,stay:true,extra:true});
  expect(data.furled.lines).not.toContain(true);
  expect(data.restored).toBe(true);
@@ -139,7 +144,7 @@ for(const {type,button,waiting,bearing} of [
   expect(filled.sp).toMatchObject({type,phase:'up',hoist:1,waitingFor:null});
   expect(filled.sp.fill).toBeGreaterThan(.45);
   expect(filled.drive).toBeGreaterThan(250);
-  expect(Math.abs(filled.jib)).toBeLessThan(.01);
+  expect(filled.jibArea).toBe(before.jibArea);
   expect(filled.visible).toEqual(['spinnaker','code0','gennaker'].map(name=>name===type));
   await operateExtraSail(page,button);
   await page.clock.runFor(4400);
@@ -179,7 +184,7 @@ test('hard-mode luff advice names the deployed sail and the button that lowers i
   await expect(page.locator(button)).toHaveAttribute('aria-pressed','true');
   await expect(page.locator(button)).toHaveAccessibleName(label);
   await expect(page.locator('#coachText')).toHaveText(label+' blafrer');
-  await expect(page.locator('#coachSub')).toHaveText('Fald af, eller tryk på '+label+' i sejlvælgeren for at tage sejlet ned. Fokken kommer automatisk tilbage.');
+  await expect(page.locator('#coachSub')).toHaveText('Fald af, eller tryk på '+label+' i sejlvælgeren for at tage sejlet ned.');
   await operateExtraSail(page,button);
   await page.clock.runFor(4800);
   const after=await page.evaluate(()=>({phase:SAILING_GAME.state.spinnaker.phase,

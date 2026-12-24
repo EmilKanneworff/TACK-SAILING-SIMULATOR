@@ -7,8 +7,8 @@
 // own marine wind profile.
 // Tolerance: 47 cruisers of 12.5 to 13.7 m and 8.5 to 11.5 t with an asymmetric
 // spinnaker lie within 12 % of their median at 6 knots and 10 % above.
-// The Racer sails with three in trapezes, 389 kg lighter than the certificate.
-// Where she is close to planing that is worth about 8 % more.
+// The Racer sails with four in trapezes, 309 kg lighter than the certificate.
+// Where she is close to planing that is worth about 3 % more.
 //
 // Laser: Day (2017), "Performance prediction for sailing dinghies", figure 5
 // and 8: best speed made good to windward and to leeward for an 80 kg sailor,
@@ -51,7 +51,7 @@ for (const [boatId, name, polar] of [
   ['yacht', 'Turbåd 43', { 6: { 60: 5.21, 90: 5.64, 150: 4.16 }, 12: { 60: 7.57, 90: 8.08, 150: 7.15 }, 20: { 60: 8.24, 90: 8.87, 150: 8.67 } }],
 ]) test(`${name} sails at her certificate's speeds in light, moderate and strong wind`, () => {
   for (const wind of [6, 12, 20]) for (const twa of [60, 90, 150]) {
-    const spread = wind === 6 ? .12 : .10, light = boatId === 'dinghy' && wind === 20 && twa > 60 ? .08 : 0;
+    const spread = wind === 6 ? .12 : .10, light = boatId === 'dinghy' && wind === 20 && twa > 60 ? .03 : 0;
     near(best(boatId, wind, 10, twa, COURSES[twa]), polar[wind][twa], spread, spread + light, `${name} ${wind} kn ${twa}°`);
   }
 });

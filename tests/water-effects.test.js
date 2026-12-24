@@ -43,8 +43,10 @@ test('a still hull makes no wake and a real bow impact produces spray',async({pa
 });
 test('laser cockpit mask follows its tapered opening when awash and seals when dry',async({page})=>{
  await page.clock.install();await page.goto(game);await page.waitForFunction(()=>window.SAILING_GAME);await page.click('#startButton');
- const result=await page.evaluate(()=>{const g=SAILING_GAME,w=g.scene,c=w.cockpitFor(),s=g.state;w.updateBoat(s,g.env,0);w.hull.updateMatrixWorld(true);const sample=(x,z)=>w.hull.localToWorld(new THREE.Vector3(x,(c.floorY+w.model.deckY)/2,z));const x=c.x1-.12,inside=sample(x,.20),outside=sample(x,.31);w.cockpitWet=true;const wet=[w.waterMaskedAt(inside),w.waterMaskedAt(outside)];w.cockpitWet=false;const dry=w.waterMaskedAt(inside);return {wet,dry,taper:w.waterUniforms.cockpitTaper.value};});
- expect(result.wet).toEqual([false,true]);expect(result.dry).toBe(true);expect(result.taper).toBeCloseTo(.82);
+ const result=await page.evaluate(()=>{const g=SAILING_GAME,w=g.scene,c=w.cockpitFor(),s=g.state;w.updateBoat(s,g.env,0);w.hull.updateMatrixWorld(true);const sample=(x,z,y=(c.floorY+w.model.deckY)/2)=>w.hull.localToWorld(new THREE.Vector3(x,y,z));const x=c.x1-.12,inside=sample(x,.20),outside=sample(x,.31);w.cockpitWet=true;const wet=[w.waterMaskedAt(inside),w.waterMaskedAt(outside)];w.cockpitWet=false;const dry=w.waterMaskedAt(inside);w.cockpitWet=true;const m=w.model,nose=(c.x1+c.noseX)/2,y=(SailingBoats.cockpitFloorAt(m,nose)+SailingBoats.deckAt(m,nose,0))/2;return {wet,dry,recess:[w.waterMaskedAt(sample(nose,.08,y)),w.waterMaskedAt(sample(nose,.20,y))]};});
+ expect(result.wet).toEqual([false,true]);expect(result.dry).toBe(true);
+ // In front of the well the opening narrows to a point, as on the class's deck diagram.
+ expect(result.recess).toEqual([false,true]);
 });
 test('only occupied wake sections are drawn and each vertex follows the wave surface',async({page})=>{
  await page.goto(game);

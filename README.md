@@ -185,27 +185,27 @@ Modellen bruger samme lokale vindfelt i pust og på vandet, men er ikke en målt
 
 ## Bådene og spileren
 
-Bådlisten består af Laserjolle (4,23 m), Racer 32 (9,75 m), Turbåd 43 (13,1 m), foilmonohull og foilkatamaran. De gamle interne identiteter `dinghy` og `yacht` er bevaret i live-protokollen af hensyn til kompatibilitet. Racer 32 er en fiktiv 9,75 m kølbåd. Sejlklar masse er 2.200 kg inklusive 760 kg ballast og tre besætningsmedlemmer på hver 80 kg. Position 3 flytter besætningen ud i trapez. Deres led og masse indgår i tyngdepunkt og inerti. Turbådens model vejer 9.600 kg inklusive fire besætningsmedlemmer på tilsammen 300 kg og har separat ballast og inerti. Besætningens fire positioner indgår i tyngdepunktet og følger den samme animation hos alle spillere. Billederne `assets/model-*.webp` er optaget fra spillets egne 3D-modeller.
+Bådlisten består af Laserjolle (4,23 m), Racer 32 (9,75 m), Turbåd 43 (13,1 m), foilmonohull og foilkatamaran. De gamle interne identiteter `dinghy` og `yacht` er bevaret i live-protokollen af hensyn til kompatibilitet. Racer 32 er en fiktiv 9,75 m kølbåd. Sejlklar masse er 2.034 kg inklusive 760 kg ballast og fire besætningsmedlemmer på hver 80 kg. Position 3 flytter besætningen ud i trapez. Deres led og masse indgår i tyngdepunkt og inerti. Turbådens model vejer 9.600 kg inklusive fire besætningsmedlemmer på tilsammen 300 kg og har separat ballast og inerti. Besætningens fire positioner indgår i tyngdepunktet og følger den samme animation hos alle spillere. Billederne `assets/model-*.webp` er optaget fra spillets egne 3D-modeller.
 
 Turbåd 43 har tre ekstra forsejl. **Code 0** er et fladt sejl på 90 m² til skæring og halvvind i let vind. Den hvide **gennaker** på 130 m² har en rundere facon til slør. **Spiler** på 145 m² sættes med spilerbom til dybt slør og læns. Hvert sejl har sit eget arbejdsområde i den relative vind. Arealer og grænser er spilkalibrering. [UK Sailmakers om Code 0 og asymmetriske sejl](https://www.uksailmakers.com/2025/04/11/code-zero-reaching-spinnaker/) · [North Sails om gennaker og symmetrisk spiler](https://www.northsails.com/blogs/north-sails-blog/selecting-the-right-downwind-sails-for-your-multihull)
 
-Racer 32 har én **gennaker** på 105 m², som sættes fra et bovspryd, der skydes ud under hejsningen. Den er stærkest omkring 130-150° fra vinden. Holder du for højt, eller blæser det for hårdt, krænger båden, og roret slipper, så hun skærer op. Slæk da gennakerens skøde helt, og fald af, eller tag sejlet ned. På let niveau venter besætningen i mere end cirka 11 m/s og tager sejlet ned, hvis båden bliver liggende.
+Racer 32 har én **gennaker** på 103 m², som sættes fra et bovspryd, der skydes ud under hejsningen. Den er stærkest omkring 130-150° fra vinden. Holder du for højt, eller blæser det for hårdt, krænger båden, og roret slipper, så hun skærer op. Slæk da gennakerens skøde helt, og fald af, eller tag sejlet ned. På let niveau venter besætningen i mere end cirka 11 m/s og tager sejlet ned, hvis båden bliver liggende.
 
-Åbn sejlvælgeren ved skødet, og tryk på et sejl for at sætte det eller tage det ned. Et nyt tryk undervejs vender sejlet om. Kontakten viser, hvad du har bedt om, og ikonet viser, hvor meget af sejlet der er oppe. Skødet følger det sejl, du senest har sat; **Trim** under et sejl vælger et andet.
+Åbn sejlvælgeren ved skødet, og tryk på et sejl for at sætte det eller tage det ned. Et nyt tryk undervejs vender sejlet om. Kontakten viser, hvad du har bedt om, og ikonet viser, hvor meget af sejlet der er oppe. Hvert sejl sættes for sig: At sætte ét sejl tager ikke et andet ned. Er flere sejl oppe, vises de som små billeder ved skødet. Tryk på et billede, eller på **Styr** i sejlvælgeren, for at vælge, hvilket sejl skødet styrer.
 
 Besætningen trimmer det ekstra sejl, indtil du selv regulerer skødet. Slækker du for meget, krøller forliget først og falder så sammen. Hal hjem, eller fald af, for at fylde sejlet igen. Haler du for hårdt, staller det og trækker mindre. Sejlet åbner sig først, når det næsten er oppe, og giver et ryk i båden, når det fyldes. Under en bomning skifter spilerbommen side, mens sejlet står foran stævnen.
 
 Slækker du storskødet helt på Racer 32 eller Turbåd 43, slækkes fokken også, så båden taber fart. Indstiller du fokkeskødet selv, bliver det stående.
 
-Åbn sejlvælgeren ved trimmet for at tage storsejlet ned eller rulle fokken ind på alle både med de sejl. Et nedtaget storsejl ligger på bommen, og Laserjollens sejl rulles om masten. Begge dele giver stadig en smule vindmodstand. Katamaranens stive vinge kan ikke tages ned på vandet. Brug **Lav kraft** i stedet.
+Åbn sejlvælgeren ved skødet for at tage storsejlet ned eller rulle fokken ind på alle både med de sejl. Et nedtaget storsejl ligger på bommen, og Laserjollens sejl rulles om masten. Begge dele giver stadig en smule vindmodstand. Katamaranens stive vinge kan ikke tages ned på vandet. Brug **Lav kraft** i stedet.
 
-Vælg ét ekstra sejl ved trimmet. Ved skift tages det første ned, før det næste sættes. Hver sætning eller bjærgning tager fire simulationssekunder, og fokken rulles ind, mens det ekstra sejl sættes. På **Svær** bliver det valgte sejl oppe ved kursændringer. Dugen blafrer og giver modstand, når den mister vinden. Fald af for at fylde sejlet igen, eller tryk på det valgte sejl for at tage det ned. På **Let** venter besætningen på en egnet kurs, bjærger sejlet efter fire sekunder uden for dets arbejdsområde og sætter det igen, når forholdene passer. Vælg **Reb storsejl** direkte i bundbjælken på Laserjollen, Racer 32 og Turbåd 43. På foilmonohullen hedder kontrollen **Reb begge sejl**. På foilkatamaranen reducerer **Vinge og fok** vingens belastning med fladere vingeflap og gør fokken mindre. Under **Instrumenter → Forsejl og skøde** kan du vælge mindre fok på Turbåd 43. På **Svær** vælger du her også, hvilket sejl trimskyderen og piletasterne regulerer.
+Vælg ét ekstra sejl ved skødet. Ved skift tages det første ned, før det næste sættes, for de deler fald. Hver sætning eller bjærgning tager fire simulationssekunder. Fokken bliver stående, til du selv ruller den ind. Bag et ekstra sejl får den kun lidt vind og tager lidt af det ekstra sejls kraft, så båden sejler bedst med fokken rullet ind. På **Svær** bliver det valgte sejl oppe ved kursændringer. Dugen blafrer og giver modstand, når den mister vinden. Fald af for at fylde sejlet igen, eller tryk på det valgte sejl for at tage det ned. På **Let** venter besætningen på en egnet kurs, bjærger sejlet efter fire sekunder uden for dets arbejdsområde og sætter det igen, når forholdene passer. Vælg **Reb storsejl** direkte i bundbjælken på Laserjollen, Racer 32 og Turbåd 43. På foilmonohullen hedder kontrollen **Reb begge sejl**. På foilkatamaranen reducerer **Vinge og fok** vingens belastning med fladere vingeflap og gør fokken mindre. Under **Instrumenter → Forsejl og skøde** kan du vælge mindre fok på Turbåd 43. På **Svær** vælger du her også, hvilket sejl skødet og piletasterne styrer.
 
 Katamaranen har et opdelt stift vingeprofil med flap og en separat, blød fok. Vinge og fok tæller tilsammen 260 m² i kraftmodellen; flap og profil er dele af vingens areal og giver ikke et ekstra areal. Vingens flap, twist og fokkens vinkel skifter gradvist. Seksbrowserkontrollen bruger den rigtige live-tjeneste; bådkontakt er også kontrolleret med to rigtige klienter. Det fulde seksbådsløb brugte seks Laserjoller, mens den særskilte rigprøve omfattede alle fem bådtyper.
 
 ## Bådenes udstyr
 
-Hver båd viser kun det udstyr, den har. Knapperne ligger i bundbjælken. Sværd, ror, anker, sejl, kicker og skødevogn kan også trykkes på selve båden. En grå knap viser hvorfor, den ikke kan bruges nu. Hjælpen (H) viser listen for den valgte båd. Fanen på bjælkens kant eller tasten 7 skjuler bjælken. På en telefon bliver styreknapperne stående.
+Hver båd viser kun det udstyr, den har. Knapperne ligger i bundbjælken. Alt kan også trykkes på selve båden: Peg på en del, så lyser den op med sit navn. Et tryk åbner et kort med alt, delen kan. Sejl, der er nede, sættes fra det sted, de ligger: bommen, forstaget eller fordækket. Knappen med hånden viser navnene på alle dele. Den sidder på bjælkens kant og på en telefon i menuen. Så finder man også dem, der er skjult bag et sejl. En grå knap viser hvorfor, den ikke kan bruges nu. Hjælpen (H) viser listen for den valgte båd. Fanen på bjælkens kant eller tasten 7 skjuler bjælken. På en telefon bliver styreknapperne stående.
 
 | Tast | Funktion | Laserjolle | Racer 32 | Turbåd 43 | AC75 og AC72 | Færgen |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -217,14 +217,16 @@ Hver båd viser kun det udstyr, den har. Knapperne ligger i bundbjælken. Sværd
 | O | Bomsikring | | | ja | | |
 | J | Sværd | ja | | | | |
 | U | Ror op og ned | ja | | | | |
-| Komma, N, punktum | Motor ned, neutral og op | | | ja | | egne taster |
+| M | Motor til og fra. Sejlene tages ned og sættes igen | | | ja | | altid til |
 | P | Autopilot | | | ja | | ja |
 | Y, 8, 9 | Anker, kortere og længere line | ja | ja | ja | ja | ja |
-| M | Fortøj ved bro | ja | ja | ja | ja | ja |
+| 4 | Fortøj ved bro | ja | ja | ja | ja | M |
 | 6 | Fendere | | ja | ja | | ja |
 | 5 | Bøje | | | ja | | |
 
-Værktøjerne står samlet i `assets/gear-panel.js`, og `assets/gear-view.js` tegner udstyret på båden. `assets/gear-dock.js` samler knapperne i bundbjælken: ét felt for hver gruppe (Sejltrim, Sværd og ror, Havn), som folder ud over bjælken ligesom Reb. Kræfterne er beskrevet i `docs/udstyr.md`, og ordrerne i `docs/udstyr-aftale.md`.
+Når motoren er til, styres Turbåd 43 som færgen: ↑ og ↓ flytter gashåndtaget og standser i neutral, N eller mellemrum er neutral, og X bremser. Håndtaget er det samme på begge både og ligger i `assets/ferry-bridge.js`; `assets/engine-lever.js` tilføjer sejlene. Trykker du M igen, sættes de sejl, der stod før, og blæser det 10 m/s eller mere, foreslår spillet et reb.
+
+Værktøjerne står samlet i `assets/gear-panel.js`, og `assets/gear-view.js` tegner udstyret på båden. `assets/gear-dock.js` samler knapperne i bundbjælken: ét felt for hver gruppe (Sejltrim, Sværd og ror, Havn), som folder ud over bjælken ligesom Reb. `assets/part-grips.js` ved, hvor på båden hver del sidder, `assets/part-actions.js` giver en liste over alt, delen kan, og `assets/part-card.js` viser listen som et kort ved delen. Kræfterne er beskrevet i `docs/udstyr.md`, og ordrerne i `docs/udstyr-aftale.md`.
 
 ## Færgen Lillebjørn
 
@@ -235,7 +237,8 @@ I havnene dæmper moler og kajer bølgerne. Spillet ser efter åbent vand i 16 r
 | Tast | Virkning |
 | --- | --- |
 | ↑ ↓ | Gashåndtag frem og bak. Det standser i neutral. |
-| N | Stop |
+| N | Neutral: skruen kobles fra, og færgen glider videre |
+| X | Brems: motoren bakker selv, til færgen ligger stille |
 | ← → | Ror |
 | Q E | Bovpropel. Q skubber vand mod bagbord, så stævnen drejer mod styrbord. E gør det modsatte. |
 | F | Sænk eller hæv agterrampen |
@@ -286,7 +289,7 @@ På Racer 32 læner besætningen sig ud i trapez i position 3. Se [fysikgennemga
 
 ### Grafikkvalitet
 
-**Menu → Grafikkvalitet** har fem trin. **Auto** skifter selv mellem Lav, Mellem og Høj efter computerens fart. **Ultra** vælges kun af spilleren og kræver et godt grafikkort. Det giver himmel i 8192 pixels bredde, træer med blade, marker og levende hegn på bakkerne, skarpere spejlinger og skygger, finere bølger og op til dobbelt skærmopløsning. Den ekstra himmel på cirka 1 MB hentes først, når Ultra vælges.
+**Menu → Grafikkvalitet** har fem trin. **Auto** skifter selv mellem Lav, Mellem og Høj efter computerens fart. **Ultra** vælges kun af spilleren og kræver et godt grafikkort. Det giver solglimt, der blænder, bløde skygger i hjørner (`assets/film.js`), de fineste krusninger på vandet, himmel i 8192 pixels bredde, træer med blade, marker og levende hegn på bakkerne, skarpere spejlinger og skygger, finere bølger og op til dobbelt skærmopløsning. Den ekstra himmel på cirka 1 MB hentes først, når Ultra vælges.
 
 ### Vægt og kamera
 

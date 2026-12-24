@@ -25,18 +25,24 @@ const GEAR={
  ferry:['anchor','pilot','berth','fenders']
 };
 const VANG=.55;
-// Anchor mass, chain and rope lengths, chain mass per metre, hauling speed and
-// pull. The stretch of the rope is its stiffness EA in newtons. The AC boats
-// carry none in a race: theirs is what a cruising boat of their length and
-// windage would carry, handled from the chase boat.
+// Anchor mass, chain and rope lengths, chain mass per metre and the pull of the
+// windlass or the crew. The stretch of the rope is its stiffness EA in newtons.
+// The AC boats carry none in a race: theirs is what a cruising boat of their
+// length and windage would carry, handled from the chase boat.
 const ANCHOR={
- laser:{mass:2.5,chain:2,rope:48,chainMass:.7,EA:2e4,pay:1.2,haul:.55,pull:260,maxDepth:18},
- dinghy:{mass:10,chain:6,rope:85,chainMass:1.4,EA:6e4,pay:1.2,haul:.5,pull:380,maxDepth:26},
- yacht:{mass:20,chain:60,rope:70,chainMass:2.3,EA:1.5e5,pay:.8,haul:.45,pull:5000,maxDepth:32},
- ac75:{mass:35,chain:20,rope:100,chainMass:2.3,EA:1.8e5,pay:1.2,haul:.45,pull:4000,maxDepth:30},
- ac72:{mass:45,chain:20,rope:100,chainMass:2.3,EA:1.8e5,pay:1.2,haul:.45,pull:4000,maxDepth:30},
- ferry:{mass:70,chain:110,rope:0,chainMass:4,EA:1e7,pay:.8,haul:.3,pull:11000,maxDepth:30}
+ laser:{mass:2.5,chain:2,rope:48,chainMass:.7,EA:2e4,pull:260,maxDepth:18},
+ // Her line goes to a cockpit winch. Two hands alone lose to a fresh wind.
+ dinghy:{mass:10,chain:6,rope:85,chainMass:1.4,EA:6e4,pull:1200,maxDepth:26},
+ yacht:{mass:20,chain:60,rope:70,chainMass:2.3,EA:1.5e5,pull:5000,maxDepth:32},
+ ac75:{mass:35,chain:20,rope:100,chainMass:2.3,EA:1.8e5,pull:4000,maxDepth:30},
+ ac72:{mass:45,chain:20,rope:100,chainMass:2.3,EA:1.8e5,pull:4000,maxDepth:30},
+ ferry:{mass:70,chain:110,rope:0,chainMass:4,EA:1e7,pull:11000,maxDepth:30}
 };
+// How fast the line runs, in m/s. By the owner's choice this is a game's pace:
+// a yacht's windlass really makes .3 to .5 m/s, so hauling is seven to ten
+// times too quick. The pull is not, so the boat's weight on the line still slows it.
+// The fall is close to the real one for an anchor with its chain.
+const LINE_SPEED={fall:2.4,pay:3.2,haul:3.4,start:2.5};
 // Holding power as a multiple of the anchor's weight, on a level pull, and how
 // deep the flukes can dig.
 const BOTTOM={
@@ -45,13 +51,21 @@ const BOTTOM={
 };
 // Mooring lines: stiffness EA and the pull of the crew that takes them in.
 const LINE={laser:[1.5e4,120],dinghy:[6e4,450],yacht:[1.2e5,900],ac75:[1.6e5,1800],ac72:[1.6e5,1800],ferry:[2.4e5,1600]};
-const FENDER={dinghy:.18,yacht:.25,ferry:.25};
+// Air-filled fenders, in metres: how thick and how long they are, and where they
+// hang on each side, as a share of her length from the middle. The sizes follow
+// the usual rule, an inch of thickness for every four or five feet of boat and
+// one fender for every ten feet.
+const FENDER={
+ dinghy:{across:.20,length:.58,at:[-.32,-.13,.05,.21]},
+ yacht:{across:.25,length:.76,at:[-.32,-.13,.05,.21]},
+ ferry:{across:.35,length:1,at:[-.36,-.14,.08,.27]}
+};
 // How long the crew hauls before they say what is wrong.
 const BERTH_SECONDS=25;
 const LINE_ORDER=[[.42,.22],[-.42,-.22],[.20,-.32],[-.20,.32]];
 // Yacht: 37.5 kW saildrive diesel with a three-blade folding propeller.
 const ENGINE={revs:19.6,diameter:.46,kt0:.300,kt1:.360,wake:.08,astern:.45,idle:.28,spoolSeconds:2.2,reverseSeconds:1.3,clutchSeconds:.6,
- idleDrag:7,sternDrag:110,walkAstern:.045,walkAhead:.008,race:.42,position:{x:-2.3,y:-1.02,z:0},idleRpm:850,maxRpm:3000};
+ idleDrag:7,sternDrag:110,walkAstern:.045,walkAhead:.008,race:.42,position:{x:-2.3,y:-1.02,z:0},idleRpm:850,maxRpm:3000,startRate:620};
 // Buoys lie just outside the harbours, with room to swing, in 13-14 m of water
 // and at least 85 m from the routes and marks on the chart.
 const buoys=[['faaborg-1','Faaborg 1',133,-140],['faaborg-2','Faaborg 2',313,-110],['dyreborg-1','Dyreborg 1',-286,-611],
@@ -99,7 +113,7 @@ function sanitize(order){
  return out;
 }
 const unusual=o=>o.board!=null&&o.board<1||o.rudderUp||o.anchor||o.release||o.heaveTo||o.vang!=null&&o.vang!==VANG||
- !!o.traveller||o.preventer||o.pilot&&o.pilot.mode!=='off'||o.mooring||!!o.engine||!!o.furl||o.berth||o.fenders;
+ !!o.traveller||o.preventer||o.pilot&&o.pilot.mode!=='off'||o.mooring||o.engine!=null||!!o.furl||o.berth||o.fenders;
 // The order that keeps the boat as she is, for a player who comes back.
 function orders(s){
  const out={...(s?.gear?.ask||{})};
@@ -109,7 +123,7 @@ function orders(s){
 
 // ---- What can be done now -------------------------------------------------
 const speedOf=s=>Math.hypot(s.vx-(s.waterX||0),s.vy-(s.waterY||0));
-const bowPoint=c=>({x:c.hullSections.at(-1)[0],y:c.deckY+.05,z:0});
+const bowPoint=c=>({x:c.stemHead?.x??c.hullSections.at(-1)[0],y:c.stemHead?.y??c.deckY+.05,z:0});
 const depthAt=(s,c)=>{const p=root.SailPhysics.bodyPoint(s,bowPoint(c));return -bedAt(p.x,p.y);};
 // Main sheet and how far the jib is hauled to windward, in degrees.
 const HOVE={dinghy:{sheet:.40,jib:63},yacht:{sheet:.42,jib:62}};
@@ -184,7 +198,12 @@ function prepare(s,c,env,dt,ctrl,order,rescue){
  if(c.id==='ac75')follow('jibLoose',ask.release&&!down?1:0,0,1);
  if(has(c,'traveller'))follow('traveller',clamp(ask.traveller||0,-1,1),0,.6);
  if(has(c,'furl'))follow('furl',clamp(ask.furl||0,0,1),0,.10);
- if(has(c,'fenders'))follow('fenders',ask.fenders?1:0,0,.28);
+ if(has(c,'fenders')){
+  // With the hull hard against the quay there is no room to get them down.
+  // The crew leans on them until she comes off a little.
+  const jammed=ask.fenders&&g.fenders>.8&&g.fenders<1&&s.ground?.fenders?.press.some(x=>x>.5);
+  follow('fenders',ask.fenders?jammed?.98:1:0,0,.28);
+ }
  if(has(c,'engine'))engineOrder(g,down?0:ask.engine,dt);
  if(c.kind!=='motor')sheets(s,c,g,ask,out,down,dt);
  if(has(c,'preventer'))preventer(s,c,g,ask.preventer&&!down);
@@ -196,19 +215,22 @@ function prepare(s,c,env,dt,ctrl,order,rescue){
   else if(!g.mooring&&available(s,env,'mooring').ok){const near=nearestBuoy(s,c);g.mooring={buoy:near.id,rest:near.distance+.3,tension:0};}
  }
  if(!down)anchorOrder(s,c,g,ask,env,dt);
+ else if(g.anchor)g.anchor.run=0;
  const lying=g.anchor&&g.anchor.phase!=='dropping'||g.mooring||g.berth||g.engine;
  if(lying||g.lying)g.lying=move(g.lying??0,lying?1:0,dt/3);
  return out;
 }
+// Null is a stopped engine and 0 one that idles in neutral. The starter turns
+// it for a good second before it runs, and only a running engine takes a gear.
 function engineOrder(g,order,dt){
- if(!order&&!g.engine)return;
+ if(order==null&&!g.engine)return;
  const e=g.engine??={order:0,shaft:0,thrust:0,wash:0,rpm:0},p=ENGINE;
  e.order=clamp(finite(order)?order:0,-1,1);
- const asked=Math.abs(e.order),target=asked<.04?0:Math.sign(e.order)*mix(p.idle,1,(asked-.04)/.96),against=target*e.shaft<0;
+ const asked=Math.abs(e.order),runs=e.rpm>=p.idleRpm*.95,target=asked<.04||!runs?0:Math.sign(e.order)*mix(p.idle,1,(asked-.04)/.96),against=target*e.shaft<0;
  const pace=against?p.reverseSeconds:target&&Math.abs(e.shaft)<p.idle?p.clutchSeconds/p.idle:p.spoolSeconds;
  e.shaft=move(e.shaft,against?0:target,dt/pace);
  const wanted=order==null&&!e.shaft?0:p.idleRpm+(p.maxRpm-p.idleRpm)*clamp((Math.abs(e.shaft)-p.idle)/(1-p.idle),0,1);
- e.rpm=move(e.rpm,wanted,1400*dt);
+ e.rpm=move(e.rpm,wanted,(wanted&&!runs?p.startRate:1400)*dt);
  if(order==null&&!e.shaft&&!e.rpm)delete g.engine;
 }
 // Letting go and heaving to both borrow the sheets. The trim the sailor had is
@@ -416,32 +438,60 @@ function catenary(k,rode,height,X){
  const H=Math.exp((low+high)/2),r=settle(k,rode,height,H);
  return {H,V:r.V,uplift:r.q>1?(r.q-1)*89.5*DEG:0,q:r.q};
 }
+// With less line than this times the depth the pull is steep, 26 degrees, and
+// the anchor can be broken out. That takes a moment: the flukes have to let go.
+const SHORT=2.3,BREAK_SECONDS=1.3;
 function anchorOrder(s,c,g,ask,env,dt){
- const k=ANCHOR[c.id],wants=!!ask.anchor;let a=g.anchor;
+ const k=ANCHOR[c.id],wants=!!ask.anchor,P=root.SailPhysics;let a=g.anchor;
  if(!a){
   if(!wants||!available(s,env,'anchor').ok)return;
-  a=g.anchor={phase:'dropping',x:s.x,y:s.y,bed:0,fall:0,rode:0,wanted:null,set:0,slide:0,load:0,tension:0,uplift:0,capacity:0,bottom:'sand',dragging:false};
+  a=g.anchor={phase:'dropping',x:s.x,y:s.y,bed:0,fall:0,rode:0,wanted:null,run:0,set:0,slide:0,load:0,tension:0,uplift:0,capacity:0,tight:0,back:0,held:false,bottom:'sand',dragging:false};
  }
- const P=root.SailPhysics,bow=P.bodyPoint(s,bowPoint(c)),full=k.chain+k.rope;
- if(a.phase==='dropping'||a.phase==='weighing'&&a.fall!=null){
-  // It hangs under the bow, on its way down or up.
-  a.x=bow.x;a.y=bow.y;a.bed=bedAt(bow.x,bow.y);
-  const height=bow.z-a.bed;
+ const bow=P.bodyPoint(s,bowPoint(c)),full=k.chain+k.rope,off=()=>Math.hypot(a.x-bow.x,a.y-bow.y);
+ // The line gathers speed and slows down again; it never jumps.
+ const run=(speed,left)=>a.run=move(a.run??0,Math.sign(speed)*Math.min(Math.abs(speed),Math.sqrt(2*LINE_SPEED.start*Math.max(0,left))+.1),LINE_SPEED.start*dt);
+ if(a.fall!=null){
+  // Free of the bottom: on its way down, or broken out and on its way home.
+  if(wants&&a.phase==='weighing')a.run=0;
   a.phase=wants?'dropping':'weighing';
-  a.fall=wants?a.fall+k.pay*1.3*dt:Math.max(0,a.fall-k.haul*1.3*dt);a.rode=a.fall;
-  if(wants&&a.fall>=height){
-   Object.assign(a,{phase:'down',rode:height*1.05,set:0,slide:0,bottom:bottomAt(a.x,a.y,-a.bed),scopeHeight:height});delete a.fall;
-  }else if(!wants&&!a.fall)delete g.anchor;
+  if(wants){
+   a.run=move(a.run??0,LINE_SPEED.fall,6*dt);a.fall+=a.run*dt;
+   // It follows the bow until it is in the water. From there it goes straight
+   // down while the boat drifts on.
+   if(a.fall<bow.z){a.x=bow.x;a.y=bow.y;}
+   a.bed=bedAt(a.x,a.y);a.rode=Math.hypot(a.fall,off());
+   const height=bow.z-a.bed;
+   if(a.fall>=height){Object.assign(a,{phase:'down',rode:Math.hypot(height,off())*1.05,set:0,slide:0,tight:0,back:0,held:false,bottom:bottomAt(a.x,a.y,-a.bed),scopeHeight:height});delete a.fall;}
+   return;
+  }
+  a.fall=Math.max(0,a.fall+run(-LINE_SPEED.haul,a.fall+.05)*dt);a.rode=a.fall;
+  if(!a.fall){delete g.anchor;return;}
+  // The line is taut. The anchor slides in along the bottom until the line is
+  // nearly as short as the depth, and then lifts and swings in under the bow.
+  a.bed=bedAt(a.x,a.y);
+  const height=bow.z-a.bed,away=off(),near=a.fall>height?Math.min(away,Math.sqrt(a.fall*a.fall-height*height)):Math.min(away*Math.exp(-dt/.7),a.fall*.8);
+  const reach=Math.min(a.fall,Math.max(near,away-LINE_SPEED.haul*1.5*dt));
+  if(away>1e-6){a.x=bow.x+(a.x-bow.x)*reach/away;a.y=bow.y+(a.y-bow.y)*reach/away;}
   return;
  }
  a.phase=wants?'down':'weighing';
  const height=bow.z-a.bed;
  // Five times the depth unless the sailor asks for another length.
  a.wanted=wants?clamp(finite(ask.rode)&&ask.rode>0?ask.rode:5*a.scopeHeight,a.scopeHeight*1.05,full):0;
- // The windlass, or the crew, stops when the line pulls harder than they do.
- if(a.rode<a.wanted)a.rode=Math.min(a.wanted,a.rode+k.pay*dt);
- else if(a.rode>a.wanted)a.rode=Math.max(a.wanted,a.rode-k.haul*clamp(1-a.tension/k.pull,0,1)*dt);
- if(!wants&&a.rode<height*1.06){a.fall=height;a.load=a.tension=a.capacity=a.uplift=0;a.dragging=false;}
+ // The windlass, or the crew, slows down under load and stops when the line
+ // pulls as hard as they do.
+ // While the boat is pulled up to the anchor they haul with little more
+ // than half their strength, unless it can stand more. Close to it they stop for a moment
+ // and then use it all, to break it out.
+ if(wants||a.rode>SHORT*height)delete a.heave;else a.heave=(a.heave??0)+dt/BREAK_SECONDS;
+ const left=Math.abs(a.wanted-a.rode),force=a.heave>1?k.pull:a.heave?Math.min(k.pull,.8*a.capacity+1):clamp(.95*a.capacity,.55*k.pull,k.pull);
+ if(a.rode<a.wanted)a.rode=Math.min(a.wanted,a.rode+Math.max(0,run(LINE_SPEED.pay,left))*dt);
+ else if(a.rode>a.wanted)a.rode=Math.max(a.wanted,a.rode+Math.min(0,run(-LINE_SPEED.haul*clamp((1-a.tension/force)/.7,0,1),left))*dt);
+ else a.run=0;
+ // Straight up and down nothing keeps it in the ground.
+ if(!wants&&(a.loose||a.rode<height*1.06)){
+  a.fall=a.rode;a.load=a.tension=a.capacity=a.uplift=a.set=a.tight=0;a.dragging=a.held=false;delete a.loose;delete a.heave;delete a.speed;
+ }
 }
 function anchorLoad(s,c,g,frame,dt,pull){
  const a=g.anchor;if(!a||a.fall!=null)return;
@@ -452,18 +502,25 @@ function anchorLoad(s,c,g,frame,dt,pull){
  const below=bow.z-bedAt(bow.x,bow.y);
  if(Math.max(bow.z-a.bed,below)>=a.rode*.995&&below>=a.rode*.995){
   // Dragged off into deep water. It hangs free until the bottom comes up again.
-  Object.assign(a,{x:bow.x,y:bow.y,bed:bow.z-below,set:0,load:0,tension:0,capacity:0,uplift:0,speed:0,dragging:true});return;
+  Object.assign(a,{x:bow.x,y:bow.y,bed:bow.z-below,set:0,load:0,tension:0,capacity:0,uplift:0,speed:0,tight:0,held:false,dragging:true});return;
  }
  const line=catenary(k,a.rode,clamp(bow.z-a.bed,.2,a.rode*.995),X),nx=X?dx/X:0,ny=X?dy/X:0;
  const v=P.pointMotion(s,P.bodyOffset(s,point),frame),away=-(v.x*nx+v.y*ny);
- const drag=line.H?clamp(.25*c.mass*away*line.H/(line.H+.01*c.mass*G),-line.H,line.H):0,H=line.H+drag;
- pull(point,H*nx,H*ny,-line.V);
- a.load=H;a.tension=Math.hypot(H,line.V);a.uplift=line.uplift;
  // It holds until the pull is greater than the bottom can take. Then it
  // ploughs. A slow, level pull digs it in; a fast drag tears it loose.
- const kind=BOTTOM[a.bottom],most=k.mass*G*kind.hold*angleHold(a.uplift);
+ const kind=BOTTOM[a.bottom],most=k.mass*G*kind.hold*angleHold(line.uplift);
  a.capacity=most*(.18+.82*a.set);
- const speed=line.H>a.capacity?Math.min(1.2,(line.H-a.capacity)/(1.4*a.capacity+40)):0;
+ // Hauled home at a steep angle it is not dragged but broken out.
+ if(a.heave>1&&line.uplift>0&&line.H>a.capacity)a.loose=true;
+ const resist=1.4*a.capacity+40,ploughs=a.capacity+1.2*resist;let speed=line.H>a.capacity?Math.min(1.2,(line.H-a.capacity)/resist):0;
+ // A taut chain hardly stretches, so a wave can ask for any pull. The boat
+ // never feels more than the anchor gives while it ploughs through the bottom.
+ // Hauled in or towed faster than that it comes along: the line gets no longer.
+ if(line.H>ploughs)speed+=Math.max(0,X-Math.sqrt(Math.max(0,a.rode**2-(bow.z-a.bed)**2))*(1+ploughs/k.EA))/dt;
+ const share=line.H>a.capacity?Math.min(1,ploughs/line.H):1,HL=line.H*share,V=line.V*share;
+ const drag=HL?clamp(.25*c.mass*away*HL/(HL+.01*c.mass*G),-HL,HL):0,H=HL+drag;
+ pull(point,H*nx,H*ny,-V);
+ a.load=H;a.tension=Math.hypot(H,V);a.uplift=line.uplift;
  if(speed){
   a.x-=nx*speed*dt;a.y-=ny*speed*dt;a.bed=bedAt(a.x,a.y);a.bottom=bottomAt(a.x,a.y,-a.bed);
   a.set=clamp(a.set+(speed<.35?1/1.2:-1/1.5)*speed*dt,0,BOTTOM[a.bottom].dig);
@@ -471,6 +528,22 @@ function anchorLoad(s,c,g,frame,dt,pull){
  }else a.slide*=Math.exp(-dt/8);
  a.speed=speed;
  a.dragging=a.dragging?a.slide>.6:a.slide>2.2&&speed>.02;
+ // How much of the line has left the bottom, and whether the boat has come to
+ // rest on it. Smoothed, so that a wave does not change the word on the screen.
+ a.tight=(a.tight??0)+(Math.min(1,line.q)-(a.tight??0))*-Math.expm1(-dt/.8);
+ a.back=(a.back??0)+(away-(a.back??0))*-Math.expm1(-dt/1.5);
+ a.held=a.held?a.tight>.01&&!a.dragging:a.tight>.05&&a.back<.08&&speed<.02;
+}
+// Where the anchor is in its work, for everything that shows or says it.
+function anchorStage(a){
+ if(!a)return 'stowed';
+ if(a.fall!=null)return a.phase==='dropping'?'falling':'lifting';
+ if(a.phase==='weighing')return a.heave?'breaking':'hauling';
+ if(a.dragging)return 'dragging';
+ if(a.wanted==null||a.wanted-a.rode>1)return 'paying';
+ if(a.rode-a.wanted>1)return 'shortening';
+ if(a.speed>.02)return 'digging';
+ return a.held?'holding':a.tight>.03?'tightening':'slack';
 }
 
 // ---- Lines to a buoy or a quay -------------------------------------------
@@ -504,7 +577,7 @@ function nearestDock(s,c){
  const edges=world()?.docksNear?.(s.x,s.y);if(!edges)return null;
  const P=root.SailPhysics,a=P.axes(s.theta),half=(c.hullOffsets?.at(-1)??0);let best=null;
  for(const fraction of [-.45,-.22,0,.22,.48]){
-  const x=fraction*c.length,p={x:s.x+x*a.fx,y:s.y+x*a.fy},beam=half+root.SailingBoats.halfBeamAt(c,x);
+  const x=fraction*c.length,p={x:s.x+x*a.fx,y:s.y+x*a.fy},beam=half+root.SailingBoats.sideBeamAt(c,x);
   for(const e of edges){
    const q=onEdge(e,p.x,p.y),distance=q.distance-e.half-beam;
    if(!best||distance<best.distance)best={id:e.id,x:q.x,y:q.y,distance,side:Math.sign((q.x-p.x)*a.rx+(q.y-p.y)*a.ry)||1};
@@ -543,7 +616,7 @@ function berthOrder(s,c,g,env,order,dt){
  if(next<LINE_ORDER.length&&b.time>1.5+2.5*next){
   b.made=next+1;
   const [from,lead]=LINE_ORDER[next],P=root.SailPhysics,a=P.axes(s.theta),x=from*c.length;
-  const point={x,y:c.deckY,z:b.side*((c.hullOffsets?.at(-1)??0)+root.SailingBoats.halfBeamAt(c,x)*.95)},p=P.bodyPoint(s,point);
+  const point={x,y:c.deckY,z:b.side*((c.hullOffsets?.at(-1)??0)+root.SailingBoats.sideBeamAt(c,x)*.95)},p=P.bodyPoint(s,point);
   const wx=p.x+lead*c.length*a.fx,wy=p.y+lead*c.length*a.fy;let best=null;
   for(const e of world().docksNear(s.x,s.y)||[]){const q=onEdge(e,wx,wy);if(!best||q.distance<best.distance)best=q;}
   const target=best&&{x:best.x,y:best.y,height:portAt(best.x,best.y)?.deck??1.3};
@@ -562,7 +635,7 @@ function berthLoad(s,c,g,frame,dt,pull){
  if(b.lines.some(l=>gapTo(s,l.from,l.to)>l.rest+c.length+15)){delete g.berth;return;}
  // Alongside is against the fenders or the quay itself, or within a step of it
  // where the hull is kept off by its own shape.
- const lying=dock&&(dock.distance<.35+(g.fenders?FENDER[c.id]*.6:0)||s.ground?.dockId===dock.id&&dock.distance<.6);
+ const lying=dock&&(dock.distance<.35+(g.fenders?FENDER[c.id].across*.6:0)||s.ground?.dockId===dock.id&&dock.distance<.6);
  for(const l of b.lines){
   l.tension=tether(s,c,frame,l.from,l.to,l.rest,pull);
   if(b.phase!=='taking'||b.off!=null)continue;
@@ -587,12 +660,146 @@ function berthLoad(s,c,g,frame,dt,pull){
 }
 
 // ---- Fenders --------------------------------------------------------------
-const fenderPad=(s,c)=>(FENDER[c.id]||0)*(s.gear?.fenders??0);
-// Acceleration of a hull station against the quay. The fender gives first; a
-// hit that flattens it meets the hard side behind it.
-function fenderForce(pad,penetration,approach,hard){
- const soft=clamp(62*Math.min(penetration,pad)-13*approach,0,28);
- return penetration>pad?soft+hard(penetration-pad):soft;
+// A fender is a bag of air in a skin of vinyl. Squeezed by the share s of its
+// thickness it lies flat over a width of pi/2 * D * s, and the air behind that
+// patch has 1-s^2 of its room left, so the pressure climbs like p*V^1.4. With a
+// skin that does not stretch this gives the force and energy in the catalogues
+// of large pneumatic fenders within a tenth. A vinyl skin does stretch, and
+// only STRETCH of the rise is left. With two thirds of its thickness gone it
+// bulges out to the sides and pushes no harder. The stretch, the LOSS in the
+// skin and that limit, FLAT, are estimates.
+const AIR=101325,FILL=15000,STRETCH=.4,LOSS=.4,FLAT=.68;
+// What the crew can push with to get a fender down in a narrow gap, in newtons.
+const SHOVE=700;
+function fenderForce(f,squeeze,closing){
+ const s=clamp(squeeze,0,FLAT);
+ if(!s)return 0;
+ const pressure=FILL+STRETCH*(AIR+FILL)*((1-s*s)**-1.4-1);
+ return pressure*Math.PI/2*f.across*(f.length-f.across/3)*s*(1+LOSS*clamp(closing/.1,-1,1));
+}
+// Where they hang: the skin of the hull behind each fender, port side first.
+const hung=new Map();
+function fenderPlaces(c){
+ if(!hung.has(c.id)){
+  const f=FENDER[c.id],y=c.kind==='motor'?c.hullCGY:c.deckY*.4;
+  hung.set(c.id,f?[-1,1].flatMap(side=>f.at.map(at=>({x:at*c.length,y,side,beam:root.SailingBoats.sideBeamAt(c,at*c.length)}))):[]);
+ }
+ return hung.get(c.id);
+}
+// Presses the fenders against whatever `nearest` finds: a quay, a pile or
+// another hull. A fender only works where it hangs. `apply` gets its push.
+function fend(s,c,nearest,apply){
+ const out=s.gear?.fenders,f=FENDER[c.id];
+ if(!f||!(out>.8))return null;
+ const P=root.SailPhysics,axis=P.axes(s.theta),r=f.across/2,press=[];let load=0,slide=0,side=0,most=0;
+ fenderPlaces(c).forEach((place,i)=>{
+  press.push(0);
+  // A circle of the fender's own thickness, as far in as the flat fender goes.
+  const p={x:place.x,y:place.y,z:place.side*(place.beam-r)},at=P.bodyPoint(s,p),hit=nearest(at,r+f.across);
+  if(!hit)return;
+  const facing=-place.side*(hit.nx*axis.rx+hit.ny*axis.ry);
+  if(facing<.3)return;
+  const squeeze=1+(hit.penetration-f.across)/(f.across*facing);
+  if(squeeze<=0)return;
+  const v=P.pointMotion(s,P.bodyOffset(s,p),axis),vx=v.x-(hit.vx||0),vy=v.y-(hit.vy||0),closing=-(vx*hit.nx+vy*hit.ny);
+  let force=fenderForce(f,squeeze,closing);
+  if(out<1)force=Math.min(force,SHOVE*(out-.8)/.2);
+  press[i]=clamp(squeeze,0,1);load+=force;
+  if(force>most){most=force;side=place.side;slide=vx*axis.fx+vy*axis.fy;}
+  apply({p,at,place,hit,force,closing});
+ });
+ return load?{load,side,slide,press}:null;
+}
+// Another boat's side as a line of short edges, in her own axes.
+const outlines=new Map();
+function outline(c){
+ if(!outlines.has(c.id)){
+  const ring=[],at=[-.5,-.42,-.3,-.15,0,.15,.3,.42,.5];
+  for(const f of at)ring.push([f*c.length,root.SailingBoats.sideBeamAt(c,f*.98*c.length)]);
+  outlines.set(c.id,[...ring,...ring.map(([x,z])=>[x,-z]).reverse()]);
+ }
+ return outlines.get(c.id);
+}
+function nearestSide(b,c,at,reach){
+ const P=root.SailPhysics,axis=P.axes(b.theta),dx=at.x-b.x,dy=at.y-b.y,x=dx*axis.fx+dy*axis.fy,right=dx*axis.rx+dy*axis.ry,ring=outline(c);let best=null;
+ for(const offset of c.hullOffsets||[0]){
+  const z=right-offset;let near=Infinity,px=0,pz=0;
+  for(let i=0;i<ring.length;i++){
+   const [ax,az]=ring[i],[bx,bz]=ring[(i+1)%ring.length],ex=bx-ax,ez=bz-az,t=clamp(((x-ax)*ex+(z-az)*ez)/(ex*ex+ez*ez||1),0,1),d=Math.hypot(x-ax-t*ex,z-az-t*ez);
+   if(d<near){near=d;px=ax+t*ex;pz=az+t*ez;}
+  }
+  const inside=Math.abs(x)<c.length/2&&Math.abs(z)<root.SailingBoats.sideBeamAt(c,x),away=inside?-near:near;
+  if(away>=reach||best&&best.away<=away)continue;
+  const k=(inside?-1:1)/(near||1),f=near?(x-px)*k:0,r=near?(z-pz)*k:Math.sign(z)||1;
+  best={away,f,r,x:px,z:pz+offset,offset};
+ }
+ if(!best)return null;
+ const v=P.pointMotion(b,{f:best.x,r:best.z,up:0},axis);
+ return {nx:best.f*axis.fx+best.r*axis.rx,ny:best.f*axis.fy+best.r*axis.ry,penetration:reach-best.away,vx:v.x,vy:v.y,x:best.x,z:best.z,offset:best.offset};
+}
+// Two boats side by side: the fenders of each push both of them apart. Only
+// the speeds change, by equal and opposite pushes at the same spot.
+function fendOff(a,ca,b,cb,dt){
+ for(const [s,c,o,co] of [[a,ca,b,cb],[b,cb,a,ca]]){
+  if(!(s.gear?.fenders>.8)||!FENDER[c.id])continue;
+  const P=root.SailPhysics;let total=0,most=null;
+  const give=(boat,model,at,fx,fy)=>{
+   const mass=model.mass*(boat.massScale||1);boat.vx+=fx*dt/mass;boat.vy+=fy*dt/mass;
+   boat.omega+=((at.x-boat.x)*fy-(at.y-boat.y)*fx)*dt/model.yawInertia;
+  };
+  const found=fend(s,c,(at,reach)=>nearestSide(o,co,at,reach),({at,place,hit,force,closing})=>{
+   total+=force;if(!most||force>most.force)most={force,closing,place,hit};
+   give(s,c,at,force*hit.nx,force*hit.ny);give(o,co,at,-force*hit.nx,-force*hit.ny);
+  });
+  if(!found)continue;
+  s.ground={...s.ground,fenders:found};
+  const {place,hit,closing}=most,own=P.axes(s.theta),his=P.axes(o.theta);
+  const mark=(boat,model,x,side,nx,ny,axis)=>knock(boat,model,{against:'boat',hull:false,work:0,force:total,closing,x,z:0,side,nx,ny,across:nx*axis.rx+ny*axis.ry,slide:found.slide},dt);
+  mark(s,c,place.x,place.side,hit.nx,hit.ny,own);mark(o,co,hit.x,Math.sign(hit.z)||1,-hit.nx,-hit.ny,his);
+ }
+}
+
+// ---- Knocks and scratches --------------------------------------------------
+// The energy in joules that leaves a mark in the side: the light laminate of
+// the dinghies takes least, and the ferry's strake is made for it. These are
+// estimates. Drop tests on thin glass laminate mark it from some ten joules,
+// with a much smaller thing than a quay.
+const MARK={laser:40,dinghy:60,yacht:90,ac75:60,ac72:60,ferry:1500},MOST_MARKS=10,APART=.6;
+// Writes down that she touched something. `hit` tells what, where along the
+// hull, how fast it closed, the force and the work done on the hull itself.
+// It costs nothing until she touches, and it stays with the boat.
+function knock(s,c,hit,dt){
+ const now=s.time,soft=!hit.work&&!hit.hull,mass=c.mass*(s.massScale||1);
+ const t=s.touch??={n:0,at:-9,hull:-9,energy:0,load:0,slide:0,last:null,marks:[]};
+ const since=now-(soft?t.at:t.hull);
+ if(!t.last||since>APART||since<0){
+  // The part of her weight that is behind a blow this far from the middle.
+  const arm=hit.x*Math.abs(hit.across),behind=1/(1/mass+arm*arm/c.yawInertia);
+  t.n++;t.energy=0;t.last={soft,against:hit.against,side:hit.side,x:hit.x,speed:Math.max(0,hit.closing),energy:.5*behind*hit.closing**2,mass,force:0,kick:0,nx:hit.nx,ny:hit.ny,marked:false};
+ }
+ const l=t.last;
+ t.energy=t.energy*Math.exp(-(now-t.at)/.5)+hit.work;
+ t.load=hit.force/mass;t.slide=Math.abs(hit.slide);
+ l.kick+=hit.force/mass*dt;l.force=Math.max(l.force,hit.force);
+ t.at=now;if(soft)return t;
+ t.hull=now;
+ // A pile is narrower than a quay, and bites with half the energy.
+ const thin=hit.against==='pile',need=MARK[c.id]*(thin?.5:1),z=hit.z||0,near=t.marks.find(m=>m.side===hit.side&&m.z===z&&Math.abs(hit.x-m.x)<m.length/2+.25);
+ if(t.energy>need){
+  const deep=clamp(Math.sqrt(t.energy/need)/6,.15,1),length=(thin?.1+.2*deep:.2+.7*deep)*Math.sqrt(c.length/10);
+  if(!near){
+   if(t.marks.length>=MOST_MARKS)t.marks.splice(t.marks.reduce((least,m,i,all)=>m.deep<all[least].deep?i:least,0),1);
+   t.marks.push({x:hit.x,z,side:hit.side,length,deep});
+  }else if(deep>near.deep){near.deep=deep;stretch(near,hit.x,length);}
+  l.marked=true;
+ }
+ // Pressed hard and sliding along, she draws the scratch out.
+ if(near&&hit.force>.04*mass*9.81&&t.slide>.03){stretch(near,hit.x,near.length*.5);}
+ return t;
+}
+function stretch(mark,x,length){
+ const from=Math.min(mark.x-mark.length/2,x-length/2),to=Math.max(mark.x+mark.length/2,x+length/2);
+ mark.x=(from+to)/2;mark.length=to-from;
 }
 
 // ---- Loads on the boat ----------------------------------------------------
@@ -628,7 +835,10 @@ const race=s=>s.gear?.engine?.wash||0;
 // ---- Reading --------------------------------------------------------------
 function anchorLine(s,c,a){
  const P=root.SailPhysics,bow=P.bodyPoint(s,bowPoint(c)),top={x:bow.x,y:bow.y,height:bow.z};
- if(a.fall!=null)return [{x:a.x,y:a.y,height:bow.z-a.fall},top];
+ if(a.fall!=null){
+  const down=a.phase==='dropping'?a.fall:Math.sqrt(Math.max(0,a.fall*a.fall-(a.x-bow.x)**2-(a.y-bow.y)**2));
+  return [{x:a.x,y:a.y,height:Math.max(a.bed,bow.z-down)},top];
+ }
  const k=ANCHOR[c.id],X=Math.hypot(bow.x-a.x,bow.y-a.y),height=bow.z-a.bed,r=catenary(k,a.rode,height,X);
  const at=(d,h)=>({x:a.x+(X?(bow.x-a.x)/X:0)*d,y:a.y+(X?(bow.y-a.y)/X:0)*d,height:a.bed+h});
  const points=[at(0,0)];
@@ -647,9 +857,9 @@ function read(s,env){
  const kind=a&&a.fall==null?BOTTOM[a.bottom]:null,p=g.pilot,e=g.engine;
  return {
   board:g.board??1,rudderDown:g.rudderDown??1,
-  anchor:a?{phase:a.phase,x:a.x,y:a.y,depth:-a.bed,rode:a.rode,wanted:a.wanted??0,holding:a.phase==='down'&&!a.dragging&&!(a.speed>.02),
+  anchor:a?{phase:a.phase,stage:anchorStage(a),tight:a.fall==null?a.tight??0:1,run:a.run??0,uplift:a.uplift??0,x:a.x,y:a.y,depth:-a.bed,rode:a.rode,wanted:a.wanted??0,holding:a.phase==='down'&&!a.dragging&&!(a.speed>.02),
    dragging:a.dragging,load:a.load,capacity:a.capacity,bottom:a.bottom,bottomName:kind?.name??'',set:a.set,line:anchorLine(s,c,a)}
-   :{phase:'stowed',x:s.x,y:s.y,depth:s.ground?.depth??-bedAt(s.x,s.y),rode:0,wanted:0,holding:false,dragging:false,load:0,capacity:0,bottom:'',bottomName:'',set:0,line:[]},
+   :{phase:'stowed',stage:'stowed',tight:0,run:0,uplift:0,x:s.x,y:s.y,depth:s.ground?.depth??-bedAt(s.x,s.y),rode:0,wanted:0,holding:false,dragging:false,load:0,capacity:0,bottom:'',bottomName:'',set:0,line:[]},
   release:!!g.ask?.release&&has(c,'release'),
   heaveTo:{on:!!g.hove?.on,settled:!!g.hove?.on&&g.hove.settled,back:g.hove?.back??0},
   vang:g.vang??VANG,traveller:g.traveller??0,
@@ -660,9 +870,9 @@ function read(s,env){
   furl:g.furl??0,
   berth:b?{phase:b.phase,name:b.name,distance:b.phase==='fast'?0:nearestDock(s,c)?.distance??Infinity,reason:b.reason??'',lines:b.lines.map(l=>({from:{...l.from},to:{...l.to},tension:l.tension}))}
    :{phase:moored?'fast':'free',name:moored?root.SailingFerry.nameOf(moored):dock?portName(dock.x,dock.y):'',distance:moored?0:dock?.distance??Infinity,reason:'',lines:[]},
-  fenders:{out:g.fenders??0,load:s.ground?.fenders?.load??0,side:s.ground?.fenders?.side??0}
+  fenders:{out:g.fenders??0,load:s.ground?.fenders?.load??0,side:s.ground?.fenders?.side??0,jammed:!!g.ask?.fenders&&g.fenders>=.97&&g.fenders<1,slide:s.ground?.fenders?.slide??0,press:s.ground?.fenders?.press??[]}
  };
 }
 root.SailingGear={list,has:(id,name)=>has(config(id),name),available,read,buoys,sanitize,orders,prepare,load,race,boardModel,rudderModel,lifted,rightingGrip,leech,
- boomLimit,boomStop,boomTorque,jibAngle,furledPoint,furledShape,fenderPad,fenderForce,bottomAt,catenary,angleHold,nearestDock,bowPoint,ANCHOR,BOTTOM,ENGINE,LIMIT,VANG};
+ boomLimit,boomStop,boomTorque,jibAngle,furledPoint,furledShape,fend,fendOff,fenderForce,fenderPlaces,knock,FENDER,MARK,bottomAt,catenary,angleHold,nearestDock,bowPoint,ANCHOR,LINE_SPEED,BOTTOM,ENGINE,LIMIT,VANG};
 });

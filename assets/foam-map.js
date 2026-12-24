@@ -1,0 +1,281 @@
+/* Foam and churned water behind a boat, kept in a picture that lies on the sea.
+   The picture drifts with the current. The hull and the propeller draw in it
+   where they break the water, and it fades by itself. The sea reads it, so the
+   foam is part of the surface and has its light, its waves and its shadows.
+   Channels: fresh white water, old foam, churning, smoothed water. */
+(function(root){
+'use strict';
+const G=9.81;
+const limit=(x,a=0,b=1)=>Math.max(a,Math.min(b,x));
+const mix=(a,b,t)=>a+(b-a)*t;
+const smooth=(a,b,x)=>{const t=limit((x-a)/(b-a));return t*t*(3-2*t);};
+// Pixels along each side, and the metres they cover.
+const SIZES={ultra:[1024,128],high:[512,112],balanced:[384,96],low:[256,72]};
+// Seconds until a third is left. The last one is the smooth streak that lies
+// behind a ship long after the foam has gone.
+const FADE=[.85,13,7,40];
+const STATIONS=16,MAX_CORNERS=2600;
+
+/* One tile of torn water without any direction. Red and green are normally
+   distributed, so the height that a given share of the sea exceeds is known:
+   clumps for fresh foam and thin threads for old. Blue and alpha are the slope
+   of the clumps. */
+const SPAN=3.2;
+function tile(n){
+  const {random,inverse}=root.SailingWaterDetail,next=random(2611),gauss=()=>Math.sqrt(-2*Math.log(1-next()))*Math.cos(2*Math.PI*next());
+  const total=n*n,wrap=n-1,re=new Float64Array(total),im=new Float64Array(total);
+  for(let j=0;j<n;j++)for(let i=0;i<n;i++){
+    const k=Math.hypot(i<n/2?i:i-n,j<n/2?j:j-n);if(k<2.5||k>n*.42)continue;
+    const a=Math.pow(k,-1.75)*(1-Math.exp(-((k/4)**4)));re[j*n+i]=a*gauss();im[j*n+i]=a*gauss();
+  }
+  inverse(re,im,n);
+  const rms=f=>Math.sqrt(f.reduce((sum,x)=>sum+x*x,0)/total),ra=rms(re),rb=rms(im);
+  const at=(f,x,y)=>{const i=Math.floor(x),j=Math.floor(y),u=x-i,v=y-j,a=(j&wrap)*n,b=((j+1)&wrap)*n,l=i&wrap,r=(i+1)&wrap;
+    return (f[a+l]*(1-u)+f[a+r]*u)*(1-v)+(f[b+l]*(1-u)+f[b+r]*u)*v;};
+  const clump=new Float64Array(total),thread=new Float64Array(total),pull=n*.030;
+  for(let j=0;j<n;j++)for(let i=0;i<n;i++){
+    // The eddies stretch and fold what they carry.
+    const x=i+pull*at(im,i+n*.31,j+n*.17)/rb,y=j+pull*at(re,i+n*.57,j+n*.71)/ra,f=at(re,x,y)/ra,g=at(im,x,y)/rb;
+    clump[j*n+i]=f+.35*(1-Math.abs(g)*1.25);thread[j*n+i]=-Math.abs(g+.25*f)+.22*f;
+  }
+  // Sorted into a normal distribution.
+  const level=u=>{const low=Math.min(u,1-u),t=Math.sqrt(-2*Math.log(low)),z=t-(2.30753+.27061*t)/(1+.99229*t+.04481*t*t);return u<.5?-z:z;};
+  const even=f=>{const order=Uint32Array.from(f,(_,i)=>i).sort((a,b)=>f[a]-f[b]),out=new Float32Array(total);order.forEach((k,i)=>{out[k]=level((i+.5)/total);});return out;};
+  const a=even(clump),b=even(thread),data=new Uint8Array(total*4),sx=new Float32Array(total),sy=new Float32Array(total);
+  for(let j=0;j<n;j++)for(let i=0;i<n;i++){const k=j*n+i;sx[k]=a[j*n+((i+1)&wrap)]-a[j*n+((i-1)&wrap)];sy[k]=a[((j+1)&wrap)*n+i]-a[((j-1)&wrap)*n+i];}
+  const steep=Math.hypot(rms(sx),rms(sy)),byte=x=>Math.max(0,Math.min(255,Math.round(127.5+127.5*x/SPAN)));
+  for(let k=0;k<total;k++){data[k*4]=byte(a[k]);data[k*4+1]=byte(b[k]);data[k*4+2]=byte(sx[k]/steep);data[k*4+3]=byte(sy[k]/steep);}
+  return data;
+}
+
+class FoamMap{
+  constructor(scene){
+    this.scene=scene;const T=this.T=scene.T,gl=scene.renderer;
+    this.able=gl.capabilities.isWebGL2&&(gl.extensions.has('EXT_color_buffer_float')||gl.extensions.has('EXT_color_buffer_half_float'));
+    this.uniforms={foamMap:{value:null},foamTile:{value:null},foamFrame:{value:new T.Vector4()},foamReady:{value:0},foamDrift:{value:new T.Vector2()}};
+    this.drift={x:0,z:0};this.min=null;this.time=null;this.trail=new Map();
+    this.position=new Float32Array(MAX_CORNERS*2);this.amount=new Float32Array(MAX_CORNERS*4);this.across=new Float32Array(MAX_CORNERS*3);
+    this.index=new Uint16Array(MAX_CORNERS*3);this.corners=this.indices=0;
+  }
+
+  get on(){return this.able&&!!SIZES[this.scene.graphicsProfile?.id]&&!this.scene.hullWater.layers.has('skumkort');}
+  // The boats that draw here. The others still trail their foam as ribbons.
+  draws(actor){return !!actor.isMotor&&this.on;}
+  covers(actor){return this.draws(actor)&&(!actor.isRemoteActor||Math.abs(this.time-actor.foamTime)<.5);}
+
+  // The torn water itself. The crests of the sea wear it too.
+  weave(){
+    if(this.uniforms.foamReady.value)return;
+    const T=this.T,n=this.scene.graphicsProfile.id==='low'?128:256,torn=new T.DataTexture(tile(n),n,n,T.RGBAFormat);
+    torn.wrapS=torn.wrapT=T.RepeatWrapping;torn.magFilter=T.LinearFilter;torn.minFilter=T.LinearMipmapLinearFilter;torn.generateMipmaps=true;torn.anisotropy=4;torn.needsUpdate=true;
+    this.uniforms.foamTile.value=torn;this.uniforms.foamReady.value=1;
+  }
+  build(){
+    const T=this.T,[size,width]=SIZES[this.scene.graphicsProfile.id];
+    if(this.target?.width===size)return;
+    this.release();this.size=size;this.width=width;this.min=null;
+    this.target=new T.WebGLRenderTarget(size,size,{type:T.HalfFloatType,format:T.RGBAFormat,depthBuffer:false,
+      wrapS:T.RepeatWrapping,wrapT:T.RepeatWrapping,magFilter:T.LinearFilter,minFilter:T.LinearMipmapLinearFilter,generateMipmaps:true});
+    this.uniforms.foamMap.value=this.target.texture;
+    if(this.stage)return;
+    this.stage=new T.Scene();this.eye=new T.Camera();
+    const noise=this.uniforms.foamTile,shared=this.shared={noise,width:{value:width},from:{value:new T.Vector2()},before:{value:new T.Vector2()},
+      base:{value:new T.Vector2()},fade:{value:new T.Vector4()},hullAt:{value:new T.Vector4()},hullSize:{value:new T.Vector2()},hull:{value:Array.from({length:STATIONS},()=>new T.Vector2())}};
+    // Multiplies what lies there: it fades, and it is wiped where the picture
+    // reaches new water and where the hull now is.
+    this.wipe=new T.Mesh(new T.PlaneGeometry(2,2),new T.ShaderMaterial({uniforms:shared,depthTest:false,depthWrite:false,
+      blending:T.CustomBlending,blendEquation:T.AddEquation,blendSrc:T.ZeroFactor,blendDst:T.SrcColorFactor,blendSrcAlpha:T.ZeroFactor,blendDstAlpha:T.SrcAlphaFactor,
+      vertexShader:'varying vec2 at;void main(){at=uv;gl_Position=vec4(position.xy,0.,1.);}',
+      fragmentShader:`varying vec2 at;uniform sampler2D noise;uniform float width;uniform vec2 from,before,base,hullSize;uniform vec4 fade,hullAt;uniform vec2 hull[${STATIONS}];
+        void main(){
+          vec2 q=at*width;q+=step(q,from-.0001)*width;
+          vec2 was=q-before;if(min(was.x,was.y)<0.||max(was.x,was.y)>width){gl_FragColor=vec4(0.);return;}
+          vec2 d=q-hullAt.xy,p=vec2(dot(d,hullAt.zw),dot(d,vec2(-hullAt.w,hullAt.z)));
+          if(p.x>hullSize.x&&p.x<hullSize.y)for(int i=0;i<${STATIONS-1};i++){vec2 a=hull[i],b=hull[i+1];
+            if(p.x>=a.x&&p.x<b.x&&abs(p.y)<mix(a.y,b.y,(p.x-a.x)/max(.001,b.x-a.x))-.10){gl_FragColor=vec4(0.,0.,0.,1.);return;}}
+          // It thins out in patches, so holes open in it.
+          float uneven=1.+.34*(texture2D(noise,(q+base)/11.3,1.).x*2.-1.)*3.2;
+          gl_FragColor=pow(fade,vec4(clamp(uneven,.45,1.9)));
+        }`}));
+    const g=new T.InstancedBufferGeometry();g.instanceCount=4;
+    const attribute=(name,array,n)=>{const a=new T.BufferAttribute(array,n).setUsage(T.DynamicDrawUsage);g.setAttribute(name,a);return a;};
+    g.setAttribute('cell',new T.InstancedBufferAttribute(new Float32Array([0,0,1,0,0,1,1,1]),2));
+    this.attributes=[attribute('place',this.position,2),attribute('amount',this.amount,4),attribute('across',this.across,3)];
+    g.setIndex(new T.BufferAttribute(this.index,1).setUsage(T.DynamicDrawUsage));
+    this.lay=new T.Mesh(g,new T.ShaderMaterial({uniforms:shared,depthTest:false,depthWrite:false,side:T.DoubleSide,
+      blending:T.CustomBlending,blendEquation:T.MaxEquation,blendSrc:T.OneFactor,blendDst:T.OneFactor,blendEquationAlpha:T.MaxEquation,blendSrcAlpha:T.OneFactor,blendDstAlpha:T.OneFactor,
+      vertexShader:'attribute vec2 place,cell;attribute vec4 amount;attribute vec3 across;varying vec4 value;varying vec3 edge;varying vec2 q;uniform vec2 base;uniform float width;void main(){value=amount;edge=across;q=place+base;gl_Position=vec4((place/width-cell)*2.-1.,0.,1.);}',
+      fragmentShader:`varying vec4 value;varying vec3 edge;varying vec2 q;uniform sampler2D noise;
+        void main(){
+          // Edges are torn, never ruled.
+          float torn=(texture2D(noise,q/9.3,1.5).x*2.-1.)*3.2;
+          float inside=1.-length(edge.xy),white=smoothstep(0.,.38,inside+edge.z*.24*torn*step(.02,inside));
+          float patchy=clamp(1.+edge.z*.38*torn,.12,1.2);
+          gl_FragColor=value*vec4(white*patchy,white*patchy,smoothstep(0.,.45,inside),smoothstep(0.,.45,inside));
+        }`}));
+    this.wipe.frustumCulled=this.lay.frustumCulled=false;this.lay.renderOrder=1;
+    this.stage.add(this.wipe,this.lay);
+  }
+
+  release(){this.target?.dispose();this.target=null;this.uniforms.foamFrame.value.w=0;}
+  dispose(){this.release();this.uniforms.foamTile.value?.dispose();if(this.stage)for(const mesh of [this.wipe,this.lay]){mesh.geometry.dispose();mesh.material.dispose();}}
+
+  // ---- Drawing ------------------------------------------------------------
+  corner(x,z,amount,u,v,torn){
+    const n=this.corners++;
+    this.position[n*2]=x-this.base.x;this.position[n*2+1]=z-this.base.z;
+    this.amount.set(amount,n*4);this.across[n*3]=u;this.across[n*3+1]=v;this.across[n*3+2]=torn;
+    return n;
+  }
+  // A band through pairs of points. `inner` is how far in from its first edge
+  // the band is already at full strength, so foam can lie hard against a hull.
+  band(rows,torn=1,inner=-1){
+    if(this.corners+rows.length*2>MAX_CORNERS)return;
+    let last=null;
+    for(const {a,b,amount} of rows){
+      const i=this.corner(a.x,a.z,amount,inner,0,torn),j=this.corner(b.x,b.z,amount,1,0,torn);
+      if(last!=null){this.index.set([last,last+1,i,last+1,j,i],this.indices);this.indices+=6;}
+      last=i;
+    }
+  }
+  disc(x,z,size,amount,turn=0,torn=1){
+    if(this.corners+4>MAX_CORNERS)return;
+    const c=Math.cos(turn)*size,s=Math.sin(turn)*size,n=this.corners;
+    for(const [u,v] of [[-1,-1],[1,-1],[1,1],[-1,1]])this.corner(x+c*u-s*v,z+s*u+c*v,amount,u,v,torn);
+    this.index.set([n,n+1,n+2,n,n+2,n+3],this.indices);this.indices+=6;
+  }
+
+  update(s,boats){
+    if(this.on)this.weave();
+    if(!this.on||!boats.length){this.uniforms.foamFrame.value.w=0;this.min=null;this.time=null;return;}
+    this.build();
+    const gap=this.time==null?Infinity:s.time-this.time,dt=limit(gap,0,.1),fresh=!(gap>=0&&gap<1.5);this.time=s.time;
+    if(gap===0&&this.min)return;
+    if(fresh){this.min=null;this.trail.clear();this.drift={x:0,z:0};}
+    this.drift.x+=(s.waterX||0)*dt;this.drift.z-=(s.waterY||0)*dt;
+    // Most of the picture lies astern, where the foam is.
+    const W=this.width,vx=s.vx-(s.waterX||0),vz=-(s.vy-(s.waterY||0)),v=Math.hypot(vx,vz),lead=.30*W*smooth(.5,3,v)/Math.max(.01,v);
+    const aim={x:s.x-this.drift.x-vx*lead,z:-s.y-this.drift.z-vz*lead};
+    if(!this.centre||fresh||Math.hypot(aim.x-this.centre.x,aim.z-this.centre.z)>W*.75)this.centre=aim;
+    else{const k=1-Math.exp(-dt/1.2);this.centre.x+=(aim.x-this.centre.x)*k+vx*dt*(1-k);this.centre.z+=(aim.z-this.centre.z)*k+vz*dt*(1-k);}
+    const step=W/this.size,min={x:Math.round((this.centre.x-W/2)/step)*step,z:Math.round((this.centre.z-W/2)/step)*step};
+    const before=this.min||{x:1e9,z:1e9};this.min=min;
+    // Whole pictures from the origin, so numbers stay small far out at sea.
+    this.base={x:Math.floor(min.x/W)*W,z:Math.floor(min.z/W)*W};
+    this.corners=this.indices=0;
+    if(dt>0)for(const {actor,s:state,fx} of boats)this.draw(actor,state,fx,dt);
+
+    const u=this.shared,own=boats.find(b=>b.fx.local)||boats[0],m=own.actor.model,a=this.scene.P.axes(own.s.theta),q=m.hullSections,x0=q[0][0],x1=q.at(-1)[0];
+    u.width.value=W;u.from.value.set(min.x-this.base.x,min.z-this.base.z);u.before.value.set(before.x-this.base.x,before.z-this.base.z);
+    u.base.value.set(this.base.x%4096,this.base.z%4096);u.fade.value.set(...FADE.map(t=>Math.exp(-dt/t)));
+    u.hullAt.value.set(own.s.x-this.drift.x-this.base.x,-own.s.y-this.drift.z-this.base.z,a.fx,-a.fy);u.hullSize.value.set(x0,x1);
+    for(let i=0;i<STATIONS;i++){const x=mix(x0,x1,i/(STATIONS-1));u.hull.value[i].set(x,own.actor.halfBeamAt(x));}
+    for(const attribute of this.attributes){attribute.clearUpdateRanges?.();attribute.addUpdateRange?.(0,this.corners*attribute.itemSize);attribute.needsUpdate=true;}
+    const geometry=this.lay.geometry;geometry.index.clearUpdateRanges?.();geometry.index.addUpdateRange?.(0,this.indices);geometry.index.needsUpdate=true;geometry.setDrawRange(0,this.indices);
+    this.lay.visible=this.indices>0;
+
+    const r=this.scene.renderer,was=r.getRenderTarget(),clear=r.autoClear;
+    r.autoClear=false;r.setRenderTarget(this.target);r.render(this.stage,this.eye);r.setRenderTarget(was);r.autoClear=clear;
+    this.uniforms.foamDrift.value.set(this.drift.x,this.drift.z);
+    this.uniforms.foamFrame.value.set(min.x+this.drift.x,min.z+this.drift.z,1/W,1);
+  }
+
+  // ---- What a boat does to the water --------------------------------------
+  draw(actor,s,fx,dt){
+    const m=actor.model,P=this.scene.P,a=P.axes(s.theta),D=this.drift;
+    const at=(x,z)=>({x:s.x+x*a.fx+z*a.rx-D.x,z:-(s.y+x*a.fy+z*a.ry)-D.z});
+    const ahead=(s.vx-(s.waterX||0))*a.fx+(s.vy-(s.waterY||0))*a.fy,V=Math.max(0,ahead);
+    const q=m.hullSections,stem=q.at(-1)[0],stern=q[0][0],w=x=>actor.halfBeamAt(limit(x,stern,stem));
+    const upright=smooth(.9,.4,Math.abs(s.heel||0)),t=s.time;
+    const trail=this.trail.get(actor)||{};this.trail.set(actor,trail);
+    if(V>.25&&upright>0){
+      // The bow parts the water and stops it against the side. It rises by the
+      // speed head of the part that meets the side square on, and a wave that
+      // stands higher than a hand's breadth falls over and turns white.
+      const rise=x=>{const slope=(w(x-.35)-w(x+.05))/.40;return V*V/(2*G)*slope*slope/(1+slope*slope);};
+      const wave=2*Math.PI*V*V/G,run=limit(.24*wave,m.length*.05,m.length*.27),plunge=limit((fx.contacts.find(c=>c.kind==='bow')?.impact)||0);
+      const crest=Math.max(...[.15,.5,.9].map(d=>rise(stem-d))),white=limit(smooth(.05,.34,crest)+.6*plunge)*upright;
+      if(white>.02)for(const side of [-1,1]){
+        const rows=[];let out=0;
+        for(let i=0;i<=9;i++){
+          const u=i/9,d=u*(run+.75),x=stem+.75-d,beat=1+.16*Math.sin(t*5.3+side+7*u)+.10*Math.sin(t*9.7+4*u);
+          // The crest leaves the side at a slant and is left behind.
+          out=Math.max(out,(x<stem?w(x):0)+(.50+.95*Math.pow(u,.8))*(.45+.55*white)*Math.min(1,m.beam/4)*beat);
+          const power=white*(1-u*u*u)*(.75+.25*beat);
+          rows.push({a:at(x,side*(x<stem?Math.max(0,w(x)-.12):-.05)),b:at(x-.10*d,side*out),amount:[power,.42*power,.85*power,0]});
+        }
+        this.band(rows,.9,-.35);
+      }
+      // Along the side runs a thin broken line of foam.
+      const rub=smooth(1.4,4.4,V)*upright;
+      if(rub>.03)for(const side of [-1,1]){
+        const rows=[];
+        for(let i=0;i<=8;i++){const x=mix(stem-run*.8,stern,i/8);rows.push({a:at(x,side*(w(x)-.12)),b:at(x,side*(w(x)+.30+.10*Math.sin(t*3+i*1.7))),amount:[.40*rub,.30*rub,.55*rub,.4*rub]});}
+        this.band(rows,1.3,-.35);
+      }
+      // The water from both sides lets go at the corners of the stern and
+      // tumbles into the dead water behind it, and the whole breadth churns on.
+      // At a walking pace slow eddies and a smooth streak are all she leaves.
+      const half=w(stern+.2),tear=smooth(2.0,4.6,V)*upright,now=at(stern,0),churn=Math.max(smooth(.5,3.6,V),.24*smooth(.3,.9,V))*upright,dead=Math.max(churn,.8*smooth(.25,1.1,V)*upright);
+      const from=trail.stern&&Math.hypot(now.x-trail.stern.x,now.z-trail.stern.z)<3?trail.stern:now,turn={x:a.rx,z:-a.ry},dir=trail.dir||turn;
+      this.band([[from,dir],[now,turn],[at(stern+.4,0),turn]].map(([c,d])=>({a:{x:c.x-d.x*(half+.35),z:c.z-d.z*(half+.35)},b:{x:c.x+d.x*(half+.35),z:c.z+d.z*(half+.35)},amount:[0,0,.75*churn,dead]})),0);
+      // The white water goes on being made for a second behind her.
+      if(tear>.02)for(const side of [-1,1]){
+        const rows=[];
+        for(let i=0;i<=7;i++){
+          const back=i*V*.17,then=t-back/V,wander=.20*Math.sin(then*1.9+side*2)+.13*Math.sin(then*4.3+side),gust=.74+.26*Math.sin(then*2.7+side*1.3)*Math.sin(then*1.1+side);
+          const power=tear*gust*(1-(i/7)**2),z=half-.45*Math.min(1,back/2)+wander;
+          rows.push({a:at(stern+.2-back,side*(z-.62)),b:at(stern+.2-back,side*(z+.50)),amount:[power,.95*power,tear*(1-i/9),0]});
+        }
+        this.band(rows,1);
+      }
+      trail.stern=now;trail.dir=turn;
+    }else trail.stern=null;
+    // The race from the propeller and the jet from the bow, as they drift.
+    const wash=actor.ferry?.effects?.water;
+    if(wash)for(const p of wash.items){
+      if(!(p.life>0)||p.size<=0)continue;
+      const age=p.age/p.life,fade=(1-age)*(1-age)*p.strength*Math.min(1,.25+p.age*3);
+      if(fade<.02)continue;
+      const size=p.boil?p.size*(.45+.4*Math.min(1,p.age)+.8*(p.swell??1)*Math.sqrt(age)):p.size*(.8+.6*Math.sqrt(age))+.10*(p.run||0);
+      const strong=p.boil?limit(fade*Math.exp(-p.age/1.1)):limit(fade*1.1*Math.exp(-p.age/.9)),old=.62*fade*Math.exp(-p.age/3.5);
+      this.disc(p.x-D.x,-p.y-D.z,size,[strong,old,limit(fade*1.2),.7*fade],p.spin||0,1.2);
+    }
+  }
+}
+
+// Read by the sea. `laid` is what the picture holds at this point.
+const shader=`
+  uniform sampler2D foamMap,foamTile;uniform vec4 foamFrame;uniform vec2 foamDrift;uniform float foamReady;
+  vec4 foamLaid(vec2 p,float distanceToEye){
+    if(foamFrame.w<.5||distanceToEye>190.)return vec4(0.);
+    vec2 at=(p-foamFrame.xy)*foamFrame.z;float inside=min(min(at.x,at.y),1.-max(at.x,at.y));
+    if(inside<=0.)return vec4(0.);
+    return texture2D(foamMap,(p-foamDrift)*foamFrame.z)*smoothstep(0.,.07,inside)*(1.-smoothstep(130.,190.,distanceToEye));
+  }
+  // Clumps, threads and slope of the torn water, in standard deviations.
+  vec4 tornWater(vec2 q,float size,float bias){return (texture2D(foamTile,q/size,bias)*2.-1.)*3.2;}
+  // The height that a given share of a normally distributed surface exceeds.
+  float foamLevel(float share){
+    float low=min(share,1.-share),t=sqrt(-2.*log(max(low,.0005))),z=t-(2.30753+.27061*t)/(1.+.99229*t+.04481*t*t);
+    return share<.5?z:-z;
+  }
+`;
+// For the vertices of the sea.
+const lift=`
+  uniform sampler2D foamMap,foamTile;uniform vec4 foamFrame;uniform vec2 foamDrift;
+  // White water stands up as a heap, and churned water in lumps.
+  float foamRise(vec2 p){
+    vec4 laid=textureLod(foamMap,(p-foamDrift)*foamFrame.z,1.);
+    float lump=(textureLod(foamTile,(p-foamDrift)/6.1+vec2(time*.012,0.),3.).x*2.-1.)*3.2;
+    return laid.x*(.38+.06*lump)+laid.y*(.07+.03*lump)+laid.z*.05*lump;
+  }
+  vec3 foamHeap(vec2 p,float away){
+    if(foamFrame.w<.5||away>70.)return vec3(0.);
+    vec2 at=(p-foamFrame.xy)*foamFrame.z;if(min(at.x,at.y)<.02||max(at.x,at.y)>.98)return vec3(0.);
+    float h=foamRise(p),e=.22;
+    return vec3(h,(foamRise(p+vec2(e,0.))-h)/e,(foamRise(p+vec2(0.,e))-h)/e)*(1.-smoothstep(45.,70.,away));
+  }
+`;
+root.SailingFoamMap={FoamMap,shader,lift,SIZES};
+})(globalThis);

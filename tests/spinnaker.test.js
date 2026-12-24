@@ -1,12 +1,12 @@
 const { introOption, operateExtraSail } = require('../scripts/browser-setup.cjs');
 const {test,expect}=require('@playwright/test');const {pathToFileURL}=require('node:url');const path=require('node:path');
 test.use({launchOptions:{executablePath:process.env.CHROME_PATH||'/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',args:['--enable-unsafe-swiftshader']}});
-test('cruiser spinnaker builds force smoothly and furls the jib',async({page})=>{
+test('cruiser spinnaker builds force smoothly and leaves the jib to the sailor',async({page})=>{
  test.setTimeout(90000);await page.goto(pathToFileURL(path.resolve('index.html')).href);await page.waitForFunction(()=>window.SAILING_GAME);
  const result=await page.evaluate(()=>{const P=SailPhysics,env={...SAILING_GAME.env,boatId:'yacht',speed:7,direction:0,waves:0,gusts:0,crewPose:2,helmHold:true};
- function voyage(spinnaker){const s=P.createState({boatId:'yacht',x:0,y:-13000,theta:-Math.PI/2,vx:0,vy:-2,sheet:.42},env),samples=[];for(let i=0;i<1200;i++){P.step(s,{steer:0,trim:0,crewPose:2,spinnaker},env,1/60);if(i%60===59)samples.push({t:s.time,speed:Math.hypot(s.vx,s.vy),hoist:s.spinnaker?.hoist,fill:s.spinnaker?.fill,drive:s.sail?.spinnaker?.drive||0,jib:s.sail?.jib?.drive,heel:s.heel})}return samples}
- return {normal:voyage(false),spin:voyage(true)};});
- const end=result.spin.at(-1),baseline=result.normal.at(-1);console.log('SPIN',JSON.stringify({baseline:baseline.speed,withSpinnaker:end.speed,fill:end.fill,drive:end.drive,jib:end.jib}));expect(end.hoist).toBeGreaterThan(.95);expect(end.fill).toBeGreaterThan(.3);expect(end.drive).toBeGreaterThan(100);expect(Math.abs(end.jib)).toBeLessThan(.01);expect(end.speed).toBeGreaterThan(baseline.speed);expect(result.spin.every(x=>Number.isFinite(x.speed)&&Number.isFinite(x.heel))).toBe(true);
+ function voyage(spinnaker,jibDown=false){const s=P.createState({boatId:'yacht',x:0,y:-13000,theta:-Math.PI/2,vx:0,vy:-2,sheet:.42},env),samples=[];for(let i=0;i<1200;i++){P.step(s,{steer:0,trim:0,crewPose:2,spinnaker,rig:{jibDown}},env,1/60);if(i%60===59)samples.push({t:s.time,jibArea:s.sail?.jib?.area,speed:Math.hypot(s.vx,s.vy),hoist:s.spinnaker?.hoist,fill:s.spinnaker?.fill,drive:s.sail?.spinnaker?.drive||0,jib:s.sail?.jib?.drive,heel:s.heel})}return samples}
+ return {normal:voyage(false),spin:voyage(true),rolled:voyage(true,true),jibArea:SailingBoats.get('yacht').jibArea};});
+ const end=result.spin.at(-1),baseline=result.normal.at(-1);console.log('SPIN',JSON.stringify({baseline:baseline.speed,withSpinnaker:end.speed,fill:end.fill,drive:end.drive,jib:end.jib}));expect(end.hoist).toBeGreaterThan(.95);expect(end.fill).toBeGreaterThan(.3);expect(end.drive).toBeGreaterThan(100);const rolled=result.rolled.at(-1);expect(end.jibArea).toBe(result.jibArea);expect(rolled.jibArea).toBe(0);expect(Math.abs(rolled.jib)).toBeLessThan(.01);expect(rolled.drive).toBeGreaterThan(end.drive);expect(end.speed).toBeGreaterThan(baseline.speed);expect(result.spin.every(x=>Number.isFinite(x.speed)&&Number.isFinite(x.heel))).toBe(true);
 });
 test('spinnaker button animates the actual sail and retracts it',async({page})=>{
  await page.goto(pathToFileURL(path.resolve('index.html')).href);await page.waitForFunction(()=>window.SAILING_GAME);await (await introOption(page, '#introBoat')).selectOption('yacht');await page.click('#startButton');await expect(page.locator('#spinnakerButton')).toHaveAttribute('aria-pressed','false');await operateExtraSail(page,'#spinnakerButton');await expect(page.locator('#spinnakerButton')).toHaveAttribute('aria-pressed','true');await page.waitForFunction(()=>SAILING_GAME.state.spinnaker?.hoist>.2);expect(await page.evaluate(()=>SAILING_GAME.scene.spinnakerMesh.visible)).toBe(true);await operateExtraSail(page,'#spinnakerButton');await page.waitForFunction(()=>SAILING_GAME.state.spinnaker?.phase==='down',{timeout:15000});await expect(page.locator('#spinnakerButton')).toHaveAttribute('aria-pressed','false');
@@ -32,7 +32,7 @@ test('both gybes move the spinnaker side gradually and assistance lowers it afte
    return points;
   });
  });
- for(const points of runs){const before=points.find(x=>x.t>7.9),after=points.find(x=>x.t>14.9);expect(before.side*after.side).toBeLessThan(0);expect(after.phase).toBe('up');expect(after.fill).toBeGreaterThan(.5);expect(points.filter(x=>x.t<15).every(x=>!x.capsized)).toBe(true);expect(Math.max(...points.slice(1).map((x,i)=>Math.abs(x.side-points[i].side)))).toBeLessThan(.2);expect(points.at(-1)).toMatchObject({phase:'waiting',hoist:0,waitingFor:'course'});expect(points.at(-1).drive).toBeLessThan(1);}
+ for(const points of runs){const before=points.find(x=>x.t>7.9),after=points.find(x=>x.t>14.9),refilled=Math.max(...points.filter(x=>x.t>12&&x.t<16&&x.side*before.side<0).map(x=>x.fill));expect(before.side*after.side).toBeLessThan(0);expect(after.phase).toBe('up');/* She keeps turning, so the sail fills on the new side and spills again; when depends on the wave she gybed on. */expect(refilled).toBeGreaterThan(.6);expect(points.filter(x=>x.t<15).every(x=>!x.capsized)).toBe(true);expect(Math.max(...points.slice(1).map((x,i)=>Math.abs(x.side-points[i].side)))).toBeLessThan(.2);expect(points.at(-1)).toMatchObject({phase:'waiting',hoist:0,waitingFor:'course'});expect(points.at(-1).drive).toBeLessThan(1);}
 });
 
 test('rounding up keeps the sail flogging on hard and douses it on easy',async({page})=>{
@@ -81,7 +81,7 @@ test('the racer hoists, trims and douses her gennaker from the sail panel',async
  await (await introOption(page,'#introBoat')).selectOption('dinghy');await page.click('#startButton');
  await page.locator('#sailPlan > summary').click();
  await expect(page.locator('#gennakerButton')).toBeVisible();
- await expect(page.locator('#gennakerButton .sail-area')).toContainText('125 m²');
+ await expect(page.locator('#gennakerButton .sail-area')).toContainText('103 m²');
  for(const type of ['code0','spinnaker'])await expect(page.locator('#'+type+'Button')).toBeHidden();
  await page.locator('#sailPlan > summary').click();
  await page.evaluate(()=>{
@@ -94,6 +94,8 @@ test('the racer hoists, trims and douses her gennaker from the sail panel',async
  await page.waitForFunction(()=>SAILING_GAME.state.spinnaker?.hoist>.9,null,{timeout:30000});
  expect(await page.evaluate(()=>{const w=SAILING_GAME.scene,m=w.gennakerMesh;return {visible:m.visible,tip:w.racerSprit.position.x+w.racerSprit.scale.y/2,tack:w.model.gennakerTackX};}))
   .toMatchObject({visible:true,tip:expect.closeTo(6.75,2),tack:6.75});
+ // The arrows stay with the mainsheet until the sailor picks the gennaker's.
+ await page.locator('[data-sheet-sail=gennaker]').click();
  await page.keyboard.down('ArrowDown');
  await page.waitForFunction(()=>Number.isFinite(SAILING_GAME.state.cruiserRig?.extraSheet)&&SAILING_GAME.state.cruiserRig.extraSheet<SAILING_GAME.state.spinnaker.ideal,null,{timeout:15000});
  await page.keyboard.up('ArrowDown');

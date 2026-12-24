@@ -144,6 +144,15 @@
   }
   let buoys=null;
 
+  // Navy vinyl with pale ends and two moulded seams, so that one sees it roll.
+  function fenderSkin(T,ferry){
+    const canvas=document.createElement('canvas');canvas.width=64;canvas.height=128;
+    const c=canvas.getContext('2d');c.fillStyle=ferry?'#262f33':'#dfe3e2';c.fillRect(0,0,64,128);
+    c.fillStyle=ferry?'#3b474c':'#1f3f63';c.fillRect(0,0,64,23);c.fillRect(0,105,64,23);
+    c.fillStyle=ferry?'#4d5a60':'#b9c1c2';for(const x of [0,31])c.fillRect(x,0,2,128);
+    if(!ferry){c.fillStyle='#1f3f63';for(const x of [13,18,45,50])c.fillRect(x,30,2,68);}
+    const map=new T.CanvasTexture(canvas);map.colorSpace=T.SRGBColorSpace;return map;
+  }
   class Parts{
     constructor(scene){
       const T=scene.T,m=scene.model;
@@ -168,9 +177,10 @@
       const {scene}=this,m=scene.model;
       this.board=scene.daggerboard;this.boardY=this.board.position.y;
       // Up means flush with the bottom, still held by its case.
-      this.boardLift=m.waterBlades.board.root-m.waterBlades.board.tip-.05;
+      // A Laser's boom stops the board a little before that.
+      this.boardLift=Math.min(m.waterBlades.board.root-m.waterBlades.board.tip-.05,m.boomY-.05-scene.boardHead);
       const grip=scene.mesh(new this.T.BoxGeometry(m.daggerChord*.72,.035,.055),scene.materials.black,this.board);
-      grip.position.set(0,.085,.014);grip.name='board-handle';
+      grip.position.set(0,scene.boardHead+.005,.014);grip.name='board-handle';
       this.own('board',[this.board,grip]);
     }
     buildRudder(){
@@ -181,7 +191,7 @@
       const mesh=group.children.find(o=>o.isMesh&&o.geometry.type==='ExtrudeGeometry');
       group.add(hinge);
       if(mesh){mesh.position.sub(hinge.position);hinge.add(mesh);this.own('rudder',[mesh]);}
-      scene.mesh(new T.CylinderGeometry(.022,.022,.12,10),scene.materials.dark,hinge).rotation.x=Math.PI/2;
+      scene.mesh(new T.CylinderGeometry(.014,.014,.062,10),scene.materials.dark,hinge).rotation.x=Math.PI/2;
     }
     buildAnchor(){
       const {scene}=this,m=scene.model,heavy=m.hullRigMass>2000,laser=m.id==='laser';
@@ -218,12 +228,13 @@
       this.materials.traveller=[this.car.material];
     }
     buildFenders(){
-      const {scene,T}=this,m=scene.model,ferry=m.kind==='motor',r=ferry?.17:.12,length=ferry?.62:.52;
-      const spots=ferry?[-4.2,-1.2,1.8]:[m.length*-.27,m.length*-.02,m.length*.17];
-      this.fender={r,length,drop:ferry?.35:m.deckY*.42,places:[-1,1].flatMap(side=>spots.map(x=>({x,side})))};
-      this.fenders=new T.InstancedMesh(new T.CapsuleGeometry(r,length-r*1.2,4,12),
-        new T.MeshStandardMaterial({color:ferry?'#20282b':'#1f3f63',roughness:.45,envMapIntensity:.4}),6);
-      this.lanyards=new T.InstancedMesh(new T.CylinderGeometry(.009,.009,1,5),new T.MeshStandardMaterial({color:'#ece8da',roughness:.8}),6);
+      // The same fenders in the same places as the physics presses on.
+      const {scene,T}=this,m=scene.model,ferry=m.kind==='motor',{across,length}=global.SailingGear.FENDER[m.id],r=across/2;
+      const places=global.SailingGear.fenderPlaces(m).map(({x,side})=>({x,side}));
+      this.fender={r,length,drop:ferry?.35:m.deckY*.22,places,spin:places.map(()=>0),press:places.map(()=>0),lean:places.map(()=>0),turn:new T.Matrix4()};
+      this.fenders=new T.InstancedMesh(new T.CapsuleGeometry(r,length-r*2,5,18),
+        new T.MeshStandardMaterial({map:fenderSkin(T,ferry),roughness:.45,envMapIntensity:.4}),places.length);
+      this.lanyards=new T.InstancedMesh(new T.CylinderGeometry(.009,.009,1,5),new T.MeshStandardMaterial({color:'#ece8da',roughness:.8}),places.length);
       for(const mesh of [this.fenders,this.lanyards]){mesh.frustumCulled=false;mesh.visible=false;scene.hull.add(mesh);}
       this.fenders.name='fenders';this.fenders.castShadow=true;this.materials.fenders=[this.fenders.material];
     }
@@ -238,15 +249,16 @@
       // A restart, another boat or a long gap starts from the state itself.
       const fresh=this.time===null||s.time<this.time-.02||s.time-this.time>3;
       if(fresh){this.shown.preventer=gear.preventer?.on?1:0;this.shown.lines.length=0;}
-      const step=fresh?0:Math.max(0,s.time-this.time);this.time=s.time;this.hullPlaced=false;
+      const step=fresh?0:Math.max(0,s.time-this.time);this.time=s.time;this.state=s;this.hullPlaced=false;
       if(this.board)this.board.position.y=this.boardY+(1-gear.board)*this.boardLift;
       if(this.hinge)this.hinge.rotation.z=-(1-gear.rudderDown)*1.72;
       if(this.vang)this.updateVang(gear);
       if(this.car)this.updateTraveller(gear);
       if(this.has.has('preventer'))this.updatePreventer(s,gear,step);
-      if(this.fenders)this.updateFenders(gear);
+      if(this.fenders)this.updateFenders(gear,step);
+      if(this.scratches||s.touch?.marks.length)(this.scratches||=new global.TackKnocks.Scratches(this.scene)).update(s);
       if(this.roll)this.updateRoll(s,gear);
-      if(this.anchor)this.updateAnchor(gear);
+      if(this.anchor)this.updateAnchor(gear,s,env);
       this.updateShoreLines(s,gear,step);
       if(this.has.has('engine')&&this.scene.model.kind!=='motor')this.updateEngine(s,env,step,gear);
     }
@@ -281,45 +293,49 @@
       this.preventer.mesh.visible=true;
       this.preventer.hang(bx,by,bz,mix(bx,ex,amount),mix(by-.7,m.deckY+.06,amount),mix(bz,side*(scene.halfBeamAt(ex)-.12),amount),.22*(1-load)*amount*(1.6-amount));
     }
-    updateFenders(gear){
+    updateFenders(gear,step){
       const f=gear.fenders||{},out=clamp(f.out||0,0,1);
       this.fenders.visible=this.lanyards.visible=out>.004;
       if(out<=.004)return;
-      const {scene,fender,pose}=this,m=scene.model,squeeze=clamp(f.load>1?f.load/20000:f.load||0,0,1);
-      const loaded=typeof f.side==='string'?(f.side==='port'?-1:1):Math.sign(f.side||0);
+      const {scene,fender,pose}=this,m=scene.model,quick=step?1-Math.exp(-step/.05):1,slow=step?1-Math.exp(-step/.25):1;
       // Lifted from the deck, over the rail and down along the side.
       const lift=mix(Math.PI*.96,-Math.PI/2,out*out*(3-2*out)),c=Math.cos(lift),t=Math.sin(lift);
       for(let i=0;i<fender.places.length;i++){
-        const {x,side}=fender.places[i],rail=scene.halfBeamAt(x)+.03,y=m.kind==='motor'?(x>-1?1.75:1.25):m.deckY+.03;
-        const pressed=!loaded||loaded===side?squeeze:0;
-        const rest=clamp((out-.8)*5,0,1)*fender.r*(1-.45*pressed),near=fender.drop,far=near+fender.length*.5;
-        pose.rotation.set(side*(lift+Math.PI/2),0,0);
-        pose.position.set(x,y+t*far,side*(rail+c*far+rest));
-        pose.scale.set(1+.22*pressed,1,1-.45*pressed);pose.updateMatrix();this.fenders.setMatrixAt(i,pose.matrix);
-        pose.position.set(x,y+t*near*.5,side*(rail+c*near*.5+rest*.5));
+        const {x,side}=fender.places[i],rail=global.SailingBoats.sideBeamAt(m,x)+.03,y=m.kind==='motor'?(x>-1?1.75:1.25):m.deckY+.03;
+        // Squeezed it keeps the length of its skin: thinner one way, wider the
+        // other. Caught between two sides it rolls, and drags its lanyard aft.
+        const given=f.press?.[i]||0,pressed=fender.press[i]+=(given-fender.press[i])*quick,along=given?f.slide||0:0;
+        fender.spin[i]+=side*along*step*.5/fender.r;fender.lean[i]+=(clamp(-along*.5,-.45,.45)-fender.lean[i])*slow;
+        const thin=Math.max(.1,1-pressed),rest=clamp((out-.8)*5,0,1)*fender.r*thin,near=fender.drop,far=near+fender.length*.5,lean=fender.lean[i];
+        pose.rotation.set(side*(lift+Math.PI/2),0,lean,'XZY');
+        pose.position.set(x+Math.sin(lean)*far,y+t*far*Math.cos(lean),side*(rail+c*far+rest));
+        pose.scale.set(1+.571*pressed,1,thin);pose.updateMatrix();pose.matrix.multiply(fender.turn.makeRotationY(fender.spin[i]));this.fenders.setMatrixAt(i,pose.matrix);
+        pose.position.set(x+Math.sin(lean)*near*.5,y+t*near*.5*Math.cos(lean),side*(rail+c*near*.5+rest*.5));
         pose.scale.set(1,near,1);pose.updateMatrix();this.lanyards.setMatrixAt(i,pose.matrix);
       }
       this.fenders.instanceMatrix.needsUpdate=this.lanyards.instanceMatrix.needsUpdate=true;
     }
     updateRoll(s,gear){
       const {scene}=this,spread=global.SailingBoats.sailSpread(scene.model,'jib',s);
-      const rolled=Math.max(1-spread,this.has.has('furl')?gear.furl||0:0,s.spinnaker?.hoist||0);
+      const rolled=Math.max(1-spread,this.has.has('furl')?gear.furl||0:0);
       this.roll.visible=rolled>.02;
       if(!this.roll.visible)return;
       scene.rod(this.roll,scene.jibFoilerPoint(0,.01,s,true),scene.jibFoilerPoint(0,.96,s,true));
       const size=scene.isFoiler?.13:scene.model.racingYacht?.05:.075;
       this.roll.scale.x=this.roll.scale.z=.018+size*Math.sqrt(rolled);
     }
-    updateAnchor(gear){
+    updateAnchor(gear,s,env){
       const a=gear.anchor,out=!!a&&a.phase!=='stowed'&&a.line?.length>1;
       if(this.stowed)this.stowed.visible=!out;
       this.anchor.visible=this.rode.mesh.visible=out;
+      if(out||this.water)(this.water||=new global.TackGearEffects.AnchorWater(this.scene)).update(s,env,a,a.line);
       if(!out)return;
       this.rode.follow(a.line);
       // The anchor sits at whichever end of the rode is the lower.
       const p=this.rode.path,last=(this.rode.n-1)*3,end=p[last+1]<p[1]?last:0;
       this.anchor.position.set(p[end],p[end+1],p[end+2]);
-      this.anchor.rotation.set(a.phase==='down'?1.35:0,Math.atan2(p[last]-p[0],p[last+2]-p[2]),0,'YXZ');
+      // On its way it hangs from the line; on the bottom it lies along it.
+      this.anchor.rotation.set(a.phase==='down'||a.stage==='hauling'||a.stage==='breaking'?1.35:0,Math.atan2(p[last]-p[0],p[last+2]-p[2]),0,'YXZ');
     }
     shoreRope(i){
       if(!this.ropes[i]){
@@ -344,11 +360,11 @@
       }
       const at=mooring?.phase==='fast'&&buoys?.scene.scene===scene.scene?buoys.items.find(q=>q.buoy.id===(mooring.buoy?.id??mooring.buoy)):null;
       if(at){
-        const rope=this.shoreRope(n++),a=this.toWorld(this.bow-.18,scene.model.deckY+.06,0,this.a),q=at.mesh.position;
+        const rope=this.shoreRope(n++),head=scene.model.stemHead,a=this.toWorld(head?.x??this.bow-.18,head?.y??scene.model.deckY+.06,0,this.a),q=at.mesh.position;
         rope.hang(a.x,a.y,a.z,q.x,q.y+.70,q.z,Math.max(0,.30-.05*Math.hypot(q.x-a.x,q.z-a.z))+.03);
         rope.mesh.visible=true;
       }
-      shown.length=n;
+      this.shownMooring=!!at;shown.length=n;
       for(let i=n;i<this.ropes.length;i++)this.ropes[i].mesh.visible=false;
     }
     updateEngine(s,env,step,gear){
@@ -367,15 +383,22 @@
         material.emissive.set(on?GLOW:'#000000');material.emissiveIntensity=on?(SAILS.includes(part)?.35:1.1):1;
       }
     }
+    // Nothing to see of it now: stowed, rolled up or taken down.
+    away(part){
+      const own=part==='anchor'?[this.stowed,this.anchor]:part==='fenders'?[this.fenders]:SAILS.includes(part)?[this.sail(part)]:null;
+      return !!own&&!own.some(mesh=>mesh?.visible);
+    }
     highlight(part){
       if(part===this.lit)return;
       if(this.lit)this.light(this.lit,false);
       this.lit=part;if(part)this.light(part,true);
+      // What has no paint of its own gets a soft light around it instead.
+      global.TackPartGrips?.halo(this,this.materials[part]&&!this.away(part)?null:part);
     }
     dispose(){
       for(const rope of this.lines)rope.dispose();
       if(this.anchor){this.anchor.removeFromParent();this.anchor.geometry.dispose();this.anchor.material.dispose();}
-      this.wash?.dispose();
+      this.wash?.dispose();this.water?.dispose();
     }
 
     // Places to take hold of: a line through the part and its thickness.
@@ -389,7 +412,7 @@
       if(this.anchor)list.push({part:'anchor',a:[this.bow-.35,deck+.08,0],b:[this.bow+.18,deck+.02,0],r:laser?.10:.26});
       if(this.car){const z=this.car.position.z;list.push({part:'traveller',a:[this.track.x,deck+.05,z-.1],b:[this.track.x,deck+.05,z+.1],r:.16});}
       if(this.vang){const p=this.vang.path,k=p.length-3;list.push({part:'vang',a:[p[0],p[1],p[2]],b:[p[k],p[k+1],p[k+2]],r:laser?.07:.13});}
-      return list;
+      return list.concat(global.TackPartGrips?.grips(this)||[]);
     }
   }
 
@@ -417,14 +440,16 @@
     const {caster,at,p,q,on,line,hits}=ray;
     at.set((x-box.left)/box.width*2-1,1-(y-box.top)/box.height*2);caster.setFromCamera(at,camera);
     const perPixel=2*Math.tan(camera.fov*Math.PI/360)/box.height;
-    let best=null,score=1;
+    let best=null,score=Infinity;
+    // On the part itself comes first, and then what is nearest on the screen.
     const test=(part,r)=>{
-      const near=Math.sqrt(caster.ray.distanceSqToSegment(p,q,on,line))/Math.max(r,reach*perPixel*on.distanceTo(camera.position));
+      const off=Math.sqrt(caster.ray.distanceSqToSegment(p,q,on,line)),pixels=off/(perPixel*on.distanceTo(camera.position)),near=off<r?off/r:pixels<reach?1+pixels:Infinity;
       if(near<score){score=near;best=part;}
     };
     scene.hull.updateWorldMatrix(true,false);
-    for(const {part,a,b,r} of parts.grips()){
-      p.fromArray(a).applyMatrix4(scene.hull.matrixWorld);q.fromArray(b).applyMatrix4(scene.hull.matrixWorld);test(part,r);
+    for(const {part,a,b,r,world} of parts.grips()){
+      p.fromArray(a);q.fromArray(b);if(!world){p.applyMatrix4(scene.hull.matrixWorld);q.applyMatrix4(scene.hull.matrixWorld);}
+      test(part,r);
     }
     if(buoys?.scene===scene&&parts.has.has('mooring'))for(const {mesh} of buoys.items){
       if(!mesh.visible||mesh.position.distanceTo(camera.position)>160)continue;

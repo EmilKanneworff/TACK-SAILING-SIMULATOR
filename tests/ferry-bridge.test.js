@@ -36,12 +36,12 @@ test('the ferry starts at the quay and leaves on the bridge controls', async ({ 
   await expect.poll(async () => (await motor(page)).ramp, { timeout: 25000 }).toBe(0);
   await page.keyboard.press('KeyM');
   await expect.poll(async () => (await motor(page)).moored).toBe(null);
-  await page.locator('[data-lever="1"]').hover();
+  await page.locator('#bridgeLever [data-lever="1"]').hover();
   await page.mouse.down(); await page.waitForTimeout(500); await page.mouse.up();
   await expect(page.locator('#bridgeOrder')).toContainText('Frem');
   await expect.poll(async () => (await motor(page)).shaft).toBeGreaterThan(.1);
   await page.keyboard.press('KeyN');
-  await expect(page.locator('#bridgeOrder')).toHaveText('Stop');
+  await expect(page.locator('#bridgeOrder')).toContainText('Neutral');
   await page.keyboard.down('KeyE');
   await expect.poll(async () => (await motor(page)).bow).toBe(-1);
   await page.keyboard.up('KeyE');
@@ -67,9 +67,9 @@ test('the lever stops at neutral, and sailing boats keep their own dock', async 
   await page.keyboard.press('KeyF'); await page.keyboard.press('KeyM');
   await page.keyboard.down('ArrowUp'); await page.waitForTimeout(700); await page.keyboard.up('ArrowUp');
   await page.keyboard.down('ArrowDown');
-  await expect(page.locator('#bridgeOrder')).toHaveText('Stop');
+  await expect(page.locator('#bridgeOrder')).toContainText('Neutral');
   await page.waitForTimeout(500);
-  await expect(page.locator('#bridgeOrder')).toHaveText('Stop');
+  await expect(page.locator('#bridgeOrder')).toContainText('Neutral');
   await page.keyboard.up('ArrowDown');
   await page.keyboard.down('ArrowDown');
   await expect(page.locator('#bridgeOrder')).toContainText('Bak');
@@ -79,7 +79,8 @@ test('the lever stops at neutral, and sailing boats keep their own dock', async 
   await expect(page.locator('#sheetControl')).toBeVisible();
 });
 
-test('the lever runs smoothly in per cent, and Stands brings her to rest by herself', async ({ page }) => {
+test('the lever runs smoothly in per cent, and the brake brings her to rest by herself', async ({ page }) => {
+  test.setTimeout(120000);
   await board(page);
   await page.keyboard.press('KeyF'); await page.keyboard.press('KeyM');
   const lever = await page.evaluate(() => {
@@ -97,11 +98,16 @@ test('the lever runs smoothly in per cent, and Stands brings her to rest by hers
   expect(lever.full).toBe(1);
   expect(lever.neutral).toBe(0);
   await page.evaluate(() => { const s = SAILING_GAME.state; s.x = 0; s.y = -13300; s.vx = 2 * Math.cos(s.theta); s.vy = 2 * Math.sin(s.theta); });
+  await page.keyboard.press('KeyN');
+  await expect(page.locator('#bridgeOrder')).toHaveText('Neutral · glider');
   await page.keyboard.press('KeyX');
-  await expect(page.locator('[data-stand]')).toHaveAttribute('aria-pressed', 'true');
-  await expect(page.locator('#bridgeOrder')).toContainText('Bak');
-  await expect(page.locator('[data-stand]')).toHaveAttribute('aria-pressed', 'false', { timeout: 40000 });
-  await expect(page.locator('#bridgeOrder')).toHaveText('Stop');
+  await expect(page.locator('#bridgePanel [data-stand]')).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.locator('#bridgeOrder')).toHaveText('Bremser');
+  const began = await page.evaluate(() => SAILING_GAME.state.time);
+  await expect(page.locator('#bridgePanel [data-stand]')).toHaveAttribute('aria-pressed', 'false', { timeout: 90000 });
+  // Her own time, for a busy machine shows it slowly.
+  expect(await page.evaluate(() => SAILING_GAME.state.time) - began).toBeLessThan(25);
+  await expect(page.locator('#bridgeOrder')).toContainText('Neutral');
   expect(await page.evaluate(() => { const s = SAILING_GAME.state; return Math.abs(s.vx * Math.cos(s.theta) + s.vy * Math.sin(s.theta)); })).toBeLessThan(.4);
 });
 

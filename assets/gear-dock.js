@@ -24,37 +24,43 @@
       for(const button of document.querySelectorAll('.tools button'))if(!button.title&&!button.getAttribute('aria-label'))button.title=button.textContent.trim();
     }
     build(){
-      this.close();this.groups=[];
+      this.close();this.panel.card?.reveal(false);this.groups=[];
       this.gear.replaceChildren(...this.families().map(f=>this.chooser(f)));
       this.gear.hidden=!this.gear.childElementCount;
     }
 
     // ---- Groups --------------------------------------------------------------
     families(){
-      const {panel}=this,motor=panel.tool('engine').on(panel.context());
-      return [['sail','Sejltrim'],['foils','Sværd og ror'],['harbour',motor?'Motor og havn':'Havn']].map(([id,label])=>({id,label,tools:panel.tools(id)})).filter(f=>f.tools.length);
+      const {panel}=this;
+      return [['sail','Indstil sejl'],['foils','Sværd og ror'],['engine','Motor'],['harbour','Havn']].map(([id,label])=>({id,label,tools:panel.tools(id)})).filter(f=>f.tools.length);
     }
     summary(family){
-      const c=this.panel.context(),busy=family.tools.map(t=>[t,t.view(c)]).filter(([,v])=>v.pressed||v.lit);
+      const c=this.panel.context();
+      if(family.id==='engine')return family.tools[0].view(c).state;
+      const busy=family.tools.map(t=>[t,t.view(c)]).filter(([,v])=>v.pressed||v.lit);
       return busy.length?busy.map(([t,v])=>t.name+' '+v.state.toLowerCase()).join(' · '):family.id==='harbour'?'Intet i brug':'Normalt';
     }
     chooser(family){
       const text=make('span',{class:'gear-summary'}),button=make('button',{type:'button',class:'gear-pick','aria-label':family.label,'aria-expanded':'false','data-family':family.id},text);
-      button.insertAdjacentHTML('beforeend',CHEVRON);button.onclick=()=>this.foldGroup(family,button);
+      // The engine is one press: on, with the sails down, or off again.
+      if(family.id==='engine'){button.removeAttribute('aria-expanded');button.dataset.tool='engine';button.append(make('kbd',{},'M'));button.onclick=()=>{this.panel.toggleEngine();this.panel.api.focusSea();};}
+      else{button.insertAdjacentHTML('beforeend',CHEVRON);button.onclick=()=>this.foldGroup(family,button);}
       this.groups.push({family,text,button});
-      return make('div',{class:'gear-block'},make('span',{class:'dock-label'},family.label),button);
+      return make('div',{class:'gear-block','data-block':family.id},make('span',{class:'dock-label'},family.label),button);
     }
 
     // ---- The fold-out above the dock -----------------------------------------
-    open(anchor,label,content){
-      this.close();document.getElementById('sailPlan').open=false;
-      this.anchor=anchor;this.folded.setAttribute('aria-label',label);
+    // A part of the boat has its card here too. It finds its own place.
+    open(anchor,label,content,card){
+      this.close();this.panel.card?.reveal(false);document.getElementById('sailPlan').open=false;
+      this.anchor=anchor;this.card=card||null;this.folded.setAttribute('aria-label',label);
       const done=make('button',{type:'button',class:'gear-close','aria-label':'Luk'},'×');done.onclick=()=>this.close(true);
       this.folded.replaceChildren(make('div',{class:'gear-fold-top'},make('b',{},label),done),content);
-      this.folded.hidden=false;anchor.setAttribute('aria-expanded','true');this.place();
+      this.folded.hidden=false;anchor?.setAttribute('aria-expanded','true');this.place();
     }
     place(){
       if(this.folded.hidden)return;
+      if(this.card){this.card.place(this.folded);return;}
       // With the dock put away the fold-out stands at the bottom of the screen.
       const seen=this.dock.getBoundingClientRect(),dock=seen.height?seen:new DOMRect(0,innerHeight-30,innerWidth,30),at=this.anchor?.getClientRects().length&&this.anchor!==this.dock?this.anchor.getBoundingClientRect():dock,width=this.folded.offsetWidth;
       this.folded.style.left=Math.max(8,Math.min(Math.max(dock.right-width,8),at.left+at.width/2-width/2))+'px';
@@ -69,7 +75,7 @@
       this.open(button,family.label,make('div',{class:'gear-buttons',role:'group','aria-label':family.label,style:'--count:'+family.tools.length},...family.tools.map(t=>this.panel.button(t))));
       this.place();
     }
-    // The controls of one tool: a slider, the engine, the pilot or the anchor.
+    // The controls of one tool: a slider, the pilot or the anchor.
     // From a button in an open group they come under the group, and from a key
     // they come alone.
     fold(tool,anchor){
@@ -88,16 +94,12 @@
       if(this.folded.hidden)return false;
       const anchor=this.anchor;anchor?.setAttribute('aria-expanded','false');
       this.panel.drop(this.folded);this.folded.hidden=true;this.anchor=this.control=this.inside=this.lowered=null;
+      const card=this.card;this.card=null;card?.closed(focus);
       if(focus&&anchor?.getClientRects().length)anchor.focus({preventScroll:true});
       return true;
     }
-    // Where a tool's controls belong when a key asks for them.
-    buttonOf(id){
-      for(const {root,tool} of this.panel.views.values())if(tool.id===id&&root.getClientRects().length)return root;
-      return this.groups.find(g=>g.family.tools.some(t=>t.id===id))?.button||this.dock;
-    }
     update(c){
-      this.control?.sync(c);
+      this.card?.sync(c);this.control?.sync(c);
       for(const g of this.groups){const text=this.summary(g.family);this.panel.api.setText(g.text,text);if(g.said!==text)g.button.title=g.family.label+': '+(g.said=text);}
     }
   }

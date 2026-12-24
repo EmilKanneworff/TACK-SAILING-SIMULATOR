@@ -103,8 +103,8 @@ test('whitecaps cover the share of the sea that the wind gives',async({page})=>{
     return out;
   });
   console.log(JSON.stringify(result));
-  // W = 3.84e-6 U10^3.41 (Monahan and O'Muircheartaigh 1980): 0.02, 0.3 and 1.9 %.
-  expect(result[5]).toBeLessThan(.1);
+  // Callaghan et al. 2008 (doi 10.1029/2008GL036165): none below 3.7 m/s, 0.14 % and 1.3 %.
+  expect(result[5]).toBeLessThan(.02);
   expect(result[12]).toBeGreaterThan(.05);expect(result[12]).toBeLessThan(1);
   expect(result[20]).toBeGreaterThan(.8);expect(result[20]).toBeLessThan(4.5);
 });

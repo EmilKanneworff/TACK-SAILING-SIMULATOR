@@ -83,25 +83,32 @@ const DEFAULT_ENV=Object.freeze({speed:5,direction:0,gusts:.20,waves:.35,autoBal
   function windWaveAt(time,profile,env){
     return waveGrowthAt(time,profile?.wind,WIND_WAVE_SECONDS,windWaveTarget(env));
   }
+  // Peak period of a wind sea from its significant height. The twelve sea states
+  // COWI gives for Faaborg Fjord (project A267743, table 3: .40 m and 2.4 s once
+  // a month, .92 m and 3.0 s every ten years) follow T = 3.17 H^(1/3) within
+  // 14 per cent. Above .8 m the sea is no steeper than H = .06 wavelengths.
+  const windSeaPeriod=height=>Math.max(3.17*Math.cbrt(height),3.27*Math.sqrt(height));
   function waveProfileFor(env={}){
     const wind=Number.isFinite(env.direction)?env.direction:BASE_WAVE_DIRECTION;
     const sea=seaShape(env),managed=independentSea(env),separateSwell=Number.isFinite(env.swellDirection);
     const incoming=separateSwell?env.swellDirection:wind;
-    const period=clamp(env.wavePeriod??sea?.period??BASE_WAVE_PERIOD,3,12);
     const chop=managed?clamp(env.chop,0,1):0;
-    // Keep the default sea as the reference. Shorter periods bring the
-    // crests closer together through dispersion at the same swell height.
+    const natural=managed?Math.max(1.6,windSeaPeriod(env.waveHeight)):sea?.period??BASE_WAVE_PERIOD;
+    const period=clamp(env.wavePeriod??natural,managed&&env.wavePeriod==null?1.6:3,12);
+    // At about half chop the sea has the length the wind gives it. Less makes
+    // an old, long sea and more a steeper one, at the same height.
     const roughness=managed?chop-DEFAULT_CHOP:0;
     // Only infer a period from chop when no swell period was specified.
-    const periodScale=Number.isFinite(env.wavePeriod)?1:1-roughness*(roughness<0?.53:.42);
+    const periodScale=Number.isFinite(env.wavePeriod)?1:.86+.48*(1-chop)**1.6;
     const swellBend=SWELL_BEND+roughness*(roughness<0?.70:.14);
     // A growing wind sea gets longer as it gets higher (Toba: H ~ T^1.5), so
     // its steepness stays near .05 instead of rising into rounded lumps.
     const shortPeriod=CHOP_PERIOD*(1+.74*roughness);
     const short=managed?CHOP_SCALE*chop:clamp(env.shortSea??sea?.short??1,0,2);
-    // Pure swell keeps long, even fronts. Let secondary fronts cross at wide angles in rough seas. The main
-    // bearing, component energies and swell in calm conditions stay fixed.
-    const spread=(sea?.spread??1)*(1+9*smooth(.15,.85,chop));
+    // Pure swell keeps long, even fronts. The trains of a wind sea cross at
+    // about 20 degrees rms, which leaves crests two to three wavelengths wide,
+    // as they stand in the films from the Baltic. The main bearing is fixed.
+    const spread=(sea?.spread??1)*(1+19*smooth(0,.60,chop));
     const seeded=root.SailingWind.seedPhase(env.windSeed)-root.SailingWind.seedPhase(root.SailingWind.CONFIG.seed);
     return {angle:wrap((BASE_WAVE_DIRECTION-incoming)*DEG),windAngle:wrap((BASE_WAVE_DIRECTION-wind)*DEG),
       coupled:!managed&&(env.speed??DEFAULT_ENV.speed)>.05&&!separateSwell,
@@ -557,12 +564,12 @@ function hullDragSamples(c){
  let referenceArea=0;
  for(const [x,share] of stations){
   const beam=B.halfBeamAt(c,x);
-  const perimeter=[{x,y:c.deckY,z:-beam}];
+  const deck=B.deckAt(c,x),perimeter=[{x,y:deck,z:-beam}];
   for(const fraction of [-.93,-.69,-.40,0,.40,.69,.93]){
    const z=beam*fraction;
    perimeter.push({x,y:B.hullBottom(c,x,z),z});
   }
-  perimeter.push({x,y:c.deckY,z:beam});
+  perimeter.push({x,y:deck,z:beam});
   const levelGirth=wettedGirth(perimeter,p=>waterline-p.y).length;
   const length=share*(keelboat?hullEnd-hullStart:(c.referenceWaterline??c.length*.91));
   const levelWeight=smooth(-.07,.09,waterline-B.hullBottom(c,x,.38*beam)-c.hullDepth*.16);
@@ -894,7 +901,7 @@ function updateRig(s,c,dt,lively=false){
  if(c.rigidWing)old.flutter=0;
  else advanceCloth('flutter',previous,flexibility,gybe);
  if(s.sail?.jib){
-  advanceCloth('jibFlutter',s.sail.jib,flexibility*.84*(1-(s.spinnaker?.hoist??0)),gybe*.30);
+  advanceCloth('jibFlutter',s.sail.jib,flexibility*.84,gybe*.30);
   const prior=old.jibFill??fill,target=s.sail.jib.area>0?(1-s.sail.jib.luff)*smooth(.08,1.4,speed):0;
   old.jibFill=prior+(target-prior)*(1-Math.exp(-dt/.40));
  }
@@ -1102,7 +1109,7 @@ function hullSamples(model){
  for(let ix=0;ix<nx;ix++){
   const x=x0+(ix+.5)*dx,w=B.halfBeamAt(c,x),dz=2*w/nz;
   for(let iz=0;iz<nz;iz++){
-   const z=-w+(iz+.5)*dz,bottom=B.hullBottom(c,x,z),inside=B.insideCockpit(c,x,z),floor=Math.max(bottom,c.cockpit.floorY),layers=inside?[[bottom,floor,3,false],[floor,c.deckY,2,true]]:[[bottom,c.deckY,ny,false]];
+   const z=-w+(iz+.5)*dz,bottom=B.hullBottom(c,x,z),deck=B.deckAt(c,x,z),inside=B.insideCockpit(c,x,z),floor=Math.max(bottom,B.cockpitFloorAt(c,x)),layers=inside?[[bottom,floor,3,false],[floor,deck,2,true]]:[[bottom,deck,ny,false]];
    for(const [low,top,count,dryAir]of layers){if(top<=low)continue;const dy=(top-low)/count;
     for(let iy=0;iy<count;iy++){const v=dx*dy*dz;points.push({x,y:low+(iy+.5)*dy,z,dx,dy,dz,volume:v,dryAir});outerVolume+=v;if(!dryAir)volume+=v;}
    }
@@ -1354,9 +1361,9 @@ function hydrostatics(s,inputEnv,withDamping=true,searchWater){
  if(instant?.buoyancyOnly)return {buoyancy:buoyancy+rigBuoyancy,weight:-gravity};
  const totalDisplacedVolume=submergedVolume+(rigBuoyancy+keelBuoyancy)/(c.waterDensity*c.gravity)+crewDisplacement;
  const cc=c.cockpit;let coamingClearance=Infinity,floorClearance=Infinity,deckClearance=Infinity;
- for(let i=0;i<6;i++)for(const side of [-1,1]){const x=cc.minX+(cc.maxX-cc.minX)*i/5,p=bodyPoint(s,{x,y:c.deckY,z:side*cc.halfWidth}),water=surfaceHeight(p.x,p.y,s.time,env);coamingClearance=Math.min(coamingClearance,p.z-water);}
+ for(let i=0;i<6;i++)for(const side of [-1,1]){const x=cc.minX+(cc.maxX-cc.minX)*i/5,p=bodyPoint(s,{x,y:B.deckAt(c,x,cc.halfWidth),z:side*cc.halfWidth}),water=surfaceHeight(p.x,p.y,s.time,env);coamingClearance=Math.min(coamingClearance,p.z-water);}
  for(const z of [-cc.halfWidth*.65,0,cc.halfWidth*.65]){const p=bodyPoint(s,{x:(cc.minX+cc.maxX)/2,y:cc.floorY,z}),water=surfaceHeight(p.x,p.y,s.time,env);floorClearance=Math.min(floorClearance,p.z-water);}
- for(const x of [c.hullSections[0][0]+.15,0,c.hullSections.at(-1)[0]-.15])for(const side of [-1,1]){const p=bodyPoint(s,{x,y:c.deckY,z:side*B.halfBeamAt(c,x)*.95}),water=surfaceHeight(p.x,p.y,s.time,env);deckClearance=Math.min(deckClearance,p.z-water);}
+ for(const x of [c.hullSections[0][0]+.15,0,c.hullSections.at(-1)[0]-.15])for(const side of [-1,1]){const p=bodyPoint(s,{x,y:B.deckAt(c,x),z:side*B.halfBeamAt(c,x)*.95}),water=surfaceHeight(p.x,p.y,s.time,env);deckClearance=Math.min(deckClearance,p.z-water);}
  let slam=0;
  if(withDamping&&!s.capsized){
   const shoulder=c.length*.32,span=B.halfBeamAt(c,shoulder)*.61;
@@ -1436,14 +1443,15 @@ function coupledJib(boom,released,reach){
 }
 function sailCoefficients(alpha,model,camber,aft=0){const c=model?configFor(model):CONFIG,shape=clamp((camber??c.camber)/c.camber,.7,1.2),folded=.5*Math.atan2(Math.sin(2*alpha),Math.cos(2*alpha)),aa=Math.abs(folded),stall=smooth(c.stallStart,c.stallEnd,aa),luff=1-smooth(1.5*DEG,7*DEG,aa),attached=c.sailCLMax*Math.tanh(c.sailLiftSlope*folded/c.sailCLMax),separated=.90+(.5*c.sailPlateCD-.90)*aft,cl=((1-stall)*attached+stall*separated*Math.sin(2*alpha))*shape,cd=c.sailProfileCD+c.sailInducedCD*cl*cl+c.sailPlateCD*Math.sin(alpha)**2*stall+(c.sailFloggingCD??0)*luff;return{cl,cd,luff,stall,folded};}
 // Freed off the wind, a working jib's sheet no longer pulls its leech down and
-// the mainsail takes its wind. Share of the best lift it can still reach, by
-// apparent wind angle: ORC VPP 2023, headsail lift coefficients.
-const jibShare=[[50,1],[60,.86],[100,.28],[150,0],[180,0]];
+// the mainsail takes its wind. By apparent wind angle: the share of the best
+// lift it can still reach, and the drag it gains over a jib sheeted hard, both
+// from the headsail coefficients of ORC VPP 2023, table 5.4.
+const freedJib=[[27,1,0],[50,1,.213],[60,.86,.313],[100,.28,.693],[150,0,.913],[180,0,.863]];
 function easedJib(awa){
- const angle=awa/DEG;
- if(angle<=50)return 1;
- const i=jibShare.findIndex(p=>p[0]>=angle),[a,from]=jibShare[i-1]??jibShare[3],[b,to]=jibShare[i]??jibShare[4];
- return from+(to-from)*(angle-a)/(b-a);
+ const angle=awa/DEG,i=freedJib.findIndex(p=>p[0]>=angle);
+ if(i<=0)return i?{lift:0,drag:freedJib.at(-1)[2]}:{lift:1,drag:0};
+ const [a,l0,d0]=freedJib[i-1],[b,l1,d1]=freedJib[i],t=(angle-a)/(b-a);
+ return {lift:l0+(l1-l0)*t,drag:d0+(d1-d0)*t};
 }
 function cruiserSailWind(s,c,env,sp,overrideWind){
  const point=B.cruiserSailPoint(c,sp);
@@ -1482,7 +1490,11 @@ function aero(s,inputEnv,overrideWind){
  // The Laser wraps sail around the mast. The keelboats shorten the luff at the reef.
  const mainSpread=B.sailSpread(c,'main',s);
  const mainScale=c.id==='laser'?1:areaScale*mainSpread,chordScale=c.id==='laser'?areaScale*mainSpread:1;
- const jibScale=B.headsailScale(cruiser?.headsail),furl=s.gear?.furl??0,jibChordScale=jibScale*Math.min(1-(s.spinnaker?.hoist??0),B.sailSpread(c,'jib',s))*(1-furl);
+ const jibScale=B.headsailScale(cruiser?.headsail),furl=s.gear?.furl??0,jibSpread=B.sailSpread(c,'jib',s)*(1-furl),jibChordScale=jibScale*jibSpread;
+ // The sails are set one by one, as the sailor likes. A jib left standing behind
+ // a gennaker or a spinnaker lies in its slowed air and spoils some of its flow
+ // in turn, which is why most crews roll it in. Both shares are estimates.
+ const extraUp=clamp(s.spinnaker?.fill??0,0,1),jibAir=1-.60*extraUp,extraAir=1-.12*jibSpread*Math.min(1,jibScale);
  const aft=aftSailLoading(wf,wind.aws),chordArm=loadedChordArm(c,aft)*chordScale;
  const sailPressure=c.kind==='motor'?0:clamp(s.recoveryAeroScale??1,0,1);
  let forceF=0,forceR=0,forceUp=0,cl=0,cd=0,alpha=0,luff=0,stall=0,lift=0,drag=0,rollMoment=0,pitchMoment=0,yawMoment=0,exposure=0;
@@ -1539,7 +1551,11 @@ function aero(s,inputEnv,overrideWind){
   const angle=js>1e-6?Math.atan2(jf*-Math.sin(beta)+jr*-Math.cos(beta),jf*-Math.cos(beta)+jr*Math.sin(beta)):0;
   const camber=c.camber*(.63+.37*(s.rig?.jibFill??1)),co=sailCoefficients(angle,c,camber,aftSailLoading(jf,js));
   if(furl)root.SailingGear.furledShape(co,furl);
-  const q=.5*c.airDensity*js**2*jibArea*exposed*sailPressure,L=q*co.cl*easedJib(Math.atan2(Math.abs(jr),-jf)),Fd=q*co.cd;
+  const eased=easedJib(Math.atan2(Math.abs(jr),-jf));
+  // A stalled jib already carries that drag as a plate, and a slack one streams.
+  const plate=c.sailPlateCD*Math.sin(angle)**2*co.stall;
+  co.cd+=Math.max(0,eased.drag-plate)*(1-co.luff)*(1-furl);
+  const q=.5*c.airDensity*js**2*jibArea*exposed*sailPressure*jibAir,L=q*co.cl*eased.lift,Fd=q*co.cd;
   jibPressure=q;
   const sectionF=js>1e-6?(-jr*L+jf*Fd)/js:0,sectionR=js>1e-6?(jf*L+jr*Fd)/js:0;
   const ff=along.f*sectionF+across.f*sectionR,rr=along.r*sectionF+across.r*sectionR,up=along.up*sectionF+across.up*sectionR;
@@ -1553,7 +1569,7 @@ function aero(s,inputEnv,overrideWind){
   const sp=s.spinnaker,profile=B.extraSailProfile(c,sp.type),nominalArea=c[profile.area],area=nominalArea*sp.hoist;
   const {point,speed,angle,forward,across:sectionAcross}=cruiserSailWind(s,c,env,sp,overrideWind);
   const wp=bodyPoint(s,point),exposed=smooth(-.05,.22,wp.z-waveHeightAt(wp.x,wp.y,s.time,env));
-  const pressure=.5*c.airDensity*speed**2*area*sailPressure*exposed;
+  const pressure=.5*c.airDensity*speed**2*area*sailPressure*exposed*extraAir;
   // Filling cloth is stopped by its own corners, felt as a short snatch.
   const load=pressure*clamp(sp.fill/sp.hoist,0,1)*(1+(sp.snatch??0));
   // Attached flow drives the sail on a reach. It separates as the wind draws

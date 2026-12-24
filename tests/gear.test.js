@@ -59,7 +59,7 @@ test('every boat lists only gear such a boat has', () => {
 
 test('gear left alone changes nothing, bit for bit', () => {
   const usual = { board: 1, rudderUp: false, anchor: false, release: false, heaveTo: false, vang: .55, traveller: 0, preventer: false,
-    pilot: { mode: 'off' }, mooring: false, engine: 0, furl: 0, berth: false, fenders: false };
+    pilot: { mode: 'off' }, mooring: false, engine: null, furl: 0, berth: false, fenders: false };
   for (const id of BOATS) {
     const runs = [undefined, {}, usual].map(gear => {
       const boat = launch(id, 9, { vx: 1 }, { gusts: .3, waveHeight: .5 });
@@ -197,15 +197,92 @@ test('a longer line pulls flatter and holds better on every bottom', () => {
 test('the anchor gives no energy, is refused at speed and in deep water, and comes home', () => {
   const boat = launch('yacht', 0, { ...anchorage, vx: .5 });
   let fastest = 0;
-  sail(boat, 80, { ...bare, gear: { anchor: true, rode: 30 } }, (s, t) => { if (t > 30) fastest = Math.max(fastest, Math.hypot(s.vx, s.vy)); });
+  // The line is out after 12 seconds, and she has run to its end after a minute.
+  sail(boat, 60, { ...bare, gear: { anchor: true, rode: 30 } }, (s, t) => { if (t > 12) fastest = Math.max(fastest, Math.hypot(s.vx, s.vy)); });
   assert.ok(fastest < .5, String(fastest));
   assert.ok(way(boat.s).speed < .4);
   sail(boat, 2, bare);
   assert.equal(Gear.read(boat.s, boat.env).anchor.phase, 'weighing');
-  sail(boat, 130, bare);
+  sail(boat, 40, bare);
   assert.equal(Gear.read(boat.s, boat.env).anchor.phase, 'stowed');
   assert.equal(Gear.available(under('yacht', 5, 90, 3).s, {}, 'anchor').reason, 'For høj fart til at ankre');
   assert.match(Gear.available(launch('yacht', 5).s, {}, 'anchor').reason, /^For dybt til ankeret/);
+});
+
+// A level bottom ten metres down, for times that can be compared.
+function lieAt(id, wind, lie, extra = {}, depth = 10) {
+  const flat = createSimulation(), env = { ...calm, speed: wind, boatId: id, ...extra };
+  flat.terrain.heightAt = () => -depth;
+  const s = flat.createBoat(id, { x: 0, y: -5000, vx: 0, vy: 0, theta: heading(35) }, env);
+  const stages = [], run = (anchor, seconds, each) => {
+    for (let i = 0; i < seconds * 60; i++) {
+      flat.stepBoat(s, { ...bare, difficulty: 'hard', crewPose: 1, steer: 0, trim: 0, gear: { anchor } }, env, 1 / 60);
+      const { stage } = flat.gear.read(s, env).anchor;
+      if (stages.at(-1) !== stage) stages.push(stage);
+      each?.(s, i / 60);
+      if (!anchor && stage === 'stowed') return i / 60;
+    }
+    return Infinity;
+  };
+  run(true, lie);
+  return { s, stages, run };
+}
+test('the anchor is home within half a minute in ten metres, later in a gale, and never with a jerk', () => {
+  for (const id of BOATS) {
+    const boat = lieAt(id, 8, 60);
+    let pull = 0, fastest = 0;
+    const time = boat.run(false, 60, s => { pull = Math.max(pull, s.gear.anchor?.tension ?? 0); fastest = Math.max(fastest, Math.hypot(s.vx, s.vy)); });
+    healthy(boat.s);
+    assert.ok(time > 12 && time < 32, id + ' ' + time);
+    // The boat is pulled, not thrown: under six knots, and by no more than the windlass has.
+    assert.ok(fastest < 3 && pull < 2.2 * Gear.ANCHOR[id].pull, id + ' ' + fastest + ' ' + pull);
+  }
+  const [easy, heavy] = [4, 18].map(wind => lieAt('yacht', wind, 90).run(false, 90));
+  assert.ok(heavy > 1.25 * easy && heavy < 60, easy + ' ' + heavy);
+  // A chain that comes taut on a wave asked for 139 kN of the ferry before.
+  const rough = lieAt('ferry', 10, 60, { waveHeight: .6 });
+  let peak = 0;
+  assert.ok(rough.run(false, 60, s => { peak = Math.max(peak, s.gear.anchor?.tension ?? 0); }) < 35);
+  assert.ok(peak < 25e3, String(peak));
+});
+
+test('an anchor that loses its hold while it is hauled comes along with its line', () => {
+  // Hauled just as it begins to bite, in five metres, it tears loose.
+  for (const [id, lie] of [['yacht', 56], ['yacht', 60], ['dinghy', 45], ['ac75', 60]]) {
+    const boat = lieAt(id, 8, lie, {}, 5);
+    let last = null, over = 0, jump = 0;
+    boat.stages.length = 0;
+    const time = boat.run(false, 40, s => {
+      const a = s.gear.anchor;
+      if (!a) return;
+      const bow = P.bodyPoint(s, Gear.bowPoint(sim.profiles.get(id)));
+      over = Math.max(over, Math.hypot(a.x - bow.x, a.y - bow.y) - a.rode);
+      if (last) jump = Math.max(jump, Math.hypot(a.x - last.x, a.y - last.y));
+      last = { x: a.x, y: a.y };
+    });
+    assert.ok(time < 20, id + ' ' + time);
+    assert.ok(boat.stages.includes('lifting'), id + ' ' + boat.stages);
+    assert.ok(over < .6 && jump < .4, id + ' ' + over + ' ' + jump);
+  }
+});
+
+test('the anchor tells where it is in its work, from the splash until it is home', () => {
+  const boat = lieAt('dinghy', 9, 70);
+  assert.deepEqual(boat.stages.slice(0, 4), ['falling', 'paying', 'slack', 'tightening']);
+  assert.equal(boat.stages.at(-1), 'holding');
+  boat.stages.length = 0;
+  assert.ok(boat.run(false, 60) < 40);
+  assert.equal(boat.stages[0], 'hauling');
+  assert.deepEqual(boat.stages.slice(-3), ['breaking', 'lifting', 'stowed']);
+  // With too little line in a hard wind she drags, and it says so.
+  const short = launch('yacht', 16, { ...anchorage, theta: heading(35) });
+  sail(short, 90, { ...bare, gear: { anchor: true, rode: 20 } });
+  assert.equal(Gear.read(short.s, short.env).anchor.stage, 'dragging');
+  // While it is let go it drops where it went in, and the boat drifts on.
+  const drift = launch('laser', 0, { ...anchorage, vx: .9 });
+  sail(drift, 5, { ...bare, crewPose: 1, gear: { anchor: true } });
+  const { x, line } = Gear.read(drift.s, drift.env).anchor;
+  assert.ok(line.at(-1).x - x > 2, line.at(-1).x + ' ' + x);
 });
 
 // Beside a quay in Faaborg, with the quay to port of the yacht's hull.
@@ -265,6 +342,150 @@ test('lines take a boat alongside and hold her against the wind; fenders soften 
   assert.equal(Gear.available(launch('yacht', 0).s, {}, 'berth').reason, 'For langt fra broen');
 });
 
+test('a fender works only where it hangs, on piles and moored boats too', () => {
+  const c = sim.profiles.get('yacht'), hung = Gear.fenderPlaces(c).filter(p => p.side === 1);
+  // Lays her at rest with this spot of her starboard side `gap` metres from a thing.
+  const beside = (at, theta, x, gap, fenders) => {
+    const { s, env } = launch('yacht', 0, { theta }), a = P.axes(theta), off = sim.profiles.sideBeamAt(c, x) + gap;
+    Object.assign(s, { x: at.x - x * a.fx - off * a.rx, y: at.y - x * a.fy - off * a.ry, heel: 0, pitch: 0, gear: { fenders } });
+    const { fx, fy, fenders: pressed, dockId } = sim.terrain.contact(s, c, env);
+    return { force: Math.hypot(fx, fy), pressed, dockId };
+  };
+  // A free-standing pile in Faaborg, 12 cm thick to each side.
+  const pile = { x: -310.1, y: 313.8 }, turn = Math.PI / 4, between = (hung[1].x + hung[2].x) / 2;
+  const on = beside(pile, turn, hung[2].x, .22, 1);
+  assert.equal(on.dockId, 'pile');
+  assert.ok(on.force > 5e3 && on.pressed.press.filter(Boolean).length === 1 && on.pressed.side === 1, JSON.stringify(on));
+  assert.equal(beside(pile, turn, hung[2].x, .22, 0).force, 0);
+  assert.equal(beside(pile, turn, between, .22, 1).force, 0);
+  const missed = beside(pile, turn, between, .06, 1);
+  assert.ok(missed.force > 2 * on.force && !missed.pressed, JSON.stringify(missed));
+  // Alongside a moored yacht of 11 m, 1.65 m from her middle to her side.
+  const moored = { x: 33.3, y: 9.7 }, along = 40 * D;
+  const soft = beside(moored, along, 0, 1.77, 1), without = beside(moored, along, 0, 1.77, 0);
+  assert.equal(soft.dockId, 'moored');
+  assert.ok(soft.force > 5e3 && soft.pressed.press.filter(Boolean).length >= 2 && without.force === 0, JSON.stringify([soft, without]));
+});
+
+test('a knock without fenders leaves a scratch; fenders take the same blow until they lie flat', () => {
+  const strike = (id, speed, fenders) => {
+    const spot = BROADSIDE[id], boat = launch(id, 0, spot), c = sim.profiles.get(id), ask = { ...bare, gear: { fenders } };
+    sail(boat, 5, ask);
+    const gap = Gear.nearestDock(boat.s, c).distance - (fenders ? .4 : .1);
+    Object.assign(boat.s, { x: boat.s.x + spot.nx * gap, y: boat.s.y + spot.ny * gap, vx: spot.nx * speed, vy: spot.ny * speed });
+    let peak = 0, back = 0, flat = 0, first = null;
+    sail(boat, 4, ask, s => {
+      peak = Math.max(peak, Math.hypot(s.ground.fx, s.ground.fy));
+      back = Math.max(back, -(s.vx * spot.nx + s.vy * spot.ny));
+      flat = Math.max(flat, ...(s.ground.fenders?.press || [0]));
+      first ??= s.touch && { ...s.touch.last };
+    });
+    healthy(boat.s);
+    return { peak, back, flat, first, touch: boat.s.touch, boat };
+  };
+  // Half a knot is nothing; a knot marks a light side, and the ferry shrugs.
+  for (const [id, speed] of [['dinghy', .5], ['yacht', .5], ['ferry', .5]]) {
+    const hard = strike(id, speed, false), soft = strike(id, speed, true);
+    assert.ok(!hard.first.soft && hard.touch.marks.length > 0, id);
+    assert.ok(soft.first.soft && soft.touch.marks.length === 0, id);
+    assert.ok(soft.peak < .5 * hard.peak, id + ' ' + soft.peak + ' ' + hard.peak);
+    assert.ok(soft.flat > .3 && soft.flat < .75, id + ' ' + soft.flat);
+    // She is pushed off, but never faster than she came.
+    assert.ok(soft.back > hard.back && soft.back < .8 * speed, id + ' ' + soft.back);
+    for (const hit of [hard, soft]) assert.ok(Math.abs(hit.first.speed - speed) < .15 && ['pier', 'mole', 'quay'].includes(hit.first.against), id + JSON.stringify(hit.first));
+    // Half her weight times the speed squared, less what turns her.
+    const { mass } = sim.profiles.get(id);
+    assert.ok(hard.first.energy <= .5 * mass * speed ** 2 && hard.first.energy > .15 * mass * speed ** 2, id + ' ' + hard.first.energy);
+  }
+  // Three knots flatten the yacht's fenders, and her side meets the quay after all.
+  const [bent, spared] = [strike('yacht', 1.5, false), strike('yacht', 1.5, true)];
+  assert.equal(spared.flat, 1);
+  assert.ok(spared.touch.marks.length && !spared.touch.last.soft);
+  const depth = hit => Math.max(...hit.touch.marks.map(m => m.deep));
+  assert.ok(depth(bent) > 1.4 * depth(spared), depth(bent) + ' ' + depth(spared));
+  // Marks sit on the side that touched, never more than ten, and they stay.
+  assert.ok(bent.touch.marks.every(m => m.side === -1 && Math.abs(m.x) < 6.6 && m.length < 2));
+  const before = JSON.stringify(bent.touch.marks);
+  Object.assign(bent.boat.s, { x: 0, y: -5000 });
+  sail(bent.boat, 5, bare);
+  assert.equal(JSON.stringify(bent.touch.marks), before);
+  assert.ok(before.length < 900);
+  // A gentle touch leaves nothing, and a boat that never touched carries nothing.
+  assert.deepEqual(strike('yacht', .1, false).touch.marks, []);
+  assert.equal(sail(launch('yacht', 6), 5).touch, undefined);
+});
+
+test('a boat that bumps in the waves for a minute is not told every time', () => {
+  require('../assets/knocks');
+  const said = [], teller = new globalThis.TackKnocks.Teller(text => said.push(text));
+  const boat = launch('yacht', 12, { ...BROADSIDE.yacht }, { direction: 270, waveHeight: .5, chop: .3, gusts: .2 });
+  sail(boat, 60, bare, s => teller.update(s, boat.env));
+  assert.ok(boat.s.touch.n > 8, boat.s.touch.n);
+  assert.match(said[0], /^Stødte mod broen med \d,\d knob · skrammer i siden$/);
+  assert.ok(said.length <= 4, said.join('\n'));
+});
+
+test('fenders cannot be put down in a gap that is too narrow until the crew has shoved her off', () => {
+  const boat = launch('yacht', 8, quay, { direction: 270 }), narrow = () => Gear.read(boat.s, boat.env).fenders;
+  sail(boat, 28, bare);
+  let jammed = false;
+  sail(boat, 15, { ...bare, gear: { fenders: true } }, s => {
+    jammed ||= narrow().jammed;
+    if (s.gear.fenders < 1) assert.ok(Math.hypot(s.ground.fx, s.ground.fy) < 60e3);
+  });
+  assert.ok(jammed);
+  assert.equal(narrow().out, 1);
+  assert.ok(Gear.nearestDock(boat.s, sim.profiles.get('yacht')).distance > .05);
+});
+
+test('a room sends the scratches along, so the others see them too', () => {
+  const { RoomSimulation, Sim, roomWeather } = require('../server/room');
+  const room = new RoomSimulation(roomWeather({ speed: 0, waveHeight: 0, chop: 0, gusts: 0 }, { windSeed: 2647 }));
+  const players = new Map(['a', 'b'].map(id => [id, { id, boat: 'yacht', name: id, ws: true, lastSeq: 0, control: neutral({ steer: 0, trim: 0, crewPose: 1 }), inputAt: 0 }]));
+  room.start(players);
+  const spawn = { x: -1500, y: -1800, theta: Math.PI / 2 };
+  room.spawn(players.get('a'), { ...spawn, vx: 1 }); room.spawn(players.get('b'), { ...spawn, x: spawn.x + 4.3 });
+  for (let i = 1; i < 60; i++) room.step(players, i * Sim.fixedDt * 1000);
+  const { a, b } = JSON.parse(JSON.stringify(room.packet())).boats;
+  for (const boat of [a, b]) {
+    assert.equal(boat.touch.last.against, 'boat');
+    assert.equal(boat.touch.marks.length, 1);
+    assert.ok(JSON.stringify(boat.touch).length < 900);
+  }
+  assert.deepEqual([a.touch.marks[0].side, b.touch.marks[0].side], [1, -1]);
+});
+
+test('two boats meet through the fenders, with equal and opposite pushes', () => {
+  const meet = (one, other, speed, fenders) => {
+    const [a, b] = [one, other].map(id => launch(id, 0, { theta: Math.PI / 2 }));
+    const step = seconds => sail(a, seconds, { ...bare, gear: { fenders } }, () => {
+      sim.stepBoat(b.s, { ...bare, difficulty: 'hard', steer: 0, trim: 0 }, b.env, 1 / 60);
+      const [ma, mb] = [one, other].map(id => sim.profiles.get(id).mass), sum = key => ma * a.s[key] + mb * b.s[key];
+      const [x, y, was] = [sum('vx'), sum('vy'), a.s.vx], energy = () => ma * (a.s.vx ** 2 + a.s.vy ** 2) + mb * (b.s.vx ** 2 + b.s.vy ** 2);
+      const lively = energy(), result = sim.resolveContacts([{ id: 'a', state: a.s }, { id: 'b', state: b.s }]);
+      assert.ok(Math.abs(sum('vx') - x) + Math.abs(sum('vy') - y) < 1e-6 * ma, one + other);
+      if (result.pairs.length) touched = true; else if (!fenders) assert.equal(energy(), lively);
+      jolt = Math.max(jolt, Math.abs(a.s.vx - was));
+    });
+    let jolt = 0, touched = false;
+    Object.assign(b.s, { x: 40 }); step(5);
+    const beam = id => sim.profiles.get(id).beam / 2;
+    Object.assign(a.s, { x: 0, y: -5000, vx: speed, vy: 0 }); Object.assign(b.s, { x: beam(one) + beam(other) + .35, y: -5000, vx: 0, vy: 0 });
+    jolt = 0; touched = false; step(5);
+    healthy(a.s); healthy(b.s);
+    return { jolt, touched, apart: b.s.x - a.s.x, a: a.s.touch, b: b.s.touch };
+  };
+  for (const [one, other] of [['yacht', 'yacht'], ['ferry', 'yacht'], ['dinghy', 'yacht']]) {
+    const hard = meet(one, other, 1.2, false), soft = meet(one, other, 1.2, true);
+    assert.ok(hard.touched && !soft.touched, one + other);
+    assert.ok(soft.jolt < .25 * hard.jolt, one + other + soft.jolt + ' ' + hard.jolt);
+    assert.ok(hard.b.marks.length && !soft.a.marks.length && !soft.b.marks.length, one + other);
+    // Both know it: starboard on the one, port on the other.
+    assert.deepEqual([hard.a.last.against, hard.b.last.against, hard.a.last.side, hard.b.last.side], ['boat', 'boat', 1, -1]);
+    assert.deepEqual([soft.a.last.soft, soft.b.last.soft], [true, true]);
+  }
+});
+
 test('she is only made fast when she lies at the quay; otherwise the lines say why', () => {
   const shoal = 'For lavt vand helt inde ved broen', wind = 'Vinden holder båden fra broen';
   // The AC75 draws too much for the shoal at BANK in any wind.
@@ -291,6 +512,22 @@ test('the berth order puts the ferry in her own berth with her own lines', () =>
   assert.equal(Gear.read(boat.s, boat.env).berth.phase, 'fast');
   sail(boat, 1, { motor: { throttle: 0 }, gear: {} });
   assert.equal(boat.s.motor.moored, null);
+});
+
+test('the yacht engine is switched on and off, and drives only while it runs', () => {
+  const boat = launch('yacht', 0, { theta: 0 }), read = () => Gear.read(boat.s, boat.env).engine;
+  const way = () => Math.hypot(boat.s.vx, boat.s.vy);
+  sail(boat, 1, { ...bare, gear: { engine: 1 } });
+  assert.ok(read().rpm > 300 && read().rpm < 850 && read().shaft === 0, 'the starter turns the engine before it takes a gear');
+  sail(boat, 1, { ...bare, gear: { engine: 0 } });
+  assert.deepEqual([read().rpm, read().shaft], [850, 0], 'it idles in neutral');
+  assert.ok(way() < .05, 'and neutral does not move her');
+  sail(boat, 15, { ...bare, gear: { engine: 1 } });
+  const driven = way();
+  assert.ok(driven > 1.5);
+  sail(boat, 15, { ...bare, gear: { engine: null } });
+  assert.equal(boat.s.gear?.engine, undefined, 'off is off');
+  assert.ok(way() < driven * .8, 'and she loses her way');
 });
 
 test('the yacht makes 7-8 knots under engine and backs slower, with a little prop walk', () => {

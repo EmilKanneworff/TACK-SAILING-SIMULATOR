@@ -203,10 +203,10 @@ for(const i of ISLANDS.filter(q=>q.id!=='fyn')){areaBounds.minX=Math.min(areaBou
 // Expand each bucket by the reach of the largest boat to avoid searching
 // neighbouring cells or testing hundreds of pier segments in open water.
 const dockGrid=new Map(),cell=x=>Math.floor(x/32),key=(i,j)=>i*65536+j;
-function addEdge(id,x,y,u,v,half){
+function addEdge(id,x,y,u,v,half,what=id){
   const dx=u-x,dy=v-y,len2=dx*dx+dy*dy;
   if(len2<.01)return;
-  const edge={id,x,y,dx,dy,len2,half};
+  const edge={id,x,y,dx,dy,len2,half,what};
   for(let col=cell(Math.min(x,u)-22);col<=cell(Math.max(x,u)+22);col++)
    for(let row=cell(Math.min(y,v)-22);row<=cell(Math.max(y,v)+22);row++){
     const k=key(col,row);
@@ -216,7 +216,7 @@ function addEdge(id,x,y,u,v,half){
 }
 for(const harbour of g.SeaChart?.ports||[]){
  for(const [id,stone,path,width=stone?1.45:.85] of harbour.docks)for(let i=1;i<path.length;i++)
-  addEdge(id,...path[i-1],...path[i],width/2);
+  addEdge(id,...path[i-1],...path[i],width/2,stone?'mole':'pier');
  const {cx,cy}=harbour;
  for(const [x,y,bearing,length,kind] of harbour.boats||[]){
   // Ships are slimmer for their length than yachts.
@@ -239,7 +239,7 @@ function nearestDock(edges,x,y,radius){
   if(penetration<=best)continue;
   best=penetration;
   const len=distance||Math.sqrt(e.len2);
-  hit={nx:(distance?dx:-e.dy)/len,ny:(distance?dy:e.dx)/len,penetration,id:e.id};
+  hit={nx:(distance?dx:-e.dy)/len,ny:(distance?dy:e.dx)/len,penetration,id:e.id,what:e.what};
  }
  return hit;
 }
@@ -253,30 +253,45 @@ function docksNear(x,y){
 }
 function dockContact(s,c,out,edges){
  const P=g.SailPhysics,axis=P.axes(s.theta),mass=c.mass*(s.massScale||1);
- const ferry=c.kind==='motor',gear=s.gear&&g.SailingGear,pad=gear?gear.fenderPad(s,c):0,offsets=c.hullOffsets||[0],share=mass/(5*offsets.length),radius=clamp(.19*c.beam,.26,.88);
+ const ferry=c.kind==='motor',gear=g.SailingGear,offsets=c.hullOffsets||[0],share=mass/(5*offsets.length),radius=clamp(.19*c.beam,.26,.88),dt=P.CONFIG.fixedDt;
+ // The strongest contact this step, and the work done on the hull itself.
+ let blow=null,work=0,total=0;
+ const push=(p,nx,ny,force)=>{
+  const fx=force*nx,fy=force*ny,moment=P.forceMoment(s,p,fx*axis.fx+fy*axis.fy,fx*axis.rx+fy*axis.ry);
+  out.fx+=fx;out.fy+=fy;out.yaw+=moment.yaw;out.roll+=moment.roll;out.pitch+=moment.pitch;out.contact=true;total+=force;
+ };
+ const strike=(hull,force,closing,hit,x,z,v)=>{
+  if(blow&&(blow.hull&&!hull||blow.hull===hull&&blow.force>=force))return;
+  const across=hit.nx*axis.rx+hit.ny*axis.ry;
+  blow={hull,force,closing,against:hit.what,x,z,nx:hit.nx,ny:hit.ny,across,side:across>0?-1:1,slide:v.x*axis.fx+v.y*axis.fy};
+ };
  for(const offset of offsets)for(const fraction of [-.42,-.22,0,.22,.42]){
-  const x=fraction*c.length,beam=g.SailingBoats.halfBeamAt(c,x);
+  const x=fraction*c.length,beam=g.SailingBoats.sideBeamAt(c,x);
   let nearest=null;
   for(const side of [-1,0,1]){
    const p={x,y:ferry?c.hullCGY:c.deckY*.4,z:offset+side*Math.max(0,beam-radius)};
    const wp=P.bodyPoint(s,p);
    if(wp.z>c.hullDepth*.55+1)continue;
-   const hit=nearestDock(edges,wp.x,wp.y,radius+pad);
+   const hit=nearestDock(edges,wp.x,wp.y,radius);
    if(hit&&(!nearest||hit.penetration>nearest.hit.penetration))nearest={hit,wp,p};
   }
   if(!nearest)continue;
-  const {hit:{nx,ny,penetration,id},wp,p}=nearest,q=P.bodyOffset(s,p),v=P.pointMotion(s,q,axis);
+  const {hit,wp,p}=nearest,{nx,ny,penetration,id}=hit,q=P.bodyOffset(s,p),v=P.pointMotion(s,q,axis);
   const approach=v.x*nx+v.y*ny;
   // The ferry lies on soft fenders at her rubbing strake: a push, not a kick.
-  const hard=depth=>ferry?clamp(150*depth-20*approach,0,30):clamp(625*depth-46*approach,0,125);
-  const force=share*(pad?gear.fenderForce(pad,penetration,approach,hard):hard(penetration));
-  if(pad){out.fenders??={load:0,side:Math.sign(-nx*axis.rx-ny*axis.ry)||1};out.fenders.load+=force;}
-  const fx=force*nx,fy=force*ny;
-  const moment=P.forceMoment(s,p,fx*axis.fx+fy*axis.fy,fx*axis.rx+fy*axis.ry);
-  out.fx+=fx;out.fy+=fy;out.yaw+=moment.yaw;out.roll+=moment.roll;out.pitch+=moment.pitch;
-  out.contact=true;out.dockId=id;
+  const force=share*(ferry?clamp(150*penetration-20*approach,0,30):clamp(625*penetration-46*approach,0,125));
+  push(p,nx,ny,force);out.dockId=id;
+  if(force){work+=force*Math.max(0,-approach)*dt;strike(true,force,-approach,hit,clamp(x-radius*(nx*axis.fx+ny*axis.fy),-.49*c.length,.49*c.length),offset,v);}
   if(!out.point||force>out.peak){out.peak=force;out.part='pier';out.point={...wp,penetration};}
  }
+ if(!gear)return;
+ // Fenders reach out past the hull, and only where they hang.
+ const fenders=gear.fend(s,c,(at,reach)=>at.z>c.hullDepth*.55+1?null:nearestDock(edges,at.x,at.y,reach),({p,at,place,hit,force,closing})=>{
+  push(p,hit.nx,hit.ny,force);out.dockId??=hit.id;strike(false,force,closing,hit,place.x,0,P.pointMotion(s,P.bodyOffset(s,p),axis));
+  if(!out.point){out.peak=force;out.part='pier';out.point={...at,penetration:0};}
+ });
+ if(fenders)out.fenders=fenders;
+ if(blow){blow.force=total;blow.work=work;gear.knock(s,c,blow,dt);}
 }
 const contactCache=new Map();
 function contactPoints(c){

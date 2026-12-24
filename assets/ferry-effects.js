@@ -85,11 +85,11 @@
         // The tunnel blows out on one side and draws in on the other.
         this.due.bow+=dt*detail*30*Math.abs(bow)*(m.bowForce?1:0);
         while(this.due.bow>1){this.due.bow--;
-          const out=-Math.sign(bow),reach=scene.halfBeamAt(4.15),grip=.45+.55*clamp(Math.abs(m.bowForce||0)/(scene.model.propulsion.bowThrust||1),0,1);
-          this.emitWater(scene,s,4.15+(this.random()-.5)*.55,out*(reach+.25),(this.random()-.5)*.7,out*(3.4+1.2*this.random())*grip,.62,6,.8*Math.abs(bow),.16);
+          const out=-Math.sign(bow),jet=scene.model.propulsion.bowPosition.x,reach=scene.halfBeamAt(jet),grip=.45+.55*clamp(Math.abs(m.bowForce||0)/(scene.model.propulsion.bowThrust||1),0,1);
+          this.emitWater(scene,s,jet+(this.random()-.5)*.55,out*(reach+.25),(this.random()-.5)*.7,out*(3.4+1.2*this.random())*grip,.62,6,.8*Math.abs(bow),.16);
           // White water boils up against the hull before it spreads and calms.
-          if(this.turn>.45)this.emitWater(scene,s,4.15+(this.random()-.5)*1.1,out*(reach+.2+.6*this.random()),(this.random()-.5)*.9,out*(.5+.7*this.random())*grip,.8,1.3,1.5*Math.abs(bow),.5);
-          if(this.turn<.3)this.emitWater(scene,s,4.15+(this.random()-.5)*1.4,-out*(reach+1.5),0,out*.9,.38,1.3,.30);
+          if(this.turn>.45)this.emitWater(scene,s,jet+(this.random()-.5)*1.1,out*(reach+.2+.6*this.random()),(this.random()-.5)*.9,out*(.5+.7*this.random())*grip,.8,1.3,1.5*Math.abs(bow),.5);
+          if(this.turn<.3)this.emitWater(scene,s,jet+(this.random()-.5)*1.4,-out*(reach+1.5),0,out*.9,.38,1.3,.30);
         }
         // Diesel: a thin grey haze when steady, dark smoke when the engine
         // is asked for more than the turbo can follow, or reversed.
@@ -99,7 +99,7 @@
         const puff=1+this.labour*1.4*Math.sin(s.time*7.5)*Math.sin(s.time*3.1+1);
         this.due.smoke+=dt*detail*(2.2+5*Math.abs(shaft)+17*this.labour*puff);
         while(this.due.smoke>1){this.due.smoke--;
-          const at=scene.P.bodyPoint(s,{x:-2.24,y:4.32,z:-1.32}),a=scene.P.axes(s.theta),k=this.labour;
+          const at=scene.P.bodyPoint(s,{x:-2.22,y:4.56,z:-1.42}),a=scene.P.axes(s.theta),k=this.labour;
           this.smoke.add({x:at.x,y:at.y,h:at.z,vx:s.vx-a.fx*(1.2+1.5*k)+(Math.random()-.5)*.9*k,vy:s.vy-a.fy*(1.2+1.5*k)+(Math.random()-.5)*.9*k,vh:1.1+1.6*k,size:(.17+.24*k)*(.75+.6*Math.random()),life:1.7+2.6*k,strength:(.10+.10*Math.abs(shaft)+.55*k)*(.6+.6*Math.random()),shade:mix(.52,.10,k)});
         }
       }
@@ -107,7 +107,7 @@
     }
     drawWater(scene,s,dt,env){
       const P=scene.P,height=(P.waterForInstant?P.waterForInstant(s.time,env)?.height:null)||P.waveHeightAt;
-      const p=this.position.array,c=this.color.array,uv=this.uv.array;let n=0;
+      const p=this.position.array,c=this.color.array,uv=this.uv.array,foamed=scene.foamMap?.covers(scene);let n=0;
       for(const q of this.water.items){
         if(!(q.life>0))continue;q.age+=dt;if(q.age>=q.life){q.life=0;continue;}
         q.x+=(q.vx+q.ox)*dt;q.y+=(q.vy+q.oy)*dt;const before=Math.hypot(q.vx,q.vy)||1e-4,fade=1/Math.sqrt(1+2*q.drag*before*before*dt);q.vx*=fade;q.vy*=fade;
@@ -127,7 +127,7 @@
         k=n*8;const left=q.boil?.504:0,right=q.boil?1:.496;uv[k]=uv[k+6]=left;uv[k+2]=uv[k+4]=right;
         n++;
       }
-      this.sheet.setDrawRange(0,n*6);this.waterMesh.visible=n>0;
+      this.sheet.setDrawRange(0,n*6);this.waterMesh.visible=n>0&&!foamed;
       if(n){this.position.needsUpdate=this.color.needsUpdate=this.uv.needsUpdate=true;}
       this.live=n;
     }
