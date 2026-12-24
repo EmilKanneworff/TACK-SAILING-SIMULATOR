@@ -19,7 +19,7 @@ Tallene er målt i modellen med plant vand, uden bølger.
 - **Ror:** Et opklappet ror er ude af vandet og giver næsten ingen styrekraft.
 - **Anker:** Kæde og tov hænger i en kædelinje og strækker sig. Jo længere linen er, jo fladere trækker den, og jo bedre holder ankeret. Bliver trækket større end holdekraften, drager ankeret, og det kan grave sig fast igen. Med normal line på 13 m vand holder Racer 32, turbåden og færgen i 14 m/s og AC-bådene i 15 m/s. Racer 32, turbåden og færgen drager med 20 m line i 16 m/s. Ankeret kan kun kastes under 2 knob.
 - **Slip skøder:** Skøderne løber ud, sejlene blafrer, og båden retter sig op. Turbåden er tung og glider længe: fra 5,9 til 3,5 knob på 16 sekunder. Det gamle trim kommer tilbage bagefter. Laserens mast har ingen vanter, så hendes bom kan blæse frem foran tværs.
-- **Læg bi:** Fokken bakkes, og roret lægges, så båden vil op i vinden. Hun ligger cirka 50-65° fra vinden og driver cirka 1 knob i 6 m/s og 1,7-2,1 knob i 11 m/s.
+- **Læg bi:** Fokken bakkes, og roret lægges, så båden vil op i vinden. Turbåden ligger cirka 58-65° fra vinden og driver cirka 1,4 knob i 6 m/s og 1,9 knob i 11 m/s. Racer 32 ligger 61-63° fra vinden og driver 1,4 knob i 6 m/s og 2,0 i 9 m/s. I 11 m/s med fulde sejl driver hun 2,3 knob, så reb først.
 - **Kicker:** Holder bommen nede. Løs kicker giver mere vrid i sejlet. 0,55 er normalstillingen.
 - **Løjgang:** Flytter bommen cirka 8-12° til hver side.
 - **Bomstrop:** Holder bommen, så en utilsigtet bomning ikke sker. Sejlet bakker i stedet, og linen bærer kraften.

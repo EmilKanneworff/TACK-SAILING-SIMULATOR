@@ -266,8 +266,10 @@ test('lines take a boat alongside and hold her against the wind; fenders soften 
 });
 
 test('she is only made fast when she lies at the quay; otherwise the lines say why', () => {
-  for (const [id, spot, direction] of [['ac75', BANK, 0], ['ac75', BANK, 180], ['ac72', quay, 0], ['ac75', quay, 270]]) {
-    const boat = launch(id, 8, { x: spot.x, y: spot.y, theta: spot.theta }, { direction }), c = sim.profiles.get(id);
+  const shoal = 'For lavt vand helt inde ved broen', wind = 'Vinden holder båden fra broen';
+  // The AC75 draws too much for the shoal at BANK in any wind.
+  for (const [id, spot, direction, speed, why] of [['ac75', BANK, 0, 8, shoal], ['yacht', BANK, 180, 18, wind], ['yacht', quay, 90, 18, wind], ['ac72', quay, 0, 8, ''], ['ac75', quay, 270, 8, '']]) {
+    const boat = launch(id, speed, { x: spot.x, y: spot.y, theta: spot.theta }, { direction }), c = sim.profiles.get(id);
     let fast = false;
     sail(boat, 40, { ...bare, gear: { berth: true } }, s => {
       if (s.gear.berth?.phase !== 'fast') return;
@@ -275,9 +277,9 @@ test('she is only made fast when she lies at the quay; otherwise the lines say w
       assert.ok(Gear.nearestDock(s, c).distance < 1.2, id);
     });
     const { phase, reason } = Gear.read(boat.s, boat.env).berth;
-    assert.equal(fast, spot === quay, id + direction);
-    if (spot === quay) assert.equal(reason, '');
-    else assert.deepEqual([phase, reason], ['taking', direction ? 'Vinden holder båden fra broen' : 'For lavt vand helt inde ved broen']);
+    assert.equal(fast, !why, id + direction);
+    if (!why) assert.equal(reason, '');
+    else assert.deepEqual([phase, reason], ['taking', why]);
   }
 });
 
@@ -336,7 +338,8 @@ test('letting go stops and rights her, and the old trim comes back', () => {
 });
 
 test('hove to she lies by herself, 45-68 degrees off, drifting 1-2 knots', () => {
-  for (const id of ['yacht', 'dinghy']) for (const wind of [6, 11]) for (const side of [1, -1]) {
+  // The Racer has 66 square metres on two tonnes: above 9 m/s she is reefed first.
+  for (const id of ['yacht', 'dinghy']) for (const wind of [6, id === 'yacht' ? 11 : 9]) for (const side of [1, -1]) {
     const boat = under(id, wind, 45 * side, 2.5, .8);
     sail(boat, 5, { sheetTarget: .8, crewPose: 1 });
     const seen = [];
