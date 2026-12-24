@@ -99,7 +99,8 @@
   return p;
  }
  const CONFIGS={
-  // The shell CG is a GAME righting parameter, not measured ILCA data.
+  // Along the boat the shell's CG is the centre of the drawn shell and deck.
+  // Its height is a GAME righting parameter. A weighed boat has it higher (Day 2017).
   laser:make('laser','Laserjolle','4,23 meter. Let skrog, stort sejl og aktiv balance.',{
    length:4.23,referenceWaterline:3.81,beam:1.37,hullDepth:.34,deckY:.245,planing:true,planingAreaFraction:.12,planingLiftSlope:1.2,planingMaxWeightFraction:.70,
    planingStrips:[[-.60,.28],[0,.44],[.60,.28]],
@@ -122,7 +123,7 @@
     [1.80,.200,.297,-.008,1.68,.28],[1.843,.184,.299,.011,1.58,.27],[1.93,.150,.304,.103,1.45,.30],[2.02,.108,.309,.206,1.35,.35],[2.118,.050,.315,.310,1.30,.40]],
    // The deck is one mould with a turned-down edge that goes round the boat.
    gunwale:.042,deckCrown:.106,stemHead:{x:1.85,y:.36},
-   hullMass:56,rigMass:10,equipmentMass:2,hullCGX:-.02,hullCGY:-.035,rigCGY:1.65,
+   hullMass:56,rigMass:10,equipmentMass:2,hullCGX:-.21,hullCGY:.04,rigCGY:1.65,
    sailCLMax:2.06,sailProfileCD:.040,sailInducedCD:.078,sailArea:7.06,mastX:1.02,mastTop:6.18,mastDragArea:.21,boomY:.98,boomLength:2.73,sailLuff:5.15,sailCPChord:1.04,sailCPHeight:2.66,
    daggerArea:.245,daggerDepth:.95,daggerChord:.30,daggerX:.20,keelDownwash:.5,rudderX:-2.05,rudderArea:.105,rudderChord:.205,rudderRake:.10,
    yawInertia:182,rollInertia:57,pitchInertia:220,boomInertia:4.8,boomDamping:10,
@@ -554,10 +555,11 @@
   const trapezeFeet=p.racingYacht?[halfBeamAt(p,seatX+.27)-.04,halfBeamAt(p,seatX-.27)-.04]:null;
   // Fixed human segment lengths across all hulls and through the transfer.
   // A two-link solve locates each knee/elbow; feet remain under the strap.
-  // The Laser's middle stance sits just inside the coaming with a small lean. Position3
+  // The Laser's middle stance sits on the side deck, just outside the well, with a small lean. Position3
   // sits on the very edge on straight legs: weight .67 m out, near the lower end of what
   // Laser sailors have been measured at: .79 +/- .10 (Schütz et al., ISBS 2011). Their
   // distinct lever arms are computed from these joints, never a bonus.
+  const sideSeat=p.cockpit.halfWidth+.04;
   const seat=trapezeFeet?[
    {r:.10,y:p.cockpit.floorY+.25,lean:.03,foot:.12},
    {r:Math.min(edge-.16,p.cockpit.halfWidth+.03),y:p.deckY+.02,lean:.27,foot:.31},
@@ -568,7 +570,7 @@
    {r:p.cockpit.halfWidth-.16,y:p.deckY+.025,lean:.14,foot:.49},
    // Sit inside the lifelines with boots on the same side deck.
    {r:edge-.17,y:p.deckY+.19,lean:.26,foot:Math.min(halfBeamAt(p,seatX+.27),halfBeamAt(p,seatX-.27))-.49}
-  ]:[{r:.03,y:p.deckY+.075,lean:.03},p.id==='laser'?{r:.285,y:deckAt(p,p.crewX,.285)+.015,lean:.17}:{r:p.cockpit.halfWidth-.065,y:p.deckY+.015,lean:.17},{r:edge-p.crewHikingInset,y:p.deckY+(p.id==='laser'?.075:.105),lean:p.crewHikingLean}];
+  ]:[{r:.03,y:p.deckY+.075,lean:.03},p.id==='laser'?{r:sideSeat,y:deckAt(p,p.crewX,sideSeat)+.015,lean:.17}:{r:p.cockpit.halfWidth-.065,y:p.deckY+.015,lean:.17},{r:edge-p.crewHikingInset,y:p.deckY+(p.id==='laser'?.075:.105),lean:p.crewHikingLean}];
   // Quintic interpolation gives zero first/second pose derivatives at each
   // named stance. Passing position2 therefore cannot kick the physical CG
   // merely because its seat/torso interpolation changes segment.
