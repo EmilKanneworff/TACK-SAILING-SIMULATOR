@@ -188,7 +188,7 @@ class FoamMap{
     const q=m.hullSections,stem=q.at(-1)[0],stern=q[0][0],w=x=>actor.halfBeamAt(limit(x,stern,stem));
     const upright=smooth(.9,.4,Math.abs(s.heel||0)),t=s.time;
     const trail=this.trail.get(actor)||{};this.trail.set(actor,trail);
-    if(V>.4&&upright>0){
+    if(V>.25&&upright>0){
       // The bow parts the water and stops it against the side. It rises by the
       // speed head of the part that meets the side square on, and a wave that
       // stands higher than a hand's breadth falls over and turns white.
@@ -215,9 +215,10 @@ class FoamMap{
       }
       // The water from both sides lets go at the corners of the stern and
       // tumbles into the dead water behind it, and the whole breadth churns on.
-      const half=w(stern+.2),tear=smooth(2.0,4.6,V)*upright,now=at(stern,0),churn=smooth(.5,3.6,V)*upright;
+      // At a walking pace slow eddies and a smooth streak are all she leaves.
+      const half=w(stern+.2),tear=smooth(2.0,4.6,V)*upright,now=at(stern,0),churn=Math.max(smooth(.5,3.6,V),.24*smooth(.3,.9,V))*upright,dead=Math.max(churn,.8*smooth(.25,1.1,V)*upright);
       const from=trail.stern&&Math.hypot(now.x-trail.stern.x,now.z-trail.stern.z)<3?trail.stern:now,turn={x:a.rx,z:-a.ry},dir=trail.dir||turn;
-      this.band([[from,dir],[now,turn],[at(stern+.4,0),turn]].map(([c,d])=>({a:{x:c.x-d.x*(half+.35),z:c.z-d.z*(half+.35)},b:{x:c.x+d.x*(half+.35),z:c.z+d.z*(half+.35)},amount:[0,0,.75*churn,churn]})),0);
+      this.band([[from,dir],[now,turn],[at(stern+.4,0),turn]].map(([c,d])=>({a:{x:c.x-d.x*(half+.35),z:c.z-d.z*(half+.35)},b:{x:c.x+d.x*(half+.35),z:c.z+d.z*(half+.35)},amount:[0,0,.75*churn,dead]})),0);
       // The white water goes on being made for a second behind her.
       if(tear>.02)for(const side of [-1,1]){
         const rows=[];
