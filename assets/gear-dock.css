@@ -237,3 +237,25 @@
 }
 .clear-view .slim-dock{display:none}
 @media(prefers-reduced-motion:reduce){.slim-needle{transition:none}}
+
+/* The anchor: what it is doing now, and a side view of it. */
+.anchor-controls{width:min(330px,calc(100vw - 40px))}
+.gear-controls .anchor-now{display:flex;align-items:center;gap:7px;min-height:18px;color:var(--cream);font-size:13px;font-weight:600}
+.anchor-now::before{content:"";flex:none;width:9px;height:9px;border-radius:50%;background:#9fb8bb}
+.anchor-now[data-tone=work]::before{background:#f0bd70}
+.anchor-now[data-tone=good]::before{background:#7ae4cf}
+.anchor-now[data-tone=bad]{color:#ffb47c}
+.anchor-now[data-tone=bad]::before{background:#ff8b4a}
+.anchor-picture{display:block;width:100%;height:auto;border-radius:8px;background:#1d4653}
+.anchor-picture .sea{fill:#0d4f63}
+.anchor-picture .surface{fill:none;stroke:#8fc7d3;stroke-width:1.2}
+.anchor-picture .hull{fill:#f1ede0;stroke:#0b2830;stroke-width:.6}
+.anchor-picture .mast{fill:none;stroke:#dfe7e2;stroke-width:1.1;stroke-linejoin:round}
+.anchor-picture .rode{fill:none;stroke:#f0bd70;stroke-width:1.5;stroke-linejoin:round;stroke-linecap:round}
+.anchor-picture .anchor{fill:none;stroke:#f4f7f3;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.anchor-picture[data-tone=good] .rode{stroke:#7ae4cf;stroke-width:2}
+.anchor-picture[data-tone=bad] :is(.rode,.anchor,.furrow){stroke:#ff8b4a;stroke-width:2}
+.anchor-picture .furrow{fill:none}
+.anchor-picture .rule{fill:none;stroke:#a9ccd2;stroke-width:.9}
+.anchor-picture text{fill:#dcebea;font-size:10.5px;font-variant-numeric:tabular-nums}
+.anchor-picture .line-length{fill:#fff;font-weight:600;paint-order:stroke;stroke:#1a2d2f;stroke-width:2.5px;stroke-linejoin:round}

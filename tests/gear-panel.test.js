@@ -138,6 +138,40 @@ test('a grey button says why and gives no order', async ({ page }) => {
   await expect(page.locator('#toast')).toContainText(/\S/);
 });
 
+test('the anchor shows and says each step, in its panel and with the panel closed', async ({ page }) => {
+  test.setTimeout(150000);
+  await sail(page, 'dinghy');
+  await page.evaluate(() => {
+    const { state, env } = SAILING_GAME, P = SailPhysics;
+    env.speed = 9; Object.assign(state, P.createState({ boatId: 'dinghy', x: 133, y: -140, time: state.time, theta: 2.1, vx: 0, vy: 0, sheet: 0 }, env));
+    // Sails down, so that she only drifts.
+    for (const type of ['main', 'jib']) SAILING_GAME.toggleSail?.(type);
+  });
+  const now = page.locator('.anchor-now'), picture = page.locator('.anchor-picture'), toast = page.locator('#toast'), rode = page.locator('.anchor-picture .rode');
+  await (await tool(page, 'anchor')).click(); await page.clock.runFor(400);
+  await expect(now).toHaveText('Ankeret falder mod bunden');
+  await expect(toast).toHaveText('Ankeret falder.');
+  await expect(picture).toHaveAttribute('data-tone', 'work');
+  await page.clock.runFor(8000);
+  await expect(now).toHaveText('Ankeret er på bunden. Linen løber ud');
+  const first = await rode.getAttribute('d');
+  await page.clock.runFor(8000);
+  expect(await rode.getAttribute('d')).not.toBe(first);
+  // With the panel closed the word stands in the dock.
+  await page.keyboard.press('Escape');
+  await expect(page.locator('#gearDock [data-family=harbour]')).toContainText('Anker line ud');
+  await page.keyboard.press('KeyY'); await page.clock.runFor(700);
+  await expect(toast).toHaveText('Båden hales op til ankeret.');
+  // Regret it with the button: she gives line again. Then bring the anchor home.
+  await (await tool(page, 'anchor')).click(); await page.clock.runFor(300);
+  await expect(now).toHaveText('Ankeret er på bunden. Linen løber ud');
+  await page.locator('.anchor-controls').getByRole('button', { name: 'Hæv ankeret (Y)' }).click();
+  await page.clock.runFor(40000);
+  expect((await read(page)).anchor.phase).toBe('stowed');
+  await expect(now).toHaveText('Ankeret er oppe');
+  await expect(page.locator('.anchor-controls').getByRole('button', { name: 'Kast ankeret (Y)' })).toBeVisible();
+});
+
 test('a hand on the helm takes over from the autopilot', async ({ page }) => {
   await sail(page, 'yacht');
   await (await tool(page, 'pilot')).click(); await page.clock.runFor(1500);
