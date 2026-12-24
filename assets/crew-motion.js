@@ -313,6 +313,12 @@
       out.knees[i]=solve(out.hips[i],out.feet[i],body.hips[i],body.knees[i],body.feet[i]);
       out.elbows[i]=solve(out.shoulders[i],out.hands[i],body.shoulders[i],body.elbows[i],body.hands[i]);
     }
+    // Crouched in the Racer's cockpit they face across with the knees in front.
+    const crouched=scene.model.racingYacht?(1-smooth((poseBlend-1.75)/.9))*(1-crossing):0;
+    if(crouched>0)for(let i=0;i<2;i++){
+      const knee=global.SailingBoats.jointBetween(out.hips[i],out.feet[i],distance(body.hips[i],body.knees[i]),distance(body.knees[i],body.feet[i]),{x:0,y:1,z:-(Math.sign(body.side||side)||1)*.60});
+      blendPoint(out.knees[i],knee,crouched);
+    }
     const helm=scene.foilingCrew?.[index]?.wheel||(scene.isYacht&&index===0);
     const sight=helm?clamp((s.omega||0)*.34-(s.rudder||0)*.66,-.45,.45):
       (index%3-1)*.14+balance.trim*.24*side;
