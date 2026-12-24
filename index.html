@@ -1566,7 +1566,9 @@ if(typeof module!=='undefined'&&module.exports)module.exports=SailingMap;
 <script src="assets/ferry-effects.js"></script>
 <script src="assets/ferry-model.js"></script>
 <script src="assets/ferry-audio.js"></script>
+<script src="assets/gear-audio.js"></script>
 <script src="assets/ferry-bridge.js"></script>
+<script src="assets/gear-effects.js"></script>
 <script src="assets/gear-view.js"></script>
 <script src="assets/anchor-panel.js"></script>
 <script src="assets/gear-panel.js"></script>
@@ -5974,6 +5976,8 @@ class SeaAudio{
     const engine=globalThis.SailingGearView?.engineVoice(s,liveEnv());
     if(engine)this.engine??=globalThis.TackFerryAudio?.create(this.ctx,this.master);
     this.engine?.update(engine||{boatId:null},engine?on*.45:0);
+    // Anchor chain, splash, knocks on the hull and creaking fenders.
+    this.gear??=globalThis.TackGearAudio?.create(this.ctx,this.master);this.gear?.update(s,on);
     // Hauling a sheet turns a winch, or the ratchet block on the Laser. It
     // clicks once per tooth and louder under load. Easing runs silently.
     const hauled=clamp(s.sheet-(this.sheet??s.sheet),0,.05);this.sheet=s.sheet;

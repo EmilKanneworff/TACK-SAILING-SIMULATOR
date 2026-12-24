@@ -246,7 +246,7 @@
       if(this.has.has('preventer'))this.updatePreventer(s,gear,step);
       if(this.fenders)this.updateFenders(gear);
       if(this.roll)this.updateRoll(s,gear);
-      if(this.anchor)this.updateAnchor(gear);
+      if(this.anchor)this.updateAnchor(gear,s,env);
       this.updateShoreLines(s,gear,step);
       if(this.has.has('engine')&&this.scene.model.kind!=='motor')this.updateEngine(s,env,step,gear);
     }
@@ -310,16 +310,18 @@
       const size=scene.isFoiler?.13:scene.model.racingYacht?.05:.075;
       this.roll.scale.x=this.roll.scale.z=.018+size*Math.sqrt(rolled);
     }
-    updateAnchor(gear){
+    updateAnchor(gear,s,env){
       const a=gear.anchor,out=!!a&&a.phase!=='stowed'&&a.line?.length>1;
       if(this.stowed)this.stowed.visible=!out;
       this.anchor.visible=this.rode.mesh.visible=out;
+      if(out||this.water)(this.water||=new global.TackGearEffects.AnchorWater(this.scene)).update(s,env,a,a.line);
       if(!out)return;
       this.rode.follow(a.line);
       // The anchor sits at whichever end of the rode is the lower.
       const p=this.rode.path,last=(this.rode.n-1)*3,end=p[last+1]<p[1]?last:0;
       this.anchor.position.set(p[end],p[end+1],p[end+2]);
-      this.anchor.rotation.set(a.phase==='down'?1.35:0,Math.atan2(p[last]-p[0],p[last+2]-p[2]),0,'YXZ');
+      // On its way it hangs from the line; on the bottom it lies along it.
+      this.anchor.rotation.set(a.phase==='down'||a.stage==='hauling'||a.stage==='breaking'?1.35:0,Math.atan2(p[last]-p[0],p[last+2]-p[2]),0,'YXZ');
     }
     shoreRope(i){
       if(!this.ropes[i]){
@@ -375,7 +377,7 @@
     dispose(){
       for(const rope of this.lines)rope.dispose();
       if(this.anchor){this.anchor.removeFromParent();this.anchor.geometry.dispose();this.anchor.material.dispose();}
-      this.wash?.dispose();
+      this.wash?.dispose();this.water?.dispose();
     }
 
     // Places to take hold of: a line through the part and its thickness.
