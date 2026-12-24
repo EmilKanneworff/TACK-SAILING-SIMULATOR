@@ -39,6 +39,9 @@ async function sail(page, boat) {
   await page.click('#startButton');
   // The ferry lies at its berth, with the ramp down.
   if (boat === 'ferry') await page.clock.runFor(700); else await openWater(page);
+  // From here time only passes when the test says so. On a busy machine the
+  // sail had moved on between finding a part and pressing it.
+  await page.clock.pauseAt(await page.evaluate(() => Date.now() + 1500));
 }
 async function openWater(page, { twa = 60, speed = 5, vx = 2 } = {}) {
   await page.evaluate(({ twa, speed, vx }) => {
@@ -135,6 +138,8 @@ test('sails: down, up, reef, sheet and which one the keys hold', async ({ page }
   await expect(page.locator('#sheetControl')).not.toHaveValue('80');
   await act(page, /^Styr dette sejl/).click(); await page.clock.runFor(200);
   await expect(act(page, /^Styres nu/)).toHaveAttribute('aria-pressed', 'true');
+  // The crew hauls it in over a few seconds.
+  await page.clock.runFor(4000);
   await expect(page.locator('#sheetControl')).toHaveValue(/^(79|80|81)/);
   await act(page, 'Rul fokken ind').click(); await page.clock.runFor(9000);
   await expect(act(page, 'Rul fokken ud')).toBeVisible();
@@ -272,6 +277,8 @@ test('the yacht engine starts from its card and then has the same lever there as
   for (const name of [...LEVER, 'Sæt sejl, og sluk motoren']) await expect(act(page, new RegExp('^' + name))).toBeVisible();
   await act(page, 'Frem').click(); await act(page, 'Frem').click(); await page.clock.runFor(100);
   expect((await orders(page)).engine).toBeCloseTo(.2, 5);
+  // The starter turns the engine before the gear goes in.
+  await page.clock.runFor(3000);
   await expect(card(page)).toContainText('Frem 20 %');
   await act(page, /^Brems/).click(); await expect(act(page, /^Brems/)).toHaveAttribute('aria-pressed', 'true');
   await act(page, /^Sæt sejl, og sluk motoren/).click(); await page.clock.runFor(100);
