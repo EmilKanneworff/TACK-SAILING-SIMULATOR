@@ -129,10 +129,12 @@
   // Fictional 32-foot sport keelboat, inspired by the supplied open-cockpit
   // Melges reference. Dimensions and masses are game calibrations, not class data.
   // The stable 'dinghy' identity is retained for existing multiplayer rooms.
-  dinghy:make('dinghy','Racer 32','Let kapsejladsbåd på 9,75 meter med tre sejlere i trapez.',{
+  dinghy:make('dinghy','Racer 32','Let kapsejladsbåd på 9,75 meter med fire sejlere i trapez.',{
    shortName:'Racer 32',kind:'keelboat',racingYacht:true,courseScale:2.55,
-   // One big asymmetric on a retractable sprit, about 1.9 times the upwind area.
-   extraSails:['gennaker'],gennakerArea:125,gennakerTackX:6.75,gennakerReach:2.9,extraHoistSeconds:3.2,
+   // One big asymmetric on a retractable sprit. Melges sells two sizes for the
+   // Melges 32, 103.4 and 121 m2 (melges.com/melges-32). This is the smaller,
+   // all-round one.
+   extraSails:['gennaker'],gennakerArea:103.4,gennakerTackX:6.75,gennakerReach:2.9,extraHoistSeconds:3.2,
    helmInitialFraction:.35,helmGrowthSeconds:.24,helmSpeedReference:4.4,helmMinimumFraction:.42,
    crewPoseRate:2.75,crewPoseAcceleration:16,crewPoseResponse:.10,
    crewPoseReturnRate:2.3,crewPoseReturnAcceleration:9,crewPoseReturnResponse:.13,

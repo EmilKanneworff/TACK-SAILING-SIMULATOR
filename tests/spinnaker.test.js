@@ -81,7 +81,7 @@ test('the racer hoists, trims and douses her gennaker from the sail panel',async
  await (await introOption(page,'#introBoat')).selectOption('dinghy');await page.click('#startButton');
  await page.locator('#sailPlan > summary').click();
  await expect(page.locator('#gennakerButton')).toBeVisible();
- await expect(page.locator('#gennakerButton .sail-area')).toContainText('125 m²');
+ await expect(page.locator('#gennakerButton .sail-area')).toContainText('103 m²');
  for(const type of ['code0','spinnaker'])await expect(page.locator('#'+type+'Button')).toBeHidden();
  await page.locator('#sailPlan > summary').click();
  await page.evaluate(()=>{
