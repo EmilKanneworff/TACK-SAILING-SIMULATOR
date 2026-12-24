@@ -205,7 +205,7 @@ Katamaranen har et opdelt stift vingeprofil med flap og en separat, blød fok. V
 
 ## Bådenes udstyr
 
-Hver båd viser kun det udstyr, den har. Knapperne ligger i bundbjælken. Sværd, ror, anker, sejl, kicker og skødevogn kan også trykkes på selve båden. En grå knap viser hvorfor, den ikke kan bruges nu. Hjælpen (H) viser listen for den valgte båd. Fanen på bjælkens kant eller tasten 7 skjuler bjælken. På en telefon bliver styreknapperne stående.
+Hver båd viser kun det udstyr, den har. Knapperne ligger i bundbjælken. Alt kan også trykkes på selve båden: Peg på en del, så lyser den op med sit navn. Et tryk åbner et kort med alt, delen kan. Sejl, der er nede, sættes fra det sted, de ligger: bommen, forstaget eller fordækket. Knappen med hånden viser navnene på alle dele. Den sidder på bjælkens kant og på en telefon i menuen. Så finder man også dem, der er skjult bag et sejl. En grå knap viser hvorfor, den ikke kan bruges nu. Hjælpen (H) viser listen for den valgte båd. Fanen på bjælkens kant eller tasten 7 skjuler bjælken. På en telefon bliver styreknapperne stående.
 
 | Tast | Funktion | Laserjolle | Racer 32 | Turbåd 43 | AC75 og AC72 | Færgen |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -226,7 +226,7 @@ Hver båd viser kun det udstyr, den har. Knapperne ligger i bundbjælken. Sværd
 
 Når motoren er til, styres Turbåd 43 som færgen: ↑ og ↓ flytter gashåndtaget og standser i neutral, N eller mellemrum er neutral, og X bremser. Håndtaget er det samme på begge både og ligger i `assets/ferry-bridge.js`; `assets/engine-lever.js` tilføjer sejlene. Trykker du M igen, sættes de sejl, der stod før, og blæser det 10 m/s eller mere, foreslår spillet et reb.
 
-Værktøjerne står samlet i `assets/gear-panel.js`, og `assets/gear-view.js` tegner udstyret på båden. `assets/gear-dock.js` samler knapperne i bundbjælken: ét felt for hver gruppe (Sejltrim, Sværd og ror, Havn), som folder ud over bjælken ligesom Reb. Kræfterne er beskrevet i `docs/udstyr.md`, og ordrerne i `docs/udstyr-aftale.md`.
+Værktøjerne står samlet i `assets/gear-panel.js`, og `assets/gear-view.js` tegner udstyret på båden. `assets/gear-dock.js` samler knapperne i bundbjælken: ét felt for hver gruppe (Sejltrim, Sværd og ror, Havn), som folder ud over bjælken ligesom Reb. `assets/part-grips.js` ved, hvor på båden hver del sidder, `assets/part-actions.js` giver en liste over alt, delen kan, og `assets/part-card.js` viser listen som et kort ved delen. Kræfterne er beskrevet i `docs/udstyr.md`, og ordrerne i `docs/udstyr-aftale.md`.
 
 ## Færgen Lillebjørn
 

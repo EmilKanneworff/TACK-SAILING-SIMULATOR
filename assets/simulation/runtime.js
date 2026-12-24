@@ -14,7 +14,7 @@
   /** @param {RuntimeComponents} components */
   function createRuntime(components) {
     const { SailPhysics, SailingBoats, SailingSettings, SailingWind, SailingWeather,
-      SailingRecovery, FriVindCollisions } = components;
+      SailingRecovery, SailingGear, FriVindCollisions } = components;
 
     /**
      * @param {BoatId} profile
@@ -105,7 +105,7 @@
 
     /** @param {{id: string, state: BoatState}[]} entries */
     function resolveContacts(entries) {
-      return FriVindCollisions.resolve(entries, SailingBoats);
+      return FriVindCollisions.resolve(entries, SailingBoats, SailingGear);
     }
 
     return { createBoat, stepBoat, stepFleetBoat, placeAtSafeSpawn, alignSpawn, resolveContacts,

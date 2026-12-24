@@ -85,6 +85,34 @@ test('lever, neutral, brake and the turn on the spot work from the keys', async 
   expect(errors).toEqual([]);
 });
 
+test('her parts can be pressed, and each card gives the orders of her own helm', async ({ page }) => {
+  const errors = await aboard(page);
+  const open = async part => {
+    if (!await page.locator('#partMap').count()) await page.click('#partsButton');
+    await page.locator('.part-label[data-part="' + part + '"]').click();
+    return page.locator('.dock-fold');
+  };
+  await page.click('#partsButton');
+  expect((await page.locator('.part-label').evaluateAll(all => all.map(e => e.dataset.part))).sort()).toEqual(['anchor', 'bridge', 'lights', 'moor', 'motor']);
+  await open('motor');
+  await expect(page.getByText('Drej på stedet', { exact: true })).toBeVisible();
+  const spin = page.getByRole('button', { name: /^Styrbord/ }).last();
+  await spin.hover(); await page.mouse.down();
+  await expect.poll(async () => (await motor(page)).bow).toBe(1);
+  await page.mouse.up();
+  await expect.poll(async () => (await motor(page)).bow).toBe(0);
+  await page.keyboard.press('Escape');
+  await open('lights');
+  await page.getByRole('button', { name: /Tænd lanterner/ }).click();
+  await expect.poll(async () => (await motor(page)).lights).toBe(true);
+  // In open water there is nothing to make fast to, and she says so.
+  await page.keyboard.press('Escape');
+  await open('moor');
+  await page.getByRole('button', { name: /^Fortøj/ }).last().click();
+  expect(await page.evaluate(() => SAILING_GAME.state.gear?.berth?.phase ?? 'free')).toBe('free');
+  expect(errors).toEqual([]);
+});
+
 test('she makes fast at a jetty, and power on the lines lets her go', async ({ page }) => {
   test.setTimeout(90000);
   const errors = await aboard(page);

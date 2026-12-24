@@ -246,8 +246,16 @@
     const lamp=(x,y,z,color)=>{const mesh=scene.mesh(new T.SphereGeometry(.040,8,6),new T.MeshBasicMaterial({color}),scene.hull);mesh.position.set(x,y,z);mesh.visible=false;return mesh;};
     const lamps=[lamp(.29,1.035,.38,'#3dff8b'),lamp(.29,1.035,-.38,'#ff4030'),lamp(-3.70,2.38,.40,'#fffbe0')];
     const effects=new global.TackFastWater(scene);
-    scene.craft={list,engines,wheel,rim,levers,lamps,person,ride:new Ride(),effects,helm:0,time:null,trim:null,detach:()=>effects.dispose()};
+    scene.craft={list,engines,wheel,rim,levers,lamps,person,ride:new Ride(),effects,helm:0,time:null,trim:null,top:1.6,grips:grips(lamps),detach:()=>effects.dispose()};
     scene.boatRoot.userData.ferry=scene.craft;
+  }
+  // Where to take hold of her when a part is pressed. See part-grips.js.
+  function grips(lamps){
+    const [x,y,z]=HELM.wheel,[lx,ly,lz]=HELM.lever,list=[{part:'bridge',a:[x,y-.2,z],b:[x,y+.2,z],r:.22},{part:'bridge',a:[lx,ly,lz],b:[lx,ly+.2,lz],r:.12}];
+    for(const {position:p} of lamps)list.push({part:'lights',a:[p.x,p.y-.03,p.z],b:[p.x,p.y+.03,p.z],r:.12});
+    const post=lines().tube.y(3.66);list.push({part:'moor',a:[3.66,post,0],b:[3.66,post+.37,0],r:.12});
+    for(const side of [-1,1])list.push({part:'motor',a:[ENGINE.x-.10,ENGINE.y-.2,side*ENGINE.z],b:[ENGINE.x-.10,ENGINE.y+.85,side*ENGINE.z],r:.30},{part:'moor',a:[-4.06,.66,side*.72],b:[-3.90,.66,side*.72],r:.12});
+    return ()=>list;
   }
   function pose(scene,f,s,m){
     const T=scene.T,ride=f.ride.step(s,scene.P.axes(s.theta)),up=upright(T,ride,scene.hull),deck=FLOOR_Y+.055;

@@ -38,6 +38,12 @@
     difficulty:{easy:'Du styrer gas og rat. Rorsmanden tager selv lidt af gassen, når båden hopper på bølgerne.',hard:'Du styrer alt. Gassen bliver, hvor du slipper den, også når båden flyver hen over bølgerne.'},
     camera:'DREJ PÅ STEDET Q / E · BREMS X · FORTØJ M',cameras:{4:'Ved rattet'},
     quay:'Tag gassen af, og drej fri med Q eller E',
+    names:{bridge:'Rat og gas',motor:'Motorer'},
+    actions:{
+      bridge:(card,c)=>[...card.lever(c),card.order(c,'lights'),card.held('horn','Horn','KeyT','T'),{id:'wheel',as:'title',label:'Rat'},...card.steer()],
+      motor:(card,c)=>[...card.lever(c),{id:'spin',as:'title',label:'Drej på stedet'},card.held('spin-port','Bagbord','KeyQ','Q'),card.held('spin-starboard','Styrbord','KeyE','E'),card.note('spin-how','Hold nede. Den ene motor går frem, den anden bak.')],
+      moor:(card,c)=>[card.order(c,'moor','main')]
+    },
     readings(m){return ['Bb ','Sb '].map((side,i)=>{const e=m.engines[i];return side+global.TackLever.revs(e.rpm)+(e.gear<0?' bak':'');});},
     // What to do next, in the order a helmsman thinks of it.
     advice(state,helm){
@@ -64,13 +70,17 @@
       this.helpPage=document.createElement('div');this.helpPage.className='craft-help';document.querySelector('#help .modal').append(this.helpPage);
       const panel=this.mountPanel('craft','Styreplads',PANEL);this.status=[...panel.querySelectorAll('.bridge-status span')];
       for(const b of panel.querySelectorAll('[data-order]'))b.onclick=()=>this.toggle(b.dataset.order);
-      for(const b of panel.querySelectorAll('[data-hold]')){
-        const code=b.dataset.hold,release=()=>this.held.delete(code);
-        b.onpointerdown=e=>{b.setPointerCapture?.(e.pointerId);this.held.add(code);api.wake();};
-        b.onpointerup=b.onpointercancel=b.onlostpointercapture=b.onblur=release;
-        b.onkeydown=e=>{if(e.code==='Enter'||e.code==='Space'){e.preventDefault();e.stopPropagation();this.held.add(code);}};b.onkeyup=release;
-      }
+      for(const b of panel.querySelectorAll('[data-hold]'))this.holdButton(b,b.dataset.hold);
     }
+    // For the card beside a part that is pressed on the boat itself.
+    get id(){return 'craft';}
+    get names(){return this.craft.names;}
+    get revsNote(){return this.status.map(e=>e.textContent).join(' · ');}
+    face(name){
+      const on=name==='moor'?!!this.api.berthed():!!this.order[name];
+      return {on,key:{moor:'M',lights:'L'}[name],label:name==='moor'?on?'Kast los':'Fortøj':'Lanterner'};
+    }
+    actionsFor(card,c,part){return this.craft.actions[part]?.(card,c);}
     get craft(){return CRAFT[this.api.boat()]||null;}
     reset(){this.neutral();this.order=fresh();this.held.clear();this.leverHeld=0;this.taps=[];}
     release(){this.held.clear();this.button=0;}
@@ -114,8 +124,7 @@
       const set=this.api.setText,fast=!!this.api.berthed(),word=this.word(state,fast);
       this.showSlider();set(this.orderText,word);this.slider.setAttribute('aria-valuetext',word);this.showShaft(clamp(m.shaft||0,-1,1));this.showStand();
       for(const b of this.panel.querySelectorAll('[data-order]')){
-        const moor=b.dataset.order==='moor';b.setAttribute('aria-pressed',String(moor?fast:this.order[b.dataset.order]));
-        if(moor)set(b.querySelector('span'),fast?'Kast los':'Fortøj');
+        const face=this.face(b.dataset.order),label=b.querySelector('span');b.setAttribute('aria-pressed',String(face.on));if(label)set(label,face.label);
       }
       for(const b of this.panel.querySelectorAll('[data-hold]'))b.classList.toggle('input-active',this.held.has(b.dataset.hold));
       craft.readings(m).forEach((text,i)=>set(this.status[i],text));

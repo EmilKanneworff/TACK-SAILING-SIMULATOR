@@ -107,7 +107,7 @@ test('the lever runs smoothly in per cent, and the brake brings her to rest by h
   await expect(page.locator('#bridgePanel [data-stand]')).toHaveAttribute('aria-pressed', 'false', { timeout: 90000 });
   // Her own time, for a busy machine shows it slowly.
   expect(await page.evaluate(() => SAILING_GAME.state.time) - began).toBeLessThan(25);
-  await expect(page.locator('#bridgeOrder')).toHaveText('Neutral');
+  await expect(page.locator('#bridgeOrder')).toContainText('Neutral');
   expect(await page.evaluate(() => { const s = SAILING_GAME.state; return Math.abs(s.vx * Math.cos(s.theta) + s.vy * Math.sin(s.theta)); })).toBeLessThan(.4);
 });
 
