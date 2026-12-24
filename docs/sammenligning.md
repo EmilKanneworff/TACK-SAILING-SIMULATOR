@@ -88,7 +88,7 @@ Tallene fra Day 2017 er aflæst på figurer.
 | Adfærd | Ikke målt i videoerne | Vending: 1,5 s gennem vinden, fra 5,1 til 2,8 knob, 6,5 s til næsten fuld fart. Ingen kæntring | Virker rimeligt | – | – | – |
 | Besætning | Strakte ben og ryggen lavt over vandet (Gust Response, 0:09-0:40) | Knæene er tydeligt bøjede, og sejleren sidder højt | For slap stilling | `laserStance` i `physics.js` og `crewPose` i `boats.js` | Ret benene ud, og sænk overkroppen ved fuld hængning | 2 |
 | Detaljer | Mast, bom, vindue og sejlnummer | De samme dele er der | Passer | – | – | – |
-| Grafik | Sprøjt over dæk og sejler under plan (GBR ILCA 6) | Dæk og sejl er rene og tørre, også under plan | Finpudsning | Materialer i `laser-detail.js` | Vådt dæk ved sprøjt | 3 |
+| Grafik | Sprøjt over dæk og sejler under plan (GBR ILCA 6) | Dæk og sejl er rene og tørre, også under plan | Finpudsning | Materialer i `laser-model.js` | Vådt dæk ved sprøjt | 3 |
 
 ## Racer 32
 

@@ -38,7 +38,7 @@ function strips(c){
 }
 function create(){
  return {throttle:0,order:0,shaft:0,thrust:0,wash:0,trim:0,hand:1,wetArea:9,bow:0,bowForce:0,ramp:0,rampOrder:0,moored:null,moorOrder:false,
-  engines:[0,1].map(()=>({order:0,gear:0,rpm:650,thrust:0,wash:0,wet:1})),bottom:null,slam:0,
+  engines:[0,1].map(()=>({order:0,gear:0,rpm:650,thrust:0,wash:0,wet:1})),bottom:null,slam:0,air:0,aloft:0,
   passengers:0,car:false,waiting:{},exchange:0,delivered:0,trips:0,lights:false,searchlight:false,horn:0,lastPort:null,notice:null};
 }
 // Levers, gears and trim follow the hand at the wheel.
@@ -50,7 +50,8 @@ function prepare(s,c,control,dt){
  m.lights=!!ask.lights;m.searchlight=!!ask.searchlight;m.horn=ask.horn?1:Math.max(0,m.horn-dt*3);m.notice=null;
  // On Easy the hand on the levers eases off when she leaves the water, and
  // opens up again once she has settled. On Hard that is up to the player.
- const easy=(control?.difficulty??s.crewDifficulty)!=='hard',flying=m.bottom&&m.wetArea<1.2&&Math.abs(m.shaft)>.4||Math.abs(s.pitch)>.30||Math.abs(s.heel)>.85;
+ m.aloft=m.bottom&&m.wetArea<.05?m.aloft+dt:0;
+ const easy=(control?.difficulty??s.crewDifficulty)!=='hard',flying=m.aloft>.16&&Math.abs(m.shaft)>.4||Math.abs(s.pitch)>.26||Math.abs(s.heel)>.85;
  m.hand=move(m.hand,easy&&flying?.25:1,dt*(easy&&flying?5:.55));
  // Turning on the spot, the skipper keeps her from creeping off.
  const way=(s.vx-(s.waterX||0))*Math.cos(s.theta)+(s.vy-(s.waterY||0))*Math.sin(s.theta),keep=Math.abs(m.order)<.05?clamp(-.10*way,-.1,.1)*Math.abs(m.bow):0;
@@ -115,6 +116,7 @@ function forces(s,c,a,wind,P,env,dt){
   thrust+=load.thrust;wash+=load.wash/2;shaft+=e.gear*(e.rpm/6000)/2;
  });
  m.thrust=thrust;m.wash=wash*.85;m.shaft=shaft;
+ m.air=m.engines.every(e=>e.wet<.25)?Math.min(1,m.air+dt/.06):m.air<.01?0:m.air*Math.exp(-dt/.35);
  const f=wind.awx*a.fx+wind.awy*a.fy,r=wind.awx*a.rx+wind.awy*a.ry,q=.5*c.airDensity*Math.hypot(f,r),k=c.windage;
  out.add(k.point,q*k.front*f,q*k.side*r,0);
  return out;

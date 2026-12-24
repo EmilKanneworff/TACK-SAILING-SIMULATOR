@@ -72,7 +72,7 @@ function rib(load){
    positions:[{x:-4.88,y:-.72,z:-.38},{x:-4.88,y:-.72,z:.38}]},
   // Share of the ideal wedge entry, drag of the bottom with wet chines, skin
   // friction with spray, and the wave she makes below planing speed.
-  bottom:{entry:.80,rail:.12,chineWet:.62,skin:1.13,hump:.075,slowWaves:.022,waves:.030,wavesPast:1.35,pitchDamping:.15,rollDamping:.35,slamLimit:4.2},
+  bottom:{entry:.80,rail:.12,chineWet:.62,skin:1.13,hump:.075,slowWaves:.022,waves:.030,wavesPast:1.35,pitchDamping:.15,rollDamping:1.2,slamLimit:4.2},
   windage:{front:3.4,side:7.5,point:{x:-.6,y:.75,z:0}},
   ironsSpeed:0,ironsYawAcceleration:0,ironsMaxYawRate:0,courseScale:3,flotationVolume:9,color:'#20262b'
  };

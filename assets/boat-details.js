@@ -134,6 +134,7 @@
   function dinghy(kit,metal,scene){
     // Clip-on wind vane at eye height, the first thing an ILCA sailor looks at.
     const m=scene.model,x=m.mastX,y=m.boomY+.36;
+    global.TackLaser.fittings(kit,metal,scene);
     kit.drum(x,y,0,.041,.055,BLACK,.041);
     metal.rod([x+.02,y,0],[x+.33,y+.05,0],.0045,STEEL);
     metal.rod([x+.33,y+.03,0],[x+.33,y+.12,0],.0035,STEEL);

@@ -85,25 +85,32 @@ const DEFAULT_ENV=Object.freeze({speed:5,direction:0,gusts:.20,waves:.35,autoBal
   function windWaveAt(time,profile,env){
     return waveGrowthAt(time,profile?.wind,WIND_WAVE_SECONDS,windWaveTarget(env));
   }
+  // Peak period of a wind sea from its significant height. The twelve sea states
+  // COWI gives for Faaborg Fjord (project A267743, table 3: .40 m and 2.4 s once
+  // a month, .92 m and 3.0 s every ten years) follow T = 3.17 H^(1/3) within
+  // 14 per cent. Above .8 m the sea is no steeper than H = .06 wavelengths.
+  const windSeaPeriod=height=>Math.max(3.17*Math.cbrt(height),3.27*Math.sqrt(height));
   function waveProfileFor(env={}){
     const wind=Number.isFinite(env.direction)?env.direction:BASE_WAVE_DIRECTION;
     const sea=seaShape(env),managed=independentSea(env),separateSwell=Number.isFinite(env.swellDirection);
     const incoming=separateSwell?env.swellDirection:wind;
-    const period=clamp(env.wavePeriod??sea?.period??BASE_WAVE_PERIOD,3,12);
     const chop=managed?clamp(env.chop,0,1):0;
-    // Keep the default sea as the reference. Shorter periods bring the
-    // crests closer together through dispersion at the same swell height.
+    const natural=managed?Math.max(1.6,windSeaPeriod(env.waveHeight)):sea?.period??BASE_WAVE_PERIOD;
+    const period=clamp(env.wavePeriod??natural,managed&&env.wavePeriod==null?1.6:3,12);
+    // At about half chop the sea has the length the wind gives it. Less makes
+    // an old, long sea and more a steeper one, at the same height.
     const roughness=managed?chop-DEFAULT_CHOP:0;
     // Only infer a period from chop when no swell period was specified.
-    const periodScale=Number.isFinite(env.wavePeriod)?1:1-roughness*(roughness<0?.53:.42);
+    const periodScale=Number.isFinite(env.wavePeriod)?1:.86+.48*(1-chop)**1.6;
     const swellBend=SWELL_BEND+roughness*(roughness<0?.70:.14);
     // A growing wind sea gets longer as it gets higher (Toba: H ~ T^1.5), so
     // its steepness stays near .05 instead of rising into rounded lumps.
     const shortPeriod=CHOP_PERIOD*(1+.74*roughness);
     const short=managed?CHOP_SCALE*chop:clamp(env.shortSea??sea?.short??1,0,2);
-    // Pure swell keeps long, even fronts. Let secondary fronts cross at wide angles in rough seas. The main
-    // bearing, component energies and swell in calm conditions stay fixed.
-    const spread=(sea?.spread??1)*(1+9*smooth(.15,.85,chop));
+    // Pure swell keeps long, even fronts. The trains of a wind sea cross at
+    // about 20 degrees rms, which leaves crests two to three wavelengths wide,
+    // as they stand in the films from the Baltic. The main bearing is fixed.
+    const spread=(sea?.spread??1)*(1+19*smooth(0,.60,chop));
     const seeded=root.SailingWind.seedPhase(env.windSeed)-root.SailingWind.seedPhase(root.SailingWind.CONFIG.seed);
     return {angle:wrap((BASE_WAVE_DIRECTION-incoming)*DEG),windAngle:wrap((BASE_WAVE_DIRECTION-wind)*DEG),
       coupled:!managed&&(env.speed??DEFAULT_ENV.speed)>.05&&!separateSwell,
@@ -559,12 +566,12 @@ function hullDragSamples(c){
  let referenceArea=0;
  for(const [x,share] of stations){
   const beam=B.halfBeamAt(c,x);
-  const perimeter=[{x,y:c.deckY,z:-beam}];
+  const deck=B.deckAt(c,x),perimeter=[{x,y:deck,z:-beam}];
   for(const fraction of [-.93,-.69,-.40,0,.40,.69,.93]){
    const z=beam*fraction;
    perimeter.push({x,y:B.hullBottom(c,x,z),z});
   }
-  perimeter.push({x,y:c.deckY,z:beam});
+  perimeter.push({x,y:deck,z:beam});
   const levelGirth=wettedGirth(perimeter,p=>waterline-p.y).length;
   const length=share*(keelboat?hullEnd-hullStart:(c.referenceWaterline??c.length*.91));
   const levelWeight=smooth(-.07,.09,waterline-B.hullBottom(c,x,.38*beam)-c.hullDepth*.16);
@@ -1104,7 +1111,7 @@ function hullSamples(model){
  for(let ix=0;ix<nx;ix++){
   const x=x0+(ix+.5)*dx,w=B.halfBeamAt(c,x),dz=2*w/nz;
   for(let iz=0;iz<nz;iz++){
-   const z=-w+(iz+.5)*dz,bottom=B.hullBottom(c,x,z),inside=B.insideCockpit(c,x,z),floor=Math.max(bottom,c.cockpit.floorY),layers=inside?[[bottom,floor,3,false],[floor,c.deckY,2,true]]:[[bottom,c.deckY,ny,false]];
+   const z=-w+(iz+.5)*dz,bottom=B.hullBottom(c,x,z),deck=B.deckAt(c,x,z),inside=B.insideCockpit(c,x,z),floor=Math.max(bottom,B.cockpitFloorAt(c,x)),layers=inside?[[bottom,floor,3,false],[floor,deck,2,true]]:[[bottom,deck,ny,false]];
    for(const [low,top,count,dryAir]of layers){if(top<=low)continue;const dy=(top-low)/count;
     for(let iy=0;iy<count;iy++){const v=dx*dy*dz;points.push({x,y:low+(iy+.5)*dy,z,dx,dy,dz,volume:v,dryAir});outerVolume+=v;if(!dryAir)volume+=v;}
    }
@@ -1356,9 +1363,9 @@ function hydrostatics(s,inputEnv,withDamping=true,searchWater){
  if(instant?.buoyancyOnly)return {buoyancy:buoyancy+rigBuoyancy,weight:-gravity};
  const totalDisplacedVolume=submergedVolume+(rigBuoyancy+keelBuoyancy)/(c.waterDensity*c.gravity)+crewDisplacement;
  const cc=c.cockpit;let coamingClearance=Infinity,floorClearance=Infinity,deckClearance=Infinity;
- for(let i=0;i<6;i++)for(const side of [-1,1]){const x=cc.minX+(cc.maxX-cc.minX)*i/5,p=bodyPoint(s,{x,y:c.deckY,z:side*cc.halfWidth}),water=surfaceHeight(p.x,p.y,s.time,env);coamingClearance=Math.min(coamingClearance,p.z-water);}
+ for(let i=0;i<6;i++)for(const side of [-1,1]){const x=cc.minX+(cc.maxX-cc.minX)*i/5,p=bodyPoint(s,{x,y:B.deckAt(c,x,cc.halfWidth),z:side*cc.halfWidth}),water=surfaceHeight(p.x,p.y,s.time,env);coamingClearance=Math.min(coamingClearance,p.z-water);}
  for(const z of [-cc.halfWidth*.65,0,cc.halfWidth*.65]){const p=bodyPoint(s,{x:(cc.minX+cc.maxX)/2,y:cc.floorY,z}),water=surfaceHeight(p.x,p.y,s.time,env);floorClearance=Math.min(floorClearance,p.z-water);}
- for(const x of [c.hullSections[0][0]+.15,0,c.hullSections.at(-1)[0]-.15])for(const side of [-1,1]){const p=bodyPoint(s,{x,y:c.deckY,z:side*B.halfBeamAt(c,x)*.95}),water=surfaceHeight(p.x,p.y,s.time,env);deckClearance=Math.min(deckClearance,p.z-water);}
+ for(const x of [c.hullSections[0][0]+.15,0,c.hullSections.at(-1)[0]-.15])for(const side of [-1,1]){const p=bodyPoint(s,{x,y:B.deckAt(c,x),z:side*B.halfBeamAt(c,x)*.95}),water=surfaceHeight(p.x,p.y,s.time,env);deckClearance=Math.min(deckClearance,p.z-water);}
  let slam=0;
  if(withDamping&&!s.capsized&&!c.vee){
   const shoulder=c.length*.32,span=B.halfBeamAt(c,shoulder)*.61;
@@ -1751,7 +1758,8 @@ function appendageBlade(s,a,model,blade,angle,env,dt,previous,waterInertia){
   const f=contact.relativeX*a.fx+contact.relativeY*a.fy,r=contact.relativeX*a.rx+contact.relativeY*a.ry,up=contact.relativeZ;
   const own=along.f*f+along.r*r+along.up*up,u=own+race,v=across.f*f+across.r*r+across.up*up-downwash*own-lagSlope*u;
   const nearSurface=1-smooth(blade.chord*.35,blade.chord*1.5,contact.depth);
-  const ventilation=(previous?.ventilation||0)*(.30+.70*nearSurface);
+  // An outboard's leg drags air down with it when it comes in from a jump.
+  const ventilation=Math.max((previous?.ventilation||0)*(.30+.70*nearSurface),blade.steering&&s.motor?.air||0);
   const force=foil(u,v,angle,blade.area*areaFraction,model,ventilation,blade.steering);
   const forward=along.f*force.forward+across.f*force.side,side=along.r*force.forward+across.r*force.side,vertical=along.up*force.forward+across.up*force.side;
   const q=bodyOffset(s,p),m=forceMoment(s,p,forward,side);
