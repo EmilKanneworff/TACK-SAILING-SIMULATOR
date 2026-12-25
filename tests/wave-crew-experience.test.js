@@ -333,9 +333,11 @@ test('the Laser sails into coastal shelter and out while arrows advect with loca
   const start=ArchipelagoData.fromMetric(-2280,-3060);
   const s=P.createState({boatId:'laser',...start,theta:0,vx:4,vy:0,sheet:.36},e);
   const points=[];
-  for(let step=0;step<=3600;step++){
+  // Out of the lee after 54 s. The Laser now sails there at 2.4 m/s and not at 2.0, and
+  // six seconds later her daggerboard is on the shoal behind it.
+  for(let step=0;step<=3240;step++){
    P.step(s,{steer:0,trim:0,crewPose:2},e,1/60);
-   if(![0,1920,3600].includes(step))continue;
+   if(![0,1920,3240].includes(step))continue;
    scene.updateCamera(s,1/60,0,true,e);
    scene.updateWindStrokes(s,e,true);
    const index=scene.windStrokes.findIndex(arrow=>arrow.shown),arrow=scene.windStrokes[index],x=arrow.x,y=arrow.y,dt=.06;
