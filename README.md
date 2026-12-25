@@ -274,7 +274,8 @@ Spillet begynder med let last. `npm run measure:rib` sejler målingerne igen og 
 | X | Brems, til båden ligger stille |
 | N | Neutral |
 | M | Fortøj eller kast los |
-| Shift + ↑ ↓ | Trim motorerne ud og ind. Hold ↑ nede, og de vippes helt op af vandet |
+| U J | Vip motorerne helt op af vandet eller helt ned med ét tryk. Et tryk til standser dem undervejs. Med fart på går de kun til yderste trim |
+| Shift + ↑ ↓ | Fintrim motorerne ud og ind |
 | O | Auto-trim til og fra |
 | L T | Lanterner og horn |
 
