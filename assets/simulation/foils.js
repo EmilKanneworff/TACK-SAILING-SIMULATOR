@@ -81,9 +81,11 @@ function foilCoefficients(alpha,flap=0,c=C()){
  const attached=c.foilCLMax*Math.tanh(c.foilLiftSlope*fold/c.foilCLMax),cl=mix(attached,.82*Math.sin(2*a),stall),cd=c.foilProfileCD+c.foilInducedCD*cl*cl+c.foilPlateCD*Math.sin(a)**2*stall;
  return{cl,cd,alpha:fold,stall};
 }
-function foilSection(o){
+// The flow over a section follows from the motion and the water alone. What
+// air it has drawn down comes afterwards, so one flow serves both load passes.
+function sectionFlow(o){
  const c=o.config||C(),velocity=o.velocity||V(),normal=unit(o.normal||V(0,1,0)),chord=unit(o.chord||V(1,0,0));
- const wet=clamp(o.wet??1,0,1),ventilation=clamp(o.ventilation||0,0,1);
+ const wet=clamp(o.wet??1,0,1);
  const axial=dot(velocity,chord),across=dot(velocity,normal),speed=Math.hypot(axial,across);
  const u=speed>1e-8?axial/speed:0,v=speed>1e-8?across/speed:0;
  const stream=add(mul(chord,u),mul(normal,v)),liftDirection=add(mul(chord,-v),mul(normal,u));
@@ -92,9 +94,14 @@ function foilSection(o){
  const fade=clamp(Math.abs(u)/.03,0,1),efficiency=fade*(1.5-.5*fade*fade);
  const flowAngle=Math.atan2(across,axial),incidence=o.incidence||0;
  const q=.5*(o.rho||c.waterDensity)*speed*speed*Math.max(0,o.area||0)*wet;
+ return {c,speed,stream,liftDirection,flowAngle,incidence,q,wet,efficiency};
+}
+function aerated({c,speed,stream,liftDirection,flowAngle,incidence,q,wet,efficiency},air){
+ const ventilation=clamp(air||0,0,1);
  return {c,speed,stream,liftDirection,flowAngle,incidence,q,wet,ventilation,
   liftScale:(1-c.foilVentLoss*ventilation)*efficiency,extraDrag:(c.foilVentDrag??.035)*ventilation};
 }
+function foilSection(o){return aerated(sectionFlow(o),o.ventilation);}
 // Cavitation number against an estimate of the section's suction peak: a
 // thickness share plus one that grows with lift. Foils near one metre deep.
 const FREE_PRESSURE=101325+1025*9.81-1700;
@@ -103,10 +110,11 @@ function cavitationDrag(speed,cl){
  const number=FREE_PRESSURE/(.5*1025*speed*speed),peak=.24+.72*Math.abs(cl);
  return .075*smooth(0,.38,peak-number);
 }
-function foilElement(o){
- const sec=foilSection(o),{c,q,wet,speed,stream,liftDirection,flowAngle,incidence,ventilation,liftScale,extraDrag}=sec;
- const polar=foilCoefficients(incidence-flowAngle,o.flap||0,c);
- const cl=o.coefficients?.cl??polar.cl,cd=o.coefficients?.cd??polar.cd+cavitationDrag(speed,cl);
+const polarOf=(sec,flap)=>foilCoefficients(sec.incidence-sec.flowAngle,flap,sec.c);
+function foilElement(o){const sec=foilSection(o);return elementLoad(sec,polarOf(sec,o.flap||0),o.coefficients);}
+function elementLoad(sec,polar,given){
+ const {q,wet,speed,stream,liftDirection,flowAngle,ventilation,liftScale,extraDrag}=sec;
+ const cl=given?.cl??polar.cl,cd=given?.cd??polar.cd+cavitationDrag(speed,cl);
  const lift=q*cl*liftScale,drag=q*(cd+extraDrag);
  const liftForce=mul(liftDirection,lift),dragForce=mul(stream,-drag),force=add(liftForce,dragForce);
  return {force,liftForce,dragForce,liftDirection,lift,drag,alpha:polar.alpha,cl,cd,stall:polar.stall,
@@ -422,70 +430,72 @@ function hullLoads(s,inputEnv,properties,withDamping=true,searchWater){
  const rotationalDamping={roll:-c.rollDamping*s.heelRate*wetDrag*damping,pitch:-c.pitchDamping*s.pitchRate*wetDrag*damping,yaw:-(c.yawLinearDamping*s.omega+c.yawQuadraticDamping*s.omega*Math.abs(s.omega))*wetDrag*damping};acc.roll+=rotationalDamping.roll;acc.pitch+=rotationalDamping.pitch;acc.yaw+=rotationalDamping.yaw;
  return{...acc,hulls,rotationalDamping,waterContactDampingFraction:wetDrag,controlClearance:hulls.reduce((n,h)=>n+h.clearance/hulls.length,0),controlClearanceRate:hulls.reduce((n,h)=>n+h.clearanceRate/hulls.length,0),buoyancy,weight,vertical:acc.force.z,submergedVolume,totalDisplacedVolume:buoyancy/(c.waterDensity*c.gravity),totalVolume:data.volume*offsets.length,hullWetFraction:wetFraction,clearance,clearanceRate,slamForce,slamSeverity:clamp(slamForce/weight,0,4),slamPeak,rigWet,coamingClearance,cockpitWet:s.cockpitWet||0,hullF,hullR,rollBuoyancy:buoyancyRoll,pitchBuoyancy:buoyancyPitch,rollGravity:gravityRoll,pitchGravity:gravityPitch,rollCrew,pitchCrew,cg:m.cg};
 }
-function wingImmersion(s,pose,env,heightAt){let wet=0,depth=0,minimum=Infinity;for(let i=0;i<5;i++){const offset=(i-2)/4*pose.span*.92,p=add(pose.wingCentre,mul(pose.spanDirection,offset)),wp=bodyPoint(s,p),d=heightAt(wp.x,wp.y,s.time,env)-wp.z;depth+=d/5;minimum=Math.min(minimum,d);wet+=smooth(-pose.chord*.30,pose.chord*.45,d)/5;}return{wet,depth,minimum};}
+function wingImmersion(s,centre,{spanDirection,chord},span,env,heightAt){let wet=0,depth=0,minimum=Infinity;for(let i=0;i<5;i++){const offset=(i-2)/4*span*.92,p=add(centre,mul(spanDirection,offset)),wp=bodyPoint(s,p),d=heightAt(wp.x,wp.y,s.time,env)-wp.z;depth+=d/5;minimum=Math.min(minimum,d);wet+=smooth(-chord*.30,chord*.45,d)/5;}return{wet,depth,minimum};}
 const strutConfigCache=new WeakMap();
 function strutConfig(c){let cached=strutConfigCache.get(c);if(!cached||cached.cd!==c.foilStrutCD){cached={cd:c.foilStrutCD,config:{...c,foilProfileCD:c.foilStrutCD}};strutConfigCache.set(c,cached);}return cached.config;}
-// The two load passes have the same sea and body pose. A flap changes the
-// force, while an arm may also move the sampling points. Compare coordinates
-// before reusing a sample. This cache is discarded before the next substep.
-function foilWaterPasses(water){
- const stream=method=>{
-  const points=[];
-  let index=0;
-  return {
-   query:(x,y,time,env,depth)=>{
-    const point=points[index++];
-    if(point&&point.x===x&&point.y===y&&point.depth===depth)return point.value;
-    const value=method(x,y,time,env,depth);
-    points[index-1]={x,y,depth,value};
-    return value;
-   },
-   reset:()=>{index=0;}
-  };
- };
- const samples=stream(water.sample),heights=stream(water.height);
- return {sample:samples.query,height:heights.query,reset(){samples.reset();heights.reset();}};
+// Where one foil and its blade stand in the water, and the flow they meet.
+function foilStation(s,key,env,sampleWater,heightAt,crest){
+ const c=cfg(s),f=s.foils[key],pose=foilPose(s,key),side=pose.side,rudder=key.startsWith('rudder'),imm=wingImmersion(s,pose.wingCentre,pose,pose.span,env,heightAt),normal=bodyVector(s,pose.wingNormal),chord=bodyVector(s,pose.chordDirection);
+ const sections=(rudder?[['whole',0,pose.area]]:[['inner',-side*pose.span/4,pose.area/2],['outer',side*pose.span/4,pose.area/2]]).map(([name,offset,area])=>{
+  const localPoint=add(pose.wingCentre,mul(pose.spanDirection,offset)),fromHinge=sub(localPoint,pose.hinge),jointVelocity=pose.retracting?pose.jointVelocity:side?V(0,side*fromHinge.z*f.armRate,-side*fromHinge.y*f.armRate):V(),wp=bodyPoint(s,localPoint),wave=sampleWater(wp.x,wp.y,s.time,env,Math.max(0,-wp.z)),velocity=sub(pointVelocity(s,localPoint,jointVelocity),P.waterVelocity(s,wave)),depth=side?wingImmersion(s,localPoint,pose,pose.span/2,env,heightAt):imm;
+  return {name,area,localPoint,jointVelocity,velocity,depth,flow:sectionFlow({velocity,normal,chord,area,incidence:side===0?0:c.foilIncidence,wet:depth.wet,config:c})};
+ });
+ const rudderAngle=rudder?s.rudder:0,cn=bodyVector(s,V(Math.cos(rudderAngle),0,-Math.sin(rudderAngle))),nn=bodyVector(s,V(Math.sin(rudderAngle),0,Math.cos(rudderAngle))),blades=[];
+ for(let j=0;j<5;j++){
+  const t=(j+.5)/5,point=add(pose.hinge,mul(sub(pose.wingCentre,pose.hinge),t)),world=bodyPoint(s,point);
+  // A piece of blade above the highest crest is dry, and carries nothing.
+  if(!env.forceDiagnostics&&world.z-.05-1e-6>=crest)continue;
+  const water=sampleWater(world.x,world.y,s.time,env,Math.max(0,-world.z)),depth=water.height-world.z,wet=smooth(-.05,.18,depth);
+  if(!env.forceDiagnostics&&wet===0)continue;
+  const velocity=sub(pointVelocity(s,point,side?mul(pose.jointVelocity,t):null),P.waterVelocity(s,water));
+  const flow=sectionFlow({velocity,normal:nn,chord:cn,area:(rudder?c.rudderArea:c.foilStrutArea)/5,wet,config:strutConfig(c)});
+  blades.push({point,world,depth,wet,velocity,flow,polar:polarOf(flow,0)});
+ }
+ return {arm:f.arm,armRate:f.armRate,armAcceleration:f.armAcceleration,pose,rudder,imm,normal,chord,sections,rudderAngle,cn,nn,blades};
 }
-function foilLoads(s,inputEnv,dt=0,preparedWater){
- const c=cfg(s),bladeConfig=strutConfig(c),env={...envFor(inputEnv),waveCurrent:s.seaState,waveCurrentRate:s.seaStateRate||0,waveProfile:s.waveProfile},acc=accumulator(),individual={};let vertical=0,foilDrag=0;
+// The two load passes of one step have the same sea and body pose. Flaps and
+// drawn air change the force. Only a foil whose arm has moved is placed anew.
+function foilLoads(s,inputEnv,dt=0,preparedWater,stations={}){
+ const c=cfg(s),env={...envFor(inputEnv),waveCurrent:s.seaState,waveCurrentRate:s.seaStateRate||0,waveProfile:s.waveProfile},acc=accumulator(),individual={};let vertical=0,foilDrag=0;
  const water=preparedWater??P.waterForInstant(s.time,env);
- const sampleWater=water?.sample??P.waveAt,heightAt=water?.height??P.waveHeightAt;
+ const sampleWater=water?.sample??P.waveAt,heightAt=water?.height??P.waveHeightAt,crest=water?.crest??Infinity;
  for(const key of foilKeys(s)){
-  const f=s.foils[key],pose=foilPose(s,key),side=pose.side,rudder=key.startsWith('rudder'),imm=wingImmersion(s,pose,env,heightAt),normal=bodyVector(s,pose.wingNormal),chord=bodyVector(s,pose.chordDirection),parts=[],wingAcc=accumulator(),liftAcc=accumulator();
-  const specifications=rudder?[['whole',0,pose.area,f.flap]]:[['inner',-side*pose.span/4,pose.area/2,f.flapInner??f.flap],['outer',side*pose.span/4,pose.area/2,f.flapOuter??f.flap]];
+  const f=s.foils[key],known=stations[key],same=known&&known.arm===f.arm&&known.armRate===f.armRate&&known.armAcceleration===f.armAcceleration;
+  const station=same?known:stations[key]=foilStation(s,key,env,sampleWater,heightAt,crest),{rudder,imm,normal,sections}=station;
+  const pose=same?{...station.pose,flap:f.flap||0}:station.pose,parts=[],wingAcc=accumulator(),liftAcc=accumulator(),count=sections.length;
   let lift=0,drag=0,alpha=0,cl=0,cd=0,speed=0,flowAngle=0,liftDirection=V();
-  for(const [name,offset,area,flap]of specifications){
-   const localPoint=add(pose.wingCentre,mul(pose.spanDirection,offset)),fromHinge=sub(localPoint,pose.hinge),jointVelocity=pose.retracting?pose.jointVelocity:side?V(0,side*fromHinge.z*f.armRate,-side*fromHinge.y*f.armRate):V(),wp=bodyPoint(s,localPoint),wave=sampleWater(wp.x,wp.y,s.time,env,Math.max(0,-wp.z)),velocity=sub(pointVelocity(s,localPoint,jointVelocity),P.waterVelocity(s,wave)),depth=side?wingImmersion(s,{...pose,wingCentre:localPoint,span:pose.span/2},env,heightAt):imm;
-   const foil=foilElement({velocity,normal,chord,area,flap,incidence:side===0?0:c.foilIncidence,wet:depth.wet,ventilation:f.ventilation,config:c}),moment=addForce(wingAcc,s,localPoint,foil.force,name),lm=addForce(liftAcc,s,localPoint,foil.liftForce||V());
-   const count=specifications.length;lift+=foil.lift;drag+=foil.drag;alpha+=foil.alpha/count;cl+=foil.cl/count;cd+=foil.cd/count;speed+=foil.speed/count;flowAngle+=(foil.flowAngle||0)/count;liftDirection=add(liftDirection,mul(foil.liftDirection||normal,1/count));
+  for(const {name,area,localPoint,jointVelocity,velocity,depth,flow}of sections){
+   const flap=rudder?f.flap:name==='inner'?f.flapInner??f.flap:f.flapOuter??f.flap,section=aerated(flow,f.ventilation);
+   const foil=elementLoad(section,polarOf(section,flap||0)),moment=addForce(wingAcc,s,localPoint,foil.force,name),lm=addForce(liftAcc,s,localPoint,foil.liftForce);
+   lift+=foil.lift;drag+=foil.drag;alpha+=foil.alpha/count;cl+=foil.cl/count;cd+=foil.cd/count;speed+=foil.speed/count;flowAngle+=(foil.flowAngle||0)/count;liftDirection=add(liftDirection,mul(foil.liftDirection,1/count));
    // The allocator converts its desired finite lift into flap using this
    // real local flow. Removing the flow term would leave enormous passive
    // damping at high q and make height/roll control sluggish. Transient loads
    // are preserved by flightCommands' bounded disturbance observer, not by
    // delaying this actuator effectiveness calculation or the player's input.
-   parts.push({name,localPoint,jointVelocity,area,flap,force:foil.force,lift:foil.lift,drag:foil.drag,alpha:foil.alpha,cl:foil.cl,cd:foil.cd,flowAngle:foil.flowAngle||0,section:foil.section,normal,liftDirection:foil.liftDirection||normal,velocity,speed:foil.speed,wet:depth.wet,submergence:depth.depth,minimumSubmergence:depth.minimum,moment,liftMoment:lm});
+   parts.push({name,localPoint,jointVelocity,area,flap,force:foil.force,lift:foil.lift,drag:foil.drag,alpha:foil.alpha,cl:foil.cl,cd:foil.cd,flowAngle:foil.flowAngle||0,section:foil.section,normal,liftDirection:foil.liftDirection,velocity,speed:foil.speed,wet:depth.wet,submergence:depth.depth,minimumSubmergence:depth.minimum,moment,liftMoment:lm});
   }
   const shallow=1-smooth(-.02,c.foilVentDepth+.34,imm.minimum),loaded=smooth(.06,.7,Math.abs(cl)),cant=1-Math.abs(normal.z),target=clamp(shallow*(.18+.82*loaded)*(.7+.3*cant),0,1);
   if(dt>0)f.ventilation+=(target-f.ventilation)*(1-Math.exp(-dt/(target>f.ventilation?c.foilVentOnset:c.foilVentRecovery)));
   combine(acc,wingAcc);vertical+=wingAcc.force.z;foilDrag+=drag;
   Object.assign(f,{localPoint:pose.wingCentre,force:wingAcc.force,alpha,cl,cd,submergence:imm.depth,minimumSubmergence:imm.minimum,wet:imm.wet,lift,drag,localVelocity:parts[0].velocity,normal,flowAngle,speed,vertical:wingAcc.force.z,moment:{roll:wingAcc.roll,pitch:wingAcc.pitch,yaw:wingAcc.yaw},liftMoment:{roll:liftAcc.roll,pitch:liftAcc.pitch,yaw:liftAcc.yaw},liftDirection:unit(liftDirection),parts});individual[key]={...f,...imm,pose};
-  const bladeMoment={roll:0,pitch:0,yaw:0},bladeSections=rudder&&env.forceDiagnostics?[]:null;
+  const bladeMoment={roll:0,pitch:0,yaw:0},bladeSections=rudder&&env.forceDiagnostics?[]:null,{rudderAngle,cn,nn}=station;
   let bladeForce=V(),bladeWet=0,bladeAlpha=0,bladeForward=0,bladeSide=0,bladeStall=0;
-  const rudderAngle=rudder?s.rudder:0,cn=bodyVector(s,V(Math.cos(rudderAngle),0,-Math.sin(rudderAngle))),nn=bodyVector(s,V(Math.sin(rudderAngle),0,Math.cos(rudderAngle)));
-  for(let j=0;j<5;j++){const t=(j+.5)/5,strut=add(pose.hinge,mul(sub(pose.wingCentre,pose.hinge),t)),sw=bodyPoint(s,strut),water=sampleWater(sw.x,sw.y,s.time,env,Math.max(0,-sw.z)),strutWet=smooth(-.05,.18,water.height-sw.z),strutVelocity=sub(pointVelocity(s,strut,side?mul(pose.jointVelocity,t):null),P.waterVelocity(s,water));
-   // The same entrained-air state can weaken the adjacent submerged blade.
-   // Dry area has already been removed by strutWet; this is ventilation loss,
-   // not a second immersion factor or a flight-mode bonus/penalty.
-   const strutVentilation=f.ventilation*(c.foilStrutVentCoupling??.70),strutForce=foilElement({velocity:strutVelocity,normal:nn,chord:cn,area:(rudder?c.rudderArea:c.foilStrutArea)/5,wet:strutWet,ventilation:strutVentilation,config:bladeConfig});
-   const moment=addForce(acc,s,strut,strutForce.force,key+' blade');
-   bladeForce=add(bladeForce,strutForce.force);bladeWet+=strutWet/5;foilDrag+=strutForce.drag;
+  // The same entrained-air state can weaken the adjacent submerged blade.
+  // Dry area has already been removed by its wet share; this is ventilation
+  // loss, not a second immersion factor or a flight-mode bonus/penalty.
+  const strutVentilation=f.ventilation*(c.foilStrutVentCoupling??.70);
+  for(const {point,world,depth,wet,velocity,flow,polar}of station.blades){
+   const load=elementLoad(aerated(flow,strutVentilation),polar);
+   const moment=addForce(acc,s,point,load.force,key+' blade');
+   bladeForce=add(bladeForce,load.force);bladeWet+=wet/5;foilDrag+=load.drag;
    if(bladeSections){
-    bladeSections.push({point:strut,worldPoint:sw,depth:water.height-sw.z,velocity:strutVelocity,
-     wetArea:strutWet*c.rudderArea/5,angle:strutForce.alpha,stall:strutForce.stall,ventilation:strutVentilation,
-     force:strutForce.force,moment});
+    bladeSections.push({point,worldPoint:world,depth,velocity,
+     wetArea:wet*c.rudderArea/5,angle:load.alpha,stall:load.stall,ventilation:strutVentilation,
+     force:load.force,moment});
     for(const axis of ['roll','pitch','yaw'])bladeMoment[axis]+=moment[axis];
-    bladeAlpha+=strutWet*strutForce.alpha/5;bladeStall+=strutWet*strutForce.stall/5;
-    bladeForward+=strutWet*dot(strutVelocity,cn)/5;bladeSide+=strutWet*dot(strutVelocity,nn)/5;
+    bladeAlpha+=wet*load.alpha/5;bladeStall+=wet*load.stall/5;
+    bladeForward+=wet*dot(velocity,cn)/5;bladeSide+=wet*dot(velocity,nn)/5;
    }
   }f.strutForce=bladeForce;f.strutWet=bladeWet;f.strutEffectiveWet=bladeWet*(1-c.foilVentLoss*f.ventilation*(c.foilStrutVentCoupling??.70));
   if(rudder&&env.forceDiagnostics)f.rudderBlade={sections:bladeSections,angle:rudderAngle,wetArea:bladeWet*c.rudderArea,alpha:bladeAlpha/(bladeWet||1),flowAlong:bladeForward/(bladeWet||1),flowAcross:bladeSide/(bladeWet||1),force:bladeForce,moment:bladeMoment,stall:bladeStall/(bladeWet||1),ventilation:f.ventilation*(c.foilStrutVentCoupling??.70)};
@@ -814,12 +824,11 @@ function advance(s,controls,env,h){
  sail=aero(s,env);
  const sea={...env,waveCurrent:s.seaState,waveCurrentRate:s.seaStateRate||0,waveProfile:s.waveProfile};
  const waterAt=P.waterForInstant(s.time,sea);
- const foilWater=waterAt&&foilWaterPasses(waterAt);
- let m=massProperties(s),hull=hullLoads(s,env,m,true,waterAt),water=foilLoads(s,env,h,foilWater);
+ const stations={};
+ let m=massProperties(s),hull=hullLoads(s,env,m,true,waterAt),water=foilLoads(s,env,h,waterAt,stations);
  autoFoils(s,ctrl,env,h,m,hull,sail,water);
  m=massProperties(s);
- foilWater?.reset();
- water=foilLoads(s,env,0,foilWater);
+ water=foilLoads(s,env,0,waterAt,stations);
  const cloth=P.immersedMain(s,c,sea,sail.main,h);
  if(cloth){
   const axes=P.axes(s.theta);
