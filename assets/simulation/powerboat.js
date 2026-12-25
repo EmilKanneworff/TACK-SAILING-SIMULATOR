@@ -243,12 +243,12 @@ function hull(s,c,a,env,dt,hydro){
  out.yaw-=k.yawHold*Math.abs(speed)*deep*smooth(5,13,Math.abs(speed))*s.omega;
  // What a steady turn does to her, as it is seen on film: the bow stays up and
  // she leans well in. A blow from a wave is too short to have this effect.
- const m=s.motor??=create();m.load+=(clamp(out.side,-.8*weight,.8*weight)*smooth(5,10,Math.abs(speed))-m.load)*(1-Math.exp(-dt/k.turnTime*mix(k.turnHold,1,smooth(0,.12,deep))));
+ const m=s.motor??=create();m.load+=(clamp(out.side,-.8*weight,.8*weight)*smooth(3,7,Math.abs(speed))-m.load)*(1-Math.exp(-dt/k.turnTime*mix(k.turnHold,1,smooth(0,.12,deep))));
  out.pitch+=k.turnTrim*Math.abs(m.load)*deep;
  // High on the plane little of her is wet, but that little still leans her.
  out.roll+=k.turnRoll*m.load*smooth(0,k.turnWet,deep);
- // The water she throws out of the turn takes way off her.
- out.add({x:-1.2,y:-.2,z:0},-k.turnDrag*Math.abs(m.load)*Math.sign(speed)*smooth(0,.08,deep),0,0);
+ // The water she throws out of the turn takes way off her, while she planes.
+ out.add({x:-1.2,y:-.2,z:0},-k.turnDrag*Math.abs(m.load)*Math.sign(speed)*smooth(0,.08,deep)*smooth(5,10,Math.abs(speed)),0,0);
  // Below planing speed she sits in the hollow of her own wave, bow up, and has
  // to climb it. The water also leaves the transom, which costs its pressure.
  const bow=hump(fn)*k.hump*Math.sign(speed)*Math.cos(s.heel)**2,trimStiffness=rho*c.gravity*1.9*c.referenceWaterline**3/12*.62;

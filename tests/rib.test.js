@@ -92,6 +92,18 @@ test('she leans into a turn at every speed and comes upright again', () => {
 // Twin 350 hp interceptor RIB on film: a full circle in about eight seconds at
 // some 15 knots, two boat lengths across, heeled 25 to 30 degrees. Sea trials
 // with an 8 m RIB (MAIB, Milly): circles 30 m across, heel 25 to 30 degrees.
+test('held hard over with full power she keeps her lean all the way round', () => {
+  for (const difficulty of ['easy', 'hard']) for (const steer of [1, -1]) {
+    const env = { ...calm, difficulty }, s = running(54);
+    drive(s, 4, { throttle: 1 }, { env });
+    let least = Infinity, most = -Infinity;
+    drive(s, 20, { throttle: 1 }, { env, steer, each: (b, t) => { if (t > 1.5) { least = Math.min(least, b.heel * steer / D); most = Math.max(most, b.heel * steer / D); } } });
+    between(least, 18, 32, `least lean, ${difficulty}, wheel ${steer}`);
+    between(most, 24, 38, `most lean, ${difficulty}, wheel ${steer}`);
+    between(speed(s), 8, 20, 'knots round the circle');
+  }
+});
+
 test('hard over she circles as tight and as fast as the boats on film', () => {
   for (const difficulty of ['easy', 'hard']) {
     const env = { ...calm, difficulty }, s = running(28), motor = { throttle: .5 };
