@@ -7052,7 +7052,6 @@ function bind(){
   $('reefSetting').onchange=event=>{
     const selector=event.currentTarget;
     rigCommand.reef=+selector.value;
-    updateReefPreview(P.configFor(state));
     if(started)$('sea').focus({preventScroll:true});
   };
   $('headsailSetting').onchange=()=>{rigCommand.headsail=+$('headsailSetting').value;};
