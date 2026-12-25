@@ -143,14 +143,37 @@ test('a manually reefed monohull accelerates and foils in strong wind on either 
   expect(run.launched,evidence).toBeLessThan(10);
   expect(run.air,evidence).toBeGreaterThan(20);
   expect(run.speed,evidence).toBeGreaterThan(6);
-  // Beam on to 20 m/s from a standstill, before the foils carry.
-  expect(run.maxHeel,evidence).toBeLessThan(52);
   expect(run.leeward,evidence).toBe(true);
   expect(run.initialArea,evidence).toBeCloseTo(run.totalArea,6);
   expect(run.reef,evidence).toBe(1);
   expect(run.sheet).toBe(run.selectedSheet);
   expect(run.mass).toBe(run.expectedMass);
  }
+});
+
+test('a reefed monohull lying beam on to 20 m/s comes upright onto her foils wherever the gusts meet her',async({page})=>{
+ test.setTimeout(90000);
+ await page.goto(game);
+ await page.waitForFunction(()=>window.SAILING_GAME);
+ // Before the foils carry she heels to anything from 38 to 67 degrees, all after
+ // the gust and the wave she meets in the first seconds. One place says nothing.
+ const heels=await page.evaluate(()=>{
+  const P=SailPhysics;
+  return [2647,1777,911].flatMap(windSeed=>[0,9,18,27,300,600].map(north=>{
+   const env={...SAILING_GAME.env,windSeed,boatId:'ac75',speed:20,direction:0,gusts:.30,waveHeight:.75,shelter:false};
+   const s=P.createState({boatId:'ac75',x:0,y:-5000+north,theta:0,sheet:.35,vx:0,vy:0},env);
+   let most=0,flew=false;
+   for(let i=0;i<12*60&&!s.capsized;i++){
+    const steer=P.clamp(1.6*P.wrap(s.theta)+1.1*s.omega,-.62,.62);
+    P.step(s,{steer,steerDigital:false,trim:0,crewPose:2,rig:{reef:2}},env,1/60);
+    most=Math.max(most,Math.abs(s.heel/P.DEG));flew||=s.foiling.support?.phase==='foiling';
+   }
+   return {most,capsized:s.capsized,flew,last:Math.abs(s.heel/P.DEG)};
+  }));
+ });
+ const evidence=JSON.stringify(heels);
+ expect(heels.every(run=>!run.capsized&&run.flew&&run.last<10),evidence).toBe(true);
+ expect(heels.reduce((sum,run)=>sum+run.most,0)/heels.length,evidence).toBeLessThan(56);
 });
 
 test('the catamaran lifts off in strong wind and retains controlled foil height in waves',async({page})=>{

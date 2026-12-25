@@ -51,10 +51,11 @@ test('default sea is moderate, moving continuously, and larger seas remain selec
   expect(result.small).toBeCloseTo(.35,6);
   expect(result.large).toBeGreaterThan(result.small * 2);
   expect(result.range).toBeGreaterThan(.1);
-  // A .35 m sea of 2.2 seconds is seven to eight metres long. Its steepest face
-  // in twenty seconds stands at thirteen degrees; a breaking crest has thirty.
+  // A .35 m sea of 2.2 seconds is seven to eight metres long. Where eighteen
+  // trains meet, its steepest face in twenty seconds stands at fifteen degrees;
+  // a breaking crest has thirty.
   expect(result.maxSlope).toBeGreaterThan(.12);
-  expect(result.maxSlope).toBeLessThan(.26);
+  expect(result.maxSlope).toBeLessThan(.30);
   expect(result.derivativeError).toBeLessThan(.001);
 });
 
@@ -76,7 +77,7 @@ test('long waves carry most of the energy while shorter waves respond to wind up
     const changing={...base,speed:20,waveCurrent:.7,waveComponent:windy,waveProfile};
     const t=5,dt=.0001,y=P.waveAt(16,-5003,t,changing);
     const slope=(P.waveAt(16,-5003,t+dt,changing).height-P.waveAt(16,-5003,t-dt,changing).height)/(2*dt);
-    const longWaves=P.WAVE_COMPONENTS.filter(w=>!w.windSea);
+    const longWaves=P.WAVE_COMPONENTS.filter(w=>!w.windSea&&!w.managedOnly);
     const energeticWind=P.windWaveTarget({...base,speed:12});
     const longEnergy=energy(longWaves)/(energy(longWaves)+energy(windWaves)*energeticWind**2);
     const slopeEnergy=waves=>waves.reduce((sum,w)=>sum+(w.amplitude*w.k)**2,0);
@@ -119,7 +120,7 @@ test('wave fronts stay coherent across the chosen direction and pass spaced prob
         for(const across of [-5,5])acrossChange+=(height-sample(along,across,7))**2;
         for(const ahead of [-5,5])alongChange+=(height-sample(along+ahead,0,7))**2;
       }
-      const main={...conditions,waveComponent:0},wave=P.WAVE_COMPONENTS[0],stretch=P.waveProfileFor(main).period;
+      const wave=P.WAVE_COMPONENTS[0],main={...conditions,waveComponent:0,waveCurrent:.425/(wave.amplitude*wave.managedGain)},stretch=P.waveProfileFor(main).period;
       const spacing=6,lag=spacing*wave.k/(wave.omega*stretch);
       const errors=Array.from({length:40},(_,i)=>{
         const time=i*.2,height=sample(0,0,time,main);
@@ -223,7 +224,8 @@ test('Chop closes the distance between crests and steepens them at the same swel
   const P=SailPhysics,w=P.WAVE_COMPONENTS[0],dx=.15;
   return [0,.5,1].map(chop=>{
    const field={waveHeight:1.4,chop,direction:270,speed:8,shelter:false,waveComponent:0};
-   const p=P.waveProfileFor(field),env={...field,waveProfile:{from:p,to:p,start:0}};
+   // Give the lone train the height of the whole sea.
+   const p=P.waveProfileFor(field),env={...field,waveCurrent:.7/(w.amplitude*w.managedGain),waveProfile:{from:p,to:p,start:0}};
    const crests=[];
    let lo=Infinity,hi=-Infinity,slope=0,last=-Infinity;
    for(let i=0;i<1380;i++){
@@ -251,7 +253,7 @@ test('Chop closes the distance between crests and steepens them at the same swel
  console.log('Bølgetoppe ved samme højde',JSON.stringify(samples));
 });
 
-test('managed swell gives its shortest band a full swell wavelength',async({page})=>{
+test('managed swell carries its energy in full swell wavelengths',async({page})=>{
  await page.goto(process.env.TACK_URL||pathToFileURL(path.resolve('index.html')).href);
  await page.waitForFunction(()=>window.SAILING_GAME);
  const result=await page.evaluate(()=>{
@@ -262,11 +264,16 @@ test('managed swell gives its shortest band a full swell wavelength',async({page
   const wavelength=2*Math.PI/w.k*(w.managedPeriod*profile.period)**2;
   const height=distance=>P.waveAt(distance*Math.cos(bearing),-10000+distance*Math.sin(bearing),.7,env).height;
   const error=Math.abs(height(0)-height(wavelength));
-  return {error,half:Math.abs(height(0)-height(wavelength*.5)),wavelength};
+  const swell=P.waveBand(profile).terms.filter(term=>!term.windSea),energy=swell.reduce((sum,term)=>sum+term.amplitude**2,0);
+  const mean=energy/swell.reduce((sum,term)=>sum+term.amplitude**2*term.k/(2*Math.PI),0);
+  const tail=swell.filter(term=>2*Math.PI/term.k<12).reduce((sum,term)=>sum+term.amplitude**2,0)/energy;
+  return {error,half:Math.abs(height(0)-height(wavelength*.5)),wavelength,mean,tail};
  });
  expect(result.error).toBeLessThan(1e-8);
- expect(result.wavelength).toBeGreaterThan(18);
- expect(result.half).toBeGreaterThan(.05);
+ // The spectrum has a tail of shorter trains, as every sea has; it holds little.
+ expect(result.mean).toBeGreaterThan(18);
+ expect(result.tail).toBeLessThan(.12);
+ expect(result.half).toBeGreaterThan(.01);
 });
 
 test('distant points on the same swell front move together',async({page})=>{

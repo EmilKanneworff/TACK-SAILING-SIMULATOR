@@ -31,13 +31,14 @@
     box(x,y,z,sx,sy,sz,color,rx=0,ry=0,rz=0){this.place(new this.T.BoxGeometry(sx,sy,sz),color,x,y,z,rx,ry,rz);}
     ball(x,y,z,sx,sy,sz,color,sides=12){this.place(new this.T.SphereGeometry(1,sides,Math.ceil(sides*.6)),color,x,y,z,0,0,0,sx,sy,sz);}
     drum(x,y,z,r,h,color,top=r,sides=14){this.place(new this.T.CylinderGeometry(top,r,h,sides),color,x,y,z);}
-    rod(a,b,r,color,sides=6,end=r){
+    rod(a,b,r,color,sides=6,end=r,open=false){
       const T=this.T,A=new T.Vector3(...a),B=new T.Vector3(...b),length=A.distanceTo(B);
       if(length<1e-5)return;
-      this.add(new T.CylinderGeometry(end,r,length,sides),color,new T.Matrix4().compose(A.clone().add(B).multiplyScalar(.5),
+      this.add(new T.CylinderGeometry(end,r,length,sides,1,open),color,new T.Matrix4().compose(A.clone().add(B).multiplyScalar(.5),
         new T.Quaternion().setFromUnitVectors(new T.Vector3(0,1,0),B.sub(A).normalize()),new T.Vector3(1,1,1)));
     }
-    tube(points,r,color,sides=6){for(let i=1;i<points.length;i++)this.rod(points[i-1],points[i],r,color,sides);}
+    // Only the two ends of a bent tube are closed; nobody sees the joints inside.
+    tube(points,r,color,sides=6){for(let i=1;i<points.length;i++)this.rod(points[i-1],points[i],r,color,sides,r,i>1&&i<points.length-1);}
     // Separate faces keep each quad's own colour and a crisp fold.
     quad(a,b,c,d,color){
       const T=this.T,g=new T.BufferGeometry();
@@ -207,6 +208,7 @@
       const T=this.T=scene.T,m=scene.model;
       const kit=new Kit(T),metal=new Kit(T);
       this.spec=BUILDERS[m.id](kit,metal,scene)||{};
+      global.SailingDeckLife?.fittings(kit,scene);
       this.paint=new T.MeshStandardMaterial({vertexColors:true,roughness:.68,envMapIntensity:.28,side:m.id==='yacht'||m.id==='ferry'?T.DoubleSide:T.FrontSide});
       this.metal=new T.MeshStandardMaterial({vertexColors:true,roughness:.30,metalness:.72,envMapIntensity:.75});
       const painted=kit.build(this.paint),steel=metal.build(this.metal);
@@ -369,5 +371,5 @@
     }
   }
 
-  global.SailingBoatDetails={attach:scene=>new Fittings(scene),Kit};
+  global.SailingBoatDetails={attach:scene=>{const f=scene.fittings=new Fittings(scene);scene.deckLife=global.SailingDeckLife&&new global.SailingDeckLife.DeckLife(scene);return f;},Kit};
 })(globalThis);

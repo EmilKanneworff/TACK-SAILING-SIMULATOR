@@ -290,6 +290,7 @@ function hullLoads(s,inputEnv,properties,withDamping=true,searchWater){
  const c=cfg(s),env={...envFor(inputEnv),waveCurrent:s.seaState,waveCurrentRate:s.seaStateRate||0,waveProfile:s.waveProfile},acc=accumulator(),prepared=displacedGroups(c),data=prepared.data,m=properties||massProperties(s),cp=Math.cos(s.pitch),sp=Math.sin(s.pitch),ch=Math.cos(s.heel),sh=Math.sin(s.heel),offsets=c.hullOffsets||[0],damping=clamp(env.motionDamping??1,.35,2),ax=P.axes(s.theta),hulls=[];
  const water=searchWater??P.waterForInstant(s.time,env),buoyancyOnly=water?.buoyancyOnly;
  const sampleWater=water?.sample??P.waveAt,surfaceHeight=water?.height??P.waveHeightAt,sampleCell=water?.cell??sampleWater,crest=water?.crest??Infinity;
+ const dry=water?.dry??((x,y,t,field,z)=>surfaceHeight(x,y,t,field)<=z);
  let buoyancy=0,submergedVolume=0,wetArea=0,area=0,slamForce=0,slamPeak=0,rigWet=0,buoyancyRoll=0,buoyancyPitch=0,rollCrew=0,pitchCrew=0,hullF=0,hullR=0,coamingClearance=Infinity,clearance=Infinity,clearanceRate=0;
  // Each catamaran hull has its own displacement integral, local entry
  // pressure and drag application point. There is no buoyant bridge volume.
@@ -299,7 +300,7 @@ function hullLoads(s,inputEnv,properties,withDamping=true,searchWater){
    const x=s.x+forward*ax.fx+r*ax.rx,y=s.y+forward*ax.fy+r*ax.ry,z=s.heave+up;
    const span=Math.max(.025,Math.abs(sp)*p.dx+Math.abs(cp*ch)*p.dy+Math.abs(cp*sh)*p.dz);
    const threshold=z-span*.5-1e-9,depth=Math.max(0,-s.heave-up);
-   if(threshold>=crest||threshold>0&&surfaceHeight(x,y,s.time,env,depth)<=threshold)continue;
+   if(threshold>=crest||threshold>0&&dry(x,y,s.time,env,threshold))continue;
    const w=sampleCell(x,y,s.time,env,depth);
    const fraction=clamp(.5+(w.height-s.heave-up)/span,0,1)*(p.dryAir?1-(s.cockpitWet||0):1);
    if(fraction<=0)continue;
@@ -320,7 +321,7 @@ function hullLoads(s,inputEnv,properties,withDamping=true,searchWater){
   for(const p of group.patches){
    const wp=bodyPoint(s,p),threshold=wp.z-.015-1e-9,submerged=Math.max(0,-wp.z);
    area+=p.area;hArea+=p.area;
-   if(threshold>=crest||threshold>0&&surfaceHeight(wp.x,wp.y,s.time,env,submerged)<=threshold)continue;
+   if(threshold>=crest||threshold>0&&dry(wp.x,wp.y,s.time,env,threshold))continue;
    const w=sampleWater(wp.x,wp.y,s.time,env,submerged),depth=w.height-wp.z,contact=smooth(-.015,.08,depth);
    wetArea+=contact*p.area;hWetArea+=contact*p.area;
    if(!withDamping||contact===0)continue;

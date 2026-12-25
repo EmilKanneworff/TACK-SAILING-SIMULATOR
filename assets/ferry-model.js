@@ -372,8 +372,6 @@
     for(let i=1;i<6;i++)gate.box(.068,i*.25,0,.02,.04,GATE.half*2-.25,'#a8b2b2');gate.box(-.045,.93,0,.03,.09,GATE.half*2-.04,BLACK);gate.box(-.045,.70,0,.03,.08,GATE.half*2-.04,BLACK);
     const ramp=new T.Group();ramp.position.set(GATE.x,GATE.y,0);ramp.add(gate.build(paint));scene.hull.add(ramp);ramp.name='ferry-gate';
     const wires=[-1,1].map(()=>scene.mesh(new T.CylinderGeometry(.013,.013,1,5),new T.MeshStandardMaterial({color:'#4a5458',roughness:.6}),scene.hull));
-    // Mooring lines from the quarters to the quay.
-    const lines=[-1,1].map(()=>{const line=scene.mesh(new T.CylinderGeometry(.028,.028,1,6),new T.MeshStandardMaterial({color:'#d9cfae',roughness:.9}),scene.boatRoot);line.visible=false;line.name='mooring-line';return line;});
     const blade=new Kit(T);blade.box(-.42,-.62,0,.85,1.24,.07,RED);blade.rod([0,.1,0],[0,.9,0],.045,'#7c8589');
     scene.rudder=new T.Group();scene.rudder.position.set(m.rudderX+.2,-.72,0);scene.rudder.add(blade.build(paint));scene.hull.add(scene.rudder);
     const screw=new Kit(T);screw.place(new T.CylinderGeometry(.09,.06,.24,10),'#a58a4c',0,0,0,0,0,Math.PI/2);
@@ -396,7 +394,7 @@
     const leverKit=new Kit(T);leverKit.rod([0,0,0],[0,.17,0],.011,STEEL,6);leverKit.ball(0,.18,0,.03,.03,.03,'#1b1f22',8);const lever=leverKit.build(paint);lever.position.set(2.53,2.43,.42);scene.hull.add(lever);
     // The skipper's eyes, for the camera in the wheelhouse.
     const head=new T.Object3D();head.position.set(1.18,3.16,.0);head.rotation.y=Math.PI/2;scene.hull.add(head);scene.helmPerson={head,cap:new T.Object3D(),brim:new T.Object3D(),glasses:new T.Object3D()};
-    scene.ferry={lines,wheel,lever,skipper,effects:new global.TackFerryEffects(scene),ramp,wires,propeller,crowd,bench,shore,car,shoreCar,lamps,beam,place,shown:'',shoreShown:'',spin:0,time:0,detach:()=>{for(const item of [shore,shoreCar])scene.scene.remove(item);shore.dispose();scene.ferry.effects.dispose();}};
+    scene.ferry={wheel,lever,skipper,effects:new global.TackFerryEffects(scene),ramp,wires,propeller,crowd,bench,shore,car,shoreCar,lamps,beam,place,shown:'',shoreShown:'',spin:0,time:0,detach:()=>{for(const item of [shore,shoreCar])scene.scene.remove(item);shore.dispose();scene.ferry.effects.dispose();}};
     scene.boatRoot.userData.ferry=scene.ferry;
   }
   // Over to starboard the top of the wheel goes to starboard, and so does the
@@ -422,13 +420,6 @@
     const open=m.ramp||0;ramp.rotation.z=open*(Math.PI/2-.30);
     for(const [i,side] of [-1,1].entries()){
       const a=ramp.rotation.z;scene.rod(f.wires[i],[GATE.x+.05,1.86,side*(GATE.half+.02)],[GATE.x-Math.sin(a)*1.30,GATE.y+Math.cos(a)*1.30,side*(GATE.half-.05)]);
-    }
-    const at=m.moored&&global.SailingFerry.berths().find(q=>q.id===m.moored);
-    for(const [i,side] of [-1,1].entries()){
-      const line=f.lines[i];line.visible=!!at;if(!at)continue;
-      const ax=-Math.cos(at.heading),ay=-Math.sin(at.heading),px=at.quayX+ax*1.1-ay*side*3.4,py=at.quayY+ay*1.1+ax*side*3.4;
-      const from=scene.P.bodyPoint(s,{x:-6.0,y:1.95,z:side*1.95}),height=Math.max(.98,global.SailingWorld.heightAt(px,py)||0)+.35;
-      scene.rod(line,[from.x-s.x,from.z-s.heave,s.y-from.y],[px-s.x,height-s.heave,s.y-py]);
     }
     const key=(m.passengers||0)+'/'+!!m.car;
     if(key!==f.shown){f.shown=key;f.car.visible=!!m.car;const aboard=Math.min(20,m.passengers||0);

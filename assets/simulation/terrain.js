@@ -229,6 +229,50 @@ if(g.SeaChart)for(const island of ISLANDS)for(const [from,to] of island.quays||[
  const a=island.points[i-1],b=island.points[i];
  addEdge('quay',a.x,a.y,b.x,b.y,.12);
 }
+// Where a line is made fast ashore: along the quays a bollard every 11 metres
+// with two rings between them, a pair of bollards at each berth of the ferry,
+// and the piles of the jetties, which stand a hand above the planks. The
+// harbours are drawn from the same list.
+const moorings=new Map(),mooringGrid=new Map();
+for(const port of g.SeaChart?.ports||[]){
+ const list=[],{cx,cy,deck=1.3}=port,island=ISLANDS.find(i=>i.id===sample(cx,cy).island);
+ let area=0,bollard=4;const edges=[];
+ island?.points.forEach((p,i)=>{const q=island.points[(i+1)%island.points.length];area+=p.x*q.y-q.x*p.y;});
+ for(const [from,to] of island?.quays||[])for(let i=from+1;i<=to;i++){
+  let a=island.points[i-1],b=island.points[i];
+  if(Math.hypot(a.x-cx,a.y-cy)>port.radius+12&&Math.hypot(b.x-cx,b.y-cy)>port.radius+12)continue;
+  // Land lies to the left of a counter-clockwise outline.
+  if(area<0)[a,b]=[b,a];
+  const dx=b.x-a.x,dy=b.y-a.y,len=Math.hypot(dx,dy);if(len>1.5)edges.push({a,dx:dx/len,dy:dy/len,len});
+  const put=(run,out,height,what)=>{if(run>=0&&run<len)list.push({x:a.x+dx*run/len-dy/len*out,y:a.y+dy*run/len+dx/len*out,height,angle:Math.atan2(dy,dx),what});};
+  for(let run=bollard-11;run<len;run+=11){put(run,.75,deck+.34,'bollard');for(const k of [1,2])put(run+k*11/3,.16,deck+.05,'ring');}
+  bollard=len<bollard?bollard-len:(11-(len-bollard)%11);
+ }
+ const f=port.ferryBerth;
+ if(Number.isFinite(f?.quayX))for(const side of [-1,1]){
+  // On either side of her stern, as far as the quay reaches.
+  const c=Math.cos(f.heading),s=Math.sin(f.heading),x=f.quayX+s*side*3.4,y=f.quayY-c*side*3.4;let best=null;
+  for(const {a,dx,dy,len} of edges){
+   const along=clamp((x-a.x)*dx+(y-a.y)*dy,.75,len-.75),q={x:a.x+dx*along-dy*.75,y:a.y+dy*along+dx*.75,angle:Math.atan2(dy,dx)},distance=Math.hypot(a.x+dx*along-x,a.y+dy*along-y);
+   if(!best||distance<best.distance)best={...q,distance};
+  }
+  if(!best)continue;
+  let own=list.find(q=>q.what==='bollard'&&!q.ferry&&Math.hypot(q.x-best.x,q.y-best.y)<2.6);
+  if(!own)list.push(own={x:best.x,y:best.y,height:deck+.34,angle:best.angle,what:'bollard'});
+  own.ferry=side;
+ }
+ for(const [,stone,path,width=.85,closed] of port.docks||[])if(!stone)for(let i=1;i<path.length;i++){
+  const [a,b]=path[i-1],[u,v]=path[i],len=Math.hypot(u-a,v-b),n=Math.max(1,Math.round(len/4)),s=(v-b)/len,c=(u-a)/len;
+  if(len<.3)continue;
+  // A platform has its piles along the rim, a jetty along both sides.
+  for(let k=0;k<=n;k++)for(const side of closed?[0]:[-1,1]){const q=side*(width/2-.1);list.push({x:a+(u-a)*k/n-q*s,y:b+(v-b)*k/n+q*c,height:1.20,angle:Math.atan2(v-b,u-a),what:'pile'});}
+ }
+ moorings.set(port.id,list);
+ for(const q of list)for(let i=-1;i<=1;i++)for(let j=-1;j<=1;j++){
+  const k=key(cell(q.x)+i,cell(q.y)+j);if(!mooringGrid.has(k))mooringGrid.set(k,[]);mooringGrid.get(k).push(q);
+ }
+}
+const NONE=[],mooringsNear=(x,y)=>mooringGrid.get(key(cell(x),cell(y)))||NONE;
 function nearestDock(edges,x,y,radius){
  let hit=null,best=0;
  for(const e of edges){
@@ -371,6 +415,6 @@ function contact(s,c,env={}){
  if(c.vee&&out.point){out.roll-=6*c.rollInertia*(s.heelRate||0);out.pitch-=5*c.pitchInertia*(s.pitchRate||0);out.yaw-=2.5*c.yawInertia*(s.omega||0);}
  return out;
 }
-g.SailingWorld={shownHeight,ISLANDS,LANDMARKS,dockClear,docksNear,ROADS:DATA.roads||[],bounds:areaBounds,version:DATA.version,radius,islandSample,shorePoint,sample,heightAt,seabedDepth,contact};
+g.SailingWorld={shownHeight,ISLANDS,LANDMARKS,dockClear,docksNear,mooringsNear,mooringsOf:id=>moorings.get(id)||NONE,ROADS:DATA.roads||[],bounds:areaBounds,version:DATA.version,radius,islandSample,shorePoint,sample,heightAt,seabedDepth,contact};
 
 });

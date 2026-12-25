@@ -134,12 +134,13 @@ class HullWater {
     }
     // Low on the water the whole ship is mirrored, not only the topsides.
     if(actor.isMotor)actor.hull.traverse(node=>{if(node.isMesh&&!node.material.transparent)node.layers.enable(reflectLayer);});
-    const materials=new Set(optical.filter(Boolean).map(node=>node.material));
+    const materials=new Set(optical.filter(Boolean).map(node=>node.material)),sea=this.scene.waterUniforms;
     for(const material of materials){
       if(!material?.isMeshStandardMaterial)continue;
       material.onBeforeCompile=shader=>{
         Object.assign(shader.uniforms,{hullWaterPlane:wet.plane,hullWetFilm:wet.film,hullWaterActive:wet.active,
-          hullSurface:wet.surface,hullResolution:wet.resolution,hullSurfaceBounds:wet.bounds,hullSurfaceBasis:wet.basis,hullSeaDatum:wet.datum,hullSurfaceSampled:wet.sampled,hullWetLine:wet.wetLine,hullFrame:wet.frame,hullLength:wet.hull});
+          hullSurface:wet.surface,hullResolution:wet.resolution,hullSurfaceBounds:wet.bounds,hullSurfaceBasis:wet.basis,hullSeaDatum:wet.datum,hullSurfaceSampled:wet.sampled,hullWetLine:wet.wetLine,hullFrame:wet.frame,hullLength:wet.hull,
+          hullSunDir:sea.sunDir,hullSunTint:sea.sunTint,hullSunStrength:sea.sunStrength,hullTime:sea.time,hullDetail:sea.waterDetail,hullRipples:sea.rippleNormals});
         shader.vertexShader='varying vec3 contactWorld;\n'+shader.vertexShader.replace('#include <project_vertex>',
           '#include <project_vertex>\ncontactWorld=(modelMatrix*vec4(transformed,1.)).xyz;');
         shader.fragmentShader=`
@@ -148,7 +149,7 @@ class HullWater {
           uniform float hullWaterActive,hullSeaDatum,hullSurfaceSampled;
           uniform sampler2D hullSurface;
           uniform vec4 hullWetLine[${WET_STATIONS/2}],hullFrame[3];
-          uniform vec3 hullLength;
+          uniform vec3 hullLength,hullSunDir,hullSunTint;uniform float hullSunStrength,hullTime,hullDetail;uniform sampler2D hullRipples;
           float wetLineAt(int side,float along){
             float at=clamp(along,0.,1.)*${WET_STATIONS-1}.,level=0.;
             // One smooth line through the stations of this side.
@@ -181,6 +182,22 @@ class HullWater {
           float submerged=hullWaterActive*smoothstep(.009,.77,-waterHeight);
           outgoingLight=mix(outgoingLight,outgoingLight*vec3(.33,.57,.63)+vec3(.005,.012,.015),submerged*.72);
           outgoingLight*=1.-.20*wetFilm;
+          // The sea throws the sun up along the side in a moving net of light.
+          // It is the sun mirrored (Fresnel) and gathered by the small waves, so
+          // it is faint at noon and strong when the sun stands low.
+          if(hullWaterActive>.5&&hullDetail>.6&&hullSunStrength>.08&&waterHeight>0.&&waterHeight<4.){
+            float low=max(.09,hullSunDir.y);
+            vec3 outward=inverseTransformDirection(normal,viewMatrix);
+            float facing=max(0.,dot(outward,vec3(hullSunDir.x,-hullSunDir.y,hullSunDir.z)));
+            if(facing>.02){
+              // Where on the water this light came from.
+              vec2 source=contactWorld.xz+hullSunDir.xz/low*min(waterHeight,1.6);
+              float net=texture2D(hullRipples,source/3.4+vec2(hullTime*.061,.0)).w+texture2D(hullRipples,source.yx/2.5-vec2(hullTime*.047,.3)).w;
+              float fine=pow(max(0.,1.-2.6*abs(net-1.)),3.)*2.6;
+              outgoingLight+=diffuseColor.rgb*hullSunTint*(.99*hullSunStrength*facing*(.02+.98*pow(1.-hullSunDir.y,5.))*1.7
+                *mix(fine,1.,smoothstep(.4,3.2,waterHeight))*(1.-smoothstep(2.2,4.,waterHeight)));
+            }
+          }
           // Dark, wet planks right above the water, where little light comes in.
           outgoingLight*=1.-.34*hullWaterActive*exp(-max(0.,waterHeight)/.085)*step(0.,waterHeight);
           #include <opaque_fragment>
@@ -803,6 +820,6 @@ class HullWater {
   }
 }
 
-HullWater.waveShader=waveShader;
+HullWater.waveShader=waveShader;HullWater.reflectLayer=reflectLayer;
 root.SailingHullWater=HullWater;
 })(typeof window==='undefined'?globalThis:window);
