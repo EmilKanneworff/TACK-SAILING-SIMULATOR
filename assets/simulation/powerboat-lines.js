@@ -116,7 +116,7 @@ function rib(load){
    // when the revs are pulled down.
    load:[[650,25],[1000,32],[1500,72],[2000,120],[3000,140],[4000,205],[5000,285],[6000,360],[6300,380]],droop:1.5,
    // Side of the gearcases that meets the water, and what too much trim costs.
-   gearcase:.16,air:.5,bounce:.95,airFrom:7,airTo:15,
+   gearcase:.16,air:.5,bounce:.955,airFrom:7,airTo:15,
    // Degrees: fully in, end of the trim range, tilted up, and where a good hand
    // sets them to start, to run and to turn. Degrees a second by themselves, and
    // by hand: a tap, held, and tilting. The bracket they swing about.
