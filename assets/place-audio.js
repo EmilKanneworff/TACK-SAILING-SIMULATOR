@@ -22,8 +22,7 @@ function create(ctx,out,{noise}){
   update(s,on,env,wet){
    const t=ctx.currentTime;falling.to(on*number(wet)*.19,.35,t);
    if(!on){for(const b of [masts,quay,shore])b.to(0,1,.1,t);return;}
-   if(tick++%12)return;
-   if(tick%60===1){({near,at}=harbour(number(s.x),number(s.y)));land=number(global.SailingWorld?.sample(s.x,s.y)?.distance??900);}
+   if(tick++%5===0){({near,at}=harbour(number(s.x),number(s.y)));land=number(global.SailingWorld?.sample(s.x,s.y)?.distance??900);}
    const tws=number(s.wind?.tws??s.wind?.aws),waves=number(env?.waveHeight);
    masts.to(.36*near*mix(.18,1,smooth(2.5,13,tws)),clamp(.90+.012*tws,.9,1.14),.6,t);
    quay.to(.20*near*(.35+.65*clamp(waves/.6)),.92,.6,t);

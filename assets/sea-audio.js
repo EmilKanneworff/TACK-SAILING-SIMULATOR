@@ -23,7 +23,7 @@ function ceiling(reach,knee=.80){
 class SeaAudio{
  // game: what the sound needs to know. volume(), mix(), rain(s), env(), launch()
  // and ears(): {eye, head}, the camera, and whether it is somebody's own eyes.
- constructor(game){this.ctx=null;this.game=game;this.quiet=0;this.dunked=0;this.frame=0;}
+ constructor(game){this.ctx=null;this.game=game;this.quiet=0;this.dunked=0;this.at=-1;this.done={};}
  start(){
   try{
    if(!this.ctx){const C=global.AudioContext||global.webkitAudioContext;if(!C)return;this.build(this.ctx=new C());}
@@ -80,11 +80,15 @@ class SeaAudio{
   if(!this.ctx)return;const c=this.ctx,t=c.currentTime,volume=this.game.volume(),on=active&&volume>0?1:0;
   if(on){this.quiet=0;if(this.slept){this.slept=false;c.resume().catch(()=>{});}}else this.rest(t);
   this.knob.master.to(on*volume*LEVEL,.06,t);
-  if(this.frame++%4===0){this.listen(s,t);const levels=this.game.mix?.();if(levels)for(const name of GROUPS)this.knob[name].to(number(levels[name]??1),.06,t);}
+  // Sails and water are heard twenty times a second, the rest more seldom, and at
+  // sixty pictures a second they take turns, one in each picture.
+  let left=t-this.at>.036?9:1;this.at=t;const due=(name,every)=>{if(!left||t-(this.done[name]??-9)<every)return false;this.done[name]=t;left--;return true;};
+  const sails=due('sail',.045),water=due('hull',.045),place=due('place',.2);
+  if(due('listen',.09)){this.listen(s,t);const levels=this.game.mix?.();if(levels)for(const name of GROUPS)this.knob[name].to(number(levels[name]??1),.06,t);}
   const noise=this.source,env=this.game.env();
-  this.sail??=global.TackSailAudio.create(c,this.group.vind,{noise,breeze:this.breeze});this.sail.update(s,on);
-  this.hull??=global.TackHullAudio.create(c,this.wake,{noise});this.hull.update(s,on,env.waveHeight);
-  this.place??=global.TackPlaceAudio.create(c,this.group.omgivelser,{noise});this.place.update(s,on,env,this.game.rain(s));
+  this.sail??=global.TackSailAudio.create(c,this.group.vind,{noise,breeze:this.breeze});if(sails)this.sail.update(s,on);
+  this.hull??=global.TackHullAudio.create(c,this.wake,{noise});this.hull.feel(s);if(water)this.hull.update(s,on,env.waveHeight);
+  this.place??=global.TackPlaceAudio.create(c,this.group.omgivelser,{noise});if(place)this.place.update(s,on,env,this.game.rain(s));
   const engines=this.engines,vand=this.wake,around=this.group.omgivelser;
   if(s.boatId==='ferry')this.ferry??=global.TackFerryAudio?.create(c,engines,{water:vand,around});
   this.ferry?.update(s,on,this.aboard,env.waveHeight);

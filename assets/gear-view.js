@@ -474,6 +474,7 @@
   function engineVoice(s,env){
     const G=global.SailingGear;
     if(!s?.gear||!G||s.boatId==='ferry'||!G.list(s.boatId).includes('engine'))return null;
+    if(!(s.gear.engine?.rpm>50))return null;
     const e=G.read(s,env).engine;
     if(!(e?.rpm>50))return null;
     const shaft=shaftOf(e);voice.time=s.time;Object.assign(voice.motor,{shaft,throttle:e.order||0,thrust:e.thrust||0,bow:e.bow||0,bowWet:e.bow?clamp(Math.abs(e.bowForce)/(.4*Math.abs(e.bow)*(G.ENGINE[s.boatId]?.bow?.thrust||Infinity)),0,1):1});

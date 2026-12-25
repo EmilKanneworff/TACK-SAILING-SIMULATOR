@@ -32,7 +32,7 @@ function create(ctx,out,{noise,breeze=out}){
  const air=lane('bandpass',440,.55,breeze),flap=lane('lowpass',170,1),boom=lane('lowpass',240,1),pawl=lane('bandpass',2900,2.4);
  const wires=[lane('bandpass',300,11,breeze),lane('bandpass',440,13,breeze)],wind=new Bed(ctx,'vind',breeze),stays=new Bed(ctx,'rig',out),cloth=new Bed(ctx,'dug',out);
  const k={air:new Knob(air.level.gain,0,.02),tone:new Knob(air.tone,undefined,.02),flap:new Knob(flap.level.gain,0,.03),boom:new Knob(boom.level.gain,0),howl:wires.map(w=>new Knob(w.level.gain,0,.03)),note:wires.map(w=>new Knob(w.tone,undefined,.008))};
- const roll=Bank.dice(9203);let at=0,boat=null,sheet=null,teeth=0,gybe=0,snatch=0,strain=0,creaked=-9,last=-1,tapAt=0,mast=null;
+ const roll=Bank.dice(9203);let at=0,boat=null,sheet=null,teeth=0,gybe=0,snatch=0,strain=0,creaked=-9,last=-1,tapAt=0,mast=null,calls=0,heard=null;
  // One sail. `turn` counts how often its cloth has swung over.
  const sail=late=>({late,turn:null,slack:0});let main=sail(0),jib=sail(1.9),light=sail(.7);
  const crack=(force,rate)=>Bank.shot(ctx,CRACKS[roll()<.5?0:1],out,{gain:force*mix(.8,1.1,roll()),rate:rate*mix(.93,1.08,roll()),pan:mix(-.2,.2,roll())});
@@ -58,15 +58,16 @@ function create(ctx,out,{noise,breeze=out}){
    const t=ctx.currentTime;if(!on){k.air.to(0,.1,t);k.flap.to(0,.05,t);for(const b of [wind,stays,cloth])b.to(0,1,.1,t);for(const h of k.howl)h.to(0,.1,t);sheet=s.sheet;return;}
    const dt=clamp(t-at,0,.2);at=t;const aws=number(s.wind?.aws),r=RIGS[s.boatId],rig=s.rig,phase=number(rig?.flutterPhase);
    if(boat!==s.boatId){boat=s.boatId;main=sail(0);jib=sail(1.9);light=sail(.7);sheet=s.sheet;teeth=0;gybe=9;strain=9;}
-   k.air.to(.25*Math.pow(clamp(aws/13,0,1.7),1.25),.18,t);k.tone.to(300+24*aws,.3,t);
+   const slow=calls++%4===0||boat!==heard;heard=boat;
+   if(slow){k.air.to(.25*Math.pow(clamp(aws/13,0,1.7),1.25),.18,t);k.tone.to(300+24*aws,.3,t);
    const pace=clamp(.86+.018*aws,.86,1.16);
    wind.to(.62*smooth(2.5,16,aws),pace,.25,t);
    // Air that tears off a wire sings, and the note is the speed of the wind over
    // the thickness of the wire. A gust is heard before it is felt.
    const wires=r?.rig??.35,time=number(s.time),hum=smooth(7,19,aws);
    for(let i=0;i<2;i++){const wander=1+.030*Math.sin(time*(.83+.37*i))+.022*Math.sin(time*(2.11+.6*i)+i);k.note[i].to((i?38:25)*aws*wander,.10,t);k.howl[i].to((i?.62:1)*1.5*wires*hum*(.72+.28*Math.sin(time*(.47+.23*i)+2*i)),.15,t);}
-   if(!r||!rig){k.flap.to(0,.05,t);stays.to(0,1,.2,t);cloth.to(0,1,.1,t);sheet=s.sheet;return;}
-   stays.to(.34*r.rig*smooth(8,18,aws),clamp(.78+.02*aws,.84,1.16),.3,t);
+   stays.to(r&&rig?.34*r.rig*smooth(8,18,aws):0,clamp(.78+.02*aws,.84,1.16),.3,t);}
+   if(!r||!rig){k.flap.to(0,.05,t);cloth.to(0,1,.1,t);sheet=s.sheet;return;}
    const press=smooth(2,12,aws),down=s.capsized||s.recovering;
    const mainLoose=(number(rig.mainDraftLoose)+number(rig.midDraftLoose)+number(rig.headDraftLoose))/3,sp=s.spinnaker,spin=number(sp?.flutter)*.5;
    const a=number(rig.flutter),b=s.sail?.jib?number(rig.jibFlutter):0;
@@ -80,7 +81,7 @@ function create(ctx,out,{noise,breeze=out}){
    // The sheet takes the load of a gust and creaks.
    if(r.strain){
     const pull=number(s.sail?.load)*aws*aws;if(pull>strain*1.35+12&&t-creaked>4.5&&aws>4){creaked=t;Bank.load(ctx,'knirk-2');Bank.shot(ctx,'knirk-2',out,{gain:.11*r.strain*clamp(pull/160,.3,1),rate:mix(1.15,1.4,roll()),pan:mix(-.3,.3,roll())});}
-    strain+=(pull-strain)*.02;
+    strain+=(pull-strain)*(1-Math.exp(-1.2*dt));
    }
    if(r.halyard&&aws>8.5&&t>tapAt){
     if(tapAt){mast??=tap(ctx);const node=ctx.createBufferSource(),g=gain(out,.22*r.halyard*smooth(7.5,18,aws)*mix(.4,1,roll()));node.buffer=mast;node.playbackRate.value=mix(.94,1.07,roll());node.connect(g);node.onended=()=>g.disconnect();node.start();}

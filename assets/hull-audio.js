@@ -45,7 +45,7 @@ function create(ctx,out,{noise}){
  const knock=gain(out),knockTone=filter('lowpass',170,1.3,knock),body=gain(out),shell=filter('bandpass',90,3.2,gain(body,3.4)),ring=ctx.createOscillator();noise.connect(knockTone);noise.connect(shell);ring.frequency.value=90;ring.connect(gain(body,.22));ring.start();
  const hiss=gain(out),hissTone=filter('bandpass',2400,2.4,hiss),song=gain(out),low=ctx.createOscillator(),high=ctx.createOscillator();noise.connect(hissTone);low.connect(song);high.connect(gain(song,.4));low.start();high.start();
  const k={base:new Knob(base.gain,0,.02),tone:new Knob(baseTone.frequency,undefined,.03),hiss:new Knob(hiss.gain,0,.02),hissTone:new Knob(hissTone.frequency,undefined,.02),song:new Knob(song.gain,0,.02),low:new Knob(low.frequency,300,.004),high:new Knob(high.frequency,900,.004),knock:new Knob(knock.gain,0),body:new Knob(body.gain,0)};
- const roll=Bank.dice(5107);let boat=null,force=0,struck=null,struckAt=-9,last=-1,over=false,rig=0,swim=0,ready=false;
+ const roll=Bank.dice(5107);let boat=null,force=0,struck=null,struckAt=-9,last=-1,over=false,rig=0,swim=0,ready=false,seen=0,peak=0;
  // A blow on the bottom. Every one is a little different.
  function slap(kind,f,t){
   const q=SLAPS[kind],h=HULLS[boat],soft=mix(.75,1.15,roll());
@@ -56,6 +56,8 @@ function create(ctx,out,{noise}){
   struck={f,node};struckAt=t;
  }
  return {
+  // The hardest blow since last time. A wave can hit and be gone between two updates.
+  feel(s){const v=number(s.motor?s.motor.slam:s.foiling?s.foiling.slamSeverity:s.hydro?.slamSeverity);if(v>peak)peak=v;},
   update(s,on,waves){
    const t=ctx.currentTime,h=HULLS[s.boatId];if(!h||!on){lap.to(0,1,.1,t);flow.to(0,1,.1,t);fast.to(0,1,.1,t);k.base.to(0,.1,t);k.hiss.to(0,.1,t);k.song.to(0,.1,t);force=0;return;}
    if(boat!==s.boatId){boat=s.boatId;over=!!s.capsized;rig=1;swim=number(s.crewSwim);force=9;}
@@ -76,10 +78,10 @@ function create(ctx,out,{noise}){
    k.hiss.to((.05*lift*smooth(3,12,V)+.13*fly),.2,t);k.hissTone.to(1700+62*V,.2,t);k.song.to(.007*fly,.3,t);k.low.to(240+13*V+3*Math.sin(number(s.time)*1.7),.12,t);k.high.to(3.02*(240+13*V),.12,t);
    // Slaps. The blow is heard at once, and grows if the wave goes on pushing.
    if(!ready&&(number(waves)>.12||V>3)){ready=true;for(const name of WAVES)Bank.load(ctx,name);}
-   const now=h.slap?m?clamp(number(m.slam)/3.0,0,1.2):clamp(number(flight?flight.slamSeverity:s.hydro?.slamSeverity)/h.hard,0,1.2):0;
+   const now=h.slap?clamp(peak/(m?3:h.hard),0,1.2):0;peak=0;
    if(now>force+.07&&now>.10&&t-struckAt>.14)slap(h.slap,now,t);
    else if(struck&&t-struckAt<.10&&now>struck.f*1.18){const q=SLAPS[h.slap];k.body.hit(q.body*now,.006,q.ring,t);k.knock.hit(q.knock*now,.006,.09,t);struck.node?.level.setTargetAtTime(q.spray*now*struck.node.full,t,.02);struck.f=now;}
-   force=now>force?now:mix(now,force,.86);
+   force=now>force?now:mix(now,force,Math.exp(-9*clamp(t-seen,0,.2)));seen=t;
    // Over she goes: the hull and the sailor, and then the rig.
    if(Math.abs(number(s.heel))>.7||V>5)for(const name of SPLASHES)Bank.load(ctx,name);
    if(s.capsized&&!over&&!m?.act)Bank.shot(ctx,'plask-1',out,{gain:.95,rate:h.splash*mix(.95,1.05,roll())});over=!!s.capsized;
