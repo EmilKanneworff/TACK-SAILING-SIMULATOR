@@ -368,7 +368,7 @@
           top.y+(foot.y-top.y)*down-drop+.025*Math.sin(time*pace*.8-u*7),
           top.z+(foot.z-top.z)*down+dz*reach+dx*wave+fall*.05*Math.sin(v*9)*u);
       }
-      p.needsUpdate=true;this.flag.geometry.computeVertexNormals();
+      p.needsUpdate=true;global.SailingGraphics.smoothNormals(this.flag.geometry);
     }
   }
 
