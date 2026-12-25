@@ -145,7 +145,7 @@
     }
     // The words and buttons of the craft that has the helm now.
     fit(craft){
-      this.shown=craft;this.helpPage.innerHTML=page(craft.help);this.trim.fit(craft.trim);
+      this.fitted=craft;this.helpPage.innerHTML=page(craft.help);this.trim.fit(craft.trim);
       const q=(s)=>this.panel.querySelector(s),spin=craft.side||SPIN;
       ['KeyQ','KeyE'].forEach((code,i)=>{const b=q('[data-press='+code+']'),[word,title]=spin[i];b.title=title;b.setAttribute('aria-label',title+'. Hold nede');b.childNodes[i?0:1].textContent=i?word+' ':' '+word+' ';});
       for(const name of ['lights','horn']){const b=q(name==='horn'?'[data-press=KeyT]':'[data-order=lights]');b.hidden=!!craft.hide?.includes(name);}
@@ -222,7 +222,7 @@
     neutral(){super.neutral();if(this.order)this.order.cruise=false;}
     update(state){
       const craft=this.craft,m=state.motor;document.body.classList.toggle('craft-mode',!!craft);
-      if(craft&&craft!==this.shown)this.fit(craft);this.easy=state.crewDifficulty!=='hard';
+      if(craft&&craft!==this.fitted)this.fit(craft);this.easy=state.crewDifficulty!=='hard';
       if(!craft||!m?.engines)return;
       const set=this.api.setText,fast=!!this.api.berthed(),word=craft.word?.(state,this)||this.word(state,fast);
       this.showSlider();set(this.orderText,word);this.slider.setAttribute('aria-valuetext',word);this.showShaft(clamp(m.shaft||0,-1,1));this.showStand();

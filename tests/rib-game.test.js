@@ -103,13 +103,18 @@ test('Shift with the lever keys trims the engines, and so do the buttons, a drag
     await expect.poll(async () => (await trim()).angle, { timeout: 15000 }).toBeLessThan(high);
     await page.mouse.up(); expect((await trim()).angle).toBeGreaterThan(low);
   };
+  // Her panel is made once, not at every look at the boat.
+  await page.evaluate(() => { window.firstFace = document.querySelector('.trim-face svg'); });
   await button(/ind mod båden/, -6.1, -4);
+  expect(await page.evaluate(() => firstFace === document.querySelector('.trim-face svg'))).toBe(true);
   // A drag on the picture leaves the engines where they are pulled to.
   const face = await page.locator('.trim-face svg').boundingBox();
-  const at = (x, y) => [face.x + face.width * x / 150, face.y + face.height * (y + 8) / 68];
+  // The drawing keeps its shape and stands to the right in its box.
+  const k = Math.min(face.width / 150, face.height / 68);
+  const at = (x, y) => [face.x + face.width - (150 - x) * k, face.y + face.height / 2 + (y - 26) * k];
   await page.mouse.move(...at(86, 50)); await page.mouse.down(); await page.mouse.move(...at(74, 50), { steps: 4 });
   await expect.poll(async () => (await trim()).angle, { timeout: 15000 }).toBeGreaterThan(5); await page.mouse.up();
-  expect((await trim()).angle).toBeLessThan(12);
+  await page.waitForTimeout(600); const rest = (await trim()).angle; expect(rest).toBeGreaterThan(5); expect(rest).toBeLessThan(12);
   await page.keyboard.press('KeyO');
   await expect.poll(async () => (await trim()).auto).toBe(true);
   await expect.poll(async () => (await trim()).angle, { timeout: 15000 }).toBeLessThan(0);
