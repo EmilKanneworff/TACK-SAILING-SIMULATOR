@@ -2005,9 +2005,15 @@ class SailingScene {
       // sky on its wavelets and not a green of the water's own. Set against a film
       // of a dinghy in a light breeze: the near wavelets stand out by 7 % of the
       // brightness where the film has 9 and the game had 3.
-      vec3 seen(vec3 body,vec3 mirrored,float reflectance){
-        return mix(body*.6,mirrored,1.7*reflectance/(1.+.7*reflectance));
+      // The finest wavelets blur the mirror below, so it gives back as much more.
+      vec3 seen(vec3 body,vec3 mirrored,float reflectance,float finest){
+        float back=1.7+5.*finest;return mix(body*.6,mirrored,back*reflectance/(1.+(back-1.)*reflectance));
       }
+      // The slope of the wavelets under a hand long, that no picture shows one by
+      // one. It is what a film of oil takes away: Cox and Munk (1954) measured
+      // .003+.00512 U on clean water and .008+.00156 U on oiled. Without them near
+      // water is a blank mirror, and every wave a black hill.
+      float finestSlope(float speed){return sqrt(max(0.,.00356*speed-.005));}
       float sunGlint(vec3 normal,vec3 eye,float roughness){
         vec3 halfVector=normalize(sunDir+eye);
         float noH=max(0.,dot(normal,halfVector)),noL=max(0.,dot(normal,sunDir));
@@ -2069,7 +2075,7 @@ class SailingScene {
           float reflectedY=reflect(-eye,farNormal).y;
           vec3 farSky=mix(horizonColor*.80,skyHigh,smoothstep(0.,.68,max(0.,reflectedY)));
           vec3 farBody=offshore*clamp(1.+1.5*(dot(farNormal,sunDir)-sunDir.y),.7,1.3);
-          farColor=seen(farBody,farSky,farFresnel*smoothstep(-.25,.10,reflectedY));
+          farColor=seen(farBody,farSky,farFresnel*smoothstep(-.25,.10,reflectedY),finestSlope(air.z));
         }
         if(simplified>=1.){
           gl_FragColor=vec4(mix(farColor*gustShade,horizonColor,fog),1.);
@@ -2219,7 +2225,7 @@ class SailingScene {
             reflection=mix(reflection,boat.rgb/max(.05,boat.a),clamp(boat.a*.96,0.,.96));
           }
         }
-        float reflectance=roughFresnel(dot(eye,optical),rough*smoothstep(8.,120.,distanceToEye));
+        float finest=finestSlope(air.z),reflectance=roughFresnel(dot(eye,optical),max(finest,rough*smoothstep(8.,120.,distanceToEye)));
         // Light that has passed through the water: brighter where a face turns
         // to the sun, and green where a crest is thin and lit from behind.
         float light=clamp(1.+2.1*(dot(normalize(mix(surfaceNormal,optical,.5)),sunDir)-sunDir.y),.52,1.55);
@@ -2248,7 +2254,7 @@ class SailingScene {
           glint*=mix(1.,sparks(vWorld.xz,apart),smoothstep(3.,22.,distanceToEye)*.85);
         }
         // Facets below the horizon see other water, not sky.
-        vec3 color=seen(body,reflection,reflectance)*gustShade+glint;
+        vec3 color=seen(body,reflection,reflectance,finest)*gustShade+glint;
         if(breaking>-1.4&&capNear<1.){
           vec4 lace=texture2D(rippleNormals,onWind*vec2(.25,.21)+.1*vSlope-vec2(windChopDrift.y*.5,0.))*2.-1.;
           vec4 torn=texture2D(rippleNormals,vWorld.zx*.83+.15*lace.xy)*2.-1.;
