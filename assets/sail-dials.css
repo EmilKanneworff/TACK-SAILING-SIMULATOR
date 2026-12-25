@@ -1,0 +1,38 @@
+/* The sail menu, see sail-dials.js. It has the dials of gear-dials.css. */
+.gear-dial[data-rest] .arc{stroke:#6f9ba3}
+.gear-dial[data-rest] .dial-figure{color:#cfe1e0}
+.gear-dial[data-hint] .arc,.gear-dial[data-hint][data-busy] .arc{stroke:#f0a467}
+.gear-dial[data-hint] .dial-figure{color:#ffb47c}
+[data-rows="2"] .gear-dial[data-hint] .dial-unit{font-size:8px;letter-spacing:-.2px}
+.gear-dial[data-dial^=sail-][data-figure] .dial-icon .fill{--tint:#cfe1e0}
+.gear-dial[data-dial^=sail-][data-on][data-figure] .dial-icon .fill{--tint:#92eddb}
+.sail-menu-open .gear-dials .dial-note{justify-content:center;color:#ffb47c}
+.sail-menu-open .dial-note span{overflow:hidden;text-overflow:ellipsis}
+
+/* One dial for the main: three parts, and each reef takes one away. */
+[data-dial=sail-main][data-split] .track{stroke-dasharray:28.6 7.1}
+[data-split="0"] .arc{opacity:0}
+[data-split="1"] .arc{stroke-dasharray:28.6 200}
+[data-split="2"] .arc{stroke-dasharray:28.6 7.1 28.6 200}
+[data-split="3"] .arc{stroke-dasharray:28.6 7.1 28.6 7.1 28.6 200}
+
+/* The boat in a ring, over the dials. */
+.sail-ring{position:absolute;right:14px;bottom:calc(100% + 10px);width:190px;aspect-ratio:1;border-radius:50%;background:#0b2a36eb;box-shadow:0 0 0 1px #ffffff1f,0 8px 26px #0006;color:var(--cream)}
+.sail-ring[hidden]{display:none}
+.sail-ring-boat{position:absolute;inset:0}
+.sail-ring svg{position:absolute;overflow:visible;fill:none;stroke-linejoin:round;stroke-linecap:round}
+.sail-ring svg:first-child{inset:-6px;width:calc(100% + 12px);height:calc(100% + 12px);stroke-width:1.9;pointer-events:none}
+.sail-ring svg:last-child{inset:12% 13% 18%;width:74%;height:70%}
+.sail-ring .track{stroke:#2f5663}
+.sail-ring .arc{stroke:#92eddb;stroke-dasharray:var(--arc,0) 200}
+.sail-ring [data-sail]{fill:#92eddb14;stroke:#7fa9ad;stroke-width:.7;stroke-dasharray:2.2 2.2;cursor:pointer;transition:fill .2s}
+.sail-ring [data-sail][data-hint]{stroke:#d79a66}
+.sail-ring [data-sail][data-up]{fill:#92eddb;fill-opacity:calc(.25 + .7*var(--level));stroke:#d9fbf3;stroke-dasharray:none}
+.sail-ring [data-sail]:is(:hover,[data-lit]){stroke:#fff;stroke-width:1.5}
+.sail-ring .hull{fill:#eef6f4}
+.sail-ring .mast{stroke:#eef6f4;stroke-width:1.3}
+.sail-ring-sum{position:absolute;left:0;right:0;bottom:5%;display:flex;justify-content:center;align-items:baseline;gap:4px;pointer-events:none}
+.sail-ring-sum .dial-figure{font-size:18px}
+@media(pointer:coarse) and (max-width:1000px){.sail-ring{width:124px;right:12px;bottom:calc(100% + 12px)}.sail-ring-sum .dial-figure{font-size:14px}}
+/* On its side a phone has the chart in the corner. The ring stands beside it. */
+@media(pointer:coarse) and (max-height:480px) and (orientation:landscape){.sail-ring{right:214px;width:116px}}
