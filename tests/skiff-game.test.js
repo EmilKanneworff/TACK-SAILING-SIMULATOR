@@ -122,3 +122,25 @@ test('the coach says what saves her', async ({ page }) => {
   expect(said).toEqual([null, 'Stævnen graver sig ned', 'For meget sejltryk', 'Gennakeren vælter jer', 'Mere modvægt', 'Båden vælter ind over jer', 'Skiffen står ikke af sig selv', null]);
   expect(errors).toEqual([]);
 });
+
+test('she sounds like a skiff: a hiss when she planes, a crack when the gennaker fills, silent when off', async ({ page }) => {
+  await aboard(page);
+  const heard = await page.evaluate(async () => {
+    const listen = async (V, volume, more = () => ({})) => {
+      const rate = 22050, ctx = new OfflineAudioContext(1, rate * 3, rate), buffer = ctx.createBuffer(1, rate, rate), d = buffer.getChannelData(0);
+      let seed = 7; for (let i = 0; i < rate; i++) { seed = (Math.imul(seed, 1664525) + 1013904223) | 0; d[i] = ((seed >>> 0) / 4294967295 * 2 - 1) * .62; }
+      const noise = ctx.createBufferSource(); noise.buffer = buffer; noise.loop = true; noise.start();
+      const voice = TackSkiffAudio.create(ctx, ctx.destination, noise);
+      const state = t => ({ boatId: 'skiff', time: t, vx: V, vy: 0, wind: { aws: 8 }, ...more(t) });
+      for (let t = .02; t < 3; t += .04) ctx.suspend(t).then(() => { voice.update(state(t), volume); ctx.resume(); });
+      const out = (await ctx.startRendering()).getChannelData(0), loud = (a, b) => { const x = out.slice(rate * a, rate * b); return Math.sqrt(x.reduce((s, v) => s + v * v, 0) / x.length); };
+      return { all: loud(1, 3), before: loud(1.5, 1.95), after: loud(2, 2.15) };
+    };
+    const sail = t => ({ spinnaker: { hoist: 1, flutter: t < 2 ? .8 : 0 } });
+    return { slow: await listen(2, .7), planing: await listen(9, .7), over: await listen(9, .7, () => ({ capsized: true })), fills: await listen(1, .7, sail), off: await listen(9, 0) };
+  });
+  expect(heard.planing.all).toBeGreaterThan(heard.slow.all * 2.5); expect(heard.planing.all).toBeLessThan(.4);
+  expect(heard.over.all).toBeLessThan(heard.planing.all * .05);
+  expect(heard.fills.after).toBeGreaterThan(heard.fills.before * 3);
+  expect(heard.off.all).toBe(0);
+});

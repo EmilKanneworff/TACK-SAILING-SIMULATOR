@@ -1546,6 +1546,7 @@ if(typeof module!=='undefined'&&module.exports)module.exports=SailingMap;
 <script src="assets/launch.js"></script>
 <script src="assets/outboard-audio.js"></script>
 <script src="assets/windsurf-audio.js"></script>
+<script src="assets/skiff-audio.js"></script>
 <script src="assets/part-grips.js"></script>
 <script src="assets/gear-effects.js"></script>
 <script src="assets/knocks.js"></script>
@@ -6096,6 +6097,8 @@ class SeaAudio{
     this.craft?.update(s,on);
     if(s.boatId==='windsurfer')this.board??=globalThis.TackWindsurfAudio?.create(this.ctx,this.master);
     this.board?.update(s,on);
+    if(s.boatId==='skiff')this.skiff??=globalThis.TackSkiffAudio?.create(this.ctx,this.master,this.source);
+    this.skiff?.update(s,on);
     launch.sound(this.ctx,this.master,on);
     // The yacht's small diesel is the same engine, only quieter.
     const engine=globalThis.SailingGearView?.engineVoice(s,liveEnv());
