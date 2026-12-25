@@ -23,7 +23,7 @@ const isCat=c=>c.hullType==='catamaran';
 function foilKeys(s){return isCat(cfg(s))?['port','starboard','rudderPort','rudderStarboard']:['port','starboard','rudder'];}
 function bodyVector(s,p){const q=P.bodyOffset(s,p),a=P.axes(s.theta);return V(q.f*a.fx+q.r*a.rx,q.f*a.fy+q.r*a.ry,q.up);}
 function bodyPoint(s,p){return P.bodyPoint(s,p);}
-function angularVelocity(s){const a=P.axes(s.theta),cp=Math.cos(s.pitch),sp=Math.sin(s.pitch);return V(s.heelRate*cp*a.fx+s.pitchRate*a.rx,s.heelRate*cp*a.fy+s.pitchRate*a.ry,s.omega+s.heelRate*sp);}
+function angularVelocity(s){const a=P.axes(s.theta),{cp,sp}=P.attitudeOf(s);return V(s.heelRate*cp*a.fx+s.pitchRate*a.rx,s.heelRate*cp*a.fy+s.pitchRate*a.ry,s.omega+s.heelRate*sp);}
 // State translation is stored at hull reference O. This is exactly the
 // CG-point formula: V(CG)=V(O)+omega x r(CG), then V(p)=V(CG)+
 // omega x (r(p)-r(CG)). Keeping O avoids inventing motion when a heavy arm
@@ -200,7 +200,7 @@ function foilFlapTarget(o,requested,minimum,maximum,current=0){
 }
 function accumulator(){return{force:V(),roll:0,pitch:0,yaw:0,items:[]};}
 function addForce(a,s,p,force,label){
- a.force=add(a.force,force);const q=P.bodyOffset(s,p),ax=P.axes(s.theta),ff=force.x*ax.fx+force.y*ax.fy,rr=force.x*ax.rx+force.y*ax.ry,up=force.z,cp=Math.cos(s.pitch),sp=Math.sin(s.pitch),uy=Math.cos(s.heel)*p.y-Math.sin(s.heel)*p.z;
+ a.force=add(a.force,force);const q=P.bodyOffset(s,p),ax=P.axes(s.theta),ff=force.x*ax.fx+force.y*ax.fy,rr=force.x*ax.rx+force.y*ax.ry,up=force.z,{ch,sh,cp,sp}=P.attitudeOf(s),uy=ch*p.y-sh*p.z;
  const roll=ff*sp*q.r+rr*uy-up*cp*q.r,pitch=-ff*q.up+up*q.f,yaw=ff*q.r-rr*q.f;a.roll+=roll;a.pitch+=pitch;a.yaw+=yaw;
  if(label)a.items.push({label,point:{...p},force:{...force},roll,pitch,yaw});return{roll,pitch,yaw};
 }
@@ -287,7 +287,7 @@ function hullPatches(c){if(surfaceCache.has(c.id))return surfaceCache.get(c.id);
 const displacedCache=new Map();
 function displacedGroups(c){if(displacedCache.has(c.id))return displacedCache.get(c.id);const data=P.hullSamples(c),patches=hullPatches(c),out={data,groups:(c.hullOffsets||[0]).map(offset=>({offset,cells:offset?data.points.map(p=>({...p,z:p.z+offset})):data.points,patches:offset?patches.map(p=>({...p,z:p.z+offset})):patches}))};displacedCache.set(c.id,out);return out;}
 function hullLoads(s,inputEnv,properties,withDamping=true,searchWater){
- const c=cfg(s),env={...envFor(inputEnv),waveCurrent:s.seaState,waveCurrentRate:s.seaStateRate||0,waveProfile:s.waveProfile},acc=accumulator(),prepared=displacedGroups(c),data=prepared.data,m=properties||massProperties(s),cp=Math.cos(s.pitch),sp=Math.sin(s.pitch),ch=Math.cos(s.heel),sh=Math.sin(s.heel),offsets=c.hullOffsets||[0],damping=clamp(env.motionDamping??1,.35,2),ax=P.axes(s.theta),hulls=[];
+ const c=cfg(s),env={...envFor(inputEnv),waveCurrent:s.seaState,waveCurrentRate:s.seaStateRate||0,waveProfile:s.waveProfile},acc=accumulator(),prepared=displacedGroups(c),data=prepared.data,m=properties||massProperties(s),{ch,sh,cp,sp}=P.attitudeOf(s),offsets=c.hullOffsets||[0],damping=clamp(env.motionDamping??1,.35,2),ax=P.axes(s.theta),hulls=[];
  const water=searchWater??P.waterForInstant(s.time,env),buoyancyOnly=water?.buoyancyOnly;
  const sampleWater=water?.sample??P.waveAt,surfaceHeight=water?.height??P.waveHeightAt,sampleCell=water?.cell??sampleWater,crest=water?.crest??Infinity;
  const dry=water?.dry??((x,y,t,field,z)=>surfaceHeight(x,y,t,field)<=z);
