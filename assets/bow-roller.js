@@ -78,12 +78,12 @@ class BowRoller{
         }`}));
     this.mesh.name='Bow roll';this.mesh.frustumCulled=false;this.mesh.renderOrder=2.5;this.mesh.visible=false;
   }
-  clear(){this.state.clear();this.mesh.geometry.setDrawRange(0,0);this.mesh.visible=false;}
+  clear(){this.state.clear();this.fallen=[];this.fell=NaN;this.mesh.geometry.setDrawRange(0,0);this.mesh.visible=false;}
   // hulls: one entry for each hull, with the water thrown on its two sides.
   update(s,hulls,gap,way){
     const u=this.scene.waterUniforms,on=!!u.foamReady?.value&&way>1&&!s.recovering&&!s.capsized;
     const dt=clamp(s.time-(this.time??s.time),0,.2);this.time=s.time;
-    let vertex=0,quads=0;
+    let vertex=0,quads=0;this.fallen=[];
     const g=this.mesh.geometry,position=g.attributes.position.array,water=g.attributes.water.array,lean=g.attributes.lean.array,index=g.index.array;
     // Thrown higher than this the water comes apart into the drops and the sheets
     // that are drawn by themselves. A broad boat throws a thicker roll.
@@ -102,11 +102,14 @@ class BowRoller{
       const place=lanes.slice();
       for(let i=n-2;i>=0;i--)if(!place[i]&&place[i+1]&&state[i].rise>.02)place[i]={x:place[i+1].x-cos*gap,y:place[i+1].y-sin*gap};
       // Twice as many rows as stations, so the crest is a curve.
+      const fallen=[];this.fallen.push(fallen);
       for(let r=0;r<=(n-1)*2;r++){
         const i=r>>1,j=Math.min(n-1,i+(r&1)),a=place[i],b=place[j];
         if(!a||!b){last=-1;continue;}
         const mean=k=>(state[i][k]+state[j][k])/2,rise=whole*-Math.expm1(-mean('rise')/whole),white=mean('white'),away=mean('away');
         const x=(a.x+b.x)/2,y=(a.y+b.y)/2,width=.16+away+1.25*rise,crest=clamp((away*.75+.2*rise)/width,.16,.6),start=vertex;
+        // Where it comes down, and slides on out over the sea before it stops.
+        if(!(r&1)&&white>.04)fallen.push({x,z:-y,ox,oz,near:.45*away,far:width+.45*away+.15,white});
         // The water lets go of the side as the crest runs out from it.
         const root=.78*Math.exp(-away/.55),along=x*cos+y*sin;
         for(let k=0;k<ACROSS;k++,vertex++){
@@ -130,6 +133,7 @@ class BowRoller{
         last=start;
       }
     }
+    if(this.fallen.some(rows=>rows.length>1))this.fell=s.time;
     this.mesh.visible=quads>0;g.setDrawRange(0,quads*6);
     if(quads){for(const name of ['position','water','lean'])g.attributes[name].needsUpdate=true;g.index.needsUpdate=true;}
   }

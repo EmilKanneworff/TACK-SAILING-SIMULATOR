@@ -16,6 +16,8 @@ const SIZES={ultra:[1024,128],high:[512,112],balanced:[384,96],low:[256,72]};
 const FADE=[.85,13,7,40];
 // Seconds the air that a foil drags down goes on coming up white.
 const AIR_RISES=5;
+// And the arms from the bow.
+const ARMS_LAST=16;
 const STATIONS=16,MAX_CORNERS=2600;
 
 /* One tile of torn water without any direction. Red and green are normally
@@ -62,7 +64,10 @@ class FoamMap{
 
   get on(){return this.able&&!!SIZES[this.scene.graphicsProfile?.id]&&!this.scene.hullWater.layers.has('skumkort');}
   // The boats that draw here. The others still trail their foam as ribbons.
-  draws(actor){return !!(actor.isMotor||actor.isFoiler)&&this.on;}
+  draws(actor){return !!(actor.isMotor||actor.isFoiler||this.armed(actor))&&this.on;}
+  // A sailing hull trails ribbons too, but what a hard driven bow throws aside
+  // falls here, and lies here till it is gone.
+  armed(actor){const roll=actor.bowRoller;return !!roll&&this.scene.graphicsProfile?.id!=='low'&&roll.time-roll.fell<ARMS_LAST;}
   // Whether the picture reaches this far. A boat outside it has a ribbon.
   holds(x,y,room=8){
     if(!this.min)return true;
@@ -70,7 +75,7 @@ class FoamMap{
   }
   // A foiling boat lays only the trails of her foils here. When she sails on
   // her hull, that still trails its foam as ribbons.
-  covers(actor){return !actor.isFoiler&&this.draws(actor)&&(!actor.isRemoteActor||Math.abs(this.time-actor.foamTime)<.5);}
+  covers(actor){return !!actor.isMotor&&this.draws(actor)&&(!actor.isRemoteActor||Math.abs(this.time-actor.foamTime)<.5);}
 
   // The torn water itself. The crests of the sea wear it too.
   weave(){
@@ -218,10 +223,20 @@ class FoamMap{
       lay();
     }
   }
+  // What a hard driven bow has thrown aside comes down white beside her, and she
+  // runs on and leaves it as two broad arms.
+  bowArms(actor,s){
+    const D=this.drift,t=s.time;
+    for(const rows of actor.bowRoller.fallen||[])if(rows.length>1)this.band(rows.map(q=>{
+      const beat=.84+.16*Math.sin(t*6.7+q.x*1.3+q.z),on=o=>({x:q.x+q.ox*o-D.x,z:q.z+q.oz*o-D.z});
+      return {a:on(q.near),b:on(q.far*(.9+.1*beat)),amount:[q.white*beat,.92*q.white*beat,q.white,0]};
+    }),1.1);
+  }
   draw(actor,s,fx,dt){
     if(actor.isFoiler){this.foilTrails(s,fx);return;}
     // A craft that planes lays its own track.
     if(actor.craft?.effects?.lay)return actor.craft.effects.lay(this,actor,s,fx,dt);
+    if(!actor.isMotor){this.bowArms(actor,s);return;}
     const m=actor.model,P=this.scene.P,a=P.axes(s.theta),D=this.drift;
     const at=(x,z)=>({x:s.x+x*a.fx+z*a.rx-D.x,z:-(s.y+x*a.fy+z*a.ry)-D.z});
     const ahead=(s.vx-(s.waterX||0))*a.fx+(s.vy-(s.waterY||0))*a.fy,V=Math.max(0,ahead);
