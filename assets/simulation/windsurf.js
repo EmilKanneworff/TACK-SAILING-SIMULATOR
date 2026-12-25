@@ -456,8 +456,8 @@ function rigFor(c,m){
  const b=onBody(at,p,back,.30),h=hold(c,m,frame({...m.rig,tilt,rake:0}));
  return {back,tilt,rake:Math.asin(clamp((h.x-b.x-.22)/(c.sail.grip-.11*HANG.aft*c.sail.boom),-.4,.5))};
 }
-function standing(c,m){
- const at=stance(c,m),f=frame(m.rig),B=c.sail.boom,reach=Math.min(.25,B*.14),pelvis=hips(at,m.leg??80*D),chest=onBody(at,pelvis,m.back??.1,.5);
+function standing(c,m,near=0){
+ const at=stance(c,m),f=frame(m.rig),B=c.sail.boom,reach=Math.min(.25,B*.14),pelvis=hips(at,m.leg??80*D),chest=duck(pelvis,onBody(at,pelvis,m.back??.1,.5),p=>clear(c,f,p,.17*near,-(m.lee||1)));
  const hands=[-reach,reach].map(x=>{const d=Math.max(.08,grab(m)*B+x);return onRig(c,f,c.sail.grip-.11*d,d,-(m.lee||1)*Math.min(.075*B,.21*d));});
  return finish({chest,pelvis,feet:at.feet,hands,face:V(-at.o.x,0,-at.o.z),mast:f.up,chord:f.chord});
 }
@@ -500,7 +500,7 @@ function finish({chest,pelvis,feet,hands,face,chord,head,facing,own,kneel=0}){
  const limb=(from,to,most)=>{const d=plus(to,from,-1),l=size(d);return l<=most?to:plus(from,d,most/l);};
  const hips=[1,-1].map(k=>plus(plus(pelvis,right,.105*k),V(0,-1,0),.02)),shoulders=[1,-1].map(k=>plus(plus(chest,right,.19*k),spine,-.045)),grips=H.map((p,i)=>limb(shoulders[i],p,ARM+.005)),soles=F.map((p,i)=>limb(hips[i],p,.935));
  facing??=Math.atan2(-face.z,face.x);
- return {pelvis,chest,head:head||plus(chest,unit(plus(spine,V(0,1,0),.9)),.245),hips,shoulders,hands:grips,feet:soles,
+ return {pelvis,chest,head:head||HEAD(pelvis,chest),hips,shoulders,hands:grips,feet:soles,
   knees:hips.map((p,i)=>J(p,soles[i],.47,.47,V(face.x,mix(.25,-1.2,kneel),face.z))),elbows:shoulders.map((p,i)=>J(p,grips[i],.32,.31,V(right.x*(i?-.5:.5)-.0,-.9,right.z*(i?-.5:.5)))),
   facing,lookYaw:PI/2+wrap(facing)*.35,lookDown:.04,knuckles:chord?[chord,chord]:undefined};
 }
@@ -559,13 +559,21 @@ const pace=(m,u)=>clamp(u+.022*own(m,2)*Math.sin(2*PI*u)+.010*own(m,3)*Math.sin(
 // hangs from his hands on the other side.
 const LEANT=.42;
 function pass(s,c,m,u,dt){
- const r=m.rig,side=m.changed?m.lee:-m.lee,a=m.first,v=pace(m,u),end=rigFor(c,{...m,lee:-(-side),near:0,lean:.1,rig:{...r,sheet:Math.sign(m.lee)*Math.min(Math.abs(r.sheet),60*D)}});
+ const r=m.rig,side=m.changed?m.lee:-m.lee,a=m.first,v=pace(m,u),end=rigFor(c,{...m,lee:side,near:0,lean:.1,rig:{...r,sheet:Math.sign(m.lee)*Math.min(Math.abs(r.sheet),60*D)}});
  const last=[1,clamp(end.rake/D,-14,26),clamp((m.changed?end.tilt:-end.tilt)/D*side,-30,30)],q=glide([[0,a.rake/D,a.tilt/D*side],...MOVES[m.act].rig,last],v);
  r.rake=q[0]*D;r.tilt=q[1]*D*side;m.back=ease(m.back??.1,end.back,.017,.3);
  // He keeps her level with his hips: they go to where his weight meets the pull,
  // and into the bend. Round the mast there is no room for much.
  const far=m.act==='tack'?mix(.12,.38,smooth(.60,.72,v)):.42,way=(s.vx-(s.waterX||0))*Math.cos(s.theta)+(s.vy-(s.waterY||0))*Math.sin(s.theta),bend=clamp(-way*(s.omega||0)/G*1.1,-.5,.5),want=clamp(-(m.pull.roll||0)/(c.mass*G)+bend-(s.heel||0)*.9-(s.heelRate||0)*.20,-LEANT-.1,LEANT+.1);
- m.poise=clamp((m.poise||0)+clamp((want-(s.crewCG?.z||0))*7,-1.7,1.7)*dt,-far,far);
+ // Round the mast he has only the room there is between it and the rail.
+ const past=m.changed?-m.lee:m.lee,near=m.act==='tack'?mix(.12,.38,smooth(.72,.86,v)):far;
+ m.poise=clamp((m.poise||0)+clamp((want-(s.crewCG?.z||0))*7,-1.7,1.7)*dt,past>0?-near:-far,past>0?far:near);
+}
+// His head keeps clear of the cloth too: he bends his back out of the way.
+const HEAD=(pelvis,chest)=>plus(chest,unit(plus(unit(plus(chest,pelvis,-1)),V(0,1,0),.9)),.245);
+function duck(pelvis,chest,free){
+ for(let n=0;n<3;n++){const head=HEAD(pelvis,chest),d=plus(free(head),head,-1),l=size(d);if(l<.001)break;chest=plus(pelvis,unit(plus(plus(chest,d,.8*Math.min(1,.10/l)),pelvis,-1)),.5);}
+ return chest;
 }
 // Where a hand holds. On the boom it lies on his own side of the sail.
 const mastAt=(c,f,high)=>onRig(c,f,high,-.03),boomAt=(c,f,d,lee)=>onRig(c,f,c.sail.grip-.11*d,d,-lee*Math.min(.075*c.sail.boom,.21*d));
@@ -579,7 +587,7 @@ function clear(c,f,p,room,side){
 // A limb that is moved: from its old place to the new in a low arc.
 const swing=(a,b,k,arc)=>plus(between(a,b,k),arc,Math.sin(PI*k));
 function going(s,c,m){
- const u=clamp(m.since/(m.span||1),0,1),v=pace(m,u),M=MOVES[m.act],old=m.changed?-m.lee:m.lee,W=-old,f=frame(m.rig),A=standing(c,{...m,lee:old,rig:{...m.rig,...m.first}}),held=standing(c,{...m,lee:old}).hands,B=standing(c,{...m,lee:-old,near:0}),fly=m.foil?(m.lift||0):0;
+ const u=clamp(m.since/(m.span||1),0,1),v=pace(m,u),M=MOVES[m.act],old=m.changed?-m.lee:m.lee,W=-old,f=frame(m.rig),A=standing(c,{...m,lee:old,rig:{...m.rig,...m.first}},1),held=standing(c,{...m,lee:old}).hands,B=standing(c,{...m,lee:-old,near:0},smooth(.85,1,v)),fly=m.foil?(m.lift||0):0;
  const flat=(q,face)=>[q.pelvis.x,q.pelvis.y,q.pelvis.z*W,q.chest.x,q.chest.y,q.chest.z*W,face],turned=m.act==='tack'?-270:90,face=(q,near)=>{const a=-q.facing*W/D;return a+360*Math.round((near-a)/360);};
  // Small differences from one time to the next. On the foil he stands taller.
  const keys=M.body.map(k=>k.map((x,i)=>i<1||i>6?x:x+.022*own(m,10+i)+(i%3===2?.07*fly*(1.0-x/(i===2?.95:1.45))+.02*fly:0)));
@@ -596,8 +604,8 @@ function going(s,c,m){
   for(const [from,to,what,where] of [...M.hands[i],[...M.ready[i],'live']]){if(v<=from)break;const k=smooth(from,to,v),p=what==='mast'?mastAt(c,f,where):what===NEW?boomAt(c,f,where,-old):what===OLD?boomAt(c,f,Math.min(where,c.sail.boom*.8),old):end;at=swing(at,p,k,V(0,-.05,W*(v<.5?.05:-.05)));if(k>.5)along[i]=what==='mast'?f.up:f.chord;}
   return at;
  });
- const under=smooth(0,.10,v)*smooth(1,.90,v),even=(m.poise||0)*under;
- return figure(s,m,{pelvis:V(q[0],q[1]-(m.give||0)*.8,q[2]*W+even),chest:V(q[3],q[4]-(m.give||0)*.6,q[5]*W+even*1.2),facing,right:W>0,clear:(p,room)=>clear(c,f,p,room*under,v>(m.act==='tack'?.49:.57)?-W:W),feet:feet.map(x=>x.at),toes:feet.map(x=>x.toe),down:feet.map(x=>x.down),hands,along,
+ const leave=smooth(1,.90,v),under=smooth(0,.05,v)*leave,even=(m.poise||0)*under;
+ return figure(s,m,{pelvis:V(q[0],q[1]-(m.give||0)*.8,q[2]*W+even),chest:V(q[3],q[4]-(m.give||0)*.6,q[5]*W+even*1.2),facing,right:W>0,clear:(p,room,head)=>clear(c,f,p,room*(head?leave:under),v>(m.act==='tack'?.49:.57)?-W:W),feet:feet.map(x=>x.at),toes:feet.map(x=>x.toe),down:feet.map(x=>x.down),hands,along,
   // His eyes stay ahead as long as his neck allows it.
   look:m.act==='tack'?-W*clamp((q[6]+180)*.66,-60,60)*D:-facing*.66,lookDown:.10,keep:m.act==='gybe'?.35:.7});
 }
@@ -617,7 +625,7 @@ function figure(s,m,q){
   }
   // The back is as long as it is.
   if(q.clear){pelvis=q.clear(pelvis,.17);chest=q.clear(chest,.21);}
-  chest=plus(pelvis,unit(plus(chest,pelvis,-1)),.5);
+  chest=plus(pelvis,unit(plus(chest,pelvis,-1)),.5);if(q.clear)chest=duck(pelvis,chest,p=>q.clear(p,.17,true));
  }
  const p=finish({chest,pelvis,feet,hands,facing:q.facing,own:true,kneel:q.kneel,head:q.head});
  p.lookYaw=PI/2+q.facing+(q.look||0);p.lookDown=q.lookDown??.04;p.footYaw=mine(q.toes||[q.facing,q.facing]);if(q.along)p.knuckles=mine(q.along);if(q.haul)p.haul=q.haul;return p;
@@ -694,7 +702,7 @@ function blend(a,b,t){
 function body(s,c){
  const m=s.motor??create();
  let p;
- if(m.act==='sail')p=standing(c,m);
+ if(m.act==='sail')p=standing(c,m,1);
  else if(m.act==='tack'||m.act==='gybe'){
   p=going(s,c,m);
  }else if(m.act==='fall')p=blend(standing(c,{...m,rig:{...m.rig,...m.first}}),floating(s,c,m),smooth(.1,1,m.since/FALL));
@@ -713,7 +721,7 @@ function body(s,c){
 function tween(a,b,t){
  if(!a?.rig||!b?.rig||a.act!==b.act)return b;
  const rig={...b.rig};for(const k in rig)rig[k]=k==='sheet'?wrap(a.rig[k]+wrap(b.rig[k]-a.rig[k])*t):mix(a.rig[k],b.rig[k],t);
- const m={...b,rig};for(const k of ['since','lean','leg','bend','nod','back','shift','sway','step','strap','near','lift','pump','breath'])if(Number.isFinite(a[k])&&(k!=='since'||b[k]>=a[k]))m[k]=mix(a[k],b[k],t);
+ const m={...b,rig};for(const k of ['since','lean','leg','bend','nod','back','shift','sway','step','poise','strap','near','lift','pump','breath'])if(Number.isFinite(a[k])&&(k!=='since'||b[k]>=a[k]))m[k]=mix(a[k],b[k],t);
  return m;
 }
 root.SailingBoard={create,between:tween,prepare,forces,hull,body,frame,press,section,onRig,centre,grip,leverFor,hook,STANCE,HANG,FALL,TIMES:{TACK,GYBE,FALL,ROUND,READY,LIFT,CLIMB,HAUL,QUICK},MOVES};
