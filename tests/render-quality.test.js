@@ -393,6 +393,37 @@ test('Ultra adds a sharp sky and leafy trees, and High puts the plain scene back
   expect(errors).toEqual([]);
 });
 
+test('the people on the quays are drawn with the small things of the harbour, and not on the two lowest levels', async ({ page }) => {
+  const errors = [];
+  page.on('pageerror', error => errors.push(error.message));
+  await page.goto(game);
+  await page.waitForFunction(() => window.SAILING_GAME);
+  const seen = await page.evaluate(() => {
+    window.requestAnimationFrame = () => 0;
+    const { scene, state, env } = SAILING_GAME, port = SeaChart.ports.find(p => p.id === 'faaborg-havn');
+    const { people, bicycles, coils, boxes } = TackHarbourModel.FURNITURE['faaborg-havn'], out = { asked: people.length + bicycles.length + coils.length + boxes.length };
+    const s = SailPhysics.createState({ boatId: 'dinghy', x: port.cx - 1, y: port.cy + 86 }, env);
+    scene.buildBoat('dinghy');
+    for (const quality of ['minimum', 'low', 'balanced', 'high']) {
+      for (let i = 0; i < 3; i++) { s.time += 1 / 30; scene.update(s, env, { marks: [] }, 1 / 30, { quality, cameraMode: 0, windArrows: false }); }
+      const shown = [];
+      scene.coast.traverse(o => { if (o.isMesh && o.visible && o.parent.visible && o.parent.name === port.id) shown.push(o); });
+      const small = shown.find(o => o.name === 'Udstyr, kviste og biler');
+      // A jacket stands about 1.2 m over the deck of the quay where the first of them is placed.
+      const at = ([x, y]) => { if (!small) return 0; const p = small.geometry.attributes.position; let n = 0; for (let i = 0; i < p.count; i++) if (Math.hypot(p.getX(i) - port.cx - x, p.getZ(i) + port.cy + y) < .45 && p.getY(i) > 1.6 && p.getY(i) < 3.4) n++; return n; };
+      out[quality] = { meshes: shown.length, there: people.map(at) };
+    }
+    return out;
+  });
+  for (const level of ['minimum', 'low']) expect(seen[level].there.every(n => n === 0)).toBe(true);
+  for (const level of ['balanced', 'high']) {
+    expect(seen[level].there.every(n => n > 200), JSON.stringify(seen)).toBe(true);
+    // Trees, ground, buildings, moored boats and one mesh with everything small.
+    expect(seen[level].meshes).toBe(5);
+  }
+  expect(errors).toEqual([]);
+});
+
 test('the low setting never fetches the sharp sky', async ({ page }) => {
   const fetched = [];
   page.on('request', request => { if (/(high|ultra)-sky\.js/.test(request.url())) fetched.push(request.url().split('/').pop().split('?')[0]); });

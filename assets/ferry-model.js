@@ -334,8 +334,9 @@
       'vColor=color;\n#ifdef USE_INSTANCING_COLOR\nif(min(color.r,min(color.g,color.b))>.995)vColor*=instanceColor;\n#endif');};
     paint.customProgramCacheKey=()=>'ferry-crowd';return paint;
   }
-  function people(scene,material,parent,count,seated=false){
-    const T=scene.T,Kit=global.SailingBoatDetails.Kit,kit=new Kit(T),JACKET='#ffffff',LEGS='#39434a',SKIN='#d3a184',HAIR='#4d3a2c',SHOE='#23282b';
+  // Nobody in particular. She looks along x; the people on the quays are the same.
+  const JACKET='#ffffff',LEGS='#39434a',SKIN='#d3a184',HAIR='#4d3a2c',SHOE='#23282b';
+  function figure(kit,seated=false){
     // Hips in the origin's plane: a seat is .45 m up, standing hips are .92 m up.
     const hip=seated?.55:.92;
     for(const z of [-1,1]){
@@ -349,7 +350,11 @@
     kit.ball(.005,hip+.16,0,.118,.20,.158,JACKET,12);kit.ball(0,hip+.35,0,.122,.20,.178,JACKET,12);
     kit.rod([0,hip+.48,0],[.012,hip+.60,0],.050,SKIN,8);kit.ball(.02,hip+.69,0,.093,.120,.078,SKIN,12);kit.ball(.112,hip+.68,0,.018,.022,.014,SKIN,6);
     kit.ball(-.008,hip+.735,0,.098,.098,.087,HAIR,12);
-    const paint=crowdPaint(material),source=kit.build(paint),mesh=new T.InstancedMesh(source.geometry,paint,count);mesh.count=0;mesh.castShadow=true;mesh.frustumCulled=false;parent.add(mesh);
+    return kit;
+  }
+  function people(scene,material,parent,count,seated=false){
+    const T=scene.T,kit=figure(new global.SailingBoatDetails.Kit(T),seated),paint=crowdPaint(material),source=kit.build(paint);
+    const mesh=new T.InstancedMesh(source.geometry,paint,count);mesh.count=0;mesh.castShadow=true;mesh.frustumCulled=false;parent.add(mesh);
     const tint=new T.Color();for(let i=0;i<count;i++)mesh.setColorAt(i,tint.set(JACKETS[(i*5+(seated?0:2))%JACKETS.length]).lerp(new T.Color('#fff'),.12));
     return mesh;
   }
@@ -437,5 +442,5 @@
     f.shore.instanceMatrix.needsUpdate=true;
     f.shoreCar.visible=!!queue.car;f.shoreCar.position.set(b.quayX+aft[0]*4.5,ground,-(b.quayY+aft[1]*4.5));f.shoreCar.rotation.y=b.heading;
   }
-  global.TackFerry={build,update,fittings};
+  global.TackFerry={build,update,fittings,figure,FIGURE:{JACKET,LEGS,SKIN,HAIR,SHOE,JACKETS}};
 })(globalThis);
