@@ -102,6 +102,7 @@ Runden 25. december. Ni scener blev taget fra rigtige film og stillet op med sam
 | 30 | Vandet lignede brosten i let vind | De korte bølger havde samme skarpe toppe, uanset hvor svag vinden var | Toppene er nu kun så skarpe, som vinden gør dem | Set lige ovenfra kan man ane et vævet mønster |
 | 31 | Krusningerne bag en langsom båd var lige streger | De tog ikke hensyn til de andre bølger | De bøjes og brydes af de korte bølger | |
 | 32 | Bjælken dækkede vandet bag færgens hæk | Kameraet hang for tæt på hende | Det trækker sig tilbage, når der er gas på, og kommer ind igen i neutral | |
+| 33 | Skummet i skruevandet lå som løse prikker | Hver prik blev tegnet for sig, uden noget imellem | Tæt skum hænger sammen i bløde folder, der følger trådene i vandet | Langs færgens side er skummet stadig klumpet. I virkeligheden er det et net af tynde tråde |
 
 Nr. 16-22 blev fundet til sidst, da alle både blev sejlet i let og hård vind.
 
