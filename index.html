@@ -5135,7 +5135,8 @@ class SailingScene {
         // it right where the bottom first meets the sea.
         const ahead=1-this.T.MathUtils.clamp(((fx.leadingEdge?.[side]??x)-x)/(this.model.length*.34),0,1);
         const skim=(fx.planing||0)*Math.hypot(hit.relativeX,hit.relativeY)*.30*ahead;
-        const throwOff=global.SailingSpraySheet.launch(normal,{x:hit.relativeX,y:hit.relativeZ,z:-hit.relativeY},skim,2*w);
+        const throwOff=global.SailingSpraySheet.launch(normal,{x:hit.relativeX,y:hit.relativeZ,z:-hit.relativeY},skim,2*w,
+          this.T.MathUtils.smoothstep(ahead,.45,.9),this.model.hullDepth-this.model.deckY);
         data.launch[i]={...(throwOff||{into:0,strength:0,vx:0,vz:0,vh:0}),waterX:hit.waterX,waterY:hit.waterY};
       }
       const l=data.launch[i],wind=s.wind||{vx:0,vy:0};

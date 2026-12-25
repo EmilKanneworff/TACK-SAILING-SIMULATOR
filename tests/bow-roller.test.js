@@ -23,3 +23,15 @@ test('ahead of the bow wave the side is clean, and behind it the white boils awa
 test('a boat that only parts the water has no roll',()=>{
  for(const p of roll(Array(29).fill({vh:.4,out:.5,strength:0}),.15,1.5))assert.deepEqual(p,{rise:0,away:0,white:0});
 });
+test('the bow wave stands as high as a fine bow at that speed raises it, and only where the hull meets the sea',()=>{
+ require('../assets/spray-sheet.js');const {launch}=globalThis.SailingSpraySheet;
+ // An upright wedge with half its angle a, run at V: 2.2/(1+F) V² tan a/(g cos a) (Noblesse et al. 2008).
+ const a=14*Math.PI/180,draft=.37,normal={x:Math.sin(a),y:0,z:Math.cos(a)};
+ for(const V of [2.5,4,7.5]){
+  const height=2.2/(1+V/Math.sqrt(9.81*draft))*V*V*Math.tan(a)/Math.cos(a)/9.81,at=entry=>launch(normal,{x:V,y:0,z:0},0,2.4,entry,draft);
+  const rise=at(1).vh-.2*V*Math.sin(a);
+  assert.ok(Math.abs(rise*rise/(2*9.81)/height-1)<.07,`${V} m/s: ${(rise*rise/19.62).toFixed(2)} m against ${height.toFixed(2)} m`);
+  assert.ok(at(0).vh<=at(.5).vh&&at(.5).vh<at(1).vh,'further aft the planking only parts the water');
+  assert.equal(at(0).strength,at(1).strength,'and it is no whiter for being higher');
+ }
+});

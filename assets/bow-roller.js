@@ -8,7 +8,7 @@
  * for a certain boat. A fine bow at walking pace has no roll at all. */
 (function(root){
 'use strict';
-const G=9.81,ACROSS=9,SIDES=4;
+const G=9.81,ACROSS=9,ROW=ACROSS+2,SIDES=4;
 const clamp=(n,a,b)=>Math.max(a,Math.min(b,n));
 const smooth=(a,b,x)=>{const q=clamp((x-a)/(b-a),0,1);return q*q*(3-2*q);};
 // Seconds the water that has fallen back goes on boiling white beside the hull.
@@ -35,10 +35,10 @@ function roll(thrown,gap,pace){
 class BowRoller{
   constructor(scene){
     this.scene=scene;this.state=new Map();
-    const T=scene.T,rows=57*SIDES,n=rows*ACROSS,g=new T.BufferGeometry(),attribute=(name,size)=>
+    const T=scene.T,rows=57*SIDES,n=rows*ROW,g=new T.BufferGeometry(),attribute=(name,size)=>
       g.setAttribute(name,new T.BufferAttribute(new Float32Array(n*size),size).setUsage(T.DynamicDrawUsage));
     attribute('position',3);attribute('water',4);attribute('lean',3);
-    g.setIndex(new T.BufferAttribute(new Uint16Array(rows*(ACROSS-1)*6),1).setUsage(T.DynamicDrawUsage));g.setDrawRange(0,0);
+    g.setIndex(new T.BufferAttribute(new Uint16Array(rows*ACROSS*6),1).setUsage(T.DynamicDrawUsage));g.setDrawRange(0,0);
     const foam=root.SailingFoamMap;
     this.mesh=scene.mesh(g,new T.ShaderMaterial({transparent:true,depthWrite:false,side:T.DoubleSide,forceSinglePass:true,
       uniforms:{...scene.waterUniforms},
@@ -51,8 +51,8 @@ class BowRoller{
         void main(){vec3 p=position;
           // It heaves in lumps that go out and over.
           vec2 q=vec2(water.x,water.y-time*1.1);
-          vec4 lumps=(textureLod(foamTile,q/4.2,3.2)*2.-1.)*3.2;
-          p.y=max(p.y*(1.+.26*lumps.x),0.)+.02;p.xz+=lean.yz*lumps.y*.22*water.w;
+          vec4 lumps=(textureLod(foamTile,q/4.2,4.2)*2.-1.)*4.6;
+          p.y=max(p.y*(1.+.20*lumps.x),0.)+.02;p.xz+=lean.yz*lumps.y*.22*water.w;
           p.y+=wave(p.xz).x+contactWave(p.xz).x;
           thread=water;tilt=lean;vec4 seen=viewMatrix*vec4(p,1.);away=-seen.z;gl_Position=projectionMatrix*seen;}`,
       fragmentShader:`uniform float time,sunStrength,fogDensity;uniform vec3 sunDir;varying vec4 thread;varying vec3 tilt;varying float away;
@@ -61,16 +61,18 @@ class BowRoller{
           if(thread.z<.01)discard;
           vec2 q=vec2(thread.x,thread.y-time*1.1);
           vec4 lumps=tornWater(q,2.6,0.),grain=tornWater(vec2(q.y,-q.x)+.09*lumps.zw,.83,0.),drops=tornWater(q+.05*grain.zw,.31,.3);
-          float level=foamLevel(clamp(thread.z,.002,.995)),clump=.62*lumps.x+.62*grain.x+.40*drops.x;
-          float white=smoothstep(level-.10,level+.42,clump);
+          float level=foamLevel(clamp(thread.z,.002,.995)),clump=.50*lumps.x+.52*grain.x+.62*drops.x;
+          // Whole where it is thick, and only then holes, strings and drops.
+          float white=max(smoothstep(level-.10,level+.42,clump),smoothstep(.62,.95,thread.z)*(.90+.10*grain.x));
           white*=smoothstep(.2,.9,away)*exp(-pow(fogDensity*away,2.));
           if(white<.01)discard;
           // Every lump has its own light side and its own shade.
-          vec2 slope=tilt.yz*tilt.x+vec2(.30*lumps.z+.36*grain.z+.20*drops.z,.30*lumps.w+.36*grain.w+.20*drops.w);
+          vec2 slope=tilt.yz*tilt.x*.7+vec2(.22*lumps.z+.30*grain.z+.30*drops.z,.22*lumps.w+.30*grain.w+.30*drops.w);
           float lit=dot(normalize(vec3(slope.x,1.,slope.y)),sunDir)/max(.25,sunDir.y);
-          // What lies between the lumps sees less of the sky and is grey-blue.
-          float light=clamp(.30+.26*lit+.15*lumps.x+.17*grain.x+.12*drops.x,0.,1.);
-          gl_FragColor=vec4(mix(vec3(.17,.24,.27),vec3(.80,.85,.86),smoothstep(0.,1.,light))*(.42+.40*sunStrength),white);
+          // It is full of air, so light comes out of the shaded lumps too. They
+          // are grey-blue, never dark.
+          float light=clamp(.33+.24*lit+.15*lumps.x+.24*grain.x+.30*drops.x,0.,1.);
+          gl_FragColor=vec4(mix(vec3(.38,.46,.51),vec3(.86,.91,.92),smoothstep(0.,1.,light))*(.42+.40*sunStrength),white);
           #include <tonemapping_fragment>
           #include <colorspace_fragment>
         }`}));
@@ -85,7 +87,7 @@ class BowRoller{
     const g=this.mesh.geometry,position=g.attributes.position.array,water=g.attributes.water.array,lean=g.attributes.lean.array,index=g.index.array;
     // Thrown higher than this the water comes apart into the drops and the sheets
     // that are drawn by themselves. A broad boat throws a thicker roll.
-    const whole=.17*this.scene.model.beam/(hulls?.length>1?2:1);
+    const whole=.30*this.scene.model.beam/(hulls?.length>1?2:1);
     const cos=Math.cos(s.theta),sin=Math.sin(s.theta),pace=Math.max(.8,.9*way),ease=1-Math.exp(-dt/.10);
     if(on)for(const [h,sides] of hulls.slice(0,SIDES/2).entries())for(let side=0;side<2;side++){
       const {lanes,launch}=sides[side],id=h*2+side,n=lanes.length;
@@ -95,9 +97,13 @@ class BowRoller{
       roll(thrown,gap,pace).forEach((to,i)=>{for(const k of ['rise','away','white'])state[i][k]+=(to[k]-state[i][k])*ease;});
       if(!state.some(p=>p.white>.06&&p.rise>.03))continue;
       const ox=sin*(side*2-1),oz=cos*(side*2-1);let last=-1;
+      // Where the side lifts clear, what was thrown further forward still
+      // stands in the sea, straight aft of where it left her.
+      const place=lanes.slice();
+      for(let i=n-2;i>=0;i--)if(!place[i]&&place[i+1]&&state[i].rise>.02)place[i]={x:place[i+1].x-cos*gap,y:place[i+1].y-sin*gap};
       // Twice as many rows as stations, so the crest is a curve.
       for(let r=0;r<=(n-1)*2;r++){
-        const i=r>>1,j=Math.min(n-1,i+(r&1)),a=lanes[i],b=lanes[j];
+        const i=r>>1,j=Math.min(n-1,i+(r&1)),a=place[i],b=place[j];
         if(!a||!b){last=-1;continue;}
         const mean=k=>(state[i][k]+state[j][k])/2,rise=whole*-Math.expm1(-mean('rise')/whole),white=mean('white'),away=mean('away');
         const x=(a.x+b.x)/2,y=(a.y+b.y)/2,width=.16+away+1.25*rise,crest=clamp((away*.75+.2*rise)/width,.16,.6),start=vertex;
@@ -109,10 +115,18 @@ class BowRoller{
           const slope=c<crest?-(1-root)*rise/(crest*width):1.5*rise/((1-crest)*width);
           position[vertex*3]=x+ox*out;position[vertex*3+1]=rise*up;position[vertex*3+2]=-y+oz*out;
           water[vertex*4]=along;water[vertex*4+1]=out+id*5.3;water[vertex*4+3]=rise;
-          water[vertex*4+2]=clamp(white*1.35*smooth(.02,.16,rise)*(c<crest?.72+.22*c/crest:.94-.70*((c-crest)/(1-crest))**1.6),0,.95);
+          water[vertex*4+2]=clamp(white*1.35*smooth(.02,.16,rise)*(c<crest?.80+.17*c/crest:.97-.72*((c-crest)/(1-crest))**2.6),0,.98);
           lean[vertex*3]=clamp(slope,-1.4,1.4);lean[vertex*3+1]=ox;lean[vertex*3+2]=oz;
         }
-        if(last>=0)for(let k=0;k<ACROSS-1;k++){index.set([last+k,last+k+1,start+k,last+k+1,start+k+1,start+k],quads*6);quads++;}
+        // Loose drops stand over the crest and are thrown a little out from it.
+        for(let k=0;k<2;k++,vertex++){
+          const out=crest*width-.05+k*.35*rise;
+          position[vertex*3]=x+ox*out;position[vertex*3+1]=rise*(k?1.42:.86);position[vertex*3+2]=-y+oz*out;
+          water[vertex*4]=along*2.2;water[vertex*4+1]=(out+rise*k+id*5.3)*2.2;water[vertex*4+3]=rise;
+          water[vertex*4+2]=k?.004:clamp(.8*white*smooth(.08,.30,rise),0,.7);
+          lean[vertex*3]=0;lean[vertex*3+1]=ox;lean[vertex*3+2]=oz;
+        }
+        if(last>=0)for(let k=0;k<ROW-1;k++)if(k!==ACROSS-1){index.set([last+k,last+k+1,start+k,last+k+1,start+k+1,start+k],quads*6);quads++;}
         last=start;
       }
     }
