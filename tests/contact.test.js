@@ -137,6 +137,27 @@ test('one who stands by the car steps aside for all that comes, and only for tha
 });
 
 // ---- Boats against boats ---------------------------------------------------
+// ---- Things that give: buoys, sand, and a boat on her side -------------------
+test('those who fall in come up in the water, not in the wall', () => {
+  let near = 0;
+  for (const id of ['laser', 'dinghy']) for (const kind of ['quay', 'pier']) for (const side of [-1, 1]) {
+    const spot = H.find(id, kind, 'sideways', .3), n = spot.face.n, theta = Math.atan2(n[0], -n[1]) + (side > 0 ? 0 : Math.PI), s = { ...sim.createBoat(id, { x: spot.x, y: spot.y, theta }, { ...CALM, boatId: id }), capsized: true, heel: side * 90 * D, crewFall: side, crewSwim: 1, crewDry: false, crewFloat: 0 }, a = P.axes(theta);
+    for (let t = 0; t <= 1; t += .05) {
+      const pelvis = B.crewPoseAt({ ...s, crewRight: t }).pelvis;
+      const f = W.frame(s).in(pelvis), hit = C.solidAt(f[0], f[1], .1); near += Math.hypot(f[0] - spot.face.x, f[1] - spot.face.y) < 3;
+      assert.ok(!hit, `${id} by the ${kind}: the swimmer is ${hit?.penetration?.toFixed(2)} m inside`);
+    }
+  }
+  assert.ok(near > 20, `${near} places near the wall`);
+  // One who is thrown off lands on the side that has water.
+  const spot = H.find('jetski', 'quay', 'sideways', .3), n = spot.face.n, places = [[-.5, 1.6], [-1.75, 1.7]];
+  for (const lie of [0, Math.PI]) {
+    const theta = Math.atan2(n[0], -n[1]) + lie, a = P.axes(theta), s = { x: spot.x, y: spot.y, theta }, free = Math.sign(a.rx * n[0] + a.ry * n[1]);
+    assert.equal(C.overSide(s, free, places), free); assert.equal(C.overSide(s, -free, places), free);
+    assert.equal(C.overSide({ x: 0, y: -9000, theta }, 1, places), 1); assert.equal(C.overSide({ x: 0, y: -9000, theta }, -1, places), -1);
+  }
+});
+
 const calmBoat = (id, start) => sim.createBoat(id, { y: -9000, vx: 0, vy: 0, theta: 0, ...start }, { ...CALM, boatId: id });
 const both = (a, b, seconds, each) => {
   for (let i = 0; i < seconds * 60; i++) {

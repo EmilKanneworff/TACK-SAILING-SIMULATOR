@@ -487,7 +487,10 @@
     // From where the splash was, astern and round to the middle of the stern.
     const u=smooth(.95,start,away),w=1-u,A=[o.hips.x-.35,1.62*side],B=[-1.75,1.72*side],C=[-3.35,0],E=[-2.55,0],at=k=>w*w*w*A[k]+3*w*w*u*B[k]+3*w*u*u*C[k]+u*u*u*E[k],slope=k=>w*w*(B[k]-A[k])+2*w*u*(C[k]-B[k])+u*u*(E[k]-C[k]);
     let angle=Math.atan2(-slope(1)*side,slope(0));if(angle<-.6)angle+=Math.PI*2;
-    const fall=clamp(away/.55,0,1),x=mix(o.hips.x,at(0),fall),z=mix(o.hips.z,at(1),fall),level=scene.P.waveHeightAt(s.x+x*axes.fx+z*axes.rx,s.y+x*axes.fy+z*axes.ry,s.time,env)-s.heave;
+    const fall=clamp(away/.55,0,1);let x=mix(o.hips.x,at(0),fall),z=mix(o.hips.z,at(1),fall);
+    // Beside a quay or a pile the swimmer keeps clear of it.
+    const dry=global.SailingContact?.wade(s.x+x*axes.fx+z*axes.rx,s.y+x*axes.fy+z*axes.ry);if(dry){const u=dry.x-s.x,v=dry.y-s.y;x=mix(x,u*axes.fx+v*axes.fy,fall*fall);z=mix(z,u*axes.rx+v*axes.ry,fall*fall);}
+    const level=scene.P.waveHeightAt(s.x+x*axes.fx+z*axes.rx,s.y+x*axes.fy+z*axes.ry,s.time,env)-s.heave;
     const way=smooth(.9,1.5,away)*(1-smooth(start-.5,start,away)),wet=smooth(.75,1.25,away),rest=mix(-.50,-.24,way)+.025*Math.sin(s.time*3.1);
     // Under where the splash is, and up again with the vest.
     const y=fall<1?mix(o.hips.y,level-.30,fall*fall)+.88*fall*(1-fall):level+rest-.55*Math.exp(-(((away-.80)/.20)**2))*smooth(.55,.70,away)+(-.30-rest)*(1-smooth(.55,.80,away));

@@ -1314,9 +1314,23 @@ function fits(c,x,y,theta,margin=.3){
  let free=!count;for(const q of rec.near)if(free&&q.form===3){const dx=q.x-x,dy=q.y-y,df=dx*b.ct+dy*b.st,dr=dx*b.st-dy*b.ct;for(const off of b.form.offsets){const k=slice(b,off,-1e3,1e3);if(k.n&&toSlice(k,df,dr)<q.kind.r+margin)free=false;}}
  count=0;return free;
 }
+// One who swims keeps `room` from walls, piles and hulls. Gives the place she is
+// moved to, or nothing if the water is free there.
+function wade(x,y,room=.32){
+ const near=shapesNear(x,y),rec=SWIMMER;if(!near.length)return null;let moved=false;rec.near=near;
+ for(let i=0;i<4;i++){rec.at.x=x;rec.at.y=y;const hit=nearestSolid(rec,rec.at,room,0);if(!hit||hit.penetration<1e-3)break;x+=hit.nx*hit.penetration;y+=hit.ny*hit.penetration;moved=true;}
+ return moved?{x,y}:null;
+}
+const SWIMMER={near:NONE,at:{x:0,y:0,z:.1}};
+// The side one is thrown to: the one asked for, unless only the other has water.
+// `spots` are places to starboard of her middle, forward and across.
+function overSide(s,side,spots){
+ const a=phys().axes(s.theta),blocked=k=>spots.some(([f,r])=>{const x=s.x+f*a.fx+k*r*a.rx,y=s.y+f*a.fy+k*r*a.ry;return wade(x,y)||root.SailingWorld.heightAt(x,y)>-.3;});
+ return blocked(side)&&!blocked(-side)?-side:side;
+}
 // How far a place is inside something that stands still, or nothing.
 const solidAt=(x,y,z)=>{const hit=nearestSolid({near:shapesNear(x,y)},{x,y,z},0,0);return hit&&{...hit};};
-root.SailingContact={sense,aside,overBed,fits,stones,solidAt,adrift,marksOf:s=>[...memory.get(s)?.env?.marks||NONE].map(markShape),move,meet,shapesNear,recordOf,formOf,barsOf,MATTER,SKIN,BED,
+root.SailingContact={sense,aside,wade,overSide,overBed,fits,stones,solidAt,adrift,marksOf:s=>[...memory.get(s)?.env?.marks||NONE].map(markShape),move,meet,shapesNear,recordOf,formOf,barsOf,MATTER,SKIN,BED,
  // For the picture of the shapes: everything the next steps push with.
  trace(on){traced=on?[]:null;return traced;},load:(s,c)=>{const b=load(makeBody(),s,c,{x:s.x,y:s.y,heave:s.heave||0,theta:s.theta,heel:s.heel||0,pitch:s.pitch||0});b.bars=barsOf(s,c,recordOf(s)).slice();extents(b);return b;},slice};
 if(root.SailingWorld)root.SailingWorld.contact=sense;
