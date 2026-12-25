@@ -232,7 +232,7 @@ Værktøjerne står samlet i `assets/gear-panel.js`, og `assets/gear-view.js` te
 
 M/F Lillebjørn sejler mellem Faaborg og Bjørnø. I spillet er den en motorbåd med sin egen kommandobro. Længden på 12,50 m, bredden på 4,23 m, dybgangen på 2,03 m og pladsen til 20 passagerer eller én lille bil er [offentliggjorte tal](https://www.ferry-site.dk/ferry.php?id=lillebj%C3%B8rn1994&lang=da). Motoren er én [Perkins M215C på 158 kW](https://www.faergejournalen.dk/Oe_faerger/lillebjoern_1994.html), og [AIS har vist 8,5 knob](https://shipinfo.net/topos/vessel/mmsi/219004145) på ruten på 3,3 km. Der er ingen offentliggjort topfart. Vægten på cirka 22 ton, skruens størrelse, bovpropellens kraft og rampens mål og tider er skøn.
 
-I havnene dæmper moler og kajer bølgerne. Spillet ser efter åbent vand i 16 retninger fra hvert sted, og et bassin med land næsten hele vejen rundt får kun en tiendedel af søen udenfor. Færgens træghed og dæmpning mod rulning er skøn ud fra vægt og bredde: Ét rul varer cirka 4,5 sekunder og dør ud efter få svingninger.
+I havnene dæmper moler og kajer bølgerne. Spillet ser efter åbent vand i 16 retninger fra hvert sted, og et bassin med land næsten hele vejen rundt får kun en tiendedel af søen udenfor. Færgens stivhed og dæmpning mod rulning er skøn ud fra vægt og bredde. Hun retter sig langsomt op uden at svinge over til den anden side. Med fuldt ror frem og tilbage ved 4 knob krænger hun højst cirka 1,3 grader, og et vindstød på 10 m/s giver under én grad.
 
 | Tast | Virkning |
 | --- | --- |

@@ -97,10 +97,16 @@ Runden 25. december. Ni scener blev taget fra rigtige film og stillet op med sam
 | 25 | Både lå skævt og langt fra kajen, når de var fortøjet | Linerne blev halet til deres længde ved ankomsten | Hver line hales, til den passer til en båd, der ligger langs kajen | Turbåden ligger 3° skævt ved én plads i Faaborg, og AC-bådene er for brede til pladserne |
 | 26 | Kajerne var tomme | Der var kun huse og biler | Mennesker, cykler, tov og kasser i alle tre havne. De to laveste grafikniveauer har dem ikke | De går ikke omkring |
 | 27 | Både og biler i havnen var kantede klodser | Bådene var trukket op af få, lige flader, og bilerne var kasser | Bådene har runde sider, rund hæk og afrundede kahytter. Bilerne har karrosseri, hjul, ruder og tag | Alle biler har samme form |
+| 28 | Propelvandet var bølger og skum oven på vandet | Effekten var tegnet på overfladen og vidste ikke, hvor propellen sad | Strømmen starter ved propellen i dens rigtige dybde, bliver bredere og langsommere og stiger op. Hvor den når op, løfter den vandet i runde kupler med blank midte og skum i kanten. Bobler gør vandet lysere. Styrken følger omdrejninger, propelstørrelse, dybde og fart | Fortøjede både i havnen bliver ikke skubbet. På de laveste niveauer flyder skumtrådene ikke med. Laveste niveau har kun flade skiver ved færgen |
+| 29 | De andre både med motor havde ingen strøm nedefra | Deres propelvand var hvirvler tegnet på overfladen, og sejlbådenes motor havde næsten intet | De bruger samme fysik med deres egne propeller. Jetskien har en stråle. Strømmen skubber til andre både, bøjer og skum | Bølgerne fra strømmen er tegnet og ikke regnet som vand |
+| 30 | Vandet lignede brosten i let vind | De korte bølger havde samme skarpe toppe, uanset hvor svag vinden var | Toppene er nu kun så skarpe, som vinden gør dem | Set lige ovenfra kan man ane et vævet mønster |
+| 31 | Krusningerne bag en langsom båd var lige streger | De tog ikke hensyn til de andre bølger | De bøjes og brydes af de korte bølger | |
+| 32 | Bjælken dækkede vandet bag færgens hæk | Kameraet hang for tæt på hende | Det trækker sig tilbage, når der er gas på, og kommer ind igen i neutral | |
+| 33 | Skummet i skruevandet lå som løse prikker | Hver prik blev tegnet for sig, uden noget imellem | Tæt skum hænger sammen i bløde folder, der følger trådene i vandet | Langs færgens side er skummet stadig klumpet. I virkeligheden er det et net af tynde tråde |
 
 Nr. 16-22 blev fundet til sidst, da alle både blev sejlet i let og hård vind.
 
-Vandet fra propellen vælder nu op i flade, runde skiver som kogende vand i stedet for små bjerge.
+Vandet fra propellen vælder nu op nedefra som kogende vand, se række 28 og 29.
 
 ## Fart mod rigtige tal
 

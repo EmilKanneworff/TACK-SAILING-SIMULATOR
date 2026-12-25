@@ -60,6 +60,22 @@ test('a rough sea neither capsizes the ferry nor breaks the numbers', () => {
   between(heel, 1, 14, 'greatest heel');
 });
 
+// The owner wants her big and heavy, and steady in the harbour.
+test('in the harbour she hardly leans, however the wheel is thrown over', () => {
+  let heel = 0;
+  const swing = t => t < 6 ? 0 : Math.floor((t - 6) / 4) % 2 ? -1 : 1, s = ferry({ y: -2600 });
+  for (let i = 0; i < 26 * 60; i++) { sail(s, 1 / 60, { throttle: .4 }, { steer: swing(i / 60) }); heel = Math.max(heel, Math.abs(s.heel / D)); }
+  between(heel, .2, 1.7, 'heel with the wheel over and over at four knots');
+});
+test('gusts in the harbour move her less than a degree, and a push dies without a second roll', () => {
+  const env = { ...calm, speed: 10, direction: 250, gusts: .4, waveHeight: .8, chop: .35, shelter: true };
+  let heel = 0, pitch = 0;
+  sail(ferry({ x: -14, y: 96, theta: .9 }, env), 30, {}, { env, each: b => { heel = Math.max(heel, Math.abs(b.heel / D)); pitch = Math.max(pitch, Math.abs(b.pitch / D)); } });
+  assert.ok(heel < 1 && pitch < .5, `${heel} and ${pitch}`);
+  const s = sail(ferry(), 5, {});let back = 0;s.heel = 3 * D;sail(s, 10, {}, { each: b => { back = Math.min(back, b.heel / D); } });
+  assert.ok(back > -.3 && Math.abs(s.heel / D) < .1, `she swings ${back} the other way`);
+});
+
 test('each step on the engine order gives its own speed', () => {
   // Measured 4.2, 5.9, 7.2 and 8.4 knots ahead.
   for (const [throttle, low, high] of [[.25, 3.6, 4.8], [.5, 5.2, 6.5], [.75, 6.6, 7.8]])

@@ -39,7 +39,7 @@
     constructor(scene){
       const T=this.T=scene.T;this.parent=scene.scene;this.count=scene.isRemoteActor?110:340;
       this.water=new Pool(this.count);this.smoke=new Pool(scene.isRemoteActor?24:90);
-      this.due={race:0,bow:0,smoke:0};this.turn=0;
+      this.due={smoke:0};this.turn=0;
       const n=this.count,g=this.sheet=new T.BufferGeometry(),uv=[],index=[];
       for(let i=0;i<n;i++){uv.push(0,0,.5,0,.5,1,0,1);const k=i*4;index.push(k,k+1,k+2,k,k+2,k+3);}
       this.position=new T.BufferAttribute(new Float32Array(n*12),3).setUsage(T.DynamicDrawUsage);this.color=new T.BufferAttribute(new Float32Array(n*16),4).setUsage(T.DynamicDrawUsage);
@@ -56,41 +56,13 @@
       this.parent.add(this.waterMesh,this.smokeMesh);
     }
     random(){this.turn=(this.turn+.61803399)%1;return this.turn;}
-    emitWater(scene,s,x,z,flowX,flowZ,size,life,strength,drag=.055,boil=false,swell=1){
-      const at=scene.P.bodyPoint(s,{x,y:0,z}),a=scene.P.axes(s.theta),jitter=(Math.random()-.5)*.62;
-      const f=flowX-flowZ*jitter,r=flowZ+flowX*jitter;
-      this.water.add({run:0,boil,swell,spin:this.random()*6.283,x:at.x,y:at.y,vx:f*a.fx+r*a.rx,vy:f*a.fy+r*a.ry,drag,size:size*(.8+.5*this.random()),life:life*(.8+.4*this.random()),strength,ox:s.waterX||0,oy:s.waterY||0});
-    }
     update(scene,s,dt,env){
-      const m=s.motor||{},shaft=m.shaft||0,bow=m.bow||0,wash=Math.abs(m.wash||0),load=Math.min(1,Math.abs(m.thrust||0)/15000),half=scene.halfBeamAt(-5);
+      const m=s.motor||{},shaft=m.shaft||0;
       if(dt>0){
         const detail=scene.graphicsProfile?.reflectionSize===0?.55:1;
-        // Ahead: the race leaves under the stern, bent by the rudder.
-        const power=Math.abs(shaft)*(.35+.65*Math.sqrt(load));
-        this.due.race+=dt*detail*17*clamp(power*1.7,0,1)*(Math.abs(shaft)>.03);
-        // Under way the ship runs out from over its race, which is drawn into a
-        // lane no wider than the hull. Lying still it wells up all round.
-        const running=clamp(Math.hypot(s.vx-(s.waterX||0),s.vy-(s.waterY||0))/3.2,0,1);
-        while(this.due.race>1){this.due.race--;
-          const across=(Math.random()-.5)*2,drag=.05/Math.max(.3,Math.abs(shaft));
-          if(shaft>0){const bend=.75*(s.rudder||0),v=(.7+wash*.85)*(1-.45*across*across);
-            // Positive rudder sends the race to starboard of the wake. The
-            // water wells up under the stern and boils outwards as it drifts aft.
-            this.emitWater(scene,s,-6.5-1.3*Math.random(),across*(1.0+.5*power),-v*Math.cos(bend),v*Math.sin(bend)+across*(.35+.5*power)*(1-.75*running),(1.15+.75*power)*(1-.28*running),13,(.5+.5*power)*(1-.18*running),drag,true,1-.55*running);
-          }else{const side=across<0?-1:1,v=.7+2.2*power,under=Math.random();
-            // Astern: the water is thrown forward, wells up beside the stern and
-            // rolls on along both sides of the hull and outwards.
-            this.emitWater(scene,s,-6.1+3.4*under,side*(half*(.75+.25*under)+.45+.5*Math.random()),v*(.55+.45*under),side*(.45+.75*Math.random()),1.05+.75*power,9,.5+.5*power,drag,true);}
-        }
-        // The tunnel blows out on one side and draws in on the other.
-        this.due.bow+=dt*detail*30*Math.abs(bow)*(m.bowForce?1:0);
-        while(this.due.bow>1){this.due.bow--;
-          const out=-Math.sign(bow),jet=scene.model.propulsion.bowPosition.x,reach=scene.halfBeamAt(jet),grip=.45+.55*clamp(Math.abs(m.bowForce||0)/(scene.model.propulsion.bowThrust||1),0,1);
-          this.emitWater(scene,s,jet+(this.random()-.5)*.55,out*(reach+.25),(this.random()-.5)*.7,out*(3.4+1.2*this.random())*grip,.62,6,.8*Math.abs(bow),.16);
-          // White water boils up against the hull before it spreads and calms.
-          if(this.turn>.45)this.emitWater(scene,s,jet+(this.random()-.5)*1.1,out*(reach+.2+.6*this.random()),(this.random()-.5)*.9,out*(.5+.7*this.random())*grip,.8,1.3,1.5*Math.abs(bow),.5);
-          if(this.turn<.3)this.emitWater(scene,s,jet+(this.random()-.5)*1.4,-out*(reach+1.5),0,out*.9,.38,1.3,.30);
-        }
+        // The race itself is counted in prop-race.js. Where there is no foam map to
+        // draw it in, each dome that wells up is a flat disc of foam here.
+        if(scene.race)scene.race.born=scene.foamMap?.covers(scene)?null:d=>this.water.add({run:0,boil:true,swell:.8,spin:this.random()*6.283,x:d.x,y:d.y,vx:d.vx,vy:d.vy,drag:.3,size:1.25*d.R,life:7+4*this.random(),strength:.35+.6*d.white,ox:s.waterX||0,oy:s.waterY||0});
         // Diesel: a thin grey haze when steady, dark smoke when the engine
         // is asked for more than the turbo can follow, or reversed.
         const change=clamp(Math.abs((m.throttle||0)-shaft)*1.5,0,1)*(Math.abs(m.throttle||0)>Math.abs(shaft)||(m.throttle||0)*shaft<0?1:.15);

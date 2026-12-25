@@ -138,7 +138,8 @@
         if(!mesh.visible||distance>260&&item.placed)continue;
         item.placed=true;
         const fast=buoy.id===held,wind=s.wind||{};
-        mesh.position.y=this.scene.P.waveHeightAt(buoy.x,buoy.y,s.time,env)-(fast?.10:0);
+        const run=this.scene.dragFloat(item,buoy.x,buoy.y,distance,s.time,fast?0:.7);
+        mesh.position.set(buoy.x+run.offX,this.scene.P.waveHeightAt(buoy.x,buoy.y,s.time,env)-(fast?.10:0),-buoy.y-run.offY);
         // The pick-up line streams to leeward; a moored boat pulls the buoy.
         mesh.rotation.set(.10*Math.sin(s.time*1.3+buoy.x),fast?Math.atan2(s.y-buoy.y,s.x-buoy.x):Math.atan2(wind.vy||0,wind.vx||1),.08*Math.sin(s.time*1.7+buoy.y));
       }
