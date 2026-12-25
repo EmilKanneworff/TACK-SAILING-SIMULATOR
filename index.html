@@ -1604,14 +1604,10 @@ const TAU=Math.PI*2, clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
 const {FIRST_PERSON_CAMERA}=global.SailingSettings;
 const VIEW_DISTANCE=8000, WATER_RADIUS=11000, REMOTE_BOAT_RANGE=1850;
 // Light that comes back up out of the water, per unit of light from the sky.
-  // The coastal Baltic returns about two parts in a hundred, most of it green,
-  // for the water is full of algae and yellow with matter from the land.
-  const SEA_COLOURS={
-    1:{seaDeep:[.36,.30,.33],seaSun:[.004,.014,.008],seaShoal:[.066,.098,.062]},
-    2:{seaDeep:[.36,.36,.34],seaSun:[.003,.026,.021],seaShoal:[.060,.124,.090]},
-    3:{seaDeep:[.54,.60,.58],seaSun:[.010,.092,.070],seaShoal:[.078,.196,.146]}
-  };
-  const GRAPHICS_PROFILES={
+// The coastal Baltic returns about two parts in a hundred, most of it green,
+// for the water is full of algae and yellow with matter from the land.
+const SEA_COLOUR={seaDeep:[.36,.30,.33],seaSun:[.004,.014,.008],seaShoal:[.066,.098,.062]};
+const GRAPHICS_PROFILES={
   // Chosen by hand only. Auto stops at high.
   ultra:{waterSegments:240,waterFade:[330,620],waterOptics:[260,560],waterDetail:1.1,pixelRatio:2,pixelBudget:5_200_000,scale:1,
     detailRanges:[240,700,2400],fixtureRange:320,shadows:true,reflectionSize:1024,reflectionInterval:.016,shoreFoam:true,birds:true,ambientFoam:true,rainDrops:1100},
@@ -1770,8 +1766,7 @@ class SailingScene {
     const sky=this.sky.material.uniforms;
     this.waterUniforms={...this.hullWater.uniforms,...this.foamMap.uniforms,...this.slowWake.uniforms,skyPhoto:{value:sky.skyPhoto.value},skyOvercast:{value:sky.skyOvercast.value},overcastMix:sky.overcastMix,photoMix:sky.photoMix,skyBlue:sky.top,skyCloud:sky.cloudColor,cloudCover:sky.cover,windFieldFrom:{value:null},windFieldTo:{value:null},windFieldBlend:{value:0},windFieldEnabled:{value:0},windSeedPhase:{value:0},waveShelterEnabled:{value:0},waveExposureFrom:{value:null},waveExposureTo:{value:null},waveFrom:{value:new T.Vector3(0,1,1)},waveTo:{value:new T.Vector3(0,1,1)},waveBlend:{value:1},waveWindAngles:{value:new T.Vector2()},waveSpread:{value:new T.Vector2(1,1)},seaRipples:{value:1},waveCoupled:{value:new T.Vector2()},windWaveScale:{value:1},waveFlow:{value:new T.Vector2(0,1)},rippleNormals:{value:global.SailingWaterDetail.texture(T)},detailAxis:{value:new T.Vector2(0,1)},detailShare:{value:1},whitecap:{value:new T.Vector3(1,0,1)},bathymetryMap:{value:bathymetryMap},waterView:{value:0},brightest:{value:2.30},boatShade:{value:null},boatShadeMatrix:{value:new T.Matrix4()},boatShadeOn:{value:0},time:{value:0},sea:{value:.4},windSpeed:{value:5},windDirection:{value:0},gustStrength:{value:.2},rain:{value:0},fogDensity:{value:.0018},sunStrength:{value:1},sunTint:{value:new T.Color('#fff0d6')},
       sunDir:{value:this.V(-.45,.72,-.52).normalize()},nearColor:{value:new T.Color('#138c96')},deepColor:{value:new T.Color('#277b98')},horizonColor:{value:new T.Color('#c1e1e6')},seaDeep:{value:new T.Vector3()},seaSun:{value:new T.Vector3()},seaShoal:{value:new T.Vector3()},hullInverse:{value:new T.Matrix4()},hullBounds:{value:new T.Vector4(-2.1,2.2,.685,.222)},hullSize:{value:4.23},hullDeck:{value:new T.Vector2()},hullStations:{value:Array.from({length:16},()=>new T.Vector4())},hullForm:{value:Array.from({length:16},()=>new T.Vector2())},hullStationCount:{value:0},hullCount:{value:1},hullOffsets:{value:new T.Vector2(0,0)},cockpitBox:{value:new T.Vector4(-1.25,.32,.35,.015)},cockpitWet:{value:0},cockpitRadius:{value:.12},cockpitNose:{value:new T.Vector2()}};
-    const colour=SEA_COLOURS[new URLSearchParams(global.location?.search||'').get('vand')]||SEA_COLOURS[1];
-    for(const key in colour)this.waterUniforms[key].value.set(...colour[key]);
+    for(const key in SEA_COLOUR)this.waterUniforms[key].value.set(...SEA_COLOUR[key]);
     Object.assign(this.waterUniforms,{windChopDrift:{value:new T.Vector4()},
       waterDetail:{value:1},waterFade:{value:new T.Vector2()},waterOptics:{value:new T.Vector2()},waveManaged:{value:new T.Vector2()},waveSeed:{value:new T.Vector2()},wavePathFrom:{value:null},wavePathTo:{value:null},
       chopFrom:{value:this.V(1,1,this.P.CREST_BEND)},chopTo:{value:this.V(1,1,this.P.CREST_BEND)},
