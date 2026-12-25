@@ -91,9 +91,10 @@ test('the rig steers her: forward to bear off, aft to luff', () => {
   assert.ok(s.heel > 4 * D, 'and his feet press the inner rail down');
 });
 
-// On film a tack on a board this wide takes five to seven seconds from the first
-// step to full pull (Windsurf University, "How To Tack", 1:00 to 1:07), and a carved
-// gybe four to six (GetWindsurfing, "Carve Gybe Demo", 0:08 to 0:13).
+// On film a carved gybe takes about six seconds, from clew first to the sail on its
+// new side (GetWindsurfing, "Carve Gybe Demo", 0:09 to 0:15). The film of the tack
+// (Windsurf University, "How To Tack") is cut and has pauses in it, so there the
+// time is a judgement: the same number of steps, and so about as long.
 test('she tacks and gybes with the sail on its new side within seven seconds', () => {
   for (const [name, wind, from, to, act] of [['tack', 6, 60, -60, 'tack'], ['gybe', 9, 125, -125, 'gybe']]) for (const difficulty of ['easy', 'hard']) {
     const b = board(from, sea(wind, .2, difficulty), { throttle: difficulty === 'hard' ? .72 : 1 }), s = sail(b, 15), side = s.motor.lee;
@@ -109,7 +110,8 @@ test('hauled too hard on Svær he is thrown in, and the wind lifts him up again'
   // He planes with the boom where it pulls best, and then hauls it all the way in.
   sail(b, 30, (s, t) => ({ throttle: up ? .4 : t < 12 ? lever(s) : 1 }), (s, t) => { acts.add(s.motor.act); if (!fell && s.motor.act === 'fall') fell = t; if (fell && !up && s.motor.act === 'sail') up = t; });
   // He swims the rig round until the mast lies to windward, and that takes its time
-  // on Svær. Then six seconds as on film ("How to water start", 1:52 to 1:58).
+  // on Svær. Then six seconds as on film ("How to water start", from the
+  // heel on the board at 2:09 till he is up at 2:15).
   assert.ok(fell > 0, 'he falls'); between(up - fell, 6, 11, 'seconds until he sails again');
   assert.ok(['fall', 'swim', 'climb', 'sail'].every(act => acts.has(act))); assert.equal(b.s.motor.start, true, 'by water start');
   // On Let he eases the sail himself in the same wind.
