@@ -297,6 +297,8 @@
       if(i&&j){const b=i*(sides+1)+j,c=b-sides-1;index.push(c-1,c,b-1,c,b,b-1);}}});
     const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(position,3));g.setAttribute('normal',new T.Float32BufferAttribute(normal,3));g.setIndex(index);kit.add(g,color);
   }
+  // How far aft on the boom the harness lines sit. The physics hangs him there.
+  const LINES=global.SailingBoard?.HANG.aft??.355;
   // Mast, boom and ropes: stiff, and built again only for another sail.
   function spars(T,C){
     const kit=new global.SailingBoatDetails.Kit(T),{B,L,bend}=C,mast=range(.02,1,18).map(t=>[bend(t*L),t*L,0]);
@@ -308,7 +310,7 @@
     const end=B+.05;
     for(const side of [-1,1]){const at=d=>[-d,boomY(d),side*boomHalf(B,d)],line=(a,b,n)=>range(a,b,n).map(at);
       hose(kit,[at(0),...line(.02,.12,3),...line(.17,end*.60,12)],.0158,'#1b2022',9);hose(kit,line(end*.59,end,12),.0138,'#3a4246',9);hose(kit,line(end*.585,end*.605,2),.0174,ORANGE,9);
-      for(const o of [-.075,.075]){const d=.40*B+o;hose(kit,line(d-.016,d+.016,2),.0192,BLACK,9);}}
+      for(const o of [-.075,.075]){const d=LINES*B+o;hose(kit,line(d-.016,d+.016,2),.0192,BLACK,9);}}
     // Front: the clamp round the mast with its lever.
     const f=bend(HEIGHT);loft(kit,[{x:f-.012,y:HEIGHT-.050,a:.046,b:.036},{x:f-.010,y:HEIGHT-.030,a:.060,b:.050,p:2.6},{x:f-.010,y:HEIGHT+.030,a:.060,b:.050,p:2.6},{x:f-.012,y:HEIGHT+.050,a:.046,b:.036}],BLACK,{sides:14});
     kit.box(f+.036,HEIGHT+.002,.030,.016,.078,.024,ORANGE,0,0,-.12);
@@ -351,11 +353,11 @@
       for(let i=0;i<=N;i++){const u=Math.min(1,i/grip),v=Math.max(0,i-grip)/(N-grip)*.42;for(let q=0;q<3;q++){const axis='xyz'[q],from=HEAD[q];p[i*3+q]=haul?mix(from,haul[axis],u)+down[axis]*(.05*4*u*(1-u)+v):from;}}
     }
     loop(p,k,B,down,hook,near,dt){
-      const N=this.STEPS,mid=.40*B,side=k?-1:1,want=near===side?1:0;
+      const N=this.STEPS,mid=LINES*B,side=k?-1:1,want=near===side?1:0;
       this.tight[k]+=(want-this.tight[k])*(dt>0?1-Math.exp(-dt/.09):1);const t=this.tight[k];
       const d0=mid-.075,d1=mid+.075,z0=side*boomHalf(B,d0),z1=side*boomHalf(B,d1),y0=boomY(d0)-.012,y1=boomY(d1)-.012;
       for(let i=0;i<=N;i++){const u=i/N,v=1-Math.abs(2*u-1),sag=4*u*(1-u),lx=mix(-d0,-d1,u),ly=mix(y0,y1,u),lz=mix(z0,z1,u);
-        let x=lx+down.x*.24*sag**.62,y=ly+down.y*.24*sag**.62,z=lz+down.z*.24*sag**.62;
+        let x=lx+down.x*.33*sag**.62,y=ly+down.y*.33*sag**.62,z=lz+down.z*.33*sag**.62;
         if(t>.001&&hook){const w=Math.min(1,v*1.04),ex=u<.5?-d0:-d1,ey=u<.5?y0:y1,ez=u<.5?z0:z1;x=mix(x,mix(ex,hook.x,w),t);y=mix(y,mix(ey,hook.y,w),t);z=mix(z,mix(ez,hook.z,w),t);}
         p[i*3]=x;p[i*3+1]=y;p[i*3+2]=z;}
     }

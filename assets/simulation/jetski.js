@@ -1,8 +1,8 @@
 /* The jetski: a pump under the seat, a nozzle that steers, and a rider whose
  * weight counts. SI units. The bottom is that of powerboat.js, strip by strip.
  * The pump draws water in at the speed she makes and throws it out faster. The
- * nozzle turns the whole jet, so she steers well with power on and hardly at
- * all without. When the inlet leaves the water there is nothing to throw.
+ * nozzle turns the whole jet, so she steers well with power on. Without it the
+ * engine holds a little back for the turn. When the inlet leaves the water there is nothing to throw.
  */
 (function(install){
  if(typeof module!=='undefined'&&module.exports)module.exports=install;
@@ -37,11 +37,17 @@ function prepare(s,c,control,dt){
  const gas=easy?(m.aloft>.1?.35:1)*(1-.38*Math.abs(steer)*smooth(15,28,way)):1;
  m.turning=move(m.turning,gas,dt*(gas<m.turning?4:1.6));
  e.order=m.order*m.turning;
- // The rider feels the stern begin to go and gives with the bars.
+ // With the lever let go at speed and the bars over, the engine keeps some water
+ // running through the nozzle, as it does on a modern craft. She slows and turns.
+ m.assist=move(m.assist||0,m.off||m.order<-.04?0:p.assist*smooth(.25,.9,Math.abs(steer))*smooth(3,6,way),dt/.35);
+ if(m.assist>.04&&e.order<m.assist)e.order=m.assist;
  const slip=way>4?Math.abs(Math.atan2(vx*sin-vy*cos,way))/D:0,b=c.bottom;
- m.ease=1-(easy?.95:.85)*smooth(b.slipFrom,b.slipTo,slip)*smooth(5,10,way);
+ // The rider feels the stern begin to go and gives with the bars, and does not
+ // pull harder round than arms and knees can hold.
+ const pull=Math.abs(s.omega||0)*Math.max(0,way)/9.81,q0=c.rider;
+ m.ease=(1-(easy?.95:.85)*smooth(b.slipFrom,b.slipTo,slip)*smooth(5,10,way))*(1-.8*smooth(...q0.holds,pull));
  // The bucket drops over the nozzle to stop and to go astern.
- m.bucket=move(m.bucket,m.order>.04?1:m.order<-.04?-1:0,dt/p.bucket);
+ m.bucket=move(m.bucket,e.order>.04?1:m.order<-.04?-1:0,dt/p.bucket);
  const wish=m.off?0:Math.abs(e.order)<.04?p.idle:mix(p.idle,p.limit*(m.order<0?.62:1),Math.abs(e.order));
  e.target=wish;e.gear=m.bucket<-.3?-1:1;
  root.SailingPowerboat.setTrim(m,p.trim,ask,way,Math.abs(steer),dt);

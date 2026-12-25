@@ -92,7 +92,7 @@
       ['Shift + ↑ / ↓','Trim dysen op / ned.'],
       ['O','Auto-trim til og fra.'],
       ['X · M','Brems til stop · Fortøj ved en bro, eller kast los']],tips:[
-      ['Giv gas for at styre.','Uden gas er der næsten ingen stråle, og så glider den ligeud, selv om du drejer styret. Er du på vej mod noget, så giv lidt gas og drej væk.'],
+      ['Giv gas for at styre.','Det er strålen, der drejer båden. Slipper du gassen i fart, holder motoren lidt kraft til svinget, men den drejer mindre. Langsomt og uden gas glider den ligeud, så giv lidt gas for at dreje.'],
       ['Sving.','Føreren læner sig selv indad. Fra 40 knob vender den helt rundt på godt fire sekunder og mister en del fart.'],
       ['Bølger.','Den hopper let. Når den er i luften, suger pumpen luft, og motoren løber op i omdrejninger. På Let slipper føreren selv gassen. På Svær gør du det.'],
       ['Hvis du vælter.','Føreren falder af, og snoren om håndleddet stopper motoren. Den rettes op, og føreren kravler op igen bagfra.'],
@@ -120,7 +120,7 @@
       if(m.wetArea<.03&&way>10)return ['I luften',helm.easy?'Føreren slipper gassen, til den lander':'Slip gassen, og hold styret lige, til den lander',!helm.easy];
       if(m.slam>1.8&&way>20)return ['Hårdt slag mod bølgen','Slip lidt af gassen, og skær bølgerne skråt',true];
       if(gas<-.03)return ['Bakker','Styr med ← og →',false];
-      if(gas<.03)return Math.abs(way)<.8?['Ligger stille','Hold ↑ for at give gas',false]:way>12?['Glider uden gas','Uden gas virker styret næsten ikke. Giv lidt gas for at dreje',true]:['Glider','Hold ↓ for at bremse',false];
+      if(gas<.03)return Math.abs(way)<.8?['Ligger stille','Hold ↑ for at give gas',false]:way>12?['Glider uden gas','Den drejer mindre uden gas. Giv gas for et skarpere sving',false]:['Glider','Hold ↓ for at bremse',false];
       if(way<6&&gas<.25)return ['Havnefart','Så langsomt laver den næsten ingen bølger',false];
       if(way<15)return ['Stævnen løfter sig','Hold gassen, så kommer den op at plane',false];
       if((m.trim||0)/DEG>6.5)return ['Dysen peger for højt','Stævnen hopper. Trim ned med Shift og ↓',true];

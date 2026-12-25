@@ -20,16 +20,19 @@
   // The same wave always has the same beat, whatever wind it was chosen for.
   const chance=(i,j,n)=>{let t=Math.imul(i*7919+j*104729+n*1299709|0,0x6D2B79F5);t=Math.imul(t^t>>>15,1|t);t^=t+Math.imul(t^t>>>7,61|t);return ((t^t>>>14)>>>0)/4294967296;};
   // The trains a wind along `bearing` raises. Equal slope for every octave, and
-  // the shorter the wave the more its direction may stray from the wind.
+  // the shorter the wave the more its direction may stray from the wind. Across
+  // the wind the sea slopes .7 to .9 as much, in variance, as along it: Cox and
+  // Munk (1954) measured .003+.00192 U and .00316 U. Waves that all run with the
+  // wind have crests like long scratches.
   function trainsFor(piece,bearing){
     const {side,from,to}=PIECES[piece],octaves=Math.log2(to/from),rings=8,lanes=TRAINS/rings,seen=new Set(),out=[];
     for(let r=0;r<rings;r++)for(let l=0;l<lanes;l++){
       const at=(r+.15+.7*chance(r,l,1+piece))/rings,length=to*Math.pow(2,-octaves*at),k=side/length;
-      const wide=piece?.72+.30*at:.46+.26*at,u=(l+.12+.76*chance(r,l,5+piece))/lanes*2-1,turn=wide*(1.05*u+.85*u*u*u);
+      const wide=piece?1.18+.24*at:.88+.30*at,u=(l+.12+.76*chance(r,l,5+piece))/lanes*2-1,turn=wide*u;
       const i=Math.round(k*Math.cos(bearing+turn)),j=Math.round(k*Math.sin(bearing+turn)),key=i*4096+j;
       if(seen.has(key))continue;seen.add(key);
       const n=Math.hypot(i,j),edge=Math.min(1,.35+2.6*at)*Math.min(1,.45+2.2*(1-at));
-      out.push({key,i,j,phase:TAU*chance(i,j,9+piece),number:TAU*n/side,slope:edge*(.55+.9*chance(i,j,11+piece))*Math.exp(-.35*(turn/wide)**2)});
+      out.push({key,i,j,phase:TAU*chance(i,j,9+piece),number:TAU*n/side,slope:edge*(.55+.9*chance(i,j,11+piece))});
     }
     const sum=Math.sqrt(out.reduce((s,w)=>s+w.slope*w.slope/2,0));
     // Slope one in all, so amplitude is slope over wave number.

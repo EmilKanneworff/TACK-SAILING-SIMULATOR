@@ -75,10 +75,13 @@ test('she carves: in under the turn, tight, and upright again after', () => {
   }
 });
 
-test('without power the bars do next to nothing', () => {
-  const turn = throttle => { const s = running(28); drive(s, 1, { throttle: .6 }); const from = s.theta; drive(s, 1.5, { throttle }, { steer: 1 }); return Math.abs(from - s.theta) / D; };
-  const off = turn(0), on = turn(.8);
-  assert.ok(on > 3 * off, `with power ${on}, without ${off}`);
+test('with the lever let go she turns less and slows, and at walking pace hardly at all', () => {
+  const turn = (knots, throttle) => { const s = running(knots); drive(s, 1, { throttle: knots > 15 ? .6 : .12 }); const from = s.theta, pace = speed(s); drive(s, 1.5, { throttle }, { steer: 1 }); return [Math.abs(from - s.theta) / D, speed(s) / pace]; };
+  const [on] = turn(28, .8), [off, left] = turn(28, 0);
+  between(off / on, .35, .8, 'share of the turn she makes without the lever');
+  assert.ok(left < .85, 'she slows: ' + left);
+  const [slow] = turn(4, .5), [drift] = turn(4, 0);
+  assert.ok(slow > 2.2 * drift, `at 4 knots with power ${slow}, without ${drift}`);
 });
 
 test('the bucket stops her and takes her slowly astern', () => {
