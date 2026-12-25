@@ -1764,20 +1764,17 @@ class SailingScene {
     const bathymetryMap=new T.DataTexture(depth.data(),depth.width,depth.height,T.RGBAFormat);
     bathymetryMap.minFilter=bathymetryMap.magFilter=T.LinearFilter;bathymetryMap.needsUpdate=true;
     const sky=this.sky.material.uniforms;
-    this.waterUniforms={...this.hullWater.uniforms,...this.foamMap.uniforms,...this.slowWake.uniforms,skyPhoto:{value:sky.skyPhoto.value},skyOvercast:{value:sky.skyOvercast.value},overcastMix:sky.overcastMix,photoMix:sky.photoMix,skyBlue:sky.top,skyCloud:sky.cloudColor,cloudCover:sky.cover,windFieldFrom:{value:null},windFieldTo:{value:null},windFieldBlend:{value:0},windFieldEnabled:{value:0},windSeedPhase:{value:0},gustShift:{value:new T.Vector2()},waveShelterEnabled:{value:0},waveExposureFrom:{value:null},waveExposureTo:{value:null},waveFrom:{value:new T.Vector3(0,1,1)},waveTo:{value:new T.Vector3(0,1,1)},waveBlend:{value:1},waveWindAngles:{value:new T.Vector2()},seaRipples:{value:1},waveCoupled:{value:new T.Vector2()},windWaveScale:{value:1},waveFlow:{value:new T.Vector2(0,1)},rippleNormals:{value:global.SailingWaterDetail.texture(T)},...(this.shortSea=new global.TackShortSea.ShortSea(this.renderer,T)).uniforms,detailAxis:{value:new T.Vector2(0,1)},detailShare:{value:1},whitecap:{value:new T.Vector4(1,0,1,1)},bathymetryMap:{value:bathymetryMap},waterView:{value:0},brightest:{value:2.30},boatShade:{value:null},boatShadeMatrix:{value:new T.Matrix4()},boatShadeOn:{value:0},time:{value:0},sea:{value:.4},windSpeed:{value:5},windDirection:{value:0},gustStrength:{value:.2},rain:{value:0},fogDensity:{value:.0018},sunStrength:{value:1},sunTint:{value:new T.Color('#fff0d6')},
+    this.waterUniforms={...this.hullWater.uniforms,...this.foamMap.uniforms,...this.slowWake.uniforms,skyPhoto:{value:sky.skyPhoto.value},skyOvercast:{value:sky.skyOvercast.value},overcastMix:sky.overcastMix,photoMix:sky.photoMix,skyBlue:sky.top,skyCloud:sky.cloudColor,cloudCover:sky.cover,windFieldFrom:{value:null},windFieldTo:{value:null},windFieldBlend:{value:0},windFieldEnabled:{value:0},windSeedPhase:{value:0},gustShift:{value:new T.Vector2()},waveShelterEnabled:{value:0},waveExposureFrom:{value:null},waveExposureTo:{value:null},waveBlend:{value:1},seaRipples:{value:1},waveCoupled:{value:new T.Vector2()},windWaveScale:{value:1},waveFlow:{value:new T.Vector2(0,1)},rippleNormals:{value:global.SailingWaterDetail.texture(T)},...(this.shortSea=new global.TackShortSea.ShortSea(this.renderer,T)).uniforms,detailAxis:{value:new T.Vector2(0,1)},detailShare:{value:1},whitecap:{value:new T.Vector4(1,0,1,1)},bathymetryMap:{value:bathymetryMap},waterView:{value:0},brightest:{value:2.30},boatShade:{value:null},boatShadeMatrix:{value:new T.Matrix4()},boatShadeOn:{value:0},time:{value:0},sea:{value:.4},windSpeed:{value:5},windDirection:{value:0},gustStrength:{value:.2},rain:{value:0},fogDensity:{value:.0018},sunStrength:{value:1},sunTint:{value:new T.Color('#fff0d6')},
       sunDir:{value:this.V(-.45,.72,-.52).normalize()},nearColor:{value:new T.Color('#138c96')},deepColor:{value:new T.Color('#277b98')},horizonColor:{value:new T.Color('#c1e1e6')},seaDeep:{value:new T.Vector3()},seaSun:{value:new T.Vector3()},seaShoal:{value:new T.Vector3()},hullInverse:{value:new T.Matrix4()},hullBounds:{value:new T.Vector4(-2.1,2.2,.685,.222)},hullSize:{value:4.23},hullDeck:{value:new T.Vector2()},hullStations:{value:Array.from({length:16},()=>new T.Vector4())},hullForm:{value:Array.from({length:16},()=>new T.Vector2())},hullStationCount:{value:0},hullCount:{value:1},hullOffsets:{value:new T.Vector2(0,0)},cockpitBox:{value:new T.Vector4(-1.25,.32,.35,.015)},cockpitWet:{value:0},cockpitRadius:{value:.12},cockpitNose:{value:new T.Vector2()}};
     for(const key in SEA_COLOUR)this.waterUniforms[key].value.set(...SEA_COLOUR[key]);
     Object.assign(this.waterUniforms,{windChopDrift:{value:new T.Vector4()},
       waterDetail:{value:1},waterFade:{value:new T.Vector2()},waterOptics:{value:new T.Vector2()},waveManaged:{value:new T.Vector2()},wavePathFrom:{value:null},wavePathTo:{value:null},
-      trainsFrom:{value:global.SailingSea.TRAINS.map(()=>new T.Vector4())},trainsTo:{value:global.SailingSea.TRAINS.map(()=>new T.Vector4())},waveBends:{value:new T.Vector4()},waveLeads:{value:new T.Vector4()},seaSteepness:{value:new T.Vector2()},wavePartHeights:{value:new T.Vector4()},
-      waveShape:{value:new T.Vector4(this.P.CHOP_PERIOD,this.P.SWELL_BEND,this.P.CHOP_PERIOD,this.P.SWELL_BEND)}});
+      trainsFrom:{value:global.SailingSea.TRAINS.map(()=>new T.Vector4())},trainsTo:{value:global.SailingSea.TRAINS.map(()=>new T.Vector4())},waveBends:{value:new T.Vector4()},waveLeads:{value:new T.Vector4()},seaSteepness:{value:new T.Vector2()},wavePartHeights:{value:new T.Vector4()}});
     const trains=global.SailingSea.TRAINS.length,split=global.SailingSea.SPLIT,n=x=>'('+Number(x).toFixed(9)+')';
     const wavesGLSL=`
       ${depth.shader}
       ${global.SailingShelter.shader}
-      uniform vec3 waveFrom,waveTo;uniform float waveBlend;
-      uniform vec2 waveWindAngles,waveCoupled,waveManaged;
-      uniform vec4 waveShape;
+      uniform float waveBlend;uniform vec2 waveCoupled,waveManaged;
       // Wave number east and north, phase now and height of every train, as the
       // physics has them, and the bend of the long and the short sea.
       uniform vec4 trainsFrom[${trains}],trainsTo[${trains}],waveBends;
@@ -6022,9 +6019,7 @@ class SailingScene {
     }
     uniforms.waveShelterEnabled.value=uniforms.windFieldEnabled.value=enabled?1:0;
     uniforms.windSeedPhase.value=wind.seedPhase(env.windSeed);uniforms.gustShift.value.set(env.gustAlong||0,env.gustAcross||0);
-    uniforms.waveFrom.value.set(from.angle,from.period,from.short);uniforms.waveTo.value.set(to.angle,to.period,to.short);uniforms.waveBlend.value=this.P.waveBlendAt(s.time,wp);
-    uniforms.waveShape.value.set(from.shortPeriod??this.P.CHOP_PERIOD,from.swellBend??this.P.SWELL_BEND,to.shortPeriod??this.P.CHOP_PERIOD,to.swellBend??this.P.SWELL_BEND);
-    uniforms.waveWindAngles.value.set(from.windAngle??from.angle,to.windAngle??to.angle);
+    uniforms.waveBlend.value=this.P.waveBlendAt(s.time,wp);
     uniforms.waveManaged.value.set(Number(!!from.managed),Number(!!to.managed));
     const rippleTarget=to.managed?clamp(env.chop,0,1):Number.isFinite(env.waveHeight)?global.SailingSettings.seaShape(env.waveHeight).ripples:1;
     this.seaRipples=reset||this.seaRipples==null?rippleTarget:this.seaRipples+(rippleTarget-this.seaRipples)*(1-Math.exp(-(options.paused?0:dt)/1.5));
