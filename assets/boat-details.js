@@ -201,7 +201,8 @@
   }
 
   const BUILDERS={laser:dinghy,dinghy:racer,yacht:(kit,metal,scene)=>global.TackYacht.fittings(kit,metal,scene),ac75:foiler,ac72:catamaran,
-    ferry:(kit,metal,scene)=>global.TackFerry.fittings(kit,metal,scene),rib:(kit,metal,scene)=>global.TackRib.fittings(kit,metal,scene),jetski:(kit,metal,scene)=>global.TackJetski.fittings(kit,metal,scene),mahogni:(kit,metal,scene)=>global.TackMahogni.fittings(kit,metal,scene)};
+    ferry:(kit,metal,scene)=>global.TackFerry.fittings(kit,metal,scene),rib:(kit,metal,scene)=>global.TackRib.fittings(kit,metal,scene),jetski:(kit,metal,scene)=>global.TackJetski.fittings(kit,metal,scene),mahogni:(kit,metal,scene)=>global.TackMahogni.fittings(kit,metal,scene),
+    windsurfer:(kit,metal,scene)=>global.TackWindsurf.fittings(kit,metal,scene)};
 
   class Fittings{
     constructor(scene){

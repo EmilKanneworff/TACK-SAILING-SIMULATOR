@@ -14,6 +14,10 @@
   const PROPELLERS={core:q=>null,torn:.8,white:1.15,old:1,swell:1,crests:1,sheet:1,trace:.42,sides:1,rise:1.05,along:0,edge:170,wall:360,lift:0,cloud:760,plume:[1.6,.27,1.3,.19],quarter:150},
     SHAFTS={...PROPELLERS,core:(q,turn)=>({half:.08+.05*q.drive+.09*Math.pow(q.age,.7)+.30*turn,last:.45+.03*q.V}),torn:.6,white:.85,old:.6,swell:.35,crests:.45,sheet:1.05,trace:.55,sides:.92,rise:.95,along:.10,edge:520,wall:420,cloud:90,plume:[.7,.09,.6,.07],quarter:40,meet:.25,gap:.27,fan:.19,hem:.72,throw:2.7,climb:.80,chine:true},
     JET={core:(q,turn)=>({half:.30+.05*q.drive+.10*Math.pow(q.age,.7)+.30*turn,last:3.2+.09*q.V}),torn:.10,white:1.1,old:2.2,swell:.42,crests:0,sheet:.62,trace:.80,sides:.42,rise:2.2,along:.26,edge:520,wall:1500,lift:2.2,cloud:620,plume:[.9,.115,.7,.09],quarter:260};
+  // A board weighs a tenth of the others. Her fin leaves one thin white line, and
+  // low, short sheets come out from under the rails. `full` is the wetted area at
+  // which she gives all she has, and `near` keeps the foam close to her.
+  const BOARD={...PROPELLERS,core:(q,turn)=>({half:.05+.05*Math.pow(q.age,.7)+.16*turn,last:.55+.055*q.V}),torn:.55,white:.95,old:.5,swell:.22,crests:0,sheet:.34,trace:.34,sides:.55,rise:.75,along:.22,edge:300,wall:420,lift:0,cloud:170,plume:[.30,.055,.25,.035],quarter:70,chine:true,throw:.75,climb:.55,hem:.9,full:.55,near:.42};
   class Pool{
     constructor(size){this.items=Array.from({length:size},()=>({life:0}));this.next=0;}
     add(values){const p=this.items[this.next];this.next=(this.next+1)%this.items.length;Object.assign(p,values);p.age=0;}
@@ -22,7 +26,7 @@
       q.x+=(q.vx+q.ox)*dt;q.y+=(q.vy+q.oy)*dt;const speed=Math.hypot(q.vx,q.vy)||1e-4,fade=1/Math.sqrt(1+2*q.drag*speed*speed*dt);q.vx*=fade;q.vy*=fade;q.run+=speed*fade*dt;}}
   }
   class FastWater{
-    constructor(scene){this.scene=scene;this.look=scene.model.jet?JET:scene.model.shafts?SHAFTS:PROPELLERS;this.water=new Pool(scene.isRemoteActor?90:220);this.path=[];this.due=[0,0];this.shed=0;this.turn=0;this.near=0;this.wetness=1;}
+    constructor(scene){this.scene=scene;this.look=scene.model.sailboard?BOARD:scene.model.jet?JET:scene.model.shafts?SHAFTS:PROPELLERS;this.water=new Pool(scene.isRemoteActor?90:220);this.path=[];this.due=[0,0];this.shed=0;this.turn=0;this.near=0;this.wetness=1;}
     // How hard she is turning, in g: over nought to starboard. The water she
     // leans on is thrown the other way.
     pull(s){return clamp(-(s.omega||0)*Math.hypot(s.vx,s.vy)/9.81,-1,1);}
@@ -30,6 +34,11 @@
     // Where the machinery drives the water: one entry for each stream.
     streams(s){
       const p=this.scene.model.propulsion,m=s.motor||{};
+      // A fin has no engine. It is the harder pressed, the more water it tears.
+      if(this.scene.model.sailboard){
+        const V=Math.hypot(s.vx-(s.waterX||0),s.vy-(s.waterY||0)),flying=m.foil?clamp(m.lift||0,0,1):0,at=flying>.5?{x:-.55,z:0}:p.positions[0];
+        return [{...at,power:smooth(2.6,9,V)*(.45+.55*clamp(Math.abs(m.bite||0)/420,0,1))*(flying>.5?.5:smooth(.01,.08,m.wetArea||0)),wash:0,way:V>2?1:0,angle:0}];
+      }
       return (m.engines||[]).map((e,i)=>({x:p.positions[i].x,z:p.positions[i].z,power:Math.pow(clamp(Math.abs(e.thrust||0)/4200,0,1),.45)*(e.wet??1),wash:Math.max(0,e.wash||0),way:(e.gear||0)<0?-1:e.gear?1:0,angle:s.rudder||0}));
     }
     // How white the propellers beat the water behind her, from 0 to 1.
@@ -40,14 +49,21 @@
       // Lying still or moving slowly the race wells up in two small swirls.
       const slow=1-smooth(4,8,Math.abs(V)),list=this.streams(s);
       list.forEach((q,i)=>{
-        this.due[i]=(this.due[i]||0)+dt*detail*(3+13*q.power)*slow*(q.way?1:0);
+        this.due[i]=(this.due[i]||0)+dt*detail*(3+13*q.power)*slow*(q.way&&!this.scene.model.sailboard?1:0);
         while(this.due[i]>1){this.due[i]--;
           const across=Math.random()*2-1,v=(.35+q.wash*.62)*(1-.4*across*across)*q.way,jitter=(Math.random()-.5)*.5,back=q.way>0?-.35-.5*Math.random():.5+.9*Math.random();
           const at=P.bodyPoint(s,{x:q.x+back,y:0,z:q.z+across*.16+(q.way<0?Math.sign(q.z)*.25:0)}),f=-v*Math.cos(q.angle),r=v*Math.sin(q.angle)+v*jitter+(q.way<0?Math.sign(q.z)*.4*q.power:0);
           this.water.add({run:0,boil:true,swell:.45+.35*q.power,spin:this.random()*6.283,x:at.x,y:at.y,vx:f*a.fx+r*a.rx,vy:f*a.fy+r*a.ry,drag:.16,size:(.26+.42*q.power)*(.8+.5*this.random()),life:5+4*this.random(),strength:(.16+.80*q.power)*slow,ox:s.waterX||0,oy:s.waterY||0});
         }
       });
-      this.water.age(dt);this.throwDrops(scene,s,a,V,dt,list,env);
+      this.water.age(dt);if(scene.model.sailboard)this.splash(scene,s,a,env);this.throwDrops(scene,s,a,V,dt,list,env);
+    }
+    // Sail and sailor hit the water together, once for each fall.
+    splash(scene,s,a,env){
+      const m=s.motor||{},down=m.act==='fall'&&m.since>.62;if(!down){if(m.act!=='swim')this.wet=false;return;}
+      if(this.wet)return;this.wet=true;const side=m.rider?.side||1,wind=s.wind||{vx:0,vy:0};
+      for(const [x,z,n,rise] of [[-.2,1.3,70,2.6],[.1,2.6,60,1.8],[-.9,2.9,50,1.7]]){const at=scene.P.bodyPoint(s,{x,y:0,z:z*side}),h=scene.P.waveHeightAt(at.x,at.y,s.time,env);
+        scene.shedDrops(s,{x:at.x,y:at.y,h:h+.05,vx:s.vx*.4+a.rx*side*.8,vy:s.vy*.4+a.ry*side*.8,vh:rise,ax:wind.vx*.1,ay:wind.vy*.1,strength:.9},n,1);}
     }
     // The edge where the bottom leaves the water, from the front of the wet part
     // to the stern. Each point throws water aside, most where it first meets.
@@ -76,13 +92,16 @@
       if(own&&V>3.2){const sides=this.edges(scene,s,env,V,low?6:12);this.last=sides;
         sides.forEach((threads,i)=>scene.spraySheet.weave('craft'+i,s.time,threads,{interval:.036,life:.62}));}
       this.shed+=dt;const step=low?.08:.04;if(this.shed<step)return;
-      const elapsed=Math.min(.12,this.shed),wet=clamp((s.motor?.wetArea??2)/2.2,0,1),fast=smooth(5,17,V)*wet;this.shed=0;
+      const elapsed=Math.min(.12,this.shed),wet=clamp((s.motor?.wetArea??2)/(this.look.full??2.2),0,1),fast=smooth(5,17,V)*wet;this.shed=0;
       const wind=s.wind||{vx:0,vy:0},stern=scene.model.hullSections[0][0],half=scene.halfBeamAt(stern),many=scene.isRemoteActor?.4:1;
       if(own&&V>3.2)for(const threads of this.last)for(const p of threads)if(p?.strength>.06)scene.shedDrops(s,{...p,vx:p.vx+s.vx*this.look.along,vy:p.vy+s.vy*this.look.along,vh:p.vh*this.look.rise},(low?26:this.look.edge)*p.strength*elapsed*(low?2:1),.45);
       if(fast<.03)return;
       for(const q of list){
         const power=q.power*fast;if(power<.03)continue;
         const at=scene.P.bodyPoint(s,{x:q.x-.25,y:0,z:q.z}),h=scene.P.waveHeightAt(at.x,at.y,s.time,env);
+        // Behind a fin at speed the water is torn to mist, and the wind takes it
+        // with it to leeward.
+        if(this.look===BOARD){const mist=.9*q.power*smooth(5.5,12,V)*Math.sqrt(wet);if(mist>.05)scene.emitStrutPlume(s,{x:at.x,y:at.y,height:h},.40*V,mist*many,elapsed,wind,low);}
         // Blades near the surface throw a low fan up and aft.
         // The faster she goes, the more of it hangs as a white cloud.
         const cloud=power*(.35+1.3*smooth(13,26,V));
@@ -107,7 +126,7 @@
       const m=actor.model,P=actor.P||this.scene.P,a=P.axes(s.theta),D=map.drift,stern=m.hullSections[0][0],stem=m.hullSections.at(-1)[0];
       const V=(s.vx-(s.waterX||0))*a.fx+(s.vy-(s.waterY||0))*a.fy,sway=(s.vx-(s.waterX||0))*a.rx+(s.vy-(s.waterY||0))*a.ry,motor=s.motor||{},upright=smooth(1.2,.6,Math.abs(s.heel||0));
       const place=(x,z)=>({x:s.x+x*a.fx+z*a.rx-D.x,z:-(s.y+x*a.fy+z*a.ry)-D.z}),w=x=>actor.halfBeamAt(clamp(x,stern,stem));
-      const list=this.streams(s),drive=list.reduce((q,e)=>q+e.power,0)/Math.max(1,list.length),wet=clamp((motor.wetArea??3)/1.6,0,1)*upright;
+      const list=this.streams(s),drive=list.reduce((q,e)=>q+e.power,0)/Math.max(1,list.length),wet=Math.max(clamp((motor.wetArea??3)/(this.look.full??1.6),0,1),motor.foil?.35*(motor.lift||0):0)*upright,near=this.look.near??1;
       const now=place(stern-.35,0),last=this.path[0];
       if(last&&(Math.hypot(now.x-last.x,now.z-last.z)>4||s.time<last.t))this.path.length=0;
       const pull=this.pull(s);
@@ -125,7 +144,7 @@
           const turn=q=>Math.min(1.4,Math.abs(q.sway)*.22+Math.abs(q.pull)*1.1);
           strip(()=>0,q=>w(stern)*.95+.5*q.age,q=>[0,0,.32*semi*q.wet*Math.exp(-q.age/1.0),semi*q.wet],0);
           // Leaning on the water in a turn she throws it out as a broad white sheet.
-          strip(q=>-Math.sign(q.pull)*(w(stern)*.7+.5*this.reach(q)),q=>.5*this.reach(q),q=>{
+          strip(q=>-Math.sign(q.pull)*(w(stern)*.7+.5*this.reach(q)*near),q=>.5*this.reach(q)*near,q=>{
             const p=q.wet*smooth(.10,.40,Math.abs(q.pull))*smooth(2.5,5.5,q.V)*beat(q,9);return [1.35*this.look.swell*p*Math.exp(-q.age/3),.6*this.look.old*p*Math.exp(-q.age/4),1.2*this.look.swell*p*Math.exp(-q.age/6),0];},1.05);
           // Two streams that run together a short way behind her into one band.
           const core=q=>this.look.core(q,turn(q));
@@ -141,14 +160,14 @@
           // What the sheets beside her leave as they fall behind.
           for(const side of [-1,1]){
             const share=q=>clamp(1+side*q.sway*.17,.4,1.7);
-            strip(q=>side*(w(stern)*.80+.42+.026*q.V*share(q)+.55*q.age+(gap+.5*fan)*run*smooth(4,11,q.V)*share(q)),q=>.28+.013*q.V+.14*Math.sqrt(q.age)+.5*fan*run*smooth(4,11,q.V),q=>{
+            strip(q=>side*(w(stern)*.80+(.42+.026*q.V*share(q)+.55*q.age)*near+(gap+.5*fan)*run*smooth(4,11,q.V)*share(q)),q=>(.28+.013*q.V+.14*Math.sqrt(q.age))*near+.5*fan*run*smooth(4,11,q.V),q=>{
               const p=q.wet*(.42*smooth(2.2,5.5,q.V)+.45*smooth(6,14,q.V))*share(q)*beat(q,side+3);const b=this.look.sides;return [.85*b*p*Math.exp(-q.age/this.look.trace),.10*b*p*Math.exp(-q.age/.7),.60*b*p*Math.exp(-q.age/.7),0];},1.3);
           }
         }
         // Under the sheets beside the hull, from where the bottom meets the sea.
         const front=clamp(stern+(motor.wetLength??6)+.25,stern+.6,stem-.3),white=wet*(.30*smooth(1.8,4.5,V)+.62*plane)*(this.look.hem||1);
         if(white>.02)for(const side of [-1,1]){
-          const share=clamp(1+side*sway*.17,.4,1.7),out=(.25+.042*V)*share,q=[];
+          const share=clamp(1+side*sway*.17,.4,1.7),out=(.25+.042*V)*share*near,q=[];
           for(let i=0;i<=8;i++){const u=i/8,x=mix(front,stern-.35,u),d=front-x,beat=1+.18*Math.sin(t*9.1+side+8*u)+.10*Math.sin(t*15.7+5*u),hull=Math.min(w(x),1.35)*mix(.45,.80,smooth(0,.35,u));
             const power=white*share*(this.look.gap?mix(Math.min(1,.25+2.2*u),smooth(.30,.70,u),plane):Math.min(1,.25+2.2*u))*(.8+.2*beat),leave=(this.look.gap||0)*d*plane*share;
             q.push({a:place(x,side*(hull-.10+leave)),b:place(x-.12*d,side*(hull+.12+leave+(this.look.fan||0)*d*plane*share+out*(1-Math.exp(-d/1.7))*beat)),amount:[Math.min(1,power),.08*power,.8*power,0]});}
