@@ -120,6 +120,22 @@ test('a boat stops at the car on the ramp, whichever way she comes and however f
   }
 });
 
+test('one who stands by the car steps aside for all that comes, and only for that', () => {
+  const T = sim.tow, S = sim.slipway;
+  for (const id of ['rib', 'jetski']) {
+    const s = sim.createBoat(id, { x: S.x, y: S.y }, { ...CALM, boatId: id }); T.begin(s, id, { difficulty: 'hard', place: { u: -20, v: 4, turn: .6 } }); const t = s.tow, R = T.TRAILERS[id];
+    const boxes = [[t.car, -T.CAR.rear, T.CAR.wheelbase + T.CAR.front, T.CAR.width / 2], [t.trailer, R.tail, R.hitch.x * .36, R.width / 2], [s, -R.bow * .8, R.bow * .55, R.beam]];
+    const inside = (x, y) => Math.max(...boxes.map(([p, from, to, half]) => { const q = T.into(p, { x, y, z: p.heave }); return Math.min(q.x - from, to - q.x, half - Math.abs(q.z)); }));
+    let stood = 0, stepped = 0;
+    for (let x = -12; x <= 12; x += .5) for (let y = -12; y <= 12; y += .5) {
+      const at = { x: t.car.x + x, y: t.car.y + y }, to = C.aside(s, at.x, at.y);
+      if (to) { stepped++; assert.ok(inside(to.x, to.y) < .02, `${id}: still ${inside(to.x, to.y).toFixed(2)} m inside at ${x}, ${y}`); assert.ok(Math.hypot(to.x - at.x, to.y - at.y) < 2.6, 'no farther than she has to'); }
+      else { stood++; assert.ok(inside(at.x, at.y) <= 0, `${id}: run through at ${x}, ${y}`); }
+    }
+    assert.ok(stood > 500 && stepped > 50, `${stood} ${stepped}`);
+  }
+});
+
 // ---- Boats against boats ---------------------------------------------------
 const calmBoat = (id, start) => sim.createBoat(id, { y: -9000, vx: 0, vy: 0, theta: 0, ...start }, { ...CALM, boatId: id });
 const both = (a, b, seconds, each) => {

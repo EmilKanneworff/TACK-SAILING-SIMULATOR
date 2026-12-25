@@ -245,6 +245,18 @@ function rig(rec,t){
  });
  return rec.rig;
 }
+// Where one who stands on the ground by the car has to step to, so that neither
+// the car, the trailer nor the boat on it goes through her. Nothing if she stands
+// free. `room` is from her middle to what comes.
+function aside(s,x,y,room=.28){
+ const t=s.tow;if(!t)return null;const T=root.SailingTow.TRAILERS[t.id],bar=T.hitch.x*.36,on=t.lashed||!t.off;let moved=false;
+ const clear=(p,from,to,half)=>{
+  const c=Math.cos(p.theta),d=Math.sin(p.theta),dx=x-p.x,dy=y-p.y,f=dx*c+dy*d,r=dx*d-dy*c,a=f-from+room,b=to+room-f,side=half+room-Math.abs(r);if(a<=0||b<=0||side<=0)return;
+  const e=side<=Math.min(a,b)?0:a<b?-a:b,w=e?0:side*(r<0?-1:1);x+=e*c+w*d;y+=e*d-w*c;moved=true;
+ };
+ for(let i=0;i<3;i++){clear(t.car,PICKUP[0][0],PICKUP[2][1],.95);clear(t.trailer,T.tail,bar,T.width/2);clear(t.trailer,bar,T.hitch.x,.12);if(on)clear(s,-T.bow*.85,T.bow*.6,T.beam);if(on)clear(s,T.bow*.6,T.bow,T.beam*.3);}
+ return moved?{x,y}:null;
+}
 
 // ---- The boats -------------------------------------------------------------
 // A hull as sections: heights from keel to deck with the half breadth at each.
@@ -1304,7 +1316,7 @@ function fits(c,x,y,theta,margin=.3){
 }
 // How far a place is inside something that stands still, or nothing.
 const solidAt=(x,y,z)=>{const hit=nearestSolid({near:shapesNear(x,y)},{x,y,z},0,0);return hit&&{...hit};};
-root.SailingContact={sense,overBed,fits,stones,solidAt,adrift,marksOf:s=>[...memory.get(s)?.env?.marks||NONE].map(markShape),move,meet,shapesNear,recordOf,formOf,barsOf,MATTER,SKIN,BED,
+root.SailingContact={sense,aside,overBed,fits,stones,solidAt,adrift,marksOf:s=>[...memory.get(s)?.env?.marks||NONE].map(markShape),move,meet,shapesNear,recordOf,formOf,barsOf,MATTER,SKIN,BED,
  // For the picture of the shapes: everything the next steps push with.
  trace(on){traced=on?[]:null;return traced;},load:(s,c)=>{const b=load(makeBody(),s,c,{x:s.x,y:s.y,heave:s.heave||0,theta:s.theta,heel:s.heel||0,pitch:s.pitch||0});b.bars=barsOf(s,c,recordOf(s)).slice();extents(b);return b;},slice};
 if(root.SailingWorld)root.SailingWorld.contact=sense;
