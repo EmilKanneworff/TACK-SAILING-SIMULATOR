@@ -8231,7 +8231,7 @@ try{
     }});
   bind();
   globalThis.FriVindLobby?.init({
-    openPanel,closePanel,getBoat:()=>env.boatId,state:()=>state,env:()=>liveEnv(),
+    openPanel,closePanel,getBoat:()=>env.boatId,state:()=>state,env:()=>liveEnv(),lee:sails=>{env.lee=sails;},
     sharedWeather:()=>Settings.normalize(env),scene:()=>world,
     results:rows=>{
       $('raceResults').textContent=rows.length?'Resultater · '+rows.map((r,i)=>(i+1)+'. '+r.name+' · '+B.get(r.boat).name+' · '+timeText(r.time)).join(' | '):'';
