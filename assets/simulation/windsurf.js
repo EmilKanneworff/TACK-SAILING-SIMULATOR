@@ -99,7 +99,7 @@ function prepare(s,c,control,dt){
    // The lever is the boom itself. Too far in for the course, and the sail stalls.
    // Let out too far it only streams along the wind; he does not hold it aback.
    // When he luffs hard he takes the sail in with him, all the way over the deck.
-   const luffing=smooth(.15,.45,-from*(s.omega||0))*smooth(45*D,30*D,free),set=mix(OUT,SHUT,clamp((m.order-FREE)/(1-FREE),0,1)),boom=Math.min(set,mix(OUT,Math.max(SHUT,free-9*D),luffing));angle=Math.max(free-boom,-2*D);
+   const luffing=smooth(.15,.45,-from*(s.omega||0))*smooth(45*D,30*D,free),set=mix(OUT,SHUT,clamp((m.order-FREE)/(1-FREE),0,1)),boom=Math.min(set,mix(OUT,Math.max(SHUT,free-(c.foil?5:8)*D),luffing));angle=Math.max(free-boom,-2*D);
    // The arms give a little in a gust.
    if(!turn&&aws>.5)angle-=clamp(m.pull.angle*m.lee-cap,0,3*D);else if(angle>cap)angle=Math.max(cap,angle-3*D);
   }else angle=Math.min(BEST*m.order,cap);
@@ -284,7 +284,7 @@ function forces(s,c,a,wind,P,env,dt){
   // to swing against so light a board.
   // Going about, his feet are free to stand where they do most, and on Let he
   // is a master of it.
-  const weight=c.mass*G,busy=m.act==='sail'?1:s.crewDifficulty==='hard'?1.35:2,legs=weight*mix(.14,.36,smooth(3,7,way))*busy*(1+(c.foil?0:1.8)*(1-m.bitten)),want=m.heelAim-(s.heel||0);
+  const weight=c.mass*G,master=s.crewDifficulty!=='hard',busy=m.act!=='sail'?master?2:1.35:master?1+smooth(.2,.8,Math.abs(s.rudder||0)/c.rudderMax):1,legs=weight*mix(.14,.36,smooth(3,7,way))*busy*(1+(c.foil?0:1.8)*(1-m.bitten)),want=m.heelAim-(s.heel||0);
   // In a turn at speed the whole of him goes over the inner rail.
   const carve=c.foil?0:Math.abs(m.heelAim)/(17*D)*smooth(5,9,way);
   out.roll+=clamp((850+carve*2600)*busy*want-(170+carve*130)*busy*(s.heelRate||0),-legs,legs);
@@ -563,8 +563,8 @@ function pass(s,c,m,u,dt){
  const last=[1,clamp(end.rake/D,-14,26),clamp((m.changed?end.tilt:-end.tilt)/D*side,-30,30)],q=glide([[0,a.rake/D,a.tilt/D*side],...MOVES[m.act].rig,last],v);
  r.rake=q[0]*D;r.tilt=q[1]*D*side;m.back=ease(m.back??.1,end.back,.017,.3);
  // He keeps her level with his hips: they go to where his weight meets the pull,
- // and into the bend.
- const far=m.act==='tack'?.12:.42,way=(s.vx-(s.waterX||0))*Math.cos(s.theta)+(s.vy-(s.waterY||0))*Math.sin(s.theta),bend=clamp(-way*(s.omega||0)/G*1.1,-.5,.5),want=clamp(-(m.pull.roll||0)/(c.mass*G)+bend-(s.heel||0)*.9-(s.heelRate||0)*.20,-LEANT-.1,LEANT+.1);
+ // and into the bend. Round the mast there is no room for much.
+ const far=m.act==='tack'?mix(.12,.38,smooth(.60,.72,v)):.42,way=(s.vx-(s.waterX||0))*Math.cos(s.theta)+(s.vy-(s.waterY||0))*Math.sin(s.theta),bend=clamp(-way*(s.omega||0)/G*1.1,-.5,.5),want=clamp(-(m.pull.roll||0)/(c.mass*G)+bend-(s.heel||0)*.9-(s.heelRate||0)*.20,-LEANT-.1,LEANT+.1);
  m.poise=clamp((m.poise||0)+clamp((want-(s.crewCG?.z||0))*7,-1.7,1.7)*dt,-far,far);
 }
 // Where a hand holds. On the boom it lies on his own side of the sail.
@@ -591,13 +591,13 @@ function going(s,c,m){
   for(const [from,to,p,turn] of steps){if(v<=from)break;const k=smooth(from,to,v);at=swing(at,p,k,V(0,.10,0));toe+=wrap(turn-toe)*k;last=k;}
   return {at,toe,down:Math.abs(2*last-1)};
  });
- const hands=[0,1].map(i=>{
+ const along=[f.chord,f.chord],hands=[0,1].map(i=>{
   let at=of(held)[i];const end=of(B.hands)[i];
-  for(const [from,to,what,where] of [...M.hands[i],[...M.ready[i],'live']]){if(v<=from)break;const k=smooth(from,to,v),p=what==='mast'?mastAt(c,f,where):what===NEW?boomAt(c,f,where,-old):what===OLD?boomAt(c,f,Math.min(where,c.sail.boom*.8),old):end;at=swing(at,p,k,V(0,-.05,W*(v<.5?.05:-.05)));}
+  for(const [from,to,what,where] of [...M.hands[i],[...M.ready[i],'live']]){if(v<=from)break;const k=smooth(from,to,v),p=what==='mast'?mastAt(c,f,where):what===NEW?boomAt(c,f,where,-old):what===OLD?boomAt(c,f,Math.min(where,c.sail.boom*.8),old):end;at=swing(at,p,k,V(0,-.05,W*(v<.5?.05:-.05)));if(k>.5)along[i]=what==='mast'?f.up:f.chord;}
   return at;
  });
  const under=smooth(0,.10,v)*smooth(1,.90,v),even=(m.poise||0)*under;
- return figure(s,m,{pelvis:V(q[0],q[1]-(m.give||0)*.8,q[2]*W+even),chest:V(q[3],q[4]-(m.give||0)*.6,q[5]*W+even*1.2),facing,right:W>0,clear:(p,room)=>clear(c,f,p,room*under,v>(m.act==='tack'?.49:.57)?-W:W),feet:feet.map(x=>x.at),toes:feet.map(x=>x.toe),down:feet.map(x=>x.down),hands,
+ return figure(s,m,{pelvis:V(q[0],q[1]-(m.give||0)*.8,q[2]*W+even),chest:V(q[3],q[4]-(m.give||0)*.6,q[5]*W+even*1.2),facing,right:W>0,clear:(p,room)=>clear(c,f,p,room*under,v>(m.act==='tack'?.49:.57)?-W:W),feet:feet.map(x=>x.at),toes:feet.map(x=>x.toe),down:feet.map(x=>x.down),hands,along,
   // His eyes stay ahead as long as his neck allows it.
   look:m.act==='tack'?-W*clamp((q[6]+180)*.66,-60,60)*D:-facing*.66,lookDown:.10,keep:m.act==='gybe'?.35:.7});
 }
@@ -667,7 +667,7 @@ function floating(s,c,m){
   const wet=1-smooth(.45,.65,u),q=glide([...keys,[1,end.pelvis.x,end.pelvis.y,end.pelvis.z*W,end.chest.x,end.chest.y,end.chest.z*W,-end.facing*W/D]],u);q[1]+=wave.y*wet;q[4]+=wave.y*wet;
   const feet=[0,1].map(i=>{let a=loose[i],d=0;for(const [from,to,x,z] of RISE.feet[i])if(u>from){d=smooth(from,to,u);a=swing(a,V(x,.11,z*W),d,V(0,.14,W*.06));}const e=smooth(.90,.99,u);return {at:swing(a,of(end.feet)[i],e,V(0,.05,0)),down:Math.max(0,2*d-1)};});
   const high=mastAt(c,f,1.82),fore=boomAt(c,f,.30,-W),aft=boomAt(c,f,.30+Math.min(.52,B*.27),-W),e=smooth(.86,.98,u),k=smooth(.17,.27,u);
-  return at(q,{off:smooth(.45,.7,u),feet:feet.map(x=>x.at),down:feet.map(x=>x.down),hands:[between(swing(high,fore,k,V(0,.05,0)),of(end.hands)[0],e),between(aft,of(end.hands)[1],e)],lookDown:-.22*(1-smooth(.6,.9,u))});
+  return at(q,{off:smooth(.45,.7,u),along:[k>.5?f.chord:f.up,f.chord],feet:feet.map(x=>x.at),down:feet.map(x=>x.down),hands:[between(swing(high,fore,k,V(0,.05,0)),of(end.hands)[0],e),between(aft,of(end.hands)[1],e)],lookDown:-.22*(1-smooth(.6,.9,u))});
  }
  // Up on the board, and then the rope.
  const h=Math.max(0,(u-UP)/(1-UP)),k=clamp(u/UP,0,1),end=standing(c,seat(c,{...m,strap:0})),flip=end.pelvis.z*W<0,order=(flip?W<0:W>0)?[0,1]:[1,0],of=x=>[x[order[0]],x[order[1]]];
@@ -684,7 +684,7 @@ function floating(s,c,m){
  const onRope=i=>{const x=(climb+i*.5)%1,pull=x<.62?1-x/.62:(x-.62)/.38,far=mix(i?.02:.16,mix(.02,.36,pull),s0),off=x>=.62?Math.sin(PI*(x-.62)/.38)*.07*s0:0;return plus(plus(held,line,Math.min(far,long*.9)/long),V(0,off,W*off*.6));};
  const deck=[V(.10,.13,-W*.02),V(-.22,.13,W*.04)],grab=[smooth(.74,.88,k),smooth(.84,.97,k)],up=[smooth(.76,.82,h),smooth(.80,.86,h)],boom=[smooth(.90,.95,h),smooth(.93,.985,h)];
  const hands=[0,1].map(i=>{const swim=V((i?-.40:.20),-.05,W*.55);let a=between(swim,deck[i],smooth(.06+i*.05,.20+i*.05,k));a=swing(a,onRope(i),grab[i],V(0,.04,0));a=swing(a,mastAt(c,f,i?1.02:1.24),up[i],V(0,.04,W*.06));return swing(a,of(end.hands)[i],boom[i],V(0,.03,0));});
- return at(q,{off:smooth(.5,.7,h),feet:feet.map(x=>x.at),down:feet.map(x=>x.down),toes:feet.map(x=>x.toe),hands,free:smooth(.85,.6,k),kneel:smooth(.30,.45,k)*(1-smooth(.62,.78,k)),lookDown:mix(.10,.34,smooth(.3,.7,k))*(1-smooth(.5,.8,h))+.05,keep:.5*smooth(.5,.8,k),haul:grab[0]>.9&&up[0]<.5?held:null});
+ return at(q,{off:smooth(.5,.7,h),along:[0,1].map(i=>boom[i]>.5?f.chord:up[i]>.5?f.up:grab[i]>.5?unit(line):null),feet:feet.map(x=>x.at),down:feet.map(x=>x.down),toes:feet.map(x=>x.toe),hands,free:smooth(.85,.6,k),kneel:smooth(.30,.45,k)*(1-smooth(.62,.78,k)),lookDown:mix(.10,.34,smooth(.3,.7,k))*(1-smooth(.5,.8,h))+.05,keep:.5*smooth(.5,.8,k),haul:grab[0]>.9&&up[0]<.5?held:null});
 }
 const POINTS=['pelvis','chest','head'],PAIRS=['hips','knees','feet','shoulders','elbows','hands'];
 function blend(a,b,t){
