@@ -1520,7 +1520,8 @@ function updateCrew(s,controls,env,dt,sail){
   // The boom can stop quickly, but the sailor has finite acceleration.
   // Use the same actuated duck for the mass segments and the visible joints.
   const duck=c.id==='laser'?target=>{
-   const rate=target>(s.crewDuck??0)?5.6:3.2;
+   // Quick to go down. He takes his time to sit up while the boom may come back.
+   const rate=target>(s.crewDuck??0)?5.6:1.2;
    crewMotion(s,'crewDuck','crewDuckVelocity',target,rate,52,.085,dt);
    return clamp(s.crewDuck,0,1);
   }:undefined;

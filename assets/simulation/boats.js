@@ -636,11 +636,11 @@
    let target=0;
    if(!motion.capsized&&!motion.recovering){
     const headAtRest=point(seatX,y+Math.cos(lean)*.715,r*sg+Math.sin(lean)*.715);
-    const nextAngle=motion.boom+(motion.boomRate||0)*.19;
-    const nearestAngle=clamp(Math.atan2(headAtRest.z,p.mastX-headAtRest.x),
-     Math.min(motion.boom,nextAngle),Math.max(motion.boom,nextAngle));
+    // A boom that beats comes back as fast as it goes: he reckons with both ways.
+    const swing=Math.abs(motion.boomRate||0)*.19;
+    const nearestAngle=clamp(Math.atan2(headAtRest.z,p.mastX-headAtRest.x),motion.boom-swing,motion.boom+swing);
     const near=boomDistance(p,nearestAngle,headAtRest,true);
-    const clearance=(1-smooth((near-.13)/.22))*smooth((headAtRest.y-p.boomY+.25)/.16);
+    const clearance=(1-smooth((near-.13)/.40))*smooth((headAtRest.y-p.boomY+.25)/.16);
     target=Math.max(motion.crewTransfer?1:0,clearance);
    }
    duck=advanceDuck(target);
