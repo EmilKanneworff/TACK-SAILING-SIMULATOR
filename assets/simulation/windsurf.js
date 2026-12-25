@@ -284,7 +284,7 @@ const AT=[-1.10,-.62,-.20,.20,.58,.92];
 function hull(s,c,a,env,dt,hydro){
  const P=root.SailPhysics,k=c.bottom,rho=c.waterDensity,out=root.SailingPowerboat.accumulator(s,P),L=root.PowerboatLines.LINES[c.id],weight=c.mass*G,m=s.motor??=create();
  const up=P.bodyOffset(s,V(0,1,0)),across=P.bodyOffset(s,V(0,0,1)),along=P.bodyOffset(s,V(1,0,0)),vx=s.vx-(s.waterX||0),vy=s.vy-(s.waterY||0),speed=vx*a.fx+vy*a.fy,fn=Math.abs(speed)/Math.sqrt(G*c.referenceWaterline);
- let area=0,friction=0,length=0,stiff=0,lean=0;const cf=.075/(Math.log10(Math.max(1e5,Math.abs(speed)*1.2/1.19e-6))-2)**2+.0004;
+ let area=0,friction=0,length=0,stiff=0,lean=0;const tips=s.massMotion?.inertia??c.originInertia;const cf=.075/(Math.log10(Math.max(1e5,Math.abs(speed)*1.2/1.19e-6))-2)**2+.0004;
  for(const side of [-1,1]){
   // How deep the bottom lies along a line in the middle of this half.
   let wet=0,near=null,deep=0,first=null,last=null;
@@ -302,7 +302,10 @@ function hull(s,c,a,env,dt,hydro){
   // The angle at which the bottom meets the water that is there, wave and all.
   const slope=hit.dx*a.fx+hit.dy*a.fy,trim=clamp(k.set*Math.sign(f||1)-normal/Math.max(1.2,pace)+slope*Math.sign(f||1)*.6,-.18,.42),q=.5*rho*pace*pace,shown=run*span*smooth(-.03,.02,Math.max(first.depth,deep));
   const per=trim>0?k.plate*Math.pow(trim/D,1.1)*Math.sqrt(ratio):-.25*k.plate*Math.pow(-trim/D,1.1)*Math.sqrt(ratio),lift=.5*q*wide*wide*per*(shown?1:0);
-  stiff+=Math.abs(lift)*1.1/Math.max(.02,Math.abs(trim))/Math.max(1.2,pace);lean+=slope*.5;
+  // How much the lift falls for each metre a second she rises there, and how
+  // easily that spot gives: the board alone tips far quicker than she lifts.
+  const give=Math.abs(lift)*1.1/Math.max(.02,Math.abs(trim))/Math.max(1.2,pace);
+  stiff+=give*(1/c.mass+(centre.x-(s.massMotion?.cg.x??0))**2/tips.pitch+centre.z**2/tips.roll);lean+=slope*.5;
   const rub=.5*rho*cf*k.skin*shown*pace;area+=shown;friction+=rub*f;length=Math.max(length,run);
   out.add(centre,(up.f-k.set*along.f)*lift-rub*f*along.f,up.r*lift-rub*r,up.up*lift);
   // The rail that is under water holds against sliding, and costs some way.
@@ -317,7 +320,7 @@ function hull(s,c,a,env,dt,hydro){
  const wild=Math.max(0,Math.abs(speed)-k.wild);if(area>.01)out.add(k.centre,-Math.sign(speed)*weight*k.wildDrag*wild*wild,0,0);
  const wetted=clamp(area/1.7,0,1);
  out.pitch-=k.pitchDamping*rho*.36*Math.abs(speed)*wetted*s.pitchRate;out.roll-=k.rollDamping*rho*.040*Math.abs(speed)*wetted*s.heelRate;out.yaw-=k.yawHold*Math.abs(speed)*wetted*s.omega;
- const now=[out.forward,out.side,out.vertical,out.roll,out.pitch,out.yaw],before=m.bottom||now,gain=1/(1+1.4*stiff*dt/c.mass);
+ const now=[out.forward,out.side,out.vertical,out.roll,out.pitch,out.yaw],before=m.bottom||now,gain=1/(1+2.2*stiff*dt);
  m.bottom=now.map((v,i)=>before[i]+(v-before[i])*gain);
  const cap=Math.pow(1+(Math.hypot(m.bottom[0],m.bottom[1],m.bottom[2])/(k.slamLimit*weight))**4,-.25),[forward,side,lift,roll,pitch,yaw]=m.bottom.map(v=>v*cap);
  m.slope=ease(m.slope||0,clamp(lean,-.3,.3),dt,.06);m.slam=Math.max(0,lift/weight-1.25);m.wetArea=area;m.wetLength=length;m.friction=friction;
