@@ -370,7 +370,7 @@ const DEFAULT_ENV=Object.freeze({speed:5,direction:0,gusts:.20,waves:.35,autoBal
   // belongs to the middle of the patch.
   function waveRows({toBand:band,scale,scaleRate,wind},long,short,longRate,shortRate,depth,longPath,shortPath){
     const rows=blankRows.slice(),terms=[];
-    let end=0,first=0,all=0,round=0;
+    let end=0,first=0,all=0,round=0,shortAll=0,shortRound=0,steepest=0,mean=0,shortMean=0;
     for(const w of band.terms){
       const gain=w.windSea?short:long,path=w.windSea?shortPath:longPath,strength=w.windSea?wind.scale:scale;
       const a=w.amplitude*strength*gain,driven=w.driven*gain*(w.windSea?wind.rate:scaleRate)+w.amplitude*strength*(w.windSea?shortRate:longRate);
@@ -381,9 +381,14 @@ const DEFAULT_ENV=Object.freeze({speed:5,direction:0,gusts:.20,waves:.35,autoBal
       rows[end]=w.k*gx;rows[end+1]=w.k*gy;rows[end+2]=a;rows[end+3]=k;
       rows[end+4]=shallow?Math.exp(-2*k*depth):-1;rows[end+5]=driven;rows[end+6]=w.omega;rows[end+7]=push*gx;rows[end+8]=push*gy;
       terms.push(w);end+=ROW;if(!w.windSea)first=end;
-      all+=Math.abs(a);round+=Math.abs(a)*(w.k*length)**2;
+      const turned=Math.abs(a)*(w.k*length)**2;
+      all+=Math.abs(a);round+=turned;mean+=.5*turned*turned;
+      if(w.windSea){shortAll+=Math.abs(a);shortRound+=turned;shortMean+=.5*turned*turned;}else steepest=Math.max(steepest,w.k*length);
     }
-    return {rows,terms,end,first,round:.5*round*(1+4*Math.max(band.bend[0],band.bend[1])*all)};
+    // All trains never crest at once. Over three million points of every sea the
+    // surface rose at most 1.8 mean curvatures above its tangent.
+    return {rows,terms,end,first,round:Math.min(.5*round*(1+4*Math.max(band.bend[0],band.bend[1])*all),2.6*Math.sqrt(mean)),
+      shortRound:Math.min(.5*shortRound*(1+4*band.bend[1]*shortAll),2.6*Math.sqrt(shortMean)),steepest};
   }
   function waterPatch(ix,iy,env,prepared){
     const x=ix*PATCH,y=iy*PATCH,band=prepared.toBand,shelter=root.SailingShelter,coast=root.SailingWaterDepth;
@@ -408,15 +413,16 @@ const DEFAULT_ENV=Object.freeze({speed:5,direction:0,gusts:.20,waves:.35,autoBal
       train=prepared.open??=waveRows(prepared,1,1,0,0,Infinity,openPath,openPath);
     }
     // Sine and cosine of each train in the middle of the patch.
-    const phases=blankPhases.slice(),{rows,terms,end,first,round}=train,bend=band.bend;
+    const phases=blankPhases.slice(),{rows,terms,end,first,round,shortRound,steepest}=train,bend=band.bend;
     // From the middle the surface follows its slope there, and no point can
     // stand higher above that than the roundest crest allows.
-    let height=0,dx=0,dy=0,sum=0,quarter=0,sumX=0,sumY=0,quarterX=0,quarterY=0;
+    let height=0,dx=0,dy=0,sum=0,quarter=0,sumX=0,sumY=0,quarterX=0,quarterY=0,longHeight=0,longX=0,longY=0;
     for(let i=0,n=0;i<=end;i+=ROW,n++){
       if(i===first||i===end){
         const b=bend[i===first?0:1],twice=2*b;
         height+=sum+b*(sum*sum-quarter*quarter);
         dx+=sumX+twice*(sum*sumX-quarter*quarterX);dy+=sumY+twice*(sum*sumY-quarter*quarterY);
+        if(i===first){longHeight=height;longX=dx;longY=dy;}
         sum=quarter=sumX=sumY=quarterX=quarterY=0;
         if(i===end)break;
       }
@@ -426,7 +432,46 @@ const DEFAULT_ENV=Object.freeze({speed:5,direction:0,gusts:.20,waves:.35,autoBal
       phases[2*n]=sin;phases[2*n+1]=cos;
       sum+=high;quarter+=far;sumX+=far*kx;sumY+=far*ky;quarterX-=high*kx;quarterY-=high*ky;
     }
-    return {rows,phases,end,first,depth,bend,x,y,height,dx,dy,round,ix,iy};
+    return {rows,phases,end,first,depth,bend,x,y,height,dx,dy,round,ix,iy,
+      short:height-longHeight,shortX:dx-longX,shortY:dy-longY,shortRound,steepest,even:null,asked:0};
+  }
+  // The long sea is even over a patch: no train in it is under seven metres.
+  // There its trains together make one surface of the fourth degree, right
+  // within a fifth of a millimetre, however many they are.
+  const EVEN_TERMS=15,EVEN_STEEPEST=.95,blankEven=numbers(2*EVEN_TERMS);
+  function evenSea({rows,phases,first}){
+    const c=blankEven.slice();c.fill(0);
+    for(let i=0,n=0;i<first;i+=ROW,n+=2){
+      const x=rows[i],y=rows[i+1],a=rows[i+2];
+      for(let part=0;part<2;part++){
+        const o=part*EVEN_TERMS,s=a*phases[n+part],t=part?-a*phases[n]:a*phases[n+1];
+        const s2=-.5*s,t3=-t/6,s4=s/24,xx=x*x,xy=x*y,yy=y*y;
+        c[o]+=s;c[o+1]+=t*x;c[o+2]+=t*y;
+        c[o+3]+=s2*xx;c[o+4]+=2*s2*xy;c[o+5]+=s2*yy;
+        c[o+6]+=t3*xx*x;c[o+7]+=3*t3*xx*y;c[o+8]+=3*t3*x*yy;c[o+9]+=t3*yy*y;
+        c[o+10]+=s4*xx*xx;c[o+11]+=4*s4*xx*xy;c[o+12]+=6*s4*xx*yy;c[o+13]+=4*s4*xy*yy;c[o+14]+=s4*yy*yy;
+      }
+    }
+    return c;
+  }
+  function evenHeight(patch,x,y){
+    if(!patch.first)return 0;
+    // Making the formula costs as much as asking a dozen points train by train.
+    if(patch.steepest>EVEN_STEEPEST||patch.asked<12){patch.asked++;return partHeight(patch,0,patch.first,patch.bend[0],x,y);}
+    const c=patch.even??=evenSea(patch);
+    const sum=c[0]+x*(c[1]+x*(c[3]+x*(c[6]+x*c[10])))+y*(c[2]+x*(c[4]+x*(c[7]+x*c[11]))+y*(c[5]+x*(c[8]+x*c[12])+y*(c[9]+x*c[13]+y*c[14])));
+    const quarter=c[15]+x*(c[16]+x*(c[18]+x*(c[21]+x*c[25])))+y*(c[17]+x*(c[19]+x*(c[22]+x*c[26]))+y*(c[20]+x*(c[23]+x*c[27])+y*(c[24]+x*c[28]+y*c[29])));
+    return sum+patch.bend[0]*(sum*sum-quarter*quarter);
+  }
+  // Does the water stay at or below z here? The long sea is known at once, and
+  // the short one is mostly too small to matter.
+  function dryPatch(patch,px,py,z){
+    if(z>=highestAt(patch,px,py))return true;
+    const x=px-patch.x,y=py-patch.y,left=z-evenHeight(patch,x,y);
+    const near=patch.short+patch.shortX*x+patch.shortY*y,give=patch.shortRound*(x*x+y*y)+1e-6;
+    if(left>=near+give)return true;
+    if(left<near-give)return false;
+    return shortHeight(patch,x,y)<=left;
   }
   function highestAt(patch,px,py){
     const dx=px-patch.x,dy=py-patch.y;return patch.height+patch.dx*dx+patch.dy*dy+patch.round*(dx*dx+dy*dy)+1e-6;
@@ -441,11 +486,10 @@ const DEFAULT_ENV=Object.freeze({speed:5,direction:0,gusts:.20,waves:.35,autoBal
   }
   // Inside a patch the phase of a train differs little from the middle, so its
   // sine and cosine there are turned by a small angle instead of found anew.
-  function patchHeight(patch,x,y){
-    const {rows,phases,end,first,bend}=patch,dx=x-patch.x,dy=y-patch.y;
-    let height=0,sum=0,quarter=0;
-    for(let i=0,n=0;i<end;i+=ROW,n+=2){
-      if(i===first){height=sum+bend[0]*(sum*sum-quarter*quarter);sum=quarter=0;}
+  function shortHeight(patch,dx,dy){return partHeight(patch,patch.first,patch.end,patch.bend[1],dx,dy);}
+  function partHeight({rows,phases},from,to,bend,dx,dy){
+    let sum=0,quarter=0;
+    for(let i=from,n=2*from/ROW;i<to;i+=ROW,n+=2){
       const q=rows[i]*dx+rows[i+1]*dy;let s,c;
       if(q<1.6&&q>-1.6){
         const z=q*q;
@@ -455,8 +499,11 @@ const DEFAULT_ENV=Object.freeze({speed:5,direction:0,gusts:.20,waves:.35,autoBal
       const a=rows[i+2],sin=phases[n]*c+phases[n+1]*s,cos=phases[n+1]*c-phases[n]*s;
       sum+=a*sin;quarter+=a*cos;
     }
-    // The part still open is the short sea, or the long one if it is alone.
-    return height+sum+bend[end>first?1:0]*(sum*sum-quarter*quarter);
+    return sum+bend*(sum*sum-quarter*quarter);
+  }
+  function patchHeight(patch,px,py){
+    const x=px-patch.x,y=py-patch.y;
+    return evenHeight(patch,x,y)+shortHeight(patch,x,y);
   }
   function settledCell(x,y,env,depth,prepared){
     const patch=patchAt(x,y,env,prepared),{rows,phases,end,first,bend}=patch,dx=x-patch.x,dy=y-patch.y,below=Math.max(0,depth);
@@ -591,7 +638,7 @@ const DEFAULT_ENV=Object.freeze({speed:5,direction:0,gusts:.20,waves:.35,autoBal
       dry:(x,y,t,field,z)=>{
         if(!settled||t!==time)return height(x,y,t,field)<=z;
         const patch=patchAt(x,y,field,prepared);
-        return patch.depth>EVEN?z>=highestAt(patch,x,y)||patchHeight(patch,x,y)<=z:height(x,y,t,field)<=z;
+        return patch.depth>EVEN?dryPatch(patch,x,y,z):height(x,y,t,field)<=z;
       }
     };
   }
@@ -1878,7 +1925,9 @@ function hydrostatics(s,inputEnv,withDamping=true,searchWater){
  // sealed mast prevents immediate turtling but does not force a capsize angle.
  let rigBuoyancy=0,rollRigBuoyancy=0,rollRig=0,pitchRig=0,rigWet=0,rigDrag=0;
  for(let i=0;i<7;i++){
-  const p={x:c.mastX,y:c.boomY+(i+.5)/7*(c.mastTop-c.boomY),z:0},q=bodyOffset(s,p),wp=bodyPoint(s,p),w=sampleWater(wp.x,wp.y,s.time,env,Math.max(0,-wp.z)),wet=smooth(-.04,.13,w.height-wp.z);
+  const p={x:c.mastX,y:c.boomY+(i+.5)/7*(c.mastTop-c.boomY),z:0},q=bodyOffset(s,p),wp=bodyPoint(s,p);
+  if(wp.z>.04&&instant?.dry?.(wp.x,wp.y,s.time,env,wp.z-.04))continue;
+  const w=sampleWater(wp.x,wp.y,s.time,env,Math.max(0,-wp.z)),wet=smooth(-.04,.13,w.height-wp.z);
   rigWet+=wet/7;if(!wet)continue;
   const displaced=wet*c.mastFloatVolume/7,f=displaced*c.waterDensity*c.gravity;rigBuoyancy+=f;rollRigBuoyancy+=q.dHeel*f;rollRig+=q.dHeel*f;pitchRig+=q.dPitch*f;centerX+=q.f*displaced;centerY+=q.up*displaced;centerZ+=q.r*displaced;
   const localV=(s.heaveVelocity||0)+q.dHeel*(s.heelRate||0)+q.dPitch*(s.pitchRate||0)-(w.waterVz||0);

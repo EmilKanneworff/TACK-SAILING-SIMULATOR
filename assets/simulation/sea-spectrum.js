@@ -33,6 +33,8 @@
   const MIN_PERIOD=1.15;
   // The longest peak the trains below can carry, in seconds.
   const LONGEST=5.8;
+  // The least share of a sea's height or slope that is worth a train of its own.
+  const FAINT=.002;
   const periodOf=height=>Math.max(MIN_PERIOD,natural(windFor(height)).period,3.27*Math.sqrt(Math.max(0,height)));
 
   // A number between nought and one that is always the same for the same train.
@@ -79,7 +81,7 @@
   function amplitudes(height,{age=1,tail=1}={},out=new Float64Array(TRAINS.length)){
     if(!(height>0)){out.fill(0);return out;}
     const peak=1/Math.max(MIN_PERIOD,periodOf(height)*age);
-    let power=0;
+    let power=0,slope=0;
     for(const w of TRAINS){
       const r=w.f/peak,near=(r-1)/(r<=1?.07:.09);
       // A train stands for a strip of the spectrum as wide as the peak itself,
@@ -90,8 +92,16 @@
       density*=Math.exp(-.5*turn*turn*(1/(wide*wide)-1));
       if(r>1.35)density*=1+(tail-1)*smooth(1.35,1.9,r);
       const energy=density*w.band*w.edge;
-      out[w.index]=energy;power+=energy;
+      out[w.index]=energy;power+=energy;slope+=energy*w.k*w.k;
     }
+    // A train that holds neither height nor slope worth a thought costs as much
+    // to work out as any other. It fades away as it becomes one of the many.
+    let kept=0;
+    for(const w of TRAINS){
+      const e=out[w.index],share=Math.max(e/Math.max(1e-30,power),e*w.k*w.k/Math.max(1e-30,slope));
+      kept+=out[w.index]=e*smooth(FAINT,3*FAINT,share);
+    }
+    power=kept;
     // Four standard deviations of the surface is the significant height.
     const gain=height*height/8/Math.max(1e-30,power);
     for(let i=0;i<out.length;i++)out[i]=Math.sqrt(out[i]*gain);
