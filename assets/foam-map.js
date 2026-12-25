@@ -203,13 +203,13 @@ class FoamMap{
           tilt=w.yz;crest=vec3(w.w,w.x,localWind(at).z);within=q-seenFrom;
           gl_Position=vec4((q/width-cell)*2.-1.,0.,1.);
         }`,
-      fragmentShader:`varying vec2 at,tilt,within;varying vec3 crest;uniform sampler2D shortSea0,shortSea1,rippleNormals,foamTile;uniform vec2 detailAxis,foamDrift;uniform float width,foamRows;uniform vec4 windChopDrift;uniform vec3 whitecap;
+      fragmentShader:`varying vec2 at,tilt,within;varying vec3 crest;${root.TackShortSea.shader}uniform sampler2D rippleNormals,foamTile;uniform vec2 detailAxis,foamDrift;uniform float width,foamRows;uniform vec4 windChopDrift;uniform vec4 whitecap;
         ${caps}
         ${rows}
         void main(){
           float share=capShare(crest.z);if(share<.0001)discard;
           vec2 carried=at-.55*tilt;
-          float fallen=smoothstep(.32,1.05,capBreaking(at,share,crest.x,crest.y,vec2(texture2D(shortSea0,carried/41.3,-.5).w,texture2D(shortSea1,carried/9.7,-.7).w),0.));
+          float fallen=smoothstep(.32,1.05,capBreaking(at,share,crest.x,crest.y,vec2(shortWaves0(carried,-.5).w,shortWaves1(carried,-.7).w),0.));
           fallen*=${CAPS.left};
           // Water that has just come into the picture has been broken over before.
           if(min(within.x,within.y)<0.||max(within.x,within.y)>width)fallen=max(fallen,foamSettled(at-foamDrift,share));

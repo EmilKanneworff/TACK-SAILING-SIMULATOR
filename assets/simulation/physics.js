@@ -201,11 +201,8 @@ const DEFAULT_ENV=Object.freeze({speed:5,direction:0,gusts:.20,waves:.35,autoBal
     const full=SEA.amplitudes(Math.max(.02,profile.height),profile),power=[0,0],curved=[0,0];
     for(const w of SEA.TRAINS){const part=w.windSea?1:0,a=full[w.index];power[part]+=a*a;curved[part]+=a*a*w.k;}
     const lead=[curved[0]/Math.max(1e-12,power[0])||SEA.TRAINS[SEA.SPLIT-1].k,curved[1]/Math.max(1e-12,power[1])||SEA.TRAINS[SEA.SPLIT].k];
-    const main=[BASE_WAVE_DIRECTION,BASE_WAVE_DIRECTION].map((_,part)=>dominant+(part?profile.windAngle:profile.angle));
-    const trains=SEA.TRAINS.map(w=>{
-      const bearing=main[w.windSea?1:0]+w.offset;
-      return {index:w.index,k:w.k,omega:w.omega,forwardX:Math.cos(bearing),forwardY:Math.sin(bearing),phase:w.phase+profile.seed*(w.index+1),windSea:w.windSea};
-    });
+    const trains=SEA.laid([dominant+profile.angle,dominant+profile.windAngle]);
+    for(const w of trains)w.phase+=profile.seed*(w.index+1);
     home={trains,lead,bend:[.5*lead[0],.5*lead[1]],periods:lead.map(k=>2*PI/Math.sqrt(9.82*k)),levels:[]};
     seaBands.set(profile,home);
     return home;
@@ -261,12 +258,12 @@ const DEFAULT_ENV=Object.freeze({speed:5,direction:0,gusts:.20,waves:.35,autoBal
   // Root-mean-square height and curvature of the open sea. Rendering compares
   // each crest with them, so only the sharpest waves of any sea carry foam.
   function crestScale(profile,scale,windScale){
-    let height=0,curvature=0;
+    let height=0,curvature=0;const slopes=[0,0];
     for(const w of waveBand(profile,scale).terms){
       const a=w.amplitude*(w.windSea?(profile.managed?1:scale)*windScale:scale);
-      height+=a*a/2;curvature+=(a*w.k*w.k)**2/2;
+      height+=a*a/2;slopes[w.windSea?1:0]+=(a*w.k)**2/2;curvature+=(a*w.k*w.k)**2/2;
     }
-    return {height:Math.sqrt(height),curvature:Math.sqrt(curvature)};
+    return {height:Math.sqrt(height),slopes,steepness:Math.sqrt(slopes[0]+slopes[1]),curvature:Math.sqrt(curvature)};
   }
   function waveExposureField(p,band=waveBand(p)){
     const shelter=root.SailingShelter;

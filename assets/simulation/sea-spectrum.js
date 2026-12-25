@@ -53,6 +53,21 @@
     return Object.freeze({index:i,length,k,omega,f:omega/(2*PI),band:high-low,offset,phase:2*PI*chance(i,3),edge,windSea:length<SPLIT_LENGTH});
   }));
   const SPLIT=TRAINS.findIndex(w=>w.windSea);
+  // The picture draws the long and the short trains on two square pieces of sea
+  // that are laid edge to edge, so each train must fit whole waves to a side.
+  // That moves its length and bearing by a hair, for the boats as for the eye.
+  const SIDES=Object.freeze([389,97]);
+  function laid(bearings){
+    const seen=new Set();
+    return TRAINS.map(w=>{
+      const part=w.windSea?1:0,side=SIDES[part],n=side/w.length,bearing=bearings[part]+w.offset;
+      let i=Math.round(n*Math.cos(bearing)),j=Math.round(n*Math.sin(bearing));
+      while(seen.has(part+':'+i+':'+j)||!i&&!j)if(Math.abs(i)>Math.abs(j))j++;else i++;
+      seen.add(part+':'+i+':'+j);
+      const length=Math.hypot(i,j),k=2*PI*length/side;
+      return {index:w.index,windSea:w.windSea,i,j,k,omega:Math.sqrt(G*k),forwardX:i/length,forwardY:j/length,phase:w.phase};
+    });
+  }
 
   // How high every train stands in a sea of this significant height. `age`
   // stretches the period: above one the sea is older than this wind, a swell.
@@ -79,5 +94,5 @@
     for(let i=0;i<out.length;i++)out[i]=Math.sqrt(out[i]*gain);
     return out;
   }
-  root.SailingSea=Object.freeze({FETCH,TRAINS,SPLIT,SPLIT_LENGTH,natural,windFor,periodOf,amplitudes});
+  root.SailingSea=Object.freeze({FETCH,TRAINS,SPLIT,SPLIT_LENGTH,SIDES,laid,natural,windFor,periodOf,amplitudes});
 });

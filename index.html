@@ -1762,12 +1762,12 @@ class SailingScene {
     const bathymetryMap=new T.DataTexture(depth.data(),depth.width,depth.height,T.RGBAFormat);
     bathymetryMap.minFilter=bathymetryMap.magFilter=T.LinearFilter;bathymetryMap.needsUpdate=true;
     const sky=this.sky.material.uniforms;
-    this.waterUniforms={...this.hullWater.uniforms,...this.foamMap.uniforms,...this.slowWake.uniforms,skyPhoto:{value:sky.skyPhoto.value},skyOvercast:{value:sky.skyOvercast.value},overcastMix:sky.overcastMix,photoMix:sky.photoMix,skyBlue:sky.top,skyCloud:sky.cloudColor,cloudCover:sky.cover,windFieldFrom:{value:null},windFieldTo:{value:null},windFieldBlend:{value:0},windFieldEnabled:{value:0},windSeedPhase:{value:0},gustShift:{value:new T.Vector2()},waveShelterEnabled:{value:0},waveExposureFrom:{value:null},waveExposureTo:{value:null},waveFrom:{value:new T.Vector3(0,1,1)},waveTo:{value:new T.Vector3(0,1,1)},waveBlend:{value:1},waveWindAngles:{value:new T.Vector2()},seaRipples:{value:1},waveCoupled:{value:new T.Vector2()},windWaveScale:{value:1},waveFlow:{value:new T.Vector2(0,1)},rippleNormals:{value:global.SailingWaterDetail.texture(T)},...(this.shortSea=new global.TackShortSea.ShortSea(this.renderer,T)).uniforms,detailAxis:{value:new T.Vector2(0,1)},detailShare:{value:1},whitecap:{value:new T.Vector3(1,0,1)},bathymetryMap:{value:bathymetryMap},waterView:{value:0},brightest:{value:2.30},boatShade:{value:null},boatShadeMatrix:{value:new T.Matrix4()},boatShadeOn:{value:0},time:{value:0},sea:{value:.4},windSpeed:{value:5},windDirection:{value:0},gustStrength:{value:.2},rain:{value:0},fogDensity:{value:.0018},sunStrength:{value:1},sunTint:{value:new T.Color('#fff0d6')},
+    this.waterUniforms={...this.hullWater.uniforms,...this.foamMap.uniforms,...this.slowWake.uniforms,skyPhoto:{value:sky.skyPhoto.value},skyOvercast:{value:sky.skyOvercast.value},overcastMix:sky.overcastMix,photoMix:sky.photoMix,skyBlue:sky.top,skyCloud:sky.cloudColor,cloudCover:sky.cover,windFieldFrom:{value:null},windFieldTo:{value:null},windFieldBlend:{value:0},windFieldEnabled:{value:0},windSeedPhase:{value:0},gustShift:{value:new T.Vector2()},waveShelterEnabled:{value:0},waveExposureFrom:{value:null},waveExposureTo:{value:null},waveFrom:{value:new T.Vector3(0,1,1)},waveTo:{value:new T.Vector3(0,1,1)},waveBlend:{value:1},waveWindAngles:{value:new T.Vector2()},seaRipples:{value:1},waveCoupled:{value:new T.Vector2()},windWaveScale:{value:1},waveFlow:{value:new T.Vector2(0,1)},rippleNormals:{value:global.SailingWaterDetail.texture(T)},...(this.shortSea=new global.TackShortSea.ShortSea(this.renderer,T)).uniforms,detailAxis:{value:new T.Vector2(0,1)},detailShare:{value:1},whitecap:{value:new T.Vector4(1,0,1,1)},bathymetryMap:{value:bathymetryMap},waterView:{value:0},brightest:{value:2.30},boatShade:{value:null},boatShadeMatrix:{value:new T.Matrix4()},boatShadeOn:{value:0},time:{value:0},sea:{value:.4},windSpeed:{value:5},windDirection:{value:0},gustStrength:{value:.2},rain:{value:0},fogDensity:{value:.0018},sunStrength:{value:1},sunTint:{value:new T.Color('#fff0d6')},
       sunDir:{value:this.V(-.45,.72,-.52).normalize()},nearColor:{value:new T.Color('#138c96')},deepColor:{value:new T.Color('#277b98')},horizonColor:{value:new T.Color('#c1e1e6')},seaDeep:{value:new T.Vector3()},seaSun:{value:new T.Vector3()},seaShoal:{value:new T.Vector3()},hullInverse:{value:new T.Matrix4()},hullBounds:{value:new T.Vector4(-2.1,2.2,.685,.222)},hullSize:{value:4.23},hullDeck:{value:new T.Vector2()},hullStations:{value:Array.from({length:16},()=>new T.Vector4())},hullForm:{value:Array.from({length:16},()=>new T.Vector2())},hullStationCount:{value:0},hullCount:{value:1},hullOffsets:{value:new T.Vector2(0,0)},cockpitBox:{value:new T.Vector4(-1.25,.32,.35,.015)},cockpitWet:{value:0},cockpitRadius:{value:.12},cockpitNose:{value:new T.Vector2()}};
     for(const key in SEA_COLOUR)this.waterUniforms[key].value.set(...SEA_COLOUR[key]);
     Object.assign(this.waterUniforms,{windChopDrift:{value:new T.Vector4()},
       waterDetail:{value:1},waterFade:{value:new T.Vector2()},waterOptics:{value:new T.Vector2()},waveManaged:{value:new T.Vector2()},wavePathFrom:{value:null},wavePathTo:{value:null},
-      trainsFrom:{value:global.SailingSea.TRAINS.map(()=>new T.Vector4())},trainsTo:{value:global.SailingSea.TRAINS.map(()=>new T.Vector4())},waveBends:{value:new T.Vector4()},waveLeads:{value:new T.Vector4()},wavePartHeights:{value:new T.Vector4()},
+      trainsFrom:{value:global.SailingSea.TRAINS.map(()=>new T.Vector4())},trainsTo:{value:global.SailingSea.TRAINS.map(()=>new T.Vector4())},waveBends:{value:new T.Vector4()},waveLeads:{value:new T.Vector4()},seaSteepness:{value:new T.Vector2()},wavePartHeights:{value:new T.Vector4()},
       waveShape:{value:new T.Vector4(this.P.CHOP_PERIOD,this.P.SWELL_BEND,this.P.CHOP_PERIOD,this.P.SWELL_BEND)}});
     const trains=global.SailingSea.TRAINS.length,split=global.SailingSea.SPLIT,n=x=>'('+Number(x).toFixed(9)+')';
     const wavesGLSL=`
@@ -1866,6 +1866,14 @@ class SailingScene {
         return all;
       }
       `).join('')}
+      // How much of the open sea's long and short waves there is at a place.
+      vec2 seaGain(vec2 p,float d){
+        if(waveShelterEnabled<.5)return vec2(1.);
+        if(d<=0.)return vec2(0.);
+        vec2 gain=coastExposure(waveExposureTo,p).rg*vec2(shallowWaveGain(d,${depth.swellDepth},waveLeads.z),shallowWaveGain(d,${depth.chopDepth},waveLeads.w));
+        float full=length(gain*wavePartHeights.zw)/(${n(depth.breakingRatio)}*d);
+        return gain*breakingLimit(max(full,.6)).x;
+      }
       vec4 waveAtDepth(vec2 p,vec2 radial,vec2 spacing,float d){
         vec4 to=waveTo_(p,waveLeads.zw,wavePartHeights.zw,waveBends.zw,waveCoupled.y,waveManaged.y,waveExposureTo,wavePathTo,radial,spacing,d);
         if(waveBlend>=1.)return to;
@@ -1881,7 +1889,7 @@ class SailingScene {
       uniform float windSpeed,windDirection,gustStrength;varying vec4 vSite;varying float vOpen;
       ${global.SailingWind.shader}
       ${global.SailingFoamMap.lift}
-      varying vec3 vWorld;varying vec2 vSlope;varying float vCurvature,vWake,vSpread;${this.waveShader}
+      varying vec3 vWorld;varying vec2 vSlope,vGain;varying float vCurvature,vWake,vSpread;uniform float seaWavesDrawn;${this.waveShader}
       ${global.SailingHullWater.waveShader}
       void main(){vec4 p=modelMatrix*vec4(position,1.);
         float radius=length(position.xz);vSpread=radius;
@@ -1900,7 +1908,9 @@ class SailingScene {
         }
         vec4 contact=contactWave(p.xz);vec3 heap=foamHeap(p.xz,radius);p.y=w.x+contact.x+heap.x;
         // What a propeller drives up lifts the sea itself.
-        if(raceFrame.w>0.&&radius<90.)p.y+=raceAt(p.xz).z*(1.-smoothstep(60.,90.,radius));vWorld=p.xyz;vSlope=w.yz+contact.yz+heap.yz;vCurvature=w.w;vWake=contact.w;gl_Position=projectionMatrix*viewMatrix*p;}`;
+        if(raceFrame.w>0.&&radius<90.)p.y+=raceAt(p.xz).z*(1.-smoothstep(60.,90.,radius));vWorld=p.xyz;
+        // Where the picture holds the trains itself, only the hull's own waves are left.
+        vSlope=w.yz*step(seaWavesDrawn,.5)+contact.yz+heap.yz;vCurvature=w.w;vGain=seaGain(p.xz,d);vWake=contact.w;gl_Position=projectionMatrix*viewMatrix*p;}`;
     // Where the boat is, no water and no foam is drawn.
     const hullMask=this.hullMask=`uniform mat4 hullInverse;uniform vec4 hullBounds;uniform float hullSize;uniform vec4 hullStations[16];uniform vec2 hullForm[16],hullDeck;uniform int hullStationCount;uniform int hullCount;uniform vec2 hullOffsets;uniform vec4 cockpitBox;uniform float cockpitWet;uniform float cockpitRadius;uniform vec2 cockpitNose;
       bool maskOneHull(vec3 p){
@@ -1928,17 +1938,19 @@ class SailingScene {
         if(maskOneHull(p-vec3(0.,0.,hullOffsets.x)))return true;
         return hullCount>1&&maskOneHull(p-vec3(0.,0.,hullOffsets.y));
       }`;
-    const fragment=`uniform float time;uniform float windSpeed;uniform float windDirection;uniform float gustStrength;uniform float rain;uniform float fogDensity;uniform float sunStrength;uniform vec3 sunTint;uniform float detailShare;uniform vec3 whitecap;
+    const fragment=`uniform float time;uniform float windSpeed;uniform float windDirection;uniform float gustStrength;uniform float rain;uniform float fogDensity;uniform float sunStrength;uniform vec3 sunTint;uniform float detailShare;uniform vec4 whitecap;
       ${global.SailingWaterDetail.shader}
       ${global.TackShortSea.shader}
       uniform sampler2D skyPhoto,skyOvercast;uniform float photoMix,overcastMix;uniform vec3 skyBlue;uniform vec3 skyCloud;uniform float cloudCover;uniform vec3 sunDir;uniform vec3 nearColor;uniform vec3 deepColor;uniform vec3 horizonColor;uniform vec3 seaDeep,seaSun,seaShoal;uniform int waterView;uniform float brightest;uniform sampler2D boatShade;uniform mat4 boatShadeMatrix;uniform float boatShadeOn;
       varying vec4 vSite;varying float vOpen;
       uniform float seaRipples,waterDetail;
-      uniform vec2 waterOptics;
+      uniform vec2 waterOptics,seaSteepness;uniform vec4 waveLeads;
       ${hullMask}
       uniform sampler2D boatReflection;uniform mat4 boatReflectionMatrix;uniform float boatReflectionEnabled,boatReflectionHeight;
       uniform int contactWindowCount;uniform vec4 contactWindows[12],contactWindowBounds;
-      uniform float wakeBreak;varying vec3 vWorld;varying vec2 vSlope;varying float vCurvature,vWake,vSpread;
+      uniform float wakeBreak;varying vec3 vWorld;varying vec2 vSlope,vGain;varying float vCurvature,vWake,vSpread;
+      // Slope and folding of all the waves that lift a boat, at this very pixel.
+      vec2 seaSlope=vec2(0.);float seaFold=0.;
       ${this.skyProjection}
       float hashWater(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
       #ifdef TACK_RACE
@@ -1982,32 +1994,37 @@ class SailingScene {
         float local=speed*max(.3,1.+fingers*(.09+.50*gustStrength));
         return vec2(local,(local-windSpeed)/(1.5+.42*windSpeed));
       }
-      // Wavelets from about four metres down to a hand's breadth. Their slope
-      // variance follows the local wind (Cox and Munk), so gusts darken the
-      // water and lee stays smooth. The part a pixel cannot resolve returns
-      // as roughness instead of disappearing.
+      // How much of a wave a pixel this wide can no longer show. Far off a pixel
+      // is long and narrow, and the picture follows it eight times as long as wide.
+      float unseen(float width,float wavelength){return smoothstep(.16,.62,width/wavelength);}
+      // Wavelets from two metres down to a hand's breadth, that lift no boat. Below
+      // its peak a wind sea has the same slope variance in every octave, that of
+      // the JONSWAP tail, and it grows slowly with the wind. What Cox and Munk
+      // measured beyond that lies in ripples no longer than a hand. All that a
+      // pixel cannot show returns as roughness instead of disappearing.
       vec2 shortLift=vec2(0.);
-      vec3 windRipples(vec2 p,vec3 air,float distanceToEye,out float roughWater){
-        // Slope variance per octave, a tenth of the .003+.0051 U that Cox and
-        // Munk measured for all waves together.
-        float octave=rippleSlope(air.z)*.42;
-        // Wavelets steepen on the crests that carry them and flatten in troughs.
-        octave*=clamp(1.+1.4*dot(vSlope,air.xy)+.9*vCurvature,.55,1.7);
-        float blurred=smoothstep(14.,190.,distanceToEye);
-        roughWater=octave*mix(.8,2.2,blurred);
+      vec3 windRipples(vec2 p,vec3 air,float distanceToEye,float width,out float roughWater){
+        float octave=sqrt(.0263*pow(max(.01,air.z*air.z)/98200.,.22)*smoothstep(.5,2.2,air.z))*(.72+.80*seaRipples);
+        float open=smoothstep(0.,.25,vOpen),total=rippleSlope(air.z);
+        vec2 share=vec2(1.22*mix(.10,1.,open),1.26*mix(.34,1.,open))*octave;
+        vec2 sea=seaSteepness*vGain*vGain;
+        float drawn=sea.x*(1.-unseen(width,6.2832/waveLeads.z))+sea.y*(1.-unseen(width,6.2832/waveLeads.w))
+          +share.x*share.x*(1.-unseen(width,1.1))+share.y*share.y*(1.-unseen(width,.37))
+          +(waterDetail>.8?.18*total*total*(1.-smoothstep(16.,70.,distanceToEye)):0.);
+        roughWater=detailShare*sqrt(max(total*total-drawn,.10*total*total));
         if(octave<.002)return vec3(0.);
-        // The orbital motion of the larger waves carries the wavelets along, and
-        // crowds them together on the crests.
-        vec2 carried=p-.55*vSlope;
-        vec4 a=texture2D(shortSea0,carried/41.3,-.5),b=texture2D(shortSea1,carried/9.7,-.7);
+        // The orbital motion of the larger waves carries the wavelets along. It
+        // crowds them together on the crests, where they also stand steeper.
+        vec2 carried=p-seaSlope/waveLeads.z;
+        share*=clamp(1.+1.2*dot(seaSlope,air.xy)+2.4*seaFold/whitecap.w,.45,1.9);
+        vec4 a=shortWaves0(carried,-.5),b=shortWaves1(carried,-.7);
         shortLift=vec2(a.w,b.w);
-        float open=smoothstep(0.,.25,vOpen);
-        vec2 field=a.xy*1.55*mix(.10,1.,open)+b.xy*2.10*(1.+.35*a.w)*mix(.34,1.,open);
+        vec2 field=a.xy*share.x+b.xy*(1.+.35*a.w)*share.y;
         // A hundred metres of water in three metres of wind raises waves of a
         // third of a metre, sloping one in twelve. They break up what a basin mirrors.
-        if(open<1.)field+=texture2D(shortSea1,carried/3.3+.37,.3).xy*vec2(2.1*(1.-open));
+        if(open<1.)field+=shortWaves1(carried*2.5+3.1,.3).xy*(1.9*octave*(1.-open));
         // A browser that cannot draw the moving pieces gets the still ones.
-        if(shortSeaDrawn<.5)field=2.1*wavelets2(carried,.1).xy*mix(.34,1.,open);
+        if(shortSeaDrawn<.5)field=1.7*octave*wavelets2(carried,.1).xy*mix(.34,1.,open);
         // A hand's breadth down to a finger's, only where the eye can see them.
         if(waterDetail>.8&&distanceToEye<70.){
           vec2 bent=.04*b.xy;
@@ -2016,9 +2033,9 @@ class SailingScene {
           vec2 aside=vec2(-detailAxis.y,detailAxis.x),q=carried*2.3+bent;
           q+=aside*dot(q,aside)*.9;
           vec2 finer=wavelets2(q,-.3).xy;finer+=aside*dot(finer,aside)*.9;
-          field+=finer*(mix(.45,1.65,open)*(1.-smoothstep(16.,70.,distanceToEye)));
+          field+=finer*(.42*total*mix(.45,1.,open)*(1.-smoothstep(16.,70.,distanceToEye)));
         }
-        return vec3(field*octave,.5*a.z+.5*b.z);
+        return vec3(field,.5*a.z+.5*b.z);
       }
       ${global.SailingFoamMap.shader}
       ${global.SailingFoamMap.caps}
@@ -2048,7 +2065,7 @@ class SailingScene {
       // stand out. Under a closed cover the difference is gone.
       vec3 skyAt(float up){
         float closed=smoothstep(.40,1.,cloudCover);
-        return mix(horizonColor*mix(1.02,.80,closed),mix(skyBlue,skyCloud*.62,.30+.45*cloudCover)*mix(.76,1.,closed),smoothstep(0.,mix(.52,.68,closed),max(0.,up)));
+        return mix(horizonColor*mix(1.02,.80,closed),mix(skyBlue,skyCloud*.62,.30+.45*cloudCover)*mix(.76,1.,closed),1.-exp(-max(0.,up)*mix(5.2,3.4,closed)));
       }
       float sunGlint(vec3 normal,vec3 eye,float roughness){
         vec3 halfVector=normalize(sunDir+eye);
@@ -2089,9 +2106,12 @@ class SailingScene {
         vec3 eye=view/max(.001,distanceToEye);
         float fog=1.-exp(-fogDensity*fogDensity*distanceToEye*distanceToEye);
         float simplified=waterView==0?smoothstep(waterOptics.x,waterOptics.y,distanceToEye):0.;
-        // At a low angle the back of each wavelet is hidden. The visible
-        // facets lean towards the eye and mirror a higher, darker sky.
-        vec2 lean=eye.xz*(1.-smoothstep(.05,.55,eye.y));
+        seaSlope=vSlope;seaFold=vCurvature;
+        if(seaWavesDrawn>.5){
+          vec4 heavy=longTrains(vWorld.xz),chop=shortTrains(vWorld.xz-heavy.xy/waveLeads.z);
+          seaSlope+=heavy.xy*vGain.x+chop.xy*vGain.y;
+          seaFold=(heavy.z*vGain.x+chop.z*vGain.y)*whitecap.w;
+        }
         vec3 air=vSite.xyz;
         vec2 gustPatch=gustOnWater(vWorld.xz,air.z,distanceToEye);air.z=gustPatch.x;
         // Rougher water shows less sky and more of its own dark body.
@@ -2102,7 +2122,16 @@ class SailingScene {
         // more (JONSWAP growth), so the basin mirrors what stands round it.
         air.z*=mix(.55,1.,smoothstep(0.,.15,vOpen));
         float farRough=detailShare*rippleSlope(air.z);
-        vec3 farNormal=normalize(vec3(-vSlope.x,1.,-vSlope.y)+vec3(lean.x,0.,lean.y)*farRough*1.15);
+        // At a low angle the back of each wave is hidden behind its crest. Of all
+        // slopes, those are seen that lean towards the eye, each by the width it
+        // shows (Smith 1967): right along the water one and a quarter times the
+        // spread of the slopes, from high up next to nothing. So a rough sea
+        // mirrors a higher, darker sky, and the more so the farther off it is.
+        vec2 toEye=eye.xz/max(.001,length(eye.xz));float rise=eye.y/max(.001,length(eye.xz))/max(.01,farRough);
+        vec2 lean=toEye*farRough*1.25/(1.+rise*(.5+.04*rise));
+        float closeness=.25*(1.-smoothstep(0.,3.,rise));
+        vec2 farSlope=seaSlope-toEye*dot(seaSlope,toEye)*closeness-lean;
+        vec3 farNormal=normalize(vec3(-farSlope.x,1.,-farSlope.y));
         float farFresnel=roughFresnel(dot(farNormal,eye),farRough);
         vec3 offshore=deepColor*seaDeep;
         vec3 farColor=vec3(0.);
@@ -2123,7 +2152,8 @@ class SailingScene {
         float folding=0.,rough=farRough;
         vec2 small=vec2(0.);
         if(simplified<1.){
-          vec3 ripples=windRipples(vWorld.xz,air,distanceToEye,rough);
+          vec2 across=dFdx(vWorld.xz),down=dFdy(vWorld.xz);float wide=length(across),tall=length(down);
+          vec3 ripples=windRipples(vWorld.xz,air,distanceToEye,max(min(wide,tall),.125*max(wide,tall)),rough);
           small=ripples.xy;folding=ripples.z;
         }
         float disturbed=smoothstep(.006,.095,abs(vWake));
@@ -2135,10 +2165,10 @@ class SailingScene {
         float breaking=-9.,capBack=0.;vec2 onWind=vec2(dot(vWorld.xz,detailAxis),dot(vWorld.xz,vec2(-detailAxis.y,detailAxis.x)));
         float capsHere=capShare(air.z);
         if(capsHere>.0001){
-          breaking=capBreaking(vWorld.xz,capsHere,vCurvature,vWorld.y-vWake,shortLift,smoothstep(14.,58.,vSpread));
+          breaking=capBreaking(vWorld.xz,capsHere,seaFold,vWorld.y-vWake,shortLift,smoothstep(14.,58.,vSpread));
           // The crest tumbles down the lee face. Behind it, on the back of
           // the wave, bubbles lie in torn threads for a few seconds.
-          capBack=smoothstep(-.02,.07,-dot(vSlope,detailAxis));
+          capBack=smoothstep(-.02,.07,-dot(seaSlope,detailAxis));
         }
         // Near the eye a cap is the same torn water as the foam of a boat.
         float capNear=foamReady>.5&&waterDetail>.6?1.-smoothstep(110.,180.,distanceToEye):0.;
@@ -2205,9 +2235,9 @@ class SailingScene {
         small*=1.-.42*laid.w*(1.-laid.z);small*=1.-.55*glassy;small+=heave;
         // The eddies of a race break up every small wave that runs into it.
         if(slowWakeHulls>0)small+=slowWake(vWorld.xz,shortLift)*(1.-.9*cloud);
-        vec2 slope=vSlope;
+        vec2 slope=seaSlope;
         vec3 surfaceNormal=normalize(vec3(-slope.x,1.,-slope.y));
-        vec2 tilt=slope+small-lean*rough*mix(.35,1.15,smoothstep(20.,160.,distanceToEye));
+        vec2 tilt=slope+small;tilt-=toEye*dot(tilt,toEye)*closeness+lean;
         vec3 optical=normalize(vec3(-tilt.x,1.,-tilt.y));
 
         if(rain>.004&&distanceToEye<70.&&(waterDetail>=1.||distanceToEye<110.*waterDetail)){
@@ -2223,7 +2253,7 @@ class SailingScene {
 
         // A wavelet that leans away from the eye is hidden behind its neighbour.
         // What shows is the part that still faces us.
-        float least=max(.03,.45*dot(eye,surfaceNormal)),away=least-dot(eye,optical);
+        float least=.03+.10*eye.y,away=least-dot(eye,optical);
         optical=normalize(optical+eye*.8*(away+sqrt(away*away+.004)));
         vec3 reflected=reflect(-eye,optical);
         float elevation=max(0.,reflected.y);
@@ -2291,7 +2321,7 @@ class SailingScene {
             reflection=mix(reflection,boat.rgb/max(.05,boat.a),clamp(boat.a*.96,0.,.96));
           }
         }
-        float finest=finestSlope(air.z),reflectance=roughFresnel(dot(eye,optical),max(finest,rough*smoothstep(8.,120.,distanceToEye)));
+        float finest=finestSlope(air.z),reflectance=roughFresnel(dot(eye,optical),rough);
         // Light that has passed through the water: brighter where a face turns
         // to the sun, and green where a crest is thin and lit from behind.
         float light=clamp(1.+2.1*(dot(normalize(mix(surfaceNormal,optical,.5)),sunDir)-sunDir.y),.52,1.55);
@@ -2303,7 +2333,7 @@ class SailingScene {
         float milky=clamp(.55*laid.x+.62*laid.y+.10*laid.z+.45*smoothstep(.05,.5,stirred)*(laid.x+.5*laid.y),0.,1.);
         body=mix(body,vec3(.20,.29,.27)*(.30+.70*sunStrength)*light,.62*milky);
         body=mix(body,vec3(.185,.315,.235)*(.34+.70*sunStrength)*light,.80*cloud);
-        float crest=smoothstep(.25,1.9,vCurvature*whitecap.x);
+        float crest=smoothstep(.25,1.9,seaFold*whitecap.x);
         float backlit=.25+.75*max(0.,-dot(normalize(eye.xz+1e-4),normalize(sunDir.xz)));
         body+=nearColor*vec3(.10,.115,.085)*crest*backlit*sunStrength*(.4+.6*max(0.,1.-eye.y));
         float roughness=.045+.30*rough+.033*disturbed+.09*smoothstep(16.,98.,distanceToEye);
@@ -2326,7 +2356,7 @@ class SailingScene {
         // Facets below the horizon see other water, not sky.
         vec3 color=seen(body,reflection,reflectance,finest)*gustShade+glint;
         if(breaking>-1.4&&capNear<1.){
-          vec4 lace=texture2D(rippleNormals,onWind*vec2(.25,.21)+.1*vSlope-vec2(windChopDrift.y*.5,0.))*2.-1.;
+          vec4 lace=texture2D(rippleNormals,onWind*vec2(.25,.21)+.1*seaSlope-vec2(windChopDrift.y*.5,0.))*2.-1.;
           vec4 torn=texture2D(rippleNormals,vWorld.zx*.83+.15*lace.xy)*2.-1.;
           float ragged=.55*folding+.9*lace.w+.8*torn.w;
           float tumbling=smoothstep(.05,.42,breaking+.55*ragged);
@@ -2336,8 +2366,8 @@ class SailingScene {
         }
         // The boat's own crest curls over where it stands high and steep.
         if(vWake>wakeBreak*.55&&distanceToEye<140.){
-          float curl=smoothstep(wakeBreak,wakeBreak*2.3,vWake*(1.+.75*folding))*smoothstep(-.35,.30,folding+.5*vCurvature);
-          vec4 froth=texture2D(rippleNormals,vWorld.xz*.41+.3*vSlope)*2.-1.,fine=texture2D(rippleNormals,vWorld.zx*1.13)*2.-1.;
+          float curl=smoothstep(wakeBreak,wakeBreak*2.3,vWake*(1.+.75*folding))*smoothstep(-.35,.30,folding+.5*seaFold);
+          vec4 froth=texture2D(rippleNormals,vWorld.xz*.41+.3*seaSlope)*2.-1.,fine=texture2D(rippleNormals,vWorld.zx*1.13)*2.-1.;
           vec4 lace=texture2D(rippleNormals,vWorld.xz*2.3+.12*froth.xy)*2.-1.;
           vec4 bubbles=texture2D(rippleNormals,vWorld.zx*vec2(4.7,5.3)+.2*fine.xy)*2.-1.;
           float torn=.24*froth.w+.55*fine.w+.80*lace.w+.75*bubbles.w;
@@ -2401,11 +2431,11 @@ class SailingScene {
         }else if(air.z>7.5&&distanceToEye<240.){
           // The crests in the sample run across its first axis, so turned a
           // quarter it holds long narrow lines.
-          vec2 row=vec2(dot(vWorld.xz+.8*vSlope,vec2(-detailAxis.y,detailAxis.x))*.092,dot(vWorld.xz,detailAxis)*.0426-windChopDrift.x);
+          vec2 row=vec2(dot(vWorld.xz+.8*seaSlope,vec2(-detailAxis.y,detailAxis.x))*.092,dot(vWorld.xz,detailAxis)*.0426-windChopDrift.x);
           vec2 bubbles=texture2D(rippleNormals,row).wz*2.-1.;
           float lines=smoothstep(.26,.62,bubbles.x)*smoothstep(-.35,.7,1.4*folding+bubbles.y);
           // Up close a line is torn into threads of bubbles, never a solid sheet.
-          vec2 threads=vec2(dot(vWorld.xz+.3*vSlope,vec2(-detailAxis.y,detailAxis.x))*.83,dot(vWorld.xz,detailAxis)*.31);
+          vec2 threads=vec2(dot(vWorld.xz+.3*seaSlope,vec2(-detailAxis.y,detailAxis.x))*.83,dot(vWorld.xz,detailAxis)*.31);
           vec4 torn=texture2D(rippleNormals,threads)*2.-1.,speck=texture2D(rippleNormals,vWorld.zx*1.37)*2.-1.;
           lines*=mix(smoothstep(.12,.62,torn.w+.55*speck.w),.42,smoothstep(45.,130.,distanceToEye));
           color=mix(color,vec3(.70,.78,.78)*(.34+.42*sunStrength)*light,lines*.26*detailShare*smoothstep(7.5,15.,air.z)*(1.-smoothstep(120.,240.,distanceToEye)));
@@ -2457,8 +2487,15 @@ class SailingScene {
       const put=(uniform,[long,chop])=>{uniform.value[x]=long;uniform.value[y]=chop;};
       put(u.waveBends,band.bend);put(u.waveLeads,band.lead);put(u.wavePartHeights,[band.units[0]*sea,band.units[1]*short]);
     };
+    const blend=u.waveBlend.value;
     fill(u.trainsTo.value,to,'z','w');
-    if(u.waveBlend.value<1)fill(u.trainsFrom.value,from,'x','y');
+    if(blend<1)fill(u.trainsFrom.value,from,'x','y');
+    if(!to.sea||blend<1&&!from.sea)return null;
+    // The same trains as whole waves on the two pieces of sea, east and south.
+    const pieces=[[],[]];
+    for(const [profile,list,share] of [[to,u.trainsTo.value,blend],[from,u.trainsFrom.value,1-blend]])if(share>0)
+      for(const w of this.P.waveBand(profile,sea).terms)pieces[w.windSea?1:0].push([w.i,-w.j,list[w.index].z,list[w.index].w*share]);
+    return pieces;
   }
   updateWindRipples(env,dt,reset){
     // Turning a repeating texture about the world origin would sweep distant
@@ -5984,12 +6021,13 @@ class SailingScene {
     const opticalBearing=shelter.waveDirection(from.angle+this.P.wrap(to.angle-from.angle)*uniforms.waveBlend.value)*Math.PI/180;
     uniforms.waveFlow.value.set(-Math.sin(opticalBearing),Math.cos(opticalBearing));
     this.updateWindRipples(env,waveDt,reset);
-    this.shortSea.update(s.time,Math.atan2(Math.cos((env.direction??0)*Math.PI/180),-Math.sin((env.direction??0)*Math.PI/180)),this.graphicsProfile?.waterDetail>=1?256:128,env.speed);
     uniforms.windWaveScale.value=this.P.windWaveAt(s.time,wp,env).scale;
-    this.updateWaveTrains(from,to,s,env);
+    const trains=this.updateWaveTrains(from,to,s,env);
+    this.shortSea.update(s.time,Math.atan2(Math.cos((env.direction??0)*Math.PI/180),-Math.sin((env.direction??0)*Math.PI/180)),this.graphicsProfile?.waterDetail>=1?256:128,env.speed,trains);
     const seaScale=env.waveCurrent??0,crests=this.P.crestScale(to,seaScale,uniforms.windWaveScale.value);
     uniforms.whitecap.value.set(1/Math.max(.02,crests.curvature),
-      to.managed?global.THREE.MathUtils.smoothstep(crests.curvature,.02,.09):0,1/Math.max(.05,crests.height));
+      to.managed?global.THREE.MathUtils.smoothstep(crests.curvature,.02,.09):0,1/Math.max(.05,crests.height),crests.curvature/Math.max(1e-4,crests.steepness));
+    uniforms.seaSteepness.value.set(...crests.slopes);
     this.waterUniforms.time.value=s.time;this.waterUniforms.sea.value=env.waveCurrent??env.waves??.4;this.waterUniforms.windSpeed.value=env.speed??5;this.waterUniforms.windDirection.value=env.direction??0;this.waterUniforms.gustStrength.value=env.gusts??.2;
     this.updateAtmosphere(s,env);this.updateBoat(s,env,dt);
     const contact=this.updateEffects(s,env,dt,reset);
