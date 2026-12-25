@@ -1930,12 +1930,12 @@ class SailingScene {
       uniform float wakeBreak;varying vec3 vWorld;varying vec2 vSlope;varying float vCurvature,vWake,vSpread;
       ${this.skyProjection}
       float hashWater(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
-      // Below about two metres a second the air only strokes the surface and
-      // the water stays glassy. Above that the wavelets rise quickly.
+      // Below about a metre and a half a second the air only strokes the surface
+      // and the water stays glassy. Above that the wavelets rise quickly.
       float rippleSlope(float speed){
         // Slope variance .003+.0051 U, as Cox and Munk (1954) measured, less what
         // the long waves have.
-        return sqrt(.0001+(.0022+.0050*max(0.,speed-.6))*smoothstep(.6,2.8,speed))*(.72+.45*seaRipples);
+        return sqrt(.0001+(.0022+.0050*max(0.,speed-.6))*smoothstep(.5,2.2,speed))*(.90+.27*seaRipples);
       }
       // A gust reaches the water as a dark patch with fingers drawn out along
       // the wind. The patch itself is the shared wind field that also drives
@@ -1975,7 +1975,7 @@ class SailingScene {
         // A hand's breadth down to a finger's, only where the eye can see them.
         if(waterDetail>.8&&distanceToEye<70.){
           vec2 bent=.04*b.xy;
-          field+=wavelets2(carried*2.3+bent,-.3).xy*(1.35*(1.-smoothstep(16.,70.,distanceToEye)));
+          field+=wavelets2(carried*2.3+bent,-.3).xy*(1.9*(1.-smoothstep(16.,70.,distanceToEye)));
         }
         return vec3(field*octave,.5*a.z+.5*b.z);
       }
@@ -1984,6 +1984,14 @@ class SailingScene {
       // Mean Fresnel reflectance of a rough surface (Bruneton et al. 2010).
       float roughFresnel(float facing,float sigma){
         return .0204+.9796*pow(1.-clamp(facing,0.,1.),5.*exp(-2.69*sigma))/(1.+22.7*pow(sigma,1.5));
+      }
+      // The tone curve of the picture takes half of all light as faint as the sky
+      // in near water. It is given back here, so what shows in dark water is the
+      // sky on its wavelets and not a green of the water's own. Set against a film
+      // of a dinghy in a light breeze: the near wavelets stand out by 7 % of the
+      // brightness where the film has 9 and the game had 3.
+      vec3 seen(vec3 body,vec3 mirrored,float reflectance){
+        return mix(body*.6,mirrored,1.7*reflectance/(1.+.7*reflectance));
       }
       float sunGlint(vec3 normal,vec3 eye,float roughness){
         vec3 halfVector=normalize(sunDir+eye);
@@ -2045,7 +2053,7 @@ class SailingScene {
           float reflectedY=reflect(-eye,farNormal).y;
           vec3 farSky=mix(horizonColor*.80,skyHigh,smoothstep(0.,.68,max(0.,reflectedY)));
           vec3 farBody=offshore*clamp(1.+1.5*(dot(farNormal,sunDir)-sunDir.y),.7,1.3);
-          farColor=mix(farBody,farSky,farFresnel*smoothstep(-.25,.10,reflectedY));
+          farColor=seen(farBody,farSky,farFresnel*smoothstep(-.25,.10,reflectedY));
         }
         if(simplified>=1.){
           gl_FragColor=vec4(mix(farColor*gustShade,horizonColor,fog),1.);
@@ -2224,7 +2232,7 @@ class SailingScene {
           glint*=mix(1.,sparks(vWorld.xz,apart),smoothstep(3.,22.,distanceToEye)*.85);
         }
         // Facets below the horizon see other water, not sky.
-        vec3 color=mix(body,reflection,reflectance)*gustShade+glint;
+        vec3 color=seen(body,reflection,reflectance)*gustShade+glint;
         if(breaking>-1.4&&capNear<1.){
           vec4 lace=texture2D(rippleNormals,onWind*vec2(.25,.21)+.1*vSlope-vec2(windChopDrift.y*.5,0.))*2.-1.;
           vec4 torn=texture2D(rippleNormals,vWorld.zx*.83+.15*lace.xy)*2.-1.;
@@ -2678,19 +2686,17 @@ class SailingScene {
     trees.forEach((q,i)=>{
       position.set(q.x,q.h+q.size*.20,-q.y);scale.set(q.size*.15,q.size*.40,q.size*.15);
       matrix.compose(position,rotation,scale);trunks.setMatrixAt(i,matrix);
-      position.y=q.h+q.size*.59;scale.set(q.size*.44,q.size*.42,q.size*.39);
-      matrix.compose(position,rotation,scale);crowns.setMatrixAt(i,matrix);
       const seed=Math.sin((q.x*41+19)*127.1+311.7)*43758.5453;
+      // No two alike: each stands its own way round, some wide and some tall.
+      const grown=Math.abs(seed*7.31)%1,wide=.40+.13*grown,tall=.50-.10*grown+.05*(Math.abs(seed*3.17)%1);
+      position.y=q.h+q.size*(.17+tall);scale.set(q.size*wide,q.size*tall,q.size*wide);
+      matrix.compose(position,turned.setFromAxisAngle(upright,seed),scale);crowns.setMatrixAt(i,matrix);
       this.ultra.plant({x:q.x,y:position.y,z:-q.y,size:q.size,wide:.49,tall:.47,seed:i});
       crowns.setColorAt(i,tone.copy(darkerLeaf).lerp(lighterLeaf,seed-Math.floor(seed)));
     });
     this.coastDecorations.add(trunks,crowns);
     this.coastDetail(trunks,0);
     this.coastDetail(crowns,2,smallCanopy);
-      // No two alike: each stands its own way round, some wide and some tall.
-      const grown=Math.abs(seed*7.31)%1,wide=.40+.13*grown,tall=.50-.10*grown+.05*(Math.abs(seed*3.17)%1);
-      position.y=q.h+q.size*(.17+tall);scale.set(q.size*wide,q.size*tall,q.size*wide);
-      matrix.compose(position,turned.setFromAxisAngle(upright,seed),scale);crowns.setMatrixAt(i,matrix);
     this.ultra.replaces(crowns);
     this.coastTreeCount+=trees.length;
     this.sceneRangeEye=null;
@@ -3305,6 +3311,7 @@ class SailingScene {
     this.cabin=this.helmWheel=this.racerTiller=this.racerTillerExtension=null;
     this.daggerboard=this.keel=this.catHulls=this.catRudders=this.foilVisuals=this.rudderElevator=null;
     this.laserHullSurfaces=null;
+    this.deckLife=this.soleMaterial=null;
     this.laserDetailed=m.id==='laser'&&global.TackLaserDetail?.available(T)===true;
     this.boatRoot=new T.Group();this.scene.add(this.boatRoot);this.heading=new T.Group();this.boatRoot.add(this.heading);this.hull=new T.Group();this.heading.add(this.hull);
     this.hull.rotation.order='ZXY';
@@ -3320,7 +3327,6 @@ class SailingScene {
     this.rig.luff=m.sailLuff??this.rig.mastTop-this.rig.boomY;
     if(this.isMotor){global.TackFerry.build(this);this.fittings=global.SailingBoatDetails.attach(this);this.configureWaterMask();this.cameraReady=false;this.cameraMode=-1;return;}
     if(this.isCat){this.buildCatamaran();this.fittings=global.SailingBoatDetails.attach(this);this.configureWaterMask();this.cameraReady=false;this.cameraMode=-1;return;}
-    this.deckLife=this.soleMaterial=null;
     if(m.id==='laser')global.TackLaser.build(this);
     else if(m.id==='yacht')global.TackYacht.hull(this);
     else if(this.isFoiler){
@@ -5230,6 +5236,7 @@ class SailingScene {
       this.releaseHullSpray(s,fx,spray,hullIndex,railSpray,way,(last-first)/resolution);
     }
     this.bowRoller?.update(s,fx.hullSpray,(last-first)/resolution,way);
+    this.deckLife?.update(s,fx,env);
     geometry.setDrawRange(0,count);
     for(const attr of Object.values(geometry.attributes))attr.needsUpdate=true;
   }
@@ -5245,7 +5252,6 @@ class SailingScene {
     const tex=new T.CanvasTexture(c);tex.colorSpace=T.SRGBColorSpace;return tex;
   }
   markWaterRibbon(points,width,color,opacity=.5,head=false,parent=this.markGroup){
-    this.deckLife?.update(s,fx,env);
     // Wide, wave-conforming ribbons stay legible on WebGL implementations
     // whose line width is restricted to one pixel. x/y are EAST/NORTH; the
     // renderer alone changes north to Three's negative Z.
