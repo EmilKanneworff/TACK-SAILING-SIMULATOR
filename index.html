@@ -4153,7 +4153,7 @@ class SailingScene {
     const side=this.isYacht?clamp(angle/(4*this.P.DEG),-1,1):s.rig?.sideBlend??a.side??s.sail?.side??(Math.sign(s.boom)||1);
     const sailTwist=m.racingYacht?m.baseTwist:s.sail?.twist??m.baseTwist??.035,twist=side*sailTwist*.7*(v-.33),beta=angle+twist;
     return {base,width,cos:Math.cos(beta),sin:Math.sin(beta),
-      camber:(s.rig?.jibDraft??side*(a.camber??m.camber))*width*Math.sin(Math.PI*v),
+      camber:(s.rig?.jibDraft??side*(a.camber??m.camber))*width*Math.sqrt(Math.max(0,Math.sin(Math.PI*v))),
       thickness:0,...this.clothMotion(s.rig,v,width*(m.id==='yacht'?.45:.58),true)};
   }
   jibFoilerPoint(u,v,s,fullStay=false){
