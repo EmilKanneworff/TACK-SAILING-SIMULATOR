@@ -138,6 +138,15 @@ test('the engines are off and tilted on the trailer, and start when she is board
  assert.ok(g.s.motor.engines.every(e=>e.rpm>500));assert.ok(g.s.motor.trim<5*D);
 });
 
+test('once the line is cast off she sails away from the jetty',()=>{
+ const g=yard({},{u:18,v:0,turn:0}),{s,t}=g;t.lashed=false;launch(g,{seconds:90});assert.ok(t.aboard&&t.line.on);
+ for(let i=0;i<60*8;i++)g.step({});
+ assert.ok(S.local(s.x,s.y).u<32,'linen holder');
+ g.step({act:true});assert.equal(t.line.on,false);
+ for(let i=0;i<60*20;i++)g.step({},{throttle:-.5});
+ assert.ok(S.local(s.x,s.y).u>45,'hun er væk fra broen: '+S.local(s.x,s.y).u);assert.equal(t.line.pull,0);
+});
+
 test('the same launch twice gives the same numbers',()=>{
  const run=()=>{const {s,t}=launch(yard({speed:9,waveHeight:.8}),{seconds:40});return [s.x,s.y,s.heave,s.theta,t.car.x,t.trailer.theta].join();};
  assert.equal(run(),run());

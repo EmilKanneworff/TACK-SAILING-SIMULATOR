@@ -1,5 +1,5 @@
 /* The water behind a craft that planes. Foam is laid in the foam map along the
-   path she has run: the streams from the propellers, the sheets thrown out
+   path she has run: the white band from the propellers, the sheets thrown out
    from under the bottom and the two white arms outside them. Spray flies as
    drops. All of it follows the speed, thrust and wetted length of the
    simulation, so nothing is seen where nothing touches the water. */
@@ -18,15 +18,8 @@
   // low, short sheets come out from under the rails. `full` is the wetted area at
   // which she gives all she has, and `near` keeps the foam close to her.
   const BOARD={...PROPELLERS,slip:0,core:(q,turn)=>({half:.05+.05*Math.pow(q.age,.7)+.16*turn,last:.55+.055*q.V}),torn:.55,white:.95,old:.5,swell:.22,crests:0,sheet:.34,trace:.34,sides:.55,rise:.75,along:.22,edge:300,wall:420,lift:0,cloud:170,plume:[.30,.055,.25,.035],quarter:70,chine:true,throw:.75,climb:.55,hem:.9,full:.55,near:.42};
-  class Pool{
-    constructor(size){this.items=Array.from({length:size},()=>({life:0}));this.next=0;}
-    add(values){const p=this.items[this.next];this.next=(this.next+1)%this.items.length;Object.assign(p,values);p.age=0;}
-    age(dt){for(const q of this.items){
-      if(!(q.life>0))continue;q.age+=dt;if(q.age>=q.life){q.life=0;continue;}
-      q.x+=(q.vx+q.ox)*dt;q.y+=(q.vy+q.oy)*dt;const speed=Math.hypot(q.vx,q.vy)||1e-4,fade=1/Math.sqrt(1+2*q.drag*speed*speed*dt);q.vx*=fade;q.vy*=fade;q.run+=speed*fade*dt;}}
-  }
   class FastWater{
-    constructor(scene){this.scene=scene;this.look=scene.model.sailboard?BOARD:scene.model.jet?JET:scene.model.shafts?SHAFTS:PROPELLERS;this.water=new Pool(scene.isRemoteActor?90:220);this.path=[];this.struck=[[],[]];this.due=[0,0];this.shed=0;this.turn=0;this.near=0;this.wetness=1;}
+    constructor(scene){this.scene=scene;this.look=scene.model.sailboard?BOARD:scene.model.jet?JET:scene.model.shafts?SHAFTS:PROPELLERS;this.path=[];this.struck=[[],[]];this.due=[0,0];this.shed=0;this.turn=0;this.near=0;this.wetness=1;}
     // How hard she is turning, in g: over nought to starboard. The water she
     // leans on is thrown the other way.
     pull(s){return clamp(-(s.omega||0)*Math.hypot(s.vx,s.vy)/9.81,-1,1);}
@@ -48,18 +41,9 @@
     churn(s){const list=this.streams(s);return smooth(3,9,Math.hypot(s.vx,s.vy))*smooth(.15,.8,s.motor?.wetArea??0)*smooth(.1,.6,list.reduce((sum,q)=>sum+(q.way>0?q.power:0),0)/Math.max(1,list.length));}
     update(scene,s,dt,env){
       if(!(dt>0))return;
-      const P=scene.P,a=P.axes(s.theta),V=(s.vx-(s.waterX||0))*a.fx+(s.vy-(s.waterY||0))*a.fy,detail=scene.graphicsProfile?.reflectionSize===0?.55:1;
-      // Lying still or moving slowly the race wells up in two small swirls.
-      const slow=1-smooth(4,8,Math.abs(V)),list=this.streams(s);
-      list.forEach((q,i)=>{
-        this.due[i]=(this.due[i]||0)+dt*detail*(3+13*q.power)*slow*(q.way&&!this.scene.model.sailboard?1:0);
-        while(this.due[i]>1){this.due[i]--;
-          const across=Math.random()*2-1,v=(.35+q.wash*.62)*(1-.4*across*across)*q.way,jitter=(Math.random()-.5)*.5,back=q.way>0?-.35-.5*Math.random():.5+.9*Math.random();
-          const at=P.bodyPoint(s,{x:q.x+back,y:0,z:q.z+across*.16+(q.way<0?Math.sign(q.z)*.25:0)}),f=-v*Math.cos(q.angle),r=v*Math.sin(q.angle)+v*jitter+(q.way<0?Math.sign(q.z)*.4*q.power:0);
-          this.water.add({run:0,boil:true,swell:.45+.35*q.power,spin:this.random()*6.283,x:at.x,y:at.y,vx:f*a.fx+r*a.rx,vy:f*a.fy+r*a.ry,drag:.16,size:(.26+.42*q.power)*(.8+.5*this.random()),life:5+4*this.random(),strength:(.16+.80*q.power)*slow,ox:s.waterX||0,oy:s.waterY||0});
-        }
-      });
-      this.water.age(dt);if(scene.model.sailboard)this.splash(scene,s,a,env);this.throwDrops(scene,s,a,V,dt,list,env);
+      const P=scene.P,a=P.axes(s.theta),V=(s.vx-(s.waterX||0))*a.fx+(s.vy-(s.waterY||0))*a.fy;
+      const list=this.streams(s);
+      if(scene.model.sailboard)this.splash(scene,s,a,env);this.throwDrops(scene,s,a,V,dt,list,env);
     }
     // Sail and sailor hit the water together, once for each fall.
     splash(scene,s,a,env){
@@ -186,12 +170,6 @@
             q.push({a:place(x,side*(hull-.10+leave)),b:place(x-.12*d,side*(hull+.12+leave+(this.look.fan||0)*d*plane*share+out*(1-Math.exp(-d/1.7))*beat)),amount:[Math.min(1,power),.08*power,.8*power,0]});}
           map.band(q,1.1,-.35);
         }
-      }
-      // The swirls of slow running, as they drift.
-      for(const p of this.water.items){
-        if(!(p.life>0)||p.size<=0)continue;const age=p.age/p.life,fade=(1-age)*(1-age)*p.strength*Math.min(1,.25+p.age*3);if(fade<.02)continue;
-        const size=p.size*(.45+.4*Math.min(1,p.age)+.8*(p.swell??1)*Math.sqrt(age));
-        map.disc(p.x-D.x,-p.y-D.z,size,[clamp(fade*.8*Math.exp(-p.age/.7),0,1),.50*fade*Math.exp(-p.age/2.2),clamp(fade*1.2,0,1),.7*fade],p.spin||0,1.3);
       }
     }
     dispose(){this.path.length=0;}
