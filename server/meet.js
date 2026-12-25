@@ -16,7 +16,7 @@ const newId = () => crypto.randomBytes(16).toString('hex');
 const answer = (status, body) => ({ status, body });
 const refuse = (status, code, message) => answer(status, { code, message });
 
-module.exports = function createMeet(store, { randomInt = crypto.randomInt } = {}) {
+module.exports = function createMeet(store, { randomInt = crypto.randomInt, looks = 0 } = {}) {
   const seen = new Map();
   // Guessing codes is slow work. Counted for each running copy of this file.
   function tooMany(ip) {
@@ -26,9 +26,18 @@ module.exports = function createMeet(store, { randomInt = crypto.randomInt } = {
     times.push(now); seen.set(ip, times);
     return times.length > A_MINUTE;
   }
+  // Another running copy may be a second behind with what this one has written,
+  // so a room is only gone when it has been looked for a few times.
+  async function find(code) {
+    for (let n = 0; ; n++) {
+      const room = await store.get('room:' + code);
+      if (room || n === looks) return room;
+      await new Promise(done => setTimeout(done, 400));
+    }
+  }
   const hosts = async m => {
     if (!isCode(m.code) || !isId(m.key)) return null;
-    const room = await store.get('room:' + m.code);
+    const room = await find(m.code);
     return room?.key === m.key ? room : null;
   };
   const gone = () => refuse(404, 'gone', 'Mødestedet kender ikke dette spil længere.');
@@ -57,7 +66,7 @@ module.exports = function createMeet(store, { randomInt = crypto.randomInt } = {
       case 'knock': {
         if (tooMany(ip)) return refuse(429, 'rate', 'For mange forsøg. Prøv igen senere.');
         if (!isCode(m.code) || !isSdp(m.sdp)) return refuse(400, 'invalid', 'Ugyldig besked.');
-        if (!await store.get('room:' + m.code)) return refuse(404, 'not-found', 'Lobbyen findes ikke.');
+        if (!await find(m.code)) return refuse(404, 'not-found', 'Lobbyen findes ikke.');
         const id = newId(), first = randomInt(DOORS);
         for (let n = 0; n < DOORS; n++) {
           const door = `door:${m.code}:${(first + n) % DOORS}`;

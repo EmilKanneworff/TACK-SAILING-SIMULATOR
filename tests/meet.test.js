@@ -61,3 +61,16 @@ test('nonsense and guessing are turned away', async () => {
   assert.equal(last.status, 429);
   assert.equal((await meet({ action: 'open' }, '3.3.3.3')).status, 200);
 });
+
+test('a game is still found when the shared memory is a moment behind', async () => {
+  const store = createMeet.memory(), get = store.get;
+  let blind = 0;
+  store.get = async key => blind-- > 0 ? null : get(key);
+  const meet = createMeet(store, { looks: 3 }), room = ok(await meet({ action: 'open' }));
+  blind = 2;
+  ok(await meet({ action: 'knock', code: room.code, sdp: sdp('guest') }));
+  blind = 2;
+  ok(await meet({ action: 'listen', ...room }));
+  blind = 9;
+  assert.equal((await meet({ action: 'knock', code: room.code, sdp: sdp('guest') })).status, 404);
+});
