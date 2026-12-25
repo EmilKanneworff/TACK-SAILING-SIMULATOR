@@ -128,3 +128,36 @@ test('the production fields are baked from the same quays and basins',()=>{
   }
   assert.ok(bakeFields().packed.length>1000);
 });
+
+test('the few people on the quays stand on firm ground, or sit on something that is there',()=>{
+  require('../assets/harbour-model');
+  const {FURNITURE}=globalThis.TackHarbourModel;
+  for(const id of MAPPED){
+    const p=port(id),F=FURNITURE[id],bollards=W.mooringsOf(id).filter(m=>m.what==='bollard');
+    const jetty=(x,y)=>p.docks.some(([,stone,path,width,closed])=>!stone&&!closed&&path.some(([u,v],i)=>{
+      if(!i)return false;
+      const [a,b]=path[i-1],dx=u-a,dy=v-b,t=Math.max(0,Math.min(1,((x-a)*dx+(y-b)*dy)/(dx*dx+dy*dy)));
+      return Math.hypot(x-a-t*dx,y-b-t*dy)<=width/2;
+    }));
+    const firm=(x,y,reach)=>[[0,0],[1,0],[-1,0],[0,1],[0,-1]].every(([i,j])=>{const u=p.cx+x+i*reach,v=p.cy+y+j*reach;return jetty(u,v)||W.heightAt(u,v)>=p.deck-.05;});
+    const house=(x,y)=>[...p.buildings,...p.town].some(([,,,,angle,...parts])=>{
+      for(let k=0;k<parts.length;k+=4){const dx=x-parts[k],dy=y-parts[k+1],c=Math.cos(angle),s=Math.sin(angle);if(Math.abs(dx*c+dy*s)<parts[k+2]/2&&Math.abs(dy*c-dx*s)<parts[k+3]/2)return true;}
+      return false;
+    });
+    assert.ok(F.people.length>=4&&F.people.length<=14,`${id}: few, not a crowd`);
+    for(const [x,y,,jacket,seat] of F.people){
+      const where=`${id} ${x}, ${y}`;
+      assert.ok(jacket>=0&&jacket<6,where);
+      assert.ok(firm(x,y,seat?0:.25)&&!house(x,y),where);
+      // The ferry's gate comes down here.
+      const {quayX,quayY}=p.ferryBerth;assert.ok(Math.hypot(p.cx+x-quayX,p.cy+y-quayY)>5,where);
+      if(!seat){for(const m of bollards)assert.ok(Math.hypot(p.cx+x-m.x,p.cy+y-m.y)>.5,where);continue;}
+      const near=list=>Math.min(...(list||[]).map(([u,v])=>Math.hypot(u-x,v-y)));
+      const on=[[near(bollards.map(m=>[m.x-p.cx,m.y-p.cy])),.2,.52],[near(F.benches),.8,.5],[near(F.tables),1.1,.49]].find(([d,reach])=>d<reach);
+      assert.ok(on,where+' sits on nothing');assert.equal(seat,on[2],where);
+    }
+    for(const [x,y] of F.coils)assert.ok(firm(x,y,.25)&&!house(x,y),`${id} coil ${x}, ${y}`);
+    for(const [x,y] of F.boxes)assert.ok(firm(x,y,.35)&&!house(x,y),`${id} boxes ${x}, ${y}`);
+    for(const [x,y] of F.bicycles)assert.ok(firm(x,y,.6)&&!house(x,y),`${id} bicycle ${x}, ${y}`);
+  }
+});
