@@ -122,7 +122,7 @@ const onboard = listener + `
   // A boat under sail. Everything else is worked out from her speed and the wind.
   const sails = (t, boat, v, aws, more = {}) => ({ boatId: boat, time: t, x: 0, y: -13000, theta: 0, vx: v, vy: 0, speed: v, sheet: .5, heel: .1, heaveVelocity: 0, pitchRate: 0, heelRate: 0, wind: { aws, tws: aws, avx: -aws, avy: 0 }, hydro: { slamSeverity: 0, rigWet: 0 }, sail: { load: .5, main: { area: 7, pressurePa: 20 } }, rig: { flutter: .001, flutterPhase: t * 12, mainDraftLoose: 0, midDraftLoose: 0, headDraftLoose: 0, rippleWind: 1, gybeImpact: 0 }, ...more });
   const only = k => () => ({ motor: 0, vand: 0, vind: 0, omgivelser: 0, [k]: 1 });
-  const fetched = () => TackSoundBank.loadAll(new OfflineAudioContext(1, 1, 22050), ['klukken', 'skrog', 'skrog-fart', 'boelge-1', 'boelge-2', 'boelge-3', 'boelge-4', 'plask-1', 'plask-2', 'plask-3', 'vind', 'rig', 'dug', 'dug-1', 'dug-2', 'dug-3', 'dug-4', 'dug-5', 'smaeld-1', 'smaeld-2', 'knirk-2']);
+  const fetched = () => TackSoundBank.loadAll(new OfflineAudioContext(1, 1, 22050), ['klukken', 'skrog', 'skrog-fart', 'boelge-1', 'boelge-2', 'boelge-3', 'boelge-4', 'plask-1', 'plask-2', 'plask-3', 'vind', 'rig', 'dug', 'dug-1', 'dug-2', 'dug-3', 'dug-4', 'dug-5', 'smaeld-1', 'smaeld-2', 'reb-1', 'reb-2', 'reb-3']);
   const eye = (x, y, z, look = 0) => { const e = new Float32Array(16), c = Math.cos(look), n = Math.sin(look); e[0] = n; e[2] = c; e[12] = x; e[13] = y; e[14] = z; return { matrixWorld: { elements: e } }; };`;
 
 test('four volumes under the main one, kept until next time', async ({ page }) => {
@@ -221,4 +221,58 @@ test('sails are heard to flap when they are seen to, crack as they fill, and the
   const w = heard.wind; for (const [a, b] of [[3, 7], [7, 12], [12, 20]]) expect(w[b].loud, b + ' m/s').toBeGreaterThan(w[a].loud * 1.25);
   expect(w[20].high).toBeGreaterThan(w[7].high);
   expect(page.errors).toEqual([]);
+});
+
+test('chain, blows and horn sound as long, as deep and as hard as they are', async ({ page }) => {
+  test.setTimeout(90000);
+  await aboard(page, 'ferry');
+  const heard = await page.evaluate(async code => {
+    const listen = new Function(code + 'return listen;')(), ctx = new OfflineAudioContext(1, 1, 22050), out = {};
+    await TackSoundBank.loadAll(ctx, ['kaede', 'horn', 'stoed-1', 'stoed-2', 'stoed-3', 'stoed-4', 'stoed-5', 'plask-1', 'plask-2', 'plask-3']);
+    const gear = (more, sec, windows) => listen(c => TackGearAudio.create(c, c.destination), more, sec, windows);
+    // The chain runs from 1 to 4 s, slowly and then fast.
+    const run = t => t < 1 || t > 4 ? 0 : t < 2.5 ? .6 : 2.6;
+    out.chain = await gear(t => ({ boatId: 'yacht', time: t, gear: { anchor: { run: run(t), rode: Math.max(0, t - 1), chain: 40, fall: null, state: 'down' } } }), 6, [[.3, .9], [1.5, 2.4], [3, 3.9], [5, 6]]);
+    // The same blow from a dinghy, from a ferry, and with rubber between.
+    const blow = (boat, mass, energy, soft) => gear(t => ({ boatId: boat, time: t, gear: {}, touch: { n: t < 1 ? 0 : 1, hull: 0, slide: 0, load: 0, last: { energy, mass, soft } } }), 2.4, [[1, 1.4]]);
+    out.light = await blow('racer', 140, 9000, false); out.heavy = await blow('ferry', 60000, 9000, false); out.soft = await blow('yacht', 9000, 9000, true); out.hard = await blow('yacht', 9000, 9000, false); out.gentle = await blow('yacht', 9000, 300, false);
+    out.horn = await listen(c => TackFerryAudio.create(c, c.destination), t => ({ boatId: 'ferry', time: t, motor: { shaft: 0, throttle: 0, thrust: 0, ramp: 0, horn: t > 1 && t < 3 ? 1 : 0, diesels: [0, 1].map(() => ({ shown: 0, load: 0 })) } }), 5, [[.3, .9], [1.4, 2.9], [4, 5]]);
+    return out;
+  }, listener);
+  const loud = name => heard[name].windows.map(w => w.loud);
+  const [before, slow, fast, after] = loud('chain'); expect(before).toBeLessThan(1e-3); expect(slow).toBeGreaterThan(.004); expect(fast).toBeGreaterThan(slow * 1.3); expect(after).toBeLessThan(fast * .1);
+  expect(heard.light.windows[0].high).toBeGreaterThan(heard.heavy.windows[0].high * 1.15);
+  expect(loud('soft')[0]).toBeLessThan(loud('hard')[0] * .8); expect(loud('gentle')[0]).toBeLessThan(loud('hard')[0] * .5);
+  const [quiet, blast, gone] = loud('horn'); expect(blast).toBeGreaterThan(.05); expect(quiet).toBeLessThan(blast * .05); expect(gone).toBeLessThan(blast * .05);
+  expect(page.errors).toEqual([]);
+});
+
+test('few pictures a second change nothing, for any boat', async ({ page }) => {
+  test.setTimeout(150000);
+  await aboard(page, 'dinghy');
+  const heard = await page.evaluate(async code => {
+    const { hear, rib, sails, fetched } = new Function(code + 'return {hear,rib,sails,fetched};')(), out = {}; await fetched();
+    const ctx = new OfflineAudioContext(1, 1, 22050); for (const kind of ['v8', 'rib', 'jet', 'six']) await TackEngineVoice.recorded(ctx, kind); await TackSoundBank.loadAll(ctx, TackPropAudio.names);
+    const diesels = [0, 1].map(i => ({ rpm: 1500, shown: 1500 - 9 * i, load: .5, under: 1, exhaust: 0 }));
+    const state = boat => t => boat === 'ferry' ? { ...sails(t, 'ferry', 5, 8), motor: { shaft: .6, throttle: .6, thrust: 7000, ramp: 0, horn: 0, diesels } } : ['rib', 'jetski', 'mahogni'].includes(boat) ? { ...rib(t), boatId: boat } : sails(t, boat, 5, 9, boat[0] === 'a' ? { foiling: { hullWetFraction: .3, liftFraction: .5 } } : {});
+    for (const boat of ['racer', 'dinghy', 'yacht', 'ac75', 'ac72', 'windsurfer', 'ferry', 'rib', 'jetski', 'mahogni']) { out[boat] = []; for (const fps of [60, 12]) { const h = await hear(state(boat), 5, [[2, 5]], {}, 600, fps); out[boat].push({ loud: h.windows[0].loud, over: h.over }); } }
+    return out;
+  }, onboard);
+  for (const [boat, [quick, slow]] of Object.entries(heard)) { expect(quick.loud, boat).toBeGreaterThan(.008); expect(Math.abs(slow.loud / quick.loud - 1), boat).toBeLessThan(.2); expect(quick.over + slow.over, boat).toBe(0); }
+  expect(page.errors).toEqual([]);
+});
+
+test('who recorded the sounds stands in small print under Om spillet, and nowhere else', async ({ page }) => {
+  await aboard(page, 'dinghy');
+  await page.click('#preferencesButton');
+  const print = page.locator('#soundCredits'); await expect(print).toBeHidden(); await expect(print).toBeEmpty();
+  await page.locator('#aboutGame summary').click(); await expect(print).toBeVisible();
+  const { rows, sources } = await print.evaluate(node => ({ rows: [...node.children].map(r => ({ text: r.textContent, links: [...r.querySelectorAll('a')].map(a => a.href) })), sources: TackSoundBank.credits() }));
+  expect(rows.length).toBe(sources.length); expect(rows.length).toBeGreaterThan(20);
+  sources.forEach((s, i) => { expect(rows[i].text).toContain(s.title); expect(rows[i].text).toContain(s.by); expect(rows[i].links[0]).toBe(new URL(s.link).href); expect(s.licence).toMatch(/^(CC0 1\.0|CC BY [34]\.0|Public domain)$/); if (s.licence.startsWith('CC')) expect(rows[i].links[1]).toContain('creativecommons.org'); });
+  const { readFileSync, readdirSync } = require('node:fs'), notes = readFileSync('docs/LYDKILDER.md', 'utf8'), names = await page.evaluate(() => TackSoundBank.names);
+  for (const s of sources) expect(notes, s.title).toContain(s.title.replace(/^BOAT\w+-?\w*_|^WIND_/, '').split(';')[0]);
+  // Every clip the game knows is there, and small enough that nobody waits for it.
+  const files = readdirSync('assets/sound'); for (const name of names) expect(files).toContain(name + '.mp3');
+  expect(files.reduce((sum, f) => sum + readFileSync('assets/sound/' + f).length, 0)).toBeLessThan(2e6);
 });

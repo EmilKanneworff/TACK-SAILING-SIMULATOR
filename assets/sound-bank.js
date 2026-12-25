@@ -82,5 +82,13 @@ class Bed{
 // Numbers that never come in the same order as anything else, and the same way each time.
 function dice(seed){return ()=>{seed=(Math.imul(seed,1664525)+1013904223)|0;return (seed>>>0)/4294967295;};}
 const credits=()=>{const used=new Set([...clips.values()].flatMap(c=>c.from||[]));return [...sources.values()].filter(s=>used.has(s.id));};
-global.TackSoundBank={add,cite,load,loadAll,get,source,shot,credits,Knob,Bed,dice,START,get names(){return [...clips.keys()];}};
+// Who recorded what, in small print. CC BY asks for title, maker, link, licence, and to say that it was changed.
+const CC='https://creativecommons.org/',TERMS={'CC0 1.0':CC+'publicdomain/zero/1.0/deed.da','CC BY 4.0':CC+'licenses/by/4.0/deed.da','CC BY 3.0':CC+'licenses/by/3.0/deed.da'};
+function sign(node){
+ if(node.childElementCount)return;
+ const link=(text,href)=>{if(!href)return text;const a=document.createElement('a');a.href=href;a.target='_blank';a.rel='noopener';a.textContent=text;return a;};
+ node.append('Lydoptagelserne er frie og er klippet og bearbejdet til spillet:');
+ for(const s of credits()){const row=document.createElement('span');row.append(link(s.title,s.link),' af '+s.by+' (',link(s.licence==='Public domain'?'fri af ophavsret':s.licence,TERMS[s.licence]),')');node.append(row);}
+}
+global.TackSoundBank={add,cite,load,loadAll,get,source,shot,credits,sign,Knob,Bed,dice,START,get names(){return [...clips.keys()];}};
 })(globalThis);

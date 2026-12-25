@@ -18,7 +18,7 @@ const RIGS={
  ac75:{rig:.55,halyard:0,pitch:.78,flap:1.15,strain:.9,pawl:0},
  ac72:{rig:.75,halyard:0,pitch:.80,flap:1.05,strain:.9,pawl:0}
 };
-const FLAPS=['dug-1','dug-2','dug-3','dug-4','dug-5'],CRACKS=['smaeld-1','smaeld-2'];
+const FLAPS=['dug-1','dug-2','dug-3','dug-4','dug-5'],CRACKS=['smaeld-1','smaeld-2'],ROPES=['reb-1','reb-2','reb-3'];
 // A wire or a shackle against a hollow mast, worked out from the notes such
 // masts have in a harbour: about 560 and 1420 Hz.
 function tap(ctx){
@@ -79,7 +79,7 @@ function create(ctx,out,{noise,breeze=out}){
    const open=number(sp?.snatch);if(open>.10&&snatch<=.10){for(const name of CRACKS)Bank.load(ctx,name);crack(clamp(open*2.4)*(.3+.7*press),.80*r.pitch);}snatch=open;
    // The sheet takes the load of a gust and creaks.
    if(r.strain){
-    const pull=number(s.sail?.load)*aws*aws;if(pull>strain*1.35+12&&t-creaked>4.5&&aws>4){creaked=t;Bank.load(ctx,'knirk-2');Bank.shot(ctx,'knirk-2',out,{gain:.11*r.strain*clamp(pull/160,.3,1),rate:mix(1.15,1.4,roll()),pan:mix(-.3,.3,roll())});}
+    const pull=number(s.sail?.load)*aws*aws;if(pull>strain*1.35+12&&t-creaked>4.5&&aws>4){creaked=t;for(const name of ROPES)Bank.load(ctx,name);Bank.shot(ctx,ROPES[Math.floor(roll()*3)],out,{gain:.13*r.strain*clamp(pull/160,.3,1),rate:mix(.72,.95,roll()),pan:mix(-.3,.3,roll())});}
     strain+=(pull-strain)*.02;
    }
    if(r.halyard&&aws>8.5&&t>tapAt){

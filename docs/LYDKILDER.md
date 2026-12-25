@@ -1,0 +1,123 @@
+# Lydkilder
+
+Alle lydfiler i `assets/sound/` er klippet af optagelser, som må bruges frit. Kun CC0, fri af ophavsret og CC BY er med. Optagelser med ukendt licens, "NonCommercial" eller "Sampling+" er ikke brugt. Hver side er åbnet og læst 25. december 2026.
+
+I spillet står ophav med småt under **Indstillinger, Om spillet**. Listen laves af `assets/sound-list.js`, så en ny kilde skal kun skrives der.
+
+Originalerne ligger ikke i git. De er ikke ændret.
+
+## Sådan er de klippet
+
+- **Motorer:** Hvert stempelslag er fundet i optagelsen, og 16-184 hele motorgange er lagt i ring, så ringen ikke har nogen start eller slut. Vind, pumper og andre både mellem motorens egne toner er dæmpet. Resten er en beregnet motor, som spillet også bruger alene, indtil filen er hentet.
+- **Ringe af vand og vind:** Slutningen er blandet over i starten, og langsomme bølger i styrken er jævnet, så man ikke hører, at den gentager sig.
+- **Enkeltlyde:** Klippet stramt, dyb rumlen fjernet og sat til samme topstyrke.
+- Alt er i mono, MP3 48 kbit/s (nogle 40). I alt cirka 1,4 MB. En fil hentes først, når båden har brug for den.
+
+## Motorer
+
+| Fil | Optagelse og sted | Oprindelige omdrejninger | Strakt |
+|---|---|---|---|
+| `v8-740`, `rib-740` | 35499, 29,5-40 s | 737 | 1,00 |
+| `rib-1080` | 35499, 8,2-18,6 s | 1330 | 0,81 |
+| `v8-1080` | 432508, 22-27,4 s | 1291 | 0,84 |
+| `v8-1580`, `rib-1580` | 35499, 19,4-24,2 s | 1399 | 1,13 |
+| `v8-2320`, `rib-2320` | Rover V8, 10-12,2 s | 2769 | 0,84 |
+| `v8-3400`, `rib-3400` | Rover V8, 11,4-13,5 s | 3000 | 1,13 |
+| `v8-5000`, `rib-5200` | 637744, 69-79 s | 5924 | 0,84 og 0,88 |
+| `six-690` | 831842, 10-40 s | 484 | stempelslagene er rykket tættere, tonen er ikke ændret |
+| `six-1030` | Baudouin, 82-87 s | 1354 | 0,76 |
+| `six-1540`, `six-2150` | 450541, 10-30 s | 1862 | 0,83 og 1,15 |
+| `jet-2500`, `jet-5400` | 212441, 6,2-11 s | 3916 | stempelslagene er rykket |
+| `jet-3700` | 212441, 6,2-11 s | 3916 | 0,94 |
+| `jet-1700`, `jet-7400`, `four-*` | ingen, beregnet | - | - |
+
+Den kraftigste strækning er 24 procent nedad (`six-1030`). Omdrejningerne i optagelserne er målt, ikke oplyst af optageren.
+
+## Vand, vind, sejl og havn
+
+| Fil | Optagelse | Sted i optagelsen | Bruges til |
+|---|---|---|---|
+| `bobler` | Water bubbles chortling | 16,4 s | udstødning under vand |
+| `skruevand` | Submarine prop churning | 29,6 s | vandet om en propel |
+| `klukken` | 637945 | 40 s | båden ligger stille, vand under kajen |
+| `skrog` | 371169 | 11 s | vand langs skroget ved lav fart |
+| `skrog-fart` | Excursion boat with water surges on bow | 14,2 s | brus ved høj fart |
+| `boelge-1` til `-4` | 645974 | 2,8, 13,3, 43,9 og 67,2 s | bølgeslag mod skroget |
+| `plask-1` til `-4` | 434978 | 0, 1,0, 11,6 og 3,3 s | kæntring, anker, propel ned i vandet |
+| `vind` | Gusty desert wind | 3,2 s | vind |
+| `rig` | 658387 | 145 s | vind i stag og vanter |
+| `dug` | Akti Miaouli, Chania | 42,6 s | dug, der blafrer |
+| `dug-1` til `-5`, `smaeld-1`, `-2` | 434079 lagt sammen med Chania | 82-110 s og 42-56 s | ét slag i sejlet, ét smæld |
+| `havnerig` | 360633 | 35 s | master i en havn |
+| `braending` | 384360 | 20 s | bølger mod land |
+| `maage-1` til `-3` | Feeding seagulls, Aarhus | 63, 65,9 og 69,5 s | måger |
+
+Lydene i `dug-1` til `smaeld-2` er klippet mellem de slag, hvor wiren rammer flagstangen i 434079. Wiren er ikke med.
+
+## Grej, stød og færge
+
+| Fil | Optagelse | Sted i optagelsen | Bruges til |
+|---|---|---|---|
+| `kaede` | 199282 | 12 s | ankerkæden, så hurtigt som den ses løbe |
+| `stoed-1` til `-5` | 103996 | 0,1, 4,5, 9,0, 13,2 og 17,9 s | stød mod kaj og andre både |
+| `knirk-1`, `-2` | Boat creaking; moving against dock | 4,1 og 6,0 s | fendere mod kajen |
+| `reb-1` til `-3` | Rope | 45,9, 57,2 og 89,1 s | et skøde, der får træk på |
+| `horn` | 157284 | 2,2 s | færgens horn på T |
+| `faerge-storm` | 138014 | 20 s | blæst og sø om færgens dæk |
+
+`horn` er gjort kraftigere i overtonerne, så det kan høres på en telefon. En hylende tone ved 985 Hz er fjernet fra 138014.
+
+## Ophav og licens
+
+CC BY kræver, at ophavsmanden nævnes. Det sker her og i spillet.
+
+| Ophavsmand | Titel | Licens |
+|---|---|---|
+| Bansemer | [Diesel motor on Fishing Boat](https://freesound.org/people/Bansemer/sounds/35499/) | CC0 1.0 |
+| holderall | [Open header V8 cars idling and revving](https://freesound.org/people/holderall/sounds/432508/) | CC0 1.0 |
+| kyles | [outboard motor boat onboard high speed](https://freesound.org/people/kyles/sounds/637744/) | CC0 1.0 |
+| kyles | [boat Amazon ferry 2-deck diesel barge onboard loud3 engine](https://freesound.org/people/kyles/sounds/450541/) | CC0 1.0 |
+| kyles | [water lake waves light gentle lap at boats on beach](https://freesound.org/people/kyles/sounds/637945/) | CC0 1.0 |
+| wjauch | [Jetski](https://freesound.org/people/wjauch/sounds/212441/) | CC0 1.0 |
+| felix.blume | [Water Splash](https://freesound.org/people/felix.blume/sounds/434978/) | CC0 1.0 |
+| felix.blume | [Flag flapping in the wind, cable knocking on the mast (close recording)](https://freesound.org/people/felix.blume/sounds/434079/) | CC0 1.0 |
+| borralbi | [Sailboat, mic at the side of the boat](https://freesound.org/people/borralbi/sounds/371169/) | CC0 1.0 |
+| Pfannkuchn | [Stronger wind at a marina, rattling at masts and rigging of the yachts](https://freesound.org/people/Pfannkuchn/sounds/360633/) | CC0 1.0 |
+| Ali_6868 | [Waves Crashing Against Wall/Break Water 2](https://freesound.org/people/Ali_6868/sounds/384360/) | CC0 1.0 |
+| qubodup | [Big Metal Chain](https://freesound.org/people/qubodup/sounds/199282/) | CC0 1.0 |
+| RutgerMuller | [Jumping on Wooden Plate in Hall](https://freesound.org/people/RutgerMuller/sounds/103996/) | CC0 1.0 |
+| AugustSandberg | [Kayaking in rough weather](https://freesound.org/people/AugustSandberg/sounds/509322/) | CC0 1.0 |
+| kevp888 (Kevin Luce) | [250801_194635_PH_Ferry_boat_engine_and_exhaust_system](https://freesound.org/people/kevp888/sounds/831842/) | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
+| kevp888 (Kevin Luce) | [221101_2229v2_FR_WindyMarina](https://freesound.org/people/kevp888/sounds/658387/) | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
+| iainmccurdy | [Sailing Ambience - Low Wind](https://freesound.org/people/iainmccurdy/sounds/645974/) | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
+| inchadney | [ships horn](https://freesound.org/people/inchadney/sounds/157284/) | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
+| Kyster | [On the ferry 2011-12-03](https://freesound.org/people/Kyster/sounds/138014/) | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
+| Carlo Patrao | [Rockaway, Queens, NY, USA - Baudouin 6M26.3 engine, NYC Ferry](https://archive.org/details/aporee_46313_52612) | [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/) |
+| Collard | [Rover-v8-rr79](https://commons.wikimedia.org/wiki/File:Rover-v8-rr79.ogg) | fri af ophavsret |
+| stephan | [Water bubbles chortling](https://commons.wikimedia.org/wiki/File:Water_bubbles_chortling.ogg) | fri af ophavsret |
+| maciej janasik | [Akti Miaouli, Chania - flaping in the wind](https://archive.org/details/aporee_38243_43735) | fri af ophavsret |
+| mbrein | [Hack Kampmanns Pl. 1, 8000 Aarhus, Denmark - Feeding seagulls](https://archive.org/details/aporee_44066_50133) | fri af ophavsret |
+| Joseph Sardin og Axeline T. | [Rope](https://bigsoundbank.com/rope-s3417.html), BigSoundBank | CC0 1.0 |
+| Sunset Editorial | [SSE Library, både](https://archive.org/details/SSE_Library_BOATS): Submarine prop churning, Excursion boat with water surges on bow, Boat creaking | CC0 1.0 |
+| Sunset Editorial | [SSE Library, vind](https://archive.org/details/SSE_Library_WIND): Gusty desert wind | CC0 1.0 |
+
+## Klar, men ikke i brug
+
+`aare-1` til `aare-6` er enkelte åretag fra 509322 (26,5, 24,8, 90,9, 78,3, 6,8 og 40,9 s). Ingen båd i spillet bliver roet endnu. Når en gør, skal de skrives ind i `assets/sound-list.js`. Først da bliver de hentet.
+
+## Optagelser, der er lyttet igennem med måling, men ikke brugt
+
+- 252670, AugustSandberg, "Sailboat sailing interior 2", CC0: optaget inde i kahytten. Spillet bliver altid hørt udefra eller fra dækket.
+- 544119, bruno.auzet, "atlantic storm", CC0: stormen om færgen er taget fra 138014 i stedet, som er optaget på en færge.
+
+## Lyde, spillet selv beregner
+
+Jeg har søgt efter en fri optagelse af foil, wire og bovpropel på Freesound, BigSoundBank og Wikimedia uden at finde en, der passer. Disse er derfor beregnet:
+
+- foilens susen, når båden flyver
+- vindens sang i en wire, hvor tonen følger vindens fart
+- fald og sjækler mod masten (tonerne er målt i en optagelse fra en havn)
+- spil og skralleblok
+- bovpropel, gearkasse og bovport
+- små dieselmotorer i sejlbådene
+- propel, der slår i overfladen
