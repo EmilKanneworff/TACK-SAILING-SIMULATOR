@@ -644,7 +644,10 @@ test('letting go stops and rights her, and the old trim comes back', () => {
     // Ten tonnes of yacht carry their way longer than a dinghy does.
     sail(boat, id === 'yacht' ? 25 : 14, s => ({ ...ask(s), gear: { release: true } }));
     assert.equal(boat.s.sheet, 0);
-    assert.ok(boat.s.sail.main.luff > .6, id + ' blafrer ' + boat.s.sail.main.luff);
+    // Cloth that flogs takes the wind for a moment at every beat, so ask for a second.
+    let luff = 0;
+    sail(boat, 1, s => { luff += s.sail.main.luff / 60; return { ...ask(s), gear: { release: true } }; });
+    assert.ok(luff > .6, id + ' blafrer ' + luff);
     assert.ok(way(boat.s).ahead < before * .6, id);
     if (id !== 'laser') assert.ok(Math.abs(boat.s.heel) < heel * .6, id);
     sail(boat, 10, ask);

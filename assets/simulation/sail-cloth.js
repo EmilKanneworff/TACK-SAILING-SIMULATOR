@@ -31,6 +31,9 @@ const wrap=x=>Math.atan2(Math.sin(x),Math.cos(x));
 
 // ---- Net ------------------------------------------------------------------
 const ROWS=12,COLS=8,WIDE=COLS+1,HEAD=ROWS*WIDE,NODES=HEAD+1,CLEW=COLS,RATE=480;
+// The push of the air is found anew every so many small steps. It is the costly
+// part, and changes slowly beside the pull in the threads.
+const HOLD=2;
 const SETUP={
  cloth:.20,          // kg/m2 with seams, battens and window (estimate; 3.8 oz Dacron alone is .16)
  air:.50,            // share of density x chord that has to move with the cloth (a stiff plate drags pi/4, short folds less)
@@ -124,7 +127,7 @@ function restLengths(net,c,chi){
   for(let i=0;i<WIDE;i++){
    const n=j*WIDE+i,up=j===ROWS-1?HEAD:n+WIDE,wide=girth/COLS*(i&&i<COLS?1:.5);
    net.column[n]=far(n,up);net.columnGive[n]=1/(h2*SETUP.stretch*Math.max(.02,wide)/net.column[n]);
-   if(j<ROWS-1&&i<COLS){net.rise[n]=far(n,n+WIDE+1);net.fall[n]=far(n+1,n+WIDE);net.shearGive[n]=1/(h2*SETUP.shear*.5);}
+   if(j<ROWS-1&&i<COLS){const a=far(n,n+WIDE+1),b=far(n+1,n+WIDE);net.rise[n]=1/(a*a);net.fall[n]=1/(b*b);}
   }
   // Three battens hold the leech out. They lie in the aft third of the sail.
   net.stiff[j]=(SETUP.bend+SETUP.batten*(j===3||j===6||j===9?1:0))*tall/Math.max(.02,girth/COLS)**3;
@@ -137,11 +140,16 @@ function restLengths(net,c,chi){
  net.mast=mast+net.mass[HEAD];
  for(let n=0;n<NODES;n++)net.free[n]=net.mass[n]>0?1/net.mass[n]:0;
  for(let j=0;j<ROWS;j++)net.free[j*WIDE]=0;net.free[HEAD]=0;
+ const {free}=net,tight=1/(h2*SETUP.shear*.5);
+ for(let j=0;j<ROWS-1;j++)for(let i=0;i<COLS;i++){
+  const n=j*WIDE+i,a=free[n]+free[n+WIDE+1],b=free[n+1]+free[n+WIDE];
+  net.riseTight[n]=1/(a+tight);net.riseSlack[n]=1/(a+net.slackGive);net.fallTight[n]=1/(b+tight);net.fallSlack[n]=1/(b+net.slackGive);
+ }
  return net;
 }
 function makeNet(c,chi=1){
  const f=()=>new Float64Array(NODES);
- return restLengths({row:f(),rowGive:f(),column:f(),columnGive:f(),rise:f(),fall:f(),shearGive:f(),mass:f(),cloth:f(),free:f(),stiff:new Float64Array(ROWS)},c,chi);
+ return restLengths({row:f(),rowGive:f(),column:f(),columnGive:f(),rise:f(),fall:f(),riseTight:f(),riseSlack:f(),fallTight:f(),fallSlack:f(),mass:f(),cloth:f(),free:f(),stiff:new Float64Array(ROWS)},c,chi);
 }
 
 // ---- State ----------------------------------------------------------------
@@ -343,19 +351,20 @@ function risingThreads(t,mast,luffX){
  }
 }
 function biasThreads(t,mast){
- const {px,py,pz,net:n,pins}=t,{free,rise,fall,shearGive,slackGive}=n;
+ const {px,py,pz,net:n,pins}=t,{free,rise,fall,riseTight,riseSlack,fallTight,fallSlack}=n;
  let da=0,dz=0;
  for(let j=0;j<ROWS-1;j++)for(let i=0;i<COLS;i++){
-  const m=j*WIDE+i,g=shearGive[m];
-  for(let k=0;k<2;k++){
-   const a=k?m+1:m,b=k?m+WIDE:m+WIDE+1,ex=px[b]-px[a],ey=py[b]-py[a],ez=pz[b]-pz[a],l=Math.sqrt(ex*ex+ey*ey+ez*ez)+1e-9,C=l-(k?fall[m]:rise[m]),wa=free[a],wb=free[b];
-   const s=C/((wa+wb+(C<0?slackGive:g))*l),qx=s*ex,qy=s*ey,qz=s*ez;
-   px[a]+=wa*qx;py[a]+=wa*qy;pz[a]+=wa*qz;px[b]-=wb*qx;py[b]-=wb*qy;pz[b]-=wb*qz;
-   if(!i){
-    if(k){const f=PSI[j+1];da+=f*qx;dz-=f*qz;pins[0]-=qx;pins[1]-=qy;pins[2]-=qz;}
-    else{const f=PSI[j];da-=f*qx;dz+=f*qz;pins[0]+=qx;pins[1]+=qy;pins[2]+=qz;}
-   }
-  }
+  const a=j*WIDE+i,b=a+1,c=a+WIDE,d=c+1,wa=free[a],wb=free[b],wc=free[c],wd=free[d];
+  // 1 - rest/length from the squared length: a series, close while a bias
+  // thread is within a fifth of its length.
+  let ex=px[d]-px[a],ey=py[d]-py[a],ez=pz[d]-pz[a],r=(ex*ex+ey*ey+ez*ez)*rise[a]-1;
+  let s=r*(.5-r*(.375-r*(.3125-.2734375*r)))*(r<0?riseSlack[a]:riseTight[a]),qx=s*ex,qy=s*ey,qz=s*ez;
+  px[a]+=wa*qx;py[a]+=wa*qy;pz[a]+=wa*qz;px[d]-=wd*qx;py[d]-=wd*qy;pz[d]-=wd*qz;
+  if(!i){const f=PSI[j];da-=f*qx;dz+=f*qz;pins[0]+=qx;pins[1]+=qy;pins[2]+=qz;}
+  ex=px[c]-px[b];ey=py[c]-py[b];ez=pz[c]-pz[b];r=(ex*ex+ey*ey+ez*ez)*fall[a]-1;
+  s=r*(.5-r*(.375-r*(.3125-.2734375*r)))*(r<0?fallSlack[a]:fallTight[a]);qx=s*ex;qy=s*ey;qz=s*ez;
+  px[b]+=wb*qx;py[b]+=wb*qy;pz[b]+=wb*qz;px[c]-=wc*qx;py[c]-=wc*qy;pz[c]-=wc*qz;
+  if(!i){const f=PSI[j+1];da+=f*qx;dz-=f*qz;pins[0]-=qx;pins[1]-=qy;pins[2]-=qz;}
  }
  tip[0]+=mast*da;tip[1]+=mast*dz;
 }
@@ -398,11 +407,12 @@ function boomEnd(t,line,h,luffX){
  px[CLEW]=cx;py[CLEW]=c.boomY+ay;pz[CLEW]=cz;
  t.boomRate=wrap(beta-t.boom)/h;t.boom=beta;
 }
-// Move the net on by h seconds. `line` is what holds the boom.
-function advance(t,air,line,h){
+// Move the net on by h seconds. `line` is what holds the boom. The air is asked
+// for the push it gives over the next `ask` seconds; without it the last push stands.
+function advance(t,air,line,h,ask=h){
  const n=t.net,{x,y,z,u,v,w,px,py,pz,fx,fy,fz,bend,config:c}=t,{cloth,free}=n,rate=1/h,h2=h*h;
  const {gx,gy,gz}=line,luffX=c.mastX,mast=1/n.mast;
- blow(t,air,h);
+ if(ask)blow(t,air,ask);
  // The mast: what the air gives the luff, its own stiffness and its own mass.
  let luffFx=fx[HEAD],luffFz=fz[HEAD];
  for(let j=0;j<ROWS;j++){luffFx+=fx[j*WIDE]*PSI[j];luffFz+=fz[j*WIDE]*PSI[j];}
@@ -470,8 +480,8 @@ function step(t,air,line,dt){
  t.heard.set(t.pressure);
  momentum(t,before);remember(t);
  t.sheet=t.leech=t.snap=0;row.fill(0);pins.fill(0);load.fill(0);
- for(let k=0;k<parts;k++)advance(t,air,line,h);
- const share=1/parts,force=1/(dt*h);
+ for(let k=0;k<parts;k++)advance(t,air,line,h,k%HOLD?0:Math.min(HOLD,parts-k)*h);
+ const share=1/Math.ceil(parts/HOLD),force=1/(dt*h);
  for(let k=0;k<row.length;k++)row[k]*=share;
  for(let j=0;j<ROWS;j++)for(let k=0;k<6;k++)load[k]+=row[j*FIELDS+k];
  momentum(t,after);
