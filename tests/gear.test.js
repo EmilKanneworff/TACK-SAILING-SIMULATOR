@@ -381,6 +381,26 @@ test('a fender works only where it hangs, on piles and moored boats too', () => 
   assert.ok(soft.force > 5e3 && soft.pressed.press.filter(Boolean).length >= 2 && without.force === 0, JSON.stringify([soft, without]));
 });
 
+test('the bow thruster turns her where she lies, only with the engine on, and does little at speed', () => {
+  const turned = (id, { bow, engine = 0, speed = 0, seconds = 8 }) => {
+    const boat = launch(id, 0, { x: 0, y: -9000, theta: 0, vx: speed }), ask = { ...bare, gear: { engine, bow } };
+    sail(boat, 3, { ...bare, gear: { engine } }); const from = boat.s.theta; sail(boat, seconds, ask);
+    return P.wrap(boat.s.theta - from) / D;
+  };
+  for (const id of ['yacht', 'dinghy']) {
+    const port = turned(id, { bow: -1 }), starboard = turned(id, { bow: 1 });
+    assert.ok(port > 25 && port < 100, `${id}: ${port.toFixed(0)}° to port in 8 s`);
+    assert.ok(starboard < -25 && Math.abs(starboard + port) < 12, `${id}: ${starboard.toFixed(0)}° to starboard`);
+    assert.ok(Math.abs(turned(id, { bow: -1, engine: null })) < 6, `${id}: no power without the engine`);
+    assert.ok(Math.abs(turned(id, { bow: -1, engine: .6, speed: 3 })) < port / 3, `${id}: weak at speed`);
+  }
+  // Her water goes the other way than her bow, and no other boat takes the order.
+  const { s } = launch('yacht', 0, { x: 0, y: -9000, theta: 0 }), c = sim.profiles.get('yacht');
+  s.gear = { engine: { shaft: 0, bow: -1, bowForce: -800 } };
+  assert.equal(sim.propWash.streams(s, c).at(-1).z1, 1);
+  assert.equal(Gear.sanitize({ bow: 2 }), null); assert.deepEqual(Gear.sanitize({ bow: -.5 }), { bow: -.5 });
+});
+
 test('a knock without fenders leaves a scratch; fenders take the same blow until they lie flat', () => {
   const strike = (id, speed, fenders) => {
     const spot = BROADSIDE[id], boat = launch(id, 0, spot), c = sim.profiles.get(id), ask = { ...bare, gear: { fenders } };

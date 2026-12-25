@@ -2360,7 +2360,7 @@ function steadyHelm(s,steer,forward,env,dt){
  // On the ferry the skipper has the ship while the bow thruster runs, with
  // the engine stopped or going astern. With the propeller ahead its race over
  // the rudder lets the helmsman meet a swing even at a crawl.
- const manoeuvring=!!s.motor&&(Math.abs(s.motor.bow)>.03||s.motor.throttle<=0||s.motor.shaft<.1);
+ const manoeuvring=Math.abs(s.gear?.engine?.bow||0)>.03||!!s.motor&&(Math.abs(s.motor.bow)>.03||s.motor.throttle<=0||s.motor.shaft<.1);
  if(manoeuvring||!env.helmHold||steer||s.capsized||s.recovering||forward<(s.motor?.05:.35)){s.helmCourse=null;s.helmTrim=0;s.helmSettleSeconds=0;s.helmTurn=null;return 0;}
  // A light boat answers the blade within a frame, a hand does not. Without
  // this delay the tiller of a planing Laser shook thirty times a second.

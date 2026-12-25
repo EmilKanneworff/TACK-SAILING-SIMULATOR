@@ -1556,6 +1556,7 @@ if(typeof module!=='undefined'&&module.exports)module.exports=SailingMap;
 <script src="assets/part-grips.js"></script>
 <script src="assets/gear-effects.js"></script>
 <script src="assets/knocks.js"></script>
+<script src="assets/bow-thruster.js"></script>
 <script src="assets/gear-view.js"></script>
 <script src="assets/anchor-panel.js"></script>
 <script src="assets/gear-panel.js"></script>
@@ -6292,7 +6293,7 @@ const audio=new SeaAudio();
 let bridge=null,gear=null,engineLever=null,helmView=null,launch=null,surf=null;
 function toast(message,seconds=4){$('toast').textContent=message;$('toast').hidden=false;toastTime=performance.now()+seconds*1000;}
 function clearInput(){
-  bridge?.release();
+  bridge?.release();engineLever?.release();
   crewRequest=null;globalThis.FriVindLobby?.release();keys.clear();pendingTaps.clear();
   for(const [button,id] of heldButtons)if(button.hasPointerCapture(id))button.releasePointerCapture(id);
   heldButtons.clear();
@@ -7337,7 +7338,7 @@ function bind(){
     if(continuousKeys.has(e.code)&&!paused&&!modalPaused&&!document.hidden&&!graphicsUnavailable)pendingTaps.add(e.code);
     state.lastInputMs=performance.now();state.lastInputCode=e.code;
   });window.addEventListener('keyup',e=>{
-    keys.delete(e.code);bridge.keyUp(e.code);if(e.code==='KeyG'){const tap=lookFrom&&performance.now()-lookFrom.at<260&&lookFrom.yaw===look.yaw&&lookFrom.pitch===look.pitch;lookFrom=null;look.hold(false);if(tap&&started)gear.tap('KeyG');}
+    keys.delete(e.code);bridge.keyUp(e.code);engineLever.keyUp(e.code);if(e.code==='KeyG'){const tap=lookFrom&&performance.now()-lookFrom.at<260&&lookFrom.yaw===look.yaw&&lookFrom.pitch===look.pitch;lookFrom=null;look.hold(false);if(tap&&started)gear.tap('KeyG');}
     if(!state)return;
     if(e.code==='KeyX'||e.code==='KeyZ')syncForeAft(selectedCrew().foreAft);
     state.lastInputMs=performance.now();state.lastInputCode=e.code+' released';
@@ -7472,7 +7473,7 @@ function createEngineLever(){
   const reefFor=speed=>speed>=13?2:speed>=10?1:0;
   return new globalThis.TackEngineLever({setText,wake:()=>audio.start(),
     command:()=>isFerry()?null:globalThis.TackGear.command.engine??null,
-    set:v=>gear.setEngine(v),stop:()=>gear.stopEngine(),lowering:()=>!down(),
+    set:v=>gear.setEngine(v),thrust:v=>gear.setBow(v),stop:()=>gear.stopEngine(),lowering:()=>!down(),
     lowerSails(){
       const model=P.configFor(state),stood={main:!rigCommand.mainDown&&!model.rigidWing,jib:!!model.jibArea&&!rigCommand.jibDown,extra:spinCommand?spinType:null};
       if(!down())toast('Motoren starter, og sejlene tages ned',4);

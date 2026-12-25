@@ -170,6 +170,7 @@
       if(this.has.has('vang')&&scene.vang)this.buildVang();
       if(this.has.has('traveller')&&scene.mainSheet)this.buildTraveller();
       if(this.has.has('fenders'))this.buildFenders();
+      if(global.SailingGear.ENGINE[m.id]?.bow)this.thruster=new global.TackBowThruster(scene,global.SailingGear.ENGINE[m.id].bow);
       if(scene.jibMesh&&scene.forestay&&!scene.isCat)this.buildRoll();
       for(const sail of SAILS){const mesh=this.sail(sail);if(mesh)this.materials[sail]=[mesh.material];}
     }
@@ -259,6 +260,7 @@
       if(this.car)this.updateTraveller(gear);
       if(this.has.has('preventer'))this.updatePreventer(s,gear,step);
       if(this.fenders)this.updateFenders(gear,step);
+      this.thruster?.update(s.gear?.engine,step);
       if(this.scratches||s.touch?.marks.length)(this.scratches||=new global.TackKnocks.Scratches(this.scene)).update(s);
       if(this.roll)this.updateRoll(s,gear);
       if(this.anchor)this.updateAnchor(gear,s,env);
@@ -474,7 +476,7 @@
     if(!s?.gear||!G||s.boatId==='ferry'||!G.list(s.boatId).includes('engine'))return null;
     const e=G.read(s,env).engine;
     if(!(e?.rpm>50))return null;
-    voice.time=s.time;Object.assign(voice.motor,{shaft:shaftOf(e),throttle:e.order||0,thrust:(e.thrust||0)*3});
+    voice.time=s.time;Object.assign(voice.motor,{shaft:shaftOf(e),throttle:e.order||0,thrust:(e.thrust||0)*3,bow:e.bow});
     return voice;
   }
 

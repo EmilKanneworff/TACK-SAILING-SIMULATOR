@@ -20,6 +20,8 @@ const GEAR = {
 };
 // The dials that fold a group out.
 const GROUPS = ['trim', 'foils', 'harbour'].map(id => `#gearDials [data-dial=${id}]`).join();
+// Under power each tool of the harbour has a dial of its own.
+const HARBOUR = ['pilot', 'anchor', 'berth', 'fenders', 'mooring', 'land'], OWN = HARBOUR.map(id => `#gearDials [data-dial=${id}]`).join();
 const errors = [];
 test.beforeEach(({ page }) => { errors.length = 0; page.on('pageerror', e => errors.push(e.message)); });
 test.afterEach(() => expect(errors).toEqual([]));
@@ -51,6 +53,8 @@ async function tool(page, id) {
   // The engine is one press on its own dial, with no group to open. Under
   // engine the same key and press set the sails again.
   if (id === 'engine') return page.locator('#gearDials :is([data-dial=engine],[data-dial=sails])');
+  const own = page.locator(`#gearDials [data-dial=${id}]`);
+  if (HARBOUR.includes(id) && await own.count()) return own;
   const button = page.locator(`#gearFold [data-tool=${id}]`);
   for (const group of await page.locator(GROUPS).all()) {
     if (await button.count()) break;
@@ -60,13 +64,14 @@ async function tool(page, id) {
   return button;
 }
 const change = (page, boat) => page.evaluate(b => document.querySelector(`[data-boat="${b}"]`).click(), boat);
-const shown = page => page.evaluate(groups => {
+const shown = page => page.evaluate(([groups, own]) => {
   const found = document.querySelector('#gearDials [data-dial=engine]') ? ['engine'] : [];
+  found.push(...[...document.querySelectorAll(own)].map(b => b.dataset.dial));
   for (const group of document.querySelectorAll(groups)) {
     group.click(); found.push(...[...document.querySelectorAll('#gearFold button[data-tool]')].map(b => b.dataset.tool)); group.click();
   }
   return found.sort();
-}, GROUPS);
+}, [GROUPS, OWN]);
 
 test('each boat shows its own gear and nothing else', async ({ page }) => {
   test.setTimeout(120000);
@@ -123,6 +128,42 @@ test('keys give the same orders as the buttons', async ({ page }) => {
   for (const key of ['KeyP', 'Period', 'Digit6', 'KeyF', 'KeyO']) expect(await press(key), key).toEqual({});
   expect((await press('KeyJ')).board).toBe(.5);
   expect((await press('KeyU')).rudderUp).toBe(true);
+});
+
+// Fenders, lines and anchor are wanted at once when one comes in under engine.
+for (const boat of ['yacht', 'dinghy']) test('under engine the ' + boat + ' has the harbour at hand, and Q and E drive her bow thruster', async ({ page }) => {
+  await sail(page, boat); await openWater(page, { vx: 0 });
+  const dial = id => page.locator(`#gearDials [data-dial=${id}]`), heading = () => page.evaluate(() => SAILING_GAME.state.theta);
+  // Under sail the harbour is one dial, and E sends the crew to starboard.
+  await expect(dial('harbour')).toBeVisible(); await expect(dial('fenders')).toHaveCount(0);
+  await page.keyboard.down('KeyE'); await page.clock.runFor(200); await page.keyboard.up('KeyE');
+  expect((await orders(page)).bow).toBeUndefined();
+  await page.keyboard.press('KeyM'); await page.clock.runFor(4000);
+  await expect(dial('harbour')).toHaveCount(0);
+  for (const [id, key] of Object.entries({ fenders: '6', berth: '4', anchor: 'Y', bowPort: 'Q', bowStarboard: 'E' })) {
+    await expect(dial(id)).toBeVisible(); await expect(dial(id)).toHaveAttribute('aria-keyshortcuts', key);
+  }
+  // Fenders by the dial, and back by the key.
+  await dial('fenders').click(); await page.clock.runFor(200);
+  expect((await orders(page)).fenders).toBe(true); await expect(dial('fenders')).toHaveAttribute('aria-pressed', 'true');
+  await page.keyboard.press('Digit6'); await page.clock.runFor(200); expect((await orders(page)).fenders).toBeUndefined();
+  // H still folds the whole group out.
+  await page.keyboard.press('KeyH'); await expect(page.locator('#gearFold')).toHaveAttribute('aria-label', 'Havn'); await page.keyboard.press('KeyH');
+  await expect(page.locator('#gearFold')).toBeHidden();
+  // Q sends her bow to port for as long as it is held.
+  const from = await heading();
+  await page.keyboard.down('KeyQ'); await page.clock.runFor(3000);
+  expect((await orders(page)).bow).toBe(-1); await expect(dial('bowPort')).toHaveClass(/input-active/);
+  await page.keyboard.up('KeyQ'); await page.clock.runFor(200);
+  expect((await orders(page)).bow).toBeUndefined(); expect(await heading()).toBeGreaterThan(from + .1);
+  // The dial works for as long as a finger is on it.
+  const box = await dial('bowStarboard').boundingBox();
+  await page.mouse.move(box.x + box.width / 2, box.y + 12); await page.mouse.down(); await page.clock.runFor(300);
+  expect((await orders(page)).bow).toBe(1); await page.mouse.up(); await page.clock.runFor(200);
+  expect((await orders(page)).bow).toBeUndefined();
+  // With the sails up again the crew has the keys.
+  await page.keyboard.down('KeyQ'); await page.keyboard.press('KeyM'); await page.clock.runFor(200);
+  expect(await orders(page)).toEqual({}); await page.keyboard.up('KeyQ');
 });
 
 for (const boat of ['yacht', 'dinghy']) test('M starts the ' + boat + ' engine with the sails down, and M again sets them as they were', async ({ page }) => {
@@ -315,10 +356,11 @@ test('changing boat, restarting and quick clicks in the middle of a movement', a
 });
 
 // Every function must be two presses away, three on a phone.
-const reach = page => page.evaluate(groups => {
+const reach = page => page.evaluate(([groups, own]) => {
   const found = [], more = document.getElementById('dockMore');
   if (more.checkVisibility() && !document.body.classList.contains('dock-open')) more.click();
   if (document.querySelector('#gearDials [data-dial=engine]')?.checkVisibility()) found.push('engine');
+  found.push(...[...document.querySelectorAll(own)].filter(b => b.checkVisibility()).map(b => b.dataset.dial));
   for (const group of document.querySelectorAll(groups)) {
     if (!group.checkVisibility()) continue;
     group.click();
@@ -327,7 +369,7 @@ const reach = page => page.evaluate(groups => {
     group.click();
   }
   return found.sort();
-}, GROUPS);
+}, [GROUPS, OWN]);
 const crowded = page => page.evaluate(() => {
   const dock = document.getElementById('sailingDock').getBoundingClientRect(), out = [];
   if (dock.left < 0 || dock.right > innerWidth || dock.top < 0 || dock.bottom > innerHeight + 1) out.push('dock');
