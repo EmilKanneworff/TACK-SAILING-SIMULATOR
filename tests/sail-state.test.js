@@ -1,6 +1,6 @@
 const {test,expect}=require('@playwright/test');
 const {pathToFileURL}=require('node:url');const path=require('node:path');
-const {introOption,chooseSail}=require('../scripts/browser-setup.cjs');
+const {introOption,chooseSail,chooseReef}=require('../scripts/browser-setup.cjs');
 test.use({launchOptions:{executablePath:process.env.CHROME_PATH||'/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',args:['--enable-unsafe-swiftshader']}});
 
 test('the dock reef setting changes the reference geometry and sail loads on all boats',async({page})=>{
@@ -25,7 +25,7 @@ test('the dock reef setting changes the reference geometry and sail loads on all
   });
   let previous;
   for(const level of [0,1,2,0]){
-   await page.selectOption('#reefSetting',String(level));
+   await chooseReef(page,level);
    await page.clock.runFor(4100);
    const row=await page.evaluate(()=>{
     const {scene,state,env}=SAILING_GAME,P=SailPhysics;

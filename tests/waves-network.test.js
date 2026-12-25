@@ -3,7 +3,7 @@
 const { spawn } = require('node:child_process');
 const { once } = require('node:events');
 const { test, expect } = require('@playwright/test');
-const { introOption } = require('../scripts/browser-setup.cjs');
+const { introOption, chooseReef } = require('../scripts/browser-setup.cjs');
 
 test.use({launchOptions:{executablePath:process.env.CHROME_PATH||'/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',args:['--enable-unsafe-swiftshader']}});
 
@@ -54,7 +54,7 @@ test('the host and guest use the same developing and settled sea', async ({ brow
       }, {id:guestId,side,pose}, {timeout:20000});
       expect(await guest.evaluate(() => SAILING_GAME.state.crewSide)).toBe(side);
     }
-    await guest.selectOption('#reefSetting', '2');
+    await chooseReef(guest, 2);
     await host.waitForFunction(id => {
       const state = FriVindLobby.fleet.boats.get(id);
       return state?.cruiserRig?.reef === 2 && Math.abs(state.sail.main.area - 26.88) < .01;

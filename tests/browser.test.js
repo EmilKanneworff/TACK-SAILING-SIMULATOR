@@ -284,7 +284,8 @@ test('the sailing toolbar keeps the helm active while the sheet or reef control 
   expect(eased.helm).toBe(-1);
   expect(eased.sheet).toBeLessThan(port.sheet-.04);
 
-  await page.locator('#reefSetting').focus();
+  // With the reefs open the helm still answers.
+  await page.locator('#gearDials [data-dial=reef]').focus();
   await page.clock.runFor(300);
   expect((await read()).helm).toBe(-1);
   await page.keyboard.up('ArrowLeft');

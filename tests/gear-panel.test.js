@@ -1,7 +1,7 @@
 'use strict';
 // The boats' gear in the dock and on the boat: what is shown, what it orders,
 // and that every function is within reach on every screen.
-const { introOption } = require('../scripts/browser-setup.cjs');
+const { introOption, chooseReef } = require('../scripts/browser-setup.cjs');
 const path = require('node:path');
 const { pathToFileURL } = require('node:url');
 const { test, expect } = require('@playwright/test');
@@ -18,6 +18,8 @@ const GEAR = {
   ferry: ['pilot', 'anchor', 'fenders'],
   rib: ['anchor'], jetski: ['anchor'], mahogni: ['anchor', 'fenders'], windsurfer: []
 };
+// The dials that fold a group out.
+const GROUPS = ['trim', 'foils', 'harbour'].map(id => `#gearDials [data-dial=${id}]`).join();
 const errors = [];
 test.beforeEach(({ page }) => { errors.length = 0; page.on('pageerror', e => errors.push(e.message)); });
 test.afterEach(() => expect(errors).toEqual([]));
@@ -46,11 +48,10 @@ const read = page => page.evaluate(() => SailingGear.read(SAILING_GAME.state, SA
 const orders = page => page.evaluate(() => ({ ...TackGear.command }));
 // The gear lies in groups that fold out: open the one that holds the tool.
 async function tool(page, id) {
-  // The engine is one press on its own field, with no group to open.
-  const own = page.locator(`#gearDock [data-tool=${id}]`);
-  if (await own.count()) return own;
+  // The engine is one press on its own dial, with no group to open.
+  if (id === 'engine') return page.locator('#gearDials [data-dial=engine]');
   const button = page.locator(`#gearFold [data-tool=${id}]`);
-  for (const group of await page.locator('#gearDock [data-family]').all()) {
+  for (const group of await page.locator(GROUPS).all()) {
     if (await button.count()) break;
     if (!await group.isVisible()) continue; // Under engine the sails' groups are away.
     await group.click();
@@ -58,14 +59,13 @@ async function tool(page, id) {
   return button;
 }
 const change = (page, boat) => page.evaluate(b => document.querySelector(`[data-boat="${b}"]`).click(), boat);
-const shown = page => page.evaluate(() => {
-  const found = [];
-  for (const group of document.querySelectorAll('#gearDock [data-family]')) {
-    if (group.dataset.tool) { found.push(group.dataset.tool); continue; }
+const shown = page => page.evaluate(groups => {
+  const found = document.querySelector('#gearDials [data-dial=engine]') ? ['engine'] : [];
+  for (const group of document.querySelectorAll(groups)) {
     group.click(); found.push(...[...document.querySelectorAll('#gearFold button[data-tool]')].map(b => b.dataset.tool)); group.click();
   }
   return found.sort();
-});
+}, GROUPS);
 
 test('each boat shows its own gear and nothing else', async ({ page }) => {
   test.setTimeout(120000);
@@ -104,8 +104,14 @@ test('keys give the same orders as the buttons', async ({ page }) => {
   const press = async key => { await page.keyboard.press(key); await page.clock.runFor(80); return orders(page); };
   expect(await press('KeyL')).toEqual({ release: true });
   expect(await press('KeyL')).toEqual({});
-  expect((await press('KeyF')).furl).toBeGreaterThan(0);
-  await page.evaluate(() => TackGear.order('furl', null));
+  // F opens the reefs, and the jib is rolled there.
+  expect(await press('KeyF')).toEqual({}); await expect(page.locator('#gearFold')).toHaveAttribute('aria-label', 'Reb');
+  await page.locator('#gear-furl').fill('50'); expect((await orders(page)).furl).toBeCloseTo(.5);
+  await page.evaluate(() => TackGear.order('furl', null)); await page.keyboard.press('Escape');
+  for (const [key, name] of [['KeyG', 'Trim'], ['KeyH', 'Havn']]) {
+    expect(await press(key)).toEqual({}); await expect(page.locator('#gearFold')).toHaveAttribute('aria-label', name);
+    await press(key); await expect(page.locator('#gearFold')).toBeHidden();
+  }
   expect((await press('KeyK')).vang).toBeDefined();
   expect((await press('KeyT')).traveller).toBeDefined();
   expect((await press('Digit6')).fenders).toBe(true);
@@ -120,10 +126,10 @@ test('keys give the same orders as the buttons', async ({ page }) => {
 
 for (const boat of ['yacht', 'dinghy']) test('M starts the ' + boat + ' engine with the sails down, and M again sets them as they were', async ({ page }) => {
   await sail(page, boat); await openWater(page, { vx: 2 });
-  const field = page.locator('#gearDock [data-family=engine]'), lever = page.locator('#engineLever');
+  const field = page.locator('#gearDials [data-dial=engine]'), lever = page.locator('#engineLever');
   const now = () => page.evaluate(() => { const s = SAILING_GAME.state; return { engine: TackGear.command.engine, main: s.sailSet?.main ?? 1, jib: s.sailSet?.jib ?? 1, reef: Math.round(s.cruiserRig?.reefTarget ?? +document.getElementById('reefSetting').value) }; });
-  await page.locator('#reefSetting').selectOption('1'); await page.clock.runFor(2500);
-  await expect(field).toContainText('Slukket'); await expect(lever).toBeHidden();
+  await chooseReef(page, 1); await page.clock.runFor(2500);
+  await expect(field).toHaveAccessibleName('Motor: Slukket'); await expect(lever).toBeHidden();
   await page.keyboard.press('KeyM'); await page.clock.runFor(1000);
   await expect(lever).toBeVisible(); await expect(page.locator('#sheetControl')).toBeHidden(); await expect(field).toBeHidden();
   // The jib goes first, then the main, and the engine idles in neutral.
@@ -181,9 +187,10 @@ test('the anchor shows and says each step, in its panel and with the panel close
   const first = await rode.getAttribute('d');
   await page.clock.runFor(8000);
   expect(await rode.getAttribute('d')).not.toBe(first);
-  // With the panel closed the word stands in the dock.
+  // With the panel closed the dial in the dock says it, with the metres of line.
   await page.keyboard.press('Escape');
-  await expect(page.locator('#gearDock [data-family=harbour]')).toContainText('Anker line ud');
+  await expect(page.locator('#gearDials [data-dial=harbour]')).toHaveAccessibleName(/Anker: line ud/i);
+  await expect(page.locator('#gearDials [data-dial=harbour] .dial-unit')).toHaveText('m');
   await page.keyboard.press('KeyY'); await page.clock.runFor(700);
   await expect(toast).toHaveText('Båden hales op til ankeret.');
   // Regret it with the button: she gives line again. Then bring the anchor home.
@@ -297,24 +304,24 @@ test('changing boat, restarting and quick clicks in the middle of a movement', a
 });
 
 // Every function must be two presses away, three on a phone.
-const reach = page => page.evaluate(() => {
+const reach = page => page.evaluate(groups => {
   const found = [], more = document.getElementById('dockMore');
   if (more.checkVisibility() && !document.body.classList.contains('dock-open')) more.click();
-  for (const group of document.querySelectorAll('#gearDock [data-family]')) {
+  if (document.querySelector('#gearDials [data-dial=engine]')?.checkVisibility()) found.push('engine');
+  for (const group of document.querySelectorAll(groups)) {
     if (!group.checkVisibility()) continue;
-    if (group.dataset.tool) { found.push(group.dataset.tool); continue; }
     group.click();
     const fold = document.getElementById('gearFold').getBoundingClientRect();
     if (fold.left >= 0 && fold.right <= innerWidth && fold.top >= 0) found.push(...[...document.querySelectorAll('#gearFold button[data-tool]')].filter(b => b.checkVisibility()).map(b => b.dataset.tool));
     group.click();
   }
   return found.sort();
-});
+}, GROUPS);
 const crowded = page => page.evaluate(() => {
   const dock = document.getElementById('sailingDock').getBoundingClientRect(), out = [];
   if (dock.left < 0 || dock.right > innerWidth || dock.top < 0 || dock.bottom > innerHeight + 1) out.push('dock');
-  const list = [...document.querySelectorAll('#sailingDock .gear-pick,#sailingDock .keycap,#sailingDock .dock-reef select,#sailingDock .pose-buttons button')]
-    .filter(e => e.checkVisibility()).map(e => [e.dataset.family || e.id || e.className, e.getBoundingClientRect()]);
+  const list = [...document.querySelectorAll('#sailingDock .gear-dial,#sailingDock .keycap')]
+    .filter(e => e.checkVisibility()).map(e => [e.dataset.dial || e.id || e.className, e.getBoundingClientRect()]);
   for (const [name, box] of list) if (box.left < dock.left - 1 || box.right > dock.right + 1) out.push(name + ' outside');
   list.forEach(([a, p], i) => list.slice(i + 1).forEach(([b, q]) => {
     if (Math.min(p.right, q.right) - Math.max(p.left, q.left) > 1 && Math.min(p.bottom, q.bottom) - Math.max(p.top, q.top) > 1) out.push(a + '/' + b);
@@ -346,7 +353,7 @@ test('the menu stands where it did, with a name on every picture', async ({ page
 
 test('the fold-out opens from the keyboard and gives the helm back', async ({ page }) => {
   await sail(page, 'yacht');
-  const pick = page.locator('button[data-family=sail]');
+  const pick = page.locator('#gearDials [data-dial=trim]');
   await pick.focus(); await page.keyboard.press('Enter');
   await expect(page.locator('#gearFold')).toBeVisible(); await expect(pick).toHaveAttribute('aria-expanded', 'true');
   await page.keyboard.press('Escape');
@@ -359,7 +366,7 @@ test('the dock goes narrow, then away, then comes back, and she still answers he
   await sail(page, 'yacht');
   const dock = page.locator('#sailingDock'), tab = page.locator('#dockToggle'), slim = page.locator('#slimDock');
   await expect(slim).toBeHidden();
-  await page.locator('button[data-family=sail]').click();
+  await page.locator('#gearDials [data-dial=trim]').click();
   await tab.click();
   await expect(dock).toBeHidden(); await expect(page.locator('#gearFold')).toBeHidden(); await expect(slim).toBeVisible();
   await expect(tab).toHaveAttribute('aria-expanded', 'false'); await expect(page.locator('#sea')).toBeFocused();

@@ -1,7 +1,7 @@
 'use strict';
 
 const { test, expect } = require('@playwright/test');
-const { introOption } = require('../scripts/browser-setup.cjs');
+const { introOption, openDial, chooseReef } = require('../scripts/browser-setup.cjs');
 const { pathToFileURL } = require('node:url');
 const path = require('node:path');
 const game = process.env.TACK_URL || pathToFileURL(path.resolve('index.html')).href;
@@ -109,7 +109,9 @@ test('Turbåd 43 moves the rendered and physical crew onto the side deck from th
   await page.keyboard.press('1');
   await page.clock.runFor(1500);
   const inside = await read();
-  await page.locator('#pose3').click();
+  await openDial(page, 'crew');
+  await page.locator('.part-card [data-act=pose3]').click();
+  await page.keyboard.press('Escape');
   await page.clock.runFor(1900);
   const onDeck = await read();
   expect(inside.pose).toBeLessThan(1.01);
@@ -181,7 +183,7 @@ test('a fully hiking Laser sailor reboards to windward, sets off and steers afte
     SailingWeather.initialize(state,env);
     document.getElementById('sea').focus();
   });
-  await page.locator('#reefSetting').selectOption('2');
+  await chooseReef(page, 2);
   await page.locator('#sea').focus();
   await page.keyboard.press('Digit3');
   await page.keyboard.press('KeyE');

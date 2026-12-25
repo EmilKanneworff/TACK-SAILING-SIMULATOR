@@ -61,14 +61,15 @@ test('the picker shows the windsurfer, and she has her own dock and help', async
   await expect(card).toContainText('Windsurfer'); await expect(card).toHaveAttribute('aria-pressed', 'true');
   expect(await card.locator('img').evaluate(img => img.decode().then(() => img.naturalWidth))).toBe(960);
   await page.click('[data-close="boatPicker"]');
-  await expect(page.locator('#craftPanel')).toBeVisible();
+  // Her own two choices are dials, and the size of the sail opens a card.
+  await expect(page.locator('#gearDials .dial-name')).toHaveText(['Læn', 'Læn', 'Slip', 'Sejl', 'Finne', 'Pump', 'Detaljer']);
   for (const other of ['.trim-control', '#bridgePanel', '#enginePanel', '#sheetControl']) await expect(page.locator(other)).toBeHidden();
-  await page.keyboard.press('KeyH');
+  await page.keyboard.press('?');
   await expect(page.locator('.craft-help h2')).toHaveText('Sejl. Finne. Balance.');
   await page.click('[data-close="help"]');
   // The RIB has no sail to choose.
   await page.evaluate(() => document.querySelector('[data-boat="rib"]').click());
-  await expect(page.locator('.surf-kit')).toBeHidden();
+  await expect(page.locator('#gearDials [data-dial=kit]')).toHaveCount(0);
   await expect(page.locator('.trim-control')).toBeVisible();
   expect(errors).toEqual([]);
 });

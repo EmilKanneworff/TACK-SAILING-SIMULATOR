@@ -80,7 +80,7 @@ test('at 285 degrees with 9.7 m/s from west, the Laser suggests bearing away and
  await expect(page.locator('#coachSub')).toContainText('→');
  expect(await page.evaluate(()=>SAILING_GAME.state.crewSide)).toBe(1);
  await page.keyboard.press('KeyE');
- await page.locator('#reefSetting').focus();
+ await page.locator('#gearDials [data-dial=reef]').focus();
  await page.keyboard.press('2');
  await page.clock.runFor(980);
  const actual=await page.evaluate(()=>{
@@ -91,7 +91,7 @@ test('at 285 degrees with 9.7 m/s from west, the Laser suggests bearing away and
  expect(actual).toMatchObject({side:1,pose:2,rudder:0,sheet:1});
  expect(actual.cg).toBeGreaterThan(.2);
  expect(actual.visible).toBeGreaterThan(.9);
- await expect(page.locator('#crewDockLabel')).toHaveText('Besætning · Styrbord');
+ await expect(page.locator('#gearDials [data-dial=crew]')).toHaveAccessibleName('Vægt: Kant i styrbord side');
  await page.keyboard.press('KeyQ');
  await page.clock.runFor(120);
  expect(await page.evaluate(()=>SAILING_GAME.state.crewSide)).toBe(-1);
@@ -211,7 +211,7 @@ test('difficulty is remembered and switching to hard restores the manual weight 
  await expect(page.locator('#introDifficulty')).toHaveValue('easy');
  await page.click('#startButton');
  await page.waitForFunction(()=>SAILING_GAME.state.crewDifficulty==='easy');
- await expect(page.locator('#pose3')).toBeHidden();
+ await expect(page.locator('#gearDials [data-dial=crew]')).toHaveAccessibleName('Vægt: Besætningen flytter sig selv');
  await expect(page.locator('#crewPoseLabel')).toHaveText('Automatisk balance');
  await page.keyboard.press('3');
  expect(await page.evaluate(()=>SAILING_GAME.state.crewTarget.pose)).toBe(2);
@@ -219,7 +219,7 @@ test('difficulty is remembered and switching to hard restores the manual weight 
  await expect(page.locator('#difficulty')).toHaveValue('easy');
  await page.selectOption('#difficulty','hard');
  await page.keyboard.press('Escape');
- await expect(page.locator('#pose3')).toBeVisible();
+ await expect(page.locator('#gearDials [data-dial=crew]')).toHaveAccessibleName('Vægt: Kant i bagbord side');
  await page.keyboard.press('3');
  await page.waitForFunction(()=>SAILING_GAME.state.crewDifficulty==='hard'&&SAILING_GAME.state.crewPose===3);
 });
