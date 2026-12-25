@@ -123,14 +123,36 @@ test('short waves take little of her speed, and following waves give her next to
 
 test('a boat thrown up on her end comes down again with sound numbers',()=>{
   const open=createSimulation(),D=DEG;
-  for(const id of ['laser','dinghy'])for(const pitch of [-89,-80,80,87])for(const heel of [0,60,150])for(const omega of [0,1.5]){
+  const starts=['laser','dinghy'].flatMap(id=>[-89,-80,80,87].flatMap(pitch=>[0,60,150].flatMap(heel=>[0,1.5].map(omega=>({id,pitch,heel,omega})))));
+  for(const id of ['yacht','ac75','ac72'])for(const pitch of [-89,87])for(const heel of [0,60])starts.push({id,pitch,heel,omega:1.5});
+  for(const {id,pitch,heel,omega} of starts){
     const env={...open.physics.DEFAULT_ENV,boatId:id,difficulty:'hard',speed:14,direction:0,shelter:false,waveHeight:1,chop:.35,gusts:.28,windSeed:318031,ironsHelp:false,autoRecovery:false};delete env.waves;
     const s=open.createBoat(id,{x:0,y:-9000,theta:.7,vx:1,vy:0,sheet:.2,crewPose:1,crew:1,capsized:true},env),at=JSON.stringify({id,pitch,heel,omega});
-    Object.assign(s,{pitch:pitch*D,heel:heel*D,omega,pitchRate:.8*Math.sign(pitch),heave:id==='laser'?1:2});
+    Object.assign(s,{pitch:pitch*D,heel:heel*D,omega,pitchRate:.8*Math.sign(pitch),heave:id==='laser'?1:id.startsWith('ac')?5:2});
     for(let i=0;i<6*60;i++){
       open.stepBoat(s,{steer:0,crew:1,crewPose:1,difficulty:'hard',trim:0},env,1/60);
       const fastest=Math.hypot(s.vx,s.vy,s.heaveVelocity);assert.ok(fastest<25,`${at} ${fastest} m/s after ${i/60} s`);
     }
-    assert.ok(Math.abs(s.pitch)<65*D,`${at} still on end: ${s.pitch/D}`);
+    // The big catamaran can rest upside down on her bows and her floating wing.
+    if(id!=='ac72')assert.ok(Math.abs(s.pitch)<65*D,`${at} still on end: ${s.pitch/D}`);
+  }
+});
+
+test('a Laser blown over in a gale soon loses her way',()=>{
+  // She bears away under a reefed sail in 16.8 m/s, rolls over on her helmsman and
+  // lies on her side with him in the water. He is half of all the weight there is
+  // to stop, and the water takes hold of him, her deck edge and her transom.
+  const open=createSimulation(),Q=open.physics,env={boatId:'laser',speed:16.8,direction:90,gusts:0,waveHeight:0,chop:0,shelter:false,difficulty:'hard',autoRecovery:false};
+  for(const side of [-1,1]){
+    const theta=-side*50*DEG,course=Q.axes(theta-side*.09);let down=null,fell=0,later=0;
+    const s=open.createBoat('laser',{x:0,y:-3500,theta,vx:3.91*course.fx,vy:3.91*course.fy,heel:side*28*DEG,sheet:Q.sheetFromTrim(.519,'laser'),crewPose:3,crewSide:-side,cruiserRig:{reef:2,reefTarget:2}},env);
+    for(let i=0;i<600&&!later;i++){
+      open.stepBoat(s,{steer:side,trim:i>=69&&i<189?-1:0,trimFast:true,crewPose:3,rig:{reef:2}},env,1/60);
+      const cg=Q.pointMotion(s,Q.bodyOffset(s,s.hydro.cg),Q.axes(s.theta)),speed=Math.hypot(cg.x,cg.y);
+      if(down===null&&s.crewSwim>.9){down=i;fell=speed;}
+      if(down!==null&&i===down+90)later=speed;
+    }
+    const at=JSON.stringify({side,down,fell,later});
+    assert.ok(fell>3,at);assert.ok(later<.55*fell,at);
   }
 });
