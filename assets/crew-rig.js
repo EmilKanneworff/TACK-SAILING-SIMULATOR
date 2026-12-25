@@ -47,7 +47,7 @@
           let i=0;while(i<4&&d>stations[i+1])i++;
           return limb.girth[i]+(limb.girth[i+1]-limb.girth[i])*blend((d-stations[i])/(stations[i+1]-stations[i]));
         };
-        const top=limb.girth[0],rows=[[-top*.96,top*.24],[-top*.78,top*.62],[-top*.42,top*.90]];
+        const top=limb.girth[0],rows=[[-top,0],[-top*.78,top*.62],[-top*.42,top*.90]];
         for(const d of [0,.17,.45,.76].map(k=>k*first).concat(first-.045,first,first+.045,first+second*.32,first+second*.65,length))rows.push([d,girthAt(d)]);
         const ring=(distance,radius,rowWeights,row)=>{
           for(let j=0;j<=sides;j++){
@@ -65,7 +65,7 @@
         }
         // Two tubes that meet at an angle pinch flat. A ball in the joint keeps
         // the knee and the elbow round however far they bend.
-        const joint=limb.girth[3]*1.03,ball=[-.98,-.72,-.26,.26,.72,.98];
+        const joint=limb.girth[3]*1.03,ball=[-1,-.72,-.26,.26,.72,1];
         const ballBase=vertices.length/3;
         for(const [row,k] of ball.entries())ring(first+k*joint,Math.sqrt(1-k*k)*joint,[.5,.5,0,0],row);
         const tubes=[[base,rows.length],[ballBase,ball.length]];

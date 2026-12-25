@@ -4533,12 +4533,18 @@ class SailingScene {
     const vangA=this.V(this.mastX,global.TackLaser.deckY(m,this.mastX,0)+.07,0),vangB=this.V(this.mastX-Math.cos(s.boom)*foot*.35,by,Math.sin(s.boom)*foot*.35);this.updateLine(this.vang,[vangA,vangB]);
     const physicalBody=s.crewJoints||global.SailingBoats.crewPoseAt(s),body=this.animatedCrewPose(physicalBody,s),p=this.person;
     let hands=[this.V(-.78,.61,0),this.V(-.12,.65,0)];
+    const tillerTip=this.V(m.rudderX+Math.cos(s.rudder)*this.tillerLength,deck+.10,-Math.sin(s.rudder)*this.tillerLength);
     if(body){
+      // Closed hands: the aft one round the tiller extension, the forward one round the sheet.
+      const held=body!==physicalBody&&!(body.helmRelease>0)&&[tillerTip,this.sheetLead.position].map((from,i)=>{
+        const to=body.hands[i],d=this.V(to.x,to.y,to.z).sub(from).normalize();
+        return {...global.SailingCrewMotion.clasp(to,body.elbows[i],d,body.side<0?-1:1),d};
+      });
+      if(held)body.knuckles=held.map(q=>q.knuckles);
       this.posePerson(p,body);
-      hands=p.hands.map(hand=>hand.position);
+      hands=held?held.map((q,i)=>this.V(q.bar.x,q.bar.y,q.bar.z).addScaledVector(q.d,i?0:.09)):p.hands.map(hand=>hand.position);
       this.visibleCrewCG=body.cg;this.visibleCrewPose=body;
     }
-    const tillerTip=this.V(m.rudderX+Math.cos(s.rudder)*this.tillerLength,deck+.10,-Math.sin(s.rudder)*this.tillerLength);
     const restingGrip=this.V(tillerTip.x+.74,deck+.13,tillerTip.z-s.rudder*.48);
     this.rod(this.extension,tillerTip,hands[0].clone().lerp(restingGrip,body?.overboard?1:body?.helmRelease||0));
     // Each segment follows the pulley that actually moves with the boom.

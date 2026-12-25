@@ -34,42 +34,61 @@
     const heel=(s.heel||0)*Math.sign(s.boom||-(s.crewSide||-1));
     return clamp(Math.abs(s.sail?.rollMoment??430)/430,0,1.5)*.93+smooth((heel-.16)/.18)*.55;
   }
-  // Torso angle from vertical. Most of the time the sailor hangs with the back about 40 degrees
-  // up from the horizontal on straight legs, and lies out flat only in a gust.
-  const hikeLean=demand=>.72+.18*smooth((demand-.35)/.65)+.44*smooth((demand-1.16)/.44);
+  // Torso angle from vertical. Films of a Laser close-hauled in 10-14 knots show the back
+  // 50 to 60 degrees up from the horizontal on straight legs, and down to 20 in a gust.
+  const hikeLean=demand=>.50+.12*smooth((demand-.35)/.65)+.46*smooth((demand-1.16)/.44);
+  // The hands work in front of the chest: the aft one with the tiller extension, the
+  // forward one with the sheet. Along the back from the hips, out from it, and forward.
+  const hikeHands=[[.23,.26,-.09],[.17,.30,.13]];
   // The weight stays where the physics has it. A raised torso moves the seat out
   // over the gunwale and down; a flat one brings it in again.
-  function hikePosture(out,body,demand,amount){
+  function hikePosture(out,body,s,demand,amount,rail){
     if(amount<=0)return;
-    const side=Math.sign(body.side)||1,change=(hikeLean(demand)-Math.abs(body.lean))*amount*side;
+    const side=Math.sign(body.side)||1,start=Math.abs(body.lean),change=(hikeLean(demand)-start)*amount*side;
     const cos=Math.cos(change),sin=Math.sin(change),hip=body.pelvis;
     const turn=(p,from)=>{
       const y=from.y-hip.y,z=from.z-hip.z;
       p.y=hip.y+y*cos-z*sin;p.z=hip.z+z*cos+y*sin;
     };
-    turn(out.chest,body.chest);turn(out.head,body.head);
+    turn(out.chest,body.chest);
     out.shoulders.forEach((p,i)=>turn(p,body.shoulders[i]));
-    // The hands follow half way, still holding tiller extension and sheet.
-    out.hands.forEach((p,i)=>{turn(p,body.hands[i]);blendPoint(p,body.hands[i],.5);});
+    const lean=start+Math.abs(change)*Math.sign(change*side),up=Math.cos(lean),over=Math.sin(lean)*side;
+    // The neck bends so the eyes stay on the bow and the waves.
+    const nod=.5*lean*amount;
+    out.head={x:out.chest.x,y:out.chest.y+.225*Math.cos(lean-nod),z:out.chest.z+.225*Math.sin(lean-nod)*side};
+    out.horizonRoll=(out.horizonRoll||0)-nod*side;
+    const pull=.07*(clamp(s.sheet??.45,0,1)-.5);
+    hikeHands.forEach(([along,off,fore],i)=>{
+      const reach=off-(i?pull:0);
+      blendPoint(out.hands[i],{x:hip.x+fore,y:hip.y+along*up+reach*Math.abs(over),z:hip.z+along*over-reach*up*side},amount);
+    });
     // Shins under the strap rather than heels: the legs straighten.
-    for(const p of out.feet)advance(p,0,.02*amount,-.155*side*amount);
-    const seat=[out.pelvis,...out.hips],upper=[...seat,out.chest,out.head,...out.shoulders];
+    for(const p of out.feet)advance(p,0,.02*amount,-.185*side*amount);
+    const upper=[out.pelvis,...out.hips,out.chest,out.head,...out.shoulders,...out.hands];
+    const bend=()=>{for(let i=0;i<2;i++){
+      out.knees[i]=solve(out.hips[i],out.feet[i],body.hips[i],body.knees[i],body.feet[i],true);
+      out.elbows[i]=solve(out.shoulders[i],out.hands[i],body.shoulders[i],
+        {x:mix(body.elbows[i].x,(body.shoulders[i].x+body.hands[i].x)/2+(i?.09:-.09),amount),y:body.elbows[i].y-.3*amount,z:body.elbows[i].z},body.hands[i]);
+    }};
     for(let pass=0;pass<4;pass++){
-      for(let i=0;i<2;i++){
-        out.knees[i]=solve(out.hips[i],out.feet[i],body.hips[i],body.knees[i],body.feet[i],true);
-        out.elbows[i]=solve(out.shoulders[i],out.hands[i],body.shoulders[i],body.elbows[i],body.hands[i]);
-      }
+      bend();
       const now=massCentre(out);
       // Seat, torso and half of the legs move together: about .88 of the mass.
-      // Lying flat may drop it a little, but never lifts the seat off the rail.
-      const dy=Math.min((body.cg.y-now.y)/.88,hip.y+.02-out.pelvis.y),dz=(body.cg.z-now.z)/.88;
+      // The thighs rest on the rail, so the seat is neither lifted off it nor sunk into it.
+      const dy=clamp((body.cg.y-now.y)/.88,(rail-out.pelvis.y)*amount,hip.y+.02-out.pelvis.y),dz=(body.cg.z-now.z)/.88;
       for(const p of upper)advance(p,0,dy,dz);
-      for(const p of out.hands)advance(p,0,dy,dz);
     }
-    for(let i=0;i<2;i++){
-      out.knees[i]=solve(out.hips[i],out.feet[i],body.hips[i],body.knees[i],body.feet[i],true);
-      out.elbows[i]=solve(out.shoulders[i],out.hands[i],body.shoulders[i],body.elbows[i],body.hands[i]);
-    }
+    bend();
+  }
+  // A hand closed round a bar at p that runs along d: its palm lies against the bar, and
+  // the knuckles follow it. `face` is +1 or -1 for which way round the hand is.
+  function clasp(p,elbow,d,face){
+    const f={x:p.x-elbow.x,y:p.y-elbow.y,z:p.z-elbow.z},length=Math.hypot(f.x,f.y,f.z)||1;
+    f.x/=length;f.y/=length;f.z/=length;
+    const dot=d.x*f.x+d.y*f.y+d.z*f.z,a={x:(d.x-dot*f.x)*face,y:(d.y-dot*f.y)*face,z:(d.z-dot*f.z)*face},wide=Math.hypot(a.x,a.y,a.z)||1;
+    a.x/=wide;a.y/=wide;a.z/=wide;
+    const n={x:a.y*f.z-a.z*f.y,y:a.z*f.x-a.x*f.z,z:a.x*f.y-a.y*f.x};
+    return {knuckles:a,palm:n,bar:{x:p.x+.034*n.x+.018*f.x,y:p.y+.034*n.y+.018*f.y,z:p.z+.034*n.z+.018*f.z}};
   }
   // What the hands do out on the wire, from the helm forward. `aft` and `fore`
   // are places over the body: along the back from the hips, up from it, and
@@ -109,7 +128,7 @@
     const move=interpolatePose(from,to,(transfer-from.at)/(to.at-from.at));
     const duck=body.duck||0,free=1-.80*duck;
     // On Svær the sailor holds the posture the player asked for.
-    hikePosture(out,body,s.crewDifficulty==='hard'?1:balance.hike??1,smooth(poseBlend-2)*(1-duck)*smooth((Math.abs(side)-.55)/.4));
+    hikePosture(out,body,s,s.crewDifficulty==='hard'?1:balance.hike??1,smooth(poseBlend-2)*(1-duck)*smooth((Math.abs(side)-.55)/.4),scene.model.deckY+.055);
     const breathing=Math.sin(s.time*1.63)*.009;
     const rise=(stance.rise+balance.compression+breathing-balance.brace*.111)*free+move.rise*crossing;
     const fore=(stance.reach+balance.fore+.049*balance.brace)*free+move.reach*crossing;
@@ -351,5 +370,5 @@
     return out;
   }
 
-  global.SailingCrewMotion={pose,balance,hikeDemand,massCentre};
+  global.SailingCrewMotion={pose,balance,hikeDemand,massCentre,clasp};
 })(globalThis);
