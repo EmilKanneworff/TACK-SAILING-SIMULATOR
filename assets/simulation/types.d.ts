@@ -177,6 +177,7 @@ export interface RuntimeComponents {
   };
   SailingBoats: { get(id: BoatId): object };
   /** The car and trailer that carry the boat until she floats. */
+  SailingPropWash: { pushOn(state: BoatState, others: BoatState[], dt: number): void };
   SailingTow: {
     step(state: BoatState, profile: object, order: object | undefined, field: FieldInputs, dt: number): void;
     settle(state: BoatState, profile: object, dt: number): void;
