@@ -2446,7 +2446,7 @@ class SailingScene {
     const contour=island.points.map(p=>new T.Vector2(p.x,p.y));
     const faces=T.ShapeUtils.triangulateShape(contour,[]);
     const positions=[],colors=[],indices=[],vertices=new Map(),tiles=new Map(),point=new T.Vector3();
-    const wetSand=new T.Color(0x887e61);
+    const wetSand=new T.Color(0x6b6554);
     const heightAt=(x,y)=>Math.max(0,W.shownHeight(x,y,W.islandSample(island,x,y).height));
     const vertex=(p,height)=>{
       const {x,y}=p,key=x+':'+y;
@@ -2459,7 +2459,7 @@ class SailingScene {
       const shade=.5+.5*Math.sin(x*.031+y*.022)*Math.cos(x*.015-y*.026);
       // The last channel says how much of the ground is grown over. There the
       // painted map of fields and meadows takes the place of this colour.
-      const grown=clamp((h-.35)/(1.0+.8*shade),0,1);
+      const grown=clamp((h-.22)/(.35+.75*shade),0,1);
       const color=wetSand.clone().lerp(sand,clamp(h/.75,0,1)).lerp(grass,grown);
       const index=positions.length/3;
       positions.push(x,h,-y);colors.push(color.r,color.g,color.b,grown);
@@ -2602,7 +2602,7 @@ class SailingScene {
     const T=this.T,W=global.SailingWorld;this.coast=new T.Group();this.coast.name='Fixed world coastline';this.scene.add(this.coast);this.coastTerrain=[];this.terrainRegions=[];
     this.coastDecorations=new T.Group();this.coast.add(this.coastDecorations);this.decorationSectors=[];
     if(!W)return;
-    const sand=new T.Color('#c3ad80'),grass=new T.Color('#76844f'),stone=new T.Color('#969682');
+    const sand=new T.Color('#a39a82'),grass=new T.Color('#76844f'),stone=new T.Color('#969682');
     const hash=x=>{const a=Math.sin(x*127.1+311.7)*43758.5453;return a-Math.floor(a);};
     const landscape=this.landscape=new global.SailingLandscape(this);
     const maps=this.surfaceAssets.maps,landMaterial=global.SailingGraphics.groundMaterial(T,maps,true,landscape);

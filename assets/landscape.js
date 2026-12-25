@@ -5,7 +5,7 @@ const SECTOR=320,FINE=3.2,COARSE=16,ROOF=8.2,CROWN=8;
 const hash=(x,y)=>{const v=Math.sin(x*127.1+y*311.7)*43758.5453;return v-Math.floor(v);};
 const clamp=(v,a=0,b=1)=>Math.max(a,Math.min(b,v)),smooth=(a,b,v)=>{const t=clamp((v-a)/(b-a));return t*t*(3-2*t);};
 // Albedo of the land in July. A field keeps one crop from edge to edge.
-const COLOURS={open:['#66753f'],town:['#6b7449','#727755'],meadow:['#5f7a38','#6d7c40','#78824d'],lawn:['#5a7a38'],marsh:['#6e7647','#5c6c40'],
+const COLOURS={open:['#66753f'],town:['#6b7449','#727755'],meadow:['#5f7a38','#6d7c40','#78824d'],lawn:['#64783f'],marsh:['#6e7647','#5c6c40'],
   orchard:['#4e6a34'],scrub:['#46592f'],wood:['#2c3b24'],hedges:'#33442a',
   field:['#a08e48','#a08e48','#ad954f','#8f8742','#b39f63','#587434','#6b813c','#3f5d28','#466b2b','#7b8140','#7d6a49']};
 function paint(T,size){
