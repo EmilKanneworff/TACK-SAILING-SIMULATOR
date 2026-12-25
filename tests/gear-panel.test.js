@@ -16,7 +16,7 @@ const GEAR = {
   ac75: ['release', 'anchor', 'berth'],
   ac72: ['release', 'anchor', 'berth'],
   ferry: ['pilot', 'anchor', 'fenders'],
-  rib: ['anchor'], jetski: ['anchor']
+  rib: ['anchor'], jetski: ['anchor'], mahogni: ['anchor', 'fenders']
 };
 const errors = [];
 test.beforeEach(({ page }) => { errors.length = 0; page.on('pageerror', e => errors.push(e.message)); });
@@ -233,6 +233,18 @@ test('a knock is told once and leaves scratches in the side; fenders are squeeze
   expect(await visible()).toBe(false);
 });
 
+test('a boat with a name tag over her can be scratched too', async ({ page }) => {
+  await sail(page, 'dinghy');
+  const drawn = await page.evaluate(() => {
+    const { scene, state } = SAILING_GAME, tag = new THREE.Sprite(new THREE.SpriteMaterial());
+    tag.position.y = 9; scene.hull.add(tag);
+    const scratches = new TackKnocks.Scratches(scene);
+    scratches.update({ time: state.time, touch: { marks: [{ x: 1, z: 0, side: 1, length: .8, deep: .7 }] } });
+    return scratches.mesh.geometry.attributes.position?.count || 0;
+  });
+  expect(drawn).toBeGreaterThan(20);
+});
+
 test('a hand on the helm takes over from the autopilot', async ({ page }) => {
   await sail(page, 'yacht');
   await (await tool(page, 'pilot')).click(); await page.clock.runFor(1500);
@@ -273,7 +285,7 @@ test('the board answers a click on the boat, and a drag still looks around', asy
 test('changing boat, restarting and quick clicks in the middle of a movement', async ({ page }) => {
   test.setTimeout(120000);
   await sail(page, 'laser');
-  for (const boat of ['laser', 'yacht', 'dinghy', 'ac75', 'ferry', 'rib', 'jetski', 'ac72', 'laser']) {
+  for (const boat of ['laser', 'yacht', 'dinghy', 'ac75', 'ferry', 'rib', 'jetski', 'mahogni', 'ac72', 'laser']) {
     await change(page, boat); await page.waitForFunction(b => SAILING_GAME.state.boatId === b, boat); await page.clock.runFor(200);
     expect(await orders(page), boat).toEqual({});
     for (const id of GEAR[boat]) for (let i = 0; i < 3; i++) { await (await tool(page, id)).evaluate(b => b.click()); await page.clock.runFor(30); }

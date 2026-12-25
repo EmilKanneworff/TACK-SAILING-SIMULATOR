@@ -24,7 +24,8 @@ const GEAR={
  ac72:['anchor','release','berth'],
  ferry:['anchor','pilot','berth','fenders'],
  rib:['anchor','berth'],
- jetski:['anchor','berth']
+ jetski:['anchor','berth'],
+ mahogni:['anchor','berth','fenders']
 };
 const VANG=.55;
 // Anchor mass, chain and rope lengths, chain mass per metre and the pull of the
@@ -42,7 +43,9 @@ const ANCHOR={
   // A small electric windlass under the bow hatch.
   rib:{mass:12,chain:6,rope:60,chainMass:1.6,EA:7e4,pull:1200,maxDepth:22},
   // A small folding anchor from the locker in the bow, hauled by hand.
-  jetski:{mass:1.6,chain:1,rope:24,chainMass:.4,EA:9e3,pull:200,maxDepth:10}
+  jetski:{mass:1.6,chain:1,rope:24,chainMass:.4,EA:9e3,pull:200,maxDepth:10},
+  // A bright anchor on the fore deck, with a small windlass under the hatch.
+  mahogni:{mass:14,chain:8,rope:60,chainMass:1.6,EA:7e4,pull:1400,maxDepth:24}
 };
 // How fast the line runs, in m/s. By the owner's choice this is a game's pace:
 // a yacht's windlass really makes .3 to .5 m/s, so hauling is seven to ten
@@ -56,7 +59,7 @@ const BOTTOM={
  weed:{name:'ålegræs',hold:10,dig:.55},stone:{name:'sten',hold:14,dig:.5}
 };
 // Mooring lines: stiffness EA and the pull of the crew that takes them in.
-const LINE={laser:[1.5e4,120],dinghy:[6e4,450],yacht:[1.2e5,900],ac75:[1.6e5,1800],ac72:[1.6e5,1800],ferry:[2.4e5,1600],rib:[5e4,500],jetski:[9e3,180]};
+const LINE={laser:[1.5e4,120],dinghy:[6e4,450],yacht:[1.2e5,900],ac75:[1.6e5,1800],ac72:[1.6e5,1800],ferry:[2.4e5,1600],rib:[5e4,500],jetski:[9e3,180],mahogni:[6e4,600]};
 // Weight of a mooring line per metre, for each newton of its stiffness EA: a
 // 14 mm polyester rope of 1.2e5 N weighs some .15 kg a metre. An estimate.
 const LINE_WEIGHT=1.2e-5;
@@ -67,7 +70,8 @@ const LINE_WEIGHT=1.2e-5;
 const FENDER={
  dinghy:{across:.20,length:.58,at:[-.32,-.13,.05,.21]},
  yacht:{across:.25,length:.76,at:[-.32,-.13,.05,.21]},
- ferry:{across:.35,length:1,at:[-.36,-.14,.08,.27]}
+ ferry:{across:.35,length:1,at:[-.36,-.14,.08,.27]},
+ mahogni:{across:.20,length:.56,at:[-.30,-.07,.14]}
 };
 // How long the crew hauls before they say what is wrong.
 const BERTH_SECONDS=25;
@@ -726,7 +730,7 @@ function fenderForce(f,squeeze,closing){
 const hung=new Map();
 function fenderPlaces(c){
  if(!hung.has(c.id)){
-  const f=FENDER[c.id],y=c.kind==='motor'?c.hullCGY:c.deckY*.4;
+  const f=FENDER[c.id],y=c.kind==='motor'&&!c.vee?c.hullCGY:c.deckY*.4;
   hung.set(c.id,f?[-1,1].flatMap(side=>f.at.map(at=>({x:at*c.length,y,side,beam:root.SailingBoats.sideBeamAt(c,at*c.length)}))):[]);
  }
  return hung.get(c.id);
