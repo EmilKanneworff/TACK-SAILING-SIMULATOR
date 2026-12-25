@@ -1970,12 +1970,15 @@ class SailingScene {
         shortLift=vec2(a.w,b.w);
         float open=smoothstep(0.,.25,vOpen);
         vec2 field=a.xy*1.50*mix(.10,1.,open)+b.xy*1.70*(1.+.35*a.w)*mix(.34,1.,open);
+        // A hundred metres of water in three metres of wind raises waves of a
+        // third of a metre, sloping one in twelve. They break up what a basin mirrors.
+        if(open<1.)field+=texture2D(shortSea1,carried/3.3+.37,.3).xy*vec2(2.1*(1.-open));
         // A browser that cannot draw the moving pieces gets the still ones.
         if(shortSeaDrawn<.5)field=2.1*wavelets2(carried,.1).xy*mix(.34,1.,open);
         // A hand's breadth down to a finger's, only where the eye can see them.
         if(waterDetail>.8&&distanceToEye<70.){
           vec2 bent=.04*b.xy;
-          field+=wavelets2(carried*2.3+bent,-.3).xy*(1.9*(1.-smoothstep(16.,70.,distanceToEye)));
+          field+=wavelets2(carried*2.3+bent,-.3).xy*(mix(.5,1.9,open)*(1.-smoothstep(16.,70.,distanceToEye)));
         }
         return vec3(field*octave,.5*a.z+.5*b.z);
       }
@@ -2192,7 +2195,7 @@ class SailingScene {
             // The wavelets too small to draw: half of the slope variance
             // .003+.00512 U that Cox and Munk (1954) measured in sun glitter.
             // Close to, most of them are drawn and break the picture instead.
-            float spread=sqrt(mix(.10,.5,smoothstep(6.,60.,distanceToEye))*(.0006+.0052*air.z));
+            float spread=sqrt(mix(.02,.5,smoothstep(6.,60.,distanceToEye))*(.0006+.0052*air.z));
             // Chosen here: the ripples make the screen derivatives jump from one
             // block of pixels to the next, and the picture with them.
             float blur=clamp(log2(1.+bend*spread*170.),.12+.8*disturbed,4.5);
