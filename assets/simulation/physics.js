@@ -212,7 +212,7 @@ const DEFAULT_ENV=Object.freeze({speed:5,direction:0,gusts:.20,waves:.35,autoBal
     const home=seaHome(profile),level=scale??profile.height/LONG_HEIGHT_UNIT;
     for(const band of home.levels)if(band.level===level)return band;
     // Heights per unit of the sea's own scale, and how they change with it.
-    const s=Math.max(1e-4,Math.abs(level)),step=s*1e-3,low=SEA.amplitudes((s-step)*LONG_HEIGHT_UNIT,profile),high=SEA.amplitudes((s+step)*LONG_HEIGHT_UNIT,profile);
+    const s=Math.max(1e-4,Math.abs(level)),step=s*1e-5,low=SEA.amplitudes((s-step)*LONG_HEIGHT_UNIT,profile),high=SEA.amplitudes((s+step)*LONG_HEIGHT_UNIT,profile);
     const terms=[],units=[0,0],climbs=[0,0];let split=0;
     for(const w of home.trains){
       const a=low[w.index],b=high[w.index],tall=.5*(a+b);
