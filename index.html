@@ -4904,7 +4904,7 @@ class SailingScene {
       else this.fleetWakeMesh.geometry.setDrawRange(0,0);
     }
     this.contactFoam.visible=!sea.layers.has('kontakt');
-    this.foilWakeMesh.visible=this.isFoiler&&!sea.layers.has('foilspor');
+    this.foilWakeMesh.visible=this.isFoiler&&!this.foamMap.on&&!sea.layers.has('foilspor');
     this.foamPoints.visible=this.graphicsProfile.id!=='minimum'&&!sea.layers.has('sproejt');
     if(this.wakeMesh.visible){
       const paths=sea.foamPaths(fx);
