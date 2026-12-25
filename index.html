@@ -5932,6 +5932,8 @@ class SeaAudio{
         this.source.connect(rain);rain.connect(this.rainGain);this.rainGain.connect(this.master);this.source.start();
         this.source.connect(foil);foil.connect(this.foilGain);this.foilGain.connect(this.master);
         this.source.connect(impact);impact.connect(this.impactGain);this.impactGain.connect(this.master);
+        const strain=c.createBiquadFilter();strain.type='bandpass';strain.frequency.value=430;strain.Q.value=6;this.strainGain=c.createGain();this.strainGain.gain.value=0;
+        this.source.connect(strain);strain.connect(this.strainGain);this.strainGain.connect(this.master);
         const pawl=c.createBiquadFilter();pawl.type='bandpass';pawl.frequency.value=2900;pawl.Q.value=2.4;this.pawlGain=c.createGain();this.pawlGain.gain.value=0;
         this.source.connect(pawl);pawl.connect(this.pawlGain);this.pawlGain.connect(this.master);
       }
@@ -5944,7 +5946,11 @@ class SeaAudio{
     this.seaGain.gain.setTargetAtTime(on*clamp(s.speed/(flight?14:5),0,1)*(.22+.04*Math.sin(s.time*2))*hullWet,t,.14);
     const rig=s.rig,loose=Math.max(rig?.mainDraftLoose??0,rig?.midDraftLoose??0,rig?.headDraftLoose??0,rig?.jibDraftLoose??0);
     const cloth=Math.max(rig?.flutter??0,rig?.jibFlutter??0,(s.spinnaker?.flutter??0)*.32,.052*loose*(rig?.rippleWind??0));
-    const flutter=cloth*(.48+.52*Math.sin(rig?.flutterPhase??0)**2);
+    // The Laser's cloth is heard as it moves: the push on it changes, and so
+    // does the pull in the sheet. No beat is laid on top.
+    const net=globalThis.SailingCloth.of(s);
+    const flutter=net?.13*clamp(net.beat/2000,0,1.1):cloth*(.48+.52*Math.sin(rig?.flutterPhase??0)**2);
+    this.strainGain.gain.setTargetAtTime(net?on*clamp(net.strain/2500,0,1)*.22:0,t,.03);
     this.flapGain.gain.setTargetAtTime(on*flutter,t,.048);
     this.rainGain.gain.setTargetAtTime(on*W.read(s,env).rain*.19,t,.35);
     this.foilGain.gain.setTargetAtTime(on*(flight?clamp(s.speed/30,0,1)*clamp(flight.liftFraction||0,0,1)*.21:0),t,.22);
