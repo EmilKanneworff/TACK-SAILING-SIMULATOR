@@ -185,7 +185,10 @@
       const add=mesh=>{group.add(mesh);return mesh;},built=parts[0]||=g.TackHarbourModel.build(T,port,scene.quality==='low'?0:scene.quality==='high'?2:1);
       if(built.trees.length)scene.plantHarbour(group,built.trees.splice(0));
       if(built.parts){built.parts.forEach(add);built.parts=null;}
-      const wanted={middle:away<(simple?70:240),small:!simple&&away<60};
+      // The driver of the car sees what stands in his way at any quality.
+      const driven=!!s.tow&&!s.tow.aboard,wanted={middle:away<(simple?70:240),small:(!simple||driven)&&away<60};
+      if((driven||!simple)&&away<20&&built.streetMesh===undefined){built.streetMesh=built.streets();if(built.streetMesh)add(built.streetMesh);}
+      if(built.streetMesh)built.streetMesh.visible=away<(simple&&!driven?0:160);
       for(const name of ['middle','small']){
        if(wanted[name]&&(name==='middle'||built.middleMesh))built[name+'Mesh']||=add(built[name]());
        if(built[name+'Mesh'])built[name+'Mesh'].visible=wanted[name];

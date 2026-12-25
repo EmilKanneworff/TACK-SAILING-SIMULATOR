@@ -110,9 +110,13 @@ function overlap(a,b){
 function bounds(box,ends,foot){
  const S=slip(),q=axes(box.p.theta),y=S.yard;let worst=-1;
  for(const [x,last] of ends)for(const z of [-box.half,box.half]){
-  const {u,v}=S.local(box.p.x+x*q.fx+z*q.rx,box.p.y+x*q.fy+z*q.ry),side=Math.abs(v);
-  worst=Math.max(worst,Math.min(Math.max(u-y.to,y.from-u,y.left-v,v-y.right),Math.max(side-S.half,last?u-foot:-1,-2-u)));
+  const wx=box.p.x+x*q.fx+z*q.rx,wy=box.p.y+x*q.fy+z*q.ry,{u,v}=S.local(wx,wy),side=Math.abs(v);
+  // On the yard, on the ramp, or anywhere else on dry land in the town.
+  let over=Math.min(Math.max(u-y.to,y.from-u,y.left-v,v-y.right),Math.max(side-S.half,last?u-foot:-1,-2-u));
+  if(over>-1&&g.SailingTown)over=Math.min(over,g.SailingTown.shore(wx,wy));
+  worst=Math.max(worst,over);
  }
+ if(g.SailingTown)worst=Math.max(worst,g.SailingTown.hit(box,Math.max(box.half,box.load||0)));
  // A post against the side of the car or of the trailer.
  for(const [u,v,r] of S.posts){
   const w=S.world(u,v),dx=w.x-box.p.x,dy=w.y-box.p.y,x=dx*q.fx+dy*q.fy,z=dx*q.rx+dy*q.ry,ox=Math.max(box.from-x,x-box.to),oz=Math.abs(z)-box.half;
@@ -122,6 +126,8 @@ function bounds(box,ends,foot){
 }
 function outside(t,which='both'){
  const S=slip(),T=TRAILERS[t.id],car=boxCar(t.car),[bed,bar]=boxesTrailer(t.trailer,T);let worst=-1;
+ // A boat on the trailer is a little wider than its wheels.
+ if(fast(t))bed.load=T.beam;
  if(which!=='trailer')worst=bounds(car,[[CAR.wheelbase+CAR.front,0],[1.6,0],[0,1],[-CAR.rear,0]],S.end-.3);
  if(which!=='car')worst=Math.max(worst,bounds(bed,[[T.axles.at(-1)-T.tyre,1],[T.axles[0]+T.tyre,0]],S.end-.3));
  if(!t.hitched)for(const box of [bed,bar])worst=Math.max(worst,overlap(car,box));
@@ -133,7 +139,9 @@ function outside(t,which='both'){
 // Easy starts in line with the ramp, Hard a little askew.
 const START={easy:{u:-13.5,v:0,turn:0},hard:{u:-17,v:2.6,turn:-8*D}};
 function create(id='rib',{difficulty='easy',place=START[difficulty]||START.easy}={}){
- const S=slip(),T=TRAILERS[id],axle=S.world(place.u,place.v),theta=S.heading+place.turn,run=T.hitch.x-CAR.hitch.x;
+ // A place is given from the edge of the quay, or anywhere in the town.
+ const S=slip(),T=TRAILERS[id],inTown=place.x!=null,theta=inTown?place.theta:S.heading+place.turn,run=T.hitch.x-CAR.hitch.x;
+ const axle=inTown?{x:place.x-run*Math.cos(theta),y:place.y-run*Math.sin(theta)}:S.world(place.u,place.v);
  const t={id,car:{...still(),...g.SailingPickup.create()},trailer:{...still(),roll:[0,0],speed:0},
   // Made fast: the trailer on the ball, the lashings, the strap of the winch, the
   // bow line, and the engines tilted up. The helm: ashore in the car, or aboard.
@@ -141,7 +149,7 @@ function create(id='rib',{difficulty='easy',place=START[difficulty]||START.easy}
   // What is known about her: clear of the trailer, and on her way out or home.
   off:false,homeward:false,away:0,share:1,load:0,pull:0,depth:0,touching:0,deep:false,bristle:0,rollers:0,winch:0,
   skew:false,lift:0,rising:0,ease:{x:0,y:0,tip:0},settle:null,hull:null,shove:0,far:9,waited:0,spinning:0,since:0,
-  work:null,queue:null,notice:null,rescue:null,home:null,parked:false,asleep:false,sharp:false,blocked:null,gap:-1,closing:0,bendRate:0,time:0,bumps:0,straightened:0,lastWay:0};
+  look:0,room:99,knock:0,work:null,queue:null,notice:null,rescue:null,home:null,parked:false,asleep:false,sharp:false,blocked:null,gap:-1,closing:0,bendRate:0,time:0,bumps:0,straightened:0,lastWay:0};
  t.car.theta=t.trailer.theta=theta;t.car.x=axle.x+run*Math.cos(theta);t.car.y=axle.y+run*Math.sin(theta);
  poseCar(t.car);poseTrailer(t);poseTrailer(t);t.strap.length=reach(t);
  return t;
@@ -159,7 +167,7 @@ function begin(s,id,options){
 // and it runs away sideways unless the car keeps following it. On Easy that is
 // done for the player, who only says where the trailer should go.
 function steering(t,ask,dt,easy){
- const car=t.car,p=t.trailer,T=TRAILERS[t.id],steer=clamp(ask.steer||0,-1,1);let want=steer*(g.SailingPickup.sliding(car)?CAR.steer:g.SailingPickup.lock(car.speed));
+ const car=t.car,p=t.trailer,T=TRAILERS[t.id],steer=clamp(ask.steer||0,-1,1);let want=steer*(g.SailingPickup.sliding(car)?CAR.steer:g.SailingPickup.lock(car.speed,t.hitched));
  if(ask.wheel!=null)want=ask.wheel;
  else if(easy&&t.hitched&&(car.speed<-.02||ask.drive<0&&car.speed<.3)){
   const S=slip(),bend=wrap(car.theta-p.theta),off=wrap(p.theta-S.heading),{u,v}=S.local(p.x,p.y);
@@ -169,30 +177,48 @@ function steering(t,ask,dt,easy){
   const c=-CAR.hitch.x,rate=(-Math.sin(bend)/T.hitch.x-.75*(bend-hold))/(1+c*Math.cos(bend)/T.hitch.x);
   want=clamp(Math.atan(CAR.wheelbase*rate),-CAR.steer,CAR.steer);
  }
- g.SailingPickup.steering(car,want,dt);
+ g.SailingPickup.steering(car,want,dt,t.hitched);
 }
 // What the car has behind it: the trailer's weight on the slope, the boat while
 // she lies on it, and the water the trailer has to push away.
 function drive(t,ask,dt){
  const car=t.car,T=TRAILERS[t.id],p=t.trailer,S=slip(),easy=ask.easy;
  // On Easy the driver takes it slowly down the ramp.
- const order={drive:ask.drive,slow:easy?smooth(-3,2,S.local(car.x-6*Math.cos(car.theta),car.y-6*Math.sin(car.theta)).u):0};
+ const order={drive:ask.drive,easy,slow:easy?smooth(-3,2,S.local(car.x-6*Math.cos(car.theta),car.y-6*Math.sin(car.theta)).u):0};
  if(!t.hitched)return g.SailingPickup.drive(car,order,{mass:0,ball:0,brake:0,drag:0,force:0},dt);
  const boat=t.lashed?t.heavy*t.share:0,way=Math.cos(car.theta-p.theta),wet=clamp(-p.heave/.8,0,1),borne=smooth(0,.12,t.lift);
- const train={mass:T.mass+(t.lashed?t.heavy/G:0),ball:(T.ball*(1-wet*.5)+.055*t.share*t.heavy)*(1-borne),brake:T.brakes*(1-borne),drag:700*wet,
+ const train={bend:wrap(car.theta-p.theta),mass:T.mass+(t.lashed?t.heavy/G:0),ball:(T.ball*(1-wet*.5)+.055*t.share*t.heavy)*(1-borne),brake:T.brakes*(1-borne),drag:700*wet,
   force:(-(T.mass*G*(1-.12*wet)*(1-borne)+boat)*Math.sin(p.pitch)+(t.lashed?0:t.pull))*way};
  return g.SailingPickup.drive(car,order,train,dt);
+}
+// How far the car can go on as it is steered before it meets something, up to
+// the way it needs to stop. Looked at ten times a second.
+function sight(t,reach){
+ const car=t.car,k=car.speed>.5?-car.turn/car.speed:0,box=boxCar({x:0,y:0,theta:0}),S=slip();
+ for(let d=1;d<=reach;d+=1.2){
+  const a=car.theta+k*d/2,r=k?2*Math.sin(k*d/2)/k:d;box.p={x:car.x+r*Math.cos(a),y:car.y+r*Math.sin(a),theta:car.theta+k*d};
+  if(bounds(box,[[CAR.wheelbase+CAR.front,0],[1.6,0]],S.end-.3)>0)return d-1.2;
+ }
+ return 99;
+}
+// On Easy the driver sees the wall as well, and brakes before it.
+function careful(t,ask){
+ const car=t.car,v=car.speed;t.look=(t.look+1)%6;
+ if(!(v>1.8)||!(ask.drive>=0)&&ask.drive!=null){t.room=99;return ask;}
+ if(!t.look||t.room===99&&v<2)t.room=sight(t,1.5+v*v/7);
+ const most=Math.sqrt(2*3.4*Math.max(0,t.room-.5));
+ return v>most?{...ask,drive:-clamp(.35+(v-most)*.6,0,1)}:ask;
 }
 // One step of the car, and of the trailer behind it, along their wheels.
 function roll(t,dt){
  const car=t.car,p=t.trailer,T=TRAILERS[t.id],led=t.home||t.rescue&&!t.rescue.trailer;t.sharp=t.hitched&&Math.abs(wrap(car.theta-p.theta))>SHARP&&!led;
- if(!car.speed&&!car.side){t.closing=t.bendRate=0;return true;}
+ if(!car.speed&&!car.side){t.closing=t.bendRate=car.turn=0;return true;}
  const a=axes(car.theta),bend=car.theta-p.theta,c=-CAR.hitch.x,bends=Math.abs(wrap(bend));
  // Close to folding, or to a wall, the driver creeps, so nothing meets at speed.
- const folding=t.hitched&&car.speed<0&&t.bendRate*Math.sign(wrap(bend))>0,near=t.gap>-.7&&t.closing>.02;
+ const folding=t.hitched&&car.speed<0&&t.bendRate*Math.sign(wrap(bend))>0,near=t.gap>-.7&&t.closing>.02&&Math.abs(car.speed)<2.5;
  const slowly=Math.min(folding?.22+3.2*Math.max(0,LOCK-bends):9,near?.22+2*Math.max(0,-t.gap):9);
  if(!led&&Math.abs(car.speed)>slowly)car.speed=Math.sign(car.speed)*Math.max(slowly,Math.abs(car.speed)-5*dt);
- const turnRate=-(car.speed*Math.tan(car.steer)-car.side)/CAR.wheelbase;
+ const turnRate=-car.turn;
  const swing=t.hitched?(car.speed*Math.sin(bend)-(c*turnRate+car.side)*Math.cos(bend))/T.hitch.x:0;
  const old=[car.x,car.y,car.theta,p.theta],before=outside(t),lock=bends;
  car.x+=(car.speed*a.fx+car.side*a.rx)*dt;car.y+=(car.speed*a.fy+car.side*a.ry)*dt;car.theta+=turnRate*dt;p.theta+=swing*dt;
@@ -201,7 +227,8 @@ function roll(t,dt){
  if(!led&&(now>0&&now>before+1e-7||bent>LOCK&&bent>lock)){
   [car.x,car.y,car.theta,p.theta]=old;poseCar(car);if(t.hitched)poseTrailer(t);
   const hard=Math.hypot(car.speed,car.side);if(hard>.12){t.bumps++;t.notice=now>0&&now>before?'bump':'jackknife';}
-  car.speed=car.side=0;t.blocked=now>0&&now>before?'bump':'jackknife';return false;
+  // A real knock throws her back a little.
+  t.knock=hard;car.speed=hard>1.5?-.12*car.speed:0;car.side=car.turn=0;t.blocked=now>0&&now>before?'bump':'jackknife';return false;
  }
  t.closing=(now-before)/dt;t.gap=now;t.bendRate=turnRate-swing;t.blocked=null;return true;
 }
@@ -253,7 +280,7 @@ function pullUp(t,dt){
  const S=slip(),car=t.car,{u,v}=S.local(car.x,car.y);car.gas=0;car.gear=0;car.park=false;
  const aim=S.world(Math.max(-14,u-5),0),off=wrap(Math.atan2(aim.y-car.y,aim.x-car.x)-car.theta);
  g.SailingPickup.steering(car,clamp(-1.4*off,-CAR.steer,CAR.steer),dt);
- car.speed=move(car.speed,u<-1.5?0:1.7,dt*(u<-1.5?1.6:.8));car.side=0;t.pull*=.5;
+ car.speed=move(car.speed,u<-1.5?0:1.7,dt*(u<-1.5?1.6:.8));g.SailingPickup.follow(car);t.pull*=.5;
  if(u<-1.5&&!car.speed){t.rescue=null;car.park=true;car.flood=Math.min(car.flood,.2);car.stalled=false;}
 }
 
@@ -347,12 +374,12 @@ function step(s,c,ask,env,dt){
   const order=bringHome(t,dt);car.park=false;steering(t,order,dt,false);drive(t,order,dt);
   if(t.parked||car.stalled){car.park=t.parked;t.home=null;}
  }else{
-  const own=t.aboard?{}:{...ask,easy},held=car.held;if(own.drive)t.parked=false;
+  const own=t.aboard?{}:easy?careful(t,{...ask,easy}):{...ask,easy},held=car.held;if(own.drive)t.parked=false;
   steering(t,own,dt,easy);drive(t,own,dt);if(car.held&&!held)t.notice='held';
  }
  if(!t.hitched&&!t.parted&&coupling(t).gap>.6)t.parted=true;
  // Wheels that spin and get nowhere.
- t.spinning=!t.aboard&&place.u>6&&ask.drive>.5&&!car.park&&car.speed<.12?t.spinning+dt:Math.max(0,t.spinning-3*dt);
+ t.spinning=!t.aboard&&place.u>6&&Math.abs(place.v)<slip().half&&ask.drive>.5&&!car.park&&car.speed<.12?t.spinning+dt:Math.max(0,t.spinning-3*dt);
  const way=Math.sign(Math.abs(car.speed)>.15?car.speed:0);if(way){if(way>0&&t.lastWay<0&&!t.aboard)t.straightened++;t.lastWay=way;}
  const slack=Math.exp(-dt/.22);t.ease.x*=slack;t.ease.y*=slack;t.ease.tip*=slack;if(t.settle){let left=0;for(const k in t.settle){t.settle[k]*=slack;left+=Math.abs(t.settle[k]);}if(left<1e-4)t.settle=null;}
  raise(t,s,dt);t.hull=!fast(t)&&(t.off||!t.hitched)&&gap(car,s)<13?{p:{x:s.x,y:s.y,theta:s.theta},from:-c.length*.44,to:c.length*.46,half:c.beam*.42}:null;

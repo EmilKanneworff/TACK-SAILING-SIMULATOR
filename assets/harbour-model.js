@@ -15,7 +15,7 @@
  const ROOFS=['#bd6c4c','#4b4d50','#74746f','#8d9291','#8f8068','#3a3c3f'];
  const TILES=['#c07350','#ad6248','#99604a','#c97f58','#b26a4e','#a0664f','#c97450'];
  const CELL={plain:0,window:1,door:2,hatch:3,tiles:4,boards:5,slate:6,stone:7,brick:8,brickwindow:9,frame:10,framewindow:11,boardwindow:12,gate:13,thatch:14,deck:15,
-  concrete:16,rubble:17,skylight:19,shop:20,twin:21,pair:22,seam:23,brickdoor:24,lantern:25,clad:26};
+  concrete:16,rubble:17,skylight:19,shop:20,twin:21,pair:22,seam:23,brickdoor:24,lantern:25,clad:26,painted:27};
  const COLS=8,ROWS=4,S=128;
  let shared;
  // Texture cells. A second canvas marks where the wall colour applies, so
@@ -53,6 +53,8 @@
   cell(CELL.seam,()=>{for(let x=0;x<S;x+=16){tint(x,0,2.4,S,'rgba(0,0,0,.34)');tint(x+2.4,0,1.6,S,'rgba(255,255,255,.2)');}speckle(40,.07,16,50,.5);});
   cell(CELL.stone,()=>{for(let y=0,k=0;y<S;y+=22,k++)for(let x=-20*(k%2);x<S;x+=42){tint(x,y,42,22,`rgba(0,0,0,${.03+.2*hash(x*3+y)})`);tint(x,y,42,2,'rgba(20,20,20,.5)');tint(x,y,2,22,'rgba(20,20,20,.5)');}});
   cell(CELL.brick,bricks);
+  // Brickwork under many coats of white paint: soft joints, few dark stones.
+  cell(CELL.painted,()=>{for(let y=0,k=0;y<S;y+=6,k++){tint(0,y,S,1,'rgba(40,60,80,.1)');tint(0,y+1,S,1,'rgba(255,255,255,.3)');for(let x=k%2*7;x<S;x+=14)tint(x,y,1,6,'rgba(40,60,80,.08)');}for(let i=0;i<150;i++)tint(Math.floor(hash(i)*9)*14,Math.floor(hash(i+.6)*21)*6+1,13,5,`rgba(60,70,80,${.055*hash(i+.3)})`);});
   cell(CELL.brickwindow,()=>{bricks();casement(43,30,42,62,3,'#e6dfcd');});
   cell(CELL.brickdoor,()=>{bricks();own(36,24,56,104,'#e6dfcd');own(43,32,42,96,'#4d3a30');own(48,38,32,22,'#7d8c8e');});
   cell(CELL.frame,timbers);
@@ -437,7 +439,12 @@
  // model. The scene grows the crowns, so a tree looks the same in a harbour and
  // on an island.
  let planted=[];
+ // Where solid things stand on the ground, for the list the car is kept clear of:
+ // x, y, bearing, half length and half width, in the harbour's own measure.
+ let standing=null;
+ const stands=(x,y,a,l,w)=>standing?.push([x-standing.cx,y-standing.cy,a,l,w]);
  function tree(out,x,ground,z,size,tall,seed){
+  stands(x,-z,0,.28,.28);
   planted.push({x,y:ground+size*.59,z,size,wide:tall?.29:.42,tall:tall?.52:.47,seed});
   out.spar([x,ground-.3,z],[x,ground+size*.5,z],.32,'#594c3b',.7);
  }
@@ -516,8 +523,10 @@
    c.restore();
   }
   for(const p of port.parking)fill(pairs(p),'#6e6f72');
-  for(const [width,...p] of port.roads)if(width>1.9)stroke(pairs(p),width+(width>5?3.2:1.4),'#aaa69b');
-  for(const [width,...p] of port.roads)stroke(pairs(p),width,width<2?'#b0a78f':width>5?'#5f6164':'#77766f');
+  // By the water in the town the streets are part of the open square.
+  const open=p=>town&&!!g.TackTownStreets?.bare(p);
+  for(const [width,...p] of port.roads)if(width>1.9&&!open(p))stroke(pairs(p),width+(width>5?3.2:1.4),'#aaa69b');
+  for(const [width,...p] of port.roads)stroke(pairs(p),width,width<2?'#b0a78f':open(p)?'#87857f':width>5?'#5f6164':'#77766f');
   c.setLineDash([3*scale,4*scale]);for(const [width,...p] of port.roads)if(width>6)stroke(pairs(p),.2,'#dcdacf');c.setLineDash([]);
   for(const [x,y,a] of bays(port)){const u=Math.cos(a),v=Math.sin(a);for(const k of [-1.27,1.27])stroke([[x-u*2.4-v*k,y-v*2.4+u*k],[x+u*2.4-v*k,y+v*2.4+u*k]],.12,'#d5d3c8');}
   c.fillStyle='rgba(28,29,28,.32)';
@@ -535,8 +544,10 @@
   const map=new T.CanvasTexture(canvas);map.colorSpace=T.SRGBColorSpace;map.anisotropy=8;return map;
  }
  function ground(T,port,island,heightAt,detail){
-  const reach=port.radius+6,maxEdge=port.radius>200?15:9,contour=island.points.map(p=>new T.Vector2(p.x,p.y));
+  const reach=port.radius+6,maxEdge=port.radius>200?6.5:9,contour=island.points.map(p=>new T.Vector2(p.x,p.y));
   const circle=Array.from({length:48},(_,i)=>[port.cx+reach*Math.cos(i*PI/24),port.cy+reach*Math.sin(i*PI/24)]);
+  // Streets are laid over the ground close to, so it lies a little lower there.
+  const streets=port.radius>200&&g.TackTownStreets?.reach(port);
   const quay=new Set();for(const [a,b] of island.quays||[])for(let i=a;i<=b;i++)quay.add(island.points[i].x+':'+island.points[i].y);
   const shore=new Set(island.points.map(p=>p.x+':'+p.y));
   const positions=[],uvs=[],indices=[],known=new Map();
@@ -544,7 +555,7 @@
    const key=x+':'+y;if(known.has(key))return known.get(key);
    const r=Math.hypot(x-port.cx,y-port.cy);
    // Dip below the ordinary terrain at natural shores and at the outer rim.
-   const h=quay.has(key)?port.deck:shore.has(key)?-.35:heightAt(x,y)<.02?quayside(x,y)?port.deck:-.35:heightAt(x,y);
+   const h=quay.has(key)?port.deck:shore.has(key)?-.35:heightAt(x,y)<.02?quayside(x,y)?port.deck:-.35:streets&&r<reach-8?g.SailingTown.height(x,y)-.05*(streets(x-port.cx,y-port.cy)<3.2):heightAt(x,y);
    positions.push(x,r>reach-2.5?h-.9:h,-y);uvs.push((x-port.cx)/(2*port.radius+16)+.5,(y-port.cy)/(2*port.radius+16)+.5);
    known.set(key,known.size);return known.size-1;
   };
@@ -587,13 +598,22 @@
   const geometry=new T.BufferGeometry();
   geometry.setAttribute('position',new T.Float32BufferAttribute(positions,3));geometry.setAttribute('uv',new T.Float32BufferAttribute(uvs,2));
   geometry.setIndex(indices);geometry.computeVertexNormals();geometry.computeBoundingSphere();
-  const mesh=new T.Mesh(geometry,new T.MeshLambertMaterial({map:groundTexture(T,port,island,detail)}));
+  const material=new T.MeshLambertMaterial({map:groundTexture(T,port,island,detail)});
+  // The picture of the ground has a point every third of a metre. Close to, the
+  // grain of the surface is laid over it, and it fades out with distance.
+  if(detail&&g.TackTownStreets)material.onBeforeCompile=shader=>{
+   shader.uniforms.grain={value:g.TackTownStreets.grain(T)};
+   shader.vertexShader=shader.vertexShader.replace('#include <common>','#include <common>\nvarying vec3 vGround;').replace('#include <begin_vertex>','#include <begin_vertex>\nvGround=vec3(position.x,position.z,0.);').replace('#include <project_vertex>','#include <project_vertex>\nvGround.z=-mvPosition.z;');
+   shader.fragmentShader=shader.fragmentShader.replace('#include <common>','#include <common>\nvarying vec3 vGround;uniform sampler2D grain;').replace('#include <map_fragment>','#include <map_fragment>\nfloat close=1.-smoothstep(25.,110.,vGround.z);if(close>0.){vec3 fine=texture2D(grain,vGround.xy/3.1).rgb*texture2D(grain,vGround.yx/2.3).rgb;diffuseColor.rgb*=mix(vec3(1.),fine*1.06,close*.6);}');
+  };
+  const mesh=new T.Mesh(geometry,material);
   mesh.name='Havneplads';mesh.receiveShadow=true;mesh.matrixAutoUpdate=false;return mesh;
  }
 
  // Rear to front: place, height of the body and half its width.
  const BODY=[[-2.12,.66,.72],[-2.02,.88,.8],[-1.3,.93,.86],[.2,.93,.86],[.95,.9,.85],[1.6,.8,.82],[1.98,.66,.76],[2.12,.5,.68]];
  function car(out,x,h,y,a,seed){
+  stands(x,y,a,2.14,.9);
   const colour=pick(['#d9dadb','#d9dadb','#3b3e42','#22252a','#8c9298','#7d2523','#27466f','#b9bdbf','#4d5a50'],seed),c=Math.cos(a),s=Math.sin(a),at=(u,v,z)=>[x+u*c-v*s,h+z,-(y+u*s+v*c)];
   loft(out,at,BODY.map(([u,z,w])=>[[u,-w*.95,.24],[u,-w,.52],[u,-w*.93,z],[u,w*.93,z],[u,w,.52],[u,w*.95,.24]]),()=>colour);
   for(const [u,z,w,k] of [[...BODY[0],-1],[...BODY.at(-1),1]])out.face([[-k,.24],[k,.24],[k,z],[-k,z]].map(([v,z])=>at(u,v*w*.95,z)),k<0?colour:'#26292c',PAINT);
@@ -615,16 +635,18 @@
   const P=(x,y,h=0)=>[cx+x,(jetty(cx+x,cy+y)?1.04:level(x,y))+h,-(cy+y)];
   const poses=[false,true].map(seated=>figure(new Kit(T),seated));
   for(const [i,[x,y,turn,jacket,seat]] of (F.people||[]).entries())
-   out.solid(poses[seat?1:0],P(x,y,seat?seat-.45:0),turn,.95+.09*hash(x+i),{[FIGURE.JACKET]:FIGURE.JACKETS[jacket],[FIGURE.LEGS]:pick(['#39434a','#5b5a50','#2f4358','#746a58'],x),[FIGURE.HAIR]:pick(['#4d3a2c','#8d7350','#2e2a28','#a9a49a','#33506b'],y)});
+   stands(cx+x,cy+y,turn,.28,.28),out.solid(poses[seat?1:0],P(x,y,seat?seat-.45:0),turn,.95+.09*hash(x+i),{[FIGURE.JACKET]:FIGURE.JACKETS[jacket],[FIGURE.LEGS]:pick(['#39434a','#5b5a50','#2f4358','#746a58'],x),[FIGURE.HAIR]:pick(['#4d3a2c','#8d7350','#2e2a28','#a9a49a','#33506b'],y)});
   // Laid down in the round, the way a mooring line is left.
   for(const [x,y,color] of F.coils||[]){const coil=new Kit(T);for(let i=0;i<4;i++)coil.place(new T.TorusGeometry(.25-.035*(i%2)-.012*i,.021,5,16),color,.012*i,.021+.034*i,0,PI/2);out.solid(coil,P(x,y),x);}
   // Fish boxes: closed ones under an open one.
   for(const [x,y,a,n] of F.boxes||[]){
+   stands(cx+x,cy+y,a,.4,.23);
    const color=pick(['#3f78a6','#c9cdc8','#cf7a35'],x),c=Math.cos(a),s=Math.sin(a),[u,h,v]=P(x,y),top=h+.27*(n-1);
    for(let k=0;k<n-1;k++)out.box(u,h+.27*k,v,.8,.25,.46,a+.05*(hash(k+x)-.5),color);
    out.box(u,top,v,.8,.04,.46,a,color);for(const k of [-1,1]){out.box(u-k*.215*s,top,v-k*.215*c,.8,.25,.03,a,color);out.box(u+k*.385*c,top,v-k*.385*s,.03,.25,.46,a,color);}
   }
   for(const [x,y,a,color] of F.bicycles||[]){
+   stands(cx+x,cy+y,a,.86,.25);
    const kit=new Kit(T),black='#23282b',steel='#b9c1c3',hub=[[-.53,.35],[.53,.35]],lean=.10,at=(u,h,w=0)=>[u,h,w+lean*h],rod=(p,q,r,tint)=>kit.rod(at(...p),at(...q),r,tint,5);
    for(const [u,h] of hub){kit.place(new T.TorusGeometry(.33,.018,5,20),black,u,h,lean*h,lean);for(let k=0;k<4;k++){const w=k*PI/4;rod([u-.32*Math.cos(w),h-.32*Math.sin(w)],[u+.32*Math.cos(w),h+.32*Math.sin(w)],.004,steel);}}
    for(const [p,q] of [[[-.06,.30],[.36,.74]],[[-.17,.72],[.38,.86]],[[-.06,.30],[-.21,.86]],[[-.53,.35],[-.06,.30]],[[-.53,.35],[-.18,.74]],[[.53,.35],[.35,.95]]])rod(p,q,.017,color);
@@ -641,24 +663,26 @@
   for(const [i,[x,y,a,taken]] of bays(port).entries())if(taken&&i%2===0||taken&&hash(i)<.45)car(out,cx+x,level(x,y),cy+y,a+(hash(i+3)<.3?PI:0),i);
   for(const [x,y,u,v,bearing] of F.cars||[]){const d=Math.hypot(u-x,v-y);for(let k=1;k<d;k+=2.6)if(hash(k+x)<.8)car(out,cx+x+(u-x)*k/d,level(x,y),cy+y+(v-y)*k/d,bearing*PI/180,k*3+y);}
   for(const [x,y,h] of F.flags||[]){
+   stands(cx+x,cy+y,0,.12,.12);
    const z=level(x,y);out.spar(P(x,y,z),P(x,y,z+h),.13,'#eceae2',.6);
    // Dannebrog, cloth to leeward.
    const q=(u,w)=>[cx+x+u*.92,z+h-.2-w-.12*u,-(cy+y+u*.38)],cloth=(a,b,l,r,color,o)=>{for(const f of [1,-1]){const p=[q(a,r),q(b,r),q(b,l),q(a,l)].map(v=>[v[0],v[1],v[2]+f*o]);out.face(f>0?p:p.reverse(),color);}};
    cloth(0,1.9,0,1.4,'#b9252b',.01);cloth(.6,.82,0,1.4,'#f3f1ea',.025);cloth(0,1.9,.59,.81,'#f3f1ea',.025);
   }
-  const bench=(x,y,a,color,table)=>{const z=level(x,y);out.box(...P(x,y,z+(table?.7:.42)),1.7,.08,table?.75:.45,a,color);out.box(...P(x,y,z),.12,.45,.4,a,'#55524c');
+  const bench=(x,y,a,color,table)=>{const z=level(x,y);stands(cx+x,cy+y,a,.85,table?.9:.35);out.box(...P(x,y,z+(table?.7:.42)),1.7,.08,table?.75:.45,a,color);out.box(...P(x,y,z),.12,.45,.4,a,'#55524c');
    if(table)for(const k of [-.75,.75])out.box(...P(x-k*Math.sin(a),y+k*Math.cos(a),z+.42),1.7,.07,.28,a,color);else out.box(...P(x-.25*Math.sin(a),y+.25*Math.cos(a),z+.55),1.7,.35,.06,a,color);};
   for(const [x,y,a] of F.benches||[])bench(x,y,a,'#8a7455',false);
   for(const [x,y,a] of F.tables||[])bench(x,y,a,port.id==='dyreborg-havn'?'#b0382b':'#8f7d61',true);
   for(const [x,y,k] of F.sculptures||[]){
    // Rust-red steel plates on the harbour square.
+   stands(cx+x,cy+y,.5,1.7,.75);
    const z=level(x,y);out.box(...P(x,y,z),3.4,.3,1.5,.5,'#8a867d',CELL.concrete);out.spar(P(x-1.2,y,z+.3),P(x+.5,y+.4,z+(k>1?3.4:1.9)),.75,'#9c4327',.5);out.spar(P(x+.5,y+.4,z+(k>1?3.4:1.9)),P(x+1.5,y+.8,z+(k>1?1.9:.5)),.6,'#9c4327',.7);
   }
-  for(const [x,y,a,color] of F.containers||[])out.box(...P(x,y,level(x,y)),6,2.45,2.4,a,color,CELL.seam);
-  for(const [x,y] of F.bins||[]){out.box(...P(x,y,level(x,y)),.65,1.1,.7,.4,'#33513d');out.box(...P(x,y,level(x,y)+1.1),.7,.08,.76,.4,'#24382b');}
-  for(const [x,y,w,d,a,color,roof] of F.huts||[]){const z=level(x,y);out.box(...P(x,y,z),w,2.3,d,a,color,CELL.boards);out.box(...P(x,y,z+2.3),w+.4,.16,d+.4,a,roof);}
-  for(const [x,y] of F.play||[]){const z=level(x,y);for(const k of [-1.5,1.5]){out.spar(P(x+k,y-1,z),P(x+k,y,z+2.3),.14,'#b98f55');out.spar(P(x+k,y+1,z),P(x+k,y,z+2.3),.14,'#b98f55');}out.spar(P(x-1.6,y,z+2.3),P(x+1.6,y,z+2.3),.14,'#b98f55');}
-  if(F.shelter){const [x,y,a]=F.shelter,z=level(x,y);out.box(...P(x,y,z+2.2),4,.14,1.7,a,'#4b5154');out.box(...P(x-.75*Math.sin(a),y+.75*Math.cos(a),z),3.8,2.2,.08,a,'#8fa3a8');for(const k of [-1.8,1.8])out.box(...P(x+k*Math.cos(a),y+k*Math.sin(a),z),.1,2.2,1.4,a,'#5a6265');}
+  for(const [x,y,a,color] of F.containers||[]){stands(cx+x,cy+y,a,3,1.2);out.box(...P(x,y,level(x,y)),6,2.45,2.4,a,color,CELL.seam);}
+  for(const [x,y] of F.bins||[]){stands(cx+x,cy+y,.4,.35,.38);out.box(...P(x,y,level(x,y)),.65,1.1,.7,.4,'#33513d');out.box(...P(x,y,level(x,y)+1.1),.7,.08,.76,.4,'#24382b');}
+  for(const [x,y,w,d,a,color,roof] of F.huts||[]){stands(cx+x,cy+y,a,w/2,d/2);const z=level(x,y);out.box(...P(x,y,z),w,2.3,d,a,color,CELL.boards);out.box(...P(x,y,z+2.3),w+.4,.16,d+.4,a,roof);}
+  for(const [x,y] of F.play||[]){stands(cx+x,cy+y,0,1.7,1.1);const z=level(x,y);for(const k of [-1.5,1.5]){out.spar(P(x+k,y-1,z),P(x+k,y,z+2.3),.14,'#b98f55');out.spar(P(x+k,y+1,z),P(x+k,y,z+2.3),.14,'#b98f55');}out.spar(P(x-1.6,y,z+2.3),P(x+1.6,y,z+2.3),.14,'#b98f55');}
+  if(F.shelter){const [x,y,a]=F.shelter,z=level(x,y);stands(cx+x,cy+y,a,2,.85);out.box(...P(x,y,z+2.2),4,.14,1.7,a,'#4b5154');out.box(...P(x-.75*Math.sin(a),y+.75*Math.cos(a),z),3.8,2.2,.08,a,'#8fa3a8');for(const k of [-1.8,1.8])out.box(...P(x+k*Math.cos(a),y+k*Math.sin(a),z),.1,2.2,1.4,a,'#5a6265');}
   if(F.crane){
    const [x,y,a]=F.crane,z=level(x,y),c=Math.cos(a),s=Math.sin(a),at=(u,v,h)=>P(x+u*c-v*s,y+u*s+v*c,z+h);
    out.box(...at(0,PAINT,.25),3.6,.7,1.9,a,'#b5352a');for(const u of [-1.2,1.2])for(const v of [-.95,.95])out.box(...at(u,v,0),.95,.95,.35,a,'#222426');
@@ -792,6 +816,7 @@
     if(!skip)for(let k=0;k<=n;k++)if(!town||k%2===0){const p=at(k/n,-3,.1);out.box(...p,.24,3+deck-(town?.25:.1),.22,angle,wood);}
     for(let run=lamp;run<len;run+=32){
      const p=at(run/len,deck,-3.4),q=at(run/len,deck+5.3,-2.2);if(heightAt(p[0],-p[2])<.6||houses.some(([x,y,d])=>Math.hypot(cx+x-p[0],cy+y+p[2])<d-2))continue;
+     stands(p[0],-p[2],0,.12,.12);
      out.spar(p,[p[0],deck+5.4,p[2]],.13,'#6b7274',.7);out.spar([p[0],deck+5.4,p[2]],q,.09,'#6b7274');out.box(q[0],q[1]-.06,q[2],.55,.12,.24,angle+PI/2,'#d9d8cc');
     }
     lamp=len<lamp?lamp-len:(32-(len-lamp)%32);
@@ -803,13 +828,15 @@
    }
    for(const [i,[x,y]] of port.piles.entries())out.box(cx+x,-3,-(cy+y),.24,4.4+hash(i)*.6,.24,hash(i)*2,'#5d5244');
    for(const [i,b] of port.boats.entries())boat(out,later,cx,cy,b,i+port.radius);
-   for(const [i,b] of (F.ashore||[]).entries())boat(out,later,cx,cy,b,i+3.5,heightAt(cx+b[0],cy+b[1])+.95);
+   for(const [i,b] of (F.ashore||[]).entries())stands(cx+b[0],cy+b[1],b[2]*PI/180,b[3]/2,b[3]*.16),boat(out,later,cx,cy,b,i+3.5,heightAt(cx+b[0],cy+b[1])+.95);
    for(const {x,y,size:r,k} of g.SailingContact.stones().harbour[port.id]||[])out.box(x,heightAt(x,y)-.25,-y,r*1.3,r,r,hash(k)*3,pick(['#9a968c','#8b877d','#aea99c'],k));
    return out.mesh(shared,'Pæle og fortøjede både');
   };
   const small=()=>{const out=writer(T);for(const make of fittings)make(out);furnish(T,out,port,quays,heightAt);fittings.length=0;return out.mesh(shared,'Udstyr, kviste og biler');};
+  const streets=()=>town&&g.TackTownStreets?g.TackTownStreets.build(T,port,g.SailingTown.height):null;
   const trees=planted;planted=[];
-  return {parts,middle,small,trees};
+  return {parts,middle,small,streets,trees};
  }
- g.TackHarbourModel={build,FURNITURE};
+ g.TackHarbourModel={build,FURNITURE,
+  record(port){standing=Object.assign([],{cx:port.cx,cy:port.cy});},recorded(){const list=standing;standing=null;return list;}};
 })(globalThis);
