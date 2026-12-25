@@ -152,6 +152,19 @@ test('every camera keeps her in the picture at rest, planing and on the foil', a
   expect(errors).toEqual([]);
 });
 
+test('another player sees the sailor standing at the boom', async ({ page }) => {
+  const errors = await aboard(page);
+  // Over the network a boat comes without the joints of her crew.
+  const heads = await page.evaluate(() => {
+    const G = SAILING_GAME, w = G.scene; window.requestAnimationFrame = () => 0; w.render = () => {};
+    const s = { ...G.state }, look = () => { TackWindsurf.update(w, s, G.env); w.hull.updateWorldMatrix(true, true); return w.hull.worldToLocal(w.craft.person.head.getWorldPosition(new THREE.Vector3())).toArray(); };
+    const own = look(); w.craft.person.head.position.set(0, 0, 0); s.crewJoints = undefined; return { own, seen: look() };
+  });
+  expect(heads.seen[1]).toBeGreaterThan(1);
+  heads.own.forEach((v, i) => expect(heads.seen[i]).toBeCloseTo(v, 1));
+  expect(errors).toEqual([]);
+});
+
 test('she sounds like water and wind: louder planing, and silent when off', async ({ page }) => {
   await aboard(page);
   const heard = await page.evaluate(async () => {

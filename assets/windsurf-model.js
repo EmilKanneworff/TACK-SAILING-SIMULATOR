@@ -483,7 +483,8 @@
     const dt=f.time!=null&&s.time>f.time&&s.time-f.time<.5?s.time-f.time:0;if(f.time!=null&&(s.time<f.time||s.time-f.time>=.5))f.sail.fresh=true;f.time=s.time;
     if(m.sail)setSail(scene,m.sail);
     f.fin.visible=!m.foil;f.foil.visible=!!m.foil;stand(f,rig);f.sail.update(rig,s.time||0,dt);f.effects?.update(scene,s,dt,env);
-    const j=s.crewJoints,back=f.turn,down=f.v[9],hook=f.v[10];
+    // Another player's sailor comes without joints. They follow from the rig.
+    const j=s.crewJoints||(m.rig&&m.rider?global.SailingBoats.crewPoseAt(s):null),back=f.turn,down=f.v[9],hook=f.v[10];
     if(j){
       const joints={...j,hands:[...j.hands],elbows:[...j.elbows],knuckles:j.knuckles?[...j.knuckles]:[]};hold(f,joints);
       scene.posePerson(f.person,joints);const p=f.person;p.glasses.visible=false;
