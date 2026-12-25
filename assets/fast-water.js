@@ -26,7 +26,7 @@
       q.x+=(q.vx+q.ox)*dt;q.y+=(q.vy+q.oy)*dt;const speed=Math.hypot(q.vx,q.vy)||1e-4,fade=1/Math.sqrt(1+2*q.drag*speed*speed*dt);q.vx*=fade;q.vy*=fade;q.run+=speed*fade*dt;}}
   }
   class FastWater{
-    constructor(scene){this.scene=scene;this.look=scene.model.sailboard?BOARD:scene.model.jet?JET:scene.model.shafts?SHAFTS:PROPELLERS;this.water=new Pool(scene.isRemoteActor?90:220);this.path=[];this.due=[0,0];this.shed=0;this.turn=0;this.near=0;this.wetness=1;}
+    constructor(scene){this.scene=scene;this.look=scene.model.sailboard?BOARD:scene.model.jet?JET:scene.model.shafts?SHAFTS:PROPELLERS;this.water=new Pool(scene.isRemoteActor?90:220);this.path=[];this.struck=[[],[]];this.due=[0,0];this.shed=0;this.turn=0;this.near=0;this.wetness=1;}
     // How hard she is turning, in g: over nought to starboard. The water she
     // leans on is thrown the other way.
     pull(s){return clamp(-(s.omega||0)*Math.hypot(s.vx,s.vy)/9.81,-1,1);}
@@ -69,21 +69,30 @@
     // to the stern. Each point throws water aside, most where it first meets.
     edges(scene,s,env,V,lanes){
       const P=scene.P,L=global.PowerboatLines.LINES[scene.model.id],a=P.axes(s.theta),wind=s.wind||{vx:0,vy:0},sway=(s.vx-(s.waterX||0))*a.rx+(s.vy-(s.waterY||0))*a.ry,pull=this.pull(s);
-      const out=[[],[]],slam=clamp((s.motor?.slam||0)*.35,0,1.2),stern=L.transom+.3,front=clamp(L.transom+(s.motor?.wetLength||0)+.35,stern+.8,3.9);let led=null;
+      const age=clamp(s.time-(this.edged??s.time),0,.1),out=[[],[]],stern=L.transom+.3,front=clamp(L.transom+(s.motor?.wetLength||0)+.35,stern+.8,3.9);let led=null;
       for(let i=0;i<=lanes;i++){
         const x=mix(front,stern,i/lanes),k=L.keel(x),c=L.chineY(x),w=L.chineZ(x),hit=P.waterContact(s,{x,y:k,z:0},env);
+        // How fast this part of the bottom comes down on the water. The water is
+        // squeezed out along the planks, the faster the flatter they are.
+        const from=P.bodyPoint(s,{x,y:k,z:0}),sink=(P.waveHeightAt(from.x+s.vx*.04,from.y+s.vy*.04,s.time+.04,env)-P.waveHeightAt(from.x,from.y,s.time,env))/.04-(s.heaveVelocity||0)-(s.pitchRate||0)*x,slope=Math.atan2(c-k,Math.max(.05,w));
         for(const [n,side] of [[0,-1],[1,1]]){
           // Heel puts one chine deeper than the other.
-          const deep=hit.depth+side*Math.sin(s.heel||0)*w*.6;if(deep<=.012){out[n].push(null);continue;}
+          const deep=hit.depth+side*Math.sin(s.heel||0)*w*.6;if(deep<=.012){out[n].push(null);this.struck[n][i]=null;continue;}
           led??=x;
+          const share=clamp(1+side*(sway*.17-pull*1.1),.3,2.1),lead=Math.exp(-Math.max(0,led-x)/2.6),blow=global.SailingSpraySheet.launch({x:side*Math.sin(slope),y:-Math.cos(slope),z:0},{x:sway,y:-sink,z:V},0,w*2),fresh=blow?blow.strength*smooth(.5,1.6,blow.into):0;
+          // It keeps coming until the planks are under, about a tenth of a second.
+          const held=this.struck[n][i]||={burst:0,out:0,up:0},left=Math.exp(-age/.09);held.burst*=left;held.out*=left;held.up*=left;
+          // The chine turns the water outward, so it goes far and not so high.
+          if(fresh>.05){const far=fresh*Math.abs(blow.vx);if(far>held.out)Object.assign(held,{burst:fresh,out:far,up:fresh*Math.min(blow.vh,L.tube?.4+.22*Math.abs(blow.vx):.6+.34*Math.abs(blow.vx))});}
           // On a shallow V the water runs out under the planks and leaves at the chine.
-          const wet=this.look.chine?1:Math.min(1,deep/Math.max(.05,c-k)*1.4),z=side*(w*wet+.03),at=P.bodyPoint(s,{x,y:mix(k,c,wet),z}),level=P.waveHeightAt(at.x,at.y,s.time,env);
-          const share=clamp(1+side*(sway*.17-pull*1.1),.3,2.1),lead=Math.exp(-Math.max(0,led-x)/2.6),push=(.12+.115*V)*share*(.35+.65*lead)*(this.look.throw||1)+1.6*slam,rise=(.35+.062*V)*share*(.30+.70*lead)*(this.look.climb||1)+1.5*slam;
-          out[n].push({x:at.x,y:at.y,h:Math.max(level,at.z)+.02,vx:s.vx*.16+a.rx*side*push,vy:s.vy*.16+a.ry*side*push,vh:rise,ax:wind.vx*.1,ay:wind.vy*.1,
-            u:(s.x*a.fx+s.y*a.fy)*.9+x*.4,v:x*.9+side*4,strength:clamp(smooth(3.5,11,V)*(this.look.chine?1.15*smooth(.38,.80,lead):.30+.75*lead)*share+slam,0,1),open:true});
+          // The tube of a RIB lies above it and sends a burst out from its own side.
+          const wet=this.look.chine?1:Math.min(1,deep/Math.max(.05,c-k)*1.4),rim=w*wet+.03,z=side*(L.tube?mix(rim,Math.max(rim,scene.halfBeamAt(x)),smooth(.1,.5,held.burst)):rim),at=P.bodyPoint(s,{x,y:mix(k,c,wet),z}),level=P.waveHeightAt(at.x,at.y,s.time,env);
+          const burst=held.burst,push=Math.max((.12+.115*V)*share*(.35+.65*lead)*(this.look.throw||1),held.out),rise=(.35+.062*V)*share*(.30+.70*lead)*(this.look.climb||1);
+          out[n].push({x:at.x,y:at.y,h:Math.max(level,at.z)+.02,vx:s.vx*.16+a.rx*side*push,vy:s.vy*.16+a.ry*side*push,vh:Math.max(rise,held.up),jump:held.up,ax:wind.vx*.1,ay:wind.vy*.1,
+            u:(s.x*a.fx+s.y*a.fy)*.9+x*.4,v:x*.9+side*4,strength:clamp(smooth(3.5,11,V)*(this.look.chine?1.15*smooth(.38,.80,lead):.30+.75*lead)*share+burst,0,1),burst,far:held.out*.8,torn:.9*burst,open:true});
         }
       }
-      return out;
+      this.edged=s.time;return out;
     }
     // Torn water that leaves the bottom, the transom and the propellers.
     throwDrops(scene,s,a,V,dt,list,env){
@@ -94,7 +103,7 @@
       this.shed+=dt;const step=low?.08:.04;if(this.shed<step)return;
       const elapsed=Math.min(.12,this.shed),wet=clamp((s.motor?.wetArea??2)/(this.look.full??2.2),0,1),fast=smooth(5,17,V)*wet;this.shed=0;
       const wind=s.wind||{vx:0,vy:0},stern=scene.model.hullSections[0][0],half=scene.halfBeamAt(stern),many=scene.isRemoteActor?.4:1;
-      if(own&&V>3.2)for(const threads of this.last)for(const p of threads)if(p?.strength>.06)scene.shedDrops(s,{...p,vx:p.vx+s.vx*this.look.along,vy:p.vy+s.vy*this.look.along,vh:p.vh*this.look.rise},(low?26:this.look.edge)*p.strength*elapsed*(low?2:1),.45);
+      if(own&&V>3.2)for(const threads of this.last)for(const p of threads)if(p?.strength>.06)scene.shedDrops(s,{...p,vx:p.vx+s.vx*this.look.along,vy:p.vy+s.vy*this.look.along,vh:p.jump<p.vh?p.vh*this.look.rise:p.vh},((low?52:this.look.edge)*p.strength+(low?90:420)*p.burst)*elapsed,.45);
       if(fast<.03)return;
       for(const q of list){
         const power=q.power*fast;if(power<.03)continue;

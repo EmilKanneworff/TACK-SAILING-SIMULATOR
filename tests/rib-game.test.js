@@ -217,6 +217,44 @@ test('the sea is cut where her hull is, and nowhere outside it', async ({ page }
   expect(mask.mean).toBeLessThan(.08); expect(mask.worst).toBeLessThan(.30);
 });
 
+test('coming down on a wave she throws water out from her sides, and on flat water she does not', async ({ page }) => {
+  const errors = await aboard(page);
+  const thrown = await page.evaluate(() => {
+    const G = SAILING_GAME, P = SailPhysics, S = TackSimulation, view = G.scene, found = {};
+    window.requestAnimationFrame = () => 0;
+    for (const id of ['rib', 'jetski', 'mahogni']) for (const waveHeight of [0, .7]) {
+      const env = { ...P.DEFAULT_ENV, ...G.env, boatId: id, shelter: false, speed: waveHeight ? 8 : 2, waveHeight, chop: waveHeight ? .35 : 0, gusts: 0, direction: 0 };
+      delete env.waves;
+      const s = S.createBoat(id, { x: 0, y: -13000, theta: .6, vx: 9.5, vy: 6.5, crewPose: 2 }, env);
+      // Only the hull and the sea: the sheets are asked for without a picture.
+      const model = { ...S.profiles?.[id], id }, look = { scene: { P, model, halfBeamAt: x => view.halfBeamAt(x), quality: 'high' } };
+      const water = new TackFastWater({ ...view, P, model: { ...view.model, id, jet: id === 'jetski', shafts: id === 'mahogni' }, halfBeamAt: look.scene.halfBeamAt });
+      let burst = 0, out = 0, up = 0, hits = 0;
+      for (let i = 0; i < 1500; i++) {
+        S.stepBoat(s, { steer: 0, steerDigital: false, trim: 0, crewPose: 2, difficulty: 'easy', motor: { throttle: .5 } }, env, 1 / 60);
+        if (i < 420 || i % 2) continue;
+        const a = P.axes(s.theta), V = s.vx * a.fx + s.vy * a.fy;
+        for (const side of water.edges(water.scene, s, env, V, 12)) for (const p of side) if (p?.burst > burst || p?.burst > .5) {
+          burst = Math.max(burst, p.burst); hits++;
+          out = Math.max(out, Math.abs((p.vx - s.vx * .16) * a.rx + (p.vy - s.vy * .16) * a.ry)); up = Math.max(up, p.vh);
+        }
+      }
+      found[id + (waveHeight ? ' sea' : ' flat')] = { burst, out, up, hits };
+    }
+    return found;
+  });
+  for (const id of ['rib', 'jetski', 'mahogni']) {
+    expect(thrown[id + ' flat'].burst, id).toBeLessThan(.05);
+    const sea = thrown[id + ' sea'];
+    expect(sea.burst, id).toBeGreaterThan(.8);
+    // Out to the side, a good deal faster than up.
+    expect(sea.out, id).toBeGreaterThan(4);
+    expect(sea.up, id).toBeLessThan(.6 * sea.out);
+    expect(sea.up, id).toBeLessThan(6.5);
+  }
+  expect(errors).toEqual([]);
+});
+
 test('the engines sound at the pitch of their revolutions, and are still when the game is', async ({ page }) => {
   await aboard(page);
   const heard = await page.evaluate(async () => {
