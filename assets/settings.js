@@ -59,7 +59,7 @@ function personal(values={}){
     autoLevel:['high','balanced','low','minimum'].includes(values.autoLevel?.tier)&&[0,1,2].includes(values.autoLevel?.detail)?{tier:values.autoLevel.tier,detail:values.autoLevel.detail}:null,
     fpsLimit:[30,60].includes(values.fpsLimit)?values.fpsLimit:0,meter:values.meter===true,
     volume:clamp(numeric(values.volume,values.soundEnabled===false?0:1),0,1),windArrows:values.windArrows!==false,
-    difficulty:values.difficulty==='easy'?'easy':'hard',helmLock:values.helmLock!==false,launch:values.launch==='land'?'land':'water',launchTips:values.launchTips!==false,launchLines:values.launchLines!==false,
+    difficulty:values.difficulty==='easy'?'easy':'hard',helmLock:values.helmLock!==false,launch:['land','town'].includes(values.launch)?values.launch:'water',launchTips:values.launchTips!==false,launchLines:values.launchLines!==false,
     surf:{sail:[4,5,6,7,8,9].includes(values.surf?.sail)?values.surf.sail:8,foil:values.surf?.foil===true}};
 }
 function load(storage){

@@ -463,10 +463,10 @@
       const w=spot('side',...SIDELAMP).p;k.box(w[0],w[1],s*(w[2]+.003),.066,.018,.006,'#fff');}));
     const arm=new T.Vector3(),PIVOT=[1.55,.52];
     function set_(state={}){
-      const {steer=0,spin=0,brake=false,reverse=false,lights=false,blinkers=0,pitch=0,roll=0,driver=true}=state,k=Math.tan(steer)/L;
+      const {steer=0,spin=0,brake=false,reverse=false,lights=false,blinkers=0,pitch=0,roll=0,bounce=0,driver=true}=state,k=Math.tan(steer)/L;
       // The inner wheel turns tighter than the outer one.
       for(let i=0;i<4;i++){const a=i<2?Math.atan(k*L/(1-k*(i?t:-t))):0;set.set(i,typeof spin==='number'?spin:spin[i]||0,a);}
-      body.rotation.set(roll,0,pitch);arm.set(PIVOT[0],PIVOT[1],0).applyEuler(body.rotation);body.position.set(PIVOT[0]-arm.x,PIVOT[1]-arm.y,-arm.z);
+      body.rotation.set(roll,0,pitch);arm.set(PIVOT[0],PIVOT[1],0).applyEuler(body.rotation);body.position.set(PIVOT[0]-arm.x,PIVOT[1]-arm.y+bounce,-arm.z);
       red.visible=lights||brake;red.material.color.setRGB(brake?1:.42,brake?.03:.008,brake?.015:.006);stop.visible=!!brake;back.visible=!!reverse;head.visible=!!lights;amber[0].visible=blinkers===true||blinkers===-1||blinkers===2;amber[1].visible=blinkers===true||blinkers===1||blinkers===2;man.visible=!!driver;
     }
     set_();return {group,set:set_};
