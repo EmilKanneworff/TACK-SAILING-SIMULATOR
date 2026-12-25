@@ -7322,6 +7322,8 @@ function createEngineLever(){
       toast(!stood.main&&!stood.jib?'Motoren er slukket':more?'Motoren er slukket, og sejlene sættes. Det blæser: tag '+(reef>1?'to reb':'ét reb')+' i storsejlet':'Motoren er slukket, og sejlene sættes igen',more?7:4);
     }});
 }
+// Rig and feet spring back by themselves, whatever the player chose for a tiller.
+const helmStays=()=>personal.helmLock&&!bridge?.springs;
 function input(){
   const difficulty=env.difficulty;
   const power=Number(haulPressed())-Number(easePressed()),underEngine=engineLever.step(state.capsized||R.active(state)?0:power,Sim.fixedDt,state);
@@ -7343,7 +7345,7 @@ function input(){
   const travel=P.limitSheetTravel(state.sheet,cfg,trimKey?trimKey*travelLimit:difference,time);
   const touch=helmPointer===null?pendingTouchSteer:touchSteer;
   let steer=steeringInput(touch);
-  if(personal.helmLock){
+  if(helmStays()){
     if(touch===null)heldHelm.step(steer,state,env,Sim.fixedDt);else heldHelm.set(touch,state,env);
     steer=heldHelm.steer(state,env);
   }
@@ -7355,7 +7357,7 @@ function input(){
   const target=selectedCrew();
   if(launch.on){steer=0;heldHelm.centre();}
   return {steer,controlRate:env.controlRate,
-    controlSensitivity:env.controlSensitivity,motionDamping:env.motionDamping,steerDigital:touch===null&&(!personal.helmLock||!!bridge?.springs),trimFast,trimKey,
+    controlSensitivity:env.controlSensitivity,motionDamping:env.motionDamping,steerDigital:touch===null&&!helmStays(),trimFast,trimKey,
     trim:clamp(travel/travelLimit,-1,1),sheetTarget:trimKey>0?1:trimKey<0?0:sheetTarget,crewInput:pendingCrew(),crewPose:target.pose,difficulty,
     rig:state.boatId==='yacht'?{...rigCommand}:{reef:rigCommand.reef,jibSheet:rigCommand.jibSheet,mainDown:rigCommand.mainDown,jibDown:rigCommand.jibDown,
       extraSheet:cfg.extraSails?rigCommand.extraSheet:undefined},
@@ -7531,17 +7533,17 @@ function setSheet(type,share){
 function updateLiveControls(){
   if(!state)return;
   const demand=steeringInput(touchSteer),left=demand<-.02,right=demand>.02;
-  const set=personal.helmLock?heldHelm.share(state,env):demand,held=!left&&!right&&set!==0;
-  if(personal.helmLock&&helmPointer===null){
+  const set=helmStays()?heldHelm.share(state,env):demand,held=!left&&!right&&set!==0;
+  if(helmStays()&&helmPointer===null){
     $('helmThumb').style.transform='translateX('+(set*$('touchHelm').clientWidth*.29).toFixed(1)+'px)';
     $('touchHelm').setAttribute('aria-valuenow',String(Math.round(set*100)));
   }
   const up=haulPressed(),down=easePressed();
   for(const [id,on] of [['steerLeftKey',left],['steerRightKey',right],['haulKey',up],['easeKey',down]])$(id).classList.toggle('input-active',on);
-  setText($('helmIntent'),held?set<0?'Holdt · bagbord':'Holdt · styrbord':left===right?env.helmHold&&state.helmCourse!=null?'Holder kursen':'Ror · neutral':left?'Mod bagbord':'Mod styrbord');
+  setText($('helmIntent'),held?set<0?'Holdt · bagbord':'Holdt · styrbord':left===right?env.helmHold&&state.helmCourse!=null?'Holder kursen':bridge?.springs?'Lige frem':'Ror · neutral':left?'Mod bagbord':'Mod styrbord');
   const r=state.rudder/DEG,c=P.configFor(state);
   setText($('rudderValue'),(r<-.005?'−':r>.005?'+':'')+fmt(Math.abs(r)).replace('.',',')+'°');
-  $('helmCentre').hidden=!personal.helmLock||!heldHelm.angle;
+  $('helmCentre').hidden=!helmStays()||!heldHelm.angle;
   if(!$('helmCentre').hidden)setText($('helmCentre').firstElementChild,Math.round(Math.abs(r))+'° '+(r<0?'bagbord':'styrbord'));
   const selected=selectedTrimLine(),canTrim=canTrimSelectedSail()&&!state.recovering&&!state.capsized;
   const activeSheet=appliedTrimLine(selected);

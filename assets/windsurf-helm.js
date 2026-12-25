@@ -41,7 +41,7 @@
     begin(helm){helm.order.throttle=1;helm.settle=true;},
     orders(state,helm){
       const m=state.motor;
-      if(helm.settle&&m?.best){helm.settle=false;if(state.crewDifficulty==='hard'||helm.easy===false)helm.order.throttle=clamp((88-Math.abs(m.best)/DEG)/83,0,1);}
+      if(helm.settle&&m?.best){helm.settle=false;if(state.crewDifficulty==='hard'||helm.easy===false)helm.order.throttle=clamp((88-Math.abs(m.best)/DEG)/83,.45,1);}
       return {throttle:helm.order.throttle,sail:kit.sail,foil:kit.foil};
     },
     gauge:m=>clamp(m.load||0,0,1.2)/1.2,

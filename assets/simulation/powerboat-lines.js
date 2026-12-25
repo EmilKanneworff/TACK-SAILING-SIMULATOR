@@ -233,7 +233,7 @@ function windsurfer(area=8,foil=false){
   // Lift of the flat bottom (Savitsky's constant), its skin with spray, and the
   // wave she makes below planing speed. `set` is how much steeper the flat
   // aft meets the water than the deck shows.
-  bottom:{plate:.0120,set:.5*D,skin:1.08,rail:1.1,slowWaves:.018,waves:.040,wavesPast:1.65,pitchDamping:1,rollDamping:1,yawHold:6,slamLimit:2.2,slipFrom:9,slipTo:15,
+  bottom:{plate:.0120,set:.5*D,skin:1.08,rail:1.1,slowWaves:.018,waves:.040,wavesPast:1.65,pitchDamping:1,rollDamping:1,yawHold:6,slamLimit:2.2,wild:13.8,wildDrag:.012,slipFrom:9,slipTo:15,
    entry:.5,chineWet:.35,runOut:.30,fullTo:.5,centre:{x:-.35,y:-.05,z:0}},
   sail:{area,luff,boom,rig,foot:{x:.17,y:.085},grip:1.42},
   // How firmly rig and feet hold her course: moment for each radian a second.

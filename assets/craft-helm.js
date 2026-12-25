@@ -198,7 +198,7 @@
     // What the lever is called, and how far it goes. A sail has no astern.
     fitLever({label='Motor',title,aria,low=-1}={}){
       const s=this.slider;this.leverWords??=[s.title,s.getAttribute('aria-label')];document.querySelector('#craftLever .dock-label').textContent=label;
-      s.min=low*100;s.title=title||this.leverWords[0];s.setAttribute('aria-label',aria||this.leverWords[1]);
+      s.min=low*100;s.classList.toggle('no-middle',!low);s.title=title||this.leverWords[0];s.setAttribute('aria-label',aria||this.leverWords[1]);
     }
     push(change){const stop=super.push(change),low=this.craft?.lever?.low;if(low!=null)this.order.throttle=Math.max(low,this.order.throttle);return stop;}
     // For the card beside a part that is pressed on the boat itself.
