@@ -1,6 +1,6 @@
 # TACK · Sailing Simulator
 
-Sejlspil med fem sejlbåde og to motorbåde, fri sejlads og kapsejlads i Det Sydfynske Øhav omkring Faaborg. `index.html` er udviklingsudgaven og indlæser blandt andet himmel, besætningsrig og øhav fra `assets/`. `index (11).html` er den uændrede baseline fra den tidligere gennemgang. Three.js med MIT-licens og den oprindelige dokumentation er indlejret i HTML-filen.
+Sejlspil med fem sejlbåde, en windsurfer, to motorbåde, en jetski og en færge, fri sejlads og kapsejlads i Det Sydfynske Øhav omkring Faaborg. `index.html` er udviklingsudgaven og indlæser blandt andet himmel, besætningsrig og øhav fra `assets/`. `index (11).html` er den uændrede baseline fra den tidligere gennemgang. Three.js med MIT-licens og den oprindelige dokumentation er indlejret i HTML-filen.
 
 Se [den nye vejrmenu](gennemgang/vejrmenu/README.md) for før/efter og layoutmålinger. Se [afleveringen](gennemgang/aflevering/README.md) for de seneste prøvesejladser, seksbådsløbet, bådprofiler, klip og ydelsesmålinger.
 
@@ -330,6 +330,38 @@ En lakeret mahognibåd på 8,45 x 2,60 m med to V8-motorer på 220 hk, aksler og
 Akslerne sidder fast, så der er ingen trim. Rorene sidder i skruevandet og virker næsten ikke, før der løber vand forbi dem. I havn drejer man derfor med motorerne: 90° på cirka 12 sekunder næsten på stedet. Starten er rolig. Stævnen løfter sig til 6° ved 11 knob og falder igen, når båden planer, og 20 knob nås på 6,5 sekunder. Et halvt sving ved 32 knob tager 11 sekunder, og båden lægger sig 18° indad.
 
 Bunden er flad agter, 12°. Vandet løber ud under plankerne og forlader hende ved kanten midtskibs som en bred, flad skumplade, og mellem pladen og skroget ligger mørkt, glat vand, som på film. Skroglinjer og motorer ligger i `assets/simulation/powerboat-lines.js`, og kræfterne er de samme som RIB'ens i `assets/simulation/powerboat.js`. Modellen er `assets/mahogni-model.js`.
+
+## Windsurfer
+
+Et bræt på 2,20 x 0,95 m og 196 liter med sejl fra 4 til 9 m² og enten finne eller foil. Sejl og finne vælges på startsiden, eller med **4-9** og **F** på vandet, når brættet ligger stille.
+
+| | Mål | Spillet |
+| --- | --- | --- |
+| Bræt | 11,25 kg | 11,25 kg |
+| Mast ved 8 m² | ca. 4,9 m | 4,95 m |
+| Topfart med finne | ca. 30 knob | 29,7 knob i 14 m/s |
+| Topfart med foil | ca. 34 knob | 33,7 knob i 17 m/s, 35,2 i 18 m/s |
+
+Fart med 8 m² på den bedste kurs, på fladt vand:
+
+| Vind, m/s | 4 | 5 | 6 | 7 | 8 | 10 | 12 |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| Finne, knob | 4 | 6 | 8 | 22 | 24 | 27 | 29 |
+| Foil, knob | 4 | 18 | 21 | 24 | 25 | 28 | 30 |
+
+| Tast | Virkning |
+| --- | --- |
+| ↑ ↓ | Hal sejlet ind, eller slæk det |
+| ← → | Drej. Sejleren tipper riggen frem for at falde af og bagud for at luffe |
+| Q E | Læn dig mod bagbord eller styrbord |
+| T | Pump med sejlet |
+| X N | Slip sejlet, så det flagrer frit |
+
+Der er intet ror. Når riggen tippes frem, flytter sejlets tryk sig foran finnen, og brættet falder af. I fart lægger sejleren vægten på kanten og svinger på den. Fra cirka 6-7 m/s vind kommer brættet op at plane. Så går sejleren bagud i stropperne og hænger i trapezen. Med foil løfter vingen brættet fri af vandet, og kun mast og vinge er tilbage.
+
+På **Let** slækker sejleren selv i vindstød. På **Svær** er håndtaget bommens vinkel. Haler man for meget ind, trækker sejlet sejleren over. I vind fra 5 m/s kommer han op igen med vandstart: riggen svømmes rundt mod vinden, og sejlet løfter ham op. I svagere vind kravler han op og haler sejlet op i snoren.
+
+Kræfter og bevægelser ligger i `assets/simulation/windsurf.js`, modellen i `assets/windsurf-model.js`, betjeningen i `assets/windsurf-helm.js` og lyden i `assets/windsurf-audio.js`. Sejlet har sin egen beregning af tryk og bruger ikke de andre bådes sejldug.
 
 ## Start på land
 

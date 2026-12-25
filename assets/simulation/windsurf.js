@@ -1,0 +1,381 @@
+/* The windsurfer: a sail on a loose foot, a board without a rudder, and a
+ * sailor who weighs three times as much as the rest. SI units.
+ * The sail pulls at its centre of pressure, and only the sailor's weight holds
+ * against it, so the pull he can hold decides how much of the sail he can use.
+ * He steers by tipping the rig fore and aft, which moves that centre ahead of
+ * the fin or behind it, and at speed by leaning the board over with his feet.
+ * The bottom is a flat plate that planes, and the foil a wing a metre below it.
+ * `press` below is the whole sail. A better sail can be put in its place.
+ */
+(function(install){
+ if(typeof module!=='undefined'&&module.exports)module.exports=install;
+ else install(globalThis);
+})(function(root){
+'use strict';
+const PI=Math.PI,D=PI/180,clamp=(x,a,b)=>Math.max(a,Math.min(b,x)),mix=(a,b,t)=>a+(b-a)*t,move=(a,b,d)=>a+clamp(b-a,-d,d);
+const smooth=(a,b,x)=>{const t=clamp((x-a)/(b-a),0,1);return t*t*(3-2*t);},wrap=a=>a-2*PI*Math.round(a/(2*PI)),ease=(a,b,dt,t)=>a+(b-a)*(1-Math.exp(-dt/t));
+const V=(x,y,z)=>({x,y,z}),plus=(a,b,k=1)=>({x:a.x+b.x*k,y:a.y+b.y*k,z:a.z+b.z*k}),dot=(a,b)=>a.x*b.x+a.y*b.y+a.z*b.z,size=a=>Math.hypot(a.x,a.y,a.z);
+const cross=(a,b)=>({x:a.y*b.z-a.z*b.y,y:a.z*b.x-a.x*b.z,z:a.x*b.y-a.y*b.x}),unit=a=>{const l=size(a)||1;return {x:a.x/l,y:a.y/l,z:a.z/l};},between=(a,b,t)=>({x:mix(a.x,b.x,t),y:mix(a.y,b.y,t),z:mix(a.z,b.z,t)});
+// How far the sailor and the rig lean against the pull, and the angle at which
+// the sail gives most for its drag.
+const LEAN=33*D,REACH=36*D,BEST=15*D,SHUT=5*D,OUT=88*D,G=9.81;
+// Seconds: falling, getting the rig to windward, being lifted up, or pulling
+// the rig up by its rope when there is too little wind for that.
+const FALL=.9,ROUND=1.5,READY=1.3,LIFT=1.7,CLIMB=1.5,HAUL=2.2,TACK=2.1,GYBE=1.5,WATERSTART=4.6;
+
+function create(){
+ return {throttle:0,order:.6,shaft:0,thrust:0,wash:0,trim:0,trimAuto:false,trimStop:0,trimHeld:0,hand:1,turning:1,ease:1,load:0,wetArea:1.2,bow:0,bowForce:0,ramp:0,rampOrder:0,moored:null,moorOrder:false,
+  engines:[{order:0,gear:0,rpm:0,thrust:0,wash:0,wet:1,load:0}],bottom:null,slam:0,air:0,aloft:0,bite:0,
+  passengers:0,car:false,waiting:{},exchange:0,delivered:0,trips:0,lights:false,searchlight:false,horn:0,lastPort:null,notice:null,
+  // Which side the sail is on, what the sailor is doing, and for how long.
+  lee:0,act:'sail',since:0,from:null,rider:{on:true,away:0,side:1},
+  sail:8,foil:false,hold:0,lean:.1,strap:0,power:0,breath:1,pump:0,beat:0,over:0,spin:0,lift:0,
+  rig:{tilt:0,rake:.05,sheet:.4,belly:0,open:0,luff:0,wet:0,hooked:0},pull:{n:0,x:0,y:0,z:0,drive:0,angle:0}};
+}
+// The rig in the board's axes: along the mast, along the boom, and square to
+// the sail on its starboard side when it is sheeted in.
+function frame(r){
+ const s=Math.sin(r.rake),c=Math.cos(r.rake),up=V(-s,c*Math.cos(r.tilt),c*Math.sin(r.tilt)),base=unit(V(-1-s*up.x,-s*up.y,-s*up.z)),side=cross(up,base),q=Math.cos(r.sheet),w=Math.sin(r.sheet);
+ return {up,chord:V(base.x*q+side.x*w,base.y*q+side.y*w,base.z*q+side.z*w),normal:V(side.x*q-base.x*w,side.y*q-base.y*w,side.z*q-base.z*w)};
+}
+const onRig=(c,f,high,aft,out=0)=>V(c.sail.foot.x+f.up.x*high+f.chord.x*aft+f.normal.x*out,c.sail.foot.y+f.up.y*high+f.chord.y*aft+f.normal.y*out,f.up.z*high+f.chord.z*aft+f.normal.z*out);
+// Lift and drag of a race sail with full battens at an angle to the wind.
+function section(angle){
+ const a=Math.abs(angle),held=1.32*Math.tanh(3.7*(a+.05*smooth(0,.10,a))/1.32),torn=1.08*Math.sin(2*Math.min(a,PI-a)),gone=smooth(21*D,34*D,Math.min(a,PI-a)),lift=mix(held,torn,gone)*(a>PI/2?-1:1);
+ return {lift,drag:.030+.080*held*held*(1-gone)+1.22*Math.sin(a)**2*mix(.25,1,gone),stall:gone};
+}
+// The pull of the sail in the board's axes, for the air that meets it.
+// Later the cloth of the other boats can work this out instead.
+function press(c,f,air,rho){
+ const along=dot(air,f.up),flow=plus(air,f.up,-along),speed=size(flow);
+ if(speed<.05)return {x:0,y:0,z:0,n:0,angle:0,stall:0,q:0};
+ const e=unit(flow),angle=Math.atan2(dot(e,f.normal),dot(e,f.chord)),k=section(angle),q=.5*rho*speed*speed*c.sail.area,across=unit(plus(f.normal,e,-dot(f.normal,e))),way=Math.sign(angle)||1,lift=q*k.lift*way,drag=q*k.drag;
+ return {x:across.x*lift+e.x*drag,y:across.y*lift+e.y*drag,z:across.z*lift+e.z*drag,n:Math.hypot(lift,drag),angle,stall:k.stall,q};
+}
+const kit=m=>m.sail===8&&!m.foil?undefined:(m.foil?'foil':'fin')+m.sail;
+// What the sailor does: sheets in and out, leans, steps into the straps, goes
+// about, falls, and gets going again.
+function prepare(s,c,control,dt){
+ const m=s.motor??=create(),ask=control?.motor||{},r=m.rig,w=s.wind||{},hard=(control?.difficulty??s.crewDifficulty)==='hard',S=c.sail;m.notice=null;
+ if(m.off==null&&s.load)[m.foil,m.sail]=[s.load.startsWith('foil'),+s.load.slice(-1)];
+ if(Number.isInteger(ask.sail)&&ask.sail>=4&&ask.sail<=9)m.sail=ask.sail;if(typeof ask.foil==='boolean')m.foil=ask.foil;
+ s.load=kit(m);m.off=false;
+ if(Number.isFinite(ask.throttle))m.order=clamp(ask.throttle,0,1);
+ m.throttle=m.order;m.bow=clamp(ask.bow||0,-1,1);m.horn=0;
+ const cos=Math.cos(s.theta),sin=Math.sin(s.theta),vx=s.vx-(s.waterX||0),vy=s.vy-(s.waterY||0),way=vx*cos+vy*sin,twa=w.twa??0,awa=w.awa??0,aws=w.aws||0,from=Math.sign(twa)||1;
+ if(!m.lee){m.lee=-from;r.sheet=m.lee*clamp(Math.abs(awa)-BEST,SHUT,OUT);}
+ m.since+=dt;
+ // Pumping is hard work. The arms last some fifteen seconds and then need rest.
+ const pumping=!!ask.horn&&m.act==='sail'&&m.breath>.02;m.breath=clamp(m.breath+(pumping?-dt/15:dt/28),0,1);m.pump=move(m.pump,pumping?1:0,dt/.25);m.beat=pumping?m.beat+dt*1.25*2*PI:0;
+ if(s.capsized||s.recovering)drop(s,m,'back');
+ if(m.act==='sail'){
+  // He goes round the mast as she swings up into the wind, not after it.
+  if(-from===m.lee&&Math.abs(twa)<15*D&&-from*(s.omega||0)>.3&&m.since>.6)begin(m,'tack');
+  else if(-from!==m.lee&&Math.abs(twa)>5*D&&Math.abs(twa)<175*D&&aws>.4)begin(m,Math.abs(twa)<PI/2?'tack':'gybe');
+ }
+ const beat=Math.sin(m.beat)*m.pump,rho=c.airDensity,q=.5*rho*aws*aws*S.area;
+ if(m.act==='sail'||m.act==='tack'||m.act==='gybe'){
+  const turn=m.act!=='sail',span=m.act==='tack'?TACK:GYBE,u=turn?clamp(m.since/span,0,1):1;
+  // Half way through he has the sail on its new side.
+  if(turn&&u>.5&&!m.changed){m.lee=-m.lee;m.changed=true;}
+  if(turn&&u>=1){m.act='sail';m.since=0;}
+  const ws=-m.lee,a=wrap(awa)*ws;
+  // How hard he can hold: weight at the end of his reach against the sail's height.
+  const strength=grip(c),fin=c.fin,held=(.5*c.waterDensity*fin.area*fin.limit*.80*way*way+150)/Math.max(.25,Math.cos(Math.min(Math.abs(r.sheet),PI/2))),need=q>1?Math.min(strength,held)/q:9,cap=Math.max(0,Math.atanh(clamp(need*.96/1.32,0,.985))*1.32/3.7-.05),free=a;
+  let angle;
+  if(hard){
+   // The lever is the boom itself. Too far in for the course, and the sail stalls.
+   // Let out too far it only streams along the wind; he does not hold it aback.
+   // When he luffs hard he takes the sail in with him, all the way over the deck.
+   const luffing=smooth(.15,.45,-from*(s.omega||0))*smooth(45*D,30*D,free),set=mix(OUT,SHUT,m.order),boom=Math.min(set,mix(OUT,Math.max(SHUT,free-9*D),luffing));angle=Math.max(free-boom,-2*D);
+   // The arms give a little in a gust.
+   if(angle>cap)angle=Math.max(cap,angle-3*D);
+  }else angle=Math.min(BEST*m.order,cap);
+  // Eased by the feel of the sail, which leans and moves with him.
+  const now=m.pull.angle*m.lee,close=!turn&&!hard&&m.act==='sail'&&aws>.5;
+  let sheet=clamp(close?r.sheet*m.lee+clamp(now-angle,-.25,.25):free-angle,SHUT,OUT);
+  // Where the sail pulls best without lifting him off his feet, for the dock.
+  const good=m.lee*clamp(free-Math.min(BEST,cap),SHUT,OUT);m.best=m.best==null?good:ease(m.best,good,dt,.25);
+  m.over=ease(m.over,hard&&m.act==='sail'?Math.max(0,m.hold-1.08):0,dt,.18);
+  m.power=turn?1-smooth(0,.22,u)+smooth(.72,1,u):move(m.power,1,dt/.6);
+  // Let go, the sail blows out along the wind, over the nose if need be. He
+  // only keeps his front hand on the boom.
+  if(m.order<.03)sheet=clamp(free,SHUT,170*D);
+  sheet+=beat*7*D;
+  // Going about he lets the sail blow free. In a gybe the clew swings out over
+  // the nose and round.
+  let aim=m.lee*sheet;
+  if(m.act==='tack')aim=mix(aim,wrap(awa)*(m.changed?1:-1)*-m.lee*.0+m.lee*12*D*(1-Math.sin(u*PI)),smooth(0,.2,u)*(1-smooth(.7,1,u)));
+  if(m.act==='gybe'){const old=m.changed?-m.lee:m.lee,round=smooth(.18,.82,u);aim=round<.5?old*mix(sheet,PI,round*2):-old*mix(PI,sheet,round*2-1);}
+  const rate=m.act==='gybe'?9:3.2,step=clamp(wrap(aim-r.sheet),-rate*dt,rate*dt);r.sheet=wrap(r.sheet+step);
+  // Aft into the straps when she planes, and hooked into the harness.
+  const fast=(m.foil?m.lift>.4:way>(m.strap>.5?5.2:6.4))&&!turn;m.strap=move(m.strap,fast?1:m.act==='gybe'&&way>5?.45:0,dt/.55);
+  // He puts his weight where it answers the pull: out to windward, and aft. A
+  // little more when she heels away from him. The rig follows, for it hangs in
+  // his hands, and that is how far it leans.
+  const weight=c.mass*G,arm=centre(c,r.open)+S.foot.y,heel=(s.heel||0)-(m.heelAim||0),half=turn?Math.abs(1-2*smooth(.15,.85,u)):1;
+  const bend=clamp(-way*(s.omega||0)/G*1.25,-.7,.7)-Math.sin(s.heel||0),deep=c.foil?m.borne||0:0,out=clamp(-m.pull.z*(arm-c.fin.y-.03)/weight*half+bend*.8-heel*(.3+(c.foil?0:1.1)*Math.abs(m.heelAim||0)/(17*D)*smooth(5,9,way))-(s.heelRate||0)*.09+m.bow*.10-beat*.06*ws,-1,1),nose=(m.foil&&m.lift>.3?0:mix(1.2,5,smooth(2.6,4.6,way))-1.6*smooth(6,11,way))*D,back=mix(-.06,-.56,m.strap)-Math.max(-60,m.pull.x)*(arm+.05+deep*.95)/weight*half-clamp((nose-(s.pitch||0)+(m.slope||0))*9,-.25,.42)+(m.act==='tack'?.25*Math.sin(u*PI):0);
+  m.back=ease(m.back??back,back,dt,half<.9?.12:.32);const cg=s.crewCG||V(-.2,1,0),steer=(s.rudder||0)/c.rudderMax,tip=steer*from*(m.strap>.5?.10:.22);
+  r.tilt=clamp(r.tilt+clamp((out-cg.z)*5.5,-3.2,3.2)*dt,-REACH,REACH);r.rake=clamp(r.rake-clamp((m.back-tip-cg.x)*5,-2.6,2.6)*dt,-12*D,24*D);
+  m.lean=ease(m.lean,clamp(m.hold,0,1)*LEAN,dt,.13);
+  r.hooked=move(r.hooked,!turn&&m.lean>.22&&m.pump<.1?1:0,dt/.4);
+  const filled=clamp(m.pull.angle/(6*D),-1,1)*smooth(1,3,aws);
+  r.belly=ease(r.belly,(turn?1-smooth(.1,.4,u)+smooth(.6,.95,u):1)*Math.abs(filled)*(Math.sign(m.pull.angle)||m.lee),dt,.10);
+  r.luff=ease(r.luff,Math.max(turn?Math.sin(u*PI):0,1-smooth(-.5*D,(m.order<.03?14:2.5)*D,Math.abs(m.pull.angle)))*smooth(1,6,aws),dt,.12);
+  r.open=ease(r.open,smooth(.35,1.05,m.pull.n/strength),dt,.25);r.wet=ease(r.wet,0,dt,.2);
+  // What throws him in: a pull he cannot hold, or the nose under water at speed.
+  if(m.act==='sail'&&hard){
+   m.lost=m.over>.08?(m.lost||0)+dt:Math.max(0,(m.lost||0)-dt*2);
+   if(m.lost>.9)drop(s,m,'over');
+   else if((s.pitch||0)<-.20&&way>6)drop(s,m,'over');
+   else if(Math.abs(s.heel||0)>.75)drop(s,m,s.heel*m.lee>0?'over':'back');
+  }else if(Math.abs(s.heel||0)>1)drop(s,m,s.heel*m.lee>0?'over':'back');
+  m.rider.on=m.act!=='fall';
+ }
+ if(m.act==='fall'||m.act==='swim'||m.act==='climb')waterwork(s,c,m,dt,aws,awa);
+ m.heelAim=m.act==='sail'?clamp((s.rudder||0)/c.rudderMax,-1,1)*17*D*smooth(4,8,way)+m.bow*5*D:0;
+ return m;
+}
+// The sideways pull he can stand against: his weight and the rig's, as far out
+// as they get, over the height of the sail's centre above the fin.
+const grip=c=>((c.crewMass-c.sail.rig)*1.02+c.sail.rig*.75)*G/(centre(c,1)+c.sail.foot.y-c.fin.y-.05);
+const centre=(c,open=0)=>.10+(.385-.055*open)*c.sail.luff;
+function begin(m,act){m.act=act;m.since=0;m.changed=false;}
+function drop(s,m,how){
+ if(m.act==='fall'||m.act==='swim'||m.act==='climb')return;
+ m.act='fall';m.since=0;m.lost=0;m.how=how;m.rider.on=false;m.rider.away=0;m.rider.side=how==='over'?m.lee:-m.lee;m.notice='thrown';m.first={tilt:m.rig.tilt,rake:m.rig.rake,sheet:m.rig.sheet};
+}
+// In the water. The rig lies flat, he swims it round to windward, lays his feet
+// on the board, and the wind lifts him up.
+function waterwork(s,c,m,dt,aws,awa){
+ const r=m.rig,a=m.first;m.rider.away+=dt;m.power=0;m.lean=.1;m.strap=0;r.hooked=0;r.belly=ease(r.belly,0,dt,.2);r.luff=ease(r.luff,0,dt,.2);r.open=0;
+ const down=m.how==='over'?m.lee:-m.lee,t=m.since;
+ if(m.act==='fall'){
+  const u=smooth(0,1,t/FALL);r.tilt=mix(a.tilt,down*86*D,u*u);r.rake=mix(a.rake,-8*D,u);r.sheet=mix(a.sheet,m.lee*10*D,u);r.wet=smooth(.7,1,u);
+  if(t>=FALL){m.act='swim';m.since=0;m.start=aws>=WATERSTART;const was=m.lee,now=-(Math.sign(s.wind?.twa)||-m.lee);if(now!==was){m.lee=now;m.how=m.how==='over'?'back':'over';r.sheet=-r.sheet;}}
+  return;
+ }
+ if(m.act==='swim'){
+  const round=m.how==='over'&&m.start?ROUND:.35;
+  if(t<round&&m.how==='over'&&m.start){
+   // Over the nose with the mast, and the clew flipped on the way.
+   const u=t/round,swing=u<.42?smooth(0,.42,u):u>.58?1-smooth(.58,1,u):1,flip=smooth(.40,.60,u),first=u<.5;
+   r.tilt=(first?down:-down)*86*D;r.rake=mix(-8*D,-76*D,swing);r.sheet=first?m.lee*mix(10*D,PI/2,flip*2):-m.lee*mix(PI/2,10*D,flip*2-1)*-1;r.wet=1;return;
+  }
+  if(t>=round+(m.start?READY*.5:.2)){m.act='climb';m.since=0;}
+  r.tilt=(m.start?-m.lee:down)*86*D;r.rake=ease(r.rake,m.start?2*D:-8*D,dt,.25);r.sheet=ease(r.sheet,m.lee*10*D,dt,.2);r.wet=1;
+  // By now the board has drifted across the wind, whichever way she points.
+  return;
+ }
+ const from=Math.sign(s.wind?.twa)||-m.lee,side=m.start?-m.lee:down;
+ if(m.start){
+  const u=clamp(t/(READY*.5+LIFT),0,1),up=smooth(.28,.95,u);r.tilt=side*mix(86*D,mix(58*D,16*D,up),smooth(0,.30,u));r.rake=mix(2*D,8*D,u);r.sheet=m.lee*mix(10*D,mix(30*D,40*D,up),smooth(0,.3,u));r.wet=1-smooth(0,.22,u);r.belly=m.lee*smooth(.15,.45,u);
+  if(u>=1)aboard(m,from);
+ }else{
+  const u=clamp((t-CLIMB)/HAUL,0,1),up=smooth(0,1,u);r.tilt=side*mix(86*D,-3*D,up);r.rake=mix(-8*D,3*D,up);r.sheet=m.lee*mix(10*D,60*D,up);r.wet=1-smooth(0,.35,u);
+  if(u>=1)aboard(m,from);
+ }
+}
+function aboard(m,from){m.lee=-from;m.act='sail';m.since=0;m.rider.on=true;m.notice='aboard';m.lean=Math.abs(m.rig.tilt);m.power=0;m.over=0;m.lost=0;}
+
+function forces(s,c,a,wind,P,env,dt){
+ const m=s.motor,r=m.rig,out=root.SailingPowerboat.accumulator(s,P),rho=c.waterDensity,F=c.fin,sailing=m.act==='sail'||m.act==='tack'||m.act==='gybe';
+ const vx=s.vx-(s.waterX||0),vy=s.vy-(s.waterY||0),way=vx*a.fx+vy*a.fy,f=frame(r),side=m.lee,ch=Math.cos(s.heel||0),sh=Math.sin(s.heel||0);
+ // The wind over the sail, in the board's axes. Hands and knees take most of
+ // her jerks out of the rig.
+ const ce=onRig(c,f,centre(c,r.open),c.sail.boom*(.30+.10*smooth(20*D,60*D,Math.abs(m.pull.angle)))),at=P.bodyOffset(s,ce),spin=P.pointMotion(s,at,a),k=.35;
+ const wx=wind.awx+s.vx-mix(s.vx,spin.x,k),wy=wind.awy+s.vy-mix(s.vy,spin.y,k),air0={f:wx*a.fx+wy*a.fy,r:wx*a.rx+wy*a.ry};
+ const air=V(air0.f,-sh*air0.r,ch*air0.r),strong=grip(c);
+ const pull=press(c,f,air,c.airDensity),share=sailing?m.power:m.act==='climb'&&m.start?.35*smooth(.4,1,m.since/(READY*.5+LIFT)):0,beat=1+1.05*m.pump*Math.max(0,Math.sin(m.beat+.6));
+ const fx=pull.x*share*beat,fy=pull.y*share*beat,fz=pull.z*share*beat,wf={f:fx,r:sh*fy+ch*fz,up:ch*fy-sh*fz};
+ out.add(ce,wf.f,wf.r,wf.up);
+ m.pull={n:Math.hypot(pull.x,pull.y,pull.z),x:fx,y:fy,z:fz,drive:fx,angle:pull.angle,stall:pull.stall};
+ m.hold=Math.hypot(pull.x,pull.z)*share*beat/strong;m.thrust=fx;
+ // Fin, or the strut of the foil.
+ const hit=P.waterContact(s,F,env),hf=hit.relativeX*a.fx+hit.relativeY*a.fy,hr=hit.relativeX*a.rx+hit.relativeY*a.ry,flow=Math.hypot(hf,hr),deep=c.foil?clamp((hit.depth-F.y-.08)/c.foil.mast,0,1):smooth(-.20,.10,hit.depth);
+ const angle=flow>.05?Math.atan2(hr,Math.abs(hf)):0,qf=.5*rho*F.area*flow*flow*deep;
+ // Too much sideways at speed and it draws air. Then it lets go for a moment.
+ const slip=Math.abs(angle);if(slip>13*D&&flow>6&&s.motor.act==='sail')m.spin=Math.min(1,m.spin+dt/.15);else if(slip<6*D)m.spin=Math.max(0,m.spin-dt/.5);
+ let cl=F.limit*Math.tanh(F.slope*angle/F.limit)*(1-.55*m.spin);if(slip>PI/3)cl=Math.sign(angle)*1.1;
+ const bite=-qf*cl,back=-qf*(F.drag+F.induced*cl*cl+1.1*Math.sin(angle)**2*smooth(20*D,50*D,slip))*Math.sign(hf||1);
+ out.add(F,back,bite,0);m.bite=bite;m.slip=angle;
+ if(c.foil)hydrofoil(s,c,a,P,env,out,m,way,wf.up,dt);
+ if(sailing){
+  // Feet: weight from rail to rail and from toe to heel. Quick, but no more
+  // than his weight times half a foot.
+  const weight=c.mass*G,legs=weight*mix(.14,.36,smooth(3,7,way)),want=m.heelAim-(s.heel||0);
+  // In a turn at speed the whole of him goes over the inner rail.
+  const carve=c.foil?0:Math.abs(m.heelAim)/(17*D)*smooth(5,9,way);
+  out.roll+=clamp((850+carve*2600)*want-(170+carve*130)*(s.heelRate||0),-legs,legs);
+  const trimmed=(m.foil&&m.lift>.3?0:mix(1.2,5,smooth(2.6,4.6,way))-1.6*smooth(6,11,way))*D;
+  out.pitch+=clamp(900*(trimmed-(s.pitch||0)+(m.slope||0))-120*(s.pitchRate||0),-weight*.32,weight*.32);
+  if(c.foil&&m.borne>.15){
+   // On the foil he stands over the wing. He shifts his weight and steers the
+   // wing in under himself until sail, wing and strut balance, as far as he can
+   // reach. The tail wing damps what is left.
+   const cg=s.hydro?.cg||V(-.3,.9,0),even=P.forceMoment(s,cg,out.forward,out.side,out.vertical),far=weight*.55,k=smooth(.15,.6,m.borne),low=s.heave<c.foil.height*.5?1.5*D:0;
+   out.pitch+=k*(clamp(1500*(trimmed+low-(s.pitch||0))-(260+22*Math.max(0,way))*(s.pitchRate||0),-weight*.4,weight*.4)-clamp(out.pitch-even.pitch,-far,far));
+   out.roll+=k*(clamp(700*want-190*(s.heelRate||0),-weight*.3,weight*.3)-clamp(out.roll-even.roll,-far,far));
+  }
+  // Turning: rig fore and aft, a push on the sail when she lies still, and the
+  // rail when she planes. The bend is no sharper than the fin and rail hold.
+  const steer=clamp((s.rudder||0)/c.rudderMax,-1,1),speed=Math.max(0,way),radius=(m.foil&&m.lift>.4?9:5.5)+.082*speed*speed;
+  const aim=-steer*(speed/radius+.55*(1-smooth(1,4,speed))),most=(m.act==='tack'?52:38)+Math.hypot(fx,fz)*.42+5.5*speed*speed*Math.min(1,m.wetArea+(m.lift||0)),off=aim-s.omega;m.keep=clamp((m.keep||0)*Math.exp(-dt/(Math.abs(steer)>.05?.4:6))+off*dt,-.35,.35);const given=clamp(c.yaw.feel*off+c.yaw.keep*m.keep,-most,most);
+  // The sailor moves the sail's centre until pull and fin balance about their
+  // common weight, so on a steady course they do not turn her. What he adds to
+  // turn her is the rest.
+  out.yaw=P.forceMoment(s,s.hydro?.cg||V(-.3,.9,0),out.forward,out.side,out.vertical).yaw+given;m.tip=given;
+ }else{
+  // In the water the sea carries him. Little by little, as he is lifted up or
+  // climbs, his weight comes on the board, and his feet steady her.
+  const u=m.since,on=m.act!=='climb'?0:m.start?smooth(.5,.95,u/(READY*.5+LIFT)):smooth(.35,.9,u/CLIMB),float=(s.hydro?.crewWet||0)*c.crewFloatVolume*rho*G,held=(1-on)*(c.crewMass*G-float);
+  if(s.crewCG)out.add(s.crewCG,0,0,held);
+  out.vertical-=clamp(420*(s.heaveVelocity||0),-500,900)*(1-on);
+  // Sail, legs and arms in the water hold her back, and she swings across the wind.
+  const q=Math.hypot(vx,vy),drag=Math.min(.5*rho*.42*(1-on*.7),c.mass*7/Math.max(.1,q*q)),across=wrap(-m.lee*100*D-(s.wind?.twa||0)),reach=mix(130,260,on);
+  out.add({x:.0,y:-.05,z:0},-drag*q*way,-drag*1.6*q*(vx*a.rx+vy*a.ry),0);
+  out.yaw=P.forceMoment(s,s.hydro?.cg||V(-.1,0,0),out.forward,out.side,out.vertical).yaw+clamp(80*across,-60,60)*smooth(.3,1.2,m.rider.away)-34*s.omega;
+  out.roll+=clamp(-mix(320,850,on)*(s.heel||0)-mix(45,170,on)*(s.heelRate||0),-reach,reach);out.pitch+=clamp(-mix(200,700,on)*(s.pitch||0)-mix(30,110,on)*(s.pitchRate||0),-reach,reach);
+  // Alone on her foil at speed she would dive nose first. The tail wing keeps
+  // her level until the wing has let go of her.
+  if(c.foil&&m.borne>.05){const even=P.forceMoment(s,s.hydro?.cg||V(-.1,0,0),out.forward,out.side,out.vertical);out.pitch=even.pitch+clamp(-1100*(s.pitch||0)-320*(s.pitchRate||0),-700,700);out.roll=even.roll+clamp(-900*(s.heel||0)-220*(s.heelRate||0),-500,500);}
+ }
+ // The wind on the sailor.
+ const h=c.windage,q=.5*c.airDensity*Math.hypot(air0.f,air0.r),seen=m.rider.on?1-.35*m.strap:.25;out.add({x:h.point.x,y:h.point.y,z:(s.crewCG?.z||0)},q*h.front*air0.f*seen,q*h.side*air0.r*seen,0);
+ m.aloft=m.bottom&&m.wetArea<.02&&m.lift<.3?m.aloft+dt:0;
+ m.shaft=0;m.wash=0;m.load+=(clamp(m.hold,0,1.4)-m.load)*(1-Math.exp(-dt/.15));
+ return out;
+}
+// The foil: one wing a metre down. His feet hold her at the height he wants.
+function hydrofoil(s,c,a,P,env,out,m,way,sailUp,dt){
+ const W=c.foil,hit=P.waterContact(s,W,env),f=hit.relativeX*a.fx+hit.relativeY*a.fy,down=-hit.relativeZ,wet=smooth(.02,.16,hit.depth),q=.5*c.waterDensity*W.area*f*f*wet,high=(s.heave||0)-(hit.height||0)*.6;
+ const want=W.height*smooth(3.4,4.8,way)*(m.rider.on?1:0),weight=c.mass*G-sailUp,push=weight+c.mass*(9*(want-high)-5.2*(s.heaveVelocity||0));
+ const aim=q>20?clamp(push/q,-.25,W.limit*smooth(2.4,3.6,way)):0;m.wing=ease(m.wing||0,aim,dt,.05);
+ const lift=q*(m.wing+W.slope*Math.atan2(down,Math.max(2,Math.abs(f)))*.25),cl=m.wing;
+ out.add(W,-q*(W.drag+W.induced*cl*cl)-.5*c.waterDensity*W.strut*f*Math.abs(f),0,lift);
+ m.lift=smooth(.12,.38,high)*smooth(3,5,way);m.borne=clamp(lift/(c.mass*G),0,1);
+}
+/* The bottom. A windsurfer's is so flat and so short that the pressure sits in
+   one patch near the front of what is wet, so it is not cut into strips. Each
+   half is a flat plate with Savitsky's planing lift (1964): the longer it is
+   wet and the more it is trimmed, the more it carries. */
+const AT=[-1.10,-.62,-.20,.20,.58,.92];
+function hull(s,c,a,env,dt,hydro){
+ const P=root.SailPhysics,k=c.bottom,rho=c.waterDensity,out=root.SailingPowerboat.accumulator(s,P),L=root.PowerboatLines.LINES[c.id],weight=c.mass*G,m=s.motor??=create();
+ const up=P.bodyOffset(s,V(0,1,0)),across=P.bodyOffset(s,V(0,0,1)),along=P.bodyOffset(s,V(1,0,0)),vx=s.vx-(s.waterX||0),vy=s.vy-(s.waterY||0),speed=vx*a.fx+vy*a.fy,fn=Math.abs(speed)/Math.sqrt(G*c.referenceWaterline);
+ let area=0,friction=0,length=0,stiff=0,lean=0;const cf=.075/(Math.log10(Math.max(1e5,Math.abs(speed)*1.2/1.19e-6))-2)**2+.0004;
+ for(const side of [-1,1]){
+  // How deep the bottom lies along a line in the middle of this half.
+  let wet=0,near=null,deep=0,first=null,last=null;
+  for(let i=0;i<AT.length;i++){
+   const x=AT[i],half=L.chineZ(x),z=side*Math.min(.24,half*.5),hit=P.waterContact(s,V(x,mix(L.keel(x),L.chineY(x),.5),z),env),d=hit.depth;hit.at=x;
+   if(i===0){first=hit;if(d<=-.03)break;}
+   if(d<=0){const from=near?near.depth:Math.max(.001,first.depth);wet+=near?(x-near.at)*clamp(from/(from-d),0,1):0;break;}
+   if(near)wet+=x-near.at;near=hit;last=hit;deep=Math.max(deep,d);
+   if(i===AT.length-1)wet+=.16;
+  }
+  if(!near&&first.depth<=0)continue;
+  // The water heaps up in front of the plate and wets a little more of it.
+  const span=c.beam*.5*.94,wide=c.beam*.92,run=Math.min(2.15,wet+.14*wide*smooth(1.5,5,Math.abs(speed))*smooth(0,.04,wet)),ratio=run/wide,centre=V(-1.10+run*mix(.52,.72,smooth(2,6,Math.abs(speed))),-.045,side*.235),hit=P.waterContact(s,centre,env);
+  const f=hit.relativeX*a.fx+hit.relativeY*a.fy,r=hit.relativeX*a.rx+hit.relativeY*a.ry,normal=hit.relativeX*(up.f*a.fx+up.r*a.rx)+hit.relativeY*(up.f*a.fy+up.r*a.ry)+hit.relativeZ*up.up,pace=Math.hypot(f,r);
+  // The angle at which the bottom meets the water that is there, wave and all.
+  const slope=hit.dx*a.fx+hit.dy*a.fy,trim=clamp(k.set*Math.sign(f||1)-normal/Math.max(1.2,pace)+slope*Math.sign(f||1)*.6,-.18,.42),q=.5*rho*pace*pace,shown=run*span*smooth(-.03,.02,Math.max(first.depth,deep));
+  const per=trim>0?k.plate*Math.pow(trim/D,1.1)*Math.sqrt(ratio):-.25*k.plate*Math.pow(-trim/D,1.1)*Math.sqrt(ratio),lift=.5*q*wide*wide*per*(shown?1:0);
+  stiff+=Math.abs(lift)*1.1/Math.max(.02,Math.abs(trim))/Math.max(1.2,pace);lean+=slope*.5;
+  const rub=.5*rho*cf*k.skin*shown*pace;area+=shown;friction+=rub*f;length=Math.max(length,run);
+  out.add(centre,(up.f-k.set*along.f)*lift-rub*f*along.f,up.r*lift-rub*r,up.up*lift);
+  // The rail that is under water holds against sliding, and costs some way.
+  const rail=Math.max(0,deep-.02)*run*.5,slide=across.f*f+across.r*r+across.up*hit.relativeZ;
+  out.add(V(centre.x,-.03,side*.42),0,-.5*rho*k.rail*rail*slide*Math.abs(slide),0);
+ }
+ // Below planing speed she climbs her own wave.
+ const waves=weight*(k.slowWaves*smooth(.12,.34,fn)+k.waves*smooth(.30,.55,fn))*(1-smooth(.80,k.wavesPast,fn)),carried=clamp(hydro.buoyancy/weight,0,1.2);
+ out.add(k.centre,-Math.sign(speed)*waves*carried-hydro.buoyancy*Math.max(0,Math.sin(s.pitch))*smooth(.34,.60,fn)*Math.sign(speed),0,0);
+ // So wide a board gets air under her above some 27 knots. She chatters, throws
+ // her spray forward, and he has to hold her down. The numbers are estimates.
+ const wild=Math.max(0,Math.abs(speed)-k.wild);if(area>.01)out.add(k.centre,-Math.sign(speed)*weight*k.wildDrag*wild*wild,0,0);
+ const wetted=clamp(area/1.7,0,1);
+ out.pitch-=k.pitchDamping*rho*.36*Math.abs(speed)*wetted*s.pitchRate;out.roll-=k.rollDamping*rho*.040*Math.abs(speed)*wetted*s.heelRate;out.yaw-=k.yawHold*Math.abs(speed)*wetted*s.omega;
+ const now=[out.forward,out.side,out.vertical,out.roll,out.pitch,out.yaw],before=m.bottom||now,gain=1/(1+1.4*stiff*dt/c.mass);
+ m.bottom=now.map((v,i)=>before[i]+(v-before[i])*gain);
+ const cap=Math.pow(1+(Math.hypot(m.bottom[0],m.bottom[1],m.bottom[2])/(k.slamLimit*weight))**4,-.25),[forward,side,lift,roll,pitch,yaw]=m.bottom.map(v=>v*cap);
+ m.slope=ease(m.slope||0,clamp(lean,-.3,.3),dt,.06);m.slam=Math.max(0,lift/weight-1.25);m.wetArea=area;m.wetLength=length;m.friction=friction;
+ return {lift,drag:-forward,surge:forward,side,rise:s.heaveVelocity||0,power:0,moment:{roll,pitch,yaw}};
+}
+
+/* The body, in the board's axes: joints and weights. The rig decides where the
+   hands are, the arms where the chest is, and the feet stand on the board. */
+const ARM=.62,LEG=.93,BACK=.50;
+const STANCE={side:[[.02,.10,.06],[-.36,.10,.11]],strap:[[-.50,.105,.33],[-.88,.105,.32]],free:[[-.26,.10,.17],[-.34,.10,-.17]]};
+function standing(c,m){
+ const lee=m.lee||1,r=m.rig,f=frame(r),ws=-lee,B=c.sail.boom,first=.17*B,reach=Math.min(.50,B*.28),W=V(-f.normal.x*lee,-f.normal.y*lee,-f.normal.z*lee);
+ const grips=[first,first+reach].map(x=>onRig(c,f,c.sail.grip,x,-lee*.10)),mid=between(grips[0],grips[1],.5),open=smooth(50*D,85*D,Math.abs(r.sheet)),bent=m.lean<.12?.43:mix(.43,.53,smooth(.12,.4,m.lean));
+ // Fore foot first. Running, he faces forward and stands across the board.
+ const feet=[0,1].map(i=>{const q=STANCE.side[i],p=STANCE.strap[i],n=STANCE.free[i],k=m.strap;return V(mix(mix(q[0],n[0],open),p[0],k),mix(q[1],p[1],k),ws*mix(mix(q[2],n[2],open),p[2],k));});
+ const base=between(feet[0],feet[1],.5);const flat=unit(V(W.x,W.y*.25,W.z));let chest=plus(plus(mid,flat,bent),V(0,1,0),-.02);
+ const far=plus(chest,base,-1),l=size(far),most=LEG+BACK-.03;if(l>most)chest=plus(base,far,most/l);
+ const J=root.SailingBoats.jointBetween,lean=unit(V(W.x,-.25,W.z)),pelvis=J(base,chest,LEG,BACK,lean),face=unit(V(-W.x,0,-W.z));
+ return finish({chest,pelvis,feet,hands:grips,face,mast:f.up,chord:f.chord});
+}
+// Fills in the joints between. The right hand and foot come first, as in the
+// figure; which of them is the fore one depends on the way he faces.
+function finish({chest,pelvis,feet,hands,face,chord,head,bend=.1}){
+ const J=root.SailingBoats.jointBetween,right=V(-face.z,0,face.x),order=right.x>0?[0,1]:[1,0],F=order.map(i=>feet[i]),H=order.map(i=>hands[i]),spine=unit(plus(chest,pelvis,-1));
+ const limb=(from,to,most)=>{const d=plus(to,from,-1),l=size(d);return l<=most?to:plus(from,d,most/l);};
+ const hips=[1,-1].map(k=>plus(plus(pelvis,right,.105*k),V(0,-1,0),.02)),shoulders=[1,-1].map(k=>plus(plus(chest,right,.19*k),spine,-.045)),grips=H.map((p,i)=>limb(shoulders[i],p,ARM+.005)),soles=F.map((p,i)=>limb(hips[i],p,.935));
+ const facing=Math.atan2(-face.z,face.x);
+ return {pelvis,chest,head:head||plus(chest,unit(plus(spine,V(0,1,0),.9)),.245),hips,shoulders,hands:grips,feet:soles,
+  knees:hips.map((p,i)=>J(p,soles[i],.47,.47,V(face.x,.25,face.z))),elbows:shoulders.map((p,i)=>J(p,grips[i],.32,.31,V(right.x*(i?-.5:.5)-.0,-.9,right.z*(i?-.5:.5)))),
+  facing,lookYaw:PI/2+facing*.35,lookDown:.04,knuckles:chord?[chord,chord]:undefined};
+}
+// In the water: on his back under the rig, upright beside the mast, or climbing.
+function floating(c,m){
+ const r=m.rig,f=frame(r),side=m.act==='fall'?m.rider.side:m.start?-m.lee:(m.how==='over'?m.lee:-m.lee),lee=V(0,0,-side),t=m.since;
+ const swim=k=>{const x=mix(-.15,.10,k),z=side*.78,y=-.02+.03*Math.sin(m.rider.away*3);return finish({chest:V(x,y-.12,z),pelvis:V(x-.10,y-.60,z+side*.08),feet:[V(x-.15,y-1.35,z+side*.25),V(x-.35,y-1.30,z+side*.10)],hands:[V(x+.32,y+.02,side*.42),V(x-.25,y+.02,side*.44)],face:lee,head:V(x+.02,y+.16,z-side*.03)});};
+ if(m.act!=='climb')return swim(m.act==='fall'?0:1);
+ const B=c.sail.boom,grips=[.17*B,.17*B+Math.min(.50,B*.28)].map(x=>onRig(c,f,c.sail.grip,x,-side*-.10*-1));
+ if(m.start){
+  const total=READY*.5+LIFT,u=clamp(t/total,0,1),mid=between(grips[0],grips[1],.5),chest=V(mix(-.10,mid.x,.7),mix(-.10,.12,u),side*1.22);
+  const under=finish({chest,pelvis:V(-.18,-.20,side*.92),feet:[V(-.10,.10,side*.20),V(-.46,.10,side*.24)],hands:grips,face:lee,chord:f.chord,head:V(chest.x+.02,chest.y+.23,side*1.28)}),up=smooth(.30,.98,u);
+  return up>0?blend(blend(swim(1),under,smooth(0,.25,u)),standing(c,{...m,lean:Math.abs(r.tilt),strap:0,lee:-side}),up):blend(swim(1),under,smooth(0,.25,u));
+ }
+ const knees=finish({chest:V(-.05,.62,side*.10),pelvis:V(-.30,.38,side*.12),feet:[V(-.62,.12,side*.02),V(-.66,.12,side*.24)],hands:[V(.12,.16,0),V(.10,.16,side*.26)],face:unit(V(.6,0,-side*.8))});
+ const rope=onRig(c,f,.75,.02),h=clamp((t-CLIMB)/HAUL,0,1),back=side*mix(.42,.06,smooth(0,1,h));
+ const pull=finish({chest:V(.0,1.18,-back*1.1),pelvis:V(-.05,.86,-back*.8),feet:[V(.40,.10,-side*.04),V(-.10,.10,-side*.04)],hands:[rope,plus(rope,f.up,.18)],face:V(0,0,side)});
+ const u=t/CLIMB;return u<1?blend(blend(swim(1),knees,smooth(0,.55,u)),pull,smooth(.6,1,u)):h>.72?blend(pull,standing(c,{...m,lean:.03,strap:0}),smooth(.72,1,h)):pull;
+}
+const POINTS=['pelvis','chest','head'],PAIRS=['hips','knees','feet','shoulders','elbows','hands'];
+function blend(a,b,t){
+ if(t<=0)return a;if(t>=1)return b;const o={...b,facing:a.facing+wrap(b.facing-a.facing)*t,lookYaw:a.lookYaw+wrap(b.lookYaw-a.lookYaw)*t,lookDown:mix(a.lookDown,b.lookDown,t)};
+ for(const k of POINTS)o[k]=between(a[k],b[k],t);for(const k of PAIRS)o[k]=a[k].map((p,i)=>between(p,b[k][i],t));if(!a.knuckles)o.knuckles=t>.6?b.knuckles:undefined;return o;
+}
+function body(s,c){
+ const m=s.motor??create();
+ let p;
+ if(m.act==='sail')p=standing(c,m);
+ else if(m.act==='tack'||m.act==='gybe'){
+  // Round the mast on his feet, or across the board behind it.
+  const u=clamp(m.since/(m.act==='tack'?TACK:GYBE),0,1),old=m.changed?-m.lee:m.lee,A=standing(c,{...m,lee:old}),B=standing(c,{...m,lee:-old}),k=smooth(.22,.78,u);p=blend(A,B,k);
+  const q=Math.sin(k*PI),ahead=m.act==='tack'?.62:-.10;for(const n of POINTS)p[n]=plus(p[n],V(ahead,m.act==='tack'?.02:0,0),q);for(const n of ['hips','knees','feet','shoulders'])p[n]=p[n].map(v=>plus(v,V(ahead,0,0),q));
+  const f=frame(m.rig),hold=[.72,1.0].map(h=>onRig(c,f,h+.35,.04));p=finish({...p,feet:p.feet,hands:p.hands.map((v,i)=>between(v,hold[i],smooth(.2,.9,q))),face:V(Math.cos(p.facing),0,-Math.sin(p.facing)),head:null});
+ }else if(m.act==='fall')p=blend(standing(c,{...m,rig:{...m.first},lean:.2}),floating(c,m),smooth(.1,1,m.since/FALL));
+ else p=floating(c,m);
+ const r=m.rig,f=frame(r),mid=(a,b)=>between(a,b,.5),{pelvis,chest,head,hips,knees,feet,shoulders,elbows,hands}=p,person=c.crewMass-c.sail.rig,segments=[{mass:27,p:mid(pelvis,chest)},{mass:8,p:pelvis},{mass:6,p:head}];
+ for(let i=0;i<2;i++)segments.push({mass:8,p:mid(hips[i],knees[i])},{mass:4,p:mid(knees[i],feet[i])},{mass:1,p:feet[i]},{mass:2,p:mid(shoulders[i],elbows[i])},{mass:1.5,p:mid(elbows[i],hands[i])},{mass:.5,p:hands[i]});
+ for(const v of segments)v.mass*=person/78;
+ // In the water the rig floats, and its loose foot gives the board none of it.
+ const dry=1-r.wet,foot=V(c.sail.foot.x,.06,0),L=c.sail.luff,B=c.sail.boom;
+ for(const [share,high,aft] of [[.33,.42*L,0],[.27,c.sail.grip,.5*B],[.40,.40*L,.34*B]])segments.push({mass:c.sail.rig*share,p:between(foot,onRig(c,f,high,aft),dry)});
+ const cg=V(0,0,0);for(const v of segments)for(const q of ['x','y','z'])cg[q]+=v.p[q]*v.mass/c.crewMass;
+ return {...p,cg,segments,lean:0,degree:1,side:-m.lee};
+}
+// Between two moments of the same craft, for the picture. The sail goes the way
+// it went, also when it swings round over the nose.
+function tween(a,b,t){
+ if(!a?.rig||!b?.rig||a.act!==b.act)return b;
+ const rig={...b.rig};for(const k in rig)rig[k]=k==='sheet'?wrap(a.rig[k]+wrap(b.rig[k]-a.rig[k])*t):mix(a.rig[k],b.rig[k],t);
+ const m={...b,rig};for(const k of ['since','lean','strap','lift','pump','breath'])if(Number.isFinite(a[k])&&(k!=='since'||b[k]>=a[k]))m[k]=mix(a[k],b[k],t);
+ return m;
+}
+root.SailingBoard={create,between:tween,prepare,forces,hull,body,frame,press,section,onRig,centre,grip,STANCE,FALL,TIMES:{TACK,GYBE,FALL,ROUND,READY,LIFT,CLIMB,HAUL}};
+});

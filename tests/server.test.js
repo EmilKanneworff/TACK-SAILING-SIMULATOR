@@ -179,6 +179,19 @@ test('the server sails boats, filters inputs and hands over while preserving ide
   assert.equal((await join(late,h.code,'Sen')).session,session);
 });
 
+test('a windsurfer brings the sail and foil the sailor chose, and only real ones',async t=>{
+  const {open}=await service(t);
+  const host=await open(),h=await create(host,'Vært',{speed:7,direction:270,waveHeight:0,chop:0,gusts:0});
+  const surfer=await open();post(surfer,{type:'join',code:h.code,name:'Surfer',boat:'windsurfer'});const w=await next(surfer,'joined'),{session}=h;
+  post(host,{type:'start',session});
+  await next(surfer,'snapshot',m=>m.state.boats[w.id].time>.05);
+  post(surfer,input(session,1,{motor:{throttle:1,sail:5,foil:true}}));
+  // The host sees the same choice as the sailor.
+  const seen=(await next(host,'snapshot',m=>m.state.acks[w.id]===1&&m.state.boats[w.id].motor?.sail===5)).state.boats[w.id];
+  assert.equal(seen.motor.foil,true);assert.ok(Number.isFinite(seen.motor.rig.sheet));
+  for(const motor of [{sail:10},{sail:'8'},{foil:'ja'}]){post(surfer,input(session,2,{motor}));assert.match((await next(surfer,'error')).message,/Ugyldigt/);}
+});
+
 test('replacement sessions, expired rooms and outdated builds receive useful outcomes',async t=>{
   const {open}=await service(t);
   const host=await open(),h=await create(host);

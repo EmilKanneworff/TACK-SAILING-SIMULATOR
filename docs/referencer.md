@@ -125,6 +125,17 @@ Siden 2011 er farven på broens tag og kant skiftet fra blå til orange.
 
 Vægt, dybgang og fart er fra salgsannoncer for en Aquarama Special på 8,78 m: 2950-3000 kg, 0,63 m, 32 knob i march og 40 i top. Der er endnu ingen god film af lav fart og sving.
 
+## Windsurfer
+
+| Kilde | Tid | Skønnede forhold | Det ses |
+| --- | --- | --- | --- |
+| [Windsurf 2016 Formula Slalom lightwind](https://www.youtube.com/watch?v=9LvTxROONi8), Clube de Windsurf Catro Ventos | 1:00 | Let vind, finne, set fra drone | Smalt spor og næsten intet sprøjt |
+| [High wind slalom at local lake](https://www.youtube.com/watch?v=KN2_TJFyRo0), BBLSURFER | 1:36 | Hård vind, finne | Kun den bageste del rører vandet. Sprøjtet begynder ved finnen |
+| Samme video | 1:54 | Hård vind | Strakte arme, kroppen langt ude og riggen lænet mod vinden |
+| [Windsurf in slow motion: Power Jibe!](https://www.youtube.com/watch?v=dzdgjTsDnu8), Waterwind | 0:50 | Bomning | Brættet lægges på kanten, og sejlet slippes rundt |
+| [iQFoil: Starboard's 2024 Olympic Proposal](https://www.youtube.com/watch?v=jr6_JeYHV3Y), Starboard Windsurfing | 2:16 | Foil | Brættet er helt frit. Næsten intet spor |
+| [WATERSTART with BIG AND HEAVY race sail](https://www.youtube.com/watch?v=CkhTmFkTbW0), Nico Prien | 0:14 | Vandstart | Sejlet ligger fladt, og sejleren svømmer det på plads |
+
 ## Søsætning fra rampe
 
 | Kilde | Tid | Det ses |

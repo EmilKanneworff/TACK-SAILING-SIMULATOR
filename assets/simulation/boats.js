@@ -105,6 +105,8 @@
  // powerboat-lines.js; the forces are in powerboat.js.
  if(!root.PowerboatLines&&typeof require==='function')require('./powerboat-lines')(root);
  const powerboat=load=>make('rib','RIB 600','To motorer på 300 hk og en dyb V-bund.',root.PowerboatLines.rib(load));
+ // Windsurfer: one board, six sails, with a fin or a foil under her.
+ const windsurfer=(area,foil)=>make('windsurfer','Windsurfer','Ét sejl, ingen ror. Du styrer med rig og fødder.',root.PowerboatLines.windsurfer(area,foil));
  const CONFIGS={
   // Along the boat the shell's CG is the centre of the drawn shell and deck.
   // Its height is a GAME righting parameter. A weighed boat has it higher (Day 2017).
@@ -355,10 +357,13 @@
    ironsSpeed:0,ironsYawAcceleration:0,ironsMaxYawRate:0,courseScale:4,flotationVolume:40,color:'#f0683c'}),
   rib:powerboat('light'),
   jetski:make('jetski','Jetski 320','320 hk, vandstråle og én fører. 3,66 meter.',root.PowerboatLines.jetski()),
-  mahogni:make('mahogni','Mahogni V8','To V8-motorer, aksler og ror. 8,45 meter.',root.PowerboatLines.mahogni())
+  mahogni:make('mahogni','Mahogni V8','To V8-motorer, aksler og ror. 8,45 meter.',root.PowerboatLines.mahogni()),
+  windsurfer:windsurfer(8)
  };
  // The same boat with fuel, gear and people for the published speed test.
  CONFIGS.rib.loads={full:powerboat('full')};
+ CONFIGS.windsurfer.loads={};
+ for(const [area] of root.PowerboatLines.SAILS)for(const foil of [false,true])if(area!==8||foil)CONFIGS.windsurfer.loads[(foil?'foil':'fin')+area]=windsurfer(area,foil);
  // Scale the explicit wing outline once to its stated projected area. Physics
  // and the two-element render mesh use this exact, inspectable table.
  {const p=CONFIGS.ac72,a=p.wingSections,raw=a.slice(1).reduce((sum,v,i)=>sum+(v[0]-a[i][0])*(v[1]+a[i][1])*.5,0)*p.sailLuff,factor=p.mainArea/raw;p.wingSections=a.map(([v,chord])=>[v,chord*factor]);p.boomLength=p.wingSections[0][1];p.sailFoot=p.boomLength;}
@@ -382,7 +387,7 @@
   return lineAt(p,x,2)+p.gunwale+p.deckCrown*(edge*edge-out*out);
  }
  // Use the same span limits as the drawn blades and split twin-rudder area.
- for(const p of [CONFIGS.laser,CONFIGS.dinghy,CONFIGS.yacht,CONFIGS.ferry,CONFIGS.rib,CONFIGS.rib.loads.full,CONFIGS.jetski,CONFIGS.mahogni]){
+ for(const p of [CONFIGS.laser,CONFIGS.dinghy,CONFIGS.yacht,CONFIGS.ferry,CONFIGS.rib,CONFIGS.rib.loads.full,CONFIGS.jetski,CONFIGS.mahogni,CONFIGS.windsurfer,...Object.values(CONFIGS.windsurfer.loads)]){
   const taper=.82;
   let rudderRoot=p.rudderRootY??p.deckY-.10;
   if(p.id==='laser'){
@@ -737,7 +742,7 @@
  }
  function crewPoseAt(s,advanceDuck){
   // A rider sits astride and has a body of its own.
-  const p=get(s.boatId);if(p.rider&&root.SailingJet)return root.SailingJet.body(s,p);
+  const p=get(s.boatId);if(p.rider&&root.SailingJet)return root.SailingJet.body(s,p);if(p.sailboard&&root.SailingBoard)return root.SailingBoard.body(s,p);
   return crewPose(s.boatId,s.crewPoseBlend??s.crewPose??1,s.crewSideBlend??s.crewSide??-1,s.crewSwim||0,0,false,s,advanceDuck);
  }
 
