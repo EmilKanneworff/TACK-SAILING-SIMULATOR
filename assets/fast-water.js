@@ -9,8 +9,8 @@
   // What the films show of each craft. Two propellers beat a broad, torn band;
   // a jet leaves one narrow stripe that is white all through, and a light hull
   // throws its water higher beside the rider.
-  const PROPELLERS={core:q=>null,torn:.8,white:1.15,old:1,swell:1,crests:1,sheet:1,trace:.42,sides:1,rise:1,along:.16,edge:170,wall:360,lift:0,cloud:760,plume:[1.6,.27,1.3,.19],quarter:150},
-    JET={core:(q,turn)=>({half:.30+.05*q.drive+.10*Math.pow(q.age,.7)+.30*turn,last:3.2+.09*q.V}),torn:.10,white:1.1,old:2.2,swell:.42,crests:0,sheet:.62,trace:.80,sides:.42,rise:2.1,along:.42,edge:520,wall:1500,lift:2.2,cloud:620,plume:[.9,.115,.7,.09],quarter:260};
+  const PROPELLERS={core:q=>null,torn:.8,white:1.15,old:1,swell:1,crests:1,sheet:1,trace:.42,sides:1,rise:1.05,along:0,edge:170,wall:360,lift:0,cloud:760,plume:[1.6,.27,1.3,.19],quarter:150},
+    JET={core:(q,turn)=>({half:.30+.05*q.drive+.10*Math.pow(q.age,.7)+.30*turn,last:3.2+.09*q.V}),torn:.10,white:1.1,old:2.2,swell:.42,crests:0,sheet:.62,trace:.80,sides:.42,rise:2.2,along:.26,edge:520,wall:1500,lift:2.2,cloud:620,plume:[.9,.115,.7,.09],quarter:260};
   class Pool{
     constructor(size){this.items=Array.from({length:size},()=>({life:0}));this.next=0;}
     add(values){const p=this.items[this.next];this.next=(this.next+1)%this.items.length;Object.assign(p,values);p.age=0;}
@@ -57,8 +57,8 @@
           // Heel puts one chine deeper than the other.
           const deep=hit.depth+side*Math.sin(s.heel||0)*w*.6;if(deep<=.012){out[n].push(null);continue;}
           led??=x;const wet=Math.min(1,deep/Math.max(.05,c-k)*1.4),z=side*(w*wet+.03),at=P.bodyPoint(s,{x,y:mix(k,c,wet),z}),level=P.waveHeightAt(at.x,at.y,s.time,env);
-          const share=clamp(1+side*(sway*.17-pull*1.1),.3,2.1),lead=Math.exp(-Math.max(0,led-x)/2.6),push=(.12+.115*V)*share*(.35+.65*lead)+1.6*slam,rise=(.35+.062*V)*this.look.rise*share*(.30+.70*lead)+1.5*slam;
-          out[n].push({x:at.x,y:at.y,h:Math.max(level,at.z)+.02,vx:s.vx*this.look.along+a.rx*side*push,vy:s.vy*this.look.along+a.ry*side*push,vh:rise,ax:wind.vx*.1,ay:wind.vy*.1,
+          const share=clamp(1+side*(sway*.17-pull*1.1),.3,2.1),lead=Math.exp(-Math.max(0,led-x)/2.6),push=(.12+.115*V)*share*(.35+.65*lead)+1.6*slam,rise=(.35+.062*V)*share*(.30+.70*lead)+1.5*slam;
+          out[n].push({x:at.x,y:at.y,h:Math.max(level,at.z)+.02,vx:s.vx*.16+a.rx*side*push,vy:s.vy*.16+a.ry*side*push,vh:rise,ax:wind.vx*.1,ay:wind.vy*.1,
             u:(s.x*a.fx+s.y*a.fy)*.9+x*.4,v:x*.9+side*4,strength:clamp(smooth(3.5,11,V)*(.30+.75*lead)*share+slam,0,1),open:true});
         }
       }
@@ -73,7 +73,7 @@
       this.shed+=dt;const step=low?.08:.04;if(this.shed<step)return;
       const elapsed=Math.min(.12,this.shed),wet=clamp((s.motor?.wetArea??2)/2.2,0,1),fast=smooth(5,17,V)*wet;this.shed=0;
       const wind=s.wind||{vx:0,vy:0},stern=scene.model.hullSections[0][0],half=scene.halfBeamAt(stern),many=scene.isRemoteActor?.4:1;
-      if(own&&V>3.2)for(const threads of this.last)for(const p of threads)if(p?.strength>.06)scene.shedDrops(s,{...p,vh:p.vh*1.05},(low?26:this.look.edge)*p.strength*elapsed*(low?2:1),.45);
+      if(own&&V>3.2)for(const threads of this.last)for(const p of threads)if(p?.strength>.06)scene.shedDrops(s,{...p,vx:p.vx+s.vx*this.look.along,vy:p.vy+s.vy*this.look.along,vh:p.vh*this.look.rise},(low?26:this.look.edge)*p.strength*elapsed*(low?2:1),.45);
       if(fast<.03)return;
       for(const q of list){
         const power=q.power*fast;if(power<.03)continue;

@@ -47,10 +47,10 @@ function prepare(s,c,control,dt){
  root.SailingPowerboat.setTrim(m,p.trim,ask,way,Math.abs(steer),dt);
  // Weight in: the harder the turn, the more. Own lean with Q and E.
  const own=clamp(ask.bow||0,-1,1),fast=smooth(2.5,9,way),q=c.rider;m.bow=own;
- // A rider balances without thinking: in under the turn, and back over her
- // when she rolls further than that.
- const side=(steer*fast*.8+own*.6)*q.heel*D,lean=clamp(steer*fast*.45+own*.7+(side-s.heel)*q.feel-s.heelRate*q.quick,-1,1);
-r.z+=(lean*q.lean-r.z)*(1-Math.exp(-dt/.16));
+ // A rider balances without thinking: in under the turn, back over her when she
+ // rolls further than that, and hard out to level her when the bars are straight.
+ const side=(steer*fast*.8+own*.6)*q.heel*D,feel=q.feel+q.level*(1-Math.abs(steer))*fast,lean=clamp(steer*fast*.45+own*.7+(side-s.heel)*feel-s.heelRate*q.quick,-1,1);
+ r.z+=(lean*q.lean-r.z)*(1-Math.exp(-dt/.16));
  r.x+=((m.order>.5&&way<14?1:m.order<0?-.7:.25*smooth(.05,.2,s.pitch))*q.forward-r.x)*(1-Math.exp(-dt/.25));
  // The legs take the blows, and stand up a little in rough water.
  r.shake+=(Math.max(0,m.slam)-r.shake)*(1-Math.exp(-dt/(m.slam>r.shake?.05:1.2)));

@@ -290,8 +290,8 @@ En vandscooter på 3,66 m med 320 hk og én fører. Den vejer 367 kg tør. Topfa
 
 | | Mål | Spillet |
 | --- | --- | --- |
-| Topfart | 118,9 km/t (64 knob) | 120 km/t |
-| 0-100 km/t | 4,0 s | 4,1 s |
+| Topfart | 118,9 km/t (64 knob) | 118,7 km/t |
+| 0-100 km/t | 4,0 s | 3,9 s |
 
 | Tast | Virkning |
 | --- | --- |
