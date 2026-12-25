@@ -1,0 +1,122 @@
+/* The middle of the dock: the boat seen from above, with her bow up. It shows
+   the sheet and the helm as they are now, and the green sector is where the
+   chosen sail pulls best. The boom can be dragged. Under engine the same
+   picture shows the push of the propeller. It only shows; every order goes the
+   way the keys go. */
+(function(global){
+  'use strict';
+  const DEG=180/Math.PI,clamp=(x,a,b)=>Math.max(a,Math.min(b,x)),$=id=>document.getElementById(id);
+  // Where each sail turns, how long its line is, and the hulls from above.
+  const MAST={x:0,y:-12,long:46},BOW={x:0,y:-41,long:36},VIEW=124;
+  const HULLS={
+    boat:'M0-44C13-26 16-8 15 14L11 38H-11L-15 14C-16-8-13-26 0-44Z',
+    cat:'M-21-42C-16-30-15-8-16 36H-26C-27-8-26-30-21-42ZM21-42C26-30 27-8 26 36H16C15-8 16-30 21-42ZM-16-14H16V-9H-16ZM-16 22H16V27H-16Z',
+    ferry:'M-9-44H9C15-38 17-28 17-14V32C17 36 14 38 11 38H-11C-14 38-17 36-17 32V-14C-17-28-15-38-9-44ZM-10 4H10V28H-10Z',
+    rib:'M0-46C9-42 14-30 14-16V34C14 38 7 38 7 34H-7C-7 38-14 38-14 34V-16C-14-30-9-42 0-46ZM0-36C6-32 8-24 8-14V30H-8V-14C-8-24-6-32 0-36Z'
+  };
+  // How far apart the rudders or the engines stand, and how far aft.
+  const HELMS={cat:[21,36],rib:[5,37]};
+  const SVG=`<svg viewBox="-62 -62 ${VIEW} ${VIEW}" aria-hidden="true">
+    <g class="hv-windarm"><path class="hv-wind" d="M0-46l-7.5-15h15z"/></g><path class="hv-hull"/>
+    <path class="hv-good"/>
+    <g data-sail="jib"><path class="hv-sail" d="M0 0V${BOW.long}"/></g>
+    <g data-sail="main"><path class="hv-sail" d="M0 0V${MAST.long}"/><circle r="3"/></g>
+    <g data-sail="extra"><path class="hv-sail" d="M0 0V${BOW.long}"/></g>
+    <g class="hv-helm"><path class="hv-rudder" d="M0 0V15"/></g><g class="hv-helm"><path class="hv-rudder" d="M0 0V15"/></g>
+    <path class="hv-push"/><path class="hv-bow"/></svg>`;
+  // Heeled further than this she sails better with a looser sheet, whatever the
+  // sails alone would like. The foilers balance their heel in the air.
+  const UPRIGHT={laser:20/DEG,dinghy:28/DEG,yacht:28/DEG};
+
+  class HelmView{
+    constructor(P,setText){
+      this.P=P;this.setText=setText;this.guide=new global.TackTrimGuide.Guide(P);this.touched=false;
+      this.card=document.querySelector('#sailingDock .trim-card');
+      const box=this.box=this.card.querySelector('.helm-picture'),q=s=>box.querySelector(s);box.innerHTML=SVG;
+      this.svg=q('svg');this.hull=q('.hv-hull');this.sector=q('.hv-good');this.wind=q('.hv-windarm');this.rudders=[...box.querySelectorAll('.hv-helm')];this.push=q('.hv-push');this.bow=q('.hv-bow');
+      this.sails={main:q('[data-sail=main]'),jib:q('[data-sail=jib]'),extra:q('[data-sail=extra]')};
+      this.word=$('trimWord');this.hint=$('sheetHint');this.input=$('sheetControl');this.keys=[$('haulKey'),$('easeKey')];
+      this.drag();
+    }
+    drag(){
+      const {box}=this;let on=false;
+      box.addEventListener('pointerdown',event=>{
+        if(event.button||this.input.disabled||!this.line)return;
+        on=this.touched=true;box.setPointerCapture(event.pointerId);event.preventDefault();this.set(this.trimAt(event));
+      });
+      box.addEventListener('pointermove',event=>{if(on)this.set(this.trimAt(event));});
+      for(const type of ['pointerup','pointercancel','lostpointercapture'])box.addEventListener(type,()=>{on=false;});
+    }
+    set(trim){this.input.value=clamp(trim,0,1)*100;this.input.dispatchEvent(new Event('input',{bubbles:true}));}
+    // How far out a sail may go at a trim, in degrees, and the trim for a point.
+    reach(trim){
+      const {P,state,line}=this,c=P.configFor(state);
+      return line==='extra'?80*(1-trim):line==='jib'?76-69*P.sheetFromTrim(trim,c):P.boomLimit(P.sheetFromTrim(trim,c),c)*DEG;
+    }
+    trimAt(event){
+      const r=this.svg.getBoundingClientRect(),pin=this.line==='main'?MAST:BOW,x=((event.clientX-r.left)/r.width-.5)*VIEW,y=((event.clientY-r.top)/r.height-.5)*VIEW-pin.y;
+      const angle=Math.atan2(Math.abs(x),y)*DEG;let low=0,high=1;
+      for(let i=0;i<12;i++){const mid=(low+high)/2;if(this.reach(mid)>angle)low=mid;else high=mid;}
+      return (low+high)/2;
+    }
+    // The good range of the sheet, moved out when she lies over too far.
+    range(state,env,line){
+      const r=this.guide.step(state,env,line);if(!r)return null;
+      const most=UPRIGHT[state.boatId],over=most?clamp((-state.heel*Math.sign(state.wind?.awa||0)-most)/(10/DEG),0,1):0;
+      return over?{from:r.from*(1-.5*over),to:r.to*(1-.5*over),over}:r;
+    }
+    advice(r,trim){const slack=this.say===0?.02:0;return trim<r.from-slack?1:trim>r.to+slack?-1:0;}
+    /* `line` is the chosen sheet, `hands` whether the player hauls or eases it,
+       and `reason` why it cannot be trimmed now.
+       `shaft` is given under engine, and nothing about the sails is shown then. */
+    update(state,env,{line,trim,reason,hands,shaft=null,bow=0}){
+      const engine=shaft!=null,{setText}=this;this.state=state;this.line=engine||reason!=null?null:line;
+      if(this.engine!==engine){
+        this.engine=engine;this.guide.clear();
+        this.keys.forEach((key,i)=>{
+          const [word,label,hold]=engine?(i?['Bak','Mindre frem, eller bak','Hold for mindre frem eller mere bak (↓)']:['Frem','Mere frem','Hold for mere frem eller mindre bak (↑)'])
+            :(i?['Slæk','Slæk skødet','Hold for at slække (↓)']:['Hal ind','Hal skødet ind','Hold for at hale ind (↑)']);
+          key.lastElementChild.textContent=word;key.setAttribute('aria-label',label);key.title=hold;
+        });
+      }
+      const range=this.line?this.range(state,env,line):null,say=range?this.advice(range,trim):null;
+      if(this.say!==say||this.card.dataset.trim==null){this.say=say;this.card.dataset.trim=say==null?'':say>0?'haul':say<0?'ease':'good';}
+      if(!engine)setText(this.word,reason??(say==null?'Fald af, så sejlet fylder':say>0?'Hal ind':say<0?'Slæk':'Rigtigt'));
+      // The hint stays until the player has moved a sheet.
+      if(hands&&this.line)this.touched=true;
+      if(!this.touched&&this.line)setText(this.hint,'Træk i '+(line!=='main'?'sejlet':this.P.configFor(state).rigidWing?'vingen':'bommen'));
+      const show=!this.touched&&!!this.line&&!!this.box.offsetWidth;if(this.hint.hidden===show)this.hint.hidden=!show;
+      this.draw(state,range,engine?shaft:null,bow);
+    }
+    draw(state,range,shaft,bow){
+      const c=this.P.configFor(state),kind=state.boatId!=='boat'&&HULLS[state.boatId]?state.boatId:c.hullOffsets?.length>1?'cat':'boat',[apart,aft]=HELMS[kind]||[0,38];
+      if(this.kind!==kind){this.kind=kind;this.hull.setAttribute('d',HULLS[kind]);}
+      const awa=state.wind?.awa||0,out=-(Math.sign(awa)||1),turn=(node,angle,pin)=>{
+        const v='translate('+pin.x+' '+pin.y+')rotate('+angle.toFixed(0)+')';if(node.turned!==v)node.setAttribute('transform',node.turned=v);};
+      turn(this.wind,awa*DEG,{x:0,y:0});this.rudders.forEach((r,i)=>turn(r,-clamp(state.rudder/(c.rudderMax||.6),-1,1)*38,{x:(i*2-1)*apart,y:aft}));
+      // A sail that is down has no line, and only the chosen one is bright.
+      const up=(name,has)=>shaft==null&&has&&(state.sailSet?.[name]??1)>.3,jib=state.sail?.jib,extra=state.sail?.spinnaker;
+      const show={main:up('main',true)?state.boom*DEG:null,jib:up('jib',jib&&c.jibArea)?(jib.angle??0)*DEG:null,extra:shaft==null&&extra&&(state.spinnaker?.hoist??1)>.3?(extra.angle??80*(1-(state.spinnaker?.sheet??.5))/DEG*out)*DEG:null};
+      for(const name in this.sails){
+        const node=this.sails[name],angle=show[name],seen=angle==null?'none':'';
+        if(node.seen!==seen)node.style.display=node.seen=seen;
+        if(angle!=null)turn(node,-angle,name==='main'?MAST:BOW);
+        const chosen=this.line===name;if(node.chosen!==chosen)node.classList.toggle('chosen',node.chosen=chosen);
+      }
+      this.path(this.sector,range&&this.arc(state,range,awa));
+      // Astern the arrow points aft. At the bow it points where the bow goes.
+      const s=shaft||0,tip=s*26,head=Math.sign(s)*Math.min(9,Math.abs(tip));
+      this.path(this.push,Math.abs(s)<.02?null:`M-3 0V${(-tip+head).toFixed(1)}H-8L0 ${(-tip-head*.2).toFixed(1)} 8 ${(-tip+head).toFixed(1)}H3V0Z`);
+      const back=s<0;if(this.push.back!==back)this.push.classList.toggle('astern',this.push.back=back);
+      const b=Math.abs(bow)>.05?Math.sign(bow):0;this.path(this.bow,b?`M${20*b}-36H${29*b}V-41L${40*b}-33 ${29*b}-25V-30H${20*b}Z`:null);
+    }
+    path(node,d){if(node.shape!==d){node.shape=d;if(d)node.setAttribute('d',d);else node.removeAttribute('d');}}
+    arc(state,range,awa){
+      const pin=this.line==='main'?MAST:BOW,out=-(Math.sign(awa)||1),free=this.line==='main'?Math.abs(awa)*DEG:90,spot=trim=>Math.min(this.reach(trim)+(this.line==='main'?4:0),free);
+      const lo=Math.max(0,spot(range.to)-2),hi=Math.max(lo+7,spot(range.from)+2),R=pin.long+4;
+      const at=angle=>{const t=-angle*out/DEG;return (pin.x-Math.sin(t)*R).toFixed(1)+' '+(pin.y+Math.cos(t)*R).toFixed(1);};
+      return `M${pin.x} ${pin.y}L${at(lo)}A${R} ${R} 0 0 ${out>0?0:1} ${at(hi)}Z`;
+    }
+  }
+  global.TackHelmView=HelmView;
+})(globalThis);

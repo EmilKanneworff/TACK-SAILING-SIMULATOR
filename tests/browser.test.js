@@ -224,7 +224,7 @@ test('focus loss clears held controls and discards accumulated time',async({page
   await page.keyboard.up('ArrowRight');
 });
 
-test('steering keys resume after using the chart selector and trim slider',async({page})=>{
+test('steering keys resume after using the chart selector and dragging the boom',async({page})=>{
   await page.goto(pathToFileURL(path.resolve('index.html')).href);
   await page.click('#startButton');
   await page.locator('#courseCard').hover();
@@ -236,8 +236,9 @@ test('steering keys resume after using the chart selector and trim slider',async
   await page.keyboard.down('ArrowRight');
   await page.waitForFunction(()=>SAILING_GAME.state.steerIntent===1&&SAILING_GAME.state.rudder>.05);
   await page.keyboard.up('ArrowRight');
-  const slider=await page.locator('#sheetControl').boundingBox();
-  await page.mouse.click(slider.x+slider.width*.55,slider.y+slider.height/2);
+  // A drag in the picture of the boat sheets the sail and leaves the keys to the helm.
+  const picture=await page.locator('.helm-picture').boundingBox();
+  await page.mouse.click(picture.x+picture.width*.72,picture.y+picture.height*.62);
   await expect(page.locator('#sea')).toBeFocused();
   await page.keyboard.down('ArrowLeft');
   await page.waitForFunction(()=>SAILING_GAME.state.steerIntent===-1&&SAILING_GAME.state.rudder<-.05);

@@ -94,6 +94,16 @@
  :root #gearDock{grid-column:1/-1;contain:inline-size}
 }
 
+/* A small window has no height for the menu in one column. */
+@media(pointer:fine) and (max-width:850px){
+ :root{--rail-stack:190px;--rail-width:98px}
+ :root #hud .tools{display:grid;grid-template-columns:46px 46px;align-content:end;overflow:visible}
+ :root #hud .tools :is(.icon,.icon-text){justify-content:center!important;padding:0!important}
+ :root #hud .tools :is(.icon,.icon-text) span{display:none!important}
+ :root #hud .tools :is(.icon,.icon-text) svg{display:block!important;width:20px;height:20px}
+ :root #raceButton[aria-pressed=true]::after{position:absolute;margin:0;right:3px;top:0;font-size:11px}
+ :root #hud .tools #dockToggle{grid-column:2}
+}
 :root .gear-dock{grid-auto-flow:column;grid-auto-columns:minmax(0,1fr)}
 
 @media(min-width:1241px){
@@ -125,23 +135,6 @@
  :root #hud .tools :is(.icon,.icon-text) span{display:none!important}
  :root #hud .tools :is(.icon,.icon-text) svg{display:block!important;width:20px;height:20px}
 }
-/* On its side the phone keeps the steering band as it is, open or not, and the
-   rest goes in low rows above it. */
-@media(pointer:coarse) and (max-width:1000px) and (orientation:landscape){
- #sailingDock > .trim-card{grid-area:4/1/5/3!important}
- html:root .lever-mode #sailingDock > .trim-card{grid-area:5/1/6/3!important}
- html:root body:not(.lever-mode) #sailingDock{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:4px 8px;padding:3px 8px}
- html:root body:not(.lever-mode) #sailingDock .dock-navigation{position:absolute;z-index:1;left:180px;right:180px;top:auto;bottom:43px;border:0;padding-bottom:0!important}
- html:root body:not(.lever-mode) #sailingDock .dock-fittings{grid-area:2/1/3/3;border:0;padding-top:0}
- html:root body:not(.lever-mode) #sailingDock > .trim-card{display:flex;flex-direction:column;border:0;padding-top:5px}
- html:root body:not(.lever-mode) #sailingDock .trim-card .card-heading{position:absolute;z-index:1;left:180px;bottom:4px;width:auto;margin:0}
- html:root body:not(.lever-mode) #sailingDock .trim-card .card-heading h3,html:root body:not(.lever-mode) #sailingDock :is(.sheet-feedback,.sailing-readings,#flightCompact,#reefArea){display:none}
- html:root body:not(.lever-mode) #sailingDock #sheetControl{position:absolute;z-index:1;left:352px;width:calc(100% - 532px);bottom:9px;margin:0}
- html:root body:not(.lever-mode) #sailingDock .helm-feedback{width:100%;border:0;padding:0;margin:0}
- html:root body:not(.lever-mode) #sailingDock .helm-feedback > div:first-child{grid-template-columns:repeat(2,76px) 1fr repeat(2,76px)}
- html:root body:not(.lever-mode) #sailingDock .helm-feedback button.keycap{height:78px}
-}
-
 /* A small, low window: the group's name moves into its field, so the menu
    above the dock keeps its height. */
 @media(pointer:fine) and (max-width:850px) and (max-height:700px){
@@ -151,25 +144,19 @@
  .gear-pick{height:36px;padding-top:13px;line-height:1.1}
 }
 
-/* The tab on the dock's edge puts the dock away and brings it back. */
-.dock-toggle{
- position:fixed;z-index:11;left:calc(var(--dock-left,12px) + 18px);bottom:var(--footer-height,0px);display:grid;place-items:center;width:52px;height:22px;padding:0;
- border:1px solid var(--line);border-bottom:0;border-radius:9px 9px 0 0;background:#0c2330e6;color:var(--cream);pointer-events:auto;touch-action:manipulation;-webkit-tap-highlight-color:transparent;
-}
-.dock-toggle:hover{background:#1b4250}
-.dock-toggle svg{width:22px;height:11px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
-.dock-away .dock-toggle svg{transform:rotate(180deg)}
-.clear-view .dock-toggle{display:none}
+/* The dock has a fixed place in the menu for its button. The picture on it is
+   the dock as it is now: whole, narrow or put away. */
+#dockToggle path{stroke-linecap:round}
+#dockToggle .dock-whole{stroke-width:5}
+#dockToggle .dock-narrow{stroke-width:2.4}
+body:not(.dock-slim) #dockToggle .dock-narrow,body:is(.dock-slim,.dock-away) #dockToggle .dock-whole{display:none}
 @media not all and (pointer:coarse) and (max-width:1000px){
  :is(.dock-away,.dock-slim) #sailingDock{display:none}
 }
 @media(pointer:coarse) and (max-width:1000px){
- .dock-toggle{left:auto;right:20px;width:64px;height:30px}
- .dock-toggle::before{content:"";position:absolute;inset:-14px -8px 0}
  html:root body:is(.dock-away,.dock-slim) #sailingDock{background:none;border-color:transparent;box-shadow:none;backdrop-filter:none;-webkit-backdrop-filter:none;pointer-events:none}
  html:root body:is(.dock-away,.dock-slim) #sailingDock :is(.dock-navigation,.dock-fittings),
- html:root body:is(.dock-away,.dock-slim) #sailingDock > .trim-card > :not(.helm-feedback),
- html:root body:is(.dock-away,.dock-slim) #sailingDock .rudder-track{display:none!important}
+ html:root body:is(.dock-away,.dock-slim) #sailingDock > .trim-card > :not(.helm-keys){display:none!important}
  html:root body:is(.dock-away,.dock-slim) #sailingDock button{pointer-events:auto}
 }
 /* Under engine the fields for the sails give way. */
@@ -190,66 +177,26 @@
  .sheet-sails button{width:44px;height:44px}
  .card-heading:has(.sheet-sails:not([hidden])) #sailPlanName{display:none}
 }
-@media(pointer:coarse) and (max-width:1000px) and (orientation:landscape){.sheet-sails{display:none}}
 /* The narrow dock, the second of its three stages. */
 .slim-dock{
  position:fixed;z-index:10;left:50%;bottom:calc(8px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);display:flex;align-items:center;gap:20px;
+ padding:6px 18px;border:1px solid var(--line);border-radius:12px;background:#0c2330d9;box-shadow:0 6px 22px #04121a55;
  pointer-events:none;color:#fff;font-variant-numeric:tabular-nums;
 }
 .slim-dock[hidden],.slim-dock [hidden]{display:none!important}
-.slim-dock:is([data-face=line],[data-face=mixed]){padding:6px 18px;border:1px solid var(--line);border-radius:12px;background:#0c2330d9;box-shadow:0 6px 22px #04121a55}
 .slim-reading{display:grid;justify-items:center;gap:1px;white-space:nowrap}
 .slim-reading small{color:#b9d2d2;font-size:11px;line-height:1.1}
 .slim-reading b{font-size:17px;line-height:1.15;font-weight:650}
-.slim-dial{display:block;height:96px;overflow:visible}
-[data-face=dials] .slim-dial{height:112px}
-[data-face=dials] .slim-compass{height:138px}
-[data-face=mixed] .slim-dial{height:58px}
-[data-face=mixed] .slim-compass{height:72px}
-.slim-needle{transition:transform .25s linear}
-.slim-tick{stroke:#fff;stroke-width:3;stroke-linecap:round}
-.slim-tick.fine{stroke-width:2;opacity:.8}
-.slim-mark{fill:#fff;font-size:15px;font-weight:650;text-anchor:middle;dominant-baseline:central}
-.slim-value{fill:#fff;font-size:34px;font-weight:750;text-anchor:middle}
-.slim-pointer{fill:#79dcec}
-.slim-boat{fill:#79dcec}
-.slim-wind{fill:#ffad76}
-.slim-compass .slim-value{font-size:26px}
-/* On the bare picture a dark edge keeps white lines clear over foam and sky. */
-[data-face=dials] :is(.slim-mark,.slim-value){paint-order:stroke;stroke:#04161fb8;stroke-width:4px;stroke-linejoin:round}
-[data-face=dials] .slim-dial{filter:drop-shadow(1px 1px 1px #04161fcc)}
-[data-face=mixed] .slim-tick.fine,[data-face=mixed] .slim-mark{display:none}
-[data-face=mixed] .slim-tick{stroke-width:5}
-[data-face=mixed] .slim-value{font-size:46px}
-[data-face=mixed] .slim-compass .slim-value{font-size:40px;paint-order:stroke;stroke:#0c2330;stroke-width:7px}
-.slim-dock[data-face=side]{left:calc(14px + env(safe-area-inset-left,0px));bottom:auto;top:50%;transform:translateY(-50%);flex-direction:column;gap:18px}
-[data-face=side] .slim-dial{height:clamp(84px,17vh,138px)}
-[data-face=side] .slim-speed{height:clamp(64px,13vh,104px)}
-[data-face=side] :is(.slim-mark,.slim-value,.slim-unit){paint-order:stroke;stroke:#04161fb8;stroke-width:4px;stroke-linejoin:round}
-[data-face=side] .slim-dial{filter:drop-shadow(1px 1px 1px #04161fcc)}
-.slim-hull{fill:#79dcec4d;stroke:#fff;stroke-width:2.5}
-.slim-unit{fill:#fff;font-size:15px;font-weight:600;text-anchor:middle}
-.dock-slim:not(.dock-side) .dock-toggle{left:auto;right:calc(50% + var(--slim-half,260px) + 8px);bottom:calc(8px + env(safe-area-inset-bottom,0px));border-bottom:1px solid var(--line);border-radius:9px}
 /* On a touch screen the steering keys stay below, or on each side of, it. */
 @media(pointer:coarse) and (max-width:1000px){
- .slim-dock:not([data-face=side]){gap:clamp(6px,2vw,14px);max-width:calc(100vw - 12px)}
- .slim-dock:is([data-face=line],[data-face=mixed]){padding:5px 10px}
+ .slim-dock{gap:clamp(6px,2vw,14px);max-width:calc(100vw - 12px);padding:5px 10px}
  .slim-reading b{font-size:15px}
- [data-face=line] .slim-reading:nth-child(3){display:none}
- [data-face=dials] .slim-dial{height:clamp(56px,17vw,80px)}
- [data-face=dials] .slim-compass{height:clamp(70px,21vw,98px)}
- [data-face=mixed] .slim-dial{height:44px}
- [data-face=mixed] .slim-compass{height:56px}
- .dock-slim:not(.dock-side) .dock-toggle{left:auto;right:20px;bottom:var(--footer-height,0px);border-bottom:0;border-radius:9px 9px 0 0}
+ [data-reading=apparent]{display:none}
 }
 @media(pointer:coarse) and (max-width:1000px) and (orientation:portrait){
- .slim-dock:not([data-face=side]){bottom:calc(var(--keys-height,0px) - 18px)}
-}
-@media(pointer:coarse) and (max-width:1000px) and (orientation:landscape){
- .slim-dock[data-face=side]{left:50%;top:auto;bottom:calc(8px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);flex-direction:row;gap:14px}
+ .slim-dock{bottom:calc(var(--keys-height,0px) - 18px)}
 }
 .clear-view .slim-dock{display:none}
-@media(prefers-reduced-motion:reduce){.slim-needle{transition:none}}
 /* The anchor: what it is doing now, and a side view of it. */
 .anchor-controls{width:min(330px,calc(100vw - 40px))}
 .gear-controls .anchor-now{display:flex;align-items:center;gap:7px;min-height:18px;color:var(--cream);font-size:13px;font-weight:600}

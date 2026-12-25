@@ -45,7 +45,7 @@ test('every boat lists only gear such a boat has', () => {
   for (const id of BOATS) for (const name of ['anchor', 'berth']) assert.ok(has[id].has(name), id + ' ' + name);
   assert.deepEqual(BOATS.filter(id => has[id].has('board')), ['laser']);
   assert.deepEqual(BOATS.filter(id => has[id].has('rudder')), ['laser']);
-  assert.deepEqual(BOATS.filter(id => has[id].has('engine')), ['yacht']);
+  assert.deepEqual(BOATS.filter(id => has[id].has('engine')), ['dinghy', 'yacht']);
   assert.deepEqual(BOATS.filter(id => has[id].has('fenders')), ['dinghy', 'yacht', 'ferry']);
   assert.deepEqual(BOATS.filter(id => has[id].has('pilot')), ['yacht', 'ferry']);
   assert.ok(!has.laser.has('heaveTo') && !has.ferry.has('release'));
@@ -544,6 +544,20 @@ test('the yacht makes 7-8 knots under engine and backs slower, with a little pro
   // The race turns her from a standstill, which the bare rudder cannot.
   const kick = engine => { const boat = launch('yacht', 0, { theta: 0 }); sail(boat, 5, { ...bare, steer: 1, gear: { engine } }); return Math.abs(P.wrap(boat.s.theta)) / D; };
   assert.ok(kick(1) > kick(0) + 3);
+});
+
+test('the Racer has a small engine for the harbour: about hull speed ahead, less astern', () => {
+  const drive = (engine, seconds = 45) => { const boat = launch('dinghy', 0, { theta: 0 }); sail(boat, seconds, { ...bare, gear: { engine } }); return boat.s; };
+  const full = drive(1), half = drive(.5), back = drive(-1);
+  // 8.93 m on the water gives a hull speed of 7.3 knots.
+  assert.ok(way(full).ahead > 6.3 && way(full).ahead < 7.7, String(way(full).ahead));
+  assert.ok(way(half).ahead > 4 && way(half).ahead < 6, String(way(half).ahead));
+  assert.ok(way(back).ahead < -2.5 && way(back).ahead > -5, String(way(back).ahead));
+  assert.equal(Gear.read(full).engine.rpm, 3200);
+  // Neutral only idles, and off is off.
+  const idle = drive(0, 10); assert.ok(Math.abs(way(idle).ahead) < .1); assert.equal(Gear.read(idle).engine.rpm, 850);
+  sail({ s: full, env: { ...calm, speed: 0, boatId: 'dinghy' } }, 10, { ...bare, gear: { engine: null } });
+  assert.equal(full.gear?.engine, undefined);
 });
 
 test('rolling the headsail in takes speed and heel away steplessly', () => {

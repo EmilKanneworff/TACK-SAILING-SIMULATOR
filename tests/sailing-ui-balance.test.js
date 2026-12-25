@@ -27,7 +27,8 @@ test('navigation, map and sailing controls fit without overlaps',async({page})=>
   });
   expect(r.map.right).toBeLessThanOrEqual(width);
   expect(r.map.top).toBeLessThan(20);
-  for(let i=1;i<r.buttons.length;i++)expect(r.buttons[i].top).toBeGreaterThanOrEqual(r.buttons[i-1].bottom-1);
+  // In a low window they stand in two columns.
+  for(let i=1;i<r.buttons.length;i++)for(let j=0;j<i;j++){const a=r.buttons[i],b=r.buttons[j];expect(a.top>=b.bottom-1||b.top>=a.bottom-1||a.left>=b.right-1||b.left>=a.right-1,i+' and '+j).toBe(true);}
   expect(r.buttons[0].top).toBeGreaterThanOrEqual(r.map.bottom);
   expect(r.coach.bottom).toBeLessThanOrEqual(r.dock.top);
   expect(r.pose.right<=r.trim.left+1||r.trim.right<=r.pose.left+1||r.pose.bottom<=r.trim.top+1||r.trim.bottom<=r.pose.top+1).toBe(true);

@@ -7,7 +7,7 @@ Fysikken ligger i `assets/simulation/gear.js`. Navne og felter står i `udstyr-a
 | Båd | Udstyr |
 |---|---|
 | Laser | sværd, vipperor, anker, slip skøder, kicker, fortøjning |
-| Racer 32 | anker, slip skøder, læg bi, kicker, løjgang, rulleforsejl, fortøjning, fendere |
+| Racer 32 | anker, slip skøder, læg bi, kicker, løjgang, motor, rulleforsejl, fortøjning, fendere |
 | Turbåd 43 | anker, slip skøder, læg bi, kicker, løjgang, bomstrop, autopilot, bøje, motor, rulleforsejl, fortøjning, fendere |
 | AC75 og AC72 | anker, slip skøder, fortøjning |
 | Færge | anker, autopilot, fortøjning, fendere (motoren styres som før) |
@@ -28,7 +28,8 @@ Tallene er målt i modellen med plant vand, uden bølger.
 - **Bomstrop:** Holder bommen, så en utilsigtet bomning ikke sker. Sejlet bakker i stedet, og linen bærer kraften.
 - **Autopilot:** Styrer med det rigtige ror efter kurs eller vindvinkel. Den slipper, når spilleren selv styrer, ved kæntring og når farten er for lav til at styre.
 - **Bøje:** Kan fanges inden for 4 m og under 1,5 knob. Der ligger to bøjer ved hver af Faaborg, Dyreborg og Bjørnø. Pladserne er valgt til spillet og er ikke rigtige bøjer.
-- **Motor:** 37,5 kW med foldepropel. Fuld kraft frem giver cirka 7,9 knob, halv 5,6 og fuld bak 5,3. Skruestrømmen rammer roret, så båden kan dreje fra stilstand, og hun trækker lidt til siden, når hun bakker.
+- **Motor i Racer 32:** en lille diesel på cirka 10 kW til havnen. Fuld kraft frem giver cirka 7,4 knob, halv 5,2 og fuld bak 4,3. Skruens tal er et skøn. En rigtig [Melges 32](https://boat-specs.com/melges/melges-32) har en påhængsmotor på 10 hk. Ejeren har valgt en diesel som på turbåden.
+- **Motor i Turbåd 43:** 37,5 kW med foldepropel. Fuld kraft frem giver cirka 7,9 knob, halv 5,6 og fuld bak 5,3. Skruestrømmen rammer roret, så båden kan dreje fra stilstand, og hun trækker lidt til siden, når hun bakker.
 - **Rulleforsejl:** Trinløst. Mindre sejl giver mindre fart og krængning.
 - **Fortøjning:** For-, agter- og springliner tages ind én ad gangen og holder elastisk. Kræver under 1,5 knob og højst 3,5 m til broen. Båden er først fortøjet, når hun ligger ved broen. Kan linerne ikke trække hende ind, siger spillet hvorfor, fx lavt vand eller vind fra broen. Færgen bruger sine egne pladser, når hun ligger ved dem.
 - **Fendere:** Hver fender virker kun, hvor den hænger: mod kaj, bro, mole, pæle, fortøjede både og andre både. Rammer noget imellem dem, i stævnen eller i agterhjørnet, rammer det skroget. Båden får fire i hver side: 20 × 58 cm på Racer 32, 25 × 76 cm på turbåden og 35 × 100 cm på færgen.

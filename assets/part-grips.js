@@ -54,7 +54,7 @@
     if(scene.helmWheel){const {x,y,z}=scene.helmWheel.position;add('pilot',[x,y-.25,z],[x,y+.45,z],.42);}
     if(parts.has.has('engine')){
       const z=-scene.halfBeamAt(parts.stern)*.55;
-      add('engine',[parts.stern-.04,.42,z-.3],[parts.stern-.04,.42,z+.3],.22);add('engine',[-2.3,-1.02,0],[-2.1,-.8,0],.3);
+      add('engine',[parts.stern-.04,.42,z-.3],[parts.stern-.04,.42,z+.3],.22);const {x,y}=global.SailingGear.ENGINE[m.id].position;add('engine',[x,y,0],[x+.2,y+.22,0],.3);
     }
     for(const [key,visual] of Object.entries(scene.foilVisuals||{}))if(!visual.isRudder&&visual.pose){
       const {hinge,elbow,wingCentre:wing}=visual.pose,at=p=>[p.x,p.y,p.z],from=elbow||hinge;

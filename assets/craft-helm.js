@@ -79,7 +79,7 @@
 
   class CraftHelm extends global.TackLever{
     constructor(api){
-      super();this.api=api;this.order=fresh();this.held=new Set();this.leverHeld=0;this.taps=[];this.button=0;this.standing=false;
+      super();this.api=api;this.order=fresh();this.held=new Set();this.leverHeld=0;this.taps=[];this.standing=false;
       this.mount('craft','båden glider');
       this.helpPage=document.createElement('div');this.helpPage.className='craft-help';document.querySelector('#help .modal').append(this.helpPage);
       const panel=this.mountPanel('craft','Styreplads',PANEL);this.status=[...panel.querySelectorAll('.bridge-status span')];this.trim=new global.TackTrim(document.getElementById('craftLever'),()=>api.wake());
@@ -97,7 +97,7 @@
     actionsFor(card,c,part){return this.craft.actions[part]?.(card,c);}
     get craft(){return CRAFT[this.api.boat()]||null;}
     reset(){this.neutral();this.trim.reset();this.order=fresh();this.held.clear();this.leverHeld=0;this.taps=[];}
-    release(){this.held.clear();this.button=0;this.trim.release();}
+    release(){this.held.clear();this.trim.release();}
     toggle(name){
       if(name==='trimAuto'){this.trim.toggle();return;}
       if(name!=='moor'){this.order[name]=!this.order[name];return;}
@@ -167,6 +167,8 @@
     get quayWords(){return this.craft.craft?.quay||'Sæt motoren i neutral, og skub fri med bovpropellen';}
     cameraName(mode){return (this.craft.craft?.cameras||(this.ferry.active?{2:'Agter',4:'Styrehus'}:{}))[mode];}
     get order(){return this.now.order;}
+    // A short press on a button in the dock is one notch of the lever.
+    get taps(){return this.now.taps;}
     key(code){return (this.craft.craft||this.ferry.active)&&this.now.key(code);}
     keyUp(code){this.now.keyUp(code);}
     control(push,dt,state){return this.now.control(push,dt,state);}
