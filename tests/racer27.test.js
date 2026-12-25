@@ -64,7 +64,10 @@ test('four sailors move the centre of gravity, reduce heel and increase reaching
   for(const [i,{x,seat,head,edge}] of outboard.members.entries()){
    expect(seat).toBeGreaterThan(edge+.65);
    expect(head).toBeGreaterThan(edge+1.15);
-   if(i)expect(x-outboard.members[i-1].x).toBeGreaterThan(.8);
+   // This asked for .8 m between everybody, four alike at even spacing. On the
+   // photographs of Melges 32s the crew hang shoulder to shoulder and only the
+   // helmsman, by the tiller, has room to himself.
+   if(i)expect(x-outboard.members[i-1].x).toBeGreaterThan(i===1?1.2:.5);
   }
  }
  expect(result.inner.capsized||result.outboard.capsized).toBe(false);

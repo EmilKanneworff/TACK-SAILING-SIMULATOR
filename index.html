@@ -3731,7 +3731,7 @@ class SailingScene {
     if(m.racingYacht)this.buildRacerDeck(bow);
     else global.TackYacht.rig(this);
     if(m.racingYacht){
-      this.winches=[];for(const side of [-1,1])for(const x of m.crewOffsets.slice(1).map((dx,i)=>m.crewX+(dx+m.crewOffsets[i])/2)){const z=side*(c.halfWidth+.16),base=this.mesh(new T.CylinderGeometry(.14,.17,.15,16),mat.black,this.hull);base.position.set(x,deck+.11,z);this.mesh(new T.CylinderGeometry(.12,.12,.09,16),mat.metal,this.hull).position.set(x,deck+.22,z);for(let j=0;j<3;j++){const wrap=this.mesh(new T.TorusGeometry(.141,.013,5,24),this.mat('#b34d43'),this.hull);wrap.rotation.x=Math.PI/2;wrap.position.set(x,deck+.08+j*.025,z);}this.winches.push({x,z});}
+      this.winches=[];for(const side of [-1,1])for(const x of m.winchX){const z=side*(c.halfWidth+.16),base=this.mesh(new T.CylinderGeometry(.14,.17,.15,16),mat.black,this.hull);base.position.set(x,deck+.11,z);this.mesh(new T.CylinderGeometry(.12,.12,.09,16),mat.metal,this.hull).position.set(x,deck+.22,z);for(let j=0;j<3;j++){const wrap=this.mesh(new T.TorusGeometry(.141,.013,5,24),this.mat('#b34d43'),this.hull);wrap.rotation.x=Math.PI/2;wrap.position.set(x,deck+.08+j*.025,z);}this.winches.push({x,z});}
       this.mast=[];for(let i=0;i<16;i++){const a=deck+(this.rig.mastTop-deck)*i/16,b=deck+(this.rig.mastTop-deck)*(i+1)/16;const part=this.cylinder([this.mastX,a,0],[this.mastX,b,0],.10*(1-i/35),m.racingYacht?dark:mat.metal,this.hull);part.castShadow=true;this.mast.push(part);}
     }
     this.boomPivot=new T.Group();this.boomPivot.position.set(this.mastX,this.rig.boomY,0);this.hull.add(this.boomPivot);this.boom=this.cylinder([.015,0,0],[-this.rig.boomLength,0,0],.075,dark,this.boomPivot);this.boom.castShadow=true;
@@ -3788,7 +3788,7 @@ class SailingScene {
     if(!m.racingYacht)global.TackYacht.update(this,s);
     else if(jibUp){
       const jibClew=this.jibFoilerPoint(1,0,s);
-      for(let i=0;i<2;i++)this.updateLine(this.jibSheets[i],[jibClew,this.V(c.x1-.35,deck+.20,(i?1:-1)*(c.halfWidth+.16))]);
+      for(let i=0;i<2;i++)this.updateLine(this.jibSheets[i],[jibClew,this.V(m.winchX[1],deck+.20,(i?1:-1)*(c.halfWidth+.16))]);
     }
     for(const t of this.telltales){
       t.line.visible=!t.jib||jibUp;
@@ -4206,7 +4206,7 @@ class SailingScene {
     head.addScaledVector(up,-.065);
     this.rod(person.torso,hip,chest);
     // The vest is wider across the shoulders than it is deep.
-    const turn=body.facing===undefined?0:Math.PI/2+body.facing;
+    const turn=body.facing===undefined?body.twist||0:Math.PI/2+body.facing;
     if(turn)person.torso.rotateY(turn);
     person.rig.pose(body,person.torso.quaternion);
     person.belt.position.copy(hip);

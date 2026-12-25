@@ -1371,15 +1371,16 @@ function crewTravelMoment(s,c,side){
  const lever=travel.z*Math.cos(s.heel)+side*travel.y*Math.sin(s.heel);
  return c.crewMass*c.gravity*Math.max(0,Math.cos(s.pitch||0)*lever);
 }
-// The stance that puts this share of the Laser sailor's full reach to work.
-let laserReach=null;
-function laserStance(share){
- if(!laserReach){
-  const z=Array.from({length:41},(_,i)=>B.crewPose('laser',1+i/20,1).cg.z),span=z[40]-z[0];
-  laserReach=z.map(v=>(v-z[0])/span);
+// The stance that puts this share of the crew's full reach to work.
+const crewReach=new Map();
+function stanceFor(c,share){
+ let reach=crewReach.get(c.id);
+ if(!reach){
+  const z=Array.from({length:41},(_,i)=>B.crewPose(c.id,1+i/20,1).cg.z),span=z[40]-z[0];
+  crewReach.set(c.id,reach=z.map(v=>(v-z[0])/span));
  }
- let i=1;while(i<40&&laserReach[i]<share)i++;
- return 1+(i-1+clamp((share-laserReach[i-1])/Math.max(1e-6,laserReach[i]-laserReach[i-1]),0,1))/20;
+ let i=1;while(i<40&&reach[i]<share)i++;
+ return 1+(i-1+clamp((share-reach[i-1])/Math.max(1e-6,reach[i]-reach[i-1]),0,1))/20;
 }
 function automaticCrewTarget(s,c,controls,wind,sail,dt){
  const side=automaticCrewSide(s,wind,dt),limit=crewTravelMoment(s,c,side);
@@ -1400,8 +1401,11 @@ function automaticCrewTarget(s,c,controls,wind,sail,dt){
  const inTack=wind.tws>.6&&angle<23*DEG&&(Math.abs(controls.steer||0)>.19||Math.abs(s.omega)>.12);
  const crossingEye=inTack&&Math.abs(predicted)<19*DEG;
  const crossing=s.crewSideBlend*side<.46;
- const load=clamp(demand*side,0,1),extend=c.id==='laser'?laserStance(load):1+2*((load+.05)**.57-.1813)/.8469;
- const pose=crossingEye?1:crossing&&Math.abs(predicted)<21*DEG?Math.min(1.25,extend):extend;
+ const load=clamp(demand*side,0,1),extend=c.id==='laser'||c.racingYacht?stanceFor(c,load):1+2*((load+.05)**.57-.1813)/.8469;
+ // The racer's four hang in their trapezes as long as the wind presses from the
+ // side. On a run they sit on the rail, where the sheets and the tiller are.
+ const outermost=c.racingYacht?3-smooth(100*DEG,125*DEG,angle):3;
+ const pose=crossingEye?1:crossing&&Math.abs(predicted)<21*DEG?Math.min(1.25,extend):Math.min(extend,outermost);
  s.crewSide=side;
  s.crewPose=Math.round(pose);
  if(c.id==='laser'&&(crossingEye||crossing))(s.crewTransfer??={}).phase=crossing?'crossing':'prepare';
@@ -1447,8 +1451,8 @@ function updateCrew(s,controls,env,dt,sail){
   automatic?9:inward?c.crewPoseReturnAcceleration:c.crewPoseAcceleration,automatic?.13:inward?c.crewPoseReturnResponse:c.crewPoseResponse,dt);
  crewMotion(s,'crewSideBlend','crewSideVelocity',s.crewSide,automatic?Math.min(2.15,c.crewCrossRate??2.15):c.crewSideRate,
   automatic?9:c.crewSideAcceleration,automatic?.14:c.crewSideResponse,dt);
- // Planing, the sailor slides aft to keep the bow up.
- const foreAft=s.capsized||s.recovering?0:automatic?(c.planingTrim?-smooth(2.6,4.2,Math.hypot(s.vx,s.vy)):0):target.foreAft;
+ // Planing, the crew move aft to keep the bow up: Froude number .42 to .68.
+ const foreAft=s.capsized||s.recovering?0:automatic?(c.planingTrim?-smooth(...c.planingTrim,Math.hypot(s.vx,s.vy)):0):target.foreAft;
  crewMotion(s,'crewForeAft','crewForeAftVelocity',foreAft,2.5,10,.18,dt);
  updateCrewOverboard(s,c,env,dt);
  if(c.kind==='foiler'){const people=B.foilerCrewPositions(s),sum=people.reduce((n,p)=>n+p.mass,0);s.crewStations=people;s.crewCG=people.reduce((v,p)=>({x:v.x+p.x*p.mass/sum,y:v.y+p.y*p.mass/sum,z:v.z+p.z*p.mass/sum}),{x:0,y:0,z:0});s.crew=s.crewCG.z;s.crewJoints=null;}
