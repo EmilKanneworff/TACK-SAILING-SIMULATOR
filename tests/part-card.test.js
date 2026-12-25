@@ -17,7 +17,7 @@ const PARTS = {
   laser: { main: ['Rul storsejlet ind', ...REEF, ...SHEET, 'vang', 'release'], vang: [], board: ['Nede', 'Halvt', 'Oppe'], rudder: ['Løft roret op', ...HELM],
     anchor: ANCHOR, berth: BERTH, crew: ['Inde', 'Kant', 'Hæng', ...CREW] },
   dinghy: { main: ['Tag storsejlet ned', ...REEF, ...SHEET, 'vang', 'traveller', 'release'], jib: ['Rul fokken ind', ...SHEET, 'release', 'heaveTo'],
-    gennaker: ['Sæt gennakeren', ...SHEET], vang: [], traveller: [], rudder: HELM, anchor: ANCHOR, berth: [...BERTH, 'Sæt fendere ud'], crew: CREW, fenders: ['Sæt fendere ud'] },
+    gennaker: ['Sæt gennakeren', ...SHEET], vang: [], traveller: [], rudder: HELM, engine: ['Start motoren, og tag sejlene ned'], anchor: ANCHOR, berth: [...BERTH, 'Sæt fendere ud'], crew: CREW, fenders: ['Sæt fendere ud'] },
   yacht: { main: ['Tag storsejlet ned', ...REEF, ...SHEET, 'vang', 'traveller', 'preventer', 'release'], jib: ['Rul fokken ind', ...SHEET, 'release', 'heaveTo'],
     bag: ['Sæt Code 0', 'Sæt gennakeren', 'Sæt spileren'], vang: [], traveller: [], rudder: HELM, pilot: [...PILOT, ...HELM], engine: ['Start motoren, og tag sejlene ned'],
     anchor: ANCHOR, berth: [...BERTH, 'Gør fast ved bøjen', 'Sæt fendere ud'], crew: CREW, fenders: ['Sæt fendere ud'] },

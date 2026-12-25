@@ -11,7 +11,7 @@ test.use({ launchOptions: { executablePath: process.env.CHROME_PATH || '/Applica
 
 const GEAR = {
   laser: ['release', 'vang', 'board', 'rudder', 'anchor', 'berth'],
-  dinghy: ['furl', 'release', 'heaveTo', 'vang', 'traveller', 'anchor', 'berth', 'fenders'],
+  dinghy: ['furl', 'release', 'heaveTo', 'vang', 'traveller', 'engine', 'anchor', 'berth', 'fenders'],
   yacht: ['furl', 'release', 'heaveTo', 'vang', 'traveller', 'preventer', 'engine', 'pilot', 'anchor', 'berth', 'fenders', 'mooring'],
   ac75: ['release', 'anchor', 'berth'],
   ac72: ['release', 'anchor', 'berth'],
@@ -117,8 +117,8 @@ test('keys give the same orders as the buttons', async ({ page }) => {
   expect((await press('KeyU')).rudderUp).toBe(true);
 });
 
-test('M starts the yacht engine with the sails down, and M again sets them as they were', async ({ page }) => {
-  await sail(page, 'yacht'); await openWater(page, { vx: 2 });
+for (const boat of ['yacht', 'dinghy']) test('M starts the ' + boat + ' engine with the sails down, and M again sets them as they were', async ({ page }) => {
+  await sail(page, boat); await openWater(page, { vx: 2 });
   const field = page.locator('#gearDock [data-family=engine]'), lever = page.locator('#engineLever');
   const now = () => page.evaluate(() => { const s = SAILING_GAME.state; return { engine: TackGear.command.engine, main: s.sailSet?.main ?? 1, jib: s.sailSet?.jib ?? 1, reef: Math.round(s.cruiserRig?.reefTarget ?? 0) }; });
   await page.locator('#reefSetting').selectOption('1'); await page.clock.runFor(2500);

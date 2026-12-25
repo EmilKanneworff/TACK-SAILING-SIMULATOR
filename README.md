@@ -217,14 +217,14 @@ Hver båd viser kun det udstyr, den har. Knapperne ligger i bundbjælken. Alt ka
 | O | Bomsikring | | | ja | | |
 | J | Sværd | ja | | | | |
 | U | Ror op og ned | ja | | | | |
-| M | Motor til og fra. Sejlene tages ned og sættes igen | | | ja | | altid til |
+| M | Motor til og fra. Sejlene tages ned og sættes igen | | ja | ja | | altid til |
 | P | Autopilot | | | ja | | ja |
 | Y, 8, 9 | Anker, kortere og længere line | ja | ja | ja | ja | ja |
 | 4 | Fortøj ved bro | ja | ja | ja | ja | M |
 | 6 | Fendere | | ja | ja | | ja |
 | 5 | Bøje | | | ja | | |
 
-Når motoren er til, styres Turbåd 43 som færgen: ↑ og ↓ flytter gashåndtaget og standser i neutral, N eller mellemrum er neutral, og X bremser. Håndtaget er det samme på begge både og ligger i `assets/ferry-bridge.js`; `assets/engine-lever.js` tilføjer sejlene. Trykker du M igen, sættes de sejl, der stod før, og blæser det 10 m/s eller mere, foreslår spillet et reb.
+Når motoren er til, styres Turbåd 43 og Racer 32 som færgen: ↑ og ↓ flytter gashåndtaget og standser i neutral, N eller mellemrum er neutral, og X bremser. Håndtaget er det samme på begge både og ligger i `assets/ferry-bridge.js`; `assets/engine-lever.js` tilføjer sejlene. Trykker du M igen, sættes de sejl, der stod før, og blæser det 10 m/s eller mere, foreslår spillet et reb.
 
 Værktøjerne står samlet i `assets/gear-panel.js`, og `assets/gear-view.js` tegner udstyret på båden. `assets/gear-dock.js` samler knapperne i bundbjælken: ét felt for hver gruppe (Sejltrim, Sværd og ror, Havn), som folder ud over bjælken ligesom Reb. `assets/part-grips.js` ved, hvor på båden hver del sidder, `assets/part-actions.js` giver en liste over alt, delen kan, og `assets/part-card.js` viser listen som et kort ved delen. Kræfterne er beskrevet i `docs/udstyr.md`, og ordrerne i `docs/udstyr-aftale.md`.
 
