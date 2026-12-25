@@ -107,7 +107,7 @@
   laser:make('laser','Laserjolle','4,23 meter. Let skrog, stort sejl og aktiv balance.',{
    length:4.23,referenceWaterline:3.81,beam:1.37,hullDepth:.34,deckY:.245,planing:true,planingAreaFraction:.12,planingLiftSlope:1.2,planingMaxWeightFraction:.70,
    planingStrips:[[-.60,.28],[0,.44],[.60,.28]],
-   pressureTwist:38*D,pressureFlattening:.4,pressureTwistFrom:49,pressureTwistFull:169,crewHikingInset:.08,crewHikingLean:1.27,crewForeAftRange:.70,planingTrim:[2.6,4.2],crewCrossRate:2.05,boomSwingRate:4.4,
+   pressureTwist:38*D,pressureFlattening:.4,pressureTwistFrom:49,pressureTwistFull:169,crewHikingInset:.08,crewHikingLean:1.27,crewForeAftRange:.70,crewRoll:26*D,planingTrim:[2.6,4.2],crewCrossRate:2.05,boomSwingRate:4.4,
    crewPoseRate:4.2,crewPoseAcceleration:30,crewPoseResponse:.10,
    crewPoseReturnRate:4.8,crewPoseReturnAcceleration:38.4,crewPoseReturnResponse:.095,
    crewSideRate:3.55,crewSideAcceleration:17,crewSideResponse:.09,
