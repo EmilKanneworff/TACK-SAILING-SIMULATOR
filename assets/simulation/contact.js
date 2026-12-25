@@ -96,7 +96,7 @@ function lying(cx,cy,[x,y,bearing,L,kind]){
  if(kind===2){for(const [u,h] of [[-.3,20],[-.02,22],[.24,20.5]])mast(u,.2,deck+h);const [a,b]=at(.44*L,0),[u,v]=at(.68*L,0);bar('moored','moored','timber',a,b,u,v,.15,deck+1.1,deck+2.7);}
 }
 // A round post that stands for a square one: as much wood on every side.
-const square=.56;
+const square=.56,BACK=[false,false,false,true];
 function build(){
  shapes=[];
  const W=world(),chart=root.SeaChart,slip=root.SailingSlipway;if(!chart)return;
@@ -176,9 +176,10 @@ function build(){
     const town=port.radius>200,angle=[dx/len,dy/len],n=Math.max(1,Math.round(len/3.2)),free=(u,v)=>!slip||Math.abs(slip.local(u,v).v)>slip.wall.at+.9||Math.abs(slip.local(u,v).u)>4;
     // Their sides are taken slanting, so that a boat slides along the quay past
     // them and does not hook on each.
+    // The side that sits in the wall lets nothing in and pushes nothing out.
     const stud=(run,out,along,across,low,high,matter)=>{
      const u=a.x+dx*run/len,v=a.y+dy*run/len,far=out+across/2,at=(t,o)=>[u+angle[0]*t+nx*o,v+angle[1]*t+ny*o];
-     if(free(u+nx*out,v+ny*out))block('quay','quay',matter,[at(-along/2-far*.8,-.1),at(-along/2,far),at(along/2,far),at(along/2+far*.8,-.1)],low,high,{rests:true});
+     if(free(u+nx*out,v+ny*out))block('quay','quay',matter,[at(-along/2-far*.8,-.1),at(-along/2,far),at(along/2,far),at(along/2+far*.8,-.1)],low,high,{rests:true,open:BACK});
     };
     for(let k=0;k<=n;k++)if(!town||k%2===0)stud(len*k/n,.10,.24,.22,-3,port.deck-(town?.25:.1),'timber');
     if(port.id==='faaborg-havn')for(let run=5;run<len-1;run+=5.5)stud(run,.17,.75,.26,.25,1,'rubber');
