@@ -52,7 +52,9 @@ function create(ctx,destination){
   const hit=clamp(number(m.slam)/2.6,0,1.1);if(hit>tapped+.12&&hit>.16&&t-struckAt>.12){burst(g.knock,1.25*hit,.005,.055,t);struckAt=t;}tapped=hit>tapped?hit:tapped*.85;
   // The battens snap over when the sail fills on its new side, and at each pump.
   const belly=number(rig.belly);if(Math.sign(belly)!==Math.sign(seen.belly)&&Math.abs(belly)>.12){burst(g.crack,.5*smooth(2,9,wind),.004,.05,t);seen.belly=belly;}
-  if(m.act!==seen.act){if(m.act==='swim')burst(g.splash,.95,.03,.42,t);if(seen.act==='climb'&&m.act==='sail')burst(g.crack,.3,.006,.07,t);seen.act=m.act;}
+  // The sailor goes in with a splash as hard as the fall.
+  if(m.fly?.wet&&!seen.wet&&m.act==='fall'){burst(g.splash,.45+.12*number(m.fly.hit),.02,.40,t);seen.wet=true;}
+  if(m.act!==seen.act){if(m.act==='swim'&&!seen.wet)burst(g.splash,.95,.03,.42,t);seen.wet=false;if(seen.act==='climb'&&m.act==='sail')burst(g.crack,.3,.006,.07,t);seen.act=m.act;}
  }
  function stop(){if(!g)return;for(const s of g.sources)s.stop();for(const n of [...g.sources,...g.nodes])n.disconnect();g=null;connected=false;quietAt=0;}
  return {update,stop};
