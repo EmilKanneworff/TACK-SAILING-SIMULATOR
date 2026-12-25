@@ -17,9 +17,11 @@ function mix(n,t){
 }
 class SailView{
  constructor(scene){
-  this.scene=scene;this.net=null;this.grids=new Map();this.point=scene.V(0,0,0);
+  this.scene=scene;this.net=null;this.grids=new Map();this.spots=new Map();this.point=scene.V(0,0,0);
   this.x=new Float64Array(NODES);this.y=new Float64Array(NODES);this.z=new Float64Array(NODES);
-  this.line=[new Float64Array(WIDE),new Float64Array(WIDE),new Float64Array(WIDE)];
+  // Which way the cloth faces at every node. The head has one for each column.
+  this.face=[0,1,2].map(()=>new Float64Array(NODES+COLS));
+  this.line=Array.from({length:6},()=>new Float64Array(WIDE));
   this.aft=this.out=this.boom=this.rise=0;
  }
  // Take over the net at a moment between its last two steps. A boat without
@@ -47,36 +49,61 @@ class SailView{
  }
  // Where a place in the sail is: u from luff to leech, v from foot to head.
  at(u,v,to=this.point){
-  const a=mix(COLS,u),b=mix(ROWS,v);let x=0,y=0,z=0;
-  for(let j=0;j<=ROWS;j++)if(b[j])for(let i=0;i<WIDE;i++){
-   const n=j===ROWS?HEAD:j*WIDE+i,w=b[j]*a[i];x+=w*this.x[n];y+=w*this.y[n];z+=w*this.z[n];
-  }
+  const {n,w}=this.spot(u,v);let x=0,y=0,z=0;
+  for(let i=0;i<n.length;i++){const k=n[i],f=w[i];x+=f*this.x[k];y+=f*this.y[k];z+=f*this.z[k];}
   return to.set(x,y,z);
+ }
+ // The nodes round a place and how much each counts. The same places are asked
+ // for in every picture.
+ spot(u,v){
+  const key=Math.round(u*1e5)*2e5+Math.round(v*1e5);let spot=this.spots.get(key);
+  if(!spot){
+   const a=mix(COLS,u),b=mix(ROWS,v),share=new Map();
+   for(let j=0;j<=ROWS;j++)for(let i=0;i<WIDE;i++){const f=b[j]*a[i],n=j===ROWS?HEAD:j*WIDE+i;if(f)share.set(n,(share.get(n)||0)+f);}
+   spot={n:Uint8Array.from(share.keys()),w:Float64Array.from(share.values())};
+   this.spots.set(key,spot);
+  }
+  return spot;
  }
  weights(rows,cols){
   const key=rows*100+cols;let g=this.grids.get(key);
   if(!g){
-   g={up:Array.from({length:rows+1},(_,j)=>mix(ROWS,j/rows)),along:Array.from({length:cols+1},(_,i)=>mix(COLS,i/cols))};
+   g={up:Array.from({length:rows+1},(_,j)=>mix(ROWS,j/rows)),along:Array.from({length:cols+1},(_,i)=>{const w=mix(COLS,i/cols),first=w.findIndex(v=>v);let last=COLS;while(!w[last])last--;return {first,share:w.slice(first,last+1)};})};
    this.grids.set(key,g);
   }
   return g;
  }
+ // The way every node faces, square to the lines through its neighbours.
+ turnFaces(){
+  const {x,y,z,face:[fx,fy,fz]}=this;
+  for(let j=0;j<ROWS;j++)for(let i=0;i<WIDE;i++){
+   const n=j*WIDE+i,l=i?n-1:n,r=i<COLS?n+1:n,d=j?n-WIDE:n,u=j===ROWS-1?HEAD:n+WIDE;
+   const ax=x[r]-x[l],ay=y[r]-y[l],az=z[r]-z[l],bx=x[u]-x[d],by=y[u]-y[d],bz=z[u]-z[d];
+   const cx=az*by-ay*bz,cy=ax*bz-az*bx,cz=ay*bx-ax*by,q=1/(Math.sqrt(cx*cx+cy*cy+cz*cz)+1e-12);
+   fx[n]=cx*q;fy[n]=cy*q;fz[n]=cz*q;
+  }
+  for(const f of this.face)f.copyWithin(HEAD,HEAD-WIDE,HEAD);
+ }
  fill(mesh){
-  const {rows,cols}=mesh.userData.grid,{up,along}=this.weights(rows,cols),p=mesh.geometry.attributes.position,a=p.array,[lx,ly,lz]=this.line;
+  const {rows,cols}=mesh.userData.grid,{up,along}=this.weights(rows,cols),{position}=mesh.geometry.attributes;
+  const normal=mesh.geometry.attributes.normal||mesh.geometry.setAttribute('normal',position.clone()).attributes.normal,a=position.array,b=normal.array;
+  const [lx,ly,lz,mx,my,mz]=this.line,{x:X,y:Y,z:Z,face:[fx,fy,fz]}=this;
+  this.turnFaces();
   let o=0;
   for(let j=0;j<=rows;j++){
-   const w=up[j];lx.fill(0);ly.fill(0);lz.fill(0);
+   const w=up[j];for(const line of this.line)line.fill(0);
    for(let k=0;k<=ROWS;k++){
     const f=w[k];if(!f)continue;
-    for(let i=0;i<WIDE;i++){const n=k===ROWS?HEAD:k*WIDE+i;lx[i]+=f*this.x[n];ly[i]+=f*this.y[n];lz[i]+=f*this.z[n];}
+    for(let i=0,m=k*WIDE;i<WIDE;i++,m++){const n=k===ROWS?HEAD:m;lx[i]+=f*X[n];ly[i]+=f*Y[n];lz[i]+=f*Z[n];mx[i]+=f*fx[m];my[i]+=f*fy[m];mz[i]+=f*fz[m];}
    }
-   for(let i=0;i<=cols;i++){
-    const q=along[i];let x=0,y=0,z=0;
-    for(let k=0;k<WIDE;k++){const f=q[k];if(f){x+=f*lx[k];y+=f*ly[k];z+=f*lz[k];}}
-    a[o++]=x;a[o++]=y;a[o++]=z;
+   for(let i=0;i<=cols;i++,o+=3){
+    const {first,share:q}=along[i];let x=0,y=0,z=0,u=0,v=0,t=0;
+    for(let k=0;k<q.length;k++){const f=q[k],n=first+k;x+=f*lx[n];y+=f*ly[n];z+=f*lz[n];u+=f*mx[n];v+=f*my[n];t+=f*mz[n];}
+    const l=1/(Math.sqrt(u*u+v*v+t*t)+1e-12);
+    a[o]=x;a[o+1]=y;a[o+2]=z;b[o]=u*l;b[o+1]=v*l;b[o+2]=t*l;
    }
   }
-  p.needsUpdate=true;mesh.geometry.computeVertexNormals();
+  position.needsUpdate=normal.needsUpdate=true;
  }
  // The mast bends from the gooseneck up, in the shape of its own tubes.
  mastAt(y,to=this.scene.V(0,0,0)){
