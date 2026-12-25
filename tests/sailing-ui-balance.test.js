@@ -23,7 +23,7 @@ test('navigation, map and sailing controls fit without overlaps',async({page})=>
    const rect=id=>document.getElementById(id).getBoundingClientRect().toJSON();
    return {map:rect('courseCard'),dock:rect('sailingDock'),coach:rect('coach'),
     buttons:['cameraButton','boatMenuButton','settingsButton','raceButton','preferencesButton'].map(rect),
-    trim:rect('sheetControl'),pose:rect('balanceCard')};
+    trim:rect('sheetControl'),pose:rect('gearDials')};
   });
   expect(r.map.right).toBeLessThanOrEqual(width);
   expect(r.map.top).toBeLessThan(20);
