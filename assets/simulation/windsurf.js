@@ -90,6 +90,8 @@ function prepare(s,c,control,dt){
   // Eased by the feel of the sail, which leans and moves with him.
   const now=m.pull.angle*m.lee,close=!turn&&!hard&&m.act==='sail'&&aws>.5;
   let sheet=clamp(close?r.sheet*m.lee+clamp(now-angle,-.25,.25):free-angle,SHUT,OUT);
+  // Where the sail pulls best without lifting him off his feet, for the dock.
+  m.best=ease(m.best??0,m.lee*clamp(free-Math.min(BEST,cap),SHUT,OUT),dt,.25);
   m.over=ease(m.over,hard&&m.act==='sail'?Math.max(0,m.hold-1.08):0,dt,.18);
   m.power=turn?1-smooth(0,.22,u)+smooth(.72,1,u):move(m.power,1,dt/.6);
   if(m.order<.03&&!hard)sheet=clamp(free,SHUT,OUT);
@@ -226,6 +228,9 @@ function forces(s,c,a,wind,P,env,dt){
   out.add({x:.0,y:-.05,z:0},-drag*q*way,-drag*1.6*q*(vx*a.rx+vy*a.ry),0);
   out.yaw=P.forceMoment(s,s.hydro?.cg||V(-.1,0,0),out.forward,out.side,out.vertical).yaw+clamp(80*across,-60,60)*smooth(.3,1.2,m.rider.away)-34*s.omega;
   out.roll+=clamp(-mix(320,850,on)*(s.heel||0)-mix(45,170,on)*(s.heelRate||0),-reach,reach);out.pitch+=clamp(-mix(200,700,on)*(s.pitch||0)-mix(30,110,on)*(s.pitchRate||0),-reach,reach);
+  // Alone on her foil at speed she would dive nose first. The tail wing keeps
+  // her level until the wing has let go of her.
+  if(c.foil&&m.borne>.05){const even=P.forceMoment(s,s.hydro?.cg||V(-.1,0,0),out.forward,out.side,out.vertical);out.pitch=even.pitch+clamp(-1100*(s.pitch||0)-320*(s.pitchRate||0),-700,700);out.roll=even.roll+clamp(-900*(s.heel||0)-220*(s.heelRate||0),-500,500);}
  }
  // The wind on the sailor.
  const h=c.windage,q=.5*c.airDensity*Math.hypot(air0.f,air0.r),seen=m.rider.on?1-.35*m.strap:.25;out.add({x:h.point.x,y:h.point.y,z:(s.crewCG?.z||0)},q*h.front*air0.f*seen,q*h.side*air0.r*seen,0);
@@ -353,5 +358,13 @@ function body(s,c){
  const cg=V(0,0,0);for(const v of segments)for(const q of ['x','y','z'])cg[q]+=v.p[q]*v.mass/c.crewMass;
  return {...p,cg,segments,lean:0,degree:1,side:-m.lee};
 }
-root.SailingBoard={create,prepare,forces,hull,body,frame,press,section,onRig,centre,grip,STANCE,FALL,TIMES:{TACK,GYBE,FALL,ROUND,READY,LIFT,CLIMB,HAUL}};
+// Between two moments of the same craft, for the picture. The sail goes the way
+// it went, also when it swings round over the nose.
+function tween(a,b,t){
+ if(!a?.rig||!b?.rig||a.act!==b.act)return b;
+ const rig={...b.rig};for(const k in rig)rig[k]=k==='sheet'?wrap(a.rig[k]+wrap(b.rig[k]-a.rig[k])*t):mix(a.rig[k],b.rig[k],t);
+ const m={...b,rig};for(const k of ['since','lean','strap','lift','pump','breath'])if(Number.isFinite(a[k])&&(k!=='since'||b[k]>=a[k]))m[k]=mix(a[k],b[k],t);
+ return m;
+}
+root.SailingBoard={create,between:tween,prepare,forces,hull,body,frame,press,section,onRig,centre,grip,STANCE,FALL,TIMES:{TACK,GYBE,FALL,ROUND,READY,LIFT,CLIMB,HAUL}};
 });

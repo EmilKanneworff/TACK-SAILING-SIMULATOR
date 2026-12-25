@@ -169,6 +169,7 @@
       return way>37?['Fuld fart','Små bevægelser med rattet er nok nu',false]:way>28?['Marchfart','Motorerne går roligt, og båden ligger godt',false]:['Båden planer','Styr med ← og →',false];
     }
   };
+  // A craft with a file of its own adds itself here. See windsurf-helm.js.
   const CRAFT={rib:RIB,jetski:JETSKI,mahogni:MAHOGNI};
 
   class CraftHelm extends global.TackLever{
@@ -186,12 +187,20 @@
     }
     // The words and buttons of the craft that has the helm now.
     fit(craft){
-      this.shown=craft;this.helpPage.innerHTML=page(craft.help);this.trim.fit(craft.trim||undefined);this.trim.box.hidden=craft.trim===false;
+      this.fitted=craft;this.helpPage.innerHTML=page(craft.help);this.trim.fit(craft.trim||undefined);this.trim.box.hidden=craft.trim===false;
       const q=(s)=>this.panel.querySelector(s),spin=craft.side||SPIN;
       ['KeyQ','KeyE'].forEach((code,i)=>{const b=q('[data-press='+code+']'),[word,title]=spin[i];b.title=title;b.setAttribute('aria-label',title+'. Hold nede');b.childNodes[i?0:1].textContent=i?word+' ':' '+word+' ';});
-      for(const name of ['lights','horn']){const b=q(name==='horn'?'[data-press=KeyT]':'[data-order=lights]');b.hidden=!!craft.hide?.includes(name);}
+      for(const name of ['lights','moor','horn']){const b=q(name==='horn'?'[data-press=KeyT]':'[data-order='+name+']');b.hidden=!!craft.hide?.includes(name);}
+      const horn=q('[data-press=KeyT]'),[word,told]=craft.horn||['Horn',''];horn.firstChild.textContent=word+' ';horn.title=told;horn.setAttribute('aria-label',word+'. Hold nede');
+      q('[data-stand]').firstChild.textContent=(craft.stopWord||'Brems')+' ';this.fitLever(craft.lever);craft.fit?.(this);
       q('[data-stand]').title=craft.stand||STAND;const [face,title]=craft.hold||this.stopFace;this.stopButton.textContent=face;this.stopButton.title=title;
     }
+    // What the lever is called, and how far it goes. A sail has no astern.
+    fitLever({label='Motor',title,aria,low=-1}={}){
+      const s=this.slider;this.leverWords??=[s.title,s.getAttribute('aria-label')];document.querySelector('#craftLever .dock-label').textContent=label;
+      s.min=low*100;s.title=title||this.leverWords[0];s.setAttribute('aria-label',aria||this.leverWords[1]);
+    }
+    push(change){const stop=super.push(change),low=this.craft?.lever?.low;if(low!=null)this.order.throttle=Math.max(low,this.order.throttle);return stop;}
     // For the card beside a part that is pressed on the boat itself.
     get id(){return 'craft';}
     get names(){return this.craft.names;}
@@ -202,7 +211,7 @@
     }
     actionsFor(card,c,part){return this.craft.actions[part]?.(card,c);}
     get craft(){return CRAFT[this.api.boat()]||null;}
-    reset(){this.neutral();this.trim.reset();this.order=fresh();this.held.clear();this.leverHeld=0;this.taps=[];}
+    reset(){this.neutral();this.trim.reset();this.order=fresh();this.held.clear();this.leverHeld=0;this.taps=[];this.craft?.begin?.(this);}
     release(){this.held.clear();this.trim.release();}
     toggle(name){
       if(name==='trimAuto'){this.trim.toggle();return;}
@@ -216,7 +225,8 @@
     key(code){
       if(SHIFT.includes(code)){this.trim.shift=true;return true;}
       if(LEVER[code]&&(!this.trim.shift||this.craft.trim===false))this.taps.push(LEVER[code]);
-      if(code==='KeyM'){this.toggle('moor');return true;}
+      if(this.craft.key?.(code,this))return true;
+      if(code==='KeyM'){if(!this.craft.hide?.includes('moor'))this.toggle('moor');return true;}
       if(code==='KeyL'){if(!this.craft.hide?.includes('lights'))this.toggle('lights');return true;}
       if(code==='KeyO'){if(this.craft.trim!==false)this.toggle('trimAuto');return true;}
       if(code==='KeyN'){if(this.craft.spring)this.toggle('cruise');else this.neutral();return true;}
@@ -239,7 +249,7 @@
       // Power on her lines lets them go, so she never pulls at the quay.
       if(Math.abs(o.throttle)>.08&&this.api.berthed()){this.api.moor(false);this.api.toast('Trosserne kastes',3);}
       const down=c=>this.held.has(c)?1:0;
-      return {throttle:Math.abs(o.throttle)<.03&&!push?0:o.throttle,bow:down('KeyE')-down('KeyQ'),lights:o.lights,horn:!!down('KeyT'),trim,trimAuto:this.trim.auto};
+      return {throttle:Math.abs(o.throttle)<.03&&!push?0:o.throttle,bow:down('KeyE')-down('KeyQ'),lights:o.lights,horn:!!down('KeyT'),trim,trimAuto:this.trim.auto,...this.craft?.orders?.(state,this)};
     }
     // Open while it is held, and shut soon after it is let go. A key that is
     // struck and let go between two steps still counts as a short pull.
@@ -256,17 +266,18 @@
     }
     // The cord on the helmsman's wrist stops the engines when she goes over.
     notices(state){
-      if(state.capsized||state.recovering||state.motor?.rider?.on===false)this.neutral();
-      if(state.motor?.notice==='thrown')this.api.toast('Føreren faldt af · snoren stoppede motoren',3);
-      if(state.motor?.notice==='aboard')this.api.toast('Oppe igen. Giv gas, når du er klar',2.5);
+      const own=this.craft?.falls;
+      if(!own&&(state.capsized||state.recovering||state.motor?.rider?.on===false))this.neutral();
+      if(state.motor?.notice==='thrown')this.api.toast(own?own.thrown(state):'Føreren faldt af · snoren stoppede motoren',3);
+      if(state.motor?.notice==='aboard')this.api.toast(own?own.aboard(state):'Oppe igen. Giv gas, når du er klar',2.5);
     }
     neutral(){super.neutral();if(this.order)this.order.cruise=false;}
     update(state){
       const craft=this.craft,m=state.motor;document.body.classList.toggle('craft-mode',!!craft);
-      if(craft&&craft!==this.shown)this.fit(craft);this.easy=state.crewDifficulty!=='hard';
+      if(craft&&craft!==this.fitted)this.fit(craft);this.easy=state.crewDifficulty!=='hard';
       if(!craft||!m?.engines)return;
       const set=this.api.setText,fast=!!this.api.berthed(),word=craft.word?.(state,this)||this.word(state,fast);
-      this.showSlider();set(this.orderText,word);this.slider.setAttribute('aria-valuetext',word);this.showShaft(clamp(m.shaft||0,-1,1));this.showStand();
+      this.showSlider();set(this.orderText,word);this.slider.setAttribute('aria-valuetext',word);if(craft.gauge)this.showBar(0,clamp(craft.gauge(m),0,1));else this.showShaft(clamp(m.shaft||0,-1,1));this.showStand();
       for(const b of this.panel.querySelectorAll('[data-order]')){
         const face=this.face(b.dataset.order),label=b.querySelector('span');b.setAttribute('aria-pressed',String(face.on));if(label)set(label,face.label);
       }
@@ -275,6 +286,8 @@
       this.trim.show(m,this.trimPush);
       craft.readings(m).forEach((text,i)=>set(this.status[i],text));
     }
+    // A bar from the left end, for a lever without a middle.
+    showBar(from,to){const a=(from*100).toFixed(1)+'%',b=(to*100).toFixed(1)+'%';if(this.bar!==a+b){this.bar=a+b;this.slider.style.setProperty('--from',a);this.slider.style.setProperty('--to',b);this.shown=null;}}
     advice(state){
       if(!state.motor?.engines)return null;
       return this.api.berthed()?['Båden er fortøjet','Giv frem med ↑. Trosserne kastes af sig selv',false]:this.craft.advice(state,this);
@@ -291,6 +304,12 @@
     // The words the page shows about her elsewhere.
     get cameraWords(){return this.craft.craft?.camera||'BOVPROPEL Q / E · RAMPE F · FORTØJ M';}
     difficultyWords(easy){return (this.craft.craft||(this.ferry.active?FERRY:null))?.difficulty[easy?'easy':'hard'];}
+    get groundWords(){return this.craft.craft?.ground||'Bak stille ud mod dybere vand';}
+    get rescueWords(){return this.craft.craft?.rescue||'Motoren er stoppet';}
+    // What the short dock says: a word for how hard she works, and what it is.
+    get work(){return this.craft.craft?.work?.(this.craft)||null;}
+    // A sail in the picture of the dock, or nothing for an engine.
+    sail(state){return this.craft.craft?.sail?.(state)||null;}
     get quayWords(){return this.craft.craft?.quay||'Sæt motoren i neutral, og skub fri med bovpropellen';}
     cameraName(mode){return (this.craft.craft?.cameras||(this.ferry.active?{2:'Agter',4:'Styrehus'}:{}))[mode];}
     get order(){return this.now.order;}
@@ -305,5 +324,6 @@
     release(){this.ferry.release();this.craft.release();}
     update(state){this.ferry.update(state);this.craft.update(state);}
   }
+  Helms.CRAFT=CRAFT;Helms.page={ahead,KNOT,DEG};
   global.TackHelms=Helms;
 })(globalThis);
