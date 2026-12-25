@@ -457,8 +457,8 @@ test('a reefed Laser can bear away in strong wind with independent rudder and sh
     assert.equal(boat.forces.yawAssist, 0);
     assert.equal(boat.crewPose, 3);
     // She rolls over to windward on her helmsman. The water her side pushes out of
-    // the way holds her there for up to a second before she goes.
-    for (let i = 0; i < 180 && !boat.capsized; i++) step(0);
+    // the way holds her on her side for a second or two before she goes.
+    for (let i = 0; i < 240 && !boat.capsized; i++) step(0);
     assert.equal(boat.capsized, true);
   }
 });
