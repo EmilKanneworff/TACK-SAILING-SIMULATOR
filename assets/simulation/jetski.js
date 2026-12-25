@@ -31,7 +31,7 @@ function prepare(s,c,control,dt){
  const over=s.capsized||s.recovering;
  if(r.on&&over){r.on=false;r.away=0;r.side=Math.sign(s.heel)||1;m.notice='thrown';}
  if(!r.on){r.away+=dt;if(over)r.away=Math.min(r.away,BACK*.72);if(r.away>=BACK){r.on=true;m.notice='aboard';}}
- m.off=!r.on||!!(s.tow&&!s.tow.aboard);if(m.off)m.order=0;
+ m.off=!r.on||!!(s.tow&&!s.tow.started);if(m.off)m.order=0;
  m.throttle=m.order;
  // On Easy the rider lets go of some of the lever in the air and in a turn.
  const gas=easy?(m.aloft>.1?.35:1)*(1-.38*Math.abs(steer)*smooth(15,28,way)):1;
@@ -92,6 +92,15 @@ function forces(s,c,a,wind,P,env,dt){
   const u=hit.relativeX*a.fx+hit.relativeY*a.fy,r=hit.relativeX*a.rx+hit.relativeY*a.ry,down=-hit.relativeZ,deep=Math.min(hit.depth,.30),area=deep*T.length;
   const lift=.5*rho*(T.lift*area*(u*u+(r*side>0?T.slide*r*r:0))+T.slam*Math.max(0,down)*Math.abs(down)*Math.max(area,.1))+(down<0?0:900*deep*down);
   out.add(at,-.5*rho*T.drag*area*u*Math.abs(u),-.5*rho*.6*area*r*Math.abs(r),lift);
+ }
+ // The bow flares out over the chine. Run into a wave it throws the water down
+ // and aside, and that carries her up and over instead of through.
+ const F=c.flare,cf=Math.cos(F.angle),sf=Math.sin(F.angle),nose=P.bodyOffset(s,{x:sf,y:-cf,z:0});
+ for(const [x,y,z] of F.at)for(const side of [-1,1]){
+  const at={x,y,z:side*z},hit=P.waterContact(s,at,env);if(hit.depth<=0)continue;
+  const press=nose.f*(hit.relativeX*a.fx+hit.relativeY*a.fy)+nose.r*(hit.relativeX*a.rx+hit.relativeY*a.ry)+nose.up*hit.relativeZ;if(press<=0)continue;
+  const load=Math.min(F.most*c.mass*c.gravity,.5*rho*F.press*F.length*Math.min(hit.depth,F.height)*press*press);
+  out.add(at,-nose.f*load,-nose.r*load,-nose.up*load);
  }
  const g=c.grip,hold=P.waterContact(s,g,env),gf=hold.relativeX*a.fx+hold.relativeY*a.fy,gr=hold.relativeX*a.rx+hold.relativeY*a.ry,way2=gf*gf+gr*gr;
  m.bite=0;
