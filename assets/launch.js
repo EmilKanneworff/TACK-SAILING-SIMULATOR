@@ -32,7 +32,7 @@
   class Launch{
     static has=has;
     constructor(api){
-      this.api=api;this.view=0;this.past=false;this.ask={act:false};this.park=true;this.blend=0;
+      this.api=api;this.view=0;this.past=false;this.fetched=null;this.ask={act:false};this.park=true;this.blend=0;
       const box=this.box=document.createElement('section');box.id='launchPanel';box.className='glass';box.hidden=true;box.setAttribute('aria-label','Søsætning');box.innerHTML=PANEL;document.getElementById('hud').append(box);
       const q=s=>box.querySelector(s);this.el={steps:[...box.querySelectorAll('.launch-steps li')],title:q('.launch-now b'),text:q('.launch-now p'),act:q('.launch-act'),actText:q('.launch-act span'),ring:q('.launch-act i'),
         car:q('.car'),trailer:q('.trailer'),boat:q('.boat'),slip:q('.slip'),depth:q('.launch-depth'),level:q('.launch-depth i'),load:q('.launch-depth span'),brake:q('[data-do=brake]'),view:q('[data-do=view] span')};
@@ -57,7 +57,7 @@
     // On land until the helm is taken over.
     get on(){const t=this.state?.tow;return !!t&&!t.aboard;}
     begin(state,difficulty){
-      const start=has(state.boatId)&&(this.api.wanted()||this.fetched)&&!this.past;this.past=false;this.blend=0;this.park=true;this.ask.act=false;
+      const start=has(state.boatId)&&(this.api.wanted()||this.fetched===state.boatId)&&!this.past;this.past=false;this.blend=0;this.park=true;this.ask.act=false;
       if(!start)return false;
       global.SailingTow.begin(state,state.boatId,{difficulty});return true;
     }
@@ -68,10 +68,10 @@
     act(){this.ask.act=true;this.api.wake();}
     turnView(){this.view=(this.view+1)%VIEWS.length;this.api.camera();}
     // Past the harbour, straight to the water.
-    skip(){this.past=true;this.fetched=false;this.api.restart();}
+    skip(){this.past=true;this.fetched=null;this.api.restart();}
     // From the water, by the button under Havn: the car comes with the trailer.
-    // It lasts until the boat floats, and the choice on the start page stays.
-    fromLand(){this.fetched=true;this.api.restart();}
+    // It lasts until this boat floats, and the choice on the start page stays.
+    fromLand(){this.fetched=this.state.boatId;this.api.restart();}
     // Returns true when the key belongs to the driver.
     key(code){
       if(!this.on)return false;
@@ -104,7 +104,7 @@
       return [4,'Båden glider ud','Den bliver skubbet fri af traileren.'];
     }
     update(){
-      const s=this.state,t=s?.tow,on=this.on,body=document.body.classList;body.toggle('on-land',on);if(this.box.hidden===on)this.box.hidden=!on;if(s&&!on)this.fetched=false;
+      const s=this.state,t=s?.tow,on=this.on,body=document.body.classList;body.toggle('on-land',on);if(this.box.hidden===on)this.box.hidden=!on;if(s&&!on)this.fetched=null;
       this.api.setText(this.el.view,VIEWS[this.view]);
       if(!on)return;
       const set=this.api.setText,e=this.el,[step,title,text,warn]=this.now(),n=global.SailingTow.next(s);
