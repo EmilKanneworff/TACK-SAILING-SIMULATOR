@@ -5564,15 +5564,24 @@ class SailingScene {
     const cameraDistance=Math.max(m.length*1.92,m.mastTop*(m.id==='laser'?1.85:1.66)*Math.max(.72,Math.cos(s.heel||0)));
     const view=this.camera.view,touchLandscape=aspect>1&&view?.enabled;
     const dockFit=touchLandscape?1+1.65*view.offsetY/view.fullHeight:1;
-    const distance=cameraDistance*fit*dockFit*(m.racingYacht?1.09:1),f=this.V(Math.cos(s.theta),0,-Math.sin(s.theta)),r=this.V(Math.sin(s.theta),0,Math.cos(s.theta));
+    // Under power the view draws back and looks lower, so that the water boiling
+    // up behind her is in sight above the dock.
+    const back=this.isMotor?this.drawBack||0:0;
+    const distance=cameraDistance*fit*dockFit*(m.racingYacht?1.09:1)*(1+.35*back),f=this.V(Math.cos(s.theta),0,-Math.sin(s.theta)),r=this.V(Math.sin(s.theta),0,Math.cos(s.theta));
     const laser=m.id==='laser',side=(laser?.235-.18*narrow:.34-.275*narrow)*distance;
-    const eyeHeight=distance*(laser?.238:.33),base=this.V(s.x,0,-s.y);
+    const eyeHeight=distance*(laser?.238:.33-.04*back),base=this.V(s.x,0,-s.y);
     const pos=base.clone().addScaledVector(f,-distance).addScaledVector(r,side).add(this.V(0,eyeHeight,0));
     const direction=f.clone().addScaledVector(r,(laser?-.15:-.105)*(1-narrow*.5)).normalize();
-    const pitch=Math.atan(.32*Math.tan(50*Math.PI/360)),target=pos.clone().addScaledVector(direction,distance*2.1);
+    const horizon=.34-.055*back,pitch=Math.atan((1-2*horizon)*Math.tan(50*Math.PI/360)),target=pos.clone().addScaledVector(direction,distance*2.1);
     target.y-=Math.tan(pitch)*distance*2.1;
-    this.navigationFraming={horizonFraction:.34,pitchRadians:pitch,distance,eyeHeight,fov:50,anchor:'world mean water level'};
+    this.navigationFraming={horizonFraction:horizon,pitchRadians:pitch,distance,eyeHeight,fov:50,anchor:'world mean water level'};
     return {pos,target};
+  }
+  // With the lever forward or astern the view draws back within some seconds, and
+  // comes in again more slowly when the engine is in neutral.
+  followEngine(s,dt,snap){
+    const wanted=this.T.MathUtils.smoothstep(Math.abs(s.motor?.shaft||0),.12,.6),was=this.drawBack??0;
+    this.drawBack=snap?wanted:was+(wanted-was)*(1-Math.exp(-dt/(wanted>was?1.6:4)));
   }
   // Close to a shore the camera that trails her hangs over the quay, and sheds and
   // walls would stand in front of her. There it climbs and looks down past them.
@@ -5691,7 +5700,7 @@ class SailingScene {
       else{pos=this.hull.localToWorld(this.V(m.hullSections[0][0]+.18,m.deckY+1.72+narrow*.22,-m.beam*.18));target=this.hull.localToWorld(this.V(c.x1+2.20,m.deckY+.47,0));}
       const t=clamp((Math.abs(s.heel)-.70)/.70,0,1),escape=t*t*(3-2*t);pos.lerp(base.clone().addScaledVector(f,-12).addScaledVector(r,-20).add(this.V(0,10,0)),escape);target.lerp(base.clone().add(this.V(0,2.7,0)),escape);
     }else if(mode===3){pos=base.clone().addScaledVector(f,-2.5*fit).addScaledVector(r,43*fit).add(this.V(0,10.5*fit,0));target=rig;}
-    else{({pos,target}=this.overLand(this.navigationFrame(s),s,dt,changed||reset));}
+    else{if(this.isMotor)this.followEngine(s,dt,changed||reset);({pos,target}=this.overLand(this.navigationFrame(s),s,dt,changed||reset));}
     this.cameraMode=mode;const fov=craft?.fov??(mode===2?66:mode===0?50:48);if(this.camera.fov!==fov){this.camera.fov=fov;this.camera.updateProjectionMatrix();}
     if(reset||changed||craft?.rigid||!this.camTarget){this.camera.position.copy(pos);this.camTarget=target.clone();}else{this.camera.position.lerp(pos,1-Math.exp(-dt*(mode===2?14:6.5)*this.cameraResponse));this.camTarget.lerp(target,1-Math.exp(-dt*9*this.cameraResponse));}
     const sea=this.P.waveHeightAt(this.camera.position.x,-this.camera.position.z,s.time,env);this.camera.position.y=Math.max(this.camera.position.y,sea+.45);this.camera.up.set(0,1,0);this.camera.lookAt(this.camTarget);this.sky.position.copy(base);
