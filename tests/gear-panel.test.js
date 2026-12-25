@@ -16,7 +16,8 @@ const GEAR = {
   ac75: ['release', 'anchor', 'berth'],
   ac72: ['release', 'anchor', 'berth'],
   ferry: ['pilot', 'anchor', 'fenders'],
-  rib: ['anchor', 'land'], jetski: ['anchor', 'land'], mahogni: ['anchor', 'fenders'], windsurfer: []
+  rib: ['anchor', 'land'], jetski: ['anchor', 'land'], mahogni: ['anchor', 'fenders'], windsurfer: [],
+  skiff: ['release', 'vang', 'board', 'anchor', 'berth']
 };
 // The dials that fold a group out.
 const GROUPS = ['trim', 'foils', 'harbour'].map(id => `#gearDials [data-dial=${id}]`).join();
@@ -293,7 +294,7 @@ test('the board answers a click on the boat, and a drag still looks around', asy
 test('changing boat, restarting and quick clicks in the middle of a movement', async ({ page }) => {
   test.setTimeout(120000);
   await sail(page, 'laser');
-  for (const boat of ['laser', 'yacht', 'dinghy', 'ac75', 'ferry', 'rib', 'jetski', 'mahogni', 'windsurfer', 'ac72', 'laser']) {
+  for (const boat of ['laser', 'yacht', 'dinghy', 'ac75', 'ferry', 'rib', 'jetski', 'mahogni', 'windsurfer', 'skiff', 'ac72', 'laser']) {
     await change(page, boat); await page.waitForFunction(b => SAILING_GAME.state.boatId === b, boat); await page.clock.runFor(200);
     expect(await orders(page), boat).toEqual({});
     for (const id of GEAR[boat]) for (let i = 0; i < 3; i++) {

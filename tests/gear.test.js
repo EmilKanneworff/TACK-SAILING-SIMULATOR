@@ -7,7 +7,7 @@ const { createSimulation } = require('../assets/simulation/node');
 const { neutral } = require('../server/room');
 
 const sim = createSimulation(), P = sim.physics, Gear = sim.gear, D = Math.PI / 180, KNOT = 1.94384;
-const BOATS = ['laser', 'dinghy', 'yacht', 'ac75', 'ac72', 'ferry', 'rib', 'jetski', 'mahogni'];
+const BOATS = ['laser', 'dinghy', 'yacht', 'ac75', 'ac72', 'ferry', 'rib', 'jetski', 'mahogni', 'skiff'];
 const calm = { direction: 0, gusts: 0, waveHeight: 0, chop: 0, shelter: false, difficulty: 'hard' };
 const bare = { sheetTarget: 0, rig: { mainDown: true, jibDown: true } };
 // The wind is from the north. Positive angles have it on the starboard side.
@@ -45,7 +45,7 @@ test('every boat lists only gear such a boat has', () => {
   for (const id of BOATS) for (const name of ['anchor', 'berth']) assert.ok(has[id].has(name), id + ' ' + name);
   // A board of 2.20 m carries nothing of the kind.
   assert.deepEqual([...Gear.list('windsurfer')], []);
-  assert.deepEqual(BOATS.filter(id => has[id].has('board')), ['laser']);
+  assert.deepEqual(BOATS.filter(id => has[id].has('board')), ['laser', 'skiff']);
   assert.deepEqual(BOATS.filter(id => has[id].has('rudder')), ['laser']);
   assert.deepEqual(BOATS.filter(id => has[id].has('engine')), ['dinghy', 'yacht']);
   assert.deepEqual(BOATS.filter(id => has[id].has('fenders')), ['dinghy', 'yacht', 'ferry', 'mahogni']);
