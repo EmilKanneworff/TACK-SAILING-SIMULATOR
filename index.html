@@ -2053,7 +2053,8 @@ class SailingScene {
         vec3 air=vSite.xyz;
         vec2 gustPatch=gustOnWater(vWorld.xz,air.z,distanceToEye);air.z=gustPatch.x;
         // Rougher water shows less sky and more of its own dark body.
-        float gustShade=1.-clamp(gustPatch.y*.62,-.26,.46)*smoothstep(1.,4.,max(windSpeed,air.z));
+        // Seen flat across the water it is all mirror, and there it shows the most.
+        float gustShade=1.-clamp(gustPatch.y*mix(.55,mix(1.05,.62,smoothstep(7.,13.,windSpeed)),smoothstep(12.,70.,distanceToEye)),-.32,.48)*smoothstep(1.,4.,max(windSpeed,air.z));
         // Inside a harbour the quays keep most of the wind off the water. It has
         // a hundred metres to work on, which raises ripples a hand long and no
         // more (JONSWAP growth), so the basin mirrors what stands round it.
