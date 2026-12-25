@@ -291,12 +291,11 @@
       }
     }
     sound(ctx,master,volume){
-      const t=this.state?.tow,running=t&&!t.parked;if(!running&&!this.diesel)return;
+      const s=this.state,t=s?.tow,running=t&&!t.parked;if(!running&&!this.diesel)return;
       this.small??=global.TackLaunchAudio?.create(ctx,master);this.small?.update(running?t:null,volume*.5,this.splashed,this.splashSize);
-      this.diesel??=global.TackFerryAudio?.create(ctx,master);
-      const v=this.voice??={boatId:'ferry',time:0,vx:0,vy:0,motor:{shaft:0,throttle:0,thrust:0,horn:0,ramp:0}};
-      if(running){const share=clamp((t.car.rpm-700)/2300,0,1);v.time=this.state.time;v.motor.shaft=.10+.55*share;v.motor.throttle=t.car.load||0;v.motor.thrust=(t.car.load||0)*9000;}
-      const near=t?.aboard?.18:.42;this.diesel?.update(running&&!t.car.stalled?v:{boatId:null},running?volume*near:0);
+      // From the helm the car is heard at its distance, and soon not at all.
+      const away=t?.aboard?Math.hypot(s.x-t.car.x,s.y-t.car.y):0;
+      this.diesel??=global.TackPickupAudio?.create(ctx,master);this.diesel?.update(running?t.car:null,volume*.5*Math.max(0,1/(1+away/9)-.08));
     }
   }
   const angle=t=>Math.atan2(Math.sin(t.car.theta-t.trailer.theta),Math.cos(t.car.theta-t.trailer.theta));

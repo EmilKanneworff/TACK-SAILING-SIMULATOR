@@ -167,6 +167,26 @@ test('brake, cameras, guide lines, again and past the harbour', async ({ page })
   expect(errors).toEqual([]);
 });
 
+test('the car is heard at its own revs, the exhaust gulps under water, and tyres hiss where it is wet', async ({ page }) => {
+  await page.goto('http://127.0.0.1:' + PORT); await page.waitForFunction(() => window.TackPickupAudio);
+  const heard = await page.evaluate(async () => {
+    const S = SailingSlipway, listen = async (u, more, volume = .5) => {
+      const rate = 22050, ctx = new OfflineAudioContext(1, rate * 3, rate), voice = TackPickupAudio.create(ctx, ctx.destination), w = S.world(u, 0), z = S.height(w.x, w.y);
+      const car = { x: w.x, y: w.y, heave: z > -Infinity ? z : S.top, theta: S.heading + Math.PI, pitch: u > 0 ? .13 : 0, speed: 0, side: 0, rpm: 760, load: 0, slip: [0, 0, 0, 0], ...more };
+      voice.update(car, volume); for (let t = .1; t < 3; t += .1) ctx.suspend(t).then(() => { voice.update(car, volume); ctx.resume(); });
+      const d = (await ctx.startRendering()).getChannelData(0).slice(rate);
+      const power = f => { let a = 0, b = 0; for (let i = 0; i < d.length; i++) { const q = 2 * Math.PI * f * i / rate; a += d[i] * Math.cos(q); b += d[i] * Math.sin(q); } return Math.hypot(a, b) / d.length; };
+      const fire = car.rpm / 30; let best = 0, at = 0; for (let f = fire * .8; f < fire * 1.25; f += .25) { const p = power(f) + power(2 * f); if (p > best) { best = p; at = f; } }
+      let high = 0, last = 0; for (const v of d) { const e = v - last; last = v; high += e * e; }
+      return { pitch: at / fire, rms: Math.sqrt(d.reduce((n, v) => n + v * v, 0) / d.length), high: Math.sqrt(high / d.length), peak: d.reduce((n, v) => Math.max(n, Math.abs(v)), 0), ...TackPickupAudio.heed(car) };
+    };
+    return { idle: await listen(-10), pull: await listen(-10, { rpm: 2600, load: 1 }), under: await listen(17), stalled: await listen(17, { stalled: true, rpm: 0 }), dry: await listen(-10, { speed: 3, stalled: true, rpm: 0 }), ramp: await listen(11, { speed: 3, stalled: true, rpm: 0 }), off: await listen(-10, {}, 0) };
+  });
+  expect(heard.idle.pitch).toBeCloseTo(1, 1); expect(heard.pull.pitch).toBeCloseTo(1, 1); expect(heard.pull.rms).toBeGreaterThan(heard.idle.rms * 1.3); expect(heard.pull.peak).toBeLessThan(.9);
+  expect(heard.idle.pipe).toBe(0); expect(heard.under.pipe).toBe(1); expect(heard.under.rms).toBeGreaterThan(.03); expect(heard.stalled.rms).toBeLessThan(.002);
+  expect(heard.dry.wet).toBe(0); expect(heard.ramp.wet).toBeGreaterThan(.2); expect(heard.ramp.high).toBeGreaterThan(heard.dry.high * 1.5); expect(heard.off.rms).toBe(0);
+});
+
 test('back to the start and past the harbour work whatever has happened', async ({ page }) => {
   test.setTimeout(200000);
   const errors = await open(page), at = async (u, set) => { await onRamp(page, u, set); if (set?.off) await letGo(page); };
