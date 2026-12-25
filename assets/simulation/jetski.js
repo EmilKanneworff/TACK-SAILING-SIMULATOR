@@ -31,7 +31,7 @@ function prepare(s,c,control,dt){
  const over=s.capsized||s.recovering;
  if(r.on&&over){r.on=false;r.away=0;r.side=Math.sign(s.heel)||1;m.notice='thrown';}
  if(!r.on){r.away+=dt;if(over)r.away=Math.min(r.away,BACK*.72);if(r.away>=BACK){r.on=true;m.notice='aboard';}}
- m.off=!r.on||!!(s.tow&&!s.tow.aboard);if(m.off)m.order=0;
+ m.off=!r.on||!!(s.tow&&!s.tow.started);if(m.off||s.tow?.line.on)m.order=0;
  m.throttle=m.order;
  // On Easy the rider lets go of some of the lever in the air and in a turn.
  const gas=easy?(m.aloft>.1?.35:1)*(1-.38*Math.abs(steer)*smooth(15,28,way)):1;

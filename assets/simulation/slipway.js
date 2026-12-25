@@ -17,7 +17,7 @@ const S={
  // Quay height, fall, and how far the concrete runs. It ends 1.88 m down, so
  // the heaviest boat floats free also in a trough of the hardest weather.
  top:1.5,fall:.13,end:26,half:3,
- wall:{half:.2,at:3.2,top:1.5,to:13,kerb:-.40},
+ wall:{half:.2,at:3.2,top:1.5,to:13,kerb:-.80},
  jetty:{from:0,to:22,at:4.7,half:1,deck:.98},
  // Where a car may drive on the quay.
  yard:{from:-45,to:.4,left:-24,right:24},
