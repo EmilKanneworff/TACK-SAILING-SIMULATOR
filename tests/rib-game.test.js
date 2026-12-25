@@ -227,7 +227,7 @@ test('coming down on a wave she throws water out from her sides, and on flat wat
       delete env.waves;
       const s = S.createBoat(id, { x: 0, y: -13000, theta: .6, vx: 9.5, vy: 6.5, crewPose: 2 }, env);
       // Only the hull and the sea: the sheets are asked for without a picture.
-      const water = new TackFastWater({ P, model: { id, jet: id === 'jetski', shafts: id === 'mahogni' }, halfBeamAt: x => view.halfBeamAt(x) });
+      const water = new TackFastWater({ P, model: { id, jet: id === 'jetski', shafts: id === 'mahogni' }, halfBeamAt: x => view.halfBeamAt(x), spraySheet: { along: () => 0 } });
       let burst = 0, out = 0, up = 0, hits = 0;
       for (let i = 0; i < 1500; i++) {
         S.stepBoat(s, { steer: 0, steerDigital: false, trim: 0, crewPose: 2, difficulty: 'easy', motor: { throttle: .5 } }, env, 1 / 60);
