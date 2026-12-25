@@ -276,7 +276,7 @@
     const posts=range(-4.42,4.95,6);
     both(s=>{
       for(const x of posts.slice(1,-1)){metal.rod([x,deck(x),s*rim(x)],[x,deck(x)+.61,s*(rim(x)+.012)],.0115,BLACK,7,.009);metal.drum(x,deck(x)+.03,s*rim(x),.022,.05,BLACK,.016,8);}
-      for(const h of [.31,.60])tube(metal,range(posts[0],posts.at(-1),18).map(x=>[x,deck(x)+h,s*(rim(x)+.010)]),.0045,'#dfe4e4',0,4);
+      for(const h of [.31,.60])tube(metal,range(posts[0],posts.at(-1),10).map(x=>[x,deck(x)+h,s*(rim(x)+.010)]),.0045,'#dfe4e4',0,4);
     });
     // Winches: four on the coamings, two on the roof.
     for(const w of scene.winches){kit.place(lathe(T,[[.165,0],[.150,.115],[.135,.135],[0,.137]],22),WHITE,w.x,D,w.z);winch(kit,w.x,D+.135,w.z);}

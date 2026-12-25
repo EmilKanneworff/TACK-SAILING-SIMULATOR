@@ -33,12 +33,13 @@
     }
     return points;
   }
-  function tail(kit,seed,area,length,y,radius,color,from){
+  function tail(kit,seed,area,length,y,radius,color,from,sides=4){
     const T=kit.T,points=heap(seed,area,length,y,radius);
     // The end that comes from its cleat or winch.
     if(from)points.unshift(from,[(from[0]*.4+points[0][0]*.6),Math.min(from[1],y+.05+(from[1]-y)*.35),(from[2]*.4+points[0][2]*.6)]);
     const curve=new T.CatmullRomCurve3(points.map(p=>new T.Vector3(...p)),false,'centripetal');
-    kit.add(new T.TubeGeometry(curve,Math.round(points.length*1.15),radius,5),color);
+    // Four sides are round enough for a rope as thin as a finger.
+    kit.add(new T.TubeGeometry(curve,Math.round(points.length*sides/4),radius*1.05,sides),color);
   }
 
   const RED='#c9493d',BLUE='#2f6fa8',CREAM='#e4dfcf',GREEN='#3f8f62',DARK='#39454c';
@@ -56,9 +57,8 @@
     },
     yacht(kit,scene){
       const c=scene.cockpitFor(),y=c.floorY+.012,w=Math.min(c.halfWidth,.62);
-      tail(kit,12,[c.x1-.85,c.x1-.22,.06,w-.10],6.4,y,.0075,BLUE);
-      tail(kit,19,[c.x1-.80,c.x1-.18,-w+.10,-.06],5.2,y,.0075,RED);
-      tail(kit,27,[c.x0+1.35,c.x0+1.95,-w+.10,-.12],5.6,y,.0085,CREAM);
+      tail(kit,12,[c.x1-.85,c.x1-.22,.06,w-.10],4.6,y,.0078,BLUE,null,3);
+      tail(kit,19,[c.x1-.80,c.x1-.18,-w+.10,-.06],4.0,y,.0078,RED,null,3);
     },
     laser(kit,scene){
       const c=scene.cockpitFor(),y=c.floorY+.004,w=c.halfWidth-.07;
