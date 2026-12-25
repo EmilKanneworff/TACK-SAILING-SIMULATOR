@@ -27,7 +27,7 @@
   const tint=(x,y,w,h,style)=>{c.fillStyle=style;c.fillRect(x,y,w,h);};
   const own=(x,y,w,h,style)=>{tint(x,y,w,h,style);mask.fillStyle='#000';mask.fillRect(x,y,w,h);};
   const speckle=(count,shade,w,h,light=0)=>{for(let i=0;i<count;i++)tint(hash(i)*S,hash(i+.6)*S,w,h,hash(i+.2)<light?`rgba(255,255,255,${shade*hash(i+.4)})`:`rgba(0,0,0,${shade*hash(i+.3)})`);};
-  const plaster=()=>{speckle(60,.045,22,14);tint(0,116,S,12,'rgba(0,0,0,.06)');};
+  const plaster=()=>{speckle(60,.045,22,14);tint(0,116,S,12,'rgba(0,0,PAINT,.06)');};
   const boards=(step=9)=>{for(let x=0;x<S;x+=step)tint(x,0,1.6,S,'rgba(0,0,0,.34)');speckle(70,.13,step-1,60);};
   const bricks=()=>{for(let y=0,k=0;y<S;y+=6,k++){tint(0,y,S,1.2,'rgba(255,240,220,.28)');for(let x=k%2*7;x<S;x+=14)tint(x,y,1.2,6,'rgba(255,240,220,.22)');}speckle(260,.2,13,5);};
   const timbers=()=>{plaster();for(const [x,y,w,h] of [[0,0,S,7],[0,60,S,6],[0,121,S,7],[0,0,7,S],[60,0,7,S],[121,0,7,S]])own(x,y,w,h,'#4b3b31');};
@@ -83,6 +83,7 @@
   material.customProgramCacheKey=()=>'havne-atlas';
   return material;
  }
+ const PAINT=-1;
  function writer(T){
   const positions=[],normals=[],colors=[],uvs=[],indices=[],tint=new T.Color(),cache=new Map();
   const rgb=hex=>{
@@ -96,7 +97,8 @@
    const ux=b[0]-a[0],uy=b[1]-a[1],uz=b[2]-a[2],vx=c[0]-a[0],vy=c[1]-a[1],vz=c[2]-a[2];
    let nx=uy*vz-uz*vy,ny=uz*vx-ux*vz,nz=ux*vy-uy*vx;const n=Math.hypot(nx,ny,nz)||1;
    nx=Math.round(127*nx/n);ny=Math.round(127*ny/n);nz=Math.round(127*nz/n);
-   const left=(cell%COLS+.02)/COLS,width=.96/COLS,row=Math.floor(cell/COLS),low=(row+.98)/ROWS,high=(row+.02)/ROWS;
+   // Paint has no pattern, so all its corners share one point of the plain cell.
+   const paint=cell===PAINT,left=paint?.5/COLS:(cell%COLS+.02)/COLS,width=paint?0:.96/COLS,row=Math.floor(cell/COLS),low=paint?.4/ROWS:(row+.98)/ROWS,high=paint?low:(row+.02)/ROWS;
    for(let i=0;i<points.length;i++){
     positions.push(points[i][0],points[i][1],points[i][2]);
     if(directions){const d=directions[i];normals.push(Math.round(127*d[0]),Math.round(127*d[1]),Math.round(127*d[2]),0);}else normals.push(nx,ny,nz,0);
@@ -106,6 +108,12 @@
     uvs.push(Math.round(65535*(left+width*u)),Math.round(65535*(i>1?high:low)));
    }
    for(let i=2;i<points.length;i++)indices.push(first,first+i-1,first+i);
+  }
+  // One painted skin over rows of points. Neighbouring faces share their corners.
+  function skin(rows,light,color){
+   const first=positions.length/3,n=rows[0].length,q=rgb(color),u=Math.round(65535*.5/COLS),v=Math.round(65535*.4/ROWS);
+   rows.forEach((row,i)=>row.forEach((p,j)=>{positions.push(...p);normals.push(...light[i][j].map(a=>Math.round(127*a)),0);colors.push(...q,255);uvs.push(u,v);}));
+   for(let i=1;i<rows.length;i++)for(let j=1;j<n;j++){const a=first+(i-1)*n+j-1,b=a+n;indices.push(a,b,b+1,a,b+1,a+1);}
   }
   function box(x,y,z,w,h,d,angle,color,cell=0,bottom=false){
    const c=Math.cos(angle),s=Math.sin(angle),at=(i,j,k)=>[x+i*w/2*c-j*d/2*s,y+k*h,z-i*w/2*s-j*d/2*c];
@@ -146,7 +154,7 @@
    geometry.computeBoundingSphere();
    return result;
   }
-  return {face,box,spar,solid,mesh};
+  return {face,skin,box,spar,solid,mesh};
  }
 
  // Ridge height above ground in metres and special traits per building,
@@ -295,31 +303,56 @@
  const WORK=[[-.5,.4,.1],[-.3,.49,.02],[0,.5,0],[.22,.46,.08],[.38,.3,.24],[.47,.12,.38],[.5,.02,.44]];
  const pick=(list,n)=>list[Math.floor(hash(n)*list.length)];
  const COVERS=['#274a7c','#274a7c','#2c3f5c','#8b8f8f','#d8d3c4','#6f2d2b','#35604a','#3f79a8'];
- function hull(out,at,plan,length,B,deck,sheer,topside,bottom,stripe,floor){
-  const skin=(k,h0,h1,f0,f1,color)=>{
-   const [u,v,r]=plan[k-1],[p,q,t]=plan[k],h=(n,z)=>typeof n==='number'?n:n(z);
-   for(const side of [-1,1]){
-    const points=[at(u*length,side*v*B*f0,h(h0,r)),at(p*length,side*q*B*f0,h(h0,t)),at(p*length,side*q*B*f1,h(h1,t)),at(u*length,side*v*B*f1,h(h1,r))];
-    out.face(side<0?points:[points[1],points[0],points[3],points[2]],color);
-   }
-  };
-  const rim=r=>deck+r*sheer,band=r=>deck+r*sheer-.17;
-  for(let k=1;k<plan.length;k++){
-   skin(k,-.35,.1,.62,.84,bottom);skin(k,.1,stripe?band:rim,.84,stripe?.985:1,topside);
-   if(stripe)skin(k,band,rim,.985,1,stripe);
+ // A plan drawn out to a fair line through its points.
+ const drawn=new Map();
+ function fair(plan,steps){
+  const key=plan.length*100+steps+plan[0][1];if(drawn.has(key))return drawn.get(key);
+  const n=plan.length-1,out=[];
+  for(let i=0;i<=steps;i++){
+   const t=i/steps*n,k=Math.min(n-1,Math.floor(t)),f=t-k,p=j=>plan[Math.max(0,Math.min(n,j))];
+   out.push([0,1,2].map(a=>{const p0=p(k-1)[a],p1=p(k)[a],p2=p(k+1)[a],p3=p(k+2)[a];return p1+.5*f*(p2-p0+f*(2*p0-5*p1+4*p2-p3+f*(3*(p1-p2)+p3-p0)));}));
   }
-  const [u,v,r]=plan[0];
-  out.face([at(u*length,v*B*.84,.1),at(u*length,-v*B*.84,.1),at(u*length,-v*B,rim(r)),at(u*length,v*B,rim(r))],topside);
-  for(let k=1;k<plan.length;k++){
-   const [u,v,r]=plan[k-1],[p,q,t]=plan[k];
-   out.face([at(u*length,-v*B,rim(r)),at(p*length,-q*B,rim(t)),at(p*length,q*B,rim(t)),at(u*length,v*B,rim(r))],floor,CELL.deck);
+  drawn.set(key,out);return out;
+ }
+ const cross=(u,v)=>[u[1]*v[2]-u[2]*v[1],u[2]*v[0]-u[0]*v[2],u[0]*v[1]-u[1]*v[0]],unit=v=>{const n=Math.hypot(...v)||1;return v.map(a=>a/n);},from=(a,b)=>[b[0]-a[0],b[1]-a[1],b[2]-a[2]];
+ // A skin over rows of points. The rows run forward, and each goes up on
+ // starboard and down on port. The light runs on over the edges, so few faces
+ // look round.
+ function loft(out,at,rows,colour){
+  const w=rows.map(row=>row.map(p=>at(...p))),end=rows.length-1,top=rows[0].length-1;
+  const light=w.map((row,i)=>row.map((_,j)=>unit(cross(from(w[Math.max(0,i-1)][j],w[Math.min(end,i+1)][j]),from(row[Math.max(0,j-1)],row[Math.min(top,j+1)])))));
+  for(let j=1,k;j<=top;j=k){
+   for(k=j+1;k<=top&&colour(k)===colour(j);)k++;
+   out.skin(w.map(row=>row.slice(j-1,k)),light.map(row=>row.slice(j-1,k)),colour(j));
   }
  }
- // A deck house whose sides lean inward.
- function cabin(out,at,u0,u1,w0,w1,base,high,front,color,cell=0,rear=0){
-  const p=(u,v,h)=>at(u,v,h),low=[[u0,-w0],[u1,-w1],[u1,w1],[u0,w0]],lid=[[u0+rear,-w0*.86],[u1-front,-w1*.82],[u1-front,w1*.82],[u0+rear,w0*.86]];
-  for(let i=0;i<4;i++){const j=(i+1)%4;out.face([p(...low[i],base),p(...low[j],base),p(...lid[j],high),p(...lid[i],high)],color,cell);}
-  out.face(lid.map(q=>p(...q,high)),color);
+ function hull(out,at,plan,length,B,deck,sheer,topside,bottom,stripe,floor){
+  // The quarters are rounded into the transom.
+  const [[,stern,rise],...more]=fair(plan,length>15?14:9),line=[[-.5,stern*.84,rise],[-.492,stern*.965,rise],...more],rim=r=>deck+r*sheer;
+  // Bottom, turn of the bilge, topside and, on some, a painted stripe.
+  const side=r=>{const edge=rim(r),band=stripe?edge-.17:edge;return [[-.35,.62],[.1,.85],[.1+(band-.1)*.5,.955],[band,stripe?.988:1],...(stripe?[[edge,1]]:[])];};
+  const paint=j=>j===1?bottom:j===4?stripe:topside,last=side(0).length;
+  loft(out,at,line.map(([u,v,r])=>side(r).map(([h,f])=>[u*length,-v*B*f,h])),paint);
+  loft(out,at,line.map(([u,v,r])=>side(r).reverse().map(([h,f])=>[u*length,v*B*f,h])),j=>paint(last-j));
+  const [u,v,r]=line[0];
+  out.face([at(u*length,v*B*.85,.1),at(u*length,-v*B*.85,.1),at(u*length,-v*B,rim(r)),at(u*length,v*B,rim(r))],topside,PAINT);
+  // Teak and work decks are planked fore and aft. A moulded deck is plain.
+  const planks=plan===WORK||floor==='#a98a5f'?CELL.deck:PAINT;
+  for(let k=1;k<line.length;k++){
+   const [u,v,r]=line[k-1],[p,q,t]=line[k];
+   out.face([at(p*length,-q*B,rim(t)),at(p*length,q*B,rim(t)),at(u*length,v*B,rim(r)),at(u*length,-v*B,rim(r))],floor,planks);
+  }
+ }
+ // A deck house whose sides lean inward. Its corners and the edge of its roof
+ // catch the light as if they were rounded.
+ function cabin(out,at,u0,u1,w0,w1,base,high,front,color,cell=PAINT,rear=0){
+  const low=[[u0,-w0],[u1,-w1],[u1,w1],[u0,w0]].map(q=>at(...q,base)),lid=[[u0+rear,-w0*.86],[u1-front,-w1*.82],[u1-front,w1*.82],[u0+rear,w0*.86]].map(q=>at(...q,high));
+  const wall=low.map((p,i)=>unit(cross(from(p,low[(i+1)%4]),from(p,lid[i])))),up=[0,1,0],lean=(n,...more)=>unit(n.map((a,k)=>a+more.reduce((sum,m)=>sum+.38*m[k],0)));
+  for(let i=0;i<4;i++){
+   const j=(i+1)%4,before=wall[(i+3)%4],after=wall[j];
+   out.face([low[i],low[j],lid[j],lid[i]],color,cell,[lean(wall[i],before),lean(wall[i],after),lean(wall[i],after,up),lean(wall[i],before,up)]);
+  }
+  out.face(lid,color,PAINT,lid.map((_,i)=>lean(up,wall[i],wall[(i+3)%4])));
  }
  function boat(out,extra,cx,cy,[x,y,bearing,length,kind],seed,lift=0){
   const a=bearing*PI/180,c=Math.cos(a),s=Math.sin(a),at=(u,v,h)=>[cx+x+u*c-v*s,h+lift,-(cy+y+u*s+v*c)],h=n=>hash(seed*3.7+n);
@@ -350,7 +383,7 @@
    hull(out,at,YACHT,L,B,deck,2.6,blue?'#24405f':'#eceae3','#31363c',blue?null:h(2)<.5?'#31537c':null,'#d9d5c8');
    cabin(out,at,-.2*L,.26*L,B*.4,B*.26,deck,deck+.62,.5,'#eceae3');cabin(out,at,-.2*L,.17*L,B*.35,B*.27,deck+.6,deck+1.12,.55,'#35464e');
    cabin(out,at,-.24*L,.11*L,B*.33,B*.26,deck+1.1,deck+1.24,.1,'#eceae3');
-   if(h(3)<.45)cabin(out,at,-.44*L,-.2*L,B*.34,B*.35,deck,deck+1.2,0,pick(COVERS,seed+4),0,.25);
+   if(h(3)<.45)cabin(out,at,-.44*L,-.2*L,B*.34,B*.35,deck,deck+1.2,0,pick(COVERS,seed+4),PAINT,.25);
    extra.spar(at(-.14*L,0,deck+1.2),at(-.17*L,0,deck+2.6),.08,'#e4e4df');
    return;
   }
@@ -559,10 +592,20 @@
   mesh.name='Havneplads';mesh.receiveShadow=true;mesh.matrixAutoUpdate=false;return mesh;
  }
 
+ // Rear to front: place, height of the body and half its width.
+ const BODY=[[-2.12,.66,.72],[-2.02,.88,.8],[-1.3,.93,.86],[.2,.93,.86],[.95,.9,.85],[1.6,.8,.82],[1.98,.66,.76],[2.12,.5,.68]];
  function car(out,x,h,y,a,seed){
   const colour=pick(['#d9dadb','#d9dadb','#3b3e42','#22252a','#8c9298','#7d2523','#27466f','#b9bdbf','#4d5a50'],seed),c=Math.cos(a),s=Math.sin(a),at=(u,v,z)=>[x+u*c-v*s,h+z,-(y+u*s+v*c)];
-  for(const u of [-1.3,1.3])out.box(x+u*c,h,-(y+u*s),.64,.62,1.78,a,'#1d1f21');out.box(x,h+.24,-y,4.25,.6,1.72,a,colour);
-  cabin(out,at,-1.75,.95,.8,.8,.84,1.42,.6,'#2b363c',0,.35);out.box(x-.3*c,h+1.41,-(y-.3*s),1.55,.05,1.24,a,colour);
+  loft(out,at,BODY.map(([u,z,w])=>[[u,-w*.95,.24],[u,-w,.52],[u,-w*.93,z],[u,w*.93,z],[u,w,.52],[u,w*.95,.24]]),()=>colour);
+  for(const [u,z,w,k] of [[...BODY[0],-1],[...BODY.at(-1),1]])out.face([[-k,.24],[k,.24],[k,z],[-k,z]].map(([v,z])=>at(u,v*w*.95,z)),k<0?colour:'#26292c',PAINT);
+  const disc=(u,v,r,color)=>out.face(Array.from({length:10},(_,i)=>{const t=i*PI/5*(v<0?1:-1);return at(u+r*Math.cos(t),v,.32+r*Math.sin(t));}),color,PAINT);
+  for(const u of [-1.32,1.32]){out.box(x+u*c,h,-(y+u*s),.5,.3,1.62,a,'#1a1c1e');for(const v of [-.872,.872]){disc(u,v,.32,'#1a1c1e');disc(u,v*1.006,.18,'#9da1a4');}}
+  // Glass all round, the roof on top, and lamps at the corners.
+  cabin(out,at,-1.85,1.02,.78,.76,.9,1.42,.72,'#28333a',PAINT,.42);cabin(out,at,-1.42,.32,.66,.62,1.405,1.47,.06,colour,PAINT,.06);
+  for(const v of [-1,1]){
+   out.face([[-1,.6],[1,.6],[1,.8],[-1,.8]].map(([k,z])=>at(-2.13+(z-.6)*.35,v*.58-k*.12,z)),'#a5231f');
+   out.face([[-1,.46],[1,.46],[1,.6],[-1,.6]].map(([k,z])=>at(2.125-(z-.46)*.8,v*.5+k*.14,z)),'#e9edf0');
+  }
  }
  // A few people and what they left on the quay. The figure is the ferry's
  // passenger, so ashore and aboard they are the same folk.
@@ -619,7 +662,7 @@
   if(F.shelter){const [x,y,a]=F.shelter,z=level(x,y);out.box(...P(x,y,z+2.2),4,.14,1.7,a,'#4b5154');out.box(...P(x-.75*Math.sin(a),y+.75*Math.cos(a),z),3.8,2.2,.08,a,'#8fa3a8');for(const k of [-1.8,1.8])out.box(...P(x+k*Math.cos(a),y+k*Math.sin(a),z),.1,2.2,1.4,a,'#5a6265');}
   if(F.crane){
    const [x,y,a]=F.crane,z=level(x,y),c=Math.cos(a),s=Math.sin(a),at=(u,v,h)=>P(x+u*c-v*s,y+u*s+v*c,z+h);
-   out.box(...at(0,0,.25),3.6,.7,1.9,a,'#b5352a');for(const u of [-1.2,1.2])for(const v of [-.95,.95])out.box(...at(u,v,0),.95,.95,.35,a,'#222426');
+   out.box(...at(0,PAINT,.25),3.6,.7,1.9,a,'#b5352a');for(const u of [-1.2,1.2])for(const v of [-.95,.95])out.box(...at(u,v,0),.95,.95,.35,a,'#222426');
    cabin(out,(u,v,h)=>at(u,v,h),-.4,1.1,.6,.6,.95,2.2,.35,'#b5352a');out.spar(at(-1.2,0,1.1),at(-.2,0,4.4),.42,'#b5352a',.8);out.spar(at(-.2,0,4.4),at(3.4,0,5.2),.3,'#c94a35',.6);out.spar(at(3.4,0,5.2),at(3.4,0,2.8),.05,'#3b3d3e');
   }
   for(const [x,y,u,v] of F.planks||[]){const d=Math.hypot(u-x,v-y);out.box(...P((x+u)/2,(y+v)/2,deck-.1),d,.18,2,Math.atan2(v-y,u-x),'#c0b096',CELL.deck);}
