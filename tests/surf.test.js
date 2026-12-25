@@ -46,9 +46,9 @@ test('a following wave accelerates the dinghy on its face and brakes it on its b
  const result=await page.evaluate(()=>{
   const P=SailPhysics,theta=15*P.DEG;
   const initialSpeed=4.25,waveComponent=0,w=P.WAVE_COMPONENTS[waveComponent];
-  const env={...SAILING_GAME.env,boatId:'laser',speed:14,direction:270,waveHeight:1.67,chop:0,wavePeriod:3.85,
+  const env={...SAILING_GAME.env,boatId:'laser',speed:14,direction:270,waveHeight:2.5,chop:0,wavePeriod:3.85,
    gusts:0,waveComponent,shelter:false,autoBalance:false,ironsHelp:false,difficulty:'hard'};
-  // The isolated main train is 1.35 m high; the full spectrum around it is 1.67 m.
+  // The main train alone is .65 m high; the full spectrum around it is 2.5 m.
   const stretch=P.waveProfileFor(env).period*w.managedPeriod,k=w.k/stretch**2;
   function run(phase,waveHeight,ticks=120){
    const sea={...env,waveHeight};
@@ -66,8 +66,8 @@ test('a following wave accelerates the dinghy on its face and brakes it on its b
   }
   // Sample the steeper face during its actual push. At two seconds the
   // accumulated sail and resistance changes can already offset that gain.
-  return {face:run(3.4,1.67,45),shortFlat:run(3.4,0,45),
-   lateFace:run(4.4,1.67),back:run(.7,1.67),flat:run(4.4,0)};
+  return {face:run(3.4,2.5,45),shortFlat:run(3.4,0,45),
+   lateFace:run(4.4,2.5),back:run(.7,2.5),flat:run(4.4,0)};
  });
  expect(result.face.along).toBeGreaterThan(result.shortFlat.along+.15);
  expect(result.back.along).toBeLessThan(result.flat.along-.65);

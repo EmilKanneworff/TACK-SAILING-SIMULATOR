@@ -340,8 +340,9 @@ test('hull film follows the curved surface and returned spray meets the same wat
  await page.waitForFunction(()=>window.SAILING_GAME);
  const result=await page.evaluate(()=>{
   const P=SailPhysics,w=SAILING_GAME.scene,sea=w.hullWater;
-  const env={speed:8,direction:270,waves:.85,waveComponent:4,shelter:false};
-  const wave=P.WAVE_COMPONENTS[4],angle=P.waveProfileFor(env).windAngle,y=-5000,time=1;
+  const waveComponent=P.WAVE_COMPONENTS.findIndex(w=>w.windSea&&!w.managedOnly);
+  const env={speed:8,direction:270,waves:.85,waveComponent,shelter:false};
+  const wave=P.WAVE_COMPONENTS[waveComponent],angle=P.waveProfileFor(env).windAngle,y=-5000,time=1;
   const kx=wave.kx*Math.cos(angle)-wave.ky*Math.sin(angle),ky=wave.kx*Math.sin(angle)+wave.ky*Math.cos(angle);
   const x=P.wrap(Math.PI/2-(ky*y-wave.omega*time+wave.phase))/kx;
   const s=P.createState({boatId:'laser',x,y,theta:0,vx:4,heel:.12,time},env);

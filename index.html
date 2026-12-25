@@ -1755,17 +1755,20 @@ class SailingScene {
       sunDir:{value:this.V(-.45,.72,-.52).normalize()},nearColor:{value:new T.Color('#138c96')},deepColor:{value:new T.Color('#277b98')},horizonColor:{value:new T.Color('#c1e1e6')},seaDeep:{value:new T.Vector3()},seaSun:{value:new T.Vector3()},seaShoal:{value:new T.Vector3()},hullInverse:{value:new T.Matrix4()},hullBounds:{value:new T.Vector4(-2.1,2.2,.685,.222)},hullSize:{value:4.23},hullDeck:{value:new T.Vector2()},hullStations:{value:Array.from({length:16},()=>new T.Vector4())},hullForm:{value:Array.from({length:16},()=>new T.Vector2())},hullStationCount:{value:0},hullCount:{value:1},hullOffsets:{value:new T.Vector2(0,0)},cockpitBox:{value:new T.Vector4(-1.25,.32,.35,.015)},cockpitWet:{value:0},cockpitRadius:{value:.12},cockpitNose:{value:new T.Vector2()}};
     for(const key in SEA_COLOUR)this.waterUniforms[key].value.set(...SEA_COLOUR[key]);
     Object.assign(this.waterUniforms,{windChopDrift:{value:new T.Vector4()},
-      waterDetail:{value:1},waterFade:{value:new T.Vector2()},waterOptics:{value:new T.Vector2()},waveManaged:{value:new T.Vector2()},waveSeed:{value:new T.Vector2()},wavePathFrom:{value:null},wavePathTo:{value:null},
-      chopFrom:{value:this.V(1,1,this.P.CREST_BEND)},chopTo:{value:this.V(1,1,this.P.CREST_BEND)},
+      waterDetail:{value:1},waterFade:{value:new T.Vector2()},waterOptics:{value:new T.Vector2()},waveManaged:{value:new T.Vector2()},wavePathFrom:{value:null},wavePathTo:{value:null},
+      trainsFrom:{value:this.P.WAVE_COMPONENTS.map(()=>new T.Vector4())},trainsTo:{value:this.P.WAVE_COMPONENTS.map(()=>new T.Vector4())},waveBends:{value:new T.Vector4()},
       waveShape:{value:new T.Vector4(this.P.CHOP_PERIOD,this.P.SWELL_BEND,this.P.CHOP_PERIOD,this.P.SWELL_BEND)}});
-    const wc=this.P.WAVE_COMPONENTS,n=x=>'('+Number(x).toFixed(9)+')';
+    const wc=this.P.WAVE_COMPONENTS,firstChop=wc.findIndex(w=>w.windSea),n=x=>'('+Number(x).toFixed(9)+')';
     const wavesGLSL=`
       ${depth.shader}
       ${global.SailingShelter.shader}
-      uniform vec3 waveFrom,waveTo,chopFrom,chopTo;uniform float waveBlend,windWaveScale;
-      uniform vec2 waveWindAngles,waveCoupled,waveSpread,waveManaged,waveSeed;
+      uniform vec3 waveFrom,waveTo;uniform float waveBlend,windWaveScale;
+      uniform vec2 waveWindAngles,waveCoupled,waveManaged;
       uniform vec4 waveShape;
       uniform sampler2D wavePathFrom,wavePathTo;
+      // Wave number east and north, phase now and height of every train, as the
+      // physics has them, and the bend of the long and the short sea.
+      uniform vec4 trainsFrom[${wc.length}],trainsTo[${wc.length}],waveBends;
       vec2 waveChannels(sampler2D tex,vec2 p,float coupled){
         vec4 fields=coastWaveFields(tex,p);
         vec2 gain=vec2(mix(fields.r,fields.b,coupled),fields.g);
@@ -1808,9 +1811,9 @@ class SailingScene {
         swell=vec3(swell.x*limit.x,swell.yz*limit.x+swell.x*slope);
         chop=vec3(chop.x*limit.x,chop.yz*limit.x+chop.x*slope);
       }
-      vec4 waveOne(vec2 p,vec3 profile,vec3 chopSpectrum,vec2 shape,float windAngle,float coupled,float spread,float managed,float seed,sampler2D exposureMap,sampler2D pathMap,vec2 radial,vec2 spacing,float d){
-        float h=0.,dx=0.,dz=0.,curvature=0.;
-        
+      ${['From','To'].map(set=>`
+      vec4 wave${set}_(vec2 p,vec3 profile,vec2 shape,vec2 bends,float coupled,float managed,sampler2D exposureMap,sampler2D pathMap,vec2 radial,vec2 spacing,float d){
+        vec4 all=vec4(0.);
         vec2 tangent=vec2(-radial.y,radial.x);
         vec3 swell,shortSea;waveExposure(exposureMap,p,coupled*(1.-managed),swell,shortSea);
         vec2 phasePath=vec2(0.),phaseX=vec2(0.),phaseY=vec2(0.);
@@ -1824,59 +1827,44 @@ class SailingScene {
         }else{
           swell=depthLimit(swell,p,d,${depth.swellDepth});shortSea=depthLimit(shortSea,p,d,${depth.chopDepth});
         }
-        WAVE_TERMS
-        return vec4(h,dx,dz,curvature);
+        for(int part=0;part<2;part++){
+          vec3 exposure=part==0?swell:shortSea;
+          vec2 path=part==0?vec2(phaseX.x,phaseY.x):vec2(phaseX.y,phaseY.y);
+          float onPath=part==0?phasePath.x:phasePath.y,bend=part==0?bends.x:bends.y;
+          // The sum of the trains, the same a quarter wave on, and how they change.
+          vec2 sum=vec2(0.),curl=vec2(0.),sumSlope=vec2(0.),quarterSlope=vec2(0.);
+          for(int i=part==0?0:${firstChop};i<(part==0?${firstChop}:${wc.length});i++){
+            vec4 w=trains${set}[i];if(w.w<=0.)continue;
+            float k=length(w.xy);vec2 gradient=w.xy/k+path,travel=vec2(gradient.x,-gradient.y);
+            // A long, narrow triangle only needs high resolution along the phase gradient.
+            vec2 projected=vec2(dot(travel,radial),dot(travel,tangent))*spacing;
+            float samples=length(projected)*k/6.28318530718,undersampled=max(0.,samples-.16);
+            float lod=exp(-11.*undersampled*undersampled)*(1.-smoothstep(.31,.53,samples));
+            if(lod<=0.)continue;
+            float q=dot(p,vec2(w.x,-w.y))+k*onPath+w.z,a=lod*w.w*exposure.x;
+            vec2 wave=vec2(sin(q),cos(q));
+            sum+=a*wave;curl+=a*k*k*dot(gradient,gradient)*wave;
+            sumSlope+=a*k*wave.y*gradient+lod*w.w*wave.x*exposure.yz;
+            quarterSlope+=-a*k*wave.x*gradient+lod*w.w*wave.y*exposure.yz;
+          }
+          vec2 slope=sumSlope+2.*bend*(sum.x*sumSlope-sum.y*quarterSlope);
+          all+=vec4(sum.x+bend*(sum.x*sum.x-sum.y*sum.y),slope.x,-slope.y,
+            curl.x+2.*bend*(sum.x*curl.x-sum.y*curl.y+dot(quarterSlope,quarterSlope)-dot(sumSlope,sumSlope)));
+        }
+        return all;
       }
       vec4 waveAtDepth(vec2 p,vec2 radial,vec2 spacing,float d){
-        if(waveBlend>=1.)return waveOne(p,waveTo,chopTo,waveShape.zw,waveWindAngles.y,waveCoupled.y,waveSpread.y,waveManaged.y,waveSeed.y,waveExposureTo,wavePathTo,radial,spacing,d);
-        return mix(waveOne(p,waveFrom,chopFrom,waveShape.xy,waveWindAngles.x,waveCoupled.x,waveSpread.x,waveManaged.x,waveSeed.x,waveExposureFrom,wavePathFrom,radial,spacing,d),
-          waveOne(p,waveTo,chopTo,waveShape.zw,waveWindAngles.y,waveCoupled.y,waveSpread.y,waveManaged.y,waveSeed.y,waveExposureTo,wavePathTo,radial,spacing,d),waveBlend);
+      `).join('')}
+        vec4 to=waveTo_(p,waveTo,waveShape.zw,waveBends.zw,waveCoupled.y,waveManaged.y,waveExposureTo,wavePathTo,radial,spacing,d);
+        if(waveBlend>=1.)return to;
+        return mix(waveFrom_(p,waveFrom,waveShape.xy,waveBends.xy,waveCoupled.x,waveManaged.x,waveExposureFrom,wavePathFrom,radial,spacing,d),to,waveBlend);
       }
       vec4 waveWithLod(vec2 p,vec2 radial,vec2 spacing){
         return waveAtDepth(p,radial,spacing,waveShelterEnabled>.5?seaDepth(p):40.);
       }
       vec4 wave(vec2 p){return waveWithLod(p,vec2(1.,0.),vec2(0.));}
     `;
-    this.waveComponents=wc;this.waveShaderTemplate=wavesGLSL;
-    const firstChop=wc.findIndex(w=>w.windSea);
-    this.waveTermStrings=wc.map((w,i)=>{
-      const path=w.windSea?'y':'x';
-      const period=w.windSea?`mix(1.,shape.x*${n(w.managedPeriod)},managed)`
-        :w.managedPeriod===1?'profile.y':`profile.y*mix(1.,${n(w.managedPeriod)},managed)`;
-      const scale=w.windSea
-        ?`mix(sea,1.,managed)*profile.z*windWaveScale*chopSpectrum.${i===firstChop?'x':'y'}${w.managedOnly?'*managed':''}`
-        :'sea';
-      const gain=`mix(1.,${n(w.managedGain)},managed)`;
-      const exposure=w.windSea?'shortSea':'swell',bearing=w.windSea?'windAngle':'profile.x';
-      const turn=`mix(${n(w.spreadAngle)}*spread,${n(w.managedAngle)}${w.windSea?'':`*${n(this.P.SWELL_SPREAD)}*spread`},managed)-${n(w.spreadAngle)}`;
-      const bend=w.windSea?'chopSpectrum.z':`mix(${n(this.P.CREST_BEND)},shape.y,managed)`;
-      return `{
-        float amplitude=${n(w.amplitude)}*${gain}*(${scale});
-        if(amplitude>0.){
-        float period=${period},k=${n(w.k)}/(period*period),omega=${n(w.omega)}/period;
-        float angle=${bearing}+${turn},c=cos(angle),s=sin(angle);
-        vec2 forward=vec2(${n(w.kx/w.k)}*c-${n(w.ky/w.k)}*s,${n(w.kx/w.k)}*s+${n(w.ky/w.k)}*c);
-        vec2 phaseGradient=forward+vec2(phaseX.${path},phaseY.${path});
-        vec2 travel=vec2(phaseGradient.x,-phaseGradient.y);
-        // A long, narrow triangle only needs high resolution along the phase gradient.
-        vec2 projected=vec2(dot(travel,radial),dot(travel,tangent))*spacing;
-        float samples=length(projected)*k/6.28318530718;
-        float undersampled=max(0.,samples-.16);
-        float lod=exp(-11.*undersampled*undersampled)*(1.-smoothstep(.31,.53,samples));
-        if(lod>0.){
-          float q=k*(dot(p,vec2(forward.x,-forward.y))+phasePath.${path})-omega*time+${n(w.phase)}+seed*${n(i+1)},sn=sin(q),cs=cos(q);
-          vec3 exposure=${exposure};
-          float a=amplitude*exposure.x;
-          float bend=${bend}*k,crest=bend*a*a,cs2=1.-2.*sn*sn;
-          float phaseSlope=(a*cs+4.*crest*sn*cs)*k,ampSlope=amplitude*(sn-2.*bend*a*cs2);
-          h+=lod*(a*sn-crest*cs2);
-          curvature+=lod*(a*sn-4.*crest*cs2)*k*k*dot(phaseGradient,phaseGradient);
-          dx+=lod*(phaseSlope*phaseGradient.x+ampSlope*exposure.y);dz-=lod*(phaseSlope*phaseGradient.y+ampSlope*exposure.z);
-        }
-        }
-      }`;
-    });
-    this.waveShader=wavesGLSL.replace('WAVE_TERMS',this.waveTermStrings.join(''));
+    this.waveShader=wavesGLSL;
     const vertex=`uniform float time;uniform float sea;uniform vec2 waterFade;attribute vec2 waveSpacing;
       uniform float windSpeed,windDirection,gustStrength;varying vec4 vSite;
       ${global.SailingWind.shader}
@@ -2292,6 +2280,17 @@ class SailingScene {
     // Wrap each layer in its own tile units, so a tile edge never shows.
     const pace=dt*(.72+.035*(env.speed??5)),[a,b,c]=global.SailingWaterDetail.LAYERS;
     drift.set((drift.x+pace*a.speed/a.length)%1,(drift.y+pace*b.speed/b.length)%1,(drift.z+pace*c.speed/c.length)%1,(drift.w+dt*.84*(env.speed??5)*.0071)%1);
+  // The same trains as in the physics, with the phase each has at this instant.
+  updateWaveTrains(from,to,s,env){
+    const u=this.waterUniforms,sea=env.waveCurrent??env.waves??.4,wind=u.windWaveScale.value,bends=u.waveBends.value;
+    const fill=(list,profile)=>{
+      const band=this.P.waveBand(profile);
+      band.terms.forEach((w,i)=>list[i].set(w.k*w.forwardX,w.k*w.forwardY,(w.phase-w.omega*s.time)%TAU,w.amplitude*(w.windSea?(profile.managed?wind:sea*wind):sea)));
+      return band.bend;
+    };
+    const a=fill(u.trainsTo.value,to);bends.z=a[0];bends.w=a[1];
+    if(u.waveBlend.value<1){const b=fill(u.trainsFrom.value,from);bends.x=b[0];bends.y=b[1];}
+  }
   }
   updateWaterSamples(s,env){
     if(this.waterSamples)this.waterSamples.visible=this.waterSampleMode;
@@ -5665,12 +5664,7 @@ class SailingScene {
     uniforms.waveFrom.value.set(from.angle,from.period,from.short);uniforms.waveTo.value.set(to.angle,to.period,to.short);uniforms.waveBlend.value=this.P.waveBlendAt(s.time,wp);
     uniforms.waveShape.value.set(from.shortPeriod??this.P.CHOP_PERIOD,from.swellBend??this.P.SWELL_BEND,to.shortPeriod??this.P.CHOP_PERIOD,to.swellBend??this.P.SWELL_BEND);
     uniforms.waveWindAngles.value.set(from.windAngle??from.angle,to.windAngle??to.angle);
-    const chopFrom=this.P.windSeaShape(from),chopTo=from===to?chopFrom:this.P.windSeaShape(to);
-    uniforms.chopFrom.value.set(chopFrom.main,chopFrom.tail,chopFrom.bend);
-    uniforms.chopTo.value.set(chopTo.main,chopTo.tail,chopTo.bend);
-    uniforms.waveSpread.value.set(from.spread??1,to.spread??1);
     uniforms.waveManaged.value.set(Number(!!from.managed),Number(!!to.managed));
-    uniforms.waveSeed.value.set(from.seed??0,to.seed??0);
     const rippleTarget=to.managed?clamp(env.chop,0,1):Number.isFinite(env.waveHeight)?global.SailingSettings.seaShape(env.waveHeight).ripples:1;
     this.seaRipples=reset||this.seaRipples==null?rippleTarget:this.seaRipples+(rippleTarget-this.seaRipples)*(1-Math.exp(-(options.paused?0:dt)/1.5));
     uniforms.seaRipples.value=this.seaRipples;
@@ -5693,6 +5687,7 @@ class SailingScene {
     if(this.contactFoam.visible){
       if(this.camera.position.y<58)this.updateContactFoam(s,env,contact);
       else this.contactFoam.geometry.setDrawRange(0,0);
+    this.updateWaveTrains(from,to,s,env);
     }
     this.contactFoam.material.visible=!this.foamMap.covers(this);
     const foaming=[];

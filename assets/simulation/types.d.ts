@@ -68,6 +68,8 @@ export interface WaterSample {
   waterVz: number;
   waterAx: number;
   waterAy: number;
+  /** Vertical acceleration of the water itself. */
+  waterAz?: number;
   curvature: number;
 }
 
