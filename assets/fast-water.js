@@ -78,7 +78,7 @@
         // How fast this part of the bottom comes down on the water. The water is
         // squeezed out along the planks, the faster the flatter they are. Where the
         // keel rises towards the bow she also runs down on it with her speed.
-        const from=P.bodyPoint(s,{x,y:k,z:0}),sink=(P.waveHeightAt(from.x+s.vx*.04,from.y+s.vy*.04,s.time+.04,env)-P.waveHeightAt(from.x,from.y,s.time,env))/.04-(s.heaveVelocity||0)-(s.pitchRate||0)*x+V*smooth(4,9,V)*Math.max(0,(L.keel(x+.1)-L.keel(x-.1))/.2-.04),slope=Math.atan2(c-k,Math.max(.05,w));
+        const from=P.bodyPoint(s,{x,y:k,z:0}),sink=(P.waveHeightAt(from.x+s.vx*.04,from.y+s.vy*.04,s.time+.04,env)-P.waveHeightAt(from.x,from.y,s.time,env))/.04-(s.heaveVelocity||0)-(s.pitchRate||0)*x+V*smooth(4,9,V)*smooth(.03,.20,hit.depth)*Math.max(0,(L.keel(x+.1)-L.keel(x-.1))/.2-.04),slope=Math.atan2(c-k,Math.max(.05,w));
         for(const [n,side] of [[0,-1],[1,1]]){
           // Heel puts one chine deeper than the other.
           const deep=hit.depth+side*Math.sin(s.heel||0)*w*.6;if(deep<=.012){out[n].push(null);this.struck[n][i]=null;continue;}
