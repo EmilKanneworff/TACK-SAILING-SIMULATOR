@@ -1,6 +1,6 @@
 # Rapport: bådene mod virkeligheden (fase 6)
 
-Skrevet 24. december 2026 og ført ajour samme aften efter runden med hav, Laserskrog, anker og færge. Rapporten viser, hvad der var forkert, hvorfor, hvad der er rettet, og hvad der stadig mangler. Tallene kommer fra `scripts/optag-baade.cjs` og `tests/polar.test.js`. Kilderne står i [referencer.md](referencer.md), og den første fejlliste i [sammenligning.md](sammenligning.md).
+Skrevet 24. december 2026 og ført ajour 25. december efter runden med de 15 forskelle. Rapporten viser, hvad der var forkert, hvorfor, hvad der er rettet, og hvad der stadig mangler. Tallene kommer fra `scripts/optag-baade.cjs` og `tests/polar.test.js`. Kilderne står i [referencer.md](referencer.md), og den første fejlliste i [sammenligning.md](sammenligning.md).
 
 ## Karakterer
 
@@ -64,6 +64,30 @@ Sprøjt og spor i 20 knob vind. Til venstre før den sidste rettelse, til højre
 | Besætning | Sad oven på spil, for højt eller frit i luften | Pladserne passede ikke til dækket | Nye stillinger på alle både, og AC-besætninger ved håndsving |
 | Færgen | Kasseformet, gyngede i havn og drejede forkert i bak | Lige linjer, bølger inde i havnen og fejl i rorets retning | Buet linje, skrå stævn, roligt havnevand og rettet styring |
 
+## Femten forskelle fra virkeligheden
+
+Runden 25. december. Ni scener blev taget fra rigtige film og stillet op med samme kamera, vind og sol i spillet. De 15 tydeligste forskelle blev rettet én ad gangen, og hver rettelse er set efter fra samme vinkel. Ord som "målt" gælder spillets egne tal, eller lys og farve aflæst på billedet.
+
+| Nr. | Forskel | Årsag i spillet | Rettelse | Ligner stadig ikke |
+| --- | --- | --- | --- | --- |
+| 1 | Små krusninger manglede i let vind | De korteste bølger blev tegnet halvt så stejle, som Cox og Munk (1954) har målt | Krusninger, der flytter sig, med den målte stejlhed | Tæt på: kontrast 6,6 mod filmens 9,8 % |
+| 2 | Bovbølgen var for lille | Vandet blev kastet op, men faldt ikke over | Bølgen vælter over og følger skrogsiden, regnet ud fra skrogets form og fart | Den rigtige væg af vand er tykkere midt på båden |
+| 3 | Skroget lå oven på vandet | Vandet stod stille ved stævnen | Vandet løfter sig, bryder og efterlader våd kant | For lidt tyndt skum bag den første bølge |
+| 4 | Vandet var næsten sort | Halvdelen af himlens lys forsvandt i billedets lyskurve | Himlen spejles i de små bølger. Ejeren valgte den mørke farve | Rigtigt vand er lysere i gråvejr |
+| 5 | Skumtoppe som løse pletter | Skum fulgte et mønster og ikke bølgerne | Skum opstår, hvor en kort bølge brækker, og dækker det, [Callaghan m.fl. 2008](https://data-ww3.ifremer.fr/BIB/Callaghan_etal_GRL2008.pdf) har målt | De fine striber bag en brydende bølge |
+| 6 | Bådene vippede for hurtigt | Vandet, skroget flytter med sig, vejede ingenting | Hver skive af skroget bærer og kaster sit eget vand. Turbådens vip tager 2,1 s mod 1,4, Laserens 1,1 mod 0,7 | Foilbådene vipper på den gamle måde |
+| 7 | Kølvandet var for kort | Foilernes luft og færgens spor blev tegnet som korte bånd | Lang, hvid stribe efter foilerne, og færgens spor følger svinget | Sporet efter AC75 er bredere på film |
+| 8 | Havnen spejlede ikke | Småbølgerne i havnen var for korte og matte | Bølger på en tredjedel meter, som 100 meter vand i 3 m/s giver. Kontrasten ved Lillebjørns kaj er 7,4 mod fotoets 9,7 % og var 5,4 | Masterne er mindre skarpe |
+| 9 | Sejlene var flade og ens oplyst | Himlens lys blev talt med to gange, og sejlene var skåret for fladt | Lys side, skyggeside, svagt lys igennem og tal, der anes spejlvendt. Dybden er 13,5 % | Dugen er stadig regnet efter en tabel |
+| 10 | Besætningen lignede dukker | Alle brugte samme stilling og stod i trapez på læns | De sidder tæt, hver på sin måde, og rykker ind på læns | Ansigter og hænder er enkle |
+| 11 | Et vindstød kunne ikke vælte Racer 32 | Gasten slækkede selv, også på "svær" | På "svær" holder han skødet, til spilleren slækker. Et stød fra 9 til 15 m/s lægger båden ned på 5,4 s, J/70 på film 5,6 s | Hun lægger sig 59-81° ned, mod 45-60° på film |
+| 12 | Laserens vending uden rul | Den automatiske sejler ville holde båden flad | Han hænger ud, til bommen er ovre. 22° rul mod 2,5° | Sejlet blafrer ikke, og hun retter sig for hurtigt op |
+| 13 | Både i havn stod helt stille | Ingen tove og intet at rykke i | Tove til pullert, ring eller pæl, som hænger efter deres længde | Kajen er tom, og bådene ligger 3-4° skævt |
+| 14 | Vindstød kunne ikke ses på vandet | Mønsteret var for bredt og svagt | Mørke, krusede felter følger det vindfelt, som sejlene mærker | Felterne er svagere end på film |
+| 15 | Dækket var tomt og tørt | Intet løst grej og ingen spor af vand | Tove i bunker, våde pletter og lys fra vandet på skroget | Ingen tasker, og tøjet bliver ikke vådt |
+
+Vandet fra propellen vælder nu op i flade, runde skiver som kogende vand i stedet for små bjerge.
+
 ## Fart mod rigtige tal
 
 Fart i knob på fladt vand. Vinden er i 10 meters højde. Hver celle er **spil / rigtig**.
@@ -116,6 +140,9 @@ Bådene sejler anderledes nu. Derfor er disse test ændret med vilje:
 - AC75's sving i 20 m/s måles efter 2,1 s i stedet for 1,4 s, fordi en enkelt bølge afgjorde resultatet så tidligt.
 - Turbådens spiler skal fylde på den nye side et sted i svinget, og ikke netop 14,9 s inde.
 - Færgens stop måles i skibets egen tid, og grænsen er 25 s.
+- AC75 med reb på tværs af 20 m/s prøves fra 18 steder. Ét sted gav 52° krængning, de andre alt fra 38 til 67°, både før og nu. Prøven kræver nu, at hun rejser sig og flyver hver gang, og at middelværdien er under 56°.
+- Racer 32 med gennaker prøves fra seks steder, og middelværdien skal holde den gamle grænse.
+- Laserens surf måles mod hendes egen vægt på bølgens skråning. Den gamle grænse hvilede på et for hårdt skub.
 - Beskeden om vind fra broen prøves med turbåden i 18 m/s. AC75 rører altid bunden først på det sted.
 
 ## Kendte mangler
@@ -127,6 +154,8 @@ Bådene sejler anderledes nu. Derfor er disse test ændret med vilje:
 - **Laser:** rider en bølge i ca. 5 s, hvor en rigtig kan ride i 15 s. Sværdet stikker 0,95 m ned, og på den målte båd er det 0,79 m.
 - **AC72:** lige sværd. Vingen kan skære gennem besætningen i læ, når den er helt slækket.
 - **Alle:** kølvandet fra én båd vugger ikke de andre. Skroget glider uden modstand langs kajen. Sejlets kraft kommer fra en tabel og ikke fra dugens egen bevægelse. Skroget synker ikke ned i sin egen bølge, og den tegnede stævn stikker lidt dybere end fysikkens.
+- **På siden:** en Laser, der ligger ned i 17 m/s, driver 3,5-4,5 m/s. Vandet bremser bom, sejl og dæk for lidt.
+- **Racer 32 på svær:** vender hun i store bølger, går hun nogle gange i stå. Målt: 7 af 12 vendinger er under 4 knob efter 15 sekunder, i fladt vand ingen.
 - Udstyrets mangler står i [udstyr.md](udstyr.md).
 
 ## Ikke kontrolleret
