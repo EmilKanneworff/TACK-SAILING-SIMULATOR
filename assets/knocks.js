@@ -5,7 +5,8 @@
 (function(global){
   'use strict';
   const clamp=(x,a,b)=>Math.max(a,Math.min(b,x)),KNOT=1.94384;
-  const AGAINST={quay:'kajen',mole:'molen',pier:'broen',pile:'pælen',moored:'en fortøjet båd',boat:'en anden båd'};
+  const AGAINST={quay:'kajen',mole:'molen',pier:'broen',pile:'pælen',moored:'en fortøjet båd',boat:'en anden båd',beacon:'fyrpælen',buoy:'bøjen',stone:'en sten'};
+  const WHO={mast:'Masten',boom:'Bommen',sprit:'Bovsprydet',keel:'Kølen',daggerboard:'Sværdet',rudder:'Roret',foil:'Foilen',beam:'Bjælken',arch:'Bøjlen',windscreen:'Ruden',console:'Pulten'};
   const knots=speed=>(speed*KNOT).toFixed(1).replace('.',',')+' knob';
 
   // ---- Messages ------------------------------------------------------------
@@ -24,7 +25,7 @@
         // The hull right after the fenders is the same blow, only worse.
         const after=this.blow||(s.time-this.soft<1.5?{speed:this.softSpeed,soft:true}:null),last=t.last;
         if(!this.blow||last.energy>this.blow.energy||this.blow.soft&&!last.soft)
-          this.blow={at:s.time,against:last.against,speed:Math.max(last.speed,after?.speed||0),energy:last.energy,soft:last.soft,flat:!last.soft&&!!after?.soft};
+          this.blow={at:s.time,against:last.against,speed:Math.max(last.speed,after?.speed||0),energy:last.energy,soft:last.soft,part:last.part,flat:!last.soft&&!!after?.soft};
       }
       // Wait for the blow to be over, so that the words tell how it went.
       if(this.blow&&s.time-this.blow.at>.45)this.tell(t);
@@ -35,13 +36,13 @@
       this.blow=null;this.marks=t.marks.length;this.deepest=Math.max(0,...t.marks.map(m=>m.deep));
       if(b.soft){
         this.soft=now;this.softSpeed=b.speed;
-        if(b.speed>.25&&now-this.told>40){this.told=now;this.hardest=b.speed;this.say('Fenderne tog stødet mod '+what+' · '+knots(b.speed),3);}
+        if(b.speed>.25&&now-this.told>40){this.told=now;this.hardest=b.speed;this.say((b.part?'Dækkene tog stødet mod ':'Fenderne tog stødet mod ')+what+' · '+knots(b.speed),3);}
         return;
       }
       if(!fresh&&b.speed<.2||now-this.told<(fresh?12:40)&&b.speed<this.hardest*1.4)return;
       this.told=now;this.hardest=b.speed;
       this.say(b.flat?'Fenderne blev klemt flade. Siden ramte '+what+(fresh?' · skrammer i siden':'')
-        :'Stødte mod '+what+(b.speed>.05?' med '+knots(b.speed):'')+(fresh?' · skrammer i siden':''),5);
+        :(WHO[b.part]?WHO[b.part]+' ramte '+what+(b.speed>.05?' · '+knots(b.speed):''):'Stødte mod '+what+(b.speed>.05?' med '+knots(b.speed):''))+(fresh?' · skrammer i siden':''),5);
     }
     // Said once, when she comes slowly in to a berth with her fenders still in.
     hint(s,env){
@@ -66,6 +67,7 @@
         const push=t.n===this.n?last.kick-this.kick:t.n===this.n+1?last.kick:0;
         this.n=t.n;this.kick=last.kick;
         if(push>0){this.vx-=push*last.nx;this.vy-=push*last.ny;}
+        if(push>.25&&last.at)this.splash(s,last,push,scene);
       }else this.n=this.kick=0;
       if(!this.x&&!this.y&&!this.vx&&!this.vy)return;
       for(let left=Math.min(dt,.1);left>1e-5;){
@@ -78,6 +80,13 @@
       const crew=scene?.sailor;if(!crew)return;
       const c=Math.cos(s.theta),n=Math.sin(s.theta),far=clamp(9,0,.09/Math.max(1e-6,Math.hypot(this.x,this.y)));
       crew.position.set((this.x*c+this.y*n)*far,0,(this.x*n-this.y*c)*far);
+    }
+    // The water between the two is squeezed out, the more the harder she is hit.
+    splash(s,last,push,scene){
+      if(!scene?.shedDrops||last.part==='mast'||last.part==='boom'||last.at.z>2.5)return;
+      const out=.4+.35*push,level=(s.heave||0)+.05;
+      for(const side of [-1,1])scene.shedDrops(s,{x:last.at.x,y:last.at.y,h:clamp(last.at.z,level-.15,level+.25),vx:s.vx*.3+last.nx*out*.4-last.ny*side*out,vy:s.vy*.3+last.ny*out*.4+last.nx*side*out,
+        vh:clamp(.8+.7*push,0,6),ax:0,ay:0,strength:clamp(.3+.15*push,0,1)},clamp(18*push,6,110),1);
     }
     // Laid on the camera for one picture and taken off again.
     shake(camera,centre){
