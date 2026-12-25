@@ -72,6 +72,9 @@ function prepare(s,c,control,dt){
    if(e.gear&&e.shift>.15||!e.gear&&e.shift>.25){e.gear=e.gear?0:gear;e.shift=0;}
   }else e.shift=0;
  });
+ // On the trailer the engines are off and tilted up out of harm's way.
+ m.off=!!(s.tow&&!s.tow.aboard);
+ if(m.off){m.order=m.throttle=0;m.trim=p.trim.tilt*D;for(const e of m.engines){e.order=e.gear=0;}return m;}
  m.throttle=m.order;
  trim(m,p.trim,ask,way,steer,dt);
  return m;
@@ -149,7 +152,7 @@ function forces(s,c,a,wind,P,env,dt){
   const omega=e.rpm*PI/30,target=wantedRpm(p,e)*PI/30,drag=e.gear?load.torque/p.gear/.97:0;
   const open=curve(p.load,wantedRpm(p,e))*(1+p.droop*Math.max(0,1-omega/target));
   const pull=clamp(drag+6*(target-omega),-45-.03*omega,Math.min(open,curve(p.torque,e.rpm)));
-  e.rpm=Math.max(p.idle*.6,e.rpm+(pull-drag)/p.inertia*dt*30/PI);
+  e.rpm=m.off?Math.max(0,e.rpm-2500*dt):Math.max(p.idle*.6,e.rpm+(pull-drag)/p.inertia*dt*30/PI);
   e.thrust=load.thrust;e.wash=load.wash;e.cavitation=load.cavitation;e.load=clamp(pull/curve(p.torque,e.rpm)||0,0,1);
   out.add(point,load.thrust*w.f,load.thrust*w.r,load.thrust*w.up);
   // The gearcase below the hull meets the water at the trim she runs at. Set

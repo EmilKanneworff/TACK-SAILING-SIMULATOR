@@ -174,6 +174,7 @@ function sample(x,y){
   if(Math.hypot(bx,by)>Math.max(800,Math.abs(best.distance)))continue;
   const p=islandSample(i,x,y);if(p.height>best.height)best.height=p.height;if(p.distance<best.distance){best.distance=p.distance;best.island=p.island;}
  }
+ if(g.SailingSlipway)best.height=Math.max(best.height,g.SailingSlipway.height(x,y));
  return best;
 }
 function heightAt(x,y){return sample(x,y).height;}
@@ -226,9 +227,9 @@ for(const harbour of g.SeaChart?.ports||[]){
  for(const [x,y] of harbour.piles||[])addEdge('pile',cx+x-.06,cy+y,cx+x+.06,cy+y,.12);
 }
 if(g.SeaChart)for(const island of ISLANDS)for(const [from,to] of island.quays||[])for(let i=from+1;i<=to;i++){
- const a=island.points[i-1],b=island.points[i];
- addEdge('quay',a.x,a.y,b.x,b.y,.12);
+ for(const [a,b] of g.SailingSlipway?.opening(island.points[i-1],island.points[i])||[[island.points[i-1],island.points[i]]])addEdge('quay',a.x,a.y,b.x,b.y,.12);
 }
+for(const edge of g.SailingSlipway?.edges()||[])addEdge(...edge);
 function nearestDock(edges,x,y,radius){
  let hit=null,best=0;
  for(const e of edges){
@@ -313,14 +314,15 @@ function contactPoints(c){
 function contact(s,c,env={}){
  const mid=sample(s.x,s.y),out={fx:0,fy:0,fz:0,yaw:0,roll:0,pitch:0,contact:false,depth:-mid.height,distance:mid.distance,peak:0,part:null,point:null};
  const docks=dockGrid.get(key(cell(s.x),cell(s.y)));
- if(docks&&g.SailPhysics)dockContact(s,c,out,docks);
+ if(docks&&g.SailPhysics&&!s.tow?.lashed)dockContact(s,c,out,docks);
+ if(s.tow){g.SailingTow.support(s,c,out);if(s.tow.lashed)return out;}
  // Entire hull/appendages are far above the deep seabed in ordinary sailing.
  if(mid.distance>Math.max(95,c.length*3))return out;
  // Near the coast the midpoint can still be safely over deep water. Account
  // for appendage depth, heave and the maximum bed rise across the hull before
  // skipping its expensive individual contact samples.
  const reach=c.length*.6+c.beam*.5,clearance=Math.max(c.hullDepth||0,c.daggerDepth||0,c.rudderDepth||0,c.foilDrop||0)+c.length*.12+2+Math.abs(s.heave||0);
- if(mid.distance>reach&&seabedDepth(mid.distance-reach)>clearance)return out;
+ if(mid.distance>reach&&seabedDepth(mid.distance-reach)>clearance&&!g.SailingSlipway?.near(s.x,s.y,reach))return out;
  const P=g.SailPhysics;if(!P)return out;
  const a=P.axes(s.theta),cp=Math.cos(s.pitch||0),sp=Math.sin(s.pitch||0);
  const mass=c.mass*(s.massScale||1),points=contactPoints(c),F=g.FoilingPhysics;

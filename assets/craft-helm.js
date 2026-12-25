@@ -42,6 +42,7 @@
       ['Sving.','Båden lægger sig indad i svinget og mister fart. Under 30 knob vender den på et par bådlængder. Ved fuld fart bliver svinget større, så tag gassen af først.'],
       ['Trim.','Start med motorerne inde, så kommer båden hurtigt op at plane. Trim så ud til det grønne felt: Stævnen løfter sig, og farten stiger. Er de for langt ude, hopper stævnen, og skruerne suger luft. Trim ind igen før et skarpt sving.'],
       ['Bølger.','Båden kan hoppe. På Let tager rorsmanden selv gas af, når den flyver. På Svær gør du det selv.'],
+      ['Fra land.','Vælg “På land med bil og trailer” på startsiden. Så bakker du traileren ned ad rampen i Faaborg og sætter båden i vandet.'],
       ['I havnen.','Sejl under 5 knob. Så laver båden næsten ingen bølger, og Q og E drejer den på stedet. På lavt vand kan du vippe motorerne op med Shift og ↑.']]},
     difficulty:{easy:'Du styrer gas og rat. Rorsmanden tager selv lidt af gassen i skarpe sving, og når båden hopper på bølgerne.',hard:'Du styrer alt. Gassen bliver, hvor du slipper den, også i skarpe sving og når båden flyver hen over bølgerne.'},
     camera:'DREJ PÅ STEDET Q / E · TRIM ⇧ ↑ ↓ · BREMS X',cameras:{4:'Ved rattet'},

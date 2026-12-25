@@ -1003,6 +1003,8 @@ body.easy-crew .pose-buttons{display:none}
 <script src="assets/harbour-model.js"></script>
 <script src="assets/harbours.js"></script>
 <script src="assets/archipelago-relief.js"></script>
+<script src="assets/simulation/slipway.js"></script>
+<script src="assets/simulation/tow.js"></script>
 <script src="assets/simulation/terrain.js"></script>
 <script src="assets/settings.js"></script>
 <script src="assets/shelter.js"></script>
@@ -1581,6 +1583,8 @@ if(typeof module!=='undefined'&&module.exports)module.exports=SailingMap;
 <script src="assets/trim-control.js"></script>
 <script src="assets/craft-helm.js"></script>
 <script src="assets/craft-camera.js"></script>
+<script src="assets/tow-model.js"></script>
+<script src="assets/launch.js"></script>
 <script src="assets/outboard-audio.js"></script>
 <script src="assets/part-grips.js"></script>
 <script src="assets/gear-effects.js"></script>
@@ -5546,7 +5550,7 @@ class SailingScene {
   updateYachtCamera(s,dt,mode,reset,env){
     const changed=mode!==this.cameraMode;this.cameraTheta=s.theta;this.cameraReady=true;
     const m=this.model,c=this.cockpitFor(),base=this.boatRoot.position.clone(),f=this.V(Math.cos(this.cameraTheta),0,-Math.sin(this.cameraTheta)),r=this.V(Math.sin(this.cameraTheta),0,Math.cos(this.cameraTheta)),narrow=clamp((.95-this.camera.aspect)/.5,0,1),fit=Math.max(1,.68/this.camera.aspect)*(1+.4*narrow*Math.abs(Math.sin(s.heel))),rig=this.hull.localToWorld(this.V(.35,this.rig.mastTop*.37,0));let pos,target;
-    const craft=this.craft&&global.TackCraftCamera.frame(this,s,dt,mode,Math.max(1,.68/this.camera.aspect));
+    const craft=this.craft&&(global.TackLaunch.now?.frame(this,s,dt,mode,Math.max(1,.68/this.camera.aspect))||global.TackCraftCamera.frame(this,s,dt,mode,Math.max(1,.68/this.camera.aspect)));
     if(craft)({pos,target}=craft);
     else if(mode===1){pos=base.clone().addScaledVector(f,-10*fit).addScaledVector(r,4*fit).add(this.V(0,62*fit,0));target=base.clone().addScaledVector(f,2.5).add(this.V(0,2.4,0));}
     else if(mode===2){
@@ -5923,7 +5927,7 @@ const copyTree=v=>Array.isArray(v)?v.map(copyTree):v&&typeof v==='object'?Object
 const blendTree=(a,b,t)=>typeof b==='number'&&typeof a==='number'?lerp(a,b,t):Array.isArray(b)?b.map((v,j)=>blendTree(a?.[j],v,t)):b&&typeof b==='object'?Object.fromEntries(Object.entries(b).map(([k,v])=>[k,blendTree(a?.[k],v,t)])):b;
 // The solver replaces sails, forces and crew poses each step. Copy only the
 // fields that interpolation reads from the previous step and that can mutate.
-const snapshot=s=>({...s,gear:copyTree(s.gear),rig:copyTree(s.rig),spinnaker:copyTree(s.spinnaker),cruiserRig:copyTree(s.cruiserRig),
+const snapshot=s=>({...s,gear:copyTree(s.gear),tow:copyTree(s.tow),rig:copyTree(s.rig),spinnaker:copyTree(s.spinnaker),cruiserRig:copyTree(s.cruiserRig),
   atmosphere:copyAtmosphere(s.atmosphere),
   foils:s.foils&&Object.fromEntries(Object.entries(s.foils).map(([key,foil])=>[key,{...foil}])),
   foiling:s.foiling&&{...s.foiling},wing:s.wing&&{...s.wing}});
@@ -5996,6 +6000,7 @@ class SeaAudio{
     this.ferry?.update(s,on);
     if(s.boatId==='rib')this.craft??=globalThis.TackOutboardAudio?.create(this.ctx,this.master);
     this.craft?.update(s,on);
+    launch.sound(this.ctx,this.master,on);
     // The yacht's small diesel is the same engine, only quieter.
     const engine=globalThis.SailingGearView?.engineVoice(s,liveEnv());
     if(engine)this.engine??=globalThis.TackFerryAudio?.create(this.ctx,this.master);
@@ -6013,7 +6018,7 @@ class SeaAudio{
   }
 }
 const audio=new SeaAudio();
-let bridge=null,gear=null,engineLever=null;
+let bridge=null,gear=null,engineLever=null,launch=null;
 function toast(message,seconds=4){$('toast').textContent=message;$('toast').hidden=false;toastTime=performance.now()+seconds*1000;}
 function clearInput(){
   bridge?.release();engineLever?.release();
@@ -6319,6 +6324,7 @@ function reset(which=mode,preparedCourse){
   if(quay)initial={x:quay.x,y:quay.y,theta:quay.heading,vx:0,vy:0};
   state=Sim.createBoat(env.boatId,initial,env);
   if(quay)state.motor=Object.assign(globalThis.SailingFerry.create(),{moored:quay.id,moorOrder:true,ramp:1,rampOrder:1});
+  if(ordinaryFree)launch?.begin(state,env.difficulty);
   bridge?.reset(state);heldHelm.centre();look.reset();
   sheetTarget=state.sheet;previous=snapshot(state);acc=0;track=[];lastTrack=-1;
   if(world){world.lastTime=-1;world.cameraReady=false;}
@@ -6691,6 +6697,7 @@ function syncSettings(){
   const foiler=isFoiler(),cat=isCat();document.body.classList.toggle('ac75-mode',foiler);document.body.classList.toggle('catamaran-mode',cat);
   const easy=env.difficulty==='easy';
   document.body.classList.toggle('easy-crew',easy);
+  launch?.syncChoice(env.boatId,personal.launch);
   $('introDifficulty').value=$('difficulty').value=env.difficulty;
   $('introDifficultyHelp').textContent=bridge?.difficultyWords(easy)||(easy?'Du styrer ror og skøde. Besætningen flytter vægten og holder kursen, når roret er midtskibs.':'Du styrer alt. Roret bliver, hvor du slipper det, og tast 0 lægger det midtskibs. Du placerer selv vægten, og besætningen bliver, hvor du sætter den. Q vælger bagbord, E vælger styrbord. 1–3 vælger stilling på den side.');
   $('foilHelp').hidden=!foiler;
@@ -7039,8 +7046,9 @@ function bind(){
       if(sailingFields.has(field)&&/^(Digit|Numpad)[123]$/.test(e.code)){e.preventDefault();if(!e.repeat)setPose(+e.code.slice(-1));}
       return;
     }
-    if(started&&!e.repeat&&!e.metaKey&&!e.ctrlKey&&!e.altKey&&(bridge.key(e.code)||engineLever.key(e.code))){e.preventDefault();audio.start();return;}
-    if(started&&!e.metaKey&&!e.ctrlKey&&!e.altKey&&gear.key(e)){e.preventDefault();return;}
+    if(started&&!e.metaKey&&!e.ctrlKey&&!e.altKey&&launch.on&&launch.key(e.code)){e.preventDefault();return;}
+    if(started&&!launch.on&&!e.repeat&&!e.metaKey&&!e.ctrlKey&&!e.altKey&&(bridge.key(e.code)||engineLever.key(e.code))){e.preventDefault();audio.start();return;}
+    if(started&&!launch.on&&!e.metaKey&&!e.ctrlKey&&!e.altKey&&gear.key(e)){e.preventDefault();return;}
     if(!controlKeys.has(e.code)&&e.code!=='Escape')return;
     e.preventDefault();if(e.repeat)return;
     if(e.code==='Escape')return;
@@ -7250,13 +7258,14 @@ function input(){
     setForeAftTarget(selectedCrew().foreAft+shift*(tap?.5:.9*Sim.fixedDt));
   }
   const target=selectedCrew();
+  if(launch.on){steer=0;heldHelm.centre();}
   return {steer,controlRate:env.controlRate,
     controlSensitivity:env.controlSensitivity,motionDamping:env.motionDamping,steerDigital:touch===null&&!personal.helmLock,trimFast,trimKey,
     trim:clamp(travel/travelLimit,-1,1),sheetTarget:trimKey>0?1:trimKey<0?0:sheetTarget,crewInput:pendingCrew(),crewPose:target.pose,difficulty,
     rig:state.boatId==='yacht'?{...rigCommand}:{reef:rigCommand.reef,jibSheet:rigCommand.jibSheet,mainDown:rigCommand.mainDown,jibDown:rigCommand.jibDown,
       extraSheet:cfg.extraSails?rigCommand.extraSheet:undefined},
     gear:{...gearCommand},
-    motor:isFerry()?bridge.control(power,Sim.fixedDt,state):undefined,
+    motor:isFerry()?bridge.control(launch.on?0:power,Sim.fixedDt,state):undefined,tow:launch.control(power,steeringInput(touch)),
     spinnaker:spinCommand,downwindType:spinType,ironsHelp:!!env.ironsHelp,helmHold:!!env.helmHold};
 }
 function fixedStep(stepNowMs=performance.now()){
@@ -7265,12 +7274,13 @@ function fixedStep(stepNowMs=performance.now()){
   if(live?.step(control,stepNowMs,Sim.fixedDt)!==false)Sim.stepBoat(state,control,env,Sim.fixedDt,{diagnostics:debug});
   if(live?.fleet?.inWorld)live.fleet.remember(state);
   if(isFerry())bridge.notices(state);
+  launch.notices();
   // The pilot lets go by itself when the sailor takes the wheel.
   if(state.gear?.pilot?.dropped)delete gearCommand.pilot;
   if(state.recovering||previous.recovering||control.trimKey)sheetTarget=state.sheet;
   if(!live?.fleet?.inWorld)raceEvents(course.update(previous,state,Sim.fixedDt,{nowMs:stepNowMs,discontinuity:!!(state.recovering||previous.recovering||state.capsized||previous.capsized)}));
   synchronizeRecovery(performance.now());
-  if(state.ground?.contact&&!previous.ground?.contact){const dock=state.ground.dockId;if(!live?.fleet?.inWorld)course.invalidate(dock?'Kontakt med mole eller bro':'Kontakt med havbunden');if(!dock)toast('Lavt vand · kontakt med bunden bremser båden.',4);}
+  if(state.ground?.contact&&!previous.ground?.contact&&!state.tow){const dock=state.ground.dockId;if(!live?.fleet?.inWorld)course.invalidate(dock?'Kontakt med mole eller bro':'Kontakt med havbunden');if(!dock)toast('Lavt vand · kontakt med bunden bremser båden.',4);}
   if(!state.recovering&&!state.capsized&&state.time-lastTrack>.35){track.push({x:state.x,y:state.y,t:state.time,time:state.time});lastTrack=state.time;if(track.length>600)track.shift();}
 }
 function interpolate(alpha){
@@ -7279,6 +7289,7 @@ function interpolate(alpha){
   s.rig=blendTree(previous.rig,state.rig,alpha);
   s.cruiserRig=blendTree(previous.cruiserRig,state.cruiserRig,alpha);
   if(state.gear)s.gear=blendTree(previous.gear,state.gear,alpha);
+  if(state.tow&&previous.tow)s.tow=blendTree(previous.tow,state.tow,alpha);
   s.spinnaker=previous.spinnaker?.type===state.spinnaker?.type?blendTree(previous.spinnaker,state.spinnaker,alpha):state.spinnaker;
   if(state.sail){s.sail={...state.sail};for(const key of ['load','luff','stall','twist','camber','fill'])if(Number.isFinite(previous.sail?.[key])&&Number.isFinite(state.sail[key]))s.sail[key]=lerp(previous.sail[key],state.sail[key],alpha);for(const part of ['main','jib'])if(state.sail[part])s.sail[part]=blendTree(previous.sail?.[part],state.sail[part],alpha);}
   s.atmosphere=copyAtmosphere(state.atmosphere);for(const [k,v] of Object.entries(s.atmosphere)){const p=previous.atmosphere[k];if(Array.isArray(v))s.atmosphere[k]=v.map((n,j)=>lerp(p[j],n,alpha));else if(typeof v==='number')s.atmosphere[k]=lerp(p,v,alpha);}
@@ -7376,7 +7387,8 @@ function frame(now){
     const auto=quality==='auto'&&active,renderStart=auto?performance.now():0;
     world.setGraphicsProfile(effectiveQuality);world.setCpuDetail(cpuDetail);
     globalThis.FriVindLobby?.render(renderDt);
-    world.timedDraw(()=>world.update(render,weather,course,renderDt,{cameraMode,quality:effectiveQuality,helpers:env.helpers,windArrows:personal.windArrows,rudderDebug:debug,look,paused:!active}),auto);
+    launch.draw(world,render);
+    world.timedDraw(()=>world.update(render,weather,course,renderDt,{cameraMode:launch.on?0:cameraMode,quality:effectiveQuality,helpers:env.helpers,windArrows:personal.windArrows,rudderDebug:debug,look,paused:!active}),auto);
     if(auto)graphicsWindowMs+=performance.now()-renderStart;
     const chartInterval=(touchLayout.matches?90:55)+cpuDetail*25;
     if(started&&raceMap&&!$('courseCard').hidden&&(!raceMap.lastRenderAt||now-raceMap.lastRenderAt>=chartInterval)){
@@ -7751,6 +7763,7 @@ function rescuePhaseText(){
 }
 function coachText(instruments){
   const a=Math.abs(state.wind.awa||0),downwind=Math.abs(state.wind.twa||0)>145*DEG,s=state.sail;
+  if(launch.on)return launch.advice();
   if(state.recovering)return ['Automatisk opretning',rescuePhaseText().hint,false];
   if(state.capsized)return ['Båden er kæntret',physicalCapsize?'Fysisk prøve · R starter forfra':state.capsizeMotion?'Skødet slækkes':'Automatisk opretning starter',true];
   if(state.crewOut&&!state.crewDry)return ['Sejleren er i vandet','Den tomme jolle rejser sig · sejleren kravler ombord igen',true];
@@ -7888,7 +7901,7 @@ function updateSpeedReadout(instruments,now){
   setText(speed,fmt(speedReadout.knots).replace('.',','));
   speed.title='Fart relativt til middelstrømmen · Fart over grunden '+fmt(instruments.knots)+' knob';
 }
-function updateUI(now=performance.now()){if(!state||!course)return;
+function updateUI(now=performance.now()){if(!state||!course)return;launch.update();
   $('mapView').querySelector('[value=course]').hidden=mode==='free'||!course.model;
   if(!$('settings').hidden&&!$('weatherControls').hidden)updateWeatherWind();
   const guest=globalThis.FriVindLobby?.fleet;
@@ -8249,6 +8262,9 @@ try{
   bridge=new globalThis.TackHelms({boat:()=>state?.boatId||env.boatId,toast,setText,wake:()=>audio.start(),moor:moorFerry,berthed:()=>!!globalThis.TackGear?.command.berth,berthRefusal:()=>globalThis.SailingGear?.available(state,liveEnv(),'berth').reason});
   engineLever=createEngineLever();
   gear=createGearPanel();
+  launch=globalThis.TackLaunch.now=new globalThis.TackLaunch({state:()=>state,easy:()=>env.difficulty==='easy',toast,setText,holdKey,wake:()=>audio.start(),focusSea:()=>$('sea').focus({preventScroll:true}),
+    restart:()=>start('free'),camera:()=>{lastRenderAt=0;updateUI();},wanted:()=>personal.launch==='land'&&!waveTrial&&!windTrial,
+    choose:value=>{personal.launch=value;savePreferences();syncSettings();}});
   reset();world=new SailingScene(THREE,$('sea'),P,effectiveQuality,{boatId:state.boatId});
   raceMap=new SailingMap($('map'),{keepView:true,fullBleed:true,windIndicator:$('mapWind'),onTap:event=>{
     if(!touchLayout.matches&&(event.pointerType==='touch'||event.pointerType==='pen'))$('courseCard').classList.add('map-touch-open');
