@@ -137,3 +137,22 @@ test('a boat thrown up on her end comes down again with sound numbers',()=>{
     if(id!=='ac72')assert.ok(Math.abs(s.pitch)<65*D,`${at} still on end: ${s.pitch/D}`);
   }
 });
+
+test('a Laser blown over in a gale soon loses her way',()=>{
+  // She bears away under a reefed sail in 16.8 m/s, rolls over on her helmsman and
+  // lies on her side with him in the water. He is half of all the weight there is
+  // to stop, and the water takes hold of him, her deck edge and her transom.
+  const open=createSimulation(),Q=open.physics,env={boatId:'laser',speed:16.8,direction:90,gusts:0,waveHeight:0,chop:0,shelter:false,difficulty:'hard',autoRecovery:false};
+  for(const side of [-1,1]){
+    const theta=-side*50*DEG,course=Q.axes(theta-side*.09);let down=null,fell=0,later=0;
+    const s=open.createBoat('laser',{x:0,y:-3500,theta,vx:3.91*course.fx,vy:3.91*course.fy,heel:side*28*DEG,sheet:Q.sheetFromTrim(.519,'laser'),crewPose:3,crewSide:-side,cruiserRig:{reef:2,reefTarget:2}},env);
+    for(let i=0;i<600&&!later;i++){
+      open.stepBoat(s,{steer:side,trim:i>=69&&i<189?-1:0,trimFast:true,crewPose:3,rig:{reef:2}},env,1/60);
+      const cg=Q.pointMotion(s,Q.bodyOffset(s,s.hydro.cg),Q.axes(s.theta)),speed=Math.hypot(cg.x,cg.y);
+      if(down===null&&s.crewSwim>.9){down=i;fell=speed;}
+      if(down!==null&&i===down+90)later=speed;
+    }
+    const at=JSON.stringify({side,down,fell,later});
+    assert.ok(fell>3,at);assert.ok(later<.55*fell,at);
+  }
+});
