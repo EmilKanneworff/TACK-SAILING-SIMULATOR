@@ -1976,8 +1976,9 @@ class SailingScene {
         float blurred=smoothstep(14.,190.,distanceToEye);
         roughWater=octave*mix(.8,2.2,blurred);
         if(octave<.002)return vec3(0.);
-        // The orbital motion of the larger waves carries the wavelets along.
-        vec2 carried=p+.55*vSlope;
+        // The orbital motion of the larger waves carries the wavelets along, and
+        // crowds them together on the crests.
+        vec2 carried=p-.55*vSlope;
         vec4 a=texture2D(shortSea0,carried/41.3,-.5),b=texture2D(shortSea1,carried/9.7,-.7);
         shortLift=vec2(a.w,b.w);
         float open=smoothstep(0.,.25,vOpen);
@@ -2197,7 +2198,10 @@ class SailingScene {
         // Broad sky reflections stay visible between the glints. Wind
         // roughness scatters the sharper cloud image on the facing water.
         vec3 incoming=mix(sky,photo,photoMix*mix(.86,.45,smoothstep(.12,9.,air.z)));
-        vec3 reflection=mix(body*.88,incoming,skyVisible);
+        // A ray that goes on down meets the next wave, which mirrors the sky too.
+        float down=max(0.,-reflected.y);
+        vec3 beyond=seen(body,mix(horizonColor*.80,skyHigh,smoothstep(0.,.68,down)),roughFresnel(down,max(.12,rough)),finestSlope(air.z));
+        vec3 reflection=mix(beyond,incoming,skyVisible);
         if(boatReflectionEnabled>.5&&distanceToEye<112.){
           vec4 projected=boatReflectionMatrix*vec4(vWorld.x,boatReflectionHeight,vWorld.z,1.);
           // A facet that tilts one degree turns the mirrored ray two. How far that
