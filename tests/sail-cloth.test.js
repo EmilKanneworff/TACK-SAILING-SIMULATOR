@@ -382,3 +382,17 @@ test('a boat close to leeward sails in weaker wind, and the wind keeps its momen
     return P.windForState(boat, { ...env, boatId: 'yacht', lee: sources }).tws; };
   assert.ok(speed([lee]) < speed([]));
 });
+
+test('in still air nobody throws the boom about, and she stays where she is', () => {
+  // The slow boat meets air from astern now and then. That is no gybe to help with a pull on the sheet.
+  for (const trim of [.1, .5]) {
+    const env = field(0), s = launch(env, 60, trim, 0);
+    let fastest = 0;
+    for (let i = 0; i < 60 * 60; i++) {
+      sim.stepBoat(s, { steer: 0, trim: 0, crewPose: 2, difficulty: 'easy' }, env, dt);
+      if (i > 5 * 60) fastest = Math.max(fastest, Math.abs(s.boomRate));
+    }
+    assert.ok(fastest < .5, `the boom swings at ${fastest} rad/s`);
+    assert.ok(Math.hypot(s.vx, s.vy) < .02, `she drifts at ${Math.hypot(s.vx, s.vy)} m/s`);
+  }
+});

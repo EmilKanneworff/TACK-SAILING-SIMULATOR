@@ -2580,7 +2580,8 @@ function sailCloth(s,c,env,dt,lively){
  const hardBoom=startGybe(s,c,wind,limit,lively),across=s.gybeTarget||0;
  // Cloth can stay full for some seconds by the lee, so the clock starts as the boom comes over.
  if(rig.gybeSide*s.boom<0)rig.gybeUntil=s.time+2.2;
- const haul=across*s.boom<0?across*HAUL:0;
+ // In still air there is no gybe to help: with .4 m/s over the deck he lets the boom be.
+ const haul=across*s.boom<0?across*HAUL*smooth(.4,1.5,wind.aws):0;
  const {sail,moment}=root.SailingCloth.sail(s,c,env,dt,haul+backingBoomTorque(s,c)+(root.SailingRecovery?.boomTorque(s,env)||0),wind);
  rig.gybeImpact=(rig.gybeImpact??0)*Math.exp(-dt/.30);
  // The sheet catches the boom on the new side at the speed it came with.
