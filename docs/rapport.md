@@ -101,6 +101,7 @@ Runden 25. december. Ni scener blev taget fra rigtige film og stillet op med sam
 | 29 | De andre både med motor havde ingen strøm nedefra | Deres propelvand var hvirvler tegnet på overfladen, og sejlbådenes motor havde næsten intet | De bruger samme fysik med deres egne propeller. Jetskien har en stråle. Strømmen skubber til andre både, bøjer og skum | Bølgerne fra strømmen er tegnet og ikke regnet som vand |
 | 30 | Vandet lignede brosten i let vind | De korte bølger havde samme skarpe toppe, uanset hvor svag vinden var | Toppene er nu kun så skarpe, som vinden gør dem | Set lige ovenfra kan man ane et vævet mønster |
 | 31 | Krusningerne bag en langsom båd var lige streger | De tog ikke hensyn til de andre bølger | De bøjes og brydes af de korte bølger | |
+| 32 | Bjælken dækkede vandet bag færgens hæk | Kameraet hang for tæt på hende | Det trækker sig tilbage, når der er gas på, og kommer ind igen i neutral | |
 
 Nr. 16-22 blev fundet til sidst, da alle både blev sejlet i let og hård vind.
 
