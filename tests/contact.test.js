@@ -71,7 +71,161 @@ for (const id of BOATS) test(`${id}: nothing lets her through, holds her fast or
   assert.ok(met > (FULL ? 60 : 14), `${met} meetings`);
 });
 
+// ---- Edges, corners and tight places ----------------------------------------
+test('outside a sharp corner of the quay there is water, and nothing to run into', () => {
+  assert.ok(C.solidAt(-56.2, 47.9, .9), 'inside the tip it is hard');
+  assert.equal(C.solidAt(-57.35, 49.6, .9), null); assert.equal(C.solidAt(-57.8, 48.9, .9), null);
+});
+
+test('a RIB driven into the tyres on a quay comes back off them', () => {
+  for (const way of ['glance', 'slant']) for (const kn of [20, 62]) {
+    const r = H.run('rib', H.find('rib', 'quay', way), kn / KNOT, { seconds: 4 });
+    assert.ok(r.left < .1, `${way} at ${kn} knots she lies ${r.left.toFixed(2)} m inside ${r.leftIn}`);
+  }
+});
+
+test('a low wall and a low boat stop her as well, and she is not left lying in them', () => {
+  for (const [kind, way, kn] of [['small quay', 'glance', 62], ['small quay', 'ahead', 20], ['small boat', 'ahead', 20], ['small boat', 'slant', 62], ['small mole', 'slant', 62]]) for (const id of ['rib', 'mahogni']) {
+    const spot = H.find(id, kind, way); if (!spot) continue;
+    const r = H.run(id, spot, kn / KNOT, { seconds: 4 }); assert.ok(r.left < .12, `${id} into ${kind}, ${way}, ${kn} knots: left ${r.left.toFixed(2)} m inside ${r.leftIn}`); assert.ok(r.lift < .95, `${id} into ${kind}: ${r.lift}`);
+  }
+});
+
+// One speed can be luck: she glances off the one thing and into the next. Between
+// the two her tubes are squeezed flat until she has worked herself loose, and she
+// may come to lie with her stem up on the stones.
+test('at any speed near her top a RIB that glances off a small boat comes clear of what lies behind it', () => {
+  const spot = H.find('rib', 'small boat', 'slant');
+  for (const kn of [55, 58, 60, 61, 62, 63, 64]) {
+    const r = H.run('rib', spot, kn / KNOT, { seconds: 8 }), at = `${kn} knots`;
+    assert.ok(r.deep < .32, `${at}: ${r.part} ${r.deep.toFixed(2)} m inside ${r.what}`); assert.ok(r.left < .18, `${at}: left ${r.left.toFixed(2)} m inside ${r.leftIn}`);
+  }
+});
+
+test('jammed between a quay and a moored boat she can be worked loose again', () => {
+  const env = { ...CALM, boatId: 'rib' };
+  // Pressed into a gap that is narrower than she is.
+  const s = sim.createBoat('rib', { x: -142.86, y: 116.43, theta: 80.7 * D, heave: .31, heel: -26 * D }, env);
+  for (let i = 0; i < 120; i++) sim.stepBoat(s, BARE, env, dt);
+  const from = [s.x, s.y]; let i = 0; for (; i < 60 * 30 && Math.hypot(s.x - from[0], s.y - from[1]) < 4; i++) { sim.stepBoat(s, { ...BARE, motor: { throttle: -.6, trimAuto: true } }, env, dt); assert.ok(speedOf(s) < 4, 'she is not thrown out'); }
+  assert.ok(i < 60 * 30, `still there after 30 s, ${Math.hypot(s.x - from[0], s.y - from[1]).toFixed(2)} m off`);
+});
+
+// ---- The car on the ramp ---------------------------------------------------
+test('a boat stops at the car on the ramp, whichever way she comes and however fast', () => {
+  const T = sim.tow, S = sim.slipway, { CAR } = T, BODY = [[-CAR.rear, .55, .93, .45, 1.05], [.55, 2.35, .80, .45, 1.78], [.55, CAR.wheelbase + CAR.front, .93, .40, 1.05]];
+  const inside = (car, [x, y, z]) => { const q = T.into(car, { x, y, z }); return Math.max(0, ...BODY.map(([a, b, half, low, high]) => Math.min(q.x - a, b - q.x, half - Math.abs(q.z), q.y - low, high - q.y))); };
+  for (const id of ['rib', 'jetski']) for (const [u, v, across] of [[16, -9, true], [16, 9, true], [34, -11, false], [60, 0, false]]) for (const kn of [5, 20, 60]) {
+    const env = { ...CALM, boatId: id }, s = sim.createBoat(id, { x: S.x, y: S.y }, env); T.begin(s, id, { difficulty: 'hard', place: { u: 21, v: 0, turn: 0 } });
+    const t = s.tow; Object.assign(t, { lashed: false, hitched: false, parted: true, off: true, aboard: true, started: true, tilted: false, away: 9 }); t.strap.on = false; t.car.park = true;
+    // The trailer stands up on the quay, out of the way.
+    const up = S.world(-30, 0); Object.assign(t.trailer, { x: up.x, y: up.y, heave: S.top, pitch: 0, held: true });
+    const a = S.world(u, v), car = S.local(t.car.x, t.car.y), aim = S.world(across ? u : car.u, 0), th = Math.atan2(aim.y - a.y, aim.x - a.x), at = `${id} from ${u}, ${v} at ${kn} knots`;
+    Object.assign(s, { x: a.x, y: a.y, theta: th, vx: Math.cos(th) * kn / KNOT, vy: Math.sin(th) * kn / KNOT, heave: .12, pitch: 0, heel: 0 }); let deep = 0, high = 0;
+    for (let i = 0; i < 60 * 5; i++) {
+      sim.stepBoat(s, { ...BARE, motor: { throttle: 0, trimAuto: true }, tow: {} }, env, dt);
+      const f = W.frame(s); for (const p of W.skin(B.get(id))) deep = Math.max(deep, inside(t.car, f.in(p))); high = Math.max(high, s.heave);
+    }
+    assert.ok(deep < .1, `${at}: ${deep.toFixed(2)} m into the car`); assert.ok(high < 1.3, `${at}: ${high.toFixed(2)} m up`);
+    const now = S.local(s.x, s.y); if (across) assert.ok(now.v * v > 0, `${at}: she came out on the other side, ${now.v.toFixed(1)}`); else if (!v) assert.ok(now.u > car.u, `${at}: she came past the car, ${now.u.toFixed(1)}`);
+  }
+});
+
+test('one who stands by the car steps aside for all that comes, and only for that', () => {
+  const T = sim.tow, S = sim.slipway;
+  for (const id of ['rib', 'jetski']) {
+    const s = sim.createBoat(id, { x: S.x, y: S.y }, { ...CALM, boatId: id }); T.begin(s, id, { difficulty: 'hard', place: { u: -20, v: 4, turn: .6 } }); const t = s.tow, R = T.TRAILERS[id];
+    const boxes = [[t.car, -T.CAR.rear, T.CAR.wheelbase + T.CAR.front, T.CAR.width / 2], [t.trailer, R.tail, R.hitch.x * .36, R.width / 2], [s, -R.bow * .8, R.bow * .55, R.beam]];
+    const inside = (x, y) => Math.max(...boxes.map(([p, from, to, half]) => { const q = T.into(p, { x, y, z: p.heave }); return Math.min(q.x - from, to - q.x, half - Math.abs(q.z)); }));
+    let stood = 0, stepped = 0;
+    for (let x = -12; x <= 12; x += .5) for (let y = -12; y <= 12; y += .5) {
+      const at = { x: t.car.x + x, y: t.car.y + y }, to = C.aside(s, at.x, at.y);
+      if (to) { stepped++; assert.ok(inside(to.x, to.y) < .02, `${id}: still ${inside(to.x, to.y).toFixed(2)} m inside at ${x}, ${y}`); assert.ok(Math.hypot(to.x - at.x, to.y - at.y) < 2.6, 'no farther than she has to'); }
+      else { stood++; assert.ok(inside(at.x, at.y) <= 0, `${id}: run through at ${x}, ${y}`); }
+    }
+    assert.ok(stood > 500 && stepped > 50, `${stood} ${stepped}`);
+  }
+});
+
 // ---- Boats against boats ---------------------------------------------------
+// ---- Things that give: buoys, sand, and a boat on her side -------------------
+test('a buoy gives way, is pushed under, and stands up again', () => {
+  const mark = { id: 'M1', x: 0, y: -9000, scale: 1 };
+  for (const id of BOATS) for (const kn of [5, TOP[id]]) for (const off of [0, .6]) {
+    const c = B.get(id), v = kn / KNOT, bow = c.hullSections.at(-1)[0], env = { ...CALM, boatId: id, marks: [mark] }, at = `${id} at ${kn} knots`;
+    const s = sim.createBoat(id, { x: -bow - 1.1, y: -9000 + (c.hullOffsets ? c.hullOffsets[1] : 0) + off * (c.hullBeam || c.beam) * .35, theta: 0, vx: v, vy: 0 }, env), z = s.heave; let far = 0, high = 0, fast = 0;
+    for (let i = 0; i < 60 * 8; i++) { sim.stepBoat(s, BARE, env, dt); const q = s.buoys?.bM1; if (q) far = Math.max(far, Math.hypot(q.x, q.y)); high = Math.max(high, s.heave - z); fast = Math.max(fast, speedOf(s)); }
+    assert.ok(far > .1, `${at}: the buoy moved ${far.toFixed(2)} m`); assert.ok(far < 5.5, `${at}: it hangs on its chain, but went ${far.toFixed(1)} m`);
+    assert.ok(fast < v + .3, `${at}: ${v.toFixed(1)} m/s became ${fast.toFixed(1)}`); assert.ok(high < H.open(id, 'ahead', v, 8).lift + .35, `${at}: lifted ${high.toFixed(2)} m`);
+    // Taken away from it, she leaves it standing where it belongs.
+    s.x += 60; let i = 0; for (; i < 60 * 40 && s.buoys; i++) sim.stepBoat(s, BARE, env, dt); assert.ok(!s.buoys, `${at}: the buoy never came to rest`);
+  }
+});
+
+// An open shore that is deep enough for her well outside, and a start from where
+// she just floats free.
+function strand(id, kind, speed) {
+  const c = B.get(id), L = sim.terrain, deep = Math.max(c.waterBlades ? -c.waterBlades.board.tip : 0, c.waterBlades ? -c.waterBlades.rudder.tip : 0, c.foilDrop || 0, c.hullDepth - c.deckY, .4) + .3;
+  for (const face of H.faces(kind)) {
+    const n = face.n, bed = d => L.heightAt(face.x + n[0] * d, face.y + n[1] * d); if (L.dockClear(face.x + n[0] * 25, face.y + n[1] * 25, 35) === false) continue;
+    if (![45, 50, 55, 60, 65, 70, 75].every(d => bed(d) < -deep - .3)) continue;
+    let d = 2; while (d < 70 && -bed(d) < deep) d += .5;
+    const at = d + c.length / 2 + 1 + speed * .6, theta = Math.atan2(-n[1], -n[0]); return { x: face.x + n[0] * at, y: face.y + n[1] * at, theta, course: theta, face };
+  }
+}
+test('sand stops her softly and holds her, stone stops her hard, and she always gets off again', () => {
+  for (const id of BOATS) {
+    const c = B.get(id), engine = c.kind === 'motor' && !c.sailboard, blow = {}, speed = 5 / KNOT;
+    for (const kind of ['shore', 'stony shore']) {
+      const spot = strand(id, kind, speed), at = `${id} on ${kind}`, n = spot.face.n, out = s => (s.x - spot.face.x) * n[0] + (s.y - spot.face.y) * n[1]; let struck = 0, first = 0, slid = null;
+      const r = H.run(id, spot, speed, { seconds: 8, every: 1e9, control: (s, t) => {
+        // How far she slides out in the second after she has settled.
+        if (!struck && s.ground?.contact) struck = t; if (struck && !first && t > struck + .7) first = out(s); if (first && slid === null && t > struck + 1.7) slid = out(s) - first;
+        return engine && !struck ? { ...BARE, motor: { throttle: .1 } } : BARE;
+      } }), s = r.state;
+      assert.equal(r.broke, false, at); assert.ok(struck, `${at}: she never got there`); assert.ok(r.fast < speed + 1, `${at}: ${r.fast}`); assert.ok(r.shake < .2, `${at}: she shakes by ${r.shake.toFixed(3)} g`); assert.ok(r.lift < .3, `${at}: lifted ${r.lift.toFixed(2)} m`); blow[kind] = r.jerk;
+      if (kind === 'shore') assert.ok(slid !== null && Math.abs(slid) < .12, `${at}: she slides ${slid?.toFixed(2)} m in a second and does not go aground`);
+      // Off again: astern with the engine, or with a wind that blows off the land.
+      const from = out(s), off = { ...CALM, boatId: id, speed: engine ? 0 : 8, direction: (Math.atan2(-n[0], -n[1]) / D + 360) % 360 }, order = engine ? { ...BARE, motor: { throttle: -1, trimAuto: true } } : { difficulty: 'easy', steer: 0, trim: 0, sheetTarget: .6 };
+      let i = 0; for (; i < 60 * 20 && out(s) - from < 2.5; i++) sim.stepBoat(s, order, off, dt);
+      assert.ok(i < 60 * 20, `${at}: after twenty seconds only ${(out(s) - from).toFixed(2)} m off`);
+    }
+    assert.ok(blow['stony shore'] > 1.8 * blow.shore, `${id}: ${JSON.stringify(blow)}`);
+  }
+});
+
+test('those who fall in come up in the water, not in the wall', () => {
+  let near = 0;
+  for (const id of ['laser', 'dinghy']) for (const kind of ['quay', 'pier']) for (const side of [-1, 1]) {
+    const spot = H.find(id, kind, 'sideways', .3), n = spot.face.n, theta = Math.atan2(n[0], -n[1]) + (side > 0 ? 0 : Math.PI), s = { ...sim.createBoat(id, { x: spot.x, y: spot.y, theta }, { ...CALM, boatId: id }), capsized: true, heel: side * 90 * D, crewFall: side, crewSwim: 1, crewDry: false, crewFloat: 0 }, a = P.axes(theta);
+    for (let t = 0; t <= 1; t += .05) {
+      const pelvis = B.crewPoseAt({ ...s, crewRight: t }).pelvis;
+      const f = W.frame(s).in(pelvis), hit = C.solidAt(f[0], f[1], .1); near += Math.hypot(f[0] - spot.face.x, f[1] - spot.face.y) < 3;
+      assert.ok(!hit, `${id} by the ${kind}: the swimmer is ${hit?.penetration?.toFixed(2)} m inside`);
+    }
+  }
+  assert.ok(near > 20, `${near} places near the wall`);
+  // One who is thrown off lands on the side that has water.
+  const spot = H.find('jetski', 'quay', 'sideways', .3), n = spot.face.n, places = [[-.5, 1.6], [-1.75, 1.7]];
+  for (const lie of [0, Math.PI]) {
+    const theta = Math.atan2(n[0], -n[1]) + lie, a = P.axes(theta), s = { x: spot.x, y: spot.y, theta }, free = Math.sign(a.rx * n[0] + a.ry * n[1]);
+    assert.equal(C.overSide(s, free, places), free); assert.equal(C.overSide(s, -free, places), free);
+    assert.equal(C.overSide({ x: 0, y: -9000, theta }, 1, places), 1); assert.equal(C.overSide({ x: 0, y: -9000, theta }, -1, places), -1);
+  }
+});
+
+test('eight boats blown together in one heap lie quietly, and none inside another', () => {
+  const ids = ['ferry', 'yacht', 'laser', 'dinghy', 'rib', 'jetski', 'mahogni', 'laser'], env = { ...CALM, speed: 3, direction: 0, waveHeight: .1, chop: .3 };
+  const list = ids.map((id, i) => { const a = i * Math.PI / 4; return { id: 'p' + i, state: sim.createBoat(id, { x: 14 * Math.cos(a), y: -9000 + 14 * Math.sin(a), theta: a + Math.PI, vx: -1.2 * Math.cos(a), vy: -1.2 * Math.sin(a) }, { ...env, boatId: id }) }; });
+  let met = 0, fast = 0;
+  for (let i = 0; i < 60 * 25; i++) {
+    for (const { state: s } of list) sim.stepBoat(s, BARE, { ...env, boatId: s.boatId }, dt);
+    met += sim.resolveContacts(list).touched.size > 0; if (i > 60 * 5) fast = Math.max(fast, ...list.map(q => speedOf(q.state)));
+  }
+  assert.ok(met > 100, `${met} steps in touch`); assert.ok(fast < 1.8, `one went ${fast.toFixed(2)} m/s`);
+  for (let i = 0; i < list.length; i++) for (let k = 0; k < i; k++) assert.ok(W.between(list[i].state, list[k].state) < .1, `${ids[i]} lies ${W.between(list[i].state, list[k].state).toFixed(2)} m inside ${ids[k]}`);
+});
+
 const calmBoat = (id, start) => sim.createBoat(id, { y: -9000, vx: 0, vy: 0, theta: 0, ...start }, { ...CALM, boatId: id });
 const both = (a, b, seconds, each) => {
   for (let i = 0; i < seconds * 60; i++) {

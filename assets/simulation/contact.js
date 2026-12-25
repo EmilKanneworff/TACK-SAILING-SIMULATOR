@@ -57,7 +57,8 @@ function place(shape){
  return shape;
 }
 function post(id,what,matter,x,y,r,low,high){return place({form:0,id,what,matter:MATTER[matter],stuff:matter,x,y,r,reach:r,low,high});}
-function block(id,what,matter,ring,low,high,more){
+const block=(id,what,matter,ring,low,high,more)=>place(prism(id,what,matter,ring,low,high,more));
+function prism(id,what,matter,ring,low,high,more){
  const n=ring.length,px=new Float64Array(n),py=new Float64Array(n),nx=new Float64Array(n),ny=new Float64Array(n);let x=0,y=0,area=0;
  for(let i=0;i<n;i++){const a=ring[i],b=ring[(i+1)%n];area+=a[0]*b[1]-b[0]*a[1];x+=a[0]/n;y+=a[1]/n;}
  const list=area<0?ring.slice().reverse():ring;let reach=0;
@@ -68,7 +69,7 @@ function block(id,what,matter,ring,low,high,more){
  // `open`: ends that run on into the next piece and are no obstacle themselves.
  // `rests`: it has something under it, and `capped`: something on top of it, so
  // nothing can be squeezed in between.
- return place({form:1,id,what,matter:MATTER[matter],stuff:matter,x,y,reach,low,high,n,px,py,nx,ny,open:null,...more});
+ return {form:1,id,what,matter:MATTER[matter],stuff:matter,x,y,reach,low,high,n,px,py,nx,ny,open:null,...more};
 }
 // A straight bar with square ends: along, across, and its angle.
 function bar(id,what,matter,a,b,u,v,half,low,high,{longer=0,openA=false,openB=false,...more}={}){
@@ -96,7 +97,7 @@ function lying(cx,cy,[x,y,bearing,L,kind]){
  if(kind===2){for(const [u,h] of [[-.3,20],[-.02,22],[.24,20.5]])mast(u,.2,deck+h);const [a,b]=at(.44*L,0),[u,v]=at(.68*L,0);bar('moored','moored','timber',a,b,u,v,.15,deck+1.1,deck+2.7);}
 }
 // A round post that stands for a square one: as much wood on every side.
-const square=.56;
+const square=.56,BACK=[false,false,false,true];
 function build(){
  shapes=[];
  const W=world(),chart=root.SeaChart,slip=root.SailingSlipway;if(!chart)return;
@@ -135,7 +136,11 @@ function build(){
   const range={'lyo-havn':15,'avernako-havn':24,'korshavn-bro':10,'fjellebroen-havn':20}[port.id];
   if(range)for(const {points} of W.ISLANDS)for(let i=1;i<points.length;i++){
    const a=points[i-1],b=points[i],len=Math.hypot(b.x-a.x,b.y-a.y);
-   if(len>=1&&len<=range&&[a,b].every(q=>Math.hypot(port.x-q.x,port.y-q.y)<=range))bar('quay','quay','stone',a.x,a.y,b.x,b.y,.575,-3,.99,{longer:.18});
+   if(len>=1&&len<=range&&[a,b].every(q=>Math.hypot(port.x-q.x,port.y-q.y)<=range)){
+    // The land behind it is no way out.
+    const x=(a.x+b.x)/2,y=(a.y+b.y)/2,u=1.2*(b.y-a.y)/len,v=1.2*(a.x-b.x)/len,shape=bar('quay','quay','stone',a.x,a.y,b.x,b.y,.575,-3,.99,{longer:.18}),right=W.heightAt(x+u,y+v)>.2,left=W.heightAt(x-u,y-v)>.2;
+    if(right!==left)shape.open=[right,false,left,false];
+   }
   }
  }
  const S=stones();
@@ -176,9 +181,10 @@ function build(){
     const town=port.radius>200,angle=[dx/len,dy/len],n=Math.max(1,Math.round(len/3.2)),free=(u,v)=>!slip||Math.abs(slip.local(u,v).v)>slip.wall.at+.9||Math.abs(slip.local(u,v).u)>4;
     // Their sides are taken slanting, so that a boat slides along the quay past
     // them and does not hook on each.
+    // The side that sits in the wall lets nothing in and pushes nothing out.
     const stud=(run,out,along,across,low,high,matter)=>{
      const u=a.x+dx*run/len,v=a.y+dy*run/len,far=out+across/2,at=(t,o)=>[u+angle[0]*t+nx*o,v+angle[1]*t+ny*o];
-     if(free(u+nx*out,v+ny*out))block('quay','quay',matter,[at(-along/2-far*.8,-.1),at(-along/2,far),at(along/2,far),at(along/2+far*.8,-.1)],low,high,{rests:true});
+     if(free(u+nx*out,v+ny*out))block('quay','quay',matter,[at(-along/2-far*.8,-.1),at(-along/2,far),at(along/2,far),at(along/2+far*.8,-.1)],low,high,{rests:true,open:BACK});
     };
     for(let k=0;k<=n;k++)if(!town||k%2===0)stud(len*k/n,.10,.24,.22,-3,port.deck-(town?.25:.1),'timber');
     if(port.id==='faaborg-havn')for(let run=5;run<len-1;run+=5.5)stud(run,.17,.75,.26,.25,1,'rubber');
@@ -221,6 +227,37 @@ const raceMark=q=>q.role==='start-boat'?{r:1.3*(q.scale||1),low:-.2,high:1,mass:
 const onRevetment=(x,y)=>{const [a,b,u,v]=[-171,-26,-105,-80.5],d=Math.hypot(u-a,v-b),t=((x-a)*(u-a)+(y-b)*(v-b))/d;return t>-3&&t<d+3&&Math.abs((x-a)*(v-b)-(y-b)*(u-a))/d<3;};
 function shapesNear(x,y){if(!shapes)build();return cells.get(key(cell(x),cell(y)))||NONE;}
 
+// ---- The car by the ramp -----------------------------------------------------
+// Her own pickup, as upright pieces that go with it: the tray, the cab and the
+// bonnet, and the post with the winch on the trailer. From and to along it, half
+// its width, and from what height to what height. Which ends run on into the next.
+// Between the wheels there is no way in under it.
+const PICKUP=[[-1.21,.55,.93,.20,1.05,[false,true,false,false]],[.55,2.35,.86,.20,1.80,null],[2.35,4.12,.93,.20,1.07,[false,false,false,true]]],POST=[-.10,.10,.07,-.75,.02];
+function rig(rec,t){
+ if(!rec.rig)rec.rig=[...PICKUP,[...POST,null]].map((q,i)=>prism(i<3?'car':'trailer',i<3?'car':'trailer','steel',[[0,0],[1,0],[1,1],[0,1]],0,1,{open:q[5],rests:true}));
+ const w=root.SailingTow.TRAILERS[t.id].winch;
+ rec.rig.forEach((q,i)=>{
+  const p=i<3?t.car:t.trailer,[a,b,half,low,high]=PICKUP[i]||[POST[0]+w.x+.12,POST[1]+w.x+.12,POST[2],POST[3]+w.y,POST[4]+w.y];
+  const c=Math.cos(p.theta),s=Math.sin(p.theta),cp=Math.cos(p.pitch),sp=Math.sin(p.pitch),mid=(a+b)/2,y=(low+high)/2,f=mid*cp-y*sp,long=(b-a)/2*cp;
+  q.x=p.x+f*c;q.y=p.y+f*s;q.reach=Math.hypot(long,half);q.low=p.heave+mid*sp+low*cp;q.high=p.heave+mid*sp+high*cp;
+  for(let k=0;k<4;k++){const u=k===1||k===2?long:-long,v=k>1?half:-half;q.px[k]=q.x+u*c-v*s;q.py[k]=q.y+u*s+v*c;}
+  q.nx[0]=s;q.ny[0]=-c;q.nx[1]=c;q.ny[1]=s;q.nx[2]=-s;q.ny[2]=c;q.nx[3]=-c;q.ny[3]=-s;
+ });
+ return rec.rig;
+}
+// Where one who stands on the ground by the car has to step to, so that neither
+// the car, the trailer nor the boat on it goes through her. Nothing if she stands
+// free. `room` is from her middle to what comes.
+function aside(s,x,y,room=.28){
+ const t=s.tow;if(!t)return null;const T=root.SailingTow.TRAILERS[t.id],bar=T.hitch.x*.36,on=t.lashed||!t.off;let moved=false;
+ const clear=(p,from,to,half)=>{
+  const c=Math.cos(p.theta),d=Math.sin(p.theta),dx=x-p.x,dy=y-p.y,f=dx*c+dy*d,r=dx*d-dy*c,a=f-from+room,b=to+room-f,side=half+room-Math.abs(r);if(a<=0||b<=0||side<=0)return;
+  const e=side<=Math.min(a,b)?0:a<b?-a:b,w=e?0:side*(r<0?-1:1);x+=e*c+w*d;y+=e*d-w*c;moved=true;
+ };
+ for(let i=0;i<3;i++){clear(t.car,PICKUP[0][0],PICKUP[2][1],.95);clear(t.trailer,T.tail,bar,T.width/2);clear(t.trailer,bar,T.hitch.x,.12);if(on)clear(s,-T.bow*.85,T.bow*.6,T.beam);if(on)clear(s,T.bow*.6,T.bow,T.beam*.3);}
+ return moved?{x,y}:null;
+}
+
 // ---- The boats -------------------------------------------------------------
 // A hull as sections: heights from keel to deck with the half breadth at each.
 const forms=new Map();
@@ -255,10 +292,10 @@ function formOf(c){
  let f=forms.get(c);if(f)return f;
  const sections=c.hullSections?sectionsOf(c):[-.5,-.35,0,.25,.42,.5].map(t=>{const w=c.beam/2*Math.max(.04,Math.sqrt(1-(2*t)**2));return {x:t*c.length,n:2,y:Float64Array.of(-.6*c.hullDepth,.4*c.hullDepth),z:Float64Array.of(w*.8,w)};});
  if(c.strake)for(const [x,w] of c.strake)if(x>sections[sections.length-1].x)sections.push({x,n:2,y:Float64Array.of(c.deckY-.35,c.deckY),z:Float64Array.of(w*.9,w)});
- let reach=0,low=Infinity,high=-Infinity;
+ let reach=0,wide=0,low=Infinity,high=-Infinity;
  const offsets=c.hullOffsets||[0];
- for(const q of sections)for(let i=0;i<q.n;i++){reach=Math.max(reach,Math.hypot(q.x,q.z[i]+Math.max(...offsets)));low=Math.min(low,q.y[i]);high=Math.max(high,q.y[i]);}
- f={sections,offsets,reach,low,high,bars:fixedBars(c)};forms.set(c,f);return f;
+ for(const q of sections)for(let i=0;i<q.n;i++){reach=Math.max(reach,Math.hypot(q.x,q.z[i]+Math.max(...offsets)));wide=Math.max(wide,q.z[i]+Math.max(...offsets));low=Math.min(low,q.y[i]);high=Math.max(high,q.y[i]);}
+ f={sections,offsets,reach,wide,tall:Math.max(-low,high),low,high,bars:fixedBars(c)};forms.set(c,f);return f;
 }
 // Everything but the hull. A bar runs from a to b; a blade also has a chord.
 const line=(part,ax,ay,az,bx,by,bz,r)=>({part,ax,ay,az,bx,by,bz,r,chord:0,boom:false,soft:null,key:null,joint:null});
@@ -282,9 +319,11 @@ function fixedBars(c){
 // The parts that move are laid out anew in each step near something, always in
 // the same few objects.
 let kit=null,laid=null;
+// How far from her origin a bar reaches at most, however she lies.
+const farthest=p=>Math.max(Math.hypot(p.ax,p.ay,p.az),Math.hypot(p.bx,p.by,p.bz))+(p.chord||0)/2+p.r;
 function lay(part,ax,ay,az,bx,by,bz,r,chord=0,key=null,joint=null,soft=null){
- const k=laid.length;if(k===kit.length)kit.push({part:'',ax:0,ay:0,az:0,bx:0,by:0,bz:0,r:0,chord:0,boom:false,soft:null,key:null,joint:null});
- const p=kit[k];p.part=part;p.ax=ax;p.ay=ay;p.az=az;p.bx=bx;p.by=by;p.bz=bz;p.r=r;p.chord=chord;p.boom=false;p.key=key;p.joint=joint;p.soft=soft;laid.push(p);return p;
+ const k=laid.length;if(k===kit.length)kit.push({part:'',ax:0,ay:0,az:0,bx:0,by:0,bz:0,r:0,chord:0,boom:false,soft:null,key:null,joint:null,far:0});
+ const p=kit[k];p.part=part;p.ax=ax;p.ay=ay;p.az=az;p.bx=bx;p.by=by;p.bz=bz;p.r=r;p.chord=chord;p.boom=false;p.key=key;p.joint=joint;p.soft=soft;p.far=farthest(p);laid.push(p);return p;
 }
 const blade=(part,b,z,r)=>lay(part,b.x,b.root,z,b.x,b.tip,z,r,b.chord);
 // The windsurfer: fin or foil, the sailor on his feet, and a rig on a loose foot.
@@ -329,7 +368,7 @@ const memory=new WeakMap();
 const blank=()=>({x:0,y:0,heave:0,theta:0,heel:0,pitch:0});
 function recordOf(s){
  let r=memory.get(s);
- if(!r)memory.set(s,r={from:blank(),start:blank(),startTime:-1,fresh:true,blow:0,blowAt:0,near:NONE,nearX:Infinity,nearY:Infinity,nearFor:0,flat:false,floats:0,env:null,reach:0,jar:0,jarAt:-9,bed:0,points:null,bars:[],kit:null});
+ if(!r)memory.set(s,r={from:blank(),start:blank(),startTime:-1,fresh:true,blow:0,blowAt:0,near:NONE,nearX:Infinity,nearY:Infinity,nearFor:0,flat:false,floats:0,env:null,reach:0,jar:0,jarAt:-9,rig:null,car:false,dug:1,sat:0,satAt:0,wedged:0,wedgeAt:0,slack:1,on:[null,null,null,null],onAt:[-9,-9,-9,-9],bed:0,points:null,bars:[],kit:null});
  return r;
 }
 const keep=(p,s)=>{p.x=s.x;p.y=s.y;p.heave=s.heave||0;p.theta=s.theta;p.heel=s.heel||0;p.pitch=s.pitch||0;};
@@ -570,8 +609,17 @@ function toBlock(shape,f,r){
  if(t>=0&&t<=1)return PD=most;
  const k=t<0?at:j,df=f-BF[k],dr=r-BR[k],d=Math.hypot(df,dr)||1e-9;PF=df/d;PR=dr/d;return PD=d;
 }
+// Whether she lay on this thing a moment ago, and from now on that she does.
+function aboard(b,shape,now){
+ const r=b.rec,t=b.s?.time;if(!r||t==null)return false;let old=0;
+ for(let i=0;i<4;i++){if(r.on[i]===shape){if(now)r.onAt[i]=t;return Math.abs(t-r.onAt[i])<.5;}if(r.onAt[i]<r.onAt[old])old=i;}
+ if(now){r.on[old]=shape;r.onAt[old]=t;}return false;
+}
 function hullBlock(b,shape,margin,one){
  blockIn(b,shape);
+ // The whole of her on the outer side of one of its sides: they cannot meet.
+ const f=b.form,wide=f.wide+Math.abs(b.sh)*f.tall,long=f.reach+Math.abs(b.sp)*f.tall;
+ for(let i=0;i<shape.n;i++)if(-BF[i]*BNF[i]-BR[i]*BNR[i]-long*Math.abs(BNF[i])-wide*Math.abs(BNR[i])>margin)return;
  for(const off of b.form.offsets){
   const q=slice(b,off,shape.low,shape.high);if(!q.n)continue;
   let least=Infinity;
@@ -583,21 +631,38 @@ function hullBlock(b,shape,margin,one){
   // Low things and the underside of a jetty: over or under may be the short way.
   if(least<-.02&&shape.high<2&&found){
    const over=shape.high-b.z-keelOver(b,off,shape),under=b.z+b.high-shape.low;
-   if(!shape.capped&&over>0&&over<Math.min(.35,-least))for(let i=0;i<found;i++){const p=cand[i];p.gap=-over*Math.min(1,p.gap/least);p.nf=0;p.nr=0;p.nu=1;}
+   // What she has come to lie on she goes on lying on, though a blow or her own
+   // weight presses her further down into it. An edge that her stem runs at with
+   // speed is no ramp: it stops her like the rest of the side.
+   let up=!shape.capped&&over>0&&(over<Math.min(.35,-least)||over<Math.min(.9,-3*least)&&aboard(b,shape,false));
+   if(up&&KN){let d=cand[0];for(let i=1;i<found;i++)if(cand[i].gap<d.gap)d=cand[i];up=-(b.vx*(d.nf*b.ct+d.nr*b.st)+b.vy*(d.nf*b.st-d.nr*b.ct))<CLIMB;}
+   if(up)aboard(b,shape,true);
+   if(up)for(let i=0;i<found;i++){const p=cand[i];p.gap=-over*KU*Math.min(1,p.gap/least);p.nf=KN;p.nr=0;p.nu=KU;}
    else if(shape.low>0&&!shape.rests&&under>0&&under<Math.min(.2,-least))for(let i=0;i<found;i++){const p=cand[i];p.gap=-under*Math.min(1,p.gap/least);p.nf=0;p.nr=0;p.nu=-1;}
   }
   choose(b,null,shape,'hull',margin,one,shape.matter);
  }
 }
 // How low the hull is over the block now in BF and BR. A long bow that comes down
-// on a low boat lies on it, though the rest of the hull is far deeper.
+// on a low boat lies on it, though the rest of the hull is far deeper. Where the
+// keel goes on down outside the edge the edge pushes square on it, up and back:
+// a bow is held back as much as it is lifted, and she is not driven on into it.
+let KN=0,KU=1;const CLIMB=2;
 function keelOver(b,off,shape){
  const list=b.form.sections,{ch,sh,cp,sp}=b;let least=Infinity,p=null,q=null,wx=0,wy=0,was=Infinity;
- const from=(x,y)=>{const uy=ch*y-sh*off,d=toBlock(shape,cp*x-sp*uy,sh*y+ch*off);if(d<=0)least=Math.min(least,sp*x+cp*uy);return d;};
+ let low=0;const from=(x,y)=>{const uy=ch*y-sh*off,d=toBlock(shape,cp*x-sp*uy,sh*y+ch*off),u=sp*x+cp*uy;if(d<=0&&u<least){least=u;low=x;}return d;};
  // Where the keel goes in over the edge counts as well as the points between.
  const at=(x,y)=>{const d=from(x,y);if((d>0)!==(was>0)&&d<9&&was<9){let a=d>0?1:0,c=1-a;for(let i=0;i<4;i++){const t=(a+c)/2;if(from(wx+(x-wx)*t,wy+(y-wy)*t)>0)a=t;else c=t;}}wx=x;wy=y;was=d;};
  for(let k=0;k<list.length;k++){p=q;q=list[k];if(p)for(let i=0;i<4;i++)at(p.x+(q.x-p.x)*i/4,p.y[0]+(q.y[0]-p.y[0])*i/4);}
- at(q.x,q.y[0]);return least===Infinity?b.low:least;
+ at(q.x,q.y[0]);KN=0;KU=1;if(least===Infinity)return b.low;
+ const aft=keelAt(list,low-.15),here=keelAt(list,low),fore=keelAt(list,low+.15),slope=y=>sp*(y===aft?-.15:.15)+cp*ch*(y-here);
+ const behind=aft===null?1:slope(aft),ahead=fore===null?1:slope(fore);
+ if(behind<-.004!==ahead<-.004){const rise=behind<-.004?-behind/.15:ahead/.15,len=Math.hypot(rise,1);KN=-rise/len;KU=1/len;}
+ return least;
+}
+function keelAt(list,x){
+ if(x<list[0].x||x>list[list.length-1].x)return null;let k=1;while(k<list.length-1&&list[k].x<x)k++;
+ const p=list[k-1],q=list[k];return p.y[0]+(q.y[0]-p.y[0])*(x-p.x)/(q.x-p.x);
 }
 function hullWall(b,shape,margin,one){
  const x=shape.ax-b.x,y=shape.ay-b.y,af=x*b.ct+y*b.st,ar=x*b.st-y*b.ct,tf=shape.tx*b.ct+shape.ty*b.st,tr=shape.tx*b.st-shape.ty*b.ct,nf=shape.nx*b.ct+shape.ny*b.st,nr=shape.nx*b.st-shape.ny*b.ct;
@@ -665,18 +730,24 @@ function barShape(b,p,shape,margin,one,df,dr,mate=null){
  if(found)choose(b,mate,shape,p.part,margin,p.soft||one,shape.matter,p);
 }
 function touchWorld(b,margin){
- const list=b.rec.near,one=skinOf(b.c),reach=b.reach+margin;
+ const list=b.rec.near,one=skinOf(b.c),reach=b.reach+margin,f=b.form,wide=f.wide+Math.abs(b.sh)*f.tall,long=f.reach+Math.abs(b.sp)*f.tall;
  for(let i=0;i<list.length;i++){
   const shape=list[i];if(shape.form===3)continue;
   const x=shape.x-b.x,y=shape.y-b.y,far=reach+shape.reach;
   if(x*x+y*y>far*far)continue;
   const df=x*b.ct+y*b.st,dr=x*b.st-y*b.ct;
-  if(shape.low<b.z+b.high+margin&&shape.high>b.z+b.low-margin){
+  // The hull is long and narrow: most of what is near her lies too far out abeam.
+  const room=margin+shape.reach;
+  if(Math.abs(dr)<wide+room&&Math.abs(df)<long+room&&shape.low<b.z+b.high+margin&&shape.high>b.z+b.low-margin){
    if(shape.form===0)hullPost(b,shape,margin,one,df,dr);
    else if(shape.form===2)hullWall(b,shape,margin,one);
    else hullBlock(b,shape,margin,one);
   }
-  for(let k=0;k<b.bars.length;k++)barShape(b,b.bars[k],shape,margin,one,df,dr);
+  for(let k=0;k<b.bars.length;k++){
+   // A mast stands over her as long as she is upright.
+   const p=b.bars[k],own=p.part==='mast'?Math.abs(p.bx)+Math.abs(p.bz)+(Math.abs(b.sh)+Math.abs(b.sp))*Math.abs(p.by)+p.r:p.far??=farthest(p),most=own+margin+shape.reach;
+   if(x*x+y*y<most*most)barShape(b,p,shape,margin,one,df,dr);
+  }
  }
 }
 function touchFloat(b,f,margin){
@@ -801,7 +872,7 @@ function solve(h){
   if(q.bar?.boom)swing(q,a);
   let k=ease(a,q.rax,q.ray,q.raz,q.nx,q.ny,q.nz)+(q.arm?(q.arm*(q.nx*q.px+q.ny*q.py))**2/a.c.boomInertia:0);
   if(b)k+=ease(b,q.rbx,q.rby,q.rbz,q.nx,q.ny,q.nz);
-  q.kn=1/k;q.flat=false;q.ju=q.jv=0;q.jn=q.jx=q.jy=q.jz=q.jp=q.tx=q.ty=0;
+  q.kn=1/k;q.flat=false;if(a.rec&&!q.bed)q.mu*=b?.rec?Math.min(a.rec.slack,b.rec.slack):a.rec.slack;q.ju=q.jv=0;q.jn=q.jx=q.jy=q.jz=q.jp=q.tx=q.ty=0;
   speedAt(q);const vn=VX*q.nx+VY*q.ny+VZ*q.nz;q.vn=vn;q.soft=0;q.want=0;q.push=0;
   if(q.bed)holdOf(q,vn);
   const deep=-q.gap;
@@ -897,6 +968,7 @@ function holdOf(q,vn){
  const p=q.bar,g=p.ground,tx=VX-vn*q.nx,ty=VY-vn*q.ny,v=Math.hypot(VX-vn*q.nx,VY-vn*q.ny,VZ-vn*q.nz),down=(tx*q.nx+ty*q.ny);
  q.mu=mix(g.slide,g.plough,clamp((v-.8)/4,0,1));
  if(down>.02*v&&v>.01)q.mu=g.back;
+ if(g.sink&&p.h<1.2&&(down>-.02*v||v<.1))q.mu=mix(q.mu,DUG.hold,q.a.rec.dug);
 }
 
 // ---- The step ----------------------------------------------------------------
@@ -937,7 +1009,7 @@ function sense(s,c,env){
  const moved=(s.x-rec.nearX)**2+(s.y-rec.nearY)**2,flat=Math.abs(Math.sin(s.heel||0))+Math.abs(Math.sin(s.pitch||0))>.5;
  if(!(moved<rec.nearFor**2)||flat!==rec.flat)look(rec,s,c,flat);
  if(rec.near.length&&!s.tow?.lashed&&phys())fenders(s,c,out,rec);
- if(s.tow){root.SailingTow.support(s,c,out);if(s.tow.lashed)return out;}
+ if(s.tow){root.SailingTow.support(s,c,out);if(s.tow.lashed)return out;if(rec.car)rig(rec,s.tow);}
  if(mid.distance>Math.max(95,c.length*3))return out;
  const reach=c.length*.6+c.beam*.5;
  if(mid.distance>reach&&W.seabedDepth(mid.distance-reach)>deepFor(c,s)&&!root.SailingSlipway?.near(s.x,s.y,reach))return out;
@@ -949,8 +1021,8 @@ function look(rec,s,c,flat){
  // about four times a second at speed, and seldom when she goes slowly.
  rec.nearX=s.x;rec.nearY=s.y;rec.flat=flat;rec.nearFor=clamp(.25*Math.hypot(s.vx||0,s.vy||0),3,9);
  const all=shapesNear(s.x,s.y),reach=formOf(c).reach+(flat?Math.min(c.mastTop||0,18):Math.max(c.boomLength||0,2))+2+rec.nearFor;
- rec.floats=0;if(!all.length){rec.near=NONE;return;}
- rec.near=all.filter(q=>Math.hypot(q.x-s.x,q.y-s.y)<q.reach+reach);
+ rec.floats=0;const car=s.tow&&Math.hypot(s.tow.car.x-s.x,s.tow.car.y-s.y)<60;if(!all.length&&!car){rec.near=NONE;rec.car=false;return;}
+ rec.near=all.filter(q=>Math.hypot(q.x-s.x,q.y-s.y)<q.reach+reach);if(rec.car=!!car)rec.near.push(...rig(rec,s.tow));
  for(const q of rec.near)if(q.form===3)rec.floats++;
 }
 function sound(s,c,out,rec){
@@ -989,7 +1061,9 @@ function nearestSolid(rec,at,reach,over=.25){
   if(dx*dx+dy*dy>far*far||at.z>q.high+over||at.z<q.low-over)continue;
   let d=Infinity,nx=0,ny=0;
   if(q.form===0){const l=Math.hypot(dx,dy)||1e-6;d=l-q.r;nx=dx/l;ny=dy/l;}
-  else if(q.form===2){const px=at.x-q.ax,py=at.y-q.ay,t=px*q.tx+py*q.ty;if(t<0||t>q.len){const k=clamp(t,0,q.len),ex=px-k*q.tx,ey=py-k*q.ty,l=Math.hypot(ex,ey);d=l;nx=ex/l;ny=ey/l;}else{d=px*q.nx+py*q.ny;nx=q.nx;ny=q.ny;}}
+  else if(q.form===2){const px=at.x-q.ax,py=at.y-q.ay,t=px*q.tx+py*q.ty;if(t<0||t>q.len){const k=clamp(t,0,q.len),ex=px-k*q.tx,ey=py-k*q.ty,l=Math.hypot(ex,ey);d=l;nx=ex/l;ny=ey/l;}else{d=px*q.nx+py*q.ny;nx=q.nx;ny=q.ny;
+   // Past an outer corner lies the water on the other side of it.
+   if(d<0&&(q.cornerA&&t<-d||q.cornerB&&q.len-t<-d))continue;}}
   else{UNIT.x=at.x;UNIT.y=at.y;blockIn(UNIT,q);toBlock(q,0,0);d=PD;nx=PF;ny=-PR;}
   const deep=reach-d+(over&&q.face||0);if(deep<=best||q.form===2&&d<-3)continue;
   best=deep;hitOf.nx=nx;hitOf.ny=ny;hitOf.penetration=deep;hitOf.id=q.id;hitOf.what=q.what;hit=hitOf;
@@ -1058,11 +1132,12 @@ function note(dt){
   if(q.jn<=0)continue;
   for(let side=0;side<2;side++){
    const b=side?q.b:q.a;if(!b)continue;
-   let t=tally.get(b);if(!t)tally.set(b,t={x:0,y:0,z:0,mx:0,my:0,mz:0,best:null,bed:null,hull:0,work:0,most:0,peak:0});
+   let t=tally.get(b);if(!t)tally.set(b,t={x:0,y:0,z:0,mx:0,my:0,mz:0,best:null,bed:null,hull:0,work:0,most:0,peak:0,nx:0,ny:0,nz:0,bx:0,by:0,ox:0,oy:0});
    const k=side?-1:1,x=k*(q.jn*q.nx+q.jx),y=k*(q.jn*q.ny+q.jy),z=k*(q.jn*q.nz+q.jz),rx=q.x-b.x,ry=q.y-b.y,rz=q.z-b.z;
    t.x+=x;t.y+=y;t.z+=z;t.mx+=ry*z-rz*y;t.my+=rz*x-rx*z;t.mz+=rx*y-ry*x;
    strike(b,side?q.their:q.bar,q.part,q.jn);
-   if(q.bed){if(q.jn>t.peak){t.peak=q.jn;t.bed={part:q.part,x:q.x,y:q.y,z:q.z,gap:q.gap,closing:Math.max(0,-q.vn),ground:q.bar.ground,h:q.bar.h};}continue;}
+   if(q.bed){t.bx+=x;t.by+=y;t.ox+=q.jn*q.nx;t.oy+=q.jn*q.ny;if(q.jn>t.peak){t.peak=q.jn;t.bed={part:q.part,x:q.x,y:q.y,z:q.z,gap:q.gap,closing:Math.max(0,-q.vn),ground:q.bar.ground,h:q.bar.h};}continue;}
+   t.nx+=k*q.jn*q.nx;t.ny+=k*q.jn*q.ny;t.nz+=k*q.jn*q.nz;
    speedAt(q);t.hull+=q.jn;t.work+=q.jn*Math.max(0,-(q.vn+VX*q.nx+VY*q.ny+VZ*q.nz)/2);
    if(q.jn>t.most){
     t.most=q.jn;const f=rx*b.ct+ry*b.st,r=rx*b.st-ry*b.ct,vx=b.vx,vy=b.vy;
@@ -1087,8 +1162,32 @@ function jar(b,t){
  const r=b.rec,gone=s.time-r.jarAt;r.jar=(gone>=0&&gone<1?r.jar*Math.exp(-gone/.1):0)+Math.hypot(t.x,t.y)*b.im;r.jarAt=s.time;if(r.jar<most)return;
  r.jar=0;if(c.sailboard)root.SailingBoard.drop(s,s.motor,'over');else root.SailingJet.fall(s);
 }
+// Driven into a gap narrower than she is, or up on the stones of a mole, she
+// hangs there by the rub, and it can be more than her engine or her sails pull.
+// When she has hung so for a while the crew rock her loose: the rub lets go,
+// until she has come clear.
+const WEDGE={share:.15,still:.12,wait:3,loosen:2,left:.06};
+function rock(b,t,h){
+ const r=b.rec,now=b.s.time,since=now-r.wedgeAt,hung=(t.hull-Math.hypot(t.nx,t.ny,t.nz)+Math.max(0,t.nz))/h,held=hung>WEDGE.share*b.m*9.81;r.wedgeAt=now;
+ if(!(since>=0&&since<.5))r.wedged=0;
+ else if(held&&(r.slack<1||Math.hypot(b.vx,b.vy)<WEDGE.still))r.wedged=Math.min(r.wedged+since,WEDGE.wait+WEDGE.loosen);
+ else r.wedged=Math.max(0,r.wedged-(held?1:4)*since);
+ r.slack=1-(1-WEDGE.left)*clamp((r.wedged-WEDGE.wait)/WEDGE.loosen,0,1);
+}
+// In sand and mud she sits in the hollow she has made, also where the shore is so
+// steep that she would slide off it. An engine or a sail that pulls her out soon
+// has her loose, and else the crew rock her off after a while.
+const DUG={hold:2.2,wait:6,loosen:2,help:4,pull:.003};
+function dig(b,t,h){
+ const r=b.rec,now=b.s.time,since=now-r.satAt,out=Math.hypot(t.ox,t.oy);if(!out)return;r.satAt=now;
+ const pulled=-(t.bx*t.ox+t.by*t.oy)/out/h>DUG.pull*b.m*9.81;
+ if(!(since>=0&&since<.5))r.sat=0;
+ else if(Math.hypot(b.vx,b.vy)<1)r.sat=Math.min(r.sat+since*(pulled?DUG.help:1),DUG.wait+DUG.loosen);
+ else if(r.dug===1)r.sat=Math.max(0,r.sat-since);
+ r.dug=1-clamp((r.sat-DUG.wait)/DUG.loosen,0,1);
+}
 function tell(b,h){
- const t=tally.get(b);if(!t)return;tally.delete(b);if(!b.s)return;jar(b,t);
+ const t=tally.get(b);if(!t)return;tally.delete(b);if(!b.s)return;jar(b,t);rock(b,t,h);dig(b,t,h);
  const s=b.s,c=b.c,g=s.ground||(s.ground={fx:0,fy:0,fz:0,yaw:0,roll:0,pitch:0,contact:false,depth:0,distance:0,peak:0,part:null,point:null}),fx=t.x/h,fy=t.y/h;
  // Moments about her origin, as the other forces are given.
  const mf=(t.mx*b.ct+t.my*b.st)/h,mr=(t.mx*b.st-t.my*b.ct)/h,mz=t.mz/h;
@@ -1126,11 +1225,14 @@ function floatBody(b,at,shape,own,h,s,env){
 const NOTHING={x:0,y:0,u:0,v:0,dip:0};
 function floatRest(b,boat,h){
  const s=boat.s,x=b.x-b.ax,y=b.y-b.ay,off=Math.hypot(x,y),k=b.kind;
- // Held by its chain and pushed on, it goes under her and comes up behind.
- const f=b.x-boat.x,g=b.y-boat.y,df=f*boat.ct+g*boat.st,dr=f*boat.st-g*boat.ct;let over=false;
- for(const side of boat.form.offsets){const q=slice(boat,side,-1e3,1e3);if(q.n&&toSlice(q,df,dr)<k.r*.8)over=true;}
- const need=b.water+k.high-(boat.z+boat.low)+.05;let dip=b.dip;
- if(over&&(b.hit&&off>k.slack||dip>.02))dip=Math.min(Math.max(dip,need),dip+(1.2+Math.hypot(s.vx,s.vy))*h);
+ // Held by its chain and pushed on, it goes under her and comes up behind. Once
+ // the chain is taut it is drawn down from before her stem as well, and in under
+ // whatever holds it: a keel, a propeller or a foil.
+ const f=b.x-boat.x,g=b.y-boat.y,df=f*boat.ct+g*boat.st,dr=f*boat.st-g*boat.ct,taut=off>k.slack+1.5&&(b.hit||b.dip>0);let over=taut,low=boat.low;
+ if(!over)for(const side of boat.form.offsets){const q=slice(boat,side,-1e3,1e3);if(q.n&&toSlice(q,df,dr)<k.r*.8)over=true;}
+ if(taut)for(const p of boat.bars)low=Math.min(low,boat.sp*Math.min(p.ax,p.bx)+boat.cp*(boat.ch*Math.min(p.ay,p.by)-Math.abs(boat.sh)*Math.max(Math.abs(p.az),Math.abs(p.bz)))-p.r);
+ const need=b.water+k.high-(boat.z+low)+.05;let dip=b.dip;
+ if(over&&(taut||b.hit&&off>k.slack||dip>.02))dip=Math.min(Math.max(dip,need),dip+(1.2+Math.hypot(s.vx,s.vy))*h);
  else dip=Math.max(0,dip-1.1*h);
  const still=off<.02&&Math.hypot(b.vx,b.vy)<.02&&dip<.005;
  if(still){if(s.buoys?.[b.key])lose(s,b.key);return;}
@@ -1228,9 +1330,23 @@ function fits(c,x,y,theta,margin=.3){
  let free=!count;for(const q of rec.near)if(free&&q.form===3){const dx=q.x-x,dy=q.y-y,df=dx*b.ct+dy*b.st,dr=dx*b.st-dy*b.ct;for(const off of b.form.offsets){const k=slice(b,off,-1e3,1e3);if(k.n&&toSlice(k,df,dr)<q.kind.r+margin)free=false;}}
  count=0;return free;
 }
+// One who swims keeps `room` from walls, piles and hulls. Gives the place she is
+// moved to, or nothing if the water is free there.
+function wade(x,y,room=.32){
+ const near=shapesNear(x,y),rec=SWIMMER;if(!near.length)return null;let moved=false;rec.near=near;
+ for(let i=0;i<4;i++){rec.at.x=x;rec.at.y=y;const hit=nearestSolid(rec,rec.at,room,0);if(!hit||hit.penetration<1e-3)break;x+=hit.nx*hit.penetration;y+=hit.ny*hit.penetration;moved=true;}
+ return moved?{x,y}:null;
+}
+const SWIMMER={near:NONE,at:{x:0,y:0,z:.1}};
+// The side one is thrown to: the one asked for, unless only the other has water.
+// `spots` are places to starboard of her middle, forward and across.
+function overSide(s,side,spots){
+ const a=phys().axes(s.theta),blocked=k=>spots.some(([f,r])=>{const x=s.x+f*a.fx+k*r*a.rx,y=s.y+f*a.fy+k*r*a.ry;return wade(x,y)||root.SailingWorld.heightAt(x,y)>-.3;});
+ return blocked(side)&&!blocked(-side)?-side:side;
+}
 // How far a place is inside something that stands still, or nothing.
 const solidAt=(x,y,z)=>{const hit=nearestSolid({near:shapesNear(x,y)},{x,y,z},0,0);return hit&&{...hit};};
-root.SailingContact={sense,overBed,fits,stones,solidAt,adrift,marksOf:s=>[...memory.get(s)?.env?.marks||NONE].map(markShape),move,meet,shapesNear,recordOf,formOf,barsOf,MATTER,SKIN,BED,
+root.SailingContact={sense,aside,wade,overSide,overBed,fits,stones,solidAt,adrift,marksOf:s=>[...memory.get(s)?.env?.marks||NONE].map(markShape),move,meet,shapesNear,recordOf,formOf,barsOf,MATTER,SKIN,BED,
  // For the picture of the shapes: everything the next steps push with.
  trace(on){traced=on?[]:null;return traced;},load:(s,c)=>{const b=load(makeBody(),s,c,{x:s.x,y:s.y,heave:s.heave||0,theta:s.theta,heel:s.heel||0,pitch:s.pitch||0});b.bars=barsOf(s,c,recordOf(s)).slice();extents(b);return b;},slice};
 if(root.SailingWorld)root.SailingWorld.contact=sense;
