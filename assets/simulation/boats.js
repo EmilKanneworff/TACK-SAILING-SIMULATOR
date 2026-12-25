@@ -206,6 +206,8 @@
    yawLinearDamping:2800,yawQuadraticDamping:3600,heaveDamping:21000,rollDamping:6500,pitchDamping:14000,
    boomMin:5*D,boomMax:83*D,sheetRate:.20,sheetCurve:.78,sheetReleaseKeyRate:.95,sheetRunFactor:2,rudderMax:35*D,rudderRate:.9,baseTwist:6*D,
    sailProfileCD:.046,sailInducedCD:.10,sailCLMax:2.23,foilProfileCD:.009,
+   // Bow, middle and stern, and how much higher than amidships the deck is there.
+   cleats:[{x:5.35,rise:.14},{x:.95,rise:0},{x:-4.62,rise:0}],
    cockpitMinX:-4.85,cockpitMaxX:-1.25,cockpitHalfWidth:1.02,cockpitFloorY:.69,cockpitRadius:.20,crewX:-4.15,
    // The helmsman stays by the wheel, so the four move less than each of the others.
    crewOffsets:[0,.72,1.36,2.42],crewForeAftRange:.35,crewStepsAft:[0,.20,.32,.88],crewStepsFore:[0,.45,.55,.40],crewFloatVolume:.288,
@@ -326,7 +328,7 @@
    // The body in the water. The stem rakes forward .85 m from here to the fender.
    shape:[[-.5,.92],[-.42,.96],[-.25,1],[.04,1],[.16,.95],[.25,.83],[.33,.60],[.39,.33],[.42,.14],[.434,.02]],stemHead:{x:6.4,y:2.0},
    // The rubbing strake is the widest line, and what meets a quay.
-   strake:[[-6.25,1.93],[-5,2.03],[-3,2.10],[-.5,2.115],[1.4,2.10],[2.6,2.02],[3.6,1.84],[4.4,1.56],[5.1,1.16],[5.6,.79],[5.95,.47],[6.18,.20],[6.29,.045]],
+   mooringPost:{x:-5.72,y:2.08,z:1.80},strake:[[-6.25,1.93],[-5,2.03],[-3,2.10],[-.5,2.115],[1.4,2.10],[2.6,2.02],[3.6,1.84],[4.4,1.56],[5.1,1.16],[5.6,.79],[5.95,.47],[6.18,.20],[6.29,.045]],
    hullMass:16600,rigMass:160,equipmentMass:2300,ballastMass:3400,crewMass:85,hullCGX:-1.09,hullCGY:.15,rigCGY:3.6,
    ballastX:-.25,ballastY:-1.25,ballastVolume:.42,keelBottomY:-2.03,keelTopY:-.95,keelChord:5.6,keelArea:4.6,
    helmInitialFraction:.35,helmGrowthSeconds:.45,helmSpeedReference:7,helmMinimumFraction:.7,helmReverseThreshold:.25,helmForwardThreshold:.25,
