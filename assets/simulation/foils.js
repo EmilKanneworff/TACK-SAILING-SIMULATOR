@@ -284,52 +284,104 @@ function aero(s,inputEnv,overrideWind){
 }
 const surfaceCache=new Map();
 function hullPatches(c){if(surfaceCache.has(c.id))return surfaceCache.get(c.id);const out=[],nx=18,nz=8,x0=c.hullSections[0][0],x1=c.hullSections.at(-1)[0],dx=(x1-x0)/nx;for(let i=0;i<nx;i++){const x=x0+(i+.5)*dx,w=B.halfBeamAt(c,x),dz=w*2/nz;for(let k=0;k<nz;k++){const z=-w+(k+.5)*dz,y=B.hullBottom(c,x,z),eps=.025,bx=(B.hullBottom(c,x+eps,z)-B.hullBottom(c,x-eps,z))/(2*eps),bz=(B.hullBottom(c,x,z+eps)-B.hullBottom(c,x,z-eps))/(2*eps);out.push({x,y,z,area:dx*dz,normal:unit(V(-bx,1,-bz))});}}surfaceCache.set(c.id,out);return out;}
-const displacedCache=new Map();
-function displacedGroups(c){if(displacedCache.has(c.id))return displacedCache.get(c.id);const data=P.hullSamples(c),patches=hullPatches(c),out={data,groups:(c.hullOffsets||[0]).map(offset=>({offset,cells:offset?data.points.map(p=>({...p,z:p.z+offset})):data.points,patches:offset?patches.map(p=>({...p,z:p.z+offset})):patches}))};displacedCache.set(c.id,out);return out;}
+// The cells and skin patches of each hull lie in plain rows of numbers, slice
+// by slice along the hull. Every slice knows the box that holds it.
+const CELL=8,SKIN=7,displacedCache=new Map();
+function slicesOf(items,size,key){
+ const slices=[];let open=null;
+ items.forEach((p,i)=>{
+  if(open?.key!==key(p))slices.push(open={key:key(p),from:i*size,x0:Infinity,x1:-Infinity,y0:Infinity,y1:-Infinity,z0:Infinity,z1:-Infinity,dx:0,dy:0,dz:0});
+  open.end=(i+1)*size;
+  for(const axis of ['x','y','z']){
+   open[axis+'0']=Math.min(open[axis+'0'],p[axis]);open[axis+'1']=Math.max(open[axis+'1'],p[axis]);
+   open['d'+axis]=Math.max(open['d'+axis],p['d'+axis]||0);
+  }
+ });
+ return slices;
+}
+function displacedGroups(c){
+ if(displacedCache.has(c.id))return displacedCache.get(c.id);
+ const data=P.hullSamples(c),patches=hullPatches(c);let area=0;
+ const groups=(c.hullOffsets||[0]).map(offset=>{
+  const move=p=>offset?{...p,z:p.z+offset}:p,cells=data.points.map(move),skin=patches.map(move);let own=0;
+  for(const p of skin){area+=p.area;own+=p.area;}
+  return {offset,area:own,
+   cells:Float64Array.from(cells.flatMap(p=>[p.x,p.y,p.z,p.dx,p.dy,p.dz,p.volume,p.dryAir?1:0])),cellSlices:slicesOf(cells,CELL,p=>p.strip),
+   skin:Float64Array.from(skin.flatMap(p=>[p.x,p.y,p.z,p.area,p.normal.x,p.normal.y,p.normal.z])),skinSlices:slicesOf(skin,SKIN,p=>p.x)};
+ });
+ const out={data,groups,area};displacedCache.set(c.id,out);return out;
+}
+// The lowest point a slice can reach, as a height above the hull reference.
+const lowest=(a,k,b)=>k<0?k*b:k*a;
 function hullLoads(s,inputEnv,properties,withDamping=true,searchWater){
  const c=cfg(s),env={...envFor(inputEnv),waveCurrent:s.seaState,waveCurrentRate:s.seaStateRate||0,waveProfile:s.waveProfile},acc=accumulator(),prepared=displacedGroups(c),data=prepared.data,m=properties||massProperties(s),{ch,sh,cp,sp}=P.attitudeOf(s),offsets=c.hullOffsets||[0],damping=clamp(env.motionDamping??1,.35,2),ax=P.axes(s.theta),hulls=[];
  const water=searchWater??P.waterForInstant(s.time,env),buoyancyOnly=water?.buoyancyOnly;
  const sampleWater=water?.sample??P.waveAt,surfaceHeight=water?.height??P.waveHeightAt,sampleCell=water?.cell??sampleWater,crest=water?.crest??Infinity;
  const dry=water?.dry??((x,y,t,field,z)=>surfaceHeight(x,y,t,field)<=z);
- let buoyancy=0,submergedVolume=0,wetArea=0,area=0,slamForce=0,slamPeak=0,rigWet=0,buoyancyRoll=0,buoyancyPitch=0,rollCrew=0,pitchCrew=0,hullF=0,hullR=0,coamingClearance=Infinity,clearance=Infinity,clearanceRate=0;
+ const {x:sx,y:sy,heave,heelRate,pitchRate,heaveVelocity,time}=s,{fx:afx,fy:afy,rx:arx,ry:ary}=ax,{waterDensity,gravity}=c;
+ // Up in the hull as a sum over body x, y and z, and the height of a cell.
+ const upY=cp*ch,upZ=-cp*sh,spanX=Math.abs(sp),spanY=Math.abs(cp*ch),spanZ=Math.abs(cp*sh);
+ // A slice wholly above the highest crest needs no look at its single points.
+ const clear=(box,reach)=>heave+lowest(box.x0,sp,box.x1)+lowest(box.y0,upY,box.y1)+lowest(box.z0,upZ,box.z1)
+   -reach-.5*Math.max(.025,spanX*box.dx+spanY*box.dy+spanZ*box.dz)-1e-6>=crest;
+ const damper=-c.heaveDamping*damping,floats=m.mass/waterDensity,dryShare=1-(s.cockpitWet||0),spin=angularVelocity(s),skinHeave=heave||0;
+ let buoyancy=0,submergedVolume=0,wetArea=0,slamForce=0,slamPeak=0,rigWet=0,buoyancyRoll=0,buoyancyPitch=0,rollCrew=0,pitchCrew=0,hullF=0,hullR=0,coamingClearance=Infinity,clearance=Infinity,clearanceRate=0;
  // Each catamaran hull has its own displacement integral, local entry
  // pressure and drag application point. There is no buoyant bridge volume.
- for(const group of prepared.groups){const offset=group.offset;let hBuoyancy=0,hWetArea=0,hArea=0,hSlam=0;
-  for(const p of group.cells){
-   const uy=ch*p.y-sh*p.z,r=sh*p.y+ch*p.z,forward=cp*p.x-sp*uy,up=sp*p.x+cp*uy;
-   const x=s.x+forward*ax.fx+r*ax.rx,y=s.y+forward*ax.fy+r*ax.ry,z=s.heave+up;
-   const span=Math.max(.025,Math.abs(sp)*p.dx+Math.abs(cp*ch)*p.dy+Math.abs(cp*sh)*p.dz);
-   const threshold=z-span*.5-1e-9,depth=Math.max(0,-s.heave-up);
-   if(threshold>=crest||threshold>0&&dry(x,y,s.time,env,threshold))continue;
-   const w=sampleCell(x,y,s.time,env,depth);
-   const fraction=clamp(.5+(w.height-s.heave-up)/span,0,1)*(p.dryAir?1-(s.cockpitWet||0):1);
-   if(fraction<=0)continue;
-   const volume=p.volume*fraction,fb=c.waterDensity*c.gravity*volume;
-   if(buoyancyOnly){buoyancy+=fb;continue;}
-   const vel=s.heaveVelocity-s.heelRate*cp*r+s.pitchRate*forward-w.waterVz;
-   const fd=withDamping?clamp(-c.heaveDamping*damping*volume/(m.mass/c.waterDensity)*vel,-.85*fb,fb*3):0,fz=fb+fd;
-   acc.force.z+=fz;acc.roll-=cp*r*fz;acc.pitch+=forward*fz;
-   // Same force and moment as addForce, without allocating a diagnostic
-   // object and transforming the position a second time for each cell.
-   const fx=c.waterDensity*volume*w.waterAx,fy=c.waterDensity*volume*w.waterAy;
-   const ff=fx*ax.fx+fy*ax.fy,rr=fx*ax.rx+fy*ax.ry;
-   acc.force.x+=fx;acc.force.y+=fy;
-   acc.roll+=ff*sp*r+rr*uy;acc.pitch-=ff*up;acc.yaw+=ff*r-rr*forward;
-   buoyancy+=fb;hBuoyancy+=fb;submergedVolume+=volume;buoyancyRoll-=cp*r*fb;buoyancyPitch+=forward*fb;
+ for(const group of prepared.groups){const {offset,cells,skin,area:hArea}=group;let hBuoyancy=0,hWetArea=0,hSlam=0;
+  for(const slice of group.cellSlices){
+   if(clear(slice,0))continue;
+   for(let i=slice.from;i<slice.end;i+=CELL){
+    const px=cells[i],py=cells[i+1],pz=cells[i+2];
+    const uy=ch*py-sh*pz,up=sp*px+cp*uy,z=heave+up;
+    const span=Math.max(.025,spanX*cells[i+3]+spanY*cells[i+4]+spanZ*cells[i+5]);
+    const threshold=z-span*.5-1e-9;
+    if(threshold>=crest)continue;
+    const r=sh*py+ch*pz,forward=cp*px-sp*uy;
+    const x=sx+forward*afx+r*arx,y=sy+forward*afy+r*ary;
+    if(threshold>0&&dry(x,y,time,env,threshold))continue;
+    const w=sampleCell(x,y,time,env,Math.max(0,-heave-up));
+    const fraction=clamp(.5+(w.height-heave-up)/span,0,1)*(cells[i+7]?dryShare:1);
+    if(fraction<=0)continue;
+    const volume=cells[i+6]*fraction,fb=waterDensity*gravity*volume;
+    if(buoyancyOnly){buoyancy+=fb;continue;}
+    const vel=heaveVelocity-heelRate*cp*r+pitchRate*forward-w.waterVz;
+    const fd=withDamping?clamp(damper*volume/floats*vel,-.85*fb,fb*3):0,fz=fb+fd;
+    acc.force.z+=fz;acc.roll-=cp*r*fz;acc.pitch+=forward*fz;
+    // Same force and moment as addForce, without allocating a diagnostic
+    // object and transforming the position a second time for each cell.
+    const fx=waterDensity*volume*w.waterAx,fy=waterDensity*volume*w.waterAy;
+    const ff=fx*afx+fy*afy,rr=fx*arx+fy*ary;
+    acc.force.x+=fx;acc.force.y+=fy;
+    acc.roll+=ff*sp*r+rr*uy;acc.pitch-=ff*up;acc.yaw+=ff*r-rr*forward;
+    buoyancy+=fb;hBuoyancy+=fb;submergedVolume+=volume;buoyancyRoll-=cp*r*fb;buoyancyPitch+=forward*fb;
+   }
   }
   if(buoyancyOnly)continue;
-  for(const p of group.patches){
-   const wp=bodyPoint(s,p),threshold=wp.z-.015-1e-9,submerged=Math.max(0,-wp.z);
-   area+=p.area;hArea+=p.area;
-   if(threshold>=crest||threshold>0&&dry(wp.x,wp.y,s.time,env,threshold))continue;
-   const w=sampleWater(wp.x,wp.y,s.time,env,submerged),depth=w.height-wp.z,contact=smooth(-.015,.08,depth);
-   wetArea+=contact*p.area;hWetArea+=contact*p.area;
-   if(!withDamping||contact===0)continue;
-   const vel=pointVelocity(s,p),down=Math.max(0,w.velocity+w.dx*vel.x+w.dy*vel.y-vel.z);
-   const entry=contact*(1-smooth(.10,.55,depth)),n=bodyVector(s,p.normal);
-   const pressure=.5*c.waterDensity*c.hullSlamCoefficient*p.area*down*down*entry*Math.max(0,n.z)
-     *smooth(0,.3,-dot(n,sub(vel,P.waterVelocity(s,w))));
-   if(pressure>0){const force=mul(n,pressure);addForce(acc,s,p,force);slamForce+=Math.max(0,force.z);hSlam+=Math.max(0,force.z);slamPeak=Math.max(slamPeak,down);}
+  for(const slice of group.skinSlices){
+   if(clear(slice,.015))continue;
+   for(let i=slice.from;i<slice.end;i+=SKIN){
+    const px=skin[i],py=skin[i+1],pz=skin[i+2],patchArea=skin[i+3];
+    const uy=ch*py-sh*pz,up=sp*px+cp*uy,z=skinHeave+up,threshold=z-.015-1e-9;
+    if(threshold>=crest)continue;
+    const r=sh*py+ch*pz,forward=cp*px-sp*uy,x=sx+forward*afx+r*arx,y=sy+forward*afy+r*ary;
+    if(threshold>0&&dry(x,y,time,env,threshold))continue;
+    const w=sampleWater(x,y,time,env,Math.max(0,-z)),depth=w.height-z,contact=smooth(-.015,.08,depth);
+    wetArea+=contact*patchArea;hWetArea+=contact*patchArea;
+    if(!withDamping||contact===0)continue;
+    // Only skin that enters the water, near the surface, can slam.
+    const entry=contact*(1-smooth(.10,.55,depth)),nx=skin[i+4],ny=skin[i+5],nz=skin[i+6],nUy=ch*ny-sh*nz,nUp=sp*nx+cp*nUy;
+    if(!(entry>0&&nUp>0))continue;
+    // The arm from the hull reference, and the speed of the skin there.
+    const armX=forward*afx+r*arx,armY=forward*afy+r*ary;
+    const velX=s.vx+(spin.y*up-spin.z*armY),velY=s.vy+(spin.z*armX-spin.x*up),velZ=heaveVelocity+(spin.x*armY-spin.y*armX);
+    const down=Math.max(0,w.velocity+w.dx*velX+w.dy*velY-velZ);
+    if(!down)continue;
+    const nForward=cp*nx-sp*nUy,nr=sh*ny+ch*nz,n=V(nForward*afx+nr*arx,nForward*afy+nr*ary,nUp);
+    const pressure=.5*waterDensity*c.hullSlamCoefficient*patchArea*down*down*entry*Math.max(0,n.z)
+      *smooth(0,.3,-dot(n,sub(V(velX,velY,velZ),P.waterVelocity(s,w))));
+    if(pressure>0){const force=mul(n,pressure);addForce(acc,s,V(px,py,pz),force);slamForce+=Math.max(0,force.z);hSlam+=Math.max(0,force.z);slamPeak=Math.max(slamPeak,down);}
+   }
   }
   const wetFraction=clamp(hWetArea/(hArea||1),0,1),wetDrag=Math.pow(wetFraction,.80),badHeel=1+1.5*Math.sin(s.heel)**2,dragPoint=V(0,c.deckY-c.hullDepth*.64,offset),local=pointVelocity(s,dragPoint),dragWorld=bodyPoint(s,dragPoint),orbital=sampleWater(dragWorld.x,dragWorld.y,s.time,env,Math.max(0,-dragWorld.z)),flow=P.waterVelocity(s,orbital),u=(local.x-flow.x)*ax.fx+(local.y-flow.y)*ax.fy,v=(local.x-flow.x)*ax.rx+(local.y-flow.y)*ax.ry,ff=-(c.hullLinearDrag*u+c.hullQuadraticDrag*u*Math.abs(u)+c.hullWaveDrag*u*Math.abs(u)**3)*wetDrag*badHeel/offsets.length,rr=-(c.hullLateralLinear*v+c.hullLateralQuadratic*v*Math.abs(v))*wetDrag*badHeel/offsets.length;
   addForce(acc,s,dragPoint,V(ff*ax.fx+rr*ax.rx,ff*ax.fy+rr*ax.ry,0),'hull');hullF+=ff;hullR+=rr;
@@ -366,7 +418,7 @@ function hullLoads(s,inputEnv,properties,withDamping=true,searchWater){
   rollCrew+=point.dHeel*g;pitchCrew+=point.dPitch*g;
  }
  if(buoyancyOnly)return {buoyancy,weight};
- const wetFraction=clamp(wetArea/(area||1),0,1),wetDrag=Math.pow(wetFraction,.80);
+ const wetFraction=clamp(wetArea/(prepared.area||1),0,1),wetDrag=Math.pow(wetFraction,.80);
  const rotationalDamping={roll:-c.rollDamping*s.heelRate*wetDrag*damping,pitch:-c.pitchDamping*s.pitchRate*wetDrag*damping,yaw:-(c.yawLinearDamping*s.omega+c.yawQuadraticDamping*s.omega*Math.abs(s.omega))*wetDrag*damping};acc.roll+=rotationalDamping.roll;acc.pitch+=rotationalDamping.pitch;acc.yaw+=rotationalDamping.yaw;
  return{...acc,hulls,rotationalDamping,waterContactDampingFraction:wetDrag,controlClearance:hulls.reduce((n,h)=>n+h.clearance/hulls.length,0),controlClearanceRate:hulls.reduce((n,h)=>n+h.clearanceRate/hulls.length,0),buoyancy,weight,vertical:acc.force.z,submergedVolume,totalDisplacedVolume:buoyancy/(c.waterDensity*c.gravity),totalVolume:data.volume*offsets.length,hullWetFraction:wetFraction,clearance,clearanceRate,slamForce,slamSeverity:clamp(slamForce/weight,0,4),slamPeak,rigWet,coamingClearance,cockpitWet:s.cockpitWet||0,hullF,hullR,rollBuoyancy:buoyancyRoll,pitchBuoyancy:buoyancyPitch,rollGravity:gravityRoll,pitchGravity:gravityPitch,rollCrew,pitchCrew,cg:m.cg};
 }
