@@ -1,0 +1,51 @@
+/* The sail menu, see sail-dials.js. It has the dials of gear-dials.css. */
+.gear-dial[data-rest] .arc{stroke:#6f9ba3}
+.gear-dial[data-rest] .dial-figure{color:#cfe1e0}
+.gear-dial[data-hint] .arc,.gear-dial[data-hint][data-busy] .arc{stroke:#f0a467}
+.gear-dial[data-hint] .dial-figure{color:#ffb47c}
+:is([data-rows="2"],.sail-menu-4) .gear-dial[data-hint] .dial-unit{font-size:8px;letter-spacing:-.2px}
+.gear-dial[data-dial^=sail-][data-figure] .dial-icon .fill{--tint:#cfe1e0}
+.gear-dial[data-dial^=sail-][data-on][data-figure] .dial-icon .fill{--tint:#92eddb}
+.sail-menu-open :is(.gear-dials,.sail-fold) .dial-note{justify-content:center;color:#ffb47c}
+.sail-menu-open .dial-note span{overflow:hidden;text-overflow:ellipsis}
+
+/* One dial for the main: three parts, and each reef takes one away. */
+[data-dial=sail-main][data-split] .track{stroke-dasharray:28.6 7.1}
+[data-split="0"] .arc{opacity:0}
+[data-split="1"] .arc{stroke-dasharray:28.6 200}
+[data-split="2"] .arc{stroke-dasharray:28.6 7.1 28.6 200}
+[data-split="3"] .arc{stroke-dasharray:28.6 7.1 28.6 7.1 28.6 200}
+
+/* Above the dock */
+.gear-fold.sail-folded{padding:9px 14px 10px}
+.sail-fold{display:grid;gap:8px;justify-items:center}
+.sail-fold .gear-dials{container-type:normal;grid-template-columns:repeat(var(--across),76px);gap:9px 3px}
+.sail-fold .dial-ring{max-width:58px}
+.sail-fold .dial-note{justify-content:center;width:0;min-width:100%}
+.sail-menu-4 .sail-fold{grid-template-columns:auto auto auto;align-items:center;column-gap:10px}
+.sail-menu-4 .sail-fold .dial-note{grid-column:1/-1}
+.sail-menu-4 .sail-fold .dial-ring{max-width:50px}
+
+.sail-wheel{position:relative;width:186px;aspect-ratio:1}
+.sail-wheel-ring{position:absolute;inset:-10px;width:206px;height:206px;fill:none;stroke-width:1.9;stroke-linecap:round}
+.sail-wheel-ring .track{stroke:#2f5663}
+.sail-wheel-ring .arc{stroke:#92eddb;stroke-dasharray:var(--arc,0) 200}
+.sail-wheel-boat{position:absolute;inset:15px 17px 22px;width:calc(100% - 34px);height:calc(100% - 37px);overflow:visible;stroke-linejoin:round;stroke-linecap:round}
+.sail-wheel-boat [data-sail]{fill:#92eddb14;stroke:#7fa9ad;stroke-width:.7;stroke-dasharray:2.2 2.2;cursor:pointer;transition:fill .2s}
+.sail-wheel-boat [data-sail][data-hint]{stroke:#b98a62}
+.sail-wheel-boat [data-sail][data-up]{fill:#92eddb;fill-opacity:calc(.25 + .7*var(--level));stroke:#d9fbf3;stroke-dasharray:none}
+.sail-wheel-boat [data-sail]:hover{stroke:#fff}
+.sail-wheel-boat .hull{fill:#eef6f4;stroke:none}
+.sail-wheel-boat .mast{fill:none;stroke:#eef6f4;stroke-width:1.3}
+.sail-wheel-sum{position:absolute;left:0;right:0;bottom:-3px;display:flex;justify-content:center;align-items:baseline;gap:4px}
+.sail-wheel-sum .dial-figure{font-size:19px}
+
+@media(pointer:coarse) and (max-width:1000px){
+ .gear-fold.sail-folded{width:calc(100vw - 16px);padding:8px 10px}
+ .sail-fold .gear-dials{grid-template-columns:repeat(5,minmax(0,1fr));width:100%}
+ .sail-fold .dial-ring{max-width:50px}
+ .sail-menu-4 .sail-fold{grid-template-columns:1fr}
+ .sail-menu-4 .sail-fold .sail-wheel{order:-1;width:128px;margin-top:-34px}
+ .sail-menu-4 .sail-wheel-ring{inset:-7px;width:142px;height:142px}
+ .sail-menu-4 .sail-fold .sail-wheel-boat{inset:9px 11px 13px;width:calc(100% - 22px);height:calc(100% - 22px)}
+}

@@ -167,9 +167,10 @@
       this.notes.forEach((node,i)=>this.panel.api.setText(this.line.children[i],node.textContent));
     }
     draw(view,now){
-      const {root,item}=view,{setText}=this.panel.api,[,number,unit]=/^([\d,−]+)\s?(\D+)$/.exec(now.figure||'')||[,now.figure||'',''];
+      const {root,item}=view,{setText}=this.panel.api,[,number,unit]=!now.unit&&/^([\d,−]+)\s?(\D+)$/.exec(now.figure||'')||[,now.figure||'',now.unit||''];
       setText(view.figure,number);setText(view.unit,unit);
-      root.toggleAttribute('data-figure',!!now.figure);root.toggleAttribute('data-on',!!now.on);root.toggleAttribute('data-busy',!!now.busy);root.toggleAttribute('data-off',!!now.off);
+      for(const mark of ['figure','on','busy','off','hint','rest'])root.toggleAttribute('data-'+mark,!!now[mark]);
+      if(now.icon&&view.icon!==now.icon){view.icon=now.icon;root.querySelector('.dial-face').innerHTML=icon(now.icon);}
       const value=(now.value||0).toFixed(2);if(view.value!==value){view.value=value;root.style.setProperty('--v',value);root.style.setProperty('--arc',Math.round(Math.abs(value)*100));root.toggleAttribute('data-empty',Math.abs(value)<.01);}
       const about=item.about||item.name+(now.text?': '+now.text:'')+(now.off?'. '+now.off:'');
       if(view.about!==about){view.about=about;root.setAttribute('aria-label',about);root.title=about+(item.key?' ('+item.key+')':'');}
@@ -177,5 +178,6 @@
       root.classList.toggle('input-active',!!item.hold&&!!now.on);
     }
   }
+  Dials.ICONS=ICONS;
   global.TackGearDials=Dials;
 })(globalThis);
