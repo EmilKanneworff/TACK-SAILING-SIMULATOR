@@ -195,6 +195,7 @@
     scene.buildSailor();scene.person.torso.material.color.set('#e8b021');
     const helm=scene.person,group=scene.sailor;scene.buildSailor();scene.person.torso.material.color.set('#2c5d8f');scene.racingCrew=[{person:scene.person,index:1}];scene.person=helm;scene.sailor=group;
     scene.trapezeLines=[0,1].map(()=>{const line=scene.line(points(2),'#c9d0d0',scene.hull,.95);line.visible=false;return line;});
+    scene.rightingLines=[0,1].map(()=>{const line=scene.line(points(4),'#d9462f',scene.hull,.95);line.visible=false;return line;});
     return foot;
   }
   // The pole runs out with the gennaker and slides home again after it.
@@ -245,6 +246,12 @@
       const wire=body.members[i].wire??0;line.visible=afloat&&wire>.02;if(!line.visible)return;
       line.material.opacity=.95*clamp(wire*4,0,1);line.material.transparent=true;
       const hook=people[i].harness.position,up=hound.clone().add(V(-.03,-.06+.05*i,0));scene.updateLine(line,[up,hook]);});
+    // Up on the board each leans back on a line from the edge of the high wing.
+    const right=s.crewRight??0;
+    scene.rightingLines.forEach((line,i)=>{
+      line.visible=!afloat&&right>1.7&&right<3.6;if(!line.visible)return;
+      const [a,b]=people[i].hands.map(h=>h.position),side=Math.sign(a.z+b.z)||1,edge=V((a.x+b.x)/2,wingY(m.wings,m.wings.outer)+.03,side*m.wings.outer);
+      const [near,far]=a.distanceTo(edge)<b.distanceTo(edge)?[a,b]:[b,a];scene.updateLine(line,[edge,near,far,far.clone().add(V(0,-.06*side*Math.sin(s.heel),side*.30*Math.cos(s.heel)))]);});
     const hand=people[kite?0:1].hands[1].position,turn=hand.clone().lerp(block,.5);turn.y-=.10;
     scene.updateLine(scene.sheetTail,[block,turn,hand]);scene.sheetTail.visible=afloat;
     scene.visibleCrewCG=body.cg;scene.visibleCrewPose=body;scene.updateWaterMask(s,env);

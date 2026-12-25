@@ -156,7 +156,7 @@ function weigh(b,mass){
 const overboard=new WeakMap();
 function swimmer(p,index){
  let own=overboard.get(p);
- if(!own)overboard.set(p,own=[0,1].map(i=>({...p,crewX:p.crewX+(i?.45:-.45),daggerX:p.daggerX+(i?.20:-.16),boardOut:i?-.16:.16,
+ if(!own)overboard.set(p,own=[0,1].map(i=>({...p,crewX:p.crewX+(i?.45:-.45),daggerX:p.daggerX+(i?.20:-.16),boardOut:i?-.16:.16,boardLegs:.90,
   swimRoute:i?[[-.55,1.75],[-2.15,1.80],[-3.25,.55],[-2.55,-1.30],[-.45,-1.35]]:[[-1.55,1.75],[-2.65,1.45],[-3.30,.10],[-2.65,-1.35],[-.85,-1.40]]})));
  return own[index];
 }

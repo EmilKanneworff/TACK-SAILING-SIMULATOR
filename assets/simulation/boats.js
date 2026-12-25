@@ -497,7 +497,7 @@
    return out;
   };
   const railZ=-L*p.beam*.485,atRail=(x,d=.27)=>[level(x-d*.5,p.deckY+.03,railZ),level(x+d*.5,p.deckY+.03,railZ)];
-  const boardX=p.daggerX-.05,seatX=p.crewX,time=s.time||0;
+  const boardX=p.daggerX-.05,seatX=p.crewX,time=s.time||0,legs=p.boardLegs;
   // Boots on the board close to the hull, hands on the rail above.
   const step=r=>[.12,-.12].map(d=>{const q=level(boardX+d,-r-(p.boardOut??0),-.02*L);return {...q,u:q.u+.045};});
   const poses={
@@ -519,12 +519,12 @@
    },
    stand:()=>{
     const feet=step(.40),mid=lerp(feet[0],feet[1],.5);
-    return {pelvis:{x:boardX,r:mid.r-L*.20,u:mid.u+.83},spine:{x:0,r:L*.16,u:1},facing:{x:0,r:L,u:-.15},nod:.22,feet,hands:atRail(boardX,.34)};
+    return {pelvis:{x:boardX,r:mid.r-L*.20,u:mid.u+(legs??.83)},spine:{x:0,r:L*.16,u:1},facing:{x:0,r:L,u:-.15},nod:.22,feet,hands:atRail(boardX,.34)};
    },
    // The weight goes out, arms straight on the sheet, small heaves as it bites.
    lean:()=>{
     const feet=step(.47),mid=lerp(feet[0],feet[1],.5),lean=.72+.05*Math.sin(time*4.4),rail=level(boardX,p.deckY+.03,railZ);
-    const pelvis={x:boardX,r:mid.r-L*.80*Math.sin(lean),u:mid.u+.80*Math.cos(lean)},spine={x:0,r:-L*Math.sin(lean*.62),u:Math.cos(lean*.62)};
+    const pelvis={x:boardX,r:mid.r-L*(legs??.80)*Math.sin(lean),u:mid.u+(legs??.80)*Math.cos(lean)},spine={x:0,r:-L*Math.sin(lean*.62),u:Math.cos(lean*.62)};
     const chest=add(pelvis,unit(spine),.45),grip=lerp(chest,rail,Math.min(1,.52/Math.max(.1,Math.hypot(rail.r-chest.r,rail.u-chest.u))));
     return {pelvis,spine,facing:{x:0,r:L,u:.35},nod:.12,feet,hands:[{...grip,x:grip.x-.05},{...grip,x:grip.x+.06}]};
    },

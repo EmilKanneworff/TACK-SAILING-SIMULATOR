@@ -101,9 +101,10 @@ test('she tacks and gybes, with the gennaker too', () => {
   for (const [wind, twa, kite, trim] of [[10, 46, false, .8], [14, 46, false, .55], [10, 140, true, .2], [14, 142, true, .15]]) for (const level of ['easy', 'hard']) {
     const b = launch(wind, twa, { trim, kite, level });
     sail(b, 14); b.twa = -twa; let through = Infinity;
+    // Nobody backs a self-tacking jib, so the last degrees of a tack take their time.
     // On Svær the sailor calls them in at once, and over when the wind has changed side.
     sail(b, 14, (s, time) => ({ crewPose: time < 1.2 ? 1 : 3, crew: P.windwardCrewSide(s.wind) || -Math.sign(twa) }), (s, time) => { if (through === Infinity && Math.abs(P.wrap(heading(b.twa) - s.theta)) < 8 * D) through = time; });
-    assert.ok(!b.s.capsized, `${wind} kn ${twa}° ${level}`); between(through, .8, 6, `seconds to turn, ${wind} kn ${twa}° ${level}`);
+    assert.ok(!b.s.capsized, `${wind} kn ${twa}° ${level}`); between(through, .8, 7, `seconds to turn, ${wind} kn ${twa}° ${level}`);
     assert.ok(Math.sign(b.s.crewCG.z) === -Math.sign(b.twa), 'the crew has crossed'); assert.ok(speed(b.s) > 5, 'she sails on');
   }
 });

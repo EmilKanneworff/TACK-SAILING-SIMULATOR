@@ -1900,9 +1900,10 @@ function jibHauled(s,c){
 // wind takes the sail from behind and pushes the bow on round. The crew lets go
 // once the mainsail draws on the new tack. A boat that only lies head to wind,
 // a jib that is loose or rolled in, and a sailor who hauls the jib sheet himself
-// are left alone. AC boats have their own wing and jib trim.
+// are left alone. So is a self-tacking jib, whose sheet runs across on its track.
+// AC boats have their own wing and jib trim.
 function backJib(s,c,ctrl,awa,h){
- if(!c.jibArea)return;
+ if(!c.jibArea||c.selfTacking)return;
  const lee=-Math.sign(awa??0)||s.jibLee||1,turn=-lee*s.omega,helm=lee*(s.steerIntent||0),ask=ctrl.rig?.jibSheet;
  const hauling=Number.isFinite(ask)&&Math.abs(ask-(s.cruiserRig?.jibSheet??ask))>.01;
  const idle=s.capsized||s.recovering||s.gear?.hove||(s.gear?.furl??0)>.05||(s.sailSet?.jib??1)<.95||jibHauled(s,c)>34*DEG;
