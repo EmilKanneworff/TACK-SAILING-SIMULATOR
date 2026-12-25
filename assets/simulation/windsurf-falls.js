@@ -82,7 +82,7 @@ function launch(s,c,m,why){
  // How he stood, in the same terms as the table.
  const H=[Math.cos(face)*a.fx+Math.sin(face)*a.fy,Math.cos(face)*a.rx+Math.sin(face)*a.ry],tilt=(x,y)=>{const o=P.bodyOffset(s,plus(y,x,-1));return Math.atan2(o.f*H[0]+o.r*H[1],o.up);};
  const back=tilt(p.pelvis,p.chest),leg=tilt(legs,p.pelvis);
- m.fly={why,t:0,x:q.f*a.fx+q.r*a.rx,y:q.f*a.fy+q.r*a.ry,z:(s.heave||0)+q.up,vx:0,vy:0,vz:0,ex,ey,face,turn:K.how==='over'?wrap(Math.atan2(ey,ex)-face):0,wet:0,hit:0,home:0,bx:s.vx,by:s.vy,back:back/D,legs:-leg/D,long:clamp(Math.hypot(p.pelvis.x-legs.x,p.pelvis.y-legs.y,p.pelvis.z-legs.z),.6,.93)};
+ m.fly={why,t:0,x:q.f*a.fx+q.r*a.rx,y:q.f*a.fy+q.r*a.ry,z:(s.heave||0)+q.up,vx:0,vy:0,vz:0,ex,ey,face,turn:K.how==='over'?wrap(Math.atan2(ey,ex)-face):0,wet:0,hit:0,home:0,way:Math.hypot(s.vx,s.vy),bx:s.vx,by:s.vy,back:back/D,legs:-leg/D,long:clamp(Math.hypot(p.pelvis.x-legs.x,p.pelvis.y-legs.y,p.pelvis.z-legs.z),.6,.93)};
 }
 const between=(a,b)=>V((a.x+b.x)/2,(a.y+b.y)/2,(a.z+b.z)/2);
 // The way a figure faces, from the board's own angle to the map's.
