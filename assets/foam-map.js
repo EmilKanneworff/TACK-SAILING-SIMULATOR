@@ -255,6 +255,25 @@ const shader=`
   }
   // Clumps, threads and slope of the torn water, in standard deviations.
   vec4 tornWater(vec2 q,float size,float bias){return (texture2D(foamTile,q/size,bias)*2.-1.)*3.2;}
+  // Water that a propeller has driven down and that wells up again. It comes to
+  // the surface in flat round discs, spreads out and dies, over and over, like
+  // water about to boil. Each disc pushes the foam on it out to its edge.
+  // Out: slope, how far the disc has cleared itself, and the foam along its rim.
+  vec4 wellingUp(vec2 p,float size,float pace){
+    vec2 q=p/size,home=floor(q);vec4 sum=vec4(0.);
+    for(int y=-1;y<=1;y++)for(int x=-1;x<=1;x++){
+      vec2 at=home+vec2(x,y);vec3 chance=fract(sin(vec3(dot(at,vec2(127.1,311.7)),dot(at,vec2(269.5,183.3)),dot(at,vec2(419.2,371.9))))*43758.5453);
+      float beat=time*pace*(.75+.5*chance.x)+chance.y*7.,age=fract(beat);
+      chance=fract(chance*(1.+.37*mod(floor(beat),64.))+.618*mod(floor(beat),64.));
+      vec2 d=q-at-.5-.8*(chance.yz-.5);
+      float reach=(.14+.60*sqrt(age))*(.7+.6*chance.x),out_=length(d)/reach;if(out_>1.4)continue;
+      float alive=smoothstep(0.,.10,age)*(1.-age);
+      sum.xy+=d/reach*alive*(1.-smoothstep(.75,1.25,out_));
+      sum.z=max(sum.z,alive*(1.-smoothstep(.50,1.,out_)));
+      float rim=(out_-1.)/.20;sum.w=max(sum.w,alive*exp(-rim*rim));
+    }
+    return sum;
+  }
   // The height that a given share of a normally distributed surface exceeds.
   float foamLevel(float share){
     float low=min(share,1.-share),t=sqrt(-2.*log(max(low,.0005))),z=t-(2.30753+.27061*t)/(1.+.99229*t+.04481*t*t);
@@ -264,11 +283,11 @@ const shader=`
 // For the vertices of the sea.
 const lift=`
   uniform sampler2D foamMap,foamTile;uniform vec4 foamFrame;uniform vec2 foamDrift;
-  // White water stands up as a heap, and churned water in lumps.
+  // The water a bow throws aside stands up as a heap. The race behind a
+  // propeller lies all but flat, however white it is: a hand's breadth at most.
   float foamRise(vec2 p){
     vec4 laid=textureLod(foamMap,(p-foamDrift)*foamFrame.z,1.);
-    float lump=(textureLod(foamTile,(p-foamDrift)/6.1+vec2(time*.012,0.),3.).x*2.-1.)*3.2;
-    return laid.x*(.38+.06*lump)+laid.y*(.07+.03*lump)+laid.z*.05*lump;
+    return laid.x*mix(.36,.06,smoothstep(.04,.35,laid.w));
   }
   vec3 foamHeap(vec2 p,float away){
     if(foamFrame.w<.5||away>70.)return vec3(0.);
