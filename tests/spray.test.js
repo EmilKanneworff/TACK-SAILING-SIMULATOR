@@ -57,6 +57,18 @@ test('water is thrown by the speed at which the planking meets it',async({page})
   }
 });
 
+test('the first water of a slam ends in a ragged rim, not in a straight fold',async({page})=>{
+  await open(page);
+  const strength=await page.evaluate(()=>{
+    const sheet=SAILING_GAME.scene.spraySheet,wet=(burst,i)=>Array.from({length:6},(_,k)=>({x:k*.4+i*.7,y:0,h:.1,vx:0,vy:burst?9:2,vh:burst?4:1,u:0,v:k,strength:burst?1:.3,burst,open:true}));
+    sheet.clear();[0,0,0,1,.8,.6].forEach((burst,i)=>sheet.weave('slam',100+i*.04,wet(burst,i),{interval:.036,life:.62}));sheet.update(100.21);
+    const w=sheet.mesh.geometry.attributes.weave;return [0,1,2,3,4,5].map(row=>+w.getZ(row*6+3).toFixed(2));
+  });
+  // Newest first: two rows of the slam, the row it began with, and the calm water before it.
+  expect(strength[0]).toBeGreaterThan(.5);expect(strength[1]).toBeGreaterThan(.5);
+  expect(strength[2]).toBe(0);expect(strength[3]).toBeGreaterThan(.05);
+});
+
 test('only the struts of a flying boat that cut the sea draw a white sheet',async({page})=>{
   await open(page);
   const result=await page.evaluate(()=>{
