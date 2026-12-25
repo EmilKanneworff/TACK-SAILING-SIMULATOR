@@ -236,6 +236,31 @@ test('hard gusts and long steps leave the net whole', () => {
   }
 });
 
+// A righted boat gets her boom on the other side at once. Swung there with its
+// old curve the sail was thrown about, and once in a while the net flew apart.
+test('a sail that is thrown over or jerked out of shape comes to rest again', () => {
+  for (const [speed, side] of [[9, 1], [10.7, 1], [12, -1], [14, 1]]) {
+    const env = field(speed), s = hold(launch(env, side * 70, .1, 0), env, side * 70, 2), pull = [];
+    s.boom = -s.boom;
+    s.boomRate = 0;
+    hold(s, env, side * 70, 2, (_, t, net) => {
+      let fastest = 0;
+      for (let n = 0; n < K.NODES; n++) fastest = Math.max(fastest, Math.hypot(net.u[n], net.v[n], net.w[n]));
+      assert.ok(fastest < 45, `the cloth reached ${fastest} m/s in ${speed} m/s`);
+      pull.push(Math.hypot(s.sail.drive, s.sail.sideForce));
+    });
+    assert.ok(pull.every(Number.isFinite) && Math.max(...pull) < 15 * speed * speed, `${Math.max(...pull)} N in ${speed} m/s`);
+  }
+  // One corner of the head jerked half a metre in one small step.
+  const env = field(8), s = hold(launch(env, 90, .5), env, 90, 1), net = K.of(s), line = K.ropes(s, c, env), air = K.meet(net, s, c, env);
+  for (const n of [102, 104, 105]) for (const far of [.3, .6, 1.2]) {
+    const jerked = K.copy(net);
+    jerked.x[n] -= far; jerked.z[n] += far;
+    for (let i = 0; i < 60; i++) K.step(jerked, air, line, dt);
+    for (let k = 0; k < K.NODES; k++) assert.ok(Math.hypot(jerked.x[k] - net.x[k], jerked.y[k] - net.y[k], jerked.z[k] - net.z[k]) < 1, `node ${k} after ${far} m at ${n}`);
+  }
+});
+
 test('a sail can be reefed, struck and set again in a hard wind and steep waves', () => {
   const env = field(11, { gusts: .3, waveHeight: 1, chop: 1, difficulty: 'hard' }), s = launch(env, 120, .3, 3), seen = {};
   for (const [name, rig, seconds] of [['whole', {}, 4], ['reefed', { reef: 2 }, 5], ['struck', { reef: 0, mainDown: true }, 9], ['set', { mainDown: false }, 9]]) {

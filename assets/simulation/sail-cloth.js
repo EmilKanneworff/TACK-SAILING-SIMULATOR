@@ -361,12 +361,13 @@ function biasThreads(t,mast){
  for(let j=0;j<ROWS-1;j++)for(let i=0;i<COLS;i++){
   const a=j*WIDE+i,b=a+1,c=a+WIDE,d=c+1,wa=free[a],wb=free[b],wc=free[c],wd=free[d];
   // 1 - rest/length from the squared length: a series, close while a bias
-  // thread is within a fifth of its length.
-  let ex=px[d]-px[a],ey=py[d]-py[a],ez=pz[d]-pz[a],r=(ex*ex+ey*ey+ez*ez)*rise[a]-1;
+  // thread is within a fifth of its length. Past that it would turn the wrong
+  // way, so a thread that is jerked longer pulls no harder than at a quarter more.
+  let ex=px[d]-px[a],ey=py[d]-py[a],ez=pz[d]-pz[a],r=(ex*ex+ey*ey+ez*ez)*rise[a]-1;if(r>.6)r=.6;
   let s=r*(.5-r*(.375-r*(.3125-.2734375*r)))*(r<0?riseSlack[a]:riseTight[a]),qx=s*ex,qy=s*ey,qz=s*ez;
   px[a]+=wa*qx;py[a]+=wa*qy;pz[a]+=wa*qz;px[d]-=wd*qx;py[d]-=wd*qy;pz[d]-=wd*qz;
   if(!i){const f=PSI[j];da-=f*qx;dz+=f*qz;pins[0]+=qx;pins[1]+=qy;pins[2]+=qz;}
-  ex=px[c]-px[b];ey=py[c]-py[b];ez=pz[c]-pz[b];r=(ex*ex+ey*ey+ez*ez)*fall[a]-1;
+  ex=px[c]-px[b];ey=py[c]-py[b];ez=pz[c]-pz[b];r=(ex*ex+ey*ey+ez*ez)*fall[a]-1;if(r>.6)r=.6;
   s=r*(.5-r*(.375-r*(.3125-.2734375*r)))*(r<0?fallSlack[a]:fallTight[a]);qx=s*ex;qy=s*ey;qz=s*ez;
   px[b]+=wb*qx;py[b]+=wb*qy;pz[b]+=wb*qz;px[c]-=wc*qx;py[c]-=wc*qy;pz[c]-=wc*qz;
   if(!i){const f=PSI[j+1];da+=f*qx;dz-=f*qz;pins[0]-=qx;pins[1]-=qy;pins[2]-=qz;}
@@ -565,9 +566,12 @@ function drawnShape(s,c){
   bendAft:.37,bendSide:.4*clamp(s.sail?.load??0,0,1)*side,rise:-.1};
 }
 function prepare(s,c,env){
- let t=sails.get(s);
- if(!t){t=fit(make(c),s,c);place(t,s.boom,s.boomRate||0,drawnShape(s,c));sails.set(s,t);if(env)settle(t,s,c,env);}
+ let t=sails.get(s);const fresh=!t;
+ if(fresh)sails.set(s,t=make(c));
  fit(t,s,c);
+ // A boat that has just been righted gets her boom on the other side at once.
+ // The sail cannot be swung there in one step, so it is hung there anew.
+ if(fresh||env&&Math.abs(wrap(s.boom-t.boom))>1.2){place(t,s.boom,s.boomRate||0,drawnShape(s,c));if(env)settle(t,s,c,env);}
  if(t.boom!==s.boom)turn(t,s.boom,s.boomRate||0);
  return t;
 }
