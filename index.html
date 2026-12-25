@@ -5647,7 +5647,7 @@ class SailingScene {
     }
     // From outside the camera swings round the boat, with her in the middle
     // of the picture the further round it goes.
-    const centre=this.boatRoot.position.clone();centre.y=Math.max(0,centre.y)+this.model.deckY+this.rig.mastTop*.18;
+    const centre=this.boatRoot.position.clone();centre.y=Math.max(0,centre.y)+this.model.deckY+this.rig.mastTop*.18;if(this.lookCentre)centre.copy(this.lookCentre);
     const arm=camera.position.clone().sub(centre),reach=arm.length(),height=Math.asin(clamp(arm.y/reach,-1,1)),bearing=Math.atan2(arm.z,arm.x)+look.yaw;
     const tilt=clamp(height-look.pitch,.03,Math.max(1.45,height)),flat=Math.cos(tilt)*reach;
     camera.position.set(centre.x+Math.cos(bearing)*flat,centre.y+Math.sin(tilt)*reach,centre.z+Math.sin(bearing)*flat);
@@ -5701,7 +5701,7 @@ class SailingScene {
     const changed=mode!==this.cameraMode;this.cameraTheta=s.theta;this.cameraReady=true;
     const m=this.model,c=this.cockpitFor(),base=this.boatRoot.position.clone(),f=this.V(Math.cos(this.cameraTheta),0,-Math.sin(this.cameraTheta)),r=this.V(Math.sin(this.cameraTheta),0,Math.cos(this.cameraTheta)),narrow=clamp((.95-this.camera.aspect)/.5,0,1),fit=Math.max(1,.68/this.camera.aspect)*(1+.4*narrow*Math.abs(Math.sin(s.heel))),rig=this.hull.localToWorld(this.V(.35,this.rig.mastTop*.37,0));let pos,target;
     const craft=this.craft&&(global.TackLaunch.now?.frame(this,s,dt,mode,Math.max(1,.68/this.camera.aspect))||global.TackCraftCamera.frame(this,s,dt,mode,Math.max(1,.68/this.camera.aspect)));
-    if(craft)({pos,target}=craft);
+    this.lookCentre=craft?.centre||null;if(craft)({pos,target}=craft);
     else if(mode===1){pos=base.clone().addScaledVector(f,-10*fit).addScaledVector(r,4*fit).add(this.V(0,62*fit,0));target=base.clone().addScaledVector(f,2.5).add(this.V(0,2.4,0));}
     else if(mode===2){
       if(this.isMotor){pos=this.hull.localToWorld(this.V(-.6,5.2+narrow*1.6,0));target=this.hull.localToWorld(this.V(-6.6,.4,0));}

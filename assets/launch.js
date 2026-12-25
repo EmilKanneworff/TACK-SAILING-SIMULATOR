@@ -172,10 +172,13 @@
     frame(scene,s,dt,mode,fit){
       const t=s.tow;if(!t)return null;
       this.blend=clamp(this.blend+(t.aboard?1:-1)*dt/2.4,0,1);if(this.blend>=1)return null;
-      const land=this.look(scene,t,s,fit,dt);if(this.blend<=0)return land;
+      const land=this.look(scene,t,s,fit,dt);
+      // Looking round turns about the rig, and about the boat once she is loose.
+      const c=t.car,off=clamp(Math.hypot(s.x-t.trailer.x,s.y-t.trailer.y)-2,0,18),mid=scene.V((c.x+t.trailer.x)/2,c.heave+1.2,-(c.y+t.trailer.y)/2),centre=mid.lerp(scene.V(s.x,s.heave+1,-s.y),Math.max(smooth(1,9,off)*.6,smooth(0,.6,this.blend)));
+      land.centre=centre;if(this.blend<=0)return land;
       const own=global.TackCraftCamera.frame(scene,s,dt,mode===4?0:mode,fit);if(!own)return t.aboard?null:land;
       // It looks at the boat first, and passes well above the car and the jetty.
-      const k=smooth(0,1,this.blend),on=smooth(0,.55,this.blend),pos=land.pos.lerp(own.pos,k);pos.y+=3*Math.sin(Math.PI*k);return {pos,target:land.target.lerp(own.target,on),fov:mix(land.fov,own.fov,k),rigid:own.rigid&&k>.98};
+      const k=smooth(0,1,this.blend),on=smooth(0,.55,this.blend),pos=land.pos.lerp(own.pos,k);pos.y+=3*Math.sin(Math.PI*k);return {pos,centre,target:land.target.lerp(own.target,on),fov:mix(land.fov,own.fov,k),rigid:own.rigid&&k>.98};
     }
     look(scene,t,s,fit,dt=0){
       const S=global.SailingSlipway,V=(x,y,z)=>scene.V(x,y,z),car=t.car,p=t.trailer,at=(q,x,z,up)=>V(q.x+x*Math.cos(q.theta)+z*Math.sin(q.theta),q.heave+up,-(q.y+x*Math.sin(q.theta)-z*Math.cos(q.theta)));
