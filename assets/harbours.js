@@ -190,6 +190,11 @@
        if(wanted[name]&&(name==='middle'||built.middleMesh))built[name+'Mesh']||=add(built[name]());
        if(built[name+'Mesh'])built[name+'Mesh'].visible=wanted[name];
       }
+      // Close to, the quays, houses and masts stand mirrored in the basin.
+      const layer=g.SailingHullWater.reflectLayer,mirrored=away<130;
+      if(built.mirrored!==mirrored||built.middleMesh&&built.middleMesh.layers.isEnabled(layer)!==mirrored){
+       built.mirrored=mirrored;group.traverse(mesh=>{if(mesh.isMesh&&mesh!==built.smallMesh)mirrored?mesh.layers.enable(layer):mesh.layers.disable(layer);});
+      }
       continue;
      }
      const distance=Math.hypot(port.x-s.x,port.y-s.y)-40;

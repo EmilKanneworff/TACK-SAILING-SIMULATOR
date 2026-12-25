@@ -92,11 +92,14 @@ test('whitecaps cover the share of the sea that the wind gives',async({page})=>{
       let covered=0,shots=0;
       sail('laser',{wind:knots/1.94384,waves,seconds:16,each:(s,t)=>{
         if(t<2||Math.round(t*30)%60)return;
-        // A look at the sea forty metres off, with and without its whitecaps.
-        camera.up.set(1,0,0);camera.position.set(s.x+42,34,-s.y);camera.lookAt(s.x+42,0,-s.y);camera.updateMatrixWorld(true);
-        const strength=cap.y,white=pixels();cap.y=0;const bare=pixels();cap.y=strength;
-        for(let i=0;i<white.length;i+=4)if(white[i]-bare[i]>10)covered++;
-        shots++;
+        // A look at the sea forty metres off to four sides, with and without its
+        // whitecaps. One side alone holds too few crests for a steady share.
+        for(const [ahead,aside] of [[42,0],[-42,0],[0,42],[0,-42]]){
+          camera.up.set(1,0,0);camera.position.set(s.x+ahead,34,-s.y+aside);camera.lookAt(s.x+ahead,0,-s.y+aside);camera.updateMatrixWorld(true);
+          const strength=cap.y,white=pixels();cap.y=0;const bare=pixels();cap.y=strength;
+          for(let i=0;i<white.length;i+=4)if(white[i]-bare[i]>10)covered++;
+          shots++;
+        }
       }});
       out[knots]=covered/shots/(W*H)*100;
     }

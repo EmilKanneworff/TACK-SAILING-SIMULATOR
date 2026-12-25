@@ -84,7 +84,14 @@ function save(storage,data){
 function live(env,state){
   return state?.windClimate?{...env,...state.windClimate}:env;
 }
-function advanceWind(state,env,dt){
+// Gusts travel with the wind, at this share of its speed near the water.
+const GUST_PACE=.84;
+// Where a point lies in the pattern of gusts: metres along and across the wind.
+function inGusts(x,y,{speed,direction,gustAlong=0,gustAcross=0},time){
+  const a=direction*Math.PI/180,sin=Math.sin(a),cos=Math.cos(a);
+  return {along:x*sin+y*cos+speed*GUST_PACE*time+gustAlong,across:x*cos-y*sin+gustAcross};
+}
+function advanceWind(state,env,dt,at=state){
   // Standalone physics runs may only specify one wind component.
   if(env.direction==null||env.speed==null||env.gusts==null)
     env={...env,speed:env.speed??defaults.speed,direction:env.direction??defaults.direction,gusts:env.gusts??defaults.gusts};
@@ -93,10 +100,19 @@ function advanceWind(state,env,dt){
   const ease=(a,b,tolerance)=>Math.abs(b-a)<tolerance?b:a+(b-a)*gain;
   state.windClimate={speed:ease(old.speed,env.speed,.01),direction:bearing(ease(old.direction,old.direction+delta,.06)),
     gusts:ease(old.gusts,env.gusts,.002)};
+  // The pattern is counted from the start of the trip. When the wind changes an
+  // hour later the count changes with it, and a boat would race through a dozen
+  // gusts in a second. Shift the pattern, so she stays in the gust she was in.
+  const now=state.windClimate,x=at.x||0,y=at.y||0,time=state.time||0;
+  if(old.gustAlong||old.gustAcross)Object.assign(now,{gustAlong:old.gustAlong||0,gustAcross:old.gustAcross||0});
+  if(now.speed!==old.speed||now.direction!==old.direction){
+    const was=inGusts(x,y,old,time),is=inGusts(x,y,now,time);
+    now.gustAlong=(now.gustAlong||0)+was.along-is.along;now.gustAcross=(now.gustAcross||0)+was.across-is.across;
+  }
   return live(env,state);
 }
 
-const api={WIND_REFERENCE_HEIGHT,MAX_WAVE_HEIGHT,FIRST_PERSON_CAMERA,seaShape,legacySeaName,defaults,personalDefaults,key,normalize,migrate,personal,load,save,live,advanceWind};
+const api={WIND_REFERENCE_HEIGHT,MAX_WAVE_HEIGHT,FIRST_PERSON_CAMERA,seaShape,legacySeaName,defaults,personalDefaults,key,normalize,migrate,personal,load,save,live,advanceWind,GUST_PACE,inGusts};
 if(typeof module!=='undefined'&&module.exports)module.exports=api;
 else root.SailingSettings=api;
 })(globalThis);

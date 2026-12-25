@@ -5,7 +5,7 @@
  'use strict';
  const PI=Math.PI,hash=n=>{const a=Math.sin(n*127.1+311.7)*43758.5453;return a-Math.floor(a);};
  // Nothing stands in the mouth of the slipway.
- const onSlip=([x,,z])=>{const S=g.SailingSlipway,q=S?.local(x,-z);return !!q&&Math.abs(q.v)<S.wall.at+1.2&&q.u>-8&&q.u<3;};
+ const onSlip=([x,,z])=>!!g.SailingSlipway?.over(x,-z);
  // Wall tones: 0 yellow, 1 cream, 2 white, 3 pink, 4 brick, 5 red timber,
  // 6 dark timber, 7 grey, 8 black timber, 9 ochre, 10 green, 11 red-brown
  // slats, 12 beige, 13 half-timbering, 14 orange.
@@ -710,11 +710,11 @@
   // Masts and moored boats, bollards, lamps and piles.
   const middle=()=>{
    const out=writer(T);
-   let lamp=9,bollard=4;
+   let lamp=9;
+   for(const {x,y,height,angle,what} of world.mooringsOf(port.id))if(what==='bollard'){out.box(x,height-.34,-y,.34,.46,.34,angle,'#2c3032');out.box(x,height+.06,-y,.5,.12,.5,angle,'#2c3032');}
+    else if(what==='ring')out.box(x,height-.05,-y,.30,.07,.10,angle,'#2c3032');
    for(const {at,len,angle,skip,i,n} of quays){
     if(!skip)for(let k=0;k<=n;k++)if(!town||k%2===0){const p=at(k/n,-3,.1);out.box(...p,.24,3+deck-(town?.25:.1),.22,angle,wood);}
-    for(let run=bollard;run<len;run+=11){if(onSlip(at(run/len,deck,-.75)))continue;out.box(...at(run/len,deck,-.75),.34,.46,.34,angle,'#2c3032');out.box(...at(run/len,deck+.4,-.75),.5,.12,.5,angle,'#2c3032');}
-    bollard=len<bollard?bollard-len:(11-(len-bollard)%11);
     for(let run=lamp;run<len;run+=32){
      const p=at(run/len,deck,-3.4),q=at(run/len,deck+5.3,-2.2);if(heightAt(p[0],-p[2])<.6||houses.some(([x,y,d])=>Math.hypot(cx+x-p[0],cy+y+p[2])<d-2))continue;
      out.spar(p,[p[0],deck+5.4,p[2]],.13,'#6b7274',.7);out.spar([p[0],deck+5.4,p[2]],q,.09,'#6b7274');out.box(q[0],q[1]-.06,q[2],.55,.12,.24,angle+PI/2,'#d9d8cc');
@@ -724,7 +724,7 @@
    for(const [,stone,path,width,closed] of port.docks)if(!stone)for(let i=1;i<path.length;i++){
     const [a,b]=path[i-1],[u,v]=path[i],len=Math.hypot(u-a,v-b),n=Math.max(1,Math.round(len/4)),s=(v-b)/len,c=(u-a)/len,angle=Math.atan2(v-b,u-a);
     if(len<.3)continue;
-    for(let k=0;k<=n;k++)for(const side of closed?[0]:[-1,1]){const q=side*(width/2-.1);out.box(a+(u-a)*k/n-q*s,-3,-(b+(v-b)*k/n+q*c),.2,closed?3.8:4.05,.2,angle,wood);}
+    for(let k=0;k<=n;k++)for(const side of closed?[0]:[-1,1]){const q=side*(width/2-.1);out.box(a+(u-a)*k/n-q*s,-3,-(b+(v-b)*k/n+q*c),.2,4.30,.2,angle,wood);}
    }
    for(const [i,[x,y]] of port.piles.entries())out.box(cx+x,-3,-(cy+y),.24,4.4+hash(i)*.6,.24,hash(i)*2,'#5d5244');
    for(const [i,b] of port.boats.entries())boat(out,later,cx,cy,b,i+port.radius);

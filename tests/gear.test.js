@@ -505,6 +505,65 @@ test('she is only made fast when she lies at the quay; otherwise the lines say w
   }
 });
 
+// Alongside the free side of a jetty in Faaborg, with fenders out and the sails down.
+const JETTY = { x: -9.7, y: 123.5, theta: P.wrap(Math.atan2(-22.9, -26.7)) };
+const moored = (id, wind, direction, start) => launch(id, wind, start, { direction, gusts: .2, waveHeight: .04 + wind * .03, chop: .3, shelter: true });
+// How far she moves in the horizontal plane, and how much she rolls.
+function drift(boat, seconds, control) {
+  const span = [[Infinity, -Infinity], [Infinity, -Infinity], [Infinity, -Infinity]], a = P.axes(boat.s.theta);
+  sail(boat, seconds, control, s => [s.x * a.fx + s.y * a.fy, s.x * a.rx + s.y * a.ry, s.heel / D].forEach((v, i) => { span[i][0] = Math.min(span[i][0], v); span[i][1] = Math.max(span[i][1], v); }));
+  const [along, across, heel] = span.map(([low, high]) => high - low);
+  return { moved: Math.hypot(along, across), heel };
+}
+
+test('moored boats drift a little on lines that end at a bollard, a ring or a pile, and hang by their length', () => {
+  const ashore = sim.terrain.mooringsOf('faaborg-havn'), control = { ...bare, crewPose: 1, gear: { berth: true, fenders: true } };
+  const [ox, oy] = [Math.sin(JETTY.theta), -Math.cos(JETTY.theta)];
+  for (const id of ['yacht', 'dinghy']) {
+    const boat = moored(id, 4, 250, JETTY), { s, env } = boat;
+    sail(boat, 45, control);
+    const { phase, lines } = Gear.read(s, env).berth;
+    assert.equal(phase, 'fast', id); assert.equal(lines.length, 4);
+    for (const line of lines) {
+      assert.ok(ashore.some(q => q.x === line.to.x && q.y === line.to.y && q.height === line.to.height), id + JSON.stringify(line.to));
+      assert.ok(line.sag > 0 && line.sag < .6, id + line.sag);
+    }
+    // Never all of them are taut at once.
+    assert.ok(Math.max(...lines.map(l => l.sag)) > .05, id);
+    // Bow line forward and stern line aft, so they show past the ends of the boat.
+    const a = P.axes(s.theta), ahead = line => (line.to.x - s.x) * a.fx + (line.to.y - s.y) * a.fy;
+    assert.ok(ahead(lines[0]) > .42 * sim.profiles.get(id).length && ahead(lines[1]) < -.42 * sim.profiles.get(id).length, id);
+    // A hand further out every line is straighter, and a hand further in none is.
+    const off = k => Gear.read({ ...s, x: s.x + ox * k * lines.side, y: s.y + oy * k * lines.side }, env).berth.lines.map(l => l.sag);
+    lines.side = -s.gear.berth.side;
+    const out = off(.08), home = off(-.08);
+    lines.forEach((l, i) => assert.ok(out[i] < l.sag && home[i] > l.sag, id + i + ' ' + [out[i], l.sag, home[i]]));
+    const { moved, heel } = drift(boat, 60, control);
+    assert.ok(moved > .01 && moved < .35, id + ' moved ' + moved);
+    assert.ok(heel < .5, id + ' rolled ' + heel);
+    assert.ok(Math.abs(s.heel / D) < 1 && Math.abs(s.heave) < .2, id + ' lies on her lines, upright and afloat');
+  }
+});
+
+test('the ferry lies quietly at her quay, on two lines that lift as she drifts off', () => {
+  for (const id of ['faaborg-havn', 'bjorno-havn', 'dyreborg-havn']) {
+    const ferry = sim.terrain.mooringsOf(id).filter(q => q.ferry);
+    assert.deepEqual(ferry.map(q => q.ferry).sort(), [-1, 1], id);
+  }
+  const port = { x: -24.14, y: 90.19, heading: 1.131 }, control = { motor: { throttle: 0, moor: true } };
+  const boat = moored('ferry', 7, 340, { x: port.x, y: port.y, theta: port.heading }), { s, env } = boat;
+  sail(boat, 40, control);
+  const { lines } = Gear.read(s, env).berth, sag = s => Gear.read(s, env).berth.lines.map(l => l.sag);
+  assert.equal(lines.length, 2);
+  for (const line of lines) assert.ok(sim.terrain.mooringsOf('faaborg-havn').some(q => q.ferry && q.x === line.to.x && q.y === line.to.y));
+  const a = P.axes(s.theta), off = sag({ ...s, x: s.x + a.fx * .05, y: s.y + a.fy * .05 }), home = sag({ ...s, x: s.x - a.fx * .05, y: s.y - a.fy * .05 });
+  for (const i of [0, 1]) assert.ok(off[i] < home[i] - .05, off + ' ' + home);
+  // She has been told off for rocking: centimetres, and well under half a degree.
+  const { moved, heel } = drift(boat, 60, control);
+  assert.ok(moved > .005 && moved < .10, 'moved ' + moved);
+  assert.ok(heel < .4, 'rolled ' + heel);
+});
+
 test('the berth order puts the ferry in her own berth with her own lines', () => {
   const port = { x: -24.14, y: 90.19, heading: 1.131 };
   const boat = launch('ferry', 5, { x: port.x + .5, y: port.y, theta: port.heading });

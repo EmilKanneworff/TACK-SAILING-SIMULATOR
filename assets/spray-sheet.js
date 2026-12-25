@@ -24,8 +24,13 @@
    * The jet only tears loose when the hull arrives faster than the heap in
    * front of it can run off as a wave, and a wave as long as the hull is wide
    * there runs sqrt(g width/2 pi). Slower than that the water just rises.
-   * A planing bottom has already outrun that wave: there the jet never stops. */
-  function launch(normal,slip,skim=0,width=1){
+   * A planing bottom has already outrun that wave: there the jet never stops.
+   * Where the hull first meets the sea the water it stops has nowhere to go but
+   * up. The bow wave of a fine hull stands 2.2/(1+F) V^2 tan(a)/(g cos(a)) high,
+   * a being half the angle of the bow and F the speed over sqrt(g draft)
+   * (Noblesse et al. 2008), and it leaves the side as fast as that height asks.
+   * entry is 1 at that edge and falls to 0 behind it, draft the depth there. */
+  function launch(normal,slip,skim=0,width=1,entry=0,draft=.3){
     const into=Math.max(0,normal.x*slip.x+normal.y*slip.y+normal.z*slip.z)+skim;
     if(!(into>.12))return null;
     const across=Math.hypot(normal.x,normal.z),down=Math.max(0,-normal.y),way=Math.hypot(slip.x,slip.z);
@@ -33,7 +38,8 @@
     const jet=Math.min(into*(1+torn*Math.min(3.85,1.55*down/Math.max(.05,across))),1.5+.62*way);
     const flat=across>1e-4?1/across:0;
     // Along the planking, and the push of the planking itself on top.
-    const side=down*jet*.85+across*into*.8,rise=Math.max(across*jet*.9,.21*jet)+.2*into;
+    const heap=entry>0?entry*across*Math.sqrt(4.4*way*into/(1+way/Math.sqrt(G*Math.max(.05,draft)))):0;
+    const side=down*jet*.85+across*into*.8,rise=Math.max(across*jet*.9,.21*jet,heap)+.2*into;
     // Below a few centimetres surface tension and gravity keep it whole.
     const strength=smooth(.07,.62,jet*jet/(2*G));
     return {into,jet,strength,vx:normal.x*flat*side,vz:normal.z*flat*side,vh:rise};

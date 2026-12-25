@@ -50,3 +50,21 @@ test('a saved modern height and chop replace a conflicting legacy wave value',()
  assert.equal(Settings.load(storage).weather.chop,.8);
  assert.equal(Object.hasOwn(JSON.parse(data.get(Settings.key)).weather,'waves'),false);
 });
+
+test('a boat stays in the gust she is in while the wind is changed an hour into the trip',()=>{
+ const {createSimulation}=require('../assets/simulation/node');const {physics:P}=createSimulation();
+ for(const [name,change] of [['speed',{speed:4}],['direction',{direction:300}],['both',{speed:15,direction:200}]]){
+  const env={speed:10,direction:250,gusts:.4,waveHeight:.3,chop:.3,shelter:false,boatId:'yacht'};
+  const state=P.createState({boatId:'yacht',x:2100,y:-9000,time:3600,theta:0},env),mark={x:state.x,y:state.y};
+  const read=()=>P.windAt(mark.x,mark.y,state.time,Settings.live(now,state),2);
+  let now=env;const quiet=[],during=[];
+  const run=(steps,into)=>{for(let i=0;i<steps;i++){const was=read().gust;state.time+=1/60;Settings.advanceWind(state,now,1/60);into.push(Math.abs(read().gust-was)*60);}};
+  run(300,quiet);now={...env,...change};run(600,during);
+  // How fast the gust can change at one place in the steady wind: a few tenths a second.
+  assert.ok(Math.max(...during)<.9,`${name}: the gust changes by ${Math.max(...during).toFixed(2)} a second, ${Math.max(...quiet).toFixed(2)} before`);
+  // The mean wind has settled, and the shift stays where it was left.
+  assert.ok(Math.abs(state.windClimate.speed-now.speed)<.02);
+  const kept={...state.windClimate};Settings.advanceWind(state,now,1/60);
+  assert.equal(state.windClimate.gustAlong,kept.gustAlong);
+ }
+});

@@ -276,7 +276,7 @@
     const posts=range(-4.42,4.95,6);
     both(s=>{
       for(const x of posts.slice(1,-1)){metal.rod([x,deck(x),s*rim(x)],[x,deck(x)+.61,s*(rim(x)+.012)],.0115,BLACK,7,.009);metal.drum(x,deck(x)+.03,s*rim(x),.022,.05,BLACK,.016,8);}
-      for(const h of [.31,.60])tube(metal,range(posts[0],posts.at(-1),18).map(x=>[x,deck(x)+h,s*(rim(x)+.010)]),.0045,'#dfe4e4',0,4);
+      for(const h of [.31,.60])tube(metal,range(posts[0],posts.at(-1),10).map(x=>[x,deck(x)+h,s*(rim(x)+.010)]),.0045,'#dfe4e4',0,4);
     });
     // Winches: four on the coamings, two on the roof.
     for(const w of scene.winches){kit.place(lathe(T,[[.165,0],[.150,.115],[.135,.135],[0,.137]],22),WHITE,w.x,D,w.z);winch(kit,w.x,D+.135,w.z);}
@@ -316,7 +316,7 @@
     // From here on: smaller things that the light version leaves out.
     const marks=[kit.index.length,metal.index.length];
     both(s=>{
-      for(const x of [-4.62,.95,5.35]){const y=deck(x),z=s*(beam(x)-.17);kit.rod([x-.05,y,z],[x-.05,y+.05,z],.014,STEEL,6);kit.rod([x+.05,y,z],[x+.05,y+.05,z],.014,STEEL,6);tube(kit,[[x-.14,y+.058,z],[x,y+.052,z],[x+.14,y+.058,z]],.015,STEEL,0,7);}
+      for(const {x} of m.cleats){const y=deck(x),z=s*(beam(x)-.17);kit.rod([x-.05,y,z],[x-.05,y+.05,z],.014,STEEL,6);kit.rod([x+.05,y,z],[x+.05,y+.05,z],.014,STEEL,6);tube(kit,[[x-.14,y+.058,z],[x,y+.052,z],[x+.14,y+.058,z]],.015,STEEL,0,7);}
       // Jib track with its car on the side deck.
       metal.rod([-.75,D+.018,s*CAR_Z],[1.0,D+.018,s*CAR_Z],.013,BLACK,6);kit.box(CAR_X,D+.045,s*CAR_Z,.15,.05,.075,BLACK);kit.place(new T.CylinderGeometry(.038,.038,.024,14),STEEL,CAR_X,D+.09,s*CAR_Z,Math.PI/2);
       const foot=s*m.beam*.43,x=m.mastX-.60;metal.rod([x,deck(x),foot],[x,deck(x)+.26,foot*.985],.016,BLACK,7);metal.box(x,deck(x)+.012,foot,.15,.018,.05,STEEL);
