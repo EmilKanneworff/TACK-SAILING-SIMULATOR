@@ -7399,14 +7399,14 @@ function input(){
     setForeAftTarget(selectedCrew().foreAft+shift*(tap?.5:.9*Sim.fixedDt));
   }
   const target=selectedCrew();
-  if(launch.on){steer=0;heldHelm.centre();}
+  if(launch.on||launch.stale){steer=0;heldHelm.centre();}
   return {steer,controlRate:env.controlRate,
     controlSensitivity:env.controlSensitivity,motionDamping:env.motionDamping,steerDigital:touch===null&&!helmStays(),trimFast,trimKey,
     trim:clamp(travel/travelLimit,-1,1),sheetTarget:trimKey>0?1:trimKey<0?0:sheetTarget,crewInput:pendingCrew(),crewPose:target.pose,difficulty,
     rig:state.boatId==='yacht'?{...rigCommand}:{reef:rigCommand.reef,jibSheet:rigCommand.jibSheet,mainDown:rigCommand.mainDown,jibDown:rigCommand.jibDown,
       extraSheet:cfg.extraSails?rigCommand.extraSheet:undefined},
     gear:{...gearCommand},
-    motor:isFerry()?bridge.control(launch.guide?0:power,Sim.fixedDt,state):undefined,tow:launch.control(power,steeringInput(touch)),
+    motor:isFerry()?bridge.control(launch.helm(power,steeringInput(touch)),Sim.fixedDt,state):undefined,tow:launch.control(power,steeringInput(touch)),
     spinnaker:spinCommand,downwindType:spinType,ironsHelp:!!env.ironsHelp,helmHold:!!env.helmHold};
 }
 function fixedStep(stepNowMs=performance.now()){
@@ -8348,8 +8348,7 @@ try{
   gear=createGearPanel();
   launch=globalThis.TackLaunch.now=new globalThis.TackLaunch({state:()=>state,easy:()=>env.difficulty==='easy',toast,setText,holdKey,wake:()=>audio.start(),focusSea:()=>$('sea').focus({preventScroll:true}),
     restart:()=>start('free'),camera:()=>{lastRenderAt=0;updateUI();},wanted:()=>personal.launch==='land'&&!waveTrial&&!windTrial,
-    // The lever is put back in neutral while the bow line holds her.
-    lever:()=>{const on=!!bridge.order.throttle;if(on)bridge.now.neutral();return on;},
+    lever:()=>!!bridge.order.throttle,neutral:()=>bridge.now.neutral?.(),kept:key=>personal[key],keep:(key,value)=>{personal[key]=value;savePreferences();updateUI();},
     choose:value=>{personal.launch=value;savePreferences();syncSettings();}});
   surf=new globalThis.TackWindsurfChoice({saved:personal.surf,wind:()=>env.speed,toast,store:kit=>{personal.surf=kit;savePreferences();},
     still:()=>!started||state?.boatId!=='windsurfer'||Math.hypot(state.vx-(state.waterX||0),state.vy-(state.waterY||0))<1.6});

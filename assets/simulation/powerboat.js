@@ -45,10 +45,8 @@ function create(){
 function prepare(s,c,control,dt){
  const m=s.motor??=create(),p=c.propulsion,ask=control?.motor||{};
  if(Number.isFinite(ask.throttle))m.order=clamp(ask.throttle,-1,1);
- // The levers stay in neutral until the bow line is off.
- const fast=s.tow?.line.on;if(fast)m.order=0;
  // The lever that turns the ferry's bow thruster works the engines against each other here.
- m.bow=move(m.bow,fast?0:clamp(ask.bow||0,-1,1),dt/.35);
+ m.bow=move(m.bow,clamp(ask.bow||0,-1,1),dt/.35);
  m.lights=!!ask.lights;m.searchlight=!!ask.searchlight;m.horn=ask.horn?1:Math.max(0,m.horn-dt*3);m.notice=null;
  // On Easy the hand on the levers eases off when she leaves the water, and
  // opens up again once she has settled. On Hard that is up to the player.
@@ -74,12 +72,13 @@ function prepare(s,c,control,dt){
    if(e.gear&&e.shift>.15||!e.gear&&e.shift>.25){e.gear=e.gear?0:gear;e.shift=0;}
   }else e.shift=0;
  });
- // On the trailer the engines are off and tilted up out of harm's way. Afloat
- // they are let down first and started after that.
+ // On the trailer the engines are off and tilted up out of harm's way. They can
+ // be let down and started anywhere, and starting them lets them down.
  m.off=!!(s.tow&&!s.tow.started);
- if(m.off){m.order=m.throttle=0;m.trim=s.tow.lowered?move(m.trim,0,13*D*dt):p.trim.tilt*D;for(const e of m.engines){e.order=e.gear=0;}return m;}
+ if(m.off){m.order=m.throttle=0;m.trim=move(m.trim,s.tow.tilted?p.trim.tilt*D:0,20*D*dt);for(const e of m.engines){e.order=e.gear=0;}return m;}
  m.throttle=m.order;
  trim(m,p.trim,ask,way,steer,dt);
+ if(s.tow&&!s.tow.tilted&&m.trimAuto&&m.trim>p.trim.out*D)m.trim=move(m.trim,p.trim.out*D,20*D*dt);
  return m;
 }
 // The engines swing about a bracket on the transom: in towards it, or out and

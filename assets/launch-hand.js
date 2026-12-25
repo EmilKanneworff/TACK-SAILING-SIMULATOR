@@ -1,7 +1,7 @@
 /* The one who helps with the launch. She is the figure that later stands at the
-   helm: she lets go the lashings, walks down beside the winch, slacks the strap
-   away, takes the line out along the jetty and goes aboard from there. Only
-   drawn: what the hand does is counted in simulation/tow.js. */
+   helm. She goes where there is something to do: the lashings, the winch, the
+   coupling or the line, and aboard when the helm changes hands. Only drawn:
+   what the hand does is counted in simulation/tow.js. */
 (function(global){
   'use strict';
   const {body,clamp,mix,smooth}=global.TackCraftKit,wrap=a=>Math.atan2(Math.sin(a),Math.cos(a));
@@ -26,33 +26,33 @@
   class Hand{
     constructor(){this.at=null;}
     // Where she ought to be, which way she looks and what she does there.
-    task(s,step){
-      const t=s.tow,S=global.SailingSlipway,W=global.SailingTow,R=W.TRAILERS[t.id],p=t.trailer,small=t.id!=='rib';
+    task(s){
+      const t=s.tow,S=global.SailingSlipway,W=global.SailingTow,R=W.TRAILERS[t.id],p=t.trailer,small=t.id!=='rib',job=t.work?.id,far=Math.hypot(s.x-p.x,s.y-p.y)>14;
       const beside=(x,z)=>{const q=W.at(p,{x,y:0,z});return S.local(q.x,q.y);};
       if(t.line.on){
         const c=S.world(S.jetty.to-.35,S.jetty.at-S.jetty.half+.12),e=W.at(s,{...R.eye,z:0}),q=S.local(e.x,e.y),l=S.local(c.x,c.y),d=Math.hypot(q.u-l.u,q.v-l.v)||1;
         // She stays on the planks, whichever way the boat lies.
         return {to:{u:clamp(l.u-(q.u-l.u)/d*.42,S.jetty.to-1.2,S.jetty.to-.35),v:clamp(l.v-(q.v-l.v)/d*.42,l.v+.22,l.v+.50)},see:e,act:'line'};
       }
-      const straps=R.straps||{x:0,y:.3,z:.5},x=R.seat.x+straps.x,working=t.work?.id;
-      if(!t.strap.on)return {to:WAIT,see:p,act:'stand'};
-      if(step==='lashings'||working==='lashings')return {to:beside(x-.05,-(small?1.28:1.66)),see:W.at(p,{x:x-.05,y:0,z:0}),act:working?'lash':'stand'};
-      if(!t.lashed){
-        const winch=step==='strap'||working==='strap',q=beside(winch?R.winch.x+.16:R.winch.x-.9,winch?-.74:-2.05);
-        // Beside the rig, but inside the wall; and not after a car that drives off.
-        if(q.u>-.4&&q.u<S.wall.to)q.v=Math.min(q.v,S.half-.32);
-        if(winch||Math.abs(q.v)<5&&q.u>-14)return {to:q,see:W.at(p,{x:R.winch.x,y:0,z:winch?0:-.3}),act:working==='strap'?'winch':'stand'};
-      }
-      return {to:WAIT,see:p,act:t.car.speed<-.15&&t.car.held!==true?'beckon':'stand'};
+      // Inside the walls of the ramp, she keeps between them and the trailer.
+      const within=q=>{if(q.u>-.4&&q.u<S.wall.to)q.v=Math.min(q.v,S.half-.32);return q;},wet=q=>q.u>S.waterline+4.5;
+      if(job==='hitch')return {to:within(beside(R.hitch.x-.25,-.72)),see:W.at(p,{x:R.hitch.x,y:0,z:0}),act:'lash'};
+      const straps=R.straps||{x:0,y:.3,z:.5},x=R.seat.x+straps.x,winding=t.strap.on&&!t.lashed&&t.strap.way&&t.strap.length>.05||job==='strap'||job==='fasten'||job==='free'&&!t.lashed;
+      if(winding){const q=within(beside(R.winch.x+.16,-.74));if(!wet(q))return {to:q,see:W.at(p,{x:R.winch.x,y:0,z:0}),act:'winch'};}
+      if(job==='lashings'||job==='free'){const q=within(beside(x-.05,-(small?1.28:1.66)));if(!wet(q))return {to:q,see:W.at(p,{x:x-.05,y:0,z:0}),act:'lash'};}
+      // Beside the rig while there is something to do there, else at the head of the jetty.
+      if(!t.lashed&&!t.off&&!t.car.speed){const q=within(beside(R.winch.x-.9,-2.05));if(q.v<30&&q.v>-30&&q.u>-34&&!wet(q))return {to:q,see:W.at(p,{x:R.winch.x,y:0,z:-.3}),act:'stand'};}
+      return {to:WAIT,see:t.off&&!far?s:t.off&&far?t.car:p,act:t.hitched&&t.car.speed<-.15&&S.local(p.x,p.y).u<16?'beckon':'stand'};
     }
-    update(scene,s,step){
+    update(scene,s){
       const person=scene.craft?.person,group=scene.sailor,t=s?.tow;this.grip=null;if(!person||!group)return;
       if(!t||t.aboard){
-        if(this.at){this.at=null;group.position.set(0,0,0);group.quaternion.identity();group.visible=true;}
+        if(this.at&&t&&this.climb(scene,s,person,group))return;
+        if(this.at){this.at=null;this.climbing=null;group.position.set(0,0,0);group.quaternion.identity();group.visible=true;}
         return;
       }
-      const S=global.SailingSlipway,T=scene.T,job=this.task(s,step),dt=this.time!=null&&s.time>=this.time&&s.time-this.time<.5?s.time-this.time:0,fresh=!this.at||s.time<this.time||this.id!==t.id;this.time=s.time;this.id=t.id;
-      if(fresh){this.at={...(t.line.on?job.to:WAIT)};this.turn=null;this.pace=this.walked=0;this.pose=0;this.length=t.line.length;}
+      const S=global.SailingSlipway,T=scene.T,job=this.task(s),dt=this.time!=null&&s.time>=this.time&&s.time-this.time<.5?s.time-this.time:0,fresh=!this.at||s.time<this.time||this.id!==t.id;this.time=s.time;this.id=t.id;
+      this.climbing=null;if(fresh){this.at={...(t.line.on?job.to:WAIT)};this.turn=null;this.pace=this.walked=0;this.pose=0;this.length=t.line.length;}
       // On foot. She hurries when the hand is needed at once.
       const at=this.at,next=way(at,job.to),far=Math.hypot(next.u-at.u,next.v-at.v),last=next===job.to,left=last?far:9,quick=t.work||left>6?2.5:1.9,pace=left<.05?0:Math.min(quick,.25+left*2.6);
       this.pace+=clamp(pace-this.pace,-6*dt,4*dt);if(left<.03)this.pace=0;
@@ -61,17 +61,24 @@
       const want=going?Math.atan2(aim.y-w.y,aim.x-w.x):Math.atan2(job.see.y-w.y,job.see.x-w.x);
       this.turn=this.turn==null?want:this.turn+clamp(wrap(want-this.turn),-7*dt,7*dt);
       let x=w.x,y=w.y,h=floor(x,y);this.high=this.high==null||fresh||Math.abs(h-this.high)>1.2?h:this.high+(h-this.high)*(1-Math.exp(-dt/.09));h=this.high;
-      // Over the side of the jetty and down to the helm.
-      const board=t.work?.id==='board'?smooth(.25,1,1-t.work.left/t.work.whole):0;
-      if(board>0){const q=global.SailingTow.at(s,{x:(global.TackRib?.HELM?.x??-.9)*(t.id==='rib'?1:0),y:t.id==='rib'?.12:.25,z:0});x=mix(x,q.x,board);y=mix(y,q.y,board);h=mix(h,q.z,board)+.30*Math.sin(Math.PI*board);this.turn=Math.atan2(q.y-w.y,q.x-w.x);}
-      const act=there&&!board?job.act:'stand',shape=this.shape(act,s,dt,board?1.5:going?this.pace:0,board?board*2:this.walked,{x,y,h},t);
-      // The figure hangs in the hull, so her place ashore is told in its axes.
-      const m=this.matrix??=new T.Matrix4(),q=this.quaternion??=new T.Quaternion(),up=this.up??=new T.Vector3(0,1,0);
+      this.from={x,y,h};const act=there?job.act:'stand',shape=this.shape(act,s,dt,going?this.pace:0,this.walked,{x,y,h},t);
+      const world=this.put(scene,group,person,{x,y,h},shape);
+      if(act==='line'){const a=shape.hands[0],b=shape.hands[1],p=scene.V((a.x+b.x)/2+.05,(a.y+b.y)/2,(a.z+b.z)/2).applyMatrix4(world);this.grip=[p.x,p.y,p.z];}
+    }
+    // The helm has changed hands at once. She follows over the side, if she stands near.
+    climb(scene,s,person,group){
+      const t=s.tow,W=global.SailingTow,q=W.at(s,{x:(global.TackRib?.HELM?.x??-.9)*(t.id==='rib'?1:0),y:t.id==='rib'?.12:.25,z:0}),f=this.from;if(!f)return false;
+      const c=this.climbing??={at:s.time,near:Math.hypot(q.x-f.x,q.y-f.y)<7},k=(s.time-c.at)/1.1;if(!c.near||k>=1||k<0)return false;
+      const b=smooth(0,1,k),x=mix(f.x,q.x,b),y=mix(f.y,q.y,b),h=mix(f.h,q.z,b)+.35*Math.sin(Math.PI*b);this.turn=Math.atan2(q.y-f.y,q.x-f.x);
+      this.put(scene,group,person,{x,y,h},this.shape('stand',s,.016,1.5,b*2.2,{x,y,h},t));return true;
+    }
+    // The figure hangs in the hull, so her place ashore is told in its axes.
+    put(scene,group,person,{x,y,h},shape){
+      const T=scene.T,m=this.matrix??=new T.Matrix4(),q=this.quaternion??=new T.Quaternion(),up=this.up??=new T.Vector3(0,1,0);
       m.compose(scene.V(x,h,-y),q.setFromAxisAngle(up,this.turn),scene.V(1,1,1));scene.hull.updateWorldMatrix(true,false);
       const world=(this.world??=new T.Matrix4()).copy(m);m.premultiply((this.inverse??=new T.Matrix4()).copy(scene.hull.matrixWorld).invert());m.decompose(group.position,group.quaternion,group.scale);group.scale.set(1,1,1);group.visible=true;
       for(const part of ['head','cap','brim'])if(person[part])person[part].visible=true;
-      scene.posePerson(person,shape);
-      if(act==='line'){const a=shape.hands[0],b=shape.hands[1],p=scene.V((a.x+b.x)/2+.05,(a.y+b.y)/2,(a.z+b.z)/2).applyMatrix4(world);this.grip=[p.x,p.y,p.z];}
+      scene.posePerson(person,shape);return world;
     }
     // Joints for what she does. Her own x is forward and z to the right.
     shape(act,s,dt,pace,walked,{x,y,h},t){
