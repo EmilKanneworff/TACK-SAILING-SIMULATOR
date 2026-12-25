@@ -120,10 +120,12 @@
         let above=-1,last=null;
         // A sheet that is drawn out gets thinner and tears to drops.
         const tear=(a,b,p,q)=>{
-          const now=Math.hypot(position[a*3]-position[b*3],position[a*3+1]-position[b*3+1],position[a*3+2]-position[b*3+2]);
-          if(now<.3)return;
-          const whole=1-smooth(1.6,3.6,now/(.15+Math.hypot(p.x-q.x,p.y-q.y,p.h-q.h)));
-          if(whole<1){weave[a*4+2]*=whole;weave[b*4+2]*=whole;}
+          const x=position[a*3]-position[b*3],y=position[a*3+1]-position[b*3+1],z=position[a*3+2]-position[b*3+2],now=x*x+y*y+z*z;
+          if(now<.09)return;
+          const u=p.x-q.x,v=p.y-q.y,w=p.h-q.h,born=.15+Math.sqrt(u*u+v*v+w*w);
+          if(now<=2.56*born*born)return;
+          const whole=1-smooth(1.6,3.6,Math.sqrt(now)/born);
+          weave[a*4+2]*=whole;weave[b*4+2]*=whole;
         };
         for(const [n,row] of rows.entries()){
           if(vertex+width>LIMIT)break;
