@@ -123,6 +123,24 @@ test('the coach says what saves her', async ({ page }) => {
   expect(errors).toEqual([]);
 });
 
+test('another player sees the same two people, on the wire and on the board', async ({ page }) => {
+  const errors = await aboard(page, { knots: 12, twa: 50, trim: .7 });
+  // Over the network a boat comes without the joints of her crew.
+  const seen = await page.evaluate(() => {
+    const G = SAILING_GAME, w = G.scene, P = SailPhysics, out = []; window.requestAnimationFrame = () => 0; w.render = () => {};
+    let clock = 0; const s = G.state, step = seconds => { for (let i = 0; i < Math.round(seconds * 60); i++) { TackSimulation.stepBoat(s, { steer: Math.max(-1, Math.min(1, -3.2 * P.wrap(140 * P.DEG - s.theta) + 1.3 * s.omega)), trim: 0, crewPose: 3, crew: 1, difficulty: 'hard' }, G.env, 1 / 60); SailingRecovery.update(s, G.env, clock += 1000 / 60); } };
+    const heads = state => { w.update(state, G.env, { marks: [] }, 1 / 30, { quality: 'low', cameraMode: 0 }); w.hull.updateWorldMatrix(true, true); return [w.person, w.racingCrew[0].person].map(p => w.hull.worldToLocal(p.head.getWorldPosition(new THREE.Vector3())).toArray()); };
+    const look = what => out.push({ what, own: heads(s), seen: heads({ ...s, crewJoints: undefined }), lines: w.trapezeLines.map(l => l.visible), righting: w.rightingLines.map(l => l.visible), stage: s.crewRight });
+    step(10); look('wire');
+    s.heel = -1.5; for (let i = 0; i < 8 * 60 && !(s.capsized && s.crewRight > 2.2); i++) step(1 / 60); look('board');
+    return out;
+  });
+  for (const v of seen) v.own.forEach((head, i) => head.forEach((q, k) => expect(v.seen[i][k], v.what).toBeCloseTo(q, 1)));
+  expect(seen[0].lines).toEqual([true, true]); expect(seen[0].righting).toEqual([false, false]);
+  expect(seen[1].lines).toEqual([false, false]); expect(seen[1].righting, String(seen[1].stage)).toEqual([true, true]);
+  expect(errors).toEqual([]);
+});
+
 test('she sounds like a skiff: a hiss when she planes, a crack when the gennaker fills, silent when off', async ({ page }) => {
   await aboard(page);
   const heard = await page.evaluate(async () => {
