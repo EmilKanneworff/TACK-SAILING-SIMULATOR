@@ -196,3 +196,11 @@ test('he steps across and leans into the gybe, and stays up in a strong wind', (
     assert.ok(speed(s) > 5, 'and she keeps her way');
   }
 });
+
+test('with the sail let go he stands and waits, also in a strong wind', () => {
+  for (const difficulty of ['easy', 'hard']) for (const off of [40, 140, 180]) {
+    const b = board(off, sea(11, .35, difficulty)); let falls = 0;
+    for (let i = 0; i < 20 / dt; i++) { sim.stepBoat(b.s, { steer: 0, trim: 0, crewPose: 2, difficulty, motor: { throttle: 0 } }, b.env, dt); if (b.s.motor.notice === 'thrown') falls++; }
+    assert.equal(falls, 0, `falls at ${off} degrees on ${difficulty}`);
+  }
+});

@@ -124,7 +124,7 @@ function prepare(s,c,control,dt){
   // When he bears away hard his weight must to the inside, over by the rail the
   // sail is on. He takes his feet out of the straps and steps across.
   const inside=smooth(.10,.40,m.lee*out);m.step=move(m.step||0,m.lee*inside,dt/.28);
-  const far=.30+.14*Math.abs(m.step);m.sway=clamp((m.sway||0)+clamp((ez-along*o.z)*5-(m.sway||0)*.6,-1.6,1.6)*dt,-far,far);
+  const far=.38+.06*Math.abs(m.step);m.sway=clamp((m.sway||0)+clamp((ez-along*o.z)*5-(m.sway||0)*.6,-1.6,1.6)*dt,-far,far);
   m.lean=ease(m.lean,clamp(m.hold,0,1)*LEAN,dt,.13);
   const hang=rigFor(c,m);r.rake=clamp(r.rake+clamp((clamp(hang.rake+tip*.7,-14*D,26*D)-r.rake)*9,-2.6,2.6)*dt,-14*D,26*D);m.back=ease(m.back??hang.back,hang.back,dt,.06);r.tilt=clamp(r.tilt+clamp((clamp(hang.tilt*half,-REACH,REACH)-r.tilt)*14,-4.5,4.5)*dt,-REACH,REACH);if(r.hooked>0&&!turn)tie(c,m,dt);
   // Hooked in, his weight takes nearly all of the pull through the line, and the
@@ -335,7 +335,8 @@ const STANCE={side:[[.02,.10,.06],[-.36,.10,.11]],strap:[[-.50,.105,.33],[-.88,.
 const HANG={leg:.925,line:.36,up:.085,ahead:.150,arm:.600,shoulder:.455,aft:.355};
 // Where the middle of the hands is on the boom, and which way he leans away
 // from the pull: across the board, and more aft the further the sail is out.
-const hold=(c,m,f)=>onRig(c,f,c.sail.grip-.11*HANG.aft*c.sail.boom,HANG.aft*c.sail.boom,-(m.lee||1)*.075*c.sail.boom);
+// With the sail let go, out over the nose, he keeps hold up by the mast.
+const grab=m=>HANG.aft*(1-.72*smooth(95*D,125*D,Math.abs(m.rig.sheet))),hold=(c,m,f)=>{const aft=grab(m)*c.sail.boom;return onRig(c,f,c.sail.grip-.11*aft,aft,-(m.lee||1)*.21*aft);};
 function stance(c,m){
  const ws=-(m.lee||1),sheet=Math.abs(m.rig.sheet),open=smooth(50*D,85*D,sheet),step=m.step||0,k=(m.strap||0)*(1-Math.abs(step)),o=unit(V(-Math.sin(Math.min(sheet,PI/2))*(1-.25*k),0,ws*(.05+Math.max(0,Math.cos(sheet)))));
  // Fore foot first. Running, he faces forward and stands across the board.
@@ -378,7 +379,7 @@ function rigFor(c,m){
 }
 function standing(c,m){
  const at=stance(c,m),f=frame(m.rig),B=c.sail.boom,reach=Math.min(.25,B*.14),pelvis=hips(at,m.leg??80*D),chest=onBody(at,pelvis,m.back??.1,.5);
- const hands=[-reach,reach].map(x=>{const d=HANG.aft*B+x;return onRig(c,f,c.sail.grip-.11*d,d,-(m.lee||1)*.075*B);});
+ const hands=[-reach,reach].map(x=>{const d=Math.max(.08,grab(m)*B+x);return onRig(c,f,c.sail.grip-.11*d,d,-(m.lee||1)*Math.min(.075*B,.21*d));});
  return finish({chest,pelvis,feet:at.feet,hands,face:V(-at.o.x,0,-at.o.z),mast:f.up,chord:f.chord});
 }
 /* The line is as long as a forearm and does not stretch: with the elbow in the
