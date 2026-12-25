@@ -418,8 +418,8 @@ test('the people on the quays are drawn with the small things of the harbour, an
   for (const level of ['minimum', 'low']) expect(seen[level].there.every(n => n === 0)).toBe(true);
   for (const level of ['balanced', 'high']) {
     expect(seen[level].there.every(n => n > 200), JSON.stringify(seen)).toBe(true);
-    // Trees, ground, buildings, moored boats and one mesh with everything small.
-    expect(seen[level].meshes).toBe(5);
+    // Trees, ground, streets, buildings, moored boats and one mesh with everything small.
+    expect(seen[level].meshes).toBe(6);
   }
   expect(errors).toEqual([]);
 });

@@ -149,6 +149,7 @@ function forces(s,c,a,wind,P,env,dt){
   const f=hit.relativeX*a.fx+hit.relativeY*a.fy,r=hit.relativeX*a.rx+hit.relativeY*a.ry,u=w.f*f+w.r*r+w.up*hit.relativeZ;
   // Near the surface, or tilted far out at speed, the propeller draws air.
   e.wet=smooth(-.12,.16,hit.depth)*(1-p.air*smooth(p.airFrom,p.airTo,m.trim/D-34*(hit.depth-.42))*smooth(9,18,u)*smooth(.1,.5,Math.abs(e.order)));
+  if(s.ground?.depth<c.length)e.wet*=smooth(.04,.35,hit.depth+root.SailingContact.overBed(s,point));
   const load=propeller(p,c.waterDensity,e.gear*e.rpm/60/p.gear,u,e.wet);
   // The governor opens the throttle for the revs asked for, as far as the
   // engine can pull. The propeller holds against it through the gearbox.

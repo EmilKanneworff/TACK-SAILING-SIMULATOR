@@ -949,10 +949,13 @@ body:not(.craft-mode) .craft-help,.craft-mode #help .modal>:not(.close,.craft-he
 <script src="assets/archipelago.js"></script>
 <script src="assets/sea-chart.js"></script>
 <script src="assets/landmark-houses.js"></script>
+<script src="assets/kanalvej.js"></script>
+<script src="assets/town-streets.js"></script>
 <script src="assets/harbour-model.js"></script>
 <script src="assets/harbours.js"></script>
 <script src="assets/archipelago-relief.js"></script>
 <script src="assets/simulation/slipway.js"></script>
+<script src="assets/simulation/town.js"></script>
 <script src="assets/simulation/pickup.js"></script>
 <script src="assets/simulation/tow.js"></script>
 <script src="assets/simulation/terrain.js"></script>
@@ -966,6 +969,7 @@ body:not(.craft-mode) .craft-help,.craft-mode #help .modal>:not(.close,.craft-he
 <script src="assets/simulation/jetski.js"></script>
 <script src="assets/simulation/windsurf.js"></script>
 <script src="assets/simulation/gear.js"></script>
+<script src="assets/simulation/contact.js"></script>
 <script src="assets/simulation/prop-wash.js"></script>
 <script src="assets/simulation/physics.js"></script>
 <script src="assets/simulation/foils.js"></script>
@@ -1549,12 +1553,14 @@ if(typeof module!=='undefined'&&module.exports)module.exports=SailingMap;
 <script src="assets/pickup-audio.js"></script>
 <script src="assets/launch-audio.js"></script>
 <script src="assets/launch-hand.js"></script>
+<script src="assets/town-drive.js"></script>
 <script src="assets/launch.js"></script>
 <script src="assets/outboard-audio.js"></script>
 <script src="assets/windsurf-audio.js"></script>
 <script src="assets/part-grips.js"></script>
 <script src="assets/gear-effects.js"></script>
 <script src="assets/knocks.js"></script>
+<script src="assets/bow-thruster.js"></script>
 <script src="assets/gear-view.js"></script>
 <script src="assets/anchor-panel.js"></script>
 <script src="assets/gear-panel.js"></script>
@@ -2349,6 +2355,16 @@ class SailingScene {
         if(churned){
           float blurred=smoothstep(25.,120.,distanceToEye),white=clamp(max(laid.x*1.06,laid.y*.80),0.,.97),fresh=clamp(laid.x*1.6/max(.05,white),0.,1.);
           vec4 speck=waterDetail>.8?tornWater(onFoam.yx+.03*grain.zw,.61,0.):vec4(0.);
+          // In a race the foam is half drowned and drawn out: veils that hang together
+          // in long folds, with milky water between them and white only at heart.
+          float veiled=max(smoothstep(.05,.5,length(run)),smoothstep(.05,.32,cloud));
+          // Fresh foam simmers: its bubbles burst within half a second and others
+          // come up between them. Two sets take turns. The race has its own boil.
+          float simmer=waterDetail>.8?smoothstep(.04,.30,laid.x)*(1.-veiled)*(1.-smoothstep(12.,34.,distanceToEye)):0.;
+          if(simmer>.01){
+            float beat=time*1.9+.35*lumps.x,k=abs(1.-2.*fract(beat)),even=1./sqrt(k*k+(1.-k)*(1.-k));vec2 at=onFoam.yx+.03*grain.zw;
+            speck=mix(speck,((1.-k)*tornWater(at+vec2(7.31,3.17)*floor(beat),.52,0.)+k*tornWater(at+vec2(3.73,9.41)*floor(beat+.5)+1.9,.52,0.))*even,simmer);
+          }
           // A strong wind pulls the net out into long threads along itself.
           float pulled=foamRows*(1.-fresh);
           if(pulled>.01){
@@ -2357,9 +2373,6 @@ class SailingScene {
             grain.y=(kept*grain.y+.85*pulled*tornWater(alongWind,1.7,0.).y)*even;
             if(waterDetail>.8)speck.y=(kept*speck.y+.85*pulled*tornWater(alongWind+.37,.62,0.).y)*even;
           }
-          // In a race the foam is half drowned and drawn out: veils that hang together
-          // in long folds, with milky water between them and white only at heart.
-          float veiled=max(smoothstep(.05,.5,length(run)),smoothstep(.05,.32,cloud));
           // Fresh foam lies in clumps. Old foam is a net of threads that hang
           // together, with pale water full of fine air in the meshes.
           float strung=(1.-veiled)*smoothstep(.04,.35,stirred);
@@ -2689,23 +2702,17 @@ class SailingScene {
       for(let k=0;k<n;k++){const t=k/n,u=(k+1)/n,x=a.x+dx*t,y=a.y+dy*t,xx=a.x+dx*u,yy=a.y+dy*u;if(W.heightAt((x+xx)/2,(y+yy)/2)<.08||global.ArchipelagoData.harbours.some(p=>(x-p.x)**2+(y-p.y)**2<p.radius**2))continue;const corners=[[x+nx,y+ny],[x-nx,y-ny],[xx+nx,yy+ny],[xx-nx,yy-ny]];for(const j of [0,1,2,1,3,2]){const [px,py]=corners[j];roadVertices.push(px,Math.max(.08,W.shownHeight(px,py))+.24,-py);}}
     }
     this.coastSurface('Veje og Drejet',roadVertices,null,new T.MeshLambertMaterial({color:'#928f7d',side:T.DoubleSide}),1);
-    // Low stone edging evokes the road across Drejet without changing land
-    // contact or implying surveyed positions for individual stones.
-    const bridge=W.ROADS?.find(r=>r.id==='avernako-route'),stones=[];
-    if(bridge)for(let i=1;i<bridge.points.length;i++){const a=bridge.points[i-1],b=bridge.points[i],dx=b.x-a.x,dy=b.y-a.y,L=Math.hypot(dx,dy),n=Math.max(1,Math.floor(L/5)),nx=-dy/L,ny=dx/L;for(let j=0;j<n;j++)for(const side of [-1,1]){const t=(j+.5)/n,x=a.x+dx*t+nx*side*3,y=a.y+dy*t+ny*side*3,h=W.heightAt(x,y);if(h>-.8)stones.push({x,y,h,size:.45+hash(i*127+j*13+side)*.65});}}
-    const drejetStones=stones.length;
-    for(const [index,island] of W.ISLANDS.entries())for(let i=0;i<130;i++){
-      if(hash(i*13+index*193)>.30||Math.sin(i*.16+index)<.12)continue;
-      const p=W.shorePoint(island,i/130*TAU,-.45-hash(i*19)*4.8),h=W.heightAt(p.x,p.y);
-      if(h>.13&&h<2.0&&!global.ArchipelagoData.harbours.some(q=>(p.x-q.x)**2+(p.y-q.y)**2<q.radius**2))stones.push({x:p.x,y:p.y,h,size:.28+hash(i*59+index)*1.28});
-    }
+    // Low stone edging evokes the road across Drejet without
+    // implying surveyed positions for individual stones.
+    // What one sees is what a boat runs into: both read the same list.
+    const {dam,coast}=global.SailingContact.stones();
     const rockGeometry=new T.DodecahedronGeometry(1,0),rockMaterial=this.mat('#aeaaa0',{map:maps.stone,roughness:.98});
     const rockMatrix=new T.Matrix4(),rockPosition=this.V(),rockScale=this.V(),rockRotation=new T.Quaternion(),stoneTone=new T.Color(),up=this.V(0,1,0);
-    for(const [name,list] of [['Drejets stensætning',stones.slice(0,drejetStones)],['Kyststen',stones.slice(drejetStones)]])for(const rocks of this.coastSectors(list,q=>q)){
+    for(const [name,list] of [['Drejets stensætning',dam],['Kyststen',coast]])for(const rocks of this.coastSectors(list,q=>q)){
       const mesh=new T.InstancedMesh(rockGeometry,rockMaterial,rocks.length);
       rocks.forEach((q,i)=>{
-        rockPosition.set(q.x,q.h+q.size*.19,-q.y);rockScale.set(q.size,q.size*(.34+hash(i*23)*.31),q.size*(.59+hash(i*29)*.32));
-        rockRotation.setFromAxisAngle(up,hash(i*93)*TAU);
+        rockPosition.set(q.x,q.h+q.size*.19,-q.y);rockScale.set(q.size,q.size*q.tall,q.size*q.deep);
+        rockRotation.setFromAxisAngle(up,q.turn);
         rockMatrix.compose(rockPosition,rockRotation,rockScale);mesh.setMatrixAt(i,rockMatrix);
         const wet=(q.h<.65?.66:.86)+hash(i*17)*.14;
         mesh.setColorAt(i,stoneTone.setRGB(wet,wet,wet));
@@ -4869,7 +4876,7 @@ class SailingScene {
     pg.setDrawRange(0,0);
     this.foamPoints=new T.Points(pg,new T.ShaderMaterial({transparent:true,depthWrite:false,
       uniforms:{...this.waterUniforms,pointScale:{value:800},foamPattern:{value:this.hullWater.texture}},
-      vertexShader:`uniform float time,sea,pointScale;attribute float opacity,size,seed;varying float vA,vGrain,vSeed;
+      vertexShader:`uniform float time,sea,pointScale;attribute float opacity,size,seed;varying float vA,vGrain,vSeed;varying vec2 vOver;
         ${global.SailingHullWater.waveShader}
         ${this.waveShader}
         void main(){
@@ -4878,9 +4885,12 @@ class SailingScene {
           vec4 mv=modelViewMatrix*vec4(p,1.);
           vGrain=size;vSeed=seed;
           gl_PointSize=clamp(size*pointScale/max(.35,-mv.z),1.,150.);
+          // How high the middle hangs over the sea, counted in its own width,
+          // and how much of a step up the picture is a step up in the world.
+          vOver=vec2(clearance*pointScale/(gl_PointSize*max(.35,-mv.z)),viewMatrix[1][1]);
           gl_Position=projectionMatrix*mv;
         }`,
-      fragmentShader:`uniform float sunStrength;uniform sampler2D foamPattern;varying float vA,vGrain,vSeed;
+      fragmentShader:`uniform float sunStrength;uniform sampler2D foamPattern;varying float vA,vGrain,vSeed;varying vec2 vOver;
         void main(){
           vec2 uv=gl_PointCoord-.5;
           float radius=length(uv)*2.,puff=smoothstep(.05,.10,vGrain);
@@ -4896,6 +4906,8 @@ class SailingScene {
           torn=mix(torn,pow(max(0.,1.-radius),1.25)*(.35+.95*smoothstep(.28,.68,grain)),mist);
           // Off a small bow it is no puff but a handful of drops flying together.
           if(vSeed<0.)torn*=1.3*smoothstep(.40,.60,.5*texture2D(foamPattern,at*5.3+.11).r+.5*texture2D(foamPattern,at*9.1+.63).g);
+          // Mist thins out towards the sea. Without this the water cuts it in a line.
+          torn*=smoothstep(-.02,.26,vOver.x-uv.y*vOver.y);
           float shape=mix(drop,torn,puff);
           if(shape*vA<.006)discard;
           float lit=mix(1.-smoothstep(0.,1.,length(uv+vec2(.09,.12))*1.6),clamp(.45-uv.y*.75+(grain-.5)*2.4,0.,1.),puff);
@@ -5038,7 +5050,7 @@ class SailingScene {
         this.spraySheet.weave(h.id+way,time,fan.map(([aside,up],k)=>power<.03?null:{
           x:h.x-cos*.12,y:h.y-sin*.12,h:h.height+.02,
           vx:h.waterX+s.vx*(.10+.05*up)+sin*way*aside*out,vy:h.waterY+s.vy*(.10+.05*up)-cos*way*aside*out,
-          vh:rise*up*swell,ax:wind.vx*.12,ay:wind.vy*.12,u:h.x*cos+h.y*sin,v:way*k*1.15+h.x*.013,
+          vh:rise*up*swell,ax:wind.vx*.12,ay:wind.vy*.12,u:this.spraySheet.along(s)+(h.x-s.x)*cos+(h.y-s.y)*sin,v:way*k*1.15+h.x*.013,
           // The outer edge lies along the sea and must thin out, not end in a line.
           strength:k?power*(1.05-.12*k):0}),{interval:low?.05:.034,life:.55});
       }
@@ -5084,7 +5096,7 @@ class SailingScene {
       const depth=height-at.z,near=clamp(1+(depth-.02)/(.20*scale),0,1)*clamp(1.6-depth/(.55*scale),0,1);
       const power=near*drive*(.55+.45*clamp(depth/(.15*scale),0,1));
       if(power<.04)continue;
-      this.emitWhiteWater(s,{x:at.x,y:at.y,h:height},side,power,scale,rate*power*9/n,(last-first)/n);
+      this.emitWhiteWater(s,{x:at.x,y:at.y,h:height},side,power,scale,rate*power*9/n,(last-first)/n,.34,elapsed);
       if(foamy&&power>.22)this.addImpactFoam({x:at.x,y:at.y,height,depth:.05,closing:1,dirX:side*Math.sin(s.theta),dirY:-side*Math.cos(s.theta),
         driftX:s.vx*.25,driftY:s.vy*.25,waterX:0,waterY:0,relativeX:0,relativeY:0},time,.6+1.7*power);
     }
@@ -5290,7 +5302,7 @@ class SailingScene {
       }
       const l=data.launch[i],wind=s.wind||{vx:0,vy:0};
       data.lanes[i]={x:edge.x,y:-edge.z,h:edge.y+.012,vx:l.waterX+l.vx+s.vx*.10,vy:l.waterY-l.vz+s.vy*.10,vh:l.vh,
-        ax:wind.vx*.10,ay:wind.vy*.10,u:edge.x*Math.cos(s.theta)-edge.z*Math.sin(s.theta),v:x*.8+side*5+hullIndex*9,strength:l.strength*wash[side]};
+        ax:wind.vx*.10,ay:wind.vy*.10,u:this.spraySheet.along(s)+x,v:x*.8+side*5+hullIndex*9,strength:l.strength*wash[side]};
     }
   }
   releaseHullSpray(s,fx,spray,hullIndex,refresh,way,spacing){
@@ -5312,7 +5324,7 @@ class SailingScene {
         fx.thrown[side]=hullIndex?Math.max(fx.thrown[side],most):most;
         if(this.foamPoints.visible)for(let i=0;i<lanes.length;i++){
           const p=lanes[i];
-          if(p?.strength>.08)this.shedDrops(s,p,(low?110:640)*Math.pow(clamp(this.model.beam/2.9,.55,1.25),-1.3)*p.strength*spacing*elapsed*Math.sqrt(lanes.length/12),spacing);
+          if(p?.strength>.08)this.shedDrops(s,p,(low?110:900)*Math.pow(clamp(this.model.beam/2.9,.55,1.25),-1.3)*p.strength*spacing*elapsed*Math.sqrt(lanes.length/12),spacing,elapsed);
         }
       }
     }
@@ -5320,14 +5332,15 @@ class SailingScene {
   // Puffs of torn white water with loose drops round them. Near the hull the
   // puffs lie so close that they close to one white wall; further out they
   // spread, thin and fall.
-  shedDrops(s,p,wanted,along){
+  shedDrops(s,p,wanted,along,span=.043){
     let n=Math.floor(wanted);if(this.sprayRandom()<wanted-n)n++;
     const cos=Math.cos(s.theta),sin=Math.sin(s.theta),reach=Math.max(.3,Math.hypot(p.vx,p.vy,p.vh)),heft=clamp(this.model.beam/2.9,.55,1.25);
     // A small bow throws drops. Only a big one tears water fine enough to hang as mist.
     const fine=clamp((heft-.5)/.6,.1,1);
     for(let i=0;i<n;i++){
       const a=this.sprayRandom(),b=this.sprayRandom(),c=this.sprayRandom(),puff=this.sprayRandom()<.30+.32*fine,q=this.newDrop();
-      const lag=this.sprayRandom()*.043,shift=(this.sprayRandom()-.5)*along,pace=puff?.30+.75*a:.6+.75*a;
+      // Spread one burst over the time since the last, or it lands in stripes.
+      const lag=this.sprayRandom()*span,shift=(this.sprayRandom()-.5)*along,pace=puff?.30+.75*a:.6+.75*a;
       q.x=p.x+cos*shift-s.vx*lag;q.y=p.y+sin*shift-s.vy*lag;q.h=p.h+.02;
       // The faster a puff goes out, the lower it goes.
       q.vx=p.vx*pace+s.vx*.10*b;q.vy=p.vy*pace+s.vy*.10*b;q.vh=p.vh*(.30+.95*c)*(1.12-.3*a);
@@ -5499,10 +5512,12 @@ class SailingScene {
     return sum;
   }
   // What lies at the end of a chain follows the stream as far as it has slack.
-  dragFloat(item,x,y,distance,time,slack){
+  // One that a boat has run into has been pushed aside, or lies under her.
+  dragFloat(item,x,y,distance,time,slack,s,key){
     const run=item.run??={x:0,y:0,offX:0,offY:0},flow=distance<80?this.streamAt(x,y):null,ease=1-Math.exp(-clamp(time-(item.seen??time),0,.1)/.9);item.seen=time;
     run.x+=((flow?.x||0)-run.x)*ease;run.y+=((flow?.y||0)-run.y)*ease;
-    const pushed=Math.hypot(run.x,run.y),off=pushed>.001?slack*Math.tanh(pushed)/pushed:0;run.offX=run.x*off;run.offY=run.y*off;return run;
+    const pushed=Math.hypot(run.x,run.y),off=pushed>.001?slack*Math.tanh(pushed)/pushed:0;run.offX=run.x*off;run.offY=run.y*off;
+    const push=global.SailingContact?.adrift(key,s,this.others);run.dip=push?.dip||0;run.leanX=run.x+(push?push.u*.9:0);run.leanY=run.y+(push?push.v*.9:0);if(push){run.offX+=push.x;run.offY+=push.y;}return run;
   }
   buoyGeometry(color){
     // A continuous inflatable profile, with a dark skirt and reflective band.
@@ -5614,9 +5629,9 @@ class SailingScene {
       const w=fadeWave>0?this.P.waveAt(mark.x,mark.y,s.time,env):null;
       // The race of a propeller drags the buoy along to the end of its slack and
       // lays it over. When the water has run out she swings back.
-      const run=this.dragFloat(item,mark.x,mark.y,distance,s.time,item.committee?.45:.8),over=(item.committee?.05:.42)*fadeWave/(1+.5*Math.hypot(run.x,run.y));
+      const run=this.dragFloat(item,mark.x,mark.y,distance,s.time,item.committee?.45:.8,s,'b'+mark.id),over=(item.committee?.05:.42)*fadeWave/(1+.5*Math.hypot(run.leanX,run.leanY));
       item.group.position.x=mark.x+run.offX;item.group.position.z=-mark.y-run.offY;
-      item.group.position.y=(w?.height||0)*fadeWave;item.group.rotation.x=((w?.dy||0)*.4-run.y*over)*fadeWave;item.group.rotation.z=-((w?.dx||0)*.4+run.x*over)*fadeWave;
+      item.group.position.y=(w?.height||0)*fadeWave-run.dip;item.group.rotation.x=((w?.dy||0)*.4-run.leanY*over)*fadeWave;item.group.rotation.z=-((w?.dx||0)*.4+run.leanX*over)*fadeWave;
       item.hoop.visible=active;
       if(active){
         const pulse=1+.045*Math.sin(s.time*1.8);
@@ -6063,11 +6078,12 @@ global.SailingScene=SailingScene;
 </script>
 <script src="assets/config.js"></script>
 <script src="assets/course-editor-model.js"></script>
+<script src="assets/contact-view.js"></script>
 <script src="assets/course-editor.js"></script>
-<script src="assets/collisions.js"></script>
 <script src="assets/simulation/runtime.js"></script>
 <script src="assets/live-protocol.js"></script>
 <script src="assets/fleet.js"></script>
+<script src="assets/direct-link.js"></script>
 <script src="assets/lobby.js"></script>
 <script src="assets/boat-comparison.js"></script>
 <script>
@@ -6122,7 +6138,7 @@ const touchLayout=matchMedia('(pointer: coarse) and (max-width: 1000px)');
 const modestDevice=touchLayout.matches||(navigator.deviceMemory??8)<=4||(navigator.hardwareConcurrency??8)<=4;
 const autoStartQuality=modestDevice?'low':'balanced';
 let state,previous,world,course,raceMap,previewMap,startLocationMap,startLocationChoice,editor,started=false,paused=false,modalPaused=false,mode='free',
-  cameraMode=dinghyTrial?3:waveTrial?2:personal.camera,quality=personal.quality,debug=false;
+  cameraMode=dinghyTrial?3:waveTrial?2:personal.camera,quality=personal.quality,debug=false,shapesOn=false;const showShapes=query.has('kollision');
 // Auto begins where it ended the last time.
 const autoLevel=new TackPerformance.AutoLevel(personal.autoLevel??{tier:autoStartQuality,detail:0},!!personal.autoLevel),pace=new TackPerformance.Pace(),meter=new TackPerformance.Meter();
 let effectiveQuality=quality==='auto'?autoLevel.tier:quality;
@@ -6281,7 +6297,7 @@ const audio=new SeaAudio();
 let bridge=null,gear=null,engineLever=null,helmView=null,launch=null,surf=null;
 function toast(message,seconds=4){$('toast').textContent=message;$('toast').hidden=false;toastTime=performance.now()+seconds*1000;}
 function clearInput(){
-  bridge?.release();
+  bridge?.release();engineLever?.release();
   crewRequest=null;globalThis.FriVindLobby?.release();keys.clear();pendingTaps.clear();
   for(const [button,id] of heldButtons)if(button.hasPointerCapture(id))button.releasePointerCapture(id);
   heldButtons.clear();
@@ -7326,7 +7342,7 @@ function bind(){
     if(continuousKeys.has(e.code)&&!paused&&!modalPaused&&!document.hidden&&!graphicsUnavailable)pendingTaps.add(e.code);
     state.lastInputMs=performance.now();state.lastInputCode=e.code;
   });window.addEventListener('keyup',e=>{
-    keys.delete(e.code);bridge.keyUp(e.code);if(e.code==='KeyG'){const tap=lookFrom&&performance.now()-lookFrom.at<260&&lookFrom.yaw===look.yaw&&lookFrom.pitch===look.pitch;lookFrom=null;look.hold(false);if(tap&&started)gear.tap('KeyG');}
+    keys.delete(e.code);bridge.keyUp(e.code);engineLever.keyUp(e.code);if(e.code==='KeyG'){const tap=lookFrom&&performance.now()-lookFrom.at<260&&lookFrom.yaw===look.yaw&&lookFrom.pitch===look.pitch;lookFrom=null;look.hold(false);if(tap&&started)gear.tap('KeyG');}
     if(!state)return;
     if(e.code==='KeyX'||e.code==='KeyZ')syncForeAft(selectedCrew().foreAft);
     state.lastInputMs=performance.now();state.lastInputCode=e.code+' released';
@@ -7461,7 +7477,7 @@ function createEngineLever(){
   const reefFor=speed=>speed>=13?2:speed>=10?1:0;
   return new globalThis.TackEngineLever({setText,wake:()=>audio.start(),
     command:()=>isFerry()?null:globalThis.TackGear.command.engine??null,
-    set:v=>gear.setEngine(v),stop:()=>gear.stopEngine(),lowering:()=>!down(),
+    set:v=>gear.setEngine(v),thrust:v=>gear.setBow(v),stop:()=>gear.stopEngine(),lowering:()=>!down(),
     lowerSails(){
       const model=P.configFor(state),stood={main:!rigCommand.mainDown&&!model.rigidWing,jib:!!model.jibArea&&!rigCommand.jibDown,extra:spinCommand?spinType:null};
       if(!down())toast('Motoren starter, og sejlene tages ned',4);
@@ -7521,10 +7537,12 @@ function input(){
     motor:isFerry()?bridge.control(launch.helm(power,steeringInput(touch)),Sim.fixedDt,state):undefined,tow:launch.control(power,steeringInput(touch)),
     spinnaker:spinCommand,downwindType:spinType,ironsHelp:!!env.ironsHelp,helmHold:!!env.helmHold};
 }
+// The buoys of the course lie in the water she sails in.
+const waters=()=>mode==='course'&&course?.model?{...env,marks:course.model.buoys}:env;
 function fixedStep(stepNowMs=performance.now()){
   const control=input();pendingTaps.clear();pendingTouchSteer=null;previous=snapshot(state);
   const live=globalThis.FriVindLobby;
-  if(live?.step(control,stepNowMs,Sim.fixedDt)!==false)Sim.stepBoat(state,control,env,Sim.fixedDt,{diagnostics:debug});
+  if(live?.step(control,stepNowMs,Sim.fixedDt)!==false)Sim.stepBoat(state,control,waters(),Sim.fixedDt,{diagnostics:debug});
   if(live?.fleet?.inWorld)live.fleet.remember(state);
   if(isFerry())bridge.notices(state);
   launch.notices();
@@ -7542,6 +7560,7 @@ function interpolate(alpha){
   s.rig=blendTree(previous.rig,state.rig,alpha);
   s.cruiserRig=blendTree(previous.cruiserRig,state.cruiserRig,alpha);
   if(state.gear)s.gear=blendTree(previous.gear,state.gear,alpha);
+  if(state.buoys)s.buoys=blendTree(previous.buoys,state.buoys,alpha);
   if(state.tow&&previous.tow)s.tow=blendTree(previous.tow,state.tow,alpha);
   s.spinnaker=previous.spinnaker?.type===state.spinnaker?.type?blendTree(previous.spinnaker,state.spinnaker,alpha):state.spinnaker;
   if(state.sail){s.sail={...state.sail};for(const key of ['load','luff','stall','twist','camber','fill'])if(Number.isFinite(previous.sail?.[key])&&Number.isFinite(state.sail[key]))s.sail[key]=lerp(previous.sail[key],state.sail[key],alpha);for(const part of ['main','jib'])if(state.sail[part])s.sail[part]=blendTree(previous.sail?.[part],state.sail[part],alpha);}
@@ -7617,6 +7636,7 @@ function frame(now){
     world.setGraphicsProfile(effectiveQuality);world.setCpuDetail(cpuDetail);
     globalThis.FriVindLobby?.render(renderDt);
     launch.draw(world,render);
+    if(debug||showShapes||shapesOn)TackContactView.update(world,[render,...(fleet?.mapBoats()||[])],shapesOn=debug||showShapes);
     world.timedDraw(()=>world.update(render,weather,course,renderDt,{cameraMode:launch.on?0:cameraMode,quality:effectiveQuality,helpers:env.helpers,windArrows:personal.windArrows,rudderDebug:debug,look,paused:!active}),auto);
     if(auto)autoLevel.drawMs+=performance.now()-renderStart;
     const chartInterval=(touchLayout.matches?90:55)+cpuDetail*25;
@@ -8453,7 +8473,7 @@ try{
   helmView=new globalThis.TackHelmView(P,setText);
   gear=createGearPanel();
   launch=globalThis.TackLaunch.now=new globalThis.TackLaunch({state:()=>state,easy:()=>env.difficulty==='easy',toast,setText,holdKey,wake:()=>audio.start(),focusSea:()=>$('sea').focus({preventScroll:true}),
-    restart:()=>start('free'),camera:()=>{lastRenderAt=0;updateUI();},wanted:()=>personal.launch==='land'&&!waveTrial&&!windTrial,
+    restart:()=>start('free'),camera:()=>{lastRenderAt=0;updateUI();},wanted:()=>!waveTrial&&!windTrial&&personal.launch!=='water'&&personal.launch,
     lever:()=>!!bridge.order.throttle,neutral:()=>bridge.now.neutral?.(),kept:key=>personal[key],keep:(key,value)=>{personal[key]=value;savePreferences();updateUI();},
     choose:value=>{personal.launch=value;savePreferences();syncSettings();}});
   surf=new globalThis.TackWindsurfChoice({saved:personal.surf,wind:()=>env.speed,toast,store:kit=>{personal.surf=kit;savePreferences();},
@@ -8554,7 +8574,7 @@ try{
       if(recovered){discardTrimInput();releaseRigControls();toast(s.reboardedInside?'Båden er klar. Vælg kant eller hæng, når sejlet trækker.':'Båden er klar igen',3);}
       const fleet=globalThis.FriVindLobby?.fleet;
       fleet?.remember(state);
-      for(const p of pending){Sim.stepBoat(state,p.control,env,p.dt,{waitForWind:false});fleet?.remember(state);}
+      for(const p of pending){Sim.stepBoat(state,p.control,waters(),p.dt,{waitForWind:false});fleet?.remember(state);}
       const dx=shown.x-state.x,dy=shown.y-state.y;
       lastNetworkCorrection={time:state.time,headingDelta:P.wrap(state.theta-shown.theta),distance:Math.hypot(dx,dy),pending:pending.length,launch};
       const limit=Math.max(6,B.get(state).length*2);

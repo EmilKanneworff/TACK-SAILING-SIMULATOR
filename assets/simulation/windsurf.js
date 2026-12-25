@@ -338,7 +338,9 @@ function forces(s,c,a,wind,P,env,dt){
 }
 // The foil: one wing a metre down. His feet hold her at the height he wants.
 function hydrofoil(s,c,a,P,env,out,m,way,sailUp,dt){
- const W=c.foil,hit=P.waterContact(s,W,env),f=hit.relativeX*a.fx+hit.relativeY*a.fy,down=-hit.relativeZ,wet=smooth(.02,.16,hit.depth),q=.5*c.waterDensity*W.area*f*f*wet,high=(s.heave||0)-(hit.height||0)*.6;
+ const W=c.foil,hit=P.waterContact(s,W,env),f=hit.relativeX*a.fx+hit.relativeY*a.fy,down=-hit.relativeZ,wet=smooth(.02,.16,hit.depth),q=.5*c.waterDensity*W.area*f*f*wet*(1-(m.torn||0)),high=(s.heave||0)-(hit.height||0)*.6;
+ // Struck against something it lets go of the water, and takes hold again.
+ if(m.torn)m.torn=m.torn<.02?0:m.torn*Math.exp(-dt/.6);
  const want=W.height*smooth(3.4,4.8,way)*(m.rider.on?1:0),weight=c.mass*G-sailUp,push=weight+c.mass*(9*(want-high)-5.2*(s.heaveVelocity||0));
  const aim=q>20?clamp(push/q,-.25,W.limit*smooth(2.4,3.6,way)):0;m.wing=ease(m.wing||0,aim,dt,.05);
  const lift=q*(m.wing+W.slope*Math.atan2(down,Math.max(2,Math.abs(f)))*.25),cl=m.wing;
@@ -726,5 +728,5 @@ function tween(a,b,t){
  const m={...b,rig};for(const k of ['since','lean','leg','bend','nod','back','shift','sway','step','poise','strap','near','lift','pump','breath'])if(Number.isFinite(a[k])&&(k!=='since'||b[k]>=a[k]))m[k]=mix(a[k],b[k],t);
  return m;
 }
-root.SailingBoard={create,between:tween,prepare,forces,hull,body,frame,press,section,onRig,centre,grip,leverFor,hook,STANCE,HANG,FALL,TIMES:{TACK,GYBE,FALL,ROUND,READY,LIFT,CLIMB,HAUL,QUICK},MOVES};
+root.SailingBoard={create,between:tween,drop,prepare,forces,hull,body,frame,press,section,onRig,centre,grip,leverFor,hook,STANCE,HANG,FALL,TIMES:{TACK,GYBE,FALL,ROUND,READY,LIFT,CLIMB,HAUL,QUICK},MOVES};
 });

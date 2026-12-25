@@ -223,8 +223,13 @@ Hver båd viser kun det udstyr, den har. Knapperne ligger i bundbjælken. Alt ka
 | 4 | Fortøj ved bro | ja | ja | ja | ja | M |
 | 6 | Fendere | | ja | ja | | ja |
 | 5 | Bøje | | | ja | | |
+| Q E | Bovpropel, mens motoren er til | | ja | ja | | ja |
 
 Når motoren er til, styres Turbåd 43 og Racer 32 som færgen: ↑ og ↓ flytter gashåndtaget og standser i neutral, N eller mellemrum er neutral, og X bremser. Håndtaget er det samme på begge både og ligger i `assets/ferry-bridge.js`; `assets/engine-lever.js` tilføjer sejlene. Trykker du M igen, sættes de sejl, der stod før, og blæser det 10 m/s eller mere, foreslår spillet et reb.
+
+Når motoren er til, ligger alt til havnen fremme i bjælken: fendere, fortøjning, anker, bøje og autopilot har hver sin runde knap med sin tast. Det gælder også RIB, jetski, Mahogni og færgen. På en telefon ligger de mindst brugte bag Mere, og H åbner stadig hele gruppen. Under sejl er de samlet under Havn.
+
+Q og E flytter vægten under sejl. For motor drejer de i stedet båden med bovpropellen, så længe tasten holdes: Q sender stævnen mod bagbord og E mod styrbord. I vindstille drejer Turbåd 43 90° på 13 sekunder og Racer 32 på 10. I 14 m/s vind er turbåden 37 sekunder om det, og med fart i båden virker bovpropellen næsten ikke. Turbådens sidder i en tunnel i stævnen. Racerens klappes ned under skroget, når motoren startes. Tegningen ligger i `assets/bow-thruster.js`.
 
 Værktøjerne står samlet i `assets/gear-panel.js`, og `assets/gear-view.js` tegner udstyret på båden. `assets/gear-dock.js` samler knapperne i bundbjælken: ét felt for hver gruppe (Sejltrim, Sværd og ror, Havn), som folder ud over bjælken ligesom Reb. `assets/part-grips.js` ved, hvor på båden hver del sidder, `assets/part-actions.js` giver en liste over alt, delen kan, og `assets/part-card.js` viser listen som et kort ved delen. Kræfterne er beskrevet i `docs/udstyr.md`, og ordrerne i `docs/udstyr-aftale.md`.
 
@@ -366,7 +371,17 @@ Kræfter og bevægelser ligger i `assets/simulation/windsurf.js`, modellen i `as
 
 ## Start på land
 
-Med RIB 600 og Jetski 320 kan turen begynde på havnepladsen i Faaborg. Vælg **Fri sejlads begynder: På land med bil og trailer** på startsiden.
+Med RIB 600 og Jetski 320 kan turen begynde på havnepladsen i Faaborg. Under **Fri sejlads begynder** på startsiden er der tre valg: **På vandet**, **Ved rampen med bil og trailer** og **Oppe i byen med bil og trailer**.
+
+### Gennem byen
+
+Fra den øvre by er der cirka 500 m ned til rampen: gennem de gamle gader, ned ad bakken til havnen og ad Kanalvej. Panelet viser et kort, der drejer med bilen, og hvor næste hjørne er. Ruten er kun et forslag. Bilen kan køre overalt på land inden for 300 m fra havnen.
+
+Huse, parkerede biler, træer, bænke og kajkanter kan ikke køres igennem. På **Let** bremser føreren selv før en mur. På **Svær** rammer bilen den. Traileren skærer hjørnerne af, så de skal tages i en stor bue. Grus og græs giver mindre greb end asfalt.
+
+Gader, huse og grundplaner kommer fra OpenStreetMap. Kanalvej 17 er bygget op efter fotos og luftfoto (`assets/kanalvej.js`); højder og vinduer er aflæst med cirka 10 cm usikkerhed på hjørnehuset og mere på de andre fløje. De øvrige huse langs ruten har skønnede højder og farver.
+
+### Ved rampen
 
 Der er ingen trin og ingen bestemt rækkefølge. Bil, trailer, surringer, strop, line, motorer og håndbremse har hver sin tilstand og kan bruges når som helst. Kun fysikken sætter grænser.
 
@@ -393,7 +408,7 @@ Knapperne i panelet gør det samme. **Direkte i vandet** og **Sæt tilbage** vir
 
 På **Let** holder spillet traileren lige, når bilen bakker, og ← → siger, hvor traileren skal hen. På **Svær** er der ingen hjælp: Traileren går modsat rattet.
 
-Hvert hjul har sin egen vægt og sit eget greb: 0,80 på tør beton, 0,45 på våd og 0,25, hvor der gror alger. Firehjulstrækket slår til på rampen. Accelerationen, affjedringen og grebet er skøn for en almindelig europæisk pickup; de er ikke målt på en bestemt bil.
+Hvert hjul har sin egen vægt og sit eget greb: 0,92 på tør beton og asfalt, 0,45 på våd og 0,25, hvor der gror alger. Firehjulstrækket slår til på rampen. Motor, gear, bremser og affjedring er sat, så bilen uden trailer når 100 km/t på 11,6 s og standser derfra på 45 m. Testede pickupper af samme størrelse ligger på 11-12 s og cirka 42 m. Med RIB'en på krogen er den omkring to og en halv gang så længe om det.
 
 Det kan blandt andet gå sådan:
 
@@ -405,7 +420,7 @@ Det kan blandt andet gå sådan:
 - En båd uden fører driver væk med vind og strøm. Hent den med linen.
 - Sejl båden ind over traileren, tryk E, og kør den op. Ligger hun skævt, bakkes hun lidt ud og ledes lige ind.
 
-Rampen ligger i `assets/simulation/slipway.js`, bilen i `assets/simulation/pickup.js`, traileren og båden på den i `assets/simulation/tow.js`. Modellerne er `assets/tow-model.js`, betjeningen `assets/launch.js`, føreren `assets/launch-hand.js`, bilens motor og dæk `assets/pickup-audio.js` og de små lyde `assets/launch-audio.js`.
+Rampen ligger i `assets/simulation/slipway.js`, byens gader i `assets/simulation/town.js`, bilen i `assets/simulation/pickup.js`, traileren og båden på den i `assets/simulation/tow.js`. Modellerne er `assets/tow-model.js`, betjeningen `assets/launch.js`, kortet og kameraet i byen `assets/town-drive.js`, gaderne tæt på `assets/town-streets.js`, føreren `assets/launch-hand.js`, bilens motor og dæk `assets/pickup-audio.js` og de små lyde `assets/launch-audio.js`.
 
 ## Visuel kontrol og ydelse
 

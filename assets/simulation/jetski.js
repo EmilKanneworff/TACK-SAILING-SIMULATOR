@@ -29,7 +29,7 @@ function prepare(s,c,control,dt){
  // Thrown off, the rider has the engine cut by the cord on the wrist, swims
  // to the stern and climbs up over it.
  const over=s.capsized||s.recovering;
- if(r.on&&over){r.on=false;r.away=0;r.side=Math.sign(s.heel)||1;m.notice='thrown';}
+ if(r.on&&(over||r.struck)){r.struck=false;r.on=false;r.away=0;r.side=Math.sign(s.heel)||1;m.notice='thrown';}
  if(!r.on){r.away+=dt;if(over)r.away=Math.min(r.away,BACK*.72);if(r.away>=BACK){r.on=true;m.notice='aboard';}}
  m.off=!r.on||!!(s.tow&&!s.tow.started);if(m.off)m.order=0;
  m.throttle=m.order;
@@ -68,7 +68,7 @@ function forces(s,c,a,wind,P,env,dt){
  const m=s.motor,p=c.propulsion,e=m.engines[0],out=root.SailingPowerboat.accumulator(s,P),angle=s.rudder||0,rho=c.waterDensity;
  const inlet=P.waterContact(s,p.inlet,env),f=inlet.relativeX*a.fx+inlet.relativeY*a.fy,ahead=Math.max(0,f);
  // Air in the pump lets go of the water at once, and takes a moment to clear.
- const wet=smooth(-.07,.0,inlet.depth);m.prime=wet<m.prime?wet:move(m.prime,wet,dt/.28);e.wet=m.prime;
+ const wet=smooth(-.07,.0,inlet.depth)*(s.ground?.depth<c.length?smooth(.03,.2,inlet.depth+root.SailingContact.overBed(s,p.inlet)):1);m.prime=wet<m.prime?wet:move(m.prime,wet,dt/.28);e.wet=m.prime;
  const lift=m.off?0:(1-m.prime)*900*Math.abs(e.order),aim=Math.min(p.limit*1.03,e.target+lift);
  e.rpm+=(aim-e.rpm)*(1-Math.exp(-dt/(aim>e.rpm?mix(.07,p.spool,m.prime):p.slow)));if(m.off&&e.rpm<40)e.rpm=0;
  const turns=e.rpm/p.limit,own=p.jet*turns*(1-p.choke*(1-smooth(6,22,ahead))*smooth(.6,1,turns)),jet=Math.sqrt(own*own+p.ram*ahead*ahead)*(turns>.03?1:0);
@@ -124,5 +124,7 @@ function body(s,c){
  const total=segments.reduce((n,v)=>n+v.mass,0),cg={x:0,y:0,z:0};for(const v of segments){v.mass*=c.crewMass/total;for(const q of ['x','y','z'])cg[q]+=v.p[q]*v.mass/c.crewMass;}
  return {pelvis,chest,head,hips,knees,feet,shoulders,elbows,hands,cg,segments,lean:0,degree:1,side:Math.sign(z)||1};
 }
-root.SailingJet={create,prepare,forces,hull,body,BACK};
+// A hard stop throws the rider forward over the bars.
+function fall(s){const r=s.motor?.rider;if(r?.on)r.struck=true;}
+root.SailingJet={create,prepare,forces,hull,body,fall,BACK};
 });
