@@ -1543,6 +1543,7 @@ if(typeof module!=='undefined'&&module.exports)module.exports=SailingMap;
 <script src="assets/craft-camera.js"></script>
 <script src="assets/tow-model.js"></script>
 <script src="assets/launch-audio.js"></script>
+<script src="assets/launch-hand.js"></script>
 <script src="assets/launch.js"></script>
 <script src="assets/outboard-audio.js"></script>
 <script src="assets/windsurf-audio.js"></script>
@@ -4532,7 +4533,7 @@ class SailingScene {
     }
     this.crewBow=bow;this.crewStep=dt;
     this.fittings.update(this,s);
-    if(this.isMotor){motorCraft(this.model).update(this,s,env);this.updateWaterMask(s,env);this.fittings.follow(this,s);return;}
+    if(this.isMotor){motorCraft(this.model).update(this,s,env);this.ashore?.(s);this.updateWaterMask(s,env);this.fittings.follow(this,s);return;}
     if(this.isCat||this.isFoiler||this.isYacht){
       if(this.isCat)this.updateCatBoat(s,env);
       else if(this.isFoiler)this.updateFoilerBoat(s,env,dt);

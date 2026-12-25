@@ -210,7 +210,8 @@
     // Car, trailer and slipway in the harbour.
     draw(scene,s){
       this.drawGuide(scene,s);
-      if(scene.craft?.person)scene.sailor.visible=!s?.tow||!!s.tow.aboard;
+      // The figure of the boat is ashore first. She is posed after the boat is, see index.html.
+      if(global.TackLaunchHand&&!scene.ashore){const hand=this.hand=new global.TackLaunchHand();scene.ashore=now=>hand.update(scene,now,now.tow?global.SailingTow.next(now)?.id:null);}
       const M=global.TackTow;if(!M)return;const T=scene.T;
       if(this.scene!==scene){this.scene=scene;const slip=M.slip(T);scene.scene.add(slip.group);this.models=null;}
       const t=s?.tow;if(!t){if(this.models)for(const m of Object.values(this.models))(m.group||m.mesh).visible=false;return;}
@@ -220,10 +221,10 @@
       }
       const {car,trailer,line}=this.models,put=(g,p)=>{g.visible=true;g.position.set(p.x,p.heave,-p.y);g.rotation.set(p.heel,p.theta,p.pitch,'YZX');};
       put(car.group,t.car);put(trailer.group,t.trailer);
-      car.set({steer:t.car.steer,spin:t.car.spin,brake:t.car.brake,reverse:t.car.gear<0,lights:true,pitch:t.car.nod,roll:t.car.sway,driver:t.aboard?!!t.home:!t.work});
+      car.set({steer:t.car.steer,spin:t.car.spin,brake:t.car.brake,reverse:t.car.gear<0,lights:true,pitch:t.car.nod,roll:t.car.sway,driver:!t.parked});
       const R=global.SailingTow.TRAILERS[t.id],eye=global.SailingTow.into(t.trailer,global.SailingTow.at(s,{...R.eye,z:0}));
       trailer.set({spin:t.trailer.roll,rollers:t.rollers,winch:t.winch,brake:t.car.brake,lights:true,lashed:t.lashed,strap:t.strap.on?{from:[R.winch.x,R.winch.y,0],to:[eye.x,eye.y,eye.z],slack:t.strap.pull<20?.04:0}:null,jockey:false});
-      line.mesh.visible=t.line.on;if(t.line.on){const S=global.SailingSlipway,j=S.jetty,c=S.world(j.to-.35,j.at-j.half+.12),e=global.SailingTow.at(s,{...R.eye,z:0}),d=Math.hypot(c.x-e.x,c.y-e.y);line.set([c.x,j.deck+(t.aboard?.12:.95),-c.y],[e.x,e.z,-e.y],clamp((t.line.length-d)/Math.max(1,d),.01,.5));}
+      line.mesh.visible=t.line.on;if(t.line.on){const S=global.SailingSlipway,j=S.jetty,c=S.world(j.to-.35,j.at-j.half+.12),e=global.SailingTow.at(s,{...R.eye,z:0}),d=Math.hypot(c.x-e.x,c.y-e.y);line.set(this.hand?.grip||[c.x,j.deck+.12,-c.y],[e.x,e.z,-e.y],clamp((t.line.length-d)/Math.max(1,d),.01,.5));}
     }
     sound(ctx,master,volume){
       const t=this.state?.tow,running=t&&!t.parked;if(!running&&!this.diesel)return;
