@@ -95,7 +95,7 @@ function create(id='rib',{difficulty='easy',place=START[difficulty]||START.easy}
  const S=slip(),T=TRAILERS[id],axle=S.world(place.u,place.v),theta=S.heading+place.turn,run=T.hitch.x-CAR.hitch.x;
  const t={id,car:{...still(),...g.SailingPickup.create()},trailer:{...still(),roll:[0,0]},
   lashed:true,strap:{on:true,length:0,pull:0},line:{on:false,length:0,pull:0},bristle:0,rollers:0,winch:0,share:1,load:0,pull:0,depth:0,touching:0,
-  work:null,stage:'drive',notice:null,aboard:false,lowered:!T.tilts,started:false,wet:false,down:!T.tilts,near:false,deep:false,halt:false,shove:0,far:9,free:0,adrift:false,gap:-1,closing:0,bendRate:0,home:null,sharp:false,parked:false,blocked:null,waited:0,time:0,bumps:0,straightened:0,lastWay:0};
+  work:null,stage:'drive',notice:null,aboard:false,lowered:!T.tilts,started:false,wet:false,down:!T.tilts,near:false,deep:false,halt:false,soon:0,shove:0,far:9,free:0,adrift:false,gap:-1,closing:0,bendRate:0,home:null,sharp:false,parked:false,blocked:null,waited:0,time:0,bumps:0,straightened:0,lastWay:0};
  t.car.theta=t.trailer.theta=theta;t.car.x=axle.x+run*Math.cos(theta);t.car.y=axle.y+run*Math.sin(theta);
  poseCar(t.car);poseTrailer(t);poseTrailer(t);t.strap.length=reach(t);
  return t;
@@ -191,11 +191,13 @@ function next(s){
  return car.park?say('board',rolls?'moving':!t.near&&'hauling'):say('brake');
 }
 function work(s,t,ask,dt){
- if(ask.act&&!t.work){
-  const n=next(s),id=n?.id;
-  if(!n)return;if(!n.ok)t.notice=n.why;
+ // Asked for a moment too early, with the brake on, it is done when she stands.
+ t.soon=ask.act?0:Math.max(0,t.soon-dt);
+ if((ask.act||t.soon)&&!t.work){
+  const n=next(s),id=n?.id;if(!n||t.soon&&!n.ok)return;
+  if(!n.ok&&n.why==='moving'&&t.car.park)t.soon=2;else if(!n.ok)t.notice=n.why;
   else if(id==='brake')t.car.park=true;else if(id==='drive'||id==='back')t.car.park=false;else if(id==='stop')t.halt=true;
-  else if(JOBS[id])t.work={id,left:JOBS[id],whole:JOBS[id]};
+  else if(JOBS[id])t.soon=0,t.work={id,left:JOBS[id],whole:JOBS[id]};
  }
  // Back to the car, as long as she lies at the jetty.
  if(ask.back&&t.aboard&&t.line.on&&!t.work){if(t.near){t.aboard=t.started=false;t.stage='afloat';}else t.notice='far';}

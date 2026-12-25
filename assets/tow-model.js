@@ -716,7 +716,7 @@
     const from=[0,0,0],to=[0,0,0];
     function set_(state={}){
       const {spin=0,rollers:turned=0,winch=0,brake=false,lights=false,blinkers=0,lashed=false,jockey=false}=state,band=state.strap;
-      for(let i=0;i<t.axles.length*2;i++)road.set(i,typeof spin==='number'?spin:spin[i>>1]||0);
+      for(let i=0;i<t.axles.length*2;i++)road.set(i,typeof spin==='number'?spin:spin[i%2]||0);
       roll.set(turned);crank.rotation.z=-winch;support.position.y=jockey?0:.30;lash.visible=!!lashed;
       strap.mesh.visible=hook.visible=!!band;
       if(band){

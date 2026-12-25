@@ -1541,6 +1541,7 @@ if(typeof module!=='undefined'&&module.exports)module.exports=SailingMap;
 <script src="assets/windsurf-helm.js"></script>
 <script src="assets/craft-camera.js"></script>
 <script src="assets/tow-model.js"></script>
+<script src="assets/launch-audio.js"></script>
 <script src="assets/launch.js"></script>
 <script src="assets/outboard-audio.js"></script>
 <script src="assets/windsurf-audio.js"></script>
@@ -7131,7 +7132,7 @@ function bind(){
       if(sailingFields.has(field)&&/^(Digit|Numpad)[123]$/.test(e.code)){e.preventDefault();if(!e.repeat)setPose(+e.code.slice(-1));}
       return;
     }
-    if(started&&!e.metaKey&&!e.ctrlKey&&!e.altKey&&launch.on&&launch.key(e.code)){e.preventDefault();return;}
+    if(started&&!e.metaKey&&!e.ctrlKey&&!e.altKey&&launch.key(e.code,e.repeat)){e.preventDefault();return;}
     if(started&&!launch.on&&!e.repeat&&!e.metaKey&&!e.ctrlKey&&!e.altKey&&(bridge.key(e.code)||engineLever.key(e.code))){e.preventDefault();audio.start();return;}
     if(started&&!launch.on&&!e.metaKey&&!e.ctrlKey&&!e.altKey&&gear.key(e)){e.preventDefault();return;}
     if(!controlKeys.has(e.code)&&e.code!=='Escape')return;
@@ -7343,7 +7344,7 @@ function input(){
     rig:state.boatId==='yacht'?{...rigCommand}:{reef:rigCommand.reef,jibSheet:rigCommand.jibSheet,mainDown:rigCommand.mainDown,jibDown:rigCommand.jibDown,
       extraSheet:cfg.extraSails?rigCommand.extraSheet:undefined},
     gear:{...gearCommand},
-    motor:isFerry()?bridge.control(launch.on?0:power,Sim.fixedDt,state):undefined,tow:launch.control(power,steeringInput(touch)),
+    motor:isFerry()?bridge.control(launch.guide?0:power,Sim.fixedDt,state):undefined,tow:launch.control(power,steeringInput(touch)),
     spinnaker:spinCommand,downwindType:spinType,ironsHelp:!!env.ironsHelp,helmHold:!!env.helmHold};
 }
 function fixedStep(stepNowMs=performance.now()){
@@ -8285,6 +8286,8 @@ try{
   gear=createGearPanel();
   launch=globalThis.TackLaunch.now=new globalThis.TackLaunch({state:()=>state,easy:()=>env.difficulty==='easy',toast,setText,holdKey,wake:()=>audio.start(),focusSea:()=>$('sea').focus({preventScroll:true}),
     restart:()=>start('free'),camera:()=>{lastRenderAt=0;updateUI();},wanted:()=>personal.launch==='land'&&!waveTrial&&!windTrial,
+    // The lever is put back in neutral while the bow line holds her.
+    lever:()=>{const on=!!bridge.order.throttle;if(on)bridge.now.neutral();return on;},
     choose:value=>{personal.launch=value;savePreferences();syncSettings();}});
   surf=new globalThis.TackWindsurfChoice({saved:personal.surf,wind:()=>env.speed,toast,store:kit=>{personal.surf=kit;savePreferences();},
     still:()=>!started||state?.boatId!=='windsurfer'||Math.hypot(state.vx-(state.waterX||0),state.vy-(state.waterY||0))<1.6});
