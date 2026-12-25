@@ -370,7 +370,7 @@ const DEFAULT_ENV=Object.freeze({speed:5,direction:0,gusts:.20,waves:.35,autoBal
   // belongs to the middle of the patch.
   function waveRows({toBand:band,scale,scaleRate,wind},long,short,longRate,shortRate,depth,longPath,shortPath){
     const rows=blankRows.slice(),terms=[];
-    let end=0,first=0,all=0,round=0,shortAll=0,shortRound=0,steepest=0,mean=0,shortMean=0;
+    let end=0,first=0,all=0,round=0,shortAll=0,shortRound=0,steepest=0,mean=0,shortMean=0,slip=0;
     for(const w of band.terms){
       const gain=w.windSea?short:long,path=w.windSea?shortPath:longPath,strength=w.windSea?wind.scale:scale;
       const a=w.amplitude*strength*gain,driven=w.driven*gain*(w.windSea?wind.rate:scaleRate)+w.amplitude*strength*(w.windSea?shortRate:longRate);
@@ -383,12 +383,12 @@ const DEFAULT_ENV=Object.freeze({speed:5,direction:0,gusts:.20,waves:.35,autoBal
       terms.push(w);end+=ROW;if(!w.windSea)first=end;
       const turned=Math.abs(a)*(w.k*length)**2;
       all+=Math.abs(a);round+=turned;mean+=.5*turned*turned;
-      if(w.windSea){shortAll+=Math.abs(a);shortRound+=turned;shortMean+=.5*turned*turned;}else steepest=Math.max(steepest,w.k*length);
+      if(w.windSea){shortAll+=Math.abs(a);shortRound+=turned;shortMean+=.5*turned*turned;}else{const far=w.k*length*PATCH*Math.SQRT1_2;steepest=Math.max(steepest,w.k*length);slip+=Math.abs(a)*far**5/120;}
     }
     // All trains never crest at once. Over three million points of every sea the
     // surface rose at most 1.8 mean curvatures above its tangent.
     return {rows,terms,end,first,round:Math.min(.5*round*(1+4*Math.max(band.bend[0],band.bend[1])*all),2.6*Math.sqrt(mean)),
-      shortRound:Math.min(.5*shortRound*(1+4*band.bend[1]*shortAll),2.6*Math.sqrt(shortMean)),steepest};
+      shortRound:Math.min(.5*shortRound*(1+4*band.bend[1]*shortAll),2.6*Math.sqrt(shortMean)),steepest,slip:slip*(1+4*band.bend[0]*all)+1e-9};
   }
   function waterPatch(ix,iy,env,prepared){
     const x=ix*PATCH,y=iy*PATCH,band=prepared.toBand,shelter=root.SailingShelter,coast=root.SailingWaterDepth;
@@ -413,7 +413,7 @@ const DEFAULT_ENV=Object.freeze({speed:5,direction:0,gusts:.20,waves:.35,autoBal
       train=prepared.open??=waveRows(prepared,1,1,0,0,Infinity,openPath,openPath);
     }
     // Sine and cosine of each train in the middle of the patch.
-    const phases=blankPhases.slice(),{rows,terms,end,first,round,shortRound,steepest}=train,bend=band.bend;
+    const phases=blankPhases.slice(),{rows,terms,end,first,round,shortRound,steepest,slip}=train,bend=band.bend;
     // From the middle the surface follows its slope there, and no point can
     // stand higher above that than the roundest crest allows.
     let height=0,dx=0,dy=0,sum=0,quarter=0,sumX=0,sumY=0,quarterX=0,quarterY=0,longHeight=0,longX=0,longY=0;
@@ -433,11 +433,12 @@ const DEFAULT_ENV=Object.freeze({speed:5,direction:0,gusts:.20,waves:.35,autoBal
       sum+=high;quarter+=far;sumX+=far*kx;sumY+=far*ky;quarterX-=high*kx;quarterY-=high*ky;
     }
     return {rows,phases,end,first,depth,bend,x,y,height,dx,dy,round,ix,iy,
-      short:height-longHeight,shortX:dx-longX,shortY:dy-longY,shortRound,steepest,even:null,asked:0};
+      short:height-longHeight,shortX:dx-longX,shortY:dy-longY,shortRound,steepest,slip,even:null,asked:0};
   }
   // The long sea is even over a patch: no train in it is under seven metres.
-  // There its trains together make one surface of the fourth degree, right
-  // within a fifth of a millimetre, however many they are.
+  // There its trains together make one surface of the fourth degree, however
+  // many they are. It is right to a fraction of a millimetre, the slip, and only
+  // tells which points are clear of the water. Within the slip every train is asked.
   const EVEN_TERMS=15,EVEN_STEEPEST=.95,blankEven=numbers(2*EVEN_TERMS);
   function evenSea({rows,phases,first}){
     const c=blankEven.slice();c.fill(0);
@@ -467,11 +468,12 @@ const DEFAULT_ENV=Object.freeze({speed:5,direction:0,gusts:.20,waves:.35,autoBal
   // the short one is mostly too small to matter.
   function dryPatch(patch,px,py,z){
     if(z>=highestAt(patch,px,py))return true;
-    const x=px-patch.x,y=py-patch.y,left=z-evenHeight(patch,x,y);
-    const near=patch.short+patch.shortX*x+patch.shortY*y,give=patch.shortRound*(x*x+y*y)+1e-6;
+    const x=px-patch.x,y=py-patch.y,left=z-evenHeight(patch,x,y),slip=patch.slip;
+    const near=patch.short+patch.shortX*x+patch.shortY*y,give=patch.shortRound*(x*x+y*y)+1e-6+slip;
     if(left>=near+give)return true;
     if(left<near-give)return false;
-    return shortHeight(patch,x,y)<=left;
+    const over=left-shortHeight(patch,x,y);
+    return over>slip||over>=-slip&&patchHeight(patch,px,py)<=z;
   }
   function highestAt(patch,px,py){
     const dx=px-patch.x,dy=py-patch.y;return patch.height+patch.dx*dx+patch.dy*dy+patch.round*(dx*dx+dy*dy)+1e-6;
@@ -503,7 +505,7 @@ const DEFAULT_ENV=Object.freeze({speed:5,direction:0,gusts:.20,waves:.35,autoBal
   }
   function patchHeight(patch,px,py){
     const x=px-patch.x,y=py-patch.y;
-    return evenHeight(patch,x,y)+shortHeight(patch,x,y);
+    return partHeight(patch,0,patch.first,patch.bend[0],x,y)+shortHeight(patch,x,y);
   }
   function settledCell(x,y,env,depth,prepared){
     const patch=patchAt(x,y,env,prepared),{rows,phases,end,first,bend}=patch,dx=x-patch.x,dy=y-patch.y,below=Math.max(0,depth);
