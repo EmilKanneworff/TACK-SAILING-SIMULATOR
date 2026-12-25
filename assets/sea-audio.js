@@ -23,7 +23,7 @@ function ceiling(reach,knee=.80){
 class SeaAudio{
  // game: what the sound needs to know. volume(), mix(), rain(s), env(), launch()
  // and ears(): {eye, head}, the camera, and whether it is somebody's own eyes.
- constructor(game){this.ctx=null;this.game=game;this.quiet=0;this.dunked=0;this.at=-1;this.done={};}
+ constructor(game){this.ctx=null;this.game=game;this.quiet=0;this.dunked=0;this.at=this.turned=-1;this.done={};}
  start(){
   try{
    if(!this.ctx){const C=global.AudioContext||global.webkitAudioContext;if(!C)return;this.build(this.ctx=new C());}
@@ -89,6 +89,10 @@ class SeaAudio{
   this.sail??=global.TackSailAudio.create(c,this.group.vind,{noise,breeze:this.breeze});if(sails)this.sail.update(s,on);
   this.hull??=global.TackHullAudio.create(c,this.wake,{noise});this.hull.feel(s);if(water)this.hull.update(s,on,env.waveHeight);
   this.place??=global.TackPlaceAudio.create(c,this.group.omgivelser,{noise});if(place)this.place.update(s,on,env,this.game.rain(s));
+  // The car has its own way to the ears.
+  this.game.launch()?.sound(c,this.group.motor,on);
+  // Every second picture is enough for an engine: each value glides to the next.
+  if(t-this.turned<.022)return;this.turned=t;
   const engines=this.engines,vand=this.wake,around=this.group.omgivelser;
   if(s.boatId==='ferry')this.ferry??=global.TackFerryAudio?.create(c,engines,{water:vand,around});
   this.ferry?.update(s,on,this.aboard,env.waveHeight);
@@ -96,8 +100,6 @@ class SeaAudio{
   this.craft?.update(s,on);
   if(s.boatId==='windsurfer')this.board??=global.TackWindsurfAudio?.create(c,vand,{wind:this.group.vind});
   this.board?.update(s,on);
-  // The car has its own way to the ears.
-  this.game.launch()?.sound(c,this.group.motor,on);
   // The yacht's small diesel is the same engine, only quieter.
   const engine=global.SailingGearView?.engineVoice(s,env);
   if(engine)this.engine??=global.TackFerryAudio?.create(c,engines,{water:vand,around});

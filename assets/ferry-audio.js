@@ -37,12 +37,12 @@ function create(ctx,destination,{water:sea=destination,around=destination}={}){
  let graph=null,connected=false,quietAt=0,last=null,movedAt=-1,blowing=false,real=false;
  const lone=[{rpm:IDLE,load:0}];
  function build(count,kind,water){
-  const sources=[],nodes=[];
+  const sources=[],nodes=[],dial=(param,value)=>new Bank.Knob(param,value,0);
   const gain=(to,value=0)=>{const g=ctx.createGain();g.gain.value=value;g.connect(to);nodes.push(g);return g;};
   const filter=(type,frequency,q,to)=>{const f=ctx.createBiquadFilter();f.type=type;f.frequency.value=frequency;f.Q.value=q;f.connect(to);nodes.push(f);return f;};
   const run=(node,...to)=>{for(const target of to)node.connect(target);node.start();sources.push(node);return node;};
   const tone=(type,frequency,to)=>{const o=ctx.createOscillator();o.type=type;o.frequency.value=frequency;return run(o,to);};
-  const outlet=target=>{const g=ctx.createGain();g.gain.value=0;g.target=target;nodes.push(g);return g;},output=outlet(destination),wet=outlet(sea),call=outlet(around),outlets=[output,wet,call];
+  const outlet=target=>{const g=ctx.createGain();g.target=target;g.level=dial(g.gain,0);nodes.push(g);return g;},output=outlet(destination),wet=outlet(sea),call=outlet(around),outlets=[output,wet,call];
   // Port and starboard. The far one is a little fainter, so they never cancel out.
   const engines=Array.from({length:count},(_,i)=>{
    let side=output;if(count>1&&ctx.createStereoPanner){side=ctx.createStereoPanner();side.pan.value=i?.3:-.3;side.connect(output);nodes.push(side);}
@@ -62,13 +62,14 @@ function create(ctx,destination,{water:sea=destination,around=destination}={}){
   const horn=gain(call),bell=filter('lowpass',760,1.1,horn);
   const blast=new Bank.Bed(ctx,'horn',call),storm=new Bank.Bed(ctx,'faerge-storm',wet);
   const hornLow=tone('sawtooth',116.5,bell),hornHigh=tone('sawtooth',146.8,bell);
-  return {outlets,kind,engines,prop,thruster,thrusterTone,clunk,whine,whineTone,pump,pumpTone,horn,hornLow,hornHigh,blast,storm,rattle:new Bank.Knob(rattle.gain,0,.03),sources,nodes};
+  const dials=Object.fromEntries(Object.entries({thruster:thruster.gain,thrusterTone:thrusterTone.frequency,whine:whine.gain,whineTone:whineTone.frequency,pump:pump.gain,pumpTone:pumpTone.frequency,horn:horn.gain,hornLow:hornLow.frequency,hornHigh:hornHigh.frequency}).map(([name,param])=>[name,dial(param)]));
+  return {outlets,kind,engines,prop,clunk,blast,storm,dials,rattle:new Bank.Knob(rattle.gain,0,.03),sources,nodes};
  }
  function to(param,value,seconds,t=ctx.currentTime){param.setTargetAtTime(value,t,seconds);}
  // Fade out, then take the graph off the output so it costs nothing at all.
  function silence(t){
   if(!connected)return;
-  if(!quietAt){for(const o of graph.outlets)to(o.gain,0,.05,t);quietAt=t+.4;}
+  if(!quietAt){for(const o of graph.outlets)o.level.to(0,.05,t);quietAt=t+.4;}
   else if(t>=quietAt){for(const o of graph.outlets)o.disconnect();connected=false;quietAt=0;}
  }
  function strike(t,force,late=0){
@@ -85,10 +86,10 @@ function create(ctx,destination,{water:sea=destination,around=destination}={}){
   const all=m.diesels||lone,kind=m.voice||'six';
   if(graph&&(graph.kind!==kind||graph.engines.length!==all.length)){const keep=last;stop();last=keep;}
   graph??=build(all.length,kind,m.water??(m.diesels?'ferry':null));
-  if(!connected){for(const o of graph.outlets){o.gain.cancelScheduledValues(t);o.gain.setValueAtTime(0,t);o.connect(o.target);}connected=true;}
+  if(!connected){for(const o of graph.outlets){o.gain.cancelScheduledValues(t);o.gain.setValueAtTime(0,t);o.level.last=0;o.connect(o.target);}connected=true;}
   quietAt=0;
-  const g=graph;
-  for(const o of g.outlets)to(o.gain,on,.08);
+  const g=graph,k=g.dials;
+  for(const o of g.outlets)o.level.to(on,.08,t);
   const shaft=clamp(Math.abs(number(m.shaft)),0,1),order=clamp(Math.abs(number(m.throttle)),0,1);
   const push=clamp(Math.abs(number(m.thrust))/BOLLARD,0,1);
   if(all===lone){lone[0].rpm=Math.max(IDLE,FULL*shaft);lone[0].load=clamp(.1+.65*push+.5*Math.max(0,order-shaft),0,1);}
@@ -99,14 +100,14 @@ function create(ctx,destination,{water:sea=destination,around=destination}={}){
   const bow=clamp(Math.abs(number(m.bow)),0,1);
   // A sailing boat's is small and electric. Lifted clear by a wave it only whines.
   const dry=1-clamp(number(m.bowWet??1),0,1),small=m.voice==='four'?1.35:1;
-  to(g.thruster.gain,.50*smooth(bow)*(1-dry),.12);
-  to(g.thrusterTone.frequency,(130+190*bow)*small,.15);
-  to(g.whine.gain,.055*smooth(bow),.12);
-  to(g.whineTone.frequency,(150+290*bow)*small*(1+.15*dry),.2);
+  k.thruster.to(.50*smooth(bow)*(1-dry),.12,t);
+  k.thrusterTone.to((130+190*bow)*small,.15,t);
+  k.whine.to(.055*smooth(bow),.12,t);
+  k.whineTone.to((150+290*bow)*small*(1+.15*dry),.2,t);
   if(before&&before.ramp!==ramp)movedAt=t;
   const moving=movedAt>=0&&t-movedAt<.15;
-  to(g.pump.gain,moving?.11:0,moving?.12:.07);
-  to(g.pumpTone.frequency,moving?(number(m.rampOrder)?92:104):70,.25);
+  k.pump.to(moving?.11:0,moving?.12:.07,t);
+  k.pumpTone.to(moving?(number(m.rampOrder)?92:104):70,.25,t);
   if(before&&before.ramp<1&&ramp===1)strike(t,1.5);
   else if(before&&before.ramp>0&&ramp===0)strike(t,.8);
   else if(before&&!before.moored&&last.moored)strike(t,1);
@@ -116,14 +117,14 @@ function create(ctx,destination,{water:sea=destination,around=destination}={}){
   // One recorded blast, if it is here when she sounds it.
   if(horn&&!blowing)real=!!Bank.get('horn');blowing=horn;
   g.blast.to(horn&&real?2.1:0,horn?1:.97,horn?.05:.10,t);
-  to(g.horn.gain,horn&&!real?.32:0,horn?.07:.11);
+  k.horn.to(horn&&!real?.32:0,horn?.07:.11,t);
   if(m.diesels){
    const load=(number(all[0].load)+number(all[1]?.load))/2,turns=number(all[0].shown)/FULL;
    g.rattle.to(aboard?.075*(.5+load)*(1.15-.5*turns):0,.2,t);
    g.storm.to(.55*smooth(clamp((number(waves)-.35)/1.3,0,1))*smooth((number(state.wind?.aws)-4)/12)*(aboard?1:.55),aboard?1:.94,.6,t);
   }
-  to(g.hornLow.frequency,horn?116.5:112,.09);
-  to(g.hornHigh.frequency,horn?146.8:141,.09);
+  k.hornLow.to(horn?116.5:112,.09,t);
+  k.hornHigh.to(horn?146.8:141,.09,t);
  }
  function stop(){
   if(!graph)return;
