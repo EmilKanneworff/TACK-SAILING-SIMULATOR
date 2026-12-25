@@ -190,8 +190,8 @@
       this.fitted?.leave?.();this.fitted=craft;this.helpPage.innerHTML=page(craft.help);this.trim.fit(craft.trim||undefined);this.trim.box.hidden=craft.trim===false;
       const q=(s)=>this.panel.querySelector(s),spin=craft.side||SPIN;
       ['KeyQ','KeyE'].forEach((code,i)=>{const b=q('[data-press='+code+']'),[word,title]=spin[i];b.title=title;b.setAttribute('aria-label',title+'. Hold nede');b.childNodes[i?0:1].textContent=i?word+' ':' '+word+' ';});
-      for(const name of ['lights','moor','horn']){const b=q(name==='horn'?'[data-press=KeyT]':'[data-order='+name+']');b.hidden=!!craft.hide?.includes(name);}
-      const horn=q('[data-press=KeyT]'),[word,told]=craft.horn||['Horn',''];horn.firstChild.textContent=word+' ';horn.title=told;horn.setAttribute('aria-label',word+'. Hold nede');
+      for(const name of ['lights','moor','horn','stand']){const b=q({horn:'[data-press=KeyT]',stand:'[data-stand]'}[name]||'[data-order='+name+']');b.hidden=!!craft.hide?.includes(name);}
+      const horn=q('[data-press=KeyT]'),[word,told]=craft.horn||['Horn',''];horn.firstChild.textContent=word+' ';horn.classList.toggle('kept',!!craft.horn);horn.title=told;horn.setAttribute('aria-label',word+'. Hold nede');
       q('[data-stand]').firstChild.textContent=(craft.stopWord||'Brems')+' ';this.fitLever(craft.lever);craft.fit?.(this);
       q('[data-stand]').title=craft.stand||STAND;const [face,title]=craft.hold||this.stopFace;this.stopButton.textContent=face;this.stopButton.title=title;
     }
