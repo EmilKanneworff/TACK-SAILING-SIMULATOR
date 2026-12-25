@@ -1,0 +1,78 @@
+/* Where the sheet should be. The guide asks the boat's own sail forces: it
+   tries the chosen sail at a row of trims in the wind she has now, and finds
+   those that pull her ahead nearly as well as the best. It only looks, and
+   never changes the boat. */
+(function(global){
+  'use strict';
+  const STEPS=16,GOOD=.90,ROOM=.05,clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
+  // Side force costs leeway and heel, so it counts a little against the drive.
+  const COST=.10;
+  function tryTrim(P,s,env,c,line,trim,slack){
+    const sheet=P.sheetFromTrim(trim,c);
+    if(line==='jib')s.cruiserRig={...s.cruiserRig,jibSheet:sheet};
+    else{
+      s.sheet=sheet;const awa=s.wind?.awa||0;
+      s.boom=-(Math.sign(awa)||1)*Math.min(P.boomLimit(sheet,c)+slack,Math.abs(awa));
+    }
+    const sail=P.aero(s,env);return sail.drive-COST*Math.abs(sail.sideForce);
+  }
+  // A loaded sheet gives, and the boom stands a few degrees further out than the
+  // sheet alone would have it.
+  const slackOf=(P,s,c)=>clamp(Math.abs(s.boom||0)-P.boomLimit(s.sheet,c),0,.16);
+  // One picture of the boat for the whole row, and at rest: a roll or a
+  // swinging boom would otherwise count as wind.
+  const atRest=s=>({...s,rig:{...s.rig},omega:0,heelRate:0,pitchRate:0,heaveVelocity:0,boomRate:0});
+  // The whole row at once. Returns the good range and the best trim, 0 to 1.
+  function look(P,state,env,line){
+    const c=P.configFor(state),s=atRest(state),slack=slackOf(P,state,c),row=[];
+    for(let i=0;i<=STEPS;i++)row.push(tryTrim(P,s,env,c,line,i/STEPS,slack));
+    return {...pick(row),row};
+  }
+  function pick(row){
+    let top=0;for(let i=1;i<=STEPS;i++)if(row[i]>row[top])top=i;
+    const limit=row[top]-(1-GOOD)*Math.max(row[top]-Math.min(...row),1e-6);
+    let from=top,to=top;while(from>0&&row[from-1]>=limit)from--;while(to<STEPS&&row[to+1]>=limit)to++;
+    // A sharp peak still leaves a hand some room on each side of it.
+    const best=top/STEPS;
+    return {best,from:Math.max(0,Math.min((from-.5)/STEPS,best-ROOM)),to:Math.min(1,Math.max((to+.5)/STEPS,best+ROOM)),drive:row[top]};
+  }
+  // The same row, two trims at a time, so that a weak computer never waits.
+  class Guide{
+    constructor(P){this.P=P;this.clear();}
+    clear(){this.slack=.07;this.i=0;this.row=[];this.full=null;this.key='';this.range=null;}
+    // A big light sail has its best sheet from the crew already.
+    step(state,env,line,sail,dt){
+      const key=state.boatId+line+(Math.sign(state.wind?.awa||0));
+      if(key!==this.key){this.clear();this.key=key;}
+      let next=null;
+      if(line==='extra'){const best=state.spinnaker?.ideal;if(best!=null)next={best,from:clamp(best-.07,0,1),to:clamp(best+.07,0,1),drive:1};}
+      else{
+        const {P}=this,c=P.configFor(state),s=this.i?this.still:this.still=atRest(state);
+        // While the boom still swings the gap says nothing, so it is taken slowly.
+        this.slack+=(slackOf(P,state,c)-this.slack)*.012;
+        for(let n=0;n<2&&this.i<=STEPS;n++,this.i++)this.row.push(tryTrim(P,s,env,c,line,this.i/STEPS,this.slack));
+        if(this.i<=STEPS)return this.range;
+        next=pick(this.row);this.i=0;this.full=this.row;this.row=[];
+      }
+      if(!next)return this.range;
+      // Head to wind no trim pulls, and then there is nothing to show.
+      if(next.drive<=0){this.range=null;return null;}
+      const now=this.range;
+      if(!now)this.range=next;else for(const k of ['from','to','best'])now[k]+=(next[k]-now[k])*.35;
+      return this.range;
+    }
+    // The share of the best pull the sail gives at a trim, 0 to 1.
+    pull(trim){
+      const row=this.full,r=this.range;if(!r)return 0;
+      if(!row)return clamp(1-Math.abs(trim-r.best)*1.6,0,1);
+      const at=trim*STEPS,i=Math.min(STEPS-1,Math.floor(at));return clamp((row[i]+(row[i+1]-row[i])*(at-i))/Math.max(...row),0,1);
+    }
+    // −1: ease, 1: haul, 0: she pulls as well as she can.
+    advice(trim){
+      const r=this.range;if(!r)return null;const slack=this.said?0:.02;
+      return this.said=trim<r.from-slack?1:trim>r.to+slack?-1:0;
+    }
+  }
+  global.TackTrimGuide={look,Guide};
+  if(typeof module!=='undefined')module.exports={look,Guide};
+})(globalThis);

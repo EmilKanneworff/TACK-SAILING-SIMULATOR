@@ -3,17 +3,13 @@
    ferry then does, so every order takes the time it takes on board. */
 (function(global){
   'use strict';
-  // The lever in the dock. Every boat with an engine has the same one.
+  // The lever in the dock. Every boat with an engine has the same one. The
+  // slider is the order, and the bar on it is what the propeller does by now.
   const face=(id,glides)=>`
 <div class="bridge-lever">
-  <span class="dock-label">Motor <span class="keycap">↑</span> <span class="keycap">↓</span></span><b id="${id}Order" role="status">Neutral</b>
-  <div class="lever-row">
-    <button type="button" class="keycap" data-lever="-1" aria-label="Træk håndtaget tilbage. Hold nede for mere">−</button>
-    <input id="${id}Throttle" class="sheet-range" type="range" min="-100" max="100" step="1" value="0" aria-label="Gashåndtag. Under nul er bak, over nul er frem">
-    <button type="button" class="keycap" data-lever="1" aria-label="Skub håndtaget frem. Hold nede for mere">+</button>
-    <button type="button" class="keycap lever-stop" data-lever="0" title="Skruen kobles fra, og ${glides} videre af sig selv (N)">Neutral</button>
-  </div>
-  <div class="shaft-track" title="Hvad skruen faktisk gør. Motoren følger langsomt efter håndtaget."><i id="${id}Shaft"></i></div>
+  <span class="dock-label">Motor</span>
+  <input id="${id}Throttle" class="sheet-range" type="range" min="-100" max="100" step="1" value="0" title="Prikken er håndtaget. Den lyse streg er skruen, som følger langsomt efter" aria-label="Gashåndtag. Under nul er bak, over nul er frem">
+  <button type="button" class="keycap lever-stop" title="Skruen kobles fra, og ${glides} videre af sig selv (N)">Neutral</button>
 </div>`;
   const PANEL=`
 <div class="bridge-panel" role="group" aria-label="Færgens udstyr">
@@ -39,8 +35,9 @@
   class Lever{
     mount(id,glides){
       const trim=document.querySelector('#sailingDock .trim-card'),lever=document.createElement('div'),$=part=>document.getElementById(id+part);
-      lever.id=id+'Lever';lever.innerHTML=face(id,glides);trim.insertBefore(lever,trim.querySelector('.helm-feedback'));
-      this.orderText=$('Order');this.shaft=$('Shaft');this.wire(lever,$('Throttle'));
+      lever.id=id+'Lever';lever.innerHTML=face(id,glides);trim.insertBefore(lever,document.getElementById('sheetControl'));
+      const order=this.orderText=document.createElement('b');order.id=id+'Order';order.setAttribute('role','status');trim.querySelector('.helm-word').prepend(order);
+      this.wire(lever,$('Throttle'));
     }
     // The buttons beside it: what this boat can do besides.
     mountPanel(id,label,html){
@@ -54,7 +51,6 @@
     // fast, from stop to full in about a second. It stops at neutral, and must
     // be let go before it passes to the other side.
     run(push,dt,state){
-      push=push||this.button||0;
       for(const step of this.taps.splice(0)){this.standing=false;this.blocked=this.push(step*.02);this.leverHeld=dt;}
       if(!push){this.blocked=false;this.leverHeld=0;if(this.standing&&state)this.standStill(state);}
       else if(!this.blocked){
@@ -93,15 +89,7 @@
       slider.oninput=()=>this.setThrottle(+slider.value/100);
       // The next key should steer the ship, not the slider.
       slider.onchange=()=>document.getElementById('sea').focus({preventScroll:true});
-      for(const b of root.querySelectorAll('[data-lever]')){
-        const step=+b.dataset.lever;
-        if(!step){b.onclick=()=>this.neutral();continue;}
-        // Held down, the button runs the lever exactly as the arrow keys do.
-        const release=()=>{if(this.button===step){this.button=0;this.blocked=false;this.leverHeld=0;}};
-        b.onpointerdown=e=>{b.setPointerCapture?.(e.pointerId);this.button=step;this.taps.push(step);this.api.wake();};
-        b.onpointerup=b.onpointercancel=b.onlostpointercapture=b.onblur=release;
-        b.onclick=e=>{if(e.detail===0)this.taps.push(step);};
-      }
+      root.querySelector('.lever-stop').onclick=()=>this.neutral();
     }
     showSlider(){
       const value=String(Math.round(this.order.throttle*100));
@@ -112,12 +100,15 @@
       const v=this.order.throttle,speed=Math.hypot(state.vx,state.vy)*1.943844;
       return this.standing?'Bremser':Math.abs(v)>=.03?(v>0?'Frem ':'Bak ')+Math.round(Math.abs(v)*100)+' %':speed>.4&&!fast?'Neutral · glider':'Neutral';
     }
-    showShaft(shaft){this.shaft.style.left=(shaft<0?50+shaft*50:50)+'%';this.shaft.style.width=Math.abs(shaft)*50+'%';}
+    showShaft(shaft){
+      const from=(50+Math.min(0,shaft)*50).toFixed(1)+'%',to=(50+Math.max(0,shaft)*50).toFixed(1)+'%',style=this.slider.style;
+      if(this.shown!==from+to){this.shown=from+to;style.setProperty('--from',from);style.setProperty('--to',to);}
+    }
   }
 
   class Bridge extends Lever{
     constructor(api){
-      super();this.api=api;this.order=fresh();this.held=new Set();this.leverHeld=0;this.taps=[];this.button=0;this.standing=false;
+      super();this.api=api;this.order=fresh();this.held=new Set();this.leverHeld=0;this.taps=[];this.standing=false;
       const $=id=>document.getElementById(id);this.mount('bridge','færgen glider');
       const panel=this.mountPanel('bridge','Kommandobro',PANEL);
       this.loadText=$('bridgeLoad');this.berthText=$('bridgeBerth');this.revsText=$('bridgeRevs');
@@ -139,7 +130,7 @@
     }
     get active(){return this.api.boat()==='ferry';}
     reset(state){this.order=fresh();this.held.clear();this.standing=false;this.leverHeld=0;this.taps=[];this.said=null;this.leaving=null;if(state?.motor?.moored){this.order.moor=true;this.order.ramp=state.motor.ramp>.5;}}
-    release(){this.held.clear();this.button=0;}
+    release(){this.held.clear();}
     toggle(name){
       // At any other quay she lies on ordinary mooring lines.
       if(name==='moor'&&this.api.moor?.(!this.order.moor)){this.order.throttle=0;this.standing=false;return;}

@@ -16,10 +16,6 @@ test('dock previews keep controls in bounds and restore B by default',async({pag
     await page.waitForFunction(()=>SAILING_GAME.state.time>.15);
     await expect(page.locator('html')).toHaveAttribute('data-dock',variant);
     await expect(page.locator('#sheetControl')).toBeEnabled();
-    if(variant!=='a'){
-      const synced=await page.locator('#sheetControl').evaluate(el=>el.style.getPropertyValue('--fill')===el.value+'%');
-      expect(synced).toBe(true);
-    }
     for(const width of [1440,1280,1200,390]){
       await page.setViewportSize({width,height:840});
       await expect(page.locator('#pose3')).toHaveText(width>850?'3 Hæng':'3');
@@ -93,7 +89,7 @@ test.describe('phone sailing',()=>{
     expect(await page.evaluate(()=>SAILING_GAME.scene.graphicsProfile.id)).toBe('low');
     const cdp=await page.context().newCDPSession(page);
     await page.locator('#dockMore').tap();
-    const buttons=['steerLeftKey','touchEase','touchHaul','steerRightKey'];
+    const buttons=['steerLeftKey','easeKey','haulKey','steerRightKey'];
     const point=async(id,finger)=>{
       const box=await page.locator('#'+id).boundingBox();
       return {x:box.x+box.width/2,y:box.y+box.height/2,id:finger};
@@ -109,7 +105,7 @@ test.describe('phone sailing',()=>{
         expect(box.x+box.width,id).toBeLessThanOrEqual(width);
         expect(box.y+box.height,id).toBeLessThanOrEqual(height);
       }
-      const [left,right,haul,ease]=await Promise.all(['steerLeftKey','steerRightKey','touchHaul','touchEase'].map((id,i)=>point(id,i+1)));
+      const [left,right,haul,ease]=await Promise.all(['steerLeftKey','steerRightKey','haulKey','easeKey'].map((id,i)=>point(id,i+1)));
       expect(left.x).toBeLessThan(right.x);
       expect(right.x).toBeLessThan(haul.x);
       expect(haul.x).toBeLessThan(ease.x);
@@ -122,7 +118,7 @@ test.describe('phone sailing',()=>{
       // Chromium's WebTouch backend can release one identified contact.
       await cdp.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[haul]});
       await cdp.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{...left,x:right.x,y:right.y}]});
-      await expect(page.locator('#touchHaul')).not.toHaveClass(/input-active/);
+      await expect(page.locator('#haulKey')).not.toHaveClass(/input-active/);
       await expect(page.locator('#steerLeftKey')).toHaveClass(/input-active/);
       await expect(page.locator('#steerRightKey')).not.toHaveClass(/input-active/);
       await page.waitForFunction(()=>SAILING_GAME.state.steerIntent===-1);
@@ -138,11 +134,11 @@ test.describe('phone sailing',()=>{
       await cdp.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[right]});
       await page.evaluate(()=>document.getElementById('helmCentre').click());
       await page.waitForFunction(()=>SAILING_GAME.state.steerIntent===0);
-      await expect(page.locator('#touchEase')).toHaveClass(/input-active/);
+      await expect(page.locator('#easeKey')).toHaveClass(/input-active/);
       const afterRelease=await page.evaluate(()=>SAILING_GAME.state.sheet);
       await page.waitForFunction(sheet=>SAILING_GAME.state.sheet<=Math.max(0,sheet-.012),afterRelease);
       await cdp.send('Input.dispatchTouchEvent',{type:'touchCancel',touchPoints:[]});
-      await expect(page.locator('#touchEase')).not.toHaveClass(/input-active/);
+      await expect(page.locator('#easeKey')).not.toHaveClass(/input-active/);
       await cdp.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[left,right,haul,ease]});
       await page.waitForFunction(()=>SAILING_GAME.state.steerIntent===0);
       const neutral=await page.evaluate(()=>SAILING_GAME.state.sheet);
@@ -151,7 +147,7 @@ test.describe('phone sailing',()=>{
       await cdp.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
     }
     const left=await point('steerLeftKey',1);
-    const ease=await point('touchEase',2);
+    const ease=await point('easeKey',2);
     const steer=page.locator('#steerLeftKey');
     await steer.evaluate(button=>button.addEventListener('gotpointercapture',event=>{
       button.dataset.testPointer=String(event.pointerId);
@@ -163,9 +159,9 @@ test.describe('phone sailing',()=>{
     await steer.evaluate(button=>button.releasePointerCapture(Number(button.dataset.testPointer)));
     await cdp.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{...left,y:left.y-44},ease]});
     await expect(steer).not.toHaveClass(/input-active/);
-    await expect(page.locator('#touchEase')).toHaveClass(/input-active/);
+    await expect(page.locator('#easeKey')).toHaveClass(/input-active/);
     await page.evaluate(()=>window.dispatchEvent(new Event('blur')));
-    await expect(page.locator('#touchEase')).not.toHaveClass(/input-active/);
+    await expect(page.locator('#easeKey')).not.toHaveClass(/input-active/);
     await cdp.send('Input.dispatchTouchEvent',{type:'touchCancel',touchPoints:[]});
     await page.evaluate(()=>window.dispatchEvent(new Event('focus')));
     await page.waitForFunction(()=>!SAILING_GAME.paused);
@@ -202,7 +198,7 @@ test.describe('phone sailing',()=>{
       const dock=await page.locator('#sailingDock').boundingBox();
       expect(dock.height/height,width+'x'+height).toBeLessThan(most);
       const boxes=[];
-      for(const id of ['steerLeftKey','steerRightKey','touchHaul','touchEase','sheetControl','dockMore','sailPlanToggle']){
+      for(const id of ['steerLeftKey','steerRightKey','haulKey','easeKey','sheetControl','dockMore','sailPlanToggle']){
         const box=await page.locator('#'+id).boundingBox();boxes.push([id,box]);
         expect(box.x,id).toBeGreaterThanOrEqual(dock.x);expect(box.x+box.width,id).toBeLessThanOrEqual(dock.x+dock.width);
         expect(box.y+box.height,id).toBeLessThanOrEqual(dock.y+dock.height);

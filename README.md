@@ -8,7 +8,7 @@ Se [grafikgennemgangen](gennemgang/grafik/README.md) for besætning, materialer,
 
 Se [vindgennemgangen](gennemgang/lae/README.md) for vindkort, kalibrering og prøvesejlads ud af læ.
 
-Bundbjælke **B** er standard. Hold ↓ eller ↑ ved skødet for at slække eller hale ind. Et kort tryk på ↓ slækker lidt; holder du tasten nede, løber skødet ud på omkring et halvt sekund. På brede skærme viser bjælken relativ vind og krængning. I kapsejlads erstatter afstanden til startlinjen krængningen under nedtællingen. Hvis den aktuelle fart og kurs fører skroget over linjen mellem bøjerne inden for 60 sekunder, vises også, hvor tidligt eller sent du rammer den. Under sejlads mod et mærke vises farten mod mærket (VMG).
+Midt i bundbjælken ses båden fra oven. Den orange pil er vinden, det grønne felt er der, hvor sejlet trækker bedst, og ét ord siger, om du skal hale ind eller slække. Træk i bommen på billedet, eller hold ↑ eller ↓. Et kort tryk på ↓ slækker lidt; holder du tasten nede, løber skødet ud på omkring et halvt sekund. Krænger båden for meget, flytter det grønne felt sig ud, så du slækker. Går motoren, viser det samme billede skruen, og ↑ og ↓ giver kraft frem og bak. Billedet og tasterne er ens på alle både ([assets/helm-view.js](assets/helm-view.js)). På brede skærme viser bjælken relativ vind og krængning. I kapsejlads erstatter afstanden til startlinjen krængningen under nedtællingen. Hvis den aktuelle fart og kurs fører skroget over linjen mellem bøjerne inden for 60 sekunder, vises også, hvor tidligt eller sent du rammer den. Under sejlads mod et mærke vises farten mod mærket (VMG).
 
 Vælg **Vejr → Kort sø** eller **Grov sø** og **Kamera → Side** for at se Laserjollens vandkontakt. Søvalget ændrer bølgehøjde og kort sø og bevarer vindindstillingerne. Se [klippet fra Lyø](gennemgang/bundbjaelke/soegangen.mp4) eller [sammenlign de fire bundbjælker](gennemgang/bundbjaelke/index.html). Du kan stadig afprøve `/?dock=a`, `/?dock=b`, `/?dock=c` og `/?dock=d` uden at gemme valget.
 
@@ -217,14 +217,14 @@ Hver båd viser kun det udstyr, den har. Knapperne ligger i bundbjælken. Alt ka
 | O | Bomsikring | | | ja | | |
 | J | Sværd | ja | | | | |
 | U | Ror op og ned | ja | | | | |
-| M | Motor til og fra. Sejlene tages ned og sættes igen | | | ja | | altid til |
+| M | Motor til og fra. Sejlene tages ned og sættes igen | | ja | ja | | altid til |
 | P | Autopilot | | | ja | | ja |
 | Y, 8, 9 | Anker, kortere og længere line | ja | ja | ja | ja | ja |
 | 4 | Fortøj ved bro | ja | ja | ja | ja | M |
 | 6 | Fendere | | ja | ja | | ja |
 | 5 | Bøje | | | ja | | |
 
-Når motoren er til, styres Turbåd 43 som færgen: ↑ og ↓ flytter gashåndtaget og standser i neutral, N eller mellemrum er neutral, og X bremser. Håndtaget er det samme på begge både og ligger i `assets/ferry-bridge.js`; `assets/engine-lever.js` tilføjer sejlene. Trykker du M igen, sættes de sejl, der stod før, og blæser det 10 m/s eller mere, foreslår spillet et reb.
+Når motoren er til, styres Turbåd 43 og Racer 32 som færgen: ↑ og ↓ flytter gashåndtaget og standser i neutral, N eller mellemrum er neutral, og X bremser. Håndtaget er det samme på begge både og ligger i `assets/ferry-bridge.js`; `assets/engine-lever.js` tilføjer sejlene. Trykker du M igen, sættes de sejl, der stod før, og blæser det 10 m/s eller mere, foreslår spillet et reb.
 
 Værktøjerne står samlet i `assets/gear-panel.js`, og `assets/gear-view.js` tegner udstyret på båden. `assets/gear-dock.js` samler knapperne i bundbjælken: ét felt for hver gruppe (Sejltrim, Sværd og ror, Havn), som folder ud over bjælken ligesom Reb. `assets/part-grips.js` ved, hvor på båden hver del sidder, `assets/part-actions.js` giver en liste over alt, delen kan, og `assets/part-card.js` viser listen som et kort ved delen. Kræfterne er beskrevet i `docs/udstyr.md`, og ordrerne i `docs/udstyr-aftale.md`.
 

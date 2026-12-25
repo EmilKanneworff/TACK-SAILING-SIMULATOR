@@ -1,0 +1,118 @@
+/* The middle of the dock on every boat: the sails or the engine lever on top,
+   the boat from above, one word about the sheet or the engine, and four keys
+   that lie as they do on the keyboard. helm-view.js draws the boat. */
+#sailingDock > .trim-card{grid-template-columns:118px 134px;justify-content:center;align-content:center;align-items:center;gap:3px 14px}
+.trim-card > :is(.card-heading,#bridgeLever,#engineLever){grid-area:1/1/2/-1}
+:is(#bridgeLever,#engineLever){display:none}
+.ferry-mode #bridgeLever,.engine-mode #engineLever{display:block}
+.helm-picture{grid-area:2/1/4/2;width:108px;justify-self:center;cursor:grab;touch-action:none;border-radius:14px}
+.helm-picture:active{cursor:grabbing}
+.helm-picture svg{display:block;width:100%;height:auto;aspect-ratio:1;overflow:visible}
+:is(.lever-mode .helm-picture,#sheetControl:disabled + .helm-picture){cursor:default}
+/* The sheet's own slider is the picture. It still takes the keyboard's focus. */
+#sheetControl{grid-area:2/1/4/2;width:100%;min-width:0;height:auto;align-self:stretch;margin:0;opacity:0;pointer-events:none}
+#sheetControl:focus-visible + .helm-picture{outline:2px solid var(--orange);outline-offset:-2px}
+.lever-mode #sheetControl{display:none}
+.helm-word{grid-area:2/2;display:grid;justify-items:center;align-content:center;gap:1px;min-height:35px;text-align:center}
+.helm-word > b{font-size:16px;font-weight:700;line-height:1.15;color:var(--cream);font-variant-numeric:tabular-nums}
+.helm-word :is(#bridgeOrder,#engineOrder),.lever-mode .helm-word :is(#trimWord,.helm-sheet),.lever-mode #sheetHint{display:none}
+.ferry-mode #bridgeOrder,.engine-mode #engineOrder{display:block}
+.trim-card:is([data-trim=haul],[data-trim=ease]) #trimWord{color:#ffad76}
+.trim-card[data-trim=good] #trimWord{color:#92eddb}
+.trim-card[data-trim=""] #trimWord{font-size:12px;font-weight:600;color:#c9dcdc}
+.helm-small,.helm-small *{font-size:11px;line-height:14px;font-weight:500;color:#b9d2d2;white-space:nowrap;font-variant-numeric:tabular-nums}
+.helm-small b{color:#d9e9e8;font-weight:600}
+.helm-rudder{grid-area:4/1;justify-self:center}
+#sheetHint{grid-area:4/2;justify-self:center}
+.helm-keys{grid-area:3/2;justify-self:center;display:grid;grid-template-columns:repeat(3,36px);gap:4px}
+.helm-keys #haulKey{grid-area:1/2}.helm-keys #steerLeftKey{grid-area:2/1}.helm-keys #easeKey{grid-area:2/2}.helm-keys #steerRightKey{grid-area:2/3}
+.hold-control,.hold-control *{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+#sailingDock .helm-keys button{display:grid;place-items:center;align-content:center;width:100%;min-width:0;height:30px;padding:0;border:1px solid #6b8a8f;border-radius:8px;background:#a0d0d014;color:var(--cream);font-size:15px;line-height:1;touch-action:none}
+#sailingDock .helm-keys button:hover:not(:disabled){border-color:#92eddb}
+#sailingDock .helm-keys button:disabled{opacity:.4;cursor:default}
+#sailingDock .helm-keys button.input-active{background:#92eddb;border-color:#92eddb;color:#092833}
+body:not(.lever-mode) .trim-card[data-trim=haul] .helm-keys #haulKey:not(.input-active),
+body:not(.lever-mode) .trim-card[data-trim=ease] .helm-keys #easeKey:not(.input-active){border-color:#ffad76;color:#ffad76;box-shadow:0 0 0 1px #ffad76}
+
+.hv-hull{fill:#a0d0d02e;fill-rule:evenodd;stroke:#d6e6e4;stroke-width:1.8;stroke-linejoin:round}
+.hv-wind{fill:#ffad76}
+.hv-good{fill:#92eddb59;stroke:#92eddb;stroke-width:1.6}
+.hv-sail{fill:none;stroke:#8fb1b5;stroke-width:3;stroke-linecap:round}
+[data-sail=main] circle{fill:#d6e6e4}
+.chosen .hv-sail{stroke:#fff;stroke-width:4.5}
+[data-trim=good] .chosen .hv-sail{stroke:#92eddb}
+.hv-rudder{stroke:#7fc7f0;stroke-width:4;stroke-linecap:round}
+:is(.hv-push,.hv-bow){fill:#92eddb}
+.hv-push.astern{fill:#ffad76}
+
+/* The engine lever stands where the sails were. */
+.bridge-lever{display:flex;align-items:center;gap:9px}
+#sailingDock .bridge-lever input{
+ flex:1;min-width:0;height:5px;margin:0;border-radius:3px;
+ background:linear-gradient(90deg,transparent calc(50% - 1px),#d6e6e4 0,#d6e6e4 calc(50% + 1px),transparent 0),linear-gradient(90deg,#41626c var(--from,50%),#7be3ce 0,#7be3ce var(--to,50%),#41626c 0);
+}
+#sailingDock .bridge-lever .lever-stop{height:30px;padding:0 11px;border:1px solid #6b8a8f;border-radius:8px;background:#a0d0d014;color:var(--cream);font-size:12px}
+#sailingDock .bridge-lever .lever-stop:hover{border-color:#92eddb}
+
+/* A small window keeps the picture, the word and the keys. */
+@media(max-width:480px) and (max-height:700px) and (pointer:fine){
+ #sailingDock > .trim-card{grid-template-columns:84px 120px;gap:2px 12px}
+ .helm-picture{width:80px}
+ .trim-card > :is(.helm-rudder,#sheetHint){display:none}
+ .helm-keys button{height:27px!important}
+ #sailingDock{row-gap:4px}
+ :root{--small-chart-height:100px}
+ #hud .coach{width:calc(100vw - 170px)}
+ :root #hud .tools{grid-template-columns:repeat(3,46px);justify-content:end;width:146px;gap:4px}
+ :root #hud .tools #dockToggle{grid-column:3}
+}
+
+/* A phone: two keys for each thumb, and the boat between them. */
+@media(pointer:coarse) and (max-width:1000px){
+ #sailingDock > .trim-card{grid-template-columns:repeat(2,minmax(46px,1fr)) minmax(60px,88px) repeat(2,minmax(46px,1fr));justify-content:stretch;gap:5px 8px;border:0;padding-top:0}
+ .trim-card > :is(.card-heading,#bridgeLever,#engineLever){grid-area:1/1/2/4;justify-self:start}
+ .trim-card > :is(#bridgeLever,#engineLever){justify-self:stretch}
+ .bridge-lever .dock-label{display:none!important}
+ #sailingDock .bridge-lever input{height:9px}
+ #sailingDock .bridge-lever .lever-stop{height:44px}
+ .helm-word{grid-area:1/4/2/6;min-height:44px}
+ :is(.helm-rudder,#sheetHint){display:none}
+ .helm-picture{grid-area:2/3;width:min(100%,10dvh)}
+ #sheetControl{grid-area:2/3}
+ .helm-keys{display:contents}
+ #sailingDock .helm-keys button{height:clamp(64px,10dvh,78px);gap:3px;border-radius:12px;background:#274751;border-color:#52717a;font-size:20px}
+ #sailingDock .helm-keys button.input-active{background:#92eddb;color:#092833}
+ .helm-keys .touch-action{display:block;font-size:12px;line-height:1.2}
+ .helm-keys #steerLeftKey{grid-area:2/1}.helm-keys #steerRightKey{grid-area:2/2}.helm-keys #haulKey{grid-area:2/4}.helm-keys #easeKey{grid-area:2/5}
+ /* Under engine the harbour gear waits behind Mere, as it does under sail. */
+ body.lever-mode:not(.dock-open) #sailingDock #gearDock{display:none}
+ body.lever-mode:not(.dock-open) .bridge-buttons{grid-template-columns:repeat(5,auto)}
+ body.lever-mode:not(.dock-open) .bridge-buttons button{padding-inline:3px}
+}
+@media(pointer:coarse) and (max-width:1000px) and (orientation:portrait){
+ body:not(.dock-open) #sailingDock{row-gap:2px}
+}
+/* On its side it is one low band: the readings over the sails, all between the
+   thumbs. What Mere opens lies in low rows above it. */
+@media(pointer:coarse) and (max-width:1000px) and (orientation:landscape){
+ html:root #sailingDock{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr)!important;gap:4px 8px;padding:4px 8px}
+ html:root #sailingDock > .trim-card{grid-area:4/1/5/3!important;grid-template-columns:76px 76px 78px minmax(0,1fr) auto 76px 76px;grid-template-rows:36px 38px;gap:4px 8px}
+ html:root #sailingDock .dock-navigation{position:absolute;z-index:1;left:262px;right:176px;top:auto;bottom:44px;border:0;padding-bottom:0!important}
+ html:root #sailingDock .dock-fittings{grid-area:2/1/3/3;border:0;padding-top:0}
+ html:root #sailingDock :is(.sailing-readings,#flightCompact,#reefArea){display:none}
+ .trim-card > :is(.card-heading,#bridgeLever,#engineLever){grid-area:2/4}
+ .helm-word{grid-area:2/5;min-height:0}
+ :is(.helm-picture,#sheetControl){grid-area:1/3/3/4;width:100%}
+ #sailingDock .helm-keys button{height:78px}
+ .helm-keys #steerLeftKey{grid-area:1/1/3/2}.helm-keys #steerRightKey{grid-area:1/2/3/3}.helm-keys #haulKey{grid-area:1/6/3/7}.helm-keys #easeKey{grid-area:1/7/3/8}
+ #sailingDock .bridge-lever .lever-stop{height:38px}
+ .card-heading .sheet-sails:not([hidden]){display:flex}
+ .card-heading .sheet-sails button{height:38px}
+}
+/* No room for the boat between the thumbs. */
+@media(pointer:coarse) and (max-width:780px) and (orientation:landscape){
+ html:root #sailingDock > .trim-card{grid-template-columns:76px 76px 0 minmax(0,1fr) auto 76px 76px;column-gap:7px}
+ html:root #sailingDock .dock-navigation{left:174px;right:174px}
+ :is(.helm-picture,.card-heading .sheet-sails:not([hidden])){display:none}
+}
+@media(forced-colors:active){.helm-picture svg{forced-color-adjust:none;background:#0b2230;border-radius:14px}}

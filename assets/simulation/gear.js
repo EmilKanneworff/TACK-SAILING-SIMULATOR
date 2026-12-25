@@ -18,7 +18,7 @@ const config=s=>root.SailingBoats.get(typeof s==='string'?s:s.boatId);
 
 const GEAR={
  laser:['board','rudder','anchor','release','vang','berth'],
- dinghy:['anchor','release','heaveTo','vang','traveller','furl','berth','fenders'],
+ dinghy:['anchor','release','heaveTo','vang','traveller','engine','furl','berth','fenders'],
  yacht:['anchor','release','heaveTo','vang','traveller','preventer','pilot','mooring','engine','furl','berth','fenders'],
  ac75:['anchor','release','berth'],
  ac72:['anchor','release','berth'],
@@ -63,9 +63,16 @@ const FENDER={
 // How long the crew hauls before they say what is wrong.
 const BERTH_SECONDS=25;
 const LINE_ORDER=[[.42,.22],[-.42,-.22],[.20,-.32],[-.20,.32]];
-// Yacht: 37.5 kW saildrive diesel with a three-blade folding propeller.
-const ENGINE={revs:19.6,diameter:.46,kt0:.300,kt1:.360,wake:.08,astern:.45,idle:.28,spoolSeconds:2.2,reverseSeconds:1.3,clutchSeconds:.6,
- idleDrag:7,sternDrag:110,walkAstern:.045,walkAhead:.008,race:.42,position:{x:-2.3,y:-1.02,z:0},idleRpm:850,maxRpm:3000,startRate:620};
+// Auxiliary diesels on a saildrive. The yacht has 37.5 kW and a three-blade
+// folding propeller. The Racer has about 10 kW and a small two-blade one, for
+// the harbour only: a boat like the J/99 carries such an engine, while a Melges
+// 32 hangs a 10 hp outboard on the stern. Propeller figures are estimates, set
+// so that full power gives each boat close to her hull speed.
+const DIESEL={wake:.08,idle:.28,spoolSeconds:2.2,reverseSeconds:1.3,clutchSeconds:.6,race:.42,idleRpm:850,startRate:620};
+const ENGINE={
+ yacht:{...DIESEL,revs:19.6,diameter:.46,kt0:.300,kt1:.360,astern:.45,idleDrag:7,sternDrag:110,walkAstern:.045,walkAhead:.008,position:{x:-2.3,y:-1.02,z:0},maxRpm:3000},
+ dinghy:{...DIESEL,revs:20,diameter:.38,kt0:.225,kt1:.300,astern:.45,spoolSeconds:1.6,idleDrag:3,sternDrag:80,walkAstern:.035,walkAhead:.006,position:{x:-1.75,y:-.80,z:0},maxRpm:3200}
+};
 // Buoys lie just outside the harbours, with room to swing, in 13-14 m of water
 // and at least 85 m from the routes and marks on the chart.
 const buoys=[['faaborg-1','Faaborg 1',133,-140],['faaborg-2','Faaborg 2',313,-110],['dyreborg-1','Dyreborg 1',-286,-611],
@@ -204,7 +211,7 @@ function prepare(s,c,env,dt,ctrl,order,rescue){
   const jammed=ask.fenders&&g.fenders>.8&&g.fenders<1&&s.ground?.fenders?.press.some(x=>x>.5);
   follow('fenders',ask.fenders?jammed?.98:1:0,0,.28);
  }
- if(has(c,'engine'))engineOrder(g,down?0:ask.engine,dt);
+ if(has(c,'engine'))engineOrder(g,ENGINE[c.id],down?0:ask.engine,dt);
  if(c.kind!=='motor')sheets(s,c,g,ask,out,down,dt);
  if(has(c,'preventer'))preventer(s,c,g,ask.preventer&&!down);
  if(has(c,'pilot'))autopilot(s,c,g,ask.pilot,out,env,down,dt);
@@ -222,9 +229,9 @@ function prepare(s,c,env,dt,ctrl,order,rescue){
 }
 // Null is a stopped engine and 0 one that idles in neutral. The starter turns
 // it for a good second before it runs, and only a running engine takes a gear.
-function engineOrder(g,order,dt){
+function engineOrder(g,p,order,dt){
  if(order==null&&!g.engine)return;
- const e=g.engine??={order:0,shaft:0,thrust:0,wash:0,rpm:0},p=ENGINE;
+ const e=g.engine??={order:0,shaft:0,thrust:0,wash:0,rpm:0};
  e.order=clamp(finite(order)?order:0,-1,1);
  const asked=Math.abs(e.order),runs=e.rpm>=p.idleRpm*.95,target=asked<.04||!runs?0:Math.sign(e.order)*mix(p.idle,1,(asked-.04)/.96),against=target*e.shaft<0;
  const pace=against?p.reverseSeconds:target&&Math.abs(e.shaft)<p.idle?p.clutchSeconds/p.idle:p.spoolSeconds;
@@ -813,7 +820,7 @@ function load(s,c,a,env,dt,other){
  const pull=(point,x,y,z)=>add(point,x*a.fx+y*a.fy,x*a.rx+y*a.ry,z);
  anchorLoad(s,c,g,a,dt,pull);mooringLoad(s,c,g,a,dt,pull);berthLoad(s,c,g,a,dt,pull);
  if(g.engine){
-  const e=g.engine,p=ENGINE,u=(s.vx-(s.waterX||0))*a.fx+(s.vy-(s.waterY||0))*a.fy;
+  const e=g.engine,p=ENGINE[c.id],u=(s.vx-(s.waterX||0))*a.fx+(s.vy-(s.waterY||0))*a.fy;
   const screw=root.SailingFerry.propeller(p,c.waterDensity,e.shaft,u);
   // Ventilated or out of the water it only spins.
   const wet=smooth(.02,.3,-P.bodyPoint(s,p.position).z);

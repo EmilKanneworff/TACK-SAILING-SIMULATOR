@@ -372,7 +372,7 @@
       if(!this.wash){
         if(!running)return;
         this.wash=new (washClass())(this.scene);this.motor={shaft:0,running:false};
-        this.wash.waterMesh.name='yacht-wash';this.wash.smokeMesh.name='yacht-exhaust';
+        this.wash.waterMesh.name='engine-wash';this.wash.smokeMesh.name='engine-exhaust';
       }
       this.motor.shaft=shaftOf(e);this.motor.running=running;
       if(running||this.wash.live||this.wash.smokeMesh.visible)this.wash.update(this.scene,s,step,env,this.motor);

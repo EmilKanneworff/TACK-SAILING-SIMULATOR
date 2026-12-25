@@ -17,11 +17,9 @@
       this.panel=panel;this.dock=panel.layout;this.actions=new global.TackPartActions(panel,api);
       this.shown=null;this.map=null;this.views=new Map();
       this.lines=node('svg',{id:'partLines',class:'part-lines','aria-hidden':'true'});$('hud').append(this.lines);
-      this.button=make('button',{id:'partsButton',type:'button','aria-pressed':'false','aria-label':'Vis, hvad der kan trykkes på',title:'Vis, hvad der kan trykkes på',html:HAND});
+      this.button=make('button',{id:'partsButton',type:'button','aria-pressed':'false','aria-label':'Vis, hvad der kan trykkes på',title:'Vis, hvad der kan trykkes på',class:'icon icon-text parts-toggle',html:HAND+'<span>Bådens dele</span>'});
       this.button.onclick=event=>{const on=this.reveal(!this.map);if(event.detail)panel.api.focusSea();else if(on)this.map.items[0]?.label.focus({preventScroll:true});};
-      // On a phone the edge of the dock is full, so there it stands in the menu.
-      const settle=()=>{this.button.className=TOUCH.matches?'icon parts-toggle':'dock-toggle parts-toggle';if(TOUCH.matches)document.querySelector('#hud .tools').append(this.button);else $('dockToggle').after(this.button);};
-      settle();TOUCH.addEventListener('change',settle);
+      document.querySelector('#hud .tools').append(this.button);
       addEventListener('resize',()=>{this.at=null;this.dock.place();if(this.map)this.arrange();});
     }
     get scene(){return this.panel.api.scene();}
@@ -148,7 +146,7 @@
     // On a phone the card may lie over the readings, but never over the keys.
     room(){
       const boxOf=id=>{const box=$(id)?.getBoundingClientRect();return box?.height?box:null;},dock=boxOf('sailingDock');
-      const floor=TOUCH.matches?boxOf('steerLeftKey')||dock:dock||boxOf('slimDock')||boxOf('dockToggle');
+      const floor=TOUCH.matches?boxOf('steerLeftKey')||dock:dock||boxOf('slimDock');
       this.floor=dock?dock.top:innerHeight;
       return {left:8,top:8,right:innerWidth-8,bottom:(floor?floor.top:innerHeight)-8};
     }
@@ -163,7 +161,7 @@
     choose(room,width,height){
       const G=global.TackPartGrips,part=G.locate(this.scene,this.shown,this.floor)||this.from||{x:innerWidth/2,y:room.bottom/2},{hull,rig}=G.outline(this.scene)||{hull:{left:part.x-60,right:part.x+60,top:part.y-40,bottom:part.y+40}},gap=26;
       const things=[[hull,7],[rig||hull,.5]];
-      for(const [selector,weight] of [['#hud .tools',2],['#courseCard',.6],['#coach',1],['#sailingDock',.4],['.dock-toggle',9]])for(const e of document.querySelectorAll(selector)){const box=e.getBoundingClientRect();if(box.height)things.push([box,weight]);}
+      for(const [selector,weight] of [['#hud .tools',2],['#courseCard',.6],['#coach',1],['#sailingDock',.4]])for(const e of document.querySelectorAll(selector)){const box=e.getBoundingClientRect();if(box.height)things.push([box,weight]);}
       const xs=[hull.right+gap,hull.left-gap-width,part.x+gap,part.x-gap-width,(rig||hull).right+gap,(rig||hull).left-gap-width,part.x-width/2,room.left,room.right-width],ys=[part.y-height/2,part.y-44,hull.top-gap-height,hull.bottom+gap,room.top,room.bottom-height-30,room.bottom-height];
       // A sail is large, and much of it still shows behind the card.
       const hides=this.panel.tool(this.shown)?.sail?12:60;let best=null,least=Infinity;
