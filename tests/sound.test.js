@@ -190,12 +190,15 @@ test('water along the hull: lapping at rest, a rush with the speed, and gone whe
     out.flight = await run(t => sails(t, 'ac75', 14, 6, { foiling: { hullWetFraction: t < 2 || t > 4 ? .3 : 0, liftFraction: 1 } }), [[1, 2], [3, 4], [5, 6]]);
     // The same blow on four hulls, once each second.
     for (const boat of ['racer', 'yacht', 'ac75', 'rib', 'mahogni']) { const blow = t => t % 1 > .5 && t % 1 < .56, hard = TackHullAudio.HULLS[boat].hard; out['slap ' + boat] = (await run(t => sails(t, boat, .1, 1, hard ? { hydro: { slamSeverity: blow(t) ? hard : 0 }, ...(boat === 'ac75' ? { foiling: { hullWetFraction: .3, liftFraction: 0, slamSeverity: blow(t) ? hard : 0 } } : {}) } : { motor: { wetArea: 3, slam: blow(t) ? 3 : 0, engines: [0, 1].map(() => ({ rpm: 0, shown: 0, gear: 0, load: 0, wet: 1, under: 1, exhaust: 1, thrust: 0 })) } }), [[.6, 1.45], [1.5, 1.8], [2.5, 2.8]], 60)).slice(1); }
+    // Thrown off at 1 s, the rider lands half a second later.
+    out.thrown = (await run(t => sails(t, 'jetski', .1, 1, { motor: { wetArea: 1, slam: 0, engines: [{ rpm: 0, shown: 0, gear: 0, load: 0, wet: 1, under: 1, exhaust: 1, thrust: 0 }], rider: { on: t < 1, away: Math.max(0, t - 1) } } }), [[.6, 1.4], [1.5, 2]], 60)).map(w => w.loud);
     return out;
   }, onboard);
   for (const boat of ['racer', 'dinghy', 'yacht', 'ac75', 'ac72', 'ferry', 'windsurfer']) { const [rest, slow, fast] = heard[boat]; expect(rest, boat + ' at rest').toBeGreaterThan(.0008); expect(slow, boat + ' never falls silent on the way').toBeGreaterThan(rest * .6); expect(fast, boat + ' fast').toBeGreaterThan(slow * 1.4); }
   const [wet, clear, again] = heard.flight; expect(clear.loud).toBeLessThan(wet.loud * .25); expect(clear.loud).toBeGreaterThan(wet.loud * .01); expect(again.loud).toBeGreaterThan(wet.loud * .8);
   // Rubber thuds, a light shell knocks.
   for (const name of ['slap racer', 'slap yacht', 'slap ac75', 'slap rib', 'slap mahogni']) for (const w of heard[name]) expect(w.loud, name).toBeGreaterThan(.006);
+  expect(heard.thrown[1]).toBeGreaterThan(heard.thrown[0] * 3);
   expect(heard['slap racer'][0].high).toBeGreaterThan(heard['slap rib'][0].high * .9);
   expect(page.errors).toEqual([]);
 });

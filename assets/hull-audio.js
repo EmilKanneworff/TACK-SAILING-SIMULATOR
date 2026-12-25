@@ -45,7 +45,7 @@ function create(ctx,out,{noise}){
  const knock=gain(out),knockTone=filter('lowpass',170,1.3,knock),body=gain(out),shell=filter('bandpass',90,3.2,gain(body,3.4)),ring=ctx.createOscillator();noise.connect(knockTone);noise.connect(shell);ring.frequency.value=90;ring.connect(gain(body,.22));ring.start();
  const hiss=gain(out),hissTone=filter('bandpass',2400,2.4,hiss),song=gain(out),low=ctx.createOscillator(),high=ctx.createOscillator();noise.connect(hissTone);low.connect(song);high.connect(gain(song,.4));low.start();high.start();
  const k={base:new Knob(base.gain,0,.02),tone:new Knob(baseTone.frequency,undefined,.03),hiss:new Knob(hiss.gain,0,.02),hissTone:new Knob(hissTone.frequency,undefined,.02),song:new Knob(song.gain,0,.02),low:new Knob(low.frequency,300,.004),high:new Knob(high.frequency,900,.004),knock:new Knob(knock.gain,0),body:new Knob(body.gain,0)};
- const roll=Bank.dice(5107);let boat=null,force=0,struck=null,struckAt=-9,last=-1,over=false,rig=0,swim=0,ready=false,seen=0,peak=0;
+ const roll=Bank.dice(5107);let boat=null,force=0,struck=null,struckAt=-9,last=-1,over=false,rig=0,swim=0,gone=0,ready=false,seen=0,peak=0;
  // A blow on the bottom. Every one is a little different.
  function slap(kind,f,t){
   const q=SLAPS[kind],h=HULLS[boat],soft=mix(.75,1.15,roll());
@@ -60,7 +60,7 @@ function create(ctx,out,{noise}){
   feel(s){const v=number(s.motor?s.motor.slam:s.foiling?s.foiling.slamSeverity:s.hydro?.slamSeverity);if(v>peak)peak=v;},
   update(s,on,waves){
    const t=ctx.currentTime,h=HULLS[s.boatId];if(!h||!on){lap.to(0,1,.1,t);flow.to(0,1,.1,t);fast.to(0,1,.1,t);k.base.to(0,.1,t);k.hiss.to(0,.1,t);k.song.to(0,.1,t);force=0;return;}
-   if(boat!==s.boatId){boat=s.boatId;over=!!s.capsized;rig=1;swim=number(s.crewSwim);force=9;}
+   if(boat!==s.boatId){boat=s.boatId;over=!!s.capsized;rig=1;swim=number(s.crewSwim);gone=9;force=9;}
    const m=s.motor,flight=s.foiling,V=Math.hypot(number(s.vx),number(s.vy));
    // How much of her is in the water: a foiler's hull, or a planing bottom.
    const wet=flight?Math.sqrt(clamp(number(flight.hullWetFraction)*3)):m&&m.wetArea!=null?smooth(.02,.5,m.wetArea):1;
@@ -87,6 +87,8 @@ function create(ctx,out,{noise}){
    if(s.capsized&&!over&&!m?.act)Bank.shot(ctx,'plask-1',out,{gain:.95,rate:h.splash*mix(.95,1.05,roll())});over=!!s.capsized;
    const wetRig=number(s.hydro?.rigWet);if(wetRig>.02&&rig<=.02&&!m)Bank.shot(ctx,'plask-2',out,{gain:.35+.4*clamp(Math.abs(number(s.heelRate))/2),rate:h.splash*mix(1,1.12,roll())});rig=wetRig;
    const swims=number(s.crewSwim);if(swims>.5&&swim<=.5&&!m?.act)Bank.shot(ctx,'plask-3',out,{gain:.6,rate:mix(1,1.15,roll())});swim=swims;
+   // The rider of a jetski is in the air for half a second before he lands in it.
+   const away=m?.rider&&!m.act&&!m.rider.on?number(m.rider.away):0;if(away>.5&&gone<=.5)Bank.shot(ctx,'plask-3',out,{gain:.75,rate:mix(.95,1.1,roll())});gone=away;
   }
  };
 }
