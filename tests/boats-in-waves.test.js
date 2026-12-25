@@ -10,12 +10,12 @@
 const test=require('node:test'),assert=require('node:assert/strict');
 const {createSimulation}=require('../assets/simulation/node.js');
 const G=9.81,DEG=Math.PI/180;
-const wave={a:0,k:1};
-// Head seas on a boat that points along +x.
+const wave={a:0,k:1,way:-1};
+// Head seas on a boat that points along +x, or following seas with way 1.
 const sea=(x,y,t,env,depth=0)=>{
-  const {k}=wave,a=wave.a*Math.min(1,t/6),w=Math.sqrt(G*k),q=-k*x-w*t,sin=Math.sin(q),cos=Math.cos(q),down=Math.exp(-k*Math.max(0,depth||0));
-  return {height:a*sin,dx:-a*k*cos,dy:0,velocity:-a*w*cos,waterVx:-a*w*sin*down,waterVy:0,waterVz:-a*w*cos*down,
-    waterAx:a*w*w*cos*down,waterAy:0,waterAz:-a*w*w*sin*down,curvature:a*k*k*sin};
+  const {k,way}=wave,a=wave.a*Math.min(1,t/6),w=Math.sqrt(G*k),q=way*k*x-w*t,sin=Math.sin(q),cos=Math.cos(q),down=Math.exp(-k*Math.max(0,depth||0));
+  return {height:a*sin,dx:way*a*k*cos,dy:0,velocity:-a*w*cos,waterVx:way*a*w*sin*down,waterVy:0,waterVz:-a*w*cos*down,
+    waterAx:-way*a*w*w*cos*down,waterAy:0,waterAz:-a*w*w*sin*down,curvature:a*k*k*sin};
 };
 const sim=createSimulation({water:sea}),P=sim.physics;
 const calmEnv=id=>({...P.DEFAULT_ENV,boatId:id,speed:0,direction:0,gusts:0,waveHeight:0,chop:0,shelter:false,difficulty:'hard',autoBalance:false,ironsHelp:false});
@@ -24,10 +24,10 @@ const drive=(s,env)=>P.step(s,{steer:0,trim:0,crewPose:1,crewInput:0,crew:0},env
 
 // Free to heave and pitch, everything else held. Heave per wave amplitude,
 // pitch per wave slope, the bow's acceleration in g and the mean force ahead.
-function tow(id,froude,ratio,steepness=.03){
+function tow(id,froude,ratio,steepness=.03,way=-1){
   const L=waterline(id),U=froude*Math.sqrt(G*L),env=calmEnv(id);
-  let T=4;
-  if(ratio){wave.k=2*Math.PI/(ratio*L);wave.a=steepness*ratio*L/2;T=2*Math.PI/(Math.sqrt(G*wave.k)+wave.k*U);}else wave.a=0;
+  let T=4;wave.way=way;
+  if(ratio){wave.k=2*Math.PI/(ratio*L);wave.a=steepness*ratio*L/2;T=2*Math.PI/Math.abs(Math.sqrt(G*wave.k)-way*wave.k*U);}else wave.a=0;
   const s=sim.createBoat(id,{x:0,y:-9000,theta:0,sheet:0,crewPose:1,vx:U},env),bow=P.configFor(id).hullSections.at(-1)[0];
   const settle=Math.round(Math.max(14,7*T)*60),count=Math.round(6*T*60),turn=2*Math.PI/T/60;
   const heave=[0,0],pitch=[0,0];let square=0,ahead=0,before=0;
@@ -105,5 +105,18 @@ test('pitching costs speed, most in waves near her own length',()=>{
     // The models lost .16 to .34 in these units near the peak.
     assert.ok(near2>.07&&near2<.40,`${id}: ${near2.toFixed(2)}`);
     assert.ok(long2>=0&&long2<.5*near2,`${id}: ${long2.toFixed(3)} in long waves`);
+  }
+});
+
+test('short waves take little of her speed, and following waves give her next to none',()=>{
+  // The waves that the slices of a long hull send out cancel each other. Added
+  // up along the hull (Maruo 1960) they leave .05 of these units in head seas
+  // and .03 in following seas. Every slice on its own would give .16 and .29.
+  for(const id of ['yacht','dinghy']){
+    const L=waterline(id),unit=1025*G*L*(.03*.75*L/2)**2;
+    const head=(tow(id,.325,0).ahead-tow(id,.325,.75).ahead)/unit;
+    const following=(tow(id,.2,.75,.03,1).ahead-tow(id,.2,0).ahead)/unit;
+    assert.ok(head>.02&&head<.11,`${id} in head seas: ${head.toFixed(3)}`);
+    assert.ok(Math.abs(following)<.08,`${id} in following seas: ${following.toFixed(3)}`);
   }
 });

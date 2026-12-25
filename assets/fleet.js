@@ -108,9 +108,12 @@ class Fleet {
   if(predict)this.pending.push({seq,control:{...control},dt});
   const old=this.lastControl;
   // Send small analogue changes on the network cadence, and key changes
-  // immediately so a quick tap can reach an authority tick.
+  // immediately so a quick tap can reach an authority tick. A held key moves
+  // the tiller a little in every step. Sixty messages a second of that queue up
+  // at a busy server, and the helm then arrives there seconds late.
   const changed=!old||old.crewInput?.order!==control.crewInput?.order||old.crewInput?.epoch!==control.crewInput?.epoch||
-   ['steer','steerDigital','trimKey','sheetTarget','crewPose','crew','spinnaker','downwindType'].some(key=>old[key]!==control[key]);
+   ['steerDigital','trimKey','crewPose','crew','spinnaker','downwindType'].some(key=>old[key]!==control[key])||
+   ['steer','sheetTarget'].some(key=>old[key]!==control[key]&&!(Math.abs(old[key]-control[key])<.2&&old[key]*control[key]>0));
   if(changed||now-this.lastInput>=50){
    this.lastInput=now;
    this.lastControl=control;
@@ -280,7 +283,9 @@ class Fleet {
     actor.boatRoot.position.set(draw.x,draw.heave,-draw.y);
     actor.heading.rotation.y=draw.theta;actor.hull.rotation.set(draw.heel,0,draw.pitch||0,'ZXY');
    }
-   scene.hullWater.remote(id,actor,draw,env,distance<(scene.quality==='low'?20:50));
+   // A fast craft is soon far off, and her white track is seen from afar.
+   const reach=actor.craft?3.6:1;
+   scene.hullWater.remote(id,actor,draw,env,distance<(scene.quality==='low'?20:50)*reach);
   }
  }
  resetWorld(){

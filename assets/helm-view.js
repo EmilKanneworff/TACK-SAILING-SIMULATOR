@@ -11,8 +11,11 @@
   const HULLS={
     boat:'M0-44C13-26 16-8 15 14L11 38H-11L-15 14C-16-8-13-26 0-44Z',
     cat:'M-21-42C-16-30-15-8-16 36H-26C-27-8-26-30-21-42ZM21-42C26-30 27-8 26 36H16C15-8 16-30 21-42ZM-16-14H16V-9H-16ZM-16 22H16V27H-16Z',
-    ferry:'M-9-44H9C15-38 17-28 17-14V32C17 36 14 38 11 38H-11C-14 38-17 36-17 32V-14C-17-28-15-38-9-44ZM-10 4H10V28H-10Z'
+    ferry:'M-9-44H9C15-38 17-28 17-14V32C17 36 14 38 11 38H-11C-14 38-17 36-17 32V-14C-17-28-15-38-9-44ZM-10 4H10V28H-10Z',
+    rib:'M0-46C9-42 14-30 14-16V34C14 38 7 38 7 34H-7C-7 38-14 38-14 34V-16C-14-30-9-42 0-46ZM0-36C6-32 8-24 8-14V30H-8V-14C-8-24-6-32 0-36Z'
   };
+  // How far apart the rudders or the engines stand, and how far aft.
+  const HELMS={cat:[21,36],rib:[5,37]};
   const SVG=`<svg viewBox="-62 -62 ${VIEW} ${VIEW}" aria-hidden="true">
     <g class="hv-windarm"><path class="hv-wind" d="M0-46l-7.5-15h15z"/></g><path class="hv-hull"/>
     <path class="hv-good"/>
@@ -86,11 +89,11 @@
       this.draw(state,range,engine?shaft:null,bow);
     }
     draw(state,range,shaft,bow){
-      const c=this.P.configFor(state),kind=state.boatId==='ferry'?'ferry':c.hullOffsets?.length>1?'cat':'boat';
+      const c=this.P.configFor(state),kind=state.boatId!=='boat'&&HULLS[state.boatId]?state.boatId:c.hullOffsets?.length>1?'cat':'boat',[apart,aft]=HELMS[kind]||[0,38];
       if(this.kind!==kind){this.kind=kind;this.hull.setAttribute('d',HULLS[kind]);}
       const awa=state.wind?.awa||0,out=-(Math.sign(awa)||1),turn=(node,angle,pin)=>{
         const v='translate('+pin.x+' '+pin.y+')rotate('+angle.toFixed(0)+')';if(node.turned!==v)node.setAttribute('transform',node.turned=v);};
-      turn(this.wind,awa*DEG,{x:0,y:0});this.rudders.forEach((r,i)=>turn(r,-clamp(state.rudder/(c.rudderMax||.6),-1,1)*38,{x:kind==='cat'?i*42-21:0,y:kind==='cat'?36:38}));
+      turn(this.wind,awa*DEG,{x:0,y:0});this.rudders.forEach((r,i)=>turn(r,-clamp(state.rudder/(c.rudderMax||.6),-1,1)*38,{x:(i*2-1)*apart,y:aft}));
       // A sail that is down has no line, and only the chosen one is bright.
       const up=(name,has)=>shaft==null&&has&&(state.sailSet?.[name]??1)>.3,jib=state.sail?.jib,extra=state.sail?.spinnaker;
       const show={main:up('main',true)?state.boom*DEG:null,jib:up('jib',jib&&c.jibArea)?(jib.angle??0)*DEG:null,extra:shaft==null&&extra&&(state.spinnaker?.hoist??1)>.3?(extra.angle??80*(1-(state.spinnaker?.sheet??.5))/DEG*out)*DEG:null};

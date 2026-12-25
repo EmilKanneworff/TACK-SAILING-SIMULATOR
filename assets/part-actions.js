@@ -82,12 +82,12 @@
     }
     held(name,label,code,key){return {id:name,as:'hold',label,key,wire:button=>this.api.bridge().holdButton(button,code)};}
     // The yacht's engine has the same lever, so the card has the same rows.
-    lever(c,b=this.api.bridge(),id='bridge'){
+    lever(c,b=this.api.bridge(),id=b.id||'bridge'){
       const state=$(id+'Order').textContent;
       return [{id:'throttle',as:'range',label:'Gashåndtag',key:'↑ ↓',state,range:{value:b.order.throttle,min:-1,max:1,set:v=>b.setThrottle(v),text:()=>$(id+'Order').textContent},
         children:[{id:'throttle-back',label:'Bak',run:()=>b.setThrottle(b.order.throttle-.1)},{id:'throttle-ahead',label:'Frem',run:()=>b.setThrottle(b.order.throttle+.1)}]},
         {id:'neutral',label:'Neutral',key:'N',on:Math.abs(b.order.throttle)<.03&&!b.standing,run:()=>b.setThrottle(0)},{id:'stand',label:'Brems',key:'X',on:b.standing,run:()=>b.stand()},
-        this.note('revs','Motoren går '+$(id+'Revs').textContent)];
+        this.note('revs',b.revsNote||'Motoren går '+$(id+'Revs').textContent)];
     }
     foils(c){
       const m=c.model,name={port:'Bagbord foil',starboard:'Styrbord foil'};
@@ -110,6 +110,8 @@
     // One extra sail lives alone in its place, so the place is the sail.
     real(c,part){return part==='bag'&&c.model.extraSails?.length===1?c.model.extraSails[0]:part;}
     actions(c,part){
+      // A fast craft has a helm of its own, with its own list.
+      const own=this.api.bridge().actionsFor?.(this,c,part);if(own)return own;
       const reef=()=>this.select('reefSetting',$('reefLabel').textContent),foiler=c.model.kind==='foiler';
       switch(part){
         case 'main':return [this.sail(c,part),reef(),...this.sheet(c,part),...this.tiles(c,'vang','traveller','preventer','release')];
@@ -147,12 +149,12 @@
       if(!part||!c.s)return null;
       part=this.real(c,part);const tool=this.panel.tool(part),v=tool?.on(c)?tool.view(c):null,ferry=c.model.kind==='motor';
       if(!v&&!NAMES[part])return null;
-      let name=v?.name||NAMES[part]||tool.name,state=v?v.full||v.state:'',key=tool?.on(c)?tool.hint:'';
+      let name=this.api.bridge().names?.[part]||v?.name||NAMES[part]||tool.name,state=v?v.full||v.state:'',key=tool?.on(c)?tool.hint:'';
       if(part==='pilot'&&!ferry)name=NAMES.pilot;
       else if(part==='rudder'){state=(v?state+' · ':'')+$('rudderValue').textContent;}
       else if(part==='crew')state=$('crewPoseLabel').textContent;
       else if(part==='bag')state=c.model.extraSails.filter(t=>c.sail(t).level>.01).map(t=>this.panel.tool(t).name+' oppe').join(' · ')||'Ingen sat';
-      else if(part==='motor'||part==='bridge')state=$('bridgeOrder').textContent;
+      else if(part==='motor'||part==='bridge')state=this.api.bridge().orderText.textContent;
       else if(['ramp','moor','lights','searchlight'].includes(part)){const m=c.s.motor||{},f=this.api.bridge().face(part,c.s);key=f.key;state=part==='ramp'?m.ramp>.98?'Nede':m.ramp<.02?'Oppe':'På vej':part==='moor'?f.on?'Fortøjet':'Fri':f.on?'Tændt':'Slukket';}
       else if(part==='horn')key='T';else if(part==='thruster')key='Q E';
       const actions=this.actions(c,part).filter(Boolean);

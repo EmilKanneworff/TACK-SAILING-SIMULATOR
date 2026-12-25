@@ -63,6 +63,11 @@ class FoamMap{
   get on(){return this.able&&!!SIZES[this.scene.graphicsProfile?.id]&&!this.scene.hullWater.layers.has('skumkort');}
   // The boats that draw here. The others still trail their foam as ribbons.
   draws(actor){return !!(actor.isMotor||actor.isFoiler)&&this.on;}
+  // Whether the picture reaches this far. A boat outside it has a ribbon.
+  holds(x,y,room=8){
+    if(!this.min)return true;
+    const u=x-this.drift.x-this.min.x,v=-y-this.drift.z-this.min.z;return Math.min(u,v)>room&&Math.max(u,v)<this.width-room;
+  }
   // A foiling boat lays only the trails of her foils here. When she sails on
   // her hull, that still trails its foam as ribbons.
   covers(actor){return !actor.isFoiler&&this.draws(actor)&&(!actor.isRemoteActor||Math.abs(this.time-actor.foamTime)<.5);}
@@ -215,6 +220,8 @@ class FoamMap{
   }
   draw(actor,s,fx,dt){
     if(actor.isFoiler){this.foilTrails(s,fx);return;}
+    // A craft that planes lays its own track.
+    if(actor.craft?.effects?.lay)return actor.craft.effects.lay(this,actor,s,fx,dt);
     const m=actor.model,P=this.scene.P,a=P.axes(s.theta),D=this.drift;
     const at=(x,z)=>({x:s.x+x*a.fx+z*a.rx-D.x,z:-(s.y+x*a.fy+z*a.ry)-D.z});
     const ahead=(s.vx-(s.waterX||0))*a.fx+(s.vy-(s.waterY||0))*a.fy,V=Math.max(0,ahead);

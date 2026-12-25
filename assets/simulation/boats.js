@@ -101,13 +101,17 @@
   }
   return p;
  }
+ // RIB 600: 9.45 x 2.70 m with twin 300 hp outboards. Lines and weights are in
+ // powerboat-lines.js; the forces are in powerboat.js.
+ if(!root.PowerboatLines&&typeof require==='function')require('./powerboat-lines')(root);
+ const powerboat=load=>make('rib','RIB 600','To motorer på 300 hk og en dyb V-bund.',root.PowerboatLines.rib(load));
  const CONFIGS={
   // Along the boat the shell's CG is the centre of the drawn shell and deck.
   // Its height is a GAME righting parameter. A weighed boat has it higher (Day 2017).
   laser:make('laser','Laserjolle','4,23 meter. Let skrog, stort sejl og aktiv balance.',{
    length:4.23,referenceWaterline:3.81,beam:1.37,hullDepth:.34,deckY:.245,planing:true,planingAreaFraction:.12,planingLiftSlope:1.2,planingMaxWeightFraction:.70,
    planingStrips:[[-.60,.28],[0,.44],[.60,.28]],
-   pressureTwist:38*D,pressureFlattening:.4,pressureTwistFrom:49,pressureTwistFull:169,crewHikingInset:.08,crewHikingLean:1.27,crewForeAftRange:.70,planingTrim:[2.6,4.2],crewCrossRate:2.05,boomSwingRate:4.4,
+   pressureTwist:38*D,pressureFlattening:.4,pressureTwistFrom:49,pressureTwistFull:169,crewHikingInset:.08,crewHikingLean:1.27,crewForeAftRange:.70,crewRoll:26*D,planingTrim:[2.6,4.2],crewCrossRate:2.05,boomSwingRate:4.4,
    crewPoseRate:4.2,crewPoseAcceleration:30,crewPoseResponse:.10,
    crewPoseReturnRate:4.8,crewPoseReturnAcceleration:38.4,crewPoseReturnResponse:.095,
    crewSideRate:3.55,crewSideAcceleration:17,crewSideResponse:.09,
@@ -183,7 +187,7 @@
    yawLinearDamping:1170,yawQuadraticDamping:1540,rollDamping:4150,
    // Full sail heels her 20° in an apparent wind of 6.4 m/s. From there the crew
    // bends the mast, flattest at the 12.5 m/s of a beat in 20 knots.
-   boomMin:4*D,boomMax:83*D,sheetRate:.24,sheetCurve:.82,sheetReleaseRate:.43,sheetReleaseKeyRate:1.05,sheetRunFactor:3,rudderMax:35*D,rudderRate:1.64,baseTwist:5*D,pressureTwist:34*D,pressureFlattening:.4,pressureTwistFrom:41,pressureTwistFull:156,sailCLMax:2.59,sailProfileCD:.037,sailInducedCD:.138,foilProfileCD:.008,
+   boomMin:4*D,boomMax:83*D,sheetRate:.24,sheetCurve:.82,sheetReleaseRate:.43,sheetReleaseKeyRate:1.05,sheetRunFactor:3,rudderMax:35*D,rudderRate:1.64,camber:.135,baseTwist:5*D,pressureTwist:34*D,pressureFlattening:.4,pressureTwistFrom:41,pressureTwistFull:156,sailCLMax:2.59,sailProfileCD:.037,sailInducedCD:.138,foilProfileCD:.008,
    cockpitMinX:-4.24,cockpitMaxX:-.64,cockpitHalfWidth:1.00,cockpitFloorY:.37,cockpitRadius:.16,crewX:-3.25,crewFloatVolume:.288,
    // Three sit shoulder to shoulder where she is widest, the helmsman by the
    // tiller. On a run they all move onto the quarter. The steps to each end
@@ -210,7 +214,7 @@
    yawInertia:76000,rollInertia:4200,pitchInertia:76000,boomInertia:110,boomDamping:280,
    residuary:[.04,.08,.16,.31,.58,1.0,1.7,2.6,3.9,6.1,12.3,25.6,38.1,49.3,58.8,66.8,73.4,78.7,82.9,86.4,89.6,92.5,95.1,97.5],hullWaveHeelDrag:2.5,hullLateralLinear:260,hullCrossflowCD:.85,
    yawLinearDamping:2800,yawQuadraticDamping:3600,rollDamping:12400,
-   boomMin:5*D,boomMax:83*D,sheetRate:.20,sheetCurve:.78,sheetReleaseKeyRate:.95,sheetRunFactor:2,rudderMax:35*D,rudderRate:.9,baseTwist:6*D,
+   boomMin:5*D,boomMax:83*D,sheetRate:.20,sheetCurve:.78,sheetReleaseKeyRate:.95,sheetRunFactor:2,rudderMax:35*D,rudderRate:.9,camber:.135,baseTwist:6*D,
    sailProfileCD:.046,sailInducedCD:.10,sailCLMax:2.23,foilProfileCD:.009,
    // Bow, middle and stern, and how much higher than amidships the deck is there.
    cleats:[{x:5.35,rise:.14},{x:.95,rise:0},{x:-4.62,rise:0}],
@@ -350,8 +354,11 @@
    propulsion:{revs:8.4,diameter:.90,kt0:.48,kt1:.595,wake:.20,astern:.70,idle:.26,slipOrder:.25,slipShaft:.09,clutchSeconds:.9,spoolSeconds:4,reverseSeconds:3,walkAstern:.075,walkAhead:.018,idleDrag:130,sternDrag:620,
     position:{x:-5.05,y:-1.35,z:0},bowThrust:2800,bowPosition:{x:3.35,y:-.45,z:0}},
    windage:{front:15,side:30,point:{x:.2,y:1.55,z:0}},loadPoints:{passengers:{x:-3.4,y:1.4,z:0},car:{x:-3.6,y:1.0,z:0}},rampHinge:{x:-6.1,y:.42},
-   ironsSpeed:0,ironsYawAcceleration:0,ironsMaxYawRate:0,courseScale:4,flotationVolume:40,color:'#f0683c'})
+   ironsSpeed:0,ironsYawAcceleration:0,ironsMaxYawRate:0,courseScale:4,flotationVolume:40,color:'#f0683c'}),
+  rib:powerboat('light')
  };
+ // The same boat with fuel, gear and people for the published speed test.
+ CONFIGS.rib.loads={full:powerboat('full')};
  // Scale the explicit wing outline once to its stated projected area. Physics
  // and the two-element render mesh use this exact, inspectable table.
  {const p=CONFIGS.ac72,a=p.wingSections,raw=a.slice(1).reduce((sum,v,i)=>sum+(v[0]-a[i][0])*(v[1]+a[i][1])*.5,0)*p.sailLuff,factor=p.mainArea/raw;p.wingSections=a.map(([v,chord])=>[v,chord*factor]);p.boomLength=p.wingSections[0][1];p.sailFoot=p.boomLength;}
@@ -364,7 +371,7 @@
  function halfBeamAt(model,x){const p=get(model),a=p.hullSections;if(x<a[0][0]||x>a[a.length-1][0])return 0;if(p.lines)return lineAt(p,x,1);for(let i=1;i<a.length;i++)if(x<=a[i][0])return mix(a[i-1][1],a[i][1],(x-a[i-1][0])/(a[i][0]-a[i-1][0]));return a[a.length-1][1];}
  // Half beam where the hull meets a quay: the strake, or else the waterline.
  function sideBeamAt(model,x){const p=get(model),a=p.strake;if(!a)return halfBeamAt(p,x);const i=Math.max(1,a.findIndex(q=>q[0]>=x));return x>a[a.length-1][0]?0:mix(a[i-1][1],a[i][1],clamp((x-a[i-1][0])/(a[i][0]-a[i-1][0]),0,1));}
- function hullBottom(model,x,z){const p=get(model),w=halfBeamAt(p,x);if(w<=0)return p.deckY;const r=clamp(Math.abs(z)/w,0,1);
+ function hullBottom(model,x,z){const p=get(model),w=halfBeamAt(p,x);if(w<=0)return p.deckY;if(p.vee)return root.PowerboatLines.bottom(p,x,z);const r=clamp(Math.abs(z)/w,0,1);
   if(p.lines){const keel=lineAt(p,x,3),rise=lineAt(p,x,5);return keel+(lineAt(p,x,2)-keel)*((1-rise)*Math.pow(r,lineAt(p,x,4))+rise*r);}
   const u=x/(p.length*.52),depth=(p.hullDepth-p.rocker*u*u)*(.58+.42*Math.min(1,w/((p.hullBeam||p.beam)*.25)));return p.deckY-depth*(1-Math.pow(r,p.chinePower));}
  // Top of the deck. A moulded deck has a sheer and is crowned to one radius;
@@ -375,9 +382,9 @@
   return lineAt(p,x,2)+p.gunwale+p.deckCrown*(edge*edge-out*out);
  }
  // Use the same span limits as the drawn blades and split twin-rudder area.
- for(const p of [CONFIGS.laser,CONFIGS.dinghy,CONFIGS.yacht,CONFIGS.ferry]){
+ for(const p of [CONFIGS.laser,CONFIGS.dinghy,CONFIGS.yacht,CONFIGS.ferry,CONFIGS.rib,CONFIGS.rib.loads.full]){
   const taper=.82;
-  let rudderRoot=p.deckY-.10;
+  let rudderRoot=p.rudderRootY??p.deckY-.10;
   if(p.id==='laser'){
    // The pintles stand off the transom, clear of the deck's edge. The submerged
    // blade begins below the rudder head, with its leading edge aft of the hinge.

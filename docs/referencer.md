@@ -92,6 +92,17 @@ Siden 2011 er farven på broens tag og kant skiftet fra blå til orange.
 | [Megara - Salamina ferry boat](https://www.youtube.com/watch?v=uDFwgweWWgE), Dirty Explorers | 0:25, 0:36 og 0:46 | Græsk bilfærge, meget større | Manøvre i havn, fladt vand | Skruevandet er en **rund, lys grøn sky**, som koger op bag skibet. Den bliver liggende i vandet, når færgen drejer væk (0:57) |
 | [Orkney Ferry Boat Ship Wake](https://www.youtube.com/watch?v=dfk-hY2ch7c), WildPlacePictures | 0:04-0:58 | Skotsk færge, meget større | Fart på åbent vand | Ser lige ned i hækvandet: hvidt skum tættest ved skibet, lys grønt vand imellem og skarpe kanter til det mørke hav |
 
+## RIB 600
+
+| Kilde | Tid | Skønnede forhold | Det ses |
+| --- | --- | --- | --- |
+| [Tornado 9.5m High Performance, 2 x 300 hk](https://www.youtube.com/watch?v=mpmyeXD0-Mk), Tornado Boats Channel | 0:49 | Lav fart i havn, fladt vand | To små hvirvler fra skruerne og ingen hækbølge |
+| Samme video | 1:06 | Sving set fra luften | Bredt, hvidt spor, der bliver liggende |
+| Samme video | 1:19 | Høj fart bagfra, fladt vand | To propelstrømme løber sammen i midten. Et smalt V uden om |
+| [Tornado 9.5m RIB, 2 x 300 hk](https://www.youtube.com/watch?v=ra6de1Q_4N4), Tornado Boats Channel | 0:20 | Motorerne tæt på | Pontonerne går forbi agterspejlet på begge sider |
+| Samme video | 0:27 | Høj fart fra siden | Den forreste halvdel er fri af vandet. Pontonerne rører det ikke |
+| Samme video | 0:45 | Skarpt sving | Krænger indad, så hele bunden ses. Høj bølge på ydersiden |
+
 ## Tal om fart
 
 | Båd | Kilde | Hvad den giver |
@@ -102,6 +113,7 @@ Siden 2011 er farven på broens tag og kant skiftet fra blå til orange.
 | AC75 | [Wikipedia](https://en.wikipedia.org/wiki/AC75) og [Yachting World](https://www.yachtingworld.com/americas-cup/americas-cup-boats-7-things-you-might-not-know-about-the-ac75s-129881) | Rekord på 55,5 knob, omkring 40 knob på kryds i ca. 17 knob vind. Der findes ingen offentlig farttabel |
 | AC72 | [Wikipedia](https://en.wikipedia.org/wiki/AC72) | 44,15 knob i 15,8 knob vind, 47,57 knob i 21,8 knob vind, i snit 1,8 gange vindens fart |
 | Lillebjørn | [Shipinfo](https://shipinfo.net/topos/vessel/mmsi/219004145), angivet i spillets README | 8,5 knob målt med AIS |
+| RIB 600 | Målinger på en 9,45 m RIB med 2 x 300 hk, givet med opgaven | Fart ved seks omdrejningstal og tid til 20 og 30 knob. Se `billeder/rib-fart.svg` |
 
 ## Tal om skumtoppe og sprøjt
 

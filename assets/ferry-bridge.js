@@ -91,6 +91,13 @@
       slider.onchange=()=>document.getElementById('sea').focus({preventScroll:true});
       root.querySelector('.lever-stop').onclick=()=>this.neutral();
     }
+    // Works for as long as it is held down, with a finger or from the keyboard.
+    holdButton(b,code){
+      const release=()=>this.held.delete(code);
+      b.onpointerdown=e=>{b.setPointerCapture?.(e.pointerId);this.held.add(code);this.api.wake();};
+      b.onpointerup=b.onpointercancel=b.onlostpointercapture=b.onblur=release;
+      b.onkeydown=e=>{if(e.code==='Enter'||e.code==='Space'){e.preventDefault();e.stopPropagation();this.held.add(code);}};b.onkeyup=release;
+    }
     showSlider(){
       const value=String(Math.round(this.order.throttle*100));
       if(this.slider.value!==value&&document.activeElement!==this.slider||Math.abs(this.slider.value-value)>4)this.slider.value=value;
@@ -114,13 +121,6 @@
       this.loadText=$('bridgeLoad');this.berthText=$('bridgeBerth');this.revsText=$('bridgeRevs');
       for(const b of panel.querySelectorAll('[data-toggle]'))b.onclick=()=>this.toggle(b.dataset.toggle);
       for(const b of panel.querySelectorAll('[data-hold]'))this.holdButton(b,b.dataset.hold);
-    }
-    // Works for as long as it is held down, with a finger or from the keyboard.
-    holdButton(b,code){
-      const release=()=>this.held.delete(code);
-      b.onpointerdown=e=>{b.setPointerCapture?.(e.pointerId);this.held.add(code);this.api.wake();};
-      b.onpointerup=b.onpointercancel=b.onlostpointercapture=b.onblur=release;
-      b.onkeydown=e=>{if(e.code==='Enter'||e.code==='Space'){e.preventDefault();e.stopPropagation();this.held.add(code);}};b.onkeyup=release;
     }
     // What the button for an order says, and whether it is on.
     face(name,state){

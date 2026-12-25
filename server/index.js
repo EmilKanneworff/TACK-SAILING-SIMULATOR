@@ -220,13 +220,14 @@ function readControl(m,boat) {
       ![-1,1].includes(input.side)||![1,2,3].includes(input.pose)||!Number.isFinite(input.foreAft)||!validUnit(input.foreAft)))return null;
     control.crewInput=input&&{order:input.order,epoch:input.epoch,side:input.side,pose:input.pose,foreAft:input.foreAft};
   }
-  if (m.motor!==undefined&&boat!=='ferry') return null;
-  if (boat==='ferry') {
+  const motorboat=Sim.profiles.get(boat).kind==='motor';
+  if (m.motor!==undefined&&!motorboat) return null;
+  if (motorboat) {
     const motor=m.motor===undefined?{}:m.motor;
-    if (!motor||typeof motor!=='object'||Array.isArray(motor)||!validUnit(motor.throttle)||!validUnit(motor.bow)||
-        ![motor.ramp,motor.moor,motor.lights,motor.searchlight,motor.horn].every(validSwitch)) return null;
+    if (!motor||typeof motor!=='object'||Array.isArray(motor)||!validUnit(motor.throttle)||!validUnit(motor.bow)||!validUnit(motor.trim)||
+        ![motor.ramp,motor.moor,motor.lights,motor.searchlight,motor.horn,motor.trimAuto].every(validSwitch)) return null;
     // Kept even when empty, so that neutral() can stop the engine later.
-    control.motor={throttle:motor.throttle,bow:motor.bow,ramp:motor.ramp,moor:motor.moor,lights:motor.lights,searchlight:motor.searchlight,horn:motor.horn};
+    control.motor={throttle:motor.throttle,bow:motor.bow,ramp:motor.ramp,moor:motor.moor,lights:motor.lights,searchlight:motor.searchlight,horn:motor.horn,trim:motor.trim,trimAuto:motor.trimAuto};
   }
   if (m.gear!==undefined) {
     const gear=Sim.gear.sanitize(m.gear);
@@ -429,14 +430,17 @@ if(browserAuthority)setInterval(()=>{
 },1000).unref();
 
 // Fixed steps on one process. Collapse obsolete network frames independently
-// of the physics tick, and cap each burst so inbound input still runs.
-let lastUpdate=performance.now(),debt=0,lastSnapshot=lastUpdate;
-if(!browserAuthority)setInterval(()=>{
+// of the physics tick. A compressed message takes several turns of the event
+// loop to unpack, so a server that has fallen behind spends a few milliseconds on
+// its mail after every step. Without them the players' helms arrived seconds late.
+// Time it cannot make up is dropped: the sea slows down instead of racing on later.
+const MAIL_MS=5,MOST_BEHIND_MS=250;
+let lastUpdate=performance.now(),debt=0,lastSnapshot=lastUpdate,catchingUp=false;
+function advance(){
   const now=performance.now(),dt=Sim.fixedDt*1000;
-  debt+=now-lastUpdate;
+  debt=Math.min(debt+now-lastUpdate,MOST_BEHIND_MS);
   lastUpdate=now;
-  const deadline=now+14;
-  for (let count=0;debt>=dt&&count<8;count++) {
+  if (debt>=dt) {
     debt-=dt;
     for (const room of rooms.values()) {
       const before=room.sim.phase,finished=room.sim.finished.size;
@@ -448,13 +452,19 @@ if(!browserAuthority)setInterval(()=>{
         closeRoom(room,'Sessionen er afsluttet efter en fejl i sejladsen.');
       }
     }
-    if (performance.now()>=deadline) break;
   }
   if (now-lastSnapshot>=50) {
     lastSnapshot=now;
     for (const room of rooms.values()) snapshot(room);
   }
-},8).unref();
+  catchingUp=debt>=dt;
+  if (catchingUp) {
+    const until=performance.now()+MAIL_MS;
+    const mail=()=>performance.now()<until?setImmediate(mail):advance();
+    setImmediate(mail);
+  }
+}
+if(!browserAuthority)setInterval(()=>{ if(!catchingUp)advance(); },8).unref();
 
 function shutdown(){
   for(const ws of wss.clients)ws.close(1012,'Live-tjenesten genstarter');
