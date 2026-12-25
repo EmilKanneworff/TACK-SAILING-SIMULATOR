@@ -5,7 +5,8 @@
     ...globalThis.TackSimulation,
     Course: globalThis.SailingCourse,
     map: globalThis.ArchipelagoData,
-    terrain: globalThis.SailingWorld
+    terrain: globalThis.SailingWorld,
+    gear: globalThis.SailingGear
   },globalThis.SailingSettings,globalThis.FriVindCourseEditorModel);
 })(function (Sim,Settings,CourseEditor) {
 'use strict';
