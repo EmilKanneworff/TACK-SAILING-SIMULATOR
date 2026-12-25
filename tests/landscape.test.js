@@ -53,3 +53,24 @@ test('the woods near the boat are built a piece at a time and then rest',async({
  });
  expect(r.fine).toBeGreaterThan(2);expect(r.fine).toBeLessThan(r.all/2);expect(r.mismatch).toBe(0);
 });
+
+test('the view climbs over a quay behind the ferry and comes down again at sea',async({page})=>{
+ const errors=[];page.on('pageerror',error=>errors.push(error.message));
+ await page.goto(game);await page.waitForFunction(()=>window.SAILING_GAME?.scene.landscape);
+ await page.evaluate(()=>{const k=document.getElementById('introBoat');k.value='ferry';k.onchange();});
+ await page.click('#startButton');
+ await page.waitForFunction(()=>SAILING_GAME.scene.boatId==='ferry'&&SAILING_GAME.scene.navigationFraming);
+ const r=await page.evaluate(()=>{
+  const {scene,state}=SAILING_GAME,ndc=()=>scene.boatRoot.position.clone().project(scene.camera);
+  scene.camera.updateMatrixWorld();
+  const moored={up:scene.camera.position.y/scene.navigationFraming.eyeHeight,at:ndc(),climb:scene.climb};
+  // The same view a mile from any shore, and the way down to it.
+  const sea={...state,x:0,y:-5000},steps=[];
+  for(let i=0;i<240;i++)steps.push(scene.overLand(scene.navigationFrame(sea),sea,1/60,false).pos.y/scene.navigationFraming.eyeHeight);
+  return {moored,start:steps[0],end:steps.at(-1),jump:Math.max(...steps.slice(1).map((y,i)=>Math.abs(y-steps[i])))};
+ });
+ expect(errors).toEqual([]);
+ expect(r.moored.climb).toBeGreaterThan(.95);expect(r.moored.up).toBeGreaterThan(1.5);
+ expect(Math.abs(r.moored.at.x)).toBeLessThan(.6);expect(Math.abs(r.moored.at.y)).toBeLessThan(.6);
+ expect(r.end).toBeLessThan(1.1);expect(r.jump).toBeLessThan(.01);
+});
