@@ -307,6 +307,30 @@ Pumpen kaster vandet bagud hurtigere, end det kommer ind, og trykket er forskell
 
 Fysikken ligger i `assets/simulation/jetski.js` og bruger samme V-bund som RIB'en i `assets/simulation/powerboat.js`. Modellen er `assets/jetski-model.js`.
 
+## Mahogni V8
+
+En lakeret mahognibåd på 8,45 x 2,60 m med to V8-motorer på 220 hk, aksler og ror. Mål, vægt og fart følger de italienske sportsbåde fra 1960'erne og 70'erne, som de står i salgsannoncer.
+
+| | Mål | Spillet |
+| --- | --- | --- |
+| Vægt | ca. 2800 kg | 2805 kg |
+| Dybgang | 0,60 m | 0,62 m |
+| Topfart | 40 knob | 40,5 knob |
+| Marchfart | ca. 32 knob | 32,6 knob ved 3800 omdrejninger |
+
+| Tast | Virkning |
+| --- | --- |
+| ↑ ↓ | Gashåndtag frem og bak. Det standser i neutral |
+| ← → | Rat. De to ror drejer |
+| Q E | Drej på stedet: den ene motor går frem, den anden bak |
+| X N | Brems til stop, neutral |
+| M 6 | Fortøj eller kast los, fendere ud eller ind |
+| L T | Lanterner og horn |
+
+Akslerne sidder fast, så der er ingen trim. Rorene sidder i skruevandet og virker næsten ikke, før der løber vand forbi dem. I havn drejer man derfor med motorerne: 90° på cirka 12 sekunder næsten på stedet. Starten er rolig. Stævnen løfter sig til 6° ved 11 knob og falder igen, når båden planer, og 20 knob nås på 6,5 sekunder. Et halvt sving ved 32 knob tager 11 sekunder, og båden lægger sig 18° indad.
+
+Bunden er flad agter, 12°. Vandet løber ud under plankerne og forlader hende ved kanten midtskibs som en bred, flad skumplade, og mellem pladen og skroget ligger mørkt, glat vand, som på film. Skroglinjer og motorer ligger i `assets/simulation/powerboat-lines.js`, og kræfterne er de samme som RIB'ens i `assets/simulation/powerboat.js`. Modellen er `assets/mahogni-model.js`.
+
 ## Start på land
 
 Med RIB 600 og Jetski 320 kan turen begynde på havnepladsen i Faaborg. Vælg **Fri sejlads begynder: På land med bil og trailer** på startsiden.

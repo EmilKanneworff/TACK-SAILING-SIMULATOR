@@ -187,8 +187,8 @@ function mahogni(){
    load:[[650,30],[1000,45],[1500,80],[2000,125],[2500,170],[3000,215],[3500,255],[4000,295],[4500,330],[4800,345]],droop:1.5,
    // The shafts slope down aft, so the thrust also lifts the stern a little.
    slope:9*D,gearcase:0,air:.5,bounce:0,airFrom:7,airTo:15,
-   trim:{in:0,out:0,tilt:0,start:0,best:0,turn:0,rate:0,hand:[0,0,0],stop:9,pivot:{x:-3.25,y:-.50}},
-   positions:[{x:-3.28,y:-.50,z:-.46},{x:-3.28,y:-.50,z:.46}]},
+   trim:{in:0,out:0,tilt:0,start:0,best:0,turn:0,rate:0,hand:[0,0,0],stop:9,pivot:{x:-3.25,y:-.48}},
+   positions:[{x:-3.28,y:-.48,z:-.46},{x:-3.28,y:-.48,z:.46}]},
   bottom:{entry:.55,rail:.08,chineWet:.62,skin:1.36,hump:.16,slowWaves:.026,waves:.040,wavesPast:1.65,pitchDamping:3,rollDamping:4,slamLimit:2,flat:.2,
    strake:.30,tubeGrip:0,tubeRide:0,turnTrim:.6,turnDrag:.35,turnRoll:.55,turnLimit:.8,turnWet:.2,turnTime:.5,turnHold:.1,yawHold:900,plough:.012,slipFrom:6,slipTo:11,
    centre:{x:-1.2,y:-.2,z:0},waterBeam:2.0,runOut:1.1,fullTo:1.6},

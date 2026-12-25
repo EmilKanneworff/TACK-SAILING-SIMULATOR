@@ -22,6 +22,14 @@
       side:{out:7.2,up:1.05,ahead:.7,look:.45,grow:.16},
       // The rider's eyes, which lean with the rider.
       aboard:{eye:[.02,1.47,0],look:[6,.55,0],fov:70,lean:1.5,adrift:[-4.2,1.5,2.2]}
+    },
+    mahogni:{
+      dip:.11,
+      chase:{back:13.6,side:3.8,up:3.7,look:[6.5,-1.7],grow:.17},
+      top:{up:30,grow:.45,back:18,look:-2.2},
+      side:{out:13.6,up:1.45,ahead:1.2,look:.70,grow:.12},
+      // Behind the wheel, over the curved screen and the long deck.
+      aboard:{eye:[.02,1.27,-.46],look:[6,.80,-.10],fov:66}
     }
   };
   function frame(scene,s,dt,mode,fit){

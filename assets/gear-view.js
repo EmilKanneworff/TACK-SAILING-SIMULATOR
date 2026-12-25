@@ -229,7 +229,7 @@
     }
     buildFenders(){
       // The same fenders in the same places as the physics presses on.
-      const {scene,T}=this,m=scene.model,ferry=m.kind==='motor',{across,length}=global.SailingGear.FENDER[m.id],r=across/2;
+      const {scene,T}=this,m=scene.model,ferry=m.kind==='motor'&&!m.vee,{across,length}=global.SailingGear.FENDER[m.id],r=across/2;
       const places=global.SailingGear.fenderPlaces(m).map(({x,side})=>({x,side}));
       this.fender={r,length,drop:ferry?.35:m.deckY*.22,places,spin:places.map(()=>0),press:places.map(()=>0),lean:places.map(()=>0),turn:new T.Matrix4()};
       this.fenders=new T.InstancedMesh(new T.CapsuleGeometry(r,length-r*2,5,18),
@@ -301,7 +301,7 @@
       // Lifted from the deck, over the rail and down along the side.
       const lift=mix(Math.PI*.96,-Math.PI/2,out*out*(3-2*out)),c=Math.cos(lift),t=Math.sin(lift);
       for(let i=0;i<fender.places.length;i++){
-        const {x,side}=fender.places[i],rail=global.SailingBoats.sideBeamAt(m,x)+.03,y=m.kind==='motor'?(x>-1?1.75:1.25):m.deckY+.03;
+        const {x,side}=fender.places[i],rail=global.SailingBoats.sideBeamAt(m,x)+.03,y=m.vee?global.PowerboatLines.LINES[m.id].sheer.y(x)+.02:m.kind==='motor'?(x>-1?1.75:1.25):m.deckY+.03;
         // Squeezed it keeps the length of its skin: thinner one way, wider the
         // other. Caught between two sides it rolls, and drags its lanyard aft.
         const given=f.press?.[i]||0,pressed=fender.press[i]+=(given-fender.press[i])*quick,along=given?f.slide||0:0;
