@@ -115,7 +115,7 @@ function prepare(s,c,control,dt){
   if(turn)m.power*=clamp(LEANT*c.mass*G/Math.max(1,Math.abs(m.pull.roll||0)/Math.max(.05,m.used||0)),0,1);
   // Let go, the sail blows out along the wind, over the nose if need be. He
   // only keeps his front hand on the boom.
-  if(m.order<.03)sheet=clamp(free,SHUT,170*D);
+  if(m.order<.03)sheet=clamp(free<-PI/2?free+2*PI:free,SHUT,190*D);
   sheet+=beat*7*D;
   // Going about he holds the sail in over the tail until the bow is through.
   // In a gybe he sails a moment with the clew first, and then it swings out over

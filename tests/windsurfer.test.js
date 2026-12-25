@@ -336,6 +336,14 @@ test('the uphaul: up on his knees, on his feet, hand over hand, and then mast an
   }
 });
 
+test('running dead before the wind with the sail let go, it streams over the nose and he stands', () => {
+  for (const difficulty of LEVELS) for (const y of [-13000, -9000, -15000]) {
+    const env = sea(11, .35, difficulty), s = sim.createBoat('windsurfer', { x: 0, y, theta: course(180), vx: 0, vy: 0 }, env); let falls = 0, pull = 0;
+    for (let i = 0; i < 20 / dt; i++) { sim.stepBoat(s, { steer: 0, trim: 0, crewPose: 2, difficulty, motor: { throttle: 0 } }, env, dt); if (s.motor.notice === 'thrown') falls++; if (i > 6 / dt) pull = Math.max(pull, s.motor.pull.n); }
+    assert.equal(falls, 0, `falls on ${difficulty} at ${y}`); between(pull, 0, 130, 'newtons in a sail that streams');
+  }
+});
+
 test('ten tacks and ten gybes in a row, on both tacks, with fin and foil, without a fall', () => {
   for (const [act, wind, off] of [['tack', 6.5, 55], ['gybe', 9, 120]]) for (const difficulty of LEVELS) for (const kit of KITS) {
     const b = board(off, sea(wind, .25, difficulty), kit), spans = []; let falls = 0, seen = false; sail(b, 12, helm(difficulty));
