@@ -2131,7 +2131,7 @@ class SailingScene {
             float beat=time/1.15,one=fract(beat),two=fract(beat+.5),k=abs(1.-2.*one),even=1./sqrt(k*k+(1.-k)*(1.-k));
             vec2 a=onFoam-run*(one-.5)*1.15+11.3*floor(beat),b=onFoam-run*(two-.5)*1.15+11.3*floor(beat+.5)+5.1;
             vec4 la=tornWater(a,6.1,0.),lb=tornWater(b,6.1,0.);
-            vec4 ga=tornWater(vec2(a.y,-a.x)+.05*la.zw,1.9,0.),gb=tornWater(vec2(b.y,-b.x)+.05*lb.zw,1.9,0.);
+            vec4 ga=tornWater(vec2(a.y,-a.x)+.09*la.zw,1.9,0.),gb=tornWater(vec2(b.y,-b.x)+.09*lb.zw,1.9,0.);
             lumps=mix(lumps,mix(la,lb,k)*even,moved);grain=mix(grain,mix(ga,gb,k)*even,moved);
           }
           grain.zw=vec2(-grain.w,grain.z);
@@ -2294,20 +2294,25 @@ class SailingScene {
             grain.y=(kept*grain.y+.85*pulled*tornWater(alongWind,1.7,0.).y)*even;
             if(waterDetail>.8)speck.y=(kept*speck.y+.85*pulled*tornWater(alongWind+.37,.62,0.).y)*even;
           }
+          // In a race the foam is half drowned and drawn out: veils that hang together
+          // in long folds, with milky water between them and white only at heart.
+          float veiled=max(smoothstep(.05,.5,length(run)),smoothstep(.05,.32,cloud));
           // Fresh foam lies in clumps. Old foam is a net of threads that hang
           // together, with pale water full of fine air in the meshes.
-          vec3 share=mix(vec3(.30,.84,.45),vec3(.66,.60,.42),fresh);share=mix(share,vec3(.84,.50,.20),smoothstep(.15,.8,length(run)));
-          float field=(share.x*lumps.x+share.y*mix(grain.y,grain.x,fresh)+share.z*mix(speck.y,speck.x,fresh))/(waterDetail>.8?1.:.90);
+          vec3 share=mix(vec3(.30,.84,.45),vec3(.66,.60,.42),fresh);share=mix(share,vec3(.88,.52,.13),smoothstep(.15,.8,length(run)));
+          float clumped=fresh*(1.-.75*veiled);
+          float field=(share.x*lumps.x+share.y*mix(grain.y,grain.x,clumped)+share.z*mix(speck.y,speck.x,clumped))/(waterDetail>.8?1.:.90);
           float over=field-foamLevel(white),soft=mix(.42,1.7,blurred)+.30*smoothstep(8.,30.,distanceToEye)+.55*smoothstep(.05,.5,stirred)*(1.-blurred);
-          // In a race the foam is half drowned: veils with soft edges, white only at heart.
-          float veiled=smoothstep(.05,.5,length(run));soft+=.55*veiled*(1.-blurred);
+          soft+=.55*veiled*(1.-blurred);
           float cover=smoothstep(-soft,soft,over)*smoothstep(.012,.07,white);
           // Thick foam hides the water. A thin film lets it through.
           float thick=clamp(.30+.45*laid.x+.42*over,.12,1.)*(1.-.22*veiled);
+          // Round each fold the fine air lies as a thin veil that runs out to nothing.
+          float fold=(.75*lumps.y+.62*grain.y+.20*lumps.x)-foamLevel(white),veil=.50*veiled*smoothstep(-1.5,.9,fold)*smoothstep(.05,.45,white);
           vec3 heap=normalize(vec3(-slope.x-.10*lumps.z-.26*grain.z,1.15,-slope.y-.10*lumps.w-.26*grain.w));
           float lit=max(0.,dot(heap,sunDir))*pastBoat;
           vec3 froth=vec3(.80,.86,.87)*(.40+.24*heap.y+.62*sunStrength*lit)*(.80+.20*smoothstep(-1.,1.2,grain.x));
-          color=mix(color,froth,cover*thick);
+          color=mix(color,froth,max(cover*thick,veil));
         }
         // From a fresh breeze the foam gathers in thin lines along the wind.
         if(foamReady>.5&&waterDetail>.6){
