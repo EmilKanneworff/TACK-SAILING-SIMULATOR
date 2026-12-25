@@ -2184,7 +2184,7 @@ class SailingScene {
         // to the sun, and green where a crest is thin and lit from behind.
         float light=clamp(1.+2.1*(dot(normalize(mix(surfaceNormal,optical,.5)),sunDir)-sunDir.y),.52,1.55);
         float pastBoat=distanceToEye<160.?sunPastBoat(vWorld):1.;
-        light*=mix(1.-.46*smoothstep(.3,.95,sunStrength),1.,pastBoat);
+        light*=mix(1.-.24*smoothstep(.3,.95,sunStrength),1.,pastBoat);
         float wakeCrest=smoothstep(.12,1.35,vWake/wakeBreak),wakeTrough=smoothstep(.12,1.5,-vWake/wakeBreak);
         body*=light*(1.+.34*wakeCrest-.26*wakeTrough);
         // Fine bubbles under the surface scatter the light back, pale green.
