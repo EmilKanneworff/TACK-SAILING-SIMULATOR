@@ -274,6 +274,7 @@ function aero(s,inputEnv,overrideWind,knownWind){
  const spreadMain=B.sailSpread(c,'main',s),spreadJib=B.sailSpread(c,'jib',s);
  const areaMain=c.mainArea*scaleMain**2*spreadMain,areaJib=c.jibArea*scaleJib**2*spreadJib,activeArea=areaMain+areaJib;
  const result={wind,fx:0,fy:0,drive:0,sideForce:0,rollMoment:0,pitchMoment:0,yawMoment:0,alpha:0,cl:0,cd:0,lift:0,drag:0,luff:0,stall:0,exposure:0,qArea:0,twist:twist+(c.headTwist?.angle??0)*clamp(s.rig?.headEase??0,0,1),camber:c.camber,side};
+ const crest=P.waterForInstant(s.time,env)?.crest??Infinity;
  const flutter=P.sailFlutter(s.rig,.58),head=headTrim(s,c,env.difficulty==='easy');
  const along=bodyVector(s,V(1,0,0)),across=bodyVector(s,V(0,0,1));
  const aft=c.rigidWing?0:P.aftSailLoading(wind.avx*a.fx+wind.avy*a.fy,aws),chordArm=P.loadedChordArm(c,aft);
@@ -283,7 +284,7 @@ function aero(s,inputEnv,overrideWind,knownWind){
   const jibShape=c.rigidWing&&name==='jib'?1-.8*wingRelease(jibSheet):1;
   const clothCamber=jibShape*(s.rig?.camber??c.camber)*(.55+.45*(s.rig?.fill??1));
   const camber=c.rigidWing?c.camber*jibShape:clothCamber*Math.abs(s.rig?.sideBlend??1);
-  const point=V(name==='main'?c.mastX-chordArm*scale*Math.cos(beta):mix(c.jibTackX,px,scale),mix(foot,name==='main'?foot+(py-foot)*head.height:py,scale*(name==='main'?spreadMain:1)),(name==='main'?chordArm:1.8)*scale*Math.sin(beta)),wp=bodyPoint(s,point),water=P.waveHeightAt(wp.x,wp.y,s.time,env),exposure=smooth(-.1,.5,wp.z-water);
+  const point=V(name==='main'?c.mastX-chordArm*scale*Math.cos(beta):mix(c.jibTackX,px,scale),mix(foot,name==='main'?foot+(py-foot)*head.height:py,scale*(name==='main'?spreadMain:1)),(name==='main'?chordArm:1.8)*scale*Math.sin(beta)),wp=bodyPoint(s,point),exposure=wp.z-.5-1e-6>=crest?1:smooth(-.1,.5,wp.z-P.waveHeightAt(wp.x,wp.y,s.time,env));
   const span=bodyVector(s,V(0,1,0)),chord=bodyVector(s,V(-Math.cos(beta),0,Math.sin(beta))),localAir=P.sailAirAt(s,env,point,overrideWind,name==='main'?s.boomRate||0:0),air=V(localAir.x,localAir.y,localAir.z),sectionFlow=sub(air,mul(span,dot(air,span))),sectionSpeed=len(sectionFlow),angle=sectionSpeed>1e-8?Math.atan2(dot(cross(sectionFlow,chord),span),dot(sectionFlow,chord)):0,co=sailPolar(angle+(c.rigidWing&&name==='main'?(s.wing?.flap||0)*.28:0),c,camber);
   // Model flap depowering while retaining the fixed wing area and profile drag.
   const liftScale=name!=='main'?1:head.lift*(c.rigidWing?mix(1,c.heavyAir?.wingLift??1,s.rig?.reef??0):1);
@@ -415,6 +416,7 @@ function hullLoads(s,inputEnv,properties,withDamping=true,searchWater){
  // Sealed mast/wing and crew volume retain flotation after a capsize.
  for(let i=0;i<9;i++){
   const p=V(c.mastX,c.boomY+(i+.5)/9*(c.mastTop-c.boomY),0),wp=bodyPoint(s,p);
+  if(wp.z-.05-1e-6>=crest)continue;
   const w=sampleWater(wp.x,wp.y,s.time,env,Math.max(0,-wp.z)),wet=smooth(-.05,.4,w.height-wp.z);
   rigWet+=wet/9;if(!wet)continue;
   const fb=wet*c.mastFloatVolume/9*c.waterDensity*c.gravity;
@@ -426,10 +428,13 @@ function hullLoads(s,inputEnv,properties,withDamping=true,searchWater){
  }
  const crew=B.foilerCrewPositions(s);
  for(const p of crew){
-  const wp=bodyPoint(s,p),water=surfaceHeight(wp.x,wp.y,s.time,env),wet=smooth(-.03,.4,water-wp.z);
-  const fb=wet*c.crewFloatVolume/crew.length*c.waterDensity*c.gravity;
-  buoyancy+=fb;if(buoyancyOnly)continue;
-  addForce(acc,s,p,V(0,0,fb));
+  const wp=bodyPoint(s,p);
+  if(wp.z-.03-1e-6<crest){
+   const wet=smooth(-.03,.4,surfaceHeight(wp.x,wp.y,s.time,env)-wp.z),fb=wet*c.crewFloatVolume/crew.length*c.waterDensity*c.gravity;
+   buoyancy+=fb;
+   if(!buoyancyOnly)addForce(acc,s,p,V(0,0,fb));
+  }
+  if(buoyancyOnly)continue;
   const point=P.bodyOffset(s,p),g=-p.mass*c.gravity*(s.massScale||1);
   rollCrew+=point.dHeel*g;pitchCrew+=point.dPitch*g;
  }
@@ -835,7 +840,8 @@ function advance(s,controls,env,h){
  const stations={};
  let m=massProperties(s),hull=hullLoads(s,sea,m,true,waterAt),water=foilLoads(s,sea,h,waterAt,stations);
  autoFoils(s,ctrl,env,h,m,hull,sail,water);
- m=massProperties(s);
+ // Of all the masses the pilot moves only the arms of the foils.
+ if(['port','starboard'].some(key=>{const f=s.foils[key],old=stations[key];return f.arm!==old.arm||f.armRate!==old.armRate||f.armAcceleration!==old.armAcceleration;}))m=massProperties(s);
  water=foilLoads(s,sea,0,waterAt,stations);
  const cloth=P.immersedMain(s,c,sea,sail.main,h);
  if(cloth){
