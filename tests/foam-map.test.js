@@ -133,3 +133,18 @@ test('the foam of a breaking wave stays where it fell while the wave runs on',as
   expect(result.fresh.stays).toBeGreaterThan(.9);
   expect(result.light).toEqual({drawn:false});expect(result.low).toEqual({drawn:false});
 });
+test('a trail that runs out of the picture does not turn up ahead of the boat',async({page})=>{
+  await page.goto(game);await page.waitForFunction(()=>window.SAILING_GAME);
+  const result=await page.evaluate(()=>{
+    const {scene,env}=SAILING_GAME,sea=scene.hullWater,map=scene.foamMap;
+    scene.render=()=>{};sea.reflect=()=>{};window.requestAnimationFrame=()=>0;
+    const calm={...env,boatId:'rib',speed:0,waveHeight:0,chop:0,gusts:0,waterCurrentSpeed:0},s=TackSimulation.createBoat('rib',{x:0,y:-13000,theta:0,vx:22,vy:0},calm);
+    s.seaState=0;s.waterX=s.waterY=0;s.motor={...s.motor,throttle:1};scene.lastTime=-1;sea.actors.clear();map.min=null;
+    for(let i=0;i<30*12;i++){s.time+=1/30;s.x+=22/30;scene.update(s,calm,{marks:[]},1/30,{quality:'high',cameraMode:0});}
+    const n=map.size,raw=new Uint16Array(n*n*4),half=THREE.DataUtils.fromHalfFloat,d=map.width/n;scene.renderer.readRenderTargetPixels(map.target,0,0,n,n,raw);
+    const box=(x0,x1)=>{let top=0;for(let x=x0;x<=x1;x+=d)for(let z=-6;z<=6;z+=d){const qx=s.x+x-map.drift.x,qz=-s.y+z-map.drift.z,i=Math.floor((qx/map.width-Math.floor(qx/map.width))*n),j=Math.floor((qz/map.width-Math.floor(qz/map.width))*n);for(let c=0;c<4;c++)top=Math.max(top,half(raw[(j*n+i)*4+c]));}return top;};
+    return {astern:box(-30,-8),ahead:box(8,map.width*.19)};
+  });
+  console.log(JSON.stringify(result));
+  expect(result.astern).toBeGreaterThan(.2);expect(result.ahead).toBe(0);
+});

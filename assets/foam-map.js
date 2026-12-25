@@ -182,19 +182,23 @@ class FoamMap{
     this.amount.set(amount,n*4);this.across[n*3]=u;this.across[n*3+1]=v;this.across[n*3+2]=torn;
     return n;
   }
+  // The picture meets itself at its edges, so what lies outside it must be left
+  // out, or it turns up on the water at the opposite side.
+  inside(x,z,room=.3){const u=x-this.min.x,v=z-this.min.z;return Math.min(u,v)>room&&Math.max(u,v)<this.width-room;}
   // A band through pairs of points. `inner` is how far in from its first edge
   // the band is already at full strength, so foam can lie hard against a hull.
   band(rows,torn=1,inner=-1){
     if(this.corners+rows.length*2>MAX_CORNERS)return;
     let last=null;
     for(const {a,b,amount} of rows){
+      if(!this.inside(a.x,a.z)||!this.inside(b.x,b.z)){last=null;continue;}
       const i=this.corner(a.x,a.z,amount,inner,0,torn),j=this.corner(b.x,b.z,amount,1,0,torn);
       if(last!=null){this.index.set([last,last+1,i,last+1,j,i],this.indices);this.indices+=6;}
       last=i;
     }
   }
   disc(x,z,size,amount,turn=0,torn=1){
-    if(this.corners+4>MAX_CORNERS)return;
+    if(this.corners+4>MAX_CORNERS||!this.inside(x,z,size*1.5))return;
     const c=Math.cos(turn)*size,s=Math.sin(turn)*size,n=this.corners;
     for(const [u,v] of [[-1,-1],[1,-1],[1,1],[-1,1]])this.corner(x+c*u-s*v,z+s*u+c*v,amount,u,v,torn);
     this.index.set([n,n+1,n+2,n,n+2,n+3],this.indices);this.indices+=6;
