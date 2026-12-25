@@ -151,7 +151,7 @@ test('from afar only the deep notes of an engine are left, and it is heard where
   const heard = await page.evaluate(async code => {
     const { hear, rib, eye } = new Function(code + 'return {hear,rib,eye};')(), out = {};
     await TackEngineVoice.recorded(new OfflineAudioContext(1, 1, 22050), 'rib');
-    const mix = () => ({ motor: 1, vand: 0, vind: 0, omgivelser: 0 });
+    const mix = () => ({ motor: 1, vand: 1, vind: 0, omgivelser: 0 });
     // Looking along her course from behind, from far behind, with her on either hand, and with the head in the water.
     for (const [name, ears] of [['near', { eye: eye(-15, 4, 0) }], ['far', { eye: eye(-400, 4, 0) }], ['left', { eye: eye(0, 4, 40) }], ['right', { eye: eye(0, 4, -40) }], ['dunked', { eye: eye(-3, .1, 0), head: true }]]) {
       const wave = SailPhysics.waveHeightAt; if (name === 'dunked') SailPhysics.waveHeightAt = () => 0;

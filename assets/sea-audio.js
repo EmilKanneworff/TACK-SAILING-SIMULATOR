@@ -45,6 +45,8 @@ class SeaAudio{
   this.engines=gain(this.side||this.air);this.engines.channelCount=2;this.engines.channelCountMode='explicit';
   this.knob={master:new Knob(this.master.gain,LEVEL),hush:new Knob(this.hush.frequency,this.top,.03),air:new Knob(this.air.frequency,this.top,.03),near:new Knob(this.engines.gain,1,.02),...Object.fromEntries(GROUPS.map(name=>[name,new Knob(this.group[name].gain,1)]))};
   if(this.side)this.knob.side=new Knob(this.side.pan,0,0);
+  // The water she stirs up is as far away as she is.
+  this.foam=filter('lowpass',this.top,.5,this.group.vand);this.wake=gain(this.foam);this.knob.foam=new Knob(this.foam.frequency,this.top,.03);this.knob.wake=new Knob(this.wake.gain,1,.02);
   // The wind comes from its own side.
   const lee=c.createStereoPanner?.();if(lee){lee.connect(this.group.vind);this.knob.lee=new Knob(lee.pan,0,0);}
   this.breeze=gain(lee||this.group.vind);this.breeze.channelCount=2;this.breeze.channelCountMode='explicit';
@@ -64,7 +66,8 @@ class SeaAudio{
   this.knob.side?.to(.6*(m[0]*x+m[1]*y+m[2]*z)/far*smooth(1,6,far),.10,t);
   const w=s.wind;if(w?.aws>.5)this.knob.lee?.to(clamp(-.45*(m[0]*number(w.avx)-m[2]*number(w.avy))/w.aws,-.45,.45),.4,t);
   // On deck and in the wheelhouse of the ferry there is steel between.
-  this.knob.air.to(clamp(20000*(1.7*near/far)**1.35,260,this.aboard&&s.boatId==='ferry'?2600:this.top),.15,t);
+  const dull=clamp(20000*(1.7*near/far)**1.35,260,this.top);this.knob.air.to(this.aboard&&s.boatId==='ferry'?2600:dull,.15,t);
+  this.knob.foam.to(Math.max(500,dull),.15,t);this.knob.wake.to(clamp((near/far)**.6,.10,1.1),.12,t);
   let deep=0;if(m[13]<2.6){const wave=global.SailPhysics.waveHeightAt(m[12],-m[14],s.time,this.game.env()),low=m[13]-wave;deep=low<0?1:ears.head?smooth(.19,.165,low):0;}
   if(deep||this.dunked){this.dunked=deep;this.knob.hush.to(deep?mix(this.top**.5,420**.5,deep)**2:this.top,deep?.05:.12,t);}
  }
@@ -80,9 +83,9 @@ class SeaAudio{
   if(this.frame++%4===0){this.listen(s,t);const levels=this.game.mix?.();if(levels)for(const name of GROUPS)this.knob[name].to(number(levels[name]??1),.06,t);}
   const noise=this.source,env=this.game.env();
   this.sail??=global.TackSailAudio.create(c,this.group.vind,{noise,breeze:this.breeze});this.sail.update(s,on);
-  this.hull??=global.TackHullAudio.create(c,this.group.vand,{noise});this.hull.update(s,on,env.waveHeight);
+  this.hull??=global.TackHullAudio.create(c,this.wake,{noise});this.hull.update(s,on,env.waveHeight);
   this.place??=global.TackPlaceAudio.create(c,this.group.omgivelser,{noise});this.place.update(s,on,env,this.game.rain(s));
-  const engines=this.engines,vand=this.group.vand,around=this.group.omgivelser;
+  const engines=this.engines,vand=this.wake,around=this.group.omgivelser;
   if(s.boatId==='ferry')this.ferry??=global.TackFerryAudio?.create(c,engines,{water:vand,around});
   this.ferry?.update(s,on,this.aboard,env.waveHeight);
   if(['rib','jetski','mahogni'].includes(s.boatId))this.craft??=global.TackOutboardAudio?.create(c,engines,{water:vand,around});
