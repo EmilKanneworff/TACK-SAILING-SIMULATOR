@@ -3,6 +3,9 @@
  * RIB 600: length 9.45 m, beam 2.70 m, twin 300 hp outboards and about 2300 kg
  * under way are published for the boat she is modelled on. Deadrise, tube
  * size, centre of gravity and the split of the weights are estimates.
+ * Jetski 320: length 3.66 m, beam 1.19 m, 367 kg dry and 320 hp are published
+ * for the craft she is modelled on. Lines, pump and centre of gravity are
+ * estimates.
  */
 (function(install){
  if(typeof module!=='undefined'&&module.exports)module.exports=install;
@@ -37,11 +40,19 @@ const RIB={
   z:line([[-4.72,1.08],[1,1.08],[2.4,.94],[3.4,.68],[4.1,.36],[4.45,0]]),
   radius:line([[-4.72,.05],[-4.45,.17],[-4.1,.27],[2.4,.27],[4.45,.26]])}
 };
-const LINES={rib:RIB};
+const JET={
+ transom:-1.76,stem:1.86,
+ // A V-bottom of 23 degrees that runs flat aft, with a hard chine.
+ keel:line([[-1.76,-.27],[0,-.27],[.6,-.26],[1.1,-.20],[1.5,-.07],[1.72,.07],[1.86,.20]]),
+ chineY:line([[-1.76,-.055],[-.5,-.05],[.4,-.03],[1,.03],[1.45,.11],[1.86,.21]]),
+ chineZ:line([[-1.76,.49],[-.5,.51],[.4,.48],[1,.36],[1.45,.19],[1.86,.02]])
+};
+const LINES={rib:RIB,jetski:JET};
 // Height of the underside at a point on the plan: bottom, side, then tube.
 function bottom(p,x,z){
  const v=LINES[p.id],r=Math.abs(z),keel=v.keel(x),chine=v.chineZ(x);
  if(r<=chine)return Math.min(p.deckY,keel+(v.chineY(x)-keel)*r/Math.max(.02,chine));
+ if(!v.tube)return Math.min(p.deckY,v.chineY(x)+(r-chine)*2.2);
  const t=v.tube,R=t.radius(x),off=clamp(r-t.z(x),-R,R);
  return Math.min(p.deckY,Math.max(v.chineY(x),t.y(x)-Math.sqrt(R*R-off*off)));
 }
@@ -86,10 +97,50 @@ function rib(load){
   bottom:{entry:.80,rail:.12,chineWet:.62,skin:1.13,hump:.11,slowWaves:.024,waves:.034,wavesPast:1.65,pitchDamping:3,rollDamping:4,slamLimit:2,flat:.2,
    // In a turn: grip of the spray rails and the tubes, how far she leans in and
    // lifts her bow, and the slide in degrees where a skipper eases the wheel.
-   strake:.45,tubeGrip:.45,tubeRide:.8,turnTrim:.9,turnDrag:.3,turnRoll:.7,turnWet:.2,turnTime:.5,turnHold:.1,yawHold:750,plough:.009,slipFrom:6,slipTo:10},
+   strake:.45,tubeGrip:.45,tubeRide:.8,turnTrim:.9,turnDrag:.3,turnRoll:.7,turnLimit:.8,turnWet:.2,turnTime:.5,turnHold:.1,yawHold:750,plough:.009,slipFrom:6,slipTo:10,
+   // Where wave drag acts, the mean width at the waterline, how far ahead of
+   // the transom the pressure has built up, and where the bottom starts to rise.
+   centre:{x:-1.2,y:-.2,z:0},waterBeam:1.9,runOut:1.1,fullTo:2},
   windage:{front:3.4,side:7.5,point:{x:-.6,y:.75,z:0}},
   ironsSpeed:0,ironsYawAcceleration:0,ironsMaxYawRate:0,courseScale:3,flotationVolume:9,color:'#20262b'
  };
 }
-root.PowerboatLines={LINES,line,bottom,rib};
+function jetski(){
+ const length=3.66,beam=1.19,half=beam/2;
+ return {
+  shortName:'Jetski 320',kind:'motor',vee:true,jet:true,length,referenceWaterline:3.1,beam,hullDepth:.62,deckY:.35,rocker:0,chinePower:1,
+  shape:[[-1.76,.90],[-1,1],[.2,1],[.7,.90],[1.15,.66],[1.55,.34],[1.83,.05]].map(([x,w])=>[x/length,w]),
+  // 367 kg dry, 45 kg of fuel, and one rider. The engine sits under the seat.
+  hullMass:246,hullCGX:-.10,hullCGY:.12,equipmentMass:158,equipmentCGX:-.75,rigMass:8,mastX:.45,rigCGY:.75,crewMass:85,
+  helmInitialFraction:.5,helmGrowthSeconds:.28,helmSpeedReference:9,helmMinimumFraction:.05,helmReverseThreshold:.25,helmForwardThreshold:.25,helmGain:.8,
+  sailArea:.05,mastTop:1.2,mastDragArea:0,railDragArea:0,broachYaw:0,boomY:.9,boomLength:.2,sailLuff:.3,sailCPChord:.05,sailCPHeight:1.0,
+  // The blade under the pump grate. See grip for what holds her in a turn.
+  daggerArea:.012,daggerDepth:.36,daggerCPY:-.28,daggerChord:.30,daggerX:-.901,keelTopY:-.20,keelBottomY:-.34,keelDownwash:0,
+  rudderArea:.004,rudderDepth:.66,rudderRootY:-.24,rudderChord:.08,rudderX:-1.80,
+  foilLiftSlope:2.4,foilInducedCD:.20,foilProfileCD:.012,
+  rollInertia:58,pitchInertia:300,yawInertia:310,boomInertia:1,boomDamping:2,boomMin:0,boomMax:1*D,sheetRate:.3,
+  rudderMax:24*D,rudderRate:95*D,rudderCenterRate:120*D,
+  hand:[[0,24*D],[10,24*D],[18,23*D],[24,20*D],[33,12*D]],
+  hullLinearDrag:0,hullQuadraticDrag:0,hullWaveDrag:0,hullWaveHeelDrag:0,hullLateralLinear:0,hullCrossflowCD:0,
+  yawLinearDamping:60,yawQuadraticDamping:70,heaveDamping:2600,rollDamping:89.9,pitchDamping:477,
+  cockpitMinX:-1.3,cockpitMaxX:.3,cockpitHalfWidth:.28,cockpitFloorY:.05,cockpitRadius:.10,crewX:-.08,crewFloatVolume:.08,
+  hydroNx:16,hydroNz:12,hydroNy:5,mastFloatVolume:.004,rigDragLinear:3,rigDragQuadratic:2,rigRollDamping:25,rigPitchDamping:40,rigYawDamping:20,capsizeAngle:88*D,
+  propulsion:{idle:1600,limit:8000,spool:.25,slow:.26,area:.0064,jet:36,ram:.436,intake:.959,choke:0,bucket:.30,reverse:.52,
+   positions:[{x:-1.90,y:-.13,z:0}],nozzle:{x:-1.82,y:-.13,z:0},inlet:{x:-1.05,y:-.26,z:0},bounce:.8,
+   trim:{in:-6,out:12,tilt:12,start:-3,best:3,turn:-2,rate:12,hand:[8,22,22],stop:.5,pivot:{x:-1.74,y:-.13}}},
+  bottom:{entry:.556,rail:.023,chineWet:.352,skin:1.32,hump:.118,slowWaves:.024,waves:.015,wavesPast:1.65,pitchDamping:4.19,rollDamping:6.01,slamLimit:2.6,flat:.1,
+   strake:1.24,tubeGrip:0,tubeRide:0,turnTrim:.463,turnDrag:.6,turnRoll:1.24,turnPath:true,turnLimit:1.64,turnHeel:.59,turnWet:.2,turnTime:.08,turnHold:.1,yawHold:5,plough:.004,slipFrom:7,slipTo:13,
+   centre:{x:-.5,y:-.12,z:0},waterBeam:.98,runOut:.55,fullTo:.8},
+  // The topsides, which hold her up when she lies on her side, and the flat
+  // transom, which stops her going fast astern.
+  // The ride plate and the two sponsons aft. They bite until they draw air.
+  grip:{x:-.861,y:-.288,z:0,area:.189,slope:2.3,limit:3.11},
+  topsides:{at:[-1.2,-.2,.8],y:.10,z:.58,length:.95,lift:.05,slide:6,slam:1.87,drag:.10},transomArea:.24,
+  // The rider leans in, and is thrown when she rolls over or stops too hard.
+  rider:{lean:.378,hip:.72,x:-.08,forward:.1,heel:26,feel:2.01,level:2.98,quick:.2,legs:32,push:130,swing:1.08e+03,still:40,twist:250},
+  windage:{front:.62,side:1.5,point:{x:-.3,y:.65,z:0}},
+  ironsSpeed:0,ironsYawAcceleration:0,ironsMaxYawRate:0,courseScale:2.4,flotationVolume:1.6,color:'#1b1e22'
+ };
+}
+root.PowerboatLines={LINES,line,bottom,rib,jetski};
 });

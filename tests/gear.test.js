@@ -7,7 +7,7 @@ const { createSimulation } = require('../assets/simulation/node');
 const { neutral } = require('../server/room');
 
 const sim = createSimulation(), P = sim.physics, Gear = sim.gear, D = Math.PI / 180, KNOT = 1.94384;
-const BOATS = ['laser', 'dinghy', 'yacht', 'ac75', 'ac72', 'ferry', 'rib'];
+const BOATS = ['laser', 'dinghy', 'yacht', 'ac75', 'ac72', 'ferry', 'rib', 'jetski'];
 const calm = { direction: 0, gusts: 0, waveHeight: 0, chop: 0, shelter: false, difficulty: 'hard' };
 const bare = { sheetTarget: 0, rig: { mainDown: true, jibDown: true } };
 // The wind is from the north. Positive angles have it on the starboard side.
@@ -233,7 +233,8 @@ test('the anchor is home within half a minute in ten metres, later in a gale, an
     let pull = 0, fastest = 0;
     const time = boat.run(false, 60, s => { pull = Math.max(pull, s.gear.anchor?.tension ?? 0); fastest = Math.max(fastest, Math.hypot(s.vx, s.vy)); });
     healthy(boat.s);
-    assert.ok(time > 12 && time < 32, id + ' ' + time);
+    // The jetski carries no more than 25 metres of line, and the others twice that or more.
+    assert.ok(time > (id === 'jetski' ? 7 : 12) && time < 32, id + ' ' + time);
     // The boat is pulled, not thrown: under six knots, and by no more than the windlass has.
     assert.ok(fastest < 3 && pull < 2.2 * Gear.ANCHOR[id].pull, id + ' ' + fastest + ' ' + pull);
   }

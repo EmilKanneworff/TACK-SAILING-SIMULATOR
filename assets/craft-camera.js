@@ -14,6 +14,14 @@
       top:{up:32,grow:.45,back:19,look:-2.5},
       side:{out:14.5,up:1.75,ahead:1.6,look:.75,grow:.10},
       aboard:{eye:[-2.72,2.72,.50],look:[5.2,.62,-.10],fov:66}
+    },
+    jetski:{
+      dip:.26,
+      chase:{back:6.9,side:1.7,up:2.15,look:[5,-1.0],grow:.22},
+      top:{up:19,grow:.6,back:11,look:-1.5},
+      side:{out:7.2,up:1.05,ahead:.7,look:.45,grow:.16},
+      // The rider's eyes, which lean with the rider.
+      aboard:{eye:[.02,1.47,0],look:[6,.55,0],fov:70,lean:1.5,adrift:[-4.2,1.5,2.2]}
     }
   };
   function frame(scene,s,dt,mode,fit){
@@ -27,8 +35,13 @@
     e.y=ease(e.y,s.heave||0,.09);e.pitch=ease(e.pitch,s.pitch||0,.16);e.heel=ease(e.heel,s.heel||0,.14);
     if(mode===2){
       const a=view.aboard,cp=Math.cos(e.pitch),sp=Math.sin(e.pitch),ch=Math.cos(e.heel),sh=Math.sin(e.heel);
-      const put=([x,y,z])=>{const up=y*ch-z*sh,out=y*sh+z*ch;return at(x*cp-up*sp,e.y+x*sp+up*cp,out);};
-      return {pos:put(a.eye),target:put(a.look),fov:a.fov,rigid:true};
+      const lean=(a.lean||0)*(e.lean=ease(e.lean||0,s.motor?.rider?.z||0,.12)),put=([x,y,z])=>{const up=y*ch-z*sh,out=y*sh+z*ch;return at(x*cp-up*sp,e.y+x*sp+up*cp,out);};
+      const pos=put([a.eye[0],a.eye[1]-.35*Math.abs(lean),a.eye[2]+lean]),target=put(a.look);
+      // With the rider in the water she rolls over by herself. Then the view is
+      // a level one from beside the swimmer.
+      e.adrift=ease(e.adrift||0,a.adrift&&s.motor?.rider?.on===false?1:0,.30);
+      if(e.adrift>.002){const [x,y,z]=a.adrift;pos.lerp(at(x,y+.3*e.y,z*(s.motor.rider?.side||1)),e.adrift);target.lerp(at(0,.3,0),e.adrift);}
+      return {pos,target,fov:a.fov,rigid:true};
     }
     if(mode===1){const h=view.top.up*fit*(1+view.top.grow*fast);return {pos:led(at(-view.top.back*fit,h,h*.04),EYE),target:led(at(view.top.look*(1+.4*fast),0,0),LOOK),fov:48};}
     // The world's horizon stays level, and only a little of her leap is followed.
@@ -36,5 +49,11 @@
     const q=view.chase,d=q.back*fit*(1+q.grow*fast);
     return {pos:led(at(-d,q.up*fit*(1+.10*fast)+.15*e.y,q.side*fit),EYE),target:led(at(q.look[0]*(1+.8*fast),q.look[1],0),LOOK),fov:50+7*fast};
   }
-  global.TackCraftCamera={frame,dip:scene=>VIEWS[scene.boatId]?.dip};
+  // How much of her roll the eyes share. In the water: none.
+  function tilt(scene,s){
+    if(!scene.craft)return .36;
+    const e=scene.craft.gaze??={level:1,time:s.time},step=clamp(s.time-e.time,0,.2);e.time=s.time;
+    e.level+=((s.motor?.rider?.on===false?0:1)-e.level)*(1-Math.exp(-step/.15));return .36*e.level;
+  }
+  global.TackCraftCamera={frame,tilt,dip:scene=>VIEWS[scene.boatId]?.dip};
 })(globalThis);
