@@ -1942,7 +1942,7 @@ class SailingScene {
     const fragment=`uniform float time;uniform float windSpeed;uniform float windDirection;uniform float gustStrength;uniform float rain;uniform float fogDensity;uniform float sunStrength;uniform vec3 sunTint;uniform float detailShare;uniform vec4 whitecap;
       ${global.SailingWaterDetail.shader}
       ${global.TackShortSea.shader}
-      uniform sampler2D skyPhoto,skyOvercast;uniform float photoMix,overcastMix;uniform vec3 skyBlue;uniform vec3 skyCloud;uniform float cloudCover;uniform vec3 sunDir;uniform vec3 nearColor;uniform vec3 deepColor;uniform vec3 horizonColor;uniform vec3 seaDeep,seaSun,seaShoal;uniform int waterView;uniform float brightest;uniform sampler2D boatShade;uniform mat4 boatShadeMatrix;uniform float boatShadeOn;
+      uniform sampler2D skyPhoto,skyOvercast;uniform float photoMix,overcastMix;uniform vec3 skyBlue;uniform vec3 skyCloud;uniform float cloudCover;uniform vec3 sunDir;uniform vec3 nearColor;uniform vec3 deepColor;uniform vec3 horizonColor;uniform vec3 seaDeep,seaSun,seaShoal;uniform vec4 wavePartHeights;uniform int waterView;uniform float brightest;uniform sampler2D boatShade;uniform mat4 boatShadeMatrix;uniform float boatShadeOn;
       varying vec4 vSite;varying float vOpen;
       uniform float seaRipples,waterDetail;
       uniform vec2 waterOptics,seaSteepness;uniform vec4 waveLeads;
@@ -2336,7 +2336,13 @@ class SailingScene {
         body=mix(body,vec3(.185,.315,.235)*(.34+.70*sunStrength)*light,.80*cloud);
         float crest=smoothstep(.25,1.9,seaFold*whitecap.x);
         float backlit=.25+.75*max(0.,-dot(normalize(eye.xz+1e-4),normalize(sunDir.xz)));
-        body+=nearColor*vec3(.10,.115,.085)*crest*backlit*sunStrength*(.4+.6*max(0.,1.-eye.y));
+        // The upper part of a wave is a wall of water a metre or less through, and
+        // the daylight behind it shines out of the side that faces the eye.
+        float tallSea=length(wavePartHeights.zw);
+        float raised=smoothstep(-.1,.9,(vWorld.y-vWake)/max(.10,.55*tallSea))*smoothstep(.10,.45,tallSea);
+        float facing=smoothstep(.02,.34,dot(normalize(eye.xz+1e-4),-seaSlope));
+        crest=max(crest,raised*(.30+.70*facing));
+        body+=(nearColor*vec3(.09,.105,.075)*backlit+vec3(.010,.026,.016))*crest*sunStrength*(.4+.6*max(0.,1.-eye.y));
         float roughness=.045+.30*rough+.033*disturbed+.09*smoothstep(16.,98.,distanceToEye);
         // Where the ripples are drawn, each facet mirrors the sun sharply.
         roughness*=mix(.55,1.,smoothstep(8.,45.,distanceToEye));
