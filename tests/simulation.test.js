@@ -458,7 +458,9 @@ test('a reefed Laser can bear away in strong wind with independent rudder and sh
     assert.ok(turn() > 27);
     assert.equal(boat.forces.yawAssist, 0);
     assert.equal(boat.crewPose, 3);
-    for (let i = 0; i < 120 && !boat.capsized; i++) step(0);
+    // The sail that was let go flogs and pulls to leeward a while longer, so she
+    // rolls over to windward about a second later than a sail without weight.
+    for (let i = 0; i < 180 && !boat.capsized; i++) step(0);
     assert.equal(boat.capsized, true);
   }
 });
@@ -1300,8 +1302,15 @@ function voyage(boatId, { speed, twa, sheet, seconds, start = 3, control = {}, f
 }
 
 test('the Laser sails at believable speeds and planes only when the wind allows it', () => {
-  const light = voyage('laser', { speed: 4, twa: 90, sheet: .5, seconds: 24, start: 1.8 }).knots();
-  const breeze = voyage('laser', { speed: 11, twa: 90, sheet: .5, seconds: 24, start: 2.5 }).knots();
+  // This sailor changes seat so often that the boat rolls and her speed swings by
+  // half a knot each way, so the mean of six seconds is what counts.
+  const mean = run => {
+    let sum = 0;
+    for (let i = 0; i < 360; i++) { run.step(run.steer(0)); sum += run.knots() / 360; }
+    return sum;
+  };
+  const light = mean(voyage('laser', { speed: 4, twa: 90, sheet: .5, seconds: 24, start: 1.8 }));
+  const breeze = mean(voyage('laser', { speed: 11, twa: 90, sheet: .5, seconds: 24, start: 2.5 }));
   assert.ok(light > 3.6 && light < 5.6, 'light ' + light);
   assert.ok(breeze > 8 && breeze < 13, 'breeze ' + breeze);
 });
