@@ -169,6 +169,7 @@ export interface RuntimeComponents {
   SailingBoats: { get(id: BoatId): object };
   /** Presses the fenders between two boats and writes down knocks. */
   SailingGear?: object;
+  SailingCloth?: object;
   FriVindCollisions: {
     resolve(entries: { id: string; state: BoatState }[], boats: RuntimeComponents['SailingBoats'],
       gear?: object): {
