@@ -11,12 +11,12 @@ const sim = createSimulation(), P = sim.physics, D = P.DEG;
 const course = (side, twa) => (90 - side * twa) * D;
 
 // Sails a course over the open sea and returns the boat and its last seconds.
-function sail({ wind, twa, side = 1, seconds = 40, difficulty = 'hard', controls = () => ({}), sheet = .2 }) {
+function sail({ wind, twa, side = 1, seconds = 40, difficulty = 'hard', controls = () => ({}), sheet = .2, y = -13000 }) {
   const env = { ...P.DEFAULT_ENV, boatId: 'dinghy', difficulty, speed: wind, direction: 0, gusts: 0,
     waveHeight: .012 * wind * wind, chop: .1, shelter: false, ironsHelp: false, autoRecovery: false };
   delete env.waves;
   const angle = t => course(side, typeof twa === 'function' ? twa(t) : twa), start = angle(0);
-  const boat = P.createState({ x: 0, y: -13000, theta: start, sheet, crewPose: 2,
+  const boat = P.createState({ x: 0, y, theta: start, sheet, crewPose: 2,
     vx: 4 * Math.cos(start), vy: 4 * Math.sin(start) }, env);
   let knots = 0, heel = 0, peakHeel = 0, samples = 0;
   const log = [];
@@ -34,19 +34,29 @@ function sail({ wind, twa, side = 1, seconds = 40, difficulty = 'hard', controls
 const kite = { spinnaker: true, downwindType: 'gennaker' };
 
 test('the racer sails faster downwind with her gennaker on both tacks', () => {
+  // In waves the gain is a matter of which boat catches a wave: from one
+  // starting place to the next it runs from .9 to 1.4 knots in 4 m/s of wind and
+  // from -.8 to 4.6 in 7 m/s. The mean of six is steadier: 1.2 and 1.0 on the two
+  // tacks in 4 m/s, 2.3 and 2.5 in 7 m/s.
+  const places = [-13000, -12500, -12000, -11500, -11000, -10000];
   for (const [wind, twa, least, most] of [[4, 140, 1, 3], [7, 145, 1.5, 4]]) for (const side of [-1, 1]) {
-    const plain = sail({ wind, twa, side }), pulled = sail({ wind, twa, side, controls: () => kite });
-    const label = JSON.stringify({ wind, twa, side, plain: plain.knots, pulled: pulled.knots });
-    assert.equal(plain.boat.spinnaker, undefined, 'no extra state before the first hoist');
-    assert.equal(pulled.boat.spinnaker.hoist, 1, label);
-    // In light air the cloth breathes a little, so judge the mean and not one instant.
-    const filling = pulled.log.filter(sample => sample.t > 25);
-    assert.ok(filling.reduce((sum, sample) => sum + sample.fill, 0) / filling.length > .7, label);
-    // Setting one sail never takes another down.
-    assert.equal(pulled.boat.sail.jib.area, sim.profiles.get('dinghy').jibArea, label);
-    assert.ok(pulled.knots - plain.knots > least && pulled.knots - plain.knots < most, label);
-    assert.equal(Math.sign(pulled.boat.spinnaker.side), Math.sign(pulled.boat.boom), label);
-    assert.ok(!pulled.boat.capsized && pulled.heel < 15, label);
+    const gains = [];
+    for (const y of places) {
+      const plain = sail({ wind, twa, side, y }), pulled = sail({ wind, twa, side, y, controls: () => kite });
+      const label = JSON.stringify({ wind, twa, side, y, plain: plain.knots, pulled: pulled.knots });
+      gains.push(pulled.knots - plain.knots);
+      assert.equal(plain.boat.spinnaker, undefined, 'no extra state before the first hoist');
+      assert.equal(pulled.boat.spinnaker.hoist, 1, label);
+      // In light air the cloth breathes a little, so judge the mean and not one instant.
+      const filling = pulled.log.filter(sample => sample.t > 25);
+      assert.ok(filling.reduce((sum, sample) => sum + sample.fill, 0) / filling.length > .7, label);
+      // Setting one sail never takes another down.
+      assert.equal(pulled.boat.sail.jib.area, sim.profiles.get('dinghy').jibArea, label);
+      assert.equal(Math.sign(pulled.boat.spinnaker.side), Math.sign(pulled.boat.boom), label);
+      assert.ok(!pulled.boat.capsized && pulled.heel < 15, label);
+    }
+    const gain = gains.reduce((sum, value) => sum + value, 0) / gains.length;
+    assert.ok(gain > least && gain < most, JSON.stringify({ wind, twa, side, gain, gains }));
   }
 });
 
