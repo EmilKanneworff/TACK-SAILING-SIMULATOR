@@ -851,3 +851,6 @@ body.easy-crew #dockForeAft{display:grid;place-items:center;min-height:var(--doc
 .launch-row{grid-column:3;grid-row:2;flex-wrap:nowrap;gap:8px;padding:0 4px}.launch-plan{width:70px;height:92px}.launch-now b{font-size:14px}.launch-now p{margin:1px 0 4px;font-size:11px}.launch-act{padding:6px 10px}.launch-act kbd,.launch-keys kbd{display:none}
 .launch-depth{width:48px}.launch-keys{width:min(184px,34%);grid-template-columns:repeat(2,minmax(0,1fr))}.launch-keys button{justify-content:center;padding:2px 4px;font-size:11px;line-height:1.1;text-align:center}}
 @media(max-height:480px) and (max-width:720px) and (pointer:coarse){.launch-plan{display:none}}
+
+/* A craft on fixed shafts has no trim to show. */
+.trim-control[hidden]{display:none}

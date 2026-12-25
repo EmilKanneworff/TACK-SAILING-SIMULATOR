@@ -128,7 +128,48 @@
       return way>58?['Fuld fart','Små bevægelser med styret er nok nu',false]:['Den planer','Styr med ← og → · læn dig med Q og E',false];
     }
   };
-  const CRAFT={rib:RIB,jetski:JETSKI};
+  const MAHOGNI={
+    // Her shafts are fixed, so there is nothing to trim.
+    trim:false,
+    help:{eyebrow:'Mahogni V8',title:'To motorer. To ror. Rolig hånd.',intro:'En lakeret mahognibåd på 8,45 meter med to V8-motorer på 220 hk. Skruerne sidder på faste aksler under bunden, og bag dem drejer to ror båden. Den når cirka 40 knob og kører roligt ved 32.',keys:[
+      ['↑ / ↓','Skub gashåndtagene frem eller tilbage. Hold tasten nede. Gassen bliver, hvor du slipper den, og standser i neutral.'],
+      ['← / →','Drej rattet. De to ror drejer med. 0 retter rattet op.'],
+      ['Q / E','Drej på stedet mod bagbord / styrbord. Den ene motor går frem, den anden bak.'],
+      ['X · N','Brems, til båden ligger stille · Neutral, så båden glider'],
+      ['M · 6','Fortøj ved en bro, eller kast los · Fendere ud eller ind'],
+      ['L · T','Lanterner · Horn']],tips:[
+      ['I havnen: brug motorerne.','Rorene virker kun, når der løber vand forbi dem. Ved lav fart drejer båden næsten ikke med rattet. Brug Q og E, og ret op med korte tryk.'],
+      ['Kom op at plane.','Båden er tung og begynder roligt. Stævnen løfter sig ved cirka 11 knob. Hold gassen. Ved cirka 20 knob falder stævnen igen, og farten stiger.'],
+      ['Sving.','Båden lægger sig indad og svinger i en stor, jævn bue. En halv omgang tager cirka 11 sekunder ved 32 knob. Tag gassen lidt af, hvis buen skal være mindre.'],
+      ['Bølger.','Bunden er flad agter, så båden slår i høj sø. Sæt farten ned, og skær bølgerne skråt.'],
+      ['Stop i god tid.','Båden vejer 2800 kg og glider langt. Tag gassen af i god tid, og bak til sidst.']]},
+    difficulty:{easy:'Du styrer gas og rat. Rorsmanden tager selv lidt af gassen i skarpe sving, og når båden hopper på bølgerne.',hard:'Du styrer alt. Gassen bliver, hvor du slipper den, også i skarpe sving og i høj sø.'},
+    camera:'DREJ PÅ STEDET Q / E · BREMS X · FORTØJ M',cameras:{4:'Ved rattet'},
+    quay:'Tag gassen af, og drej fri med Q eller E',
+    names:{bridge:'Rat og gas',motor:'Motorer'},
+    actions:{
+      bridge:RIB.actions.bridge,
+      motor:(card,c)=>[...card.lever(c),{id:'spin',as:'title',label:'Drej på stedet'},card.held('spin-port','Bagbord','KeyQ','Q'),card.held('spin-starboard','Styrbord','KeyE','E'),card.note('spin-how','Hold nede. Den ene motor går frem, den anden bak. Det er sådan, man drejer i havnen.')],
+      moor:RIB.actions.moor
+    },
+    readings:RIB.readings,
+    advice(state,helm){
+      const m=state.motor,way=ahead(state)*KNOT,gas=m.order||0,spinning=Math.abs(m.bow||0)>.2,wheel=Math.abs(state.rudder||0);
+      if(helm.standing)return ['Båden bremser','Den er tung og glider langt, før den ligger stille',false];
+      if(m.wetArea<.5&&way>12)return ['Båden er i luften','Hold rattet lige, til den lander',false];
+      if(m.slam>1.4&&way>16)return ['Hårdt slag mod bølgen','Tag gas af. Bunden er flad agter og slår i høj sø',true];
+      if(gas&&gas*m.shaft<0)return ['Gearet skifter','Motorerne går gennem frigear først',false];
+      if(spinning&&Math.abs(way)<7)return ['Drejer på stedet','Den ene motor går frem, den anden bak',false];
+      if(wheel>.2&&Math.abs(way)<4)return ['Rorene virker ikke endnu','Der løber for lidt vand forbi dem. Drej med Q og E i stedet',true];
+      if(!gas)return Math.abs(way)<.6?['Båden ligger stille','Giv frem med ↑ · drej på stedet med Q og E',false]:['Båden glider','Motorerne er i frigear. Tryk Brems (X) for at standse',false];
+      if(gas<0)return ['Bakker','Rorene virker næsten ikke baglæns. Ret op med Q og E',false];
+      if(way<6&&gas<.25)return ['Havnefart','Så langsomt laver båden næsten ingen bølger',false];
+      if(way<19)return gas<.45?['Stævnen løfter sig','Giv mere gas for at komme op at plane',false]:['På vej op at plane','Hold gassen. Stævnen falder igen, når båden planer',false];
+      if(Math.abs(state.heel)>.17)return ['I svinget','Båden lægger sig indad i en stor, jævn bue',false];
+      return way>37?['Fuld fart','Små bevægelser med rattet er nok nu',false]:way>28?['Marchfart','Motorerne går roligt, og båden ligger godt',false]:['Båden planer','Styr med ← og →',false];
+    }
+  };
+  const CRAFT={rib:RIB,jetski:JETSKI,mahogni:MAHOGNI};
 
   class CraftHelm extends global.TackLever{
     constructor(api){
@@ -145,7 +186,7 @@
     }
     // The words and buttons of the craft that has the helm now.
     fit(craft){
-      this.fitted=craft;this.helpPage.innerHTML=page(craft.help);this.trim.fit(craft.trim);
+      this.fitted=craft;this.helpPage.innerHTML=page(craft.help);this.trim.fit(craft.trim||undefined);this.trim.box.hidden=craft.trim===false;
       const q=(s)=>this.panel.querySelector(s),spin=craft.side||SPIN;
       ['KeyQ','KeyE'].forEach((code,i)=>{const b=q('[data-press='+code+']'),[word,title]=spin[i];b.title=title;b.setAttribute('aria-label',title+'. Hold nede');b.childNodes[i?0:1].textContent=i?word+' ':' '+word+' ';});
       for(const name of ['lights','horn']){const b=q(name==='horn'?'[data-press=KeyT]':'[data-order=lights]');b.hidden=!!craft.hide?.includes(name);}
@@ -174,10 +215,10 @@
     // Returns true when the key belongs to the helm.
     key(code){
       if(SHIFT.includes(code)){this.trim.shift=true;return true;}
-      if(LEVER[code]&&!this.trim.shift)this.taps.push(LEVER[code]);
+      if(LEVER[code]&&(!this.trim.shift||this.craft.trim===false))this.taps.push(LEVER[code]);
       if(code==='KeyM'){this.toggle('moor');return true;}
       if(code==='KeyL'){if(!this.craft.hide?.includes('lights'))this.toggle('lights');return true;}
-      if(code==='KeyO'){this.toggle('trimAuto');return true;}
+      if(code==='KeyO'){if(this.craft.trim!==false)this.toggle('trimAuto');return true;}
       if(code==='KeyN'){if(this.craft.spring)this.toggle('cruise');else this.neutral();return true;}
       if(code==='KeyX'){this.stand();return true;}
       if(HELD.includes(code)){this.held.add(code);return true;}
@@ -193,7 +234,7 @@
       this.order.throttle=Math.abs(way)>4.2?0:-clamp(way*.30+Math.sign(way)*.06,-.42,.42);
     }
     control(push,dt,state){
-      const o=this.order,trimming=this.trim.takes(push)?push:0,trim=this.trim.order(this.trim.shift?trimming:0,state.motor);
+      const o=this.order,fixed=this.craft?.trim===false,trimming=!fixed&&this.trim.takes(push)?push:0,trim=fixed?0:this.trim.order(this.trim.shift?trimming:0,state.motor);
       push=trimming?0:push;if(this.craft?.spring)this.trigger(push,dt,state);else this.run(push,dt,state);this.trimPush=trim;
       // Power on her lines lets them go, so she never pulls at the quay.
       if(Math.abs(o.throttle)>.08&&this.api.berthed()){this.api.moor(false);this.api.toast('Trosserne kastes',3);}

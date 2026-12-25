@@ -16,7 +16,7 @@ const GEAR = {
   ac75: ['release', 'anchor', 'berth'],
   ac72: ['release', 'anchor', 'berth'],
   ferry: ['pilot', 'anchor', 'fenders'],
-  rib: ['anchor'], jetski: ['anchor']
+  rib: ['anchor'], jetski: ['anchor'], mahogni: ['anchor', 'fenders']
 };
 const errors = [];
 test.beforeEach(({ page }) => { errors.length = 0; page.on('pageerror', e => errors.push(e.message)); });
@@ -285,7 +285,7 @@ test('the board answers a click on the boat, and a drag still looks around', asy
 test('changing boat, restarting and quick clicks in the middle of a movement', async ({ page }) => {
   test.setTimeout(120000);
   await sail(page, 'laser');
-  for (const boat of ['laser', 'yacht', 'dinghy', 'ac75', 'ferry', 'rib', 'jetski', 'ac72', 'laser']) {
+  for (const boat of ['laser', 'yacht', 'dinghy', 'ac75', 'ferry', 'rib', 'jetski', 'mahogni', 'ac72', 'laser']) {
     await change(page, boat); await page.waitForFunction(b => SAILING_GAME.state.boatId === b, boat); await page.clock.runFor(200);
     expect(await orders(page), boat).toEqual({});
     for (const id of GEAR[boat]) for (let i = 0; i < 3; i++) { await (await tool(page, id)).evaluate(b => b.click()); await page.clock.runFor(30); }

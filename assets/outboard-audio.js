@@ -1,5 +1,5 @@
-/* Sound of the fast motor craft: the RIB's two four-stroke outboards, or the
- * jetski's one engine and its pump, the rush of a planing bottom and its slaps
+/* Sound of the fast motor craft: the RIB's two four-stroke outboards, the
+ * jetski's one engine and its pump, or a pair of old V8s, the rush of a planing bottom and its slaps
  * against the waves. Synthesised without samples. Each engine is one
  * looped buffer whose playback rate follows its own revolutions, so two of
  * them beat against each other whenever they do not run quite alike.
@@ -11,7 +11,11 @@ const RATE=22050;
 // is, and how many times a turn the gears or the pump's blades sing.
 const VOICES={
  rib:{seeds:[4711,8121],cylinders:6,base:2400,full:6000,pitch:1,sing:14.5,song:.010,level:1,breath:1},
- jetski:{seeds:[6007],cylinders:4,base:3200,full:8000,pitch:1.5,sing:8,song:.040,level:1.15,breath:1.35}
+ jetski:{seeds:[6007],cylinders:4,base:3200,full:8000,pitch:1.5,sing:8,song:.040,level:1.15,breath:1.35},
+ // Two banks that never fire quite in turn: the ear hears a bank at a time,
+ // and that is the slow beat of a V8. Her pipes end above the water.
+ mahogni:{seeds:[3301,9473],cylinders:8,base:1200,full:4800,pitch:.80,sing:3.5,song:.004,level:1.1,breath:1.25,hollow:1.1,edge:.75,
+  strength:[1.30,.46,.54,1.38,.42,1.24,1.18,.50]}
 };
 const clamp=(x,a=0,b=1)=>Math.max(a,Math.min(b,x)),number=x=>Number.isFinite(x)?x:0,mix=(a,b,t)=>a+(b-a)*t;
 const smooth=(a,b,x)=>{x=clamp((x-a)/(b-a));return x*x*(3-2*x);};
@@ -26,16 +30,16 @@ function level(samples,rms){
 }
 // Sixteen working cycles. The exhaust goes out under the water, so each stroke
 // is a soft push with a gurgle behind it.
-function strokes(seed,{cylinders:CYLINDERS,base,pitch}){
+function strokes(seed,{cylinders:CYLINDERS,base,pitch,strength=[1,.86,.97,1.07,.83,.95],hollow=1,edge=.50}){
  const cycles=16,cycle=Math.round(RATE*120/base),out=new Float32Array(cycle*cycles),noise=random(seed);
- const strength=[1,.86,.97,1.07,.83,.95].slice(0,CYLINDERS),tail=Math.round(RATE*.045);
+ const tail=Math.round(RATE*.045*hollow);
  for(let k=0;k<cycles*CYLINDERS;k++){
   const at=Math.round((k+noise()*.035)*cycle/CYLINDERS),power=strength[k%CYLINDERS]*(1+noise()*.12);
   let water=0;
   for(let i=0;i<tail;i++){
    const t=i/RATE,push=1-Math.exp(-t*2600);
    water+=.30*(noise()-water);
-   out[(at+i+out.length)%out.length]+=power*push*(Math.exp(-t*120)*Math.sin(2*Math.PI*150*pitch*t)+.50*Math.exp(-t*190)*Math.sin(2*Math.PI*390*pitch*t+.6)+.55*Math.exp(-t*210)*water);
+   out[(at+i+out.length)%out.length]+=power*push*(Math.exp(-t*120/hollow)*Math.sin(2*Math.PI*150*pitch*t)+edge*Math.exp(-t*190)*Math.sin(2*Math.PI*390*pitch*t+.6)+.55*Math.exp(-t*210)*water);
   }
  }
  return level(out,.25);

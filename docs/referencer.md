@@ -114,6 +114,17 @@ Siden 2011 er farven på broens tag og kant skiftet fra blå til orange.
 | [Belassi Burrasca Review](https://www.youtube.com/watch?v=-W_gggJYxV0), Watercraft Zone | 9:33 | GPS-måling på fladt vand | 118,9 km/t i top. 5-50 km/t på 2,5 s, 5-80 på 4,0 s og 5-100 på 5,7 s |
 | Samme video | 11:15 | Høj fart fra siden | Sprøjtet står ud ved førerens knæ og ned langs siden |
 
+## Mahogni V8
+
+| Kilde | Tid | Skønnede forhold | Det ses |
+| --- | --- | --- | --- |
+| [Riva Aquarama Lamborghini - Discover the fastest Aquarama in the world](https://www.youtube.com/watch?v=l_AtOZPltSo), Bellini Yacht Group | 1:34 | Fart fra siden, fladt vand | Stævnen er 5-8° oppe. Skumpladen begynder midtskibs og stryger lavt bagud |
+| Samme video | 2:10 | Set lige ovenfra | Mørkt vand mellem skroget og skumpladerne. Ved agterspejlet er der godt en meter fri |
+| Samme video | 2:16 og 2:22 | Høj fart, set fra luften | To brede, hvide arme og kun to tynde striber efter skruerne |
+| [Riva Aquarama Lamborghini test](https://www.youtube.com/watch?v=0LkQbVTWr4g), RESTORATIONRIVAWORLD | 0:28-1:16 | Høj fart, set fra cockpittet mod agter | En sort hulning langs siden, hvidt skum uden for den, og to hvide kamme, der løber sammen bag båden |
+
+Vægt, dybgang og fart er fra salgsannoncer for en Aquarama Special på 8,78 m: 2950-3000 kg, 0,63 m, 32 knob i march og 40 i top. Der er endnu ingen god film af lav fart og sving.
+
 ## Søsætning fra rampe
 
 | Kilde | Tid | Det ses |
