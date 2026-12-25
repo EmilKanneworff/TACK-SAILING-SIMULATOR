@@ -12,7 +12,7 @@ const G=9.81,RHO=1025;
 const limit=(x,a=0,b=1)=>Math.max(a,Math.min(b,x)),mix=(a,b,t)=>a+(b-a)*t;
 const smooth=(a,b,x)=>{const t=limit((x-a)/(b-a));return t*t*(3-2*t);};
 // Lengths of water and domes that one boat can have in the sea at a time.
-const LENGTHS=190,DOMES=300,EVERY=.1;
+const LENGTHS=240,DOMES=300,EVERY=.1;
 // A round jet widens by a fifth of the way it runs. With the thrust kept, its
 // speed then falls as Fuehrer and Roemisch measured behind ships' propellers:
 // 2.8 diameters over the distance.
@@ -37,10 +37,29 @@ function streams(actor,s){
     if(force>60)out.push({x:p.bowPosition.x,y:p.bowPosition.y,z:side*actor.halfBeamAt(p.bowPosition.x),D:.45,T:force,x1:0,z1:side,rise:.10,air:.9});
     return out;
   }
+  if(p?.positions&&motor.engines&&!m.sailboard){
+    const drive=root.SailingPowerboat;
+    motor.engines.forEach((e,i)=>{
+      // A pump throws its water out in a thin, hard jet just under the surface.
+      // The bucket turns it forward under her.
+      if(m.jet){
+        const way=Math.sign(e.wash||0),angle=s.rudder||0,at=drive.hub(p,p.nozzle,motor.trim||0);
+        if(way)out.push({...at,D:Math.sqrt(4*p.area/Math.PI)*1.414,T:RHO*p.area*Math.abs((motor.jet||0)*e.wash),x1:-way*Math.cos(angle),z1:way*Math.sin(angle)*(way<0?-.6:1),rise:way>0?.10+Math.max(0,motor.trim||0):.30,air:1,astern:way<0});
+        return;
+      }
+      const way=Math.sign(e.gear||0),T=(e.thrust||0)*way;if(!way||!(T>8))return;
+      // An outboard turns with the wheel. Behind a shaft the rudder bends the race.
+      const angle=m.shafts?(way>0?.75*(s.rudder||0):0):s.rudder||0,trim=motor.trim||0,at=drive.hub(p,p.positions[i],trim),hard=smooth(.05,.6,Math.abs(e.order||0));
+      if(!m.shafts){at.x-=(Math.cos(angle)-1)*.25;at.z+=Math.sin(angle)*.25;}
+      // The exhaust of an outboard leaves through the hub, so its race is white even at low revs.
+      out.push({...at,D:p.diameter,T,x1:-way*Math.cos(angle),z1:way*Math.sin(angle),rise:way>0?(m.shafts?.16:.20+Math.max(0,trim)*.5):.50,air:m.shafts?.24+.60*hard:.55+.45*hard,astern:way<0});
+    });
+    return out;
+  }
   const e=s.gear?.engine,screw=root.SailingGear?.ENGINE?.[m.id];
   if(e&&screw&&Math.abs(e.shaft||0)>.03){
     const ahead=e.shaft>0,bend=ahead?.8*(s.rudder||0):0;
-    out.push({...screw.position,D:screw.diameter,T:Math.abs(e.thrust||0),x1:ahead?-Math.cos(bend):1,z1:ahead?Math.sin(bend):0,rise:ahead?.16:.80,air:.18+.6*smooth(.2,.9,Math.abs(e.shaft)),astern:!ahead});
+    out.push({...screw.position,D:screw.diameter,T:Math.abs(e.thrust||0),x1:ahead?-Math.cos(bend):1,z1:ahead?Math.sin(bend):0,rise:ahead?.16:.80,air:.12+.36*smooth(.2,.9,Math.abs(e.shaft)),astern:!ahead});
   }
   return out;
 }
@@ -80,9 +99,9 @@ class Race{
   // never twice alike, so its edges bulge and draw back.
   sway(t){return .08*Math.sin(t*1.93+4*Math.sin(t*.31))+.07*Math.sin(t*3.37+3*Math.sin(t*.53+1));}
   run(s,a,dt,wx,wy){
-    const P=this.actor.P,world=root.SailingWorld,actor=this.actor;let live=0;
+    const P=this.actor.P,world=root.SailingWorld,actor=this.actor;let live=0,count=0;
     if(world&&(this.shore==null||Math.floor(s.time*2)!==this.asked)){this.asked=Math.floor(s.time*2);this.shore=world.sample(s.x,s.y).distance;}
-    const walls=world&&this.shore<60;this.tick=((this.tick||0)+1)%3;
+    const room=smooth(DOMES*.95,DOMES*.70,this.count||0),walls=world&&this.shore<60;this.tick=((this.tick||0)+1)%3;
     this.lengths.items.forEach((q,n)=>{
       if(!(q.life>0))return;q.age+=dt;
       q.v=Race.speed(q);q.b+=(WIDENS*q.v+.012)*dt;
@@ -96,12 +115,13 @@ class Race{
       const passed=Math.min(q.follow,q.V*dt);q.follow-=passed;
       q.z=Math.max(.42*q.b,q.z-(q.rise*q.v+.10)*dt-q.lift*passed);
       const over=(q.b-q.z)/q.b;q.up=smooth(-.10,.42,over);
-      if(q.under||q.age<1.5){
-        // Under the hull nothing can come up. It is led out to the side.
+      if(q.under||q.age<4){
+        // Under the hull nothing can come up. Astern it is led out to the side,
+        // ahead it runs on until it is clear of her stern.
         const dx=q.x-s.x,dy=q.y-s.y,X=dx*a.fx+dy*a.fy,Z=dx*a.rx+dy*a.ry,M=actor.model.hullSections;
         if(X>M[0][0]&&X<M.at(-1)[0]){
           const half=actor.halfBeamAt(X),in_=half+.25*q.b-Math.abs(Z);
-          if(in_>0){const side=Math.sign(Z)||1,push=Math.min(in_,q.v*(q.under?1.1:.55)*dt);q.x+=a.rx*side*push;q.y+=a.ry*side*push;q.up*=smooth(half*.9,half+.2,Math.abs(Z));}
+          if(in_>0){const side=Math.sign(Z)||1,push=q.under?Math.min(in_,q.v*1.1*dt):0;q.x+=a.rx*side*push;q.y+=a.ry*side*push;q.up*=smooth(half*.9,half+.2,Math.abs(Z));}
         }
       }
       // A quay turns the race aside. It runs along the wall and heaps up there.
@@ -123,7 +143,7 @@ class Race{
       // An eddy as wide as the race turns over once while it runs its own
       // width. Those that turn upwards at the surface make a dome.
       if(q.up>.05){
-        const each=q.wild*6*q.v*(q.v+q.V)*EVERY/(q.b*q.b)*q.up;
+        const each=room*q.wild*6*q.v*(q.v+q.V)*EVERY/(q.b*q.b)*q.up;
         if(this.random()<each*dt){
           const u=this.random(),w=q.v*(.34+.80*u*u);
           this.dome(q,w,q.b*(.20+.62*Math.pow(this.random(),1.8)),(this.random()+this.random()-1)*1.25*q.b,(this.random()-.5)*q.b);
@@ -132,9 +152,9 @@ class Race{
     });
     for(const d of this.domes.items){
       if(!(d.life>0))continue;d.age+=dt;if(d.age>=d.life){d.life=0;continue;}
-      live++;const slow=Math.exp(-dt*.55/d.last);d.vx*=slow;d.vy*=slow;d.x+=(d.vx+wx)*dt;d.y+=(d.vy+wy)*dt;
+      live++;count++;const slow=Math.exp(-dt*.55/d.last);d.vx*=slow;d.vy*=slow;d.x+=(d.vx+wx)*dt;d.y+=(d.vy+wy)*dt;
     }
-    this.live=live;
+    this.live=live;this.count=count;
   }
   // Water that comes up at w metres a second stands w²/2g above the sea.
   dome(q,w,size,across,along,splash=0){
@@ -209,7 +229,7 @@ class Picture{
     if(this.target?.width!==size){const T=this.T;this.target?.dispose();this.target=new T.WebGLRenderTarget(size,size,{type:T.HalfFloatType,format:T.RGBAFormat,depthBuffer:false,magFilter:T.LinearFilter,minFilter:T.LinearFilter});this.uniforms.raceMap.value=this.target.texture;}
     // Just as large as it has to be, so a race at the quay is drawn finely.
     const box={x0:1e9,x1:-1e9,z0:1e9,z1:-1e9};for(const r of races)r.bounds(box);
-    const far=70,x0=Math.max(box.x0,s.x-far),x1=Math.min(box.x1,s.x+far),z0=Math.max(box.z0,-s.y-far),z1=Math.min(box.z1,-s.y+far);
+    const far=mix(70,38,smooth(5,13,Math.hypot(s.vx||0,s.vy||0))),x0=Math.max(box.x0,s.x-far),x1=Math.min(box.x1,s.x+far),z0=Math.max(box.z0,-s.y-far),z1=Math.min(box.z1,-s.y+far);
     if(!(x1>x0)||!(z1>z0)){this.off();return false;}
     const need=Math.max(x1-x0,z1-z0,14)+2;if(!this.width||need>this.width||need<this.width*.72)this.width=Math.ceil(need*1.14/4)*4;
     const W=this.width,cell=W/size,X=Math.round(((x0+x1)/2-W/2)/cell)*cell,Z=Math.round(((z0+z1)/2-W/2)/cell)*cell;
