@@ -25,3 +25,13 @@ test('the same wind always raises the same short sea',()=>{
   assert.deepEqual(trainsFor(0,1.1),trainsFor(0,1.1));
   assert.notDeepEqual(trainsFor(0,1.1).map(w=>w.key),trainsFor(0,2.1).map(w=>w.key));
 });
+
+// Cox and Munk (1954): slope variance .003+.00192 U across the wind and .00316 U
+// along it, so .7 to .9 as much. The longer piece keeps more to the wind.
+test('the short sea slopes across the wind too, so its crests stay short',()=>{
+  for(const [piece,least] of [[0,.33],[1,.55]])for(const bearing of [0,.7,1.9,-2.6]){
+    let along=0,across=0;
+    for(const w of trainsFor(piece,bearing)){const turn=Math.atan2(w.j,w.i)-bearing,slope=(w.goal*w.number)**2;along+=slope*Math.cos(turn)**2;across+=slope*Math.sin(turn)**2;}
+    assert.ok(across/along>least&&across/along<.95,`piece ${piece}: ${across/along}`);
+  }
+});
