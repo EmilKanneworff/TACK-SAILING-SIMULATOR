@@ -2862,6 +2862,12 @@ class SailingScene {
     gl.beginQuery(ext.TIME_ELAPSED_EXT,probe.query);
     try{return draw();}finally{gl.endQuery(ext.TIME_ELAPSED_EXT);}
   }
+  // Nothing ashore moves, so each place in the world is worked out once. What is
+  // built later goes the usual way until the next time the range is looked over.
+  stillLand(){
+    this.scene.matrixAutoUpdate=false;
+    this.coast.traverse(node=>{if(node.matrixAutoUpdate){node.updateMatrix();node.matrixAutoUpdate=false;}});
+  }
   updateSceneRange(s){
     const {x,z}=this.camera.position,budget=this.graphicsProfile,origin=this.sceneRangeEye;
     if(!origin||Math.hypot(x-origin.x,z-origin.z)>=8){
@@ -2899,6 +2905,7 @@ class SailingScene {
       this.landscape.update(x,z,far*.6*detailScale,far*detailScale,landRange,distanceToBounds);
       this.queueCoastTrees(s,x,z,far*detailScale);
       this.queueShoreFixtures(x,z,budget.fixtureRange*detailScale);
+      this.stillLand();
     }
     if(this.treeQueue.length)this.buildCoastTreeSector(this.treeQueue.shift());else this.landscape.work();
     // Allocate at most two sets of nearby trim per frame, including during a camera change.
