@@ -14,14 +14,24 @@ test('the crest stands where the thrown water is highest, further aft the faster
   assert.ok(Math.abs(row[top].away-p.out*t)<1e-9,'it has flown out from the side');
  }
 });
+test('the drops whiten the sea where they come down, not on the way there',()=>{
+ const p={vh:2.5,out:2,strength:1},thrown=Array(41).fill(null),gap=.1,pace=4,air=2*p.vh/9.81;thrown[40]=p;
+ const row=roll(thrown,gap,pace);
+ for(let i=0;i<=40;i++){
+  const t=(40-i)*gap/pace;
+  assert.ok(Math.abs(row[i].reach-p.out*air)<1e-9,'they land at the end of their flight');
+  if(t<.6*air)assert.equal(row[i].down,0,`still in the air after ${t.toFixed(2)} s`);
+  if(t>1.2*air)assert.equal(row[i].down,1,`down after ${t.toFixed(2)} s`);
+ }
+});
 test('ahead of the bow wave the side is clean, and behind it the white boils away',()=>{
  const row=roll(thrownAt(20,{vh:2.4,out:2,strength:.9}),.35,5);
- for(let i=21;i<29;i++)assert.deepEqual(row[i],{rise:0,away:0,white:0});
+ for(let i=21;i<29;i++)assert.deepEqual(row[i],{rise:0,away:0,white:0,reach:0,down:0});
  for(let i=1;i<20;i++)assert.ok(row[i-1].white<=row[i].white+1e-9);
  assert.ok(row[0].white<.35&&row[14].white>.6);
 });
 test('a boat that only parts the water has no roll',()=>{
- for(const p of roll(Array(29).fill({vh:.4,out:.5,strength:0}),.15,1.5))assert.deepEqual(p,{rise:0,away:0,white:0});
+ for(const p of roll(Array(29).fill({vh:.4,out:.5,strength:0}),.15,1.5))assert.deepEqual(p,{rise:0,away:0,white:0,reach:0,down:0});
 });
 test('the bow wave stands as high as a fine bow at that speed raises it, and only where the hull meets the sea',()=>{
  require('../assets/spray-sheet.js');const {launch}=globalThis.SailingSpraySheet;

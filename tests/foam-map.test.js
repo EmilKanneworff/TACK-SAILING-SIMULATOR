@@ -123,6 +123,27 @@ test('a racing boat driven hard leaves the water from her bow as two white arms,
   expect(result.easy.ahead).toBe(0);expect(result.easy.beyond).toBe(0);
   expect(result.low).toEqual({drawn:false,ribbon:true});
 });
+test('a Laser at speed leaves a flat, narrow trail and no white hills',async({page})=>{
+  await page.goto(game);await page.waitForFunction(()=>window.SAILING_GAME);
+  const result=await page.evaluate(()=>{
+    const {scene,env}=SAILING_GAME,sea=scene.hullWater,P=SailPhysics,map=scene.foamMap;
+    scene.render=()=>{};sea.reflect=()=>{};window.requestAnimationFrame=()=>0;
+    const calm={...env,boatId:'laser',speed:0,waveHeight:0,chop:0,gusts:0,waterCurrentSpeed:0},s=P.createState({boatId:'laser',x:0,y:-13000,theta:0},calm);
+    s.seaState=0;s.waterX=s.waterY=0;s.vx=4.2;s.vy=0;scene.lastTime=-1;sea.actors.clear();map.min=null;let roll=0;
+    for(let i=0;i<30*6;i++){s.time+=1/30;s.x+=4.2/30;scene.update(s,calm,{marks:[]},1/30,{quality:'high',cameraMode:0});
+      const g=scene.bowRoller.mesh.geometry;if(g.drawRange.count)for(let k=0;k<g.drawRange.count;k++)roll=Math.max(roll,g.attributes.position.getY(g.index.getX(k)));}
+    const raw=new Uint16Array(map.size*map.size*4),d=map.width/map.size;scene.renderer.readRenderTargetPixels(map.target,0,0,map.size,map.size,raw);
+    // How wide the white lies four metres behind her: the trail itself, and with
+    // it the two thin lines where the drops from her sides came down.
+    let wide=0,white=0,most=0;for(let z=-6;z<=6;z+=d){let here=0;for(let x=-7;x<=-5;x+=d){const qx=s.x+x-map.drift.x,qz=-s.y+z-map.drift.z,i=Math.floor((qx/map.width-Math.floor(qx/map.width))*map.size),j=Math.floor((qz/map.width-Math.floor(qz/map.width))*map.size),k=(j*map.size+i)*4;here=Math.max(here,THREE.DataUtils.fromHalfFloat(raw[k]),THREE.DataUtils.fromHalfFloat(raw[k+1]));}if(here>.08)wide+=d;if(here>.25)white+=d;most=Math.max(most,here);}
+    return {wide,white,most,roll,beam:scene.model.beam};
+  });
+  console.log(JSON.stringify(result));
+  expect(result.most).toBeGreaterThan(.1);
+  expect(result.white).toBeLessThan(2*result.beam);expect(result.white).toBeGreaterThan(.4*result.beam);
+  expect(result.wide).toBeLessThan(3.2*result.beam);
+  expect(result.roll,'the roll beside her is lower than her freeboard').toBeLessThan(.25);
+});
 test('the foam of a breaking wave stays where it fell while the wave runs on',async({page})=>{
   await page.goto(game);await page.waitForFunction(()=>window.SAILING_GAME);
   const result=await page.evaluate(()=>{
