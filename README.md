@@ -259,8 +259,8 @@ En åben gummibåd med to påhængsmotorer på 300 hk. Den er 9,45 m lang og 2,7
 
 | | Målt | Spillet |
 | --- | --- | --- |
-| Topfart, 2300 kg | 52,2 knob | 52,9 knob |
-| Topfart, let last | ca. 55 knob | 54,1 knob |
+| Topfart, 2300 kg | 52,2 knob | 53,5 knob |
+| Topfart, let last | ca. 55 knob | 54,8 knob |
 | 0-20 knob | 5,1 s | 4,9 s |
 | 0-30 knob | 6,8 s | 6,9 s |
 
