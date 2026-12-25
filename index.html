@@ -2065,10 +2065,12 @@ class SailingScene {
           float lost=smoothstep(14.,58.,vSpread);
           vec4 drawn=texture2D(rippleNormals,onWind/vec2(26.,37.)-vec2(windChopDrift.y,0.),-1.6)*2.-1.;
           vec4 group=texture2D(rippleNormals,onWind.yx/vec2(173.,131.)-vec2(0.,windChopDrift.w),-1.)*2.-1.;
-          float crestOf=.62*vCurvature*whitecap.x+.62*(vWorld.y-vWake)*whitecap.z+(.35+2.9*lost)*drawn.w+.6*group.w;
+          // What breaks is a short crest that rides on top of a long one, so a
+          // whitecap is as narrow as the short sea and never a white hilltop.
+          float crestOf=.42*vCurvature*whitecap.x+.42*(vWorld.y-vWake)*whitecap.z+.62*shortLift.x+.30*shortLift.y+(.2+2.4*lost)*drawn.w+.5*group.w;
           // How many standard deviations up the breaking part begins.
           float t=sqrt(-2.*log(capShare)),level=t-(2.30753+.27061*t)/(1.+.99229*t+.04481*t*t);
-          breaking=crestOf-(level*.90-.28-.06*lost);
+          breaking=crestOf-(level*.75-.34-.06*lost);
           // The crest tumbles down the lee face. Behind it, on the back of
           // the wave, bubbles lie in torn threads for a few seconds.
           capBack=smoothstep(-.02,.07,-dot(vSlope,detailAxis));
@@ -2076,8 +2078,8 @@ class SailingScene {
         // Near the eye a cap is the same torn water as the foam of a boat.
         float capNear=foamReady>.5&&waterDetail>.6?1.-smoothstep(110.,180.,distanceToEye):0.;
         if(capNear>0.&&breaking>-1.2){
-          float tumbling=smoothstep(-.12,.95,breaking),left=smoothstep(-1.2,.35,breaking)*(.30+.70*capBack);
-          laid.xyz=max(laid.xyz,capNear*vec3(.86*tumbling,.50*left,.55*tumbling+.18*left));
+          float tumbling=smoothstep(-.05,.85,breaking),left=smoothstep(-.9,.45,breaking)*(.15+.85*capBack);
+          laid.xyz=max(laid.xyz,capNear*vec3(.80*tumbling,.34*left,.55*tumbling+.18*left));
         }
         vec4 lumps=vec4(0.),grain=vec4(0.);bool churned=max(laid.x,max(laid.y,laid.z))>.012;
         if(churned){
