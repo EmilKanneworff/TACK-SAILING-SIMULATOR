@@ -222,7 +222,7 @@ function work(s,t,ask,dt){
  if(ask.act&&!t.work){
   const n=next(s);
   if(n?.ok){
-   if(n.id==='cast')t.line.on=false;
+   if(n.id==='cast'){t.line.on=false;t.line.pull=0;}
    else t.work={id:n.id,left:JOBS[n.id],whole:JOBS[n.id]};
   }else if(n)t.notice=n.why||t.notice;
  }
@@ -235,7 +235,7 @@ function work(s,t,ask,dt){
 
 // Runs before the boat's own step.
 function step(s,c,ask,env,dt){
- const t=s.tow;if(!t||t.parked)return;ask=ask||{};
+ const t=s.tow;if(!t)return;ask=ask||{};if(t.aboard&&t.line.on&&ask.act)work(s,t,ask,dt);if(t.parked)return;
  const car=t.car,p=t.trailer,was={car:[car.x,car.y,car.heave,car.theta,car.pitch,car.heel],trailer:[p.x,p.y,p.heave,p.theta,p.pitch,p.heel]};
  const easy=(ask.difficulty??env.difficulty)!=='hard';
  t.time+=dt;t.notice=null;t.heavy=c.mass*G;

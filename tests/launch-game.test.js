@@ -78,7 +78,13 @@ test('the whole launch by keys, from the lashings to the helm', async ({ page })
   await page.waitForFunction(() => SAILING_GAME.state.motor.engines.every(e => e.rpm > 400), null, { timeout: 20000 });
   await page.keyboard.down('ArrowUp');
   await expect(page.locator('#craftOrder')).toContainText('Frem');
+  // The bow line comes off when power is given, and she sails away from the jetty.
+  await expect.poll(() => page.evaluate(() => SAILING_GAME.state.tow.line.on)).toBe(false);
+  await expect(page.locator('#toast')).toContainText('Linen er kastet los');
   await page.keyboard.up('ArrowUp');
+  // She slid off stern first, so she has to back out.
+  await page.click('#craftLever .lever-stop'); await page.keyboard.down('ArrowDown'); await page.waitForTimeout(700); await page.keyboard.up('ArrowDown');
+  await expect.poll(() => page.evaluate(() => { const s = SAILING_GAME.state; return SailingSlipway.local(s.x, s.y).u; }), { timeout: 60000 }).toBeGreaterThan(45);
   expect(errors).toEqual([]);
 });
 

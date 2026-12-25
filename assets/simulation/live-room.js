@@ -176,6 +176,7 @@ class RoomSimulation {
     world.time += fixedDt;
     const active = Settings.advanceWind(world,this.env,fixedDt,this.boats.values().next().value);
     P.advanceSea(world,active,fixedDt);
+    Sim.runStreams([...this.boats.values()],fixedDt);
     const before = new Map();
     // Every boat meets the lees the others left a step ago, whoever goes first.
     const lees = [...this.boats].flatMap(([id,state])=>Sim.cloth.lees([state]).map(lee=>({ id, ...lee })));

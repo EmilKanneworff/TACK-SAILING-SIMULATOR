@@ -18,11 +18,11 @@ test('a boat at two knots leaves Kelvin ripples, and one that lies still or runs
     const T=THREE,target=new T.WebGLRenderTarget(512,64,{type:T.FloatType,minFilter:T.NearestFilter,magFilter:T.NearestFilter}),r=scene.renderer;
     run(1.03,6);u.slowWakeAt.value[0].set(0,0,1,0);
     const quad=new T.Mesh(new T.PlaneGeometry(2,2),new T.ShaderMaterial({uniforms:u,vertexShader:'varying vec2 p;void main(){p=vec2(-9.-3.*uv.x,(uv.y-.5)*.4);gl_Position=vec4(position.xy,0.,1.);}',
-      fragmentShader:TackSlowWake.shader+'varying vec2 p;void main(){gl_FragColor=vec4(slowWake(p),0.,1.);}'})),stage=new T.Scene();quad.frustumCulled=false;stage.add(quad);
+      fragmentShader:TackSlowWake.shader+'varying vec2 p;void main(){gl_FragColor=vec4(slowWake(p,vec2(0.)),0.,1.);}'})),stage=new T.Scene();quad.frustumCulled=false;stage.add(quad);
     const line=new Float32Array(512*4);r.setRenderTarget(target);r.render(stage,new T.Camera());r.readRenderTargetPixels(target,0,32,512,1,line);r.setRenderTarget(null);
     // In a turn the same crests lie along the arc she has followed.
     const arc=new Float32Array(512*4),bend=.12;u.slowWakeRun.value.w=bend;
-    quad.material.fragmentShader=TackSlowWake.shader+`varying vec2 p;void main(){float round_=-p.x*${bend};vec2 at=vec2(-sin(round_),1.-cos(round_))/${bend}+vec2(sin(round_),cos(round_))*p.y;gl_FragColor=vec4(slowWake(at),0.,1.);}`;quad.material.needsUpdate=true;
+    quad.material.fragmentShader=TackSlowWake.shader+`varying vec2 p;void main(){float round_=-p.x*${bend};vec2 at=vec2(-sin(round_),1.-cos(round_))/${bend}+vec2(sin(round_),cos(round_))*p.y;gl_FragColor=vec4(slowWake(at,vec2(0.)),0.,1.);}`;quad.material.needsUpdate=true;
     r.setRenderTarget(target);r.render(stage,new T.Camera());r.readRenderTargetPixels(target,0,32,512,1,arc);r.setRenderTarget(null);
     out.bentApart=Math.max(...Array.from({length:512},(_,i)=>Math.abs(Math.hypot(line[i*4],line[i*4+1])-Math.hypot(arc[i*4],arc[i*4+1]))));
     const up=[];for(let i=1;i<512;i++)if(line[i*4-4]<=0&&line[i*4]>0)up.push(i/512*3);
