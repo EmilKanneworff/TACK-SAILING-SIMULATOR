@@ -361,3 +361,82 @@ test('the same trip gives the same steps, and another screen draws the same body
     assert.ok(n > 100, act);
   }
 });
+
+/* The falls. What goes wrong decides how he falls, and each has its sign first.
+   The times and ways are read off film: a catapult puts him in the water ahead of
+   the board within .6 to 1 second, a nose dive within a second, and a lull lets
+   him down to windward. */
+const falling = (b, seconds, orders, wind) => {
+  const seen = { signs: {}, why: null, at: 0, hands: [], hit: null, high: 0 };
+  sail(b, seconds, (s, t) => { if (wind) b.env.speed = wind(t); return orders ? orders(s, t) : { throttle: lever(s) }; }, (s, t) => {
+    const m = s.motor;
+    if (!seen.why) for (const k of ['gust', 'nose', 'calm', 'spin', 'vent']) seen.signs[k] = Math.max(seen.signs[k] || 0, m.peril?.[k] || 0);
+    if (!seen.why && m.notice === 'thrown') Object.assign(seen, { why: m.why, at: t, lee: m.lee, theta: s.theta });
+    if (seen.why && m.fly) { seen.high = Math.max(seen.high, m.fly.z); if (m.fly.wet && !seen.hit) { const f = m.fly, c = Math.cos(s.theta), n = Math.sin(s.theta); seen.hit = { after: t - seen.at, ahead: f.x * c + f.y * n, lee: (f.x * n - f.y * c) * seen.lee, hard: f.hit }; } }
+    if (seen.why && !seen.up && m.notice === 'aboard') seen.up = t - seen.at;
+  });
+  return seen;
+};
+
+const gusty = (wind, off) => [board(off, sea(wind, .2, 'hard'), { knots: 8 }), t => t < 14 ? wind : wind * 1.9];
+test('a gust in the harness slings him over the nose with the rig', () => {
+  for (const [wind, off] of [[9, 80], [9, 100], [10, 90], [11, 100]]) {
+    const [b, gust] = gusty(wind, off), f = falling(b, 30, null, gust), where = `${wind} m/s at ${off} degrees`;
+    assert.equal(f.why, 'gust', where); assert.ok(f.signs.gust > .9, 'he is pulled up before he goes'); between(f.at, 14.8, 17, 'when he goes, ' + where);
+    between(f.hit.after, .5, 1.1, 'seconds to the splash'); between(f.hit.ahead, .4, 3.2, 'metres ahead of the middle of the board'); assert.ok(f.hit.lee > .1, 'and on the side the sail is on');
+    if (f.at < 18) between(f.up, 5, 11.5, 'seconds until he sails again');
+    // Eased in time, he stays up.
+    const [again, same] = gusty(wind, off), saved = falling(again, 20, s => ({ throttle: s.motor?.peril?.gust > .1 ? .1 : lever(s) }), same); assert.equal(saved.why, null, 'eased, ' + where);
+  }
+});
+
+test('a sudden lull lets him down on his back to windward, unless he leans in', () => {
+  let fell = 0, saved = 0; const tries = [[9, 100], [10, 90], [10, 100], [11, 90], [9, 80], [10, 80]];
+  for (const [wind, off] of tries) {
+    const go = (level, orders) => falling(board(off, sea(wind, .2, level), { knots: 8 }), 20, orders, t => t < 14 ? wind : .6), f = go('hard');
+    assert.ok(f.signs.calm > .2, `a sign at ${wind} m/s and ${off} degrees: ${f.signs.calm}`);
+    if (f.why) { fell++; assert.equal(f.why, 'calm'); assert.ok(f.hit.lee < -.4, `he lands ${f.hit.lee} m to leeward`); between(f.hit.after, .15, .8, 'seconds to the splash'); }
+    if (f.why && !go('hard', s => ({ throttle: lever(s), bow: s.motor?.peril?.calm > .12 ? s.motor?.lee : 0 })).why) saved++;
+    assert.equal(go('easy', () => ({})).why, null, 'on Let he saves himself');
+  }
+  assert.ok(fell >= 3, `${fell} falls of ${tries.length}`); assert.ok(saved >= fell - 1, `leaning in saves ${saved} of ${fell}`);
+});
+
+test('on Svær the feet hold the height of the foil, and too high it sucks air and drops', () => {
+  const fly = (trim, seconds = 20) => { const b = board(90, sea(9, .1, 'hard'), { foil: true }); let high = 0, n = 0; const f = falling(b, seconds, (s, t) => ({ throttle: lever(s), trim: t > 10 ? trim(s, t) : 0 })); if (!f.why) sail(b, 3, s => ({ throttle: lever(s), trim: trim(s, 99) }), s => { high += s.motor.high; n++; }); return { ...f, high: high / n }; };
+  const low = fly(s => s.motor.ride > .15 ? -1 : 0), mid = fly(() => 0), up = fly(s => s.motor.ride < .75 ? 1 : 0), over = fly(() => 1);
+  between(low.high, .1, .35, 'metres low'); between(mid.high, .40, .60, 'metres as she is'); between(up.high, .62, .85, 'metres high');
+  assert.equal(over.why, 'vent'); assert.ok(over.signs.vent > .5); assert.ok(over.hit.ahead > .5, 'the board stops, and he goes on');
+  // On Let the height is held for him, whatever is asked.
+  const easy = sail(board(90, sea(9, .1), { foil: true }), 20, { trim: 1 }); between(easy.motor.high, .4, .7, 'metres on Let');
+});
+
+test('the nose digs in, the board stops, and he goes on over it', () => {
+  const b = board(120, sea(9, 0, 'hard')); sail(b, 15, s => ({ throttle: lever(s) }));
+  const fast = speed(b.s); b.s.pitch = -.42; b.s.pitchRate = -1; b.s.heave = -.18;
+  const f = falling(b, 3); assert.ok(fast > 15); assert.equal(f.why, 'nose'); between(f.hit.after, .3, 1.1, 'seconds to the splash'); assert.ok(f.hit.ahead > .6, `${f.hit.ahead} m ahead`);
+  assert.ok(speed(b.s) < 4, 'the board has stopped');
+});
+
+test('a fin that lets go swings the board away from under him', () => {
+  const b = board(90, sea(9, 0, 'hard')); sail(b, 12, s => ({ throttle: lever(s) }));
+  // Held in its stall: on the foil and in a chop it happens by itself.
+  const f = falling(b, 4, s => { s.motor.spin = 1; return { throttle: lever(s) }; }); assert.equal(f.why, 'spin'); between(f.at, 1, 2, 'seconds of warning'); assert.ok(f.hit.lee < 0, 'he lands to windward');
+});
+
+test('ten falls in a row, each on its own way, and he comes back to the board every time', () => {
+  for (const kit of [{}, { foil: true }]) {
+    const b = board(95, sea(9, .3, 'hard'), kit), ways = ['gust', 'nose', 'calm', 'spin', 'over', 'back', 'gust', 'nose', 'calm', 'spin']; let n = 0;
+    for (const why of ways) {
+      sail(b, 5, s => ({ throttle: lever(s) * .9 })); if (b.s.motor.act !== 'sail') sail(b, 12, { throttle: .3 }); sim.board.drop(b.s, b.s.motor, why);
+      let last = b.s.crewJoints.head, jump = 0, far = 0, deep = 0, up = 0;
+      sail(b, 12.5, { throttle: .3 }, (s, t) => {
+        const j = s.crewJoints, m = s.motor, h = j.head; assert.ok(Object.values(h).every(Number.isFinite));
+        // Seen from the board he moves smoothly the whole way, and stays near her.
+        if (m.act !== 'sail') jump = Math.max(jump, Math.hypot(h.x - last.x, h.y - last.y, h.z - last.z) / dt); last = h; far = Math.max(far, Math.hypot(h.x, h.z)); if (!up && m.act === 'sail') up = t;
+      });
+      assert.ok(up, `${why}: up again`); between(up, 5, 11.6, why + ' seconds in the water'); between(jump, 0, 13, why + ' m/s, the fastest his head moves'); between(far, .5, 5, why + ' metres from the board'); n++;
+    }
+    assert.equal(n, 10);
+  }
+});

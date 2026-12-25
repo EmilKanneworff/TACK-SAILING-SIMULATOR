@@ -44,12 +44,20 @@ function bumper(sim, W) {
   const still = new Map();
   function calmHeave(id) { if (!still.has(id)) { const s = sim.createBoat(id, { x: 0, y: -5000, theta: 0 }, { ...CALM, boatId: id }); still.set(id, s.heave); } return still.get(id); }
   const draught = c => Math.max(c.hullDepth - c.deckY, -(c.waterBlades?.board.tip ?? 0), -(c.waterBlades?.rudder.tip ?? 0), (c.foilDrop || 0) * .75);
+  // The ends of all that hangs down under a foiler, as she floats in open water.
+  const under = new Map();
+  function low(id) {
+    if (!under.has(id)) { const s = sim.createBoat(id, { x: 0, y: -5000, theta: 0 }, { ...CALM, boatId: id }); under.set(id, sim.contact.load(s, B.get(id)).bars.flatMap(q => [[q.ax, q.ay, q.az], [q.bx, q.by, q.bz]]).filter(q => q[1] < 0)); }
+    return under.get(id);
+  }
   function free(id, spot, kind, run) {
     const c = B.get(id), shore = kind.endsWith('shore');
     for (const back of [0, run / 2, run]) {
       const s = { boatId: id, theta: spot.theta, heel: 0, pitch: 0, heave: calmHeave(id), x: spot.x - Math.cos(spot.course) * back, y: spot.y - Math.sin(spot.course) * back };
       if (W.overlap(s).depth) return false;
+      // Nor may a foil begin down in the bed.
       const a = P.axes(s.theta);
+      if (!shore && c.kind === 'foiler' && low(id).some(([x, y, z]) => s.heave + y < land.heightAt(s.x + x * a.fx + z * a.rx, s.y + x * a.fy + z * a.ry) + .1)) return false;
       for (const f of [-.5, 0, .5]) if (-land.heightAt(s.x + a.fx * f * c.length, s.y + a.fy * f * c.length) < draught(c) + (shore ? -.4 * (back === 0) : .3)) return false;
     }
     return true;
