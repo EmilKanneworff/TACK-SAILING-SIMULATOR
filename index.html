@@ -1746,7 +1746,7 @@ class SailingScene {
     bathymetryMap.minFilter=bathymetryMap.magFilter=T.LinearFilter;bathymetryMap.needsUpdate=true;
     const sky=this.sky.material.uniforms;
     this.waterUniforms={...this.hullWater.uniforms,...this.foamMap.uniforms,...this.slowWake.uniforms,skyPhoto:{value:sky.skyPhoto.value},skyOvercast:{value:sky.skyOvercast.value},overcastMix:sky.overcastMix,photoMix:sky.photoMix,skyBlue:sky.top,skyCloud:sky.cloudColor,cloudCover:sky.cover,windFieldFrom:{value:null},windFieldTo:{value:null},windFieldBlend:{value:0},windFieldEnabled:{value:0},windSeedPhase:{value:0},gustShift:{value:new T.Vector2()},waveShelterEnabled:{value:0},waveExposureFrom:{value:null},waveExposureTo:{value:null},waveFrom:{value:new T.Vector3(0,1,1)},waveTo:{value:new T.Vector3(0,1,1)},waveBlend:{value:1},waveWindAngles:{value:new T.Vector2()},seaRipples:{value:1},waveCoupled:{value:new T.Vector2()},windWaveScale:{value:1},waveFlow:{value:new T.Vector2(0,1)},rippleNormals:{value:global.SailingWaterDetail.texture(T)},...(this.shortSea=new global.TackShortSea.ShortSea(this.renderer,T)).uniforms,detailAxis:{value:new T.Vector2(0,1)},detailShare:{value:1},whitecap:{value:new T.Vector3(1,0,1)},bathymetryMap:{value:bathymetryMap},waterView:{value:0},brightest:{value:2.30},boatShade:{value:null},boatShadeMatrix:{value:new T.Matrix4()},boatShadeOn:{value:0},time:{value:0},sea:{value:.4},windSpeed:{value:5},windDirection:{value:0},gustStrength:{value:.2},rain:{value:0},fogDensity:{value:.0018},sunStrength:{value:1},sunTint:{value:new T.Color('#fff0d6')},
-      sunDir:{value:this.V(-.45,.72,-.52).normalize()},nearColor:{value:new T.Color('#138c96')},deepColor:{value:new T.Color('#277b98')},horizonColor:{value:new T.Color('#c1e1e6')},seaDeep:{value:new T.Vector3()},seaSun:{value:new T.Vector3()},seaShoal:{value:new T.Vector3()},hullInverse:{value:new T.Matrix4()},hullBounds:{value:new T.Vector4(-2.1,2.2,.685,.222)},hullSize:{value:4.23},hullDeck:{value:new T.Vector2()},hullStations:{value:Array.from({length:16},()=>new T.Vector4())},hullForm:{value:Array.from({length:16},()=>new T.Vector2())},hullStationCount:{value:0},hullCount:{value:1},hullOffsets:{value:new T.Vector2(0,0)},cockpitBox:{value:new T.Vector4(-1.25,.32,.35,.015)},cockpitWet:{value:0},cockpitRadius:{value:.12},cockpitNose:{value:new T.Vector2()}};
+      sunDir:{value:this.V(-.45,.72,-.52).normalize()},nearColor:{value:new T.Color('#138c96')},deepColor:{value:new T.Color('#277b98')},horizonColor:{value:new T.Color('#c1e1e6')},seaDeep:{value:new T.Vector3()},seaSun:{value:new T.Vector3()},seaShoal:{value:new T.Vector3()},hullInverse:{value:new T.Matrix4()},hullBounds:{value:new T.Vector4(-2.1,2.2,.685,.222)},hullSize:{value:4.23},hullDeck:{value:new T.Vector2()},hullStations:{value:Array.from({length:16},()=>new T.Vector4())},hullForm:{value:Array.from({length:16},()=>new T.Vector2())},hullStationCount:{value:0},hullCount:{value:1},wingBox:{value:new T.Vector4()},wingRise:{value:new T.Vector4()},hullOffsets:{value:new T.Vector2(0,0)},cockpitBox:{value:new T.Vector4(-1.25,.32,.35,.015)},cockpitWet:{value:0},cockpitRadius:{value:.12},cockpitNose:{value:new T.Vector2()}};
     for(const key in SEA_COLOUR)this.waterUniforms[key].value.set(...SEA_COLOUR[key]);
     Object.assign(this.waterUniforms,{windChopDrift:{value:new T.Vector4()},
       waterDetail:{value:1},waterFade:{value:new T.Vector2()},waterOptics:{value:new T.Vector2()},waveManaged:{value:new T.Vector2()},wavePathFrom:{value:null},wavePathTo:{value:null},
@@ -1882,7 +1882,7 @@ class SailingScene {
         }
         vec4 contact=contactWave(p.xz);vec3 heap=foamHeap(p.xz,radius);p.y=w.x+contact.x+heap.x;vWorld=p.xyz;vSlope=w.yz+contact.yz+heap.yz;vCurvature=w.w;vWake=contact.w;gl_Position=projectionMatrix*viewMatrix*p;}`;
     // Where the boat is, no water and no foam is drawn.
-    const hullMask=this.hullMask=`uniform mat4 hullInverse;uniform vec4 hullBounds;uniform float hullSize;uniform vec4 hullStations[16];uniform vec2 hullForm[16],hullDeck;uniform int hullStationCount;uniform int hullCount;uniform vec2 hullOffsets;uniform vec4 cockpitBox;uniform float cockpitWet;uniform float cockpitRadius;uniform vec2 cockpitNose;
+    const hullMask=this.hullMask=`uniform mat4 hullInverse;uniform vec4 hullBounds;uniform float hullSize;uniform vec4 hullStations[16];uniform vec2 hullForm[16],hullDeck;uniform int hullStationCount;uniform int hullCount;uniform vec2 hullOffsets;uniform vec4 wingBox,wingRise;uniform vec4 cockpitBox;uniform float cockpitWet;uniform float cockpitRadius;uniform vec2 cockpitNose;
       bool maskOneHull(vec3 p){
         if(p.x<hullBounds.x||p.x>hullBounds.y||abs(p.z)>hullBounds.z||p.y>hullBounds.w)return false;
         // A station holds its place, half beam, deck edge and keel, and its form
@@ -1906,6 +1906,10 @@ class SailingScene {
         // Two sealed hull volumes, never a rectangle spanning the trampoline.
         // Above-water hulls cannot discard the water below their real bottoms.
         if(maskOneHull(p-vec3(0.,0.,hullOffsets.x)))return true;
+        // Wings: the water passes under them, and a thin sheet of it runs off.
+        if(wingBox.w>0.&&p.x>wingBox.x&&p.x<wingBox.y&&abs(p.z)>wingBox.z&&abs(p.z)<wingBox.w){
+          float top=wingRise.x+wingRise.y*(abs(p.z)-wingBox.z)/(wingBox.w-wingBox.z);if(p.y>top-wingRise.z&&p.y<top+wingRise.w)return true;
+        }
         return hullCount>1&&maskOneHull(p-vec3(0.,0.,hullOffsets.y));
       }`;
     const fragment=`uniform float time;uniform float windSpeed;uniform float windDirection;uniform float gustStrength;uniform float rain;uniform float fogDensity;uniform float sunStrength;uniform vec3 sunTint;uniform float detailShare;uniform vec3 whitecap;
@@ -3193,6 +3197,7 @@ class SailingScene {
     const m=this.model,c=this.cockpitFor(),u=this.waterUniforms,q=m.hullSections;
     const B=global.SailingBoats,from=q[0][0],to=q[q.length-1][0],deckAt=(x,z)=>B?.deckAt?B.deckAt(m,x,z):m.deckY;
     u.hullBounds.value.set(from,to,(m.hullBeam??m.beam)*.5,m.lines?Math.max(...m.lines.map(line=>deckAt(line[0],0))):m.deckY);
+    const w=m.wings;u.wingBox.value.set(...(w?[w.from,w.to,w.inner-.03,w.outer]:[0,0,0,0]));if(w)u.wingRise.value.set(w.low,w.rise,w.thick+.03,.12);
     u.hullSize.value=m.length;u.hullDeck.value.set(m.gunwale??0,m.deckCrown??0);
     const offsets=this.isCat?(m.hullOffsets||[-m.beam*.44,m.beam*.44]):[0];u.hullCount.value=offsets.length;u.hullOffsets.value.set(offsets[0],offsets[1]??0);
     // The shader holds sixteen stations. A finer hull is read again at sixteen
@@ -5200,7 +5205,7 @@ class SailingScene {
     }
   }
   updateContactFoam(s,env,fx){
-    const m=this.model,geometry=this.contactFoam.geometry;
+    const m=this.model,geometry=this.contactFoam.geometry,beam=m.wings?m.hullBeam:m.beam;
     if(this.isFoiler&&(s.foiling?.hullWetFraction??s.hydro?.hullWetFraction??1)<.014){geometry.setDrawRange(0,0);return;}
     const first=m.hullSections[0][0],last=m.hullSections.at(-1)[0],offsets=this.isCat?m.hullOffsets:[0];
     const out=geometry.attributes.position.array,opacity=geometry.attributes.alpha.array,across=geometry.attributes.across.array,pattern=geometry.attributes.pattern.array;
@@ -5220,7 +5225,7 @@ class SailingScene {
     const lipAt=(along,at)=>{
       const stem=smoothstep(.52,.90,along)*(1-smoothstep(.985,1.03,along)),root=smoothstep(.22,.52,along)*(1-smoothstep(.62,.80,along));
       const meet=1+.8*clamp((stations[0].closing||0)/.9,-.4,1);
-      return Math.max(0,meet*((1-fast)*.62*rise*smoothstep(.02,.10,rise)*stem+fast*Math.min(.26,m.beam*.10)*root));
+      return (m.wings&&first+(last-first)*along<m.wings.to+.1?.4:1)*Math.max(0,meet*((1-fast)*.62*rise*smoothstep(.02,.10,rise)*stem+fast*Math.min(.26,beam*.10)*root));
     };
     const pressure=h=>h.strength*(.18+.55*smoothstep(.22,.55,froude))+h.impact*.43;
     const sprayInterval=this.quality==='low'?.085:.043;
@@ -5261,7 +5266,7 @@ class SailingScene {
         for(let side=0;side<2;side++){
             // As the lower rail washes under, the intersection moves onto the
             // deck. Fade at the rail to keep white water outside the cockpit.
-            const rail=side===0?portRail:a,band=Math.min(.15,m.beam*.065);
+            const rail=side===0?portRail:a,band=Math.min(.15,beam*.065);
             if(!next[side]&&rail.d<=0&&rail.d>-band){
               next[side]=rail.world;cut[side]=rail.local;
               wash[side]=1+rail.d/band;
@@ -5273,10 +5278,10 @@ class SailingScene {
             const along=(x-first)/(last-first),ends=smoothstep(.70,.97,along)*.55+(1-smoothstep(.02,.20,along))*.30;
             const strength=clamp(pressure(aft)*(1-at)+pressure(fore)*at+(.10+ends*.9)*smoothstep(.12,.40,froude)+.95*spray[side].collar[i],0,.96);
             const impact=clamp(aft.impact*(1-at)+fore.impact*at,0,1);
-            const width=Math.min(.42,m.beam*.13)+strength*(.30+Math.min(.62,w*.30))*(.76+.55*at*at)+.16*impact;
+            const width=Math.min(.42,beam*.13)+strength*(.30+Math.min(.62,w*.30))*(.76+.55*at*at)+.16*impact;
             const direction=side*2-1;
             const outward=this.V(Math.sin(s.theta)*direction,0,Math.cos(s.theta)*direction);
-            const inner=p=>p.clone().addScaledVector(outward,-Math.min(.06,m.beam*.03));
+            const inner=p=>p.clone().addScaledVector(outward,-Math.min(.06,beam*.03));
             const points=[inner(previous[side]),previous[side].clone().addScaledVector(outward,width),inner(next[side]),next[side].clone().addScaledVector(outward,width)];
             // The hull shoves up a lip of water that curls outwards and falls
             // white. A slow boat carries it at the stem, a planing one where
@@ -5287,7 +5292,7 @@ class SailingScene {
             for(const corner of [0,4,2,4,5,2,4,1,5,1,3,5]){
               const p=points[corner],lip=corner===4?before:corner===5?lift:0,behind=corner<2||corner===4;
               out[count*3]=p.x;out[count*3+1]=.024+lip+(corner===0?before*.55:corner===2?lift*.55:0);out[count*3+2]=p.z;
-              const hold=behind?(starts?0:previousWash[side]):wash[side],white=Math.min(1,(behind?before:lift)/Math.max(.03,m.beam*.035));
+              const hold=behind?(starts?0:previousWash[side]):wash[side],white=Math.min(1,(behind?before:lift)/Math.max(.03,beam*.035));
               opacity[count]=Math.min(1,strength+.55*white)*hold;shade[count]=hold*(1-.85*white);fresh[count]=clamp(strength*.92+impact*.65+.5*white,0,1);across[count]=corner>3?.24:corner%2;pattern[count*2]=p.x;pattern[count*2+1]=p.z;count++;
             }
         }

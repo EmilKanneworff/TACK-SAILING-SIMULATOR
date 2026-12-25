@@ -122,8 +122,10 @@ function member(p,index,degree,side,motion){
  const inward=smooth(.10,.62,off),q=placeOf(crew,clamp(degree,1,3))*(1-inward),lo=q>=1?1:0,t=ease(clamp(q-lo,0,1)),A=seats[lo],Z=seats[lo+1];
  const crossing=smooth(.35,.95,off),inside=1-smooth(0,.8,q),trim=clamp(motion?.crewTrim??0,-1,1);
  const along=clamp(motion?.crewForeAft??0,-1,1)*p.crewForeAftRange*(crew?1:.9),x=p.crewX+p.crewOffsets[index]+along-(crew?0:.10*crossing);
- const lane=mix(A.r,Z.r,t),z=lane*sg+inside*(1-crossing)*trim*.50,y=mix(A.y,Z.y,t),hop=Math.sin(Math.PI*t);
- const lean=mix(A.lean,Z.lean,t)*(1-crossing)*(sg<0?-1:1),fold=.30*inside+.72*crossing,hip=y+(lo?.10*hop:.02*hop)-.05*crossing;
+ // Planing off the wind they stand well aft and more upright, as on the films.
+ const stand=lo*t*smooth(.45,1,-(motion?.crewForeAft??0));
+ const lane=mix(A.r,Z.r,t)-.06*stand,z=lane*sg+inside*(1-crossing)*trim*.50,y=mix(A.y,Z.y,t)+.27*stand,hop=Math.sin(Math.PI*t);
+ const lean=mix(A.lean,Z.lean,t)*(1-.45*stand)*(1-crossing)*(sg<0?-1:1),fold=.30*inside+.72*crossing,hip=y+(lo?.10*hop:.02*hop)-.05*crossing;
  const turn=mix(mix(A.turn,Z.turn,t),1.35,crossing),out=sg<0?-1:1,ahead=point(Math.sin(turn),0,-Math.cos(turn)*out),across=point(Math.cos(turn),0,Math.sin(turn)*out);
  const up=Math.cos(lean)*Math.cos(fold),aside=Math.sin(lean)*Math.cos(fold),bow=Math.sin(fold);
  const spine=(from,length)=>point(from.x+bow*ahead.x*length,from.y+up*length,from.z+(aside+bow*ahead.z)*length);
