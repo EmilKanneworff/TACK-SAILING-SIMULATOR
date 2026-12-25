@@ -16,6 +16,9 @@ async function board(page) {
     // An own berth in open water keeps this test apart from the harbour map.
     for (const p of SeaChart.ports) delete p.ferryBerth;
     SeaChart.ports.find(p => p.id === 'faaborg-havn').ferryBerth = { x: 0, y: -13000, heading: -1, quayX: -3.8, quayY: -12994 };
+    // The bollards of the harbours stand where the map has a quay, so this berth brings its own two.
+    const near = SailingWorld.mooringsNear;
+    SailingWorld.mooringsNear = (x, y) => Math.hypot(x, y + 13000) < 30 ? [-1, 1].map(ferry => ({ x: -3.8 + Math.sin(-1) * ferry * 3.4, y: -12994 - Math.cos(-1) * ferry * 3.4, height: 1.64, ferry })) : near(x, y);
     const pick = document.getElementById('introBoat');
     pick.value = 'ferry'; pick.onchange();
   });
@@ -52,14 +55,16 @@ test('the ferry starts at the quay and leaves on the bridge controls', async ({ 
 test('power ahead lets go the lines, raises the ramp and takes her out against the wind', async ({ page }) => {
   await board(page);
   const from = await page.evaluate(() => [SAILING_GAME.state.x, SAILING_GAME.state.y]);
-  expect(await page.evaluate(() => SAILING_GAME.scene.ferry.lines.every(l => l.visible))).toBe(true);
+  // Her two lines are ropes like those of the other boats, and hang from her to the quay.
+  const lines = () => page.evaluate(() => { let n = 0; SAILING_GAME.scene.scene.traverse(o => { if (o.name === 'mooring-line' && o.visible) n++; }); return n; });
+  expect(await lines()).toBe(2);
   await page.keyboard.down('ArrowUp'); await page.waitForTimeout(1200); await page.keyboard.up('ArrowUp');
   await expect.poll(async () => (await motor(page)).moored).toBe(null);
   await expect(page.locator('[data-toggle="moor"]')).toHaveAttribute('aria-pressed', 'false');
   await expect.poll(async () => (await motor(page)).ramp, { timeout: 25000 }).toBe(0);
   const way = await page.evaluate(([x, y]) => Math.hypot(SAILING_GAME.state.x - x, SAILING_GAME.state.y - y), from);
   expect(way).toBeGreaterThan(4);
-  expect(await page.evaluate(() => SAILING_GAME.scene.ferry.lines.some(l => l.visible))).toBe(false);
+  expect(await lines()).toBe(0);
 });
 
 test('the lever stops at neutral, and sailing boats keep their own dock', async ({ page }) => {

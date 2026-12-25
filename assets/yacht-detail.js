@@ -316,7 +316,7 @@
     // From here on: smaller things that the light version leaves out.
     const marks=[kit.index.length,metal.index.length];
     both(s=>{
-      for(const x of [-4.62,.95,5.35]){const y=deck(x),z=s*(beam(x)-.17);kit.rod([x-.05,y,z],[x-.05,y+.05,z],.014,STEEL,6);kit.rod([x+.05,y,z],[x+.05,y+.05,z],.014,STEEL,6);tube(kit,[[x-.14,y+.058,z],[x,y+.052,z],[x+.14,y+.058,z]],.015,STEEL,0,7);}
+      for(const {x} of m.cleats){const y=deck(x),z=s*(beam(x)-.17);kit.rod([x-.05,y,z],[x-.05,y+.05,z],.014,STEEL,6);kit.rod([x+.05,y,z],[x+.05,y+.05,z],.014,STEEL,6);tube(kit,[[x-.14,y+.058,z],[x,y+.052,z],[x+.14,y+.058,z]],.015,STEEL,0,7);}
       // Jib track with its car on the side deck.
       metal.rod([-.75,D+.018,s*CAR_Z],[1.0,D+.018,s*CAR_Z],.013,BLACK,6);kit.box(CAR_X,D+.045,s*CAR_Z,.15,.05,.075,BLACK);kit.place(new T.CylinderGeometry(.038,.038,.024,14),STEEL,CAR_X,D+.09,s*CAR_Z,Math.PI/2);
       const foot=s*m.beam*.43,x=m.mastX-.60;metal.rod([x,deck(x),foot],[x,deck(x)+.26,foot*.985],.016,BLACK,7);metal.box(x,deck(x)+.012,foot,.15,.018,.05,STEEL);
