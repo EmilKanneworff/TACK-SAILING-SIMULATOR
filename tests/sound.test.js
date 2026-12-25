@@ -122,7 +122,7 @@ const onboard = listener + `
   // A boat under sail. Everything else is worked out from her speed and the wind.
   const sails = (t, boat, v, aws, more = {}) => ({ boatId: boat, time: t, x: 0, y: -13000, theta: 0, vx: v, vy: 0, speed: v, sheet: .5, heel: .1, heaveVelocity: 0, pitchRate: 0, heelRate: 0, wind: { aws, tws: aws, avx: -aws, avy: 0 }, hydro: { slamSeverity: 0, rigWet: 0 }, sail: { load: .5, main: { area: 7, pressurePa: 20 } }, rig: { flutter: .001, flutterPhase: t * 12, mainDraftLoose: 0, midDraftLoose: 0, headDraftLoose: 0, rippleWind: 1, gybeImpact: 0 }, ...more });
   const only = k => () => ({ motor: 0, vand: 0, vind: 0, omgivelser: 0, [k]: 1 });
-  const fetched = () => TackSoundBank.loadAll(new OfflineAudioContext(1, 1, 22050), ['klukken', 'skrog', 'skrog-fart', 'boelge-1', 'boelge-2', 'boelge-3', 'boelge-4', 'plask-1', 'plask-2', 'plask-3', 'vind', 'rig', 'dug', 'dug-1', 'dug-2', 'dug-3', 'dug-4', 'dug-5', 'smaeld-1', 'smaeld-2', 'reb-1', 'reb-2', 'reb-3']);
+  const fetched = () => TackSoundBank.loadAll(new OfflineAudioContext(1, 1, 22050), ['klukken', 'skrog', 'skrog-fart', 'boelge-1', 'boelge-2', 'boelge-3', 'boelge-4', 'plask-1', 'plask-2', 'plask-3', 'vind', 'rig', 'dug', 'dug-1', 'dug-2', 'dug-3', 'dug-4', 'dug-5', 'smaeld-1', 'smaeld-2', 'knirk-2']);
   const eye = (x, y, z, look = 0) => { const e = new Float32Array(16), c = Math.cos(look), n = Math.sin(look); e[0] = n; e[2] = c; e[12] = x; e[13] = y; e[14] = z; return { matrixWorld: { elements: e } }; };`;
 
 test('four volumes under the main one, kept until next time', async ({ page }) => {

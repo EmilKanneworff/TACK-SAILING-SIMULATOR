@@ -30,7 +30,6 @@ B.cite({
  propel:{by:SSE,title:'BOATUndwtr_Submarine prop churning; surf or rushing',licence:CC0,link:'https://archive.org/details/SSE_Library_BOATS'},
  bovbrus:{by:SSE,title:'BOATWash_Excursion boat with water surges on bow',licence:CC0,link:'https://archive.org/details/SSE_Library_BOATS'},
  knirk:{by:SSE,title:'BOATMisc-CREAKS_Boat creaking; moving against dock',licence:CC0,link:'https://archive.org/details/SSE_Library_BOATS'},
- reb:{by:'Joseph Sardin og Axeline T.',title:'Rope',licence:CC0,link:'https://bigsoundbank.com/rope-s3417.html'},
  vind:{by:SSE,title:'WIND_Gusty desert wind',licence:CC0,link:'https://archive.org/details/SSE_Library_WIND'}
 });
 // Engines: a loop of whole working cycles at `rpm`.
@@ -46,9 +45,8 @@ loops([['bobler',4.4,'bobler'],['skruevand',6.5,'propel'],['klukken',13,'637945'
 // Wind, rig and cloth. Each flap is the body of one recording with the crispness of another.
 loops([['vind',14,'vind'],['rig',9,'658387'],['dug',6.5,'dug']]);
 shots(['434079','dug'],'dug-1','dug-2','dug-3','dug-4','dug-5','smaeld-1','smaeld-2');
-// Wood that works against a quay, and rope that takes a load.
+// Wood that works.
 shots(['knirk'],'knirk-1','knirk-2');
-shots(['reb'],'reb-1','reb-2','reb-3');
 shots(['103996'],'stoed-1','stoed-2','stoed-3','stoed-4','stoed-5');
 loops([['kaede',6,'199282']]);
 // The ferry's horn, and the storm round her deck.

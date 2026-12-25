@@ -60,8 +60,7 @@ Lydene i `dug-1` til `smaeld-2` er klippet mellem de slag, hvor wiren rammer fla
 |---|---|---|---|
 | `kaede` | 199282 | 12 s | ankerkæden, så hurtigt som den ses løbe |
 | `stoed-1` til `-5` | 103996 | 0,1, 4,5, 9,0, 13,2 og 17,9 s | stød mod kaj og andre både |
-| `knirk-1`, `-2` | Boat creaking; moving against dock | 4,1 og 6,0 s | fendere mod kajen |
-| `reb-1` til `-3` | Rope | 45,9, 57,2 og 89,1 s | et skøde, der får træk på |
+| `knirk-1`, `-2` | Boat creaking; moving against dock | 4,1 og 6,0 s | fendere mod kajen, og et skøde, der får træk på |
 | `horn` | 157284 | 2,2 s | færgens horn på T |
 | `faerge-storm` | 138014 | 20 s | blæst og sø om færgens dæk |
 
@@ -97,7 +96,6 @@ CC BY kræver, at ophavsmanden nævnes. Det sker her og i spillet.
 | stephan | [Water bubbles chortling](https://commons.wikimedia.org/wiki/File:Water_bubbles_chortling.ogg) | fri af ophavsret |
 | maciej janasik | [Akti Miaouli, Chania - flaping in the wind](https://archive.org/details/aporee_38243_43735) | fri af ophavsret |
 | mbrein | [Hack Kampmanns Pl. 1, 8000 Aarhus, Denmark - Feeding seagulls](https://archive.org/details/aporee_44066_50133) | fri af ophavsret |
-| Joseph Sardin og Axeline T. | [Rope](https://bigsoundbank.com/rope-s3417.html), BigSoundBank | CC0 1.0 |
 | Sunset Editorial | [SSE Library, både](https://archive.org/details/SSE_Library_BOATS): Submarine prop churning, Excursion boat with water surges on bow, Boat creaking | CC0 1.0 |
 | Sunset Editorial | [SSE Library, vind](https://archive.org/details/SSE_Library_WIND): Gusty desert wind | CC0 1.0 |
 
@@ -112,7 +110,7 @@ CC BY kræver, at ophavsmanden nævnes. Det sker her og i spillet.
 
 ## Lyde, spillet selv beregner
 
-Jeg har søgt efter en fri optagelse af foil, wire og bovpropel på Freesound, BigSoundBank og Wikimedia uden at finde en, der passer. Disse er derfor beregnet:
+Jeg har søgt på nettet efter en fri optagelse af foil, wire og bovpropel uden at finde en, der passer. Disse er derfor beregnet:
 
 - foilens susen, når båden flyver
 - vindens sang i en wire, hvor tonen følger vindens fart
