@@ -303,7 +303,7 @@ En vandscooter på 3,66 m med 320 hk og én fører. Den vejer 367 kg tør. Topfa
 | Shift + ↑ ↓ | Trim dysen op og ned |
 | X M | Brems til stop, fortøj |
 
-Pumpen kaster vandet bagud hurtigere, end det kommer ind, og trykket er forskellen. Derfor styrer jetskien næsten ikke uden gas, og derfor løber motoren op i omdrejninger, når indsuget kommer fri af vandet. I et sving bider pladen under agterenden og finnerne på siden, til de suger luft, og skroget lægger sig cirka 26° indad. Føreren er med i vægten: hofterne glider ud over sædet, og benene tager stødene. I luften retter føreren jetskien op med kroppen, så den lander, som den skal. Vælter den, falder føreren af, snoren om håndleddet stopper motoren, og inden for syv sekunder er føreren oppe igen bagfra.
+Pumpen kaster vandet bagud hurtigere, end det kommer ind, og trykket er forskellen. Derfor drejer jetskien mindre uden gas, og derfor løber motoren op i omdrejninger, når indsuget kommer fri af vandet. Slipper man gassen i fart med styret drejet, holder motoren lidt kraft til svinget, som på en ny vandscooter. I et sving bider pladen under agterenden og finnerne på siden, til de suger luft, og skroget lægger sig cirka 26° indad. Føreren er med i vægten: hofterne glider ud over sædet, og benene tager stødene. I luften retter føreren jetskien op med kroppen, så den lander, som den skal. Vælter den, falder føreren af, snoren om håndleddet stopper motoren, og inden for syv sekunder er føreren oppe igen bagfra.
 
 Fysikken ligger i `assets/simulation/jetski.js` og bruger samme V-bund som RIB'en i `assets/simulation/powerboat.js`. Modellen er `assets/jetski-model.js`.
 

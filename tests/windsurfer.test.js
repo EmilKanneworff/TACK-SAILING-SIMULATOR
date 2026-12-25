@@ -29,6 +29,7 @@ function sail(b, seconds, orders = {}, each) {
   }
   return b.s;
 }
+const lever = s => sim.board.leverFor(s.motor?.best ?? .8);
 const best = (wind, kit, courses) => Math.max(...courses.map(off => speed(sail(board(off, sea(wind), kit), 45))));
 
 test('board, sail and mast have the published size and weight', () => {
@@ -102,7 +103,8 @@ test('she tacks and gybes with the sail on its new side within five seconds', ()
 
 test('hauled too hard on Svær he is thrown in, and the wind lifts him up again', () => {
   const b = board(100, sea(12, .3, 'hard')), acts = new Set(); let fell = 0, up = 0;
-  sail(b, 30, () => ({ throttle: up ? .4 : 1 }), (s, t) => { acts.add(s.motor.act); if (!fell && s.motor.act === 'fall') fell = t; if (fell && !up && s.motor.act === 'sail') up = t; });
+  // He planes with the boom where it pulls best, and then hauls it all the way in.
+  sail(b, 30, (s, t) => ({ throttle: up ? .4 : t < 12 ? lever(s) : 1 }), (s, t) => { acts.add(s.motor.act); if (!fell && s.motor.act === 'fall') fell = t; if (fell && !up && s.motor.act === 'sail') up = t; });
   assert.ok(fell > 0, 'he falls'); between(up - fell, 2.5, 8, 'seconds until he sails again');
   assert.ok(['fall', 'swim', 'climb', 'sail'].every(act => acts.has(act))); assert.equal(b.s.motor.start, true, 'by water start');
   // On Let he eases the sail himself in the same wind.
@@ -144,5 +146,41 @@ test('the figure keeps hands on the boom and feet on the board while sailing', (
       between(up, c.sail.grip - .25, c.sail.grip + .25, 'hand at the boom, ' + wind + ' m/s');
     }
     assert.ok(p.chest.z * -s.motor.lee > -.1, 'he is on the windward side');
+  }
+});
+
+test('on Svær the boom in the green zone sails her well and leaves him on his feet', () => {
+  for (const [wind, off, knots] of [[9, 100, 14], [9, 135, 8], [12, 135, 13]]) {
+    const b = board(off, sea(wind, .3, 'hard')); let falls = 0, way = 0, n = 0;
+    sail(b, 24, s => ({ throttle: lever(s) }), (s, t) => { if (s.motor.notice === 'thrown') falls++; if (t > 12) { way += speed(s); n++; } });
+    assert.equal(falls, 0, `falls in ${wind} m/s at ${off} degrees`);
+    assert.ok(way / n > knots, `${wind} m/s at ${off} degrees: ${way / n} knots`);
+  }
+});
+
+test('hooked in, his weight hangs in a taut line, with a straight back and long arms', () => {
+  const bend = (a, b, c) => { const u = [a.x - b.x, a.y - b.y, a.z - b.z], v = [c.x - b.x, c.y - b.y, c.z - b.z]; return Math.acos((u[0] * v[0] + u[1] * v[1] + u[2] * v[2]) / Math.hypot(...u) / Math.hypot(...v)) / D; };
+  for (const [wind, off] of [[8, 100], [11, 115]]) {
+    const s = sail(board(off, sea(wind)), 20), j = s.crewJoints, m = s.motor, out = -m.lee;
+    assert.ok(m.rig.hooked > .9 && m.line > .6, `the line takes ${m.line} of the pull`);
+    // The hips are lower and further out than the knees, and the chest over them.
+    const back = Math.atan2((j.chest.z - j.pelvis.z) * out, j.chest.y - j.pelvis.y) / D;
+    between(back, 0, 35, 'degrees he leans back from upright');
+    assert.ok(j.pelvis.z * out > j.feet[0].z * out + .2, 'hips well outside the feet');
+    for (const i of [0, 1]) between(bend(j.shoulders[i], j.elbows[i], j.hands[i]), 105, 180, 'elbow');
+    between(Math.max(...[0, 1].map(i => bend(j.hips[i], j.knees[i], j.feet[i]))), 150, 180, 'the straighter leg');
+  }
+  // Pumping he works with his arms, out of the hook.
+  const p = sail(board(100, sea(8)), 15); assert.ok(p.motor.line > .5);
+  const b = { s: p, env: sea(8), kit: {}, off: 100 }; sail(b, 1.5, { horn: true });
+  assert.ok(p.motor.line < .1 && p.motor.rig.hooked < .1, 'unhooked to pump');
+});
+
+test('he steps across and leans into the gybe, and stays up in a strong wind', () => {
+  for (const [wind, off] of [[9, 110], [11, 130], [13, -125]]) {
+    const b = board(off, sea(wind, .3)), s = sail(b, 14); let most = 0, inside = 0; b.off = -off;
+    sail(b, 6, {}, q => { assert.notEqual(q.motor.notice, 'thrown', `falls gybing in ${wind} m/s`); most = Math.max(most, Math.abs(q.heel) / D); inside = Math.max(inside, Math.abs(q.motor.step)); });
+    between(most, 5, 35, 'most heel in the gybe'); assert.ok(inside > .8, 'his feet leave the straps for the inner rail');
+    assert.ok(speed(s) > 5, 'and she keeps her way');
   }
 });
