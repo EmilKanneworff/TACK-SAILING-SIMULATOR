@@ -643,7 +643,9 @@
     const headAtRest=point(seatX,y+Math.cos(lean)*.715,r*sg+Math.sin(lean)*.715);
     // A boom that beats comes back as fast as it goes: he reckons with both ways.
     const swing=Math.abs(motion.boomRate||0)*.19;
-    const nearestAngle=clamp(Math.atan2(headAtRest.z,p.mastX-headAtRest.x),motion.boom-swing,motion.boom+swing);
+    // And he knows where the wind will take it, so he is down before it comes across.
+    const wind=motion.wind,flies=wind?.aws>1.5&&Math.abs(wind.awa)<Math.PI/2?-wind.awa:motion.boom;
+    const nearestAngle=clamp(Math.atan2(headAtRest.z,p.mastX-headAtRest.x),Math.min(motion.boom-swing,flies),Math.max(motion.boom+swing,flies));
     const near=boomDistance(p,nearestAngle,headAtRest,true);
     const clearance=(1-smooth((near-.13)/.40))*smooth((headAtRest.y-p.boomY+.25)/.16);
     target=Math.max(motion.crewTransfer?1:0,clearance);
