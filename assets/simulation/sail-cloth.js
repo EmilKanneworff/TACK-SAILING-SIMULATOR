@@ -17,6 +17,9 @@
  *   as in Wagner's step response.
  *  Mast: two tubes, E 60 GPa, I .261 and .0941e-6 m4 (Chalmers 2017, table 2).
  *  Sail: luff, foot, leech and area from the class's drawings.
+ *  Drag of the loose sail is a result, not a setting: .04 of its area at 5 m/s,
+ *   .08-.13 at 8 and .12-.15 at 12. Measured flags lie from there up to .55
+ *   (arXiv 2602.06237); they are free at the corner that the boom holds here.
  *  Values marked "estimate" have no measured source.
  */
 (function(install){
