@@ -1956,15 +1956,15 @@ class SailingScene {
         if(octave<.002)return vec3(0.);
         // The orbital motion of the larger waves carries the wavelets along.
         vec2 carried=p+.55*vSlope;
-        vec4 a=texture2D(shortSea0,carried/41.3),b=texture2D(shortSea1,carried/9.7);
+        vec4 a=texture2D(shortSea0,carried/41.3,-.5),b=texture2D(shortSea1,carried/9.7,-.7);
         shortLift=vec2(a.w,b.w);
-        vec2 field=a.xy*1.55+b.xy*1.45*(1.+.35*a.w);
+        vec2 field=a.xy*1.50+b.xy*1.70*(1.+.35*a.w);
         // A browser that cannot draw the moving pieces gets the still ones.
         if(shortSeaDrawn<.5)field=2.1*wavelets2(carried,.1).xy;
         // A hand's breadth down to a finger's, only where the eye can see them.
-        if(waterDetail>.8&&distanceToEye<45.){
+        if(waterDetail>.8&&distanceToEye<70.){
           vec2 bent=.04*b.xy;
-          field+=wavelets2(carried*2.3+bent,.1).xy*(1.1*(1.-smoothstep(9.,45.,distanceToEye)));
+          field+=wavelets2(carried*2.3+bent,-.3).xy*(1.35*(1.-smoothstep(16.,70.,distanceToEye)));
         }
         return vec3(field*octave,.5*a.z+.5*b.z);
       }
@@ -2194,7 +2194,14 @@ class SailingScene {
         float backlit=.25+.75*max(0.,-dot(normalize(eye.xz+1e-4),normalize(sunDir.xz)));
         body+=nearColor*vec3(.10,.115,.085)*crest*backlit*sunStrength*(.4+.6*max(0.,1.-eye.y));
         float roughness=.045+.30*rough+.033*disturbed+.09*smoothstep(16.,98.,distanceToEye);
-        vec3 glint=sunTint*sunGlint(optical,eye,roughness)*sunStrength*pastBoat*(1.-smoothstep(170.,650.,distanceToEye));
+        // A smooth wavelet does not flash as one sheet: ripples a finger wide
+        // break the sun into sparks.
+        vec3 facet=optical;
+        if(waterDetail>.6&&distanceToEye<90.&&dot(reflected,sunDir)>.75){
+          vec2 fine=wavelets2(vWorld.xz*5.7+small,-.3).xy*rippleSlope(air.z)*1.3*(1.-smoothstep(40.,90.,distanceToEye));
+          facet=normalize(optical-vec3(fine.x,0.,fine.y));
+        }
+        vec3 glint=sunTint*sunGlint(facet,eye,roughness)*sunStrength*pastBoat*(1.-smoothstep(170.,650.,distanceToEye));
         if(brightest>3.){
           // Up close the ripples themselves make the sparks.
           float apart=sqrt(length(dFdx(vWorld.xz))*length(dFdy(vWorld.xz)));
