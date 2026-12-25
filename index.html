@@ -2671,7 +2671,7 @@ class SailingScene {
       const canopy=global.SailingGraphics.treeCrown(T,3);
       const smallCanopy=global.SailingGraphics.treeCrown(T,1),trunkGeometry=new T.CylinderGeometry(.30,.44,1,5);
       // At distances where trunks are culled, extend the canopy to the soil.
-      smallCanopy.scale(1.1,1.3,1.1).translate(0,-.26,0);
+      smallCanopy.scale(1.1,1.5,1.1).translate(0,-.66,0);
       const woodMaterial=new T.MeshLambertMaterial({color:'#716d56'}),leafMaterial=new T.MeshLambertMaterial({color:'#809c65',vertexColors:true});
       const hazy=this.simpleLandMaterial.onBeforeCompile;
       leafMaterial.onBeforeCompile=shader=>{
