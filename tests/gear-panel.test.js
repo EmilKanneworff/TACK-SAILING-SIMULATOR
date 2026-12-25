@@ -233,6 +233,18 @@ test('a knock is told once and leaves scratches in the side; fenders are squeeze
   expect(await visible()).toBe(false);
 });
 
+test('a boat with a name tag over her can be scratched too', async ({ page }) => {
+  await sail(page, 'dinghy');
+  const drawn = await page.evaluate(() => {
+    const { scene, state } = SAILING_GAME, tag = new THREE.Sprite(new THREE.SpriteMaterial());
+    tag.position.y = 9; scene.hull.add(tag);
+    const scratches = new TackKnocks.Scratches(scene);
+    scratches.update({ time: state.time, touch: { marks: [{ x: 1, z: 0, side: 1, length: .8, deep: .7 }] } });
+    return scratches.mesh.geometry.attributes.position?.count || 0;
+  });
+  expect(drawn).toBeGreaterThan(20);
+});
+
 test('a hand on the helm takes over from the autopilot', async ({ page }) => {
   await sail(page, 'yacht');
   await (await tool(page, 'pilot')).click(); await page.clock.runFor(1500);

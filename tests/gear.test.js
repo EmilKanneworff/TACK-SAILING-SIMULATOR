@@ -46,7 +46,7 @@ test('every boat lists only gear such a boat has', () => {
   assert.deepEqual(BOATS.filter(id => has[id].has('board')), ['laser']);
   assert.deepEqual(BOATS.filter(id => has[id].has('rudder')), ['laser']);
   assert.deepEqual(BOATS.filter(id => has[id].has('engine')), ['dinghy', 'yacht']);
-  assert.deepEqual(BOATS.filter(id => has[id].has('fenders')), ['dinghy', 'yacht', 'ferry']);
+  assert.deepEqual(BOATS.filter(id => has[id].has('fenders')), ['dinghy', 'yacht', 'ferry', 'mahogni']);
   assert.deepEqual(BOATS.filter(id => has[id].has('pilot')), ['yacht', 'ferry']);
   assert.ok(!has.laser.has('heaveTo') && !has.ferry.has('release'));
   const { s, env } = launch('laser', 5);
