@@ -1867,7 +1867,7 @@ class SailingScene {
     `;
     this.waveShader=wavesGLSL;
     const vertex=`uniform float time;uniform float sea;uniform vec2 waterFade;attribute vec2 waveSpacing;
-      uniform float windSpeed,windDirection,gustStrength;varying vec4 vSite;
+      uniform float windSpeed,windDirection,gustStrength;varying vec4 vSite;varying float vOpen;
       ${global.SailingWind.shader}
       ${global.SailingFoamMap.lift}
       varying vec3 vWorld;varying vec2 vSlope;varying float vCurvature,vWake,vSpread;${this.waveShader}
@@ -1878,6 +1878,8 @@ class SailingScene {
         // grid, then interpolate across each facet instead of per pixel.
         float d=seaDepth(p.xz);
         vSite=vec4(0.,0.,windSpeed,d);
+        // How much of the open sea's short waves can reach this place.
+        vOpen=radius<420.?coastExposure(waveExposureTo,p.xz).g:1.;
         // Gusts are read a few hundred metres away, long before they arrive.
         if(radius<620.)vSite.xyz=mix(localWind(p.xz),vSite.xyz,smoothstep(420.,620.,radius));
         vec4 w=vec4(0.);
@@ -1917,7 +1919,7 @@ class SailingScene {
       ${global.SailingWaterDetail.shader}
       ${global.TackShortSea.shader}
       uniform sampler2D skyPhoto,skyOvercast;uniform float photoMix,overcastMix;uniform vec3 skyBlue;uniform vec3 skyCloud;uniform float cloudCover;uniform vec3 sunDir;uniform vec3 nearColor;uniform vec3 deepColor;uniform vec3 horizonColor;uniform vec3 seaDeep,seaSun,seaShoal;uniform int waterView;uniform float brightest;uniform sampler2D boatShade;uniform mat4 boatShadeMatrix;uniform float boatShadeOn;
-      varying vec4 vSite;
+      varying vec4 vSite;varying float vOpen;
       uniform float seaRipples,waterDetail;
       uniform vec2 waterOptics;
       ${hullMask}
@@ -1964,9 +1966,10 @@ class SailingScene {
         vec2 carried=p+.55*vSlope;
         vec4 a=texture2D(shortSea0,carried/41.3,-.5),b=texture2D(shortSea1,carried/9.7,-.7);
         shortLift=vec2(a.w,b.w);
-        vec2 field=a.xy*1.50+b.xy*1.70*(1.+.35*a.w);
+        float open=smoothstep(0.,.35,vOpen);
+        vec2 field=a.xy*1.50*mix(.10,1.,open)+b.xy*1.70*(1.+.35*a.w)*mix(.34,1.,open);
         // A browser that cannot draw the moving pieces gets the still ones.
-        if(shortSeaDrawn<.5)field=2.1*wavelets2(carried,.1).xy;
+        if(shortSeaDrawn<.5)field=2.1*wavelets2(carried,.1).xy*mix(.34,1.,open);
         // A hand's breadth down to a finger's, only where the eye can see them.
         if(waterDetail>.8&&distanceToEye<70.){
           vec2 bent=.04*b.xy;
@@ -2026,6 +2029,10 @@ class SailingScene {
         vec2 gustPatch=gustOnWater(vWorld.xz,air.z,distanceToEye);air.z=gustPatch.x;
         // Rougher water shows less sky and more of its own dark body.
         float gustShade=1.-clamp(gustPatch.y*.62,-.26,.46)*smoothstep(1.,4.,max(windSpeed,air.z));
+        // Inside a harbour the quays keep most of the wind off the water. It has
+        // a hundred metres to work on, which raises ripples a hand long and no
+        // more (JONSWAP growth), so the basin mirrors what stands round it.
+        air.z*=mix(.55,1.,smoothstep(0.,.5,vOpen));
         float farRough=detailShare*rippleSlope(air.z);
         vec3 farNormal=normalize(vec3(-vSlope.x,1.,-vSlope.y)+vec3(lean.x,0.,lean.y)*farRough*1.15);
         float farFresnel=roughFresnel(dot(farNormal,eye),farRough);
@@ -2174,14 +2181,15 @@ class SailingScene {
           if(projected.w>0.&&min(reflectedUV.x,reflectedUV.y)>-.1&&max(reflectedUV.x,reflectedUV.y)<1.1){
             // The wavelets too small to draw: half of the slope variance
             // .003+.00512 U that Cox and Munk (1954) measured in sun glitter.
-            float spread=sqrt(.5*(.0006+.0052*air.z));
+            // Close to, most of them are drawn and break the picture instead.
+            float spread=sqrt(mix(.10,.5,smoothstep(6.,60.,distanceToEye))*(.0006+.0052*air.z));
             // Chosen here: the ripples make the screen derivatives jump from one
             // block of pixels to the next, and the picture with them.
             float blur=clamp(log2(1.+bend*spread*170.),.12+.8*disturbed,4.5);
             vec4 boat=vec4(0.);
             for(int i=-2;i<=2;i++){vec2 at=reflectedUV+upright*spread*float(i)*.75;
               boat+=textureLod(boatReflection,clamp(at,0.,1.),blur)*(i==0?.32:abs(i)==1?.23:.11);}
-            boat*=smoothstep(-.1,.04,min(reflectedUV.x,reflectedUV.y))*smoothstep(1.1,.96,max(reflectedUV.x,reflectedUV.y));
+            boat*=smoothstep(-.1,.04,min(reflectedUV.x,reflectedUV.y))*smoothstep(1.1,.96,max(reflectedUV.x,reflectedUV.y))*smoothstep(112.,84.,distanceToEye);
             reflection=mix(reflection,boat.rgb/max(.05,boat.a),clamp(boat.a*.96,0.,.96));
           }
         }

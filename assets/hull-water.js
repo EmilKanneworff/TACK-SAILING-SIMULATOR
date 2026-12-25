@@ -800,6 +800,6 @@ class HullWater {
   }
 }
 
-HullWater.waveShader=waveShader;
+HullWater.waveShader=waveShader;HullWater.reflectLayer=reflectLayer;
 root.SailingHullWater=HullWater;
 })(typeof window==='undefined'?globalThis:window);
