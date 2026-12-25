@@ -16,11 +16,11 @@
     skyder:{html:'<span class="trim-slide"><i class="good" style="left:'+share(GOOD[0])+'%;right:'+(100-share(GOOD[1]))+'%"></i><b></b></span>',
       show(root,deg){root.querySelector('b').style.left=share(deg)+'%';},
       read(e,box){return IN+(OUT-IN)*(e.clientX-box.left)/box.width;}},
-    motor:{html:`<svg class="trim-engine" viewBox="0 -8 150 68"><path class="sea" d="M0 27H150V62H0Z"/><path class="hull" d="M92 8H150V34L97 39Z"/>
+    motor:{html:`<svg class="trim-engine" viewBox="0 -8 150 68" preserveAspectRatio="xMaxYMid"><path class="sea" d="M0 27H150V62H0Z"/><path class="hull" d="M92 8H150V34L97 39Z"/>
       <path class="range" d="${arc(86,12,shown(IN),shown(OUT),43)}"/><path class="good" d="${arc(86,12,shown(GOOD[0]),shown(GOOD[1]),43)}"/>
       <g><path d="M69 4Q70-1 78-1H87Q91 0 91 4L90 14H72Z"/><path d="M78 14H88L86 35H80ZM71 35H89L91 38Q90 42 86 42H71ZM80 42H86L83 49Z"/><path d="M68 32H71V45H68Z"/></g></svg>`,
       show(root,deg){root.querySelector('g').setAttribute('transform','rotate('+shown(deg).toFixed(1)+' 86 12)');},
-      read(e,box){const x=(e.clientX-box.left)/box.width*150-86,y=(e.clientY-box.top)/box.height*68-20;return Math.atan2(-x,Math.max(6,y))/DEG/2;}},
+      read(e,box){const k=Math.min(box.width/150,box.height/68),x=64-(box.right-e.clientX)/k,y=(e.clientY-box.top-(box.height-68*k)/2)/k-20;return Math.atan2(-x,Math.max(6,y))/DEG/2;}},
     ur:{html:`<svg class="trim-dial" viewBox="0 0 150 62"><path class="range" d="${arc(75,-52,38,-38,100)}"/><path class="good" d="${arc(75,-52,38-76*share(GOOD[0])/100,38-76*share(GOOD[1])/100,100)}"/>
       <g><path d="M73.4-30H76.6L75.8 44H74.2Z"/></g><text x="12" y="58">IND</text><text x="138" y="58" text-anchor="end">UD</text></svg>`,
       show(root,deg){root.querySelector('g').setAttribute('transform','rotate('+(38-76*share(deg)/100).toFixed(1)+' 75 -52)');},

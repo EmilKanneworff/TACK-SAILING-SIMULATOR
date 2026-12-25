@@ -136,13 +136,15 @@
       if(t.aboard){if(this.blend>=1)return null;this.blend=Math.min(1,this.blend+dt/2.6);}else this.blend=0;
       const land=this.look(scene,t,s,fit);if(!t.aboard)return land;
       const own=global.TackCraftCamera.frame(scene,s,dt,mode===4?0:mode,fit);if(!own)return null;
-      const k=smooth(0,1,this.blend);return {pos:land.pos.lerp(own.pos,k),target:land.target.lerp(own.target,k),fov:mix(land.fov,own.fov,k),rigid:own.rigid&&k>.98};
+      // It looks at the boat first, and passes well above the car and the jetty.
+      const k=smooth(0,1,this.blend),on=smooth(0,.55,this.blend),pos=land.pos.lerp(own.pos,k);pos.y+=3*Math.sin(Math.PI*k);return {pos,target:land.target.lerp(own.target,on),fov:mix(land.fov,own.fov,k),rigid:own.rigid&&k>.98};
     }
     look(scene,t,s,fit){
       const S=global.SailingSlipway,V=(x,y,z)=>scene.V(x,y,z),car=t.car,p=t.trailer,at=(q,x,z,up)=>V(q.x+x*Math.cos(q.theta)+z*Math.sin(q.theta),q.heave+up,-(q.y+x*Math.sin(q.theta)-z*Math.cos(q.theta)));
       const off=clamp(Math.hypot(s.x-p.x,s.y-p.y)-2,0,18),slip=(u,v,z)=>{const w=S.world(u,v);return V(w.x,z,-w.y);};
       if(this.view===1){const mid=at(p,2,0,0).lerp(V(s.x,0,-s.y),smooth(1,8,off)*.6),h=27*fit;return {pos:mid.clone().add(slip(-7,0,0)).sub(slip(0,0,0)).add(V(0,h,0)),target:mid.add(slip(-3.5,0,0)).sub(slip(0,0,0)),fov:48};}
-      if(this.view===2){const eye=t.strap.on?at(p,-4.6,0,2.5):at(p,-2.6,0,2.3);return {pos:eye,target:at(p,-15,0,-1.6),fov:70};}
+      // Over the stern of the trailer, and from the roof of the car once the boat is loose.
+      if(this.view===2)return t.strap.on?{pos:at(p,-4.6,0,2.5),target:at(p,-15,0,-1.6),fov:70}:{pos:at(car,-1.4,0,2.75),target:V(s.x,s.heave+.6,-s.y),fov:58};
       if(this.view===3){const b=slip(clamp(S.local(p.x,p.y).u,2,22)+1,0,0);return {pos:slip(16+off*.35,11.5*fit,3.1),target:b.lerp(V(s.x,0,-s.y),.5).add(V(0,-.6,0)),fov:52};}
       // Over the bonnet, looking down the ramp past the car and the boat.
       const eye=at(car,11.5*fit,3.4,6.4*fit),aim=at(p,4.2,0,-1.5).lerp(V(s.x,-1.2,-s.y),smooth(1,9,off)*.5);

@@ -798,9 +798,9 @@ body.easy-crew #dockForeAft{display:grid;place-items:center;min-height:var(--doc
 }
 
 /* The trim of outboard engines, under the lever in the middle of the dock. */
-.trim-control{display:flex;align-items:center;gap:6px;margin-top:4px}
+.trim-control{display:flex;align-items:center;gap:5px;margin-top:4px}
 @media(pointer:fine){.craft-mode .helm-picture{width:94px}}
-#sailingDock .trim-control button{min-width:0;height:30px;padding:0 9px;border:1px solid #6b8a8f;border-radius:8px;background:#a0d0d014;color:var(--cream);font-size:12px;touch-action:none}
+#sailingDock .trim-control button{min-width:0;height:30px;padding:0 7px;border:1px solid #6b8a8f;border-radius:8px;background:#a0d0d014;color:var(--cream);font-size:12px;touch-action:none}
 #sailingDock .trim-control button:hover{border-color:#92eddb}
 #sailingDock .trim-control button.input-active{background:#92eddb;border-color:#92eddb;color:#092833}
 #sailingDock .trim-control [data-auto][aria-pressed=true]{border-color:#92eddb;color:#92eddb}
