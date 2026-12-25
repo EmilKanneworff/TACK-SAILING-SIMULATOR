@@ -308,6 +308,8 @@
     get rescueWords(){return this.craft.craft?.rescue||'Motoren er stoppet';}
     // What the short dock says: a word for how hard she works, and what it is.
     get work(){return this.craft.craft?.work?.(this.craft)||null;}
+    // Rig and feet come back by themselves. A wheel or a tiller stays.
+    get springs(){return !!this.craft.craft?.springs;}
     // A sail in the picture of the dock, or nothing for an engine.
     sail(state){return this.craft.craft?.sail?.(state)||null;}
     get quayWords(){return this.craft.craft?.quay||'Sæt motoren i neutral, og skub fri med bovpropellen';}

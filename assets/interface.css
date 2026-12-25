@@ -854,3 +854,11 @@ body.easy-crew #dockForeAft{display:grid;place-items:center;min-height:var(--doc
 
 /* A craft on fixed shafts has no trim to show. */
 .trim-control[hidden]{display:none}
+/* The windsurfer's sail and fin: two choices beside her buttons, and on the start page. */
+.surf-kit{display:flex;gap:6px;align-items:center;grid-column:span 2;min-width:0}
+.surf-kit label{display:flex;align-items:center;gap:6px;font-size:.7rem;white-space:nowrap}
+.surf-kit select{min-height:32px;padding:2px 4px;font-size:.7rem;border:1px solid var(--line);border-radius:8px;background:none;color:inherit}
+.surf-kit select option{color:#10282c}
+.intro-surf{margin-top:10px;display:grid;grid-template-columns:auto minmax(0,1fr) auto minmax(0,1fr)}
+.intro-surf small{grid-column:1/-1}
+@media(max-width:520px){.intro-surf{grid-template-columns:auto minmax(0,1fr)}}

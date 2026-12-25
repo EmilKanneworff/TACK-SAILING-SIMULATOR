@@ -91,7 +91,7 @@ function prepare(s,c,control,dt){
   const now=m.pull.angle*m.lee,close=!turn&&!hard&&m.act==='sail'&&aws>.5;
   let sheet=clamp(close?r.sheet*m.lee+clamp(now-angle,-.25,.25):free-angle,SHUT,OUT);
   // Where the sail pulls best without lifting him off his feet, for the dock.
-  m.best=ease(m.best??0,m.lee*clamp(free-Math.min(BEST,cap),SHUT,OUT),dt,.25);
+  const good=m.lee*clamp(free-Math.min(BEST,cap),SHUT,OUT);m.best=m.best==null?good:ease(m.best,good,dt,.25);
   m.over=ease(m.over,hard&&m.act==='sail'?Math.max(0,m.hold-1.08):0,dt,.18);
   m.power=turn?1-smooth(0,.22,u)+smooth(.72,1,u):move(m.power,1,dt/.6);
   if(m.order<.03&&!hard)sheet=clamp(free,SHUT,OUT);

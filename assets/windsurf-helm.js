@@ -14,7 +14,7 @@
   const name=k=>k.sail+' m² · '+(k.foil?'foil':'finne');
 
   const SURF={
-    trim:false,hide:['lights','moor'],
+    trim:false,springs:true,hide:['lights','moor'],
     lever:{label:'Sejl',low:0,title:'Prikken er bommen: helt til venstre er sejlet slækket, helt til højre er det halet ind. Den lyse streg er, hvor hårdt sejlet trækker i dig',aria:'Sejlet. Nul er helt slækket, hundrede er halet helt ind'},
     hold:['Slip','Slip sejlet, så det flagrer frit (N)'],stopWord:'Slip',stand:'Slip sejlet, så det flagrer frit, og brættet mister fart',
     horn:['Pump','Pump med sejlet for at komme op at plane. Armene bliver trætte efter cirka 15 sekunder'],

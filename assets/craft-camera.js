@@ -30,6 +30,15 @@
       side:{out:13.6,up:1.45,ahead:1.2,look:.70,grow:.12},
       // Behind the wheel, over the curved screen and the long deck.
       aboard:{eye:[.02,1.27,-.46],look:[6,.80,-.10],fov:66}
+    },
+    windsurfer:{
+      dip:.20,
+      // Far enough back that the whole mast is in the picture.
+      chase:{back:9.2,side:3.4,up:2.7,look:[4,1.0],grow:.14},
+      top:{up:21,grow:.5,back:12,look:-1.5},
+      side:{out:9.6,up:1.6,ahead:.6,look:1.75,grow:.12},
+      // The sailor's own eyes, which go where the sailor goes.
+      aboard:{eye:[-.9,1.7,0],look:[7,.9,0],fov:72,head:true,adrift:[-5.2,1.7,3.0]}
     }
   };
   function frame(scene,s,dt,mode,fit){
@@ -45,6 +54,10 @@
       const a=view.aboard,cp=Math.cos(e.pitch),sp=Math.sin(e.pitch),ch=Math.cos(e.heel),sh=Math.sin(e.heel);
       const lean=(a.lean||0)*(e.lean=ease(e.lean||0,s.motor?.rider?.z||0,.12)),put=([x,y,z])=>{const up=y*ch-z*sh,out=y*sh+z*ch;return at(x*cp-up*sp,e.y+x*sp+up*cp,out);};
       const pos=put([a.eye[0],a.eye[1]-.35*Math.abs(lean),a.eye[2]+lean]),target=put(a.look);
+      // Eyes that move about the board: a little inside the sail's leech, and
+      // looking forward under the boom.
+      const head=a.head&&s.crewJoints?.head;
+      if(head){const h=e.head??={x:head.x,y:head.y,z:head.z};for(const k of ['x','y','z'])h[k]=ease(h[k],head[k],.10);pos.copy(put([h.x+.06,h.y+.05,h.z*1.04]));target.copy(put([h.x+7,h.y-1.0,h.z*.45]));}
       // With the rider in the water she rolls over by herself. Then the view is
       // a level one from beside the swimmer.
       e.adrift=ease(e.adrift||0,a.adrift&&s.motor?.rider?.on===false?1:0,.30);
