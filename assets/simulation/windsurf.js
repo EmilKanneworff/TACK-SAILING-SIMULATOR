@@ -75,7 +75,10 @@ function prepare(s,c,control,dt){
   if(-from===m.lee&&Math.abs(twa)<15*D&&-from*(s.omega||0)>.3&&m.since>.6)begin(m,'tack');
   else if(-from!==m.lee&&Math.abs(twa)>5*D&&Math.abs(twa)<175*D&&aws>.4)begin(m,Math.abs(twa)<PI/2?'tack':'gybe');
  }
- const beat=Math.sin(m.beat)*m.pump,rho=c.airDensity,q=.5*rho*aws*aws*S.area;
+ const beat=Math.sin(m.beat)*m.pump,rho=c.airDensity,open=.5*rho*aws*aws*S.area;
+ // The leaning sail meets less wind than there is over the deck. He goes by what
+ // he feels in his hands.
+ m.felt=m.pull.q>1?ease(m.felt??m.pull.q,m.pull.q,dt,.10):open;const q=open>1?clamp(m.felt,open*.45,open*1.3):open;
  if(m.act==='sail'||m.act==='tack'||m.act==='gybe'){
   const turn=m.act!=='sail',span=m.act==='tack'?TACK:GYBE,u=turn?clamp(m.since/span,0,1):1;
   // Half way through he has the sail on its new side.
@@ -91,7 +94,7 @@ function prepare(s,c,control,dt){
    // When he luffs hard he takes the sail in with him, all the way over the deck.
    const luffing=smooth(.15,.45,-from*(s.omega||0))*smooth(45*D,30*D,free),set=mix(OUT,SHUT,clamp((m.order-FREE)/(1-FREE),0,1)),boom=Math.min(set,mix(OUT,Math.max(SHUT,free-9*D),luffing));angle=Math.max(free-boom,-2*D);
    // The arms give a little in a gust.
-   if(angle>cap)angle=Math.max(cap,angle-3*D);
+   if(!turn&&aws>.5)angle-=clamp(m.pull.angle*m.lee-cap,0,3*D);else if(angle>cap)angle=Math.max(cap,angle-3*D);
   }else angle=Math.min(BEST*m.order,cap);
   // Eased by the feel of the sail, which leans and moves with him.
   const now=m.pull.angle*m.lee,close=!turn&&!hard&&m.act==='sail'&&aws>.5;
@@ -117,7 +120,7 @@ function prepare(s,c,control,dt){
   // little more when she heels away from him. The rig follows, for it hangs in
   // his hands, and that is how far it leans.
   const weight=c.mass*G,arm=centre(c,r.open)+S.foot.y,heel=(s.heel||0)-(m.heelAim||0),half=turn?Math.abs(1-2*smooth(.15,.85,u)):1;
-  const bend=clamp(-way*(s.omega||0)/G*1.25,-.7,.7)-Math.sin(s.heel||0),deep=c.foil?m.borne||0:0,out=clamp(-m.pull.z*(arm-c.fin.y-.03)/weight*half+bend*.8-heel*(.3+(c.foil?0:1.1)*Math.abs(m.heelAim||0)/(17*D)*smooth(5,9,way))-(s.heelRate||0)*.09+m.bow*.10-beat*.06*ws,-1,1),nose=(m.foil&&m.lift>.3?0:mix(1.2,5,smooth(2.6,4.6,way))-1.6*smooth(6,11,way))*D,back=mix(-.06,-.56,m.strap)-Math.max(-60,m.pull.x)*(arm+.05+deep*.95)/weight*half-clamp((nose-(s.pitch||0)+(m.slope||0))*9,-.25,.42)+(m.act==='tack'?.25*Math.sin(u*PI):0);
+  const bend=clamp(-way*(s.omega||0)/G*1.25,-.7,.7)-Math.sin(s.heel||0),deep=c.foil?m.borne||0:0,out=clamp(-(m.pull.roll??0)/weight*half+bend*.8-heel*(.3+(c.foil?0:1.1)*Math.abs(m.heelAim||0)/(17*D)*smooth(5,9,way))-(s.heelRate||0)*.09+m.bow*.10-beat*.06*ws,-1,1),nose=(m.foil&&m.lift>.3?0:mix(1.2,5,smooth(2.6,4.6,way))-1.6*smooth(6,11,way))*D,back=mix(-.06,-.56,m.strap)-Math.max(-60,m.pull.x)*(arm+.05+deep*.95)/weight*half-clamp((nose-(s.pitch||0)+(m.slope||0))*9,-.25,.42)+(m.act==='tack'?.25*Math.sin(u*PI):0);
   m.aft=ease(m.aft??back,back,dt,half<.9?.12:.32);const cg=s.crewCG||V(-.2,1,0),steer=(s.rudder||0)/c.rudderMax,tip=steer*from*(m.strap>.5?.10:.22);
   const o=stance(c,m).o,ex=Math.max(-1.16,m.aft)-cg.x,ez=out-cg.z,along=ex*o.x+ez*o.z;
   m.leg=clamp((m.leg??80*D)-clamp(along*5.5,-3,3)*dt,14*D,97*D);m.shift=clamp((m.shift||0)+clamp((ex-along*o.x)*5,-2,2)*dt,mix(-.62,-.34,m.strap),mix(.36,.16,m.strap));
@@ -208,8 +211,10 @@ function forces(s,c,a,wind,P,env,dt){
  const pull=press(c,f,air,c.airDensity),share=sailing?m.power:m.act==='climb'&&m.start?.35*smooth(.4,1,m.since/(READY*.5+LIFT)):0,beat=1+1.05*m.pump*Math.max(0,Math.sin(m.beat+.6));
  const fx=pull.x*share*beat,fy=pull.y*share*beat,fz=pull.z*share*beat,wf={f:fx,r:sh*fy+ch*fz,up:ch*fy-sh*fz};
  out.add(ce,wf.f,wf.r,wf.up);
- m.pull={n:Math.hypot(pull.x,pull.y,pull.z),x:fx,y:fy,z:fz,drive:fx,angle:pull.angle,stall:pull.stall};
- m.hold=Math.hypot(pull.x,pull.z)*share*beat/strong;m.thrust=fx;
+ m.pull={n:Math.hypot(pull.x,pull.y,pull.z),x:fx,y:fy,z:fz,drive:fx,angle:pull.angle,stall:pull.stall,q:pull.q,
+  // What tips her over: the pull square to the mast, and the fin that holds against it.
+  roll:fz*(ce.y-c.fin.y-.03)-fy*ce.z};
+ m.hold=m.pull.n*share*beat/strong;m.thrust=fx;
  // Fin, or the strut of the foil.
  const hit=P.waterContact(s,F,env),hf=hit.relativeX*a.fx+hit.relativeY*a.fy,hr=hit.relativeX*a.rx+hit.relativeY*a.ry,flow=Math.hypot(hf,hr),deep=c.foil?clamp((hit.depth-F.y-.08)/c.foil.mast,0,1):smooth(-.20,.10,hit.depth);
  const angle=flow>.05?Math.atan2(hr,Math.abs(hf)):0,qf=.5*rho*F.area*flow*flow*deep;
