@@ -413,7 +413,8 @@ test('the mainsheet runs through the hand, and what goes out is taken from the t
  });
  for(const row of rows){
   expect(row.whole).toBe(true);
-  expect(row.far,'the rope goes through the hand').toBeLessThan(.02);
+  // The fist closes 3.4 cm out from the palm and 1.8 cm along the fingers: clasp() in crew-motion.js.
+  expect(row.far,'the rope goes through the closed hand').toBeLessThan(.045);
   expect(row.under,'and lies on the side deck, not in it').toBeLessThan(.01);
   expect(row.rest).toBeGreaterThan(0);
  }
