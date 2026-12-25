@@ -268,5 +268,6 @@
   box(extra,10.6,-5.4,h+.7,1.8,.06,.8,'#5c6750');for(const s of [-1,1]){box(extra,10.6,-5.4+s*.75,h+.42,1.8,.05,.28,'#5c6750');for(const a of [-.7,.7])rod(extra,[10.6+a,-5.4+s*.75,h],[10.6+a,-5.4+s*.2,h+.7],.08,'#5c6750');}
   for(const [u,v] of [[-4,-8.6],[0,-9],[4.2,-9.2]])box(extra,u,v,z(u,v),1,.42,.55,'#b9b6ae',CELL.concrete,hash(u)*.6);
  };}
+ g.TackHousePlot=plot;
  g.TackLandmarks={1264103384:thatched,376425862:slatted(false),376425863:slatted(true)};
 })(globalThis);
