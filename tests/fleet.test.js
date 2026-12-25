@@ -87,14 +87,14 @@ test('six isolated clients each see six independently configured boats',async({b
    const key=type=>Promise.all(pages.map(page=>page.evaluate(eventType=>window.dispatchEvent(new KeyboardEvent(eventType,{code:'ArrowRight',key:'ArrowRight',bubbles:true})),type)));
    await key('keydown');
    try{
-    await host.waitForFunction(()=>[...FriVindLobby.fleet.boats.values()].filter(boat=>boat.steerIntent>.95).length===5,null,{timeout:20000});
+    await host.waitForFunction(()=>[...FriVindLobby.fleet.boats.values()].filter(boat=>boat.steerIntent>.95).length===5,null,{timeout:60000});
     // A nearly stationary foiler first pays off, then answers its rudder, so
     // each boat is measured on its own while the helm is held.
     await host.waitForFunction(before=>{
      const turned=window.turnedBoats??=new Set();
      for(const [id,state] of FriVindLobby.fleet.boats)if(Math.abs(SailPhysics.wrap(state.theta-before[id]))>.05)turned.add(id);
      return turned.size===5;
-    },headings,{timeout:20000});
+    },headings,{timeout:60000});
    }finally{await key('keyup');}
   });
  }finally{

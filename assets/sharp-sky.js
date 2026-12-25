@@ -25,9 +25,12 @@ class SharpSky{
   }
   load(sky){
     if(this.pending.has(sky))return;
+    // Unpacked away from the main thread. The browser would otherwise do it while the
+    // picture is handed to the graphics chip, and the game would stand still for it.
     const T=this.scene.T,picture=async source=>{
-      const image=new Image();image.src=source;await image.decode();
-      const map=new T.Texture(image);map.colorSpace=T.SRGBColorSpace;map.wrapS=T.RepeatWrapping;map.anisotropy=4;map.needsUpdate=true;
+      const [head,data]=source.split(','),bytes=Uint8Array.from(atob(data),c=>c.charCodeAt(0));
+      const image=await createImageBitmap(new Blob([bytes],{type:head.slice(5,head.indexOf(';'))}),{imageOrientation:'flipY',premultiplyAlpha:'none'});
+      const map=new T.Texture(image);map.flipY=false;map.colorSpace=T.SRGBColorSpace;map.wrapS=T.RepeatWrapping;map.anisotropy=4;map.needsUpdate=true;
       return map;
     };
     this.pending.set(sky,fetchFile(sky).then(async data=>{
