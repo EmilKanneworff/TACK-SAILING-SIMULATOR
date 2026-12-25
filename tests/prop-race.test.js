@@ -71,6 +71,7 @@ test('the jetski has a thin, hard jet and no propeller',()=>{
  const s=make('jetski');s.motor.jet=30;s.motor.engines[0].wash=30;
  const [jet]=W.streams(s,Sim.profiles.get('jetski'));assert.ok(jet.D<.14&&W.speedOf(jet.T/(1025*Math.PI),jet.D*W.NARROW,0)>25&&jet.x1<0);
  s.motor.engines[0].wash=-12;assert.ok(W.streams(s,Sim.profiles.get('jetski'))[0].x1>0,'the bucket turns it forward');
+ s.motor.engines[0].wash=8;s.motor.jet=8;assert.ok(W.streams(s,Sim.profiles.get('jetski'))[0].air<.4&&jet.air===1,'a slow jet takes little air down with it');
 });
 test('a boat under sail with her engine off leaves no race',()=>{
  for(const id of ['laser','dinghy','yacht','ac75','ac72','windsurfer']){

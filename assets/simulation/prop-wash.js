@@ -35,10 +35,11 @@ function streams(s,m){
     const drive=root.SailingPowerboat;
     motor.engines.forEach((e,i)=>{
       // A pump throws its water out in a thin, hard jet just under the surface.
-      // The bucket turns it forward under her.
+      // The bucket turns it forward under her. A slow jet is a pale beam under the
+      // water. Only a fast one tears air down with it and comes up white.
       if(m.jet){
         const way=Math.sign(e.wash||0),angle=s.rudder||0,at=drive.hub(p,p.nozzle,motor.trim||0);
-        if(way)out.push({...at,D:Math.sqrt(4*p.area/Math.PI)*1.414,T:RHO*p.area*Math.abs((motor.jet||0)*e.wash),x1:-way*Math.cos(angle),z1:way*Math.sin(angle)*(way<0?-.6:1),rise:way>0?.10+Math.max(0,motor.trim||0):.30,air:1,astern:way<0});
+        if(way)out.push({...at,D:Math.sqrt(4*p.area/Math.PI)*1.414,T:RHO*p.area*Math.abs((motor.jet||0)*e.wash),x1:-way*Math.cos(angle),z1:way*Math.sin(angle)*(way<0?-.6:1),rise:way>0?.10+Math.max(0,motor.trim||0):.30,air:.26+.74*smooth(8,20,Math.abs(motor.jet||0)),astern:way<0});
         return;
       }
       const way=Math.sign(e.gear||0),T=(e.thrust||0)*way;if(!way||!(T>8))return;
