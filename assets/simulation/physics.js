@@ -1351,7 +1351,7 @@ function integrateMass(s,dt,mass,cg,originInertia,force,moment,waterInertia,bala
  const pitchAboutCG=moment.pitch-originMoment.pitch,rollAboutCG=moment.roll-originMoment.roll;
  // The heel axis is pitched. Its moment already contains a projection
  // of the vertical moment, which must be removed to recover the spatial torque.
- const along=(rollAboutCG-frame.sp*yawTorque)/(Math.sign(frame.cp||1)*Math.max(ON_END,Math.abs(frame.cp)));
+ const along=(rollAboutCG-frame.sp*yawAboutCG)/(Math.sign(frame.cp||1)*Math.max(ON_END,Math.abs(frame.cp)));
  const torque=toLocal(frame,{x:along*axis.fx+pitchAboutCG*axis.rx,y:along*axis.fy+pitchAboutCG*axis.ry,z:yawTorque});
  const zero={x:0,y:0,z:0};
  const internal=motion?internalAngularMomentum(motion.points,adrift?motion.points:motion.before,cg,dt,motion.boomInertia*s.boomRate):zero;
@@ -2864,10 +2864,13 @@ function step(s,controls,inputEnv,dt){
  const inertia={...c.originInertia};
  for(const v of crewSegments)B.addPointInertia(inertia,v.p,v.mass);
  const {roll:inertiaRoll,pitch:inertiaPitch,yaw:inertiaYaw}=inertia;
- const physicalYaw=(motor?.yaw??0)+sail.yawMoment+bMoment.yaw+rMoment.yaw+planingMoment.yaw+resistance.yaw+yawDamping+ground.yaw+hydro.waveYaw+(mast?.yaw??0)+(topside?.yaw??0)+(cloth?.yaw??0)+(bottom?.yaw??0)+(rail?.yaw??0);
+ let physicalYaw=(motor?.yaw??0)+sail.yawMoment+bMoment.yaw+rMoment.yaw+planingMoment.yaw+resistance.yaw+yawDamping+ground.yaw+hydro.waveYaw+(mast?.yaw??0)+(topside?.yaw??0)+(cloth?.yaw??0)+(bottom?.yaw??0)+(rail?.yaw??0);
  const waterDrive=hydro.waveFx*a.fx+hydro.waveFy*a.fy,waterSide=hydro.waveFx*a.rx+hydro.waveFy*a.ry;
- const rollDamping=-(c.rollDamping*(1-.72*smooth(50*DEG,68*DEG,Math.abs(wrap(s.heel))))+wetRig*c.rigRollDamping)*s.heelRate*damping,pitchDamping=-((c.pitchDamping||0)+wetRig*c.rigPitchDamping)*s.pitchRate*damping;
- let rollMoment=(motor?.roll??0)+sail.rollMoment+bMoment.roll+rMoment.roll+planingMoment.roll+resistance.roll+hydro.roll+rollDamping+ground.roll+(mast?.roll??0)+(topside?.roll??0)+(cloth?.roll??0)+(bottom?.roll??0)+(rail?.roll??0);
+ // The water brakes her turning about her own length, which on a boat standing
+ // on end is as much a matter of heading as of heel.
+ const bowUp=Math.sin(s.pitch||0),rollDamping=-(c.rollDamping*(1-.72*smooth(50*DEG,68*DEG,Math.abs(wrap(s.heel))))+wetRig*c.rigRollDamping)*(s.heelRate+bowUp*s.omega)*damping,pitchDamping=-((c.pitchDamping||0)+wetRig*c.rigPitchDamping)*s.pitchRate*damping;
+ physicalYaw+=bowUp*rollDamping;
+ let rollMoment=(motor?.roll??0)+sail.rollMoment+bMoment.roll+rMoment.roll+planingMoment.roll+resistance.roll+hydro.roll+rollDamping+bowUp*yawDamping+ground.roll+(mast?.roll??0)+(topside?.roll??0)+(cloth?.roll??0)+(bottom?.roll??0)+(rail?.roll??0);
  let pitchMoment=(motor?.pitch??0)+sail.pitchMoment+bMoment.pitch+rMoment.pitch+planingMoment.pitch+resistance.pitch+hydro.pitch+pitchDamping+ground.pitch+(mast?.pitch??0)+(topside?.pitch??0)+(cloth?.pitch??0)+(bottom?.pitch??0)+(rail?.pitch??0);
  const vertical=(motor?.vertical??0)+hydro.vertical+(cloth?.vertical??0)+sail.fz+planingLift+ground.fz+(board.vertical||0)+(rudder.vertical||0);
  const rollPhysical=rollMoment,pitchPhysical=pitchMoment,rescue=root.SailingRecovery?.forces(s,env,{roll:inertiaRoll,pitch:inertiaPitch,yaw:inertiaYaw,mass:c.mass,physicalRoll:rollPhysical,physicalPitch:pitchPhysical,physicalYaw,physicalFz:vertical})||{roll:0,pitch:0,yaw:0,fx:0,fy:0,fz:0};
@@ -2899,7 +2902,7 @@ function step(s,controls,inputEnv,dt){
    ...(rail?{knockdown:ledger(rail.forward,0,0,rail.roll,rail.pitch,rail.yaw)}:{}),
    hull:ledger(hullF,hullR,0,resistance.roll,resistance.pitch,resistance.yaw),
    board:at(board,bMoment),rudder:at(rudder,rMoment),planing:at({forward:planingSurge,side:planingSide,vertical:planingLift},planingMoment),
-   buoyancyAndDamping:ledger(0,0,hydro.vertical+hydro.weight,hydro.roll-hydro.rollGravity-hydro.waveRoll+rollDamping,hydro.pitch-hydro.pitchGravity-hydro.wavePitch+pitchDamping,yawDamping),
+   buoyancyAndDamping:ledger(0,0,hydro.vertical+hydro.weight,hydro.roll-hydro.rollGravity-hydro.waveRoll+rollDamping+bowUp*yawDamping,hydro.pitch-hydro.pitchGravity-hydro.wavePitch+pitchDamping,yawDamping+bowUp*rollDamping),
    gravity:ledger(0,0,-hydro.weight,hydro.rollGravity,hydro.pitchGravity,0),
    wave:ledger(waterDrive,waterSide,0,hydro.waveRoll,hydro.wavePitch,hydro.waveYaw),
    movedWater:{force:{x:moved.x,y:moved.y,z:moved.up},moment:{roll:moved.roll,pitch:moved.pitch,yaw:moved.yaw}},
