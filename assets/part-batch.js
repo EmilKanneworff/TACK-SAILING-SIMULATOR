@@ -93,5 +93,54 @@ class PartBatch{
     }
   }
 }
-global.TackPartBatch=PartBatch;
+/* Ropes, battens and telltales the same way. They bend from frame to frame, so
+   their points are gathered into one strip of pairs instead of being placed. */
+class LineBatch{
+  constructor(T,root,lines,reach){
+    this.root=root;this.work=new T.Matrix4();this.T=T;this.reach=reach;
+    this.group=new T.Group();this.group.name='lines-together';this.group.matrixAutoUpdate=false;
+    // What can be seen through is drawn after what can not.
+    this.sets=[false,true].map(clear=>({clear,lines:lines.filter(l=>l.material.transparent===clear),room:0,mesh:null})).filter(set=>set.lines.length>1);
+    for(const set of this.sets){
+      for(const line of set.lines)line.isLine=false;
+      set.mesh=new T.LineSegments(new T.BufferGeometry(),new T.LineBasicMaterial({vertexColors:true,transparent:set.clear}));
+      set.mesh.matrixAutoUpdate=false;set.mesh.raycast=()=>{};this.group.add(set.mesh);
+    }
+    const batch=this;this.group.updateMatrixWorld=function(force){batch.place();T.Object3D.prototype.updateMatrixWorld.call(this,force);};
+    root.add(this.group);
+  }
+  grow(set,room){
+    const T=this.T,g=set.mesh.geometry;g.dispose();set.room=room=Math.ceil(room*1.2);
+    for(const [name,size] of [['position',3],['color',4]])g.setAttribute(name,new T.BufferAttribute(new Float32Array(room*size),size).setUsage(T.DynamicDrawUsage));
+    g.boundingSphere=new T.Sphere(new T.Vector3(),this.reach);set.look='';
+  }
+  place(){
+    const {root,work}=this;
+    for(const set of this.sets){
+      const shown=[];let points=0,look='';
+      for(const line of set.lines){
+        const count=line.geometry.attributes.position?.count||0;if(!line.visible||!(line.layers.mask&1)||count<2)continue;
+        let seen=true;for(let node=line.parent;node!==root;node=node.parent)if(!node||!node.visible){seen=false;break;}
+        if(!seen)continue;
+        shown.push(line);points+=(count-1)*2;look+=count+','+line.material.color.getHex()+','+line.material.opacity.toFixed(2)+' ';
+      }
+      set.mesh.visible=points>0;if(!points)continue;
+      if(points>set.room)this.grow(set,points);
+      const {position,color}=set.mesh.geometry.attributes,to=position.array,tint=look===set.look?null:color.array;let at=0;
+      for(const line of shown){
+        let m=line.matrix;for(let node=line.parent;node!==root;node=node.parent)m=work.multiplyMatrices(node.matrix,m);
+        const from=line.geometry.attributes.position.array,e=m.elements,c=line.material.color,n=from.length/3,start=at;
+        for(let i=0;i<n;i++){
+          const x=from[i*3],y=from[i*3+1],z=from[i*3+2],X=e[0]*x+e[4]*y+e[8]*z+e[12],Y=e[1]*x+e[5]*y+e[9]*z+e[13],Z=e[2]*x+e[6]*y+e[10]*z+e[14];
+          // The end of one piece is the beginning of the next.
+          for(let k=i&&i<n-1?2:1;k;k--){to[at*3]=X;to[at*3+1]=Y;to[at*3+2]=Z;at++;}
+        }
+        if(tint)for(let i=start;i<at;i++){tint[i*4]=c.r;tint[i*4+1]=c.g;tint[i*4+2]=c.b;tint[i*4+3]=set.clear?line.material.opacity:1;}
+      }
+      position.needsUpdate=true;if(tint){color.needsUpdate=true;set.look=look;}
+      set.mesh.geometry.setDrawRange(0,at);
+    }
+  }
+}
+global.TackPartBatch=PartBatch;global.TackLineBatch=LineBatch;
 })(globalThis);

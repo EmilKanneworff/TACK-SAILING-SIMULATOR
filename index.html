@@ -4433,6 +4433,8 @@ class SailingScene {
       if(node.isMesh&&!node.isInstancedMesh&&node.geometry.type!=='BufferGeometry'&&!node.material.transparent&&!apart.has(node)&&!apart.has(node.material))parts.push(node);
     });
     new global.TackPartBatch(this.T,this.hull,parts,this.model.length);
+    const lines=[];this.hull.traverse(node=>{if(node.isLine&&node.type==='Line')lines.push(node);});
+    new global.TackLineBatch(this.T,this.hull,lines,this.model.length*1.6);
   }
   buildFoilerRig(){
     const T=this.T,m=this.model,mat=this.materials,c=this.cockpitFor();this.foilingCrew=[];this.foilVisuals={};this.acHelmWheels=[];this.deckMaterial.color.set('#19313a');this.deckMaterial.roughness=.38;
