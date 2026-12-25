@@ -122,6 +122,18 @@
    const a=ring(p,r),b=ring(q,r*end);
    for(let i=0;i<4;i++){const j=(i+1)%4;face([a[i],a[j],b[j],b[i]],color);}
   }
+  // Rounded parts from a Kit, set down at a place and turned. `dye` maps the
+  // kit's colours to others. One point of the plain cell serves them all.
+  function solid(kit,[x,y,z],turn=0,size=1,dye={}){
+   const c=Math.cos(turn)*size,s=Math.sin(turn)*size,first=positions.length/3,p=kit.position,n=kit.normal,q=kit.color,u=Math.round(65535*.5/COLS),v=Math.round(65535*.4/ROWS);
+   const swap=new Map(Object.entries(dye).map(([from,to])=>[rgb(from).join(),rgb(to)]));
+   for(let i=0;i<p.length;i+=3){
+    positions.push(x+p[i]*c+p[i+2]*s,y+p[i+1]*size,z-p[i]*s+p[i+2]*c);
+    normals.push(Math.round(127*(n[i]*c+n[i+2]*s)/size),Math.round(127*n[i+1]),Math.round(127*(n[i+2]*c-n[i]*s)/size),0);
+    const own=[q[i],q[i+1],q[i+2]].map(a=>Math.round(255*a));colors.push(...(swap.get(own.join())||own),255);uvs.push(u,v);
+   }
+   for(const i of kit.index)indices.push(first+i);
+  }
   function mesh(material,name){
    const geometry=new T.BufferGeometry();
    geometry.setAttribute('position',new T.BufferAttribute(new Float32Array(positions),3));
@@ -134,7 +146,7 @@
    geometry.computeBoundingSphere();
    return result;
   }
-  return {face,box,spar,mesh};
+  return {face,box,spar,solid,mesh};
  }
 
  // Ridge height above ground in metres and special traits per building,
@@ -405,23 +417,33 @@
  }
  // Quay furniture read from the aerial photographs. Metres from the port centre.
  // cars: rows from..to with the bearing of the parked cars. ashore: laid-up boats.
+ // people: x, y, the way she looks, jacket, and the height of the seat if she
+ // sits. boxes: x, y, bearing, how many. They and the bicycles are made up.
  const FURNITURE={
   'faaborg-havn':{
    flags:[[-39.5,22,11],[-17.5,18.5,11],[-86,206,10]],benches:[[-7.2,31,.4],[-11,25,.4],[-2.6,17,.4],[20,98,-.8],[9,113,-.8],[-9,132,-.8],[-124,166,.7],[-118,158,.7]],
    sculptures:[[35.3,93.4,1],[42.6,87,2]],containers:[[25,-73.1,.7,'#2f5f93'],[30.8,-77.5,.7,'#2f5f93'],[16,-80,.7,'#7b4b35'],[-177,20,.1,'#d9d7cd'],[-177,16.5,.1,'#a3503f']],
    cars:[[-14.9,37.7,-22.7,22.6,-26],[3.5,130.2,18.5,112.6,42]],ashore:[[-26,-97.5,70,8.5,0],[-21,-106,-40,11,0],[-16,-109.5,-38,10,0],[0,-73,40,7.5,1],[9,-65,42,8.5,0],[-202,26,10,8,0],[-203,32,8,7.6,1],[-202,38,12,9,0]],
    bushes:[[4.9,12.9,2.4],[17,19,1.2],[21,14,1.2],[-7,158,2],[2,140,1.6]],trees:[[-140.7,166.4,7],[-90,221,8],[-7.1,166,5.5],[2.2,205,8],[25.9,126,5],[49,140,9],[56,137,9],[60,131,7],[-104,196,5]],
+   people:[[1.7,101.3,-2.6,0],[4.7,115.9,-.9,1],[5.3,115.1,2.2,3],[8.86,112.78,-2.37,5,.5],[-16.3,137.6,-2.4,4,.52],[-22.2,147.6,-2.5,2],
+    [-9.1,44.3,1.9,3,.52],[-13.4,45.1,2.3,0],[-12.7,44.9,2.6,5],[12.6,47.5,2.3,1],[26.3,-5.2,-1.8,2,.52],[43.4,-24.4,2.4,1],[-7.06,30.86,-1.17,4,.5]],
+   bicycles:[[19.2,99.6,.86,'#a8322b'],[-6.6,130.8,2.27,'#2c5a74'],[-16.2,46.1,-.46,'#3b4a3c']],coils:[[-.4,99.2,'#d9d2bd'],[-.8,119.9,'#c9632f'],[-7.4,43,'#d9d2bd'],[23.4,-4.1,'#3d6f9b']],
+   boxes:[[-4.9,42.3,-.46,3],[-3.9,41.8,-.4,2],[29.6,-5.4,-.26,4],[30.6,-5.6,-.3,2],[44.6,-22.9,.72,3]],
    revetments:[[-171,-26,-105,-80.5]],shelter:[-15,44,-.45],lanes:[[-9,42.5,-21,49]],play:[[-131,172],[-120,160]],bins:[[27,100],[-2,121],[-20,40],[-136,104]]
   },
   'dyreborg-havn':{
    flags:[[28,23.5,9]],tables:[[29,33,.3],[32,29,.3],[34,35,.3],[7,-35.5,.4],[19,-30.5,.45],[25,-27,.5],[-15,-22,1.1],[1,24,.4]],huts:[[-19,-20.5,2.5,2.2,-.42,'#8e2f28','#35589a']],
    rails:[[-10.2,17,-5.6,9]],bins:[[27,28],[28.2,28.4],[-4,19]],cars:[[-42,-4,-36,2,75],[-14,29,-9,31.5,60]],
    bushes:[[-58,30,2],[-50,34,1.6],[20,59,1.5],[64,38,1.6],[70,42,1.6],[76,46,1.6],[82,50,1.8]],trees:[[-34,58,9],[-6,58,10],[-2,63,9],[36,62,7],[-62,52,7],[48,84,10],[30,90,11],[14,88,10],[-10,92,10],[62,90,10],[80,84,11]],
+   people:[[15.7,18.4,-1.2,2,.52],[2.8,15.4,-1.1,0],[4,14.7,-2.9,3],[28.78,33.72,-1.27,5,.49],[12.6,-2.7,.4,1]],
+   bicycles:[[-5.6,17.4,.45,'#2c5a74']],coils:[[-11.2,-24,'#d9d2bd'],[10.4,-4.2,'#3d6f9b']],boxes:[[-6.6,9.3,.35,3],[-7.5,8.9,.4,2],[-17.9,-6.2,-1.1,2]],
    rocks:[[-36,-15,-24,-18],[-24,-18,-14,-38],[66,2,58,-14]]
   },
   'bjorno-havn':{
    crane:[4.6,7,1.62],flags:[[-31,-52,10]],tables:[[-24,-46,.5],[-36,-66,.7],[-42,-76,.7]],planks:[[-5.6,-5.2,-18.4,-18]],bins:[[-9,-18],[-10.2,-19]],huts:[],
    bushes:[[-26,-76,2.4],[-34,-88,2.6],[-18,-92,2],[-52,-98,2.4]],trees:[[-36,-94,12],[-30,-100,13],[-44,-101,12],[-24,-84,11],[-20,-98,12],[-58,-102,9]],
+   people:[[10.1,16.9,.1,4,.52],[7.2,-.4,1.9,1],[6.3,.4,.1,3],[-12.4,-20.6,.8,0]],
+   bicycles:[[8.4,1.6,1.62,'#a8322b'],[8.9,2.9,1.55,'#3b4a3c']],coils:[[6.2,20.2,'#d9d2bd']],boxes:[[9.5,8.6,1.6,3],[9.4,9.7,1.5,1]],
    reeds:[[-52,-64,-62,-80],[-55,-62,-66,-78]],rocks:[[-14,-25,-9,-60]]
   }
  };
@@ -542,9 +564,38 @@
   for(const u of [-1.3,1.3])out.box(x+u*c,h,-(y+u*s),.64,.62,1.78,a,'#1d1f21');out.box(x,h+.24,-y,4.25,.6,1.72,a,colour);
   cabin(out,at,-1.75,.95,.8,.8,.84,1.42,.6,'#2b363c',0,.35);out.box(x-.3*c,h+1.41,-(y-.3*s),1.55,.05,1.24,a,colour);
  }
+ // A few people and what they left on the quay. The figure is the ferry's
+ // passenger, so ashore and aboard they are the same folk.
+ function life(T,out,port,F,level){
+  const {Kit}=g.SailingBoatDetails||{},{figure,FIGURE}=g.TackFerry||{},{cx,cy}=port;if(!figure)return;
+  const jetty=(x,y)=>port.docks.some(([,stone,path,width,closed])=>!stone&&!closed&&path.some(([u,v],i)=>{
+   if(!i)return false;const [a,b]=path[i-1],dx=u-a,dy=v-b,t=Math.max(0,Math.min(1,((x-a)*dx+(y-b)*dy)/(dx*dx+dy*dy||1)));return Math.hypot(x-a-t*dx,y-b-t*dy)<=width/2;}));
+  const P=(x,y,h=0)=>[cx+x,(jetty(cx+x,cy+y)?1.04:level(x,y))+h,-(cy+y)];
+  const poses=[false,true].map(seated=>figure(new Kit(T),seated));
+  for(const [i,[x,y,turn,jacket,seat]] of (F.people||[]).entries())
+   out.solid(poses[seat?1:0],P(x,y,seat?seat-.45:0),turn,.95+.09*hash(x+i),{[FIGURE.JACKET]:FIGURE.JACKETS[jacket],[FIGURE.LEGS]:pick(['#39434a','#5b5a50','#2f4358','#746a58'],x),[FIGURE.HAIR]:pick(['#4d3a2c','#8d7350','#2e2a28','#a9a49a','#33506b'],y)});
+  // Laid down in the round, the way a mooring line is left.
+  for(const [x,y,color] of F.coils||[]){const coil=new Kit(T);for(let i=0;i<4;i++)coil.place(new T.TorusGeometry(.25-.035*(i%2)-.012*i,.021,5,16),color,.012*i,.021+.034*i,0,PI/2);out.solid(coil,P(x,y),x);}
+  // Fish boxes: closed ones under an open one.
+  for(const [x,y,a,n] of F.boxes||[]){
+   const color=pick(['#3f78a6','#c9cdc8','#cf7a35'],x),c=Math.cos(a),s=Math.sin(a),[u,h,v]=P(x,y),top=h+.27*(n-1);
+   for(let k=0;k<n-1;k++)out.box(u,h+.27*k,v,.8,.25,.46,a+.05*(hash(k+x)-.5),color);
+   out.box(u,top,v,.8,.04,.46,a,color);for(const k of [-1,1]){out.box(u-k*.215*s,top,v-k*.215*c,.8,.25,.03,a,color);out.box(u+k*.385*c,top,v-k*.385*s,.03,.25,.46,a,color);}
+  }
+  for(const [x,y,a,color] of F.bicycles||[]){
+   const kit=new Kit(T),black='#23282b',steel='#b9c1c3',hub=[[-.53,.35],[.53,.35]],lean=.10,at=(u,h,w=0)=>[u,h,w+lean*h],rod=(p,q,r,tint)=>kit.rod(at(...p),at(...q),r,tint,5);
+   for(const [u,h] of hub){kit.place(new T.TorusGeometry(.33,.018,5,20),black,u,h,lean*h,lean);for(let k=0;k<4;k++){const w=k*PI/4;rod([u-.32*Math.cos(w),h-.32*Math.sin(w)],[u+.32*Math.cos(w),h+.32*Math.sin(w)],.004,steel);}}
+   for(const [p,q] of [[[-.06,.30],[.36,.74]],[[-.17,.72],[.38,.86]],[[-.06,.30],[-.21,.86]],[[-.53,.35],[-.06,.30]],[[-.53,.35],[-.18,.74]],[[.53,.35],[.35,.95]]])rod(p,q,.017,color);
+   rod([-.21,.86],[-.23,.95],.013,steel);kit.box(...at(-.25,.97),.25,.06,.15,black);rod([.35,.95],[.33,1.04],.013,steel);
+   for(const w of [-1,1]){rod([.33,1.04],[.25,1.06,.27*w],.012,steel);rod([.25,1.06,.27*w],[.14,1.05,.28*w],.017,black);rod([-.06,.30,.04*w],[-.06+.12*w,.22,.10*w],.012,steel);}
+   rod([-.62,.72],[-.24,.74],.035,black);rod([-.1,.30,.03],[-.16,.0,.17],.010,steel);
+   out.solid(kit,P(x,y),a);
+  }
+ }
  // Everything small. Built the first time the player comes close.
- function furnish(out,port,quays,heightAt){
+ function furnish(T,out,port,quays,heightAt){
   const {cx,cy,deck}=port,F=FURNITURE[port.id]||{},level=(x,y)=>Math.max(.5,heightAt(cx+x,cy+y)),P=(x,y,h)=>[cx+x,h,-(cy+y)];
+  life(T,out,port,F,level);
   for(const [i,[x,y,a,taken]] of bays(port).entries())if(taken&&i%2===0||taken&&hash(i)<.45)car(out,cx+x,level(x,y),cy+y,a+(hash(i+3)<.3?PI:0),i);
   for(const [x,y,u,v,bearing] of F.cars||[]){const d=Math.hypot(u-x,v-y);for(let k=1;k<d;k+=2.6)if(hash(k+x)<.8)car(out,cx+x+(u-x)*k/d,level(x,y),cy+y+(v-y)*k/d,bearing*PI/180,k*3+y);}
   for(const [x,y,h] of F.flags||[]){
@@ -714,9 +765,9 @@
    for(const [x,y,u,v] of F.rocks||[]){const d=Math.hypot(u-x,v-y);for(let k=0;k<d;k+=.9){const p=cx+x+(u-x)*k/d+hash(k)*1.6-.8,q=cy+y+(v-y)*k/d+hash(k+.5)*1.6-.8,r=.5+hash(k+x)*.7;out.box(p,heightAt(p,q)-.25,-q,r*1.3,r,r,hash(k)*3,pick(['#9a968c','#8b877d','#aea99c'],k));}}
    return out.mesh(shared,'Pæle og fortøjede både');
   };
-  const small=()=>{const out=writer(T);for(const make of fittings)make(out);furnish(out,port,quays,heightAt);fittings.length=0;return out.mesh(shared,'Udstyr, kviste og biler');};
+  const small=()=>{const out=writer(T);for(const make of fittings)make(out);furnish(T,out,port,quays,heightAt);fittings.length=0;return out.mesh(shared,'Udstyr, kviste og biler');};
   const trees=planted;planted=[];
   return {parts,middle,small,trees};
  }
- g.TackHarbourModel={build};
+ g.TackHarbourModel={build,FURNITURE};
 })(globalThis);
