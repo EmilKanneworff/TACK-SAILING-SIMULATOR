@@ -255,10 +255,10 @@ function formOf(c){
  let f=forms.get(c);if(f)return f;
  const sections=c.hullSections?sectionsOf(c):[-.5,-.35,0,.25,.42,.5].map(t=>{const w=c.beam/2*Math.max(.04,Math.sqrt(1-(2*t)**2));return {x:t*c.length,n:2,y:Float64Array.of(-.6*c.hullDepth,.4*c.hullDepth),z:Float64Array.of(w*.8,w)};});
  if(c.strake)for(const [x,w] of c.strake)if(x>sections[sections.length-1].x)sections.push({x,n:2,y:Float64Array.of(c.deckY-.35,c.deckY),z:Float64Array.of(w*.9,w)});
- let reach=0,low=Infinity,high=-Infinity;
+ let reach=0,wide=0,low=Infinity,high=-Infinity;
  const offsets=c.hullOffsets||[0];
- for(const q of sections)for(let i=0;i<q.n;i++){reach=Math.max(reach,Math.hypot(q.x,q.z[i]+Math.max(...offsets)));low=Math.min(low,q.y[i]);high=Math.max(high,q.y[i]);}
- f={sections,offsets,reach,low,high,bars:fixedBars(c)};forms.set(c,f);return f;
+ for(const q of sections)for(let i=0;i<q.n;i++){reach=Math.max(reach,Math.hypot(q.x,q.z[i]+Math.max(...offsets)));wide=Math.max(wide,q.z[i]+Math.max(...offsets));low=Math.min(low,q.y[i]);high=Math.max(high,q.y[i]);}
+ f={sections,offsets,reach,wide,tall:Math.max(-low,high),low,high,bars:fixedBars(c)};forms.set(c,f);return f;
 }
 // Everything but the hull. A bar runs from a to b; a blade also has a chord.
 const line=(part,ax,ay,az,bx,by,bz,r)=>({part,ax,ay,az,bx,by,bz,r,chord:0,boom:false,soft:null,key:null,joint:null});
@@ -282,9 +282,11 @@ function fixedBars(c){
 // The parts that move are laid out anew in each step near something, always in
 // the same few objects.
 let kit=null,laid=null;
+// How far from her origin a bar reaches at most, however she lies.
+const farthest=p=>Math.max(Math.hypot(p.ax,p.ay,p.az),Math.hypot(p.bx,p.by,p.bz))+(p.chord||0)/2+p.r;
 function lay(part,ax,ay,az,bx,by,bz,r,chord=0,key=null,joint=null,soft=null){
- const k=laid.length;if(k===kit.length)kit.push({part:'',ax:0,ay:0,az:0,bx:0,by:0,bz:0,r:0,chord:0,boom:false,soft:null,key:null,joint:null});
- const p=kit[k];p.part=part;p.ax=ax;p.ay=ay;p.az=az;p.bx=bx;p.by=by;p.bz=bz;p.r=r;p.chord=chord;p.boom=false;p.key=key;p.joint=joint;p.soft=soft;laid.push(p);return p;
+ const k=laid.length;if(k===kit.length)kit.push({part:'',ax:0,ay:0,az:0,bx:0,by:0,bz:0,r:0,chord:0,boom:false,soft:null,key:null,joint:null,far:0});
+ const p=kit[k];p.part=part;p.ax=ax;p.ay=ay;p.az=az;p.bx=bx;p.by=by;p.bz=bz;p.r=r;p.chord=chord;p.boom=false;p.key=key;p.joint=joint;p.soft=soft;p.far=farthest(p);laid.push(p);return p;
 }
 const blade=(part,b,z,r)=>lay(part,b.x,b.root,z,b.x,b.tip,z,r,b.chord);
 // The windsurfer: fin or foil, the sailor on his feet, and a rig on a loose foot.
@@ -572,6 +574,9 @@ function toBlock(shape,f,r){
 }
 function hullBlock(b,shape,margin,one){
  blockIn(b,shape);
+ // The whole of her on the outer side of one of its sides: they cannot meet.
+ const f=b.form,wide=f.wide+Math.abs(b.sh)*f.tall,long=f.reach+Math.abs(b.sp)*f.tall;
+ for(let i=0;i<shape.n;i++)if(-BF[i]*BNF[i]-BR[i]*BNR[i]-long*Math.abs(BNF[i])-wide*Math.abs(BNR[i])>margin)return;
  for(const off of b.form.offsets){
   const q=slice(b,off,shape.low,shape.high);if(!q.n)continue;
   let least=Infinity;
@@ -665,18 +670,24 @@ function barShape(b,p,shape,margin,one,df,dr,mate=null){
  if(found)choose(b,mate,shape,p.part,margin,p.soft||one,shape.matter,p);
 }
 function touchWorld(b,margin){
- const list=b.rec.near,one=skinOf(b.c),reach=b.reach+margin;
+ const list=b.rec.near,one=skinOf(b.c),reach=b.reach+margin,f=b.form,wide=f.wide+Math.abs(b.sh)*f.tall,long=f.reach+Math.abs(b.sp)*f.tall;
  for(let i=0;i<list.length;i++){
   const shape=list[i];if(shape.form===3)continue;
   const x=shape.x-b.x,y=shape.y-b.y,far=reach+shape.reach;
   if(x*x+y*y>far*far)continue;
   const df=x*b.ct+y*b.st,dr=x*b.st-y*b.ct;
-  if(shape.low<b.z+b.high+margin&&shape.high>b.z+b.low-margin){
+  // The hull is long and narrow: most of what is near her lies too far out abeam.
+  const room=margin+shape.reach;
+  if(Math.abs(dr)<wide+room&&Math.abs(df)<long+room&&shape.low<b.z+b.high+margin&&shape.high>b.z+b.low-margin){
    if(shape.form===0)hullPost(b,shape,margin,one,df,dr);
    else if(shape.form===2)hullWall(b,shape,margin,one);
    else hullBlock(b,shape,margin,one);
   }
-  for(let k=0;k<b.bars.length;k++)barShape(b,b.bars[k],shape,margin,one,df,dr);
+  for(let k=0;k<b.bars.length;k++){
+   // A mast stands over her as long as she is upright.
+   const p=b.bars[k],own=p.part==='mast'?Math.abs(p.bx)+Math.abs(p.bz)+(Math.abs(b.sh)+Math.abs(b.sp))*Math.abs(p.by)+p.r:p.far??=farthest(p),most=own+margin+shape.reach;
+   if(x*x+y*y<most*most)barShape(b,p,shape,margin,one,df,dr);
+  }
  }
 }
 function touchFloat(b,f,margin){
