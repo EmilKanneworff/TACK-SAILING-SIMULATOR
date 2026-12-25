@@ -207,6 +207,7 @@
       const T=this.T=scene.T,m=scene.model;
       const kit=new Kit(T),metal=new Kit(T);
       this.spec=BUILDERS[m.id](kit,metal,scene)||{};
+      global.SailingDeckLife?.fittings(kit,scene);
       this.paint=new T.MeshStandardMaterial({vertexColors:true,roughness:.68,envMapIntensity:.28,side:m.id==='yacht'||m.id==='ferry'?T.DoubleSide:T.FrontSide});
       this.metal=new T.MeshStandardMaterial({vertexColors:true,roughness:.30,metalness:.72,envMapIntensity:.75});
       const painted=kit.build(this.paint),steel=metal.build(this.metal);
@@ -369,5 +370,5 @@
     }
   }
 
-  global.SailingBoatDetails={attach:scene=>new Fittings(scene),Kit};
+  global.SailingBoatDetails={attach:scene=>{const f=scene.fittings=new Fittings(scene);scene.deckLife=global.SailingDeckLife&&new global.SailingDeckLife.DeckLife(scene);return f;},Kit};
 })(globalThis);
