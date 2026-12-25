@@ -22,6 +22,8 @@ function bakeFields() {
     require('../assets/archipelago-relief'),
     require('../assets/simulation/terrain'),
     require('../assets/water-depth'),
+    require('../assets/land-cover-data'),
+    require('../assets/land-cover'),
     require('../assets/wind-field')
   ]) install(world);
   const { width, data } = world.SailingWaterDepth;
