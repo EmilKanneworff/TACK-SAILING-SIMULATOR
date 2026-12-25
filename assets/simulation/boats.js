@@ -181,7 +181,7 @@
    yawLinearDamping:1170,yawQuadraticDamping:1540,rollDamping:4150,
    // Full sail heels her 20° in an apparent wind of 6.4 m/s. From there the crew
    // bends the mast, flattest at the 12.5 m/s of a beat in 20 knots.
-   boomMin:4*D,boomMax:83*D,sheetRate:.24,sheetCurve:.82,sheetReleaseRate:.43,sheetReleaseKeyRate:1.05,sheetRunFactor:3,rudderMax:35*D,rudderRate:1.64,baseTwist:5*D,pressureTwist:34*D,pressureFlattening:.4,pressureTwistFrom:41,pressureTwistFull:156,sailCLMax:2.59,sailProfileCD:.037,sailInducedCD:.138,foilProfileCD:.008,
+   boomMin:4*D,boomMax:83*D,sheetRate:.24,sheetCurve:.82,sheetReleaseRate:.43,sheetReleaseKeyRate:1.05,sheetRunFactor:3,rudderMax:35*D,rudderRate:1.64,camber:.135,baseTwist:5*D,pressureTwist:34*D,pressureFlattening:.4,pressureTwistFrom:41,pressureTwistFull:156,sailCLMax:2.59,sailProfileCD:.037,sailInducedCD:.138,foilProfileCD:.008,
    cockpitMinX:-4.24,cockpitMaxX:-.64,cockpitHalfWidth:1.00,cockpitFloorY:.37,cockpitRadius:.16,crewX:-3.25,crewFloatVolume:.288,
    // Three sit shoulder to shoulder where she is widest, the helmsman by the
    // tiller. On a run they all move onto the quarter. The steps to each end
@@ -208,7 +208,7 @@
    yawInertia:76000,rollInertia:4200,pitchInertia:76000,boomInertia:110,boomDamping:280,
    residuary:[.04,.08,.16,.31,.58,1.0,1.7,2.6,3.9,6.1,12.3,25.6,38.1,49.3,58.8,66.8,73.4,78.7,82.9,86.4,89.6,92.5,95.1,97.5],hullWaveHeelDrag:2.5,hullLateralLinear:260,hullCrossflowCD:.85,
    yawLinearDamping:2800,yawQuadraticDamping:3600,rollDamping:12400,
-   boomMin:5*D,boomMax:83*D,sheetRate:.20,sheetCurve:.78,sheetReleaseKeyRate:.95,sheetRunFactor:2,rudderMax:35*D,rudderRate:.9,baseTwist:6*D,
+   boomMin:5*D,boomMax:83*D,sheetRate:.20,sheetCurve:.78,sheetReleaseKeyRate:.95,sheetRunFactor:2,rudderMax:35*D,rudderRate:.9,camber:.135,baseTwist:6*D,
    sailProfileCD:.046,sailInducedCD:.10,sailCLMax:2.23,foilProfileCD:.009,
    // Bow, middle and stern, and how much higher than amidships the deck is there.
    cleats:[{x:5.35,rise:.14},{x:.95,rise:0},{x:-4.62,rise:0}],

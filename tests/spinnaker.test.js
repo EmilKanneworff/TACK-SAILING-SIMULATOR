@@ -130,3 +130,31 @@ test('sail numbers read from left to right on both sides of every sail',async({p
  for(const {side,left,right} of results.out){expect(left,'side '+side).toBeLessThan(60);expect(right,'side '+side).toBeGreaterThan(120);}
  for(const {id,count,compiled} of results.marks){expect(count,id).toBeGreaterThanOrEqual(2);expect(compiled,id).toBe(true);}
 });
+
+test('sunlight comes through a sail, less than falls on it, and shows the number on the far side turned round',async({page})=>{
+ test.setTimeout(90000);await page.goto(pathToFileURL(path.resolve('index.html')).href);await page.waitForFunction(()=>window.SAILING_GAME);
+ const seen=await page.evaluate(()=>{
+  const T=THREE,scene=SAILING_GAME.scene,renderer=scene.renderer,W=200,H=200,target=new T.WebGLRenderTarget(W,H);
+  const camera=new T.OrthographicCamera(-1,1,1,-1,.1,10),stage=new T.Scene(),sun=new T.DirectionalLight('#fff',2);stage.add(sun);
+  const canvas=document.createElement('canvas');canvas.width=W;canvas.height=H;const q=canvas.getContext('2d');
+  // A box with one dark end, sewn on again 80 px lower on the other side.
+  q.fillStyle='#f3f4f4';q.fillRect(0,0,W,H);q.fillStyle='#000';q.fillRect(40,20,30,40);canvas.sailMarks=[[40,20,160,60,80]];
+  const material=new T.MeshPhysicalMaterial({map:new T.CanvasTexture(canvas),side:T.DoubleSide});scene.sailCloth(material);
+  stage.add(new T.Mesh(new T.PlaneGeometry(2,2),material));
+  const look=(eye,light)=>{
+   camera.position.set(0,0,3*eye);camera.lookAt(0,0,0);sun.position.set(0,0,3*light);
+   renderer.setRenderTarget(target);renderer.render(stage,camera);
+   const p=new Uint8Array(W*H*4);renderer.readRenderTargetPixels(target,0,0,W,H,p);renderer.setRenderTarget(null);
+   const at=(x,y)=>p[((H-1-y)*W+x)*4];return {own:[at(55,40),at(145,40)],lower:[at(55,120),at(145,120)],cloth:at(100,180)};
+  };
+  return {front:look(1,1),frontAgainst:look(1,-1),back:look(-1,-1),backAgainst:look(-1,1)};
+ });
+ const {front,frontAgainst,back,backAgainst}=seen,told=JSON.stringify(seen);
+ expect(frontAgainst.cloth,told).toBeGreaterThan(.2*front.cloth);expect(frontAgainst.cloth,told).toBeLessThan(.7*front.cloth);
+ // Its own number reads the right way, on each side at its own height.
+ expect(front.own[0],told).toBeLessThan(.4*front.own[1]);expect(back.lower[0],told).toBeLessThan(.4*back.lower[1]);
+ // Against the sun the other number shows as well, mirrored.
+ expect(frontAgainst.lower[1],told).toBeLessThan(.5*frontAgainst.lower[0]);expect(backAgainst.own[1],told).toBeLessThan(.5*backAgainst.own[0]);
+ // With the sun on this side it is only a faint shadow.
+ expect(front.lower[1],told).toBeGreaterThan(.7*front.lower[0]);
+});
