@@ -79,6 +79,11 @@ class Bed{
  }
  stop(){this.node?.stop();this.node?.disconnect();this.node=null;this.gain.disconnect();}
 }
+// Sets a value only when it has moved. For the many that mostly stand still.
+function ease(slack=.004){
+ const held=new WeakMap();
+ return (param,value,seconds,t)=>{const was=held.get(param);if(was!==undefined&&Math.abs(value-was)<=slack*Math.abs(was))return;held.set(param,value);param.setTargetAtTime(value,t,seconds);};
+}
 // Numbers that never come in the same order as anything else, and the same way each time.
 function dice(seed){return ()=>{seed=(Math.imul(seed,1664525)+1013904223)|0;return (seed>>>0)/4294967295;};}
 const credits=()=>{const used=new Set([...clips.values()].flatMap(c=>c.from||[]));return [...sources.values()].filter(s=>used.has(s.id));};
@@ -90,5 +95,5 @@ function sign(node){
  node.append('Lydoptagelserne er frie og er klippet og bearbejdet til spillet:');
  for(const s of credits()){const row=document.createElement('span');row.append(link(s.title,s.link),' af '+s.by+' (',link(s.licence==='Public domain'?'fri af ophavsret':s.licence,TERMS[s.licence]),')');node.append(row);}
 }
-global.TackSoundBank={add,cite,load,loadAll,get,source,shot,credits,sign,Knob,Bed,dice,START,get names(){return [...clips.keys()];}};
+global.TackSoundBank={add,cite,load,loadAll,get,source,shot,credits,sign,Knob,Bed,ease,dice,START,get names(){return [...clips.keys()];}};
 })(globalThis);

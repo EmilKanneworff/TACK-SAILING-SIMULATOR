@@ -29,7 +29,7 @@ function create(ctx,destination,{wind:sky=destination}={}){
   const hum=gain(output),low=ctx.createOscillator(),high=ctx.createOscillator(),over=gain(hum,.35);low.type='sine';high.type='sine';low.connect(hum);high.connect(over);low.start();high.start();source.start();sources.push(low,high);
   return {outlets:[output,air],air,rustle:new Bank.Bed(ctx,'dug',air),hiss,chop,knock,spray,cloth,crack,splash,hum:hum.gain,low:low.frequency,high:high.frequency,sources,nodes};
  }
- const to=(param,value,seconds,t=ctx.currentTime)=>param.setTargetAtTime(value,t,seconds);
+ const to=(param,value,seconds,t=ctx.currentTime)=>param.setTargetAtTime(value,t,seconds),ease=Bank.ease();
  const burst=(lane,peak,rise,fall,t)=>{lane.level.cancelScheduledValues(t);to(lane.level,peak,rise,t);to(lane.level,0,fall,t+rise*3);};
  function silence(t){
   if(!connected)return;if(!quietAt){for(const o of g.outlets)to(o.gain,0,.05,t);quietAt=t+.4;}else if(t>=quietAt){for(const o of g.outlets)o.disconnect();connected=false;quietAt=0;}
@@ -43,16 +43,16 @@ function create(ctx,destination,{wind:sky=destination}={}){
   // The board is hollow and stiff, so every little wave is a tap. The taps come
   // faster with the speed and never quite evenly.
   const beat=time*(3+.9*V),tap=Math.max(0,Math.sin(beat*2*Math.PI)*Math.sin(beat*2.31+1.7))**2;
-  to(g.hiss.level,(.05*smooth(.8,4,V)+.34*plane*(.75+.25*tap))*wet,.05);to(g.hiss.tone,900+95*V,.15);
-  to(g.chop.level,(.10*smooth(.4,2.5,V)*(1-plane)+.55*plane*tap)*wet,.022);to(g.chop.tone,220+12*V,.1);
-  to(g.spray.level,.05*smooth(6,14,V)*wet,.12);
+  to(g.hiss.level,(.05*smooth(.8,4,V)+.34*plane*(.75+.25*tap))*wet,.05);ease(g.hiss.tone,900+95*V,.15,t);
+  to(g.chop.level,(.10*smooth(.4,2.5,V)*(1-plane)+.55*plane*tap)*wet,.022);ease(g.chop.tone,220+12*V,.1,t);
+  ease(g.spray.level,.05*smooth(6,14,V)*wet,.12,t);
   // Fin and foil sing when they are pressed.
   const flying=m.foil?number(m.lift):0,load=clamp(Math.abs(number(m.bite))/450),sing=flying>.5?.050*smooth(5,13,V):.030*smooth(7,14,V)*load*wet;
-  to(g.hum,sing,.2);const pitch=flying>.5?150+13*V:85+9*V;to(g.low,pitch*(1+.004*Math.sin(time*5.1)),.08);to(g.high,pitch*2.98,.08);
+  ease(g.hum,sing,.2,t);const pitch=flying>.5?150+13*V:85+9*V;to(g.low,pitch*(1+.004*Math.sin(time*5.1)),.08);to(g.high,pitch*2.98,.08);
   const loose=clamp(number(rig.luff))*(1-number(rig.wet)),shake=.5+.5*Math.sin(time*31)*Math.sin(time*12.7);
   g.rustle.to((.75*loose*(.6+.4*shake)+.10*Math.abs(number(rig.belly)))*smooth(1.5,11,wind),mix(1.06,1.2,clamp(wind/18)),.05,t);const soft=g.rustle.here?.35:1;
   if(loose>.12&&wind>2&&t>flapAt){if(flapAt){for(const name of FLAPS)Bank.load(ctx,name);Bank.shot(ctx,FLAPS[Math.floor(roll()*5)],g.air,{gain:.9*loose*smooth(1.5,11,wind)*mix(.45,1,roll()),rate:1.24*mix(.92,1.1,roll()),pan:mix(-.25,.25,roll())});}flapAt=t+mix(.10,.30,roll())*mix(1.4,.8,clamp(wind/14));}
-  to(g.cloth.level,soft*(.42*loose*shake*smooth(1.5,9,wind)+.06*Math.abs(number(rig.belly))*smooth(5,16,wind)),.03);to(g.cloth.tone,1300+90*wind,.2);
+  to(g.cloth.level,soft*(.42*loose*shake*smooth(1.5,9,wind)+.06*Math.abs(number(rig.belly))*smooth(5,16,wind)),.03);ease(g.cloth.tone,1300+90*wind,.2,t);
   const hit=clamp(number(m.slam)/2.6,0,1.1);if(hit>tapped+.12&&hit>.16&&t-struckAt>.12){burst(g.knock,1.25*hit,.005,.055,t);struckAt=t;}tapped=hit>tapped?hit:tapped*.85;
   // The battens snap over when the sail fills on its new side, and at each pump.
   const belly=number(rig.belly);if(Math.sign(belly)!==Math.sign(seen.belly)&&Math.abs(belly)>.12){for(const name of ['smaeld-1','smaeld-2'])Bank.load(ctx,name);const real=Bank.shot(ctx,belly>0?'smaeld-1':'smaeld-2',g.air,{gain:.8*smooth(2,10,wind),rate:1.22*mix(.94,1.06,roll())});burst(g.crack,(real?.15:.5)*smooth(2,9,wind),.004,.05,t);seen.belly=belly;}

@@ -91,6 +91,9 @@ class SeaAudio{
   this.place??=global.TackPlaceAudio.create(c,this.group.omgivelser,{noise});if(place)this.place.update(s,on,env,this.game.rain(s));
   // The car has its own way to the ears.
   this.game.launch()?.sound(c,this.group.motor,on);
+  // A board under sail slaps too quickly to be left out of any picture.
+  if(s.boatId==='windsurfer')this.board??=global.TackWindsurfAudio?.create(c,this.wake,{wind:this.group.vind});
+  this.board?.update(s,on);
   // Every second picture is enough for an engine: each value glides to the next.
   if(t-this.turned<.022)return;this.turned=t;
   const engines=this.engines,vand=this.wake,around=this.group.omgivelser;
@@ -98,8 +101,6 @@ class SeaAudio{
   this.ferry?.update(s,on,this.aboard,env.waveHeight);
   if(['rib','jetski','mahogni'].includes(s.boatId))this.craft??=global.TackOutboardAudio?.create(c,engines,{water:vand,around});
   this.craft?.update(s,on);
-  if(s.boatId==='windsurfer')this.board??=global.TackWindsurfAudio?.create(c,vand,{wind:this.group.vind});
-  this.board?.update(s,on);
   // The yacht's small diesel is the same engine, only quieter.
   const engine=global.SailingGearView?.engineVoice(s,env);
   if(engine)this.engine??=global.TackFerryAudio?.create(c,engines,{water:vand,around});

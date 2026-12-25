@@ -58,7 +58,7 @@ function create(ctx,destination,{water:sea=destination,around=destination}={}){
   const horn=gain(call),bell=filter('lowpass',1700,.9,horn),hornLow=tone('sawtooth',392,bell),hornHigh=tone('sawtooth',494,bell);
   return {outlets,engines,pump,water,waterTone,horn,hornLow,hornHigh,sources,nodes};
  }
- const to=(param,value,seconds,t=ctx.currentTime)=>param.setTargetAtTime(value,t,seconds);
+ const to=(param,value,seconds,t=ctx.currentTime)=>param.setTargetAtTime(value,t,seconds),ease=global.TackSoundBank.ease();
  // Fade out, then take the graph off the output so it costs nothing at all.
  function silence(t){
   if(!connected)return;
@@ -81,16 +81,16 @@ function create(ctx,destination,{water:sea=destination,around=destination}={}){
    prop.update({rpm,full:voices.full,gear:e.gear,under,wet,exhaust:number(exhaust??0),thrust:e.thrust,volume},t);
    if(g.pump){
     const p=g.pump,turns=clamp(rpm/voices.full,0,1.1),dry=(1-wet)*smooth(.16,.5,turns),note=rpm/60*7;
-    to(p.blades.frequency,note,.03);to(p.over.frequency,note*2.01,.03);to(p.body.frequency,note*mix(1.1,1.9,dry),.05);
-    to(p.sing.gain,(.020+.05*turns)*smooth(.15,.7,turns)+.17*dry*turns,.05);to(p.suck.gain,.95*dry*turns,.045);to(p.throat.frequency,mix(900,2700,turns),.06);
+    ease(p.blades.frequency,note,.03,t);ease(p.over.frequency,note*2.01,.03,t);ease(p.body.frequency,note*mix(1.1,1.9,dry),.05,t);
+    ease(p.sing.gain,(.020+.05*turns)*smooth(.15,.7,turns)+.17*dry*turns,.05,t);ease(p.suck.gain,.95*dry*turns,.045,t);ease(p.throat.frequency,mix(900,2700,turns),.06,t);
    }
   });
   // Water along the bottom: nothing at rest, a hiss over the hump, and loud on
   // the plane. In the air it stops at once.
   const wet=smooth(.2,2.2,number(m.wetArea)),wanted=(.10*smooth(1,5,speed)+.62*smooth(5,27,speed))*wet;
-  to(g.water.gain,wanted,wanted?.09:.04);to(g.waterTone.frequency,520+38*speed,.2);
+  ease(g.water.gain,wanted,wanted?.09:.04,t);ease(g.waterTone.frequency,520+38*speed,.2,t);
   const horn=number(m.horn)>=1;
-  to(g.horn.gain,horn?.16:0,horn?.02:.05);to(g.hornLow.frequency,horn?392:380,.04);to(g.hornHigh.frequency,horn?494:480,.04);
+  ease(g.horn.gain,horn?.16:0,horn?.02:.05,t);ease(g.hornLow.frequency,horn?392:380,.04,t);ease(g.hornHigh.frequency,horn?494:480,.04,t);
  }
  function stop(){
   if(!graph)return;
