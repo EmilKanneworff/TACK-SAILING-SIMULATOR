@@ -148,7 +148,7 @@ for(const scenario of [
    const {state:s}=SAILING_GAME,P=SailPhysics,a=P.axes(s.theta);
    const mast=s.forces.ledger?.mastWindage?.force;
    const way=(s.vx-s.waterX)*a.fx+(s.vy-s.waterY)*a.fy;
-   return {t:s.time,angle:side*s.wind.twa/P.DEG,yaw:side*s.omega/P.DEG,way,
+   return {t:s.time,angle:side*s.wind.twa/P.DEG,yaw:side*s.omega/P.DEG,way,heel:-side*s.heel/P.DEG,
     rudder:s.rudder,requested:s.steerIntent,sheet:P.trimFromSheet(s.sheet,s),
     wet:s.forces.rudder?.wet,drive:s.sail.drive,assist:s.forces.yawAssist,
     mast:mast?mast.x*a.fx+mast.y*a.fy:0,pose:s.crewPose,side:s.crewSide,
@@ -160,12 +160,16 @@ for(const scenario of [
    await page.clock.runFor(240);
    await expect(page.locator('#coachSub')).toContainText('Slæk med ↓');
   }
-  await slider.fill('46');
+  // At 46 the boom stops 32 degrees out, and the leech of a sail of cloth pushes her up again
+  // until she is 40 degrees off. Let right out to 30 it only flies.
+  await slider.fill('30');
   await page.locator('#sea').focus();
   const fallOff=side>0?'ArrowLeft':'ArrowRight',headUp=side>0?'ArrowRight':'ArrowLeft';
   await page.keyboard.down(fallOff);
+  // The beating sail has the drag of a flag, about 50 N in 9.5 m/s. It stops her and sets
+  // her back at half a metre a second before she turns, so she needs 6 seconds and not 3.
   let sample=await read(),mastThrust=0,steered=false;
-  while(sample.angle<40&&sample.t<5.2&&!sample.capsized){
+  while(sample.angle<40&&sample.t<8&&!sample.capsized){
    await page.clock.runFor(80);
    sample=await read();
    mastThrust=Math.min(mastThrust,sample.mast);
@@ -177,11 +181,12 @@ for(const scenario of [
   expect(mastThrust).toBeLessThan(-8);
   const openTime=sample.t;
 
-  await page.keyboard.press('Digit3');
   await slider.fill('60');
   await page.locator('#sea').focus();
-  let key=null,steady=0;
+  // He hikes out as the sail fills and heels her. Out there before that he pulls her over.
+  let key=null,steady=0,out=false;
   while(sample.t<13&&steady<1&&!sample.capsized){
+   if(!out&&sample.heel>6){out=true;await page.keyboard.press('Digit3');}
    const correction=.12*(50-sample.angle)-.08*sample.yaw;
    const next=correction>.42?fallOff:correction<-.42?headUp:null;
    if(next!==key){
