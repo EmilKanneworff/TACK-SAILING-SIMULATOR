@@ -96,6 +96,7 @@ Runden 25. december. Ni scener blev taget fra rigtige film og stillet op med sam
 | 24 | De korte bølger lå i lange, lige rækker | De løb næsten alle samme vej, og himlens spejling var lige lys overalt | De korte bølger spredes til siderne, og det spejlede lys falder af mod horisonten | Enkelte brede flader er stadig for glatte |
 | 25 | Både lå skævt og langt fra kajen, når de var fortøjet | Linerne blev halet til deres længde ved ankomsten | Hver line hales, til den passer til en båd, der ligger langs kajen | Turbåden ligger 3° skævt ved én plads i Faaborg, og AC-bådene er for brede til pladserne |
 | 26 | Kajerne var tomme | Der var kun huse og biler | Mennesker, cykler, tov og kasser i alle tre havne. De to laveste grafikniveauer har dem ikke | De går ikke omkring |
+| 27 | Både og biler i havnen var kantede klodser | Bådene var trukket op af få, lige flader, og bilerne var kasser | Bådene har runde sider, rund hæk og afrundede kahytter. Bilerne har karrosseri, hjul, ruder og tag | Alle biler har samme form |
 
 Nr. 16-22 blev fundet til sidst, da alle både blev sejlet i let og hård vind.
 
