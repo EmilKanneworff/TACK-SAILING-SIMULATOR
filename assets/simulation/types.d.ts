@@ -13,6 +13,8 @@ export interface ControlInput {
   steer?: number;
   steerDigital?: boolean;
   trim?: number;
+  /** What the driver of the car asks for while she is launched from land. */
+  tow?: object;
   /** Absolute mainsheet actuator target, in line travel on [0, 1]. */
   sheetTarget?: number;
   trimFast?: boolean;
@@ -108,6 +110,8 @@ export interface BoatState extends BoatPose {
   sheetLoad?: { limit: number; stop: number; taut: boolean; momentNm: number; mechanicalStop: boolean };
   /** Last accepted manual choice, including while automatic balance or recovery is active. */
   crewTarget: CrewTarget;
+  /** Car, trailer and slipway while she is launched from land. */
+  tow?: object | null;
   /** Hard Laser just reboarded with the sail released. The next crew command resumes manual hiking. */
   reboardedInside?: boolean;
   crewEase?: number | null;
@@ -154,6 +158,7 @@ export interface StepOptions {
 export interface RuntimeComponents {
   SailPhysics: {
     CONFIG: { fixedDt: number };
+    configFor(state: BoatState): object;
     createState(initial: StartState & { boatId: BoatId }, field: FieldInputs): BoatState;
     step(state: BoatState, control: ControlInput, field: FieldInputs, dt: number): BoatState;
     windwardCrewSide(wind?: { tws: number; twa: number | null }): number;
@@ -171,6 +176,11 @@ export interface RuntimeComponents {
     safeLocation(state: BoatState, profile: object, heading: number): { x: number; y: number };
   };
   SailingBoats: { get(id: BoatId): object };
+  /** The car and trailer that carry the boat until she floats. */
+  SailingTow: {
+    step(state: BoatState, profile: object, order: object | undefined, field: FieldInputs, dt: number): void;
+    settle(state: BoatState, profile: object, dt: number): void;
+  };
   /** Presses the fenders between two boats and writes down knocks. */
   SailingGear?: object;
   FriVindCollisions: {
