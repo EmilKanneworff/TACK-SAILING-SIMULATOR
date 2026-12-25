@@ -4039,13 +4039,15 @@ class SailingScene {
     // on the other side: `through` is that share against what it throws back.
     // Only what stands clear of the cloth in the sun, by .4 m, shades it, on
     // either side. Nearer than that a sail would draw lines of shade on itself.
-    const cloth=material.userData.cloth={state:{value:new this.T.Vector4(0,0,0,0)},size:{value:new this.T.Vector2(this.rig.foot,this.rig.luff)}};
+    const cloth=material.userData.cloth={state:{value:new this.T.Vector4(0,0,0,0)},size:{value:new this.T.Vector2(this.rig.foot,this.rig.luff)},folds:{value:new Float32Array(9)}};
+    // The Laser's sail is a net, and the net itself tells how steep its folds are.
+    if(this.model.cloth)material.defines={...material.defines,CLOTH_NET:''};
     const readable=this.readableMarks(material),through={value:material.userData.through??(this.model.racingYacht?.55:.36)};
     const clear='(directionalLightShadow.shadowBias-.0037)',lights=this.T.ShaderChunk.lights_fragment_begin.replace('directionalLightShadow.shadowBias',clear);
     material.onBeforeCompile=shader=>{
       readable(shader);
       shader.fragmentShader=shader.fragmentShader.replace('#include <lights_fragment_begin>',lights);
-      shader.uniforms.clothState=cloth.state;shader.uniforms.clothSize=cloth.size;shader.uniforms.clothThrough=through;
+      shader.uniforms.clothState=cloth.state;shader.uniforms.clothFolds=cloth.folds;shader.uniforms.clothSize=cloth.size;shader.uniforms.clothThrough=through;
       // Relief finer than the mesh: panels puff between their seams, load
       // draws creases from the corners, and slack cloth ripples downstream.
       shader.fragmentShader=`uniform vec4 clothState;uniform vec2 clothSize;uniform float clothThrough;
@@ -4054,6 +4056,20 @@ class SailingScene {
           float d=length(at);
           return cos(atan(at.y,at.x)*rays)*smoothstep(.06,.35,d)*(1.-smoothstep(.35,reach,d));
         }
+        #ifdef CLOTH_NET
+        // Cloth that is too long for the net to hold lies in narrow folds from the
+        // leech up to the head. Each is as steep as the net says there, so it grows
+        // lower as the sail narrows. A wide fold runs aft, and gathers fine ones.
+        uniform float clothFolds[9];
+        float clothSlack(vec2 uv,vec2 at,float phase){
+          float place=clamp(uv.x,0.,.999)*8.;int k=int(place);
+          float steep=mix(clothFolds[k],clothFolds[k+1],fract(place))*(1.-uv.y);
+          float lean=1.1*sin(at.y*1.3+at.x*.8)+.7*sin(at.y*2.9-at.x*1.7);
+          float wide=at.x*8.5-phase+lean,narrow=at.x*36.+1.8*sin(wide)+2.2*lean+1.3*sin(at.y*4.7+at.x*9.);
+          float grain=1.-smoothstep(.015,.045,fwidth(at.x));
+          return steep*(.11*sin(wide)+.034*grain*(.55+.45*cos(wide))*(sin(narrow)+.4*sin(narrow*1.62+at.y*2.3)));
+        }
+        #endif
         float clothRelief(vec2 uv){
           float slack=clothState.x,wind=clothState.y,phase=clothState.z,load=clothState.w;
           vec2 at=uv*clothSize;
@@ -4064,10 +4080,14 @@ class SailingScene {
           relief+=.0060*load*(clothFan(vec2(clothSize.x*(1.-uv.x)*(1.-uv.y),at.y),22.,reach)+.7*clothFan(at,20.,reach*.8));
           // Under light load the bolt rope and mast pull short folds from the luff.
           relief+=.0045*(1.-load)*exp(-at.x*1.7)*cos(at.y*13.+at.x*4.);
+          #ifdef CLOTH_NET
+          return relief+smoothstep(0.,.05,uv.x)*clothSlack(uv,at,phase)*slack*wind;
+          #else
           float run=at.x*8.5-phase+1.7*sin(at.y*1.15+phase*.13)+1.2*sin(at.y*2.7-at.x*1.9);
           float patches=.5+.5*sin(at.x*2.1+at.y*1.4-phase*.31)*sin(at.y*.9+phase*.11);
           relief+=edge*(.0022*wind+.0150*slack*wind)*(sin(run+at.y*1.4)+.35*sin(run*1.83+at.y*3.1))*(.18+.95*patches*patches);
           return relief+.0050*wind*smoothstep(.86,.99,uv.x)*sin(at.y*9.-phase*1.7);
+          #endif
         }
         #endif
         ${shader.fragmentShader}`.replace('#include <normal_fragment_maps>',`
@@ -4080,7 +4100,13 @@ class SailingScene {
             float relief=clothRelief(vMapUv)*close;
             vec3 px=dFdx(-vViewPosition),py=dFdy(-vViewPosition),r1=cross(py,normal),r2=cross(normal,px);
             float area=dot(px,r1);
-            normal=normalize(abs(area)*normal-sign(area)*(dFdx(relief)*r1+dFdy(relief)*r2));
+            #ifdef CLOTH_NET
+            // Narrow folds are a few pixels wide: take the slope at each pixel.
+            vec2 rise=vec2(clothRelief(vMapUv+dFdx(vMapUv)),clothRelief(vMapUv+dFdy(vMapUv)))*close-relief;
+            #else
+            vec2 rise=vec2(dFdx(relief),dFdy(relief));
+            #endif
+            normal=normalize(abs(area)*normal-sign(area)*(rise.x*r1+rise.y*r2));
           }
         }
         #endif

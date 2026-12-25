@@ -27,7 +27,7 @@ class SailView{
   this.line=Array.from({length:6},()=>new Float64Array(WIDE));
   this.aft=this.out=this.boom=this.rise=0;
   // Slackness, strength and how far the narrow folds have run. See foldsOf().
-  this.slack=this.beat=this.run=0;
+  this.slack=this.beat=this.run=0;this.steep=new Float32Array(WIDE);
  }
  // Take over the net at a moment between its last two steps. A boat without
  // a net of its own, such as a friend's, gets one that follows what is known.
@@ -82,9 +82,16 @@ class SailView{
  // The net tells how slack it is and how hard it beats. No clock drives them:
  //  the cloth's own speed square to the sail, over how steeply it lies, is the
  //  speed its waves run aft with. A drawing sail gives a tenth of the wind or
- //  less, one that flogs a third or more.
+ //  less, one that flogs a third or more. A short wave on light cloth is carried
+ //  with about .6 of the wind: air of 2 x density / wave number against its weight.
  foldsOf(aws,dt){
-  const {u,w}=this.net,{x,z}=this;let speed=0,steep=0,n=0;
+  const {x:X,y:Y,z:Z,u,w,net:{row}}=this.net,{x,z,steep:fold}=this,near=1-Math.exp(-dt/.2);let speed=0,steep=0,n=0;
+  // Cloth that the net cannot hold in its threads stands in folds: a thread that
+  // is short by e lies as a wave with a slope of sqrt(2 e), root mean square.
+  for(let i=0,last=0;i<=COLS;i++){
+   let short=0;if(i<COLS)for(let j=1;j<ROWS-1;j++){const k=j*WIDE+i,a=X[k+1]-X[k],b=Y[k+1]-Y[k],c=Z[k+1]-Z[k];short+=Math.max(0,1-Math.sqrt(a*a+b*b+c*c)/row[k]);}
+   const here=i<COLS?Math.sqrt(2*short/(ROWS-2)):last;fold[i]+=((i?.5*(last+here):here)-fold[i])*near;last=here;
+  }
   for(let j=1;j<ROWS-1;j++){
    const a=j*WIDE,b=a+COLS,dx=x[a]-x[b],dz=z[b]-z[a],l=Math.sqrt(dx*dx+dz*dz)+1e-9,cx=dx/l,cz=dz/l;
    const first=w[a]*cx+u[a]*cz,last=w[b]*cx+u[b]*cz;
@@ -94,7 +101,7 @@ class SailView{
    }
   }
   speed=Math.sqrt(speed/n);
-  const run=Math.min(aws,speed/(Math.sqrt(steep/n)+.02)),share=clamp((run/(aws+.5)-.12)/.33,0,1),near=1-Math.exp(-dt/.2);
+  const run=Math.min(.6*aws,speed/(Math.sqrt(steep/n)+.02)),share=clamp((run/(aws+.5)-.12)/.33,0,1);
   this.slack+=(share*share*(3-2*share)-this.slack)*near;
   this.beat+=(Math.min(1,speed)-this.beat)*near;
   this.run=(this.run+run*dt)%FAR;
@@ -150,7 +157,8 @@ class SailView{
   scene.fitSailGrid(scene.sailMesh);this.fill(scene.sailMesh);
   const load=clamp(s.sail?.load||0,0,1);
   this.foldsOf(s.wind?.aws||0,Math.min(.1,Math.max(0,dt||0)));
-  scene.sailMesh.material.userData.cloth?.state.value.set(this.slack,this.beat,this.run*FOLD,load);
+  const cloth=scene.sailMesh.material.userData.cloth;
+  if(cloth){cloth.state.value.set(this.slack,this.beat,this.run*FOLD,load);cloth.folds.value.set(this.steep);}
   for(const batten of scene.sportBattens||[]){
    const a=batten.line.geometry.attributes.position,start=batten.start??.035;
    for(let i=0;i<17;i++){const p=this.at(start+(1-start)*.98*i/16,batten.v);a.setXYZ(i,p.x,p.y,p.z+.003);}

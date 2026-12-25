@@ -232,6 +232,20 @@ test('the drawn cloth rests when it hangs or pulls, and beats in waves that run 
  expect(loose.delay).toBeGreaterThan(0);
 });
 
+test('only a sail with a net draws its narrow folds from the net',async({page})=>{
+ const errors=[];page.on('pageerror',e=>errors.push(e.message));page.on('console',m=>{if(m.type()==='error'&&/shader|program/i.test(m.text()))errors.push(m.text());});
+ await page.goto(process.env.TACK_URL||pathToFileURL(path.resolve('index.html')).href);
+ await page.waitForFunction(()=>window.SAILING_GAME?.scene?.sailMesh);
+ for(const boat of ['laser','dinghy','yacht']){
+  await page.evaluate(id=>{const picker=document.getElementById('introBoat');picker.value=id;picker.onchange();},boat);
+  await page.waitForFunction(id=>SAILING_GAME.scene.model.id===id,boat);
+  const drawn=await page.evaluate(()=>{const {scene}=SAILING_GAME;scene.render();
+   return ['sailMesh','jibMesh'].map(key=>scene[key]?.material).filter(m=>m?.userData.cloth).map(m=>'CLOTH_NET' in (m.defines||{}));});
+  expect(drawn.length).toBeGreaterThan(0);
+  expect(new Set(drawn)).toEqual(new Set([boat==='laser']));
+ }
+ expect(errors).toEqual([]);
+});
 test('rig evolution is independent of rendering frame rate',async({page})=>{
  await page.goto(pathToFileURL(path.resolve('index.html')).href);await page.waitForFunction(()=>window.SAILING_GAME);
  const runs=await page.evaluate(()=>[30,60,120].map(fps=>{const e={...SAILING_GAME.env,boatId:'laser',speed:6,direction:0,gusts:.2,waves:.12},s=SailPhysics.createState({x:0,y:-5000,boatId:'laser'},e);let acc=0;for(let frame=0;frame<fps*8;frame++){acc+=1/fps;while(acc+1e-12>=1/60){SailPhysics.step(s,{steer:s.time<2?.2:0,trim:s.time<2?.3:0,crewPose:2},e,1/60);acc-=1/60}}return{x:s.x,y:s.y,boom:s.boom,camber:s.rig.camber,twist:s.rig.twist,fill:s.rig.fill,side:s.rig.sideBlend};}));for(const r of runs.slice(1))for(const key of Object.keys(r))expect(r[key]).toBeCloseTo(runs[0][key],8);

@@ -87,6 +87,10 @@ test('narrow folds are told by the slackness and speed of the cloth, and stand w
     last = view.run;
   }, { sheetTarget: P.sheetFromTrim(0, 'laser'), trimFast: true });
   assert.ok(slack > .7 && beat > .4, `let go: slack ${slack}, beat ${beat}`);
+  // The cloth that is left over lies aft, where the taut leech pulls the sail in.
+  const steep = [...view.steep], text = `slope from luff to leech ${steep.map(v => v.toFixed(2))}`;
+  assert.ok(Math.max(...steep.slice(0, 4)) < .06 && steep[8] > .2 && steep[8] < .5, text);
+  for (let i = 6; i <= 8; i++) assert.ok(steep[i] > steep[i - 1], text);
   assert.ok(far > 1 && far < 7, `the folds run aft at ${far} m a second in 7 m/s of wind`);
   for (const line of [view.net.u, view.net.v, view.net.w]) line.fill(0);
   const stood = view.run;
