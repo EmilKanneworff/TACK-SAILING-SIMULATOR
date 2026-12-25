@@ -1,9 +1,9 @@
 'use strict';
 
-importScripts('settings.js','simulation/powerboat-lines.js','simulation/skiff.js','simulation/boats.js','archipelago.js','sea-chart.js','archipelago-relief.js','simulation/slipway.js','simulation/tow.js',
-  'simulation/terrain.js','shelter.js','water-depth.js','wind-field.js','simulation/ferry.js','simulation/powerboat.js','simulation/jetski.js','simulation/windsurf.js','simulation/gear.js','simulation/physics.js',
+importScripts('settings.js','simulation/powerboat-lines.js','simulation/skiff.js','simulation/boats.js','archipelago.js','sea-chart.js','archipelago-relief.js','simulation/slipway.js','simulation/town.js','simulation/pickup.js','simulation/tow.js',
+  'simulation/terrain.js','shelter.js','water-depth.js','wind-field.js','simulation/ferry.js','simulation/powerboat.js','simulation/jetski.js','simulation/windsurf-falls.js','simulation/windsurf.js','simulation/gear.js','simulation/contact.js','simulation/prop-wash.js','simulation/physics.js',
   'simulation/foils.js','simulation/recovery.js','simulation/weather.js','simulation/course.js',
-  'course-editor-model.js','collisions.js','simulation/runtime.js','simulation/live-room.js');
+  'course-editor-model.js','simulation/runtime.js','simulation/live-room.js');
 
 const requiresFields = self.location.search === '?fields=precomputed';
 // The published game brings its wind and depth ready-made. Otherwise they are worked out from the map.

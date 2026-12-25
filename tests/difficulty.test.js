@@ -575,7 +575,7 @@ test.describe('touch controls',()=>{
  });
 });
 
-test('the easy crew crosses to the new windward side on all five boats',async({page})=>{
+test('the easy crew crosses to the new windward side on all six boats',async({page})=>{
  await page.goto(game);
  const results=await page.evaluate(()=>{
   const P=SailPhysics,D=P.DEG;
@@ -603,7 +603,8 @@ test('the easy crew crosses to the new windward side on all five boats',async({p
   const evidence=JSON.stringify(r);
   expect(r.before,evidence).toBeLessThan(-.8);
   expect(r.switchedAt,evidence).not.toBeNull();
-  expect(r.switchedAt-r.crossedAt,evidence).toBeLessThan(1.25);
+  // Two sailors cross the skiff's wide wings, so they get a moment longer.
+  expect(r.switchedAt-r.crossedAt,evidence).toBeLessThan(r.boatId==='skiff'?1.35:1.25);
   expect(r.after,evidence).toBeGreaterThan(.8);
  }
 });

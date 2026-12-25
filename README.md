@@ -41,7 +41,7 @@ Uden en offentlig adresse bruger en lokal HTTP-side WebSocket på samme værtsna
 2. Sæt `TACK_LIVE_AUTHORITY=browser` i Render-miljøet eller i tjenestens startkommando for at bruge gratisversionen. Kontrollér `https://<server>/health` og gennemfør en rigtig WebSocket-oprettelse med `node scripts/smoke-live.cjs wss://<server> https://tack-sailing-simulator.vercel.app`. Svaret viser serverbuild, protokol og verdensversion. Smoke-prøven opretter og lukker en lobby.
 3. Sæt `VITE_REALTIME_URL=wss://<server>` i Vercel **Production** og **Preview**. Byg og deploy på ny. `dist/assets/config.js` i den byggede version skal indeholde adressen. Brug spillets **Sejl sammen** fra den publicerede adresse til den afsluttende prøve.
 
-`render.yaml` vælger én gratis instans. Med `TACK_LIVE_AUTHORITY=browser` er der fire spillerpladser. Tjenesten udgives manuelt i Render (`autoDeployTrigger: "off"`), så en ændring i `server/` virker først online efter et nyt deploy der. En gratis instans kan gå i dvale efter inaktivitet, og næste opstart kan tage omkring et minut. [Render om WebSocket og TLS](https://render.com/docs/websocket) · [Render om Free-instansers dvale](https://render.com/docs/free) · [Vercel om miljøvariabler](https://vercel.com/docs/environment-variables)
+`render.yaml` vælger én gratis instans. Med `TACK_LIVE_AUTHORITY=browser` er der fire spillerpladser. Tjenesten udgives manuelt i Render (`autoDeployTrigger: "off"`), så en ændring i `server/` virker først online efter et nyt deploy der. Et nyt kort kræver ikke et nyt deploy: tjenesten giver kun beskeder videre, og alle i lobbyen skal blot have samme kort som værten. En gratis instans kan gå i dvale efter inaktivitet, og næste opstart kan tage omkring et minut. [Render om WebSocket og TLS](https://render.com/docs/websocket) · [Render om Free-instansers dvale](https://render.com/docs/free) · [Vercel om miljøvariabler](https://vercel.com/docs/environment-variables)
 
 `TACK_WEB_ORIGINS` kan afgrænse forbindelser til en kommasepareret liste af de godkendte frontendadresser. Med en tom liste kan Production og genererede Preview-adresser forbinde. `TACK_TRUST_PROXY=1` er til brug bag hostingmiljøets proxy. Serveren logger lobby- og spiller-id’er, oprettelse, tilslutning, afbrydelse, fejl og værtskift. Genforbindelsesnøgler behandles gennem WebSocket-forbindelsen og browserens sessionslager.
 
@@ -185,7 +185,7 @@ Modellen bruger samme lokale vindfelt i pust og på vandet, men er ikke en målt
 
 ## Bådene og spileren
 
-Bådlisten består af Laserjolle (4,23 m), Racer 32 (9,75 m), Turbåd 43 (13,1 m), foilmonohull og foilkatamaran. De gamle interne identiteter `dinghy` og `yacht` er bevaret i live-protokollen af hensyn til kompatibilitet. Racer 32 er en fiktiv 9,75 m kølbåd. Sejlklar masse er 2.034 kg inklusive 760 kg ballast og fire besætningsmedlemmer på hver 80 kg. Position 3 flytter besætningen ud i trapez. Deres led og masse indgår i tyngdepunkt og inerti. Turbådens model vejer 9.600 kg inklusive fire besætningsmedlemmer på tilsammen 300 kg og har separat ballast og inerti. Besætningens fire positioner indgår i tyngdepunktet og følger den samme animation hos alle spillere. Billederne `assets/model-*.webp` er optaget fra spillets egne 3D-modeller.
+Sejlbådene er Laserjolle (4,23 m), Skiff 49 (4,99 m), Racer 32 (9,75 m), Turbåd 43 (13,1 m), foilmonohull og foilkatamaran. De gamle interne identiteter `dinghy` og `yacht` er bevaret i live-protokollen af hensyn til kompatibilitet. Racer 32 er en fiktiv 9,75 m kølbåd. Sejlklar masse er 2.034 kg inklusive 760 kg ballast og fire besætningsmedlemmer på hver 80 kg. Position 3 flytter besætningen ud i trapez. Deres led og masse indgår i tyngdepunkt og inerti. Turbådens model vejer 9.600 kg inklusive fire besætningsmedlemmer på tilsammen 300 kg og har separat ballast og inerti. Besætningens fire positioner indgår i tyngdepunktet og følger den samme animation hos alle spillere. Billederne `assets/model-*.webp` er optaget fra spillets egne 3D-modeller.
 
 Turbåd 43 har tre ekstra forsejl. **Code 0** er et fladt sejl på 90 m² til skæring og halvvind i let vind. Den hvide **gennaker** på 130 m² har en rundere facon til slør. **Spiler** på 145 m² sættes med spilerbom til dybt slør og læns. Hvert sejl har sit eget arbejdsområde i den relative vind. Arealer og grænser er spilkalibrering. [UK Sailmakers om Code 0 og asymmetriske sejl](https://www.uksailmakers.com/2025/04/11/code-zero-reaching-spinnaker/) · [North Sails om gennaker og symmetrisk spiler](https://www.northsails.com/blogs/north-sails-blog/selecting-the-right-downwind-sails-for-your-multihull)
 
@@ -223,8 +223,13 @@ Hver båd viser kun det udstyr, den har. Knapperne ligger i bundbjælken. Alt ka
 | 4 | Fortøj ved bro | ja | ja | ja | ja | M |
 | 6 | Fendere | | ja | ja | | ja |
 | 5 | Bøje | | | ja | | |
+| Q E | Bovpropel, mens motoren er til | | ja | ja | | ja |
 
 Når motoren er til, styres Turbåd 43 og Racer 32 som færgen: ↑ og ↓ flytter gashåndtaget og standser i neutral, N eller mellemrum er neutral, og X bremser. Håndtaget er det samme på begge både og ligger i `assets/ferry-bridge.js`; `assets/engine-lever.js` tilføjer sejlene. Trykker du M igen, sættes de sejl, der stod før, og blæser det 10 m/s eller mere, foreslår spillet et reb.
+
+Når motoren er til, ligger alt til havnen fremme i bjælken: fendere, fortøjning, anker, bøje og autopilot har hver sin runde knap med sin tast. Det gælder også RIB, jetski, Mahogni og færgen. På en telefon ligger de mindst brugte bag Mere, og H åbner stadig hele gruppen. Under sejl er de samlet under Havn.
+
+Q og E flytter vægten under sejl. For motor drejer de i stedet båden med bovpropellen, så længe tasten holdes: Q sender stævnen mod bagbord og E mod styrbord. I vindstille drejer Turbåd 43 90° på 13 sekunder og Racer 32 på 10. I 14 m/s vind er turbåden 37 sekunder om det, og med fart i båden virker bovpropellen næsten ikke. Turbådens sidder i en tunnel i stævnen. Racerens klappes ned under skroget, når motoren startes. Tegningen ligger i `assets/bow-thruster.js`.
 
 Værktøjerne står samlet i `assets/gear-panel.js`, og `assets/gear-view.js` tegner udstyret på båden. `assets/gear-dock.js` samler knapperne i bundbjælken: ét felt for hver gruppe (Sejltrim, Sværd og ror, Havn), som folder ud over bjælken ligesom Reb. `assets/part-grips.js` ved, hvor på båden hver del sidder, `assets/part-actions.js` giver en liste over alt, delen kan, og `assets/part-card.js` viser listen som et kort ved delen. Kræfterne er beskrevet i `docs/udstyr.md`, og ordrerne i `docs/udstyr-aftale.md`.
 
@@ -232,7 +237,7 @@ Værktøjerne står samlet i `assets/gear-panel.js`, og `assets/gear-view.js` te
 
 M/F Lillebjørn sejler mellem Faaborg og Bjørnø. I spillet er den en motorbåd med sin egen kommandobro. Længden på 12,50 m, bredden på 4,23 m, dybgangen på 2,03 m og pladsen til 20 passagerer eller én lille bil er [offentliggjorte tal](https://www.ferry-site.dk/ferry.php?id=lillebj%C3%B8rn1994&lang=da). Motoren er én [Perkins M215C på 158 kW](https://www.faergejournalen.dk/Oe_faerger/lillebjoern_1994.html), og [AIS har vist 8,5 knob](https://shipinfo.net/topos/vessel/mmsi/219004145) på ruten på 3,3 km. Der er ingen offentliggjort topfart. Vægten på cirka 22 ton, skruens størrelse, bovpropellens kraft og rampens mål og tider er skøn.
 
-I havnene dæmper moler og kajer bølgerne. Spillet ser efter åbent vand i 16 retninger fra hvert sted, og et bassin med land næsten hele vejen rundt får kun en tiendedel af søen udenfor. Færgens træghed og dæmpning mod rulning er skøn ud fra vægt og bredde: Ét rul varer cirka 4,5 sekunder og dør ud efter få svingninger.
+I havnene dæmper moler og kajer bølgerne. Spillet ser efter åbent vand i 16 retninger fra hvert sted, og et bassin med land næsten hele vejen rundt får kun en tiendedel af søen udenfor. Færgens stivhed og dæmpning mod rulning er skøn ud fra vægt og bredde. Hun retter sig langsomt op uden at svinge over til den anden side. Med fuldt ror frem og tilbage ved 4 knob krænger hun højst cirka 1,3 grader, og et vindstød på 10 m/s giver under én grad.
 
 | Tast | Virkning |
 | --- | --- |
@@ -274,7 +279,8 @@ Spillet begynder med let last. `npm run measure:rib` sejler målingerne igen og 
 | X | Brems, til båden ligger stille |
 | N | Neutral |
 | M | Fortøj eller kast los |
-| Shift + ↑ ↓ | Trim motorerne ud og ind. Hold ↑ nede, og de vippes helt op af vandet |
+| U J | Vip motorerne helt op af vandet eller helt ned med ét tryk. Et tryk til standser dem undervejs. Med fart på går de kun til yderste trim |
+| Shift + ↑ ↓ | Fintrim motorerne ud og ind |
 | O | Auto-trim til og fra |
 | L T | Lanterner og horn |
 
@@ -331,6 +337,39 @@ Akslerne sidder fast, så der er ingen trim. Rorene sidder i skruevandet og virk
 
 Bunden er flad agter, 12°. Vandet løber ud under plankerne og forlader hende ved kanten midtskibs som en bred, flad skumplade, og mellem pladen og skroget ligger mørkt, glat vand, som på film. Skroglinjer og motorer ligger i `assets/simulation/powerboat-lines.js`, og kræfterne er de samme som RIB'ens i `assets/simulation/powerboat.js`. Modellen er `assets/mahogni-model.js`.
 
+## Skiff 49
+
+En skiff til to med vinger, selvvendende fok og gennaker på sprit. Mål, vægt og sejl følger den olympiske tomandsskiff. De to sejlere vejer mere end båden, så deres plads afgør balancen.
+
+| | Mål | Spillet |
+| --- | --- | --- |
+| Længde og bredde med vinger | 4,99 x 2,90 m | 4,99 x 2,90 m |
+| Skrog, og sejlklar uden besætning | 94 kg, ca. 125 kg | 94 kg, 125 kg |
+| Besætning | 150-170 kg | 160 kg |
+| Sejl på kryds, og gennaker | 21,2 m², 38 m² | 21,2 m², 38 m² |
+| Kryds i 10 knob vind | 7,9 knob | 8,0 knob |
+| Med gennaker i 10 knob vind | 11,5 knob | 11,5 knob |
+| Topfart med gennaker | ca. 25 knob | 24,7 knob i 24 knob vind |
+
+Farten i 10 knob vind er [målt med GPS](https://doi.org/10.1017/S0373463325101355) på rigtige både. Fart i spillet på fladt vand:
+
+| Vind, knob | 6 | 8 | 10 | 12 | 14 | 18 | 22 |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| Kryds, 46° fra vinden | 5,0 | 6,6 | 8,0 | 9,0 | 9,9 | 10,5 | 8,6 |
+| Med gennaker på bedste kurs | 7,3 | 9,8 | 12,4 | 14,8 | 16,9 | 20,7 | 24,2 |
+
+| Tast | Virkning |
+| --- | --- |
+| 1 2 3 | Begge inde, den ene i trapez, begge i trapez |
+| Q E | Flyt vægten til bagbord eller styrbord |
+| Z X | Flyt vægten agter eller frem |
+| F | Balancehjælp til og fra på **Svær**. På **Let** er den altid til |
+| J K L Y 4 | Sværd, kicker, slip skøderne, anker, og fortøj ved bro |
+
+Hun planer tidligt og uden en pukkel, hun skal over. Hun kan ikke stå selv: uden fart og uden balancehjælp ligger hun på siden efter få sekunder. Med hjælpen går de to indad, når vinden slipper, men aldrig længere ud, end du har valgt. Går de for langt frem i hårde bølger, graver stævnen sig ned, og hun stopper brat eller slår en kolbøtte. Efter en kæntring stiller de sig på sværdet og har hende oppe igen inden for syv sekunder.
+
+Tal, vinger og balancehjælp ligger i `assets/simulation/skiff.js`, modellen i `assets/skiff-model.js` og lyden i `assets/skiff-audio.js`. Alle andre kræfter er de fælles i `physics.js`.
+
 ## Windsurfer
 
 Et bræt på 2,20 x 0,95 m og 196 liter med sejl fra 4 til 9 m² og enten finne eller foil. Sejl og finne vælges på startsiden, eller med **4-9** og **F** på vandet, når brættet ligger stille.
@@ -354,26 +393,83 @@ Fart med 8 m² på den bedste kurs, på fladt vand:
 | ↑ ↓ | Hal sejlet ind, eller slæk det |
 | ← → | Drej. Sejleren tipper riggen frem for at falde af og bagud for at luffe |
 | Q E | Læn dig mod bagbord eller styrbord |
-| T | Pump med sejlet |
+| Mellemrum T | Pump med sejlet, så længe tasten holdes |
+| W S | Med foil på **Svær**: løft eller sænk brættet med vægten på fødderne. Ellers som ↑ og ↓ |
 | X N | Slip sejlet, så det flagrer frit |
+| P | Pause. På de andre både er det mellemrum |
 
 Der er intet ror. Når riggen tippes frem, flytter sejlets tryk sig foran finnen, og brættet falder af. I fart lægger sejleren vægten på kanten og svinger på den. Fra cirka 6-7 m/s vind kommer brættet op at plane. Så går sejleren bagud i stropperne og hænger i trapezen. Med foil løfter vingen brættet fri af vandet, og kun mast og vinge er tilbage.
 
 På **Let** slækker sejleren selv i vindstød. På **Svær** er håndtaget bommens vinkel. Haler man for meget ind, trækker sejlet sejleren over. I vind fra 5 m/s kommer han op igen med vandstart: riggen svømmes rundt mod vinden, og sejlet løfter ham op. I svagere vind kravler han op og haler sejlet op i snoren.
 
-Kræfter og bevægelser ligger i `assets/simulation/windsurf.js`, modellen i `assets/windsurf-model.js`, betjeningen i `assets/windsurf-helm.js` og lyden i `assets/windsurf-audio.js`. Sejlet har sin egen beregning af tryk og bruger ikke de andre bådes sejldug.
+### Når det går galt
+
+Årsagen afgør faldet. Først kommer et tegn, og på **Svær** kan man nå at redde den. På **Let** redder sejleren sig selv, men tegnene ses stadig.
+
+| Det sker | Tegnet | Faldet | Det redder den |
+| --- | --- | --- | --- |
+| Vindstød i trapezen | Sejlet rykker ham op | Slynges frem over næsen med riggen | Slæk med ↓ |
+| Vinden forsvinder | Han synker ned på hælene | Bagover til luv | Læn dig ind over brættet med Q eller E |
+| Næsen graver sig ned | Sprøjt og brat fald i fart | Frem over næsen, og riggen vælter bagefter | Slæk, og fald ikke så langt af |
+| Finnen slipper | Halen skrider ud | Brættet drejer væk under ham | Slæk, og fald lidt af |
+| Foilen suger luft | Brættet står for højt | Vingen mister løftet, og brættet smækker ned | Sænk med S |
+
+Uden reaktion giver ni minutter i 8-12 m/s med vindstød omkring 11 fald med finne. Den, der svarer på tegnene efter et halvt sekund, falder et par gange.
+
+Faldene ligger i `assets/simulation/windsurf-falls.js`. De andre kræfter og bevægelser ligger i `assets/simulation/windsurf.js`, modellen i `assets/windsurf-model.js`, betjeningen i `assets/windsurf-helm.js` og lyden i `assets/windsurf-audio.js`. Sejlet har sin egen beregning af tryk og bruger ikke de andre bådes sejldug.
 
 ## Start på land
 
-Med RIB 600 og Jetski 320 kan turen begynde på havnepladsen i Faaborg. Vælg **Fri sejlads begynder: På land med bil og trailer** på startsiden.
+Med RIB 600 og Jetski 320 kan turen begynde på havnepladsen i Faaborg. Under **Fri sejlads begynder** på startsiden er der tre valg: **På vandet**, **Ved rampen med bil og trailer** og **Oppe i byen med bil og trailer**.
 
-1. Kør med piletasterne. Mellemrum er håndbremse.
-2. Stop før rampen, og løsn de bagerste surringer med E.
-3. Bak ned, til dybdemåleren er grøn. Traileren drejer modsat, som i virkeligheden. På **Let** bliver den rettet op af sig selv.
-4. Træk håndbremsen, og løsn stroppen med E. Båden glider ud, når opdrift og tyngde er større end friktionen mod rullerne.
-5. Gå om bord med E.
+### Gennem byen
 
-C skifter mellem kamera bag bilen, fra oven og bakkamera. **Spring over** sætter båden direkte i vandet, og **Prøv igen** stiller bil og trailer tilbage. Rampen ligger i `assets/simulation/slipway.js`, bil, trailer og bådens glid i `assets/simulation/tow.js`, forløb og kameraer i `assets/launch.js` og modellerne i `assets/tow-model.js`. I multiplayer begynder båden altid på vandet.
+Fra den øvre by er der cirka 500 m ned til rampen: gennem de gamle gader, ned ad bakken til havnen og ad Kanalvej. Panelet viser et kort, der drejer med bilen, og hvor næste hjørne er. Ruten er kun et forslag. Bilen kan køre overalt på land inden for 300 m fra havnen.
+
+Huse, parkerede biler, træer, bænke og kajkanter kan ikke køres igennem. På **Let** bremser føreren selv før en mur. På **Svær** rammer bilen den. Traileren skærer hjørnerne af, så de skal tages i en stor bue. Grus og græs giver mindre greb end asfalt.
+
+Gader, huse og grundplaner kommer fra OpenStreetMap. Kanalvej 17 er bygget op efter fotos og luftfoto (`assets/kanalvej.js`); højder og vinduer er aflæst med cirka 10 cm usikkerhed på hjørnehuset og mere på de andre fløje. De øvrige huse langs ruten har skønnede højder og farver.
+
+### Ved rampen
+
+Der er ingen trin og ingen bestemt rækkefølge. Bil, trailer, surringer, strop, line, motorer og håndbremse har hver sin tilstand og kan bruges når som helst. Kun fysikken sætter grænser.
+
+**Hurtigt:** Slip håndbremsen med mellemrum, bak ned ad rampen med ↓, tryk **E**, når båden er i vandet, gå om bord med **B**, og sejl. **Grundigt:** Styr selv strop, spil, line og motorer med tasterne 1-7.
+
+| Tast | I bilen |
+| --- | --- |
+| ↑ | Gas. Bremser, hvis bilen ruller baglæns |
+| ↓ | Bremser og bakker derefter. Korte tryk flytter bilen en håndsbredde ad gangen |
+| ← → | Rat. Bilen drejer mindre ved høj fart |
+| Mellemrum | Håndbremse. Kan også trækkes i fart |
+| E | Bruger det nærmeste: frigør båden, spænder den fast, kobler traileren til, går om bord, kaster en line eller trækker bilen op |
+| B | Skifter mellem bil og båd, når de er højst 32 m fra hinanden |
+| 1 2 | Surringer og strop, på og af |
+| 3 4 | Spil ind og ud, så længe tasten holdes |
+| 5 | Line fra båden til broen |
+| 6 | Motorer op eller ned |
+| 7 | Trailer til og fra krogen |
+| C | Kamera: følg bilen, oppefra, bakkamera, fra broen |
+| P | Bilen parkerer selv |
+| R | Sæt tilbage |
+
+Knapperne i panelet gør det samme. **Direkte i vandet** og **Sæt tilbage** virker altid. **Tip** og **Hjælpelinjer** kan slås fra.
+
+På **Let** holder spillet traileren lige, når bilen bakker, og ← → siger, hvor traileren skal hen. På **Svær** er der ingen hjælp: Traileren går modsat rattet.
+
+Hvert hjul har sin egen vægt og sit eget greb: 0,92 på tør beton og asfalt, 0,45 på våd og 0,25, hvor der gror alger. Firehjulstrækket slår til på rampen. Motor, gear, bremser og affjedring er sat, så bilen uden trailer når 100 km/t på 11,6 s og standser derfra på 45 m. Testede pickupper af samme størrelse ligger på 11-12 s og cirka 42 m. Med RIB'en på krogen er den omkring to og en halv gang så længe om det.
+
+Det kan blandt andet gå sådan:
+
+- En løs båd glider af, når man bremser hårdt på rampen, og plasker i vandet.
+- Slippes båden på land, bliver den liggende. Spillet trækker den op igen.
+- Uden håndbremse ruller bilen langsomt ned ad rampen.
+- For langt ude flyder bilen kort, tager vand ind og går i stå. E trækker den op med et tov.
+- Med surringerne på løfter båd og trailer sig sammen.
+- En båd uden fører driver væk med vind og strøm. Hent den med linen.
+- Sejl båden ind over traileren, tryk E, og kør den op. Ligger hun skævt, bakkes hun lidt ud og ledes lige ind.
+
+Rampen ligger i `assets/simulation/slipway.js`, byens gader i `assets/simulation/town.js`, bilen i `assets/simulation/pickup.js`, traileren og båden på den i `assets/simulation/tow.js`. Modellerne er `assets/tow-model.js`, betjeningen `assets/launch.js`, kortet og kameraet i byen `assets/town-drive.js`, gaderne tæt på `assets/town-streets.js`, føreren `assets/launch-hand.js`, bilens motor og dæk `assets/pickup-audio.js` og de små lyde `assets/launch-audio.js`.
 
 ## Visuel kontrol og ydelse
 

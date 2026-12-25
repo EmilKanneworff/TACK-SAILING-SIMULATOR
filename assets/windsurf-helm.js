@@ -12,6 +12,16 @@
   const tidy=v=>({sail:SIZES.includes(+v?.sail)?+v.sail:PLAIN.sail,foil:v?.foil===true});
   let kit={...PLAIN},store=()=>{},wind=()=>6;
   const name=k=>k.sail+' m² · '+(k.foil?'foil':'finne');
+  // On Svær, on the foil, W and S are the weight on the feet and not the sail.
+  const rides=helm=>kit.foil&&!helm.easy;
+  // Why he fell in, and what to do about it the next time.
+  const FELL={gust:['Et vindstød slyngede sejleren over forenden','Slæk med ↓, når vindstødet rammer'],over:['Sejlet trak sejleren over','Slæk ud, næste gang sejlet trækker for hårdt'],
+    nose:['Næsen gravede sig ned, og brættet stoppede brat','Slæk lidt, og fald ikke så langt af i høje bølger'],calm:['Vinden forsvandt, og sejleren faldt bagover','Læn dig ind over brættet, når sejlet mister trækket'],
+    spin:['Finnen slap, og brættet drejede ud under sejleren','Slæk, og fald lidt af, så griber finnen igen'],vent:['Foilen kom for højt og sugede luft','Sænk brættet med S, før foilen når op til overfladen'],
+    back:['Sejleren faldt bagover i vandet','Hal lidt mere ind, så sejlet holder dig oppe']};
+  // The signs before a fall, while there is still time to do something.
+  const signs=m=>({gust:['Sejlet rykker dig over','Slæk med ↓ nu'],nose:['Næsen graver sig ned','Slæk med ↓ nu'],calm:['Sejlet mister trækket','Læn dig ind over brættet med '+(m.lee>0?'E':'Q')],
+    spin:[m.foil?'Foilen skrider ud til siden':'Finnen slipper','Fald lidt af, og slæk et øjeblik, så griber den igen'],vent:['Foilen er næsten oppe af vandet','Sænk brættet med S nu']})[m.peril?.why];
 
   const SURF={
     trim:false,springs:true,hide:['lights','moor','stand'],
@@ -19,21 +29,23 @@
     hold:['Slip','Slip sejlet, så det flagrer frit (N)'],stopWord:'Slip',stand:'Slip sejlet, så det flagrer frit, og brættet mister fart',
     horn:['Pump','Pump med sejlet for at komme op at plane. Armene bliver trætte efter cirka 15 sekunder'],
     side:[['Læn dig','Læn dig mod bagbord'],['Læn dig','Læn dig mod styrbord']],
-    help:{eyebrow:'Windsurfer',title:'Sejl. Finne. Balance.',intro:'Et bræt på 2,20 meter uden ror. Du styrer med riggen og fødderne. Vælg sejl fra 4 til 9 m², og sejl med finne eller foil. Den når cirka 30 knob med finne og 34 med foil.',keys:[
+    help:{pause:'P',eyebrow:'Windsurfer',title:'Sejl. Finne. Balance.',intro:'Et bræt på 2,20 meter uden ror. Du styrer med riggen og fødderne. Vælg sejl fra 4 til 9 m², og sejl med finne eller foil. Den når cirka 30 knob med finne og 34 med foil.',keys:[
       ['↑ / ↓','Hal sejlet ind eller slæk det. Det bliver, hvor du slipper tasten.'],
       ['← / →','Drej. Sejleren tipper riggen frem for at falde af og bagud for at luffe. I fart trykker fødderne kanten ned.'],
       ['Q / E','Læn dig mod bagbord / styrbord.'],
-      ['T','Pump med sejlet. Hold tasten nede. Det hjælper brættet op at plane i let vind.'],
+      ['Mellemrum · T','Pump med sejlet. Hold tasten nede. Det hjælper brættet op at plane i let vind.'],
+      ['W / S','På foilen på Svær: løft eller sænk brættet med vægten på fødderne. Ellers det samme som ↑ og ↓.'],
       ['X · N','Slip sejlet, så det flagrer frit.'],
       ['4–9 · F','Skift sejl, fra 4 til 9 m² · Skift mellem finne og foil. Lig stille imens.']],tips:[
       ['Kom op at plane.','Sejl på tværs af vinden, og hal ind. Med 8 m² og finne planer brættet fra cirka 6–7 m/s. Så går sejleren bagud i stropperne.'],
       ['Trapezen.','Når sejlet trækker hårdt nok, hægter sejleren krogen i linen på bommen. Så er det kropsvægten, der holder sejlet, og armene styrer kun. Pumper du, hægter sejleren sig af.'],
       ['Vend og bom.','Drej gennem vinden, og sejleren går rundt om masten. Drej væk fra vinden, og sejlet svinger rundt foran. Hav fart på, når du bommer.'],
       ['Valg af sejl.','Er vinden stærk, så tag et mindre sejl. Det er både lettere at holde og hurtigere. 8 m² passer til cirka 7 m/s, 6 m² til 9 m/s og 4 m² til 14 m/s.'],
-      ['Foil.','Vingen sidder næsten en meter under brættet. Den løfter fra cirka 5–6 m/s vind, og så flyver brættet frit af bølgerne. Pas på grundt vand.'],
+      ['Foil.','Vingen sidder næsten en meter under brættet. Den løfter fra cirka 5–6 m/s vind, og så flyver brættet frit af bølgerne. På Svær styrer du højden med W og S. Kommer den for højt, suger den luft, og brættet falder. Pas på grundt vand.'],
+      ['Hold øje med tegnene.','Før et fald mærker du det: Sejlet rykker, trækket forsvinder, næsen dykker, eller finnen slipper. Teksten siger, hvad du kan nå at gøre. På Let redder sejleren sig selv.'],
       ['Hvis du falder.','Sejleren svømmer riggen rundt mod vinden og lader sejlet løfte sig op. Det hedder vandstart. Er der for lidt vind, kravler sejleren op og trækker sejlet op i snoren.']]},
-    difficulty:{easy:'Du styrer kursen og hvor meget sejlet trækker. Sejleren slækker selv i vindstødene og holder balancen.',hard:'Du styrer bommen selv. Haler du for meget ind, staller sejlet, og bliver trækket for stort, bliver sejleren kastet i vandet.'},
-    camera:'LÆN DIG Q / E · PUMP T · SLIP X',cameras:{4:'Med sejlerens øjne'},
+    difficulty:{easy:'Du styrer kursen og hvor meget sejlet trækker. Sejleren slækker selv i vindstødene og holder balancen.',hard:'Du styrer bommen selv. Haler du for meget ind, staller sejlet, og bliver trækket for stort, bliver sejleren kastet i vandet. Med foil styrer du også højden med W og S.'},
+    camera:'LÆN DIG Q / E · PUMP MELLEMRUM · SLIP X',cameras:{4:'Med sejlerens øjne'},
     quay:'Slip sejlet, og drej væk fra kajen',ground:'Drej ud mod dybere vand. Finnen eller foilen rører bunden',rescue:'Sejlet er sluppet',
     names:{bridge:'Sejl og styring',kit:'Sejl og finne'},
     actions:{kit:card=>{
@@ -41,26 +53,30 @@
         return [{id:'size',as:'choice',label:'Sejl i m²',key:'4–9',children:SIZES.map(sail=>pick('sail-'+sail,String(sail),{...kit,sail}))},
           {id:'under',as:'choice',label:'Under brættet',key:'F',children:[pick('fin','Finne',{...kit,foil:false}),pick('foil','Foil',{...kit,foil:true})]},
           {id:'kit-how',as:'note',state:kit.sail+' m² passer til cirka '+comma(windFor(kit.sail))+' m/s. Lig stille for at skifte.'}];},
-      bridge:(card,c)=>[...card.lever(c),card.held('horn','Pump','KeyT','T'),{id:'wheel',as:'title',label:'Drej'},...card.steer(),{id:'lean',as:'title',label:'Læn dig'},card.held('lean-port','Bagbord','KeyQ','Q'),card.held('lean-starboard','Styrbord','KeyE','E')]},
-    falls:{thrown:s=>s.motor.how==='over'?'Sejlet trak dig over · sejleren gør klar til at komme op igen':'Du faldt i vandet · sejleren gør klar til at komme op igen',aboard:s=>s.motor.start?'Oppe igen med vandstart':'Oppe igen. Hal ind for at sejle'},
+      bridge:(card,c)=>[...card.lever(c),card.held('horn','Pump','KeyT','T'),...(rides(c)?[{id:'height',as:'title',label:'Højde på foilen'},card.held('rise','Op','KeyW','W'),card.held('sink','Ned','KeyS','S')]:[]),{id:'wheel',as:'title',label:'Drej'},...card.steer(),{id:'lean',as:'title',label:'Læn dig'},card.held('lean-port','Bagbord','KeyQ','Q'),card.held('lean-starboard','Styrbord','KeyE','E')]},
+    falls:{thrown:s=>(FELL[s.motor.why]||FELL.back)[0]+' · gør klar til at komme op igen',aboard:s=>s.motor.start?'Oppe igen med vandstart':'Oppe igen. Hal ind for at sejle'},
     // On Let the sail starts sheeted, and on Svær at the angle that suits the wind.
     begin(helm){helm.order.throttle=1;helm.settle=true;},
     orders(state,helm){
       const m=state.motor;
       if(helm.settle&&m?.best){helm.settle=false;if(state.crewDifficulty==='hard'||helm.easy===false)helm.order.throttle=Math.max(.45,global.SailingBoard.leverFor(m.best));}
-      return {throttle:helm.order.throttle,sail:kit.sail,foil:kit.foil};
+      const down=code=>helm.held.has(code)?1:0;
+      return {throttle:helm.order.throttle,sail:kit.sail,foil:kit.foil,horn:!!(down('KeyT')||down('Space')),trim:rides(helm)?down('KeyW')-down('KeyS'):0};
     },
     gauge:m=>clamp(m.load||0,0,1.2)/1.2,
     stop:()=>0,
+    // Space pumps, as the arms do it: held down. The game is paused with P.
+    takes:(code,helm)=>code==='Space'||(code==='KeyW'||code==='KeyS')&&rides(helm),
     key(code,helm){
       const digit=/^(?:Digit|Numpad)([4-9])$/.exec(code);
       if(digit){choose({...kit,sail:+digit[1]},helm);return true;}
       if(code==='KeyF'){choose({...kit,foil:!kit.foil},helm);return true;}
+      if(code==='KeyP'){const b=document.getElementById('pauseButton');if(!b.hidden)b.click();return true;}
       return false;
     },
     // Her own two choices, for the dials and the card they open.
     kit:{now:()=>kit,swap:helm=>choose({...kit,foil:!kit.foil},helm)},
-    readings(m){return [name({sail:m.sail,foil:m.foil}),m.pump>.1||m.breath<.95?'Kræfter '+Math.round(m.breath*100)+' %':!m.rider.on?'':(m.line||0)>.1?'Trapez '+Math.round(m.line*100)+' % af trækket':'Armene holder sejlet'];},
+    readings(m){return [name({sail:m.sail,foil:m.foil})+(m.foil&&m.lift>.3?' · '+Math.round(Math.max(0,m.high||0)*10)*10+' cm oppe':''),m.pump>.1||m.breath<.95?'Kræfter '+Math.round(m.breath*100)+' %':!m.rider.on?'':(m.line||0)>.1?'Trapez '+Math.round(m.line*100)+' % af trækket':'Armene holder sejlet'];},
     word(state,helm){
       const m=state.motor,v=helm.order.throttle;if(!m)return '';
       if(m.act==='fall'||m.act==='swim')return 'I vandet';if(m.act==='climb')return m.start?'Vandstart':'Trækker sejlet op';
@@ -72,26 +88,27 @@
     sail(state){const m=state.motor;return m?.rig?{angle:m.rig.sheet,best:m.rider.on&&m.act==='sail'?m.best:null}:null;},
     advice(state,helm){
       const m=state.motor,way=ahead(state)*KNOT,w=state.wind||{},wide=Math.abs(w.twa||0)/DEG,boom=Math.abs(m.rig.sheet)/DEG,best=Math.abs(m.best||0)/DEG,flying=m.foil&&m.lift>.5;
-      if(m.act==='fall')return ['Sejleren falder i vandet',m.how==='over'?'Slæk ud, næste gang sejlet trækker for hårdt':'Hal lidt mere ind, så sejlet holder dig oppe',true];
+      if(m.act==='fall'||m.act==='swim'&&m.fly)return [...(FELL[m.why]||FELL.back),true];
+      if(!helm.easy&&m.act==='sail'&&m.peril?.level>.2&&signs(m))return [...signs(m),true];
       if(m.act==='swim')return m.start?['Sejleren svømmer riggen rundt','Masten skal ligge mod vinden, før sejlet kan løfte',false]:['Sejleren svømmer hen til brættet','Der er for lidt vind til vandstart',false];
       if(m.act==='climb')return m.start?['Vandstart','Vinden tager fat i sejlet og løfter sejleren op på brættet',false]:['Sejlet trækkes op','Sejleren står på brættet og haler i snoren',false];
       if(m.act==='tack')return ['Vender','Sejleren går rundt om masten',false];
       if(m.act==='gybe')return ['Bommer','Sejlet svinger rundt foran, og fødderne skifter',false];
       if((w.tws??9)<.4)return ['Vindstille','Åbn Vejr (V) for at ændre vinden',false];
-      if(m.pump>.4)return m.breath<.25?['Armene bliver trætte','Slip T, og hvil lidt',true]:['Pumper','Hvert tag i sejlet skubber brættet frem',false];
+      if(m.pump>.4)return m.breath<.25?['Armene bliver trætte','Slip tasten, og hvil lidt',true]:['Pumper','Hvert tag i sejlet skubber brættet frem',false];
       if(helm.order.throttle<.03)return ['Sejlet flagrer','Hal ind med ↑, så begynder brættet at sejle',false];
       if(wide<38)return ['For tæt på vinden','Drej væk fra vinden, så sejlet kan trække',true];
       if(m.spin>.4)return ['Finnen slipper','Fald lidt af, og slæk et øjeblik, så griber den igen',true];
       if(!helm.easy&&m.over>.05)return ['For meget tryk i sejlet','Slæk med ↓ nu, eller vælg et mindre sejl',true];
       if(!helm.easy&&boom<best-9)return ['Sejlet er halet for langt ind','Slæk med ↓, til bommen står i det grønne felt',true];
       if(!helm.easy&&boom>best+12)return ['Sejlet er for løst','Hal ind med ↑, til bommen står i det grønne felt',false];
-      if(flying)return way>26?['Fuld fart på foilen','Små bevægelser er nok nu',false]:['Brættet flyver','Vingen bærer det hele. Styr med små bevægelser',false];
+      if(flying)return way>26?['Fuld fart på foilen','Små bevægelser er nok nu',false]:['Brættet flyver',helm.easy?'Vingen bærer det hele. Styr med små bevægelser':'W løfter brættet, og S sænker det',false];
       if(m.strap>.6)return way>26?['Fuld fart','Sejleren hænger i trapezen med begge fødder i stropperne',false]:wide<65?['Planer mod vinden','Fald lidt af, hvis farten falder',false]:['Brættet planer','Styr med ← og → · fald lidt af for mere fart',false];
       if((m.rig.hooked||0)>.5&&m.act==='sail'&&way<=7)return ['Hægtet i trapezen','Linen trækker i bommen, så armene kan hvile. Hold kursen på tværs af vinden',false];
-      if(way>7)return ['På vej op at plane','Hold kursen på tværs af vinden · pump med T',false];
+      if(way>7)return ['På vej op at plane','Hold kursen på tværs af vinden · pump med mellemrum',false];
       const need=windFor(m.sail)*(m.foil?.75:.9);
-      if((w.tws??9)<need)return ['Glider roligt',m.foil||m.sail>=9?'Vinden er for svag til at '+(m.foil?'flyve':'plane')+'. Pump med T i vindstødene':'Vinden er for svag til at plane. Prøv et større sejl eller foil',false];
-      return ['Glider','Sejl på tværs af vinden, og pump med T for at komme op at plane',false];
+      if((w.tws??9)<need)return ['Glider roligt',m.foil||m.sail>=9?'Vinden er for svag til at '+(m.foil?'flyve':'plane')+'. Pump med mellemrum i vindstødene':'Vinden er for svag til at plane. Prøv et større sejl eller foil',false];
+      return ['Glider','Sejl på tværs af vinden, og pump med mellemrum for at komme op at plane',false];
     }
   };
   CRAFT.windsurfer=SURF;
@@ -112,7 +129,7 @@
       document.querySelector('.intro-difficulty').after(row);[this.size,this.under]=row.querySelectorAll('select');this.help=row.querySelector('small');
       this.size.onchange=()=>choose({...kit,sail:+this.size.value});this.under.onchange=()=>choose({...kit,foil:this.under.value==='foil'});
     }
-    sync(boat){this.row.hidden=boat!=='windsurfer';if(!this.row.hidden)this.show();}
+    sync(boat){const pause=document.getElementById('pauseButton');if(pause)pause.title='Pause ('+(boat==='windsurfer'?'P':'mellemrum')+')';this.row.hidden=boat!=='windsurfer';if(!this.row.hidden)this.show();}
     show(){
       this.size.value=String(kit.sail);this.under.value=kit.foil?'foil':'fin';const now=wind(),best=bestFor(now);
       this.help.textContent=kit.sail+' m² passer til cirka '+comma(windFor(kit.sail))+' m/s. Vinden er '+comma(now,1)+' m/s'+(best!==kit.sail?', og til den passer '+best+' m² bedst':'')+'. '+

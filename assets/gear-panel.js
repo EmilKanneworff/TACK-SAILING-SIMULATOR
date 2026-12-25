@@ -120,7 +120,7 @@
     vang:'Stram kickeren, så bommen holdes nede. Skift+K slækker.',traveller:'Flyt skødevognen mod styrbord. Skift+T flytter den mod bagbord.',preventer:'Sæt bomsikring på læns, så bommen ikke slår over.',
     board:'Løft sværdet i trin. Med sværdet oppe driver båden mere til siden, men glider lettere.',rudder:'Løft roret op eller sænk det. Med roret oppe kan båden næsten ikke styres.',
     balance:'De to flytter sig indad, når vinden slipper, så båden ikke vælter. De går aldrig længere ud, end du har valgt. Slå hjælpen fra, når du selv kan holde båden.',
-    engine:'M tager sejlene ned og starter motoren. ↑ og ↓ giver gas frem og bak, mellemrum er neutral, og X bremser. M igen sætter sejlene, som de var.',pilot:'Autopiloten holder kursen. Rører du roret, styrer du selv.',
+    engine:'M tager sejlene ned og starter motoren. ↑ og ↓ giver gas frem og bak, mellemrum er neutral, og X bremser. Q og E drejer stævnen med bovpropellen. M igen sætter sejlene, som de var.',pilot:'Autopiloten holder kursen. Rører du roret, styrer du selv.',
     anchor:'Kast eller hæv anker, når farten er under 2 knob. 8 haler 5 meter line ind, og 9 giver 5 meter mere.',berth:'Gør fast ved en bro, eller kast los.',fenders:'Sæt fendere ud, eller tag dem ind.',mooring:'Gør fast ved en bøje, eller slip den.',land:'Begynd på land med pickup og trailer. Bak ned ad rampen, og sæt båden i vandet.'
   };
 
@@ -328,7 +328,9 @@
       if(c.command.engine!=null)this.stopEngine();else if(off)this.say(off+'.');else this.order('engine',0);
       this.api.wake();this.update();
     }
-    stopEngine(){this.order('engine',null);}
+    stopEngine(){this.order('engine',null);this.order('bow',null);}
+    // From -1, her bow to port, to 1, her bow to starboard.
+    setBow(v){this.order('bow',v||null);}
     setEngine(v){this.order('engine',v);if(v){this.order('heaveTo',null);if(this.ordered('berth'))this.order('berth',null);}}
     stepEngine(by){const now=global.TackGear?.command.engine??0,next=clamp(Math.round((now+by)*10)/10,-1,1);this.setEngine(now*next<0?0:next);}
     pilotHold(mode){const {s}=this.context();this.order('pilot',{mode,value:mode==='course'?s.theta:s.wind?.twa??0});}
@@ -417,5 +419,5 @@
   const sailIcon=type=>'<span class="sail-plan-icon" data-shape="'+type+'" aria-hidden="true"><i></i></span>';
   // Boats without the gear simulation still sail; they only have no gear.
   const IDLE={board:1,rudderDown:1,furl:0,vang:.55,traveller:0,release:false,anchor:{phase:'stowed'},heaveTo:{},preventer:{},pilot:{mode:'off'},mooring:{phase:'free'},berth:{phase:'free'},engine:{},fenders:{out:0}};
-  GearPanel.TOOLS=TOOLS;GearPanel.make=make;global.TackGearPanel=GearPanel;
+  GearPanel.TOOLS=TOOLS;GearPanel.ICONS=ICONS;GearPanel.make=make;global.TackGearPanel=GearPanel;
 })(globalThis);

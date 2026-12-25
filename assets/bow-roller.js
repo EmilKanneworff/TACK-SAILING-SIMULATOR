@@ -13,22 +13,27 @@ const clamp=(n,a,b)=>Math.max(a,Math.min(b,n));
 const smooth=(a,b,x)=>{const q=clamp((x-a)/(b-a),0,1);return q*q*(3-2*q);};
 // Seconds the water that has fallen back goes on boiling white beside the hull.
 const BOIL=.8;
+// The water that hangs together beside the hull is a low roll that tumbles
+// against her side: this share of the beam high, and out over this share of the
+// way the water flies. What flies further is drops and torn sheets, and where
+// they come down the sea turns white but stays flat.
+const STANDS=.10,CLINGS=.30;
 
 /* What stands beside each station, from the water thrown at those ahead of it.
    thrown: from the stern forward, {vh, out, strength} or null. gap: metres
    between stations. pace: how fast the water is left behind. */
 function roll(thrown,gap,pace){
   return thrown.map((_,i)=>{
-    let rise=0,away=0,white=0;
+    let rise=0,away=0,white=0,reach=0,down=0;
     for(let j=i;j<thrown.length;j++){
       const p=thrown[j];if(!p||p.strength<.02)continue;
       const t=(j-i)*gap/pace,air=2*p.vh/G,h=p.strength*(p.vh*t-.5*G*t*t);
       if(h>rise)rise=h;
       const left=p.strength*Math.exp(-Math.max(0,t-.6*air)/BOIL);
-      if(left>white){white=left;away=p.out*Math.min(t,air);}
+      if(left>white){white=left;reach=p.out*air;away=p.out*Math.min(t,air);down=smooth(.65,1.15,t/air);}
       rise=Math.max(rise,.055*left*Math.min(3,p.vh)*smooth(0,.12,t));
     }
-    return {rise,away,white};
+    return {rise,away,white,reach,down};
   });
 }
 
@@ -88,16 +93,16 @@ class BowRoller{
     const g=this.mesh.geometry,position=g.attributes.position.array,water=g.attributes.water.array,lean=g.attributes.lean.array,index=g.index.array;
     // Thrown higher than this the water comes apart into the drops and the sheets
     // that are drawn by themselves. A broad boat throws a thicker roll.
-    const m=this.scene.model,wings=m.wings,whole=.30*(wings?m.hullBeam:m.beam)/(hulls?.length>1?2:1);
+    const m=this.scene.model,wings=m.wings,whole=STANDS*(wings?m.hullBeam:m.beam)/(hulls?.length>1?2:1);
     // Under a wing it is struck flat, and comes out white behind it.
-    const room=i=>{const x=wings?m.hullSections[0][0]+i*gap:0;return wings&&x>wings.from-.1&&x<wings.to+.2?.4*(wings.low-wings.thick):whole;};
+    const room=i=>{const x=wings?m.hullSections[0][0]+i*gap:0;return wings&&x>wings.from-.1&&x<wings.to+.2?Math.min(whole,.4*(wings.low-wings.thick)):whole;};
     const cos=Math.cos(s.theta),sin=Math.sin(s.theta),pace=Math.max(.8,.9*way),ease=1-Math.exp(-dt/.10);
     if(on)for(const [h,sides] of hulls.slice(0,SIDES/2).entries())for(let side=0;side<2;side++){
       const {lanes,launch}=sides[side],id=h*2+side,n=lanes.length;
       const thrown=lanes.map((p,i)=>p&&launch[i]?{vh:launch[i].vh,out:Math.hypot(launch[i].vx,launch[i].vz),strength:p.strength}:null);
       let state=this.state.get(id);
-      if(state?.length!==n)this.state.set(id,state=Array.from({length:n},()=>({rise:0,away:0,white:0})));
-      roll(thrown,gap,pace).forEach((to,i)=>{for(const k of ['rise','away','white'])state[i][k]+=(to[k]-state[i][k])*ease;});
+      if(state?.length!==n)this.state.set(id,state=Array.from({length:n},()=>({rise:0,away:0,white:0,reach:0,down:0})));
+      roll(thrown,gap,pace).forEach((to,i)=>{for(const k of ['rise','away','white','reach','down'])state[i][k]+=(to[k]-state[i][k])*ease;});
       if(!state.some(p=>p.white>.06&&p.rise>.03))continue;
       const ox=sin*(side*2-1),oz=cos*(side*2-1);let last=-1;
       // Where the side lifts clear, what was thrown further forward still
@@ -109,10 +114,11 @@ class BowRoller{
       for(let r=0;r<=(n-1)*2;r++){
         const i=r>>1,j=Math.min(n-1,i+(r&1)),a=place[i],b=place[j];
         if(!a||!b){last=-1;continue;}
-        const mean=k=>(state[i][k]+state[j][k])/2,tall=(room(i)+room(j))/2,rise=tall*-Math.expm1(-mean('rise')/tall),white=mean('white'),away=mean('away');
+        const mean=k=>(state[i][k]+state[j][k])/2,tall=(room(i)+room(j))/2,rise=tall*-Math.expm1(-mean('rise')/tall),white=mean('white'),away=CLINGS*mean('away');
         const x=(a.x+b.x)/2,y=(a.y+b.y)/2,width=.16+away+1.25*rise,crest=clamp((away*.75+.2*rise)/width,.16,.6),start=vertex;
-        // Where it comes down, and slides on out over the sea before it stops.
-        if(!(r&1)&&white>.04)fallen.push({x,z:-y,ox,oz,near:.45*away,far:width+.45*away+.15,white});
+        // Where the drops come down: most of them at the end of their flight.
+        const landed=white*mean('down');
+        if(!(r&1)&&landed>.04)fallen.push({x,z:-y,ox,oz,reach:mean('reach'),white:landed});
         // The water lets go of the side as the crest runs out from it.
         const root=.78*Math.exp(-away/.55),along=x*cos+y*sin;
         for(let k=0;k<ACROSS;k++,vertex++){

@@ -233,6 +233,7 @@
     }
     place(scene,{...global.SailingBoats.foilerCrewPositions({boatId:m.id})},{},0);
     for(const member of scene.foilingCrew)scene.posePerson(member.person,member.body);
+    scene.drawCrewTogether(scene.foilingCrew.map(member=>member.person));
   }
   // One pedestal for each pair on the AC72, one for each grinder on the AC75.
   function pedestals(scene,metal){

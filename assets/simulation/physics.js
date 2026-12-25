@@ -573,28 +573,32 @@ const DEFAULT_ENV=Object.freeze({speed:5,direction:0,gusts:.20,waves:.35,autoBal
       // with depth.
       let part=-1,sum=0,quarter=0,sumX=0,sumY=0,quarterX=0,quarterY=0,sumRate=0,quarterRate=0,sumBend=0,quarterBend=0;
       let sumDown=0,quarterDown=0,rise=0,quarterRise=0,lift=0,quarterLift=0;
-      const close=()=>{
-        if(part<0)return;
-        const bend=band.bend[part],h=sum+bend*(sum*sum-quarter*quarter);
-        height+=weight*h;
-        if(!heightOnly){
-          waterVz+=weight*(rise+2*bend*(sumDown*rise-quarterDown*quarterRise));
-          waterAz+=weight*(2*bend*(rise*rise-quarterRise*quarterRise-sumDown*lift+quarterDown*quarterLift)-lift);
-          if(!cellOnly){
-            dx+=weight*(sumX+2*bend*(sum*sumX-quarter*quarterX));dy+=weight*(sumY+2*bend*(sum*sumY-quarter*quarterY));
-            velocity+=weight*(sumRate+2*bend*(sum*sumRate-quarter*quarterRate));
-            curvature+=weight*(sumBend+2*bend*(sum*sumBend-quarter*quarterBend+quarterX*quarterX+quarterY*quarterY-sumX*sumX-sumY*sumY));
+      // Sums that a closure writes to get a new number object for every write,
+      // so a part is closed inside the loop and the point's own sums wait here.
+      let speedX=waterVx,speedY=waterVy,pushX=waterAx,pushY=waterAy;
+      for(let i=start;;i++){
+        const w=i<end?band.terms[i]:null,local=w?.windSea?chop:swell,travel=w?.windSea?chopPath:swellPath;
+        const amplitude=w?w.amplitude*(w.windSea?windScale:waveScale):0,a=amplitude*local.v;
+        const driven=heightOnly||!w?0:w.amplitude*local.v*(w.windSea?windScaleRate:waveRate)+amplitude*(w.windSea?chopRate:swellRate);
+        if(w&&!a&&!driven)continue;
+        const kind=w?w.windSea?1:0:-1;
+        if(kind!==part&&part>=0){
+          const bend=band.bend[part],h=sum+bend*(sum*sum-quarter*quarter);
+          height+=weight*h;
+          if(!heightOnly){
+            waterVz+=weight*(rise+2*bend*(sumDown*rise-quarterDown*quarterRise));
+            waterAz+=weight*(2*bend*(rise*rise-quarterRise*quarterRise-sumDown*lift+quarterDown*quarterLift)-lift);
+            if(!cellOnly){
+              dx+=weight*(sumX+2*bend*(sum*sumX-quarter*quarterX));dy+=weight*(sumY+2*bend*(sum*sumY-quarter*quarterY));
+              velocity+=weight*(sumRate+2*bend*(sum*sumRate-quarter*quarterRate));
+              curvature+=weight*(sumBend+2*bend*(sum*sumBend-quarter*quarterBend+quarterX*quarterX+quarterY*quarterY-sumX*sumX-sumY*sumY));
+            }
+            if(transition){profileHeight+=h;profileDepth+=sumDown+bend*(sumDown*sumDown-quarterDown*quarterDown);}
           }
-          if(transition){profileHeight+=h;profileDepth+=sumDown+bend*(sumDown*sumDown-quarterDown*quarterDown);}
+          sum=quarter=sumX=sumY=quarterX=quarterY=sumRate=quarterRate=sumBend=quarterBend=sumDown=quarterDown=rise=quarterRise=lift=quarterLift=0;
         }
-        sum=quarter=sumX=sumY=quarterX=quarterY=sumRate=quarterRate=sumBend=quarterBend=sumDown=quarterDown=rise=quarterRise=lift=quarterLift=0;
-      };
-      for(let i=start;i<end;i++){
-        const w=band.terms[i],local=w.windSea?chop:swell,travel=w.windSea?chopPath:swellPath;
-        const amplitude=w.amplitude*(w.windSea?windScale:waveScale),a=amplitude*local.v;
-        const driven=heightOnly?0:w.amplitude*local.v*(w.windSea?windScaleRate:waveRate)+amplitude*(w.windSea?chopRate:swellRate);
-        if(!a&&!driven)continue;
-        if((w.windSea?1:0)!==part){close();part=w.windSea?1:0;}
+        if(!w)break;
+        part=kind;
         const {forwardX,forwardY}=w;
         const q=w.k*(x*forwardX+y*forwardY+travel.v)-w.omega*time+w.phase;waveAngle(q);
         const sin=trig[0],cos=trig[1];
@@ -621,17 +625,17 @@ const DEFAULT_ENV=Object.freeze({speed:5,direction:0,gusts:.20,waves:.35,autoBal
           sumBend+=a*sin*localK*localK;quarterBend+=a*cos*localK*localK;
           sumRate+=sin*driven-w.omega*a*cos;quarterRate+=cos*driven+w.omega*a*sin;
           const orbital=weight*a*sin*sideDecay;
-          waterVx+=orbital*gx*normalizer;waterVy+=orbital*gy*normalizer;
+          speedX+=orbital*gx*normalizer;speedY+=orbital*gy*normalizer;
         }
         // First-order incident pressure follows the horizontal acceleration
         // of the water particles. Its phase is independent of the hull.
         const acceleration=-weight*a*w.omega*cos*sideDecay*normalizer;
-        waterAx+=acceleration*gx;waterAy+=acceleration*gy;
+        pushX+=acceleration*gx;pushY+=acceleration*gy;
         sumDown+=verticalDecay*a*sin;quarterDown+=verticalDecay*a*cos;
         rise+=verticalDecay*(sin*driven-w.omega*a*cos);quarterRise+=verticalDecay*(cos*driven+w.omega*a*sin);
         lift+=w.omega*w.omega*verticalDecay*a*sin;quarterLift+=w.omega*w.omega*verticalDecay*a*cos;
       }
-      close();
+      waterVx=speedX;waterVy=speedY;waterAx=pushX;waterAy=pushY;
       return {height:profileHeight,depth:profileDepth};
     };
     if(blend===1)addBand(to,prepared.toBand,1);
@@ -2361,7 +2365,7 @@ function steadyHelm(s,steer,forward,env,dt){
  // On the ferry the skipper has the ship while the bow thruster runs, with
  // the engine stopped or going astern. With the propeller ahead its race over
  // the rudder lets the helmsman meet a swing even at a crawl.
- const manoeuvring=!!s.motor&&(Math.abs(s.motor.bow)>.03||s.motor.throttle<=0||s.motor.shaft<.1);
+ const manoeuvring=Math.abs(s.gear?.engine?.bow||0)>.03||!!s.motor&&(Math.abs(s.motor.bow)>.03||s.motor.throttle<=0||s.motor.shaft<.1);
  if(manoeuvring||!env.helmHold||steer||s.capsized||s.recovering||forward<(s.motor?.05:.35)){s.helmCourse=null;s.helmTrim=0;s.helmSettleSeconds=0;s.helmTurn=null;return 0;}
  // A light boat answers the blade within a frame, a hand does not. Without
  // this delay the tiller of a planing Laser shook thirty times a second.
@@ -2733,6 +2737,10 @@ function knockdownLoad(s,c,a,env){
  return {forward:drag,roll:moment.roll,pitch:moment.pitch,
   yaw:moment.yaw+side*pressure*c.broachYaw*c.length**3*amount};
 }
+// The lightest craft, struck by something heavy, fly off faster than they ever
+// sail. The water then brakes them so hard that a sixtieth of a second is too
+// long to reckon with one force, and the speeds would grow without end.
+const HURLED={laser:12,skiff:16,windsurfer:20};
 function step(s,controls,inputEnv,dt){
  const parts=configFor(s).stepParts??1;
  if(parts===1||dt===0)return stepOnce(s,controls,inputEnv,dt);
@@ -2744,6 +2752,13 @@ function step(s,controls,inputEnv,dt){
 }
 function stepOnce(s,controls,inputEnv,dt){
  if(configFor(s).kind==='foiler')return root.FoilingPhysics.step(s,controls,inputEnv,dt);
+ const hurled=HURLED[s.boatId];
+ // How fast she goes, and how fast her ends go round.
+ if(hurled&&!(dt<=.005)&&s.vx*s.vx+s.vy*s.vy+(s.heaveVelocity||0)**2+6*(s.omega*s.omega+s.heelRate*s.heelRate+(s.pitchRate||0)**2)>hurled*hurled){
+  const whole=dt==null?configFor(s).fixedDt:Math.max(0,Math.min(dt,.05)),n=Math.ceil(whole*240-1e-9);
+  for(let i=0;i<n;i++)step(s,controls,inputEnv,whole/n);
+  return s;
+ }
  const env=environment(inputEnv),c=configFor(s),rescueActive=!!root.SailingRecovery?.active(s),h=dt==null?c.fixedDt:Math.max(0,Math.min(dt,.05));if(h===0)return s;
  let ctrl=rescueActive?{steer:0,trim:0,crewPose:1,crew:0}:c.kind==='motor'?{...controls}:controls||{};
  if(s.gear||controls?.gear)ctrl=root.SailingGear.prepare(s,c,env,h,ctrl,controls?.gear,rescueActive);
@@ -2860,8 +2875,11 @@ function stepOnce(s,controls,inputEnv,dt){
   steering=steeringDiagnostic(s,hydro.cg,ctrl,env,h,samples,forceLedger,controls?.steer||0);
  }
  if(waterInertia)waterInertia.yawDamping=bladeYawDamping(c,hydro.cg,[[blades.board,board],[blades.rudder,rudder]]);
+ // A rider who falls off or climbs back is moved in one step. That is no jump on her.
+ const settled=s.motor?.rider&&s.motor.notice?crewSegments:beforeCrew;
  integrateMass(s,h,c.mass,hydro.cg,inertia,force,{roll:rollMoment,pitch:pitchMoment,yaw:yawMoment},waterInertia,balance,
-  {points:crewSegments,before:beforeCrew,oldBoomRate,boomInertia:c.boomInertia});
+  {points:crewSegments,before:settled,oldBoomRate,boomInertia:c.boomInertia});
+ root.SailingContact?.move(s,c,h);
  const floodTarget=smooth(.025,-.065,hydro.coamingClearance);s.cockpitWet+=(floodTarget-s.cockpitWet)*(1-Math.exp(-h/(floodTarget>s.cockpitWet?c.floodFillSeconds:c.floodDrainSeconds)));
  root.SailingRecovery.observe(s,c,hydro);
  s.hydro=hydro;s.hydro.cockpitWet=s.cockpitWet;

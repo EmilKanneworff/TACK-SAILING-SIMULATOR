@@ -4,182 +4,319 @@
 (function(global){
   'use strict';
   const clamp=(x,a,b)=>Math.max(a,Math.min(b,x)),mix=(a,b,t)=>a+(b-a)*t,smooth=(a,b,x)=>{x=clamp((x-a)/(b-a),0,1);return x*x*(3-2*x);};
-  const DEG=Math.PI/180,VIEWS=['Bag bilen','Oppefra','Bakkamera','Fra broen'];
-  const has=id=>!!global.SailingTow?.TRAILERS[id];
+  const DEG=Math.PI/180,VIEWS=['Følg bilen','Oppefra','Bakkamera','Fra broen'];
+  const has=id=>!!global.SailingTow?.TRAILERS[id],Drive=()=>global.TackTownDrive;
   const metres=x=>(Math.max(0,x)).toFixed(1).replace('.',',')+' m';
-  const STEPS=['Løsn surringer','Bak ned','Håndbremse','Løsn strop','Båden glider ud','Gå om bord'];
+  // What the one key does right now, and what is written while it is done.
+  const OFFER={free:'Frigør båden',fasten:'Spænd båden fast',board:'Gå om bord',leave:'Gå til bilen',line:'Hent båden med en line',hitch:'Kobl traileren på',rescue:'Træk bilen op'};
+  const DOING={free:'Løsner …',fasten:'Spænder fast …',lashings:'Surringer …',strap:'Stroppen …',line:'Linen …',hitch:'Traileren …'};
+  // Why something out of reach did not happen.
+  const WHY={held:'Håndbremsen er trukket. Mellemrum slipper den',jackknife:'Traileren er knækket. Kør frem',bump:'Du ramte noget. Kør den anden vej',cast:'Linen er kastet los',fast:'Båden er spændt fast',home:'Båden er trukket helt op. 1 surrer den fast',lashed:'Surringerne holder båden. 1 løsner dem',loose:'Båden er allerede fri',
+    strap:'Stroppen når ikke. Bak traileren hen til båden',place:'Båden ligger ikke på plads. Brug spillet',adrift:'Båden er for langt væk til en line',ball:'Bak trækkrogen hen til traileren',far:'For langt væk. Kom tættere på',dry:'Bilen er allerede oppe',stalled:'Der er vand i motoren. Træk bilen op først'};
+  // Everything that can be used at any time: name, what it says when on and off, and its key.
+  const GEAR=[['lashings','Surringer','På','Af',1],['strap','Strop','På','Af',2],['in','Spil ind','','',3],['out','Spil ud','','',4],['line','Line','På','Af',5],['engines','Motorer','Oppe','Nede',6],['hitch','Trailer','Koblet på','Fri',7],['brake','Håndbremse','Trukket','Fri','Mellemrum']];
   const PANEL=`
-<ol class="launch-steps">${STEPS.map(s=>'<li><span>'+s+'</span></li>').join('')}</ol>
 <div class="launch-row">
-  <svg class="launch-plan" viewBox="-11 -20 22 20" role="img" aria-label="Bil og trailer set fra oven, med vandet øverst">
-    <g class="slip"></g>
-    <g class="trailer"><path d="M0-7.6 1.1-1V2.4H-1.1V-1Z"/><path class="boat" d="M0-6.7Q1.3-4.4 1.3-2V2.6H-1.3V-2Q-1.3-4.4 0-6.7Z"/></g>
-    <g class="car"><rect x="-.95" y="-4.14" width="1.9" height="5.35" rx=".5"/><path class="glass" d="M-.75-2.9H.75L.65-2H-.65Z"/></g>
+  <svg class="launch-plan" viewBox="-11 -20 22 20" role="img" aria-label="Bil, trailer og båd set fra oven, med vandet øverst">
+    <g class="turn"><g class="town"></g><g class="slip"></g>
+    <g class="trailer"><path d="M0-7.6 1.1-1V2.4H-1.1V-1Z"/></g>
+    <path class="boat" d="M0-4.7Q1.3-2.4 1.3 0V4.4H-1.3V0Q-1.3-2.4 0-4.7Z"/>
+    <g class="car"><rect x="-.95" y="-4.14" width="1.9" height="5.35" rx=".5"/><path class="glass" d="M-.75-2.9H.75L.65-2H-.65Z"/></g></g>
   </svg>
-  <div class="launch-now"><b></b><p></p>
-    <button type="button" class="launch-act"><kbd>E</kbd> <span></span><i></i></button>
+  <div class="launch-now">
+    <button type="button" class="launch-act"><kbd>E</kbd><kbd class="also">B</kbd> <span></span><i></i></button>
+    <button type="button" class="launch-swap" data-do="swap"><kbd>B</kbd> <span></span></button>
+    <p class="launch-way" aria-live="polite" hidden><b></b><span></span></p>
+    <p class="launch-tip" aria-live="polite"></p>
+  </div>
+  <div class="launch-dash" aria-label="Bilens instrumenter">
+    <div class="gear"><b>P</b><span><output>0</output> km/t</span></div>
+    <div class="lamps"><span class="park" role="img" aria-label="Håndbremse"><svg viewBox="0 0 32 24"><circle cx="16" cy="12" r="7.6"/><path d="M6.2 3.6a12.4 12.4 0 0 0 0 16.8M25.8 3.6a12.4 12.4 0 0 1 0 16.8"/><path d="M14 16V8h2.7a2.4 2.4 0 0 1 0 4.8H14"/></svg></span><span class="four" title="Firehjulstræk">4×4</span><span class="bend" title="Vinkel mellem bil og trailer">0°</span></div>
   </div>
   <div class="launch-depth" role="meter" aria-label="Hvor meget båden flyder" aria-valuemin="0" aria-valuemax="100"><div><i></i></div><span></span></div>
-  <div class="launch-keys">
-    <button type="button" data-do="brake" aria-pressed="true">Håndbremse <kbd>Mellemrum</kbd></button>
-    <button type="button" data-do="view"><span></span> <kbd>C</kbd></button>
-    <button type="button" data-do="again">Prøv igen <kbd>R</kbd></button>
-    <button type="button" data-do="skip">Spring over</button>
-  </div>
+  <div class="launch-gear" role="group" aria-label="Udstyr">${GEAR.map(([id,name,,,key])=>`<button type="button" data-gear="${id}"><span>${name}</span><em></em><kbd>${key}</kbd></button>`).join('')}</div>
 </div>
+<div class="launch-foot"><button type="button" data-do="view"><span></span> <kbd>C</kbd></button><button type="button" data-do="lines">Hjælpelinjer</button><button type="button" data-do="brake">Håndbremse</button><button type="button" data-do="tips">Tip</button><button type="button" data-do="park">Parkér bilen <kbd>P</kbd></button><button type="button" data-do="again">Sæt tilbage <kbd>R</kbd></button><button type="button" data-do="skip">Direkte i vandet</button></div>
 <div class="launch-drive"><button type="button" data-hold="ArrowLeft" aria-label="Styr til venstre. Hold nede">←</button><button type="button" data-hold="ArrowRight" aria-label="Styr til højre. Hold nede">→</button><button type="button" data-hold="ArrowDown">↓ Bak</button><button type="button" data-hold="ArrowUp">↑ Frem</button></div>`;
+  // What the reversing camera shows on top of the picture.
+  const GUIDE=`<svg><path class="far"/><path class="mid"/><path class="close"/><path class="marks"/></svg><p><b>Bakkamera</b><span class="bend"></span><span class="depth"></span></p>`;
 
   class Launch{
     static has=has;
     constructor(api){
-      this.api=api;this.view=0;this.past=false;this.fetched=null;this.ask={act:false};this.park=true;this.blend=0;
-      const box=this.box=document.createElement('section');box.id='launchPanel';box.className='glass';box.hidden=true;box.setAttribute('aria-label','Søsætning');box.innerHTML=PANEL;document.getElementById('hud').append(box);
-      const q=s=>box.querySelector(s);this.el={steps:[...box.querySelectorAll('.launch-steps li')],title:q('.launch-now b'),text:q('.launch-now p'),act:q('.launch-act'),actText:q('.launch-act span'),ring:q('.launch-act i'),
-        car:q('.car'),trailer:q('.trailer'),boat:q('.boat'),slip:q('.slip'),depth:q('.launch-depth'),level:q('.launch-depth i'),load:q('.launch-depth span'),brake:q('[data-do=brake]'),view:q('[data-do=view] span')};
+      this.api=api;this.view=0;this.past=false;this.fetched=null;this.ask={};this.blend=0;this.facing=0;this.ahead=0;this.calm=0;this.wind=0;this.down={};this.seen={};this.tip={id:null,since:0,until:0};
+      const box=this.box=document.createElement('section');box.id='launchPanel';box.className='glass';box.hidden=true;box.setAttribute('aria-label','Bil og trailer');box.innerHTML=PANEL;document.getElementById('hud').append(box);
+      const q=s=>box.querySelector(s);this.el={act:q('.launch-act'),also:q('.also'),actText:q('.launch-act span'),ring:q('.launch-act i'),swap:q('.launch-swap'),swapText:q('.launch-swap span'),tip:q('.launch-tip'),
+        car:q('.car'),trailer:q('.trailer'),boat:q('.boat'),slip:q('.slip'),town:q('.town'),way:q('.launch-way'),turn:q('.launch-plan .turn'),plan:q('.launch-plan'),depth:q('.launch-depth'),level:q('.launch-depth i'),load:q('.launch-depth span'),view:q('[data-do=view] span'),lines:q('[data-do=lines]'),tips:q('[data-do=tips]'),park:q('[data-do=park]'),stop:q('[data-do=brake]'),
+        gear:q('.gear b'),speed:q('.gear output'),lamp:q('.lamps .park'),four:q('.lamps .four'),bend:q('.lamps .bend')};
+      this.gear=GEAR.map(([id,,on,off])=>{const b=q(`[data-gear=${id}]`);return {id,on,off,button:b,word:b.querySelector('em')};});
+      const guide=this.guides=document.createElement('div');guide.id='launchGuide';guide.hidden=true;guide.innerHTML=GUIDE;document.getElementById('hud').prepend(guide);
+      this.lines={svg:guide.querySelector('svg'),far:guide.querySelector('.far'),mid:guide.querySelector('.mid'),close:guide.querySelector('.close'),marks:guide.querySelector('.marks'),bend:guide.querySelector('.bend'),depth:guide.querySelector('.depth')};
       for(const b of box.querySelectorAll('[data-hold]'))api.holdKey(b,b.dataset.hold);
-      const does={brake:()=>this.brake(),view:()=>this.turnView(),again:()=>api.restart(),skip:()=>this.skip()};
+      const does={swap:()=>this.swap(),view:()=>this.turnView(),lines:()=>api.keep('launchLines',!api.kept('launchLines')),tips:()=>api.keep('launchTips',!api.kept('launchTips')),park:()=>this.do('park'),brake:()=>this.use('brake'),again:()=>api.restart(),skip:()=>this.skip()};
       for(const b of box.querySelectorAll('[data-do]'))b.onclick=()=>{does[b.dataset.do]();api.focusSea();};
+      for(const {id,button} of this.gear){
+        if(id!=='in'&&id!=='out'){button.onclick=()=>{this.use(id);api.focusSea();};continue;}
+        // The winch runs while the button is held.
+        const way=id==='in'?1:-1;button.onpointerdown=e=>{e.preventDefault();button.setPointerCapture?.(e.pointerId);this.turnWinch(way);};
+        button.onpointerup=button.onpointercancel=button.onlostpointercapture=()=>{this.turnWinch(0);api.focusSea();};
+        button.onkeydown=e=>{if(!e.repeat&&(e.code==='Enter'||e.code==='Space')){e.preventDefault();e.stopPropagation();this.turnWinch(way);}};button.onkeyup=button.onblur=()=>this.turnWinch(0);
+      }
       this.el.act.onclick=()=>{this.act();api.focusSea();};
+      // Letting go: a short press on E at the helm, and the winch.
+      global.addEventListener?.('keyup',e=>{
+        const at=this.down[e.code];delete this.down[e.code];if(at==null)return;
+        if(e.code==='KeyE'&&this.near&&performance.now()-at<260)this.act();
+        if(/3$|4$/.test(e.code))this.turnWinch(0);
+      });
+      global.addEventListener?.('blur',()=>{this.down={};this.turnWinch(0);});
       this.choice();this.drawSlip();
     }
     // The choice on the start page, for the boats that have a trailer.
     choice(){
       const row=this.row=document.createElement('div');row.className='intro-difficulty intro-launch';row.hidden=true;
-      row.innerHTML='<label for="introLaunch">Fri sejlads begynder</label><select id="introLaunch" aria-describedby="introLaunchHelp"><option value="water">På vandet</option><option value="land">På land med bil og trailer</option></select><small id="introLaunchHelp"></small>';
+      row.innerHTML='<label for="introLaunch">Fri sejlads begynder</label><select id="introLaunch" aria-describedby="introLaunchHelp"><option value="water">På vandet</option><option value="land">Ved rampen med bil og trailer</option><option value="town">Oppe i byen med bil og trailer</option></select><small id="introLaunchHelp"></small>';
       document.querySelector('.intro-difficulty').after(row);this.select=row.querySelector('select');this.help=row.querySelector('small');
       this.select.onchange=()=>this.api.choose(this.select.value);
     }
     syncChoice(boat,value){
       this.row.hidden=!has(boat);if(this.select.value!==value)this.select.value=value;
-      this.api.setText(this.help,value==='land'?'Du bakker traileren ned ad rampen i Faaborg og sætter båden i vandet. Du kan altid springe over.':'Båden ligger klar på vandet.');
+      this.api.setText(this.help,value==='town'?'Kør ned gennem Faaborg med båden på traileren, og sæt den i vandet fra rampen.':value==='land'?'Båden står på traileren bag bilen i Faaborg. Bak ned ad rampen, tryk E, og sejl. Eller leg med det hele.':'Båden ligger klar på vandet.');
     }
     get state(){return this.api.state();}
-    // On land until the helm is taken over.
+    // The keys drive the car.
     get on(){const t=this.state?.tow;return !!t&&!t.aboard;}
+    // Aboard, but still so close to the slipway that the car matters.
+    get near(){const s=this.state,t=s?.tow;return !!t&&t.aboard&&Math.min(Math.hypot(s.x-t.car.x,s.y-t.car.y),Math.hypot(s.x-t.trailer.x,s.y-t.trailer.y))<80;}
     begin(state,difficulty){
-      const start=has(state.boatId)&&(this.api.wanted()||this.fetched===state.boatId)&&!this.past;this.past=false;this.blend=0;this.park=true;this.ask.act=false;
+      const start=has(state.boatId)&&(this.api.wanted()||this.fetched===state.boatId)&&!this.past;this.past=false;this.blend=this.facing=this.ahead=this.calm=0;this.ask={};this.aboard=false;this.stale=false;this.tip={id:null,since:0,until:0};
       if(!start)return false;
-      global.SailingTow.begin(state,state.boatId,{difficulty});return true;
+      const place=this.api.wanted()==='town'&&this.fetched!==state.boatId?global.SailingTown.start():undefined;this.away=undefined;if(place)this.facing=1;
+      global.SailingTow.begin(state,state.boatId,{difficulty,place});return true;
     }
-    brake(on=!this.park){
-      if(on&&Math.abs(this.state.tow.car.speed)>.6){this.api.toast('Stop bilen først',2);return;}
-      this.park=on;
-    }
+    do(id){this.ask.do=id;this.api.wake();}
     act(){this.ask.act=true;this.api.wake();}
+    swap(){this.do(this.on?'board':'leave');}
+    use(id){if(id==='brake')this.ask.park=!(this.ask.park??this.state.tow.car.park);else this.ask.do=id;this.api.wake();}
+    // With no strap on her the winch hooks it on first.
+    // However short the tap, the drum turns a quarter of a second.
+    turnWinch(way){if(way===(this.ending?0:this.wind))return;if(!way&&this.turns>0){this.ending=true;return;}this.ending=false;this.wind=way;this.turns=way?15:0;if(way&&this.state?.tow&&!this.state.tow.strap.on)this.do('strap');this.api.wake();}
     turnView(){this.view=(this.view+1)%VIEWS.length;this.api.camera();}
     // Past the harbour, straight to the water.
     skip(){this.past=true;this.fetched=null;this.api.restart();}
     // From the water, by the button under Havn: the car comes with the trailer.
-    // It lasts until this boat floats, and the choice on the start page stays.
+    // It lasts until she is out of the harbour, and the choice on the start page stays.
     fromLand(){this.fetched=this.state.boatId;this.api.restart();}
-    // Returns true when the key belongs to the driver.
-    key(code){
-      if(!this.on)return false;
-      if(code==='Space')this.brake();else if(code==='KeyE')this.act();else if(code==='KeyC')this.turnView();
-      else return /^(Digit|Numpad)[0123]$/.test(code)||['KeyQ','KeyX','KeyZ','KeyN','KeyM','KeyL','KeyO','KeyT','KeyF','KeyY','KeyU','KeyI','KeyP','KeyJ','KeyK'].includes(code);
+    // Returns true when the key belongs to the car and the trailer.
+    key(code,held){
+      const near=this.near,number=/^(?:Digit|Numpad)([1-7])$/.exec(code)?.[1];if(!this.on&&!near)return false;
+      if(!held)this.down[code]=performance.now();
+      if(code==='KeyB'){if(!held)this.swap();return true;}
+      if(code==='KeyP'){if(!held)this.do('park');return true;}
+      // At the helm E also turns her on the spot while it is held down.
+      if(near){if(number==='5'){if(!held)this.do('line');return true;}return false;}
+      if(code==='KeyE'){delete this.down.KeyE;if(!held)this.act();return true;}
+      if(number){if(held)return true;if(number==='3'||number==='4')this.turnWinch(number==='3'?1:-1);else this.use(GEAR[number-1][0]);return true;}
+      if(code==='Space'){if(!held)this.use('brake');}else if(code==='KeyC'){if(!held)this.turnView();}
+      else return /^(Digit|Numpad)[089]$/.test(code)||['KeyQ','KeyX','KeyZ','KeyN','KeyM','KeyL','KeyO','KeyT','KeyF','KeyY','KeyU','KeyI','KeyJ','KeyK'].includes(code);
       return true;
+    }
+    // An arrow that was held while the helm changed hands does nothing until it
+    // is let go, so it never works on both the car and the boat.
+    helm(drive,steer){
+      const t=this.state?.tow;if(!t){this.stale=false;return drive;}
+      if(this.aboard!==t.aboard){this.aboard=t.aboard;this.stale=true;this.down={};if(!t.aboard)this.api.neutral();}
+      // Made fast to the trailer, the lever goes back to neutral.
+      if(t.strap.lash&&!this.home&&t.aboard){this.stale=true;this.down={};this.api.neutral();}this.home=t.strap.lash;
+      if(this.stale&&!drive&&!steer)this.stale=false;
+      return this.stale||!t.aboard?0:drive;
     }
     control(drive,steer){
       const t=this.state?.tow;if(!t)return undefined;
-      // Pulling away lets the hand brake off.
-      if(drive&&this.park&&!t.work)this.park=false;
-      const ask={drive,steer,park:this.park,act:this.ask.act};this.ask.act=false;return ask;
+      if(this.turns>0&&!--this.turns&&this.ending){this.ending=false;this.wind=0;}
+      const ask=this.ask;this.ask={};if(this.wind!==t.strap.way&&(t.strap.on&&this.wind||!this.wind&&this.wound))ask.wind=this.wind;this.wound=!!this.wind;
+      if(!t.aboard)return this.stale?ask:{drive,steer,...ask};
+      // Any use of the engine starts it.
+      const twist=this.down.KeyQ!=null||this.down.KeyE!=null&&performance.now()-this.down.KeyE>260;
+      if(!this.stale&&(drive||twist||this.api.lever()))ask.start=true;
+      return ask;
     }
-    // What to do now: which step, what is asked for, and why.
-    now(){
-      const s=this.state,t=s.tow,n=global.SailingTow.next(s),easy=this.api.easy(),deep=t.share<(t.deep?.42:.32);t.deep=deep;
-      if(t.work)return {lashings:[0,'Surringerne løsnes','De to stropper holder agterenden nede.'],strap:[3,'Stroppen løsnes','Linen er i hånden.'],board:[5,'Går om bord','Linen holder båden ved broen.']}[t.work.id];
-      if(t.car.stalled)return [1,'Vand i motoren','Bilen er kørt for langt ud. Tryk Prøv igen.',1];
-      if(t.lashed&&place(t).u<-4)return [0,'Løsn surringerne','Gør det, mens bilen står stille på det tørre.'];
-      if(t.lashed)return [0,'Surringerne sidder på','Båden kan ikke flyde fri. Stop, og løsn dem.',1];
-      if(t.strap.on){
-        if(t.blocked==='jackknife')return [1,'Traileren har knækket','Kør frem med ↑, til den er lige igen.',1];
-        if(t.blocked==='bump')return [1,'Traileren rører kanten','Kør lidt frem med ↑, og ret op.',1];
-        if(!deep)return [1,'Bak ned ad rampen',this.park&&place(t).u>8?'For lidt vand. Båden hviler stadig på rullerne. Bak længere ud.':easy?'Hold ↓. Traileren holder sig selv lige. Ret med ← og →.':'Hold ↓. Traileren svinger modsat bilen. Små ryk med rattet.'];
-        if(!this.park)return [2,'Dybt nok. Træk håndbremsen','Slip ↓, og tryk Mellemrum.'];
-        return [3,'Løsn stroppen','Agterenden flyder. Bilen holder.'];
+    // A short word on what is going on, and whether it is a warning.
+    advice(){
+      const t=this.state.tow,car=t.car;
+      if(t.rescue)return [t.rescue.trailer?'Traileren trækkes op':'Bilen trækkes op','',false];
+      if(car.stalled)return ['Bilen er gået i stå',car.flood>=1?'Kabinen er fuld af vand':'Der er vand i motoren',true];
+      if(car.flood>.12)return ['Vandet løber ind','Kør op igen',true];
+      if(t.blocked==='jackknife'||t.sharp&&!(car.speed>.3&&Drive().out(t)))return ['Skarp vinkel','Kør lidt frem',true];
+      if(!car.park&&!car.gas&&car.speed<-.05&&global.SailingSlipway.local(car.x,car.y).u>-6)return ['Bilen ruller','Mellemrum holder den',false];
+      if(Drive().out(t))return Drive().advice(t);
+      return [t.hitched?'I bilen med trailer':'I bilen','↑ gas · ↓ bak · Mellemrum håndbremse',false];
+    }
+    // The hint that fits right now. Each goes away by itself and comes at most twice.
+    hint(){
+      const s=this.state,t=s.tow,car=t.car,W=global.SailingTow,offer=W.offer(s)?.id,u=global.SailingSlipway.local(t.trailer.x,t.trailer.y).u,tied=W.fast(t),still=Math.abs(car.speed)<.05;
+      if(t.aboard){
+        if(offer==='fasten')return ['home','E spænder båden fast, og spillet trækker den på plads.'];
+        if(!t.started)return ['engine','↑ og ↓ starter motoren. Den sænker sig selv.'];
+        return t.homeward&&!t.parked&&this.near?['return','Vil du op igen? Sejl stævnen ind mellem trailerens ruller.']:null;
       }
-      if(t.stage==='afloat')return [5,'Gå om bord','Båden ligger i line ved broen.'];
-      if(n?.why==='shallow')return [4,'Båden hænger på rullerne','For lidt vand. Bak længere ud med ↓.',1];
-      return [4,'Båden glider ud','Den bliver skubbet fri af traileren.'];
+      if(t.rescue)return null;
+      if(car.stalled)return ['drowned','E trækker bilen op ad rampen.'];
+      if(offer==='rescue'&&!t.hitched)return ['lost','Traileren er rullet ud. E trækker den op til bilen.'];
+      if(!t.hitched)return t.parted?['ball','Bak trækkrogen hen til traileren. E kobler den på.']:['apart','Traileren står selv nu. Kør væk, eller tryk 7 igen.'];
+      if(Drive().out(t))return Drive().hint(t);
+      if(car.flood>.05||W.at(car,{x:0,y:0,z:0}).z<-.45)return ['deep','Her når vandet dørene. Kør frem, før bilen flyder.'];
+      if(!tied){
+        if(t.off&&s.ground?.contact&&t.depth<=0)return ['stranded','Båden ligger på land. Bak hen til den, så trækker E den op med spillet.'];
+        if(!t.off&&t.share>.6&&still&&t.waited>2)return u>0?['sticks','Rul lidt ned og brems, så glider båden af.']:['loose','Kør frem med et ryk, og båden glider af. Eller bak ned ad rampen.'];
+        return offer==='board'&&t.off?['aboard','B skifter mellem bil og båd. Husk håndbremsen, eller lad være.']:null;
+      }
+      if(t.strap.way>0)return null;
+      if(t.deep)return ['floats','Her er dybt nok. E frigør båden.'];
+      if(u>1)return car.speed<-.4?['ramp','E frigør båden, også i fart. Brems, så glider den af.']:null;
+      return car.park&&still?['start','Mellemrum slipper håndbremsen. ↓ bakker mod vandet.']:['back',this.api.easy()?'Traileren holder sig næsten selv lige.':'Traileren svinger modsat rattet, når du bakker.'];
+    }
+    showHint(){
+      const now=performance.now(),tip=this.tip,e=this.el.tip,on=this.api.kept('launchTips'),next=on?this.hint():null,id=next?.[0]??null;
+      if(id!==tip.next){tip.next=id;tip.since=now;if(id!==tip.id)tip.until=Math.min(tip.until,now+900);}
+      if(id&&id!==tip.id&&now-tip.since>450&&(now>tip.until||tip.id===null)){tip.id=id;if((this.seen[id]||0)<2){this.seen[id]=(this.seen[id]||0)+1;tip.until=now+7000;this.api.setText(e,next[1]);}}
+      e.classList.toggle('shown',on&&now<tip.until);
     }
     update(){
-      const s=this.state,t=s?.tow,on=this.on,body=document.body.classList;body.toggle('on-land',on);if(this.box.hidden===on)this.box.hidden=!on;if(s&&!on)this.fetched=null;
-      this.api.setText(this.el.view,VIEWS[this.view]);
-      if(!on)return;
-      const set=this.api.setText,e=this.el,[step,title,text,warn]=this.now(),n=global.SailingTow.next(s);
-      set(e.title,title);set(e.text,text);e.title.classList.toggle('warn',!!warn);
-      e.steps.forEach((li,i)=>{li.className=i<step?'done':i===step?'now':'';});
-      const label={lashings:'Løsn surringer',strap:'Løsn strop',board:'Gå om bord'}[n?.id];
-      e.act.hidden=!label;e.act.disabled=!n?.ok&&!t.work;set(e.actText,t.work?'Arbejder …':label||'');e.act.classList.toggle('ready',!!n?.ok&&!t.work&&(n.id!=='strap'||t.share<.42));
+      const s=this.state,t=s?.tow,on=this.on,near=this.near,show=on||near;document.body.classList.toggle('on-land',on);if(this.box.hidden===show)this.box.hidden=!show;if(s&&!show)this.fetched=null;
+      this.api.setText(this.el.view,this.view===3&&on&&Drive().out(t)?'Forfra':VIEWS[this.view]);if(!on||this.view!==2)this.guides.hidden=true;
+      if(!show)return;
+      const set=this.api.setText,e=this.el,W=global.SailingTow,offer=W.offer(s),reach=!W.ACTS[on?'board':'leave'].why(t,s),flag=(b,name,v)=>b.classList.toggle(name,!!v);
+      flag(this.box,'aboard',!on);this.showHint();
+      e.act.hidden=!offer&&!t.work;const same=!t.work&&offer?.id===(on?'board':'leave');e.also.hidden=!same;e.swap.hidden=same;flag(e.act,'ready',offer&&!t.work);
+      set(e.actText,t.work?DOING[t.work.id]||'':offer?offer.id==='rescue'&&!t.car.stalled&&!t.hitched?'Træk traileren op':offer.id==='free'&&t.strap.lash?'Slip båden igen':OFFER[offer.id]:'');
       e.ring.style.width=t.work?100*(1-t.work.left/t.work.whole)+'%':'0';
-      e.brake.setAttribute('aria-pressed',String(this.park));
-      const share=clamp(t.share,0,1);e.level.style.height=100*(1-share)+'%';e.depth.classList.toggle('deep',share<.32);e.depth.setAttribute('aria-valuenow',String(Math.round(100-share*100)));
+      set(e.swapText,reach?on?'Skift til båden':'Skift til bilen':on?'Båden er for langt væk':'Bilen er for langt væk');flag(e.swap,'far',!reach);
+      e.lines.setAttribute('aria-pressed',String(this.api.kept('launchLines')));e.tips.setAttribute('aria-pressed',String(this.api.kept('launchTips')));flag(e.park,'far',W.ACTS.park.why(t,s));e.park.disabled=!!t.home;e.stop.setAttribute('aria-pressed',String(t.car.park));
+      const states={lashings:t.lashed,strap:t.strap.on,in:t.strap.way>0,out:t.strap.way<0,line:t.line.on,engines:t.tilted,hitch:t.hitched,brake:t.car.park};
+      for(const g of this.gear){const v=states[g.id],b=g.button;if(b.getAttribute('aria-pressed')!==String(v))b.setAttribute('aria-pressed',String(v));set(g.word,g.id==='engines'&&!v&&t.started?'Kører':v?g.on:g.off);
+        flag(b,'far',W.ACTS[g.id]?.why(t,s));if(g.id==='engines')b.hidden=!W.TRAILERS[t.id].tilts;}
+      if(!on)return;
+      const car=t.car,bend=Math.round(Math.abs(angle(t))/DEG),S=global.SailingSlipway;
+      set(e.gear,car.park?'P':car.gear<0?'R':car.gear>0?'D':'N');set(e.speed,String(Math.round(Math.abs(car.speed)*3.6)));
+      flag(e.lamp,'on',car.park);flag(e.lamp,'held',car.held);flag(e.four,'on',car.four);flag(e.bend,'on',t.sharp);set(e.bend,t.hitched?bend+'°':'–');
+      const share=t.depth>0?clamp(t.share,0,1):1;e.level.style.height=100*(1-share)+'%';flag(e.depth,'deep',t.deep&&t.depth>0);e.depth.setAttribute('aria-valuenow',String(Math.round(100-share*100)));
       set(e.load,t.depth<=0?'På land':'Vand '+metres(t.depth));
-      const put=(node,p,on)=>{const at=global.SailingSlipway.local(p.x,p.y),turn=(p.theta-global.SailingSlipway.heading)/DEG;node.setAttribute('transform',`translate(${at.v.toFixed(2)} ${(-at.u).toFixed(2)}) rotate(${(180-turn).toFixed(1)})`);};
-      put(e.car,t.car);put(e.trailer,t.trailer);
-      e.boat.style.visibility=t.strap.on?'':'hidden';
-      const middle=-global.SailingSlipway.local(t.trailer.x,t.trailer.y).u;e.slip.parentNode.setAttribute('viewBox','-11 '+(middle-8).toFixed(1)+' 22 21');
+      const put=(node,p)=>{const at=S.local(p.x,p.y),turn=(p.theta-S.heading)/DEG;node.setAttribute('transform',`translate(${at.v.toFixed(2)} ${(-at.u).toFixed(2)}) rotate(${(180-turn).toFixed(1)})`);};
+      put(e.car,t.car);put(e.trailer,t.trailer);put(e.boat,s);flag(e.boat,'small',t.id==='jetski');
+      const c=S.local(car.x,car.y),p=S.local(t.trailer.x,t.trailer.y),middle=t.hitched?p:{u:c.u+4,v:clamp(c.v,-28,28)};const street=Drive().out(t),w=Drive().span;flag(e.plan,'street',street);flag(this.box,'driving',street);if(e.way.hidden===street)e.way.hidden=!street;
+      // Out in the streets the map turns with the car, so left is left.
+      const swing=street?`rotate(${((t.car.theta-S.heading)/DEG-180).toFixed(1)} ${c.v.toFixed(1)} ${(-c.u).toFixed(1)})`:'';if(e.turn.getAttribute('transform')!==swing)e.turn.setAttribute('transform',swing);
+      if(street){const [turn,left]=this.advice();set(e.way.firstChild,turn);set(e.way.lastChild,left);}
+      if(street&&!this.drawn){this.drawn=true;Drive().plan(e.town);}
+      e.plan.setAttribute('viewBox',street?`${(c.v-w/2).toFixed(1)} ${(-c.u-w*.68).toFixed(1)} ${w} ${w}`:`${((t.hitched?clamp(p.v*.6,-28,28):middle.v)-11).toFixed(1)} ${(-middle.u-8).toFixed(1)} 22 21`);
     }
     drawSlip(){
-      const S=global.SailingSlipway,w=S.wall,j=S.jetty;
-      this.el.slip.innerHTML=`<path class="water" d="M-15-60H15V0H-15Z"/><path class="ground" d="M-15 0H15V60H-15Z"/><path class="ramp" d="M${-S.half} 0H${S.half}V${-S.waterline}H${-S.half}Z"/><path class="ramp under" d="M${-S.half} ${-S.waterline}H${S.half}V${-S.end}H${-S.half}Z"/><path class="wall" d="M${-w.at} 0V${-w.to}M${w.at} 0V${-w.to}"/><path class="jetty" d="M${j.at-j.half} ${-j.from}H${j.at+j.half}V${-j.to}H${j.at-j.half}Z"/>`;
+      const S=global.SailingSlipway,w=S.wall,j=S.jetty,y=S.yard;
+      this.el.slip.innerHTML=`<path class="water" d="M-60-60H60V0H-60Z"/><path class="ground" d="M${y.left} 0H${y.right}V${-y.from}H${y.left}Z"/><path class="ramp" d="M${-S.half} 0H${S.half}V${-S.waterline}H${-S.half}Z"/><path class="ramp under" d="M${-S.half} ${-S.waterline}H${S.half}V${-S.end}H${-S.half}Z"/><path class="wall" d="M${-w.at} 0V${-w.to}M${w.at} 0V${-w.to}"/><path class="jetty" d="M${j.at-j.half} ${-j.from}H${j.at+j.half}V${-j.to}H${j.at-j.half}Z"/>`+S.posts.map(([u,v,r])=>`<circle class="post" cx="${v}" cy="${-u}" r="${Math.max(r,.3)}"/>`).join('');
     }
-    // Words for the notice line at the top.
-    advice(){const [,title,text,warn]=this.now();return [title,text,!!warn];}
-    notices(){
-      const t=this.state?.tow;if(!t?.notice||t.aboard)return;
-      const words={moving:'Stop bilen først',brake:'Træk håndbremsen først med Mellemrum',bump:'Traileren ramte kanten',jackknife:'Traileren har knækket. Kør frem',stalled:'Der kom vand i motoren',shallow:'For lidt vand'}[t.notice];
-      if(words)this.api.toast(words,3);
-    }
+    notices(){const t=this.state?.tow,words=t?.notice&&WHY[t.notice];if(words)this.api.toast(words,2.4);}
 
     // The cameras of the driver. While the boat is handed over, the view glides
-    // from the car to her own.
+    // from the car to her own, and the other way when he goes back to the car.
     frame(scene,s,dt,mode,fit){
       const t=s.tow;if(!t)return null;
-      if(t.aboard){if(this.blend>=1)return null;this.blend=Math.min(1,this.blend+dt/2.6);}else this.blend=0;
-      const land=this.look(scene,t,s,fit);if(!t.aboard)return land;
-      const own=global.TackCraftCamera.frame(scene,s,dt,mode===4?0:mode,fit);if(!own)return null;
+      this.blend=clamp(this.blend+(t.aboard?1:-1)*dt/2.4,0,1);if(this.blend>=1)return null;
+      const land=this.look(scene,t,s,fit,dt);
+      // Looking round turns about the rig, and about the boat once she is loose.
+      const c=t.car,q=t.hitched?t.trailer:c,mid=scene.V((c.x+q.x)/2,c.heave+1.2,-(c.y+q.y)/2),centre=mid.lerp(scene.V(s.x,s.heave+1,-s.y),Math.max(this.drift(t,s)*.6,smooth(0,.6,this.blend)));
+      land.centre=centre;if(this.blend<=0)return land;
+      const own=global.TackCraftCamera.frame(scene,s,dt,mode===4?0:mode,fit);if(!own)return t.aboard?null:land;
       // It looks at the boat first, and passes well above the car and the jetty.
-      const k=smooth(0,1,this.blend),on=smooth(0,.55,this.blend),pos=land.pos.lerp(own.pos,k);pos.y+=3*Math.sin(Math.PI*k);return {pos,target:land.target.lerp(own.target,on),fov:mix(land.fov,own.fov,k),rigid:own.rigid&&k>.98};
+      const k=smooth(0,1,this.blend),on=smooth(0,.55,this.blend),pos=land.pos.lerp(own.pos,k);pos.y+=3*Math.sin(Math.PI*k);return {pos,centre,target:land.target.lerp(own.target,on),fov:mix(land.fov,own.fov,k),rigid:own.rigid&&k>.98};
     }
-    look(scene,t,s,fit){
+    // How much the picture leans towards the boat: when she lies loose near a car
+    // that stands still.
+    drift(t,s){return smooth(1,9,clamp(Math.hypot(s.x-t.trailer.x,s.y-t.trailer.y)-2,0,18))*smooth(0,1,this.calm);}
+    look(scene,t,s,fit,dt=0){
       const S=global.SailingSlipway,V=(x,y,z)=>scene.V(x,y,z),car=t.car,p=t.trailer,at=(q,x,z,up)=>V(q.x+x*Math.cos(q.theta)+z*Math.sin(q.theta),q.heave+up,-(q.y+x*Math.sin(q.theta)-z*Math.cos(q.theta)));
-      const off=clamp(Math.hypot(s.x-p.x,s.y-p.y)-2,0,18),slip=(u,v,z)=>{const w=S.world(u,v);return V(w.x,z,-w.y);};
-      if(this.view===1){const mid=at(p,2,0,0).lerp(V(s.x,0,-s.y),smooth(1,8,off)*.6),h=27*fit;return {pos:mid.clone().add(slip(-7,0,0)).sub(slip(0,0,0)).add(V(0,h,0)),target:mid.add(slip(-3.5,0,0)).sub(slip(0,0,0)),fov:48};}
-      // Over the stern of the trailer, and from the roof of the car once the boat is loose.
-      if(this.view===2)return t.strap.on?{pos:at(p,-4.6,0,2.5),target:at(p,-15,0,-1.6),fov:70}:{pos:at(car,-1.4,0,2.75),target:V(s.x,s.heave+.6,-s.y),fov:58};
-      if(this.view===3){const b=slip(clamp(S.local(p.x,p.y).u,2,22)+1,0,0);return {pos:slip(16+off*.35,11.5*fit,3.1),target:b.lerp(V(s.x,0,-s.y),.5).add(V(0,-.6,0)),fov:52};}
-      // Over the bonnet, looking down the ramp past the car and the boat.
-      const eye=at(car,11.5*fit,3.4,6.4*fit),aim=at(p,4.2,0,-1.5).lerp(V(s.x,-1.2,-s.y),smooth(1,9,off)*.5);
-      return {pos:eye,target:aim,fov:50};
+      this.calm=clamp(this.calm+(Math.abs(car.speed)<.3&&Math.hypot(s.x-car.x,s.y-car.y)<48?dt/1.4:-dt/.9),0,1);
+      // With the trailer let go, the picture is of the car alone.
+      const tied=t.hitched,off=clamp(Math.hypot(s.x-p.x,s.y-p.y)-2,0,18),lean=this.drift(t,s),slip=(u,v,z)=>{const w=S.world(u,v);return V(w.x,z,-w.y);};
+      if(this.view===1){const mid=(tied?at(p,2,0,0):at(car,0,0,0)).lerp(V(s.x,0,-s.y),lean*.6),h=27*fit;return {pos:mid.clone().add(slip(-7,0,0)).sub(slip(0,0,0)).add(V(0,h,0)),target:mid.add(slip(-3.5,0,0)).sub(slip(0,0,0)),fov:48};}
+      // High over the bow, down past the stern to where she is going, and from the roof of the car once she is off.
+      if(this.view===2)return tied&&!t.off?{pos:at(p,2,0,6.4*fit),target:at(p,-8,0,-1.4),fov:56}:{pos:at(car,-1.2,0,tied?2.9:2.5),target:(tied?at(p,-3,0,0):at(car,-4.2,0,-.6)).lerp(V(s.x,s.heave+.6,-s.y),lean*.7),fov:60};
+      const street=Drive().out(t);this.away=clamp((this.away??+street)+(street?1:-1)*dt/1.6,0,1);if(this.view===3&&street)return Drive().ahead(at,car,fit);
+      if(this.view===3){const q=S.local(tied?p.x:car.x,tied?p.y:car.y),b=slip(clamp(q.u,-30,22)+1,clamp(q.v*.8,-30,30),0);return {pos:slip(16+off*lean*.35,11.5*fit,4.6),target:b.lerp(V(s.x,0,-s.y),lean*.5).add(V(0,-.6,0)),fov:52};}
+      // Over the bonnet, looking down the ramp past the car and the boat. When she
+      // is driven ahead for a while, it swings round behind.
+      this.ahead=clamp(this.ahead+(car.speed>.5?dt:car.speed<-.05?-3*dt:-.15*dt),0,1.6);
+      const behind=!t.rescue&&(street||this.ahead>.9||this.facing>.5&&this.ahead>.1);this.facing=clamp(this.facing+(behind?1:-1)*dt/2.2,0,1);
+      const k=smooth(0,1,this.facing),a=mix(.29,Math.PI-.16,k),reach=mix(11.9,tied?17:10.5,k)*fit,front=(tied?at(p,4.2,0,-1.5):at(car,-4.6,0,-1.5)).lerp(V(s.x,-1.2,-s.y),lean*.5);
+      // Behind her the picture comes a little after: round the bend, and back when
+      // she pulls away.
+      const f=this.follow??={theta:car.theta,push:0},behindBy=Math.atan2(Math.sin(car.theta-f.theta),Math.cos(car.theta-f.theta));
+      f.theta=car.theta-clamp(behindBy*Math.exp(-dt*3),-.5,.5);f.push+=(clamp(car.ax||0,-6,4)-f.push)*(1-Math.exp(-dt*2.5));
+      const eye=at({...car,theta:car.theta-Math.atan2(Math.sin(car.theta-f.theta),Math.cos(car.theta-f.theta))*k},(reach+f.push*.13*k)*Math.cos(a),reach*Math.sin(a)+Math.sin(Math.PI*k)*2,(6.4+k*(tied?2.9:-1.6))*fit);
+      // Lower and closer between the houses, and never inside one.
+      const yard={pos:eye,target:front.lerp(at(car,3,0,-1),k),fov:50};if(!this.away)return yard;
+      const road=Drive().behind(at,{...car,theta:car.theta-Math.atan2(Math.sin(car.theta-f.theta),Math.cos(car.theta-f.theta))},tied&&global.SailingTow.TRAILERS[t.id],f.push,fit,dt),near=smooth(0,1,this.away);
+      return {pos:yard.pos.lerp(road.pos,near),target:yard.target.lerp(road.target,near),fov:50};
+    }
+    // The lines on the reversing camera: where the trailer goes if the angle to
+    // the car is held, with marks one, three and six metres behind it.
+    drawGuide(scene,s){
+      const t=s?.tow,show=!!t&&this.on&&this.view===2&&this.blend<=0&&this.api.kept('launchLines');if(this.guides.hidden===show)this.guides.hidden=!show;if(!show)return;
+      const T=global.SailingTow.TRAILERS[t.id],C=global.SailingTow.CAR,tied=t.hitched,p=tied?t.trailer:t.car,{ground}=global.SailingTow,S=global.SailingSlipway,floor=(x,y)=>S.local(x,y).u>0&&!(S.height(x,y)>-9)?-9:ground(x,y),w=this.lines.svg.clientWidth||innerWidth,h=this.lines.svg.clientHeight||innerHeight,sea=s.hydro?.waterHeight??0,v=scene.V(0,0,0);
+      const bend=tied?angle(t):0,k=tied?Math.sin(bend)/T.hitch.x:-Math.tan(t.car.steer)/C.wheelbase,half=tied?T.width/2+.12:C.width/2+.05,start=tied?-T.tail+.15:C.rear+.05,point=(d,z)=>{
+        // Along the arc: straight back to the tail, and then as she turns.
+        const run=d-start,turn=-k*run,th=p.theta+turn,x0=p.x-start*Math.cos(p.theta),y0=p.y-start*Math.sin(p.theta),m=p.theta+turn/2,x=x0-run*Math.cos(m)+z*Math.sin(th),y=y0-run*Math.sin(m)-z*Math.cos(th);
+        v.set(x,Math.max(floor(x,y),sea)+.03,-y).project(scene.camera);return v.z<1&&v.z>-1?[(v.x+1)/2*w,(1-v.y)/2*h]:null;};
+      const line=(a,b)=>[-half,half].map(z=>{const q=[];for(let i=0;i<=8;i++){const c=point(start+mix(a,b,i/8),z);if(c)q.push(c.map(n=>n.toFixed(1)).join(' '));}return q.length>1?'M'+q.join('L'):'';}).join(''),mark=d=>{const a=point(start+d,-half),b=point(start+d,half);return a&&b?`M${a.map(n=>n.toFixed(1)).join(' ')}L${b.map(n=>n.toFixed(1)).join(' ')}`:'';};
+      const set=(node,d)=>node.setAttribute('d',d);set(this.lines.close,line(.2,1)+mark(1));set(this.lines.mid,line(1,3)+mark(3));set(this.lines.far,line(3,6)+mark(6));
+      const deg=Math.round(Math.abs(bend)/DEG),text=this.api.setText;text(this.lines.bend,tied?'Vinkel '+deg+'°'+(deg>1?bend>0?' →':' ←':''):global.SailingTow.ACTS.hitch.why(t)?'Krogen: '+metres(global.SailingTow.coupling(t).gap):'Krogen er på plads. E kobler');this.lines.bend.classList.toggle('warn',!!t.sharp);
+      text(this.lines.depth,t.depth<=0?'På land':'Dybde ved båden '+metres(t.depth));this.lines.depth.classList.toggle('good',!!t.deep);
     }
 
     // Car, trailer and slipway in the harbour.
     draw(scene,s){
-      if(scene.craft?.person)scene.sailor.visible=!s?.tow||!!s.tow.aboard;
+      this.drawGuide(scene,s);
+      // The figure of the boat is ashore first. She is posed after the boat is, see index.html.
+      if(global.TackLaunchHand&&!scene.ashore){const hand=this.hand=new global.TackLaunchHand();scene.ashore=now=>hand.update(scene,now);}
       const M=global.TackTow;if(!M)return;const T=scene.T;
       if(this.scene!==scene){this.scene=scene;const slip=M.slip(T);scene.scene.add(slip.group);this.models=null;}
       const t=s?.tow;if(!t){if(this.models)for(const m of Object.values(this.models))(m.group||m.mesh).visible=false;return;}
       if(!this.models||this.models.id!==t.id){
-        const car=M.car(T),trailer=M.trailer(T,t.id),line=M.line(T);this.models={car,trailer,line};Object.defineProperty(this.models,'id',{value:t.id});
-        for(const m of [car.group,trailer.group,line.mesh])scene.scene.add(m);
+        const car=M.car(T),trailer=M.trailer(T,t.id),line=M.line(T),tug=M.line(T);this.models={car,trailer,line,tug};Object.defineProperty(this.models,'id',{value:t.id});
+        for(const m of [car.group,trailer.group,line.mesh,tug.mesh])scene.scene.add(m);
       }
-      const {car,trailer,line}=this.models,put=(g,p)=>{g.visible=true;g.position.set(p.x,p.heave,-p.y);g.rotation.set(p.heel,p.theta,p.pitch,'YZX');};
+      const {car,trailer,line,tug}=this.models,put=(g,p)=>{g.visible=true;g.position.set(p.x,p.heave,-p.y);g.rotation.set(p.heel,p.theta,p.pitch,'YZX');};
       put(car.group,t.car);put(trailer.group,t.trailer);
-      car.set({steer:t.car.steer,spin:[t.car.front,t.car.front,t.car.spin,t.car.spin],brake:t.car.brake,reverse:t.car.gear<0,lights:true,pitch:t.car.nod,roll:0,driver:true});
+      car.set({steer:t.car.steer,spin:t.car.spin,brake:t.car.brake,reverse:t.car.gear<0,lights:true,pitch:t.car.nod,roll:t.car.sway,bounce:t.car.bounce,driver:!t.parked});
       const R=global.SailingTow.TRAILERS[t.id],eye=global.SailingTow.into(t.trailer,global.SailingTow.at(s,{...R.eye,z:0}));
-      trailer.set({spin:t.trailer.roll,rollers:t.rollers,winch:t.winch,brake:t.car.brake,lights:true,lashed:t.lashed,strap:t.strap.on?{from:[R.winch.x,R.winch.y,0],to:[eye.x,eye.y,eye.z],slack:t.strap.pull<20?.04:0}:null,jockey:false});
-      line.mesh.visible=t.line.on;if(t.line.on){const S=global.SailingSlipway,j=S.jetty,c=S.world(j.to-.35,j.at-j.half+.12),e=global.SailingTow.at(s,{...R.eye,z:0}),d=Math.hypot(c.x-e.x,c.y-e.y);line.set([c.x,j.deck+(t.aboard?.12:.95),-c.y],[e.x,e.z,-e.y],clamp((t.line.length-d)/Math.max(1,d),.01,.5));}
+      trailer.set({spin:t.trailer.roll,rollers:t.rollers,winch:t.winch,brake:t.car.brake,lights:true,lashed:t.lashed,strap:t.strap.on?{from:[R.winch.x,R.winch.y,0],to:[eye.x,eye.y,eye.z],slack:t.strap.pull<20?.04:0}:null,jockey:!t.hitched});
+      line.mesh.visible=t.line.on;if(t.line.on){const S=global.SailingSlipway,j=S.jetty,c=S.world(j.to-.35,j.at-j.half+.12),e=global.SailingTow.at(s,{...R.eye,z:0}),d=Math.hypot(c.x-e.x,c.y-e.y);line.set(this.hand?.grip||[c.x,j.deck+.12,-c.y],[e.x,e.z,-e.y],clamp((t.line.length-d)/Math.max(1,d),.01,.5));}
+      // The rope that pulls up what has gone too far: from the quay to the car, or
+      // from the hook on the car to a trailer that stands alone.
+      tug.mesh.visible=!!t.rescue;if(t.rescue){const W=global.SailingTow,S=global.SailingSlipway,C=W.CAR,lone=t.rescue.trailer,e=lone?W.at(t.trailer,{x:R.hitch.x,y:R.hitch.y,z:0}):W.at(t.car,{x:C.wheelbase+C.front-.05,y:.52,z:0}),h=W.at(t.car,{x:C.hitch.x,y:C.hitch.y,z:0}),place=S.local(e.x,e.y),quay=S.world(Math.min(-9,place.u-8),0),to=lone&&S.local(h.x,h.y).u<place.u?[h.x,h.z,-h.y]:[quay.x,S.top+.5,-quay.y];tug.set([e.x,e.z,-e.y],to,.012);}
+      this.splash(scene,s,t);
+    }
+    // Sliding in with way on she throws the water aside. The hull's own spray
+    // is worked out for a boat that sails, and does not see this.
+    splash(scene,s,t){
+      // One burst from the stern for each bit more of her that the water carries.
+      const v=Math.hypot(s.vx,s.vy),borne=(s.hydro?.buoyancy||0)/(t.heavy||1e9);if(borne<.03||this.sunk==null||s.time<(this.splashed??0))this.sunk=borne<.03?0:2;
+      if(borne<this.sunk+.13)return;const first=this.sunk===0;this.sunk=borne;if(v<.9||borne>1.25||!scene.emitBowSpray)return;
+      const R=global.SailingTow.TRAILERS[t.id],low=scene.quality==='low'?.4:1,wind=s.wind||{vx:0,vy:0};if(first){this.splashed=s.time;this.splashSize=clamp(v/3,.3,1.4);}
+      const stern=(global.PowerboatLines?.LINES[t.id].transom??-R.bow*.8)+.1;
+      for(const side of [-1,1])for(const x of [stern,stern*.6]){
+        const q=global.SailingTow.at(s,{x,y:0,z:side*R.beam*.8}),source={x:q.x,y:q.y,height:s.hydro?.waterHeight??0,depth:.12,closing:v,dirX:side*Math.sin(s.theta),dirY:-side*Math.cos(s.theta),driftX:s.vx*.85,driftY:s.vy*.85,waterX:0,waterY:0,relativeX:s.vx,relativeY:s.vy};
+        scene.emitBowSpray(s,source,side,Math.min(8,2.4+v*1.6),.7+v*.75,Math.ceil((x===stern?16+v*15:7+v*6)*low),wind);scene.addImpactFoam?.(source,s.time,(x===stern?1:.5)*(.9+v*.6));
+      }
     }
     sound(ctx,master,volume){
-      const t=this.state?.tow,running=t&&!t.parked;if(!running&&!this.diesel)return;
-      this.diesel??=global.TackFerryAudio?.create(ctx,master);
-      const v=this.voice??={boatId:'ferry',time:0,vx:0,vy:0,motor:{shaft:0,throttle:0,thrust:0,horn:0,ramp:0}};
-      if(running){const share=clamp((t.car.rpm-650)/2600,0,1);v.time=this.state.time;v.motor.shaft=.10+.55*share;v.motor.throttle=t.car.load||0;v.motor.thrust=(t.car.load||0)*9000;}
-      const near=t?.aboard?.18:.42;this.diesel?.update(running&&!t.car.stalled?v:{boatId:null},running?volume*near:0);
+      const s=this.state,t=s?.tow,running=t&&!t.parked;if(!running&&!this.diesel)return;
+      this.small??=global.TackLaunchAudio?.create(ctx,master);this.small?.update(running?t:null,volume*.5,this.splashed,this.splashSize);
+      // From the helm the car is heard at its distance, and soon not at all.
+      const away=t?.aboard?Math.hypot(s.x-t.car.x,s.y-t.car.y):0;
+      this.diesel??=global.TackPickupAudio?.create(ctx,master);this.diesel?.update(running?t.car:null,volume*.5*Math.max(0,1/(1+away/9)-.08));
     }
   }
-  const place=t=>global.SailingSlipway.local(t.trailer.x,t.trailer.y);
+  const angle=t=>Math.atan2(Math.sin(t.car.theta-t.trailer.theta),Math.cos(t.car.theta-t.trailer.theta));
   global.TackLaunch=Launch;
 })(globalThis);

@@ -47,7 +47,7 @@
 
   class SpraySheet{
     constructor(scene){
-      this.scene=scene;this.sheets=new Map();
+      this.scene=scene;this.sheets=new Map();this.come=0;
       const T=scene.T,g=new T.BufferGeometry();
       const attribute=(name,size)=>g.setAttribute(name,new T.BufferAttribute(new Float32Array(LIMIT*size),size).setUsage(T.DynamicDrawUsage));
       attribute('position',3);attribute('weave',4);
@@ -86,6 +86,15 @@
       this.mesh=scene.mesh(g,material);this.mesh.name='Spray sheets';
       this.mesh.frustumCulled=false;this.mesh.renderOrder=3;
     }
+    // Metres she has come, for laying out the pattern. It follows the way she
+    // sails, not her place on the map: measured from the middle of the map, a
+    // small turn far out moved it many metres between two rows, and squeezed
+    // it into stripes.
+    along(s){
+      const dt=s.time-(this.clock??s.time);this.clock=s.time;
+      if(dt>0&&dt<.5)this.come+=(s.vx*Math.cos(s.theta)+s.vy*Math.sin(s.theta))*dt;
+      return this.come;
+    }
     clear(){this.sheets.clear();this.mesh.geometry.setDrawRange(0,0);}
     // The water leaving one edge now, one entry for each thread, null where
     // the edge is dry. The newest row stays fastened to the edge until the
@@ -108,9 +117,19 @@
         while(rows.length&&(time-rows.at(-1).t>life||rows[0].t>time+.001))rows.pop();
         if(!rows.length){if(time-sheet.seen>2)this.sheets.delete(id);continue;}
         // An edge that is no longer fed lets go of its last row.
-        let above=-1;
-        for(const row of rows){
+        let above=-1,last=null;
+        // A sheet that is drawn out gets thinner and tears to drops.
+        const tear=(a,b,p,q)=>{
+          const x=position[a*3]-position[b*3],y=position[a*3+1]-position[b*3+1],z=position[a*3+2]-position[b*3+2],now=x*x+y*y+z*z;
+          if(now<.09)return;
+          const u=p.x-q.x,v=p.y-q.y,w=p.h-q.h,born=.15+Math.sqrt(u*u+v*v+w*w);
+          if(now<=2.56*born*born)return;
+          const whole=1-smooth(1.6,3.6,Math.sqrt(now)/born);
+          weave[a*4+2]*=whole;weave[b*4+2]*=whole;
+        };
+        for(const [n,row] of rows.entries()){
           if(vertex+width>LIMIT)break;
+          const older=rows[n+1]?.threads;
           const age=time-row.t,q=age/life,travel=-Math.expm1(-DRAG*age)/DRAG,start=vertex;
           for(let k=0;k<width;k++,vertex++){
             const p=row.threads[k];
@@ -122,8 +141,13 @@
             // Water thrown far keeps its grain as the sheet is drawn out, and is
             // sooner torn to drops.
             weave[vertex*4]=p.u+(p.far||0)*travel;weave[vertex*4+1]=p.v;
-            weave[vertex*4+2]=k===0&&p.open||k===width-1&&p.open?0:p.strength;
+            // Where the edge was dry just before or after, the sheet has a rim
+            // of its own, and a rim is ragged. Only at the hull it is whole.
+            const rim=older&&!older[k]||n&&!last.threads[k]||p.open&&(!k||k===width-1||!row.threads[k-1]||!row.threads[k+1]);
+            weave[vertex*4+2]=rim?0:p.strength*(p.open&&(k===1||k===width-2)?.55:1);
             weave[vertex*4+3]=Math.min(1,q*(1+(p.torn||0)));
+            if(k&&row.threads[k-1])tear(vertex,vertex-1,p,row.threads[k-1]);
+            if(above>=0&&last.threads[k])tear(vertex,above+k,p,last.threads[k]);
           }
           if(above>=0)for(let k=0;k<width-1;k++){
             const a=above+k,b=start+k;
@@ -132,7 +156,7 @@
             index[quads*6]=a;index[quads*6+1]=a+1;index[quads*6+2]=b;
             index[quads*6+3]=a+1;index[quads*6+4]=b+1;index[quads*6+5]=b;quads++;
           }
-          above=start;
+          above=start;last=row;
         }
       }
       this.used=vertex;
