@@ -4,7 +4,7 @@ const {dragMap,introOption}=require('../scripts/browser-setup.cjs');
 const {pathToFileURL}=require('node:url');const path=require('node:path');
 test.use({launchOptions:{executablePath:process.env.CHROME_PATH||'/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',args:['--enable-unsafe-swiftshader']}});
 
-test('the boat picker opens all five sizes in one view with room to scroll on a phone',async({page})=>{
+test('the boat picker opens all six sizes in one view with room to scroll on a phone',async({page})=>{
   await page.setViewportSize({width:1280,height:720});
   await page.goto(process.env.TACK_URL||pathToFileURL(path.resolve('index.html')).href);
   await page.click('#startButton');
@@ -15,14 +15,14 @@ test('the boat picker opens all five sizes in one view with room to scroll on a 
   const viewport=comparison.locator('.comparison-viewport');
   const labels=comparison.locator('.comparison-labels li');
   await expect(comparison.locator('#boatComparison')).toHaveAttribute('data-ready','true');
-  await expect(labels.locator('strong')).toHaveText(['Laserjolle','Racer 32','Turbåd 43','Foilmonohull','Foilkatamaran']);
-  await expect(labels.locator('span')).toHaveText(['4,23 m','9,75 m','13,1 m','20,7 m','22 m']);
+  await expect(labels.locator('strong')).toHaveText(['Laserjolle','Skiff 49','Racer 32','Turbåd 43','Foilmonohull','Foilkatamaran']);
+  await expect(labels.locator('span')).toHaveText(['4,23 m','4,99 m','9,75 m','13,1 m','20,7 m','22 m']);
   await expect(labels.last()).toBeInViewport({ratio:.99});
   expect(await viewport.evaluate(element=>element.scrollWidth)).toBe(await viewport.evaluate(element=>element.clientWidth));
   expect(await comparison.evaluate(()=>typeof window.SAILING_GAME)).toBe('undefined');
 
   await comparison.setViewportSize({width:390,height:844});
-  await expect(comparison.getByText('Rul sidelæns for at se alle fem både.')).toBeVisible();
+  await expect(comparison.getByText('Rul sidelæns for at se alle seks både.')).toBeVisible();
   await labels.last().scrollIntoViewIfNeeded();
   await expect(labels.last()).toBeInViewport();
   expect(await viewport.evaluate(element=>element.scrollLeft)).toBeGreaterThan(0);
