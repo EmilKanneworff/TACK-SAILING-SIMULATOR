@@ -316,9 +316,13 @@ test('asking what another trim would give is quick, and leaves the cloth alone',
   hold(s, env, 60, 6);
   const net = K.of(s), kept = K.copy(net), before = JSON.stringify(s);
   const twin = { ...s, rig: { ...s.rig }, omega: 0, heelRate: 0, pitchRate: 0, heaveVelocity: 0, boomRate: 0 };
-  const start = performance.now();
-  for (let i = 0; i < 400; i++) { twin.sheet = P.sheetFromTrim(i % 17 / 16, c); twin.boom = Math.sign(s.boom) * P.boomLimit(twin.sheet, c); P.aero(twin, env); }
-  const each = (performance.now() - start) / 400;
+  // The quickest of ten rounds. The others also measure what else the machine is doing.
+  let each = Infinity;
+  for (let round = 0; round < 10; round++) {
+    const start = performance.now();
+    for (let i = 0; i < 40; i++) { twin.sheet = P.sheetFromTrim(i % 17 / 16, c); twin.boom = Math.sign(s.boom) * P.boomLimit(twin.sheet, c); P.aero(twin, env); }
+    each = Math.min(each, (performance.now() - start) / 40);
+  }
   console.log(`P.aero on a copy: ${(each * 1000).toFixed(0)} microseconds`);
   assert.ok(each < .6, `${each} ms`);
   assert.equal(K.of(s), net); assert.equal(K.of(twin), undefined);
