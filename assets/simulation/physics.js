@@ -43,7 +43,7 @@ const DEFAULT_ENV=Object.freeze({speed:5,direction:0,gusts:.20,waves:.35,autoBal
     ...band(true,[[7.9,.052,3.5,1.1,8.4,.0265,0],[5.6,.025,-5,3.9,6.3,.0215,19],[4.0,.010,2,5.1,4.7,.0183,-24],
       [11.2,.0187,-8,2.8],[9.7,.0240,16,4.9],[7.2,.0240,-27,.4],[5.4,.0200,8,2.2],[3.7,.0200,34,5.5]])
   ]);
-  const CREST_BEND=.22,SWELL_BEND=.48,PROFILE_SECONDS=1.8,WIND_WAVE_SECONDS=6,SEA_GROWTH_SECONDS=14,MAX_WAVE_HEIGHT=root.SailingSettings.MAX_WAVE_HEIGHT;
+  const CREST_BEND=.22,SWELL_BEND=.48,PROFILE_SECONDS=1.8,WIND_WAVE_SECONDS=6,SEA_GROWTH_SECONDS=10,MAX_WAVE_HEIGHT=root.SailingSettings.MAX_WAVE_HEIGHT;
   const CHOP_PERIOD=.77,CHOP_HEIGHT=.40,SWELL_SPREAD=.10;
   const DEFAULT_CHOP=root.SailingSettings.defaults.chop;
   const FIRST_CHOP=WAVE_COMPONENTS.findIndex(w=>w.windSea);
@@ -108,9 +108,10 @@ const DEFAULT_ENV=Object.freeze({speed:5,direction:0,gusts:.20,waves:.35,autoBal
     // A sea higher than this wind can raise has come from somewhere else and is
     // longer. A low one in a hard wind is young and short.
     const older=clamp(Math.cbrt(height/Math.max(.01,own)),.80,1.45),young=chop-DEFAULT_CHOP;
-    const age=older*(young<0?1+.30*(young/-DEFAULT_CHOP)**1.4:1-.22*young/(1-DEFAULT_CHOP));
-    const spread=.40+.60*smooth(0,DEFAULT_CHOP,chop),tail=young<0?(chop/DEFAULT_CHOP)**1.3:1+1.1*young/(1-DEFAULT_CHOP);
-    const period=Math.max(1.15,SEA.periodOf(height)*age);
+    const wanted=older*(young<0?1+.30*(young/-DEFAULT_CHOP)**1.4:1-.22*young/(1-DEFAULT_CHOP));
+    // No wave in these waters is much over sixty metres from crest to crest.
+    const natural=SEA.periodOf(height),period=Math.max(1.15,Math.min(natural*wanted,SEA.LONGEST)),age=period/natural;
+    const spread=.28+.72*smooth(0,DEFAULT_CHOP,chop),tail=young<0?(chop/DEFAULT_CHOP)**1.3:1+1.1*young/(1-DEFAULT_CHOP);
     const seeded=root.SailingWind.seedPhase(env.windSeed)-root.SailingWind.seedPhase(root.SailingWind.CONFIG.seed);
     return {angle:wrap((BASE_WAVE_DIRECTION-incoming)*DEG),windAngle:wrap((BASE_WAVE_DIRECTION-wind)*DEG),coupled:false,
       period:period/BASE_WAVE_PERIOD,short:CHOP_SCALE*chop,shortPeriod:CHOP_PERIOD,swellBend:SWELL_BEND,spread,seed:seeded,managed:true,
@@ -201,7 +202,7 @@ const DEFAULT_ENV=Object.freeze({speed:5,direction:0,gusts:.20,waves:.35,autoBal
     const full=SEA.amplitudes(Math.max(.02,profile.height),profile),power=[0,0],curved=[0,0];
     for(const w of SEA.TRAINS){const part=w.windSea?1:0,a=full[w.index];power[part]+=a*a;curved[part]+=a*a*w.k;}
     const lead=[curved[0]/Math.max(1e-12,power[0])||SEA.TRAINS[SEA.SPLIT-1].k,curved[1]/Math.max(1e-12,power[1])||SEA.TRAINS[SEA.SPLIT].k];
-    const trains=SEA.laid([dominant+profile.angle,dominant+profile.windAngle]);
+    const trains=SEA.laid([dominant+profile.angle,dominant+profile.windAngle],profile.spread);
     for(const w of trains)w.phase+=profile.seed*(w.index+1);
     home={trains,lead,bend:[.5*lead[0],.5*lead[1]],periods:lead.map(k=>2*PI/Math.sqrt(9.82*k)),levels:[]};
     seaBands.set(profile,home);

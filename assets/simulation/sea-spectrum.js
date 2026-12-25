@@ -31,6 +31,8 @@
   // Peak period of a sea by its height. Above 1.7 metres no wind on this
   // stretch would raise it, and it is no steeper than H = .06 wavelengths.
   const MIN_PERIOD=1.15;
+  // The longest peak the trains below can carry, in seconds.
+  const LONGEST=5.8;
   const periodOf=height=>Math.max(MIN_PERIOD,natural(windFor(height)).period,3.27*Math.sqrt(Math.max(0,height)));
 
   // A number between nought and one that is always the same for the same train.
@@ -57,10 +59,12 @@
   // that are laid edge to edge, so each train must fit whole waves to a side.
   // That moves its length and bearing by a hair, for the boats as for the eye.
   const SIDES=Object.freeze([389,97]);
-  function laid(bearings){
+  // `spread` is how far the trains stray from the wind, one for a wind sea and
+  // less for a swell, whose fronts are long and even.
+  function laid(bearings,spread=1){
     const seen=new Set();
     return TRAINS.map(w=>{
-      const part=w.windSea?1:0,side=SIDES[part],n=side/w.length,bearing=bearings[part]+w.offset;
+      const part=w.windSea?1:0,side=SIDES[part],n=side/w.length,bearing=bearings[part]+w.offset*spread;
       let i=Math.round(n*Math.cos(bearing)),j=Math.round(n*Math.sin(bearing));
       while(seen.has(part+':'+i+':'+j)||!i&&!j)if(Math.abs(i)>Math.abs(j))j++;else i++;
       seen.add(part+':'+i+':'+j);
@@ -71,9 +75,8 @@
 
   // How high every train stands in a sea of this significant height. `age`
   // stretches the period: above one the sea is older than this wind, a swell.
-  // `spread` is how far the trains stray from the wind, one for a wind sea.
   // `tail` is the share of short waves, one for a wind sea.
-  function amplitudes(height,{age=1,spread=1,tail=1}={},out=new Float64Array(TRAINS.length)){
+  function amplitudes(height,{age=1,tail=1}={},out=new Float64Array(TRAINS.length)){
     if(!(height>0)){out.fill(0);return out;}
     const peak=1/Math.max(MIN_PERIOD,periodOf(height)*age);
     let power=0;
@@ -83,7 +86,7 @@
       // so the peak is taken a little broader than JONSWAP drew it.
       let density=r<.4?0:Math.pow(r,-5)*Math.exp(-1.25*Math.pow(r,-4))*Math.pow(3.3,Math.exp(-.5*near*near/1.6));
       // Waves near the peak keep closest to the wind (Mitsuyasu 1975).
-      const wide=spread*(.72+.28*smooth(1,2.2,r)),turn=w.offset/SPREAD;
+      const wide=.72+.28*smooth(1,2.2,r),turn=w.offset/SPREAD;
       density*=Math.exp(-.5*turn*turn*(1/(wide*wide)-1));
       if(r>1.35)density*=1+(tail-1)*smooth(1.35,1.9,r);
       const energy=density*w.band*w.edge;
@@ -94,5 +97,5 @@
     for(let i=0;i<out.length;i++)out[i]=Math.sqrt(out[i]*gain);
     return out;
   }
-  root.SailingSea=Object.freeze({FETCH,TRAINS,SPLIT,SPLIT_LENGTH,SIDES,laid,natural,windFor,periodOf,amplitudes});
+  root.SailingSea=Object.freeze({FETCH,TRAINS,SPLIT,SPLIT_LENGTH,SIDES,LONGEST,laid,natural,windFor,periodOf,amplitudes});
 });

@@ -113,7 +113,7 @@ test('breaking foam leaves a fading patch and calm water supplies no new patches
   const retained=fx.patches.some(p=>p===first),faded=sample();
   fx.update({...steady,time:12},live,false);
   const cleared=fx.patches.length;
-  const chop={speed:20,direction:270,waveHeight:0,chop:1,shelter:false};
+  const chop={speed:20,direction:270,waveHeight:.6,chop:1,shelter:false};
   const forChop=P.createState({boatId:'yacht',x:0,y:-5000,time:0},chop);
   for(let i=0;i<=12;i++)fx.update({...forChop,time:i*.17},{...chop,waveProfile:forChop.waveProfile},i===0);
   return {count,retained,before,faded,cleared,chopPatches:fx.patches.length};
