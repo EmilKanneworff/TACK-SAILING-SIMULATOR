@@ -204,11 +204,10 @@ test('back to the start and past the harbour work whatever has happened', async 
   expect(errors).toEqual([]);
 });
 
-test('a boat already afloat goes back on land by a button under Havn', async ({ page }) => {
+test('a boat already afloat goes back on land by a dial of its own', async ({ page }) => {
   const errors = await open(page, { land: false });
   await expect(page.locator('#launchPanel')).toBeHidden();
-  const land = page.locator('#gearFold button', { hasText: 'Fra land' });
-  await page.keyboard.press('KeyH');
+  const land = page.locator('#gearDials [data-dial=land]');
   await land.click();
   await expect(page.locator('#launchPanel')).toBeVisible();
   expect((await tow(page)).lashed).toBe(true);
