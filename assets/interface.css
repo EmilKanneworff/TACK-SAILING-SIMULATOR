@@ -715,7 +715,7 @@ body.easy-crew #dockForeAft{display:grid;place-items:center;min-height:var(--doc
  #sailingDock .dock-navigation{position:relative;padding-right:68px}
  body:not(.dock-open) #sailingDock .sailing-readings,
  body:not(.dock-open):not(.lever-mode) #sailingDock .dock-fittings,
- body.lever-mode:not(.dock-open) :is(#telemetryToggle,.bridge-status,[data-toggle=lights],[data-toggle=searchlight],[data-order=lights],[data-hold=KeyT],[data-press=KeyT]){display:none!important}
+ body.lever-mode:not(.dock-open) :is(#telemetryToggle,.bridge-status,.trim-control,[data-toggle=lights],[data-toggle=searchlight],[data-order=lights],[data-hold=KeyT],[data-press=KeyT]){display:none!important}
  body.lever-mode:not(.dock-open) #sailingDock .dock-fittings{grid-template-columns:minmax(0,1fr)!important}
  body:not(.dock-open) #sailingDock{background:#0b2933d9}
  body:not(.dock-open) #sailingDock .dock-navigation{border-bottom:0;padding-bottom:0}
@@ -871,3 +871,17 @@ body.easy-crew #dockForeAft{display:grid;place-items:center;min-height:var(--doc
  .sail-toggle[aria-pressed=true]{outline:2px solid Highlight;outline-offset:-3px}
  .sail-switch::before{background:ButtonText}
 }
+
+/* The trim of outboard engines, under the lever and built like it. */
+.trim-control{margin-top:8px}
+.trim-control .lever-row [data-way]{min-width:38px;font-size:.72rem}
+.trim-control .lever-row .input-active,.trim-control [data-auto][aria-pressed=true]{color:var(--teal);border-color:var(--teal);background:none;box-shadow:none}
+.trim-control.over b{color:#ffb27a}
+.trim-face{flex:1;min-width:0;display:block;cursor:grab;touch-action:none}.trim-face:active{cursor:grabbing}
+.trim-face svg{display:block;width:100%;height:46px;border-radius:7px;background:#ffffff0d;overflow:hidden}
+.trim-face :is(.range,.good){fill:none;stroke:#ffffff4d;stroke-width:4}.trim-face .good{stroke:#7fdc6e;stroke-width:5}
+.trim-engine .sea{fill:#3f8a9a59}.trim-engine .hull{fill:#dfe9e8}.trim-engine g{fill:#8debd7}
+.trim-dial g{fill:#fff}.trim-dial text{fill:#bad2d5;font-size:9px;font-weight:600}
+.trim-slide{position:relative;display:block;height:30px}.trim-slide::before,.trim-slide .good{content:'';position:absolute;top:13px;height:4px;border-radius:3px;left:0;right:0;background:#ffffff33}
+.trim-slide .good{background:#7fdc6e}.trim-slide b{position:absolute;top:7px;width:16px;height:16px;margin-left:-8px;border-radius:50%;background:#def7ee;border:2px solid #356167}
+.trim-lamps{display:flex;gap:3px;align-items:center;height:30px}.trim-lamps i{flex:1;height:14px;border-radius:3px;background:#ffffff24}.trim-lamps .good{background:#7fdc6e45}.trim-lamps .on{background:#def7ee}.trim-lamps .good.on{background:#7fdc6e}

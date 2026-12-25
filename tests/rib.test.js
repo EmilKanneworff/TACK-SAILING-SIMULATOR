@@ -81,12 +81,91 @@ test('she leans into a turn at every speed and comes upright again', () => {
     drive(s, 5, { throttle }, { steer });
     let least = Infinity, most = -Infinity;
     drive(s, 3, { throttle }, { steer, each: b => { least = Math.min(least, b.heel * steer / D); most = Math.max(most, b.heel * steer / D); } });
-    between(least, 6, 30, `least lean at ${knots} knots`);
+    between(least, 6, 33, `least lean at ${knots} knots`);
     between(most, 6, 35, `most lean at ${knots} knots`);
     assert.ok(s.omega * steer < -.05, 'she turns the way the wheel points');
     drive(s, 4, { throttle });
     between(Math.abs(s.heel / D), 0, 4, 'heel after the turn');
   }
+});
+
+// Twin 350 hp interceptor RIB on film: a full circle in about eight seconds at
+// some 15 knots, two boat lengths across, heeled 25 to 30 degrees. Sea trials
+// with an 8 m RIB (MAIB, Milly): circles 30 m across, heel 25 to 30 degrees.
+test('hard over she circles as tight and as fast as the boats on film', () => {
+  for (const difficulty of ['easy', 'hard']) {
+    const env = { ...calm, difficulty }, s = running(28), motor = { throttle: .5 };
+    drive(s, 6, motor, { env });
+    let quarter = 0, round = 0, turned = 0, last = s.theta, path = 0, lean = 0, n = 0;
+    drive(s, 20, motor, { env, steer: 1, each: (b, t) => {
+      turned += Math.abs(Math.atan2(Math.sin(b.theta - last), Math.cos(b.theta - last))); last = b.theta;
+      if (!quarter && turned >= Math.PI / 2) quarter = t;
+      if (t > 6 && turned < 1e3) { round += Math.abs(b.omega) * dt; path += Math.hypot(b.vx, b.vy) * dt; lean += b.heel / D; n++; }
+    } });
+    between(quarter, 2, 4, 'seconds for the first 90 degrees, ' + difficulty);
+    between(round / 14 / D, 32, 60, 'degrees a second round the circle, ' + difficulty);
+    between(2 * path / round, 11, 30, 'metres across the circle, ' + difficulty);
+    between(lean / n, 20, 32, 'lean, ' + difficulty);
+    between(Math.abs(s.rudder / D), 20, 32, 'angle of the engines');
+  }
+});
+
+test('at full speed in the usual chop she bites, leans in and comes round', () => {
+  for (const difficulty of ['easy', 'hard']) for (const steer of [1, -1]) {
+    const env = { ...calm, speed: 5, gusts: .2, waveHeight: .35, chop: .35, difficulty }, s = rib({ vx: 54 * KNOT, heave: .4, pitch: .04 }, env);
+    drive(s, 4, { throttle: 1 }, { env });
+    let quarter = 0, turned = 0, last = s.theta, lean = 0, n = 0;
+    drive(s, 8, { throttle: 1 }, { env, steer, each: (b, t) => {
+      turned += Math.abs(Math.atan2(Math.sin(b.theta - last), Math.cos(b.theta - last))); last = b.theta;
+      if (!quarter && turned >= Math.PI / 2) quarter = t;
+      if (t > 2) { lean += b.heel * steer / D; n++; }
+    } });
+    between(quarter, 2.5, 7, `seconds for 90 degrees, ${difficulty}, wheel ${steer}`);
+    between(lean / n, 10, 34, `lean, ${difficulty}, wheel ${steer}`);
+    assert.equal(s.capsized, false);
+  }
+});
+
+const DEG = m => m.trim / D;
+// Holds the switch until the engines stand at the angle.
+const trimmed = (s, angle, throttle) => drive(s, 6, { throttle, trimAuto: false }, { each: b => { b.motor.trim = angle * D; } });
+
+test('trim lifts and drops the bow, and has a best angle for speed', () => {
+  const at = angle => {
+    const s = running(52, 'full'), hold = { each: b => { b.motor.trim = angle * D; } };
+    trimmed(s, angle, 1);
+    drive(s, 14, { throttle: 1, trimAuto: false }, hold);
+    let bow = 0, low = 99, high = -99, knots = 0, n = 0;
+    drive(s, 4, { throttle: 1, trimAuto: false }, { each: b => { b.motor.trim = angle * D; bow += b.pitch / D; low = Math.min(low, b.pitch / D); high = Math.max(high, b.pitch / D); knots += speed(b); n++; } });
+    return { bow: bow / n, swing: high - low, knots: knots / n, rpm: s.motor.engines[0].rpm };
+  };
+  const tucked = at(-6), best = at(5), over = at(12);
+  assert.ok(tucked.bow + 2 < best.bow && best.bow < over.bow, 'the bow follows the trim');
+  assert.ok(best.knots > tucked.knots + 2, `best ${best.knots}, in ${tucked.knots}`);
+  assert.ok(best.knots > over.knots + 5, `best ${best.knots}, too far out ${over.knots}`);
+  assert.ok(over.rpm > best.rpm && over.swing > 2 && best.swing < .5, 'too far out she porpoises and the propellers draw air');
+  const start = angle => { let t20 = 0; drive(rib({ load: 'full' }), 9, { throttle: 1, trimAuto: false }, { each: (b, t) => { b.motor.trim = angle * D; if (!t20 && speed(b) >= 20) t20 = t; } }); return t20; };
+  assert.ok(start(-4) + .3 < start(11), 'she planes sooner with the engines in');
+});
+
+test('the trim switch is quick, stops at the end of the range, and then tilts', () => {
+  const s = rib(), hold = (trim, seconds) => { drive(s, seconds, { throttle: 0, trim, trimAuto: false }); return DEG(s.motor); };
+  assert.equal(s.motor?.trim ?? 0, 0);
+  between(hold(1, .1), .3, 1.5, 'a tap moves it a little');
+  between(hold(1, 1), 13.9, 14.01, 'one second to the end, where it stops');
+  hold(0, .2);
+  between(hold(1, .4), 13.9, 14.01, 'a new press rests there first');
+  between(hold(1, 2), 61, 62.1, 'held on, it tilts them up');
+  // Up there the propellers are dry, and she floats over shallower ground.
+  assert.ok(s.motor.engines.every(e => e.wet < .05), 'propellers clear of the water');
+  const lowest = p => sim.powerboat.lifted(s, model, p).y;
+  assert.ok(lowest({ kind: 'rudder', x: -4.78, y: -1.5, z: .38 }) > -.45, 'nothing hangs below her keel');
+  // Power brings them down again by itself, and the automatic finds the best angle.
+  drive(s, 3, { throttle: .5, trimAuto: false });
+  between(DEG(s.motor), 13.9, 14.01, 'power lowers them into the range');
+  drive(s, 14, { throttle: .8 });
+  between(DEG(s.motor), 4, 6, 'left to itself');
+  assert.ok(hold(-1, 1.5) <= -5.99, 'and all the way in');
 });
 
 test('the tubes only work when they are in the water', () => {
@@ -145,7 +224,8 @@ test('a player who drops out leaves her in neutral', () => {
   const { neutral } = require('../assets/simulation/live-room')(sim, require('../assets/settings'), require('../assets/course-editor-model'));
   const s = running(40);
   drive(s, 5, { throttle: .7 });
-  const { motor, steer } = neutral({ steer: 1, motor: { throttle: .7, bow: .5 } });
+  const { motor, steer } = neutral({ steer: 1, motor: { throttle: .7, bow: .5, trim: 1, trimAuto: false } });
+  assert.deepEqual([motor.trim, motor.trimAuto], [0, false]);
   drive(s, 25, motor, { steer });
   assert.ok(speed(s) < 3);
   assert.ok(s.motor.engines.every(engine => engine.gear === 0));

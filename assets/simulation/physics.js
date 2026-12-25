@@ -1911,7 +1911,8 @@ function helmFlight(s,c){
  return c.kind==='foiler'?(1-smooth(.015,.30,s.foiling?.hullWetFraction??1))*smooth(-.05,.22,s.foiling?.clearance??-.2):0;
 }
 // How far the blade can be laid over at this speed.
-function helmTravel(c,{steer,digital,easy,flight,speed,forward,heldSeconds}){
+function helmTravel(c,{steer,digital,easy,flight,speed,forward,heldSeconds,motor}){
+ if(c.hand&&steer)return root.SailingPowerboat.travel(c,forward,motor);
  const waterborneMax=c.waterborneRudderMax??c.rudderMax;
  const flightMax=c.flightRudderMax??c.rudderMax;
  let flightTravel=flightMax;
@@ -1935,7 +1936,7 @@ function helmAngle(s,steer,env){
  const c=configFor(s),flight=helmFlight(s,c),flow=waterVelocity(s),easy=env.difficulty==='easy';
  const forward=(easy?s.steering?.localForward:s.steering?.meanForward)??0;
  return Math.min(1,Math.pow(steer,1.25-.37*flight)*clamp(env.controlSensitivity??1,.35,1.8))*
-  helmTravel(c,{steer,digital:false,easy,flight,speed:Math.hypot(s.vx-flow.x,s.vy-flow.y),forward,heldSeconds:0});
+  helmTravel(c,{steer,digital:false,easy,flight,speed:Math.hypot(s.vx-flow.x,s.vy-flow.y),forward,heldSeconds:0,motor:s.motor});
 }
 const helmLimit=(s,env)=>helmAngle(s,1,env);
 // The order that holds a chosen blade angle, whatever her speed is.
@@ -1986,7 +1987,7 @@ function updateHelm(s,controls,inputEnv,dt){
  const asked=digital?steer*progressive:sign*Math.pow(Math.abs(steer),1.25-.37*flight);
  const steady=steadyHelm(s,steer,meanForward,env,dt),demand=sign?asked:steady;
  const easy=(controls.difficulty??env.difficulty)==='easy',speed=Math.hypot(s.vx-flow.x,s.vy-flow.y);
- const available=helmTravel(c,{steer,digital,easy,flight,speed,forward:easy?u:meanForward,heldSeconds:s.helmHoldSeconds});
+ const available=helmTravel(c,{steer,digital,easy,flight,speed,forward:easy?u:meanForward,heldSeconds:s.helmHoldSeconds,motor:s.motor});
  s.helmTarget=clamp(demand*(sign?sensitivity:1),-1,1)*available*s.helmFlowSign;
  s.helmMaximum=available;s.helmDigital=digital;
  s.rudder=move(s.rudder,s.helmTarget,(sign||steady?c.rudderRate:c.rudderCenterRate)*rate*dt);
@@ -2249,7 +2250,7 @@ function step(s,controls,inputEnv,dt){
  updateCrew(s,ctrl,env,h,sail);
  sail=aero(s,env);const a=axes(s.theta),wetEnv={...env,waveCurrent:s.seaState,waveCurrentRate:s.seaStateRate||0,waveProfile:s.waveProfile};
  const waterInertia=c.id==='laser'?{attached:c.attachedSwayFlow??1,sway:0,firstMoment:0,secondMoment:0,incidentSway:0,incidentFirstMoment:0}:null;
- const boardModel=s.gear?root.SailingGear.boardModel(s,c):c,rudderModel=s.gear?root.SailingGear.rudderModel(s,c):c;
+ const boardModel=s.gear?root.SailingGear.boardModel(s,c):c,rudderModel=c.vee?root.SailingPowerboat.blades(s,c):s.gear?root.SailingGear.rudderModel(s,c):c;
  const blades={board:boardModel.waterBlades.board,rudder:rudderModel.waterBlades.rudder},offsets=c.rudderOffsets??[0];
  const {load:board,moment:bMoment}=appendageBlade(s,a,boardModel,blades.board,0,wetEnv,h,s.forces?.board,waterInertia);
  const rudders=offsets.map((z,i)=>{

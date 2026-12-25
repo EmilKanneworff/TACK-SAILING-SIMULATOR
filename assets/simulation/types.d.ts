@@ -35,8 +35,9 @@ export interface ControlInput {
     berth?: boolean | null; fenders?: boolean | null; pilot?: { mode: 'off' | 'course' | 'wind'; value?: number } | null;
   };
   /** Ferry and RIB: engine order and bow thruster on [-1, 1], and the switches on the bridge.
-   * On the RIB `bow` works the two engines against each other. */
-  motor?: { throttle?: number; bow?: number; ramp?: boolean; moor?: boolean; lights?: boolean; searchlight?: boolean; horn?: boolean };
+   * On the RIB `bow` works the two engines against each other, and `trim` swings them in (-1) or out (1)
+   * while it is held. `trimAuto: false` leaves them where they were put. */
+  motor?: { throttle?: number; bow?: number; ramp?: boolean; moor?: boolean; lights?: boolean; searchlight?: boolean; horn?: boolean; trim?: number; trimAuto?: boolean };
 }
 
 export interface FieldInputs {

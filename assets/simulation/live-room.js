@@ -22,7 +22,7 @@ function makeWorld(env) {
 // An unattended ferry stops her engine and thruster. Gate, lines and lights
 // stay as ordered, so a short dropout cannot cast her off with the ramp down.
 function neutral(control = {}) {
-  const motor = control.motor && { ...control.motor, throttle: 0, bow: 0, horn: false };
+  const motor = control.motor && { ...control.motor, throttle: 0, bow: 0, horn: false, ...(control.motor.trim && { trim: 0 }) };
   // Nor does a yacht motor on by herself. Anchor, lines and pilot stay as ordered.
   const gear = control.gear?.engine ? { ...control.gear, engine: 0 } : control.gear;
   return { ...control, ...(motor && { motor }), ...(gear && { gear }), steer: 0, trim: 0, sheetTarget: undefined, crew: 0,

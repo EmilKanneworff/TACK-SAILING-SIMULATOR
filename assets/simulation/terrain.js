@@ -328,6 +328,7 @@ function contact(s,c,env={}){
  const m=mass/(points.length+foilKeys.length),k=m*9.81/.045,damping=2*Math.sqrt(k*m)*.82;
  function inspect(p){
   if(s.gear)p=g.SailingGear.lifted(s,c,p);
+  if(c.vee)p=g.SailingPowerboat.lifted(s,c,p);
   if(c.rudderRake&&p.kind==='rudder'&&!p.lifted)p={...p,...g.SailingBoats.rudderPoint({...c.waterBlades.rudder,z:p.z},1,s.rudder)};
   const w=P.bodyPoint(s,p),bed=heightAt(w.x,w.y),penetration=bed-w.z;
   return penetration>0?{p,w,bed,penetration}:null;
