@@ -16,6 +16,14 @@ const B=root.SailingBoats;
 const P=root.SailPhysics;
 const PI=Math.PI,D=PI/180,clamp=P.clamp,wrap=P.wrap;
 const C=()=>B.get('ac75'),cfg=s=>B.get(s),envFor=P.environment;
+// The settings together with the sea this boat is in. A step prepares them once
+// for all its loads. Anything else that asks still gets its own.
+let ready=null;
+function seaFor(s,inputEnv){
+ const rate=s.seaStateRate||0;
+ if(inputEnv&&inputEnv===ready&&ready.waveCurrent===s.seaState&&ready.waveCurrentRate===rate&&ready.waveProfile===s.waveProfile)return ready;
+ return {...envFor(inputEnv),waveCurrent:s.seaState,waveCurrentRate:rate,waveProfile:s.waveProfile};
+}
 const smooth=(a,b,x)=>{const t=clamp((x-a)/(b-a),0,1);return t*t*(3-2*t);};
 const move=(a,b,d)=>a+clamp(b-a,-d,d),mix=(a,b,t)=>a+(b-a)*t;
 const V=(x=0,y=0,z=0)=>({x,y,z}),add=(a,b)=>V(a.x+b.x,a.y+b.y,a.z+b.z),sub=(a,b)=>V(a.x-b.x,a.y-b.y,a.z-b.z),mul=(a,k)=>V(a.x*k,a.y*k,a.z*k),dot=(a,b)=>a.x*b.x+a.y*b.y+a.z*b.z,cross=(a,b)=>V(a.y*b.z-a.z*b.y,a.z*b.x-a.x*b.z,a.x*b.y-a.y*b.x),len=a=>Math.hypot(a.x,a.y,a.z),unit=a=>mul(a,1/(len(a)||1));
@@ -253,8 +261,8 @@ function updateHeadTwist(s,c,easy,dt){
  s.rig.headEase=move(old,wanted,(wanted>old?c.headTwist.open:c.headTwist.close)*dt);
 }
 function wingRelease(sheet){return 1-smooth(0,.32,sheet);}
-function aero(s,inputEnv,overrideWind){
- const c=cfg(s),env={...envFor(inputEnv),waveCurrent:s.seaState,waveCurrentRate:s.seaStateRate||0,waveProfile:s.waveProfile},wind=P.windForState(s,env,overrideWind),a=P.axes(s.theta),aws=wind.aws;
+function aero(s,inputEnv,overrideWind,knownWind){
+ const c=cfg(s),env=seaFor(s,inputEnv),wind=knownWind??P.windForState(s,env,overrideWind),a=P.axes(s.theta),aws=wind.aws;
  const side=s.rig?.side??(Math.abs(s.boom)>.005?Math.sign(s.boom):-1),twist=c.rigidWing?(s.wing?.twist||0):(s.rig?.twist??c.baseTwist*(1.2-.6*s.sheet)),acc=accumulator();
  const jibSheet=s.rig?.jibSheet??s.sheet;
  // In a gale her main is right out while the jib keeps its trim, so the jib
@@ -322,7 +330,7 @@ function displacedGroups(c){
 // The lowest point a slice can reach, as a height above the hull reference.
 const lowest=(a,k,b)=>k<0?k*b:k*a;
 function hullLoads(s,inputEnv,properties,withDamping=true,searchWater){
- const c=cfg(s),env={...envFor(inputEnv),waveCurrent:s.seaState,waveCurrentRate:s.seaStateRate||0,waveProfile:s.waveProfile},acc=accumulator(),prepared=displacedGroups(c),data=prepared.data,m=properties||massProperties(s),{ch,sh,cp,sp}=P.attitudeOf(s),offsets=c.hullOffsets||[0],damping=clamp(env.motionDamping??1,.35,2),ax=P.axes(s.theta),hulls=[];
+ const c=cfg(s),env=seaFor(s,inputEnv),acc=accumulator(),prepared=displacedGroups(c),data=prepared.data,m=properties||massProperties(s),{ch,sh,cp,sp}=P.attitudeOf(s),offsets=c.hullOffsets||[0],damping=clamp(env.motionDamping??1,.35,2),ax=P.axes(s.theta),hulls=[];
  const water=searchWater??P.waterForInstant(s.time,env),buoyancyOnly=water?.buoyancyOnly;
  const sampleWater=water?.sample??P.waveAt,surfaceHeight=water?.height??P.waveHeightAt,sampleCell=water?.cell??sampleWater,crest=water?.crest??Infinity;
  const dry=water?.dry??((x,y,t,field,z)=>surfaceHeight(x,y,t,field)<=z);
@@ -456,7 +464,7 @@ function foilStation(s,key,env,sampleWater,heightAt,crest){
 // The two load passes of one step have the same sea and body pose. Flaps and
 // drawn air change the force. Only a foil whose arm has moved is placed anew.
 function foilLoads(s,inputEnv,dt=0,preparedWater,stations={}){
- const c=cfg(s),env={...envFor(inputEnv),waveCurrent:s.seaState,waveCurrentRate:s.seaStateRate||0,waveProfile:s.waveProfile},acc=accumulator(),individual={};let vertical=0,foilDrag=0;
+ const c=cfg(s),env=seaFor(s,inputEnv),acc=accumulator(),individual={};let vertical=0,foilDrag=0;
  const water=preparedWater??P.waterForInstant(s.time,env);
  const sampleWater=water?.sample??P.waveAt,heightAt=water?.height??P.waveHeightAt,crest=water?.crest??Infinity;
  for(const key of foilKeys(s)){
@@ -503,7 +511,7 @@ function foilLoads(s,inputEnv,dt=0,preparedWater,stations={}){
  const rudderYaw=acc.items.filter(item=>item.label?.startsWith('rudder')).reduce((n,item)=>n+item.yaw,0)+foilKeys(s).filter(key=>key.startsWith('rudder')).reduce((n,key)=>n+(s.foils[key].moment?.yaw||0),0);
  return{...acc,vertical,foilDrag,individual,rudderYaw};
 }
-function airHullLoads(s,env){const c=cfg(s),w=P.windForState(s,env),v=V(w.avx,w.avy,0),speed=len(v),force=mul(v,.5*c.airDensity*c.hullAirArea*c.hullAirCD*speed),acc=accumulator();addForce(acc,s,V(0,c.deckY+.5,0),force);return acc;}
+function airHullLoads(s,env,w=P.windForState(s,env)){const c=cfg(s),v=V(w.avx,w.avy,0),speed=len(v),force=mul(v,.5*c.airDensity*c.hullAirArea*c.hullAirCD*speed),acc=accumulator();addForce(acc,s,V(0,c.deckY+.5,0),force);return acc;}
 function solve3(A,b){const q=A.map((row,i)=>[...row,b[i]]);for(let i=0;i<3;i++){let p=i;for(let j=i+1;j<3;j++)if(Math.abs(q[j][i])>Math.abs(q[p][i]))p=j;if(Math.abs(q[p][i])<1e-8)return null;[q[i],q[p]]=[q[p],q[i]];const div=q[i][i];for(let k=i;k<4;k++)q[i][k]/=div;for(let j=0;j<3;j++)if(j!==i){const f=q[j][i];for(let k=i;k<4;k++)q[j][k]-=f*q[i][k];}}return q.map(row=>row[3]);}
 function allocateParts(s,parts,vertical,roll,pitch){const lr=[],lp=[];for(const part of parts){const direction=part.liftDirection,nz=Math.abs(direction.z)>.12?direction.z:Math.sign(direction.z||1)*.12,probe=accumulator();addForce(probe,s,part.localPoint,mul(direction,1/nz));lr.push(probe.roll);lp.push(probe.pitch);}return solve3([[1,1,1],lr,lp],[vertical,roll,pitch]);}
 function catFlightReference(s,c,hull,ctrl,forwardSpeed,dt){
@@ -805,7 +813,7 @@ function updateRigidWing(s,c,dt,rescuing){
 function advance(s,controls,env,h){
  const c=cfg(s),rescueActive=!!root.SailingRecovery?.active(s);let ctrl=rescueActive?{steer:0,trim:0,crewPose:1,crew:0}:controls||{};
  if(s.gear||controls?.gear)ctrl=root.SailingGear.prepare(s,c,env,h,ctrl,controls?.gear,rescueActive);
- s.time+=h;P.advanceSea(s,env,h);// Foil boats use the same keyboard response; the rig retains its own dynamics.
+ s.time+=h;P.advanceSea(s,env,h);const sea=ready=seaFor(s,env);// Foil boats use the same keyboard response; the rig retains its own dynamics.
  P.updateSheet(s,c,s.capsizeMotion&&env.autoRecovery!==false?{sheetTarget:0,trimFast:true}:ctrl,env,h);
  if(rescueActive){s.rudder=move(s.rudder,0,h*c.rudderCenterRate);s.helmTarget=0;}else P.updateHelm(s,ctrl,env,h);
  const before=movingMassPoints(s),oldBoomRate=s.boomRate;
@@ -819,16 +827,16 @@ function advance(s,controls,env,h){
  const easy=(ctrl.difficulty??env.difficulty)==='easy',lively=!easy&&!rescueActive&&!s.capsized;
  P.updateRig(s,c,h,lively);
  updateHeadTwist(s,c,easy,h);
- let sail=aero(s,env);
+ let sail=aero(s,sea);
  const boom=P.updateBoom(s,c,sail,env,h,lively);
- sail=aero(s,env);
- const sea={...env,waveCurrent:s.seaState,waveCurrentRate:s.seaStateRate||0,waveProfile:s.waveProfile};
+ // The boom has moved in the same wind.
+ sail=aero(s,sea,undefined,sail.wind);
  const waterAt=P.waterForInstant(s.time,sea);
  const stations={};
- let m=massProperties(s),hull=hullLoads(s,env,m,true,waterAt),water=foilLoads(s,env,h,waterAt,stations);
+ let m=massProperties(s),hull=hullLoads(s,sea,m,true,waterAt),water=foilLoads(s,sea,h,waterAt,stations);
  autoFoils(s,ctrl,env,h,m,hull,sail,water);
  m=massProperties(s);
- water=foilLoads(s,env,0,waterAt,stations);
+ water=foilLoads(s,sea,0,waterAt,stations);
  const cloth=P.immersedMain(s,c,sea,sail.main,h);
  if(cloth){
   const axes=P.axes(s.theta);
@@ -840,7 +848,7 @@ function advance(s,controls,env,h){
  const gravityAtCg=P.bodyOffset(s,m.cg),gravityRoll=-hull.weight*gravityAtCg.dHeel,gravityPitch=-hull.weight*gravityAtCg.dPitch;
  hull.roll+=gravityRoll-hull.rollGravity;hull.pitch+=gravityPitch-hull.pitchGravity;
  hull.rollGravity=gravityRoll;hull.pitchGravity=gravityPitch;
- const air=airHullLoads(s,env),total=accumulator();combine(total,hull);combine(total,sail.accumulator);combine(total,water);combine(total,air);
+ const air=airHullLoads(s,sea,sail.wind),total=accumulator();combine(total,hull);combine(total,sail.accumulator);combine(total,water);combine(total,air);
  const ground=root.SailingWorld?.contact(s,c,env)||{fx:0,fy:0,fz:0,yaw:0,roll:0,pitch:0,contact:false,depth:80,distance:Infinity};s.ground=ground;total.force.x+=ground.fx;total.force.y+=ground.fy;total.force.z+=ground.fz;total.roll+=ground.roll;total.pitch+=ground.pitch;total.yaw+=ground.yaw;
  if(s.gear){const ax=P.axes(s.theta),g=root.SailingGear.load(s,c,ax,env,h,null);combine(total,{...g,force:V(g.forward*ax.fx+g.side*ax.rx,g.forward*ax.fy+g.side*ax.ry,g.vertical)});}
  // The arm actuator is internal. Its mass transfer is in integrateMass.
@@ -881,7 +889,7 @@ function advance(s,controls,env,h){
   s.forces.balance=balance;s.forces.ledger=forceLedger;
   P.finishSteeringDiagnostic(s,steering,balance);
  }
- root.SailingRecovery?.postStep(s,env);if(root.SailingRecovery?.active(s)&&s.recoveryState.fallback){hull=hullLoads(s,env,massProperties(s),false);s.hydro=hull;foilLoads(s,env);if(steering)steering.omegaAfterRecovery=s.omega;}updateStatus(s,hull);refresh(s,env);
+ root.SailingRecovery?.postStep(s,env);if(root.SailingRecovery?.active(s)&&s.recoveryState.fallback){hull=hullLoads(s,env,massProperties(s),false);s.hydro=hull;foilLoads(s,env);if(steering)steering.omegaAfterRecovery=s.omega;}updateStatus(s,hull);refresh(s,sea);
 }
 function step(s,controls,inputEnv,dt){const env=envFor(inputEnv),h=dt==null?1/60:clamp(dt,0,.05);if(!h)return s;const count=Math.ceil(h/(1/240)-1e-9),sub=h/count;for(let i=0;i<count;i++)advance(s,controls||{},env,sub);return s;}
 function recover(s,env,nowMs){const R=root.SailingRecovery;if(!R)throw Error('Opretningsmodellen er ikke indlæst.');R.start(s,env,nowMs);return s;}

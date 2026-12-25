@@ -46,9 +46,12 @@ const DEFAULT_ENV=Object.freeze({speed:5,direction:0,gusts:.20,waves:.35,autoBal
   const DEFAULT_CHOP=root.SailingSettings.defaults.chop;
   const FIRST_CHOP=WAVE_COMPONENTS.findIndex(w=>w.windSea);
   const waveBlendAt=(time,profile)=>profile?smooth(0,1,(time-profile.start)/PROFILE_SECONDS):1;
+  // Taking a key out of an object makes all later look-ups in it slow.
+  const {waves:_,...MEASURED_ENV}=DEFAULT_ENV;
   function environment(env) {
-    const merged={...DEFAULT_ENV,...env};
-    if(hasWaveHeight(env))delete merged.waves;
+    if(!hasWaveHeight(env))return {...DEFAULT_ENV,...env};
+    const merged={...MEASURED_ENV,...env};
+    if('waves' in merged)delete merged.waves;
     return merged;
   }
   // Direct physics probes can still supply their dimensionless wave forcing.
