@@ -52,12 +52,14 @@ test('a following wave accelerates the dinghy on its face and brakes it on its b
   const stretch=P.waveProfileFor(env).period*w.managedPeriod,k=w.k/stretch**2;
   function run(phase,waveHeight,ticks=120){
    const sea={...env,waveHeight};
+   // The sailor sits inside. In 14 m/s from astern the top of a sail of cloth opens past
+   // square and lifts to windward, so from the side deck he rolls her over his way.
    const s=P.createState({boatId:'laser',x:(phase-w.phase)/k,y:-13000,theta,
-    vx:initialSpeed*Math.cos(theta),vy:initialSpeed*Math.sin(theta),sheet:.13,crewPose:2,crewPoseBlend:2},sea);
+    vx:initialSpeed*Math.cos(theta),vy:initialSpeed*Math.sin(theta),sheet:.13,crewPose:1,crewPoseBlend:1},sea);
    const moments=[],weight=P.configFor(s).mass*P.configFor(s).gravity;let push=0,slope=0;
    for(let i=0;i<ticks;i++){
     const steer=P.clamp(P.wrap(s.theta-theta)*2+s.omega*.9,-1,1);
-    P.step(s,{steer,steerDigital:false,crewPose:2},sea,1/60);
+    P.step(s,{steer,steerDigital:false,crewPose:1},sea,1/60);
     if(i<ticks/2)continue;
     moments.push(s.hydro.waveFx);
     // Everything the wave does to the hull, but for the drag of planing, and
