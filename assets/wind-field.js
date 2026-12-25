@@ -275,8 +275,13 @@
     return {exposure:1-(1-sample(0))*vertical,turbulence:sample(2)*vertical};
   }
 
+  // Weight, waves along and across the wind, start, and how the front bends.
+  // The long ones are the gusts proper, a hundred metres and more. The last two
+  // are the cat's paws inside them, thirty to forty metres long: they pass a
+  // boat in some seconds and are the ones a sailor sees come over the water.
   const terms=Object.freeze([
-    [.58,.023,0,0,.82,.010], [.29,.049,.012,1.8,0,0], [.13,.011,-.014,.5,0,0]
+    [.58,.023,0,0,.82,.010], [.29,.049,.012,1.8,0,0], [.13,.011,-.014,.5,0,0],
+    [.11,.152,.084,.9,.9,.037], [.09,.217,-.121,2.6,.8,.029]
   ]);
   const seedPhase=seed=>Math.abs(Math.trunc(Number.isFinite(seed)?seed:CONFIG.seed))%6283*.001;
   // A puff arrives as a sharp front and dies away slowly. The second harmonic

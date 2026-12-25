@@ -1936,11 +1936,15 @@ class SailingScene {
       // A gust reaches the water as a dark patch with fingers drawn out along
       // the wind. The patch itself is the shared wind field that also drives
       // the sails; the stretched sample only frays its edge.
-      vec2 gustOnWater(vec2 p,float speed){
+      vec2 gustOnWater(vec2 p,float speed,float distanceToEye){
         vec2 fan=vec2(dot(p,vec2(-detailAxis.y,detailAxis.x))*.021,dot(p,detailAxis)*.0213-3.*windChopDrift.w);
+        // The outer rings of the sea are far too coarse to carry the pattern of
+        // the wind. There a drawn one goes on to the horizon.
+        float far=smoothstep(300.,430.,distanceToEye);
+        if(far>0.)speed=mix(speed,windSpeed*(1.+gustStrength*clamp(2.2*(texture2D(rippleNormals,fan.yx*vec2(.083,.047),1.6).w*2.-1.),-.8,.8)),far);
         float fingers=(texture2D(rippleNormals,fan,1.5).w*2.-1.)*detailShare;
-        float local=speed*(1.+fingers*(.05+.40*gustStrength));
-        return vec2(local,(local-windSpeed)/(1.8+.55*windSpeed));
+        float local=speed*max(.3,1.+fingers*(.09+.50*gustStrength));
+        return vec2(local,(local-windSpeed)/(1.5+.42*windSpeed));
       }
       // Wavelets from about four metres down to a hand's breadth. Their slope
       // variance follows the local wind (Cox and Munk), so gusts darken the
@@ -2019,9 +2023,9 @@ class SailingScene {
         // facets lean towards the eye and mirror a higher, darker sky.
         vec2 lean=eye.xz*(1.-smoothstep(.05,.55,eye.y));
         vec3 air=vSite.xyz;
-        vec2 gustPatch=gustOnWater(vWorld.xz,air.z);air.z=gustPatch.x;
+        vec2 gustPatch=gustOnWater(vWorld.xz,air.z,distanceToEye);air.z=gustPatch.x;
         // Rougher water shows less sky and more of its own dark body.
-        float gustShade=1.-clamp(gustPatch.y*.62,-.22,.42)*smoothstep(1.,4.,max(windSpeed,air.z));
+        float gustShade=1.-clamp(gustPatch.y*.62,-.26,.46)*smoothstep(1.,4.,max(windSpeed,air.z));
         float farRough=detailShare*rippleSlope(air.z);
         vec3 farNormal=normalize(vec3(-vSlope.x,1.,-vSlope.y)+vec3(lean.x,0.,lean.y)*farRough*1.15);
         float farFresnel=roughFresnel(dot(farNormal,eye),farRough);
