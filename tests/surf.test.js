@@ -47,22 +47,28 @@ test('a following wave accelerates the dinghy on its face and brakes it on its b
   const P=SailPhysics,theta=15*P.DEG;
   const initialSpeed=4.25,waveComponent=0,w=P.WAVE_COMPONENTS[waveComponent];
   const env={...SAILING_GAME.env,boatId:'laser',speed:14,direction:270,waveHeight:2.5,chop:0,wavePeriod:3.85,
-   gusts:0,waveComponent,shelter:false,autoBalance:false,ironsHelp:false,difficulty:'hard'};
+   gusts:0,waveComponent,shelter:false,autoBalance:false,ironsHelp:false,difficulty:'hard',forceDiagnostics:true};
   // The main train alone is .65 m high; the full spectrum around it is 2.5 m.
   const stretch=P.waveProfileFor(env).period*w.managedPeriod,k=w.k/stretch**2;
   function run(phase,waveHeight,ticks=120){
    const sea={...env,waveHeight};
    const s=P.createState({boatId:'laser',x:(phase-w.phase)/k,y:-13000,theta,
     vx:initialSpeed*Math.cos(theta),vy:initialSpeed*Math.sin(theta),sheet:.13,crewPose:2,crewPoseBlend:2},sea);
-   const moments=[];
+   const moments=[],weight=P.configFor(s).mass*P.configFor(s).gravity;let push=0,slope=0;
    for(let i=0;i<ticks;i++){
     const steer=P.clamp(P.wrap(s.theta-theta)*2+s.omega*.9,-1,1);
     P.step(s,{steer,steerDigital:false,crewPose:2},sea,1/60);
-    if(i>=ticks/2)moments.push(s.hydro.waveFx);
+    if(i<ticks/2)continue;
+    moments.push(s.hydro.waveFx);
+    // Everything the wave does to the hull, but for the drag of planing, and
+    // the tilt of the water under her.
+    const {wave,movedWater,planing}=s.forces.ledger,now={...sea,waveCurrent:s.seaState,waveCurrentRate:s.seaStateRate,waveProfile:s.waveProfile};
+    push+=wave.force.x+movedWater.force.x+planing.force.x+s.forces.planingDrag*Math.cos(s.theta);
+    for(let j=-4;j<=4;j++)slope+=P.waveAt(s.x+j*.42*Math.cos(s.theta),s.y+j*.42*Math.sin(s.theta),s.time,now,0).dx/9;
    }
    const instruments=P.instruments(s,null,sea);
    return {along:s.vx,log:instruments.logKnots,ground:instruments.knots,
-    pressure:moments.reduce((sum,v)=>sum+v,0)/moments.length,capsized:s.capsized};
+    pressure:moments.reduce((sum,v)=>sum+v,0)/moments.length,push:push/moments.length,downhill:-weight*slope/moments.length,capsized:s.capsized};
   }
   // Sample the steeper face during its actual push. At two seconds the
   // accumulated sail and resistance changes can already offset that gain.
@@ -70,7 +76,13 @@ test('a following wave accelerates the dinghy on its face and brakes it on its b
    lateFace:run(4.4,2.5),back:run(.7,2.5),flat:run(4.4,0)};
  });
  expect(result.face.along).toBeGreaterThan(result.shortFlat.along+.15);
- expect(result.back.along).toBeLessThan(result.flat.along-.65);
+ // This asked for .65 while the water that sinks behind a crest dragged her
+ // down with it: 173 N held her back and she lost .82 m/s, but her weight along
+ // the slope is 118 N. Now 121 N hold her back and she loses .43. The next
+ // lines ask for that weight itself, on the face as on the back.
+ expect(result.back.along,JSON.stringify(result)).toBeLessThan(result.flat.along-.35);
+ for(const run of [result.face,result.lateFace,result.back])
+  expect(Math.abs(run.push/run.downhill-1),JSON.stringify(run)).toBeLessThan(.1);
  expect(result.face.pressure).toBeGreaterThan(30);
  expect(result.lateFace.pressure).toBeGreaterThan(30);
  expect(result.back.pressure).toBeLessThan(-30);

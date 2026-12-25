@@ -1542,9 +1542,8 @@ function hullStrips(model){
    for(let n=0;n<=STRIP_AREAS;n++){const a=Math.max(0,n-1),z=Math.min(STRIP_AREAS,n+1);growth[n]=Math.max(0,mass[z]-mass[a])/Math.max(1e-3,t[z]-t[a]);}
    strip.mass.push(mass);strip.growth.push(growth);strip.damping.push(damping);
   }
-  strip.rest.damping=atRest(strip,strip.damping[0]);
  }
- data={strips,frequency:w,water,draught:(c.mass/c.waterDensity-(c.ballastVolume??0))/plane};
+ data={strips,frequency:w,water};
  stripCache.set(c.id,data);
  return data;
 }
@@ -1564,17 +1563,17 @@ function sliceBuffer(c){
 // way in also accelerates new water, and that is the blow of a landing bow.
 const NO_MOVED_WATER=Object.freeze({x:0,y:0,up:0,roll:0,pitch:0,yaw:0,entry:0});
 function movedWater(s,c,a,slices,cg,inertia,load,h,damping){
- const {strips,draught,frequency}=hullStrips(c),n=strips.length,g=c.gravity,rho=c.waterDensity;
+ const {strips,frequency}=hullStrips(c),n=strips.length,g=c.gravity,rho=c.waterDensity;
  const heel=Math.abs(wrap(s.heel)),at=Math.min(STRIP_HEELS-1.001,Math.min(heel,PI-heel)/STRIP_HEEL_STEP),hi=Math.floor(at),hf=at-hi;
  const cp=Math.cos(s.pitch),sp=Math.sin(s.pitch);
  const vx=s.vx-(s.waterX||0),vy=s.vy-(s.waterY||0),way=vx*a.fx+vy*a.fy;
  // Past planing speed planingLoad already holds the lift that comes from this
  // stream of water.
  const flow=Math.max(0,way)*(c.planing?1-smooth(.50,.85,way/Math.sqrt(g*c.length)):1);
- // A hull that runs with her bow up presses the water down all along. The part
- // of it that is steady, her mean trim over three swings, sends out no waves.
- const steady=flow*sp,mean=s.meanPitch??s.pitch,quiet=flow*Math.sin(mean);
- s.meanPitch=mean+(s.pitch-mean)*(1-Math.exp(-h*frequency/(6*PI)));
+ // A hull that runs with her bow up presses the water down all along. One that
+ // rides down the face of a wave at the wave's own speed does not: the water
+ // there rises just as fast as she would press it down.
+ const press=Math.max(0,way)*sp;
  const centre=bodyOffset(s,cg),wet=[];
  // Under a wave its slope and the rise of the water keep step, and their ratio
  // is the wave's speed. Sums over the hull give speed and bearing at any instant.
@@ -1586,18 +1585,21 @@ function movedWater(s,c,a,slices,cg,inertia,load,h,damping){
   // way through it.
   own+=volume*vz*vz;met+=volume*vz*(vz+sx*vx+sy*vy);steep+=volume*(sx*sx+sy*sy);along-=volume*vz*(sx*a.fx+sy*a.fy);
  }
- // The slices that meet a wave first take part of its energy, so the next ones
- // meet a lower wave. Short waves are spent on the first metres; waves longer
- // than the hull are filled up again from the sides, over about a sixth of
- // their length.
+ // The slices that meet a wave first throw part of it aside, so the next ones
+ // meet a lower wave. What is left of its energy falls as one over the way it
+ // has run along the hull, as in head seas on a long body (Ursell 1968), and
+ // less at speed, when new water keeps coming. A wave she rides along with is
+ // not thrown aside at all. The push that remains in short waves, a third of
+ // what separate slices would give, is what the waves they send out together
+ // carry away (Maruo 1960). `pass` is how fast the wave passes her, over its
+ // own speed.
  const celerity=Math.sqrt(own/(steep||1)),k=celerity>.05?g/celerity**2:0,bearing=along/(Math.sqrt(own*steep)||1);
- const supply=k?rho*g*Math.max(.1*celerity,.5*celerity-bearing*way)*Math.exp(k*draught)/(g*k):0;
- let taken=0;
+ const pass=own?met/own:1,overtaken=Math.max(0,pass)**2;
+ const fresh=k*Math.abs(bearing)*(pass>1?1/(1+.6*(pass-1)):overtaken);
  const shade=new Float64Array(n).fill(1);
- if(k)for(let m=0;m<n;m++){
-  const i=bearing<0?n-1-m:m,o=i*SLICE,strip=strips[i];if(slices[o]<=1e-7)continue;
-  shade[i]=Math.exp(-taken);
-  taken+=.5*Math.abs(bearing)*strip.dx*strip.rest.damping/(supply*(strip.rest.breadth+1/k));
+ if(fresh)for(let m=0,run=0;m<n;m++){
+  const i=bearing<0?n-1-m:m;if(slices[i*SLICE]<=1e-7)continue;
+  shade[i]=1/(1+fresh*(run+.5*strips[i].dx));run+=strips[i].dx;
  }
  for(let i=0;i<n;i++){
   const o=i*SLICE,volume=slices[o];
@@ -1610,8 +1612,15 @@ function movedWater(s,c,a,slices,cg,inertia,load,h,damping){
   const mass=read(strip.mass)*strip.dx,closing=vz+slopeX*vx+slopeY*vy-hull;
   wet.push({f,r,up,roll:roll-centre.dHeel,pitch:pitch-centre.dPitch,vz,az,slopeX,slopeY,mass,
    entry:read(strip.growth)*strip.dx*Math.max(0,closing),wave:read(strip.damping)*strip.dx*damping,
-   swing:vz-hull,still:vz-hull+steady,float:rho*g*volume,dx:strip.dx});
+   still:vz-hull+press,float:rho*g*volume,dx:strip.dx});
  }
+ // Waves are only sent out by what changes within about one of her own swings:
+ // the damping of a floating body falls to nothing for slow motions.
+ let mass=0,inflow=0;
+ for(const w of wet)if(w){mass+=w.mass;inflow+=w.mass*w.still;}
+ inflow/=mass||1;
+ const quiet=s.meanInflow??0;
+ s.meanInflow=quiet+(inflow-quiet)*(1-Math.exp(-h*frequency/(2*PI)));
  // Unknowns: acceleration of heave, roll and pitch about the centre of mass.
  const M=[[inertia.mass,0,0],[0,inertia.roll,0],[0,0,inertia.pitch]],Q=[load.up,load.roll,load.pitch];
  const put=(row,column,coefficient)=>{ // force on slice `row` from the motion of slice `column`
@@ -1630,7 +1639,10 @@ function movedWater(s,c,a,slices,cg,inertia,load,h,damping){
   if(ahead)put(w,ahead,-h*stream*ahead.mass);
  }
  const [p,q,r]=solve3(M,Q),rate=w=>p+w.roll*q+w.pitch*r;
- const share=met>own?own/met:1;
+ // Of what she meets, this much is the wave's own travel. In a following sea
+ // the waves the slices send out cancel each other, and next to nothing of
+ // their push is left (Maruo 1960).
+ const share=pass>1?1/pass:overtaken;
  const total={...NO_MOVED_WATER};
  for(let i=0;i<n;i++){
   const w=wet[i];if(!w)continue;
