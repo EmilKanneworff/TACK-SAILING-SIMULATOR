@@ -1581,6 +1581,7 @@ if(typeof module!=='undefined'&&module.exports)module.exports=SailingMap;
 <script src="assets/foam-map.js"></script>
 <script src="assets/slow-wake.js"></script>
 <script src="assets/spray-sheet.js"></script>
+<script src="assets/bow-roller.js"></script>
 <script src="assets/film.js"></script>
 <script src="assets/ultra.js"></script>
 <script>
@@ -1966,7 +1967,7 @@ class SailingScene {
         vec2 carried=p+.55*vSlope;
         vec4 a=texture2D(shortSea0,carried/41.3,-.5),b=texture2D(shortSea1,carried/9.7,-.7);
         shortLift=vec2(a.w,b.w);
-        float open=smoothstep(0.,.35,vOpen);
+        float open=smoothstep(0.,.25,vOpen);
         vec2 field=a.xy*1.50*mix(.10,1.,open)+b.xy*1.70*(1.+.35*a.w)*mix(.34,1.,open);
         // A browser that cannot draw the moving pieces gets the still ones.
         if(shortSeaDrawn<.5)field=2.1*wavelets2(carried,.1).xy*mix(.34,1.,open);
@@ -2032,7 +2033,7 @@ class SailingScene {
         // Inside a harbour the quays keep most of the wind off the water. It has
         // a hundred metres to work on, which raises ripples a hand long and no
         // more (JONSWAP growth), so the basin mirrors what stands round it.
-        air.z*=mix(.55,1.,smoothstep(0.,.5,vOpen));
+        air.z*=mix(.55,1.,smoothstep(0.,.15,vOpen));
         float farRough=detailShare*rippleSlope(air.z);
         vec3 farNormal=normalize(vec3(-vSlope.x,1.,-vSlope.y)+vec3(lean.x,0.,lean.y)*farRough*1.15);
         float farFresnel=roughFresnel(dot(farNormal,eye),farRough);
@@ -4705,6 +4706,7 @@ class SailingScene {
     }));
     this.foamPoints.frustumCulled=false;this.foamPoints.renderOrder=4;this.scene.add(this.foamPoints);
     this.spraySheet=new global.SailingSpraySheet(this);
+    if(!this.isMotor)this.bowRoller=new global.SailingBowRoller(this);
     const cg=new T.BufferGeometry(),capacity=2*2*30*12;
     cg.setAttribute('position',new T.BufferAttribute(new Float32Array(capacity*3),3).setUsage(T.DynamicDrawUsage));
     cg.setAttribute('alpha',new T.BufferAttribute(new Float32Array(capacity),1).setUsage(T.DynamicDrawUsage));
@@ -4938,7 +4940,7 @@ class SailingScene {
     this.updateSailDrip(s,fx);
     this.updateRailWash(s,fx,env);
     this.spraySheet.mesh.visible=this.foamPoints.visible;
-    if(old!==fx)this.spraySheet.clear();
+    if(old!==fx){this.spraySheet.clear();this.bowRoller?.clear();}
     if(this.foamPoints.visible)this.updateStrutSheets(s,fx);
     if(!s.recovering&&!s.capsized&&this.foamPoints.visible){
       fx.emitted??={};
@@ -5216,6 +5218,7 @@ class SailingScene {
       finish(0);finish(1);
       this.releaseHullSpray(s,fx,spray,hullIndex,railSpray,way,(last-first)/resolution);
     }
+    this.bowRoller?.update(s,fx.hullSpray,(last-first)/resolution,way);
     geometry.setDrawRange(0,count);
     for(const attr of Object.values(geometry.attributes))attr.needsUpdate=true;
   }
