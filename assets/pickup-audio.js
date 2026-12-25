@@ -1,6 +1,6 @@
-/* Sound of the pickup, synthesised without samples: a four-cylinder diesel, its
- * exhaust above and under water, and the tyres on dry concrete, on the wet ramp
- * and in the water. Every level follows a number from the physics.
+/* Sound of the pickup: a four-cylinder diesel, its exhaust above and under water,
+ * and the tyres on dry concrete, on the wet ramp and in the water. Every level
+ * follows a number from the physics. Recordings lie over it when they are there.
  */
 (function(global){
 'use strict';
@@ -44,8 +44,8 @@ function bubbles(){
  return level(out,.22);
 }
 function hiss(){const out=new Float32Array(RATE*3),noise=random(90211);for(let i=0;i<out.length;i++)out[i]=noise();return level(out,.22);}
-function create(ctx,destination){
- let g=null,quiet=0;const LOOPS={};
+function create(ctx,destination,sound){
+ let g=null,quiet=0,taped=null,empty=0;const LOOPS={};
  function build(){
   const sources=[],nodes=[],put=n=>{nodes.push(n);return n;};
   const gain=(to,value=0)=>{const n=put(ctx.createGain());n.gain.value=value;n.connect(to);return n;};
@@ -61,19 +61,20 @@ function create(ctx,destination){
   return {output,exhaust,muffle,knock,push,rap,gulp,blow,roll,tread,spray,wash,surge,turbo,wheel,sources,nodes};
  }
  const to=(param,value,seconds)=>param.setTargetAtTime(value,ctx.currentTime,seconds);
- function stop(){if(!g)return;for(const s of g.sources)s.stop();for(const n of [...g.sources,...g.nodes])n.disconnect();g=null;quiet=0;}
+ function stop(){if(!g)return;taped?.stop();taped=null;for(const s of g.sources)s.stop();for(const n of [...g.sources,...g.nodes])n.disconnect();g=null;quiet=0;}
  return {
-  update(car,volume){
+  // `left` when nobody is in her: then the engine is switched off.
+  update(car,volume,left){
    const now=ctx.currentTime;
    // Faded out, it is taken apart, and costs nothing until it is needed again.
    if(!car||!(volume>0)){if(!g)return;if(!quiet){to(g.output.gain,0,.06);quiet=now+.5;}else if(now>quiet)stop();return;}
-   if(!g){g=build();g.output.connect(destination);}quiet=0;
-   const h=heed(car),dry=1-h.pipe,beat=Math.max(.35,h.beat*30/IDLE)*(1+.006*Math.sin(now*3.1)+.004*Math.sin(now*7.7));
+   if(!g){g=build();g.output.connect(destination);empty=left?now-9:0;taped=sound&&global.TackPickupRecordings?.engine(ctx,g.output,sound);}quiet=0;
+   empty=left&&Math.abs(car.speed)<.2?empty||now:0;const off=empty&&now-empty>1.2,h=heed(car);if(off)h.running=0;const own=taped?taped.update(h,car.rpm,!car.stalled&&!off,car.gear<0):1,dry=1-h.pipe,beat=Math.max(.35,h.beat*30/IDLE)*(1+.006*Math.sin(now*3.1)+.004*Math.sin(now*7.7));
    to(g.output.gain,volume,.06);
    to(g.push.playbackRate,beat,.05);to(g.rap.playbackRate,beat,.05);
    // Under water the pulses are choked: dull and weak, and the gulps take over.
-   to(g.exhaust.gain,h.running*(.62+.20*h.share+.42*h.load)*mix(.38,1,dry),.05);to(g.muffle.frequency,mix(170,380+420*h.share+480*h.load,dry),.05);
-   to(g.knock.gain,h.running*(.13+.05*h.share+.10*h.load),.08);
+   to(g.exhaust.gain,own*h.running*(.62+.20*h.share+.42*h.load)*mix(.38,1,dry),.05);to(g.muffle.frequency,mix(170,380+420*h.share+480*h.load,dry),.05);
+   to(g.knock.gain,own*h.running*(.13+.05*h.share+.10*h.load),.08);
    to(g.gulp.gain,h.running*h.pipe*(.62+.35*h.share+.30*h.load),.04);to(g.blow.playbackRate,.85+.45*h.share+.25*h.load,.08);
    to(g.turbo.gain,h.running*.55*h.share*(.35+.65*h.load),.25);to(g.wheel.frequency,1700+2600*h.share,.25);
    // Tyres: a hum on dry concrete, a hiss where it is wet, and a wash in water.

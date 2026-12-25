@@ -294,10 +294,10 @@
     }
     sound(ctx,master,volume){
       const s=this.state,t=s?.tow,running=t&&!t.parked;if(!running&&!this.diesel)return;
-      this.small??=global.TackLaunchAudio?.create(ctx,master);this.small?.update(running?t:null,volume*.5,this.splashed,this.splashSize);
+      this.small??=global.TackLaunchAudio?.create(ctx,master,this.recording);this.small?.update(running?t:null,volume*.5,this.splashed,this.splashSize);
       // From the helm the car is heard at its distance, and soon not at all.
       const away=t?.aboard?Math.hypot(s.x-t.car.x,s.y-t.car.y):0;
-      this.diesel??=global.TackPickupAudio?.create(ctx,master);this.diesel?.update(running?t.car:null,volume*.5*Math.max(0,1/(1+away/9)-.08));
+      this.diesel??=global.TackPickupAudio?.create(ctx,master,this.recording);this.diesel?.update(running?t.car:null,volume*.5*Math.max(0,1/(1+away/9)-.08),t?.aboard);
     }
   }
   const angle=t=>Math.atan2(Math.sin(t.car.theta-t.trailer.theta),Math.cos(t.car.theta-t.trailer.theta));
