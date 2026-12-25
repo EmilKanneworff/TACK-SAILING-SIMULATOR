@@ -1,0 +1,67 @@
+'use strict';
+// Runs every boat into every kind of thing. What counts as inside is measured
+// by fixtures/drawn-world.js, which knows only what is drawn.
+//   node --test tests/contact.test.js                 a cut through the table
+//   CONTACT=all node --test tests/contact.test.js     all of it, some ten minutes
+const test = require('node:test'), assert = require('node:assert/strict');
+const { createSimulation } = require('../assets/simulation/node');
+const { drawnWorld } = require('./fixtures/drawn-world'), { bumper, CALM, BARE, WAYS, KNOT } = require('./fixtures/bump');
+const sim = createSimulation(), W = drawnWorld(sim), H = bumper(sim, W), B = sim.profiles, P = sim.physics, C = sim.contact, FULL = process.env.CONTACT === 'all';
+const TOP = { laser: 9, dinghy: 12, yacht: 10, ac75: 50, ac72: 44, ferry: 10, rib: 62, jetski: 66, mahogni: 40, windsurfer: 32 }, BOATS = Object.keys(TOP);
+const HARD = ['quay', 'revetment', 'pier', 'pier end', 'pile', 'mole', 'mole end', 'moored boat', 'moored boat end', 'beacon', 'small pier', 'small mole', 'small quay', 'small boat'];
+const D = Math.PI / 180, dt = 1 / 60, speedOf = s => Math.hypot(s.vx, s.vy);
+
+// ---- Shapes ----------------------------------------------------------------
+test('what collides is what is drawn, without walls that cannot be seen', () => {
+  let solid = 0, clear = 0;
+  for (const q of W.solids) {
+    if (q.afloat || q.what === 'mast' || q.what === 'platform') continue;
+    const z = Math.min(q.high - .06, Math.max(q.low + .06, .3)), at = `${q.what} at ${q.x.toFixed(1)}, ${q.y.toFixed(1)}`;
+    // Its middle is hard, and a quay just behind its face.
+    const [x, y] = q.face ? [0, 1].map(i => (q.ring[2][i] + q.ring[3][i]) / 2 * .95 + [q.x, q.y][i] * .05) : [q.x, q.y];
+    assert.ok(C.solidAt(x, y, z), `${at}: one sails through it`); solid++;
+    // Half a metre outside its outline there is water, unless something else is drawn there.
+    for (let k = 0; k < 8; k++) {
+      const a = k * Math.PI / 4, far = (q.r || q.reach) + .5, u = q.x + far * Math.cos(a), v = q.y + far * Math.sin(a);
+      if (W.near(u, v).some(o => W.depth(o, u, v, z) || o.reach && W.depth(o, u + .3, v, z) + W.depth(o, u - .3, v, z) + W.depth(o, u, v + .3, z) + W.depth(o, u, v - .3, z)) || sim.terrain.heightAt(u, v) > -.5) continue;
+      const hit = C.solidAt(u, v, z);
+      assert.ok(!hit || hit.penetration < .25 || hit.what === 'stone', `${at}: a wall that is not drawn, ${JSON.stringify(hit)}`); clear++;
+    }
+  }
+  assert.ok(solid > 400 && clear > 1000, `${solid} solids, ${clear} open places`);
+});
+
+test('there is room under a jetty and between its piles, as one sees it', () => {
+  const pier = W.solids.filter(q => q.what === 'pier' && q.reach > 6), open = [];
+  for (const q of pier) {
+    const c = Math.cos(q.angle), s = Math.sin(q.angle);
+    for (let u = -q.reach + 1; u < q.reach - 1; u += .5) {
+      const x = q.x + u * c, y = q.y + u * s; if (sim.terrain.heightAt(x, y) > -1) continue;
+      assert.ok(C.solidAt(x, y, .9), 'the planks are hard');
+      if (!C.solidAt(x, y, .3)) open.push([x, y]);
+    }
+  }
+  assert.ok(open.length > 100, `${open.length} places under the planks`);
+});
+
+// ---- Every boat into every thing -------------------------------------------
+// The tubes of the RIB are pressed in before they stop her.
+const GIVE = { rib: .32 };
+function verdict(id, kind, way, kn) {
+  const spot = H.find(id, kind, way); if (!spot) return null;
+  const speed = kn / KNOT, seconds = kn < 3 ? 5 : 3, r = H.run(id, spot, speed, { seconds }), free = H.open(id, way, speed, seconds), at = `${id} into ${kind}, ${way}, ${kn} knots`, give = GIVE[id] || 0;
+  assert.equal(r.broke, false, `${at}: the numbers broke down`);
+  assert.ok(r.deep <= .12 + give, `${at}: ${r.part} ${r.deep.toFixed(2)} m inside ${r.what}`);
+  assert.ok(r.left <= .06 + give / 2, `${at}: left ${r.left.toFixed(2)} m inside ${r.leftIn}`);
+  assert.ok(r.fast <= Math.max(speed, free.fast) + .25, `${at}: ${speed.toFixed(1)} m/s became ${r.fast.toFixed(1)}`);
+  assert.ok(r.lift <= Math.max(.35, free.lift + .3), `${at}: lifted ${r.lift.toFixed(2)} m`);
+  return r;
+}
+for (const id of BOATS) test(`${id}: nothing lets her through, holds her fast or throws her`, () => {
+  let met = 0;
+  for (const kind of HARD) for (const way of FULL ? WAYS : ['slant', 'ahead']) for (const kn of FULL ? [1, 5, 20, TOP[id]] : way === 'ahead' ? [5] : [TOP[id]]) {
+    if (way === 'sideways' && kn > 5 || way === 'astern' && kn > 10) continue;
+    if (verdict(id, kind, way, kn)?.touched) met++;
+  }
+  assert.ok(met > (FULL ? 60 : 14), `${met} meetings`);
+});

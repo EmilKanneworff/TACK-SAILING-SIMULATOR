@@ -60,6 +60,8 @@ export interface FieldInputs {
   crewPose?: CrewPose;
   autoBalance?: boolean;
   autoRecovery?: boolean;
+  /** The buoys of the course. A boat that runs into one pushes it aside. */
+  marks?: { id: string; x: number; y: number; scale?: number; role?: string }[];
 }
 
 export interface WaterSample {
@@ -184,8 +186,9 @@ export interface RuntimeComponents {
   };
   /** Presses the fenders between two boats and writes down knocks. */
   SailingGear?: object;
-  FriVindCollisions: {
-    resolve(entries: { id: string; state: BoatState }[], boats: RuntimeComponents['SailingBoats'],
+  /** Everything solid: quays, piles, the bed and the other boats. */
+  SailingContact: {
+    meet(entries: { id: string; state: BoatState }[], boats: RuntimeComponents['SailingBoats'],
       gear?: object): {
       pairs: object[];
       touched: Set<string>;

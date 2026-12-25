@@ -861,14 +861,16 @@ function knock(s,c,hit,dt){
   t.n++;t.energy=0;t.last={soft,against:hit.against,side:hit.side,x:hit.x,speed:Math.max(0,hit.closing),energy:.5*behind*hit.closing**2,mass,force:0,kick:0,nx:hit.nx,ny:hit.ny,marked:false};
  }
  const l=t.last;
+ // For the sound and the spray: which part of her, what it is made of, and where.
+ if(hit.part&&hit.force>=l.force){l.part=hit.part;l.material=hit.material;l.at=hit.at;}
  t.energy=t.energy*Math.exp(-(now-t.at)/.5)+hit.work;
  t.load=hit.force/mass;t.slide=Math.abs(hit.slide);
  l.kick+=hit.force/mass*dt;l.force=Math.max(l.force,hit.force);
  t.at=now;if(soft)return t;
  t.hull=now;
  // A pile is narrower than a quay, and bites with half the energy.
- const thin=hit.against==='pile',need=MARK[c.id]*(thin?.5:1),z=hit.z||0,near=t.marks.find(m=>m.side===hit.side&&m.z===z&&Math.abs(hit.x-m.x)<m.length/2+.25);
- if(t.energy>need){
+ const thin=hit.thin??hit.against==='pile',need=MARK[c.id]*(thin?.5:1),z=hit.z||0,near=t.marks.find(m=>m.side===hit.side&&m.z===z&&Math.abs(hit.x-m.x)<m.length/2+.25);
+ if(t.energy>need&&(!hit.part||hit.part==='hull')){
   const deep=clamp(Math.sqrt(t.energy/need)/6,.15,1),length=(thin?.1+.2*deep:.2+.7*deep)*Math.sqrt(c.length/10);
   if(!near){
    if(t.marks.length>=MOST_MARKS)t.marks.splice(t.marks.reduce((least,m,i,all)=>m.deep<all[least].deep?i:least,0),1);
