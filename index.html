@@ -1922,6 +1922,27 @@ class SailingScene {
       uniform float wakeBreak;varying vec3 vWorld;varying vec2 vSlope;varying float vCurvature,vWake,vSpread;
       ${this.skyProjection}
       float hashWater(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
+      #ifdef TACK_RACE
+      // Bubbles of water in a boil, seen from above. Each comes up at a place and a
+      // moment of its own. The slope, the rim it pushes the foam to, its smooth top.
+      vec4 boils(vec2 p,float size,float pace,vec2 run){
+        vec2 q=p/size,home=floor(q);vec4 sum=vec4(0.);
+        for(int j=-1;j<=1;j++)for(int i=-1;i<=1;i++){
+          vec2 cell=home+vec2(float(i),float(j));float seed=hashWater(cell),beat=time*pace*(.7+.6*seed)+seed*17.,n=floor(beat),t=beat-n;
+          float a=hashWater(cell+n*7.3+1.7),b=hashWater(cell.yx+n*3.1+9.2);
+          vec2 d=q-cell-.5-.62*(vec2(a,b)-.5)-clamp(run*.16/size,-.35,.35)*(t-.5);
+          float R=(.24+.30*a*b+.12*seed)*(.45+.75*sqrt(t)),up=smoothstep(0.,.16,t)*(1.-smoothstep(.40,1.,t)),r=length(d)/R;
+          if(r<1.6){
+            float side=max(0.,1.-r*r);
+            sum.xy-=d/R*side*up*.62;
+            float rim=(r-1.05)/.20;sum.z=max(sum.z,up*exp(-rim*rim));sum.w=max(sum.w,up*(1.-smoothstep(.60,1.,r)));
+          }
+        }
+        return sum;
+      }
+      #else
+      vec4 boils(vec2 p,float size,float pace,vec2 run){return vec4(0.);}
+      #endif
       // Below about a metre and a half a second the air only strokes the surface
       // and the water stays glassy. Above that the wavelets rise quickly.
       float rippleSlope(float speed){
@@ -2111,14 +2132,27 @@ class SailingScene {
         // The race of a propeller. Its domes stand up as smooth, glassy backs, and
         // the air it has dragged down shines pale green from under the surface.
         float glassy=0.,cloud=0.,bubbles=0.;vec2 heave=vec2(0.),run=vec2(0.);
+        float popping=0.;
         if(raceFrame.w>0.&&distanceToEye<190.){
           vec4 race=raceAt(vWorld.xz);bubbles=race.w;cloud=1.-exp(-bubbles);run=race.xy;
           if(abs(race.z)>.0004||race.w>.01){
             float e=max(.14,.6*raceFrame.w);
             heave=vec2(raceAt(vWorld.xz+vec2(e,0.)).z-raceAt(vWorld.xz-vec2(e,0.)).z,raceAt(vWorld.xz+vec2(0.,e)).z-raceAt(vWorld.xz-vec2(0.,e)).z)/(2.*e);
-            glassy=smoothstep(.006,.05,race.z);
+            glassy=smoothstep(.004,.03,race.z);
+          }
+          // Where it runs hard at the surface the water boils: round bubbles of
+          // water come up, spread, meet and are gone again within a second.
+          float hard=smoothstep(.10,.9,length(run))*smoothstep(.02,.22,cloud)*(1.-smoothstep(38.,75.,distanceToEye));
+          if(hard>.01){
+            // No bubble is quite round: the eddies pull each out of shape.
+            vec2 bent=tornWater(vWorld.xz+vec2(time*.21,0.),2.9,0.).zw*.13;
+            vec4 boil=boils(vWorld.xz+bent,1.15,1.05,run);
+            if(waterDetail>.6)boil+=.8*boils(vWorld.zx+7.7+bent.yx*.7,.52,1.7,run.yx).yxzw;
+            heave+=hard*boil.xy;popping=hard*min(1.,boil.w);glassy=max(glassy,.85*popping);
+            laid.xy=max(laid.xy*(1.-.80*popping),hard*vec2(.34,.48)*min(1.,boil.z));
           }
         }
+        churned=churned||bubbles>.004;
         if(churned){
           float moved=waterDetail>.9?smoothstep(.10,.35,length(run)):0.;
           if(moved<1.){
@@ -2128,6 +2162,9 @@ class SailingScene {
           if(moved>0.){
             // In a race the threads run with the water and are drawn out by it. Two
             // sets take turns, so none of them is carried too far from its place.
+            // They follow the race as a whole. The water that spreads from one small
+            // dome would wind them up into rings round it.
+            run=.25*(raceAt(vWorld.xz+vec2(.95,.40)).xy+raceAt(vWorld.xz-vec2(.95,.40)).xy+raceAt(vWorld.xz+vec2(-.40,.95)).xy+raceAt(vWorld.xz-vec2(-.40,.95)).xy);
             float beat=time/1.15,one=fract(beat),two=fract(beat+.5),k=abs(1.-2.*one),even=1./sqrt(k*k+(1.-k)*(1.-k));
             vec2 a=onFoam-run*(one-.5)*1.15+11.3*floor(beat),b=onFoam-run*(two-.5)*1.15+11.3*floor(beat+.5)+5.1;
             vec4 la=tornWater(a,6.1,0.),lb=tornWater(b,6.1,0.);
@@ -2136,7 +2173,11 @@ class SailingScene {
           }
           grain.zw=vec2(-grain.w,grain.z);
           // The air comes up in billows, thick here and thin there.
-          if(bubbles>.004)cloud=1.-exp(-bubbles*exp(.68*lumps.x+.20*grain.y-.25));
+          // Its own eddies fold the edge of the cloud in and out.
+          if(raceFrame.w>0.&&distanceToEye<190.){
+            bubbles=raceAt(vWorld.xz+.30*lumps.zw+.13*grain.zw).w;
+            cloud=1.-exp(-bubbles*exp(.80*lumps.x+.34*grain.y-.30));
+          }
           float close=1.-smoothstep(20.,90.,distanceToEye);
           small*=1.-.55*laid.z;
           small+=(lumps.zw*.07+grain.zw*.13*close)*laid.z*(1.-.6*glassy);
@@ -2247,11 +2288,14 @@ class SailingScene {
         float backlit=.25+.75*max(0.,-dot(normalize(eye.xz+1e-4),normalize(sunDir.xz)));
         body+=nearColor*vec3(.10,.115,.085)*crest*backlit*sunStrength*(.4+.6*max(0.,1.-eye.y));
         float roughness=.045+.30*rough+.033*disturbed+.09*smoothstep(16.,98.,distanceToEye);
+        // Where the ripples are drawn, each facet mirrors the sun sharply.
+        roughness*=mix(.55,1.,smoothstep(8.,45.,distanceToEye));
         // A smooth wavelet does not flash as one sheet: ripples a finger wide
         // break the sun into sparks.
         vec3 facet=optical;
-        if(waterDetail>.6&&distanceToEye<90.&&dot(reflected,sunDir)>.75){
-          vec2 fine=wavelets2(vWorld.xz*5.7+small,-.3).xy*rippleSlope(air.z)*1.3*(1.-smoothstep(40.,90.,distanceToEye));
+        float toSun=dot(reflected,sunDir);
+        if(waterDetail>.6&&distanceToEye<90.&&toSun>.75){
+          vec2 fine=wavelets2(vWorld.xz*5.7+small,-.3).xy*rippleSlope(air.z)*1.3*(1.-smoothstep(40.,90.,distanceToEye))*smoothstep(.75,.92,toSun);
           facet=normalize(optical-vec3(fine.x,0.,fine.y));
         }
         vec3 glint=sunTint*sunGlint(facet,eye,roughness)*sunStrength*pastBoat*(1.-smoothstep(170.,650.,distanceToEye));
@@ -2303,11 +2347,11 @@ class SailingScene {
           // together, with pale water full of fine air in the meshes.
           float strung=(1.-veiled)*smoothstep(.04,.35,stirred);
           fresh*=1.-.80*strung;
-          vec3 share=mix(vec3(.30,.84,.45),vec3(.66,.60,.42),fresh);share=mix(share,vec3(.88,.52,.13),smoothstep(.15,.8,length(run)));share=mix(share,vec3(.62,.74,.22),.7*strung);
+          vec3 share=mix(vec3(.30,.84,.45),vec3(.66,.60,.42),fresh);share=mix(share,vec3(.93,.42,.06),smoothstep(.15,.8,length(run)));share=mix(share,vec3(.62,.74,.22),.7*strung);
           float clumped=fresh*(1.-.75*veiled);
           float field=(share.x*lumps.x+share.y*mix(grain.y,grain.x,clumped)+share.z*mix(speck.y,speck.x,clumped))/(waterDetail>.8?1.:.90);
           float over=field-foamLevel(white*(1.-.28*strung)),soft=mix(.42,1.7,blurred)+.30*smoothstep(8.,30.,distanceToEye)+.55*smoothstep(.05,.5,stirred)*(1.-blurred);
-          soft+=(.55*veiled-.30*strung)*(1.-blurred);
+          soft+=(.90*veiled-.30*strung)*(1.-blurred);
           float cover=smoothstep(-soft,soft,over)*smoothstep(.012,.07,white);
           // Thick foam hides the water. A thin film lets it through.
           float thick=clamp(.30+.45*laid.x+.42*over,.12,1.)*(1.-.22*veiled-.20*strung);
@@ -2965,6 +3009,7 @@ class SailingScene {
       vertexShader:'attribute float opacity;varying float vA;varying float vDist;void main(){vec4 w=modelMatrix*vec4(position,1.);vDist=length(cameraPosition-w.xyz);vA=opacity;gl_Position=projectionMatrix*viewMatrix*w;}',
       fragmentShader:'uniform float strength;uniform float fogDensity;uniform vec3 color;varying float vA;varying float vDist;void main(){float haze=exp(-fogDensity*fogDensity*vDist*vDist);gl_FragColor=vec4(color,vA*strength*haze);\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n}'});
     this.rainLines=new T.LineSegments(geo,mat);this.rainLines.frustumCulled=false;this.rainLines.renderOrder=3;this.rainLines.visible=false;this.scene.add(this.rainLines);
+    this.whiteLight=new T.Color(1,1,1);
     const lin=c=>new T.Color(c).toArray();this.clearAtmosphere={rain:0,fog:0,clouds:.18,fogDensity:.00013,sunIntensity:2.8,hemiIntensity:1.80,exposure:1.04,sunElevation:.75,sunWarmth:0,
       skyTop:lin('#438ebd'),skyBottom:lin('#c5e0ed'),waterNear:lin('#2f6f68'),waterDeep:lin('#3a5a58'),horizon:lin('#9abaca'),sunColor:lin('#fff0d6'),hemiSky:lin('#d3edff'),hemiGround:lin('#32716f'),cloudColor:lin('#f1f4ec')};
   }
@@ -2995,6 +3040,8 @@ class SailingScene {
     const sunDistance=1000;
     this.sunSprite.position.copy(this.V(s.x,0,-s.y)).addScaledVector(sd,sunDistance);this.sunSprite.scale.setScalar(sunDistance*(.17+.08*a.sunWarmth));this.sunSprite.material.opacity=(1-photoMix)*clamp((1-a.clouds*.94)*(1-a.fog*.65),0,1);set(this.sunSprite.material.color,a.sunColor,this.clearAtmosphere.sunColor);
     set(this.waterUniforms.nearColor.value,a.waterNear,this.clearAtmosphere.waterNear);set(this.waterUniforms.deepColor.value,a.waterDeep,this.clearAtmosphere.waterDeep);set(this.waterUniforms.horizonColor.value,a.horizon,this.clearAtmosphere.horizon);set(this.waterUniforms.sunTint.value,a.sunColor,this.clearAtmosphere.sunColor);
+    // The mirrored sun is nearly white high in the sky. Only a low sun is yellow in the water.
+    this.waterUniforms.sunTint.value.lerp(this.whiteLight,.65*(1-a.sunWarmth));
     this.waterUniforms.sunStrength.value=this.sun.intensity/3.1;
     // In sunshine the direct light stands out from the light of the sky, so
     // shapes and shadows show. Under cloud the light comes from everywhere.
