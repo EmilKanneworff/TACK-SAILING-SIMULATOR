@@ -14,7 +14,7 @@
   /** @param {RuntimeComponents} components */
   function createRuntime(components) {
     const { SailPhysics, SailingBoats, SailingSettings, SailingWind, SailingWeather,
-      SailingRecovery, SailingGear, SailingCloth, FriVindCollisions } = components;
+      SailingRecovery, SailingGear, SailingTow, SailingCloth, FriVindCollisions } = components;
 
     /**
      * @param {BoatId} profile
@@ -57,7 +57,12 @@
         actual = SailingSettings.advanceWind(state, { ...own, direction: bearing }, dt);
       }
       if (options.diagnostics) actual.forceDiagnostics = true;
-      return stepPrepared(state, control, actual, dt);
+      if (!state.tow) return stepPrepared(state, control, actual, dt);
+      const profile = SailPhysics.configFor(state);
+      SailingTow.step(state, profile, control.tow, actual, dt);
+      const forces = stepPrepared(state, control, actual, dt);
+      SailingTow.settle(state, profile, dt);
+      return forces;
     }
 
     /**

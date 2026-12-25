@@ -27,13 +27,13 @@ function strips(c){
    return {side,normal:{x:slope/n,y:-1/n,z:side*rise/n}};
   });
   // Close to the transom the pressure runs out into the open air.
-  const end=.35+.65*smooth(0,1.1,x-v.transom);
+  const end=.35+.65*smooth(0,k.runOut,x-v.transom);
   data.push({x,dx,keel,half,chine,beta,panels,end,
    entry:k.entry*PI*PI/4*end,wet:.5*k.chineWet/Math.cos(beta)**2*end});
  }
  // The tubes: four short lengths a side that only work when they are down.
- data.tubes=[-3.7,-1.6,.5,2.5].flatMap(x=>[-1,1].map(side=>({x,side,dx:2.1,z:side*(v.tube.z(x)+.05),y:v.tube.y(x)-v.tube.radius(x),radius:v.tube.radius(x)})));
- data.area=data.reduce((sum,q)=>sum+2*q.half/Math.cos(q.beta)*q.dx*(q.x<2?1:.4),0);
+ data.tubes=!v.tube?[]:[-3.7,-1.6,.5,2.5].flatMap(x=>[-1,1].map(side=>({x,side,dx:2.1,z:side*(v.tube.z(x)+.05),y:v.tube.y(x)-v.tube.radius(x),radius:v.tube.radius(x)})));
+ data.area=data.reduce((sum,q)=>sum+2*q.half/Math.cos(q.beta)*q.dx*(q.x<k.fullTo?1:.4),0);
  shapes.set(c.id,data);return data;
 }
 function create(){
@@ -72,6 +72,9 @@ function prepare(s,c,control,dt){
    if(e.gear&&e.shift>.15||!e.gear&&e.shift>.25){e.gear=e.gear?0:gear;e.shift=0;}
   }else e.shift=0;
  });
+ // On the trailer the engines are off and tilted up out of harm's way.
+ m.off=!!(s.tow&&!s.tow.aboard);
+ if(m.off){m.order=m.throttle=0;m.trim=p.trim.tilt*D;for(const e of m.engines){e.order=e.gear=0;}return m;}
  m.throttle=m.order;
  trim(m,p.trim,ask,way,steer,dt);
  return m;
@@ -133,10 +136,11 @@ function accumulator(s,P){
  return out;
 }
 function forces(s,c,a,wind,P,env,dt){
- const m=s.motor,p=c.propulsion,out=accumulator(s,P),angle=s.rudder||0;
+ // On shafts the propellers stay put and the rudders behind them turn.
+ const m=s.motor,p=c.propulsion,out=accumulator(s,P),angle=c.shafts?0:s.rudder||0,slope=p.slope||0;
  const speed=(s.vx-(s.waterX||0))*a.fx+(s.vy-(s.waterY||0))*a.fy;
  // Tilted out, the thrust points a little down at the stern and lifts the bow.
- const axis={x:Math.cos(angle)*Math.cos(m.trim),y:-Math.sin(m.trim),z:-Math.sin(angle)*Math.cos(m.trim)},w=P.bodyOffset(s,axis);
+ const axis={x:Math.cos(angle)*Math.cos(m.trim-slope),y:-Math.sin(m.trim-slope),z:-Math.sin(angle)*Math.cos(m.trim-slope)},w=P.bodyOffset(s,axis);
  let thrust=0,wash=0,shaft=0;
  m.engines.forEach((e,i)=>{
   const at=hub(p,p.positions[i],m.trim),point={x:at.x-(Math.cos(angle)-1)*.25,y:at.y,z:at.z+Math.sin(angle)*.25},hit=P.waterContact(s,point,env);
@@ -149,7 +153,7 @@ function forces(s,c,a,wind,P,env,dt){
   const omega=e.rpm*PI/30,target=wantedRpm(p,e)*PI/30,drag=e.gear?load.torque/p.gear/.97:0;
   const open=curve(p.load,wantedRpm(p,e))*(1+p.droop*Math.max(0,1-omega/target));
   const pull=clamp(drag+6*(target-omega),-45-.03*omega,Math.min(open,curve(p.torque,e.rpm)));
-  e.rpm=Math.max(p.idle*.6,e.rpm+(pull-drag)/p.inertia*dt*30/PI);
+  e.rpm=m.off?Math.max(0,e.rpm-2500*dt):Math.max(p.idle*.6,e.rpm+(pull-drag)/p.inertia*dt*30/PI);
   e.thrust=load.thrust;e.wash=load.wash;e.cavitation=load.cavitation;e.load=clamp(pull/curve(p.torque,e.rpm)||0,0,1);
   out.add(point,load.thrust*w.f,load.thrust*w.r,load.thrust*w.up);
   // The gearcase below the hull meets the water at the trim she runs at. Set
@@ -243,19 +247,24 @@ function hull(s,c,a,env,dt,hydro){
  out.yaw-=k.yawHold*Math.abs(speed)*deep*smooth(5,13,Math.abs(speed))*s.omega;
  // What a steady turn does to her, as it is seen on film: the bow stays up and
  // she leans well in. A blow from a wave is too short to have this effect.
- const m=s.motor??=create();m.load+=(clamp(out.side,-.8*weight,.8*weight)*smooth(3,7,Math.abs(speed))-m.load)*(1-Math.exp(-dt/k.turnTime*mix(k.turnHold,1,smooth(0,.12,deep))));
+ // A light craft is thrown about too much to tell the two apart by the time they
+ // last, so there only the force that bends her path counts, fins and all.
+ const held=out.side+(s.motor?.bite||0),bend=k.turnPath?clamp(held,Math.min(0,-mass*speed*s.omega),Math.max(0,-mass*speed*s.omega)):out.side;
+ const m=s.motor??=create();m.load+=(clamp(bend,-k.turnLimit*weight,k.turnLimit*weight)*smooth(3,7,Math.abs(speed))-m.load)*(1-Math.exp(-dt/k.turnTime*mix(k.turnHold,1,smooth(0,.12,deep))));
  out.pitch+=k.turnTrim*Math.abs(m.load)*deep;
  // High on the plane little of her is wet, but that little still leans her.
- out.roll+=k.turnRoll*m.load*smooth(0,k.turnWet,deep);
+ // A narrow craft rests on her flat inner panel before she goes right over.
+ const rest=k.turnHeel?1-smooth(k.turnHeel*.4,k.turnHeel,s.heel*Math.sign(m.load)):1;
+ out.roll+=k.turnRoll*m.load*smooth(0,k.turnWet,deep)*rest;
  // The water she throws out of the turn takes way off her, while she planes.
- out.add({x:-1.2,y:-.2,z:0},-k.turnDrag*Math.abs(m.load)*Math.sign(speed)*smooth(0,.08,deep)*smooth(5,10,Math.abs(speed)),0,0);
+ out.add(k.centre,-k.turnDrag*Math.abs(m.load)*Math.sign(speed)*smooth(0,.08,deep)*smooth(5,10,Math.abs(speed)),0,0);
  // Below planing speed she sits in the hollow of her own wave, bow up, and has
  // to climb it. The water also leaves the transom, which costs its pressure.
- const bow=hump(fn)*k.hump*Math.sign(speed)*Math.cos(s.heel)**2,trimStiffness=rho*c.gravity*1.9*c.referenceWaterline**3/12*.62;
+ const bow=hump(fn)*k.hump*Math.sign(speed)*Math.cos(s.heel)**2,trimStiffness=rho*c.gravity*k.waterBeam*c.referenceWaterline**3/12*.62;
  // It fades as the bow comes clear and less of her rests on that wave.
  out.pitch+=trimStiffness*bow*Math.min(1,wettedArea/data.area)**3;
  const waves=weight*(k.slowWaves*smooth(.12,.34,fn)+k.waves*smooth(.30,.50,fn))*(1-smooth(.75,k.wavesPast,fn));
- const base={x:-1.2,y:-.2,z:0};
+ const base=k.centre;
  // Run too flat, she pushes her bow through the water instead of over it.
  const plough=.5*rho*k.plough*speed*Math.abs(speed)*smooth(1.7,.1,s.pitch/D)*smooth(9,16,Math.abs(speed))*deep;
  out.add(base,-plough,0,0);
@@ -271,5 +280,5 @@ function hull(s,c,a,env,dt,hydro){
  return {lift,drag:-forward,surge:forward,side,rise:s.heaveVelocity||0,power:0,moment:{roll,pitch,yaw}};
 }
 const race=s=>s.motor?.wash||0;
-root.SailingPowerboat={create,prepare,travel,blades,lifted,forces,hull,propeller,race,hump,strips,leverFor};
+root.SailingPowerboat={create,prepare,setTrim:trim,accumulator,hub,travel,blades,lifted,forces,hull,propeller,race,hump,strips,leverFor};
 });

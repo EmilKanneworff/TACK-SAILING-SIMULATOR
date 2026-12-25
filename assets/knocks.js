@@ -125,12 +125,15 @@
     // The mesh that is the outside of the hull here, looked up once.
     shell(x,y,z,side,far){
       const key=side+':'+z;if(this.hulls.has(key))return this.hulls.get(key);
-      const hit=this.cast(this.scene.hull,true,x,y,side,far).find(h=>h.object.isMesh&&!h.object.isInstancedMesh&&h.object.visible&&!SKIP.test(h.object.name));
+      // Only the solid parts are asked. A name tag that hangs over another
+      // sailor's boat turns to the eye and can't be met by a line like this.
+      const solid=[];this.scene.hull.traverse(o=>{if(o.isMesh&&!o.isInstancedMesh&&o.visible&&!SKIP.test(o.name))solid.push(o);});
+      const hit=this.cast(solid,x,y,side,far)[0];
       if(hit)this.hulls.set(key,hit.object);return hit?.object;
     }
-    cast(object,deep,x,y,side,far){
+    cast(objects,x,y,side,far){
       const T=this.T,ray=this.ray||=new T.Raycaster(),m=this.scene.hull.matrixWorld,from=this.from||=new T.Vector3(),way=this.way||=new T.Vector3();
-      ray.set(from.set(x,y,far).applyMatrix4(m),way.set(0,0,-side).transformDirection(m));return ray.intersectObject(object,deep);
+      ray.set(from.set(x,y,far).applyMatrix4(m),way.set(0,0,-side).transformDirection(m));return ray.intersectObjects(objects,false);
     }
     build(marks){
       const {scene,T}=this,m=scene.model,hull=scene.hull,point=new T.Vector3(),place=[],uv=[],colour=[],index=[];
@@ -140,7 +143,7 @@
         const shell=this.shell(mark.x,middle,mark.z,mark.side,far),base=place.length/3;if(!shell)return;
         let z=null;const at=[];
         for(let i=0;i<=columns;i++)for(let j=0;j<=ROWS;j++){
-          const x=clamp(mark.x+(i/columns-.5)*mark.length,m.hullSections[0][0]+.02,m.hullSections.at(-1)[0]-.05),y=middle+(j/ROWS-.5)*2*tall,hit=this.cast(shell,false,x,y,mark.side,far)[0];
+          const x=clamp(mark.x+(i/columns-.5)*mark.length,m.hullSections[0][0]+.02,m.hullSections.at(-1)[0]-.05),y=middle+(j/ROWS-.5)*2*tall,hit=this.cast([shell],x,y,mark.side,far)[0];
           const own=hit?hull.worldToLocal(point.copy(hit.point)).z:null;if(own!=null)z??=own;at.push([x,y,own]);
         }
         if(z===null)return;

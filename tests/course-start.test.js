@@ -56,7 +56,7 @@ test('the nearest leg is found for every boat and course',async({page})=>{
   await page.goto(game);await page.waitForFunction(()=>window.SAILING_GAME);
   const bad=await page.evaluate(()=>{
     const bad=[];
-    for(const boatId of ['laser','dinghy','yacht','ac75','ac72','ferry','rib'])for(const type of ['gates','triangle'])for(const direction of [0,90,225]){
+    for(const boatId of ['laser','dinghy','yacht','ac75','ac72','ferry','rib','jetski','mahogni'])for(const type of ['gates','triangle'])for(const direction of [0,90,225]){
       const c=new SailingCourse({...SAILING_GAME.env,boatId,courseType:type,direction},'course',type),s=c.model.spawn;
       if(c.legAt(s)!==0)bad.push([boatId,type,direction,'line']);
       const a=c.model.startLine.centre,b=c.route[0];

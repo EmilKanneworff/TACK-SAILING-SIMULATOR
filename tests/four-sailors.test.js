@@ -20,7 +20,7 @@ test('four sailors share one race through the public relay and a fifth is turned
       const context=await browser.newContext({viewport:{width:760,height:480}});
       contexts.push(context);
       const page=await context.newPage();
-      page.on('pageerror',error=>errors.push(name+': '+error.message));
+      page.on('pageerror',error=>errors.push(name+': '+error.stack));
       await page.addInitScript(delay=>{
         window.FRI_VIND_REALTIME_URL='ws://127.0.0.1:33119';
         localStorage.setItem('fri-vind.settings.v3',JSON.stringify({weather:{speed:7,direction:270,waveHeight:.4,chop:.5,gusts:.1},

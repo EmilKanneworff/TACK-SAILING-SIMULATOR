@@ -5,37 +5,43 @@
   'use strict';
   const DEG=Math.PI/180,clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
   // Degrees: the trim range, where it is best for speed, and where air comes in.
-  const IN=-6,OUT=14,GOOD=[3,8],AIR=9.5;
+  const RANGE={in:-6,out:14,good:[3,8],air:9.5};let IN,OUT,GOOD,AIR;
   // The range is drawn twice as wide as it is, so a few degrees show.
   const shown=deg=>deg<=OUT?2*deg:2*OUT+(deg-OUT)*.7;
   const spot=(x,y,deg,r)=>(x-r*Math.sin(deg*DEG)).toFixed(1)+' '+(y+r*Math.cos(deg*DEG)).toFixed(1);
   const arc=(x,y,a,b,r)=>'M'+spot(x,y,a,r)+'A'+r+' '+r+' 0 0 '+(b>a?1:0)+' '+spot(x,y,b,r);
+  const tail=(a,b,R=52)=>{const p=d=>(102-R*Math.cos(2.4*d*DEG)).toFixed(1)+' '+(22-R*Math.sin(2.4*d*DEG)).toFixed(1);return 'M'+p(a)+'A'+R+' '+R+' 0 0 1 '+p(b);};
   const share=deg=>100*(clamp(deg,IN,OUT)-IN)/(OUT-IN);
   const text=deg=>{const d=Math.round(deg);return (d>0?'+':d<0?'−':'')+Math.abs(d)+'°';};
   const FACES={
-    skyder:{html:'<span class="trim-slide"><i class="good" style="left:'+share(GOOD[0])+'%;right:'+(100-share(GOOD[1]))+'%"></i><b></b></span>',
+    // The nozzle of a pump, with the jet it throws.
+    dyse:{html:()=>`<svg class="trim-engine" viewBox="0 -8 150 68" preserveAspectRatio="xMaxYMid"><path class="sea" d="M0 31H150V62H0Z"/><path class="hull" d="M100 2H150V44L103 40Z"/>
+      <path class="range" d="${tail(IN,OUT)}"/><path class="good" d="${tail(GOOD[0],GOOD[1])}"/>
+      <g><path class="jet" d="M84 18 44 11V33L84 26Z"/><path d="M104 13 84 16V28L104 31Z"/></g></svg>`,
+      show(root,deg){root.querySelector('g').setAttribute('transform','rotate('+(2.4*deg).toFixed(1)+' 102 22)');},
+      read(e,box){const k=Math.min(box.width/150,box.height/68),x=48-(box.right-e.clientX)/k,y=(e.clientY-box.top-(box.height-68*k)/2)/k-30;return Math.atan2(-y,Math.max(6,-x))/DEG/2.4;}},
+    skyder:{html:()=>'<span class="trim-slide"><i class="good" style="left:'+share(GOOD[0])+'%;right:'+(100-share(GOOD[1]))+'%"></i><b></b></span>',
       show(root,deg){root.querySelector('b').style.left=share(deg)+'%';},
       read(e,box){return IN+(OUT-IN)*(e.clientX-box.left)/box.width;}},
-    motor:{html:`<svg class="trim-engine" viewBox="0 -8 150 68"><path class="sea" d="M0 27H150V62H0Z"/><path class="hull" d="M92 8H150V34L97 39Z"/>
+    motor:{html:()=>`<svg class="trim-engine" viewBox="0 -8 150 68" preserveAspectRatio="xMaxYMid"><path class="sea" d="M0 27H150V62H0Z"/><path class="hull" d="M92 8H150V34L97 39Z"/>
       <path class="range" d="${arc(86,12,shown(IN),shown(OUT),43)}"/><path class="good" d="${arc(86,12,shown(GOOD[0]),shown(GOOD[1]),43)}"/>
       <g><path d="M69 4Q70-1 78-1H87Q91 0 91 4L90 14H72Z"/><path d="M78 14H88L86 35H80ZM71 35H89L91 38Q90 42 86 42H71ZM80 42H86L83 49Z"/><path d="M68 32H71V45H68Z"/></g></svg>`,
       show(root,deg){root.querySelector('g').setAttribute('transform','rotate('+shown(deg).toFixed(1)+' 86 12)');},
-      read(e,box){const x=(e.clientX-box.left)/box.width*150-86,y=(e.clientY-box.top)/box.height*68-20;return Math.atan2(-x,Math.max(6,y))/DEG/2;}},
-    ur:{html:`<svg class="trim-dial" viewBox="0 0 150 62"><path class="range" d="${arc(75,-52,38,-38,100)}"/><path class="good" d="${arc(75,-52,38-76*share(GOOD[0])/100,38-76*share(GOOD[1])/100,100)}"/>
+      read(e,box){const k=Math.min(box.width/150,box.height/68),x=64-(box.right-e.clientX)/k,y=(e.clientY-box.top-(box.height-68*k)/2)/k-20;return Math.atan2(-x,Math.max(6,y))/DEG/2;}},
+    ur:{html:()=>`<svg class="trim-dial" viewBox="0 0 150 62"><path class="range" d="${arc(75,-52,38,-38,100)}"/><path class="good" d="${arc(75,-52,38-76*share(GOOD[0])/100,38-76*share(GOOD[1])/100,100)}"/>
       <g><path d="M73.4-30H76.6L75.8 44H74.2Z"/></g><text x="12" y="58">IND</text><text x="138" y="58" text-anchor="end">UD</text></svg>`,
       show(root,deg){root.querySelector('g').setAttribute('transform','rotate('+(38-76*share(deg)/100).toFixed(1)+' 75 -52)');},
       read(e,box){return IN+(OUT-IN)*clamp((e.clientX-box.left)/box.width*1.25-.125,0,1);}},
-    vippe:{html:'<span class="trim-lamps">'+Array.from({length:11},(_,i)=>{const d=IN+i*2;return '<i class="'+(d>=GOOD[0]-.5&&d<=GOOD[1]+.5?'good':'')+'"></i>';}).join('')+'</span>',
+    vippe:{html:()=>'<span class="trim-lamps">'+Array.from({length:11},(_,i)=>{const d=IN+i*2;return '<i class="'+(d>=GOOD[0]-.5&&d<=GOOD[1]+.5?'good':'')+'"></i>';}).join('')+'</span>',
       show(root,deg){const at=Math.round((clamp(deg,IN,OUT)-IN)/2);root.querySelectorAll('i').forEach((e,i)=>e.classList.toggle('on',i===at));},
       read(e,box){return IN+(OUT-IN)*(e.clientX-box.left)/box.width;}}
   };
   class Trim{
     constructor(root,wake){
       this.auto=true;this.wish=null;this.button=0;this.shift=false;this.drawn=null;
-      const name=new URLSearchParams(location.search).get('trim');this.face=FACES[name]||FACES.motor;
       const box=this.box=document.createElement('div');box.className='trim-control';box.setAttribute('role','group');box.setAttribute('aria-label','Motorernes trim');
       box.innerHTML=`<button type="button" class="keycap" data-way="-1" aria-label="Trim motorerne ind mod båden. Hold nede" title="Trim ind. Stævnen kommer ned. Til start og skarpe sving (Shift og ↓)">Ind</button>
-<span class="trim-face" title="Træk her for at trimme, eller hold Shift nede med ↑ og ↓. Grønt er bedst til fart">${this.face.html}<small>Trim</small><b></b></span>
+<span class="trim-face" title="Træk her for at trimme, eller hold Shift nede med ↑ og ↓. Grønt er bedst til fart"><small>Trim</small><b></b></span>
 <button type="button" class="keycap" data-way="1" aria-label="Trim motorerne ud. Hold nede" title="Trim ud. Stævnen løfter sig, og farten stiger. Bliv ved med at holde for at vippe motorerne helt op (Shift og ↑)">Ud</button>
 <button type="button" class="keycap" data-auto aria-pressed="true" title="Motorerne finder selv den bedste vinkel (O)">Auto</button>`;
       root.append(box);this.output=box.querySelector('.trim-face > b');this.picture=box.querySelector('.trim-face');this.autoButton=box.querySelector('[data-auto]');this.autoButton.onclick=()=>this.toggle();
@@ -43,7 +49,17 @@
       const drag=e=>{this.wish=clamp(this.face.read(e,this.picture.firstElementChild.getBoundingClientRect()),IN,OUT);this.auto=false;};
       this.picture.onpointerdown=e=>{this.picture.setPointerCapture?.(e.pointerId);this.dragging=true;wake();drag(e);};
       this.picture.onpointermove=e=>{if(this.dragging)drag(e);};
-      this.picture.onpointerup=this.picture.onpointercancel=()=>{this.dragging=false;};
+      this.picture.onpointerup=this.picture.onpointercancel=()=>{this.dragging=false;};this.fit();
+    }
+    // The range, the picture and the words of the craft that has the helm.
+    fit(craft={}){
+      ({in:IN,out:OUT,good:GOOD,air:AIR}={...RANGE,...craft});const jet=craft.kind==='jet',name=new URLSearchParams(location.search).get('trim');this.face=FACES[name]||(jet?FACES.dyse:FACES.motor);
+      const old=this.picture.firstElementChild;if(old.localName!=='small')old.remove();this.picture.insertAdjacentHTML('afterbegin',this.face.html());this.drawn=null;
+      const [lower,raise]=['-1','1'].map(way=>this.box.querySelector('[data-way="'+way+'"]')),say=(b,word,label,title)=>{b.textContent=word;b.setAttribute('aria-label',label+'. Hold nede');b.title=title;};
+      this.box.setAttribute('aria-label',jet?'Vandstrålens trim':'Motorernes trim');
+      if(jet){say(lower,'Ned','Trim dysen ned','Dysen peger ned. Stævnen bliver nede. Til sving og bølger (Shift og ↓)');say(raise,'Op','Trim dysen op','Dysen peger op. Stævnen løfter sig, og farten stiger. For meget, og den hopper (Shift og ↑)');}
+      else{say(lower,'Ind','Trim motorerne ind mod båden','Trim ind. Stævnen kommer ned. Til start og skarpe sving (Shift og ↓)');say(raise,'Ud','Trim motorerne ud','Trim ud. Stævnen løfter sig, og farten stiger. Bliv ved med at holde for at vippe motorerne helt op (Shift og ↑)');}
+      this.autoButton.title=(jet?'Dysen':'Motorerne')+' finder selv den bedste vinkel (O)';
     }
     // Makes a button trim one way for as long as it is held.
     static hold(b,way){
