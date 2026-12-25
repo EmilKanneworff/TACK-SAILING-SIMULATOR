@@ -2350,6 +2350,16 @@ class SailingScene {
         if(churned){
           float blurred=smoothstep(25.,120.,distanceToEye),white=clamp(max(laid.x*1.06,laid.y*.80),0.,.97),fresh=clamp(laid.x*1.6/max(.05,white),0.,1.);
           vec4 speck=waterDetail>.8?tornWater(onFoam.yx+.03*grain.zw,.61,0.):vec4(0.);
+          // In a race the foam is half drowned and drawn out: veils that hang together
+          // in long folds, with milky water between them and white only at heart.
+          float veiled=max(smoothstep(.05,.5,length(run)),smoothstep(.05,.32,cloud));
+          // Fresh foam simmers: its bubbles burst within half a second and others
+          // come up between them. Two sets take turns. The race has its own boil.
+          float simmer=waterDetail>.8?smoothstep(.04,.30,laid.x)*(1.-veiled)*(1.-smoothstep(12.,34.,distanceToEye)):0.;
+          if(simmer>.01){
+            float beat=time*1.9+.35*lumps.x,k=abs(1.-2.*fract(beat)),even=1./sqrt(k*k+(1.-k)*(1.-k));vec2 at=onFoam.yx+.03*grain.zw;
+            speck=mix(speck,((1.-k)*tornWater(at+vec2(7.31,3.17)*floor(beat),.52,0.)+k*tornWater(at+vec2(3.73,9.41)*floor(beat+.5)+1.9,.52,0.))*even,simmer);
+          }
           // A strong wind pulls the net out into long threads along itself.
           float pulled=foamRows*(1.-fresh);
           if(pulled>.01){
@@ -2358,9 +2368,6 @@ class SailingScene {
             grain.y=(kept*grain.y+.85*pulled*tornWater(alongWind,1.7,0.).y)*even;
             if(waterDetail>.8)speck.y=(kept*speck.y+.85*pulled*tornWater(alongWind+.37,.62,0.).y)*even;
           }
-          // In a race the foam is half drowned and drawn out: veils that hang together
-          // in long folds, with milky water between them and white only at heart.
-          float veiled=max(smoothstep(.05,.5,length(run)),smoothstep(.05,.32,cloud));
           // Fresh foam lies in clumps. Old foam is a net of threads that hang
           // together, with pale water full of fine air in the meshes.
           float strung=(1.-veiled)*smoothstep(.04,.35,stirred);
@@ -5318,7 +5325,7 @@ class SailingScene {
         fx.thrown[side]=hullIndex?Math.max(fx.thrown[side],most):most;
         if(this.foamPoints.visible)for(let i=0;i<lanes.length;i++){
           const p=lanes[i];
-          if(p?.strength>.08)this.shedDrops(s,p,(low?110:640)*Math.pow(clamp(this.model.beam/2.9,.55,1.25),-1.3)*p.strength*spacing*elapsed*Math.sqrt(lanes.length/12),spacing,elapsed);
+          if(p?.strength>.08)this.shedDrops(s,p,(low?110:900)*Math.pow(clamp(this.model.beam/2.9,.55,1.25),-1.3)*p.strength*spacing*elapsed*Math.sqrt(lanes.length/12),spacing,elapsed);
         }
       }
     }
@@ -6075,6 +6082,7 @@ global.SailingScene=SailingScene;
 <script src="assets/simulation/runtime.js"></script>
 <script src="assets/live-protocol.js"></script>
 <script src="assets/fleet.js"></script>
+<script src="assets/direct-link.js"></script>
 <script src="assets/lobby.js"></script>
 <script src="assets/boat-comparison.js"></script>
 <script>
