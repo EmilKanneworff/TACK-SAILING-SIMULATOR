@@ -194,62 +194,25 @@
 /* The narrow dock, the second of its three stages. */
 .slim-dock{
  position:fixed;z-index:10;left:50%;bottom:calc(8px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);display:flex;align-items:center;gap:20px;
+ padding:6px 18px;border:1px solid var(--line);border-radius:12px;background:#0c2330d9;box-shadow:0 6px 22px #04121a55;
  pointer-events:none;color:#fff;font-variant-numeric:tabular-nums;
 }
 .slim-dock[hidden],.slim-dock [hidden]{display:none!important}
-.slim-dock:is([data-face=line],[data-face=mixed]){padding:6px 18px;border:1px solid var(--line);border-radius:12px;background:#0c2330d9;box-shadow:0 6px 22px #04121a55}
 .slim-reading{display:grid;justify-items:center;gap:1px;white-space:nowrap}
 .slim-reading small{color:#b9d2d2;font-size:11px;line-height:1.1}
 .slim-reading b{font-size:17px;line-height:1.15;font-weight:650}
-.slim-dial{display:block;height:96px;overflow:visible}
-[data-face=dials] .slim-dial{height:112px}
-[data-face=dials] .slim-compass{height:138px}
-[data-face=mixed] .slim-dial{height:58px}
-[data-face=mixed] .slim-compass{height:72px}
-.slim-needle{transition:transform .25s linear}
-.slim-tick{stroke:#fff;stroke-width:3;stroke-linecap:round}
-.slim-tick.fine{stroke-width:2;opacity:.8}
-.slim-mark{fill:#fff;font-size:15px;font-weight:650;text-anchor:middle;dominant-baseline:central}
-.slim-value{fill:#fff;font-size:34px;font-weight:750;text-anchor:middle}
-.slim-pointer{fill:#79dcec}
-.slim-boat{fill:#79dcec}
-.slim-wind{fill:#ffad76}
-.slim-compass .slim-value{font-size:26px}
-/* On the bare picture a dark edge keeps white lines clear over foam and sky. */
-[data-face=dials] :is(.slim-mark,.slim-value){paint-order:stroke;stroke:#04161fb8;stroke-width:4px;stroke-linejoin:round}
-[data-face=dials] .slim-dial{filter:drop-shadow(1px 1px 1px #04161fcc)}
-[data-face=mixed] .slim-tick.fine,[data-face=mixed] .slim-mark{display:none}
-[data-face=mixed] .slim-tick{stroke-width:5}
-[data-face=mixed] .slim-value{font-size:46px}
-[data-face=mixed] .slim-compass .slim-value{font-size:40px;paint-order:stroke;stroke:#0c2330;stroke-width:7px}
-.slim-dock[data-face=side]{left:calc(14px + env(safe-area-inset-left,0px));bottom:auto;top:50%;transform:translateY(-50%);flex-direction:column;gap:18px}
-[data-face=side] .slim-dial{height:clamp(84px,17vh,138px)}
-[data-face=side] .slim-speed{height:clamp(64px,13vh,104px)}
-[data-face=side] :is(.slim-mark,.slim-value,.slim-unit){paint-order:stroke;stroke:#04161fb8;stroke-width:4px;stroke-linejoin:round}
-[data-face=side] .slim-dial{filter:drop-shadow(1px 1px 1px #04161fcc)}
-.slim-hull{fill:#79dcec4d;stroke:#fff;stroke-width:2.5}
-.slim-unit{fill:#fff;font-size:15px;font-weight:600;text-anchor:middle}
-.dock-slim:not(.dock-side) .dock-toggle{left:auto;right:calc(50% + var(--slim-half,260px) + 8px);bottom:calc(8px + env(safe-area-inset-bottom,0px));border-bottom:1px solid var(--line);border-radius:9px}
+.dock-slim .dock-toggle{left:auto;right:calc(50% + var(--slim-half,260px) + 8px);bottom:calc(8px + env(safe-area-inset-bottom,0px));border-bottom:1px solid var(--line);border-radius:9px}
 /* On a touch screen the steering keys stay below, or on each side of, it. */
 @media(pointer:coarse) and (max-width:1000px){
- .slim-dock:not([data-face=side]){gap:clamp(6px,2vw,14px);max-width:calc(100vw - 12px)}
- .slim-dock:is([data-face=line],[data-face=mixed]){padding:5px 10px}
+ .slim-dock{gap:clamp(6px,2vw,14px);max-width:calc(100vw - 12px);padding:5px 10px}
  .slim-reading b{font-size:15px}
- [data-face=line] .slim-reading:nth-child(3){display:none}
- [data-face=dials] .slim-dial{height:clamp(56px,17vw,80px)}
- [data-face=dials] .slim-compass{height:clamp(70px,21vw,98px)}
- [data-face=mixed] .slim-dial{height:44px}
- [data-face=mixed] .slim-compass{height:56px}
- .dock-slim:not(.dock-side) .dock-toggle{left:auto;right:20px;bottom:var(--footer-height,0px);border-bottom:0;border-radius:9px 9px 0 0}
+ [data-reading=apparent]{display:none}
+ .dock-slim .dock-toggle{left:auto;right:20px;bottom:var(--footer-height,0px);border-bottom:0;border-radius:9px 9px 0 0}
 }
 @media(pointer:coarse) and (max-width:1000px) and (orientation:portrait){
- .slim-dock:not([data-face=side]){bottom:calc(var(--keys-height,0px) - 18px)}
-}
-@media(pointer:coarse) and (max-width:1000px) and (orientation:landscape){
- .slim-dock[data-face=side]{left:50%;top:auto;bottom:calc(8px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);flex-direction:row;gap:14px}
+ .slim-dock{bottom:calc(var(--keys-height,0px) - 18px)}
 }
 .clear-view .slim-dock{display:none}
-@media(prefers-reduced-motion:reduce){.slim-needle{transition:none}}
 /* The anchor: what it is doing now, and a side view of it. */
 .anchor-controls{width:min(330px,calc(100vw - 40px))}
 .gear-controls .anchor-now{display:flex;align-items:center;gap:7px;min-height:18px;color:var(--cream);font-size:13px;font-weight:600}

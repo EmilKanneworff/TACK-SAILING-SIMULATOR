@@ -120,7 +120,7 @@ test('keys give the same orders as the buttons', async ({ page }) => {
 for (const boat of ['yacht', 'dinghy']) test('M starts the ' + boat + ' engine with the sails down, and M again sets them as they were', async ({ page }) => {
   await sail(page, boat); await openWater(page, { vx: 2 });
   const field = page.locator('#gearDock [data-family=engine]'), lever = page.locator('#engineLever');
-  const now = () => page.evaluate(() => { const s = SAILING_GAME.state; return { engine: TackGear.command.engine, main: s.sailSet?.main ?? 1, jib: s.sailSet?.jib ?? 1, reef: Math.round(s.cruiserRig?.reefTarget ?? 0) }; });
+  const now = () => page.evaluate(() => { const s = SAILING_GAME.state; return { engine: TackGear.command.engine, main: s.sailSet?.main ?? 1, jib: s.sailSet?.jib ?? 1, reef: Math.round(s.cruiserRig?.reefTarget ?? +document.getElementById('reefSetting').value) }; });
   await page.locator('#reefSetting').selectOption('1'); await page.clock.runFor(2500);
   await expect(field).toContainText('Slukket'); await expect(lever).toBeHidden();
   await page.keyboard.press('KeyM'); await page.clock.runFor(1000);
@@ -353,9 +353,11 @@ test('the dock goes narrow, then away, then comes back, and she still answers he
   // The narrow dock says the same as the whole one, low in the middle.
   await page.clock.runFor(300);
   expect(await slim.textContent()).toContain(await page.locator('#speed').textContent());
+  await expect(slim.locator('.slim-reading:visible small')).toHaveText(['Fart', 'Vind', 'Relativ vind', 'Kurs', /^(Krængning|Balance|Flyvehøjde|Foiling)/, 'Skøde']);
+  await expect(slim.locator('svg')).toHaveCount(0);
   const narrow = await slim.boundingBox(), screen = page.viewportSize();
   expect(Math.abs(narrow.x + narrow.width / 2 - screen.width / 2)).toBeLessThan(2);
-  expect(narrow.height).toBeLessThan(100); expect(narrow.y + narrow.height).toBeLessThanOrEqual(screen.height);
+  expect(narrow.height).toBeLessThan(60); expect(narrow.y + narrow.height).toBeLessThanOrEqual(screen.height);
   await tab.click();
   await expect(slim).toBeHidden(); await expect(dock).toBeHidden();
   // A tool's own controls still open, inside the screen.

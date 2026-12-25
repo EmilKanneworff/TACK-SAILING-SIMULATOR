@@ -6864,7 +6864,7 @@ function bind(){
     const dock=$('sailingDock').getBoundingClientRect();
     // The narrow dock may stand alone, or over the steering keys of a phone.
     document.documentElement.style.setProperty('--keys-height',(dock.height?Math.ceil(innerHeight-dock.top):0)+'px');
-    const narrow=document.body.classList.contains('dock-side')?null:slimDock?.root.getBoundingClientRect();
+    const narrow=slimDock?.root.getBoundingClientRect();
     const footer=Math.max(0,...[dock,narrow].map(box=>box?.height?Math.ceil(innerHeight-box.top):0));
     // In a narrow window the notices stand to the left, over the dock's tab.
     const noticeBottom=footer+(!touchLayout.matches&&innerWidth<=850?28:8);
@@ -7058,13 +7058,12 @@ function bind(){
   sea.addEventListener('contextmenu',event=>event.preventDefault());
   // The dock has three stages: whole, narrow with the main readings, and put
   // away. On a touch screen the steering keys stay in all of them.
-  const slimFace=globalThis.TackSlimDock.FACES[(+new URLSearchParams(location.search).get('smal')||3)-1]||'mixed';
-  slimDock=new globalThis.TackSlimDock(slimFace);$('hud').append(slimDock.root);
+  slimDock=new globalThis.TackSlimDock();$('hud').append(slimDock.root);
   let dockStage=0;
   const toggleDock=()=>{
     dockStage=(dockStage+1)%3;
     const slim=dockStage===1,away=dockStage===2,name=['Gør bjælken smal','Skjul bjælken','Vis bjælken'][dockStage];
-    document.body.classList.toggle('dock-slim',slim);document.body.classList.toggle('dock-side',slim&&slimFace==='side');document.body.classList.toggle('dock-away',away);slimDock.show(slim);
+    document.body.classList.toggle('dock-slim',slim);document.body.classList.toggle('dock-away',away);slimDock.show(slim);
     const button=$('dockToggle');
     button.setAttribute('aria-expanded',String(!dockStage));button.setAttribute('aria-label',name);button.title=name+' (7)';
     if(dockStage){$('sailPlan').open=false;gear.escape();toggleMobileCrew(false);toggleTelemetry(false);}
@@ -8037,9 +8036,8 @@ function updateSlimDock(ins,heelText){
   if(!slimDock||slimDock.root.hidden)return;
   const text=id=>$(id).textContent,g=state.gear?.engine,sail=!isFerry();
   const power=isFerry()?state.motor?.order:g?.order;
-  slimDock.update({boat:state.boatId,heel:state.heel/DEG,knots:speedReadout?.knots??0,speed:text('speed'),heading:ins.heading,windAngle:Number.isFinite(ins.awa)?ins.awa/DEG:null,
-    wind:fmt(ins.tws).replace('.',','),speedText:text('speed')+' knob',windText:ins.tws>=.05?fmt(ins.tws).replace('.',',')+' m/s':'Stille',headingText:text('compactHeading'),
-    apparentText:Number.isFinite(ins.awa)?windAngleText(ins.awa,true):null,progress:[text('progressReading')||heelText,text('progressLabel')],
+  slimDock.update({speed:text('speed')+' knob',wind:ins.tws>=.05?fmt(ins.tws).replace('.',',')+' m/s':'Stille',heading:text('compactHeading'),
+    apparent:Number.isFinite(ins.awa)?windAngleText(ins.awa,true):null,heel:[text('progressReading')||heelText,text('progressLabel')],
     work:!sail||g?[!power?'Neutral':(power>0?'Frem ':'Bak ')+Math.round(100*Math.abs(power))+' %','Motor']:[text('sheetValue'),'Skøde']});
   const half=Math.ceil(slimDock.root.offsetWidth/2)+'px';
   if(slimDock.half!==half)document.documentElement.style.setProperty('--slim-half',slimDock.half=half);
