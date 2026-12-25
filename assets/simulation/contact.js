@@ -1001,7 +1001,9 @@ function nearestSolid(rec,at,reach,over=.25){
   if(dx*dx+dy*dy>far*far||at.z>q.high+over||at.z<q.low-over)continue;
   let d=Infinity,nx=0,ny=0;
   if(q.form===0){const l=Math.hypot(dx,dy)||1e-6;d=l-q.r;nx=dx/l;ny=dy/l;}
-  else if(q.form===2){const px=at.x-q.ax,py=at.y-q.ay,t=px*q.tx+py*q.ty;if(t<0||t>q.len){const k=clamp(t,0,q.len),ex=px-k*q.tx,ey=py-k*q.ty,l=Math.hypot(ex,ey);d=l;nx=ex/l;ny=ey/l;}else{d=px*q.nx+py*q.ny;nx=q.nx;ny=q.ny;}}
+  else if(q.form===2){const px=at.x-q.ax,py=at.y-q.ay,t=px*q.tx+py*q.ty;if(t<0||t>q.len){const k=clamp(t,0,q.len),ex=px-k*q.tx,ey=py-k*q.ty,l=Math.hypot(ex,ey);d=l;nx=ex/l;ny=ey/l;}else{d=px*q.nx+py*q.ny;nx=q.nx;ny=q.ny;
+   // Past an outer corner lies the water on the other side of it.
+   if(d<0&&(q.cornerA&&t<-d||q.cornerB&&q.len-t<-d))continue;}}
   else{UNIT.x=at.x;UNIT.y=at.y;blockIn(UNIT,q);toBlock(q,0,0);d=PD;nx=PF;ny=-PR;}
   const deep=reach-d+(over&&q.face||0);if(deep<=best||q.form===2&&d<-3)continue;
   best=deep;hitOf.nx=nx;hitOf.ny=ny;hitOf.penetration=deep;hitOf.id=q.id;hitOf.what=q.what;hit=hitOf;

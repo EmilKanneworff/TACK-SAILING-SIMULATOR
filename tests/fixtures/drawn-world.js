@@ -152,8 +152,15 @@ function drawnWorld(sim, root = path.join(__dirname, '../..')) {
     const c = B.get(s.boatId), list = near(s.x, s.y); let worst = { depth: 0, what: null, part: null };
     if (!list.length) return worst;
     const f = frame(s), points = skin(c).map(p => [...f.in(p), p]), reach = c.length * .6 + c.beam * .5, note = (d, what, part, x, y, z) => { if (d > worst.depth) worst = { depth: d, what, part, x, y, z }; };
+    // The sides of a quay run in under each other at its corners. There the
+    // nearest side counts, and outside a sharp corner there is only water.
+    const faces = list.filter(q => q.face && !except?.(q) && Math.hypot(q.x - s.x, q.y - s.y) <= q.reach + reach);
+    if (faces.length) for (const [x, y, z, p] of points) {
+      let least = Infinity, side = null; for (const q of faces) if (z > q.low && z < q.high) { const d = depth(q, x, y, z); if (d && d < least) { least = d; side = q; } }
+      if (side && land.heightAt(x, y) > -1) note(least, side.what, p.part, x, y, z);
+    }
     for (const solid of list) {
-      if (except?.(solid) || solid.afloat || Math.hypot(solid.x - s.x, solid.y - s.y) > solid.reach + reach) continue;
+      if (solid.face || except?.(solid) || solid.afloat || Math.hypot(solid.x - s.x, solid.y - s.y) > solid.reach + reach) continue;
       for (const [x, y, z, p] of points) if (z > solid.low && z < solid.high) note(depth(solid, x, y, z), solid.what, p.part, x, y, z);
       if (solid.r) for (let z = Math.max(solid.low, -.6); z < Math.min(solid.high, 2); z += .15) { const d = inHull(c, f, solid.x, solid.y, z); if (d) note(d + solid.r, solid.what, 'hull', solid.x, solid.y, z); }
       else if (solid.ring && !solid.face) for (const [u, v] of solid.ring) for (let z = Math.max(solid.low, -.5) + .02; z < Math.min(solid.high, 2); z += .12) {
