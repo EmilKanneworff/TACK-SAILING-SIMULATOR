@@ -967,6 +967,7 @@ body:not(.craft-mode) .craft-help,.craft-mode #help .modal>:not(.close,.craft-he
 <script src="assets/simulation/ferry.js"></script>
 <script src="assets/simulation/powerboat.js"></script>
 <script src="assets/simulation/jetski.js"></script>
+<script src="assets/simulation/windsurf-falls.js"></script>
 <script src="assets/simulation/windsurf.js"></script>
 <script src="assets/simulation/gear.js"></script>
 <script src="assets/simulation/contact.js"></script>
@@ -5335,7 +5336,7 @@ class SailingScene {
   // spread, thin and fall.
   shedDrops(s,p,wanted,along,span=.043){
     let n=Math.floor(wanted);if(this.sprayRandom()<wanted-n)n++;
-    const cos=Math.cos(s.theta),sin=Math.sin(s.theta),reach=Math.max(.3,Math.hypot(p.vx,p.vy,p.vh)),heft=clamp(this.model.beam/2.9,.55,1.25);
+    const cos=Math.cos(s.theta),sin=Math.sin(s.theta),reach=Math.max(.3,Math.hypot(p.vx,p.vy,p.vh)),heft=p.heft||clamp(this.model.beam/2.9,.55,1.25);
     // A small bow throws drops. Only a big one tears water fine enough to hang as mist.
     const fine=clamp((heft-.5)/.6,.1,1);
     for(let i=0;i<n;i++){
@@ -7324,7 +7325,7 @@ function bind(){
       return;
     }
     if(started&&!e.metaKey&&!e.ctrlKey&&!e.altKey&&launch.key(e.code,e.repeat)){e.preventDefault();return;}
-    if(started&&!launch.on&&!e.repeat&&!e.metaKey&&!e.ctrlKey&&!e.altKey&&(bridge.key(e.code)||engineLever.key(e.code))){e.preventDefault();audio.start();return;}
+    if(started&&!launch.on&&!e.repeat&&!e.metaKey&&!e.ctrlKey&&!e.altKey&&!(paused&&e.code==='Space')&&(bridge.key(e.code)||engineLever.key(e.code))){e.preventDefault();audio.start();return;}
     if(started&&!launch.on&&!e.metaKey&&!e.ctrlKey&&!e.altKey&&gear.key(e)){e.preventDefault();return;}
     if(!controlKeys.has(e.code)&&e.code!=='Escape')return;
     e.preventDefault();if(e.repeat)return;
