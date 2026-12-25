@@ -50,6 +50,28 @@ test('a released sheet lets the sail flutter, and the drive falls away', () => {
   assert.ok(sign.includes(1) && sign.includes(-1), 'the pressure changes side');
 });
 
+// A flag streams with the wind and is dragged along it. So must a sail with its
+// sheet let go: it may not push her up to windward. Measured flags have a mean drag
+// of up to about .5 of their area (arXiv 2602.06237); a slack one lies near .1.
+test('a sail that is let go drags her downwind like a flag and does not hold her up', () => {
+  for (const [twa, heel] of [[15, 0], [30, 0], [30, 20], [60, 0]]) {
+    const env = field(10), s = launch(env, twa, 0, 0, { sheet: 0, boom: -twa * D, heel: -heel * D });
+    const held = { x: s.x, y: s.y, theta: s.theta, vx: 0, vy: 0, heel: -heel * D, pitch: 0, heave: s.heave, omega: 0, heelRate: 0, pitchRate: 0, heaveVelocity: 0, capsized: false };
+    const fx = [], fy = [], roll = [];
+    for (let i = 0; i < 900; i++) {
+      sim.stepBoat(s, { steer: 0, trim: 0, sheetTarget: 0, crewPose: 1, difficulty: 'easy' }, env, dt);
+      if (i > 240) { fx.push(s.sail.fx); fy.push(s.sail.fy); roll.push(s.sail.rollMoment); }
+      Object.assign(s, held);
+    }
+    // The wind comes from north, so it blows towards -y.
+    const down = -mean(fy), across = mean(fx), drag = down / (.5 * c.airDensity * 100 * c.sailArea);
+    assert.ok(drag > .05 && drag < .5, `${twa} degrees, heeled ${heel}: drag ${drag}`);
+    assert.ok(Math.abs(across) < .35 * down, `${twa} degrees, heeled ${heel}: ${across} N across the wind and ${down} N along it`);
+    // She lies with the wind on her port side: positive turns her over to starboard.
+    if (twa >= 30) assert.ok(mean(roll) > 0, `${twa} degrees, heeled ${heel}: ${mean(roll)} Nm`);
+  }
+});
+
 test('twice the wind gives four times the pressure at the same shape and angle', () => {
   const env = field(5), s = launch(env, 60, .75);
   hold(s, env, 60, 5);
