@@ -16,7 +16,7 @@ const GEAR = {
   ac75: ['release', 'anchor', 'berth'],
   ac72: ['release', 'anchor', 'berth'],
   ferry: ['pilot', 'anchor', 'fenders'],
-  rib: ['anchor'], jetski: ['anchor'], mahogni: ['anchor', 'fenders'], windsurfer: []
+  rib: ['anchor', 'land'], jetski: ['anchor', 'land'], mahogni: ['anchor', 'fenders'], windsurfer: []
 };
 // The dials that fold a group out.
 const GROUPS = ['trim', 'foils', 'harbour'].map(id => `#gearDials [data-dial=${id}]`).join();
@@ -296,7 +296,11 @@ test('changing boat, restarting and quick clicks in the middle of a movement', a
   for (const boat of ['laser', 'yacht', 'dinghy', 'ac75', 'ferry', 'rib', 'jetski', 'mahogni', 'windsurfer', 'ac72', 'laser']) {
     await change(page, boat); await page.waitForFunction(b => SAILING_GAME.state.boatId === b, boat); await page.clock.runFor(200);
     expect(await orders(page), boat).toEqual({});
-    for (const id of GEAR[boat]) for (let i = 0; i < 3; i++) { await (await tool(page, id)).evaluate(b => b.click()); await page.clock.runFor(30); }
+    for (const id of GEAR[boat]) for (let i = 0; i < 3; i++) {
+      const button = await tool(page, id);
+      if (id === 'land' && i && !await button.count()) break; // On the trailer her gear is away, this button with it.
+      await button.evaluate(b => b.click()); await page.clock.runFor(30);
+    }
     await page.evaluate(() => document.querySelector('#restartButton').click()); await page.clock.runFor(200);
     expect(await orders(page), boat).toEqual({});
     await expect(page.locator('#gearFold')).toBeHidden();
