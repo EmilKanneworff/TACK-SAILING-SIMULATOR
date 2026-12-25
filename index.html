@@ -2823,7 +2823,7 @@ class SailingScene {
         const {shoreBounds,kind}=node.userData;
         if(shoreBounds)node.visible=distanceToBounds(shoreBounds,x,z)<(kind==='house'?houseRange:landRange);
       }
-      this.landscape.update(x,z,far*.6*detailScale,landRange,distanceToBounds);
+      this.landscape.update(x,z,far*.6*detailScale,far*detailScale,landRange,distanceToBounds);
       this.queueCoastTrees(s,x,z,far*detailScale);
       this.queueShoreFixtures(x,z,budget.fixtureRange*detailScale);
     }

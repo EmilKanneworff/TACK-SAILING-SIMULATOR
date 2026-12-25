@@ -49,7 +49,7 @@ test('the woods near the boat are built a piece at a time and then rest',async({
  await page.waitForFunction(()=>{const {landscape}=SAILING_GAME.scene;return landscape.sectors.some(s=>s.close&&s.fine)&&!landscape.queue.length;},null,{timeout:45000});
  const r=await page.evaluate(()=>{
   const {sectors}=SAILING_GAME.scene.landscape;
-  return {fine:sectors.filter(s=>s.fine).length,all:sectors.length,mismatch:sectors.filter(s=>s.mesh.visible&&s.mesh.geometry!==(s.close&&s.fine||s.coarse)).length};
+  return {fine:sectors.filter(s=>s.fine).length,all:sectors.length,mismatch:sectors.filter(s=>s.mesh.visible&&![s.close&&s.fine,s.middle,s.coarse].includes(s.mesh.geometry)).length};
  });
  expect(r.fine).toBeGreaterThan(2);expect(r.fine).toBeLessThan(r.all/2);expect(r.mismatch).toBe(0);
 });

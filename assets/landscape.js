@@ -1,7 +1,7 @@
 /* The land behind the shore: painted fields, woods with a closed roof of crowns, and hedges. */
 (function(g){
 'use strict';
-const SECTOR=320,FINE=3.2,COARSE=16,ROOF=8.2,CROWN=8;
+const SECTOR=320,FINE=3.2,COARSE=16,ROOF=8.2,CROWN=8,GROVE=60,SMALL=99;
 const hash=(x,y)=>{const v=Math.sin(x*127.1+y*311.7)*43758.5453;return v-Math.floor(v);};
 const clamp=(v,a=0,b=1)=>Math.max(a,Math.min(b,v)),smooth=(a,b,v)=>{const t=clamp((v-a)/(b-a));return t*t*(3-2*t);};
 // Albedo of the land in July. A field keeps one crop from edge to edge.
@@ -53,19 +53,31 @@ class Landscape{
     const i=Math.floor(u),j=Math.floor(v),k=j*COLUMNS+i,s=u-i,t=v-j,a=ground[k],b=ground[k+1],c=ground[k+COLUMNS],d=ground[k+COLUMNS+1];
     return Math.min(a,b,c,d)<0?-1:(a*(1-s)+b*s)*(1-t)+(c*(1-s)+d*s)*t;
   }
+  // What grows where, with the small groves told apart from the woods: too few trees for a closed roof.
+  growth(){
+    if(this.kinds)return this.kinds;
+    const {COLUMNS,KINDS}=g.SailingLandCover,wood=KINDS.indexOf('wood'),grid=this.kinds=Uint8Array.from(g.SailingLandCover.kinds()),seen=new Uint8Array(grid.length),patch=new Int32Array(grid.length);
+    for(let k=0;k<grid.length;k++){
+      if(grid[k]!==wood||seen[k])continue;
+      let count=1;patch[0]=k;seen[k]=1;
+      for(let n=0;n<count;n++)for(const next of [patch[n]-1,patch[n]+1,patch[n]-COLUMNS,patch[n]+COLUMNS])if(grid[next]===wood&&!seen[next]){seen[next]=1;patch[count++]=next;}
+      if(count<=GROVE)for(let n=0;n<count;n++)grid[patch[n]]=SMALL;
+    }
+    return grid;
+  }
   // Share of wood round a point, over a square with the given half side.
-  woodShare(x,y,reach){
-    const {BOX,CELL,COLUMNS,ROWS,KINDS}=g.SailingLandCover,grid=this.kinds??=g.SailingLandCover.kinds(),wood=KINDS.indexOf('wood');
+  woodShare(x,y,reach,groves){
+    const {BOX,CELL,COLUMNS,ROWS,KINDS}=g.SailingLandCover,grid=this.growth(),wood=KINDS.indexOf('wood');
     const i0=Math.floor((x-reach-BOX.x0)/CELL+.5),i1=Math.floor((x+reach-BOX.x0)/CELL-.5),j0=Math.floor((y-reach-BOX.y0)/CELL+.5),j1=Math.floor((y+reach-BOX.y0)/CELL-.5);
     let full=0,all=0;
-    for(let j=j0;j<=j1;j++)for(let i=i0;i<=i1;i++){all++;if(i>=0&&j>=0&&i<COLUMNS&&j<ROWS&&grid[j*COLUMNS+i]===wood)full++;}
+    for(let j=j0;j<=j1;j++)for(let i=i0;i<=i1;i++){all++;if(i<0||j<0||i>=COLUMNS||j>=ROWS)continue;const kind=grid[j*COLUMNS+i];if(kind===wood||groves&&kind===SMALL)full++;}
     return all?full/all:0;
   }
   // Harbours have ground, trees and houses of their own.
   inHarbour(x,y,wide=1.02){return g.ArchipelagoData.harbours.some(p=>(x-p.x)**2+(y-p.y)**2<(p.radius*wide)**2);}
   // Trees that stand by themselves: along the edge of the woods, in hedges, gardens and scrub.
   trees(){
-    const {BOX,CELL,COLUMNS,ROWS,KINDS,areas}=g.SailingLandCover,grid=this.kinds??=g.SailingLandCover.kinds(),found=[],wood=KINDS.indexOf('wood');
+    const {BOX,CELL,COLUMNS,ROWS,KINDS,areas}=g.SailingLandCover,grid=this.growth(),found=[],wood=KINDS.indexOf('wood');
     const houses=(g.SailingWorld.LANDMARKS||[]).filter(p=>p.kind==='house'),taken=new Set(houses.flatMap(({x,y})=>[-1,0,1].flatMap(i=>[-1,0,1].map(j=>Math.round(x/7)+i+':'+(Math.round(y/7)+j)))));
     const plant=(x,y,size)=>{const h=this.groundAt(x,y);if(h>1.1&&!this.inHarbour(x,y,1.2)&&!taken.has(Math.round(x/7)+':'+Math.round(y/7)))found.push({x,y,h:h-.1,size});};
     for(let j=1;j<ROWS-1;j++)for(let i=1;i<COLUMNS-1;i++){
@@ -73,6 +85,7 @@ class Landscape{
       const chance=hash(i*1.7,j*2.3);
       let wanted=0,size=5+hash(j,i)*4;
       if(kind===wood){const open=(grid[k-1]!==wood)+(grid[k+1]!==wood)+(grid[k-COLUMNS]!==wood)+(grid[k+COLUMNS]!==wood);if(!open)continue;wanted=.62;size=4.5+hash(j,i)*6.5;}
+      else if(kind===SMALL){wanted=.58;size=5+hash(j,i)*6;}
       else wanted={town:.016,scrub:.09,orchard:.05,meadow:.0035,lawn:.008,marsh:.004}[KINDS[kind]]||0;
       if(chance<wanted)plant(BOX.x0+(i+.2+.6*hash(i,j*3.1))*CELL,BOX.y0+(j+.2+.6*hash(i*5.3,j))*CELL,size);
     }
@@ -101,12 +114,12 @@ class Landscape{
     };
   }
   // One roof of crowns over the wood of a sector. It comes down to the ground at the edge.
-  roof(sector,step,hedges){
+  roof(sector,step,hedges,groves){
     const {T}=this.scene,{x0,y0}=sector,side=SECTOR/step,across=side+3,at=[],normal=[],rise=[],index=[],known=new Int32Array(across*across).fill(-1);
     const tall=new Float32Array(across*across),base=new Float32Array(across*across),lit=new Float32Array(across*across).fill(1),fine=step===FINE,crownAt=fine&&this.crowns(sector);
     for(let j=0;j<across;j++)for(let i=0;i<across;i++){
       const x=x0+(i-1)*step,y=y0+(j-1)*step,k=j*across+i,h=base[k]=this.groundAt(x,y);
-      const share=h<.5||this.inHarbour(x,y)?0:this.woodShare(x,y,fine?6:step*.75);
+      const share=h<.5||this.inHarbour(x,y)?0:this.woodShare(x,y,fine?6:step*.75,groves);
       if(share<.12)continue;
       const [crown,top]=fine?crownAt(x,y):[-1,.6];lit[k]=.45+.75*top;
       tall[k]=Math.max(.6,smooth(.12,.62,share)*(ROOF+1.5*Math.sin(x*.021+1.7*Math.sin(y*.017))+1.1*Math.sin(x*.063-y*.071)+crown));
@@ -116,7 +129,7 @@ class Landscape{
       let x=x0+(i-1)*step,y=y0+(j-1)*step;
       const top=k=>Math.max(0,base[k])+tall[k],l=i?k-1:k,r=i<across-1?k+1:k,d=j?k-across:k,u=j<across-1?k+across:k;
       const nx=-(top(r)-top(l))/((r-l||1)*step),ny=-(top(u)-top(d))/(((u-d)/across||1)*step),n=Math.hypot(nx,1,ny);
-            if(base[k]<.2){ // A corner at sea is drawn in to the shore, so a wood by the water has a side.
+      if(base[k]<.2){ // A corner at sea is drawn in to the shore, so a wood by the water has a side.
         let u=0,v=0,n=0;
         for(let q=-1;q<=1;q++)for(let p=-1;p<=1;p++)if(base[(j+q)*across+i+p]>=.2){u+=p;v+=q;n++;}
         if(n){x+=.62*step*u/n;y+=.62*step*v/n;}
@@ -184,7 +197,8 @@ class Landscape{
     for(let y=BOX.y0;y<BOX.y1;y+=SECTOR)for(let x=BOX.x0;x<BOX.x1;x+=SECTOR)sectorAt(x+1,y+1);
     for(const line of areas().hedges)sectorAt(...line[line.length>>1]).hedges.push(line);
     for(const sector of map.values()){
-      sector.coarse=this.roof(sector,COARSE,false);
+      // Far off, where no single tree is drawn, the groves are part of the roof too.
+      sector.coarse=this.roof(sector,COARSE,false,true);sector.middle=this.roof(sector,COARSE,false,false);
       if(!sector.coarse&&!sector.hedges.length)continue;
       sector.bounds=new T.Box3(new T.Vector3(sector.x0-40,0,-sector.y0-SECTOR-40),new T.Vector3(sector.x0+SECTOR+40,60,-sector.y0+40));
       const mesh=sector.mesh=this.scene.mesh(sector.coarse||new T.BufferGeometry(),this.wood,group);
@@ -192,13 +206,13 @@ class Landscape{
     }
   }
   // The near sectors get every crown and hedge. They are built one at a time.
-  update(x,z,near,range,distanceTo){
+  update(x,z,near,trees,range,distanceTo){
     this.queue=[];
     for(const sector of this.sectors){
       const distance=distanceTo(sector.bounds,x,z),close=distance<near*(sector.close?1.08:1);
       sector.close=close;
       if(distance<near+90&&sector.fine===undefined)this.queue.push([distance,sector]);
-      const geometry=close&&sector.fine||sector.coarse;
+      const geometry=close&&sector.fine||(distance<trees?sector.middle:sector.coarse);
       sector.mesh.visible=!!geometry&&distance<range;
       if(geometry)sector.mesh.geometry=geometry;
     }
