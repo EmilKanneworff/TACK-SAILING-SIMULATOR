@@ -3385,7 +3385,7 @@ class SailingScene {
     this.vang=this.line([[this.mastX,deckTop(this.mastX)+.06,0],[this.mastX-.9,this.rig.boomY,0]],'#d8be7d',this.hull);
     this.sailRows=28;this.sailCols=20;
     this.sailMesh=this.makeSailGrid(this.sailRows,this.sailCols,new T.MeshPhysicalMaterial({
-      map:this.makeSailTexture(),color:'#fffdf2',side:T.DoubleSide,roughness:.73,metalness:0,
+      map:this.makeSailTexture(),color:'#f6f8fc',side:T.DoubleSide,roughness:.73,metalness:0,
       transparent:true,opacity:.97,depthWrite:true,transmission:0
     }));
     this.sailEdge=this.line(Array.from({length:57},()=>[0,0,0]),'#aab6b8',this.hull,.65);this.telltales=[];for(const v of [.29,.52,.73])for(const side of [-1,1])this.telltales.push({line:this.line(Array.from({length:9},()=>[0,0,0]),side<0?'#ec7354':'#30a9a4',this.hull),v,side});
@@ -3617,32 +3617,43 @@ class SailingScene {
     }
   }
   // Centred lettering on a sail. Its box is kept so the shader can turn it round
-  // for whoever looks at the back of the cloth.
-  markSail(q,text,x,y,width=Infinity){
+  // for whoever looks at the back of the cloth. `drop`: a sail number is sewn on
+  // twice, and on the port side it sits this many pixels lower.
+  markSail(q,text,x,y,width=Infinity,drop=0){
     q.fillText(text,x,y,Number.isFinite(width)?width:undefined);
     const box=q.measureText(text),half=Math.min(box.width,width)/2+7;
-    (q.canvas.sailMarks??=[]).push([x-half,y-box.actualBoundingBoxAscent-6,x+half,y+box.actualBoundingBoxDescent+6]);
+    (q.canvas.sailMarks??=[]).push([x-half,y-box.actualBoundingBoxAscent-6,x+half,y+box.actualBoundingBoxDescent+6,drop]);
   }
   // Numbers read from left to right on both sides, as on a real sail. The same
-  // texture serves both: seen from behind, each box is sampled mirrored.
+  // texture serves both: seen from behind, each box is sampled mirrored. Where
+  // there is lettering on the far side only, `farInk` holds it, turned round.
   readableMarks(material){
-    const canvas=material.map?.image,marks=Array.from({length:6},(_,i)=>{
-      const [x0,y0,x1,y1]=canvas?.sailMarks?.[i]??[0,0,0,0];
-      return canvas?new this.T.Vector4(x0/canvas.width,1-y1/canvas.height,x1/canvas.width,1-y0/canvas.height):new this.T.Vector4();
-    });
+    const canvas=material.map?.image,marks=[],drops=[],tone={value:new this.T.Color(canvas?.sailTone??'#f3f4f4')};
+    for(let i=0;i<6;i++){
+      const [x0,y0,x1,y1,drop=0]=canvas?.sailMarks?.[i]??[0,0,0,0];
+      marks.push(canvas?new this.T.Vector4(x0/canvas.width,1-y1/canvas.height,x1/canvas.width,1-y0/canvas.height):new this.T.Vector4());
+      drops.push(canvas?drop/canvas.height:0);
+    }
     return shader=>{
-      shader.uniforms.sailMarks={value:marks};
-      shader.fragmentShader='uniform vec4 sailMarks[6];\n'+shader.fragmentShader.replace('#include <map_fragment>',`
+      shader.uniforms.sailMarks={value:marks};shader.uniforms.sailDrops={value:drops};shader.uniforms.sailTone=tone;
+      shader.fragmentShader=`uniform vec4 sailMarks[6];uniform float sailDrops[6];uniform vec3 sailTone;vec3 farInk=vec3(1.);
+        bool inMark(vec2 at,vec4 mark){return all(greaterThan(at,mark.xy))&&all(lessThan(at,mark.zw));}
+      `+shader.fragmentShader.replace('#include <map_fragment>',`
         #ifdef USE_MAP
         {
-          vec2 at=vMapUv,across=dFdx(vMapUv),down=dFdy(vMapUv);
-          if(across.x*down.y<across.y*down.x)for(int i=0;i<6;i++){
-            vec4 mark=sailMarks[i];
-            if(all(greaterThan(vMapUv,mark.xy))&&all(lessThan(vMapUv,mark.zw))){
-              at.x=mark.x+mark.z-vMapUv.x;across.x=-across.x;down.x=-down.x;break;
+          vec2 at=vMapUv,far=vec2(-1.),across=dFdx(vMapUv),down=dFdy(vMapUv),turned=vec2(-1.,1.);
+          bool back=across.x*down.y<across.y*down.x,turn=false;
+          for(int i=0;i<6;i++){
+            vec4 mark=sailMarks[i];float drop=sailDrops[i];
+            vec2 other=vec2(mark.x+mark.z-vMapUv.x,vMapUv.y+drop);
+            if(inMark(other,mark)){
+              if(back){at=other;turn=true;}else if(drop>0.)far=other;
+              break;
             }
+            if(back&&drop>0.&&inMark(vMapUv,mark)){at.y-=drop;far=vMapUv;break;}
           }
-          diffuseColor*=textureGrad(map,at,across,down);
+          if(far.x>0.)farInk=min(vec3(1.),textureGrad(map,far,across,down).rgb/sailTone);
+          diffuseColor*=textureGrad(map,at,turn?across*turned:across,turn?down*turned:down);
         }
         #endif`);
     };
@@ -3658,11 +3669,12 @@ class SailingScene {
     return this.sailPaint(1024,1536,q=>{
       q.textAlign='center';
       if(this.model.racingYacht){
-        paint.membrane(q);
+        // Clear film round dark yarns, as on the Melges 32: grey, and light comes through.
+        paint.membrane(q,{light:'#c6cbcf',dark:'#a4abb0',yarn:'rgba(22,27,31,.40)',tapes:'rgba(26,30,33,.5)'});q.canvas.sailTone='#bcc2c6';
         if(!jib){
-          q.fillStyle='#e9e6dc';q.font='700 96px Arial';this.markSail(q,'DEN',500,560,880);
-          q.font='700 150px Arial';this.markSail(q,'3232',500,700,880);
-          q.fillStyle='#d9502f';q.font='italic 700 120px Arial';this.markSail(q,'32',330,300,300);
+          q.fillStyle='#b3261e';q.font='700 96px Arial';this.markSail(q,'DEN',500,560,880,250);
+          q.font='700 150px Arial';this.markSail(q,'3232',500,700,880,250);
+          q.fillStyle='#1d2429';q.font='italic 700 120px Arial';this.markSail(q,'32',330,300,300);
         }
       }else if(this.model.kind==='foiler'){
         paint.membrane(q,{light:'#74777a',dark:'#54585b'});
@@ -3671,7 +3683,7 @@ class SailingScene {
         if(!jib){
           paint.reefs(q,[.17,.33]);
           q.fillStyle='#39444f';q.font='700 118px Arial';this.markSail(q,'43',430,330,300);
-          q.font='500 92px Arial';this.markSail(q,'DEN',520,600,880);q.font='500 128px Arial';this.markSail(q,'4043',520,735,880);
+          q.font='500 92px Arial';this.markSail(q,'DEN',520,600,880,216);q.font='500 128px Arial';this.markSail(q,'4043',520,735,880,216);
         }
       }
       this.reinforceSail(q);
@@ -3765,7 +3777,7 @@ class SailingScene {
       this.mast=[];for(let i=0;i<16;i++){const a=deck+(this.rig.mastTop-deck)*i/16,b=deck+(this.rig.mastTop-deck)*(i+1)/16;const part=this.cylinder([this.mastX,a,0],[this.mastX,b,0],.10*(1-i/35),m.racingYacht?dark:mat.metal,this.hull);part.castShadow=true;this.mast.push(part);}
     }
     this.boomPivot=new T.Group();this.boomPivot.position.set(this.mastX,this.rig.boomY,0);this.hull.add(this.boomPivot);this.boom=this.cylinder([.015,0,0],[-this.rig.boomLength,0,0],.075,dark,this.boomPivot);this.boom.castShadow=true;
-    this.sailRows=32;this.sailCols=22;this.sailMesh=this.makeSailGrid(this.sailRows,this.sailCols,new T.MeshPhysicalMaterial({map:this.yachtSailTexture(),bumpMap:this.detailTexture('cloth'),bumpScale:.002,color:'#f6f5e9',side:T.DoubleSide,roughness:.72}));this.jibMesh=this.makeSailGrid(28,20,new T.MeshPhysicalMaterial({map:this.yachtSailTexture(true),bumpMap:this.detailTexture('cloth'),bumpScale:.0016,color:'#f4f5e8',side:T.DoubleSide,roughness:.70}));
+    this.sailRows=32;this.sailCols=22;this.sailMesh=this.makeSailGrid(this.sailRows,this.sailCols,new T.MeshPhysicalMaterial({map:this.yachtSailTexture(),bumpMap:this.detailTexture('cloth'),bumpScale:.002,color:'#f4f6f8',side:T.DoubleSide,roughness:.72}));this.jibMesh=this.makeSailGrid(28,20,new T.MeshPhysicalMaterial({map:this.yachtSailTexture(true),bumpMap:this.detailTexture('cloth'),bumpScale:.0016,color:'#f4f6f8',side:T.DoubleSide,roughness:.70}));
     this.sailEdge=this.line(Array.from({length:67},()=>[0,0,0]),'#8a9b9d',this.hull,.65);this.jibEdge=this.line(Array.from({length:59},()=>[0,0,0]),'#8a9b9d',this.hull,.65);this.mainBattens=[];for(const v of [.22,.43,.64,.82])this.mainBattens.push({v,line:this.line(Array.from({length:17},()=>[0,0,0]),'#a3acab',this.hull,.7)});
     // The cruiser leads her sheets through blocks and cars, the racer straight.
     const points=n=>Array.from({length:n},()=>[0,0,0]),leads=m.racingYacht?2:4;
@@ -3773,7 +3785,8 @@ class SailingScene {
     this.mainSheet=this.line(points(leads),'#b34d43',this.hull);this.sheetTail=this.line([[0,0,0],[0,0,0],[0,0,0]],'#d16048',this.hull,.85);this.vang=this.line([[0,0,0],[0,0,0]],'#c6b078',this.hull);this.jibSheets=[-1,1].map(()=>this.line(points(leads),'#469a85',this.hull));
     this.telltales=[];for(const jib of [false,true])for(const v of [.35,.66])for(const side of [-1,1])this.telltales.push({jib,v,side,line:this.line(Array.from({length:9},()=>[0,0,0]),side<0?'#d97352':'#2bb6a7',this.hull)});
     if(m.extraSails){
-      const cloth=map=>new T.MeshPhysicalMaterial({map,color:'#ffffff',side:T.DoubleSide,roughness:.62});
+      // Nylon so thin that the sun shines right through it.
+      const cloth=map=>new T.MeshPhysicalMaterial({map,color:'#ffffff',side:T.DoubleSide,roughness:.62,userData:{through:.85}});
       this.gennakerMesh=this.makeSailGrid(26,20,cloth(this.downwindTexture('gennaker')));this.gennakerMesh.name='Gennaker';this.gennakerMesh.visible=false;
       this.spinnakerLines=[this.line([[0,0,0],[0,0,0]],'#dfcfac',this.hull),this.line(m.racingYacht?[[0,0,0],[0,0,0],[0,0,0]]:[[0,0,0],[0,0,0]],'#dfcfac',this.hull)];
       if(m.id==='yacht'){
@@ -3998,16 +4011,23 @@ class SailingScene {
     material.bumpMap?.dispose();material.bumpMap=null;
     material.normalMap=global.SailingGraphics.sailWeave(this.T,this.rig.foot,this.rig.luff);
     material.normalScale.set(.065,.065);
-    // Thin sailcloth scatters some sunlight through its back. Use the
-    // displaced surface normal, without a second pass or a shadow map.
+    // The light of the sky already comes from the hemisphere light, as for the
+    // rest of the boat. All of it once more would wash out the shade of the draft.
+    material.envMapIntensity=.28;
+    // Of the sunlight that falls on it, cloth throws most back and lets some out
+    // on the other side: `through` is that share against what it throws back.
+    // Only what stands clear of the cloth in the sun, by .4 m, shades it, on
+    // either side. Nearer than that a sail would draw lines of shade on itself.
     const cloth=material.userData.cloth={state:{value:new this.T.Vector4(0,0,0,0)},size:{value:new this.T.Vector2(this.rig.foot,this.rig.luff)}};
-    const readable=this.readableMarks(material);
+    const readable=this.readableMarks(material),through={value:material.userData.through??(this.model.racingYacht?.55:.36)};
+    const clear='(directionalLightShadow.shadowBias-.0037)',lights=this.T.ShaderChunk.lights_fragment_begin.replace('directionalLightShadow.shadowBias',clear);
     material.onBeforeCompile=shader=>{
       readable(shader);
-      shader.uniforms.clothState=cloth.state;shader.uniforms.clothSize=cloth.size;
+      shader.fragmentShader=shader.fragmentShader.replace('#include <lights_fragment_begin>',lights);
+      shader.uniforms.clothState=cloth.state;shader.uniforms.clothSize=cloth.size;shader.uniforms.clothThrough=through;
       // Relief finer than the mesh: panels puff between their seams, load
       // draws creases from the corners, and slack cloth ripples downstream.
-      shader.fragmentShader=`uniform vec4 clothState;uniform vec2 clothSize;
+      shader.fragmentShader=`uniform vec4 clothState;uniform vec2 clothSize;uniform float clothThrough;
         #ifdef USE_MAP
         float clothFan(vec2 at,float rays,float reach){
           float d=length(at);
@@ -4018,7 +4038,7 @@ class SailingScene {
           vec2 at=uv*clothSize;
           float edge=smoothstep(0.,.06,uv.x)*smoothstep(1.,.94,uv.x);
           float seam=.5-.5*cos(6.2832*(at.y+.05*at.x)/.92);
-          float relief=(.011+.013*load)*sqrt(seam+.02)*edge*(1.-.55*slack);
+          float relief=(.004+.004*load)*sqrt(seam+.02)*edge*(1.-.55*slack);
           float reach=min(clothSize.x,2.6);
           relief+=.0060*load*(clothFan(vec2(clothSize.x*(1.-uv.x)*(1.-uv.y),at.y),22.,reach)+.7*clothFan(at,20.,reach*.8));
           // Under light load the bolt rope and mast pull short folds from the luff.
@@ -4046,8 +4066,17 @@ class SailingScene {
       `);
       shader.fragmentShader=shader.fragmentShader.replace('#include <opaque_fragment>',`
         #if NUM_DIR_LIGHTS > 0
-          float backLight=max(0.,-dot(normal,directionalLights[0].direction));
-          outgoingLight+=diffuseColor.rgb*directionalLights[0].color*(.22*backLight);
+          vec3 toSun=directionalLights[0].direction,skyward=(viewMatrix*vec4(0.,1.,0.,0.)).xyz;
+          // Haze and bright cloud lie towards the sun, so cloth that faces that
+          // way gets about twice the light of the sky that the back of it gets.
+          vec3 level=toSun-skyward*dot(toSun,skyward);
+          outgoingLight+=reflectedLight.indirectDiffuse*(.40*(1.-clothThrough)*dot(normal,level)/max(.05,length(level)));
+          vec3 behind=directionalLights[0].color*max(0.,-dot(normal,toSun));
+          #if defined(USE_SHADOWMAP)&&NUM_DIR_LIGHT_SHADOWS>0
+            if(receiveShadow)behind*=getShadow(directionalShadowMap[0],directionalLightShadows[0].shadowMapSize,
+              directionalLightShadows[0].shadowBias-.0037,directionalLightShadows[0].shadowRadius,vDirectionalShadowCoord[0]);
+          #endif
+          outgoingLight=outgoingLight*mix(vec3(1.),farInk,.17)+diffuseColor.rgb*farInk*behind*(RECIPROCAL_PI*clothThrough);
         #endif
         // A grazing line of sight crosses more fibres at a crease.
         float facing=abs(dot(normal,normalize(vViewPosition)));
@@ -4356,7 +4385,7 @@ class SailingScene {
     }
     // Small transparent lower window, below the numbers.
     const windowPath=()=>{q.beginPath();q.moveTo(135,1320);q.lineTo(390,1320);q.lineTo(385,1220);q.lineTo(145,1150);q.closePath();};q.save();windowPath();q.clip();q.clearRect(100,1100,350,300);q.fillStyle='rgba(159,207,211,.13)';q.fillRect(100,1100,350,300);q.restore();q.strokeStyle='#a5babc';q.lineWidth=5;windowPath();q.stroke();
-    q.fillStyle='#2b414c';q.textAlign='center';q.font='500 78px Arial';this.markSail(q,'DEN',510,690);q.font='500 110px Arial';this.markSail(q,'224716',500,820);
+    q.fillStyle='#2b414c';q.textAlign='center';q.font='500 78px Arial';this.markSail(q,'DEN',510,690,900,212);q.font='500 110px Arial';this.markSail(q,'224716',500,820,900,212);
     if(this.model.id==='laser'){
       // Laser-style sun emblem and rig size, drawn into the actual sail cloth.
       q.strokeStyle='#c95550';q.lineWidth=6;for(let i=0;i<12;i++){const a=i*Math.PI/6;q.beginPath();q.moveTo(330+27*Math.cos(a),280+27*Math.sin(a));q.lineTo(330+85*Math.cos(a),280+85*Math.sin(a));q.stroke();}q.fillStyle='#c95550';q.beginPath();q.arc(330,280,24,0,Math.PI*2);q.fill();
