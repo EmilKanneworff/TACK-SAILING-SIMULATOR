@@ -2,6 +2,8 @@
   "buildCommand": "npm run build",
   "outputDirectory": "dist",
   "installCommand": "npm install",
+  "regions": ["arn1"],
+  "functions": { "api/meet.js": { "maxDuration": 10 } },
   "headers": [
     {
       "source": "/",

@@ -97,10 +97,12 @@ function create(ctx,destination,{water:sea=destination,around=destination}={}){
   // The clutch takes hold, or lets go.
   if(before&&before.gear!==gear)strike(t,gear?1.1:.55,.03);
   const bow=clamp(Math.abs(number(m.bow)),0,1);
-  to(g.thruster.gain,.50*smooth(bow),.12);
-  to(g.thrusterTone.frequency,130+190*bow,.15);
+  // A sailing boat's is small and electric. Lifted clear by a wave it only whines.
+  const dry=1-clamp(number(m.bowWet??1),0,1),small=m.voice==='four'?1.35:1;
+  to(g.thruster.gain,.50*smooth(bow)*(1-dry),.12);
+  to(g.thrusterTone.frequency,(130+190*bow)*small,.15);
   to(g.whine.gain,.055*smooth(bow),.12);
-  to(g.whineTone.frequency,150+290*bow,.2);
+  to(g.whineTone.frequency,(150+290*bow)*small*(1+.15*dry),.2);
   if(before&&before.ramp!==ramp)movedAt=t;
   const moving=movedAt>=0&&t-movedAt<.15;
   to(g.pump.gain,moving?.11:0,moving?.12:.07);

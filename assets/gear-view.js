@@ -170,6 +170,7 @@
       if(this.has.has('vang')&&scene.vang)this.buildVang();
       if(this.has.has('traveller')&&scene.mainSheet)this.buildTraveller();
       if(this.has.has('fenders'))this.buildFenders();
+      if(global.SailingGear.ENGINE[m.id]?.bow)this.thruster=new global.TackBowThruster(scene,global.SailingGear.ENGINE[m.id].bow);
       if(scene.jibMesh&&scene.forestay&&!scene.isCat)this.buildRoll();
       for(const sail of SAILS){const mesh=this.sail(sail);if(mesh)this.materials[sail]=[mesh.material];}
     }
@@ -259,6 +260,7 @@
       if(this.car)this.updateTraveller(gear);
       if(this.has.has('preventer'))this.updatePreventer(s,gear,step);
       if(this.fenders)this.updateFenders(gear,step);
+      this.thruster?.update(s.gear?.engine,step);
       if(this.scratches||s.touch?.marks.length)(this.scratches||=new global.TackKnocks.Scratches(this.scene)).update(s);
       if(this.roll)this.updateRoll(s,gear);
       if(this.anchor)this.updateAnchor(gear,s,env);
@@ -474,7 +476,7 @@
     if(!s?.gear||!G||s.boatId==='ferry'||!G.list(s.boatId).includes('engine'))return null;
     const e=G.read(s,env).engine;
     if(!(e?.rpm>50))return null;
-    const shaft=shaftOf(e);voice.time=s.time;Object.assign(voice.motor,{shaft,throttle:e.order||0,thrust:e.thrust||0});
+    const shaft=shaftOf(e);voice.time=s.time;Object.assign(voice.motor,{shaft,throttle:e.order||0,thrust:e.thrust||0,bow:e.bow||0,bowWet:e.bow?clamp(Math.abs(e.bowForce)/(.4*Math.abs(e.bow)*(G.ENGINE[s.boatId]?.bow?.thrust||Infinity)),0,1):1});
     Object.assign(own,{shown:e.shown,under:e.under,exhaust:e.exhaust,load:clamp(.12+.6*Math.abs(e.thrust||0)/3200+.7*Math.max(0,Math.abs(e.order)-Math.abs(shaft)),0,1)});
     return voice;
   }

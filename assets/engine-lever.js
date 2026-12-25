@@ -1,7 +1,8 @@
 /* The auxiliary engine's lever, the same one as on the ferry's bridge. While the
    engine is on the sails are down, and the lever stands where the sheet was:
    the keys that hauled and eased now give power ahead and astern. The engine
-   itself is a tool in gear-panel.js, and every order to it ends there. */
+   itself is a tool in gear-panel.js, and every order to it ends there. Q and E,
+   which shift the crew under sail, turn her with the bow thruster under engine. */
 (function(global){
   'use strict';
   const PANEL=`
@@ -14,7 +15,7 @@
 </div>`;
   class EngineLever extends global.TackLever{
     constructor(api){
-      super();this.api=api;this.order={throttle:0};this.sent=0;this.leverHeld=0;this.taps=[];this.standing=false;this.on=false;this.sails=null;
+      super();this.api=api;this.held=new Set();this.bow=0;this.order={throttle:0};this.sent=0;this.leverHeld=0;this.taps=[];this.standing=false;this.on=false;this.sails=null;
       this.mount('engine','båden glider');
       const panel=this.mountPanel('engine','Motor',PANEL),$=id=>document.getElementById(id);
       panel.querySelector('[data-engine-off]').onclick=()=>api.stop();
@@ -22,15 +23,16 @@
     }
     shaftOf(state){return state.gear?.engine?.shaft??0;}
     // Another boat, or the same one from the start. Her sails are her own.
-    reset(){this.on=false;this.sails=null;this.standing=false;this.taps=[];this.order.throttle=this.sent=0;this.show();}
+    reset(){this.held.clear();this.bow=0;this.on=false;this.sails=null;this.standing=false;this.taps=[];this.order.throttle=this.sent=0;this.show();}
     // Once in every simulation step, before the orders go to the boat.
     step(push,dt,state){
       const command=this.api.command(),on=command!=null;
       if(on!==this.on){
-        this.on=on;this.standing=false;this.taps=[];
+        this.on=on;this.standing=false;this.taps=[];this.held.clear();
         if(on)this.sails=this.api.lowerSails();else if(this.sails){this.api.setSails(this.sails);this.sails=null;}
         this.show();
       }
+      const bow=on?this.held.has('KeyE')-this.held.has('KeyQ'):0;if(bow!==this.bow)this.api.thrust(this.bow=bow);
       if(!on)return false;
       this.api.lowerNext(this.sails);
       // A gear chosen elsewhere moves this lever too.
@@ -47,8 +49,11 @@
       if(code==='ArrowUp'||code==='KeyW')this.taps.push(1);else if(code==='ArrowDown'||code==='KeyS')this.taps.push(-1);
       if(code==='KeyN'||code==='Space'){this.neutral();return true;}
       if(code==='KeyX'){this.stand();return true;}
+      if(code==='KeyQ'||code==='KeyE'){this.held.add(code);return true;}
       return code==='KeyZ';
     }
+    keyUp(code){this.held.delete(code);}
+    release(){this.held.clear();}
     show(){document.body.classList.toggle('engine-mode',this.on);}
     update(state){
       if(!this.on)return;
