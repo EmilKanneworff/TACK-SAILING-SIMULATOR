@@ -138,6 +138,19 @@ test('one who stands by the car steps aside for all that comes, and only for tha
 
 // ---- Boats against boats ---------------------------------------------------
 // ---- Things that give: buoys, sand, and a boat on her side -------------------
+test('a buoy gives way, is pushed under, and stands up again', () => {
+  const mark = { id: 'M1', x: 0, y: -9000, scale: 1 };
+  for (const id of BOATS) for (const kn of [5, TOP[id]]) for (const off of [0, .6]) {
+    const c = B.get(id), v = kn / KNOT, bow = c.hullSections.at(-1)[0], env = { ...CALM, boatId: id, marks: [mark] }, at = `${id} at ${kn} knots`;
+    const s = sim.createBoat(id, { x: -bow - 1.1, y: -9000 + (c.hullOffsets ? c.hullOffsets[1] : 0) + off * (c.hullBeam || c.beam) * .35, theta: 0, vx: v, vy: 0 }, env), z = s.heave; let far = 0, high = 0, fast = 0;
+    for (let i = 0; i < 60 * 8; i++) { sim.stepBoat(s, BARE, env, dt); const q = s.buoys?.bM1; if (q) far = Math.max(far, Math.hypot(q.x, q.y)); high = Math.max(high, s.heave - z); fast = Math.max(fast, speedOf(s)); }
+    assert.ok(far > .1, `${at}: the buoy moved ${far.toFixed(2)} m`); assert.ok(far < 5.5, `${at}: it hangs on its chain, but went ${far.toFixed(1)} m`);
+    assert.ok(fast < v + .3, `${at}: ${v.toFixed(1)} m/s became ${fast.toFixed(1)}`); assert.ok(high < H.open(id, 'ahead', v, 8).lift + .35, `${at}: lifted ${high.toFixed(2)} m`);
+    // Taken away from it, she leaves it standing where it belongs.
+    s.x += 60; let i = 0; for (; i < 60 * 40 && s.buoys; i++) sim.stepBoat(s, BARE, env, dt); assert.ok(!s.buoys, `${at}: the buoy never came to rest`);
+  }
+});
+
 test('those who fall in come up in the water, not in the wall', () => {
   let near = 0;
   for (const id of ['laser', 'dinghy']) for (const kind of ['quay', 'pier']) for (const side of [-1, 1]) {

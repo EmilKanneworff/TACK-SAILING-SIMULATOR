@@ -1212,11 +1212,14 @@ function floatBody(b,at,shape,own,h,s,env){
 const NOTHING={x:0,y:0,u:0,v:0,dip:0};
 function floatRest(b,boat,h){
  const s=boat.s,x=b.x-b.ax,y=b.y-b.ay,off=Math.hypot(x,y),k=b.kind;
- // Held by its chain and pushed on, it goes under her and comes up behind.
- const f=b.x-boat.x,g=b.y-boat.y,df=f*boat.ct+g*boat.st,dr=f*boat.st-g*boat.ct;let over=false;
- for(const side of boat.form.offsets){const q=slice(boat,side,-1e3,1e3);if(q.n&&toSlice(q,df,dr)<k.r*.8)over=true;}
- const need=b.water+k.high-(boat.z+boat.low)+.05;let dip=b.dip;
- if(over&&(b.hit&&off>k.slack||dip>.02))dip=Math.min(Math.max(dip,need),dip+(1.2+Math.hypot(s.vx,s.vy))*h);
+ // Held by its chain and pushed on, it goes under her and comes up behind. Once
+ // the chain is taut it is drawn down from before her stem as well, and in under
+ // whatever holds it: a keel, a propeller or a foil.
+ const f=b.x-boat.x,g=b.y-boat.y,df=f*boat.ct+g*boat.st,dr=f*boat.st-g*boat.ct,taut=off>k.slack+1.5&&(b.hit||b.dip>0);let over=taut,low=boat.low;
+ if(!over)for(const side of boat.form.offsets){const q=slice(boat,side,-1e3,1e3);if(q.n&&toSlice(q,df,dr)<k.r*.8)over=true;}
+ if(taut)for(const p of boat.bars)low=Math.min(low,boat.sp*Math.min(p.ax,p.bx)+boat.cp*(boat.ch*Math.min(p.ay,p.by)-Math.abs(boat.sh)*Math.max(Math.abs(p.az),Math.abs(p.bz)))-p.r);
+ const need=b.water+k.high-(boat.z+low)+.05;let dip=b.dip;
+ if(over&&(taut||b.hit&&off>k.slack||dip>.02))dip=Math.min(Math.max(dip,need),dip+(1.2+Math.hypot(s.vx,s.vy))*h);
  else dip=Math.max(0,dip-1.1*h);
  const still=off<.02&&Math.hypot(b.vx,b.vy)<.02&&dip<.005;
  if(still){if(s.buoys?.[b.key])lose(s,b.key);return;}
