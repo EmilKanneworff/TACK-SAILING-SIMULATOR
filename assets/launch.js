@@ -124,6 +124,8 @@
     helm(drive,steer){
       const t=this.state?.tow;if(!t){this.stale=false;return drive;}
       if(this.aboard!==t.aboard){this.aboard=t.aboard;this.stale=true;this.down={};if(!t.aboard)this.api.neutral();}
+      // Made fast to the trailer, the lever goes back to neutral.
+      if(t.strap.lash&&!this.home&&t.aboard){this.stale=true;this.down={};this.api.neutral();}this.home=t.strap.lash;
       if(this.stale&&!drive&&!steer)this.stale=false;
       return this.stale||!t.aboard?0:drive;
     }

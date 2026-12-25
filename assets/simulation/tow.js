@@ -140,7 +140,7 @@ function create(id='rib',{difficulty='easy',place=START[difficulty]||START.easy}
   hitched:true,parted:false,lashed:true,strap:{on:true,length:0,pull:0,way:0,lash:false},line:{on:false,length:0,pull:0},tilted:!!T.tilts,aboard:false,started:false,
   // What is known about her: clear of the trailer, and on her way out or home.
   off:false,homeward:false,away:0,share:1,load:0,pull:0,depth:0,touching:0,deep:false,bristle:0,rollers:0,winch:0,
-  lift:0,rising:0,ease:{x:0,y:0,tip:0},settle:null,hull:null,shove:0,far:9,waited:0,spinning:0,since:0,
+  skew:false,lift:0,rising:0,ease:{x:0,y:0,tip:0},settle:null,hull:null,shove:0,far:9,waited:0,spinning:0,since:0,
   work:null,queue:null,notice:null,rescue:null,home:null,parked:false,asleep:false,sharp:false,blocked:null,gap:-1,closing:0,bendRate:0,time:0,bumps:0,straightened:0,lastWay:0};
  t.car.theta=t.trailer.theta=theta;t.car.x=axle.x+run*Math.cos(theta);t.car.y=axle.y+run*Math.sin(theta);
  poseCar(t.car);poseTrailer(t);poseTrailer(t);t.strap.length=reach(t);
@@ -271,7 +271,9 @@ function coupling(t){
 const ACTS={
  // Everything that holds her, and everything that makes her fast again.
  free:{time:.8,why:t=>fast(t)?null:'loose',done:t=>{t.lashed=t.strap.on=t.strap.lash=false;t.strap.pull=t.strap.way=0;loosen(t);}},
- fasten:{time:.7,why:(t,s)=>t.strap.on||t.lashed?null:hook(t,s),done:(t,s)=>{if(!t.strap.on&&!t.lashed)hang(t,s);t.strap.way=1;t.strap.lash=true;}},
+ fasten:{time:.7,why:(t,s)=>t.strap.on||t.lashed?null:hook(t,s),done:(t,s)=>{if(!t.strap.on&&!t.lashed)hang(t,s);t.strap.way=1;t.strap.lash=true;
+  // The engines are stopped and tilted, so nothing drags on the ramp.
+  if(t.aboard){t.started=false;t.tilted=!!TRAILERS[t.id].tilts;}}},
  lashings:{time:.7,why:(t,s)=>t.lashed||inPlace(astray(t,s))?null:'place',done:(t,s)=>{if(t.lashed){t.lashed=false;loosen(t);}else tie(t,s);}},
  strap:{time:.6,why:(t,s)=>t.strap.on?null:hook(t,s),done:(t,s)=>{if(t.strap.on){t.strap.on=t.strap.lash=false;t.strap.pull=t.strap.way=0;loosen(t);}else hang(t,s);}},
  line:{time:.5,why:(t,s)=>t.line.on||span(cleat(),eye(t,s))<REACH.line?null:'adrift',done:(t,s)=>{if(t.line.on){t.line.on=false;t.line.pull=0;}else{t.line.on=true;t.line.length=span(cleat(),eye(t,s));}}},
@@ -348,7 +350,7 @@ function step(s,c,ask,env,dt){
   const own=t.aboard?{}:{...ask,easy},held=car.held;if(own.drive)t.parked=false;
   steering(t,own,dt,easy);drive(t,own,dt);if(car.held&&!held)t.notice='held';
  }
- if(!t.hitched&&!t.parted&&coupling(t).gap>REACH.ball+.3)t.parted=true;
+ if(!t.hitched&&!t.parted&&coupling(t).gap>.6)t.parted=true;
  // Wheels that spin and get nowhere.
  t.spinning=!t.aboard&&place.u>6&&ask.drive>.5&&!car.park&&car.speed<.12?t.spinning+dt:Math.max(0,t.spinning-3*dt);
  const way=Math.sign(Math.abs(car.speed)>.15?car.speed:0);if(way){if(way>0&&t.lastWay<0&&!t.aboard)t.straightened++;t.lastWay=way;}
@@ -371,11 +373,18 @@ function asleep(t,s,ask){
  const car=t.car,p=t.trailer,rest=!t.home&&!t.rescue&&!t.work&&!t.line.on&&t.off&&!car.speed&&!p.speed&&(t.hitched||!p.speed)&&(car.park||car.stalled&&car.flood>=1)&&!car.nodRate.toFixed(3)*1;
  t.asleep=!!rest&&t.aboard&&gap(car,s)>45;return t.asleep;
 }
+// Too far aside, or across, to be wound up on the rollers.
+function crooked(t,s){
+ const q=astray(t,s),off=Math.max(Math.abs(q.z)/.30,Math.abs(q.turn)/(10*D)),near=t.skew||t.strap.length<reach(t)+3.8;
+ return t.skew=near&&t.share<.6&&off>(t.skew?.35:1);
+}
 // The winch, by hand or on its way to make her fast.
 function reel(t,s,dt){
  const r=t.strap;if(!r.on||!r.way){return;}
  const most=t.heavy*WINCH.pull;
  if(r.way<0)r.length=Math.min(WINCH.long,Math.max(r.length,Math.min(WINCH.long,span(winch(t),eye(t,s))))+WINCH.out*dt);
+ // Come in crooked, she is eased back until she lies straight, and then wound in.
+ else if(r.lash&&crooked(t,s))r.length=Math.min(r.length+WINCH.in*dt,reach(t)+4);
  else if(r.pull<most&&!t.lashed)r.length=Math.max(reach(t),Math.min(r.length,span(winch(t),eye(t,s))+.02)-WINCH.in*(1-.6*r.pull/most)*dt);
  if(!t.lashed)t.winch+=(r.way<0?-4:4*(1-.6*Math.min(1,r.pull/most)))*dt*(r.way>0&&r.length<=reach(t)?0:1);
  if(r.way>0&&!t.lashed&&r.lash&&inPlace(astray(t,s))&&(t.waited>.5||r.length<=reach(t)+.01)){tie(t,s);t.notice='fast';}
@@ -456,8 +465,10 @@ function support(s,c,out){
  }
   // Winding her home he leads her in over the middle with the bow and stern lines.
  if(t.strap.on&&t.strap.lash&&!t.lashed)for(const b of [{...T.eye,z:0},{x:-T.bow*.7,y:T.eye.y,z:0}]){
-  const w=into(p,at(s,b)),v=P.pointMotion(s,P.bodyOffset(s,b)),most=c.mass*.45,aside=clamp(-c.mass*.55*w.z-c.mass*.5*((v.x-p.vx)*Z.x+(v.y-p.vy)*Z.y),-most,most)*smooth(1.1,.6,t.share);
-  push(b,Z.x*aside,Z.y*aside,0);
+  const w=into(p,at(s,b)),v=P.pointMotion(s,P.bodyOffset(s,b)),most=c.mass*(t.skew?1.1:.45),aside=clamp(-c.mass*2.4*w.z-c.mass*1.5*((v.x-p.vx)*Z.x+(v.y-p.vy)*Z.y),-most,most)*smooth(1.1,.6,t.share);
+  // With the strap eased he backs her off the rollers.
+  const back=t.skew?c.mass*clamp(.40+.8*((s.vx-p.vx)*X.x+(s.vy-p.vy)*X.y),0,.45):0;
+  push(b,Z.x*aside-X.x*back,Z.y*aside-X.y*back,0);
  }
   if(gap(s,p)<40)flanks(s,t,T,c,push);
  // A hand on her side while she stands half on the trailer.

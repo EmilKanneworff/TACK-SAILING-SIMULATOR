@@ -236,6 +236,16 @@ test('on Hard the trailer folds if the wheel is held over, and the car stops the
  assert.ok(Math.abs(wrap(g.t.car.theta-g.t.trailer.theta))<folded-.2,'frem igen, og den retter sig ud');
 });
 
+for(const id of ['rib','jetski'])test(`${id}: come in crooked she is eased back, led straight and made fast`,()=>{
+ for(const deep of [17,18.2])for(const [side,turn] of [[-.5,0],[0,-25],[0,25],[.5,25]]){
+  const env={...CALM,boatId:id,difficulty:'easy'},s=sim.createBoat(id,{x:S.x,y:S.y},env);T.begin(s,id,{difficulty:'easy',place:{u:deep,v:0,turn:0}});
+  const t=s.tow,w=S.world(deep+4.2,side),step=(tow={})=>sim.stepBoat(s,{steer:0,difficulty:'easy',motor:{throttle:0,trimAuto:true},tow},env,dt);
+  t.lashed=t.strap.on=t.tilted=false;t.homeward=t.aboard=t.started=t.off=true;Object.assign(s,{x:w.x,y:w.y,heave:.05,pitch:0,theta:S.heading+turn*D});s.vx=Math.cos(s.theta);s.vy=Math.sin(s.theta);
+  let i=0;for(;i<20*60&&T.offer(s)?.id!=='fasten';i++)step();if(T.offer(s)?.id!=='fasten')continue;
+  step({act:true});let most=0;for(i=0;i<30*60&&!t.lashed;i++){step();most=Math.max(most,Math.hypot(s.vx,s.vy));}
+  assert.ok(t.lashed,`${deep} m, ${side} m til siden, ${turn} grader: spændt fast`);assert.ok(most<2.5,'uden ryk');
+ }
+});
 test('neither car nor trailer goes through the walls or over the edge',()=>{
  for(const steer of [-1,-.4,.4,1]){
   const g=yard({difficulty:'hard'},{u:-6,v:1,turn:.1});let worst=-1;
