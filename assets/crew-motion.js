@@ -336,13 +336,13 @@
       }
     }
 
-    const wire=scene.model.racingYacht?(1-hauled)*smooth(((body.degree??poseBlend)-2.05)/.6)*smooth((Math.abs(side)-.4)/.5):0;
+    const wire=scene.model.racingYacht||scene.model.wings?(1-hauled)*smooth(((body.degree??poseBlend)-2.05)/.6)*smooth((Math.abs(side)-.4)/.5):0;
     if(wire>0){
       // Going out and in, each has a hand on the trapeze handle, half an arm up the
       // wire from the hook: the helm the forward one, for the aft one steers.
       // Hanging still, they have their own work.
       const x=scene.mastX-out.pelvis.x,y=scene.rig.mastTop*.67-out.pelvis.y,z=-out.pelvis.z,reach=.44/Math.hypot(x,y,z);
-      const grip={x:out.pelvis.x+x*reach,y:out.pelvis.y+y*reach,z:out.pelvis.z+z*reach},hands=wireHands[index]||wireHands[2];
+      const grip={x:out.pelvis.x+x*reach,y:out.pelvis.y+y*reach,z:out.pelvis.z+z*reach},hands=scene.model.wireHands?.[index]||wireHands[index]||wireHands[2];
       const climbing=Math.max(smooth(Math.abs(poseRate)*1.4-.15),smooth(Math.abs(sideRate)*1.4-.15));
       wireReach(hands.aft,out,0,grip,wire);
       wireReach(hands.fore,out,1,grip,wire);

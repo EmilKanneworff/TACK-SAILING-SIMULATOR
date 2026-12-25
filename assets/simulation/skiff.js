@@ -43,7 +43,7 @@ const config=()=>({
  sailCLMax:2.45,sailProfileCD:.046,sailInducedCD:.128,sailFloggingCD:.04,mastDragArea:.24,
  boomMin:4*D,boomMax:80*D,boomInertia:9,boomDamping:22,boomSwingRate:3.8,camber:.115,baseTwist:6*D,pressureTwist:50*D,pressureFlattening:.9,pressureTwistFrom:34,pressureTwistFull:125,
  sheetRate:.36,sheetCurve:.86,sheetReleaseRate:.95,sheetReleaseKeyRate:1.65,sheetRunFactor:5,
- extraSails:['gennaker'],gennakerArea:38,gennakerTackX:4.10,gennakerReach:2.35,extraHoistSeconds:2.6,
+ extraSails:['gennaker'],gennakerArea:38,gennakerTackX:4.10,gennakerTackY:.74,gennakerCut:{girth:[1,1.04,1.0,.74,.05],angle:.46,belly:1.15,side:.52,lead:.30,rise:1.30},gennakerReach:2.35,extraHoistSeconds:2.6,
  // She sails her gennaker high and fast. The apparent wind draws forward as she
  // speeds up, so it sets closer to it than on the heavier boats.
  downwindSails:{gennaker:{open:56,close:44,full:62,shadow:118,shadowLoss:.66,maxWind:13,maxTrueWind:14,sheet:.50,trimAngle:92,maxHeel:36,spill:.34,spillFrom:5,spillTo:18,polar:POLAR,hint:'Til slør og læns i skarpe vinkler'}},
@@ -60,6 +60,8 @@ const config=()=>({
  crewSideRate:1.9,crewSideAcceleration:7,crewSideResponse:.15,crewCrossRate:1.9,crewForeAftRange:.80,planingTrim:[3.4,7.5],
  stepParts:2,
  crewX:-.95,crewOffsets:[-.42,.42],crewFloatVolume:.150,poseNames:['Inde','Kant','Trapez'],
+ // Hands out on the wire, for the drawing: along the trunk, off it, and forward.
+ wireHands:[{aft:[.28,.17,-.14],fore:'thigh'},{aft:[.12,.16,.0],fore:[.0,.19,.13]}],
  cockpitMinX:-2.38,cockpitMaxX:.20,cockpitHalfWidth:.60,cockpitFloorY:.115,cockpitRadius:.10,
  hydroNx:20,hydroNz:12,hydroNy:5,mastFloatVolume:.030,rigDragLinear:12,rigDragQuadratic:7,rigRollDamping:330,rigPitchDamping:300,rigYawDamping:230,
  flotationVolume:1.6,color:'#d9dee0'
@@ -105,9 +107,10 @@ function inWater(s,c,a,env){
 // Places for each, from inside the hull over the wing to the wire. The helm sits
 // aft. The order 1 to 3 takes the crew out first and the helm after: on 2 the crew
 // is on the wire and the helm sits on the wing. Pelvis r and y, lean, boot r and y.
-const RAIL={r:1.42,y:WINGS.low+WINGS.rise+.045};
-const HELM=[{r:.36,y:.56,lean:-.10,foot:.05,sole:.20,turn:.55,step:.17},{r:1.20,y:.625,lean:.16,foot:.70,sole:.23,turn:.35,step:.19},{r:RAIL.r+.82,y:.60,lean:80*D,foot:RAIL.r,sole:RAIL.y,turn:.10,step:.17}];
-const CREW=[{r:-.30,y:.55,lean:-.14,foot:.06,sole:.20,turn:.80,step:.18},{r:1.16,y:.63,lean:.10,foot:.66,sole:.23,turn:.55,step:.16},{r:RAIL.r+.85,y:.57,lean:84*D,foot:RAIL.r,sole:RAIL.y,turn:.04,step:.14}];
+// The boots stand against the edge of the wing, soles outwards of it.
+const RAIL={r:1.485,y:WINGS.low+WINGS.rise+.045};
+const HELM=[{r:.36,y:.56,lean:-.10,foot:.05,sole:.20,turn:.55,step:.17},{r:1.20,y:.625,lean:.16,foot:.70,sole:.23,turn:.35,step:.19},{r:RAIL.r+.89,y:.60,lean:74*D,foot:RAIL.r,sole:RAIL.y,turn:.10,step:.17}];
+const CREW=[{r:-.30,y:.55,lean:-.14,foot:.06,sole:.20,turn:.80,step:.18},{r:1.16,y:.63,lean:.10,foot:.66,sole:.23,turn:.55,step:.16},{r:RAIL.r+.915,y:.57,lean:77*D,foot:RAIL.r,sole:RAIL.y,turn:.04,step:.14}];
 // How far out each is at a stance of 1 to 3: 0 inside, 1 on the wing, 2 on the wire.
 const placeOf=(crew,degree)=>crew?clamp((degree-1)*2,0,2):clamp(degree-1,0,1)+clamp((degree-2)*1,0,1);
 const point=(x,y,z)=>({x,y,z});
