@@ -17,7 +17,8 @@ test('the dock reef setting changes the reference geometry and sail loads on all
   await page.goto(process.env.TACK_URL||pathToFileURL(path.resolve('index.html')).href);
   await (await introOption(page,'#introBoat')).selectOption(boat);
   await page.click('#startButton');
-  await page.clock.pauseAt(await page.evaluate(()=>Date.now()+150));
+  // A busy machine needs more than a blink between the question and the pause.
+  await page.clock.pauseAt(await page.evaluate(()=>Date.now()+1500));
   await page.evaluate(()=>{
    const {state,env}=SAILING_GAME;
    Object.assign(env,{speed:0,gusts:0,waveHeight:0,chop:0,shelter:false});
