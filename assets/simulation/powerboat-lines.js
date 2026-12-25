@@ -10,6 +10,9 @@
  * 220 hp V8 engines on shafts, 40 knots and a cruise of 32 are published for
  * the boat she is modelled on. Deadrise, propellers, gears, rudders and the
  * split of the weights are estimates.
+ * Windsurfer: board 2.20 x 0.95 m, 196 litres, 11.25 kg, an 8 m² sail and a mast
+ * of about 4.9 m are published for the class she is modelled on. Lines, fin and
+ * the other sails are estimates.
  */
 (function(install){
  if(typeof module!=='undefined'&&module.exports)module.exports=install;
@@ -64,7 +67,16 @@ const MAHOGANY={
  sheer:{y:line([[-4.15,.52],[-2,.60],[0,.70],[2,.82],[3.3,.92],[4.30,1.01]]),
   z:line([[-4.15,.90],[-2.6,1.08],[-.8,1.21],[.8,1.24],[2,1.09],[3,.76],[3.8,.36],[4.30,.03]])}
 };
-const LINES={rib:RIB,jetski:JET,mahogni:MAHOGANY};
+// A flat board with thin rails, a little V and a lifted nose.
+const BOARD={
+ transom:-1.10,stem:1.10,
+ keel:line([[-1.10,-.054],[-.6,-.060],[0,-.060],[.4,-.054],[.7,-.036],[.95,.002],[1.10,.040]]),
+ chineY:line([[-1.10,-.040],[-.6,-.040],[0,-.036],[.4,-.026],[.7,-.006],[.95,.028],[1.10,.052]]),
+ chineZ:line([[-1.10,.31],[-.9,.40],[-.5,.460],[-.2,.472],[.25,.445],[.65,.345],[.92,.205],[1.10,.03]])
+};
+// Sail size, luff, boom, weight of the whole rig and area of the fin that goes with it.
+const SAILS=[[4,3.78,1.52,6.6,.0290],[5,4.12,1.66,7.4,.0340],[6,4.42,1.80,8.2,.0385],[7,4.70,1.95,9.0,.0430],[8,4.95,2.10,9.8,.0476],[9,5.18,2.25,10.7,.0520]];
+const LINES={rib:RIB,jetski:JET,mahogni:MAHOGANY,windsurfer:BOARD};
 // Height of the underside at a point on the plan: bottom, side, then tube.
 function bottom(p,x,z){
  const v=LINES[p.id],r=Math.abs(z),keel=v.keel(x),chine=v.chineZ(x);
@@ -196,5 +208,41 @@ function mahogni(){
   ironsSpeed:0,ironsYawAcceleration:0,ironsMaxYawRate:0,courseScale:3,flotationVolume:7,color:'#7a2f16'
  };
 }
-root.PowerboatLines={LINES,line,bottom,rib,jetski,mahogni};
+function windsurfer(area=8,foil=false){
+ const length=2.20,beam=.95,half=beam/2,[,luff,boom,rig,fin]=SAILS.find(q=>q[0]===area);
+ return {
+  shortName:'Windsurfer',kind:'motor',vee:true,sailboard:true,length,referenceWaterline:2.0,beam,hullDepth:.135,deckY:.075,rocker:0,chinePower:1,
+  shape:[-1.10,-.9,-.5,-.2,.25,.65,.92,1.10].map(x=>[x/length,(BOARD.chineZ(x)+.003)/half]),
+  // Sailor and rig move about, so both are weighed where they are. The sailor
+  // is 80 kg with harness, vest and helmet.
+  hullMass:foil?13.6:12.4,hullCGX:foil?-.16:-.08,hullCGY:foil?-.10:.005,equipmentMass:.6,equipmentCGX:.1,rigMass:.1,mastX:.17,rigCGY:.10,crewMass:80+rig,
+  helmInitialFraction:.35,helmGrowthSeconds:.35,helmSpeedReference:9,helmMinimumFraction:.05,helmReverseThreshold:.25,helmForwardThreshold:.25,helmGain:.8,
+  sailArea:.02,mastTop:.35,mastDragArea:0,railDragArea:0,broachYaw:0,boomY:.12,boomLength:.1,sailLuff:.2,sailCPChord:.05,sailCPHeight:.3,
+  // See `fin` for what holds her. These two only touch the seabed first.
+  daggerArea:.0004,daggerDepth:foil?1.0:.60,daggerCPY:-.3,daggerChord:.02,daggerX:-.95,keelTopY:-.055,keelBottomY:foil?-1.0:-.60,keelDownwash:0,
+  rudderArea:.0004,rudderDepth:.30,rudderRootY:-.055,rudderChord:.02,rudderX:-1.0,
+  foilLiftSlope:2.4,foilInducedCD:.20,foilProfileCD:.012,
+  rollInertia:1.1,pitchInertia:4.6,yawInertia:5.4,boomInertia:1,boomDamping:2,boomMin:0,boomMax:1*D,sheetRate:.3,
+  // There is no rudder. The angle the game steers by is how hard rig and feet turn her.
+  rudderMax:30*D,rudderRate:85*D,rudderCenterRate:110*D,hand:[[0,30*D],[30,30*D]],
+  hullLinearDrag:0,hullQuadraticDrag:0,hullWaveDrag:0,hullWaveHeelDrag:0,hullLateralLinear:0,hullCrossflowCD:0,
+  yawLinearDamping:16,yawQuadraticDamping:14,heaveDamping:900,rollDamping:34,pitchDamping:95,
+  cockpitMinX:-.4,cockpitMaxX:.1,cockpitHalfWidth:.1,cockpitFloorY:.074,cockpitRadius:.03,crewX:-.2,crewFloatVolume:.085,
+  hydroNx:14,hydroNz:10,hydroNy:3,mastFloatVolume:.0001,rigDragLinear:.1,rigDragQuadratic:.1,rigRollDamping:1,rigPitchDamping:1,rigYawDamping:1,capsizeAngle:75*D,
+  propulsion:{trim:{in:0,out:0,tilt:0,start:0,best:0,turn:0,rate:0,hand:[0,0,0],stop:9,pivot:{x:-.95,y:-.05}},bounce:0,positions:[{x:-.95,y:-.05,z:0}]},
+  // Lift of the flat bottom (Savitsky's constant), its skin with spray, and the
+  // wave she makes below planing speed. `set` is how much steeper the flat
+  // aft meets the water than the deck shows.
+  bottom:{plate:.0120,set:.5*D,skin:1.08,rail:1.1,slowWaves:.018,waves:.040,wavesPast:1.65,pitchDamping:1,rollDamping:1,yawHold:6,slamLimit:2.2,slipFrom:9,slipTo:15,
+   entry:.5,chineWet:.35,runOut:.30,fullTo:.5,centre:{x:-.35,y:-.05,z:0}},
+  sail:{area,luff,boom,rig,foot:{x:.17,y:.085},grip:1.42},
+  // How firmly rig and feet hold her course: moment for each radian a second.
+  yaw:{feel:190,keep:420},
+  fin:{x:-.95,y:foil?-.45:-.27,z:0,area:foil?.105:fin,slope:foil?3.6:5.0,limit:1.02,drag:foil?.0085:.0100,induced:.055},
+  ...(foil?{foil:{x:-.48,y:-1.0,z:0,area:.090,slope:4.2,limit:1.05,drag:.0092,induced:.045,strut:.0006,height:.55,mast:.95}}:{}),
+  windage:{front:.42,side:.42,point:{x:-.4,y:1.1,z:0}},
+  ironsSpeed:0,ironsYawAcceleration:0,ironsMaxYawRate:0,courseScale:1.6,flotationVolume:.196,color:'#0f4a55'
+ };
+}
+root.PowerboatLines={LINES,SAILS,line,bottom,rib,jetski,mahogni,windsurfer};
 });

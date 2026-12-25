@@ -9,10 +9,10 @@ function createSimulation(fieldSamplers = {}) {
   for (const install of [
     require('./powerboat-lines'), require('./boats'), require('../archipelago'), require('../sea-chart'), require('../archipelago-relief'), require('./slipway'), require('./tow'),
     require('./terrain'), require('../shelter'), require('../water-depth'), require('../wind-field'),
-    require('./ferry'), require('./powerboat'), require('./jetski'), require('./gear'), require('./physics'), require('./foils'), require('./recovery'), require('./weather'), require('./course')
+    require('./ferry'), require('./powerboat'), require('./jetski'), require('./windsurf'), require('./gear'), require('./physics'), require('./foils'), require('./recovery'), require('./weather'), require('./course')
   ]) install(scope);
   return { ...createRuntime(scope), Course: scope.SailingCourse, map: scope.ArchipelagoData, terrain: scope.SailingWorld,
-    foils: scope.FoilingPhysics, gear: scope.SailingGear, powerboat: scope.SailingPowerboat, jet: scope.SailingJet, slipway: scope.SailingSlipway, tow: scope.SailingTow };
+    foils: scope.FoilingPhysics, gear: scope.SailingGear, powerboat: scope.SailingPowerboat, jet: scope.SailingJet, board: scope.SailingBoard, slipway: scope.SailingSlipway, tow: scope.SailingTow };
 }
 
 module.exports = { createSimulation };
