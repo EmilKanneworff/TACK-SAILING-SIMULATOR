@@ -176,6 +176,18 @@ test('hooked in, his weight hangs in a taut line, with a straight back and long 
   assert.ok(p.motor.line < .1 && p.motor.rig.hooked < .1, 'unhooked to pump');
 });
 
+test('the harness line is as long as a forearm and never stretches', () => {
+  const c = s => sim.physics.configFor(s), L = sim.board.HANG.line; between(L, .33, .40, 'metres from the hook to the boom');
+  for (const [wind, off, kit] of [[8, 100, {}], [11, 60, {}], [11, 135, {}], [14, 110, { sail: 5 }], [9, 100, { foil: true }]]) {
+    const b = board(off, sea(wind, .3), kit); let most = 0, least = 9, n = 0, hung = 0;
+    sail(b, 16, {}, (s, t) => { if (t < 6 || s.motor.act !== 'sail') return; n++; if (s.motor.rig.hooked < 1) return; hung++; const d = sim.board.hook(s.motor, c(s)).distance; most = Math.max(most, d); least = Math.min(least, d); });
+    const where = `${wind} m/s at ${off} degrees`;
+    assert.ok(hung > n * .3, `he hangs in it ${hung} of ${n} steps, ${where}`);
+    // The step in which he hooks in is the only one that may be a little off.
+    between(most, L - .002, L * 1.13, 'longest, ' + where); between(least, L - .012, L + .002, 'shortest, ' + where);
+  }
+});
+
 test('he steps across and leans into the gybe, and stays up in a strong wind', () => {
   for (const [wind, off] of [[9, 110], [11, 130], [13, -125]]) {
     const b = board(off, sea(wind, .3)), s = sail(b, 14); let most = 0, inside = 0; b.off = -off;
