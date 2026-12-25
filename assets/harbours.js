@@ -211,9 +211,11 @@
     near.sort((a,b)=>a.d-b.d);near.length=Math.min(near.length,simple?12:24);
    }else if(s.time-time<(simple?1/30:1/60))return;
    time=s.time;cylinders.count=tops.count=0;
-   for(const {m:[,x,y,type],d} of near){
-    const w=scene.P.waveAt(x,y,s.time,env),h=w.height;
-    axis.set(-w.dx*.6,1,w.dy*.6).normalize();
+   for(const {m:[id,ax,ay,type],d} of near){
+    // A boat that has run into it has pushed it aside and laid it over.
+    const push=g.SailingContact?.adrift('m'+id,s,scene.others),x=ax+(push?.x||0),y=ay+(push?.y||0);
+    const w=scene.P.waveAt(x,y,s.time,env),h=w.height-(push?.dip||0);
+    axis.set(-w.dx*.6+(push?push.x*.25+push.u*.2:0),1,w.dy*.6-(push?push.y*.25+push.v*.2:0)).normalize();
     q.setFromUnitVectors(up,axis);tilt.setFromQuaternion(q,'YXZ');
     const part=(mesh,tint,level,width,height,invert=false)=>{
      put(mesh,tint,x+axis.x*level,h+axis.y*level,-y+axis.z*level,width,height,width,tilt.y,tilt.z+(invert?Math.PI:0),tilt.x);

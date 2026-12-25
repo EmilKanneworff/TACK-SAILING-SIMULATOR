@@ -2727,8 +2727,19 @@ function knockdownLoad(s,c,a,env){
  return {forward:drag,roll:moment.roll,pitch:moment.pitch,
   yaw:moment.yaw+side*pressure*c.broachYaw*c.length**3*amount};
 }
+// The lightest craft, struck by something heavy, fly off faster than they ever
+// sail. The water then brakes them so hard that a sixtieth of a second is too
+// long to reckon with one force, and the speeds would grow without end.
+const HURLED={laser:12,windsurfer:20};
 function step(s,controls,inputEnv,dt){
  if(configFor(s).kind==='foiler')return root.FoilingPhysics.step(s,controls,inputEnv,dt);
+ const hurled=HURLED[s.boatId];
+ // How fast she goes, and how fast her ends go round.
+ if(hurled&&!(dt<=.005)&&s.vx*s.vx+s.vy*s.vy+(s.heaveVelocity||0)**2+6*(s.omega*s.omega+s.heelRate*s.heelRate+(s.pitchRate||0)**2)>hurled*hurled){
+  const whole=dt==null?configFor(s).fixedDt:Math.max(0,Math.min(dt,.05)),n=Math.ceil(whole*240-1e-9);
+  for(let i=0;i<n;i++)step(s,controls,inputEnv,whole/n);
+  return s;
+ }
  const env=environment(inputEnv),c=configFor(s),rescueActive=!!root.SailingRecovery?.active(s),h=dt==null?c.fixedDt:Math.max(0,Math.min(dt,.05));if(h===0)return s;
  let ctrl=rescueActive?{steer:0,trim:0,crewPose:1,crew:0}:c.kind==='motor'?{...controls}:controls||{};
  if(s.gear||controls?.gear)ctrl=root.SailingGear.prepare(s,c,env,h,ctrl,controls?.gear,rescueActive);
@@ -2845,8 +2856,11 @@ function step(s,controls,inputEnv,dt){
   steering=steeringDiagnostic(s,hydro.cg,ctrl,env,h,samples,forceLedger,controls?.steer||0);
  }
  if(waterInertia)waterInertia.yawDamping=bladeYawDamping(c,hydro.cg,[[blades.board,board],[blades.rudder,rudder]]);
+ // A rider who falls off or climbs back is moved in one step. That is no jump on her.
+ const settled=s.motor?.rider&&s.motor.notice?crewSegments:beforeCrew;
  integrateMass(s,h,c.mass,hydro.cg,inertia,force,{roll:rollMoment,pitch:pitchMoment,yaw:yawMoment},waterInertia,balance,
-  {points:crewSegments,before:beforeCrew,oldBoomRate,boomInertia:c.boomInertia});
+  {points:crewSegments,before:settled,oldBoomRate,boomInertia:c.boomInertia});
+ root.SailingContact?.move(s,c,h);
  const floodTarget=smooth(.025,-.065,hydro.coamingClearance);s.cockpitWet+=(floodTarget-s.cockpitWet)*(1-Math.exp(-h/(floodTarget>s.cockpitWet?c.floodFillSeconds:c.floodDrainSeconds)));
  root.SailingRecovery.observe(s,c,hydro);
  s.hydro=hydro;s.hydro.cockpitWet=s.cockpitWet;
