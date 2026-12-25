@@ -176,6 +176,7 @@ class RoomSimulation {
     world.time += fixedDt;
     const active = Settings.advanceWind(world,this.env,fixedDt,this.boats.values().next().value);
     P.advanceSea(world,active,fixedDt);
+    Sim.runStreams([...this.boats.values()],fixedDt);
     const before = new Map();
     for (const [id,state] of this.boats) {
       const player = players.get(id);

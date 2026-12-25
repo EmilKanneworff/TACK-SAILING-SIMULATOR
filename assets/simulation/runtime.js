@@ -14,7 +14,7 @@
   /** @param {RuntimeComponents} components */
   function createRuntime(components) {
     const { SailPhysics, SailingBoats, SailingSettings, SailingWind, SailingWeather,
-      SailingRecovery, SailingGear, SailingTow, FriVindCollisions } = components;
+      SailingRecovery, SailingGear, SailingTow, SailingPropWash, FriVindCollisions } = components;
 
     /**
      * @param {BoatId} profile
@@ -113,7 +113,16 @@
       return FriVindCollisions.resolve(entries, SailingBoats, SailingGear);
     }
 
-    return { createBoat, stepBoat, stepFleetBoat, placeAtSafeSpawn, alignSpawn, resolveContacts,
+    /**
+     * The water that one boat's propeller drives runs on past the others.
+     * @param {BoatState[]} states
+     * @param {number} dt
+     */
+    function runStreams(states, dt) {
+      if (states.length > 1) for (const state of states) SailingPropWash.pushOn(state, states, dt);
+    }
+
+    return { createBoat, stepBoat, stepFleetBoat, runStreams, placeAtSafeSpawn, alignSpawn, resolveContacts,
       fixedDt: SailPhysics.CONFIG.fixedDt, profiles: SailingBoats, physics: SailPhysics,
       recovery: SailingRecovery, wind: SailingWind };
   }

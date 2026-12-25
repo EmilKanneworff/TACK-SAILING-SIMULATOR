@@ -963,6 +963,7 @@ body:not(.craft-mode) .craft-help,.craft-mode #help .modal>:not(.close,.craft-he
 <script src="assets/simulation/jetski.js"></script>
 <script src="assets/simulation/windsurf.js"></script>
 <script src="assets/simulation/gear.js"></script>
+<script src="assets/simulation/prop-wash.js"></script>
 <script src="assets/simulation/physics.js"></script>
 <script src="assets/simulation/foils.js"></script>
 <script src="assets/simulation/recovery.js"></script>
@@ -5369,6 +5370,17 @@ class SailingScene {
     const mesh=this.mesh(geometry,material,parent);
     mesh.renderOrder=5;mesh.userData.waterRibbon=true;mesh.userData.baseOpacity=opacity;mesh.userData.worldPath=points.map(p=>({x:p.x,y:p.y}));return mesh;
   }
+  // How fast the boats' propellers drive the water at a place, or nothing.
+  streamAt(x,y){
+    let sum=null;for(const {actor} of this.hullWater.actors.values()){const f=actor.race?.live?actor.race.flowAt(x,y):null;if(f)sum={x:(sum?.x||0)+f.x,y:(sum?.y||0)+f.y};}
+    return sum;
+  }
+  // What lies at the end of a chain follows the stream as far as it has slack.
+  dragFloat(item,x,y,distance,time,slack){
+    const run=item.run??={x:0,y:0,offX:0,offY:0},flow=distance<80?this.streamAt(x,y):null,ease=1-Math.exp(-clamp(time-(item.seen??time),0,.1)/.9);item.seen=time;
+    run.x+=((flow?.x||0)-run.x)*ease;run.y+=((flow?.y||0)-run.y)*ease;
+    const pushed=Math.hypot(run.x,run.y),off=pushed>.001?slack*Math.tanh(pushed)/pushed:0;run.offX=run.x*off;run.offY=run.y*off;return run;
+  }
   buoyGeometry(color){
     // A continuous inflatable profile, with a dark skirt and reflective band.
     // Vertex colours keep all surfaces in a single draw.
@@ -5477,7 +5489,11 @@ class SailingScene {
       const distance=Math.hypot(mark.x-s.x,mark.y-s.y);
       const fadeWave=1-this.T.MathUtils.smoothstep(distance,waveNear,waveFar);
       const w=fadeWave>0?this.P.waveAt(mark.x,mark.y,s.time,env):null;
-      item.group.position.y=(w?.height||0)*fadeWave;item.group.rotation.x=(w?.dy||0)*.4*fadeWave;item.group.rotation.z=-(w?.dx||0)*.4*fadeWave;
+      // The race of a propeller drags the buoy along to the end of its slack and
+      // lays it over. When the water has run out she swings back.
+      const run=this.dragFloat(item,mark.x,mark.y,distance,s.time,item.committee?.45:.8),over=(item.committee?.05:.42)*fadeWave/(1+.5*Math.hypot(run.x,run.y));
+      item.group.position.x=mark.x+run.offX;item.group.position.z=-mark.y-run.offY;
+      item.group.position.y=(w?.height||0)*fadeWave;item.group.rotation.x=((w?.dy||0)*.4-run.y*over)*fadeWave;item.group.rotation.z=-((w?.dx||0)*.4+run.x*over)*fadeWave;
       item.hoop.visible=active;
       if(active){
         const pulse=1+.045*Math.sin(s.time*1.8);

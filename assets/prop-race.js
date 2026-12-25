@@ -8,15 +8,11 @@
    sea lifts itself by it, and the foam map lets its foam run with it. */
 (function(root){
 'use strict';
-const G=9.81,RHO=1025;
+const G=9.81,RHO=1025,{streams,speedOf,WIDENS,NARROW}=root.SailingPropWash;
 const limit=(x,a=0,b=1)=>Math.max(a,Math.min(b,x)),mix=(a,b,t)=>a+(b-a)*t;
 const smooth=(a,b,x)=>{const t=limit((x-a)/(b-a));return t*t*(3-2*t);};
 // Lengths of water and domes that one boat can have in the sea at a time.
 const LENGTHS=240,DOMES=300,EVERY=.1;
-// A round jet widens by a fifth of the way it runs. With the thrust kept, its
-// speed then falls as Fuehrer and Roemisch measured behind ships' propellers:
-// 2.8 diameters over the distance.
-const WIDENS=.2;
 // Seconds until a third of the air is left. The large bubbles go first.
 const AIR_STAYS=8;
 // Pixels along each side of the picture.
@@ -25,56 +21,17 @@ const SIZES={ultra:384,high:320,balanced:256,low:160};
 const pool=n=>({items:Array.from({length:n},()=>({life:0})),next:0,
   add(values){const q=this.items[this.next];this.next=(this.next+1)%this.items.length;return Object.assign(q,values,{age:0});}});
 
-// Every stream of water the machinery of a boat drives: where it starts, seen
-// from the boat, its width there, the force behind it and which way it leaves.
-// `air` is the share of it that is torn white from the start.
-function streams(actor,s){
-  const m=actor.model,motor=s.motor||{},p=m.propulsion,out=[];
-  if(m.id==='ferry'){
-    const T=motor.thrust||0,ahead=motor.shaft>0,bend=ahead?.75*(s.rudder||0):0;
-    if(Math.abs(motor.shaft||0)>.03)out.push({...p.position,D:p.diameter,T:Math.abs(T),x1:ahead?-Math.cos(bend):1,z1:ahead?Math.sin(bend):0,rise:ahead?.20:.90,air:.30+.70*smooth(.15,.85,Math.abs(motor.shaft)),astern:!ahead});
-    const force=Math.abs(motor.bowForce||0),side=-Math.sign(motor.bow||0);
-    if(force>60)out.push({x:p.bowPosition.x,y:p.bowPosition.y,z:side*actor.halfBeamAt(p.bowPosition.x),D:.45,T:force,x1:0,z1:side,rise:.10,air:.9});
-    return out;
-  }
-  if(p?.positions&&motor.engines&&!m.sailboard){
-    const drive=root.SailingPowerboat;
-    motor.engines.forEach((e,i)=>{
-      // A pump throws its water out in a thin, hard jet just under the surface.
-      // The bucket turns it forward under her.
-      if(m.jet){
-        const way=Math.sign(e.wash||0),angle=s.rudder||0,at=drive.hub(p,p.nozzle,motor.trim||0);
-        if(way)out.push({...at,D:Math.sqrt(4*p.area/Math.PI)*1.414,T:RHO*p.area*Math.abs((motor.jet||0)*e.wash),x1:-way*Math.cos(angle),z1:way*Math.sin(angle)*(way<0?-.6:1),rise:way>0?.10+Math.max(0,motor.trim||0):.30,air:1,astern:way<0});
-        return;
-      }
-      const way=Math.sign(e.gear||0),T=(e.thrust||0)*way;if(!way||!(T>8))return;
-      // An outboard turns with the wheel. Behind a shaft the rudder bends the race.
-      const angle=m.shafts?(way>0?.75*(s.rudder||0):0):s.rudder||0,trim=motor.trim||0,at=drive.hub(p,p.positions[i],trim),hard=smooth(.05,.6,Math.abs(e.order||0));
-      if(!m.shafts){at.x-=(Math.cos(angle)-1)*.25;at.z+=Math.sin(angle)*.25;}
-      // The exhaust of an outboard leaves through the hub, so its race is white even at low revs.
-      out.push({...at,D:p.diameter,T,x1:-way*Math.cos(angle),z1:way*Math.sin(angle),rise:way>0?(m.shafts?.16:.20+Math.max(0,trim)*.5):.50,air:m.shafts?.24+.60*hard:.55+.45*hard,astern:way<0});
-    });
-    return out;
-  }
-  const e=s.gear?.engine,screw=root.SailingGear?.ENGINE?.[m.id];
-  if(e&&screw&&Math.abs(e.shaft||0)>.03){
-    const ahead=e.shaft>0,bend=ahead?.8*(s.rudder||0):0;
-    out.push({...screw.position,D:screw.diameter,T:Math.abs(e.thrust||0),x1:ahead?-Math.cos(bend):1,z1:ahead?Math.sin(bend):0,rise:ahead?.16:.80,air:.12+.36*smooth(.2,.9,Math.abs(e.shaft)),astern:!ahead});
-  }
-  return out;
-}
-
 class Race{
   constructor(actor){this.actor=actor;this.lengths=pool(LENGTHS);this.domes=pool(DOMES);this.due=[];this.last=[];this.time=null;this.live=0;this.shore=null;this.turn=0;}
   random(){return Math.random();}
   // Speed of a length: its thrust drives all the water that has joined it, at
   // the rate at which new water passes. V is how fast the propeller runs away.
-  static speed(q){return (Math.sqrt(q.V*q.V+4*q.K/(q.b*q.b))-q.V)/2;}
+  static speed(q){return speedOf(q.K,q.b,q.V);}
   update(s,given){
     const dt=this.time==null?0:s.time-this.time;this.time=s.time;
     if(!(dt>0)){if(dt<0)this.clear();return;}
     if(dt>1.5){this.clear();return;}
-    const list=given||streams(this.actor,s),P=this.actor.P,a=P.axes(s.theta),step=Math.min(dt,.1);
+    const list=given||streams(s,this.actor.model),P=this.actor.P,a=P.axes(s.theta),step=Math.min(dt,.1);
     if(!list.length&&!this.live)return;
     const wx=s.waterX||0,wy=s.waterY||0,vx=s.vx-wx,vy=s.vy-wy;
     list.forEach((e,i)=>{
@@ -86,7 +43,7 @@ class Race{
   }
   launch(s,a,e,K,vx,vy,late){
     const P=this.actor.P,part=e.astern?(this.turn=-(this.turn||1)):0,at=P.bodyPoint(s,{x:e.x,y:e.y,z:e.z-part*.55*this.actor.halfBeamAt(e.x)}),ux=e.x1*a.fx+e.z1*a.rx,uy=e.x1*a.fy+e.z1*a.ry,V=Math.max(0,-(vx*ux+vy*uy));
-    const b=e.D*.3536,w=(Math.sqrt(V*V+4*K/(b*b))-V)/2,level=P.waveHeightAt(at.x,at.y,s.time);
+    const b=e.D*NARROW,w=speedOf(K,b,V),level=P.waveHeightAt(at.x,at.y,s.time);
     // Astern the hull stands in the way: the race is thrown up and out against
     // her stern, boils there and runs forward along both sides.
     const fan=(this.random()-.5)*.14+this.sway(s.time)*(1-.6*limit(V/4))+part*(.38+.80*this.random()),c=Math.cos(fan),d=Math.sin(fan);
