@@ -1339,6 +1339,16 @@ function manualCrewTarget(s,target){
  return s.crewPose;
 }
 const crewRightingMoment=new Map();
+// A dinghy is rolled through the wind. As soon as she turns fast enough to be
+// through within a second and a half, the sailor hikes on the old side and she
+// comes over on top. He stays until the boom is over, crosses, and presses her
+// flat. When it blows the sail does the heeling, and he crosses at once.
+function rollTack(s,c,wind,side){
+ const auto=s.crewAuto,wanted=(c.crewRoll||0)*(1-smooth(4,7,wind.tws||0)),twa=wind.twa??PI,through=Math.sign(twa)===-side,towards=-(s.omega||0)*Math.sign(twa||1);
+ if(s.crewSideBlend*side<.5||Math.abs(twa)>50*DEG||!through&&towards<.08)auto.roll=0;
+ else if(!auto.roll&&!through&&towards>.2&&Math.abs(twa)<1.5*towards&&wind.tws>.6&&wanted>.12)auto.roll=wanted;
+ return auto.roll||0;
+}
 function automaticCrewSide(s,wind,dt){
  const sides=s.crewAuto??={side:s.crewSide||-1,candidate:0,seconds:0};
  const windward=windwardCrewSide(wind);
@@ -1347,7 +1357,7 @@ function automaticCrewSide(s,wind,dt){
  }else{
   if(sides.candidate!==windward){sides.candidate=windward;sides.seconds=0;}
   sides.seconds+=dt;
-  if(sides.seconds>=.16){sides.side=windward;sides.candidate=0;sides.seconds=0;}
+  if(sides.seconds>=.16&&!(sides.roll&&s.boom*sides.side<.15&&sides.seconds<1)){sides.side=windward;sides.candidate=0;sides.seconds=0;}
  }
  return sides.side;
 }
@@ -1383,23 +1393,23 @@ function stanceFor(c,share){
  return 1+(i-1+clamp((share-reach[i-1])/Math.max(1e-6,reach[i]-reach[i-1]),0,1))/20;
 }
 function automaticCrewTarget(s,c,controls,wind,sail,dt){
- const side=automaticCrewSide(s,wind,dt),limit=crewTravelMoment(s,c,side);
+ const side=automaticCrewSide(s,wind,dt),limit=crewTravelMoment(s,c,side),roll=rollTack(s,c,wind,side);
  // Anticipate roll from the sail and current roll velocity. Correction is
  // applied through the existing crew mass points and their available travel.
  const heel=wrap(s.heel),predicted=heel+.32*s.heelRate;
  // In light air every quick correction rocks the boat along like an oar.
  // The crew then sits still and only answers a lasting heel.
- const alert=smooth(1.6,4,wind.tws||0);
+ const alert=roll?1:smooth(1.6,4,wind.tws||0);
  const steady=(calm,brisk)=>calm+(brisk-calm)*alert;
  // The answer to heel is a moment, so a longer reach needs less of it.
  const reach=c.id==='laser'?.73:1;
  // A keelboat's crew needs longer to shift, and the sail eases as she rolls to
  // leeward. They look further ahead, or they would follow the roll around.
  const lead=c.kind==='keelboat'?.6:.32*alert;
- const demand=-(.82*(sail?.rollMoment||0)/Math.max(1,limit)*steady(.3,1)+reach*steady(.4,3.7)*(heel+lead*s.heelRate));
+ const demand=-(.82*(sail?.rollMoment||0)/Math.max(1,limit)*steady(.3,1)+reach*steady(.4,3.7)*(heel-side*roll+lead*s.heelRate));
  const angle=Math.abs(wind.twa??PI);
  const inTack=wind.tws>.6&&angle<23*DEG&&(Math.abs(controls.steer||0)>.19||Math.abs(s.omega)>.12);
- const crossingEye=inTack&&Math.abs(predicted)<19*DEG;
+ const crossingEye=!roll&&inTack&&Math.abs(predicted)<19*DEG;
  const crossing=s.crewSideBlend*side<.46;
  const load=clamp(demand*side,0,1),extend=c.id==='laser'||c.racingYacht?stanceFor(c,load):1+2*((load+.05)**.57-.1813)/.8469;
  // The racer's four hang in their trapezes as long as the wind presses from the
@@ -1408,7 +1418,8 @@ function automaticCrewTarget(s,c,controls,wind,sail,dt){
  const pose=crossingEye?1:crossing&&Math.abs(predicted)<21*DEG?Math.min(1.25,extend):Math.min(extend,outermost);
  s.crewSide=side;
  s.crewPose=Math.round(pose);
- if(c.id==='laser'&&(crossingEye||crossing))(s.crewTransfer??={}).phase=crossing?'crossing':'prepare';
+ const under=roll&&(angle<12*DEG||s.crewAuto.candidate);
+ if(c.id==='laser'&&(crossingEye||crossing||under))(s.crewTransfer??={}).phase=crossing?'crossing':'prepare';
  else s.crewTransfer=null;
  return pose;
 }
