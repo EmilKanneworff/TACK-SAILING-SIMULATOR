@@ -109,8 +109,10 @@ test('solo race trim builds forward drive from rest during the countdown',async(
   await page.goto(process.env.TACK_URL||pathToFileURL(path.resolve('index.html')).href);
   await (await introOption(page,'#introBoat')).selectOption('yacht');
   await page.clock.pauseAt(await page.evaluate(()=>Date.now()+100));
-  // Gusts depend on place. Keep the limit about the boat, not where the course lies.
-  await page.evaluate(()=>{SAILING_GAME.env.gusts=0;});
+  // Gusts depend on place, and so do waves: two seconds from rest they shift her
+  // by .05 m/s either way, by where the crests stand. Keep the limit about the
+  // boat, not where the course lies.
+  await page.evaluate(()=>{Object.assign(SAILING_GAME.env,{gusts:0,waveHeight:0});});
   await page.click('#introCourse');
   const read=()=>page.evaluate(()=>{
     const {state,course}=SAILING_GAME;
