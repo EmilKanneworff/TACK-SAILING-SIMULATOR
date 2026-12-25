@@ -132,7 +132,7 @@
     }
     // The letter on a dial opens it, on every boat that has it.
     key({code,repeat}){
-      const view=this.views.find(v=>(v.item.group||v.item.card)&&code==='Key'+v.item.key);if(!view||view.item.id==='foils')return false;
+      const view=this.views.find(v=>(v.item.group||v.item.card||v.item.menu)&&code==='Key'+v.item.key);if(!view||view.item.id==='foils')return false;
       if(!repeat)this.press(view.item,view.root);
       return true;
     }
