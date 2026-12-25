@@ -1,6 +1,7 @@
 'use strict';
 
 const assert = require('node:assert/strict');
+const fs = require('node:fs'), path = require('node:path'), vm = require('node:vm');
 const { test } = require('node:test');
 const sim = require('../assets/simulation/node').createSimulation();
 
@@ -137,6 +138,45 @@ test('the rider is what is drawn, weighs what a rider weighs, and leans in', () 
   within(mass, model.crewMass, .001, 'mass of the rider');
   assert.ok(body.cg.z > .08, 'the weight is on the inside of the turn');
   assert.deepEqual(JSON.parse(JSON.stringify(s.motor)), s.motor, 'plain data on the wire');
+});
+
+test('the body on her: seated on flat water, up in a crouch through a turn, and the head quieter than the deck', () => {
+  const scope = { SailingBoats: sim.profiles }; scope.globalThis = scope;
+  for (const file of ['craft-kit', 'jetski-rider']) vm.runInNewContext(fs.readFileSync(path.join(__dirname, '../assets/' + file + '.js'), 'utf8'), scope);
+  const { Ride } = scope.TackCraftKit, seat = { x: -.08, hip: .60, foot: { x: .36, y: .135, z: .335 } }, grips = [1, -1].map(q => ({ x: .495, y: .9, z: q * .315 }));
+  const watch = (s, seconds, motor, options = {}) => {
+    const ride = new Ride(), rider = new scope.TackJetRider(), out = { head: [], deck: [] }; let pose;
+    drive(s, seconds, motor, { ...options, each: (b, t) => {
+      const c = Math.cos(b.theta), n = Math.sin(b.theta), axes = { fx: c, fy: n, rx: n, ry: -c };
+      ride.step(b, axes); rider.step(b, b.motor, ride, (b.rudder || 0) / model.rudderMax);
+      pose = rider.pose(b, b.motor, seat, { x: 0, y: 1, z: 0 }, grips, 0);
+      assert.ok(rider.rise >= -.05 && rider.rise <= .34, 'never through the seat, never out of reach');
+      for (const p of [pose.pelvis, pose.up, ...pose.hands, ...pose.feet, ...pose.knees]) assert.ok([p.x, p.y, p.z].every(Number.isFinite));
+      // Height of the hips' place on the seat, and of the head, over the sea.
+      const at = (x, y) => b.heave + x * Math.sin(b.pitch) + y * Math.cos(b.pitch);
+      if (t > 2) { out.deck.push(at(-.08, .6)); out.head.push(at(pose.pelvis.x + pose.up.x * .73, pose.pelvis.y + pose.up.y * .73)); }
+    } });
+    return { rider, pose, ...out };
+  };
+  const flat = watch(running(35), 6, { throttle: .6 });
+  assert.ok(flat.rider.stand < .1 && flat.rider.rise < .04, 'seated');
+  between(flat.rider.fold, .05, .35, 'a little forward, in radians');
+  const turn = watch(running(32), 1.1, { throttle: .7 }, { steer: 1 });
+  assert.ok(turn.rider.stand > .6 && turn.rider.rise > .1, 'up from the seat');
+  assert.ok(turn.pose.pelvis.z > .05 && turn.pose.up.z > .05, 'in over the inside');
+  assert.ok(turn.pose.yaw < -.3, 'looking into the turn');
+  // The jolts: the second difference of the height, step by step.
+  const jolt = list => Math.sqrt(list.slice(2).reduce((n, v, i) => n + ((v - 2 * list[i + 1] + list[i]) / dt / dt) ** 2, 0) / list.length);
+  let head = 0, deck = 0;
+  for (const [knots, waveHeight, theta] of [[28, .5, 0], [28, .35, 2], [22, .7, 3.1]]) {
+    const rough = watch(running(knots, { ...usual, waveHeight, chop: waveHeight, seed: 4 }, theta), 14, { throttle: .6 }, { env: { ...usual, waveHeight, chop: waveHeight, seed: 4 } });
+    head += jolt(rough.head); deck += jolt(rough.deck);
+  }
+  assert.ok(head < deck, `the legs take the sea: ${(head / 3).toFixed(1)} against ${(deck / 3).toFixed(1)} m/s2`);
+  const rest = watch(jet(), 7, { throttle: 0 });
+  assert.ok(rest.pose.free && rest.pose.hands[1].y < .8 && rest.pose.hands[0].y > .85, 'at rest one hand lies on the thigh');
+  const back = watch(jet(), 5, { throttle: -.6 });
+  assert.ok(back.pose.yaw < -.9, 'astern the rider looks over the shoulder');
 });
 
 test('she carries an anchor and lines, and no rig', () => {
