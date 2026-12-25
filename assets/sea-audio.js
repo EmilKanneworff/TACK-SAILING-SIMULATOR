@@ -78,13 +78,13 @@ class SeaAudio{
   if(on){this.quiet=0;if(this.slept){this.slept=false;c.resume().catch(()=>{});}}else this.rest(t);
   this.knob.master.to(on*volume*LEVEL,.06,t);
   if(this.frame++%4===0){this.listen(s,t);const levels=this.game.mix?.();if(levels)for(const name of GROUPS)this.knob[name].to(number(levels[name]??1),.06,t);}
-  const noise=this.source;
+  const noise=this.source,env=this.game.env();
   this.sail??=global.TackSailAudio.create(c,this.group.vind,{noise,breeze:this.breeze});this.sail.update(s,on);
-  this.hull??=global.TackHullAudio.create(c,this.group.vand,{noise});this.hull.update(s,on,this.game.env().waveHeight);
-  this.place??=global.TackPlaceAudio.create(c,this.group.omgivelser,{noise});this.place.update(s,on,this.game.env(),this.game.rain(s));
+  this.hull??=global.TackHullAudio.create(c,this.group.vand,{noise});this.hull.update(s,on,env.waveHeight);
+  this.place??=global.TackPlaceAudio.create(c,this.group.omgivelser,{noise});this.place.update(s,on,env,this.game.rain(s));
   const engines=this.engines,vand=this.group.vand,around=this.group.omgivelser;
   if(s.boatId==='ferry')this.ferry??=global.TackFerryAudio?.create(c,engines,{water:vand,around});
-  this.ferry?.update(s,on,this.aboard,this.game.env().waveHeight);
+  this.ferry?.update(s,on,this.aboard,env.waveHeight);
   if(['rib','jetski','mahogni'].includes(s.boatId))this.craft??=global.TackOutboardAudio?.create(c,engines,{water:vand,around});
   this.craft?.update(s,on);
   if(s.boatId==='windsurfer')this.board??=global.TackWindsurfAudio?.create(c,vand,{wind:this.group.vind});
@@ -92,7 +92,7 @@ class SeaAudio{
   // The car has its own way to the ears.
   this.game.launch()?.sound(c,this.group.motor,on);
   // The yacht's small diesel is the same engine, only quieter.
-  const engine=global.SailingGearView?.engineVoice(s,this.game.env());
+  const engine=global.SailingGearView?.engineVoice(s,env);
   if(engine)this.engine??=global.TackFerryAudio?.create(c,engines,{water:vand,around});
   this.engine?.update(engine||{boatId:null},engine?on*.45:0);
   // Anchor chain, splash, knocks on the hull and creaking fenders.

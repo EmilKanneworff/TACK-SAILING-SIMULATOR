@@ -42,13 +42,15 @@ function create(ctx,destination){
   const water=gain(output),waterTone=filter('lowpass',1500,.6,water);
   const knock=gain(output),knockTone=filter('lowpass',210,1.4,knock);
   const scrape=gain(output),scrapeTone=filter('bandpass',760,1.1,scrape);
-  loop(rough(22050),22050,ropeTone,waterTone,knockTone,scrapeTone);
+  // Sand and gravel under a keel: broad, dull and grinding.
+  const sand=gain(output),sandTone=filter('lowpass',520,.7,filter('highpass',70,.6,sand));
+  loop(rough(22050),22050,ropeTone,waterTone,knockTone,scrapeTone,sandTone);
   const body=gain(output),bodyTone=tone('sine',74,body),clank=gain(output);
   tone('triangle',412,clank);tone('triangle',1033,clank);
   // Rubber on a wet hull: a tone that sticks and slips, never quite steady.
   const squeak=gain(output),rubber=tone('sawtooth',520,filter('bandpass',760,3.2,squeak)),wobble=gain(rubber.detune,170);tone('sine',11.3,wobble);
   const chain2=new Bank.Bed(ctx,'kaede',output);
-  return {chain2,output,rattle,links,motor,hum,rope,ropeTone,water,waterTone,knock,knockTone,scrape,scrapeTone,body,bodyTone,clank,squeak,rubber,sources};
+  return {chain2,output,rattle,links,motor,hum,rope,ropeTone,water,waterTone,knock,knockTone,scrape,scrapeTone,sand,sandTone,body,bodyTone,clank,squeak,rubber,sources};
  }
  const to=(param,value,seconds,t=ctx.currentTime)=>param.setTargetAtTime(value,t,seconds);
  function hit(param,strength,rise,fall,t=ctx.currentTime){param.cancelScheduledValues(t);to(param,strength,rise,t);to(param,0,fall,t+rise*4);}
@@ -56,8 +58,10 @@ function create(ctx,destination){
  function listen(s){
   const a=s.gear?.anchor,t=s.touch,k=a&&globalThis.SailingGear?.ANCHOR[s.boatId],ground=s.ground||{};
   const water=a?.fall!=null&&globalThis.SailPhysics?a.fall>globalThis.SailPhysics.bodyPoint(s,globalThis.SailingGear.bowPoint(globalThis.SailPhysics.configFor(s))).z:null;
-  const landed=a&&a.fall==null;
-  return {boat:s.boatId,time:number(s.time),run:number(a?.run),chain:a?clamp((number(k?.chain)-number(a.rode))/2+.5,0,1):0,out:!!a,water,landed,
+ const landed=a&&a.fall==null;
+  // Aground: how much of her weight the bed carries, and how fast she drags over it.
+  const bed=ground.contact&&!ground.dockId&&(!s.tow||s.tow.off)?clamp(number(ground.peak)/(9.81*(globalThis.SailPhysics?.configFor(s).mass||1e3))*4,.25,1):0;
+  return {bed,going:Math.hypot(number(s.vx),number(s.vy)),boat:s.boatId,time:number(s.time),run:number(a?.run),chain:a?clamp((number(k?.chain)-number(a.rode))/2+.5,0,1):0,out:!!a,water,landed,
    mass:number(k?.mass),heavy:number(k?.pull)>2000,touches:number(t?.n),blow:t?.last||null,
    rub:t&&Math.abs(number(s.time)-t.hull)<.1?clamp(number(t.slide),0,3):0,press:number(t?.load),fender:ground.fenders?number(ground.fenders.load):0,roll:number(ground.fenders?.slide)};
  }
@@ -66,14 +70,15 @@ function create(ctx,destination){
   if(!quietAt){to(g.output.gain,0,.06,t);quietAt=t+.5;}
   else if(t>=quietAt){g.output.disconnect();connected=false;quietAt=0;}
  }
- let heardAt=-9;
+ let heardAt=-9,groundAt=-9;
  function update(s,volume){
   const t=ctx.currentTime,on=clamp(number(volume),0,1),before=last,now=last=s?listen(s):null;
   if(!now||!on)return silence(t);
   const same=before&&before.boat===now.boat&&now.time>=before.time&&now.time-before.time<1;
   const running=Math.abs(now.run)>.05,splash=same&&before.water===false&&now.water===true,surfaced=same&&before.water===true&&now.water===false,landed=same&&before.water!==null&&now.landed&&!before.landed;
   const home=same&&before.out&&!now.out,struck=same&&now.touches>before.touches?now.blow:null;
-  if(running||splash||surfaced||landed||home||struck||now.rub||now.fender>40)heardAt=t;
+  const dragged=now.bed*clamp((now.going-.08)/1.5,0,1),aground=same&&now.bed&&!before.bed&&now.going>.35&&t-groundAt>.6;if(now.bed)groundAt=t;
+  if(running||splash||surfaced||landed||home||struck||now.rub||now.fender>40||dragged||aground)heardAt=t;
   if(t-heardAt>1.6)return silence(t);
   g??=build();
   if(!connected){g.output.gain.cancelScheduledValues(t);g.output.gain.setValueAtTime(0,t);g.output.connect(destination);connected=true;}
@@ -92,6 +97,9 @@ function create(ctx,destination){
   if(landed)hit(g.knock.gain,.5*size,.01,.12,t);
   if(home){hit(g.clank.gain,.22*size,.002,.05,t);hit(g.knock.gain,.7*size,.004,.05,t);}
   if(struck)strike(struck,t);
+  if(aground){const push=clamp(now.going/5,.12,1);for(const name of BLOWS)Bank.load(ctx,name);Bank.shot(ctx,BLOWS[Math.floor(roll()*BLOWS.length)],g.output,{gain:1.1*push,rate:mix(.55,.65,roll())});hit(g.knock.gain,3.4*push,.012,.16,t);}
+  to(g.sand.gain,2.6*Math.sqrt(dragged)*now.bed,dragged?.05:.15);
+  to(g.sandTone.frequency,clamp(300+230*now.going,300,1500),.1);
   // The hull rubs with a harsh, dry noise. Fenders only creak.
   to(g.scrape.gain,now.rub>.03?clamp(now.rub/.8,0,1)*clamp(now.press/4,.15,1)*.8:0,.05);
   to(g.scrapeTone.frequency,560+500*clamp(now.rub,0,1.2),.1);
@@ -106,9 +114,13 @@ function create(ctx,destination){
  function strike(blow,t){
   const force=clamp(Math.sqrt(number(blow.energy)/9000),.05,1);
   for(const name of BLOWS)Bank.load(ctx,name);turn=(turn+1+Math.floor(roll()*3))%BLOWS.length;
-  const weight=clamp(Math.cbrt(number(blow.mass)/9000),.2,1.5),rubber=blow.soft||last?.boat==='rib';
+  const weight=clamp(Math.cbrt(number(blow.mass)/9000),.2,1.5),rubber=blow.soft||last?.boat==='rib'||blow.material==='tube'||blow.material==='rubber';
+  // The rig rings, and a buoy is a hollow drum.
+  const rig=/^(mast|boom|sprit|arch|windscreen)$/.test(blow.part||''),hollow=blow.material==='plastic'||blow.against==='buoy';
+  if(rig)hit(g.clank.gain,.30*force+.03,.002,.09,t);
   // A light hull answers high and short, a heavy one low. Rubber only thuds.
-  Bank.shot(ctx,BLOWS[turn],g.output,{gain:(rubber?.45:1.15)*force,rate:clamp((rubber?.80:1.16)/weight**.32,.70,1.45)*mix(.94,1.06,roll()),pan:mix(-.25,.25,roll())});
+  Bank.shot(ctx,BLOWS[turn],g.output,{gain:(rubber?.45:rig||hollow?.60:1.15)*force,rate:clamp((rubber?.80:rig||hollow?1.45:1.16)/weight**.32,.70,1.60)*mix(.94,1.06,roll()),pan:mix(-.25,.25,roll())});
+  if(rig||hollow)return;
   if(blow.soft){hit(g.knock.gain,.35*force,.03,.12,t);hit(g.squeak.gain,.10*force+.02,.03,.16,t);return;}
   const heavy=clamp(Math.cbrt(number(blow.mass)/9000),.2,1.5);
   g.bodyTone.frequency.cancelScheduledValues(t);g.bodyTone.frequency.setValueAtTime(105/heavy**.5,t);to(g.bodyTone.frequency,52/heavy**.4,.07,t);
