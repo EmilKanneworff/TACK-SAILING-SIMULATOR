@@ -2079,7 +2079,8 @@ class SailingScene {
         float capNear=foamReady>.5&&waterDetail>.6?1.-smoothstep(110.,180.,distanceToEye):0.;
         if(capNear>0.&&breaking>-1.2){
           float tumbling=smoothstep(-.05,.85,breaking),left=smoothstep(-.9,.45,breaking)*(.15+.85*capBack);
-          laid.xyz=max(laid.xyz,capNear*vec3(.80*tumbling,.34*left,.55*tumbling+.18*left));
+          tumbling*=1.-.55*capBack;
+          laid.xyz=max(laid.xyz,capNear*vec3(.72*tumbling,.40*left,.55*tumbling+.18*left));
         }
         vec4 lumps=vec4(0.),grain=vec4(0.),welling=vec4(0.);bool churned=max(laid.x,max(laid.y,laid.z))>.012;
         if(churned){
