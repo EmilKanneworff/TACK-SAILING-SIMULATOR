@@ -152,7 +152,7 @@ function jetski(){
   rudderMax:32*D,rudderRate:150*D,rudderCenterRate:120*D,
   hand:[[0,32*D],[6,32*D],[12,29*D],[18,23*D],[24,18*D],[33,11*D]],
   hullLinearDrag:0,hullQuadraticDrag:0,hullWaveDrag:0,hullWaveHeelDrag:0,hullLateralLinear:0,hullCrossflowCD:0,
-  yawLinearDamping:60,yawQuadraticDamping:70,heaveDamping:2600,rollDamping:89.9,pitchDamping:477,
+  yawLinearDamping:60,yawQuadraticDamping:70,heaveDamping:1800,rollDamping:89.9,pitchDamping:477,
   cockpitMinX:-1.3,cockpitMaxX:.3,cockpitHalfWidth:.28,cockpitFloorY:.05,cockpitRadius:.10,crewX:-.08,crewFloatVolume:.08,
   hydroNx:16,hydroNz:12,hydroNy:5,mastFloatVolume:.004,rigDragLinear:3,rigDragQuadratic:2,rigRollDamping:25,rigPitchDamping:40,rigYawDamping:20,capsizeAngle:88*D,
   propulsion:{idle:1600,limit:8000,spool:.25,slow:.26,area:.0064,jet:36,ram:.436,intake:.959,choke:0,assist:.42,bucket:.30,reverse:.52,
@@ -165,6 +165,8 @@ function jetski(){
   // transom, which stops her going fast astern.
   // The ride plate and the two sponsons aft. They bite until they draw air.
   grip:{x:-.48,y:-.288,z:0,area:.189,slope:2.3,limit:3.11},
+  // The flare of the bow: place, height and half beam, and how it leans.
+  flare:{at:[[.75,.08,.24],[1.10,.12,.18],[1.42,.18,.11],[1.65,.28,.06]],angle:35*D,length:.36,height:.7,press:2,most:1},
   topsides:{at:[-1.2,-.2,.8],y:.10,z:.58,length:.95,lift:.05,slide:6,slam:1.87,drag:.10},transomArea:.24,
   // The rider leans in, and is thrown when she rolls over or stops too hard.
   rider:{holds:[1.0,1.55],lean:.378,hip:.72,x:-.08,forward:.1,heel:26,feel:2.01,level:2.98,quick:.2,legs:32,push:130,swing:1.08e+03,still:40,twist:250},

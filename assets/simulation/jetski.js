@@ -88,6 +88,15 @@ function forces(s,c,a,wind,P,env,dt){
   const lift=.5*rho*(T.lift*area*(u*u+(r*side>0?T.slide*r*r:0))+T.slam*Math.max(0,down)*Math.abs(down)*Math.max(area,.1))+(down<0?0:900*deep*down);
   out.add(at,-.5*rho*T.drag*area*u*Math.abs(u),-.5*rho*.6*area*r*Math.abs(r),lift);
  }
+ // The bow flares out over the chine. Run into a wave it throws the water down
+ // and aside, and that carries her up and over instead of through.
+ const F=c.flare,cf=Math.cos(F.angle),sf=Math.sin(F.angle),nose=P.bodyOffset(s,{x:sf,y:-cf,z:0});
+ for(const [x,y,z] of F.at)for(const side of [-1,1]){
+  const at={x,y,z:side*z},hit=P.waterContact(s,at,env);if(hit.depth<=0)continue;
+  const press=nose.f*(hit.relativeX*a.fx+hit.relativeY*a.fy)+nose.r*(hit.relativeX*a.rx+hit.relativeY*a.ry)+nose.up*hit.relativeZ;if(press<=0)continue;
+  const load=Math.min(F.most*c.mass*c.gravity,.5*rho*F.press*F.length*Math.min(hit.depth,F.height)*press*press);
+  out.add(at,-nose.f*load,-nose.r*load,-nose.up*load);
+ }
  const g=c.grip,hold=P.waterContact(s,g,env),gf=hold.relativeX*a.fx+hold.relativeY*a.fy,gr=hold.relativeX*a.rx+hold.relativeY*a.ry,way2=gf*gf+gr*gr;
  m.bite=0;
  if(way2>.04){let bite=-.5*rho*g.area*g.slope*gr*Math.sqrt(way2)*smooth(-.05,.06,hold.depth);bite/=Math.sqrt(1+(bite/(g.limit*c.mass*c.gravity))**2);out.add(g,0,bite,0);m.bite=bite;}
