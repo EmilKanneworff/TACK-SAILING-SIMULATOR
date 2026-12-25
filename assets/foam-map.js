@@ -10,6 +10,7 @@ const limit=(x,a=0,b=1)=>Math.max(a,Math.min(b,x));
 const mix=(a,b,t)=>a+(b-a)*t;
 const smooth=(a,b,x)=>{const t=limit((x-a)/(b-a));return t*t*(3-2*t);};
 // Pixels along each side, and the metres they cover.
+const LIGHT=new Set(['low','balanced']);
 const SIZES={ultra:[1024,128],high:[512,112],balanced:[384,96],low:[256,72]};
 // Seconds until a third is left. The last one is the smooth streak that lies
 // behind a ship long after the foam has gone.
@@ -270,7 +271,10 @@ class FoamMap{
     this.base={x:Math.floor(min.x/W)*W,z:Math.floor(min.z/W)*W};
     this.corners=this.indices=0;
     if(dt>0)for(const {actor,s:state,fx} of boats){this.draw(actor,state,fx,dt);if(actor.race?.live)this.stream(actor.race);}
-    const racing=this.race.draw(boats.map(b=>b.actor.race).filter(q=>q?.live),s);
+    // The water of a race moves little from one frame to the next, so the lighter
+    // settings move it every other time, twice as far.
+    this.owed=(this.owed||0)+dt;const rest=this.race.on&&LIGHT.has(this.scene.graphicsProfile.id)&&!fresh&&(this.rested=!this.rested);
+    const racing=!rest&&this.race.draw(boats.map(b=>b.actor.race).filter(q=>q?.live),s),owed=Math.min(.12,this.owed);if(!rest)this.owed=0;
 
     const u=this.shared,own=boats.find(b=>b.fx.local)||boats[0];
     u.width.value=W;u.from.value.set(min.x-this.base.x,min.z-this.base.z);u.before.value.set(before.x-this.base.x,before.z-this.base.z);
@@ -292,7 +296,7 @@ class FoamMap{
     this.wipe.visible=!racing;this.carry.visible=racing;for(const mesh of this.rims)mesh.visible=racing&&this.race.m>0;
     if(racing){
       const on=this.target;this.target=this.spare||this.sheet();this.spare=on;
-      const w=this.runs;w.before_.value=on.texture;w.toRace.value.set(this.base.x+this.drift.x,this.base.z+this.drift.z);w.dt.value=dt;w.cells.value=this.size;
+      const w=this.runs;w.before_.value=on.texture;w.toRace.value.set(this.base.x+this.drift.x,this.base.z+this.drift.z);w.dt.value=owed;w.cells.value=this.size;
       this.raceBase.value.copy(w.toRace.value);this.uniforms.foamMap.value=this.target.texture;
     }
     const r=this.scene.renderer,was=r.getRenderTarget(),clear=r.autoClear;
