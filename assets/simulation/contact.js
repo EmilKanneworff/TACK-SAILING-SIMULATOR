@@ -135,7 +135,11 @@ function build(){
   const range={'lyo-havn':15,'avernako-havn':24,'korshavn-bro':10,'fjellebroen-havn':20}[port.id];
   if(range)for(const {points} of W.ISLANDS)for(let i=1;i<points.length;i++){
    const a=points[i-1],b=points[i],len=Math.hypot(b.x-a.x,b.y-a.y);
-   if(len>=1&&len<=range&&[a,b].every(q=>Math.hypot(port.x-q.x,port.y-q.y)<=range))bar('quay','quay','stone',a.x,a.y,b.x,b.y,.575,-3,.99,{longer:.18});
+   if(len>=1&&len<=range&&[a,b].every(q=>Math.hypot(port.x-q.x,port.y-q.y)<=range)){
+    // The land behind it is no way out.
+    const x=(a.x+b.x)/2,y=(a.y+b.y)/2,u=1.2*(b.y-a.y)/len,v=1.2*(a.x-b.x)/len,shape=bar('quay','quay','stone',a.x,a.y,b.x,b.y,.575,-3,.99,{longer:.18}),right=W.heightAt(x+u,y+v)>.2,left=W.heightAt(x-u,y-v)>.2;
+    if(right!==left)shape.open=[right,false,left,false];
+   }
   }
  }
  const S=stones();
@@ -332,7 +336,7 @@ const memory=new WeakMap();
 const blank=()=>({x:0,y:0,heave:0,theta:0,heel:0,pitch:0});
 function recordOf(s){
  let r=memory.get(s);
- if(!r)memory.set(s,r={from:blank(),start:blank(),startTime:-1,fresh:true,blow:0,blowAt:0,near:NONE,nearX:Infinity,nearY:Infinity,nearFor:0,flat:false,floats:0,env:null,reach:0,jar:0,jarAt:-9,bed:0,points:null,bars:[],kit:null});
+ if(!r)memory.set(s,r={from:blank(),start:blank(),startTime:-1,fresh:true,blow:0,blowAt:0,near:NONE,nearX:Infinity,nearY:Infinity,nearFor:0,flat:false,floats:0,env:null,reach:0,jar:0,jarAt:-9,rig:null,car:false,wedged:0,wedgeAt:0,slack:1,on:[null,null,null,null],onAt:[-9,-9,-9,-9],bed:0,points:null,bars:[],kit:null});
  return r;
 }
 const keep=(p,s)=>{p.x=s.x;p.y=s.y;p.heave=s.heave||0;p.theta=s.theta;p.heel=s.heel||0;p.pitch=s.pitch||0;};
@@ -573,6 +577,12 @@ function toBlock(shape,f,r){
  if(t>=0&&t<=1)return PD=most;
  const k=t<0?at:j,df=f-BF[k],dr=r-BR[k],d=Math.hypot(df,dr)||1e-9;PF=df/d;PR=dr/d;return PD=d;
 }
+// Whether she lay on this thing a moment ago, and from now on that she does.
+function aboard(b,shape,now){
+ const r=b.rec,t=b.s?.time;if(!r||t==null)return false;let old=0;
+ for(let i=0;i<4;i++){if(r.on[i]===shape){if(now)r.onAt[i]=t;return Math.abs(t-r.onAt[i])<.5;}if(r.onAt[i]<r.onAt[old])old=i;}
+ if(now){r.on[old]=shape;r.onAt[old]=t;}return false;
+}
 function hullBlock(b,shape,margin,one){
  blockIn(b,shape);
  // The whole of her on the outer side of one of its sides: they cannot meet.
@@ -589,21 +599,38 @@ function hullBlock(b,shape,margin,one){
   // Low things and the underside of a jetty: over or under may be the short way.
   if(least<-.02&&shape.high<2&&found){
    const over=shape.high-b.z-keelOver(b,off,shape),under=b.z+b.high-shape.low;
-   if(!shape.capped&&over>0&&over<Math.min(.35,-least))for(let i=0;i<found;i++){const p=cand[i];p.gap=-over*Math.min(1,p.gap/least);p.nf=0;p.nr=0;p.nu=1;}
+   // What she has come to lie on she goes on lying on, though a blow or her own
+   // weight presses her further down into it. An edge that her stem runs at with
+   // speed is no ramp: it stops her like the rest of the side.
+   let up=!shape.capped&&over>0&&(over<Math.min(.35,-least)||over<Math.min(.9,-3*least)&&aboard(b,shape,false));
+   if(up&&KN){let d=cand[0];for(let i=1;i<found;i++)if(cand[i].gap<d.gap)d=cand[i];up=-(b.vx*(d.nf*b.ct+d.nr*b.st)+b.vy*(d.nf*b.st-d.nr*b.ct))<CLIMB;}
+   if(up)aboard(b,shape,true);
+   if(up)for(let i=0;i<found;i++){const p=cand[i];p.gap=-over*KU*Math.min(1,p.gap/least);p.nf=KN;p.nr=0;p.nu=KU;}
    else if(shape.low>0&&!shape.rests&&under>0&&under<Math.min(.2,-least))for(let i=0;i<found;i++){const p=cand[i];p.gap=-under*Math.min(1,p.gap/least);p.nf=0;p.nr=0;p.nu=-1;}
   }
   choose(b,null,shape,'hull',margin,one,shape.matter);
  }
 }
 // How low the hull is over the block now in BF and BR. A long bow that comes down
-// on a low boat lies on it, though the rest of the hull is far deeper.
+// on a low boat lies on it, though the rest of the hull is far deeper. Where the
+// keel goes on down outside the edge the edge pushes square on it, up and back:
+// a bow is held back as much as it is lifted, and she is not driven on into it.
+let KN=0,KU=1;const CLIMB=2;
 function keelOver(b,off,shape){
  const list=b.form.sections,{ch,sh,cp,sp}=b;let least=Infinity,p=null,q=null,wx=0,wy=0,was=Infinity;
- const from=(x,y)=>{const uy=ch*y-sh*off,d=toBlock(shape,cp*x-sp*uy,sh*y+ch*off);if(d<=0)least=Math.min(least,sp*x+cp*uy);return d;};
+ let low=0;const from=(x,y)=>{const uy=ch*y-sh*off,d=toBlock(shape,cp*x-sp*uy,sh*y+ch*off),u=sp*x+cp*uy;if(d<=0&&u<least){least=u;low=x;}return d;};
  // Where the keel goes in over the edge counts as well as the points between.
  const at=(x,y)=>{const d=from(x,y);if((d>0)!==(was>0)&&d<9&&was<9){let a=d>0?1:0,c=1-a;for(let i=0;i<4;i++){const t=(a+c)/2;if(from(wx+(x-wx)*t,wy+(y-wy)*t)>0)a=t;else c=t;}}wx=x;wy=y;was=d;};
  for(let k=0;k<list.length;k++){p=q;q=list[k];if(p)for(let i=0;i<4;i++)at(p.x+(q.x-p.x)*i/4,p.y[0]+(q.y[0]-p.y[0])*i/4);}
- at(q.x,q.y[0]);return least===Infinity?b.low:least;
+ at(q.x,q.y[0]);KN=0;KU=1;if(least===Infinity)return b.low;
+ const aft=keelAt(list,low-.15),here=keelAt(list,low),fore=keelAt(list,low+.15),slope=y=>sp*(y===aft?-.15:.15)+cp*ch*(y-here);
+ const behind=aft===null?1:slope(aft),ahead=fore===null?1:slope(fore);
+ if(behind<-.004!==ahead<-.004){const rise=behind<-.004?-behind/.15:ahead/.15,len=Math.hypot(rise,1);KN=-rise/len;KU=1/len;}
+ return least;
+}
+function keelAt(list,x){
+ if(x<list[0].x||x>list[list.length-1].x)return null;let k=1;while(k<list.length-1&&list[k].x<x)k++;
+ const p=list[k-1],q=list[k];return p.y[0]+(q.y[0]-p.y[0])*(x-p.x)/(q.x-p.x);
 }
 function hullWall(b,shape,margin,one){
  const x=shape.ax-b.x,y=shape.ay-b.y,af=x*b.ct+y*b.st,ar=x*b.st-y*b.ct,tf=shape.tx*b.ct+shape.ty*b.st,tr=shape.tx*b.st-shape.ty*b.ct,nf=shape.nx*b.ct+shape.ny*b.st,nr=shape.nx*b.st-shape.ny*b.ct;
