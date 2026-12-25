@@ -217,17 +217,17 @@ and application hashes so results can be matched to this deliverable.
 <title>TACK · Sailing Simulator</title>
 <style>
 :root{color-scheme:dark;--ink:#102f37;--cream:#f5f4ec;--muted:#c1d5d9;--teal:#7ae4cf;--orange:#ffad76;--panel:rgba(15,43,52,.87);--line:rgba(218,243,239,.18);font-family:Inter,"Avenir Next",Avenir,system-ui,-apple-system,sans-serif;font-synthesis:none}
-*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#82bdcb;color:var(--cream)}button,input,select{font:inherit}button{cursor:pointer;touch-action:manipulation}button:focus-visible,input:focus-visible,select:focus-visible,a:focus-visible{outline:2px solid var(--orange);outline-offset:4px}button{border:0;color:inherit}button:disabled{opacity:.45;cursor:wait}button svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round;flex-shrink:0}button:hover{filter:brightness(1.12)}button:active{transform:translateY(1px)}[hidden]{display:none!important}#sea{display:block;position:fixed;inset:0;width:100%;height:100%;outline:none;touch-action:none}#vignette{position:fixed;inset:0;pointer-events:none;background:linear-gradient(180deg,rgba(11,46,57,.18),transparent 19%,transparent 66%,rgba(6,33,43,.17))}.hud{position:fixed;inset:0;pointer-events:none}.hud button,.hud input,.hud select,.interactive{pointer-events:auto}.glass{background:var(--panel);border:1px solid var(--line);backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);box-shadow:0 8px 30px #05232b10}.topbar{position:absolute;left:28px;right:28px;top:22px;display:flex;align-items:center;justify-content:space-between;gap:18px}.brand{display:flex;gap:11px;align-items:center;text-shadow:0 1px 10px #12333b50}.brand svg{width:32px;height:39px;fill:none;stroke:currentColor;stroke-width:1.4}.brand strong{font-size:20px;font-weight:600;letter-spacing:3px}.brand small{display:block;font-size:9px;letter-spacing:2.5px;opacity:.8;margin-top:3px}.segmented{display:flex;gap:3px;padding:4px;border-radius:12px}.segmented button{padding:10px 16px;border-radius:8px;background:transparent;color:#c7dade;font-size:12px;font-weight:550;white-space:nowrap}.segmented button.active{background:#f2f3e9;color:var(--ink)}.tools{display:flex;gap:6px}.icon{display:grid;place-items:center;width:41px;height:41px;border-radius:11px;background:var(--panel);border:1px solid var(--line)}.icon.active{background:var(--teal);color:var(--ink)}.icon-text{display:flex;align-items:center;justify-content:center;gap:7px;width:auto;padding:0 12px;font-size:12px}.coach{position:absolute;top:86px;left:50%;transform:translateX(-50%);border-radius:30px;padding:11px 18px;max-width:min(560px,90vw);display:flex;align-items:center;gap:10px;font-size:12px;white-space:nowrap}.status-dot{width:7px;height:7px;border-radius:100%;background:var(--teal);box-shadow:0 0 0 4px #7ae4cf12;flex-shrink:0}.coach small{color:var(--muted)}.coach strong{font-weight:560}.coach.warn .status-dot{background:var(--orange)}#markLabel{position:absolute;background:#f6f2e9;color:var(--ink);font-size:11px;border-radius:7px;padding:7px 10px;transform:translate(-50%,-100%);font-weight:600;white-space:nowrap}#markLabel:after{content:"";position:absolute;left:calc(50% - 4px);bottom:-4px;border:4px solid transparent;border-bottom:0;border-top-color:#f6f2e9}.instruments{position:absolute;left:28px;bottom:50px;display:flex;align-items:flex-end;gap:12px}.dial-card{border-radius:21px;padding:12px;width:224px}.dial-title{display:flex;justify-content:space-between;align-items:center;padding:2px 8px 0;font-size:9px;letter-spacing:1.4px;color:var(--muted)}.dial-title b{font-size:10px;color:var(--cream);font-weight:500;letter-spacing:.5px}#windDial{display:block;width:198px;height:198px}.legend{display:flex;gap:14px;justify-content:center;font-size:9px;color:var(--muted);margin:1px 0 5px}.legend i{display:inline-block;width:6px;height:6px;border-radius:50%;margin-right:5px}.true{background:var(--teal)}.apparent{background:var(--orange)}.speed-card{border-radius:17px;padding:17px 21px;min-width:167px}.eyebrow{font-size:9px;letter-spacing:1.6px;color:var(--muted);text-transform:uppercase}.speed-readout{font-variant-numeric:tabular-nums;line-height:1.1;margin:5px 0 12px;display:flex;align-items:baseline;gap:7px}.speed-readout strong{font-size:48px;font-weight:350;letter-spacing:-2px}.speed-readout span{font-size:12px;color:var(--muted)}.metric-line{display:flex;justify-content:space-between;gap:20px;border-top:1px solid var(--line);padding-top:10px;margin-top:10px;font-size:11px;color:var(--muted)}.metric-line b{font-weight:500;color:var(--cream);font-variant-numeric:tabular-nums}.heel-track{height:3px;background:#37565c;border-radius:4px;margin-top:9px;position:relative}.heel-track:after{content:"";position:absolute;top:-3px;left:50%;width:1px;height:9px;background:#ffffff55}#heelDot{position:absolute;left:50%;top:-2px;width:8px;height:7px;border-radius:3px;background:var(--teal);transform:translateX(-50%)}.trim-card{position:absolute;right:28px;bottom:50px;width:248px;padding:18px 21px;border-radius:17px}.card-heading{display:flex;align-items:center;justify-content:space-between;gap:16px}.card-heading h3{font-size:11px;margin:0;letter-spacing:1px;font-weight:550;text-transform:uppercase}.card-heading b{font-size:18px;font-weight:450;font-variant-numeric:tabular-nums}.keycap{display:inline-grid;place-items:center;min-width:22px;height:22px;padding:0 6px;background:#ffffff0b;border:1px solid #ffffff30;border-bottom-width:2px;border-radius:5px;font-size:10px;color:#d7e4e4}input[type=range]{appearance:none;-webkit-appearance:none;height:4px;border-radius:4px;background:#47666c;accent-color:var(--teal);cursor:pointer}input[type=range]::-webkit-slider-thumb{appearance:none;width:17px;height:17px;background:var(--cream);border-radius:50%;border:3px solid #173a43;box-shadow:0 0 0 1px #c1e6e2}input[type=range]::-moz-range-thumb{width:13px;height:13px;background:var(--cream);border-radius:50%;border:3px solid #173a43}.sheet-range{width:100%;margin:24px 0 12px;touch-action:none}.range-labels{display:flex;justify-content:space-between;font-size:9px;color:var(--muted)}.trim-bottom{margin-top:15px;padding-top:12px;border-top:1px solid var(--line);display:flex;justify-content:space-between;font-size:11px}.trim-bottom b{font-weight:500;color:var(--orange)}.boom-mini{width:52px;height:23px;display:block}.course-card{position:absolute;right:28px;top:88px;width:248px;border-radius:17px;overflow:hidden}.course-top{padding:17px 18px 0}.course-top .eyebrow{display:flex;justify-content:space-between}.course-top h2{font-size:19px;font-weight:450;margin:9px 0 6px}.course-top p{font-size:11px;color:var(--muted);margin:0 0 8px;line-height:1.5}.course-data{display:flex;gap:18px;font-size:18px;align-items:baseline;font-variant-numeric:tabular-nums}.course-data span{font-size:10px;color:var(--muted)}#map{width:100%;height:154px;display:block}.course-foot{font-size:10px;display:flex;justify-content:space-between;padding:10px 17px;border-top:1px solid var(--line);color:var(--muted)}#courseProgress{display:flex;gap:4px}#courseProgress i{width:19px;height:3px;border-radius:4px;background:#385b64}#courseProgress i.done{background:var(--teal)}#courseProgress i.current{background:var(--orange)}.bottom-hints{position:absolute;bottom:17px;left:28px;right:28px;display:flex;justify-content:space-between;align-items:center;font-size:10px;color:#e1efef;gap:10px;text-shadow:0 1px 5px #10313a}.bottom-hints .keys{display:flex;gap:17px;align-items:center}.bottom-hints kbd{font:inherit;font-weight:650;margin-right:5px}.camera-label{font-size:10px;letter-spacing:.3px}.modal-layer{position:fixed;inset:0;z-index:20;display:flex;align-items:center;justify-content:center;background:#082b3830;backdrop-filter:blur(3px);padding:24px}.intro-layer{justify-content:flex-start;background:linear-gradient(90deg,#052c3955,transparent 75%);backdrop-filter:none;padding-left:max(5vw,30px)}.intro{width:445px;border-radius:23px;background:#f7f6eeeF;color:var(--ink);padding:39px 37px;box-shadow:0 22px 70px #12333b25;position:relative}.intro .eyebrow{color:#42666a;font-size:10px;letter-spacing:2px}.intro h1{font-size:51px;letter-spacing:-2.8px;font-weight:450;line-height:1.06;margin:20px 0 19px}.intro p{font-size:14px;color:#567077;line-height:1.6;margin:0 0 22px}.learn-controls{display:flex;border-top:1px solid #14374022;border-bottom:1px solid #14374022;padding:20px 0;margin:22px 0 25px;gap:22px}.learn-controls .keycap{color:var(--ink);border-color:#14374044;background:#fff9;width:28px;height:29px;font-size:12px}.learn-controls small{display:block;color:#567077;font-size:11px;margin-top:9px}.start-options{display:flex;gap:6px;margin-bottom:17px}.start-options button{background:#e5e9e2;color:#48636a;padding:10px 14px;border-radius:8px;font-size:12px;flex:1}.start-options button.active{color:var(--cream);background:#2b5962}.primary{display:flex;align-items:center;justify-content:space-between;width:100%;padding:16px 20px;border-radius:10px;background:#173f47;color:#f4f4e9;font-size:13px;font-weight:550}.primary svg{width:18px;height:18px}.intro-foot{font-size:10px;color:#73878b;margin-top:18px;display:flex;justify-content:space-between;line-height:1.5}.loading{color:#627b80;font-size:11px;margin-top:10px;min-height:14px}.modal{width:min(560px,100%);border-radius:20px;background:#143841;border:1px solid var(--line);padding:28px;max-height:88vh;overflow:auto;box-shadow:0 20px 70px #0a28375c}.modal h2{font-size:29px;font-weight:450;letter-spacing:-.8px;margin:8px 0 16px}.modal p{font-size:13px;line-height:1.6;color:var(--muted)}.modal .primary{background:var(--teal);color:var(--ink)}.close{float:right;background:#ffffff10;border:1px solid var(--line);width:31px;height:31px;display:grid;place-items:center;border-radius:8px}.close svg{width:16px}.two-buttons{display:flex;gap:10px;margin-top:22px}.two-buttons button{flex:1;padding:13px 12px;border-radius:9px;background:#fff1;font-size:12px}.two-buttons .primary{background:var(--teal);color:var(--ink);justify-content:center}.finish-metrics{display:flex;gap:35px;padding:19px 0;border-top:1px solid var(--line);border-bottom:1px solid var(--line);margin:20px 0}.finish-metrics strong{display:block;font-size:33px;font-weight:400;margin-top:6px;font-variant-numeric:tabular-nums}.drawer{position:absolute;right:20px;top:75px;bottom:25px;width:355px;z-index:25;border-radius:17px;overflow:auto;padding:23px;pointer-events:auto;box-shadow:0 18px 55px #12303945}.drawer h2{font-size:21px;font-weight:450;margin:0 0 22px}.setting{margin-bottom:23px}.setting label{display:flex;justify-content:space-between;font-size:12px;margin-bottom:12px;color:var(--muted)}.setting label b{font-weight:500;color:var(--cream)}.setting input[type=range]{width:100%;margin:5px 0}.setting small{color:#9fbdc4;font-size:10px;line-height:1.5;display:block;margin-top:8px}.switch-line{display:flex;align-items:center;justify-content:space-between;margin-bottom:19px;font-size:12px}.switch-line label small{display:block;color:#9fbdc4;font-size:10px;margin-top:4px}.switch-line input{accent-color:#7ae4cf;width:18px;height:18px}.drawer select{border-radius:7px;background:#284e57;border:1px solid var(--line);padding:7px 8px;color:var(--cream);font-size:11px;max-width:120px}.drawer hr{border:0;border-top:1px solid var(--line);margin:22px 0}.text-button{border:1px solid var(--line);background:#fff08;border-radius:9px;width:100%;padding:11px;font-size:11px;margin-top:8px}.help-grid{display:grid;grid-template-columns:100px 1fr;gap:13px 20px;font-size:12px;padding:17px 0;border-top:1px solid var(--line);border-bottom:1px solid var(--line);color:var(--muted)}.help-grid span:nth-child(odd){color:var(--cream);font-weight:500}.help-tip{font-size:12px;line-height:1.7;color:var(--muted);padding:10px 0}.help-tip b{color:var(--teal);font-weight:500}.detail-grid{display:grid;grid-template-columns:1fr 1fr;gap:1px;background:var(--line);border:1px solid var(--line);border-radius:10px;overflow:hidden;margin:15px 0}.detail-grid div{background:#173d46;padding:12px}.detail-grid small{display:block;color:var(--muted);font-size:10px;margin-bottom:6px}.detail-grid b{font-size:19px;font-weight:450;font-variant-numeric:tabular-nums}.details-table{width:100%;border-collapse:collapse;font-size:11px;color:var(--muted)}.details-table td{padding:9px 4px;border-bottom:1px solid var(--line);vertical-align:top}.details-table td:first-child{color:var(--cream);width:32%}details{margin-top:14px;color:var(--muted);font-size:12px}summary{cursor:pointer;padding:8px 0;color:var(--cream)}details p{font-size:11px!important}details a{color:var(--teal)}#coefficients{width:100%;height:175px;display:block;background:#0c2c35;border-radius:8px;margin:10px 0}.code-note{font:10px/1.7 ui-monospace,SFMono-Regular,Consolas,monospace;white-space:pre-wrap;color:#c4dcd9}.debug{position:absolute;top:86px;left:28px;max-width:340px;padding:17px;border-radius:13px;font:10px/1.7 ui-monospace,SFMono-Regular,monospace;z-index:10;pointer-events:auto}.debug strong{color:var(--teal);font-weight:550}.debug pre{margin:8px 0;white-space:pre-wrap;color:var(--muted)}.debug button{font-size:10px;padding:6px 10px;border-radius:6px;background:#38606a}.toast{position:absolute;left:50%;top:148px;transform:translateX(-50%);padding:14px 21px;border-radius:12px;background:#f6f3e9;color:#173941;font-size:12px;box-shadow:0 7px 40px #10363a25;max-width:90vw;text-align:center}.recover{position:absolute;left:50%;top:41%;transform:translate(-50%,-50%);max-width:360px;width:90vw;padding:23px;border-radius:15px;text-align:center;pointer-events:auto}.recover h2{font-weight:450;font-size:24px;margin:0 0 10px}.recover p{font-size:12px;line-height:1.6;color:var(--muted);margin:0 0 17px}.recover button{background:var(--teal);color:var(--ink);padding:12px 18px;width:100%;border-radius:8px;font-size:12px}.touch-helm{display:none;position:absolute;bottom:62px;left:25px;width:148px;height:72px;border-radius:40px;touch-action:none;pointer-events:auto;align-items:center;justify-content:center;background:#123b466e;border:1px solid #d4eeeb55;backdrop-filter:blur(8px)}.touch-helm:before{content:"‹";position:absolute;left:15px;color:#ffffffa0}.touch-helm:after{content:"›";position:absolute;right:15px;color:#ffffffa0}#helmThumb{width:46px;height:46px;border-radius:50%;border:1px solid #d6eae9;background:#cce5de30;display:grid;place-items:center;font-size:10px}.touch-helm small{position:absolute;bottom:-20px;font-size:9px;letter-spacing:1px}.mobile-toggle{display:none}.test-results{font:11px/1.8 ui-monospace,monospace;white-space:pre-wrap;padding:10px;background:#102c34;border-radius:8px;max-height:260px;overflow:auto}#fatal{z-index:99}#fatalMessage{white-space:pre-wrap}.paused-badge{position:absolute;top:86px;left:50%;transform:translateX(-50%);padding:12px 18px;border-radius:25px;font-size:12px;display:flex;gap:15px;align-items:center;pointer-events:auto}.paused-badge button{background:var(--teal);color:var(--ink);padding:6px 12px;border-radius:12px;font-size:11px}.about-test{font-size:10px;color:#88aaaF}.course-card.free-card .course-top,.course-card.free-card .course-foot,.course-card.free-card #raceResults{display:none}
+*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#82bdcb;color:var(--cream)}button,input,select{font:inherit}button{cursor:pointer;touch-action:manipulation}button:focus-visible,input:focus-visible,select:focus-visible,a:focus-visible{outline:2px solid var(--orange);outline-offset:4px}button{border:0;color:inherit}button:disabled{opacity:.45;cursor:wait}button svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round;flex-shrink:0}button:hover{filter:brightness(1.12)}button:active{transform:translateY(1px)}[hidden]{display:none!important}#sea{display:block;position:fixed;inset:0;width:100%;height:100%;outline:none;touch-action:none}#vignette{position:fixed;inset:0;pointer-events:none;background:linear-gradient(180deg,rgba(11,46,57,.18),transparent 19%,transparent 66%,rgba(6,33,43,.17))}.hud{position:fixed;inset:0;pointer-events:none}.hud button,.hud input,.hud select,.interactive{pointer-events:auto}.glass{background:var(--panel);border:1px solid var(--line);backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);box-shadow:0 8px 30px #05232b10}.topbar{position:absolute;left:28px;right:28px;top:22px;display:flex;align-items:center;justify-content:space-between;gap:18px}.brand{display:flex;gap:11px;align-items:center;text-shadow:0 1px 10px #12333b50}.brand svg{width:32px;height:39px;fill:none;stroke:currentColor;stroke-width:1.4}.brand strong{font-size:20px;font-weight:600;letter-spacing:3px}.brand small{display:block;font-size:9px;letter-spacing:2.5px;opacity:.8;margin-top:3px}.segmented{display:flex;gap:3px;padding:4px;border-radius:12px}.segmented button{padding:10px 16px;border-radius:8px;background:transparent;color:#c7dade;font-size:12px;font-weight:550;white-space:nowrap}.segmented button.active{background:#f2f3e9;color:var(--ink)}.tools{display:flex;gap:6px}.icon{display:grid;place-items:center;width:41px;height:41px;border-radius:11px;background:var(--panel);border:1px solid var(--line)}.icon.active{background:var(--teal);color:var(--ink)}.icon-text{display:flex;align-items:center;justify-content:center;gap:7px;width:auto;padding:0 12px;font-size:12px}.coach{position:absolute;top:86px;left:50%;transform:translateX(-50%);border-radius:30px;padding:11px 18px;max-width:min(560px,90vw);display:flex;align-items:center;gap:10px;font-size:12px;white-space:nowrap}.status-dot{width:7px;height:7px;border-radius:100%;background:var(--teal);box-shadow:0 0 0 4px #7ae4cf12;flex-shrink:0}.coach small{color:var(--muted)}.coach strong{font-weight:560}.coach.warn .status-dot{background:var(--orange)}#markLabel{position:absolute;background:#f6f2e9;color:var(--ink);font-size:11px;border-radius:7px;padding:7px 10px;transform:translate(-50%,-100%);font-weight:600;white-space:nowrap}#markLabel:after{content:"";position:absolute;left:calc(50% - 4px);bottom:-4px;border:4px solid transparent;border-bottom:0;border-top-color:#f6f2e9}.instruments{position:absolute;left:28px;bottom:50px;display:flex;align-items:flex-end;gap:12px}.dial-card{border-radius:21px;padding:12px;width:224px}.dial-title{display:flex;justify-content:space-between;align-items:center;padding:2px 8px 0;font-size:9px;letter-spacing:1.4px;color:var(--muted)}.dial-title b{font-size:10px;color:var(--cream);font-weight:500;letter-spacing:.5px}#windDial{display:block;width:198px;height:198px}.legend{display:flex;gap:14px;justify-content:center;font-size:9px;color:var(--muted);margin:1px 0 5px}.legend i{display:inline-block;width:6px;height:6px;border-radius:50%;margin-right:5px}.true{background:var(--teal)}.apparent{background:var(--orange)}.speed-card{border-radius:17px;padding:17px 21px;min-width:167px}.eyebrow{font-size:9px;letter-spacing:1.6px;color:var(--muted);text-transform:uppercase}.speed-readout{font-variant-numeric:tabular-nums;line-height:1.1;margin:5px 0 12px;display:flex;align-items:baseline;gap:7px}.speed-readout strong{font-size:48px;font-weight:350;letter-spacing:-2px}.speed-readout span{font-size:12px;color:var(--muted)}.metric-line{display:flex;justify-content:space-between;gap:20px;border-top:1px solid var(--line);padding-top:10px;margin-top:10px;font-size:11px;color:var(--muted)}.metric-line b{font-weight:500;color:var(--cream);font-variant-numeric:tabular-nums}.heel-track{height:3px;background:#37565c;border-radius:4px;margin-top:9px;position:relative}.heel-track:after{content:"";position:absolute;top:-3px;left:50%;width:1px;height:9px;background:#ffffff55}#heelDot{position:absolute;left:50%;top:-2px;width:8px;height:7px;border-radius:3px;background:var(--teal);transform:translateX(-50%)}.trim-card{position:absolute;right:28px;bottom:50px;width:248px;padding:18px 21px;border-radius:17px}.card-heading{display:flex;align-items:center;justify-content:space-between;gap:16px}.card-heading h3{font-size:11px;margin:0;letter-spacing:1px;font-weight:550;text-transform:uppercase}.card-heading b{font-size:18px;font-weight:450;font-variant-numeric:tabular-nums}.keycap{display:inline-grid;place-items:center;min-width:22px;height:22px;padding:0 6px;background:#ffffff0b;border:1px solid #ffffff30;border-bottom-width:2px;border-radius:5px;font-size:10px;color:#d7e4e4}input[type=range]{appearance:none;-webkit-appearance:none;height:4px;border-radius:4px;background:#47666c;accent-color:var(--teal);cursor:pointer}input[type=range]::-webkit-slider-thumb{appearance:none;width:17px;height:17px;background:var(--cream);border-radius:50%;border:3px solid #173a43;box-shadow:0 0 0 1px #c1e6e2}input[type=range]::-moz-range-thumb{width:13px;height:13px;background:var(--cream);border-radius:50%;border:3px solid #173a43}.sheet-range{width:100%;margin:24px 0 12px;touch-action:none}.boom-mini{width:52px;height:23px;display:block}.course-card{position:absolute;right:28px;top:88px;width:248px;border-radius:17px;overflow:hidden}.course-top{padding:17px 18px 0}.course-top .eyebrow{display:flex;justify-content:space-between}.course-top h2{font-size:19px;font-weight:450;margin:9px 0 6px}.course-top p{font-size:11px;color:var(--muted);margin:0 0 8px;line-height:1.5}.course-data{display:flex;gap:18px;font-size:18px;align-items:baseline;font-variant-numeric:tabular-nums}.course-data span{font-size:10px;color:var(--muted)}#map{width:100%;height:154px;display:block}.course-foot{font-size:10px;display:flex;justify-content:space-between;padding:10px 17px;border-top:1px solid var(--line);color:var(--muted)}#courseProgress{display:flex;gap:4px}#courseProgress i{width:19px;height:3px;border-radius:4px;background:#385b64}#courseProgress i.done{background:var(--teal)}#courseProgress i.current{background:var(--orange)}.bottom-hints{position:absolute;bottom:17px;left:28px;right:28px;display:flex;justify-content:space-between;align-items:center;font-size:10px;color:#e1efef;gap:10px;text-shadow:0 1px 5px #10313a}.bottom-hints .keys{display:flex;gap:17px;align-items:center}.bottom-hints kbd{font:inherit;font-weight:650;margin-right:5px}.camera-label{font-size:10px;letter-spacing:.3px}.modal-layer{position:fixed;inset:0;z-index:20;display:flex;align-items:center;justify-content:center;background:#082b3830;backdrop-filter:blur(3px);padding:24px}.intro-layer{justify-content:flex-start;background:linear-gradient(90deg,#052c3955,transparent 75%);backdrop-filter:none;padding-left:max(5vw,30px)}.intro{width:445px;border-radius:23px;background:#f7f6eeeF;color:var(--ink);padding:39px 37px;box-shadow:0 22px 70px #12333b25;position:relative}.intro .eyebrow{color:#42666a;font-size:10px;letter-spacing:2px}.intro h1{font-size:51px;letter-spacing:-2.8px;font-weight:450;line-height:1.06;margin:20px 0 19px}.intro p{font-size:14px;color:#567077;line-height:1.6;margin:0 0 22px}.learn-controls{display:flex;border-top:1px solid #14374022;border-bottom:1px solid #14374022;padding:20px 0;margin:22px 0 25px;gap:22px}.learn-controls .keycap{color:var(--ink);border-color:#14374044;background:#fff9;width:28px;height:29px;font-size:12px}.learn-controls small{display:block;color:#567077;font-size:11px;margin-top:9px}.start-options{display:flex;gap:6px;margin-bottom:17px}.start-options button{background:#e5e9e2;color:#48636a;padding:10px 14px;border-radius:8px;font-size:12px;flex:1}.start-options button.active{color:var(--cream);background:#2b5962}.primary{display:flex;align-items:center;justify-content:space-between;width:100%;padding:16px 20px;border-radius:10px;background:#173f47;color:#f4f4e9;font-size:13px;font-weight:550}.primary svg{width:18px;height:18px}.intro-foot{font-size:10px;color:#73878b;margin-top:18px;display:flex;justify-content:space-between;line-height:1.5}.loading{color:#627b80;font-size:11px;margin-top:10px;min-height:14px}.modal{width:min(560px,100%);border-radius:20px;background:#143841;border:1px solid var(--line);padding:28px;max-height:88vh;overflow:auto;box-shadow:0 20px 70px #0a28375c}.modal h2{font-size:29px;font-weight:450;letter-spacing:-.8px;margin:8px 0 16px}.modal p{font-size:13px;line-height:1.6;color:var(--muted)}.modal .primary{background:var(--teal);color:var(--ink)}.close{float:right;background:#ffffff10;border:1px solid var(--line);width:31px;height:31px;display:grid;place-items:center;border-radius:8px}.close svg{width:16px}.two-buttons{display:flex;gap:10px;margin-top:22px}.two-buttons button{flex:1;padding:13px 12px;border-radius:9px;background:#fff1;font-size:12px}.two-buttons .primary{background:var(--teal);color:var(--ink);justify-content:center}.finish-metrics{display:flex;gap:35px;padding:19px 0;border-top:1px solid var(--line);border-bottom:1px solid var(--line);margin:20px 0}.finish-metrics strong{display:block;font-size:33px;font-weight:400;margin-top:6px;font-variant-numeric:tabular-nums}.drawer{position:absolute;right:20px;top:75px;bottom:25px;width:355px;z-index:25;border-radius:17px;overflow:auto;padding:23px;pointer-events:auto;box-shadow:0 18px 55px #12303945}.drawer h2{font-size:21px;font-weight:450;margin:0 0 22px}.setting{margin-bottom:23px}.setting label{display:flex;justify-content:space-between;font-size:12px;margin-bottom:12px;color:var(--muted)}.setting label b{font-weight:500;color:var(--cream)}.setting input[type=range]{width:100%;margin:5px 0}.setting small{color:#9fbdc4;font-size:10px;line-height:1.5;display:block;margin-top:8px}.switch-line{display:flex;align-items:center;justify-content:space-between;margin-bottom:19px;font-size:12px}.switch-line label small{display:block;color:#9fbdc4;font-size:10px;margin-top:4px}.switch-line input{accent-color:#7ae4cf;width:18px;height:18px}.drawer select{border-radius:7px;background:#284e57;border:1px solid var(--line);padding:7px 8px;color:var(--cream);font-size:11px;max-width:120px}.drawer hr{border:0;border-top:1px solid var(--line);margin:22px 0}.text-button{border:1px solid var(--line);background:#fff08;border-radius:9px;width:100%;padding:11px;font-size:11px;margin-top:8px}.help-grid{display:grid;grid-template-columns:100px 1fr;gap:13px 20px;font-size:12px;padding:17px 0;border-top:1px solid var(--line);border-bottom:1px solid var(--line);color:var(--muted)}.help-grid span:nth-child(odd){color:var(--cream);font-weight:500}.help-tip{font-size:12px;line-height:1.7;color:var(--muted);padding:10px 0}.help-tip b{color:var(--teal);font-weight:500}.detail-grid{display:grid;grid-template-columns:1fr 1fr;gap:1px;background:var(--line);border:1px solid var(--line);border-radius:10px;overflow:hidden;margin:15px 0}.detail-grid div{background:#173d46;padding:12px}.detail-grid small{display:block;color:var(--muted);font-size:10px;margin-bottom:6px}.detail-grid b{font-size:19px;font-weight:450;font-variant-numeric:tabular-nums}.details-table{width:100%;border-collapse:collapse;font-size:11px;color:var(--muted)}.details-table td{padding:9px 4px;border-bottom:1px solid var(--line);vertical-align:top}.details-table td:first-child{color:var(--cream);width:32%}details{margin-top:14px;color:var(--muted);font-size:12px}summary{cursor:pointer;padding:8px 0;color:var(--cream)}details p{font-size:11px!important}details a{color:var(--teal)}#coefficients{width:100%;height:175px;display:block;background:#0c2c35;border-radius:8px;margin:10px 0}.code-note{font:10px/1.7 ui-monospace,SFMono-Regular,Consolas,monospace;white-space:pre-wrap;color:#c4dcd9}.debug{position:absolute;top:86px;left:28px;max-width:340px;padding:17px;border-radius:13px;font:10px/1.7 ui-monospace,SFMono-Regular,monospace;z-index:10;pointer-events:auto}.debug strong{color:var(--teal);font-weight:550}.debug pre{margin:8px 0;white-space:pre-wrap;color:var(--muted)}.debug button{font-size:10px;padding:6px 10px;border-radius:6px;background:#38606a}.toast{position:absolute;left:50%;top:148px;transform:translateX(-50%);padding:14px 21px;border-radius:12px;background:#f6f3e9;color:#173941;font-size:12px;box-shadow:0 7px 40px #10363a25;max-width:90vw;text-align:center}.recover{position:absolute;left:50%;top:41%;transform:translate(-50%,-50%);max-width:360px;width:90vw;padding:23px;border-radius:15px;text-align:center;pointer-events:auto}.recover h2{font-weight:450;font-size:24px;margin:0 0 10px}.recover p{font-size:12px;line-height:1.6;color:var(--muted);margin:0 0 17px}.recover button{background:var(--teal);color:var(--ink);padding:12px 18px;width:100%;border-radius:8px;font-size:12px}.touch-helm{display:none;position:absolute;bottom:62px;left:25px;width:148px;height:72px;border-radius:40px;touch-action:none;pointer-events:auto;align-items:center;justify-content:center;background:#123b466e;border:1px solid #d4eeeb55;backdrop-filter:blur(8px)}.touch-helm:before{content:"‹";position:absolute;left:15px;color:#ffffffa0}.touch-helm:after{content:"›";position:absolute;right:15px;color:#ffffffa0}#helmThumb{width:46px;height:46px;border-radius:50%;border:1px solid #d6eae9;background:#cce5de30;display:grid;place-items:center;font-size:10px}.touch-helm small{position:absolute;bottom:-20px;font-size:9px;letter-spacing:1px}.mobile-toggle{display:none}.test-results{font:11px/1.8 ui-monospace,monospace;white-space:pre-wrap;padding:10px;background:#102c34;border-radius:8px;max-height:260px;overflow:auto}#fatal{z-index:99}#fatalMessage{white-space:pre-wrap}.paused-badge{position:absolute;top:86px;left:50%;transform:translateX(-50%);padding:12px 18px;border-radius:25px;font-size:12px;display:flex;gap:15px;align-items:center;pointer-events:auto}.paused-badge button{background:var(--teal);color:var(--ink);padding:6px 12px;border-radius:12px;font-size:11px}.about-test{font-size:10px;color:#88aaaF}.course-card.free-card .course-top,.course-card.free-card .course-foot,.course-card.free-card #raceResults{display:none}
 @media(min-width:1600px){.topbar{left:38px;right:38px;top:30px}.instruments{left:38px;bottom:58px}.trim-card{right:38px;bottom:58px}.course-card{right:38px;top:99px}.coach{top:97px}.intro{width:470px;padding:44px}.intro h1{font-size:56px}}
 @media(max-width:1050px){.topbar{left:18px;right:18px;top:16px;gap:10px}.brand strong{font-size:16px;letter-spacing:2px}.brand svg{width:26px}.segmented button{padding:10px 12px;font-size:11px}.tools{gap:4px}.icon{width:36px;height:36px}.icon-text{width:36px;padding:0}.icon-text span{display:none}.instruments{left:18px;bottom:43px;gap:8px}.dial-card{width:190px;padding:10px}#windDial{width:168px;height:168px}.speed-card{padding:15px;min-width:136px}.speed-readout strong{font-size:39px}.trim-card{right:18px;bottom:43px;width:210px;padding:16px}.course-card{right:18px;top:77px;width:210px}#map{height:130px}.course-top{padding:14px 15px 0}.coach{top:76px;font-size:11px;max-width:calc(100vw - 480px);white-space:normal;padding:10px 14px;left:44%}.coach small{display:none}.bottom-hints{left:18px;right:18px;bottom:13px}.bottom-hints .keys{gap:12px}.intro{padding:31px;width:400px}.intro h1{font-size:47px}.drawer{right:14px;top:65px}.icon svg{width:18px}.course-data{font-size:17px}.course-top p{font-size:10px}}
 @media(pointer:coarse){.touch-helm{display:flex}.instruments{bottom:155px}.speed-card{display:none}.bottom-hints .keys{display:none}.trim-card{bottom:52px}.sheet-range{height:9px}.sheet-range::-webkit-slider-thumb{width:27px;height:27px}.course-card{top:77px}.topbar .segmented{display:none}.tools .desktop-only{display:none}}
-@media(max-width:700px){.topbar{left:13px;right:13px;top:13px}.brand strong{font-size:15px;letter-spacing:1.6px}.brand small{font-size:7px;letter-spacing:1.5px}.brand svg{width:23px}.brand{gap:7px}.segmented{display:none}.tools .desktop-only{display:none}.tools{gap:4px}.icon{width:33px;height:33px;border-radius:9px}.icon svg{width:16px}.coach{top:65px;left:13px;transform:none;max-width:calc(100vw - 26px);font-size:10px;padding:9px 13px}.course-card{top:109px;right:13px;width:158px;border-radius:12px}.course-top{padding:11px 12px 0}.course-top h2{font-size:16px;margin:6px 0}.course-top p{font-size:9px;line-height:1.4}.course-data{font-size:15px;gap:10px}#map{height:100px}.course-foot{font-size:8px;padding:8px 10px}.course-foot #best{display:none}.instruments{left:13px;bottom:154px;gap:7px}.dial-card{width:151px;padding:7px;border-radius:15px}#windDial{width:135px;height:135px}.dial-title{font-size:7px;padding:2px 3px 0}.dial-title b{font-size:8px}.legend{font-size:7px;gap:8px;margin:0 0 3px}.legend i{width:5px;height:5px;margin-right:3px}.speed-card{display:none}.trim-card{right:13px;bottom:46px;width:177px;padding:14px;border-radius:14px}.card-heading h3{font-size:9px}.card-heading b{font-size:16px}.trim-card .keycap{display:none}.sheet-range{margin-top:24px;margin-bottom:13px}.range-labels{font-size:8px}.trim-bottom{font-size:10px;margin-top:13px;padding-top:10px}.touch-helm{left:13px;bottom:58px;width:139px}.bottom-hints{bottom:13px;left:13px;right:13px;font-size:8px}.bottom-hints .keys{display:none}.camera-label{font-size:9px}.intro-layer{padding:15px;justify-content:center;align-items:center;background:#12353e44}.intro{padding:29px 26px;width:min(390px,100%);border-radius:19px}.intro h1{font-size:44px;margin:17px 0 15px}.intro p{font-size:12px}.learn-controls{padding:16px 0;margin:19px 0 21px}.intro-foot{font-size:9px}.modal-layer{padding:13px}.modal{padding:22px;border-radius:16px;max-height:90dvh}.modal h2{font-size:26px}.drawer{top:62px;right:10px;left:10px;bottom:15px;width:auto;max-width:390px;margin-left:auto}.debug{left:13px;top:107px;max-width:calc(100vw - 26px);font-size:9px}.help-grid{grid-template-columns:83px 1fr;gap:12px;font-size:11px}.toast{top:108px;font-size:11px}.paused-badge{top:65px;font-size:11px;white-space:nowrap}.mobile-toggle{display:block}.course-top .eyebrow{font-size:8px}.course-top #recordFlag{display:none}}
+@media(max-width:700px){.topbar{left:13px;right:13px;top:13px}.brand strong{font-size:15px;letter-spacing:1.6px}.brand small{font-size:7px;letter-spacing:1.5px}.brand svg{width:23px}.brand{gap:7px}.segmented{display:none}.tools .desktop-only{display:none}.tools{gap:4px}.icon{width:33px;height:33px;border-radius:9px}.icon svg{width:16px}.coach{top:65px;left:13px;transform:none;max-width:calc(100vw - 26px);font-size:10px;padding:9px 13px}.course-card{top:109px;right:13px;width:158px;border-radius:12px}.course-top{padding:11px 12px 0}.course-top h2{font-size:16px;margin:6px 0}.course-top p{font-size:9px;line-height:1.4}.course-data{font-size:15px;gap:10px}#map{height:100px}.course-foot{font-size:8px;padding:8px 10px}.course-foot #best{display:none}.instruments{left:13px;bottom:154px;gap:7px}.dial-card{width:151px;padding:7px;border-radius:15px}#windDial{width:135px;height:135px}.dial-title{font-size:7px;padding:2px 3px 0}.dial-title b{font-size:8px}.legend{font-size:7px;gap:8px;margin:0 0 3px}.legend i{width:5px;height:5px;margin-right:3px}.speed-card{display:none}.trim-card{right:13px;bottom:46px;width:177px;padding:14px;border-radius:14px}.card-heading b{font-size:16px}.trim-card .keycap{display:none}.sheet-range{margin-top:24px;margin-bottom:13px}.trim-bottom{font-size:10px;margin-top:13px;padding-top:10px}.touch-helm{left:13px;bottom:58px;width:139px}.bottom-hints{bottom:13px;left:13px;right:13px;font-size:8px}.bottom-hints .keys{display:none}.camera-label{font-size:9px}.intro-layer{padding:15px;justify-content:center;align-items:center;background:#12353e44}.intro{padding:29px 26px;width:min(390px,100%);border-radius:19px}.intro h1{font-size:44px;margin:17px 0 15px}.intro p{font-size:12px}.learn-controls{padding:16px 0;margin:19px 0 21px}.intro-foot{font-size:9px}.modal-layer{padding:13px}.modal{padding:22px;border-radius:16px;max-height:90dvh}.modal h2{font-size:26px}.drawer{top:62px;right:10px;left:10px;bottom:15px;width:auto;max-width:390px;margin-left:auto}.debug{left:13px;top:107px;max-width:calc(100vw - 26px);font-size:9px}.help-grid{grid-template-columns:83px 1fr;gap:12px;font-size:11px}.toast{top:108px;font-size:11px}.paused-badge{top:65px;font-size:11px;white-space:nowrap}.mobile-toggle{display:block}.course-top .eyebrow{font-size:8px}.course-top #recordFlag{display:none}}
 @media(max-height:640px) and (min-width:701px){.intro{padding:23px 30px;width:380px}.intro h1{font-size:40px;margin:13px 0}.intro p{font-size:12px;margin-bottom:14px}.learn-controls{padding:13px 0;margin:15px 0}.intro-foot{margin-top:13px}.course-card{width:185px}#map{height:92px}.instruments{bottom:39px}.dial-card{width:166px;padding:7px}#windDial{width:150px;height:150px}.trim-card{bottom:39px;width:205px}.speed-card{padding:13px;min-width:125px}.speed-readout strong{font-size:34px}.course-top p{display:none}.coach{max-width:360px}}
 @media(prefers-reduced-motion:reduce){*{scroll-behavior:auto}}
 .crew-control{position:absolute;bottom:55px;left:50%;transform:translateX(-50%);display:flex;gap:5px;pointer-events:auto}.crew-control button{background:var(--panel);border:1px solid var(--line);padding:12px 15px;border-radius:9px;font-size:10px;touch-action:none}
 @media(max-width:700px){.crew-control{left:13px;bottom:140px;transform:none}.crew-control button{padding:7px 11px;font-size:9px}}
-@media(max-width:360px){.trim-card{width:151px;padding:12px}.touch-helm{width:125px}.range-labels{font-size:7px}.instruments{bottom:165px}}
-@media(max-height:520px) and (min-width:701px){.trim-card{padding:12px;bottom:32px;width:195px}.sheet-range{margin:18px 0 10px}.trim-bottom{margin-top:9px;padding-top:8px}.course-card{top:67px;width:180px}.course-top h2{font-size:14px}.course-top .eyebrow{font-size:8px}.course-data{font-size:14px}#map{height:60px}.course-foot{padding:7px 12px}.dial-card{width:149px}#windDial{width:133px;height:133px}.legend{font-size:7px}.instruments{bottom:33px}}
+@media(max-width:360px){.trim-card{width:151px;padding:12px}.touch-helm{width:125px}.instruments{bottom:165px}}
+@media(max-height:520px) and (min-width:701px){.trim-card{padding:12px;bottom:32px;width:195px}.sheet-range{margin:18px 0 10px}.course-card{top:67px;width:180px}.course-top h2{font-size:14px}.course-top .eyebrow{font-size:8px}.course-data{font-size:14px}#map{height:60px}.course-foot{padding:7px 12px}.dial-card{width:149px}#windDial{width:133px;height:133px}.legend{font-size:7px}.instruments{bottom:33px}}
 
 /* v2 weather controls: visible entry, compact presets and independent tuning. */
 .weather-button{width:auto!important;min-width:112px;display:flex;align-items:center;justify-content:center;gap:8px;padding:0 12px!important}.weather-button span{display:inline!important;font-size:11px}.weather-button small{color:var(--teal);font-size:10px;white-space:nowrap}.weather-button svg{width:18px}.drawer.weather-drawer{width:389px;max-width:calc(100vw - 24px);padding:22px}.weather-drawer h2{margin-bottom:9px}.drawer-intro{font-size:11px;color:#aec9cd;line-height:1.6;margin:0 0 17px}.weather-presets{display:grid;grid-template-columns:repeat(3,1fr);gap:7px;margin:17px 0}.weather-preset{border:1px solid #bbded729;border-radius:11px;min-height:80px;padding:11px 5px;background:linear-gradient(145deg,#486b7544,#193a4500);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:7px;color:#c5d9dc;transition:border-color .2s,background .2s}.weather-preset svg{width:27px;height:25px;stroke-width:1.45}.weather-preset span{font-size:10px}.weather-preset[aria-pressed=true]{border-color:var(--teal);background:linear-gradient(145deg,#77ddc82d,#77ddc809);color:#b5f3e6}.weather-preset[data-weather=sunset] svg{color:#ffbc83}.weather-preset[data-weather=squall] svg{color:#bbc9ed}.weather-preset[data-weather=fog] svg{color:#cedbd8}.weather-summary{padding:13px 14px;border:1px solid var(--line);border-radius:10px;background:#081f272b;margin-bottom:22px}.weather-summary header{display:flex;justify-content:space-between;align-items:center;font-size:12px}.weather-summary header strong{font-weight:550}.weather-summary header small{font-size:8px;letter-spacing:.8px;padding:3px 5px;border:1px solid #88bdba40;border-radius:4px;color:#94c8bf}.weather-summary p{font-size:10px;line-height:1.55;margin:7px 0 0;color:#a7c5cb}.weather-readout{display:grid;grid-template-columns:repeat(3,1fr);margin-top:12px;padding-top:11px;border-top:1px solid var(--line);gap:7px;font-size:11px;color:#e6f1e9;font-variant-numeric:tabular-nums}.weather-readout span{font-size:8px;display:block;color:#89abb4;margin-top:4px;letter-spacing:.3px}.weather-section-title{font-size:9px;font-weight:500;letter-spacing:1.7px;color:#7dd9c9;text-transform:uppercase;margin:22px 0 18px}.wind-main label b{font-size:16px}.wind-main{padding:15px;border:1px solid #7ae4cf34;border-radius:11px;background:#7ae4cf07;margin-bottom:21px}.wind-main input{height:6px}.wind-range-ends{display:flex;justify-content:space-between;color:#8bafb6;font-size:8px;margin:9px 0 0}.weather-custom{border-top:1px solid var(--line);padding-top:9px;margin-top:5px}.weather-custom summary{font-size:12px}.weather-custom .setting:first-of-type{margin-top:19px}.weather-custom .setting:last-child{margin-bottom:5px}.intro{max-height:calc(100dvh - 32px);overflow:auto;scrollbar-width:thin;scrollbar-color:#b7c7be transparent}.intro-weather{background:#e5ebe3;border:1px solid #14374016;border-radius:11px;padding:12px;margin:0 0 17px;display:grid;grid-template-columns:1fr 1fr;gap:11px}.intro-weather label{display:block;font-size:9px;color:#506c70;letter-spacing:.2px}.intro-weather select{width:100%;margin-top:7px;font-size:12px;color:#244750;background:#fafaf3;border:1px solid #a5bbb880;border-radius:6px;padding:7px 6px}.intro-weather input{width:100%;margin:16px 0 9px;background:#91b1aa}.intro-weather output{float:right;font-weight:600;color:#284e54}.intro-weather .custom-weather-link{grid-column:1/-1;text-align:left;color:#345e64;background:none;padding:0;font-size:10px;display:flex;justify-content:space-between}.intro-weather .custom-weather-link span{font-size:14px;line-height:10px}.weather-hud-tag{font-size:10px;color:#bfdcd7;letter-spacing:.3px}.drawer p.weather-note{font-size:10px;color:var(--muted);line-height:1.6}.wind-burst-meter{height:3px;background:#52727344;position:relative;border-radius:3px;margin-top:9px;overflow:hidden}.wind-burst-meter i{height:100%;display:block;background:var(--teal);width:50%;transition:width .15s}.intro-foot{gap:10px}.intro-foot span:last-child{text-align:right}
@@ -266,11 +266,9 @@ and application hashes so results can be matched to this deliverable.
 
 /* v6: raw input feedback and physical actuator readouts update every frame. */
 .keycap.input-active{background:var(--teal);border-color:var(--teal);color:var(--ink);box-shadow:0 0 12px #7ae4cf55}
-.helm-feedback{border-top:1px solid var(--line);padding-top:10px;margin-top:11px;font-size:10px}
-.helm-feedback>div:first-child{display:flex;align-items:center;gap:6px}.helm-feedback b{margin-left:auto;font-weight:500;font-variant-numeric:tabular-nums}.helm-feedback #helmIntent{flex:1;color:var(--muted);font-size:9px}
-#helmCentre{display:none}@media(pointer:coarse){#helmCentre:not([hidden]){display:flex;align-items:center;gap:9px;position:absolute;right:0;bottom:calc(100% + 8px);min-height:46px;padding:0 15px;border-radius:12px;border:1px solid #ffffff2e;background:#12323cf0;color:var(--cream);font-size:13px;touch-action:manipulation}#helmCentre b{color:var(--teal);font-variant-numeric:tabular-nums}}#rudderValue{cursor:pointer}#sea{touch-action:none}#sea.looking{cursor:grabbing}.rudder-track{height:3px;border-radius:3px;background:#385860;position:relative;margin-top:9px}.rudder-track:after{content:"";position:absolute;left:50%;top:-2px;height:7px;border-left:1px solid #fff8}#rudderDot{position:absolute;left:50%;top:-2px;width:7px;height:7px;border-radius:50%;background:var(--teal);transform:translateX(-50%)}
+#helmCentre{display:none}@media(pointer:coarse){#helmCentre:not([hidden]){display:flex;align-items:center;gap:9px;position:absolute;right:0;bottom:calc(100% + 8px);min-height:46px;padding:0 15px;border-radius:12px;border:1px solid #ffffff2e;background:#12323cf0;color:var(--cream);font-size:13px;touch-action:manipulation}#helmCentre b{color:var(--teal);font-variant-numeric:tabular-nums}}#rudderValue{cursor:pointer}#sea{touch-action:none}#sea.looking{cursor:grabbing}.rudder-track{height:3px;border-radius:3px;background:#385860;position:relative;margin-top:9px}
 .intro{max-height:92dvh;overflow:auto}.variant-select{margin-top:-9px;margin-bottom:14px}.variant-select label{font-size:10px!important;color:#5d777a}.cup-variants{margin:17px 0;border:1px solid #7ae4cf40;padding:14px;border-radius:13px;background:#7ae4cf06}.cup-variants>div[role=group]{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:10px}.variant-option{background:#ffffff08;border:1px solid var(--line);border-radius:10px;padding:13px;text-align:left}.variant-option[aria-pressed=true]{border-color:var(--teal);background:#7ae4cf17}.variant-option svg{display:block;width:100%;height:48px;fill:none;stroke:var(--teal);stroke-width:1.4;margin-bottom:9px}.variant-option b,.variant-option span,.variant-option small{display:block}.variant-option b{font-size:15px;font-weight:500}.variant-option span{font-size:10px;color:var(--muted);margin-top:5px;line-height:1.5}.variant-option small{font-size:9px;color:#83bfb5;margin-top:8px}.cup-variants p{font-size:10px;margin:12px 0 0;line-height:1.5}
-@media(max-width:700px){.trim-card .keycap{display:inline-grid;min-width:15px;height:18px;padding:0 3px;font-size:9px}.trim-card .card-heading{gap:5px}.trim-card .card-heading h3{letter-spacing:.25px;font-size:8px}.trim-card .card-heading b{font-size:14px}.helm-feedback{margin-top:8px;padding-top:8px}.helm-feedback>div:first-child{gap:4px}.helm-feedback #helmIntent{font-size:8px}.variant-option{padding:10px}.variant-option b{font-size:13px}.intro{padding:23px}.learn-controls{margin:12px 0;padding:12px 0}.intro h1{font-size:39px;margin:13px 0}.intro p{margin-bottom:14px}.variant-select{margin-top:-4px}.cup-variants{padding:10px}}
+@media(max-width:700px){.trim-card .keycap{display:inline-grid;min-width:15px;height:18px;padding:0 3px;font-size:9px}.trim-card .card-heading{gap:5px}.trim-card .card-heading b{font-size:14px}.variant-option{padding:10px}.variant-option b{font-size:13px}.intro{padding:23px}.learn-controls{margin:12px 0;padding:12px 0}.intro h1{font-size:39px;margin:13px 0}.intro p{margin-bottom:14px}.variant-select{margin-top:-4px}.cup-variants{padding:10px}}
 
 </style>
 <style id="v7-ui-style">
@@ -282,15 +280,15 @@ and application hashes so results can be matched to this deliverable.
 .sailing-dock{position:absolute;z-index:3;left:50%;bottom:20px;transform:translateX(-50%);display:flex;align-items:center;gap:18px;max-width:calc(100vw - 40px);padding:15px 17px 12px;border-radius:15px;pointer-events:auto;box-shadow:0 6px 25px #07262b20}
 .sailing-dock>.glass{background:none;border:0;box-shadow:none;backdrop-filter:none}.sailing-dock .speed-card{display:block;position:relative;width:112px;min-width:112px;padding:0;border-radius:0}.sailing-dock .speed-readout{margin:4px 0 0;gap:5px}.sailing-dock .speed-readout strong{font-size:40px;font-weight:400;letter-spacing:-1.7px}.sailing-dock .speed-readout span{font-size:9px}.sailing-dock .eyebrow{font-size:7px;letter-spacing:.8px;white-space:nowrap}#speedModeLabel{max-width:100%;overflow:hidden;text-overflow:ellipsis}.control-hint{position:absolute;left:16px;top:-21px;font-size:10px;letter-spacing:1px;text-shadow:0 1px 4px #092c35;color:#fff}.control-hint span{font-size:9px;letter-spacing:0;color:#d8e9e7}
 .compact-wind{display:flex;align-items:center;gap:7px;min-width:156px;max-width:156px;padding:0;background:none;text-align:left}.compact-wind svg{width:67px;height:67px;flex:none;fill:none}.wind-ring{stroke:#adcac956;stroke-width:1}.compact-wind svg text{fill:#d5e8e6;font:8px system-ui;text-anchor:middle}.mini-boat{fill:#dce9e5;stroke:#dce9e5;stroke-width:1}.true-arrow{fill:#7ae4cf}.apparent-arrow{fill:#ffad76}.compact-wind span>small{display:block;white-space:nowrap;font-size:7px;letter-spacing:.5px;color:var(--muted);line-height:1.9}.compact-wind small b{color:var(--teal);font-size:9px}.compact-wind strong{display:block;font-size:21px;font-weight:450;letter-spacing:-.4px}.compact-wind em{font-size:9px;font-style:normal;color:var(--muted)}
-.sailing-dock .trim-card{position:static;left:auto;right:auto;bottom:auto;transform:none;width:184px;min-width:155px;padding:0;border-radius:0}.sailing-dock .card-heading{gap:8px}.sailing-dock .card-heading h3{font-size:9px;letter-spacing:.6px}.sailing-dock .card-heading b{font-size:14px}.sailing-dock .keycap{min-width:17px;height:18px;padding:0 4px;font-size:9px}.sailing-dock .sheet-range{margin:13px 0 3px;height:3px}.sailing-dock .range-labels,.sheet-feedback{display:flex;justify-content:space-between;gap:4px;color:var(--muted);font-size:clamp(8px,1vw,10px)}.sheet-feedback{color:var(--cream);margin-top:4px;min-height:1.2em}.sheet-feedback span:empty{display:none}.sailing-dock .helm-feedback{border:0;margin:6px 0 0;padding:0;font-size:9px}.sailing-dock .helm-feedback #helmIntent{font-size:8px}.sailing-dock .helm-feedback b{font-size:9px}.sailing-dock .rudder-track{height:2px;margin-top:5px}.sailing-dock #rudderDot{width:5px;height:5px;top:-1.5px}
+.sailing-dock .trim-card{position:static;left:auto;right:auto;bottom:auto;transform:none;width:184px;min-width:155px;padding:0;border-radius:0}.sailing-dock .card-heading{gap:8px}.sailing-dock .card-heading b{font-size:14px}.sailing-dock .keycap{min-width:17px;height:18px;padding:0 4px;font-size:9px}.sailing-dock .sheet-range{margin:13px 0 3px;height:3px}.sheet-feedback{color:var(--cream);margin-top:4px;min-height:1.2em}
 .sailing-dock .balance-card{position:static;left:auto;right:auto;top:auto;bottom:auto;transform:none;width:186px;min-width:162px;padding:0}.sailing-dock .balance-heading{display:none}.sailing-dock .pose-buttons{margin:0;gap:4px}.sailing-dock .pose-buttons button{padding:8px 6px;font-size:9px;white-space:nowrap;border-radius:6px;background:#ffffff07}.sailing-dock .pose-buttons button[aria-pressed=true]{background:#7ae4cf24;color:#b8fff0;border-color:#7ae4cf70}.sailing-dock .pose-foot{margin-top:8px;padding:0;font-size:8px;color:var(--muted)}.sailing-dock #crewSideLabel{display:none}.ac75-mode .sailing-dock .balance-card{width:112px;min-width:112px}.ac75-mode .sailing-dock .pose-buttons button{padding:7px 9px}.ac75-mode .sailing-dock .pose-foot{font-size:8px}
 .flight-compact{width:170px;min-width:145px;border-left:1px solid var(--line);padding-left:17px}.flight-state{display:flex;align-items:center;gap:6px;font-size:10px}.flight-state i{width:6px;height:6px;border-radius:50%;background:var(--orange);flex:none}.flight-state b{font-weight:550;white-space:nowrap}.flight-state strong{margin-left:auto;font-size:17px;font-weight:450;white-space:nowrap}.flight-state small{font-size:9px;color:var(--muted)}.support-track{display:flex;height:4px;margin:12px 0 7px;background:#74909235;border-radius:3px;overflow:hidden}.support-track i{display:block;height:100%;transition:width .1s linear}.support-track #hullSupportBar{background:#d4ac7b;width:100%}.support-track #foilSupportBar{background:var(--teal);width:0}.support-caption{display:flex;justify-content:space-between;gap:7px;font-size:7px;color:var(--muted)}.flight-compact[data-phase=foiling] .flight-state{color:var(--teal)}.flight-compact[data-phase=foiling] .flight-state i{background:var(--teal);box-shadow:0 0 8px #7ae4cf44}.flight-compact[data-phase=touchdown] .flight-state,.flight-compact[data-phase=lowLift] .flight-state{color:#ffb17e}.flight-compact[data-phase=touchdown] .support-track{background:#ffad7633}.ac75-mode[data-flight=foiling] #speedModeLabel{color:var(--teal)}
 .telemetry-toggle{width:43px;min-width:43px;padding:6px 0;background:none;display:grid;justify-items:center;gap:4px;color:var(--muted);font-size:8px}.telemetry-toggle svg{width:21px;height:21px}.telemetry-toggle[aria-expanded=true]{color:var(--teal)}.telemetry-toggle[aria-expanded=true] svg{transform:rotate(180deg)}
-.telemetry-panel{position:absolute;z-index:5;bottom:143px;left:50%;transform:translateX(-50%);width:min(850px,calc(100vw - 40px));max-height:calc(100vh - 230px);overflow:auto;padding:17px 20px 20px;border-radius:14px;pointer-events:auto}.telemetry-panel>header{display:flex;align-items:center;gap:20px;border-bottom:1px solid var(--line);padding-bottom:12px;margin-bottom:12px}.telemetry-panel>header small{font-size:7px;letter-spacing:1.4px;color:var(--muted)}.telemetry-panel h2{margin:4px 0 0;font-size:18px;font-weight:450}.telemetry-panel>header>button{margin-left:auto;background:none;font-size:25px;padding:2px 8px}.telemetry-panel #telemetryActions{margin-left:auto;font-size:10px}.telemetry-grid{display:flex;align-items:flex-start;gap:20px}.telemetry-panel .dial-card{padding:0;min-width:200px;width:200px;border:0;background:none;box-shadow:none;backdrop-filter:none}.telemetry-panel #windDial{width:198px;height:198px}.telemetry-panel .legend{font-size:8px;gap:10px}.telemetry-panel .metric-line{font-size:10px;padding-top:7px;margin-top:7px}.water-load-detail{width:220px;min-width:180px}.water-load-detail h3{font-size:11px;margin:7px 0 18px;font-weight:500}.water-load-detail dl{margin:0}.water-load-detail dl>div{display:flex;justify-content:space-between;gap:10px;padding:9px 0;border-bottom:1px solid var(--line);font-size:10px}.water-load-detail dt{color:var(--muted)}.water-load-detail dd{margin:0;font-variant-numeric:tabular-nums}.water-load-detail p{font-size:9px;color:var(--muted);line-height:1.7;margin:14px 0}.control-detail .trim-bottom{font-size:10px}.telemetry-panel .foil-card{position:static;transform:none;left:auto;top:auto;bottom:auto;right:auto;width:290px;min-width:255px;padding:0;border:0;box-shadow:none;background:none;backdrop-filter:none}.telemetry-panel .foil-heading button{font-size:9px}.telemetry-panel .flight-metrics .height b{font-size:22px}.telemetry-panel .flight-metrics b{font-size:17px}.telemetry-panel .foil-positions{display:none}
+.telemetry-panel{position:absolute;z-index:5;bottom:143px;left:50%;transform:translateX(-50%);width:min(850px,calc(100vw - 40px));max-height:calc(100vh - 230px);overflow:auto;padding:17px 20px 20px;border-radius:14px;pointer-events:auto}.telemetry-panel>header{display:flex;align-items:center;gap:20px;border-bottom:1px solid var(--line);padding-bottom:12px;margin-bottom:12px}.telemetry-panel>header small{font-size:7px;letter-spacing:1.4px;color:var(--muted)}.telemetry-panel h2{margin:4px 0 0;font-size:18px;font-weight:450}.telemetry-panel>header>button{margin-left:auto;background:none;font-size:25px;padding:2px 8px}.telemetry-panel #telemetryActions{margin-left:auto;font-size:10px}.telemetry-grid{display:flex;align-items:flex-start;gap:20px}.telemetry-panel .dial-card{padding:0;min-width:200px;width:200px;border:0;background:none;box-shadow:none;backdrop-filter:none}.telemetry-panel #windDial{width:198px;height:198px}.telemetry-panel .legend{font-size:8px;gap:10px}.telemetry-panel .metric-line{font-size:10px;padding-top:7px;margin-top:7px}.water-load-detail{width:220px;min-width:180px}.water-load-detail h3{font-size:11px;margin:7px 0 18px;font-weight:500}.water-load-detail dl{margin:0}.water-load-detail dl>div{display:flex;justify-content:space-between;gap:10px;padding:9px 0;border-bottom:1px solid var(--line);font-size:10px}.water-load-detail dt{color:var(--muted)}.water-load-detail dd{margin:0;font-variant-numeric:tabular-nums}.water-load-detail p{font-size:9px;color:var(--muted);line-height:1.7;margin:14px 0}.telemetry-panel .foil-card{position:static;transform:none;left:auto;top:auto;bottom:auto;right:auto;width:290px;min-width:255px;padding:0;border:0;box-shadow:none;background:none;backdrop-filter:none}.telemetry-panel .foil-heading button{font-size:9px}.telemetry-panel .flight-metrics .height b{font-size:22px}.telemetry-panel .flight-metrics b{font-size:17px}.telemetry-panel .foil-positions{display:none}
 .course-card{top:76px;right:22px;width:185px;background:rgba(10,33,40,.78);border-radius:11px}.course-top{padding:11px 13px 0}.course-top h2{font-size:15px;margin:6px 0}.course-top .eyebrow{font-size:7px}.course-top p{font-size:9px;line-height:1.4;margin-bottom:6px}.course-data{font-size:15px;gap:15px}#map{height:92px}.course-foot{padding:8px 12px;font-size:8px}.free-card{display:none}.drawer-modes{display:flex!important;margin-top:15px;justify-content:center}.secondary-actions{display:flex;gap:8px;margin-top:12px}.secondary-actions button{width:35px;height:35px}.settings-panel,.drawer{box-shadow:none}.weather-summary .weather-readout[hidden]{display:none}.weather-custom{margin-top:15px}.weather-custom>summary{font-size:12px}.drawer-intro{font-size:11px}.weather-summary{padding:11px 13px}.weather-summary p{font-size:10px}.weather-summary .wind-burst-meter{display:none}
 .clear-view .sailing-dock,.clear-view .telemetry-panel,.clear-view .course-card,.clear-view .coach,.clear-view #markLabel,.clear-view .control-hint,.clear-view .toast,.clear-view .crew-control{display:none!important}.clear-view .brand{visibility:hidden}.clear-view .tools>button:not(#viewButton):not(#cameraButton):not(#pauseButton){display:none}.clear-view .tools .icon{background:#0e303a55;border-color:#bce8df22}.clear-view .touch-helm{opacity:.28}
 @media(max-width:1150px) and (min-width:851px){.sailing-dock{gap:12px;padding:13px;bottom:16px}.sailing-dock .speed-card{width:90px;min-width:90px}.compact-wind{min-width:135px;max-width:135px;gap:4px}.compact-wind svg{width:58px;height:58px}.sailing-dock .trim-card{width:155px;min-width:142px}.sailing-dock .balance-card{width:164px;min-width:150px}.sailing-dock .pose-buttons button{padding:7px 5px;font-size:8px}.ac75-mode .sailing-dock .balance-card{width:91px;min-width:91px}.ac75-mode .sailing-dock .pose-buttons button{padding:7px}.flight-compact{min-width:143px;width:143px;padding-left:11px}.sailing-dock .speed-readout strong{font-size:34px}.telemetry-panel{bottom:132px}.coach{bottom:135px}.touch-helm{bottom:147px!important;left:20px}}
-@media(max-width:850px){.topbar{left:12px;right:12px;top:12px;gap:7px}.brand strong{font-size:12px;letter-spacing:1px}.brand svg{display:none}.brand small{font-size:6px;letter-spacing:.5px;max-width:130px}.tools{gap:4px}.tools .icon,.tools .quick-restart{height:31px;min-width:30px;width:30px;padding:0}.tools .icon span,.tools .weather-button span{display:none!important}.tools .weather-button{width:30px!important;min-width:30px;padding:0!important}.tools .icon svg{width:16px}.sailing-dock{left:10px;right:10px;bottom:10px;transform:none;max-width:none;display:grid;grid-template-columns:70px 1fr 1fr 31px;gap:8px 11px;padding:11px;border-radius:12px}.control-hint{display:none}.sailing-dock .speed-card{min-width:0;width:auto;grid-column:1;grid-row:1}.sailing-dock .speed-readout strong{font-size:32px}.sailing-dock .eyebrow{font-size:6px;letter-spacing:.2px}.sailing-dock .speed-readout span{font-size:8px}.compact-wind{grid-row:1;grid-column:2 / 4;min-width:0;max-width:none;justify-content:flex-start;gap:8px}.compact-wind svg{width:49px;height:49px}.compact-wind span{display:flex;flex-wrap:wrap;column-gap:8px;width:130px;align-items:baseline}.compact-wind span>small:first-child{width:100%;font-size:7px;line-height:1.2}.compact-wind strong{font-size:19px}.sailing-dock .trim-card{grid-column:2 / 4;grid-row:2;width:auto;min-width:0;padding:0}.sailing-dock .balance-card,.ac75-mode .sailing-dock .balance-card{grid-column:1;grid-row:2;width:auto;min-width:0;padding:0}.sailing-dock .pose-buttons{display:flex;gap:3px;margin:0}.sailing-dock .pose-buttons button,.ac75-mode .sailing-dock .pose-buttons button{font-size:10px;padding:7px 0;flex:1;min-width:0}.sailing-dock .pose-foot{font-size:6px;line-height:1.4;margin-top:5px}.telemetry-toggle{grid-column:4;grid-row:1 / 3;width:30px;min-width:30px;font-size:0;align-self:center}.ac75-mode .sailing-dock{row-gap:5px;padding-top:8px;padding-bottom:8px}.flight-compact .support-track,.flight-compact .support-caption{display:none}.flight-compact{grid-row:3;grid-column:1 / 5;width:auto;min-width:0;border:0;border-top:1px solid var(--line);padding:6px 0 0}.flight-state{font-size:10px}.flight-state strong{font-size:16px}.support-track{margin:7px 0 4px;height:3px}.support-caption{font-size:7px}.sailing-dock .sheet-range{margin:9px 0 2px}.sailing-dock .helm-feedback{margin-top:4px}.sailing-dock .rudder-track{display:none}.sailing-dock .keycap{height:16px;min-width:16px;font-size:8px;padding:0 3px}.sailing-dock .card-heading h3{font-size:8px}.sailing-dock .card-heading b{font-size:12px}.coach{bottom:162px;top:auto;font-size:10px;max-width:93vw;white-space:normal;padding:7px 10px}.coach small{display:none}.ac75-mode .coach{top:auto;bottom:184px;font-size:10px}.toast{bottom:165px!important;max-width:88vw}.ac75-mode .toast{bottom:185px!important}.touch-helm,.ac75-mode .touch-helm{left:12px;bottom:169px!important;width:126px;height:45px;border-radius:25px;opacity:.8}.ac75-mode .touch-helm{bottom:184px!important}.touch-helm small{font-size:6px}.telemetry-panel{left:10px;right:10px;bottom:157px;width:auto;max-height:calc(100dvh - 225px);transform:none;padding:12px}.ac75-mode .telemetry-panel{bottom:177px;max-height:calc(100dvh - 245px)}.telemetry-grid{flex-wrap:wrap;gap:15px}.telemetry-panel .dial-card{min-width:130px;width:130px}.telemetry-panel #windDial{width:130px;height:130px}.telemetry-panel .legend{font-size:6px;gap:5px}.water-load-detail{flex:1;width:auto;min-width:130px}.telemetry-panel .foil-card{width:100%;min-width:0}.course-card,.ac75-mode .course-card{top:58px;right:12px;width:143px}.course-top{padding:8px 10px 0}.course-top p{display:none}.course-top h2,.ac75-mode .course-top h2{font-size:12px}.course-top .eyebrow{font-size:6px}.course-data{font-size:13px}.course-foot{padding:6px 9px;font-size:7px}#map,.ac75-mode #map{height:63px}.assist-note{bottom:calc(100% + 8px);font-size:8px;max-width:220px}.intro{max-height:92dvh}.paused-badge{top:65px}
+@media(max-width:850px){.topbar{left:12px;right:12px;top:12px;gap:7px}.brand strong{font-size:12px;letter-spacing:1px}.brand svg{display:none}.brand small{font-size:6px;letter-spacing:.5px;max-width:130px}.tools{gap:4px}.tools .icon,.tools .quick-restart{height:31px;min-width:30px;width:30px;padding:0}.tools .icon span,.tools .weather-button span{display:none!important}.tools .weather-button{width:30px!important;min-width:30px;padding:0!important}.tools .icon svg{width:16px}.sailing-dock{left:10px;right:10px;bottom:10px;transform:none;max-width:none;display:grid;grid-template-columns:70px 1fr 1fr 31px;gap:8px 11px;padding:11px;border-radius:12px}.control-hint{display:none}.sailing-dock .speed-card{min-width:0;width:auto;grid-column:1;grid-row:1}.sailing-dock .speed-readout strong{font-size:32px}.sailing-dock .eyebrow{font-size:6px;letter-spacing:.2px}.sailing-dock .speed-readout span{font-size:8px}.compact-wind{grid-row:1;grid-column:2 / 4;min-width:0;max-width:none;justify-content:flex-start;gap:8px}.compact-wind svg{width:49px;height:49px}.compact-wind span{display:flex;flex-wrap:wrap;column-gap:8px;width:130px;align-items:baseline}.compact-wind span>small:first-child{width:100%;font-size:7px;line-height:1.2}.compact-wind strong{font-size:19px}.sailing-dock .trim-card{grid-column:2 / 4;grid-row:2;width:auto;min-width:0;padding:0}.sailing-dock .balance-card,.ac75-mode .sailing-dock .balance-card{grid-column:1;grid-row:2;width:auto;min-width:0;padding:0}.sailing-dock .pose-buttons{display:flex;gap:3px;margin:0}.sailing-dock .pose-buttons button,.ac75-mode .sailing-dock .pose-buttons button{font-size:10px;padding:7px 0;flex:1;min-width:0}.sailing-dock .pose-foot{font-size:6px;line-height:1.4;margin-top:5px}.telemetry-toggle{grid-column:4;grid-row:1 / 3;width:30px;min-width:30px;font-size:0;align-self:center}.ac75-mode .sailing-dock{row-gap:5px;padding-top:8px;padding-bottom:8px}.flight-compact .support-track,.flight-compact .support-caption{display:none}.flight-compact{grid-row:3;grid-column:1 / 5;width:auto;min-width:0;border:0;border-top:1px solid var(--line);padding:6px 0 0}.flight-state{font-size:10px}.flight-state strong{font-size:16px}.support-track{margin:7px 0 4px;height:3px}.support-caption{font-size:7px}.sailing-dock .sheet-range{margin:9px 0 2px}.sailing-dock .keycap{height:16px;min-width:16px;font-size:8px;padding:0 3px}.sailing-dock .card-heading b{font-size:12px}.coach{bottom:162px;top:auto;font-size:10px;max-width:93vw;white-space:normal;padding:7px 10px}.coach small{display:none}.ac75-mode .coach{top:auto;bottom:184px;font-size:10px}.toast{bottom:165px!important;max-width:88vw}.ac75-mode .toast{bottom:185px!important}.touch-helm,.ac75-mode .touch-helm{left:12px;bottom:169px!important;width:126px;height:45px;border-radius:25px;opacity:.8}.ac75-mode .touch-helm{bottom:184px!important}.touch-helm small{font-size:6px}.telemetry-panel{left:10px;right:10px;bottom:157px;width:auto;max-height:calc(100dvh - 225px);transform:none;padding:12px}.ac75-mode .telemetry-panel{bottom:177px;max-height:calc(100dvh - 245px)}.telemetry-grid{flex-wrap:wrap;gap:15px}.telemetry-panel .dial-card{min-width:130px;width:130px}.telemetry-panel #windDial{width:130px;height:130px}.telemetry-panel .legend{font-size:6px;gap:5px}.water-load-detail{flex:1;width:auto;min-width:130px}.telemetry-panel .foil-card{width:100%;min-width:0}.course-card,.ac75-mode .course-card{top:58px;right:12px;width:143px}.course-top{padding:8px 10px 0}.course-top p{display:none}.course-top h2,.ac75-mode .course-top h2{font-size:12px}.course-top .eyebrow{font-size:6px}.course-data{font-size:13px}.course-foot{padding:6px 9px;font-size:7px}#map,.ac75-mode #map{height:63px}.assist-note{bottom:calc(100% + 8px);font-size:8px;max-width:220px}.intro{max-height:92dvh}.paused-badge{top:65px}
 }
 @media(max-width:380px){.brand small{display:none}.brand strong{font-size:10px;letter-spacing:.5px}.topbar{gap:4px}.tools{gap:3px}}
 @media(max-height:580px) and (min-width:851px){.sailing-dock{bottom:10px;padding-top:10px;padding-bottom:9px}.control-hint{display:none}.coach{bottom:120px}.telemetry-panel{bottom:116px;max-height:calc(100vh - 176px)}}
@@ -363,7 +361,7 @@ and application hashes so results can be matched to this deliverable.
 .tools .icon,.tools .icon-text,.tools #settingsButton,.tools #cameraButton,.tools #raceButton{
  min-height:44px;height:auto;flex:none;white-space:normal;font-size:.75rem;line-height:1.2}
 .tools #cameraButton{order:0}.tools #boatMenuButton{order:1}.tools #settingsButton{order:2}
-.tools #raceButton{order:3}.tools #preferencesButton{order:4}
+.tools #raceButton{order:3}.tools #preferencesButton{order:4}.tools #partsButton{order:5}.tools #dockToggle{order:6}
 .tools button[aria-disabled=true]{color:#acc1c4}
 .sailing-menu .icon-text span{display:block!important}
 .sailing-menu{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;margin:12px 0 20px}
@@ -383,7 +381,6 @@ and application hashes so results can be matched to this deliverable.
 .sailing-dock .crew-control button[aria-pressed=true]{color:var(--teal);border-color:var(--teal)}
 @media(pointer:coarse){.sailing-dock .balance-card[data-manual-side] .pose-foot{display:none}}
 .sailing-dock .compact-wind svg{width:48px;height:48px}
-.sailing-dock .helm-feedback .rudder-track{display:none}
 .coach,.toast{bottom:var(--notice-bottom,147px)!important;overflow-wrap:anywhere;pointer-events:none}
 #graphicsStatus{position:fixed;inset:0;z-index:70;display:grid;place-items:center;pointer-events:none}
 #graphicsStatus[hidden]{display:none}
@@ -399,14 +396,14 @@ and application hashes so results can be matched to this deliverable.
 .lobby-modal li,.lobby-modal p,.race-preview h3,.race-preview p{overflow-wrap:anywhere}
 @media(min-width:851px) and (max-width:1050px){.sailing-dock{width:calc(100% - var(--rail-width) - 34px);left:calc((100% - var(--rail-width))/2)}}
 @media(max-width:850px){
- :root{--edge:8px;--rail-width:118px;--rail-bottom:calc(var(--footer-height,132px) + 8px)}
+ :root{--edge:8px;--rail-width:118px;--rail-bottom:calc(var(--rail-floor,132px) + 8px)}
  .sailing-dock{left:8px;width:auto;padding:6px 8px;gap:5px 8px;grid-template-columns:minmax(84px,1fr) minmax(0,1.6fr) 32px}
  .tools .icon,.tools .icon-text,.tools #settingsButton,.tools #cameraButton,.tools #raceButton{font-size:.69rem}
  .sailing-dock .pose-buttons button{min-height:32px}
  .toast,.coach{width:calc(100vw - 2 * var(--edge) - var(--rail-width) - 8px)}
 }
 @media(max-height:480px){
- :root{--rail-bottom:calc(var(--footer-height,100px) + 8px)}
+ :root{--rail-bottom:calc(var(--rail-floor,100px) + 8px)}
  .tools{min-height:45px}
 }
 
@@ -420,25 +417,19 @@ and application hashes so results can be matched to this deliverable.
 .intro-difficulty{display:flex;flex-wrap:wrap;justify-content:space-between;gap:7px 14px;align-items:center;margin:0 0 16px;font-size:.9rem}
 .intro-difficulty select{min-height:44px}
 .intro-difficulty small{flex-basis:100%;color:#36565b}
-:is(#bridgeLever,#bridgePanel,#engineLever,#enginePanel){display:none}
-@media(min-width:851px){.lever-mode .sailing-dock{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,.8fr) minmax(374px,1.2fr)!important}}
+:is(#bridgePanel,#enginePanel){display:none}
+@media(min-width:851px){.lever-mode .sailing-dock{display:grid;grid-template-columns:minmax(0,1.18fr) minmax(0,.87fr) minmax(374px,1.25fr)!important}}
 @media(min-width:851px) and (max-width:1240px){.lever-mode .sailing-dock{grid-template-columns:minmax(0,1fr) minmax(400px,1.6fr)!important}}
-.ferry-mode #bridgeLever,.engine-mode #engineLever{display:block}.ferry-mode #bridgePanel,.engine-mode #enginePanel{display:block;flex:1;min-width:0}.lever-mode .sailing-dock .dock-fittings{display:grid;grid-template-columns:minmax(0,1fr) 46px!important;align-items:center;gap:10px}.lever-mode .sailing-dock .telemetry-toggle{position:static;grid-column:2!important;grid-row:1!important;width:auto;min-width:0}.lever-mode .sailing-dock .dock-fittings{flex:1.6 0 360px;max-width:none}.lever-mode .sailing-dock .dock-navigation{min-width:0}
-.lever-mode .trim-card>:is(.card-heading,.trim-slider,.range-labels,.sheet-feedback),.lever-mode .dock-reef,.lever-mode #balanceCard,.lever-mode #crewControl,.lever-mode #foreAftControls,.lever-mode .helm-feedback .touch-sail{display:none!important}
-.lever-mode .sailing-dock .trim-card{max-width:340px;flex:1 1 170px}
-.bridge-lever{display:grid;grid-template-columns:1fr auto;gap:2px 8px;align-items:center}.bridge-lever .lever-row,.bridge-lever .shaft-track{grid-column:1/3}
-.bridge-lever b{font-variant-numeric:tabular-nums;font-size:.85rem}
-.lever-row{display:flex;align-items:center;gap:6px}.lever-row input{flex:1;min-width:0;background-image:linear-gradient(90deg,transparent calc(50% - 1px),currentColor 0,currentColor calc(50% + 1px),transparent 0)}
-.lever-row .keycap{min-width:30px;height:30px;font-size:.85rem}.lever-row .lever-stop{padding:0 8px;font-size:.72rem}
-.shaft-track{position:relative;height:4px;border-radius:2px;background:rgba(255,255,255,.16);overflow:hidden}.shaft-track i{position:absolute;top:0;bottom:0;background:#8debd7}
+.ferry-mode #bridgePanel,.engine-mode #enginePanel{display:block;flex:1;min-width:0}.lever-mode .sailing-dock .dock-fittings{display:grid;grid-template-columns:minmax(0,1fr) 46px!important;align-items:center;gap:10px}.lever-mode .sailing-dock .telemetry-toggle{position:static;grid-column:2!important;grid-row:1!important;width:auto;min-width:0}.lever-mode .sailing-dock .dock-fittings{flex:1.6 0 360px;max-width:none}.lever-mode .sailing-dock .dock-navigation{min-width:0}
+.lever-mode .trim-card>.card-heading,.lever-mode .dock-reef,.lever-mode #balanceCard,.lever-mode #crewControl,.lever-mode #foreAftControls{display:none!important}
 .bridge-buttons{display:grid;grid-template-columns:repeat(4,auto);gap:4px}.bridge-buttons button{min-width:max-content;min-height:32px;padding:3px 5px;font-size:.7rem;border:1px solid var(--line);border-radius:8px;background:none;color:inherit;white-space:nowrap;touch-action:none}
 .bridge-buttons button:is([aria-pressed=true],.input-active){color:var(--teal);border-color:var(--teal)}.bridge-buttons kbd{font-size:.62rem;opacity:.7}
 .bridge-status{display:flex;justify-content:space-between;gap:10px;margin-top:4px;font-size:.74rem;font-variant-numeric:tabular-nums}
 .boat-picker .boat-options{grid-template-columns:repeat(6,minmax(0,1fr))}
 @media(max-width:1000px){.boat-picker .boat-options{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media(max-width:850px){.lever-mode .sailing-dock .dock-fittings{grid-column:1/-1;min-width:0}.bridge-buttons kbd{display:none}.boat-picker .boat-options{grid-template-columns:repeat(2,minmax(0,1fr))}}
-@media(pointer:coarse){.bridge-buttons kbd,.bridge-lever .keycap:not([data-lever]){display:none}.bridge-buttons button{min-height:38px}}
-@media(pointer:coarse) and (max-height:480px){.lever-mode .sailing-dock .trim-card{display:grid;grid-template-columns:1fr auto;gap:10px;align-items:end}.lever-mode .sailing-dock .helm-feedback{margin:0;padding:0;border:0}.bridge-buttons{grid-template-columns:repeat(7,auto)}.bridge-buttons button{font-size:.66rem;padding:3px}.lever-mode .sailing-dock .dock-navigation{display:none}}
+@media(pointer:coarse){.bridge-buttons kbd{display:none}.bridge-buttons button{min-height:38px}}
+@media(pointer:coarse) and (max-height:480px){.bridge-buttons{grid-template-columns:repeat(7,auto)}.bridge-buttons button{font-size:.66rem;padding:3px}}
 body.easy-crew .pose-buttons{display:none}
 .intro-setup{margin-top:16px}
 .intro-setup summary{min-height:44px;font-size:.9rem;font-weight:550;color:#274b52}
@@ -473,6 +464,7 @@ body.easy-crew .pose-buttons{display:none}
 </style>
 <link rel="stylesheet" href="assets/interface.css">
 <link rel="stylesheet" href="assets/gear-dock.css">
+<link rel="stylesheet" href="assets/helm-view.css">
 <link rel="stylesheet" href="assets/part-card.css">
 </head>
 <body>
@@ -505,6 +497,7 @@ body.easy-crew .pose-buttons{display:none}
       
       
       <button class="icon weather-button" id="settingsButton" title="Vejr og vind (V)" aria-label="Vejr og vind"><svg viewBox="0 0 24 24"><path d="M7 16h10a4 4 0 1 0-.8-7.9A6 6 0 0 0 4.5 11 2.6 2.6 0 0 0 7 16Zm-2 4h8m3 0h3"></path></svg><span>Vejr</span></button>
+      <button class="icon icon-text" id="dockToggle" type="button" aria-controls="sailingDock" aria-expanded="true" aria-label="Gør bjælken smal" title="Gør bjælken smal (7)"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2.5" y="4" width="19" height="16" rx="2.5"></rect><path class="dock-whole" d="M5.5 15h13"></path><path class="dock-narrow" d="M8.5 16.5h7"></path></svg><span>Bjælke</span></button>
     </div>
   </header>
   <div id="coach" class="coach glass"><i class="status-dot"></i><strong id="coachText">Find vinden</strong><small id="coachSub">Tilpas kurs og skøde</small></div>
@@ -617,26 +610,21 @@ body.easy-crew .pose-buttons{display:none}
         </section>
       </details>
       <span id="sheetSails" class="sheet-sails" role="group" aria-label="Vælg hvilket sejl skødet styrer" hidden></span>
-      <h3 class="dock-label"><span id="trimTitle">Skøde</span> <span class="keycap" id="trimInKey">↑</span> <span class="keycap" id="trimOutKey">↓</span></h3>
-      <b id="sheetValue">60 %</b>
     </div>
-    <div class="trim-slider">
-      <button id="easeKey" class="keycap hold-control" type="button" aria-label="Slæk skødet" title="Hold for at slække (↓)">↓</button>
-      <input id="sheetControl" class="sheet-range" type="range" min="0" max="100" value="60" step=".1" aria-label="Skøde · 0 procent helt slækket, 100 procent helt indhalet">
-      <button id="haulKey" class="keycap hold-control" type="button" aria-label="Hal skødet ind" title="Hold for at hale ind (↑)">↑</button>
+    <input id="sheetControl" type="range" min="0" max="100" value="60" step=".1" aria-label="Skøde · 0 procent helt slækket, 100 procent helt indhalet">
+    <div class="helm-picture" title="Træk i sejlet for at hale ind eller slække"></div>
+    <div class="helm-word">
+      <b id="trimWord" role="status"></b>
+      <span class="helm-small helm-sheet"><span id="trimTitle">Skøde</span> <b id="sheetValue">60 %</b></span>
     </div>
-    <div class="range-labels"><span id="sheetMinLabel">Helt slækket</span><span id="sheetMaxLabel">Helt indhalet</span></div>
-    <div class="sheet-feedback"><span id="sheetLine"></span><span id="sheetFlow"></span></div>
-    <div class="helm-feedback" aria-label="Ønsket drejeretning og faktisk rorvinkel">
-      <div>
-        <button class="keycap hold-control" id="steerLeftKey" type="button" aria-label="Drej mod bagbord" title="Hold for at dreje mod bagbord">←<span class="touch-action">Drej</span></button>
-        <span id="helmIntent">Ror · neutral</span><b id="rudderValue">0,0°</b>
-        <button class="keycap hold-control" id="steerRightKey" type="button" aria-label="Drej mod styrbord" title="Hold for at dreje mod styrbord">→<span class="touch-action">Drej</span></button>
-        <button class="keycap touch-sail hold-control" id="touchHaul" type="button" aria-label="Hal sejlet ind">↑<span>Hal ind</span></button>
-        <button class="keycap touch-sail hold-control" id="touchEase" type="button" aria-label="Slæk sejlet">↓<span>Slæk</span></button>
-      </div>
-      <div class="rudder-track"><i id="rudderDot"></i></div>
+    <div class="helm-keys">
+      <button id="haulKey" class="keycap hold-control" type="button" aria-label="Hal skødet ind" title="Hold for at hale ind (↑)">↑<span class="touch-action">Hal ind</span></button>
+      <button id="steerLeftKey" class="keycap hold-control" type="button" aria-label="Drej mod bagbord" title="Hold for at dreje mod bagbord (←)">←<span class="touch-action">Drej</span></button>
+      <button id="easeKey" class="keycap hold-control" type="button" aria-label="Slæk skødet" title="Hold for at slække (↓)">↓<span class="touch-action">Slæk</span></button>
+      <button id="steerRightKey" class="keycap hold-control" type="button" aria-label="Drej mod styrbord" title="Hold for at dreje mod styrbord (→)">→<span class="touch-action">Drej</span></button>
     </div>
+    <span class="helm-small helm-rudder" aria-label="Ønsket drejeretning og faktisk rorvinkel"><span id="helmIntent">Ror · neutral</span> <b id="rudderValue">0,0°</b></span>
+    <span id="sheetHint" class="helm-small" hidden></span>
   </section>
 
   <div class="dock-fittings">
@@ -669,7 +657,6 @@ body.easy-crew .pose-buttons{display:none}
     </button>
   </div>
 </section>
-<button id="dockToggle" class="dock-toggle" type="button" aria-controls="sailingDock" aria-expanded="true" aria-label="Skjul bjælken" title="Skjul bjælken (7)"><svg viewBox="0 0 24 12" aria-hidden="true"><path d="m5 3 7 6 7-6"></path></svg></button>
 <section id="mobileCrewPanel" class="glass" aria-label="Besætningens placering" hidden>
   <div class="crew-control" id="crewControl" role="group" aria-label="Besætningens side" hidden><button id="crewPort" type="button" aria-label="Q · Vælg bagbord side">Bagbord <kbd>Q</kbd></button><button id="crewStarboard" type="button" aria-label="E · Vælg styrbord side">Styrbord <kbd>E</kbd></button></div>
   <div class="mobile-weight">
@@ -1566,6 +1553,7 @@ if(typeof module!=='undefined'&&module.exports)module.exports=SailingMap;
 <script src="assets/laser-detail.glb.js"></script>
 <script src="assets/laser-detail.js"></script>
 <script src="assets/laser-model.js"></script>
+<script src="assets/deck-life.js"></script>
 <script src="assets/boat-details.js"></script>
 <script src="assets/yacht-detail.js"></script>
 <script src="assets/foiler-detail.js"></script>
@@ -1575,6 +1563,8 @@ if(typeof module!=='undefined'&&module.exports)module.exports=SailingMap;
 <script src="assets/gear-audio.js"></script>
 <script src="assets/ferry-bridge.js"></script>
 <script src="assets/engine-lever.js"></script>
+<script src="assets/trim-guide.js"></script>
+<script src="assets/helm-view.js"></script>
 <script src="assets/part-grips.js"></script>
 <script src="assets/gear-effects.js"></script>
 <script src="assets/knocks.js"></script>
@@ -1589,11 +1579,13 @@ if(typeof module!=='undefined'&&module.exports)module.exports=SailingMap;
 <script src="assets/surface-textures.js"></script>
 <script src="assets/scene-resources.js"></script>
 <script src="assets/water-detail.js"></script>
+<script src="assets/short-sea.js"></script>
 <script src="assets/breaking-foam.js"></script>
 <script src="assets/hull-water.js"></script>
 <script src="assets/foam-map.js"></script>
 <script src="assets/slow-wake.js"></script>
 <script src="assets/spray-sheet.js"></script>
+<script src="assets/bow-roller.js"></script>
 <script src="assets/film.js"></script>
 <script src="assets/ultra.js"></script>
 <script>
@@ -1605,14 +1597,10 @@ const TAU=Math.PI*2, clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
 const {FIRST_PERSON_CAMERA}=global.SailingSettings;
 const VIEW_DISTANCE=8000, WATER_RADIUS=11000, REMOTE_BOAT_RANGE=1850;
 // Light that comes back up out of the water, per unit of light from the sky.
-  // The coastal Baltic returns about two parts in a hundred, most of it green,
-  // for the water is full of algae and yellow with matter from the land.
-  const SEA_COLOURS={
-    1:{seaDeep:[.36,.30,.33],seaSun:[.004,.014,.008],seaShoal:[.066,.098,.062]},
-    2:{seaDeep:[.36,.36,.34],seaSun:[.003,.026,.021],seaShoal:[.060,.124,.090]},
-    3:{seaDeep:[.54,.60,.58],seaSun:[.010,.092,.070],seaShoal:[.078,.196,.146]}
-  };
-  const GRAPHICS_PROFILES={
+// The coastal Baltic returns about two parts in a hundred, most of it green,
+// for the water is full of algae and yellow with matter from the land.
+const SEA_COLOUR={seaDeep:[.36,.30,.33],seaSun:[.004,.014,.008],seaShoal:[.066,.098,.062]};
+const GRAPHICS_PROFILES={
   // Chosen by hand only. Auto stops at high.
   ultra:{waterSegments:240,waterFade:[330,620],waterOptics:[260,560],waterDetail:1.1,pixelRatio:2,pixelBudget:5_200_000,scale:1,
     detailRanges:[240,700,2400],fixtureRange:320,shadows:true,reflectionSize:1024,reflectionInterval:.016,shoreFoam:true,birds:true,ambientFoam:true,rainDrops:1100},
@@ -1769,21 +1757,23 @@ class SailingScene {
     const bathymetryMap=new T.DataTexture(depth.data(),depth.width,depth.height,T.RGBAFormat);
     bathymetryMap.minFilter=bathymetryMap.magFilter=T.LinearFilter;bathymetryMap.needsUpdate=true;
     const sky=this.sky.material.uniforms;
-    this.waterUniforms={...this.hullWater.uniforms,...this.foamMap.uniforms,...this.slowWake.uniforms,skyPhoto:{value:sky.skyPhoto.value},skyOvercast:{value:sky.skyOvercast.value},overcastMix:sky.overcastMix,photoMix:sky.photoMix,skyBlue:sky.top,skyCloud:sky.cloudColor,cloudCover:sky.cover,windFieldFrom:{value:null},windFieldTo:{value:null},windFieldBlend:{value:0},windFieldEnabled:{value:0},windSeedPhase:{value:0},waveShelterEnabled:{value:0},waveExposureFrom:{value:null},waveExposureTo:{value:null},waveFrom:{value:new T.Vector3(0,1,1)},waveTo:{value:new T.Vector3(0,1,1)},waveBlend:{value:1},waveWindAngles:{value:new T.Vector2()},waveSpread:{value:new T.Vector2(1,1)},seaRipples:{value:1},waveCoupled:{value:new T.Vector2()},windWaveScale:{value:1},waveFlow:{value:new T.Vector2(0,1)},rippleNormals:{value:global.SailingWaterDetail.texture(T)},detailAxis:{value:new T.Vector2(0,1)},detailShare:{value:1},whitecap:{value:new T.Vector3(1,0,1)},bathymetryMap:{value:bathymetryMap},waterView:{value:0},brightest:{value:2.30},boatShade:{value:null},boatShadeMatrix:{value:new T.Matrix4()},boatShadeOn:{value:0},time:{value:0},sea:{value:.4},windSpeed:{value:5},windDirection:{value:0},gustStrength:{value:.2},rain:{value:0},fogDensity:{value:.0018},sunStrength:{value:1},sunTint:{value:new T.Color('#fff0d6')},
+    this.waterUniforms={...this.hullWater.uniforms,...this.foamMap.uniforms,...this.slowWake.uniforms,skyPhoto:{value:sky.skyPhoto.value},skyOvercast:{value:sky.skyOvercast.value},overcastMix:sky.overcastMix,photoMix:sky.photoMix,skyBlue:sky.top,skyCloud:sky.cloudColor,cloudCover:sky.cover,windFieldFrom:{value:null},windFieldTo:{value:null},windFieldBlend:{value:0},windFieldEnabled:{value:0},windSeedPhase:{value:0},gustShift:{value:new T.Vector2()},waveShelterEnabled:{value:0},waveExposureFrom:{value:null},waveExposureTo:{value:null},waveFrom:{value:new T.Vector3(0,1,1)},waveTo:{value:new T.Vector3(0,1,1)},waveBlend:{value:1},waveWindAngles:{value:new T.Vector2()},seaRipples:{value:1},waveCoupled:{value:new T.Vector2()},windWaveScale:{value:1},waveFlow:{value:new T.Vector2(0,1)},rippleNormals:{value:global.SailingWaterDetail.texture(T)},...(this.shortSea=new global.TackShortSea.ShortSea(this.renderer,T)).uniforms,detailAxis:{value:new T.Vector2(0,1)},detailShare:{value:1},whitecap:{value:new T.Vector3(1,0,1)},bathymetryMap:{value:bathymetryMap},waterView:{value:0},brightest:{value:2.30},boatShade:{value:null},boatShadeMatrix:{value:new T.Matrix4()},boatShadeOn:{value:0},time:{value:0},sea:{value:.4},windSpeed:{value:5},windDirection:{value:0},gustStrength:{value:.2},rain:{value:0},fogDensity:{value:.0018},sunStrength:{value:1},sunTint:{value:new T.Color('#fff0d6')},
       sunDir:{value:this.V(-.45,.72,-.52).normalize()},nearColor:{value:new T.Color('#138c96')},deepColor:{value:new T.Color('#277b98')},horizonColor:{value:new T.Color('#c1e1e6')},seaDeep:{value:new T.Vector3()},seaSun:{value:new T.Vector3()},seaShoal:{value:new T.Vector3()},hullInverse:{value:new T.Matrix4()},hullBounds:{value:new T.Vector4(-2.1,2.2,.685,.222)},hullSize:{value:4.23},hullDeck:{value:new T.Vector2()},hullStations:{value:Array.from({length:16},()=>new T.Vector4())},hullForm:{value:Array.from({length:16},()=>new T.Vector2())},hullStationCount:{value:0},hullCount:{value:1},hullOffsets:{value:new T.Vector2(0,0)},cockpitBox:{value:new T.Vector4(-1.25,.32,.35,.015)},cockpitWet:{value:0},cockpitRadius:{value:.12},cockpitNose:{value:new T.Vector2()}};
-    const colour=SEA_COLOURS[new URLSearchParams(global.location?.search||'').get('vand')]||SEA_COLOURS[1];
-    for(const key in colour)this.waterUniforms[key].value.set(...colour[key]);
+    for(const key in SEA_COLOUR)this.waterUniforms[key].value.set(...SEA_COLOUR[key]);
     Object.assign(this.waterUniforms,{windChopDrift:{value:new T.Vector4()},
-      waterDetail:{value:1},waterFade:{value:new T.Vector2()},waterOptics:{value:new T.Vector2()},waveManaged:{value:new T.Vector2()},waveSeed:{value:new T.Vector2()},wavePathFrom:{value:null},wavePathTo:{value:null},
-      chopFrom:{value:this.V(1,1,this.P.CREST_BEND)},chopTo:{value:this.V(1,1,this.P.CREST_BEND)},
+      waterDetail:{value:1},waterFade:{value:new T.Vector2()},waterOptics:{value:new T.Vector2()},waveManaged:{value:new T.Vector2()},wavePathFrom:{value:null},wavePathTo:{value:null},
+      trainsFrom:{value:this.P.WAVE_COMPONENTS.map(()=>new T.Vector4())},trainsTo:{value:this.P.WAVE_COMPONENTS.map(()=>new T.Vector4())},waveBends:{value:new T.Vector4()},
       waveShape:{value:new T.Vector4(this.P.CHOP_PERIOD,this.P.SWELL_BEND,this.P.CHOP_PERIOD,this.P.SWELL_BEND)}});
-    const wc=this.P.WAVE_COMPONENTS,n=x=>'('+Number(x).toFixed(9)+')';
+    const wc=this.P.WAVE_COMPONENTS,firstChop=wc.findIndex(w=>w.windSea),n=x=>'('+Number(x).toFixed(9)+')';
     const wavesGLSL=`
       ${depth.shader}
       ${global.SailingShelter.shader}
-      uniform vec3 waveFrom,waveTo,chopFrom,chopTo;uniform float waveBlend,windWaveScale;
-      uniform vec2 waveWindAngles,waveCoupled,waveSpread,waveManaged,waveSeed;
+      uniform vec3 waveFrom,waveTo;uniform float waveBlend,windWaveScale;
+      uniform vec2 waveWindAngles,waveCoupled,waveManaged;
       uniform vec4 waveShape;
+      // Wave number east and north, phase now and height of every train, as the
+      // physics has them, and the bend of the long and the short sea.
+      uniform vec4 trainsFrom[${wc.length}],trainsTo[${wc.length}],waveBends;
       uniform sampler2D wavePathFrom,wavePathTo;
       vec2 waveChannels(sampler2D tex,vec2 p,float coupled){
         vec4 fields=coastWaveFields(tex,p);
@@ -1827,9 +1817,9 @@ class SailingScene {
         swell=vec3(swell.x*limit.x,swell.yz*limit.x+swell.x*slope);
         chop=vec3(chop.x*limit.x,chop.yz*limit.x+chop.x*slope);
       }
-      vec4 waveOne(vec2 p,vec3 profile,vec3 chopSpectrum,vec2 shape,float windAngle,float coupled,float spread,float managed,float seed,sampler2D exposureMap,sampler2D pathMap,vec2 radial,vec2 spacing,float d){
-        float h=0.,dx=0.,dz=0.,curvature=0.;
-        
+      ${['From','To'].map(set=>`
+      vec4 wave${set}_(vec2 p,vec3 profile,vec2 shape,vec2 bends,float coupled,float managed,sampler2D exposureMap,sampler2D pathMap,vec2 radial,vec2 spacing,float d){
+        vec4 all=vec4(0.);
         vec2 tangent=vec2(-radial.y,radial.x);
         vec3 swell,shortSea;waveExposure(exposureMap,p,coupled*(1.-managed),swell,shortSea);
         vec2 phasePath=vec2(0.),phaseX=vec2(0.),phaseY=vec2(0.);
@@ -1843,61 +1833,46 @@ class SailingScene {
         }else{
           swell=depthLimit(swell,p,d,${depth.swellDepth});shortSea=depthLimit(shortSea,p,d,${depth.chopDepth});
         }
-        WAVE_TERMS
-        return vec4(h,dx,dz,curvature);
+        for(int part=0;part<2;part++){
+          vec3 exposure=part==0?swell:shortSea;
+          vec2 path=part==0?vec2(phaseX.x,phaseY.x):vec2(phaseX.y,phaseY.y);
+          float onPath=part==0?phasePath.x:phasePath.y,bend=part==0?bends.x:bends.y;
+          // The sum of the trains, the same a quarter wave on, and how they change.
+          vec2 sum=vec2(0.),curl=vec2(0.),sumSlope=vec2(0.),quarterSlope=vec2(0.);
+          for(int i=part==0?0:${firstChop};i<(part==0?${firstChop}:${wc.length});i++){
+            vec4 w=trains${set}[i];if(w.w<=0.)continue;
+            float k=length(w.xy);vec2 gradient=w.xy/k+path,travel=vec2(gradient.x,-gradient.y);
+            // A long, narrow triangle only needs high resolution along the phase gradient.
+            vec2 projected=vec2(dot(travel,radial),dot(travel,tangent))*spacing;
+            float samples=length(projected)*k/6.28318530718,undersampled=max(0.,samples-.16);
+            float lod=exp(-11.*undersampled*undersampled)*(1.-smoothstep(.31,.53,samples));
+            if(lod<=0.)continue;
+            float q=dot(p,vec2(w.x,-w.y))+k*onPath+w.z,a=lod*w.w*exposure.x;
+            vec2 wave=vec2(sin(q),cos(q));
+            sum+=a*wave;curl+=a*k*k*dot(gradient,gradient)*wave;
+            sumSlope+=a*k*wave.y*gradient+lod*w.w*wave.x*exposure.yz;
+            quarterSlope+=-a*k*wave.x*gradient+lod*w.w*wave.y*exposure.yz;
+          }
+          vec2 slope=sumSlope+2.*bend*(sum.x*sumSlope-sum.y*quarterSlope);
+          all+=vec4(sum.x+bend*(sum.x*sum.x-sum.y*sum.y),slope.x,-slope.y,
+            curl.x+2.*bend*(sum.x*curl.x-sum.y*curl.y+dot(quarterSlope,quarterSlope)-dot(sumSlope,sumSlope)));
+        }
+        return all;
       }
+      `).join('')}
       vec4 waveAtDepth(vec2 p,vec2 radial,vec2 spacing,float d){
-        if(waveBlend>=1.)return waveOne(p,waveTo,chopTo,waveShape.zw,waveWindAngles.y,waveCoupled.y,waveSpread.y,waveManaged.y,waveSeed.y,waveExposureTo,wavePathTo,radial,spacing,d);
-        return mix(waveOne(p,waveFrom,chopFrom,waveShape.xy,waveWindAngles.x,waveCoupled.x,waveSpread.x,waveManaged.x,waveSeed.x,waveExposureFrom,wavePathFrom,radial,spacing,d),
-          waveOne(p,waveTo,chopTo,waveShape.zw,waveWindAngles.y,waveCoupled.y,waveSpread.y,waveManaged.y,waveSeed.y,waveExposureTo,wavePathTo,radial,spacing,d),waveBlend);
+        vec4 to=waveTo_(p,waveTo,waveShape.zw,waveBends.zw,waveCoupled.y,waveManaged.y,waveExposureTo,wavePathTo,radial,spacing,d);
+        if(waveBlend>=1.)return to;
+        return mix(waveFrom_(p,waveFrom,waveShape.xy,waveBends.xy,waveCoupled.x,waveManaged.x,waveExposureFrom,wavePathFrom,radial,spacing,d),to,waveBlend);
       }
       vec4 waveWithLod(vec2 p,vec2 radial,vec2 spacing){
         return waveAtDepth(p,radial,spacing,waveShelterEnabled>.5?seaDepth(p):40.);
       }
       vec4 wave(vec2 p){return waveWithLod(p,vec2(1.,0.),vec2(0.));}
     `;
-    this.waveComponents=wc;this.waveShaderTemplate=wavesGLSL;
-    const firstChop=wc.findIndex(w=>w.windSea);
-    this.waveTermStrings=wc.map((w,i)=>{
-      const path=w.windSea?'y':'x';
-      const period=w.windSea?`mix(1.,shape.x*${n(w.managedPeriod)},managed)`
-        :w.managedPeriod===1?'profile.y':`profile.y*mix(1.,${n(w.managedPeriod)},managed)`;
-      const scale=w.windSea
-        ?`mix(sea,1.,managed)*profile.z*windWaveScale*chopSpectrum.${i===firstChop?'x':'y'}${w.managedOnly?'*managed':''}`
-        :'sea';
-      const gain=`mix(1.,${n(w.managedGain)},managed)`;
-      const exposure=w.windSea?'shortSea':'swell',bearing=w.windSea?'windAngle':'profile.x';
-      const turn=`mix(${n(w.spreadAngle)}*spread,${n(w.managedAngle)}${w.windSea?'':`*${n(this.P.SWELL_SPREAD)}*spread`},managed)-${n(w.spreadAngle)}`;
-      const bend=w.windSea?'chopSpectrum.z':`mix(${n(this.P.CREST_BEND)},shape.y,managed)`;
-      return `{
-        float amplitude=${n(w.amplitude)}*${gain}*(${scale});
-        if(amplitude>0.){
-        float period=${period},k=${n(w.k)}/(period*period),omega=${n(w.omega)}/period;
-        float angle=${bearing}+${turn},c=cos(angle),s=sin(angle);
-        vec2 forward=vec2(${n(w.kx/w.k)}*c-${n(w.ky/w.k)}*s,${n(w.kx/w.k)}*s+${n(w.ky/w.k)}*c);
-        vec2 phaseGradient=forward+vec2(phaseX.${path},phaseY.${path});
-        vec2 travel=vec2(phaseGradient.x,-phaseGradient.y);
-        // A long, narrow triangle only needs high resolution along the phase gradient.
-        vec2 projected=vec2(dot(travel,radial),dot(travel,tangent))*spacing;
-        float samples=length(projected)*k/6.28318530718;
-        float undersampled=max(0.,samples-.16);
-        float lod=exp(-11.*undersampled*undersampled)*(1.-smoothstep(.31,.53,samples));
-        if(lod>0.){
-          float q=k*(dot(p,vec2(forward.x,-forward.y))+phasePath.${path})-omega*time+${n(w.phase)}+seed*${n(i+1)},sn=sin(q),cs=cos(q);
-          vec3 exposure=${exposure};
-          float a=amplitude*exposure.x;
-          float bend=${bend}*k,crest=bend*a*a,cs2=1.-2.*sn*sn;
-          float phaseSlope=(a*cs+4.*crest*sn*cs)*k,ampSlope=amplitude*(sn-2.*bend*a*cs2);
-          h+=lod*(a*sn-crest*cs2);
-          curvature+=lod*(a*sn-4.*crest*cs2)*k*k*dot(phaseGradient,phaseGradient);
-          dx+=lod*(phaseSlope*phaseGradient.x+ampSlope*exposure.y);dz-=lod*(phaseSlope*phaseGradient.y+ampSlope*exposure.z);
-        }
-        }
-      }`;
-    });
-    this.waveShader=wavesGLSL.replace('WAVE_TERMS',this.waveTermStrings.join(''));
+    this.waveShader=wavesGLSL;
     const vertex=`uniform float time;uniform float sea;uniform vec2 waterFade;attribute vec2 waveSpacing;
-      uniform float windSpeed,windDirection,gustStrength;varying vec4 vSite;
+      uniform float windSpeed,windDirection,gustStrength;varying vec4 vSite;varying float vOpen;
       ${global.SailingWind.shader}
       ${global.SailingFoamMap.lift}
       varying vec3 vWorld;varying vec2 vSlope;varying float vCurvature,vWake,vSpread;${this.waveShader}
@@ -1908,6 +1883,8 @@ class SailingScene {
         // grid, then interpolate across each facet instead of per pixel.
         float d=seaDepth(p.xz);
         vSite=vec4(0.,0.,windSpeed,d);
+        // How much of the open sea's short waves can reach this place.
+        vOpen=radius<420.?coastExposure(waveExposureTo,p.xz).g:1.;
         // Gusts are read a few hundred metres away, long before they arrive.
         if(radius<620.)vSite.xyz=mix(localWind(p.xz),vSite.xyz,smoothstep(420.,620.,radius));
         vec4 w=vec4(0.);
@@ -1945,8 +1922,9 @@ class SailingScene {
       }`;
     const fragment=`uniform float time;uniform float windSpeed;uniform float windDirection;uniform float gustStrength;uniform float rain;uniform float fogDensity;uniform float sunStrength;uniform vec3 sunTint;uniform float detailShare;uniform vec3 whitecap;
       ${global.SailingWaterDetail.shader}
+      ${global.TackShortSea.shader}
       uniform sampler2D skyPhoto,skyOvercast;uniform float photoMix,overcastMix;uniform vec3 skyBlue;uniform vec3 skyCloud;uniform float cloudCover;uniform vec3 sunDir;uniform vec3 nearColor;uniform vec3 deepColor;uniform vec3 horizonColor;uniform vec3 seaDeep,seaSun,seaShoal;uniform int waterView;uniform float brightest;uniform sampler2D boatShade;uniform mat4 boatShadeMatrix;uniform float boatShadeOn;
-      varying vec4 vSite;
+      varying vec4 vSite;varying float vOpen;
       uniform float seaRipples,waterDetail;
       uniform vec2 waterOptics;
       ${hullMask}
@@ -1955,52 +1933,68 @@ class SailingScene {
       uniform float wakeBreak;varying vec3 vWorld;varying vec2 vSlope;varying float vCurvature,vWake,vSpread;
       ${this.skyProjection}
       float hashWater(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
-      // Below about two metres a second the air only strokes the surface and
-      // the water stays glassy. Above that the wavelets rise quickly.
+      // Below about a metre and a half a second the air only strokes the surface
+      // and the water stays glassy. Above that the wavelets rise quickly.
       float rippleSlope(float speed){
-        return sqrt(.0001+.0040*max(0.,speed-.6)*smoothstep(.5,3.6,speed))*(.72+.45*seaRipples);
+        // Slope variance .003+.0051 U, as Cox and Munk (1954) measured, less what
+        // the long waves have.
+        return sqrt(.0001+(.0022+.0050*max(0.,speed-.6))*smoothstep(.5,2.2,speed))*(.90+.27*seaRipples);
       }
       // A gust reaches the water as a dark patch with fingers drawn out along
       // the wind. The patch itself is the shared wind field that also drives
       // the sails; the stretched sample only frays its edge.
-      vec2 gustOnWater(vec2 p,float speed){
+      vec2 gustOnWater(vec2 p,float speed,float distanceToEye){
         vec2 fan=vec2(dot(p,vec2(-detailAxis.y,detailAxis.x))*.021,dot(p,detailAxis)*.0213-3.*windChopDrift.w);
+        // The outer rings of the sea are far too coarse to carry the pattern of
+        // the wind. There a drawn one goes on to the horizon.
+        float far=smoothstep(300.,430.,distanceToEye);
+        if(far>0.)speed=mix(speed,windSpeed*(1.+gustStrength*clamp(2.2*(texture2D(rippleNormals,fan.yx*vec2(.083,.047),1.6).w*2.-1.),-.8,.8)),far);
         float fingers=(texture2D(rippleNormals,fan,1.5).w*2.-1.)*detailShare;
-        float local=speed*(1.+fingers*(.05+.40*gustStrength));
-        return vec2(local,(local-windSpeed)/(1.8+.55*windSpeed));
+        float local=speed*max(.3,1.+fingers*(.09+.50*gustStrength));
+        return vec2(local,(local-windSpeed)/(1.5+.42*windSpeed));
       }
       // Wavelets from about four metres down to a hand's breadth. Their slope
       // variance follows the local wind (Cox and Munk), so gusts darken the
       // water and lee stays smooth. The part a pixel cannot resolve returns
       // as roughness instead of disappearing.
+      vec2 shortLift=vec2(0.);
       vec3 windRipples(vec2 p,vec3 air,float distanceToEye,out float roughWater){
-        float strength=detailShare*rippleSlope(air.z);
+        // Slope variance per octave, a tenth of the .003+.0051 U that Cox and
+        // Munk measured for all waves together.
+        float octave=rippleSlope(air.z)*.42;
         // Wavelets steepen on the crests that carry them and flatten in troughs.
-        strength*=clamp(1.+1.4*dot(vSlope,air.xy)+.9*vCurvature,.55,1.7);
+        octave*=clamp(1.+1.4*dot(vSlope,air.xy)+.9*vCurvature,.55,1.7);
         float blurred=smoothstep(14.,190.,distanceToEye);
-        roughWater=strength*mix(.42,1.,blurred);
-        if(strength<.004)return vec3(0.);
+        roughWater=octave*mix(.8,2.2,blurred);
+        if(octave<.002)return vec3(0.);
         // The orbital motion of the larger waves carries the wavelets along.
         vec2 carried=p+.55*vSlope;
-        float bias=mix(-.7,0.,smoothstep(10.,80.,distanceToEye));
-        vec4 field=wavelets0(carried,bias)*.74;
-        if(waterDetail>.6)field+=wavelets1(carried,bias)*.66;
-        else field*=1.3;
-        vec2 bent=.21*field.xy;
-        if(waterDetail>.8&&distanceToEye<60.)
-          field.xy+=wavelets2(carried,-.3).xy*(.80*(1.-smoothstep(18.,60.,distanceToEye)));
-        // The finest ripples, a hand's breadth down to a finger's. The same
-        // sample drawn 3.7 times smaller also runs 3.7 times slower, .21 m/s,
-        // close to the .23 m/s of the slowest wave water can carry.
-        if(waterDetail>.95&&distanceToEye<30.)
-          field.xy+=wavelets2(carried*3.7+bent,.2).xy*(.78*(1.-smoothstep(7.,30.,distanceToEye)));
-        return vec3(field.xy*strength,field.z);
+        vec4 a=texture2D(shortSea0,carried/41.3,-.5),b=texture2D(shortSea1,carried/9.7,-.7);
+        shortLift=vec2(a.w,b.w);
+        float open=smoothstep(0.,.25,vOpen);
+        vec2 field=a.xy*1.50*mix(.10,1.,open)+b.xy*1.70*(1.+.35*a.w)*mix(.34,1.,open);
+        // A browser that cannot draw the moving pieces gets the still ones.
+        if(shortSeaDrawn<.5)field=2.1*wavelets2(carried,.1).xy*mix(.34,1.,open);
+        // A hand's breadth down to a finger's, only where the eye can see them.
+        if(waterDetail>.8&&distanceToEye<70.){
+          vec2 bent=.04*b.xy;
+          field+=wavelets2(carried*2.3+bent,-.3).xy*(1.9*(1.-smoothstep(16.,70.,distanceToEye)));
+        }
+        return vec3(field*octave,.5*a.z+.5*b.z);
       }
       ${global.SailingFoamMap.shader}
       ${global.TackSlowWake.shader}
       // Mean Fresnel reflectance of a rough surface (Bruneton et al. 2010).
       float roughFresnel(float facing,float sigma){
         return .0204+.9796*pow(1.-clamp(facing,0.,1.),5.*exp(-2.69*sigma))/(1.+22.7*pow(sigma,1.5));
+      }
+      // The tone curve of the picture takes half of all light as faint as the sky
+      // in near water. It is given back here, so what shows in dark water is the
+      // sky on its wavelets and not a green of the water's own. Set against a film
+      // of a dinghy in a light breeze: the near wavelets stand out by 7 % of the
+      // brightness where the film has 9 and the game had 3.
+      vec3 seen(vec3 body,vec3 mirrored,float reflectance){
+        return mix(body*.6,mirrored,1.7*reflectance/(1.+.7*reflectance));
       }
       float sunGlint(vec3 normal,vec3 eye,float roughness){
         vec3 halfVector=normalize(sunDir+eye);
@@ -2045,9 +2039,13 @@ class SailingScene {
         // facets lean towards the eye and mirror a higher, darker sky.
         vec2 lean=eye.xz*(1.-smoothstep(.05,.55,eye.y));
         vec3 air=vSite.xyz;
-        vec2 gustPatch=gustOnWater(vWorld.xz,air.z);air.z=gustPatch.x;
+        vec2 gustPatch=gustOnWater(vWorld.xz,air.z,distanceToEye);air.z=gustPatch.x;
         // Rougher water shows less sky and more of its own dark body.
-        float gustShade=1.-clamp(gustPatch.y*.62,-.22,.42)*smoothstep(1.,4.,max(windSpeed,air.z));
+        float gustShade=1.-clamp(gustPatch.y*.62,-.26,.46)*smoothstep(1.,4.,max(windSpeed,air.z));
+        // Inside a harbour the quays keep most of the wind off the water. It has
+        // a hundred metres to work on, which raises ripples a hand long and no
+        // more (JONSWAP growth), so the basin mirrors what stands round it.
+        air.z*=mix(.55,1.,smoothstep(0.,.15,vOpen));
         float farRough=detailShare*rippleSlope(air.z);
         vec3 farNormal=normalize(vec3(-vSlope.x,1.,-vSlope.y)+vec3(lean.x,0.,lean.y)*farRough*1.15);
         float farFresnel=roughFresnel(dot(farNormal,eye),farRough);
@@ -2058,7 +2056,7 @@ class SailingScene {
           float reflectedY=reflect(-eye,farNormal).y;
           vec3 farSky=mix(horizonColor*.80,skyHigh,smoothstep(0.,.68,max(0.,reflectedY)));
           vec3 farBody=offshore*clamp(1.+1.5*(dot(farNormal,sunDir)-sunDir.y),.7,1.3);
-          farColor=mix(farBody,farSky,farFresnel*smoothstep(-.25,.10,reflectedY));
+          farColor=seen(farBody,farSky,farFresnel*smoothstep(-.25,.10,reflectedY));
         }
         if(simplified>=1.){
           gl_FragColor=vec4(mix(farColor*gustShade,horizonColor,fog),1.);
@@ -2078,7 +2076,7 @@ class SailingScene {
         small*=1.+.45*disturbed;
         // Water a hull has been through: torn lumps while it churns, and
         // afterwards a smooth streak where the wind finds no ripples to hold.
-        vec4 laid=foamLaid(vWorld.xz,distanceToEye);vec2 onFoam=vWorld.xz-foamDrift;
+        vec4 laid=foamLaid(vWorld.xz,distanceToEye);vec2 onFoam=vWorld.xz-foamDrift;float stirred=laid.z;
         // Whitecaps cover the share of the sea that the local wind gives:
         // 3.18e-5 (U10-3.70)^3, and from 10 m/s 4.82e-6 (U10+1.98)^3 (Callaghan
         // et al. 2008, doi 10.1029/2008GL036165). None at all below 3.7 m/s, one
@@ -2093,10 +2091,12 @@ class SailingScene {
           float lost=smoothstep(14.,58.,vSpread);
           vec4 drawn=texture2D(rippleNormals,onWind/vec2(26.,37.)-vec2(windChopDrift.y,0.),-1.6)*2.-1.;
           vec4 group=texture2D(rippleNormals,onWind.yx/vec2(173.,131.)-vec2(0.,windChopDrift.w),-1.)*2.-1.;
-          float crestOf=.62*vCurvature*whitecap.x+.62*(vWorld.y-vWake)*whitecap.z+(.35+2.9*lost)*drawn.w+.6*group.w;
+          // What breaks is a short crest that rides on top of a long one, so a
+          // whitecap is as narrow as the short sea and never a white hilltop.
+          float crestOf=.42*vCurvature*whitecap.x+.42*(vWorld.y-vWake)*whitecap.z+.62*shortLift.x+.30*shortLift.y+(.2+2.4*lost)*drawn.w+.5*group.w;
           // How many standard deviations up the breaking part begins.
           float t=sqrt(-2.*log(capShare)),level=t-(2.30753+.27061*t)/(1.+.99229*t+.04481*t*t);
-          breaking=crestOf-(level*.90-.28-.06*lost);
+          breaking=crestOf-(level*.75-.34-.06*lost);
           // The crest tumbles down the lee face. Behind it, on the back of
           // the wave, bubbles lie in torn threads for a few seconds.
           capBack=smoothstep(-.02,.07,-dot(vSlope,detailAxis));
@@ -2104,15 +2104,24 @@ class SailingScene {
         // Near the eye a cap is the same torn water as the foam of a boat.
         float capNear=foamReady>.5&&waterDetail>.6?1.-smoothstep(110.,180.,distanceToEye):0.;
         if(capNear>0.&&breaking>-1.2){
-          float tumbling=smoothstep(-.12,.95,breaking),left=smoothstep(-1.2,.35,breaking)*(.30+.70*capBack);
-          laid.xyz=max(laid.xyz,capNear*vec3(.86*tumbling,.50*left,.55*tumbling+.18*left));
+          float tumbling=smoothstep(-.05,.85,breaking),left=smoothstep(-.9,.45,breaking)*(.15+.85*capBack);
+          tumbling*=1.-.55*capBack;
+          laid.xyz=max(laid.xyz,capNear*vec3(.72*tumbling,.40*left,.55*tumbling+.18*left));
         }
-        vec4 lumps=vec4(0.),grain=vec4(0.);bool churned=max(laid.x,max(laid.y,laid.z))>.012;
+        vec4 lumps=vec4(0.),grain=vec4(0.),welling=vec4(0.);bool churned=max(laid.x,max(laid.y,laid.z))>.012;
         if(churned){
           lumps=tornWater(onFoam+vec2(time*.07,0.),6.1,0.);
           grain=tornWater(vec2(onFoam.y,-onFoam.x)+.05*lumps.zw+vec2(0.,time*.05),1.9,0.);grain.zw=vec2(-grain.w,grain.z);
-          small*=1.-.35*laid.z;
-          small+=(lumps.zw*.33+grain.zw*.25*(1.-smoothstep(20.,90.,distanceToEye)))*laid.z;
+          float close=1.-smoothstep(20.,90.,distanceToEye);
+          if(stirred>.03&&close>0.){
+            // Small and quick where the race comes up, wide and slow astern.
+            float racing=smoothstep(.10,.55,laid.x);
+            welling=wellingUp(onFoam,2.3,.42)*(1.-.45*racing);
+            if(waterDetail>.6)welling+=wellingUp(onFoam+17.3+.12*grain.zw,.85,.95)*(.25+.75*racing);
+            welling*=close*smoothstep(.03,.45,stirred);
+          }
+          small*=1.-.55*laid.z;
+          small+=(lumps.zw*.07+grain.zw*.13*close)*laid.z+welling.xy*.55;
           rough=max(rough,.20*laid.z);
         }
         small*=1.-.42*laid.w*(1.-laid.z);
@@ -2185,14 +2194,15 @@ class SailingScene {
           if(projected.w>0.&&min(reflectedUV.x,reflectedUV.y)>-.1&&max(reflectedUV.x,reflectedUV.y)<1.1){
             // The wavelets too small to draw: half of the slope variance
             // .003+.00512 U that Cox and Munk (1954) measured in sun glitter.
-            float spread=sqrt(.5*(.0006+.0052*air.z));
+            // Close to, most of them are drawn and break the picture instead.
+            float spread=sqrt(mix(.10,.5,smoothstep(6.,60.,distanceToEye))*(.0006+.0052*air.z));
             // Chosen here: the ripples make the screen derivatives jump from one
             // block of pixels to the next, and the picture with them.
             float blur=clamp(log2(1.+bend*spread*170.),.12+.8*disturbed,4.5);
             vec4 boat=vec4(0.);
             for(int i=-2;i<=2;i++){vec2 at=reflectedUV+upright*spread*float(i)*.75;
               boat+=textureLod(boatReflection,clamp(at,0.,1.),blur)*(i==0?.32:abs(i)==1?.23:.11);}
-            boat*=smoothstep(-.1,.04,min(reflectedUV.x,reflectedUV.y))*smoothstep(1.1,.96,max(reflectedUV.x,reflectedUV.y));
+            boat*=smoothstep(-.1,.04,min(reflectedUV.x,reflectedUV.y))*smoothstep(1.1,.96,max(reflectedUV.x,reflectedUV.y))*smoothstep(112.,84.,distanceToEye);
             reflection=mix(reflection,boat.rgb/max(.05,boat.a),clamp(boat.a*.96,0.,.96));
           }
         }
@@ -2201,24 +2211,31 @@ class SailingScene {
         // to the sun, and green where a crest is thin and lit from behind.
         float light=clamp(1.+2.1*(dot(normalize(mix(surfaceNormal,optical,.5)),sunDir)-sunDir.y),.52,1.55);
         float pastBoat=distanceToEye<160.?sunPastBoat(vWorld):1.;
-        light*=mix(1.-.46*smoothstep(.3,.95,sunStrength),1.,pastBoat);
+        light*=mix(1.-.24*smoothstep(.3,.95,sunStrength),1.,pastBoat);
         float wakeCrest=smoothstep(.12,1.35,vWake/wakeBreak),wakeTrough=smoothstep(.12,1.5,-vWake/wakeBreak);
         body*=light*(1.+.34*wakeCrest-.26*wakeTrough);
         // Fine bubbles under the surface scatter the light back, pale green.
-        float milky=clamp(.55*laid.x+.34*laid.y+.10*laid.z,0.,1.);
+        float milky=clamp(.55*laid.x+.62*laid.y+.10*laid.z+.45*smoothstep(.05,.5,stirred)*(laid.x+.5*laid.y)+.55*welling.z*min(1.,laid.x*1.6+laid.y*.6),0.,1.);
         body=mix(body,vec3(.20,.29,.27)*(.30+.70*sunStrength)*light,.62*milky);
         float crest=smoothstep(.25,1.9,vCurvature*whitecap.x);
         float backlit=.25+.75*max(0.,-dot(normalize(eye.xz+1e-4),normalize(sunDir.xz)));
         body+=nearColor*vec3(.10,.115,.085)*crest*backlit*sunStrength*(.4+.6*max(0.,1.-eye.y));
         float roughness=.045+.30*rough+.033*disturbed+.09*smoothstep(16.,98.,distanceToEye);
-        vec3 glint=sunTint*sunGlint(optical,eye,roughness)*sunStrength*pastBoat*(1.-smoothstep(170.,650.,distanceToEye));
+        // A smooth wavelet does not flash as one sheet: ripples a finger wide
+        // break the sun into sparks.
+        vec3 facet=optical;
+        if(waterDetail>.6&&distanceToEye<90.&&dot(reflected,sunDir)>.75){
+          vec2 fine=wavelets2(vWorld.xz*5.7+small,-.3).xy*rippleSlope(air.z)*1.3*(1.-smoothstep(40.,90.,distanceToEye));
+          facet=normalize(optical-vec3(fine.x,0.,fine.y));
+        }
+        vec3 glint=sunTint*sunGlint(facet,eye,roughness)*sunStrength*pastBoat*(1.-smoothstep(170.,650.,distanceToEye));
         if(brightest>3.){
           // Up close the ripples themselves make the sparks.
           float apart=sqrt(length(dFdx(vWorld.xz))*length(dFdy(vWorld.xz)));
           glint*=mix(1.,sparks(vWorld.xz,apart),smoothstep(3.,22.,distanceToEye)*.85);
         }
         // Facets below the horizon see other water, not sky.
-        vec3 color=mix(body,reflection,reflectance)*gustShade+glint;
+        vec3 color=seen(body,reflection,reflectance)*gustShade+glint;
         if(breaking>-1.4&&capNear<1.){
           vec4 lace=texture2D(rippleNormals,onWind*vec2(.25,.21)+.1*vSlope-vec2(windChopDrift.y*.5,0.))*2.-1.;
           vec4 torn=texture2D(rippleNormals,vWorld.zx*.83+.15*lace.xy)*2.-1.;
@@ -2245,13 +2262,15 @@ class SailingScene {
         if(churned){
           float blurred=smoothstep(25.,120.,distanceToEye),white=clamp(max(laid.x*1.06,laid.y*.80),0.,.97),fresh=clamp(laid.x*1.6/max(.05,white),0.,1.);
           vec4 speck=waterDetail>.8?tornWater(onFoam.yx+.03*grain.zw,.61,0.):vec4(0.);
-          // Fresh foam lies in clumps. Old foam is drawn out in threads.
-          float field=(.66*lumps.x+.60*mix(grain.y,grain.x,fresh)+.42*mix(speck.y,speck.x,fresh))/(waterDetail>.8?.985:.892);
-          float over=field-foamLevel(white),soft=mix(.42,1.7,blurred)+.30*smoothstep(8.,30.,distanceToEye);
+          // Fresh foam lies in clumps. Old foam is a net of threads that hang
+          // together, with pale water full of fine air in the meshes.
+          vec3 share=mix(vec3(.30,.84,.45),vec3(.66,.60,.42),fresh);
+          float field=(share.x*lumps.x+share.y*mix(grain.y,grain.x,fresh)+share.z*mix(speck.y,speck.x,fresh))/(waterDetail>.8?1.:.90)+1.25*welling.w-1.7*welling.z;
+          float over=field-foamLevel(white),soft=mix(.42,1.7,blurred)+.30*smoothstep(8.,30.,distanceToEye)+.55*smoothstep(.05,.5,stirred)*(1.-blurred);
           float cover=smoothstep(-soft,soft,over)*smoothstep(.012,.07,white);
           // Thick foam hides the water. A thin film lets it through.
           float thick=clamp(.30+.45*laid.x+.42*over,.12,1.);
-          vec3 heap=normalize(vec3(-slope.x-.26*lumps.z-.36*grain.z,1.15,-slope.y-.26*lumps.w-.36*grain.w));
+          vec3 heap=normalize(vec3(-slope.x-.10*lumps.z-.26*grain.z,1.15,-slope.y-.10*lumps.w-.26*grain.w));
           float lit=max(0.,dot(heap,sunDir))*pastBoat;
           vec3 froth=vec3(.80,.86,.87)*(.40+.24*heap.y+.62*sunStrength*lit)*(.80+.20*smoothstep(-1.,1.2,grain.x));
           color=mix(color,froth,cover*thick);
@@ -2297,6 +2316,17 @@ class SailingScene {
       u.boatShadeOn.value=this.renderer.shadowMap.enabled&&map?1:0;u.boatShade.value=map?map.texture:null;u.boatShadeMatrix.value.copy(this.sun.shadow.matrix);
     };
     this.waterMeshes.set(quality,this.water.geometry);
+  }
+  // The same trains as in the physics, with the phase each has at this instant.
+  updateWaveTrains(from,to,s,env){
+    const u=this.waterUniforms,sea=env.waveCurrent??env.waves??.4,wind=u.windWaveScale.value,bends=u.waveBends.value;
+    const fill=(list,profile)=>{
+      const band=this.P.waveBand(profile);
+      band.terms.forEach((w,i)=>list[i].set(w.k*w.forwardX,w.k*w.forwardY,(w.phase-w.omega*s.time)%TAU,w.amplitude*(w.windSea?(profile.managed?wind:sea*wind):sea)));
+      return band.bend;
+    };
+    const a=fill(u.trainsTo.value,to);bends.z=a[0];bends.w=a[1];
+    if(u.waveBlend.value<1){const b=fill(u.trainsFrom.value,from);bends.x=b[0];bends.y=b[1];}
   }
   updateWindRipples(env,dt,reset){
     // Turning a repeating texture about the world origin would sweep distant
@@ -2633,30 +2663,37 @@ class SailingScene {
     sector.pending=false;
     sector.points=null;
     if(!this.treeGraphics){
-      const canopy=new T.SphereGeometry(1,11,7),foliage=canopy.attributes.position;
-      for(let i=0;i<foliage.count;i++){
-        const x=foliage.getX(i),y=foliage.getY(i),z=foliage.getZ(i),lobe=1+.2*Math.sin(x*7+y*4)*Math.cos(z*6-y*3)+.13*Math.sin(x*3-z*4+y*8);
-        foliage.setXYZ(i,x*lobe,y*lobe,z*lobe);
-      }
-      canopy.computeVertexNormals();
-      const smallCanopy=new T.SphereGeometry(1,6,4),trunkGeometry=new T.CylinderGeometry(.30,.44,1,5);
+      const canopy=global.SailingGraphics.treeCrown(T,3);
+      const smallCanopy=global.SailingGraphics.treeCrown(T,1),trunkGeometry=new T.CylinderGeometry(.30,.44,1,5);
       // At distances where trunks are culled, extend the canopy to the soil.
       smallCanopy.scale(1.1,1.3,1.1).translate(0,-.26,0);
-      const woodMaterial=new T.MeshLambertMaterial({color:'#716d56'}),leafMaterial=new T.MeshLambertMaterial({color:'#809c65'});
-      leafMaterial.onBeforeCompile=this.simpleLandMaterial.onBeforeCompile;
+      const woodMaterial=new T.MeshLambertMaterial({color:'#716d56'}),leafMaterial=new T.MeshLambertMaterial({color:'#809c65',vertexColors:true});
+      const hazy=this.simpleLandMaterial.onBeforeCompile;
+      leafMaterial.onBeforeCompile=shader=>{
+        hazy(shader);
+        shader.vertexShader='varying vec3 inCrown;\n'+shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\ninCrown=position;');
+        // Leaves fray the outline and stand in clumps of light and shade.
+        shader.fragmentShader='varying vec3 inCrown;\n'+shader.fragmentShader.replace('#include <color_fragment>',`#include <color_fragment>
+          vec3 leaf=inCrown*11.+1.7*sin(inCrown.yzx*7.);
+          float clump=sin(leaf.x)*sin(leaf.y+1.3)+.6*sin(leaf.z*1.7+leaf.x)*sin(leaf.y*2.3);
+          if(abs(dot(normalize(vNormal),normalize(vViewPosition)))<.22+.25*clump)discard;
+          diffuseColor.rgb*=1.+.20*clump;`);
+      };
       this.treeGraphics={canopy,smallCanopy,trunkGeometry,woodMaterial,leafMaterial};
     }
     const {canopy,smallCanopy,trunkGeometry,woodMaterial,leafMaterial}=this.treeGraphics;
     const trunks=new T.InstancedMesh(trunkGeometry,woodMaterial,trees.length);
     const crowns=new T.InstancedMesh(canopy,leafMaterial,trees.length);
     const matrix=new T.Matrix4(),position=this.V(),rotation=new T.Quaternion(),scale=this.V();
-    const darkerLeaf=new T.Color('#a8c5a4'),lighterLeaf=new T.Color('#e5d9a9'),tone=new T.Color();
+    const darkerLeaf=new T.Color('#a8c5a4'),lighterLeaf=new T.Color('#e5d9a9'),tone=new T.Color(),turned=new T.Quaternion(),upright=this.V(0,1,0);
     trees.forEach((q,i)=>{
       position.set(q.x,q.h+q.size*.20,-q.y);scale.set(q.size*.15,q.size*.40,q.size*.15);
       matrix.compose(position,rotation,scale);trunks.setMatrixAt(i,matrix);
-      position.y=q.h+q.size*.59;scale.set(q.size*.44,q.size*.42,q.size*.39);
-      matrix.compose(position,rotation,scale);crowns.setMatrixAt(i,matrix);
       const seed=Math.sin((q.x*41+19)*127.1+311.7)*43758.5453;
+      // No two alike: each stands its own way round, some wide and some tall.
+      const grown=Math.abs(seed*7.31)%1,wide=.40+.13*grown,tall=.50-.10*grown+.05*(Math.abs(seed*3.17)%1);
+      position.y=q.h+q.size*(.17+tall);scale.set(q.size*wide,q.size*tall,q.size*wide);
+      matrix.compose(position,turned.setFromAxisAngle(upright,seed),scale);crowns.setMatrixAt(i,matrix);
       this.ultra.plant({x:q.x,y:position.y,z:-q.y,size:q.size,wide:.49,tall:.47,seed:i});
       crowns.setColorAt(i,tone.copy(darkerLeaf).lerp(lighterLeaf,seed-Math.floor(seed)));
     });
@@ -3277,6 +3314,7 @@ class SailingScene {
     this.cabin=this.helmWheel=this.racerTiller=this.racerTillerExtension=null;
     this.daggerboard=this.keel=this.catHulls=this.catRudders=this.foilVisuals=this.rudderElevator=null;
     this.laserHullSurfaces=null;
+    this.deckLife=this.soleMaterial=null;
     this.laserDetailed=m.id==='laser'&&global.TackLaserDetail?.available(T)===true;
     this.boatRoot=new T.Group();this.scene.add(this.boatRoot);this.heading=new T.Group();this.boatRoot.add(this.heading);this.hull=new T.Group();this.heading.add(this.hull);
     this.hull.rotation.order='ZXY';
@@ -3329,7 +3367,7 @@ class SailingScene {
       // Floor and sloping walls share the same perimeter, so no light or water
       // shows through a seam when the cockpit is viewed from a low angle.
       const floorShape=new T.Shape(hole.map(p=>new T.Vector2(cx+(p.x-cx)*.90,p.y*.85)));
-      const fg=new T.ShapeGeometry(floorShape);fg.rotateX(-Math.PI/2);const floor=this.mesh(fg,this.mat(m.racingYacht?'#4b5052':'#b4c7c5',{roughness:.8}),this.hull);floor.position.y=c.floorY;floor.receiveShadow=true;
+      const fg=new T.ShapeGeometry(floorShape);fg.rotateX(-Math.PI/2);const floor=this.mesh(fg,this.soleMaterial=this.mat(m.racingYacht?'#4b5052':'#b4c7c5',{roughness:.8}),this.hull);floor.position.y=c.floorY;floor.receiveShadow=true;
       hole.forEach((p,i)=>{wallP.push(p.x,deck,-p.y,cx+(p.x-cx)*.90,c.floorY,-p.y*.85);if(i<hole.length-1){const next=hole[i+1],openAft=m.racingYacht&&p.x<c.x0+.09&&next.x<c.x0+.09;if(!openAft){const a=i*2;wallI.push(a,a+1,a+2,a+2,a+1,a+3);}}});
       const wg=new T.BufferGeometry();wg.setAttribute('position',new T.Float32BufferAttribute(wallP,3));wg.setIndex(wallI);wg.computeVertexNormals();this.mesh(wg,this.mat('#e1e8e5',{side:T.DoubleSide}),this.hull).receiveShadow=true;
       const coaming=(m.racingYacht?hole.filter(p=>p.x>c.x0+.09):hole).map(p=>this.V(p.x,deck+.012,-p.y));this.mesh(new T.TubeGeometry(new T.CatmullRomCurve3(coaming),72,.013,5,false),white,this.hull);
@@ -3729,7 +3767,7 @@ class SailingScene {
     if(m.racingYacht)this.buildRacerDeck(bow);
     else global.TackYacht.rig(this);
     if(m.racingYacht){
-      this.winches=[];for(const side of [-1,1])for(const x of m.crewOffsets.slice(1).map((dx,i)=>m.crewX+(dx+m.crewOffsets[i])/2)){const z=side*(c.halfWidth+.16),base=this.mesh(new T.CylinderGeometry(.14,.17,.15,16),mat.black,this.hull);base.position.set(x,deck+.11,z);this.mesh(new T.CylinderGeometry(.12,.12,.09,16),mat.metal,this.hull).position.set(x,deck+.22,z);for(let j=0;j<3;j++){const wrap=this.mesh(new T.TorusGeometry(.141,.013,5,24),this.mat('#b34d43'),this.hull);wrap.rotation.x=Math.PI/2;wrap.position.set(x,deck+.08+j*.025,z);}this.winches.push({x,z});}
+      this.winches=[];for(const side of [-1,1])for(const x of m.winchX){const z=side*(c.halfWidth+.16),base=this.mesh(new T.CylinderGeometry(.14,.17,.15,16),mat.black,this.hull);base.position.set(x,deck+.11,z);this.mesh(new T.CylinderGeometry(.12,.12,.09,16),mat.metal,this.hull).position.set(x,deck+.22,z);for(let j=0;j<3;j++){const wrap=this.mesh(new T.TorusGeometry(.141,.013,5,24),this.mat('#b34d43'),this.hull);wrap.rotation.x=Math.PI/2;wrap.position.set(x,deck+.08+j*.025,z);}this.winches.push({x,z});}
       this.mast=[];for(let i=0;i<16;i++){const a=deck+(this.rig.mastTop-deck)*i/16,b=deck+(this.rig.mastTop-deck)*(i+1)/16;const part=this.cylinder([this.mastX,a,0],[this.mastX,b,0],.10*(1-i/35),m.racingYacht?dark:mat.metal,this.hull);part.castShadow=true;this.mast.push(part);}
     }
     this.boomPivot=new T.Group();this.boomPivot.position.set(this.mastX,this.rig.boomY,0);this.hull.add(this.boomPivot);this.boom=this.cylinder([.015,0,0],[-this.rig.boomLength,0,0],.075,dark,this.boomPivot);this.boom.castShadow=true;
@@ -3786,7 +3824,7 @@ class SailingScene {
     if(!m.racingYacht)global.TackYacht.update(this,s);
     else if(jibUp){
       const jibClew=this.jibFoilerPoint(1,0,s);
-      for(let i=0;i<2;i++)this.updateLine(this.jibSheets[i],[jibClew,this.V(c.x1-.35,deck+.20,(i?1:-1)*(c.halfWidth+.16))]);
+      for(let i=0;i<2;i++)this.updateLine(this.jibSheets[i],[jibClew,this.V(m.winchX[1],deck+.20,(i?1:-1)*(c.halfWidth+.16))]);
     }
     for(const t of this.telltales){
       t.line.visible=!t.jib||jibUp;
@@ -4208,7 +4246,7 @@ class SailingScene {
     head.addScaledVector(up,-.065);
     this.rod(person.torso,hip,chest);
     // The vest is wider across the shoulders than it is deep.
-    const turn=body.facing===undefined?0:Math.PI/2+body.facing;
+    const turn=body.facing===undefined?body.twist||0:Math.PI/2+body.facing;
     if(turn)person.torso.rotateY(turn);
     person.rig.pose(body,person.torso.quaternion);
     person.belt.position.copy(hip);
@@ -4665,6 +4703,7 @@ class SailingScene {
     }));
     this.foamPoints.frustumCulled=false;this.foamPoints.renderOrder=4;this.scene.add(this.foamPoints);
     this.spraySheet=new global.SailingSpraySheet(this);
+    if(!this.isMotor)this.bowRoller=new global.SailingBowRoller(this);
     const cg=new T.BufferGeometry(),capacity=2*2*30*12;
     cg.setAttribute('position',new T.BufferAttribute(new Float32Array(capacity*3),3).setUsage(T.DynamicDrawUsage));
     cg.setAttribute('alpha',new T.BufferAttribute(new Float32Array(capacity),1).setUsage(T.DynamicDrawUsage));
@@ -4876,7 +4915,7 @@ class SailingScene {
       else this.fleetWakeMesh.geometry.setDrawRange(0,0);
     }
     this.contactFoam.visible=!sea.layers.has('kontakt');
-    this.foilWakeMesh.visible=this.isFoiler&&!sea.layers.has('foilspor');
+    this.foilWakeMesh.visible=this.isFoiler&&!this.foamMap.on&&!sea.layers.has('foilspor');
     this.foamPoints.visible=this.graphicsProfile.id!=='minimum'&&!sea.layers.has('sproejt');
     if(this.wakeMesh.visible){
       const paths=sea.foamPaths(fx);
@@ -4898,7 +4937,7 @@ class SailingScene {
     this.updateSailDrip(s,fx);
     this.updateRailWash(s,fx,env);
     this.spraySheet.mesh.visible=this.foamPoints.visible;
-    if(old!==fx)this.spraySheet.clear();
+    if(old!==fx){this.spraySheet.clear();this.bowRoller?.clear();}
     if(this.foamPoints.visible)this.updateStrutSheets(s,fx);
     if(!s.recovering&&!s.capsized&&this.foamPoints.visible){
       fx.emitted??={};
@@ -5176,6 +5215,8 @@ class SailingScene {
       finish(0);finish(1);
       this.releaseHullSpray(s,fx,spray,hullIndex,railSpray,way,(last-first)/resolution);
     }
+    this.bowRoller?.update(s,fx.hullSpray,(last-first)/resolution,way);
+    this.deckLife?.update(s,fx,env);
     geometry.setDrawRange(0,count);
     for(const attr of Object.values(geometry.attributes))attr.needsUpdate=true;
   }
@@ -5657,16 +5698,11 @@ class SailingScene {
       uniforms.windFieldBlend.value=fields.blend;
     }
     uniforms.waveShelterEnabled.value=uniforms.windFieldEnabled.value=enabled?1:0;
-    uniforms.windSeedPhase.value=wind.seedPhase(env.windSeed);
+    uniforms.windSeedPhase.value=wind.seedPhase(env.windSeed);uniforms.gustShift.value.set(env.gustAlong||0,env.gustAcross||0);
     uniforms.waveFrom.value.set(from.angle,from.period,from.short);uniforms.waveTo.value.set(to.angle,to.period,to.short);uniforms.waveBlend.value=this.P.waveBlendAt(s.time,wp);
     uniforms.waveShape.value.set(from.shortPeriod??this.P.CHOP_PERIOD,from.swellBend??this.P.SWELL_BEND,to.shortPeriod??this.P.CHOP_PERIOD,to.swellBend??this.P.SWELL_BEND);
     uniforms.waveWindAngles.value.set(from.windAngle??from.angle,to.windAngle??to.angle);
-    const chopFrom=this.P.windSeaShape(from),chopTo=from===to?chopFrom:this.P.windSeaShape(to);
-    uniforms.chopFrom.value.set(chopFrom.main,chopFrom.tail,chopFrom.bend);
-    uniforms.chopTo.value.set(chopTo.main,chopTo.tail,chopTo.bend);
-    uniforms.waveSpread.value.set(from.spread??1,to.spread??1);
     uniforms.waveManaged.value.set(Number(!!from.managed),Number(!!to.managed));
-    uniforms.waveSeed.value.set(from.seed??0,to.seed??0);
     const rippleTarget=to.managed?clamp(env.chop,0,1):Number.isFinite(env.waveHeight)?global.SailingSettings.seaShape(env.waveHeight).ripples:1;
     this.seaRipples=reset||this.seaRipples==null?rippleTarget:this.seaRipples+(rippleTarget-this.seaRipples)*(1-Math.exp(-(options.paused?0:dt)/1.5));
     uniforms.seaRipples.value=this.seaRipples;
@@ -5674,7 +5710,9 @@ class SailingScene {
     const opticalBearing=shelter.waveDirection(from.angle+this.P.wrap(to.angle-from.angle)*uniforms.waveBlend.value)*Math.PI/180;
     uniforms.waveFlow.value.set(-Math.sin(opticalBearing),Math.cos(opticalBearing));
     this.updateWindRipples(env,waveDt,reset);
+    this.shortSea.update(s.time,Math.atan2(Math.cos((env.direction??0)*Math.PI/180),-Math.sin((env.direction??0)*Math.PI/180)),this.graphicsProfile?.waterDetail>=1?256:128);
     uniforms.windWaveScale.value=this.P.windWaveAt(s.time,wp,env).scale;
+    this.updateWaveTrains(from,to,s,env);
     const seaScale=env.waveCurrent??0,crests=this.P.crestScale(to,seaScale,uniforms.windWaveScale.value);
     uniforms.whitecap.value.set(1/Math.max(.02,crests.curvature),
       to.managed?global.THREE.MathUtils.smoothstep(crests.curvature,.02,.09):0,1/Math.max(.05,crests.height));
@@ -5759,7 +5797,7 @@ class SailingScene {
     for(const texture of textures)if(!texture.userData.sharedGraphics)texture.dispose();
     for(const geometry of geometries)if(!geometry.userData.sharedGraphics)geometry.dispose();
     if(this.gpuTiming?.query)this.renderer.getContext().deleteQuery(this.gpuTiming.query);
-    this.hullWater.target.dispose();this.foamMap.dispose();this.sun.shadow.dispose();this.renderer.dispose();
+    this.hullWater.target.dispose();this.foamMap.dispose();this.shortSea.dispose();this.sun.shadow.dispose();this.renderer.dispose();
   }
 }
 global.SailingScene=SailingScene;
@@ -5978,10 +6016,10 @@ class SeaAudio{
   }
 }
 const audio=new SeaAudio();
-let bridge=null,gear=null,engineLever=null;
+let bridge=null,gear=null,engineLever=null,helmView=null;
 function toast(message,seconds=4){$('toast').textContent=message;$('toast').hidden=false;toastTime=performance.now()+seconds*1000;}
 function clearInput(){
-  bridge?.release();engineLever?.release();
+  bridge?.release();
   crewRequest=null;globalThis.FriVindLobby?.release();keys.clear();pendingTaps.clear();
   for(const [button,id] of heldButtons)if(button.hasPointerCapture(id))button.releasePointerCapture(id);
   heldButtons.clear();
@@ -6846,20 +6884,19 @@ function bind(){
   $('restartButton').onclick=()=>start();$('recoverButton').onclick=recover;
   for(const key of ['controlSensitivity','controlRate','motionDamping'])$(key).oninput=()=>{env[key]=+$(key).value;settingChanged();};
   $('cameraResponse').oninput=()=>{env.cameraResponse=+$('cameraResponse').value;syncSettings();};
-  let layoutFrame=0;
+  let layoutFrame=0,dockStage=0;
   const rail=document.querySelector('.tools');
   const layoutHud=()=>{
     layoutFrame=0;
     const dock=$('sailingDock').getBoundingClientRect();
     // The narrow dock may stand alone, or over the steering keys of a phone.
     document.documentElement.style.setProperty('--keys-height',(dock.height?Math.ceil(innerHeight-dock.top):0)+'px');
-    const narrow=document.body.classList.contains('dock-side')?null:slimDock?.root.getBoundingClientRect();
+    const narrow=slimDock?.root.getBoundingClientRect();
     const footer=Math.max(0,...[dock,narrow].map(box=>box?.height?Math.ceil(innerHeight-box.top):0));
-    // In a narrow window the notices stand to the left, over the dock's tab.
-    const noticeBottom=footer+(!touchLayout.matches&&innerWidth<=850?28:8);
     const vars=document.documentElement.style;
-    const values=[['--footer-height',footer],['--notice-bottom',noticeBottom]];
-    if(dock.width)values.push(['--dock-left',dock.left]);
+    const values=[['--footer-height',footer],['--notice-bottom',footer+8]];
+    // The menu keeps its place in a small window when the dock is put away.
+    if(!dockStage)values.push(['--rail-floor',footer]);
     for(const [name,size] of values){
       const pixels=Math.ceil(size)+'px';
       if(vars.getPropertyValue(name)!==pixels)vars.setProperty(name,pixels);
@@ -6960,7 +6997,7 @@ function bind(){
   function helmMove(e){if(e.pointerId!==helmPointer)return;const r=helm.getBoundingClientRect();touchSteer=clamp((e.clientX-r.left-r.width/2)/(r.width*.34),-1,1);pendingTouchSteer=touchSteer;$('helmThumb').style.transform='translateX('+(touchSteer*r.width*.29)+'px)';helm.setAttribute('aria-valuenow',String(Math.round(touchSteer*100)));}
   helm.addEventListener('pointerdown',e=>{e.preventDefault();helmPointer=e.pointerId;helm.setPointerCapture(e.pointerId);helmMove(e);audio.start();});helm.addEventListener('pointermove',helmMove);
   for(const name of ['pointerup','pointercancel','lostpointercapture'])helm.addEventListener(name,e=>{if(e.pointerId===helmPointer){if(name!=='pointerup')pendingTouchSteer=null;helmPointer=null;touchSteer=0;$('helmThumb').style.transform='translateX(0px)';helm.setAttribute('aria-valuenow','0');}});
-  for(const [id,code] of [['steerLeftKey','HelmPort'],['steerRightKey','HelmStarboard'],['touchHaul','TrimHaul'],['touchEase','TrimEase'],['haulKey','TrimHaul'],['easeKey','TrimEase']])holdKey($(id),code);
+  for(const [id,code] of [['steerLeftKey','HelmPort'],['steerRightKey','HelmStarboard'],['haulKey','TrimHaul'],['easeKey','TrimEase']])holdKey($(id),code);
   for(const [id,value] of [['crewPort',-1],['crewStarboard',1]]){
     $(id).onclick=()=>{
       setCrewSide(value);
@@ -7047,13 +7084,11 @@ function bind(){
   sea.addEventListener('contextmenu',event=>event.preventDefault());
   // The dock has three stages: whole, narrow with the main readings, and put
   // away. On a touch screen the steering keys stay in all of them.
-  const slimFace=globalThis.TackSlimDock.FACES[(+new URLSearchParams(location.search).get('smal')||3)-1]||'mixed';
-  slimDock=new globalThis.TackSlimDock(slimFace);$('hud').append(slimDock.root);
-  let dockStage=0;
+  slimDock=new globalThis.TackSlimDock();$('hud').append(slimDock.root);
   const toggleDock=()=>{
     dockStage=(dockStage+1)%3;
     const slim=dockStage===1,away=dockStage===2,name=['Gør bjælken smal','Skjul bjælken','Vis bjælken'][dockStage];
-    document.body.classList.toggle('dock-slim',slim);document.body.classList.toggle('dock-side',slim&&slimFace==='side');document.body.classList.toggle('dock-away',away);slimDock.show(slim);
+    document.body.classList.toggle('dock-slim',slim);document.body.classList.toggle('dock-away',away);slimDock.show(slim);
     const button=$('dockToggle');
     button.setAttribute('aria-expanded',String(!dockStage));button.setAttribute('aria-label',name);button.title=name+' (7)';
     if(dockStage){$('sailPlan').open=false;gear.escape();toggleMobileCrew(false);toggleTelemetry(false);}
@@ -7104,15 +7139,17 @@ function steeringInput(touch=helmPointer===null?pendingTouchSteer:touchSteer){
   return clamp(Number(right)-Number(left)+(touch??0),-1,1);
 }
 function centreHelm(){heldHelm.centre();pendingTouchSteer=null;}
-// A button that does the same as a held key.
+// A button that does the same as a held key. On an engine lever a short press
+// counts as one notch, just as it does on the keyboard.
 function holdKey(button,code){
+  const notch=()=>{const step={TrimHaul:1,TrimEase:-1}[code];if(step)(isFerry()?bridge:engineLever?.on?engineLever:null)?.taps.push(step);};
   button.addEventListener('pointerdown',event=>{
     if(event.button!==0||heldButtons.has(button)||!started||paused||modalPaused||graphicsUnavailable)return;
     event.preventDefault();
     button.setPointerCapture(event.pointerId);
     heldButtons.set(button,event.pointerId);
     keys.add(code);
-    pendingTaps.add(code);
+    pendingTaps.add(code);notch();
     audio.start();
   });
   for(const type of ['pointerup','pointercancel','lostpointercapture'])button.addEventListener(type,event=>{
@@ -7122,7 +7159,7 @@ function holdKey(button,code){
     if(type!=='pointerup')pendingTaps.delete(code);
   });
   button.addEventListener('click',event=>{
-    if(event.detail===0&&!event.pointerType&&started&&!paused&&!modalPaused&&!graphicsUnavailable)pendingTaps.add(code);
+    if(event.detail===0&&!event.pointerType&&started&&!paused&&!modalPaused&&!graphicsUnavailable){pendingTaps.add(code);notch();}
   });
 }
 function setForeAftTarget(value){
@@ -7396,55 +7433,35 @@ function updateLiveControls(){
     $('touchHelm').setAttribute('aria-valuenow',String(Math.round(set*100)));
   }
   const up=haulPressed(),down=easePressed();
-  for(const [id,on] of [['steerLeftKey',left],['steerRightKey',right],['trimInKey',up],['trimOutKey',down],['touchHaul',up],['touchEase',down],['haulKey',up],['easeKey',down]])$(id).classList.toggle('input-active',on);
+  for(const [id,on] of [['steerLeftKey',left],['steerRightKey',right],['haulKey',up],['easeKey',down]])$(id).classList.toggle('input-active',on);
   setText($('helmIntent'),held?set<0?'Holdt · bagbord':'Holdt · styrbord':left===right?env.helmHold&&state.helmCourse!=null?'Holder kursen':'Ror · neutral':left?'Mod bagbord':'Mod styrbord');
   const r=state.rudder/DEG,c=P.configFor(state);
   setText($('rudderValue'),(r<-.005?'−':r>.005?'+':'')+fmt(Math.abs(r)).replace('.',',')+'°');
   $('helmCentre').hidden=!personal.helmLock||!heldHelm.angle;
   if(!$('helmCentre').hidden)setText($('helmCentre').firstElementChild,Math.round(Math.abs(r))+'° '+(r<0?'bagbord':'styrbord'));
-  $('rudderDot').style.left=(50+clamp(state.rudder/Math.max(c.rudderMax,state.helmMaximum||0),-1,1)*48).toFixed(2)+'%';
   const selected=selectedTrimLine(),canTrim=canTrimSelectedSail()&&!state.recovering&&!state.capsized;
   const activeSheet=appliedTrimLine(selected);
   const appliedPercent=100*(selected==='extra'?activeSheet:P.trimFromSheet(activeSheet,c));
   const wing=selected==='main'&&c.rigidWing;
   const label=wing?'Vinge':'Skøde';
-  const sail=activeTrimSail(selected);
-  const load=sail,area=sail?.area;
-  const loaded=area>0&&load&&Math.hypot(load.drive,load.sideForce,load.fz??load.vertical??0)>area*.1;
   setText($('trimTitle'),label);
   setText($('sheetValue'),canTrim?fmt(appliedPercent).replace('.',',')+' %':'—');
   const min=wing?'Vinge fri':'Helt slækket',max=wing?'Vinge ind':'Helt indhalet';
-  setText($('sheetMinLabel'),min);setText($('sheetMaxLabel'),max);
-  setText($('sheetLine'),selected==='main'&&!c.rigidWing&&state.sheetLoad&&!state.recovering
-    ?state.sheetLoad.taut?'Skøde belastet':'Skøde slapt':'');
-  const rigReleased=c.rigidWing&&activeSheet<.0005;
-  let feedback='';
-  if(wing){
-    const feathered=(load?.luff??1)>.55;
-    if(rigReleased)feedback=feathered?'Vingen aflastet':'Vinge fri · vindtryk på vingen';
-    else if(loaded)feedback=load.drive < -area*.15?'Vingen bremser':feathered?'Vingen aflaster':'Vingen trækker';
-  }else if(loaded)feedback=sail.luff>.55?'Sejl luffer':'Sejl trækker';
-  if(selected==='extra'&&loaded&&state.spinnaker){
-    const {sheet,ideal,collapsed,curl,stall,hoist,requested}=state.spinnaker;
-    if(!requested||hoist<.95)feedback=requested?'Hejses':'Tages ned';
-    else if(collapsed)feedback=ideal-sheet>.1?'Klappet sammen · hal':'Klappet sammen · fald af';
-    else if(curl>.35)feedback='Forliget krøller · hal lidt';
-    else if(stall>.3)feedback='For hårdt halet · slæk';
-    else feedback=state.cruiserRig?.extraSheet==null?'Trækker · besætningen passer skødet':'Trækker fuldt';
-  }
-  if((state.sailSet?.[selected]??1)<.5)feedback=selected==='jib'?'Fok rullet ind':c.id==='laser'?'Sejl rullet ind':'Storsejl nede';
-  setText($('sheetFlow'),state.recovering?'':canTrim?feedback:selected==='jib'?'Fok rullet ind':selected==='extra'?B.cruiserSails[trimSail].name+' er nede':feedback);
+  // Why the chosen sail cannot be trimmed now, or null when it can.
+  const lowered=(state.sailSet?.[selected]??1)<.5,reason=state.recovering||state.capsized?'':
+    selected==='extra'?canTrim?state.spinnaker?.requested===false?'Tages ned':(state.spinnaker?.hoist??1)<.95?'Hejses':null:B.cruiserSails[trimSail].name+' er nede':
+    selected==='jib'?canTrim&&!lowered?null:'Fok rullet ind':canTrim&&!lowered?null:c.id==='laser'?'Sejl rullet ind':'Storsejl nede';
   const slider=$('sheetControl');
-  slider.disabled=$('haulKey').disabled=$('easeKey').disabled=$('touchHaul').disabled=$('touchEase').disabled=!canTrim;
+  const engine=isFerry()||!!engineLever?.on;
+  slider.disabled=reason!==null;$('haulKey').disabled=$('easeKey').disabled=reason!==null&&!engine;
   slider.setAttribute('aria-label',(selected==='jib'?'Fokkeskøde':selected==='extra'?cruiserSailName(trimSail)+' · skøde':label)+' · 0 % '+min.toLowerCase()+', 100 % '+max.toLowerCase());
   if(sheetPointer===null){
     const value=String(Math.round(appliedPercent*10)/10);
     if(slider.value!==value)slider.value=value;
   }
-  if(dockVariant!=='a'){
-    const fill=slider.value+'%';
-    if(slider.style.getPropertyValue('--fill')!==fill)slider.style.setProperty('--fill',fill);
-  }
+  // Put away, the picture takes no time. On a phone its keys are still there.
+  if(touchLayout.matches||$('sailingDock').offsetWidth)helmView?.update(state,env,{line:selected,trim:appliedPercent/100,reason,hands:up||down,
+    shaft:isFerry()?state.motor?.shaft||0:engine?state.gear?.engine?.shaft||0:null,bow:isFerry()?state.motor?.bow||0:0});
 }
 function activeTrimSail(selected){
   const sail=state.sail;
@@ -8026,12 +8043,9 @@ function updateSlimDock(ins,heelText){
   if(!slimDock||slimDock.root.hidden)return;
   const text=id=>$(id).textContent,g=state.gear?.engine,sail=!isFerry();
   const power=isFerry()?state.motor?.order:g?.order;
-  slimDock.update({boat:state.boatId,heel:state.heel/DEG,knots:speedReadout?.knots??0,speed:text('speed'),heading:ins.heading,windAngle:Number.isFinite(ins.awa)?ins.awa/DEG:null,
-    wind:fmt(ins.tws).replace('.',','),speedText:text('speed')+' knob',windText:ins.tws>=.05?fmt(ins.tws).replace('.',',')+' m/s':'Stille',headingText:text('compactHeading'),
-    apparentText:Number.isFinite(ins.awa)?windAngleText(ins.awa,true):null,progress:[text('progressReading')||heelText,text('progressLabel')],
+  slimDock.update({speed:text('speed')+' knob',wind:ins.tws>=.05?fmt(ins.tws).replace('.',',')+' m/s':'Stille',heading:text('compactHeading'),
+    apparent:Number.isFinite(ins.awa)?windAngleText(ins.awa,true):null,heel:[text('progressReading')||heelText,text('progressLabel')],
     work:!sail||g?[!power?'Neutral':(power>0?'Frem ':'Bak ')+Math.round(100*Math.abs(power))+' %','Motor']:[text('sheetValue'),'Skøde']});
-  const half=Math.ceil(slimDock.root.offsetWidth/2)+'px';
-  if(slimDock.half!==half)document.documentElement.style.setProperty('--slim-half',slimDock.half=half);
 }
 function updateSailingReadings(ins,heelText,now){
   setText($('dockAwa'),windAngleText(ins.awa,true));
@@ -8213,6 +8227,7 @@ try{
   if(!P||!W||!B||!R||!globalThis.FoilingPhysics||!globalThis.THREE||!globalThis.SailingScene||!globalThis.SailingMap)throw Error('Den indbyggede spilkode er ikke fuldstændig. Hent filen igen.');
   bridge=new globalThis.TackFerryBridge({boat:()=>state?.boatId||env.boatId,toast,setText,wake:()=>audio.start(),moor:moorFerry,berthed:()=>!!globalThis.TackGear?.command.berth});
   engineLever=createEngineLever();
+  helmView=new globalThis.TackHelmView(P,setText);
   gear=createGearPanel();
   reset();world=new SailingScene(THREE,$('sea'),P,effectiveQuality,{boatId:state.boatId});
   raceMap=new SailingMap($('map'),{keepView:true,fullBleed:true,windIndicator:$('mapWind'),onTap:event=>{

@@ -48,13 +48,13 @@
      * @param {StepOptions} [options]
      */
     function stepBoat(state, control, field, dt, options = {}) {
-      const bearing = state.windClimate?.direction ?? field.direction;
-      const actual = SailingSettings.advanceWind(state,
-        field.boatId === state.boatId ? field : { ...field, boatId: state.boatId }, dt);
+      const before = state.windClimate, bearing = before?.direction ?? field.direction;
+      const own = field.boatId === state.boatId ? field : { ...field, boatId: state.boatId };
+      let actual = SailingSettings.advanceWind(state, own, dt);
       if (options.waitForWind !== false && actual.direction !== bearing &&
           actual.shelter !== false && !SailingWind.prepare(actual.direction)) {
-        if (state.windClimate) state.windClimate.direction = bearing;
-        actual.direction = bearing;
+        state.windClimate = before;
+        actual = SailingSettings.advanceWind(state, { ...own, direction: bearing }, dt);
       }
       if (options.diagnostics) actual.forceDiagnostics = true;
       return stepPrepared(state, control, actual, dt);

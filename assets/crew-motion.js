@@ -71,6 +71,25 @@
       out.elbows[i]=solve(out.shoulders[i],out.hands[i],body.shoulders[i],body.elbows[i],body.hands[i]);
     }
   }
+  // What the hands do out on the wire, from the helm forward. `aft` and `fore`
+  // are places over the body: along the back from the hips, up from it, and
+  // forward in the boat. 'grip' is the trapeze handle, 'thigh' the near thigh.
+  const wireHands=[
+    {aft:[.31,.25,-.06],fore:[.08,.19,.13]},
+    {aft:[.36,.27,-.03],fore:[.17,.24,.08]},
+    {aft:'grip',fore:'thigh'},
+    {aft:'thigh',fore:[.60,.13,.10]}
+  ];
+  function wireReach(what,out,i,grip,amount){
+    if(what==='grip')return blendPoint(out.hands[i],grip,amount);
+    if(what==='thigh'){
+      const hip=out.hips[1-i],knee=out.knees[1-i];
+      return blendPoint(out.hands[i],{x:mix(hip.x,knee.x,.45),y:mix(hip.y,knee.y,.45)+.10,z:mix(hip.z,knee.z,.45)},amount);
+    }
+    const {pelvis,chest}=out,x=chest.x-pelvis.x,y=chest.y-pelvis.y,z=chest.z-pelvis.z,length=Math.hypot(x,y,z),flat=Math.hypot(x,z)||1;
+    const [a,u,f]=what,rise=-u*y/(flat*length);
+    blendPoint(out.hands[i],{x:pelvis.x+x/length*a+x*rise+f,y:pelvis.y+y/length*a+u*flat/length,z:pelvis.z+z/length*a+z*rise},amount);
+  }
   // Same segment masses as the shared physics stance in boats.js.
   function massCentre(q){
     const c={x:0,y:0,z:0};
@@ -298,31 +317,35 @@
       }
     }
 
-    const wire=scene.model.racingYacht?(1-hauled)*smooth((poseBlend-2.05)/.6)*smooth((Math.abs(side)-.4)/.5):0;
+    const wire=scene.model.racingYacht?(1-hauled)*smooth(((body.degree??poseBlend)-2.05)/.6)*smooth((Math.abs(side)-.4)/.5):0;
     if(wire>0){
-      // Out on the wire the aft hand keeps the trapeze handle. The other
-      // rests on the thigh with the sheet, or stays on the tiller.
-      const x=scene.mastX-out.pelvis.x,y=scene.rig.mastTop*.67-out.pelvis.y,z=-out.pelvis.z,reach=.66/Math.hypot(x,y,z);
-      blendPoint(out.hands[0],{x:out.pelvis.x+x*reach,y:out.pelvis.y+y*reach,z:out.pelvis.z+z*reach},wire);
-      if(index){
-        const hip=out.hips[1],knee=out.knees[1];
-        blendPoint(out.hands[1],{x:mix(hip.x,knee.x,.45),y:mix(hip.y,knee.y,.45)+.10,z:mix(hip.z,knee.z,.45)},wire);
-      }
+      // Going out and in, each has the aft hand on the trapeze handle, half an
+      // arm up the wire from the hook. Hanging still, they have their own work.
+      const x=scene.mastX-out.pelvis.x,y=scene.rig.mastTop*.67-out.pelvis.y,z=-out.pelvis.z,reach=.44/Math.hypot(x,y,z);
+      const grip={x:out.pelvis.x+x*reach,y:out.pelvis.y+y*reach,z:out.pelvis.z+z*reach},hands=wireHands[index]||wireHands[2];
+      const climbing=Math.max(smooth(Math.abs(poseRate)*1.4-.15),smooth(Math.abs(sideRate)*1.4-.15));
+      wireReach(hands.aft,out,0,grip,wire);
+      wireReach('grip',out,0,grip,wire*climbing);
+      wireReach(hands.fore,out,1,grip,wire);
     }
     for(let i=0;i<2;i++){
       out.knees[i]=solve(out.hips[i],out.feet[i],body.hips[i],body.knees[i],body.feet[i]);
       out.elbows[i]=solve(out.shoulders[i],out.hands[i],body.shoulders[i],body.elbows[i],body.hands[i]);
     }
-    // Crouched in the Racer's cockpit they face across with the knees in front.
-    const crouched=scene.model.racingYacht?(1-smooth((poseBlend-1.75)/.9))*(1-crossing):0;
-    if(crouched>0)for(let i=0;i<2;i++){
-      const knee=global.SailingBoats.jointBetween(out.hips[i],out.feet[i],distance(body.hips[i],body.knees[i]),distance(body.knees[i],body.feet[i]),{x:0,y:1,z:-(Math.sign(body.side||side)||1)*.60});
-      blendPoint(out.knees[i],knee,crouched);
-    }
     const helm=scene.foilingCrew?.[index]?.wheel||(scene.isYacht&&index===0);
     const sight=helm?clamp((s.omega||0)*.34-(s.rudder||0)*.66,-.45,.45):
       (index%3-1)*.14+balance.trim*.24*side;
     out.lookYaw=Math.PI/2+(body.facing??0)+clamp(sight+sideRate*.30,-.65,.65);
+    if(body.twist!==undefined){
+      // Seated and turned, the head follows as far as a neck goes. The one with
+      // the legs up looks along them. Boots point the way the body faces, and
+      // stand with the toes up against the gunwale out on the wire.
+      const faces=Math.PI/2+body.side*(Math.PI/2-body.turn);
+      const eyes=mix(out.lookYaw,faces,body.rest||0);
+      out.lookYaw=faces+clamp(eyes-faces,-1.2,1.2);
+      out.bootYaw=[0,1].map(i=>(faces-Math.PI/2)*(1-crossing*.6)+(i?-.10:.10));
+      out.bootPitch=[0,1].map(()=>1.15*Math.max(wire,body.rest||0)*(1-crossing));
+    }
     out.lookDown=(body.lookLift??.05+(index%3)*.10)+.32*duck+.15*balance.brace+.12*balance.trim*Number(index%3===1)
       -clamp((s.pitchRate||0)*.25,-.13,.13);
     return out;

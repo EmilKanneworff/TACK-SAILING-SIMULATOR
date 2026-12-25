@@ -68,6 +68,8 @@ export interface WaterSample {
   waterVz: number;
   waterAx: number;
   waterAy: number;
+  /** Vertical acceleration of the water itself. */
+  waterAz?: number;
   curvature: number;
 }
 
@@ -112,7 +114,7 @@ export interface BoatState extends BoatPose {
   crewSide: number;
   crewPoseBlend: number;
   crewSideBlend: number;
-  windClimate?: Pick<FieldInputs, 'speed' | 'direction' | 'gusts'>;
+  windClimate?: Pick<FieldInputs, 'speed' | 'direction' | 'gusts'> & { gustAlong?: number; gustAcross?: number };
   waveProfile?: object;
   atmosphere?: object;
   seaState: number;

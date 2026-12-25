@@ -15,8 +15,14 @@ Alt begynder i **`assets/simulation/boats.js`**. Her står hver båds mål, væg
 | Skrog og vandlinje | `hydrostatics`, `hullSamples` og `equilibriumHeave` i `physics.js`; foilbåde: `hullLoads` i `foils.js` | `buildBoat`, `buildRacerDeck`, `buildCruiserDeck` og `buildCatamaran` i `index.html`; detaljer i `boat-details.js`, `laser-model.js` og `ferry-model.js` |
 | Modstand | `hullResistance`, `hullDragSamples` og `hullWaveForce` i `physics.js` | – |
 | Trim (stævn op eller ned) | `waveTrim`, `planingLoad` og sejlets vippemoment i `aero` | `updateBoat` i `index.html` |
-| Bølger og hav | `waveAt`, `analyticWaveAt`, `windSeaPeriod` og `advanceSea` i `physics.js` | `buildWater`, `water-detail.js` og `breaking-foam.js` |
+| Bølger og hav | `waveAt`, `analyticWaveAt`, `windSeaPeriod` og `advanceSea` i `physics.js` | `buildWater`, `updateWaveTrains`, `short-sea.js`, `water-detail.js` og `breaking-foam.js` |
 | Kølvand | Farten og bølgemodstanden fra `hullWaveForce` | `hull-water.js`: `waveMaking` giver højden, `wakeWaves` formen, `track` og `foamPaths` skummet. Under ca. 8 knob tegner `slow-wake.js` de fine krusninger. `foam-map.js` holder skummet i et kort over vandet. Sprøjt fra skroget følger `SailingSpraySheet.launch` i `spray-sheet.js` og kastes i `updateContactFoam`; foilernes hvide baner tegnes i `updateStrutSheets`. Resten laves i `updateEffects` og `spraySource` i `index.html`. Færgens skruevand ligger i `ferry-effects.js` |
+| Bovbølgens rulle | Vandet, som `SpraySheet.launch` sender af sted fra hvert sted på skroget | `bow-roller.js`: `roll` giver top, afstand og hvidt vand, `BowRoller` tegner det |
+| Foilbådenes spor | `foam-map.js`: `foilTrails` lægger luften fra foilene i havets egen flade, fem sekunder bagud | Samme kort som skummet bag de andre både |
+| Vindstød på vandet | `wind-field.js` giver vinden på stedet, `settings.js`: `advanceWind` holder båden i sit stød, når vinden ændres | `index.html`: `gustOnWater` gør vandet mørkere og mere kruset |
+| Spejling i havnen | `shelter.js` siger, hvor åbent der er | `harbours.js` lægger husene i spejlbilledet, `hull-water.js` tegner det |
+| Dækket | `deck-life.js`: `wetness` bliver våd af regn og bovsprøjt og tørrer i vind og sol | `deck-life.js`: tovenderne er en del af beslagene, og dækkets materiale viser det våde |
+| Sollys på skroget | Solens højde og Fresnels lov | `hull-water.js`: et net af lys, som vandet kaster op på siden |
 | Sejl | `aero`, `sailCoefficients`, `updateRig` og `updateBoom` i `physics.js`; stiv vinge: `updateRigidWing` i `foils.js`; gennaker, spiler og code 0: `updateCruiserSail` | `updateSailGrid`, `clothMotion` og `updateCruiserSailCloth` i `index.html`; dugens mønster i `sail-paint.js` |
 | Besætning | `crewPose` i `boats.js` giver ét skelet, som både vejer og ses. `updateCrew` og `automaticCrewTarget` i `physics.js` vælger pladsen | `crew-rig.js` og `crew-motion.js` |
 | Foiler | `foilLoads`, `autoFoils`, `catAutoFoils` og `flightCommands` i `foils.js` | `updateFoilerBoat` og `updateCatBoat` i `index.html` |

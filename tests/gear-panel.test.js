@@ -11,7 +11,7 @@ test.use({ launchOptions: { executablePath: process.env.CHROME_PATH || '/Applica
 
 const GEAR = {
   laser: ['release', 'vang', 'board', 'rudder', 'anchor', 'berth'],
-  dinghy: ['furl', 'release', 'heaveTo', 'vang', 'traveller', 'anchor', 'berth', 'fenders'],
+  dinghy: ['furl', 'release', 'heaveTo', 'vang', 'traveller', 'engine', 'anchor', 'berth', 'fenders'],
   yacht: ['furl', 'release', 'heaveTo', 'vang', 'traveller', 'preventer', 'engine', 'pilot', 'anchor', 'berth', 'fenders', 'mooring'],
   ac75: ['release', 'anchor', 'berth'],
   ac72: ['release', 'anchor', 'berth'],
@@ -117,10 +117,10 @@ test('keys give the same orders as the buttons', async ({ page }) => {
   expect((await press('KeyU')).rudderUp).toBe(true);
 });
 
-test('M starts the yacht engine with the sails down, and M again sets them as they were', async ({ page }) => {
-  await sail(page, 'yacht'); await openWater(page, { vx: 2 });
+for (const boat of ['yacht', 'dinghy']) test('M starts the ' + boat + ' engine with the sails down, and M again sets them as they were', async ({ page }) => {
+  await sail(page, boat); await openWater(page, { vx: 2 });
   const field = page.locator('#gearDock [data-family=engine]'), lever = page.locator('#engineLever');
-  const now = () => page.evaluate(() => { const s = SAILING_GAME.state; return { engine: TackGear.command.engine, main: s.sailSet?.main ?? 1, jib: s.sailSet?.jib ?? 1, reef: Math.round(s.cruiserRig?.reefTarget ?? 0) }; });
+  const now = () => page.evaluate(() => { const s = SAILING_GAME.state; return { engine: TackGear.command.engine, main: s.sailSet?.main ?? 1, jib: s.sailSet?.jib ?? 1, reef: Math.round(s.cruiserRig?.reefTarget ?? +document.getElementById('reefSetting').value) }; });
   await page.locator('#reefSetting').selectOption('1'); await page.clock.runFor(2500);
   await expect(field).toContainText('Slukket'); await expect(lever).toBeHidden();
   await page.keyboard.press('KeyM'); await page.clock.runFor(1000);
@@ -353,9 +353,11 @@ test('the dock goes narrow, then away, then comes back, and she still answers he
   // The narrow dock says the same as the whole one, low in the middle.
   await page.clock.runFor(300);
   expect(await slim.textContent()).toContain(await page.locator('#speed').textContent());
+  await expect(slim.locator('.slim-reading:visible small')).toHaveText(['Fart', 'Vind', 'Relativ vind', 'Kurs', /^(Krængning|Balance|Flyvehøjde|Foiling)/, 'Skøde']);
+  await expect(slim.locator('svg')).toHaveCount(0);
   const narrow = await slim.boundingBox(), screen = page.viewportSize();
   expect(Math.abs(narrow.x + narrow.width / 2 - screen.width / 2)).toBeLessThan(2);
-  expect(narrow.height).toBeLessThan(100); expect(narrow.y + narrow.height).toBeLessThanOrEqual(screen.height);
+  expect(narrow.height).toBeLessThan(60); expect(narrow.y + narrow.height).toBeLessThanOrEqual(screen.height);
   await tab.click();
   await expect(slim).toBeHidden(); await expect(dock).toBeHidden();
   // A tool's own controls still open, inside the screen.
@@ -371,13 +373,29 @@ test('the dock goes narrow, then away, then comes back, and she still answers he
   await expect(dock).toBeVisible(); await expect(tab).toHaveAttribute('aria-expanded', 'true');
 });
 
+test('the button for the dock keeps its place in the menu in all three stages', async ({ browser }) => {
+  for (const [width, height, touch] of [[1440, 900], [800, 600], [390, 844, true], [844, 390, true]]) {
+    const context = await browser.newContext({ viewport: { width, height }, ...(touch ? { hasTouch: true, isMobile: true } : {}) }), page = await context.newPage();
+    await sail(page, 'yacht');
+    const button = page.locator('.tools #dockToggle'), first = await button.boundingBox();
+    expect(Math.min(first.width, first.height)).toBeGreaterThanOrEqual(44);
+    for (let stage = 0; stage < 3; stage++) {
+      await button.click(); await page.clock.runFor(300);
+      expect(await button.boundingBox()).toEqual(first);
+      // Nothing lies over it, the menu least of all.
+      expect(await button.evaluate(b => { const r = b.getBoundingClientRect(); return b.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)); })).toBe(true);
+    }
+    await context.close();
+  }
+});
+
 test('on a phone the steering keys stay when the dock is narrow and when it is put away', async ({ browser }) => {
   const context = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true }), page = await context.newPage();
   await sail(page, 'laser');
   for (const stage of ['narrow', 'away']) {
     await page.locator('#dockToggle').tap(); await page.clock.runFor(300);
     await expect(page.locator('#speedCard')).toBeHidden();
-    for (const id of ['steerLeftKey', 'steerRightKey', 'touchHaul', 'touchEase']) await expect(page.locator('#' + id)).toBeVisible();
+    for (const id of ['steerLeftKey', 'steerRightKey', 'haulKey', 'easeKey']) await expect(page.locator('#' + id)).toBeVisible();
     if (stage === 'away') { await expect(page.locator('#slimDock')).toBeHidden(); continue; }
     const slim = await page.locator('#slimDock').boundingBox(), key = await page.locator('#steerLeftKey').boundingBox();
     expect(slim.x).toBeGreaterThanOrEqual(0); expect(slim.x + slim.width).toBeLessThanOrEqual(390);

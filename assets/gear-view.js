@@ -27,10 +27,12 @@
       this.mesh=new T.Mesh(g,this.material);this.mesh.frustumCulled=false;this.mesh.visible=false;parent.add(this.mesh);
     }
     // A line between two points that hangs `sag` metres below the straight one.
-    hang(ax,ay,az,bx,by,bz,sag){
-      const p=this.path;
-      for(let i=0;i<this.n;i++){
-        const t=i/(this.n-1);
+    // `cleat` is where its inboard end is made fast, behind the first point.
+    hang(ax,ay,az,bx,by,bz,sag,cleat){
+      const p=this.path,first=cleat?1:0;
+      if(cleat){p[0]=cleat.x;p[1]=cleat.y;p[2]=cleat.z;}
+      for(let i=first;i<this.n;i++){
+        const t=(i-first)/(this.n-1-first);
         p[i*3]=mix(ax,bx,t);p[i*3+1]=mix(ay,by,t)-4*sag*t*(1-t);p[i*3+2]=mix(az,bz,t);
       }
       this.draw();
@@ -157,7 +159,7 @@
     constructor(scene){
       const T=scene.T,m=scene.model;
       this.scene=scene;this.T=T;this.has=new Set(global.SailingGear.list(m.id));
-      this.a=new T.Vector3();this.pose=new T.Object3D();
+      this.a=new T.Vector3();this.b=new T.Vector3();this.pose=new T.Object3D();
       this.time=null;this.lit=null;this.materials={};this.lines=[];this.ropes=[];this.shown={preventer:0,lines:[]};
       this.bow=m.hullSections.at(-1)[0];this.stern=m.hullSections[0][0];
       scene.travellerZ=0;
@@ -248,7 +250,7 @@
     update(s,env,gear){
       // A restart, another boat or a long gap starts from the state itself.
       const fresh=this.time===null||s.time<this.time-.02||s.time-this.time>3;
-      if(fresh){this.shown.preventer=gear.preventer?.on?1:0;this.shown.lines.length=0;}
+      if(fresh){this.shown.preventer=gear.preventer?.on?1:0;this.shown.lines=gear.berth?.phase==='fast'?[1,1,1,1]:[];}
       const step=fresh?0:Math.max(0,s.time-this.time);this.time=s.time;this.state=s;this.hullPlaced=false;
       if(this.board)this.board.position.y=this.boardY+(1-gear.board)*this.boardLift;
       if(this.hinge)this.hinge.rotation.z=-(1-gear.rudderDown)*1.72;
@@ -348,14 +350,12 @@
     // Lines to the quay and the single line to a mooring buoy.
     updateShoreLines(s,gear,step){
       const {berth,mooring}=gear,shown=this.shown.lines,{scene}=this;let n=0;
-      // The ferry draws its own lines at its own quays.
-      if(berth&&berth.phase!=='free'&&berth.lines&&!s.motor?.moored)for(const line of berth.lines){
+      if(berth&&berth.phase!=='free'&&berth.lines)for(const line of berth.lines){
         if(!line?.from||!line.to)continue;
         const grow=shown[n]=clamp((shown[n]||0)+step/1.3,0,1),rope=this.shoreRope(n++),a=this.toWorld(line.from.x,line.from.y,line.from.z,this.a);
-        const tx=line.to.x,ty=line.to.height,tz=-line.to.y,far=Math.hypot(tx-a.x,ty-a.y,tz-a.z);
-        const slack=1-clamp(line.tension>1?line.tension/(scene.model.mass*.6):line.tension||0,0,1);
+        const tx=line.to.x,ty=line.to.height,tz=-line.to.y;
         // Thrown ashore in an arc, then taken up until it holds the boat.
-        rope.hang(a.x,a.y,a.z,mix(a.x,tx,grow),mix(a.y,ty,grow)+.9*Math.sin(Math.PI*grow)*(1-grow),mix(a.z,tz,grow),Math.min(.55,.13*far)*slack*slack*grow);
+        rope.hang(a.x,a.y,a.z,mix(a.x,tx,grow),mix(a.y,ty,grow)+.9*Math.sin(Math.PI*grow)*(1-grow),mix(a.z,tz,grow),(line.sag||0)*grow,line.cleat&&this.toWorld(line.cleat.x,line.cleat.y,line.cleat.z,this.b));
         rope.mesh.visible=true;
       }
       const at=mooring?.phase==='fast'&&buoys?.scene.scene===scene.scene?buoys.items.find(q=>q.buoy.id===(mooring.buoy?.id??mooring.buoy)):null;
@@ -372,7 +372,7 @@
       if(!this.wash){
         if(!running)return;
         this.wash=new (washClass())(this.scene);this.motor={shaft:0,running:false};
-        this.wash.waterMesh.name='yacht-wash';this.wash.smokeMesh.name='yacht-exhaust';
+        this.wash.waterMesh.name='engine-wash';this.wash.smokeMesh.name='engine-exhaust';
       }
       this.motor.shaft=shaftOf(e);this.motor.running=running;
       if(running||this.wash.live||this.wash.smokeMesh.visible)this.wash.update(this.scene,s,step,env,this.motor);

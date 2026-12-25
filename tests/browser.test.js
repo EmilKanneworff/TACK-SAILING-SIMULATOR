@@ -109,8 +109,10 @@ test('solo race trim builds forward drive from rest during the countdown',async(
   await page.goto(process.env.TACK_URL||pathToFileURL(path.resolve('index.html')).href);
   await (await introOption(page,'#introBoat')).selectOption('yacht');
   await page.clock.pauseAt(await page.evaluate(()=>Date.now()+100));
-  // Gusts depend on place. Keep the limit about the boat, not where the course lies.
-  await page.evaluate(()=>{SAILING_GAME.env.gusts=0;});
+  // Gusts depend on place, and so do waves: two seconds from rest they shift her
+  // by .05 m/s either way, by where the crests stand. Keep the limit about the
+  // boat, not where the course lies.
+  await page.evaluate(()=>{Object.assign(SAILING_GAME.env,{gusts:0,waveHeight:0});});
   await page.click('#introCourse');
   const read=()=>page.evaluate(()=>{
     const {state,course}=SAILING_GAME;
@@ -224,7 +226,7 @@ test('focus loss clears held controls and discards accumulated time',async({page
   await page.keyboard.up('ArrowRight');
 });
 
-test('steering keys resume after using the chart selector and trim slider',async({page})=>{
+test('steering keys resume after using the chart selector and dragging the boom',async({page})=>{
   await page.goto(pathToFileURL(path.resolve('index.html')).href);
   await page.click('#startButton');
   await page.locator('#courseCard').hover();
@@ -236,8 +238,9 @@ test('steering keys resume after using the chart selector and trim slider',async
   await page.keyboard.down('ArrowRight');
   await page.waitForFunction(()=>SAILING_GAME.state.steerIntent===1&&SAILING_GAME.state.rudder>.05);
   await page.keyboard.up('ArrowRight');
-  const slider=await page.locator('#sheetControl').boundingBox();
-  await page.mouse.click(slider.x+slider.width*.55,slider.y+slider.height/2);
+  // A drag in the picture of the boat sheets the sail and leaves the keys to the helm.
+  const picture=await page.locator('.helm-picture').boundingBox();
+  await page.mouse.click(picture.x+picture.width*.72,picture.y+picture.height*.62);
   await expect(page.locator('#sea')).toBeFocused();
   await page.keyboard.down('ArrowLeft');
   await page.waitForFunction(()=>SAILING_GAME.state.steerIntent===-1&&SAILING_GAME.state.rudder<-.05);

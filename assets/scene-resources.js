@@ -207,5 +207,34 @@
     return geometry;
   }
 
-  global.SailingGraphics={textures,crewGeometry,groundMaterial,sailWeave,timberBox};
+  // The crown of a broad-leaved tree: a dozen round boughs grown together, flat
+  // underneath, with the light at the top and dusk between and below the boughs.
+  function treeCrown(T,detail,seed=5){
+    const chance=n=>{const v=Math.sin((n+seed)*127.1)*43758.5453;return v-Math.floor(v);};
+    const boughs=[[0,.0,0,.60],[.05,.50,-.04,.46]];
+    for(const [count,high,out,round] of [[5,.16,.54,.42],[5,-.30,.60,.38]])for(let i=0;i<count;i++){
+      const a=(i+high+.7*chance(i*3+high*9))/count*Math.PI*2;
+      boughs.push([out*Math.cos(a),high+.22*chance(i*7+high*5)-.1,out*Math.sin(a),round*(.82+.36*chance(i*5+out*11))]);
+    }
+    const reach=d=>{let far=.5;
+      for(const [x,y,z,r] of boughs){const b=d.x*x+d.y*y+d.z*z,inside=r*r-x*x-y*y-z*z+b*b;if(inside>0)far=Math.max(far,b+Math.sqrt(inside));}
+      return far;};
+    const surface=d=>{const r=reach(d);return new T.Vector3(d.x*r*1.06,Math.max(-.64,d.y*r),d.z*r*1.06);};
+    const crown=new T.IcosahedronGeometry(1,detail),at=crown.attributes.position,shade=new Float32Array(at.count*3),normal=new Float32Array(at.count*3);
+    const d=new T.Vector3(),side=new T.Vector3(),up=new T.Vector3();
+    for(let i=0;i<at.count;i++){
+      d.fromBufferAttribute(at,i).normalize();
+      const p=surface(d),r=reach(d);at.setXYZ(i,p.x,p.y,p.z);
+      // The slope of the boughs themselves, so the few faces do not show.
+      side.set(-d.z,0,d.x);if(side.lengthSq()<1e-6)side.set(1,0,0);side.normalize();up.crossVectors(d,side);
+      const a=surface(side.clone().multiplyScalar(.12).add(d).normalize()).sub(p),b=surface(up.clone().multiplyScalar(.12).add(d).normalize()).sub(p);
+      const n=a.cross(b);if(n.dot(d)<0)n.negate();n.normalize().addScaledVector(d,.5).normalize().toArray(normal,i*3);
+      const light=(.42+.62*Math.min(1,Math.max(0,(p.y+.75)/1.5)))*(.70+.42*Math.min(1,Math.max(0,(r-.62)/.34)));
+      shade.fill(Math.min(1.15,light),i*3,i*3+3);
+    }
+    crown.setAttribute('color',new T.BufferAttribute(shade,3));crown.setAttribute('normal',new T.BufferAttribute(normal,3));
+    return crown;
+  }
+
+  global.SailingGraphics={textures,crewGeometry,groundMaterial,sailWeave,timberBox,treeCrown};
 })(globalThis);

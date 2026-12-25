@@ -174,7 +174,7 @@ class RoomSimulation {
     const world = this.world;
     this.clockMs += fixedDt*1000;
     world.time += fixedDt;
-    const active = Settings.advanceWind(world,this.env,fixedDt);
+    const active = Settings.advanceWind(world,this.env,fixedDt,this.boats.values().next().value);
     P.advanceSea(world,active,fixedDt);
     const before = new Map();
     // Every boat meets the lees the others left a step ago, whoever goes first.
