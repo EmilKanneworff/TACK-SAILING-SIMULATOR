@@ -4423,6 +4423,15 @@ class SailingScene {
   drawCrewTogether(people){
     if(people.length<2)return;
     const parts=people.flatMap(p=>[p.torso,...p.vestDetails,p.belt,p.harness,p.neck,p.head,p.cap,p.brim,p.glasses,...p.feet,...p.hands]).filter(part=>part?.isMesh);
+    new global.TackPartBatch(this.T,this.hull,parts,this.model.length,true);
+  }
+  // The same for rods, rings and boxes all over the boat. What the sea wets, and
+  // what lights up when it is chosen, is still drawn by itself.
+  drawPartsTogether(wet){
+    const apart=new Set([...wet,...Object.values(this.boatRoot.userData.gear?.materials||{}).flat()]),parts=[];
+    this.hull.traverse(node=>{
+      if(node.isMesh&&!node.isInstancedMesh&&node.geometry.type!=='BufferGeometry'&&!node.material.transparent&&!apart.has(node)&&!apart.has(node.material))parts.push(node);
+    });
     new global.TackPartBatch(this.T,this.hull,parts,this.model.length);
   }
   buildFoilerRig(){
