@@ -2841,8 +2841,11 @@ function step(s,controls,inputEnv,dt){
   steering=steeringDiagnostic(s,hydro.cg,ctrl,env,h,samples,forceLedger,controls?.steer||0);
  }
  if(waterInertia)waterInertia.yawDamping=bladeYawDamping(c,hydro.cg,[[blades.board,board],[blades.rudder,rudder]]);
+ // A rider who falls off or climbs back is moved in one step. That is no jump on her.
+ const settled=s.motor?.rider&&s.motor.notice?crewSegments:beforeCrew;
  integrateMass(s,h,c.mass,hydro.cg,inertia,force,{roll:rollMoment,pitch:pitchMoment,yaw:yawMoment},waterInertia,balance,
-  {points:crewSegments,before:beforeCrew,oldBoomRate,boomInertia:c.boomInertia});
+  {points:crewSegments,before:settled,oldBoomRate,boomInertia:c.boomInertia});
+ root.SailingContact?.move(s,c,h);
  const floodTarget=smooth(.025,-.065,hydro.coamingClearance);s.cockpitWet+=(floodTarget-s.cockpitWet)*(1-Math.exp(-h/(floodTarget>s.cockpitWet?c.floodFillSeconds:c.floodDrainSeconds)));
  root.SailingRecovery.observe(s,c,hydro);
  s.hydro=hydro;s.hydro.cockpitWet=s.cockpitWet;
