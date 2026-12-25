@@ -169,7 +169,9 @@
       }else if(m.type==='closed'&&m.session===room?.session){
         stop(m.message,true);
       }else if(m.type==='error'){
-        if(!room||recovering&&reconnectDeadline)stop(m.message,true);
+        // A service that is behind the game is not mended by reloading the page.
+        const words=m.code==='version'&&!/værten/.test(m.message)?'Spillet og live-tjenesten har ikke samme version. Genindlæs siden. Hjælper det ikke, skal live-tjenesten opdateres.':m.message;
+        if(!room||recovering&&reconnectDeadline)stop(words,true);
         else message(m.message);
       }else fleet.onMessage(m);
     });

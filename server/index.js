@@ -81,7 +81,7 @@ function joined(ws,room,p) {
   ws.room=room;
   ws.player=p;
   p.ws=ws;
-  send(ws,{ type:'joined',...identity,code:room.code,session:room.id,id:p.id,token:p.token,
+  send(ws,{ type:'joined',...identity,world:room.world,code:room.code,session:room.id,id:p.id,token:p.token,
     nextSeq:p.lastSeq+1,host:p.id===room.hostId,...roomInfo(room) });
   roster(room);
   snapshot(room,ws);
@@ -157,8 +157,14 @@ function limited(ip) {
   return false;
 }
 
+// The host's browser sails the public games, and this relay only passes them on.
+// It has no part in the map, so a new map must not wait for a new relay: the
+// sailors need the same map as their host. A server that sails needs its own.
+const validWorld = value => browserAuthority ? typeof value==='string' && /^[\w-]{1,64}$/.test(value) : value===identity.world;
+const sameWorld = (ws,room,m) => m.world===room.world || fail(ws,'Du og værten har ikke samme version af spillet. Genindlæs siden hos jer begge.','version');
+
 function connect(ws,m) {
-  if (m.protocol!==protocol || m.world!==identity.world) {
+  if (m.protocol!==protocol || !validWorld(m.world)) {
     return fail(ws,'Spilversionen passer ikke til live-tjenesten. Genindlæs siden for at få den nyeste version.','version');
   }
   if (ws.room) return fail(ws,'Forlad først den nuværende lobby.');
@@ -169,6 +175,7 @@ function connect(ws,m) {
       if (limited(ws.ip)) return fail(ws,'For mange forsøg. Prøv igen senere.','rate');
       return fail(ws,'Sessionen er afsluttet. Opret et nyt spil eller brug en aktuel lobbykode.','expired');
     }
+    if (!sameWorld(ws,room,m)) return;
     const old = player.ws;
     if (old) {
       old.room=null;
@@ -186,7 +193,7 @@ function connect(ws,m) {
   if (!validName(m.name)||!validBoat(m.boat)) return fail(ws,'Skriv et navn på højst 32 tegn og vælg en båd.');
   if (m.type==='create') {
     const env=roomWeather(m.env,{ windSeed:crypto.randomInt(1,2147483647) });
-    const room={ code:newCode(rooms),id:id(),hostId:null,players:new Map(),sim:new RoomSimulation(env),seq:0,updated:Date.now() };
+    const room={ code:newCode(rooms),id:id(),hostId:null,world:m.world,players:new Map(),sim:new RoomSimulation(env),seq:0,updated:Date.now() };
     rooms.set(room.code,room);
     add(ws,room,m.name,m.boat);
     return;
@@ -194,6 +201,7 @@ function connect(ws,m) {
   if (!validCode(m.code)) return fail(ws,'Koden skal have seks cifre.');
   const room=rooms.get(m.code);
   if (!room) return fail(ws,'Lobbyen findes ikke.','not-found');
+  if (!sameWorld(ws,room,m)) return;
   if (room.players.size>=MAX_PLAYERS) return fail(ws,'Lobbyen er fuld.','full');
   if (!['free','lobby'].includes(room.sim.phase)) return fail(ws,'Kapsejladsen er i gang. Deltag, når værten åbner lobbyen igen.','race');
   add(ws,room,m.name,m.boat);
