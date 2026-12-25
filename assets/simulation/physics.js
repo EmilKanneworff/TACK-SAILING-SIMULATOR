@@ -909,6 +909,8 @@ function hullResistance(s,c,a,env,rigWet,planingSupport,waterInertia){
  // Towing tests already contain the lift a hull gets from its own speed.
  const displacementDrag=(c.residuary?1:(1-planingSupport)**2)*heelWaveDrag;
  const wettedArea=hullDragSamples(c).wettedArea;
+ // A light flat hull that planes lifts her forefoot, and less of her is wet.
+ const wetted=1-(c.planingDry??0)*planingSupport;
  let f=0,roll=cross.roll,pitch=0,yaw=cross.yaw,skinF=0,ownWaveF=0,fastest=0;
  for(const p of cross.longitudinal){
   const q=bodyOffset(s,p),point=bodyPoint(s,p),velocity=pointMotion(s,q,a);
@@ -918,7 +920,7 @@ function hullResistance(s,c,a,env,rigWet,planingSupport,waterInertia){
   const speed=Math.abs(u);
   const froude=speed/referenceSpeed;
   fastest=Math.max(fastest,u/referenceSpeed);
-  const skin=-(c.residuary?hullFriction(c,u,wettedArea):c.hullLinearDrag*u+c.hullQuadraticDrag*u*speed)*wet*fDrag;
+  const skin=-(c.residuary?hullFriction(c,u,wettedArea):c.hullLinearDrag*u+c.hullQuadraticDrag*u*speed)*wet*fDrag*wetted;
   // Fore-and-aft weight matters: a dragging transom at low speed and a buried
   // bow at high speed both cost speed. Measure trim against the local surface.
   const trimError=c.trimDrag?s.pitch-Math.atan(w.dx*a.fx+w.dy*a.fy)-(-.004+.02*smooth(.34,.66,froude)):0;
@@ -1003,7 +1005,7 @@ function hullWindage(s,c,a,env){
  let shape=topsides.get(c);
  if(!shape){
   const waterline=loadedWaterline(c),freeboard=c.deckY-waterline;
-  shape={front:.816*freeboard*c.beam,side:.816*freeboard*c.length,
+  shape={front:.816*freeboard*(c.hullBeam??c.beam),side:.816*freeboard*c.length,
    point:{x:(c.hullSections[0][0]+c.hullSections.at(-1)[0])/2,y:waterline+.66*freeboard,z:0}};
   topsides.set(c,shape);
  }
@@ -1071,7 +1073,7 @@ function updateRig(s,c,dt,lively=false){
  old.sideBlend=move(old.sideBlend??old.side,old.side,2.5*dt);
  const load=clamp(previous.load||0,0,1),luff=clamp(previous.luff||0,0,1),speed=wind.aws||0,fill=(1-luff)*smooth(.08,1.4,speed);
  // Pressure bends the mast: the sail flattens and the upper leech opens.
- const pressed=c.pressureTwist?smooth(c.pressureTwistFrom??9**2,c.pressureTwistFull??15**2,speed**2)*load*(c.id==='laser'?smooth(.12,.45,s.sheet):1):0;
+ const pressed=c.pressureTwist?smooth(c.pressureTwistFrom??9**2,c.pressureTwistFull??15**2,speed**2)*load*(c.id==='laser'?smooth(.12,.45,s.sheet):1)+(s.crewSpill||0):0;
  let targetCamber=c.camber*(.88+.12*(1-s.sheet))/(1+.20*load+pressed*(c.pressureFlattening??0));
  // Under aerodynamic load the Racer's upper leech opens, especially with an eased sheet.
  // The Laser's mast is bent by the sheet, and straightens when it runs out.
@@ -1331,6 +1333,7 @@ function hullSamples(model){
    }
   }
  }
+ if(c.wings){const wings=root.SailingSkiff.floats(c,points,x0,dx);volume+=wings;outerVolume+=wings;}
  const sample={points,volume,outerVolume};c.flotationVolume=volume;c.displacementVolume=outerVolume;
  hullCache.set(c.id,sample);return sample;
 }
@@ -1499,7 +1502,8 @@ function updateCrew(s,controls,env,dt,sail){
  const automatic=s.crewDifficulty==='easy'&&dt>0&&!s.recovering&&!s.capsized;
  if(automatic)s.reboardedInside=false;
  else s.crewAuto=null;
- const poseTarget=automatic?automaticCrewTarget(s,c,controls,wind,sail??s.sail,dt):manualCrewTarget(s,target);
+ let poseTarget=automatic?automaticCrewTarget(s,c,controls,wind,sail??s.sail,dt):manualCrewTarget(s,target);
+ if(c.wings)poseTarget=root.SailingSkiff.balance(s,c,sail??s.sail,automatic?Math.abs((s.crewSideBlend??s.crewSide)-s.crewSide)>.5?1:3:poseTarget,automatic,dt);
  const inward=poseTarget<(s.crewPoseBlend??poseTarget);
  // On Let the crew works by itself, but at the pace of people: about a second
  // from the middle to full hiking, and a tack in the time it takes to cross.
@@ -1971,7 +1975,7 @@ function aero(s,inputEnv,overrideWind){
  const laser=c.id==='laser',along=bodyOffset(s,{x:1,y:0,z:0}),across=bodyOffset(s,{x:0,y:0,z:1});
  const side=s.rig?.side??(Math.abs(s.boom)>.02?Math.sign(s.boom):-1),twist=s.rig?.twist??c.baseTwist*(.6+.4*(1-s.sheet));
  let mainPressure=0,jibPressure=0,boomTorque=0,mainNormalForce=0;
- const sections=[],actualCamber=(s.rig?.camber??c.camber)*(.55+.45*(s.rig?.fill??1)),mainFraction=mainArea/totalArea,strips=[[5/9,7/45],[3/9,13/27],[1/9,7/9]];
+ const sections=[],actualCamber=(s.rig?.camber??c.camber)*(.55+.45*(s.rig?.fill??1)),mainFraction=mainArea/totalArea,strips=c.sailStrips??[[5/9,7/45],[3/9,13/27],[1/9,7/9]];
  for(const [weight,height]of strips){
   const beta=s.boom+(s.rig?.sideBlend??side)*twist*height*height+sailFlutter(s.rig,height)*.56,cp={x:c.mastX-chordArm*(1-height)*1.5*Math.cos(beta),y:c.boomY+c.sailLuff*height*mainScale,z:chordArm*(1-height)*1.5*Math.sin(beta)};
   const air=sailAirAt(s,env,cp,overrideWind,s.boomRate||0),wp=air.point;
@@ -2596,7 +2600,7 @@ function updateCruiserSail(s,controls,env,c,dt){
  // the whole sheet run, on easy when he sees her going, on hard when the sailor
  // eases, and hauls in again when she has stood up. Held in a strong gust she broaches.
  const over=asymmetric?s.heel*sp.side:0;
- let spill=c.racingYacht&&!easy?0:.20*smooth(15*DEG,28*DEG,over),rate=.30;
+ let spill=c.racingYacht&&!easy?0:(easy&&profile.spill||.20)*smooth((easy&&profile.spillFrom||15)*DEG,(easy&&profile.spillTo||28)*DEG,over),rate=.30;
  if(c.racingYacht&&asymmetric){
   const word=easy?over>30*DEG:over>20*DEG&&(controls.trimKey<0||controls.sheetTarget<s.sheet-.02);
   sp.run=word?1.5:over>25*DEG&&sp.run>0?sp.run:Math.max(0,(sp.run||0)-dt);
@@ -2710,6 +2714,11 @@ function lyingDrag(s,c,a,env,hydro){
  }
  return total;
 }
+function together(a,b){
+ if(!a||!b)return a??b;
+ const sum={...b};for(const key of ['forward','side','roll','pitch','yaw'])sum[key]+=a[key];
+ return sum;
+}
 // A keelboat with her rail under drags deck, coaming and winches through the
 // water, and the lopsided hull steers her up into the wind. The rudder has to
 // hold her; when it lifts out, she broaches.
@@ -2724,6 +2733,15 @@ function knockdownLoad(s,c,a,env){
   yaw:moment.yaw+side*pressure*c.broachYaw*c.length**3*amount};
 }
 function step(s,controls,inputEnv,dt){
+ const parts=configFor(s).stepParts??1;
+ if(parts===1||dt===0)return stepOnce(s,controls,inputEnv,dt);
+ // A very light hull with deep blades: at speed the water on a blade turns her
+ // faster than one step of the game can follow, so each step is taken in parts.
+ const whole=dt==null?configFor(s).fixedDt:Math.max(0,Math.min(dt,.05));
+ for(let i=0;i<parts;i++)stepOnce(s,controls,inputEnv,whole/parts);
+ return s;
+}
+function stepOnce(s,controls,inputEnv,dt){
  if(configFor(s).kind==='foiler')return root.FoilingPhysics.step(s,controls,inputEnv,dt);
  const env=environment(inputEnv),c=configFor(s),rescueActive=!!root.SailingRecovery?.active(s),h=dt==null?c.fixedDt:Math.max(0,Math.min(dt,.05));if(h===0)return s;
  let ctrl=rescueActive?{steer:0,trim:0,crewPose:1,crew:0}:c.kind==='motor'?{...controls}:controls||{};
@@ -2780,7 +2798,7 @@ function step(s,controls,inputEnv,dt){
   ?(1-smooth(.78,1.30,Math.abs(way)))*(1-smooth(28*DEG,42*DEG,Math.abs(sail.wind.awa??PI)))*smooth(.25,.75,sail.main.luff):0;
  const mast=mastExposure?mastWindage(s,c,a,env,wetRig,mastExposure):null;
  const topside=c.kind==='motor'?null:hullWindage(s,c,a,env);
- const bottom=bottomWindage(s,c,a,env),rail=c.crewSlipAngle?lyingDrag(s,c,a,wetEnv,hydro):knockdownLoad(s,c,a,wetEnv);
+ const bottom=bottomWindage(s,c,a,env),rail=c.wings?together(lyingDrag(s,c,a,wetEnv,hydro),root.SailingSkiff.inWater(s,c,a,wetEnv)):c.crewSlipAngle?lyingDrag(s,c,a,wetEnv,hydro):knockdownLoad(s,c,a,wetEnv);
  const engine=c.kind==='motor'?engineRoom(c).forces(s,c,a,{awx:(sail.wind.vx||0)-s.vx,awy:(sail.wind.vy||0)-s.vy},root.SailPhysics,wetEnv,h):null;
  const motor=s.gear?root.SailingGear.load(s,c,a,env,h,engine):engine;
  const forceF=(motor?.forward??0)+sail.drive+board.forward+rudder.forward+hullF+planingSurge+(mast?.forward??0)+(topside?.forward??0)+(cloth?.forward??0)+(rail?.forward??0);
@@ -2796,7 +2814,7 @@ function step(s,controls,inputEnv,dt){
  const rollDamping=-(c.rollDamping*(1-.72*smooth(50*DEG,68*DEG,Math.abs(wrap(s.heel))))+wetRig*c.rigRollDamping)*s.heelRate*damping,pitchDamping=-((c.pitchDamping||0)+wetRig*c.rigPitchDamping)*s.pitchRate*damping;
  let rollMoment=(motor?.roll??0)+sail.rollMoment+bMoment.roll+rMoment.roll+planingMoment.roll+resistance.roll+hydro.roll+rollDamping+ground.roll+(mast?.roll??0)+(topside?.roll??0)+(cloth?.roll??0)+(bottom?.roll??0)+(rail?.roll??0);
  let pitchMoment=(motor?.pitch??0)+sail.pitchMoment+bMoment.pitch+rMoment.pitch+planingMoment.pitch+resistance.pitch+hydro.pitch+pitchDamping+ground.pitch+(mast?.pitch??0)+(topside?.pitch??0)+(cloth?.pitch??0)+(bottom?.pitch??0)+(rail?.pitch??0);
- const vertical=(motor?.vertical??0)+hydro.vertical+(cloth?.vertical??0)+sail.fz+planingLift+ground.fz+(board.vertical||0)+(rudder.vertical||0);
+ const vertical=(motor?.vertical??0)+hydro.vertical+(cloth?.vertical??0)+sail.fz+planingLift+ground.fz+(board.vertical||0)+(rudder.vertical||0)+(rail?.vertical??0);
  const rollPhysical=rollMoment,pitchPhysical=pitchMoment,rescue=root.SailingRecovery?.forces(s,env,{roll:inertiaRoll,pitch:inertiaPitch,yaw:inertiaYaw,mass:c.mass,physicalRoll:rollPhysical,physicalPitch:pitchPhysical,physicalYaw,physicalFz:vertical})||{roll:0,pitch:0,yaw:0,fx:0,fy:0,fz:0};
  const recoveryRoll=rescue.roll,recoveryPitch=rescue.pitch;let yawMoment=physicalYaw+rescue.yaw;rollMoment+=recoveryRoll;pitchMoment+=recoveryPitch;
  const force={x:forceF*a.fx+forceR*a.rx+ground.fx+rescue.fx+hydro.waveFx,y:forceF*a.fy+forceR*a.ry+ground.fy+rescue.fy+hydro.waveFy,z:vertical+rescue.fz};

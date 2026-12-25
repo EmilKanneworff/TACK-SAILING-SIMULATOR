@@ -191,7 +191,7 @@ function finish(s,env,nowMs,reason){
 function observe(s,c,hydro){
  if(active(s))return;
  const roll=Math.abs(wrap(s.heel)),pitch=Math.abs(wrap(s.pitch));
- if(!s.capsized&&(roll>c.capsizeAngle||c.kind==='foiler'&&pitch>65*D)){
+ if(!s.capsized&&(roll>c.capsizeAngle||c.kind==='foiler'&&pitch>65*D||c.pitchpole&&pitch>c.pitchpole)){
   s.capsized=true;s.gybeTarget=0;
   s.capsizeMotion={start:s.time,settled:0,touched:false,ready:false};
  }
