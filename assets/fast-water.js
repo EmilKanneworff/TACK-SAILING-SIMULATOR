@@ -5,7 +5,7 @@
    simulation, so nothing is seen where nothing touches the water. */
 (function(global){
   'use strict';
-  const {clamp,mix,smooth}=global.TackCraftKit,KEEP=3.4;
+  const {clamp,mix,smooth}=global.TackCraftKit,KEEP=6;
   class Pool{
     constructor(size){this.items=Array.from({length:size},()=>({life:0}));this.next=0;}
     add(values){const p=this.items[this.next];this.next=(this.next+1)%this.items.length;Object.assign(p,values);p.age=0;}
@@ -15,6 +15,9 @@
   }
   class FastWater{
     constructor(scene){this.scene=scene;this.water=new Pool(scene.isRemoteActor?90:220);this.path=[];this.due=[0,0];this.shed=0;this.turn=0;this.near=0;this.wetness=1;}
+    // How hard she is turning, in g: over nought to starboard. The water she
+    // leans on is thrown the other way.
+    pull(s){return clamp(-(s.omega||0)*Math.hypot(s.vx,s.vy)/9.81,-1,1);}
     random(){this.turn=(this.turn+.61803399)%1;return this.turn;}
     // Where the machinery drives the water: one entry for each stream.
     streams(s){
@@ -41,7 +44,7 @@
     // The edge where the bottom leaves the water, from the front of the wet part
     // to the stern. Each point throws water aside, most where it first meets.
     edges(scene,s,env,V,lanes){
-      const P=scene.P,L=global.PowerboatLines.LINES[scene.model.id],a=P.axes(s.theta),wind=s.wind||{vx:0,vy:0},sway=(s.vx-(s.waterX||0))*a.rx+(s.vy-(s.waterY||0))*a.ry;
+      const P=scene.P,L=global.PowerboatLines.LINES[scene.model.id],a=P.axes(s.theta),wind=s.wind||{vx:0,vy:0},sway=(s.vx-(s.waterX||0))*a.rx+(s.vy-(s.waterY||0))*a.ry,pull=this.pull(s);
       const out=[[],[]],slam=clamp((s.motor?.slam||0)*.35,0,1.2),stern=L.transom+.3,front=clamp(L.transom+(s.motor?.wetLength||0)+.35,stern+.8,3.9);let led=null;
       for(let i=0;i<=lanes;i++){
         const x=mix(front,stern,i/lanes),k=L.keel(x),c=L.chineY(x),w=L.chineZ(x),hit=P.waterContact(s,{x,y:k,z:0},env);
@@ -49,7 +52,7 @@
           // Heel puts one chine deeper than the other.
           const deep=hit.depth+side*Math.sin(s.heel||0)*w*.6;if(deep<=.012){out[n].push(null);continue;}
           led??=x;const wet=Math.min(1,deep/Math.max(.05,c-k)*1.4),z=side*(w*wet+.03),at=P.bodyPoint(s,{x,y:mix(k,c,wet),z}),level=P.waveHeightAt(at.x,at.y,s.time,env);
-          const share=clamp(1+side*sway*.17,.4,1.8),lead=Math.exp(-Math.max(0,led-x)/2.6),push=(.12+.115*V)*share*(.35+.65*lead)+1.6*slam,rise=(.35+.062*V)*share*(.30+.70*lead)+1.5*slam;
+          const share=clamp(1+side*(sway*.17-pull*1.1),.3,2.1),lead=Math.exp(-Math.max(0,led-x)/2.6),push=(.12+.115*V)*share*(.35+.65*lead)+1.6*slam,rise=(.35+.062*V)*share*(.30+.70*lead)+1.5*slam;
           out[n].push({x:at.x,y:at.y,h:Math.max(level,at.z)+.02,vx:s.vx*.16+a.rx*side*push,vy:s.vy*.16+a.ry*side*push,vh:rise,ax:wind.vx*.1,ay:wind.vy*.1,
             u:(s.x*a.fx+s.y*a.fy)*.9+x*.4,v:x*.9+side*4,strength:clamp(smooth(3.5,11,V)*(.30+.75*lead)*share+slam,0,1),open:true});
         }
@@ -76,11 +79,18 @@
         for(const [rise,aside,share] of [[1.6+.27*V,0,.6],[1.3+.19*V,.9,.25],[1.3+.19*V,-.9,.25]])
           scene.shedDrops(s,{x:at.x,y:at.y,h:h+.15,vx:a.fx*V*.10+a.rx*aside*(1+.04*V),vy:a.fy*V*.10+a.ry*aside*(1+.04*V),vh:rise,ax:wind.vx*.12,ay:wind.vy*.12,strength:Math.min(1,power*1.15)},(low?90:760)*many*cloud*share*elapsed,.6);
       }
+      // In a turn a wall of white water leaves her outer quarter.
+      const pull=this.pull(s),hard=smooth(.15,.6,Math.abs(pull))*smooth(2.5,6,V)*wet;
+      if(hard>.03){const side=-Math.sign(pull);
+        for(const x of [stern+.2,stern+1.3,stern+2.4]){const at=scene.P.bodyPoint(s,{x,y:0,z:side*half*.95}),h=scene.P.waveHeightAt(at.x,at.y,s.time,env),out=2.2+.22*V;
+          scene.shedDrops(s,{x:at.x,y:at.y,h:h+.05,vx:s.vx*.25+a.rx*side*out,vy:s.vy*.25+a.ry*side*out,vh:1.6+.10*V,ax:wind.vx*.12,ay:wind.vy*.12,strength:hard},(low?50:360)*many*hard*elapsed,1);}}
       for(const side of [-1,1]){
         const at=scene.P.bodyPoint(s,{x:stern+.1,y:0,z:side*half*.70}),h=scene.P.waveHeightAt(at.x,at.y,s.time,env);
         scene.shedDrops(s,{x:at.x,y:at.y,h,vx:a.fx*V*.12+a.rx*side*1.2,vy:a.fy*V*.12+a.ry*side*1.2,vh:.9+.15*V,ax:wind.vx*.12,ay:wind.vy*.12,strength:.7*fast},(low?20:150)*many*fast*(.3+smooth(13,26,V))*elapsed,.7);
       }
     }
+    // Metres the sheet has run out from her side.
+    reach(q){return .3+Math.min(1,1.6*Math.abs(q.pull))*(2.2+.11*q.V)*2.4*(1-Math.exp(-(q.age+.12)/.8));}
     // Called by the foam map, once for each picture it keeps.
     lay(map,actor,s,fx,dt){
       const m=actor.model,P=actor.P||this.scene.P,a=P.axes(s.theta),D=map.drift,stern=m.hullSections[0][0],stem=m.hullSections.at(-1)[0];
@@ -89,7 +99,8 @@
       const list=this.streams(s),drive=list.reduce((q,e)=>q+e.power,0)/Math.max(1,list.length),wet=clamp((motor.wetArea??3)/1.6,0,1)*upright;
       const now=place(stern-.35,0),last=this.path[0];
       if(last&&(Math.hypot(now.x-last.x,now.z-last.z)>4||s.time<last.t))this.path.length=0;
-      this.path.unshift({...now,rx:a.rx,rz:-a.ry,t:s.time,V,sway,wet,drive});
+      const pull=this.pull(s);
+      this.path.unshift({...now,rx:a.rx,rz:-a.ry,t:s.time,V,sway,wet,drive,pull});
       while(this.path.length>2&&s.time-this.path.at(-1).t>KEEP)this.path.pop();
       const plane=smooth(5.5,11,V),fast=smooth(11,24,V),semi=smooth(1.6,4.8,V),t=s.time;
       if(V>.4){
@@ -100,12 +111,15 @@
           const strip=(centre,half,amount,torn=1,inner=-1)=>map.band(rows.map(q=>{const c=centre(q),h=half(q);return {a:{x:q.x+q.rx*(c-h),z:q.z+q.rz*(c-h)},b:{x:q.x+q.rx*(c+h),z:q.z+q.rz*(c+h)},amount:amount(q)};}),torn,inner);
           const beat=(q,k)=>.80+.20*Math.sin(q.t*7.1+k)*Math.sin(q.t*3.3+2*k);
           // The breadth she has pressed smooth, and the churned strip in it.
-          const turn=q=>Math.min(1.4,Math.abs(q.sway)*.22);
+          const turn=q=>Math.min(1.4,Math.abs(q.sway)*.22+Math.abs(q.pull)*1.1);
           strip(()=>0,q=>w(stern)*.95+.5*q.age,q=>[0,0,.32*semi*q.wet*Math.exp(-q.age/1.0),semi*q.wet],0);
+          // Leaning on the water in a turn she throws it out as a broad white sheet.
+          strip(q=>-Math.sign(q.pull)*(w(stern)*.7+.5*this.reach(q)),q=>.5*this.reach(q),q=>{
+            const p=q.wet*smooth(.10,.40,Math.abs(q.pull))*smooth(2.5,5.5,q.V)*beat(q,9);return [1.35*p*Math.exp(-q.age/3),.6*p*Math.exp(-q.age/4),1.2*p*Math.exp(-q.age/6),0];},1.05);
           // Two streams that run together a short way behind her into one band.
           for(const [i,e] of list.entries())if(e.way>0)strip(q=>e.z*(1-.62*smooth(0,.45,q.age)),q=>.15+.09*q.drive+(.46*Math.pow(q.age,.55)+.5*turn(q))*(.45+.55*plane),q=>{
             const p=q.wet*smooth(.06,.62,q.drive)*smooth(1.2,4.5,q.V)*(.90+.10*beat(q,i));// It holds its white longer the faster she goes and the harder she turns.
-            const last=.75+.05*q.V+turn(q);return [1.15*p*Math.exp(-q.age/last),(.26+.72*fast)*p,.95*p*Math.exp(-q.age/2.4),0];},.8);
+            const last=.75+.05*q.V+3*Math.abs(q.pull)+turn(q);return [1.15*p*Math.exp(-q.age/last),(.26+.72*fast)*p,.95*p*Math.exp(-q.age/2.4),0];},.8);
           // Where the hollow behind the transom closes, two crests run out from
           // the middle and break as they go. They leave little: what lies between
           // them and the band is dark water.
