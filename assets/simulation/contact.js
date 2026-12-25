@@ -840,7 +840,7 @@ function solve(h){
   if(q.bar?.boom)swing(q,a);
   let k=ease(a,q.rax,q.ray,q.raz,q.nx,q.ny,q.nz)+(q.arm?(q.arm*(q.nx*q.px+q.ny*q.py))**2/a.c.boomInertia:0);
   if(b)k+=ease(b,q.rbx,q.rby,q.rbz,q.nx,q.ny,q.nz);
-  q.kn=1/k;q.flat=false;q.ju=q.jv=0;q.jn=q.jx=q.jy=q.jz=q.jp=q.tx=q.ty=0;
+  q.kn=1/k;q.flat=false;if(a.rec&&!q.bed)q.mu*=b?.rec?Math.min(a.rec.slack,b.rec.slack):a.rec.slack;q.ju=q.jv=0;q.jn=q.jx=q.jy=q.jz=q.jp=q.tx=q.ty=0;
   speedAt(q);const vn=VX*q.nx+VY*q.ny+VZ*q.nz;q.vn=vn;q.soft=0;q.want=0;q.push=0;
   if(q.bed)holdOf(q,vn);
   const deep=-q.gap;
@@ -1099,11 +1099,12 @@ function note(dt){
   if(q.jn<=0)continue;
   for(let side=0;side<2;side++){
    const b=side?q.b:q.a;if(!b)continue;
-   let t=tally.get(b);if(!t)tally.set(b,t={x:0,y:0,z:0,mx:0,my:0,mz:0,best:null,bed:null,hull:0,work:0,most:0,peak:0});
+   let t=tally.get(b);if(!t)tally.set(b,t={x:0,y:0,z:0,mx:0,my:0,mz:0,best:null,bed:null,hull:0,work:0,most:0,peak:0,nx:0,ny:0,nz:0});
    const k=side?-1:1,x=k*(q.jn*q.nx+q.jx),y=k*(q.jn*q.ny+q.jy),z=k*(q.jn*q.nz+q.jz),rx=q.x-b.x,ry=q.y-b.y,rz=q.z-b.z;
    t.x+=x;t.y+=y;t.z+=z;t.mx+=ry*z-rz*y;t.my+=rz*x-rx*z;t.mz+=rx*y-ry*x;
    strike(b,side?q.their:q.bar,q.part,q.jn);
    if(q.bed){if(q.jn>t.peak){t.peak=q.jn;t.bed={part:q.part,x:q.x,y:q.y,z:q.z,gap:q.gap,closing:Math.max(0,-q.vn),ground:q.bar.ground,h:q.bar.h};}continue;}
+   t.nx+=k*q.jn*q.nx;t.ny+=k*q.jn*q.ny;t.nz+=k*q.jn*q.nz;
    speedAt(q);t.hull+=q.jn;t.work+=q.jn*Math.max(0,-(q.vn+VX*q.nx+VY*q.ny+VZ*q.nz)/2);
    if(q.jn>t.most){
     t.most=q.jn;const f=rx*b.ct+ry*b.st,r=rx*b.st-ry*b.ct,vx=b.vx,vy=b.vy;
@@ -1128,8 +1129,20 @@ function jar(b,t){
  const r=b.rec,gone=s.time-r.jarAt;r.jar=(gone>=0&&gone<1?r.jar*Math.exp(-gone/.1):0)+Math.hypot(t.x,t.y)*b.im;r.jarAt=s.time;if(r.jar<most)return;
  r.jar=0;if(c.sailboard)root.SailingBoard.drop(s,s.motor,'over');else root.SailingJet.fall(s);
 }
+// Driven into a gap narrower than she is, or up on the stones of a mole, she
+// hangs there by the rub, and it can be more than her engine or her sails pull.
+// When she has hung so for a while the crew rock her loose: the rub lets go,
+// until she has come clear.
+const WEDGE={share:.15,still:.12,wait:3,loosen:2,left:.06};
+function rock(b,t,h){
+ const r=b.rec,now=b.s.time,since=now-r.wedgeAt,hung=(t.hull-Math.hypot(t.nx,t.ny,t.nz)+Math.max(0,t.nz))/h,held=hung>WEDGE.share*b.m*9.81;r.wedgeAt=now;
+ if(!(since>=0&&since<.5))r.wedged=0;
+ else if(held&&(r.slack<1||Math.hypot(b.vx,b.vy)<WEDGE.still))r.wedged=Math.min(r.wedged+since,WEDGE.wait+WEDGE.loosen);
+ else r.wedged=Math.max(0,r.wedged-(held?1:4)*since);
+ r.slack=1-(1-WEDGE.left)*clamp((r.wedged-WEDGE.wait)/WEDGE.loosen,0,1);
+}
 function tell(b,h){
- const t=tally.get(b);if(!t)return;tally.delete(b);if(!b.s)return;jar(b,t);
+ const t=tally.get(b);if(!t)return;tally.delete(b);if(!b.s)return;jar(b,t);rock(b,t,h);
  const s=b.s,c=b.c,g=s.ground||(s.ground={fx:0,fy:0,fz:0,yaw:0,roll:0,pitch:0,contact:false,depth:0,distance:0,peak:0,part:null,point:null}),fx=t.x/h,fy=t.y/h;
  // Moments about her origin, as the other forces are given.
  const mf=(t.mx*b.ct+t.my*b.st)/h,mr=(t.mx*b.st-t.my*b.ct)/h,mz=t.mz/h;
