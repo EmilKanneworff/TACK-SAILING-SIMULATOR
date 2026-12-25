@@ -119,9 +119,11 @@
             position[vertex*3]=p.x+p.vx*travel+(p.ax||0)*age*age*.5;
             position[vertex*3+1]=p.h+p.vh*travel-.5*G*age*age;
             position[vertex*3+2]=-(p.y+p.vy*travel+(p.ay||0)*age*age*.5);
-            weave[vertex*4]=p.u;weave[vertex*4+1]=p.v;
+            // Water thrown far keeps its grain as the sheet is drawn out, and is
+            // sooner torn to drops.
+            weave[vertex*4]=p.u+(p.far||0)*travel;weave[vertex*4+1]=p.v;
             weave[vertex*4+2]=k===0&&p.open||k===width-1&&p.open?0:p.strength;
-            weave[vertex*4+3]=q;
+            weave[vertex*4+3]=Math.min(1,q*(1+(p.torn||0)));
           }
           if(above>=0)for(let k=0;k<width-1;k++){
             const a=above+k,b=start+k;
