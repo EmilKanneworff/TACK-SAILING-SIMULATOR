@@ -2663,30 +2663,47 @@ class SailingScene {
     }
     this.treeQueue.sort((a,b)=>a.distance-b.distance);
   }
+  treeParts(){
+    if(this.treeGraphics)return this.treeGraphics;
+    const T=this.T;
+    const canopy=global.SailingGraphics.treeCrown(T,3);
+    const smallCanopy=global.SailingGraphics.treeCrown(T,1),trunkGeometry=new T.CylinderGeometry(.30,.44,1,5);
+    // At distances where trunks are culled, extend the canopy to the soil.
+    smallCanopy.scale(1.1,1.5,1.1).translate(0,-.66,0);
+    const woodMaterial=new T.MeshLambertMaterial({color:'#716d56'}),leafMaterial=new T.MeshLambertMaterial({color:'#809c65',vertexColors:true});
+    const hazy=this.simpleLandMaterial.onBeforeCompile;
+    leafMaterial.onBeforeCompile=shader=>{
+      hazy(shader);
+      shader.vertexShader='varying vec3 inCrown;\n'+shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\ninCrown=position;');
+      // Leaves fray the outline and stand in clumps of light and shade.
+      shader.fragmentShader='varying vec3 inCrown;\n'+global.SailingGraphics.leafNoise+shader.fragmentShader.replace('#include <color_fragment>',`#include <color_fragment>
+        vec3 leaf=inCrown*11.+1.7*sin(inCrown.yzx*7.);
+        float clump=sin(leaf.x)*sin(leaf.y+1.3)+.6*sin(leaf.z*1.7+leaf.x)*sin(leaf.y*2.3);
+        float close=1.-smoothstep(90.,260.,length(vViewPosition)),tufts=0.;
+        if(close>.01)tufts=close*(leafNoise(inCrown*15.)+.8*leafNoise(inCrown*34.)-.9);
+        if(abs(dot(normalize(vNormal),normalize(vViewPosition)))<.22+.25*clump+.40*tufts)discard;
+        diffuseColor.rgb*=1.+.16*clump+.85*tufts;`);
+    };
+    return this.treeGraphics={canopy,streetCanopy:global.SailingGraphics.treeCrown(T,2),smallCanopy,trunkGeometry,woodMaterial,leafMaterial};
+  }
+  // Crowns for the trees and bushes of a harbour. Their trunks are part of the harbour.
+  plantHarbour(group,trees){
+    const T=this.T,{streetCanopy,leafMaterial}=this.treeParts(),crowns=new T.InstancedMesh(streetCanopy,leafMaterial,trees.length);
+    const matrix=new T.Matrix4(),turned=new T.Quaternion(),upright=this.V(0,1,0),scale=this.V(),position=this.V();
+    const darkerLeaf=new T.Color('#a8c5a4'),lighterLeaf=new T.Color('#e5d9a9'),tone=new T.Color();
+    trees.forEach((tree,i)=>{
+      const grown=Math.abs(Math.sin(tree.seed*127.1+tree.x)*43758.5453)%1,size=tree.size*(.94+.14*grown);
+      scale.set(size*tree.wide,tree.size*tree.tall,size*tree.wide);
+      crowns.setMatrixAt(i,matrix.compose(position.set(tree.x,tree.y,tree.z),turned.setFromAxisAngle(upright,grown*39),scale));
+      crowns.setColorAt(i,tone.copy(darkerLeaf).lerp(lighterLeaf,grown*7.3%1));this.ultra.plant(tree);
+    });
+    crowns.name='Trækroner i havnen';crowns.computeBoundingSphere();group.add(crowns);this.ultra.replaces(crowns);
+  }
   buildCoastTreeSector({sector}){
     const T=this.T,trees=sector.points;
     sector.pending=false;
     sector.points=null;
-    if(!this.treeGraphics){
-      const canopy=global.SailingGraphics.treeCrown(T,3);
-      const smallCanopy=global.SailingGraphics.treeCrown(T,1),trunkGeometry=new T.CylinderGeometry(.30,.44,1,5);
-      // At distances where trunks are culled, extend the canopy to the soil.
-      smallCanopy.scale(1.1,1.5,1.1).translate(0,-.66,0);
-      const woodMaterial=new T.MeshLambertMaterial({color:'#716d56'}),leafMaterial=new T.MeshLambertMaterial({color:'#809c65',vertexColors:true});
-      const hazy=this.simpleLandMaterial.onBeforeCompile;
-      leafMaterial.onBeforeCompile=shader=>{
-        hazy(shader);
-        shader.vertexShader='varying vec3 inCrown;\n'+shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\ninCrown=position;');
-        // Leaves fray the outline and stand in clumps of light and shade.
-        shader.fragmentShader='varying vec3 inCrown;\n'+shader.fragmentShader.replace('#include <color_fragment>',`#include <color_fragment>
-          vec3 leaf=inCrown*11.+1.7*sin(inCrown.yzx*7.);
-          float clump=sin(leaf.x)*sin(leaf.y+1.3)+.6*sin(leaf.z*1.7+leaf.x)*sin(leaf.y*2.3);
-          if(abs(dot(normalize(vNormal),normalize(vViewPosition)))<.22+.25*clump)discard;
-          diffuseColor.rgb*=1.+.20*clump;`);
-      };
-      this.treeGraphics={canopy,smallCanopy,trunkGeometry,woodMaterial,leafMaterial};
-    }
-    const {canopy,smallCanopy,trunkGeometry,woodMaterial,leafMaterial}=this.treeGraphics;
+    const {canopy,smallCanopy,trunkGeometry,woodMaterial,leafMaterial}=this.treeParts();
     const trunks=new T.InstancedMesh(trunkGeometry,woodMaterial,trees.length);
     const crowns=new T.InstancedMesh(canopy,leafMaterial,trees.length);
     const matrix=new T.Matrix4(),position=this.V(),rotation=new T.Quaternion(),scale=this.V();

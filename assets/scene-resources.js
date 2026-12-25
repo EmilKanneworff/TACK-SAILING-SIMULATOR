@@ -209,6 +209,13 @@
     return geometry;
   }
 
+  // Lumps of light and shade the size of a tuft of leaves, for the shaders of trees and woods.
+  const leafNoise=`
+    float leafHash(vec3 p){p=fract(p*vec3(.1031,.1030,.0973));p+=dot(p,p.yxz+33.33);return fract((p.x+p.y)*p.z);}
+    float leafNoise(vec3 p){vec3 i=floor(p),f=fract(p);f*=f*(3.-2.*f);
+      return mix(mix(mix(leafHash(i),leafHash(i+vec3(1.,0.,0.)),f.x),mix(leafHash(i+vec3(0.,1.,0.)),leafHash(i+vec3(1.,1.,0.)),f.x),f.y),
+        mix(mix(leafHash(i+vec3(0.,0.,1.)),leafHash(i+vec3(1.,0.,1.)),f.x),mix(leafHash(i+vec3(0.,1.,1.)),leafHash(i+1.),f.x),f.y),f.z);}
+  `;
   // The crown of a broad-leaved tree: a dozen round boughs grown together, flat
   // underneath, with the light at the top and dusk between and below the boughs.
   function treeCrown(T,detail,seed=5){
@@ -238,5 +245,5 @@
     return crown;
   }
 
-  global.SailingGraphics={textures,crewGeometry,groundMaterial,sailWeave,timberBox,treeCrown};
+  global.SailingGraphics={textures,crewGeometry,groundMaterial,sailWeave,timberBox,treeCrown,leafNoise};
 })(globalThis);

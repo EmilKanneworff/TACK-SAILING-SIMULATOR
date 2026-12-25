@@ -171,10 +171,7 @@ class Landscape{
       haze(shader);
       shader.vertexShader='attribute float rise;varying float vRise;varying vec3 inWood;\n'+shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nvRise=rise;inWood=position;');
       shader.fragmentShader=`varying float vRise;varying vec3 inWood;
-        float leafHash(vec3 p){p=fract(p*vec3(.1031,.1030,.0973));p+=dot(p,p.yxz+33.33);return fract((p.x+p.y)*p.z);}
-        float leafNoise(vec3 p){vec3 i=floor(p),f=fract(p);f*=f*(3.-2.*f);
-          return mix(mix(mix(leafHash(i),leafHash(i+vec3(1.,0.,0.)),f.x),mix(leafHash(i+vec3(0.,1.,0.)),leafHash(i+vec3(1.,1.,0.)),f.x),f.y),
-            mix(mix(leafHash(i+vec3(0.,0.,1.)),leafHash(i+vec3(1.,0.,1.)),f.x),mix(leafHash(i+vec3(0.,1.,1.)),leafHash(i+1.),f.x),f.y),f.z);}
+        ${g.SailingGraphics.leafNoise}
         `+shader.fragmentShader.replace('#include <color_fragment>',`#include <color_fragment>
         // Boughs in light and shade, and the outline frayed by leaves. Each part of the wood has a green of its own.
         float reach=length(vViewPosition),near=1.-smoothstep(160.,520.,reach);

@@ -183,7 +183,7 @@
       group.visible=away<(simple?520:900);
       if(!group.visible)continue;
       const add=mesh=>{group.add(mesh);return mesh;},built=parts[0]||=g.TackHarbourModel.build(T,port,scene.quality==='low'?0:scene.quality==='high'?2:1);
-      for(const tree of built.trees.splice(0))scene.ultra?.plant(tree);
+      if(built.trees.length)scene.plantHarbour(group,built.trees.splice(0));
       if(built.parts){built.parts.forEach(add);built.parts=null;}
       const wanted={middle:away<(simple?70:240),small:!simple&&away<60};
       for(const name of ['middle','small']){
