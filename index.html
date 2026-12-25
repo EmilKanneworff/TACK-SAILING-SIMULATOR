@@ -1580,6 +1580,7 @@ if(typeof module!=='undefined'&&module.exports)module.exports=SailingMap;
 (function(global){
 'use strict';
 const TAU=Math.PI*2, clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
+const FOIL_ARM_RING=Array.from({length:12},(_,j)=>[Math.cos(j/12*TAU),Math.sin(j/12*TAU)]);
 const {FIRST_PERSON_CAMERA}=global.SailingSettings;
 const VIEW_DISTANCE=8000, WATER_RADIUS=11000, REMOTE_BOAT_RANGE=1850;
 // Light that comes back up out of the water, per unit of light from the sky.
@@ -3068,7 +3069,7 @@ class SailingScene {
     const p=this.birds.geometry.attributes.position.array;let k=0;
     for(let i=0;i<8;i++){const a0=s.time*(.045+i*.002)+i*1.7,x=this.birdAnchor.x+Math.cos(a0)*135,y=this.birdAnchor.height+Math.sin(a0*2+i)*4,z=-this.birdAnchor.y+Math.sin(a0)*75,flap=Math.sin(s.time*4.4+i*2)*.44;const dx=-Math.sin(a0),dz=Math.cos(a0),rx=dz,rz=-dx;
       for(const [front,side,up] of [[.30,0,0],[-.15,-.9,flap],[-.22,0,-.035],[.30,0,0],[-.22,0,-.035],[-.15,.9,flap]]){p[k++]=x+dx*front+rx*side;p[k++]=y+up;p[k++]=z+dz*front+rz*side;}}
-    this.birds.geometry.attributes.position.needsUpdate=true;this.birds.geometry.computeVertexNormals();
+    this.birds.geometry.attributes.position.needsUpdate=true;global.SailingGraphics.smoothNormals(this.birds.geometry);
   }
   updateRain(s){
     const intensity=this.atmosphere?.rain||0,n=this.graphicsProfile.rainDrops;
@@ -3575,7 +3576,7 @@ class SailingScene {
   }
   updateCatBoat(s,env){
     const T=this.T,m=this.model,F=global.FoilingPhysics;this.boatRoot.position.set(s.x,s.heave,-s.y);this.heading.rotation.y=s.theta;this.hull.rotation.set(s.heel,0,s.pitch||0,'ZXY');
-    for(const mesh of [this.wingMain,this.wingFlap]){const {rows,cols,lo,hi}=mesh.geometry.userData.wing,p=mesh.geometry.attributes.position.array;let k=0;const wingRows=Array.from({length:rows+1},(_,j)=>this.wingRow(j/rows,s));for(const skin of [-1,1])for(let j=0;j<=rows;j++)for(let i=0;i<=cols;i++){const q=this.wingPoint(lo+(hi-lo)*i/cols,j/rows,s,skin,wingRows[j]);p[k++]=q.x;p[k++]=q.y;p[k++]=q.z;}mesh.geometry.attributes.position.needsUpdate=true;mesh.geometry.computeVertexNormals();mesh.userData.angle=s.wing?.angle??s.boom;mesh.userData.flap=s.wing?.flap??0;}
+    for(const mesh of [this.wingMain,this.wingFlap]){const {rows,cols,lo,hi}=mesh.geometry.userData.wing,p=mesh.geometry.attributes.position.array;let k=0;const wingRows=Array.from({length:rows+1},(_,j)=>this.wingRow(j/rows,s));for(const skin of [-1,1])for(let j=0;j<=rows;j++)for(let i=0;i<=cols;i++){const q=this.wingPoint(lo+(hi-lo)*i/cols,j/rows,s,skin,wingRows[j]);p[k++]=q.x;p[k++]=q.y;p[k++]=q.z;}mesh.geometry.attributes.position.needsUpdate=true;global.SailingGraphics.smoothNormals(mesh.geometry);mesh.userData.angle=s.wing?.angle??s.boom;mesh.userData.flap=s.wing?.flap??0;}
     this.updateSailGrid(this.jibMesh,s,true);
     for(const b of this.wingRibs){const p=b.line.geometry.attributes.position.array;for(let i=0;i<17;i++){const q=this.wingPoint(i/16,b.v,s,b.skin);p[i*3]=q.x;p[i*3+1]=q.y;p[i*3+2]=q.z;}b.line.geometry.attributes.position.needsUpdate=true;}
     for(const [line,u] of [[this.wingHinge,1-(this.model.wingFlapFraction??.28)],[this.wingLeadingEdge,0]]){const p=line.geometry.attributes.position.array;for(let i=0;i<49;i++){const q=this.wingPoint(u,i/48,s);p[i*3]=q.x;p[i*3+1]=q.y;p[i*3+2]=q.z;}line.geometry.attributes.position.needsUpdate=true;}
@@ -4083,7 +4084,7 @@ class SailingScene {
       this.updateLine(this.spinnakerLines[1],[clew,this.V(c.x1-.35,deck+.25,-side*(c.halfWidth+.16))]);
     }
     positions.needsUpdate=true;
-    mesh.geometry.computeVertexNormals();
+    global.SailingGraphics.smoothNormals(mesh.geometry);
   }
   foilerSailTexture(jib=false){
     return this.sailPaint(1024,1536,q=>{
@@ -4310,7 +4311,7 @@ class SailingScene {
         position.setXYZ(index++,base.x-cos*width*u+sin*depth,base.y,base.z+sin*width*u+cos*depth);
       }
     }
-    position.needsUpdate=true;mesh.geometry.computeVertexNormals();
+    position.needsUpdate=true;global.SailingGraphics.smoothNormals(mesh.geometry);
   }
   foilWingGeometry(span,chord,flap=false,spanPart=0){
     const T=this.T,vertices=[],indices=[],ns=spanPart?12:24,nc=flap?5:12,layer=(ns+1)*(nc+1);
@@ -4326,19 +4327,23 @@ class SailingScene {
   setFoilFlap(mesh,angle){
     // Articulate each section around the continuous, slightly curved hinge.
     // A rigid rotation of the complete gull-wing flap would open tip gaps.
-    const g=mesh.geometry,p=g.attributes.position.array,rest=g.userData.rest,span=g.userData.span,co=Math.cos(angle),si=Math.sin(angle);mesh.userData.flapAngle=angle;
+    const g=mesh.geometry,p=g.attributes.position.array,rest=g.userData.rest,span=g.userData.span,co=Math.cos(angle),si=Math.sin(angle);
+    mesh.userData.flapAngle=angle;if(g.userData.shapedAt===angle)return;g.userData.shapedAt=angle;
     for(let i=0;i<p.length;i+=3){const x=rest[i],z=rest[i+2],anhedral=global.FoilingPhysics.foilWingDrop(span,z/(span*.5)),y=rest[i+1]-anhedral;p[i]=x*co-y*si;p[i+1]=anhedral+x*si+y*co;p[i+2]=z;}
-    g.attributes.position.needsUpdate=true;g.computeVertexNormals();
+    g.attributes.position.needsUpdate=true;global.SailingGraphics.smoothNormals(g);
   }
   makeFoilArm(){
     const T=this.T,n=24,ring=12,vertices=new Float32Array((n+1)*ring*3),index=[];for(let i=0;i<n;i++)for(let j=0;j<ring;j++){const a=i*ring+j,b=i*ring+(j+1)%ring,c=a+ring,d=b+ring;index.push(a,b,c,b,d,c);}
     const g=new T.BufferGeometry();g.setAttribute('position',new T.BufferAttribute(vertices,3));g.setIndex(index);const arm=this.mesh(g,this.mat('#152e39',{metalness:.48,roughness:.24,side:T.DoubleSide}),this.hull);arm.castShadow=arm.receiveShadow=true;arm.frustumCulled=false;return arm;
   }
   updateFoilArm(mesh,pose){
-    const vec=p=>this.V(p.x,p.y,p.z),h=vec(pose.hinge),e=vec(pose.elbow),w=vec(pose.wingCentre),curve=new this.T.CatmullRomCurve3([h,e,w],false,'centripetal'),a=mesh.geometry.attributes.position.array;let k=0;
+    // An arm that is held where it was keeps its shape.
+    const {hinge,elbow,wingCentre}=pose,now=[hinge.x,hinge.y,hinge.z,elbow.x,elbow.y,elbow.z,wingCentre.x,wingCentre.y,wingCentre.z],last=mesh.userData.armPose;
+    if(last&&now.every((v,i)=>v===last[i]))return;mesh.userData.armPose=now;
+    const vec=p=>this.V(p.x,p.y,p.z),curve=new this.T.CatmullRomCurve3([vec(hinge),vec(elbow),vec(wingCentre)],false,'centripetal'),a=mesh.geometry.attributes.position.array;let k=0;
     for(let i=0;i<=24;i++){const t=i/24,p=curve.getPoint(t),tangent=curve.getTangent(t).normalize(),normal=this.V(0,-tangent.z,tangent.y).normalize(),chord=.95*(1-t)+.50*t,thickness=.11*(1-t)+.045*t;
-      for(let j=0;j<12;j++){const angle=j/12*TAU,q=p.clone().addScaledVector(this.V(1,0,0),Math.cos(angle)*chord*.5).addScaledVector(normal,Math.sin(angle)*thickness);a[k++]=q.x;a[k++]=q.y;a[k++]=q.z;}}
-    mesh.geometry.attributes.position.needsUpdate=true;mesh.geometry.computeVertexNormals();
+      for(const [along,out] of FOIL_ARM_RING){const x=along*chord*.5,y=out*thickness;a[k++]=p.x+x;a[k++]=p.y+normal.y*y;a[k++]=p.z+normal.z*y;}}
+    mesh.geometry.attributes.position.needsUpdate=true;global.SailingGraphics.smoothNormals(mesh.geometry);
   }
   updateFoilingCrew(s){
     global.TackFoiler.place(this,global.SailingBoats.foilerCrewPositions(s),s,this.crewStep??0);
