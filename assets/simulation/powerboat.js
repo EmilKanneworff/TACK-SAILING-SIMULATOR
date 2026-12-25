@@ -72,11 +72,13 @@ function prepare(s,c,control,dt){
    if(e.gear&&e.shift>.15||!e.gear&&e.shift>.25){e.gear=e.gear?0:gear;e.shift=0;}
   }else e.shift=0;
  });
- // On the trailer the engines are off and tilted up out of harm's way.
- m.off=!!(s.tow&&!s.tow.aboard);
- if(m.off){m.order=m.throttle=0;m.trim=p.trim.tilt*D;for(const e of m.engines){e.order=e.gear=0;}return m;}
+ // On the trailer the engines are off and tilted up out of harm's way. They can
+ // be let down and started anywhere, and starting them lets them down.
+ m.off=!!(s.tow&&!s.tow.started);
+ if(m.off){m.order=m.throttle=0;m.trim=move(m.trim,s.tow.tilted?p.trim.tilt*D:0,20*D*dt);for(const e of m.engines){e.order=e.gear=0;}return m;}
  m.throttle=m.order;
  trim(m,p.trim,ask,way,steer,dt);
+ if(s.tow&&!s.tow.tilted&&m.trimAuto&&m.trim>p.trim.out*D)m.trim=move(m.trim,p.trim.out*D,20*D*dt);
  return m;
 }
 // The engines swing about a bracket on the transom: in towards it, or out and
@@ -268,6 +270,12 @@ function hull(s,c,a,env,dt,hydro){
  // Run too flat, she pushes her bow through the water instead of over it.
  const plough=.5*rho*k.plough*speed*Math.abs(speed)*smooth(1.7,.1,s.pitch/D)*smooth(9,16,Math.abs(speed))*deep;
  out.add(base,-plough,0,0);
+ // Going astern the flat transom pushes a wall of water ahead of it. It drags her
+ // stern down, and that is why no planing craft is fast this way.
+ if(speed<-.2){
+  const first=data[0],edge={x:first.x-first.dx/2,y:first.keel,z:0},hit=P.waterContact(s,edge,env),deep=clamp(hit.depth+speed*speed/2/c.gravity*.6,0,k.transom),wall=.5*rho*1.2*2*first.half*deep*speed*speed;
+  if(hit.depth>0)out.add({x:edge.x,y:first.keel+deep*.45,z:0},wall,0,-.45*wall);
+ }
  out.add(base,-Math.sign(speed)*waves-hydro.buoyancy*Math.max(0,Math.sin(s.pitch))*smooth(.34,.60,fn)*Math.sign(speed),0,0);
  // One step must not throw her back out faster than the water could. The load
  // follows the pressure over the time the entry takes, and settles on it.

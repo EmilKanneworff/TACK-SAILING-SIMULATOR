@@ -274,7 +274,8 @@ Spillet begynder med let last. `npm run measure:rib` sejler målingerne igen og 
 | X | Brems, til båden ligger stille |
 | N | Neutral |
 | M | Fortøj eller kast los |
-| Shift + ↑ ↓ | Trim motorerne ud og ind. Hold ↑ nede, og de vippes helt op af vandet |
+| U J | Vip motorerne helt op af vandet eller helt ned med ét tryk. Et tryk til standser dem undervejs. Med fart på går de kun til yderste trim |
+| Shift + ↑ ↓ | Fintrim motorerne ud og ind |
 | O | Auto-trim til og fra |
 | L T | Lanterner og horn |
 
@@ -367,13 +368,44 @@ Kræfter og bevægelser ligger i `assets/simulation/windsurf.js`, modellen i `as
 
 Med RIB 600 og Jetski 320 kan turen begynde på havnepladsen i Faaborg. Vælg **Fri sejlads begynder: På land med bil og trailer** på startsiden.
 
-1. Kør med piletasterne. Mellemrum er håndbremse.
-2. Stop før rampen, og løsn de bagerste surringer med E.
-3. Bak ned, til dybdemåleren er grøn. Traileren drejer modsat, som i virkeligheden. På **Let** bliver den rettet op af sig selv.
-4. Træk håndbremsen, og løsn stroppen med E. Båden glider ud, når opdrift og tyngde er større end friktionen mod rullerne.
-5. Gå om bord med E.
+Der er ingen trin og ingen bestemt rækkefølge. Bil, trailer, surringer, strop, line, motorer og håndbremse har hver sin tilstand og kan bruges når som helst. Kun fysikken sætter grænser.
 
-C skifter mellem kamera bag bilen, fra oven og bakkamera. **Spring over** sætter båden direkte i vandet, og **Prøv igen** stiller bil og trailer tilbage. Rampen ligger i `assets/simulation/slipway.js`, bil, trailer og bådens glid i `assets/simulation/tow.js`, forløb og kameraer i `assets/launch.js` og modellerne i `assets/tow-model.js`. I multiplayer begynder båden altid på vandet.
+**Hurtigt:** Slip håndbremsen med mellemrum, bak ned ad rampen med ↓, tryk **E**, når båden er i vandet, gå om bord med **B**, og sejl. **Grundigt:** Styr selv strop, spil, line og motorer med tasterne 1-7.
+
+| Tast | I bilen |
+| --- | --- |
+| ↑ | Gas. Bremser, hvis bilen ruller baglæns |
+| ↓ | Bremser og bakker derefter. Korte tryk flytter bilen en håndsbredde ad gangen |
+| ← → | Rat. Bilen drejer mindre ved høj fart |
+| Mellemrum | Håndbremse. Kan også trækkes i fart |
+| E | Bruger det nærmeste: frigør båden, spænder den fast, kobler traileren til, går om bord, kaster en line eller trækker bilen op |
+| B | Skifter mellem bil og båd, når de er højst 32 m fra hinanden |
+| 1 2 | Surringer og strop, på og af |
+| 3 4 | Spil ind og ud, så længe tasten holdes |
+| 5 | Line fra båden til broen |
+| 6 | Motorer op eller ned |
+| 7 | Trailer til og fra krogen |
+| C | Kamera: følg bilen, oppefra, bakkamera, fra broen |
+| P | Bilen parkerer selv |
+| R | Sæt tilbage |
+
+Knapperne i panelet gør det samme. **Direkte i vandet** og **Sæt tilbage** virker altid. **Tip** og **Hjælpelinjer** kan slås fra.
+
+På **Let** holder spillet traileren lige, når bilen bakker, og ← → siger, hvor traileren skal hen. På **Svær** er der ingen hjælp: Traileren går modsat rattet.
+
+Hvert hjul har sin egen vægt og sit eget greb: 0,80 på tør beton, 0,45 på våd og 0,25, hvor der gror alger. Firehjulstrækket slår til på rampen. Accelerationen, affjedringen og grebet er skøn for en almindelig europæisk pickup; de er ikke målt på en bestemt bil.
+
+Det kan blandt andet gå sådan:
+
+- En løs båd glider af, når man bremser hårdt på rampen, og plasker i vandet.
+- Slippes båden på land, bliver den liggende. Spillet trækker den op igen.
+- Uden håndbremse ruller bilen langsomt ned ad rampen.
+- For langt ude flyder bilen kort, tager vand ind og går i stå. E trækker den op med et tov.
+- Med surringerne på løfter båd og trailer sig sammen.
+- En båd uden fører driver væk med vind og strøm. Hent den med linen.
+- Sejl båden ind over traileren, tryk E, og kør den op. Ligger hun skævt, bakkes hun lidt ud og ledes lige ind.
+
+Rampen ligger i `assets/simulation/slipway.js`, bilen i `assets/simulation/pickup.js`, traileren og båden på den i `assets/simulation/tow.js`. Modellerne er `assets/tow-model.js`, betjeningen `assets/launch.js`, føreren `assets/launch-hand.js`, bilens motor og dæk `assets/pickup-audio.js` og de små lyde `assets/launch-audio.js`.
 
 ## Visuel kontrol og ydelse
 
