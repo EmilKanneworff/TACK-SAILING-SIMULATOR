@@ -172,6 +172,8 @@ function pose(p,degree,side,swim=0,offset=0,single=false,motion=null){
 // than the sailor has ordered, nor to the other side. Without it nobody moves
 // before the order comes.
 const helped=(s,c)=>!!c.wings&&!s.capsized&&!s.recovering&&s.gear?.ask?.balance!==false;
+// They start in this many seconds before the wind is dead astern.
+const GYBE=1.4;
 const reach=new WeakMap();
 function leverAt(c,degree){
  let z=reach.get(c);
@@ -202,6 +204,10 @@ function balance(s,c,sail,ordered,automatic,dt){
  }
  // On Let they are free to use the whole way out, and cross low under the boom.
  if(automatic)ordered=Math.abs((s.crewSideBlend??s.crewSide)-s.crewSide)>.5?1:3;
+ // The pull goes out of the sails as she bears away into a gybe. They come in off
+ // the wire before the boom does, or their weight would roll her in over them.
+ const angle=sail?.wind?.twa??s.wind?.twa??0,left=(Math.PI-Math.abs(angle))/Math.max(1e-3,s.omega*Math.sign(angle));
+ if(Math.abs(angle)>105*D&&left>0&&left<GYBE)ordered=Math.min(ordered,1);
  const side=(s.crewSideBlend??-1)<0?-1:1,lever=wanted(s,c,sail,side,dt),degree=Math.min(ordered,degreeFor(c,lever)),rest=lever-leverAt(c,degree);
  // The last bit is made inside: a step to one side or the other, .5 m at most.
  const trim=clamp(rest/.42,-1,1)*side*(1-smooth(1,1.8,degree)),step=clamp(trim-(s.crewTrim??0),-3.6*dt,3.6*dt);
