@@ -35,7 +35,7 @@ class SlowWake{
 const shader=`
   uniform vec4 slowWakeAt[${HULLS}];uniform vec4 slowWakeRun;uniform int slowWakeHulls;
   // Slope (d/dback, d/dside) of the waves from one point, at its own distance.
-  vec2 kelvin(float back,float side,float k0,vec4 px){
+  vec2 kelvin(float back,float side,float k0,vec4 px,float stray){
     float r=length(vec2(back,side)),T=side/max(.001,back);
     if(back<.05||T>.3535)return vec2(0.);
     float root=sqrt(max(0.,1.-8.*T*T)),near=max(T,.001);
@@ -45,7 +45,9 @@ const shader=`
     for(int i=0;i<2;i++){
       float t=(1.+(i==0?-root:root))/(4.*near),s=sqrt(1.+t*t),k=k0*s*s;
       if(k>70.)continue;
-      float phase=k0*s*(back-side*t);
+      // The other waves in the sea push each crest a little to and fro, so no two
+      // of them lie quite alike.
+      float phase=k0*s*(back-side*t)+stray*min(3.4,.16*k);
       // Waves the grid of the sea carries itself are drawn there.
       float fine=smoothstep(.10,.26,.33*k/6.2832);
       // Faded out where a pixel is wider than the wave.
@@ -70,12 +72,13 @@ const shader=`
         float c=cos(round_),s=toward*sin(round_);vec2 ahead=f;f=ahead*c-r*s;r=r*c+ahead*s;
       }
       if(back<0.||back>16.+slowWakeRun.x*22.||abs(side)>.36*back)continue;
+      vec2 patchy=texture2D(foamTile,p*.21).xy*2.-1.;float stray=patchy.x*3.;
       float port=sign(side);vec4 px=vec4(-dot(dx,f),port*dot(dx,r),-dot(dy,f),port*dot(dy,r));
       // The stem starts one pattern and the stern another, with the trough first.
-      vec2 own=kelvin(back,abs(side),k0,px)*exp(-back/(8.+slowWakeRun.x*14.));
+      vec2 own=kelvin(back,abs(side),k0,px,stray)*exp(-back/(8.+slowWakeRun.x*14.));
       float astern=back-slowWakeRun.y*.94;
-      own-=.7*kelvin(astern,abs(side),k0,px)*exp(-max(0.,astern)/(8.+slowWakeRun.x*14.));
-      sum+=-f*own.x+r*own.y*port;
+      own-=.7*kelvin(astern,abs(side),k0,px,stray)*exp(-max(0.,astern)/(8.+slowWakeRun.x*14.));
+      sum+=(-f*own.x+r*own.y*port)*clamp(.75+1.9*patchy.y,.12,1.25);
     }
     // No ripple stands steeper than about thirteen degrees.
     sum*=slowWakeRun.z;return sum/(1.+2.2*length(sum));

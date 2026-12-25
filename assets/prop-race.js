@@ -32,7 +32,7 @@ function streams(actor,s){
   const m=actor.model,motor=s.motor||{},p=m.propulsion,out=[];
   if(m.id==='ferry'){
     const T=motor.thrust||0,ahead=motor.shaft>0,bend=ahead?.75*(s.rudder||0):0;
-    if(Math.abs(motor.shaft||0)>.03)out.push({...p.position,D:p.diameter,T:Math.abs(T),x1:ahead?-Math.cos(bend):1,z1:ahead?Math.sin(bend):0,rise:ahead?.20:.10,air:.30+.70*smooth(.15,.85,Math.abs(motor.shaft)),astern:!ahead});
+    if(Math.abs(motor.shaft||0)>.03)out.push({...p.position,D:p.diameter,T:Math.abs(T),x1:ahead?-Math.cos(bend):1,z1:ahead?Math.sin(bend):0,rise:ahead?.20:.90,air:.30+.70*smooth(.15,.85,Math.abs(motor.shaft)),astern:!ahead});
     const force=Math.abs(motor.bowForce||0),side=-Math.sign(motor.bow||0);
     if(force>60)out.push({x:p.bowPosition.x,y:p.bowPosition.y,z:side*actor.halfBeamAt(p.bowPosition.x),D:.45,T:force,x1:0,z1:side,rise:.10,air:.9});
     return out;
@@ -40,7 +40,7 @@ function streams(actor,s){
   const e=s.gear?.engine,screw=root.SailingGear?.ENGINE?.[m.id];
   if(e&&screw&&Math.abs(e.shaft||0)>.03){
     const ahead=e.shaft>0,bend=ahead?.8*(s.rudder||0):0;
-    out.push({...screw.position,D:screw.diameter,T:Math.abs(e.thrust||0),x1:ahead?-Math.cos(bend):1,z1:ahead?Math.sin(bend):0,rise:.16,air:.18+.6*smooth(.2,.9,Math.abs(e.shaft)),astern:!ahead});
+    out.push({...screw.position,D:screw.diameter,T:Math.abs(e.thrust||0),x1:ahead?-Math.cos(bend):1,z1:ahead?Math.sin(bend):0,rise:ahead?.16:.80,air:.18+.6*smooth(.2,.9,Math.abs(e.shaft)),astern:!ahead});
   }
   return out;
 }
@@ -66,15 +66,15 @@ class Race{
     this.run(s,a,step,wx,wy);
   }
   launch(s,a,e,K,vx,vy,late){
-    const P=this.actor.P,at=P.bodyPoint(s,{x:e.x,y:e.y,z:e.z}),ux=e.x1*a.fx+e.z1*a.rx,uy=e.x1*a.fy+e.z1*a.ry,V=Math.max(0,-(vx*ux+vy*uy));
+    const P=this.actor.P,part=e.astern?(this.turn=-(this.turn||1)):0,at=P.bodyPoint(s,{x:e.x,y:e.y,z:e.z-part*.55*this.actor.halfBeamAt(e.x)}),ux=e.x1*a.fx+e.z1*a.rx,uy=e.x1*a.fy+e.z1*a.ry,V=Math.max(0,-(vx*ux+vy*uy));
     const b=e.D*.3536,w=(Math.sqrt(V*V+4*K/(b*b))-V)/2,level=P.waveHeightAt(at.x,at.y,s.time);
-    // Astern the hull stands in the way: the race parts round the stern and
-    // runs forward along both sides.
-    const part=e.astern?(this.turn=-(this.turn||1)):0,fan=(this.random()-.5)*.14+this.sway(s.time)*(1-.6*limit(V/4))+part*(.20+.16*this.random()),c=Math.cos(fan),d=Math.sin(fan);
+    // Astern the hull stands in the way: the race is thrown up and out against
+    // her stern, boils there and runs forward along both sides.
+    const fan=(this.random()-.5)*.14+this.sway(s.time)*(1-.6*limit(V/4))+part*(.38+.80*this.random()),c=Math.cos(fan),d=Math.sin(fan);
     this.lengths.add({x:at.x-vx*late,y:at.y-vy*late,z:Math.max(.05,level-at.z),ux:ux*c-uy*d,uy:uy*c+ux*d,K,V,b,b0:b,v:w,rise:e.rise,wx:0,wy:0,
       // The air it holds, as thick as it looks from above: the same all the way
       // along a jet from a standstill, thinner the faster she runs away from it.
-      air:e.air*b*b*(w+V),up:0,follow:e.astern?0:(e.follow??.36*this.actor.model.length),life:60,seed:this.random(),under:!!e.astern});
+      air:(e.astern?1.4:1)*e.air*b*b*(w+V),up:0,lift:e.astern?.80:.21,follow:e.astern?.12*this.actor.model.length:.36*this.actor.model.length,life:60,seed:this.random(),under:!!e.astern,wild:e.astern?1.8:1});
   }
   // The race does not point one way for long: it swings slowly from side to side,
   // never twice alike, so its edges bulge and draw back.
@@ -94,14 +94,14 @@ class Race{
       // It climbs, and the air in it lifts it, until it runs along the surface.
       // Behind a hull under way the water closes upwards along the run of her stern.
       const passed=Math.min(q.follow,q.V*dt);q.follow-=passed;
-      q.z=Math.max(.42*q.b,q.z-(q.rise*q.v+.10)*dt-.21*passed);
+      q.z=Math.max(.42*q.b,q.z-(q.rise*q.v+.10)*dt-q.lift*passed);
       const over=(q.b-q.z)/q.b;q.up=smooth(-.10,.42,over);
       if(q.under||q.age<1.5){
         // Under the hull nothing can come up. It is led out to the side.
         const dx=q.x-s.x,dy=q.y-s.y,X=dx*a.fx+dy*a.fy,Z=dx*a.rx+dy*a.ry,M=actor.model.hullSections;
         if(X>M[0][0]&&X<M.at(-1)[0]){
           const half=actor.halfBeamAt(X),in_=half+.25*q.b-Math.abs(Z);
-          if(in_>0){const side=Math.sign(Z)||1,push=Math.min(in_,q.v*.55*dt);q.x+=a.rx*side*push;q.y+=a.ry*side*push;q.up*=smooth(half*.9,half+.2,Math.abs(Z));}
+          if(in_>0){const side=Math.sign(Z)||1,push=Math.min(in_,q.v*(q.under?1.1:.55)*dt);q.x+=a.rx*side*push;q.y+=a.ry*side*push;q.up*=smooth(half*.9,half+.2,Math.abs(Z));}
         }
       }
       // A quay turns the race aside. It runs along the wall and heaps up there.
@@ -123,7 +123,7 @@ class Race{
       // An eddy as wide as the race turns over once while it runs its own
       // width. Those that turn upwards at the surface make a dome.
       if(q.up>.05){
-        const each=6*q.v*(q.v+q.V)*EVERY/(q.b*q.b)*q.up;
+        const each=q.wild*6*q.v*(q.v+q.V)*EVERY/(q.b*q.b)*q.up;
         if(this.random()<each*dt){
           const u=this.random(),w=q.v*(.34+.80*u*u);
           this.dome(q,w,q.b*(.20+.62*Math.pow(this.random(),1.8)),(this.random()+this.random()-1)*1.25*q.b,(this.random()-.5)*q.b);
