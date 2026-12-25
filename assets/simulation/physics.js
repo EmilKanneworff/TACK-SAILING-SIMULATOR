@@ -1194,6 +1194,10 @@ function bladeYawDamping(c,cg,parts){
 }
 // Translate and rotate about the instantaneous centre of mass. Forces and
 // moments arrive about the hull origin in the same convention as pointMotion.
+// Heel and heading are the same turn for a boat that stands on her bow or stern.
+// Closer to upright than this, the cosine of 75.5 degrees, the split between them
+// grew without limit and her numbers ran away within a second.
+const ON_END=.25;
 function integrateMass(s,dt,mass,cg,originInertia,force,moment,waterInertia,balance,motion){
  // A sailor in the water or climbing the hull pushes on the sea, not on the
  // boat. Their weight still counts, but their movement gives it no speed.
@@ -1233,7 +1237,7 @@ function integrateMass(s,dt,mass,cg,originInertia,force,moment,waterInertia,bala
  const pitchAboutCG=moment.pitch-originMoment.pitch,rollAboutCG=moment.roll-originMoment.roll;
  // The heel axis is pitched. Its moment already contains a projection
  // of the vertical moment, which must be removed to recover the spatial torque.
- const along=(rollAboutCG-frame.sp*yawTorque)/(Math.sign(frame.cp||1)*Math.max(.001,Math.abs(frame.cp)));
+ const along=(rollAboutCG-frame.sp*yawTorque)/(Math.sign(frame.cp||1)*Math.max(ON_END,Math.abs(frame.cp)));
  const torque=toLocal(frame,{x:along*axis.fx+pitchAboutCG*axis.rx,y:along*axis.fy+pitchAboutCG*axis.ry,z:yawTorque});
  const zero={x:0,y:0,z:0};
  const internal=motion?internalAngularMomentum(motion.points,adrift?motion.points:motion.before,cg,dt,motion.boomInertia*s.boomRate):zero;
@@ -1259,7 +1263,7 @@ function integrateMass(s,dt,mass,cg,originInertia,force,moment,waterInertia,bala
   balance.internalMomentum=internal;
  }
  const nextAxis=axes(s.theta),nextFrame=rotationFrame(s,nextAxis);
- s.heelRate=(spin.x*nextAxis.fx+spin.y*nextAxis.fy)/Math.max(.001,nextFrame.cp);
+ s.heelRate=(spin.x*nextAxis.fx+spin.y*nextAxis.fy)/Math.max(ON_END,nextFrame.cp);
  s.pitchRate=spin.x*nextAxis.rx+spin.y*nextAxis.ry;
  s.omega=spin.z-s.heelRate*nextFrame.sp;
  const next=bodyOffset(s,cg),nextDrift=bodyOffset(s,rate);
