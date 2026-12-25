@@ -668,7 +668,12 @@ test('releasing the manual gennaker sheet spills its load while the sail stays h
 });
 
 test('the Laser pitches more often and far harder in pure chop than in long swell', () => {
-  const sim = createSimulation(), P = sim.physics, starts = [-9500, -10500, -12000];
+  // Ten places at sea, since three gave from 1.9 to 3 times by chance. With her
+  // sailor sitting still a metre of pure chop turns her over from every fourth or
+  // fifth place, 5 of 24 on the hull that hopped and 6 of 24 on this one. None of
+  // these ten is such a place on either.
+  const sim = createSimulation(), P = sim.physics;
+  const starts = [-5460, -6190, -7650, -9500, -9840, -10500, -12030, -12760, -14220, -16410];
   const pitching = chop => {
     const field = { boatId: 'laser', shelter: false, speed: 10, direction: 270,
       waveHeight: 1, chop, gusts: 0, autoBalance: false };

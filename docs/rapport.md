@@ -74,7 +74,7 @@ Runden 25. december. Ni scener blev taget fra rigtige film og stillet op med sam
 | 2 | Bovbølgen var for lille og tynd | Vandet blev kastet op, men faldt ikke over, og højden var kun en fjerdedel af, hvad farten kræver | Bølgen vælter over og følger skrogsiden, og hvor vandet falder ned, bliver det liggende som to brede hvide arme bag båden. Hvor skroget møder vandet, står den så højt, som et skrog med den form rejser den ved den fart (Noblesse m.fl. 2008: 2,2/(1+F) gange V² tan a/(g cos a)) | Der flyver stadig færre løse dråber end på fotoet |
 | 3 | Skroget lå oven på vandet | Vandet stod stille ved stævnen | Vandet løfter sig, bryder og efterlader våd kant | For lidt tyndt skum bag den første bølge |
 | 4 | Vandet var næsten sort | Halvdelen af himlens lys forsvandt i billedets lyskurve | Himlen spejles i de små bølger. Ejeren valgte den mørke farve | Rigtigt vand er lysere i gråvejr |
-| 5 | Skumtoppe som løse pletter | Skum fulgte et mønster og ikke bølgerne | Skum opstår, hvor en kort bølge brækker, og dækker det, [Callaghan m.fl. 2008](https://data-ww3.ifremer.fr/BIB/Callaghan_etal_GRL2008.pdf) har målt | De fine striber bag en brydende bølge |
+| 5 | Skumtoppe som løse pletter | Skum fulgte et mønster og ikke bølgerne | Skum opstår, hvor en kort bølge brækker, og dækker det, [Callaghan m.fl. 2008](https://data-ww3.ifremer.fr/BIB/Callaghan_etal_GRL2008.pdf) har målt. Skummet bliver liggende på vandet og tynder ud, mens bølgen løber videre | På lav grafik følger skummet bølgen |
 | 6 | Bådene vippede for hurtigt | Vandet, skroget flytter med sig, vejede ingenting | Hver skive af skroget bærer og kaster sit eget vand. Turbådens vip tager 2,1 s mod 1,4, Laserens 1,1 mod 0,7 | Foilbådene vipper på den gamle måde |
 | 7 | Kølvandet var for kort | Foilernes luft og færgens spor blev tegnet som korte bånd | Lang, hvid stribe efter foilerne, og færgens spor følger svinget | Sporet efter AC75 er bredere på film |
 | 8 | Havnen spejlede ikke | Småbølgerne i havnen var for korte og matte | Bølger på en tredjedel meter, som 100 meter vand i 3 m/s giver. Kontrasten ved Lillebjørns kaj er 7,4 mod fotoets 9,7 % og var 5,4 | Masterne er mindre skarpe |
@@ -85,6 +85,11 @@ Runden 25. december. Ni scener blev taget fra rigtige film og stillet op med sam
 | 13 | Både i havn stod helt stille | Ingen tove og intet at rykke i | Tove til pullert, ring eller pæl, som hænger efter deres længde | Kajen er tom, og bådene ligger 3-4° skævt |
 | 14 | Vindstød kunne ikke ses på vandet | Mønsteret var for bredt og svagt | Mørke, krusede felter følger det vindfelt, som sejlene mærker | Felterne er svagere end på film |
 | 15 | Dækket var tomt og tørt | Intet løst grej og ingen spor af vand | Tove i bunker, våde pletter og lys fra vandet på skroget | Ingen tasker, og tøjet bliver ikke vådt |
+| 16 | Laserens sejler lå fladt med hånden ved ansigtet | Kroppen fulgte kun rælingen, og hænderne havde intet at holde i | Strakte ben, ryggen bagud, hovedet oppe og hænderne om rorpind og skøde, målt på film | Fingrene lukker ikke helt om rorpinden |
+| 17 | Skummet lå som strøet salt i kuling | Vinden flyttede skummet, men samlede det ikke | Fra ca. 12 m/s samles det gamle skum i tynde tråde langs vinden, som [vindstyrke 7 og 8](https://www.weather.gov/media/marine/SeaState.pdf) beskrives | Fygende vand fra toppene mangler |
+| 18 | Hele kølvandet var ét skumtæppe, når båden planer | Skummet bag hækken blev tegnet i skrogets fulde bredde | To tykke arme udenfor, mørkt vand bag hækken og en smal stribe fra hver side, som på film af J/99 og J/70 | Armenes yderkant er for lige |
+
+Nr. 16-18 blev fundet til sidst, da alle både blev sejlet i let og hård vind.
 
 Vandet fra propellen vælder nu op i flade, runde skiver som kogende vand i stedet for små bjerge.
 

@@ -2008,6 +2008,8 @@ class SailingScene {
       }
       ${global.SailingFoamMap.shader}
       ${global.SailingFoamMap.caps}
+      uniform float foamRows;
+      ${global.SailingFoamMap.rows}
       ${global.TackSlowWake.shader}
       // Mean Fresnel reflectance of a rough surface (Bruneton et al. 2010).
       float roughFresnel(float facing,float sigma){
@@ -2130,6 +2132,8 @@ class SailingScene {
           lumps=tornWater(onFoam+vec2(time*.07,0.),6.1,0.);
           grain=tornWater(vec2(onFoam.y,-onFoam.x)+.05*lumps.zw+vec2(0.,time*.05),1.9,0.);grain.zw=vec2(-grain.w,grain.z);
           float close=1.-smoothstep(20.,90.,distanceToEye);
+          // Only a propeller drives water down so that it wells up again. It
+          // leaves the water smooth as well, which a wave or a bow does not.
           if(stirred>.03&&laid.w>.2&&close>0.){
             // Small and quick where the race comes up, wide and slow astern.
             float racing=smoothstep(.10,.55,laid.x);
@@ -2285,6 +2289,14 @@ class SailingScene {
         if(churned){
           float blurred=smoothstep(25.,120.,distanceToEye),white=clamp(max(laid.x*1.06,laid.y*.80),0.,.97),fresh=clamp(laid.x*1.6/max(.05,white),0.,1.);
           vec4 speck=waterDetail>.8?tornWater(onFoam.yx+.03*grain.zw,.61,0.):vec4(0.);
+          // A strong wind pulls the net out into long threads along itself.
+          float pulled=foamRows*(1.-fresh);
+          if(pulled>.01){
+            vec2 alongWind=vec2(dot(onFoam,vec2(-detailAxis.y,detailAxis.x)),.20*dot(onFoam,detailAxis))+.05*lumps.zw;
+            float kept=1.-.85*pulled,even=1./sqrt(kept*kept+.7225*pulled*pulled);
+            grain.y=(kept*grain.y+.85*pulled*tornWater(alongWind,1.7,0.).y)*even;
+            if(waterDetail>.8)speck.y=(kept*speck.y+.85*pulled*tornWater(alongWind+.37,.62,0.).y)*even;
+          }
           // Fresh foam lies in clumps. Old foam is a net of threads that hang
           // together, with pale water full of fine air in the meshes.
           vec3 share=mix(vec3(.30,.84,.45),vec3(.66,.60,.42),fresh);
@@ -2299,7 +2311,16 @@ class SailingScene {
           color=mix(color,froth,cover*thick);
         }
         // From a fresh breeze the foam gathers in thin lines along the wind.
-        if(air.z>7.5&&distanceToEye<240.){
+        if(foamReady>.5&&waterDetail>.6){
+          // The picture of the foam holds the streaks near the boat. Beyond it
+          // lies what a long blow has left there.
+          float beyond=foamRows>0.&&distanceToEye<420.?1.-foamKept(vWorld.xz)*(1.-smoothstep(130.,190.,distanceToEye)):0.;
+          if(beyond>0.){
+            float lies=foamSettled(onFoam,capsHere),net=tornWater(vec2(dot(onFoam,vec2(-detailAxis.y,detailAxis.x)),mix(1.,.20,foamRows)*dot(onFoam,detailAxis)),4.3,0.).y;
+            float cover=mix(smoothstep(-.6,.6,net-foamLevel(clamp(.8*lies,.001,.9))),.8*lies,smoothstep(40.,150.,distanceToEye))*smoothstep(.02,.10,lies);
+            color=mix(color,vec3(.80,.86,.87)*(.36+.44*sunStrength)*light,cover*.42*beyond*(1.-smoothstep(120.,420.,distanceToEye)));
+          }
+        }else if(air.z>7.5&&distanceToEye<240.){
           // The crests in the sample run across its first axis, so turned a
           // quarter it holds long narrow lines.
           vec2 row=vec2(dot(vWorld.xz+.8*vSlope,vec2(-detailAxis.y,detailAxis.x))*.092,dot(vWorld.xz,detailAxis)*.0426-windChopDrift.x);
@@ -4600,6 +4621,7 @@ class SailingScene {
     const {capacity:n,rails}=geometry.userData,time=s.time;
     const life=foil?11:19,weight=this.isYacht&&!this.model.racingYacht?1.28:this.isCat?1.13:1;
     aa.fill(0);
+    const ages=geometry.userData.ages??=new Float32Array(n*8),counts=geometry.userData.counts=[];
     let indexCount=0;
     for(const [side,samples] of paths.entries()){
       // Well astern every second sample carries the same smooth curve.
@@ -4607,6 +4629,7 @@ class SailingScene {
         ||samples[i-1].segment!==p.segment||samples[i+1]?.segment!==p.segment):samples;
       const head=heads[side],prepend=head&&track[0]&&head.segment===track[0].segment&&Math.hypot(head.x-track[0].x,head.y-track[0].y)>.04?1:0;
       const sign=side%2?1:-1,length=Math.min(track.length+prepend,n);
+      counts[side]=length<2?0:length;
       if(length<2)continue;
       let segment=null,ended=0,fromEnd=0;
       for(let i=0;i<length;i++){
@@ -4657,7 +4680,7 @@ class SailingScene {
         const orbitalTime=omega?Math.sin(omega*age)/omega:0;
         const driftX=(point.driftX||0)*age+(point.orbitalX||0)*orbitalTime;
         const driftY=(point.driftY||0)*age+(point.orbitalY||0)*orbitalTime;
-        const start=(side*n+i)*rails;
+        const start=(side*n+i)*rails;ages[side*n+i]=age;
         // Foam is drawn out along the track. These coordinates belong to the
         // water that was passed, so the threads lie still as the boat runs on.
         const run=(point.serial??0)*(point.spacing??1)+(i<prepend?Math.hypot(head.x-track[0].x,head.y-track[0].y):0);
@@ -4998,7 +5021,8 @@ class SailingScene {
     const {uniforms}=this.wakeMesh.material;
     uniforms.time.value=time;uniforms.density.value=this.scene.fog.density;
     uniforms.light.value=clamp(.67+this.waterUniforms.sunStrength.value*.26,.64,1);
-    this.wakeMesh.visible=!sea.layers.has('koelvand')&&!this.foamMap.covers(this);
+    const laid=this.foamMap.trails(this);
+    this.wakeMesh.visible=!sea.layers.has('koelvand')&&!laid&&!this.foamMap.covers(this);
     const foamed=this.foamMap.covers(this);
     this.fleetWakeMesh.visible=!sea.layers.has('koelvand')&&this.graphicsProfile.id!=='minimum';
     if(this.fleetWakeMesh.visible){
@@ -5011,7 +5035,7 @@ class SailingScene {
     this.contactFoam.visible=!sea.layers.has('kontakt');
     this.foilWakeMesh.visible=this.isFoiler&&!this.foamMap.on&&!sea.layers.has('foilspor');
     this.foamPoints.visible=this.graphicsProfile.id!=='minimum'&&!sea.layers.has('sproejt');
-    if(this.wakeMesh.visible){
+    if(this.wakeMesh.visible||laid){
       const paths=sea.foamPaths(fx);
       this.writeFoamRibbon(this.wakeGeometry,paths.map(p=>p.track),s,env,false,paths.map(p=>p.head));
     }
