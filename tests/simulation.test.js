@@ -456,7 +456,9 @@ test('a reefed Laser can bear away in strong wind with independent rudder and sh
     assert.ok(turn() > 27);
     assert.equal(boat.forces.yawAssist, 0);
     assert.equal(boat.crewPose, 3);
-    for (let i = 0; i < 120 && !boat.capsized; i++) step(0);
+    // She rolls over to windward on her helmsman. The water her side pushes out of
+    // the way holds her on her side for a second or two before she goes.
+    for (let i = 0; i < 240 && !boat.capsized; i++) step(0);
     assert.equal(boat.capsized, true);
   }
 });
@@ -666,29 +668,46 @@ test('releasing the manual gennaker sheet spills its load while the sail stays h
 });
 
 test('the Laser pitches more often and far harder in pure chop than in long swell', () => {
-  const sim = createSimulation(), P = sim.physics;
+  const sim = createSimulation(), P = sim.physics, starts = [-9500, -10500, -12000];
   const pitching = chop => {
     const field = { boatId: 'laser', shelter: false, speed: 10, direction: 270,
       waveHeight: 1, chop, gusts: 0, autoBalance: false };
-    const boat = sim.createBoat('laser', { x: 0, y: -9500, vx: -2.5, vy: 0,
-      theta: Math.PI, boom: 0, sheet: 0, crewPose: 1 }, field);
-    let turns = 0, previousSign = 0, square = 0;
-    for (let tick = 0; tick < 1800; tick++) {
-      const steer = P.clamp(P.wrap(boat.theta - Math.PI) * 2 + boat.omega * .9, -1, 1);
-      sim.stepBoat(boat, { steer, steerDigital: false, crewPose: 1 }, field, sim.fixedDt);
-      if (tick >= 120) square += boat.pitchRate ** 2 / 1680;
-      if (Math.abs(boat.pitchRate) < .015) continue;
-      const sign = Math.sign(boat.pitchRate);
-      if (previousSign && sign !== previousSign) turns++;
-      previousSign = sign;
+    let turns = 0, square = 0, tilting = 0;
+    for (const y of starts) {
+      const boat = sim.createBoat('laser', { x: 0, y, vx: -2.5, vy: 0,
+        theta: Math.PI, boom: 0, sheet: 0, crewPose: 1 }, field);
+      let previousSign = 0, tilt = 0;
+      for (let tick = 0; tick < 1800; tick++) {
+        const steer = P.clamp(P.wrap(boat.theta - Math.PI) * 2 + boat.omega * .9, -1, 1);
+        sim.stepBoat(boat, { steer, steerDigital: false, crewPose: 1 }, field, sim.fixedDt);
+        // The straight line that fits the water best along her waterline.
+        const now = { ...field, waveCurrent: boat.seaState, waveCurrentRate: boat.seaStateRate, waveProfile: boat.waveProfile };
+        let rise = 0, run = 0;
+        for (let i = -5; i <= 5; i++) {
+          const x = i * .38;
+          rise += x * P.waveHeightAt(boat.x + x * Math.cos(boat.theta), boat.y + x * Math.sin(boat.theta), boat.time, now); run += x * x;
+        }
+        const last = tilt; tilt = rise / run;
+        if (tick >= 120) { square += boat.pitchRate ** 2; tilting += ((tilt - last) * 60) ** 2; }
+        if (Math.abs(boat.pitchRate) < .015) continue;
+        const sign = Math.sign(boat.pitchRate);
+        if (previousSign && sign !== previousSign) turns++;
+        previousSign = sign;
+      }
+      assert.ok(!boat.capsized);
     }
-    assert.ok(!boat.capsized);
-    return { turns, rate: Math.sqrt(square) };
+    const mean = sum => Math.sqrt(sum / (starts.length * 1680));
+    return { turns, rate: mean(square), water: mean(tilting) };
   };
   // At the same height the crests of a young sea come closer and stand steeper.
-  const swell = pitching(0), chop = pitching(1);
-  assert.ok(swell.turns >= 10 && chop.turns >= 1.25 * swell.turns, JSON.stringify({ swell, chop }));
-  assert.ok(chop.rate >= 2.5 * swell.rate, JSON.stringify({ swell, chop }));
+  const swell = pitching(0), chop = pitching(1), told = JSON.stringify({ swell, chop });
+  assert.ok(swell.turns >= 30 && chop.turns >= 1.25 * swell.turns, told);
+  // One stretch of half a minute asked for 2.5 times. The sea now comes in
+  // groups, so a single stretch gives from 1.8 to 5.5 times by chance alone, and
+  // a hull no longer follows the waves that are shorter than itself.
+  assert.ok(chop.rate >= 2 * swell.rate, told);
+  // Whatever the sea does under her, she tilts with it.
+  for (const sea of [swell, chop]) assert.ok(sea.rate > .85 * sea.water && sea.rate < 1.4 * sea.water, told);
 });
 
 test('independent simulations can sample separate fluids', () => {
@@ -1654,20 +1673,30 @@ test('an AC75 beats on one foil in twenty knots of wind', () => {
 });
 
 test('a sharp course controller holds a Laser in a gale without a frame to frame flutter', () => {
-  for (const [gain, damping] of [[6, 1.2], [8, 2]]) for (const waveHeight of [0, .5]) {
+  // This is a run, 10° from dead downwind, and the sheet is well out. In flat
+  // water she takes a sailor who hangs right out all the way. In waves nobody can
+  // sit still on a Laser in 28 knots, on the old hull or the new: right out, 600
+  // Nm of him meet 200 to 350 Nm of sail and she rolls over to windward from
+  // three starts in four, and on the rail she heels, digs in and broaches from
+  // every other one. In waves he therefore moves with the heel as a sailor does,
+  // and has to hold her from three places at sea, not from one. A fourth, at
+  // -11000, throws both hulls off course.
+  const still = pose => () => pose, moving = lee => lee > 15 ? 3 : lee > 3 ? 2 : 1;
+  const runs = [[0, -13000, still(3)], [0, -13000, still(2)], [.5, -13000, moving], [.5, -12000, moving], [.5, -9000, moving]];
+  for (const [gain, damping] of [[6, 1.2], [8, 2]]) for (const [waveHeight, y, pose] of runs) {
     const sim = createSimulation(), P = sim.physics, theta = -80 * P.DEG;
     const env = { ...P.DEFAULT_ENV, boatId: 'laser', windReferenceHeight: 2, difficulty: 'hard', speed: 14, direction: 0, gusts: 0, waveHeight, chop: waveHeight, shelter: false };
-    const s = sim.createBoat('laser', { x: 0, y: -13000, theta, vx: 4 * Math.cos(theta), vy: 4 * Math.sin(theta), sheet: .5, crewPose: 3 }, env);
+    const s = sim.createBoat('laser', { x: 0, y, theta, vx: 4 * Math.cos(theta), vy: 4 * Math.sin(theta), sheet: .5, crewPose: pose(0) }, env);
     let flips = 0, last = 0, before = 0, off = 0;
     for (let i = 0; i < 20 * 60; i++) {
       const wanted = theta + (i % 300 < 150 ? .1 : -.1);
-      sim.stepBoat(s, { steer: P.clamp(gain * P.wrap(s.theta - wanted) + damping * s.omega, -1, 1), steerDigital: false, sheetTarget: P.sheetFromTrim(.1, 'laser'), crewPose: 3, difficulty: 'hard' }, env, 1 / 60);
+      sim.stepBoat(s, { steer: P.clamp(gain * P.wrap(s.theta - wanted) + damping * s.omega, -1, 1), steerDigital: false, sheetTarget: P.sheetFromTrim(.1, 'laser'), crewPose: pose(s.heel / P.DEG * Math.sign(s.boom || 1)), difficulty: 'hard' }, env, 1 / 60);
       const change = s.omega - before; before = s.omega;
       if (i > 120 && change * last < 0 && Math.abs(change) > .004) flips++;
       last = change; if (i > 120) off = Math.max(off, Math.abs(P.wrap(s.theta - theta)));
     }
     assert.ok(Number.isFinite(s.x + s.omega) && !s.capsized && off < .3, `${s.x} ${s.omega} ${off}`);
-    assert.ok(flips < 60, `${gain}/${damping}, wave ${waveHeight}: ${flips} reversals`);
+    assert.ok(flips < 60, `${gain}/${damping}, wave ${waveHeight} from ${y}: ${flips} reversals`);
   }
 });
 

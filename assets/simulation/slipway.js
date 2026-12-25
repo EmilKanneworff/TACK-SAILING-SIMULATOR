@@ -24,6 +24,8 @@ const S={
  // Lamps and bollards that stand there: u, v and how thick they are.
  posts:[[-3.1,11.1,.15],[-3.2,-20.9,.15],[-44.9,-5.2,.15],[-.45,22.1,.25],[-.45,11.1,.25],[-.5,-10.9,.25],[-.5,-21.9,.25]]
 };
+// Cleats on the jetty, u and v. The first takes the bow line.
+S.cleats=[[21.65,3.82],[17.80,3.82],[14.00,3.82],[20.80,5.56],[15.60,5.56],[9.50,5.56]];
 S.waterline=S.top/S.fall;S.angle=Math.atan(S.fall);
 S.local=(x,y)=>{const a=x-S.x,b=y-S.y;return {u:a*OUT.x+b*OUT.y,v:a*OUT.y-b*OUT.x};};
 S.world=(u,v)=>({x:S.x+u*OUT.x+v*OUT.y,y:S.y+u*OUT.y-v*OUT.x});
@@ -36,6 +38,8 @@ S.height=(x,y)=>{
  return Math.abs(v)<=S.half?ramp:Math.max(ramp,u<=S.wall.to?S.wall.top:S.wall.kerb);
 };
 S.near=(x,y,reach)=>{const {u,v}=S.local(x,y);return u>-reach&&u<S.end+reach&&Math.abs(v)<S.wall.at+reach;};
+// The gap in the quay, where nothing else can stand.
+S.over=(x,y)=>{const {u,v}=S.local(x,y);return Math.abs(v)<S.wall.at+1.2&&u>-8&&u<3;};
 // What a hull meets at the surface: the walls, and the jetty from end to end.
 S.edges=()=>{
  const w=S.wall,j=S.jetty,line=(id,u,v,p,q,half,what)=>[id,...Object.values(S.world(u,v)),...Object.values(S.world(p,q)),half,what];

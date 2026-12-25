@@ -23,10 +23,6 @@
       add('thruster',[x,p.bowPosition.y,z*.9],[x,.75,z],.32);
       add('moor',[-5.72,1.95,side*1.8],[-5.72,2.25,side*1.8],.24);
     }
-    // The lines to the quay hang in the scene, each a rod with a middle and a length.
-    const T=scene.T,end=new T.Vector3();
-    for(const line of f.lines)if(line.visible){line.updateWorldMatrix(true,false);
-      const [a,b]=[-.5,.5].map(y=>end.set(0,y,0).applyMatrix4(line.matrixWorld).toArray());list.push({part:'moor',a,b,r:.12,world:true});}
     return list;
   }
 

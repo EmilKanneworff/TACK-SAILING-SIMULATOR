@@ -27,7 +27,7 @@ class SlowWake{
     if(this.strength<.04||s.capsized){u.slowWakeHulls.value=0;return;}
     const offsets=actor.isCat?m.hullOffsets:[0],stem=m.hullSections?.at(-1)?.[0]??m.length*.46;
     offsets.slice(0,HULLS).forEach((z,i)=>u.slowWakeAt.value[i].set(s.x+stem*a.fx+z*a.rx,-(s.y+stem*a.fy+z*a.ry),a.fx,-a.fy));
-    // In a turn the pattern lies along the track behind her.
+    // One over the radius of the turn she is in.
     u.slowWakeRun.value.set(Math.max(.4,V),m.length,this.strength,limit(-(s.omega||0)/Math.max(.4,V),-.12,.12));
     u.slowWakeHulls.value=Math.min(HULLS,offsets.length);
   }
@@ -60,9 +60,16 @@ const shader=`
       if(i>=slowWakeHulls)break;
       vec2 d=p-slowWakeAt[i].xy,f=slowWakeAt[i].zw,r=vec2(-f.y,f.x);
       float back=-dot(d,f),side=dot(d,r),k0=9.81/(slowWakeRun.x*slowWakeRun.x);
-      if(back<0.||back>16.+slowWakeRun.x*22.)continue;
-      side-=.5*slowWakeRun.w*back*back;
-      if(abs(side)>.36*back)continue;
+      // In a turn she has come along an arc. The pattern lies along it: how far
+      // back is counted round the arc, and the side is out from it.
+      float bend=slowWakeRun.w;
+      if(abs(bend)>.002){
+        float wide=1./abs(bend),toward=sign(bend);vec2 spoke=vec2(back,wide-toward*side);
+        float round_=atan(spoke.x,spoke.y);
+        side=toward*(wide-length(spoke));back=wide*round_;
+        float c=cos(round_),s=toward*sin(round_);vec2 ahead=f;f=ahead*c-r*s;r=r*c+ahead*s;
+      }
+      if(back<0.||back>16.+slowWakeRun.x*22.||abs(side)>.36*back)continue;
       float port=sign(side);vec4 px=vec4(-dot(dx,f),port*dot(dx,r),-dot(dy,f),port*dot(dy,r));
       // The stem starts one pattern and the stern another, with the trough first.
       vec2 own=kelvin(back,abs(side),k0,px)*exp(-back/(8.+slowWakeRun.x*14.));

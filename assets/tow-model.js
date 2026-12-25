@@ -881,7 +881,7 @@
     kit.as(.9);for(let u=S.wall.to+1;u<j.to;u+=1.45){kit.block(u,.52,a-.045,.20,.92,.09,'#17191a',{r:.03});for(const y of [.24,.80])kit.box(u,y,a-.091,.05,.05,.006,'#5b6265');}
     for(const v of [a+.02,b-.02])kit.block(j.to+.075,.55,v,.10,.85,.20,'#17191a',{r:.03});
     // Cleats. The first is where the bow line is made fast.
-    for(const u of [j.to-.35,j.to-4.2,j.to-8.0])cleat(kit,u,j.deck,a+.12);for(const u of [j.to-1.2,j.to-6.4,j.to-12.5])cleat(kit,u,j.deck,b-.14);
+    for(const [u,v] of S.cleats)cleat(kit,u,j.deck,v);
     // A ladder on the outside.
     const lu=j.to-3.0,lv=b+.10;kit.as(.5,.1);for(const s of [-1,1]){pipe(kit,[[lu+s*.21,-.9,lv],[lu+s*.21,j.deck+.52,lv],[lu+s*.21,j.deck+.52,lv-.30],[lu+s*.21,j.deck,lv-.30]],.020,'#c9b23a',{round:.12,sides:6,caps:false});}for(let k=0;k<6;k++)kit.rod([lu-.21,-.72+k*.30,lv],[lu+.21,-.72+k*.30,lv],.014,k<2?'#6f6c34':'#c9b23a',6);
     // Rail beside the steps.

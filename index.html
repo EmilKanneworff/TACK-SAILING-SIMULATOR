@@ -1556,6 +1556,7 @@ if(typeof module!=='undefined'&&module.exports)module.exports=SailingMap;
 <script src="assets/laser-detail.glb.js"></script>
 <script src="assets/laser-detail.js"></script>
 <script src="assets/laser-model.js"></script>
+<script src="assets/deck-life.js"></script>
 <script src="assets/boat-details.js"></script>
 <script src="assets/yacht-detail.js"></script>
 <script src="assets/foiler-detail.js"></script>
@@ -1592,11 +1593,13 @@ if(typeof module!=='undefined'&&module.exports)module.exports=SailingMap;
 <script src="assets/surface-textures.js"></script>
 <script src="assets/scene-resources.js"></script>
 <script src="assets/water-detail.js"></script>
+<script src="assets/short-sea.js"></script>
 <script src="assets/breaking-foam.js"></script>
 <script src="assets/hull-water.js"></script>
 <script src="assets/foam-map.js"></script>
 <script src="assets/slow-wake.js"></script>
 <script src="assets/spray-sheet.js"></script>
+<script src="assets/bow-roller.js"></script>
 <script src="assets/film.js"></script>
 <script src="assets/ultra.js"></script>
 <script>
@@ -1770,20 +1773,23 @@ class SailingScene {
     const bathymetryMap=new T.DataTexture(depth.data(),depth.width,depth.height,T.RGBAFormat);
     bathymetryMap.minFilter=bathymetryMap.magFilter=T.LinearFilter;bathymetryMap.needsUpdate=true;
     const sky=this.sky.material.uniforms;
-    this.waterUniforms={...this.hullWater.uniforms,...this.foamMap.uniforms,...this.slowWake.uniforms,skyPhoto:{value:sky.skyPhoto.value},skyOvercast:{value:sky.skyOvercast.value},overcastMix:sky.overcastMix,photoMix:sky.photoMix,skyBlue:sky.top,skyCloud:sky.cloudColor,cloudCover:sky.cover,windFieldFrom:{value:null},windFieldTo:{value:null},windFieldBlend:{value:0},windFieldEnabled:{value:0},windSeedPhase:{value:0},waveShelterEnabled:{value:0},waveExposureFrom:{value:null},waveExposureTo:{value:null},waveFrom:{value:new T.Vector3(0,1,1)},waveTo:{value:new T.Vector3(0,1,1)},waveBlend:{value:1},waveWindAngles:{value:new T.Vector2()},waveSpread:{value:new T.Vector2(1,1)},seaRipples:{value:1},waveCoupled:{value:new T.Vector2()},windWaveScale:{value:1},waveFlow:{value:new T.Vector2(0,1)},rippleNormals:{value:global.SailingWaterDetail.texture(T)},detailAxis:{value:new T.Vector2(0,1)},detailShare:{value:1},whitecap:{value:new T.Vector3(1,0,1)},bathymetryMap:{value:bathymetryMap},waterView:{value:0},brightest:{value:2.30},boatShade:{value:null},boatShadeMatrix:{value:new T.Matrix4()},boatShadeOn:{value:0},time:{value:0},sea:{value:.4},windSpeed:{value:5},windDirection:{value:0},gustStrength:{value:.2},rain:{value:0},fogDensity:{value:.0018},sunStrength:{value:1},sunTint:{value:new T.Color('#fff0d6')},
+    this.waterUniforms={...this.hullWater.uniforms,...this.foamMap.uniforms,...this.slowWake.uniforms,skyPhoto:{value:sky.skyPhoto.value},skyOvercast:{value:sky.skyOvercast.value},overcastMix:sky.overcastMix,photoMix:sky.photoMix,skyBlue:sky.top,skyCloud:sky.cloudColor,cloudCover:sky.cover,windFieldFrom:{value:null},windFieldTo:{value:null},windFieldBlend:{value:0},windFieldEnabled:{value:0},windSeedPhase:{value:0},gustShift:{value:new T.Vector2()},waveShelterEnabled:{value:0},waveExposureFrom:{value:null},waveExposureTo:{value:null},waveFrom:{value:new T.Vector3(0,1,1)},waveTo:{value:new T.Vector3(0,1,1)},waveBlend:{value:1},waveWindAngles:{value:new T.Vector2()},seaRipples:{value:1},waveCoupled:{value:new T.Vector2()},windWaveScale:{value:1},waveFlow:{value:new T.Vector2(0,1)},rippleNormals:{value:global.SailingWaterDetail.texture(T)},...(this.shortSea=new global.TackShortSea.ShortSea(this.renderer,T)).uniforms,detailAxis:{value:new T.Vector2(0,1)},detailShare:{value:1},whitecap:{value:new T.Vector3(1,0,1)},bathymetryMap:{value:bathymetryMap},waterView:{value:0},brightest:{value:2.30},boatShade:{value:null},boatShadeMatrix:{value:new T.Matrix4()},boatShadeOn:{value:0},time:{value:0},sea:{value:.4},windSpeed:{value:5},windDirection:{value:0},gustStrength:{value:.2},rain:{value:0},fogDensity:{value:.0018},sunStrength:{value:1},sunTint:{value:new T.Color('#fff0d6')},
       sunDir:{value:this.V(-.45,.72,-.52).normalize()},nearColor:{value:new T.Color('#138c96')},deepColor:{value:new T.Color('#277b98')},horizonColor:{value:new T.Color('#c1e1e6')},seaDeep:{value:new T.Vector3()},seaSun:{value:new T.Vector3()},seaShoal:{value:new T.Vector3()},hullInverse:{value:new T.Matrix4()},hullBounds:{value:new T.Vector4(-2.1,2.2,.685,.222)},hullSize:{value:4.23},hullDeck:{value:new T.Vector2()},hullStations:{value:Array.from({length:16},()=>new T.Vector4())},hullForm:{value:Array.from({length:16},()=>new T.Vector2())},hullStationCount:{value:0},hullCount:{value:1},hullOffsets:{value:new T.Vector2(0,0)},cockpitBox:{value:new T.Vector4(-1.25,.32,.35,.015)},cockpitWet:{value:0},cockpitRadius:{value:.12},cockpitNose:{value:new T.Vector2()}};
     for(const key in SEA_COLOUR)this.waterUniforms[key].value.set(...SEA_COLOUR[key]);
     Object.assign(this.waterUniforms,{windChopDrift:{value:new T.Vector4()},
-      waterDetail:{value:1},waterFade:{value:new T.Vector2()},waterOptics:{value:new T.Vector2()},waveManaged:{value:new T.Vector2()},waveSeed:{value:new T.Vector2()},wavePathFrom:{value:null},wavePathTo:{value:null},
-      chopFrom:{value:this.V(1,1,this.P.CREST_BEND)},chopTo:{value:this.V(1,1,this.P.CREST_BEND)},
+      waterDetail:{value:1},waterFade:{value:new T.Vector2()},waterOptics:{value:new T.Vector2()},waveManaged:{value:new T.Vector2()},wavePathFrom:{value:null},wavePathTo:{value:null},
+      trainsFrom:{value:this.P.WAVE_COMPONENTS.map(()=>new T.Vector4())},trainsTo:{value:this.P.WAVE_COMPONENTS.map(()=>new T.Vector4())},waveBends:{value:new T.Vector4()},
       waveShape:{value:new T.Vector4(this.P.CHOP_PERIOD,this.P.SWELL_BEND,this.P.CHOP_PERIOD,this.P.SWELL_BEND)}});
-    const wc=this.P.WAVE_COMPONENTS,n=x=>'('+Number(x).toFixed(9)+')';
+    const wc=this.P.WAVE_COMPONENTS,firstChop=wc.findIndex(w=>w.windSea),n=x=>'('+Number(x).toFixed(9)+')';
     const wavesGLSL=`
       ${depth.shader}
       ${global.SailingShelter.shader}
-      uniform vec3 waveFrom,waveTo,chopFrom,chopTo;uniform float waveBlend,windWaveScale;
-      uniform vec2 waveWindAngles,waveCoupled,waveSpread,waveManaged,waveSeed;
+      uniform vec3 waveFrom,waveTo;uniform float waveBlend,windWaveScale;
+      uniform vec2 waveWindAngles,waveCoupled,waveManaged;
       uniform vec4 waveShape;
+      // Wave number east and north, phase now and height of every train, as the
+      // physics has them, and the bend of the long and the short sea.
+      uniform vec4 trainsFrom[${wc.length}],trainsTo[${wc.length}],waveBends;
       uniform sampler2D wavePathFrom,wavePathTo;
       vec2 waveChannels(sampler2D tex,vec2 p,float coupled){
         vec4 fields=coastWaveFields(tex,p);
@@ -1827,9 +1833,9 @@ class SailingScene {
         swell=vec3(swell.x*limit.x,swell.yz*limit.x+swell.x*slope);
         chop=vec3(chop.x*limit.x,chop.yz*limit.x+chop.x*slope);
       }
-      vec4 waveOne(vec2 p,vec3 profile,vec3 chopSpectrum,vec2 shape,float windAngle,float coupled,float spread,float managed,float seed,sampler2D exposureMap,sampler2D pathMap,vec2 radial,vec2 spacing,float d){
-        float h=0.,dx=0.,dz=0.,curvature=0.;
-        
+      ${['From','To'].map(set=>`
+      vec4 wave${set}_(vec2 p,vec3 profile,vec2 shape,vec2 bends,float coupled,float managed,sampler2D exposureMap,sampler2D pathMap,vec2 radial,vec2 spacing,float d){
+        vec4 all=vec4(0.);
         vec2 tangent=vec2(-radial.y,radial.x);
         vec3 swell,shortSea;waveExposure(exposureMap,p,coupled*(1.-managed),swell,shortSea);
         vec2 phasePath=vec2(0.),phaseX=vec2(0.),phaseY=vec2(0.);
@@ -1843,61 +1849,46 @@ class SailingScene {
         }else{
           swell=depthLimit(swell,p,d,${depth.swellDepth});shortSea=depthLimit(shortSea,p,d,${depth.chopDepth});
         }
-        WAVE_TERMS
-        return vec4(h,dx,dz,curvature);
+        for(int part=0;part<2;part++){
+          vec3 exposure=part==0?swell:shortSea;
+          vec2 path=part==0?vec2(phaseX.x,phaseY.x):vec2(phaseX.y,phaseY.y);
+          float onPath=part==0?phasePath.x:phasePath.y,bend=part==0?bends.x:bends.y;
+          // The sum of the trains, the same a quarter wave on, and how they change.
+          vec2 sum=vec2(0.),curl=vec2(0.),sumSlope=vec2(0.),quarterSlope=vec2(0.);
+          for(int i=part==0?0:${firstChop};i<(part==0?${firstChop}:${wc.length});i++){
+            vec4 w=trains${set}[i];if(w.w<=0.)continue;
+            float k=length(w.xy);vec2 gradient=w.xy/k+path,travel=vec2(gradient.x,-gradient.y);
+            // A long, narrow triangle only needs high resolution along the phase gradient.
+            vec2 projected=vec2(dot(travel,radial),dot(travel,tangent))*spacing;
+            float samples=length(projected)*k/6.28318530718,undersampled=max(0.,samples-.16);
+            float lod=exp(-11.*undersampled*undersampled)*(1.-smoothstep(.31,.53,samples));
+            if(lod<=0.)continue;
+            float q=dot(p,vec2(w.x,-w.y))+k*onPath+w.z,a=lod*w.w*exposure.x;
+            vec2 wave=vec2(sin(q),cos(q));
+            sum+=a*wave;curl+=a*k*k*dot(gradient,gradient)*wave;
+            sumSlope+=a*k*wave.y*gradient+lod*w.w*wave.x*exposure.yz;
+            quarterSlope+=-a*k*wave.x*gradient+lod*w.w*wave.y*exposure.yz;
+          }
+          vec2 slope=sumSlope+2.*bend*(sum.x*sumSlope-sum.y*quarterSlope);
+          all+=vec4(sum.x+bend*(sum.x*sum.x-sum.y*sum.y),slope.x,-slope.y,
+            curl.x+2.*bend*(sum.x*curl.x-sum.y*curl.y+dot(quarterSlope,quarterSlope)-dot(sumSlope,sumSlope)));
+        }
+        return all;
       }
+      `).join('')}
       vec4 waveAtDepth(vec2 p,vec2 radial,vec2 spacing,float d){
-        if(waveBlend>=1.)return waveOne(p,waveTo,chopTo,waveShape.zw,waveWindAngles.y,waveCoupled.y,waveSpread.y,waveManaged.y,waveSeed.y,waveExposureTo,wavePathTo,radial,spacing,d);
-        return mix(waveOne(p,waveFrom,chopFrom,waveShape.xy,waveWindAngles.x,waveCoupled.x,waveSpread.x,waveManaged.x,waveSeed.x,waveExposureFrom,wavePathFrom,radial,spacing,d),
-          waveOne(p,waveTo,chopTo,waveShape.zw,waveWindAngles.y,waveCoupled.y,waveSpread.y,waveManaged.y,waveSeed.y,waveExposureTo,wavePathTo,radial,spacing,d),waveBlend);
+        vec4 to=waveTo_(p,waveTo,waveShape.zw,waveBends.zw,waveCoupled.y,waveManaged.y,waveExposureTo,wavePathTo,radial,spacing,d);
+        if(waveBlend>=1.)return to;
+        return mix(waveFrom_(p,waveFrom,waveShape.xy,waveBends.xy,waveCoupled.x,waveManaged.x,waveExposureFrom,wavePathFrom,radial,spacing,d),to,waveBlend);
       }
       vec4 waveWithLod(vec2 p,vec2 radial,vec2 spacing){
         return waveAtDepth(p,radial,spacing,waveShelterEnabled>.5?seaDepth(p):40.);
       }
       vec4 wave(vec2 p){return waveWithLod(p,vec2(1.,0.),vec2(0.));}
     `;
-    this.waveComponents=wc;this.waveShaderTemplate=wavesGLSL;
-    const firstChop=wc.findIndex(w=>w.windSea);
-    this.waveTermStrings=wc.map((w,i)=>{
-      const path=w.windSea?'y':'x';
-      const period=w.windSea?`mix(1.,shape.x*${n(w.managedPeriod)},managed)`
-        :w.managedPeriod===1?'profile.y':`profile.y*mix(1.,${n(w.managedPeriod)},managed)`;
-      const scale=w.windSea
-        ?`mix(sea,1.,managed)*profile.z*windWaveScale*chopSpectrum.${i===firstChop?'x':'y'}${w.managedOnly?'*managed':''}`
-        :'sea';
-      const gain=`mix(1.,${n(w.managedGain)},managed)`;
-      const exposure=w.windSea?'shortSea':'swell',bearing=w.windSea?'windAngle':'profile.x';
-      const turn=`mix(${n(w.spreadAngle)}*spread,${n(w.managedAngle)}${w.windSea?'':`*${n(this.P.SWELL_SPREAD)}*spread`},managed)-${n(w.spreadAngle)}`;
-      const bend=w.windSea?'chopSpectrum.z':`mix(${n(this.P.CREST_BEND)},shape.y,managed)`;
-      return `{
-        float amplitude=${n(w.amplitude)}*${gain}*(${scale});
-        if(amplitude>0.){
-        float period=${period},k=${n(w.k)}/(period*period),omega=${n(w.omega)}/period;
-        float angle=${bearing}+${turn},c=cos(angle),s=sin(angle);
-        vec2 forward=vec2(${n(w.kx/w.k)}*c-${n(w.ky/w.k)}*s,${n(w.kx/w.k)}*s+${n(w.ky/w.k)}*c);
-        vec2 phaseGradient=forward+vec2(phaseX.${path},phaseY.${path});
-        vec2 travel=vec2(phaseGradient.x,-phaseGradient.y);
-        // A long, narrow triangle only needs high resolution along the phase gradient.
-        vec2 projected=vec2(dot(travel,radial),dot(travel,tangent))*spacing;
-        float samples=length(projected)*k/6.28318530718;
-        float undersampled=max(0.,samples-.16);
-        float lod=exp(-11.*undersampled*undersampled)*(1.-smoothstep(.31,.53,samples));
-        if(lod>0.){
-          float q=k*(dot(p,vec2(forward.x,-forward.y))+phasePath.${path})-omega*time+${n(w.phase)}+seed*${n(i+1)},sn=sin(q),cs=cos(q);
-          vec3 exposure=${exposure};
-          float a=amplitude*exposure.x;
-          float bend=${bend}*k,crest=bend*a*a,cs2=1.-2.*sn*sn;
-          float phaseSlope=(a*cs+4.*crest*sn*cs)*k,ampSlope=amplitude*(sn-2.*bend*a*cs2);
-          h+=lod*(a*sn-crest*cs2);
-          curvature+=lod*(a*sn-4.*crest*cs2)*k*k*dot(phaseGradient,phaseGradient);
-          dx+=lod*(phaseSlope*phaseGradient.x+ampSlope*exposure.y);dz-=lod*(phaseSlope*phaseGradient.y+ampSlope*exposure.z);
-        }
-        }
-      }`;
-    });
-    this.waveShader=wavesGLSL.replace('WAVE_TERMS',this.waveTermStrings.join(''));
+    this.waveShader=wavesGLSL;
     const vertex=`uniform float time;uniform float sea;uniform vec2 waterFade;attribute vec2 waveSpacing;
-      uniform float windSpeed,windDirection,gustStrength;varying vec4 vSite;
+      uniform float windSpeed,windDirection,gustStrength;varying vec4 vSite;varying float vOpen;
       ${global.SailingWind.shader}
       ${global.SailingFoamMap.lift}
       varying vec3 vWorld;varying vec2 vSlope;varying float vCurvature,vWake,vSpread;${this.waveShader}
@@ -1908,6 +1899,8 @@ class SailingScene {
         // grid, then interpolate across each facet instead of per pixel.
         float d=seaDepth(p.xz);
         vSite=vec4(0.,0.,windSpeed,d);
+        // How much of the open sea's short waves can reach this place.
+        vOpen=radius<420.?coastExposure(waveExposureTo,p.xz).g:1.;
         // Gusts are read a few hundred metres away, long before they arrive.
         if(radius<620.)vSite.xyz=mix(localWind(p.xz),vSite.xyz,smoothstep(420.,620.,radius));
         vec4 w=vec4(0.);
@@ -1945,8 +1938,9 @@ class SailingScene {
       }`;
     const fragment=`uniform float time;uniform float windSpeed;uniform float windDirection;uniform float gustStrength;uniform float rain;uniform float fogDensity;uniform float sunStrength;uniform vec3 sunTint;uniform float detailShare;uniform vec3 whitecap;
       ${global.SailingWaterDetail.shader}
+      ${global.TackShortSea.shader}
       uniform sampler2D skyPhoto,skyOvercast;uniform float photoMix,overcastMix;uniform vec3 skyBlue;uniform vec3 skyCloud;uniform float cloudCover;uniform vec3 sunDir;uniform vec3 nearColor;uniform vec3 deepColor;uniform vec3 horizonColor;uniform vec3 seaDeep,seaSun,seaShoal;uniform int waterView;uniform float brightest;uniform sampler2D boatShade;uniform mat4 boatShadeMatrix;uniform float boatShadeOn;
-      varying vec4 vSite;
+      varying vec4 vSite;varying float vOpen;
       uniform float seaRipples,waterDetail;
       uniform vec2 waterOptics;
       ${hullMask}
@@ -1955,52 +1949,71 @@ class SailingScene {
       uniform float wakeBreak;varying vec3 vWorld;varying vec2 vSlope;varying float vCurvature,vWake,vSpread;
       ${this.skyProjection}
       float hashWater(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
-      // Below about two metres a second the air only strokes the surface and
-      // the water stays glassy. Above that the wavelets rise quickly.
+      // Below about a metre and a half a second the air only strokes the surface
+      // and the water stays glassy. Above that the wavelets rise quickly.
       float rippleSlope(float speed){
-        return sqrt(.0001+.0040*max(0.,speed-.6)*smoothstep(.5,3.6,speed))*(.72+.45*seaRipples);
+        // Slope variance .003+.0051 U, as Cox and Munk (1954) measured, less what
+        // the long waves have.
+        return sqrt(.0001+(.0022+.0050*max(0.,speed-.6))*smoothstep(.5,2.2,speed))*(.90+.27*seaRipples);
       }
       // A gust reaches the water as a dark patch with fingers drawn out along
       // the wind. The patch itself is the shared wind field that also drives
       // the sails; the stretched sample only frays its edge.
-      vec2 gustOnWater(vec2 p,float speed){
+      vec2 gustOnWater(vec2 p,float speed,float distanceToEye){
         vec2 fan=vec2(dot(p,vec2(-detailAxis.y,detailAxis.x))*.021,dot(p,detailAxis)*.0213-3.*windChopDrift.w);
+        // The outer rings of the sea are far too coarse to carry the pattern of
+        // the wind. There a drawn one goes on to the horizon.
+        float far=smoothstep(300.,430.,distanceToEye);
+        if(far>0.)speed=mix(speed,windSpeed*(1.+gustStrength*clamp(2.2*(texture2D(rippleNormals,fan.yx*vec2(.083,.047),1.6).w*2.-1.),-.8,.8)),far);
         float fingers=(texture2D(rippleNormals,fan,1.5).w*2.-1.)*detailShare;
-        float local=speed*(1.+fingers*(.05+.40*gustStrength));
-        return vec2(local,(local-windSpeed)/(1.8+.55*windSpeed));
+        float local=speed*max(.3,1.+fingers*(.09+.50*gustStrength));
+        return vec2(local,(local-windSpeed)/(1.5+.42*windSpeed));
       }
       // Wavelets from about four metres down to a hand's breadth. Their slope
       // variance follows the local wind (Cox and Munk), so gusts darken the
       // water and lee stays smooth. The part a pixel cannot resolve returns
       // as roughness instead of disappearing.
+      vec2 shortLift=vec2(0.);
       vec3 windRipples(vec2 p,vec3 air,float distanceToEye,out float roughWater){
-        float strength=detailShare*rippleSlope(air.z);
+        // Slope variance per octave, a tenth of the .003+.0051 U that Cox and
+        // Munk measured for all waves together.
+        float octave=rippleSlope(air.z)*.42;
         // Wavelets steepen on the crests that carry them and flatten in troughs.
-        strength*=clamp(1.+1.4*dot(vSlope,air.xy)+.9*vCurvature,.55,1.7);
+        octave*=clamp(1.+1.4*dot(vSlope,air.xy)+.9*vCurvature,.55,1.7);
         float blurred=smoothstep(14.,190.,distanceToEye);
-        roughWater=strength*mix(.42,1.,blurred);
-        if(strength<.004)return vec3(0.);
+        roughWater=octave*mix(.8,2.2,blurred);
+        if(octave<.002)return vec3(0.);
         // The orbital motion of the larger waves carries the wavelets along.
         vec2 carried=p+.55*vSlope;
-        float bias=mix(-.7,0.,smoothstep(10.,80.,distanceToEye));
-        vec4 field=wavelets0(carried,bias)*.74;
-        if(waterDetail>.6)field+=wavelets1(carried,bias)*.66;
-        else field*=1.3;
-        vec2 bent=.21*field.xy;
-        if(waterDetail>.8&&distanceToEye<60.)
-          field.xy+=wavelets2(carried,-.3).xy*(.80*(1.-smoothstep(18.,60.,distanceToEye)));
-        // The finest ripples, a hand's breadth down to a finger's. The same
-        // sample drawn 3.7 times smaller also runs 3.7 times slower, .21 m/s,
-        // close to the .23 m/s of the slowest wave water can carry.
-        if(waterDetail>.95&&distanceToEye<30.)
-          field.xy+=wavelets2(carried*3.7+bent,.2).xy*(.78*(1.-smoothstep(7.,30.,distanceToEye)));
-        return vec3(field.xy*strength,field.z);
+        vec4 a=texture2D(shortSea0,carried/41.3,-.5),b=texture2D(shortSea1,carried/9.7,-.7);
+        shortLift=vec2(a.w,b.w);
+        float open=smoothstep(0.,.25,vOpen);
+        vec2 field=a.xy*1.50*mix(.10,1.,open)+b.xy*1.70*(1.+.35*a.w)*mix(.34,1.,open);
+        // A hundred metres of water in three metres of wind raises waves of a
+        // third of a metre, sloping one in twelve. They break up what a basin mirrors.
+        if(open<1.)field+=texture2D(shortSea1,carried/3.3+.37,.3).xy*vec2(2.1*(1.-open));
+        // A browser that cannot draw the moving pieces gets the still ones.
+        if(shortSeaDrawn<.5)field=2.1*wavelets2(carried,.1).xy*mix(.34,1.,open);
+        // A hand's breadth down to a finger's, only where the eye can see them.
+        if(waterDetail>.8&&distanceToEye<70.){
+          vec2 bent=.04*b.xy;
+          field+=wavelets2(carried*2.3+bent,-.3).xy*(mix(.5,1.9,open)*(1.-smoothstep(16.,70.,distanceToEye)));
+        }
+        return vec3(field*octave,.5*a.z+.5*b.z);
       }
       ${global.SailingFoamMap.shader}
       ${global.TackSlowWake.shader}
       // Mean Fresnel reflectance of a rough surface (Bruneton et al. 2010).
       float roughFresnel(float facing,float sigma){
         return .0204+.9796*pow(1.-clamp(facing,0.,1.),5.*exp(-2.69*sigma))/(1.+22.7*pow(sigma,1.5));
+      }
+      // The tone curve of the picture takes half of all light as faint as the sky
+      // in near water. It is given back here, so what shows in dark water is the
+      // sky on its wavelets and not a green of the water's own. Set against a film
+      // of a dinghy in a light breeze: the near wavelets stand out by 7 % of the
+      // brightness where the film has 9 and the game had 3.
+      vec3 seen(vec3 body,vec3 mirrored,float reflectance){
+        return mix(body*.6,mirrored,1.7*reflectance/(1.+.7*reflectance));
       }
       float sunGlint(vec3 normal,vec3 eye,float roughness){
         vec3 halfVector=normalize(sunDir+eye);
@@ -2045,9 +2058,14 @@ class SailingScene {
         // facets lean towards the eye and mirror a higher, darker sky.
         vec2 lean=eye.xz*(1.-smoothstep(.05,.55,eye.y));
         vec3 air=vSite.xyz;
-        vec2 gustPatch=gustOnWater(vWorld.xz,air.z);air.z=gustPatch.x;
+        vec2 gustPatch=gustOnWater(vWorld.xz,air.z,distanceToEye);air.z=gustPatch.x;
         // Rougher water shows less sky and more of its own dark body.
-        float gustShade=1.-clamp(gustPatch.y*.62,-.22,.42)*smoothstep(1.,4.,max(windSpeed,air.z));
+        // Seen flat across the water it is all mirror, and there it shows the most.
+        float gustShade=1.-clamp(gustPatch.y*mix(.55,mix(1.05,.62,smoothstep(7.,13.,windSpeed)),smoothstep(12.,70.,distanceToEye)),-.32,.48)*smoothstep(1.,4.,max(windSpeed,air.z));
+        // Inside a harbour the quays keep most of the wind off the water. It has
+        // a hundred metres to work on, which raises ripples a hand long and no
+        // more (JONSWAP growth), so the basin mirrors what stands round it.
+        air.z*=mix(.55,1.,smoothstep(0.,.15,vOpen));
         float farRough=detailShare*rippleSlope(air.z);
         vec3 farNormal=normalize(vec3(-vSlope.x,1.,-vSlope.y)+vec3(lean.x,0.,lean.y)*farRough*1.15);
         float farFresnel=roughFresnel(dot(farNormal,eye),farRough);
@@ -2058,7 +2076,7 @@ class SailingScene {
           float reflectedY=reflect(-eye,farNormal).y;
           vec3 farSky=mix(horizonColor*.80,skyHigh,smoothstep(0.,.68,max(0.,reflectedY)));
           vec3 farBody=offshore*clamp(1.+1.5*(dot(farNormal,sunDir)-sunDir.y),.7,1.3);
-          farColor=mix(farBody,farSky,farFresnel*smoothstep(-.25,.10,reflectedY));
+          farColor=seen(farBody,farSky,farFresnel*smoothstep(-.25,.10,reflectedY));
         }
         if(simplified>=1.){
           gl_FragColor=vec4(mix(farColor*gustShade,horizonColor,fog),1.);
@@ -2078,7 +2096,7 @@ class SailingScene {
         small*=1.+.45*disturbed;
         // Water a hull has been through: torn lumps while it churns, and
         // afterwards a smooth streak where the wind finds no ripples to hold.
-        vec4 laid=foamLaid(vWorld.xz,distanceToEye);vec2 onFoam=vWorld.xz-foamDrift;
+        vec4 laid=foamLaid(vWorld.xz,distanceToEye);vec2 onFoam=vWorld.xz-foamDrift;float stirred=laid.z;
         // Whitecaps cover the share of the sea that the local wind gives:
         // 3.18e-5 (U10-3.70)^3, and from 10 m/s 4.82e-6 (U10+1.98)^3 (Callaghan
         // et al. 2008, doi 10.1029/2008GL036165). None at all below 3.7 m/s, one
@@ -2093,10 +2111,12 @@ class SailingScene {
           float lost=smoothstep(14.,58.,vSpread);
           vec4 drawn=texture2D(rippleNormals,onWind/vec2(26.,37.)-vec2(windChopDrift.y,0.),-1.6)*2.-1.;
           vec4 group=texture2D(rippleNormals,onWind.yx/vec2(173.,131.)-vec2(0.,windChopDrift.w),-1.)*2.-1.;
-          float crestOf=.62*vCurvature*whitecap.x+.62*(vWorld.y-vWake)*whitecap.z+(.35+2.9*lost)*drawn.w+.6*group.w;
+          // What breaks is a short crest that rides on top of a long one, so a
+          // whitecap is as narrow as the short sea and never a white hilltop.
+          float crestOf=.42*vCurvature*whitecap.x+.42*(vWorld.y-vWake)*whitecap.z+.62*shortLift.x+.30*shortLift.y+(.2+2.4*lost)*drawn.w+.5*group.w;
           // How many standard deviations up the breaking part begins.
           float t=sqrt(-2.*log(capShare)),level=t-(2.30753+.27061*t)/(1.+.99229*t+.04481*t*t);
-          breaking=crestOf-(level*.90-.28-.06*lost);
+          breaking=crestOf-(level*.75-.34-.06*lost);
           // The crest tumbles down the lee face. Behind it, on the back of
           // the wave, bubbles lie in torn threads for a few seconds.
           capBack=smoothstep(-.02,.07,-dot(vSlope,detailAxis));
@@ -2104,15 +2124,24 @@ class SailingScene {
         // Near the eye a cap is the same torn water as the foam of a boat.
         float capNear=foamReady>.5&&waterDetail>.6?1.-smoothstep(110.,180.,distanceToEye):0.;
         if(capNear>0.&&breaking>-1.2){
-          float tumbling=smoothstep(-.12,.95,breaking),left=smoothstep(-1.2,.35,breaking)*(.30+.70*capBack);
-          laid.xyz=max(laid.xyz,capNear*vec3(.86*tumbling,.50*left,.55*tumbling+.18*left));
+          float tumbling=smoothstep(-.05,.85,breaking),left=smoothstep(-.9,.45,breaking)*(.15+.85*capBack);
+          tumbling*=1.-.55*capBack;
+          laid.xyz=max(laid.xyz,capNear*vec3(.72*tumbling,.40*left,.55*tumbling+.18*left));
         }
-        vec4 lumps=vec4(0.),grain=vec4(0.);bool churned=max(laid.x,max(laid.y,laid.z))>.012;
+        vec4 lumps=vec4(0.),grain=vec4(0.),welling=vec4(0.);bool churned=max(laid.x,max(laid.y,laid.z))>.012;
         if(churned){
           lumps=tornWater(onFoam+vec2(time*.07,0.),6.1,0.);
           grain=tornWater(vec2(onFoam.y,-onFoam.x)+.05*lumps.zw+vec2(0.,time*.05),1.9,0.);grain.zw=vec2(-grain.w,grain.z);
-          small*=1.-.35*laid.z;
-          small+=(lumps.zw*.33+grain.zw*.25*(1.-smoothstep(20.,90.,distanceToEye)))*laid.z;
+          float close=1.-smoothstep(20.,90.,distanceToEye);
+          if(stirred>.03&&close>0.){
+            // Small and quick where the race comes up, wide and slow astern.
+            float racing=smoothstep(.10,.55,laid.x);
+            welling=wellingUp(onFoam,2.3,.42)*(1.-.45*racing);
+            if(waterDetail>.6)welling+=wellingUp(onFoam+17.3+.12*grain.zw,.85,.95)*(.25+.75*racing);
+            welling*=close*smoothstep(.03,.45,stirred);
+          }
+          small*=1.-.55*laid.z;
+          small+=(lumps.zw*.07+grain.zw*.13*close)*laid.z+welling.xy*.55;
           rough=max(rough,.20*laid.z);
         }
         small*=1.-.42*laid.w*(1.-laid.z);
@@ -2185,14 +2214,15 @@ class SailingScene {
           if(projected.w>0.&&min(reflectedUV.x,reflectedUV.y)>-.1&&max(reflectedUV.x,reflectedUV.y)<1.1){
             // The wavelets too small to draw: half of the slope variance
             // .003+.00512 U that Cox and Munk (1954) measured in sun glitter.
-            float spread=sqrt(.5*(.0006+.0052*air.z));
+            // Close to, most of them are drawn and break the picture instead.
+            float spread=sqrt(mix(.02,.5,smoothstep(6.,60.,distanceToEye))*(.0006+.0052*air.z));
             // Chosen here: the ripples make the screen derivatives jump from one
             // block of pixels to the next, and the picture with them.
             float blur=clamp(log2(1.+bend*spread*170.),.12+.8*disturbed,4.5);
             vec4 boat=vec4(0.);
             for(int i=-2;i<=2;i++){vec2 at=reflectedUV+upright*spread*float(i)*.75;
               boat+=textureLod(boatReflection,clamp(at,0.,1.),blur)*(i==0?.32:abs(i)==1?.23:.11);}
-            boat*=smoothstep(-.1,.04,min(reflectedUV.x,reflectedUV.y))*smoothstep(1.1,.96,max(reflectedUV.x,reflectedUV.y));
+            boat*=smoothstep(-.1,.04,min(reflectedUV.x,reflectedUV.y))*smoothstep(1.1,.96,max(reflectedUV.x,reflectedUV.y))*smoothstep(112.,84.,distanceToEye);
             reflection=mix(reflection,boat.rgb/max(.05,boat.a),clamp(boat.a*.96,0.,.96));
           }
         }
@@ -2201,24 +2231,31 @@ class SailingScene {
         // to the sun, and green where a crest is thin and lit from behind.
         float light=clamp(1.+2.1*(dot(normalize(mix(surfaceNormal,optical,.5)),sunDir)-sunDir.y),.52,1.55);
         float pastBoat=distanceToEye<160.?sunPastBoat(vWorld):1.;
-        light*=mix(1.-.46*smoothstep(.3,.95,sunStrength),1.,pastBoat);
+        light*=mix(1.-.24*smoothstep(.3,.95,sunStrength),1.,pastBoat);
         float wakeCrest=smoothstep(.12,1.35,vWake/wakeBreak),wakeTrough=smoothstep(.12,1.5,-vWake/wakeBreak);
         body*=light*(1.+.34*wakeCrest-.26*wakeTrough);
         // Fine bubbles under the surface scatter the light back, pale green.
-        float milky=clamp(.55*laid.x+.34*laid.y+.10*laid.z,0.,1.);
+        float milky=clamp(.55*laid.x+.62*laid.y+.10*laid.z+.45*smoothstep(.05,.5,stirred)*(laid.x+.5*laid.y)+.55*welling.z*min(1.,laid.x*1.6+laid.y*.6),0.,1.);
         body=mix(body,vec3(.20,.29,.27)*(.30+.70*sunStrength)*light,.62*milky);
         float crest=smoothstep(.25,1.9,vCurvature*whitecap.x);
         float backlit=.25+.75*max(0.,-dot(normalize(eye.xz+1e-4),normalize(sunDir.xz)));
         body+=nearColor*vec3(.10,.115,.085)*crest*backlit*sunStrength*(.4+.6*max(0.,1.-eye.y));
         float roughness=.045+.30*rough+.033*disturbed+.09*smoothstep(16.,98.,distanceToEye);
-        vec3 glint=sunTint*sunGlint(optical,eye,roughness)*sunStrength*pastBoat*(1.-smoothstep(170.,650.,distanceToEye));
+        // A smooth wavelet does not flash as one sheet: ripples a finger wide
+        // break the sun into sparks.
+        vec3 facet=optical;
+        if(waterDetail>.6&&distanceToEye<90.&&dot(reflected,sunDir)>.75){
+          vec2 fine=wavelets2(vWorld.xz*5.7+small,-.3).xy*rippleSlope(air.z)*1.3*(1.-smoothstep(40.,90.,distanceToEye));
+          facet=normalize(optical-vec3(fine.x,0.,fine.y));
+        }
+        vec3 glint=sunTint*sunGlint(facet,eye,roughness)*sunStrength*pastBoat*(1.-smoothstep(170.,650.,distanceToEye));
         if(brightest>3.){
           // Up close the ripples themselves make the sparks.
           float apart=sqrt(length(dFdx(vWorld.xz))*length(dFdy(vWorld.xz)));
           glint*=mix(1.,sparks(vWorld.xz,apart),smoothstep(3.,22.,distanceToEye)*.85);
         }
         // Facets below the horizon see other water, not sky.
-        vec3 color=mix(body,reflection,reflectance)*gustShade+glint;
+        vec3 color=seen(body,reflection,reflectance)*gustShade+glint;
         if(breaking>-1.4&&capNear<1.){
           vec4 lace=texture2D(rippleNormals,onWind*vec2(.25,.21)+.1*vSlope-vec2(windChopDrift.y*.5,0.))*2.-1.;
           vec4 torn=texture2D(rippleNormals,vWorld.zx*.83+.15*lace.xy)*2.-1.;
@@ -2245,13 +2282,15 @@ class SailingScene {
         if(churned){
           float blurred=smoothstep(25.,120.,distanceToEye),white=clamp(max(laid.x*1.06,laid.y*.80),0.,.97),fresh=clamp(laid.x*1.6/max(.05,white),0.,1.);
           vec4 speck=waterDetail>.8?tornWater(onFoam.yx+.03*grain.zw,.61,0.):vec4(0.);
-          // Fresh foam lies in clumps. Old foam is drawn out in threads.
-          float field=(.66*lumps.x+.60*mix(grain.y,grain.x,fresh)+.42*mix(speck.y,speck.x,fresh))/(waterDetail>.8?.985:.892);
-          float over=field-foamLevel(white),soft=mix(.42,1.7,blurred)+.30*smoothstep(8.,30.,distanceToEye);
+          // Fresh foam lies in clumps. Old foam is a net of threads that hang
+          // together, with pale water full of fine air in the meshes.
+          vec3 share=mix(vec3(.30,.84,.45),vec3(.66,.60,.42),fresh);
+          float field=(share.x*lumps.x+share.y*mix(grain.y,grain.x,fresh)+share.z*mix(speck.y,speck.x,fresh))/(waterDetail>.8?1.:.90)+1.25*welling.w-1.7*welling.z;
+          float over=field-foamLevel(white),soft=mix(.42,1.7,blurred)+.30*smoothstep(8.,30.,distanceToEye)+.55*smoothstep(.05,.5,stirred)*(1.-blurred);
           float cover=smoothstep(-soft,soft,over)*smoothstep(.012,.07,white);
           // Thick foam hides the water. A thin film lets it through.
           float thick=clamp(.30+.45*laid.x+.42*over,.12,1.);
-          vec3 heap=normalize(vec3(-slope.x-.26*lumps.z-.36*grain.z,1.15,-slope.y-.26*lumps.w-.36*grain.w));
+          vec3 heap=normalize(vec3(-slope.x-.10*lumps.z-.26*grain.z,1.15,-slope.y-.10*lumps.w-.26*grain.w));
           float lit=max(0.,dot(heap,sunDir))*pastBoat;
           vec3 froth=vec3(.80,.86,.87)*(.40+.24*heap.y+.62*sunStrength*lit)*(.80+.20*smoothstep(-1.,1.2,grain.x));
           color=mix(color,froth,cover*thick);
@@ -2297,6 +2336,17 @@ class SailingScene {
       u.boatShadeOn.value=this.renderer.shadowMap.enabled&&map?1:0;u.boatShade.value=map?map.texture:null;u.boatShadeMatrix.value.copy(this.sun.shadow.matrix);
     };
     this.waterMeshes.set(quality,this.water.geometry);
+  }
+  // The same trains as in the physics, with the phase each has at this instant.
+  updateWaveTrains(from,to,s,env){
+    const u=this.waterUniforms,sea=env.waveCurrent??env.waves??.4,wind=u.windWaveScale.value,bends=u.waveBends.value;
+    const fill=(list,profile)=>{
+      const band=this.P.waveBand(profile);
+      band.terms.forEach((w,i)=>list[i].set(w.k*w.forwardX,w.k*w.forwardY,(w.phase-w.omega*s.time)%TAU,w.amplitude*(w.windSea?(profile.managed?wind:sea*wind):sea)));
+      return band.bend;
+    };
+    const a=fill(u.trainsTo.value,to);bends.z=a[0];bends.w=a[1];
+    if(u.waveBlend.value<1){const b=fill(u.trainsFrom.value,from);bends.x=b[0];bends.y=b[1];}
   }
   updateWindRipples(env,dt,reset){
     // Turning a repeating texture about the world origin would sweep distant
@@ -2633,30 +2683,37 @@ class SailingScene {
     sector.pending=false;
     sector.points=null;
     if(!this.treeGraphics){
-      const canopy=new T.SphereGeometry(1,11,7),foliage=canopy.attributes.position;
-      for(let i=0;i<foliage.count;i++){
-        const x=foliage.getX(i),y=foliage.getY(i),z=foliage.getZ(i),lobe=1+.2*Math.sin(x*7+y*4)*Math.cos(z*6-y*3)+.13*Math.sin(x*3-z*4+y*8);
-        foliage.setXYZ(i,x*lobe,y*lobe,z*lobe);
-      }
-      canopy.computeVertexNormals();
-      const smallCanopy=new T.SphereGeometry(1,6,4),trunkGeometry=new T.CylinderGeometry(.30,.44,1,5);
+      const canopy=global.SailingGraphics.treeCrown(T,3);
+      const smallCanopy=global.SailingGraphics.treeCrown(T,1),trunkGeometry=new T.CylinderGeometry(.30,.44,1,5);
       // At distances where trunks are culled, extend the canopy to the soil.
       smallCanopy.scale(1.1,1.3,1.1).translate(0,-.26,0);
-      const woodMaterial=new T.MeshLambertMaterial({color:'#716d56'}),leafMaterial=new T.MeshLambertMaterial({color:'#809c65'});
-      leafMaterial.onBeforeCompile=this.simpleLandMaterial.onBeforeCompile;
+      const woodMaterial=new T.MeshLambertMaterial({color:'#716d56'}),leafMaterial=new T.MeshLambertMaterial({color:'#809c65',vertexColors:true});
+      const hazy=this.simpleLandMaterial.onBeforeCompile;
+      leafMaterial.onBeforeCompile=shader=>{
+        hazy(shader);
+        shader.vertexShader='varying vec3 inCrown;\n'+shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\ninCrown=position;');
+        // Leaves fray the outline and stand in clumps of light and shade.
+        shader.fragmentShader='varying vec3 inCrown;\n'+shader.fragmentShader.replace('#include <color_fragment>',`#include <color_fragment>
+          vec3 leaf=inCrown*11.+1.7*sin(inCrown.yzx*7.);
+          float clump=sin(leaf.x)*sin(leaf.y+1.3)+.6*sin(leaf.z*1.7+leaf.x)*sin(leaf.y*2.3);
+          if(abs(dot(normalize(vNormal),normalize(vViewPosition)))<.22+.25*clump)discard;
+          diffuseColor.rgb*=1.+.20*clump;`);
+      };
       this.treeGraphics={canopy,smallCanopy,trunkGeometry,woodMaterial,leafMaterial};
     }
     const {canopy,smallCanopy,trunkGeometry,woodMaterial,leafMaterial}=this.treeGraphics;
     const trunks=new T.InstancedMesh(trunkGeometry,woodMaterial,trees.length);
     const crowns=new T.InstancedMesh(canopy,leafMaterial,trees.length);
     const matrix=new T.Matrix4(),position=this.V(),rotation=new T.Quaternion(),scale=this.V();
-    const darkerLeaf=new T.Color('#a8c5a4'),lighterLeaf=new T.Color('#e5d9a9'),tone=new T.Color();
+    const darkerLeaf=new T.Color('#a8c5a4'),lighterLeaf=new T.Color('#e5d9a9'),tone=new T.Color(),turned=new T.Quaternion(),upright=this.V(0,1,0);
     trees.forEach((q,i)=>{
       position.set(q.x,q.h+q.size*.20,-q.y);scale.set(q.size*.15,q.size*.40,q.size*.15);
       matrix.compose(position,rotation,scale);trunks.setMatrixAt(i,matrix);
-      position.y=q.h+q.size*.59;scale.set(q.size*.44,q.size*.42,q.size*.39);
-      matrix.compose(position,rotation,scale);crowns.setMatrixAt(i,matrix);
       const seed=Math.sin((q.x*41+19)*127.1+311.7)*43758.5453;
+      // No two alike: each stands its own way round, some wide and some tall.
+      const grown=Math.abs(seed*7.31)%1,wide=.40+.13*grown,tall=.50-.10*grown+.05*(Math.abs(seed*3.17)%1);
+      position.y=q.h+q.size*(.17+tall);scale.set(q.size*wide,q.size*tall,q.size*wide);
+      matrix.compose(position,turned.setFromAxisAngle(upright,seed),scale);crowns.setMatrixAt(i,matrix);
       this.ultra.plant({x:q.x,y:position.y,z:-q.y,size:q.size,wide:.49,tall:.47,seed:i});
       crowns.setColorAt(i,tone.copy(darkerLeaf).lerp(lighterLeaf,seed-Math.floor(seed)));
     });
@@ -3280,6 +3337,7 @@ class SailingScene {
     this.cabin=this.helmWheel=this.racerTiller=this.racerTillerExtension=null;
     this.daggerboard=this.keel=this.catHulls=this.catRudders=this.foilVisuals=this.rudderElevator=null;
     this.laserHullSurfaces=null;this.craft=this.ferry=null;
+    this.deckLife=this.soleMaterial=null;
     this.laserDetailed=m.id==='laser'&&global.TackLaserDetail?.available(T)===true;
     this.boatRoot=new T.Group();this.scene.add(this.boatRoot);this.heading=new T.Group();this.boatRoot.add(this.heading);this.hull=new T.Group();this.heading.add(this.hull);
     this.hull.rotation.order='ZXY';
@@ -3332,7 +3390,7 @@ class SailingScene {
       // Floor and sloping walls share the same perimeter, so no light or water
       // shows through a seam when the cockpit is viewed from a low angle.
       const floorShape=new T.Shape(hole.map(p=>new T.Vector2(cx+(p.x-cx)*.90,p.y*.85)));
-      const fg=new T.ShapeGeometry(floorShape);fg.rotateX(-Math.PI/2);const floor=this.mesh(fg,this.mat(m.racingYacht?'#4b5052':'#b4c7c5',{roughness:.8}),this.hull);floor.position.y=c.floorY;floor.receiveShadow=true;
+      const fg=new T.ShapeGeometry(floorShape);fg.rotateX(-Math.PI/2);const floor=this.mesh(fg,this.soleMaterial=this.mat(m.racingYacht?'#4b5052':'#b4c7c5',{roughness:.8}),this.hull);floor.position.y=c.floorY;floor.receiveShadow=true;
       hole.forEach((p,i)=>{wallP.push(p.x,deck,-p.y,cx+(p.x-cx)*.90,c.floorY,-p.y*.85);if(i<hole.length-1){const next=hole[i+1],openAft=m.racingYacht&&p.x<c.x0+.09&&next.x<c.x0+.09;if(!openAft){const a=i*2;wallI.push(a,a+1,a+2,a+2,a+1,a+3);}}});
       const wg=new T.BufferGeometry();wg.setAttribute('position',new T.Float32BufferAttribute(wallP,3));wg.setIndex(wallI);wg.computeVertexNormals();this.mesh(wg,this.mat('#e1e8e5',{side:T.DoubleSide}),this.hull).receiveShadow=true;
       const coaming=(m.racingYacht?hole.filter(p=>p.x>c.x0+.09):hole).map(p=>this.V(p.x,deck+.012,-p.y));this.mesh(new T.TubeGeometry(new T.CatmullRomCurve3(coaming),72,.013,5,false),white,this.hull);
@@ -3353,7 +3411,7 @@ class SailingScene {
     this.vang=this.line([[this.mastX,deckTop(this.mastX)+.06,0],[this.mastX-.9,this.rig.boomY,0]],'#d8be7d',this.hull);
     this.sailRows=28;this.sailCols=20;
     this.sailMesh=this.makeSailGrid(this.sailRows,this.sailCols,new T.MeshPhysicalMaterial({
-      map:this.makeSailTexture(),color:'#fffdf2',side:T.DoubleSide,roughness:.73,metalness:0,
+      map:this.makeSailTexture(),color:'#f6f8fc',side:T.DoubleSide,roughness:.73,metalness:0,
       transparent:true,opacity:.97,depthWrite:true,transmission:0
     }));
     this.sailEdge=this.line(Array.from({length:57},()=>[0,0,0]),'#aab6b8',this.hull,.65);this.telltales=[];for(const v of [.29,.52,.73])for(const side of [-1,1])this.telltales.push({line:this.line(Array.from({length:9},()=>[0,0,0]),side<0?'#ec7354':'#30a9a4',this.hull),v,side});
@@ -3585,32 +3643,43 @@ class SailingScene {
     }
   }
   // Centred lettering on a sail. Its box is kept so the shader can turn it round
-  // for whoever looks at the back of the cloth.
-  markSail(q,text,x,y,width=Infinity){
+  // for whoever looks at the back of the cloth. `drop`: a sail number is sewn on
+  // twice, and on the port side it sits this many pixels lower.
+  markSail(q,text,x,y,width=Infinity,drop=0){
     q.fillText(text,x,y,Number.isFinite(width)?width:undefined);
     const box=q.measureText(text),half=Math.min(box.width,width)/2+7;
-    (q.canvas.sailMarks??=[]).push([x-half,y-box.actualBoundingBoxAscent-6,x+half,y+box.actualBoundingBoxDescent+6]);
+    (q.canvas.sailMarks??=[]).push([x-half,y-box.actualBoundingBoxAscent-6,x+half,y+box.actualBoundingBoxDescent+6,drop]);
   }
   // Numbers read from left to right on both sides, as on a real sail. The same
-  // texture serves both: seen from behind, each box is sampled mirrored.
+  // texture serves both: seen from behind, each box is sampled mirrored. Where
+  // there is lettering on the far side only, `farInk` holds it, turned round.
   readableMarks(material){
-    const canvas=material.map?.image,marks=Array.from({length:6},(_,i)=>{
-      const [x0,y0,x1,y1]=canvas?.sailMarks?.[i]??[0,0,0,0];
-      return canvas?new this.T.Vector4(x0/canvas.width,1-y1/canvas.height,x1/canvas.width,1-y0/canvas.height):new this.T.Vector4();
-    });
+    const canvas=material.map?.image,marks=[],drops=[],tone={value:new this.T.Color(canvas?.sailTone??'#f3f4f4')};
+    for(let i=0;i<6;i++){
+      const [x0,y0,x1,y1,drop=0]=canvas?.sailMarks?.[i]??[0,0,0,0];
+      marks.push(canvas?new this.T.Vector4(x0/canvas.width,1-y1/canvas.height,x1/canvas.width,1-y0/canvas.height):new this.T.Vector4());
+      drops.push(canvas?drop/canvas.height:0);
+    }
     return shader=>{
-      shader.uniforms.sailMarks={value:marks};
-      shader.fragmentShader='uniform vec4 sailMarks[6];\n'+shader.fragmentShader.replace('#include <map_fragment>',`
+      shader.uniforms.sailMarks={value:marks};shader.uniforms.sailDrops={value:drops};shader.uniforms.sailTone=tone;
+      shader.fragmentShader=`uniform vec4 sailMarks[6];uniform float sailDrops[6];uniform vec3 sailTone;vec3 farInk=vec3(1.);
+        bool inMark(vec2 at,vec4 mark){return all(greaterThan(at,mark.xy))&&all(lessThan(at,mark.zw));}
+      `+shader.fragmentShader.replace('#include <map_fragment>',`
         #ifdef USE_MAP
         {
-          vec2 at=vMapUv,across=dFdx(vMapUv),down=dFdy(vMapUv);
-          if(across.x*down.y<across.y*down.x)for(int i=0;i<6;i++){
-            vec4 mark=sailMarks[i];
-            if(all(greaterThan(vMapUv,mark.xy))&&all(lessThan(vMapUv,mark.zw))){
-              at.x=mark.x+mark.z-vMapUv.x;across.x=-across.x;down.x=-down.x;break;
+          vec2 at=vMapUv,far=vec2(-1.),across=dFdx(vMapUv),down=dFdy(vMapUv),turned=vec2(-1.,1.);
+          bool back=across.x*down.y<across.y*down.x,turn=false;
+          for(int i=0;i<6;i++){
+            vec4 mark=sailMarks[i];float drop=sailDrops[i];
+            vec2 other=vec2(mark.x+mark.z-vMapUv.x,vMapUv.y+drop);
+            if(inMark(other,mark)){
+              if(back){at=other;turn=true;}else if(drop>0.)far=other;
+              break;
             }
+            if(back&&drop>0.&&inMark(vMapUv,mark)){at.y-=drop;far=vMapUv;break;}
           }
-          diffuseColor*=textureGrad(map,at,across,down);
+          if(far.x>0.)farInk=min(vec3(1.),textureGrad(map,far,across,down).rgb/sailTone);
+          diffuseColor*=textureGrad(map,at,turn?across*turned:across,turn?down*turned:down);
         }
         #endif`);
     };
@@ -3626,11 +3695,12 @@ class SailingScene {
     return this.sailPaint(1024,1536,q=>{
       q.textAlign='center';
       if(this.model.racingYacht){
-        paint.membrane(q);
+        // Clear film round dark yarns, as on the Melges 32: grey, and light comes through.
+        paint.membrane(q,{light:'#c6cbcf',dark:'#a4abb0',yarn:'rgba(22,27,31,.40)',tapes:'rgba(26,30,33,.5)'});q.canvas.sailTone='#bcc2c6';
         if(!jib){
-          q.fillStyle='#e9e6dc';q.font='700 96px Arial';this.markSail(q,'DEN',500,560,880);
-          q.font='700 150px Arial';this.markSail(q,'3232',500,700,880);
-          q.fillStyle='#d9502f';q.font='italic 700 120px Arial';this.markSail(q,'32',330,300,300);
+          q.fillStyle='#b3261e';q.font='700 96px Arial';this.markSail(q,'DEN',500,560,880,250);
+          q.font='700 150px Arial';this.markSail(q,'3232',500,700,880,250);
+          q.fillStyle='#1d2429';q.font='italic 700 120px Arial';this.markSail(q,'32',330,300,300);
         }
       }else if(this.model.kind==='foiler'){
         paint.membrane(q,{light:'#74777a',dark:'#54585b'});
@@ -3639,7 +3709,7 @@ class SailingScene {
         if(!jib){
           paint.reefs(q,[.17,.33]);
           q.fillStyle='#39444f';q.font='700 118px Arial';this.markSail(q,'43',430,330,300);
-          q.font='500 92px Arial';this.markSail(q,'DEN',520,600,880);q.font='500 128px Arial';this.markSail(q,'4043',520,735,880);
+          q.font='500 92px Arial';this.markSail(q,'DEN',520,600,880,216);q.font='500 128px Arial';this.markSail(q,'4043',520,735,880,216);
         }
       }
       this.reinforceSail(q);
@@ -3729,11 +3799,11 @@ class SailingScene {
     if(m.racingYacht)this.buildRacerDeck(bow);
     else global.TackYacht.rig(this);
     if(m.racingYacht){
-      this.winches=[];for(const side of [-1,1])for(const x of m.crewOffsets.slice(1).map((dx,i)=>m.crewX+(dx+m.crewOffsets[i])/2)){const z=side*(c.halfWidth+.16),base=this.mesh(new T.CylinderGeometry(.14,.17,.15,16),mat.black,this.hull);base.position.set(x,deck+.11,z);this.mesh(new T.CylinderGeometry(.12,.12,.09,16),mat.metal,this.hull).position.set(x,deck+.22,z);for(let j=0;j<3;j++){const wrap=this.mesh(new T.TorusGeometry(.141,.013,5,24),this.mat('#b34d43'),this.hull);wrap.rotation.x=Math.PI/2;wrap.position.set(x,deck+.08+j*.025,z);}this.winches.push({x,z});}
+      this.winches=[];for(const side of [-1,1])for(const x of m.winchX){const z=side*(c.halfWidth+.16),base=this.mesh(new T.CylinderGeometry(.14,.17,.15,16),mat.black,this.hull);base.position.set(x,deck+.11,z);this.mesh(new T.CylinderGeometry(.12,.12,.09,16),mat.metal,this.hull).position.set(x,deck+.22,z);for(let j=0;j<3;j++){const wrap=this.mesh(new T.TorusGeometry(.141,.013,5,24),this.mat('#b34d43'),this.hull);wrap.rotation.x=Math.PI/2;wrap.position.set(x,deck+.08+j*.025,z);}this.winches.push({x,z});}
       this.mast=[];for(let i=0;i<16;i++){const a=deck+(this.rig.mastTop-deck)*i/16,b=deck+(this.rig.mastTop-deck)*(i+1)/16;const part=this.cylinder([this.mastX,a,0],[this.mastX,b,0],.10*(1-i/35),m.racingYacht?dark:mat.metal,this.hull);part.castShadow=true;this.mast.push(part);}
     }
     this.boomPivot=new T.Group();this.boomPivot.position.set(this.mastX,this.rig.boomY,0);this.hull.add(this.boomPivot);this.boom=this.cylinder([.015,0,0],[-this.rig.boomLength,0,0],.075,dark,this.boomPivot);this.boom.castShadow=true;
-    this.sailRows=32;this.sailCols=22;this.sailMesh=this.makeSailGrid(this.sailRows,this.sailCols,new T.MeshPhysicalMaterial({map:this.yachtSailTexture(),bumpMap:this.detailTexture('cloth'),bumpScale:.002,color:'#f6f5e9',side:T.DoubleSide,roughness:.72}));this.jibMesh=this.makeSailGrid(28,20,new T.MeshPhysicalMaterial({map:this.yachtSailTexture(true),bumpMap:this.detailTexture('cloth'),bumpScale:.0016,color:'#f4f5e8',side:T.DoubleSide,roughness:.70}));
+    this.sailRows=32;this.sailCols=22;this.sailMesh=this.makeSailGrid(this.sailRows,this.sailCols,new T.MeshPhysicalMaterial({map:this.yachtSailTexture(),bumpMap:this.detailTexture('cloth'),bumpScale:.002,color:'#f4f6f8',side:T.DoubleSide,roughness:.72}));this.jibMesh=this.makeSailGrid(28,20,new T.MeshPhysicalMaterial({map:this.yachtSailTexture(true),bumpMap:this.detailTexture('cloth'),bumpScale:.0016,color:'#f4f6f8',side:T.DoubleSide,roughness:.70}));
     this.sailEdge=this.line(Array.from({length:67},()=>[0,0,0]),'#8a9b9d',this.hull,.65);this.jibEdge=this.line(Array.from({length:59},()=>[0,0,0]),'#8a9b9d',this.hull,.65);this.mainBattens=[];for(const v of [.22,.43,.64,.82])this.mainBattens.push({v,line:this.line(Array.from({length:17},()=>[0,0,0]),'#a3acab',this.hull,.7)});
     // The cruiser leads her sheets through blocks and cars, the racer straight.
     const points=n=>Array.from({length:n},()=>[0,0,0]),leads=m.racingYacht?2:4;
@@ -3741,7 +3811,8 @@ class SailingScene {
     this.mainSheet=this.line(points(leads),'#b34d43',this.hull);this.sheetTail=this.line([[0,0,0],[0,0,0],[0,0,0]],'#d16048',this.hull,.85);this.vang=this.line([[0,0,0],[0,0,0]],'#c6b078',this.hull);this.jibSheets=[-1,1].map(()=>this.line(points(leads),'#469a85',this.hull));
     this.telltales=[];for(const jib of [false,true])for(const v of [.35,.66])for(const side of [-1,1])this.telltales.push({jib,v,side,line:this.line(Array.from({length:9},()=>[0,0,0]),side<0?'#d97352':'#2bb6a7',this.hull)});
     if(m.extraSails){
-      const cloth=map=>new T.MeshPhysicalMaterial({map,color:'#ffffff',side:T.DoubleSide,roughness:.62});
+      // Nylon so thin that the sun shines right through it.
+      const cloth=map=>new T.MeshPhysicalMaterial({map,color:'#ffffff',side:T.DoubleSide,roughness:.62,userData:{through:.85}});
       this.gennakerMesh=this.makeSailGrid(26,20,cloth(this.downwindTexture('gennaker')));this.gennakerMesh.name='Gennaker';this.gennakerMesh.visible=false;
       this.spinnakerLines=[this.line([[0,0,0],[0,0,0]],'#dfcfac',this.hull),this.line(m.racingYacht?[[0,0,0],[0,0,0],[0,0,0]]:[[0,0,0],[0,0,0]],'#dfcfac',this.hull)];
       if(m.id==='yacht'){
@@ -3786,7 +3857,7 @@ class SailingScene {
     if(!m.racingYacht)global.TackYacht.update(this,s);
     else if(jibUp){
       const jibClew=this.jibFoilerPoint(1,0,s);
-      for(let i=0;i<2;i++)this.updateLine(this.jibSheets[i],[jibClew,this.V(c.x1-.35,deck+.20,(i?1:-1)*(c.halfWidth+.16))]);
+      for(let i=0;i<2;i++)this.updateLine(this.jibSheets[i],[jibClew,this.V(m.winchX[1],deck+.20,(i?1:-1)*(c.halfWidth+.16))]);
     }
     for(const t of this.telltales){
       t.line.visible=!t.jib||jibUp;
@@ -3966,16 +4037,23 @@ class SailingScene {
     material.bumpMap?.dispose();material.bumpMap=null;
     material.normalMap=global.SailingGraphics.sailWeave(this.T,this.rig.foot,this.rig.luff);
     material.normalScale.set(.065,.065);
-    // Thin sailcloth scatters some sunlight through its back. Use the
-    // displaced surface normal, without a second pass or a shadow map.
+    // The light of the sky already comes from the hemisphere light, as for the
+    // rest of the boat. All of it once more would wash out the shade of the draft.
+    material.envMapIntensity=.28;
+    // Of the sunlight that falls on it, cloth throws most back and lets some out
+    // on the other side: `through` is that share against what it throws back.
+    // Only what stands clear of the cloth in the sun, by .4 m, shades it, on
+    // either side. Nearer than that a sail would draw lines of shade on itself.
     const cloth=material.userData.cloth={state:{value:new this.T.Vector4(0,0,0,0)},size:{value:new this.T.Vector2(this.rig.foot,this.rig.luff)}};
-    const readable=this.readableMarks(material);
+    const readable=this.readableMarks(material),through={value:material.userData.through??(this.model.racingYacht?.55:.36)};
+    const clear='(directionalLightShadow.shadowBias-.0037)',lights=this.T.ShaderChunk.lights_fragment_begin.replace('directionalLightShadow.shadowBias',clear);
     material.onBeforeCompile=shader=>{
       readable(shader);
-      shader.uniforms.clothState=cloth.state;shader.uniforms.clothSize=cloth.size;
+      shader.fragmentShader=shader.fragmentShader.replace('#include <lights_fragment_begin>',lights);
+      shader.uniforms.clothState=cloth.state;shader.uniforms.clothSize=cloth.size;shader.uniforms.clothThrough=through;
       // Relief finer than the mesh: panels puff between their seams, load
       // draws creases from the corners, and slack cloth ripples downstream.
-      shader.fragmentShader=`uniform vec4 clothState;uniform vec2 clothSize;
+      shader.fragmentShader=`uniform vec4 clothState;uniform vec2 clothSize;uniform float clothThrough;
         #ifdef USE_MAP
         float clothFan(vec2 at,float rays,float reach){
           float d=length(at);
@@ -3986,7 +4064,7 @@ class SailingScene {
           vec2 at=uv*clothSize;
           float edge=smoothstep(0.,.06,uv.x)*smoothstep(1.,.94,uv.x);
           float seam=.5-.5*cos(6.2832*(at.y+.05*at.x)/.92);
-          float relief=(.011+.013*load)*sqrt(seam+.02)*edge*(1.-.55*slack);
+          float relief=(.004+.004*load)*sqrt(seam+.02)*edge*(1.-.55*slack);
           float reach=min(clothSize.x,2.6);
           relief+=.0060*load*(clothFan(vec2(clothSize.x*(1.-uv.x)*(1.-uv.y),at.y),22.,reach)+.7*clothFan(at,20.,reach*.8));
           // Under light load the bolt rope and mast pull short folds from the luff.
@@ -4014,8 +4092,17 @@ class SailingScene {
       `);
       shader.fragmentShader=shader.fragmentShader.replace('#include <opaque_fragment>',`
         #if NUM_DIR_LIGHTS > 0
-          float backLight=max(0.,-dot(normal,directionalLights[0].direction));
-          outgoingLight+=diffuseColor.rgb*directionalLights[0].color*(.22*backLight);
+          vec3 toSun=directionalLights[0].direction,skyward=(viewMatrix*vec4(0.,1.,0.,0.)).xyz;
+          // Haze and bright cloud lie towards the sun, so cloth that faces that
+          // way gets about twice the light of the sky that the back of it gets.
+          vec3 level=toSun-skyward*dot(toSun,skyward);
+          outgoingLight+=reflectedLight.indirectDiffuse*(.40*(1.-clothThrough)*dot(normal,level)/max(.05,length(level)));
+          vec3 behind=directionalLights[0].color*max(0.,-dot(normal,toSun));
+          #if defined(USE_SHADOWMAP)&&NUM_DIR_LIGHT_SHADOWS>0
+            if(receiveShadow)behind*=getShadow(directionalShadowMap[0],directionalLightShadows[0].shadowMapSize,
+              directionalLightShadows[0].shadowBias-.0037,directionalLightShadows[0].shadowRadius,vDirectionalShadowCoord[0]);
+          #endif
+          outgoingLight=outgoingLight*mix(vec3(1.),farInk,.17)+diffuseColor.rgb*farInk*behind*(RECIPROCAL_PI*clothThrough);
         #endif
         // A grazing line of sight crosses more fibres at a crease.
         float facing=abs(dot(normal,normalize(vViewPosition)));
@@ -4121,7 +4208,7 @@ class SailingScene {
     const side=this.isYacht?clamp(angle/(4*this.P.DEG),-1,1):s.rig?.sideBlend??a.side??s.sail?.side??(Math.sign(s.boom)||1);
     const sailTwist=m.racingYacht?m.baseTwist:s.sail?.twist??m.baseTwist??.035,twist=side*sailTwist*.7*(v-.33),beta=angle+twist;
     return {base,width,cos:Math.cos(beta),sin:Math.sin(beta),
-      camber:(s.rig?.jibDraft??side*(a.camber??m.camber))*width*Math.sin(Math.PI*v),
+      camber:(s.rig?.jibDraft??side*(a.camber??m.camber))*width*Math.sqrt(Math.max(0,Math.sin(Math.PI*v))),
       thickness:0,...this.clothMotion(s.rig,v,width*(m.id==='yacht'?.45:.58),true)};
   }
   jibFoilerPoint(u,v,s,fullStay=false){
@@ -4204,7 +4291,7 @@ class SailingScene {
     head.addScaledVector(up,-.065);
     this.rod(person.torso,hip,chest);
     // The vest is wider across the shoulders than it is deep.
-    const turn=body.facing===undefined?0:Math.PI/2+body.facing;
+    const turn=body.facing===undefined?body.twist||0:Math.PI/2+body.facing;
     if(turn)person.torso.rotateY(turn);
     person.rig.pose(body,person.torso.quaternion);
     person.belt.position.copy(hip);
@@ -4324,7 +4411,7 @@ class SailingScene {
     }
     // Small transparent lower window, below the numbers.
     const windowPath=()=>{q.beginPath();q.moveTo(135,1320);q.lineTo(390,1320);q.lineTo(385,1220);q.lineTo(145,1150);q.closePath();};q.save();windowPath();q.clip();q.clearRect(100,1100,350,300);q.fillStyle='rgba(159,207,211,.13)';q.fillRect(100,1100,350,300);q.restore();q.strokeStyle='#a5babc';q.lineWidth=5;windowPath();q.stroke();
-    q.fillStyle='#2b414c';q.textAlign='center';q.font='500 78px Arial';this.markSail(q,'DEN',510,690);q.font='500 110px Arial';this.markSail(q,'224716',500,820);
+    q.fillStyle='#2b414c';q.textAlign='center';q.font='500 78px Arial';this.markSail(q,'DEN',510,690,900,212);q.font='500 110px Arial';this.markSail(q,'224716',500,820,900,212);
     if(this.model.id==='laser'){
       // Laser-style sun emblem and rig size, drawn into the actual sail cloth.
       q.strokeStyle='#c95550';q.lineWidth=6;for(let i=0;i<12;i++){const a=i*Math.PI/6;q.beginPath();q.moveTo(330+27*Math.cos(a),280+27*Math.sin(a));q.lineTo(330+85*Math.cos(a),280+85*Math.sin(a));q.stroke();}q.fillStyle='#c95550';q.beginPath();q.arc(330,280,24,0,Math.PI*2);q.fill();
@@ -4691,6 +4778,7 @@ class SailingScene {
     }));
     this.foamPoints.frustumCulled=false;this.foamPoints.renderOrder=4;this.scene.add(this.foamPoints);
     this.spraySheet=new global.SailingSpraySheet(this);
+    if(!this.isMotor)this.bowRoller=new global.SailingBowRoller(this);
     const cg=new T.BufferGeometry(),capacity=2*2*30*12;
     cg.setAttribute('position',new T.BufferAttribute(new Float32Array(capacity*3),3).setUsage(T.DynamicDrawUsage));
     cg.setAttribute('alpha',new T.BufferAttribute(new Float32Array(capacity),1).setUsage(T.DynamicDrawUsage));
@@ -4902,7 +4990,7 @@ class SailingScene {
       else this.fleetWakeMesh.geometry.setDrawRange(0,0);
     }
     this.contactFoam.visible=!sea.layers.has('kontakt');
-    this.foilWakeMesh.visible=this.isFoiler&&!sea.layers.has('foilspor');
+    this.foilWakeMesh.visible=this.isFoiler&&!this.foamMap.on&&!sea.layers.has('foilspor');
     this.foamPoints.visible=this.graphicsProfile.id!=='minimum'&&!sea.layers.has('sproejt');
     if(this.wakeMesh.visible){
       const paths=sea.foamPaths(fx);
@@ -4924,7 +5012,7 @@ class SailingScene {
     this.updateSailDrip(s,fx);
     this.updateRailWash(s,fx,env);
     this.spraySheet.mesh.visible=this.foamPoints.visible;
-    if(old!==fx)this.spraySheet.clear();
+    if(old!==fx){this.spraySheet.clear();this.bowRoller?.clear();}
     if(this.foamPoints.visible)this.updateStrutSheets(s,fx);
     if(!s.recovering&&!s.capsized&&this.foamPoints.visible){
       fx.emitted??={};
@@ -5055,7 +5143,8 @@ class SailingScene {
         // it right where the bottom first meets the sea.
         const ahead=1-this.T.MathUtils.clamp(((fx.leadingEdge?.[side]??x)-x)/(this.model.length*.34),0,1);
         const skim=(fx.planing||0)*Math.hypot(hit.relativeX,hit.relativeY)*.30*ahead;
-        const throwOff=global.SailingSpraySheet.launch(normal,{x:hit.relativeX,y:hit.relativeZ,z:-hit.relativeY},skim,2*w);
+        const throwOff=global.SailingSpraySheet.launch(normal,{x:hit.relativeX,y:hit.relativeZ,z:-hit.relativeY},skim,2*w,
+          this.T.MathUtils.smoothstep(ahead,.45,.9),this.model.hullDepth-this.model.deckY);
         data.launch[i]={...(throwOff||{into:0,strength:0,vx:0,vz:0,vh:0}),waterX:hit.waterX,waterY:hit.waterY};
       }
       const l=data.launch[i],wind=s.wind||{vx:0,vy:0};
@@ -5204,6 +5293,8 @@ class SailingScene {
       finish(0);finish(1);
       this.releaseHullSpray(s,fx,spray,hullIndex,railSpray,way,(last-first)/resolution);
     }
+    this.bowRoller?.update(s,fx.hullSpray,(last-first)/resolution,way);
+    this.deckLife?.update(s,fx,env);
     geometry.setDrawRange(0,count);
     for(const attr of Object.values(geometry.attributes))attr.needsUpdate=true;
   }
@@ -5687,16 +5778,11 @@ class SailingScene {
       uniforms.windFieldBlend.value=fields.blend;
     }
     uniforms.waveShelterEnabled.value=uniforms.windFieldEnabled.value=enabled?1:0;
-    uniforms.windSeedPhase.value=wind.seedPhase(env.windSeed);
+    uniforms.windSeedPhase.value=wind.seedPhase(env.windSeed);uniforms.gustShift.value.set(env.gustAlong||0,env.gustAcross||0);
     uniforms.waveFrom.value.set(from.angle,from.period,from.short);uniforms.waveTo.value.set(to.angle,to.period,to.short);uniforms.waveBlend.value=this.P.waveBlendAt(s.time,wp);
     uniforms.waveShape.value.set(from.shortPeriod??this.P.CHOP_PERIOD,from.swellBend??this.P.SWELL_BEND,to.shortPeriod??this.P.CHOP_PERIOD,to.swellBend??this.P.SWELL_BEND);
     uniforms.waveWindAngles.value.set(from.windAngle??from.angle,to.windAngle??to.angle);
-    const chopFrom=this.P.windSeaShape(from),chopTo=from===to?chopFrom:this.P.windSeaShape(to);
-    uniforms.chopFrom.value.set(chopFrom.main,chopFrom.tail,chopFrom.bend);
-    uniforms.chopTo.value.set(chopTo.main,chopTo.tail,chopTo.bend);
-    uniforms.waveSpread.value.set(from.spread??1,to.spread??1);
     uniforms.waveManaged.value.set(Number(!!from.managed),Number(!!to.managed));
-    uniforms.waveSeed.value.set(from.seed??0,to.seed??0);
     const rippleTarget=to.managed?clamp(env.chop,0,1):Number.isFinite(env.waveHeight)?global.SailingSettings.seaShape(env.waveHeight).ripples:1;
     this.seaRipples=reset||this.seaRipples==null?rippleTarget:this.seaRipples+(rippleTarget-this.seaRipples)*(1-Math.exp(-(options.paused?0:dt)/1.5));
     uniforms.seaRipples.value=this.seaRipples;
@@ -5704,7 +5790,9 @@ class SailingScene {
     const opticalBearing=shelter.waveDirection(from.angle+this.P.wrap(to.angle-from.angle)*uniforms.waveBlend.value)*Math.PI/180;
     uniforms.waveFlow.value.set(-Math.sin(opticalBearing),Math.cos(opticalBearing));
     this.updateWindRipples(env,waveDt,reset);
+    this.shortSea.update(s.time,Math.atan2(Math.cos((env.direction??0)*Math.PI/180),-Math.sin((env.direction??0)*Math.PI/180)),this.graphicsProfile?.waterDetail>=1?256:128);
     uniforms.windWaveScale.value=this.P.windWaveAt(s.time,wp,env).scale;
+    this.updateWaveTrains(from,to,s,env);
     const seaScale=env.waveCurrent??0,crests=this.P.crestScale(to,seaScale,uniforms.windWaveScale.value);
     uniforms.whitecap.value.set(1/Math.max(.02,crests.curvature),
       to.managed?global.THREE.MathUtils.smoothstep(crests.curvature,.02,.09):0,1/Math.max(.05,crests.height));
@@ -5789,7 +5877,7 @@ class SailingScene {
     for(const texture of textures)if(!texture.userData.sharedGraphics)texture.dispose();
     for(const geometry of geometries)if(!geometry.userData.sharedGraphics)geometry.dispose();
     if(this.gpuTiming?.query)this.renderer.getContext().deleteQuery(this.gpuTiming.query);
-    this.hullWater.target.dispose();this.foamMap.dispose();this.sun.shadow.dispose();this.renderer.dispose();
+    this.hullWater.target.dispose();this.foamMap.dispose();this.shortSea.dispose();this.sun.shadow.dispose();this.renderer.dispose();
   }
 }
 global.SailingScene=SailingScene;

@@ -39,7 +39,7 @@ test('loaded waterline foam fades on the immersed rail on either tack',async({pa
 });
 test('a still hull makes no wake and a real bow impact produces spray',async({page})=>{
  await page.clock.install();await page.goto(game);await page.waitForFunction(()=>window.SAILING_GAME);await page.click('#startButton');
- const r=await page.evaluate(()=>{const g=SAILING_GAME,scene=g.scene,s=g.state,env={...g.env,speed:0,waves:0,gusts:0,waveCurrent:0,waveProfile:s.waveProfile};Object.assign(s,{vx:0,vy:0,theta:0,heel:0,pitch:0,heelRate:0,pitchRate:0,heaveVelocity:0,seaState:0,capsized:false});const x=scene.model.length*.38;s.heave=-scene.bottomAt(x,0);scene.updateBoat(s,env,0);scene.scene.updateMatrixWorld(true);scene.updateEffects(s,env,1/60,true);const quiet={spray:scene.spray.length,wake:scene.wakes.length};s.time+=.3;s.heaveVelocity=-1;scene.updateBoat(s,env,0);scene.scene.updateMatrixWorld(true);scene.updateEffects(s,env,1/60,false);return {quiet,after:scene.spray.length,impact:scene.spray.map(p=>p.vh),slam:SailPhysics.hydrostatics(s,env).slamForce};});expect(r.quiet).toEqual({spray:0,wake:0});expect(r.after).toBeGreaterThan(0);expect(r.impact.every(x=>x>0)).toBe(true);expect(r.slam).toBeGreaterThan(0);
+ const r=await page.evaluate(()=>{const g=SAILING_GAME,scene=g.scene,s=g.state,env={...g.env,speed:0,waves:0,gusts:0,waveCurrent:0,waveProfile:s.waveProfile};Object.assign(s,{vx:0,vy:0,theta:0,heel:0,pitch:0,heelRate:0,pitchRate:0,heaveVelocity:0,seaState:0,capsized:false});const x=scene.model.length*.38;s.heave=-scene.bottomAt(x,0);scene.updateBoat(s,env,0);scene.scene.updateMatrixWorld(true);scene.updateEffects(s,env,1/60,true);const quiet={spray:scene.spray.length,wake:scene.wakes.length};s.time+=.3;s.heaveVelocity=-1;scene.updateBoat(s,env,0);scene.scene.updateMatrixWorld(true);scene.updateEffects(s,env,1/60,false);return {quiet,after:scene.spray.length,impact:scene.spray.map(p=>p.vh),slam:(SailPhysics.step(s,{steer:0,trim:0},env,1/60),s.hydro.slamForce)};});expect(r.quiet).toEqual({spray:0,wake:0});expect(r.after).toBeGreaterThan(0);expect(r.impact.every(x=>x>0)).toBe(true);expect(r.slam).toBeGreaterThan(0);
 });
 test('laser cockpit mask follows its tapered opening when awash and seals when dry',async({page})=>{
  await page.clock.install();await page.goto(game);await page.waitForFunction(()=>window.SAILING_GAME);await page.click('#startButton');
@@ -340,8 +340,9 @@ test('hull film follows the curved surface and returned spray meets the same wat
  await page.waitForFunction(()=>window.SAILING_GAME);
  const result=await page.evaluate(()=>{
   const P=SailPhysics,w=SAILING_GAME.scene,sea=w.hullWater;
-  const env={speed:8,direction:270,waves:.85,waveComponent:4,shelter:false};
-  const wave=P.WAVE_COMPONENTS[4],angle=P.waveProfileFor(env).windAngle,y=-5000,time=1;
+  const waveComponent=P.WAVE_COMPONENTS.findIndex(w=>w.windSea&&!w.managedOnly);
+  const env={speed:8,direction:270,waves:.85,waveComponent,shelter:false};
+  const wave=P.WAVE_COMPONENTS[waveComponent],angle=P.waveProfileFor(env).windAngle,y=-5000,time=1;
   const kx=wave.kx*Math.cos(angle)-wave.ky*Math.sin(angle),ky=wave.kx*Math.sin(angle)+wave.ky*Math.cos(angle);
   const x=P.wrap(Math.PI/2-(ky*y-wave.omega*time+wave.phase))/kx;
   const s=P.createState({boatId:'laser',x,y,theta:0,vx:4,heel:.12,time},env);

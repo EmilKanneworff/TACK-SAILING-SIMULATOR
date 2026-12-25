@@ -60,6 +60,9 @@ const BOTTOM={
 };
 // Mooring lines: stiffness EA and the pull of the crew that takes them in.
 const LINE={laser:[1.5e4,120],dinghy:[6e4,450],yacht:[1.2e5,900],ac75:[1.6e5,1800],ac72:[1.6e5,1800],ferry:[2.4e5,1600],rib:[5e4,500],jetski:[9e3,180],mahogni:[6e4,600]};
+// Weight of a mooring line per metre, for each newton of its stiffness EA: a
+// 14 mm polyester rope of 1.2e5 N weighs some .15 kg a metre. An estimate.
+const LINE_WEIGHT=1.2e-5;
 // Air-filled fenders, in metres: how thick and how long they are, and where they
 // hang on each side, as a share of her length from the middle. The sizes follow
 // the usual rule, an inch of thickness for every four or five feet of boat and
@@ -72,7 +75,9 @@ const FENDER={
 };
 // How long the crew hauls before they say what is wrong.
 const BERTH_SECONDS=25;
-const LINE_ORDER=[[.42,.22],[-.42,-.22],[.20,-.32],[-.20,.32]];
+// Where each line leaves the boat and how far along the quay it leads, as shares
+// of her length: bow line, stern line and the two springs.
+const LINE_ORDER=[[.42,.28],[-.42,-.28],[.20,-.32],[-.20,.32]];
 // Auxiliary diesels on a saildrive. The yacht has 37.5 kW and a three-blade
 // folding propeller. The Racer has about 10 kW and a small two-blade one, for
 // the harbour only: a boat like the J/99 carries such an engine, while a Melges
@@ -597,15 +602,41 @@ function nearestDock(s,c){
   const x=fraction*c.length,p={x:s.x+x*a.fx,y:s.y+x*a.fy},beam=half+root.SailingBoats.sideBeamAt(c,x);
   for(const e of edges){
    const q=onEdge(e,p.x,p.y),distance=q.distance-e.half-beam;
-   if(!best||distance<best.distance)best={id:e.id,x:q.x,y:q.y,distance,side:Math.sign((q.x-p.x)*a.rx+(q.y-p.y)*a.ry)||1};
+   if(!best||distance<best.distance)best={id:e.id,x:q.x,y:q.y,distance,side:Math.sign((q.x-p.x)*a.rx+(q.y-p.y)*a.ry)||1,edge:e};
   }
  }
- if(best)best.distance=Math.max(0,best.distance);
+ if(best){
+  // How far the bow is turned out from the edge, as a sine. A pile has no edge.
+  const {dx,dy,len2,what}=best.edge;delete best.edge;
+  best.distance=Math.max(0,best.distance);
+  best.bowOut=what==='pile'?0:Math.sign(dx*a.fx+dy*a.fy)*(dx*a.rx+dy*a.ry)*best.side/Math.sqrt(len2);
+ }
  return best;
 }
 function onEdge(e,x,y){
  const t=clamp(((x-e.x)*e.dx+(y-e.y)*e.dy)/e.len2,0,1),px=e.x+t*e.dx,py=e.y+t*e.dy;
  return {x:px,y:py,distance:Math.hypot(x-px,y-py)};
+}
+// The bollard or pile that suits a line leading this way along the boat, and
+// failing that the edge of the quay itself.
+function fixtureFor(s,p,lead,length,reach){
+ const a=root.SailPhysics.axes(s.theta),x=p.x+lead*length*a.fx,y=p.y+lead*length*a.fy,w=world();let best=null;
+ for(const q of w.mooringsNear?.(x,y)||[]){
+  if(((q.x-p.x)*a.fx+(q.y-p.y)*a.fy)*Math.sign(lead)<.06*length||Math.hypot(q.x-p.x,q.y-p.y)>reach-1)continue;
+  const distance=Math.hypot(q.x-x,q.y-y);if(!best||distance<best.distance)best={x:q.x,y:q.y,height:q.height,distance};
+ }
+ if(best)return best;
+ for(const e of w.docksNear(s.x,s.y)||[]){const q=onEdge(e,x,y);if(!best||q.distance<best.distance)best=q;}
+ return best&&{x:best.x,y:best.y,height:portAt(best.x,best.y)?.deck??1.3};
+}
+// How far a line hangs below the straight one between its ends. Its length is
+// the distance and what the bow takes, 8 s^2 / 3 d, and it stretches under the
+// pull w d^2 / 8 s of its own weight. That gives a cubic with one positive root.
+function lineSag(c,rest,distance){
+ const d=Math.max(.05,distance),slack=3*d*(rest-d)/8,q=3*LINE_WEIGHT*d**4/64;
+ let s=Math.sqrt(Math.max(0,slack))+Math.cbrt(q);
+ for(let i=0;i<12;i++)s-=(s*s*s-slack*s-q)/Math.max(1e-9,3*s*s-slack);
+ return clamp(s,0,rest/2);
 }
 const portNames={'faaborg-havn':'Faaborg','bjorno-havn':'Bjørnø','dyreborg-havn':'Dyreborg','avernako-havn':'Avernakø','korshavn-bro':'Korshavn','fjellebroen-havn':'Fjellebroen','lyo-havn':'Lyø'};
 function portAt(x,y){
@@ -632,12 +663,11 @@ function berthOrder(s,c,g,env,order,dt){
  const next=b.made??0;
  if(next<LINE_ORDER.length&&b.time>1.5+2.5*next){
   b.made=next+1;
-  const [from,lead]=LINE_ORDER[next],P=root.SailPhysics,a=P.axes(s.theta),x=from*c.length;
-  const point={x,y:c.deckY,z:b.side*((c.hullOffsets?.at(-1)??0)+root.SailingBoats.sideBeamAt(c,x)*.95)},p=P.bodyPoint(s,point);
-  const wx=p.x+lead*c.length*a.fx,wy=p.y+lead*c.length*a.fy;let best=null;
-  for(const e of world().docksNear(s.x,s.y)||[]){const q=onEdge(e,wx,wy);if(!best||q.distance<best.distance)best=q;}
-  const target=best&&{x:best.x,y:best.y,height:portAt(best.x,best.y)?.deck??1.3};
-  if(target&&gapTo(s,point,target)<6+c.length*.7)b.lines.push({from:point,to:target,rest:gapTo(s,point,target),breast:next<2,tension:0});
+  const [share,lead]=LINE_ORDER[next],cleat=c.cleats?.[[0,2,1,1][next]],x=cleat?.x??share*c.length,reach=6+c.length*.7;
+  // Over the edge of the deck, and from there to the cleat where one is drawn.
+  const rail=(c.hullOffsets?.at(-1)??0)+root.SailingBoats.sideBeamAt(c,x),point={x,y:c.deckY+(cleat?.rise??0)+.04,z:b.side*rail};
+  const target=fixtureFor(s,root.SailPhysics.bodyPoint(s,point),lead,c.length,reach);
+  if(target&&gapTo(s,point,target)<reach)b.lines.push({from:point,...(cleat?{cleat:{x,y:c.deckY+cleat.rise+.05,z:b.side*(rail-.17)}}:{}),to:{x:target.x,y:target.y,height:target.height},rest:gapTo(s,point,target),breast:next<2,tension:0});
  }
 }
 // Why the lines cannot bring her in.
@@ -653,12 +683,15 @@ function berthLoad(s,c,g,frame,dt,pull){
  // Alongside is against the fenders or the quay itself, or within a step of it
  // where the hull is kept off by its own shape.
  const lying=dock&&(dock.distance<.35+(g.fenders?FENDER[c.id].across*.6:0)||s.ground?.dockId===dock.id&&dock.distance<.6);
+ const late=b.time>BERTH_SECONDS,square=lying&&(Math.abs(dock.bowOut)<.06||late);
  for(const l of b.lines){
   l.tension=tether(s,c,frame,l.from,l.to,l.rest,pull);
   if(b.phase!=='taking'||b.off!=null)continue;
-  // The crew hauls her in on bow and stern lines and takes up the springs.
-  const distance=gapTo(s,l.from,l.to);
-  if(l.breast&&!lying&&l.tension<LINE[c.id][1])l.rest=Math.max(.6,Math.min(l.rest,distance+.02)-.25*dt);
+  // The crew hauls her in on bow and stern lines and takes up the springs. Once
+  // she touches, they haul only the end that is out and ease the other.
+  const distance=gapTo(s,l.from,l.to),out=lying?late?0:dock.bowOut*Math.sign(l.from.x):1;
+  if(l.breast&&out>.03&&l.tension<LINE[c.id][1])l.rest=Math.max(.6,Math.min(l.rest,distance+.02)-.25*dt);
+  else if(l.breast&&out<-.03)l.rest=Math.min(l.rest+.25*dt,Math.max(l.rest,distance+.05));
   else if(!l.breast)l.rest=Math.min(l.rest,distance+.08);
  }
  if(b.phase==='fast'){
@@ -669,9 +702,8 @@ function berthLoad(s,c,g,frame,dt,pull){
  // Keels and foil arms knock on a bank rather than rest on it.
  if(s.ground?.contact)b.touch={on:s.ground.dockId?'dock':'bed',left:10};
  else if(b.touch&&(b.touch.left-=dt)<=0)delete b.touch;
- const late=b.time>BERTH_SECONDS;
  b.reason=late&&dock&&!lying?hindrance(s,dock,b.touch?.on):null;
- if(dock&&b.made===LINE_ORDER.length&&b.lines.length&&(lying||late&&dock.distance<.6)&&speedOf(s)<.12){
+ if(dock&&b.made===LINE_ORDER.length&&b.lines.length&&(square||late&&dock.distance<.6)&&speedOf(s)<.12){
   b.phase='fast';b.reason=null;for(const l of b.lines)l.rest=Math.max(.6,gapTo(s,l.from,l.to)+.05);
  }
 }
@@ -868,6 +900,18 @@ function anchorLine(s,c,a){
  }
  points.push(top);return points;
 }
+// The ferry's two lines ashore. The berth itself holds her in the physics, so
+// this is what they look like: made up with a little slack for the load she has
+// on board, they lift as she drifts off and hang as she comes back.
+function sternLines(s,c,id){
+ const b=root.SailingFerry.berths().find(b=>b.id===id);if(!b)return [];
+ const lying={...s,x:b.x,y:b.y,theta:b.heading},lines=[];
+ for(const q of world()?.mooringsNear?.(b.x,b.y)||[])if(q.ferry&&Math.hypot(q.x-b.x,q.y-b.y)<c.length){
+  const from={...c.mooringPost,z:q.ferry*c.mooringPost.z};
+  lines.push({from,to:{x:q.x,y:q.y,height:q.height},tension:0,sag:lineSag(c,gapTo(lying,from,q)+.05,gapTo(s,from,q))});
+ }
+ return lines;
+}
 function read(s,env){
  const c=config(s),g=s.gear||{},a=g.anchor,near=has(c,'mooring')?nearestBuoy(s,c):null;
  const m=g.mooring,b=g.berth,moored=s.motor?.moored,dock=b||!has(c,'berth')?null:nearestDock(s,c);
@@ -885,8 +929,8 @@ function read(s,env){
   mooring:{phase:m?'fast':'free',buoy:m?.buoy??near?.id??null,distance:near?.distance??Infinity,load:m?.tension??0},
   engine:{order:e?.order??0,rpm:e?.rpm??0,thrust:e?.thrust??0,wash:e?.wash??0,shaft:e?.shaft??0},
   furl:g.furl??0,
-  berth:b?{phase:b.phase,name:b.name,distance:b.phase==='fast'?0:nearestDock(s,c)?.distance??Infinity,reason:b.reason??'',lines:b.lines.map(l=>({from:{...l.from},to:{...l.to},tension:l.tension}))}
-   :{phase:moored?'fast':'free',name:moored?root.SailingFerry.nameOf(moored):dock?portName(dock.x,dock.y):'',distance:moored?0:dock?.distance??Infinity,reason:'',lines:[]},
+  berth:b?{phase:b.phase,name:b.name,distance:b.phase==='fast'?0:nearestDock(s,c)?.distance??Infinity,reason:b.reason??'',lines:b.lines.map(l=>({from:{...l.from},to:{...l.to},cleat:l.cleat&&{...l.cleat},tension:l.tension,sag:lineSag(c,l.rest,gapTo(s,l.from,l.to))}))}
+   :{phase:moored?'fast':'free',name:moored?root.SailingFerry.nameOf(moored):dock?portName(dock.x,dock.y):'',distance:moored?0:dock?.distance??Infinity,reason:'',lines:moored?sternLines(s,c,moored):[]},
   fenders:{out:g.fenders??0,load:s.ground?.fenders?.load??0,side:s.ground?.fenders?.side??0,jammed:!!g.ask?.fenders&&g.fenders>=.97&&g.fenders<1,slide:s.ground?.fenders?.slide??0,press:s.ground?.fenders?.press??[]}
  };
 }
