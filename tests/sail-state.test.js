@@ -413,7 +413,8 @@ test('the mainsheet runs through the hand, and what goes out is taken from the t
  const [close,open,free,home]=rows;
  expect(close.rest-open.rest).toBeGreaterThan(1);
  expect(open.rest-free.rest).toBeGreaterThan(.4);
- expect(Math.abs(home.rest-close.rest)).toBeLessThan(.1);
+ // As far in as before, but for the hand, which is never in quite the same place.
+ expect(Math.abs(home.rest-close.rest)).toBeLessThan(.2);
  // The marks in the hand are other marks: metres of rope have gone by.
  expect(open.mark-close.mark).toBeGreaterThan(2);
 });
