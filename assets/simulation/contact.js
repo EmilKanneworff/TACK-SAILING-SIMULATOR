@@ -329,7 +329,7 @@ const memory=new WeakMap();
 const blank=()=>({x:0,y:0,heave:0,theta:0,heel:0,pitch:0});
 function recordOf(s){
  let r=memory.get(s);
- if(!r)memory.set(s,r={from:blank(),start:blank(),startTime:-1,fresh:true,near:NONE,nearX:Infinity,nearY:Infinity,nearFor:0,flat:false,floats:0,env:null,reach:0,jar:0,jarAt:-9,bed:0,points:null,bars:[],kit:null});
+ if(!r)memory.set(s,r={from:blank(),start:blank(),startTime:-1,fresh:true,blow:0,blowAt:0,near:NONE,nearX:Infinity,nearY:Infinity,nearFor:0,flat:false,floats:0,env:null,reach:0,jar:0,jarAt:-9,bed:0,points:null,bars:[],kit:null});
  return r;
 }
 const keep=(p,s)=>{p.x=s.x;p.y=s.y;p.heave=s.heave||0;p.theta=s.theta;p.heel=s.heel||0;p.pitch=s.pitch||0;};
@@ -809,6 +809,10 @@ function solve(h){
    // A spring that is worked out at the end of the stride, so it never throws.
    const stiff=q.press*(1+3*(deep/q.give)**3),c=2*q.damp*Math.sqrt(stiff/k),s=h*(h*stiff+c);
    q.soft=1/s;q.want=stiff*deep/(h*stiff+c);
+   // It gives back no more than the blow has brought. Things that lay inside each
+   // other from the start have brought nothing, and are only led apart.
+   const m=a.rec,t=a.s.time,left=m.blow*Math.exp((m.blowAt-t)*1.5);
+   if(!(left>-vn)){m.blow=Math.max(0,-vn);m.blowAt=t;q.most=Math.max(CREEP,-vn);}else q.most=Math.max(CREEP,left);
   }else{
    // Hard. She may come right up to it, and a real blow gives a little back.
    const past=deep-q.give;
@@ -822,6 +826,7 @@ function solve(h){
   const q=pool[i];
   speedAt(q);
   let vn=VX*q.nx+VY*q.ny+VZ*q.nz,j=q.soft?(q.want-vn-q.soft*q.jn)/(1/q.kn+q.soft):(q.want-vn)*q.kn;
+  if(q.soft)j=Math.min(j,(q.most-vn)*q.kn);
   const was=q.jn;q.jn=Math.max(0,was+j);j=q.jn-was;if(j)push(q,j*q.nx,j*q.ny,j*q.nz);
   if(q.mu&&q.jn){
    if(!q.flat)level(q);

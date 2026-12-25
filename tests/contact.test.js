@@ -85,6 +85,31 @@ const total = list => {
   return { x, y, energy };
 };
 
+test('two boats share a blow by their weights, and nothing is added to it', () => {
+  for (const [id, his, kn] of [['ferry', 'laser', 5], ['laser', 'ferry', 5], ['rib', 'yacht', 20], ['jetski', 'mahogni', 40], ['yacht', 'yacht', 5], ['ac75', 'dinghy', 20]]) {
+    const c = B.get(id), d = B.get(his), a = calmBoat(id, { x: -d.beam / 2 - c.hullSections.at(-1)[0] - .9, vx: kn / KNOT }), b = calmBoat(his, { x: 0, theta: Math.PI / 2 });
+    let met = 0, was = null;
+    for (let i = 0; i < 150; i++) {
+      for (const s of [a, b]) sim.stepBoat(s, BARE, { ...CALM, boatId: s.boatId }, dt);
+      was = total([a, b]); const r = sim.resolveContacts([{ id: 'a', state: a }, { id: 'b', state: b }]), now = total([a, b]), unit = Math.min(c.mass, d.mass) * kn / KNOT;
+      met += r.touched.size > 0;
+      assert.ok(Math.hypot(now.x - was.x, now.y - was.y) < 1e-6 * unit, `${id} into ${his}: momentum`);
+      assert.ok(now.energy < was.energy + .03 * unit * kn / KNOT, `${id} into ${his}: energy ${was.energy} became ${now.energy}`);
+    }
+    assert.ok(met, `${id} never met ${his}`);
+  }
+});
+
+test('boats that are put inside each other are led apart, and not thrown', () => {
+  for (const [id, his] of [['dinghy', 'ferry'], ['rib', 'yacht'], ['laser', 'laser'], ['jetski', 'rib']]) {
+    const d = B.get(his), a = calmBoat(id, { x: -d.beam / 2 - B.get(id).beam / 2 + .3 }), b = calmBoat(his, { x: 0 });
+    a.theta = b.theta = Math.PI / 2; let most = 0;
+    both(a, b, 6, () => { most = Math.max(most, speedOf(a), speedOf(b)); });
+    assert.ok(most < .8, `${id} in ${his}: ${most.toFixed(2)} m/s`);
+    assert.ok(W.between(a, b) < .06, `${id} still ${W.between(a, b).toFixed(2)} m inside ${his}`);
+  }
+});
+
 test('a light craft that is flung off at any speed comes to rest again', () => {
   for (const id of BOATS) for (const v of [12, 20, 30]) for (const way of [0, 45, 90, 135, 180]) for (const spin of [0, 5]) {
     const s = calmBoat(id, { x: 0, vx: v * Math.cos(way * D), vy: v * Math.sin(way * D) }); s.omega = spin; s.heelRate = spin; let most = 0;
