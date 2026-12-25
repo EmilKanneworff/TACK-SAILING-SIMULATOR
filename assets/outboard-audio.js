@@ -1,7 +1,8 @@
 /* Sound of the fast motor craft: the RIB's two V8 outboards, the pair of old V8s
  * in the wooden boat, and the jetski's engine and pump. The engines themselves
  * are in engine-voice.js and what they do to the water in propeller-audio.js.
- * Here are the pump, the rush of a planing bottom and its slaps on the waves.
+ * Here are the pump, the hiss of a planing bottom, and the horn. Its slaps on the
+ * waves are in hull-audio.js with those of all the others.
  */
 (function(global){
 'use strict';
@@ -35,7 +36,7 @@ function rush(){
 
 // water: where the sound of water goes, if it has a volume of its own.
 function create(ctx,destination,{water:sea=destination,around=destination}={}){
- let graph=null,voices=null,boat=null,connected=false,quietAt=0,slam=0,struckAt=-9;
+ let graph=null,voices=null,boat=null,connected=false,quietAt=0;
  function build(){
   const sources=[],nodes=[];
   const gain=(to,value=0)=>{const g=ctx.createGain();g.gain.value=value;g.connect(to);nodes.push(g);return g;};
@@ -49,13 +50,13 @@ function create(ctx,destination,{water:sea=destination,around=destination}={}){
    const seat=voices.engines<2?0:i?.28:-.28,engine=new global.TackEngineVoice.EngineVoice(ctx,pan(output,seat),voices.engine,i);
    return {engine,prop:new global.TackPropAudio.PropVoice(ctx,pan(wet,seat),boat,engine,i)};
   });
-  const n=rush(),water=gain(wet),waterTone=filter('bandpass',900,.45,water),thump=gain(wet),thumpTone=filter('lowpass',150,1.6,thump),splash=gain(wet),splashTone=filter('bandpass',2300,.5,splash);
-  const noise=loop(n,waterTone,thumpTone,splashTone);
+  const n=rush(),water=gain(wet),waterTone=filter('bandpass',900,.45,water);
+  const noise=loop(n,waterTone);
   // The pump's blades sing. When it draws air they howl, and the air hisses in.
   let pump=null;
   if(voices.pump){const sing=gain(output),body=filter('bandpass',900,1.1,sing),suck=gain(output),throat=filter('bandpass',1600,2.6,suck);noise.connect(throat);pump={sing,body,suck,throat,blades:tone('sawtooth',300,body),over:tone('triangle',600,body)};}
   const horn=gain(call),bell=filter('lowpass',1700,.9,horn),hornLow=tone('sawtooth',392,bell),hornHigh=tone('sawtooth',494,bell);
-  return {outlets,engines,pump,water,waterTone,thump,splash,horn,hornLow,hornHigh,sources,nodes};
+  return {outlets,engines,pump,water,waterTone,horn,hornLow,hornHigh,sources,nodes};
  }
  const to=(param,value,seconds,t=ctx.currentTime)=>param.setTargetAtTime(value,t,seconds);
  // Fade out, then take the graph off the output so it costs nothing at all.
@@ -64,15 +65,9 @@ function create(ctx,destination,{water:sea=destination,around=destination}={}){
   if(!quietAt){for(const o of graph.outlets)to(o.gain,0,.05,t);quietAt=t+.4;}
   else if(t>=quietAt){for(const o of graph.outlets)o.disconnect();connected=false;quietAt=0;}
  }
- // The bottom meets a wave: a deep blow, and the water it throws falls after.
- function strike(t,force){
-  for(const [g,peak,rise,fall] of [[graph.thump.gain,1.5*force,.006,.075],[graph.splash.gain,.34*force,.03,.26]]){
-   g.cancelScheduledValues(t);to(g,peak,rise,t);to(g,0,fall,t+rise*4);
-  }
- }
  function update(state,volume){
   const t=ctx.currentTime,own=VOICES[state?.boatId],m=own?state.motor:null,on=clamp(number(volume));
-  if(!m?.engines||!on){slam=0;return silence(t);}
+  if(!m?.engines||!on)return silence(t);
   if(own!==voices){stop();voices=own;boat=state.boatId;}
   graph??=build();
   if(!connected){for(const o of graph.outlets){o.gain.cancelScheduledValues(t);o.gain.setValueAtTime(0,t);o.connect(o.target);}connected=true;}
@@ -94,9 +89,6 @@ function create(ctx,destination,{water:sea=destination,around=destination}={}){
   // the plane. In the air it stops at once.
   const wet=smooth(.2,2.2,number(m.wetArea)),wanted=(.10*smooth(1,5,speed)+.62*smooth(5,27,speed))*wet;
   to(g.water.gain,wanted,wanted?.09:.04);to(g.waterTone.frequency,520+38*speed,.2);
-  const hit=clamp(number(m.slam)/3.2,0,1.2);
-  if(hit>slam+.10&&hit>.14&&t-struckAt>.11){strike(t,hit);struckAt=t;}
-  slam=hit>slam?hit:slam*.86;
   const horn=number(m.horn)>=1;
   to(g.horn.gain,horn?.16:0,horn?.02:.05);to(g.hornLow.frequency,horn?392:380,.04);to(g.hornHigh.frequency,horn?494:480,.04);
  }
@@ -105,7 +97,7 @@ function create(ctx,destination,{water:sea=destination,around=destination}={}){
   for(const {engine,prop} of graph.engines){prop.stop();engine.stop();}
   for(const source of graph.sources)source.stop();
   for(const node of [...graph.sources,...graph.nodes])node.disconnect();
-  graph=null;connected=false;quietAt=0;slam=0;struckAt=-9;
+  graph=null;connected=false;quietAt=0;
  }
  return {update,stop};
 }

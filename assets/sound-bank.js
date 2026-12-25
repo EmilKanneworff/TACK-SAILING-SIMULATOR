@@ -7,7 +7,7 @@
  * overlap, so a coder's silence at the ends is never heard.
  * Loops lie at -20 dB rms. Single sounds peak at -3 dB.
  * Every entry names who made the sound and under which licence; see
- * docs/LYDKILDER.md, and the list under Personlig in the game.
+ * docs/LYDKILDER.md, and the small print under Om spillet.
  */
 (function(global){
 'use strict';
@@ -42,7 +42,7 @@ function shot(ctx,name,out,{gain=1,rate=1,at=0,pan=0}={}){
  const node=source(ctx,name),c=get(name);if(!node)return null;
  const g=ctx.createGain();g.gain.value=gain*c.gain;node.playbackRate.value=rate;node.connect(g);let end=g;
  if(pan&&ctx.createStereoPanner){end=ctx.createStereoPanner();end.pan.value=pan;g.connect(end);}
- end.connect(out);node.onended=()=>end.disconnect();node.start(Math.max(ctx.currentTime,at));return node;
+ end.connect(out);node.onended=()=>end.disconnect();node.start(Math.max(ctx.currentTime,at));node.level=g.gain;node.full=c.gain;return node;
 }
 // A turning knob on an AudioParam. It glides, and stays quiet while the value does.
 class Knob{
@@ -55,6 +55,32 @@ class Knob{
  // A blow: up fast, then away.
  hit(value,rise,fall,t){this.param.cancelScheduledValues(t);this.param.setTargetAtTime(value,t,rise);this.param.setTargetAtTime(0,t+rise*4,fall);this.last=NaN;}
 }
+// A loop at a level that comes and goes. It is fetched the first time it is to be
+// heard, starts at a new place every time, and is taken away when it is silent.
+let turn=0;
+class Bed{
+ constructor(ctx,name,out,{rate=1}={}){
+  this.ctx=ctx;this.name=name;this.gain=ctx.createGain();this.gain.gain.value=0;this.gain.connect(out);this.level=new Knob(this.gain.gain,0,.02);this.start=rate;this.node=null;this.idle=0;
+ }
+ get here(){return !!this.node;}
+ to(level,rate,seconds,t){
+  if(level<.0015){
+   if(!this.node)return;this.level.to(0,seconds,t);
+   if(!this.idle)this.idle=t+seconds*6+.5;else if(t>this.idle){this.node.stop();this.node.disconnect();this.node=null;this.idle=0;}
+   return;
+  }
+  this.idle=0;
+  if(!this.node){
+   if(!get(this.name)){load(this.ctx,this.name);return;}
+   const node=this.node=source(this.ctx,this.name);this.speed=new Knob(node.playbackRate,rate,.012);node.connect(this.gain);
+   turn=(turn*7+3)%29;node.start(0,node.loopStart+turn/29*(node.loopEnd-node.loopStart));
+  }
+  this.level.to(level*clips.get(this.name).gain,seconds,t);this.speed.to(rate,seconds,t);
+ }
+ stop(){this.node?.stop();this.node?.disconnect();this.node=null;this.gain.disconnect();}
+}
+// Numbers that never come in the same order as anything else, and the same way each time.
+function dice(seed){return ()=>{seed=(Math.imul(seed,1664525)+1013904223)|0;return (seed>>>0)/4294967295;};}
 const credits=()=>{const used=new Set([...clips.values()].flatMap(c=>c.from||[]));return [...sources.values()].filter(s=>used.has(s.id));};
-global.TackSoundBank={add,cite,load,loadAll,get,source,shot,credits,Knob,START,get names(){return [...clips.keys()];}};
+global.TackSoundBank={add,cite,load,loadAll,get,source,shot,credits,Knob,Bed,dice,START,get names(){return [...clips.keys()];}};
 })(globalThis);

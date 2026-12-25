@@ -22,10 +22,12 @@ async function aboard(page, boat) {
   await page.waitForFunction(() => SAILING_GAME.state.time > 1);
 }
 
-test('nobody fetches the sound of an engine she has not got', async ({ page }) => {
+test('a sailing boat fetches water, wind and cloth, and nothing of what she has not got', async ({ page }) => {
   await aboard(page, 'dinghy');
+  await expect.poll(() => page.files.includes('klukken.mp3') || page.files.includes('skrog.mp3')).toBe(true);
   await page.waitForTimeout(3000);
-  expect(page.files.filter(f => /^(v8|rib|six|four|jet)-/.test(f))).toEqual([]);
+  expect(page.files.filter(f => /^(v8|rib|six|four|jet)-|^(bobler|skruevand|kaede|horn|faerge|stoed|aare)/.test(f))).toEqual([]);
+  expect(new Set(page.files).size).toBe(page.files.length);
   expect(page.errors).toEqual([]);
 });
 
@@ -104,18 +106,23 @@ test('a propeller lifted out of the water: rush and bubbles stop, and the engine
 
 // The whole of what is heard on board, played through the way it goes to the ears.
 const onboard = listener + `
-  const hear = async (state, seconds, windows, game = {}, split = 600, rate = 22050) => {
-    const ctx = new OfflineAudioContext(2, rate * seconds, rate), own = window.AudioContext;
+  const hear = async (state, seconds, windows, game = {}, split = 600, fps = 60, rate = 22050) => {
+    const ctx = new OfflineAudioContext(2, rate * seconds, rate), own = window.AudioContext; let broken = null;
     window.AudioContext = function () { return ctx; };
     const env = { ...SAILING_GAME.env, speed: 8, waveHeight: .5, chop: .4 };
     const audio = new TackSeaAudio({ volume: () => 1, mix: () => null, rain: () => 0, env: () => env, launch: () => null, ears: () => null, ...game });
     audio.start(); window.AudioContext = own;
-    for (let t = .01; t < seconds; t += 1 / 60) ctx.suspend(t).then(() => { audio.update(state(ctx.currentTime), true); ctx.resume(); });
-    const out = await ctx.startRendering(), l = out.getChannelData(0), r = out.getChannelData(1), sum = (d, a, b) => { let s = 0; for (let i = a * rate; i < b * rate; i++) s += d[i | 0] * d[i | 0]; return s; };
+    for (let t = .01; t < seconds; t += 1 / fps) ctx.suspend(t).then(() => { try { audio.update(state(ctx.currentTime), true); } catch (e) { broken ??= e; } ctx.resume(); });
+    const out = await ctx.startRendering(); if (broken) throw broken;
+    const l = out.getChannelData(0), r = out.getChannelData(1), sum = (d, a, b) => { let s = 0; for (let i = a * rate; i < b * rate; i++) s += d[i | 0] * d[i | 0]; return s; };
     let peak = 0, over = 0; for (const d of [l, r]) for (const v of d) { peak = Math.max(peak, Math.abs(v)); if (Math.abs(v) >= 1) over++; }
     return { peak, over, windows: windows.map(([a, b]) => ({ ...share(l.slice(a * rate, b * rate), rate, split), right: Math.sqrt(sum(r, a, b) / sum(l, a, b)) })) };
   };
   const rib = (t, more = {}, motor = {}) => ({ boatId: 'rib', time: t, x: 0, y: 0, theta: 0, vx: 18, vy: 0, speed: 18, sheet: 0, wind: { aws: 12, avx: -12, avy: 0 }, hydro: {}, ...more, motor: { slam: 0, wetArea: 4, horn: 0, throttle: 1, engines: [0, 1].map(i => ({ rpm: 5200, shown: 5200 - 30 * i, gear: 1, load: .9, wet: 1, under: 1, exhaust: 1, thrust: 5000, cut: false })), ...motor } });
+  // A boat under sail. Everything else is worked out from her speed and the wind.
+  const sails = (t, boat, v, aws, more = {}) => ({ boatId: boat, time: t, x: 0, y: -13000, theta: 0, vx: v, vy: 0, speed: v, sheet: .5, heel: .1, heaveVelocity: 0, pitchRate: 0, heelRate: 0, wind: { aws, tws: aws, avx: -aws, avy: 0 }, hydro: { slamSeverity: 0, rigWet: 0 }, sail: { load: .5, main: { area: 7, pressurePa: 20 } }, rig: { flutter: .001, flutterPhase: t * 12, mainDraftLoose: 0, midDraftLoose: 0, headDraftLoose: 0, rippleWind: 1, gybeImpact: 0 }, ...more });
+  const only = k => () => ({ motor: 0, vand: 0, vind: 0, omgivelser: 0, [k]: 1 });
+  const fetched = () => TackSoundBank.loadAll(new OfflineAudioContext(1, 1, 22050), ['klukken', 'skrog', 'skrog-fart', 'boelge-1', 'boelge-2', 'boelge-3', 'boelge-4', 'plask-1', 'plask-2', 'plask-3', 'vind', 'rig', 'dug', 'dug-1', 'dug-2', 'dug-3', 'dug-4', 'dug-5', 'smaeld-1', 'smaeld-2', 'knirk-2']);
   const eye = (x, y, z, look = 0) => { const e = new Float32Array(16), c = Math.cos(look), n = Math.sin(look); e[0] = n; e[2] = c; e[12] = x; e[13] = y; e[14] = z; return { matrixWorld: { elements: e } }; };`;
 
 test('four volumes under the main one, kept until next time', async ({ page }) => {
@@ -169,5 +176,49 @@ test('everything at once is loud, but never over the top', async ({ page }) => {
     return hear(state, 6, [[1, 6]], { rain: () => 1 });
   }, onboard);
   expect(heard.over).toBe(0); expect(heard.peak).toBeLessThan(.98); expect(heard.windows[0].loud).toBeGreaterThan(.1);
+  expect(page.errors).toEqual([]);
+});
+
+test('water along the hull: lapping at rest, a rush with the speed, and gone when a foiler lifts', async ({ page }) => {
+  test.setTimeout(120000);
+  await aboard(page, 'dinghy');
+  const heard = await page.evaluate(async code => {
+    const { hear, sails, only, fetched } = new Function(code + 'return {hear,sails,only,fetched};')(), out = {}, mix = only('vand'); await fetched();
+    const run = async (state, windows, fps = 15) => (await hear(state, windows.at(-1)[1], windows, { mix }, 600, fps)).windows;
+    for (const boat of ['racer', 'dinghy', 'yacht', 'ac75', 'ac72', 'ferry', 'windsurfer']) out[boat] = (await run(t => sails(t, boat, t < 2 ? 0 : t < 4 ? 2 : 6, 6, boat[0] === 'a' ? { foiling: { hullWetFraction: .35, liftFraction: .1 } } : {}), [[1, 2], [3, 4], [5, 6]])).map(w => w.loud);
+    // In the water, clear of it at the same speed, and down again.
+    out.flight = await run(t => sails(t, 'ac75', 14, 6, { foiling: { hullWetFraction: t < 2 || t > 4 ? .3 : 0, liftFraction: 1 } }), [[1, 2], [3, 4], [5, 6]]);
+    // The same blow on four hulls, once each second.
+    for (const boat of ['racer', 'yacht', 'ac75', 'rib', 'mahogni']) { const blow = t => t % 1 > .5 && t % 1 < .56, hard = TackHullAudio.HULLS[boat].hard; out['slap ' + boat] = (await run(t => sails(t, boat, .1, 1, hard ? { hydro: { slamSeverity: blow(t) ? hard : 0 }, ...(boat === 'ac75' ? { foiling: { hullWetFraction: .3, liftFraction: 0, slamSeverity: blow(t) ? hard : 0 } } : {}) } : { motor: { wetArea: 3, slam: blow(t) ? 3 : 0, engines: [0, 1].map(() => ({ rpm: 0, shown: 0, gear: 0, load: 0, wet: 1, under: 1, exhaust: 1, thrust: 0 })) } }), [[.6, 1.45], [1.5, 1.8], [2.5, 2.8]], 60)).slice(1); }
+    return out;
+  }, onboard);
+  for (const boat of ['racer', 'dinghy', 'yacht', 'ac75', 'ac72', 'ferry', 'windsurfer']) { const [rest, slow, fast] = heard[boat]; expect(rest, boat + ' at rest').toBeGreaterThan(.0008); expect(slow, boat + ' never falls silent on the way').toBeGreaterThan(rest * .6); expect(fast, boat + ' fast').toBeGreaterThan(slow * 1.4); }
+  const [wet, clear, again] = heard.flight; expect(clear.loud).toBeLessThan(wet.loud * .25); expect(clear.loud).toBeGreaterThan(wet.loud * .01); expect(again.loud).toBeGreaterThan(wet.loud * .8);
+  // Rubber thuds, a light shell knocks.
+  for (const name of ['slap racer', 'slap yacht', 'slap ac75', 'slap rib', 'slap mahogni']) for (const w of heard[name]) expect(w.loud, name).toBeGreaterThan(.006);
+  expect(heard['slap racer'][0].high).toBeGreaterThan(heard['slap rib'][0].high * .9);
+  expect(page.errors).toEqual([]);
+});
+
+test('sails are heard to flap when they are seen to, crack as they fill, and the wind follows what she feels', async ({ page }) => {
+  test.setTimeout(120000);
+  await aboard(page, 'dinghy');
+  const heard = await page.evaluate(async code => {
+    const { hear, sails, only, fetched } = new Function(code + 'return {hear,sails,only,fetched};')(), out = {}, mix = only('vind'); await fetched();
+    // Full, let out, and hauled in again in half a second.
+    const u = t => t < 3 ? 0 : t < 6 ? 1 : Math.max(0, 1 - (t - 6) * 2), loose = t => ({ rig: { ...sails(t, 'racer', 3, 9).rig, flutter: .001 + .045 * u(t), mainDraftLoose: u(t), midDraftLoose: u(t), headDraftLoose: u(t) } });
+    out.sail = (await hear(t => sails(t, 'racer', 3, 9, loose(t)), 9, [[1.5, 3], [3.5, 6], [7.5, 9]], { mix })).windows;
+    // How many flaps, and how many cracks, for how many times the cloth swung over.
+    const shot = TackSoundBank.shot, count = {}; TackSoundBank.shot = (...a) => { const k = a[1].replace(/-.*/, ''); count[k] = (count[k] || 0) + 1; return shot(...a); };
+    const ctx = new OfflineAudioContext(1, 22050 * 8, 22050), noise = ctx.createGain(), voice = TackSailAudio.create(ctx, ctx.destination, { noise });
+    for (const fps of [60, 20]) { const from = { ...count }; for (let t = 0; t < 8; t += 1 / fps) { Object.defineProperty(ctx, 'currentTime', { value: t + (fps < 60 ? 100 : 0), configurable: true }); voice.update(sails(t, 'racer', 3, 9, loose(t)), 1); } out['at ' + fps] = { flaps: (count.dug || 0) - (from.dug || 0), cracks: (count.smaeld || 0) - (from.smaeld || 0) }; voice.update({ ...sails(0, 'yacht', 3, 9) }, 1); }
+    TackSoundBank.shot = shot; out.swings = 3 * 12 / Math.PI;
+    out.wind = {}; for (const aws of [3, 7, 12, 20]) out.wind[aws] = (await hear(t => sails(t, 'yacht', 3, aws), 4, [[2, 4]], { mix }, 300)).windows[0];
+    return out;
+  }, onboard);
+  const [full, slack, again] = heard.sail; expect(slack.loud).toBeGreaterThan(full.loud * 1.6); expect(again.loud).toBeLessThan(slack.loud * .7);
+  for (const fps of [60, 20]) { const h = heard['at ' + fps]; expect(Math.abs(h.flaps - heard.swings), fps + ' pictures a second').toBeLessThan(3); expect(h.cracks).toBe(1); }
+  const w = heard.wind; for (const [a, b] of [[3, 7], [7, 12], [12, 20]]) expect(w[b].loud, b + ' m/s').toBeGreaterThan(w[a].loud * 1.25);
+  expect(w[20].high).toBeGreaterThan(w[7].high);
   expect(page.errors).toEqual([]);
 });
