@@ -671,10 +671,10 @@ test('releasing the manual gennaker sheet spills its load while the sail stays h
 test('the Laser pitches more often and far harder in pure chop than in long swell', () => {
   // Ten places at sea, since three gave from 1.9 to 3 times by chance. With her
   // sailor sitting still a metre of pure chop turns her over from every fourth or
-  // fifth place, 5 of 24 on the hull that hopped and 6 of 24 on this one. None of
-  // these ten is such a place on either.
+  // fifth place, 3 of 24 in the sea of eighteen trains and 5 of 24 in this one.
+  // None of these ten is such a place.
   const sim = createSimulation(), P = sim.physics;
-  const starts = [-5460, -6190, -7650, -9500, -9840, -10500, -12030, -12760, -14220, -16410];
+  const starts = [-6400, -6870, -7810, -8280, -9220, -10160, -11100, -12510, -13920, -15330];
   const pitching = chop => {
     const field = { boatId: 'laser', shelter: false, speed: 10, direction: 270,
       waveHeight: 1, chop, gusts: 0, autoBalance: false };
@@ -1095,15 +1095,15 @@ test('short crossing trains share the same total wave energy as the chop setting
   }
 });
 
-test('the managed short sea lengthens as it grows and keeps a natural steepness',()=>{
-  const P=createSimulation().physics,k=P.WAVE_COMPONENTS.find(w=>w.windSea);
-  let previous=0;
-  for(const chop of [.2,.5,1]){
-    const profile=P.waveProfileFor({waveHeight:0,chop,speed:8,direction:0});
-    const length=2*Math.PI/k.k*(k.managedPeriod*profile.shortPeriod)**2;
-    const steepness=P.CHOP_HEIGHT*chop*P.windWaveTarget({waveHeight:0,chop,speed:8})/length;
-    assert.ok(length>previous);previous=length;
-    assert.ok(steepness>.015&&steepness<.065,`${chop}: ${steepness}`);
+test('the sea lengthens as it grows and keeps a natural steepness', () => {
+  const P = createSimulation().physics, scope = {};
+  require('../assets/simulation/sea-spectrum')(scope);
+  let previous = 0;
+  for (const waveHeight of [.1, .25, .6, 1.2, 2.5]) {
+    const { period } = P.waveProfileFor({ waveHeight, chop: .35, speed: scope.SailingSea.windFor(waveHeight), direction: 0 });
+    const length = 9.82 * (period * P.BASE_WAVE_PERIOD) ** 2 / (2 * Math.PI), steepness = waveHeight / length;
+    assert.ok(length > previous); previous = length;
+    assert.ok(steepness > .015 && steepness < .065, `${waveHeight} m: ${steepness}`);
   }
 });
 
@@ -1685,10 +1685,10 @@ test('a sharp course controller holds a Laser in a gale without a frame to frame
   // Nm of him meet 200 to 350 Nm of sail and she rolls over to windward from
   // three starts in four, and on the rail she heels, digs in and broaches from
   // every other one. In waves he therefore moves with the heel as a sailor does,
-  // and has to hold her from three places at sea, not from one. A fourth, at
-  // -11000, throws both hulls off course.
+  // and has to hold her from three places at sea, not from one. Over 24 places
+  // she goes over in 5 starts of 48, and in 7 of 48 in the sea before this one.
   const still = pose => () => pose, moving = lee => lee > 15 ? 3 : lee > 3 ? 2 : 1;
-  const runs = [[0, -13000, still(3)], [0, -13000, still(2)], [.5, -13000, moving], [.5, -12000, moving], [.5, -9000, moving]];
+  const runs = [[0, -13000, still(3)], [0, -13000, still(2)], [.5, -8750, moving], [.5, -9220, moving], [.5, -12510, moving]];
   for (const [gain, damping] of [[6, 1.2], [8, 2]]) for (const [waveHeight, y, pose] of runs) {
     const sim = createSimulation(), P = sim.physics, theta = -80 * P.DEG;
     const env = { ...P.DEFAULT_ENV, boatId: 'laser', windReferenceHeight: 2, difficulty: 'hard', speed: 14, direction: 0, gusts: 0, waveHeight, chop: waveHeight, shelter: false };

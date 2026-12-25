@@ -561,7 +561,9 @@ test('moored boats drift a little on lines that end at a bollard, a ring or a pi
     const out = off(.08), home = off(-.08);
     lines.forEach((l, i) => assert.ok(out[i] < l.sag && home[i] > l.sag, id + i + ' ' + [out[i], l.sag, home[i]]));
     const { moved, heel } = drift(boat, 60, control);
-    assert.ok(moved > .01 && moved < .35, id + ' moved ' + moved);
+    // The ripples a light breeze raises inside the harbour hardly stir a
+    // thirty-two footer; it is the gusts that shift her, by millimetres.
+    assert.ok(moved > .004 && moved < .35, id + ' moved ' + moved);
     assert.ok(heel < .5, id + ' rolled ' + heel);
     assert.ok(Math.abs(s.heel / D) < 1 && Math.abs(s.heave) < .2, id + ' lies on her lines, upright and afloat');
   }
