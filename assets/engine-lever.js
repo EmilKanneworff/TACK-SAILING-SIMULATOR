@@ -14,7 +14,7 @@
 </div>`;
   class EngineLever extends global.TackLever{
     constructor(api){
-      super();this.api=api;this.order={throttle:0};this.sent=0;this.leverHeld=0;this.taps=[];this.button=0;this.standing=false;this.on=false;this.sails=null;
+      super();this.api=api;this.order={throttle:0};this.sent=0;this.leverHeld=0;this.taps=[];this.standing=false;this.on=false;this.sails=null;
       this.mount('engine','båden glider');
       const panel=this.mountPanel('engine','Motor',PANEL),$=id=>document.getElementById(id);
       panel.querySelector('[data-engine-off]').onclick=()=>api.stop();
@@ -36,7 +36,7 @@
       // A gear chosen elsewhere moves this lever too.
       if(command!==this.sent){this.order.throttle=command;this.standing=false;}
       this.run(push,dt,state);
-      const v=Math.abs(this.order.throttle)<.03&&!push&&!this.button?0:Math.round(this.order.throttle*100)/100;
+      const v=Math.abs(this.order.throttle)<.03&&!push?0:Math.round(this.order.throttle*100)/100;
       if(v!==command)this.api.set(v);
       this.sent=v;
       return true;
@@ -49,7 +49,6 @@
       if(code==='KeyX'){this.stand();return true;}
       return code==='KeyZ';
     }
-    release(){this.button=0;}
     show(){document.body.classList.toggle('engine-mode',this.on);}
     update(state){
       if(!this.on)return;

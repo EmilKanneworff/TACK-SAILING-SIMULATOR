@@ -33,15 +33,12 @@
     constructor(root,wake){
       this.auto=true;this.wish=null;this.button=0;this.shift=false;this.drawn=null;
       const name=new URLSearchParams(location.search).get('trim');this.face=FACES[name]||FACES.motor;
-      const box=this.box=document.createElement('div');box.className='bridge-lever trim-control';box.setAttribute('role','group');box.setAttribute('aria-label','Motorernes trim');
-      box.innerHTML=`<span class="dock-label" title="Hold Shift nede, og tryk pil op eller pil ned">Trim <span class="keycap">⇧ ↑</span> <span class="keycap">⇧ ↓</span></span><b></b>
-<div class="lever-row">
-  <button type="button" class="keycap" data-way="-1" aria-label="Trim motorerne ind mod båden. Hold nede" title="Trim ind. Stævnen kommer ned. Til start og skarpe sving">Ind</button>
-  <span class="trim-face" title="Træk her for at trimme. Grønt er bedst til fart">${this.face.html}</span>
-  <button type="button" class="keycap" data-way="1" aria-label="Trim motorerne ud. Hold nede" title="Trim ud. Stævnen løfter sig, og farten stiger. Bliv ved med at holde for at vippe motorerne helt op">Ud</button>
-  <button type="button" class="keycap lever-stop" data-auto aria-pressed="true" title="Motorerne finder selv den bedste vinkel (O)">Auto</button>
-</div>`;
-      root.append(box);this.output=box.querySelector('b');this.picture=box.querySelector('.trim-face');this.autoButton=box.querySelector('[data-auto]');this.autoButton.onclick=()=>this.toggle();
+      const box=this.box=document.createElement('div');box.className='trim-control';box.setAttribute('role','group');box.setAttribute('aria-label','Motorernes trim');
+      box.innerHTML=`<button type="button" class="keycap" data-way="-1" aria-label="Trim motorerne ind mod båden. Hold nede" title="Trim ind. Stævnen kommer ned. Til start og skarpe sving (Shift og ↓)">Ind</button>
+<span class="trim-face" title="Træk her for at trimme, eller hold Shift nede med ↑ og ↓. Grønt er bedst til fart">${this.face.html}<small>Trim</small><b></b></span>
+<button type="button" class="keycap" data-way="1" aria-label="Trim motorerne ud. Hold nede" title="Trim ud. Stævnen løfter sig, og farten stiger. Bliv ved med at holde for at vippe motorerne helt op (Shift og ↑)">Ud</button>
+<button type="button" class="keycap" data-auto aria-pressed="true" title="Motorerne finder selv den bedste vinkel (O)">Auto</button>`;
+      root.append(box);this.output=box.querySelector('.trim-face > b');this.picture=box.querySelector('.trim-face');this.autoButton=box.querySelector('[data-auto]');this.autoButton.onclick=()=>this.toggle();
       Trim.now=this;this.wake=wake;for(const b of box.querySelectorAll('[data-way]'))Trim.hold(b,+b.dataset.way);
       const drag=e=>{this.wish=clamp(this.face.read(e,this.picture.firstElementChild.getBoundingClientRect()),IN,OUT);this.auto=false;};
       this.picture.onpointerdown=e=>{this.picture.setPointerCapture?.(e.pointerId);this.dragging=true;wake();drag(e);};

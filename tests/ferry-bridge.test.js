@@ -36,7 +36,7 @@ test('the ferry starts at the quay and leaves on the bridge controls', async ({ 
   await expect.poll(async () => (await motor(page)).ramp, { timeout: 25000 }).toBe(0);
   await page.keyboard.press('KeyM');
   await expect.poll(async () => (await motor(page)).moored).toBe(null);
-  await page.locator('#bridgeLever [data-lever="1"]').hover();
+  await page.locator('#haulKey').hover();
   await page.mouse.down(); await page.waitForTimeout(500); await page.mouse.up();
   await expect(page.locator('#bridgeOrder')).toContainText('Frem');
   await expect.poll(async () => (await motor(page)).shaft).toBeGreaterThan(.1);
@@ -85,7 +85,7 @@ test('the lever runs smoothly in per cent, and the brake brings her to rest by h
   await page.keyboard.press('KeyF'); await page.keyboard.press('KeyM');
   const lever = await page.evaluate(() => {
     const bridge = Object.create(TackFerryBridge.prototype), dt = 1 / 60, seen = [];
-    Object.assign(bridge, { order: { throttle: 0 }, taps: [1], held: new Set(), button: 0, leverHeld: 0 });
+    Object.assign(bridge, { order: { throttle: 0 }, taps: [1], held: new Set(), leverHeld: 0 });
     bridge.control(1, dt); bridge.control(0, dt);
     const tap = bridge.order.throttle;
     for (let i = 0; i < 66; i++) { bridge.control(1, dt); seen.push(bridge.order.throttle); }
