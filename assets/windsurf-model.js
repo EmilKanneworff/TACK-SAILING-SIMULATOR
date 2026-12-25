@@ -357,7 +357,7 @@
       this.tight[k]+=(want-this.tight[k])*(dt>0?1-Math.exp(-dt/.09):1);const t=this.tight[k];
       const d0=mid-.075,d1=mid+.075,z0=side*boomHalf(B,d0),z1=side*boomHalf(B,d1),y0=boomY(d0)-.012,y1=boomY(d1)-.012;
       for(let i=0;i<=N;i++){const u=i/N,v=1-Math.abs(2*u-1),sag=4*u*(1-u),lx=mix(-d0,-d1,u),ly=mix(y0,y1,u),lz=mix(z0,z1,u);
-        let x=lx+down.x*.24*sag**.62,y=ly+down.y*.24*sag**.62,z=lz+down.z*.24*sag**.62;
+        let x=lx+down.x*.33*sag**.62,y=ly+down.y*.33*sag**.62,z=lz+down.z*.33*sag**.62;
         if(t>.001&&hook){const w=Math.min(1,v*1.04),ex=u<.5?-d0:-d1,ey=u<.5?y0:y1,ez=u<.5?z0:z1;x=mix(x,mix(ex,hook.x,w),t);y=mix(y,mix(ey,hook.y,w),t);z=mix(z,mix(ez,hook.z,w),t);}
         p[i*3]=x;p[i*3+1]=y;p[i*3+2]=z;}
     }
