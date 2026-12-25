@@ -509,11 +509,9 @@ class HullWater {
     const probe=(x,z,y,joint)=>P.waterContact(s,{x,y,z},env,joint);
     // Resolve the initial orbital motion on the time scale of the dominant sea.
     // Only the background current can transport detached foam indefinitely.
-    const band=s.waveProfile?.to??P.waveProfileFor(env);
-    const windSea=P.windWaveAt(s.time,s.waveProfile,env).scale*(band.managed?1:s.seaState);
-    const shortSea=P.WAVE_COMPONENTS.find(w=>w.windSea);
-    const period=s.seaState*P.LONG_HEIGHT_UNIT>=windSea*band.short*P.SHORT_HEIGHT_UNIT
-      ?band.period*P.BASE_WAVE_PERIOD:2*Math.PI*band.shortPeriod*(band.managed?shortSea.managedPeriod:1)/shortSea.omega;
+    const sea=s.waveProfile?.to??P.waveProfileFor(env),waves=P.waveBand(sea,s.seaState);
+    const windSea=P.windWaveAt(s.time,s.waveProfile,env).scale*(sea.managed?1:s.seaState);
+    const period=waves.periods[s.seaState*waves.units[0]>=windSea*waves.units[1]?0:1];
     const flow=contact=>{
       const {relativeX,relativeY}=contact,speed=Math.hypot(relativeX,relativeY);
       return {speed,dirX:speed>.025?relativeX/speed:forwardX,dirY:speed>.025?relativeY/speed:forwardY,

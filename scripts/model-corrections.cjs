@@ -5,7 +5,7 @@ const rootPath = require.main === module ? path.resolve(process.argv[2] || '.') 
 const install = name => require(path.join(rootPath, 'assets', name));
 const scope = { performance, SailingSettings: install('settings'), FriVindCollisions: install('collisions') };
 for (const name of ['simulation/boats', 'archipelago', 'archipelago-relief', 'simulation/terrain',
- 'shelter', 'water-depth', 'land-cover-data', 'land-cover', 'wind-field', 'simulation/physics', 'simulation/foils', 'simulation/recovery',
+ 'shelter', 'water-depth', 'land-cover-data', 'land-cover', 'wind-field', 'simulation/sea-spectrum','simulation/physics', 'simulation/foils', 'simulation/recovery',
  'simulation/weather', 'simulation/course']) install(name)(scope);
 const { SailPhysics: P, FoilingPhysics: F, SailingBoats: B, SailingWorld: W } = scope;
 const { createBoat, stepBoat, fixedDt: dt } = install('simulation/runtime')(scope);

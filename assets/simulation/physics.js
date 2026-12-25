@@ -15,6 +15,8 @@
 'use strict';
 const B=root.SailingBoats;
 if(!B)throw Error('Bådmodellerne er ikke indlæst.');
+const SEA=root.SailingSea;
+if(!SEA)throw Error('Havet er ikke indlæst.');
 const PI=Math.PI,DEG=PI/180,EPS=1e-8,CONFIG=B.get('laser');
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x)),wrap=x=>Math.atan2(Math.sin(x),Math.cos(x)),wrap360=x=>((x%360)+360)%360;
 const smooth=(a,b,x)=>{const t=clamp((x-a)/(b-a),0,1);return t*t*(3-2*t);},move=(a,b,d)=>a+clamp(b-a,-d,d);
@@ -87,16 +89,37 @@ const DEFAULT_ENV=Object.freeze({speed:5,direction:0,gusts:.20,waves:.35,autoBal
     const remainder=difference?difference*Math.exp(-Math.max(0,time-growth.start)/seconds):0;
     return {scale:growth.to+remainder,rate:time>=growth.start?-remainder/seconds:0};
   }
+  const windGrowthAt=(time,profile,env)=>waveGrowthAt(time,profile?.wind,WIND_WAVE_SECONDS,windWaveTarget(env));
+  // A sea made from a spectrum has one height, which its short waves follow too.
   function windWaveAt(time,profile,env){
-    return waveGrowthAt(time,profile?.wind,WIND_WAVE_SECONDS,windWaveTarget(env));
+    return profile?.to?.sea?{scale:env?.waveCurrent??seaTarget(env),rate:env?.waveCurrentRate||0}:windGrowthAt(time,profile,env);
   }
   // Peak period of a wind sea from its significant height. The twelve sea states
   // COWI gives for Faaborg Fjord (project A267743, table 3: .40 m and 2.4 s once
   // a month, .92 m and 3.0 s every ten years) follow T = 3.17 H^(1/3) within
   // 14 per cent. Above .8 m the sea is no steeper than H = .06 wavelengths.
   const windSeaPeriod=height=>Math.max(3.17*Math.cbrt(height),3.27*Math.sqrt(height));
+  // The sea a player sails in. Its height is the one chosen, its period the one a
+  // sea of that height has, and the chosen chop says how young it is: a little
+  // leaves long even waves, much a short steep sea with everything in it.
+  function seaProfileFor(env,wind){
+    const incoming=Number.isFinite(env.swellDirection)?env.swellDirection:wind;
+    const height=clamp(env.waveHeight,0,MAX_WAVE_HEIGHT),chop=clamp(env.chop,0,1),own=SEA.natural(env.speed??DEFAULT_ENV.speed).height;
+    // A sea higher than this wind can raise has come from somewhere else and is
+    // longer. A low one in a hard wind is young and short.
+    const older=clamp(Math.cbrt(height/Math.max(.01,own)),.80,1.45),young=chop-DEFAULT_CHOP;
+    const age=older*(young<0?1+.30*(young/-DEFAULT_CHOP)**1.4:1-.22*young/(1-DEFAULT_CHOP));
+    const spread=.40+.60*smooth(0,DEFAULT_CHOP,chop),tail=young<0?(chop/DEFAULT_CHOP)**1.3:1+1.1*young/(1-DEFAULT_CHOP);
+    const period=Math.max(1.15,SEA.periodOf(height)*age);
+    const seeded=root.SailingWind.seedPhase(env.windSeed)-root.SailingWind.seedPhase(root.SailingWind.CONFIG.seed);
+    return {angle:wrap((BASE_WAVE_DIRECTION-incoming)*DEG),windAngle:wrap((BASE_WAVE_DIRECTION-wind)*DEG),coupled:false,
+      period:period/BASE_WAVE_PERIOD,short:CHOP_SCALE*chop,shortPeriod:CHOP_PERIOD,swellBend:SWELL_BEND,spread,seed:seeded,managed:true,
+      sea:true,height,age,tail};
+  }
   function waveProfileFor(env={}){
     const wind=Number.isFinite(env.direction)?env.direction:BASE_WAVE_DIRECTION;
+    // A single train, or a sea of a given period, is still cut to measure.
+    if(independentSea(env)&&!Number.isInteger(env.waveComponent)&&env.wavePeriod==null)return seaProfileFor(env,wind);
     const sea=seaShape(env),managed=independentSea(env),separateSwell=Number.isFinite(env.swellDirection);
     const incoming=separateSwell?env.swellDirection:wind;
     const chop=managed?clamp(env.chop,0,1):0;
@@ -124,14 +147,15 @@ const DEFAULT_ENV=Object.freeze({speed:5,direction:0,gusts:.20,waves:.35,autoBal
   function advanceWaveProfile(s,env){
     const desired=waveProfileFor(env),p=s.waveProfile;
     const target=windWaveTarget(env);
-    const wind=p?.wind?.to===target?p.wind:{from:windWaveAt(s.time,p,env).scale,to:target,start:s.time};
+    const wind=p?.wind?.to===target?p.wind:{from:windGrowthAt(s.time,p,env).scale,to:target,start:s.time};
     if(!p){s.waveProfile={from:desired,to:desired,start:s.time-PROFILE_SECONDS,wind};return;}
     const finished=s.time-p.start>=PROFILE_SECONDS;
     const changed=Math.abs(wrap(desired.angle-p.to.angle))>1e-5
       ||Math.abs(wrap(desired.windAngle-(p.to.windAngle??p.to.angle)))>1e-5||desired.coupled!==p.to.coupled
       ||Math.abs(desired.spread-(p.to.spread??1))>1e-5||Math.abs(desired.period-p.to.period)>1e-5
       ||Math.abs(desired.shortPeriod-(p.to.shortPeriod??CHOP_PERIOD))>1e-5||Math.abs(desired.swellBend-(p.to.swellBend??SWELL_BEND))>1e-5
-      ||Math.abs(desired.short-p.to.short)>1e-5||desired.seed!==(p.to.seed??0)||desired.managed!==!!p.to.managed;
+      ||Math.abs(desired.short-p.to.short)>1e-5||desired.seed!==(p.to.seed??0)||desired.managed!==!!p.to.managed
+      ||!!desired.sea!==!!p.to.sea||desired.sea&&(Math.abs(desired.age-p.to.age)>1e-5||Math.abs(desired.tail-p.to.tail)>1e-5);
     if(finished&&changed)s.waveProfile={from:p.to,to:desired,start:s.time,wind};
     else if(wind!==p.wind)s.waveProfile={...p,wind};
   }
@@ -167,7 +191,46 @@ const DEFAULT_ENV=Object.freeze({speed:5,direction:0,gusts:.20,waves:.35,autoBal
   const waveHeightAt=(x,y,time,env,depth)=>injectedWater
     ?injectedWater(x,y,time,env,depth).height:analyticWaveAt(x,y,time,env,0,true);
   const waveBands=new WeakMap(),openWater={v:1,dx:0,dy:0},openPath={v:0,dx:0,dy:0};
-  function waveBand(profile){
+  // How far the second-order part of a sea is bent, and which wave stands for it
+  // over a bottom, is decided by the sea the wind is on its way to. Only the
+  // height of each train changes while it grows, so nothing jumps.
+  const seaBands=new WeakMap(),SEA_CUT=.0006;
+  function seaHome(profile){
+    let home=seaBands.get(profile);
+    if(home)return home;
+    const full=SEA.amplitudes(Math.max(.02,profile.height),profile),power=[0,0],curved=[0,0];
+    for(const w of SEA.TRAINS){const part=w.windSea?1:0,a=full[w.index];power[part]+=a*a;curved[part]+=a*a*w.k;}
+    const lead=[curved[0]/Math.max(1e-12,power[0])||SEA.TRAINS[SEA.SPLIT-1].k,curved[1]/Math.max(1e-12,power[1])||SEA.TRAINS[SEA.SPLIT].k];
+    const main=[BASE_WAVE_DIRECTION,BASE_WAVE_DIRECTION].map((_,part)=>dominant+(part?profile.windAngle:profile.angle));
+    const trains=SEA.TRAINS.map(w=>{
+      const bearing=main[w.windSea?1:0]+w.offset;
+      return {index:w.index,k:w.k,omega:w.omega,forwardX:Math.cos(bearing),forwardY:Math.sin(bearing),phase:w.phase+profile.seed*(w.index+1),windSea:w.windSea};
+    });
+    home={trains,lead,bend:[.5*lead[0],.5*lead[1]],periods:lead.map(k=>2*PI/Math.sqrt(9.82*k)),levels:[]};
+    seaBands.set(profile,home);
+    return home;
+  }
+  function seaBand(profile,scale){
+    const home=seaHome(profile),level=scale??profile.height/LONG_HEIGHT_UNIT;
+    for(const band of home.levels)if(band.level===level)return band;
+    // Heights per unit of the sea's own scale, and how they change with it.
+    const s=Math.max(1e-4,Math.abs(level)),step=s*1e-3,low=SEA.amplitudes((s-step)*LONG_HEIGHT_UNIT,profile),high=SEA.amplitudes((s+step)*LONG_HEIGHT_UNIT,profile);
+    const terms=[],units=[0,0],climbs=[0,0];let split=0;
+    for(const w of home.trains){
+      const a=low[w.index],b=high[w.index],tall=.5*(a+b);
+      if(tall<SEA_CUT&&tall*w.k<.004)continue;
+      const amplitude=tall/s,driven=.5*(b-a)/step,part=w.windSea?1:0;
+      terms.push({...w,directionLength:1,amplitude,driven});units[part]+=amplitude*amplitude;climbs[part]+=amplitude*driven;
+      if(!part)split=terms.length;
+    }
+    for(const part of [0,1]){const root=Math.sqrt(units[part]);climbs[part]=root?Math.sqrt(8)*climbs[part]/root:0;units[part]=Math.sqrt(8)*root;}
+    const band={angle:profile.angle,windAngle:profile.windAngle,sea:true,managed:true,short:1,level,terms,split,bend:home.bend,lead:home.lead,periods:home.periods,
+      units,climbs,exposure:home.exposure||null,path:home.path||null,home};
+    home.levels.unshift(band);if(home.levels.length>4)home.levels.pop();
+    return band;
+  }
+  function waveBand(profile,scale){
+    if(profile.sea)return seaBand(profile,scale);
     const old=waveBands.get(profile);
     const {angle,windAngle=angle,period,short,shortPeriod=CHOP_PERIOD,swellBend=SWELL_BEND,spread=1,seed=0,managed=false}=profile;
     if(old&&old.angle===angle&&old.windAngle===windAngle&&old.period===period&&old.short===short
@@ -180,16 +243,18 @@ const DEFAULT_ENV=Object.freeze({speed:5,direction:0,gusts:.20,waves:.35,autoBal
       const rotation=(w.windSea?windAngle:angle)+offset-w.spreadAngle;
       const c=Math.cos(rotation),s=Math.sin(rotation);
       const forwardX=(w.kx*c-w.ky*s)/w.k,forwardY=(w.kx*s+w.ky*c)/w.k;
-      return {k,omega,forwardX,forwardY,directionLength:Math.hypot(forwardX,forwardY),
-        amplitude:w.managedOnly&&!managed?0:w.amplitude*(managed?w.managedGain:1)*(w.windSea?short*(i===FIRST_CHOP?chop.main:chop.tail):1),
-        phase:w.phase+seed*(i+1),windSea:w.windSea};
+      const amplitude=w.managedOnly&&!managed?0:w.amplitude*(managed?w.managedGain:1)*(w.windSea?short*(i===FIRST_CHOP?chop.main:chop.tail):1);
+      return {index:w.windSea?SEA.SPLIT+i-FIRST_CHOP:i,k,omega,forwardX,forwardY,directionLength:Math.hypot(forwardX,forwardY),
+        amplitude,driven:amplitude,phase:w.phase+seed*(i+1),windSea:w.windSea};
     });
     // The second-order part of a narrow sea is the bend times s^2 - c^2, where
     // s is the sum of all its trains and c the same trains a quarter wave on.
     // So the highest waves of a group get the sharpest crests, as Stokes found
     // for one train alone.
     const bend=[(managed?swellBend:CREST_BEND)*terms[0].k,chop.bend*terms[FIRST_CHOP].k];
-    const prepared={angle,windAngle,period,short,shortPeriod,swellBend,spread,seed,managed,terms,bend,exposure:null,path:null};
+    const prepared={angle,windAngle,period,short,shortPeriod,swellBend,spread,seed,managed,terms,bend,split:FIRST_CHOP,
+      lead:[terms[0].k,terms[FIRST_CHOP].k],units:[LONG_HEIGHT_UNIT,SHORT_HEIGHT_UNIT*short],climbs:[LONG_HEIGHT_UNIT,SHORT_HEIGHT_UNIT*short],
+      periods:[BASE_WAVE_PERIOD*period,2*PI*shortPeriod*(managed?WAVE_COMPONENTS[FIRST_CHOP].managedPeriod:1)/WAVE_COMPONENTS[FIRST_CHOP].omega],exposure:null,path:null};
     waveBands.set(profile,prepared);
     return prepared;
   }
@@ -197,7 +262,7 @@ const DEFAULT_ENV=Object.freeze({speed:5,direction:0,gusts:.20,waves:.35,autoBal
   // each crest with them, so only the sharpest waves of any sea carry foam.
   function crestScale(profile,scale,windScale){
     let height=0,curvature=0;
-    for(const w of waveBand(profile).terms){
+    for(const w of waveBand(profile,scale).terms){
       const a=w.amplitude*(w.windSea?(profile.managed?1:scale)*windScale:scale);
       height+=a*a/2;curvature+=(a*w.k*w.k)**2/2;
     }
@@ -205,21 +270,28 @@ const DEFAULT_ENV=Object.freeze({speed:5,direction:0,gusts:.20,waves:.35,autoBal
   }
   function waveExposureField(p,band=waveBand(p)){
     const shelter=root.SailingShelter;
-    return band.exposure ||= shelter.combinedField(shelter.waveDirection(p.angle),shelter.waveDirection(band.windAngle));
+    if(!band.exposure){
+      band.exposure=shelter.combinedField(shelter.waveDirection(p.angle),shelter.waveDirection(band.windAngle));
+      if(band.home)band.home.exposure=band.exposure;
+    }
+    return band.exposure;
   }
   function wavePathField(p,band=waveBand(p)){
-    const shelter=root.SailingShelter,short=WAVE_COMPONENTS[FIRST_CHOP];
-    return band.path ||= root.SailingWaterDepth.pathField(shelter.waveDirection(p.angle),shelter.waveDirection(band.windAngle),
-      BASE_WAVE_PERIOD*band.period,2*PI*band.shortPeriod*(p.managed?short.managedPeriod:1)/short.omega);
+    const shelter=root.SailingShelter;
+    if(!band.path){
+      band.path=root.SailingWaterDepth.pathField(shelter.waveDirection(p.angle),shelter.waveDirection(band.windAngle),...band.periods);
+      if(band.home)band.home.path=band.path;
+    }
+    return band.path;
   }
   function waveExposureAt(p,x,y){
     const shelter=root.SailingShelter,field=waveExposureField(p);
     return {long:shelter.sampleGradient(field,x,y,p.coupled&&!p.managed?2:0),short:shelter.sampleGradient(field,x,y,1),
       fetch:shelter.sample(field,x,y,3)*shelter.fetchLimit};
   }
-  function depthBreaking(swell,chop,site,scale,rate,wind,windRate){
+  function depthBreaking(swell,chop,site,scale,rate,wind,windRate,{units,climbs}){
     const coast=root.SailingWaterDepth,inv=1/(coast.breakingRatio*site.depth);
-    const hLong=scale*LONG_HEIGHT_UNIT*inv,hShort=wind*SHORT_HEIGHT_UNIT*inv;
+    const hLong=scale*units[0]*inv,hShort=wind*units[1]*inv;
     const long=hLong*swell.v,short=hShort*chop.v,norm=long*long+short*short;
     if(norm<=coast.breakingOnset**2)return null;
     const r=Math.sqrt(norm),{gain,derivative}=coast.breakingLimit(r);
@@ -227,19 +299,19 @@ const DEFAULT_ENV=Object.freeze({speed:5,direction:0,gusts:.20,waves:.35,autoBal
     return {gain,
       dx:derivative*(long*hLong*swell.dx+short*hShort*chop.dx-depthWeight*site.dx)/r,
       dy:derivative*(long*hLong*swell.dy+short*hShort*chop.dy-depthWeight*site.dy)/r,
-      rate:derivative*(long*LONG_HEIGHT_UNIT*rate*swell.v+short*SHORT_HEIGHT_UNIT*windRate*chop.v)*inv/r};
+      rate:derivative*(long*climbs[0]*rate*swell.v+short*climbs[1]*windRate*chop.v)*inv/r};
   }
   function waveContext(time,inputEnv){
     const scale=inputEnv?.waveCurrent??seaTarget(inputEnv),scaleRate=inputEnv?.waveCurrentRate||0;
     const component=Number.isInteger(inputEnv?.waveComponent)?inputEnv.waveComponent:-1;
     const profile=inputEnv?.waveProfile,from=profile?.from||waveProfileFor(inputEnv),to=profile?.to||from;
     const blend=waveBlendAt(time,profile);
-    const flat=!scale&&!scaleRate&&!((from.managed&&from.short)||(to.managed&&to.short));
+    const flat=!scale&&!scaleRate&&!((from.managed&&!from.sea&&from.short)||(to.managed&&!to.sea&&to.short));
     // Reuse the prepared spectrum for all samples taken at this instant.
-    const fromBand=flat||blend===1?null:waveBand(from);
-    const toBand=flat||blend===0?null:waveBand(to);
+    const fromBand=flat||blend===1?null:waveBand(from,scale);
+    const toBand=flat||blend===0?null:waveBand(to,scale);
     return {time,scale,scaleRate,component,profile,from,to,blend,flat,fromBand,toBand,
-      wind:flat?null:windWaveAt(time,profile,inputEnv)};
+      wind:flat?null:to.sea?{scale,rate:scaleRate}:windGrowthAt(time,profile,inputEnv)};
   }
   // Sine and cosine of one angle in full double precision (fdlibm kernels).
   // Every water sample needs both for each wave train, on every machine.
@@ -266,10 +338,10 @@ const DEFAULT_ENV=Object.freeze({speed:5,direction:0,gusts:.20,waves:.35,autoBal
     if(env?.shelter!==false&&shelter.contains(x,y)){
       const site=coast.sample(x,y),depth=site.depth,field=band.exposure||waveExposureField(prepared.to,band);
       long=shelter.sample(field,x,y,0);short=shelter.sample(field,x,y,1);
-      if(depth*terms[0].k<5||depth<coast.swellDepth)long*=coast.waveGain(depth,coast.swellDepth,terms[0].k);
-      if(depth*terms[FIRST_CHOP].k<5||depth<coast.chopDepth)short*=coast.waveGain(depth,coast.chopDepth,terms[FIRST_CHOP].k);
+      if(depth*band.lead[0]<5||depth<coast.swellDepth)long*=coast.waveGain(depth,coast.swellDepth,band.lead[0]);
+      if(depth*band.lead[1]<5||depth<coast.chopDepth)short*=coast.waveGain(depth,coast.chopDepth,band.lead[1]);
       if(depth>0){
-        const inv=1/(coast.breakingRatio*depth),a=prepared.scale*LONG_HEIGHT_UNIT*inv*long,b=windScale*band.short*SHORT_HEIGHT_UNIT*inv*short;
+        const inv=1/(coast.breakingRatio*depth),a=prepared.scale*band.units[0]*inv*long,b=windScale*band.units[1]*inv*short;
         const norm=a*a+b*b;
         if(norm>coast.breakingOnset**2){const gain=coast.breakingLimit(Math.sqrt(norm)).gain;long*=gain;short*=gain;}
       }
@@ -280,7 +352,7 @@ const DEFAULT_ENV=Object.freeze({speed:5,direction:0,gusts:.20,waves:.35,autoBal
     for(let part=prepared.scale?0:1,parts=band.short&&windScale?2:1;part<parts;part++){
       const gain=part?windScale*short:prepared.scale*long,path=part?shortPath:longPath;
       let sum=0,quarter=0;
-      if(gain)for(let i=part?FIRST_CHOP:0,end=part?terms.length:FIRST_CHOP;i<end;i++){
+      if(gain)for(let i=part?band.split:0,end=part?terms.length:band.split;i<end;i++){
         const w=terms[i],a=w.amplitude*gain;
         waveAngle(w.k*(x*w.forwardX+y*w.forwardY+path)-w.omega*time+w.phase);
         sum+=a*trig[0];quarter+=a*trig[1];
@@ -295,7 +367,7 @@ const DEFAULT_ENV=Object.freeze({speed:5,direction:0,gusts:.20,waves:.35,autoBal
   const PATCH=1.5,ROW=9,EVEN=4;
   // Plain rows of numbers are copied faster than typed arrays of this size.
   const numbers=length=>{const list=[];while(list.length<length)list.push(.5);return list;};
-  const blankRows=numbers(WAVE_COMPONENTS.length*ROW),blankPhases=numbers(WAVE_COMPONENTS.length*2);
+  const MOST=Math.max(WAVE_COMPONENTS.length,SEA.TRAINS.length),blankRows=numbers(MOST*ROW),blankPhases=numbers(MOST*2);
   // One row per train, the long sea first. Everything but its phase, which
   // belongs to the middle of the patch.
   function waveRows({toBand:band,scale,scaleRate,wind},long,short,longRate,shortRate,depth,longPath,shortPath){
@@ -303,7 +375,7 @@ const DEFAULT_ENV=Object.freeze({speed:5,direction:0,gusts:.20,waves:.35,autoBal
     let end=0,first=0,all=0,round=0;
     for(const w of band.terms){
       const gain=w.windSea?short:long,path=w.windSea?shortPath:longPath,strength=w.windSea?wind.scale:scale;
-      const a=w.amplitude*strength*gain,driven=w.amplitude*(gain*(w.windSea?wind.rate:scaleRate)+strength*(w.windSea?shortRate:longRate));
+      const a=w.amplitude*strength*gain,driven=w.driven*gain*(w.windSea?wind.rate:scaleRate)+w.amplitude*strength*(w.windSea?shortRate:longRate);
       if(!a&&!driven)continue;
       const gx=w.forwardX+path.dx,gy=w.forwardY+path.dy,length=Math.sqrt(gx*gx+gy*gy);
       const shallow=depth>0&&depth*w.k<5,k=shallow?root.SailingWaterDepth.waveNumber(w.k,depth):w.k*length;
@@ -323,11 +395,11 @@ const DEFAULT_ENV=Object.freeze({speed:5,direction:0,gusts:.20,waves:.35,autoBal
       const site=coast.sample(x,y),field=band.exposure||waveExposureField(prepared.to,band);
       depth=site.depth;
       long=shelter.sample(field,x,y,0);short=shelter.sample(field,x,y,1);
-      if(depth*band.terms[0].k<5||depth<coast.swellDepth)long*=coast.waveGain(depth,coast.swellDepth,band.terms[0].k);
-      if(depth*band.terms[FIRST_CHOP].k<5||depth<coast.chopDepth)short*=coast.waveGain(depth,coast.chopDepth,band.terms[FIRST_CHOP].k);
+      if(depth*band.lead[0]<5||depth<coast.swellDepth)long*=coast.waveGain(depth,coast.swellDepth,band.lead[0]);
+      if(depth*band.lead[1]<5||depth<coast.chopDepth)short*=coast.waveGain(depth,coast.chopDepth,band.lead[1]);
       if(depth>0){
         const flat={dx:0,dy:0};
-        const breaking=depthBreaking({v:long,...flat},{v:short,...flat},{depth,...flat},scale,scaleRate,wind.scale*band.short,wind.rate*band.short);
+        const breaking=depthBreaking({v:long,...flat},{v:short,...flat},{depth,...flat},scale,scaleRate,wind.scale,wind.rate,band);
         if(breaking){longRate=long*breaking.rate;shortRate=short*breaking.rate;long*=breaking.gain;short*=breaking.gain;}
       }
       const path=band.path||wavePathField(prepared.to,band);
@@ -548,8 +620,8 @@ const DEFAULT_ENV=Object.freeze({speed:5,direction:0,gusts:.20,waves:.35,autoBal
           const slope=heightOnly||cellOnly?0:(coast.waveGain(site.depth+.02,limit,k)-coast.waveGain(site.depth-.02,limit,k))*25;
           return attenuate(local,gain,slope*site.dx,slope*site.dy);
         };
-        swell=acrossDepth(swell,coast.swellDepth,band.terms[0].k);
-        chop=acrossDepth(chop,coast.chopDepth,band.terms[FIRST_CHOP].k);
+        swell=acrossDepth(swell,coast.swellDepth,band.lead[0]);
+        chop=acrossDepth(chop,coast.chopDepth,band.lead[1]);
       }else{
         swell=dampen(swell,swellDepth);chop=dampen(chop,chopDepth);
       }
@@ -557,7 +629,7 @@ const DEFAULT_ENV=Object.freeze({speed:5,direction:0,gusts:.20,waves:.35,autoBal
       const swellPath=path?coast.samplePath(path,x,y,0):openPath,chopPath=path?coast.samplePath(path,x,y,1):openPath;
       const waveScale=scale,waveRate=scaleRate;
       const windScale=p.managed?wind.scale:scale*wind.scale,windScaleRate=p.managed?wind.rate:scaleRate*wind.scale+scale*wind.rate;
-      const breaking=p.managed&&site?.depth>0?depthBreaking(swell,chop,site,waveScale,waveRate,windScale*band.short,windScaleRate*band.short):null;
+      const breaking=p.managed&&site?.depth>0?depthBreaking(swell,chop,site,waveScale,waveRate,windScale,windScaleRate,band):null;
       const swellRate=breaking?swell.v*breaking.rate:0,chopRate=breaking?chop.v*breaking.rate:0;
       if(breaking){
         const {gain,dx,dy}=breaking;
@@ -565,9 +637,9 @@ const DEFAULT_ENV=Object.freeze({speed:5,direction:0,gusts:.20,waves:.35,autoBal
         chop=attenuate(chop,gain,dx,dy);
       }
       let profileHeight=0,profileDepth=0;
-      const start=component>=0?component:waveScale||waveRate?0:FIRST_CHOP;
+      const start=component>=0?component:waveScale||waveRate?0:band.split;
       const count=band.terms.length;
-      const end=component>=0?Math.min(component+1,count):band.short&&(windScale||windScaleRate)?count:FIRST_CHOP;
+      const end=component>=0?Math.min(component+1,count):band.short&&(windScale||windScaleRate)?count:band.split;
       // Per part, the long and the short sea: the sum of the trains, the same a
       // quarter wave on, and how each changes along x, along y, in time and
       // with depth.
@@ -579,7 +651,7 @@ const DEFAULT_ENV=Object.freeze({speed:5,direction:0,gusts:.20,waves:.35,autoBal
       for(let i=start;;i++){
         const w=i<end?band.terms[i]:null,local=w?.windSea?chop:swell,travel=w?.windSea?chopPath:swellPath;
         const amplitude=w?w.amplitude*(w.windSea?windScale:waveScale):0,a=amplitude*local.v;
-        const driven=heightOnly||!w?0:w.amplitude*local.v*(w.windSea?windScaleRate:waveRate)+amplitude*(w.windSea?chopRate:swellRate);
+        const driven=heightOnly||!w?0:w.driven*local.v*(w.windSea?windScaleRate:waveRate)+amplitude*(w.windSea?chopRate:swellRate);
         if(w&&!a&&!driven)continue;
         const kind=w?w.windSea?1:0:-1;
         if(kind!==part&&part>=0){
