@@ -1983,8 +1983,9 @@ class SailingScene {
         float blurred=smoothstep(14.,190.,distanceToEye);
         roughWater=octave*mix(.8,2.2,blurred);
         if(octave<.002)return vec3(0.);
-        // The orbital motion of the larger waves carries the wavelets along.
-        vec2 carried=p+.55*vSlope;
+        // The orbital motion of the larger waves carries the wavelets along, and
+        // crowds them together on the crests.
+        vec2 carried=p-.55*vSlope;
         vec4 a=texture2D(shortSea0,carried/41.3,-.5),b=texture2D(shortSea1,carried/9.7,-.7);
         shortLift=vec2(a.w,b.w);
         float open=smoothstep(0.,.25,vOpen);
@@ -2002,6 +2003,7 @@ class SailingScene {
         return vec3(field*octave,.5*a.z+.5*b.z);
       }
       ${global.SailingFoamMap.shader}
+      ${global.SailingFoamMap.caps}
       ${global.TackSlowWake.shader}
       // Mean Fresnel reflectance of a rough surface (Bruneton et al. 2010).
       float roughFresnel(float facing,float sigma){
@@ -2012,9 +2014,15 @@ class SailingScene {
       // sky on its wavelets and not a green of the water's own. Set against a film
       // of a dinghy in a light breeze: the near wavelets stand out by 7 % of the
       // brightness where the film has 9 and the game had 3.
-      vec3 seen(vec3 body,vec3 mirrored,float reflectance){
-        return mix(body*.6,mirrored,1.7*reflectance/(1.+.7*reflectance));
+      // The finest wavelets blur the mirror below, so it gives back as much more.
+      vec3 seen(vec3 body,vec3 mirrored,float reflectance,float finest){
+        float back=1.7+5.*finest;return mix(body*.6,mirrored,back*reflectance/(1.+(back-1.)*reflectance));
       }
+      // The slope of the wavelets under a hand long, that no picture shows one by
+      // one. It is what a film of oil takes away: Cox and Munk (1954) measured
+      // .003+.00512 U on clean water and .008+.00156 U on oiled. Without them near
+      // water is a blank mirror, and every wave a black hill.
+      float finestSlope(float speed){return sqrt(max(0.,.00356*speed-.005));}
       float sunGlint(vec3 normal,vec3 eye,float roughness){
         vec3 halfVector=normalize(sunDir+eye);
         float noH=max(0.,dot(normal,halfVector)),noL=max(0.,dot(normal,sunDir));
@@ -2076,7 +2084,7 @@ class SailingScene {
           float reflectedY=reflect(-eye,farNormal).y;
           vec3 farSky=mix(horizonColor*.80,skyHigh,smoothstep(0.,.68,max(0.,reflectedY)));
           vec3 farBody=offshore*clamp(1.+1.5*(dot(farNormal,sunDir)-sunDir.y),.7,1.3);
-          farColor=seen(farBody,farSky,farFresnel*smoothstep(-.25,.10,reflectedY));
+          farColor=seen(farBody,farSky,farFresnel*smoothstep(-.25,.10,reflectedY),finestSlope(air.z));
         }
         if(simplified>=1.){
           gl_FragColor=vec4(mix(farColor*gustShade,horizonColor,fog),1.);
@@ -2097,26 +2105,11 @@ class SailingScene {
         // Water a hull has been through: torn lumps while it churns, and
         // afterwards a smooth streak where the wind finds no ripples to hold.
         vec4 laid=foamLaid(vWorld.xz,distanceToEye);vec2 onFoam=vWorld.xz-foamDrift;float stirred=laid.z;
-        // Whitecaps cover the share of the sea that the local wind gives:
-        // 3.18e-5 (U10-3.70)^3, and from 10 m/s 4.82e-6 (U10+1.98)^3 (Callaghan
-        // et al. 2008, doi 10.1029/2008GL036165). None at all below 3.7 m/s, one
-        // part in seven hundred in 12 knots and one in seventy-five in 20.
         // \`breaking\` counts standard deviations above the breaking level.
         float breaking=-9.,capBack=0.;vec2 onWind=vec2(dot(vWorld.xz,detailAxis),dot(vWorld.xz,vec2(-detailAxis.y,detailAxis.x)));
-        float capShare=whitecap.y*min(3.18e-5*pow(max(0.,1.17*air.z-3.70),3.),4.82e-6*pow(1.17*air.z+1.98,3.));
-        if(capShare>.0001){
-          // The highest crests are the ones that break. Beyond the fine part
-          // of the grid the short waves are missing, so a drawn sea of the
-          // same length and speed stands in for them.
-          float lost=smoothstep(14.,58.,vSpread);
-          vec4 drawn=texture2D(rippleNormals,onWind/vec2(26.,37.)-vec2(windChopDrift.y,0.),-1.6)*2.-1.;
-          vec4 group=texture2D(rippleNormals,onWind.yx/vec2(173.,131.)-vec2(0.,windChopDrift.w),-1.)*2.-1.;
-          // What breaks is a short crest that rides on top of a long one, so a
-          // whitecap is as narrow as the short sea and never a white hilltop.
-          float crestOf=.42*vCurvature*whitecap.x+.42*(vWorld.y-vWake)*whitecap.z+.62*shortLift.x+.30*shortLift.y+(.2+2.4*lost)*drawn.w+.5*group.w;
-          // How many standard deviations up the breaking part begins.
-          float t=sqrt(-2.*log(capShare)),level=t-(2.30753+.27061*t)/(1.+.99229*t+.04481*t*t);
-          breaking=crestOf-(level*.75-.34-.06*lost);
+        float capsHere=capShare(air.z);
+        if(capsHere>.0001){
+          breaking=capBreaking(vWorld.xz,capsHere,vCurvature,vWorld.y-vWake,shortLift,smoothstep(14.,58.,vSpread));
           // The crest tumbles down the lee face. Behind it, on the back of
           // the wave, bubbles lie in torn threads for a few seconds.
           capBack=smoothstep(-.02,.07,-dot(vSlope,detailAxis));
@@ -2124,7 +2117,7 @@ class SailingScene {
         // Near the eye a cap is the same torn water as the foam of a boat.
         float capNear=foamReady>.5&&waterDetail>.6?1.-smoothstep(110.,180.,distanceToEye):0.;
         if(capNear>0.&&breaking>-1.2){
-          float tumbling=smoothstep(-.05,.85,breaking),left=smoothstep(-.9,.45,breaking)*(.15+.85*capBack);
+          float tumbling=smoothstep(-.05,.85,breaking),left=smoothstep(-.9,.45,breaking)*(.15+.85*capBack)*(1.-.75*step(.6,waterDetail)*foamKept(vWorld.xz));
           tumbling*=1.-.55*capBack;
           laid.xyz=max(laid.xyz,capNear*vec3(.72*tumbling,.40*left,.55*tumbling+.18*left));
         }
@@ -2198,7 +2191,10 @@ class SailingScene {
         // Broad sky reflections stay visible between the glints. Wind
         // roughness scatters the sharper cloud image on the facing water.
         vec3 incoming=mix(sky,photo,photoMix*mix(.86,.45,smoothstep(.12,9.,air.z)));
-        vec3 reflection=mix(body*.88,incoming,skyVisible);
+        // A ray that goes on down meets the next wave, which mirrors the sky too.
+        float down=max(0.,-reflected.y);
+        vec3 beyond=seen(body,mix(horizonColor*.80,skyHigh,smoothstep(0.,.68,down)),roughFresnel(down,max(.12,rough)),finestSlope(air.z));
+        vec3 reflection=mix(beyond,incoming,skyVisible);
         if(boatReflectionEnabled>.5&&distanceToEye<112.){
           vec4 projected=boatReflectionMatrix*vec4(vWorld.x,boatReflectionHeight,vWorld.z,1.);
           // A facet that tilts one degree turns the mirrored ray two. How far that
@@ -2206,7 +2202,7 @@ class SailingScene {
           // so the topsides stay sharp and the sails are drawn out in long streaks.
           vec3 beside=(hullInverse*vec4(vWorld,1.)).xyz;
           float flatEye=max(.12,length(eye.xz));
-          float way=clamp(length(max(abs(beside.xz)-vec2(hullSize*.48,hullBounds.z),0.))/flatEye,.25,16.);
+          float way=clamp(length(max(abs(beside.xz)-vec2(hullSize*.48,hullBounds.z),0.))/flatEye,.25,80.);
           vec2 ahead=-eye.xz/flatEye,tilt=slope+small*.75;
           float bend=2.4*way/(way+distanceToEye);
           vec2 upright=vec2(0.,bend),reflectedUV=projected.xy/max(.01,projected.w)*.5+.5
@@ -2219,6 +2215,9 @@ class SailingScene {
             // Chosen here: the ripples make the screen derivatives jump from one
             // block of pixels to the next, and the picture with them.
             float blur=clamp(log2(1.+bend*spread*170.),.12+.8*disturbed,4.5);
+            // Seen flat across the water only the facets that lean towards the eye
+            // show, and they mirror what stands higher: above a sail far off, sky.
+            reflectedUV-=upright*spread*spread/sqrt(eye.y*eye.y+.64*spread*spread);
             vec4 boat=vec4(0.);
             for(int i=-2;i<=2;i++){vec2 at=reflectedUV+upright*spread*float(i)*.75;
               boat+=textureLod(boatReflection,clamp(at,0.,1.),blur)*(i==0?.32:abs(i)==1?.23:.11);}
@@ -2226,7 +2225,7 @@ class SailingScene {
             reflection=mix(reflection,boat.rgb/max(.05,boat.a),clamp(boat.a*.96,0.,.96));
           }
         }
-        float reflectance=roughFresnel(dot(eye,optical),rough*smoothstep(8.,120.,distanceToEye));
+        float finest=finestSlope(air.z),reflectance=roughFresnel(dot(eye,optical),max(finest,rough*smoothstep(8.,120.,distanceToEye)));
         // Light that has passed through the water: brighter where a face turns
         // to the sun, and green where a crest is thin and lit from behind.
         float light=clamp(1.+2.1*(dot(normalize(mix(surfaceNormal,optical,.5)),sunDir)-sunDir.y),.52,1.55);
@@ -2255,7 +2254,7 @@ class SailingScene {
           glint*=mix(1.,sparks(vWorld.xz,apart),smoothstep(3.,22.,distanceToEye)*.85);
         }
         // Facets below the horizon see other water, not sky.
-        vec3 color=seen(body,reflection,reflectance)*gustShade+glint;
+        vec3 color=seen(body,reflection,reflectance,finest)*gustShade+glint;
         if(breaking>-1.4&&capNear<1.){
           vec4 lace=texture2D(rippleNormals,onWind*vec2(.25,.21)+.1*vSlope-vec2(windChopDrift.y*.5,0.))*2.-1.;
           vec4 torn=texture2D(rippleNormals,vWorld.zx*.83+.15*lace.xy)*2.-1.;
@@ -3868,7 +3867,13 @@ class SailingScene {
     if(m.extraSails)this.updateCruiserSailCloth(s);
     const crewJoints=s.crewJoints;
     const body=crewJoints?.members?.length===m.crewOffsets.length?crewJoints:global.SailingBoats.crewPoseAt(s);
-    this.posePerson(this.person,this.animatedCrewPose(body.members[0],s,0));
+    const helm=this.animatedCrewPose(body.members[0],s,0);
+    if(this.racerTiller){
+      const angle=this.racerTiller.rotation.y,end=this.racerTiller.position.clone().add(this.V(1.02*Math.cos(angle),.12,-1.02*Math.sin(angle)));
+      this.racerTillerExtension.visible=!s.capsized&&!s.recovering;
+      if(helm!==body.members[0])this.rod(this.racerTillerExtension,end,this.grasp(helm,[end])[0]);
+    }
+    this.posePerson(this.person,helm);
     for(const crew of this.racingCrew)this.posePerson(crew.person,this.animatedCrewPose(body.members[crew.index],s,crew.index));
     for(let i=0;i<this.trapezeLines.length;i++){
       const line=this.trapezeLines[i],harness=(i?this.racingCrew[i-1].person:this.person).harness;
@@ -3878,12 +3883,6 @@ class SailingScene {
       this.updateLine(line,[this.foilerMastPoint(this.rig.mastTop*(.66+i*.021),s),harness.position]);
     }
     this.visibleCrewCG=body.cg;this.visibleCrewPose=body;this.updateWaterMask(s,env);
-    if(this.racerTiller){
-      const angle=this.racerTiller.rotation.y;
-      const end=this.racerTiller.position.clone().add(this.V(1.02*Math.cos(angle),.12,-1.02*Math.sin(angle)));
-      this.rod(this.racerTillerExtension,end,this.person.hands[1].position);
-      this.racerTillerExtension.visible=!s.capsized&&!s.recovering;
-    }
     const trimmer=this.racingCrew?.[0]?.person;
     this.sheetTail.visible=Boolean(trimmer);
     if(trimmer){
@@ -4283,6 +4282,16 @@ class SailingScene {
     }
     return motion.pose(this,body,s,index,this.crewBalances[index]);
   }
+  // Close the hands round what runs to them from `ends`, tiller extension first,
+  // and return where each of those stops: the extension a little beyond the fist.
+  grasp(body,ends){
+    const held=ends.map((from,i)=>{
+      const to=body.hands[i],along=this.V(to.x,to.y,to.z).sub(from).normalize();
+      return {...global.SailingCrewMotion.clasp(to,body.elbows[i],along,body.side<0?-1:1),along};
+    });
+    body.knuckles=held.map(q=>q.knuckles);
+    return held.map((q,i)=>this.V(q.bar.x,q.bar.y,q.bar.z).addScaledVector(q.along,i?0:.09));
+  }
   posePerson(person,body){
     const v=point=>this.V(point.x,point.y,point.z);
     const geometry=global.SailingGraphics.crewGeometry(this.T),detailed=this.crewDetail!==false;
@@ -4309,7 +4318,11 @@ class SailingScene {
     if(body.horizonRoll)person.head.rotateOnWorldAxis(this.axisFore,body.horizonRoll);
     person.head.userData.model='MakeHuman';
     person.glasses.visible=detailed;
-    for(const part of person.vestDetails)part.visible=detailed&&!person.detailedVest;
+    for(const part of person.vestDetails){
+      part.visible=detailed&&!person.detailedVest;
+      // Zip and reflectors face inboard on either side, and forward on the way across.
+      if(body.facing===undefined)part.rotation.y=Math.PI/2+(body.side??-1)*Math.PI/2;
+    }
     if(person.detailedVest){
       // The vest faces inboard as the sailor sits out, then towards the bow
       // at midships. The rig retains its own shoulder and hip axes.
@@ -4541,12 +4554,14 @@ class SailingScene {
     const vangA=this.V(this.mastX,global.TackLaser.deckY(m,this.mastX,0)+.07,0),vangB=this.V(this.mastX-Math.cos(s.boom)*foot*.35,by,Math.sin(s.boom)*foot*.35);this.updateLine(this.vang,[vangA,vangB]);
     const physicalBody=s.crewJoints||global.SailingBoats.crewPoseAt(s),body=this.animatedCrewPose(physicalBody,s),p=this.person;
     let hands=[this.V(-.78,.61,0),this.V(-.12,.65,0)];
+    const tillerTip=this.V(m.rudderX+Math.cos(s.rudder)*this.tillerLength,deck+.10,-Math.sin(s.rudder)*this.tillerLength);
     if(body){
+      // The aft hand holds the tiller extension, the forward one the sheet.
+      const held=body!==physicalBody&&!(body.helmRelease>0)&&this.grasp(body,[tillerTip,this.sheetLead.position]);
       this.posePerson(p,body);
-      hands=p.hands.map(hand=>hand.position);
+      hands=held||p.hands.map(hand=>hand.position);
       this.visibleCrewCG=body.cg;this.visibleCrewPose=body;
     }
-    const tillerTip=this.V(m.rudderX+Math.cos(s.rudder)*this.tillerLength,deck+.10,-Math.sin(s.rudder)*this.tillerLength);
     const restingGrip=this.V(tillerTip.x+.74,deck+.13,tillerTip.z-s.rudder*.48);
     this.rod(this.extension,tillerTip,hands[0].clone().lerp(restingGrip,body?.overboard?1:body?.helmRelease||0));
     // Each segment follows the pulley that actually moves with the boom.
@@ -5814,7 +5829,7 @@ class SailingScene {
       if(!this.foamMap.draws(fx.actor)||Math.abs(s.time-fx.time)>.4||Math.hypot(fx.x-s.x,fx.y-s.y)>60||!fx.local&&!this.foamMap.holds(fx.x,fx.y))continue;
       fx.actor.foamTime=s.time;foaming.push({actor:fx.actor,s:fx.state,fx});
     }
-    this.foamMap.update(s,foaming);this.slowWake.update(s,this);
+    this.foamMap.update(s,foaming,env);this.slowWake.update(s,this);
     if(this.foamPoints.visible){this.updateSprayGeometry(s,env);this.spraySheet.update(s.time);}
     else if(this.spray.length){this.sprayPool.push(...this.spray);this.spray.length=0;this.foamPoints.geometry.setDrawRange(0,0);}
     this.updateLensDrops(s,options);
