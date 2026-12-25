@@ -4,7 +4,7 @@
  */
 (function(global){
 'use strict';
-const IDLE=650,FULL=2500,BOLLARD=15900;
+const Bank=global.TackSoundBank,IDLE=650,FULL=2500,BOLLARD=15900;
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x)),number=x=>Number.isFinite(x)?x:0;
 const smooth=x=>{x=clamp(x,0,1);return x*x*(3-2*x);};
 function random(seed){return ()=>{seed=(Math.imul(seed,1664525)+1013904223)|0;return (seed>>>0)/4294967295*2-1;};}
@@ -34,7 +34,7 @@ function normalise(samples,rate){
 // water, around: where the sound of water and of the horn goes, if they have
 // a volume of their own.
 function create(ctx,destination,{water:sea=destination,around=destination}={}){
- let graph=null,connected=false,quietAt=0,last=null,movedAt=-1;
+ let graph=null,connected=false,quietAt=0,last=null,movedAt=-1,blowing=false,real=false;
  const lone=[{rpm:IDLE,load:0}];
  function build(count,kind,water){
   const sources=[],nodes=[];
@@ -52,13 +52,17 @@ function create(ctx,destination,{water:sea=destination,around=destination}={}){
   const prop=water?new global.TackPropAudio.PropVoice(ctx,wet,water,engines[0]):null;
   const thruster=gain(wet),thrusterTone=filter('bandpass',210,.8,thruster);
   const clunk=gain(output),clunkTone=filter('lowpass',150,3,clunk);
-  const n=rumble();run(loop(ctx,n.samples,n.rate),thrusterTone,clunkTone);
+  // On deck every loose thing answers the engines, once for each firing.
+  const rattle=gain(output),plate=filter('bandpass',1750,1.6,rattle),shake=gain(plate,.28);
+  engines.forEach((engine,i)=>{const o=ctx.createOscillator(),turn=gain(o.frequency,1/20),depth=gain(shake.gain,.30);o.type='triangle';o.frequency.value=0;engine.drive.connect(turn);o.connect(depth);o.start();sources.push(o);});
+  const n=rumble();run(loop(ctx,n.samples,n.rate),thrusterTone,clunkTone,shake);
   const whine=gain(output),whineTone=tone('triangle',300,whine);
   const pump=gain(output),pumpTone=tone('sawtooth',98,filter('lowpass',420,1.2,pump));
   // Two horns a major third apart.
   const horn=gain(call),bell=filter('lowpass',760,1.1,horn);
+  const blast=new Bank.Bed(ctx,'horn',call),storm=new Bank.Bed(ctx,'faerge-storm',wet);
   const hornLow=tone('sawtooth',116.5,bell),hornHigh=tone('sawtooth',146.8,bell);
-  return {outlets,kind,engines,prop,thruster,thrusterTone,clunk,whine,whineTone,pump,pumpTone,horn,hornLow,hornHigh,sources,nodes};
+  return {outlets,kind,engines,prop,thruster,thrusterTone,clunk,whine,whineTone,pump,pumpTone,horn,hornLow,hornHigh,blast,storm,rattle:new Bank.Knob(rattle.gain,0,.03),sources,nodes};
  }
  function to(param,value,seconds,t=ctx.currentTime){param.setTargetAtTime(value,t,seconds);}
  // Fade out, then take the graph off the output so it costs nothing at all.
@@ -71,7 +75,8 @@ function create(ctx,destination,{water:sea=destination,around=destination}={}){
   const g=graph.clunk.gain;t+=late;
   g.cancelScheduledValues(t);to(g,force,.004,t);to(g,0,.085,t+.02);
  }
- function update(state,volume){
+ // aboard: heard on her own deck. waves: height of the sea, m.
+ function update(state,volume,aboard=false,waves=0){
   const t=ctx.currentTime,m=state?.boatId==='ferry'?state.motor:null,on=clamp(number(volume),0,1);
   const before=last,ramp=clamp(number(m?.ramp),0,1);
   const gear=Math.sign(number(m?.throttle));
@@ -105,13 +110,22 @@ function create(ctx,destination,{water:sea=destination,around=destination}={}){
   else if(before&&!before.moored&&last.moored)strike(t,1);
   // The air pressure builds for a moment, and the pitch rises with it.
   const horn=number(m.horn)>=1;
-  to(g.horn.gain,horn?.32:0,horn?.07:.11);
+  if(m.diesels)Bank.load(ctx,'horn');
+  // One recorded blast, if it is here when she sounds it.
+  if(horn&&!blowing)real=!!Bank.get('horn');blowing=horn;
+  g.blast.to(horn&&real?2.1:0,horn?1:.97,horn?.05:.10,t);
+  to(g.horn.gain,horn&&!real?.32:0,horn?.07:.11);
+  if(m.diesels){
+   const load=(number(all[0].load)+number(all[1]?.load))/2,turns=number(all[0].shown)/FULL;
+   g.rattle.to(aboard?.075*(.5+load)*(1.15-.5*turns):0,.2,t);
+   g.storm.to(.55*smooth(clamp((number(waves)-.35)/1.3,0,1))*smooth((number(state.wind?.aws)-4)/12)*(aboard?1:.55),aboard?1:.94,.6,t);
+  }
   to(g.hornLow.frequency,horn?116.5:112,.09);
   to(g.hornHigh.frequency,horn?146.8:141,.09);
  }
  function stop(){
   if(!graph)return;
-  graph.prop?.stop();for(const engine of graph.engines)engine.stop();
+  graph.prop?.stop();graph.blast.stop();graph.storm.stop();for(const engine of graph.engines)engine.stop();
   for(const source of graph.sources)source.stop();
   for(const node of [...graph.sources,...graph.nodes])node.disconnect();
   graph=null;connected=false;quietAt=0;last=null;movedAt=-1;
