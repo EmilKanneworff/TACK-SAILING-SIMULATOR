@@ -343,7 +343,7 @@ function dockContact(s,c,out,edges){
 }
 const contactCache=new Map();
 function contactPoints(c){
- if(contactCache.has(c.id))return contactCache.get(c.id);
+ if(contactCache.has(c))return contactCache.get(c);
  const B=g.SailingBoats,points=[];
  // A catamaran contacts the bed at the two actual hulls, never at an
  // imaginary wide hull under its open trampoline.
@@ -355,7 +355,7 @@ function contactPoints(c){
   points.push({x:c.daggerX,y:c.waterBlades?.board.tip??c.deckY-c.daggerDepth,z:0,kind:c.kind==='keelboat'?'keel':'daggerboard'});
   for(const z of c.rudderOffsets||[0])points.push({x:c.rudderX,y:c.waterBlades?.rudder.tip??c.deckY-c.rudderDepth,z,kind:'rudder'});
  }
- contactCache.set(c.id,points);return points;
+ contactCache.set(c,points);return points;
 }
 function contact(s,c,env={}){
  const mid=sample(s.x,s.y),out={fx:0,fy:0,fz:0,yaw:0,roll:0,pitch:0,contact:false,depth:-mid.height,distance:mid.distance,peak:0,part:null,point:null};

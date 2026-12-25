@@ -25,7 +25,8 @@ const GEAR={
  ferry:['anchor','pilot','berth','fenders'],
  rib:['anchor','berth'],
  jetski:['anchor','berth'],
- mahogni:['anchor','berth','fenders']
+ mahogni:['anchor','berth','fenders'],
+ windsurfer:[]
 };
 const VANG=.55;
 // Anchor mass, chain and rope lengths, chain mass per metre and the pull of the

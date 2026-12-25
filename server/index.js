@@ -225,9 +225,9 @@ function readControl(m,boat) {
   if (motorboat) {
     const motor=m.motor===undefined?{}:m.motor;
     if (!motor||typeof motor!=='object'||Array.isArray(motor)||!validUnit(motor.throttle)||!validUnit(motor.bow)||!validUnit(motor.trim)||
-        ![motor.ramp,motor.moor,motor.lights,motor.searchlight,motor.horn,motor.trimAuto].every(validSwitch)) return null;
+        ![motor.ramp,motor.moor,motor.lights,motor.searchlight,motor.horn,motor.trimAuto,motor.foil].every(validSwitch)||![undefined,4,5,6,7,8,9].includes(motor.sail)) return null;
     // Kept even when empty, so that neutral() can stop the engine later.
-    control.motor={throttle:motor.throttle,bow:motor.bow,ramp:motor.ramp,moor:motor.moor,lights:motor.lights,searchlight:motor.searchlight,horn:motor.horn,trim:motor.trim,trimAuto:motor.trimAuto};
+    control.motor={throttle:motor.throttle,bow:motor.bow,ramp:motor.ramp,moor:motor.moor,lights:motor.lights,searchlight:motor.searchlight,horn:motor.horn,trim:motor.trim,trimAuto:motor.trimAuto,...(boat==='windsurfer'?{sail:motor.sail,foil:motor.foil}:{})};
   }
   if (m.gear!==undefined) {
     const gear=Sim.gear.sanitize(m.gear);

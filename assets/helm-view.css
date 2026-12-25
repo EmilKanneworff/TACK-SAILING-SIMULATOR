@@ -51,6 +51,8 @@ body:not(.lever-mode) .trim-card[data-trim=ease] .helm-keys #easeKey:not(.input-
  flex:1;min-width:0;height:5px;margin:0;border-radius:3px;
  background:linear-gradient(90deg,transparent calc(50% - 1px),#d6e6e4 0,#d6e6e4 calc(50% + 1px),transparent 0),linear-gradient(90deg,#41626c var(--from,50%),#7be3ce 0,#7be3ce var(--to,50%),#41626c 0);
 }
+/* A lever that only goes one way has no mark in the middle. */
+#sailingDock .bridge-lever input.no-middle{background:linear-gradient(90deg,#7be3ce 0,#7be3ce var(--to,0%),#41626c 0)}
 #sailingDock .bridge-lever .lever-stop{height:30px;padding:0 11px;border:1px solid #6b8a8f;border-radius:8px;background:#a0d0d014;color:var(--cream);font-size:12px}
 #sailingDock .bridge-lever .lever-stop:hover{border-color:#92eddb}
 

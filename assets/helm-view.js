@@ -14,10 +14,11 @@
     ferry:'M-9-44H9C15-38 17-28 17-14V32C17 36 14 38 11 38H-11C-14 38-17 36-17 32V-14C-17-28-15-38-9-44ZM-10 4H10V28H-10Z',
     rib:'M0-46C9-42 14-30 14-16V34C14 38 7 38 7 34H-7C-7 38-14 38-14 34V-16C-14-30-9-42 0-46ZM0-36C6-32 8-24 8-14V30H-8V-14C-8-24-6-32 0-36Z',
     jetski:'M0-42C7-34 12-20 12-6V24L10 34H-10L-12 24V-6C-12-20-7-34 0-42ZM0-20C5-16 6-10 6-4V20C6 25-6 25-6 20V-4C-6-10-5-16 0-20ZM-11-8H11',
-    mahogni:'M0-46C9-37 14-26 15-10C15 8 14 24 11 38Q0 41-11 38C-14 24-15 8-15-10C-14-26-9-37 0-46ZM-10-14Q0-20 10-14V8H-10ZM-9 13H9V32H-9ZM0 13V32'
+    mahogni:'M0-46C9-37 14-26 15-10C15 8 14 24 11 38Q0 41-11 38C-14 24-15 8-15-10C-14-26-9-37 0-46ZM-10-14Q0-20 10-14V8H-10ZM-9 13H9V32H-9ZM0 13V32',
+    windsurfer:'M0-44C8-41 14-30 16-14C18 6 16 26 11 38Q0 41-11 38C-16 26-18 6-16-14C-14-30-8-41 0-44Z'
   };
   // How far apart the rudders or the engines stand, and how far aft.
-  const HELMS={cat:[21,36],rib:[5,37],jetski:[0,34],mahogni:[5,35]};
+  const HELMS={cat:[21,36],rib:[5,37],jetski:[0,34],mahogni:[5,35],windsurfer:[0,33]};
   const SVG=`<svg viewBox="-62 -62 ${VIEW} ${VIEW}" aria-hidden="true">
     <g class="hv-windarm"><path class="hv-wind" d="M0-46l-7.5-15h15z"/></g><path class="hv-hull"/>
     <path class="hv-good"/>
@@ -71,12 +72,12 @@
     /* `line` is the chosen sheet, `hands` whether the player hauls or eases it,
        and `reason` why it cannot be trimmed now.
        `shaft` is given under engine, and nothing about the sails is shown then. */
-    update(state,env,{line,trim,reason,hands,shaft=null,bow=0}){
-      const engine=shaft!=null,{setText}=this;this.state=state;this.line=engine||reason!=null?null:line;
-      if(this.engine!==engine){
-        this.engine=engine;this.guide.clear();
+    update(state,env,{line,trim,reason,hands,shaft=null,bow=0,board=null}){
+      const engine=shaft!=null,{setText}=this,words=board?'sail':engine;this.state=state;this.line=engine||reason!=null?null:line;
+      if(this.engine!==words){
+        this.engine=words;this.guide.clear();
         this.keys.forEach((key,i)=>{
-          const [word,label,hold]=engine?(i?['Bak','Mindre frem, eller bak','Hold for mindre frem eller mere bak (↓)']:['Frem','Mere frem','Hold for mere frem eller mindre bak (↑)'])
+          const [word,label,hold]=engine&&!board?(i?['Bak','Mindre frem, eller bak','Hold for mindre frem eller mere bak (↓)']:['Frem','Mere frem','Hold for mere frem eller mindre bak (↑)'])
             :(i?['Slæk','Slæk skødet','Hold for at slække (↓)']:['Hal ind','Hal skødet ind','Hold for at hale ind (↑)']);
           key.lastElementChild.textContent=word;key.setAttribute('aria-label',label);key.title=hold;
         });
@@ -88,24 +89,25 @@
       if(hands&&this.line)this.touched=true;
       if(!this.touched&&this.line)setText(this.hint,'Træk i '+(line!=='main'?'sejlet':this.P.configFor(state).rigidWing?'vingen':'bommen'));
       const show=!this.touched&&!!this.line&&!!this.box.offsetWidth;if(this.hint.hidden===show)this.hint.hidden=!show;
-      this.draw(state,range,engine?shaft:null,bow);
+      this.draw(state,range,engine&&!board?shaft:null,board?0:bow,board);
     }
-    draw(state,range,shaft,bow){
+    draw(state,range,shaft,bow,board){
       const c=this.P.configFor(state),kind=state.boatId!=='boat'&&HULLS[state.boatId]?state.boatId:c.hullOffsets?.length>1?'cat':'boat',[apart,aft]=HELMS[kind]||[0,38];
       if(this.kind!==kind){this.kind=kind;this.hull.setAttribute('d',HULLS[kind]);}
       const awa=state.wind?.awa||0,out=-(Math.sign(awa)||1),turn=(node,angle,pin)=>{
         const v='translate('+pin.x+' '+pin.y+')rotate('+angle.toFixed(0)+')';if(node.turned!==v)node.setAttribute('transform',node.turned=v);};
-      turn(this.wind,awa*DEG,{x:0,y:0});this.rudders.forEach((r,i)=>turn(r,-clamp(state.rudder/(c.rudderMax||.6),-1,1)*38,{x:(i*2-1)*apart,y:aft}));
+      turn(this.wind,awa*DEG,{x:0,y:0});if(this.board!==!!board){this.board=!!board;for(const r of this.rudders)r.style.display=board?'none':'';}
+      this.rudders.forEach((r,i)=>turn(r,-clamp(state.rudder/(c.rudderMax||.6),-1,1)*38,{x:(i*2-1)*apart,y:aft}));
       // A sail that is down has no line, and only the chosen one is bright.
       const up=(name,has)=>shaft==null&&has&&(state.sailSet?.[name]??1)>.3,jib=state.sail?.jib,extra=state.sail?.spinnaker;
-      const show={main:up('main',true)?state.boom*DEG:null,jib:up('jib',jib&&c.jibArea)?(jib.angle??0)*DEG:null,extra:shaft==null&&extra&&(state.spinnaker?.hoist??1)>.3?(extra.angle??80*(1-(state.spinnaker?.sheet??.5))/DEG*out)*DEG:null};
+      const show={main:board?board.angle*DEG:up('main',true)?state.boom*DEG:null,jib:up('jib',jib&&c.jibArea)?(jib.angle??0)*DEG:null,extra:shaft==null&&extra&&(state.spinnaker?.hoist??1)>.3?(extra.angle??80*(1-(state.spinnaker?.sheet??.5))/DEG*out)*DEG:null};
       for(const name in this.sails){
         const node=this.sails[name],angle=show[name],seen=angle==null?'none':'';
         if(node.seen!==seen)node.style.display=node.seen=seen;
         if(angle!=null)turn(node,-angle,name==='main'?MAST:BOW);
-        const chosen=this.line===name;if(node.chosen!==chosen)node.classList.toggle('chosen',node.chosen=chosen);
+        const chosen=this.line===name||!!board;if(node.chosen!==chosen)node.classList.toggle('chosen',node.chosen=chosen);
       }
-      this.path(this.sector,range&&this.arc(state,range,awa));
+      this.path(this.sector,board?board.best==null?null:this.wedge(board.best*DEG):range&&this.arc(state,range,awa));
       // Astern the arrow points aft. At the bow it points where the bow goes.
       const s=shaft||0,tip=s*26,head=Math.sign(s)*Math.min(9,Math.abs(tip));
       this.path(this.push,Math.abs(s)<.02?null:`M-3 0V${(-tip+head).toFixed(1)}H-8L0 ${(-tip-head*.2).toFixed(1)} 8 ${(-tip+head).toFixed(1)}H3V0Z`);
@@ -113,6 +115,11 @@
       const b=Math.abs(bow)>.05?Math.sign(bow):0;this.path(this.bow,b?`M${20*b}-36H${29*b}V-41L${40*b}-33 ${29*b}-25V-30H${20*b}Z`:null);
     }
     path(node,d){if(node.shape!==d){node.shape=d;if(d)node.setAttribute('d',d);else node.removeAttribute('d');}}
+    // The best angle of a sail that has no sheet, seven degrees to each side.
+    wedge(angle){
+      const R=MAST.long+4,at=d=>{const t=d/DEG;return (MAST.x+Math.sin(t)*R).toFixed(1)+' '+(MAST.y+Math.cos(t)*R).toFixed(1);};
+      return `M${MAST.x} ${MAST.y}L${at(angle-7)}A${R} ${R} 0 0 0 ${at(angle+7)}Z`;
+    }
     arc(state,range,awa){
       const pin=this.line==='main'?MAST:BOW,out=-(Math.sign(awa)||1),free=this.line==='main'?Math.abs(awa)*DEG:90,spot=trim=>Math.min(this.reach(trim)+(this.line==='main'?4:0),free);
       const lo=Math.max(0,spot(range.to)-2),hi=Math.max(lo+7,spot(range.from)+2),R=pin.long+4;

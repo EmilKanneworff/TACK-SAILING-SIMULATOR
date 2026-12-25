@@ -43,6 +43,8 @@ const healthy = s => {
 test('every boat lists only gear such a boat has', () => {
   const has = Object.fromEntries(BOATS.map(id => [id, new Set(Gear.list(id))]));
   for (const id of BOATS) for (const name of ['anchor', 'berth']) assert.ok(has[id].has(name), id + ' ' + name);
+  // A board of 2.20 m carries nothing of the kind.
+  assert.deepEqual([...Gear.list('windsurfer')], []);
   assert.deepEqual(BOATS.filter(id => has[id].has('board')), ['laser']);
   assert.deepEqual(BOATS.filter(id => has[id].has('rudder')), ['laser']);
   assert.deepEqual(BOATS.filter(id => has[id].has('engine')), ['dinghy', 'yacht']);
