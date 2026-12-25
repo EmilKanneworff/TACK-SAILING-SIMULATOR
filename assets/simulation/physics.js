@@ -2469,7 +2469,8 @@ function updateCruiserSail(s,controls,env,c,dt){
  const wantedHere=selected===sp.type;
  if(!easy)sp.dousing=false;
  const holding=wantedHere&&sp.requested&&!wasDown&&!sp.dousing;
- const pressed=profile.maxHeel&&Math.abs(wrap(s.heel))>profile.maxHeel*DEG;
+ // A sail whose sheet has to be let run again and again is too much for her.
+ const pressed=profile.maxHeel&&Math.abs(wrap(s.heel))>profile.maxHeel*DEG||sp.run>0;
  const unsafe=tooStrong||pressed||angle<profile.close*DEG||trueSpeed<.4;
  sp.unsafe=easy&&holding?(unsafe?(sp.unsafe||0)+dt:Math.max(0,(sp.unsafe||0)-2*dt)):0;
  if(sp.unsafe>=4)sp.dousing=true;
@@ -2491,10 +2492,18 @@ function updateCruiserSail(s,controls,env,c,dt){
  // The crew tends the sheet until the sailor takes it. The best length follows
  // the wind: too long and the luff curls, too short and the flow separates.
  const manualSheet=s.cruiserRig?.extraSheet,ideal=B.cruiserSailSheet(sp.type,angle,c);
- // Pressed over, the trimmer lets the luff curl to spill wind.
- const spill=asymmetric?.20*smooth(15*DEG,28*DEG,s.heel*sp.side):0;
+ // Pressed over, the trimmer lets the luff curl to spill wind. The racer's lets
+ // the whole sheet run, on easy when he sees her going, on hard when the sailor
+ // eases, and hauls in again when she has stood up. Held in a strong gust she broaches.
+ const over=asymmetric?s.heel*sp.side:0;
+ let spill=c.racingYacht&&!easy?0:.20*smooth(15*DEG,28*DEG,over),rate=.30;
+ if(c.racingYacht&&asymmetric){
+  const word=easy?over>30*DEG:over>20*DEG&&(controls.trimKey<0||controls.sheetTarget<s.sheet-.02);
+  sp.run=word?1.5:over>25*DEG&&sp.run>0?sp.run:Math.max(0,(sp.run||0)-dt);
+  if(sp.run>0){spill=.34;rate=.62;}
+ }
  sp.ideal=ideal;
- sp.sheet=manualSheet??(wasDown||sp.sheet==null?ideal:move(sp.sheet,Math.max(.05,ideal-spill),.30*dt));
+ sp.sheet=manualSheet??(wasDown||sp.sheet==null?ideal:move(sp.sheet,Math.max(.05,ideal-spill),rate*dt));
  const selectedSheet=sp.sheet,eased=ideal-selectedSheet,hauled=selectedSheet-ideal;
  const retainedTension=manualSheet==null?1:smooth(0,.10,selectedSheet);
  const trim=retainedTension*(1-.80*smooth(.09,.34,eased))*(1-.42*smooth(.10,.60,hauled));
