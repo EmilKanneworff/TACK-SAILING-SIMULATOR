@@ -48,8 +48,9 @@ const read = page => page.evaluate(() => SailingGear.read(SAILING_GAME.state, SA
 const orders = page => page.evaluate(() => ({ ...TackGear.command }));
 // The gear lies in groups that fold out: open the one that holds the tool.
 async function tool(page, id) {
-  // The engine is one press on its own dial, with no group to open.
-  if (id === 'engine') return page.locator('#gearDials [data-dial=engine]');
+  // The engine is one press on its own dial, with no group to open. Under
+  // engine the same key and press set the sails again.
+  if (id === 'engine') return page.locator('#gearDials :is([data-dial=engine],[data-dial=sails])');
   const button = page.locator(`#gearFold [data-tool=${id}]`);
   for (const group of await page.locator(GROUPS).all()) {
     if (await button.count()) break;

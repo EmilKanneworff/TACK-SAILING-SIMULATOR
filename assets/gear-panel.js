@@ -341,7 +341,8 @@
     // Returns true when the key belongs to a tool on this boat.
     key(event){
       const {code,shiftKey,repeat}=event;if(!this.api.ready()||!this.boat)return false;
-      if(this.layout?.dials.key(event))return true;
+      // Held down, G looks around, so its dial waits for tap below.
+      if(code!=='KeyG'&&this.layout?.dials.key(event))return true;
       const c=this.context(),run=act=>{act();this.api.wake();this.update();return true;};
       if(code==='KeyM'&&c.model.kind!=='motor'){if(!repeat)this.toggleEngine();return true;}
       if(c.gear.has('engine')){

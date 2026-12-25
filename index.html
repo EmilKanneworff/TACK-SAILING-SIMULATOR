@@ -6860,7 +6860,6 @@ function bind(){
   const chartToggle=$('expandChart');
   chartToggle.onclick=()=>{
     const open=chart.classList.toggle('chart-expanded');
-    if(open)
     chart.classList.toggle('map-touch-open',open);
     chartToggle.setAttribute('aria-expanded',String(open));
     chartToggle.setAttribute('aria-label',open?'Fold søkort sammen':'Udvid søkort');
