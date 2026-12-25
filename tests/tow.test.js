@@ -140,7 +140,7 @@ test('the engines are off and tilted on the trailer, and start when she is board
 
 test('once the line is cast off she sails away from the jetty',()=>{
  const g=yard({},{u:18,v:0,turn:0}),{s,t}=g;t.lashed=false;launch(g,{seconds:90});assert.ok(t.aboard&&t.line.on);
- for(let i=0;i<60*8;i++)g.step({},{throttle:-.5});
+ for(let i=0;i<60*8;i++)g.step({});
  assert.ok(S.local(s.x,s.y).u<32,'linen holder');
  g.step({act:true});assert.equal(t.line.on,false);
  for(let i=0;i<60*20;i++)g.step({},{throttle:-.5});
