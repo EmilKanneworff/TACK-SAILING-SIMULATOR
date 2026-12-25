@@ -1,5 +1,5 @@
 'use strict';
-const { introOption, chooseSail, operateExtraSail } = require('../scripts/browser-setup.cjs');
+const { introOption, chooseSail, operateExtraSail, chooseReef } = require('../scripts/browser-setup.cjs');
 const {test,expect}=require('@playwright/test');const {pathToFileURL}=require('node:url');const {spawn}=require('node:child_process');const path=require('node:path');
 test.use({launchOptions:{executablePath:process.env.CHROME_PATH||'/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',args:['--enable-unsafe-swiftshader']}});
 test('four crew move the actual mass and all three sails produce different downwind forces',async({page})=>{
@@ -214,10 +214,8 @@ test('Gennaker and four crew are synchronised between two live browser clients',
  },id);
  expect(sync.every(v=>v<.08)).toBe(true);
  await operateExtraSail(g,'#gennakerButton');
- await g.click('#telemetryToggle');
- await g.locator('#rigControls summary').click();
- await g.selectOption('#reefSetting','2');
- await g.selectOption('#headsailSetting','1');
+ await chooseReef(g,2);
+ await chooseReef(g,1,'headsailSetting');
  await g.waitForFunction(()=>SAILING_GAME.state.spinnaker?.hoist===0);
  await g.keyboard.press('Escape');
  await chooseSail(g,'jib');

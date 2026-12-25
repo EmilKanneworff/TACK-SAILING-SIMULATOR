@@ -1,17 +1,15 @@
-/* Where the boats' gear sits in the dock: one chooser for each group, shaped
-   like the reef chooser, that folds out above the dock. The buttons are made
-   by gear-panel.js, and the styles are in gear-dock.css. */
+/* What folds out above the dock: a group of the boat's gear, or the card of one
+   part. The round dials in gear-dials.js open it. The buttons in it are made by
+   gear-panel.js, and the styles are in gear-dock.css. */
 (function(global){
   'use strict';
   const {make}=global.TackGearPanel;
-  const CHEVRON='<svg class="gear-caret" viewBox="0 0 12 8" aria-hidden="true"><path d="m1.5 1.5 4.5 4.5 4.5-4.5"/></svg>';
   const LYING=matchMedia('(pointer:coarse) and (max-width:1000px) and (orientation:landscape)');
   class Dock{
     constructor(panel){
-      this.panel=panel;this.dock=document.getElementById('sailingDock');this.groups=[];
-      this.gear=make('section',{id:'gearDock',class:'gear-dock','aria-label':'Bådens udstyr'});
+      this.panel=panel;this.dock=document.getElementById('sailingDock');
       this.folded=make('div',{id:'gearFold',class:'gear-fold',role:'dialog',hidden:''});
-      this.dock.after(this.folded);this.dock.querySelector('.dock-fittings').append(this.gear);
+      this.dock.after(this.folded);this.dials=new global.TackGearDials(this);
       this.labelMenu();
       matchMedia('(pointer:coarse) and (max-width:1000px)').addEventListener('change',()=>this.close());
       addEventListener('resize',()=>this.place());
@@ -24,29 +22,13 @@
       for(const button of document.querySelectorAll('.tools button'))if(!button.title&&!button.getAttribute('aria-label'))button.title=button.textContent.trim();
     }
     build(){
-      this.close();this.panel.card?.reveal(false);this.groups=[];
-      this.gear.replaceChildren(...this.families().map(f=>this.chooser(f)));
-      this.gear.hidden=!this.gear.childElementCount;
+      this.close();this.panel.card?.reveal(false);
     }
 
     // ---- Groups --------------------------------------------------------------
     families(){
       const {panel}=this;
-      return [['sail','Indstil sejl'],['foils','Sværd og ror'],['engine','Motor'],['harbour','Havn']].map(([id,label])=>({id,label,tools:panel.tools(id)})).filter(f=>f.tools.length);
-    }
-    summary(family){
-      const c=this.panel.context();
-      if(family.id==='engine')return family.tools[0].view(c).state;
-      const busy=family.tools.map(t=>[t,t.view(c)]).filter(([,v])=>v.pressed||v.lit);
-      return busy.length?busy.map(([t,v])=>t.name+' '+v.state.toLowerCase()).join(' · '):family.id==='harbour'?'Intet i brug':'Normalt';
-    }
-    chooser(family){
-      const text=make('span',{class:'gear-summary'}),button=make('button',{type:'button',class:'gear-pick','aria-label':family.label,'aria-expanded':'false','data-family':family.id},text);
-      // The engine is one press: on, with the sails down, or off again.
-      if(family.id==='engine'){button.removeAttribute('aria-expanded');button.dataset.tool='engine';button.append(make('kbd',{},'M'));button.onclick=()=>{this.panel.toggleEngine();this.panel.api.focusSea();};}
-      else{button.insertAdjacentHTML('beforeend',CHEVRON);button.onclick=()=>this.foldGroup(family,button);}
-      this.groups.push({family,text,button});
-      return make('div',{class:'gear-block','data-block':family.id},make('span',{class:'dock-label'},family.label),button);
+      return [['sail','Trim'],['foils','Sværd og ror'],['harbour','Havn']].map(([id,label])=>({id,label,tools:panel.tools(id)})).filter(f=>f.tools.length);
     }
 
     // ---- The fold-out above the dock -----------------------------------------
@@ -99,8 +81,7 @@
       return true;
     }
     update(c){
-      this.card?.sync(c);this.control?.sync(c);
-      for(const g of this.groups){const text=this.summary(g.family);this.panel.api.setText(g.text,text);if(g.said!==text)g.button.title=g.family.label+': '+(g.said=text);}
+      this.card?.sync(c);this.control?.sync(c);this.dials.update(c);
     }
   }
   global.TackDock=Dock;

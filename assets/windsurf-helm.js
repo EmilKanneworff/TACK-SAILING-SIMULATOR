@@ -35,8 +35,13 @@
     difficulty:{easy:'Du styrer kursen og hvor meget sejlet trækker. Sejleren slækker selv i vindstødene og holder balancen.',hard:'Du styrer bommen selv. Haler du for meget ind, staller sejlet, og bliver trækket for stort, bliver sejleren kastet i vandet.'},
     camera:'LÆN DIG Q / E · PUMP T · SLIP X',cameras:{4:'Med sejlerens øjne'},
     quay:'Slip sejlet, og drej væk fra kajen',ground:'Drej ud mod dybere vand. Finnen eller foilen rører bunden',rescue:'Sejlet er sluppet',
-    names:{bridge:'Sejl og styring'},
-    actions:{bridge:(card,c)=>[...card.lever(c),card.held('horn','Pump','KeyT','T'),{id:'wheel',as:'title',label:'Drej'},...card.steer(),{id:'lean',as:'title',label:'Læn dig'},card.held('lean-port','Bagbord','KeyQ','Q'),card.held('lean-starboard','Styrbord','KeyE','E')]},
+    names:{bridge:'Sejl og styring',kit:'Sejl og finne'},
+    actions:{kit:card=>{
+        const pick=(id,label,next)=>({id,label,on:next.sail===kit.sail&&next.foil===kit.foil,run:()=>choose(next,card.api.bridge())});
+        return [{id:'size',as:'choice',label:'Sejl i m²',key:'4–9',children:SIZES.map(sail=>pick('sail-'+sail,String(sail),{...kit,sail}))},
+          {id:'under',as:'choice',label:'Under brættet',key:'F',children:[pick('fin','Finne',{...kit,foil:false}),pick('foil','Foil',{...kit,foil:true})]},
+          {id:'kit-how',as:'note',state:kit.sail+' m² passer til cirka '+comma(windFor(kit.sail))+' m/s. Lig stille for at skifte.'}];},
+      bridge:(card,c)=>[...card.lever(c),card.held('horn','Pump','KeyT','T'),{id:'wheel',as:'title',label:'Drej'},...card.steer(),{id:'lean',as:'title',label:'Læn dig'},card.held('lean-port','Bagbord','KeyQ','Q'),card.held('lean-starboard','Styrbord','KeyE','E')]},
     falls:{thrown:s=>s.motor.how==='over'?'Sejlet trak dig over · sejleren gør klar til at komme op igen':'Du faldt i vandet · sejleren gør klar til at komme op igen',aboard:s=>s.motor.start?'Oppe igen med vandstart':'Oppe igen. Hal ind for at sejle'},
     // On Let the sail starts sheeted, and on Svær at the angle that suits the wind.
     begin(helm){helm.order.throttle=1;helm.settle=true;},
@@ -53,19 +58,8 @@
       if(code==='KeyF'){choose({...kit,foil:!kit.foil},helm);return true;}
       return false;
     },
-    // Two choices of her own beside the buttons.
-    fit(helm){
-      if(!this.box){
-        const box=this.box=document.createElement('div');box.className='surf-kit';
-        box.innerHTML='<label>Sejl <select aria-label="Sejlets størrelse">'+SIZES.map(a=>'<option value="'+a+'">'+a+' m²</option>').join('')+'</select></label><button type="button" title="Skift mellem finne og foil. Lig stille imens (F)"><span></span> <kbd>F</kbd></button>';
-        this.select=box.querySelector('select');this.button=box.querySelector('button');
-        this.select.onchange=()=>{choose({...kit,sail:+this.select.value},helm);document.getElementById('sea').focus({preventScroll:true});};
-        this.button.onclick=()=>choose({...kit,foil:!kit.foil},helm);
-      }
-      helm.panel.querySelector('.bridge-buttons').append(this.box);this.face();
-    },
-    leave(){this.box?.remove();},
-    face(){if(this.box){this.select.value=String(kit.sail);this.button.firstChild.textContent=kit.foil?'Foil':'Finne';}},
+    // Her own two choices, for the dials and the card they open.
+    kit:{now:()=>kit,swap:helm=>choose({...kit,foil:!kit.foil},helm)},
     readings(m){return [name({sail:m.sail,foil:m.foil}),m.pump>.1||m.breath<.95?'Kræfter '+Math.round(m.breath*100)+' %':!m.rider.on?'':(m.line||0)>.1?'Trapez '+Math.round(m.line*100)+' % af trækket':'Armene holder sejlet'];},
     word(state,helm){
       const m=state.motor,v=helm.order.throttle;if(!m)return '';
@@ -106,8 +100,8 @@
   // Another sail or another fin. On the water he must lie still for it.
   function choose(next,helm){
     next=tidy(next);if(next.sail===kit.sail&&next.foil===kit.foil)return true;
-    if(!still()){helm?.api.toast('Slip sejlet (X), og lig stille for at skifte',3);SURF.face();return false;}
-    kit=next;store({...kit});SURF.face();changed();toast('Nu med '+name(kit),2.5);return true;
+    if(!still()){helm?.api.toast('Slip sejlet (X), og lig stille for at skifte',3);return false;}
+    kit=next;store({...kit});changed();toast('Nu med '+name(kit),2.5);return true;
   }
   // The same choice on the start page.
   class Choice{

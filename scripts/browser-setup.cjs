@@ -36,4 +36,17 @@ async function operateExtraSail(page, selector) {
   await page.locator(selector).click();
 }
 
-module.exports = { introOption, dragMap, openSails, chooseSail, operateExtraSail };
+// A round dial in the dock opens a card with all that the thing can do.
+async function openDial(page, name) {
+  const dial = page.locator('#gearDials [data-dial="'+name+'"]');
+  if (await dial.getAttribute('aria-expanded') !== 'true') await dial.click();
+}
+
+// Reefs, or a smaller jib, chosen on the card the way a player does it.
+async function chooseReef(page, level, field = 'reefSetting') {
+  await openDial(page, 'reef');
+  await page.locator('.part-card [data-act="'+field+'-'+level+'"]').click();
+  await page.keyboard.press('Escape');
+}
+
+module.exports = { introOption, dragMap, openSails, chooseSail, operateExtraSail, openDial, chooseReef };

@@ -21,7 +21,7 @@
 
   const SPIN=[['På stedet','Motorerne trækker hver sin vej, så båden drejer på stedet mod bagbord'],['På stedet','Motorerne trækker hver sin vej, så båden drejer på stedet mod styrbord']],STAND='Tager gassen af og bakker til sidst, til båden ligger stille. Tryk igen for at afbryde';
   // Her own page of help. The rest of the page is about sails.
-  const COMMON=[['Y','Kast eller hæv ankeret.'],['C · G','Skift kamera · Hold G, og bevæg musen for at kigge rundt. Du kan også trække på vandet.'],['Mellemrum · R','Pause og fortsæt · Begynd forfra'],['H · V · B','Hjælp · Vejr og vind · Vælg båd']];
+  const COMMON=[['H · Y','Åbn havneudstyret · Kast eller hæv ankeret.'],['C · G','Skift kamera · Hold G, og bevæg musen for at kigge rundt. Du kan også trække på vandet.'],['Mellemrum · R','Pause og fortsæt · Begynd forfra'],['? · V · B','Hjælp · Vejr og vind · Vælg båd']];
   const page=({eyebrow,title,intro,keys,tips})=>'<div class="eyebrow">'+eyebrow+'</div><h2>'+title+'</h2><p>'+intro+'</p><div class="help-grid">'+[...keys,...COMMON].map(([key,text])=>'<span>'+key+'</span><span>'+text+'</span>').join('')+'</div>'+tips.map(([name,text])=>'<p><b>'+name+'</b> '+text+'</p>').join('');
 
   // Where the engines stand, in degrees and in words.

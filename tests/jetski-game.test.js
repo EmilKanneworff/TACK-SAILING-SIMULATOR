@@ -37,10 +37,10 @@ test('the picker shows Jetski 320, and she has her own bar and help', async ({ p
   await expect(card).toHaveAttribute('aria-pressed', 'true');
   expect(await card.locator('img').evaluate(img => img.decode().then(() => img.naturalWidth))).toBe(960);
   await page.click('[data-close="boatPicker"]');
-  await expect(page.locator('#craftPanel')).toBeVisible();
+  await expect(page.locator('#gearDials .dial-name')).toHaveText(['Læn', 'Læn', 'Trosser', 'Brems', 'Havn', 'Detaljer']);
   await expect(page.locator('#craftPanel [data-press="KeyQ"]')).toContainText('Læn dig');
   for (const other of ['#bridgePanel', '#enginePanel', '#sheetControl']) await expect(page.locator(other)).toBeHidden();
-  await page.keyboard.press('KeyH');
+  await page.keyboard.press('?');
   await expect(page.locator('.craft-help h2')).toHaveText('Gas. Styr. Læn dig ind.');
   await page.click('[data-close="help"]');
   expect(errors).toEqual([]);
