@@ -1,6 +1,7 @@
 'use strict';
 // The middle of the dock: the boat from above, the word about the sheet, and
 // the four keys. The same on every boat.
+const { pressSail } = require('../scripts/browser-setup.cjs');
 const { test, expect } = require('@playwright/test');
 const { pathToFileURL } = require('node:url');
 const path = require('node:path');
@@ -88,10 +89,10 @@ test('the picture is the boat as she is, and the boom can be dragged', async ({ 
 
 test('a sail that is down says so and cannot be trimmed', async ({ page }) => {
   await sail(page, 'yacht'); await place(page, 70); await page.clock.runFor(300);
-  await page.evaluate(() => document.getElementById('hoistMain').click()); await page.clock.runFor(9000);
+  await pressSail(page, 'main'); await page.clock.runFor(9000);
   const seen = await page.evaluate(() => [...document.querySelectorAll('.helm-picture [data-sail]')].filter(n => n.style.display !== 'none').map(n => n.dataset.sail));
   expect(seen).toEqual(['jib']);
-  await page.evaluate(() => document.querySelector('[data-sail-toggle=jib]').click()); await page.clock.runFor(9000);
+  await pressSail(page, 'jib'); await page.clock.runFor(9000);
   await expect(word(page)).toHaveText(/^(Storsejl nede|Fok rullet ind)$/); await expect(page.locator('#haulKey')).toBeDisabled();
 });
 

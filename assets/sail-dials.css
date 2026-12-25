@@ -36,3 +36,4 @@
 @media(pointer:coarse) and (max-width:1000px){.sail-ring{width:124px;right:12px;bottom:calc(100% + 12px)}.sail-ring-sum .dial-figure{font-size:14px}}
 /* On its side a phone has the chart in the corner. The ring stands beside it. */
 @media(pointer:coarse) and (max-height:480px) and (orientation:landscape){.sail-ring{right:214px;width:116px}}
+@media(pointer:coarse) and (max-height:360px) and (orientation:landscape){.sail-ring{width:100px}}

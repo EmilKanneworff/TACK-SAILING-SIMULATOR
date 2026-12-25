@@ -54,7 +54,7 @@
       return foiler?main*B.foilerSailScale(model,'main',reef/2)**2+jib*B.foilerSailScale(model,'jib',reef/2)**2:main*B.softSailReefScale(model,reef)+jib*B.headsailScale(+$('headsailSetting').value)**2;
     }
     read(c){
-      const {model,s}=c,list=[],stop=this.stop(c),wing=!!model.rigidWing,easy=c.env.difficulty==='easy';
+      const {model,s}=c,list=[],stop=this.stop(c),wing=!!model.rigidWing;
       const reefs=this.panel.card.actions.select('reefSetting').children,wanted=+$('reefSetting').value,main=c.sail('main');
       const applied=model.kind==='foiler'?2*(s.rig?.reef??0):s.cruiserRig?.reef??0,moving=Math.abs(wanted-applied)>.016;
       const reef=i=>{if(!main.ordered&&!main.blocked)this.panel.press(this.panel.tool('main'));reefs[i].run();};
@@ -67,7 +67,7 @@
       const sail=(n,type)=>{
         const tool=this.panel.tool(type);if(!tool.on(c))return;
         const w=c.sail(type),v=tool.view(c),extra=!!B.cruiserSails[type],moves=w.phase==='rising'||w.phase==='lowering',furl=type==='jib'&&w.ordered?c.g.furl:0;
-        const point={n,id:type,sail:type,name:v.name,icon:v.name==='Vinge'?'wing':type,on:w.ordered&&w.phase!=='waiting',value:w.level*(1-furl),off:stop,text:w.text,run:()=>this.panel.press(tool)};
+        const point={n,id:type,sail:type,name:v.name,icon:v.name==='Vinge'?'wing':type,on:w.ordered,value:w.level*(1-furl),off:stop,text:w.text,run:()=>this.panel.press(tool)};
         if(w.blocked&&!stop)Object.assign(point,{fixed:true,text:'Altid oppe'});
         else if(moves)Object.assign(point,{busy:true,figure:share(w.phase==='rising'?w.level:1-w.level)});
         else if(furl>.01)Object.assign(point,{figure:share(1-furl),text:Math.round(100*furl)+' % rullet ind'});
@@ -75,10 +75,12 @@
         if(extra&&!stop&&w.level===0){
           // One such sail at a time: while the other comes down, this one waits.
           const other=s.spinnaker?.hoist>0&&s.spinnaker.type!==type,limit=this.limit(c,type);
-          if(w.phase==='waiting')Object.assign(point,!other&&limit||{text:'Venter på det andet sejl'},{busy:true,text:other||!limit?'Venter på det andet sejl':limit.text+'. Så sætter besætningen det'});
-          // On easy the crew will not set it here. On hard it goes up, and flogs.
-          else if(limit)Object.assign(point,limit,{hint:true,held:easy});
+          const wait=!other&&limit?v.name+' venter. '+limit.text+(limit.unit==='fald af'?', så sætter besætningen sejlet.':'.'):this.panel.card.actions.waiting(c,type);
+          if(w.phase==='waiting')Object.assign(point,!other&&limit,{busy:true,hint:!other&&!!limit,text:'Venter',wait});
+          // On easy the crew keeps the order until she can carry it. On hard it goes up, and flogs.
+          else if(limit)Object.assign(point,limit,{hint:true});
         }
+        if(w.doused)point.wait=this.panel.card.actions.waiting(c,type);
         list.push(point);
       };
       sail(4,'jib');for(const [n,type] of EXTRA)sail(n,type);
@@ -88,7 +90,8 @@
         list.push({n:9,id:'sheet',name:'Skøde',icon:up.length?up[at]==='main'&&wing?'wing':up[at]:'main',off:stop||only,value,figure:whole(100*value)+' %',text:up.length?'Pilene styrer '+name(up[at]).toLowerCase():'',
           run:()=>this.panel.api.chooseSail(up[(at+1)%up.length])});
       }
-      this.said=stop;this.now=new Map(list.map(p=>[p.id,p]));return list;
+      // Under the dials: what holds for them all, or why a sail that was ordered is not up.
+      this.said=stop||list.find(p=>p.wait)?.wait||'';this.stopped=!!stop;this.now=new Map(list.map(p=>[p.id,p]));return list;
     }
   }
 
@@ -116,8 +119,8 @@
     }
     // The dock's own sail field opens the menu too, for a finger.
     field(){
-      const field=this.button=$('sailPlanToggle');field.title='Sejl (F)';field.setAttribute('aria-expanded','false');
-      field.addEventListener('click',event=>{event.preventDefault();this.toggle();if(event.detail)this.panel.api.focusSea();});
+      const field=this.button=$('sailPlanToggle');
+      field.addEventListener('click',event=>{this.toggle();if(event.detail)this.panel.api.focusSea();});
     }
     has(c){return c.model.kind!=='motor';}
     items(){return [...this.points.now.values()].map(p=>({id:'sail-'+p.id,name:p.name,key:p.to?p.n+'–'+p.to:String(p.n),icon:p.icon,press:()=>this.press(p.n),read:()=>this.points.now.get(p.id)||{}}));}
@@ -133,7 +136,7 @@
     open(){
       if(!this.panel.api.ready())return;const c=this.panel.context();if(!this.has(c))return;
       // One menu at a time.
-      this.dock.close();this.panel.card.reveal(false);$('sailPlan').open=false;if(!$('telemetryPanel').hidden)$('telemetryClose').click();
+      this.dock.close();this.panel.card.reveal(false);if(!$('telemetryPanel').hidden)$('telemetryClose').click();
       this.was=this.stage();this.toStage(0);
       // The game looks for this button by its name, also while its dial is away.
       this.shelf.append($('telemetryToggle'));
@@ -164,11 +167,14 @@
       const c=this.panel.context(),list=this.points.read(c);if(!this.panel.api.ready())return;
       const group=list.find(p=>p.to>=n&&p.n<=n),point=group||list.find(p=>p.n===n);
       // The main has one dial for its three sizes. 5 takes it down and sets it.
-      if(!point){if(n===5&&!this.points.said){this.panel.press(this.panel.tool('main'));this.after();}return;}
-      const why=point.off||point.fixed&&point.text||point.held&&point.text;
+      if(!point){if(n===5&&!this.points.stopped){this.panel.press(this.panel.tool('main'));this.after();}return;}
+      const why=point.off||point.fixed&&point.text;
       if(why){this.say((point.off?'':point.name+': ')+why);this.view(point.id)?.root.animate?.([{transform:'none'},{transform:'translateX(-4px)'},{transform:'translateX(4px)'},{transform:'none'}],{duration:190});return;}
-      this.say(point.hint?point.name+' blafrer her. '+point.text:'');
+      this.say(point.hint&&!point.on&&c.env.difficulty!=='easy'?point.name+' blafrer her. '+point.text:'');
+      // The game takes the keys back after an order. A dial reached by Tab keeps its place.
+      const at=document.activeElement;
       if(group&&typed)group.set(n-group.n);else point.run();
+      if(this.dials.root.contains(at))at.focus({preventScroll:true});
       this.after();
     }
     after(){
@@ -176,9 +182,11 @@
       // The pictures beside the sheet say the same as 9 does here.
       const told=$('toast'),words=told.textContent.replace('Tryk på sejlets billede ved skødet',TOUCH.matches?'Tryk på Skøde':'Tryk 9');if(told.textContent!==words)told.textContent=words;
     }
-    say(text){this.note.textContent=text||this.points.said||'';}
+    // An answer to a press stands for a while. Then the note is the boat's own again.
+    say(text){this.answer=text;this.until=performance.now()+6000;this.speak();}
+    speak(){const {setText}=this.panel.api;if(performance.now()>this.until)this.answer='';setText(this.note,this.answer||this.points.said||'');}
     view(id){return this.dials.views.find(v=>v.item.id==='sail-'+id);}
-    draw(c){if(this.shown)this.picture?.draw(c);}
+    draw(c){if(!this.shown)return;this.speak();this.picture?.draw(c);}
   }
 
   // ---- The boat in the ring ------------------------------------------------------

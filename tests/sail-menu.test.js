@@ -96,12 +96,12 @@ test('Mere opens the card where the jib is rolled part way, on the boats that ca
   await page.keyboard.press('Escape');await expect(page.locator('#gearFold')).toBeHidden();
 });
 
-test('a sail that cannot fill here says how far to bear away', async ({ page }) => {
+test('a sail that cannot fill here waits, and says how far to bear away', async ({ page }) => {
   await sail(page, 'yacht', { twa: 50 });
   await page.evaluate(() => { SAILING_GAME.env.difficulty = 'easy'; });
   await press(page, 'KeyF');
   const s = await press(page, 'Digit8');
-  expect(s.note).toMatch(/^Spiler: Fald af til \d+°/);expect(s.up).not.toContain('spinnaker');
+  expect(s.note).toMatch(/^Spiler venter\. Fald af til \d+°, så sætter besætningen sejlet\.$/);expect(s.up).not.toContain('spinnaker');
   await expect(page.locator('#gearDials [data-dial=sail-spinnaker]')).toHaveAttribute('data-hint', '');
 });
 

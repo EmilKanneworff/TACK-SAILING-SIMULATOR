@@ -551,49 +551,7 @@ body:not(.craft-mode) .craft-help,.craft-mode #help .modal>:not(.close,.craft-he
 
   <section class="trim-card" aria-label="Skøde og ror">
     <div class="card-heading">
-      <details id="sailPlan">
-        <summary id="sailPlanToggle" title="Sæt sejl, tag dem ned, og vælg hvilket sejl skødet styrer"><span id="sailPlanIcon" class="sail-plan-icon" data-shape="main" aria-hidden="true"><i></i></span><span id="sailPlanName">Storsejl</span></summary>
-        <section class="sail-plan-panel" aria-label="Sejl">
-          <p id="sailMessage" role="status"></p>
-          <div id="sailChoices" role="group" aria-label="Sæt sejl eller tag dem ned">
-            <div class="sail-card" data-sail-card="main">
-              <button id="hoistMain" class="sail-toggle" type="button" data-sail-toggle="main" aria-pressed="true" aria-label="Storsejl" aria-describedby="mainSailStatus mainSailArea">
-                <span class="sail-card-top"><span class="sail-plan-icon" data-shape="main" aria-hidden="true"><i></i></span><span class="sail-switch" aria-hidden="true"></span></span>
-                <b>Storsejl</b><small id="mainSailStatus"></small><span class="sail-area" id="mainSailArea"></span>
-              </button>
-              <button class="sail-trim" type="button" data-sail-choice="main" aria-pressed="true"><span>Styr</span> <span class="sail-trim-value"></span></button>
-            </div>
-            <div class="sail-card" data-sail-card="jib">
-              <button id="hoistJib" class="sail-toggle" type="button" data-sail-toggle="jib" aria-pressed="true" aria-label="Fok" aria-describedby="jibSailStatus jibSailArea">
-                <span class="sail-card-top"><span class="sail-plan-icon" data-shape="jib" aria-hidden="true"><i></i></span><span class="sail-switch" aria-hidden="true"></span></span>
-                <b>Fok</b><small id="jibSailStatus"></small><span class="sail-area" id="jibSailArea"></span>
-              </button>
-              <button class="sail-trim" type="button" data-sail-choice="jib" aria-pressed="false"><span>Styr</span> <span class="sail-trim-value"></span></button>
-            </div>
-            <div class="sail-card" data-sail-card="code0" hidden>
-              <button id="code0Button" class="sail-toggle" type="button" data-sail-toggle="code0" aria-pressed="false" aria-label="Code 0" aria-describedby="code0SailStatus code0SailArea">
-                <span class="sail-card-top"><span class="sail-plan-icon" data-shape="code0" aria-hidden="true"><i></i></span><span class="sail-switch" aria-hidden="true"></span></span>
-                <b>Code 0</b><small id="code0SailStatus"></small><span class="sail-area" id="code0SailArea"></span>
-              </button>
-              <button class="sail-trim" type="button" data-sail-choice="code0" aria-pressed="false"><span>Styr</span> <span class="sail-trim-value"></span></button>
-            </div>
-            <div class="sail-card" data-sail-card="gennaker" hidden>
-              <button id="gennakerButton" class="sail-toggle" type="button" data-sail-toggle="gennaker" aria-pressed="false" aria-label="Gennaker" aria-describedby="gennakerSailStatus gennakerSailArea">
-                <span class="sail-card-top"><span class="sail-plan-icon" data-shape="gennaker" aria-hidden="true"><i></i></span><span class="sail-switch" aria-hidden="true"></span></span>
-                <b>Gennaker</b><small id="gennakerSailStatus"></small><span class="sail-area" id="gennakerSailArea"></span>
-              </button>
-              <button class="sail-trim" type="button" data-sail-choice="gennaker" aria-pressed="false"><span>Styr</span> <span class="sail-trim-value"></span></button>
-            </div>
-            <div class="sail-card" data-sail-card="spinnaker" hidden>
-              <button id="spinnakerButton" class="sail-toggle" type="button" data-sail-toggle="spinnaker" aria-pressed="false" aria-label="Spiler" aria-describedby="spinnakerSailStatus spinnakerSailArea">
-                <span class="sail-card-top"><span class="sail-plan-icon" data-shape="spinnaker" aria-hidden="true"><i></i></span><span class="sail-switch" aria-hidden="true"></span></span>
-                <b>Spiler</b><small id="spinnakerSailStatus"></small><span class="sail-area" id="spinnakerSailArea"></span>
-              </button>
-              <button class="sail-trim" type="button" data-sail-choice="spinnaker" aria-pressed="false"><span>Styr</span> <span class="sail-trim-value"></span></button>
-            </div>
-          </div>
-        </section>
-      </details>
+      <button id="sailPlanToggle" type="button" title="Sejl (F)" aria-expanded="false"><span id="sailPlanIcon" class="sail-plan-icon" data-shape="main" aria-hidden="true"><i></i></span><span id="sailPlanName">Storsejl</span></button>
       <span id="sheetSails" class="sheet-sails" role="group" aria-label="Vælg hvilket sejl skødet styrer" hidden></span>
     </div>
     <input id="sheetControl" type="range" min="0" max="100" value="60" step=".1" aria-label="Skøde · 0 procent helt slækket, 100 procent helt indhalet">
@@ -6054,7 +6012,7 @@ function applyLaterOrders(){
 }
 function resetGearControls(order={}){for(const key of Object.keys(gearCommand))delete gearCommand[key];Object.assign(gearCommand,order);gear?.layout?.close();engineLever?.reset();}
 const emptyRigCommand=()=>({reef:0,headsail:0,mainDown:false,jibDown:false});
-let trimSail='main',nextTrimSail=null,sailNotice=null,rigCommand=emptyRigCommand(),lastNetworkCorrection=null;
+let trimSail='main',nextTrimSail=null,rigCommand=emptyRigCommand(),lastNetworkCorrection=null;
 const keys=new Set(),pendingTaps=new Set();
 const cameraName=()=>bridge?.cameraName(cameraMode)||CAMERAS[cameraMode];
 const continuousKeys=new Set(['KeyA','KeyD','KeyW','KeyS','ArrowLeft','ArrowRight','ArrowUp','ArrowDown','KeyZ','KeyX']);
@@ -6181,14 +6139,13 @@ function setPause(value,reason='Pause',source='user'){
   syncPause();
 }
 function resetRigControls(){
-  trimSail='main';nextTrimSail=sailNotice=null;rigCommand=emptyRigCommand();resetGearControls();
-  $('sailPlan').open=false;$('reefSetting').value='0';$('headsailSetting').value='0';
+  trimSail='main';nextTrimSail=null;rigCommand=emptyRigCommand();resetGearControls();
+  $('reefSetting').value='0';$('headsailSetting').value='0';
 }
 function releaseRigControls(){
-  trimSail='main';nextTrimSail=sailNotice=null;spinCommand=false;
+  trimSail='main';nextTrimSail=null;spinCommand=false;
   delete rigCommand.jibSheet;delete rigCommand.extraSheet;
   for(const key of ['release','heaveTo','preventer','pilot','engine'])delete gearCommand[key];
-  $('sailPlan').open=false;
 }
 function discardTrimInput(){for(const code of ['ArrowUp','ArrowDown','KeyW','KeyS','TrimHaul','TrimEase']){keys.delete(code);pendingTaps.delete(code);}sheetPointer=null;sheetTarget=state.sheet;}
 function cancelRecoveryWatchdog(){if(recoveryWatchdog!==null)clearTimeout(recoveryWatchdog);recoveryWatchdog=null;}
@@ -7097,26 +7054,11 @@ function bind(){
     const button=document.createElement('button');button.type='button';button.dataset.sheetSail=type;button.hidden=true;
     button.innerHTML='<span class="sail-plan-icon" data-shape="'+type+'" aria-hidden="true"><i></i></span>';return button;
   }));
-  for(const button of document.querySelectorAll('[data-sail-choice],[data-sheet-sail]'))button.onclick=()=>{
-    trimSail=button.dataset.sailChoice??button.dataset.sheetSail;nextTrimSail=null;
-    $('sailPlan').open=false;$('sea').focus({preventScroll:true});
+  for(const button of $('sheetSails').children)button.onclick=()=>{
+    trimSail=button.dataset.sheetSail;nextTrimSail=null;
+    $('sea').focus({preventScroll:true});
     updateUI();
   };
-  // One press sets a sail or takes it down. The panel stays open to show the work.
-  for(const button of document.querySelectorAll('[data-sail-toggle]'))button.onclick=event=>{
-    if(!state)return;
-    toggleSail(button.dataset.sailToggle);
-    updateUI();
-    // After a tap Space pauses the game again. A keyboard user stays on the sail.
-    if(event.detail)$('sea').focus({preventScroll:true});
-  };
-  $('sailPlan').ontoggle=()=>{
-    sailNotice=null;
-    if($('sailPlan').open)updateSailPlan(P.configFor(state));
-  };
-  document.addEventListener('pointerdown',event=>{
-    if(!$('sailPlan').contains(event.target))$('sailPlan').open=false;
-  });
   $('sheetControl').oninput=()=>{
     setSheet(trimSail,+$('sheetControl').value/100);
     audio.start();
@@ -7158,7 +7100,6 @@ function bind(){
     if(e.code==='Escape'){
       const panel=gamePanels.find(id=>!$(id).hidden);
       if(panel){e.preventDefault();closePanel(panel);return;}
-      if($('sailPlan').open){e.preventDefault();$('sailPlan').open=false;$('sea').focus({preventScroll:true});return;}
       if(!$('telemetryPanel').hidden){e.preventDefault();toggleTelemetry(false);$('telemetryToggle').focus();return;}
       if(started&&gear.escape()){e.preventDefault();$('sea').focus({preventScroll:true});return;}
       if(started&&(document.activeElement===mapView||document.activeElement===$('sheetControl')||document.activeElement===$('reefSetting'))){e.preventDefault();$('sea').focus({preventScroll:true});return;}
@@ -7239,7 +7180,7 @@ function bind(){
     document.body.classList.toggle('dock-slim',slim);document.body.classList.toggle('dock-away',away);slimDock.show(slim);
     const button=$('dockToggle');
     button.setAttribute('aria-expanded',String(!dockStage));button.setAttribute('aria-label',name);button.title=name+' (7)';
-    if(dockStage){$('sailPlan').open=false;gear.escape();toggleTelemetry(false);}
+    if(dockStage){gear.escape();toggleTelemetry(false);}
     sea.focus({preventScroll:true});updateUI();
   };
   $('dockMore').onclick=()=>{
@@ -7332,7 +7273,7 @@ function createGearPanel(){
     toggleSail:type=>{toggleSail(type);updateUI();},
     chooseSail:type=>{if(sailWork(type,P.configFor(state)).level>.001){trimSail=type;nextTrimSail=null;updateUI();}}});
   panel.layout=new globalThis.TackDock(panel);
-  panel.card=new globalThis.TackPartCard(panel,{bridge:()=>bridge.now,engine:()=>engineLever,holdKey,sailMessage:type=>sailPanelMessage(P.configFor(state),type),setSheet,
+  panel.card=new globalThis.TackPartCard(panel,{bridge:()=>bridge.now,engine:()=>engineLever,holdKey,sailMessage:type=>sailWaitText(type,P.configFor(state)),setSheet,
     sheet:type=>{const line=trimLineOf(type),applied=appliedTrimLine(line);return {can:canTrimSail(type)&&!R.active(state)&&!state.capsized,chosen:type===trimSail,value:line==='extra'?applied:P.trimFromSheet(applied,P.configFor(state))};}});
   return panel;
 }
@@ -7668,7 +7609,6 @@ function sailWork(type,model){
 }
 function toggleSail(type){
   const model=P.configFor(state),work=sailWork(type,model);
-  sailNotice=type;
   if(work.blocked)return;
   if(B.cruiserSails[type]){
     if(!work.ordered)delete rigCommand.extraSheet;
@@ -7702,23 +7642,16 @@ function followTrimSail(model){
     trimSail=standingSail(model,trimSail);
   }
 }
-function sailPanelMessage(model,asked=sailNotice){
-  if(state.recovering||state.capsized)return sailWork('jib',model).blocked;
-  const type=asked??(spinCommand?spinType:null),work=type&&sailWork(type,model);
-  if(work&&(asked||work.phase==='waiting'||work.doused)){
-    if(work.blocked)return work.blocked;
-    if(work.phase==='waiting'){
-      const extra=state.spinnaker;
-      if(extra.type!==type&&extra.hoist>0)return definiteSailName(extra.type,model)+' tages ned først.';
-      const condition={course:'en åbnere kurs',wind:'mere vind',strong:'svagere vind'}[extra.waitingFor];
-      return work.name+' venter på '+condition+'. '+cruiserSailHint(extra.waitingFor,type)+'.';
-    }
-    if(work.doused)return 'Besætningen tager '+(type==='code0'?work.name:work.name.toLowerCase())+' ned, fordi vinden eller kursen ikke passer.';
-    return work.name+({up:' er oppe.',down:work.text==='Nede'?' er nede.':' er rullet ind.'}[work.phase]??' '+work.text.toLowerCase());
+// Why an extra sail that was ordered is not up yet.
+function sailWaitText(type,model){
+  const work=sailWork(type,model),extra=state.spinnaker;
+  if(work.blocked)return work.blocked;
+  if(work.phase==='waiting'){
+    if(extra.type!==type&&extra.hoist>0)return definiteSailName(extra.type,model)+' tages ned først.';
+    const condition={course:'en åbnere kurs',wind:'mere vind',strong:'svagere vind'}[extra.waitingFor];
+    return work.name+' venter på '+condition+'. '+cruiserSailHint(extra.waitingFor,type)+'.';
   }
-  if(!model.jibArea)return 'Tryk på sejlet for at rulle det ind eller ud.';
-  if(model.rigidWing)return 'Tryk på fokken for at rulle den ind eller ud.';
-  return 'Tryk på et sejl for at sætte det eller tage det ned.';
+  return work.doused?'Besætningen tager '+(type==='code0'?work.name:work.name.toLowerCase())+' ned, fordi vinden eller kursen ikke passer.':'';
 }
 function setSailIcon(icon,sail,relativeHoist=1){
   const chord=Math.round(1000*(sail?.chordScale??1))/1000;
@@ -7744,53 +7677,6 @@ function updateSailPlan(model){
   if(selectedIcon.dataset.shape!==shape)selectedIcon.dataset.shape=shape;
   const active=activeTrimSail(line);
   setSailIcon(selectedIcon.firstElementChild,active,line==='extra'?(active?.area??0)/model[B.cruiserSails[trimSail].area]:1);
-  if(!$('sailPlan').open)return;
-  setText($('sailMessage'),sailPanelMessage(model));
-  const reef=model.kind==='foiler'?2*(state.rig?.reef??0):state.cruiserRig?.reef??0;
-  const changingReef=Math.abs(+$('reefSetting').value-reef)>.016;
-  let shown=0;
-  for(const card of $('sailChoices').children){
-    const type=card.dataset.sailCard,profile=B.cruiserSails[type];
-    card.hidden=type==='jib'?!model.jibArea:!!profile&&!model.extraSails?.includes(type);
-    if(card.hidden)continue;
-    shown++;
-    const [button,trim]=card.children,work=sailWork(type,model);
-    const sail=profile?(state.sail?.spinnaker?.type===type?state.sail.spinnaker:null):state.sail?.[type];
-    const area=sail?.area??0;
-    const name=type==='main'?mainName:type==='jib'?'Fok':profile.name;
-    const fixed=type==='main'&&wing;
-    let status=work.text;
-    if(work.phase==='rising')status+=' '+Math.min(99,Math.floor(100*work.level))+'\u00a0%';
-    else if(work.phase==='up'&&!profile){
-      if(fixed)status=changingReef?'Ændres…':['Fuld kraft','Dæmpet','Lav kraft'][Math.round(reef)];
-      else if(type==='main')status=changingReef?'Rebes…':['Oppe','Oppe, ét reb','Oppe, to reb'][Math.round(reef)];
-      else if(area<model.jibArea-.005)status=changingReef&&model.kind==='foiler'?'Rebes…':'Oppe, mindre';
-    }
-    const icon=button.querySelector('.sail-plan-icon');
-    icon.dataset.shape=fixed?'wing':type;
-    setSailIcon(icon.firstElementChild,sail,profile?work.level:1);
-    if(card.dataset.phase!==work.phase)card.dataset.phase=work.phase;
-    card.classList.toggle('sail-fixed',fixed);
-    button.setAttribute('aria-pressed',String(work.ordered));
-    button.setAttribute('aria-label',name);
-    button.setAttribute('aria-disabled',String(!!work.blocked));
-    button.title=work.blocked||(profile?B.extraSailProfile(model,type).hint:'');
-    setText(button.querySelector('b'),name);
-    setText(button.querySelector('small'),status);
-    // A lowered sail shows the size it will have when set.
-    const shownArea=work.phase==='down'||work.phase==='waiting'?model[profile?profile.area:type+'Area']??model.sailArea:area;
-    setText(button.querySelector('.sail-area'),fmt(shownArea,shownArea<10?1:0).replace('.',',')+' m²');
-    const canTrim=work.level>.001&&!state.recovering&&!state.capsized;
-    trim.classList.toggle('sail-trim-away',!canTrim||!model.jibArea);
-    trim.setAttribute('aria-pressed',String(type===trimSail));
-    setText(trim.firstElementChild,type===trimSail?'Styres nu':'Styr');
-    trim.title=type===trimSail?'Skødet styrer dette sejl':'Lad skødet styre dette sejl';
-    trim.setAttribute('aria-label','Styr '+definiteSailName(type,model).replace(/^(?!Code)./,c=>c.toLowerCase())+' med skødet');
-    const applied=canTrim?appliedTrimLine(profile?'extra':type):0;
-    setText(trim.lastElementChild,canTrim?Math.round(100*(profile?applied:P.trimFromSheet(applied,model)))+' %':'');
-  }
-  $('sailPlan').style.setProperty('--sails',shown);
-  $('sailPlan').classList.toggle('single-sail',shown===1);
 }
 function updateRigControls(){
   const cruiser=state.boatId==='yacht',model=P.configFor(state);
@@ -7891,7 +7777,7 @@ function coachText(instruments){
       return ['Båden skærer op',env.difficulty==='easy'?'Fald af · besætningen tager gennakeren ned, hvis båden bliver liggende':
         'Slæk gennakerens skøde helt, og fald af. Tag den ned, hvis roret ikke griber.',true];
     if(env.difficulty==='hard'&&extraSail.hoist>.65&&extraSail.luff>.72){
-      return [name+' blafrer','Fald af, eller tryk på '+name+' i sejlvælgeren for at tage sejlet ned.',true];
+      return [name+' blafrer','Fald af, eller tryk på '+name+' i sejlmenuen (F) for at tage sejlet ned.',true];
     }
   }
   if(assisted())return ['Hjælp i vindøjet','Hold ← eller → · besætningen hjælper stævnen ud af vinden',false];

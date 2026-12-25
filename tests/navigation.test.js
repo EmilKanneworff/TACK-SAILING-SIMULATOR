@@ -1,4 +1,4 @@
-const { introOption } = require('../scripts/browser-setup.cjs');
+const { introOption, openSails, sailDial } = require('../scripts/browser-setup.cjs');
 const path = require('node:path');
 const { pathToFileURL } = require('node:url');
 const { test, expect } = require('@playwright/test');
@@ -6,23 +6,22 @@ const game = process.env.TACK_URL || pathToFileURL(path.resolve('index.html')).h
 test.use({ launchOptions: { executablePath: process.env.CHROME_PATH || '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
   args: ['--enable-unsafe-swiftshader'] } });
 
-test('the sail plan strikes and sets the main and jib in the running game', async ({ page }) => {
+test('the sail menu strikes and sets the main and jib in the running game', async ({ page }) => {
   await page.goto(game);
   await page.waitForFunction(() => window.SAILING_GAME);
   await (await introOption(page, '#introBoat')).selectOption('yacht');
   await page.click('#startButton');
   await page.waitForFunction(() => SAILING_GAME.state.time > .3);
   const full = await page.evaluate(() => SAILING_GAME.state.sail.main.area);
-  await page.click('#sailPlanToggle');
-  await page.click('#hoistMain');
-  await page.click('#hoistJib');
-  await expect(page.locator('#hoistMain')).toHaveAttribute('aria-pressed','false');
-  await expect(page.locator('#hoistJib')).toHaveAttribute('aria-pressed','false');
+  await openSails(page);
+  await page.keyboard.press('Digit5');
+  await sailDial(page, 'jib').click();
+  for (const type of ['main', 'jib']) await expect(sailDial(page, type)).toHaveAttribute('aria-pressed','false');
   await page.waitForFunction(() => SAILING_GAME.state.sailSet?.main === 0 && SAILING_GAME.state.sailSet.jib === 0);
-  await expect(page.locator('#hoistMain small')).toHaveText('Nede');
-  await expect(page.locator('#hoistJib small')).toHaveText('Rullet ind');
+  await expect(sailDial(page, 'main')).toHaveAccessibleName('Storsejl: Nede');
+  await expect(sailDial(page, 'jib')).toHaveAccessibleName('Fok: Rullet ind');
   expect(await page.evaluate(() => SAILING_GAME.state.sail.main.area)).toBeLessThan(full * .05);
-  await page.click('#hoistMain');
+  await sailDial(page, 'main').click();
   await page.waitForFunction(area => Math.abs(SAILING_GAME.state.sail.main.area - area) < .001, full, { timeout: 15000 });
 });
 
