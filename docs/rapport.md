@@ -88,8 +88,12 @@ Runden 25. december. Ni scener blev taget fra rigtige film og stillet op med sam
 | 16 | Laserens sejler lå fladt med hånden ved ansigtet | Kroppen fulgte kun rælingen, og hænderne havde intet at holde i | Strakte ben, ryggen bagud, hovedet oppe og hænderne om rorpind og skøde, målt på film | Fingrene lukker ikke helt om rorpinden |
 | 17 | Skummet lå som strøet salt i kuling | Vinden flyttede skummet, men samlede det ikke | Fra ca. 12 m/s samles det gamle skum i tynde tråde langs vinden, som [vindstyrke 7 og 8](https://www.weather.gov/media/marine/SeaState.pdf) beskrives | Fygende vand fra toppene mangler |
 | 18 | Hele kølvandet var ét skumtæppe, når båden planer | Skummet bag hækken blev tegnet i skrogets fulde bredde | To tykke arme udenfor, mørkt vand bag hækken og en smal stribe fra hver side, som på film af J/99 og J/70 | Armenes yderkant er for lige |
+| 19 | Skyerne var fulde af firkanter | Himmelbilledet var pakket for hårdt | Lavet om fra originalen i samme størrelse. På "mellem" og op hentes et skarpere billede, når spillet er i gang | Skyerne står stille |
+| 20 | Øerne var en grøn bræmme med tilfældige træer | Skove, marker og hegn var fundet på, og fjerne træer svævede | 615 skove, 506 marker og 2086 hegn ligger, hvor OpenStreetMap har dem. Skovene giver læ på vandet, og stranden er en smal, stenet kant | Træernes højde og markernes farver er skøn |
+| 21 | Træerne i havnene var glatte kugler | De lå fast i havnens model med fire kugler hver | Samme løvkrone som på øerne, med blade i lys og skygge | Ingen grene at se |
+| 22 | Et skur dækkede for færgen ved start | Kameraet hang lavt over kajen bag hende | Over land stiger kameraet og ser ned forbi kajen | |
 
-Nr. 16-18 blev fundet til sidst, da alle både blev sejlet i let og hård vind.
+Nr. 16-22 blev fundet til sidst, da alle både blev sejlet i let og hård vind.
 
 Vandet fra propellen vælder nu op i flade, runde skiver som kogende vand i stedet for små bjerge.
 
