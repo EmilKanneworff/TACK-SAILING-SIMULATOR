@@ -91,6 +91,17 @@ test('a low wall and a low boat stop her as well, and she is not left lying in t
   }
 });
 
+// One speed can be luck: she glances off the one thing and into the next. Between
+// the two her tubes are squeezed flat until she has worked herself loose, and she
+// may come to lie with her stem up on the stones.
+test('at any speed near her top a RIB that glances off a small boat comes clear of what lies behind it', () => {
+  const spot = H.find('rib', 'small boat', 'slant');
+  for (const kn of [55, 58, 60, 61, 62, 63, 64]) {
+    const r = H.run('rib', spot, kn / KNOT, { seconds: 8 }), at = `${kn} knots`;
+    assert.ok(r.deep < .32, `${at}: ${r.part} ${r.deep.toFixed(2)} m inside ${r.what}`); assert.ok(r.left < .18, `${at}: left ${r.left.toFixed(2)} m inside ${r.leftIn}`);
+  }
+});
+
 test('jammed between a quay and a moored boat she can be worked loose again', () => {
   const env = { ...CALM, boatId: 'rib' };
   // Pressed into a gap that is narrower than she is.
