@@ -33,7 +33,7 @@ const MATTER={
 // The skin of each boat. The tubes of the RIB hold some 25 kPa.
 const SKIN={
  ferry:{name:'steel',mu:.9,e:.9,give:.05,press:2.4e6,damp:.5},
- rib:{name:'tube',mu:1.2,e:1,give:.20,press:5.5e4,damp:.22},
+ rib:{name:'tube',mu:1.2,e:1,give:.16,press:7e4,damp:.22},
  mahogni:{name:'wood',mu:1,e:1},jetski:{name:'plastic',mu:.8,e:1.3},windsurfer:{name:'plastic',mu:.8,e:1.2},
  other:{name:'laminate',mu:1,e:1}
 };
@@ -48,7 +48,7 @@ const BED={
 // ---- The things that stand still ---------------------------------------------
 // Three forms are enough. A post is a circle, a wall one side of a quay with the
 // land behind it, and a block an upright prism on a convex outline.
-const cells=new Map(),SIZE=32,FAR=24,cell=v=>Math.floor(v/SIZE),key=(i,j)=>i*65536+j,NONE=[];
+const cells=new Map(),SIZE=32,FAR=32,cell=v=>Math.floor(v/SIZE),key=(i,j)=>i*65536+j,NONE=[];
 let shapes=null;
 function place(shape){
  shapes.push(shape);
@@ -66,6 +66,8 @@ function block(id,what,matter,ring,low,high,more){
   px[i]=a[0];py[i]=a[1];nx[i]=dy/len;ny[i]=-dx/len;reach=Math.max(reach,Math.hypot(a[0]-x,a[1]-y));
  }
  // `open`: ends that run on into the next piece and are no obstacle themselves.
+ // `rests`: it has something under it, and `capped`: something on top of it, so
+ // nothing can be squeezed in between.
  return place({form:1,id,what,matter:MATTER[matter],stuff:matter,x,y,reach,low,high,n,px,py,nx,ny,open:null,...more});
 }
 // A straight bar with square ends: along, across, and its angle.
@@ -88,7 +90,7 @@ function lying(cx,cy,[x,y,bearing,L,kind]){
  const ring=share=>[...plan.map(([u,v])=>at(u*L,-v*beam*share)),...plan.map(([u,v])=>at(u*L,v*beam*share)).reverse()];
  // She swims up to the deck line, and is fuller there than at the water.
  const matter=kind>4?'steel':'laminate',mid=.1+(deck-.1)*.5;
- block('moored','moored',matter,ring(.90),-.5,mid);block('moored','moored',matter,ring(1),mid,deck);
+ block('moored','moored',matter,ring(.90),-.5,mid,{capped:true});block('moored','moored',matter,ring(1),mid,deck,{rests:true});
  const mast=(u,r,high)=>{const [p,q]=at(u*L,0);post('moored','moored','steel',p,q,r,deck,high);};
  if(!kind)mast(.1,.08,deck+1.14*L);
  if(kind===2){for(const [u,h] of [[-.3,20],[-.02,22],[.24,20.5]])mast(u,.2,deck+h);const [a,b]=at(.44*L,0),[u,v]=at(.68*L,0);bar('moored','moored','timber',a,b,u,v,.15,deck+1.1,deck+2.7);}
@@ -116,7 +118,7 @@ function build(){
     }
     // A mound of stones: 1.8 m wider at two metres down than its waterline, and
     // .7 m to each side on top.
-    if(stone){heap(1.35,(width/2+1.1)/3.35,(out,low,high)=>bar(id,'mole','stone',a,b,u,v,.7+out,low,high,{longer:1.2,...open}));continue;}
+    if(stone){heap(1.35,(width/2+1.1)/3.35,(out,low,high)=>bar(id,'mole','stone',a,b,u,v,.7+out,low,high,{longer:1.2,rests:true,...open}));continue;}
     // A deck that goes all the way round has a beam along its edge.
     if(closed)bar(id,'pier','timber',a,b,u,v,width/2,.72,1.08,{longer:width,...open});
     else bar(id,'pier','timber',a,b,u,v,width/2,.78,1.04,open);
@@ -163,7 +165,7 @@ function build(){
     if(loose){
      // Stones heaped against the wall, from 2.3 m out at 1.6 m down to the top.
      const at=(q,out)=>[q.x+nx*out,q.y+ny*out];
-     heap(deck+.1,2.8/3.2,(out,low,high)=>block('quay','quay','stone',[at(a,out-.5),at(b,out-.5),at(b,-4),at(a,-4)].reverse(),low,high));continue;
+     heap(deck+.1,2.8/3.2,(out,low,high)=>block('quay','quay','stone',[at(a,out-.5),at(b,out-.5),at(b,-4),at(a,-4)].reverse(),low,high,{rests:true}));continue;
     }
     place({form:2,id:'quay',what:'quay',matter:MATTER.concrete,stuff:'concrete',x,y,reach:len/2,low:-1e3,high:deck,ax:a.x,ay:a.y,tx:dx/len,ty:dy/len,len,nx,ny,face:port?.21:0,cornerA:turn(line[k-1],line[k]),cornerB:line[k+1]?turn(line[k],line[k+1]):true});
    }
@@ -176,7 +178,7 @@ function build(){
     // them and does not hook on each.
     const stud=(run,out,along,across,low,high,matter)=>{
      const u=a.x+dx*run/len,v=a.y+dy*run/len,far=out+across/2,at=(t,o)=>[u+angle[0]*t+nx*o,v+angle[1]*t+ny*o];
-     if(free(u+nx*out,v+ny*out))block('quay','quay',matter,[at(-along/2-far*.8,-.1),at(-along/2,far),at(along/2,far),at(along/2+far*.8,-.1)],low,high);
+     if(free(u+nx*out,v+ny*out))block('quay','quay',matter,[at(-along/2-far*.8,-.1),at(-along/2,far),at(along/2,far),at(along/2+far*.8,-.1)],low,high,{rests:true});
     };
     for(let k=0;k<=n;k++)if(!town||k%2===0)stud(len*k/n,.10,.24,.22,-3,port.deck-(town?.25:.1),'timber');
     if(port.id==='faaborg-havn')for(let run=5;run<len-1;run+=5.5)stud(run,.17,.75,.26,.25,1,'rubber');
@@ -327,7 +329,7 @@ const memory=new WeakMap();
 const blank=()=>({x:0,y:0,heave:0,theta:0,heel:0,pitch:0});
 function recordOf(s){
  let r=memory.get(s);
- if(!r)memory.set(s,r={from:blank(),start:blank(),startTime:-1,fresh:true,near:NONE,nearX:Infinity,nearY:Infinity,flat:false,floats:0,env:null,reach:0,jar:0,jarAt:-9,bed:0,points:null,bars:[],kit:null});
+ if(!r)memory.set(s,r={from:blank(),start:blank(),startTime:-1,fresh:true,near:NONE,nearX:Infinity,nearY:Infinity,nearFor:0,flat:false,floats:0,env:null,reach:0,jar:0,jarAt:-9,bed:0,points:null,bars:[],kit:null});
  return r;
 }
 const keep=(p,s)=>{p.x=s.x;p.y=s.y;p.heave=s.heave||0;p.theta=s.theta;p.heel=s.heel||0;p.pitch=s.pitch||0;};
@@ -433,7 +435,10 @@ function slice(b,off,low,high){
  for(let i=0;i<b.used;i++){const q=b.slices[i];if(q.off===off&&q.low===low&&q.high===high)return q;}
  if(b.used===b.slices.length)b.slices.push(newSlice());
  const out=b.slices[b.used++],sections=b.form.sections,{ch,sh,cp,sp}=b;out.off=off;out.low=low;out.high=high;
- const lo=low-b.z,hi=high-b.z;let m=0;
+ const lo=low-b.z,hi=high-b.z;let m=0,met=false,mf=0,mr=0,mu=0,tf=0,tr=0,tu=0;
+ // Between a section that lies in the band and one that is wholly over or under
+ // it, she tapers to a point: a raked bow reaches on to where its keel goes out.
+ const tip=(f,r,u,g,s,v,edge)=>{const t=(edge-u)/(v-u);LF[m]=RF[m]=f+(g-f)*t;LR[m]=RR[m]=r+(s-r)*t;LU[m]=RU[m]=edge;m++;};
  for(let k=0;k<sections.length;k++){
   const q=sections[k],n=q.n,x=q.x,all=2*n;
   for(let i=0;i<n;i++){
@@ -442,7 +447,14 @@ function slice(b,off,low,high){
    let v=off-z,uy=ch*y-sh*v,j=n-1-i;F[j]=cp*x-sp*uy;R[j]=sh*y+ch*v;U[j]=sp*x+cp*uy;
    v=off+z;uy=ch*y-sh*v;j=n+i;F[j]=cp*x-sp*uy;R[j]=sh*y+ch*v;U[j]=sp*x+cp*uy;
   }
-  let min=Infinity,max=-Infinity,lf=0,lu=0,rf=0,ru=0;
+  let min=Infinity,max=-Infinity,lf=0,lu=0,rf=0,ru=0,down=0,top=0;
+  for(let i=1;i<all;i++){if(U[i]<U[down])down=i;if(U[i]>U[top])top=i;}
+  const inside=U[down]<=hi&&U[top]>=lo;
+  if(k&&inside!==met){
+   if(met?U[down]>hi:mu>hi)tip(mf,mr,mu,F[down],R[down],U[down],hi);else tip(tf,tr,tu,F[top],R[top],U[top],lo);
+  }
+  met=inside;mf=F[down];mr=R[down];mu=U[down];tf=F[top];tr=R[top];tu=U[top];
+  if(!inside)continue;
   for(let i=0;i<all;i++){
    const u=U[i],j=i+1===all?0:i+1,w=U[j];
    if(u>=lo&&u<=hi){const r=R[i];if(r<min||r===min&&u>lu){min=r;lf=F[i];lu=u;}if(r>max||r===max&&u>ru){max=r;rf=F[i];ru=u;}}
@@ -571,8 +583,8 @@ function hullBlock(b,shape,margin,one){
   // Low things and the underside of a jetty: over or under may be the short way.
   if(least<-.02&&shape.high<2&&found){
    const over=shape.high-b.z-keelOver(b,off,shape),under=b.z+b.high-shape.low;
-   if(over>0&&over<Math.min(.35,-least))for(let i=0;i<found;i++){const p=cand[i];p.gap=-over*Math.min(1,p.gap/least);p.nf=0;p.nr=0;p.nu=1;}
-   else if(shape.low>0&&under>0&&under<Math.min(.2,-least))for(let i=0;i<found;i++){const p=cand[i];p.gap=-under*Math.min(1,p.gap/least);p.nf=0;p.nr=0;p.nu=-1;}
+   if(!shape.capped&&over>0&&over<Math.min(.35,-least))for(let i=0;i<found;i++){const p=cand[i];p.gap=-over*Math.min(1,p.gap/least);p.nf=0;p.nr=0;p.nu=1;}
+   else if(shape.low>0&&!shape.rests&&under>0&&under<Math.min(.2,-least))for(let i=0;i<found;i++){const p=cand[i];p.gap=-under*Math.min(1,p.gap/least);p.nf=0;p.nr=0;p.nu=-1;}
   }
   choose(b,null,shape,'hull',margin,one,shape.matter);
  }
@@ -580,8 +592,10 @@ function hullBlock(b,shape,margin,one){
 // How low the hull is over the block now in BF and BR. A long bow that comes down
 // on a low boat lies on it, though the rest of the hull is far deeper.
 function keelOver(b,off,shape){
- const list=b.form.sections,{ch,sh,cp,sp}=b;let least=Infinity,p=null,q=null;
- const at=(x,y)=>{const uy=ch*y-sh*off,u=sp*x+cp*uy;if(u<least&&toBlock(shape,cp*x-sp*uy,sh*y+ch*off)<=0)least=u;};
+ const list=b.form.sections,{ch,sh,cp,sp}=b;let least=Infinity,p=null,q=null,wx=0,wy=0,was=Infinity;
+ const from=(x,y)=>{const uy=ch*y-sh*off,d=toBlock(shape,cp*x-sp*uy,sh*y+ch*off);if(d<=0)least=Math.min(least,sp*x+cp*uy);return d;};
+ // Where the keel goes in over the edge counts as well as the points between.
+ const at=(x,y)=>{const d=from(x,y);if((d>0)!==(was>0)&&d<9&&was<9){let a=d>0?1:0,c=1-a;for(let i=0;i<4;i++){const t=(a+c)/2;if(from(wx+(x-wx)*t,wy+(y-wy)*t)>0)a=t;else c=t;}}wx=x;wy=y;was=d;};
  for(let k=0;k<list.length;k++){p=q;q=list[k];if(p)for(let i=0;i<4;i++)at(p.x+(q.x-p.x)*i/4,p.y[0]+(q.y[0]-p.y[0])*i/4);}
  at(q.x,q.y[0]);return least===Infinity?b.low:least;
 }
@@ -910,7 +924,7 @@ function sense(s,c,env){
  keep(rec.from,s);if(rec.fresh||!(s.time-rec.startTime<STEP-.002)||s.time<rec.startTime){keep(rec.start,s);rec.startTime=s.time;rec.fresh=false;}
  rec.bed=0;
  const moved=(s.x-rec.nearX)**2+(s.y-rec.nearY)**2,flat=Math.abs(Math.sin(s.heel||0))+Math.abs(Math.sin(s.pitch||0))>.5;
- if(!(moved<9)||flat!==rec.flat)look(rec,s,c,flat);
+ if(!(moved<rec.nearFor**2)||flat!==rec.flat)look(rec,s,c,flat);
  if(rec.near.length&&!s.tow?.lashed&&phys())fenders(s,c,out,rec);
  if(s.tow){root.SailingTow.support(s,c,out);if(s.tow.lashed)return out;}
  if(mid.distance>Math.max(95,c.length*3))return out;
@@ -920,8 +934,10 @@ function sense(s,c,env){
  return out;
 }
 function look(rec,s,c,flat){
- rec.nearX=s.x;rec.nearY=s.y;rec.flat=flat;
- const all=shapesNear(s.x,s.y),reach=formOf(c).reach+(flat?Math.min(c.mastTop||0,18):Math.max(c.boomLength||0,2))+5;
+ // The list holds until she has gone so far that something new may be in reach:
+ // about four times a second at speed, and seldom when she goes slowly.
+ rec.nearX=s.x;rec.nearY=s.y;rec.flat=flat;rec.nearFor=clamp(.25*Math.hypot(s.vx||0,s.vy||0),3,9);
+ const all=shapesNear(s.x,s.y),reach=formOf(c).reach+(flat?Math.min(c.mastTop||0,18):Math.max(c.boomLength||0,2))+2+rec.nearFor;
  rec.floats=0;if(!all.length){rec.near=NONE;return;}
  rec.near=all.filter(q=>Math.hypot(q.x-s.x,q.y-s.y)<q.reach+reach);
  for(const q of rec.near)if(q.form===3)rec.floats++;
@@ -1042,7 +1058,7 @@ function note(dt){
     t.best={part:side?(typeof q.shape==='string'?q.shape:'hull'):q.part,shape:q.shape,x:q.x,y:q.y,z:q.z,f,r,nx:k*q.nx,ny:k*q.ny,closing:Math.max(0,-q.vn),slide:vx*b.ct+vy*b.st,soft:q.give>0,other:side?q.a:q.b};
    }
   }
-  if(traced)traced.push({x:q.x,y:q.y,z:q.z,nx:q.nx,ny:q.ny,nz:q.nz,gap:q.gap,force:q.jn/dt,part:q.part,rub:[q.jx/dt,q.jy/dt,q.jz/dt]});
+  if(traced)traced.push({what:q.shape?.what||null,stuff:q.shape?.stuff||null,x:q.x,y:q.y,z:q.z,nx:q.nx,ny:q.ny,nz:q.nz,gap:q.gap,force:q.jn/dt,part:q.part,rub:[q.jx/dt,q.jy/dt,q.jz/dt]});
  }
 }
 // A foil that hits something lets go of the water around it, and with that of its
