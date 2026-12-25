@@ -63,7 +63,7 @@
       list.push({n:1,to:3,id:'main',sail:'main',name:wing?'Vinge':'Storsejl',icon:wing?'wing':'main',split:up?3-wanted:0,run:()=>{
         if(!main.ordered)reef(0);else if(wanted<2)reef(wanted+1);else if(main.blocked)reef(0);else this.panel.press(this.panel.tool('main'));},
         set:reef,off:stop,on:main.ordered,busy:moving||work,value:up?1:0,figure:up?work?share(main.phase==='rising'?main.level:1-main.level):size:'',
-        text:up?REEFS[wanted]+', '+size:main.text});
+        text:up?(wing?reefs[wanted].label:REEFS[wanted])+', '+size:main.text});
       const sail=(n,type)=>{
         const tool=this.panel.tool(type);if(!tool.on(c))return;
         const w=c.sail(type),v=tool.view(c),extra=!!B.cruiserSails[type],moves=w.phase==='rising'||w.phase==='lowering',furl=type==='jib'&&w.ordered?c.g.furl:0;
@@ -96,12 +96,12 @@
   class Menu{
     constructor(dock){
       this.dock=dock;this.panel=dock.panel;this.dials=dock.dials;this.points=new Points(this);this.shown=false;
-      this.note=make('span',{role:'status'});this.ring=make('div',{class:'sail-ring',hidden:''});dock.dock.append(this.ring);
+      this.note=make('span',{role:'status'});this.ring=make('div',{class:'sail-ring',hidden:''});this.shelf=make('span',{hidden:''});dock.dock.append(this.ring,this.shelf);
       const {items}=this.dials,own={kind:items.kind,list:items.list,note:items.note,sails:items.sails};
       // The dock's dial for the reefs becomes the way into the menu.
       items.sails=c=>own.sails.call(items,c).map(item=>item?.id!=='reef'?item:{...item,id:'reef',name:'Sejl',icon:'sails',card:null,menu:true,press:()=>this.toggle()});
       items.kind=c=>{if(!this.shown)return own.kind.call(items,c);this.points.read(c);return 'menu'+[...this.points.now.keys()];};
-      items.list=c=>this.shown?[...this.items(),{id:'shut',name:'Luk',key:'F',press:()=>this.close(),read:()=>({})}]:own.list.call(items,c);
+      items.list=c=>this.shown?[...this.items(),this.more(c),{id:'shut',name:'Luk',key:'F',press:()=>this.close(),read:()=>({})}].filter(Boolean):own.list.call(items,c);
       items.note=kind=>kind.startsWith('menu')?[this.note]:own.note.call(items,kind);
       this.field();addEventListener('keydown',event=>this.key(event),true);
       // A dial and its sail in the picture light up together.
@@ -122,10 +122,21 @@
     has(c){return c.model.kind!=='motor';}
     items(){return [...this.points.now.values()].map(p=>({id:'sail-'+p.id,name:p.name,key:p.to?p.n+'–'+p.to:String(p.n),icon:p.icon,press:()=>this.press(p.n),read:()=>this.points.now.get(p.id)||{}}));}
     toggle(){this.shown?this.close():this.open();}
+    // What takes more than a number: the jib rolled part way, and its size.
+    more(c){
+      return c.gear.has('furl')?{id:'more',name:'Mere',icon:'reef',about:'Mere: rul fokken, og vælg dens størrelse',read:()=>({}),press:()=>{
+        this.close();this.panel.card.openAt('reef',this.dials.root.querySelector('[data-dial=reef]')||this.dock.dock);}}:null;
+    }
+    // With the dock narrow or put away the menu brings it out, and puts it back.
+    stage(){const {classList}=document.body;return classList.contains('dock-slim')?1:classList.contains('dock-away')?2:0;}
+    toStage(n){for(let i=0;i<3&&this.stage()!==n;i++)$('dockToggle').click();}
     open(){
       if(!this.panel.api.ready())return;const c=this.panel.context();if(!this.has(c))return;
       // One menu at a time.
       this.dock.close();this.panel.card.reveal(false);$('sailPlan').open=false;if(!$('telemetryPanel').hidden)$('telemetryClose').click();
+      this.was=this.stage();this.toStage(0);
+      // The game looks for this button by its name, also while its dial is away.
+      this.shelf.append($('telemetryToggle'));
       this.points.read(c);this.say('');
       this.shown=true;document.body.classList.add('sail-menu-open');this.button.setAttribute('aria-expanded','true');
       if(TOUCH.matches&&!document.body.classList.contains('dock-open')){$('dockMore').click();this.spread=true;}
@@ -136,6 +147,7 @@
       if(!this.shown)return false;
       this.shown=false;this.picture=null;this.ring.hidden=true;document.body.classList.remove('sail-menu-open');this.button.setAttribute('aria-expanded','false');
       if(this.spread){this.spread=false;if(document.body.classList.contains('dock-open'))$('dockMore').click();}
+      if(this.was){const was=this.was;this.was=0;this.toStage(was);}
       this.panel.update();return true;
     }
     // Before the game's own keys. Only F, Esc and the numbers are taken.
@@ -205,7 +217,7 @@
   // ---- Its place in the game ---------------------------------------------------
   let menu=null;
   const wrap=(proto,name,before,after)=>{const own=proto[name];proto[name]=function(...args){before?.(this,args);const result=own.apply(this,args);after?.(this,args);return result;};};
-  wrap(Dock.prototype,'update',(dock,[c])=>{menu||=new Menu(dock);if(menu.boat!==c.model.id){menu.boat=c.model.id;menu.close();}if(menu.shown&&(!menu.panel.api.ready()||!$('telemetryPanel').hidden))menu.close();},(dock,[c])=>menu.draw(c));
+  wrap(Dock.prototype,'update',(dock,[c])=>{menu||=new Menu(dock);if(menu.boat!==c.model.id){menu.boat=c.model.id;menu.close();}if(menu.shown&&menu.stage()){menu.was=0;menu.close();}if(menu.shown&&(!menu.panel.api.ready()||!$('telemetryPanel').hidden))menu.close();},(dock,[c])=>menu.draw(c));
   wrap(Dock.prototype,'open',()=>menu?.close());
   wrap(Card.prototype,'press',()=>menu?.close());
   wrap(Card.prototype,'reveal',(card,[on])=>{if(on)menu?.close();});

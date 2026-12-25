@@ -51,6 +51,8 @@ for (const [boat, dials] of Object.entries(SAILS)) test('F shows the sails of ' 
   // Esc and F both put it away, and the dock has its own dials again.
   expect(await press(page, 'Escape')).toMatchObject({ open: false, ring: false, dials: [] });
   await press(page, 'KeyF');expect((await press(page, 'KeyF')).open).toBe(false);
+  await page.locator('#gearDials [data-dial=details]').click();
+  await expect(page.locator('#telemetryPanel')).toBeVisible();
 });
 
 test('the numbers reef, set and take down, and are the crew again when the menu is closed', async ({ page }) => {
@@ -82,6 +84,16 @@ test('a sail in the ring takes the same order as its dial, and she still steers'
   expect(await page.evaluate(() => Math.abs(SAILING_GAME.state.rudder))).toBeGreaterThan(.05);
   await page.keyboard.up('ArrowRight');
   expect((await look(page)).open).toBe(true);
+});
+
+test('Mere opens the card where the jib is rolled part way, on the boats that can', async ({ page }) => {
+  await sail(page, 'dinghy');
+  await press(page, 'KeyF');
+  await page.locator('#gearDials [data-dial=more]').click();
+  expect((await look(page)).open).toBe(false);
+  await page.locator('#gear-furl').fill('50');
+  expect(await page.evaluate(() => TackGear.command.furl)).toBeCloseTo(.5);
+  await page.keyboard.press('Escape');await expect(page.locator('#gearFold')).toBeHidden();
 });
 
 test('a sail that cannot fill here says how far to bear away', async ({ page }) => {

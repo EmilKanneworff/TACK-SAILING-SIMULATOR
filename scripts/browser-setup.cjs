@@ -42,10 +42,15 @@ async function openDial(page, name) {
   if (await dial.getAttribute('aria-expanded') !== 'true') await dial.click();
 }
 
-// Reefs, or a smaller jib, chosen on the card the way a player does it.
+// Reefs by their number in the sail menu, and a smaller jib on the card behind
+// Mere, the way a player does it.
 async function chooseReef(page, level, field = 'reefSetting') {
-  await openDial(page, 'reef');
-  await page.locator('.part-card [data-act="'+field+'-'+level+'"]').click();
+  if (!await page.locator('.sail-menu-open').count()) await page.locator('#gearDials [data-dial=reef]').click();
+  if (field === 'reefSetting') await page.keyboard.press('Digit'+(level + 1));
+  else {
+    await page.locator('#gearDials [data-dial=more]').click();
+    await page.locator('.part-card [data-act="'+field+'-'+level+'"]').click();
+  }
   await page.keyboard.press('Escape');
 }
 
