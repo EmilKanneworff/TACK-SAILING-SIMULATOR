@@ -2195,7 +2195,7 @@ class SailingScene {
           // so the topsides stay sharp and the sails are drawn out in long streaks.
           vec3 beside=(hullInverse*vec4(vWorld,1.)).xyz;
           float flatEye=max(.12,length(eye.xz));
-          float way=clamp(length(max(abs(beside.xz)-vec2(hullSize*.48,hullBounds.z),0.))/flatEye,.25,16.);
+          float way=clamp(length(max(abs(beside.xz)-vec2(hullSize*.48,hullBounds.z),0.))/flatEye,.25,80.);
           vec2 ahead=-eye.xz/flatEye,tilt=slope+small*.75;
           float bend=2.4*way/(way+distanceToEye);
           vec2 upright=vec2(0.,bend),reflectedUV=projected.xy/max(.01,projected.w)*.5+.5
@@ -2208,6 +2208,9 @@ class SailingScene {
             // Chosen here: the ripples make the screen derivatives jump from one
             // block of pixels to the next, and the picture with them.
             float blur=clamp(log2(1.+bend*spread*170.),.12+.8*disturbed,4.5);
+            // Seen flat across the water only the facets that lean towards the eye
+            // show, and they mirror what stands higher: above a sail far off, sky.
+            reflectedUV-=upright*spread*spread/sqrt(eye.y*eye.y+.64*spread*spread);
             vec4 boat=vec4(0.);
             for(int i=-2;i<=2;i++){vec2 at=reflectedUV+upright*spread*float(i)*.75;
               boat+=textureLod(boatReflection,clamp(at,0.,1.),blur)*(i==0?.32:abs(i)==1?.23:.11);}
