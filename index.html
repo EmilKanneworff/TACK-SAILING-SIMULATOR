@@ -2188,7 +2188,7 @@ class SailingScene {
         float wakeCrest=smoothstep(.12,1.35,vWake/wakeBreak),wakeTrough=smoothstep(.12,1.5,-vWake/wakeBreak);
         body*=light*(1.+.34*wakeCrest-.26*wakeTrough);
         // Fine bubbles under the surface scatter the light back, pale green.
-        float milky=clamp(.55*laid.x+.34*laid.y+.10*laid.z+.45*smoothstep(.05,.5,stirred)*(laid.x+.5*laid.y)+.55*welling.z*min(1.,laid.x*1.6+laid.y*.6),0.,1.);
+        float milky=clamp(.55*laid.x+.62*laid.y+.10*laid.z+.45*smoothstep(.05,.5,stirred)*(laid.x+.5*laid.y)+.55*welling.z*min(1.,laid.x*1.6+laid.y*.6),0.,1.);
         body=mix(body,vec3(.20,.29,.27)*(.30+.70*sunStrength)*light,.62*milky);
         float crest=smoothstep(.25,1.9,vCurvature*whitecap.x);
         float backlit=.25+.75*max(0.,-dot(normalize(eye.xz+1e-4),normalize(sunDir.xz)));
@@ -2228,8 +2228,10 @@ class SailingScene {
         if(churned){
           float blurred=smoothstep(25.,120.,distanceToEye),white=clamp(max(laid.x*1.06,laid.y*.80),0.,.97),fresh=clamp(laid.x*1.6/max(.05,white),0.,1.);
           vec4 speck=waterDetail>.8?tornWater(onFoam.yx+.03*grain.zw,.61,0.):vec4(0.);
-          // Fresh foam lies in clumps. Old foam is drawn out in threads.
-          float field=(.66*lumps.x+.60*mix(grain.y,grain.x,fresh)+.42*mix(speck.y,speck.x,fresh))/(waterDetail>.8?.985:.892)+1.25*welling.w-1.7*welling.z;
+          // Fresh foam lies in clumps. Old foam is a net of threads that hang
+          // together, with pale water full of fine air in the meshes.
+          vec3 share=mix(vec3(.30,.84,.45),vec3(.66,.60,.42),fresh);
+          float field=(share.x*lumps.x+share.y*mix(grain.y,grain.x,fresh)+share.z*mix(speck.y,speck.x,fresh))/(waterDetail>.8?1.:.90)+1.25*welling.w-1.7*welling.z;
           float over=field-foamLevel(white),soft=mix(.42,1.7,blurred)+.30*smoothstep(8.,30.,distanceToEye)+.55*smoothstep(.05,.5,stirred)*(1.-blurred);
           float cover=smoothstep(-soft,soft,over)*smoothstep(.012,.07,white);
           // Thick foam hides the water. A thin film lets it through.
