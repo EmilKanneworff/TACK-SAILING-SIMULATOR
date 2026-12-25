@@ -39,7 +39,7 @@ const ROLL={dry:.06,wet:.045};
 const WINCH={pull:.95,in:.42,out:.55,long:12};
 // How far a hand reaches: to hook on the strap, from the coupling to the ball,
 // to go aboard or ashore, and with a throwing line.
-const REACH={strap:7.5,ball:1.5,step:32,line:160};
+const REACH={strap:9.6,ball:1.5,step:32,line:160};
 const slip=()=>g.SailingSlipway;
 const gap=(p,q)=>Math.hypot(p.x-q.x,p.y-q.y);
 // A vector in the frame of a pose, out to the world and back.
@@ -291,7 +291,7 @@ const hook=(t,s)=>span(winch(t),eye(t,s))<REACH.strap?null:'strap';
 function hang(t,s){t.strap.on=true;t.strap.pull=0;t.strap.way=0;t.strap.length=Math.max(reach(t),span(winch(t),eye(t,s)));}
 // She is lashed down where she lies, and settles the last bit into place.
 function tie(t,s){
- const old={x:s.x,y:s.y,heave:s.heave,theta:s.theta,pitch:s.pitch,heel:s.heel};if(!t.strap.on)hang(t,s);
+ const old={x:s.x,y:s.y,heave:s.heave,theta:s.theta,pitch:s.pitch,heel:s.heel};
  t.lashed=true;t.strap.lash=false;t.strap.way=0;t.strap.length=reach(t);t.settle=null;seat(t,s);
  t.settle=Object.fromEntries(Object.entries(old).map(([k,v])=>[k,k==='theta'?wrap(v-s.theta):v-s[k]]));t.lift=t.rising=0;
 }
@@ -321,7 +321,7 @@ function work(s,t,ask,dt){
  if(wish){if(!t.work)begun(t,s,wish);else if(wish!==t.work.id)t.queue=wish;}
  if(ask.start&&t.aboard&&(!t.started||t.line.on))begun(t,s,'start');
  // The winch, by hand: in, out or neither.
- if(ask.wind!=null){if(ask.wind&&!t.strap.on)t.notice='loose';t.strap.way=ask.wind;t.strap.lash=false;}
+ if(ask.wind!=null){if(ask.wind)t.notice=!t.strap.on?'loose':t.lashed?'lashed':ask.wind>0&&span(winch(t),eye(t,s))<=reach(t)+.03?'home':null;t.strap.way=ask.wind;t.strap.lash=false;}
  if(!t.work||(t.work.left-=dt)>0)return;
  const {id}=t.work,next=t.queue;t.work=t.queue=null;
  // It has moved out of reach meanwhile.
@@ -353,7 +353,7 @@ function step(s,c,ask,env,dt){
  t.spinning=!t.aboard&&place.u>6&&ask.drive>.5&&!car.park&&car.speed<.12?t.spinning+dt:Math.max(0,t.spinning-3*dt);
  const way=Math.sign(Math.abs(car.speed)>.15?car.speed:0);if(way){if(way>0&&t.lastWay<0&&!t.aboard)t.straightened++;t.lastWay=way;}
  const slack=Math.exp(-dt/.22);t.ease.x*=slack;t.ease.y*=slack;t.ease.tip*=slack;if(t.settle){let left=0;for(const k in t.settle){t.settle[k]*=slack;left+=Math.abs(t.settle[k]);}if(left<1e-4)t.settle=null;}
- raise(t,s,dt);t.hull=!fast(t)&&(t.off||!t.hitched)&&gap(car,s)<13?{p:s,from:-c.length*.44,to:c.length*.46,half:c.beam*.42}:null;
+ raise(t,s,dt);t.hull=!fast(t)&&(t.off||!t.hitched)&&gap(car,s)<13?{p:{x:s.x,y:s.y,theta:s.theta},from:-c.length*.44,to:c.length*.46,half:c.beam*.42}:null;
  const moves=car.speed||car.side||t.lift||t.ease.x||t.ease.y||t.ease.tip||car.lift[0]||car.lift[1]||car.wet[0];
  roll(t,dt);if(!t.hitched)coast(t,dt);if(moves){poseCar(car);poseTrailer(t);}
  // Rate of each pose, so what stands on it is carried along.

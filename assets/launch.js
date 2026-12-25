@@ -11,7 +11,7 @@
   const OFFER={free:'Frigør båden',fasten:'Spænd båden fast',board:'Gå om bord',leave:'Gå til bilen',line:'Hent båden med en line',hitch:'Kobl traileren på',rescue:'Træk bilen op'};
   const DOING={free:'Løsner …',fasten:'Spænder fast …',lashings:'Surringer …',strap:'Stroppen …',line:'Linen …',hitch:'Traileren …'};
   // Why something out of reach did not happen.
-  const WHY={held:'Håndbremsen er trukket. Mellemrum slipper den',jackknife:'Traileren er knækket. Kør frem',bump:'Du ramte noget. Kør den anden vej',cast:'Linen er kastet los',fast:'Båden er spændt fast',loose:'Båden er allerede fri',
+  const WHY={held:'Håndbremsen er trukket. Mellemrum slipper den',jackknife:'Traileren er knækket. Kør frem',bump:'Du ramte noget. Kør den anden vej',cast:'Linen er kastet los',fast:'Båden er spændt fast',home:'Båden er trukket helt op. 1 surrer den fast',lashed:'Surringerne holder båden. 1 løsner dem',loose:'Båden er allerede fri',
     strap:'Stroppen når ikke. Bak traileren hen til båden',place:'Båden ligger ikke på plads. Brug spillet',adrift:'Båden er for langt væk til en line',ball:'Bak trækkrogen hen til traileren',far:'For langt væk. Kom tættere på',dry:'Bilen er allerede oppe',stalled:'Der er vand i motoren. Træk bilen op først'};
   // Everything that can be used at any time: name, what it says when on and off, and its key.
   const GEAR=[['lashings','Surringer','På','Af',1],['strap','Strop','På','Af',2],['in','Spil ind','','',3],['out','Spil ud','','',4],['line','Line','På','Af',5],['engines','Motorer','Oppe','Nede',6],['hitch','Trailer','Koblet på','Fri',7],['brake','Håndbremse','Trukket','Fri','Mellemrum']];
@@ -97,7 +97,8 @@
     swap(){this.do(this.on?'board':'leave');}
     use(id){if(id==='brake')this.ask.park=!(this.ask.park??this.state.tow.car.park);else this.ask.do=id;this.api.wake();}
     // With no strap on her the winch hooks it on first.
-    turnWinch(way){if(this.wind===way)return;this.wind=way;if(way&&this.state?.tow&&!this.state.tow.strap.on)this.do('strap');this.api.wake();}
+    // However short the tap, the drum turns a quarter of a second.
+    turnWinch(way){if(way===(this.ending?0:this.wind))return;if(!way&&this.turns>0){this.ending=true;return;}this.ending=false;this.wind=way;this.turns=way?15:0;if(way&&this.state?.tow&&!this.state.tow.strap.on)this.do('strap');this.api.wake();}
     turnView(){this.view=(this.view+1)%VIEWS.length;this.api.camera();}
     // Past the harbour, straight to the water.
     skip(){this.past=true;this.fetched=null;this.api.restart();}
@@ -128,6 +129,7 @@
     }
     control(drive,steer){
       const t=this.state?.tow;if(!t)return undefined;
+      if(this.turns>0&&!--this.turns&&this.ending){this.ending=false;this.wind=0;}
       const ask=this.ask;this.ask={};if(this.wind!==t.strap.way&&(t.strap.on&&this.wind||!this.wind&&this.wound))ask.wind=this.wind;this.wound=!!this.wind;
       if(!t.aboard)return this.stale?ask:{drive,steer,...ask};
       // Any use of the engine starts it.
