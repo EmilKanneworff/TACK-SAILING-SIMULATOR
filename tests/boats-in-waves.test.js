@@ -141,7 +141,9 @@ test('a boat thrown up on her end comes down again with sound numbers',()=>{
 test('a Laser blown over in a gale soon loses her way',()=>{
   // She bears away under a reefed sail in 16.8 m/s, rolls over on her helmsman and
   // lies on her side with him in the water. He is half of all the weight there is
-  // to stop, and the water takes hold of him, her deck edge and her transom.
+  // to stop, and the water takes hold of him, her deck edge and her transom. Her way
+  // is read as he comes into the water. With a sail of cloth she goes over in half a
+  // second, and most of her way is gone before he is all the way in.
   const open=createSimulation(),Q=open.physics,env={boatId:'laser',speed:16.8,direction:90,gusts:0,waveHeight:0,chop:0,shelter:false,difficulty:'hard',autoRecovery:false};
   for(const side of [-1,1]){
     const theta=-side*50*DEG,course=Q.axes(theta-side*.09);let down=null,fell=0,later=0;
@@ -149,7 +151,8 @@ test('a Laser blown over in a gale soon loses her way',()=>{
     for(let i=0;i<600&&!later;i++){
       open.stepBoat(s,{steer:side,trim:i>=69&&i<189?-1:0,trimFast:true,crewPose:3,rig:{reef:2}},env,1/60);
       const cg=Q.pointMotion(s,Q.bodyOffset(s,s.hydro.cg),Q.axes(s.theta)),speed=Math.hypot(cg.x,cg.y);
-      if(down===null&&s.crewSwim>.9){down=i;fell=speed;}
+      if(!fell&&s.crewSwim>.1)fell=speed;
+      if(down===null&&s.crewSwim>.9)down=i;
       if(down!==null&&i===down+90)later=speed;
     }
     const at=JSON.stringify({side,down,fell,later});
