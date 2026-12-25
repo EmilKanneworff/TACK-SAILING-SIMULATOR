@@ -29,7 +29,7 @@
     hold:['Slip','Slip sejlet, så det flagrer frit (N)'],stopWord:'Slip',stand:'Slip sejlet, så det flagrer frit, og brættet mister fart',
     horn:['Pump','Pump med sejlet for at komme op at plane. Armene bliver trætte efter cirka 15 sekunder'],
     side:[['Læn dig','Læn dig mod bagbord'],['Læn dig','Læn dig mod styrbord']],
-    help:{pause:'Pauseknappen',eyebrow:'Windsurfer',title:'Sejl. Finne. Balance.',intro:'Et bræt på 2,20 meter uden ror. Du styrer med riggen og fødderne. Vælg sejl fra 4 til 9 m², og sejl med finne eller foil. Den når cirka 30 knob med finne og 34 med foil.',keys:[
+    help:{pause:'P',eyebrow:'Windsurfer',title:'Sejl. Finne. Balance.',intro:'Et bræt på 2,20 meter uden ror. Du styrer med riggen og fødderne. Vælg sejl fra 4 til 9 m², og sejl med finne eller foil. Den når cirka 30 knob med finne og 34 med foil.',keys:[
       ['↑ / ↓','Hal sejlet ind eller slæk det. Det bliver, hvor du slipper tasten.'],
       ['← / →','Drej. Sejleren tipper riggen frem for at falde af og bagud for at luffe. I fart trykker fødderne kanten ned.'],
       ['Q / E','Læn dig mod bagbord / styrbord.'],
@@ -65,12 +65,13 @@
     },
     gauge:m=>clamp(m.load||0,0,1.2)/1.2,
     stop:()=>0,
-    // Space pumps, as the arms do it: held down. The game is paused with its button.
+    // Space pumps, as the arms do it: held down. The game is paused with P.
     takes:(code,helm)=>code==='Space'||(code==='KeyW'||code==='KeyS')&&rides(helm),
     key(code,helm){
       const digit=/^(?:Digit|Numpad)([4-9])$/.exec(code);
       if(digit){choose({...kit,sail:+digit[1]},helm);return true;}
       if(code==='KeyF'){choose({...kit,foil:!kit.foil},helm);return true;}
+      if(code==='KeyP'){const b=document.getElementById('pauseButton');if(!b.hidden)b.click();return true;}
       return false;
     },
     // Her own two choices, for the dials and the card they open.
@@ -128,7 +129,7 @@
       document.querySelector('.intro-difficulty').after(row);[this.size,this.under]=row.querySelectorAll('select');this.help=row.querySelector('small');
       this.size.onchange=()=>choose({...kit,sail:+this.size.value});this.under.onchange=()=>choose({...kit,foil:this.under.value==='foil'});
     }
-    sync(boat){const pause=document.getElementById('pauseButton');if(pause)pause.title=boat==='windsurfer'?'Pause':'Pause (mellemrum)';this.row.hidden=boat!=='windsurfer';if(!this.row.hidden)this.show();}
+    sync(boat){const pause=document.getElementById('pauseButton');if(pause)pause.title='Pause ('+(boat==='windsurfer'?'P':'mellemrum')+')';this.row.hidden=boat!=='windsurfer';if(!this.row.hidden)this.show();}
     show(){
       this.size.value=String(kit.sail);this.under.value=kit.foil?'foil':'fin';const now=wind(),best=bestFor(now);
       this.help.textContent=kit.sail+' m² passer til cirka '+comma(windFor(kit.sail))+' m/s. Vinden er '+comma(now,1)+' m/s'+(best!==kit.sail?', og til den passer '+best+' m² bedst':'')+'. '+

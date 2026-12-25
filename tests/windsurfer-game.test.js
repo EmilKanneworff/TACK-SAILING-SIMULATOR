@@ -103,8 +103,8 @@ test('space pumps, E leans, and on Svær W and S lift and lower the foil', async
   await expect.poll(async () => (await look()).pump, wait).toBeGreaterThan(.5);
   await expect(page.locator('#pauseBadge')).toBeHidden(); await page.keyboard.up('Space');
   await expect.poll(async () => (await look()).pump, wait).toBeLessThan(.1);
-  // The button still pauses, and then space lets the game go on.
-  await page.click('#pauseButton'); await expect(page.locator('#pauseBadge')).toBeVisible();
+  // P pauses here, and space lets the game go on.
+  await page.keyboard.press('KeyP'); await expect(page.locator('#pauseBadge')).toBeVisible();
   await page.keyboard.press('Space'); await expect(page.locator('#pauseBadge')).toBeHidden();
   await page.keyboard.down('KeyE'); await expect.poll(async () => (await look()).bow, wait).toBe(1); await page.keyboard.up('KeyE');
   await page.evaluate(() => { const s = SAILING_GAME.state; s.vx = s.vy = 0; const pick = document.getElementById('difficulty'); pick.value = 'hard'; pick.onchange(); });
