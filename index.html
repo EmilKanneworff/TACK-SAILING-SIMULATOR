@@ -955,10 +955,13 @@ body:not(.craft-mode) .craft-help,.craft-mode #help .modal>:not(.close,.craft-he
 <script src="assets/archipelago.js"></script>
 <script src="assets/sea-chart.js"></script>
 <script src="assets/landmark-houses.js"></script>
+<script src="assets/kanalvej.js"></script>
+<script src="assets/town-streets.js"></script>
 <script src="assets/harbour-model.js"></script>
 <script src="assets/harbours.js"></script>
 <script src="assets/archipelago-relief.js"></script>
 <script src="assets/simulation/slipway.js"></script>
+<script src="assets/simulation/town.js"></script>
 <script src="assets/simulation/pickup.js"></script>
 <script src="assets/simulation/tow.js"></script>
 <script src="assets/simulation/terrain.js"></script>
@@ -972,6 +975,7 @@ body:not(.craft-mode) .craft-help,.craft-mode #help .modal>:not(.close,.craft-he
 <script src="assets/simulation/jetski.js"></script>
 <script src="assets/simulation/windsurf.js"></script>
 <script src="assets/simulation/gear.js"></script>
+<script src="assets/simulation/contact.js"></script>
 <script src="assets/simulation/prop-wash.js"></script>
 <script src="assets/simulation/physics.js"></script>
 <script src="assets/simulation/foils.js"></script>
@@ -1553,6 +1557,7 @@ if(typeof module!=='undefined'&&module.exports)module.exports=SailingMap;
 <script src="assets/craft-kit.js"></script>
 <script src="assets/fast-water.js"></script>
 <script src="assets/rib-model.js"></script>
+<script src="assets/jetski-rider.js"></script>
 <script src="assets/jetski-model.js"></script>
 <script src="assets/mahogni-model.js"></script>
 <script src="assets/windsurf-model.js"></script>
@@ -1564,6 +1569,7 @@ if(typeof module!=='undefined'&&module.exports)module.exports=SailingMap;
 <script src="assets/pickup-audio.js"></script>
 <script src="assets/launch-audio.js"></script>
 <script src="assets/launch-hand.js"></script>
+<script src="assets/town-drive.js"></script>
 <script src="assets/launch.js"></script>
 <script src="assets/outboard-audio.js"></script>
 <script src="assets/windsurf-audio.js"></script>
@@ -2712,23 +2718,17 @@ class SailingScene {
       for(let k=0;k<n;k++){const t=k/n,u=(k+1)/n,x=a.x+dx*t,y=a.y+dy*t,xx=a.x+dx*u,yy=a.y+dy*u;if(W.heightAt((x+xx)/2,(y+yy)/2)<.08||global.ArchipelagoData.harbours.some(p=>(x-p.x)**2+(y-p.y)**2<p.radius**2))continue;const corners=[[x+nx,y+ny],[x-nx,y-ny],[xx+nx,yy+ny],[xx-nx,yy-ny]];for(const j of [0,1,2,1,3,2]){const [px,py]=corners[j];roadVertices.push(px,Math.max(.08,W.shownHeight(px,py))+.24,-py);}}
     }
     this.coastSurface('Veje og Drejet',roadVertices,null,new T.MeshLambertMaterial({color:'#928f7d',side:T.DoubleSide}),1);
-    // Low stone edging evokes the road across Drejet without changing land
-    // contact or implying surveyed positions for individual stones.
-    const bridge=W.ROADS?.find(r=>r.id==='avernako-route'),stones=[];
-    if(bridge)for(let i=1;i<bridge.points.length;i++){const a=bridge.points[i-1],b=bridge.points[i],dx=b.x-a.x,dy=b.y-a.y,L=Math.hypot(dx,dy),n=Math.max(1,Math.floor(L/5)),nx=-dy/L,ny=dx/L;for(let j=0;j<n;j++)for(const side of [-1,1]){const t=(j+.5)/n,x=a.x+dx*t+nx*side*3,y=a.y+dy*t+ny*side*3,h=W.heightAt(x,y);if(h>-.8)stones.push({x,y,h,size:.45+hash(i*127+j*13+side)*.65});}}
-    const drejetStones=stones.length;
-    for(const [index,island] of W.ISLANDS.entries())for(let i=0;i<130;i++){
-      if(hash(i*13+index*193)>.30||Math.sin(i*.16+index)<.12)continue;
-      const p=W.shorePoint(island,i/130*TAU,-.45-hash(i*19)*4.8),h=W.heightAt(p.x,p.y);
-      if(h>.13&&h<2.0&&!global.ArchipelagoData.harbours.some(q=>(p.x-q.x)**2+(p.y-q.y)**2<q.radius**2))stones.push({x:p.x,y:p.y,h,size:.28+hash(i*59+index)*1.28});
-    }
+    // Low stone edging evokes the road across Drejet without
+    // implying surveyed positions for individual stones.
+    // What one sees is what a boat runs into: both read the same list.
+    const {dam,coast}=global.SailingContact.stones();
     const rockGeometry=new T.DodecahedronGeometry(1,0),rockMaterial=this.mat('#aeaaa0',{map:maps.stone,roughness:.98});
     const rockMatrix=new T.Matrix4(),rockPosition=this.V(),rockScale=this.V(),rockRotation=new T.Quaternion(),stoneTone=new T.Color(),up=this.V(0,1,0);
-    for(const [name,list] of [['Drejets stensætning',stones.slice(0,drejetStones)],['Kyststen',stones.slice(drejetStones)]])for(const rocks of this.coastSectors(list,q=>q)){
+    for(const [name,list] of [['Drejets stensætning',dam],['Kyststen',coast]])for(const rocks of this.coastSectors(list,q=>q)){
       const mesh=new T.InstancedMesh(rockGeometry,rockMaterial,rocks.length);
       rocks.forEach((q,i)=>{
-        rockPosition.set(q.x,q.h+q.size*.19,-q.y);rockScale.set(q.size,q.size*(.34+hash(i*23)*.31),q.size*(.59+hash(i*29)*.32));
-        rockRotation.setFromAxisAngle(up,hash(i*93)*TAU);
+        rockPosition.set(q.x,q.h+q.size*.19,-q.y);rockScale.set(q.size,q.size*q.tall,q.size*q.deep);
+        rockRotation.setFromAxisAngle(up,q.turn);
         rockMatrix.compose(rockPosition,rockRotation,rockScale);mesh.setMatrixAt(i,rockMatrix);
         const wet=(q.h<.65?.66:.86)+hash(i*17)*.14;
         mesh.setColorAt(i,stoneTone.setRGB(wet,wet,wet));
@@ -5528,10 +5528,12 @@ class SailingScene {
     return sum;
   }
   // What lies at the end of a chain follows the stream as far as it has slack.
-  dragFloat(item,x,y,distance,time,slack){
+  // One that a boat has run into has been pushed aside, or lies under her.
+  dragFloat(item,x,y,distance,time,slack,s,key){
     const run=item.run??={x:0,y:0,offX:0,offY:0},flow=distance<80?this.streamAt(x,y):null,ease=1-Math.exp(-clamp(time-(item.seen??time),0,.1)/.9);item.seen=time;
     run.x+=((flow?.x||0)-run.x)*ease;run.y+=((flow?.y||0)-run.y)*ease;
-    const pushed=Math.hypot(run.x,run.y),off=pushed>.001?slack*Math.tanh(pushed)/pushed:0;run.offX=run.x*off;run.offY=run.y*off;return run;
+    const pushed=Math.hypot(run.x,run.y),off=pushed>.001?slack*Math.tanh(pushed)/pushed:0;run.offX=run.x*off;run.offY=run.y*off;
+    const push=global.SailingContact?.adrift(key,s,this.others);run.dip=push?.dip||0;run.leanX=run.x+(push?push.u*.9:0);run.leanY=run.y+(push?push.v*.9:0);if(push){run.offX+=push.x;run.offY+=push.y;}return run;
   }
   buoyGeometry(color){
     // A continuous inflatable profile, with a dark skirt and reflective band.
@@ -5643,9 +5645,9 @@ class SailingScene {
       const w=fadeWave>0?this.P.waveAt(mark.x,mark.y,s.time,env):null;
       // The race of a propeller drags the buoy along to the end of its slack and
       // lays it over. When the water has run out she swings back.
-      const run=this.dragFloat(item,mark.x,mark.y,distance,s.time,item.committee?.45:.8),over=(item.committee?.05:.42)*fadeWave/(1+.5*Math.hypot(run.x,run.y));
+      const run=this.dragFloat(item,mark.x,mark.y,distance,s.time,item.committee?.45:.8,s,'b'+mark.id),over=(item.committee?.05:.42)*fadeWave/(1+.5*Math.hypot(run.leanX,run.leanY));
       item.group.position.x=mark.x+run.offX;item.group.position.z=-mark.y-run.offY;
-      item.group.position.y=(w?.height||0)*fadeWave;item.group.rotation.x=((w?.dy||0)*.4-run.y*over)*fadeWave;item.group.rotation.z=-((w?.dx||0)*.4+run.x*over)*fadeWave;
+      item.group.position.y=(w?.height||0)*fadeWave-run.dip;item.group.rotation.x=((w?.dy||0)*.4-run.leanY*over)*fadeWave;item.group.rotation.z=-((w?.dx||0)*.4+run.leanX*over)*fadeWave;
       item.hoop.visible=active;
       if(active){
         const pulse=1+.045*Math.sin(s.time*1.8);
@@ -6092,8 +6094,8 @@ global.SailingScene=SailingScene;
 </script>
 <script src="assets/config.js"></script>
 <script src="assets/course-editor-model.js"></script>
+<script src="assets/contact-view.js"></script>
 <script src="assets/course-editor.js"></script>
-<script src="assets/collisions.js"></script>
 <script src="assets/simulation/runtime.js"></script>
 <script src="assets/live-protocol.js"></script>
 <script src="assets/fleet.js"></script>
@@ -6152,7 +6154,7 @@ const touchLayout=matchMedia('(pointer: coarse) and (max-width: 1000px)');
 const modestDevice=touchLayout.matches||(navigator.deviceMemory??8)<=4||(navigator.hardwareConcurrency??8)<=4;
 const autoStartQuality=modestDevice?'low':'balanced';
 let state,previous,world,course,raceMap,previewMap,startLocationMap,startLocationChoice,editor,started=false,paused=false,modalPaused=false,mode='free',
-  cameraMode=dinghyTrial?3:waveTrial?2:personal.camera,quality=personal.quality,debug=false;
+  cameraMode=dinghyTrial?3:waveTrial?2:personal.camera,quality=personal.quality,debug=false,shapesOn=false;const showShapes=query.has('kollision');
 // Auto begins where it ended the last time.
 const autoLevel=new TackPerformance.AutoLevel(personal.autoLevel??{tier:autoStartQuality,detail:0},!!personal.autoLevel),pace=new TackPerformance.Pace(),meter=new TackPerformance.Meter();
 let effectiveQuality=quality==='auto'?autoLevel.tier:quality;
@@ -7491,10 +7493,12 @@ function input(){
     motor:isFerry()?bridge.control(launch.helm(power,steeringInput(touch)),Sim.fixedDt,state):undefined,tow:launch.control(power,steeringInput(touch)),
     spinnaker:spinCommand,downwindType:spinType,ironsHelp:!!env.ironsHelp,helmHold:!!env.helmHold};
 }
+// The buoys of the course lie in the water she sails in.
+const waters=()=>mode==='course'&&course?.model?{...env,marks:course.model.buoys}:env;
 function fixedStep(stepNowMs=performance.now()){
   const control=input();pendingTaps.clear();pendingTouchSteer=null;previous=snapshot(state);
   const live=globalThis.FriVindLobby;
-  if(live?.step(control,stepNowMs,Sim.fixedDt)!==false)Sim.stepBoat(state,control,env,Sim.fixedDt,{diagnostics:debug});
+  if(live?.step(control,stepNowMs,Sim.fixedDt)!==false)Sim.stepBoat(state,control,waters(),Sim.fixedDt,{diagnostics:debug});
   if(live?.fleet?.inWorld)live.fleet.remember(state);
   if(isFerry())bridge.notices(state);
   launch.notices();
@@ -7512,6 +7516,7 @@ function interpolate(alpha){
   s.rig=blendTree(previous.rig,state.rig,alpha);
   s.cruiserRig=blendTree(previous.cruiserRig,state.cruiserRig,alpha);
   if(state.gear)s.gear=blendTree(previous.gear,state.gear,alpha);
+  if(state.buoys)s.buoys=blendTree(previous.buoys,state.buoys,alpha);
   if(state.tow&&previous.tow)s.tow=blendTree(previous.tow,state.tow,alpha);
   s.spinnaker=previous.spinnaker?.type===state.spinnaker?.type?blendTree(previous.spinnaker,state.spinnaker,alpha):state.spinnaker;
   if(state.sail){s.sail={...state.sail};for(const key of ['load','luff','stall','twist','camber','fill'])if(Number.isFinite(previous.sail?.[key])&&Number.isFinite(state.sail[key]))s.sail[key]=lerp(previous.sail[key],state.sail[key],alpha);for(const part of ['main','jib'])if(state.sail[part])s.sail[part]=blendTree(previous.sail?.[part],state.sail[part],alpha);}
@@ -7587,6 +7592,7 @@ function frame(now){
     world.setGraphicsProfile(effectiveQuality);world.setCpuDetail(cpuDetail);
     globalThis.FriVindLobby?.render(renderDt);
     launch.draw(world,render);
+    if(debug||showShapes||shapesOn)TackContactView.update(world,[render,...(fleet?.mapBoats()||[])],shapesOn=debug||showShapes);
     world.timedDraw(()=>world.update(render,weather,course,renderDt,{cameraMode:launch.on?0:cameraMode,quality:effectiveQuality,helpers:env.helpers,windArrows:personal.windArrows,rudderDebug:debug,look,paused:!active}),auto);
     if(auto)autoLevel.drawMs+=performance.now()-renderStart;
     const chartInterval=(touchLayout.matches?90:55)+cpuDetail*25;
@@ -8423,7 +8429,7 @@ try{
   helmView=new globalThis.TackHelmView(P,setText);
   gear=createGearPanel();
   launch=globalThis.TackLaunch.now=new globalThis.TackLaunch({state:()=>state,easy:()=>env.difficulty==='easy',toast,setText,holdKey,wake:()=>audio.start(),focusSea:()=>$('sea').focus({preventScroll:true}),
-    restart:()=>start('free'),camera:()=>{lastRenderAt=0;updateUI();},wanted:()=>personal.launch==='land'&&!waveTrial&&!windTrial,
+    restart:()=>start('free'),camera:()=>{lastRenderAt=0;updateUI();},wanted:()=>!waveTrial&&!windTrial&&personal.launch!=='water'&&personal.launch,
     lever:()=>!!bridge.order.throttle,neutral:()=>bridge.now.neutral?.(),kept:key=>personal[key],keep:(key,value)=>{personal[key]=value;savePreferences();updateUI();},
     choose:value=>{personal.launch=value;savePreferences();syncSettings();}});
   surf=new globalThis.TackWindsurfChoice({saved:personal.surf,wind:()=>env.speed,toast,store:kit=>{personal.surf=kit;savePreferences();},
@@ -8524,7 +8530,7 @@ try{
       if(recovered){discardTrimInput();releaseRigControls();toast(s.reboardedInside?'Båden er klar. Vælg kant eller hæng, når sejlet trækker.':'Båden er klar igen',3);}
       const fleet=globalThis.FriVindLobby?.fleet;
       fleet?.remember(state);
-      for(const p of pending){Sim.stepBoat(state,p.control,env,p.dt,{waitForWind:false});fleet?.remember(state);}
+      for(const p of pending){Sim.stepBoat(state,p.control,waters(),p.dt,{waitForWind:false});fleet?.remember(state);}
       const dx=shown.x-state.x,dy=shown.y-state.y;
       lastNetworkCorrection={time:state.time,headingDelta:P.wrap(state.theta-shown.theta),distance:Math.hypot(dx,dy),pending:pending.length,launch};
       const limit=Math.max(6,B.get(state).length*2);

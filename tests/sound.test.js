@@ -236,9 +236,9 @@ test('chain, blows and horn sound as long, as deep and as hard as they are', asy
     // The same blow from a dinghy, from a ferry, and with rubber between.
     const blow = (boat, mass, energy, soft) => gear(t => ({ boatId: boat, time: t, gear: {}, touch: { n: t < 1 ? 0 : 1, hull: 0, slide: 0, load: 0, last: { energy, mass, soft } } }), 2.4, [[1, 1.4]]);
     out.light = await blow('racer', 140, 9000, false); out.heavy = await blow('ferry', 60000, 9000, false); out.soft = await blow('yacht', 9000, 9000, true); out.hard = await blow('yacht', 9000, 9000, false); out.gentle = await blow('yacht', 9000, 300, false);
-    // Onto the sand at 1 s, dragged to a stop at 3 s. A quay is no sand.
-    const ashore = dockId => gear(t => ({ boatId: 'yacht', time: t, gear: {}, vx: t < 1 ? 2.5 : Math.max(0, 2.5 - 1.25 * (t - 1)), vy: 0, ground: { contact: t > 1, dockId, peak: 30000 } }), 5, [[.3, .9], [1.05, 2], [4, 5]]);
-    out.sand = await ashore(null); out.quay = await ashore('quay');
+    // Onto the sand at 1 s, dragged to a stop at 3 s. A quay is no sand, and a buoy is not either.
+    const ashore = (dockId, point) => gear(t => ({ boatId: 'yacht', time: t, gear: {}, vx: t < 1 ? 2.5 : Math.max(0, 2.5 - 1.25 * (t - 1)), vy: 0, ground: { contact: t > 1, dockId, point, peak: 30000 } }), 5, [[.3, .9], [1.05, 2], [4, 5]]);
+    out.sand = await ashore(undefined, { bedHeight: -2 }); out.quay = await ashore('quay', {}); out.buoy = await ashore(undefined, {});
     out.horn = await listen(c => TackFerryAudio.create(c, c.destination), t => ({ boatId: 'ferry', time: t, motor: { shaft: 0, throttle: 0, thrust: 0, ramp: 0, horn: t > 1 && t < 3 ? 1 : 0, diesels: [0, 1].map(() => ({ shown: 0, load: 0 })) } }), 5, [[.3, .9], [1.4, 2.9], [4, 5]]);
     return out;
   }, listener);
@@ -246,7 +246,7 @@ test('chain, blows and horn sound as long, as deep and as hard as they are', asy
   const [before, slow, fast, after] = loud('chain'); expect(before).toBeLessThan(1e-3); expect(slow).toBeGreaterThan(.004); expect(fast).toBeGreaterThan(slow * 1.3); expect(after).toBeLessThan(fast * .1);
   expect(heard.light.windows[0].high).toBeGreaterThan(heard.heavy.windows[0].high * 1.15);
   expect(loud('soft')[0]).toBeLessThan(loud('hard')[0] * .8); expect(loud('gentle')[0]).toBeLessThan(loud('hard')[0] * .5);
-  const [afloat, dragged, still] = loud('sand'); expect(afloat).toBeLessThan(1e-3); expect(dragged).toBeGreaterThan(.02); expect(still).toBeLessThan(dragged * .05); expect(loud('quay')[1]).toBeLessThan(1e-3);
+  const [afloat, dragged, still] = loud('sand'); expect(afloat).toBeLessThan(1e-3); expect(dragged).toBeGreaterThan(.02); expect(still).toBeLessThan(dragged * .05); expect(loud('quay')[1]).toBeLessThan(1e-3); expect(loud('buoy')[1]).toBeLessThan(1e-3);
   const [quiet, blast, gone] = loud('horn'); expect(blast).toBeGreaterThan(.05); expect(quiet).toBeLessThan(blast * .05); expect(gone).toBeLessThan(blast * .05);
   expect(page.errors).toEqual([]);
 });

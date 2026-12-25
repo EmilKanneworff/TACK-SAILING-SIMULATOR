@@ -60,7 +60,7 @@ function create(ctx,destination){
   const water=a?.fall!=null&&globalThis.SailPhysics?a.fall>globalThis.SailPhysics.bodyPoint(s,globalThis.SailingGear.bowPoint(globalThis.SailPhysics.configFor(s))).z:null;
  const landed=a&&a.fall==null;
   // Aground: how much of her weight the bed carries, and how fast she drags over it.
-  const bed=ground.contact&&!ground.dockId&&(!s.tow||s.tow.off)?clamp(number(ground.peak)/(9.81*(globalThis.SailPhysics?.configFor(s).mass||1e3))*4,.25,1):0;
+  const bed=ground.contact&&ground.point?.bedHeight!=null&&!ground.dockId&&(!s.tow||s.tow.off)?clamp(number(ground.peak)/(9.81*(globalThis.SailPhysics?.configFor(s).mass||1e3))*4,.25,1):0;
   return {bed,going:Math.hypot(number(s.vx),number(s.vy)),boat:s.boatId,time:number(s.time),run:number(a?.run),chain:a?clamp((number(k?.chain)-number(a.rode))/2+.5,0,1):0,out:!!a,water,landed,
    mass:number(k?.mass),heavy:number(k?.pull)>2000,touches:number(t?.n),blow:t?.last||null,
    rub:t&&Math.abs(number(s.time)-t.hull)<.1?clamp(number(t.slide),0,3):0,press:number(t?.load),fender:ground.fenders?number(ground.fenders.load):0,roll:number(ground.fenders?.slide)};
