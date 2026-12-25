@@ -36,7 +36,7 @@
       this.blow=null;this.marks=t.marks.length;this.deepest=Math.max(0,...t.marks.map(m=>m.deep));
       if(b.soft){
         this.soft=now;this.softSpeed=b.speed;
-        if(b.speed>.25&&now-this.told>40){this.told=now;this.hardest=b.speed;this.say('Fenderne tog stødet mod '+what+' · '+knots(b.speed),3);}
+        if(b.speed>.25&&now-this.told>40){this.told=now;this.hardest=b.speed;this.say((b.part?'Dækkene tog stødet mod ':'Fenderne tog stødet mod ')+what+' · '+knots(b.speed),3);}
         return;
       }
       if(!fresh&&b.speed<.2||now-this.told<(fresh?12:40)&&b.speed<this.hardest*1.4)return;

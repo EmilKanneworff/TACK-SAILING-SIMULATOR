@@ -209,14 +209,17 @@ test('a knock is told once and leaves scratches in the side; fenders are squeeze
   await sail(page, 'dinghy');
   const toast = page.locator('#toast');
   // Drifts broadside into the quay in Faaborg at two knots.
-  const knock = async fenders => {
-    await page.evaluate(out => {
-      const { state, env } = SAILING_GAME, P = SailPhysics, n = { x: .9991, y: .0434 };
-      env.speed = 0; Object.assign(state, P.createState({ boatId: 'dinghy', x: 111.08, y: -65.09, time: state.time, theta: -1.5273, vx: 0, vy: 0, sheet: 0 }, env), { touch: undefined });
+  const quay = { x: 111.08, y: -65.09, theta: -1.5273, n: { x: .9991, y: .0434 } };
+  // The tyres on that quay save the paint as well. The piles of this jetty do not.
+  const jetty = { x: 210.48, y: -99.74, theta: -1.7462, n: { x: .9847, y: -.1745 } };
+  const knock = async (fenders, spot) => {
+    await page.evaluate(({ out, spot: { n, ...at } }) => {
+      const { state, env } = SAILING_GAME, P = SailPhysics;
+      env.speed = 0; Object.assign(state, P.createState({ boatId: 'dinghy', ...at, time: state.time, vx: 0, vy: 0, sheet: 0 }, env), { touch: undefined });
       state.gear = out ? { fenders: 1 } : undefined; TackGear.order('fenders', out || null);
       const gap = SailingGear.nearestDock(state, SailingBoats.get('dinghy')).distance - .45;
       state.x += n.x * gap; state.y += n.y * gap; state.vx = n.x; state.vy = n.y;
-    }, fenders);
+    }, { out: fenders, spot });
     let squeezed = 0;
     for (let i = 0; i < 24; i++) { await page.clock.runFor(100); squeezed = Math.max(squeezed, ...(await read(page)).fenders.press, 0); }
     return page.evaluate(({ squeezed }) => {
@@ -224,12 +227,15 @@ test('a knock is told once and leaves scratches in the side; fenders are squeeze
       return { squeezed, marks: SAILING_GAME.state.touch.marks.length, drawn: !!mesh?.visible && mesh.geometry.attributes.position.count, sway: sailor.position.length(), camera: camera.position.toArray().every(Number.isFinite) };
     }, { squeezed });
   };
-  const soft = await knock(true);
+  const soft = await knock(true, quay);
   await expect(toast).toHaveText(/^Fenderne tog stødet mod kajen · \d,\d knob$/);
   expect(soft).toMatchObject({ marks: 0, drawn: false, camera: true });
   expect(soft.squeezed).toBeGreaterThan(.3);
-  const hard = await knock(false);
-  await expect(toast).toHaveText(/^Stødte mod kajen med \d,\d knob · skrammer i siden$/);
+  const tyres = await knock(false, quay);
+  await expect(toast).toHaveText(/^Dækkene tog stødet mod kajen · \d,\d knob$/);
+  expect(tyres.marks).toBe(0);
+  const hard = await knock(false, jetty);
+  await expect(toast).toHaveText(/^Stødte mod (broen|pælen) med \d,\d knob · skrammer i siden$/);
   expect(hard.marks).toBeGreaterThan(0); expect(hard.drawn).toBeGreaterThan(20); expect(hard.sway).toBeLessThan(.1);
   // They go with her out to sea, and a new start gives a clean boat.
   await page.evaluate(() => { const { state } = SAILING_GAME; state.x = 0; state.y = -5000; });

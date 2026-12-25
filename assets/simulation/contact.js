@@ -1066,7 +1066,7 @@ function note(dt){
    speedAt(q);t.hull+=q.jn;t.work+=q.jn*Math.max(0,-(q.vn+VX*q.nx+VY*q.ny+VZ*q.nz)/2);
    if(q.jn>t.most){
     t.most=q.jn;const f=rx*b.ct+ry*b.st,r=rx*b.st-ry*b.ct,vx=b.vx,vy=b.vy;
-    t.best={part:side?(typeof q.shape==='string'?q.shape:'hull'):q.part,shape:q.shape,x:q.x,y:q.y,z:q.z,f,r,nx:k*q.nx,ny:k*q.ny,closing:Math.max(0,-q.vn),slide:vx*b.ct+vy*b.st,soft:q.give>0,other:side?q.a:q.b};
+    t.best={part:side?(typeof q.shape==='string'?q.shape:'hull'):q.part,shape:q.shape,x:q.x,y:q.y,z:q.z,f,r,nx:k*q.nx,ny:k*q.ny,closing:Math.max(0,-q.vn),slide:vx*b.ct+vy*b.st,soft:q.soft>0,other:side?q.a:q.b};
    }
   }
   if(traced)traced.push({what:q.shape?.what||null,stuff:q.shape?.stuff||null,x:q.x,y:q.y,z:q.z,nx:q.nx,ny:q.ny,nz:q.nz,gap:q.gap,force:q.jn/dt,part:q.part,rub:[q.jx/dt,q.jy/dt,q.jz/dt]});
@@ -1102,7 +1102,8 @@ function tell(b,h){
   if(!boat&&shape.what!=='buoy'&&shape.what!=='stone'&&!(shape.stuff==='stone'&&q.z<0))g.dockId=shape.id;else delete g.dockId;
   const across=q.nx*b.st-q.ny*b.ct,offsets=b.form.offsets,z=offsets.length>1?q.r>0?offsets[1]:offsets[0]:0,body=root.SailingGear;
   if(body?.knock){
-   const hit={hull:true,part:q.part,material:boat?skinOf(q.other.c).name:shape.stuff,force:t.hull/h,work:t.work,closing:q.closing,against:boat?'boat':shape.what,thin:shape.form===0,x:clamp(q.f,-.49*c.length,.49*c.length),z,nx:q.nx,ny:q.ny,across,side:across>0?-1:1,slide:q.slide,at:{x:q.x,y:q.y,z:q.z}};
+   // A tyre that is not squeezed flat takes the blow like a fender: no paint is lost.
+   const tyre=!boat&&shape.stuff==='rubber'&&q.soft,hit={hull:!tyre,part:q.part,material:boat?skinOf(q.other.c).name:shape.stuff,force:t.hull/h,work:tyre?0:t.work,closing:q.closing,against:boat?'boat':shape.what,thin:shape.form===0,x:clamp(q.f,-.49*c.length,.49*c.length),z,nx:q.nx,ny:q.ny,across,side:across>0?-1:1,slide:q.slide,at:{x:q.x,y:q.y,z:q.z}};
    body.knock(s,c,hit,h);
   }
  }
