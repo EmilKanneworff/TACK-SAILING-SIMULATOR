@@ -43,7 +43,7 @@ const DEFAULT_ENV=Object.freeze({speed:5,direction:0,gusts:.20,waves:.35,autoBal
     ...band(true,[[7.9,.052,3.5,1.1,8.4,.0265,0],[5.6,.025,-5,3.9,6.3,.0215,19],[4.0,.010,2,5.1,4.7,.0183,-24],
       [11.2,.0187,-8,2.8],[9.7,.0240,16,4.9],[7.2,.0240,-27,.4],[5.4,.0200,8,2.2],[3.7,.0200,34,5.5]])
   ]);
-  const CREST_BEND=.22,SWELL_BEND=.48,PROFILE_SECONDS=1.8,WIND_WAVE_SECONDS=6,MAX_WAVE_HEIGHT=root.SailingSettings.MAX_WAVE_HEIGHT;
+  const CREST_BEND=.22,SWELL_BEND=.48,PROFILE_SECONDS=1.8,WIND_WAVE_SECONDS=6,SEA_GROWTH_SECONDS=14,MAX_WAVE_HEIGHT=root.SailingSettings.MAX_WAVE_HEIGHT;
   const CHOP_PERIOD=.77,CHOP_HEIGHT=.40,SWELL_SPREAD=.10;
   const DEFAULT_CHOP=root.SailingSettings.defaults.chop;
   const FIRST_CHOP=WAVE_COMPONENTS.findIndex(w=>w.windSea);
@@ -180,7 +180,7 @@ const DEFAULT_ENV=Object.freeze({speed:5,direction:0,gusts:.20,waves:.35,autoBal
       return;
     }
     advanceWaveProfile(s,env);
-    const target=seaTarget(env),response=configFor(s).seaTimeConstant;
+    const target=seaTarget(env),response=s.waveProfile.to.sea?SEA_GROWTH_SECONDS:configFor(s).seaTimeConstant;
     s.seaState+=(target-s.seaState)*(1-Math.exp(-dt/response));
     if(independentSea(env)&&Math.abs(target-s.seaState)*LONG_HEIGHT_UNIT<.0005)s.seaState=target;
     s.seaStateRate=(target-s.seaState)/response;

@@ -720,7 +720,7 @@ body:not(.craft-mode) .craft-help,.craft-mode #help .modal>:not(.close,.craft-he
    <div class="weather-range">
     <label for="waveHeight">Bølger</label><output id="waveHeightValue" for="waveHeight"></output>
     <input id="waveHeight" data-weather-key="waveHeight" type="range" min="0" max="2.5" step=".05" aria-describedby="waveHeightHelp">
-    <small id="waveHeightHelp" class="weather-scale">Dønningens signifikante højde på åbent vand</small>
+    <small id="waveHeightHelp" class="weather-scale"></small>
    </div>
    <div class="weather-range">
     <label for="chop">Chop</label><output id="chopValue" for="chop"></output>
@@ -729,6 +729,7 @@ body:not(.craft-mode) .craft-help,.craft-mode #help .modal>:not(.close,.craft-he
     <small id="chopPeriodHelp" class="weather-scale">Mere chop gør også de lange bølger kortere og stejlere.</small>
    </div>
    <div class="sea-presets" role="group" aria-label="Vælg bølgehøjde og kort sø">
+    <button type="button" id="windSea" title="Bølgerne vokser og lægger sig med vinden">Følg vinden</button>
     <button type="button" data-height="0" data-chop="0">Fladt vand</button>
     <button type="button" data-height=".35" data-chop=".35">Let sø</button>
     <button type="button" data-height=".7" data-chop=".75">Kort sø</button>
@@ -6172,6 +6173,9 @@ let settingsStorage;
 try{settingsStorage=window.localStorage;}catch{}
 const saved=Settings.load(settingsStorage),personal=saved.personal;
 let localWeather=saved.weather,receivedWeather=false,wasMultiplayer=false;
+// The height of the sea this wind raises over ten kilometres of open water.
+const windSeaHeight=speed=>Math.round(globalThis.SailingSea.natural(speed).height*100)/100;
+if(personal.windSea)localWeather={...localWeather,waveHeight:windSeaHeight(localWeather.speed)};
 const env={...localWeather,windReferenceHeight:Settings.WIND_REFERENCE_HEIGHT,courseType:'gates',courseVariant:'short',boatId:'laser',crewPose:2,difficulty:personal.difficulty,
   windSeed:globalThis.SailingWind.CONFIG.seed,autoBalance:false,ironsHelp:false,helmHold:personal.difficulty==='easy',helpers:true,autoRecovery:!physicalCapsize,
   controlSensitivity:1,controlRate:1,motionDamping:1,cameraResponse:1};
@@ -6911,6 +6915,10 @@ function saveWeather(){
 }
 function applyWeather(patch,remote=false){
   if(!remote&&weatherLocked())return;
+  if(!remote){
+    if(Object.hasOwn(patch,'waveHeight'))personal.windSea=false;
+    else if(personal.windSea)patch={...patch,waveHeight:windSeaHeight(patch.speed??env.speed)};
+  }
   const next=Settings.normalize(patch,env);
   const changed=Number.isFinite(env.waves)||Object.keys(next).some(key=>next[key]!==env[key]);
   if(changed&&started&&!state.windClimate)state.windClimate={speed:env.speed,direction:env.direction,gusts:env.gusts};
@@ -6935,13 +6943,17 @@ const compassWords=['nord','nordøst','øst','sydøst','syd','sydvest','vest','n
 const compassName=d=>compassNames[Math.round(d/45)%8];
 const speedLabel=speed=>fmt(speed).replace('.',',')+'\u00a0m/s';
 const weatherInputs=[...document.querySelectorAll('[data-weather-key]')];
-const seaPresets=[...document.querySelectorAll('.sea-presets button')];
+const seaPresets=[...document.querySelectorAll('.sea-presets button[data-height]')];
 function syncWeatherFields(){
   const locked=weatherLocked();
   for(const button of seaPresets){
     button.disabled=locked;
-    button.setAttribute('aria-pressed',String(env.waveHeight===+button.dataset.height&&env.chop===+button.dataset.chop));
+    button.setAttribute('aria-pressed',String((locked||!personal.windSea)&&env.waveHeight===+button.dataset.height&&env.chop===+button.dataset.chop));
   }
+  $('windSea').disabled=locked;
+  $('windSea').setAttribute('aria-pressed',String(!locked&&personal.windSea));
+  $('waveHeightHelp').textContent=locked?'Højden på åbent vand':personal.windSea?'Følger vinden. Flyt skyderen for selv at vælge højden.'
+    :'Valgt af dig. Denne vind giver selv '+fmt(windSeaHeight(env.speed),2).replace('.',',')+'\u00a0m.';
   for(const input of weatherInputs){
     const key=input.dataset.weatherKey;
     // Both ends point north; keep the handle at its chosen end locally.
@@ -6970,7 +6982,8 @@ function seaDiagnostics(measure=false){
   const actual=liveEnv(),profile=state.waveProfile,to=profile?.to||P.waveProfileFor(actual),from=profile?.from||to;
   const blend=P.waveBlendAt(state.time,profile),mix=(a,b)=>a+(b-a)*blend;
   const shortScale=mix(from.short,to.short)*P.SHORT_HEIGHT_UNIT;
-  const wavelength=p=>9.82*(p.period*P.BASE_WAVE_PERIOD)**2/(2*Math.PI);
+  const long=state.seaState*P.LONG_HEIGHT_UNIT;
+  const wavelength=p=>9.82*(p.sea?globalThis.SailingSea.periodOf(long)*p.age:p.period*P.BASE_WAVE_PERIOD)**2/(2*Math.PI);
   const a=P.waveExposureAt(from,state.x,state.y),b=from===to?a:P.waveExposureAt(to,state.x,state.y);
   const water={...actual,waveCurrent:state.seaState,waveProfile:profile};
   let measured;
@@ -6986,7 +6999,7 @@ function seaDiagnostics(measure=false){
       seconds:180,step:.15,start,position:{x:state.x,y:state.y}};
   }
   return {time:state.time,selected:{waveHeight:env.waveHeight,chop:env.chop},
-    applied:{longOpen:state.seaState*P.LONG_HEIGHT_UNIT,wavelength:mix(wavelength(from),wavelength(to)),chop:shortScale/P.CHOP_HEIGHT,
+    applied:{longOpen:long,wavelength:mix(wavelength(from),wavelength(to)),chop:shortScale/P.CHOP_HEIGHT,
       shortOpen:state.seaState*P.waveBand(to,state.seaState).units[1]},
     depth:SailingWaterDepth.sample(state.x,state.y).depth,
     exposure:{long:mix(a.long.v,b.long.v),short:mix(a.short.v,b.short.v),fetch:mix(a.fetch,b.fetch)},
@@ -7005,8 +7018,8 @@ function updateWeatherWind(){
   if(started&&!$('settings').hidden&&!$('weatherControls').hidden){
     const {applied,exposure}=seaDiagnostics(),meter=height=>fmt(height,2).replace('.',',')+' m';
     const sheltered=(applied.longOpen>.05&&exposure.long<.75)||(applied.shortOpen>.05&&exposure.short<.75);
-    const waves=applied.longOpen>.05?meter(applied.longOpen)+' dønning · ca. '+Math.round(applied.wavelength)+' m mellem toppene':meter(applied.longOpen)+' dønning';
-    liveSea.textContent='Aktuelt på åbent vand · '+waves+' · '+meter(applied.shortOpen)+' kort sø'+(sheltered?' · Dæmpet ved båden':'');
+    const waves=applied.longOpen>.05?meter(applied.longOpen)+' bølger · ca. '+Math.round(applied.wavelength)+' m mellem toppene':meter(applied.longOpen)+' bølger';
+    liveSea.textContent='Aktuelt på åbent vand · '+waves+' · '+'heraf '+meter(applied.shortOpen)+' kort sø'+(sheltered?' · Dæmpet ved båden':'');
   }
   const note=$('windLockNote');
   note.textContent=locked?'Værten styrer vejret':stopped?'Vejret skifter, når du fortsætter sejladsen.':'';
@@ -7095,6 +7108,13 @@ function bind(){
       globalThis.FriVindLobby?.fleet?.flushWeather();
     };
   }
+  $('windSea').onclick=()=>{
+    if(weatherLocked())return;
+    personal.windSea=true;
+    applyWeather({chop:Settings.defaults.chop});
+    saveWeather();
+    if(!started)settingChanged();
+  };
   for(const button of seaPresets){
     button.onclick=()=>{
       if(weatherLocked())return;
