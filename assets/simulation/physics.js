@@ -18,7 +18,9 @@ if(!B)throw Error('Bådmodellerne er ikke indlæst.');
 const PI=Math.PI,DEG=PI/180,EPS=1e-8,CONFIG=B.get('laser');
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x)),wrap=x=>Math.atan2(Math.sin(x),Math.cos(x)),wrap360=x=>((x%360)+360)%360;
 const smooth=(a,b,x)=>{const t=clamp((x-a)/(b-a),0,1);return t*t*(3-2*t);},move=(a,b,d)=>a+clamp(b-a,-d,d);
-const configFor=s=>B.get(typeof s==='string'?s:s?.boatId||s?.id);
+const configFor=s=>{const c=B.get(typeof s==='string'?s:s?.boatId||s?.id);return c.loads&&s.load?c.loads[s.load]??c:c;};
+// The ferry has a shaft and a rudder; a powerboat has outboards and a V-bottom.
+const engineRoom=c=>c.vee?root.SailingPowerboat:root.SailingFerry;
 const DEFAULT_ENV=Object.freeze({speed:5,direction:0,gusts:.20,waves:.35,autoBalance:true,crewPose:2,ironsHelp:false,helmHold:false,boatId:'laser',controlSensitivity:1,controlRate:1,motionDamping:1});
   // Each train has two shapes. The first is the original reference sea, still
   // used by dimensionless physics probes. The managed one is the sea a player
@@ -1365,7 +1367,7 @@ function hydrostatics(s,inputEnv,withDamping=true,searchWater){
  for(const z of [-cc.halfWidth*.65,0,cc.halfWidth*.65]){const p=bodyPoint(s,{x:(cc.minX+cc.maxX)/2,y:cc.floorY,z}),water=surfaceHeight(p.x,p.y,s.time,env);floorClearance=Math.min(floorClearance,p.z-water);}
  for(const x of [c.hullSections[0][0]+.15,0,c.hullSections.at(-1)[0]-.15])for(const side of [-1,1]){const p=bodyPoint(s,{x,y:B.deckAt(c,x),z:side*B.halfBeamAt(c,x)*.95}),water=surfaceHeight(p.x,p.y,s.time,env);deckClearance=Math.min(deckClearance,p.z-water);}
  let slam=0;
- if(withDamping&&!s.capsized){
+ if(withDamping&&!s.capsized&&!c.vee){
   const shoulder=c.length*.32,span=B.halfBeamAt(c,shoulder)*.61;
   // The shoulders can strike separately as the boat heels. They share the
   // same effective impact area and buoyancy-based force budget as the bow.
@@ -1756,7 +1758,8 @@ function appendageBlade(s,a,model,blade,angle,env,dt,previous,waterInertia){
   const f=contact.relativeX*a.fx+contact.relativeY*a.fy,r=contact.relativeX*a.rx+contact.relativeY*a.ry,up=contact.relativeZ;
   const own=along.f*f+along.r*r+along.up*up,u=own+race,v=across.f*f+across.r*r+across.up*up-downwash*own-lagSlope*u;
   const nearSurface=1-smooth(blade.chord*.35,blade.chord*1.5,contact.depth);
-  const ventilation=(previous?.ventilation||0)*(.30+.70*nearSurface);
+  // An outboard's leg drags air down with it when it comes in from a jump.
+  const ventilation=Math.max((previous?.ventilation||0)*(.30+.70*nearSurface),blade.steering&&s.motor?.air||0);
   const force=foil(u,v,angle,blade.area*areaFraction,model,ventilation,blade.steering);
   const forward=along.f*force.forward+across.f*force.side,side=along.r*force.forward+across.r*force.side,vertical=along.up*force.forward+across.up*force.side;
   const q=bodyOffset(s,p),m=forceMoment(s,p,forward,side);
@@ -1908,7 +1911,9 @@ function helmFlight(s,c){
  return c.kind==='foiler'?(1-smooth(.015,.30,s.foiling?.hullWetFraction??1))*smooth(-.05,.22,s.foiling?.clearance??-.2):0;
 }
 // How far the blade can be laid over at this speed.
-function helmTravel(c,{steer,digital,easy,flight,speed,forward,heldSeconds}){
+function helmTravel(c,{steer,digital,easy,flight,speed,forward,heldSeconds,motor}){
+ // A hand on a wheel or bars goes by the speed of the boat, not of the race.
+ if(c.hand&&steer)return root.SailingPowerboat.travel(c,forward,motor);
  const waterborneMax=c.waterborneRudderMax??c.rudderMax;
  const flightMax=c.flightRudderMax??c.rudderMax;
  let flightTravel=flightMax;
@@ -1930,9 +1935,9 @@ function helmTravel(c,{steer,digital,easy,flight,speed,forward,heldSeconds}){
 // The blade angle an analogue order between 0 and 1 gives her now.
 function helmAngle(s,steer,env){
  const c=configFor(s),flight=helmFlight(s,c),flow=waterVelocity(s),easy=env.difficulty==='easy';
- const forward=(easy?s.steering?.localForward:s.steering?.meanForward)??0;
+ const forward=(easy&&!c.hand?s.steering?.localForward:s.steering?.meanForward)??0;
  return Math.min(1,Math.pow(steer,1.25-.37*flight)*clamp(env.controlSensitivity??1,.35,1.8))*
-  helmTravel(c,{steer,digital:false,easy,flight,speed:Math.hypot(s.vx-flow.x,s.vy-flow.y),forward,heldSeconds:0});
+  helmTravel(c,{steer,digital:false,easy,flight,speed:Math.hypot(s.vx-flow.x,s.vy-flow.y),forward,heldSeconds:0,motor:s.motor});
 }
 const helmLimit=(s,env)=>helmAngle(s,1,env);
 // The order that holds a chosen blade angle, whatever her speed is.
@@ -1983,7 +1988,7 @@ function updateHelm(s,controls,inputEnv,dt){
  const asked=digital?steer*progressive:sign*Math.pow(Math.abs(steer),1.25-.37*flight);
  const steady=steadyHelm(s,steer,meanForward,env,dt),demand=sign?asked:steady;
  const easy=(controls.difficulty??env.difficulty)==='easy',speed=Math.hypot(s.vx-flow.x,s.vy-flow.y);
- const available=helmTravel(c,{steer,digital,easy,flight,speed,forward:easy?u:meanForward,heldSeconds:s.helmHoldSeconds});
+ const available=helmTravel(c,{steer,digital,easy,flight,speed,forward:easy&&!c.hand?u:meanForward,heldSeconds:s.helmHoldSeconds,motor:s.motor});
  s.helmTarget=clamp(demand*(sign?sensitivity:1),-1,1)*available*s.helmFlowSign;
  s.helmMaximum=available;s.helmDigital=digital;
  s.rudder=move(s.rudder,s.helmTarget,(sign||steady?c.rudderRate:c.rudderCenterRate)*rate*dt);
@@ -2225,7 +2230,7 @@ function step(s,controls,inputEnv,dt){
  s.time+=h;advanceSea(s,env,h);
  if(c.kind==='motor'){
   // The bridge stays manned. There is no sheet, sail or live ballast to work.
-  root.SailingFerry.prepare(s,c,s.gear?{...controls,motor:ctrl.motor}:controls,h);
+  engineRoom(c).prepare(s,c,s.gear?{...controls,motor:ctrl.motor}:controls,h);
   Object.assign(ctrl,{trim:0,sheetTarget:undefined,crewPose:1,crewInput:undefined,crew:0,foreAft:0,rig:undefined});
  }
  updateSheet(s,c,s.capsizeMotion&&env.autoRecovery!==false?{sheetTarget:0,trimFast:true}:ctrl,env,h);
@@ -2246,7 +2251,7 @@ function step(s,controls,inputEnv,dt){
  updateCrew(s,ctrl,env,h,sail);
  sail=aero(s,env);const a=axes(s.theta),wetEnv={...env,waveCurrent:s.seaState,waveCurrentRate:s.seaStateRate||0,waveProfile:s.waveProfile};
  const waterInertia=c.id==='laser'?{attached:c.attachedSwayFlow??1,sway:0,firstMoment:0,secondMoment:0,incidentSway:0,incidentFirstMoment:0}:null;
- const boardModel=s.gear?root.SailingGear.boardModel(s,c):c,rudderModel=s.gear?root.SailingGear.rudderModel(s,c):c;
+ const boardModel=s.gear?root.SailingGear.boardModel(s,c):c,rudderModel=c.vee?root.SailingPowerboat.blades(s,c):s.gear?root.SailingGear.rudderModel(s,c):c;
  const blades={board:boardModel.waterBlades.board,rudder:rudderModel.waterBlades.rudder},offsets=c.rudderOffsets??[0];
  const {load:board,moment:bMoment}=appendageBlade(s,a,boardModel,blades.board,0,wetEnv,h,s.forces?.board,waterInertia);
  const rudders=offsets.map((z,i)=>{
@@ -2264,7 +2269,7 @@ function step(s,controls,inputEnv,dt){
  const hydro=hydrostatics(s,env),wetRig=hydro.rigWet;
  const cloth=immersedMain(s,c,wetEnv,sail.main,h);
  if(cloth)hydro.immersedMain=cloth;
- const planing=c.planing?planingLoad(s,c,a,wetEnv,hydro):null,planingLift=planing?.lift??0,planingDrag=planing?.drag??0;
+ const planing=c.planing?planingLoad(s,c,a,wetEnv,hydro):c.vee?root.SailingPowerboat.hull(s,c,a,wetEnv,h,hydro):null,planingLift=planing?.lift??0,planingDrag=planing?.drag??0;
  const planingSurge=planing?.surge??0,planingSide=planing?.side??0,planingMoment=planing?.moment??{roll:0,pitch:0,yaw:0};
  const dynamicSupport=clamp(planingLift/(hydro.buoyancy+planingLift||1),0,.72);
  const resistance=hullResistance(s,c,a,wetEnv,wetRig,dynamicSupport,waterInertia),hullF=resistance.f,hullR=resistance.r;
@@ -2274,7 +2279,7 @@ function step(s,controls,inputEnv,dt){
  const mast=mastExposure?mastWindage(s,c,a,env,wetRig,mastExposure):null;
  const topside=c.kind==='motor'?null:hullWindage(s,c,a,env);
  const bottom=bottomWindage(s,c,a,env),rail=knockdownLoad(s,c,a,wetEnv);
- const engine=c.kind==='motor'?root.SailingFerry.forces(s,c,a,{awx:(sail.wind.vx||0)-s.vx,awy:(sail.wind.vy||0)-s.vy},root.SailPhysics):null;
+ const engine=c.kind==='motor'?engineRoom(c).forces(s,c,a,{awx:(sail.wind.vx||0)-s.vx,awy:(sail.wind.vy||0)-s.vy},root.SailPhysics,wetEnv,h):null;
  const motor=s.gear?root.SailingGear.load(s,c,a,env,h,engine):engine;
  const forceF=(motor?.forward??0)+sail.drive+board.forward+rudder.forward+hullF+planingSurge+(mast?.forward??0)+(topside?.forward??0)+(cloth?.forward??0)+(rail?.forward??0);
  const forceR=(motor?.side??0)+sail.sideForce+board.side+rudder.side+hullR+planingSide+(mast?.side??0)+(topside?.side??0)+(cloth?.side??0)+(bottom?.side??0);

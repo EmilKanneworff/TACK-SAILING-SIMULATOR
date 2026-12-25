@@ -278,7 +278,8 @@ function dockContact(s,c,out,edges){
   if(!nearest)continue;
   const {hit,wp,p}=nearest,{nx,ny,penetration,id}=hit,q=P.bodyOffset(s,p),v=P.pointMotion(s,q,axis);
   const approach=v.x*nx+v.y*ny;
-  // The ferry lies on soft fenders at her rubbing strake: a push, not a kick.
+  // The ferry lies on soft fenders at her rubbing strake, and the RIB on her
+   // tubes: a push, not a kick.
   const force=share*(ferry?clamp(150*penetration-20*approach,0,30):clamp(625*penetration-46*approach,0,125));
   push(p,nx,ny,force);out.dockId=id;
   if(force){work+=force*Math.max(0,-approach)*dt;strike(true,force,-approach,hit,clamp(x-radius*(nx*axis.fx+ny*axis.fy),-.49*c.length,.49*c.length),offset,v);}
@@ -327,6 +328,7 @@ function contact(s,c,env={}){
  const m=mass/(points.length+foilKeys.length),k=m*9.81/.045,damping=2*Math.sqrt(k*m)*.82;
  function inspect(p){
   if(s.gear)p=g.SailingGear.lifted(s,c,p);
+  if(c.vee)p=g.SailingPowerboat.lifted(s,c,p);
   if(c.rudderRake&&p.kind==='rudder'&&!p.lifted)p={...p,...g.SailingBoats.rudderPoint({...c.waterBlades.rudder,z:p.z},1,s.rudder)};
   const w=P.bodyPoint(s,p),bed=heightAt(w.x,w.y),penetration=bed-w.z;
   return penetration>0?{p,w,bed,penetration}:null;
@@ -338,7 +340,9 @@ function contact(s,c,env={}){
   const {x:vx,y:vy,z:vz}=p.jointVelocity?F.pointVelocity(s,p,p.jointVelocity):P.pointMotion(s,q,a);
   const vn=vx*nx+vy*ny+vz*nz;
   // Elastic normal support + one-way damping. Friction only removes energy.
-  const force=clamp(k*penetration-damping*vn,0,m*9.81*18);
+  // A fast motor craft digs into the sand, which gives way and does not throw
+  // her back: on the way out it carries little more than her weight.
+  const force=clamp(k*penetration-damping*vn,0,m*9.81*(c.vee&&vn>0?1.5:c.vee?9:18));
   const tx=vx-vn*nx,ty=vy-vn*ny,tz=vz-vn*nz,vt=Math.hypot(tx,ty,tz);
   const friction=vt>1e-6?Math.min(.62*force/vt,m*20):0;
   const fx=nx*force-friction*tx,fy=ny*force-friction*ty,fz=nz*force-friction*tz;
@@ -363,6 +367,8 @@ function contact(s,c,env={}){
   }
   if(deepest)apply(deepest);
  }
+ // Lying in the sand she cannot roll like a ball.
+ if(c.vee&&out.point){out.roll-=6*c.rollInertia*(s.heelRate||0);out.pitch-=5*c.pitchInertia*(s.pitchRate||0);out.yaw-=2.5*c.yawInertia*(s.omega||0);}
  return out;
 }
 g.SailingWorld={shownHeight,ISLANDS,LANDMARKS,dockClear,docksNear,ROADS:DATA.roads||[],bounds:areaBounds,version:DATA.version,radius,islandSample,shorePoint,sample,heightAt,seabedDepth,contact};

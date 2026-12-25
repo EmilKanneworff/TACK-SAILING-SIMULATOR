@@ -5,8 +5,8 @@ const { chromium } = require('@playwright/test');
 const chromePath = process.env.CHROME_PATH || '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
 const url = process.env.TACK_URL || 'http://localhost:4173/';
 const assets = [
-  'simulation/boats.js', 'archipelago.js', 'archipelago-relief.js', 'simulation/terrain.js',
-  'settings.js', 'shelter.js', 'water-depth.js', 'wind-field.js', 'simulation/ferry.js', 'simulation/gear.js', 'simulation/physics.js',
+  'simulation/powerboat-lines.js', 'simulation/boats.js', 'archipelago.js', 'archipelago-relief.js', 'simulation/terrain.js',
+  'settings.js', 'shelter.js', 'water-depth.js', 'wind-field.js', 'simulation/ferry.js', 'simulation/powerboat.js', 'simulation/gear.js', 'simulation/physics.js',
   'simulation/foils.js', 'simulation/recovery.js', 'simulation/weather.js', 'collisions.js', 'simulation/runtime.js'
 ];
 

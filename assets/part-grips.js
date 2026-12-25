@@ -75,7 +75,7 @@
 
   // Everything that can be pressed besides what gear-view.js has found itself.
   function grips(parts){
-    const {scene}=parts,list=scene.ferry?ferry(scene):sailing(parts);
+    const {scene}=parts,list=scene.craft?scene.craft.grips():scene.ferry?ferry(scene):sailing(parts);
     // Hung out, a fender covers its own length of the side. Stowed, the place
     // on the rail where it belongs is what one takes hold of.
     if(parts.fender)for(const {x,side} of parts.fender.places){
@@ -84,7 +84,7 @@
     }
     // The lines ashore, and the one to a buoy, which comes last.
     const buoy=parts.shownMooring;
-    parts.ropes.forEach((rope,i)=>{if(!rope.mesh.visible)return;const p=rope.path,k=p.length-3,part=buoy&&!parts.ropes[i+1]?.mesh.visible?'mooring':scene.ferry?'moor':'berth';
+    parts.ropes.forEach((rope,i)=>{if(!rope.mesh.visible)return;const p=rope.path,k=p.length-3,part=buoy&&!parts.ropes[i+1]?.mesh.visible?'mooring':scene.model.kind==='motor'?'moor':'berth';
       list.push({part,a:[p[0],p[1],p[2]],b:[p[k],p[k+1],p[k+2]],r:.1,world:true});});
     return list;
   }
@@ -127,7 +127,7 @@
   function outline(scene){
     const parts=scene.boatRoot?.userData.gear;if(!parts)return null;
     locate(scene,'anchor');
-    const m=scene.model,half=m.beam/2,bow=m.stemHead?.x||m.hullSections.at(-1)[0],stern=m.hullSections[0][0],top=scene.ferry?2.4:.7,p=new scene.T.Vector3(),q={};
+    const m=scene.model,half=m.beam/2,bow=m.stemHead?.x||m.hullSections.at(-1)[0],stern=m.hullSections[0][0],top=scene.craft?.top??(scene.ferry?2.4:.7),p=new scene.T.Vector3(),q={};
     const around=(matrix,points,box)=>{for(const [x,y,z] of points){screen(scene,p.set(x,y,z).applyMatrix4(matrix),q);box.left=Math.min(box.left,q.x);box.right=Math.max(box.right,q.x);box.top=Math.min(box.top,q.y);box.bottom=Math.max(box.bottom,q.y);}return box;};
     const hull=around(scene.hull.matrixWorld,[bow,stern].flatMap(x=>BOTH.flatMap(side=>[0,m.deckY+top].map(y=>[x,y,side*half*(x>0?.3:.9)]))),{left:Infinity,right:-Infinity,top:Infinity,bottom:-Infinity}),rig={...hull};
     for(const name of SAILS){

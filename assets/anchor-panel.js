@@ -100,8 +100,8 @@
       this.line.style.display=out?'':'none';
       if(out)set(this.line,'d','M'+points.map(p=>px(Math.hypot(p.x-at.x,p.y-at.y)*(X?1:0))+' '+py(p.height)).join('L'));
       const ferry=model.kind==='motor',high=-Math.min(SEA-3,hull*1.15)/hull;
-      set(this.boat,'transform','translate('+px(X)+' '+SEA+')');set(this.hull,'d',path(ferry?FERRY:HULL,hull)+'Z');
-      set(this.mast,'d',path(ferry?[[.60,-.1],[.60,-.36],[.82,-.36],[.82,-.1]]:[[.42,-.1],[.42,high]],hull));
+      set(this.boat,'transform','translate('+px(X)+' '+SEA+')');set(this.hull,'d',path(ferry&&!model.vee?FERRY:HULL,hull)+'Z');
+      set(this.mast,'d',path(model.vee?[[.79,-.09],[.86,-.25],[.90,-.25],[.93,-.09]]:ferry?[[.60,-.1],[.60,-.36],[.82,-.36],[.82,-.1]]:[[.42,-.1],[.42,high]],hull));
       set(this.furrow,'d',a.dragging&&a.phase==='down'?'M'+(ax-26)+' '+(ay+3)+'q4-3 8 0t8 0 8 0':'');
       const floor=SEA+depth*k;set(this.rule,'d','M10 '+(SEA+3)+'V'+(floor-1).toFixed(1)+'m-2.5-3 2.5 3 2.5-3M7.5 '+(SEA+6)+'l2.5-3 2.5 3');
       const metres=x=>x.toFixed(x<9.95?1:0).replace('.',',')+' m';
