@@ -94,7 +94,7 @@
   // are places over the body: along the back from the hips, up from it, and
   // forward in the boat. 'grip' is the trapeze handle, 'thigh' the near thigh.
   const wireHands=[
-    {aft:[.31,.25,-.06],fore:[.08,.19,.13]},
+    {aft:[.26,.26,-.05],fore:'thigh'},
     {aft:[.36,.27,-.03],fore:[.17,.24,.08]},
     {aft:'grip',fore:'thigh'},
     {aft:'thigh',fore:[.60,.13,.10]}
@@ -338,14 +338,15 @@
 
     const wire=scene.model.racingYacht?(1-hauled)*smooth(((body.degree??poseBlend)-2.05)/.6)*smooth((Math.abs(side)-.4)/.5):0;
     if(wire>0){
-      // Going out and in, each has the aft hand on the trapeze handle, half an
-      // arm up the wire from the hook. Hanging still, they have their own work.
+      // Going out and in, each has a hand on the trapeze handle, half an arm up the
+      // wire from the hook: the helm the forward one, for the aft one steers.
+      // Hanging still, they have their own work.
       const x=scene.mastX-out.pelvis.x,y=scene.rig.mastTop*.67-out.pelvis.y,z=-out.pelvis.z,reach=.44/Math.hypot(x,y,z);
       const grip={x:out.pelvis.x+x*reach,y:out.pelvis.y+y*reach,z:out.pelvis.z+z*reach},hands=wireHands[index]||wireHands[2];
       const climbing=Math.max(smooth(Math.abs(poseRate)*1.4-.15),smooth(Math.abs(sideRate)*1.4-.15));
       wireReach(hands.aft,out,0,grip,wire);
-      wireReach('grip',out,0,grip,wire*climbing);
       wireReach(hands.fore,out,1,grip,wire);
+      wireReach('grip',out,index?0:1,grip,wire*climbing);
     }
     for(let i=0;i<2;i++){
       out.knees[i]=solve(out.hips[i],out.feet[i],body.hips[i],body.knees[i],body.feet[i]);

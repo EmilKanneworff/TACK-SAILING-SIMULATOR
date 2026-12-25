@@ -3860,7 +3860,13 @@ class SailingScene {
     if(m.extraSails)this.updateCruiserSailCloth(s);
     const crewJoints=s.crewJoints;
     const body=crewJoints?.members?.length===m.crewOffsets.length?crewJoints:global.SailingBoats.crewPoseAt(s);
-    this.posePerson(this.person,this.animatedCrewPose(body.members[0],s,0));
+    const helm=this.animatedCrewPose(body.members[0],s,0);
+    if(this.racerTiller){
+      const angle=this.racerTiller.rotation.y,end=this.racerTiller.position.clone().add(this.V(1.02*Math.cos(angle),.12,-1.02*Math.sin(angle)));
+      this.racerTillerExtension.visible=!s.capsized&&!s.recovering;
+      if(helm!==body.members[0])this.rod(this.racerTillerExtension,end,this.grasp(helm,[end])[0]);
+    }
+    this.posePerson(this.person,helm);
     for(const crew of this.racingCrew)this.posePerson(crew.person,this.animatedCrewPose(body.members[crew.index],s,crew.index));
     for(let i=0;i<this.trapezeLines.length;i++){
       const line=this.trapezeLines[i],harness=(i?this.racingCrew[i-1].person:this.person).harness;
@@ -3870,12 +3876,6 @@ class SailingScene {
       this.updateLine(line,[this.foilerMastPoint(this.rig.mastTop*(.66+i*.021),s),harness.position]);
     }
     this.visibleCrewCG=body.cg;this.visibleCrewPose=body;this.updateWaterMask(s,env);
-    if(this.racerTiller){
-      const angle=this.racerTiller.rotation.y;
-      const end=this.racerTiller.position.clone().add(this.V(1.02*Math.cos(angle),.12,-1.02*Math.sin(angle)));
-      this.rod(this.racerTillerExtension,end,this.person.hands[1].position);
-      this.racerTillerExtension.visible=!s.capsized&&!s.recovering;
-    }
     const trimmer=this.racingCrew?.[0]?.person;
     this.sheetTail.visible=Boolean(trimmer);
     if(trimmer){
@@ -4275,6 +4275,16 @@ class SailingScene {
     }
     return motion.pose(this,body,s,index,this.crewBalances[index]);
   }
+  // Close the hands round what runs to them from `ends`, tiller extension first,
+  // and return where each of those stops: the extension a little beyond the fist.
+  grasp(body,ends){
+    const held=ends.map((from,i)=>{
+      const to=body.hands[i],along=this.V(to.x,to.y,to.z).sub(from).normalize();
+      return {...global.SailingCrewMotion.clasp(to,body.elbows[i],along,body.side<0?-1:1),along};
+    });
+    body.knuckles=held.map(q=>q.knuckles);
+    return held.map((q,i)=>this.V(q.bar.x,q.bar.y,q.bar.z).addScaledVector(q.along,i?0:.09));
+  }
   posePerson(person,body){
     const v=point=>this.V(point.x,point.y,point.z);
     const geometry=global.SailingGraphics.crewGeometry(this.T),detailed=this.crewDetail!==false;
@@ -4301,7 +4311,11 @@ class SailingScene {
     if(body.horizonRoll)person.head.rotateOnWorldAxis(this.axisFore,body.horizonRoll);
     person.head.userData.model='MakeHuman';
     person.glasses.visible=detailed;
-    for(const part of person.vestDetails)part.visible=detailed&&!person.detailedVest;
+    for(const part of person.vestDetails){
+      part.visible=detailed&&!person.detailedVest;
+      // Zip and reflectors face inboard on either side, and forward on the way across.
+      if(body.facing===undefined)part.rotation.y=Math.PI/2+(body.side??-1)*Math.PI/2;
+    }
     if(person.detailedVest){
       // The vest faces inboard as the sailor sits out, then towards the bow
       // at midships. The rig retains its own shoulder and hip axes.
@@ -4535,14 +4549,10 @@ class SailingScene {
     let hands=[this.V(-.78,.61,0),this.V(-.12,.65,0)];
     const tillerTip=this.V(m.rudderX+Math.cos(s.rudder)*this.tillerLength,deck+.10,-Math.sin(s.rudder)*this.tillerLength);
     if(body){
-      // Closed hands: the aft one round the tiller extension, the forward one round the sheet.
-      const held=body!==physicalBody&&!(body.helmRelease>0)&&[tillerTip,this.sheetLead.position].map((from,i)=>{
-        const to=body.hands[i],d=this.V(to.x,to.y,to.z).sub(from).normalize();
-        return {...global.SailingCrewMotion.clasp(to,body.elbows[i],d,body.side<0?-1:1),d};
-      });
-      if(held)body.knuckles=held.map(q=>q.knuckles);
+      // The aft hand holds the tiller extension, the forward one the sheet.
+      const held=body!==physicalBody&&!(body.helmRelease>0)&&this.grasp(body,[tillerTip,this.sheetLead.position]);
       this.posePerson(p,body);
-      hands=held?held.map((q,i)=>this.V(q.bar.x,q.bar.y,q.bar.z).addScaledVector(q.d,i?0:.09)):p.hands.map(hand=>hand.position);
+      hands=held||p.hands.map(hand=>hand.position);
       this.visibleCrewCG=body.cg;this.visibleCrewPose=body;
     }
     const restingGrip=this.V(tillerTip.x+.74,deck+.13,tillerTip.z-s.rudder*.48);
