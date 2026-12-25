@@ -1,0 +1,222 @@
+/* Trials of the right side of the dock, see felt.js. */
+body.felt #sailingDock .dock-fittings > :not(#feltDock){display:none!important}
+html:root body.felt #sailingDock .dock-fittings{display:grid;grid-template-columns:minmax(0,1fr)!important;align-content:center;gap:0}
+.felt-dock{--mint:#92eddb;--soft:#b9d2d2;--plate:#a0d0d014;display:grid;gap:8px;min-width:0;color:var(--cream)}
+.felt-dock [hidden]{display:none!important}
+.felt-items{display:grid;grid-template-columns:repeat(var(--n),minmax(0,1fr));gap:6px}
+[data-count="10"] .felt-items{grid-template-columns:repeat(5,minmax(0,1fr))}
+.felt-button{position:relative;min-width:0;padding:0;border:0;background:none;color:var(--cream);font-size:12px;line-height:1.2;touch-action:manipulation;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none}
+.felt-dock button:focus-visible{outline:2px solid var(--orange);outline-offset:2px}
+.felt-icon{display:block;width:24px;height:24px;overflow:visible;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.felt-icon .fill{fill:var(--tint,var(--mint));stroke:var(--tint,var(--mint))}
+.felt-icon .ghost{stroke-width:1;opacity:.5}
+.felt-icon .water{stroke:#6fa9b4;stroke-width:1.2}
+.felt-icon .live{transition:transform .15s linear}
+.felt-dock kbd{padding:0 4px;border:1px solid #6b8a8f;border-radius:4px;color:#c4e0df;font:inherit;font-size:10px;font-weight:500;line-height:14px;white-space:nowrap}
+.felt-text,.felt-value,.felt-note{font-variant-numeric:tabular-nums}
+.felt-note{display:flex;justify-content:space-between;gap:10px;margin:0;color:var(--soft);font-size:11px;line-height:14px;white-space:nowrap}
+.felt-button[data-off] :is(.felt-icon,.felt-name,.felt-text){opacity:.42}
+.felt-button[data-off] kbd{opacity:.5}
+
+/* 1. One calm row of pictures */
+.felt-raekke .felt-button{display:grid;justify-items:center;align-content:start;gap:5px}
+.felt-raekke .felt-face{display:grid;place-items:center;width:100%;max-width:62px;height:52px;border:1px solid var(--line);border-radius:12px;background:var(--plate)}
+.felt-raekke .felt-icon{width:28px;height:28px}
+.felt-raekke .felt-button:hover .felt-face{border-color:#73a5a7}
+.felt-raekke .felt-button:is([data-on],:active) .felt-face{--tint:#0d5a55;background:var(--mint);border-color:var(--mint);color:#092833}
+.felt-raekke .felt-button[data-open] .felt-face{box-shadow:0 0 0 2px #0b2232,0 0 0 4px var(--mint)}
+.felt-raekke .felt-button[data-off] .felt-face{border-style:dashed;background:none}
+.felt-under{display:flex;align-items:center;justify-content:center;gap:5px;min-height:16px;white-space:nowrap}
+.felt-raekke .felt-text{min-height:14px;color:var(--mint);font-size:11px;font-weight:600;line-height:14px;white-space:nowrap}
+.felt-raekke [data-count="10"] .felt-items{gap:7px 6px}
+.felt-raekke [data-count="10"] .felt-face{height:40px;max-width:none;border-radius:10px}
+.felt-raekke [data-count="10"] .felt-icon{width:24px;height:24px}
+.felt-raekke [data-count="10"] .felt-button{gap:3px}
+.felt-raekke [data-count="10"] .felt-text{display:none}
+
+/* 2. The boat from the side */
+.felt-boat{position:relative;display:grid;grid-template-columns:minmax(0,1fr) minmax(150px,184px) minmax(0,1fr);height:156px}
+.felt-side{position:relative;z-index:1;display:grid;grid-auto-rows:minmax(0,1fr);gap:5px;align-content:stretch;min-width:0}
+.felt-picture{position:relative}
+.felt-picture svg{display:block;width:100%;height:156px;overflow:visible}
+.felt-picture .felt-note{position:absolute;inset:auto 0 1px;flex-wrap:wrap;justify-content:center;gap:0 9px;font-size:10.5px;line-height:13px;color:#dcebea}
+[data-half="5"] .felt-picture .felt-note{inset:0 0 3px;align-content:flex-end;pointer-events:none}
+[data-half="5"] .felt-note span:first-child{position:absolute;left:19%;top:calc(50% + 12px)}
+.felt-baad .felt-button{display:grid;grid-template-columns:minmax(0,1fr) auto;align-content:center;align-items:center;gap:2px 5px;padding:0 9px;border:1px solid var(--line);border-radius:9px;background:#0f2b38;text-align:start}
+.felt-baad .felt-button:is(:hover,[data-hover],[data-open]){border-color:var(--mint)}
+.felt-baad .felt-button:is([data-on],:active){background:var(--mint);border-color:var(--mint);color:#092833}
+.felt-baad .felt-button[data-on] kbd{border-color:#0928334d;color:#17474a}
+.felt-baad .felt-button[data-off]{border-style:dashed;background:none}
+.felt-baad .felt-name{font-size:13px;font-weight:600;white-space:nowrap}
+.felt-baad .felt-text{grid-column:1/-1;overflow:hidden;color:var(--mint);font-size:11.5px;white-space:nowrap}
+.felt-baad .felt-button[data-on] .felt-text{color:#17474a}
+.felt-baad .felt-text:empty{display:none}
+.felt-boat[data-half="5"],.felt-boat[data-half="5"] .felt-picture svg{height:160px}
+[data-half="5"] .felt-side{gap:4px}
+[data-half="5"] .felt-text{display:none}
+.felt-baad [data-half="5"] .felt-name{font-size:12px}
+.felt-ties{position:absolute;inset:0;pointer-events:none}
+.felt-ties svg{display:block;width:100%;height:100%;overflow:visible}
+.felt-ties path{fill:none;stroke:#7ae4cf;stroke-width:1;opacity:.55}
+.felt-ties circle{fill:#0b2232;stroke:#7ae4cf;stroke-width:1.3}
+.felt-picture .sea{fill:#1d4653;opacity:.45}
+.felt-picture .wave{stroke:#6fa9b4;stroke-width:1.2}
+.felt-picture .hull{fill:#2a4a56;stroke:#d6e6e4;stroke-width:1.5;stroke-linejoin:round}
+.felt-picture .mast{fill:none;stroke:#d6e6e4;stroke-width:1.8;stroke-linecap:round}
+.felt-picture .full{fill:none;stroke:#8fb1b5;stroke-width:1;stroke-dasharray:3 3}
+.felt-picture .sail{fill:#92eddb59;stroke:#92eddb;stroke-width:1.3;stroke-linejoin:round;transform:scale(calc(.55 + .45*var(--v,1)))}
+.felt-picture .jib{fill:#a0d0d026;stroke:#8fb1b5;stroke-width:1.1;stroke-linejoin:round}
+.felt-picture .touch{fill:transparent}
+.felt-picture .ink{fill:#d6e6e4}
+.felt-picture :is(.body,.hook,.line){fill:none;stroke:#d6e6e4;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}
+.felt-picture .wide{fill:none;stroke:transparent;stroke-width:12}
+.felt-picture .shaft{stroke:#8fb1b5;stroke-width:1.6}
+.felt-picture .chain{fill:none;stroke:var(--mint);stroke-width:1.4;stroke-dasharray:2.5 2;opacity:0}
+.felt-picture .hook{stroke-width:2}
+.felt-picture .drop{transition:transform .6s}
+.felt-picture[data-anchored] .chain{opacity:1}
+.felt-picture[data-anchored] .drop{transform:translateY(42px)}
+.felt-picture .move{transform:translateY(calc((1 - var(--v,1))*-28px))}
+.felt-picture .lift{transform:rotate(calc((1 - var(--v,0))*96deg))}
+.felt-picture .beam{fill:#ffe9a8;opacity:0}
+.felt-picture [data-on] .beam{opacity:.75}
+.felt-picture :is([data-on],[data-hover]) .ink{fill:var(--mint)}
+.felt-picture :is([data-on],[data-hover]) :is(.body,.hook,.line){stroke:var(--mint)}
+.felt-picture [data-hover] .sail{fill:#92eddb99}
+.felt-picture [data-off]{opacity:.45}
+.felt-picture .hot{cursor:pointer}
+.felt-picture[data-engine] :is(.sail,.jib,.full,[data-part=trim]){display:none}
+
+/* 3. Cards with one figure each */
+.felt-kort .felt-items{grid-template-columns:repeat(3,minmax(0,1fr));gap:7px}
+.felt-kort [data-count="10"] .felt-items{grid-template-columns:repeat(5,minmax(0,1fr));gap:6px}
+.felt-kort [data-count="4"] .felt-items{grid-template-columns:repeat(2,minmax(0,1fr))}
+.felt-kort .felt-button{display:grid;align-content:space-between;height:74px;padding:8px 10px;overflow:hidden;border:1px solid var(--line);border-radius:10px;background:var(--plate);text-align:start}
+.felt-kort .felt-button:is(:hover,[data-open]){border-color:var(--mint)}
+.felt-kort .felt-button:is([data-on],:active){--tint:#0d5a55;background:var(--mint);border-color:var(--mint);color:#092833}
+.felt-kort .felt-button[data-on] :is(kbd,.felt-caption){border-color:#0928334d;color:#17474a}
+.felt-kort .felt-button[data-off]{border-style:dashed;background:none}
+.felt-top{display:flex;align-items:center;gap:6px;color:var(--soft);white-space:nowrap}
+.felt-kort .felt-button[data-on] .felt-top{color:#17474a}
+.felt-value{display:flex;align-items:baseline;gap:5px;white-space:nowrap}
+.felt-kort .felt-text{font-size:21px;font-weight:650;line-height:1.1}
+.felt-caption{color:var(--soft);font-size:10.5px}
+.felt-kort .felt-top kbd{margin-inline-start:auto}
+.felt-kort .felt-face .felt-icon{width:17px;height:17px}
+.felt-kort [data-count="10"] .felt-button{height:58px;padding:6px 7px}
+.felt-kort [data-count="10"] .felt-text{font-size:15px}
+.felt-kort [data-count="10"] :is(.felt-face,.felt-caption){display:none}
+.felt-kort [data-count="10"] .felt-top{gap:3px;font-size:11px}
+.felt-kort [data-count="10"] kbd{padding:0 3px}
+
+/* 4. One large button that holds the rest */
+.felt-now{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:6px}
+.felt-now .felt-button,.felt-pose{display:flex;align-items:center;justify-content:center;gap:7px;height:42px;padding:0 6px;border:1px solid var(--line);border-radius:10px;background:var(--plate);color:var(--cream);font-size:13px;white-space:nowrap}
+.felt-udstyr .felt-now .felt-icon{width:20px;height:20px}
+.felt-udstyr .felt-under{gap:6px}
+.felt-udstyr [data-count="10"] .felt-chips i{padding-inline:6px;font-size:11px}
+.felt-udstyr .felt-now .felt-text{display:none}
+.felt-pose[aria-pressed=true],.felt-udstyr .felt-button:is([data-on],:active){--tint:#0d5a55;background:var(--mint);border-color:var(--mint);color:#092833;font-weight:650}
+.felt-udstyr .felt-button[data-on] kbd{border-color:#0928334d;color:#17474a}
+.felt-pose:disabled{opacity:.45}
+.felt-main{display:flex;gap:6px}
+.felt-big{display:flex;flex:1;align-items:center;gap:11px;min-width:0;height:66px;padding:0 14px;border:1px solid #7ae4cf80;border-radius:12px;background:#1b4250;color:var(--cream);font-size:16px;text-align:start}
+.felt-big:is(:hover,[aria-expanded=true]){border-color:var(--mint);background:#235662}
+.felt-big>.felt-icon{flex:none;width:28px;height:28px}
+.felt-big .gear-caret{margin-inline-start:auto;width:12px;height:9px}
+.felt-chips{display:flex;flex:1;flex-wrap:wrap;gap:4px;min-width:0;max-height:46px;overflow:hidden}
+.felt-chips i{padding:1px 8px;border:1px solid #6b8a8f;border-radius:10px;color:var(--soft);font-size:11.5px;font-style:normal;line-height:16px;white-space:nowrap}
+.felt-chips i[data-on]{background:var(--mint);border-color:var(--mint);color:#092833;font-weight:600}
+.felt-udstyr .felt-main .felt-button{display:grid;flex:0 0 74px;justify-items:center;align-content:center;gap:4px;height:66px;border:1px solid var(--line);border-radius:12px;background:var(--plate)}
+.felt-udstyr .felt-main .felt-button:hover{border-color:#73a5a7}
+.felt-udstyr .felt-main .felt-text{display:none}
+.felt-udstyr .felt-button[data-off]{border-style:dashed}
+/* What it holds: tabs, and one line for each thing */
+.felt-sheet{display:grid;gap:10px;width:min(470px,calc(100vw - 40px))}
+.felt-tabs{display:flex;gap:4px;border-bottom:1px solid var(--line)}
+.felt-tabs button{display:flex;align-items:center;justify-content:center;gap:6px;flex:1 1 auto;padding:7px 4px 9px;border:0;border-bottom:2px solid transparent;background:none;color:#b9d2d2;font-size:13px;white-space:nowrap}
+.felt-tabs button[aria-selected=true]{border-color:#92eddb;color:#fff;font-weight:650}
+.gear-fold .felt-sheet kbd{padding:0 4px;border:1px solid #6b8a8f;border-radius:4px;color:#c4e0df;font:inherit;font-size:10px;font-weight:500;line-height:14px}
+.felt-rows{display:grid;gap:2px}
+.felt-row{display:grid;grid-template-columns:132px minmax(0,1fr) 84px;align-items:center;gap:12px;min-height:42px;padding:0 6px;border-radius:8px;font-size:13px}
+.felt-row:nth-child(odd){background:#a0d0d00d}
+.felt-row output{text-align:end;color:var(--cream);font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap}
+.felt-row[data-off] :is(.felt-row-name,.felt-switch,.felt-choice,input){opacity:.42}
+.felt-row input{width:100%;height:5px;margin:0;background:linear-gradient(to right,#7be3ce var(--fill,0%),#41626c var(--fill,0%))}
+.felt-choice{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:4px}
+.felt-choice button{min-width:0;height:32px;padding:0 4px;border:1px solid var(--line);border-radius:7px;background:#a0d0d014;color:var(--cream);font-size:12px;white-space:nowrap}
+.felt-choice button[aria-pressed=true]{background:#92eddb;border-color:#92eddb;color:#092833;font-weight:650}
+.felt-switch{justify-self:end;width:46px;height:26px;padding:3px;border:1px solid #6b8a8f;border-radius:14px;background:#0f2b38}
+.felt-switch i{display:block;width:18px;height:18px;border-radius:50%;background:#b9d2d2;transition:transform .12s}
+.felt-switch[aria-checked=true]{background:#92eddb;border-color:#92eddb}
+.felt-switch[aria-checked=true] i{background:#0d5a55;transform:translateX(20px)}
+.felt-esc{margin:0;color:#b9d2d2;font-size:11.5px}
+
+/* 5. Round dials without a frame */
+.felt-skiver .felt-items{gap:7px 4px}
+.felt-skiver .felt-button{display:grid;justify-items:center;gap:3px}
+.felt-ring{position:relative;display:grid;place-items:center;align-content:center;width:100%;max-width:72px;aspect-ratio:1}
+.felt-ring>svg{position:absolute;inset:0;width:100%;height:100%;fill:none;stroke-width:4.5;stroke-linecap:round}
+.felt-ring .track{stroke:#29505c}
+.felt-ring .arc{stroke:var(--mint);stroke-dasharray:var(--arc,0) 200}
+.felt-skiver .felt-button[data-empty] .arc,.felt-skiver .felt-button:not([style]) .arc{opacity:0}
+.felt-ring .felt-text{font-size:17px;font-weight:650;line-height:1;white-space:nowrap}
+.felt-ring .felt-text:empty,.felt-unit:empty{display:none}
+.felt-skiver [data-id=crew] .felt-text{font-size:13px}
+.felt-unit{color:var(--soft);font-size:10.5px;line-height:1.1}
+.felt-skiver .felt-face{display:grid;place-items:center;width:60%;aspect-ratio:1;border-radius:50%}
+.felt-skiver .felt-face .felt-icon{width:62%;height:62%}
+.felt-skiver .felt-button[data-figure] .felt-face{position:absolute;bottom:-3%;width:26%}
+.felt-skiver .felt-button[data-figure] .felt-face .felt-icon{width:100%;height:100%;stroke-width:2.2}
+.felt-skiver .felt-button:is(:hover,[data-open]) .track{stroke:#4c7c88}
+.felt-skiver .felt-button[data-on] :is(.felt-text,.felt-name){color:var(--mint)}
+.felt-skiver .felt-button:is([data-on],:active):not([data-figure]) .felt-face{--tint:#0d5a55;background:var(--mint);color:#092833}
+.felt-skiver .felt-button[data-off] .felt-ring{opacity:.45}
+.felt-skiver [data-count="10"] .felt-ring{max-width:47px}
+
+/* A narrow dock: the letters go first, and then the smaller words */
+.felt-dock{container-type:inline-size}
+@container (max-width:400px){
+ .felt-dock kbd{display:none}
+ .felt-caption{font-size:10px}
+ .felt-value{gap:4px}
+ .felt-kort .felt-items,.felt-raekke .felt-items{gap:5px}
+ .felt-kort .felt-button{padding-inline:8px}
+ .felt-kort .felt-text{font-size:17px}
+ .felt-kort [data-id=crew] .felt-caption{display:none}
+ .felt-kort [data-count="10"] .felt-text{font-size:13.5px}
+ .felt-big>.felt-icon,.felt-chips i:not([data-on]){display:none}
+ .felt-big{padding-inline:12px;gap:9px}
+ .felt-udstyr .felt-main .felt-button{flex-basis:58px}
+ .felt-udstyr .felt-now .felt-icon{width:18px;height:18px}
+}
+@container (max-width:330px){
+ .felt-dock :is(.felt-name,.felt-under){font-size:11px;letter-spacing:-.2px}
+ .felt-kort .felt-caption,.felt-kort [data-count="10"] .felt-icon{display:none}
+ .felt-boat{grid-template-columns:minmax(0,1fr) 140px minmax(0,1fr)}
+ .felt-baad .felt-button{padding-inline:6px}
+ .felt-udstyr .felt-now .felt-button{gap:4px;padding:0 2px}
+ .felt-kort [data-count="10"] .felt-text{font-size:12px;letter-spacing:-.2px}
+ .felt-kort [data-count="10"] .felt-button{padding-inline:5px}
+}
+@media(max-width:480px){
+ .felt-row{grid-template-columns:76px minmax(0,1fr) 62px;gap:6px;font-size:12px}
+ .felt-choice button{padding:0;font-size:11px;letter-spacing:-.2px}
+}
+
+/* Phones: every button is at least 44 high, and the letters go */
+@media(pointer:coarse){.felt-dock kbd,.gear-fold .felt-sheet kbd,.felt-esc{display:none}}
+@media(pointer:coarse) and (max-width:1000px){
+ .felt-kort .felt-button{height:58px;padding:6px 9px}
+ .felt-kort [data-count="10"] .felt-button{height:50px}
+ .felt-boat{height:150px;grid-template-columns:minmax(0,1fr) 150px minmax(0,1fr)}
+ .felt-picture svg{height:150px}
+ .felt-boat[data-half="5"]{height:236px}
+ .felt-boat[data-half="5"] .felt-picture svg{height:236px}
+ .felt-now .felt-button,.felt-pose{height:46px}
+ .felt-row{grid-template-columns:76px minmax(0,1fr) 62px;gap:6px;min-height:50px}
+ .felt-choice button{height:44px;padding:0;font-size:11.5px}
+ .felt-tabs button{min-height:44px}
+ .felt-switch{height:32px;width:52px}.felt-switch i{width:24px;height:24px}
+ body.lever-mode:not(.dock-open) .felt-dock :is([data-id=lights],[data-id=searchlight],[data-id=horn],[data-id=harbour],[data-id=details],.felt-note){display:none}
+}
