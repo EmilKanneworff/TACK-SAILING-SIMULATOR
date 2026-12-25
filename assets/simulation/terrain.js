@@ -295,9 +295,11 @@ function dockClear(x,y,radius){
 function docksNear(x,y){
  return dockGrid.get(key(cell(x),cell(y)))?.filter(e=>e.id!=='moored');
 }
+// Every hull meets a quay with circles at least this wide.
+const dockRadius=c=>clamp(.19*c.beam,.26,.88);
 function dockContact(s,c,out,edges){
  const P=g.SailPhysics,axis=P.axes(s.theta),mass=c.mass*(s.massScale||1);
- const ferry=c.kind==='motor',gear=g.SailingGear,offsets=c.hullOffsets||[0],share=mass/(5*offsets.length),radius=clamp(.19*c.beam,.26,.88),dt=P.CONFIG.fixedDt;
+ const ferry=c.kind==='motor',gear=g.SailingGear,offsets=c.hullOffsets||[0],share=mass/(5*offsets.length),radius=dockRadius(c),dt=P.CONFIG.fixedDt;
  // The strongest contact this step, and the work done on the hull itself.
  let blow=null,work=0,total=0;
  const push=(p,nx,ny,force)=>{
@@ -415,6 +417,6 @@ function contact(s,c,env={}){
  if(c.vee&&out.point){out.roll-=6*c.rollInertia*(s.heelRate||0);out.pitch-=5*c.pitchInertia*(s.pitchRate||0);out.yaw-=2.5*c.yawInertia*(s.omega||0);}
  return out;
 }
-g.SailingWorld={shownHeight,ISLANDS,LANDMARKS,dockClear,docksNear,mooringsNear,mooringsOf:id=>moorings.get(id)||NONE,ROADS:DATA.roads||[],bounds:areaBounds,version:DATA.version,radius,islandSample,shorePoint,sample,heightAt,seabedDepth,contact};
+g.SailingWorld={shownHeight,ISLANDS,LANDMARKS,dockClear,dockRadius,docksNear,mooringsNear,mooringsOf:id=>moorings.get(id)||NONE,ROADS:DATA.roads||[],bounds:areaBounds,version:DATA.version,radius,islandSample,shorePoint,sample,heightAt,seabedDepth,contact};
 
 });

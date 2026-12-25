@@ -544,6 +544,33 @@ test('moored boats drift a little on lines that end at a bollard, a ring or a pi
   }
 });
 
+test('every boat that can moor is hauled square to the jetty, and only swings a little in the gusts', () => {
+  const [ax, ay, bx, by] = [-23.2, 116.5, 3.5, 139.4], len = Math.hypot(bx - ax, by - ay), u = { x: (bx - ax) / len, y: (by - ay) / len };
+  for (const id of ['yacht', 'dinghy', 'laser', 'ac75', 'ac72', 'rib']) {
+    assert.ok(Gear.has(id, 'berth'), id);
+    // She comes in three degrees askew and most of a metre off.
+    const c = sim.profiles.get(id), off = 1 + (c.hullOffsets?.at(-1) ?? 0) + sim.profiles.sideBeamAt(c, 0) + .8, k = len * .5;
+    const start = { x: ax + u.x * k + u.y * off, y: ay + u.y * k - u.x * off, theta: Math.atan2(-u.y, -u.x) + 3 * D };
+    const control = { ...bare, crewPose: 1, gear: { berth: true, fenders: true } }, askew = s => P.wrap(s.theta - Math.atan2(-u.y, -u.x)) / D;
+    const lie = (wind, gusts, seconds) => {
+      const boat = launch(id, wind, start, { direction: 250, gusts, waveHeight: .04, chop: .2, shelter: true });
+      let turned = start.theta;
+      // The lines turn her: her heading only moves as fast as she swings.
+      const swings = s => { assert.ok(Math.abs(P.wrap(s.theta - turned)) <= Math.abs(s.omega) / 60 + .0008, id + ' is not put straight'); turned = s.theta; };
+      sail(boat, seconds - 40, control, swings);
+      assert.equal(Gear.read(boat.s, boat.env).berth.phase, 'fast', id);
+      const seen = [];
+      sail(boat, 40, control, s => { swings(s); seen.push(askew(s)); });
+      return { mean: seen.reduce((sum, v) => sum + v, 0) / seen.length, low: Math.min(...seen), high: Math.max(...seen) };
+    };
+    const calm = lie(2.6, .12, 80);
+    assert.ok(Math.abs(calm.mean) < 1, id + ' lies ' + calm.mean.toFixed(2) + ' degrees askew');
+    if (id !== 'yacht' && id !== 'dinghy') continue;
+    const gusty = lie(6, .6, 80), swing = gusty.high - gusty.low;
+    assert.ok(swing > .02 && swing < 4 && Math.abs(gusty.mean) < 1.5, id + ' swings ' + JSON.stringify(gusty));
+  }
+});
+
 test('the ferry lies quietly at her quay, on two lines that lift as she drifts off', () => {
   for (const id of ['faaborg-havn', 'bjorno-havn', 'dyreborg-havn']) {
     const ferry = sim.terrain.mooringsOf(id).filter(q => q.ferry);

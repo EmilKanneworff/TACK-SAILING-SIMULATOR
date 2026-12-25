@@ -66,6 +66,9 @@ const FENDER={
  yacht:{across:.25,length:.76,at:[-.32,-.13,.05,.21]},
  ferry:{across:.35,length:1,at:[-.36,-.14,.08,.27]}
 };
+// How far she can stir from the quay before her lines hold, as a share of her
+// length: a hand's breadth for ten metres.
+const PLAY=.01;
 // How long the crew hauls before they say what is wrong.
 const BERTH_SECONDS=25;
 // Where each line leaves the boat and how far along the quay it leads, as shares
@@ -600,9 +603,11 @@ function nearestDock(s,c){
  }
  if(best){
   // How far the bow is turned out from the edge, as a sine. A pile has no edge.
-  const {dx,dy,len2,what}=best.edge;delete best.edge;
+  const {dx,dy,len2,half:rim,what}=best.edge,run=(Math.sign(dx*a.fx+dy*a.fy)||1)/Math.sqrt(len2);delete best.edge;
   best.distance=Math.max(0,best.distance);
-  best.bowOut=what==='pile'?0:Math.sign(dx*a.fx+dy*a.fy)*(dx*a.rx+dy*a.ry)*best.side/Math.sqrt(len2);
+  best.bowOut=what==='pile'?0:run*(dx*a.rx+dy*a.ry)*best.side;
+  // Which way the edge runs, seen from her stern, and how thick it is.
+  if(what!=='pile')best.edge={x:dx*run,y:dy*run,half:rim};
  }
  return best;
 }
@@ -663,6 +668,21 @@ function berthOrder(s,c,g,env,order,dt){
   if(target&&gapTo(s,point,target)<reach)b.lines.push({from:point,...(cleat?{cleat:{x,y:c.deckY+cleat.rise+.05,z:b.side*(rail-.17)}}:{}),to:{x:target.x,y:target.y,height:target.height},rest:gapTo(s,point,target),breast:next<2,tension:0});
  }
 }
+// How far from her middle the quay is when she lies along it: against fenders
+// that give a little, or against the hull itself.
+function berthOff(c,g){
+ const hull=(c.hullOffsets?.at(-1)??0)+Math.max(world().dockRadius(c),...[-.42,-.22,0,.22,.42].map(f=>root.SailingBoats.sideBeamAt(c,f*c.length)));
+ return g.fenders>.8&&FENDER[c.id]?Math.max(hull,...fenderPlaces(c).map(p=>p.beam+.9*FENDER[c.id].across)):hull;
+}
+// The place the crew wants her in: alongside, where she came in. In a corner it
+// stays along the quay the first line went to.
+function berthPlace(s,c,g,dock,last){
+ const {x,y,half}=dock.edge,off=(half+berthOff(c,g))*dock.side;
+ if(last&&x*Math.cos(last.theta)+y*Math.sin(last.theta)<.9)return last;
+ // The nearest point of the edge, moved along it until it is abeam of her.
+ const along=(s.x-dock.x)*x+(s.y-dock.y)*y;
+ return {x:dock.x+along*x-y*off,y:dock.y+along*y+x*off,theta:Math.atan2(y,x)};
+}
 // Why the lines cannot bring her in.
 function hindrance(s,dock,touch){
  const w=s.wind||{},dx=dock.x-s.x,dy=dock.y-s.y,d=Math.hypot(dx,dy)||1;
@@ -673,31 +693,44 @@ function berthLoad(s,c,g,frame,dt,pull){
  const b=g.berth;if(!b)return;
  const dock=b.off==null?nearestDock(s,c):null;
  if(b.lines.some(l=>gapTo(s,l.from,l.to)>l.rest+c.length+15)){delete g.berth;return;}
- // Alongside is against the fenders or the quay itself, or within a step of it
- // where the hull is kept off by its own shape.
- const lying=dock&&(dock.distance<.35+(g.fenders?FENDER[c.id].across*.6:0)||s.ground?.dockId===dock.id&&dock.distance<.6);
- const late=b.time>BERTH_SECONDS,square=lying&&(Math.abs(dock.bowOut)<.06||late);
+ // Where along the quay she stops is settled with the last line.
+ if(b.phase==='taking'&&dock?.edge&&!(b.place&&b.made===LINE_ORDER.length))b.place=berthPlace(s,c,g,dock,b.place);
+ // Alongside is a hand from the place where the quay or the fenders keep her, or
+ // where she touches.
+ const q=b.place,off=q?Math.abs((q.x-s.x)*Math.sin(q.theta)-(q.y-s.y)*Math.cos(q.theta)):dock?.distance;
+ const lying=dock&&(off<.15||s.ground?.dockId===dock.id&&dock.distance<.6);
+ const late=b.time>BERTH_SECONDS,square=lying&&(Math.abs(q?Math.sin(s.theta-q.theta):dock.bowOut)<.015&&Math.abs(s.omega||0)<.006||late);
+ // How long a line is with her lying alongside.
+ const fitOf=l=>b.place?Math.max(.6,gapTo({...s,...b.place},l.from,l.to)):gapTo(s,l.from,l.to);
  for(const l of b.lines){
   l.tension=tether(s,c,frame,l.from,l.to,l.rest,pull);
   if(b.phase!=='taking'||b.off!=null)continue;
-  // The crew hauls her in on bow and stern lines and takes up the springs. Once
-  // she touches, they haul only the end that is out and ease the other.
-  const distance=gapTo(s,l.from,l.to),out=lying?late?0:dock.bowOut*Math.sign(l.from.x):1;
-  if(l.breast&&out>.03&&l.tension<LINE[c.id][1])l.rest=Math.max(.6,Math.min(l.rest,distance+.02)-.25*dt);
-  else if(l.breast&&out<-.03)l.rest=Math.min(l.rest+.25*dt,Math.max(l.rest,distance+.05));
-  else if(!l.breast)l.rest=Math.min(l.rest,distance+.08);
+  // The crew hauls in or eases every line until it is as long as it is with her
+  // lying alongside, stretch and all: they lead along the quay more than across
+  // it, so a hand too much lets her swing out three. Springs only hand-tight.
+  const now=gapTo(s,l.from,l.to),fit=fitOf(l);
+  if(now<=fit)l.rest=move(l.rest,Math.min(fit,now+.02)-Math.max(0,now-l.rest),.25*dt);
+  else if(l.tension<LINE[c.id][1]*(l.breast?1:.1))l.rest=Math.max(.6,Math.min(l.rest,now+.02)-.25*dt);
  }
  if(b.phase==='fast'){
   // Blown or pushed off again, she is no longer made fast alongside.
   if(dock&&dock.distance<1.2)return;
-  b.phase='taking';b.time=0;
+  b.phase='taking';b.time=0;delete b.place;
  }
  // Keels and foil arms knock on a bank rather than rest on it.
  if(s.ground?.contact)b.touch={on:s.ground.dockId?'dock':'bed',left:10};
  else if(b.touch&&(b.touch.left-=dt)<=0)delete b.touch;
  b.reason=late&&dock&&!lying?hindrance(s,dock,b.touch?.on):null;
  if(dock&&b.made===LINE_ORDER.length&&b.lines.length&&(square||late&&dock.distance<.6)&&speedOf(s)<.12){
-  b.phase='fast';b.reason=null;for(const l of b.lines)l.rest=Math.max(.6,gapTo(s,l.from,l.to)+.05);
+  b.phase='fast';b.reason=null;
+  // The last slack is taken up, and she is belayed with a little play to stir
+  // out from the quay: less slack the more a line leads along it.
+  const a=root.SailPhysics.axes(s.theta);
+  for(const l of b.lines){
+   const p=root.SailPhysics.bodyPoint(s,l.from),now=gapTo(s,l.from,l.to);
+   l.rest=Math.min(l.rest,Math.max(now,fitOf(l)))+PLAY*c.length*Math.abs((l.to.x-p.x)*a.rx+(l.to.y-p.y)*a.ry)/Math.max(.6,now);
+  }
+  delete b.place;
  }
 }
 
