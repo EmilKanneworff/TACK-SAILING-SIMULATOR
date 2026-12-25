@@ -46,20 +46,24 @@
       if(scene.model.sailboard)this.splash(scene,s,a,env);this.throwDrops(scene,s,a,V,dt,list,env);
     }
     // The sailor and the rig hit the water each at their own moment and place.
-    // How much they throw up depends on how hard they come down.
+    // How much they throw up depends on how hard they come down: slung over the
+    // nose at 20 knots, ten square metres of cloth raise a wall of water.
     splash(scene,s,a,env){
-      const m=s.motor||{},F=m.fly,seen=this.fell??={},wind=s.wind||{vx:0,vy:0};
+      const m=s.motor||{},F=m.fly,seen=this.fell??={},wind=s.wind||{vx:0,vy:0},fast=smooth(4,12,F?.way||0),on={x:F?(s.vx+F.vx)*.35:0,y:F?(s.vy+F.vy)*.35:0},LAYERS=[[.16,1.5,.34],[.36,1.15,.30],[.66,.85,.23],[1,.55,.13]];
       if(m.act!=='fall'){seen.body=seen.rig=false;return;}
       const crown=(x,y,hit,round,n)=>{
-        const h=scene.P.waveHeightAt(x,y,s.time,env),up=clamp(1.1+.92*hit,1.5,5.6),out=.8+.46*hit;
-        for(let i=0;i<round;i++){const e=(i+.5*(round>4))/round*Math.PI*2,cx=Math.cos(e),cy=Math.sin(e),uneven=.7+.45*Math.abs(Math.sin(i*2.3+hit*7));
-          scene.shedDrops(s,{x:x+cx*.22,y:y+cy*.22,h:h+.05,vx:cx*out+(F?F.vx*.35:0),vy:cy*out+(F?F.vy*.35:0),vh:up*uneven,ax:wind.vx*.12,ay:wind.vy*.12,strength:clamp(.35+hit*.12,.4,1),heft:.95},n/round,.35);}
+        const h=scene.P.waveHeightAt(x,y,s.time,env),up=clamp(1.0+1.05*hit,1.5,9),out=.8+.46*hit;
+        // Most of it goes out low, and only a little of it to the top, so it stays
+        // widest at the water and falls together from above.
+        for(let i=0;i<round;i++){const e=(i+.5*(round>4))/round*Math.PI*2,cx=Math.cos(e),cy=Math.sin(e);
+          for(const [high,far,share] of LAYERS){const uneven=.75+.5*Math.abs(Math.sin(i*2.3+hit*7+high*5));
+            scene.shedDrops(s,{x:x+cx*.22,y:y+cy*.22,h:h+.02,vx:cx*out*far+on.x,vy:cy*out*far+on.y,vh:up*high*uneven,ax:wind.vx*.12,ay:wind.vy*.12,strength:clamp(.35+hit*.12,.4,1),heft:.95},n*share/round,.35);}}
         scene.addImpactFoam?.({x,y,height:h,depth:.05,closing:hit,dirX:0,dirY:0,driftX:s.vx*.2,driftY:s.vy*.2,waterX:s.waterX||0,waterY:s.waterY||0,relativeX:0,relativeY:0},s.time,clamp(hit*.35,.5,2));
       };
-      if(!seen.body&&F?.wet){seen.body=true;crown(s.x+F.x,s.y+F.y,F.hit||3,9,170);}
+      if(!seen.body&&F?.wet){seen.body=true;crown(s.x+F.x,s.y+F.y,F.hit||3,9,90+90*(F.hit||3));}
       if(!seen.rig&&(m.rig?.wet||0)>.8){
         seen.rig=true;const B=global.SailingBoard,c=scene.model,f=B.frame(m.rig);
-        for(const [high,aft] of [[1.2,.2],[2.3,.1],[3.4,0],[4.3,0],[1.5,1.2],[1.6,1.9]]){const p=scene.P.bodyPoint(s,B.onRig(c,f,high,aft));crown(p.x,p.y,.9+.55*high*.6,4,16);}
+        for(const [high,aft] of [[1.2,.2],[2.3,.1],[3.4,0],[4.3,0],[1.5,1.2],[1.6,1.9]]){const p=scene.P.bodyPoint(s,B.onRig(c,f,high,aft));crown(p.x,p.y,(1.1+.42*high)*(.8+1.1*fast),4,20+80*fast);}
       }
     }
     // The edge where the bottom leaves the water, from the front of the wet part
