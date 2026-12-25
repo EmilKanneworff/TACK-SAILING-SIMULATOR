@@ -666,29 +666,46 @@ test('releasing the manual gennaker sheet spills its load while the sail stays h
 });
 
 test('the Laser pitches more often and far harder in pure chop than in long swell', () => {
-  const sim = createSimulation(), P = sim.physics;
+  const sim = createSimulation(), P = sim.physics, starts = [-9500, -10500, -12000];
   const pitching = chop => {
     const field = { boatId: 'laser', shelter: false, speed: 10, direction: 270,
       waveHeight: 1, chop, gusts: 0, autoBalance: false };
-    const boat = sim.createBoat('laser', { x: 0, y: -9500, vx: -2.5, vy: 0,
-      theta: Math.PI, boom: 0, sheet: 0, crewPose: 1 }, field);
-    let turns = 0, previousSign = 0, square = 0;
-    for (let tick = 0; tick < 1800; tick++) {
-      const steer = P.clamp(P.wrap(boat.theta - Math.PI) * 2 + boat.omega * .9, -1, 1);
-      sim.stepBoat(boat, { steer, steerDigital: false, crewPose: 1 }, field, sim.fixedDt);
-      if (tick >= 120) square += boat.pitchRate ** 2 / 1680;
-      if (Math.abs(boat.pitchRate) < .015) continue;
-      const sign = Math.sign(boat.pitchRate);
-      if (previousSign && sign !== previousSign) turns++;
-      previousSign = sign;
+    let turns = 0, square = 0, tilting = 0;
+    for (const y of starts) {
+      const boat = sim.createBoat('laser', { x: 0, y, vx: -2.5, vy: 0,
+        theta: Math.PI, boom: 0, sheet: 0, crewPose: 1 }, field);
+      let previousSign = 0, tilt = 0;
+      for (let tick = 0; tick < 1800; tick++) {
+        const steer = P.clamp(P.wrap(boat.theta - Math.PI) * 2 + boat.omega * .9, -1, 1);
+        sim.stepBoat(boat, { steer, steerDigital: false, crewPose: 1 }, field, sim.fixedDt);
+        // The straight line that fits the water best along her waterline.
+        const now = { ...field, waveCurrent: boat.seaState, waveCurrentRate: boat.seaStateRate, waveProfile: boat.waveProfile };
+        let rise = 0, run = 0;
+        for (let i = -5; i <= 5; i++) {
+          const x = i * .38;
+          rise += x * P.waveHeightAt(boat.x + x * Math.cos(boat.theta), boat.y + x * Math.sin(boat.theta), boat.time, now); run += x * x;
+        }
+        const last = tilt; tilt = rise / run;
+        if (tick >= 120) { square += boat.pitchRate ** 2; tilting += ((tilt - last) * 60) ** 2; }
+        if (Math.abs(boat.pitchRate) < .015) continue;
+        const sign = Math.sign(boat.pitchRate);
+        if (previousSign && sign !== previousSign) turns++;
+        previousSign = sign;
+      }
+      assert.ok(!boat.capsized);
     }
-    assert.ok(!boat.capsized);
-    return { turns, rate: Math.sqrt(square) };
+    const mean = sum => Math.sqrt(sum / (starts.length * 1680));
+    return { turns, rate: mean(square), water: mean(tilting) };
   };
   // At the same height the crests of a young sea come closer and stand steeper.
-  const swell = pitching(0), chop = pitching(1);
-  assert.ok(swell.turns >= 10 && chop.turns >= 1.25 * swell.turns, JSON.stringify({ swell, chop }));
-  assert.ok(chop.rate >= 2.5 * swell.rate, JSON.stringify({ swell, chop }));
+  const swell = pitching(0), chop = pitching(1), told = JSON.stringify({ swell, chop });
+  assert.ok(swell.turns >= 30 && chop.turns >= 1.25 * swell.turns, told);
+  // One stretch of half a minute asked for 2.5 times. The sea now comes in
+  // groups, so a single stretch gives from 1.8 to 5.5 times by chance alone, and
+  // a hull no longer follows the waves that are shorter than itself.
+  assert.ok(chop.rate >= 2 * swell.rate, told);
+  // Whatever the sea does under her, she tilts with it.
+  for (const sea of [swell, chop]) assert.ok(sea.rate > .85 * sea.water && sea.rate < 1.4 * sea.water, told);
 });
 
 test('independent simulations can sample separate fluids', () => {
