@@ -173,7 +173,10 @@ test('overcast weather uses the same sky blend for the visible dome and reflecte
  await page.waitForFunction(()=>SAILING_GAME.scene.sky.material.uniforms.overcastMix.value>.75);
  const result=await page.evaluate(()=>{
   const scene=SAILING_GAME.scene,water=scene.waterUniforms,sky=scene.sky.material.uniforms,maps=scene.surfaceAssets.maps;
-  return {domeAndWater:sky.overcastMix===water.overcastMix&&sky.skyOvercast.value===water.skyOvercast.value,
+  // The dome may show a sharper copy without the ground. It has to be the same sky.
+  const look=(map,share)=>{const c=Object.assign(document.createElement('canvas'),{width:48,height:12}).getContext('2d',{willReadFrequently:true}),{image}=map;c.imageSmoothingQuality='high';c.drawImage(image,0,0,image.width,image.height*share,0,0,48,12);return c.getImageData(0,0,48,12).data;};
+  const floor=sky.skyFloor.value,seen=look(sky.skyOvercast.value,1),mirrored=look(water.skyOvercast.value,1-floor),apart=Math.max(...seen.map((v,i)=>Math.abs(v-mirrored[i])));
+  return {domeAndWater:sky.overcastMix===water.overcastMix&&apart<16,
    reflection:scene.scene.environment===maps.overcast,colorSpace:maps.overcast.colorSpace,normalSpace:maps.fabricNormal.colorSpace,
    coast:scene.coast.userData.photographicMaterials,gl:scene.renderer.getContext().getError()};
  });
