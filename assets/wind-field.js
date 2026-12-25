@@ -19,6 +19,7 @@
   const mix=(a,b,t)=>a+(b-a)*t;
   const wrap=d=>((d%360)+360)%360;
   const maxHeightScale=40;
+  const GUST_PACE=g.SailingSettings?.GUST_PACE??.84;
   let ground,lastDirection,lastField;
 
   // This is the same grove mask used to distribute the rendered trees.
@@ -309,7 +310,7 @@
     let gust=0,shift=0;
     if(gusts){
       const d=direction*DEG,sin=Math.sin(d),cos=Math.cos(d),phase=seedPhase(env.windSeed);
-      const along=x*sin+y*cos+speed*.84*time,across=x*cos-y*sin;
+      const along=x*sin+y*cos+speed*GUST_PACE*time+(env.gustAlong||0),across=x*cos-y*sin+(env.gustAcross||0);
       gust=clamp(variation(along,across,phase)+1.05*turbulence*Math.sin(.097*along-.056*across+phase),-1,1);
       let swing=0;
       for(const [weight,x,y,bend] of swings)swing+=weight*Math.sin(x*along+y*across+bend+phase);
@@ -328,7 +329,7 @@
     `${fixed(weight)}*sin(${fixed(x)}*along+${fixed(y)}*across+${fixed(bend)}+windSeedPhase)`).join('+');
   const shader=`
     uniform sampler2D windFieldFrom,windFieldTo;
-    uniform float windFieldBlend,windFieldEnabled,windSeedPhase;
+    uniform float windFieldBlend,windFieldEnabled,windSeedPhase;uniform vec2 gustShift;
     float puff(float at){return sin(at)+${fixed(FRONT)}*sin(2.*at);}
     vec3 localWind(vec2 p){
       float a=windDirection*0.017453292519943,si=sin(a),co=cos(a);
@@ -339,7 +340,7 @@
         vec2 cell=(uv*vec2(${fixed(width-1)},${fixed(height-1)})+.5)/vec2(${fixed(width)},${fixed(height)});
         terrain=mix(texture2D(windFieldFrom,cell).rgb,texture2D(windFieldTo,cell).rgb,windFieldBlend);
       }
-      float along=dot(world,vec2(si,co))+windSpeed*.84*time,across=dot(world,vec2(co,-si));
+      float along=dot(world,vec2(si,co))+windSpeed*${fixed(GUST_PACE)}*time+gustShift.x,across=dot(world,vec2(co,-si))+gustShift.y;
       float v=${gustShader};
       float g=clamp(v+${fixed(PEAK)}*(v*v-.23)+1.05*terrain.b*sin(.097*along-.056*across+windSeedPhase),-1.,1.);
       float swing=36.*gustStrength/(1.+1.6*gustStrength)*(${swingShader});
