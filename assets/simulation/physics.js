@@ -2641,6 +2641,30 @@ function bottomWindage(s,c,a,env){
  const across=air.x*a.rx+air.y*a.ry,force=.5*c.airDensity*1.1*area*Math.abs(across)*across;
  return {side:force,...forceMoment(s,point,0,force)};
 }
+// A dinghy on her side is a blunt thing to push: water stands against the edge of
+// her deck, the open cockpit and, going astern, the flat transom. Her sailor is in
+// the water too, and he is half of all the weight there is to stop. The shares and
+// his .22 m2 are estimates. He lets go of what his hands cannot hold, some 600 N.
+function lyingDrag(s,c,a,env,hydro){
+ const lying=smooth(45*DEG,70*DEG,Math.abs(wrap(s.heel))),adrift=clamp(s.crewSwim||0,0,1)*hydro.crewWet;
+ if(s.recovering||!lying&&!adrift)return null;
+ const total={forward:0,side:0,roll:0,pitch:0,yaw:0};
+ const add=(p,forward,side)=>{
+  const m=forceMoment(s,p,forward,side);
+  total.forward+=forward;total.side+=side;total.roll+=m.roll;total.pitch+=m.pitch;total.yaw+=m.yaw;
+ };
+ if(lying){
+  const p={x:-.08*c.length,y:.7*c.deckY,z:(Math.sign(wrap(s.heel))||1)*c.beam*.3},w=waterContact(s,p,env);
+  const u=w.relativeX*a.fx+w.relativeY*a.fy,area=1.4*hydro.submergedVolume/c.length;
+  add(p,-.5*c.waterDensity*(u<0?1:.6)*area*lying*u*Math.abs(u),0);
+ }
+ if(adrift){
+  const p=(s.crewJoints||B.crewPoseAt(s)).cg,w=waterContact(s,p,env),speed=Math.hypot(w.relativeX,w.relativeY);
+  const hold=Math.min(.5*c.waterDensity*.22*speed*speed,600)*adrift/Math.max(.01,speed);
+  add(p,-hold*(w.relativeX*a.fx+w.relativeY*a.fy),-hold*(w.relativeX*a.rx+w.relativeY*a.ry));
+ }
+ return total;
+}
 // A keelboat with her rail under drags deck, coaming and winches through the
 // water, and the lopsided hull steers her up into the wind. The rudder has to
 // hold her; when it lifts out, she broaches.
@@ -2711,11 +2735,11 @@ function step(s,controls,inputEnv,dt){
   ?(1-smooth(.78,1.30,Math.abs(way)))*(1-smooth(28*DEG,42*DEG,Math.abs(sail.wind.awa??PI)))*smooth(.25,.75,sail.main.luff):0;
  const mast=mastExposure?mastWindage(s,c,a,env,wetRig,mastExposure):null;
  const topside=c.kind==='motor'?null:hullWindage(s,c,a,env);
- const bottom=bottomWindage(s,c,a,env),rail=knockdownLoad(s,c,a,wetEnv);
+ const bottom=bottomWindage(s,c,a,env),rail=c.crewSlipAngle?lyingDrag(s,c,a,wetEnv,hydro):knockdownLoad(s,c,a,wetEnv);
  const engine=c.kind==='motor'?engineRoom(c).forces(s,c,a,{awx:(sail.wind.vx||0)-s.vx,awy:(sail.wind.vy||0)-s.vy},root.SailPhysics,wetEnv,h):null;
  const motor=s.gear?root.SailingGear.load(s,c,a,env,h,engine):engine;
  const forceF=(motor?.forward??0)+sail.drive+board.forward+rudder.forward+hullF+planingSurge+(mast?.forward??0)+(topside?.forward??0)+(cloth?.forward??0)+(rail?.forward??0);
- const forceR=(motor?.side??0)+sail.sideForce+board.side+rudder.side+hullR+planingSide+(mast?.side??0)+(topside?.side??0)+(cloth?.side??0)+(bottom?.side??0);
+ const forceR=(motor?.side??0)+sail.sideForce+board.side+rudder.side+hullR+planingSide+(mast?.side??0)+(topside?.side??0)+(cloth?.side??0)+(bottom?.side??0)+(rail?.side??0);
  const damping=clamp(env.motionDamping??1,.35,2),yawDamping=(-c.yawLinearDamping*s.omega-c.yawQuadraticDamping*s.omega*Math.abs(s.omega)-wetRig*c.rigYawDamping*s.omega)*damping;
  const ground=root.SailingWorld?.contact(s,c,env)||{fx:0,fy:0,fz:0,yaw:0,roll:0,pitch:0,contact:false,depth:80,distance:Infinity};s.ground=ground;
  const crewSegments=(s.crewJoints||B.crewPoseAt(s)).segments;
