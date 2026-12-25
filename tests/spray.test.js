@@ -85,7 +85,7 @@ test('whitecaps cover the share of the sea that the wind gives',async({page})=>{
   await page.addInitScript(()=>localStorage.setItem('fri-vind.settings.v3',JSON.stringify({weather:{speed:10.3,direction:0,gusts:0,waveHeight:.9,chop:.35,clouds:.2},personal:{quality:'high',difficulty:'easy',windArrows:false,volume:0}})));
   await open(page);
   const result=await page.evaluate(()=>{
-    const scene=SAILING_GAME.scene,cap=scene.waterUniforms.whitecap.value,W=960,H=540,out={};
+    const scene=SAILING_GAME.scene,cap=scene.waterUniforms.whitecap.value,laid=scene.waterUniforms.foamFrame.value,W=960,H=540,out={};
     const target=new THREE.WebGLRenderTarget(W,H),camera=new THREE.PerspectiveCamera(32,W/H,.1,400),pixels=()=>{
       const p=new Uint8Array(W*H*4),r=scene.renderer;r.setRenderTarget(target);r.render(scene.scene,camera);r.readRenderTargetPixels(target,0,0,W,H,p);r.setRenderTarget(null);return p;};
     for(const [knots,waves] of [[5,.10],[12,.40],[20,.9]]){
@@ -93,10 +93,11 @@ test('whitecaps cover the share of the sea that the wind gives',async({page})=>{
       sail('laser',{wind:knots/1.94384,waves,seconds:16,each:(s,t)=>{
         if(t<2||Math.round(t*30)%60)return;
         // A look at the sea forty metres off to four sides, with and without its
-        // whitecaps. One side alone holds too few crests for a steady share.
+        // whitecaps, both those that break now and the foam they left on the water.
+        // One side alone holds too few crests for a steady share.
         for(const [ahead,aside] of [[42,0],[-42,0],[0,42],[0,-42]]){
           camera.up.set(1,0,0);camera.position.set(s.x+ahead,34,-s.y+aside);camera.lookAt(s.x+ahead,0,-s.y+aside);camera.updateMatrixWorld(true);
-          const strength=cap.y,white=pixels();cap.y=0;const bare=pixels();cap.y=strength;
+          const strength=cap.y,lies=laid.w,white=pixels();cap.y=laid.w=0;const bare=pixels();cap.y=strength;laid.w=lies;
           for(let i=0;i<white.length;i+=4)if(white[i]-bare[i]>10)covered++;
           shots++;
         }
