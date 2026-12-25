@@ -108,6 +108,38 @@ test('brake, camera, pause, again and past the harbour', async ({ page }) => {
   expect(errors).toEqual([]);
 });
 
+test('a boat already afloat goes back on land by a button under Havn', async ({ page }) => {
+  const errors = await open(page, { land: false });
+  await expect(page.locator('#launchPanel')).toBeHidden();
+  const land = page.locator('#gearFold button', { hasText: 'Fra land' });
+  await page.keyboard.press('KeyH');
+  await land.click();
+  await expect(page.locator('#launchPanel')).toBeVisible();
+  expect((await tow(page)).lashed).toBe(true);
+  // Again starts on land again, and past the harbour ends it.
+  await page.keyboard.press('KeyR');
+  await expect(page.locator('#launchPanel')).toBeVisible();
+  // It was asked for this boat only: the next one begins where the start page says.
+  const change = boat => page.evaluate(b => document.querySelector(`[data-boat="${b}"]`).click(), boat);
+  await change('jetski'); await page.waitForFunction(() => SAILING_GAME.state.boatId === 'jetski');
+  await expect(page.locator('#launchPanel')).toBeHidden();
+  await change('rib'); await page.waitForFunction(() => SAILING_GAME.state.boatId === 'rib');
+  await page.keyboard.press('KeyH'); await land.click();
+  await page.click('[data-do=skip]');
+  await expect(page.locator('#launchPanel')).toBeHidden();
+  // The choice on the start page is the player's own, so the next start is afloat.
+  await expect(page.locator('#introLaunch')).toHaveValue('water');
+  await page.keyboard.press('KeyR');
+  await expect.poll(() => page.evaluate(() => SAILING_GAME.state.time)).toBeGreaterThan(.2);
+  expect(await tow(page)).toBeFalsy();
+  // A boat without a trailer has no such button.
+  await page.evaluate(() => { const e = document.getElementById('introBoat'); e.value = 'yacht'; e.onchange(); });
+  await page.keyboard.press('KeyR'); await page.keyboard.press('KeyH');
+  await expect(page.locator('#gearFold')).toBeVisible();
+  await expect(land).toHaveCount(0);
+  expect(errors).toEqual([]);
+});
+
 test.describe('on a phone', () => {
   test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
   test('every button is there and big enough for a thumb', async ({ page }) => {
