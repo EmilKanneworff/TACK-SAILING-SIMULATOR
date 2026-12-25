@@ -2127,12 +2127,14 @@ class SailingScene {
           lumps=tornWater(onFoam+vec2(time*.07,0.),6.1,0.);
           grain=tornWater(vec2(onFoam.y,-onFoam.x)+.05*lumps.zw+vec2(0.,time*.05),1.9,0.);grain.zw=vec2(-grain.w,grain.z);
           float close=1.-smoothstep(20.,90.,distanceToEye);
-          if(stirred>.03&&close>0.){
+          // Only a propeller drives water down so that it wells up again. It
+          // leaves the water smooth as well, which a wave or a bow does not.
+          if(stirred>.03&&laid.w>.2&&close>0.){
             // Small and quick where the race comes up, wide and slow astern.
             float racing=smoothstep(.10,.55,laid.x);
             welling=wellingUp(onFoam,2.3,.42)*(1.-.45*racing);
             if(waterDetail>.6)welling+=wellingUp(onFoam+17.3+.12*grain.zw,.85,.95)*(.25+.75*racing);
-            welling*=close*smoothstep(.03,.45,stirred);
+            welling*=close*smoothstep(.03,.45,stirred)*smoothstep(.2,.42,laid.w);
           }
           small*=1.-.55*laid.z;
           small+=(lumps.zw*.07+grain.zw*.13*close)*laid.z+welling.xy*.55;
@@ -4606,6 +4608,7 @@ class SailingScene {
     const {capacity:n,rails}=geometry.userData,time=s.time;
     const life=foil?11:19,weight=this.isYacht&&!this.model.racingYacht?1.28:this.isCat?1.13:1;
     aa.fill(0);
+    const ages=geometry.userData.ages??=new Float32Array(n*8),counts=geometry.userData.counts=[];
     let indexCount=0;
     for(const [side,samples] of paths.entries()){
       // Well astern every second sample carries the same smooth curve.
@@ -4613,6 +4616,7 @@ class SailingScene {
         ||samples[i-1].segment!==p.segment||samples[i+1]?.segment!==p.segment):samples;
       const head=heads[side],prepend=head&&track[0]&&head.segment===track[0].segment&&Math.hypot(head.x-track[0].x,head.y-track[0].y)>.04?1:0;
       const sign=side%2?1:-1,length=Math.min(track.length+prepend,n);
+      counts[side]=length<2?0:length;
       if(length<2)continue;
       let segment=null,ended=0,fromEnd=0;
       for(let i=0;i<length;i++){
@@ -4663,7 +4667,7 @@ class SailingScene {
         const orbitalTime=omega?Math.sin(omega*age)/omega:0;
         const driftX=(point.driftX||0)*age+(point.orbitalX||0)*orbitalTime;
         const driftY=(point.driftY||0)*age+(point.orbitalY||0)*orbitalTime;
-        const start=(side*n+i)*rails;
+        const start=(side*n+i)*rails;ages[side*n+i]=age;
         // Foam is drawn out along the track. These coordinates belong to the
         // water that was passed, so the threads lie still as the boat runs on.
         const run=(point.serial??0)*(point.spacing??1)+(i<prepend?Math.hypot(head.x-track[0].x,head.y-track[0].y):0);
@@ -5004,7 +5008,8 @@ class SailingScene {
     const {uniforms}=this.wakeMesh.material;
     uniforms.time.value=time;uniforms.density.value=this.scene.fog.density;
     uniforms.light.value=clamp(.67+this.waterUniforms.sunStrength.value*.26,.64,1);
-    this.wakeMesh.visible=!sea.layers.has('koelvand')&&!this.foamMap.covers(this);
+    const laid=this.foamMap.trails(this);
+    this.wakeMesh.visible=!sea.layers.has('koelvand')&&!laid&&!this.foamMap.covers(this);
     const foamed=this.foamMap.covers(this);
     this.fleetWakeMesh.visible=!sea.layers.has('koelvand')&&this.graphicsProfile.id!=='minimum';
     if(this.fleetWakeMesh.visible){
@@ -5017,7 +5022,7 @@ class SailingScene {
     this.contactFoam.visible=!sea.layers.has('kontakt');
     this.foilWakeMesh.visible=this.isFoiler&&!this.foamMap.on&&!sea.layers.has('foilspor');
     this.foamPoints.visible=this.graphicsProfile.id!=='minimum'&&!sea.layers.has('sproejt');
-    if(this.wakeMesh.visible){
+    if(this.wakeMesh.visible||laid){
       const paths=sea.foamPaths(fx);
       this.writeFoamRibbon(this.wakeGeometry,paths.map(p=>p.track),s,env,false,paths.map(p=>p.head));
     }

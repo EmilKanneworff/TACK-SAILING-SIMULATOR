@@ -18,6 +18,8 @@ const FADE=[.85,13,7,40];
 const AIR_RISES=5;
 // And the arms from the bow.
 const ARMS_LAST=16;
+// Seconds of a sailing hull's track that are drawn anew in every picture.
+const TRAIL_LAID=1.6;
 const STATIONS=16,MAX_CORNERS=2600;
 // What a breaking crest leaves behind: how much of the water it covers, the
 // share of the sea that must break before it is worth drawing, and how often.
@@ -70,8 +72,11 @@ class FoamMap{
   }
 
   get on(){return this.able&&!!SIZES[this.scene.graphicsProfile?.id]&&!this.scene.hullWater.layers.has('skumkort');}
-  // The boats that draw here. The others still trail their foam as ribbons.
-  draws(actor){return !!(actor.isMotor||actor.isFoiler||this.armed(actor))&&this.on;}
+  // The boats that draw here. The rest trail their foam as ribbons.
+  draws(actor){return !!(actor.isMotor||actor.isFoiler||this.armed(actor)||this.trails(actor))&&this.on;}
+  // The player's own sailing hull leaves all her foam here. Hers alone, for the
+  // others are seen from further off and their ribbons will do.
+  trails(actor){return !actor.isMotor&&!actor.isFoiler&&!actor.isRemoteActor&&this.scene.graphicsProfile?.id!=='low'&&this.on;}
   // A sailing hull trails ribbons too, but what a hard driven bow throws aside
   // falls here, and lies here till it is gone.
   armed(actor){const roll=actor.bowRoller;return !!roll&&this.scene.graphicsProfile?.id!=='low'&&roll.time-roll.fell<ARMS_LAST;}
@@ -293,11 +298,31 @@ class FoamMap{
       return {a:on(q.near),b:on(q.far*(.9+.1*beat)),amount:[q.white*beat,.92*q.white*beat,q.white,0]};
     }),1.1);
   }
+  // What a sailing hull lets go at her transom and along her sides. A light touch
+  // leaves the water smooth and nothing white. A cruiser at hull speed leaves a thin
+  // line, as films of a HR 34 and an Oceanis 45 show, and only a hull that begins to
+  // climb over her bow wave whips the water up from side to side. Only the
+  // newest seconds are laid: from then on the picture remembers and fades it.
+  hullTrail(actor,s){
+    const g=actor.wakeGeometry,{capacity:n,rails,ages,counts}=g.userData,D=this.drift;if(!counts)return;
+    const froude=Math.hypot(s.vx-(s.waterX||0),s.vy-(s.waterY||0))/Math.sqrt(G*(actor.model.referenceWaterline??actor.model.length*.91)),whipped=mix(.30,1,smooth(.36,.60,froude));
+    const at=g.attributes.position.array,alpha=g.attributes.alpha.array,churn=g.attributes.fresh.array,last=rails-1,mid=rails>>1;
+    counts.forEach((count,side)=>{
+      const rows=[];
+      for(let i=0;i<count;i++){
+        const age=ages[side*n+i];if(age>TRAIL_LAID)break;
+        const k=(side*n+i)*rails,a=k*3,b=(k+last)*3,full=alpha[k+mid],white=whipped*smooth(.10,.80,full),wild=churn[k+mid];
+        rows.push({a:{x:at[a]-D.x,z:at[a+2]-D.z},b:{x:at[b]-D.x,z:at[b+2]-D.z},
+          amount:[white*(.26+.55*limit(wild-.7))*Math.exp(-age*.5),.54*white,.9*limit(wild)*Math.min(1,full*1.8),.2*Math.min(1,full*3)]});
+      }
+      if(rows.length>1)this.band(rows,1);
+    });
+  }
   draw(actor,s,fx,dt){
     if(actor.isFoiler){this.foilTrails(s,fx);return;}
     // A craft that planes lays its own track.
     if(actor.craft?.effects?.lay)return actor.craft.effects.lay(this,actor,s,fx,dt);
-    if(!actor.isMotor){this.bowArms(actor,s);return;}
+    if(!actor.isMotor){if(this.trails(actor))this.hullTrail(actor,s);if(actor.bowRoller)this.bowArms(actor,s);return;}
     const m=actor.model,P=this.scene.P,a=P.axes(s.theta),D=this.drift;
     const at=(x,z)=>({x:s.x+x*a.fx+z*a.rx-D.x,z:-(s.y+x*a.fy+z*a.ry)-D.z});
     const ahead=(s.vx-(s.waterX||0))*a.fx+(s.vy-(s.waterY||0))*a.fy,V=Math.max(0,ahead);

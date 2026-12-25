@@ -106,9 +106,11 @@ test('a racing boat driven hard leaves the water from her bow as two white arms,
   for(const side of ['port','starboard'])expect(result.hard[side],side).toBeGreaterThan(.3);
   expect(Math.abs(result.hard.port-result.hard.starboard)).toBeLessThan(.25);
   expect(result.hard.ahead).toBe(0);expect(result.hard.beyond).toBeLessThan(.01);
-  // Her other foam still trails as ribbons, and the picture costs nothing until it is needed.
-  expect(result.hard.ribbon).toBe(true);
-  expect(result.easy).toEqual({drawn:false,ribbon:true});expect(result.low).toEqual({drawn:false,ribbon:true});
+  // The foam astern lies in the same picture, so the ribbon is put away; the lowest settings keep it.
+  expect(result.hard.ribbon).toBe(false);expect(result.easy.ribbon).toBe(false);
+  for(const side of ['port','starboard'])expect(result.easy[side],`easy ${side}`).toBeLessThan(.01);
+  expect(result.easy.ahead).toBe(0);expect(result.easy.beyond).toBe(0);
+  expect(result.low).toEqual({drawn:false,ribbon:true});
 });
 test('the foam of a breaking wave stays where it fell while the wave runs on',async({page})=>{
   await page.goto(game);await page.waitForFunction(()=>window.SAILING_GAME);
@@ -131,7 +133,7 @@ test('the foam of a breaking wave stays where it fell while the wave runs on',as
   expect(result.fresh.drawn).toBe(true);
   expect(result.fresh.share).toBeGreaterThan(.01);expect(result.fresh.share).toBeLessThan(.25);
   expect(result.fresh.stays).toBeGreaterThan(.9);
-  expect(result.light).toEqual({drawn:false});expect(result.low).toEqual({drawn:false});
+  expect(result.light).toEqual({drawn:true,share:0,stays:0});expect(result.low).toEqual({drawn:false});
 });
 test('a trail that runs out of the picture does not turn up ahead of the boat',async({page})=>{
   await page.goto(game);await page.waitForFunction(()=>window.SAILING_GAME);
