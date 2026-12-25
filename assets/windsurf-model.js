@@ -325,7 +325,7 @@
 
   /* The harness lines: a loop on each side of the boom. The one the sailor is
      hooked to runs straight to the hook, the other hangs in the air. */
-  const HEAD=[.055,1.36,0];
+  const HEAD=[.055,1.36,0],HEEL=[.05,.13,0];
   class Lines{
     constructor(scene,parent){
       const T=scene.T,index=[];this.STEPS=12;this.AROUND=5;const stride=this.AROUND,count=3*(this.STEPS+1)*stride;
@@ -347,10 +347,12 @@
       }
       g.attributes.position.needsUpdate=g.attributes.normal.needsUpdate=true;
     }
-    // From the head of the boom to the hands, and the rest hangs down.
+    // From the head of the boom to the hands, and slack from there to the foot of
+    // the mast, where its other end is made fast.
     pull(p,down,haul){
-      const N=this.STEPS,grip=8;
-      for(let i=0;i<=N;i++){const u=Math.min(1,i/grip),v=Math.max(0,i-grip)/(N-grip)*.42;for(let q=0;q<3;q++){const axis='xyz'[q],from=HEAD[q];p[i*3+q]=haul?mix(from,haul[axis],u)+down[axis]*(.05*4*u*(1-u)+v):from;}}
+      const N=this.STEPS,grip=5;
+      const spare=haul?clamp(2-Math.hypot(haul.x-HEAD[0],haul.y-HEAD[1],haul.z-HEAD[2])-Math.hypot(haul.x-HEEL[0],haul.y-HEEL[1],haul.z-HEEL[2]),0,1):0;
+      for(let i=0;i<=N;i++){const u=Math.min(1,i/grip),v=Math.max(0,i-grip)/(N-grip);for(let q=0;q<3;q++){const axis='xyz'[q],from=HEAD[q];p[i*3+q]=haul?mix(mix(from,haul[axis],u),HEEL[q],v)+down[axis]*(.02*4*u*(1-u)+(.06+.34*spare)*4*v*(1-v)):from;}}
     }
     loop(p,k,B,down,hook,near,dt){
       const N=this.STEPS,mid=LINES*B,side=k?-1:1,want=near===side?1:0;
@@ -496,9 +498,9 @@
       hook.set(...HOOK).applyQuaternion(p.belt.quaternion).add(p.belt.position);
     }
     back.copy(f.rig.quaternion).invert();if(j){hook.x-=FOOT[0];hook.y-=FOOT[1];hook.z-=FOOT[2];hook.applyQuaternion(back);}
-    // In light air he pulls the rig up by its rope, until he can reach the boom.
+    // In light air he pulls the rig up by its rope, taut from the boom to his hands.
     let haul=null;
-    if(j&&m.act==='climb'&&!m.start&&m.since>1){haul=f.v[8].set((j.hands[0].x+j.hands[1].x)/2-FOOT[0],(j.hands[0].y+j.hands[1].y)/2-FOOT[1],(j.hands[0].z+j.hands[1].z)/2-FOOT[2]).applyQuaternion(back);if(Math.hypot(haul.x-HEAD[0],haul.y-HEAD[1],haul.z-HEAD[2])<.30)haul=null;}
+    if(j?.haul)haul=f.v[8].set(j.haul.x-FOOT[0],j.haul.y-FOOT[1],j.haul.z-FOOT[2]).applyQuaternion(back);
     // Straight down, as it is in the frame of the rig.
     down.set(0,-1,0).applyAxisAngle(f.v[5].set(0,0,1),-(s.pitch||0)).applyAxisAngle(f.v[5].set(1,0,0),-(s.heel||0)).applyQuaternion(back);
     f.lines.update(f.sail.C.B,down,j?hook:null,(rig.hooked||0)>.5,haul,dt);

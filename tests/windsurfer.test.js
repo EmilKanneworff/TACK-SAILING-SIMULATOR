@@ -91,12 +91,15 @@ test('the rig steers her: forward to bear off, aft to luff', () => {
   assert.ok(s.heel > 4 * D, 'and his feet press the inner rail down');
 });
 
-test('she tacks and gybes with the sail on its new side within five seconds', () => {
+// On film a tack on a board this wide takes five to seven seconds from the first
+// step to full pull (Windsurf University, "How To Tack", 1:00 to 1:07), and a carved
+// gybe four to six (GetWindsurfing, "Carve Gybe Demo", 0:08 to 0:13).
+test('she tacks and gybes with the sail on its new side within seven seconds', () => {
   for (const [name, wind, from, to, act] of [['tack', 6, 60, -60, 'tack'], ['gybe', 9, 125, -125, 'gybe']]) for (const difficulty of ['easy', 'hard']) {
     const b = board(from, sea(wind, .2, difficulty), { throttle: difficulty === 'hard' ? .72 : 1 }), s = sail(b, 15), side = s.motor.lee;
     b.off = to; let seen = false, done = 0;
     sail(b, 9, {}, (q, t) => { seen ||= q.motor.act === act; if (!done && q.motor.act === 'sail' && q.motor.lee === -side && q.motor.power > .9) done = t; });
-    assert.ok(seen, name + ' ' + difficulty + ' is seen'); between(done, 1, 5, name + ' ' + difficulty + ', seconds');
+    assert.ok(seen, name + ' ' + difficulty + ' is seen'); between(done, 3, 7, name + ' ' + difficulty + ', seconds');
     assert.equal(Math.sign(s.motor.rig.sheet), -side);
   }
 });
@@ -105,7 +108,9 @@ test('hauled too hard on Svær he is thrown in, and the wind lifts him up again'
   const b = board(100, sea(12, .3, 'hard')), acts = new Set(); let fell = 0, up = 0;
   // He planes with the boom where it pulls best, and then hauls it all the way in.
   sail(b, 30, (s, t) => ({ throttle: up ? .4 : t < 12 ? lever(s) : 1 }), (s, t) => { acts.add(s.motor.act); if (!fell && s.motor.act === 'fall') fell = t; if (fell && !up && s.motor.act === 'sail') up = t; });
-  assert.ok(fell > 0, 'he falls'); between(up - fell, 2.5, 8, 'seconds until he sails again');
+  // He swims the rig round until the mast lies to windward, and that takes its time
+  // on Svær. Then six seconds as on film ("How to water start", 1:52 to 1:58).
+  assert.ok(fell > 0, 'he falls'); between(up - fell, 6, 11, 'seconds until he sails again');
   assert.ok(['fall', 'swim', 'climb', 'sail'].every(act => acts.has(act))); assert.equal(b.s.motor.start, true, 'by water start');
   // On Let he eases the sail himself in the same wind.
   let thrown = 0; sail(board(100, sea(12, .3)), 30, {}, s => { thrown += s.motor.notice === 'thrown'; });
@@ -115,7 +120,9 @@ test('hauled too hard on Svær he is thrown in, and the wind lifts him up again'
 test('in light air he climbs up and hauls the sail out of the water by its rope', () => {
   const b = board(90, sea(3)); sail(b, 5); b.s.heel = 1.3;
   let up = 0, start = null; sail(b, 14, {}, (s, t) => { if (s.motor.act === 'climb') start = s.motor.start; if (start !== null && !up && s.motor.act === 'sail') up = t; });
-  assert.equal(start, false); between(up, 3, 9, 'seconds'); between(b.s.motor.rig.wet, 0, .05, 'the sail is out of the water');
+  // On film the pull alone takes 24 seconds ("How to Uphaul the sail", 0:46 to 1:10).
+  // Let shows the same steps in half the time.
+  assert.equal(start, false); between(up, 10, 15, 'seconds'); between(b.s.motor.rig.wet, 0, .05, 'the sail is out of the water');
 });
 
 test('pumping gets her up earlier, but the arms tire', () => {
