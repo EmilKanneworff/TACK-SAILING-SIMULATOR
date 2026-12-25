@@ -83,7 +83,10 @@
       const t=this.state?.tow;if(!t)return undefined;
       // Pulling away lets the hand brake off.
       if(drive&&this.park&&!t.work)this.park=false;
-      const ask={drive,steer,park:this.park,act:this.ask.act};this.ask.act=false;return ask;
+      const ask={drive,steer,park:this.park,act:this.ask.act};this.ask.act=false;
+      // At the helm the bow line comes off as soon as the lever is moved.
+      if(t.aboard&&t.line.on&&Math.abs(this.state.motor?.order||0)>.1){ask.act=true;this.api.toast('Linen er kastet los. Bak ud med ↓',4);}
+      return ask;
     }
     // What to do now: which step, what is asked for, and why.
     now(){
