@@ -4865,7 +4865,7 @@ class SailingScene {
     pg.setDrawRange(0,0);
     this.foamPoints=new T.Points(pg,new T.ShaderMaterial({transparent:true,depthWrite:false,
       uniforms:{...this.waterUniforms,pointScale:{value:800},foamPattern:{value:this.hullWater.texture}},
-      vertexShader:`uniform float time,sea,pointScale;attribute float opacity,size,seed;varying float vA,vGrain,vSeed;
+      vertexShader:`uniform float time,sea,pointScale;attribute float opacity,size,seed;varying float vA,vGrain,vSeed;varying vec2 vOver;
         ${global.SailingHullWater.waveShader}
         ${this.waveShader}
         void main(){
@@ -4874,9 +4874,12 @@ class SailingScene {
           vec4 mv=modelViewMatrix*vec4(p,1.);
           vGrain=size;vSeed=seed;
           gl_PointSize=clamp(size*pointScale/max(.35,-mv.z),1.,150.);
+          // How high the middle hangs over the sea, counted in its own width,
+          // and how much of a step up the picture is a step up in the world.
+          vOver=vec2(clearance*pointScale/(gl_PointSize*max(.35,-mv.z)),viewMatrix[1][1]);
           gl_Position=projectionMatrix*mv;
         }`,
-      fragmentShader:`uniform float sunStrength;uniform sampler2D foamPattern;varying float vA,vGrain,vSeed;
+      fragmentShader:`uniform float sunStrength;uniform sampler2D foamPattern;varying float vA,vGrain,vSeed;varying vec2 vOver;
         void main(){
           vec2 uv=gl_PointCoord-.5;
           float radius=length(uv)*2.,puff=smoothstep(.05,.10,vGrain);
@@ -4892,6 +4895,8 @@ class SailingScene {
           torn=mix(torn,pow(max(0.,1.-radius),1.25)*(.35+.95*smoothstep(.28,.68,grain)),mist);
           // Off a small bow it is no puff but a handful of drops flying together.
           if(vSeed<0.)torn*=1.3*smoothstep(.40,.60,.5*texture2D(foamPattern,at*5.3+.11).r+.5*texture2D(foamPattern,at*9.1+.63).g);
+          // Mist thins out towards the sea. Without this the water cuts it in a line.
+          torn*=smoothstep(-.02,.26,vOver.x-uv.y*vOver.y);
           float shape=mix(drop,torn,puff);
           if(shape*vA<.006)discard;
           float lit=mix(1.-smoothstep(0.,1.,length(uv+vec2(.09,.12))*1.6),clamp(.45-uv.y*.75+(grain-.5)*2.4,0.,1.),puff);
