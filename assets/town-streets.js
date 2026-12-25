@@ -33,13 +33,13 @@
   const near=(q,x,y)=>{let best=Infinity;for(let k=2;k<q.length;k+=2){const dx=q[k]-q[k-2],dy=q[k+1]-q[k-1],t=Math.max(0,Math.min(1,((x-q[k-2])*dx+(y-q[k-1])*dy)/(dx*dx+dy*dy||1)));best=Math.min(best,Math.hypot(x-q[k-2]-t*dx,y-q[k-1]-t*dy));}return best;};
   function build(T,port,heightAt){
     const {cx,cy}=port,reach=port.radius-3,known=new Map(),level=(x,y)=>{const k=Math.round(x*20)*1e6+Math.round(y*20);let h=known.get(k);if(h===undefined)known.set(k,h=heightAt(cx+x,cy+y));return h;};
-    const layers=['flags','kerb','asphalt','lines'].map(name=>({name,p:[],uv:[],c:[],i:[]}));
+    const layers=['flags','kerb','asphalt','lines'].map(name=>({name,p:[],uv:[],c:[],i:[],over:[],n:0}));
     // The colour of asphalt goes by the place, so where two streets meet no seam
     // shows: dark in the town, and pale on the open square by the water.
-    const tar=new T.Color('#6e6f71'),open=new T.Color('#98958d'),tint=new T.Color(),point=(o,x,y,u,v,color,shade=1)=>{o.p.push(cx+x,level(x,y)+[.0,.005,.010,.015][layers.indexOf(o)],-(cy+y));o.uv.push(u,v);if(color)tint.set(color);else tint.copy(tar).lerp(open,Math.max(0,Math.min(1,(16-y)/18)));tint.multiplyScalar(shade);o.c.push(tint.r,tint.g,tint.b);return o.p.length/3-1;};
+    const tar=new T.Color('#6e6f71'),open=new T.Color('#98958d'),tint=new T.Color(),point=(o,x,y,u,v,color,shade=1)=>{o.p.push(cx+x,level(x,y)+[.0,.005,.010,.015][layers.indexOf(o)],-(cy+y));o.uv.push(u,v);o.over.push(o.n);if(color)tint.set(color);else tint.copy(tar).lerp(open,Math.max(0,Math.min(1,(16-y)/18)));tint.multiplyScalar(shade);o.c.push(tint.r,tint.g,tint.b);return o.p.length/3-1;};
     // A ribbon from `from` to `to` metres right of the line. Corners are mitred.
     function ribbon(o,line,from,to,color,uv,cut){
-      const n=Math.max(1,Math.round(Math.abs(to-from)/2.6));let last=null,run=0;
+      const n=Math.max(1,Math.round(Math.abs(to-from)/2.6));let last=null,run=0;o.n++;
       line.forEach(([x,y],i)=>{
         const a=line[Math.max(0,i-1)],b=line[Math.min(line.length-1,i+1)],d1=[x-a[0],y-a[1]],d2=[b[0]-x,b[1]-y],l1=Math.hypot(...d1)||1,l2=Math.hypot(...d2)||1;
         const t=[(i?d1[0]/l1:0)+(i<line.length-1?d2[0]/l2:0),(i?d1[1]/l1:0)+(i<line.length-1?d2[1]/l2:0)],l=Math.hypot(...t)||1,nx=t[1]/l,ny=-t[0]/l,widen=i&&i<line.length-1?Math.min(1.6,2/l):1;if(i)run+=l1;
@@ -48,7 +48,7 @@
         last=wide;
       });
     }
-    const disc=(o,x,y,r,color,uv)=>{const m=uv(0,0,x,y),mid=point(o,x,y,m[0],m[1],color),n=18,ring=Array.from({length:n},(_,k)=>{const q=x+r*Math.cos(k*2*PI/n),w=y+r*Math.sin(k*2*PI/n),e=uv(0,0,q,w);return point(o,q,w,e[0],e[1],color);});for(let k=0;k<n;k++)o.i.push(mid,ring[k],ring[(k+1)%n]);};
+    const disc=(o,x,y,r,color,uv)=>{o.n++;const m=uv(0,0,x,y),mid=point(o,x,y,m[0],m[1],color),n=18,ring=Array.from({length:n},(_,k)=>{const q=x+r*Math.cos(k*2*PI/n),w=y+r*Math.sin(k*2*PI/n),e=uv(0,0,q,w);return point(o,q,w,e[0],e[1],color);});for(let k=0;k<n;k++)o.i.push(mid,ring[k],ring[(k+1)%n]);};
     // Asphalt is mapped from above, so one street runs into the next unseen.
     const flat=(s,w,x,y)=>[x/3.1,y/3.1],along=(s,w)=>[s/1.6,w/2],[flags,kerb,asphalt,lines]=layers;
     for(const [width,...p] of port.roads){
@@ -60,7 +60,7 @@
         // In the old streets the flags reach the walls of the houses.
         const side=width>6?2:2.7;
         for(const s of [-1,1])ribbon(flags,line,s*(half+(s>0?0:side)),s*(half+(s>0?side:0)),'#b9b3a6',along);
-        ribbon(kerb,line,-half-.16,half+.16,'#c2bfb6',flat);for(const [x,y] of ends){disc(flags,x,y,half+side*.8,'#a9a397',flat);disc(kerb,x,y,half+.16,'#c2bfb6',flat);}
+        ribbon(kerb,line,-half-.16,half+.16,'#c2bfb6',flat);for(const [x,y] of ends){disc(flags,x,y,half+side*.8,'#aba599',()=>[.12,.35]);disc(kerb,x,y,half+.16,'#c2bfb6',flat);}
       }
       // The road along the harbour: a broad line at each side, dashes between
       // them, and nothing painted where another street comes in.
@@ -68,21 +68,43 @@
       ribbon(lines,line,-.06,.06,'#e9e7dd',flat,(s,x,y)=>s%9.6>4.8||crossed(x,y));
       for(const s of [-1,1])ribbon(lines,line,s*(half-.42)-.13,s*(half-.42)+.13,'#e4e2d9',flat,(s,x,y)=>crossed(x,y));
     }
-    const {asphalt:grain,flags:stones}=textures(T),out=[];
+    // One mesh for it all, drawn from the flags up to the paint. Each layer is
+    // pulled a little nearer the eye than the one below, and within a layer the
+    // later piece lies over the earlier, so they never flicker.
+    const all={p:[],uv:[],c:[],i:[],layer:[]};
     for(const [k,o] of layers.entries()){
-      if(!o.i.length)continue;
+      const first=all.p.length/3;
       // Every face is turned up, whichever way its line was drawn.
-      for(let i=0;i<o.i.length;i+=3){const [a,b,c]=[o.i[i]*3,o.i[i+1]*3,o.i[i+2]*3],p=o.p;if((p[b+2]-p[a+2])*(p[c]-p[a])-(p[b]-p[a])*(p[c+2]-p[a+2])<0)[o.i[i+1],o.i[i+2]]=[o.i[i+2],o.i[i+1]];}
-      const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(o.p,3));g.setAttribute('uv',new T.Float32BufferAttribute(o.uv,2));g.setAttribute('color',new T.Float32BufferAttribute(o.c,3));g.setIndex(o.i);g.computeVertexNormals();
-      const m=new T.Mesh(g,new T.MeshLambertMaterial({map:o.name==='flags'?stones:o.name==='asphalt'?grain:null,vertexColors:true,polygonOffset:true,polygonOffsetFactor:-(k+1),polygonOffsetUnits:-4*(k+1)}));
-      m.name='Gader: '+o.name;m.receiveShadow=true;m.matrixAutoUpdate=false;m.renderOrder=.1*(k+1);out.push(m);
+      for(let i=0;i<o.i.length;i+=3){const [a,b,c]=[o.i[i]*3,o.i[i+1]*3,o.i[i+2]*3],p=o.p,up=(p[b+2]-p[a+2])*(p[c]-p[a])-(p[b]-p[a])*(p[c+2]-p[a+2])>=0;all.i.push(first+o.i[i],first+o.i[i+(up?1:2)],first+o.i[i+(up?2:1)]);}
+      for(const name of ['p','uv','c'])for(const v of o[name])all[name].push(v);
+      for(const n of o.over)all.layer.push(k+.4*n/(o.n+1));
     }
-    return out;
+    if(!all.i.length)return null;
+    const g=new T.BufferGeometry();for(const [name,list,size] of [['position',all.p,3],['uv',all.uv,2],['color',all.c,3],['layer',all.layer,1]])g.setAttribute(name,new T.Float32BufferAttribute(list,size));g.setIndex(all.i);g.computeVertexNormals();
+    const mesh=new T.Mesh(g,surface(T));mesh.name='Gader';mesh.receiveShadow=true;mesh.matrixAutoUpdate=false;mesh.renderOrder=.1;
+    return mesh;
   }
-  // How near a street with room for a car is to a point, from its edge.
-  function reach(port){
-    const list=[];for(const [w,...p] of port.roads)if(w>=4)for(let k=2;k<p.length;k+=2)list.push([p[k-2],p[k-1],p[k]-p[k-2],p[k+1]-p[k-1],w/2]);
-    return (x,y)=>{let best=Infinity;for(const [a,b,dx,dy,h] of list){const t=Math.max(0,Math.min(1,((x-a)*dx+(y-b)*dy)/(dx*dx+dy*dy||1))),d=Math.hypot(x-a-t*dx,y-b-t*dy)-h;if(d<best)best=d;}return best;};
+  // Flags and asphalt have a texture each; kerbs and paint are plain.
+  function surface(T){
+    const {asphalt,flags}=textures(T),material=new T.MeshLambertMaterial({map:flags,vertexColors:true,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-4});
+    material.onBeforeCompile=shader=>{
+      shader.uniforms.tar={value:asphalt};
+      shader.vertexShader=shader.vertexShader.replace('#include <common>','#include <common>\nattribute float layer;varying float vLayer;')
+        .replace('#include <project_vertex>','#include <project_vertex>\nvLayer=layer;vec4 nearer=projectionMatrix*vec4(mvPosition.xyz*(1.-.0007*(layer+1.)),1.);gl_Position.z=nearer.z/nearer.w*gl_Position.w;');
+      shader.fragmentShader=shader.fragmentShader.replace('#include <common>','#include <common>\nuniform sampler2D tar;varying float vLayer;')
+        .replace('#include <map_fragment>','vec4 stone=texture2D(map,vMapUv),black=texture2D(tar,vMapUv);diffuseColor*=vLayer<.5?stone:vLayer>1.9&&vLayer<2.5?black:vec4(1.);');
+    };
+    return material;
+  }
+  // How near a street with room for a car is to a point, from its edge. Further
+  // off than `most` it is all the same. The streets are looked up in squares.
+  function reach(port,most=8){
+    const S=24,squares=new Map(),key=(i,j)=>i*4096+j,at=v=>Math.floor(v/S)+2048;
+    for(const [w,...p] of port.roads)if(w>=4)for(let k=2;k<p.length;k+=2){
+      const [a,b,c,d]=p.slice(k-2,k+2),far=most+w/2,piece=[a,b,c-a,d-b,w/2];
+      for(let i=at(Math.min(a,c)-far);i<=at(Math.max(a,c)+far);i++)for(let j=at(Math.min(b,d)-far);j<=at(Math.max(b,d)+far);j++){const q=key(i,j);if(squares.has(q))squares.get(q).push(piece);else squares.set(q,[piece]);}
+    }
+    return (x,y)=>{let best=most;for(const [a,b,dx,dy,h] of squares.get(key(at(x),at(y)))||[]){const t=Math.max(0,Math.min(1,((x-a)*dx+(y-b)*dy)/(dx*dx+dy*dy||1))),d=Math.hypot(x-a-t*dx,y-b-t*dy)-h;if(d<best)best=d;}return best;};
   }
   global.TackTownStreets={build,reach,bare,grain:T=>textures(T).asphalt};
 })(globalThis);

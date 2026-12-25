@@ -476,15 +476,14 @@
    rails:[[-10.2,17,-5.6,9]],bins:[[27,28],[28.2,28.4],[-4,19]],cars:[[-42,-4,-36,2,75],[-14,29,-9,31.5,60]],
    bushes:[[-58,30,2],[-50,34,1.6],[20,59,1.5],[64,38,1.6],[70,42,1.6],[76,46,1.6],[82,50,1.8]],trees:[[-34,58,9],[-6,58,10],[-2,63,9],[36,62,7],[-62,52,7],[48,84,10],[30,90,11],[14,88,10],[-10,92,10],[62,90,10],[80,84,11]],
    people:[[15.7,18.4,-1.2,2,.52],[2.8,15.4,-1.1,0],[4,14.7,-2.9,3],[28.78,33.72,-1.27,5,.49],[12.6,-2.7,.4,1]],
-   bicycles:[[-5.6,17.4,.45,'#2c5a74']],coils:[[-11.2,-24,'#d9d2bd'],[10.4,-4.2,'#3d6f9b']],boxes:[[-6.6,9.3,.35,3],[-7.5,8.9,.4,2],[-17.9,-6.2,-1.1,2]],
-   rocks:[[-36,-15,-24,-18],[-24,-18,-14,-38],[66,2,58,-14]]
+   bicycles:[[-5.6,17.4,.45,'#2c5a74']],coils:[[-11.2,-24,'#d9d2bd'],[10.4,-4.2,'#3d6f9b']],boxes:[[-6.6,9.3,.35,3],[-7.5,8.9,.4,2],[-17.9,-6.2,-1.1,2]]
   },
   'bjorno-havn':{
    crane:[4.6,7,1.62],flags:[[-31,-52,10]],tables:[[-24,-46,.5],[-36,-66,.7],[-42,-76,.7]],planks:[[-5.6,-5.2,-18.4,-18]],bins:[[-9,-18],[-10.2,-19]],huts:[],
    bushes:[[-26,-76,2.4],[-34,-88,2.6],[-18,-92,2],[-52,-98,2.4]],trees:[[-36,-94,12],[-30,-100,13],[-44,-101,12],[-24,-84,11],[-20,-98,12],[-58,-102,9]],
    people:[[10.1,16.9,.1,4,.52],[7.2,-.4,1.9,1],[6.3,.4,.1,3],[-12.4,-20.6,.8,0]],
    bicycles:[[8.4,1.6,1.62,'#a8322b'],[8.9,2.9,1.55,'#3b4a3c']],coils:[[6.2,20.2,'#d9d2bd']],boxes:[[9.5,8.6,1.6,3],[9.4,9.7,1.5,1]],
-   reeds:[[-52,-64,-62,-80],[-55,-62,-66,-78]],rocks:[[-14,-25,-9,-60]]
+   reeds:[[-52,-64,-62,-80],[-55,-62,-66,-78]]
   }
  };
  const pairs=list=>Array.from({length:list.length/2},(_,i)=>[list[i*2],list[i*2+1]]);
@@ -830,11 +829,11 @@
    for(const [i,[x,y]] of port.piles.entries())out.box(cx+x,-3,-(cy+y),.24,4.4+hash(i)*.6,.24,hash(i)*2,'#5d5244');
    for(const [i,b] of port.boats.entries())boat(out,later,cx,cy,b,i+port.radius);
    for(const [i,b] of (F.ashore||[]).entries())stands(cx+b[0],cy+b[1],b[2]*PI/180,b[3]/2,b[3]*.16),boat(out,later,cx,cy,b,i+3.5,heightAt(cx+b[0],cy+b[1])+.95);
-   for(const [x,y,u,v] of F.rocks||[]){const d=Math.hypot(u-x,v-y);for(let k=0;k<d;k+=.9){const p=cx+x+(u-x)*k/d+hash(k)*1.6-.8,q=cy+y+(v-y)*k/d+hash(k+.5)*1.6-.8,r=.5+hash(k+x)*.7;out.box(p,heightAt(p,q)-.25,-q,r*1.3,r,r,hash(k)*3,pick(['#9a968c','#8b877d','#aea99c'],k));}}
+   for(const {x,y,size:r,k} of g.SailingContact.stones().harbour[port.id]||[])out.box(x,heightAt(x,y)-.25,-y,r*1.3,r,r,hash(k)*3,pick(['#9a968c','#8b877d','#aea99c'],k));
    return out.mesh(shared,'Pæle og fortøjede både');
   };
   const small=()=>{const out=writer(T);for(const make of fittings)make(out);furnish(T,out,port,quays,heightAt);fittings.length=0;return out.mesh(shared,'Udstyr, kviste og biler');};
-  const streets=()=>town&&g.TackTownStreets?g.TackTownStreets.build(T,port,g.SailingTown.height):[];
+  const streets=()=>town&&g.TackTownStreets?g.TackTownStreets.build(T,port,g.SailingTown.height):null;
   const trees=planted;planted=[];
   return {parts,middle,small,streets,trees};
  }

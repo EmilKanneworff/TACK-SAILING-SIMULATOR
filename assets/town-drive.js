@@ -25,7 +25,7 @@
   }
   function hint(t){
     const g=Town().guide(t.car.x,t.car.y),v=Math.abs(t.car.speed);
-    if(t.car.park&&v<.05)return ['town','Mellemrum slipper håndbremsen. Følg den gule streg på kortet.'];
+    if(t.car.park&&v<.05)return ['town',(matchMedia('(pointer:coarse)').matches?'Tryk på Håndbremse':'Mellemrum slipper håndbremsen')+'. Følg den gule streg på kortet.'];
     if(t.hitched&&g?.turn&&g.turn.in<26)return ['corner','Tag hjørnet i en stor bue. Traileren skærer det af.'];
     return v*3.6>45?['fast','Traileren er tung. Brems i god tid.']:null;
   }
