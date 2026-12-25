@@ -368,7 +368,7 @@ const memory=new WeakMap();
 const blank=()=>({x:0,y:0,heave:0,theta:0,heel:0,pitch:0});
 function recordOf(s){
  let r=memory.get(s);
- if(!r)memory.set(s,r={from:blank(),start:blank(),startTime:-1,fresh:true,blow:0,blowAt:0,near:NONE,nearX:Infinity,nearY:Infinity,nearFor:0,flat:false,floats:0,env:null,reach:0,jar:0,jarAt:-9,rig:null,car:false,wedged:0,wedgeAt:0,slack:1,on:[null,null,null,null],onAt:[-9,-9,-9,-9],bed:0,points:null,bars:[],kit:null});
+ if(!r)memory.set(s,r={from:blank(),start:blank(),startTime:-1,fresh:true,blow:0,blowAt:0,near:NONE,nearX:Infinity,nearY:Infinity,nearFor:0,flat:false,floats:0,env:null,reach:0,jar:0,jarAt:-9,rig:null,car:false,dug:1,sat:0,satAt:0,wedged:0,wedgeAt:0,slack:1,on:[null,null,null,null],onAt:[-9,-9,-9,-9],bed:0,points:null,bars:[],kit:null});
  return r;
 }
 const keep=(p,s)=>{p.x=s.x;p.y=s.y;p.heave=s.heave||0;p.theta=s.theta;p.heel=s.heel||0;p.pitch=s.pitch||0;};
@@ -968,6 +968,7 @@ function holdOf(q,vn){
  const p=q.bar,g=p.ground,tx=VX-vn*q.nx,ty=VY-vn*q.ny,v=Math.hypot(VX-vn*q.nx,VY-vn*q.ny,VZ-vn*q.nz),down=(tx*q.nx+ty*q.ny);
  q.mu=mix(g.slide,g.plough,clamp((v-.8)/4,0,1));
  if(down>.02*v&&v>.01)q.mu=g.back;
+ if(g.sink&&p.h<1.2&&(down>-.02*v||v<.1))q.mu=mix(q.mu,DUG.hold,q.a.rec.dug);
 }
 
 // ---- The step ----------------------------------------------------------------
@@ -1131,11 +1132,11 @@ function note(dt){
   if(q.jn<=0)continue;
   for(let side=0;side<2;side++){
    const b=side?q.b:q.a;if(!b)continue;
-   let t=tally.get(b);if(!t)tally.set(b,t={x:0,y:0,z:0,mx:0,my:0,mz:0,best:null,bed:null,hull:0,work:0,most:0,peak:0,nx:0,ny:0,nz:0});
+   let t=tally.get(b);if(!t)tally.set(b,t={x:0,y:0,z:0,mx:0,my:0,mz:0,best:null,bed:null,hull:0,work:0,most:0,peak:0,nx:0,ny:0,nz:0,bx:0,by:0,ox:0,oy:0});
    const k=side?-1:1,x=k*(q.jn*q.nx+q.jx),y=k*(q.jn*q.ny+q.jy),z=k*(q.jn*q.nz+q.jz),rx=q.x-b.x,ry=q.y-b.y,rz=q.z-b.z;
    t.x+=x;t.y+=y;t.z+=z;t.mx+=ry*z-rz*y;t.my+=rz*x-rx*z;t.mz+=rx*y-ry*x;
    strike(b,side?q.their:q.bar,q.part,q.jn);
-   if(q.bed){if(q.jn>t.peak){t.peak=q.jn;t.bed={part:q.part,x:q.x,y:q.y,z:q.z,gap:q.gap,closing:Math.max(0,-q.vn),ground:q.bar.ground,h:q.bar.h};}continue;}
+   if(q.bed){t.bx+=x;t.by+=y;t.ox+=q.jn*q.nx;t.oy+=q.jn*q.ny;if(q.jn>t.peak){t.peak=q.jn;t.bed={part:q.part,x:q.x,y:q.y,z:q.z,gap:q.gap,closing:Math.max(0,-q.vn),ground:q.bar.ground,h:q.bar.h};}continue;}
    t.nx+=k*q.jn*q.nx;t.ny+=k*q.jn*q.ny;t.nz+=k*q.jn*q.nz;
    speedAt(q);t.hull+=q.jn;t.work+=q.jn*Math.max(0,-(q.vn+VX*q.nx+VY*q.ny+VZ*q.nz)/2);
    if(q.jn>t.most){
@@ -1173,8 +1174,20 @@ function rock(b,t,h){
  else r.wedged=Math.max(0,r.wedged-(held?1:4)*since);
  r.slack=1-(1-WEDGE.left)*clamp((r.wedged-WEDGE.wait)/WEDGE.loosen,0,1);
 }
+// In sand and mud she sits in the hollow she has made, also where the shore is so
+// steep that she would slide off it. An engine or a sail that pulls her out soon
+// has her loose, and else the crew rock her off after a while.
+const DUG={hold:2.2,wait:6,loosen:2,help:4,pull:.003};
+function dig(b,t,h){
+ const r=b.rec,now=b.s.time,since=now-r.satAt,out=Math.hypot(t.ox,t.oy);if(!out)return;r.satAt=now;
+ const pulled=-(t.bx*t.ox+t.by*t.oy)/out/h>DUG.pull*b.m*9.81;
+ if(!(since>=0&&since<.5))r.sat=0;
+ else if(Math.hypot(b.vx,b.vy)<1)r.sat=Math.min(r.sat+since*(pulled?DUG.help:1),DUG.wait+DUG.loosen);
+ else if(r.dug===1)r.sat=Math.max(0,r.sat-since);
+ r.dug=1-clamp((r.sat-DUG.wait)/DUG.loosen,0,1);
+}
 function tell(b,h){
- const t=tally.get(b);if(!t)return;tally.delete(b);if(!b.s)return;jar(b,t);rock(b,t,h);
+ const t=tally.get(b);if(!t)return;tally.delete(b);if(!b.s)return;jar(b,t);rock(b,t,h);dig(b,t,h);
  const s=b.s,c=b.c,g=s.ground||(s.ground={fx:0,fy:0,fz:0,yaw:0,roll:0,pitch:0,contact:false,depth:0,distance:0,peak:0,part:null,point:null}),fx=t.x/h,fy=t.y/h;
  // Moments about her origin, as the other forces are given.
  const mf=(t.mx*b.ct+t.my*b.st)/h,mr=(t.mx*b.st-t.my*b.ct)/h,mz=t.mz/h;

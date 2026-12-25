@@ -151,6 +151,38 @@ test('a buoy gives way, is pushed under, and stands up again', () => {
   }
 });
 
+// An open shore that is deep enough for her well outside, and a start from where
+// she just floats free.
+function strand(id, kind, speed) {
+  const c = B.get(id), L = sim.terrain, deep = Math.max(c.waterBlades ? -c.waterBlades.board.tip : 0, c.waterBlades ? -c.waterBlades.rudder.tip : 0, c.foilDrop || 0, c.hullDepth - c.deckY, .4) + .3;
+  for (const face of H.faces(kind)) {
+    const n = face.n, bed = d => L.heightAt(face.x + n[0] * d, face.y + n[1] * d); if (L.dockClear(face.x + n[0] * 25, face.y + n[1] * 25, 35) === false) continue;
+    if (![45, 50, 55, 60, 65, 70, 75].every(d => bed(d) < -deep - .3)) continue;
+    let d = 2; while (d < 70 && -bed(d) < deep) d += .5;
+    const at = d + c.length / 2 + 1 + speed * .6, theta = Math.atan2(-n[1], -n[0]); return { x: face.x + n[0] * at, y: face.y + n[1] * at, theta, course: theta, face };
+  }
+}
+test('sand stops her softly and holds her, stone stops her hard, and she always gets off again', () => {
+  for (const id of BOATS) {
+    const c = B.get(id), engine = c.kind === 'motor' && !c.sailboard, blow = {}, speed = 5 / KNOT;
+    for (const kind of ['shore', 'stony shore']) {
+      const spot = strand(id, kind, speed), at = `${id} on ${kind}`, n = spot.face.n, out = s => (s.x - spot.face.x) * n[0] + (s.y - spot.face.y) * n[1]; let struck = 0, first = 0, slid = null;
+      const r = H.run(id, spot, speed, { seconds: 8, every: 1e9, control: (s, t) => {
+        // How far she slides out in the second after she has settled.
+        if (!struck && s.ground?.contact) struck = t; if (struck && !first && t > struck + .7) first = out(s); if (first && slid === null && t > struck + 1.7) slid = out(s) - first;
+        return engine && !struck ? { ...BARE, motor: { throttle: .1 } } : BARE;
+      } }), s = r.state;
+      assert.equal(r.broke, false, at); assert.ok(struck, `${at}: she never got there`); assert.ok(r.fast < speed + 1, `${at}: ${r.fast}`); assert.ok(r.shake < .2, `${at}: she shakes by ${r.shake.toFixed(3)} g`); assert.ok(r.lift < .3, `${at}: lifted ${r.lift.toFixed(2)} m`); blow[kind] = r.jerk;
+      if (kind === 'shore') assert.ok(slid !== null && Math.abs(slid) < .12, `${at}: she slides ${slid?.toFixed(2)} m in a second and does not go aground`);
+      // Off again: astern with the engine, or with a wind that blows off the land.
+      const from = out(s), off = { ...CALM, boatId: id, speed: engine ? 0 : 8, direction: (Math.atan2(-n[0], -n[1]) / D + 360) % 360 }, order = engine ? { ...BARE, motor: { throttle: -1, trimAuto: true } } : { difficulty: 'easy', steer: 0, trim: 0, sheetTarget: .6 };
+      let i = 0; for (; i < 60 * 20 && out(s) - from < 2.5; i++) sim.stepBoat(s, order, off, dt);
+      assert.ok(i < 60 * 20, `${at}: after twenty seconds only ${(out(s) - from).toFixed(2)} m off`);
+    }
+    assert.ok(blow['stony shore'] > 1.8 * blow.shore, `${id}: ${JSON.stringify(blow)}`);
+  }
+});
+
 test('those who fall in come up in the water, not in the wall', () => {
   let near = 0;
   for (const id of ['laser', 'dinghy']) for (const kind of ['quay', 'pier']) for (const side of [-1, 1]) {
@@ -169,6 +201,18 @@ test('those who fall in come up in the water, not in the wall', () => {
     assert.equal(C.overSide(s, free, places), free); assert.equal(C.overSide(s, -free, places), free);
     assert.equal(C.overSide({ x: 0, y: -9000, theta }, 1, places), 1); assert.equal(C.overSide({ x: 0, y: -9000, theta }, -1, places), -1);
   }
+});
+
+test('eight boats blown together in one heap lie quietly, and none inside another', () => {
+  const ids = ['ferry', 'yacht', 'laser', 'dinghy', 'rib', 'jetski', 'mahogni', 'laser'], env = { ...CALM, speed: 3, direction: 0, waveHeight: .1, chop: .3 };
+  const list = ids.map((id, i) => { const a = i * Math.PI / 4; return { id: 'p' + i, state: sim.createBoat(id, { x: 14 * Math.cos(a), y: -9000 + 14 * Math.sin(a), theta: a + Math.PI, vx: -1.2 * Math.cos(a), vy: -1.2 * Math.sin(a) }, { ...env, boatId: id }) }; });
+  let met = 0, fast = 0;
+  for (let i = 0; i < 60 * 25; i++) {
+    for (const { state: s } of list) sim.stepBoat(s, BARE, { ...env, boatId: s.boatId }, dt);
+    met += sim.resolveContacts(list).touched.size > 0; if (i > 60 * 5) fast = Math.max(fast, ...list.map(q => speedOf(q.state)));
+  }
+  assert.ok(met > 100, `${met} steps in touch`); assert.ok(fast < 1.8, `one went ${fast.toFixed(2)} m/s`);
+  for (let i = 0; i < list.length; i++) for (let k = 0; k < i; k++) assert.ok(W.between(list[i].state, list[k].state) < .1, `${ids[i]} lies ${W.between(list[i].state, list[k].state).toFixed(2)} m inside ${ids[k]}`);
 });
 
 const calmBoat = (id, start) => sim.createBoat(id, { y: -9000, vx: 0, vy: 0, theta: 0, ...start }, { ...CALM, boatId: id });
