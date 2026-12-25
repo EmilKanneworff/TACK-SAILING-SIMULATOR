@@ -105,7 +105,7 @@
       items.note=kind=>kind.startsWith('menu')?[this.note]:own.note.call(items,kind);
       this.field();addEventListener('keydown',event=>this.key(event),true);
       // A dial and its sail in the picture light up together.
-      const point=(on,event)=>{const id=event.target.closest?.('[data-dial^=sail-]')?.dataset.dial.slice(5);if(this.shown&&id)this.picture?.light(on?id:'');};
+      const point=(on,event)=>{const id=event.target.closest?.('[data-dial^=sail-]')?.dataset.dial.slice(5);if(this.shown&&id&&!(event.type==='focusout'&&event.target.matches(':hover')))this.picture?.light(on?id:'');};
       for(const [name,on] of [['pointerover',true],['pointerout',false],['focusin',true],['focusout',false]])this.dials.root.addEventListener(name,event=>point(on,event));
       new MutationObserver(()=>this.tip()).observe($('coachSub'),{childList:true,characterData:true,subtree:true});
     }
