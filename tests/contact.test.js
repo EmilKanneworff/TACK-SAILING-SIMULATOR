@@ -70,3 +70,25 @@ for (const id of BOATS) test(`${id}: nothing lets her through, holds her fast or
   }
   assert.ok(met > (FULL ? 60 : 14), `${met} meetings`);
 });
+
+// ---- Boats against boats ---------------------------------------------------
+const calmBoat = (id, start) => sim.createBoat(id, { y: -9000, vx: 0, vy: 0, theta: 0, ...start }, { ...CALM, boatId: id });
+const both = (a, b, seconds, each) => {
+  for (let i = 0; i < seconds * 60; i++) {
+    for (const s of [a, b]) sim.stepBoat(s, BARE, { ...CALM, boatId: s.boatId }, dt);
+    each(sim.resolveContacts([{ id: 'a', state: a }, { id: 'b', state: b }]), i);
+  }
+};
+const total = list => {
+  let x = 0, y = 0, energy = 0;
+  for (const s of list) { const c = B.get(s.boatId), b = C.load(s, c); x += c.mass * b.vx; y += c.mass * b.vy; energy += .5 * c.mass * (b.vx ** 2 + b.vy ** 2); }
+  return { x, y, energy };
+};
+
+test('a light craft that is flung off at any speed comes to rest again', () => {
+  for (const id of BOATS) for (const v of [12, 20, 30]) for (const way of [0, 45, 90, 135, 180]) for (const spin of [0, 5]) {
+    const s = calmBoat(id, { x: 0, vx: v * Math.cos(way * D), vy: v * Math.sin(way * D) }); s.omega = spin; s.heelRate = spin; let most = 0;
+    for (let i = 0; i < 120; i++) { sim.stepBoat(s, BARE, { ...CALM, boatId: id }, dt); most = Math.max(most, Math.hypot(s.vx, s.vy, s.heaveVelocity || 0)); }
+    assert.ok(most < 1.4 * v, `${id} at ${v} m/s, ${way} degrees: ${most}`); assert.ok(speedOf(s) < v, id);
+  }
+});
