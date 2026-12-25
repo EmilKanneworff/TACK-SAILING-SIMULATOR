@@ -295,7 +295,7 @@ class FoamMap{
     const D=this.drift,t=s.time;
     for(const rows of actor.bowRoller.fallen||[])if(rows.length>1)this.band(rows.map(q=>{
       const beat=.84+.16*Math.sin(t*6.7+q.x*1.3+q.z),on=o=>({x:q.x+q.ox*o-D.x,z:q.z+q.oz*o-D.z});
-      return {a:on(q.near),b:on(q.far*(.9+.1*beat)),amount:[q.white*beat,.92*q.white*beat,q.white,0]};
+      return {a:on(q.near),b:on(q.far*(.9+.1*beat)),amount:[limit(1.4*q.white*beat),limit(1.15*q.white*beat),q.white,0]};
     }),1.1);
   }
   // What a sailing hull lets go at her transom and along her sides. A light touch
@@ -305,15 +305,18 @@ class FoamMap{
   // newest seconds are laid: from then on the picture remembers and fades it.
   hullTrail(actor,s){
     const g=actor.wakeGeometry,{capacity:n,rails,ages,counts}=g.userData,D=this.drift;if(!counts)return;
-    const froude=Math.hypot(s.vx-(s.waterX||0),s.vy-(s.waterY||0))/Math.sqrt(G*(actor.model.referenceWaterline??actor.model.length*.91)),whipped=mix(.30,1,smooth(.36,.60,froude));
+    const froude=Math.hypot(s.vx-(s.waterX||0),s.vy-(s.waterY||0))/Math.sqrt(G*(actor.model.referenceWaterline??actor.model.length*.91)),whipped=mix(.30,1,smooth(.36,.60,froude)),planes=actor.boatId==='laser'?0:smooth(.52,.74,froude);
     const at=g.attributes.position.array,alpha=g.attributes.alpha.array,churn=g.attributes.fresh.array,last=rails-1,mid=rails>>1;
     counts.forEach((count,side)=>{
       const rows=[];
       for(let i=0;i<count;i++){
         const age=ages[side*n+i];if(age>TRAIL_LAID)break;
         const k=(side*n+i)*rails,a=k*3,b=(k+last)*3,full=alpha[k+mid],white=whipped*smooth(.10,.80,full),wild=churn[k+mid];
-        rows.push({a:{x:at[a]-D.x,z:at[a+2]-D.z},b:{x:at[b]-D.x,z:at[b+2]-D.z},
-          amount:[white*(.26+.55*limit(wild-.7))*Math.exp(-age*.5),.54*white,.9*limit(wild)*Math.min(1,full*1.8),.2*Math.min(1,full*3)]});
+        // On the plane the water leaves her flat run smooth and dark. All that is
+        // white there is a narrow streak from each quarter, as behind a J/99.
+        const from=.5-.5*mix(1,.30,planes),A=mix(at[a],at[b],from)-D.x,B=mix(at[a+2],at[b+2],from)-D.z,C=mix(at[b],at[a],from)-D.x,E=mix(at[b+2],at[a+2],from)-D.z;
+        rows.push({a:{x:A,z:B},b:{x:C,z:E},
+          amount:[white*(.26+.55*limit(wild-.7)*(1-.6*planes))*Math.exp(-age*.5),.54*white*(1-.25*planes),.9*limit(wild)*Math.min(1,full*1.8),.2*Math.min(1,full*3)]});
       }
       if(rows.length>1)this.band(rows,1);
     });
