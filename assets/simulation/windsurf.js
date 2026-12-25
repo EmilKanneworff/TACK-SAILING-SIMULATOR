@@ -154,7 +154,7 @@ function prepare(s,c,control,dt){
   if((s.pitch||0)>.55)drop(s,m,'back');
   m.rider.on=m.act!=='fall';
  }
- if(m.act==='fall'||m.act==='swim'||m.act==='climb')waterwork(s,c,m,dt,aws,awa);
+ if(m.act==='fall'||m.act==='swim'||m.act==='climb')waterwork(s,c,m,dt,aws,awa);else legs(s,c,m,dt,way);
  m.heelAim=m.act==='sail'?clamp((s.rudder||0)/c.rudderMax,-1,1)*17*D*smooth(4,8,way)+m.bow*5*D:0;
  return m;
 }
@@ -168,6 +168,29 @@ function drop(s,m,how){
  m.act='fall';m.since=0;m.lost=0;m.how=how;m.rider.on=false;m.rider.away=0;m.rider.side=how==='over'?m.lee:-m.lee;m.notice='thrown';m.first={tilt:m.rig.tilt,rake:m.rig.rake,sheet:m.rig.sheet};
 }
 // In the water. The rig lies flat, he swims it round to windward, lays his feet
+/* His legs are springs. The board weighs a quarter of him, and in a chop it goes
+   up and down under him while his hips run nearly level. `bend` is how much
+   shorter than straight his legs are, in metres: what suits the moment, and what
+   the sea has pressed out of it. Moving his weight moves the board the other way,
+   and that the integrator does itself. */
+const KNEES={hertz:1.7,firm:.55,most:.34},ANKLES={hertz:.55,firm:.8,most:14*D,board:18,share:.8};
+function legs(s,c,m,dt,way){
+ const beat=.5-.5*Math.cos(m.beat||0),seat=m.act==='tack'?.05:m.act==='gybe'?.11:m.pump>.1?mix(.05,.05+.13*beat,m.pump):m.rig.hooked?mix(m.foil?.09:.15,m.foil?.01:.015,smooth(.55,1,m.hold)):m.foil&&m.lift>.4?.05:.015+.035*smooth(2,5,way);
+ m.seat=ease(m.seat??seat,seat,dt,.28);
+ const own=c.hullMass+c.equipmentMass+c.sail.rig,him=c.crewMass-c.sail.rig,K=(2*PI*KNEES.hertz)**2,C=2*KNEES.firm*Math.sqrt(K),push=K*(m.give||0)+C*(m.giving||0);
+ // What the water and the sail give the board beyond what bears them both.
+ const net=clamp(s.forces?.world?.z||0,-3*c.mass*G,6*c.mass*G);
+ m.giving=clamp((m.giving||0)+((net-him*push)/own-push)*dt,-3,3);m.give=(m.give||0)+m.giving*dt;
+ const low=-m.seat+.004,high=KNEES.most-m.seat;if(m.give<low||m.give>high){m.give=clamp(m.give,low,high);if(m.giving*m.give>0)m.giving=0;}
+ m.bend=m.seat+m.give;
+ // His ankles are loose too. She tips over a crest under his feet, while he
+ // stays as he stood and only slowly comes along.
+ const whole=s.massMotion?.inertia?.pitch||80,light=ANKLES.board,body=Math.max(1,whole-light),rate=s.pitchRate||0,turned=(rate-(m.tipped??rate))*whole/dt+(m.nodding-(m.nodded??m.nodding??0)||0)*-body/dt;
+ m.tipped=rate;m.nodded=m.nodding||0;
+ const k=(2*PI*ANKLES.hertz)**2,d=2*ANKLES.firm*Math.sqrt(k),hold=k*(m.nod||0)+d*(m.nodding||0);
+ m.nodding=clamp((m.nodding||0)+(clamp(turned,-900,900)/light*ANKLES.share-hold)*dt,-2.5,2.5);m.nod=(m.nod||0)+m.nodding*dt;
+ if(Math.abs(m.nod)>ANKLES.most){m.nod=clamp(m.nod,-ANKLES.most,ANKLES.most);if(m.nodding*m.nod>0)m.nodding=0;}
+}
 // on the board, and the wind lifts him up.
 function waterwork(s,c,m,dt,aws,awa){
  const r=m.rig,a=m.first;m.rider.away+=dt;m.power=0;m.lean=.1;m.strap=0;r.hooked=0;m.near=0;m.line=0;m.shift=0;m.sway=0;m.step=0;r.belly=ease(r.belly,0,dt,.2);r.luff=ease(r.luff,0,dt,.2);r.open=0;
@@ -346,7 +369,7 @@ function stance(c,m){
  const ws=-(m.lee||1),sheet=Math.abs(m.rig.sheet),open=smooth(50*D,85*D,sheet),step=m.step||0,k=(m.strap||0)*(1-Math.abs(step)),o=unit(V(-Math.sin(Math.min(sheet,PI/2))*(1-.25*k),0,ws*(.05+Math.max(0,Math.cos(sheet)))));
  // Fore foot first. Running, he faces forward and stands across the board.
  const feet=[0,1].map(i=>{const q=STANCE.side[i],p=STANCE.strap[i],n=STANCE.free[i];return V(mix(mix(q[0],n[0],open)+(m.shift||0),p[0],k),mix(q[1],p[1],k),mix(ws*mix(mix(q[2],n[2],open),p[2],k),Math.sign(step)*(i?.24:.10),Math.abs(step)));});
- return {o,feet,base:between(feet[0],feet[1],.5),ws,fore:(m.shift||0)*k,sway:m.sway||0};
+ return {o,feet,length:HANG.leg-(m.bend||0),base:between(feet[0],feet[1],.5),ws,fore:(m.shift||0)*k,sway:m.sway||0,nod:m.nod||0};
 }
 // Hips and a point on the body for an angle of the legs over the board and of
 // the back from upright, both straight away from the sail.
@@ -354,11 +377,11 @@ function stance(c,m){
 // hips. From side to side he shifts it from foot to foot. The foot that is
 // furthest away has the straight leg.
 function hips(at,leg){
- const side=Math.sqrt(Math.max(.1,HANG.leg**2-at.fore**2-at.sway**2)),d=unit(V(at.fore+at.o.x*side*Math.cos(leg),side*Math.sin(leg),at.sway+at.o.z*side*Math.cos(leg)));
- const across=V(Math.abs(at.o.z)*.105,0,-at.o.x*at.ws*.105),far=at.feet.map((q,i)=>{const e=plus(plus(plus(q,at.base,-1),across,i?1:-1),V(0,.02,0)),k=dot(d,e);return k+Math.sqrt(Math.max(.2,k*k-dot(e,e)+HANG.leg**2));});
- return plus(at.base,d,Math.min(...far));
+ const side=Math.sqrt(Math.max(.1,at.length**2-at.fore**2-at.sway**2)),d=unit(V(at.fore+at.o.x*side*Math.cos(leg),side*Math.sin(leg),at.sway+at.o.z*side*Math.cos(leg)));
+ const across=V(Math.abs(at.o.z)*.105,0,-at.o.x*at.ws*.105),far=at.feet.map((q,i)=>{const e=plus(plus(plus(q,at.base,-1),across,i?1:-1),V(0,.02,0)),k=dot(d,e);return k+Math.sqrt(Math.max(.2,k*k-dot(e,e)+at.length**2));});
+ return plus(at.base,tip(d,at.nod),Math.min(...far));
 }
-const onBody=(at,p,back,up,ahead=0)=>{const s=Math.sin(back),n=Math.cos(back),out=up*s-ahead*n;return V(p.x+at.o.x*out,p.y+up*n+ahead*s,p.z+at.o.z*out);};
+const onBody=(at,p,back,up,ahead=0)=>{const s=Math.sin(back),n=Math.cos(back),out=up*s-ahead*n;return plus(p,tip(V(at.o.x*out,up*n+ahead*s,at.o.z*out),at.nod));};
 // The lean of the rig that puts the boom a given distance from that point. The
 // rig swings about the foot, so this is one triangle.
 function leanTo(c,m,q,length){
@@ -368,6 +391,7 @@ function leanTo(c,m,q,length){
 /* His weight comes first and the rig after. The legs say how far out he is.
    Free of the lines he is straight from heel to neck, and the arms hold the
    boom. Hooked in, he sits back with a straight back until the line is taut:
+const tip=(v,a)=>a?V(v.x*Math.cos(a)+v.y*Math.sin(a),v.y*Math.cos(a)-v.x*Math.sin(a),v.z):v;
    his weight hangs in the line, the line draws the boom, and the boom the sail. */
 function rigFor(c,m){
  const at=stance(c,m),p=hips(at,m.leg),q=smooth(0,1,m.near||0),arm=HANG.arm-.10*(m.pump||0)*(.5+.5*Math.sin(m.beat||0)),free=PI/2-m.leg;
@@ -475,7 +499,7 @@ function body(s,c){
 function tween(a,b,t){
  if(!a?.rig||!b?.rig||a.act!==b.act)return b;
  const rig={...b.rig};for(const k in rig)rig[k]=k==='sheet'?wrap(a.rig[k]+wrap(b.rig[k]-a.rig[k])*t):mix(a.rig[k],b.rig[k],t);
- const m={...b,rig};for(const k of ['since','lean','leg','back','shift','sway','step','strap','near','lift','pump','breath'])if(Number.isFinite(a[k])&&(k!=='since'||b[k]>=a[k]))m[k]=mix(a[k],b[k],t);
+ const m={...b,rig};for(const k of ['since','lean','leg','bend','nod','back','shift','sway','step','strap','near','lift','pump','breath'])if(Number.isFinite(a[k])&&(k!=='since'||b[k]>=a[k]))m[k]=mix(a[k],b[k],t);
  return m;
 }
 root.SailingBoard={create,between:tween,prepare,forces,hull,body,frame,press,section,onRig,centre,grip,leverFor,hook,STANCE,HANG,FALL,TIMES:{TACK,GYBE,FALL,ROUND,READY,LIFT,CLIMB,HAUL}};
