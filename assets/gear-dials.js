@@ -19,6 +19,8 @@
     details:'<path d="M5 18.5a9.5 9.5 0 1 1 14 0"/><path d="M12 13.5 16 8"/><circle class="fill" cx="12" cy="13.5" r="1.5"/>',
     sails:'<path d="M12 3v15"/><path class="fill" d="M10 5 3.5 16H10zM14 7l6 9h-6z"/><path d="M4 20h16"/>',
     ramp:'<path d="M12 6h10M12 6v9h10M2 19.5h7"/><path class="live fill" style="fill:none;transform-origin:12px 14px;transform:rotate(calc((1 - var(--v,0))*62deg))" d="M12 14 3.5 18"/>',
+    // Drawn in outline while they are stowed, and full when they hang out.
+    fenders:'<path d="M4 3h16M12 3v4"/><rect x="8.3" y="7" width="7.4" height="14" rx="3.7"/><rect class="fill" style="opacity:var(--v,0)" x="8.3" y="7" width="7.4" height="14" rx="3.7"/>',
     moor:'<path d="M4 20V9M9 20V9M2 9h9M2 20h9"/><path class="fill" style="fill:none" d="M9 13c4 4 8 0 13 2"/>',
     lights:'<path class="fill" d="M8.5 13.5a5.5 5.5 0 1 1 7 0c-.8 1-1 2-1 3h-5c0-1-.2-2-1-3z"/><path d="M10 20h4"/>',
     searchlight:'<path class="fill" d="M3 9.5 9 6v12l-6-3.5z"/><path d="m13 8 8-3M13 12h8M13 16l8 3"/>',
@@ -36,7 +38,7 @@
     fin:'<path d="M2 8h20"/><path class="fill" d="M10 8h6c-.5 5-2.5 9-6 11.5.8-4 .8-7.5 0-11.5z"/>',
     foil:'<path d="M2 5h20M12 5v13"/><path class="fill" d="M3.5 18.5c3-2 14-2 17 0-3 1-14 1-17 0z"/>'
   };
-  const icon=name=>'<svg class="dial-icon" viewBox="0 0 24 24" aria-hidden="true">'+ICONS[name]+'</svg>';
+  const icon=name=>'<svg class="dial-icon" viewBox="0 0 24 24" aria-hidden="true">'+(ICONS[name]||global.TackGearPanel.ICONS[name])+'</svg>';
   const ARC='M14.4 45.6A22 22 0 1 1 45.6 45.6';
   const RING='<svg viewBox="0 0 60 60" aria-hidden="true"><path class="track" pathLength="100" d="'+ARC+'"/><path class="arc" pathLength="100" d="'+ARC+'"/></svg>';
   const whole=x=>String(Math.round(x)),percent=x=>Math.round(100*x)+' %';
@@ -64,8 +66,18 @@
       return this.panel.tools('harbour').length?{id:'harbour',name:'Havn',key:'H',group:'harbour',spare:true,read:c=>{
         const use=this.moored(c),{anchor}=c.g,out=anchor.phase!=='stowed';return {on:!!use.length,value:out?Math.min(1,(anchor.rode||0)/50):0,figure:out?whole(anchor.rode||0)+' m':'',text:use.join(' · ')};}}:null;
     }
-    // A button that works for as long as it is held.
-    held(id,name,key,code,picture,more){return {id,name,key,hold:code,icon:picture,...more,read:()=>({on:this.helm.held.has(code)})};}
+    // Under power every tool of the harbour has a dial of its own, so that
+    // fenders, lines and anchor are one press away. The most used come first.
+    atHand(){
+      const rank=['fenders','berth','anchor','mooring','pilot','land'];
+      return this.panel.tools('harbour').sort((a,b)=>rank.indexOf(a.id)-rank.indexOf(b.id)).map(tool=>({id:tool.id,name:tool.name,key:tool.hint,spare:!['fenders','berth'].includes(tool.id),detail:tool.detail,press:button=>this.panel.press(tool,button),read:c=>{
+        const v=tool.view(c),on=!!(v.pressed||v.lit),{anchor}=c.g;
+        return {on,busy:v.busy,off:on?'':v.off,text:v.full||v.state,...tool.id==='anchor'?{value:Math.min(1,(anchor.rode||0)/50),figure:on?whole(anchor.rode||0)+' m':''}
+          :tool.id==='pilot'?{value:v.value,figure:on?v.state:''}:{value:v.value??+on}};}}));
+    }
+    // A button that works for as long as it is held, on the bridge or on the
+    // helm that `by` names.
+    held(id,name,key,code,picture,more){const helm=more.by||this.helm;return {id,name,key,hold:code,icon:picture,...more,by:helm,read:()=>({on:helm.held.has(code)})};}
     order(name,label,key,read,more){return {id:name,name:label,key,press:()=>this.helm.toggle(name),read,...more};}
     lamp(name,label,key){return this.order(name,label,key,()=>{const on=!!this.helm.order[name];return {on,value:+on,text:on?'Tændt':'Slukket'};},{spare:true});}
     stand(helm,name='Brems'){return {id:'stand',name,key:'X',press:()=>helm().stand(),read:()=>({on:helm().standing,value:+helm().standing})};}
@@ -78,7 +90,7 @@
         this.held('bowPort','Bov','Q','KeyQ','thrustPort',{about:'Bovpropel skubber vand mod bagbord. Stævnen drejer mod styrbord. Hold nede'}),
         this.held('bowStarboard','Bov','E','KeyE','thrustStarboard',{about:'Bovpropel skubber vand mod styrbord. Stævnen drejer mod bagbord. Hold nede'}),
         this.stand(()=>this.helm),this.lamp('lights','Lanterner','L'),this.lamp('searchlight','Projektør','K'),
-        this.held('horn','Horn','T','KeyT','horn',{spare:true,about:'Horn. Hold nede'}),this.harbour(),this.details()];
+        this.held('horn','Horn','T','KeyT','horn',{spare:true,about:'Horn. Hold nede'}),...this.atHand(),this.details()];
     }
     craft(){
       const {helm}=this,{craft}=helm,hides=name=>craft.hide?.includes(name),lean=!!craft.side,[port,starboard]=craft.side||[['Drej','Motorerne trækker hver sin vej, så båden drejer på stedet mod bagbord'],['Drej','Motorerne trækker hver sin vej, så båden drejer på stedet mod styrbord']];
@@ -91,10 +103,13 @@
         kit?{id:'under',name:kit.now().foil?'Foil':'Finne',key:'F',press:()=>kit.swap(helm),icon:kit.now().foil?'foil':'fin',read:()=>({text:kit.now().foil?'Sejler med foil':'Sejler med finne'})}:null,
         hides('lights')?null:this.lamp('lights','Lanterner','L'),
         hides('horn')?null:this.held('horn',craft.horn?.[0]||'Horn','T','KeyT',craft.horn?'pump':'horn',{spare:!craft.horn,about:(craft.horn?.[1]||'Horn')+'. Hold nede'}),
-        this.harbour(),this.details()];
+        ...this.atHand(),this.details()];
     }
     power(){
-      return [{id:'sails',name:'Sæt sejl',key:'M',press:()=>this.panel.toggleEngine(),read:()=>({text:'Sluk motoren, og sæt sejlene igen, som de var'})},this.stand(()=>this.engine),this.harbour(),this.details()];
+      const by=this.engine;
+      return [{id:'sails',name:'Sæt sejl',key:'M',press:()=>this.panel.toggleEngine(),read:()=>({text:'Sluk motoren, og sæt sejlene igen, som de var'})},this.stand(()=>this.engine),
+        this.held('bowPort','Bov','Q','KeyQ','thrustPort',{by,about:'Bovpropel. Stævnen går mod bagbord. Hold nede'}),this.held('bowStarboard','Bov','E','KeyE','thrustStarboard',{by,about:'Bovpropel. Stævnen går mod styrbord. Hold nede'}),
+        ...this.atHand(),this.details()];
     }
     sails(c){
       const {panel}=this,has=group=>panel.tools(group).length>0;
@@ -132,7 +147,8 @@
     }
     // The letter on a dial opens it, on every boat that has it.
     key({code,repeat}){
-      const view=this.views.find(v=>(v.item.group||v.item.card)&&code==='Key'+v.item.key);if(!view||view.item.id==='foils')return false;
+      const view=this.views.find(v=>(v.item.group||v.item.card)&&code==='Key'+v.item.key);if(!view&&code==='KeyH'&&this.items.panel.tools('harbour').length&&!this.views.some(v=>v.item.key==='H')){if(!repeat)this.press({group:'harbour'},this.root);return true;}
+      if(!view||view.item.id==='foils')return false;
       if(!repeat)this.press(view.item,view.root);
       return true;
     }
@@ -141,7 +157,7 @@
       panel.api.wake();
       if(item.group)dock.foldGroup(dock.families().find(f=>f.id===item.group),at);
       else if(item.card)panel.card.openAt(item.card,at);
-      else item.press();
+      else item.press(button);
       panel.update();
     }
     dial(item){
@@ -149,8 +165,9 @@
       root.className='gear-dial';root.dataset.dial=item.id;root.toggleAttribute('data-spare',!!item.spare);set(root,'aria-keyshortcuts',item.key?.length===1?item.key:null);
       root.replaceChildren(make('span',{class:'dial-ring',html:RING}),make('span',{class:'dial-under'},make('span',{class:'dial-name'},item.name),...(item.key?[make('kbd',{'aria-hidden':'true'},item.key)]:[])));
       root.firstChild.append(face,figure,unit);
-      if(item.hold){this.items.helm.holdButton(root,item.hold);root.oncontextmenu=event=>event.preventDefault();}
-      else if(!item.root)root.onclick=event=>{this.press(item,root);if(event.detail&&item.press)this.panel.api.focusSea();};
+      if(item.hold){item.by.holdButton(root,item.hold);root.oncontextmenu=event=>event.preventDefault();}
+      else if(!item.root)root.onclick=event=>{this.press(item,root);if(event.detail&&item.press&&!item.detail)this.panel.api.focusSea();};
+      if(item.detail)root.setAttribute('aria-haspopup','dialog');
       if(item.group||item.card)root.setAttribute('aria-expanded','false');
       return {item,root,figure,unit};
     }
@@ -158,6 +175,7 @@
       const list=this.items.list(c);this.shown=c.model.id+kind;this.views=list.map(item=>this.dial(item));
       this.notes=this.items.note(kind);this.line=make('p',{class:'dial-note'},...this.notes.map(()=>make('span')));
       this.root.dataset.rows=list.length>6?2:1;this.root.style.setProperty('--across',list.length>6?Math.ceil(list.length/2):list.length);
+      this.root.toggleAttribute('data-tight',list.length>10);
       this.root.replaceChildren(make('div',{class:'dial-row'},...this.views.map(v=>v.root)),...(this.notes.length?[this.line]:[]));
     }
     update(c){

@@ -223,8 +223,13 @@ Hver båd viser kun det udstyr, den har. Knapperne ligger i bundbjælken. Alt ka
 | 4 | Fortøj ved bro | ja | ja | ja | ja | M |
 | 6 | Fendere | | ja | ja | | ja |
 | 5 | Bøje | | | ja | | |
+| Q E | Bovpropel, mens motoren er til | | ja | ja | | ja |
 
 Når motoren er til, styres Turbåd 43 og Racer 32 som færgen: ↑ og ↓ flytter gashåndtaget og standser i neutral, N eller mellemrum er neutral, og X bremser. Håndtaget er det samme på begge både og ligger i `assets/ferry-bridge.js`; `assets/engine-lever.js` tilføjer sejlene. Trykker du M igen, sættes de sejl, der stod før, og blæser det 10 m/s eller mere, foreslår spillet et reb.
+
+Når motoren er til, ligger alt til havnen fremme i bjælken: fendere, fortøjning, anker, bøje og autopilot har hver sin runde knap med sin tast. Det gælder også RIB, jetski, Mahogni og færgen. På en telefon ligger de mindst brugte bag Mere, og H åbner stadig hele gruppen. Under sejl er de samlet under Havn.
+
+Q og E flytter vægten under sejl. For motor drejer de i stedet båden med bovpropellen, så længe tasten holdes: Q sender stævnen mod bagbord og E mod styrbord. I vindstille drejer Turbåd 43 90° på 13 sekunder og Racer 32 på 10. I 14 m/s vind er turbåden 37 sekunder om det, og med fart i båden virker bovpropellen næsten ikke. Turbådens sidder i en tunnel i stævnen. Racerens klappes ned under skroget, når motoren startes. Tegningen ligger i `assets/bow-thruster.js`.
 
 Værktøjerne står samlet i `assets/gear-panel.js`, og `assets/gear-view.js` tegner udstyret på båden. `assets/gear-dock.js` samler knapperne i bundbjælken: ét felt for hver gruppe (Sejltrim, Sværd og ror, Havn), som folder ud over bjælken ligesom Reb. `assets/part-grips.js` ved, hvor på båden hver del sidder, `assets/part-actions.js` giver en liste over alt, delen kan, og `assets/part-card.js` viser listen som et kort ved delen. Kræfterne er beskrevet i `docs/udstyr.md`, og ordrerne i `docs/udstyr-aftale.md`.
 
