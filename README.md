@@ -368,37 +368,44 @@ Kræfter og bevægelser ligger i `assets/simulation/windsurf.js`, modellen i `as
 
 Med RIB 600 og Jetski 320 kan turen begynde på havnepladsen i Faaborg. Vælg **Fri sejlads begynder: På land med bil og trailer** på startsiden.
 
-Forløbet har 11 trin, og panelet viser altid det næste. **E** udfører trinnet. Kan det ikke lade sig gøre endnu, siger spillet hvorfor.
+Der er ingen trin og ingen bestemt rækkefølge. Bil, trailer, surringer, strop, line, motorer og håndbremse har hver sin tilstand og kan bruges når som helst. Kun fysikken sætter grænser.
 
-| Trin | Sådan |
-| --- | --- |
-| 1. Kør til rampen | Slip håndbremsen, og hold ↓. |
-| 2. Stop før rampen | Slip ↓, og brems med ↑ eller E. |
-| 3. Løsn surringer | E, mens bilen står på det tørre. |
-| 4. Bak ned | Hold ↓, til dybdemåleren er grøn. |
-| 5. Træk håndbremse | Mellemrum eller E. |
-| 6. Løsn strop og spil | E |
-| 7. Båden glider ud | Den slipper rullerne af sig selv. |
-| 8. Gå om bord | E, når båden ligger i line ved broen. |
-| 9. Sænk motorer | E. Jetskien springer dette trin over. |
-| 10. Start motor | E, når propellerne er under vand. |
-| 11. Kast los og sejl | E, og bak ud med ↓. Bilen kører selv væk. |
+**Hurtigt:** Slip håndbremsen med mellemrum, bak ned ad rampen med ↓, tryk **E**, når båden er i vandet, gå om bord med **B**, og sejl. **Grundigt:** Styr selv strop, spil, line og motorer med tasterne 1-7.
 
-| Tast | Bilen |
+| Tast | I bilen |
 | --- | --- |
-| ↑ | Gas. Bremser, hvis bilen ruller baglæns. |
-| ↓ | Bremser og bakker derefter. Et kort tryk flytter bilen en håndsbredde. |
-| ← → | Rat |
-| Mellemrum | Håndbremse til og fra. Gas slipper den ikke. |
+| ↑ | Gas. Bremser, hvis bilen ruller baglæns |
+| ↓ | Bremser og bakker derefter. Korte tryk flytter bilen en håndsbredde ad gangen |
+| ← → | Rat. Bilen drejer mindre ved høj fart |
+| Mellemrum | Håndbremse. Kan også trækkes i fart |
+| E | Bruger det nærmeste: frigør båden, spænder den fast, kobler traileren til, går om bord, kaster en line eller trækker bilen op |
+| B | Skifter mellem bil og båd, når de er højst 32 m fra hinanden |
+| 1 2 | Surringer og strop, på og af |
+| 3 4 | Spil ind og ud, så længe tasten holdes |
+| 5 | Line fra båden til broen |
+| 6 | Motorer op eller ned |
+| 7 | Trailer til og fra krogen |
 | C | Kamera: følg bilen, oppefra, bakkamera, fra broen |
-| Q | Tilbage til bilen, så længe linen er fast |
-| R | Prøv igen |
+| P | Bilen parkerer selv |
+| R | Sæt tilbage |
 
-Traileren drejer modsat rattet, når der bakkes. På **Let** holder den sig selv lige. På **Svær** er der ingen hjælp. Panelet advarer ved 38 grader mellem bil og trailer, og bilen stopper, før de rører hinanden ved 62 grader. Bakkameraet tegner, hvor traileren kører hen, og viser vinklen og dybden ved båden.
+Knapperne i panelet gør det samme. **Direkte i vandet** og **Sæt tilbage** virker altid. **Tip** og **Hjælpelinjer** kan slås fra.
 
-Hvert hjul har sin egen vægt og sit eget greb: 0,80 på tør beton, 0,45 på våd og 0,25, hvor der gror alger. Firehjulstrækket slår til på rampen. Uden håndbremse ruller bilen cirka 0,3 m/s ned ad rampen. Accelerationen, affjedringen og grebet er skøn for en almindelig europæisk pickup; de er ikke målt på en bestemt bil.
+På **Let** holder spillet traileren lige, når bilen bakker, og ← → siger, hvor traileren skal hen. På **Realistisk** er der ingen hjælp: Traileren går modsat rattet.
 
-**Spring over** sætter båden direkte i vandet, og **Prøv igen** stiller bil og trailer tilbage. Begge virker på alle trin. Rampen ligger i `assets/simulation/slipway.js`, bilen i `assets/simulation/pickup.js`, trailer, trin og bådens glid i `assets/simulation/tow.js`, panel og kameraer i `assets/launch.js`, lydene i `assets/launch-audio.js` og modellerne i `assets/tow-model.js`. I multiplayer begynder båden altid på vandet.
+Hvert hjul har sin egen vægt og sit eget greb: 0,80 på tør beton, 0,45 på våd og 0,25, hvor der gror alger. Firehjulstrækket slår til på rampen. Accelerationen, affjedringen og grebet er skøn for en almindelig europæisk pickup; de er ikke målt på en bestemt bil.
+
+Det kan blandt andet gå sådan:
+
+- En løs båd glider af, når man bremser hårdt på rampen, og plasker i vandet.
+- Slippes båden på land, bliver den liggende. Spillet trækker den op igen.
+- Uden håndbremse ruller bilen langsomt ned ad rampen.
+- For langt ude flyder bilen kort, tager vand ind og går i stå. E trækker den op med et tov.
+- Med surringerne på løfter båd og trailer sig sammen.
+- En båd uden fører driver væk med vind og strøm. Hent den med linen.
+- Sejl båden ind over traileren, tryk E, og kør den op. Ligger hun skævt, bakkes hun lidt ud og ledes lige ind.
+
+Rampen ligger i `assets/simulation/slipway.js`, bilen i `assets/simulation/pickup.js`, traileren og båden på den i `assets/simulation/tow.js`. Modellerne er `assets/tow-model.js`, betjeningen `assets/launch.js`, føreren `assets/launch-hand.js`, bilens motor og dæk `assets/pickup-audio.js` og de små lyde `assets/launch-audio.js`.
 
 ## Visuel kontrol og ydelse
 
