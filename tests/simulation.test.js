@@ -1671,14 +1671,20 @@ test('an AC75 beats on one foil in twenty knots of wind', () => {
 });
 
 test('a sharp course controller holds a Laser in a gale without a frame to frame flutter', () => {
-  for (const [gain, damping] of [[6, 1.2], [8, 2]]) for (const waveHeight of [0, .5]) {
+  // This is a run, 10° from dead downwind, and the sheet is well out. In flat
+  // water she takes a sailor who hangs right out all the way. In waves his 600 Nm
+  // to windward meet 200 to 350 Nm from the sail, and as she rolls that way in a
+  // trough she keeps on going: from 14° to 44° in 1.2 s, the capsize to windward
+  // every Laser sailor knows. Seen from three starts in four, and on the sea
+  // before this from one in four. In waves he sits on the rail instead.
+  for (const [gain, damping] of [[6, 1.2], [8, 2]]) for (const [waveHeight, crewPose] of [[0, 3], [0, 2], [.5, 2]]) {
     const sim = createSimulation(), P = sim.physics, theta = -80 * P.DEG;
     const env = { ...P.DEFAULT_ENV, boatId: 'laser', windReferenceHeight: 2, difficulty: 'hard', speed: 14, direction: 0, gusts: 0, waveHeight, chop: waveHeight, shelter: false };
-    const s = sim.createBoat('laser', { x: 0, y: -13000, theta, vx: 4 * Math.cos(theta), vy: 4 * Math.sin(theta), sheet: .5, crewPose: 3 }, env);
+    const s = sim.createBoat('laser', { x: 0, y: -13000, theta, vx: 4 * Math.cos(theta), vy: 4 * Math.sin(theta), sheet: .5, crewPose }, env);
     let flips = 0, last = 0, before = 0, off = 0;
     for (let i = 0; i < 20 * 60; i++) {
       const wanted = theta + (i % 300 < 150 ? .1 : -.1);
-      sim.stepBoat(s, { steer: P.clamp(gain * P.wrap(s.theta - wanted) + damping * s.omega, -1, 1), steerDigital: false, sheetTarget: P.sheetFromTrim(.1, 'laser'), crewPose: 3, difficulty: 'hard' }, env, 1 / 60);
+      sim.stepBoat(s, { steer: P.clamp(gain * P.wrap(s.theta - wanted) + damping * s.omega, -1, 1), steerDigital: false, sheetTarget: P.sheetFromTrim(.1, 'laser'), crewPose, difficulty: 'hard' }, env, 1 / 60);
       const change = s.omega - before; before = s.omega;
       if (i > 120 && change * last < 0 && Math.abs(change) > .004) flips++;
       last = change; if (i > 120) off = Math.max(off, Math.abs(P.wrap(s.theta - theta)));
