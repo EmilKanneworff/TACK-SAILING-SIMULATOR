@@ -31,7 +31,9 @@ function normalise(samples,rate){
  return {samples,rate};
 }
 
-function create(ctx,destination){
+// water, around: where the sound of water and of the horn goes, if they have
+// a volume of their own.
+function create(ctx,destination,{water:sea=destination,around=destination}={}){
  let graph=null,connected=false,quietAt=0,last=null,movedAt=-1;
  const lone=[{rpm:IDLE,load:0}];
  function build(count,kind,water){
@@ -40,30 +42,30 @@ function create(ctx,destination){
   const filter=(type,frequency,q,to)=>{const f=ctx.createBiquadFilter();f.type=type;f.frequency.value=frequency;f.Q.value=q;f.connect(to);nodes.push(f);return f;};
   const run=(node,...to)=>{for(const target of to)node.connect(target);node.start();sources.push(node);return node;};
   const tone=(type,frequency,to)=>{const o=ctx.createOscillator();o.type=type;o.frequency.value=frequency;return run(o,to);};
-  const output=ctx.createGain();output.gain.value=0;nodes.push(output);
+  const outlet=target=>{const g=ctx.createGain();g.gain.value=0;g.target=target;nodes.push(g);return g;},output=outlet(destination),wet=outlet(sea),call=outlet(around),outlets=[output,wet,call];
   // Port and starboard. The far one is a little fainter, so they never cancel out.
   const engines=Array.from({length:count},(_,i)=>{
    let side=output;if(count>1&&ctx.createStereoPanner){side=ctx.createStereoPanner();side.pan.value=i?.3:-.3;side.connect(output);nodes.push(side);}
    return new global.TackEngineVoice.EngineVoice(ctx,side,kind,i);
   });
   // One slow propeller for the ferry, and a small one for a sailing boat's engine.
-  const prop=water?new global.TackPropAudio.PropVoice(ctx,output,water,engines[0]):null;
-  const thruster=gain(output),thrusterTone=filter('bandpass',210,.8,thruster);
+  const prop=water?new global.TackPropAudio.PropVoice(ctx,wet,water,engines[0]):null;
+  const thruster=gain(wet),thrusterTone=filter('bandpass',210,.8,thruster);
   const clunk=gain(output),clunkTone=filter('lowpass',150,3,clunk);
   const n=rumble();run(loop(ctx,n.samples,n.rate),thrusterTone,clunkTone);
   const whine=gain(output),whineTone=tone('triangle',300,whine);
   const pump=gain(output),pumpTone=tone('sawtooth',98,filter('lowpass',420,1.2,pump));
   // Two horns a major third apart.
-  const horn=gain(output),bell=filter('lowpass',760,1.1,horn);
+  const horn=gain(call),bell=filter('lowpass',760,1.1,horn);
   const hornLow=tone('sawtooth',116.5,bell),hornHigh=tone('sawtooth',146.8,bell);
-  return {output,kind,engines,prop,thruster,thrusterTone,clunk,whine,whineTone,pump,pumpTone,horn,hornLow,hornHigh,sources,nodes};
+  return {outlets,kind,engines,prop,thruster,thrusterTone,clunk,whine,whineTone,pump,pumpTone,horn,hornLow,hornHigh,sources,nodes};
  }
  function to(param,value,seconds,t=ctx.currentTime){param.setTargetAtTime(value,t,seconds);}
  // Fade out, then take the graph off the output so it costs nothing at all.
  function silence(t){
   if(!connected)return;
-  if(!quietAt){to(graph.output.gain,0,.05,t);quietAt=t+.4;}
-  else if(t>=quietAt){graph.output.disconnect();connected=false;quietAt=0;}
+  if(!quietAt){for(const o of graph.outlets)to(o.gain,0,.05,t);quietAt=t+.4;}
+  else if(t>=quietAt){for(const o of graph.outlets)o.disconnect();connected=false;quietAt=0;}
  }
  function strike(t,force,late=0){
   const g=graph.clunk.gain;t+=late;
@@ -78,10 +80,10 @@ function create(ctx,destination){
   const all=m.diesels||lone,kind=m.voice||'six';
   if(graph&&(graph.kind!==kind||graph.engines.length!==all.length)){const keep=last;stop();last=keep;}
   graph??=build(all.length,kind,m.water??(m.diesels?'ferry':null));
-  if(!connected){graph.output.gain.cancelScheduledValues(t);graph.output.gain.setValueAtTime(0,t);graph.output.connect(destination);connected=true;}
+  if(!connected){for(const o of graph.outlets){o.gain.cancelScheduledValues(t);o.gain.setValueAtTime(0,t);o.connect(o.target);}connected=true;}
   quietAt=0;
   const g=graph;
-  to(g.output.gain,on,.08);
+  for(const o of g.outlets)to(o.gain,on,.08);
   const shaft=clamp(Math.abs(number(m.shaft)),0,1),order=clamp(Math.abs(number(m.throttle)),0,1);
   const push=clamp(Math.abs(number(m.thrust))/BOLLARD,0,1);
   if(all===lone){lone[0].rpm=Math.max(IDLE,FULL*shaft);lone[0].load=clamp(.1+.65*push+.5*Math.max(0,order-shaft),0,1);}

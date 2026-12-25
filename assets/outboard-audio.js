@@ -33,7 +33,8 @@ function rush(){
  return level(out.subarray(0,out.length-Math.round(RATE*.1)).slice(),.25);
 }
 
-function create(ctx,destination){
+// water: where the sound of water goes, if it has a volume of its own.
+function create(ctx,destination,{water:sea=destination,around=destination}={}){
  let graph=null,voices=null,boat=null,connected=false,quietAt=0,slam=0,struckAt=-9;
  function build(){
   const sources=[],nodes=[];
@@ -43,25 +44,25 @@ function create(ctx,destination){
   const loop=(samples,...to)=>{const buffer=ctx.createBuffer(1,samples.length,RATE);buffer.copyToChannel(samples,0);
    const node=ctx.createBufferSource();node.buffer=buffer;node.loop=true;for(const target of to)node.connect(target);node.start(0,0);sources.push(node);return node;};
   const tone=(type,frequency,to)=>{const o=ctx.createOscillator();o.type=type;o.frequency.value=frequency;o.connect(to);o.start();sources.push(o);return o;};
-  const output=ctx.createGain();output.gain.value=0;nodes.push(output);
+  const outlet=target=>{const g=ctx.createGain();g.gain.value=0;g.target=target;nodes.push(g);return g;},output=outlet(destination),wet=outlet(sea),call=outlet(around),outlets=[output,wet,call];
   const engines=Array.from({length:voices.engines},(_,i)=>{
-   const side=pan(output,voices.engines<2?0:i?.28:-.28),engine=new global.TackEngineVoice.EngineVoice(ctx,side,voices.engine,i);
-   return {engine,prop:new global.TackPropAudio.PropVoice(ctx,side,boat,engine,i)};
+   const seat=voices.engines<2?0:i?.28:-.28,engine=new global.TackEngineVoice.EngineVoice(ctx,pan(output,seat),voices.engine,i);
+   return {engine,prop:new global.TackPropAudio.PropVoice(ctx,pan(wet,seat),boat,engine,i)};
   });
-  const n=rush(),water=gain(output),waterTone=filter('bandpass',900,.45,water),thump=gain(output),thumpTone=filter('lowpass',150,1.6,thump),splash=gain(output),splashTone=filter('bandpass',2300,.5,splash);
+  const n=rush(),water=gain(wet),waterTone=filter('bandpass',900,.45,water),thump=gain(wet),thumpTone=filter('lowpass',150,1.6,thump),splash=gain(wet),splashTone=filter('bandpass',2300,.5,splash);
   const noise=loop(n,waterTone,thumpTone,splashTone);
   // The pump's blades sing. When it draws air they howl, and the air hisses in.
   let pump=null;
   if(voices.pump){const sing=gain(output),body=filter('bandpass',900,1.1,sing),suck=gain(output),throat=filter('bandpass',1600,2.6,suck);noise.connect(throat);pump={sing,body,suck,throat,blades:tone('sawtooth',300,body),over:tone('triangle',600,body)};}
-  const horn=gain(output),bell=filter('lowpass',1700,.9,horn),hornLow=tone('sawtooth',392,bell),hornHigh=tone('sawtooth',494,bell);
-  return {output,engines,pump,water,waterTone,thump,splash,horn,hornLow,hornHigh,sources,nodes};
+  const horn=gain(call),bell=filter('lowpass',1700,.9,horn),hornLow=tone('sawtooth',392,bell),hornHigh=tone('sawtooth',494,bell);
+  return {outlets,engines,pump,water,waterTone,thump,splash,horn,hornLow,hornHigh,sources,nodes};
  }
  const to=(param,value,seconds,t=ctx.currentTime)=>param.setTargetAtTime(value,t,seconds);
  // Fade out, then take the graph off the output so it costs nothing at all.
  function silence(t){
   if(!connected)return;
-  if(!quietAt){to(graph.output.gain,0,.05,t);quietAt=t+.4;}
-  else if(t>=quietAt){graph.output.disconnect();connected=false;quietAt=0;}
+  if(!quietAt){for(const o of graph.outlets)to(o.gain,0,.05,t);quietAt=t+.4;}
+  else if(t>=quietAt){for(const o of graph.outlets)o.disconnect();connected=false;quietAt=0;}
  }
  // The bottom meets a wave: a deep blow, and the water it throws falls after.
  function strike(t,force){
@@ -74,10 +75,10 @@ function create(ctx,destination){
   if(!m?.engines||!on){slam=0;return silence(t);}
   if(own!==voices){stop();voices=own;boat=state.boatId;}
   graph??=build();
-  if(!connected){graph.output.gain.cancelScheduledValues(t);graph.output.gain.setValueAtTime(0,t);graph.output.connect(destination);connected=true;}
+  if(!connected){for(const o of graph.outlets){o.gain.cancelScheduledValues(t);o.gain.setValueAtTime(0,t);o.connect(o.target);}connected=true;}
   quietAt=0;
   const g=graph,speed=Math.hypot(number(state.vx),number(state.vy));
-  to(g.output.gain,on,.08);
+  for(const o of g.outlets)to(o.gain,on,.08);
   g.engines.forEach(({engine,prop},i)=>{
    const e=m.engines[i],rpm=number(e.shown??e.rpm),wet=clamp(number(e.wet??1)),under=clamp(number(e.under??wet)),exhaust=e.exhaust,volume=voices.level*(i?.86:1);
    // An engine with nothing to push races, but it does not roar as under load.

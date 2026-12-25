@@ -101,3 +101,73 @@ test('a propeller lifted out of the water: rush and bubbles stop, and the engine
   expect(heard.rib1.windows[1].loud).toBeGreaterThan(heard.rib1.windows[0].loud * 1.1);
   expect(page.errors).toEqual([]);
 });
+
+// The whole of what is heard on board, played through the way it goes to the ears.
+const onboard = listener + `
+  const hear = async (state, seconds, windows, game = {}, split = 600, rate = 22050) => {
+    const ctx = new OfflineAudioContext(2, rate * seconds, rate), own = window.AudioContext;
+    window.AudioContext = function () { return ctx; };
+    const env = { ...SAILING_GAME.env, speed: 8, waveHeight: .5, chop: .4 };
+    const audio = new TackSeaAudio({ volume: () => 1, mix: () => null, rain: () => 0, env: () => env, launch: () => null, ears: () => null, ...game });
+    audio.start(); window.AudioContext = own;
+    for (let t = .01; t < seconds; t += 1 / 60) ctx.suspend(t).then(() => { audio.update(state(ctx.currentTime), true); ctx.resume(); });
+    const out = await ctx.startRendering(), l = out.getChannelData(0), r = out.getChannelData(1), sum = (d, a, b) => { let s = 0; for (let i = a * rate; i < b * rate; i++) s += d[i | 0] * d[i | 0]; return s; };
+    let peak = 0, over = 0; for (const d of [l, r]) for (const v of d) { peak = Math.max(peak, Math.abs(v)); if (Math.abs(v) >= 1) over++; }
+    return { peak, over, windows: windows.map(([a, b]) => ({ ...share(l.slice(a * rate, b * rate), rate, split), right: Math.sqrt(sum(r, a, b) / sum(l, a, b)) })) };
+  };
+  const rib = (t, more = {}, motor = {}) => ({ boatId: 'rib', time: t, x: 0, y: 0, theta: 0, vx: 18, vy: 0, speed: 18, sheet: 0, wind: { aws: 12, avx: -12, avy: 0 }, hydro: {}, ...more, motor: { slam: 0, wetArea: 4, horn: 0, throttle: 1, engines: [0, 1].map(i => ({ rpm: 5200, shown: 5200 - 30 * i, gear: 1, load: .9, wet: 1, under: 1, exhaust: 1, thrust: 5000, cut: false })), ...motor } });
+  const eye = (x, y, z, look = 0) => { const e = new Float32Array(16), c = Math.cos(look), n = Math.sin(look); e[0] = n; e[2] = c; e[12] = x; e[13] = y; e[14] = z; return { matrixWorld: { elements: e } }; };`;
+
+test('four volumes under the main one, kept until next time', async ({ page }) => {
+  test.setTimeout(90000);
+  await aboard(page, 'rib');
+  const heard = await page.evaluate(async code => {
+    const { hear, rib } = new Function(code + 'return {hear,rib};')(), out = {};
+    await TackEngineVoice.recorded(new OfflineAudioContext(1, 1, 22050), 'rib');
+    const all = { motor: 1, vand: 1, vind: 1, omgivelser: 1 }, none = { motor: 0, vand: 0, vind: 0, omgivelser: 0 };
+    for (const [name, mix] of [['all', all], ['none', none], ...Object.keys(all).map(k => [k, { ...none, [k]: 1 }])]) out[name] = (await hear(t => rib(t), 3, [[1.5, 3]], { mix: () => mix, rain: () => 1 })).windows[0].loud;
+    return out;
+  }, onboard);
+  expect(heard.none).toBeLessThan(1e-4);
+  for (const name of ['motor', 'vand', 'vind', 'omgivelser']) { expect(heard[name], name).toBeGreaterThan(.002); expect(heard[name], name).toBeLessThan(heard.all); }
+  const set = async (name, value) => page.evaluate(([n, v]) => { const s = document.getElementById('mix-' + n); s.value = v; s.dispatchEvent(new Event('input', { bubbles: true })); }, [name, value]);
+  await set('motor', 40); await set('vind', 0);
+  await expect(page.locator('#mix-motor-value')).toHaveText('40 %');
+  await page.reload(); await page.waitForFunction(() => window.SAILING_GAME);
+  for (const [name, value] of [['motor', '40'], ['vand', '100'], ['vind', '0'], ['omgivelser', '100']]) await expect(page.locator('#mix-' + name)).toHaveValue(value);
+  expect(page.errors).toEqual([]);
+});
+
+test('from afar only the deep notes of an engine are left, and it is heard where it is', async ({ page }) => {
+  test.setTimeout(90000);
+  await aboard(page, 'rib');
+  const heard = await page.evaluate(async code => {
+    const { hear, rib, eye } = new Function(code + 'return {hear,rib,eye};')(), out = {};
+    await TackEngineVoice.recorded(new OfflineAudioContext(1, 1, 22050), 'rib');
+    const mix = () => ({ motor: 1, vand: 0, vind: 0, omgivelser: 0 });
+    // Looking along her course from behind, from far behind, with her on either hand, and with the head in the water.
+    for (const [name, ears] of [['near', { eye: eye(-15, 4, 0) }], ['far', { eye: eye(-400, 4, 0) }], ['left', { eye: eye(0, 4, 40) }], ['right', { eye: eye(0, 4, -40) }], ['dunked', { eye: eye(-3, .1, 0), head: true }]]) {
+      const wave = SailPhysics.waveHeightAt; if (name === 'dunked') SailPhysics.waveHeightAt = () => 0;
+      out[name] = (await hear(t => rib(t), 3, [[1.5, 3]], { mix, ears: () => ears }, 1500)).windows[0]; SailPhysics.waveHeightAt = wave;
+    }
+    return out;
+  }, onboard);
+  expect(heard.far.loud).toBeLessThan(heard.near.loud * .35); expect(heard.far.loud).toBeGreaterThan(heard.near.loud * .02);
+  expect(heard.far.high).toBeLessThan(heard.near.high * .6);
+  expect(heard.dunked.high).toBeLessThan(heard.near.high * .6);
+  expect(heard.right.right).toBeGreaterThan(1.3); expect(heard.left.right).toBeLessThan(1 / 1.3);
+  expect(page.errors).toEqual([]);
+});
+
+test('everything at once is loud, but never over the top', async ({ page }) => {
+  test.setTimeout(90000);
+  await aboard(page, 'rib');
+  const heard = await page.evaluate(async code => {
+    const { hear, rib } = new Function(code + 'return {hear,rib};')();
+    const ctx = new OfflineAudioContext(1, 1, 22050); await TackEngineVoice.recorded(ctx, 'rib'); await TackSoundBank.loadAll(ctx, TackPropAudio.names);
+    const state = t => rib(t, { wind: { aws: 25, avx: -25, avy: 0 }, gear: { anchor: { run: 2.5, rode: 0, fall: null } }, touch: { n: Math.floor(t * 3), hull: t, slide: 2, load: 5, last: { energy: 60000, mass: 2000, soft: false } } }, { slam: t % .8 < .1 ? 4 : 0, horn: 1, engines: [0, 1].map(i => ({ rpm: 6200, shown: 6200 - 40 * i, gear: 1, load: 1, wet: .5, under: .5, exhaust: .5, thrust: 7000, cut: false })) });
+    return hear(state, 6, [[1, 6]], { rain: () => 1 });
+  }, onboard);
+  expect(heard.over).toBe(0); expect(heard.peak).toBeLessThan(.98); expect(heard.windows[0].loud).toBeGreaterThan(.1);
+  expect(page.errors).toEqual([]);
+});

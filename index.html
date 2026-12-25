@@ -780,6 +780,12 @@ body:not(.craft-mode) .craft-help,.craft-mode #help .modal>:not(.close,.craft-he
   <div class="weather-row"><label for="fpsLimit">FPS-grænse</label><select id="fpsLimit"><option value="0">Ubegrænset</option><option value="60">60</option><option value="30">30</option></select></div>
   <div class="weather-row"><label for="meterSetting">Ydelsesmåler</label><select id="meterSetting"><option value="off">Fra</option><option value="on">Til</option></select></div>
   <div class="weather-row"><label for="soundSetting">Lydstyrke</label><output id="soundValue" for="soundSetting">100 %</output><input id="soundSetting" type="range" min="0" max="100" step="1"></div>
+  <details class="weather-custom"><summary>Lyde hver for sig</summary>
+   <div class="weather-row"><label for="mix-motor">Motor</label><output id="mix-motor-value" for="mix-motor">100 %</output><input id="mix-motor" data-mix="motor" type="range" min="0" max="100" step="1"></div>
+   <div class="weather-row"><label for="mix-vand">Vand</label><output id="mix-vand-value" for="mix-vand">100 %</output><input id="mix-vand" data-mix="vand" type="range" min="0" max="100" step="1"></div>
+   <div class="weather-row"><label for="mix-vind">Vind og sejl</label><output id="mix-vind-value" for="mix-vind">100 %</output><input id="mix-vind" data-mix="vind" type="range" min="0" max="100" step="1"></div>
+   <div class="weather-row"><label for="mix-omgivelser">Omgivelser</label><output id="mix-omgivelser-value" for="mix-omgivelser">100 %</output><input id="mix-omgivelser" data-mix="omgivelser" type="range" min="0" max="100" step="1"></div>
+  </details>
   <details class="weather-custom"><summary>Sejlhjælp</summary>
    <div class="switch-line"><label for="helmLock">Roret bliver stående, når du slipper</label><input id="helmLock" type="checkbox" checked></div>
    <div class="switch-line"><label for="helmHold">Hold kursen, når roret er midtskibs</label><input id="helmHold" type="checkbox"></div>
@@ -6226,7 +6232,7 @@ window.addEventListener('error',e=>{
 });
 window.addEventListener('unhandledrejection',e=>{if(!crashed)fatal(e.reason);});
 
-const audio=new globalThis.TackSeaAudio({volume:()=>personal.volume,rain:s=>W.read(s,env).rain,env:()=>liveEnv(),launch:()=>launch});
+const audio=new globalThis.TackSeaAudio({volume:()=>personal.volume,mix:()=>personal.mix,rain:s=>W.read(s,env).rain,env:()=>liveEnv(),launch:()=>launch,ears:()=>world&&{eye:world.camera,head:world.cameraMode===globalThis.SailingSettings.FIRST_PERSON_CAMERA}});
 let bridge=null,gear=null,engineLever=null,helmView=null,launch=null,surf=null;
 function toast(message,seconds=4){$('toast').textContent=message;$('toast').hidden=false;toastTime=performance.now()+seconds*1000;}
 function clearInput(){
@@ -6922,6 +6928,7 @@ function syncSettings(){
   $('windArrows').value=personal.windArrows?'on':'off';$('fpsLimit').value=String(personal.fpsLimit);$('meterSetting').value=personal.meter?'on':'off';showMeter();
   $('soundSetting').value=String(Math.round(personal.volume*100));$('soundValue').textContent=$('soundSetting').value+' %';
   $('soundSetting').setAttribute('aria-valuetext',$('soundValue').textContent);
+  for(const slider of document.querySelectorAll('[data-mix]')){const share=Math.round(personal.mix[slider.dataset.mix]*100);slider.value=String(share);$(slider.id+'-value').textContent=share+' %';slider.setAttribute('aria-valuetext',share+' %');}
   $('coach').hidden=!env.helpers||!started||paused||modalPaused;
 }
 function bindMapResize(){
@@ -7081,6 +7088,7 @@ function bind(){
   $('raceAgain').onclick=()=>start('course');
   $('cameraButton').onclick=switchCamera;$('pauseButton').onclick=()=>{if(started){closePanel('settings');audio.start();setPause(!paused);}};$('resumeButton').onclick=()=>{audio.start();setPause(false);};
   $('soundSetting').oninput=()=>{personal.volume=+$('soundSetting').value/100;if(personal.volume>0)audio.start();savePreferences();syncSettings();};
+  for(const slider of document.querySelectorAll('[data-mix]'))slider.oninput=()=>{personal.mix={...personal.mix,[slider.dataset.mix]:+slider.value/100};audio.start();savePreferences();syncSettings();};
   $('preferencesButton').onclick=e=>openSettings('personal',e.currentTarget);
   $('touchBoatMenu').onclick=e=>openPanel('boatPicker',e.currentTarget);
   $('touchRaceMenu').onclick=()=>$('raceButton').click();
