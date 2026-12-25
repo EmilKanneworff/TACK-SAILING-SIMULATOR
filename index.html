@@ -6714,7 +6714,7 @@ function raceStandings(){
 }
 function updateStandings(){
   const list=$('raceStandings'),rows=mode==='course'&&['racing','finished'].includes(course.phase)?raceStandings():[];
-  list.hidden=!rows.length;
+  setHidden(list,!rows.length);
   if(list.children.length!==rows.length)list.replaceChildren(...rows.map(()=>{const row=document.createElement('li');row.append(document.createElement('span'),document.createElement('b'));return row;}));
   const lead=rows.find(row=>row.time===null)?.left;
   rows.forEach((row,i)=>{
@@ -6724,7 +6724,7 @@ function updateStandings(){
   });
 }
 function updateRaceUI(){
-  $('courseCard').hidden=!started;
+  setHidden($('courseCard'),!started);
   updateStandings();
   if(mode!=='course')return;
   const phase=course.phase,m=course.target(),running=phase==='racing',triangle=course.model?.type==='triangle';
@@ -7609,16 +7609,25 @@ function frame(now){
   }
   // The dock and the sound follow the pictures. On a break they need less.
   const uiDue=now-lastUi>65;
-  if(renderDue||uiDue){audio.update(state,active);updateLiveControls();}
+  if(renderDue||uiDue){audio.update(state,active);updateLiveControls(uiDue);}
   if(uiDue){updateUI(now);lastUi=now;}if(toastTime&&now>toastTime){$('toast').hidden=true;toastTime=0;}
 }
 
 /* The sheet slider sets the target. The numeric readout for the mainsheet
  * follows the actuator at each frame, independently of the compass redraw. */
+// New words go into the text that is there. Putting in a new text makes the
+// browser look through the styles of the whole page again.
 function setText(element,value){
-  const text=String(value);
-  if(element.textContent!==text)element.textContent=text;
+  const text=String(value),node=element.firstChild;
+  if(node?.nodeType===3&&!node.nextSibling){if(node.data!==text)node.data=text;}
+  else if(element.textContent!==text)element.textContent=text;
 }
+// A number followed by its unit in an element of its own.
+function setReading(element,number,unit){
+  let node=element.firstChild;if(node?.nodeType!==3)element.prepend(node=document.createTextNode(''));
+  if(node.data!==number)node.data=number;setText(element.lastElementChild,unit);
+}
+function setHidden(element,hidden){if(element.hidden!==!!hidden)element.hidden=!!hidden;}
 const trimLineOf=type=>B.cruiserSails[type]?'extra':type;
 function selectedTrimLine(){return trimLineOf(trimSail);}
 function appliedTrimLine(line){
@@ -7645,7 +7654,9 @@ let dockShown=true,helmWidth=0;
 function measureDock(){dockShown=!!$('sailingDock').offsetWidth;helmWidth=$('touchHelm').clientWidth;}
 // Writes only what is new, because even the same words cost a style check.
 function setAttr(element,name,value){if(element.getAttribute(name)!==value)element.setAttribute(name,value);}
-function updateLiveControls(){
+// Numbers change as often as the other instruments, all in the same picture,
+// for the browser lays the page out anew when they do. The pointers move in every one.
+function updateLiveControls(numbers=true){
   if(!state)return;
   const demand=steeringInput(touchSteer),left=demand<-.02,right=demand>.02;
   const set=helmStays()?heldHelm.share(state,env):demand,held=!left&&!right&&set!==0;
@@ -7658,8 +7669,8 @@ function updateLiveControls(){
   for(const [id,on] of [['steerLeftKey',left],['steerRightKey',right],['haulKey',up],['easeKey',down]])$(id).classList.toggle('input-active',on);
   setText($('helmIntent'),held?set<0?'Holdt · bagbord':'Holdt · styrbord':left===right?env.helmHold&&state.helmCourse!=null?'Holder kursen':bridge?.springs?'Lige frem':'Ror · neutral':left?'Mod bagbord':'Mod styrbord');
   const r=state.rudder/DEG,c=P.configFor(state);
-  setText($('rudderValue'),(r<-.005?'−':r>.005?'+':'')+fmt(Math.abs(r)).replace('.',',')+'°');
-  $('helmCentre').hidden=!helmStays()||!heldHelm.angle;
+  if(numbers)setText($('rudderValue'),(r<-.005?'−':r>.005?'+':'')+fmt(Math.abs(r)).replace('.',',')+'°');
+  setHidden($('helmCentre'),!helmStays()||!heldHelm.angle);
   if(!$('helmCentre').hidden)setText($('helmCentre').firstElementChild,Math.round(Math.abs(r))+'° '+(r<0?'bagbord':'styrbord'));
   const selected=selectedTrimLine(),canTrim=canTrimSelectedSail()&&!state.recovering&&!state.capsized;
   const activeSheet=appliedTrimLine(selected);
@@ -7667,7 +7678,7 @@ function updateLiveControls(){
   const wing=selected==='main'&&c.rigidWing;
   const label=wing?'Vinge':'Skøde';
   setText($('trimTitle'),label);
-  setText($('sheetValue'),canTrim?fmt(appliedPercent).replace('.',',')+' %':'—');
+  if(numbers||!canTrim)setText($('sheetValue'),canTrim?fmt(appliedPercent).replace('.',',')+' %':'—');
   const min=wing?'Vinge fri':'Helt slækket',max=wing?'Vinge ind':'Helt indhalet';
   // Why the chosen sail cannot be trimmed now, or null when it can.
   const lowered=(state.sailSet?.[selected]??1)<.5,reason=state.recovering||state.capsized?'':
@@ -7873,14 +7884,14 @@ function updateSailPlan(model){
 function updateRigControls(){
   const cruiser=state.boatId==='yacht',model=P.configFor(state);
   const wing=model.rigidWing,select=$('reefSetting');
-  $('rigControls').hidden=!cruiser;
+  setHidden($('rigControls'),!cruiser);
   setText($('reefLabel'),wing?'Vinge og fok':model.kind==='foiler'?'Reb begge sejl':'Reb storsejl');
   setText(select.options[0],wing?'Fuld kraft':'Fuldt sejl');
   setText(select.options[1],wing?'Dæmpet':'Ét reb');
   setText(select.options[2],wing?'Lav kraft':'To reb');
-  select.title=wing?'Aflast den stive vinge, og gør fokken mindre.':model.kind==='foiler'
+  setAttr(select,'title',wing?'Aflast den stive vinge, og gør fokken mindre.':model.kind==='foiler'
     ?'Reb både storsejl og fok for at reducere sejltrykket.'
-    :'Reb storsejlet for at reducere sejltrykket.';
+    :'Reb storsejlet for at reducere sejltrykket.');
   select.disabled=$('headsailSetting').disabled=!!state.recovering;
   if(cruiser){
     const options=$('headsailSetting').options;
@@ -7890,7 +7901,7 @@ function updateRigControls(){
   const area=(sail,whole)=>state.sail?.[sail]?.area??whole??0,whole=model.mainArea??model.sailArea;
   setText($('reefArea'),fmt(area('main',whole)+area('jib',model.jibArea),whole<10?1:0).replace('.',',')+' m²');
   updateSailPlan(model);
-  $('foreAftControls').hidden=env.difficulty==='easy';
+  setHidden($('foreAftControls'),env.difficulty==='easy');
   const cm=Math.round((state.crewForeAft??0)*model.crewForeAftRange*100);
   const crewPosition=cm?Math.abs(cm)+' cm '+(cm<0?'agter':'frem'):'Midtskibs';
   setText($('foreAftValue'),crewPosition);
@@ -7906,15 +7917,15 @@ function updateRigControls(){
 function updateSteeringDetails(){
   const direction=v=>Math.abs(v)<.05*DEG?'0,0°/s':fmt(Math.abs(v)/DEG,1).replace('.',',')+'°/s '+(v>0?'BB':'SB');
   if(state?.recovering){
-    $('steerDesiredRate').textContent='Opretning';$('steerActualRate').textContent=direction(state.omega);
-    $('steerPhysicalMoment').textContent=fmt(state.forces?.yawPhysical||0,0)+' Nm';$('steerAssistMoment').textContent=fmt(state.forces?.yawRecovery||0,0)+' Nm';
-    $('steerMode').textContent='Automatisk opretning · normal styring vender tilbage';return;
+    setText($('steerDesiredRate'),'Opretning');setText($('steerActualRate'),direction(state.omega));
+    setText($('steerPhysicalMoment'),fmt(state.forces?.yawPhysical||0,0)+' Nm');setText($('steerAssistMoment'),fmt(state.forces?.yawRecovery||0,0)+' Nm');
+    setText($('steerMode'),'Automatisk opretning · normal styring vender tilbage');return;
   }
-  $('steerDesiredRate').textContent=fmt((state?.helmTarget||0)/DEG,1)+'° ror';
-  $('steerActualRate').textContent=direction(state.omega);
-  $('steerPhysicalMoment').textContent=fmt(state.forces?.yawPhysical||0,0)+' Nm';
-  $('steerAssistMoment').textContent='0 Nm';
-  $('steerMode').textContent='Direkte ror · '+(env.difficulty==='easy'?'automatisk balance':'manuel balance');
+  setText($('steerDesiredRate'),fmt((state?.helmTarget||0)/DEG,1)+'° ror');
+  setText($('steerActualRate'),direction(state.omega));
+  setText($('steerPhysicalMoment'),fmt(state.forces?.yawPhysical||0,0)+' Nm');
+  setText($('steerAssistMoment'),'0 Nm');
+  setText($('steerMode'),'Direkte ror · '+(env.difficulty==='easy'?'automatisk balance':'manuel balance'));
 }
 
 /* Instruments derive from the same simulation state as the scene. */
@@ -8048,13 +8059,13 @@ function updateFoilUI(){
   for(const key of ['port','starboard']){
     const foil=parts[key]||{},raised=c.foilUpAngle??110*DEG,lowered=c.foilDownAngle??0;
     const deployment=Number.isFinite(foil.deployment)?foil.deployment:Number.isFinite(foil.arm)?clamp((raised-foil.arm)/(raised-lowered),0,1):0;
-    $(key+'ArmValue').textContent=deployment>.97?'NEDE':deployment<.03?'HÆVET':Math.round(deployment*100)+' % nede';
-    $(key+'ArmBar').style.width=(deployment*100)+'%';
-    $(key+'FlapValue').textContent=n((foil.flap||0)/DEG)+'°';$(key+'FlapValue').title='Indre '+n((foil.flapInner??foil.flap??0)/DEG)+'° · ydre '+n((foil.flapOuter??foil.flap??0)/DEG)+'°';$(key+'Depth').textContent=n(foil.submergence,2)+' m';$(key+'Depth').title='Vingens midte · mindste nedsænkning '+n(foil.minimumSubmergence??foil.submergence,2)+' m';
+    setText($(key+'ArmValue'),deployment>.97?'NEDE':deployment<.03?'HÆVET':Math.round(deployment*100)+' % nede');
+    $(key+'ArmBar').style.width=Math.round(deployment*100)+'%';
+    setText($(key+'FlapValue'),n((foil.flap||0)/DEG)+'°');setAttr($(key+'FlapValue'),'title','Indre '+n((foil.flapInner??foil.flap??0)/DEG)+'° · ydre '+n((foil.flapOuter??foil.flap??0)/DEG)+'°');setText($(key+'Depth'),n(foil.submergence,2)+' m');setAttr($(key+'Depth'),'title','Vingens midte · mindste nedsænkning '+n(foil.minimumSubmergence??foil.submergence,2)+' m');
     $(key+'FoilCard').classList.toggle('active',active===key||active==='both');
   }
   setText($('rudderTrimValue'),isCat()?n((parts.rudderPort?.flap||0)/DEG)+'° / '+n((parts.rudderStarboard?.flap||0)/DEG)+'°':n((parts.rudder?.flap||0)/DEG)+'°');
-  $('rudderTrimValue').title=isCat()?'Rorfoils BB / SB: '+n(parts.rudderPort?.submergence,2)+' / '+n(parts.rudderStarboard?.submergence,2)+' m under vand':'Rorfladens dybde: '+n(parts.rudder?.submergence,2)+' m';setText($('foilLiftPercent'),n((f.liftFraction||0)*100,0)+' %');
+  setAttr($('rudderTrimValue'),'title',isCat()?'Rorfoils BB / SB: '+n(parts.rudderPort?.submergence,2)+' / '+n(parts.rudderStarboard?.submergence,2)+' m under vand':'Rorfladens dybde: '+n(parts.rudder?.submergence,2)+' m');setText($('foilLiftPercent'),n((f.liftFraction||0)*100,0)+' %');
  setText($('foilCrewStatus'),f.swapping?'FOILTRIM · klargør ny støtte før den gamle aflaster':isCat()?'FOILTRIM · to løftende sværd og to rorfoils':'FOILTRIM · automatisk korrektion af flapper og rorflade');
   const pose=selectedCrew().pose;
   setText($('foilCrewPose'),env.difficulty==='easy'?'Automatisk vægtplacering':'Besætning '+pose+' · '+['','tættere på midten','normal placering','længst ude'][pose]);
@@ -8075,58 +8086,56 @@ function updateSpeedReadout(instruments,now){
   speedReadout.drawnAt=now;
   const speed=$('speed');
   setText(speed,fmt(speedReadout.knots).replace('.',','));
-  speed.title='Fart relativt til middelstrømmen · Fart over grunden '+fmt(instruments.knots)+' knob';
+  setAttr(speed,'title','Fart relativt til middelstrømmen · Fart over grunden '+fmt(instruments.knots)+' knob');
 }
 function updateUI(now=performance.now()){if(!state||!course)return;launch.update();
-  $('mapView').querySelector('[value=course]').hidden=mode==='free'||!course.model;
+  setHidden($('mapView').querySelector('[value=course]'),mode==='free'||!course.model);
   if(!$('settings').hidden&&!$('weatherControls').hidden)updateWeatherWind();
   const guest=globalThis.FriVindLobby?.fleet;
   const guestInWorld=Boolean(guest?.inWorld&&!guest.host);
   const modeButton=$('raceButton');
-  modeButton.setAttribute('aria-pressed',String(mode==='course'));
-  $('pauseButton').hidden=!!guest?.inWorld;
-  modeButton.title=guestInWorld?'Værten vælger sejltilstand':mode==='free'?'Start kapsejlads':'Start fri sejlads';
-  modeButton.setAttribute('aria-disabled',String(guestInWorld));
-  for(const id of ['restartButton','raceSetup'])$(id).hidden=guestInWorld;
-  $('startLocationButton').hidden=!!guest?.inWorld||waveTrial||windTrial;
-  $('personalEditor').hidden=!guestInWorld;
+  setAttr(modeButton,'aria-pressed',String(mode==='course'));
+  setHidden($('pauseButton'),!!guest?.inWorld);
+  setAttr(modeButton,'title',guestInWorld?'Værten vælger sejltilstand':mode==='free'?'Start kapsejlads':'Start fri sejlads');
+  setAttr(modeButton,'aria-disabled',String(guestInWorld));
+  for(const id of ['restartButton','raceSetup'])setHidden($(id),guestInWorld);
+  setHidden($('startLocationButton'),!!guest?.inWorld||waveTrial||windTrial);
+  setHidden($('personalEditor'),!guestInWorld);
   setText($('restartButton'),mode==='course'?'Nyt løb':'Start forfra');
   const m=course.target(),i=P.instruments(state,m,liveEnv());
   setText($('cameraButton').querySelector('span'),touchLayout.matches?'Kamera':'Kamera · '+cameraName());
-  $('cameraButton').setAttribute('aria-label','Kamera: '+cameraName()+'. Skift kamera');
+  setAttr($('cameraButton'),'aria-label','Kamera: '+cameraName()+'. Skift kamera');
   setText($('touchRaceMenu'),mode==='course'?'Fri sejlads':'Kapsejlads');
   const cfg=P.configFor(state),foiler=isFoiler(),heelText=fmt(Math.abs(state.heel)/DEG,0)+'° '+(state.heel>=0?'SB':'BB');
-  $('foilHud').hidden=!foiler;$('flightCompact').hidden=!foiler;if(foiler)updateFoilUI();updateCompactUI(i);
+  setHidden($('foilHud'),!foiler);setHidden($('flightCompact'),!foiler);if(foiler)updateFoilUI();updateCompactUI(i);
   const crewTarget=selectedCrew(),selectedPose=crewTarget.pose;
   syncForeAft(crewTarget.foreAft);
   $('foreAftSetting').disabled=state.recovering||state.capsized;
-  setText($('crewPoseLabel'),(isYacht()?['','Inde i cockpittet','På cockpitkanten',state.boatId==='dinghy'?'I trapez':'På sidedækket'][selectedPose]:POSES[selectedPose])+(Math.abs((state.crewPoseBlend||selectedPose)-selectedPose)>.08?' …':''));
+  const easy=env.difficulty==='easy';
+  setText($('crewPoseLabel'),easy?'Automatisk balance':foiler?'Besætning '+selectedPose+' · '+['','midten','normal','ude'][selectedPose]:(isYacht()?['','Inde i cockpittet','På cockpitkanten',state.boatId==='dinghy'?'I trapez':'På sidedækket'][selectedPose]:POSES[selectedPose])+(Math.abs((state.crewPoseBlend||selectedPose)-selectedPose)>.08?' …':''));
   const poses=['Inde','Kant',state.boatId==='dinghy'?'Trapez':isYacht()?'Dæk':'Hæng'];
   for(let p=1;p<=3;p++){
     const button=$('pose'+p),label=foiler?['Midten','Normal','Ude'][p-1]:poses[p-1];
     setText(button,label);if(button.title!==label)button.title=label;
   }
-  if(foiler)setText($('crewPoseLabel'),'Besætning '+selectedPose+' · '+['','midten','normal','ude'][selectedPose]);
-  const easy=env.difficulty==='easy';
-  if(easy)setText($('crewPoseLabel'),'Automatisk balance');
-  $('assistBadge').hidden=!started||(!assisted()&&!state.ground?.contact);setText($('assistBadge'),state.ground?.dockId?'Kontakt med havnekant':state.ground?.contact?'Kontakt med havbunden':'Hjælp i vindøjet');
-  document.querySelectorAll('[data-pose]').forEach(b=>{b.setAttribute('aria-pressed',String(+b.dataset.pose===selectedPose));b.disabled=state.capsized||state.recovering;});
-  $('recoverPanel').hidden=!started||physicalCapsize||(!state.capsized&&!state.recovering);$('recoverButton').disabled=true;$('recoverButton').hidden=true;
+  setHidden($('assistBadge'),!started||(!assisted()&&!state.ground?.contact));setText($('assistBadge'),state.ground?.dockId?'Kontakt med havnekant':state.ground?.contact?'Kontakt med havbunden':'Hjælp i vindøjet');
+  document.querySelectorAll('[data-pose]').forEach(b=>{setAttr(b,'aria-pressed',String(+b.dataset.pose===selectedPose));b.disabled=state.capsized||state.recovering;});
+  setHidden($('recoverPanel'),!started||physicalCapsize||(!state.capsized&&!state.recovering));$('recoverButton').disabled=true;setHidden($('recoverButton'),true);
   const rescue=state.recoveryState,phase=state.capsizeMotion?'fall':rescue?.phase;
   setText($('recoveryTitle'),phase==='fall'?'Båden ligger på siden':rescuePhaseText().title);
   setText($('recoveryDescription'),phase==='fall'?'Skødet slækkes. Båden kan stadig rejse sig selv.':rescuePhaseText().text);
-  $('recoveryProgress').hidden=!state.recovering;$('recoveryLabel').hidden=!state.recovering;$('recoveryProgress').value=clamp(state.recovery||0,0,1);setText($('recoveryLabel'),fmt(rescue?.elapsed||0,1).replace('.',',')+' s · fuld kontrol senest ved '+fmt((rescue?rescue.watchdogMs-rescue.startMs:5000)/1000,1).replace('.',',')+' s');
+  setHidden($('recoveryProgress'),!state.recovering);setHidden($('recoveryLabel'),!state.recovering);$('recoveryProgress').value=clamp(state.recovery||0,0,1);setText($('recoveryLabel'),fmt(rescue?.elapsed||0,1).replace('.',',')+' s · fuld kontrol senest ved '+fmt((rescue?rescue.watchdogMs-rescue.startMs:5000)/1000,1).replace('.',',')+' s');
   updateSpeedReadout(i,now);
   if(topSpeed.boatId!==state.boatId||state.time<topSpeed.time)topSpeed={knots:0};
   if(started&&!state.recovering)topSpeed={knots:Math.max(topSpeed.knots,i.logKnots),boatId:state.boatId,time:state.time};
   if(dockVariant==='b')updateSailingReadings(i,heelText,now);
-  setText($('heel'),fmt(Math.abs(state.heel)/DEG,0)+'° '+(state.heel>=0?'SB':'BB'));$('heelDot').style.left=(50+clamp(state.heel/DEG,-45,45)/45*48)+'%';$('heelDot').style.background=Math.abs(state.heel)>25*DEG?'var(--orange)':'var(--teal)';
+  setText($('heel'),fmt(Math.abs(state.heel)/DEG,0)+'° '+(state.heel>=0?'SB':'BB'));$('heelDot').style.left=(50+clamp(state.heel/DEG,-45,45)/45*48).toFixed(1)+'%';$('heelDot').style.background=Math.abs(state.heel)>25*DEG?'var(--orange)':'var(--teal)';
   bridge?.update(state);engineLever?.update(state);document.body.classList.toggle('lever-mode',isFerry()||engineLever.on);
   updateSlimDock(i,heelText);
   updateRigControls();gear?.update();
   for(const [id,side] of [['crewPort',-1],['crewStarboard',1]]){
     $(id).disabled=state.recovering||state.capsized;
-    $(id).setAttribute('aria-pressed',String(crewTarget.side===side));
+    setAttr($(id),'aria-pressed',String(crewTarget.side===side));
   }
   setText($('vmgLabel'),m?'VMG mod mærke':'Afdrift');setText($('vmg'),m?fmt(i.vmg*1.943844)+' kn':ang(i.leeway));
   updateRaceUI();
@@ -8134,7 +8143,7 @@ function updateUI(now=performance.now()){if(!state||!course)return;launch.update
   setText($('cameraLabel'),cameraName().toUpperCase()+' · '+(isFerry()?bridge.cameraWords:easy?'AUTOMATISK BALANCE':'VÆGT 1 / 2 / 3 · SIDE Q / E'));
   setText($('twsDetail'),fmt(i.tws)+' m/s');setText($('twdDetail'),bearing(i.twd));setText($('twaDetail'),ang(i.twa));setText($('awsDetail'),fmt(i.aws)+' m/s');setText($('awaDetail'),ang(i.awa));setText($('vmgDetail'),i.vmg==null?'—':fmt(i.vmg)+' m/s');
   if(!$('telemetryPanel').hidden){drawDial(i);updateNavigation(i,m);}
-  if(m&&world&&started&&env.helpers&&!paused&&!modalPaused){const p=new THREE.Vector3(m.x,foiler?8:3.7,-m.y).project(world.camera);$('markLabel').hidden=p.z>1||p.z< -1||Math.abs(p.x)>.8||Math.abs(p.y)>.75;if(!$('markLabel').hidden){$('markLabel').style.left=((p.x+1)*innerWidth/2)+'px';$('markLabel').style.top=((1-p.y)*innerHeight/2)+'px';setText($('markLabel'),(m.label||'Næste mærke')+' · '+fmt(i.distance,0)+' m');}}else $('markLabel').hidden=true;
+  if(m&&world&&started&&env.helpers&&!paused&&!modalPaused){const p=new THREE.Vector3(m.x,foiler?8:3.7,-m.y).project(world.camera);setHidden($('markLabel'),p.z>1||p.z< -1||Math.abs(p.x)>.8||Math.abs(p.y)>.75);if(!$('markLabel').hidden){$('markLabel').style.left=((p.x+1)*innerWidth/2)+'px';$('markLabel').style.top=((1-p.y)*innerHeight/2)+'px';setText($('markLabel'),(m.label||'Næste mærke')+' · '+fmt(i.distance,0)+' m');}}else setHidden($('markLabel'),true);
   if(debug){const f=state.forces||{},s=state.sail,w=state.wind;
     $('debugValues').textContent='render '+fmt(fps,0)+' fps · '+effectiveQuality+'\nposition E/N '+fmt(state.x,2)+' / '+fmt(state.y,2)+' m\nvelocity E/N '+fmt(state.vx,2)+' / '+fmt(state.vy,2)+' m/s\ntrue air E/N '+fmt(w.vx,2)+' / '+fmt(w.vy,2)+' m/s\napparent E/N '+fmt(w.avx,2)+' / '+fmt(w.avy,2)+' m/s\nα '+fmt(s.alpha/DEG)+'° · CL '+fmt(s.cl,3)+' · CD '+fmt(s.cd,3)+'\nboom '+fmt(state.boom/DEG)+'° / limit '+fmt(P.boomLimit(state.sheet,state)/DEG)+'°\nω boom '+fmt(state.boomRate/DEG)+'°/s · rudder '+fmt(state.rudder/DEG)+'°\ncrew '+fmt(state.crew,2)+' m · heel '+fmt(state.heel/DEG)+'°\nsail drive '+fmt(s.drive)+' N · side '+fmt(s.sideForce)+' N\nnet forward '+fmt(f.forward)+' N · net side '+fmt(f.side)+' N\nyaw '+fmt(f.yaw)+' Nm · roll '+fmt(f.roll)+' Nm\nflow '+s.flow+' · luff '+fmt(s.luff,2)+' · stall '+fmt(s.stall,2)+'\nVMG wind '+fmt(i.vmgWind)+' m/s\nTack '+state.tackCount+' · gybe '+state.gybeCount;
     const steering=f.steering;
@@ -8268,29 +8277,29 @@ function updateSailingReadings(ins,heelText,now){
   setText($('progressReading'),reading);
 }
 function updateCompactUI(ins){
-  $('boatMenuButton').title=B.get(state).name+' · vælg båd';
+  setAttr($('boatMenuButton'),'title',B.get(state).name+' · vælg båd');
   const valid=ins.tws>=.05;
   setText($('compactWindFrom'),valid?compassName(ins.twd):'');
-  $('compactWindSpeed').innerHTML=valid?fmt(ins.tws).replace('.',',')+' <em>m/s</em>':'<em>Vindstille</em>';
+  setReading($('compactWindSpeed'),valid?fmt(ins.tws).replace('.',',')+' ':'',valid?'m/s':'Vindstille');
   const heading=bearing(ins.heading);
   setText($('compactHeading'),heading);
   const headingRadians=ins.heading*DEG;
-  $('miniNorth').setAttribute('x',40-35*Math.sin(headingRadians));
-  $('miniNorth').setAttribute('y',40-35*Math.cos(headingRadians));
+  setAttr($('miniNorth'),'x',(40-35*Math.sin(headingRadians)).toFixed(1));
+  setAttr($('miniNorth'),'y',(40-35*Math.cos(headingRadians)).toFixed(1));
   for(const [id,angle] of [['miniTrueArrow',ins.twa],['miniApparentArrow',ins.awa]]){
     const arrow=$(id);
-    arrow.toggleAttribute('hidden',!Number.isFinite(angle));
-    if(Number.isFinite(angle))arrow.setAttribute('transform',`rotate(${angle/DEG} 40 40)`);
+    if(arrow.hasAttribute('hidden')===Number.isFinite(angle))arrow.toggleAttribute('hidden');
+    if(Number.isFinite(angle))setAttr(arrow,'transform',`rotate(${(angle/DEG).toFixed(1)} 40 40)`);
   }
   setText($('detailHeading'),heading);
   setText($('detailWindBearing'),bearing(ins.twd));
   setText($('detailWindAngle'),windAngleText(ins.awa,true));
   setText($('detailTrueAngle'),windAngleText(ins.twa,true));
   const windDescription=valid?', vind '+fmt(ins.tws).replace('.',',')+' meter i sekundet':', vindstille';
-  $('compactWind').setAttribute('aria-label','Kurs '+heading+windDescription+'. Åbn vindinstrument.');
+  setAttr($('compactWind'),'aria-label','Kurs '+heading+windDescription+'. Åbn vindinstrument.');
   const f=state.foiling,s=f?.support;
-  document.body.dataset.flight=isFoiler()?(s?.phase||f.status||'waterborne'):'sailing';
-  $('foilLoadMetric').hidden=$('foilDragMetric').hidden=!isFoiler();
+  setAttr(document.body,'data-flight',isFoiler()?(s?.phase||f.status||'waterborne'):'sailing');
+  for(const id of ['foilLoadMetric','foilDragMetric'])setHidden($(id),!isFoiler());
   setText($('flightModelNote'),isFoiler()?'Når båden løfter sig, overtager foilerne gradvist vægten fra skroget.':'Skrogets opdrift bærer bådens vægt.');
   if(!isFoiler()){
     setText($('hullLoadDetail'),fmt((state.hydro?.buoyancy||0)/(P.configFor(state).mass*9.81)*100,0)+' % af vægten');
@@ -8298,14 +8307,14 @@ function updateCompactUI(ins){
     return;
   }
   const phase=s?.phase||f.status||'waterborne',labels={waterborne:'I vandet',displacement:'I vandet',accelerating:'Bygger fart',lifting:'Løfter',takeoff:'Løfter',foiling:'Foiler',lowLift:'Lavt løft','low-lift':'Lavt løft',touchdown:'Vandkontakt',capsized:'Kæntret',recovering:'Opretning'};
-  $('flightCompact').dataset.phase=phase;setText($('flightModeText'),labels[phase]||'I vandet');
-  const h=s?.clearance??f.clearance??0;$('flightClearanceText').innerHTML=(h<0?'−':'')+fmt(Math.abs(h),2).replace('.',',')+' <small>m</small>';
+  setAttr($('flightCompact'),'data-phase',phase);setText($('flightModeText'),labels[phase]||'I vandet');
+  const h=s?.clearance??f.clearance??0;setReading($('flightClearanceText'),(h<0?'−':'')+fmt(Math.abs(h),2).replace('.',',')+' ','m');
   const hull=Math.max(0,s?.hullFraction??1-(f.liftFraction||0)),foil=Math.max(0,s?.foilFraction??f.liftFraction??0),total=hull+foil;
-  $('hullSupportBar').style.width=(total>.01?hull/total*100:0)+'%';$('foilSupportBar').style.width=(total>.01?foil/total*100:0)+'%';
+  $('hullSupportBar').style.width=Math.round(total>.01?hull/total*100:0)+'%';$('foilSupportBar').style.width=Math.round(total>.01?foil/total*100:0)+'%';
   setText($('supportCaption'),phase==='foiling'?'Fri af vandet · små tryk':foil>.05?'Foils bærer '+Math.round(foil*100)+' %':'Skroget bærer');
   setText($('hullLoadDetail'),fmt((s?.hullFraction||0)*100,0)+' % af vægten');setText($('foilLoadDetail'),fmt((s?.foilFraction||0)*100,0)+' % af vægten');
   setText($('hullDragDetail'),fmt((s?.hullDragN||0)/1000,2)+' kN');setText($('foilDragDetail'),fmt((s?.foilDragN||0)/1000,2)+' kN');
-  $('flightCompact').title='Frihøjde fra skrogbund til den lokale vandoverflade. Negativ værdi: skroget er i vandet. Støttebjælken viser fordelingen mellem opadrettet skrog- og foilstøtte; se detaljer for kræfter som andel af vægten.';
+  setAttr($('flightCompact'),'title','Frihøjde fra skrogbund til den lokale vandoverflade. Negativ værdi: skroget er i vandet. Støttebjælken viser fordelingen mellem opadrettet skrog- og foilstøtte; se detaljer for kræfter som andel af vægten.');
 }
 
 function drawDial(ins){
