@@ -1765,11 +1765,11 @@ class SailingScene {
     const bathymetryMap=new T.DataTexture(depth.data(),depth.width,depth.height,T.RGBAFormat);
     bathymetryMap.minFilter=bathymetryMap.magFilter=T.LinearFilter;bathymetryMap.needsUpdate=true;
     const sky=this.sky.material.uniforms;
-    this.waterUniforms={...this.hullWater.uniforms,...this.foamMap.uniforms,...this.slowWake.uniforms,skyPhoto:{value:sky.skyPhoto.value},skyOvercast:{value:sky.skyOvercast.value},overcastMix:sky.overcastMix,photoMix:sky.photoMix,skyBlue:sky.top,skyCloud:sky.cloudColor,cloudCover:sky.cover,windFieldFrom:{value:null},windFieldTo:{value:null},windFieldBlend:{value:0},windFieldEnabled:{value:0},windSeedPhase:{value:0},gustShift:{value:new T.Vector2()},waveShelterEnabled:{value:0},waveExposureFrom:{value:null},waveExposureTo:{value:null},waveBlend:{value:1},seaRipples:{value:1},waveCoupled:{value:new T.Vector2()},windWaveScale:{value:1},waveFlow:{value:new T.Vector2(0,1)},rippleNormals:{value:global.SailingWaterDetail.texture(T)},...(this.shortSea=new global.TackShortSea.ShortSea(this.renderer,T)).uniforms,detailAxis:{value:new T.Vector2(0,1)},detailShare:{value:1},whitecap:{value:new T.Vector4(1,0,1,1)},bathymetryMap:{value:bathymetryMap},waterView:{value:0},brightest:{value:2.30},boatShade:{value:null},boatShadeMatrix:{value:new T.Matrix4()},boatShadeOn:{value:0},time:{value:0},sea:{value:.4},windSpeed:{value:5},windDirection:{value:0},gustStrength:{value:.2},rain:{value:0},fogDensity:{value:.0018},sunStrength:{value:1},sunTint:{value:new T.Color('#fff0d6')},
+    this.waterUniforms={...this.hullWater.uniforms,...this.foamMap.uniforms,...this.slowWake.uniforms,skyPhoto:{value:sky.skyPhoto.value},skyOvercast:{value:sky.skyOvercast.value},overcastMix:sky.overcastMix,photoMix:sky.photoMix,skyBlue:sky.top,skyCloud:sky.cloudColor,cloudCover:sky.cover,windFields:{value:null},windFieldBlend:{value:0},windFieldEnabled:{value:0},windSeedPhase:{value:0},gustShift:{value:new T.Vector2()},waveShelterEnabled:{value:0},waveExposures:{value:null},waveBlend:{value:1},seaRipples:{value:1},waveCoupled:{value:new T.Vector2()},windWaveScale:{value:1},waveFlow:{value:new T.Vector2(0,1)},rippleNormals:{value:global.SailingWaterDetail.texture(T)},...(this.shortSea=new global.TackShortSea.ShortSea(this.renderer,T)).uniforms,detailAxis:{value:new T.Vector2(0,1)},detailShare:{value:1},whitecap:{value:new T.Vector4(1,0,1,1)},bathymetryMap:{value:bathymetryMap},waterView:{value:0},brightest:{value:2.30},boatShade:{value:null},boatShadeMatrix:{value:new T.Matrix4()},boatShadeOn:{value:0},time:{value:0},sea:{value:.4},windSpeed:{value:5},windDirection:{value:0},gustStrength:{value:.2},rain:{value:0},fogDensity:{value:.0018},sunStrength:{value:1},sunTint:{value:new T.Color('#fff0d6')},
       sunDir:{value:this.V(-.45,.72,-.52).normalize()},nearColor:{value:new T.Color('#138c96')},deepColor:{value:new T.Color('#277b98')},horizonColor:{value:new T.Color('#c1e1e6')},seaDeep:{value:new T.Vector3()},seaSun:{value:new T.Vector3()},seaShoal:{value:new T.Vector3()},hullInverse:{value:new T.Matrix4()},hullBounds:{value:new T.Vector4(-2.1,2.2,.685,.222)},hullSize:{value:4.23},hullDeck:{value:new T.Vector2()},hullStations:{value:Array.from({length:16},()=>new T.Vector4())},hullForm:{value:Array.from({length:16},()=>new T.Vector2())},hullStationCount:{value:0},hullCount:{value:1},hullOffsets:{value:new T.Vector2(0,0)},cockpitBox:{value:new T.Vector4(-1.25,.32,.35,.015)},cockpitWet:{value:0},cockpitRadius:{value:.12},cockpitNose:{value:new T.Vector2()}};
     for(const key in SEA_COLOUR)this.waterUniforms[key].value.set(...SEA_COLOUR[key]);
     Object.assign(this.waterUniforms,{windChopDrift:{value:new T.Vector4()},
-      waterDetail:{value:1},waterFade:{value:new T.Vector2()},waterOptics:{value:new T.Vector2()},waveManaged:{value:new T.Vector2()},wavePathFrom:{value:null},wavePathTo:{value:null},
+      waterDetail:{value:1},waterFade:{value:new T.Vector2()},waterOptics:{value:new T.Vector2()},waveManaged:{value:new T.Vector2()},wavePaths:{value:null},
       trainsFrom:{value:global.SailingSea.TRAINS.map(()=>new T.Vector4())},trainsTo:{value:global.SailingSea.TRAINS.map(()=>new T.Vector4())},waveBends:{value:new T.Vector4()},waveLeads:{value:new T.Vector4()},seaSteepness:{value:new T.Vector2()},wavePartHeights:{value:new T.Vector4()}});
     const trains=global.SailingSea.TRAINS.length,split=global.SailingSea.SPLIT,n=x=>'('+Number(x).toFixed(9)+')';
     const wavesGLSL=`
@@ -1781,17 +1781,16 @@ class SailingScene {
       uniform vec4 trainsFrom[${trains}],trainsTo[${trains}],waveBends;
       // The wave that stands for each of the two over a bottom, and how high they are.
       uniform vec4 waveLeads,wavePartHeights;
-      uniform sampler2D wavePathFrom,wavePathTo;
-      vec2 waveChannels(sampler2D tex,vec2 p,float coupled){
-        vec4 fields=coastWaveFields(tex,p);
+      vec2 waveChannels(float layer,vec2 p,float coupled){
+        vec4 fields=coastWaveFields(layer,p);
         vec2 gain=vec2(mix(fields.r,fields.b,coupled),fields.g);
         return gain;
       }
-      void waveExposure(sampler2D tex,vec2 p,float coupled,out vec3 swell,out vec3 chop){
+      void waveExposure(float layer,vec2 p,float coupled,out vec3 swell,out vec3 chop){
         if(waveShelterEnabled<.5){swell=vec3(1.,0.,0.);chop=swell;return;}
-        vec2 gain=waveChannels(tex,p,coupled);
-        vec2 dx=(waveChannels(tex,p+vec2(.1,0.),coupled)-waveChannels(tex,p-vec2(.1,0.),coupled))*5.;
-        vec2 dy=(waveChannels(tex,p+vec2(0.,-.1),coupled)-waveChannels(tex,p+vec2(0.,.1),coupled))*5.;
+        vec2 gain=waveChannels(layer,p,coupled);
+        vec2 dx=(waveChannels(layer,p+vec2(.1,0.),coupled)-waveChannels(layer,p-vec2(.1,0.),coupled))*5.;
+        vec2 dy=(waveChannels(layer,p+vec2(0.,-.1),coupled)-waveChannels(layer,p+vec2(0.,.1),coupled))*5.;
         swell=vec3(gain.x,dx.x,dy.x);chop=vec3(gain.y,dx.y,dy.y);
       }
       vec2 depthGradient(vec2 p){
@@ -1824,18 +1823,18 @@ class SailingScene {
         chop=vec3(chop.x*limit.x,chop.yz*limit.x+chop.x*slope);
       }
       ${['From','To'].map(set=>`
-      vec4 wave${set}_(vec2 p,vec2 leads,vec2 heights,vec2 bends,float coupled,float managed,sampler2D exposureMap,sampler2D pathMap,vec2 radial,vec2 spacing,float d){
+      vec4 wave${set}_(vec2 p,vec2 leads,vec2 heights,vec2 bends,float coupled,float managed,float layer,vec2 radial,vec2 spacing,float d){
         vec4 all=vec4(0.);
         vec2 tangent=vec2(-radial.y,radial.x);
-        vec3 swell,shortSea;waveExposure(exposureMap,p,coupled*(1.-managed),swell,shortSea);
+        vec3 swell,shortSea;waveExposure(layer,p,coupled*(1.-managed),swell,shortSea);
         vec2 phasePath=vec2(0.),phaseX=vec2(0.),phaseY=vec2(0.);
         if(managed>.5&&waveShelterEnabled>.5){
           swell=depthWave(swell,p,d,${depth.swellDepth},leads.x);
           shortSea=depthWave(shortSea,p,d,${depth.chopDepth},leads.y);
           limitBreaking(p,d,heights,swell,shortSea);
-          phasePath=wavePath(pathMap,p);
-          phaseX=(wavePath(pathMap,p+vec2(.2,0.))-wavePath(pathMap,p-vec2(.2,0.)))*2.5;
-          phaseY=(wavePath(pathMap,p-vec2(0.,.2))-wavePath(pathMap,p+vec2(0.,.2)))*2.5;
+          phasePath=wavePath(layer,p);
+          phaseX=(wavePath(layer,p+vec2(.2,0.))-wavePath(layer,p-vec2(.2,0.)))*2.5;
+          phaseY=(wavePath(layer,p-vec2(0.,.2))-wavePath(layer,p+vec2(0.,.2)))*2.5;
         }else{
           swell=depthLimit(swell,p,d,${depth.swellDepth});shortSea=depthLimit(shortSea,p,d,${depth.chopDepth});
         }
@@ -1870,14 +1869,14 @@ class SailingScene {
       vec2 seaGain(vec2 p,float d){
         if(waveShelterEnabled<.5)return vec2(1.);
         if(d<=0.)return vec2(0.);
-        vec2 gain=coastExposure(waveExposureTo,p).rg*vec2(shallowWaveGain(d,${depth.swellDepth},waveLeads.z),shallowWaveGain(d,${depth.chopDepth},waveLeads.w));
+        vec2 gain=coastExposure(1.,p).rg*vec2(shallowWaveGain(d,${depth.swellDepth},waveLeads.z),shallowWaveGain(d,${depth.chopDepth},waveLeads.w));
         float full=length(gain*wavePartHeights.zw)/(${n(depth.breakingRatio)}*d);
         return gain*breakingLimit(max(full,.6)).x;
       }
       vec4 waveAtDepth(vec2 p,vec2 radial,vec2 spacing,float d){
-        vec4 to=waveTo_(p,waveLeads.zw,wavePartHeights.zw,waveBends.zw,waveCoupled.y,waveManaged.y,waveExposureTo,wavePathTo,radial,spacing,d);
+        vec4 to=waveTo_(p,waveLeads.zw,wavePartHeights.zw,waveBends.zw,waveCoupled.y,waveManaged.y,1.,radial,spacing,d);
         if(waveBlend>=1.)return to;
-        return mix(waveFrom_(p,waveLeads.xy,wavePartHeights.xy,waveBends.xy,waveCoupled.x,waveManaged.x,waveExposureFrom,wavePathFrom,radial,spacing,d),to,waveBlend);
+        return mix(waveFrom_(p,waveLeads.xy,wavePartHeights.xy,waveBends.xy,waveCoupled.x,waveManaged.x,0.,radial,spacing,d),to,waveBlend);
       }
       vec4 waveWithLod(vec2 p,vec2 radial,vec2 spacing){
         return waveAtDepth(p,radial,spacing,waveShelterEnabled>.5?seaDepth(p):40.);
@@ -1898,7 +1897,7 @@ class SailingScene {
         float d=seaDepth(p.xz);
         vSite=vec4(0.,0.,windSpeed,d);
         // How much of the open sea's short waves can reach this place.
-        vOpen=radius<420.?coastExposure(waveExposureTo,p.xz).g:1.;
+        vOpen=radius<420.?coastExposure(1.,p.xz).g:1.;
         // Gusts are read a few hundred metres away, long before they arrive.
         if(radius<620.)vSite.xyz=mix(localWind(p.xz),vSite.xyz,smoothstep(420.,620.,radius));
         vec4 w=vec4(0.);
@@ -5980,11 +5979,17 @@ class SailingScene {
     const wp=s.waveProfile,to=wp?.to||this.P.waveProfileFor(env),from=wp?.from||to;
     const shelter=global.SailingShelter,wind=global.SailingWind,uniforms=this.waterUniforms;
     this.shelterTextures ||= new Map();
-    const textureFor=(key,f,width,height)=>{
+    // What the coast does to wind and waves before and after a change, as two
+    // layers of one texture. The water may use sixteen textures and no more.
+    const known=this.fieldIds||=new WeakMap(),fieldId=f=>{if(!known.has(f.data))known.set(f.data,this.fieldCount=(this.fieldCount||0)+1);return known.get(f.data);};
+    const layers=(a,b,width,height)=>{
+      const key=fieldId(a)+':'+fieldId(b);
       let t=this.shelterTextures.get(key);
       if(t)this.shelterTextures.delete(key);
       else{
-        t=new this.T.DataTexture(f.data,width,height,this.T.RGBAFormat);
+        let data=a.data;
+        if(a!==b){data=new a.data.constructor(a.data.length+b.data.length);data.set(a.data);data.set(b.data,a.data.length);}
+        t=new this.T.DataArrayTexture(data,width,height,a===b?1:2);
         t.minFilter=t.magFilter=this.T.LinearFilter;t.generateMipmaps=false;t.needsUpdate=true;
       }
       this.shelterTextures.set(key,t);
@@ -5996,22 +6001,13 @@ class SailingScene {
     };
     const enabled=env.shelter!==false;
     if(enabled){
-      const waveTexture=p=>{
-        const f=this.P.waveExposureField(p);
-        return textureFor(f.data,f,f.size,f.size);
-      };
-      uniforms.waveExposureFrom.value=waveTexture(from);
-      uniforms.waveExposureTo.value=from===to?uniforms.waveExposureFrom.value:waveTexture(to);
-      const pathTexture=p=>{
-        if(!p.managed)return uniforms.waveExposureTo.value;
-        const f=this.P.wavePathField(p);
-        return textureFor(f.data,f,f.width,f.height);
-      };
-      uniforms.wavePathFrom.value=pathTexture(from);
-      uniforms.wavePathTo.value=from===to?uniforms.wavePathFrom.value:pathTexture(to);
-      const fields=wind.field(env.direction??0),windTexture=f=>textureFor('wind:'+f.direction,f,f.width,f.height);
-      uniforms.windFieldFrom.value=windTexture(fields.a);
-      uniforms.windFieldTo.value=fields.a===fields.b?uniforms.windFieldFrom.value:windTexture(fields.b);
+      const field=this.P.waveExposureField(to);
+      uniforms.waveExposures.value=layers(from===to?field:this.P.waveExposureField(from),field,field.size,field.size);
+      // Only a sea with a height of its own bends along the coast.
+      const bent=p=>p.managed?this.P.wavePathField(p):null,after=bent(to),earlier=from===to?after:bent(from),path=after||earlier;
+      uniforms.wavePaths.value=path?layers(earlier||path,path,path.width,path.height):null;
+      const fields=wind.field(env.direction??0);
+      uniforms.windFields.value=layers(fields.a,fields.b,fields.a.width,fields.a.height);
       uniforms.windFieldBlend.value=fields.blend;
     }
     uniforms.waveShelterEnabled.value=uniforms.windFieldEnabled.value=enabled?1:0;

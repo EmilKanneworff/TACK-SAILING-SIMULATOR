@@ -136,14 +136,15 @@
  const n=value=>Number(value).toFixed(4);
  const shader=`
     uniform float waveShelterEnabled;
-    uniform sampler2D waveExposureFrom,waveExposureTo;
-    vec4 coastWaveFields(sampler2D tex,vec2 p){
+    uniform sampler2DArray waveExposures;
+    // Layer 0 is the coast before a change of sea, layer 1 after it.
+    vec4 coastWaveFields(float layer,vec2 p){
       if(waveShelterEnabled<.5)return vec4(1.);
       vec2 uv=(vec2(p.x,-p.y)-vec2(${n(B.minX)},${n(B.minY)}))/vec2(${n(B.maxX-B.minX)},${n(B.maxY-B.minY)});
       if(any(lessThan(uv,vec2(0.)))||any(greaterThan(uv,vec2(1.))))return vec4(1.);
-      return texture2D(tex,(uv*${n(N-1)}+.5)/${n(N)});
+      return texture(waveExposures,vec3((uv*${n(N-1)}+.5)/${n(N)},layer));
     }
-    vec3 coastExposure(sampler2D tex,vec2 p){return coastWaveFields(tex,p).rgb;}
+    vec3 coastExposure(float layer,vec2 p){return coastWaveFields(layer,p).rgb;}
  `;
  g.SailingShelter={field,combinedField,sample,sampleGradient,waveDirection,shader,bounds:B,size:N,fetchLimit:LIMIT,
    contains:(x,y)=>x>=B.minX&&x<=B.maxX&&y>=B.minY&&y<=B.maxY};
