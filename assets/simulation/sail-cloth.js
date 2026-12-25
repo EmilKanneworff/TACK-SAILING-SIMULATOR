@@ -114,11 +114,12 @@ function shapeInto(x,y,z,c,chi,boom,shape){
  }
  x[HEAD]=c.mastX-lean-shape.bendAft;y[HEAD]=c.boomY+c.sailLuff;z[HEAD]=shape.bendSide;
 }
-function restLengths(net,c,chi){
+// `small` is the length of a small step: it decides how much a thread may give in one.
+function restLengths(net,c,chi,small=net.small??1/RATE){
  const x=new Float64Array(NODES),y=new Float64Array(NODES),z=new Float64Array(NODES);
  shapeInto(x,y,z,c,chi,0,{side:1,depth:()=>SETUP.depth,twist:v=>SETUP.cutTwist*v*v,bendAft:SETUP.cutBend,bendSide:0});
- const far=(a,b)=>Math.hypot(x[a]-x[b],y[a]-y[b],z[a]-z[b]),h2=1/(RATE*RATE);
- net.chi=chi;net.clewReach=Math.max(.04,widthOf(c,0)*chi*SETUP.outhaul);
+ const far=(a,b)=>Math.hypot(x[a]-x[b],y[a]-y[b],z[a]-z[b]),h2=small*small;
+ net.chi=chi;net.small=small;net.clewReach=Math.max(.04,widthOf(c,0)*chi*SETUP.outhaul);
  net.mass.fill(0);net.cloth.fill(0);
  net.slope=Math.tan(SETUP.rake);for(let j=0;j<=ROWS;j++)net.lean[j]=net.slope*c.sailLuff*HEIGHT[j];
  const share=c.sailLuff/ROWS;
@@ -491,6 +492,7 @@ const before=new Float64Array(6),after=new Float64Array(6);
 // what went into moving cloth, boom and mast.
 function step(t,air,line,dt){
  const parts=Math.max(1,Math.ceil(dt*RATE-1e-6)),h=dt/parts,load=t.load,row=t.row,pins=t.pins,pulled=t.sheet;
+ if(Math.abs(h-t.net.small)>1e-6*h)restLengths(t.net,t.config,t.net.chi,h);
  t.heard.set(t.pressure);
  momentum(t,before);remember(t);
  t.sheet=t.leech=t.snap=0;row.fill(0);pins.fill(0);load.fill(0);
