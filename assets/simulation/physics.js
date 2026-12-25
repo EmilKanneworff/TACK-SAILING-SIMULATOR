@@ -1595,7 +1595,7 @@ function movedWater(s,c,a,slices,cg,inertia,load,h,damping){
  const vx=s.vx-(s.waterX||0),vy=s.vy-(s.waterY||0),way=vx*a.fx+vy*a.fy;
  // Past planing speed planingLoad already holds the lift that comes from this
  // stream of water.
- const flow=Math.max(0,way)*(c.planing?1-smooth(.50,.85,way/Math.sqrt(g*c.length)):1);
+ const planes=c.planing?smooth(.50,.85,way/Math.sqrt(g*c.length)):0,flow=Math.max(0,way)*(1-planes);
  // A hull that runs with her bow up presses the water down all along. One that
  // rides down the face of a wave at the wave's own speed does not: the water
  // there rises just as fast as she would press it down.
@@ -1674,8 +1674,12 @@ function movedWater(s,c,a,slices,cg,inertia,load,h,damping){
   const w=wet[i];if(!w)continue;
   const ahead=i+1<n?wet[i+1]:null;
   let up=w.force-(w.mass+h*w.hold)*rate(w)+(ahead?h*w.stream*ahead.mass*rate(ahead):0);
-  // The water lets go before it can pull harder than the slice floats.
-  up=Math.max(up,-.95*w.float);
+  // A hull on her way up draws the water along, and the pressure under her falls
+  // below that of the air until the waterline has run in beneath her (Korobkin
+  // 2013). Holding that pull to what the slice floats threw a light boat clear of
+  // every other wave. Once she planes, the water leaves her at the chines and the
+  // transom, air gets in under her, and the pull cannot be more than she floats.
+  up=Math.max(up,(planes*3.05-4)*w.float);
   const blow=Math.max(0,Math.min(up,w.entry*(w.still-h*rate(w))));
   // The pressure stands at right angles to the wave surface for the part of
   // the meeting that is the wave's own travel, and to the hull for the rest.
