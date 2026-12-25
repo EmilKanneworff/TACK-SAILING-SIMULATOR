@@ -56,7 +56,7 @@
     // to the stern. Each point throws water aside, most where it first meets.
     edges(scene,s,env,V,lanes){
       const P=scene.P,L=global.PowerboatLines.LINES[scene.model.id],a=P.axes(s.theta),wind=s.wind||{vx:0,vy:0},sway=(s.vx-(s.waterX||0))*a.rx+(s.vy-(s.waterY||0))*a.ry,pull=this.pull(s);
-      const age=clamp(s.time-(this.edged??s.time),0,.1),out=[[],[]],stern=L.transom+.3,front=clamp(L.transom+(s.motor?.wetLength||0)+.35,stern+.8,3.9);let led=null;
+      const age=clamp(s.time-(this.edged??s.time),0,.1),come=scene.spraySheet.along(s),out=[[],[]],stern=L.transom+.3,front=clamp(L.transom+(s.motor?.wetLength||0)+.35,stern+.8,3.9);let led=null;
       for(let i=0;i<=lanes;i++){
         const x=mix(front,stern,i/lanes),k=L.keel(x),c=L.chineY(x),w=L.chineZ(x),hit=P.waterContact(s,{x,y:k,z:0},env);
         // How fast this part of the bottom comes down on the water. The water is
@@ -77,7 +77,7 @@
           const wet=this.look.chine?1:Math.min(1,deep/Math.max(.05,c-k)*1.4),rim=w*wet+.03,z=side*(L.tube?mix(rim,Math.max(rim,scene.halfBeamAt(x)),smooth(.1,.5,held.burst)):rim),at=P.bodyPoint(s,{x,y:mix(k,c,wet),z}),level=P.waveHeightAt(at.x,at.y,s.time,env);
           const burst=held.burst,push=Math.max((.12+.115*V)*share*(.35+.65*lead)*(this.look.throw||1),held.out),rise=(.35+.062*V)*share*(.30+.70*lead)*(this.look.climb||1);
           out[n].push({x:at.x,y:at.y,h:Math.max(level,at.z)+.02,vx:s.vx*.16+a.rx*side*push,vy:s.vy*.16+a.ry*side*push,vh:Math.max(rise,held.up),jump:held.up,ax:wind.vx*.1,ay:wind.vy*.1,
-            u:(s.x*a.fx+s.y*a.fy)*.9+x*.4,v:x*.9+side*4,strength:clamp(smooth(3.5,11,V)*(this.look.chine?1.15*smooth(.38,.80,lead):.30+.75*lead)*share+burst,0,1),burst,far:held.out*.8,torn:.9*burst,open:true});
+            u:come*.9+x*.4,v:x*.9+side*4,strength:clamp(smooth(3.5,11,V)*(this.look.chine?1.15*smooth(.38,.80,lead):.30+.75*lead)*share+burst,0,1),burst,far:held.out*.8,torn:1.7*burst,open:true});
         }
       }
       this.edged=s.time;return out;

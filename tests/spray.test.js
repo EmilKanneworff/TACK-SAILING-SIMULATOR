@@ -223,3 +223,27 @@ test('a planing hull leaves white water across her wake, and a slow one does not
   console.log(JSON.stringify(result));
   for(const [slow,fast] of result){expect(slow).toBe(0);expect(fast).toBeGreaterThan(.4);}
 });
+test('the pattern in the spray follows the way sailed, also in a turn far from the middle of the map',async({page})=>{
+  await open(page);
+  const result=await page.evaluate(()=>Object.fromEntries([['rib',16],['ac75',18]].map(([boat,speed])=>{
+    const {scene}=SAILING_GAME;let worst=0,pairs=0;
+    // Drops born in one frame, by how long before it they left the hull.
+    const born=[];const shed=scene.shedDrops;scene.shedDrops=function(s,...rest){const n=this.spray.length;shed.call(this,s,...rest);for(const p of this.spray.slice(n))born.push(s.time-p.t);};
+    try{sail(boat,{speed,seconds:4,waves:.5,change:(s,t)=>{s.theta=.5*t;s.vx=speed*Math.cos(s.theta);s.vy=speed*Math.sin(s.theta);if(boat==='ac75')s.foiling={ride:.8};},each:s=>{
+      for(const {rows} of scene.spraySheet.sheets.values())for(let i=1;i<rows.length;i++)rows[i].threads.forEach((p,k)=>{
+        const q=rows[i-1].threads[k];if(!p||!q||s.time-rows[i].t>.5)return;
+        pairs++;worst=Math.max(worst,Math.abs(q.u-p.u)/(speed*(rows[i-1].t-rows[i].t)+.05));
+      });
+    }});}finally{delete scene.shedDrops;}
+    const gap=Math.max(0,...born),late=born.filter(v=>v>gap*.8).length/Math.max(1,born.length);
+    return [boat,{worst,pairs,gap,late,drops:born.length}];
+  })));
+  console.log('SPRAY PATTERN',JSON.stringify(result));
+  for(const [boat,r] of Object.entries(result)){
+    expect(r.pairs,boat).toBeGreaterThan(100);
+    // One metre sailed is one metre of pattern. It was up to 350.
+    expect(r.worst,boat).toBeLessThan(3);
+  }
+  // Thirty pictures a second: a burst comes every .067 s and has to cover all of it.
+  expect(result.rib.gap).toBeGreaterThan(.06);expect(result.rib.late).toBeGreaterThan(.1);
+});

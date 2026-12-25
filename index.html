@@ -5034,7 +5034,7 @@ class SailingScene {
         this.spraySheet.weave(h.id+way,time,fan.map(([aside,up],k)=>power<.03?null:{
           x:h.x-cos*.12,y:h.y-sin*.12,h:h.height+.02,
           vx:h.waterX+s.vx*(.10+.05*up)+sin*way*aside*out,vy:h.waterY+s.vy*(.10+.05*up)-cos*way*aside*out,
-          vh:rise*up*swell,ax:wind.vx*.12,ay:wind.vy*.12,u:h.x*cos+h.y*sin,v:way*k*1.15+h.x*.013,
+          vh:rise*up*swell,ax:wind.vx*.12,ay:wind.vy*.12,u:this.spraySheet.along(s)+(h.x-s.x)*cos+(h.y-s.y)*sin,v:way*k*1.15+h.x*.013,
           // The outer edge lies along the sea and must thin out, not end in a line.
           strength:k?power*(1.05-.12*k):0}),{interval:low?.05:.034,life:.55});
       }
@@ -5286,7 +5286,7 @@ class SailingScene {
       }
       const l=data.launch[i],wind=s.wind||{vx:0,vy:0};
       data.lanes[i]={x:edge.x,y:-edge.z,h:edge.y+.012,vx:l.waterX+l.vx+s.vx*.10,vy:l.waterY-l.vz+s.vy*.10,vh:l.vh,
-        ax:wind.vx*.10,ay:wind.vy*.10,u:edge.x*Math.cos(s.theta)-edge.z*Math.sin(s.theta),v:x*.8+side*5+hullIndex*9,strength:l.strength*wash[side]};
+        ax:wind.vx*.10,ay:wind.vy*.10,u:this.spraySheet.along(s)+x,v:x*.8+side*5+hullIndex*9,strength:l.strength*wash[side]};
     }
   }
   releaseHullSpray(s,fx,spray,hullIndex,refresh,way,spacing){
