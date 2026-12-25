@@ -1,0 +1,109 @@
+'use strict';
+// How the hulls move in waves, towed at steady speed through regular head seas
+// as in a towing tank, and held against figures from real tanks:
+//  - Bordogna, TU Delft 2013, figures D.25-27 and D.37-39: heave and pitch of
+//    two yacht models, a wide shallow one (43) and a narrow deep one (45).
+//    https://repository.tudelft.nl/file/File_43455de2-88b5-4246-934d-21210b33f5e0
+//  - Combourieu, University of Liege 2013: the wave that pitches a yacht lying
+//    still the most is 1.2485 waterlines + 0.03 m long.
+//    https://matheo.uliege.be/bitstream/2268.2/6115/1/Combourieu%20Adrien%20%28EMSHIP%20Thesis%20Feb%202013%29%20UNIGE.pdf
+const test=require('node:test'),assert=require('node:assert/strict');
+const {createSimulation}=require('../assets/simulation/node.js');
+const G=9.81,DEG=Math.PI/180;
+const wave={a:0,k:1};
+// Head seas on a boat that points along +x.
+const sea=(x,y,t,env,depth=0)=>{
+  const {k}=wave,a=wave.a*Math.min(1,t/6),w=Math.sqrt(G*k),q=-k*x-w*t,sin=Math.sin(q),cos=Math.cos(q),down=Math.exp(-k*Math.max(0,depth||0));
+  return {height:a*sin,dx:-a*k*cos,dy:0,velocity:-a*w*cos,waterVx:-a*w*sin*down,waterVy:0,waterVz:-a*w*cos*down,
+    waterAx:a*w*w*cos*down,waterAy:0,waterAz:-a*w*w*sin*down,curvature:a*k*k*sin};
+};
+const sim=createSimulation({water:sea}),P=sim.physics;
+const calmEnv=id=>({...P.DEFAULT_ENV,boatId:id,speed:0,direction:0,gusts:0,waveHeight:0,chop:0,shelter:false,difficulty:'hard',autoBalance:false,ironsHelp:false});
+const waterline=id=>P.configFor(id).referenceWaterline;
+const drive=(s,env)=>P.step(s,{steer:0,trim:0,crewPose:1,crewInput:0,crew:0},env,1/60);
+
+// Free to heave and pitch, everything else held. Heave per wave amplitude,
+// pitch per wave slope, the bow's acceleration in g and the mean force ahead.
+function tow(id,froude,ratio,steepness=.03){
+  const L=waterline(id),U=froude*Math.sqrt(G*L),env=calmEnv(id);
+  let T=4;
+  if(ratio){wave.k=2*Math.PI/(ratio*L);wave.a=steepness*ratio*L/2;T=2*Math.PI/(Math.sqrt(G*wave.k)+wave.k*U);}else wave.a=0;
+  const s=sim.createBoat(id,{x:0,y:-9000,theta:0,sheet:0,crewPose:1,vx:U},env),bow=P.configFor(id).hullSections.at(-1)[0];
+  const settle=Math.round(Math.max(14,7*T)*60),count=Math.round(6*T*60),turn=2*Math.PI/T/60;
+  const heave=[0,0],pitch=[0,0];let square=0,ahead=0,before=0;
+  for(let i=0;i<settle+count;i++){
+    drive(s,env);
+    Object.assign(s,{vx:U,vy:0,theta:0,omega:0,heel:0,heelRate:0,y:-9000,rudder:0});
+    const speed=s.heaveVelocity+s.pitchRate*bow,acceleration=(speed-before)*60;before=speed;
+    if(i<settle)continue;
+    const c=Math.cos(i*turn),q=Math.sin(i*turn);
+    heave[0]+=s.heave*c;heave[1]+=s.heave*q;pitch[0]+=s.pitch*c;pitch[1]+=s.pitch*q;
+    square+=acceleration**2;ahead+=s.forces.world.x;
+  }
+  const size=v=>2*Math.hypot(...v)/count;
+  return {heave:size(heave)/wave.a,pitch:size(pitch)/(wave.a*wave.k),pitchPerMetre:size(pitch)/wave.a/DEG,bow:Math.sqrt(2*square/count)/G,ahead:ahead/count,wave:ratio*L};
+}
+// Let go from a lifted bow in flat water: the time of one whole swing.
+function pitchPeriod(id){
+  wave.a=0;
+  const env=calmEnv(id),s=sim.createBoat(id,{x:0,y:-9000,theta:0,sheet:0,crewPose:1},env);
+  for(let i=0;i<15*60;i++)drive(s,env);
+  const rest=s.pitch;s.pitch+=2*DEG;s.pitchRate=0;s.massMotion=null;
+  const turns=[];let last=s.pitch,way=-1;
+  for(let i=1;i<8*60&&turns.length<3;i++){drive(s,env);const now=Math.sign(s.pitch-last);if(now&&now!==way){turns.push([i/60,s.pitch-rest]);way=now;}last=s.pitch;}
+  return 2*(turns[1][0]-turns[0][0]);
+}
+
+test('a hull swings slowly because it carries water with it',()=>{
+  // The water a hull sets in motion weighs more than the hull. Without it the
+  // yacht nodded in 1.4 s, the Racer in 1.2 s and the Laser in .7 s.
+  for(const [id,low,high] of [['yacht',1.8,2.4],['dinghy',1.45,1.95],['laser',.9,1.3]]){
+    const period=pitchPeriod(id),{water}=P.hullStrips(id);
+    assert.ok(period>low&&period<high,`${id}: ${period.toFixed(2)} s`);
+    assert.ok(water>P.configFor(id).mass,`${id} carries ${water.toFixed(0)} kg`);
+  }
+});
+
+test('yachts heave and pitch in head waves as the models did in the Delft tank',t=>{
+  // Wave length over waterline, then heave and pitch of model 43 and model 45.
+  const tank=[[1.17,.61,.71,.40,.47],[1.46,1.09,1.57,.825,1.05],[2.05,1.22,1.44,1.15,1.50]];
+  for(const id of ['yacht','dinghy'])for(const [ratio,h43,h45,p43,p45] of tank){
+    const r=tow(id,.325,ratio);
+    t.diagnostic(`${id} ${ratio}: heave ${r.heave.toFixed(2)} (${h43}-${h45}), pitch ${r.pitch.toFixed(2)} (${p43}-${p45})`);
+    // Beam over draught is 3.0 and 5.3 here against 6.3 and 2.8 for the models.
+    // The game takes one value of carried water and damping for all wave
+    // lengths, and may lie up to a fifth outside the tank's figures for that.
+    assert.ok(r.heave>.8*Math.min(h43,h45)&&r.heave<1.2*Math.max(h43,h45),`${id} at ${ratio}: heave ${r.heave.toFixed(2)}`);
+    assert.ok(r.pitch>.8*Math.min(p43,p45)&&r.pitch<1.2*Math.max(p43,p45),`${id} at ${ratio}: pitch ${r.pitch.toFixed(2)}`);
+  }
+});
+
+test('a hull cuts through waves shorter than itself',()=>{
+  for(const id of ['yacht','dinghy','laser']){
+    const r=tow(id,.325,.75);
+    assert.ok(r.heave<.15&&r.pitch<.15,`${id}: heave ${r.heave.toFixed(2)}, pitch ${r.pitch.toFixed(2)}`);
+    assert.ok(r.bow<.2,`${id}: the bow takes ${r.bow.toFixed(2)} g`);
+  }
+});
+
+test('long waves carry the boat up and down with the surface',()=>{
+  for(const id of ['yacht','laser']){
+    const r=tow(id,.325,4);
+    assert.ok(Math.abs(r.heave-1)<.12&&Math.abs(r.pitch-1)<.12,`${id}: heave ${r.heave.toFixed(2)}, pitch ${r.pitch.toFixed(2)}`);
+  }
+});
+
+test('lying still, she pitches the most in waves a quarter longer than her waterline',()=>{
+  const L=waterline('yacht'),rows=[1,1.1,1.2,1.3,1.4,1.5,1.7].map(ratio=>tow('yacht',0,ratio)),top=rows.reduce((a,b)=>b.pitchPerMetre>a.pitchPerMetre?b:a);
+  assert.ok(Math.abs(top.wave-(1.2485*L+.033))<.15*L,`most pitch at ${top.wave.toFixed(1)} m`);
+});
+
+test('pitching costs speed, most in waves near her own length',()=>{
+  for(const id of ['yacht','dinghy','laser']){
+    const calm=tow(id,.325,0).ahead,near=calm-tow(id,.325,1.32).ahead,L=waterline(id),near2=near/(1025*G*L*wave.a**2);
+    const long=calm-tow(id,.325,3).ahead,long2=long/(1025*G*L*wave.a**2);
+    // The models lost .16 to .34 in these units near the peak.
+    assert.ok(near2>.07&&near2<.40,`${id}: ${near2.toFixed(2)}`);
+    assert.ok(long2>=0&&long2<.5*near2,`${id}: ${long2.toFixed(3)} in long waves`);
+  }
+});

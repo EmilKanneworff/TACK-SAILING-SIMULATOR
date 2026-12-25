@@ -36,8 +36,11 @@
   vang:.55,cunningham:.35,outhaul:.65,baseTwist:7*D,camber:.095,
   fixedDt:1/60,seaTimeConstant:1.25,seaWindReference:5,seaBaseFraction:.2,seaWindFraction:.8,seaMaxScale:1.85,
   gybeHysteresis:12*D,gybeTorqueCoefficient:1.7,
-  // Added fluid inertia and linear damping are game approximations.
-  rollRestoring:0,autoBalanceGain:0,heaveDamping:1300,rollDamping:95,pitchDamping:210,
+  // Yaw inertia with the water in it and linear roll and yaw damping are game
+  // approximations. In heave and pitch the hull's own shape decides; see
+  // movedWater in physics.js. It follows each slice as a whole, so what a hull
+  // gives as one side goes down and the other up belongs to rollDamping.
+  rollRestoring:0,autoBalanceGain:0,rollDamping:95,
   hydroNx:18,hydroNz:10,hydroNy:5,mastFloatVolume:.0196,crewFloatVolume:.072,
   rigDragLinear:8,rigDragQuadratic:4,rigRollDamping:230,rigPitchDamping:200,rigYawDamping:150,
   hullWetRigDrag:8,hullWetRigLateralDrag:2,
@@ -126,7 +129,8 @@
    hullMass:56,rigMass:10,equipmentMass:2,hullCGX:-.21,hullCGY:.04,rigCGY:1.65,
    sailCLMax:2.06,sailProfileCD:.040,sailInducedCD:.078,sailArea:7.06,mastX:1.02,mastTop:6.18,mastDragArea:.21,boomY:.98,boomLength:2.73,sailLuff:5.15,sailCPChord:1.04,sailCPHeight:2.66,
    daggerArea:.245,daggerDepth:.95,daggerChord:.30,daggerX:.20,keelDownwash:.5,rudderX:-2.05,rudderArea:.105,rudderChord:.205,rudderRake:.10,
-   yawInertia:182,rollInertia:57,pitchInertia:220,boomInertia:4.8,boomDamping:10,
+   // Pitch: shell and deck as drawn 61, and the mast's length 30 kg m².
+   yawInertia:182,rollInertia:57,pitchInertia:91,boomInertia:4.8,boomDamping:10,
    sheetCurve:.90,sheetReleaseRate:.85,sheetReleaseKeyRate:1.55,sheetRunFactor:5,
    // Wave and form resistance in thousandths of the weight, from Froude .125 in
    // steps of .025: towing-tank drag of a full-size Laser at 160 kg (Day 2017,
@@ -139,7 +143,7 @@
    attachedSwayFlow:.3,
    // Beyond this heel a sailor on the high side slides down into the sail.
    crewSlipAngle:60*D,
-   yawLinearDamping:27,yawQuadraticDamping:22,rollDamping:260,
+   yawLinearDamping:27,yawQuadraticDamping:22,rollDamping:322,
    // From the class's deck diagram: a square well, then a shelf that narrows
    // to a point in front of the daggerboard.
    cockpitMinX:-1.24,cockpitMaxX:-.19,cockpitNoseX:.38,cockpitShelfY:.20,cockpitHalfWidth:.287,cockpitFloorY:.04,cockpitRadius:.07,
@@ -174,7 +178,7 @@
    daggerArea:1.35,daggerDepth:2.95,daggerCPY:-1.25,daggerChord:.80,daggerX:.55,keelDownwash:.5,rudderArea:.62,rudderDepth:2.00,rudderChord:.44,rudderX:-4.24,rudderOffsets:[-.90,.90],
    yawInertia:15200,rollInertia:1620,pitchInertia:15300,boomInertia:32,boomDamping:90,
    residuary:[.05,.10,.19,.36,.64,1.1,1.7,2.5,3.6,5.3,9.2,16.8,23.4,29.4,35.0,40.3,45.1,49.4,53.2,56.6,59.7,62.3,64.6,66.5],hullWaveHeelDrag:2.5,hullLateralLinear:160,hullCrossflowCD:.85,
-   yawLinearDamping:1170,yawQuadraticDamping:1540,heaveDamping:10800,rollDamping:2500,pitchDamping:6600,
+   yawLinearDamping:1170,yawQuadraticDamping:1540,rollDamping:4150,
    // Full sail heels her 20° in an apparent wind of 6.4 m/s. From there the crew
    // bends the mast, flattest at the 12.5 m/s of a beat in 20 knots.
    boomMin:4*D,boomMax:83*D,sheetRate:.24,sheetCurve:.82,sheetReleaseRate:.43,sheetReleaseKeyRate:1.05,sheetRunFactor:3,rudderMax:35*D,rudderRate:1.64,baseTwist:5*D,pressureTwist:34*D,pressureFlattening:.4,pressureTwistFrom:41,pressureTwistFull:156,sailCLMax:2.59,sailProfileCD:.037,sailInducedCD:.138,foilProfileCD:.008,
@@ -199,7 +203,7 @@
    daggerArea:2.90,daggerDepth:3.15,daggerCPY:-1.325,daggerChord:1.65,daggerX:.80,keelDownwash:.5,rudderArea:.82,rudderChord:.62,rudderX:-5.25,
    yawInertia:76000,rollInertia:4200,pitchInertia:76000,boomInertia:110,boomDamping:280,
    residuary:[.04,.08,.16,.31,.58,1.0,1.7,2.6,3.9,6.1,12.3,25.6,38.1,49.3,58.8,66.8,73.4,78.7,82.9,86.4,89.6,92.5,95.1,97.5],hullWaveHeelDrag:2.5,hullLateralLinear:260,hullCrossflowCD:.85,
-   yawLinearDamping:2800,yawQuadraticDamping:3600,heaveDamping:21000,rollDamping:6500,pitchDamping:14000,
+   yawLinearDamping:2800,yawQuadraticDamping:3600,rollDamping:12400,
    boomMin:5*D,boomMax:83*D,sheetRate:.20,sheetCurve:.78,sheetReleaseKeyRate:.95,sheetRunFactor:2,rudderMax:35*D,rudderRate:.9,baseTwist:6*D,
    sailProfileCD:.046,sailInducedCD:.10,sailCLMax:2.23,foilProfileCD:.009,
    cockpitMinX:-4.85,cockpitMaxX:-1.25,cockpitHalfWidth:1.02,cockpitFloorY:.69,cockpitRadius:.20,crewX:-4.15,crewOffsets:[0,.75,1.50,2.25],crewFloatVolume:.288,
@@ -329,7 +333,7 @@
    foilLiftSlope:2.6,foilInducedCD:.20,foilProfileCD:.012,
    helmGain:.35,yawInertia:450000,rollInertia:62000,pitchInertia:330000,boomInertia:20,boomDamping:60,
    hullLinearDrag:60,hullQuadraticDrag:135,hullWaveDrag:17,hullWaveHeelDrag:0,hullLateralLinear:900,hullCrossflowCD:.9,
-   yawLinearDamping:30000,yawQuadraticDamping:330000,heaveDamping:85000,rollDamping:125000,pitchDamping:340000,
+   yawLinearDamping:30000,yawQuadraticDamping:330000,rollDamping:177000,
    boomMin:0,boomMax:1*D,sheetRate:.3,rudderMax:35*D,rudderRate:18*D,rudderCenterRate:22*D,
    cockpitMinX:-6.0,cockpitMaxX:-1.55,cockpitHalfWidth:1.72,cockpitFloorY:.42,cockpitRadius:.15,crewX:.55,crewFloatVolume:.08,
    hydroNx:16,hydroNz:8,hydroNy:6,mastFloatVolume:.02,rigDragLinear:60,rigDragQuadratic:40,rigRollDamping:9000,rigPitchDamping:18000,rigYawDamping:6000,capsizeAngle:104*D,
