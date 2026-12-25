@@ -5523,7 +5523,7 @@ class SailingScene {
     const view=this.camera.view,touchLandscape=aspect>1&&view?.enabled;
     const dockFit=touchLandscape?1+1.65*view.offsetY/view.fullHeight:1;
     const distance=cameraDistance*fit*dockFit*(m.racingYacht?1.09:1),f=this.V(Math.cos(s.theta),0,-Math.sin(s.theta)),r=this.V(Math.sin(s.theta),0,Math.cos(s.theta));
-    const laser=m.id==='laser',side=(laser?.235-.18*narrow:.34-.275*narrow)*distance;
+    const laser=m.id==='laser'||!!m.wings,side=(laser?.235-.18*narrow:.34-.275*narrow)*distance;
     const eyeHeight=distance*(laser?.238:.33),base=this.V(s.x,0,-s.y);
     const pos=base.clone().addScaledVector(f,-distance).addScaledVector(r,side).add(this.V(0,eyeHeight,0));
     const direction=f.clone().addScaledVector(r,(laser?-.15:-.105)*(1-narrow*.5)).normalize();
@@ -5554,7 +5554,8 @@ class SailingScene {
     const headLook=this.V(0,0,1).transformDirection(head.matrixWorld);
     const bow=this.V(1,0,0).transformDirection(hull.matrixWorld);
     // On crewed boats the helm looks past the seats ahead, along its side of the deck.
-    const outboard=this.isYacht||this.isFoiler?clamp(head.position.z/.65,-1,1)*.24:0;
+    // From out on a skiff's wire the look goes a little inwards, to keep her bow in it.
+    const outboard=this.model.wings?clamp(head.position.z/2.6,-1,1)*-.27:this.isYacht||this.isFoiler?clamp(head.position.z/.65,-1,1)*.24:0;
     const glance=clamp(headLook.dot(across),-.6,.6)*.18;
     const direction=forward.addScaledVector(across,outboard+glance);
     // In the wheelhouse the look dips, so that the wheel and desk show too.
@@ -5604,7 +5605,7 @@ class SailingScene {
     this.cameraResponse=clamp(env.cameraResponse??this.cameraResponse??1,.6,1.6);
     if(mode===FIRST_PERSON_CAMERA){this.updateFirstPersonCamera(s,env);return;}
     if(this.isFoiler){this.updateFoilerCamera(s,dt,mode,reset,env);return;}
-    if(this.isYacht||this.isMotor){this.updateYachtCamera(s,dt,mode,reset,env);return;}
+    if(this.isYacht&&!this.model.wings||this.isMotor){this.updateYachtCamera(s,dt,mode,reset,env);return;}
     this.cameraTheta=s.theta;this.cameraReady=true;
     const f=this.V(Math.cos(this.cameraTheta),0,-Math.sin(this.cameraTheta)),r=this.V(Math.sin(this.cameraTheta),0,Math.cos(this.cameraTheta)),base=this.boatRoot.position.clone();let target,pos;
     // Portrait screens need extra width during a gybe or capsize. Follow the
@@ -7891,13 +7892,14 @@ function coachText(instruments){
     if(heelAhead*windward < -23*DEG&&heelAhead*s.rollMoment>0&&heelAhead*state.heelRate>=0)
       return ['Jollen falder mod læ','Slæk storskødet med ↓',true];
   }
+  const skiff=P.configFor(state).wings&&TackSkiff.advice(state,env,{windward,downwind,pose:selectedCrew().pose});if(skiff)return skiff;
   if(env.difficulty!=='easy'&&!isYacht()&&towardCrew>10*DEG&&state.crewPoseBlend>2.1)return ['For meget hængning','Vælg 2 – Kant eller 1 – Inde, når sejltrykket aftager',true];
   if(env.difficulty==='hard'&&state.boatId==='dinghy'&&Math.abs(state.heel)>15*DEG&&state.heel*s.rollMoment>0){
     if(selectedCrew().pose<3)return ['Mere modvægt','Tryk 3 for at gå ud i trapez',true];
   }
   const sailHeelingToLee=state.boatId!=='laser'||(state.heel*windward<0&&state.heel*s.rollMoment>0);
   if(sailHeelingToLee&&Math.abs(state.heel)>32*DEG)return ['Slæk sejlet','Stor krængning · mindre sejltryk giver ro',true];
-  if(sailHeelingToLee&&env.difficulty!=='easy'&&!isYacht()&&state.heel*Math.sign(s.sideForce)>15*DEG&&selectedCrew().pose<3)return ['Mere modvægt','Prøv '+(selectedCrew().pose+1)+' – '+(selectedCrew().pose===1?'Kant':'Hæng')+', eller slæk sejlet',true];
+  if(sailHeelingToLee&&env.difficulty!=='easy'&&!isYacht()&&state.heel*Math.sign(s.sideForce)>15*DEG&&selectedCrew().pose<3)return ['Mere modvægt','Prøv '+(selectedCrew().pose+1)+' – '+(P.configFor(state).poseNames||['','Kant','Hæng'])[selectedCrew().pose]+', eller slæk sejlet',true];
   if(state.boatId==='laser'&&Math.abs(instruments.leeway)>27*DEG&&instruments.waterSpeed*Math.abs(Math.sin(instruments.leeway))>.32)
     return ['Jollen skrider sidelæns','Hold roret roligt, og byg fart fremad',true];
   if(downwind&&a>135*DEG&&state.sheet>.45)return ['Slæk på læns','Giv bommen plads til at åbne med ↓',false];
@@ -7969,8 +7971,8 @@ function updateUI(now=performance.now()){if(!state||!course)return;launch.update
   const crewTarget=selectedCrew(),selectedPose=crewTarget.pose;
   syncForeAft(crewTarget.foreAft);
   $('foreAftSetting').disabled=state.recovering||state.capsized;
-  setText($('crewPoseLabel'),(isYacht()?['','Inde i cockpittet','På cockpitkanten',state.boatId==='dinghy'?'I trapez':'På sidedækket'][selectedPose]:POSES[selectedPose])+(Math.abs((state.crewPoseBlend||selectedPose)-selectedPose)>.08?' …':''));
-  const poses=['Inde','Kant',state.boatId==='dinghy'?'Trapez':isYacht()?'Dæk':'Hæng'];
+  setText($('crewPoseLabel'),(isYacht()?['','Inde i cockpittet','På cockpitkanten',state.boatId==='dinghy'?'I trapez':'På sidedækket'][selectedPose]:cfg.wings?['','Begge inde i båden','Den ene i trapez','Begge i trapez'][selectedPose]:POSES[selectedPose])+(Math.abs((state.crewPoseBlend||selectedPose)-selectedPose)>.08?' …':''));
+  const poses=cfg.poseNames||['Inde','Kant',state.boatId==='dinghy'?'Trapez':isYacht()?'Dæk':'Hæng'];
   for(let p=1;p<=3;p++){
     const button=$('pose'+p),label=foiler?['Midten','Normal','Ude'][p-1]:poses[p-1];
     setText(button,label);if(button.title!==label)button.title=label;

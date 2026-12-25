@@ -11,6 +11,7 @@
   const BOW='<path d="M9 21V11.5C9 8 11 5.5 13.5 3 16 5.5 18 8 18 11.5V21"/>';
   const ICONS={
     crew:'<path d="M3 14h18c-1 4.5-4 6.5-9 6.5S4 18.5 3 14z"/><g class="live" style="transform:translateX(calc(var(--v,0)*8.5px))"><circle class="fill" cx="12" cy="5.5" r="2.3"/><path d="M12 8v6"/></g>',
+    balance:'<path d="M12 5v14M7 20h10M12 6.5 4 8.5M12 6.5l8 2"/><path class="fill" d="M1.5 14 4 8.5 6.5 14zM17.5 14 20 8.5l2.5 5.5z"/>',
     reef:'<path d="M18 3v18"/><path class="ghost" d="M16 4 4 18.5h12z"/><path class="live fill" style="transform-origin:16px 18.5px;transform:scale(calc(.4 + .6*var(--v,1)))" d="M16 4 4 18.5h12z"/>',
     trim:'<path d="M5 3v18M5 9h16M18.5 9v11"/><path class="fill" style="fill:none" d="M5 18.5 13.5 9"/>',
     foils:'<path d="M2 6.5h20l-3 5H6z"/><path class="live fill" style="transform:translateY(calc((1 - var(--v,1))*-8px))" d="M10 11.5h4.5l-.6 9.5h-3.3z"/><path class="water" d="M2 14.5h5M17 14.5h5"/>',
@@ -102,7 +103,8 @@
         {id:'crew',name:'Vægt',key:'1–3',card:'crew',read:c=>{
           const easy=c.env.difficulty==='easy',n=this.pose(),side=Math.sign(c.s.crewCG?.z??c.s.crew??0)||1,word=easy?'Auto':$('pose'+n).title;
           return {value:side*(easy?.62:[0,.12,.62,1][n]),figure:word,text:easy?'Besætningen flytter sig selv':word+' i '+(side<0?'bagbord':'styrbord')+' side'};}},
-        {id:'reef',name:c.model.rigidWing?'Kraft':'Reb',key:'F',card:'reef',read:c=>{
+        c.gear.has('balance')?{id:'balance',name:'Balance',key:'F',press:()=>panel.press(panel.tool('balance')),read:c=>{const v=panel.tool('balance').view(c);return {on:!!v.lit,value:v.value,figure:v.state,text:v.full};}}:null,
+        c.model.oneRig?null:{id:'reef',name:c.model.rigidWing?'Kraft':'Reb',key:'F',card:'reef',read:c=>{
           const at=+$('reefSetting').value,now=c.model.kind==='foiler'?2*(c.s.rig?.reef??0):c.s.cruiserRig?.reef??0;
           return {on:at>0,busy:Math.abs(at-now)>.016,value:1-now/2*.75,figure:$('reefArea').textContent,text:$('reefSetting').selectedOptions[0]?.textContent+', '+$('reefArea').textContent};}},
         has('sail')?{id:'trim',name:'Trim',key:'G',group:'sail',read:c=>{

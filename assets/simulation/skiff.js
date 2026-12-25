@@ -38,7 +38,7 @@ const config=()=>({
  // Main and self-tacking jib together 21.2 m2. The main has a wide head, so more
  // of its pressure sits high up than in the pin-headed sails of the other boats.
  sailArea:21.2,mainArea:15.0,jibArea:6.2,mastX:.50,mastTop:8.75,boomY:1.02,boomLength:2.86,sailLuff:7.55,headWidth:.36,sailStrips:[[.44,.16],[.34,.49],[.22,.81]],
- sailCPChord:1.10,sailCPHeight:4.05,mainCPX:-.55,mainCPHeight:4.05,jibCPX:1.30,jibCPHeight:2.95,selfTacking:true,
+ oneRig:true,sailCPChord:1.10,sailCPHeight:4.05,mainCPX:-.55,mainCPHeight:4.05,jibCPX:1.30,jibCPHeight:2.95,selfTacking:true,
  jibTackX:2.38,jibTackY:.56,jibHeadX:.50,jibHeadY:7.05,jibLuff:6.75,
  sailCLMax:2.45,sailProfileCD:.046,sailInducedCD:.128,sailFloggingCD:.04,mastDragArea:.24,
  boomMin:4*D,boomMax:80*D,boomInertia:9,boomDamping:22,boomSwingRate:3.8,camber:.115,baseTwist:6*D,pressureTwist:50*D,pressureFlattening:.9,pressureTwistFrom:34,pressureTwistFull:125,
@@ -59,7 +59,7 @@ const config=()=>({
  crewPoseRate:1.9,crewPoseAcceleration:9,crewPoseResponse:.13,crewPoseReturnRate:2.6,crewPoseReturnAcceleration:14,crewPoseReturnResponse:.11,
  crewSideRate:1.9,crewSideAcceleration:7,crewSideResponse:.15,crewCrossRate:1.9,crewForeAftRange:.80,planingTrim:[3.4,7.5],
  stepParts:2,
- crewX:-.95,crewOffsets:[-.42,.42],crewFloatVolume:.150,poseNames:['Inde','Kant','Trapez'],
+ crewX:-.95,crewOffsets:[-.42,.42],crewFloatVolume:.150,poseNames:['Inde','En ude','Trapez'],
  // Hands out on the wire, for the drawing: along the trunk, off it, and forward.
  wireHands:[{aft:[.28,.17,-.14],fore:'thigh'},{aft:[.12,.16,.0],fore:[.0,.19,.13]}],
  cockpitMinX:-2.38,cockpitMaxX:.20,cockpitHalfWidth:.60,cockpitFloorY:.115,cockpitRadius:.10,
@@ -109,8 +109,8 @@ function inWater(s,c,a,env){
 // is on the wire and the helm sits on the wing. Pelvis r and y, lean, boot r and y.
 // The boots stand against the edge of the wing, soles outwards of it.
 const RAIL={r:1.485,y:WINGS.low+WINGS.rise+.045};
-const HELM=[{r:.36,y:.56,lean:-.10,foot:.05,sole:.20,turn:.55,step:.17},{r:1.20,y:.625,lean:.16,foot:.70,sole:.23,turn:.35,step:.19},{r:RAIL.r+.89,y:.60,lean:74*D,foot:RAIL.r,sole:RAIL.y,turn:.10,step:.17}];
-const CREW=[{r:-.30,y:.55,lean:-.14,foot:.06,sole:.20,turn:.80,step:.18},{r:1.16,y:.63,lean:.10,foot:.66,sole:.23,turn:.55,step:.16},{r:RAIL.r+.915,y:.57,lean:77*D,foot:RAIL.r,sole:RAIL.y,turn:.04,step:.14}];
+const HELM=[{r:.36,y:.56,lean:-.10,foot:.05,sole:.20,turn:.55,step:.17},{r:1.20,y:.625,lean:.16,foot:.70,sole:.23,turn:.35,step:.19},{r:RAIL.r+.89,y:.66,lean:69*D,foot:RAIL.r,sole:RAIL.y,turn:.10,step:.17}];
+const CREW=[{r:-.30,y:.55,lean:-.14,foot:.06,sole:.20,turn:.80,step:.18},{r:1.16,y:.63,lean:.10,foot:.66,sole:.23,turn:.55,step:.16},{r:RAIL.r+.915,y:.56,lean:80*D,foot:RAIL.r,sole:RAIL.y,turn:.04,step:.14}];
 // How far out each is at a stance of 1 to 3: 0 inside, 1 on the wing, 2 on the wire.
 const placeOf=(crew,degree)=>crew?clamp((degree-1)*2,0,2):clamp(degree-1,0,1)+clamp((degree-2)*1,0,1);
 const point=(x,y,z)=>({x,y,z});

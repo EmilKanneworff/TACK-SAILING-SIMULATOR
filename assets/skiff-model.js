@@ -287,5 +287,21 @@
     return {strut:.013,vaneSize:.5,vaneAt:[m.jibTackX+.02,top(m.jibTackX)+.62,0],ropes:[['mainSheet',.0045,'#d9462f'],['sheetTail',.0045,'#d9462f'],['shrouds',.0024,'#7c878b'],['lowers',.0020,'#7c878b'],['forestay',.0024,'#7c878b'],['jibSheets',.0035,'#2f6fa8'],['trapezeLines',.0032,'#c4cccd'],['spinnakerLines',.0035,'#2f6fa8']]};
   }
 
-  global.TackSkiff={build,update,fittings,sprit};
+  // What a coach in a rubber boat would shout to these two, or nothing. The
+  // rudder is the way out of a gust: up towards the wind without the gennaker,
+  // and down away from it with it.
+  function advice(s,env,{windward,pose}){
+    const D=Math.PI/180,touch=global.matchMedia?.('(pointer:coarse)').matches,helped=env.difficulty==='easy'||s.gear?.ask?.balance!==false,out=(s.crewCG?.z||0)*windward;
+    const speed=Math.hypot(s.vx-(s.waterX||0),s.vy-(s.waterY||0)),lee=-s.heel*windward/D,kite=(s.spinnaker?.fill||0)>.4,down=windward<0?'→':'←',up=windward<0?'←':'→';
+    if(!windward||s.capsized||s.recovering)return null;
+    if((s.pitch||0)<-5.5*D&&speed>3)return ['Stævnen graver sig ned',env.difficulty==='easy'||touch?'Slæk med ↓, og hold kursen':'Slæk med ↓, og flyt vægten agter med Z',true];
+    if(lee>14)return kite?['Gennakeren vælter jer','Fald af med '+down+', så farten tager trykket',true]:['For meget sejltryk','Slæk med ↓, eller luf lidt op med '+up,true];
+    if(env.difficulty==='easy')return null;
+    if(lee>7&&pose<3)return ['Mere modvægt',touch?'Vælg '+(pose+1)+' under Vægt':'Tryk '+(pose+1)+(pose===1?' for at sende den ene ud':' for at få begge ud'),true];
+    if(lee<-7&&out>.5)return ['Båden vælter ind over jer',pose>1?'Tryk '+(pose-1)+', eller hal ind med ↑':'Hal ind med ↑',true];
+    if(!helped&&speed<1.2)return ['Skiffen står ikke af sig selv','Få fart på: hal ind med ↑, eller slå balancehjælpen til med F',true];
+    return null;
+  }
+
+  global.TackSkiff={build,update,fittings,sprit,advice};
 })(globalThis);
