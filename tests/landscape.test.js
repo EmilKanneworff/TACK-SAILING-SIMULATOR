@@ -74,3 +74,21 @@ test('the view climbs over a quay behind the ferry and comes down again at sea',
  expect(Math.abs(r.moored.at.x)).toBeLessThan(.6);expect(Math.abs(r.moored.at.y)).toBeLessThan(.6);
  expect(r.end).toBeLessThan(1.1);expect(r.jump).toBeLessThan(.01);
 });
+
+test('the view draws back while the ferry is under power, so the water behind her is in sight',async({page})=>{
+ await page.goto(game);await page.waitForFunction(()=>window.SAILING_GAME?.scene.landscape);
+ await page.evaluate(()=>{const k=document.getElementById('introBoat');k.value='ferry';k.onchange();});
+ await page.click('#startButton');
+ await page.waitForFunction(()=>SAILING_GAME.scene.boatId==='ferry'&&SAILING_GAME.scene.navigationFraming);
+ const r=await page.evaluate(()=>{
+  const {scene,state}=SAILING_GAME,own=scene.drawBack,sea={...state,x:0,y:-5000,heel:0,motor:{...state.motor,shaft:0}},away=[];
+  const run=(shaft,n)=>{sea.motor.shaft=shaft;for(let i=0;i<n;i++){scene.followEngine(sea,1/60,false);scene.navigationFrame(sea);away.push(scene.navigationFraming.distance);}return away.at(-1);};
+  // How far down the screen a place astern of the middle of the boat stands, from 0 to 1.
+  const down=metres=>{const f=scene.navigationFraming;return f.horizonFraction+f.eyeHeight/(f.distance-metres)/(2*Math.tan(25*Math.PI/180));};
+  scene.drawBack=0;const still=run(0,1),stern=scene.model.length/2,before=down(stern+4),ahead=run(1,600),after=down(stern+4),again=run(0,1500);scene.drawBack=own;
+  return {still,ahead,again,before,after,jump:Math.max(...away.slice(1).map((d,i)=>Math.abs(d-away[i])))};
+ });
+ expect(r.ahead/r.still).toBeGreaterThan(1.25);expect(r.ahead/r.still).toBeLessThan(1.4);
+ expect(r.before).toBeGreaterThan(.80);expect(r.after).toBeLessThan(.76);
+ expect(r.again/r.still).toBeLessThan(1.02);expect(r.jump).toBeLessThan(.12);
+});
