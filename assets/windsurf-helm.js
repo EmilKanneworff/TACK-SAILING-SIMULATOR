@@ -19,7 +19,7 @@
     hold:['Slip','Slip sejlet, så det flagrer frit (N)'],stopWord:'Slip',stand:'Slip sejlet, så det flagrer frit, og brættet mister fart',
     horn:['Pump','Pump med sejlet for at komme op at plane. Armene bliver trætte efter cirka 15 sekunder'],
     side:[['Læn dig','Læn dig mod bagbord'],['Læn dig','Læn dig mod styrbord']],
-    help:{eyebrow:'Windsurfer',title:'Sejl. Finne. Balance.',intro:'Et bræt på 2,20 meter uden ror. Du styrer med riggen og fødderne. Vælg sejl fra 4 til 9 m², og sejl med finne eller foil. Den når cirka 31 knob med finne og 32 med foil.',keys:[
+    help:{eyebrow:'Windsurfer',title:'Sejl. Finne. Balance.',intro:'Et bræt på 2,20 meter uden ror. Du styrer med riggen og fødderne. Vælg sejl fra 4 til 9 m², og sejl med finne eller foil. Den når cirka 30 knob med finne og 34 med foil.',keys:[
       ['↑ / ↓','Hal sejlet ind eller slæk det. Det bliver, hvor du slipper tasten.'],
       ['← / →','Drej. Sejleren tipper riggen frem for at falde af og bagud for at luffe. I fart trykker fødderne kanten ned.'],
       ['Q / E','Læn dig mod bagbord / styrbord.'],

@@ -98,7 +98,9 @@ function prepare(s,c,control,dt){
   const good=m.lee*clamp(free-Math.min(BEST,cap),SHUT,OUT);m.best=m.best==null?good:ease(m.best,good,dt,.25);
   m.over=ease(m.over,hard&&m.act==='sail'?Math.max(0,m.hold-1.08):0,dt,.18);
   m.power=turn?1-smooth(0,.22,u)+smooth(.72,1,u):move(m.power,1,dt/.6);
-  if(m.order<.03&&!hard)sheet=clamp(free,SHUT,OUT);
+  // Let go, the sail blows out along the wind, over the nose if need be. He
+  // only keeps his front hand on the boom.
+  if(m.order<.03)sheet=clamp(free,SHUT,170*D);
   sheet+=beat*7*D;
   // Going about he lets the sail blow free. In a gybe the clew swings out over
   // the nose and round.
@@ -119,7 +121,7 @@ function prepare(s,c,control,dt){
   r.hooked=move(r.hooked,!turn&&m.lean>.22&&m.pump<.1?1:0,dt/.4);
   const filled=clamp(m.pull.angle/(6*D),-1,1)*smooth(1,3,aws);
   r.belly=ease(r.belly,(turn?1-smooth(.1,.4,u)+smooth(.6,.95,u):1)*Math.abs(filled)*(Math.sign(m.pull.angle)||m.lee),dt,.10);
-  r.luff=ease(r.luff,Math.max(turn?Math.sin(u*PI):0,1-smooth(-.5*D,2.5*D,Math.abs(m.pull.angle)))*smooth(1,6,aws),dt,.12);
+  r.luff=ease(r.luff,Math.max(turn?Math.sin(u*PI):0,1-smooth(-.5*D,(m.order<.03?14:2.5)*D,Math.abs(m.pull.angle)))*smooth(1,6,aws),dt,.12);
   r.open=ease(r.open,smooth(.35,1.05,m.pull.n/strength),dt,.25);r.wet=ease(r.wet,0,dt,.2);
   // What throws him in: a pull he cannot hold, or the nose under water at speed.
   if(m.act==='sail'&&hard){
