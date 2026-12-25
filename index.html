@@ -2120,16 +2120,18 @@ class SailingScene {
           }
         }
         if(churned){
-          lumps=tornWater(onFoam+vec2(time*.07,0.),6.1,0.);
-          grain=tornWater(vec2(onFoam.y,-onFoam.x)+.05*lumps.zw+vec2(0.,time*.05),1.9,0.);
-          if(dot(run,run)>.01){
+          float moved=waterDetail>.6?smoothstep(.10,.35,length(run)):0.;
+          if(moved<1.){
+            lumps=tornWater(onFoam+vec2(time*.07,0.),6.1,0.);
+            grain=tornWater(vec2(onFoam.y,-onFoam.x)+.05*lumps.zw+vec2(0.,time*.05),1.9,0.);
+          }
+          if(moved>0.){
             // In a race the threads run with the water and are drawn out by it. Two
             // sets take turns, so none of them is carried too far from its place.
             float beat=time/1.15,one=fract(beat),two=fract(beat+.5),k=abs(1.-2.*one),even=1./sqrt(k*k+(1.-k)*(1.-k));
             vec2 a=onFoam-run*(one-.5)*1.15+11.3*floor(beat),b=onFoam-run*(two-.5)*1.15+11.3*floor(beat+.5)+5.1;
             vec4 la=tornWater(a,6.1,0.),lb=tornWater(b,6.1,0.);
             vec4 ga=tornWater(vec2(a.y,-a.x)+.05*la.zw,1.9,0.),gb=tornWater(vec2(b.y,-b.x)+.05*lb.zw,1.9,0.);
-            float moved=smoothstep(.10,.35,length(run));
             lumps=mix(lumps,mix(la,lb,k)*even,moved);grain=mix(grain,mix(ga,gb,k)*even,moved);
           }
           grain.zw=vec2(-grain.w,grain.z);
