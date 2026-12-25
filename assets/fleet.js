@@ -23,6 +23,7 @@ function visualPose(view,now){
   draw.gear=blendFields(from.gear,to.gear,t,['board','rudderDown','vang','traveller','furl','fenders']);
   draw.gear.anchor=blendFields(from.gear?.anchor,to.gear.anchor,t,['x','y','bed','fall','rode']);
  }
+ if(to.motor?.rig)draw.motor=globalThis.SailingBoard.between(from.motor,to.motor,t);
  draw.wing=blendFields(from.wing,to.wing,t,['angle','flap','twist','jibAngle','load']);
  draw.spinnaker=from.spinnaker?.type===to.spinnaker?.type
   ?blendFields(from.spinnaker,to.spinnaker,t,['hoist','fill','luff','sideBlend','flutter','swing','sheet','curl','snatch']):to.spinnaker;

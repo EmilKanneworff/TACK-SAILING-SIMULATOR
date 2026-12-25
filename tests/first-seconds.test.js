@@ -5,7 +5,7 @@ const game=process.env.TACK_URL||pathToFileURL(path.resolve('index.html')).href;
 test.use({launchOptions:{executablePath:process.env.CHROME_PATH||'/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',args:['--enable-unsafe-swiftshader']}});
 // The game itself builds a barer boat than the simulation tests do. A value
 // that is missing in the very first step can turn into NaN and stop the game.
-for(const boat of ['laser','dinghy','yacht','ac75','ac72','ferry','rib'])test(`${boat} sails on from the menu with sound numbers`,async({page})=>{
+for(const boat of ['laser','dinghy','yacht','ac75','ac72','ferry','rib','jetski','mahogni','windsurfer'])test(`${boat} sails on from the menu with sound numbers`,async({page})=>{
  const errors=[];page.on('pageerror',e=>errors.push(e.message));
  for(const difficulty of ['easy','hard']){
   await page.goto(game);await page.waitForFunction(()=>window.SAILING_GAME);

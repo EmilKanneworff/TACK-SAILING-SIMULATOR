@@ -103,6 +103,47 @@ Siden 2011 er farven på broens tag og kant skiftet fra blå til orange.
 | Samme video | 0:27 | Høj fart fra siden | Den forreste halvdel er fri af vandet. Pontonerne rører det ikke |
 | Samme video | 0:45 | Skarpt sving | Krænger indad, så hele bunden ses. Høj bølge på ydersiden |
 
+## Jetski 320
+
+| Kilde | Tid | Skønnede forhold | Det ses |
+| --- | --- | --- | --- |
+| [Belassi Burrasca](https://www.youtube.com/watch?v=Qy6wvypTl9k), Belassi Official | 0:05 | Lav fart i havn | Ligger dybt agter og skubber en lille bølge |
+| Samme video | 0:22 | Høj fart, set fra luften | Smal, helt hvid stribe med skum til siderne |
+| Samme video | 0:32 | Hop over en bølge | Hele forskibet er ude af vandet |
+| Samme video | 0:38 | Skarpt sving | Føreren læner sig ind. Strålen tegner en tæt, hvid bue |
+| [Belassi Burrasca Review](https://www.youtube.com/watch?v=-W_gggJYxV0), Watercraft Zone | 9:33 | GPS-måling på fladt vand | 118,9 km/t i top. 5-50 km/t på 2,5 s, 5-80 på 4,0 s og 5-100 på 5,7 s |
+| Samme video | 11:15 | Høj fart fra siden | Sprøjtet står ud ved førerens knæ og ned langs siden |
+
+## Mahogni V8
+
+| Kilde | Tid | Skønnede forhold | Det ses |
+| --- | --- | --- | --- |
+| [Riva Aquarama Lamborghini - Discover the fastest Aquarama in the world](https://www.youtube.com/watch?v=l_AtOZPltSo), Bellini Yacht Group | 1:34 | Fart fra siden, fladt vand | Stævnen er 5-8° oppe. Skumpladen begynder midtskibs og stryger lavt bagud |
+| Samme video | 2:10 | Set lige ovenfra | Mørkt vand mellem skroget og skumpladerne. Ved agterspejlet er der godt en meter fri |
+| Samme video | 2:16 og 2:22 | Høj fart, set fra luften | To brede, hvide arme og kun to tynde striber efter skruerne |
+| [Riva Aquarama Lamborghini test](https://www.youtube.com/watch?v=0LkQbVTWr4g), RESTORATIONRIVAWORLD | 0:28-1:16 | Høj fart, set fra cockpittet mod agter | En sort hulning langs siden, hvidt skum uden for den, og to hvide kamme, der løber sammen bag båden |
+
+Vægt, dybgang og fart er fra salgsannoncer for en Aquarama Special på 8,78 m: 2950-3000 kg, 0,63 m, 32 knob i march og 40 i top. Der er endnu ingen god film af lav fart og sving.
+
+## Windsurfer
+
+| Kilde | Tid | Skønnede forhold | Det ses |
+| --- | --- | --- | --- |
+| [Windsurf 2016 Formula Slalom lightwind](https://www.youtube.com/watch?v=9LvTxROONi8), Clube de Windsurf Catro Ventos | 1:00 | Let vind, finne, set fra drone | Smalt spor og næsten intet sprøjt |
+| [High wind slalom at local lake](https://www.youtube.com/watch?v=KN2_TJFyRo0), BBLSURFER | 1:36 | Hård vind, finne | Kun den bageste del rører vandet. Sprøjtet begynder ved finnen |
+| Samme video | 1:54 | Hård vind | Strakte arme, kroppen langt ude og riggen lænet mod vinden |
+| [Windsurf in slow motion: Power Jibe!](https://www.youtube.com/watch?v=dzdgjTsDnu8), Waterwind | 0:50 | Bomning | Brættet lægges på kanten, og sejlet slippes rundt |
+| [iQFoil: Starboard's 2024 Olympic Proposal](https://www.youtube.com/watch?v=jr6_JeYHV3Y), Starboard Windsurfing | 2:16 | Foil | Brættet er helt frit. Næsten intet spor |
+| [WATERSTART with BIG AND HEAVY race sail](https://www.youtube.com/watch?v=CkhTmFkTbW0), Nico Prien | 0:14 | Vandstart | Sejlet ligger fladt, og sejleren svømmer det på plads |
+
+## Søsætning fra rampe
+
+| Kilde | Tid | Det ses |
+| --- | --- | --- |
+| [How To Launch A Jet Ski By Yourself](https://www.youtube.com/watch?v=ElJztB3xlas), 3ftDeep | 0:12-0:50 | Surringer af på det tørre, så strop og spil. Jetskien glider af, når bilens baghjul står i vandkanten, og holdes ved broen med en line |
+| [Launch & Recovery](https://www.youtube.com/watch?v=0_e-zWoAbkE), Alex Lyons | 0:38 | V-bunden hviler på fire små ruller |
+| Samme video | 1:30-2:08 | RIB: stroppen løsnes, agterenden flyder først, og båden kommer baglæns fri på få sekunder |
+
 ## Tal om fart
 
 | Båd | Kilde | Hvad den giver |

@@ -1,6 +1,6 @@
 # TACK · Sailing Simulator
 
-Sejlspil med fem sejlbåde og to motorbåde, fri sejlads og kapsejlads i Det Sydfynske Øhav omkring Faaborg. `index.html` er udviklingsudgaven og indlæser blandt andet himmel, besætningsrig og øhav fra `assets/`. `index (11).html` er den uændrede baseline fra den tidligere gennemgang. Three.js med MIT-licens og den oprindelige dokumentation er indlejret i HTML-filen.
+Sejlspil med fem sejlbåde, en windsurfer, to motorbåde, en jetski og en færge, fri sejlads og kapsejlads i Det Sydfynske Øhav omkring Faaborg. `index.html` er udviklingsudgaven og indlæser blandt andet himmel, besætningsrig og øhav fra `assets/`. `index (11).html` er den uændrede baseline fra den tidligere gennemgang. Three.js med MIT-licens og den oprindelige dokumentation er indlejret i HTML-filen.
 
 Se [den nye vejrmenu](gennemgang/vejrmenu/README.md) for før/efter og layoutmålinger. Se [afleveringen](gennemgang/aflevering/README.md) for de seneste prøvesejladser, seksbådsløbet, bådprofiler, klip og ydelsesmålinger.
 
@@ -96,7 +96,7 @@ Vælg **Baneeditor** i **Banevalg**, og indstil referencevinden. Vælg **Læg ud
 
 Spillets udgave af øhavet bruger en fjerdedel af de geografiske afstande på åbent vand, mens Faaborg, Dyreborg og Bjørnø havn er 1:1. Fra Faaborgs færgeleje er der i lige linje cirka 805 m til Bjørnø Bro, 1.754 m til Lyø Havn og 1.567 m til Avernakø Havn. Søkortets målestok viser afstandene i spillet og bruger de samme koordinater som bådene, kysterne og havnene. Standardbanerne måles direkte i spillets meter. Gemte baner og startsteder fra de tidligere kort omregnes, når de åbnes. En bane tæt på en havn flyttes samlet, så form og vindretning bevares.
 
-Kystlinjer, veje og stednavne er udtrukket og forenklet fra OpenStreetMap. Terrænhøjden er interpoleret fra Copernicus GLO-30. Det samme terræn bruges af landkontakt, kystlæ og 3D-scenen, mens bølgefeltet også bruger vandstrækningen op mod vinden. Havbunden er en beregnet spilmodel, og havnenes bygningsdetaljer er stiliserede. [Datakilder og licenser](ASSETS.md)
+Kystlinjer, veje, stednavne, skove, marker og hegn er udtrukket og forenklet fra OpenStreetMap. Terrænhøjden er interpoleret fra Copernicus GLO-30. Det samme terræn bruges af landkontakt, kystlæ og 3D-scenen, mens bølgefeltet også bruger vandstrækningen op mod vinden. Havbunden er en beregnet spilmodel, og havnenes bygningsdetaljer er stiliserede. [Datakilder og licenser](ASSETS.md)
 
 ### Havne i 1:1
 
@@ -283,6 +283,97 @@ Motorerne og rattet følger hinanden: op til 32° ved lav fart og cirka 10° ved
 Bunden er delt i strimler på tværs af skroget. Hver strimmel møder vandet med sin egen fart og vinkel, så opdrift, pukkelfart, krængning i sving, hop og slag kommer af det samme tryk. Skruerne mister trykket, når de slår luft ned i vandet eller kommer fri af det. På Let tager rorsmanden selv gas af, når båden flyver. På Svær gør spilleren det, og fuld gas i høj sø kan vælte båden.
 
 Kræfterne ligger i `assets/simulation/powerboat.js` og skrogets linjer i `assets/simulation/powerboat-lines.js`. Modellen er `assets/rib-model.js`, betjeningen `assets/craft-helm.js`, kameraerne `assets/craft-camera.js` og lyden `assets/outboard-audio.js`. `assets/fast-water.js` lægger propelstrømme, sprøjt og skum ud fra fart, tryk og våd bund. `assets/craft-kit.js` er byggeklodserne til modellen. Dele, der er lavet til RIB'en, kan bruges af de næste hurtige fartøjer.
+
+## Jetski 320
+
+En vandscooter på 3,66 m med 320 hk og én fører. Den vejer 367 kg tør. Topfarten er målt med GPS på en rigtig af samme slags. De 4 sekunder til 100 km/t er spillets mål. Den rigtige brugte 5,7 sekunder i den video, tallene kommer fra.
+
+| | Mål | Spillet |
+| --- | --- | --- |
+| Topfart | 118,9 km/t (64 knob) | 119,8 km/t |
+| 0-100 km/t | 4,0 s | 3,9 s |
+
+| Tast | Virkning |
+| --- | --- |
+| ↑ | Gas, så længe tasten holdes. Slip, og motoren går i tomgang |
+| ↓ | Brems, og bak bagefter: spanden går ned over strålen og vender den |
+| ← → | Styr. Strålen drejer med |
+| Q E | Læn dig mod bagbord eller styrbord |
+| N | Hold gassen, hvor den er |
+| Shift + ↑ ↓ | Trim dysen op og ned |
+| X M | Brems til stop, fortøj |
+
+Pumpen kaster vandet bagud hurtigere, end det kommer ind, og trykket er forskellen. Derfor styrer jetskien næsten ikke uden gas, og derfor løber motoren op i omdrejninger, når indsuget kommer fri af vandet. I et sving bider pladen under agterenden og finnerne på siden, til de suger luft, og skroget lægger sig cirka 26° indad. Føreren er med i vægten: hofterne glider ud over sædet, og benene tager stødene. I luften retter føreren jetskien op med kroppen, så den lander, som den skal. Vælter den, falder føreren af, snoren om håndleddet stopper motoren, og inden for syv sekunder er føreren oppe igen bagfra.
+
+Fysikken ligger i `assets/simulation/jetski.js` og bruger samme V-bund som RIB'en i `assets/simulation/powerboat.js`. Modellen er `assets/jetski-model.js`.
+
+## Mahogni V8
+
+En lakeret mahognibåd på 8,45 x 2,60 m med to V8-motorer på 220 hk, aksler og ror. Mål, vægt og fart følger de italienske sportsbåde fra 1960'erne og 70'erne, som de står i salgsannoncer.
+
+| | Mål | Spillet |
+| --- | --- | --- |
+| Vægt | ca. 2800 kg | 2805 kg |
+| Dybgang | 0,60 m | 0,62 m |
+| Topfart | 40 knob | 40,5 knob |
+| Marchfart | ca. 32 knob | 32,6 knob ved 3800 omdrejninger |
+
+| Tast | Virkning |
+| --- | --- |
+| ↑ ↓ | Gashåndtag frem og bak. Det standser i neutral |
+| ← → | Rat. De to ror drejer |
+| Q E | Drej på stedet: den ene motor går frem, den anden bak |
+| X N | Brems til stop, neutral |
+| M 6 | Fortøj eller kast los, fendere ud eller ind |
+| L T | Lanterner og horn |
+
+Akslerne sidder fast, så der er ingen trim. Rorene sidder i skruevandet og virker næsten ikke, før der løber vand forbi dem. I havn drejer man derfor med motorerne: 90° på cirka 12 sekunder næsten på stedet. Starten er rolig. Stævnen løfter sig til 6° ved 11 knob og falder igen, når båden planer, og 20 knob nås på 6,5 sekunder. Et halvt sving ved 32 knob tager 11 sekunder, og båden lægger sig 18° indad.
+
+Bunden er flad agter, 12°. Vandet løber ud under plankerne og forlader hende ved kanten midtskibs som en bred, flad skumplade, og mellem pladen og skroget ligger mørkt, glat vand, som på film. Skroglinjer og motorer ligger i `assets/simulation/powerboat-lines.js`, og kræfterne er de samme som RIB'ens i `assets/simulation/powerboat.js`. Modellen er `assets/mahogni-model.js`.
+
+## Windsurfer
+
+Et bræt på 2,20 x 0,95 m og 196 liter med sejl fra 4 til 9 m² og enten finne eller foil. Sejl og finne vælges på startsiden, eller med **4-9** og **F** på vandet, når brættet ligger stille.
+
+| | Mål | Spillet |
+| --- | --- | --- |
+| Bræt | 11,25 kg | 11,25 kg |
+| Mast ved 8 m² | ca. 4,9 m | 4,95 m |
+| Topfart med finne | ca. 30 knob | 29,7 knob i 14 m/s |
+| Topfart med foil | ca. 34 knob | 33,7 knob i 17 m/s, 35,2 i 18 m/s |
+
+Fart med 8 m² på den bedste kurs, på fladt vand:
+
+| Vind, m/s | 4 | 5 | 6 | 7 | 8 | 10 | 12 |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| Finne, knob | 4 | 6 | 8 | 22 | 24 | 27 | 29 |
+| Foil, knob | 4 | 18 | 21 | 24 | 25 | 28 | 30 |
+
+| Tast | Virkning |
+| --- | --- |
+| ↑ ↓ | Hal sejlet ind, eller slæk det |
+| ← → | Drej. Sejleren tipper riggen frem for at falde af og bagud for at luffe |
+| Q E | Læn dig mod bagbord eller styrbord |
+| T | Pump med sejlet |
+| X N | Slip sejlet, så det flagrer frit |
+
+Der er intet ror. Når riggen tippes frem, flytter sejlets tryk sig foran finnen, og brættet falder af. I fart lægger sejleren vægten på kanten og svinger på den. Fra cirka 6-7 m/s vind kommer brættet op at plane. Så går sejleren bagud i stropperne og hænger i trapezen. Med foil løfter vingen brættet fri af vandet, og kun mast og vinge er tilbage.
+
+På **Let** slækker sejleren selv i vindstød. På **Svær** er håndtaget bommens vinkel. Haler man for meget ind, trækker sejlet sejleren over. I vind fra 5 m/s kommer han op igen med vandstart: riggen svømmes rundt mod vinden, og sejlet løfter ham op. I svagere vind kravler han op og haler sejlet op i snoren.
+
+Kræfter og bevægelser ligger i `assets/simulation/windsurf.js`, modellen i `assets/windsurf-model.js`, betjeningen i `assets/windsurf-helm.js` og lyden i `assets/windsurf-audio.js`. Sejlet har sin egen beregning af tryk og bruger ikke de andre bådes sejldug.
+
+## Start på land
+
+Med RIB 600 og Jetski 320 kan turen begynde på havnepladsen i Faaborg. Vælg **Fri sejlads begynder: På land med bil og trailer** på startsiden.
+
+1. Kør med piletasterne. Mellemrum er håndbremse.
+2. Stop før rampen, og løsn de bagerste surringer med E.
+3. Bak ned, til dybdemåleren er grøn. Traileren drejer modsat, som i virkeligheden. På **Let** bliver den rettet op af sig selv.
+4. Træk håndbremsen, og løsn stroppen med E. Båden glider ud, når opdrift og tyngde er større end friktionen mod rullerne.
+5. Gå om bord med E.
+
+C skifter mellem kamera bag bilen, fra oven og bakkamera. **Spring over** sætter båden direkte i vandet, og **Prøv igen** stiller bil og trailer tilbage. Rampen ligger i `assets/simulation/slipway.js`, bil, trailer og bådens glid i `assets/simulation/tow.js`, forløb og kameraer i `assets/launch.js` og modellerne i `assets/tow-model.js`. I multiplayer begynder båden altid på vandet.
 
 ## Visuel kontrol og ydelse
 

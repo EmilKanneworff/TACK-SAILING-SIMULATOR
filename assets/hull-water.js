@@ -15,6 +15,9 @@ const profiles={
   yacht:{wake:.62,wave:.155,spacing:.61,life:32,response:.27},
   ferry:{wake:.72,wave:.17,spacing:.61,life:34,response:.30,beside:.30},
   rib:{wake:.80,wave:.14,spacing:.52,life:26,response:.20,beside:.65},
+  jetski:{wake:.60,wave:.10,spacing:.34,life:20,response:.12,beside:.65},
+  mahogni:{wake:.78,wave:.15,spacing:.52,life:28,response:.20,beside:.35},
+  windsurfer:{wake:.34,wave:.055,spacing:.26,life:14,response:.12,beside:.45},
   ac75:{wake:.46,wave:.15,spacing:.67,life:22,response:.23},
   ac72:{wake:.42,wave:.12,spacing:.67,life:20,response:.20}
 };

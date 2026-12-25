@@ -20,7 +20,7 @@ const clamp=(x,a,b)=>Math.max(a,Math.min(b,x)),wrap=x=>Math.atan2(Math.sin(x),Ma
 const smooth=(a,b,x)=>{const t=clamp((x-a)/(b-a),0,1);return t*t*(3-2*t);},move=(a,b,d)=>a+clamp(b-a,-d,d);
 const configFor=s=>{const c=B.get(typeof s==='string'?s:s?.boatId||s?.id);return c.loads&&s.load?c.loads[s.load]??c:c;};
 // The ferry has a shaft and a rudder; a powerboat has outboards and a V-bottom.
-const engineRoom=c=>c.vee?root.SailingPowerboat:root.SailingFerry;
+const engineRoom=c=>c.sailboard?root.SailingBoard:c.jet?root.SailingJet:c.vee?root.SailingPowerboat:root.SailingFerry;
 const DEFAULT_ENV=Object.freeze({speed:5,direction:0,gusts:.20,waves:.35,autoBalance:true,crewPose:2,ironsHelp:false,helmHold:false,boatId:'laser',controlSensitivity:1,controlRate:1,motionDamping:1});
   // Each train has two shapes. The first is the original reference sea, still
   // used by dimensionless physics probes. The managed one is the sea a player
@@ -46,9 +46,12 @@ const DEFAULT_ENV=Object.freeze({speed:5,direction:0,gusts:.20,waves:.35,autoBal
   const DEFAULT_CHOP=root.SailingSettings.defaults.chop;
   const FIRST_CHOP=WAVE_COMPONENTS.findIndex(w=>w.windSea);
   const waveBlendAt=(time,profile)=>profile?smooth(0,1,(time-profile.start)/PROFILE_SECONDS):1;
+  // Taking a key out of an object makes all later look-ups in it slow.
+  const {waves:_,...MEASURED_ENV}=DEFAULT_ENV;
   function environment(env) {
-    const merged={...DEFAULT_ENV,...env};
-    if(hasWaveHeight(env))delete merged.waves;
+    if(!hasWaveHeight(env))return {...DEFAULT_ENV,...env};
+    const merged={...MEASURED_ENV,...env};
+    if('waves' in merged)delete merged.waves;
     return merged;
   }
   // Direct physics probes can still supply their dimensionless wave forcing.
@@ -289,11 +292,33 @@ const DEFAULT_ENV=Object.freeze({speed:5,direction:0,gusts:.20,waves:.35,autoBal
   // Shelter, depth and refraction change over tens of metres, a hull cell over
   // centimetres. Resolve each train once per patch of water at one instant,
   // then follow its phase and depth decay exactly at every cell.
-  const PATCH=1.5,ROW=11,EVEN=4;
+  const PATCH=1.5,ROW=9,EVEN=4;
+  // Plain rows of numbers are copied faster than typed arrays of this size.
+  const numbers=length=>{const list=[];while(list.length<length)list.push(.5);return list;};
+  const blankRows=numbers(WAVE_COMPONENTS.length*ROW),blankPhases=numbers(WAVE_COMPONENTS.length*2);
+  // One row per train, the long sea first. Everything but its phase, which
+  // belongs to the middle of the patch.
+  function waveRows({toBand:band,scale,scaleRate,wind},long,short,longRate,shortRate,depth,longPath,shortPath){
+    const rows=blankRows.slice(),terms=[];
+    let end=0,first=0,all=0,round=0;
+    for(const w of band.terms){
+      const gain=w.windSea?short:long,path=w.windSea?shortPath:longPath,strength=w.windSea?wind.scale:scale;
+      const a=w.amplitude*strength*gain,driven=w.amplitude*(gain*(w.windSea?wind.rate:scaleRate)+strength*(w.windSea?shortRate:longRate));
+      if(!a&&!driven)continue;
+      const gx=w.forwardX+path.dx,gy=w.forwardY+path.dy,length=Math.sqrt(gx*gx+gy*gy);
+      const shallow=depth>0&&depth*w.k<5,k=shallow?root.SailingWaterDepth.waveNumber(w.k,depth):w.k*length;
+      const push=a*w.omega*w.omega/Math.max(1e-8,length);
+      rows[end]=w.k*gx;rows[end+1]=w.k*gy;rows[end+2]=a;rows[end+3]=k;
+      rows[end+4]=shallow?Math.exp(-2*k*depth):-1;rows[end+5]=driven;rows[end+6]=w.omega;rows[end+7]=push*gx;rows[end+8]=push*gy;
+      terms.push(w);end+=ROW;if(!w.windSea)first=end;
+      all+=Math.abs(a);round+=Math.abs(a)*(w.k*length)**2;
+    }
+    return {rows,terms,end,first,round:.5*round*(1+4*Math.max(band.bend[0],band.bend[1])*all)};
+  }
   function waterPatch(ix,iy,env,prepared){
     const x=ix*PATCH,y=iy*PATCH,band=prepared.toBand,shelter=root.SailingShelter,coast=root.SailingWaterDepth;
     const {scale,scaleRate,wind}=prepared;
-    let long=1,short=1,longRate=0,shortRate=0,depth=Infinity,longPath=openPath,shortPath=openPath;
+    let long=1,short=1,longRate=0,shortRate=0,depth=Infinity,longPath=openPath,shortPath=openPath,train;
     if(env?.shelter!==false&&shelter.contains(x,y)){
       const site=coast.sample(x,y),field=band.exposure||waveExposureField(prepared.to,band);
       depth=site.depth;
@@ -307,32 +332,34 @@ const DEFAULT_ENV=Object.freeze({speed:5,direction:0,gusts:.20,waves:.35,autoBal
       }
       const path=band.path||wavePathField(prepared.to,band);
       longPath=coast.samplePath(path,x,y,0);shortPath=coast.samplePath(path,x,y,1);
+      train=waveRows(prepared,long,short,longRate,shortRate,depth,longPath,shortPath);
+    }else{
+      // In open water the trains differ from patch to patch by phase alone.
+      train=prepared.open??=waveRows(prepared,1,1,0,0,Infinity,openPath,openPath);
     }
-    // One row per train, the long sea first, with its phase in the middle.
-    const rows=new Float64Array(band.terms.length*ROW);
-    let end=0,first=0,all=0,round=0;
-    for(const w of band.terms){
-      const gain=w.windSea?short:long,path=w.windSea?shortPath:longPath,strength=w.windSea?wind.scale:scale;
-      const a=w.amplitude*strength*gain,driven=w.amplitude*(gain*(w.windSea?wind.rate:scaleRate)+strength*(w.windSea?shortRate:longRate));
-      if(!a&&!driven)continue;
-      const gx=w.forwardX+path.dx,gy=w.forwardY+path.dy,length=Math.sqrt(gx*gx+gy*gy);
-      const shallow=depth>0&&depth*w.k<5,k=shallow?coast.waveNumber(w.k,depth):w.k*length;
-      const push=a*w.omega*w.omega/Math.max(1e-8,length);
-      waveAngle(w.k*(x*w.forwardX+y*w.forwardY+path.v)-w.omega*prepared.time+w.phase);
-      rows[end]=w.k*gx;rows[end+1]=w.k*gy;rows[end+2]=trig[0];rows[end+3]=trig[1];rows[end+4]=a;rows[end+5]=k;
-      rows[end+6]=shallow?Math.exp(-2*k*depth):-1;rows[end+7]=driven;rows[end+8]=w.omega;rows[end+9]=push*gx;rows[end+10]=push*gy;
-      end+=ROW;if(!w.windSea)first=end;
-      all+=Math.abs(a);round+=Math.abs(a)*(w.k*length)**2;
-    }
-    const patch={rows,end,first,depth,bend:band.bend,x,y,middle:null,round:0,ix,iy};
+    // Sine and cosine of each train in the middle of the patch.
+    const phases=blankPhases.slice(),{rows,terms,end,first,round}=train,bend=band.bend;
     // From the middle the surface follows its slope there, and no point can
     // stand higher above that than the roundest crest allows.
-    patch.middle=settledSample(patch,x,y,0);
-    patch.round=.5*round*(1+4*Math.max(band.bend[0],band.bend[1])*all);
-    return patch;
+    let height=0,dx=0,dy=0,sum=0,quarter=0,sumX=0,sumY=0,quarterX=0,quarterY=0;
+    for(let i=0,n=0;i<=end;i+=ROW,n++){
+      if(i===first||i===end){
+        const b=bend[i===first?0:1],twice=2*b;
+        height+=sum+b*(sum*sum-quarter*quarter);
+        dx+=sumX+twice*(sum*sumX-quarter*quarterX);dy+=sumY+twice*(sum*sumY-quarter*quarterY);
+        sum=quarter=sumX=sumY=quarterX=quarterY=0;
+        if(i===end)break;
+      }
+      const w=terms[n],path=w.windSea?shortPath:longPath;
+      waveAngle(w.k*(x*w.forwardX+y*w.forwardY+path.v)-w.omega*prepared.time+w.phase);
+      const sin=trig[0],cos=trig[1],high=rows[i+2]*sin,far=rows[i+2]*cos,kx=rows[i],ky=rows[i+1];
+      phases[2*n]=sin;phases[2*n+1]=cos;
+      sum+=high;quarter+=far;sumX+=far*kx;sumY+=far*ky;quarterX-=high*kx;quarterY-=high*ky;
+    }
+    return {rows,phases,end,first,depth,bend,x,y,height,dx,dy,round,ix,iy};
   }
-  function highestAt({middle,round,x,y},px,py){
-    const dx=px-x,dy=py-y;return middle.height+middle.dx*dx+middle.dy*dy+round*(dx*dx+dy*dy)+1e-6;
+  function highestAt(patch,px,py){
+    const dx=px-patch.x,dy=py-patch.y;return patch.height+patch.dx*dx+patch.dy*dy+patch.round*(dx*dx+dy*dy)+1e-6;
   }
   function patchAt(x,y,env,prepared){
     const ix=Math.round(x/PATCH),iy=Math.round(y/PATCH),last=prepared.patch;
@@ -345,9 +372,9 @@ const DEFAULT_ENV=Object.freeze({speed:5,direction:0,gusts:.20,waves:.35,autoBal
   // Inside a patch the phase of a train differs little from the middle, so its
   // sine and cosine there are turned by a small angle instead of found anew.
   function patchHeight(patch,x,y){
-    const {rows,end,first,bend}=patch,dx=x-patch.x,dy=y-patch.y;
+    const {rows,phases,end,first,bend}=patch,dx=x-patch.x,dy=y-patch.y;
     let height=0,sum=0,quarter=0;
-    for(let i=0;i<end;i+=ROW){
+    for(let i=0,n=0;i<end;i+=ROW,n+=2){
       if(i===first){height=sum+bend[0]*(sum*sum-quarter*quarter);sum=quarter=0;}
       const q=rows[i]*dx+rows[i+1]*dy;let s,c;
       if(q<1.6&&q>-1.6){
@@ -355,17 +382,17 @@ const DEFAULT_ENV=Object.freeze({speed:5,direction:0,gusts:.20,waves:.35,autoBal
         s=q*(1+z*(-.16666666666666666+z*(.008333333333333333+z*(-.0001984126984126984+z*(2.7557319223985893e-6-z*2.505210838544172e-8)))));
         c=1+z*(-.5+z*(.041666666666666664+z*(-.001388888888888889+z*(2.48015873015873e-5+z*(-2.755731922398589e-7+z*2.08767569878681e-9)))));
       }else{waveAngle(q);s=trig[0];c=trig[1];}
-      const a=rows[i+4],sin=rows[i+2]*c+rows[i+3]*s,cos=rows[i+3]*c-rows[i+2]*s;
+      const a=rows[i+2],sin=phases[n]*c+phases[n+1]*s,cos=phases[n+1]*c-phases[n]*s;
       sum+=a*sin;quarter+=a*cos;
     }
     // The part still open is the short sea, or the long one if it is alone.
     return height+sum+bend[end>first?1:0]*(sum*sum-quarter*quarter);
   }
   function settledCell(x,y,env,depth,prepared){
-    const patch=patchAt(x,y,env,prepared),{rows,end,first,bend}=patch,dx=x-patch.x,dy=y-patch.y,below=Math.max(0,depth);
+    const patch=patchAt(x,y,env,prepared),{rows,phases,end,first,bend}=patch,dx=x-patch.x,dy=y-patch.y,below=Math.max(0,depth);
     let height=0,waterVz=0,waterAx=0,waterAy=0,waterAz=0;
     let sum=0,quarter=0,sumDown=0,quarterDown=0,rise=0,quarterRise=0,lift=0,quarterLift=0;
-    for(let i=0;i<=end;i+=ROW){
+    for(let i=0,n=0;i<=end;i+=ROW,n+=2){
       if(i===first||i===end){
         const b=bend[i===first?0:1];
         height+=sum+b*(sum*sum-quarter*quarter);waterVz+=rise+2*b*(sumDown*rise-quarterDown*quarterRise);
@@ -379,28 +406,28 @@ const DEFAULT_ENV=Object.freeze({speed:5,direction:0,gusts:.20,waves:.35,autoBal
         s=q*(1+z*(-.16666666666666666+z*(.008333333333333333+z*(-.0001984126984126984+z*(2.7557319223985893e-6-z*2.505210838544172e-8)))));
         c=1+z*(-.5+z*(.041666666666666664+z*(-.001388888888888889+z*(2.48015873015873e-5+z*(-2.755731922398589e-7+z*2.08767569878681e-9)))));
       }else{waveAngle(q);s=trig[0];c=trig[1];}
-      const a=rows[i+4],sin=rows[i+2]*c+rows[i+3]*s,cos=rows[i+3]*c-rows[i+2]*s;
+      const a=rows[i+2],sin=phases[n]*c+phases[n+1]*s,cos=phases[n+1]*c-phases[n]*s;
       let side=1,up=1;
-      const floor=rows[i+6];
+      const floor=rows[i+4];
       if(floor>=0){
-        const down=Math.exp(-rows[i+5]*Math.min(patch.depth,below)),reflected=floor/down;
+        const down=Math.exp(-rows[i+3]*Math.min(patch.depth,below)),reflected=floor/down;
         side=below<=patch.depth?(down+reflected)/(1-floor):0;up=(down-reflected)/(1-floor);
-      }else if(below)side=up=decay(rows[i+5]*below);
-      const high=a*sin,far=a*cos,omega=rows[i+8],driven=rows[i+7];
+      }else if(below)side=up=decay(rows[i+3]*below);
+      const high=a*sin,far=a*cos,omega=rows[i+6],driven=rows[i+5];
       sum+=high;quarter+=far;sumDown+=up*high;quarterDown+=up*far;
       rise+=up*(driven*sin-omega*far);quarterRise+=up*(driven*cos+omega*high);
       lift+=omega*omega*up*high;quarterLift+=omega*omega*up*far;
-      waterAx-=rows[i+9]*cos*side;waterAy-=rows[i+10]*cos*side;
+      waterAx-=rows[i+7]*cos*side;waterAy-=rows[i+8]*cos*side;
     }
     return {height,waterVz,waterAx,waterAy,waterAz};
   }
   // Everything about the water at one point, where the patch is even.
   function settledSample(patch,x,y,depth){
-    const {rows,end,first,bend}=patch,ox=x-patch.x,oy=y-patch.y,below=Math.max(0,depth);
+    const {rows,phases,end,first,bend}=patch,ox=x-patch.x,oy=y-patch.y,below=Math.max(0,depth);
     let height=0,dx=0,dy=0,velocity=0,curvature=0,waterVx=0,waterVy=0,waterVz=0,waterAx=0,waterAy=0,waterAz=0;
     let sum=0,quarter=0,sumX=0,sumY=0,quarterX=0,quarterY=0,sumRate=0,quarterRate=0,sumBend=0,quarterBend=0;
     let sumDown=0,quarterDown=0,rise=0,quarterRise=0,lift=0,quarterLift=0;
-    for(let i=0;i<=end;i+=ROW){
+    for(let i=0,n=0;i<=end;i+=ROW,n+=2){
       if(i===first||i===end){
         const b=bend[i===first?0:1],twice=2*b;
         height+=sum+b*(sum*sum-quarter*quarter);
@@ -418,19 +445,19 @@ const DEFAULT_ENV=Object.freeze({speed:5,direction:0,gusts:.20,waves:.35,autoBal
         s=q*(1+z*(-.16666666666666666+z*(.008333333333333333+z*(-.0001984126984126984+z*(2.7557319223985893e-6-z*2.505210838544172e-8)))));
         c=1+z*(-.5+z*(.041666666666666664+z*(-.001388888888888889+z*(2.48015873015873e-5+z*(-2.755731922398589e-7+z*2.08767569878681e-9)))));
       }else{waveAngle(q);s=trig[0];c=trig[1];}
-      const a=rows[i+4],sin=rows[i+2]*c+rows[i+3]*s,cos=rows[i+3]*c-rows[i+2]*s,floor=rows[i+6];
+      const a=rows[i+2],sin=phases[n]*c+phases[n+1]*s,cos=phases[n+1]*c-phases[n]*s,floor=rows[i+4];
       let side=1,up=1;
       if(floor>=0){
-        const down=Math.exp(-rows[i+5]*Math.min(patch.depth,below)),reflected=floor/down;
+        const down=Math.exp(-rows[i+3]*Math.min(patch.depth,below)),reflected=floor/down;
         side=below<=patch.depth?(down+reflected)/(1-floor):0;up=(down-reflected)/(1-floor);
-      }else if(below)side=up=decay(rows[i+5]*below);
-      const high=a*sin,far=a*cos,omega=rows[i+8],driven=rows[i+7],square=kx*kx+ky*ky,rate=driven*sin-omega*far,late=driven*cos+omega*high;
+      }else if(below)side=up=decay(rows[i+3]*below);
+      const high=a*sin,far=a*cos,omega=rows[i+6],driven=rows[i+5],square=kx*kx+ky*ky,rate=driven*sin-omega*far,late=driven*cos+omega*high;
       sum+=high;quarter+=far;sumX+=far*kx;sumY+=far*ky;quarterX-=high*kx;quarterY-=high*ky;
       sumRate+=rate;quarterRate+=late;sumBend+=high*square;quarterBend+=far*square;
       sumDown+=up*high;quarterDown+=up*far;rise+=up*rate;quarterRise+=up*late;
       lift+=omega*omega*up*high;quarterLift+=omega*omega*up*far;
-      waterVx+=rows[i+9]/omega*sin*side;waterVy+=rows[i+10]/omega*sin*side;
-      waterAx-=rows[i+9]*cos*side;waterAy-=rows[i+10]*cos*side;
+      waterVx+=rows[i+7]/omega*sin*side;waterVy+=rows[i+8]/omega*sin*side;
+      waterAx-=rows[i+7]*cos*side;waterAy-=rows[i+8]*cos*side;
     }
     return {height,dx,dy,velocity,waterVx,waterVy,waterVz,waterAx,waterAy,waterAz,curvature};
   }
@@ -660,7 +687,21 @@ const DEFAULT_ENV=Object.freeze({speed:5,direction:0,gusts:.20,waves:.35,autoBal
     if(transition)waterVz+=transitionDepth*(6*phase*(1-phase)/PROFILE_SECONDS);
     return {...surface,waterVx,waterVy,waterVz,waterAx,waterAy,waterAz};
   }
-  function axes(theta) { return { fx: Math.cos(theta), fy: Math.sin(theta), rx: Math.sin(theta), ry: -Math.cos(theta) }; }
+  // Hundreds of points on a boat share one course, heel and pitch, so their
+  // sines and cosines are kept until the boat turns.
+  const course={theta:0,cos:1,sin:0},attitude={heel:0,pitch:0,ch:1,sh:0,cp:1,sp:0};
+  function axes(theta) {
+    if(!Object.is(theta,course.theta)){course.theta=theta;course.cos=Math.cos(theta);course.sin=Math.sin(theta);}
+    return { fx: course.cos, fy: course.sin, rx: course.sin, ry: -course.cos };
+  }
+  function attitudeOf(s){
+    const heel=s.heel||0,pitch=s.pitch||0;
+    if(heel!==attitude.heel||pitch!==attitude.pitch){
+      attitude.heel=heel;attitude.pitch=pitch;
+      attitude.ch=Math.cos(heel);attitude.sh=Math.sin(heel);attitude.cp=Math.cos(pitch);attitude.sp=Math.sin(pitch);
+    }
+    return attitude;
+  }
   function windForState(s, env, overrideWind) {
     const w = overrideWind || windAt(s.x, s.y, s.time, env), a = axes(s.theta);
     const tvx = w.vx, tvy = w.vy, avx = tvx - s.vx, avy = tvy - s.vy;
@@ -670,7 +711,7 @@ const DEFAULT_ENV=Object.freeze({speed:5,direction:0,gusts:.20,waves:.35,autoBal
     return { vx: tvx, vy: tvy, avx, avy, tws, twd: tws < 1e-6 ? null : wrap360(Math.atan2(-tvx, -tvy) / DEG), twa, aws, awa, gust: w.gust || 0, meanSpeed:w.meanSpeed??tws, exposure:w.exposure??1 };
   }
 function bodyOffset(s,p){
- const ch=Math.cos(s.heel||0),sh=Math.sin(s.heel||0),cp=Math.cos(s.pitch||0),sp=Math.sin(s.pitch||0),uy=ch*p.y-sh*p.z,r=sh*p.y+ch*p.z;
+ const {ch,sh,cp,sp}=attitudeOf(s),uy=ch*p.y-sh*p.z,r=sh*p.y+ch*p.z;
  return {f:cp*p.x-sp*uy,r,up:sp*p.x+cp*uy,dHeel:-cp*r,dPitch:cp*p.x-sp*uy};
 }
 function bodyPoint(s,p){const q=bodyOffset(s,p),a=axes(s.theta);return {x:s.x+q.f*a.fx+q.r*a.rx,y:s.y+q.f*a.fy+q.r*a.ry,z:(s.heave||0)+q.up};}
@@ -1201,7 +1242,7 @@ const ON_END=.25;
 function integrateMass(s,dt,mass,cg,originInertia,force,moment,waterInertia,balance,motion){
  // A sailor in the water or climbing the hull pushes on the sea, not on the
  // boat. Their weight still counts, but their movement gives it no speed.
- const adrift=s.crewSwim>.02&&configFor(s).crewSlipAngle;
+ const own=configFor(s),adrift=own.sailboard||s.crewSwim>.02&&own.crewSlipAngle;
  const previous=adrift?null:s.massMotion,oldCg=adrift?cg:previous?.cg??s.hydro?.cg??cg;
  const rate={x:(cg.x-oldCg.x)/dt,y:(cg.y-oldCg.y)/dt,z:(cg.z-oldCg.z)/dt};
  const axis=axes(s.theta),oldOffset=bodyOffset(s,oldCg),oldDrift=bodyOffset(s,previous?.rate??{x:0,y:0,z:0});
@@ -1595,7 +1636,7 @@ function movedWater(s,c,a,slices,cg,inertia,load,h,damping){
  const vx=s.vx-(s.waterX||0),vy=s.vy-(s.waterY||0),way=vx*a.fx+vy*a.fy;
  // Past planing speed planingLoad already holds the lift that comes from this
  // stream of water.
- const flow=Math.max(0,way)*(c.planing?1-smooth(.50,.85,way/Math.sqrt(g*c.length)):1);
+ const planes=c.planing?smooth(.50,.85,way/Math.sqrt(g*c.length)):0,flow=Math.max(0,way)*(1-planes);
  // A hull that runs with her bow up presses the water down all along. One that
  // rides down the face of a wave at the wave's own speed does not: the water
  // there rises just as fast as she would press it down.
@@ -1674,8 +1715,12 @@ function movedWater(s,c,a,slices,cg,inertia,load,h,damping){
   const w=wet[i];if(!w)continue;
   const ahead=i+1<n?wet[i+1]:null;
   let up=w.force-(w.mass+h*w.hold)*rate(w)+(ahead?h*w.stream*ahead.mass*rate(ahead):0);
-  // The water lets go before it can pull harder than the slice floats.
-  up=Math.max(up,-.95*w.float);
+  // A hull on her way up draws the water along, and the pressure under her falls
+  // below that of the air until the waterline has run in beneath her (Korobkin
+  // 2013). Holding that pull to what the slice floats threw a light boat clear of
+  // every other wave. Once she planes, the water leaves her at the chines and the
+  // transom, air gets in under her, and the pull cannot be more than she floats.
+  up=Math.max(up,(planes*3.05-4)*w.float);
   const blow=Math.max(0,Math.min(up,w.entry*(w.still-h*rate(w))));
   // The pressure stands at right angles to the wave surface for the part of
   // the meeting that is the wave's own travel, and to the hull for the rest.
@@ -2726,7 +2771,7 @@ function step(s,controls,inputEnv,dt){
  const hydro=hydrostatics(s,env),wetRig=hydro.rigWet;
  const cloth=immersedMain(s,c,wetEnv,sail.main,h);
  if(cloth)hydro.immersedMain=cloth;
- const planing=c.planing?planingLoad(s,c,a,wetEnv,hydro):c.vee?root.SailingPowerboat.hull(s,c,a,wetEnv,h,hydro):null,planingLift=planing?.lift??0,planingDrag=planing?.drag??0;
+ const planing=c.planing?planingLoad(s,c,a,wetEnv,hydro):c.vee?(c.sailboard?root.SailingBoard:root.SailingPowerboat).hull(s,c,a,wetEnv,h,hydro):null,planingLift=planing?.lift??0,planingDrag=planing?.drag??0;
  const planingSurge=planing?.surge??0,planingSide=planing?.side??0,planingMoment=planing?.moment??{roll:0,pitch:0,yaw:0};
  const dynamicSupport=clamp(planingLift/(hydro.buoyancy+planingLift||1),0,.72);
  const resistance=hullResistance(s,c,a,wetEnv,wetRig,dynamicSupport,waterInertia),hullF=resistance.f,hullR=resistance.r;
@@ -2812,7 +2857,7 @@ function recover(s,env,nowMs){const R=root.SailingRecovery;if(!R)throw Error('Op
 function instruments(s,target,env){const a=axes(s.theta),w=s.wind,speed=Math.hypot(s.vx,s.vy);
  const logSpeed=Math.hypot(s.vx-(s.waterX||0),s.vy-(s.waterY||0));
  const flow=waterVelocity(s,env?waveAt(s.x,s.y,s.time,{...env,waveCurrent:s.seaState,waveProfile:s.waveProfile},Math.max(0,-s.heave)):undefined),waterX=s.vx-flow.x,waterY=s.vy-flow.y,waterSpeed=Math.hypot(waterX,waterY);let distance=null,vmg=null,bearing=null;if(target){const dx=target.x-s.x,dy=target.y-s.y;distance=Math.hypot(dx,dy);vmg=distance>1e-8?(s.vx*dx+s.vy*dy)/distance:0;bearing=wrap360(Math.atan2(dx,dy)/DEG);}return{speed,knots:speed*1.9438444924,waterSpeed,waterKnots:waterSpeed*1.9438444924,logKnots:logSpeed*1.9438444924,heading:wrap360(90-s.theta/DEG),course:speed>.03?wrap360(Math.atan2(s.vx,s.vy)/DEG):null,leeway:waterSpeed>.03?Math.atan2(waterX*a.rx+waterY*a.ry,waterX*a.fx+waterY*a.fy):null,tws:w.tws,twd:w.twd,twa:w.twa,aws:w.aws,awa:w.awa,heel:s.heel,sheet:s.sheet,boom:s.boom,distance,vmg,bearing,boatId:s.boatId,crewPose:s.crewPose,heave:s.heave,pitch:s.pitch,vmgWind:w.tws>.01?-(waterX*w.vx+waterY*w.vy)/w.tws:null};}
-root.SailPhysics={forceMoment,coupledJib,hullDrag,hullWaveForce,immersedMain,windSeaShape,CONFIG,DEFAULT_ENV,environment,WAVE_COMPONENTS,BASE_WAVE_DIRECTION,BASE_WAVE_PERIOD,WAVE_HEIGHT_UNIT,LONG_HEIGHT_UNIT,SHORT_HEIGHT_UNIT,CREST_BEND,SWELL_BEND,PROFILE_SECONDS,MAX_WAVE_HEIGHT,CHOP_PERIOD,CHOP_HEIGHT,SWELL_SPREAD,waveHeightUnit,windWaveAt,windWaveTarget,waveProfileFor,waveBlendAt,advanceWaveProfile,advanceSea,crestScale,waveBand,waveExposureField,waveExposureAt,wavePathField,DEG,clamp,wrap,wrap360,configFor,createState,step,windAt,waveAt,waveHeightAt,seaTarget,aero,sailCoefficients,aftSailLoading,loadedChordArm,foil,windForState,instruments,sheetFromTrim,trimFromSheet,limitSheetTravel,advanceTrimLine,boomLimit,sheetRateFor,updateSheet,sheetTorque,integrateMass,recover,refresh,axes,windwardCrewSide,crewEpoch,bodyPoint,rudderContacts,bodyOffset,pointMotion,waterVelocity,waterContact,bowWaterContact,hydrostatics,equilibriumHeave,waterForHeaveSearch,waterForInstant,hullSamples,updateCrew,updateRig,updateSailSet,updateBoom,mainDraftAt,sailPanelAt,sailFlutter,sailAirAt,updateHelm,helmLimit,steerForHelm,steeringDiagnostic,finishSteeringDiagnostic,backingBoomTorque};
+root.SailPhysics={attitudeOf,forceMoment,coupledJib,hullDrag,hullWaveForce,immersedMain,windSeaShape,CONFIG,DEFAULT_ENV,environment,WAVE_COMPONENTS,BASE_WAVE_DIRECTION,BASE_WAVE_PERIOD,WAVE_HEIGHT_UNIT,LONG_HEIGHT_UNIT,SHORT_HEIGHT_UNIT,CREST_BEND,SWELL_BEND,PROFILE_SECONDS,MAX_WAVE_HEIGHT,CHOP_PERIOD,CHOP_HEIGHT,SWELL_SPREAD,waveHeightUnit,windWaveAt,windWaveTarget,waveProfileFor,waveBlendAt,advanceWaveProfile,advanceSea,crestScale,waveBand,waveExposureField,waveExposureAt,wavePathField,DEG,clamp,wrap,wrap360,configFor,createState,step,windAt,waveAt,waveHeightAt,seaTarget,aero,sailCoefficients,aftSailLoading,loadedChordArm,foil,windForState,instruments,sheetFromTrim,trimFromSheet,limitSheetTravel,advanceTrimLine,boomLimit,sheetRateFor,updateSheet,sheetTorque,integrateMass,recover,refresh,axes,windwardCrewSide,crewEpoch,bodyPoint,rudderContacts,bodyOffset,pointMotion,waterVelocity,waterContact,bowWaterContact,hydrostatics,equilibriumHeave,waterForHeaveSearch,waterForInstant,hullSamples,updateCrew,updateRig,updateSailSet,updateBoom,mainDraftAt,sailPanelAt,sailFlutter,sailAirAt,updateHelm,helmLimit,steerForHelm,steeringDiagnostic,finishSteeringDiagnostic,backingBoomTorque};
 root.SailPhysics.hullStrips=hullStrips;
 
 });

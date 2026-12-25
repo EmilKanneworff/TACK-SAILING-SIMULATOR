@@ -1,20 +1,8 @@
-/* Extra detail for the Ultra setting: a sharp sky, leafy trees and wider shore
-   textures. Nothing here is built or fetched on the other settings. */
+/* Extra detail for the Ultra setting: leafy trees and wider shore textures. Nothing here is built or fetched on the other settings. */
 (function(g){
 'use strict';
 const NEAR=230, FAR=1500, STEP=18, MOST_NEAR=260, MOST_FAR=1500;
-const base=(document.querySelector('script[src*="ultra.js"]')?.getAttribute('src')||'assets/ultra.js').replace(/ultra\.js.*$/,'');
 const random=seed=>()=>{seed=seed*16807%2147483647;return seed/2147483647;};
-let skyFile;
-function fetchSky(){
-  return skyFile??=new Promise((resolve,reject)=>{
-    const script=document.createElement('script');
-    script.src=base+'ultra-sky.js';
-    script.onload=()=>resolve(g.TACK_ULTRA_SKY);
-    script.onerror=()=>{skyFile=undefined;reject(Error('Ultra-himlen kunne ikke hentes.'));};
-    document.head.append(script);
-  });
-}
 // One spray of leaves, drawn once. Only its brightness and shape are used.
 function leafTexture(T){
   const size=256,canvas=document.createElement('canvas'),next=random(71);
@@ -76,34 +64,12 @@ class SailingUltra{
   set(on){
     if(on===this.on)return;
     this.on=on;this.eye=null;
-    if(on){this.build();this.sharpenSky();}
+    if(on)this.build();
     if(this.near)this.near.visible=this.far.visible=on;
-    this.applySky();
     this.scene.surfaceAssets.reach.value=on?2600:260;
     for(const crowns of this.plain)crowns.count=on?0:crowns.userData.trees;
     const shadow=this.scene.sun.shadow,size=on?3072:1024;
     if(shadow.mapSize.x!==size){shadow.mapSize.set(size,size);shadow.map?.dispose();shadow.map=null;}
-  }
-  sharpenSky(){
-    if(this.sky)return;
-    const scene=this.scene,T=scene.T;
-    if(scene.renderer.capabilities.maxTextureSize<8192)return;
-    this.sky=fetchSky().then(async data=>{
-      const load=async source=>{
-        const image=new Image();image.src=source;await image.decode();
-        const map=new T.Texture(image);map.colorSpace=T.SRGBColorSpace;map.wrapS=T.RepeatWrapping;map.anisotropy=4;map.needsUpdate=true;
-        return map;
-      };
-      this.skyMaps={floor:data.floor,daylight:await load(data.daylight),overcast:await load(data.overcast)};
-      delete g.TACK_ULTRA_SKY;
-      this.applySky();
-    }).catch(error=>{this.sky=null;console.warn(error.message);});
-  }
-  applySky(){
-    const uniforms=this.scene.sky.material.uniforms,plain=this.scene.surfaceAssets.maps,sharp=this.on&&this.skyMaps;
-    uniforms.skyPhoto.value=sharp?sharp.daylight:plain.daylight;
-    uniforms.skyOvercast.value=sharp?sharp.overcast:plain.overcast;
-    uniforms.skyFloor.value=sharp?sharp.floor:0;
   }
   build(){
     if(this.near)return;

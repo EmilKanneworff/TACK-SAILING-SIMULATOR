@@ -1,0 +1,151 @@
+'use strict';
+
+const assert = require('node:assert/strict');
+const { test } = require('node:test');
+const sim = require('../assets/simulation/node').createSimulation();
+
+// Jetski 320 is modelled on a 367 kg craft with 320 hp. 118.9 km/h is measured
+// by satellite with one rider. Four seconds to 100 km/h is what the owner of
+// the game asked for, and what the makers of such craft give.
+const KMH = 1 / 3.6, KNOT = .514444, D = Math.PI / 180, dt = sim.fixedDt, model = sim.profiles.get('jetski');
+const calm = { speed: 0, direction: 0, gusts: 0, waveHeight: 0, chop: 0, shelter: false, difficulty: 'easy' };
+const usual = { ...calm, speed: 5, gusts: .2, waveHeight: .35, chop: .35 };
+const jet = (initial = {}, env = calm) => sim.createBoat('jetski', { x: 0, y: -13000, theta: 0, vx: 0, vy: 0, ...initial }, env);
+const running = (knots, env = calm, theta = 0) => jet({ theta, vx: knots * KNOT * Math.cos(theta), vy: knots * KNOT * Math.sin(theta), ...(knots > 15 && { heave: .2, pitch: .03 }) }, env);
+const speed = s => Math.hypot(s.vx, s.vy);
+const ahead = s => s.vx * Math.cos(s.theta) + s.vy * Math.sin(s.theta);
+function drive(s, seconds, motor, { steer = 0, env = calm, each } = {}) {
+  for (let i = 1; i <= Math.round(seconds / dt); i++) {
+    sim.stepBoat(s, { steer, trim: 0, crewPose: 2, helmHold: true, difficulty: env.difficulty, motor }, env, dt);
+    if (each?.(s, i * dt) === false) break;
+  }
+  return s;
+}
+const between = (value, low, high, what) => assert.ok(value >= low && value <= high, `${what}: ${value} is outside ${low} to ${high}`);
+const within = (value, wanted, share, what) => between(value, wanted * (1 - share), wanted * (1 + share), what);
+
+test('she weighs what the real one weighs with fuel and a rider, and floats level', () => {
+  const s = drive(jet(), 10, { throttle: 0 });
+  between(s.hydro.weight / 9.81, 490, 505, 'mass');
+  between(Math.abs(s.heel / D), 0, .5, 'heel at rest');
+  between(s.pitch / D, -4, 4, 'trim at rest');
+  assert.ok(speed(s) < .5, 'she stays where she is');
+});
+
+test('top speed and the time to 100 km/h are within five per cent', () => {
+  for (const difficulty of ['easy', 'hard']) {
+    const env = { ...calm, difficulty }, s = jet({}, env);
+    drive(s, 1, { throttle: 0 }, { env });
+    let hundred = 0, bow = 0;
+    drive(s, 14, { throttle: 1 }, { env, each: (b, t) => {
+      if (!hundred && speed(b) >= 100 * KMH) hundred = t;
+      bow = Math.max(bow, b.pitch / D);
+    } });
+    within(speed(s) / KMH, 118.9, .05, 'top speed in km/h');
+    within(hundred, 4, .05, 'seconds to 100 km/h');
+    between(bow, 4, 16, 'greatest bow-up angle');
+    between(s.pitch / D, .5, 6, 'trim at full speed');
+    between(Math.abs(s.heel / D), 0, 3, 'she runs straight and upright');
+  }
+});
+
+test('more lever is always more speed', () => {
+  const s = jet(), found = [];
+  for (const throttle of [.15, .3, .5, .75, 1]) { drive(s, 10, { throttle }); found.push(speed(s) / KNOT); }
+  assert.ok(found.every((v, i) => !i || v > found[i - 1] + 2), 'knots: ' + found.map(v => v.toFixed(1)));
+  between(found[0], 2, 14, 'knots at a touch of the lever');
+});
+
+test('she carves: in under the turn, tight, and upright again after', () => {
+  for (const difficulty of ['easy', 'hard']) for (const [knots, steer, seconds] of [[24, 1, 5], [40, -1, 5], [40, 1, 5]]) {
+    const env = { ...calm, difficulty }, s = running(knots, env);
+    drive(s, 1.5, { throttle: .55 * knots / 30 }, { env });
+    let half = 0, turned = 0, last = s.theta, lean = 0, n = 0;
+    drive(s, 6, { throttle: 1 }, { env, steer, each: (b, t) => {
+      turned += Math.atan2(Math.sin(last - b.theta), Math.cos(last - b.theta)) * steer; last = b.theta;
+      if (!half && turned >= Math.PI) half = t;
+      if (t > 1.2) { lean += b.heel * steer / D; n++; }
+    } });
+    const where = `${knots} knots, ${difficulty}, bars ${steer}`;
+    between(half, 2, seconds, 'seconds to turn round, ' + where);
+    between(lean / n, 10, 45, 'mean lean into the turn, ' + where);
+    assert.equal(s.motor.rider.on, true);
+    drive(s, 4, { throttle: .7 }, { env });
+    between(Math.abs(s.heel / D), 0, 6, 'heel after the turn, ' + where);
+  }
+});
+
+test('without power the bars do next to nothing', () => {
+  const turn = throttle => { const s = running(28); drive(s, 1, { throttle: .6 }); const from = s.theta; drive(s, 1.5, { throttle }, { steer: 1 }); return Math.abs(from - s.theta) / D; };
+  const off = turn(0), on = turn(.8);
+  assert.ok(on > 3 * off, `with power ${on}, without ${off}`);
+});
+
+test('the bucket stops her and takes her slowly astern', () => {
+  const s = running(48);
+  drive(s, 3, { throttle: .8 });
+  const from = speed(s), x = s.x;
+  let stop = 0;
+  drive(s, 9, { throttle: -1 }, { each: (b, t) => { if (ahead(b) < 1.5) { stop = t; return false; } } });
+  between(from / KNOT, 42, 60, 'knots before');
+  between(stop, 1.5, 5, 'seconds to stop');
+  between(s.x - x, 15, 75, 'metres to stop');
+  assert.equal(s.motor.rider.on, true, 'the rider holds on');
+  drive(s, 10, { throttle: -1 });
+  between(-ahead(s) / KNOT, 2, 11, 'knots astern');
+  assert.equal(s.motor.engines[0].gear, -1);
+});
+
+test('in the usual sea she jumps, lands and stays under her rider', () => {
+  for (const difficulty of ['easy', 'hard']) {
+    let falls = 0;
+    for (let i = 0; i < 4; i++) {
+      const env = { ...usual, difficulty, seed: 4 }, s = running(30, env, i * Math.PI / 2 + .3);
+      drive(s, 12, { throttle: 1 }, { env, each: b => { if (!b.motor.rider.on) { falls++; return false; } } });
+      for (const key of ['x', 'y', 'vx', 'vy', 'theta', 'heel', 'pitch', 'heave', 'omega']) assert.ok(Number.isFinite(s[key]), key);
+    }
+    assert.equal(falls, 0, 'straight ahead, ' + difficulty);
+  }
+});
+
+test('thrown off, the engine stops, and the rider is back within seven seconds', () => {
+  for (const waveHeight of [0, .35]) {
+    const env = { ...usual, waveHeight }, s = jet({ heel: 1.75 }, env);
+    let off = 0, back = 0;
+    drive(s, 12, { throttle: 1 }, { env, each: (b, t) => {
+      sim.recovery.update(b, env, t * 1000);
+      if (!b.motor.rider.on && !off) off = t;
+      if (off && !b.motor.rider.on) assert.equal(b.motor.order, 0, 'the cord cuts the engine');
+      if (off && b.motor.rider.on) { back = t; return false; }
+    } });
+    assert.ok(off > 0, 'the rider comes off');
+    between(back - off, 3, 7, 'seconds in the water');
+    between(Math.abs(s.heel / D), 0, 25, 'she is upright again');
+    drive(s, 4, { throttle: 1 }, { env });
+    assert.ok(speed(s) > 8, 'and off they go');
+  }
+});
+
+test('the rider is what is drawn, weighs what a rider weighs, and leans in', () => {
+  const s = running(35);
+  drive(s, 1, { throttle: .7 });
+  drive(s, 1, { throttle: .7 }, { steer: 1 });
+  const body = sim.jet.body(s, model), mass = body.segments.reduce((n, p) => n + p.mass, 0);
+  within(mass, model.crewMass, .001, 'mass of the rider');
+  assert.ok(body.cg.z > .08, 'the weight is on the inside of the turn');
+  assert.deepEqual(JSON.parse(JSON.stringify(s.motor)), s.motor, 'plain data on the wire');
+});
+
+test('she carries an anchor and lines, and no rig', () => {
+  assert.deepEqual(sim.gear.list('jetski'), ['anchor', 'berth']);
+});
+
+test('run ashore at full speed she stops in the sand and is not thrown about', () => {
+  for (const [x, y, theta] of [[300, -300, Math.PI / 2], [450, -420, 2.37]]) {
+    const env = { ...calm, difficulty: 'hard' }, s = jet({ x, y, theta, vx: 30 * Math.cos(theta), vy: 30 * Math.sin(theta), heave: .2 }, env);
+    let fastest = 0, aground = 0;
+    drive(s, 30, { throttle: 1 }, { env, each: (b, t) => { sim.recovery.update(b, env, t * 1000); fastest = Math.max(fastest, speed(b)); if (b.ground?.contact) aground++; } });
+    assert.ok(aground > 60, 'she reaches the shore');
+    between(fastest / KNOT, 45, 74, 'greatest speed in knots');
+  }
+});

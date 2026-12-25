@@ -4,6 +4,8 @@
 (function(g){
  'use strict';
  const PI=Math.PI,hash=n=>{const a=Math.sin(n*127.1+311.7)*43758.5453;return a-Math.floor(a);};
+ // Nothing stands in the mouth of the slipway.
+ const onSlip=([x,,z])=>!!g.SailingSlipway?.over(x,-z);
  // Wall tones: 0 yellow, 1 cream, 2 white, 3 pink, 4 brick, 5 red timber,
  // 6 dark timber, 7 grey, 8 black timber, 9 ochre, 10 green, 11 red-brown
  // slats, 12 beige, 13 half-timbering, 14 orange.
@@ -13,7 +15,7 @@
  const ROOFS=['#bd6c4c','#4b4d50','#74746f','#8d9291','#8f8068','#3a3c3f'];
  const TILES=['#c07350','#ad6248','#99604a','#c97f58','#b26a4e','#a0664f','#c97450'];
  const CELL={plain:0,window:1,door:2,hatch:3,tiles:4,boards:5,slate:6,stone:7,brick:8,brickwindow:9,frame:10,framewindow:11,boardwindow:12,gate:13,thatch:14,deck:15,
-  concrete:16,rubble:17,leaves:18,skylight:19,shop:20,twin:21,pair:22,seam:23,brickdoor:24,lantern:25,clad:26};
+  concrete:16,rubble:17,skylight:19,shop:20,twin:21,pair:22,seam:23,brickdoor:24,lantern:25,clad:26};
  const COLS=8,ROWS=4,S=128;
  let shared;
  // Texture cells. A second canvas marks where the wall colour applies, so
@@ -61,7 +63,6 @@
   cell(CELL.deck,()=>{for(let x=0;x<S;x+=10.6)tint(x,0,1.8,S,'rgba(0,0,0,.45)');speckle(90,.16,9,128,.4);});
   cell(CELL.concrete,()=>{speckle(420,.1,7,5,.4);tint(0,0,2,S,'rgba(0,0,0,.28)');speckle(16,.12,8,90);});
   cell(CELL.rubble,()=>{for(let i=0;i<110;i++){const x=hash(i)*S,y=hash(i+.6)*S,r=7+hash(i+.2)*9;c.beginPath();c.ellipse(x,y+2,r,r*.72,0,0,7);c.fillStyle='rgba(0,0,0,.5)';c.fill();c.beginPath();c.ellipse(x,y,r*.93,r*.64,0,0,7);const v=170+Math.floor(80*hash(i+.4));c.fillStyle=`rgb(${v},${v-4},${v-14})`;c.fill();}});
-  cell(CELL.leaves,()=>{tint(0,0,S,S,'rgba(0,0,0,.2)');for(let i=0;i<520;i++){const r=2+hash(i+.2)*4;c.beginPath();c.ellipse(hash(i)*S,hash(i+.6)*S,r,r*.7,hash(i+.5)*3,0,7);c.fillStyle=hash(i+.8)<.52?`rgba(0,10,0,${.42*hash(i+.1)})`:`rgba(255,255,205,${.5*hash(i+.1)})`;c.fill();}});
   cell(CELL.skylight,()=>{tint(0,0,S,S,'rgba(0,0,0,.05)');own(6,6,116,116,'#53585b');own(14,14,100,100,'#8ea5ad');for(let y=36;y<116;y+=26)own(14,y,100,3,'#53585b');});
   cell(CELL.shop,()=>{own(0,26,S,82,'#34373a');for(let x=4;x<S;x+=31){own(x,30,27,72,'#48606a');own(x,30,27,18,'#7e959c');}});
   cell(CELL.pair,()=>{bricks();casement(24,22,32,84,4,'#ece8dd');casement(74,22,32,84,4,'#ece8dd');});
@@ -399,32 +400,15 @@
   if(tug)out.spar(at(-.3*L,0,deck),at(-.22*L,0,deck+4.6),.32,'#d6a42f',.6);else{out.spar(at(.2*L,0,deck),at(.2*L,0,deck+6),.28,'#d6a42f',.7);out.spar(at(.2*L,0,deck+5.5),at(.02*L,0,deck+4.4),.2,'#d6a42f',.7);}
   for(const u of [-.35,-.12,.12,.3])for(const v of [-1,1])extra.box(...at(u*L,v*B*.5,.5),.7,.7,.3,0,'#232527');
  }
- // Rounded crowns: every vertex keeps the direction from the crown's centre.
- function crown(out,x,h,z,r,tall,color,seed){
-  const n=7,rings=[-1.05,-.5,.12,.75,1.35].map((e,k)=>Array.from({length:n},(_,i)=>{
-   const a=(i+k*.5+hash(seed)*3)*2*PI/n,q=.86+.26*hash(seed+k*11+i%n),d=[Math.cos(e)*Math.cos(a),Math.sin(e),Math.cos(e)*Math.sin(a)];
-   return {p:[x+r*q*d[0],h+r*tall*q*d[1],z-r*q*d[2]],d:[d[0],d[1]*.8+.2,-d[2]]};}));
-  for(let k=1;k<rings.length;k++)for(let i=0;i<n;i++){
-   const j=(i+1)%n,q=[rings[k-1][i],rings[k-1][j],rings[k][j],rings[k][i]];
-   out.face(q.map(v=>v.p),color,CELL.leaves,q.map(v=>v.d),.62+.13*k);
-  }
- }
- // Every tree of the model being built. Ultra dresses them with leaves.
+ // Every tree and bush of the model being built. Only the trunk belongs to the
+ // model. The scene grows the crowns, so a tree looks the same in a harbour and
+ // on an island.
  let planted=[];
- function tree(out,extra,x,ground,z,size,tall,seed){
-  planted.push({x,y:ground+size*(tall?.68:.62),z,size,wide:tall?.42:.66,tall:tall?.56:.54,seed});
-  const colour=pick(['#7f9a58','#879d5b','#6d8b4f','#93a563','#77924f'],seed),r=size*(tall?.24:.4);
-  out.spar([x,ground-.3,z],[x,ground+size*.45,z],.32,'#594c3b',.7);
-  crown(out,x,ground+size*.62,z,r,tall?1.5:.95,colour,seed);
-  for(let i=0;i<3;i++){
-   const a=hash(seed+i)*2+i*2.1,q=r*.62;
-   crown(extra,x+q*Math.cos(a),ground+size*(.5+.18*i),z+q*Math.sin(a),r*(.62+.12*hash(seed+i*3)),tall?1.3:.9,colour,seed+i*31+5);
-  }
+ function tree(out,x,ground,z,size,tall,seed){
+  planted.push({x,y:ground+size*.59,z,size,wide:tall?.29:.42,tall:tall?.52:.47,seed});
+  out.spar([x,ground-.3,z],[x,ground+size*.5,z],.32,'#594c3b',.7);
  }
- const bush=(out,x,ground,z,size,seed)=>{
-  planted.push({x,y:ground+size*.4,z,size,wide:.66,tall:.54,seed});
-  crown(out,x,ground+size*.4,z,size*.6,.8,pick(['#7c9551','#6b8848','#8d9f5d'],seed),seed);
- };
+ const bush=(x,ground,z,size,seed)=>planted.push({x,y:ground+size*.4,z,size,wide:.60,tall:.52,seed});
 
  function inPolygon(points,x,y){
   let inside=false;
@@ -640,7 +624,7 @@
   }
   for(const [x,y,u,v] of F.planks||[]){const d=Math.hypot(u-x,v-y);out.box(...P((x+u)/2,(y+v)/2,deck-.1),d,.18,2,Math.atan2(v-y,u-x),'#c0b096',CELL.deck);}
   for(const [x,y,u,v] of F.rails||[]){const d=Math.hypot(u-x,v-y),nx=-(v-y)/d*.8,ny=(u-x)/d*.8;for(const k of [-1,1])out.spar(P(x+nx*k,y+ny*k,level(x,y)+.12),P(u+nx*k,v+ny*k,.3),.14,'#5b3f33');for(let k=.5;k<d;k+=1.1){const t=k/d;out.box(...P(x+(u-x)*t,y+(v-y)*t,(level(x,y)+.02)*(1-t)+.2*t),.2,.12,2,Math.atan2(v-y,u-x),'#6e5b45');}}
-  for(const [x,y,size] of F.bushes||[])bush(out,cx+x,level(x,y),-(cy+y),size,x+y);
+  for(const [x,y,size] of F.bushes||[])bush(cx+x,level(x,y),-(cy+y),size,x+y);
   for(const [x,y,u,v] of F.reeds||[])for(let k=0;k<26;k++){const t=k/25,p=x+(u-x)*t+hash(k+x)*2-1,q=y+(v-y)*t+hash(k+u)*2-1,z=heightAt(cx+p,cy+q);if(z>-.6&&z<1.4)for(let i=0;i<3;i++)out.spar(P(p+i*.4,q-.3*i,z-.1),P(p+i*.4+hash(k+i)*.5-.2,q-.3*i,z+1.5+hash(k*3+i)*.7),.3,['#8c9a56','#a3a566','#7a8a4a'][i],.15);}
   // Ladders, lifebuoys and lamps along the quays.
   for(const {at,len,angle,skip} of quays){
@@ -649,7 +633,7 @@
     const p=(o,h,r)=>at((run+o)/len,h,r);
     for(const o of [-.25,.25])out.spar(p(o,-.4,.14),p(o,deck+.05,.14),.07,'#c9b23a');for(let k=0;k<4;k++)out.spar(p(-.25,.1+k*.32,.14),p(.25,.1+k*.32,.14),.05,'#c9b23a');
    }
-   for(let run=22;run<len-2;run+=54){const q=at(run/len,deck,-1.7);out.box(...q,.1,1.5,.1,angle,'#e6e4da');out.box(q[0],q[1]+.85,q[2],.72,.72,.12,angle,'#c9432c');out.box(q[0],q[1]+1.07,q[2],.28,.28,.14,angle,'#e6e4da');}
+   for(let run=22;run<len-2;run+=54){const q=at(run/len,deck,-1.7);if(onSlip(q))continue;out.box(...q,.1,1.5,.1,angle,'#e6e4da');out.box(q[0],q[1]+.85,q[2],.72,.72,.12,angle,'#c9432c');out.box(q[0],q[1]+1.07,q[2],.28,.28,.14,angle,'#e6e4da');}
    if(port.id==='faaborg-havn')for(let run=5;run<len-1;run+=5.5){const q=at(run/len,.25,.17);out.box(...q,.75,.75,.26,angle,'#212325');}
   }
   for(const [id,stone,path,,closed] of port.docks){
@@ -694,7 +678,11 @@
     solid.face([at(k/n,-3),at((k+1)/n,-3),at((k+1)/n,deck),at(k/n,deck)],town?'#8f8a7e':'#99958a',town?CELL.stone:CELL.concrete);
     if(skip)solid.face([at(k/n,-1.6,2.3),at((k+1)/n,-1.6,2.3),at((k+1)/n,deck+.1,-.5),at(k/n,deck+.1,-.5)],'#a59d92',CELL.rubble);
    }
-   solid.box(...at(.5,deck-.14,-.12),len+.1,.36,.34,angle,town?'#a79d88':'#bdb8ab',CELL.concrete);
+   // The kerb is open where the slipway goes down through it.
+   for(const [p,q] of g.SailingSlipway?.opening(a,b)||[[a,b]]){
+    const run=Math.hypot(q.x-p.x,q.y-p.y),mid=Math.hypot((p.x+q.x)/2-a.x,(p.y+q.y)/2-a.y)/len;
+    solid.box(...at(mid,deck-.14,-.12),run+.1,.36,.34,angle,town?'#a79d88':'#bdb8ab',CELL.concrete);
+   }
   }
   for(const [id,stone,path,width,closed] of port.docks){
    if(closed){
@@ -737,7 +725,7 @@
   }
   // Trees stand on open ground, away from quays, streets and houses.
   const count=town?120:port.radius>100?46:16,shore=port.id==='bjorno-havn'?11:town?26:11;
-  for(const [i,[x,y,size]] of (F.trees||[]).entries())tree(solid,later,cx+x,heightAt(cx+x,cy+y),-(cy+y),size,false,i+.4);
+  for(const [i,[x,y,size]] of (F.trees||[]).entries())tree(solid,cx+x,heightAt(cx+x,cy+y),-(cy+y),size,false,i+.4);
   const houses=[...port.buildings,...port.town].flatMap(b=>pairs(b.slice(5)).filter((_,k)=>k%2===0).map(([x,y],k)=>[x,y,Math.hypot(b[7+k*4],b[8+k*4])/2+2.5]));
   for(let i=0,n=0;i<count*9&&n<count;i++){
    const r=port.radius*Math.sqrt(hash(i+.11)),a=2*PI*hash(i+.57),x=r*Math.cos(a),y=r*Math.sin(a);
@@ -748,7 +736,7 @@
    if(town&&(port.areas||[]).some(([kind,...q])=>kind===1&&inPolygon(pairs(q).map(([x,y])=>({x,y})),x,y)))continue;
    const p=world.sample(cx+x,cy+y);
    if(p.distance>-shore||p.height<.6)continue;
-   tree(solid,later,cx+x,p.height,-(cy+y),5+hash(i+.9)*5+(port.id==='bjorno-havn'?3:0),port.id==='bjorno-havn'&&hash(i)<.4,i);n++;
+   tree(solid,cx+x,p.height,-(cy+y),5+hash(i+.9)*5+(port.id==='bjorno-havn'?3:0),port.id==='bjorno-havn'&&hash(i)<.4,i);n++;
   }
   const parts=[ground(T,port,island,heightAt,detail),solid.mesh(shared,'Bygninger og kajer')];
   const wood=town?'#6d675d':'#5f564a';

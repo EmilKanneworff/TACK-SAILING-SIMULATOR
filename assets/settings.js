@@ -11,7 +11,7 @@ const seaShapes=[
   {height:.85,period:5.15,spread:1.04,short:1.22,ripples:1}
 ];
 const defaults=Object.freeze({speed:5,direction:0,gusts:.20,waveHeight:.35,chop:.35,clouds:.18,rain:0,fog:.04,daylight:0});
-const personalDefaults=Object.freeze({camera:0,mapDimensions:null,startLocation:null,quality:'auto',volume:1,windArrows:true,difficulty:'hard',helmLock:true});
+const personalDefaults=Object.freeze({camera:0,mapDimensions:null,startLocation:null,quality:'auto',volume:1,windArrows:true,difficulty:'hard',helmLock:true,launch:'water',surf:Object.freeze({sail:8,foil:false})});
 const key='fri-vind.settings.v3';
 const previousKeys=['fri-vind.settings.v2','fri-vind.settings.v1','fri-vind-settings'];
 const clamp=(n,a,b)=>Math.max(a,Math.min(b,n));
@@ -57,7 +57,8 @@ function personal(values={}){
   return {camera:integer(numeric(values.camera,0),0,FIRST_PERSON_CAMERA),mapDimensions,startLocation,
     quality:['auto','low','balanced','high','ultra'].includes(values.quality)?values.quality:'auto',
     volume:clamp(numeric(values.volume,values.soundEnabled===false?0:1),0,1),windArrows:values.windArrows!==false,
-    difficulty:values.difficulty==='easy'?'easy':'hard',helmLock:values.helmLock!==false};
+    difficulty:values.difficulty==='easy'?'easy':'hard',helmLock:values.helmLock!==false,launch:values.launch==='land'?'land':'water',
+    surf:{sail:[4,5,6,7,8,9].includes(values.surf?.sail)?values.surf.sail:8,foil:values.surf?.foil===true}};
 }
 function load(storage){
   try{

@@ -201,7 +201,8 @@
   }
 
   const BUILDERS={laser:dinghy,dinghy:racer,yacht:(kit,metal,scene)=>global.TackYacht.fittings(kit,metal,scene),ac75:foiler,ac72:catamaran,
-    ferry:(kit,metal,scene)=>global.TackFerry.fittings(kit,metal,scene),rib:(kit,metal,scene)=>global.TackRib.fittings(kit,metal,scene)};
+    ferry:(kit,metal,scene)=>global.TackFerry.fittings(kit,metal,scene),rib:(kit,metal,scene)=>global.TackRib.fittings(kit,metal,scene),jetski:(kit,metal,scene)=>global.TackJetski.fittings(kit,metal,scene),mahogni:(kit,metal,scene)=>global.TackMahogni.fittings(kit,metal,scene),
+    windsurfer:(kit,metal,scene)=>global.TackWindsurf.fittings(kit,metal,scene)};
 
   class Fittings{
     constructor(scene){
@@ -216,7 +217,7 @@
       if(this.spec.anchor){this.anchor=this.spec.anchor.build(this.metal);this.anchor.name='bow-anchor';scene.hull.add(this.anchor);}
       if(this.spec.boom){const cover=this.spec.boom.build(this.paint);cover.name='boom-cover';scene.boomPivot.add(cover);}
       this.haul=0;this.turn=0;this.grind=0;this.vaneAngle=0;this.vaneRate=0;this.flagAngle=0;
-      this.buildVane(scene);
+      if(this.spec.vane!==false)this.buildVane(scene);
       if(this.spec.staff)this.buildFlag(scene);
       this.buildRopes(scene);
       if(scene.winches)this.buildHandles(scene);
@@ -309,7 +310,7 @@
         this.masthead.position.copy(top);this.vane.position.copy(top);this.vane.position.y+=.25;
         this.cups.rotation.y-=dt*Math.min(26,aws*4.2);
       }
-      this.vane.rotation.y=this.vaneAngle+shiver;
+      if(this.vane)this.vane.rotation.y=this.vaneAngle+shiver;
       const sheet=s.sheet??0,rate=dt?(sheet-(this.sheet??sheet))/dt:0;this.sheet=sheet;
       // Only hauling in needs the handle; easing runs round the drum.
       this.haul+=(clamp(rate/.10,0,1)-this.haul)*(1-Math.exp(-dt*7));

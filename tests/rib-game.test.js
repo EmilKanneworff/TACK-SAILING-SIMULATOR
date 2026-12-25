@@ -103,13 +103,18 @@ test('Shift with the lever keys trims the engines, and so do the buttons, a drag
     await expect.poll(async () => (await trim()).angle, { timeout: 15000 }).toBeLessThan(high);
     await page.mouse.up(); expect((await trim()).angle).toBeGreaterThan(low);
   };
+  // Her panel is made once, not at every look at the boat.
+  await page.evaluate(() => { window.firstFace = document.querySelector('.trim-face svg'); });
   await button(/ind mod båden/, -6.1, -4);
+  expect(await page.evaluate(() => firstFace === document.querySelector('.trim-face svg'))).toBe(true);
   // A drag on the picture leaves the engines where they are pulled to.
   const face = await page.locator('.trim-face svg').boundingBox();
-  const at = (x, y) => [face.x + face.width * x / 150, face.y + face.height * (y + 8) / 68];
+  // The drawing keeps its shape and stands to the right in its box.
+  const k = Math.min(face.width / 150, face.height / 68);
+  const at = (x, y) => [face.x + face.width - (150 - x) * k, face.y + face.height / 2 + (y - 26) * k];
   await page.mouse.move(...at(86, 50)); await page.mouse.down(); await page.mouse.move(...at(74, 50), { steps: 4 });
   await expect.poll(async () => (await trim()).angle, { timeout: 15000 }).toBeGreaterThan(5); await page.mouse.up();
-  expect((await trim()).angle).toBeLessThan(12);
+  await page.waitForTimeout(600); const rest = (await trim()).angle; expect(rest).toBeGreaterThan(5); expect(rest).toBeLessThan(12);
   await page.keyboard.press('KeyO');
   await expect.poll(async () => (await trim()).auto).toBe(true);
   await expect.poll(async () => (await trim()).angle, { timeout: 15000 }).toBeLessThan(0);
@@ -210,6 +215,43 @@ test('the sea is cut where her hull is, and nowhere outside it', async ({ page }
   });
   for (const r of mask.rise) { expect(r).toBeGreaterThanOrEqual(0); expect(r).toBeLessThanOrEqual(1); }
   expect(mask.mean).toBeLessThan(.08); expect(mask.worst).toBeLessThan(.30);
+});
+
+test('coming down on a wave she throws water out from her sides, and on flat water she does not', async ({ page }) => {
+  const errors = await aboard(page);
+  const thrown = await page.evaluate(() => {
+    const G = SAILING_GAME, P = SailPhysics, S = TackSimulation, view = G.scene, found = {};
+    window.requestAnimationFrame = () => 0;
+    for (const id of ['rib', 'jetski', 'mahogni']) for (const waveHeight of [0, .7]) {
+      const env = { ...P.DEFAULT_ENV, ...G.env, boatId: id, shelter: false, speed: waveHeight ? 8 : 2, waveHeight, chop: waveHeight ? .35 : 0, gusts: 0, direction: 0 };
+      delete env.waves;
+      const s = S.createBoat(id, { x: 0, y: -13000, theta: .6, vx: 9.5, vy: 6.5, crewPose: 2 }, env);
+      // Only the hull and the sea: the sheets are asked for without a picture.
+      const water = new TackFastWater({ P, model: { id, jet: id === 'jetski', shafts: id === 'mahogni' }, halfBeamAt: x => view.halfBeamAt(x) });
+      let burst = 0, out = 0, up = 0, hits = 0;
+      for (let i = 0; i < 1500; i++) {
+        S.stepBoat(s, { steer: 0, steerDigital: false, trim: 0, crewPose: 2, difficulty: 'easy', motor: { throttle: .5 } }, env, 1 / 60);
+        if (i < 420 || i % 2) continue;
+        const a = P.axes(s.theta), V = s.vx * a.fx + s.vy * a.fy;
+        for (const side of water.edges(water.scene, s, env, V, 12)) for (const p of side) if (p?.burst > burst || p?.burst > .5) {
+          burst = Math.max(burst, p.burst); hits++;
+          out = Math.max(out, Math.abs((p.vx - s.vx * .16) * a.rx + (p.vy - s.vy * .16) * a.ry)); up = Math.max(up, p.vh);
+        }
+      }
+      found[id + (waveHeight ? ' sea' : ' flat')] = { burst, out, up, hits };
+    }
+    return found;
+  });
+  for (const id of ['rib', 'jetski', 'mahogni']) {
+    expect(thrown[id + ' flat'].burst, id).toBeLessThan(.05);
+    const sea = thrown[id + ' sea'];
+    expect(sea.burst, id).toBeGreaterThan(.8);
+    // Out to the side, a good deal faster than up.
+    expect(sea.out, id).toBeGreaterThan(4);
+    expect(sea.up, id).toBeLessThan(.6 * sea.out);
+    expect(sea.up, id).toBeLessThan(6.5);
+  }
+  expect(errors).toEqual([]);
 });
 
 test('the engines sound at the pitch of their revolutions, and are still when the game is', async ({ page }) => {
