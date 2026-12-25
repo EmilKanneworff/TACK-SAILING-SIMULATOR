@@ -12,12 +12,14 @@
       geometry.setAttribute('position',new T.BufferAttribute(new Float32Array(LIMIT*18),3).setUsage(T.DynamicDrawUsage));
       geometry.setAttribute('shape',new T.BufferAttribute(new Float32Array(LIMIT*24),4).setUsage(T.DynamicDrawUsage));
       const material=new T.ShaderMaterial({uniforms:{...scene.waterUniforms,foamPattern:{value:scene.hullWater.texture}},side:T.DoubleSide,transparent:true,depthWrite:false,
-        vertexShader:`uniform float time,sea;attribute vec4 shape;varying vec4 foamShape;varying vec2 onWater;varying float distanceToEye;${scene.waveShader}
+        vertexShader:`uniform float time,sea;attribute vec4 shape;varying vec4 foamShape;varying vec3 foamWorld;varying float distanceToEye;${scene.waveShader}
           ${root.SailingHullWater.waveShader}
-          void main(){foamShape=shape;vec4 p=modelMatrix*vec4(position,1.);onWater=p.xz;p.y=wave(p.xz).x+contactWave(p.xz).x+.033;
+          void main(){foamShape=shape;vec4 p=modelMatrix*vec4(position,1.);p.y=wave(p.xz).x+contactWave(p.xz).x;foamWorld=p.xyz;p.y+=.033;
           distanceToEye=distance(cameraPosition,p.xyz);gl_Position=projectionMatrix*viewMatrix*p;}`,
-        fragmentShader:`uniform float fogDensity;uniform sampler2D foamPattern;varying vec4 foamShape;varying vec2 onWater;varying float distanceToEye;
-          void main(){vec3 lace=texture2D(foamPattern,onWater*.43+foamShape.w).rgb,fine=texture2D(foamPattern,onWater*1.31+lace.rg*.2).rgb;
+        fragmentShader:`uniform float fogDensity;uniform sampler2D foamPattern;varying vec4 foamShape;varying vec3 foamWorld;varying float distanceToEye;
+          ${scene.hullMask}
+          // A crest that breaks against the side leaves no foam down in the cockpit.
+          void main(){if(maskHull(foamWorld))discard;vec2 onWater=foamWorld.xz;vec3 lace=texture2D(foamPattern,onWater*.43+foamShape.w).rgb,fine=texture2D(foamPattern,onWater*1.31+lace.rg*.2).rgb;
             float specks=.42*lace.r+.30*fine.r+.28*fine.g;
             float edge=1.-smoothstep(.42,.96,length(foamShape.xy)+1.5*(specks-.5));
             float holes=smoothstep(.36,.62,specks);
