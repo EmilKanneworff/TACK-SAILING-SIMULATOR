@@ -7674,8 +7674,9 @@ let dockShown=true,helmWidth=0;
 function measureDock(){dockShown=!!$('sailingDock').offsetWidth;helmWidth=$('touchHelm').clientWidth;}
 // Writes only what is new, because even the same words cost a style check.
 function setAttr(element,name,value){if(element.getAttribute(name)!==value)element.setAttribute(name,value);}
-// Numbers change as often as the other instruments, all in the same picture,
-// for the browser lays the page out anew when they do. The pointers move in every one.
+// The browser lays the page out anew when a number changes. The angle of the
+// rudder never rests, so it is written with the other instruments. The sheet
+// only changes under the sailor's hand, and is always right.
 function updateLiveControls(numbers=true){
   if(!state)return;
   const demand=steeringInput(touchSteer),left=demand<-.02,right=demand>.02;
@@ -7698,7 +7699,7 @@ function updateLiveControls(numbers=true){
   const wing=selected==='main'&&c.rigidWing;
   const label=wing?'Vinge':'Skøde';
   setText($('trimTitle'),label);
-  if(numbers||!canTrim)setText($('sheetValue'),canTrim?fmt(appliedPercent).replace('.',',')+' %':'—');
+  setText($('sheetValue'),canTrim?fmt(appliedPercent).replace('.',',')+' %':'—');
   const min=wing?'Vinge fri':'Helt slækket',max=wing?'Vinge ind':'Helt indhalet';
   // Why the chosen sail cannot be trimmed now, or null when it can.
   const lowered=(state.sailSet?.[selected]??1)<.5,reason=state.recovering||state.capsized?'':
