@@ -340,7 +340,10 @@ function hold(t,s,c,push){
  // held also when the wind has more pull than he has.
  if(!(t.line.length<30))t.line.length=length;
  const pull=clamp(1500*(length-t.line.length)-900*closing,0,4200);
- if(pull<300)t.line.length=Math.max(1.7,Math.min(t.line.length,length)-.5*P.CONFIG.fixedDt);
+ if(pull<Math.min(300,c.mass*.2)&&closing<.45)t.line.length=Math.max(1.7,Math.min(t.line.length,length)-.5*P.CONFIG.fixedDt);
+ // Close in he takes the way off her by hand, so a light craft does not run
+ // into the jetty before the wind.
+ const way=Math.hypot(s.vx,s.vy),fend=clamp(900*(way-.15),0,350)*smooth(3.6,2.6,length)/Math.max(way,.1);push(eye,-s.vx*fend,-s.vy*fend,0);
  t.line.pull=pull;push(eye,q.x/length*pull,q.y/length*pull,q.z/length*pull*.5);
 }
 g.SailingTow={CAR,TRAILERS,LOCK,START,create,begin,step,settle,support,next,at,into,turn,ground,outside};
