@@ -103,14 +103,18 @@ Energien er lagt sammen fra 1,1 til 4 bådlængder bag båden. Resten går i vir
 
 ## M/F Lillebjørn
 
+![Lillebjørn før og efter](efter/ferry.jpg)
+
+Til venstre den udgivne version før rettelserne, til højre nu. Øverst i frisk vind, i midten på stille vand, nederst set agterud fra hækken. "Nu" viser karakteren før og efter.
+
 | Område | Virkelighed (link + tid) | Mit spil (billede) | Forskel | Årsag | Løsning | Prioritet | Nu |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| Kølvand og propelvand | [Bjørnø-færgen](https://www.youtube.com/watch?v=QFB0_gbI6ME) 0:08 (videoen viser ikke skibets navn) | [Ark](foer/ark-ferry.jpg), række 2-3 | Én lys sky i stedet for to krøllede bånd | F2 | F2 | 1 | 5 |
-| Bovbølge | [Forfra](https://www.faergejournalen.dk/Oe_faerger/visbillede.php?billede=lillebjoern_1193.JPG) og [i blæst](https://www.faergejournalen.dk/Oe_faerger/visbillede.php?billede=lillebjoern_1994_02.jpg) | Række 2 | Intet hvidt overskæg på stille vand | F3 | F3 | 1 | 4 |
-| Bølge langs siden | Samme: næsten lige vandlinje | Række 3 | Dyb dal midtskibs, så den røde bund ses foran | `wakeWaves` og `sample` i `hull-water.js`. Det tegnede skib synker ikke ned i sin egen bølge | Bølgen langs siden dæmpes efter skrogets form, og skibet følger den | 1 | 5 |
-| Vandlinje | [Fra siden](https://www.faergejournalen.dk/Oe_faerger/visbillede.php?billede=lillebjoern_1188.JPG): fuld spejling | Række 1 | Ingen spejling | F1 | F1 | 1 | 3 |
-| Skrog | Samme | [Ark](foer/ark-ferry.jpg), række 4, nederste vinkel | **Revne i stævnen**, hvor man ser ind i skibet | `shell` i `assets/ferry-model.js`: de to sider er ikke syet sammen forrest | Luk stævnen | 1 | 6 |
-| Fart, sving, bremsning | 8,5 kn målt med AIS | 8,4 kn. 7,5 til 4,0 kn på 6 s med fuld bak | Farten passer | – | – | 3 | 8 |
+| Kølvand og propelvand | [Bjørnø-færgen](https://www.youtube.com/watch?v=QFB0_gbI6ME) 0:08 (videoen viser ikke skibets navn) | [Ark](foer/ark-ferry.jpg), række 2-3 | Én lys sky i stedet for to krøllede bånd | F2 | Rettet: skummet tegnes i et kort, som skruen, hækken og stævnen skriver i, og det rives i to bånd | 1 | 5 → 7. Båndene er der, men skummet står skarpere og hvidere end på videoen |
+| Bovbølge | [Forfra](https://www.faergejournalen.dk/Oe_faerger/visbillede.php?billede=lillebjoern_1193.JPG) og [i blæst](https://www.faergejournalen.dk/Oe_faerger/visbillede.php?billede=lillebjoern_1994_02.jpg) | Række 2 | Intet hvidt overskæg på stille vand | F3 | Rettet: vandet brydes ved stævnen og falder ned langs siden | 1 | 4 → 7. Overskægget er der, men klumperne er lidt for ens |
+| Bølge langs siden | Samme: næsten lige vandlinje | Række 3 | Dyb dal midtskibs, så den røde bund ses foran | `wakeWaves` og `sample` i `hull-water.js`. Det tegnede skib synker ikke ned i sin egen bølge | Rettet: bølgen dæmpes efter skrogets form, og skibet følger den | 1 | 5 → 8 |
+| Vandlinje | [Fra siden](https://www.faergejournalen.dk/Oe_faerger/visbillede.php?billede=lillebjoern_1188.JPG): fuld spejling | Række 1 | Ingen spejling | F1 | Rettet: F1 | 1 | 3 → 7. Skibet spejler sig, men spejlingen er mørkere end på fotoet |
+| Skrog | Samme | [Ark](foer/ark-ferry.jpg), række 4, nederste vinkel | **Revne i stævnen**, hvor man ser ind i skibet | `shell` i `assets/ferry-model.js`: de to sider er ikke syet sammen forrest | Rettet: hele skroget er bygget om efter fotos, og stævnen er lukket | 1 | 6 → 8 |
+| Fart, sving, bremsning | 8,5 kn målt med AIS | 8,4 kn. 7,5 til 4,0 kn på 6 s med fuld bak | Farten passer | – | X bremser nu med mere kraft og stopper skibet på 9-13 s. Før tog det 16-31 s | 3 | 8 |
 
 ## De 10 vigtigste
 

@@ -22,7 +22,7 @@ test('dock previews keep controls in bounds and restore B by default',async({pag
     }
     for(const width of [1440,1280,1200,390]){
       await page.setViewportSize({width,height:840});
-      await expect(page.locator('#pose3')).toHaveText((width===1440||width===1200)?'3 Hæng':'3');
+      await expect(page.locator('#pose3')).toHaveText(width>850?'3 Hæng':'3');
       // The gear line slides sideways by design in a narrow window.
       const overflow=await page.locator('#sailingDock, #sailingDock > :not(#gearDock), #sailingDock .card-heading, #pose3')
         .evaluateAll(nodes=>nodes.filter(n=>n.scrollWidth>n.clientWidth+1).map(n=>n.id||n.className));
@@ -392,6 +392,8 @@ test('the speed log damps short spikes, follows sustained changes and resets wit
   await page.click('#startButton');
   await expect(speed).toHaveText('5,0');
 
+  // The spike must last 180 ms, also when the machine is busy.
+  await page.clock.pauseAt(await page.evaluate(()=>Date.now()+1500));
   await page.clock.runFor(180);
   await page.evaluate(()=>window.waterSpeedSample=7);
   await page.clock.runFor(180);

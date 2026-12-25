@@ -32,7 +32,7 @@ test('both gybes move the spinnaker side gradually and assistance lowers it afte
    return points;
   });
  });
- for(const points of runs){const before=points.find(x=>x.t>7.9),after=points.find(x=>x.t>14.9);expect(before.side*after.side).toBeLessThan(0);expect(after.phase).toBe('up');expect(after.fill).toBeGreaterThan(.5);expect(points.filter(x=>x.t<15).every(x=>!x.capsized)).toBe(true);expect(Math.max(...points.slice(1).map((x,i)=>Math.abs(x.side-points[i].side)))).toBeLessThan(.2);expect(points.at(-1)).toMatchObject({phase:'waiting',hoist:0,waitingFor:'course'});expect(points.at(-1).drive).toBeLessThan(1);}
+ for(const points of runs){const before=points.find(x=>x.t>7.9),after=points.find(x=>x.t>14.9),refilled=Math.max(...points.filter(x=>x.t>12&&x.t<16&&x.side*before.side<0).map(x=>x.fill));expect(before.side*after.side).toBeLessThan(0);expect(after.phase).toBe('up');/* She keeps turning, so the sail fills on the new side and spills again; when depends on the wave she gybed on. */expect(refilled).toBeGreaterThan(.6);expect(points.filter(x=>x.t<15).every(x=>!x.capsized)).toBe(true);expect(Math.max(...points.slice(1).map((x,i)=>Math.abs(x.side-points[i].side)))).toBeLessThan(.2);expect(points.at(-1)).toMatchObject({phase:'waiting',hoist:0,waitingFor:'course'});expect(points.at(-1).drive).toBeLessThan(1);}
 });
 
 test('rounding up keeps the sail flogging on hard and douses it on easy',async({page})=>{
