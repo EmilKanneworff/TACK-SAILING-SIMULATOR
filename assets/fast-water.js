@@ -91,7 +91,7 @@
       this.shed+=dt;const step=low?.08:.04;if(this.shed<step)return;
       const elapsed=Math.min(.12,this.shed),wet=clamp((s.motor?.wetArea??2)/(this.look.full??2.2),0,1),fast=smooth(5,17,V)*wet;this.shed=0;
       const wind=s.wind||{vx:0,vy:0},stern=scene.model.hullSections[0][0],half=scene.halfBeamAt(stern),many=scene.isRemoteActor?.4:1;
-      if(own&&V>3.2)for(const threads of this.last)for(const p of threads)if(p?.strength>.06)scene.shedDrops(s,{...p,vx:p.vx+s.vx*this.look.along,vy:p.vy+s.vy*this.look.along,vh:p.jump<p.vh?p.vh*this.look.rise:p.vh},((low?52:this.look.edge)*p.strength+(low?90:420)*p.burst)*elapsed,.45);
+      if(own&&V>3.2)for(const threads of this.last)for(const p of threads)if(p?.strength>.06)scene.shedDrops(s,{...p,vx:p.vx+s.vx*this.look.along,vy:p.vy+s.vy*this.look.along,vh:p.jump<p.vh?p.vh*this.look.rise:p.vh},((low?52:this.look.edge)*p.strength+(low?90:420)*p.burst)*elapsed,.45,elapsed);
       if(fast<.03&&!list.some(q=>q.load>.1))return;
       for(const q of list){
         const power=Math.max(q.power*fast,.42*(q.load||0)*smooth(1.8,4.5,V)*Math.sqrt(wet));if(power<.03)continue;
@@ -104,16 +104,16 @@
         const cloud=power*(.35+1.3*smooth(13,26,V));
         const [r0,r1,s0,s1]=this.look.plume;
         for(const [rise,aside,share] of [[r0+r1*V,0,.6],[s0+s1*V,.9,.25],[s0+s1*V,-.9,.25]])
-          scene.shedDrops(s,{x:at.x,y:at.y,h:h+.15,vx:a.fx*V*.10+a.rx*aside*(1+.04*V),vy:a.fy*V*.10+a.ry*aside*(1+.04*V),vh:rise,ax:wind.vx*.12,ay:wind.vy*.12,strength:Math.min(1,power*1.15)},(low?90:this.look.cloud)*many*cloud*share*elapsed,.6);
+          scene.shedDrops(s,{x:at.x,y:at.y,h:h+.15,vx:a.fx*V*.10+a.rx*aside*(1+.04*V),vy:a.fy*V*.10+a.ry*aside*(1+.04*V),vh:rise,ax:wind.vx*.12,ay:wind.vy*.12,strength:Math.min(1,power*1.15)},(low?90:this.look.cloud)*many*cloud*share*elapsed,.6,elapsed);
       }
       // In a turn a wall of white water leaves her outer quarter.
       const pull=this.pull(s),hard=smooth(.15,.6,Math.abs(pull))*smooth(2.5,6,V)*wet;
       if(hard>.03){const side=-Math.sign(pull);
         for(const x of this.look===JET?[stern+.1,stern+.6,stern+1.1]:[stern+.2,stern+1.3,stern+2.4]){const at=scene.P.bodyPoint(s,{x,y:0,z:side*half*.95}),h=scene.P.waveHeightAt(at.x,at.y,s.time,env),out=2.2+.22*V;
-          scene.shedDrops(s,{x:at.x,y:at.y,h:h+.05,vx:s.vx*.25+a.rx*side*out,vy:s.vy*.25+a.ry*side*out,vh:1.6+.10*V+this.look.lift,ax:wind.vx*.12,ay:wind.vy*.12,strength:hard},(low?50:this.look.wall)*many*hard*elapsed,1);}}
+          scene.shedDrops(s,{x:at.x,y:at.y,h:h+.05,vx:s.vx*.25+a.rx*side*out,vy:s.vy*.25+a.ry*side*out,vh:1.6+.10*V+this.look.lift,ax:wind.vx*.12,ay:wind.vy*.12,strength:hard},(low?50:this.look.wall)*many*hard*elapsed,1,elapsed);}}
       for(const side of [-1,1]){
         const at=scene.P.bodyPoint(s,{x:stern+.1,y:0,z:side*half*.70}),h=scene.P.waveHeightAt(at.x,at.y,s.time,env);
-        scene.shedDrops(s,{x:at.x,y:at.y,h,vx:a.fx*V*.12+a.rx*side*1.2,vy:a.fy*V*.12+a.ry*side*1.2,vh:.9+.15*V,ax:wind.vx*.12,ay:wind.vy*.12,strength:.7*fast},(low?20:this.look.quarter)*many*fast*(.3+smooth(13,26,V))*elapsed,.7);
+        scene.shedDrops(s,{x:at.x,y:at.y,h,vx:a.fx*V*.12+a.rx*side*1.2,vy:a.fy*V*.12+a.ry*side*1.2,vh:.9+.15*V,ax:wind.vx*.12,ay:wind.vy*.12,strength:.7*fast},(low?20:this.look.quarter)*many*fast*(.3+smooth(13,26,V))*elapsed,.7,elapsed);
       }
     }
     // Metres the sheet has run out from her side.

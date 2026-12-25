@@ -5080,7 +5080,7 @@ class SailingScene {
       const depth=height-at.z,near=clamp(1+(depth-.02)/(.20*scale),0,1)*clamp(1.6-depth/(.55*scale),0,1);
       const power=near*drive*(.55+.45*clamp(depth/(.15*scale),0,1));
       if(power<.04)continue;
-      this.emitWhiteWater(s,{x:at.x,y:at.y,h:height},side,power,scale,rate*power*9/n,(last-first)/n);
+      this.emitWhiteWater(s,{x:at.x,y:at.y,h:height},side,power,scale,rate*power*9/n,(last-first)/n,.34,elapsed);
       if(foamy&&power>.22)this.addImpactFoam({x:at.x,y:at.y,height,depth:.05,closing:1,dirX:side*Math.sin(s.theta),dirY:-side*Math.cos(s.theta),
         driftX:s.vx*.25,driftY:s.vy*.25,waterX:0,waterY:0,relativeX:0,relativeY:0},time,.6+1.7*power);
     }
@@ -5308,7 +5308,7 @@ class SailingScene {
         fx.thrown[side]=hullIndex?Math.max(fx.thrown[side],most):most;
         if(this.foamPoints.visible)for(let i=0;i<lanes.length;i++){
           const p=lanes[i];
-          if(p?.strength>.08)this.shedDrops(s,p,(low?110:640)*Math.pow(clamp(this.model.beam/2.9,.55,1.25),-1.3)*p.strength*spacing*elapsed*Math.sqrt(lanes.length/12),spacing);
+          if(p?.strength>.08)this.shedDrops(s,p,(low?110:640)*Math.pow(clamp(this.model.beam/2.9,.55,1.25),-1.3)*p.strength*spacing*elapsed*Math.sqrt(lanes.length/12),spacing,elapsed);
         }
       }
     }
@@ -5316,14 +5316,15 @@ class SailingScene {
   // Puffs of torn white water with loose drops round them. Near the hull the
   // puffs lie so close that they close to one white wall; further out they
   // spread, thin and fall.
-  shedDrops(s,p,wanted,along){
+  shedDrops(s,p,wanted,along,span=.043){
     let n=Math.floor(wanted);if(this.sprayRandom()<wanted-n)n++;
     const cos=Math.cos(s.theta),sin=Math.sin(s.theta),reach=Math.max(.3,Math.hypot(p.vx,p.vy,p.vh)),heft=clamp(this.model.beam/2.9,.55,1.25);
     // A small bow throws drops. Only a big one tears water fine enough to hang as mist.
     const fine=clamp((heft-.5)/.6,.1,1);
     for(let i=0;i<n;i++){
       const a=this.sprayRandom(),b=this.sprayRandom(),c=this.sprayRandom(),puff=this.sprayRandom()<.30+.32*fine,q=this.newDrop();
-      const lag=this.sprayRandom()*.043,shift=(this.sprayRandom()-.5)*along,pace=puff?.30+.75*a:.6+.75*a;
+      // Spread one burst over the time since the last, or it lands in stripes.
+      const lag=this.sprayRandom()*span,shift=(this.sprayRandom()-.5)*along,pace=puff?.30+.75*a:.6+.75*a;
       q.x=p.x+cos*shift-s.vx*lag;q.y=p.y+sin*shift-s.vy*lag;q.h=p.h+.02;
       // The faster a puff goes out, the lower it goes.
       q.vx=p.vx*pace+s.vx*.10*b;q.vy=p.vy*pace+s.vy*.10*b;q.vh=p.vh*(.30+.95*c)*(1.12-.3*a);
