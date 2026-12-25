@@ -58,6 +58,7 @@ const SETUP={
  kicker:[-.4,-.15,.3], // m that the boom end can rise above level: hard, usual and slack kicker (estimate)
  sheetTop:[-.08,.3],  // m the sheet lets the end rise when hauled home, and more per radian it is eased (estimate, tuned on heel and polar)
  sheetTurn:120,      // 1/s2, how firmly the sheet stops the boom, over the boom's inertia (as in the shared sheet)
+ sheetEnd:48000,     // N m, once the slack in it is out: rope and boom give a degree for 840 N m (estimate)
  sheetSpring:9000,   // N/m when the sheet itself holds the boom end down (estimate)
  grip:.68,           // lift of a sail on a mast over that of thin-aerofoil theory (tuned on the polar)
  suction:.90,        // share of the pull at the leading edge that a mast and cloth keep (tuned on the polar)
@@ -620,7 +621,7 @@ function meet(t,s,c,env,override){
 function ropes(s,c,env,hands=0){
  const P=physics(),gear=root.SailingGear,g=s.gear,limit=g?gear.boomLimit(s,c,P.boomLimit(s.sheet,c)):P.boomLimit(s.sheet,c),stop=Math.min(g?gear.boomStop(s,c):c.boomMax,limit+5*DEG);
  const cp=Math.cos(s.pitch||0),side=Math.sign(s.boom)||1;
- return {limit,stopAt:stop,margin:Math.max(0,stop-limit),stop:16000,spring:SETUP.sheetTurn*c.boomInertia,damping:15*c.boomInertia,
+ return {limit,stopAt:stop,margin:Math.max(0,stop-limit),stop:SETUP.sheetEnd,spring:SETUP.sheetTurn*c.boomInertia,damping:15*c.boomInertia,
   taut:side*s.boom>=limit-2*DEG,top:kickerTop(g?.vang),sheetTop:SETUP.sheetTop[0]+SETUP.sheetTop[1]*Math.max(0,limit-c.boomMin),
   gx:-G*Math.sin(s.pitch||0),gy:-G*cp*Math.cos(s.heel||0),gz:G*cp*Math.sin(s.heel||0),
   torque:hands+(g?gear.boomTorque(s,c):0),water:9};

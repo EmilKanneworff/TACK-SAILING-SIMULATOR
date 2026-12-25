@@ -214,18 +214,19 @@ test('the sail never makes energy: the wind pays for boat, cloth and eddies', ()
     assert.ok(row['lost in cloth and ropes'] > -.01 * row.wind, `${row.name}: nothing comes from the cloth itself`);
     assert.ok(row.boat < row.wind, `${row.name}: the boat gets less than the wind gives`);
   }
-  // Without air a moving sail only comes to rest.
+  // Without air a moving sail only comes to rest. The boom takes its time: its end may
+  // rise as it swings out from the leaning mast, so the pull in the leech walks it out.
   const s = hold(launch(close, 90, .42), close, 90, 5);
   const net = K.copy(K.of(s)), line = { ...K.ropes(s, c, close), gx: 0, gy: 0, gz: 0 }, none = new Float64Array(K.ROWS);
   const air = { x: none, y: none, z: none, scale: new Float64Array(K.ROWS).fill(1) };
   const start = K.energy(net, line).total, moving = [];
-  for (let i = 0; i < 8; i++) {
+  for (let i = 0; i < 14; i++) {
     let most = 0;
     for (let k = 0; k < 30; k++) { K.step(net, air, line, dt); most = Math.max(most, K.energy(net, line).moving); }
     moving.push(most);
   }
   assert.ok(Math.max(...moving) < start, `the cloth moves with ${Math.max(...moving)} J, and ${start} J were stored`);
-  assert.ok(moving.at(-1) < .02 * start && moving.at(-1) < moving[0], `after four seconds ${moving.at(-1)} J still move`);
+  assert.ok(moving.at(-1) < .02 * start && moving.at(-1) < moving[0], `after seven seconds ${moving.at(-1)} J still move`);
 });
 
 test('she beats to windward but cannot sail straight into the wind', () => {
