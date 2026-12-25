@@ -2003,6 +2003,8 @@ class SailingScene {
       }
       ${global.SailingFoamMap.shader}
       ${global.SailingFoamMap.caps}
+      uniform float foamRows;
+      ${global.SailingFoamMap.rows}
       ${global.TackSlowWake.shader}
       // Mean Fresnel reflectance of a rough surface (Bruneton et al. 2010).
       float roughFresnel(float facing,float sigma){
@@ -2294,7 +2296,16 @@ class SailingScene {
           color=mix(color,froth,cover*thick);
         }
         // From a fresh breeze the foam gathers in thin lines along the wind.
-        if(air.z>7.5&&distanceToEye<240.){
+        if(foamReady>.5&&waterDetail>.6){
+          // The picture of the foam holds the streaks near the boat. Beyond it
+          // lies what a long blow has left there.
+          float beyond=foamRows>0.&&distanceToEye<420.?1.-foamKept(vWorld.xz)*(1.-smoothstep(130.,190.,distanceToEye)):0.;
+          if(beyond>0.){
+            float lies=foamSettled(onFoam,capsHere),net=tornWater(onFoam,4.3,0.).y;
+            float cover=mix(smoothstep(-.6,.6,net-foamLevel(clamp(.8*lies,.001,.9))),.8*lies,smoothstep(40.,150.,distanceToEye))*smoothstep(.02,.10,lies);
+            color=mix(color,vec3(.80,.86,.87)*(.36+.44*sunStrength)*light,cover*.42*beyond*(1.-smoothstep(120.,420.,distanceToEye)));
+          }
+        }else if(air.z>7.5&&distanceToEye<240.){
           // The crests in the sample run across its first axis, so turned a
           // quarter it holds long narrow lines.
           vec2 row=vec2(dot(vWorld.xz+.8*vSlope,vec2(-detailAxis.y,detailAxis.x))*.092,dot(vWorld.xz,detailAxis)*.0426-windChopDrift.x);

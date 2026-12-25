@@ -148,3 +148,28 @@ test('a trail that runs out of the picture does not turn up ahead of the boat',a
   console.log(JSON.stringify(result));
   expect(result.astern).toBeGreaterThan(.2);expect(result.ahead).toBe(0);
 });
+test('a gale gathers the old foam in streaks along the wind, a fresh breeze does not',async({page})=>{
+  await page.goto(game);await page.waitForFunction(()=>window.SAILING_GAME);
+  const result=await page.evaluate(()=>{
+    const {scene,env}=SAILING_GAME,sea=scene.hullWater,P=SailPhysics,map=scene.foamMap;
+    scene.render=()=>{};sea.reflect=()=>{};window.requestAnimationFrame=()=>0;
+    return [9.5,17].map(speed=>{
+      // The wind blows from west to east, along the rows of the picture.
+      const windy={...env,boatId:'laser',speed,direction:270,waveHeight:1,chop:.6,gusts:0,waterCurrentSpeed:0,shelter:false},s=P.createState({boatId:'laser',x:0,y:-13000,theta:0,time:500},windy);
+      SailingWeather.initialize(s,windy);scene.lastTime=-1;sea.actors.clear();map.min=null;
+      const n=map.size||512,frame=()=>{s.time+=1/30;scene.update(s,windy,{marks:[]},1/30,{quality:'high',cameraMode:0});};
+      const read=()=>{const n=map.size,raw=new Uint16Array(n*n*4);scene.renderer.readRenderTargetPixels(map.target,0,0,n,n,raw);return Float32Array.from({length:n*n},(_,i)=>THREE.DataUtils.fromHalfFloat(raw[i*4+1]));};
+      frame();frame();const first=read();for(let i=0;i<30*20;i++)frame();
+      const y=read(),mean=y.reduce((a,b)=>a+b,0)/y.length,lag=m=>Math.round(m/(map.width/n));
+      const alike=(di,dj)=>{let sum=0,all=0;for(let j=0;j<n;j++)for(let i=0;i<n;i++){const a=y[j*n+i]-mean,b=y[(j+dj)%n*n+(i+di)%n]-mean;sum+=a*b;all+=a*a;}return sum/all;};
+      return {speed,along:alike(lag(4),0),across:alike(0,lag(1.3)),atOnce:first.filter(x=>x>.1).length/first.length,later:y.filter(x=>x>.1).length/y.length,rows:map.uniforms.foamRows.value};
+    });
+  });
+  console.log(JSON.stringify(result));
+  const [breeze,gale]=result;
+  expect(breeze.rows).toBe(0);expect(gale.rows).toBe(1);
+  // Four metres along the wind the foam is more alike than a good metre across it.
+  expect(gale.along/gale.across).toBeGreaterThan(2*breeze.along/breeze.across);
+  // New water has foam on it from the first moment, about as much as later on.
+  expect(gale.atOnce).toBeGreaterThan(.4*gale.later);expect(gale.atOnce).toBeLessThan(2.5*gale.later);
+});

@@ -22,6 +22,10 @@ const STATIONS=16,MAX_CORNERS=2600;
 // What a breaking crest leaves behind: how much of the water it covers, the
 // share of the sea that must break before it is worth drawing, and how often.
 const CAPS={left:.52,least:.0006,every:3,cells:44};
+// A strong wind sets the water turning in long rolls along itself, and the foam
+// gathers where they meet and sink. It begins at Beaufort 7, 14 m/s ten metres
+// up, and the streaks are well marked at 8. The wind here is given lower down.
+const rowsAt=speed=>smooth(10.5,15.5,speed);
 
 /* One tile of torn water without any direction. Red and green are normally
    distributed, so the height that a given share of the sea exceeds is known:
@@ -59,7 +63,7 @@ class FoamMap{
   constructor(scene){
     this.scene=scene;const T=this.T=scene.T,gl=scene.renderer;
     this.able=gl.capabilities.isWebGL2&&(gl.extensions.has('EXT_color_buffer_float')||gl.extensions.has('EXT_color_buffer_half_float'));
-    this.uniforms={foamMap:{value:null},foamTile:{value:null},foamFrame:{value:new T.Vector4()},foamReady:{value:0},foamDrift:{value:new T.Vector2()}};
+    this.uniforms={foamMap:{value:null},foamTile:{value:null},foamFrame:{value:new T.Vector4()},foamReady:{value:0},foamRows:{value:0},foamDrift:{value:new T.Vector2()}};
     this.drift={x:0,z:0};this.min=null;this.time=null;this.trail=new Map();
     this.position=new Float32Array(MAX_CORNERS*2);this.amount=new Float32Array(MAX_CORNERS*4);this.across=new Float32Array(MAX_CORNERS*3);
     this.index=new Uint16Array(MAX_CORNERS*3);this.corners=this.indices=0;
@@ -102,13 +106,14 @@ class FoamMap{
     if(this.stage)return;
     this.stage=new T.Scene();this.eye=new T.Camera();
     const noise=this.uniforms.foamTile,shared=this.shared={noise,width:{value:width},from:{value:new T.Vector2()},before:{value:new T.Vector2()},
-      base:{value:new T.Vector2()},fade:{value:new T.Vector4()},hullAt:{value:new T.Vector4()},hullSize:{value:new T.Vector2()},hull:{value:Array.from({length:STATIONS},()=>new T.Vector2())}};
+      base:{value:new T.Vector2()},whole:{value:new T.Vector2()},foamTile:noise,foamRows:this.uniforms.foamRows,detailAxis:this.scene.waterUniforms.detailAxis,fade:{value:new T.Vector4()},hullAt:{value:new T.Vector4()},hullSize:{value:new T.Vector2()},hull:{value:Array.from({length:STATIONS},()=>new T.Vector2())}};
     // Multiplies what lies there: it fades, and it is wiped where the picture
     // reaches new water and where the hull now is.
     this.wipe=new T.Mesh(new T.PlaneGeometry(2,2),new T.ShaderMaterial({uniforms:shared,depthTest:false,depthWrite:false,
       blending:T.CustomBlending,blendEquation:T.AddEquation,blendSrc:T.ZeroFactor,blendDst:T.SrcColorFactor,blendSrcAlpha:T.ZeroFactor,blendDstAlpha:T.SrcAlphaFactor,
       vertexShader:'varying vec2 at;void main(){at=uv;gl_Position=vec4(position.xy,0.,1.);}',
-      fragmentShader:`varying vec2 at;uniform sampler2D noise;uniform float width;uniform vec2 from,before,base,hullSize;uniform vec4 fade,hullAt;uniform vec2 hull[${STATIONS}];
+      fragmentShader:`varying vec2 at;uniform sampler2D noise,foamTile;uniform float width,foamRows;uniform vec2 from,before,base,whole,hullSize,detailAxis;uniform vec4 fade,hullAt;uniform vec2 hull[${STATIONS}];
+        ${rows}
         void main(){
           vec2 q=at*width;q+=step(q,from-.0001)*width;
           vec2 was=q-before;if(min(was.x,was.y)<0.||max(was.x,was.y)>width){gl_FragColor=vec4(0.);return;}
@@ -117,7 +122,9 @@ class FoamMap{
             if(p.x>=a.x&&p.x<b.x&&abs(p.y)<mix(a.y,b.y,(p.x-a.x)/max(.001,b.x-a.x))-.10){gl_FragColor=vec4(0.,0.,0.,1.);return;}}
           // It thins out in patches, so holes open in it.
           float uneven=1.+.34*(texture2D(noise,(q+base)/11.3,1.).x*2.-1.)*3.2;
-          gl_FragColor=pow(fade,vec4(clamp(uneven,.45,1.9)));
+          vec4 speed=vec4(clamp(uneven,.45,1.9));
+          if(foamRows>0.)speed.y/=foamHeld(q+whole);
+          gl_FragColor=pow(fade,speed);
         }`}));
     const g=new T.InstancedBufferGeometry();g.instanceCount=4;
     const attribute=(name,array,n)=>{const a=new T.BufferAttribute(array,n).setUsage(T.DynamicDrawUsage);g.setAttribute(name,a);return a;};
@@ -146,28 +153,32 @@ class FoamMap{
     for(let j=0;j<=n;j++)for(let i=0;i<=n;i++)at.push(i/n,j/n,0);
     for(let j=0;j<n;j++)for(let i=0;i<n;i++){const a=j*(n+1)+i;index.push(a,a+1,a+n+2,a,a+n+2,a+n+1);}
     g.setAttribute('position',new T.Float32BufferAttribute(at,3));g.setAttribute('cell',new T.InstancedBufferAttribute(new Float32Array([0,0,1,0,0,1,1,1]),2));g.setIndex(index);
-    this.capsAt={value:new T.Vector2()};
-    const mesh=new T.Mesh(g,new T.ShaderMaterial({uniforms:{...this.scene.waterUniforms,width:shared.width,from:shared.from,capsAt:this.capsAt},depthTest:false,depthWrite:false,side:T.DoubleSide,
+    this.capsAt={value:new T.Vector2()};this.seenFrom={value:new T.Vector2()};this.seen=null;
+    const mesh=new T.Mesh(g,new T.ShaderMaterial({uniforms:{...this.scene.waterUniforms,width:shared.width,from:shared.from,capsAt:this.capsAt,seenFrom:this.seenFrom},depthTest:false,depthWrite:false,side:T.DoubleSide,
       blending:T.CustomBlending,blendEquation:T.MaxEquation,blendSrc:T.OneFactor,blendDst:T.OneFactor,blendEquationAlpha:T.MaxEquation,blendSrcAlpha:T.OneFactor,blendDstAlpha:T.OneFactor,
-      vertexShader:`uniform float time,sea,windSpeed,windDirection,gustStrength,width;uniform vec2 from,capsAt;attribute vec2 cell;
-        varying vec2 at,tilt;varying vec3 crest;
+      vertexShader:`uniform float time,sea,windSpeed,windDirection,gustStrength,width;uniform vec2 from,capsAt,seenFrom;attribute vec2 cell;
+        varying vec2 at,tilt,within;varying vec3 crest;
         ${root.SailingWind.shader}
         ${this.scene.waveShader}
         void main(){
           vec2 low=mix(from,vec2(width),cell),high=mix(vec2(width),from+width,cell),q=mix(low,high,position.xy);
           at=q+capsAt;float d=seaDepth(at);
           vec4 w=waveAtDepth(at,vec2(1.,0.),vec2(width/${n}.*.6),waveShelterEnabled>.5?d:40.);
-          tilt=w.yz;crest=vec3(w.w,w.x,localWind(at).z);
+          tilt=w.yz;crest=vec3(w.w,w.x,localWind(at).z);within=q-seenFrom;
           gl_Position=vec4((q/width-cell)*2.-1.,0.,1.);
         }`,
-      fragmentShader:`varying vec2 at,tilt;varying vec3 crest;uniform sampler2D shortSea0,shortSea1,rippleNormals;uniform vec2 detailAxis;uniform vec4 windChopDrift;uniform vec3 whitecap;
+      fragmentShader:`varying vec2 at,tilt,within;varying vec3 crest;uniform sampler2D shortSea0,shortSea1,rippleNormals,foamTile;uniform vec2 detailAxis,foamDrift;uniform float width,foamRows;uniform vec4 windChopDrift;uniform vec3 whitecap;
         ${caps}
+        ${rows}
         void main(){
           float share=capShare(crest.z);if(share<.0001)discard;
           vec2 carried=at-.55*tilt;
           float fallen=smoothstep(.32,1.05,capBreaking(at,share,crest.x,crest.y,vec2(texture2D(shortSea0,carried/41.3,-.5).w,texture2D(shortSea1,carried/9.7,-.7).w),0.));
-          if(fallen<.01)discard;
-          gl_FragColor=vec4(0.,${CAPS.left}*fallen,0.,0.);
+          fallen*=${CAPS.left};
+          // Water that has just come into the picture has been broken over before.
+          if(min(within.x,within.y)<0.||max(within.x,within.y)>width)fallen=max(fallen,foamSettled(at-foamDrift,share));
+          if(fallen<.005)discard;
+          gl_FragColor=vec4(0.,fallen,0.,0.);
         }`}));
     mesh.frustumCulled=false;mesh.renderOrder=2;return mesh;
   }
@@ -227,7 +238,8 @@ class FoamMap{
 
     const u=this.shared,own=boats.find(b=>b.fx.local)||boats[0];
     u.width.value=W;u.from.value.set(min.x-this.base.x,min.z-this.base.z);u.before.value.set(before.x-this.base.x,before.z-this.base.z);
-    u.base.value.set(this.base.x%4096,this.base.z%4096);u.fade.value.set(...FADE.map(t=>Math.exp(-dt/t)));
+    this.uniforms.foamRows.value=rowsAt(env?.speed??0)*(this.scene.waterUniforms.detailShare?.value??1);
+    u.whole.value.set(this.base.x,this.base.z);u.base.value.set(this.base.x%4096,this.base.z%4096);u.fade.value.set(...FADE.map(t=>Math.exp(-dt/t)));
     // A hull in the air wipes nothing off the water below it.
     u.hullSize.value.set(0,0);
     if(own&&!own.actor.isFoiler){
@@ -235,7 +247,8 @@ class FoamMap{
       u.hullAt.value.set(own.s.x-this.drift.x-this.base.x,-own.s.y-this.drift.z-this.base.z,a.fx,-a.fy);u.hullSize.value.set(x0,x1);
       for(let i=0;i<STATIONS;i++){const x=mix(x0,x1,i/(STATIONS-1));u.hull.value[i].set(x,own.actor.halfBeamAt(x));}
     }
-    if(this.caps){this.turn=((this.turn||0)+1)%CAPS.every;this.caps.visible=caps&&(!this.turn||fresh);this.capsAt.value.set(this.base.x+this.drift.x,this.base.z+this.drift.z);}
+    if(this.caps){this.turn=((this.turn||0)+1)%CAPS.every;this.caps.visible=caps&&(!this.turn||fresh);this.capsAt.value.set(this.base.x+this.drift.x,this.base.z+this.drift.z);
+      if(this.caps.visible){const seen=!fresh&&this.seen||{x:1e9,z:1e9};this.seenFrom.value.set(seen.x-this.base.x,seen.z-this.base.z);this.seen={...min};}}
     for(const attribute of this.attributes){attribute.clearUpdateRanges?.();attribute.addUpdateRange?.(0,this.corners*attribute.itemSize);attribute.needsUpdate=true;}
     const geometry=this.lay.geometry;geometry.index.clearUpdateRanges?.();geometry.index.addUpdateRange?.(0,this.indices);geometry.index.needsUpdate=true;geometry.setDrawRange(0,this.indices);
     this.lay.visible=this.indices>0;
@@ -370,6 +383,24 @@ const caps=`
     return crestOf-(level*.75-.34-.06*lost);
   }
 `;
+// Where the foam gathers in a strong wind, and what lies on water that has been
+// broken over for a long time. The place is counted with the drifting water.
+const rows=`
+  // How many times longer foam lives here than on an even sea: in the streaks
+  // it is held together, and between them it is swept away.
+  float foamHeld(vec2 p){
+    // Each repeat across the wind lies further along it, so none looks like the last.
+    vec2 q=vec2(dot(p,vec2(-detailAxis.y,detailAxis.x)),dot(p,detailAxis));
+    float row=(texture2D(foamTile,vec2(q.x/19.,(q.y+4.63*q.x)/230.)).x*2.-1.)*3.2;
+    return clamp(exp(foamRows*(2.3*row-1.2)),.08,5.);
+  }
+  // A crest breaks over any one place at random, about once in 2/share
+  // seconds, so the time since the last one follows an exponential law.
+  float foamSettled(vec2 p,float share){
+    float chance=(texture2D(foamTile,p/27.+.37).x*2.-1.)*3.2,u=1./(1.+exp(-1.7*chance));
+    return ${CAPS.left}*pow(max(u,.0001),2./(max(share,.0001)*${FADE[1]}.*foamHeld(p)));
+  }
+`;
 // Read by the sea. `laid` is what the picture holds at this point.
 const shader=`
   uniform sampler2D foamMap,foamTile;uniform vec4 foamFrame;uniform vec2 foamDrift;uniform float foamReady;
@@ -426,5 +457,5 @@ const lift=`
     return vec3(h,(foamRise(p+vec2(e,0.))-h)/e,(foamRise(p+vec2(0.,e))-h)/e)*(1.-smoothstep(45.,70.,away));
   }
 `;
-root.SailingFoamMap={FoamMap,shader,caps,lift,SIZES};
+root.SailingFoamMap={FoamMap,shader,caps,rows,lift,SIZES,rowsAt};
 })(globalThis);
