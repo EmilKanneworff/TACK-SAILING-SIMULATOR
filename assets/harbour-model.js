@@ -834,7 +834,7 @@
    return out.mesh(shared,'Pæle og fortøjede både');
   };
   const small=()=>{const out=writer(T);for(const make of fittings)make(out);furnish(T,out,port,quays,heightAt);fittings.length=0;return out.mesh(shared,'Udstyr, kviste og biler');};
-  const streets=()=>town&&g.TackTownStreets?g.TackTownStreets.build(T,port,g.SailingTown.height):[];
+  const streets=()=>town&&g.TackTownStreets?g.TackTownStreets.build(T,port,g.SailingTown.height):null;
   const trees=planted;planted=[];
   return {parts,middle,small,streets,trees};
  }

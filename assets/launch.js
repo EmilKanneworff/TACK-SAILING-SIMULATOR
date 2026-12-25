@@ -36,7 +36,7 @@
   <div class="launch-depth" role="meter" aria-label="Hvor meget båden flyder" aria-valuemin="0" aria-valuemax="100"><div><i></i></div><span></span></div>
   <div class="launch-gear" role="group" aria-label="Udstyr">${GEAR.map(([id,name,,,key])=>`<button type="button" data-gear="${id}"><span>${name}</span><em></em><kbd>${key}</kbd></button>`).join('')}</div>
 </div>
-<div class="launch-foot"><button type="button" data-do="view"><span></span> <kbd>C</kbd></button><button type="button" data-do="lines">Hjælpelinjer</button><button type="button" data-do="tips">Tip</button><button type="button" data-do="park">Parkér bilen <kbd>P</kbd></button><button type="button" data-do="again">Sæt tilbage <kbd>R</kbd></button><button type="button" data-do="skip">Direkte i vandet</button></div>
+<div class="launch-foot"><button type="button" data-do="view"><span></span> <kbd>C</kbd></button><button type="button" data-do="lines">Hjælpelinjer</button><button type="button" data-do="brake">Håndbremse</button><button type="button" data-do="tips">Tip</button><button type="button" data-do="park">Parkér bilen <kbd>P</kbd></button><button type="button" data-do="again">Sæt tilbage <kbd>R</kbd></button><button type="button" data-do="skip">Direkte i vandet</button></div>
 <div class="launch-drive"><button type="button" data-hold="ArrowLeft" aria-label="Styr til venstre. Hold nede">←</button><button type="button" data-hold="ArrowRight" aria-label="Styr til højre. Hold nede">→</button><button type="button" data-hold="ArrowDown">↓ Bak</button><button type="button" data-hold="ArrowUp">↑ Frem</button></div>`;
   // What the reversing camera shows on top of the picture.
   const GUIDE=`<svg><path class="far"/><path class="mid"/><path class="close"/><path class="marks"/></svg><p><b>Bakkamera</b><span class="bend"></span><span class="depth"></span></p>`;
@@ -47,13 +47,13 @@
       this.api=api;this.view=0;this.past=false;this.fetched=null;this.ask={};this.blend=0;this.facing=0;this.ahead=0;this.calm=0;this.wind=0;this.down={};this.seen={};this.tip={id:null,since:0,until:0};
       const box=this.box=document.createElement('section');box.id='launchPanel';box.className='glass';box.hidden=true;box.setAttribute('aria-label','Bil og trailer');box.innerHTML=PANEL;document.getElementById('hud').append(box);
       const q=s=>box.querySelector(s);this.el={act:q('.launch-act'),also:q('.also'),actText:q('.launch-act span'),ring:q('.launch-act i'),swap:q('.launch-swap'),swapText:q('.launch-swap span'),tip:q('.launch-tip'),
-        car:q('.car'),trailer:q('.trailer'),boat:q('.boat'),slip:q('.slip'),town:q('.town'),way:q('.launch-way'),turn:q('.launch-plan .turn'),plan:q('.launch-plan'),depth:q('.launch-depth'),level:q('.launch-depth i'),load:q('.launch-depth span'),view:q('[data-do=view] span'),lines:q('[data-do=lines]'),tips:q('[data-do=tips]'),park:q('[data-do=park]'),
+        car:q('.car'),trailer:q('.trailer'),boat:q('.boat'),slip:q('.slip'),town:q('.town'),way:q('.launch-way'),turn:q('.launch-plan .turn'),plan:q('.launch-plan'),depth:q('.launch-depth'),level:q('.launch-depth i'),load:q('.launch-depth span'),view:q('[data-do=view] span'),lines:q('[data-do=lines]'),tips:q('[data-do=tips]'),park:q('[data-do=park]'),stop:q('[data-do=brake]'),
         gear:q('.gear b'),speed:q('.gear output'),lamp:q('.lamps .park'),four:q('.lamps .four'),bend:q('.lamps .bend')};
       this.gear=GEAR.map(([id,,on,off])=>{const b=q(`[data-gear=${id}]`);return {id,on,off,button:b,word:b.querySelector('em')};});
       const guide=this.guides=document.createElement('div');guide.id='launchGuide';guide.hidden=true;guide.innerHTML=GUIDE;document.getElementById('hud').prepend(guide);
       this.lines={svg:guide.querySelector('svg'),far:guide.querySelector('.far'),mid:guide.querySelector('.mid'),close:guide.querySelector('.close'),marks:guide.querySelector('.marks'),bend:guide.querySelector('.bend'),depth:guide.querySelector('.depth')};
       for(const b of box.querySelectorAll('[data-hold]'))api.holdKey(b,b.dataset.hold);
-      const does={swap:()=>this.swap(),view:()=>this.turnView(),lines:()=>api.keep('launchLines',!api.kept('launchLines')),tips:()=>api.keep('launchTips',!api.kept('launchTips')),park:()=>this.do('park'),again:()=>api.restart(),skip:()=>this.skip()};
+      const does={swap:()=>this.swap(),view:()=>this.turnView(),lines:()=>api.keep('launchLines',!api.kept('launchLines')),tips:()=>api.keep('launchTips',!api.kept('launchTips')),park:()=>this.do('park'),brake:()=>this.use('brake'),again:()=>api.restart(),skip:()=>this.skip()};
       for(const b of box.querySelectorAll('[data-do]'))b.onclick=()=>{does[b.dataset.do]();api.focusSea();};
       for(const {id,button} of this.gear){
         if(id!=='in'&&id!=='out'){button.onclick=()=>{this.use(id);api.focusSea();};continue;}
@@ -192,7 +192,7 @@
       set(e.actText,t.work?DOING[t.work.id]||'':offer?offer.id==='rescue'&&!t.car.stalled&&!t.hitched?'Træk traileren op':offer.id==='free'&&t.strap.lash?'Slip båden igen':OFFER[offer.id]:'');
       e.ring.style.width=t.work?100*(1-t.work.left/t.work.whole)+'%':'0';
       set(e.swapText,reach?on?'Skift til båden':'Skift til bilen':on?'Båden er for langt væk':'Bilen er for langt væk');flag(e.swap,'far',!reach);
-      e.lines.setAttribute('aria-pressed',String(this.api.kept('launchLines')));e.tips.setAttribute('aria-pressed',String(this.api.kept('launchTips')));flag(e.park,'far',W.ACTS.park.why(t,s));e.park.disabled=!!t.home;
+      e.lines.setAttribute('aria-pressed',String(this.api.kept('launchLines')));e.tips.setAttribute('aria-pressed',String(this.api.kept('launchTips')));flag(e.park,'far',W.ACTS.park.why(t,s));e.park.disabled=!!t.home;e.stop.setAttribute('aria-pressed',String(t.car.park));
       const states={lashings:t.lashed,strap:t.strap.on,in:t.strap.way>0,out:t.strap.way<0,line:t.line.on,engines:t.tilted,hitch:t.hitched,brake:t.car.park};
       for(const g of this.gear){const v=states[g.id],b=g.button;if(b.getAttribute('aria-pressed')!==String(v))b.setAttribute('aria-pressed',String(v));set(g.word,g.id==='engines'&&!v&&t.started?'Kører':v?g.on:g.off);
         flag(b,'far',W.ACTS[g.id]?.why(t,s));if(g.id==='engines')b.hidden=!W.TRAILERS[t.id].tilts;}

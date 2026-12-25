@@ -21,7 +21,7 @@ async function open(page, { land = true, boat = 'rib', difficulty = 'easy' } = {
     const set = (id, value) => { const e = document.getElementById(id); e.value = value; e.onchange(); };
     set('introBoat', boat); set('introDifficulty', difficulty);
   }, { boat, difficulty });
-  if (land) await page.selectOption('#introLaunch', 'land');
+  if (land) await page.selectOption('#introLaunch', land === true ? 'land' : land);
   await page.click('#startButton');
   return errors;
 }
@@ -286,6 +286,24 @@ test.describe('on a phone', () => {
     await page.locator('.launch-act').tap(); await expect.poll(async () => (await tow(page)).aboard, { timeout: 20000 }).toBe(false);
     // The winch runs while the thumb is on it.
     await onRamp(page, -12, { lashed: false }); await down(await middle('[data-gear=out]')); await expect.poll(async () => (await tow(page)).way).toBe(-1); await up(); await expect.poll(async () => (await tow(page)).way).toBe(0);
+    expect(errors).toEqual([]);
+  });
+  for (const [width, height] of [[390, 844], [844, 390]]) test(`up in the town a thumb lets the hand brake go and drives, ${width} wide`, async ({ page }) => {
+    await page.setViewportSize({ width, height });
+    const errors = await open(page, { land: 'town' });
+    await expect(page.locator('#launchPanel')).toHaveClass(/driving/);
+    const whole = await page.locator('#launchPanel').boundingBox(), parts = await page.locator('#launchPanel :is(button, .launch-plan, .launch-now, .launch-dash):visible').all(), boxes = await Promise.all(parts.map(q => q.boundingBox()));
+    expect(whole.x).toBeGreaterThanOrEqual(0); expect(whole.x + whole.width).toBeLessThanOrEqual(width); expect(whole.y + whole.height).toBeLessThanOrEqual(height);
+    // Nothing lies over anything else, and nothing hangs outside the panel.
+    boxes.forEach((a, i) => {
+      expect(a.x + a.width).toBeLessThanOrEqual(whole.x + whole.width + .5);
+      for (const b of boxes.slice(i + 1)) expect(Math.min(a.x + a.width, b.x + b.width) - Math.max(a.x, b.x) > 1 && Math.min(a.y + a.height, b.y + b.height) - Math.max(a.y, b.y) > 1).toBe(false);
+    });
+    await page.locator('[data-do=brake]').tap(); await expect.poll(async () => (await tow(page)).park).toBe(false);
+    const gas = await page.locator('.launch-drive [data-hold=ArrowUp]').boundingBox(), finger = await page.context().newCDPSession(page);
+    await finger.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: gas.x + gas.width / 2, y: gas.y + gas.height / 2 }] });
+    await expect.poll(async () => (await tow(page)).speed, { timeout: 20000 }).toBeGreaterThan(1);
+    await finger.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
     expect(errors).toEqual([]);
   });
 });

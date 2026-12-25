@@ -187,8 +187,8 @@
       if(built.parts){built.parts.forEach(add);built.parts=null;}
       // The driver of the car sees what stands in his way at any quality.
       const driven=!!s.tow&&!s.tow.aboard,wanted={middle:away<(simple?70:240),small:(!simple||driven)&&away<60};
-      if((driven||!simple)&&away<20&&!built.streetMeshes)(built.streetMeshes=built.streets()).forEach(add);
-      for(const mesh of built.streetMeshes||[])mesh.visible=away<(simple&&!driven?0:160);
+      if((driven||!simple)&&away<20&&built.streetMesh===undefined){built.streetMesh=built.streets();if(built.streetMesh)add(built.streetMesh);}
+      if(built.streetMesh)built.streetMesh.visible=away<(simple&&!driven?0:160);
       for(const name of ['middle','small']){
        if(wanted[name]&&(name==='middle'||built.middleMesh))built[name+'Mesh']||=add(built[name]());
        if(built[name+'Mesh'])built[name+'Mesh'].visible=wanted[name];
