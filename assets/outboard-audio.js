@@ -12,10 +12,8 @@ const RATE=22050;
 const VOICES={
  rib:{seeds:[4711,8121],cylinders:6,base:2400,full:6000,pitch:1,sing:14.5,song:.010,level:1,breath:1},
  jetski:{seeds:[6007],cylinders:4,base:3200,full:8000,pitch:1.5,sing:8,song:.040,level:1.15,breath:1.35},
- // Two banks that never fire quite in turn: the ear hears a bank at a time,
- // and that is the slow beat of a V8. Her pipes end above the water.
- mahogni:{seeds:[3301,9473],cylinders:8,base:1200,full:4800,pitch:.80,sing:3.5,song:.004,level:1.1,breath:1.25,hollow:1.1,edge:.75,
-  strength:[1.30,.46,.54,1.38,.42,1.24,1.18,.50]}
+ // Two V8s, each one in engine-voice.js. Her pipes end at the waterline.
+ mahogni:{engine:'v8',seeds:[3301,9473],full:4800,level:1}
 };
 const clamp=(x,a=0,b=1)=>Math.max(a,Math.min(b,x)),number=x=>Number.isFinite(x)?x:0,mix=(a,b,t)=>a+(b-a)*t;
 const smooth=(a,b,x)=>{x=clamp((x-a)/(b-a));return x*x*(3-2*x);};
@@ -65,7 +63,9 @@ function create(ctx,destination){
   const tone=(type,frequency,to)=>{const o=ctx.createOscillator();o.type=type;o.frequency.value=frequency;o.connect(to);o.start();sources.push(o);return o;};
   const output=ctx.createGain();output.gain.value=0;nodes.push(output);
   const engines=voices.seeds.map((seed,i,all)=>{
-   const side=pan(output,all.length<2?0:i?.28:-.28),body=gain(side),lowpass=filter('lowpass',420,.6,body),hum=filter('peaking',118,1.1,lowpass,7),roar=gain(side),air=filter('bandpass',900,.7,roar),whine=gain(side);
+   const side=pan(output,all.length<2?0:i?.28:-.28);
+   if(voices.engine)return new global.TackEngineVoice.EngineVoice(ctx,side,voices.engine,i);
+   const body=gain(side),lowpass=filter('lowpass',420,.6,body),hum=filter('peaking',118,1.1,lowpass,7),roar=gain(side),air=filter('bandpass',900,.7,roar),whine=gain(side);
    return {body,hum,lowpass,roar,air,whine,motor:loop(strokes(seed,voices),hum,air),gears:tone('triangle',400,whine)};
   });
   const n=rush(),water=gain(output),waterTone=filter('bandpass',900,.45,water),thump=gain(output),thumpTone=filter('lowpass',150,1.6,thump),splash=gain(output),splashTone=filter('bandpass',2300,.5,splash);
@@ -96,7 +96,8 @@ function create(ctx,destination){
   const g=graph,time=number(state.time),speed=Math.hypot(number(state.vx),number(state.vy));
   to(g.output.gain,on,.08);
   g.engines.forEach((voice,i)=>{
-   const e=m.engines[i],rpm=Math.max(300,number(e.rpm)),turns=rpm/voices.full,load=clamp(number(e.load)),free=1-clamp(number(e.wet??1));
+   const e=m.engines[i];if(voices.engine)return voice.update({rpm:number(e.rpm),load:number(e.load),volume:voices.level*(i?.86:1)},t);
+   const rpm=Math.max(300,number(e.rpm)),turns=rpm/voices.full,load=clamp(number(e.load)),free=1-clamp(number(e.wet??1));
    const hunt=1+(1-smooth(.12,.35,turns))*(.013*Math.sin(time*(2.1+i*.4))+.008*Math.sin(time*5.7+i))+.0016*Math.sin(time*(.31+i*.17)+i*2);
    to(voice.motor.playbackRate,rpm/voices.base*hunt,.05);
    // The far engine is a little fainter, so the two never cancel out.
@@ -120,6 +121,7 @@ function create(ctx,destination){
  }
  function stop(){
   if(!graph)return;
+  if(voices.engine)for(const voice of graph.engines)voice.stop();
   for(const source of graph.sources)source.stop();
   for(const node of [...graph.sources,...graph.nodes])node.disconnect();
   graph=null;connected=false;quietAt=0;slam=0;struckAt=-9;

@@ -10,7 +10,7 @@ const { stampHtml } = require('./revision');
 const root = path.resolve(__dirname, '..', process.env.FRONTEND_DIR || '.');
 const port = Number(process.env.FRONTEND_PORT || 5173);
 const built = Boolean(process.env.FRONTEND_DIR);
-const types = { '.html': 'text/html; charset=utf-8', '.webp': 'image/webp', '.png': 'image/png', '.jpg': 'image/jpeg', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8' };
+const types = { '.html': 'text/html; charset=utf-8', '.webp': 'image/webp', '.png': 'image/png', '.jpg': 'image/jpeg', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.mp3': 'audio/mpeg' };
 
 http.createServer((req, res) => {
   let name;
