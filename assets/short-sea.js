@@ -57,49 +57,62 @@
       this.uniforms={shortSea0:{value:null},shortSea1:{value:null},shortSeaDrawn:{value:this.able?1:0},seaWaves0:{value:null},seaWaves1:{value:null},seaWavesDrawn:{value:0}};
       this.pieces=PIECES.map((p,i)=>({...p,index:i,trains:[]}));this.waves=SIDES.map((side,index)=>({side,index}));this.bearing=null;this.time=null;this.size=0;
     }
-    target(size,mips){
-      const T=this.T,t=new T.WebGLRenderTarget(size,size,{type:T.HalfFloatType,format:T.RGBAFormat,depthBuffer:false,generateMipmaps:mips,
+    // Two pieces of one size share a target, so both are drawn in one go.
+    pair(size,mips){
+      const T=this.T,t=new T.WebGLMultipleRenderTargets(size,size,2,{type:T.HalfFloatType,format:T.RGBAFormat,depthBuffer:false,generateMipmaps:mips,
         minFilter:mips?T.LinearMipmapLinearFilter:T.LinearFilter,magFilter:T.LinearFilter,wrapS:T.RepeatWrapping,wrapT:T.RepeatWrapping});
-      if(mips)t.texture.anisotropy=8;
+      if(mips)for(const texture of t.texture)texture.anisotropy=8;
       return t;
     }
     build(size){
       if(this.size===size)return;
       const T=this.T;this.release();this.size=size;
-      this.draft=this.target(size,false);
       // The longest piece has to hold waves a fiftieth of its side.
-      this.wide=this.target(size*2,false);
-      for(const p of this.waves){p.target=this.target(size*2,true);this.uniforms['seaWaves'+p.index].value=p.target.texture;}
-      for(const p of this.pieces){p.target=this.target(size,true);this.uniforms['shortSea'+p.index].value=p.target.texture;}
+      this.near={draft:this.pair(size,false),drawn:this.pair(size,true)};this.far={draft:this.pair(size*2,false),drawn:this.pair(size*2,true)};
+      for(const n of [0,1]){this.uniforms['shortSea'+n].value=this.near.drawn.texture[n];this.uniforms['seaWaves'+n].value=this.far.drawn.texture[n];}
       if(!this.sum){
-        const vertexShader='varying vec2 at;void main(){at=uv;gl_Position=vec4(position.xy,0.,1.);}',plain={depthTest:false,depthWrite:false,blending:T.NoBlending};
-        this.sum=new T.ShaderMaterial({...plain,uniforms:{count:{value:0},train:{value:Array.from({length:TRAINS},()=>new T.Vector4())}},vertexShader,fragmentShader:`
-          varying vec2 at;uniform int count;uniform vec4 train[${TRAINS}];
-          void main(){
+        const vertexShader='out vec2 at;void main(){at=uv;gl_Position=vec4(position.xy,0.,1.);}',plain={glslVersion:T.GLSL3,depthTest:false,depthWrite:false,blending:T.NoBlending};
+        const two=make=>({value:[make(),make()]}),number=()=>0,drawn='in vec2 at;layout(location=0) out highp vec4 first;layout(location=1) out highp vec4 second;';
+        this.sum=new T.ShaderMaterial({...plain,uniforms:{counts:{value:[0,0]},train:{value:Array.from({length:2*TRAINS},()=>new T.Vector4())}},vertexShader,fragmentShader:`
+          ${drawn}uniform int counts[2];uniform vec4 train[${2*TRAINS}];
+          vec4 raised(int from,int to){
             float h=0.;vec2 d=vec2(0.);
-            for(int n=0;n<${TRAINS};n++){if(n>=count)break;vec4 w=train[n];
+            for(int n=from;n<to;n++){vec4 w=train[n];
               float q=6.28318530718*fract(dot(w.xy,at))+w.z;
               h+=w.w*sin(q);d+=w.w*cos(q)*w.xy/max(1.,length(w.xy));}
             // The water moves towards the crests: x = x0 + d.
-            gl_FragColor=vec4(d,h,1.);
-          }`});
-        this.fold=new T.ShaderMaterial({...plain,uniforms:{draft:{value:null},texel:{value:0},side:{value:1},pull:{value:CHOPPY},lift:{value:1},folds:{value:1}},vertexShader,fragmentShader:`
-          varying vec2 at;uniform sampler2D draft;uniform float texel,side,pull,lift,folds;
-          void main(){
+            return vec4(d,h,1.);
+          }
+          void main(){first=raised(0,counts[0]);second=raised(${TRAINS},${TRAINS}+counts[1]);}`});
+        // Side in metres, pull, lift and folds of each piece.
+        this.fold=new T.ShaderMaterial({...plain,uniforms:{draft0:{value:null},draft1:{value:null},texel:{value:0},piece:two(()=>new T.Vector4())},vertexShader,fragmentShader:`
+          ${drawn}uniform sampler2D draft0,draft1;uniform float texel;uniform vec4 piece[2];
+          vec4 folded(sampler2D draft,float side,float pull,float lift,float folds){
             vec2 x=at;
-            for(int i=0;i<4;i++)x+=.8*(at-pull*texture2D(draft,x).xy/side-x);
-            vec3 e=texture2D(draft,x+vec2(texel,0.)).xyz,w=texture2D(draft,x-vec2(texel,0.)).xyz;
-            vec3 s=texture2D(draft,x+vec2(0.,texel)).xyz,n=texture2D(draft,x-vec2(0.,texel)).xyz;
+            for(int i=0;i<4;i++)x+=.8*(at-pull*texture(draft,x).xy/side-x);
+            vec3 e=texture(draft,x+vec2(texel,0.)).xyz,w=texture(draft,x-vec2(texel,0.)).xyz;
+            vec3 s=texture(draft,x+vec2(0.,texel)).xyz,n=texture(draft,x-vec2(0.,texel)).xyz;
             float scale=.5/(texel*side);vec3 a=(e-w)*scale,b=(s-n)*scale;
             // How much the moved water is squeezed together here.
             float xx=1.+pull*a.x,yy=1.+pull*b.y,xy=pull*.5*(a.y+b.x),squeeze=max(.22,xx*yy-xy*xy);
             vec2 slope=vec2(yy*a.z-xy*b.z,xx*b.z-xy*a.z)/squeeze;
-            gl_FragColor=vec4(slope,(1.-xx*yy+xy*xy)*folds,texture2D(draft,x).z*lift);
+            return vec4(slope,(1.-xx*yy+xy*xy)*folds,texture(draft,x).z*lift);
+          }
+          void main(){
+            first=folded(draft0,piece[0].x,piece[0].y,piece[0].z,piece[0].w);
+            second=folded(draft1,piece[1].x,piece[1].y,piece[1].z,piece[1].w);
           }`});
         const cover=new T.BufferGeometry();cover.setAttribute('position',new T.Float32BufferAttribute([-1,-1,0,3,-1,0,-1,3,0],3));cover.setAttribute('uv',new T.Float32BufferAttribute([0,0,2,0,0,2],2));
         this.quad=new T.Mesh(cover,this.sum);this.quad.frustumCulled=false;this.camera=new T.Camera();
       }
       this.time=null;
+    }
+    // Both passes for two pieces, whose trains and shape stand in the uniforms.
+    draw({draft,drawn}){
+      const {renderer,quad,camera}=this,u=this.fold.uniforms;
+      quad.material=this.sum;renderer.setRenderTarget(draft);renderer.render(quad,camera);
+      u.draft0.value=draft.texture[0];u.draft1.value=draft.texture[1];u.texel.value=1/draft.width;
+      quad.material=this.fold;renderer.setRenderTarget(drawn);renderer.render(quad,camera);
     }
     // New trains fade in where old ones have faded out, when the wind turns.
     choose(bearing,reset){
@@ -116,16 +129,15 @@
     // The trains of the physics as they stand at this instant: for each piece a
     // list of whole waves east and south to a side, phase and height.
     raise(lists){
-      const {renderer,quad}=this,sum=this.sum.uniforms,u=this.fold.uniforms;
-      for(const p of this.waves){
-        const list=lists?.[p.index]??[],count=Math.min(TRAINS,list.length);
-        if(!count&&p.flat)continue;p.flat=!count;
-        for(let n=0;n<count;n++)sum.train.value[n].set(...list[n]);
-        sum.count.value=count;quad.material=this.sum;renderer.setRenderTarget(this.wide);renderer.render(quad,this.camera);
-        u.draft.value=this.wide.texture;u.texel.value=1/this.wide.width;u.side.value=p.side;u.pull.value=1;u.lift.value=1;u.folds.value=1;
-        quad.material=this.fold;renderer.setRenderTarget(p.target);renderer.render(quad,this.camera);
-      }
+      const {counts,train}=this.sum.uniforms,any=!!(lists?.[0]?.length||lists?.[1]?.length);
       this.uniforms.seaWavesDrawn.value=lists?1:0;
+      if(!any&&this.level)return;this.level=!any;
+      for(const p of this.waves){
+        const list=lists?.[p.index]??[],count=counts.value[p.index]=Math.min(TRAINS,list.length);
+        for(let n=0;n<count;n++)train.value[p.index*TRAINS+n].set(...list[n]);
+        this.fold.uniforms.piece.value[p.index].set(p.side,1,1,1);
+      }
+      this.draw(this.far);
     }
     // `bearing` is the way the wind blows, from east towards south, at `speed`.
     update(time,bearing,size,speed=8,sea=null){
@@ -134,25 +146,26 @@
       const reset=this.time==null||Math.abs(time-this.time)>4;if(!reset&&time===this.time)return;
       this.choose(bearing,reset);
       const dt=reset?0:Math.max(0,time-this.time),ease=1-Math.exp(-dt/1.6);this.time=time;
-      const {renderer,quad}=this,before=renderer.getRenderTarget(),xr=renderer.xr.enabled,shadows=renderer.shadowMap.autoUpdate;
+      const {renderer}=this,before=renderer.getRenderTarget(),xr=renderer.xr.enabled,shadows=renderer.shadowMap.autoUpdate;
       renderer.xr.enabled=false;renderer.shadowMap.autoUpdate=false;
       this.raise(sea);
+      const {counts,train}=this.sum.uniforms;
       for(const p of this.pieces){
         p.trains=p.trains.filter(w=>w.goal||w.now*w.number>.002);
         while(p.waiting.length&&p.trains.length<TRAINS)p.trains.push(p.waiting.pop());
-        let height=0;const list=this.sum.uniforms.train.value;
-        for(let n=0;n<TRAINS;n++){
-          const w=p.trains[n];if(!w){list[n].set(0,0,0,0);continue;}
+        let height=0;const count=counts.value[p.index]=p.trains.length;
+        for(let n=0;n<count;n++){
+          const w=p.trains[n];
           w.now+=(w.goal-w.now)*ease;height+=w.now*w.now/2;
-          list[n].set(w.i,w.j,(w.phase-Math.sqrt(G*w.number*(1+(w.number/363)**2))*time)%TAU,w.now);
+          train.value[p.index*TRAINS+n].set(w.i,w.j,(w.phase-Math.sqrt(G*w.number*(1+(w.number/363)**2))*time)%TAU,w.now);
         }
-        this.sum.uniforms.count.value=TRAINS;quad.material=this.sum;renderer.setRenderTarget(this.draft);renderer.render(quad,this.camera);
-        const u=this.fold.uniforms;u.draft.value=this.draft.texture;u.texel.value=1/size;u.side.value=p.side;u.pull.value=pullFor(p.index,speed);u.lift.value=1/Math.max(1e-4,Math.sqrt(height));u.folds.value=CHOPPY/u.pull.value;
-        quad.material=this.fold;renderer.setRenderTarget(p.target);renderer.render(quad,this.camera);
+        const pull=pullFor(p.index,speed);
+        this.fold.uniforms.piece.value[p.index].set(p.side,pull,1/Math.max(1e-4,Math.sqrt(height)),CHOPPY/pull);
       }
+      this.draw(this.near);
       renderer.setRenderTarget(before);renderer.xr.enabled=xr;renderer.shadowMap.autoUpdate=shadows;
     }
-    release(){this.draft?.dispose();this.wide?.dispose();for(const p of [...this.pieces,...this.waves]){p.target?.dispose();p.flat=false;}this.size=0;}
+    release(){for(const pieces of [this.near,this.far])if(pieces){pieces.draft.dispose();pieces.drawn.dispose();}this.near=this.far=null;this.level=false;this.size=0;}
     dispose(){this.release();this.sum?.dispose();this.fold?.dispose();this.quad?.geometry.dispose();}
   }
   const near=PIECES.map(p=>p.side.toFixed(1)),far=SIDES.map(side=>side.toFixed(1));
