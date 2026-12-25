@@ -563,6 +563,12 @@ const DEFAULT_ENV=Object.freeze({speed:5,direction:0,gusts:.20,waves:.35,autoBal
     latest=profile?.wind?{time,profile,scale:env.waveCurrent,rate:env.waveCurrentRate,component:env.waveComponent,shelter:env.shelter,water}:null;
     return water;
   }
+  // Everything about the water at one point of a hull. The hull has asked for
+  // the same instant all along, so most of the work is done.
+  function waterAt(x,y,time,env,depth){
+    const water=waterForInstant(time,env);
+    return water?water.sample(x,y,time,env,depth):waveAt(x,y,time,env,depth);
+  }
   function instantWater(time,env){
     const prepared=waveContext(time,env);
     const settled=!prepared.flat&&prepared.blend===1&&prepared.component<0&&prepared.to.managed;
@@ -802,7 +808,7 @@ function waterContact(s,p,env,joint){
  const a=axes(s.theta),q=bodyOffset(s,p),motion=pointMotion(s,q,a);
  const wp={x:s.x+q.f*a.fx+q.r*a.rx,y:s.y+q.f*a.fy+q.r*a.ry,z:(s.heave||0)+q.up};
  if(joint){const j=bodyOffset(s,joint);motion.x+=j.f*a.fx+j.r*a.rx;motion.y+=j.f*a.fy+j.r*a.ry;motion.z+=j.up;}
- const w=waveAt(wp.x,wp.y,s.time,env,Math.max(0,-wp.z));
+ const w=waterAt(wp.x,wp.y,s.time,env,Math.max(0,-wp.z));
  const depth=w.height-wp.z,closing=w.velocity+w.dx*motion.x+w.dy*motion.y-motion.z;
  const water=waterVelocity(s,w);
  const entry=smooth(-.04,.04,depth)*(1-smooth(.09,.23,depth));
@@ -986,7 +992,7 @@ function hullResistance(s,c,a,env,rigWet,planingSupport,waterInertia){
  let f=0,roll=cross.roll,pitch=0,yaw=cross.yaw,skinF=0,ownWaveF=0,fastest=0;
  for(const p of cross.longitudinal){
   const q=bodyOffset(s,p),point=bodyPoint(s,p),velocity=pointMotion(s,q,a);
-  const w=waveAt(point.x,point.y,s.time,env,Math.max(0,-point.z));
+  const w=waterAt(point.x,point.y,s.time,env,Math.max(0,-point.z));
   const water=waterVelocity(s,w),u=velocity.f-water.x*a.fx-water.y*a.fy;
   const wet=p.w;
   const speed=Math.abs(u);
