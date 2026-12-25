@@ -89,6 +89,17 @@ test('with the help she stands by herself, and without it she falls over', () =>
   assert.equal(sim.gear.read(alone.s, alone.env).balance, false);
 });
 
+test('the two who balance her have weight, so she lies quietly in light air', () => {
+  for (const [wind, trim, level] of [[0, 0, 'easy'], [0, 0, 'hard'], [3, .4, 'hard'], [6, .6, 'easy']]) {
+    const b = launch(wind, 60, { trim, level, way: wind ? 1 : 0, pose: 1 }); let was = null, jolt = 0, most = 0; if (!wind) b.s.heel = 8 * D;
+    sail(b, 20, { crewPose: 1 }, (s, t) => {
+      const a = P.axes(s.theta), side = s.vx * a.rx + s.vy * a.ry;
+      if (t > 8) { jolt = Math.max(jolt, Math.abs(side - was) / dt / 9.81); most = Math.max(most, Math.abs(s.heel)); } was = side;
+    });
+    assert.ok(!b.s.capsized && jolt < .25 && most < 6 * D, `${wind} knots on ${level}: jolts of ${jolt.toFixed(2)} g, heel ${(most / D).toFixed(1)} degrees`);
+  }
+});
+
 test('without the help the crew stays where it was sent', () => {
   for (const crewPose of [1, 2, 3]) {
     const b = launch(9, 60, { trim: .5, level: 'hard' }), at = [];

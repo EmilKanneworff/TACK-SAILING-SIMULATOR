@@ -188,20 +188,33 @@ function degreeFor(c,lever){
  return (lo+hi)/2;
 }
 const wrap=x=>Math.atan2(Math.sin(x),Math.cos(x));
+// The step to one side or the other inside the hull. Two people of 80 kg cannot
+// turn round in no time, and in a hull of 94 kg she would jump each time they did.
+const SHIFT={speed:3.2,push:16,lag:.10};
+function shift(s,to,speed,dt){
+ const x=s.crewTrim??0,v=s.crewTrimVelocity??0;if(!(dt>0)){s.crewTrim=x;s.crewTrimVelocity=v;return;}
+ const push=clamp((to-x)/SHIFT.lag**2-2*v/SHIFT.lag,-SHIFT.push,SHIFT.push);
+ s.crewTrimVelocity=clamp(v+push*dt,-speed,speed);s.crewTrim=x+s.crewTrimVelocity*dt;
+}
 // The weight's lever to `side` that would stand her up again, in metres. They
 // feel the lasting pull of the sails, not each swing of the rig: a sail that is
 // rolled to windward pulls harder, and leaning out against that feeds the roll.
 function wanted(s,c,sail,side,dt){
- const pull=(sail?.rollMoment||0)/(c.crewMass*c.gravity);
- s.crewFeel=dt>0&&Number.isFinite(s.crewFeel)?s.crewFeel+(pull-s.crewFeel)*-Math.expm1(-dt/.9):pull;
- return -side*(1.2*s.crewFeel+2*wrap(s.heel)+(s.heelRate||0));
+ // Once she rolls in over them, the pull they lean against is not to be trusted.
+ const pull=(sail?.rollMoment||0)/(c.crewMass*c.gravity),felt=Number.isFinite(s.crewFeel)?s.crewFeel:pull;
+ const falls=smooth(6*D,14*D,-Math.sign(pull)*wrap(s.heel));
+ s.crewFeel=dt>0?felt+(pull*(1-falls)-felt)*-Math.expm1(-dt/mix(.9,.2,falls)):pull;
+ // Inside the hull they answer gently. Two who weigh more than the boat would
+ // otherwise set her rocking with every step.
+ const inside=1-smooth(1.05,1.5,s.crewPoseBlend??1);
+ return -side*(1.2*s.crewFeel+mix(2,1.4,inside)*wrap(s.heel)+mix(1,.6,inside)*(s.heelRate||0));
 }
 function balance(s,c,sail,ordered,automatic,dt){
  if(!helped(s,c)){
   // Nobody evens her out, and whoever sits inside slides to the low side as the
   // floor tips. That is what takes her over when she is left to herself.
   const heel=wrap(s.heel||0),slide=s.capsized||s.recovering?0:Math.sign(heel)*smooth(12*D,28*D,Math.abs(heel))*(1-smooth(1,1.8,ordered));
-  s.crewSpill=0;s.crewTrim=dt>0?(s.crewTrim??0)+clamp(slide-(s.crewTrim??0),-1.6*dt,1.6*dt):0;
+  s.crewSpill=0;shift(s,slide,1.6,dt);
   return ordered;
  }
  // On Let they are free to use the whole way out, and cross low under the boom.
@@ -212,8 +225,7 @@ function balance(s,c,sail,ordered,automatic,dt){
  if(Math.abs(angle)>105*D&&left>0&&left<GYBE)ordered=Math.min(ordered,1);
  const side=(s.crewSideBlend??-1)<0?-1:1,lever=wanted(s,c,sail,side,dt),degree=Math.min(ordered,degreeFor(c,lever)),rest=lever-leverAt(c,degree);
  // The last bit is made inside: a step to one side or the other, .5 m at most.
- const trim=clamp(rest/.42,-1,1)*side*(1-smooth(1,1.8,degree)),step=clamp(trim-(s.crewTrim??0),-3.6*dt,3.6*dt);
- s.crewTrim=(s.crewTrim??0)+step;
+ shift(s,clamp(rest/.42,-1,1)*side*(1-smooth(1,1.8,degree)),SHIFT.speed,dt);
  // On Let the crew also plays the mainsheet, as on the real boat: with both out and
  // still too little weight, the head of the main opens and the pressure goes.
  const over=automatic?clamp((lever-leverAt(c,3))/.9,0,1.6):0;

@@ -157,7 +157,8 @@ test('a buoy gives way, is pushed under, and stands up again', () => {
     const s = sim.createBoat(id, { x: -bow - 1.1, y: -9000 + (c.hullOffsets ? c.hullOffsets[1] : 0) + off * (c.hullBeam || c.beam) * .35, theta: 0, vx: v, vy: 0 }, env), z = s.heave; let far = 0, high = 0, fast = 0;
     for (let i = 0; i < 60 * 8; i++) { sim.stepBoat(s, BARE, env, dt); const q = s.buoys?.bM1; if (q) far = Math.max(far, Math.hypot(q.x, q.y)); high = Math.max(high, s.heave - z); fast = Math.max(fast, speedOf(s)); }
     assert.ok(far > .1, `${at}: the buoy moved ${far.toFixed(2)} m`); assert.ok(far < 5.5, `${at}: it hangs on its chain, but went ${far.toFixed(1)} m`);
-    assert.ok(fast < v + .3, `${at}: ${v.toFixed(1)} m/s became ${fast.toFixed(1)}`); assert.ok(high < H.open(id, 'ahead', v, 8).lift + .35, `${at}: lifted ${high.toFixed(2)} m`);
+    const free = H.open(id, 'ahead', v, 8);
+    assert.ok(fast < Math.max(v, free.fast) + .3, `${at}: ${v.toFixed(1)} m/s became ${fast.toFixed(1)}`); assert.ok(high < free.lift + .35, `${at}: lifted ${high.toFixed(2)} m`);
     // Taken away from it, she leaves it standing where it belongs.
     s.x += 60; let i = 0; for (; i < 60 * 40 && s.buoys; i++) sim.stepBoat(s, BARE, env, dt); assert.ok(!s.buoys, `${at}: the buoy never came to rest`);
   }
@@ -184,7 +185,7 @@ test('sand stops her softly and holds her, stone stops her hard, and she always 
         if (!struck && s.ground?.contact) struck = t; if (struck && !first && t > struck + .7) first = out(s); if (first && slid === null && t > struck + 1.7) slid = out(s) - first;
         return engine && !struck ? { ...BARE, motor: { throttle: .1 } } : BARE;
       } }), s = r.state;
-      assert.equal(r.broke, false, at); assert.ok(struck, `${at}: she never got there`); assert.ok(r.fast < speed + 1, `${at}: ${r.fast}`); assert.ok(r.shake < .2, `${at}: she shakes by ${r.shake.toFixed(3)} g`); assert.ok(r.lift < .3, `${at}: lifted ${r.lift.toFixed(2)} m`); blow[kind] = r.jerk;
+      assert.equal(r.broke, false, at); assert.ok(struck, `${at}: she never got there`); assert.ok(r.fast < Math.max(speed, H.open(id, 'ahead', speed, 8).fast) + 1, `${at}: ${r.fast}`); assert.ok(r.shake < .2, `${at}: she shakes by ${r.shake.toFixed(3)} g`); assert.ok(r.lift < .3, `${at}: lifted ${r.lift.toFixed(2)} m`); blow[kind] = r.jerk;
       if (kind === 'shore') assert.ok(slid !== null && Math.abs(slid) < .12, `${at}: she slides ${slid?.toFixed(2)} m in a second and does not go aground`);
       // Off again: astern with the engine, or with a wind that blows off the land.
       const from = out(s), off = { ...CALM, boatId: id, speed: engine ? 0 : 8, direction: (Math.atan2(-n[0], -n[1]) / D + 360) % 360 }, order = engine ? { ...BARE, motor: { throttle: -1, trimAuto: true } } : { difficulty: 'easy', steer: 0, trim: 0, sheetTarget: .6 };
