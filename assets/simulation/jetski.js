@@ -68,7 +68,7 @@ function forces(s,c,a,wind,P,env,dt){
  const m=s.motor,p=c.propulsion,e=m.engines[0],out=root.SailingPowerboat.accumulator(s,P),angle=s.rudder||0,rho=c.waterDensity;
  const inlet=P.waterContact(s,p.inlet,env),f=inlet.relativeX*a.fx+inlet.relativeY*a.fy,ahead=Math.max(0,f);
  // Air in the pump lets go of the water at once, and takes a moment to clear.
- const wet=smooth(-.07,.0,inlet.depth);m.prime=wet<m.prime?wet:move(m.prime,wet,dt/.28);e.wet=m.prime;
+ const wet=smooth(-.07,.0,inlet.depth)*(s.ground?.depth<c.length?smooth(.03,.2,inlet.depth+root.SailingContact.overBed(s,p.inlet)):1);m.prime=wet<m.prime?wet:move(m.prime,wet,dt/.28);e.wet=m.prime;
  const lift=m.off?0:(1-m.prime)*900*Math.abs(e.order),aim=Math.min(p.limit*1.03,e.target+lift);
  e.rpm+=(aim-e.rpm)*(1-Math.exp(-dt/(aim>e.rpm?mix(.07,p.spool,m.prime):p.slow)));if(m.off&&e.rpm<40)e.rpm=0;
  const turns=e.rpm/p.limit,own=p.jet*turns*(1-p.choke*(1-smooth(6,22,ahead))*smooth(.6,1,turns)),jet=Math.sqrt(own*own+p.ram*ahead*ahead)*(turns>.03?1:0);

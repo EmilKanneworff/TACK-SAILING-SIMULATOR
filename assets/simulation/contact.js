@@ -913,6 +913,12 @@ function soundings(c){
  if(c.kind!=='motor')add(c.mastX,c.mastTop,0,'mast');
  POINT.set(c,out);return out;
 }
+// How far a part of her is over the bed. A propeller or a pump that lies in a few
+// centimetres of water on a beach has nothing to pull in.
+function overBed(s,p){
+ const P=phys(),axis=P.axes(s.theta),b=P.bodyOffset(s,p);
+ return (s.heave||0)+b.up-world().floorAt(s.x+b.f*axis.fx+b.r*axis.rx,s.y+b.f*axis.fy+b.r*axis.ry);
+}
 const deepFor=(c,s)=>Math.max(c.hullDepth||0,c.daggerDepth||0,c.rudderDepth||0,c.foilDrop||0)+c.length*.12+2+Math.abs(s.heave||0);
 // Before the step: where she is, what is near, how deep it is under her, and the
 // push of her fenders. The pushes of everything hard come after it, in `move`.
@@ -1218,7 +1224,7 @@ function fits(c,x,y,theta,margin=.3){
 }
 // How far a place is inside something that stands still, or nothing.
 const solidAt=(x,y,z)=>{const hit=nearestSolid({near:shapesNear(x,y)},{x,y,z},0,0);return hit&&{...hit};};
-root.SailingContact={sense,fits,stones,solidAt,adrift,marksOf:s=>[...memory.get(s)?.env?.marks||NONE].map(markShape),move,meet,shapesNear,recordOf,formOf,barsOf,MATTER,SKIN,BED,
+root.SailingContact={sense,overBed,fits,stones,solidAt,adrift,marksOf:s=>[...memory.get(s)?.env?.marks||NONE].map(markShape),move,meet,shapesNear,recordOf,formOf,barsOf,MATTER,SKIN,BED,
  // For the picture of the shapes: everything the next steps push with.
  trace(on){traced=on?[]:null;return traced;},load:(s,c)=>{const b=load(makeBody(),s,c,{x:s.x,y:s.y,heave:s.heave||0,theta:s.theta,heel:s.heel||0,pitch:s.pitch||0});b.bars=barsOf(s,c,recordOf(s)).slice();extents(b);return b;},slice};
 if(root.SailingWorld)root.SailingWorld.contact=sense;
