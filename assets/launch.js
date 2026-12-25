@@ -182,15 +182,15 @@
       const off=clamp(Math.hypot(s.x-p.x,s.y-p.y)-2,0,18),slip=(u,v,z)=>{const w=S.world(u,v);return V(w.x,z,-w.y);};
       if(this.view===1){const mid=at(p,2,0,0).lerp(V(s.x,0,-s.y),smooth(1,8,off)*.6),h=27*fit;return {pos:mid.clone().add(slip(-7,0,0)).sub(slip(0,0,0)).add(V(0,h,0)),target:mid.add(slip(-3.5,0,0)).sub(slip(0,0,0)),fov:48};}
       // High over the bow, down past the stern to where she is going, and from the roof of the car once the boat is loose.
-      if(this.view===2)return t.strap.on?{pos:at(p,5.4,0,6.6*fit),target:at(p,-7.5,0,-1.4),fov:56}:{pos:at(car,-1.4,0,2.75),target:V(s.x,s.heave+.6,-s.y),fov:58};
+      if(this.view===2)return t.strap.on?{pos:at(p,2,0,6.4*fit),target:at(p,-8,0,-1.4),fov:56}:{pos:at(car,-1.4,0,2.75),target:V(s.x,s.heave+.6,-s.y),fov:58};
       if(this.view===3){const b=slip(clamp(S.local(p.x,p.y).u,2,22)+1,0,0);return {pos:slip(16+off*.35,11.5*fit,3.1),target:b.lerp(V(s.x,0,-s.y),.5).add(V(0,-.6,0)),fov:52};}
       // Over the bonnet, looking down the ramp past the car and the boat. When she
       // is driven ahead for a while, it swings round behind the trailer.
       this.ahead=clamp(this.ahead+(car.speed>.5?dt:car.speed<-.05?-3*dt:-.15*dt),0,1.6);
       const behind=this.ahead>.9||this.facing>.5&&this.ahead>.1;this.facing=clamp(this.facing+(behind&&t.strap.on?1:-1)*dt/2.2,0,1);
       const k=smooth(0,1,this.facing),a=mix(.29,Math.PI-.16,k),reach=mix(11.9,17,k)*fit,front=at(p,4.2,0,-1.5).lerp(V(s.x,-1.2,-s.y),smooth(1,9,off)*.5);
-      const eye=at(car,reach*Math.cos(a),reach*Math.sin(a)+Math.sin(Math.PI*k)*2,(6.4+k*.9)*fit);
-      return {pos:eye,target:front.lerp(at(car,7,0,0),k),fov:50};
+      const eye=at(car,reach*Math.cos(a),reach*Math.sin(a)+Math.sin(Math.PI*k)*2,(6.4+k*2.9)*fit);
+      return {pos:eye,target:front.lerp(at(car,3,0,-1),k),fov:50};
     }
     // The lines on the reversing camera: where the trailer goes if the angle to
     // the car is held, with marks one, three and six metres behind it.

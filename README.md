@@ -367,13 +367,37 @@ Kræfter og bevægelser ligger i `assets/simulation/windsurf.js`, modellen i `as
 
 Med RIB 600 og Jetski 320 kan turen begynde på havnepladsen i Faaborg. Vælg **Fri sejlads begynder: På land med bil og trailer** på startsiden.
 
-1. Kør med piletasterne. Mellemrum er håndbremse.
-2. Stop før rampen, og løsn de bagerste surringer med E.
-3. Bak ned, til dybdemåleren er grøn. Traileren drejer modsat, som i virkeligheden. På **Let** bliver den rettet op af sig selv.
-4. Træk håndbremsen, og løsn stroppen med E. Båden glider ud, når opdrift og tyngde er større end friktionen mod rullerne.
-5. Gå om bord med E.
+Forløbet har 11 trin, og panelet viser altid det næste. **E** udfører trinnet. Kan det ikke lade sig gøre endnu, siger spillet hvorfor.
 
-C skifter mellem kamera bag bilen, fra oven og bakkamera. **Spring over** sætter båden direkte i vandet, og **Prøv igen** stiller bil og trailer tilbage. Rampen ligger i `assets/simulation/slipway.js`, bil, trailer og bådens glid i `assets/simulation/tow.js`, forløb og kameraer i `assets/launch.js` og modellerne i `assets/tow-model.js`. I multiplayer begynder båden altid på vandet.
+| Trin | Sådan |
+| --- | --- |
+| 1. Kør til rampen | Slip håndbremsen, og hold ↓. |
+| 2. Stop før rampen | Slip ↓, og brems med ↑ eller E. |
+| 3. Løsn surringer | E, mens bilen står på det tørre. |
+| 4. Bak ned | Hold ↓, til dybdemåleren er grøn. |
+| 5. Træk håndbremse | Mellemrum eller E. |
+| 6. Løsn strop og spil | E |
+| 7. Båden glider ud | Den slipper rullerne af sig selv. |
+| 8. Gå om bord | E, når båden ligger i line ved broen. |
+| 9. Sænk motorer | E. Jetskien springer dette trin over. |
+| 10. Start motor | E, når propellerne er under vand. |
+| 11. Kast los og sejl | E, og bak ud med ↓. Bilen kører selv væk. |
+
+| Tast | Bilen |
+| --- | --- |
+| ↑ | Gas. Bremser, hvis bilen ruller baglæns. |
+| ↓ | Bremser og bakker derefter. Et kort tryk flytter bilen en håndsbredde. |
+| ← → | Rat |
+| Mellemrum | Håndbremse til og fra. Gas slipper den ikke. |
+| C | Kamera: følg bilen, oppefra, bakkamera, fra broen |
+| Q | Tilbage til bilen, så længe linen er fast |
+| R | Prøv igen |
+
+Traileren drejer modsat rattet, når der bakkes. På **Let** holder den sig selv lige. På **Svær** er der ingen hjælp. Panelet advarer ved 38 grader mellem bil og trailer, og bilen stopper, før de rører hinanden ved 62 grader. Bakkameraet tegner, hvor traileren kører hen, og viser vinklen og dybden ved båden.
+
+Hvert hjul har sin egen vægt og sit eget greb: 0,80 på tør beton, 0,45 på våd og 0,25, hvor der gror alger. Firehjulstrækket slår til på rampen. Uden håndbremse ruller bilen cirka 0,3 m/s ned ad rampen. Accelerationen, affjedringen og grebet er skøn for en almindelig europæisk pickup; de er ikke målt på en bestemt bil.
+
+**Spring over** sætter båden direkte i vandet, og **Prøv igen** stiller bil og trailer tilbage. Begge virker på alle trin. Rampen ligger i `assets/simulation/slipway.js`, bilen i `assets/simulation/pickup.js`, trailer, trin og bådens glid i `assets/simulation/tow.js`, panel og kameraer i `assets/launch.js`, lydene i `assets/launch-audio.js` og modellerne i `assets/tow-model.js`. I multiplayer begynder båden altid på vandet.
 
 ## Visuel kontrol og ydelse
 
