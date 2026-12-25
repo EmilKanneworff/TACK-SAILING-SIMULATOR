@@ -228,9 +228,11 @@ function blow(t,air,h){
     const nx=ey*hz-ez*hy,ny=ez*hx-ex*hz,nz=ex*hy-ey*hx,s=Math.sqrt(nx*nx+ny*ny+nz*nz)+1e-12;
     areaX[k]=nx;areaY[k]=ny;areaZ[k]=nz;size[k]=s;total+=s;
    }
-   if(i===COLS>>1){spanX=sx;spanY=sy;spanZ=sz;}
+   else{spanX=sx;spanY=sy;spanZ=sz;}
    sx0=sx;sy0=sy;sz0=sz;
   }
+  // Only the wind that crosses the mast counts, so a heeled sail meets a smaller
+  // angle. Day (Ocean Engineering 2017) reckons a Laser's sail in the heeled plane too.
   const wet=air.scale[j],rx=air.x[j]-mu,ry=air.y[j]-mv,rz=air.z[j]-mw;
   const run=(rx*spanX+ry*spanY+rz*spanZ)/(spanX*spanX+spanY*spanY+spanZ*spanZ+1e-12);
   const ax=rx-run*spanX,ay=ry-run*spanY,az=rz-run*spanZ,calm=ax*ax+ay*ay+az*az;
