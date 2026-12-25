@@ -57,7 +57,8 @@ function place(shape){
  return shape;
 }
 function post(id,what,matter,x,y,r,low,high){return place({form:0,id,what,matter:MATTER[matter],stuff:matter,x,y,r,reach:r,low,high});}
-function block(id,what,matter,ring,low,high,more){
+const block=(id,what,matter,ring,low,high,more)=>place(prism(id,what,matter,ring,low,high,more));
+function prism(id,what,matter,ring,low,high,more){
  const n=ring.length,px=new Float64Array(n),py=new Float64Array(n),nx=new Float64Array(n),ny=new Float64Array(n);let x=0,y=0,area=0;
  for(let i=0;i<n;i++){const a=ring[i],b=ring[(i+1)%n];area+=a[0]*b[1]-b[0]*a[1];x+=a[0]/n;y+=a[1]/n;}
  const list=area<0?ring.slice().reverse():ring;let reach=0;
@@ -68,7 +69,7 @@ function block(id,what,matter,ring,low,high,more){
  // `open`: ends that run on into the next piece and are no obstacle themselves.
  // `rests`: it has something under it, and `capped`: something on top of it, so
  // nothing can be squeezed in between.
- return place({form:1,id,what,matter:MATTER[matter],stuff:matter,x,y,reach,low,high,n,px,py,nx,ny,open:null,...more});
+ return {form:1,id,what,matter:MATTER[matter],stuff:matter,x,y,reach,low,high,n,px,py,nx,ny,open:null,...more};
 }
 // A straight bar with square ends: along, across, and its angle.
 function bar(id,what,matter,a,b,u,v,half,low,high,{longer=0,openA=false,openB=false,...more}={}){
@@ -225,6 +226,25 @@ const MOORING={r:.42,low:-.24,high:.56,mass:45,slack:.9,hold:420},SEAMARK={r:.45
 const raceMark=q=>q.role==='start-boat'?{r:1.3*(q.scale||1),low:-.2,high:1,mass:700,slack:.8,hold:2500}:{r:.54*(q.scale||1),low:-.16,high:1.05*(q.scale||1),mass:16*(q.scale||1)**2,slack:1.4,hold:160};
 const onRevetment=(x,y)=>{const [a,b,u,v]=[-171,-26,-105,-80.5],d=Math.hypot(u-a,v-b),t=((x-a)*(u-a)+(y-b)*(v-b))/d;return t>-3&&t<d+3&&Math.abs((x-a)*(v-b)-(y-b)*(u-a))/d<3;};
 function shapesNear(x,y){if(!shapes)build();return cells.get(key(cell(x),cell(y)))||NONE;}
+
+// ---- The car by the ramp -----------------------------------------------------
+// Her own pickup, as upright pieces that go with it: the tray, the cab and the
+// bonnet, and the post with the winch on the trailer. From and to along it, half
+// its width, and from what height to what height. Which ends run on into the next.
+// Between the wheels there is no way in under it.
+const PICKUP=[[-1.21,.55,.93,.20,1.05,[false,true,false,false]],[.55,2.35,.86,.20,1.80,null],[2.35,4.12,.93,.20,1.07,[false,false,false,true]]],POST=[-.10,.10,.07,-.75,.02];
+function rig(rec,t){
+ if(!rec.rig)rec.rig=[...PICKUP,[...POST,null]].map((q,i)=>prism(i<3?'car':'trailer',i<3?'car':'trailer','steel',[[0,0],[1,0],[1,1],[0,1]],0,1,{open:q[5],rests:true}));
+ const w=root.SailingTow.TRAILERS[t.id].winch;
+ rec.rig.forEach((q,i)=>{
+  const p=i<3?t.car:t.trailer,[a,b,half,low,high]=PICKUP[i]||[POST[0]+w.x+.12,POST[1]+w.x+.12,POST[2],POST[3]+w.y,POST[4]+w.y];
+  const c=Math.cos(p.theta),s=Math.sin(p.theta),cp=Math.cos(p.pitch),sp=Math.sin(p.pitch),mid=(a+b)/2,y=(low+high)/2,f=mid*cp-y*sp,long=(b-a)/2*cp;
+  q.x=p.x+f*c;q.y=p.y+f*s;q.reach=Math.hypot(long,half);q.low=p.heave+mid*sp+low*cp;q.high=p.heave+mid*sp+high*cp;
+  for(let k=0;k<4;k++){const u=k===1||k===2?long:-long,v=k>1?half:-half;q.px[k]=q.x+u*c-v*s;q.py[k]=q.y+u*s+v*c;}
+  q.nx[0]=s;q.ny[0]=-c;q.nx[1]=c;q.ny[1]=s;q.nx[2]=-s;q.ny[2]=c;q.nx[3]=-c;q.ny[3]=-s;
+ });
+ return rec.rig;
+}
 
 // ---- The boats -------------------------------------------------------------
 // A hull as sections: heights from keel to deck with the half breadth at each.
@@ -976,7 +996,7 @@ function sense(s,c,env){
  const moved=(s.x-rec.nearX)**2+(s.y-rec.nearY)**2,flat=Math.abs(Math.sin(s.heel||0))+Math.abs(Math.sin(s.pitch||0))>.5;
  if(!(moved<rec.nearFor**2)||flat!==rec.flat)look(rec,s,c,flat);
  if(rec.near.length&&!s.tow?.lashed&&phys())fenders(s,c,out,rec);
- if(s.tow){root.SailingTow.support(s,c,out);if(s.tow.lashed)return out;}
+ if(s.tow){root.SailingTow.support(s,c,out);if(s.tow.lashed)return out;if(rec.car)rig(rec,s.tow);}
  if(mid.distance>Math.max(95,c.length*3))return out;
  const reach=c.length*.6+c.beam*.5;
  if(mid.distance>reach&&W.seabedDepth(mid.distance-reach)>deepFor(c,s)&&!root.SailingSlipway?.near(s.x,s.y,reach))return out;
@@ -988,8 +1008,8 @@ function look(rec,s,c,flat){
  // about four times a second at speed, and seldom when she goes slowly.
  rec.nearX=s.x;rec.nearY=s.y;rec.flat=flat;rec.nearFor=clamp(.25*Math.hypot(s.vx||0,s.vy||0),3,9);
  const all=shapesNear(s.x,s.y),reach=formOf(c).reach+(flat?Math.min(c.mastTop||0,18):Math.max(c.boomLength||0,2))+2+rec.nearFor;
- rec.floats=0;if(!all.length){rec.near=NONE;return;}
- rec.near=all.filter(q=>Math.hypot(q.x-s.x,q.y-s.y)<q.reach+reach);
+ rec.floats=0;const car=s.tow&&Math.hypot(s.tow.car.x-s.x,s.tow.car.y-s.y)<60;if(!all.length&&!car){rec.near=NONE;rec.car=false;return;}
+ rec.near=all.filter(q=>Math.hypot(q.x-s.x,q.y-s.y)<q.reach+reach);if(rec.car=!!car)rec.near.push(...rig(rec,s.tow));
  for(const q of rec.near)if(q.form===3)rec.floats++;
 }
 function sound(s,c,out,rec){
