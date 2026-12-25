@@ -71,7 +71,7 @@ Runden 25. december. Ni scener blev taget fra rigtige film og stillet op med sam
 | Nr. | Forskel | Årsag i spillet | Rettelse | Ligner stadig ikke |
 | --- | --- | --- | --- | --- |
 | 1 | Små krusninger manglede i let vind | De korteste bølger blev tegnet halvt så stejle, som Cox og Munk (1954) har målt | Krusninger, der flytter sig, med den målte stejlhed | Tæt på: kontrast 6,6 mod filmens 9,8 % |
-| 2 | Bovbølgen var for lille | Vandet blev kastet op, men faldt ikke over | Bølgen vælter over og følger skrogsiden, regnet ud fra skrogets form og fart | Den rigtige væg af vand er tykkere midt på båden |
+| 2 | Bovbølgen var for lille og tynd | Vandet blev kastet op, men faldt ikke over, og højden var kun en fjerdedel af, hvad farten kræver | Bølgen vælter over og følger skrogsiden. Hvor skroget møder vandet, står den så højt, som et skrog med den form rejser den ved den fart (Noblesse m.fl. 2008: 2,2/(1+F) gange V² tan a/(g cos a)) | Der flyver stadig færre løse dråber end på fotoet |
 | 3 | Skroget lå oven på vandet | Vandet stod stille ved stævnen | Vandet løfter sig, bryder og efterlader våd kant | For lidt tyndt skum bag den første bølge |
 | 4 | Vandet var næsten sort | Halvdelen af himlens lys forsvandt i billedets lyskurve | Himlen spejles i de små bølger. Ejeren valgte den mørke farve | Rigtigt vand er lysere i gråvejr |
 | 5 | Skumtoppe som løse pletter | Skum fulgte et mønster og ikke bølgerne | Skum opstår, hvor en kort bølge brækker, og dækker det, [Callaghan m.fl. 2008](https://data-ww3.ifremer.fr/BIB/Callaghan_etal_GRL2008.pdf) har målt | De fine striber bag en brydende bølge |
@@ -155,7 +155,7 @@ Bådene sejler anderledes nu. Derfor er disse test ændret med vilje:
 - **AC72:** lige sværd. Vingen kan skære gennem besætningen i læ, når den er helt slækket.
 - **Alle:** kølvandet fra én båd vugger ikke de andre. Skroget glider uden modstand langs kajen. Sejlets kraft kommer fra en tabel og ikke fra dugens egen bevægelse. Skroget synker ikke ned i sin egen bølge, og den tegnede stævn stikker lidt dybere end fysikkens.
 - **På siden:** en Laser, der ligger ned i 17 m/s, driver 3,5-4,5 m/s. Vandet bremser bom, sejl og dæk for lidt.
-- **Racer 32 på svær:** vender hun i store bølger, går hun nogle gange i stå. Målt: 7 af 12 vendinger er under 4 knob efter 15 sekunder, i fladt vand ingen.
+- **Racer 32 på svær:** vender hun i store bølger, og går besætningen for tidligt ind fra rælingen, kan hun stadig gå i stå: målt i 4 af 12 vendinger i 10 m/s vind og en halv meter bølger. Sidder de ude, til hun drejer, er det 2 af 12, og med automatisk besætning ingen. Før blev fokken lagt over sammen med bommen, og så var der intet, der skubbede stævnen rundt. Nu holdes fokken bak, til hun er igennem vinden.
 - Udstyrets mangler står i [udstyr.md](udstyr.md).
 
 ## Ikke kontrolleret
