@@ -123,14 +123,17 @@ test('short waves take little of her speed, and following waves give her next to
 
 test('a boat thrown up on her end comes down again with sound numbers',()=>{
   const open=createSimulation(),D=DEG;
-  for(const id of ['laser','dinghy'])for(const pitch of [-89,-80,80,87])for(const heel of [0,60,150])for(const omega of [0,1.5]){
+  const starts=['laser','dinghy'].flatMap(id=>[-89,-80,80,87].flatMap(pitch=>[0,60,150].flatMap(heel=>[0,1.5].map(omega=>({id,pitch,heel,omega})))));
+  for(const id of ['yacht','ac75','ac72'])for(const pitch of [-89,87])for(const heel of [0,60])starts.push({id,pitch,heel,omega:1.5});
+  for(const {id,pitch,heel,omega} of starts){
     const env={...open.physics.DEFAULT_ENV,boatId:id,difficulty:'hard',speed:14,direction:0,shelter:false,waveHeight:1,chop:.35,gusts:.28,windSeed:318031,ironsHelp:false,autoRecovery:false};delete env.waves;
     const s=open.createBoat(id,{x:0,y:-9000,theta:.7,vx:1,vy:0,sheet:.2,crewPose:1,crew:1,capsized:true},env),at=JSON.stringify({id,pitch,heel,omega});
-    Object.assign(s,{pitch:pitch*D,heel:heel*D,omega,pitchRate:.8*Math.sign(pitch),heave:id==='laser'?1:2});
+    Object.assign(s,{pitch:pitch*D,heel:heel*D,omega,pitchRate:.8*Math.sign(pitch),heave:id==='laser'?1:id.startsWith('ac')?5:2});
     for(let i=0;i<6*60;i++){
       open.stepBoat(s,{steer:0,crew:1,crewPose:1,difficulty:'hard',trim:0},env,1/60);
       const fastest=Math.hypot(s.vx,s.vy,s.heaveVelocity);assert.ok(fastest<25,`${at} ${fastest} m/s after ${i/60} s`);
     }
-    assert.ok(Math.abs(s.pitch)<65*D,`${at} still on end: ${s.pitch/D}`);
+    // The big catamaran can rest upside down on her bows and her floating wing.
+    if(id!=='ac72')assert.ok(Math.abs(s.pitch)<65*D,`${at} still on end: ${s.pitch/D}`);
   }
 });
