@@ -1,10 +1,10 @@
-/* Sound of the motor ferry, synthesised without samples. The diesel is one
- * looped buffer whose playback rate follows the shaft, so firing frequency
- * and overtones move together at the cost of a single source node.
+/* Sound of the motor ferry: two heavy six-cylinder diesels, each at the revs its
+ * own counter shows (engine-voice.js), the gearbox, the propeller, the thruster,
+ * the gate and the horn. A single diesel with a shaft may borrow the voice.
  */
-(function(){
+(function(global){
 'use strict';
-const IDLE=650,FULL=2500,CYLINDERS=6,BOLLARD=15900;
+const IDLE=650,FULL=2500,BOLLARD=15900;
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x)),number=x=>Number.isFinite(x)?x:0;
 const smooth=x=>{x=clamp(x,0,1);return x*x*(3-2*x);};
 function random(seed){return ()=>{seed=(Math.imul(seed,1664525)+1013904223)|0;return (seed>>>0)/4294967295*2-1;};}
@@ -15,23 +15,6 @@ function loop(ctx,samples,rate){
  const node=ctx.createBufferSource();
  node.buffer=buffer;node.loop=true;
  return node;
-}
-// Eight working cycles at idle. No two cylinders fire quite alike, and each
-// stroke comes a little early or late. The tail wraps, so the loop is seamless.
-function diesel(){
- const rate=22050,cycles=8,cycle=Math.round(rate*120/IDLE),out=new Float32Array(cycle*cycles),noise=random(4711);
- const strength=[1,.84,.95,1.08,.8,.97],tail=Math.round(rate*.11);
- for(let k=0;k<cycles*CYLINDERS;k++){
-  const at=Math.round((k+noise()*.03)*cycle/CYLINDERS),power=strength[k%CYLINDERS]*(1+noise()*.09);
-  let rattle=0;
-  for(let i=0;i<tail;i++){
-   const t=i/rate,push=1-Math.exp(-t*900);
-   rattle+=.35*(noise()-rattle);
-   const v=push*(Math.exp(-t*42)*Math.sin(2*Math.PI*47*t)+.42*Math.exp(-t*75)*Math.sin(2*Math.PI*118*t+.5)+.30*Math.exp(-t*170)*rattle);
-   out[(at+i+out.length)%out.length]+=power*v;
-  }
- }
- return normalise(out,rate);
 }
 function rumble(){
  const rate=22050,out=new Float32Array(rate*2),noise=random(90210);
@@ -50,25 +33,30 @@ function normalise(samples,rate){
 
 function create(ctx,destination){
  let graph=null,connected=false,quietAt=0,last=null,movedAt=-1;
- function build(){
+ const lone=[{rpm:IDLE,load:0}];
+ function build(count,kind){
   const sources=[],nodes=[];
   const gain=(to,value=0)=>{const g=ctx.createGain();g.gain.value=value;g.connect(to);nodes.push(g);return g;};
   const filter=(type,frequency,q,to)=>{const f=ctx.createBiquadFilter();f.type=type;f.frequency.value=frequency;f.Q.value=q;f.connect(to);nodes.push(f);return f;};
   const run=(node,...to)=>{for(const target of to)node.connect(target);node.start();sources.push(node);return node;};
   const tone=(type,frequency,to)=>{const o=ctx.createOscillator();o.type=type;o.frequency.value=frequency;return run(o,to);};
   const output=ctx.createGain();output.gain.value=0;nodes.push(output);
-  const engine=gain(output),engineTone=filter('lowpass',190,.8,engine);
-  const growl=gain(output),growlTone=filter('bandpass',330,.9,growl);
-  const d=diesel(),motor=run(loop(ctx,d.samples,d.rate),engineTone,growlTone);
+  // Port and starboard. The far one is a little fainter, so they never cancel out.
+  const engines=Array.from({length:count},(_,i)=>{
+   let side=output;if(count>1&&ctx.createStereoPanner){side=ctx.createStereoPanner();side.pan.value=i?.3:-.3;side.connect(output);nodes.push(side);}
+   return new global.TackEngineVoice.EngineVoice(ctx,side,kind,i);
+  });
+  // The slow propeller: a deep rush that swells with every blade.
+  const wash=gain(output),washTone=filter('lowpass',240,.7,wash),blades=gain(washTone,1),swing=gain(blades.gain,.35),bladeTone=tone('sine',8,swing);
   const thruster=gain(output),thrusterTone=filter('bandpass',210,.8,thruster);
   const clunk=gain(output),clunkTone=filter('lowpass',150,3,clunk);
-  const n=rumble();run(loop(ctx,n.samples,n.rate),thrusterTone,clunkTone);
+  const n=rumble();run(loop(ctx,n.samples,n.rate),thrusterTone,clunkTone,blades);
   const whine=gain(output),whineTone=tone('triangle',300,whine);
   const pump=gain(output),pumpTone=tone('sawtooth',98,filter('lowpass',420,1.2,pump));
   // Two horns a major third apart.
   const horn=gain(output),bell=filter('lowpass',760,1.1,horn);
   const hornLow=tone('sawtooth',116.5,bell),hornHigh=tone('sawtooth',146.8,bell);
-  return {output,engine,engineTone,growl,growlTone,motor,thruster,thrusterTone,clunk,whine,whineTone,pump,pumpTone,horn,hornLow,hornHigh,sources,nodes};
+  return {output,kind,engines,wash,washTone,bladeTone,thruster,thrusterTone,clunk,whine,whineTone,pump,pumpTone,horn,hornLow,hornHigh,sources,nodes};
  }
  function to(param,value,seconds,t=ctx.currentTime){param.setTargetAtTime(value,t,seconds);}
  // Fade out, then take the graph off the output so it costs nothing at all.
@@ -77,28 +65,30 @@ function create(ctx,destination){
   if(!quietAt){to(graph.output.gain,0,.05,t);quietAt=t+.4;}
   else if(t>=quietAt){graph.output.disconnect();connected=false;quietAt=0;}
  }
- function strike(t,force){
-  const g=graph.clunk.gain;
+ function strike(t,force,late=0){
+  const g=graph.clunk.gain;t+=late;
   g.cancelScheduledValues(t);to(g,force,.004,t);to(g,0,.085,t+.02);
  }
  function update(state,volume){
   const t=ctx.currentTime,m=state?.boatId==='ferry'?state.motor:null,on=clamp(number(volume),0,1);
   const before=last,ramp=clamp(number(m?.ramp),0,1);
-  last=m?{ramp,moored:m.moored||null}:null;
+  const gear=Math.sign(number(m?.throttle));
+  last=m?{ramp,moored:m.moored||null,gear}:null;
   if(!m||!on)return silence(t);
-  graph??=build();
+  const all=m.diesels||lone,kind=m.voice||'six';
+  if(graph&&(graph.kind!==kind||graph.engines.length!==all.length)){const keep=last;stop();last=keep;}
+  graph??=build(all.length,kind);
   if(!connected){graph.output.gain.cancelScheduledValues(t);graph.output.gain.setValueAtTime(0,t);graph.output.connect(destination);connected=true;}
   quietAt=0;
   const g=graph;
   to(g.output.gain,on,.08);
   const shaft=clamp(Math.abs(number(m.shaft)),0,1),order=clamp(Math.abs(number(m.throttle)),0,1);
-  const push=clamp(Math.abs(number(m.thrust))/BOLLARD,0,1),load=clamp(.75*push+.5*Math.max(0,order-shaft),0,1);
-  const time=number(state.time),hunt=1+(1-shaft)*(.010*Math.sin(time*2.3)+.006*Math.sin(time*5.9));
-  to(g.motor.playbackRate,Math.max(IDLE,FULL*shaft)/IDLE*hunt,.18);
-  to(g.engine.gain,.55+.25*shaft+.30*load,.25);
-  to(g.engineTone.frequency,170+260*shaft+330*load,.3);
-  to(g.growl.gain,.05+.55*load*load+.12*shaft,.3);
-  to(g.growlTone.frequency,260+240*shaft,.3);
+  const push=clamp(Math.abs(number(m.thrust))/BOLLARD,0,1);
+  if(all===lone){lone[0].rpm=Math.max(IDLE,FULL*shaft);lone[0].load=clamp(.1+.65*push+.5*Math.max(0,order-shaft),0,1);}
+  all.forEach((e,i)=>g.engines[i].update({rpm:number(e.shown??e.rpm),load:number(e.load),volume:all.length>1?(i?.62:.74):.9},t,.05));
+  if(m.diesels){to(g.wash.gain,.34*smooth(shaft*4)*(.25+.75*push),.3);to(g.washTone.frequency,130+420*shaft,.3);to(g.bladeTone.frequency,4+30*shaft,.3);}
+  // The clutch takes hold, or lets go.
+  if(before&&before.gear!==gear)strike(t,gear?1.1:.55,.03);
   const bow=clamp(Math.abs(number(m.bow)),0,1);
   to(g.thruster.gain,.50*smooth(bow),.12);
   to(g.thrusterTone.frequency,130+190*bow,.15);
@@ -119,11 +109,12 @@ function create(ctx,destination){
  }
  function stop(){
   if(!graph)return;
+  for(const engine of graph.engines)engine.stop();
   for(const source of graph.sources)source.stop();
   for(const node of [...graph.sources,...graph.nodes])node.disconnect();
   graph=null;connected=false;quietAt=0;last=null;movedAt=-1;
  }
  return {update,stop};
 }
-globalThis.TackFerryAudio={create};
-})();
+global.TackFerryAudio={create};
+})(globalThis);

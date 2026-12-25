@@ -55,7 +55,7 @@
         {id:'spin',as:'title',label:'Drej på stedet'},card.held('spin-port','Bagbord','KeyQ','Q'),card.held('spin-starboard','Styrbord','KeyE','E'),card.note('spin-how','Hold nede. Den ene motor går frem, den anden bak.')],
       moor:(card,c)=>[card.order(c,'moor','main')]
     },
-    readings(m){return ['Bb ','Sb '].map((side,i)=>{const e=m.engines[i];return side+global.TackLever.revs(e.rpm)+(e.gear<0?' bak':'');});},
+    readings(m){return ['Bb ','Sb '].map((side,i)=>{const e=m.engines[i];return side+global.TackLever.revs(e.shown??e.rpm)+(e.gear<0?' bak':'');});},
     // What to do next, in the order a helmsman thinks of it.
     advice(state,helm){
       const m=state.motor,way=ahead(state)*KNOT,gas=m.order||0,spinning=Math.abs(m.bow||0)>.2;
@@ -106,7 +106,7 @@
       motor:(card,c)=>[{id:'trim',as:'title',label:'Dysens trim'},trimHeld('trim-in','Ned',-1,'⇧ ↓'),trimHeld('trim-out','Op',1,'⇧ ↑'),card.order(c,'trimAuto'),card.note('trim-how',nozzleWords(c.s.motor))],
       moor:(card,c)=>[card.order(c,'moor','main')]
     },
-    readings(m){return [global.TackLever.revs(m.engines[0].rpm),m.rider.on?m.bucket<-.3?'Spanden er nede':'':'Snoren er trukket'];},
+    readings(m){return [global.TackLever.revs(m.engines[0].shown??m.engines[0].rpm),m.rider.on?m.bucket<-.3?'Spanden er nede':'':'Snoren er trukket'];},
     word(state,helm){
       const v=helm.order.throttle,m=state.motor,way=ahead(state);if(m&&!m.rider.on)return 'Motoren er stoppet';
       return helm.standing||v<-.03&&way>1.2?'Bremser':v<-.03?'Bak '+Math.round(-v*100)+' %':v>.03?(helm.order.cruise?'Holder ':'Gas ')+Math.round(v*100)+' %':Math.abs(way)>.3?'Tomgang · glider':'Tomgang';

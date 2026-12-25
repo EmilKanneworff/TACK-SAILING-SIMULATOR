@@ -13,9 +13,9 @@ const smooth=(a,b,x)=>{x=clamp((x-a)/(b-a));return x*x*(3-2*x);};
 // the slowest and the fastest, in Hz. quiet: the level at idle against full.
 // heavy: dB of weight under load. bite: dB of rasp when she runs hard.
 const HEARD={
- v8:{full:4800,tone:[620,3600],quiet:.62,level:1,roar:.55,heavy:6,bite:9},
- rib:{full:6200,tone:[420,2300],quiet:.56,level:.95,roar:.34,heavy:5,bite:4},
- six:{full:2500,tone:[1500,2300],quiet:.72,level:1,roar:.30,heavy:6,bite:3},
+ v8:{full:4800,tone:[620,3600],quiet:.78,level:1,roar:.55,heavy:6,bite:9},
+ rib:{full:6200,tone:[420,2300],quiet:.60,level:1.12,roar:.40,heavy:5,bite:4},
+ six:{full:2500,tone:[1350,1350],quiet:.80,level:1.5,roar:.36,heavy:6,bite:1},
  four:{full:3000,tone:[700,1700],quiet:.60,level:.8,roar:.2,heavy:5,bite:2},
  jet:{full:8000,tone:[1500,5200],quiet:.40,level:.9,roar:.5,heavy:4,bite:8}
 };
@@ -106,7 +106,7 @@ class EngineVoice{
   k.tone.to(mix(look.tone[0],look.tone[1],Math.pow(turns,1.15))*(.72+.55*load)*bright,glide*2,t);
   k.shelf.to((look.heavy*(load+.6*this.pull)-1)*(1-.8*turns),glide*3,t);k.bite.to(look.bite*turns*turns*(.3+.7*load),glide*3,t);
   k.roar.to(look.roar*(.05+load*(.30+.70*turns)+1.3*this.pull)*running*volume,glide*2,t);k.band.to(mix(210,620,turns)*(1+.25*this.pull),glide*2,t);
-  k.sway.to(rpm*mix(.0022,.0007,turns),.3,t);k.rough.to(mix(.13,.05,turns),.3,t);
+  k.sway.to(rpm*.0007,.3,t);k.rough.to(mix(.13,.05,turns),.3,t);
  }
  stop(){for(const s of [...this.sources,...this.rows.map(r=>r.source)])try{s.stop();}catch{}for(const n of [...this.nodes,...this.rows.flatMap(r=>[r.gain,r.rate])])n.disconnect();this.rows=[];}
 }

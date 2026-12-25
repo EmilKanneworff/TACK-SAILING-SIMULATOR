@@ -10,9 +10,10 @@ const RATE=22050;
 // Cylinders, the revolutions the loop is made at, full speed, how high the tone
 // is, and how many times a turn the gears or the pump's blades sing.
 const VOICES={
- rib:{seeds:[4711,8121],cylinders:6,base:2400,full:6000,pitch:1,sing:14.5,song:.010,level:1,breath:1},
+ // Two V8s, each one in engine-voice.js: the RIB's outboards send their gas out
+ // through the hub, and the old boat's pipes end at the waterline.
+ rib:{engine:'rib',seeds:[4711,8121],full:6000,level:1},
  jetski:{seeds:[6007],cylinders:4,base:3200,full:8000,pitch:1.5,sing:8,song:.040,level:1.15,breath:1.35},
- // Two V8s, each one in engine-voice.js. Her pipes end at the waterline.
  mahogni:{engine:'v8',seeds:[3301,9473],full:4800,level:1}
 };
 const clamp=(x,a=0,b=1)=>Math.max(a,Math.min(b,x)),number=x=>Number.isFinite(x)?x:0,mix=(a,b,t)=>a+(b-a)*t;
@@ -96,7 +97,7 @@ function create(ctx,destination){
   const g=graph,time=number(state.time),speed=Math.hypot(number(state.vx),number(state.vy));
   to(g.output.gain,on,.08);
   g.engines.forEach((voice,i)=>{
-   const e=m.engines[i];if(voices.engine)return voice.update({rpm:number(e.rpm),load:number(e.load),volume:voices.level*(i?.86:1)},t);
+   const e=m.engines[i];if(voices.engine)return voice.update({rpm:number(e.shown??e.rpm),load:number(e.load),volume:voices.level*(i?.86:1)},t);
    const rpm=Math.max(300,number(e.rpm)),turns=rpm/voices.full,load=clamp(number(e.load)),free=1-clamp(number(e.wet??1));
    const hunt=1+(1-smooth(.12,.35,turns))*(.013*Math.sin(time*(2.1+i*.4))+.008*Math.sin(time*5.7+i))+.0016*Math.sin(time*(.31+i*.17)+i*2);
    to(voice.motor.playbackRate,rpm/voices.base*hunt,.05);

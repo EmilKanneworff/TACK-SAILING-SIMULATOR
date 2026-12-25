@@ -71,6 +71,7 @@ function forces(s,c,a,wind,P,env,dt){
  const wet=smooth(-.07,.0,inlet.depth);m.prime=wet<m.prime?wet:move(m.prime,wet,dt/.28);e.wet=m.prime;
  const lift=m.off?0:(1-m.prime)*900*Math.abs(e.order),aim=Math.min(p.limit*1.03,e.target+lift);
  e.rpm+=(aim-e.rpm)*(1-Math.exp(-dt/(aim>e.rpm?mix(.07,p.spool,m.prime):p.slow)));if(m.off&&e.rpm<40)e.rpm=0;
+ e.shown=root.SailingPowerboat.counter(e.rpm,p.limit,s.time);
  const turns=e.rpm/p.limit,own=p.jet*turns*(1-p.choke*(1-smooth(6,22,ahead))*smooth(.6,1,turns)),jet=Math.sqrt(own*own+p.ram*ahead*ahead)*(turns>.03?1:0);
  const flow=rho*p.area*jet*m.prime,gross=flow*jet,drawn=flow*p.intake*ahead;
  // Half way down the bucket sends as much water forward as aft.

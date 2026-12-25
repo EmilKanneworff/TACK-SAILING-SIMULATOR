@@ -154,6 +154,7 @@ function forces(s,c,a,wind,P,env,dt){
   const open=curve(p.load,wantedRpm(p,e))*(1+p.droop*Math.max(0,1-omega/target));
   const pull=clamp(drag+6*(target-omega),-45-.03*omega,Math.min(open,curve(p.torque,e.rpm)));
   e.rpm=m.off?Math.max(0,e.rpm-2500*dt):Math.max(p.idle*.6,e.rpm+(pull-drag)/p.inertia*dt*30/PI);
+  e.shown=counter(e.rpm,p.limit,s.time,i);
   e.thrust=load.thrust;e.wash=load.wash;e.cavitation=load.cavitation;e.load=clamp(pull/curve(p.torque,e.rpm)||0,0,1);
   out.add(point,load.thrust*w.f,load.thrust*w.r,load.thrust*w.up);
   // The gearcase below the hull meets the water at the trim she runs at. Set
@@ -280,5 +281,9 @@ function hull(s,c,a,env,dt,hydro){
  return {lift,drag:-forward,surge:forward,side,rise:s.heaveVelocity||0,power:0,moment:{roll,pitch,yaw}};
 }
 const race=s=>s.motor?.wash||0;
-root.SailingPowerboat={create,prepare,setTrim:trim,accumulator,hub,travel,blades,lifted,forces,hull,propeller,race,hump,strips,leverFor};
+// What the counter on the panel shows. No two engines run quite alike: one lies
+// a little over the other, and at idle each hunts by itself. The thrust is
+// worked out without it, so it never pulls her off her course.
+const counter=(rpm,limit,time,i=0)=>rpm*(1+(i?-.0034:.0034)+(1-smooth(.12,.35,rpm/limit))*(.009*Math.sin(time*(2.1+i*.43)+i)+.006*Math.sin(time*(5.3+i*.7)))+.0012*Math.sin(time*(.31+i*.17)+i*2));
+root.SailingPowerboat={counter,create,prepare,setTrim:trim,accumulator,hub,travel,blades,lifted,forces,hull,propeller,race,hump,strips,leverFor};
 });

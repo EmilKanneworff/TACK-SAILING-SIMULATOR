@@ -507,7 +507,7 @@
     // The bucket is up over the nozzle, half way, or right down across it.
     f.jet.bucket.rotation.z=.10-1.36*clamp((f.bucket+1)/2,0,1);
     for(const lamp of f.lamps)lamp.visible=!!m.lights;
-    if(!scene.isRemoteActor&&(s.time>f.meter.due||s.time<f.meter.due-1)){f.meter.due=s.time+.25;f.meter.draw(Math.round(Math.hypot(s.vx||0,s.vy||0)*1.944),Math.round((m.engines?.[0]?.rpm||0)/c.propulsion.limit*20)*5,clamp(Math.round((m.trim||0)/.105)+1,0,4),(m.bucket??1)<-.3);}
+    if(!scene.isRemoteActor&&(s.time>f.meter.due||s.time<f.meter.due-1)){f.meter.due=s.time+.25;f.meter.draw(Math.round(Math.hypot(s.vx||0,s.vy||0)*1.944),Math.round((m.engines?.[0]?.shown||0)/c.propulsion.limit*20)*5,clamp(Math.round((m.trim||0)/.105)+1,0,4),(m.bucket??1)<-.3);}
     const ride=seated(scene,f,s,m);
     f.bars.along.forEach((v,i)=>{const q=f.hand[i].copy(v).transformDirection(f.bars.turn.matrix).transformDirection(f.bars.group.matrix);f.along[i].x=q.x;f.along[i].y=q.y;f.along[i].z=q.z;});
     if(m.rider&&!m.rider.on)overboard(scene,f,s,m,env,ride);

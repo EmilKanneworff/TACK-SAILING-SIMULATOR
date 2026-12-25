@@ -25,6 +25,21 @@ function create(){
  return {throttle:0,order:0,shaft:0,thrust:0,wash:0,bow:0,bowForce:0,ramp:0,rampOrder:0,moored:null,moorOrder:false,
   passengers:0,car:false,waiting:{},exchange:0,delivered:0,trips:0,lights:false,searchlight:false,horn:0,lastPort:null,notice:null};
 }
+// Two six-cylinder diesels on one gearbox. The shaft goes its own way; these are
+// the counters and what the engines have to carry. As the clutch bites the revs
+// sag, and then the heavy machines gather speed one after the other.
+const REVS={idle:650,full:2500};
+function diesels(s,m,p,dt){
+ const all=m.diesels??=[0,1].map(()=>({rpm:REVS.idle,shown:REVS.idle,load:0,sag:0})),turns=Math.abs(m.shaft),bite=m.throttle&&turns<p.idle?turns/p.idle:0;
+ const push=clamp(Math.abs(m.thrust||0)/15900,0,1),load=clamp(.10+.70*push+.65*Math.max(0,Math.abs(m.throttle)-turns)+.5*4*bite*(1-bite),0,1);
+ all.forEach((e,i)=>{
+  e.sag=move(e.sag,4*bite*(1-bite),dt/(bite?.22:.5));
+  const wanted=Math.max(REVS.idle,REVS.full*turns)-85*e.sag;
+  e.rpm+=(wanted-e.rpm)*(1-Math.exp(-dt/(wanted>e.rpm?.55+.13*i:.60+.10*i)));
+  e.load+=(load-e.load)*(1-Math.exp(-dt/.18));
+  e.shown=root.SailingPowerboat?root.SailingPowerboat.counter(e.rpm,REVS.full,s.time*.6,i):e.rpm;
+ });
+}
 const loadMass=m=>m.passengers*PERSON+(m.car?CAR:0);
 function nearestBerth(s){
  let best=null;
@@ -72,6 +87,7 @@ function prepare(s,c,control,dt){
  const target=asked<.04?0:Math.sign(m.order)*(asked<p.slipOrder?mix(p.slipShaft,inGear(p.slipOrder),(asked-.04)/(p.slipOrder-.04)):inGear(asked)),against=target*m.shaft<0;
  const pace=against?p.reverseSeconds:target&&Math.abs(m.shaft)<p.idle?p.clutchSeconds/p.idle:p.spoolSeconds;
  m.throttle=target;m.shaft=move(m.shaft,against?0:target,dt/pace);
+ diesels(s,m,p,dt);
  m.bow=move(m.bow,clamp(ask.bow||0,-1,1),dt/.7);
  m.lights=!!ask.lights;m.searchlight=!!ask.searchlight;m.horn=ask.horn?1:Math.max(0,m.horn-dt*3);
  m.notice=null;
@@ -126,5 +142,5 @@ function forces(s,c,a,wind,P){
  }
  return out;
 }
-root.SailingFerry={create,prepare,forces,propeller,race,canMoor,nearestBerth,berths,nameOf,crowd,loadMass,RAMP,BERTH,PERSON,CAR,ORDER};
+root.SailingFerry={create,prepare,forces,propeller,race,canMoor,nearestBerth,berths,nameOf,crowd,loadMass,RAMP,BERTH,PERSON,CAR,ORDER,REVS};
 });

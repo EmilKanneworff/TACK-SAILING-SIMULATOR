@@ -33,7 +33,7 @@ const KINDS={
  // A slow, heavy diesel: a hard knock as each cylinder lights, then the push.
  six:{cylinders:6,steps:SIX,bank:[0,1,0,1,0,1],weak:.90,seed:4711,attack:9,decay:34,
   pipes:[[36,.050,1],[67,.034,.95],[112,.022,.62],[198,.012,.40],[345,.007,.24]],second:1.04,gas:.16,gasTone:800,uneven:.10,early:.012,
-  tones:{.5:-14,1:-18,1.5:-10,2:-19,2.5:-16,3.5:-17,4:-19,4.5:-11,5:-20,6:-3,7.5:-14,9:-6,12:-9,15:-13},knock:{at:-9,level:.55,tones:[[640,.0050,.8],[1130,.0034,1],[1890,.0022,.65],[3050,.0013,.32]]}},
+  tones:{.5:-14,1:-18,1.5:-10,2:-19,2.5:-16,3.5:-17,4:-19,4.5:-11,5:-20,5.5:-15,6:-3,7.5:-14,9:-6,11:-14,12:-9,15:-13},knock:{at:-9,level:.55,tones:[[640,.0050,.8],[1130,.0034,1],[1890,.0022,.65],[3050,.0013,.32]]}},
  // The small diesel under the cockpit floor: four cylinders and a light knock.
  four:{cylinders:4,steps:[900,1350,2000,2900],bank:[0,1,1,0],weak:.86,seed:5227,attack:9,decay:34,
   pipes:[[52,.034,1],[96,.024,.9],[165,.014,.6],[290,.008,.36],[520,.005,.2]],second:1.05,gas:.16,gasTone:900,uneven:.10,early:.014,
