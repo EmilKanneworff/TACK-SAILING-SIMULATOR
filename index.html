@@ -4061,9 +4061,18 @@ class SailingScene {
         // leech up to the head. Each is as steep as the net says there, so it grows
         // lower as the sail narrows. A wide fold runs aft, and gathers fine ones.
         uniform float clothFolds[9];
-        float clothSlack(vec2 uv,vec2 at,float phase){
+        float clothSteep(vec2 uv){
           float place=clamp(uv.x,0.,.999)*8.;int k=int(place);
-          float steep=mix(clothFolds[k],clothFolds[k+1],fract(place))*(1.-uv.y);
+          return mix(clothFolds[k],clothFolds[k+1],fract(place))*(1.-uv.y);
+        }
+        // A sail that does not beat has the same cloth to spare at the leech. There
+        // it stands still, in soft creases a hand apart from the clew to the head.
+        float clothCreases(vec2 uv,vec2 at){
+          float grain=1.-smoothstep(.015,.045,fwidth(at.x));
+          return clothSteep(uv)*.030*grain*sin(at.x*38.+1.5*sin(at.y*.9)+.8*sin(at.y*2.3+1.))*(.6+.4*sin(at.y*.8+at.x*4.));
+        }
+        float clothSlack(vec2 uv,vec2 at,float phase){
+          float steep=clothSteep(uv);
           float lean=1.1*sin(at.y*1.3+at.x*.8)+.7*sin(at.y*2.9-at.x*1.7);
           float wide=at.x*8.5-phase+lean,narrow=at.x*36.+1.8*sin(wide)+2.2*lean+1.3*sin(at.y*4.7+at.x*9.);
           float grain=1.-smoothstep(.015,.045,fwidth(at.x));
@@ -4081,7 +4090,7 @@ class SailingScene {
           // Under light load the bolt rope and mast pull short folds from the luff.
           relief+=.0045*(1.-load)*exp(-at.x*1.7)*cos(at.y*13.+at.x*4.);
           #ifdef CLOTH_NET
-          return relief+smoothstep(0.,.05,uv.x)*clothSlack(uv,at,phase)*slack*wind;
+          return relief+smoothstep(0.,.05,uv.x)*mix(clothCreases(uv,at)*(1.-.6*load),clothSlack(uv,at,phase),slack*wind);
           #else
           float run=at.x*8.5-phase+1.7*sin(at.y*1.15+phase*.13)+1.2*sin(at.y*2.7-at.x*1.9);
           float patches=.5+.5*sin(at.x*2.1+at.y*1.4-phase*.31)*sin(at.y*.9+phase*.11);

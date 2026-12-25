@@ -97,6 +97,11 @@ test('narrow folds are told by the slackness and speed of the cloth, and stand w
   for (let i = 0; i < 60; i++) { view.read(s, env, dt); view.foldsOf(s.wind.aws, dt); }
   assert.equal(view.run, stood);
   assert.ok(view.slack < .02 && view.beat < .02);
+  // In light wind the same leech stands in creases: too much cloth, and no beat.
+  const light = field(2.5), calm = launch(light, 60, .8);
+  hold(calm, light, 60, 8, () => { view.read(calm, light, dt); view.foldsOf(calm.wind.aws, dt); });
+  assert.ok(view.steep[8] > .2 && Math.max(...view.steep.slice(0, 4)) < .06 && view.slack * view.beat < .02,
+    `light wind: slope ${[...view.steep].map(v => v.toFixed(2))}, slack ${view.slack}, beat ${view.beat}`);
 });
 
 test('twice the wind gives four times the pressure at the same shape and angle', () => {
