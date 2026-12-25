@@ -5443,10 +5443,12 @@ class SailingScene {
     return sum;
   }
   // What lies at the end of a chain follows the stream as far as it has slack.
-  dragFloat(item,x,y,distance,time,slack){
+  // One that a boat has run into has been pushed aside, or lies under her.
+  dragFloat(item,x,y,distance,time,slack,s,key){
     const run=item.run??={x:0,y:0,offX:0,offY:0},flow=distance<80?this.streamAt(x,y):null,ease=1-Math.exp(-clamp(time-(item.seen??time),0,.1)/.9);item.seen=time;
     run.x+=((flow?.x||0)-run.x)*ease;run.y+=((flow?.y||0)-run.y)*ease;
-    const pushed=Math.hypot(run.x,run.y),off=pushed>.001?slack*Math.tanh(pushed)/pushed:0;run.offX=run.x*off;run.offY=run.y*off;return run;
+    const pushed=Math.hypot(run.x,run.y),off=pushed>.001?slack*Math.tanh(pushed)/pushed:0;run.offX=run.x*off;run.offY=run.y*off;
+    const push=global.SailingContact?.adrift(key,s,this.others);run.dip=push?.dip||0;run.leanX=run.x+(push?push.u*.9:0);run.leanY=run.y+(push?push.v*.9:0);if(push){run.offX+=push.x;run.offY+=push.y;}return run;
   }
   buoyGeometry(color){
     // A continuous inflatable profile, with a dark skirt and reflective band.
@@ -5558,9 +5560,9 @@ class SailingScene {
       const w=fadeWave>0?this.P.waveAt(mark.x,mark.y,s.time,env):null;
       // The race of a propeller drags the buoy along to the end of its slack and
       // lays it over. When the water has run out she swings back.
-      const run=this.dragFloat(item,mark.x,mark.y,distance,s.time,item.committee?.45:.8),over=(item.committee?.05:.42)*fadeWave/(1+.5*Math.hypot(run.x,run.y));
+      const run=this.dragFloat(item,mark.x,mark.y,distance,s.time,item.committee?.45:.8,s,'b'+mark.id),over=(item.committee?.05:.42)*fadeWave/(1+.5*Math.hypot(run.leanX,run.leanY));
       item.group.position.x=mark.x+run.offX;item.group.position.z=-mark.y-run.offY;
-      item.group.position.y=(w?.height||0)*fadeWave;item.group.rotation.x=((w?.dy||0)*.4-run.y*over)*fadeWave;item.group.rotation.z=-((w?.dx||0)*.4+run.x*over)*fadeWave;
+      item.group.position.y=(w?.height||0)*fadeWave-run.dip;item.group.rotation.x=((w?.dy||0)*.4-run.leanY*over)*fadeWave;item.group.rotation.z=-((w?.dx||0)*.4+run.leanX*over)*fadeWave;
       item.hoop.visible=active;
       if(active){
         const pulse=1+.045*Math.sin(s.time*1.8);
@@ -7457,10 +7459,12 @@ function input(){
     motor:isFerry()?bridge.control(launch.on?0:power,Sim.fixedDt,state):undefined,tow:launch.control(power,steeringInput(touch)),
     spinnaker:spinCommand,downwindType:spinType,ironsHelp:!!env.ironsHelp,helmHold:!!env.helmHold};
 }
+// The buoys of the course lie in the water she sails in.
+const waters=()=>mode==='course'&&course?.model?{...env,marks:course.model.buoys}:env;
 function fixedStep(stepNowMs=performance.now()){
   const control=input();pendingTaps.clear();pendingTouchSteer=null;previous=snapshot(state);
   const live=globalThis.FriVindLobby;
-  if(live?.step(control,stepNowMs,Sim.fixedDt)!==false)Sim.stepBoat(state,control,env,Sim.fixedDt,{diagnostics:debug});
+  if(live?.step(control,stepNowMs,Sim.fixedDt)!==false)Sim.stepBoat(state,control,waters(),Sim.fixedDt,{diagnostics:debug});
   if(live?.fleet?.inWorld)live.fleet.remember(state);
   if(isFerry())bridge.notices(state);
   launch.notices();
@@ -7478,6 +7482,7 @@ function interpolate(alpha){
   s.rig=blendTree(previous.rig,state.rig,alpha);
   s.cruiserRig=blendTree(previous.cruiserRig,state.cruiserRig,alpha);
   if(state.gear)s.gear=blendTree(previous.gear,state.gear,alpha);
+  if(state.buoys)s.buoys=blendTree(previous.buoys,state.buoys,alpha);
   if(state.tow&&previous.tow)s.tow=blendTree(previous.tow,state.tow,alpha);
   s.spinnaker=previous.spinnaker?.type===state.spinnaker?.type?blendTree(previous.spinnaker,state.spinnaker,alpha):state.spinnaker;
   if(state.sail){s.sail={...state.sail};for(const key of ['load','luff','stall','twist','camber','fill'])if(Number.isFinite(previous.sail?.[key])&&Number.isFinite(state.sail[key]))s.sail[key]=lerp(previous.sail[key],state.sail[key],alpha);for(const part of ['main','jib'])if(state.sail[part])s.sail[part]=blendTree(previous.sail?.[part],state.sail[part],alpha);}
@@ -8495,7 +8500,7 @@ try{
       if(recovered){discardTrimInput();releaseRigControls();toast(s.reboardedInside?'Båden er klar. Vælg kant eller hæng, når sejlet trækker.':'Båden er klar igen',3);}
       const fleet=globalThis.FriVindLobby?.fleet;
       fleet?.remember(state);
-      for(const p of pending){Sim.stepBoat(state,p.control,env,p.dt,{waitForWind:false});fleet?.remember(state);}
+      for(const p of pending){Sim.stepBoat(state,p.control,waters(),p.dt,{waitForWind:false});fleet?.remember(state);}
       const dx=shown.x-state.x,dy=shown.y-state.y;
       lastNetworkCorrection={time:state.time,headingDelta:P.wrap(state.theta-shown.theta),distance:Math.hypot(dx,dy),pending:pending.length,launch};
       const limit=Math.max(6,B.get(state).length*2);
