@@ -6,13 +6,28 @@ const path = require('node:path');
 const { createHash } = require('node:crypto');
 const { gzip } = require('node:zlib');
 const { stampHtml } = require('./revision');
+const createMeet = require('./meet');
 
 const root = path.resolve(__dirname, '..', process.env.FRONTEND_DIR || '.');
 const port = Number(process.env.FRONTEND_PORT || 5173);
 const built = Boolean(process.env.FRONTEND_DIR);
 const types = { '.html': 'text/html; charset=utf-8', '.webp': 'image/webp', '.png': 'image/png', '.jpg': 'image/jpeg', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8' };
 
+// The same meeting place as on Vercel, with its notes in memory.
+const meet = createMeet(createMeet.memory());
+function meeting(req, res) {
+  let text = '';
+  req.on('data', part => { text += part; if (text.length > 32768) req.destroy(); });
+  req.on('end', async () => {
+    let body = null;
+    try { body = JSON.parse(text); } catch { /* refused by meet */ }
+    const { status, body: reply } = await meet(body, req.socket.remoteAddress);
+    res.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' }).end(JSON.stringify(reply));
+  });
+}
+
 http.createServer((req, res) => {
+  if (req.method === 'POST' && req.url === '/api/meet') return meeting(req, res);
   let name;
   try {
     const { pathname } = new URL(req.url, 'http://localhost');

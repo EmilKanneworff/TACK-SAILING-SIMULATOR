@@ -1,4 +1,5 @@
-/* Lobby transport and presentation. The room identity is issued by the server. */
+/* Lobby transport and presentation. The room identity is issued by whoever keeps
+ * the room: the host's own window (direct-link.js) or the live service. */
 (() => {
   'use strict';
   const $ = id=>document.getElementById(id);
@@ -7,11 +8,13 @@
   const phases={lobby:'Venter på start',free:'Fri sejlads',countdown:'Nedtælling',race:'Kapsejlads',results:'Resultater'};
   let ws,room,adapter,fleet,pending,retryTimer,openTimer,reconnectDeadline=0,attempt=0;
   let worker,workerRun,settingsDraft;
+  const direct=()=>globalThis.TackDirect?.ready;
 
   const message=text=>{ $('lobbyMessage').textContent=text; };
   const send=data=>{
     if(ws?.readyState===WebSocket.OPEN&&ws.bufferedAmount<65536) {
-      ws.send(JSON.stringify(room?{...data,session:room.session}:data));
+      const whole=room?{...data,session:room.session}:data;
+      ws.send(ws.local?whole:JSON.stringify(whole));
       return true;
     }
     return false;
@@ -78,7 +81,7 @@
   }
   function saveSession(value){
     try{
-      if(value)sessionStorage.setItem(sessionKey,JSON.stringify({code:value.code,session:value.session,token:value.token}));
+      if(value)sessionStorage.setItem(sessionKey,JSON.stringify({code:value.code,session:value.session,token:value.token,relay:value.relay,keeper:value.keeper}));
       else sessionStorage.removeItem(sessionKey);
     }catch{}
   }
@@ -133,26 +136,29 @@
   }
   function openSocket(first){
     let socket;
-    try{socket=new WebSocket(url());}
+    // A room that lies at the live service is only found there.
+    const relayed=first.relay||!direct();
+    try{socket=relayed?new WebSocket(url()):globalThis.TackDirect.open(first);}
     catch{stop('Live-tjenesten er midlertidigt utilgængelig.',true);return;}
     ws=socket;
     const recovering=first.type==='resume';
     const deadline=recovering?Math.max(50,Math.min(7000,reconnectDeadline-Date.now())):80000;
     openTimer=setTimeout(()=>{if(ws===socket)socket.close();},deadline);
     socket.addEventListener('open',()=>{
-      if(ws===socket)socket.send(JSON.stringify({...first,protocol,world:ArchipelagoData.version}));
+      const hello={...first,protocol,world:ArchipelagoData.version};
+      if(ws===socket)socket.send(socket.local?hello:JSON.stringify(hello));
     });
     socket.addEventListener('message',event=>{
       if(ws!==socket)return;
       let m;
-      try{m=JSON.parse(event.data);}catch{return;}
+      try{m=typeof event.data==='string'?JSON.parse(event.data):event.data;}catch{return;}
       if(m.type==='joined'){
         if(m.protocol!==protocol||m.world!==ArchipelagoData.version){
           stop('Spilversionen passer ikke til live-tjenesten. Genindlæs siden.',true);
           return;
         }
         clearTimeout(openTimer);clearTimeout(retryTimer);reconnectDeadline=attempt=0;setPending(null);
-        room={code:m.code,session:m.session,id:m.id,token:m.token,host:m.host,phase:m.phase,settings:m.settings,nextSeq:m.nextSeq,authority:m.authority,capacity:m.capacity};
+        room={code:m.code,session:m.session,id:m.id,token:m.token,host:m.host,phase:m.phase,settings:m.settings,nextSeq:m.nextSeq,authority:m.authority,capacity:m.capacity,relay:relayed,keeper:!!socket.local};
         settingsDraft=undefined;
         saveSession(room);
         adapter.weather(m.env);
@@ -169,6 +175,11 @@
       }else if(m.type==='closed'&&m.session===room?.session){
         stop(m.message,true);
       }else if(m.type==='error'){
+        // Not with a host's browser: perhaps the room lies at the live service.
+        if(!relayed&&url()&&!room&&(m.code==='no-meeting'||m.code==='not-found'&&first.type==='join')){
+          ws=null;clearTimeout(openTimer);socket.close();openSocket({...first,relay:true});
+          return;
+        }
         // A service that is behind the game is not mended by reloading the page.
         const words=m.code==='version'&&!/værten/.test(m.message)?'Spillet og live-tjenesten har ikke samme version. Genindlæs siden. Hjælper det ikke, skal live-tjenesten opdateres.':m.message;
         if(!room||recovering&&reconnectDeadline)stop(words,true);
@@ -179,15 +190,15 @@
       if(ws!==socket)return;
       clearTimeout(openTimer);ws=null;
       if(room||recovering){
-        const {code,session,token}=room||first;
-        retry({type:'resume',code,session,token});
+        const {code,session,token,relay}=room||first;
+        retry({type:'resume',code,session,token,relay});
       }else stop('Kunne ikke forbinde til live-tjenesten. Prøv igen.');
     });
   }
   function connect(type){
     if(pending||ws||room)return;
-    if(!url())return message('Live-tjenesten er midlertidigt utilgængelig.');
-    if(location.protocol==='https:'&&!url().startsWith('wss://'))return message('Live-tjenesten kræver en sikker forbindelse.');
+    if(!url()&&!direct())return message('Live-tjenesten er midlertidigt utilgængelig.');
+    if(!direct()&&location.protocol==='https:'&&!url().startsWith('wss://'))return message('Live-tjenesten kræver en sikker forbindelse.');
     const name=$('lobbyName').value.trim(),code=$('lobbyCodeInput').value.trim();
     if(!name){message('Skriv dit navn.');$('lobbyName').focus();return;}
     if(type==='join'&&!/^\d{6}$/.test(code)){message('Koden skal have seks cifre.');$('lobbyCodeInput').focus();return;}
@@ -234,7 +245,10 @@
     }
     let credentials;
     try{credentials=JSON.parse(sessionStorage.getItem(sessionKey));}catch{}
-    if(credentials?.code&&(!code||code===credentials.code)&&url()){
+    if(credentials?.keeper){
+      // The room lay in this window, and went with it.
+      saveSession(null);message('Siden blev genindlæst, og dit spil er lukket. Opret et nyt.');
+    }else if(credentials?.code&&(!code||code===credentials.code)&&(url()||direct())){
       setPending('join');retry({type:'resume',...credentials});
     }
   }

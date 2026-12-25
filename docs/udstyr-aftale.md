@@ -41,6 +41,7 @@ Tilføjet under arbejdet:
 - `anchor` har også `bottomName` (dansk navn på bunden), `capacity` (det, ankeret kan holde nu) og `set` (0-1, hvor dybt det har gravet sig). Mens det graver sig ned, er både `holding` og `dragging` falske.
 - `heaveTo.back` (0-1) er, hvor langt fokken er bakket, `pilot.dropped` er `'hand'`, `'slow'` eller `'capsize'`, når autopiloten selv har sluppet, og `mooring.load` er kraften i linen.
 - `engine` har også `wash` (skruestrømmens fart i m/s) og `shaft` (-1 til 1). `rpm` er 0, når motoren er slukket. `engine: 0` er frigear i tomgang, og `null` slukker den.
+- `bow` er ordren til bovpropellen på Racer 32 og Turbåd 43, fra -1 (stævnen mod bagbord) til 1 (mod styrbord). Den virker kun, mens `engine` er til. `engine.bow` er, hvor langt den er kommet op, og `engine.bowForce` er kraften i N.
 - `berth.reason` er en kort dansk forklaring, når linerne efter 25 sekunder ikke har fået båden ind, og ellers tom. `phase` er kun `'fast'`, når båden ligger ved broen, og går tilbage til `'taking'`, hvis hun kommer mere end 1,2 m fra den. `berth.distance` er den rigtige afstand under fortøjningen.
 - En ordre gennem `TackGear.order` lige efter en genstart online gemmes og gives til den nye båd.
 - Autopiloten slår fra, når spilleren styrer. `index.html` fjerner så selv `gearCommand.pilot`.
