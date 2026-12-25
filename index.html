@@ -2119,6 +2119,7 @@ class SailingScene {
             glassy=smoothstep(.006,.05,race.z);
           }
         }
+        churned=churned||bubbles>.004;
         if(churned){
           float moved=waterDetail>.9?smoothstep(.10,.35,length(run)):0.;
           if(moved<1.){
@@ -2128,6 +2129,9 @@ class SailingScene {
           if(moved>0.){
             // In a race the threads run with the water and are drawn out by it. Two
             // sets take turns, so none of them is carried too far from its place.
+            // They follow the race as a whole. The water that spreads from one small
+            // dome would wind them up into rings round it.
+            run=.25*(raceAt(vWorld.xz+vec2(.95,.40)).xy+raceAt(vWorld.xz-vec2(.95,.40)).xy+raceAt(vWorld.xz+vec2(-.40,.95)).xy+raceAt(vWorld.xz-vec2(-.40,.95)).xy);
             float beat=time/1.15,one=fract(beat),two=fract(beat+.5),k=abs(1.-2.*one),even=1./sqrt(k*k+(1.-k)*(1.-k));
             vec2 a=onFoam-run*(one-.5)*1.15+11.3*floor(beat),b=onFoam-run*(two-.5)*1.15+11.3*floor(beat+.5)+5.1;
             vec4 la=tornWater(a,6.1,0.),lb=tornWater(b,6.1,0.);
@@ -2136,7 +2140,11 @@ class SailingScene {
           }
           grain.zw=vec2(-grain.w,grain.z);
           // The air comes up in billows, thick here and thin there.
-          if(bubbles>.004)cloud=1.-exp(-bubbles*exp(.68*lumps.x+.20*grain.y-.25));
+          // Its own eddies fold the edge of the cloud in and out.
+          if(raceFrame.w>0.&&distanceToEye<190.){
+            bubbles=raceAt(vWorld.xz+.30*lumps.zw+.13*grain.zw).w;
+            cloud=1.-exp(-bubbles*exp(.80*lumps.x+.34*grain.y-.30));
+          }
           float close=1.-smoothstep(20.,90.,distanceToEye);
           small*=1.-.55*laid.z;
           small+=(lumps.zw*.07+grain.zw*.13*close)*laid.z*(1.-.6*glassy);
@@ -2306,11 +2314,11 @@ class SailingScene {
           // together, with pale water full of fine air in the meshes.
           float strung=(1.-veiled)*smoothstep(.04,.35,stirred);
           fresh*=1.-.80*strung;
-          vec3 share=mix(vec3(.30,.84,.45),vec3(.66,.60,.42),fresh);share=mix(share,vec3(.88,.52,.13),smoothstep(.15,.8,length(run)));share=mix(share,vec3(.62,.74,.22),.7*strung);
+          vec3 share=mix(vec3(.30,.84,.45),vec3(.66,.60,.42),fresh);share=mix(share,vec3(.93,.42,.06),smoothstep(.15,.8,length(run)));share=mix(share,vec3(.62,.74,.22),.7*strung);
           float clumped=fresh*(1.-.75*veiled);
           float field=(share.x*lumps.x+share.y*mix(grain.y,grain.x,clumped)+share.z*mix(speck.y,speck.x,clumped))/(waterDetail>.8?1.:.90);
           float over=field-foamLevel(white*(1.-.28*strung)),soft=mix(.42,1.7,blurred)+.30*smoothstep(8.,30.,distanceToEye)+.55*smoothstep(.05,.5,stirred)*(1.-blurred);
-          soft+=(.55*veiled-.30*strung)*(1.-blurred);
+          soft+=(.90*veiled-.30*strung)*(1.-blurred);
           float cover=smoothstep(-soft,soft,over)*smoothstep(.012,.07,white);
           // Thick foam hides the water. A thin film lets it through.
           float thick=clamp(.30+.45*laid.x+.42*over,.12,1.)*(1.-.22*veiled-.20*strung);
