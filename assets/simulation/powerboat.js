@@ -174,6 +174,11 @@ function forces(s,c,a,wind,P,env,dt){
 // Slope of the water she sits in: she climbs her own bow wave below planing speed.
 const hump=fn=>smooth(.24,.52,fn)*(1-smooth(.60,1.15,fn));
 // Pressure, friction and spray on the bottom, and the tubes when they are down.
+// Damping that would stop a light craft in less than a step. Taken for the whole
+// step at the rate she had when it began, it threw a jetski's bow back harder each
+// time, 47 g at the stem. The rate dies away during the step, so the mean of it
+// counts, and it is not held back with the load of a slam.
+const slowed=(damping,inertia,dt)=>{const share=damping*dt/inertia;return share>1e-3?damping*(1-Math.exp(-share))/share:damping;};
 function hull(s,c,a,env,dt,hydro){
  const P=root.SailPhysics,data=strips(c),k=c.bottom,rho=c.waterDensity,out=accumulator(s,P);
  const upAxis=P.bodyOffset(s,{x:0,y:1,z:0}),sideAxis=P.bodyOffset(s,{x:0,y:0,z:1}),mass=c.mass,weight=mass*c.gravity;
@@ -245,8 +250,8 @@ function hull(s,c,a,env,dt,hydro){
  const deep=clamp(wettedArea/data.area,0,1);
  // With the engines too far out this grip is lost and she porpoises.
  const calm=1-c.propulsion.bounce*smooth(8,12,(s.motor?.trim||0)/D);
- out.pitch-=k.pitchDamping*calm*rho*PI/2*data[0].half**2*Math.abs(speed)*data[0].x**2*deep*s.pitchRate;
- out.roll-=k.rollDamping*rho*data[0].half**4*Math.abs(speed)*deep*s.heelRate;
+ const steadyPitch=-slowed(k.pitchDamping*calm*rho*PI/2*data[0].half**2*Math.abs(speed)*data[0].x**2*deep,c.pitchInertia,dt)*s.pitchRate;
+ const steadyRoll=-slowed(k.rollDamping*rho*data[0].half**4*Math.abs(speed)*deep,c.rollInertia,dt)*s.heelRate;
  out.yaw-=k.yawHold*Math.abs(speed)*deep*smooth(5,13,Math.abs(speed))*s.omega;
  // What a steady turn does to her, as it is seen on film: the bow stays up and
  // she leans well in. A blow from a wave is too short to have this effect.
@@ -286,7 +291,7 @@ function hull(s,c,a,env,dt,hydro){
  const total=Math.hypot(m.bottom[0],m.bottom[1],m.bottom[2])/(k.slamLimit*weight),cap=Math.pow(1+total**4,-.25);
  const [forward,side,lift,roll,pitch,yaw]=m.bottom.map(v=>v*cap);
  m.slam=Math.max(0,lift/weight-1.25);m.wetArea=wettedArea;m.wetLength=Math.max(0,length-data[0].x);m.friction=friction;
- return {lift,drag:-forward,surge:forward,side,rise:s.heaveVelocity||0,power:0,moment:{roll,pitch,yaw}};
+ return {lift,drag:-forward,surge:forward,side,rise:s.heaveVelocity||0,power:0,moment:{roll:roll+steadyRoll,pitch:pitch+steadyPitch,yaw}};
 }
 const race=s=>s.motor?.wash||0;
 root.SailingPowerboat={create,prepare,setTrim:trim,accumulator,hub,travel,blades,lifted,forces,hull,propeller,race,hump,strips,leverFor};
