@@ -154,7 +154,7 @@ class FoamMap{
           else{
             vec2 v=raceAt(place-.5*dt*here.xy).xy;float e=.30;
             float opens=(raceAt(place+vec2(e,0.)).x-raceAt(place-vec2(e,0.)).x+raceAt(place+vec2(0.,e)).y-raceAt(place-vec2(0.,e)).y)/(2.*e);
-            old=lies(q-v*dt);old.xy*=opens>0.?max(.8,1.-1.3*opens*dt):min(1.1,1.-.5*opens*dt);
+            old=lies(q-v*dt);old.xy*=opens>0.?max(.62,1.-3.2*opens*dt):min(1.1,1.-.5*opens*dt);
           }
           gl_FragColor=min(old,vec4(1.2))*pow(fade,speed);`)}));
     this.carry.frustumCulled=false;this.carry.visible=false;
@@ -428,7 +428,7 @@ class FoamMap{
     for(const q of race.lengths.items){
       if(!(q.life>0)||q.up<.08||q.v<.12)continue;
       const wild=q.up*smooth(.25,2.2,q.v),air=limit(q.air/(q.b*(q.v+q.V))/.20),white=q.up*smooth(.35,2.6,q.v)*air;
-      this.disc(q.x-D.x,-q.y-D.z,.80*q.b,[.26*white,.36*white,.75*wild,.8*q.up*smooth(.12,.8,q.v)],q.seed*6.283,1.5);
+      this.disc(q.x-D.x,-q.y-D.z,.80*q.b,[.10*white,.20*white,.75*wild,.8*q.up*smooth(.12,.8,q.v)],q.seed*6.283,1.5);
     }
   }
 }

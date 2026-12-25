@@ -145,7 +145,12 @@ class HullWater {
           hullSurface:wet.surface,hullResolution:wet.resolution,hullSurfaceBounds:wet.bounds,hullSurfaceBasis:wet.basis,hullSeaDatum:wet.datum,hullSurfaceSampled:wet.sampled,hullWetLine:wet.wetLine,hullFrame:wet.frame,hullLength:wet.hull,
           hullSunDir:sea.sunDir,hullSunTint:sea.sunTint,hullSunStrength:sea.sunStrength,hullTime:sea.time,hullDetail:sea.waterDetail,hullRipples:sea.rippleNormals});
         shader.vertexShader='varying vec3 contactWorld;\n'+shader.vertexShader.replace('#include <project_vertex>',
-          '#include <project_vertex>\ncontactWorld=(modelMatrix*vec4(transformed,1.)).xyz;');
+          `#include <project_vertex>
+          vec4 contactAt=vec4(transformed,1.);
+          #ifdef USE_INSTANCING
+          contactAt=instanceMatrix*contactAt;
+          #endif
+          contactWorld=(modelMatrix*contactAt).xyz;`);
         shader.fragmentShader=`
           uniform vec4 hullWaterPlane,hullWetFilm,hullSurfaceBounds;
           uniform vec2 hullSurfaceBasis,hullResolution;
@@ -209,6 +214,7 @@ class HullWater {
       material.customProgramCacheKey=()=>'local-hull-water-film';
       material.needsUpdate=true;
     }
+    actor.drawPartsTogether?.(optical);
   }
 
   contactHeight(x,y){
