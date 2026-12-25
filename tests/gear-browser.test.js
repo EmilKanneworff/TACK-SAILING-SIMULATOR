@@ -17,7 +17,7 @@ test('the gear follows orders alone and online, and starts clean with a new boat
   await page.locator('#quality').evaluate(select=>{select.value='1';select.dispatchEvent(new Event('change',{bubbles:true}));});
   // Alone, every boat, changed while the gear is moving.
   await page.evaluate(()=>document.querySelector('#restartButton').click());
-  for(const id of ['laser','dinghy','yacht','ac75','ac72','ferry','laser']){
+  for(const id of ['laser','dinghy','yacht','ac75','ac72','ferry','rib','laser']){
    await page.evaluate(id=>document.querySelector(`[data-boat="${id}"]`).click(),id);
    await page.waitForFunction(id=>SAILING_GAME.state.boatId===id,id);
    expect(await page.evaluate(()=>[Object.keys(TackGear.command),SAILING_GAME.state.gear??null])).toEqual([[],null]);

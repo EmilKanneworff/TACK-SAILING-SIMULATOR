@@ -35,7 +35,7 @@ function nearestBerth(s){
  return best;
 }
 function canMoor(s,berth=nearestBerth(s)){
- return !!berth&&berth.distance<BERTH.distance&&berth.off<BERTH.angle&&Math.hypot(s.vx,s.vy)<BERTH.speed;
+ return (s.boatId??'ferry')==='ferry'&&!!berth&&berth.distance<BERTH.distance&&berth.off<BERTH.angle&&Math.hypot(s.vx,s.vy)<BERTH.speed;
 }
 // People waiting repeat for the same trip number, also in another browser.
 function crowd(id,trip){
