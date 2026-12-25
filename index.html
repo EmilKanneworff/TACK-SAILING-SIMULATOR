@@ -7120,9 +7120,8 @@ function bind(){
   };
   const scheduleLayout=()=>{if(!layoutFrame)layoutFrame=requestAnimationFrame(layoutHud);};
   if(globalThis.ResizeObserver){
-    const observer=new ResizeObserver(scheduleLayout);
-    observer.observe($('sailingDock'));
-    observer.observe(rail);
+    const observer=new ResizeObserver(entries=>{measureDock();if(entries.some(e=>e.target!==$('touchHelm')))scheduleLayout();});
+    for(const box of [$('sailingDock'),rail,$('touchHelm')])observer.observe(box);
   }
   window.addEventListener('resize',scheduleLayout);
   touchLayout.addEventListener('change',()=>{scheduleLayout();});
@@ -7622,13 +7621,20 @@ function setSheet(type,share){
   else if(line==='jib')rigCommand.jibSheet=P.sheetFromTrim(value,state);
   else rigCommand.extraSheet=value;
 }
+// Asking for a width makes the browser lay the whole page out at once. These
+// two are read when they change, never in a frame.
+let dockShown=true,helmWidth=0;
+function measureDock(){dockShown=!!$('sailingDock').offsetWidth;helmWidth=$('touchHelm').clientWidth;}
+// Writes only what is new, because even the same words cost a style check.
+function setAttr(element,name,value){if(element.getAttribute(name)!==value)element.setAttribute(name,value);}
 function updateLiveControls(){
   if(!state)return;
   const demand=steeringInput(touchSteer),left=demand<-.02,right=demand>.02;
   const set=helmStays()?heldHelm.share(state,env):demand,held=!left&&!right&&set!==0;
   if(helmStays()&&helmPointer===null){
-    $('helmThumb').style.transform='translateX('+(set*$('touchHelm').clientWidth*.29).toFixed(1)+'px)';
-    $('touchHelm').setAttribute('aria-valuenow',String(Math.round(set*100)));
+    const at='translateX('+(set*helmWidth*.29).toFixed(1)+'px)',thumb=$('helmThumb').style;
+    if(thumb.transform!==at)thumb.transform=at;
+    setAttr($('touchHelm'),'aria-valuenow',String(Math.round(set*100)));
   }
   const up=haulPressed(),down=easePressed();
   for(const [id,on] of [['steerLeftKey',left],['steerRightKey',right],['haulKey',up],['easeKey',down]])$(id).classList.toggle('input-active',on);
@@ -7652,13 +7658,13 @@ function updateLiveControls(){
   const slider=$('sheetControl');
   const engine=isFerry()||!!engineLever?.on;
   slider.disabled=reason!==null;$('haulKey').disabled=$('easeKey').disabled=reason!==null&&!engine;
-  slider.setAttribute('aria-label',(selected==='jib'?'Fokkeskøde':selected==='extra'?cruiserSailName(trimSail)+' · skøde':label)+' · 0 % '+min.toLowerCase()+', 100 % '+max.toLowerCase());
+  setAttr(slider,'aria-label',(selected==='jib'?'Fokkeskøde':selected==='extra'?cruiserSailName(trimSail)+' · skøde':label)+' · 0 % '+min.toLowerCase()+', 100 % '+max.toLowerCase());
   if(sheetPointer===null){
     const value=String(Math.round(appliedPercent*10)/10);
     if(slider.value!==value)slider.value=value;
   }
   // Put away, the picture takes no time. On a phone its keys are still there.
-  if(touchLayout.matches||$('sailingDock').offsetWidth)helmView?.update(state,env,{line:selected,trim:appliedPercent/100,reason,hands:up||down,
+  if(touchLayout.matches||dockShown)helmView?.update(state,env,{line:selected,trim:appliedPercent/100,reason,hands:up||down,
     shaft:isFerry()?state.motor?.shaft||0:engine?state.gear?.engine?.shaft||0:null,bow:isFerry()?state.motor?.bow||0:0,board:bridge?.sail(state)});
 }
 function activeTrimSail(selected){
