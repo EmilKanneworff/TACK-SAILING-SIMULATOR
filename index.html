@@ -2284,6 +2284,14 @@ class SailingScene {
         if(churned){
           float blurred=smoothstep(25.,120.,distanceToEye),white=clamp(max(laid.x*1.06,laid.y*.80),0.,.97),fresh=clamp(laid.x*1.6/max(.05,white),0.,1.);
           vec4 speck=waterDetail>.8?tornWater(onFoam.yx+.03*grain.zw,.61,0.):vec4(0.);
+          // A strong wind pulls the net out into long threads along itself.
+          float pulled=foamRows*(1.-fresh);
+          if(pulled>.01){
+            vec2 alongWind=vec2(dot(onFoam,vec2(-detailAxis.y,detailAxis.x)),.20*dot(onFoam,detailAxis))+.05*lumps.zw;
+            float kept=1.-.85*pulled,even=1./sqrt(kept*kept+.7225*pulled*pulled);
+            grain.y=(kept*grain.y+.85*pulled*tornWater(alongWind,1.7,0.).y)*even;
+            if(waterDetail>.8)speck.y=(kept*speck.y+.85*pulled*tornWater(alongWind+.37,.62,0.).y)*even;
+          }
           // Fresh foam lies in clumps. Old foam is a net of threads that hang
           // together, with pale water full of fine air in the meshes.
           vec3 share=mix(vec3(.30,.84,.45),vec3(.66,.60,.42),fresh);
@@ -2303,7 +2311,7 @@ class SailingScene {
           // lies what a long blow has left there.
           float beyond=foamRows>0.&&distanceToEye<420.?1.-foamKept(vWorld.xz)*(1.-smoothstep(130.,190.,distanceToEye)):0.;
           if(beyond>0.){
-            float lies=foamSettled(onFoam,capsHere),net=tornWater(onFoam,4.3,0.).y;
+            float lies=foamSettled(onFoam,capsHere),net=tornWater(vec2(dot(onFoam,vec2(-detailAxis.y,detailAxis.x)),mix(1.,.20,foamRows)*dot(onFoam,detailAxis)),4.3,0.).y;
             float cover=mix(smoothstep(-.6,.6,net-foamLevel(clamp(.8*lies,.001,.9))),.8*lies,smoothstep(40.,150.,distanceToEye))*smoothstep(.02,.10,lies);
             color=mix(color,vec3(.80,.86,.87)*(.36+.44*sunStrength)*light,cover*.42*beyond*(1.-smoothstep(120.,420.,distanceToEye)));
           }
