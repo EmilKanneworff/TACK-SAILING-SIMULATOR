@@ -44,8 +44,20 @@ function spawnClearance(c,heading){
  const world=root.SailingWorld;
  const requiredDepth=Math.max(2,c.daggerDepth||0,c.foilDrop||0,c.rudderDepth||0)+1.2;
  const halfLength=c.length*.57,halfWidth=Math.max(c.beam*.58,(c.foilHingeZ||0)+(c.foilOutreach||0)+(c.foilSpan||0)*.5),P=physics(),axis=P.axes(heading);
- const clear=(x,y)=>{if(!Number.isFinite(x)||!Number.isFinite(y)||world.dockClear?.(x,y,Math.hypot(halfLength,halfWidth))===false)return false;for(const f of [-halfLength,0,halfLength])for(const r of [-halfWidth,0,halfWidth])if(world.heightAt(x+axis.fx*f+axis.rx*r,y+axis.fy*f+axis.ry*r)>-requiredDepth)return false;return true;};
+ const clear=(x,y)=>{if(!Number.isFinite(x)||!Number.isFinite(y)||world.dockClear?.(x,y,Math.hypot(halfLength,halfWidth))===false||root.SailingContact?.fits(c,x,y,heading)===false)return false;for(const f of [-halfLength,0,halfLength])for(const r of [-halfWidth,0,halfWidth])if(world.heightAt(x+axis.fx*f+axis.rx*r,y+axis.fy*f+axis.ry*r)>-requiredDepth)return false;return true;};
  return {clear,requiredDepth};
+}
+// Righted, she stays where she lay if there is room, or beside it. Only a boat
+// that starts afresh is moved off to open water.
+function besideLocation(s,c,heading){
+ const world=root.SailingWorld,contact=root.SailingContact,x=finite(s.x),y=finite(s.y);
+ if(world&&contact){
+  const {requiredDepth}=spawnClearance(c,heading),axis=physics().axes(heading),L=c.length*.5,B=c.beam*.5;
+  const room=(x,y)=>[-L,0,L].every(f=>[-B,0,B].every(r=>world.heightAt(x+axis.fx*f+axis.rx*r,y+axis.fy*f+axis.ry*r)<-requiredDepth+1))&&contact.fits(c,x,y,heading);
+  if(room(x,y))return {x,y,relocated:false,requiredDepth};
+  for(let radius=1.5;radius<18;radius+=1.5)for(let j=0;j<16;j++){const a=PI*j/8,xx=x+radius*Math.cos(a),yy=y+radius*Math.sin(a);if(room(xx,yy))return {x:xx,y:yy,relocated:true,requiredDepth};}
+ }
+ return safeLocation(s,c,heading);
 }
 function safeLocation(s,c,heading){
  const world=root.SailingWorld;if(!world)return{x:finite(s.x),y:finite(s.y),relocated:false,requiredDepth:0};
@@ -58,7 +70,7 @@ function safeLocation(s,c,heading){
  return{x:0,y:-20000,relocated:true,requiredDepth};
 }
 function solvedState(s,env,plan){
- const P=physics(),c=boats().get(s),where=safeLocation(s,c,plan.heading),sheet=Math.min(CONFIG.sheet,finite(s.sheet,CONFIG.sheet));
+ const P=physics(),c=boats().get(s),where=besideLocation(s,c,plan.heading),sheet=Math.min(CONFIG.sheet,finite(s.sheet,CONFIG.sheet));
  const fresh=P.createState({boatId:s.boatId,massScale:s.massScale||1,x:where.x,y:where.y,theta:plan.heading,time:finite(s.time),vx:0,vy:0,omega:0,heel:0,heelRate:0,pitch:0,pitchRate:0,heaveVelocity:0,crewPose:1,crewPoseBlend:1,crewSide:plan.side,crewSideBlend:plan.side,crewSwim:0,cockpitWet:0,sheet,rudder:0,boom:0,boomRate:0,seaState:s.seaState,atmosphere:s.atmosphere,waveProfile:s.waveProfile,seaStateRate:s.seaStateRate,
   sailSet:s.sailSet?{...s.sailSet}:undefined,
   cruiserRig:s.cruiserRig?{...s.cruiserRig,jibSheet:null,extraSheet:null}:undefined}, {...env,crewPose:1});

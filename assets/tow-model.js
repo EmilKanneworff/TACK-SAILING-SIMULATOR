@@ -463,10 +463,10 @@
       const w=spot('side',...SIDELAMP).p;k.box(w[0],w[1],s*(w[2]+.003),.066,.018,.006,'#fff');}));
     const arm=new T.Vector3(),PIVOT=[1.55,.52];
     function set_(state={}){
-      const {steer=0,spin=0,brake=false,reverse=false,lights=false,blinkers=0,pitch=0,roll=0,driver=true}=state,k=Math.tan(steer)/L;
+      const {steer=0,spin=0,brake=false,reverse=false,lights=false,blinkers=0,pitch=0,roll=0,bounce=0,driver=true}=state,k=Math.tan(steer)/L;
       // The inner wheel turns tighter than the outer one.
       for(let i=0;i<4;i++){const a=i<2?Math.atan(k*L/(1-k*(i?t:-t))):0;set.set(i,typeof spin==='number'?spin:spin[i]||0,a);}
-      body.rotation.set(roll,0,pitch);arm.set(PIVOT[0],PIVOT[1],0).applyEuler(body.rotation);body.position.set(PIVOT[0]-arm.x,PIVOT[1]-arm.y,-arm.z);
+      body.rotation.set(roll,0,pitch);arm.set(PIVOT[0],PIVOT[1],0).applyEuler(body.rotation);body.position.set(PIVOT[0]-arm.x,PIVOT[1]-arm.y+bounce,-arm.z);
       red.visible=lights||brake;red.material.color.setRGB(brake?1:.42,brake?.03:.008,brake?.015:.006);stop.visible=!!brake;back.visible=!!reverse;head.visible=!!lights;amber[0].visible=blinkers===true||blinkers===-1||blinkers===2;amber[1].visible=blinkers===true||blinkers===1||blinkers===2;man.visible=!!driver;
     }
     set_();return {group,set:set_};
@@ -696,6 +696,8 @@
       kit.as(.8);kit.place(new T.CylinderGeometry(.040,.040,.060,16),WEB,0,0,0,Math.PI/2);kit.as(.42,.65);for(const s of [-1,1])kit.place(new T.CylinderGeometry(.056,.056,.004,20),'#9aa3a6',0,0,s*.034,Math.PI/2);kit.rod([0,0,-.060],[0,0,.098],.009,'#7f888b',7);
       kit.place(new T.CylinderGeometry(.050,.050,.008,18),'#868f92',0,0,.058,Math.PI/2);kit.bar([-.014,0,.096],[.205,0,.108],.026,.007,'#9aa3a6',{flat:[0,1,0]});kit.as(.6);kit.rod([.195,0,.105],[.195,0,.205],.016,GRIP,9,.018);kit.ball(.195,0,.205,.018,.018,.010,GRIP,8);
     },'winch');crank.position.set(t.winch.x,t.winch.y,0);
+    // The handle is on the side of the jetty, where the one who slacks away stands.
+    crank.scale.z=-1;
     const jx=L.nose-.02,support=part(kit=>{
       kit.as(.9);kit.place(new T.CylinderGeometry(.100,.100,.055,20),'#1b1d1e',0,.10,0,Math.PI/2);kit.as(.45,.5);kit.place(new T.CylinderGeometry(.060,.060,.058,16),'#b4babc',0,.10,0,Math.PI/2);kit.rod([0,.10,-.045],[0,.10,.045],.011,'#7f888b',7);
       kit.as(.44,.70);for(const s of [-1,1])kit.box(-.006,.165,s*.040,.040,.165,.005,ZINC[1]);kit.box(-.006,.248,0,.045,.006,.085,ZINC[1]);kit.rod([0,.25,0],[0,.52,0],.021,ZINC[2],10);kit.rod([0,.36,0],[0,.86,0],.025,ZINC[0],12);
@@ -716,7 +718,7 @@
     const from=[0,0,0],to=[0,0,0];
     function set_(state={}){
       const {spin=0,rollers:turned=0,winch=0,brake=false,lights=false,blinkers=0,lashed=false,jockey=false}=state,band=state.strap;
-      for(let i=0;i<t.axles.length*2;i++)road.set(i,typeof spin==='number'?spin:spin[i>>1]||0);
+      for(let i=0;i<t.axles.length*2;i++)road.set(i,typeof spin==='number'?spin:spin[i%2]||0);
       roll.set(turned);crank.rotation.z=-winch;support.position.y=jockey?0:.30;lash.visible=!!lashed;
       strap.mesh.visible=hook.visible=!!band;
       if(band){

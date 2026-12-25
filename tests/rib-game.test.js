@@ -38,7 +38,7 @@ test('the picker shows RIB 600, and she has her own bar and help', async ({ page
   await expect(card).toHaveAttribute('aria-pressed', 'true');
   expect(await card.locator('img').evaluate(img => img.decode().then(() => img.naturalWidth))).toBe(960);
   await page.click('[data-close="boatPicker"]');
-  await expect(page.locator('#gearDials .dial-name')).toHaveText(['Drej', 'Drej', 'Trosser', 'Brems', 'Lanterner', 'Horn', 'Havn', 'Detaljer']);
+  await expect(page.locator('#gearDials .dial-name')).toHaveText(['Drej', 'Drej', 'Trosser', 'Brems', 'Lanterner', 'Horn', 'Anker', 'Fra land', 'Detaljer']);
   await expect(page.locator('#craftLever')).toBeVisible();
   for (const other of ['#bridgePanel', '#enginePanel', '#sheetControl']) await expect(page.locator(other)).toBeHidden();
   await page.keyboard.press('?');
@@ -82,6 +82,22 @@ test('lever, neutral, brake and the turn on the spot work from the keys', async 
   // Nothing to tie up to out here, and she says why.
   await page.keyboard.press('KeyM');
   await expect(page.locator('#toast')).toContainText('bro');
+  expect(errors).toEqual([]);
+});
+
+test('U tilts the engines right out of the water with one press, J lowers them, and way on keeps them down', async ({ page }) => {
+  test.setTimeout(120000);
+  const errors = await aboard(page), look = () => page.evaluate(() => { const m = SAILING_GAME.state.motor; return { angle: m.trim * 180 / Math.PI, auto: m.trimAuto, wet: Math.max(...m.engines.map(e => e.wet)) }; }), angle = async () => (await look()).angle;
+  await page.keyboard.press('KeyU'); await expect.poll(angle, { timeout: 25000 }).toBeGreaterThan(61);
+  expect((await look()).wet).toBeLessThan(.1); await expect(page.locator('.trim-control b')).toHaveText('Vippet op');
+  await page.keyboard.press('KeyJ'); await expect.poll(angle, { timeout: 25000 }).toBeLessThan(0); await expect.poll(async () => (await look()).auto).toBe(true);
+  // The same key again stops them on the way.
+  await page.keyboard.press('KeyU'); await expect.poll(angle, { timeout: 25000 }).toBeGreaterThan(20); await page.keyboard.press('KeyU'); await page.waitForTimeout(300);
+  const half = await angle(); expect(half).toBeLessThan(58); await page.waitForTimeout(900); expect(Math.abs(await angle() - half)).toBeLessThan(.5);
+  await page.keyboard.press('KeyJ'); await expect.poll(angle, { timeout: 25000 }).toBeLessThan(0);
+  // At speed they go to the end of the trim range and no further.
+  await page.keyboard.down('ArrowUp'); await page.waitForTimeout(1500); await page.keyboard.up('ArrowUp'); await expect.poll(() => page.evaluate(() => Math.hypot(SAILING_GAME.state.vx, SAILING_GAME.state.vy)), { timeout: 30000 }).toBeGreaterThan(7);
+  await page.keyboard.press('KeyU'); await expect(page.locator('#toast')).toContainText('helt trimmet ud', { timeout: 15000 }); expect(await angle()).toBeLessThan(14.6);
   expect(errors).toEqual([]);
 });
 
@@ -227,7 +243,7 @@ test('coming down on a wave she throws water out from her sides, and on flat wat
       delete env.waves;
       const s = S.createBoat(id, { x: 0, y: -13000, theta: .6, vx: 9.5, vy: 6.5, crewPose: 2 }, env);
       // Only the hull and the sea: the sheets are asked for without a picture.
-      const water = new TackFastWater({ P, model: { id, jet: id === 'jetski', shafts: id === 'mahogni' }, halfBeamAt: x => view.halfBeamAt(x) });
+      const water = new TackFastWater({ P, model: { id, jet: id === 'jetski', shafts: id === 'mahogni' }, halfBeamAt: x => view.halfBeamAt(x), spraySheet: { along: () => 0 } });
       let burst = 0, out = 0, up = 0, hits = 0;
       for (let i = 0; i < 1500; i++) {
         S.stepBoat(s, { steer: 0, steerDigital: false, trim: 0, crewPose: 2, difficulty: 'easy', motor: { throttle: .5 } }, env, 1 / 60);

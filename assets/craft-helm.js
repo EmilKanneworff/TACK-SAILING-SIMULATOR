@@ -27,6 +27,8 @@
   // Where the engines stand, in degrees and in words.
   // A button on the card beside the engine, held down like the one in the dock.
   const trimHeld=(id,label,way,key)=>({id,as:'hold',label,key,wire:button=>global.TackTrim.hold(button,way)});
+  // One press runs them all the way. The button is lit while they move.
+  const trimAll=(up,down)=>[['trim-up',up,1,'U'],['trim-down',down,-1,'J']].map(([id,label,way,key])=>({id,label,key,on:global.TackTrim.now?.run===way,run:()=>global.TackTrim.now?.travel(way)}));
   const trimWords=m=>{const d=(m?.trim||0)/DEG;return 'Motorerne står '+text(d)+(d>14.5?' · vippet op':d>9.5?' · for langt ude':d>=3?' · godt til fart':d<=1?' · godt til start og sving':'')+(m?.trimAuto?' · auto':'');};
 
   const RIB={
@@ -34,7 +36,8 @@
       ['↑ / ↓','Skub gashåndtaget frem eller tilbage. Hold tasten nede, og det løber hurtigt. Det bliver, hvor du slipper det, og standser i neutral.'],
       ['← / →','Drej rattet. Begge motorer drejer med. 0 retter rattet op.'],
       ['Q / E','Drej på stedet mod bagbord / styrbord. Den ene motor går frem, den anden bak.'],
-      ['Shift + ↑ / ↓','Trim motorerne ud / ind. Bliv ved med at holde ↑, så vippes de helt op af vandet.'],
+      ['U / J','Vip motorerne helt op / helt ned med ét tryk. Tryk igen for at standse dem undervejs.'],
+      ['Shift + ↑ / ↓','Fintrim motorerne ud / ind, så længe du holder.'],
       ['O','Auto-trim til og fra. Motorerne finder selv den bedste vinkel.'],
       ['X · N','Brems, til båden ligger stille · Neutral, så båden glider'],
       ['M','Fortøj ved en bro, eller kast los.'],
@@ -44,14 +47,14 @@
       ['Trim.','Start med motorerne inde, så kommer båden hurtigt op at plane. Trim så ud til det grønne felt: Stævnen løfter sig, og farten stiger. Er de for langt ude, hopper stævnen, og skruerne suger luft. Trim ind igen før et skarpt sving.'],
       ['Bølger.','Båden kan hoppe. På Let tager rorsmanden selv gas af, når den flyver. På Svær gør du det selv.'],
       ['Fra land.','Vælg “På land med bil og trailer” på startsiden. Så bakker du traileren ned ad rampen i Faaborg og sætter båden i vandet.'],
-      ['I havnen.','Sejl under 5 knob. Så laver båden næsten ingen bølger, og Q og E drejer den på stedet. På lavt vand kan du vippe motorerne op med Shift og ↑.']]},
+      ['I havnen.','Sejl under 5 knob. Så laver båden næsten ingen bølger, og Q og E drejer den på stedet. På lavt vand kan du vippe motorerne op med U og ned igen med J.']]},
     difficulty:{easy:'Du styrer gas og rat. Rorsmanden tager selv lidt af gassen i skarpe sving, og når båden hopper på bølgerne.',hard:'Du styrer alt. Gassen bliver, hvor du slipper den, også i skarpe sving og når båden flyver hen over bølgerne.'},
-    camera:'DREJ PÅ STEDET Q / E · TRIM ⇧ ↑ ↓ · BREMS X',cameras:{4:'Ved rattet'},
+    camera:'DREJ PÅ STEDET Q / E · MOTORER OP U / NED J · BREMS X',cameras:{4:'Ved rattet'},
     quay:'Tag gassen af, og drej fri med Q eller E',
     names:{bridge:'Rat og gas',motor:'Motorer'},
     actions:{
       bridge:(card,c)=>[...card.lever(c),card.order(c,'lights'),card.held('horn','Horn','KeyT','T'),{id:'wheel',as:'title',label:'Rat'},...card.steer()],
-      motor:(card,c)=>[...card.lever(c),{id:'trim',as:'title',label:'Trim'},trimHeld('trim-in','Ind',-1,'⇧ ↓'),trimHeld('trim-out','Ud',1,'⇧ ↑'),card.order(c,'trimAuto'),card.note('trim-how',trimWords(c.s.motor)),
+      motor:(card,c)=>[...card.lever(c),{id:'trim',as:'title',label:'Trim'},trimHeld('trim-in','Ind',-1,'⇧ ↓'),trimHeld('trim-out','Ud',1,'⇧ ↑'),...trimAll('Helt op','Helt ned'),card.order(c,'trimAuto'),card.note('trim-how',trimWords(c.s.motor)),
         {id:'spin',as:'title',label:'Drej på stedet'},card.held('spin-port','Bagbord','KeyQ','Q'),card.held('spin-starboard','Styrbord','KeyE','E'),card.note('spin-how','Hold nede. Den ene motor går frem, den anden bak.')],
       moor:(card,c)=>[card.order(c,'moor','main')]
     },
@@ -66,7 +69,7 @@
       if(spinning&&Math.abs(way)<7)return ['Drejer på stedet','Den ene motor går frem, den anden bak',false];
       if(!gas)return Math.abs(way)<.6?['Båden ligger stille','Giv frem med ↑ · drej på stedet med Q og E',false]:['Båden glider','Motorerne er i frigear. Tryk Brems (X) for at standse',false];
       const trim=(m.trim||0)/DEG;
-      if(trim>14.5)return ['Motorerne er vippet op','Trim ind med Shift og ↓, før du giver gas',false];
+      if(trim>14.5)return ['Motorerne er vippet op','Tryk J, så går de ned i vandet',false];
       if(gas<0)return ['Bakker','Styr med ← og → · motorerne trækker agterenden med',false];
       if(way<6&&gas<.2)return ['Havnefart','Så langsomt laver båden næsten ingen bølger',false];
       if(way<19&&trim>7&&gas>.3)return ['Stævnen peger højt','Trim ind med Shift og ↓, så kommer båden hurtigere op at plane',true];
@@ -89,7 +92,8 @@
       ['← / →','Drej styret. Strålen drejer med, og det er den, der svinger båden. 0 retter styret op.'],
       ['Q / E','Læn dig mod bagbord / styrbord.'],
       ['N','Hold gassen, hvor den er. Tryk en pil for at slippe den.'],
-      ['Shift + ↑ / ↓','Trim dysen op / ned.'],
+      ['U / J','Trim dysen helt op / helt ned med ét tryk.'],
+      ['Shift + ↑ / ↓','Fintrim dysen op / ned, så længe du holder.'],
       ['O','Auto-trim til og fra.'],
       ['X · M','Brems til stop · Fortøj ved en bro, eller kast los']],tips:[
       ['Giv gas for at styre.','Det er strålen, der drejer båden. Slipper du gassen i fart, holder motoren lidt kraft til svinget, men den drejer mindre. Langsomt og uden gas glider den ligeud, så giv lidt gas for at dreje.'],
@@ -103,7 +107,7 @@
     names:{bridge:'Styr og gas',motor:'Vandstråle'},
     actions:{
       bridge:(card,c)=>[...card.lever(c),card.order(c,'cruise'),{id:'wheel',as:'title',label:'Styr'},...card.steer(),{id:'lean',as:'title',label:'Læn dig'},card.held('lean-port','Bagbord','KeyQ','Q'),card.held('lean-starboard','Styrbord','KeyE','E')],
-      motor:(card,c)=>[{id:'trim',as:'title',label:'Dysens trim'},trimHeld('trim-in','Ned',-1,'⇧ ↓'),trimHeld('trim-out','Op',1,'⇧ ↑'),card.order(c,'trimAuto'),card.note('trim-how',nozzleWords(c.s.motor))],
+      motor:(card,c)=>[{id:'trim',as:'title',label:'Dysens trim'},trimHeld('trim-in','Ned',-1,'⇧ ↓'),trimHeld('trim-out','Op',1,'⇧ ↑'),...trimAll('Helt op','Helt ned'),card.order(c,'trimAuto'),card.note('trim-how',nozzleWords(c.s.motor))],
       moor:(card,c)=>[card.order(c,'moor','main')]
     },
     readings(m){return [global.TackLever.revs(m.engines[0].rpm),m.rider.on?m.bucket<-.3?'Spanden er nede':'':'Snoren er trukket'];},
@@ -229,6 +233,7 @@
       if(code==='KeyM'){if(!this.craft.hide?.includes('moor'))this.toggle('moor');return true;}
       if(code==='KeyL'){if(!this.craft.hide?.includes('lights'))this.toggle('lights');return true;}
       if(code==='KeyO'){if(this.craft.trim!==false)this.toggle('trimAuto');return true;}
+      if(code==='KeyU'||code==='KeyJ'){if(this.craft.trim!==false)this.trim.travel(code==='KeyU'?1:-1);return true;}
       if(code==='KeyN'){if(this.craft.spring)this.toggle('cruise');else this.neutral();return true;}
       if(code==='KeyX'){this.stand();return true;}
       if(HELD.includes(code)){this.held.add(code);return true;}
@@ -244,12 +249,19 @@
       this.order.throttle=Math.abs(way)>4.2?0:-clamp(way*.30+Math.sign(way)*.06,-.42,.42);
     }
     control(push,dt,state){
-      const o=this.order,fixed=this.craft?.trim===false,trimming=!fixed&&this.trim.takes(push)?push:0,trim=fixed?0:this.trim.order(this.trim.shift?trimming:0,state.motor);
+      const o=this.order,fixed=this.craft?.trim===false,trimming=!fixed&&this.trim.takes(push)?push:0,trim=fixed?0:this.trim.order(this.trim.shift?trimming:0,state.motor,this.highest(state));
       push=trimming?0:push;if(this.craft?.spring)this.trigger(push,dt,state);else this.run(push,dt,state);this.trimPush=trim;
       // Power on her lines lets them go, so she never pulls at the quay.
       if(Math.abs(o.throttle)>.08&&this.api.berthed()){this.api.moor(false);this.api.toast('Trosserne kastes',3);}
       const down=c=>this.held.has(c)?1:0;
       return {throttle:Math.abs(o.throttle)<.03&&!push?0:o.throttle,bow:down('KeyE')-down('KeyQ'),lights:o.lights,horn:!!down('KeyT'),trim,trimAuto:this.trim.auto,...this.craft?.orders?.(state,this)};
+    }
+    // Off the water altogether only when she is slow and out of gear.
+    highest(state){
+      const t=global.SailingBoats?.get?.(state.boatId)?.propulsion?.trim;if(!t)return undefined;if(t.tilt<=t.out)return t.out;
+      const free=Math.abs(state.motor?.order||0)<=.3&&ahead(state)<=6;
+      if(!free&&this.trim.run>0&&(state.motor.trim||0)/DEG>t.out-.2)this.api.toast('Motorerne er helt trimmet ud. Tag farten af, og tryk U igen for at vippe dem op',4);
+      return free?t.tilt:t.out;
     }
     // Open while it is held, and shut soon after it is let go. A key that is
     // struck and let go between two steps still counts as a short pull.

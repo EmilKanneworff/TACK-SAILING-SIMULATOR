@@ -230,7 +230,7 @@ class Fleet {
  render(dt){
   if(!this.inWorld||!this.session)return;
   const scene=this.bridge.scene(),env=this.bridge.env(),world=this.bridge.state(),now=performance.now();
-  const {remoteDistance}=scene.graphicsProfile,eye=scene.camera.position;
+  const {remoteDistance}=scene.graphicsProfile,eye=scene.camera.position;scene.others=this.boats;
   for(const [id,s] of this.boats){
    if(id===this.id)continue;
    let actor=this.actors.get(id),silhouette=this.silhouettes.get(id);
