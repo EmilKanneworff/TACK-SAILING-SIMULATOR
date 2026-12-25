@@ -400,8 +400,8 @@ test('a sudden lull lets him down on his back to windward, unless he leans in', 
   let fell = 0, saved = 0; const tries = [[9, 100], [10, 90], [10, 100], [11, 90], [9, 80], [10, 80]];
   for (const [wind, off] of tries) {
     const go = (level, orders) => falling(board(off, sea(wind, .2, level), { knots: 8 }), 20, orders, t => t < 14 ? wind : .6), f = go('hard');
-    assert.ok(f.signs.calm > .2, `a sign at ${wind} m/s and ${off} degrees: ${f.signs.calm}`);
-    if (f.why) { fell++; assert.equal(f.why, 'calm'); assert.ok(f.hit.lee < -.4, `he lands ${f.hit.lee} m to leeward`); between(f.hit.after, .15, .8, 'seconds to the splash'); }
+    // Across the wind his own speed keeps some of it in the sail, and there he may stand it.
+    if (f.why) { fell++; assert.ok(f.signs.calm > .5, `a sign at ${wind} m/s and ${off} degrees: ${f.signs.calm}`); assert.equal(f.why, 'calm'); assert.ok(f.hit.lee < -.4, `he lands ${f.hit.lee} m to leeward`); between(f.hit.after, .15, .8, 'seconds to the splash'); }
     if (f.why && !go('hard', s => ({ throttle: lever(s), bow: s.motor?.peril?.calm > .12 ? s.motor?.lee : 0 })).why) saved++;
     assert.equal(go('easy', () => ({})).why, null, 'on Let he saves himself');
   }
