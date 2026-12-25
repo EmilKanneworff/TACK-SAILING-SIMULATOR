@@ -72,6 +72,29 @@ test('a sail that is let go drags her downwind like a flag and does not hold her
   }
 });
 
+// What the picture draws finer than the net has to come from the net.
+test('narrow folds are told by the slackness and speed of the cloth, and stand when it stands', () => {
+  const page = { SailingCloth: K, SailForces: {} };
+  require('node:vm').runInNewContext(require('node:fs').readFileSync(require.resolve('../assets/sail-view.js'), 'utf8'), page);
+  const view = new page.SailView({ V: (x, y, z) => ({ x, y, z }) }), env = field(7), s = launch(env, 75, .7);
+  const look = () => { view.read(s, env, dt); view.foldsOf(s.wind.aws, dt); };
+  hold(s, env, 75, 8, look);
+  assert.ok(view.slack < .15 && view.beat < .3, `drawing: slack ${view.slack}, beat ${view.beat}`);
+  let slack = 0, beat = 0, far = 0, last = view.run;
+  hold(s, env, 75, 6, (_, t) => {
+    look();
+    if (t > 2) { slack += view.slack / 240; beat += view.beat / 240; const step = view.run - last; if (step >= 0) far += step / 4; }
+    last = view.run;
+  }, { sheetTarget: P.sheetFromTrim(0, 'laser'), trimFast: true });
+  assert.ok(slack > .7 && beat > .4, `let go: slack ${slack}, beat ${beat}`);
+  assert.ok(far > 1 && far < 7, `the folds run aft at ${far} m a second in 7 m/s of wind`);
+  for (const line of [view.net.u, view.net.v, view.net.w]) line.fill(0);
+  const stood = view.run;
+  for (let i = 0; i < 60; i++) { view.read(s, env, dt); view.foldsOf(s.wind.aws, dt); }
+  assert.equal(view.run, stood);
+  assert.ok(view.slack < .02 && view.beat < .02);
+});
+
 test('twice the wind gives four times the pressure at the same shape and angle', () => {
   const env = field(5), s = launch(env, 60, .75);
   hold(s, env, 60, 5);

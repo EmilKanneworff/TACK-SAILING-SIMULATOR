@@ -5,6 +5,9 @@
 (function(global){
 'use strict';
 const K=global.SailingCloth,{ROWS,COLS,WIDE,HEAD,NODES,CLEW}=K;
+// Narrow folds have FOLD radians to the metre. The way they have run starts over
+// after a hundred turns, so that the numbers stay small.
+const FOLD=8.5,FAR=200*Math.PI/FOLD;
 const DEG=Math.PI/180,clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
 // A smooth curve through n+1 evenly spaced points: which four to mix, and how
 // much of each. Past the ends the curve goes straight on.
@@ -23,6 +26,8 @@ class SailView{
   this.face=[0,1,2].map(()=>new Float64Array(NODES+COLS));
   this.line=Array.from({length:6},()=>new Float64Array(WIDE));
   this.aft=this.out=this.boom=this.rise=0;
+  // Slackness, strength and how far the narrow folds have run. See foldsOf().
+  this.slack=this.beat=this.run=0;
  }
  // Take over the net at a moment between its last two steps. A boat without
  // a net of its own, such as a friend's, gets one that follows what is known.
@@ -72,6 +77,27 @@ class SailView{
    this.grids.set(key,g);
   }
   return g;
+ }
+ // Folds narrower than the net are drawn as relief in the light on the cloth.
+ // The net tells how slack it is and how hard it beats. No clock drives them:
+ //  the cloth's own speed square to the sail, over how steeply it lies, is the
+ //  speed its waves run aft with. A drawing sail gives a tenth of the wind or
+ //  less, one that flogs a third or more.
+ foldsOf(aws,dt){
+  const {u,w}=this.net,{x,z}=this;let speed=0,steep=0,n=0;
+  for(let j=1;j<ROWS-1;j++){
+   const a=j*WIDE,b=a+COLS,dx=x[a]-x[b],dz=z[b]-z[a],l=Math.sqrt(dx*dx+dz*dz)+1e-9,cx=dx/l,cz=dz/l;
+   const first=w[a]*cx+u[a]*cz,last=w[b]*cx+u[b]*cz;
+   for(let i=1;i<COLS;i++){
+    const k=a+i,move=w[k]*cx+u[k]*cz-first-(last-first)*i/COLS,slope=((z[k+1]-z[k-1])*cx+(x[k+1]-x[k-1])*cz)*COLS/(2*l);
+    speed+=move*move;steep+=slope*slope;n++;
+   }
+  }
+  speed=Math.sqrt(speed/n);
+  const run=Math.min(aws,speed/(Math.sqrt(steep/n)+.02)),share=clamp((run/(aws+.5)-.12)/.33,0,1),near=1-Math.exp(-dt/.2);
+  this.slack+=(share*share*(3-2*share)-this.slack)*near;
+  this.beat+=(Math.min(1,speed)-this.beat)*near;
+  this.run=(this.run+run*dt)%FAR;
  }
  // The way every node faces, square to the lines through its neighbours.
  turnFaces(){
@@ -123,9 +149,8 @@ class SailView{
   for(let i=0;i<parts;i++){const to=this.mastAt(deck+(top-deck)*(i+1)/parts);scene.rod(scene.mast[i],from,to);from=to;}
   scene.fitSailGrid(scene.sailMesh);this.fill(scene.sailMesh);
   const load=clamp(s.sail?.load||0,0,1);
-  // Seams, and creases from the corners, are finer than the net. They stand
-  // still; everything that moves is in the net.
-  scene.sailMesh.material.userData.cloth?.state.value.set(0,0,0,load);
+  this.foldsOf(s.wind?.aws||0,Math.min(.1,Math.max(0,dt||0)));
+  scene.sailMesh.material.userData.cloth?.state.value.set(this.slack,this.beat,this.run*FOLD,load);
   for(const batten of scene.sportBattens||[]){
    const a=batten.line.geometry.attributes.position,start=batten.start??.035;
    for(let i=0;i<17;i++){const p=this.at(start+(1-start)*.98*i/16,batten.v);a.setXYZ(i,p.x,p.y,p.z+.003);}
