@@ -2247,11 +2247,14 @@ class SailingScene {
         float backlit=.25+.75*max(0.,-dot(normalize(eye.xz+1e-4),normalize(sunDir.xz)));
         body+=nearColor*vec3(.10,.115,.085)*crest*backlit*sunStrength*(.4+.6*max(0.,1.-eye.y));
         float roughness=.045+.30*rough+.033*disturbed+.09*smoothstep(16.,98.,distanceToEye);
+        // Where the ripples are drawn, each facet mirrors the sun sharply.
+        roughness*=mix(.55,1.,smoothstep(8.,45.,distanceToEye));
         // A smooth wavelet does not flash as one sheet: ripples a finger wide
         // break the sun into sparks.
         vec3 facet=optical;
-        if(waterDetail>.6&&distanceToEye<90.&&dot(reflected,sunDir)>.75){
-          vec2 fine=wavelets2(vWorld.xz*5.7+small,-.3).xy*rippleSlope(air.z)*1.3*(1.-smoothstep(40.,90.,distanceToEye));
+        float toSun=dot(reflected,sunDir);
+        if(waterDetail>.6&&distanceToEye<90.&&toSun>.75){
+          vec2 fine=wavelets2(vWorld.xz*5.7+small,-.3).xy*rippleSlope(air.z)*1.3*(1.-smoothstep(40.,90.,distanceToEye))*smoothstep(.75,.92,toSun);
           facet=normalize(optical-vec3(fine.x,0.,fine.y));
         }
         vec3 glint=sunTint*sunGlint(facet,eye,roughness)*sunStrength*pastBoat*(1.-smoothstep(170.,650.,distanceToEye));
@@ -2965,6 +2968,7 @@ class SailingScene {
       vertexShader:'attribute float opacity;varying float vA;varying float vDist;void main(){vec4 w=modelMatrix*vec4(position,1.);vDist=length(cameraPosition-w.xyz);vA=opacity;gl_Position=projectionMatrix*viewMatrix*w;}',
       fragmentShader:'uniform float strength;uniform float fogDensity;uniform vec3 color;varying float vA;varying float vDist;void main(){float haze=exp(-fogDensity*fogDensity*vDist*vDist);gl_FragColor=vec4(color,vA*strength*haze);\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n}'});
     this.rainLines=new T.LineSegments(geo,mat);this.rainLines.frustumCulled=false;this.rainLines.renderOrder=3;this.rainLines.visible=false;this.scene.add(this.rainLines);
+    this.whiteLight=new T.Color(1,1,1);
     const lin=c=>new T.Color(c).toArray();this.clearAtmosphere={rain:0,fog:0,clouds:.18,fogDensity:.00013,sunIntensity:2.8,hemiIntensity:1.80,exposure:1.04,sunElevation:.75,sunWarmth:0,
       skyTop:lin('#438ebd'),skyBottom:lin('#c5e0ed'),waterNear:lin('#2f6f68'),waterDeep:lin('#3a5a58'),horizon:lin('#9abaca'),sunColor:lin('#fff0d6'),hemiSky:lin('#d3edff'),hemiGround:lin('#32716f'),cloudColor:lin('#f1f4ec')};
   }
@@ -2995,6 +2999,8 @@ class SailingScene {
     const sunDistance=1000;
     this.sunSprite.position.copy(this.V(s.x,0,-s.y)).addScaledVector(sd,sunDistance);this.sunSprite.scale.setScalar(sunDistance*(.17+.08*a.sunWarmth));this.sunSprite.material.opacity=(1-photoMix)*clamp((1-a.clouds*.94)*(1-a.fog*.65),0,1);set(this.sunSprite.material.color,a.sunColor,this.clearAtmosphere.sunColor);
     set(this.waterUniforms.nearColor.value,a.waterNear,this.clearAtmosphere.waterNear);set(this.waterUniforms.deepColor.value,a.waterDeep,this.clearAtmosphere.waterDeep);set(this.waterUniforms.horizonColor.value,a.horizon,this.clearAtmosphere.horizon);set(this.waterUniforms.sunTint.value,a.sunColor,this.clearAtmosphere.sunColor);
+    // The mirrored sun is nearly white high in the sky. Only a low sun is yellow in the water.
+    this.waterUniforms.sunTint.value.lerp(this.whiteLight,.65*(1-a.sunWarmth));
     this.waterUniforms.sunStrength.value=this.sun.intensity/3.1;
     // In sunshine the direct light stands out from the light of the sky, so
     // shapes and shadows show. Under cloud the light comes from everywhere.
