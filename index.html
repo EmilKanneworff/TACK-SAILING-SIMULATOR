@@ -1622,6 +1622,14 @@ const distanceToBounds=(bounds,x,z)=>Math.hypot(
 const inDetailRange=(distance,limit,visible)=>distance<limit+(visible?14:0);
 // Each motor craft has a model of its own.
 const motorCraft=m=>({rib:global.TackRib,jetski:global.TackJetski,mahogni:global.TackMahogni,windsurfer:global.TackWindsurf})[m.id]||global.TackFerry;
+// All drops have the same fields in the same order, so the thousands that a
+// fast boat throws up are read quickly.
+class SprayDrop {
+  constructor(){
+    this.x=this.y=this.h=this.vx=this.vy=this.vh=this.ax=this.ay=this.wx=this.wy=.5;
+    this.t=this.size=this.alpha=this.grow=this.seed=this.fall=this.life=this.asked=this.look=.5;this.landing=null;
+  }
+}
 class SailingScene {
   constructor(THREE,canvas,physics,quality='high',{comparison=false,boatId='laser'}={}){
     this.T=THREE; this.P=physics; this.canvas=canvas;
@@ -4957,7 +4965,7 @@ class SailingScene {
       const grain=random(i*3),scatter=random(i*3+1),rise=random(i*3+2);
       const along=(grain-.47)*.18,outward=side*(.17+speed*.20+energy*.39)*(.42+scatter*.93);
       const drift=.22+.32*grain;
-      const p=this.sprayPool.pop()||{};
+      const p=this.newDrop();
       const lag=random(i*3+1.7)*.06;
       p.x=hit.x+cos*along+sin*side*.02-s.vx*lag;p.y=hit.y+sin*along-cos*side*.02-s.vy*lag;p.h=hit.height+.015+.049*rise;
       p.vx=(hit.waterX||0)+(hit.relativeX??s.vx)*drift+sin*outward;
@@ -4983,7 +4991,7 @@ class SailingScene {
     for(let i=0;i<n;i++){
       const a=this.sprayRandom(),b=this.sprayRandom(),c=this.sprayRandom(),mist=b<.45;
       const out=side*(.5+2.1*drive*a)*Math.sqrt(scale),shift=(c-.5)*along;
-      const p=this.sprayPool.pop()||{};
+      const p=this.newDrop();
       // Spread one burst over the time since the last, or it lands in stripes.
       const lag=this.sprayRandom()*span;
       p.x=edge.x+cos*shift-s.vx*lag;p.y=edge.y+sin*shift-s.vy*lag;p.h=edge.h+.03;
@@ -4999,6 +5007,11 @@ class SailingScene {
   // about 2 m/s for half a millimetre and 4 for a whole one (Gunn and Kinzer
   // 1949). Nought is heavy water, which the air hardly slows. The wind is
   // weaker down at the water than at the mast.
+  // A used drop gets back the growth and the grain of a plain one.
+  newDrop(){
+    const p=this.sprayPool.pop()||new SprayDrop();
+    this.grain=((this.grain||0)+.61803399)%1;p.seed=this.grain*7;p.grow=.014;return p;
+  }
   flight(p,fall,wind,life=0){p.fall=fall;p.life=life;p.wx=(wind?.vx||0)*.6;p.wy=(wind?.vy||0)*.6;}
   // A strut that cuts the surface throws up a sheet at its nose and leaves a
   // cavity that closes in white water. Hoerner (1965) gives the drag of that
@@ -5035,7 +5048,7 @@ class SailingScene {
     this.plumeRemainder=wanted-n;
     for(let i=0;i<n;i++){
       const a=this.sprayRandom(),b=this.sprayRandom(),c=this.sprayRandom(),kind=this.sprayRandom(),lag=this.sprayRandom()*elapsed;
-      const side=this.sprayRandom()<.5?-1:1,pace=.25+.75*Math.sqrt(a),steep=.45+.5*b,p=this.sprayPool.pop()||{};
+      const side=this.sprayRandom()<.5?-1:1,pace=.25+.75*Math.sqrt(a),steep=.45+.5*b,p=this.newDrop();
       const up=jet*pace*steep,out=side*jet*pace*(.10+.34*(1-steep)),drag=.06+.12*c;
       p.x=h.x-cos*.2*c-s.vx*lag;p.y=h.y-sin*.2*c-s.vy*lag;p.h=h.height+.03;
       p.vx=(h.waterX||0)+s.vx*drag+sin*out;p.vy=(h.waterY||0)+s.vy*drag-cos*out;p.vh=up;
@@ -5083,7 +5096,7 @@ class SailingScene {
     for(let i=0;i<n;i++){
       this.sprayTurn=((this.sprayTurn||0)+.61803399)%1;
       const f=this.sprayTurn,v=((f*5.31)%1)**2*(1-f)*.8;
-      const at=this.P.bodyPoint(s,{x:m.mastX-Math.cos(s.boom)*foot*f,y:m.boomY+luff*v,z:Math.sin(s.boom)*foot*f}),p=this.sprayPool.pop()||{};
+      const at=this.P.bodyPoint(s,{x:m.mastX-Math.cos(s.boom)*foot*f,y:m.boomY+luff*v,z:Math.sin(s.boom)*foot*f}),p=this.newDrop();
       Object.assign(p,{x:at.x,y:at.y,h:at.z,vx:s.vx,vy:s.vy,vh:-.2,ax:(s.wind?.vx||0)*.1,ay:(s.wind?.vy||0)*.1,t:time,size:.016+.03*((f*9.7)%1),alpha:.7,landing:null,fall:0,life:0});
       this.spray.push(p);
     }
@@ -5199,19 +5212,22 @@ class SailingScene {
     const first=Math.max(0,this.spray.length-budget);
     let heightAt,near=0;
     const eye=this.camera.position,reach=this.model.length*.3;
-    for(const [i,p] of this.spray.entries()){
-      const age=time-p.t,halfSquare=.5*age*age;
+    for(let i=0,all=this.spray.length;i<all;i++){
+      const p=this.spray[i],age=time-p.t,halfSquare=.5*age*age;
       const life=p.life||lifetime;
       if(i<first||age>life){this.sprayPool.push(p);continue;}
-      let x,y,z,sinking;
+      let x,y,z,sinking,down=0;
       if(p.fall){
         // Fine water is held by the air: it is soon swept along with the wind
         // and sinks at its own steady speed instead of falling like a stone.
-        const grip=9.81/p.fall,run=-Math.expm1(-grip*age)/grip;
+        const grip=9.81/p.fall,own=Math.exp(-grip*age),run=(1-own)/grip;
         x=p.x+p.wx*age+(p.vx-p.wx)*run;y=p.y+p.wy*age+(p.vy-p.wy)*run;z=p.h-p.fall*age+(p.vh+p.fall)*run;
-        sinking=(p.vh+p.fall)*Math.exp(-grip*age)<p.fall;
-      }else{x=p.x+p.vx*age+p.ax*halfSquare;y=p.y+p.vy*age+p.ay*halfSquare;z=p.h+p.vh*age-9.81*halfSquare;sinking=age*9.81>p.vh*.74;}
-      if(age>.045&&sinking){
+        sinking=(p.vh+p.fall)*own<p.fall;down=p.fall;
+      }else{down=9.81*age-p.vh;x=p.x+p.vx*age+p.ax*halfSquare;y=p.y+p.vy*age+p.ay*halfSquare;z=p.h+p.vh*age-9.81*halfSquare;sinking=age*9.81>p.vh*.74;}
+      // A drop high over the water is not asked about the sea in every picture,
+      // only when it could have come down to it. One that is a picture late is
+      // under the surface and out of sight.
+      if(age>.045&&sinking&&(p.asked!==p.t||time>=p.look)){
         let surface=sea.surfaceHeight(this,x,y);
         if(surface==null){
           heightAt??=this.P.waterForInstant(time,env)?.height??this.P.waveHeightAt;
@@ -5222,16 +5238,20 @@ class SailingScene {
           this.sprayPool.push(p);
           continue;
         }
+        const rush=Math.max(0,down)+.4+.12*(Math.abs(p.vx)+Math.abs(p.vy)),room=z-surface-.008;
+        p.asked=p.t;p.look=time+(p.fall?room/rush:(Math.sqrt(rush*rush+19.62*room)-rush)/9.81);
       }
       pp[visible*3]=x;pp[visible*3+1]=z;pp[visible*3+2]=-y;
       if(Math.abs(x-eye.x)<reach&&Math.abs(y+eye.z)<reach&&Math.abs(z-eye.y)<reach)near++;
-      op[visible]=(p.alpha??.63)*Math.pow(Math.max(0,1-age/life),1.45);
-      ss[visible]=p.size+age*(p.grow??.014);sd[visible]=p.seed??p.size*97%7;
+      const left=Math.max(0,1-age/life);op[visible]=p.alpha*left*Math.sqrt(left)*(1.04-.04*left);
+      ss[visible]=p.size+age*p.grow;sd[visible]=p.seed;
       this.spray[visible++]=p;
     }
     this.spray.length=visible;this.sprayNear=near;
     g.setDrawRange(0,visible);
-    for(const a of ['position','opacity','size','seed'])g.attributes[a].needsUpdate=true;
+    if(visible)for(const a of [g.attributes.position,g.attributes.opacity,g.attributes.size,g.attributes.seed]){
+      a.clearUpdateRanges();a.addUpdateRange(0,visible*a.itemSize);a.needsUpdate=true;
+    }
   }
   addImpactFoam(hit,time,energy){
     const foam=this.surfaceFoam;
@@ -5302,7 +5322,7 @@ class SailingScene {
     // A small bow throws drops. Only a big one tears water fine enough to hang as mist.
     const fine=clamp((heft-.5)/.6,.1,1);
     for(let i=0;i<n;i++){
-      const a=this.sprayRandom(),b=this.sprayRandom(),c=this.sprayRandom(),puff=this.sprayRandom()<.30+.32*fine,q=this.sprayPool.pop()||{};
+      const a=this.sprayRandom(),b=this.sprayRandom(),c=this.sprayRandom(),puff=this.sprayRandom()<.30+.32*fine,q=this.newDrop();
       const lag=this.sprayRandom()*.043,shift=(this.sprayRandom()-.5)*along,pace=puff?.30+.75*a:.6+.75*a;
       q.x=p.x+cos*shift-s.vx*lag;q.y=p.y+sin*shift-s.vy*lag;q.h=p.h+.02;
       // The faster a puff goes out, the lower it goes.
