@@ -3,7 +3,7 @@
  --card-radius:16px;
  --dialog-radius:20px;
  --select-caret:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 8'%3E%3Cpath d='m1.5 1.5 4.5 4.5 4.5-4.5' fill='none' stroke='%23c4e0df' stroke-width='1.65' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
- --rail-stack:244px;
+ --rail-stack:344px;
  --chart-room:calc(100dvh - var(--rail-bottom) - var(--rail-stack) - 2 * var(--edge));
  --small-chart-height:max(156px,min(295px,var(--chart-room)));
 }
@@ -319,7 +319,7 @@ body.boat-comparison > :not(#boatComparison):not(script){display:none!important}
 #hud .tools{gap:6px;max-height:calc(100dvh - var(--rail-bottom) - var(--small-chart-height) - var(--edge) - 9px)}
 body.clear-view #hud .course-card{display:none}
 @media(max-width:850px){
- :root{--rail-stack:240px;--chart-width:255px;--chart-height:166px}
+ :root{--rail-stack:340px;--chart-width:255px;--chart-height:166px}
 }
 @media(max-width:450px),(max-height:480px){
  :root{--small-chart-height:max(132px,min(220px,var(--chart-room)))}

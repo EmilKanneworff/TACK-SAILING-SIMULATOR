@@ -94,6 +94,16 @@
  :root #gearDock{grid-column:1/-1;contain:inline-size}
 }
 
+/* A small window has no height for the menu in one column. */
+@media(pointer:fine) and (max-width:850px){
+ :root{--rail-stack:190px;--rail-width:98px}
+ :root #hud .tools{display:grid;grid-template-columns:46px 46px;align-content:end;overflow:visible}
+ :root #hud .tools :is(.icon,.icon-text){justify-content:center!important;padding:0!important}
+ :root #hud .tools :is(.icon,.icon-text) span{display:none!important}
+ :root #hud .tools :is(.icon,.icon-text) svg{display:block!important;width:20px;height:20px}
+ :root #raceButton[aria-pressed=true]::after{position:absolute;margin:0;right:3px;top:0;font-size:11px}
+ :root #hud .tools #dockToggle{grid-column:2}
+}
 :root .gear-dock{grid-auto-flow:column;grid-auto-columns:minmax(0,1fr)}
 
 @media(min-width:1241px){
@@ -151,21 +161,16 @@
  .gear-pick{height:36px;padding-top:13px;line-height:1.1}
 }
 
-/* The tab on the dock's edge puts the dock away and brings it back. */
-.dock-toggle{
- position:fixed;z-index:11;left:calc(var(--dock-left,12px) + 18px);bottom:var(--footer-height,0px);display:grid;place-items:center;width:52px;height:22px;padding:0;
- border:1px solid var(--line);border-bottom:0;border-radius:9px 9px 0 0;background:#0c2330e6;color:var(--cream);pointer-events:auto;touch-action:manipulation;-webkit-tap-highlight-color:transparent;
-}
-.dock-toggle:hover{background:#1b4250}
-.dock-toggle svg{width:22px;height:11px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
-.dock-away .dock-toggle svg{transform:rotate(180deg)}
-.clear-view .dock-toggle{display:none}
+/* The dock has a fixed place in the menu for its button. The picture on it is
+   the dock as it is now: whole, narrow or put away. */
+#dockToggle path{stroke-linecap:round}
+#dockToggle .dock-whole{stroke-width:5}
+#dockToggle .dock-narrow{stroke-width:2.4}
+body:not(.dock-slim) #dockToggle .dock-narrow,body:is(.dock-slim,.dock-away) #dockToggle .dock-whole{display:none}
 @media not all and (pointer:coarse) and (max-width:1000px){
  :is(.dock-away,.dock-slim) #sailingDock{display:none}
 }
 @media(pointer:coarse) and (max-width:1000px){
- .dock-toggle{left:auto;right:20px;width:64px;height:30px}
- .dock-toggle::before{content:"";position:absolute;inset:-14px -8px 0}
  html:root body:is(.dock-away,.dock-slim) #sailingDock{background:none;border-color:transparent;box-shadow:none;backdrop-filter:none;-webkit-backdrop-filter:none;pointer-events:none}
  html:root body:is(.dock-away,.dock-slim) #sailingDock :is(.dock-navigation,.dock-fittings),
  html:root body:is(.dock-away,.dock-slim) #sailingDock > .trim-card > :not(.helm-feedback),
@@ -201,13 +206,11 @@
 .slim-reading{display:grid;justify-items:center;gap:1px;white-space:nowrap}
 .slim-reading small{color:#b9d2d2;font-size:11px;line-height:1.1}
 .slim-reading b{font-size:17px;line-height:1.15;font-weight:650}
-.dock-slim .dock-toggle{left:auto;right:calc(50% + var(--slim-half,260px) + 8px);bottom:calc(8px + env(safe-area-inset-bottom,0px));border-bottom:1px solid var(--line);border-radius:9px}
 /* On a touch screen the steering keys stay below, or on each side of, it. */
 @media(pointer:coarse) and (max-width:1000px){
  .slim-dock{gap:clamp(6px,2vw,14px);max-width:calc(100vw - 12px);padding:5px 10px}
  .slim-reading b{font-size:15px}
  [data-reading=apparent]{display:none}
- .dock-slim .dock-toggle{left:auto;right:20px;bottom:var(--footer-height,0px);border-bottom:0;border-radius:9px 9px 0 0}
 }
 @media(pointer:coarse) and (max-width:1000px) and (orientation:portrait){
  .slim-dock{bottom:calc(var(--keys-height,0px) - 18px)}

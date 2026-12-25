@@ -363,7 +363,7 @@ and application hashes so results can be matched to this deliverable.
 .tools .icon,.tools .icon-text,.tools #settingsButton,.tools #cameraButton,.tools #raceButton{
  min-height:44px;height:auto;flex:none;white-space:normal;font-size:.75rem;line-height:1.2}
 .tools #cameraButton{order:0}.tools #boatMenuButton{order:1}.tools #settingsButton{order:2}
-.tools #raceButton{order:3}.tools #preferencesButton{order:4}
+.tools #raceButton{order:3}.tools #preferencesButton{order:4}.tools #partsButton{order:5}.tools #dockToggle{order:6}
 .tools button[aria-disabled=true]{color:#acc1c4}
 .sailing-menu .icon-text span{display:block!important}
 .sailing-menu{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;margin:12px 0 20px}
@@ -399,14 +399,14 @@ and application hashes so results can be matched to this deliverable.
 .lobby-modal li,.lobby-modal p,.race-preview h3,.race-preview p{overflow-wrap:anywhere}
 @media(min-width:851px) and (max-width:1050px){.sailing-dock{width:calc(100% - var(--rail-width) - 34px);left:calc((100% - var(--rail-width))/2)}}
 @media(max-width:850px){
- :root{--edge:8px;--rail-width:118px;--rail-bottom:calc(var(--footer-height,132px) + 8px)}
+ :root{--edge:8px;--rail-width:118px;--rail-bottom:calc(var(--rail-floor,132px) + 8px)}
  .sailing-dock{left:8px;width:auto;padding:6px 8px;gap:5px 8px;grid-template-columns:minmax(84px,1fr) minmax(0,1.6fr) 32px}
  .tools .icon,.tools .icon-text,.tools #settingsButton,.tools #cameraButton,.tools #raceButton{font-size:.69rem}
  .sailing-dock .pose-buttons button{min-height:32px}
  .toast,.coach{width:calc(100vw - 2 * var(--edge) - var(--rail-width) - 8px)}
 }
 @media(max-height:480px){
- :root{--rail-bottom:calc(var(--footer-height,100px) + 8px)}
+ :root{--rail-bottom:calc(var(--rail-floor,100px) + 8px)}
  .tools{min-height:45px}
 }
 
@@ -505,6 +505,7 @@ body.easy-crew .pose-buttons{display:none}
       
       
       <button class="icon weather-button" id="settingsButton" title="Vejr og vind (V)" aria-label="Vejr og vind"><svg viewBox="0 0 24 24"><path d="M7 16h10a4 4 0 1 0-.8-7.9A6 6 0 0 0 4.5 11 2.6 2.6 0 0 0 7 16Zm-2 4h8m3 0h3"></path></svg><span>Vejr</span></button>
+      <button class="icon icon-text" id="dockToggle" type="button" aria-controls="sailingDock" aria-expanded="true" aria-label="Gør bjælken smal" title="Gør bjælken smal (7)"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2.5" y="4" width="19" height="16" rx="2.5"></rect><path class="dock-whole" d="M5.5 15h13"></path><path class="dock-narrow" d="M8.5 16.5h7"></path></svg><span>Bjælke</span></button>
     </div>
   </header>
   <div id="coach" class="coach glass"><i class="status-dot"></i><strong id="coachText">Find vinden</strong><small id="coachSub">Tilpas kurs og skøde</small></div>
@@ -669,7 +670,6 @@ body.easy-crew .pose-buttons{display:none}
     </button>
   </div>
 </section>
-<button id="dockToggle" class="dock-toggle" type="button" aria-controls="sailingDock" aria-expanded="true" aria-label="Skjul bjælken" title="Skjul bjælken (7)"><svg viewBox="0 0 24 12" aria-hidden="true"><path d="m5 3 7 6 7-6"></path></svg></button>
 <section id="mobileCrewPanel" class="glass" aria-label="Besætningens placering" hidden>
   <div class="crew-control" id="crewControl" role="group" aria-label="Besætningens side" hidden><button id="crewPort" type="button" aria-label="Q · Vælg bagbord side">Bagbord <kbd>Q</kbd></button><button id="crewStarboard" type="button" aria-label="E · Vælg styrbord side">Styrbord <kbd>E</kbd></button></div>
   <div class="mobile-weight">
@@ -6857,7 +6857,7 @@ function bind(){
   $('restartButton').onclick=()=>start();$('recoverButton').onclick=recover;
   for(const key of ['controlSensitivity','controlRate','motionDamping'])$(key).oninput=()=>{env[key]=+$(key).value;settingChanged();};
   $('cameraResponse').oninput=()=>{env.cameraResponse=+$('cameraResponse').value;syncSettings();};
-  let layoutFrame=0;
+  let layoutFrame=0,dockStage=0;
   const rail=document.querySelector('.tools');
   const layoutHud=()=>{
     layoutFrame=0;
@@ -6866,11 +6866,10 @@ function bind(){
     document.documentElement.style.setProperty('--keys-height',(dock.height?Math.ceil(innerHeight-dock.top):0)+'px');
     const narrow=slimDock?.root.getBoundingClientRect();
     const footer=Math.max(0,...[dock,narrow].map(box=>box?.height?Math.ceil(innerHeight-box.top):0));
-    // In a narrow window the notices stand to the left, over the dock's tab.
-    const noticeBottom=footer+(!touchLayout.matches&&innerWidth<=850?28:8);
     const vars=document.documentElement.style;
-    const values=[['--footer-height',footer],['--notice-bottom',noticeBottom]];
-    if(dock.width)values.push(['--dock-left',dock.left]);
+    const values=[['--footer-height',footer],['--notice-bottom',footer+8]];
+    // The menu keeps its place in a small window when the dock is put away.
+    if(!dockStage)values.push(['--rail-floor',footer]);
     for(const [name,size] of values){
       const pixels=Math.ceil(size)+'px';
       if(vars.getPropertyValue(name)!==pixels)vars.setProperty(name,pixels);
@@ -7059,7 +7058,6 @@ function bind(){
   // The dock has three stages: whole, narrow with the main readings, and put
   // away. On a touch screen the steering keys stay in all of them.
   slimDock=new globalThis.TackSlimDock();$('hud').append(slimDock.root);
-  let dockStage=0;
   const toggleDock=()=>{
     dockStage=(dockStage+1)%3;
     const slim=dockStage===1,away=dockStage===2,name=['Gør bjælken smal','Skjul bjælken','Vis bjælken'][dockStage];
@@ -8039,8 +8037,6 @@ function updateSlimDock(ins,heelText){
   slimDock.update({speed:text('speed')+' knob',wind:ins.tws>=.05?fmt(ins.tws).replace('.',',')+' m/s':'Stille',heading:text('compactHeading'),
     apparent:Number.isFinite(ins.awa)?windAngleText(ins.awa,true):null,heel:[text('progressReading')||heelText,text('progressLabel')],
     work:!sail||g?[!power?'Neutral':(power>0?'Frem ':'Bak ')+Math.round(100*Math.abs(power))+' %','Motor']:[text('sheetValue'),'Skøde']});
-  const half=Math.ceil(slimDock.root.offsetWidth/2)+'px';
-  if(slimDock.half!==half)document.documentElement.style.setProperty('--slim-half',slimDock.half=half);
 }
 function updateSailingReadings(ins,heelText,now){
   setText($('dockAwa'),windAngleText(ins.awa,true));

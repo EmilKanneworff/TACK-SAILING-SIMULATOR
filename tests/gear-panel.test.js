@@ -373,6 +373,22 @@ test('the dock goes narrow, then away, then comes back, and she still answers he
   await expect(dock).toBeVisible(); await expect(tab).toHaveAttribute('aria-expanded', 'true');
 });
 
+test('the button for the dock keeps its place in the menu in all three stages', async ({ browser }) => {
+  for (const [width, height, touch] of [[1440, 900], [800, 600], [390, 844, true], [844, 390, true]]) {
+    const context = await browser.newContext({ viewport: { width, height }, ...(touch ? { hasTouch: true, isMobile: true } : {}) }), page = await context.newPage();
+    await sail(page, 'yacht');
+    const button = page.locator('.tools #dockToggle'), first = await button.boundingBox();
+    expect(Math.min(first.width, first.height)).toBeGreaterThanOrEqual(44);
+    for (let stage = 0; stage < 3; stage++) {
+      await button.click(); await page.clock.runFor(300);
+      expect(await button.boundingBox()).toEqual(first);
+      // Nothing lies over it, the menu least of all.
+      expect(await button.evaluate(b => { const r = b.getBoundingClientRect(); return b.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)); })).toBe(true);
+    }
+    await context.close();
+  }
+});
+
 test('on a phone the steering keys stay when the dock is narrow and when it is put away', async ({ browser }) => {
   const context = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true }), page = await context.newPage();
   await sail(page, 'laser');

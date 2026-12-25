@@ -54,10 +54,7 @@
  font-size:12px;white-space:nowrap;pointer-events:auto;touch-action:manipulation;-webkit-tap-highlight-color:transparent;
 }
 .part-label:is(:hover,:focus-visible){border-color:#7ae4cf;background:#1b4250}
-.dock-toggle.parts-toggle{left:calc(var(--dock-left,12px) + 76px);width:40px}
-.dock-toggle.parts-toggle svg,.dock-away .dock-toggle.parts-toggle svg{width:16px;height:16px;stroke-width:1.7;transform:none}
 #hud .parts-toggle[aria-pressed=true]{background:#92eddb;color:#092833}
-.dock-slim .dock-toggle.parts-toggle{left:auto;right:calc(50% + var(--slim-half,260px) + 66px)}
 .clear-view :is(.part-map,.part-lines,.parts-toggle){display:none}
 
 @media(pointer:coarse) and (max-width:1000px){
