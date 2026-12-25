@@ -11,7 +11,7 @@ function voyage({boatId,kind,wind,angle,dt=1/60,extra,sheetSetting,crewSetting})
  const windFrom=surfing?270:0,heading=(90-windFrom-angle)*D;
  const sheets={laser:[.75,.59,.39,.20],dinghy:[.78,.64,.47,.28],yacht:[.82,.65,.49,.29],ac75:[.67,.55,.48,.43],ac72:[.71,.57,.49,.43]};
  const point=Math.abs(angle)<62?0:Math.abs(angle)<110?1:Math.abs(angle)<149?2:3;
- const sheet=sheetSetting??(managed?.30:extra?B.cruiserSails[extra].sheet:(kind==='foil'?.55:surfing?.13:sheets[boatId][point]));
+ const sheet=sheetSetting??(managed?.30:extra?B.cruiserSails[extra].sheet:(kind==='foil'?.55:surfing?.13:kind==='tack'&&boatId==='laser'?.86:sheets[boatId][point]));
  const pose=crewSetting??(managed?1:boatId==='laser'?(surfing?2:wind>=7&&point<2?3:point<3?2:1):boatId==='dinghy'?3:2);
  const env={...P.DEFAULT_ENV,boatId,difficulty:'hard',speed:wind,direction:windFrom,waves:0,gusts:0,
   windSeed:seed,ironsHelp:false,shelter:false,crewPose:pose,autoRecovery:false,forceDiagnostics:true};
@@ -75,7 +75,10 @@ function voyage({boatId,kind,wind,angle,dt=1/60,extra,sheetSetting,crewSetting})
   if(managed&&state.speed>2.6)managedHike=true;
   const desiredHeading=tack?(90+angle)*D:kind==='foil'&&t>=24&&t<36?heading+18*D:heading;
   let crewPose=managed?(managedHike?3:1):kind==='calm'?1:kind==='trapeze'&&t<12?2:kind==='puff'&&t>=12?2:pose;
-  if(tack)crewPose=tackCrossed&&state.crewSideBlend*crewSide>=.95?2:1;
+  // At .75 the Laser's boom is 32 degrees out, and her sail beats until she is 40 degrees off
+  // the wind. Its leech then turns her up again. So she tacks with the sheet at .86, and he
+  // hikes out as she heels, the way they sailed in.
+  if(tack)crewPose=tackCrossed&&state.crewSideBlend*crewSide>=.95?boatId==='laser'&&-state.heel*crewSide>8*D?3:2:1;
   const trim=managed&&managedHike?.61:kind==='puff'&&t>=9.25&&t<13.5?.30:kind==='puff'&&t>=13.5?.48:kind==='foil'&&t>=36?.05:sheet;
   if(kind.startsWith('puff'))env.speed=wind+4*Math.max(0,Math.min(1,(t-8)*2,(12-t)*2));
   if(kind==='foil'&&t>=36)env.speed=Math.max(0,wind-(t-36)*4);
