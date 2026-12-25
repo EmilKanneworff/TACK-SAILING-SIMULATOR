@@ -6,7 +6,9 @@ importScripts('settings.js','simulation/powerboat-lines.js','simulation/boats.js
   'course-editor-model.js','collisions.js','simulation/runtime.js','simulation/live-room.js');
 
 const requiresFields = self.location.search === '?fields=precomputed';
+// The published game brings its wind and depth ready-made. Otherwise they are worked out from the map.
 if (requiresFields) importScripts('archipelago-fields.js');
+else importScripts('land-cover-data.js','land-cover.js');
 
 const { RoomSimulation,Sim,neutral } = globalThis.TackLiveRoom;
 const stepMs = Sim.fixedDt * 1000;

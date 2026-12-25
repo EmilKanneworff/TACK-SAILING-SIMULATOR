@@ -373,8 +373,8 @@ test('Ultra adds a sharp sky and leafy trees, and High puts the plain scene back
     scene.cameraReady = false;
   });
   await page.waitForFunction(() => {
-    const { ultra } = SAILING_GAME.scene;
-    return ultra.skyMaps && ultra.near.count > 5 && ultra.far.count > 50;
+    const { ultra, sky } = SAILING_GAME.scene;
+    return sky.material.uniforms.skyPhoto.value.image.width === 8192 && ultra.near.count > 5 && ultra.far.count > 50;
   }, null, { timeout: 45000 });
   const look = () => page.evaluate(() => {
     const { ultra, sky, waterUniforms, surfaceAssets, graphicsProfile } = SAILING_GAME.scene;
@@ -385,8 +385,34 @@ test('Ultra adds a sharp sky and leafy trees, and High puts the plain scene back
   expect(await look()).toMatchObject({ id: 'ultra', leafy: true, plain: false, width: 8192, water: true });
   await choose('3');
   await page.waitForFunction(() => SAILING_GAME.scene.graphicsProfile.id === 'high');
-  expect(await look()).toMatchObject({ id: 'high', leafy: false, plain: true, width: 2048, floor: 0, water: true });
+  await page.waitForFunction(() => SAILING_GAME.scene.sky.material.uniforms.skyPhoto.value.image.width === 4096);
+  expect(await look()).toMatchObject({ id: 'high', leafy: false, plain: true, water: true });
+  await choose('1');
+  await page.waitForFunction(() => SAILING_GAME.scene.graphicsProfile.id === 'low');
+  expect(await look()).toMatchObject({ id: 'low', leafy: false, plain: true, width: 2048, floor: 0, water: true });
   expect(errors).toEqual([]);
+});
+
+test('the low setting never fetches the sharp sky', async ({ page }) => {
+  const fetched = [];
+  page.on('request', request => { if (/(high|ultra)-sky\.js/.test(request.url())) fetched.push(request.url().split('/').pop().split('?')[0]); });
+  await page.addInitScript(() => localStorage.setItem('fri-vind.settings.v3', JSON.stringify({ personal: { quality: 'low' } })));
+  await page.goto(game);
+  await page.waitForFunction(() => window.SAILING_GAME?.scene.skyPhotoLoaded);
+  await page.waitForTimeout(500);
+  expect(fetched).toEqual([]);
+  const sharp = await page.evaluate(async () => {
+    const { scene } = SAILING_GAME, { sharpSky, sky } = scene, photo = sky.material.uniforms.skyPhoto;
+    sharpSky.set('balanced');
+    const before = photo.value.image.width;
+    await Promise.all(sharpSky.pending.values());
+    const after = photo.value.image.width, floor = sky.material.uniforms.skyFloor.value;
+    sharpSky.set('low');
+    return { before, after, floor, back: photo.value.image.width };
+  });
+  // The plain sky stays up until the sharp one has arrived.
+  expect(sharp).toEqual({ before: 2048, after: 4096, floor: .46875, back: 2048 });
+  expect(fetched).toEqual(['high-sky.js']);
 });
 
 test('Ultra keeps light brighter than white, High writes straight to the screen', async ({ page }) => {

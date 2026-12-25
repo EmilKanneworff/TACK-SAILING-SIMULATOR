@@ -22,13 +22,12 @@
   const GUST_PACE=g.SailingSettings?.GUST_PACE??.84;
   let ground,lastDirection,lastField;
 
-  // This is the same grove mask used to distribute the rendered trees.
-  function grove(x,y){
-    return .20+.80*Math.pow(.5+.5*Math.sin(x*.023+y*.019)*Math.cos(x*.012-y*.025),1.8);
-  }
+  // Share of the ground wind that what grows there takes away. The woods and
+  // hedges are the mapped ones, so the lee lies where the trees are drawn.
+  const GROWTH={wood:.62,orchard:.40,scrub:.34,town:.30,field:.10,lawn:.08,meadow:.07,open:.07,marsh:.06};
 
   function groundRaster(){
-    const world=g.SailingWorld,step=CONFIG.gridStep,pad=Math.ceil(480/step)*step;
+    const world=g.SailingWorld,plants=g.SailingLandCover,step=CONFIG.gridStep,pad=Math.ceil(480/step)*step;
     const x0=B.minX-pad,y0=B.minY-pad,w=width+2*pad/step,h=height+2*pad/step;
     const baked=g.TackArchipelagoFields?.wind;
     if(baked?.land.length===w*h&&baked.relief.length===w*h&&baked.cover.length===w*h)return {...baked,x0,y0,w,h};
@@ -44,7 +43,7 @@
         if(point.distance>0)continue;
         if(!land[k]||point.height>relief[k])land[k]=index+1;
         relief[k]=Math.max(relief[k],point.height);
-        cover[k]=Math.max(cover[k],(island.forest||0)*grove(x,y)*1.48);
+        cover[k]=Math.max(cover[k],plants?GROWTH[plants.kindAt(x,y)]:(island.forest||0)*.68);
       }
       if(!land[k])continue;
       let buildings=0;
@@ -353,5 +352,5 @@
       return vec3(-sin(heading),cos(heading),max(0.,windSpeed*terrain.r*(1.+gustStrength*g)));
     }
   `;
-  g.SailingWind={at,terrain,field,prepare,groundRaster,grove,shader,seedPhase,CONFIG,bounds:B};
+  g.SailingWind={at,terrain,field,prepare,groundRaster,shader,seedPhase,CONFIG,bounds:B};
 });

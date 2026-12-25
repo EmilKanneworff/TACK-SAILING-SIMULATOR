@@ -8,7 +8,7 @@ function createSimulation(fieldSamplers = {}) {
     SailingSettings: require('../settings'), FriVindCollisions: require('../collisions') };
   for (const install of [
     require('./powerboat-lines'), require('./boats'), require('../archipelago'), require('../sea-chart'), require('../archipelago-relief'), require('./slipway'), require('./tow'),
-    require('./terrain'), require('../shelter'), require('../water-depth'), require('../wind-field'),
+    require('./terrain'), require('../shelter'), require('../water-depth'), require('../land-cover-data'), require('../land-cover'), require('../wind-field'),
     require('./ferry'), require('./powerboat'), require('./jetski'), require('./windsurf'), require('./gear'), require('./physics'), require('./foils'), require('./recovery'), require('./weather'), require('./course')
   ]) install(scope);
   return { ...createRuntime(scope), Course: scope.SailingCourse, map: scope.ArchipelagoData, terrain: scope.SailingWorld,

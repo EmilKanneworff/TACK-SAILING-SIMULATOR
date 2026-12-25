@@ -96,7 +96,7 @@ Vælg **Baneeditor** i **Banevalg**, og indstil referencevinden. Vælg **Læg ud
 
 Spillets udgave af øhavet bruger en fjerdedel af de geografiske afstande på åbent vand, mens Faaborg, Dyreborg og Bjørnø havn er 1:1. Fra Faaborgs færgeleje er der i lige linje cirka 805 m til Bjørnø Bro, 1.754 m til Lyø Havn og 1.567 m til Avernakø Havn. Søkortets målestok viser afstandene i spillet og bruger de samme koordinater som bådene, kysterne og havnene. Standardbanerne måles direkte i spillets meter. Gemte baner og startsteder fra de tidligere kort omregnes, når de åbnes. En bane tæt på en havn flyttes samlet, så form og vindretning bevares.
 
-Kystlinjer, veje og stednavne er udtrukket og forenklet fra OpenStreetMap. Terrænhøjden er interpoleret fra Copernicus GLO-30. Det samme terræn bruges af landkontakt, kystlæ og 3D-scenen, mens bølgefeltet også bruger vandstrækningen op mod vinden. Havbunden er en beregnet spilmodel, og havnenes bygningsdetaljer er stiliserede. [Datakilder og licenser](ASSETS.md)
+Kystlinjer, veje, stednavne, skove, marker og hegn er udtrukket og forenklet fra OpenStreetMap. Terrænhøjden er interpoleret fra Copernicus GLO-30. Det samme terræn bruges af landkontakt, kystlæ og 3D-scenen, mens bølgefeltet også bruger vandstrækningen op mod vinden. Havbunden er en beregnet spilmodel, og havnenes bygningsdetaljer er stiliserede. [Datakilder og licenser](ASSETS.md)
 
 ### Havne i 1:1
 
