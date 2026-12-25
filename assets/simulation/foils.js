@@ -128,24 +128,21 @@ function elementLoad(sec,polar,given){
  return {force,liftForce,dragForce,liftDirection,lift,drag,alpha:polar.alpha,cl,cd,stall:polar.stall,
   speed,power:-drag*speed,wet,ventilation,flowAngle,q,section:sec};
 }
+// The vertical force of foilElement alone. The flap search asks for it hundreds
+// of times in every step, so it makes no objects.
 function sectionVertical(sec,flap){
- const polar=foilCoefficients(sec.incidence-sec.flowAngle,flap,sec.c);
- return sec.q*(polar.cl*sec.liftScale*sec.liftDirection.z-(polar.cd+cavitationDrag(sec.speed,polar.cl)+sec.extraDrag)*sec.stream.z);
+ const c=sec.c,a=sec.incidence-sec.flowAngle+flap,double=Math.sin(2*a),fold=.5*Math.atan2(double,Math.cos(2*a)),stall=smooth(c.foilStallStart,c.foilStallEnd,Math.abs(fold));
+ const cl=mix(c.foilCLMax*Math.tanh(c.foilLiftSlope*fold/c.foilCLMax),.82*double,stall),cd=c.foilProfileCD+c.foilInducedCD*cl*cl+(stall?c.foilPlateCD*Math.sin(a)**2*stall:0);
+ return sec.q*(cl*sec.liftScale*sec.liftDirection.z-(cd+cavitationDrag(sec.speed,cl)+sec.extraDrag)*sec.stream.z);
 }
 
-// Invert the same bounded, possibly non-monotone vertical force as foilElement.
-// Sample the travel and refine any extrema. Bracket each root and choose the
-// one nearest the actuator. When saturated, choose the closest possible force.
-function solveFlap(vertical,requested,minimum,maximum,current){
- current=clamp(current,minimum,maximum);
- if(maximum-minimum<1e-10){
-  const force=vertical(current);
-  return {flap:current,force,minimumForce:force,maximumForce:force,saturated:Math.abs(force-requested)>.1};
- }
- const samples=Array.from({length:9},(_,i)=>{
-  const angle=mix(minimum,maximum,i/8);
-  return {angle,force:vertical(angle)};
- });
+// The force over the whole travel of a flap: even samples, the present angle and
+// any extrema between them. The pilot asks one section first what it can carry
+// at most, then for its share, and both answers lie on the same curve.
+const flapCurves=new WeakMap();
+function flapCurve(vertical,minimum,maximum,current){
+ const samples=[];
+ for(let i=0;i<9;i++){const angle=mix(minimum,maximum,i/8);samples.push({angle,force:vertical(angle)});}
  const points=[...samples,{angle:current,force:vertical(current)}];
  for(let i=1;i<samples.length-1;i++){
   const left=samples[i-1],mid=samples[i],right=samples[i+1];
@@ -162,6 +159,20 @@ function solveFlap(vertical,requested,minimum,maximum,current){
   points.push({angle,force:vertical(angle)});
  }
  points.sort((a,b)=>a.angle-b.angle);
+ return points;
+}
+// Invert the same bounded, possibly non-monotone vertical force as foilElement.
+// Sample the travel and refine any extrema. Bracket each root and choose the
+// one nearest the actuator. When saturated, choose the closest possible force.
+function solveFlap(vertical,requested,minimum,maximum,current,section){
+ current=clamp(current,minimum,maximum);
+ if(maximum-minimum<1e-10){
+  const force=vertical(current);
+  return {flap:current,force,minimumForce:force,maximumForce:force,saturated:Math.abs(force-requested)>.1};
+ }
+ const known=section&&flapCurves.get(section);
+ const points=known&&known.minimum===minimum&&known.maximum===maximum&&known.current===current?known.points:flapCurve(vertical,minimum,maximum,current);
+ if(section&&points!==known?.points)flapCurves.set(section,{minimum,maximum,current,points});
  let best=points[0],minimumForce=best.force,maximumForce=best.force;
  const compare=(angle,force)=>{
   if(!Number.isFinite(requested)){
@@ -212,7 +223,7 @@ function foilFlapTarget(o,requested,minimum,maximum,current=0){
    return {flap,force,minimumForce,maximumForce,saturated:Math.abs(force-requested)>.1};
   }
  }
- return solveFlap(flap=>sectionVertical(section,flap),requested,minimum,maximum,current);
+ return solveFlap(flap=>sectionVertical(section,flap),requested,minimum,maximum,current,section);
 }
 function accumulator(){return{force:V(),roll:0,pitch:0,yaw:0,items:[]};}
 function addForce(a,s,p,force,label){
