@@ -33,7 +33,7 @@ export interface ControlInput {
   /** The rest of the boat's gear; see docs/udstyr-aftale.md. Null and undefined both mean the usual setting. */
   gear?: {
     board?: number | null; rudderUp?: boolean | null; anchor?: boolean | null; rode?: number | null; release?: boolean | null; heaveTo?: boolean | null;
-    vang?: number | null; traveller?: number | null; preventer?: boolean | null; mooring?: boolean | null; engine?: number | null; furl?: number | null;
+    vang?: number | null; traveller?: number | null; preventer?: boolean | null; mooring?: boolean | null; engine?: number | null; /** Bow thruster, 1 turns her to starboard. It runs only while the engine is on. */ bow?: number | null; furl?: number | null;
     berth?: boolean | null; fenders?: boolean | null; pilot?: { mode: 'off' | 'course' | 'wind'; value?: number } | null;
   };
   /** Ferry and RIB: engine order and bow thruster on [-1, 1], and the switches on the bridge.

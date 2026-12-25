@@ -38,7 +38,7 @@ test('the picker shows RIB 600, and she has her own bar and help', async ({ page
   await expect(card).toHaveAttribute('aria-pressed', 'true');
   expect(await card.locator('img').evaluate(img => img.decode().then(() => img.naturalWidth))).toBe(960);
   await page.click('[data-close="boatPicker"]');
-  await expect(page.locator('#gearDials .dial-name')).toHaveText(['Drej', 'Drej', 'Trosser', 'Brems', 'Lanterner', 'Horn', 'Havn', 'Detaljer']);
+  await expect(page.locator('#gearDials .dial-name')).toHaveText(['Drej', 'Drej', 'Trosser', 'Brems', 'Lanterner', 'Horn', 'Anker', 'Fra land', 'Detaljer']);
   await expect(page.locator('#craftLever')).toBeVisible();
   for (const other of ['#bridgePanel', '#enginePanel', '#sheetControl']) await expect(page.locator(other)).toBeHidden();
   await page.keyboard.press('?');
