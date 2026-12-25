@@ -46,7 +46,7 @@ test('Z and X keep the selected fore-and-aft weight after release',async({page})
  await page.clock.runFor(1600);
  await expect(target).toHaveValue('-50');
  expect(await offset()).toBeCloseTo(-.5,2);
- await expect(page.locator('#dockForeAft')).toHaveText(/35 cm agter/);
+ await expect(page.locator('#foreAftValue')).toHaveText(/35 cm agter/);
  await page.keyboard.down('x');
  await page.clock.runFor(900);
  await page.keyboard.up('x');
@@ -59,7 +59,7 @@ test('Z and X keep the selected fore-and-aft weight after release',async({page})
  expect(Math.abs(settled-selected)).toBeLessThan(.01);
  await page.clock.runFor(500);
  expect(await offset()).toBeCloseTo(settled,3);
- await expect(page.locator('#dockForeAft')).toContainText('cm frem');
+ await expect(page.locator('#foreAftValue')).toContainText('cm frem');
  await expect(target).toHaveValue(String(Math.round(selected*100)));
 });
 
@@ -561,15 +561,16 @@ test.describe('touch controls',()=>{
  test('Hard touch input selects both sides and keeps the chosen stance',async({page})=>{
   await setUpLaserTack(page,-1,{speed:7.5});
   await page.locator('#dockMore').tap();
-  await page.locator('#mobileCrewToggle').tap();
-  await expect(page.locator('#crewStarboard')).toBeEnabled();
-  await expect(page.locator('#crewPort')).toBeEnabled();
-  await page.locator('#crewStarboard').tap();
+  await page.locator('#gearDials [data-dial=crew]').tap();
+  const port=page.locator('.part-card [data-act=crewPort]'),starboard=page.locator('.part-card [data-act=crewStarboard]');
+  await expect(starboard).toHaveAttribute('aria-disabled','false');
+  await expect(port).toHaveAttribute('aria-disabled','false');
+  await starboard.tap();
   await page.clock.runFor(350);
-  await expect(page.locator('#crewStarboard')).toHaveAttribute('aria-pressed','true');
-  await page.locator('#crewPort').tap();
+  await expect(starboard).toHaveAttribute('aria-pressed','true');
+  await port.tap();
   await page.clock.runFor(350);
-  await expect(page.locator('#crewPort')).toHaveAttribute('aria-pressed','true');
+  await expect(port).toHaveAttribute('aria-pressed','true');
   expect(await page.evaluate(()=>SAILING_GAME.state.crewSide)).toBe(-1);
  });
 });
