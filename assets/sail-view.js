@@ -39,7 +39,7 @@ class SailView{
    this.z[k]=was[k+2*NODES]+(t.z[k]-was[k+2*NODES])*part;
   }
   const c=t.config;
-  this.aft=c.mastX-this.x[HEAD];this.out=this.z[HEAD];
+  this.lean=t.net.lean[ROWS];this.aft=c.mastX-this.lean-this.x[HEAD];this.out=this.z[HEAD];
   this.boom=Math.atan2(this.z[CLEW],c.mastX-this.x[CLEW]);
   this.rise=this.y[CLEW]-c.boomY;
   // The part of a struck sail that is rolled up lies on the mast.
@@ -138,10 +138,10 @@ class SailView{
   }
   position.needsUpdate=normal.needsUpdate=true;
  }
- // The mast bends from the gooseneck up, in the shape of its own tubes.
+ // The mast leans and bends from the gooseneck up, in the shape of its own tubes.
  mastAt(y,to=this.scene.V(0,0,0)){
-  const m=this.scene.model,k=K.bent((y-m.boomY)/m.sailLuff);
-  return to.set(m.mastX-this.aft*k,y,this.out*k);
+  const m=this.scene.model,v=(y-m.boomY)/m.sailLuff,k=K.bent(v);
+  return to.set(m.mastX-this.lean*Math.max(0,v)-this.aft*k,y,this.out*k);
  }
  // A place on the boom, `along` metres from the gooseneck.
  boomAt(along,below=0,to=this.scene.V(0,0,0)){

@@ -953,12 +953,12 @@ test('Laser sail resolves the projected flow and mirrors force and moment at fix
         heel: side * heel, heave: .08, boom: side * 48 * P.DEG, sheet: .63 }, field);
       const sail = P.aero(boat, field, { vx: 0, vy: -side * 8.5 });
       assert.equal(sail.main.area, 7.06);
-      // The mast bends, so its upper part lies a little more along the wind of a
+      // The mast leans aft and bends, so it lies a little more along the wind of a
       // heeled boat. The cloth leans aft from the foot to the head, so the push,
-      // which stands square on each panel, is up to a tenth off square to the mast.
+      // which stands square on each panel, is up to an eighth off square to the hull.
       const push = Math.hypot(sail.drive, sail.sideForce, sail.fz);
-      for (const strip of sail.main.sections) assert.ok(strip.localAirSpeed > .95 * expectedSpeed && strip.localAirSpeed < 1.001 * expectedSpeed);
-      assert.ok(Math.abs(sail.fz * Math.cos(heel) + Math.sin(side * heel) * sail.sideForce) < .1 * push);
+      for (const strip of sail.main.sections) assert.ok(strip.localAirSpeed > .93 * expectedSpeed && strip.localAirSpeed < 1.001 * expectedSpeed);
+      assert.ok(Math.abs(sail.fz * Math.cos(heel) + Math.sin(side * heel) * sail.sideForce) < .12 * push);
       const met = sail.main.sections.reduce((sum, strip) => sum + strip.localAirSpeed / 3, 0);
       // At 45 degrees the foot is in the water, and only the dry part has wind on it.
       assert.ok(Math.abs(sail.qArea / (.5 * 1.225 * met ** 2 * 7.06 * sail.exposure) - 1) < .03);

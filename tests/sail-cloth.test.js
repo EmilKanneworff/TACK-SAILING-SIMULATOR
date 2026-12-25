@@ -89,6 +89,28 @@ test('a sail loses its push as she heels, for the wind along the mast does nothi
   assert.ok(over > .4 * upright && over < .7 * upright, `${over} Nm at 40 degrees of heel and ${upright} upright`);
 });
 
+// The mast stands in a step that leans aft. From the top of the lower mast, 2.865 m
+// from its foot, to the aft deck five boats measured 3.80 to 3.86 m (Rooster's tuning guide).
+test('the mast leans aft, and carries the push of the sail with it', () => {
+  const { net } = K.make(c, 1), lean = Math.atan(net.slope), foot = { x: c.mastX, y: -.05 }, deck = { x: -1.97, y: .20 };
+  const tape = Math.hypot(foot.x - 2.865 * Math.sin(lean) - deck.x, foot.y + 2.865 * Math.cos(lean) - deck.y);
+  assert.ok(tape > 3.795 && tape < 3.86, `${tape} m from the lower mast to the aft deck`);
+  let leech = 0;for (let j = 0; j < K.ROWS; j++) leech += net.column[j * K.WIDE + K.COLS];
+  assert.ok(Math.abs(leech - 5.57) < .07, `the leech is cut ${leech} m long, the class's is 5.57`);
+  // Day (2017) puts a Laser's push .90 m behind the luff, and more for the mast's lean.
+  // Our cloth carries its push further forward in the sail, some .7 m from the luff.
+  const env = field(8), s = launch(env, 45, .95);
+  let push = 0, arm = 0;
+  hold(s, env, 45, 8, (_, t, sail) => {
+    if (t < 4) return;
+    for (let j = 1; j < K.ROWS - 1; j++) for (let k = 0; k < K.COLS; k++) {
+      const n = j * K.WIDE + k, p = sail.pressure[j * K.COLS + k] * Math.hypot(sail.x[n + 1] - sail.x[n], sail.z[n + 1] - sail.z[n]);
+      push += p; arm += p * (c.mastX - .5 * (sail.x[n] + sail.x[n + 1]));
+    }
+  });
+  assert.ok(arm / push > .82 && arm / push < 1.3, `the push lies ${arm / push} m behind the mast's foot`);
+});
+
 // What the picture draws finer than the net has to come from the net.
 test('narrow folds are told by the slackness and speed of the cloth, and stand when it stands', () => {
   const page = { SailingCloth: K, SailForces: {} };

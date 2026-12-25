@@ -48,6 +48,7 @@ const SETUP={
  crease:.05,         // N s/m that a moving fold loses in the cloth (estimate)
  depth:.075,         // depth of the cut, as a share of the chord (estimate, tuned on the polar)
  cutTwist:6*DEG,     // twist that is sewn in (estimate)
+ rake:3.6*DEG,       // the mast leans aft in its step: 3.83 m from the top of the lower mast to the aft deck (Rooster's tuning guide, 3.80-3.86 on five boats)
  cutBend:.35,        // m of mast bend the luff curve is cut for (estimate)
  outhaul:.992,       // boom length to the clew over the length of the foot (estimate)
  mastTip:167,        // N/m at the tip, from the two tubes
@@ -101,16 +102,16 @@ const widthOf=(c,v)=>c.sailFoot*(1-v)+(c.sailRoach??0)*Math.sin(PI*v);
 const chordOf=(girth,depth)=>girth*(1-8/3*depth*depth);
 // Fill x, y and z with an ideal sail: boom, twist and depth given per height.
 function shapeInto(x,y,z,c,chi,boom,shape){
- const side=shape.side;
+ const side=shape.side,slope=Math.tan(SETUP.rake),lean=slope*c.sailLuff,rise=(shape.rise||0)+slope*widthOf(c,0)*chi*(1-Math.cos(boom));
  for(let j=0;j<ROWS;j++){
   const v=HEIGHT[j],depth=shape.depth(v),chord=chordOf(widthOf(c,v)*chi,depth),angle=boom+shape.twist(v),co=Math.cos(angle),si=Math.sin(angle);
-  const lx=c.mastX-shape.bendAft*PSI[j],lz=shape.bendSide*PSI[j],h=c.boomY+c.sailLuff*v;
+  const lx=c.mastX-lean*v-shape.bendAft*PSI[j],lz=shape.bendSide*PSI[j],h=c.boomY+c.sailLuff*v;
   for(let i=0;i<WIDE;i++){
    const n=j*WIDE+i,along=chord*i/COLS,off=side*depth*chord*SHAPE[i];
-   x[n]=lx-along*co+off*si;y[n]=h+(shape.rise||0)*(1-v)*(1-v)*i/COLS;z[n]=lz+along*si+off*co;
+   x[n]=lx-along*co+off*si;y[n]=h+rise*(1-v)*(1-v)*i/COLS;z[n]=lz+along*si+off*co;
   }
  }
- x[HEAD]=c.mastX-shape.bendAft;y[HEAD]=c.boomY+c.sailLuff;z[HEAD]=shape.bendSide;
+ x[HEAD]=c.mastX-lean-shape.bendAft;y[HEAD]=c.boomY+c.sailLuff;z[HEAD]=shape.bendSide;
 }
 function restLengths(net,c,chi){
  const x=new Float64Array(NODES),y=new Float64Array(NODES),z=new Float64Array(NODES);
@@ -118,6 +119,7 @@ function restLengths(net,c,chi){
  const far=(a,b)=>Math.hypot(x[a]-x[b],y[a]-y[b],z[a]-z[b]),h2=1/(RATE*RATE);
  net.chi=chi;net.clewReach=Math.max(.04,widthOf(c,0)*chi*SETUP.outhaul);
  net.mass.fill(0);net.cloth.fill(0);
+ net.slope=Math.tan(SETUP.rake);for(let j=0;j<=ROWS;j++)net.lean[j]=net.slope*c.sailLuff*HEIGHT[j];
  const share=c.sailLuff/ROWS;
  for(let j=0;j<ROWS;j++){
   const girth=widthOf(c,HEIGHT[j])*chi,tall=(j?1:.5)*share;
@@ -152,7 +154,7 @@ function restLengths(net,c,chi){
 }
 function makeNet(c,chi=1){
  const f=()=>new Float64Array(NODES);
- return restLengths({row:f(),rowGive:f(),column:f(),columnGive:f(),rise:f(),fall:f(),riseTight:f(),riseSlack:f(),fallTight:f(),fallSlack:f(),mass:f(),cloth:f(),free:f(),stiff:new Float64Array(ROWS)},c,chi);
+ return restLengths({row:f(),rowGive:f(),column:f(),columnGive:f(),rise:f(),fall:f(),riseTight:f(),riseSlack:f(),fallTight:f(),fallSlack:f(),mass:f(),cloth:f(),free:f(),stiff:new Float64Array(ROWS),lean:new Float64Array(ROWS+1)},c,chi);
 }
 
 // ---- State ----------------------------------------------------------------
@@ -186,7 +188,7 @@ function copy(from,to=make(from.config,from.net.chi)){
 }
 function place(t,boom,boomRate,shape){
  const c=t.config;shapeInto(t.x,t.y,t.z,c,t.net.chi,boom,shape);
- const reach=t.net.clewReach;t.x[CLEW]=c.mastX-reach*Math.cos(boom);t.y[CLEW]=c.boomY+(shape.rise||0);t.z[CLEW]=reach*Math.sin(boom);
+ const reach=t.net.clewReach;t.x[CLEW]=c.mastX-reach*Math.cos(boom);t.y[CLEW]=c.boomY+(shape.rise||0)+level(t.net,reach*Math.cos(boom));t.z[CLEW]=reach*Math.sin(boom);
  for(let n=0;n<NODES;n++){t.u[n]=boomRate*t.z[n];t.v[n]=0;t.w[n]=boomRate*(c.mastX-t.x[n]);}
  for(let j=0;j<=ROWS;j++){const n=j*WIDE;t.u[n]=t.w[n]=0;}
  t.bend[0]=shape.bendAft;t.bend[1]=0;t.bend[2]=shape.bendSide;t.bend[3]=0;
@@ -302,10 +304,10 @@ const TX=new Float64Array(ROWS+1),TY=new Float64Array(ROWS+1),TZ=new Float64Arra
 // Tip of the mast while a step is solved: aft and starboard.
 const tip=new Float64Array(2);
 function chordThreads(t,mast,luffX){
- const {px,py,pz,net:n,pins}=t,{free,row,rowGive,slackGive}=n;
+ const {px,py,pz,net:n,pins}=t,{free,row,rowGive,slackGive,lean}=n;
  for(let j=ROWS-1;j>=0;j--){
-  const a=j*WIDE,psi=PSI[j];
-  px[a]=luffX-tip[0]*psi;pz[a]=tip[1]*psi;
+  const a=j*WIDE,psi=PSI[j],luff=luffX-lean[j];
+  px[a]=luff-tip[0]*psi;pz[a]=tip[1]*psi;
   for(let i=0;i<COLS;i++){
    const m=a+i,dx=px[m+1]-px[m],dy=py[m+1]-py[m],dz=pz[m+1]-pz[m],l=Math.sqrt(dx*dx+dy*dy+dz*dz)+1e-9,o=1/l;
    TX[i]=dx*o;TY[i]=dy*o;TZ[i]=dz*o;GAP[i]=l-row[m];
@@ -321,7 +323,7 @@ function chordThreads(t,mast,luffX){
   // GAP now holds how hard each thread pulls its two ends together.
   const g=GAP[0],lx=g*TX[0],ly=g*TY[0],lz=g*TZ[0];
   pins[0]+=lx;pins[1]+=ly;pins[2]+=lz;
-  if(j){tip[0]-=mast*psi*lx;tip[1]+=mast*psi*lz;px[a]=luffX-tip[0]*psi;pz[a]=tip[1]*psi;}
+  if(j){tip[0]-=mast*psi*lx;tip[1]+=mast*psi*lz;px[a]=luff-tip[0]*psi;pz[a]=tip[1]*psi;}
   for(let i=1;i<COLS;i++){
    const m=a+i,f=free[m],p=GAP[i-1],q=GAP[i];
    px[m]+=f*(q*TX[i]-p*TX[i-1]);py[m]+=f*(q*TY[i]-p*TY[i-1]);pz[m]+=f*(q*TZ[i]-p*TZ[i-1]);
@@ -332,7 +334,7 @@ function chordThreads(t,mast,luffX){
 function risingThreads(t,mast,luffX){
  const {px,py,pz,net:n,pins}=t,{free,column,columnGive,slackGive}=n,last=ROWS-1;
  for(let i=1;i<WIDE;i++){
-  px[HEAD]=luffX-tip[0];pz[HEAD]=tip[1];
+  px[HEAD]=luffX-n.lean[ROWS]-tip[0];pz[HEAD]=tip[1];
   for(let j=0;j<ROWS;j++){
    const m=j*WIDE+i,b=j===last?HEAD:m+WIDE,dx=px[b]-px[m],dy=py[b]-py[m],dz=pz[b]-pz[m],l=Math.sqrt(dx*dx+dy*dy+dz*dz)+1e-9,o=1/l;
    TX[j]=dx*o;TY[j]=dy*o;TZ[j]=dz*o;GAP[j]=l-column[m];
@@ -389,11 +391,16 @@ function folds(t,mast,h){
  }
  tip[0]+=mast*da;tip[1]+=mast*dz;
 }
+// How much higher the boom end lies than when it is amidships, square to the mast.
+const level=(n,ax)=>n.slope*(n.clewReach-ax);
 // The boom end: a stiff boom on its gooseneck, the kicker, and the sheet.
 function boomEnd(t,line,h,luffX){
- const {px,py,pz,net:n,pins,config:c}=t,f=n.free[CLEW],h2=h*h,m=1/f;
- const ax=luffX-px[CLEW],az=pz[CLEW];let ay=py[CLEW]-c.boomY;
- if(ay>line.top){const pull=(ay-line.top)/(f+1/(SETUP.boomSpring*h2));ay-=f*pull;pins[9]-=pull;}
+ const {px,py,pz,net:n,pins,config:c}=t,f=n.free[CLEW],h2=h*h,m=1/f,az=pz[CLEW];
+ let ax=luffX-px[CLEW],ay=py[CLEW]-c.boomY;
+ // The kicker holds the boom square to the mast, which leans aft. So the end
+ // rises as the boom swings out, and the kicker pulls a little forward too.
+ const over=ay-level(n,ax)-line.top;
+ if(over>0){const pull=over/(f*(1+n.slope*n.slope)+1/(SETUP.boomSpring*h2));ay-=f*pull;ax-=f*pull*n.slope;pins[9]-=pull;}
  if(line.taut&&ay>line.sheetTop){const pull=(ay-line.sheetTop)/(f+1/(SETUP.sheetSpring*h2));ay-=f*pull;pins[8]-=pull;}
  const low=py[CLEW];
  if(ay<-.55){pins[4]+=(-.55-ay)*m;ay=-.55;}
@@ -447,8 +454,8 @@ function advance(t,air,line,h,ask=h){
  chordThreads(t,mast,luffX);
  boomEnd(t,line,h,luffX);
  const aft=tip[0],out=tip[1];
- for(let j=0;j<ROWS;j++){const k=j*WIDE;px[k]=luffX-aft*PSI[j];pz[k]=out*PSI[j];}
- px[HEAD]=luffX-aft;pz[HEAD]=out;
+ for(let j=0;j<ROWS;j++){const k=j*WIDE;px[k]=luffX-n.lean[j]-aft*PSI[j];pz[k]=out*PSI[j];}
+ px[HEAD]=luffX-n.lean[ROWS]-aft;pz[HEAD]=out;
  if(t.account)keepBook(t,air,line,h);
  bend[1]=(aft-bend[0])*rate;bend[3]=(out-bend[2])*rate;bend[0]=aft;bend[2]=out;
  // Threads that pull against each other can pass a small error to and fro every
@@ -511,7 +518,7 @@ function openAccount(t,line){
 // What lies in the kicker and the sheet, which hold the boom end down.
 function strain(t,line){
  if(!line)return 0;
- const up=t.py[CLEW]-t.config.boomY,kicker=Math.max(0,up-line.top),sheet=line.taut?Math.max(0,up-line.sheetTop):0;
+ const {net:n,config:c}=t,up=t.py[CLEW]-c.boomY,kicker=Math.max(0,up-level(n,c.mastX-t.px[CLEW])-line.top),sheet=line.taut?Math.max(0,up-line.sheetTop):0;
  return .5*(SETUP.boomSpring*kicker*kicker+SETUP.sheetSpring*sheet*sheet);
 }
 function energy(t,line){
