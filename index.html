@@ -1511,6 +1511,7 @@ if(typeof module!=='undefined'&&module.exports)module.exports=SailingMap;
 </script>
 <script src="assets/crew-human.glb.js"></script>
 <script src="assets/crew-rig.js"></script>
+<script src="assets/part-batch.js"></script>
 <script src="assets/crew-motion.js"></script>
 <script src="assets/held-helm.js"></script>
 <script src="assets/look-around.js"></script>
@@ -3893,7 +3894,7 @@ class SailingScene {
     }
     if(!m.racingYacht)global.TackYacht.sails(this);
     this.buildSailor();this.person.torso.material.color.set('#e77948');
-    this.racingCrew=[];if(m.crewOffsets){const primary=this.person,group=this.sailor,colors=['#337f8c','#c9a34f','#698ab0'];for(let index=1;index<m.crewOffsets.length;index++){this.buildSailor();this.person.torso.material.color.set(colors[(index-1)%colors.length]);this.racingCrew.push({person:this.person,index});}this.person=primary;this.sailor=group;}this.trapezeLines=m.racingYacht?m.crewOffsets.map(()=>{const line=this.line([[0,0,0],[0,0,0]],'#d7e5df',this.hull,.85);line.visible=false;return line;}):[];
+    this.racingCrew=[];if(m.crewOffsets){const primary=this.person,group=this.sailor,colors=['#337f8c','#c9a34f','#698ab0'];for(let index=1;index<m.crewOffsets.length;index++){this.buildSailor();this.person.torso.material.color.set(colors[(index-1)%colors.length]);this.racingCrew.push({person:this.person,index});}this.person=primary;this.sailor=group;}this.drawCrewTogether([this.person,...this.racingCrew.map(c=>c.person)]);this.trapezeLines=m.racingYacht?m.crewOffsets.map(()=>{const line=this.line([[0,0,0],[0,0,0]],'#d7e5df',this.hull,.85);line.visible=false;return line;}):[];
     const logo=document.createElement('canvas');logo.width=512;logo.height=128;const q=logo.getContext('2d');q.fillStyle=m.racingYacht?'#d7e5df':'#4b545a';q.font='500 60px Arial';q.fillText(m.racingYacht?'RACER 32':'TACK 43',20,90,472);const labelTexture=new T.CanvasTexture(logo);labelTexture.colorSpace=T.SRGBColorSpace;const label=this.mesh(new T.PlaneGeometry(...(m.racingYacht?[1.35,.34]:[.84,.21])),new T.MeshBasicMaterial({map:labelTexture,transparent:true,depthWrite:false,side:T.DoubleSide}),this.hull);if(m.racingYacht)label.position.set(m.hullSections[0][0]-.014,this.cockpitFor().floorY-.12,0);else{label.position.set(-5.375,deck-.42,.16);label.rotation.set(0,0,0);label.rotation.order='YXZ';label.rotation.x=-.27;}
     label.rotation.y=-Math.PI/2;
   }
@@ -4417,6 +4418,12 @@ class SailingScene {
         hand.quaternion.setFromRotationMatrix(this.crewGrip.makeBasis(across,direction,across.clone().cross(direction)));
       }else hand.quaternion.setFromUnitVectors(this.V(0,1,0),direction);
     }
+  }
+  // All but the suit, which bends with the sailor.
+  drawCrewTogether(people){
+    if(people.length<2)return;
+    const parts=people.flatMap(p=>[p.torso,...p.vestDetails,p.belt,p.harness,p.neck,p.head,p.cap,p.brim,p.glasses,...p.feet,...p.hands]).filter(part=>part?.isMesh);
+    new global.TackPartBatch(this.T,this.hull,parts,this.model.length);
   }
   buildFoilerRig(){
     const T=this.T,m=this.model,mat=this.materials,c=this.cockpitFor();this.foilingCrew=[];this.foilVisuals={};this.acHelmWheels=[];this.deckMaterial.color.set('#19313a');this.deckMaterial.roughness=.38;
