@@ -48,6 +48,36 @@ test('only a boat with a trailer can begin on land, and the choice is remembered
   expect(errors).toEqual([]);
 });
 
+test('up in the town the map shows the way, and the full panel waits by the slipway', async ({ page }) => {
+  const errors = await open(page, { land: false });
+  await page.reload(); await page.waitForFunction(() => window.SAILING_GAME);
+  await page.evaluate(() => { const e = document.getElementById('introBoat'); e.value = 'jetski'; e.onchange(); });
+  await page.selectOption('#introLaunch', 'town'); await expect(page.locator('#introLaunchHelp')).toContainText('ned gennem Faaborg');
+  await page.click('#startButton'); const panel = page.locator('#launchPanel');
+  await expect(panel).toHaveClass(/driving/); await expect(page.locator('.launch-way b')).toHaveText(/Til venstre/); await expect(page.locator('.launch-way span')).toHaveText(/Rampen er \d+ m væk/);
+  await expect(page.locator('.launch-gear')).toBeHidden(); expect(await page.locator('.launch-plan .houses').getAttribute('d')).toContain('M');
+  // The arrows drive, and the map turns with the car.
+  await page.keyboard.press('Space'); await page.keyboard.down('ArrowUp');
+  await expect.poll(() => page.evaluate(() => SAILING_GAME.state.tow.car.speed), { timeout: 20000 }).toBeGreaterThan(2); await page.keyboard.up('ArrowUp');
+  expect(await page.locator('.launch-plan .turn').getAttribute('transform')).toMatch(/^rotate/);
+  // By the slipway everything else is at hand again.
+  await page.evaluate(() => { const s = SAILING_GAME.state; SailingTow.begin(s, s.boatId, { place: { u: -20, v: 0, turn: 0 } }); });
+  await expect(panel).not.toHaveClass(/driving/); await expect(page.locator('.launch-gear')).toBeVisible(); await expect(page.locator('.launch-way')).toBeHidden();
+  // Set back, she stands in the town once more, and the choice is remembered.
+  await page.keyboard.press('KeyR'); await expect(panel).toHaveClass(/driving/);
+  expect(errors).toEqual([]);
+});
+
+test('what the car can hit in the town is what is drawn there', async ({ page }) => {
+  await page.goto('http://127.0.0.1:' + PORT); await page.waitForFunction(() => window.SAILING_GAME);
+  const missing = await page.evaluate(() => {
+    const port = SailingTown.port, M = TackHarbourModel; M.record(port); const built = M.build(THREE, port, 1); built.middle(); built.small();
+    const known = [...SailingTown.STANDING.poles.map(q => q.slice(0, 2)), ...SailingTown.STANDING.things.map(q => q.slice(0, 2))], list = M.recorded();
+    return { drawn: list.length, known: known.length, missing: list.filter(([x, y]) => !known.some(([a, b]) => Math.hypot(a - x, b - y) < .02)).length };
+  });
+  expect(missing.missing, 'kør scripts/record-town.cjs igen').toBe(0); expect(missing.known).toBe(missing.drawn);
+});
+
 // A shorter way: the trailer stands on the ramp.
 const onRamp = (page, u, set = {}) => page.evaluate(([u, set]) => { const s = SAILING_GAME.state; SailingTow.begin(s, s.boatId, { place: { u, v: 0, turn: 0 } }); Object.assign(s.tow, set); }, [u, set]);
 const loose = { lashed: false }, letGo = page => page.evaluate(() => { const t = SAILING_GAME.state.tow; t.lashed = t.strap.on = false; });

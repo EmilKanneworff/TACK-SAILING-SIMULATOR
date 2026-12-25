@@ -5,7 +5,7 @@
   'use strict';
   const clamp=(x,a,b)=>Math.max(a,Math.min(b,x)),mix=(a,b,t)=>a+(b-a)*t,smooth=(a,b,x)=>{x=clamp((x-a)/(b-a),0,1);return x*x*(3-2*x);};
   const DEG=Math.PI/180,VIEWS=['Følg bilen','Oppefra','Bakkamera','Fra broen'];
-  const has=id=>!!global.SailingTow?.TRAILERS[id];
+  const has=id=>!!global.SailingTow?.TRAILERS[id],Drive=()=>global.TackTownDrive;
   const metres=x=>(Math.max(0,x)).toFixed(1).replace('.',',')+' m';
   // What the one key does right now, and what is written while it is done.
   const OFFER={free:'Frigør båden',fasten:'Spænd båden fast',board:'Gå om bord',leave:'Gå til bilen',line:'Hent båden med en line',hitch:'Kobl traileren på',rescue:'Træk bilen op'};
@@ -18,14 +18,15 @@
   const PANEL=`
 <div class="launch-row">
   <svg class="launch-plan" viewBox="-11 -20 22 20" role="img" aria-label="Bil, trailer og båd set fra oven, med vandet øverst">
-    <g class="slip"></g>
+    <g class="turn"><g class="town"></g><g class="slip"></g>
     <g class="trailer"><path d="M0-7.6 1.1-1V2.4H-1.1V-1Z"/></g>
     <path class="boat" d="M0-4.7Q1.3-2.4 1.3 0V4.4H-1.3V0Q-1.3-2.4 0-4.7Z"/>
-    <g class="car"><rect x="-.95" y="-4.14" width="1.9" height="5.35" rx=".5"/><path class="glass" d="M-.75-2.9H.75L.65-2H-.65Z"/></g>
+    <g class="car"><rect x="-.95" y="-4.14" width="1.9" height="5.35" rx=".5"/><path class="glass" d="M-.75-2.9H.75L.65-2H-.65Z"/></g></g>
   </svg>
   <div class="launch-now">
     <button type="button" class="launch-act"><kbd>E</kbd><kbd class="also">B</kbd> <span></span><i></i></button>
     <button type="button" class="launch-swap" data-do="swap"><kbd>B</kbd> <span></span></button>
+    <p class="launch-way" aria-live="polite" hidden><b></b><span></span></p>
     <p class="launch-tip" aria-live="polite"></p>
   </div>
   <div class="launch-dash" aria-label="Bilens instrumenter">
@@ -46,7 +47,7 @@
       this.api=api;this.view=0;this.past=false;this.fetched=null;this.ask={};this.blend=0;this.facing=0;this.ahead=0;this.calm=0;this.wind=0;this.down={};this.seen={};this.tip={id:null,since:0,until:0};
       const box=this.box=document.createElement('section');box.id='launchPanel';box.className='glass';box.hidden=true;box.setAttribute('aria-label','Bil og trailer');box.innerHTML=PANEL;document.getElementById('hud').append(box);
       const q=s=>box.querySelector(s);this.el={act:q('.launch-act'),also:q('.also'),actText:q('.launch-act span'),ring:q('.launch-act i'),swap:q('.launch-swap'),swapText:q('.launch-swap span'),tip:q('.launch-tip'),
-        car:q('.car'),trailer:q('.trailer'),boat:q('.boat'),slip:q('.slip'),depth:q('.launch-depth'),level:q('.launch-depth i'),load:q('.launch-depth span'),view:q('[data-do=view] span'),lines:q('[data-do=lines]'),tips:q('[data-do=tips]'),park:q('[data-do=park]'),
+        car:q('.car'),trailer:q('.trailer'),boat:q('.boat'),slip:q('.slip'),town:q('.town'),way:q('.launch-way'),turn:q('.launch-plan .turn'),plan:q('.launch-plan'),depth:q('.launch-depth'),level:q('.launch-depth i'),load:q('.launch-depth span'),view:q('[data-do=view] span'),lines:q('[data-do=lines]'),tips:q('[data-do=tips]'),park:q('[data-do=park]'),
         gear:q('.gear b'),speed:q('.gear output'),lamp:q('.lamps .park'),four:q('.lamps .four'),bend:q('.lamps .bend')};
       this.gear=GEAR.map(([id,,on,off])=>{const b=q(`[data-gear=${id}]`);return {id,on,off,button:b,word:b.querySelector('em')};});
       const guide=this.guides=document.createElement('div');guide.id='launchGuide';guide.hidden=true;guide.innerHTML=GUIDE;document.getElementById('hud').prepend(guide);
@@ -74,13 +75,13 @@
     // The choice on the start page, for the boats that have a trailer.
     choice(){
       const row=this.row=document.createElement('div');row.className='intro-difficulty intro-launch';row.hidden=true;
-      row.innerHTML='<label for="introLaunch">Fri sejlads begynder</label><select id="introLaunch" aria-describedby="introLaunchHelp"><option value="water">På vandet</option><option value="land">På land med bil og trailer</option></select><small id="introLaunchHelp"></small>';
+      row.innerHTML='<label for="introLaunch">Fri sejlads begynder</label><select id="introLaunch" aria-describedby="introLaunchHelp"><option value="water">På vandet</option><option value="land">Ved rampen med bil og trailer</option><option value="town">Oppe i byen med bil og trailer</option></select><small id="introLaunchHelp"></small>';
       document.querySelector('.intro-difficulty').after(row);this.select=row.querySelector('select');this.help=row.querySelector('small');
       this.select.onchange=()=>this.api.choose(this.select.value);
     }
     syncChoice(boat,value){
       this.row.hidden=!has(boat);if(this.select.value!==value)this.select.value=value;
-      this.api.setText(this.help,value==='land'?'Båden står på traileren bag bilen i Faaborg. Bak ned ad rampen, tryk E, og sejl. Eller leg med det hele.':'Båden ligger klar på vandet.');
+      this.api.setText(this.help,value==='town'?'Kør ned gennem Faaborg med båden på traileren, og sæt den i vandet fra rampen.':value==='land'?'Båden står på traileren bag bilen i Faaborg. Bak ned ad rampen, tryk E, og sejl. Eller leg med det hele.':'Båden ligger klar på vandet.');
     }
     get state(){return this.api.state();}
     // The keys drive the car.
@@ -90,7 +91,8 @@
     begin(state,difficulty){
       const start=has(state.boatId)&&(this.api.wanted()||this.fetched===state.boatId)&&!this.past;this.past=false;this.blend=this.facing=this.ahead=this.calm=0;this.ask={};this.aboard=false;this.stale=false;this.tip={id:null,since:0,until:0};
       if(!start)return false;
-      global.SailingTow.begin(state,state.boatId,{difficulty});return true;
+      const place=this.api.wanted()==='town'&&this.fetched!==state.boatId?global.SailingTown.start():undefined;this.away=undefined;if(place)this.facing=1;
+      global.SailingTow.begin(state,state.boatId,{difficulty,place});return true;
     }
     do(id){this.ask.do=id;this.api.wake();}
     act(){this.ask.act=true;this.api.wake();}
@@ -145,8 +147,9 @@
       if(t.rescue)return [t.rescue.trailer?'Traileren trækkes op':'Bilen trækkes op','',false];
       if(car.stalled)return ['Bilen er gået i stå',car.flood>=1?'Kabinen er fuld af vand':'Der er vand i motoren',true];
       if(car.flood>.12)return ['Vandet løber ind','Kør op igen',true];
-      if(t.blocked==='jackknife'||t.sharp)return ['Skarp vinkel','Kør lidt frem',true];
+      if(t.blocked==='jackknife'||t.sharp&&!(car.speed>.3&&Drive().out(t)))return ['Skarp vinkel','Kør lidt frem',true];
       if(!car.park&&!car.gas&&car.speed<-.05&&global.SailingSlipway.local(car.x,car.y).u>-6)return ['Bilen ruller','Mellemrum holder den',false];
+      if(Drive().out(t))return Drive().advice(t);
       return [t.hitched?'I bilen med trailer':'I bilen','↑ gas · ↓ bak · Mellemrum håndbremse',false];
     }
     // The hint that fits right now. Each goes away by itself and comes at most twice.
@@ -161,6 +164,7 @@
       if(car.stalled)return ['drowned','E trækker bilen op ad rampen.'];
       if(offer==='rescue'&&!t.hitched)return ['lost','Traileren er rullet ud. E trækker den op til bilen.'];
       if(!t.hitched)return t.parted?['ball','Bak trækkrogen hen til traileren. E kobler den på.']:['apart','Traileren står selv nu. Kør væk, eller tryk 7 igen.'];
+      if(Drive().out(t))return Drive().hint(t);
       if(car.flood>.05||W.at(car,{x:0,y:0,z:0}).z<-.45)return ['deep','Her når vandet dørene. Kør frem, før bilen flyder.'];
       if(!tied){
         if(t.off&&s.ground?.contact&&t.depth<=0)return ['stranded','Båden ligger på land. Bak hen til den, så trækker E den op med spillet.'];
@@ -180,7 +184,7 @@
     }
     update(){
       const s=this.state,t=s?.tow,on=this.on,near=this.near,show=on||near;document.body.classList.toggle('on-land',on);if(this.box.hidden===show)this.box.hidden=!show;if(s&&!show)this.fetched=null;
-      this.api.setText(this.el.view,VIEWS[this.view]);if(!on||this.view!==2)this.guides.hidden=true;
+      this.api.setText(this.el.view,this.view===3&&on&&Drive().out(t)?'Forfra':VIEWS[this.view]);if(!on||this.view!==2)this.guides.hidden=true;
       if(!show)return;
       const set=this.api.setText,e=this.el,W=global.SailingTow,offer=W.offer(s),reach=!W.ACTS[on?'board':'leave'].why(t,s),flag=(b,name,v)=>b.classList.toggle(name,!!v);
       flag(this.box,'aboard',!on);this.showHint();
@@ -200,7 +204,12 @@
       set(e.load,t.depth<=0?'På land':'Vand '+metres(t.depth));
       const put=(node,p)=>{const at=S.local(p.x,p.y),turn=(p.theta-S.heading)/DEG;node.setAttribute('transform',`translate(${at.v.toFixed(2)} ${(-at.u).toFixed(2)}) rotate(${(180-turn).toFixed(1)})`);};
       put(e.car,t.car);put(e.trailer,t.trailer);put(e.boat,s);flag(e.boat,'small',t.id==='jetski');
-      const c=S.local(car.x,car.y),p=S.local(t.trailer.x,t.trailer.y),middle=t.hitched?p:{u:c.u+4,v:clamp(c.v,-28,28)};e.slip.parentNode.setAttribute('viewBox',`${((t.hitched?clamp(p.v*.6,-28,28):middle.v)-11).toFixed(1)} ${(-middle.u-8).toFixed(1)} 22 21`);
+      const c=S.local(car.x,car.y),p=S.local(t.trailer.x,t.trailer.y),middle=t.hitched?p:{u:c.u+4,v:clamp(c.v,-28,28)};const street=Drive().out(t),w=Drive().span;flag(e.plan,'street',street);flag(this.box,'driving',street);if(e.way.hidden===street)e.way.hidden=!street;
+      // Out in the streets the map turns with the car, so left is left.
+      const swing=street?`rotate(${((t.car.theta-S.heading)/DEG-180).toFixed(1)} ${c.v.toFixed(1)} ${(-c.u).toFixed(1)})`:'';if(e.turn.getAttribute('transform')!==swing)e.turn.setAttribute('transform',swing);
+      if(street){const [turn,left]=this.advice();set(e.way.firstChild,turn);set(e.way.lastChild,left);}
+      if(street&&!this.drawn){this.drawn=true;Drive().plan(e.town);}
+      e.plan.setAttribute('viewBox',street?`${(c.v-w/2).toFixed(1)} ${(-c.u-w*.68).toFixed(1)} ${w} ${w}`:`${((t.hitched?clamp(p.v*.6,-28,28):middle.v)-11).toFixed(1)} ${(-middle.u-8).toFixed(1)} 22 21`);
     }
     drawSlip(){
       const S=global.SailingSlipway,w=S.wall,j=S.jetty,y=S.yard;
@@ -232,14 +241,22 @@
       if(this.view===1){const mid=(tied?at(p,2,0,0):at(car,0,0,0)).lerp(V(s.x,0,-s.y),lean*.6),h=27*fit;return {pos:mid.clone().add(slip(-7,0,0)).sub(slip(0,0,0)).add(V(0,h,0)),target:mid.add(slip(-3.5,0,0)).sub(slip(0,0,0)),fov:48};}
       // High over the bow, down past the stern to where she is going, and from the roof of the car once she is off.
       if(this.view===2)return tied&&!t.off?{pos:at(p,2,0,6.4*fit),target:at(p,-8,0,-1.4),fov:56}:{pos:at(car,-1.2,0,tied?2.9:2.5),target:(tied?at(p,-3,0,0):at(car,-4.2,0,-.6)).lerp(V(s.x,s.heave+.6,-s.y),lean*.7),fov:60};
+      const street=Drive().out(t);this.away=clamp((this.away??+street)+(street?1:-1)*dt/1.6,0,1);if(this.view===3&&street)return Drive().ahead(at,car,fit);
       if(this.view===3){const q=S.local(tied?p.x:car.x,tied?p.y:car.y),b=slip(clamp(q.u,-30,22)+1,clamp(q.v*.8,-30,30),0);return {pos:slip(16+off*lean*.35,11.5*fit,4.6),target:b.lerp(V(s.x,0,-s.y),lean*.5).add(V(0,-.6,0)),fov:52};}
       // Over the bonnet, looking down the ramp past the car and the boat. When she
       // is driven ahead for a while, it swings round behind.
       this.ahead=clamp(this.ahead+(car.speed>.5?dt:car.speed<-.05?-3*dt:-.15*dt),0,1.6);
-      const behind=!t.rescue&&(this.ahead>.9||this.facing>.5&&this.ahead>.1);this.facing=clamp(this.facing+(behind?1:-1)*dt/2.2,0,1);
+      const behind=!t.rescue&&(street||this.ahead>.9||this.facing>.5&&this.ahead>.1);this.facing=clamp(this.facing+(behind?1:-1)*dt/2.2,0,1);
       const k=smooth(0,1,this.facing),a=mix(.29,Math.PI-.16,k),reach=mix(11.9,tied?17:10.5,k)*fit,front=(tied?at(p,4.2,0,-1.5):at(car,-4.6,0,-1.5)).lerp(V(s.x,-1.2,-s.y),lean*.5);
-      const eye=at(car,reach*Math.cos(a),reach*Math.sin(a)+Math.sin(Math.PI*k)*2,(6.4+k*(tied?2.9:-1.6))*fit);
-      return {pos:eye,target:front.lerp(at(car,3,0,-1),k),fov:50};
+      // Behind her the picture comes a little after: round the bend, and back when
+      // she pulls away.
+      const f=this.follow??={theta:car.theta,push:0},behindBy=Math.atan2(Math.sin(car.theta-f.theta),Math.cos(car.theta-f.theta));
+      f.theta=car.theta-clamp(behindBy*Math.exp(-dt*3),-.5,.5);f.push+=(clamp(car.ax||0,-6,4)-f.push)*(1-Math.exp(-dt*2.5));
+      const eye=at({...car,theta:car.theta-Math.atan2(Math.sin(car.theta-f.theta),Math.cos(car.theta-f.theta))*k},(reach+f.push*.13*k)*Math.cos(a),reach*Math.sin(a)+Math.sin(Math.PI*k)*2,(6.4+k*(tied?2.9:-1.6))*fit);
+      // Lower and closer between the houses, and never inside one.
+      const yard={pos:eye,target:front.lerp(at(car,3,0,-1),k),fov:50};if(!this.away)return yard;
+      const road=Drive().behind(at,{...car,theta:car.theta-Math.atan2(Math.sin(car.theta-f.theta),Math.cos(car.theta-f.theta))},tied&&global.SailingTow.TRAILERS[t.id],f.push,fit,dt),near=smooth(0,1,this.away);
+      return {pos:yard.pos.lerp(road.pos,near),target:yard.target.lerp(road.target,near),fov:50};
     }
     // The lines on the reversing camera: where the trailer goes if the angle to
     // the car is held, with marks one, three and six metres behind it.
@@ -270,7 +287,7 @@
       }
       const {car,trailer,line,tug}=this.models,put=(g,p)=>{g.visible=true;g.position.set(p.x,p.heave,-p.y);g.rotation.set(p.heel,p.theta,p.pitch,'YZX');};
       put(car.group,t.car);put(trailer.group,t.trailer);
-      car.set({steer:t.car.steer,spin:t.car.spin,brake:t.car.brake,reverse:t.car.gear<0,lights:true,pitch:t.car.nod,roll:t.car.sway,driver:!t.parked});
+      car.set({steer:t.car.steer,spin:t.car.spin,brake:t.car.brake,reverse:t.car.gear<0,lights:true,pitch:t.car.nod,roll:t.car.sway,bounce:t.car.bounce,driver:!t.parked});
       const R=global.SailingTow.TRAILERS[t.id],eye=global.SailingTow.into(t.trailer,global.SailingTow.at(s,{...R.eye,z:0}));
       trailer.set({spin:t.trailer.roll,rollers:t.rollers,winch:t.winch,brake:t.car.brake,lights:true,lashed:t.lashed,strap:t.strap.on?{from:[R.winch.x,R.winch.y,0],to:[eye.x,eye.y,eye.z],slack:t.strap.pull<20?.04:0}:null,jockey:!t.hitched});
       line.mesh.visible=t.line.on;if(t.line.on){const S=global.SailingSlipway,j=S.jetty,c=S.world(j.to-.35,j.at-j.half+.12),e=global.SailingTow.at(s,{...R.eye,z:0}),d=Math.hypot(c.x-e.x,c.y-e.y);line.set(this.hand?.grip||[c.x,j.deck+.12,-c.y],[e.x,e.z,-e.y],clamp((t.line.length-d)/Math.max(1,d),.01,.5));}
