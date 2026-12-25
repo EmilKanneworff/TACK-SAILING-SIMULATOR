@@ -1,0 +1,70 @@
+/* The round dials on the right side of the dock, see gear-dials.js. */
+.dock-fields{display:none!important}
+.gear-dials{container-type:inline-size;display:grid;align-content:center;gap:8px;min-width:0;color:var(--cream)}
+.dial-row{display:grid;grid-template-columns:repeat(var(--across),minmax(0,1fr));gap:7px 4px}
+.gear-dial{
+ position:relative;display:grid;justify-items:center;align-content:start;gap:3px;min-width:0;padding:0;border:0;background:none;color:var(--cream);
+ font-size:12px;line-height:1.2;touch-action:manipulation;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none;
+}
+.gear-dial:focus-visible{outline:2px solid var(--orange);outline-offset:2px;border-radius:12px}
+
+.dial-ring{position:relative;display:grid;place-items:center;align-content:center;width:100%;max-width:70px;aspect-ratio:1}
+.dial-ring>svg{position:absolute;inset:0;width:100%;height:100%;fill:none;stroke-width:4.5;stroke-linecap:round}
+.dial-ring .track{stroke:#2f5663}
+.dial-ring .arc{stroke:#92eddb;stroke-dasharray:var(--arc,0) 200}
+.gear-dial[data-empty] .arc{opacity:0}
+.gear-dial[aria-expanded=true] .track{stroke:#5c8c98}
+@media(hover:hover){.gear-dial:hover .track{stroke:#5c8c98}}
+.gear-dial[data-busy] .arc{stroke:#f0bd70}
+
+.dial-figure{font-size:17px;font-weight:650;line-height:1;white-space:nowrap;font-variant-numeric:tabular-nums}
+[data-dial=crew] .dial-figure{font-size:12.5px;letter-spacing:-.2px}
+.dial-unit{color:#b9d2d2;font-size:10.5px;line-height:1.1}
+:is(.dial-figure,.dial-unit):empty{display:none}
+
+.dial-icon{display:block;width:62%;height:62%;overflow:visible;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.dial-icon .fill{fill:var(--tint,#92eddb);stroke:var(--tint,#92eddb)}
+.dial-icon .ghost{stroke-width:1;opacity:.5}
+.dial-icon .water{stroke:#6fa9b4;stroke-width:1.2}
+.dial-icon .live{transition:transform .15s linear}
+/* The picture fills the ring, or stands small in its gap when there is a figure. */
+.dial-face{display:grid;place-items:center;width:60%;aspect-ratio:1;border-radius:50%}
+.gear-dial[data-figure] .dial-face{position:absolute;bottom:-3%;width:26%}
+.gear-dial[data-figure] .dial-icon{width:100%;height:100%;stroke-width:2.2}
+
+/* In use it is lit, and what cannot be used now is dim. */
+.gear-dial[data-on] :is(.dial-figure,.dial-name){color:#92eddb}
+.gear-dial:is([data-on],:active):not([data-figure]) .dial-face{--tint:#0d5a55;background:#92eddb;color:#092833}
+.gear-dial[data-off] .dial-ring{opacity:.45}
+
+.dial-under{display:flex;align-items:center;justify-content:center;gap:5px;min-height:16px;white-space:nowrap}
+.gear-dials kbd{padding:0 4px;border:1px solid #6b8a8f;border-radius:4px;color:#c4e0df;font:inherit;font-size:10px;font-weight:500;line-height:14px;white-space:nowrap}
+.dial-note{display:flex;justify-content:space-between;gap:10px;min-height:14px;margin:0;color:#b9d2d2;font-size:11px;line-height:14px;white-space:nowrap;font-variant-numeric:tabular-nums}
+
+/* Two rows: the rings are smaller. */
+[data-rows="2"] .dial-ring{max-width:47px}
+[data-rows="2"] .dial-figure{font-size:13px}
+[data-rows="2"] .dial-unit{font-size:9px}
+
+@container (max-width:400px){.gear-dials kbd{display:none}}
+@container (max-width:330px){.dial-name{font-size:11px;letter-spacing:-.2px}}
+@media(pointer:coarse){.gear-dials kbd{display:none}}
+/* A phone. Under power the things that steer stay in sight, and the rest waits
+   behind Mere. */
+@media(pointer:coarse) and (max-width:1000px){
+ .gear-dial{min-height:62px}
+ .dial-ring{max-width:52px}
+ [data-rows="2"] .dial-ring{max-width:44px}
+ .dial-figure{font-size:14px}
+ body.lever-mode:not(.dock-open) :is(.gear-dial[data-spare],.dial-note){display:none}
+ body.lever-mode:not(.dock-open) .dial-row{grid-auto-flow:column;grid-template-columns:none;grid-auto-columns:minmax(0,1fr)}
+}
+/* Held sideways there is little height, so the name stands beside its ring. */
+@media(pointer:coarse) and (max-width:1000px) and (orientation:landscape){
+ .gear-dial{grid-auto-flow:column;grid-template-columns:auto auto;justify-content:center;align-items:center;gap:6px;min-height:44px}
+ .dial-ring,[data-rows="2"] .dial-ring{width:40px}
+ .dial-row{gap:3px 4px}
+ .gear-dials{gap:3px}
+ .dial-figure{font-size:12px}[data-dial=crew] .dial-figure{font-size:10px}.dial-unit{font-size:8.5px}
+}
+@media(forced-colors:active){.dial-ring>svg,.dial-icon{forced-color-adjust:none}.gear-dials{background:#0b2230}}

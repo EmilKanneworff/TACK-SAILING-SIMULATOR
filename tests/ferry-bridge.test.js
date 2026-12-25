@@ -32,7 +32,7 @@ test('the ferry starts at the quay and leaves on the bridge controls', async ({ 
   const errors = [];
   page.on('pageerror', e => errors.push(e.message));
   await board(page);
-  await expect(page.locator('#bridgePanel')).toBeVisible();
+  await expect(page.locator('#gearDials [data-dial=ramp]')).toBeVisible();
   await expect(page.locator('#sheetControl')).toBeHidden();
   await expect.poll(async () => (await motor(page)).passengers, { timeout: 15000 }).toBeGreaterThan(1);
   await page.keyboard.press('KeyF');
@@ -80,7 +80,7 @@ test('the lever stops at neutral, and sailing boats keep their own dock', async 
   await expect(page.locator('#bridgeOrder')).toContainText('Bak');
   await page.keyboard.up('ArrowDown');
   await page.evaluate(() => document.querySelector('[data-boat="yacht"]').click());
-  await expect(page.locator('#bridgePanel')).toBeHidden();
+  await expect(page.locator('#gearDials [data-dial=ramp]')).toHaveCount(0);
   await expect(page.locator('#sheetControl')).toBeVisible();
 });
 
