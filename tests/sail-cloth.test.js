@@ -75,10 +75,10 @@ test('a sail that is let go drags her downwind like a flag and does not hold her
 // Wind that runs along the mast gives no push. So a heeled sail meets the wind at
 // a smaller angle, and loses its push faster than the cosine of the heel.
 test('a sail loses its push as she heels, for the wind along the mast does nothing', () => {
-  const env = field(10), push = heel => {
+  const env = field(10, { difficulty: 'hard' }), push = heel => {
     const s = launch(env, 90, .35, 2, { heel: heel * D }), at = { ...s }, roll = [], sheet = s.sheet;
     for (let i = 0; i < 420; i++) {
-      sim.stepBoat(s, { steer: 0, trim: 0, sheetTarget: sheet, crewPose: 2, difficulty: 'easy' }, env, dt);
+      sim.stepBoat(s, { steer: 0, trim: 0, sheetTarget: sheet, crewPose: 2, difficulty: 'hard' }, env, dt);
       if (i > 180) roll.push(Math.abs(s.sail.rollMoment));
       for (const key of ['x', 'y', 'vx', 'vy', 'theta', 'heel', 'heave', 'pitch', 'omega', 'heelRate', 'pitchRate', 'heaveVelocity']) s[key] = at[key];
       s.capsized = false;

@@ -178,5 +178,88 @@ class SailView{
  // How far a rope hangs below a straight line when it is `spare` metres too long.
  static hang(length,spare){return Math.sqrt(Math.max(0,.375*length*spare));}
 }
+// The mainsheet as a rope that can be seen to run: from the traveller over the
+// blocks to the hand, and on to the tail that lies in the cockpit. Marks are
+// woven into it at even distances. The rope has one length, so what runs out over
+// the blocks is picked up from the tail, and what is hauled in lands on it.
+const ROPE=11.4,THICK=.0045,MARKS=.37;   // m; a metre is left with the boom right out (estimate)
+const HAND=36,LIFT=14,TAIL=150,STEP=.045,RINGS=HAND+LIFT+TAIL+1,SIDES=4,FLOOR=HAND+LIFT;
+class SheetRope{
+ constructor(scene){
+  const T=scene.T,m=scene.model,c=m.cockpit,g=new T.BufferGeometry(),count=RINGS*SIDES,index=[];this.scene=scene;
+  for(const [name,size] of [['position',3],['normal',3],['uv',2]])g.setAttribute(name,new T.BufferAttribute(new Float32Array(count*size),size).setUsage(T.DynamicDrawUsage));
+  for(let i=0;i<RINGS-1;i++)for(let k=0;k<SIDES;k++){const a=i*SIDES+k,b=i*SIDES+(k+1)%SIDES;index.push(a,a+SIDES,b,b,a+SIDES,b+SIDES);}
+  g.setIndex(index);
+  const canvas=document.createElement('canvas');canvas.width=4;canvas.height=64;
+  const q=canvas.getContext('2d');q.fillStyle='#e4dfcf';q.fillRect(0,0,4,64);q.fillStyle='#4b7288';q.fillRect(0,0,4,10);
+  const map=new T.CanvasTexture(canvas);map.wrapS=map.wrapT=T.RepeatWrapping;map.colorSpace=T.SRGBColorSpace;map.anisotropy=4;
+  this.mesh=scene.mesh(g,new T.MeshStandardMaterial({map,roughness:.85,envMapIntensity:.25}),scene.hull);
+  this.mesh.name='mainsheet';this.mesh.frustumCulled=false;this.mesh.castShadow=false;
+  this.path=new Float64Array(RINGS*3);this.length=this.time=this.rest=null;this.speed=0;
+  // How the whole tail would lie, from its end. Only the part that is left is drawn.
+  const w=c.halfWidth-.07;this.heap=global.SailingDeckLife.heap(8,[c.minX+.22,c.maxX-.16,-w,w],TAIL*STEP,c.floorY+.004,THICK);
+ }
+ lie(l,o){
+  const at=clamp(l/STEP,0,this.heap.length-1.001),i=Math.floor(at),f=at-i,a=this.heap[i],b=this.heap[i+1];
+  for(let k=0;k<3;k++)this.path[o+k]=a[k]+(b[k]-a[k])*f;
+ }
+ // Rope from the end of the boom to the hand, with the boom as far out as the
+ // sheet lets it: a boom that swings inside its sheet takes none from the hand.
+ paidOut(s){
+  const {scene,path:p}=this,m=scene.model,lead=scene.sheetLead.position,beta=s.sheetLoad?.limit??Math.abs(s.boom),side=Math.sign(s.boom)||1;
+  const co=Math.cos(beta),si=Math.sin(beta)*side,[a,b]=scene.sheetBlocks.map(block=>-block.position.x),y=m.boomY-.04;
+  const ax=m.mastX-a*co,az=a*si,bx=m.mastX-b*co,bz=b*si,wide=scene.travelerHalfWidth*.9,h=HAND*3;
+  return 2*Math.hypot(ax-scene.travelerX,y-.345,az-clamp(.28*az,-wide,wide))+(a-b)+Math.hypot(bx-lead.x,y-lead.y,bz-lead.z)+Math.hypot(p[h]-lead.x,p[h+1]-lead.y,p[h+2]-lead.z);
+ }
+ // The rope lies on the side deck and goes over the edge of the cockpit.
+ overEdge(o){
+  const p=this.path,B=global.SailingBoats,m=this.scene.model,inside=Math.max(0,B.cockpitHalfAt(m,p[o])-.03-Math.abs(p[o+2]));
+  p[o+1]=Math.max(p[o+1],B.deckAt(m,p[o],p[o+2])+.012-5*inside);
+ }
+ // `sheet` holds the points from the traveller to the hand.
+ update(s,sheet,show){
+  const {path:p,mesh}=this,h=HAND*3,o=FLOOR*3;
+  mesh.visible=show;if(!show){this.length=this.rest=null;return;}
+  for(let i=0;i<h+3;i++)p[i]=sheet[i];
+  for(let i=h-24;i<h;i+=3){this.overEdge(i);sheet[i+1]=p[i+1];}
+  const out=this.paidOut(s),gone=this.time===null?0:s.time-this.time;
+  if(gone>0&&gone<.5&&this.length!==null)this.speed+=((out-this.length)/gone-this.speed)*Math.min(1,gone*12);else if(gone)this.speed=0;
+  if(gone||this.length===null){this.length=out;this.time=s.time;}
+  // The last bit hangs from the hand down to where it is picked up. When the
+  // rope runs, it is pulled straighter and whips from side to side.
+  const left=Math.max(.3,ROPE-out),fast=clamp(Math.abs(this.speed)/2,0,1),rest=left-Math.min(left*.7,.75);
+  this.lie(rest,o);
+  const x=p[h],y=p[h+1],z=p[h+2],dx=p[o]-x,dy=p[o+1]-y,dz=p[o+2]-z,drop=SailView.hang(Math.sqrt(dx*dx+dy*dy+dz*dz),.10*(1-fast));
+  for(let i=1;i<LIFT;i++){
+   const u=i/LIFT,k=h+i*3,arch=Math.sin(Math.PI*u),whip=.035*fast*arch*Math.sin(9*u+27*s.time);
+   p[k]=x+dx*u+whip;p[k+1]=y+dy*u-drop*arch;p[k+2]=z+dz*u+whip;this.overEdge(k);
+  }
+  // What lies still on the floor is only drawn anew when some of it is taken.
+  const moved=this.rest===null||Math.abs(rest-this.rest)>.002;
+  if(moved){this.rest=rest;for(let i=1;i<=TAIL;i++)this.lie(rest-i*STEP,o+i*3);}
+  this.fill(out,rest,moved?RINGS:FLOOR+1);
+ }
+ fill(out,rest,rings){
+  const {position,normal,uv}=this.mesh.geometry.attributes,a=position.array,b=normal.array,w=uv.array,p=this.path;
+  const far=(o,l)=>{const x=p[o]-p[l],y=p[o+1]-p[l+1],z=p[o+2]-p[l+2];return Math.sqrt(x*x+y*y+z*z);};
+  let mark=out;for(let i=1;i<=HAND;i++)mark-=far(i*3,i*3-3);
+  for(let i=0,k=0;i<rings;i++){
+   const o=i*3,l=Math.max(0,o-3),r=Math.min(RINGS*3-3,o+3);
+   // The marks follow the rope, so each place is told in metres of rope.
+   if(i&&i<=HAND)mark+=far(o,l);else if(i>HAND)mark=i<FLOOR?out+(ROPE-rest-out)*(i-HAND)/LIFT:ROPE-Math.max(0,rest-(i-FLOOR)*STEP);
+   let x=p[r]-p[l],y=p[r+1]-p[l+1],z=p[r+2]-p[l+2],q=1/(Math.sqrt(x*x+y*y+z*z)+1e-9);x*=q;y*=q;z*=q;
+   // Two directions square to the rope.
+   let ux=z,uz=-x;q=Math.sqrt(ux*ux+uz*uz);if(q<.05){ux=1;uz=0;q=1;}ux/=q;uz/=q;
+   const vx=y*uz,vy=z*ux-x*uz,vz=-y*ux;
+   for(let n=0;n<SIDES;n++,k++){
+    const co=n===0?1:n===2?-1:0,si=n===1?1:n===3?-1:0,nx=ux*co+vx*si,ny=vy*si,nz=uz*co+vz*si,m=k*3;
+    a[m]=p[o]+THICK*nx;a[m+1]=p[o+1]+THICK*ny;a[m+2]=p[o+2]+THICK*nz;b[m]=nx;b[m+1]=ny;b[m+2]=nz;
+    w[k*2]=n/SIDES;w[k*2+1]=mark/MARKS;
+   }
+  }
+  position.needsUpdate=normal.needsUpdate=uv.needsUpdate=true;
+ }
+}
+SailView.SheetRope=SheetRope;
 global.SailView=SailView;
 })(globalThis);

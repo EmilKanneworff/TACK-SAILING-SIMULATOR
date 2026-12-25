@@ -385,3 +385,42 @@ for(const boat of ['dinghy','ac75','ac72']){
   await expect(page.locator('#sheetValue')).toHaveText('0,0 %');
  });
 }
+test('the mainsheet runs through the hand, and what goes out is taken from the tail in the cockpit',async({page})=>{
+ test.setTimeout(60000);
+ await page.goto(process.env.TACK_URL||pathToFileURL(path.resolve('index.html')).href);
+ await (await introOption(page,'#introBoat')).selectOption('laser');
+ await page.click('#startButton');
+ const rows=await page.evaluate(()=>{
+  const {scene,env}=SAILING_GAME,P=SailPhysics,Sim=TackSimulation,D=P.DEG,B=SailingBoats,m=P.configFor('laser'),out=[];
+  const calm={...env,boatId:'laser',difficulty:'easy',speed:5,direction:0,gusts:0,waveHeight:0,chop:0,shelter:false};
+  const s=Sim.createBoat('laser',{x:0,y:-13000,theta:0,vx:2.5,vy:0,sheet:.8,crewPose:2},calm);
+  const look=()=>{
+   scene.update(s,calm,{marks:[]},1/60,{quality:'low',cameraMode:0});
+   const rope=scene.sheetRope,a=rope.mesh.geometry.attributes.position.array,v=rope.mesh.geometry.attributes.uv.array,hand=scene.person.hands[1].position;
+   let under=0,far=Infinity;
+   for(let i=0;i<a.length;i+=3){
+    far=Math.min(far,Math.hypot(a[i]-hand.x,a[i+1]-hand.y,a[i+2]-hand.z));
+    const over=Math.abs(a[i+2])-B.cockpitHalfAt(m,a[i]);
+    if(a[i]<.2&&a[i]>-1.1&&over>0&&over<.3)under=Math.max(under,B.deckAt(m,a[i],a[i+2])-a[i+1]);
+   }
+   return {sheet:s.sheet,rest:rope.rest,mark:v[36*4*2+1],whole:a.every(Number.isFinite),far,under,limit:s.sheetLoad.limit};
+  };
+  for(const target of [.8,.3,0,.8]){
+   for(let i=0;i<240;i++)Sim.stepBoat(s,{steer:P.clamp(-3*P.wrap(-s.theta)+1.3*s.omega,-1,1),trim:0,sheetTarget:target,trimFast:true,crewPose:2,difficulty:'easy'},calm,1/60);
+   out.push(look());
+  }
+  return out;
+ });
+ for(const row of rows){
+  expect(row.whole).toBe(true);
+  expect(row.far,'the rope goes through the hand').toBeLessThan(.02);
+  expect(row.under,'and lies on the side deck, not in it').toBeLessThan(.01);
+  expect(row.rest).toBeGreaterThan(0);
+ }
+ const [close,open,free,home]=rows;
+ expect(close.rest-open.rest).toBeGreaterThan(1);
+ expect(open.rest-free.rest).toBeGreaterThan(.4);
+ expect(Math.abs(home.rest-close.rest)).toBeLessThan(.1);
+ // The marks in the hand are other marks: metres of rope have gone by.
+ expect(open.mark-close.mark).toBeGreaterThan(2);
+});

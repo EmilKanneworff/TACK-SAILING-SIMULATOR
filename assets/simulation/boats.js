@@ -136,7 +136,7 @@
    // Pitch: shell and deck as drawn 61, and the mast's length 30 kg m².
    yawInertia:182,rollInertia:57,pitchInertia:91,boomInertia:4.8,boomDamping:10,
    // Her sail is a net of masses: sail-cloth.js.
-   cloth:true,
+   cloth:true,sheetHelp:true,
    sheetCurve:.90,sheetReleaseRate:.85,sheetReleaseKeyRate:1.55,sheetRunFactor:5,
    // Wave and form resistance in thousandths of the weight, from Froude .125 in
    // steps of .025: towing-tank drag of a full-size Laser at 160 kg (Day 2017,

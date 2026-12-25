@@ -2256,12 +2256,45 @@ function sheetRateFor(c,trim,fast,difficulty){
  if(trim<0&&difficulty!=='easy'&&c.sheetReleaseRate)return c.sheetReleaseRate;
  return fast?.5:c.sheetRate;
 }
+// A help on easy, not physics: when the Laser is pressed over, her sailor lets
+// some sheet run by himself, and hauls it in again as she stands up. The racer's
+// trimmer does the same with the gennaker sheet. He never hauls further than the
+// player asks for. The player's own hand comes first: the help stops as soon as
+// he takes the sheet, and stays away for a while after he has hauled in.
+const HELP={from:30*DEG,until:25*DEG, // heel at which he eases, and at which that is enough
+ most:.34,out:.62,wait:.6,home:.17,rest:2}; // as the racer's; the last three are choices
+const asked=new WeakMap();
+// `sheetRun` is above nought while the player lets the sheet run. The help keeps
+// its place below: down to -1 the sailor has eased, and under that he rests.
+function sailorEases(s,c,control,dt){
+ const key=control.trimKey||0,goal=clamp(control.sheetTarget,0,1),before=asked.get(s);
+ if(key)asked.delete(s);else asked.set(s,goal);
+ let run=Math.min(0,s.sheetRun||0);
+ if(key<0||s.capsized){if(run<0)s.sheetRun=0;return false;}
+ const over=s.heel*(s.rig?.side||Math.sign(s.boom)||1);
+ if((key>0||goal>before+1e-6)&&over>HELP.until)run=-1-HELP.rest;
+ else if(run<=-1){run+=dt;if(run>-1)run=0;}
+ else if(key>0)run=0;
+ else if(over>HELP.from||run===-HELP.wait&&over>HELP.until)run=-HELP.wait;
+ else if(run<0)run=Math.min(-.01,run+dt);
+ s.sheetRun=run;
+ if(!(run<0&&run>-1))return false;
+ const out=run===-HELP.wait,home=run===-.01;
+ if(!out&&s.sheet>goal)return false;
+ const gap=(out?Math.min(s.sheet,Math.max(0,goal-HELP.most)):home?goal:s.sheet)-s.sheet;
+ // Out fast, in slowly, and slower still while she leans. Both ends are soft.
+ const rate=out?HELP.out:HELP.home*(1-smooth(12*DEG,HELP.until,over));
+ s.sheet+=clamp(gap,-1,1)*Math.min(1,dt*Math.min(6,rate/Math.max(1e-9,Math.abs(gap))));
+ if(home&&s.sheet>goal-.002)s.sheetRun=0;
+ return true;
+}
 function updateSheet(s,c,control,env,dt){
+ if(c.sheetHelp&&(control.difficulty??env.difficulty)==='easy'&&Number.isFinite(control.sheetTarget)&&sailorEases(s,c,control,dt))return;
  if(Number.isFinite(control.sheetTarget)){
   const travel=clamp(control.sheetTarget,0,1)-s.sheet;
   // A tap eases a little. Keep easing and the crew lets the sheet run, fast
   // enough to spill a gust before the boat is past saving.
-  s.sheetRun=control.trimKey<0&&control.sheetTarget<=0&&travel<0?(s.sheetRun||0)+dt:0;
+  s.sheetRun=control.trimKey<0&&control.sheetTarget<=0&&travel<0?(s.sheetRun||0)+dt:Math.min(0,s.sheetRun||0);
   const running=1+(c.sheetRunFactor??0)*smooth(.16,.50,s.sheetRun);
   const time=clamp(env.controlRate??1,.35,2)*dt*running;
   const rate=sheetRateFor(c,travel,control.trimFast,control.difficulty??env.difficulty);

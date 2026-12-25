@@ -4565,6 +4565,7 @@ class SailingScene {
     const spare=Math.max(0,(s.sheetLoad?.limit??0)-Math.abs(this.sailView.boom))*foot;
     let n=0;for(let seg=0;seg<4;seg++){const drop=seg<3?.006+Math.min(seg?.10:.34,global.SailView.hang(anchors[seg].distanceTo(anchors[seg+1]),spare*(seg?.03:.33))):.018+(1-s.sheet)*.035;
       for(let j=0;j<9;j++){const u=j/9,v=anchors[seg].clone().lerp(anchors[seg+1],u);v.y-=Math.sin(Math.PI*u)*drop;sa[n++]=v.x;sa[n++]=v.y;sa[n++]=v.z;}}const end=anchors[4];sa[n++]=end.x;sa[n++]=end.y;sa[n++]=end.z;this.sheetLine.geometry.attributes.position.needsUpdate=true;
+    (this.sheetRope||=new global.SailView.SheetRope(this)).update(s,sa,!body?.overboard&&!s.capsized);
     this.updateWaterMask(s,env);
   }
   foamRibbonGeometry(capacity,paths,rails=2){
