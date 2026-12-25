@@ -14,7 +14,7 @@ const smooth=(a,b,x)=>{const t=clamp((x-a)/(b-a),0,1);return t*t*(3-2*t);};
 function create(){
  return {throttle:0,order:0,shaft:0,thrust:0,wash:0,trim:0,trimAuto:true,trimStop:0,trimHeld:0,hand:1,turning:1,ease:1,load:0,wetArea:2,bow:0,bowForce:0,ramp:0,rampOrder:0,moored:null,moorOrder:false,
   engines:[{order:0,gear:1,rpm:1600,thrust:0,wash:0,wet:1,load:0}],bottom:null,slam:0,air:0,aloft:0,bucket:0,prime:1,
-  rider:{z:0,x:0,rise:0,on:true,away:0,shake:0,side:0},
+  rider:{z:0,x:0,rise:0,on:true,away:0,shake:0,side:0,aim:0},
   passengers:0,car:false,waiting:{},exchange:0,delivered:0,trips:0,lights:false,searchlight:false,horn:0,lastPort:null,notice:null};
 }
 const BACK=4.6;
@@ -49,7 +49,8 @@ function prepare(s,c,control,dt){
  const own=clamp(ask.bow||0,-1,1),fast=smooth(2.5,9,way),q=c.rider;m.bow=own;
  // A rider balances without thinking: in under the turn, back over her when she
  // rolls further than that, and hard out to level her when the bars are straight.
- const side=(steer*fast*.8+own*.6)*q.heel*D,feel=q.feel+q.level*(1-Math.abs(steer))*fast,lean=clamp(steer*fast*.45+own*.7+(side-s.heel)*feel-s.heelRate*q.quick,-1,1);
+ const side=(steer*fast*.8+own*.6)*q.heel*D;r.aim=side;
+ const feel=q.feel+q.level*(1-Math.abs(steer))*fast,lean=clamp(steer*fast*.45+own*.7+(side-s.heel)*feel-s.heelRate*q.quick,-1,1);
  r.z+=(lean*q.lean-r.z)*(1-Math.exp(-dt/.16));
  r.x+=((m.order>.5&&way<14?1:m.order<0?-.7:.25*smooth(.05,.2,s.pitch))*q.forward-r.x)*(1-Math.exp(-dt/.25));
  // The legs take the blows, and stand up a little in rough water.
@@ -85,8 +86,11 @@ function forces(s,c,a,wind,P,env,dt){
  m.bite=0;
  if(way2>.04){let bite=-.5*rho*g.area*g.slope*gr*Math.sqrt(way2)*smooth(-.05,.06,hold.depth);bite/=Math.sqrt(1+(bite/(g.limit*c.mass*c.gravity))**2);out.add(g,0,bite,0);m.bite=bite;}
  if(f<0)out.add({x:-1.76,y:-.12,z:0},.5*rho*1.1*c.transomArea*f*f,0,0);
- // The legs steady her against a quick roll.
- if(m.rider.on)out.roll+=clamp(-c.rider.legs*s.heelRate,-c.rider.push,c.rider.push);
+ // The legs steady her against a quick roll. In the air the rider swings the
+ // body one way and she turns the other, so she comes down the way she is meant
+ // to lie. Two bodies of the same inertia: that is good for some fifteen degrees.
+ if(m.rider.on){const q=c.rider,up=smooth(.35,.05,m.wetArea);
+  out.roll+=clamp(-q.legs*s.heelRate,-q.push,q.push)*(1-up)+clamp(q.swing*((m.rider.aim||0)*.6-s.heel)-q.still*s.heelRate,-q.twist,q.twist)*up;}
  const wf=wind.awx*a.fx+wind.awy*a.fy,wr=wind.awx*a.rx+wind.awy*a.ry,q=.5*c.airDensity*Math.hypot(wf,wr),h=c.windage;
  out.add(h.point,q*h.front*wf*(m.rider.on?1:.5),q*h.side*wr,0);
  return out;

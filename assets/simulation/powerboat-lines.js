@@ -128,16 +128,16 @@ function jetski(){
   propulsion:{idle:1600,limit:8000,spool:.25,slow:.26,area:.0064,jet:36,ram:.436,intake:.959,choke:0,bucket:.30,reverse:.52,
    positions:[{x:-1.90,y:-.13,z:0}],nozzle:{x:-1.82,y:-.13,z:0},inlet:{x:-1.05,y:-.26,z:0},bounce:.8,
    trim:{in:-6,out:12,tilt:12,start:-3,best:3,turn:-2,rate:12,hand:[8,22,22],stop:.5,pivot:{x:-1.74,y:-.13}}},
-  bottom:{entry:.515,rail:.04,chineWet:.352,skin:1.32,hump:.118,slowWaves:.024,waves:.015,wavesPast:1.65,pitchDamping:4,rollDamping:5.28,slamLimit:2.6,flat:.154,
-   strake:1.25,tubeGrip:0,tubeRide:0,turnTrim:.463,turnDrag:.592,turnRoll:1.17,turnPath:true,turnLimit:1.5,turnHeel:.633,turnWet:.2,turnTime:.08,turnHold:.1,yawHold:6.15,plough:.004,slipFrom:7,slipTo:13,
+  bottom:{entry:.556,rail:.023,chineWet:.352,skin:1.32,hump:.118,slowWaves:.024,waves:.015,wavesPast:1.65,pitchDamping:4.19,rollDamping:6.01,slamLimit:2.6,flat:.1,
+   strake:1.24,tubeGrip:0,tubeRide:0,turnTrim:.463,turnDrag:.6,turnRoll:1.24,turnPath:true,turnLimit:1.64,turnHeel:.59,turnWet:.2,turnTime:.08,turnHold:.1,yawHold:5,plough:.004,slipFrom:7,slipTo:13,
    centre:{x:-.5,y:-.12,z:0},waterBeam:.98,runOut:.55,fullTo:.8},
   // The topsides, which hold her up when she lies on her side, and the flat
   // transom, which stops her going fast astern.
   // The ride plate and the two sponsons aft. They bite until they draw air.
-  grip:{x:-.886,y:-.288,z:0,area:.216,slope:2.3,limit:2.16},
-  topsides:{at:[-1.2,-.2,.8],y:.10,z:.58,length:.95,lift:.14,slide:6,slam:1.99,drag:.10},transomArea:.24,
+  grip:{x:-.861,y:-.288,z:0,area:.189,slope:2.3,limit:3.11},
+  topsides:{at:[-1.2,-.2,.8],y:.10,z:.58,length:.95,lift:.05,slide:6,slam:1.87,drag:.10},transomArea:.24,
   // The rider leans in, and is thrown when she rolls over or stops too hard.
-  rider:{lean:.378,hip:.72,x:-.08,forward:.1,heel:26,feel:1.6,level:4.3,quick:.2,legs:32,push:130},
+  rider:{lean:.378,hip:.72,x:-.08,forward:.1,heel:26,feel:2.01,level:2.98,quick:.2,legs:32,push:130,swing:1.08e+03,still:40,twist:250},
   windage:{front:.62,side:1.5,point:{x:-.3,y:.65,z:0}},
   ironsSpeed:0,ironsYawAcceleration:0,ironsMaxYawRate:0,courseScale:2.4,flotationVolume:1.6,color:'#1b1e22'
  };

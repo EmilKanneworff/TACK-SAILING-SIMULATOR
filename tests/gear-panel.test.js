@@ -16,7 +16,7 @@ const GEAR = {
   ac75: ['release', 'anchor', 'berth'],
   ac72: ['release', 'anchor', 'berth'],
   ferry: ['pilot', 'anchor', 'fenders'],
-  rib: ['anchor']
+  rib: ['anchor'], jetski: ['anchor']
 };
 const errors = [];
 test.beforeEach(({ page }) => { errors.length = 0; page.on('pageerror', e => errors.push(e.message)); });
