@@ -1775,7 +1775,8 @@ class SailingScene {
     for(const key in SEA_COLOUR)this.waterUniforms[key].value.set(...SEA_COLOUR[key]);
     Object.assign(this.waterUniforms,{windChopDrift:{value:new T.Vector4()},
       waterDetail:{value:1},waterFade:{value:new T.Vector2()},waterOptics:{value:new T.Vector2()},waveManaged:{value:new T.Vector2()},wavePaths:{value:null},
-      trainsFrom:{value:global.SailingSea.TRAINS.map(()=>new T.Vector4())},trainsTo:{value:global.SailingSea.TRAINS.map(()=>new T.Vector4())},waveBends:{value:new T.Vector4()},waveLeads:{value:new T.Vector4()},seaSteepness:{value:new T.Vector2()},wavePartHeights:{value:new T.Vector4()}});
+      trainsFrom:{value:global.SailingSea.TRAINS.map(()=>new T.Vector4())},trainsTo:{value:global.SailingSea.TRAINS.map(()=>new T.Vector4())},waveBends:{value:new T.Vector4()},waveLeads:{value:new T.Vector4()},seaSteepness:{value:new T.Vector2()},wavePartHeights:{value:new T.Vector4()},
+      quayCount:{value:0},quayWall:{value:Array.from({length:global.SailingShelter.MOST},()=>new T.Vector4())},quayRun:{value:Array.from({length:global.SailingShelter.MOST},()=>new T.Vector4())}});
     const trains=global.SailingSea.TRAINS.length,split=global.SailingSea.SPLIT,n=x=>'('+Number(x).toFixed(9)+')';
     const wavesGLSL=`
       ${depth.shader}
@@ -1827,6 +1828,7 @@ class SailingScene {
         swell=vec3(swell.x*limit.x,swell.yz*limit.x+swell.x*slope);
         chop=vec3(chop.x*limit.x,chop.yz*limit.x+chop.x*slope);
       }
+      ${global.SailingShelter.echoShader}
       ${['From','To'].map(set=>`
       vec4 wave${set}_(vec2 p,vec2 leads,vec2 heights,vec2 bends,float coupled,float managed,float layer,vec2 radial,vec2 spacing,float d){
         vec4 all=vec4(0.);
@@ -1843,6 +1845,10 @@ class SailingScene {
         }else{
           swell=depthLimit(swell,p,d,${depth.swellDepth});shortSea=depthLimit(shortSea,p,d,${depth.chopDepth});
         }
+        // Near a quay every train has its image in the wall.
+        vec2 mirrored[2],foot[2],face[2],share;int images=managed>.5&&waveShelterEnabled>.5&&quayCount>0?quayEchoes(p,mirrored,foot,face,share):0;
+        vec4 onFoot=vec4(0.);
+        if(images>0){share*=quaySmooth((max(swell.x,shortSea.x)-.02)/.04);onFoot.xy=wavePath(layer,foot[0]);if(images>1)onFoot.zw=wavePath(layer,foot[1]);}
         for(int part=0;part<2;part++){
           vec3 exposure=part==0?swell:shortSea;
           vec2 path=part==0?vec2(phaseX.x,phaseY.x):vec2(phaseX.y,phaseY.y);
@@ -1862,6 +1868,13 @@ class SailingScene {
             sum+=a*wave;curl+=a*k*k*dot(gradient,gradient)*wave;
             sumSlope+=a*k*wave.y*gradient+lod*w.w*wave.x*exposure.yz;
             quarterSlope+=-a*k*wave.x*gradient+lod*w.w*wave.y*exposure.yz;
+            for(int n=0;n<images;n++){
+              // Slopes point north here, and the picture runs south.
+              vec2 out_=vec2(face[n].x,-face[n].y),away=w.xy/k;away-=2.*dot(away,out_)*out_;
+              float at=dot(mirrored[n],vec2(w.x,-w.y))+k*(n==0?(part==0?onFoot.x:onFoot.y):(part==0?onFoot.z:onFoot.w))+w.z,b=a*share[n];
+              vec2 back=vec2(sin(at),cos(at));
+              sum+=b*back;curl+=b*k*k*back;sumSlope+=b*k*back.y*away;quarterSlope-=b*k*back.x*away;
+            }
           }
           vec2 slope=sumSlope+2.*bend*(sum.x*sumSlope-sum.y*quarterSlope);
           all+=vec4(sum.x+bend*(sum.x*sum.x-sum.y*sum.y),slope.x,-slope.y,
@@ -1944,7 +1957,7 @@ class SailingScene {
       }`;
     const fragment=`uniform float time;uniform float windSpeed;uniform float windDirection;uniform float gustStrength;uniform float rain;uniform float fogDensity;uniform float sunStrength;uniform vec3 sunTint;uniform float detailShare;uniform vec4 whitecap;
       ${global.SailingWaterDetail.shader}
-      ${global.TackShortSea.shader}
+      ${global.TackShortSea.shader}${global.SailingShelter.echoShader}
       uniform sampler2D skyPhoto,skyOvercast;uniform float photoMix,overcastMix;uniform vec3 skyBlue;uniform vec3 skyCloud;uniform float cloudCover;uniform vec3 sunDir;uniform vec3 nearColor;uniform vec3 deepColor;uniform vec3 horizonColor;uniform vec3 seaDeep,seaSun,seaShoal;uniform vec4 wavePartHeights;uniform int waterView;uniform float brightest;uniform sampler2D boatShade;uniform mat4 boatShadeMatrix;uniform float boatShadeOn;
       varying vec4 vSite;varying float vOpen;
       uniform float seaRipples,waterDetail;
@@ -2115,6 +2128,17 @@ class SailingScene {
           vec4 heavy=longTrains(vWorld.xz),chop=shortTrains(vWorld.xz-heavy.xy/waveLeads.z);
           seaSlope+=heavy.xy*vGain.x+chop.xy*vGain.y;
           seaFold=(heavy.z*vGain.x+chop.z*vGain.y)*whitecap.w;
+          if(quayCount>0){
+            // What the quays throw back, seen as an image in the wall.
+            vec2 mirrored[2],foot[2],face[2],share;int images=quayEchoes(vWorld.xz,mirrored,foot,face,share);
+            share*=quaySmooth((max(vGain.x,vGain.y)-.02)/.04);
+            for(int n=0;n<images;n++){
+              vec4 far=longTrains(mirrored[n]),near=shortTrains(mirrored[n]-far.xy/waveLeads.z);
+              vec2 slope=far.xy*vGain.x+near.xy*vGain.y;
+              seaSlope+=share[n]*(slope-2.*dot(slope,face[n])*face[n]);
+              seaFold+=share[n]*(far.z*vGain.x+near.z*vGain.y)*whitecap.w;
+            }
+          }
         }
         vec3 air=vSite.xyz;
         vec2 gustPatch=gustOnWater(vWorld.xz,air.z,distanceToEye);air.z=gustPatch.x;
@@ -2510,6 +2534,29 @@ class SailingScene {
     for(const [profile,list,share] of [[to,u.trainsTo.value,blend],[from,u.trainsFrom.value,1-blend]])if(share>0)
       for(const w of this.P.waveBand(profile,sea).terms)pieces[w.windSea?1:0].push([w.i,-w.j,list[w.index].z,list[w.index].w*share]);
     return pieces;
+  }
+  // The quays nearest to the boat that waves come in on. The next one would have
+  // to wait, so the farthest shown fades as it comes near.
+  updateQuayWaves(s,to,on){
+    const {quayCount,quayWall,quayRun}=this.waterUniforms,shelter=global.SailingShelter,fade=this.T.MathUtils.smoothstep,near=[];
+    if(on&&this.quaysHit?.sea!==to){
+      const bearing=shelter.waveDirection(to.windAngle??to.angle)*Math.PI/180,east=-Math.sin(bearing),north=-Math.cos(bearing),field=this.P.waveExposureField(to);
+      const reached=q=>[.1,.5,.9].some(a=>[0,1].some(layer=>shelter.sample(field,q.ax+a*q.len*q.tx+3*q.nx,q.ay+a*q.len*q.ty+3*q.ny,layer)>.02));
+      this.quaysHit={sea:to,list:shelter.quays().map(q=>({q,share:shelter.THROWN*shelter.facing(q,east,north)})).filter(({q,share})=>share>.01&&reached(q))};
+    }
+    if(on){
+      for(const {q,share} of this.quaysHit.list){
+        const along=clamp((s.x-q.ax)*q.tx+(s.y-q.ay)*q.ty,0,q.len),far=Math.hypot(s.x-q.ax-along*q.tx,s.y-q.ay-along*q.ty);
+        if(far<170)near.push({q,far,share});
+      }
+      near.sort((a,b)=>a.far-b.far);
+    }
+    const end=Math.min(170,near[shelter.MOST]?.far??170);
+    quayCount.value=Math.min(shelter.MOST,near.length);
+    for(let i=0;i<quayCount.value;i++){
+      const {q,far,share}=near[i];
+      quayWall.value[i].set(q.ax,-q.ay,q.nx,-q.ny);quayRun.value[i].set(q.len,q.reach,share*(1-fade(far,end-30,end)),0);
+    }
   }
   updateWindRipples(env,dt,reset){
     // Turning a repeating texture about the world origin would sweep distant
@@ -6025,6 +6072,7 @@ class SailingScene {
     uniforms.waveCoupled.value.set(Number(!!from.coupled),Number(!!to.coupled));
     const opticalBearing=shelter.waveDirection(from.angle+this.P.wrap(to.angle-from.angle)*uniforms.waveBlend.value)*Math.PI/180;
     uniforms.waveFlow.value.set(-Math.sin(opticalBearing),Math.cos(opticalBearing));
+    this.updateQuayWaves(s,to,enabled&&to.managed);
     this.updateWindRipples(env,waveDt,reset);
     uniforms.windWaveScale.value=this.P.windWaveAt(s.time,wp,env).scale;
     const trains=this.updateWaveTrains(from,to,s,env);

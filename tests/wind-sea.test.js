@@ -94,3 +94,30 @@ test('the sea grows after the wind, the short waves before the long',()=>{
   assert.ok(early.short/late.short>1.5*early.long/late.long,JSON.stringify({early,late}));
   near(late.height,env.waveHeight,.03,'after a minute');
 });
+
+test('a quay throws the waves back, and they are gone before the middle of the basin',()=>{
+  // The outer quay in Dyreborg, with the wind right on it.
+  const wall=sim.contact.walls().filter(q=>Math.hypot(q.x-195,q.y+690)<4)[0],boat=P.createState({boatId:'yacht',x:0,y:-9000,theta:0},{...P.DEFAULT_ENV,boatId:'yacht',speed:11,direction:135,waveHeight:.56,chop:.45,gusts:0});
+  const env={...P.DEFAULT_ENV,boatId:'yacht',speed:11,direction:135,waveHeight:.56,chop:.45,gusts:0,shelter:true,waveCurrent:boat.seaState,waveProfile:boat.waveProfile};
+  const at=d=>{
+    const x=wall.x+wall.nx*d,y=wall.y+wall.ny*d,z=[];let into=0,along=0;
+    for(let i=0;i<500;i++){const w=P.waveAt(x,y,i*.37,env);z.push(w.height);into+=(w.waterVx*wall.nx+w.waterVy*wall.ny)**2;along+=(w.waterVx*wall.tx+w.waterVy*wall.ty)**2;}
+    return {height:4*spread(z),into:Math.sqrt(into/500),along:Math.sqrt(along/500)};
+  };
+  const foot=at(.2),close=at(2),off=at(45),told=JSON.stringify({foot,close,off});
+  // The wall lets no water through, so it rises instead, up to twice as high.
+  assert.ok(foot.into<.35*foot.along,told);
+  assert.ok(close.height>1.25*off.height&&close.height<2*off.height,told);
+  // Forty-five metres off the sea is what the wind made it.
+  const {quays,echoes}=sim.shelter;assert.ok(quays().length>20);
+  assert.deepEqual(echoes(wall.x+wall.nx*45,wall.y+wall.ny*45,-wall.nx,-wall.ny),[]);
+  // None come back from a quay the waves run along or away from.
+  assert.deepEqual(echoes(wall.x+wall.nx*4,wall.y+wall.ny*4,wall.nx,wall.ny),[]);
+  // The quick answers of a hull are the exact ones here too.
+  const water=P.waterForInstant(9,env),field=(x,y)=>water.sample(x,y,9,env,0);
+  for(let i=0;i<200;i++){
+    const d=3+i%12,u=(i*.37)%wall.len-wall.len/2,x=wall.x+wall.nx*d+wall.tx*u,y=wall.y+wall.ny*d+wall.ty*u,h=water.height(x,y,9,env);
+    assert.ok(Math.abs(field(x,y).height-h)<1e-9);assert.ok(Math.abs(P.waveHeightAt(x,y,9,env)-h)<.06,`${d} m off: ${h} ${P.waveHeightAt(x,y,9,env)}`);
+    for(const z of [-.2,-.01,.01,.2])assert.equal(water.dry(x,y,9,env,h+z),z>0);
+  }
+});

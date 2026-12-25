@@ -32,6 +32,31 @@ test('a boat accelerates differently when sailing in island shelter',async({page
  expect(r.lee.finite&&r.open.finite).toBe(true);expect(r.lee.meanWind).toBeLessThan(r.open.meanWind*.9);expect(r.lee.speed).toBeLessThan(r.open.speed);
 });
 
+test('the waves a quay throws back stand as high in the picture as in the physics',async({page})=>{
+ await page.goto(pathToFileURL(path.resolve('index.html')).href);
+ await page.waitForFunction(()=>window.SAILING_GAME);
+ await page.click('#startButton');
+ await page.evaluate(()=>{Object.assign(SAILING_GAME.env,{speed:12,direction:135,swellDirection:135,gusts:0,waveHeight:.7,chop:.5});Object.assign(SAILING_GAME.state,{x:235,y:-690});});
+ await page.waitForFunction(()=>{const u=SAILING_GAME.scene.waterUniforms,sea=SAILING_GAME.state.waveProfile.to;return Math.abs(SailingShelter.waveDirection(sea.windAngle)-135)<2&&u.waveBlend.value===1&&u.quayCount.value>0&&u.sea.value>.3;},null,{timeout:60000});
+ const values=await page.evaluate(()=>{
+  const scene=SAILING_GAME.scene,T=THREE,u=scene.waterUniforms,s=SAILING_GAME.state,e=SAILING_GAME.env,t=u.time.value,renderer=scene.renderer;
+  const uniforms={...u,coord:{value:new T.Vector2()}},material=new T.ShaderMaterial({uniforms,vertexShader:'void main(){gl_Position=vec4(position,1.);}',
+   fragmentShader:`uniform float time;uniform float sea;uniform vec2 coord;${scene.waveShader} void main(){gl_FragColor=vec4(.5+.4*wave(coord).x,0.,0.,1.);}`});
+  const stage=new T.Scene(),mesh=new T.Mesh(new T.PlaneGeometry(2,2),material),camera=new T.OrthographicCamera(-1,1,1,-1,0,1),target=new T.WebGLRenderTarget(1,1),old=renderer.getRenderTarget(),pixel=new Uint8Array(4),out=[];stage.add(mesh);
+  const field={...e,waveCurrent:u.sea.value,waveProfile:s.waveProfile},quay=SailingShelter.quays().find(q=>Math.hypot((q.ax+q.x)/2-195,(q.ay+q.y)/2+690)<4);
+  for(const along of [.25,.5,.8,1])for(const d of [.5,2,5,9,15,60]){
+   const x=quay.ax+quay.tx*quay.len*along+quay.nx*d,y=quay.ay+quay.ty*quay.len*along+quay.ny*d;
+   uniforms.coord.value.set(x,-y);renderer.setRenderTarget(target);renderer.render(stage,camera);renderer.readRenderTargetPixels(target,0,0,1,1,pixel);
+   const b=SailingShelter.waveDirection(s.waveProfile.to.windAngle)*Math.PI/180;
+   out.push({d,gain:SailingShelter.echoes(x,y,-Math.sin(b),-Math.cos(b))[0]?.gain||0,gpu:(pixel[0]/255-.5)/.4,cpu:SailPhysics.waveAt(x,y,t,field).height});
+  }
+  renderer.setRenderTarget(old);target.dispose();material.dispose();mesh.geometry.dispose();return out;
+ });
+ // The waves stand almost twice as high here as the sea that comes in.
+ expect(values.filter(v=>v.gain>.4).length).toBeGreaterThan(5);
+ for(const v of values)expect(Math.abs(v.gpu-v.cpu),JSON.stringify(v)).toBeLessThan(.025);
+});
+
 test('the water shader, boat instruments and map sample the same local wind',async({page})=>{
  await page.goto(pathToFileURL(path.resolve('index.html')).href);
  await page.waitForFunction(()=>window.SAILING_GAME);
