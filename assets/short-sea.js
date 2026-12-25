@@ -14,6 +14,11 @@
 (function(root){
   'use strict';
   const G=9.81,TAU=2*Math.PI,TRAINS=56,CHOPPY=.48;
+  // How far the water moves towards the crests follows from how steep the waves
+  // really are, and that follows the wind. Short waves stand half as sharp again
+  // as the sum of trains says. Pulled harder than that a light breeze turns into
+  // cobblestones wherever the sun is mirrored.
+  const SHARE=[1.55,2.10],pullFor=(piece,speed)=>Math.min(.42,1.5*.42*SHARE[piece]*Math.sqrt(.0001+.0022+.0050*Math.max(0,speed-.6)));
   // Metres along a side, and the shortest and longest waves in the piece.
   const PIECES=Object.freeze([Object.freeze({side:41.3,from:1.25,to:6.8}),Object.freeze({side:9.7,from:.28,to:1.45})]);
   const wrap=a=>Math.atan2(Math.sin(a),Math.cos(a));
@@ -80,7 +85,7 @@
             // How much the moved water is squeezed together here.
             float xx=1.+pull*a.x,yy=1.+pull*b.y,xy=pull*.5*(a.y+b.x),squeeze=max(.22,xx*yy-xy*xy);
             vec2 slope=vec2(yy*a.z-xy*b.z,xx*b.z-xy*a.z)/squeeze;
-            gl_FragColor=vec4(slope,1.-xx*yy+xy*xy,texture2D(draft,x).z*lift);
+            gl_FragColor=vec4(slope,(1.-xx*yy+xy*xy)*${CHOPPY.toFixed(2)}/pull,texture2D(draft,x).z*lift);
           }`});
         const cover=new T.BufferGeometry();cover.setAttribute('position',new T.Float32BufferAttribute([-1,-1,0,3,-1,0,-1,3,0],3));cover.setAttribute('uv',new T.Float32BufferAttribute([0,0,2,0,0,2],2));
         this.quad=new T.Mesh(cover,this.sum);this.quad.frustumCulled=false;this.camera=new T.Camera();
@@ -99,8 +104,8 @@
         if(reset){p.trains=p.waiting;p.waiting=[];}
       }
     }
-    // `bearing` is the way the wind blows, from east towards south.
-    update(time,bearing,size){
+    // `bearing` is the way the wind blows, from east towards south, at `speed`.
+    update(time,bearing,size,speed=8){
       if(!this.able)return;
       this.build(size);
       const reset=this.time==null||Math.abs(time-this.time)>4;if(!reset&&time===this.time)return;
@@ -118,7 +123,7 @@
           list[n].set(w.i,w.j,(w.phase-Math.sqrt(G*w.number*(1+(w.number/363)**2))*time)%TAU,w.now);
         }
         quad.material=this.sum;renderer.setRenderTarget(this.draft);renderer.render(quad,this.camera);
-        const u=this.fold.uniforms;u.draft.value=this.draft.texture;u.texel.value=1/size;u.side.value=p.side;u.lift.value=1/Math.max(1e-4,Math.sqrt(height));
+        const u=this.fold.uniforms;u.draft.value=this.draft.texture;u.texel.value=1/size;u.side.value=p.side;u.pull.value=pullFor(p.index,speed);u.lift.value=1/Math.max(1e-4,Math.sqrt(height));
         quad.material=this.fold;renderer.setRenderTarget(p.target);renderer.render(quad,this.camera);
       }
       renderer.setRenderTarget(before);renderer.xr.enabled=xr;renderer.shadowMap.autoUpdate=shadows;
@@ -127,7 +132,7 @@
     dispose(){this.release();this.sum?.dispose();this.fold?.dispose();this.quad?.geometry.dispose();}
   }
   const shader=`uniform sampler2D shortSea0,shortSea1;uniform float shortSeaDrawn;`;
-  const api={ShortSea,trainsFor,PIECES,TRAINS,shader};
+  const api={ShortSea,trainsFor,pullFor,PIECES,TRAINS,shader};
   if(typeof module!=='undefined'&&module.exports)module.exports=api;
   root.TackShortSea=api;
 })(globalThis);
