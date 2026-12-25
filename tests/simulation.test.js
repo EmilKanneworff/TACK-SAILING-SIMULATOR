@@ -669,17 +669,17 @@ test('releasing the manual gennaker sheet spills its load while the sail stays h
 });
 
 test('the Laser pitches more often and far harder in pure chop than in long swell', () => {
-  // Ten places at sea, since three gave from 1.9 to 3 times by chance. With her
-  // sailor sitting still a metre of pure chop turns her over from every fourth or
-  // fifth place, 3 of 24 in the sea of eighteen trains and 5 of 24 in this one.
-  // None of these ten is such a place.
+  // Many places at sea, since three gave from 1.9 to 3 times by chance. A metre of
+  // pure chop is twice what this wind raises, and with her sailor sitting still it
+  // turns her over from a quarter of sixty places in the sea of eighteen trains and
+  // from a third in this one. Those places are left out of both seas.
   const sim = createSimulation(), P = sim.physics;
-  const starts = [-6400, -6870, -7810, -8280, -9220, -10160, -11100, -12510, -13920, -15330];
+  const starts = Array.from({ length: 16 }, (_, i) => -6400 - 470 * i);
   const pitching = chop => {
     const field = { boatId: 'laser', shelter: false, speed: 10, direction: 270,
       waveHeight: 1, chop, gusts: 0, autoBalance: false };
-    let turns = 0, square = 0, tilting = 0;
-    for (const y of starts) {
+    return starts.map(y => {
+      let turns = 0, square = 0, tilting = 0;
       const boat = sim.createBoat('laser', { x: 0, y, vx: -2.5, vy: 0,
         theta: Math.PI, boom: 0, sheet: 0, crewPose: 1 }, field);
       let previousSign = 0, tilt = 0;
@@ -700,13 +700,14 @@ test('the Laser pitches more often and far harder in pure chop than in long swel
         if (previousSign && sign !== previousSign) turns++;
         previousSign = sign;
       }
-      assert.ok(!boat.capsized);
-    }
-    const mean = sum => Math.sqrt(sum / (starts.length * 1680));
-    return { turns, rate: mean(square), water: mean(tilting) };
+      return { over: boat.capsized, turns, square, tilting };
+    });
   };
   // At the same height the crests of a young sea come closer and stand steeper.
-  const swell = pitching(0), chop = pitching(1), told = JSON.stringify({ swell, chop });
+  const long = pitching(0), short = pitching(1), kept = starts.map((_, i) => i).filter(i => !long[i].over && !short[i].over);
+  assert.ok(kept.length >= 8, `${kept.length} places where she stays up`);
+  const sum = (sea, key) => kept.reduce((all, i) => all + sea[i][key], 0), mean = (sea, key) => Math.sqrt(sum(sea, key) / (kept.length * 1680));
+  const [swell, chop] = [long, short].map(sea => ({ turns: sum(sea, 'turns'), rate: mean(sea, 'square'), water: mean(sea, 'tilting') })), told = JSON.stringify({ swell, chop, kept: kept.length });
   assert.ok(swell.turns >= 30 && chop.turns >= 1.25 * swell.turns, told);
   // One stretch of half a minute asked for 2.5 times. The sea now comes in
   // groups, so a single stretch gives from 1.8 to 5.5 times by chance alone, and

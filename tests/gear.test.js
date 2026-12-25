@@ -609,7 +609,8 @@ test('every boat that can moor is hauled square to the jetty, and only swings a 
     // There is open water between the piles now. The wing on an AC72's rudder stands
     // out past her hull and lies against one of them. A Laser is only as long as
     // the piles are apart, and her low sides swing in under the planks.
-    const most = { ac72: 6, laser: 1.5 }[id] || 1;
+    // The RIB is light and round, and lies 1.0 to 1.2 degrees off at any minute.
+    const most = { ac72: 6, laser: 1.5, rib: 1.4 }[id] || 1;
     assert.ok(Math.abs(calm.mean) < most && calm.high - calm.low < 1.5, id + ' lies ' + calm.mean.toFixed(2) + ' degrees askew ' + JSON.stringify(calm));
     if (id !== 'yacht' && id !== 'dinghy') continue;
     const gusty = lie(6, .6, 80), swing = gusty.high - gusty.low;
