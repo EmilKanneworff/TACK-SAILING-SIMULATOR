@@ -93,7 +93,7 @@ test('her parts can be pressed, and her fenders go over the side', async ({ page
   await page.mouse.up();
   await page.keyboard.press('Escape');
   await page.keyboard.press('Digit6');
-  await expect.poll(() => page.evaluate(() => SAILING_GAME.state.gear.fenders), wait).toBeGreaterThan(.95);
+  await expect.poll(() => page.evaluate(() => SAILING_GAME.state.gear?.fenders ?? 0), wait).toBeGreaterThan(.95);
   const hung = await page.evaluate(() => {
     const w = SAILING_GAME.scene, mesh = w.hull.getObjectByName('fenders'), box = new THREE.Box3(), m = new THREE.Matrix4(), out = [];
     for (let i = 0; i < mesh.count; i++) { mesh.getMatrixAt(i, m); const p = new THREE.Vector3().setFromMatrixPosition(m); out.push({ y: p.y, z: Math.abs(p.z) }); }
