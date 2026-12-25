@@ -1,0 +1,122 @@
+/* Draws the Laser's sail, mast and boom from the net of cloth the physics moves.
+ * Nothing here is made up along the way: a fold, a bent mast or a lifted boom on
+ * screen is a fold, a bend or a lift in the net. Low quality draws the same net
+ * with a coarser surface. */
+(function(global){
+'use strict';
+const K=global.SailingCloth,{ROWS,COLS,WIDE,HEAD,NODES,CLEW}=K;
+const DEG=Math.PI/180,clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
+// A smooth curve through n+1 evenly spaced points: which four to mix, and how
+// much of each. Past the ends the curve goes straight on.
+function mix(n,t){
+ const f=clamp(t,0,1)*n,i=Math.min(n-1,Math.floor(f)),q=f-i,q2=q*q,q3=q2*q;
+ const w=[-.5*q3+q2-.5*q,1.5*q3-2.5*q2+1,-1.5*q3+2*q2+.5*q,.5*q3-.5*q2],out=new Float64Array(n+1);
+ const put=(k,v)=>{if(k<0){out[0]+=2*v;out[1]-=v;}else if(k>n){out[n]+=2*v;out[n-1]-=v;}else out[k]+=v;};
+ for(let k=0;k<4;k++)put(i-1+k,w[k]);
+ return out;
+}
+class SailView{
+ constructor(scene){
+  this.scene=scene;this.net=null;this.grids=new Map();this.point=scene.V(0,0,0);
+  this.x=new Float64Array(NODES);this.y=new Float64Array(NODES);this.z=new Float64Array(NODES);
+  this.line=[new Float64Array(WIDE),new Float64Array(WIDE),new Float64Array(WIDE)];
+  this.aft=this.out=this.boom=this.rise=0;
+ }
+ // Take over the net at a moment between its last two steps. A boat without
+ // a net of its own, such as a friend's, gets one that follows what is known.
+ read(s,env,dt,still){
+  const seen=K.seen(s)||this.follow(s,env,dt,still),t=seen.net,part=seen.part,{was}=t;this.net=t;
+  for(let k=0;k<NODES;k++){
+   this.x[k]=was[k]+(t.x[k]-was[k])*part;
+   this.y[k]=was[k+NODES]+(t.y[k]-was[k+NODES])*part;
+   this.z[k]=was[k+2*NODES]+(t.z[k]-was[k+2*NODES])*part;
+  }
+  const c=t.config;
+  this.aft=c.mastX-this.x[HEAD];this.out=this.z[HEAD];
+  this.boom=Math.atan2(this.z[CLEW],c.mastX-this.x[CLEW]);
+  this.rise=this.y[CLEW]-c.boomY;
+  // The part of a struck sail that is rolled up lies on the mast.
+  if(t.furl<1)for(let j=0;j<ROWS;j++)for(let i=1,l=j*WIDE;i<WIDE;i++){
+   const n=l+i;this.x[n]=this.x[l]+(this.x[n]-this.x[l])*t.furl;this.y[n]=this.y[l]+(this.y[n]-this.y[l])*t.furl;this.z[n]=this.z[l]+(this.z[n]-this.z[l])*t.furl;
+  }
+  this.reach=t.net.clewReach;
+ }
+ follow(s,env,dt,still=!!this.scene.graphicsProfile?.compactSails){
+  this.own=K.follow(this.own,s,env,dt,still);
+  return {net:this.own,part:1};
+ }
+ // Where a place in the sail is: u from luff to leech, v from foot to head.
+ at(u,v,to=this.point){
+  const a=mix(COLS,u),b=mix(ROWS,v);let x=0,y=0,z=0;
+  for(let j=0;j<=ROWS;j++)if(b[j])for(let i=0;i<WIDE;i++){
+   const n=j===ROWS?HEAD:j*WIDE+i,w=b[j]*a[i];x+=w*this.x[n];y+=w*this.y[n];z+=w*this.z[n];
+  }
+  return to.set(x,y,z);
+ }
+ weights(rows,cols){
+  const key=rows*100+cols;let g=this.grids.get(key);
+  if(!g){
+   g={up:Array.from({length:rows+1},(_,j)=>mix(ROWS,j/rows)),along:Array.from({length:cols+1},(_,i)=>mix(COLS,i/cols))};
+   this.grids.set(key,g);
+  }
+  return g;
+ }
+ fill(mesh){
+  const {rows,cols}=mesh.userData.grid,{up,along}=this.weights(rows,cols),p=mesh.geometry.attributes.position,a=p.array,[lx,ly,lz]=this.line;
+  let o=0;
+  for(let j=0;j<=rows;j++){
+   const w=up[j];lx.fill(0);ly.fill(0);lz.fill(0);
+   for(let k=0;k<=ROWS;k++){
+    const f=w[k];if(!f)continue;
+    for(let i=0;i<WIDE;i++){const n=k===ROWS?HEAD:k*WIDE+i;lx[i]+=f*this.x[n];ly[i]+=f*this.y[n];lz[i]+=f*this.z[n];}
+   }
+   for(let i=0;i<=cols;i++){
+    const q=along[i];let x=0,y=0,z=0;
+    for(let k=0;k<WIDE;k++){const f=q[k];if(f){x+=f*lx[k];y+=f*ly[k];z+=f*lz[k];}}
+    a[o++]=x;a[o++]=y;a[o++]=z;
+   }
+  }
+  p.needsUpdate=true;mesh.geometry.computeVertexNormals();
+ }
+ // The mast bends from the gooseneck up, in the shape of its own tubes.
+ mastAt(y,to=this.scene.V(0,0,0)){
+  const m=this.scene.model,k=K.bent((y-m.boomY)/m.sailLuff);
+  return to.set(m.mastX-this.aft*k,y,this.out*k);
+ }
+ // A place on the boom, `along` metres from the gooseneck.
+ boomAt(along,below=0,to=this.scene.V(0,0,0)){
+  const m=this.scene.model,tilt=Math.asin(clamp(this.rise/this.reach,-.6,.6)),flat=along*Math.cos(tilt);
+  return to.set(m.mastX-flat*Math.cos(this.boom),m.boomY+along*Math.sin(tilt)-below,flat*Math.sin(this.boom));
+ }
+ update(s,env,dt){
+  this.read(s,env,dt);
+  const {scene}=this,m=scene.model,deck=m.deckY,top=scene.rig.mastTop,parts=scene.mast.length;
+  scene.boomPivot.rotation.set(0,this.boom,-Math.asin(clamp(this.rise/this.reach,-.6,.6)),'YZX');
+  let from=this.mastAt(deck);
+  for(let i=0;i<parts;i++){const to=this.mastAt(deck+(top-deck)*(i+1)/parts);scene.rod(scene.mast[i],from,to);from=to;}
+  scene.fitSailGrid(scene.sailMesh);this.fill(scene.sailMesh);
+  const load=clamp(s.sail?.load||0,0,1);
+  // Seams, and creases from the corners, are finer than the net. They stand
+  // still; everything that moves is in the net.
+  scene.sailMesh.material.userData.cloth?.state.value.set(0,0,0,load);
+  for(const batten of scene.sportBattens||[]){
+   const a=batten.line.geometry.attributes.position,start=batten.start??.035;
+   for(let i=0;i<17;i++){const p=this.at(start+(1-start)*.98*i/16,batten.v);a.setXYZ(i,p.x,p.y,p.z+.003);}
+   a.needsUpdate=true;
+  }
+  for(const g of scene.sailGrommets){this.at(g.u,g.v,g.mesh.position);g.mesh.rotation.y=this.boom;}
+  const edge=scene.sailEdge.geometry.attributes.position;
+  for(let i=0;i<57;i++){const p=i<29?this.at(1,i/28):this.at(0,(56-i)/27);edge.setXYZ(i,p.x,p.y,p.z);}
+  edge.needsUpdate=true;
+  for(const t of scene.telltales){
+   const point=this.at(.28,t.v,scene.V(0,0,0)),chord=this.at(.30,t.v).clone().sub(point);
+   chord.y=0;chord.normalize();
+   scene.updateTelltale(t,point,s,.27,chord);
+  }
+  if(global.SailForces.on&&!scene.isRemoteActor)(this.forces||=new global.SailForces(this)).update(this.net,s,env);
+ }
+ // How far a rope hangs below a straight line when it is `spare` metres too long.
+ static hang(length,spare){return Math.sqrt(Math.max(0,.375*length*spare));}
+}
+global.SailView=SailView;
+})(globalThis);

@@ -1561,6 +1561,8 @@ if(typeof module!=='undefined'&&module.exports)module.exports=SailingMap;
 <script src="assets/held-helm.js"></script>
 <script src="assets/look-around.js"></script>
 <script src="assets/sail-paint.js"></script>
+<script src="assets/sail-forces.js"></script>
+<script src="assets/sail-view.js"></script>
 <script src="assets/laser-detail.glb.js"></script>
 <script src="assets/laser-detail.js"></script>
 <script src="assets/laser-model.js"></script>
@@ -3346,7 +3348,7 @@ class SailingScene {
     this.boomPivot=new T.Group();this.boomPivot.position.set(this.mastX,this.rig.boomY,0);this.hull.add(this.boomPivot);
     this.boom=this.cylinder([-.015,0,0],[-this.rig.boomLength,0,0],.028,sportCarbon||metal,this.boomPivot);this.boom.castShadow=true;this.cylinder([-.04,0,0],[-.04,-.18,0],.038,black,this.boomPivot);
     this.vang=this.line([[this.mastX,deckTop(this.mastX)+.06,0],[this.mastX-.9,this.rig.boomY,0]],'#d8be7d',this.hull);
-    this.sailRows=28;this.sailCols=20;
+    this.sailRows=28;this.sailCols=20;this.sailView=new global.SailView(this);
     this.sailMesh=this.makeSailGrid(this.sailRows,this.sailCols,new T.MeshPhysicalMaterial({
       map:this.makeSailTexture(),color:'#fffdf2',side:T.DoubleSide,roughness:.73,metalness:0,
       transparent:true,opacity:.97,depthWrite:true,transmission:0
@@ -4122,9 +4124,7 @@ class SailingScene {
   jibFoilerPoint(u,v,s,fullStay=false){
     return this.sailRowPoint(this.jibFoilerRow(v,s,fullStay),u,0);
   }
-  updateSailGrid(mesh,s,jib,skin=0){
-    // Only the visible cloth is resampled. The same row functions drive
-    // the luff, clew and pressure response on every graphics profile.
+  fitSailGrid(mesh){
     const grid=mesh.userData.grid,compact=!!this.graphicsProfile?.compactSails||this.cpuDetail>0;
     if(grid.compact!==compact){
       const rows=compact?Math.ceil(grid.fullRows*.63):grid.fullRows;
@@ -4134,6 +4134,12 @@ class SailingScene {
       Object.assign(grid,{rows,cols,compact});
       if(mesh===this.sailMesh){this.sailRows=rows;this.sailCols=cols;}
     }
+    return grid;
+  }
+  updateSailGrid(mesh,s,jib,skin=0){
+    // Only the visible cloth is resampled. The same row functions drive
+    // the luff, clew and pressure response on every graphics profile.
+    const grid=this.fitSailGrid(mesh);
     const sail=(jib?s.sail?.jib:s.sail?.main)||{},rig=s.rig||{};
     mesh.material.userData.cloth?.state.value.set(clamp(jib?rig.jibDraftLoose??0:((rig.mainDraftLoose??0)+(rig.headDraftLoose??0))*.5,0,1),
       rig.rippleWind??0,(rig.ripplePhase??0)%6283.18530718+(jib?2.7:0),clamp(sail.load??s.sail?.load??0,0,1));
@@ -4141,7 +4147,7 @@ class SailingScene {
     if(grid.samples?.length!==cols+1)grid.samples=Array.from({length:cols+1},(_,i)=>this.sailColumn(i/cols));
     let index=0;
     for(let j=0;j<=rows;j++){
-      const v=j/rows,row=jib?this.jibFoilerRow(v,s):this.isFoiler||this.isYacht?this.mainFoilerRow(v,s):this.laserSailRow(v,s);
+      const v=j/rows,row=jib?this.jibFoilerRow(v,s):this.mainFoilerRow(v,s);
       const {base,cos,sin}=row,width=row.width-row.takeUp;
       for(const column of grid.samples){
         const u=column.u,depth=this.sailRowDepth(row,column,skin);
@@ -4377,22 +4383,7 @@ class SailingScene {
     p.hands=[0,1].map(i=>{const hand=this.mesh(geometry.grip,skin,this.sailor);hand.scale.x=i===0?1:-1;return hand;});
     this.sailor.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true;}});
   }
-  laserSailRow(v,s){
-    const sail=s.sail?.main||s.sail||{},load=clamp(s.sail?.load||0,0,1),side=s.rig?.sideBlend??s.rig?.side??(Math.sign(s.boom)||1);
-    // A modest square head gives the sports rig its stated projected area.
-    // Integrating foot*(tip+(1-tip)*(1-v)^exponent) over the luff is exactly
-    // sailArea; this is the same area used by the force model.
-    const tip=.14,mean=this.model.sailArea/(this.rig.foot*this.rig.luff),exponent=(1-tip)/(mean-tip)-1;
-    const width=this.model.racingDinghy?this.rig.foot*(tip+(1-tip)*Math.pow(1-v,exponent)):this.rig.foot*(1-v)+(this.model.sailRoach??.058)*Math.sin(Math.PI*v);
-    const w=width*(sail.chordScale??1),twist=(sail.twist??this.model.baseTwist*(.6+.4*(1-s.sheet)))*v*v;
-    const beta=s.boom+side*twist;
-    const height=v*(sail.luffScale??1),base=this.V(this.mastX-.075*load*height*height,this.rig.boomY+.01+this.rig.luff*height,0);
-    const draft=this.P.mainDraftAt(s.rig,v)??side*(sail.camber??this.model.camber);
-    return {base,width:w,cos:Math.cos(beta),sin:Math.sin(beta),
-      camber:draft*w*Math.pow(Math.sin(Math.PI*v),.65),thickness:0,
-      ...this.clothMotion(s.rig,v,w*.68)};
-  }
-  sailPoint(u,v,s){return this.sailRowPoint(this.laserSailRow(v,s),u,0);}
+  sailPoint(u,v,s){this.sailView.read(s,null,0,true);return this.sailView.at(u,v,this.V(0,0,0));}
   updateBoat(s,env,dt){
     this.updateBoatModel(s,env,dt);
     global.SailingGearView?.update(this,s,env);
@@ -4423,30 +4414,12 @@ class SailingScene {
     this.boatRoot.position.set(s.x,s.heave??this.P.waveHeightAt(s.x,s.y,s.time,env),-s.y);this.heading.rotation.y=s.theta;
     // Exact same Rz(pitch)*Rx(heel) composition as the force model.
     this.hull.rotation.set(s.heel,0,s.pitch||0,'ZXY');
-    this.boomPivot.rotation.y=s.boom;this.rudder.rotation.y=s.rudder;
-    const load=clamp(s.sail?.load||0,0,1),deck=m.deckY;
-    for(let i=0;i<this.mast.length;i++){const a=deck+(this.rig.mastTop-deck)*i/12,b=deck+(this.rig.mastTop-deck)*(i+1)/12;
-      this.rod(this.mast[i],[this.mastX-.075*load*Math.pow(clamp((a-this.rig.boomY-.01)/this.rig.luff,0,1),2),a,0],[this.mastX-.075*load*Math.pow(clamp((b-this.rig.boomY-.01)/this.rig.luff,0,1),2),b,0]);}
-    this.updateSailGrid(this.sailMesh,s,false);
-    for(const batten of this.sportBattens||[]){
-      const a=batten.line.geometry.attributes.position,row=this.laserSailRow(batten.v,s),start=batten.start??.035;
-      for(let i=0;i<17;i++){
-        const p=this.sailRowPoint(row,start+(1-start)*.98*i/16,0);
-        a.setXYZ(i,p.x,p.y,p.z+.003);
-      }
-      a.needsUpdate=true;
-    }
-    for(const g of this.sailGrommets){g.mesh.position.copy(this.sailPoint(g.u,g.v,s));g.mesh.rotation.y=s.boom+Math.sign(s.boom||1)*(s.sail?.twist||0)*g.v*g.v;}
-    const ea=this.sailEdge.geometry.attributes.position.array;for(let i=0;i<57;i++){const p=i<29?this.sailPoint(1,i/28,s):this.sailPoint(0,(56-i)/27,s);ea[i*3]=p.x;ea[i*3+1]=p.y;ea[i*3+2]=p.z;}this.sailEdge.geometry.attributes.position.needsUpdate=true;
-    for(const t of this.telltales){
-      const point=this.sailPoint(.28,t.v,s);
-      const chord=this.sailPoint(.30,t.v,s).sub(point);chord.y=0;chord.normalize();
-      this.updateTelltale(t,point,s,.27,chord);
-    }
-    const foot=this.rig.foot,by=this.rig.boomY,clew=this.V(this.mastX-Math.cos(s.boom)*foot*.955,by,Math.sin(s.boom)*foot*.955),middle=this.V(this.mastX-Math.cos(s.boom)*foot*.525,by,Math.sin(s.boom)*foot*.525),traveler=this.V(this.travelerX,.345,clamp(clew.z*.28,-this.travelerHalfWidth*.90,this.travelerHalfWidth*.90));
+    this.rudder.rotation.y=s.rudder;this.sailView.update(s,env,dt);
+    const deck=m.deckY;
+    const foot=this.rig.foot,clew=this.sailView.boomAt(foot*.955),traveler=this.V(this.travelerX,.345,clamp(clew.z*.28,-this.travelerHalfWidth*.90,this.travelerHalfWidth*.90));
     this.travelerBlock.position.copy(traveler);
     for(let i=0;i<2;i++){const z=(i?1:-1)*this.travelerHalfWidth;this.rod(this.travelerRope[i],[this.travelerX,global.TackLaser.deckY(m,this.travelerX,z)+.014,z],[traveler.x,traveler.y-.026,traveler.z]);}
-    const vangA=this.V(this.mastX,global.TackLaser.deckY(m,this.mastX,0)+.07,0),vangB=this.V(this.mastX-Math.cos(s.boom)*foot*.35,by,Math.sin(s.boom)*foot*.35);this.updateLine(this.vang,[vangA,vangB]);
+    const vangA=this.V(this.mastX,global.TackLaser.deckY(m,this.mastX,0)+.07,0),vangB=this.sailView.boomAt(foot*.35);this.updateLine(this.vang,[vangA,vangB]);
     const physicalBody=s.crewJoints||global.SailingBoats.crewPoseAt(s),body=this.animatedCrewPose(physicalBody,s),p=this.person;
     let hands=[this.V(-.78,.61,0),this.V(-.12,.65,0)];
     if(body){
@@ -4468,7 +4441,10 @@ class SailingScene {
       anchors[4]=laserLead.clone().lerp(hands[1],body.sheetHold);
     }
     const sa=this.sheetLine.geometry.attributes.position.array;
-    let n=0;for(let seg=0;seg<4;seg++)for(let j=0;j<9;j++){const u=j/9,v=anchors[seg].clone().lerp(anchors[seg+1],u);v.y-=Math.sin(Math.PI*u)*(.018+(1-s.sheet)*.035);sa[n++]=v.x;sa[n++]=v.y;sa[n++]=v.z;}const end=anchors[4];sa[n++]=end.x;sa[n++]=end.y;sa[n++]=end.z;this.sheetLine.geometry.attributes.position.needsUpdate=true;
+    // While the boom is inside its limit the sheet has rope to spare, and hangs.
+    const spare=Math.max(0,(s.sheetLoad?.limit??0)-Math.abs(this.sailView.boom))*foot;
+    let n=0;for(let seg=0;seg<4;seg++){const drop=seg<3?.006+Math.min(seg?.10:.34,global.SailView.hang(anchors[seg].distanceTo(anchors[seg+1]),spare*(seg?.03:.33))):.018+(1-s.sheet)*.035;
+      for(let j=0;j<9;j++){const u=j/9,v=anchors[seg].clone().lerp(anchors[seg+1],u);v.y-=Math.sin(Math.PI*u)*drop;sa[n++]=v.x;sa[n++]=v.y;sa[n++]=v.z;}}const end=anchors[4];sa[n++]=end.x;sa[n++]=end.y;sa[n++]=end.z;this.sheetLine.geometry.attributes.position.needsUpdate=true;
     this.updateWaterMask(s,env);
   }
   foamRibbonGeometry(capacity,paths,rails=2){
@@ -6044,7 +6020,7 @@ function synchronizeRecovery(now=performance.now()){
       recoveryWatchdog=null;
       if(state!==rescuedState||state.recoveryState?.startMs!==startMs)return;
       synchronizeRecovery(performance.now());
-      if(!document.hidden&&!crashed&&world){world.update({...state},liveEnv(),course,0,{cameraMode,quality:effectiveQuality,helpers:env.helpers,windArrows:personal.windArrows,rudderDebug:debug,paused:paused||modalPaused});updateLiveControls();updateUI();}
+      if(!document.hidden&&!crashed&&world){const shown={...state};globalThis.SailingCloth.show(shown,state);world.update(shown,liveEnv(),course,0,{cameraMode,quality:effectiveQuality,helpers:env.helpers,windArrows:personal.windArrows,rudderDebug:debug,paused:paused||modalPaused});updateLiveControls();updateUI();}
     },Math.max(0,record.watchdogMs-now));
     toast('Automatisk opretning · sejlet aflastes',2);syncSettings();updateUI();
   }
@@ -7351,6 +7327,7 @@ function frame(now){
     updateRenderBudget(renderSeconds,active);
     const renderDt=Math.min(.12,renderSeconds);lastRenderAt=now;
     const render=active?interpolate(clamp(acc/Sim.fixedDt,0,1)):{...state};
+    globalThis.SailingCloth.show(render,state,active?clamp(acc/Sim.fixedDt,0,1):1);
     if(multiplayer){render.x+=networkView.x;render.y+=networkView.y;render.theta+=networkView.theta;}
     const weather=liveEnv();
     const auto=quality==='auto'&&active,renderStart=auto?performance.now():0;
