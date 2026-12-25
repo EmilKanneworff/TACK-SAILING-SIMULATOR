@@ -1,12 +1,14 @@
 'use strict';
 
 importScripts('settings.js','simulation/powerboat-lines.js','simulation/boats.js','archipelago.js','sea-chart.js','archipelago-relief.js','simulation/slipway.js','simulation/tow.js',
-  'simulation/terrain.js','shelter.js','water-depth.js','wind-field.js','simulation/ferry.js','simulation/powerboat.js','simulation/jetski.js','simulation/gear.js','simulation/sail-cloth.js','simulation/physics.js',
+  'simulation/terrain.js','shelter.js','water-depth.js','wind-field.js','simulation/ferry.js','simulation/powerboat.js','simulation/jetski.js','simulation/windsurf.js','simulation/gear.js','simulation/sail-cloth.js','simulation/physics.js',
   'simulation/foils.js','simulation/recovery.js','simulation/weather.js','simulation/course.js',
   'course-editor-model.js','collisions.js','simulation/runtime.js','simulation/live-room.js');
 
 const requiresFields = self.location.search === '?fields=precomputed';
+// The published game brings its wind and depth ready-made. Otherwise they are worked out from the map.
 if (requiresFields) importScripts('archipelago-fields.js');
+else importScripts('land-cover-data.js','land-cover.js');
 
 const { RoomSimulation,Sim,neutral } = globalThis.TackLiveRoom;
 const stepMs = Sim.fixedDt * 1000;

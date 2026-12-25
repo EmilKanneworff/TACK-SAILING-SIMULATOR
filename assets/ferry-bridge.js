@@ -39,10 +39,10 @@
       const order=this.orderText=document.createElement('b');order.id=id+'Order';order.setAttribute('role','status');trim.querySelector('.helm-word').prepend(order);
       this.wire(lever,$('Throttle'));
     }
-    // The buttons beside it: what this boat can do besides.
+    // Its buttons and words, out of sight: the dials show how they stand.
     mountPanel(id,label,html){
       const panel=this.panel=document.createElement('section');panel.id=id+'Panel';panel.setAttribute('aria-label',label);panel.innerHTML=html;
-      document.querySelector('#sailingDock .dock-fittings').prepend(panel);
+      document.querySelector('#sailingDock .dock-fields').append(panel);
       this.standButton=panel.querySelector('[data-stand]');this.standButton.onclick=()=>this.stand();
       return panel;
     }

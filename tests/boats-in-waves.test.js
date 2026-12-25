@@ -4,6 +4,9 @@
 //  - Bordogna, TU Delft 2013, figures D.25-27 and D.37-39: heave and pitch of
 //    two yacht models, a wide shallow one (43) and a narrow deep one (45).
 //    https://repository.tudelft.nl/file/File_43455de2-88b5-4246-934d-21210b33f5e0
+//  - Fridsma, Davidson Laboratory report 1275, 1969: a planing hull with 20
+//    degrees of deadrise, his tables as given in tables 5 to 8 of
+//    https://pantheon.ufrj.br/bitstream/11422/23174/1/943250.pdf
 //  - Combourieu, University of Liege 2013: the wave that pitches a yacht lying
 //    still the most is 1.2485 waterlines + 0.03 m long.
 //    https://matheo.uliege.be/bitstream/2268.2/6115/1/Combourieu%20Adrien%20%28EMSHIP%20Thesis%20Feb%202013%29%20UNIGE.pdf
@@ -88,8 +91,18 @@ test('a hull cuts through waves shorter than itself',()=>{
 
 test('long waves carry the boat up and down with the surface',()=>{
   for(const id of ['yacht','laser']){
+    // A light hull nods a little more than the wave slopes: Fridsma measured .99
+    // in heave and 1.21 in pitch at four lengths and Froude .35.
     const r=tow(id,.325,4);
-    assert.ok(Math.abs(r.heave-1)<.12&&Math.abs(r.pitch-1)<.12,`${id}: heave ${r.heave.toFixed(2)}, pitch ${r.pitch.toFixed(2)}`);
+    assert.ok(Math.abs(r.heave-1)<.12&&r.pitch>.88&&r.pitch<1.25,`${id}: heave ${r.heave.toFixed(2)}, pitch ${r.pitch.toFixed(2)}`);
+  }
+});
+
+test('steeper waves do not throw a light hull higher for each centimetre of wave',()=>{
+  // Fridsma's light hull never rose more than 1.23 times the wave at Froude .35 and .69.
+  for(const id of ['laser','dinghy']){
+    const [low,usual,steep]=[.004,.03,.06].map(steepness=>tow(id,.43,1.5,steepness).heave),at=`${id}: ${[low,usual,steep].map(x=>x.toFixed(2))}`;
+    assert.ok(usual<1.2*low&&steep<1.2*low&&Math.max(low,usual,steep)<1.35,at);
   }
 });
 

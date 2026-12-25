@@ -18,9 +18,8 @@ test('dock previews keep controls in bounds and restore B by default',async({pag
     await expect(page.locator('#sheetControl')).toBeEnabled();
     for(const width of [1440,1280,1200,390]){
       await page.setViewportSize({width,height:840});
-      await expect(page.locator('#pose3')).toHaveText(width>850?'3 Hæng':'3');
-      // The gear line slides sideways by design in a narrow window.
-      const overflow=await page.locator('#sailingDock, #sailingDock > :not(#gearDock), #sailingDock .card-heading, #pose3')
+      await expect(page.locator('#gearDials [data-dial=crew]')).toBeVisible();
+      const overflow=await page.locator('#sailingDock, #sailingDock > *, #sailingDock .card-heading, #gearDials, .dial-row')
         .evaluateAll(nodes=>nodes.filter(n=>n.scrollWidth>n.clientWidth+1).map(n=>n.id||n.className));
       expect(overflow,variant+' '+width).toEqual([]);
     }
@@ -98,7 +97,7 @@ test.describe('phone sailing',()=>{
       await page.setViewportSize({width,height});
       await expect.poll(()=>page.evaluate(()=>document.getElementById('sea').clientWidth)).toBe(width);
       expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
-      for(const id of [...buttons,'pose3','reefSetting','preferencesButton']){
+      for(const id of [...buttons,'gearDials [data-dial=crew]','gearDials [data-dial=reef]','preferencesButton']){
         const box=await page.locator('#'+id).boundingBox();
         expect(box.width,id).toBeGreaterThanOrEqual(44);
         expect(box.height,id).toBeGreaterThanOrEqual(buttons.includes(id)?64:44);
@@ -166,16 +165,18 @@ test.describe('phone sailing',()=>{
     await page.evaluate(()=>window.dispatchEvent(new Event('focus')));
     await page.waitForFunction(()=>!SAILING_GAME.paused);
 
-    await page.locator('#pose3').tap();
-    await expect(page.locator('#pose3')).toHaveAttribute('aria-pressed','true');
+    // The crew's dial opens a card with stance, side, and fore and aft.
+    const crew=page.locator('#gearDials [data-dial=crew]'),card=page.locator('#gearFold.part-card');
+    await crew.tap();
+    await card.locator('[data-act=pose3]').tap();
+    await expect(card.locator('[data-act=pose3]')).toHaveAttribute('aria-pressed','true');
+    await expect(crew).toHaveAccessibleName(/^Vægt: Hæng/);
     const beforeCrew=await page.evaluate(()=>SAILING_GAME.state.time);
-    await page.locator('#mobileCrewToggle').tap();
-    await expect(page.locator('#mobileCrewPanel')).toBeVisible();
-    await expect(page.locator('#crewPort').or(page.locator('#crewStarboard')).and(page.locator(':enabled')).first()).toBeVisible();
-    await page.locator('#mobileForeAft').tap({position:{x:15,y:22}});
+    await expect(card.locator('[data-act=crewPort]')).toBeEnabled();await expect(card.locator('[data-act=crewStarboard]')).toBeEnabled();
+    await card.locator('#part-fore-aft').tap({position:{x:15,y:13}});
     await page.waitForFunction(t=>SAILING_GAME.state.time>t+.3&&SAILING_GAME.state.crewForeAft<-.1,beforeCrew);
-    await page.locator('#mobileCrewToggle').tap();
-    await expect(page.locator('#mobileCrewPanel')).toBeHidden();
+    await card.locator('.gear-close').tap();
+    await expect(card).toBeHidden();
     expect(await page.evaluate(()=>SAILING_GAME.state.crewForeAft)).toBeLessThan(-.1);
     await page.locator('#expandChart').tap();
     await expect(page.locator('#expandChart')).toHaveAttribute('aria-expanded','true');
@@ -205,11 +206,12 @@ test.describe('phone sailing',()=>{
       }
       for(const [a,p] of boxes)for(const [b,q] of boxes)if(a<b)
         expect(p.x+p.width<=q.x+1||q.x+q.width<=p.x+1||p.y+p.height<=q.y+1||q.y+q.height<=p.y+1,a+' over '+b+' at '+width).toBe(true);
-      await expect(page.locator('#pose3')).toBeHidden();
+      const crew=page.locator('#gearDials [data-dial=crew]'),reef=page.locator('#gearDials [data-dial=reef]');
+      await expect(crew).toBeHidden();
       await page.locator('#dockMore').tap();
-      await expect(page.locator('#pose3')).toBeVisible();await expect(page.locator('#reefSetting')).toBeVisible();
+      await expect(crew).toBeVisible();await expect(reef).toBeVisible();
       await page.locator('#dockMore').tap();
-      await expect(page.locator('#reefSetting')).toBeHidden();
+      await expect(reef).toBeHidden();
     }
   });
 

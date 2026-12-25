@@ -1,6 +1,6 @@
 const {test,expect}=require('@playwright/test');
 const {pathToFileURL}=require('node:url');const path=require('node:path');
-const {introOption,chooseSail}=require('../scripts/browser-setup.cjs');
+const {introOption,chooseSail,chooseReef}=require('../scripts/browser-setup.cjs');
 test.use({launchOptions:{executablePath:process.env.CHROME_PATH||'/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',args:['--enable-unsafe-swiftshader']}});
 
 test('the dock reef setting changes the reference geometry and sail loads on all boats',async({page})=>{
@@ -25,7 +25,7 @@ test('the dock reef setting changes the reference geometry and sail loads on all
   });
   let previous;
   for(const level of [0,1,2,0]){
-   await page.selectOption('#reefSetting',String(level));
+   await chooseReef(page,level);
    await page.clock.runFor(4100);
    const row=await page.evaluate(()=>{
     const {scene,state,env}=SAILING_GAME,P=SailPhysics;
@@ -61,15 +61,10 @@ test('the dock reef setting changes the reference geometry and sail loads on all
     Object.assign(sample,{heave:0,cruiserRig:state.cruiserRig,rig:{side:1,sideBlend:1,reef:state.rig?.reef,camber:model.camber,twist:0,fill:1}});
     if(model.rigidWing)sample.wing={flap:-.12*(1-.78*(state.rig.reef??0)),jibAngle:.32,twist:0};
     const loads=P.aero(sample,env,{vx:0,vy:9,speed:9});
-    const previewScale=id=>{
-     const matrix=new DOMMatrix(getComputedStyle(document.getElementById(id)).transform);
-     return [matrix.a,matrix.d];
-    };
     return {main,jib,physics:[state.sail.main.area,state.sail.jib?.area??0],
      moment:Math.abs(loads.rollMoment),weight:state.hydro.weight,sheet:state.sheet,
-     preview:{main:previewScale('reefPreviewMain'),jib:previewScale('reefPreviewJib'),
-      area:parseFloat(document.getElementById('reefArea').textContent.replace(',','.')),
-      wing:document.getElementById('reefPreview').classList.contains('reef-wing')}};
+     shown:parseFloat(document.querySelector('#gearDials [data-dial=reef] .dial-figure').textContent.replace(',','.')),
+     name:document.querySelector('#gearDials [data-dial=reef] .dial-name').textContent};
    });
    expect(row.physics[0],boat).toBeCloseTo(areas[level][0],6);
    expect(row.physics[1],boat).toBeCloseTo(areas[level][1],6);
@@ -77,11 +72,8 @@ test('the dock reef setting changes the reference geometry and sail loads on all
    if(boat==='laser')expect(Math.abs(row.main/row.physics[0]-1),boat+' '+row.main).toBeLessThan(.03);
    else expect(row.main,boat).toBeCloseTo(row.physics[0],3);
    expect(row.jib,boat).toBeCloseTo(row.physics[1],3);
-   expect(row.preview.area,boat).toBeCloseTo(row.physics[0]+row.physics[1],boat==='laser'?1:0);
-   expect(row.preview.wing,boat).toBe(boat==='ac72');
-   const [[mainWidth,mainHeight],[jibWidth,jibHeight]]=[row.preview.main,row.preview.jib];
-   expect(mainWidth*mainHeight,boat).toBeCloseTo(areas[level][0]/areas[0][0],2);
-   if(areas[0][1])expect(jibWidth*jibHeight,boat).toBeCloseTo(areas[level][1]/areas[0][1],2);
+   expect(row.shown,boat).toBeCloseTo(row.physics[0]+row.physics[1],boat==='laser'?1:0);
+   expect(row.name,boat).toBe(boat==='ac72'?'Kraft':'Reb');
    if(previous){
     if(level>0)expect(row.moment,boat).toBeLessThan(previous.moment);
     expect(row.sheet,boat).toBe(previous.sheet);

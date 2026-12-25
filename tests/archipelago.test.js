@@ -176,14 +176,13 @@ test('named settlements and island roads appear on the shared chart and in the s
   const places=(...kinds)=>w.LANDMARKS.filter(m=>kinds.includes(m.kind)).map(m=>({name:m.name,height:w.heightAt(m.x,m.y)}));
   return {overview,detail,towns,settlements:places('town','feature'),houses:places('house'),
    roads:w.ROADS.map(x=>x.id),roadVertices:scene.coast.getObjectByName('Veje og Drejet').geometry.attributes.position.count,
-   fieldVertices:scene.coast.getObjectByName('Øernes marker').geometry.attributes.position.count,
    stones:scene.coast.getObjectByName('Drejets stensætning').count};
  },shoreNames);
  for(const name of ['Bjørnø','Lyø','Avernakø','Svelmø'])expect(r.overview).toContain(name);
  for(const name of ['Faaborg','Dyreborg','Ny Dyreborg','Bjørnø By','Lyø By','Skovhuse','Avernak By','Munke','Korshavn','Nakkenshuse'])expect(r.towns).toContain(name);
  expect(r.detail).toEqual(shoreNames);
  for(const place of r.settlements)expect(place.height,place.name).toBeGreaterThanOrEqual(0);
- expect(r.roads).toEqual(expect.arrayContaining(['avernako-route','lyo-route','bjorno-route']));expect(r.roadVertices).toBeGreaterThan(0);expect(r.fieldVertices).toBeGreaterThan(0);expect(r.stones).toBeGreaterThan(0);for(const house of r.houses)expect(house.height,house.name).toBeGreaterThanOrEqual(0);
+ expect(r.roads).toEqual(expect.arrayContaining(['avernako-route','lyo-route','bjorno-route']));expect(r.roadVertices).toBeGreaterThan(0);expect(r.stones).toBeGreaterThan(0);for(const house of r.houses)expect(house.height,house.name).toBeGreaterThanOrEqual(0);
 });
 
 test('marked routes, harbour geometry and moving seamarks remain separate from race marks',async({page})=>{

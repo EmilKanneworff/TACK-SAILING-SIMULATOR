@@ -20,7 +20,7 @@ const clamp=(x,a,b)=>Math.max(a,Math.min(b,x)),wrap=x=>Math.atan2(Math.sin(x),Ma
 const smooth=(a,b,x)=>{const t=clamp((x-a)/(b-a),0,1);return t*t*(3-2*t);},move=(a,b,d)=>a+clamp(b-a,-d,d);
 const configFor=s=>{const c=B.get(typeof s==='string'?s:s?.boatId||s?.id);return c.loads&&s.load?c.loads[s.load]??c:c;};
 // The ferry has a shaft and a rudder; a powerboat has outboards and a V-bottom.
-const engineRoom=c=>c.jet?root.SailingJet:c.vee?root.SailingPowerboat:root.SailingFerry;
+const engineRoom=c=>c.sailboard?root.SailingBoard:c.jet?root.SailingJet:c.vee?root.SailingPowerboat:root.SailingFerry;
 const DEFAULT_ENV=Object.freeze({speed:5,direction:0,gusts:.20,waves:.35,autoBalance:true,crewPose:2,ironsHelp:false,helmHold:false,boatId:'laser',controlSensitivity:1,controlRate:1,motionDamping:1});
   // Each train has two shapes. The first is the original reference sea, still
   // used by dimensionless physics probes. The managed one is the sea a player
@@ -1244,7 +1244,7 @@ const ON_END=.25;
 function integrateMass(s,dt,mass,cg,originInertia,force,moment,waterInertia,balance,motion){
  // A sailor in the water or climbing the hull pushes on the sea, not on the
  // boat. Their weight still counts, but their movement gives it no speed.
- const adrift=s.crewSwim>.02&&configFor(s).crewSlipAngle;
+ const own=configFor(s),adrift=own.sailboard||s.crewSwim>.02&&own.crewSlipAngle;
  const previous=adrift?null:s.massMotion,oldCg=adrift?cg:previous?.cg??s.hydro?.cg??cg;
  const rate={x:(cg.x-oldCg.x)/dt,y:(cg.y-oldCg.y)/dt,z:(cg.z-oldCg.z)/dt};
  const axis=axes(s.theta),oldOffset=bodyOffset(s,oldCg),oldDrift=bodyOffset(s,previous?.rate??{x:0,y:0,z:0});
@@ -1639,7 +1639,7 @@ function movedWater(s,c,a,slices,cg,inertia,load,h,damping){
  const vx=s.vx-(s.waterX||0),vy=s.vy-(s.waterY||0),way=vx*a.fx+vy*a.fy;
  // Past planing speed planingLoad already holds the lift that comes from this
  // stream of water.
- const flow=Math.max(0,way)*(c.planing?1-smooth(.50,.85,way/Math.sqrt(g*c.length)):1);
+ const planes=c.planing?smooth(.50,.85,way/Math.sqrt(g*c.length)):0,flow=Math.max(0,way)*(1-planes);
  // A hull that runs with her bow up presses the water down all along. One that
  // rides down the face of a wave at the wave's own speed does not: the water
  // there rises just as fast as she would press it down.
@@ -1718,8 +1718,12 @@ function movedWater(s,c,a,slices,cg,inertia,load,h,damping){
   const w=wet[i];if(!w)continue;
   const ahead=i+1<n?wet[i+1]:null;
   let up=w.force-(w.mass+h*w.hold)*rate(w)+(ahead?h*w.stream*ahead.mass*rate(ahead):0);
-  // The water lets go before it can pull harder than the slice floats.
-  up=Math.max(up,-.95*w.float);
+  // A hull on her way up draws the water along, and the pressure under her falls
+  // below that of the air until the waterline has run in beneath her (Korobkin
+  // 2013). Holding that pull to what the slice floats threw a light boat clear of
+  // every other wave. Once she planes, the water leaves her at the chines and the
+  // transom, air gets in under her, and the pull cannot be more than she floats.
+  up=Math.max(up,(planes*3.05-4)*w.float);
   const blow=Math.max(0,Math.min(up,w.entry*(w.still-h*rate(w))));
   // The pressure stands at right angles to the wave surface for the part of
   // the meeting that is the wave's own travel, and to the hull for the rest.
@@ -2830,7 +2834,7 @@ function step(s,controls,inputEnv,dt){
  const hydro=hydrostatics(s,env),wetRig=hydro.rigWet;
  const cloth=immersedMain(s,c,wetEnv,sail.main,h);
  if(cloth)hydro.immersedMain=cloth;
- const planing=c.planing?planingLoad(s,c,a,wetEnv,hydro):c.vee?root.SailingPowerboat.hull(s,c,a,wetEnv,h,hydro):null,planingLift=planing?.lift??0,planingDrag=planing?.drag??0;
+ const planing=c.planing?planingLoad(s,c,a,wetEnv,hydro):c.vee?(c.sailboard?root.SailingBoard:root.SailingPowerboat).hull(s,c,a,wetEnv,h,hydro):null,planingLift=planing?.lift??0,planingDrag=planing?.drag??0;
  const planingSurge=planing?.surge??0,planingSide=planing?.side??0,planingMoment=planing?.moment??{roll:0,pitch:0,yaw:0};
  const dynamicSupport=clamp(planingLift/(hydro.buoyancy+planingLift||1),0,.72);
  const resistance=hullResistance(s,c,a,wetEnv,wetRig,dynamicSupport,waterInertia),hullF=resistance.f,hullR=resistance.r;

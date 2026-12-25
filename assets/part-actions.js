@@ -19,7 +19,7 @@
   const DO={anchor:['Kast ankeret','Hæv ankeret'],berth:['Fortøj ved broen','Kast los'],mooring:['Gør fast ved bøjen','Slip bøjen'],
     fenders:['Sæt fendere ud','Tag fendere ind'],rudder:['Løft roret op','Sænk roret'],preventer:['Sæt bomsikring','Slip bomsikring']};
   const STEPS={furl:['Rul ud','Rul ind'],vang:['Slæk','Stram'],traveller:['Mod bagbord','Mod styrbord']};
-  const NAMES={rudder:'Ror',bag:'Store forsejl',crew:'Besætning',foils:'Foiler',thruster:'Bovpropel',ramp:'Agterrampe',moor:'Trosser',lights:'Lanterner',searchlight:'Projektør',horn:'Horn',motor:'Motor',bridge:'Styrehus',pilot:'Rat og autopilot'};
+  const NAMES={rudder:'Ror',bag:'Store forsejl',crew:'Besætning',foils:'Foiler',thruster:'Bovpropel',ramp:'Agterrampe',moor:'Trosser',lights:'Lanterner',searchlight:'Projektør',horn:'Horn',motor:'Motor',bridge:'Styrehus',pilot:'Rat og autopilot',reef:'Reb'};
   // A tool with its own sliders and buttons shows them itself.
   const CONTROLS=new Set(['slider','pilot','anchor']);
 
@@ -37,7 +37,7 @@
     }
     steps(c,t){
       const {panel}=this,p=c.command.pilot,small=(id,label,run,reason='',on,key)=>({id:t.id+'-'+id,label,run,reason,on,key});
-      if(t.step)return [small('less',STEPS[t.id][0],()=>panel.step(t,-1),t.view(c).off,undefined,'⇧'+t.hint),small('more',STEPS[t.id][1],()=>panel.step(t,1),t.view(c).off,undefined,t.hint)];
+      if(t.step)return [small('less',STEPS[t.id][0],()=>panel.step(t,-1),t.view(c).off,undefined,t.hint&&'⇧'+t.hint),small('more',STEPS[t.id][1],()=>panel.step(t,1),t.view(c).off,undefined,t.hint)];
       if(t.id==='board'){const now=c.command.board??1,set=v=>()=>panel.order('board',v),off=c.reason('board');
         return [small('down','Nede',set(null),off,now>.75),small('half','Halvt',set(.5),off,now<=.75&&now>.25),small('up','Oppe',set(0),off,now<=.25)];}
       if(t.id==='anchor'){const out=c.g.anchor.phase==='down'?'':'Ankeret skal ligge på bunden først';return [small('in','Hal 5 m ind',()=>panel.stepRode(-5),out,undefined,'8'),small('out','Giv 5 m line',()=>panel.stepRode(5),out,undefined,'9')];}
@@ -123,6 +123,8 @@
         case 'berth':return [this.tool(c,'berth','main'),this.tool(c,'mooring')&&{...this.tool(c,'mooring'),as:'wide'},c.gear.has('fenders')?{...this.tool(c,'fenders'),as:'wide'}:null];
         case 'pilot':return [this.tool(c,part,'controls'),{id:'wheel',as:'title',label:'Rat'},...this.steer()];
         case 'crew':return this.crew(c);
+        // The size of what is set: the main, and the jib of a boat that has one.
+        case 'reef':return [reef(),c.model.id==='yacht'?this.select('headsailSetting','Fok'):null,c.gear.has('furl')?{...this.tool(c,'furl','controls'),heading:'Rul fok'}:null];
         case 'foils':return this.foils(c);
         case 'thruster':return [this.held('bow-port','Stævn mod bagbord','KeyE','E'),this.held('bow-starboard','Stævn mod styrbord','KeyQ','Q'),this.note('bow-how','Hold nede. Virker bedst ved lav fart.')];
         case 'ramp':return [this.order(c,'ramp','main'),this.note('load',$('bridgeLoad').textContent)];
@@ -148,11 +150,12 @@
     describe(part,c=this.panel.context()){
       if(!part||!c.s)return null;
       part=this.real(c,part);const tool=this.panel.tool(part),v=tool?.on(c)?tool.view(c):null,ferry=c.model.kind==='motor';
-      if(!v&&!NAMES[part])return null;
-      let name=this.api.bridge().names?.[part]||v?.name||NAMES[part]||tool.name,state=v?v.full||v.state:'',key=tool?.on(c)?tool.hint:'';
+      const own=this.api.bridge().names?.[part];if(!v&&!NAMES[part]&&!own)return null;
+      let name=own||v?.name||NAMES[part]||tool.name,state=v?v.full||v.state:'',key=tool?.on(c)?tool.hint:'';
       if(part==='pilot'&&!ferry)name=NAMES.pilot;
       else if(part==='rudder'){state=(v?state+' · ':'')+$('rudderValue').textContent;}
       else if(part==='crew')state=$('crewPoseLabel').textContent;
+      else if(part==='reef'){state=$('reefArea').textContent;key='F';if(c.model.rigidWing)name='Kraft';}
       else if(part==='bag')state=c.model.extraSails.filter(t=>c.sail(t).level>.01).map(t=>this.panel.tool(t).name+' oppe').join(' · ')||'Ingen sat';
       else if(part==='motor'||part==='bridge')state=this.api.bridge().orderText.textContent;
       else if(['ramp','moor','lights','searchlight'].includes(part)){const m=c.s.motor||{},f=this.api.bridge().face(part,c.s);key=f.key;state=part==='ramp'?m.ramp>.98?'Nede':m.ramp<.02?'Oppe':'På vej':part==='moor'?f.on?'Fortøjet':'Fri':f.on?'Tændt':'Slukket';}
