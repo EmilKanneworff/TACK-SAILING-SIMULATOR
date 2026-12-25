@@ -78,6 +78,8 @@ test('the numbers work the gear, and the ring shows what the boat has done', asy
 
 test('what cannot be used says why', async ({ page }) => {
   await sail(page, 'yacht', 40);
+  await page.locator('#sheetControl').evaluate(e => { e.value = 100; e.dispatchEvent(new Event('input', { bubbles: true })); });
+  await page.clock.runFor(4000);
   await press(page, 'KeyG');
   await press(page, 'Digit5');
   await expect(page.locator('#gearDials .dial-note')).toHaveText(/^Bom\S+: Bommen skal være ude\.$/);
