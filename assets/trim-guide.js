@@ -4,7 +4,7 @@
    never changes the boat. */
 (function(global){
   'use strict';
-  const STEPS=16,GOOD=.93,clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
+  const STEPS=16,GOOD=.90,ROOM=.05,clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
   // Side force costs leeway and heel, so it counts a little against the drive.
   const COST=.10;
   function tryTrim(P,s,env,c,line,trim,slack){
@@ -19,9 +19,12 @@
   // A loaded sheet gives, and the boom stands a few degrees further out than the
   // sheet alone would have it.
   const slackOf=(P,s,c)=>clamp(Math.abs(s.boom||0)-P.boomLimit(s.sheet,c),0,.16);
+  // One picture of the boat for the whole row, and at rest: a roll or a
+  // swinging boom would otherwise count as wind.
+  const atRest=s=>({...s,rig:{...s.rig},omega:0,heelRate:0,pitchRate:0,heaveVelocity:0,boomRate:0});
   // The whole row at once. Returns the good range and the best trim, 0 to 1.
   function look(P,state,env,line){
-    const c=P.configFor(state),s={...state,rig:{...state.rig}},slack=slackOf(P,state,c),row=[];
+    const c=P.configFor(state),s=atRest(state),slack=slackOf(P,state,c),row=[];
     for(let i=0;i<=STEPS;i++)row.push(tryTrim(P,s,env,c,line,i/STEPS,slack));
     return {...pick(row),row};
   }
@@ -29,7 +32,9 @@
     let top=0;for(let i=1;i<=STEPS;i++)if(row[i]>row[top])top=i;
     const limit=row[top]-(1-GOOD)*Math.max(row[top]-Math.min(...row),1e-6);
     let from=top,to=top;while(from>0&&row[from-1]>=limit)from--;while(to<STEPS&&row[to+1]>=limit)to++;
-    return {best:top/STEPS,from:Math.max(0,(from-.5)/STEPS),to:Math.min(1,(to+.5)/STEPS),drive:row[top]};
+    // A sharp peak still leaves a hand some room on each side of it.
+    const best=top/STEPS;
+    return {best,from:Math.max(0,Math.min((from-.5)/STEPS,best-ROOM)),to:Math.min(1,Math.max((to+.5)/STEPS,best+ROOM)),drive:row[top]};
   }
   // The same row, two trims at a time, so that a weak computer never waits.
   class Guide{
@@ -42,9 +47,7 @@
       let next=null;
       if(line==='extra'){const best=state.spinnaker?.ideal;if(best!=null)next={best,from:clamp(best-.07,0,1),to:clamp(best+.07,0,1),drive:1};}
       else{
-        // One picture of the boat for the whole row, and at rest: a roll or a
-        // swinging boom would otherwise count as wind.
-        const {P}=this,c=P.configFor(state),s=this.i?this.still:this.still={...state,rig:{...state.rig},omega:0,heelRate:0,pitchRate:0,heaveVelocity:0,boomRate:0};
+        const {P}=this,c=P.configFor(state),s=this.i?this.still:this.still=atRest(state);
         // While the boom still swings the gap says nothing, so it is taken slowly.
         this.slack+=(slackOf(P,state,c)-this.slack)*.012;
         for(let n=0;n<2&&this.i<=STEPS;n++,this.i++)this.row.push(tryTrim(P,s,env,c,line,this.i/STEPS,this.slack));

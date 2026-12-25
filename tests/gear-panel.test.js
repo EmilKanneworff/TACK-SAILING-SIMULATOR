@@ -395,7 +395,7 @@ test('on a phone the steering keys stay when the dock is narrow and when it is p
   for (const stage of ['narrow', 'away']) {
     await page.locator('#dockToggle').tap(); await page.clock.runFor(300);
     await expect(page.locator('#speedCard')).toBeHidden();
-    for (const id of ['steerLeftKey', 'steerRightKey', 'touchHaul', 'touchEase']) await expect(page.locator('#' + id)).toBeVisible();
+    for (const id of ['steerLeftKey', 'steerRightKey', 'haulKey', 'easeKey']) await expect(page.locator('#' + id)).toBeVisible();
     if (stage === 'away') { await expect(page.locator('#slimDock')).toBeHidden(); continue; }
     const slim = await page.locator('#slimDock').boundingBox(), key = await page.locator('#steerLeftKey').boundingBox();
     expect(slim.x).toBeGreaterThanOrEqual(0); expect(slim.x + slim.width).toBeLessThanOrEqual(390);

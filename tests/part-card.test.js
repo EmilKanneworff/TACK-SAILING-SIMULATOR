@@ -80,7 +80,7 @@ const reach = async (page, part) => expect(await press(page, part), part + ' can
 // Names that lie over another name, a button or the steering keys, or outside.
 const crowded = page => page.locator('#partMap .part-label').evaluateAll(all => {
   const box = e => e.getBoundingClientRect(), over = (a, b) => b.height && a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
-  const others = [...document.querySelectorAll('#hud .tools button,#steerLeftKey,#steerRightKey,#touchHaul,#touchEase,#courseCard')].map(box), boxes = all.map(box);
+  const others = [...document.querySelectorAll('#hud .tools button,#steerLeftKey,#steerRightKey,#haulKey,#easeKey,#courseCard')].map(box), boxes = all.map(box);
   return boxes.flatMap((a, i) => a.left < 0 || a.top < 0 || a.right > innerWidth || a.bottom > innerHeight || others.some(b => over(a, b)) || boxes.some((b, j) => j > i && over(a, b)) ? [all[i].textContent] : []);
 });
 
@@ -259,7 +259,7 @@ test.describe('on a phone', () => {
       const wrong = await card(page).evaluate(fold => {
         const box = fold.getBoundingClientRect(), hit = e => { const b = e.getBoundingClientRect(); return b.height && b.left < box.right && box.left < b.right && b.top < box.bottom && box.top < b.bottom; };
         return [...(box.left < 0 || box.top < 0 || box.right > innerWidth || box.bottom > innerHeight ? ['off the screen'] : []),
-          ...['steerLeftKey', 'steerRightKey', 'touchHaul', 'touchEase'].filter(id => hit(document.getElementById(id))),
+          ...['steerLeftKey', 'steerRightKey', 'haulKey', 'easeKey'].filter(id => hit(document.getElementById(id))),
           ...[...fold.querySelectorAll('.card-act,.gear-close,.gear-card')].filter(b => b.offsetHeight < 44 || b.offsetWidth < 44).map(b => 'small: ' + b.textContent)];
       });
       expect(wrong, part).toEqual([]);

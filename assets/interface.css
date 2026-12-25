@@ -483,25 +483,11 @@ body.clear-view #hud .course-card{display:none}
 
 #sailingDock > .trim-card{display:grid;align-content:center;min-width:0;width:auto;max-width:none;margin:0}
 #sailingDock .card-heading{display:flex;justify-content:center;align-items:center;gap:8px}
-#sailingDock .card-heading h3{display:flex;align-items:center;gap:3px}
-#sailingDock #trimTitle{margin-inline-end:3px}
-#sailingDock #sheetValue{font-size:15px;font-weight:600}
 #sailingDock .sheet-range{margin:8px 0 10px}
-#sailingDock .range-labels{margin:0;font-size:10px}
-#sailingDock .sheet-feedback{justify-content:center;gap:4px;min-height:14px;text-align:center;font-size:10px}
-#sailingDock #sheetLine:not(:empty) + #sheetFlow:not(:empty)::before{content:"·";margin-inline-end:4px;color:var(--muted)}
-#sailingDock .helm-feedback{padding:0;margin-top:4px;border:0}
-#sailingDock .helm-feedback > div:first-child{justify-content:center;gap:5px}
 .hold-control{touch-action:none}
 .hold-control,.hold-control *{
  -webkit-user-select:none;user-select:none;-webkit-touch-callout:none;
 }
-#sailingDock .helm-feedback button.keycap{
- min-width:28px;height:24px;font-size:12px;
-}
-#sailingDock .helm-feedback button.keycap:hover{border-color:#73a5a7}
-#sailingDock .helm-feedback #helmIntent{flex:none;font-size:10px}
-#sailingDock .helm-feedback b{margin:0}
 
 #sailingDock .dock-fittings{
  display:grid;align-content:center;align-items:start;gap:7px;
@@ -567,18 +553,16 @@ body.easy-crew #dockForeAft{display:grid;place-items:center;min-height:var(--doc
  #sailingDock .dock-fittings{grid-area:3 / 1;border-inline-start:0;border-top:1px solid var(--line);padding-top:5px}
  #sailingDock .speed-readout strong,#sailingDock .compact-wind strong{font-size:18px}
  #sailingDock .sheet-range{margin-top:4px}
- #sailingDock .helm-feedback{margin-top:2px}
 }
 @media(pointer:coarse){
  #sailingDock{--dock-control-height:44px}
- #sailingDock .helm-feedback button.keycap{min-width:44px;height:36px}
 }
 @media(forced-colors:active){
  #reefSetting{appearance:auto;background-image:none;padding-inline:4px}
  .reef-preview{display:none}
 }
 
-.touch-action,#sailingDock #mobileCrewToggle,#sailingDock .helm-feedback .touch-sail{display:none}
+.touch-action,#sailingDock #mobileCrewToggle{display:none}
 
 @media (pointer:coarse) and (max-width:1000px){
  :root{--chart-width:min(47vw,205px);--chart-height:clamp(106px,16vh,150px)}
@@ -636,26 +620,10 @@ body.easy-crew #dockForeAft{display:grid;place-items:center;min-height:var(--doc
  #sailingDock .wind-compass{width:45px}
  #sailingDock .compact-wind{min-height:44px}
  #sailingDock > .trim-card{grid-area:3 / 1;gap:4px}
- #sailingDock .trim-card :is(.range-labels,.sheet-feedback,.card-heading .keycap){display:none}
- #sailingDock .trim-card:has(#sheetControl:disabled) .sheet-feedback{display:flex}
  #sailingDock .trim-card .card-heading{line-height:1}
  #sailingDock .trim-card .sheet-range{margin:3px 0;min-height:26px;touch-action:none}
  #sailPlanToggle{min-height:35px;padding-inline:10px}
  .sail-trim{min-height:44px}
- #sailingDock .trim-card .card-heading :is(h3,b){font-size:13px}
- #sailingDock .helm-feedback{margin:0}
- #sailingDock .helm-feedback > div:first-child{
-  display:grid;grid-template-columns:repeat(2,minmax(0,1fr)) 4px repeat(2,minmax(0,1fr));gap:8px;
- }
- #touchHaul{grid-column:4}
- #sailingDock .helm-feedback :is(#helmIntent,#rudderValue){display:none}
- #sailingDock .helm-feedback button.keycap{
-  display:grid;justify-items:center;align-content:center;gap:3px;
-  min-width:44px;height:clamp(64px,10dvh,76px);border-radius:12px;background:#274751;
-  border:1px solid #52717a;color:#f4f7f3;font-size:20px;line-height:1;
- }
- #sailingDock .helm-feedback button.keycap.input-active{background:#84ded0;color:#0c3039;border-color:#a9f3e6}
- #sailingDock .helm-feedback button.keycap span{display:block;font-size:12px;line-height:1.2}
  #sailingDock .dock-fittings{
   grid-area:2 / 1;border-inline-start:0;border-top:1px solid var(--line);padding-top:5px;
   grid-template-columns:minmax(0,1fr) minmax(84px,.52fr) 45px;gap:5px;
@@ -700,8 +668,6 @@ body.easy-crew #dockForeAft{display:grid;place-items:center;min-height:var(--doc
  #sailingDock .dock-navigation{grid-area:1 / 1;border-bottom:0}
  #sailingDock .dock-fittings{grid-area:1 / 2;border-top:0;padding-top:0;align-self:center}
  #sailingDock > .trim-card{grid-area:2 / 1 / 3 / 3;border-inline-start:none}
- #sailingDock .helm-feedback > div:first-child{grid-template-columns:repeat(2,minmax(0,94px)) 1fr repeat(2,minmax(0,94px))}
- #sailingDock .trim-card .card-heading{left:auto;width:min(50%,196px)}
 }
 
 /* On a phone the picture and the steering buttons come first. Crew, reefs,
@@ -719,29 +685,12 @@ body.easy-crew #dockForeAft{display:grid;place-items:center;min-height:var(--doc
  body.lever-mode:not(.dock-open) #sailingDock .dock-fittings{grid-template-columns:minmax(0,1fr)!important}
  body:not(.dock-open) #sailingDock{background:#0b2933d9}
  body:not(.dock-open) #sailingDock .dock-navigation{border-bottom:0;padding-bottom:0}
- body:not(.dock-open):not(.lever-mode) #sailingDock > .trim-card{
-  display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;gap:6px 10px;border:0;padding-top:0
- }
- body:not(.dock-open) #sailingDock .trim-card .card-heading{position:static;width:auto;margin:0}
- body:not(.dock-open) #sailingDock .trim-card .card-heading h3{display:none}
- body:not(.dock-open):not(.lever-mode) #sailingDock .trim-card :is(.helm-feedback,.sheet-feedback){grid-column:1/-1}
- body:not(.dock-open) #sailingDock .helm-feedback button.keycap{height:64px}
 }
 @media (pointer:coarse) and (max-width:1000px) and (orientation:landscape){
- /* The readings sit between the thumbs, so the panel is one low band. */
- body:not(.dock-open):not(.lever-mode) #sailingDock{display:block;padding:6px 8px}
- body:not(.dock-open):not(.lever-mode) #sailingDock .helm-feedback{border:0;padding:0}
- body:not(.dock-open):not(.lever-mode) #sailingDock .helm-feedback > div:first-child{grid-template-columns:repeat(2,76px) 1fr repeat(2,76px)}
- body:not(.dock-open):not(.lever-mode) #sailingDock .helm-feedback button.keycap{height:78px}
  /* Measure from the dock, not the sail button low in it, to keep the helm free. */
  #sailingDock{contain:layout}
  .sail-plan-panel{position:fixed;left:0;transform:none}
  #sailMessage{margin-bottom:5px}
- body:not(.dock-open):not(.lever-mode) #sailingDock .dock-navigation{position:absolute;z-index:1;left:180px;right:180px;top:4px}
- body:not(.dock-open):not(.lever-mode) #sailingDock > .trim-card{display:block}
- body:not(.dock-open):not(.lever-mode) #sailingDock .trim-card .card-heading{position:absolute;z-index:1;left:180px;bottom:4px}
- body:not(.dock-open):not(.lever-mode) #sailingDock #sheetControl{position:absolute;z-index:1;left:352px;width:calc(100% - 532px);bottom:9px;margin:0}
- body:not(.dock-open):not(.lever-mode) #sailingDock :is(.sheet-feedback,#flightCompact){display:none}
 }
 
 /* B is the default. Keep the other three dock previews available. */
@@ -755,11 +704,7 @@ body.easy-crew #dockForeAft{display:grid;place-items:center;min-height:var(--doc
 [data-dock] #sailingDock .pose-buttons button[aria-pressed=true]{
  color:#082c32;background:#89e2d0;border-color:transparent;font-weight:650
 }
-[data-dock] #sailingDock .helm-feedback #rudderValue{color:#d2e6e5}
-[data-dock] #sailingDock .sheet-feedback{color:#c3dcdc}
-[data-dock] #sailingDock #sheetValue{white-space:nowrap}
 @media(min-width:1241px) and (max-width:1340px){
- [data-dock] #sailingDock .card-heading .keycap{display:none}
  [data-dock] #sailingDock .card-heading{gap:4px}
 }
 @media(min-width:1241px){
@@ -774,13 +719,8 @@ body.easy-crew #dockForeAft{display:grid;place-items:center;min-height:var(--doc
 [data-dock=b] #sailingDock .speed-readout strong{color:#91f5df;font-size:clamp(21px,2vw,29px)}
 [data-dock=b] #sailingDock .compact-wind strong{font-weight:570}
 [data-dock=b] #sailingDock .wind-ring{stroke:#81cbc7;stroke-dasharray:1.5 2.42;stroke-width:3}
-[data-dock=c] #sailingDock #sheetValue,[data-dock=c] #sailingDock #sheetFlow{color:#93eddc}
 [data-dock=c] #sailingDock .trim-card{background:#68e0d90c;border-inline:1px solid #ace0e62e}
 [data-dock=c] #sailingDock .dock-fittings{border-inline-start:0}
-[data-dock=c] #sailingDock .helm-feedback button:not(.touch-sail){background:#23505a}
-:is([data-dock=b],[data-dock=c],[data-dock=d]) #sailingDock .sheet-range{
- background:linear-gradient(to right,#7be3ce var(--fill,0%),#41626c var(--fill,0%))
-}
 [data-dock=d] #sailingDock{background:#061f2bfa;--dock-control-bg:#ffffff0b}
 [data-dock=d] #sailingDock .dock-navigation{background:#123640;border-radius:10px}
 [data-dock=d] #sailingDock .dock-fittings{background:#123640;border-radius:10px}
@@ -792,7 +732,6 @@ body.easy-crew #dockForeAft{display:grid;place-items:center;min-height:var(--doc
 }
 
 .sailing-readings{display:none}
-[data-dock=b] #sailingDock #sheetFlow{color:#92eddc}
 [data-dock=b] #sailingDock .pose-buttons button[aria-pressed=true]{background:#92eddb;color:#092833;font-weight:650}
 @media(min-width:360px) and (min-height:740px), (min-width:1001px) and (min-height:620px){
  [data-dock=b] #sailingDock .sailing-readings{
@@ -807,27 +746,13 @@ body.easy-crew #dockForeAft{display:grid;place-items:center;min-height:var(--doc
 @media(min-width:1001px){
  [data-dock=b] #sailingDock{--dock-control-height:40px;padding-block:11px}
  [data-dock=b] #sailingDock .dock-label{font-size:12px}
- [data-dock=b] #sailingDock .helm-feedback button.keycap{height:30px;min-width:36px;font-size:14px}
- [data-dock=b] #sailingDock :is(.range-labels,.sheet-feedback,#helmIntent,#dockForeAft){font-size:11px}
+ [data-dock=b] #sailingDock :is(#helmIntent,#dockForeAft){font-size:11px}
  [data-dock=b] #sailingDock .sheet-range{height:5px;margin-block:10px}
  [data-dock=b] #sailingDock .compact-wind strong{font-size:clamp(19px,1.8vw,26px)}
 }
 @media(min-width:1340px){
  [data-dock=b] #sailingDock{width:min(1210px,calc(100% - 2 * (var(--rail-width) + 20px)))}
  [data-dock=b] #sailingDock .pose-buttons button{font-size:12px}
-}
-.trim-slider{display:contents}
-#sailingDock .trim-slider button{display:none}
-@media(min-width:1001px), (pointer:fine) and (min-width:851px){
- [data-dock=b] #sailingDock .card-heading .keycap{display:none}
- [data-dock=b] #sailingDock .trim-slider{
-  display:grid;grid-template-columns:30px minmax(0,1fr) 30px;align-items:center;gap:8px;margin-top:3px
- }
- [data-dock=b] #sailingDock .trim-slider button{
-  display:grid;place-items:center;height:28px;font-size:15px;cursor:pointer
- }
- [data-dock=b] #sailingDock .trim-slider button:hover{border-color:#86e9d8}
- [data-dock=b] #sailingDock .trim-slider input{min-width:0;margin:0}
 }
 .sea-presets{display:grid;grid-template-columns:repeat(4,1fr);gap:5px;margin:10px 0}
 #weatherControls .sea-presets button{
