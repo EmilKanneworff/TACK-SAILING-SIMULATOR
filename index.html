@@ -6003,6 +6003,7 @@ global.SailingScene=SailingScene;
 </script>
 <script src="assets/config.js"></script>
 <script src="assets/course-editor-model.js"></script>
+<script src="assets/contact-view.js"></script>
 <script src="assets/course-editor.js"></script>
 <script src="assets/simulation/runtime.js"></script>
 <script src="assets/live-protocol.js"></script>
@@ -6061,7 +6062,7 @@ const touchLayout=matchMedia('(pointer: coarse) and (max-width: 1000px)');
 const modestDevice=touchLayout.matches||(navigator.deviceMemory??8)<=4||(navigator.hardwareConcurrency??8)<=4;
 const autoStartQuality=modestDevice?'low':'balanced';
 let state,previous,world,course,raceMap,previewMap,startLocationMap,startLocationChoice,editor,started=false,paused=false,modalPaused=false,mode='free',
-  cameraMode=dinghyTrial?3:waveTrial?2:personal.camera,quality=personal.quality,effectiveQuality=quality==='auto'?autoStartQuality:quality,debug=false;
+  cameraMode=dinghyTrial?3:waveTrial?2:personal.camera,quality=personal.quality,effectiveQuality=quality==='auto'?autoStartQuality:quality,debug=false,shapesOn=false;const showShapes=query.has('kollision');
 let acc=0,lastFrame=0,lastUi=0,frames=0,fps=60,fpsWindow=0,toastTime=0,coursePauseAt=null;
 let speedReadout=null,slimDock=null;
 const renderTiers=['high','balanced','low','minimum'];
@@ -7576,6 +7577,7 @@ function frame(now){
     world.setGraphicsProfile(effectiveQuality);world.setCpuDetail(cpuDetail);
     globalThis.FriVindLobby?.render(renderDt);
     launch.draw(world,render);
+    if(debug||showShapes||shapesOn)TackContactView.update(world,[render,...(fleet?.mapBoats()||[])],shapesOn=debug||showShapes);
     world.timedDraw(()=>world.update(render,weather,course,renderDt,{cameraMode:launch.on?0:cameraMode,quality:effectiveQuality,helpers:env.helpers,windArrows:personal.windArrows,rudderDebug:debug,look,paused:!active}),auto);
     if(auto)graphicsWindowMs+=performance.now()-renderStart;
     const chartInterval=(touchLayout.matches?90:55)+cpuDetail*25;
