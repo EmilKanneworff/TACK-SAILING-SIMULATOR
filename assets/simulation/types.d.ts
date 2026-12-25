@@ -1,4 +1,4 @@
-export type BoatId = 'laser' | 'dinghy' | 'yacht' | 'ac75' | 'ac72' | 'ferry' | 'rib';
+export type BoatId = 'laser' | 'dinghy' | 'yacht' | 'ac75' | 'ac72' | 'ferry' | 'rib' | 'jetski';
 export type Difficulty = 'easy' | 'hard';
 export type CrewPose = 1 | 2 | 3;
 

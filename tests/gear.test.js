@@ -7,7 +7,7 @@ const { createSimulation } = require('../assets/simulation/node');
 const { neutral } = require('../server/room');
 
 const sim = createSimulation(), P = sim.physics, Gear = sim.gear, D = Math.PI / 180, KNOT = 1.94384;
-const BOATS = ['laser', 'dinghy', 'yacht', 'ac75', 'ac72', 'ferry', 'rib'];
+const BOATS = ['laser', 'dinghy', 'yacht', 'ac75', 'ac72', 'ferry', 'rib', 'jetski'];
 const calm = { direction: 0, gusts: 0, waveHeight: 0, chop: 0, shelter: false, difficulty: 'hard' };
 const bare = { sheetTarget: 0, rig: { mainDown: true, jibDown: true } };
 // The wind is from the north. Positive angles have it on the starboard side.

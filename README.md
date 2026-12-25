@@ -274,11 +274,50 @@ Spillet begynder med let last. `npm run measure:rib` sejler målingerne igen og 
 | X | Brems, til båden ligger stille |
 | N | Neutral |
 | M | Fortøj eller kast los |
+| Shift + ↑ ↓ | Trim motorerne ud og ind. Hold ↑ nede, og de vippes helt op af vandet |
+| O | Auto-trim til og fra |
 | L T | Lanterner og horn |
+
+Motorerne og rattet følger hinanden: op til 32° ved lav fart og cirka 10° ved fuld fart. Med fuldt rat lægger båden sig 25-30° ind i svinget og tegner en cirkel på 11-30 m, som på film. Trimmet hæver eller sænker stævnen. Inde er bedst til start og sving, cirka 5° ude giver mest fart, og for langt ude hopper stævnen, og skruerne suger luft.
 
 Bunden er delt i strimler på tværs af skroget. Hver strimmel møder vandet med sin egen fart og vinkel, så opdrift, pukkelfart, krængning i sving, hop og slag kommer af det samme tryk. Skruerne mister trykket, når de slår luft ned i vandet eller kommer fri af det. På Let tager rorsmanden selv gas af, når båden flyver. På Svær gør spilleren det, og fuld gas i høj sø kan vælte båden.
 
 Kræfterne ligger i `assets/simulation/powerboat.js` og skrogets linjer i `assets/simulation/powerboat-lines.js`. Modellen er `assets/rib-model.js`, betjeningen `assets/craft-helm.js`, kameraerne `assets/craft-camera.js` og lyden `assets/outboard-audio.js`. `assets/fast-water.js` lægger propelstrømme, sprøjt og skum ud fra fart, tryk og våd bund. `assets/craft-kit.js` er byggeklodserne til modellen. Dele, der er lavet til RIB'en, kan bruges af de næste hurtige fartøjer.
+
+## Jetski 320
+
+En vandscooter på 3,66 m med 320 hk og én fører. Den vejer 367 kg tør. Topfarten er målt med GPS på en rigtig af samme slags. De 4 sekunder til 100 km/t er spillets mål. Den rigtige brugte 5,7 sekunder i den video, tallene kommer fra.
+
+| | Mål | Spillet |
+| --- | --- | --- |
+| Topfart | 118,9 km/t (64 knob) | 120 km/t |
+| 0-100 km/t | 4,0 s | 4,1 s |
+
+| Tast | Virkning |
+| --- | --- |
+| ↑ | Gas, så længe tasten holdes. Slip, og motoren går i tomgang |
+| ↓ | Brems, og bak bagefter: spanden går ned over strålen og vender den |
+| ← → | Styr. Strålen drejer med |
+| Q E | Læn dig mod bagbord eller styrbord |
+| N | Hold gassen, hvor den er |
+| Shift + ↑ ↓ | Trim dysen op og ned |
+| X M | Brems til stop, fortøj |
+
+Pumpen kaster vandet bagud hurtigere, end det kommer ind, og trykket er forskellen. Derfor styrer jetskien næsten ikke uden gas, og derfor løber motoren op i omdrejninger, når indsuget kommer fri af vandet. I et sving bider pladen under agterenden og finnerne på siden, til de suger luft, og skroget lægger sig cirka 26° indad. Føreren er med i vægten: hofterne glider ud over sædet, og benene tager stødene. Vælter den, falder føreren af, snoren om håndleddet stopper motoren, og inden for syv sekunder er føreren oppe igen bagfra.
+
+Fysikken ligger i `assets/simulation/jetski.js` og bruger samme V-bund som RIB'en i `assets/simulation/powerboat.js`. Modellen er `assets/jetski-model.js`.
+
+## Start på land
+
+Med RIB 600 og Jetski 320 kan turen begynde på havnepladsen i Faaborg. Vælg **Fri sejlads begynder: På land med bil og trailer** på startsiden.
+
+1. Kør med piletasterne. Mellemrum er håndbremse.
+2. Stop før rampen, og løsn de bagerste surringer med E.
+3. Bak ned, til dybdemåleren er grøn. Traileren drejer modsat, som i virkeligheden. På **Let** bliver den rettet op af sig selv.
+4. Træk håndbremsen, og løsn stroppen med E. Båden glider ud, når opdrift og tyngde er større end friktionen mod rullerne.
+5. Gå om bord med E.
+
+C skifter mellem kamera bag bilen, fra oven og bakkamera. **Spring over** sætter båden direkte i vandet, og **Prøv igen** stiller bil og trailer tilbage. Rampen ligger i `assets/simulation/slipway.js`, bil, trailer og bådens glid i `assets/simulation/tow.js`, forløb og kameraer i `assets/launch.js` og modellerne i `assets/tow-model.js`. I multiplayer begynder båden altid på vandet.
 
 ## Visuel kontrol og ydelse
 

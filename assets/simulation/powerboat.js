@@ -27,13 +27,13 @@ function strips(c){
    return {side,normal:{x:slope/n,y:-1/n,z:side*rise/n}};
   });
   // Close to the transom the pressure runs out into the open air.
-  const end=.35+.65*smooth(0,1.1,x-v.transom);
+  const end=.35+.65*smooth(0,k.runOut,x-v.transom);
   data.push({x,dx,keel,half,chine,beta,panels,end,
    entry:k.entry*PI*PI/4*end,wet:.5*k.chineWet/Math.cos(beta)**2*end});
  }
  // The tubes: four short lengths a side that only work when they are down.
- data.tubes=[-3.7,-1.6,.5,2.5].flatMap(x=>[-1,1].map(side=>({x,side,dx:2.1,z:side*(v.tube.z(x)+.05),y:v.tube.y(x)-v.tube.radius(x),radius:v.tube.radius(x)})));
- data.area=data.reduce((sum,q)=>sum+2*q.half/Math.cos(q.beta)*q.dx*(q.x<2?1:.4),0);
+ data.tubes=!v.tube?[]:[-3.7,-1.6,.5,2.5].flatMap(x=>[-1,1].map(side=>({x,side,dx:2.1,z:side*(v.tube.z(x)+.05),y:v.tube.y(x)-v.tube.radius(x),radius:v.tube.radius(x)})));
+ data.area=data.reduce((sum,q)=>sum+2*q.half/Math.cos(q.beta)*q.dx*(q.x<k.fullTo?1:.4),0);
  shapes.set(c.id,data);return data;
 }
 function create(){
@@ -246,19 +246,24 @@ function hull(s,c,a,env,dt,hydro){
  out.yaw-=k.yawHold*Math.abs(speed)*deep*smooth(5,13,Math.abs(speed))*s.omega;
  // What a steady turn does to her, as it is seen on film: the bow stays up and
  // she leans well in. A blow from a wave is too short to have this effect.
- const m=s.motor??=create();m.load+=(clamp(out.side,-.8*weight,.8*weight)*smooth(5,10,Math.abs(speed))-m.load)*(1-Math.exp(-dt/k.turnTime*mix(k.turnHold,1,smooth(0,.12,deep))));
+ // A light craft is thrown about too much to tell the two apart by the time they
+ // last, so there only the force that bends her path counts, fins and all.
+ const held=out.side+(s.motor?.bite||0),bend=k.turnPath?clamp(held,Math.min(0,-mass*speed*s.omega),Math.max(0,-mass*speed*s.omega)):out.side;
+ const m=s.motor??=create();m.load+=(clamp(bend,-k.turnLimit*weight,k.turnLimit*weight)*smooth(3,7,Math.abs(speed))-m.load)*(1-Math.exp(-dt/k.turnTime*mix(k.turnHold,1,smooth(0,.12,deep))));
  out.pitch+=k.turnTrim*Math.abs(m.load)*deep;
  // High on the plane little of her is wet, but that little still leans her.
- out.roll+=k.turnRoll*m.load*smooth(0,k.turnWet,deep);
- // The water she throws out of the turn takes way off her.
- out.add({x:-1.2,y:-.2,z:0},-k.turnDrag*Math.abs(m.load)*Math.sign(speed)*smooth(0,.08,deep),0,0);
+ // A narrow craft rests on her flat inner panel before she goes right over.
+ const rest=k.turnHeel?1-smooth(k.turnHeel*.4,k.turnHeel,s.heel*Math.sign(m.load)):1;
+ out.roll+=k.turnRoll*m.load*smooth(0,k.turnWet,deep)*rest;
+ // The water she throws out of the turn takes way off her, while she planes.
+ out.add(k.centre,-k.turnDrag*Math.abs(m.load)*Math.sign(speed)*smooth(0,.08,deep)*smooth(5,10,Math.abs(speed)),0,0);
  // Below planing speed she sits in the hollow of her own wave, bow up, and has
  // to climb it. The water also leaves the transom, which costs its pressure.
- const bow=hump(fn)*k.hump*Math.sign(speed)*Math.cos(s.heel)**2,trimStiffness=rho*c.gravity*1.9*c.referenceWaterline**3/12*.62;
+ const bow=hump(fn)*k.hump*Math.sign(speed)*Math.cos(s.heel)**2,trimStiffness=rho*c.gravity*k.waterBeam*c.referenceWaterline**3/12*.62;
  // It fades as the bow comes clear and less of her rests on that wave.
  out.pitch+=trimStiffness*bow*Math.min(1,wettedArea/data.area)**3;
  const waves=weight*(k.slowWaves*smooth(.12,.34,fn)+k.waves*smooth(.30,.50,fn))*(1-smooth(.75,k.wavesPast,fn));
- const base={x:-1.2,y:-.2,z:0};
+ const base=k.centre;
  // Run too flat, she pushes her bow through the water instead of over it.
  const plough=.5*rho*k.plough*speed*Math.abs(speed)*smooth(1.7,.1,s.pitch/D)*smooth(9,16,Math.abs(speed))*deep;
  out.add(base,-plough,0,0);
@@ -274,5 +279,5 @@ function hull(s,c,a,env,dt,hydro){
  return {lift,drag:-forward,surge:forward,side,rise:s.heaveVelocity||0,power:0,moment:{roll,pitch,yaw}};
 }
 const race=s=>s.motor?.wash||0;
-root.SailingPowerboat={create,prepare,travel,blades,lifted,forces,hull,propeller,race,hump,strips,leverFor};
+root.SailingPowerboat={create,prepare,setTrim:trim,accumulator,hub,travel,blades,lifted,forces,hull,propeller,race,hump,strips,leverFor};
 });

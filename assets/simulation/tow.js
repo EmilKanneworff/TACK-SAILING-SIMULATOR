@@ -24,7 +24,12 @@ const TRAILERS={
   seat:{x:2.0,y:1.12},
   // Rollers under the keel, a pair on each side of it, and the stop at the bow.
   keel:[-2.1,-.6,1.0,2.6,4.2],roller:.62,side:{at:[-1.85,-.35],z:.62},stop:{x:6.22,y:1.42},
-  winch:{x:6.36,y:1.27},eye:{x:4.0,y:.17},straps:{x:-3.75,z:.98,y:.10},bow:4.72,beam:1.35}
+  winch:{x:6.36,y:1.27},eye:{x:4.0,y:.17},straps:{x:-3.75,z:.98,y:.10},bow:4.72,beam:1.35},
+ // A light trailer with one axle. Two carpeted bunks take the side rollers' place.
+ jetski:{mass:170,hitch:{x:3.8,y:.48},axles:[0],tyre:.29,tyreWidth:.155,track:1.46,width:1.64,tail:-1.55,frame:.38,
+  seat:{x:.46,y:.80},
+  keel:[-1.2,-.4,.4],roller:.53,side:{at:[-1.05,-.05],z:.32},bunks:{z:.32,from:-1.35,to:.55},stop:{x:2.13,y:.89},
+  winch:{x:2.24,y:.84},eye:{x:1.66,y:.05},straps:{x:-1.79,z:.27,y:.03},bow:1.86,beam:.595}
 };
 // The angle between car and trailer where the corner of the tray meets the bow.
 const LOCK=62*D;

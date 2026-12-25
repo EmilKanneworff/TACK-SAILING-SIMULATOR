@@ -809,7 +809,7 @@ body.easy-crew #dockForeAft{display:grid;place-items:center;min-height:var(--doc
 .trim-face small{top:4px;color:#b9d2d2}.trim-face > b{top:17px;color:var(--cream);font-weight:600}.trim-control.over .trim-face > b{color:#ffad76}
 .trim-face svg{display:block;width:100%;height:38px;border-radius:8px;background:#ffffff0d;overflow:hidden}
 .trim-face :is(.range,.good){fill:none;stroke:#ffffff4d;stroke-width:4}.trim-face .good{stroke:#92eddb;stroke-width:5}
-.trim-engine .sea{fill:#3f8a9a59}.trim-engine .hull{fill:#dfe9e8}.trim-engine g{fill:#8debd7}
+.trim-engine .sea{fill:#3f8a9a59}.trim-engine .hull{fill:#dfe9e8}.trim-engine g{fill:#8debd7}.trim-engine .jet{fill:#e8f6f4b0}
 .trim-dial g{fill:#fff}.trim-dial text{fill:#bad2d5;font-size:9px;font-weight:600}
 .trim-slide{position:relative;display:block;height:30px}.trim-slide::before,.trim-slide .good{content:'';position:absolute;top:13px;height:4px;border-radius:3px;left:0;right:0;background:#ffffff33}
 .trim-slide .good{background:#7fdc6e}.trim-slide b{position:absolute;top:7px;width:16px;height:16px;margin-left:-8px;border-radius:50%;background:#def7ee;border:2px solid #356167}

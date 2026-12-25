@@ -92,6 +92,18 @@ test('she leans into a turn at every speed and comes upright again', () => {
 // Twin 350 hp interceptor RIB on film: a full circle in about eight seconds at
 // some 15 knots, two boat lengths across, heeled 25 to 30 degrees. Sea trials
 // with an 8 m RIB (MAIB, Milly): circles 30 m across, heel 25 to 30 degrees.
+test('held hard over with full power she keeps her lean all the way round', () => {
+  for (const difficulty of ['easy', 'hard']) for (const steer of [1, -1]) {
+    const env = { ...calm, difficulty }, s = running(54);
+    drive(s, 4, { throttle: 1 }, { env });
+    let least = Infinity, most = -Infinity;
+    drive(s, 20, { throttle: 1 }, { env, steer, each: (b, t) => { if (t > 1.5) { least = Math.min(least, b.heel * steer / D); most = Math.max(most, b.heel * steer / D); } } });
+    between(least, 18, 32, `least lean, ${difficulty}, wheel ${steer}`);
+    between(most, 24, 38, `most lean, ${difficulty}, wheel ${steer}`);
+    between(speed(s), 8, 20, 'knots round the circle');
+  }
+});
+
 test('hard over she circles as tight and as fast as the boats on film', () => {
   for (const difficulty of ['easy', 'hard']) {
     const env = { ...calm, difficulty }, s = running(28), motor = { throttle: .5 };
@@ -229,4 +241,15 @@ test('a player who drops out leaves her in neutral', () => {
   drive(s, 25, motor, { steer });
   assert.ok(speed(s) < 3);
   assert.ok(s.motor.engines.every(engine => engine.gear === 0));
+});
+
+test('run ashore at full speed she stops in the sand and is not thrown about', () => {
+  for (const [x, y, theta] of [[300, -300, Math.PI / 2], [600, -540, 2.37]]) {
+    const env = { ...calm, difficulty: 'hard' }, s = rib({ x, y, theta, vx: 50 * KNOT * Math.cos(theta), vy: 50 * KNOT * Math.sin(theta), heave: .4 }, env);
+    let fastest = 0, aground = 0;
+    drive(s, 40, { throttle: 1 }, { env, each: b => { fastest = Math.max(fastest, speed(b)); if (b.ground?.contact) aground++; } });
+    assert.ok(aground > 60, 'she reaches the shore');
+    between(fastest, 45, 60, 'greatest speed in knots');
+    between(Math.abs(s.heave), 0, 12, 'height');
+  }
 });

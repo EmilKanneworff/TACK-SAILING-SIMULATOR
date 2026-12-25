@@ -474,7 +474,7 @@
 
   /* ---- The boat trailer ---------------------------------------------------- */
 
-  const ZINC=['#b0b8bb','#a5aeb2','#bac1c4','#abb3b7'],WEB='#2b5f9e',TIE='#d3611f',GRIP='#15171a';
+  const ZINC=['#b0b8bb','#a5aeb2','#bac1c4','#abb3b7'],WEB='#2b5f9e',TIE='#d3611f',GRIP='#15171a',CARPET='#3b3f43';
   // The underside of the boat over a point of the trailer. Without drawn lines
   // the rollers say how high she lies.
   function underside(id,t){
@@ -489,11 +489,15 @@
     const wide=x=>x<bend?b:mix(b,.060,clamp((x-bend)/(nose-bend),0,1)),high=x=>x<bend?t.frame:mix(t.frame,t.hitch.y-.005,clamp((x-bend)/(nose-bend),0,1));
     // Keel rollers: the waist meets the keel, and no lower than the physics has it.
     const keel=t.keel.map(x=>({x,top:Math.max(t.roller,under(x,0))})),side=[];
-    for(const x of t.side?.at||[])for(const s of [-1,1]){
+    for(const x of t.bunks?[]:t.side?.at||[])for(const s of [-1,1]){
       const z=t.side.z,y=under(x,z),a=Math.atan((under(x,z+.05)-under(x,z-.05))/.1),r=.060;
       side.push({x,s,a,r,z:z+r*Math.sin(a),y:y-r*Math.cos(a),dz:Math.sin(a),dy:-Math.cos(a)});
     }
-    return {front,rear,b,bend,nose,wide,high,keel,side,R:t.tyre+.062,under};
+    // Bunks: straight planks under the bottom, turned to its slope.
+    const bunk=t.bunks&&(()=>{const {z,from,to}=t.bunks,mid=(from+to)/2,a=Math.atan((under(mid,z+.05)-under(mid,z-.05))/.1);return {z,from,to,a,top:x=>mix(under(from,z),under(to,z),(x-from)/(to-from))};})();
+    // A light trailer has slimmer beams and no brakes.
+    const light=t.mass<400;
+    return {front,rear,b,bend,nose,wide,high,keel,side,bunk,light,deep:light?.045:.06,R:t.tyre+.062,under};
   }
   // A curved sheet with two sides: a cross-section [z, height] swept along the
   // points {x,y,nx,ny}.
@@ -509,11 +513,11 @@
     }
   }
   function frame(kit,t,L){
-    let tone=0;const zinc=()=>{kit.as(.44,.70);return ZINC[tone++%4];},{b,bend,nose,wide,high,front,rear}=L,tail=t.tail+.13,py=t.hitch.y;
+    let tone=0;const zinc=()=>{kit.as(.44,.70);return ZINC[tone++%4];},{b,bend,nose,wide,high,front,rear,bunk,light,deep}=L,tail=t.tail+.13,py=t.hitch.y;
     // Side beams, bent in to a drawbar, with a plate over each bend.
     for(const s of [-1,1]){
-      kit.bar([tail,t.frame,s*b],[bend+.004,t.frame,s*b],.060,.12,zinc(),{chamfer:.16});
-      kit.bar([bend-.004,t.frame,s*b],[nose,high(nose),s*wide(nose)],.060,.12,zinc(),{chamfer:.16});
+      kit.bar([tail,t.frame,s*b],[bend+.004,t.frame,s*b],.060,deep*2,zinc(),{chamfer:.16});
+      kit.bar([bend-.004,t.frame,s*b],[nose,high(nose),s*wide(nose)],.060,deep*2,zinc(),{chamfer:.16});
       kit.box(bend,t.frame,s*(b+.032),.30,.085,.006,zinc());kit.box(tail-.002,t.frame,s*b,.004,.10,.045,'#23282a');
       for(const d of [-.11,-.05,.05,.11])bolt(kit,[bend+d,t.frame,s*(b+.036)],[0,0,s]);
       kit.as(.35);for(const x of [tail+.22,mix(front+t.tyre,bend,.62)])kit.box(x,t.frame,s*(b+.032),.09,.034,.006,'#d07a16');
@@ -537,11 +541,24 @@
       kit.box(x,t.frame,s*(b+.034),.105,.10,.007,zinc());for(const [u,v] of [[-.036,-.034],[.036,-.034],[-.036,.034],[.036,.034]])bolt(kit,[x+u,t.frame+v,s*(b+.038)],[0,0,s]);
       for(const v of [-.066,.066])kit.box(x,t.frame+v,s*(b-.02),.09,.010,.115,zinc());
     }
+    // Bunks: planks in dark carpet, on two brackets each from the cross members.
+    if(bunk)for(const s of [-1,1]){
+      const {a,z,from,to,top}=bunk,n=[0,Math.cos(a),-s*Math.sin(a)],across=[0,Math.sin(a),s*Math.cos(a)],at=(x,d,o=0)=>[x,top(x)-n[1]*d+across[1]*o,s*z-n[2]*d+across[2]*o];
+      kit.as(.97);kit.bar(at(from,.025),at(to,.025),.105,.046,CARPET,{flat:across,chamfer:.22});for(const x of [from-.0015,to+.0015])kit.box(x,at(x,.025)[1],at(x,.025)[2],.002,.030,.080,'#2a2d30',s*-a);
+      // The seam where the carpet meets, and its staples, are underneath.
+      kit.bar(at(from+.01,.0485),at(to-.01,.0485),.020,.003,'#26292b',{flat:across,ends:false});
+      for(const x of [L.keel[0].x,L.keel.at(-1).x]){
+        const p=at(x,.050),y=high(x)+.057,pz=s*(z+.022);
+        kit.bar([x,y-.04,pz],[x,p[1]-.012,pz],.052,.007,zinc(),{flat:[1,0,0]});kit.bar([x+.024,y-.04,pz-s*.022],[x+.024,p[1]-.012,pz-s*.022],.007,.046,zinc(),{flat:[1,0,0],ends:false});
+        kit.bar([x-.045,p[1]-.004,p[2]],[x+.045,p[1]-.004,p[2]],.085,.007,zinc(),{flat:across});for(const o of [-.026,.026])bolt(kit,[x+.03,p[1]-.010+across[1]*o,p[2]+across[2]*o],[0,-1,0],.007);
+        kit.box(x,y+.004,pz-s*.018,.09,.008,.075,zinc());for(const o of [-.028,.028])bolt(kit,[x+o,y+.011,pz-s*.036],[0,1,0],.008);
+      }
+    }
     // Rubber torsion axles: a square tube under the beams and trailing arms.
     const arm=b+.088;for(const x of t.axles){
-      kit.bar([x+.17,t.tyre+.005,-arm+.005],[x+.17,t.tyre+.005,arm-.005],.076,.076,zinc(),{flat:[1,0,0],chamfer:.22});
+      kit.bar([x+.17,t.tyre+.005,-arm+.005],[x+.17,t.tyre+.005,arm-.005],light?.058:.076,light?.058:.076,zinc(),{flat:[1,0,0],chamfer:.22});
       for(const s of [-1,1]){
-        kit.box(x+.17,t.frame-.064,s*b,.20,.009,.10,zinc());for(const d of [-.075,.075])kit.box(x+.17+d,t.frame-.072,s*b,.02,.012,.02,'#6d7477');
+        kit.box(x+.17,t.frame-deep-.004,s*b,.20,.009,.10,zinc());for(const d of [-.075,.075])kit.box(x+.17+d,t.frame-deep-.012,s*b,.02,.012,.02,'#6d7477');
         kit.bar([x+.205,t.tyre+.005,s*arm],[x-.035,t.tyre,s*arm],.032,.084,zinc());
         kit.as(.6,.4);kit.place(new kit.T.CylinderGeometry(.118,.112,.040,20),'#4a5053',x,t.tyre,s*(arm+.036),Math.PI/2);
         kit.as(.7);kit.rod([x+.06,t.tyre-.05,s*(arm-.02)],[x+.17,t.frame-.10,s*(b-.05)],.007,'#1a1c1d',5);
@@ -557,22 +574,25 @@
     }
     // Drawbar plates, the housing of the overrun brake, its boot and the coupling.
     const y=high(nose),w=wide(nose);
-    for(const d of [-.064,.064])kit.box(nose-.16,y+d,0,.40,.008,.30,zinc());
-    kit.as(.55,.45);kit.block(nose+.075,py+.012,0,.31,.125,.135,'#7a8285',{r:.025});for(const d of [-.045,.12])for(const s of [-1,1])bolt(kit,[nose+d,py+.052,s*.069],[0,0,s]);
+    for(const d of [-deep-.004,deep+.004])kit.box(nose-(light?.11:.16),y+d,0,light?.28:.40,.008,light?.21:.30,zinc());
+    const hx=t.hitch.x;
+    if(light)kit.bar([nose-.34,py-.002,0],[hx-.06,py+.018,0],.060,.060,zinc(),{chamfer:.14});
+    else{kit.as(.55,.45);kit.block(nose+.075,py+.012,0,.31,.125,.135,'#7a8285',{r:.025});for(const d of [-.045,.12])for(const s of [-1,1])bolt(kit,[nose+d,py+.052,s*.069],[0,0,s]);
     kit.as(.85);const ribs=[];for(let i=0;i<=14;i++)ribs.push(new kit.T.Vector2(i%2?.031:.045,i/14*.155));kit.place(new kit.T.LatheGeometry(ribs,14),'#141617',nose+.225,py+.018,0,0,0,-Math.PI/2);
-    const hx=t.hitch.x;kit.as(.40,.70);kit.rod([nose+.37,py+.018,0],[hx-.12,py+.022,0],.027,'#8b9396',12);
+    kit.as(.40,.70);kit.rod([nose+.37,py+.018,0],[hx-.12,py+.022,0],.027,'#8b9396',12);}
     loft(kit,[{y:py-.028,x:hx-.010,a:.052,b:.040,p:2.6},{y:py-.020,x:hx-.012,a:.060,b:.048,p:2.8},{y:py+.016,x:hx-.016,a:.062,b:.046,p:2.8},{y:py+.034,x:hx-.022,a:.056,b:.038,p:2.6},{y:py+.044,x:hx-.030,a:.040,b:.026,p:2.4}],'#30363a',{sides:20});
     kit.bar([hx-.17,py+.022,0],[hx-.055,py+.020,0],.062,.052,'#30363a',{chamfer:.3});kit.bar([hx-.035,py+.050,0],[hx-.150,py+.074,0],.034,.016,'#30363a');kit.as(.6);kit.bar([hx-.125,py+.072,0],[hx-.225,py+.088,0],.036,.024,'#a81d1b',{chamfer:.35});
-    kit.as(.44,.70);kit.block(nose-.02,py+.035,.128,.085,.075,.075,ZINC[1],{r:.012});
+    if(light){for(const d of [-.13,-.075])for(const s of [-1,1])bolt(kit,[hx+d-.06,py+.020,s*.033],[0,0,s]);}
+    kit.as(.44,.70);kit.block(nose-.02,py+.035,light?.085:.128,.085,.075,.075,ZINC[1],{r:.012});
     // Hand brake lying down, and its rod back to the axles.
-    kit.as(.45,.6);kit.bar([nose+.10,py+.07,-.045],[nose-.20,py+.205,-.045],.010,.032,'#7d8588');kit.as(.7);kit.bar([nose-.18,py+.196,-.045],[nose-.31,py+.255,-.045],.026,.034,GRIP,{chamfer:.35});
-    kit.as(.45,.6);kit.rod([nose-.05,t.frame-.045,0],[rear+.25,t.frame-.072,0],.006,'#838b8e',5);for(const x of t.axles)kit.box(x+.27,t.frame-.072,0,.02,.05,.16,'#7d8588');
+    if(!light){kit.as(.45,.6);kit.bar([nose+.10,py+.07,-.045],[nose-.20,py+.205,-.045],.010,.032,'#7d8588');kit.as(.7);kit.bar([nose-.18,py+.196,-.045],[nose-.31,py+.255,-.045],.026,.034,GRIP,{chamfer:.35});
+    kit.as(.45,.6);kit.rod([nose-.05,t.frame-.045,0],[rear+.25,t.frame-.072,0],.006,'#838b8e',5);for(const x of t.axles)kit.box(x+.27,t.frame-.072,0,.02,.05,.16,'#7d8588');}
     // Light cable along the beams.
     kit.as(.8);for(const s of [-1,1]){kit.rod([nose,y+.045,s*(w-.037)],[bend,t.frame+.045,s*(b-.037)],.006,'#101213',4);kit.rod([bend,t.frame+.045,s*(b-.037)],[tail,t.frame+.045,s*(b-.037)],.006,'#101213',4);}
     winchPost(kit,t,L,zinc);
     // The cables that hang by the ball: safety chain, breakaway wire, lamp lead.
-    kit.as(.35,.8);const chain=hang([nose+.20,py-.055,.055],[hx+.035,py-.075,.022],.075,20);for(let i=0;i<chain.length-1;i++){const p=chain[i],q=chain[i+1];kit.place(new kit.T.TorusGeometry(.0115,.0038,3,7),'#8f979a',(p[0]+q[0])/2,(p[1]+q[1])/2,(p[2]+q[2])/2,i%2?.6:.6+Math.PI/2,0,Math.atan2(q[1]-p[1],q[0]-p[0]),1.75,1,1);}
-    kit.as(.6);pipe(kit,hang([nose+.18,py-.02,-.071],[hx+.030,py-.070,-.020],.050,7),.0045,'#a3201c',{round:.03,sides:5,caps:false});
+    kit.as(.35,.8);const chain=hang([nose+.20,py-(light?.022:.055),light?.034:.055],[hx+.035,py-.075,.022],.075,20);for(let i=0;i<chain.length-1;i++){const p=chain[i],q=chain[i+1];kit.place(new kit.T.TorusGeometry(.0115,.0038,3,7),'#8f979a',(p[0]+q[0])/2,(p[1]+q[1])/2,(p[2]+q[2])/2,i%2?.6:.6+Math.PI/2,0,Math.atan2(q[1]-p[1],q[0]-p[0]),1.75,1,1);}
+    if(!light){kit.as(.6);pipe(kit,hang([nose+.18,py-.02,-.071],[hx+.030,py-.070,-.020],.050,7),.0045,'#a3201c',{round:.03,sides:5,caps:false});}
     kit.as(.8);const lead=hang([nose+.02,py+.078,.045],[hx-.19,py+.062,.052],.012,4).concat(hang([hx-.12,py+.02,.072],[hx+.040,py-.055,.050],.045,5));pipe(kit,lead,.0075,'#101213',{round:.05,sides:6});kit.rod([hx+.030,py-.062,.052],[hx+.085,py-.045,.095],.017,'#1b1e20',8);
   }
   const WAIST=.050,ROCKER=.135;
@@ -584,10 +604,12 @@
   }
   // The post on the drawbar: winch frame, stop for the bow and a strut.
   function winchPost(kit,t,L,zinc){
-    const {x,y}=t.winch,px=x+.125,base=L.high(px)+.062,w=L.wide(px);
-    kit.box(px-.02,base+.004,0,.24,.009,w*2+.09,zinc());for(const d of [-.085,.085])for(const s of [-1,1]){bolt(kit,[px-.02+d,base+.012,s*(w+.052)],[0,1,0]);kit.rod([px-.02+d,base-.15,s*(w+.052)],[px-.02+d,base+.02,s*(w+.052)],.006,'#8c9497',5);}
-    for(const s of [-1,1])kit.box(px-.02,base-.135,s*w,.23,.008,.125,zinc());
-    kit.bar([px,base,0],[px,t.stop.y+.055,0],.070,.070,zinc(),{chamfer:.16});kit.bar([px+.02,y-.20,0],[px+.42,L.high(px+.42)+.055,0],.045,.045,zinc());
+    const {x,y}=t.winch,px=x+.125,base=L.high(px)+L.deep+.002,w=L.wide(px);
+    // Where the beams stand apart a tube carries the post, and another its strut.
+    const foot=px+(L.light?.55:.42);if(L.light){const wide=L.wide(foot);kit.bar([px,base-.018,-w-.03],[px,base-.018,w+.03],.070,.050,zinc(),{flat:[1,0,0]});kit.bar([foot,L.high(foot)+.004,-wide+.02],[foot,L.high(foot)+.004,wide-.02],.050,.050,zinc(),{flat:[1,0,0],ends:false});for(const s of [-1,1])for(const d of [-.022,.022])bolt(kit,[px+d,base+.008,s*w],[0,1,0],.009);}
+    else{kit.box(px-.02,base+.004,0,.24,.009,w*2+.09,zinc());for(const d of [-.085,.085])for(const s of [-1,1]){bolt(kit,[px-.02+d,base+.012,s*(w+.052)],[0,1,0]);kit.rod([px-.02+d,base-.15,s*(w+.052)],[px-.02+d,base+.02,s*(w+.052)],.006,'#8c9497',5);}
+    for(const s of [-1,1])kit.box(px-.02,base-.135,s*w,.23,.008,.125,zinc());}
+    kit.bar([px,base,0],[px,t.stop.y+.055,0],.070,.070,zinc(),{chamfer:.16});kit.bar([px+.02,y-.20,0],[foot,L.high(foot)+(L.light?.030:.055),0],.045,.045,zinc());
     // The frame of the winch, open towards the boat.
     kit.as(.42,.65);for(const s of [-1,1]){kit.box(x+.030,y-.012,s*.048,.150,.105,.005,'#8f989b');kit.box(x+.022,y+.050,s*.048,.10,.030,.005,'#8f989b');}
     kit.box(px-.040,y-.012,0,.006,.115,.13,zinc());kit.box(x+.02,y-.066,0,.13,.005,.10,'#8f989b');
@@ -659,7 +681,7 @@
   }
 
   /* The trailer, drawn from a set of numbers in SailingTow.TRAILERS. One or two
-     axles; `side` may be left out.
+     axles; `side` may be left out, and `bunks` takes its place: {z,from,to}.
      set: spin as for the car. rollers: rolled as by a boat moving ahead. winch:
      angle of the crank. strap: {from,to,slack} in the trailer's frame, or
      nothing when it is off. slack: how far the middle hangs down, in metres. */
@@ -680,8 +702,8 @@
       kit.rod([0,.86,0],[0,.90,0],.011,'#7f888b',7);kit.bar([0,.895,0],[-.115,.905,0],.022,.008,'#9aa3a6');kit.as(.6);kit.rod([-.11,.90,0],[-.11,.985,0],.013,GRIP,8);
     },'jockey');support.position.set(jx,0,.155);
     const lash=part(kit=>{for(const s of [-1,1]){
-      const {x,y,z}=t.straps||{x:0,y:.3,z:.5},a=[t.seat.x+x,t.seat.y+y,s*z],b=[a[0]-.16,t.frame+.064,s*(L.b+.034)],at=q=>a.map((v,k)=>mix(v,b[k],q)),out=[0,.12,s];
-      kit.as(.85);kit.bar(a,b,.050,.004,TIE,{flat:[1,0,0]});kit.bar(b,[b[0],t.frame-.068,s*(L.b+.036)],.050,.004,TIE,{flat:[1,0,0]});kit.as(.4,.75);kit.bar([b[0],t.frame-.066,s*(L.b+.040)],[b[0],t.frame-.066,s*(L.b-.045)],.045,.006,'#8f989b',{flat:[1,0,0]});
+      const {x,y,z}=t.straps||{x:0,y:.3,z:.5},a=[t.seat.x+x,t.seat.y+y,s*z],b=[Math.max(a[0]-.16,t.tail+.20),t.frame+L.deep+.004,s*(L.b+.034)],at=q=>a.map((v,k)=>mix(v,b[k],q)),out=[0,.12,s];
+      kit.as(.85);kit.bar(a,b,.050,.004,TIE,{flat:[1,0,0]});kit.bar(b,[b[0],t.frame-L.deep-.008,s*(L.b+.036)],.050,.004,TIE,{flat:[1,0,0]});kit.as(.4,.75);kit.bar([b[0],t.frame-L.deep-.006,s*(L.b+.040)],[b[0],t.frame-L.deep-.006,s*(L.b-.045)],.045,.006,'#8f989b',{flat:[1,0,0]});
       const p=at(.62),q=at(.82),o=.012;kit.bar(p.map((v,k)=>v+out[k]*o),q.map((v,k)=>v+out[k]*o),.066,.022,'#9aa3a6',{flat:[1,0,0]});kit.bar(at(.60).map((v,k)=>v+out[k]*.026),at(.74).map((v,k)=>v+out[k]*.030),.058,.014,'#23282a',{flat:[1,0,0]});
       kit.place(new T.TorusGeometry(.024,.006,6,12),'#9aa3a6',a[0],a[1]+.012,a[2],0,.2);
     }},'lashings');
