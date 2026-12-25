@@ -154,7 +154,7 @@ class FoamMap{
           else{
             vec2 v=raceAt(place-.5*dt*here.xy).xy;float e=.30;
             float opens=(raceAt(place+vec2(e,0.)).x-raceAt(place-vec2(e,0.)).x+raceAt(place+vec2(0.,e)).y-raceAt(place-vec2(0.,e)).y)/(2.*e);
-            old=lies(q-v*dt);old.xy*=opens>0.?max(.8,1.-1.3*opens*dt):min(1.1,1.-.5*opens*dt);
+            old=lies(q-v*dt);old.xy*=opens>0.?max(.62,1.-3.2*opens*dt):min(1.1,1.-.5*opens*dt);
           }
           gl_FragColor=min(old,vec4(1.2))*pow(fade,speed);`)}));
     this.carry.frustumCulled=false;this.carry.visible=false;
@@ -404,13 +404,17 @@ class FoamMap{
       const half=w(stern+.2),tear=smooth(2.0,4.6,V)*upright,now=at(stern,0),churn=Math.max(smooth(.5,3.6,V),.24*smooth(.3,.9,V))*upright,dead=Math.max(churn,.8*smooth(.25,1.1,V)*upright);
       const from=trail.stern&&Math.hypot(now.x-trail.stern.x,now.z-trail.stern.z)<3?trail.stern:now,turn={x:a.rx,z:-a.ry},dir=trail.dir||turn;
       this.band([[from,dir],[now,turn],[at(stern+.4,0),turn]].map(([c,d])=>({a:{x:c.x-d.x*(half+.35),z:c.z-d.z*(half+.35)},b:{x:c.x+d.x*(half+.35),z:c.z+d.z*(half+.35)},amount:[0,0,.75*churn,dead]})),0);
-      // The white water goes on being made for a second behind her.
+      // The white water goes on being made for a second behind her. It lets go in
+      // rollers, now from one side and now from the other, at the beat of the wake
+      // behind any blunt body: a fifth of the speed over the breadth. Between two
+      // rollers there is little but open water and thin threads.
+      const beat=2*Math.PI*.2*V/(2*half);
       if(tear>.02)for(const side of [-1,1]){
         const rows=[];
         for(let i=0;i<=7;i++){
-          const back=i*V*.17,then=t-back/V,wander=.20*Math.sin(then*1.9+side*2)+.13*Math.sin(then*4.3+side),gust=.74+.26*Math.sin(then*2.7+side*1.3)*Math.sin(then*1.1+side);
-          const power=tear*gust*(1-(i/7)**2),z=half-.45*Math.min(1,back/2)+wander;
-          rows.push({a:at(stern+.2-back,side*(z-.62)),b:at(stern+.2-back,side*(z+.50)),amount:[power,.95*power,tear*(1-i/9),0]});
+          const back=i*V*.17,then=t-back/V,turned=beat*then+(side>0?Math.PI:0)+.8*Math.sin(.41*beat*then),roll=.5+.5*Math.sin(turned),lump=.5+.25*(Math.sin(4.7*beat*then+side*1.9)+Math.sin(7.9*beat*then-side*2.3+1.4*roll));
+          const gust=.14+.78*smooth(.25,.88,.42*roll+.58*lump),power=tear*gust*(1-(i/7)**2),z=half-.45*Math.min(1,back/2)+.13*half*Math.cos(turned)+.12*Math.sin(then*4.3+side);
+          rows.push({a:at(stern+.2-back,side*(z-.30-.55*gust)),b:at(stern+.2-back,side*(z+.16+.46*gust)),amount:[power,power*(.25+.55*gust),tear*(1-i/9)*(.55+.45*gust),0]});
         }
         this.band(rows,1);
       }
@@ -424,7 +428,7 @@ class FoamMap{
     for(const q of race.lengths.items){
       if(!(q.life>0)||q.up<.08||q.v<.12)continue;
       const wild=q.up*smooth(.25,2.2,q.v),air=limit(q.air/(q.b*(q.v+q.V))/.20),white=q.up*smooth(.35,2.6,q.v)*air;
-      this.disc(q.x-D.x,-q.y-D.z,.80*q.b,[.26*white,.36*white,.75*wild,.8*q.up*smooth(.12,.8,q.v)],q.seed*6.283,1.5);
+      this.disc(q.x-D.x,-q.y-D.z,.80*q.b,[.10*white,.20*white,.75*wild,.8*q.up*smooth(.12,.8,q.v)],q.seed*6.283,1.5);
     }
   }
 }

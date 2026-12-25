@@ -41,7 +41,7 @@ Uden en offentlig adresse bruger en lokal HTTP-side WebSocket på samme værtsna
 2. Sæt `TACK_LIVE_AUTHORITY=browser` i Render-miljøet eller i tjenestens startkommando for at bruge gratisversionen. Kontrollér `https://<server>/health` og gennemfør en rigtig WebSocket-oprettelse med `node scripts/smoke-live.cjs wss://<server> https://tack-sailing-simulator.vercel.app`. Svaret viser serverbuild, protokol og verdensversion. Smoke-prøven opretter og lukker en lobby.
 3. Sæt `VITE_REALTIME_URL=wss://<server>` i Vercel **Production** og **Preview**. Byg og deploy på ny. `dist/assets/config.js` i den byggede version skal indeholde adressen. Brug spillets **Sejl sammen** fra den publicerede adresse til den afsluttende prøve.
 
-`render.yaml` vælger én gratis instans. Med `TACK_LIVE_AUTHORITY=browser` er der fire spillerpladser. Tjenesten udgives manuelt i Render (`autoDeployTrigger: "off"`), så en ændring i `server/` virker først online efter et nyt deploy der. En gratis instans kan gå i dvale efter inaktivitet, og næste opstart kan tage omkring et minut. [Render om WebSocket og TLS](https://render.com/docs/websocket) · [Render om Free-instansers dvale](https://render.com/docs/free) · [Vercel om miljøvariabler](https://vercel.com/docs/environment-variables)
+`render.yaml` vælger én gratis instans. Med `TACK_LIVE_AUTHORITY=browser` er der fire spillerpladser. Tjenesten udgives manuelt i Render (`autoDeployTrigger: "off"`), så en ændring i `server/` virker først online efter et nyt deploy der. Et nyt kort kræver ikke et nyt deploy: tjenesten giver kun beskeder videre, og alle i lobbyen skal blot have samme kort som værten. En gratis instans kan gå i dvale efter inaktivitet, og næste opstart kan tage omkring et minut. [Render om WebSocket og TLS](https://render.com/docs/websocket) · [Render om Free-instansers dvale](https://render.com/docs/free) · [Vercel om miljøvariabler](https://vercel.com/docs/environment-variables)
 
 `TACK_WEB_ORIGINS` kan afgrænse forbindelser til en kommasepareret liste af de godkendte frontendadresser. Med en tom liste kan Production og genererede Preview-adresser forbinde. `TACK_TRUST_PROXY=1` er til brug bag hostingmiljøets proxy. Serveren logger lobby- og spiller-id’er, oprettelse, tilslutning, afbrydelse, fejl og værtskift. Genforbindelsesnøgler behandles gennem WebSocket-forbindelsen og browserens sessionslager.
 
@@ -391,7 +391,7 @@ Der er ingen trin og ingen bestemt rækkefølge. Bil, trailer, surringer, strop,
 
 Knapperne i panelet gør det samme. **Direkte i vandet** og **Sæt tilbage** virker altid. **Tip** og **Hjælpelinjer** kan slås fra.
 
-På **Let** holder spillet traileren lige, når bilen bakker, og ← → siger, hvor traileren skal hen. På **Realistisk** er der ingen hjælp: Traileren går modsat rattet.
+På **Let** holder spillet traileren lige, når bilen bakker, og ← → siger, hvor traileren skal hen. På **Svær** er der ingen hjælp: Traileren går modsat rattet.
 
 Hvert hjul har sin egen vægt og sit eget greb: 0,80 på tør beton, 0,45 på våd og 0,25, hvor der gror alger. Firehjulstrækket slår til på rampen. Accelerationen, affjedringen og grebet er skøn for en almindelig europæisk pickup; de er ikke målt på en bestemt bil.
 

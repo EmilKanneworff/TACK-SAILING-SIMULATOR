@@ -36,6 +36,17 @@ test('the ferry leaves foam at stem, side and stern, more the faster she goes',a
     expect(run.beside,'clear water beside her').toEqual([0,0,0,0]);
   }
 });
+test('the white water at her stern lets go in rollers, now from one side and now from the other',async({page})=>{
+  await page.goto(game);await page.waitForFunction(()=>window.SAILING_GAME);await page.evaluate(drive);
+  const sides=await page.evaluate(()=>ferryRun(4.3,{then:({step,read,box})=>{
+    const seen=[];for(let i=0;i<48;i++){step(15);read();seen.push([box(-10,-8,-3,-.9),box(-10,-8,.9,3)].map(side=>side[1]));}return seen;}}));
+  const of=k=>sides.map(v=>v[k]),mean=v=>v.reduce((a,b)=>a+b)/v.length,[port,starboard]=[of(0),of(1)],a=mean(port),b=mean(starboard);
+  const together=mean(sides.map(([x,y])=>(x-a)*(y-b)))/Math.sqrt(mean(port.map(x=>(x-a)**2))*mean(starboard.map(y=>(y-b)**2)));
+  console.log(JSON.stringify({a,b,together,port:[Math.min(...port),Math.max(...port)],starboard:[Math.min(...starboard),Math.max(...starboard)]}));
+  for(const side of [port,starboard]){expect(Math.max(...side)).toBeGreaterThan(.35);expect(Math.min(...side)).toBeLessThan(.5*Math.max(...side));}
+  // Over a while neither side has more, and one is not the picture of the other.
+  expect(Math.abs(a-b)).toBeLessThan(.3*Math.max(a,b));expect(together).toBeLessThan(.4);
+});
 test('foam stays in the water where it was made, drifts with the current and fades',async({page})=>{
   await page.goto(game);await page.waitForFunction(()=>window.SAILING_GAME);await page.evaluate(drive);
   const result=await page.evaluate(()=>ferryRun(4,{current:.5,then:({s,step,read,box,map})=>{
