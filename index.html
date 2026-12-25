@@ -1922,6 +1922,27 @@ class SailingScene {
       uniform float wakeBreak;varying vec3 vWorld;varying vec2 vSlope;varying float vCurvature,vWake,vSpread;
       ${this.skyProjection}
       float hashWater(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
+      #ifdef TACK_RACE
+      // Bubbles of water in a boil, seen from above. Each comes up at a place and a
+      // moment of its own. The slope, the rim it pushes the foam to, its smooth top.
+      vec4 boils(vec2 p,float size,float pace,vec2 run){
+        vec2 q=p/size,home=floor(q);vec4 sum=vec4(0.);
+        for(int j=-1;j<=1;j++)for(int i=-1;i<=1;i++){
+          vec2 cell=home+vec2(float(i),float(j));float seed=hashWater(cell),beat=time*pace*(.7+.6*seed)+seed*17.,n=floor(beat),t=beat-n;
+          float a=hashWater(cell+n*7.3+1.7),b=hashWater(cell.yx+n*3.1+9.2);
+          vec2 d=q-cell-.5-.62*(vec2(a,b)-.5)-clamp(run*.16/size,-.35,.35)*(t-.5);
+          float R=(.24+.30*a*b+.12*seed)*(.45+.75*sqrt(t)),up=smoothstep(0.,.16,t)*(1.-smoothstep(.40,1.,t)),r=length(d)/R;
+          if(r<1.6){
+            float side=max(0.,1.-r*r);
+            sum.xy-=d/R*side*up*.62;
+            float rim=(r-1.05)/.20;sum.z=max(sum.z,up*exp(-rim*rim));sum.w=max(sum.w,up*(1.-smoothstep(.60,1.,r)));
+          }
+        }
+        return sum;
+      }
+      #else
+      vec4 boils(vec2 p,float size,float pace,vec2 run){return vec4(0.);}
+      #endif
       // Below about a metre and a half a second the air only strokes the surface
       // and the water stays glassy. Above that the wavelets rise quickly.
       float rippleSlope(float speed){
@@ -2111,12 +2132,24 @@ class SailingScene {
         // The race of a propeller. Its domes stand up as smooth, glassy backs, and
         // the air it has dragged down shines pale green from under the surface.
         float glassy=0.,cloud=0.,bubbles=0.;vec2 heave=vec2(0.),run=vec2(0.);
+        float popping=0.;
         if(raceFrame.w>0.&&distanceToEye<190.){
           vec4 race=raceAt(vWorld.xz);bubbles=race.w;cloud=1.-exp(-bubbles);run=race.xy;
           if(abs(race.z)>.0004||race.w>.01){
             float e=max(.14,.6*raceFrame.w);
             heave=vec2(raceAt(vWorld.xz+vec2(e,0.)).z-raceAt(vWorld.xz-vec2(e,0.)).z,raceAt(vWorld.xz+vec2(0.,e)).z-raceAt(vWorld.xz-vec2(0.,e)).z)/(2.*e);
-            glassy=smoothstep(.006,.05,race.z);
+            glassy=smoothstep(.004,.03,race.z);
+          }
+          // Where it runs hard at the surface the water boils: round bubbles of
+          // water come up, spread, meet and are gone again within a second.
+          float hard=smoothstep(.10,.9,length(run))*smoothstep(.02,.22,cloud)*(1.-smoothstep(38.,75.,distanceToEye));
+          if(hard>.01){
+            // No bubble is quite round: the eddies pull each out of shape.
+            vec2 bent=tornWater(vWorld.xz+vec2(time*.21,0.),2.9,0.).zw*.13;
+            vec4 boil=boils(vWorld.xz+bent,1.15,1.05,run);
+            if(waterDetail>.6)boil+=.8*boils(vWorld.zx+7.7+bent.yx*.7,.52,1.7,run.yx).yxzw;
+            heave+=hard*boil.xy;popping=hard*min(1.,boil.w);glassy=max(glassy,.85*popping);
+            laid.xy=max(laid.xy*(1.-.80*popping),hard*vec2(.34,.48)*min(1.,boil.z));
           }
         }
         churned=churned||bubbles>.004;

@@ -114,11 +114,12 @@ class Race{
     }
     this.live=live;this.count=count;
   }
-  // Water that comes up at w metres a second stands w²/2g above the sea.
+  // Water that comes up spreads at once, so it stands only a hand's breadth above
+  // the sea. Most of the boiling is the small bubbles of water the sea draws itself.
   dome(q,w,size,across,along,splash=0){
     const last=limit(1.7*size/Math.max(.2,w),.45,3.2),R=Math.max(.12,size);
     const d=this.domes.add({x:q.x-q.uy*across+q.ux*along,y:q.y+q.ux*across+q.uy*along,vx:(q.ux*q.v+q.wx)*.62,vy:(q.uy*q.v+q.wy)*.62,w,R,last,life:last*2.6,
-      seed:this.random(),spin:(this.random()-.5)*1.5,high:Math.min(.36*R,1.7*w*w/(2*G)),white:limit(smooth(.06,1.,w*w/(G*R*.5))*(.05+.95*limit(q.air/(q.b*(q.v+q.V))/.22))+.35*splash)});
+      seed:this.random(),spin:(this.random()-.5)*1.5,high:Math.min(.09*R,.10,.8*w*w/(2*G)),white:limit(smooth(.06,1.,w*w/(G*R*.5))*(.05+.95*limit(q.air/(q.b*(q.v+q.V))/.22))+.35*splash)});
     this.born?.(d);
   }
   clear(){for(const q of [...this.lengths.items,...this.domes.items])q.life=0;this.live=0;}
