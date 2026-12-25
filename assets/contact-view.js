@@ -54,6 +54,7 @@ function update(world,states,on){
  const s=states[0];
  for(const q of C.shapesNear(s.x,s.y))if(Math.hypot(q.x-s.x,q.y-s.y)<q.reach+45)solid(q,-4,s);
  for(const q of C.marksOf(s))solid(q,-4,s);
+ if(s.tow)for(const q of C.recordOf(s).rig||[])solid(q,-4,s);
  for(const q of states)if(Math.hypot(q.x-s.x,q.y-s.y)<150)boat(q);
  // Pushes stay in sight for half a second, or they would be gone before one saw them.
  for(const q of log.splice(0))kept.push({...q,at:performance.now()});
