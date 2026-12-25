@@ -489,3 +489,34 @@ test('Ultra keeps light brighter than white, High writes straight to the screen'
   // The same exposure, not a brighter or darker game.
   expect(Math.abs(result.ultra.mean / result.high.mean - 1)).toBeLessThan(.15);
 });
+
+test('the frame limit holds, the meter is optional, and Auto starts where it ended', async ({ page }) => {
+  await page.addInitScript(() => { if (!localStorage.getItem('fri-vind.settings.v3')) localStorage.setItem('fri-vind.settings.v3', JSON.stringify({ personal: { quality: 'auto', autoLevel: { tier: 'low', detail: 1 }, volume: 0 } })); });
+  await page.goto(game);
+  await page.waitForFunction(() => window.SAILING_GAME);
+  expect(await page.evaluate(() => SAILING_GAME.performanceBudget)).toMatchObject({ tier: 'low', cpuDetail: 1 });
+  await expect(page.locator('#performanceMeter')).toBeHidden();
+  await page.click('#startButton');
+  const pictures = limit => page.evaluate(async limit => {
+    const choose = (id, value) => { const field = document.getElementById(id); field.value = value; field.dispatchEvent(new Event('change', { bubbles: true })); };
+    choose('fpsLimit', limit); choose('meterSetting', limit === '30' ? 'on' : 'off');
+    const { scene } = SAILING_GAME, update = scene.update; let drawn = 0, now = performance.now();
+    scene.update = () => { drawn++; };
+    // Frames come from the test's own clock: 60 a second for four seconds.
+    const request = window.requestAnimationFrame; let next = null;
+    window.requestAnimationFrame = callback => callback.name === 'frame' ? (next = callback, 0) : request.call(window, callback);
+    await new Promise(done => setTimeout(done, 80));
+    const from = SAILING_GAME.state.time; drawn = 0;
+    for (let i = 0; i < 240; i++) { now += 1000 / 60; const call = next; next = null; call(now); }
+    const sailed = SAILING_GAME.state.time - from;
+    scene.update = update; window.requestAnimationFrame = request; request.call(window, next);
+    return { drawn, sailed };
+  }, limit);
+  const half = await pictures('30'), full = await pictures('0');
+  expect(half.drawn).toBeGreaterThan(117); expect(half.drawn).toBeLessThan(124); expect(full.drawn).toBeGreaterThan(236);
+  // The boat sails the same time however many pictures are drawn.
+  expect(half.sailed).toBeCloseTo(4, 1); expect(full.sailed).toBeCloseTo(4, 1);
+  await expect(page.locator('#performanceMeter')).toBeHidden();
+  const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('fri-vind.settings.v3')).personal);
+  expect(saved).toMatchObject({ fpsLimit: 0, meter: false });
+});

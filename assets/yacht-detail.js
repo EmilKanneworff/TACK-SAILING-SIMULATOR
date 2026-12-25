@@ -486,7 +486,7 @@
         position.setXYZ(index++,x+(i===0?-.03*(1-up):0),-drop+(h+drop)*up**1.05+(1-round)*-.012,side*width);
       }
     }
-    position.needsUpdate=true;y.bag.geometry.computeVertexNormals();y.bagTop=t=>[-.17-t*(L-.42),.86-.52*t**.85];
+    position.needsUpdate=true;global.SailingGraphics.smoothNormals(y.bag.geometry);y.bagTop=t=>[-.17-t*(L-.42),.86-.52*t**.85];
   }
   function jacks(scene,s){
     const y=scene.yacht,m=scene.model;if(!y.jacks.visible)return;

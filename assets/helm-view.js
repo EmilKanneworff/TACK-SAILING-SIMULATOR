@@ -88,7 +88,7 @@
       // The hint stays until the player has moved a sheet.
       if(hands&&this.line)this.touched=true;
       if(!this.touched&&this.line)setText(this.hint,'Træk i '+(line!=='main'?'sejlet':this.P.configFor(state).rigidWing?'vingen':'bommen'));
-      const show=!this.touched&&!!this.line&&!!this.box.offsetWidth;if(this.hint.hidden===show)this.hint.hidden=!show;
+      const show=!this.touched&&!!this.line;if(this.hint.hidden===show)this.hint.hidden=!show;
       this.draw(state,range,engine&&!board?shaft:null,board?0:bow,board);
     }
     draw(state,range,shaft,bow,board){

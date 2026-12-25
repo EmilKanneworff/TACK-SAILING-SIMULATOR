@@ -152,3 +152,21 @@ test('run ashore at full speed she stops in the sand and is not thrown about', (
     between(fastest / KNOT, 45, 74, 'greatest speed in knots');
   }
 });
+
+test('she rides over the waves, and does not run her bow into them', () => {
+  // Against a rough sea and with it, at a third, two thirds and all of the lever.
+  let under = 0, steps = 0, deepest = 0, over = 0;
+  for (const seed of [4, 9]) for (const way of [0, Math.PI]) for (const throttle of [.35, .7, 1]) {
+    const env = { ...calm, speed: 8, gusts: .2, waveHeight: .7, chop: .7, seed }, s = jet({ x: 300 * seed }, env);
+    drive(s, dt, {}, { env }); const course = Math.atan2(-s.wind.vy, -s.wind.vx) + way; s.theta = course;
+    for (let i = 0; i < 18 * 60; i++) {
+      const off = Math.atan2(Math.sin(s.theta - course), Math.cos(s.theta - course));
+      drive(s, dt, { throttle }, { env, steer: Math.max(-1, Math.min(1, off * 2)) });
+      if (i < 5 * 60) continue;
+      const deep = sim.physics.waterContact(s, { x: 1.55, y: .50, z: 0 }, env).depth;
+      steps++; deepest = Math.max(deepest, deep); if (deep > .03) under++; if (s.capsized) over++;
+    }
+  }
+  assert.ok(under / steps < .01, 'the hood is under water ' + (under / steps * 100).toFixed(1) + ' % of the time');
+  assert.ok(deepest < .25, 'and never deep: ' + deepest.toFixed(2) + ' m'); assert.equal(over, 0, 'she stays upright');
+});

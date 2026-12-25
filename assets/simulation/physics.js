@@ -573,28 +573,32 @@ const DEFAULT_ENV=Object.freeze({speed:5,direction:0,gusts:.20,waves:.35,autoBal
       // with depth.
       let part=-1,sum=0,quarter=0,sumX=0,sumY=0,quarterX=0,quarterY=0,sumRate=0,quarterRate=0,sumBend=0,quarterBend=0;
       let sumDown=0,quarterDown=0,rise=0,quarterRise=0,lift=0,quarterLift=0;
-      const close=()=>{
-        if(part<0)return;
-        const bend=band.bend[part],h=sum+bend*(sum*sum-quarter*quarter);
-        height+=weight*h;
-        if(!heightOnly){
-          waterVz+=weight*(rise+2*bend*(sumDown*rise-quarterDown*quarterRise));
-          waterAz+=weight*(2*bend*(rise*rise-quarterRise*quarterRise-sumDown*lift+quarterDown*quarterLift)-lift);
-          if(!cellOnly){
-            dx+=weight*(sumX+2*bend*(sum*sumX-quarter*quarterX));dy+=weight*(sumY+2*bend*(sum*sumY-quarter*quarterY));
-            velocity+=weight*(sumRate+2*bend*(sum*sumRate-quarter*quarterRate));
-            curvature+=weight*(sumBend+2*bend*(sum*sumBend-quarter*quarterBend+quarterX*quarterX+quarterY*quarterY-sumX*sumX-sumY*sumY));
+      // Sums that a closure writes to get a new number object for every write,
+      // so a part is closed inside the loop and the point's own sums wait here.
+      let speedX=waterVx,speedY=waterVy,pushX=waterAx,pushY=waterAy;
+      for(let i=start;;i++){
+        const w=i<end?band.terms[i]:null,local=w?.windSea?chop:swell,travel=w?.windSea?chopPath:swellPath;
+        const amplitude=w?w.amplitude*(w.windSea?windScale:waveScale):0,a=amplitude*local.v;
+        const driven=heightOnly||!w?0:w.amplitude*local.v*(w.windSea?windScaleRate:waveRate)+amplitude*(w.windSea?chopRate:swellRate);
+        if(w&&!a&&!driven)continue;
+        const kind=w?w.windSea?1:0:-1;
+        if(kind!==part&&part>=0){
+          const bend=band.bend[part],h=sum+bend*(sum*sum-quarter*quarter);
+          height+=weight*h;
+          if(!heightOnly){
+            waterVz+=weight*(rise+2*bend*(sumDown*rise-quarterDown*quarterRise));
+            waterAz+=weight*(2*bend*(rise*rise-quarterRise*quarterRise-sumDown*lift+quarterDown*quarterLift)-lift);
+            if(!cellOnly){
+              dx+=weight*(sumX+2*bend*(sum*sumX-quarter*quarterX));dy+=weight*(sumY+2*bend*(sum*sumY-quarter*quarterY));
+              velocity+=weight*(sumRate+2*bend*(sum*sumRate-quarter*quarterRate));
+              curvature+=weight*(sumBend+2*bend*(sum*sumBend-quarter*quarterBend+quarterX*quarterX+quarterY*quarterY-sumX*sumX-sumY*sumY));
+            }
+            if(transition){profileHeight+=h;profileDepth+=sumDown+bend*(sumDown*sumDown-quarterDown*quarterDown);}
           }
-          if(transition){profileHeight+=h;profileDepth+=sumDown+bend*(sumDown*sumDown-quarterDown*quarterDown);}
+          sum=quarter=sumX=sumY=quarterX=quarterY=sumRate=quarterRate=sumBend=quarterBend=sumDown=quarterDown=rise=quarterRise=lift=quarterLift=0;
         }
-        sum=quarter=sumX=sumY=quarterX=quarterY=sumRate=quarterRate=sumBend=quarterBend=sumDown=quarterDown=rise=quarterRise=lift=quarterLift=0;
-      };
-      for(let i=start;i<end;i++){
-        const w=band.terms[i],local=w.windSea?chop:swell,travel=w.windSea?chopPath:swellPath;
-        const amplitude=w.amplitude*(w.windSea?windScale:waveScale),a=amplitude*local.v;
-        const driven=heightOnly?0:w.amplitude*local.v*(w.windSea?windScaleRate:waveRate)+amplitude*(w.windSea?chopRate:swellRate);
-        if(!a&&!driven)continue;
-        if((w.windSea?1:0)!==part){close();part=w.windSea?1:0;}
+        if(!w)break;
+        part=kind;
         const {forwardX,forwardY}=w;
         const q=w.k*(x*forwardX+y*forwardY+travel.v)-w.omega*time+w.phase;waveAngle(q);
         const sin=trig[0],cos=trig[1];
@@ -621,17 +625,17 @@ const DEFAULT_ENV=Object.freeze({speed:5,direction:0,gusts:.20,waves:.35,autoBal
           sumBend+=a*sin*localK*localK;quarterBend+=a*cos*localK*localK;
           sumRate+=sin*driven-w.omega*a*cos;quarterRate+=cos*driven+w.omega*a*sin;
           const orbital=weight*a*sin*sideDecay;
-          waterVx+=orbital*gx*normalizer;waterVy+=orbital*gy*normalizer;
+          speedX+=orbital*gx*normalizer;speedY+=orbital*gy*normalizer;
         }
         // First-order incident pressure follows the horizontal acceleration
         // of the water particles. Its phase is independent of the hull.
         const acceleration=-weight*a*w.omega*cos*sideDecay*normalizer;
-        waterAx+=acceleration*gx;waterAy+=acceleration*gy;
+        pushX+=acceleration*gx;pushY+=acceleration*gy;
         sumDown+=verticalDecay*a*sin;quarterDown+=verticalDecay*a*cos;
         rise+=verticalDecay*(sin*driven-w.omega*a*cos);quarterRise+=verticalDecay*(cos*driven+w.omega*a*sin);
         lift+=w.omega*w.omega*verticalDecay*a*sin;quarterLift+=w.omega*w.omega*verticalDecay*a*cos;
       }
-      close();
+      waterVx=speedX;waterVy=speedY;waterAx=pushX;waterAy=pushY;
       return {height:profileHeight,depth:profileDepth};
     };
     if(blend===1)addBand(to,prepared.toBand,1);

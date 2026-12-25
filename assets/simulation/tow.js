@@ -1,8 +1,10 @@
-/* The pickup, the boat trailer, and the boat while she rests on it. SI units.
- * The car's own frame has its origin on the ground under the rear axle, the
- * trailer's on the ground between its axles: x forward, y up, z to the right.
- * Both are posed like a boat (x, y, heave, theta, pitch, heel), so points on
- * them are found the same way.
+/* The boat trailer behind the pickup, the boat while she rests on it, and what
+ * hands can do there. There are no steps: car, trailer, lashings, strap, winch,
+ * line, engines and boat each have a state of their own, and can be used at any
+ * time. What comes of it is left to the forces. SI units. The car itself is in pickup.js. The trailer's own
+ * frame has its origin on the ground between its axles: x forward, y up, z to the
+ * right. Car and trailer are posed like a boat (x, y, heave, theta, pitch, heel),
+ * so points on them are found the same way.
  */
 (function(install){
  if(typeof module!=='undefined'&&module.exports)module.exports=install;
@@ -11,35 +13,35 @@
 'use strict';
 const D=Math.PI/180,G=9.81,clamp=(x,a,b)=>Math.max(a,Math.min(b,x)),mix=(a,b,t)=>a+(b-a)*t,move=(a,b,d)=>a+clamp(b-a,-d,d);
 const smooth=(a,b,x)=>{const t=clamp((x-a)/(b-a),0,1);return t*t*(3-2*t);},wrap=a=>Math.atan2(Math.sin(a),Math.cos(a));
-// A double-cab pickup of the usual European size.
-const CAR={mass:2150,length:5.35,width:1.90,height:1.82,wheelbase:3.22,front:.92,rear:1.21,track:1.60,tyre:.385,steer:34*D,
- hitch:{x:-1.28,y:.48},cg:{x:1.55,y:.68},
- // Walking pace in reverse, a yard's pace ahead. The front wheels turn as
- // fast as two hands wind the steering wheel.
- ahead:4.2,astern:1.4,winding:24*D,unwinding:26*D,engine:9500,brakes:17000,rolling:.014};
+const {CAR,ground,axes,stand,pose:poseCar}=g.SailingPickup;
 // What each boat rides on. The seat is where the boat's own origin stands, so
 // that her keel lies on the rollers and her weight a little ahead of the axles.
 const TRAILERS={
- rib:{mass:690,hitch:{x:7.6,y:.48},axles:[.43,-.43],tyre:.33,tyreWidth:.20,track:2.10,width:2.36,tail:-2.35,frame:.44,
+ // Her own brakes work when the car holds back, and not astern.
+ rib:{mass:690,brakes:6000,ball:480,tilts:true,hitch:{x:7.6,y:.48},axles:[.43,-.43],tyre:.33,tyreWidth:.20,track:2.10,width:2.36,tail:-2.35,frame:.44,
   seat:{x:2.0,y:1.12},
   // Rollers under the keel, a pair on each side of it, and the stop at the bow.
   keel:[-2.1,-.6,1.0,2.6,4.2],roller:.62,side:{at:[-1.85,-.35],z:.62},stop:{x:6.22,y:1.42},
-  winch:{x:6.36,y:1.27},eye:{x:4.0,y:.17},straps:{x:-3.75,z:.98,y:.10},bow:4.72,beam:1.35},
+  winch:{x:6.36,y:1.27},eye:{x:4.0,y:.17},straps:{x:-3.75,z:.98,y:.10},bow:4.72,beam:1.35,flank:{at:[-2.4,2.4],y:.62,z:1.24}},
  // A light trailer with one axle. Two carpeted bunks take the side rollers' place.
- jetski:{mass:170,hitch:{x:3.8,y:.48},axles:[0],tyre:.29,tyreWidth:.155,track:1.46,width:1.64,tail:-1.55,frame:.38,
+ jetski:{mass:170,brakes:0,ball:90,hitch:{x:3.8,y:.48},axles:[0],tyre:.29,tyreWidth:.155,track:1.46,width:1.64,tail:-1.55,frame:.38,
   seat:{x:.46,y:.80},
   keel:[-1.2,-.4,.4],roller:.53,side:{at:[-1.05,-.05],z:.32},bunks:{z:.32,from:-1.35,to:.55},stop:{x:2.13,y:.89},
-  winch:{x:2.24,y:.84},eye:{x:1.66,y:.05},straps:{x:-1.79,z:.27,y:.03},bow:1.86,beam:.595}
+  winch:{x:2.24,y:.84},eye:{x:1.66,y:.05},straps:{x:-1.79,z:.27,y:.03},bow:1.86,beam:.595,flank:{at:[-1.1,1.0],y:.40,z:.56}}
 };
 // The angle between car and trailer where the corner of the tray meets the bow.
-const LOCK=62*D;
-// Rubber on concrete: dry, wet, and where the weed grows.
-const GRIP=[.80,.45,.25],grip=z=>mix(mix(GRIP[0],GRIP[1],smooth(.5,.15,z)),GRIP[2],smooth(.12,-.05,z));
-// A keel on rollers: stiff grease up on the dry, easy once they are wet.
-const ROLL={dry:.20,wet:.07};
+const LOCK=62*D,SHARP=38*D;
+// A keel on rollers. On the flat she stays until the car jerks or bumps, and on
+// the ramp nothing but the strap keeps her there.
+const ROLL={dry:.06,wet:.045};
+// The winch in the hand: how hard it pulls, as a share of her weight, how fast
+// it winds in and lets out, and the length of its strap.
+const WINCH={pull:.95,in:.42,out:.55,long:12};
+// How far a hand reaches: to hook on the strap, from the coupling to the ball,
+// to go aboard or ashore, and with a throwing line.
+const REACH={strap:9.6,ball:1.5,step:32,line:160};
 const slip=()=>g.SailingSlipway;
-const ground=(x,y)=>{const h=slip().height(x,y);return h>-Infinity?h:slip().top;};
-const axes=t=>({fx:Math.cos(t),fy:Math.sin(t),rx:Math.sin(t),ry:-Math.cos(t)});
+const gap=(p,q)=>Math.hypot(p.x-q.x,p.y-q.y);
 // A vector in the frame of a pose, out to the world and back.
 function turn(p,v){
  const ch=Math.cos(p.heel),sh=Math.sin(p.heel),cp=Math.cos(p.pitch),sp=Math.sin(p.pitch),a=axes(p.theta),uy=ch*v.y-sh*v.z,r=sh*v.y+ch*v.z,f=cp*v.x-sp*uy;
@@ -53,64 +55,93 @@ const at=(p,v)=>{const w=turn(p,v);return {x:p.x+w.x,y:p.y+w.y,z:p.heave+w.z};};
 const into=(p,w)=>unturn(p,{x:w.x-p.x,y:w.y-p.y,z:w.z-p.heave});
 const still=()=>({x:0,y:0,heave:0,theta:0,pitch:0,heel:0,vx:0,vy:0,heaveVelocity:0,omega:0,pitchRate:0,heelRate:0});
 
-// How a set of wheels stands on the ground.
-function stand(p,wheels){
- const a=axes(p.theta);let sum=0,left=0,right=0;
- for(const [x,z] of wheels){const h=ground(p.x+x*a.fx+z*a.rx,p.y+x*a.fy+z*a.ry);sum+=h;if(z<0)left+=h;else right+=h;}
- return {height:sum/wheels.length,lean:(left-right)/(wheels.length/2)};
-}
-function poseCar(car){
- const h=CAR.track/2,rear=stand(car,[[0,-h],[0,h]]),front=stand(car,[[CAR.wheelbase,-h],[CAR.wheelbase,h]]);
- car.heave=rear.height;car.pitch=Math.atan2(front.height-rear.height,CAR.wheelbase);car.heel=Math.atan2((rear.lean+front.lean)/2,CAR.track);
-}
-// The trailer hangs on the ball and stands on its wheels.
+// The trailer hangs on the ball and stands on its wheels. Let go, it stands on
+// its nose wheel. `lift` is how far a floating boat has raised it off the
+// ground, and `ease` what is left of a small move to its place on the ball.
 function poseTrailer(t){
- const T=TRAILERS[t.id],p=t.trailer,ball=at(t.car,{x:CAR.hitch.x,y:CAR.hitch.y,z:0}),a=axes(p.theta),h=T.track/2;
+ const T=TRAILERS[t.id],p=t.trailer,h=T.track/2,wheels=T.axles.flatMap(x=>[[x,-h],[x,h]]);
+ if(!t.hitched){
+  const a=axes(p.theta),feet=stand(p,wheels),nose=ground(p.x+(T.hitch.x-.4)*a.fx,p.y+(T.hitch.x-.4)*a.fy);
+  p.heave=feet.height+t.lift;p.heel=Math.atan2(feet.lean,T.track);p.pitch=Math.atan2(nose-feet.height,T.hitch.x-.4);return;
+ }
+ const ball=at(t.car,{x:CAR.hitch.x,y:CAR.hitch.y,z:0}),a=axes(p.theta);ball.x+=t.ease.x;ball.y+=t.ease.y;
  let run=T.hitch.x;
  for(let i=0;i<3;i++){
   p.x=ball.x-run*a.fx;p.y=ball.y-run*a.fy;
-  const feet=stand(p,T.axles.flatMap(x=>[[x,-h],[x,h]]));
-  p.heave=feet.height;p.heel=Math.atan2(feet.lean,T.track);
+  const feet=stand(p,wheels);
+  p.heave=feet.height+t.lift;p.heel=Math.atan2(feet.lean,T.track);
   p.pitch=Math.asin(clamp((ball.z-p.heave-T.hitch.y*Math.cos(p.pitch))/T.hitch.x,-.6,.6));
   run=T.hitch.x*Math.cos(p.pitch)-T.hitch.y*Math.sin(p.pitch);
  }
+ p.pitch+=t.ease.tip;
 }
-// Where the boat's origin is when she lies in her cradle, and how it moves.
+// Where the boat's origin is when she lies in her cradle, and how it moves. Just
+// made fast, she is drawn the last hand's breadth into place.
 function seat(t,s){
- const T=TRAILERS[t.id],p=t.trailer,q=turn(p,{x:T.seat.x,y:T.seat.y,z:0});
+ const T=TRAILERS[t.id],p=t.trailer,q=turn(p,{x:T.seat.x,y:T.seat.y,z:0}),e=t.settle;
  Object.assign(s,{x:p.x+q.x,y:p.y+q.y,heave:p.heave+q.z,theta:p.theta,pitch:p.pitch,heel:p.heel,omega:p.omega,pitchRate:p.pitchRate,heelRate:p.heelRate,
   vx:p.vx-p.omega*q.y,vy:p.vy+p.omega*q.x,heaveVelocity:p.heaveVelocity+p.pitchRate*T.seat.x});
+ if(e)for(const k in e)s[k]+=e[k];
 }
+// How far she is from her place in the cradle, and whether it is near enough
+// for the lashings to reach.
+function astray(t,s){
+ const T=TRAILERS[t.id],b=into(t.trailer,{x:s.x,y:s.y,z:s.heave}),p=t.trailer;
+ return {x:b.x-T.seat.x,y:b.y-T.seat.y,z:b.z,turn:wrap(s.theta-p.theta),pitch:s.pitch-p.pitch,heel:s.heel-p.heel};
+}
+const inPlace=q=>Math.abs(q.x)<.16&&Math.abs(q.y)<.22&&Math.abs(q.z)<.24&&Math.abs(q.turn)<9*D&&Math.abs(q.pitch)<9*D&&Math.abs(q.heel)<12*D;
 
 // What may not be driven through: the walls beside the ramp, the edge of the
-// quay, the beam at the foot of the ramp, the ends of the yard and its posts. Positive is
-// how far the worst corner is on the wrong side.
-function outside(t){
- const S=slip(),T=TRAILERS[t.id],a=axes(t.car.theta),b=axes(t.trailer.theta),y=S.yard;let worst=-1;
- const test=(p,q,x,z,reach)=>{
-  const {u,v}=S.local(p.x+x*q.fx+z*q.rx,p.y+x*q.fy+z*q.ry),side=Math.abs(v);
-  const yard=Math.max(u-y.to,y.from-u,y.left-v,v-y.right),ramp=Math.max(side-S.half,reach?u-reach:-1,-2-u);
-  worst=Math.max(worst,Math.min(yard,ramp));
- };
- for(const z of [-CAR.width/2,CAR.width/2]){test(t.car,a,CAR.wheelbase+CAR.front,z,0);test(t.car,a,1.6,z,0);test(t.car,a,-CAR.rear,z,0);}
- for(const z of [-T.width/2,T.width/2]){test(t.trailer,b,T.axles.at(-1)-T.tyre,z,S.end-.3);test(t.trailer,b,T.axles[0]+T.tyre,z,0);}
+// quay, the beam at the foot of the ramp, the ends of the yard and its posts, and
+// the trailer or the boat when they stand alone. Positive is how far the worst
+// corner is on the wrong side.
+const boxCar=c=>({p:c,from:-CAR.rear,to:CAR.wheelbase+CAR.front,half:CAR.width/2});
+const boxesTrailer=(p,T)=>[{p,from:T.tail,to:T.hitch.x*.36,half:T.width/2},{p,from:T.hitch.x*.36,to:T.hitch.x-.15,half:.24}];
+// How deep two boxes on the ground overlap, along the way that parts them soonest.
+function overlap(a,b){
+ const u=axes(a.p.theta),v=axes(b.p.theta),am=(a.from+a.to)/2,bm=(b.from+b.to)/2,al=(a.to-a.from)/2,bl=(b.to-b.from)/2;
+ const dx=b.p.x+bm*v.fx-a.p.x-am*u.fx,dy=b.p.y+bm*v.fy-a.p.y-am*u.fy;let least=Infinity;
+ for(const [x,y] of [[u.fx,u.fy],[u.rx,u.ry],[v.fx,v.fy],[v.rx,v.ry]]){
+  const reach=al*Math.abs(x*u.fx+y*u.fy)+a.half*Math.abs(x*u.rx+y*u.ry)+bl*Math.abs(x*v.fx+y*v.fy)+b.half*Math.abs(x*v.rx+y*v.ry);
+  least=Math.min(least,reach-Math.abs(dx*x+dy*y));
+ }
+ return least;
+}
+function bounds(box,ends,foot){
+ const S=slip(),q=axes(box.p.theta),y=S.yard;let worst=-1;
+ for(const [x,last] of ends)for(const z of [-box.half,box.half]){
+  const {u,v}=S.local(box.p.x+x*q.fx+z*q.rx,box.p.y+x*q.fy+z*q.ry),side=Math.abs(v);
+  worst=Math.max(worst,Math.min(Math.max(u-y.to,y.from-u,y.left-v,v-y.right),Math.max(side-S.half,last?u-foot:-1,-2-u)));
+ }
  // A post against the side of the car or of the trailer.
  for(const [u,v,r] of S.posts){
-  const w=S.world(u,v);
-  for(const [p,q,from,to,half] of [[t.car,a,-CAR.rear,CAR.wheelbase+CAR.front,CAR.width/2],[t.trailer,b,T.tail,T.hitch.x-1,T.width/2]]){
-   const dx=w.x-p.x,dy=w.y-p.y,x=dx*q.fx+dy*q.fy,z=dx*q.rx+dy*q.ry,ox=Math.max(from-x,x-to),oz=Math.abs(z)-half;
-   worst=Math.max(worst,r-(ox>0&&oz>0?Math.hypot(ox,oz):Math.max(ox,oz)));
-  }
+  const w=S.world(u,v),dx=w.x-box.p.x,dy=w.y-box.p.y,x=dx*q.fx+dy*q.fy,z=dx*q.rx+dy*q.ry,ox=Math.max(box.from-x,x-box.to),oz=Math.abs(z)-box.half;
+  worst=Math.max(worst,r-(ox>0&&oz>0?Math.hypot(ox,oz):Math.max(ox,oz)));
  }
  return worst;
 }
+function outside(t,which='both'){
+ const S=slip(),T=TRAILERS[t.id],car=boxCar(t.car),[bed,bar]=boxesTrailer(t.trailer,T);let worst=-1;
+ if(which!=='trailer')worst=bounds(car,[[CAR.wheelbase+CAR.front,0],[1.6,0],[0,1],[-CAR.rear,0]],S.end-.3);
+ if(which!=='car')worst=Math.max(worst,bounds(bed,[[T.axles.at(-1)-T.tyre,1],[T.axles[0]+T.tyre,0]],S.end-.3));
+ if(!t.hitched)for(const box of [bed,bar])worst=Math.max(worst,overlap(car,box));
+ // The boat, where she lies on the ground or in the water.
+ if(t.hull)worst=Math.max(worst,overlap(car,t.hull));
+ return worst;
+}
 
-const START={easy:{u:-8,v:0,turn:0},hard:{u:-17,v:2.6,turn:-8*D}};
+// Easy starts in line with the ramp, Hard a little askew.
+const START={easy:{u:-13.5,v:0,turn:0},hard:{u:-17,v:2.6,turn:-8*D}};
 function create(id='rib',{difficulty='easy',place=START[difficulty]||START.easy}={}){
  const S=slip(),T=TRAILERS[id],axle=S.world(place.u,place.v),theta=S.heading+place.turn,run=T.hitch.x-CAR.hitch.x;
- const t={id,car:{...still(),speed:0,steer:0,park:true,spin:0,slide:0,rpm:750,gear:0,brake:false,stalled:false,nod:0,nodRate:0,front:0},trailer:{...still(),roll:0},
-  lashed:true,strap:{on:true,length:0,pull:0},line:{on:false,length:0,pull:0},bristle:0,rollers:0,winch:0,share:1,load:0,pull:0,depth:0,touching:0,
-  work:null,stage:'drive',notice:null,aboard:false,home:null,parked:false,blocked:null,waited:0,time:0,bumps:0,straightened:0,lastWay:0};
+ const t={id,car:{...still(),...g.SailingPickup.create()},trailer:{...still(),roll:[0,0],speed:0},
+  // Made fast: the trailer on the ball, the lashings, the strap of the winch, the
+  // bow line, and the engines tilted up. The helm: ashore in the car, or aboard.
+  hitched:true,parted:false,lashed:true,strap:{on:true,length:0,pull:0,way:0,lash:false},line:{on:false,length:0,pull:0},tilted:!!T.tilts,aboard:false,started:false,
+  // What is known about her: clear of the trailer, and on her way out or home.
+  off:false,homeward:false,away:0,share:1,load:0,pull:0,depth:0,touching:0,deep:false,bristle:0,rollers:0,winch:0,
+  skew:false,lift:0,rising:0,ease:{x:0,y:0,tip:0},settle:null,hull:null,shove:0,far:9,waited:0,spinning:0,since:0,
+  work:null,queue:null,notice:null,rescue:null,home:null,parked:false,asleep:false,sharp:false,blocked:null,gap:-1,closing:0,bendRate:0,time:0,bumps:0,straightened:0,lastWay:0};
  t.car.theta=t.trailer.theta=theta;t.car.x=axle.x+run*Math.cos(theta);t.car.y=axle.y+run*Math.sin(theta);
  poseCar(t.car);poseTrailer(t);poseTrailer(t);t.strap.length=reach(t);
  return t;
@@ -124,162 +155,270 @@ function begin(s,id,options){
  return s;
 }
 
-// How well each axle holds where it stands. Everything drives and everything
-// brakes: low range is in, as on any wet slip.
-function traction(t){
- const car=t.car,tongue=.06*t.share*t.heavy,front=CAR.mass*G*CAR.cg.x/CAR.wheelbase,rear=CAR.mass*G-front+tongue;
- const a=axes(car.theta),nose=ground(car.x+CAR.wheelbase*a.fx,car.y+CAR.wheelbase*a.fy);
- return grip(car.heave)*rear+grip(nose)*front;
-}
-const curve=(steer)=>Math.tan(steer)/CAR.wheelbase;
 // The hand on the wheel. A trailer turns the opposite way when it is pushed,
 // and it runs away sideways unless the car keeps following it. On Easy that is
 // done for the player, who only says where the trailer should go.
 function steering(t,ask,dt,easy){
- const car=t.car,p=t.trailer,T=TRAILERS[t.id],steer=clamp(ask.steer||0,-1,1);let want=steer*CAR.steer;
+ const car=t.car,p=t.trailer,T=TRAILERS[t.id],steer=clamp(ask.steer||0,-1,1);let want=steer*(g.SailingPickup.sliding(car)?CAR.steer:g.SailingPickup.lock(car.speed));
  if(ask.wheel!=null)want=ask.wheel;
- else if(easy&&(car.speed<-.02||ask.drive<0&&car.speed<.3)){
-  const S=slip(),bend=wrap(car.theta-p.theta),off=wrap(p.theta-S.heading),side=S.local(p.x,p.y).v;
-  // Left alone, the trailer is guided back to the middle of the ramp.
-  const aim=clamp(.20*side,-.5,.5),hold=steer?steer*.34:clamp(T.hitch.x*.34*(off-aim),-.55,.55);
+ else if(easy&&t.hitched&&(car.speed<-.02||ask.drive<0&&car.speed<.3)){
+  const S=slip(),bend=wrap(car.theta-p.theta),off=wrap(p.theta-S.heading),{u,v}=S.local(p.x,p.y);
+  // Left alone in front of the ramp, the trailer is guided to the middle of it.
+  // Elsewhere in the yard it is only kept straight behind the car.
+  const lined=Math.abs(off)<50*D&&Math.abs(v)<9&&u>-32,aim=clamp(.20*v,-.5,.5),hold=steer?steer*.34:lined?clamp(T.hitch.x*.34*(off-aim),-.55,.55):0;
   const c=-CAR.hitch.x,rate=(-Math.sin(bend)/T.hitch.x-.75*(bend-hold))/(1+c*Math.cos(bend)/T.hitch.x);
   want=clamp(Math.atan(CAR.wheelbase*rate),-CAR.steer,CAR.steer);
  }
- car.steer=move(car.steer,want,dt*(Math.abs(want)<Math.abs(car.steer)?CAR.unwinding:CAR.winding));
+ g.SailingPickup.steering(car,want,dt);
 }
+// What the car has behind it: the trailer's weight on the slope, the boat while
+// she lies on it, and the water the trailer has to push away.
 function drive(t,ask,dt){
- const car=t.car,T=TRAILERS[t.id],a=axes(car.theta),way=clamp(ask.drive||0,-1,1),S=slip();
- const boat=t.lashed?t.heavy*t.share:0,mass=CAR.mass+T.mass+(t.lashed?t.heavy/G:0);
- // Along the car: her own weight and the trailer's on the slope, the boat
- // while she lies on it, and the water the trailer has to push away.
- const trailerWay=Math.cos(car.theta-t.trailer.theta),wet=clamp(-t.trailer.heave/.8,0,1);
- const slope=-(CAR.mass*G*Math.sin(car.pitch)+(T.mass*G*(1-.12*wet)+boat)*Math.sin(t.trailer.pitch)*trailerWay)+(t.lashed?0:t.pull*trailerWay);
- const drag=-(CAR.rolling*(CAR.mass+T.mass)*G*Math.tanh(car.speed*20))-(700*wet+500*clamp(-car.heave,0,1))*car.speed*Math.abs(car.speed);
- const hold=traction(t),working=!car.stalled&&!car.park&&!t.work;
- const full=way>0?CAR.ahead*(ask.pace??1):CAR.astern*mix(1,.72,smooth(-2,4,S.local(t.trailer.x,t.trailer.y).u)),target=working?way*full:0;
- let force=0,slide=0;
- if(way&&working){
-  // The foot follows the speed asked for and carries the slope with it.
-  force=clamp(mass*clamp(1.6*(target-car.speed),-2.2,1.1)-slope-drag,-CAR.engine,CAR.engine);
-  if(Math.abs(force)>hold){slide=Math.sign(force);force=slide*hold*.86;}
-  car.speed+=(force+slope+drag)/mass*dt;
- }else{
-  // Foot brake, or the hand brake with the box in park. Either holds only as
-  // much as the wheels do.
-  const pushing=(slope+drag)*dt/mass,limit=Math.min(car.park||Math.abs(car.speed)<.3?hold:Math.min(hold,mass*2.4),CAR.brakes)*dt/mass,free=car.speed+pushing;
-  car.speed=Math.abs(free)<=limit?0:free-Math.sign(free)*limit;
- }
- car.brake=!car.park&&(!way||way*car.speed<-.05);
- car.slide=move(car.slide,slide*2.6,dt*9);car.gear=way&&working?Math.sign(way):car.gear&&!car.park&&!way?car.gear:way||car.park?0:car.gear;
- if(car.park)car.gear=0;
- const load=Math.abs(force)/CAR.engine;
- car.rpm+=((car.stalled?0:750+Math.abs(car.speed+car.slide)*310+1100*load)-car.rpm)*(1-Math.exp(-dt/.22));
- car.load=load;
- return {force,mass};
+ const car=t.car,T=TRAILERS[t.id],p=t.trailer,S=slip(),easy=ask.easy;
+ // On Easy the driver takes it slowly down the ramp.
+ const order={drive:ask.drive,slow:easy?smooth(-3,2,S.local(car.x-6*Math.cos(car.theta),car.y-6*Math.sin(car.theta)).u):0};
+ if(!t.hitched)return g.SailingPickup.drive(car,order,{mass:0,ball:0,brake:0,drag:0,force:0},dt);
+ const boat=t.lashed?t.heavy*t.share:0,way=Math.cos(car.theta-p.theta),wet=clamp(-p.heave/.8,0,1),borne=smooth(0,.12,t.lift);
+ const train={mass:T.mass+(t.lashed?t.heavy/G:0),ball:(T.ball*(1-wet*.5)+.055*t.share*t.heavy)*(1-borne),brake:T.brakes*(1-borne),drag:700*wet,
+  force:(-(T.mass*G*(1-.12*wet)*(1-borne)+boat)*Math.sin(p.pitch)+(t.lashed?0:t.pull))*way};
+ return g.SailingPickup.drive(car,order,train,dt);
 }
-// One step of the train along its wheels.
+// One step of the car, and of the trailer behind it, along their wheels.
 function roll(t,dt){
- const car=t.car,p=t.trailer,T=TRAILERS[t.id];if(!car.speed)return true;
- const a=axes(car.theta),bend=car.theta-p.theta,turnRate=-car.speed*curve(car.steer),c=-CAR.hitch.x;
- const swing=(car.speed*Math.sin(bend)-c*turnRate*Math.cos(bend))/T.hitch.x;
- const old=[car.x,car.y,car.theta,p.theta],before=outside(t),lock=Math.abs(wrap(bend));
- car.x+=car.speed*a.fx*dt;car.y+=car.speed*a.fy*dt;car.theta+=turnRate*dt;p.theta+=swing*dt;
- poseCar(car);poseTrailer(t);
- const now=outside(t),bent=Math.abs(wrap(car.theta-p.theta));
- if(!t.home&&(now>0&&now>before+1e-7||bent>LOCK&&bent>lock)){
-  [car.x,car.y,car.theta,p.theta]=old;poseCar(car);poseTrailer(t);
-  const hard=Math.abs(car.speed);if(hard>.12){t.bumps++;t.notice=now>0&&now>before?'bump':'jackknife';}
-  car.speed=0;t.blocked=now>0&&now>before?'bump':'jackknife';return false;
+ const car=t.car,p=t.trailer,T=TRAILERS[t.id],led=t.home||t.rescue&&!t.rescue.trailer;t.sharp=t.hitched&&Math.abs(wrap(car.theta-p.theta))>SHARP&&!led;
+ if(!car.speed&&!car.side){t.closing=t.bendRate=0;return true;}
+ const a=axes(car.theta),bend=car.theta-p.theta,c=-CAR.hitch.x,bends=Math.abs(wrap(bend));
+ // Close to folding, or to a wall, the driver creeps, so nothing meets at speed.
+ const folding=t.hitched&&car.speed<0&&t.bendRate*Math.sign(wrap(bend))>0,near=t.gap>-.7&&t.closing>.02;
+ const slowly=Math.min(folding?.22+3.2*Math.max(0,LOCK-bends):9,near?.22+2*Math.max(0,-t.gap):9);
+ if(!led&&Math.abs(car.speed)>slowly)car.speed=Math.sign(car.speed)*Math.max(slowly,Math.abs(car.speed)-5*dt);
+ const turnRate=-(car.speed*Math.tan(car.steer)-car.side)/CAR.wheelbase;
+ const swing=t.hitched?(car.speed*Math.sin(bend)-(c*turnRate+car.side)*Math.cos(bend))/T.hitch.x:0;
+ const old=[car.x,car.y,car.theta,p.theta],before=outside(t),lock=bends;
+ car.x+=(car.speed*a.fx+car.side*a.rx)*dt;car.y+=(car.speed*a.fy+car.side*a.ry)*dt;car.theta+=turnRate*dt;p.theta+=swing*dt;
+ poseCar(car);if(t.hitched)poseTrailer(t);
+ const now=outside(t),bent=t.hitched?Math.abs(wrap(car.theta-p.theta)):0;
+ if(!led&&(now>0&&now>before+1e-7||bent>LOCK&&bent>lock)){
+  [car.x,car.y,car.theta,p.theta]=old;poseCar(car);if(t.hitched)poseTrailer(t);
+  const hard=Math.hypot(car.speed,car.side);if(hard>.12){t.bumps++;t.notice=now>0&&now>before?'bump':'jackknife';}
+  car.speed=car.side=0;t.blocked=now>0&&now>before?'bump':'jackknife';return false;
  }
- t.blocked=null;car.spin+=(car.speed+car.slide)*dt/CAR.tyre;car.front+=car.speed/Math.cos(car.steer)*dt/CAR.tyre;
- return true;
+ t.closing=(now-before)/dt;t.gap=now;t.bendRate=turnRate-swing;t.blocked=null;return true;
+}
+// Let go, the trailer rolls where the ground takes it. It stands on the flat,
+// and on the ramp it runs down into the water.
+function coast(t,dt){
+ const T=TRAILERS[t.id],p=t.trailer,wet=clamp(-p.heave/.8,0,1),pulled=!!t.rescue?.trailer;if(p.held){p.speed=0;return;}const mass=T.mass+(t.lashed?t.heavy/G*t.share:0),pull=t.lashed?0:t.pull;
+ const force=-mass*G*Math.sin(p.pitch)*(1-.12*wet)+pull,rub=(.045*mass*G*Math.cos(p.pitch))*dt/mass,free=p.speed+force/mass*dt;
+ if(!pulled)p.speed=(Math.abs(free)<=rub?0:free-Math.sign(free)*rub)*(1-Math.min(1,.9*wet*dt));if(!p.speed)return;
+ const a=axes(p.theta),old=[p.x,p.y],before=outside(t,'trailer');p.x+=p.speed*a.fx*dt;p.y+=p.speed*a.fy*dt;poseTrailer(t);
+ const now=outside(t,'trailer');if(now>0&&now>before+1e-7){[p.x,p.y]=old;poseTrailer(t);if(Math.abs(p.speed)>.3){t.bumps++;t.notice='bump';}p.speed=0;}
+}
+// Lashed down in deep water she floats with the trailer hanging under her.
+function raise(t,s,dt){
+ const T=TRAILERS[t.id],lift=t.lashed?s.hydro?.buoyancy||0:0,mass=(t.lashed?t.heavy/G:0)+T.mass,weight=mass*G*.92;
+ if(!t.lift&&lift<=weight){t.rising=0;return;}
+ t.rising=clamp(t.rising+((lift-weight)/mass-4.5*t.rising)*dt,-1.2,1.2);t.lift+=t.rising*dt;
+ if(t.lift<=0){t.lift=0;t.rising=0;}
 }
 
-// What the helper drives once the boat is afloat: up, round and into a bay.
+// Where the driver leaves the car when it is asked out of the way: up the ramp,
+// round, and into a bay.
 const PATH=[[2,0],[-11,0],[-15,.9],[-18.6,3.3],[-21,7],[-22,11],[-22,18.5]];
 function bringHome(t,dt){
  const S=slip(),car=t.car,L=CAR.wheelbase,here=S.local(car.x,car.y),h=t.home;
  while(h.leg<PATH.length-1&&Math.hypot(PATH[h.leg][0]-here.u,PATH[h.leg][1]-here.v)<3.4)h.leg++;
  const last=PATH.at(-1),left=Math.hypot(last[0]-here.u,last[1]-here.v);
- if(h.leg===PATH.length-1&&(left<.5||here.v>last[1]-.4)){t.parked=Math.abs(car.speed)<.02;return {drive:0,wheel:0};}
+ if(h.leg===PATH.length-1&&(left<1.6||here.v>last[1]-1.4)){t.parked=Math.abs(car.speed)<.02;return {drive:-.8*Math.sign(car.speed>.05),wheel:0};}
  // Up the ramp he keeps to the middle of it.
  const goal=here.u>-7?S.world(here.u-6,0):S.world(...PATH[h.leg]);
  const ahead=wrap(Math.atan2(goal.y-car.y,goal.x-car.x)-car.theta),d=Math.max(3,Math.hypot(goal.x-car.x,goal.y-car.y));
- return {drive:1,pace:left<5?.3:here.u>0?.55:.7,wheel:clamp(-Math.atan(2*L*Math.sin(ahead)/d),-CAR.steer,CAR.steer)};
+ return {drive:left<6?.18:here.u>0?.34:.42,wheel:clamp(-Math.atan(2*L*Math.sin(ahead)/d),-CAR.steer,CAR.steer)};
 }
 
-const JOBS={lashings:2.6,strap:1.6,board:1.8};
-// The next thing to do with the hands, and what stands in the way of it.
-function next(s){
- const t=s.tow;if(!t||t.aboard)return t?.line.on?{id:'cast',ok:true}:null;
- const stopped=Math.abs(t.car.speed)<.03;
- if(t.lashed)return {id:'lashings',ok:stopped,why:stopped?null:'moving'};
- if(t.strap.on)return {id:'strap',ok:stopped&&t.car.park,why:!stopped?'moving':t.car.park?null:'brake'};
- if(t.stage==='afloat')return {id:'board',ok:true};
- return {id:'slide',ok:false,why:t.waited>2.5&&t.share>.5?'shallow':null};
+// A trailer let go in the water, out of the reach of the car.
+const lost=t=>!t.hitched&&slip().local(t.trailer.x,t.trailer.y).u>9&&coupling(t).gap>REACH.ball;
+// What has gone too far out is pulled up by a rope from the quay: the car, or a
+// trailer that stands alone. It is left on the ramp with a stone behind a wheel.
+function pullUp(t,dt){
+ if(t.rescue.trailer){
+  const S=slip(),p=t.trailer,{u}=S.local(p.x,p.y),aim=S.world(u-9,0),off=wrap(Math.atan2(aim.y-p.y,aim.x-p.x)-p.theta),T=TRAILERS[t.id];
+  // It stops short of the car, so that the coupling only has to be lifted on the ball.
+  const b=into(p,at(t.car,{x:CAR.hitch.x,y:CAR.hitch.y,z:0})),room=Math.min(u-3,Math.abs(b.y)<1.6&&b.x>T.hitch.x-1?b.x-T.hitch.x-.45:99);
+  p.speed=Math.min(p.speed+.7*dt,1.4,Math.sqrt(Math.max(0,room)*1.2));p.theta+=p.speed*Math.sin(clamp(off,-.6,.6))/T.hitch.x*dt;
+  t.rescue.still=p.speed<.08?(t.rescue.still||0)+dt:0;
+  if(t.rescue.still>(room<.4?.5:2.5)||t.hitched){t.rescue=null;p.speed=0;p.held=!t.hitched;}
+  return;
+ }
+ const S=slip(),car=t.car,{u,v}=S.local(car.x,car.y);car.gas=0;car.gear=0;car.park=false;
+ const aim=S.world(Math.max(-14,u-5),0),off=wrap(Math.atan2(aim.y-car.y,aim.x-car.x)-car.theta);
+ g.SailingPickup.steering(car,clamp(-1.4*off,-CAR.steer,CAR.steer),dt);
+ car.speed=move(car.speed,u<-1.5?0:1.7,dt*(u<-1.5?1.6:.8));car.side=0;t.pull*=.5;
+ if(u<-1.5&&!car.speed){t.rescue=null;car.park=true;car.flood=Math.min(car.flood,.2);car.stalled=false;}
+}
+
+const winch=t=>{const T=TRAILERS[t.id];return at(t.trailer,{x:T.winch.x,y:T.winch.y,z:0});};
+const eye=(t,s)=>at(s,{...TRAILERS[t.id].eye,z:0});
+const span=(p,q)=>Math.hypot(p.x-q.x,p.y-q.y,p.z-q.z);
+const fast=t=>t.lashed||t.strap.on;
+// The coupling of a trailer that stands alone, from the ball on the car.
+function coupling(t){
+ const T=TRAILERS[t.id],h=at(t.trailer,{x:T.hitch.x,y:T.hitch.y,z:0}),b=at(t.car,{x:CAR.hitch.x,y:CAR.hitch.y,z:0});
+ return {gap:gap(h,b),x:h.x-b.x,y:h.y-b.y,bend:Math.abs(wrap(t.car.theta-t.trailer.theta))};
+}
+/* What hands can do. `time` is how long it takes. `why` says what stands in the
+ * way, and that is only ever reach. `on` tells the state of what can be both. */
+const ACTS={
+ // Everything that holds her, and everything that makes her fast again.
+ free:{time:.8,why:t=>fast(t)?null:'loose',done:t=>{t.lashed=t.strap.on=t.strap.lash=false;t.strap.pull=t.strap.way=0;loosen(t);}},
+ fasten:{time:.7,why:(t,s)=>t.strap.on||t.lashed?null:hook(t,s),done:(t,s)=>{if(!t.strap.on&&!t.lashed)hang(t,s);t.strap.way=1;t.strap.lash=true;
+  // The engines are stopped and tilted, so nothing drags on the ramp.
+  if(t.aboard){t.started=false;t.tilted=!!TRAILERS[t.id].tilts;}}},
+ lashings:{time:.7,why:(t,s)=>t.lashed||inPlace(astray(t,s))?null:'place',done:(t,s)=>{if(t.lashed){t.lashed=false;loosen(t);}else tie(t,s);}},
+ strap:{time:.6,why:(t,s)=>t.strap.on?null:hook(t,s),done:(t,s)=>{if(t.strap.on){t.strap.on=t.strap.lash=false;t.strap.pull=t.strap.way=0;loosen(t);}else hang(t,s);}},
+ line:{time:.5,why:(t,s)=>t.line.on||span(cleat(),eye(t,s))<REACH.line?null:'adrift',done:(t,s)=>{if(t.line.on){t.line.on=false;t.line.pull=0;}else{t.line.on=true;t.line.length=span(cleat(),eye(t,s));}}},
+ hitch:{time:.7,why:t=>{if(t.hitched)return null;const q=coupling(t);return q.gap<REACH.ball&&q.bend<50*D?null:'ball';},done:t=>{
+  if(t.hitched){t.hitched=t.parted=false;t.trailer.speed=t.car.speed*Math.cos(t.car.theta-t.trailer.theta);t.ease={x:0,y:0,tip:0};}
+  else{const q=coupling(t);const tip=t.trailer.pitch;t.ease={x:q.x,y:q.y,tip:0};t.hitched=true;poseTrailer(t);t.ease.tip=tip-t.trailer.pitch;t.trailer.speed=0;t.trailer.held=false;t.car.speed*=.5;}}},
+ // At once.
+ engines:{why:t=>TRAILERS[t.id].tilts?null:'none',done:t=>{t.tilted=!t.tilted;if(t.tilted)t.started=false;}},
+ start:{why:t=>t.aboard?null:'ashore',done:t=>{t.started=true;t.tilted=false;if(t.line.on){t.line.on=false;t.line.pull=0;t.notice='cast';}}},
+ board:{why:(t,s)=>gap(t.car,s)<REACH.step?null:'far',done:t=>{t.aboard=true;t.since=0;}},
+ leave:{why:(t,s)=>gap(t.car,s)<REACH.step?null:'far',done:t=>{t.aboard=t.started=false;t.home=null;t.since=0;if(fast(t))t.tilted=!!TRAILERS[t.id].tilts;}},
+ rescue:{why:t=>!t.rescue&&(lost(t)||slip().local(t.car.x,t.car.y).u>=2)?null:'dry',done:t=>{t.rescue={trailer:!t.car.stalled&&lost(t)};t.home=null;}},
+ park:{why:t=>t.home?'loose':t.car.stalled?'stalled':slip().local(t.car.x,t.car.y).u<-7?'dry':null,done:t=>{t.home={leg:0};t.parked=false;}}
+};
+const loosen=t=>{t.waited=0;t.far=9;t.shove=0;t.bristle=0;t.homeward=false;};
+const hook=(t,s)=>span(winch(t),eye(t,s))<REACH.strap?null:'strap';
+function hang(t,s){t.strap.on=true;t.strap.pull=0;t.strap.way=0;t.strap.length=Math.max(reach(t),span(winch(t),eye(t,s)));}
+// She is lashed down where she lies, and settles the last bit into place.
+function tie(t,s){
+ const old={x:s.x,y:s.y,heave:s.heave,theta:s.theta,pitch:s.pitch,heel:s.heel};
+ t.lashed=true;t.strap.lash=false;t.strap.way=0;t.strap.length=reach(t);t.settle=null;seat(t,s);
+ t.settle=Object.fromEntries(Object.entries(old).map(([k,v])=>[k,k==='theta'?wrap(v-s.theta):v-s[k]]));t.lift=t.rising=0;
+}
+/* The nearest thing to do, for the one key. Ashore: the car out of the water,
+ * her off or on the trailer, the way aboard, the trailer on the ball, or a line
+ * out to her. Aboard: made fast to the trailer, or back to the car. */
+function offer(s){
+ const t=s.tow;if(!t)return null;const say=id=>({id,why:ACTS[id].why(t,s)}),can=id=>!ACTS[id].why(t,s);
+ if(!t.aboard&&!t.rescue&&!t.hitched&&t.parted&&can('hitch'))return say('hitch');
+ const near=!t.off&&t.homeward&&can('fasten')&&Math.abs(astray(t,s).turn)<40*D&&!fast(t);
+ if(t.aboard)return near?say('fasten'):can('leave')&&!t.started&&t.homeward&&fast(t)?say('leave'):fast(t)?say('free'):can('leave')?say('leave'):null;
+ if(t.rescue)return null;
+ if(t.car.stalled||t.spinning>2.5||lost(t))return say('rescue');
+ if(fast(t)&&(t.hitched||gap(t.car,t.trailer)<15))return say('free');
+ const dry=t.share>.6&&t.waited>1.2;
+ if(can('fasten')&&(near||dry||t.off&&s.ground?.contact&&t.depth<.3))return say('fasten');
+ if(can('board')&&!t.lashed)return say('board');
+ return !t.line.on&&!t.lashed?say('line'):null;
+}
+function begun(t,s,id){
+ const a=ACTS[id];if(!a)return;const why=a.why(t,s);
+ if(why){t.notice=why;return;}
+ if(a.time)t.work={id,left:a.time,whole:a.time};else a.done(t,s);
 }
 function work(s,t,ask,dt){
- if(ask.act&&!t.work){
-  const n=next(s);
-  if(n?.ok){
-   if(n.id==='cast'){t.line.on=false;t.line.pull=0;}
-   else t.work={id:n.id,left:JOBS[n.id],whole:JOBS[n.id]};
-  }else if(n)t.notice=n.why||t.notice;
- }
+ const wish=ask.act?offer(s)?.id:ask.do;
+ if(wish){if(!t.work)begun(t,s,wish);else if(wish!==t.work.id)t.queue=wish;}
+ if(ask.start&&t.aboard&&(!t.started||t.line.on))begun(t,s,'start');
+ // The winch, by hand: in, out or neither.
+ if(ask.wind!=null){if(ask.wind)t.notice=!t.strap.on?'loose':t.lashed?'lashed':ask.wind>0&&span(winch(t),eye(t,s))<=reach(t)+.03?'home':null;t.strap.way=ask.wind;t.strap.lash=false;}
  if(!t.work||(t.work.left-=dt)>0)return;
- const id=t.work.id;t.work=null;
- if(id==='lashings'){t.lashed=false;t.bristle=0;}
- if(id==='strap'){t.strap.on=false;t.strap.pull=0;t.line.on=true;t.line.length=30;t.waited=0;}
- if(id==='board'){t.aboard=true;t.stage='aboard';t.home={leg:0,wait:1.5};}
+ const {id}=t.work,next=t.queue;t.work=t.queue=null;
+ // It has moved out of reach meanwhile.
+ const why=ACTS[id].why(t,s);if(why&&why!=='loose')t.notice=why;else if(!why)ACTS[id].done(t,s);
+ if(next)begun(t,s,next);
 }
 
 // Runs before the boat's own step.
 function step(s,c,ask,env,dt){
- const t=s.tow;if(!t)return;ask=ask||{};if(t.aboard&&t.line.on&&ask.act)work(s,t,ask,dt);if(t.parked)return;
- const car=t.car,p=t.trailer,was={car:[car.x,car.y,car.heave,car.theta,car.pitch,car.heel],trailer:[p.x,p.y,p.heave,p.theta,p.pitch,p.heel]};
- const easy=(ask.difficulty??env.difficulty)!=='hard';
- t.time+=dt;t.notice=null;t.heavy=c.mass*G;
- if(!t.aboard){
-  if(ask.park!=null&&Math.abs(car.speed)<.6)car.park=ask.park;
-  work(s,t,ask,dt);
-  steering(t,ask,dt,easy);drive(t,ask,dt);
- }else if(t.home.wait>0)t.home.wait-=dt;
- else{const order=bringHome(t,dt);car.park=t.parked;steering(t,order,dt,false);drive(t,order,dt);}
+ const t=s.tow;if(!t)return;ask=ask||{};t.notice=null;t.heavy=c.mass*G;t.since+=dt;work(s,t,ask,dt);
+ const car=t.car,p=t.trailer,T=TRAILERS[t.id];
+ if(ask.park!=null&&!t.home&&(!t.rescue||t.rescue.trailer))car.park=ask.park;
+ if(asleep(t,s,ask))return;
+ const was={car:[car.x,car.y,car.heave,car.theta,car.pitch,car.heel],trailer:[p.x,p.y,p.heave,p.theta,p.pitch,p.heel]};
+ const easy=(ask.difficulty??env.difficulty)!=='hard',P=g.SailPhysics,place=slip().local(car.x,car.y);
+ t.time+=dt;
+ g.SailingPickup.float(car,place.u>8?P.waveHeightAt(car.x,car.y,s.time,env):0,dt);
+ if(t.rescue)pullUp(t,dt);
+ if(t.rescue&&!t.rescue.trailer);
+ else if(t.home){
+  const order=bringHome(t,dt);car.park=false;steering(t,order,dt,false);drive(t,order,dt);
+  if(t.parked||car.stalled){car.park=t.parked;t.home=null;}
+ }else{
+  const own=t.aboard?{}:{...ask,easy},held=car.held;if(own.drive)t.parked=false;
+  steering(t,own,dt,easy);drive(t,own,dt);if(car.held&&!held)t.notice='held';
+ }
+ if(!t.hitched&&!t.parted&&coupling(t).gap>.6)t.parted=true;
+ // Wheels that spin and get nowhere.
+ t.spinning=!t.aboard&&place.u>6&&ask.drive>.5&&!car.park&&car.speed<.12?t.spinning+dt:Math.max(0,t.spinning-3*dt);
  const way=Math.sign(Math.abs(car.speed)>.15?car.speed:0);if(way){if(way>0&&t.lastWay<0&&!t.aboard)t.straightened++;t.lastWay=way;}
- roll(t,dt);
+ const slack=Math.exp(-dt/.22);t.ease.x*=slack;t.ease.y*=slack;t.ease.tip*=slack;if(t.settle){let left=0;for(const k in t.settle){t.settle[k]*=slack;left+=Math.abs(t.settle[k]);}if(left<1e-4)t.settle=null;}
+ raise(t,s,dt);t.hull=!fast(t)&&(t.off||!t.hitched)&&gap(car,s)<13?{p:{x:s.x,y:s.y,theta:s.theta},from:-c.length*.44,to:c.length*.46,half:c.beam*.42}:null;
+ const moves=car.speed||car.side||t.lift||t.ease.x||t.ease.y||t.ease.tip||car.lift[0]||car.lift[1]||car.wet[0];
+ roll(t,dt);if(!t.hitched)coast(t,dt);if(moves){poseCar(car);poseTrailer(t);}
  // Rate of each pose, so what stands on it is carried along.
  for(const [q,o] of [[car,was.car],[p,was.trailer]]){
   q.vx=(q.x-o[0])/dt;q.vy=(q.y-o[1])/dt;q.heaveVelocity=(q.heave-o[2])/dt;q.omega=(q.theta-o[3])/dt;q.pitchRate=(q.pitch-o[4])/dt;q.heelRate=(q.heel-o[5])/dt;
  }
- p.roll+=(p.vx*Math.cos(p.theta)+p.vy*Math.sin(p.theta))*dt/TRAILERS[t.id].tyre;
- if(t.work?.id==='strap')t.winch+=2.5*dt;
- // The body dips on its springs when she pulls away and stops.
- const accel=(car.speed-(t.speedBefore??car.speed))/dt;t.speedBefore=car.speed;
- car.nodRate+=(-55*(car.nod-clamp(accel,-3,3)*.012)-7*car.nodRate)*dt;car.nod+=car.nodRate*dt;
- // Water over the bonnet stops the engine.
- const a=axes(car.theta);if(!car.stalled&&-ground(car.x+(CAR.wheelbase+CAR.front)*a.fx,car.y+(CAR.wheelbase+CAR.front)*a.fy)>.62){car.stalled=true;t.notice='stalled';}
+ for(let i=0;i<2;i++)p.roll[i]+=(p.vx*Math.cos(p.theta)+p.vy*Math.sin(p.theta)-(i?-1:1)*p.omega*T.track/2)*dt/T.tyre;
+ reel(t,s,dt);
  t.pull=0;t.load=0;t.touching=0;
- const stern=at(p,{x:TRAILERS[t.id].tail+.35,y:0,z:0});t.depth=(s.hydro?.waterHeight??0)-ground(stern.x,stern.y);
+ const stern=at(p,{x:T.tail+.35,y:0,z:0});t.depth=(place.u>-20?0:-1)-ground(stern.x,stern.y);
  if(t.lashed)seat(t,s);
 }
+// Nothing happens ashore while she is out at sea: then nothing is worked out.
+function asleep(t,s,ask){
+ const car=t.car,p=t.trailer,rest=!t.home&&!t.rescue&&!t.work&&!t.line.on&&t.off&&!car.speed&&!p.speed&&(t.hitched||!p.speed)&&(car.park||car.stalled&&car.flood>=1)&&!car.nodRate.toFixed(3)*1;
+ t.asleep=!!rest&&t.aboard&&gap(car,s)>45;return t.asleep;
+}
+// Too far aside, or across, to be wound up on the rollers.
+function crooked(t,s){
+ const q=astray(t,s),off=Math.max(Math.abs(q.z)/.30,Math.abs(q.turn)/(10*D)),near=t.skew||t.strap.length<reach(t)+3.8;
+ return t.skew=near&&t.share<.6&&off>(t.skew?.35:1);
+}
+// The winch, by hand or on its way to make her fast.
+function reel(t,s,dt){
+ const r=t.strap;if(!r.on||!r.way){return;}
+ const most=t.heavy*WINCH.pull;
+ if(r.way<0)r.length=Math.min(WINCH.long,Math.max(r.length,Math.min(WINCH.long,span(winch(t),eye(t,s))))+WINCH.out*dt);
+ // Come in crooked, she is eased back until she lies straight, and then wound in.
+ else if(r.lash&&crooked(t,s))r.length=Math.min(r.length+WINCH.in*dt,reach(t)+4);
+ else if(r.pull<most&&!t.lashed)r.length=Math.max(reach(t),Math.min(r.length,span(winch(t),eye(t,s))+.02)-WINCH.in*(1-.6*r.pull/most)*dt);
+ if(!t.lashed)t.winch+=(r.way<0?-4:4*(1-.6*Math.min(1,r.pull/most)))*dt*(r.way>0&&r.length<=reach(t)?0:1);
+ if(r.way>0&&!t.lashed&&r.lash&&inPlace(astray(t,s))&&(t.waited>.5||r.length<=reach(t)+.01)){tie(t,s);t.notice='fast';}
+ else if(r.way>0&&!r.lash&&r.length<=reach(t)&&r.pull>=0&&astray(t,s).x>-.05)r.way=0;
+ if(r.way<0&&r.length>=WINCH.long)r.way=0;
+}
+// The outermost cleat of the jetty takes the bow line.
+const cleat=()=>{const S=slip(),j=S.jetty;return {...S.world(j.to-.35,j.at-j.half+.12),z:j.deck+.95};};
 // Runs after the boat's own step. Lashed down, she goes where the trailer goes.
 function settle(s,c,dt){
- const t=s.tow;if(!t||t.parked)return;
- const lift=s.hydro?.buoyancy||0;
- if(t.lashed){t.share=clamp(1-lift/t.heavy,0,1);seat(t,s);return;}
+ const t=s.tow;if(!t||t.asleep)return;
+ const lift=s.hydro?.buoyancy||0,T=TRAILERS[t.id];
+ if(t.lashed){t.share=clamp(1-lift/t.heavy,0,1);t.deep=t.share<(t.deep?.42:.34);t.off=false;t.away=0;seat(t,s);return;}
  t.share+=(clamp(t.load/t.heavy,0,1.5)-t.share)*(1-Math.exp(-dt/.12));
- if(!t.aboard&&!t.strap.on){
-  const b=into(t.trailer,{x:s.x,y:s.y,z:s.heave}),T=TRAILERS[t.id];
-  t.waited=Math.hypot(s.vx,s.vy)<.06?t.waited+dt:0;
-  if(t.stage==='drive'&&b.x+T.bow<T.tail-.2&&!t.touching)t.stage='afloat';
- }
+ // So much of her floats that she slides off when she is let go.
+ t.deep=t.share<(t.deep?.42:.34);
+ const b=into(t.trailer,{x:s.x,y:s.y,z:s.heave});
+ // How long since she last came a bit further off.
+ if(Math.abs(b.x-t.far)>.2){t.far=b.x;t.waited=0;}else t.waited+=dt;
+ t.off=!t.touching&&clear(s,t,T);t.away=t.off?t.away+dt:0;if(t.off&&Math.abs(b.x-T.seat.x)>2)t.homeward=true;
 }
 
+// No part of her is over the trailer any more. The wind may take her off sideways.
+function clear(s,t,T){
+ for(let x=-T.bow*.8;x<=T.bow;x+=T.bow*.3)for(const z of [-T.beam,T.beam]){
+  const q=into(t.trailer,at(s,{x:Math.min(x,T.bow),y:0,z:x>T.bow*.6?z*.3:z}));if(q.x>T.tail-.2&&q.x<T.hitch.x&&Math.abs(q.z)<T.width/2)return false;
+ }
+ return true;
+}
 // Forces from the rollers, the bow stop, the strap, the line and the helper's
 // hands. They act at the points where they touch, so the stern lifts first and
 // the bow stays down until she floats.
 function support(s,c,out){
- const t=s.tow;if(!t||t.lashed)return;
+ const t=s.tow;if(!t||t.lashed||t.asleep)return;
  const P=g.SailPhysics,T=TRAILERS[t.id],p=t.trailer,a=axes(s.theta),X=turn(p,{x:1,y:0,z:0}),Y=turn(p,{x:0,y:1,z:0}),Z=turn(p,{x:0,y:0,z:1}),weight=c.mass*G,dt=P.CONFIG.fixedDt;
  const push=(b,x,y,z)=>{
   const m=P.forceMoment(s,b,x*a.fx+y*a.fy,x*a.rx+y*a.ry,z);
@@ -290,7 +429,7 @@ function support(s,c,out){
   return {x:v.x-(p.vx-p.omega*q.y),y:v.y-(p.vy+p.omega*q.x),z:v.z-(p.heaveVelocity+p.pitchRate*w.x)};
  };
  const dot=(u,v)=>u.x*v.x+u.y*v.y+u.z*v.z;
- if(!t.parked){
+  if(gap(s,p)<14){
   const k=weight/3/.018,d=2*.55*Math.sqrt(k*c.mass/5),lines=g.PowerboatLines,v=lines.LINES[c.id];let load=0,contact=null,slip=0,lead=0;
   const roller=(x,y,z)=>{
    const w={x,y,z},b=into(s,at(p,w));if(b.x<v.transom||b.x>v.stem-.1||Math.abs(b.z)>v.chineZ(b.x))return;
@@ -320,31 +459,56 @@ function support(s,c,out){
   }
   if(t.strap.on){
    const eye={...T.eye,z:0},w={x:T.winch.x,y:T.winch.y,z:0},e=at(s,eye),h=at(p,w),q={x:h.x-e.x,y:h.y-e.y,z:h.z-e.z},length=Math.hypot(q.x,q.y,q.z),n={x:q.x/length,y:q.y/length,z:q.z/length};
-   const pull=length>t.strap.length?clamp(c.mass*45*(length-t.strap.length)-c.mass*9*dot(motion(eye,w),n),0,weight*3):0;
+   const pull=length>t.strap.length?clamp(c.mass*45*(length-t.strap.length)-c.mass*9*dot(motion(eye,w),n),0,weight*1.6):0;
    t.strap.pull=pull;push(eye,n.x*pull,n.y*pull,n.z*pull);t.pull-=pull*dot(n,X);
   }
  }
- if(t.aboard)return hold(t,s,c,push,a);
- // Off the strap, the helper leans on the stem until she is clear.
- if(!t.strap.on&&t.stage==='drive'){
-  const speed=-(s.vx*X.x+s.vy*X.y),lean=clamp(560*(1-speed/1),0,560)*smooth(.9,.4,t.share);
-  push({...T.eye,z:0},-X.x*lean,-X.y*lean,0);
- }else hold(t,s,c,push,a);
+  // Winding her home he leads her in over the middle with the bow and stern lines.
+ if(t.strap.on&&t.strap.lash&&!t.lashed)for(const b of [{...T.eye,z:0},{x:-T.bow*.7,y:T.eye.y,z:0}]){
+  const w=into(p,at(s,b)),v=P.pointMotion(s,P.bodyOffset(s,b)),most=c.mass*(t.skew?1.1:.45),aside=clamp(-c.mass*2.4*w.z-c.mass*1.5*((v.x-p.vx)*Z.x+(v.y-p.vy)*Z.y),-most,most)*smooth(1.1,.6,t.share);
+  // With the strap eased he backs her off the rollers.
+  const back=t.skew?c.mass*clamp(.40+.8*((s.vx-p.vx)*X.x+(s.vy-p.vy)*X.y),0,.45):0;
+  push(b,Z.x*aside-X.x*back,Z.y*aside-X.y*back,0);
+ }
+  if(gap(s,p)<40)flanks(s,t,T,c,push);
+ // A hand on her side while she stands half on the trailer.
+ if(!t.off&&t.touching){const most=c.mass*.9;out.roll-=clamp(c.mass*9*s.heel+c.mass*1.6*(s.heelRate||0),-most,most);}
+  // Off the strap she slides by her own weight and the water under her. Only if
+ // she floats and has stopped on the rollers does the helper lean on the stem.
+ if(!t.aboard&&!fast(t)&&!t.off&&!t.homeward&&t.hitched&&!t.car.speed){
+  // He walks her out straight, with a hand on each side of it.
+  const speed=-(s.vx*X.x+s.vy*X.y),eye={...T.eye,z:0},e=into(p,at(s,eye)),v=P.pointMotion(s,P.bodyOffset(s,eye));t.shove=clamp(t.shove+(t.waited>1.6?.6:-.05)*dt,0,1);
+  const lean=clamp(700*(1-speed/.7),0,700)*smooth(.9,.5,t.share)*t.shove,aside=clamp(-500*e.z-350*(v.x*Z.x+v.y*Z.y),-320,320)*t.shove*smooth(.5,.1,t.share);
+  if(Math.abs(e.z)<1.6)push(eye,aside*Z.x-X.x*lean,aside*Z.y-X.y*lean,0);
+ }
+ hold(t,s,c,push);
 }
-// The bow line to the outer end of the jetty. He takes it in hand over hand.
+// Lying over on dry land she rests on her side, on the tube or the rail.
+function flanks(s,t,T,c,push){
+ const P=g.SailPhysics,k=c.mass*G/4/.05,d=2*.8*Math.sqrt(k*c.mass/4);
+ for(const x of T.flank.at)for(const z of [-T.flank.z,T.flank.z]){
+  const b={x,y:T.flank.y,z},w=at(s,b),deep=ground(w.x,w.y)-w.z;if(deep<=0||deep>.6)continue;
+  const v=P.pointMotion(s,P.bodyOffset(s,b)),force=clamp(k*deep-d*v.z,0,c.mass*G*2),way=Math.hypot(v.x,v.y),rub=Math.min(.55*force/Math.max(way,1e-6),c.mass*5);
+  push(b,-v.x*rub,-v.y*rub,force);
+ }
+}
+// The bow line to the outer end of the jetty. While she is over the trailer
+// he only keeps the slack out of it. Then he hauls her in hand over hand.
 function hold(t,s,c,push){
  if(!t.line.on)return;
- const S=slip(),j=S.jetty,cleat={...S.world(j.to-.35,j.at-j.half+.12),z:j.deck+.95},eye={...TRAILERS[t.id].eye,z:0},e=at(s,eye),q={x:cleat.x-e.x,y:cleat.y-e.y,z:cleat.z-e.z},length=Math.hypot(q.x,q.y,q.z);
+ const to=cleat(),eye={...TRAILERS[t.id].eye,z:0},e=at(s,eye),q={x:to.x-e.x,y:to.y-e.y,z:to.z-e.z},length=Math.hypot(q.x,q.y,q.z);
  const P=g.SailPhysics,v=P.pointMotion(s,P.bodyOffset(s,eye)),closing=(v.x*q.x+v.y*q.y+v.z*q.z)/length;
  // He gains what he can by hand and keeps a turn round the cleat, so she is
  // held also when the wind has more pull than he has.
- if(!(t.line.length<30))t.line.length=length;
+ const slack=!t.off?1.2:0;
+ if(slack)t.line.length=Math.max(t.line.length,length+slack);
  const pull=clamp(1500*(length-t.line.length)-900*closing,0,4200);
- if(pull<Math.min(300,c.mass*.2)&&closing<.45)t.line.length=Math.max(1.7,Math.min(t.line.length,length)-.5*P.CONFIG.fixedDt);
+ const most=Math.min(1150,c.mass*.7);
+ if(!slack&&pull<most&&closing<.8)t.line.length=Math.max(1.5,Math.min(t.line.length,length+.05)-(length>14?1.9:length>4?.95:.5)*(1-pull/most)*P.CONFIG.fixedDt);
  // Close in he takes the way off her by hand, so a light craft does not run
  // into the jetty before the wind.
  const way=Math.hypot(s.vx,s.vy),fend=clamp(900*(way-.15),0,350)*smooth(3.6,2.6,length)/Math.max(way,.1);push(eye,-s.vx*fend,-s.vy*fend,0);
  t.line.pull=pull;push(eye,q.x/length*pull,q.y/length*pull,q.z/length*pull*.5);
 }
-g.SailingTow={CAR,TRAILERS,LOCK,START,create,begin,step,settle,support,next,at,into,turn,ground,outside};
+g.SailingTow={CAR,TRAILERS,LOCK,SHARP,START,REACH,WINCH,ACTS,cleat,create,begin,step,settle,support,offer,coupling,astray,at,into,turn,ground,outside,fast};
 });
