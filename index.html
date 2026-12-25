@@ -1602,6 +1602,7 @@ if(typeof module!=='undefined'&&module.exports)module.exports=SailingMap;
 <script src="assets/bow-roller.js"></script>
 <script src="assets/film.js"></script>
 <script src="assets/ultra.js"></script>
+<script src="assets/sharp-sky.js"></script>
 <script>
 /* Procedural Laser scene. Coordinates: local X forward, Y up, Z starboard;
    world (x, height, -north). Every animated object reads the simulation snapshot. */
@@ -1686,7 +1687,7 @@ class SailingScene {
     `;
     this.surfaceAssets=global.SailingGraphics.textures(THREE);
     this.waterSampleMode=new URLSearchParams(global.location.search).has('vandproever');
-    this.ultra=new global.SailingUltra(this);
+    this.ultra=new global.SailingUltra(this);this.sharpSky=new global.SailingSharpSky(this);
     this.buildLights();this.buildSky();this.hullWater=new global.SailingHullWater(this);this.foamMap=new global.SailingFoamMap.FoamMap(this);this.slowWake=new global.TackSlowWake.SlowWake(this.T);this.buildWater(quality);
     if(!comparison){
       this.buildCoast();this.buildShoreDetails();this.buildFarCoast();this.buildBoat(boatId);this.buildEffects();
@@ -5712,7 +5713,7 @@ class SailingScene {
       this.crewDetail=profile!==GRAPHICS_PROFILES.minimum;
       this.sky.scale.setScalar(5);
       this.renderer.shadowMap.enabled=profile.shadows;
-      this.ultra.set(id==='ultra');
+      this.ultra.set(id==='ultra');this.sharpSky.set(id);
       const filmed=id==='ultra'&&global.SailingFilm.available(this.renderer);
       if(!filmed){this.film?.dispose();this.film=null;}else this.film??=new global.SailingFilm(this.T,this.renderer);
       // A screen shows a glint as white at most. The film holds it as it is.
