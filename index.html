@@ -473,7 +473,7 @@ body:not(.craft-mode) .craft-help,.craft-mode #help .modal>:not(.close,.craft-he
 <div id="graphicsStatus" role="status" hidden><span>Gendanner grafikken…</span></div>
 <div class="hud" id="hud" hidden>
   <header class="topbar">
-    <div class="brand"><svg viewBox="0 0 36 44" aria-hidden="true"><path d="M21 3L5 32h16V3Zm3 10v19h9L24 13ZM3 36h30l-4 5H8l-5-5Z"></path></svg><div><strong>TACK</strong><small id="brandBoat">LASERJOLLE</small></div></div>
+    <div class="brand"><svg viewBox="0 0 36 44" aria-hidden="true"><path d="M21 3L5 32h16V3Zm3 10v19h9L24 13ZM3 36h30l-4 5H8l-5-5Z"></path></svg><div><strong>TACK</strong><small id="brandBoat">LASERJOLLE</small><small id="performanceMeter" class="performance-meter" title="Billeder i sekundet, tallet for de langsomste øjeblikke de sidste ti sekunder, og niveauet" hidden></small></div></div>
     
     <div class="tools"><button id="preferencesButton" class="icon icon-text" type="button"><span>Menu</span></button><button id="raceButton" class="icon icon-text" title="Start kapsejlads"><svg viewBox="0 0 24 24"><path d="M5 22V3m0 1c5-4 9 4 15 0v11c-6 4-10-4-15 0"/></svg><span>Kapsejlads</span></button><button id="boatMenuButton" class="icon icon-text" title="Vælg båd" aria-label="Vælg båd"><svg viewBox="0 0 24 24"><path d="M12 3 4 16h8V3Zm3 5v8h6l-6-8ZM3 19h18l-3 3H6Z"></path></svg><span>Båd</span></button>
       <button class="icon icon-text" id="cameraButton" title="Skift kamera (C)" aria-label="Skift kamera"><svg viewBox="0 0 24 24"><path d="m9 4-2 3H4a2 2 0 0 0-2 2v10h20V9a2 2 0 0 0-2-2h-3l-2-3Z"></path><circle cx="12" cy="13" r="4"></circle></svg><span>Kamera</span></button>
@@ -776,7 +776,9 @@ body:not(.craft-mode) .craft-help,.craft-mode #help .modal>:not(.close,.craft-he
   <div class="weather-row"><label for="difficulty">Sværhedsgrad</label><select id="difficulty"><option value="easy">Let</option><option value="hard">Svær</option></select></div>
   <h3>Visning</h3>
   <div class="weather-row"><label for="windArrows">Vindpile</label><select id="windArrows"><option value="on">Til</option><option value="off">Fra</option></select></div>
-  <div class="weather-row"><label for="quality">Grafikkvalitet</label><output id="qualityValue" for="quality">Auto</output><input id="quality" type="range" min="0" max="4" step="1" value="0" aria-valuetext="Auto"></div>
+  <div class="weather-row"><label for="quality">Ydelse</label><output id="qualityValue" for="quality">Auto</output><input id="quality" type="range" min="0" max="4" step="1" value="0" aria-valuetext="Auto"></div>
+  <div class="weather-row"><label for="fpsLimit">FPS-grænse</label><select id="fpsLimit"><option value="0">Ubegrænset</option><option value="60">60</option><option value="30">30</option></select></div>
+  <div class="weather-row"><label for="meterSetting">Ydelsesmåler</label><select id="meterSetting"><option value="off">Fra</option><option value="on">Til</option></select></div>
   <div class="weather-row"><label for="soundSetting">Lydstyrke</label><output id="soundValue" for="soundSetting">100 %</output><input id="soundSetting" type="range" min="0" max="100" step="1"></div>
   <details class="weather-custom"><summary>Sejlhjælp</summary>
    <div class="switch-line"><label for="helmLock">Roret bliver stående, når du slipper</label><input id="helmLock" type="checkbox" checked></div>
@@ -1512,6 +1514,7 @@ if(typeof module!=='undefined'&&module.exports)module.exports=SailingMap;
 <script src="assets/crew-human.glb.js"></script>
 <script src="assets/crew-rig.js"></script>
 <script src="assets/part-batch.js"></script>
+<script src="assets/performance-level.js"></script>
 <script src="assets/crew-motion.js"></script>
 <script src="assets/held-helm.js"></script>
 <script src="assets/look-around.js"></script>
@@ -6095,18 +6098,24 @@ const touchLayout=matchMedia('(pointer: coarse) and (max-width: 1000px)');
 const modestDevice=touchLayout.matches||(navigator.deviceMemory??8)<=4||(navigator.hardwareConcurrency??8)<=4;
 const autoStartQuality=modestDevice?'low':'balanced';
 let state,previous,world,course,raceMap,previewMap,startLocationMap,startLocationChoice,editor,started=false,paused=false,modalPaused=false,mode='free',
-  cameraMode=dinghyTrial?3:waveTrial?2:personal.camera,quality=personal.quality,effectiveQuality=quality==='auto'?autoStartQuality:quality,debug=false;
-let acc=0,lastFrame=0,lastUi=0,frames=0,fps=60,fpsWindow=0,toastTime=0,coursePauseAt=null;
+  cameraMode=dinghyTrial?3:waveTrial?2:personal.camera,quality=personal.quality,debug=false;
+// Auto begins where it ended the last time.
+const autoLevel=new TackPerformance.AutoLevel(personal.autoLevel??{tier:autoStartQuality,detail:0},!!personal.autoLevel),pace=new TackPerformance.Pace(),meter=new TackPerformance.Meter();
+let effectiveQuality=quality==='auto'?autoLevel.tier:quality;
+let acc=0,lastFrame=0,lastUi=0,fps=60,toastTime=0,coursePauseAt=null;
 let speedReadout=null,slimDock=null;
-const renderTiers=['high','balanced','low','minimum'];
-const qualityChoices=['auto','low','balanced','high','ultra'],qualityNames=['Auto','Lav','Mellem','Høj','Ultra'];
+const qualityChoices=['auto','low','balanced','high','ultra'],qualityNames=['Auto','Lav','Mellem','Høj','Ultra'],LEVEL_NAMES={minimum:'Lavest',low:'Lav',balanced:'Mellem',high:'Høj',ultra:'Ultra'};
+function showMeter(){
+  const line=$('performanceMeter');line.hidden=!personal.meter;if(!personal.meter)return;
+  const now=meter.read(),level=quality==='auto'?'Auto: '+LEVEL_NAMES[effectiveQuality]:LEVEL_NAMES[effectiveQuality];
+  line.textContent=now?Math.round(now.fps)+' FPS · lavest '+Math.round(now.low)+' · '+level:level;
+}
 function syncQualityControl(){
   const index=qualityChoices.indexOf(quality),value=qualityNames[index];
   $('quality').value=String(index);
   $('quality').setAttribute('aria-valuetext',value);
   $('qualityValue').textContent=value;
 }
-let slowWindows=0,steadyWindows=0,measuringFrames=false,recoveryWindows=10,recentUpgrade=0;
 const savePreferences=()=>Settings.save(settingsStorage,{weather:localWeather,personal});
 const liveEnv=(s=state)=>Settings.live(env,s);
 let clearView=false;
@@ -6937,7 +6946,7 @@ function syncSettings(){
   for(const key of ['controlSensitivity','controlRate','motionDamping','cameraResponse']){$(key).value=String(env[key]);$(key+'Value').textContent=Math.round(env[key]*100)+' %';}
   $('helpers').checked=env.helpers;$('ironsHelp').checked=env.ironsHelp;$('helmHold').checked=env.helmHold;$('helmLock').checked=personal.helmLock;
   syncQualityControl();
-  $('windArrows').value=personal.windArrows?'on':'off';
+  $('windArrows').value=personal.windArrows?'on':'off';$('fpsLimit').value=String(personal.fpsLimit);$('meterSetting').value=personal.meter?'on':'off';showMeter();
   $('soundSetting').value=String(Math.round(personal.volume*100));$('soundValue').textContent=$('soundSetting').value+' %';
   $('soundSetting').setAttribute('aria-valuetext',$('soundValue').textContent);
   $('coach').hidden=!env.helpers||!started||paused||modalPaused;
@@ -7168,11 +7177,13 @@ function bind(){
     const chosen=qualityChoices[$('quality').valueAsNumber];
     if(chosen===quality)return;
     quality=personal.quality=chosen;
-    effectiveQuality=quality==='auto'?autoStartQuality:quality;
-    syncQualityControl();
-    steadyWindows=slowWindows=frames=fpsWindow=0;cpuDetail=physicsWindowMs=graphicsWindowMs=0;measuringFrames=false;recoveryWindows=10;recentUpgrade=0;lastRenderAt=0;savePreferences();
+    autoLevel.reset({tier:autoStartQuality,detail:0});personal.autoLevel=null;
+    effectiveQuality=quality==='auto'?autoLevel.tier:quality;cpuDetail=0;
+    syncQualityControl();lastRenderAt=0;savePreferences();
   };
   $('windArrows').onchange=()=>{personal.windArrows=$('windArrows').value==='on';savePreferences();};
+  $('fpsLimit').onchange=()=>{personal.fpsLimit=Number($('fpsLimit').value);savePreferences();};
+  $('meterSetting').onchange=()=>{personal.meter=$('meterSetting').value==='on';meter.clear();showMeter();savePreferences();};
   // A slider sets the desired sheet length. Physical sheeting speed stays finite,
   // so even a quick touch drag cannot teleport the boom through its sheet stop.
   // One press on a sail's picture hands the sheet over to that sail.
@@ -7520,42 +7531,18 @@ function interpolate(alpha){
   else{if(state.motor?.rig)s.motor=globalThis.SailingBoard.between(previous.motor,state.motor,alpha);s.crewJoints=B.crewPoseAt(s);s.crewCG=s.crewJoints.cg;s.crew=s.crewCG.z;}
   return s;
 }
-let physicsWindowMs=0,graphicsWindowMs=0,cpuDetail=0,loadKind='waiting';
+let cpuDetail=quality==='auto'?autoLevel.detail:0;
 function updateRenderBudget(seconds,active){
-  if(!active||document.hidden){
-    frames=fpsWindow=steadyWindows=slowWindows=0;
-    physicsWindowMs=graphicsWindowMs=0;
-    measuringFrames=false;
-    return;
+  if(!active||document.hidden){autoLevel.pause();meter.clear();return;}
+  if(personal.meter)meter.add(seconds*1000);
+  const choose=quality==='auto',before=autoLevel.step;
+  if(!autoLevel.frame(seconds,{choose,limit:personal.fpsLimit,debt:acc,gpuMs:performance.now()-world.gpuAt<1800?world.gpuMs:null}))return;
+  fps=autoLevel.fps;
+  if(choose&&autoLevel.step!==before){
+    effectiveQuality=autoLevel.tier;cpuDetail=autoLevel.detail;
+    personal.autoLevel={tier:autoLevel.tier,detail:autoLevel.detail};savePreferences();
   }
-  if(!measuringFrames){measuringFrames=true;return;}
-  frames++;fpsWindow+=seconds;
-  if(fpsWindow<1)return;
-  fps=frames/fpsWindow;
-  const physics=physicsWindowMs/(fpsWindow*1000),graphics=graphicsWindowMs/(fpsWindow*1000);
-  const gpu=performance.now()-world.gpuAt<1800?world.gpuMs:null;
-  frames=fpsWindow=physicsWindowMs=graphicsWindowMs=0;
-  if(quality!=='auto')return;
-  const tier=renderTiers.indexOf(effectiveQuality);
-  loadKind=physics>.52?'physics':gpu>=12?'gpu':graphics>.46?'scene':gpu==null?'unmeasured':'headroom';
-  slowWindows=fps<47?slowWindows+1:0;
-  steadyWindows=fps>=55&&acc<.034?steadyWindows+1:0;
-  if(slowWindows>=2){
-    // Some WebGL drivers expose no GPU timer, or stop returning samples.
-    // If trimming scene work didn't help, also try a smaller drawing buffer.
-    const lowerResolution=loadKind==='gpu'||(gpu==null&&(loadKind==='unmeasured'||cpuDetail===2));
-    if(lowerResolution&&tier<renderTiers.length-1){
-      effectiveQuality=renderTiers[tier+1];
-    }else if(cpuDetail<2){
-      cpuDetail++;
-    }else return;
-    if(recentUpgrade>0)recoveryWindows=25;
-    recentUpgrade=0;slowWindows=steadyWindows=0;
-  }else if(steadyWindows>=recoveryWindows&&(cpuDetail>0||tier>0)){
-    if(cpuDetail>0)cpuDetail--;
-    else effectiveQuality=renderTiers[tier-1];
-    steadyWindows=0;recentUpgrade=6;
-  }else if(recentUpgrade>0&&--recentUpgrade===0)recoveryWindows=10;
+  if(personal.meter)showMeter();
 }
 function frame(now){
   if(crashed)return;requestAnimationFrame(frame);
@@ -7585,7 +7572,7 @@ function frame(now){
       fixedStep(now-(acc-Sim.fixedDt)*1000);acc=Math.max(0,acc-Sim.fixedDt);
       if(performance.now()>=deadline)break;
     }
-    if(quality==='auto')physicsWindowMs+=performance.now()-physicsStart;
+    autoLevel.physicsMs+=performance.now()-physicsStart;
   }else acc=0;
   if(active&&!multiplayer)raceEvents(course.advanceClock?.(now-acc*1000,state));
   if(multiplayer){
@@ -7594,7 +7581,7 @@ function frame(now){
   // Graphics quality changes drawing work, not camera cadence or input.
   // Under sustained load, keep visible feedback while reserving time for
   // pending physics. HUD and input continue on each browser callback.
-  const renderDue=!graphicsUnavailable&&(!lastRenderAt||(active?acc<.07||now-lastRenderAt>=48:now-lastRenderAt>=280));
+  const renderDue=!graphicsUnavailable&&(!lastRenderAt||(active?acc<.07||now-lastRenderAt>=48:now-lastRenderAt>=280))&&(!active||pace.due(now,personal.fpsLimit));
   if(renderDue){
     const renderSeconds=lastRenderAt?(now-lastRenderAt)/1000:seconds;
     updateRenderBudget(renderSeconds,active);
@@ -7607,7 +7594,7 @@ function frame(now){
     globalThis.FriVindLobby?.render(renderDt);
     launch.draw(world,render);
     world.timedDraw(()=>world.update(render,weather,course,renderDt,{cameraMode:launch.on?0:cameraMode,quality:effectiveQuality,helpers:env.helpers,windArrows:personal.windArrows,rudderDebug:debug,look,paused:!active}),auto);
-    if(auto)graphicsWindowMs+=performance.now()-renderStart;
+    if(auto)autoLevel.drawMs+=performance.now()-renderStart;
     const chartInterval=(touchLayout.matches?90:55)+cpuDetail*25;
     if(started&&raceMap&&!$('courseCard').hidden&&(!raceMap.lastRenderAt||now-raceMap.lastRenderAt>=chartInterval)){
       raceMap.remoteBoats=fleet?.mapBoats()||[];
@@ -7620,9 +7607,10 @@ function frame(now){
       else previewMap.update(previewMap.state,previewMap.env,previewMap.course,[],renderDt);
     }
   }
-  audio.update(state,active);
-  updateLiveControls();
-  if(now-lastUi>65){updateUI(now);lastUi=now;}if(toastTime&&now>toastTime){$('toast').hidden=true;toastTime=0;}
+  // The dock and the sound follow the pictures. On a break they need less.
+  const uiDue=now-lastUi>65;
+  if(renderDue||uiDue){audio.update(state,active);updateLiveControls();}
+  if(uiDue){updateUI(now);lastUi=now;}if(toastTime&&now>toastTime){$('toast').hidden=true;toastTime=0;}
 }
 
 /* The sheet slider sets the target. The numeric readout for the mainsheet
@@ -8550,7 +8538,7 @@ try{
   $('loadingText').hidden=true;
   $('coach').hidden=true;
   // Read-only state inspection plus reusable pure numerical checks for development.
-  window.SAILING_GAME={get state(){return state;},standings:raceStandings,get env(){return env;},get course(){return course;},get scene(){return world;},get map(){return raceMap;},get previewMap(){return previewMap;},get startLocationMap(){return startLocationMap;},get track(){return track;},get networkView(){return {...networkView};},get simulationDebt(){return acc;},get performanceBudget(){return {fps,tier:effectiveQuality,cpuDetail,load:loadKind,gpuMs:world.gpuMs};},get steeringDiagnostics(){return {step:state.forces?.steering??null,network:lastNetworkCorrection};},get sheetDiagnostics(){return sheetDiagnostics();},get seaDiagnostics(){return seaDiagnostics();},measureSeaAtBoat(){return seaDiagnostics(true);},get paused(){return paused||modalPaused;},selfTests};
+  window.SAILING_GAME={get state(){return state;},standings:raceStandings,get env(){return env;},get course(){return course;},get scene(){return world;},get map(){return raceMap;},get previewMap(){return previewMap;},get startLocationMap(){return startLocationMap;},get track(){return track;},get networkView(){return {...networkView};},get simulationDebt(){return acc;},get performanceBudget(){return {fps,tier:effectiveQuality,cpuDetail,load:autoLevel.load,gpuMs:world.gpuMs};},get steeringDiagnostics(){return {step:state.forces?.steering??null,network:lastNetworkCorrection};},get sheetDiagnostics(){return sheetDiagnostics();},get seaDiagnostics(){return seaDiagnostics();},measureSeaAtBoat(){return seaDiagnostics(true);},get paused(){return paused||modalPaused;},selfTests};
   requestAnimationFrame(frame);
 }catch(e){fatal(e);}
 })();
