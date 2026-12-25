@@ -1837,6 +1837,30 @@ function coupledJib(boom,released,reach){
  const loose=Math.abs(boom)*.78;
  return Math.sign(boom)*Math.max(loose,Math.min(Math.abs(boom)*(.78+.32*released),reach))+1.2*DEG*Math.tanh(boom/(2*DEG));
 }
+// How far off the centreline the working jib's sheet lets its clew go.
+function jibHauled(s,c){
+ const sheet=s.cruiserRig?.jibSheet;
+ return sheet==null?.78*boomLimit(s.sheet,c):(76-69*sheet)*DEG;
+}
+// The jib is the last sail to cross in a tack. Its sheet stays made fast on the
+// old side while she turns, so when the bow has passed through the wind's eye the
+// wind takes the sail from behind and pushes the bow on round. The crew lets go
+// once the mainsail draws on the new tack. A boat that only lies head to wind,
+// a jib that is loose or rolled in, and a sailor who hauls the jib sheet himself
+// are left alone. AC boats have their own wing and jib trim.
+function backJib(s,c,ctrl,awa,h){
+ if(!c.jibArea)return;
+ const lee=-Math.sign(awa??0)||s.jibLee||1,turn=-lee*s.omega,helm=lee*(s.steerIntent||0),ask=ctrl.rig?.jibSheet;
+ const hauling=Number.isFinite(ask)&&Math.abs(ask-(s.cruiserRig?.jibSheet??ask))>.01;
+ const idle=s.capsized||s.recovering||s.gear?.hove||(s.gear?.furl??0)>.05||(s.sailSet?.jib??1)<.95||jibHauled(s,c)>34*DEG;
+ if(!s.jibLee||hauling||idle||Math.abs(awa??PI)>22*DEG)s.jibLee=lee;
+ const back=s.jibLee!==lee,held=back&&(s.jibBack?turn>0||helm>.1:turn>.05&&(helm>.1||turn>.12));
+ if(s.jibBack&&back&&!held)s.jibLee=lee;
+ s.jibBack=held;
+ // Up as the wind takes it, and across in most of a second when it is let go.
+ if(held)s.jibHeld=move(s.jibHeld||0,s.jibLee,h/.4);
+ else if(s.jibHeld)s.jibHeld=move(s.jibHeld,0,h/.8);
+}
 function sailCoefficients(alpha,model,camber,aft=0){const c=model?configFor(model):CONFIG,shape=clamp((camber??c.camber)/c.camber,.7,1.2),folded=.5*Math.atan2(Math.sin(2*alpha),Math.cos(2*alpha)),aa=Math.abs(folded),stall=smooth(c.stallStart,c.stallEnd,aa),luff=1-smooth(1.5*DEG,7*DEG,aa),attached=c.sailCLMax*Math.tanh(c.sailLiftSlope*folded/c.sailCLMax),separated=.90+(.5*c.sailPlateCD-.90)*aft,cl=((1-stall)*attached+stall*separated*Math.sin(2*alpha))*shape,cd=c.sailProfileCD+c.sailInducedCD*cl*cl+c.sailPlateCD*Math.sin(alpha)**2*stall+(c.sailFloggingCD??0)*luff;return{cl,cd,luff,stall,folded};}
 // Freed off the wind, a working jib's sheet no longer pulls its leech down and
 // the mainsail takes its wind. By apparent wind angle: the share of the best
@@ -1937,7 +1961,8 @@ function aero(s,inputEnv,overrideWind){
   const coupled=coupledJib(s.boom,1-smooth(.02,.22,s.sheet),reach);
   const windSide=reach<150*DEG&&reach>5*DEG?-Math.sign(wind.awa):Math.sign(s.boom||-1);
   const limit=(76-69*jibSheet)*DEG;
-  const base=cruiser?.jibSheet==null?coupled:windSide*Math.min(limit,reach);
+  const own=cruiser?.jibSheet==null?coupled:windSide*Math.min(limit,reach);
+  const base=s.jibHeld?own+(Math.sign(s.jibHeld)*Math.max(10*DEG,jibHauled(s,c))-own)*smooth(0,1,Math.abs(s.jibHeld)):own;
   const beta=(s.gear?.hove?root.SailingGear.jibAngle(s,base):base)+sailFlutter(s.rig,.60,true)*.42;
   const tackY=c.jibTackY??c.deckY,p={x:c.jibTackX+(c.jibCPX-c.jibTackX)*jibScale,y:tackY+(c.jibCPHeight-tackY)*jibScale,z:.65*jibScale*Math.sin(beta)};
   if(furl)root.SailingGear.furledPoint(c,p,furl);
@@ -2650,6 +2675,7 @@ function step(s,controls,inputEnv,dt){
  let sail=aero(s,env);const awa=sail.wind.awa;
  const oldBoomRate=s.boomRate,beforeCrew=(s.crewJoints||B.crewPoseAt(s)).segments;
  const boom=updateBoom(s,c,sail,env,h,lively);
+ backJib(s,c,ctrl,awa,h);
  if(awa!=null&&Math.abs(awa)<100*DEG&&Math.abs(awa)>12*DEG){const side=Math.sign(awa);if(s.lastTackSide&&side!==s.lastTackSide&&Math.abs(awa)<60*DEG)s.tackCount++;s.lastTackSide=side;}
  updateCrew(s,ctrl,env,h,sail);
  sail=aero(s,env);const a=axes(s.theta),wetEnv={...env,waveCurrent:s.seaState,waveCurrentRate:s.seaStateRate||0,waveProfile:s.waveProfile};
