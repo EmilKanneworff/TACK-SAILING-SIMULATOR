@@ -2120,7 +2120,7 @@ class SailingScene {
           }
         }
         if(churned){
-          float moved=waterDetail>.6?smoothstep(.10,.35,length(run)):0.;
+          float moved=waterDetail>.9?smoothstep(.10,.35,length(run)):0.;
           if(moved<1.){
             lumps=tornWater(onFoam+vec2(time*.07,0.),6.1,0.);
             grain=tornWater(vec2(onFoam.y,-onFoam.x)+.05*lumps.zw+vec2(0.,time*.05),1.9,0.);
@@ -2142,7 +2142,7 @@ class SailingScene {
         }
         small*=1.-.42*laid.w*(1.-laid.z);small*=1.-.55*glassy;small+=heave;
         // The eddies of a race break up every small wave that runs into it.
-        if(slowWakeHulls>0)small+=slowWake(vWorld.xz)*(1.-.9*cloud);
+        if(slowWakeHulls>0)small+=slowWake(vWorld.xz,shortLift)*(1.-.9*cloud);
         vec2 slope=vSlope;
         vec3 surfaceNormal=normalize(vec3(-slope.x,1.,-slope.y));
         vec2 tilt=slope+small-lean*rough*mix(.35,1.15,smoothstep(20.,160.,distanceToEye));
@@ -2353,12 +2353,20 @@ class SailingScene {
     this.water=this.mesh(this.waterGeometry(GRAPHICS_PROFILES[quality]),new T.ShaderMaterial({uniforms:this.waterUniforms,vertexShader:vertex,fragmentShader:fragment,
       extensions:{derivatives:true},transparent:true,depthWrite:true}));
     this.water.frustumCulled=false;this.water.renderOrder=1;
+    // The same sea with the race of a propeller in it.
+    this.seas=[this.water.material,this.water.material.clone()];this.seas[1].uniforms=this.waterUniforms;this.seas[1].defines={...this.seas[1].defines,TACK_RACE:1};
     // The shadow picture is ready when the sea is drawn.
     this.water.onBeforeRender=()=>{
       const u=this.waterUniforms,map=this.sun.shadow.map;
       u.boatShadeOn.value=this.renderer.shadowMap.enabled&&map?1:0;u.boatShade.value=map?map.texture:null;u.boatShadeMatrix.value.copy(this.sun.shadow.matrix);
     };
     this.waterMeshes.set(quality,this.water.geometry);
+  }
+  // Drawn with a race in it only while there is one. A boat with an engine gets
+  // that sea made ready as she comes in, so it is there when she starts it.
+  chooseSea(racing){
+    const engine=this.isMotor||!!global.SailingGear?.ENGINE?.[this.boatId];if(engine&&!this.seaTried){racing=true;this.seaTried=true;}
+    this.water.material=this.seas[racing?1:0];
   }
   // The same trains as in the physics, with the phase each has at this instant.
   updateWaveTrains(from,to,s,env){

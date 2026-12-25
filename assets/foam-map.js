@@ -136,7 +136,7 @@ class FoamMap{
     // is then drawn anew from the one before, each point from where its water was.
     this.race=new root.TackPropRace.Picture(this.scene,this.uniforms);
     this.runs={...shared,before_:{value:null},raceMap:this.uniforms.raceMap,raceFrame:this.uniforms.raceFrame,toRace:{value:new T.Vector2()},dt:{value:0},cells:{value:0}};
-    this.carry=new T.Mesh(this.wipe.geometry,new T.ShaderMaterial({uniforms:this.runs,depthTest:false,depthWrite:false,blending:T.NoBlending,
+    this.carry=new T.Mesh(this.wipe.geometry,new T.ShaderMaterial({uniforms:this.runs,defines:{TACK_RACE:1},depthTest:false,depthWrite:false,blending:T.NoBlending,
       vertexShader:this.wipe.material.vertexShader,
       fragmentShader:this.wipe.material.fragmentShader
         .replace('void main(){',`uniform sampler2D before_;uniform vec2 toRace;uniform float dt,cells;${root.TackPropRace.shader}
@@ -254,7 +254,7 @@ class FoamMap{
   update(s,boats,env){
     if(this.on)this.weave();
     const caps=this.on&&this.capsBreak(s,env);
-    if(!this.on||!boats.length&&!caps){this.uniforms.raceFrame.value.w=0;this.uniforms.foamFrame.value.w=0;this.min=null;this.time=null;return;}
+    if(!this.on||!boats.length&&!caps){this.uniforms.raceFrame.value.w=0;this.uniforms.foamFrame.value.w=0;this.min=null;this.time=null;this.scene.chooseSea?.(false);return;}
     this.build();
     const gap=this.time==null?Infinity:s.time-this.time,dt=limit(gap,0,.1),fresh=!(gap>=0&&gap<1.5);this.time=s.time;
     if(gap===0&&this.min)return;
@@ -274,7 +274,7 @@ class FoamMap{
     // The water of a race moves little from one frame to the next, so the lighter
     // settings move it every other time, twice as far.
     this.owed=(this.owed||0)+dt;const rest=this.race.on&&LIGHT.has(this.scene.graphicsProfile.id)&&!fresh&&(this.rested=!this.rested);
-    const racing=!rest&&this.race.draw(boats.map(b=>b.actor.race).filter(q=>q?.live),s),owed=Math.min(.12,this.owed);if(!rest)this.owed=0;
+    const racing=!rest&&this.race.draw(boats.map(b=>b.actor.race).filter(q=>q?.live),s),owed=Math.min(.12,this.owed);if(!rest)this.owed=0;this.scene.chooseSea?.(this.race.on);
 
     const u=this.shared,own=boats.find(b=>b.fx.local)||boats[0];
     u.width.value=W;u.from.value.set(min.x-this.base.x,min.z-this.base.z);u.before.value.set(before.x-this.base.x,before.z-this.base.z);

@@ -237,7 +237,9 @@ class Picture{
   dispose(){this.target?.dispose();for(const mesh of this.meshes){mesh.geometry.dispose();mesh.material.dispose();}}
 }
 // Read by the sea, by its vertices and its pixels alike.
+// Left out of the shader while no propeller turns, so it costs nothing then.
 const shader=`
+  #ifdef TACK_RACE
   uniform sampler2D raceMap;uniform vec4 raceFrame;
   vec4 raceAt(vec2 p){
     vec2 at=(p-raceFrame.xy)*raceFrame.z;float inside=min(min(at.x,at.y),1.-max(at.x,at.y));
@@ -246,6 +248,10 @@ const shader=`
     // Domes that meet run into one. They do not climb on top of each other.
     race.z/=1.+1.5*abs(race.z);return race;
   }
+  #else
+  const vec4 raceFrame=vec4(0.);
+  vec4 raceAt(vec2 p){return vec4(0.);}
+  #endif
 `;
 root.TackPropRace={Race,Picture,shader,streams,SIZES,EVERY};
 })(globalThis);

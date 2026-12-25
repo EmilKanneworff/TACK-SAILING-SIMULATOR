@@ -56,7 +56,8 @@ const shader=`
     }
     return sum;
   }
-  vec2 slowWake(vec2 p){
+  // lift: how high the other short waves stand here, one on average.
+  vec2 slowWake(vec2 p,vec2 lift){
     vec2 sum=vec2(0.),dx=dFdx(p),dy=dFdy(p);
     for(int i=0;i<${HULLS};i++){
       if(i>=slowWakeHulls)break;
@@ -72,13 +73,13 @@ const shader=`
         float c=cos(round_),s=toward*sin(round_);vec2 ahead=f;f=ahead*c-r*s;r=r*c+ahead*s;
       }
       if(back<0.||back>16.+slowWakeRun.x*22.||abs(side)>.36*back)continue;
-      vec2 patchy=texture2D(foamTile,p*.21).xy*2.-1.;float stray=patchy.x*3.;
+      float stray=.9*lift.x;
       float port=sign(side);vec4 px=vec4(-dot(dx,f),port*dot(dx,r),-dot(dy,f),port*dot(dy,r));
       // The stem starts one pattern and the stern another, with the trough first.
       vec2 own=kelvin(back,abs(side),k0,px,stray)*exp(-back/(8.+slowWakeRun.x*14.));
       float astern=back-slowWakeRun.y*.94;
       own-=.7*kelvin(astern,abs(side),k0,px,stray)*exp(-max(0.,astern)/(8.+slowWakeRun.x*14.));
-      sum+=(-f*own.x+r*own.y*port)*clamp(.75+1.9*patchy.y,.12,1.25);
+      sum+=(-f*own.x+r*own.y*port)*clamp(.75+.42*lift.x+.38*lift.y,.12,1.25);
     }
     // No ripple stands steeper than about thirteen degrees.
     sum*=slowWakeRun.z;return sum/(1.+2.2*length(sum));
