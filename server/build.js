@@ -21,7 +21,7 @@ else {
   fs.mkdirSync(dist, { recursive: true });
 }
 fs.cpSync(path.join(root, 'assets'), assets, { recursive: true });
-fs.writeFileSync(path.join(assets, 'config.js'), 'window.FRI_VIND_REALTIME_URL=' + JSON.stringify(realtime) + ';\n');
+fs.writeFileSync(path.join(assets, 'config.js'), 'window.FRI_VIND_REALTIME_URL=' + JSON.stringify(realtime) + ';\nwindow.TACK_MEET_URL="/api/meet";\n');
 const fields = bakeFields();
 fs.writeFileSync(path.join(assets, 'archipelago-fields.bin'), fields.packed);
 fs.writeFileSync(path.join(assets, 'archipelago-fields.js'), fields.loader);
