@@ -1562,6 +1562,15 @@ function sliceBuffer(c){
 // motion the stern leaves behind, which damps pitch at speed. A slice on its
 // way in also accelerates new water, and that is the blow of a landing bow.
 const NO_MOVED_WATER=Object.freeze({x:0,y:0,up:0,roll:0,pitch:0,yaw:0,entry:0});
+// One set of working numbers for all boats: a step is over before the next one
+// begins, and up to four boats take sixty steps a second.
+const slicePool=[],wet=[],shade=new Float64Array(64),equations=[[0,0,0],[0,0,0],[0,0,0]],loads=[0,0,0];
+function coupleSlices(row,column,coefficient){ // force on slice `row` from the motion of slice `column`
+ const [m0,m1,m2]=equations,b=coefficient*column.roll,c=coefficient*column.pitch;
+ m0[0]+=coefficient;m0[1]+=b;m0[2]+=c;
+ m1[0]+=row.roll*coefficient;m1[1]+=row.roll*coefficient*column.roll;m1[2]+=row.roll*coefficient*column.pitch;
+ m2[0]+=row.pitch*coefficient;m2[1]+=row.pitch*coefficient*column.roll;m2[2]+=row.pitch*coefficient*column.pitch;
+}
 function movedWater(s,c,a,slices,cg,inertia,load,h,damping){
  const {strips,frequency}=hullStrips(c),n=strips.length,g=c.gravity,rho=c.waterDensity;
  const heel=Math.abs(wrap(s.heel)),at=Math.min(STRIP_HEELS-1.001,Math.min(heel,PI-heel)/STRIP_HEEL_STEP),hi=Math.floor(at),hf=at-hi;
@@ -1574,7 +1583,7 @@ function movedWater(s,c,a,slices,cg,inertia,load,h,damping){
  // rides down the face of a wave at the wave's own speed does not: the water
  // there rises just as fast as she would press it down.
  const press=Math.max(0,way)*sp;
- const centre=bodyOffset(s,cg),wet=[];
+ const centre=bodyOffset(s,cg);
  // Under a wave its slope and the rise of the water keep step, and their ratio
  // is the wave's speed. Sums over the hull give speed and bearing at any instant.
  let own=0,met=0,steep=0,along=0;
@@ -1596,47 +1605,47 @@ function movedWater(s,c,a,slices,cg,inertia,load,h,damping){
  const celerity=Math.sqrt(own/(steep||1)),k=celerity>.05?g/celerity**2:0,bearing=along/(Math.sqrt(own*steep)||1);
  const pass=own?met/own:1,overtaken=Math.max(0,pass)**2;
  const fresh=k*Math.abs(bearing)*(pass>1?1/(1+.6*(pass-1)):overtaken);
- const shade=new Float64Array(n).fill(1);
+ shade.fill(1);
  if(fresh)for(let m=0,run=0;m<n;m++){
   const i=bearing<0?n-1-m:m;if(slices[i*SLICE]<=1e-7)continue;
   shade[i]=1/(1+fresh*(run+.5*strips[i].dx));run+=strips[i].dx;
  }
  for(let i=0;i<n;i++){
   const o=i*SLICE,volume=slices[o];
-  if(volume<=1e-7){wet.push(null);continue;}
+  if(volume<=1e-7){wet[i]=null;continue;}
   const strip=strips[i],f=slices[o+1]/volume,r=slices[o+2]/volume,up=slices[o+3]/volume;
   const vz=shade[i]*slices[o+4]/volume,az=shade[i]*slices[o+5]/volume,slopeX=-slices[o+6]/volume/g,slopeY=-slices[o+7]/volume/g;
   const j=Math.sqrt(Math.min(1,volume/strip.dx/strip.full))*STRIP_AREAS,k=Math.min(STRIP_AREAS-1,Math.floor(j)),t=j-k;
   const read=table=>{const p=table[hi],q=table[hi+1];return (p[k]*(1-t)+p[k+1]*t)*(1-hf)+(q[k]*(1-t)+q[k+1]*t)*hf;};
   const roll=-cp*r,pitch=f,hull=s.heaveVelocity+roll*s.heelRate+pitch*s.pitchRate;
   const mass=read(strip.mass)*strip.dx,closing=vz+slopeX*vx+slopeY*vy-hull;
-  wet.push({f,r,up,roll:roll-centre.dHeel,pitch:pitch-centre.dPitch,vz,az,slopeX,slopeY,mass,
-   entry:read(strip.growth)*strip.dx*Math.max(0,closing),wave:read(strip.damping)*strip.dx*damping,
-   still:vz-hull+press,float:rho*g*volume,dx:strip.dx});
+  const w=wet[i]=slicePool[i]??(slicePool[i]={f:0,r:0,up:0,roll:0,pitch:0,vz:0,az:0,slopeX:0,slopeY:0,mass:0,entry:0,wave:0,still:0,float:0,dx:0,force:0,lift:0,hold:0,stream:0});
+  w.f=f;w.r=r;w.up=up;w.roll=roll-centre.dHeel;w.pitch=pitch-centre.dPitch;w.vz=vz;w.az=az;w.slopeX=slopeX;w.slopeY=slopeY;w.mass=mass;
+  w.entry=read(strip.growth)*strip.dx*Math.max(0,closing);w.wave=read(strip.damping)*strip.dx*damping;
+  w.still=vz-hull+press;w.float=rho*g*volume;w.dx=strip.dx;
  }
  // Waves are only sent out by what changes within about one of her own swings:
  // the damping of a floating body falls to nothing for slow motions.
  let mass=0,inflow=0;
- for(const w of wet)if(w){mass+=w.mass;inflow+=w.mass*w.still;}
+ for(let i=0;i<n;i++){const w=wet[i];if(w){mass+=w.mass;inflow+=w.mass*w.still;}}
  inflow/=mass||1;
  const quiet=s.meanInflow??0;
  s.meanInflow=quiet+(inflow-quiet)*(1-Math.exp(-h*frequency/(2*PI)));
  // Unknowns: acceleration of heave, roll and pitch about the centre of mass.
- const M=[[inertia.mass,0,0],[0,inertia.roll,0],[0,0,inertia.pitch]],Q=[load.up,load.roll,load.pitch];
- const put=(row,column,coefficient)=>{ // force on slice `row` from the motion of slice `column`
-  const x=[1,row.roll,row.pitch],y=[1,column.roll,column.pitch];
-  for(let p=0;p<3;p++)for(let q=0;q<3;q++)M[p][q]+=x[p]*coefficient*y[q];
- };
+ const M=equations,Q=loads;
+ for(const row of M)row.fill(0);
+ M[0][0]=inertia.mass;M[1][1]=inertia.roll;M[2][2]=inertia.pitch;
+ Q[0]=load.up;Q[1]=load.roll;Q[2]=load.pitch;
  for(let i=0;i<n;i++){
   const w=wet[i];if(!w)continue;
-  const ahead=wet[i+1],stream=flow/w.dx,next=ahead?ahead.vz-w.vz:0;
+  const ahead=i+1<n?wet[i+1]:null,stream=flow/w.dx,next=ahead?ahead.vz-w.vz:0;
   const hold=w.entry+w.wave+stream*w.mass;
   w.force=w.mass*(w.az+flow*cp*s.pitchRate)+hold*w.still-w.wave*quiet+stream*w.mass*next-(ahead?stream*ahead.mass*ahead.still:0);
   w.lift=stream*(w.mass-(ahead?ahead.mass:0))*quiet;
   w.hold=hold;w.stream=stream;
   Q[0]+=w.force;Q[1]+=w.force*w.roll;Q[2]+=w.force*w.pitch;
-  put(w,w,w.mass+h*hold);
-  if(ahead)put(w,ahead,-h*stream*ahead.mass);
+  coupleSlices(w,w,w.mass+h*hold);
+  if(ahead)coupleSlices(w,ahead,-h*stream*ahead.mass);
  }
  const [p,q,r]=solve3(M,Q),rate=w=>p+w.roll*q+w.pitch*r;
  // Of what she meets, this much is the wave's own travel. In a following sea
@@ -1646,7 +1655,7 @@ function movedWater(s,c,a,slices,cg,inertia,load,h,damping){
  const total={...NO_MOVED_WATER};
  for(let i=0;i<n;i++){
   const w=wet[i];if(!w)continue;
-  const ahead=wet[i+1];
+  const ahead=i+1<n?wet[i+1]:null;
   let up=w.force-(w.mass+h*w.hold)*rate(w)+(ahead?h*w.stream*ahead.mass*rate(ahead):0);
   // The water lets go before it can pull harder than the slice floats.
   up=Math.max(up,-.95*w.float);
