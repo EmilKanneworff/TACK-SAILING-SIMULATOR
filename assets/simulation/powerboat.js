@@ -136,10 +136,11 @@ function accumulator(s,P){
  return out;
 }
 function forces(s,c,a,wind,P,env,dt){
- const m=s.motor,p=c.propulsion,out=accumulator(s,P),angle=s.rudder||0;
+ // On shafts the propellers stay put and the rudders behind them turn.
+ const m=s.motor,p=c.propulsion,out=accumulator(s,P),angle=c.shafts?0:s.rudder||0,slope=p.slope||0;
  const speed=(s.vx-(s.waterX||0))*a.fx+(s.vy-(s.waterY||0))*a.fy;
  // Tilted out, the thrust points a little down at the stern and lifts the bow.
- const axis={x:Math.cos(angle)*Math.cos(m.trim),y:-Math.sin(m.trim),z:-Math.sin(angle)*Math.cos(m.trim)},w=P.bodyOffset(s,axis);
+ const axis={x:Math.cos(angle)*Math.cos(m.trim-slope),y:-Math.sin(m.trim-slope),z:-Math.sin(angle)*Math.cos(m.trim-slope)},w=P.bodyOffset(s,axis);
  let thrust=0,wash=0,shaft=0;
  m.engines.forEach((e,i)=>{
   const at=hub(p,p.positions[i],m.trim),point={x:at.x-(Math.cos(angle)-1)*.25,y:at.y,z:at.z+Math.sin(angle)*.25},hit=P.waterContact(s,point,env);
