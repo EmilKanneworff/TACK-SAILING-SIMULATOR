@@ -3389,10 +3389,7 @@ class SailingScene {
     this.sailRows=28;this.sailCols=20;this.sailView=new global.SailView(this);
     this.sailMesh=this.makeSailGrid(this.sailRows,this.sailCols,new T.MeshPhysicalMaterial({
       map:this.makeSailTexture(),color:'#fffdf2',side:T.DoubleSide,roughness:.73,metalness:0,
-      transparent:true,opacity:.97,depthWrite:true,transmission:0,
-      // As much light from the sky map as the rest of the boat. With more the cloth
-      // is white all over and its folds cannot be seen.
-      ...(m.cloth&&{color:'#f4f8ff',envMapIntensity:.28})
+      transparent:true,opacity:.97,depthWrite:true,transmission:0
     }));
     this.sailEdge=this.line(Array.from({length:57},()=>[0,0,0]),'#aab6b8',this.hull,.65);this.telltales=[];for(const v of [.29,.52,.73])for(const side of [-1,1])this.telltales.push({line:this.line(Array.from({length:9},()=>[0,0,0]),side<0?'#ec7354':'#30a9a4',this.hull),v,side});
     this.sheetLine=this.line(Array.from({length:37},()=>[0,0,0]),'#d9caa7',this.hull);
