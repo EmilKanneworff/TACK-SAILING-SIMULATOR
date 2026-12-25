@@ -642,7 +642,9 @@ const RISE={
 // Out of the water, on his knees, on his feet, and then with his back and legs.
 const CRAWL={
  body:[[0,...SWIM],[.16,-.36,-.42,.70,-.10,.05,.62,-80],[.32,-.42,-.06,.42,-.06,.34,.22,-60],[.48,-.44,.30,.22,-.02,.50,.02,-40],[.64,-.38,.48,.06,.02,.74,-.02,-42],[.82,-.14,.62,.12,.10,.92,-.08,-72],[1,.12,.70,.30,.14,1.02,-.07,-90]],
- haul:[[.14,.12,.72,.35,.13,1.09,.01,-90],[.30,.12,.78,.36,.13,1.19,.09,-90],[.47,.12,.86,.31,.13,1.32,.15,-90],[.62,.12,.89,.25,.13,1.36,.33,-90],[.76,.08,.91,.17,.10,1.39,.25,-90],[.86,-.02,.92,.15,.00,1.41,.20,-92]],
+ // His legs are nearly straight before the sail is half way: it is his back and
+ // his weight that pull.
+ haul:[[.12,.12,.74,.35,.13,1.10,.01,-90],[.26,.12,.86,.35,.13,1.26,.05,-90],[.42,.12,.94,.31,.13,1.42,.17,-90],[.62,.12,.95,.26,.13,1.43,.36,-90],[.76,.08,.95,.18,.10,1.44,.27,-90],[.86,-.02,.94,.15,.00,1.43,.20,-92]],
  // Astride the foot of the mast, and at last behind it.
  feet:[[[.66,.76,.41,.03,-90],[.86,.90,'home']],[[.78,.90,-.13,.03,-90],[.91,.95,'home']]]};
 function floating(s,c,m){
@@ -688,7 +690,7 @@ function floating(s,c,m){
  const behind=[V(-.86,mix(-.55,.05,smooth(.1,.4,k)),W*mix(.62,.16,smooth(.1,.5,k))),V(-.92,mix(-.60,.02,smooth(.1,.45,k)),W*mix(.66,.02,smooth(.1,.5,k)))],knees=[V(-.72,.14,W*.14),V(-.78,.14,-W*.06)];
  const feet=[0,1].map(i=>{let a=between(between(loose[i],behind[i],smooth(.05,.35,k)),knees[i],smooth(.42,.60,k)),d=smooth(.42,.60,k),toe=-W*q[6]*D;for(const [from,to,x,z] of CRAWL.feet[i]){const go=x==='home'?h:k;if(go>from){d=smooth(from,to,go);a=swing(a,x==='home'?of(end.feet)[i]:V(x,.10,z*W),d,V(0,.12,0));}}return {at:a,down:Math.max(0,2*d-1),toe};});
  // The rope runs from the front of the boom to his hands, one after the other.
- const ring=onRig(c,f,1.34,-.05),held=V(.14,mix(.56,1.04,smooth(.1,.62,h)),W*mix(-.30,-.14,smooth(.2,.8,h))),line=plus(ring,held,-1),long=size(line)||1,s0=smooth(.27,.34,h)*smooth(.76,.66,h),climb=clamp((h-.27)/.46,0,1)*3.5;
+ const ring=onRig(c,f,1.34,-.05),held=V(.14,mix(.56,1.06,smooth(.06,.42,h)),W*mix(-.30,-.12,smooth(.12,.6,h))),line=plus(ring,held,-1),long=size(line)||1,s0=smooth(.27,.34,h)*smooth(.76,.66,h),climb=clamp((h-.27)/.46,0,1)*3.5;
  const onRope=i=>{const x=(climb+i*.5)%1,pull=x<.62?1-x/.62:(x-.62)/.38,far=mix(i?.02:.16,mix(.02,.36,pull),s0),off=x>=.62?Math.sin(PI*(x-.62)/.38)*.07*s0:0;return plus(plus(held,line,Math.min(far,long*.9)/long),V(0,off,W*off*.6));};
  const deck=[V(.10,.13,-W*.02),V(-.22,.13,W*.04)],grab=[smooth(.74,.88,k),smooth(.84,.97,k)],up=[smooth(.76,.82,h),smooth(.80,.86,h)],boom=[smooth(.90,.95,h),smooth(.93,.985,h)];
  const hands=[0,1].map(i=>{const swim=V((i?-.40:.20),-.05,W*.55);let a=between(swim,deck[i],smooth(.06+i*.05,.20+i*.05,k));a=swing(a,onRope(i),grab[i],V(0,.04,0));a=swing(a,mastAt(c,f,i?1.02:1.24),up[i],V(0,.04,W*.06));return swing(a,of(end.hands)[i],boom[i],V(0,.03,0));});
