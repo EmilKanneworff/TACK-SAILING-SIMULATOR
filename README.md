@@ -274,7 +274,11 @@ Spillet begynder med let last. `npm run measure:rib` sejler målingerne igen og 
 | X | Brems, til båden ligger stille |
 | N | Neutral |
 | M | Fortøj eller kast los |
+| Shift + ↑ ↓ | Trim motorerne ud og ind. Hold ↑ nede, og de vippes helt op af vandet |
+| O | Auto-trim til og fra |
 | L T | Lanterner og horn |
+
+Motorerne og rattet følger hinanden: op til 32° ved lav fart og cirka 10° ved fuld fart. Med fuldt rat lægger båden sig 25-30° ind i svinget og tegner en cirkel på 11-30 m, som på film. Trimmet hæver eller sænker stævnen. Inde er bedst til start og sving, cirka 5° ude giver mest fart, og for langt ude hopper stævnen, og skruerne suger luft.
 
 Bunden er delt i strimler på tværs af skroget. Hver strimmel møder vandet med sin egen fart og vinkel, så opdrift, pukkelfart, krængning i sving, hop og slag kommer af det samme tryk. Skruerne mister trykket, når de slår luft ned i vandet eller kommer fri af det. På Let tager rorsmanden selv gas af, når båden flyver. På Svær gør spilleren det, og fuld gas i høj sø kan vælte båden.
 

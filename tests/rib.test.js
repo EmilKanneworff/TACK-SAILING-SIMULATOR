@@ -242,3 +242,14 @@ test('a player who drops out leaves her in neutral', () => {
   assert.ok(speed(s) < 3);
   assert.ok(s.motor.engines.every(engine => engine.gear === 0));
 });
+
+test('run ashore at full speed she stops in the sand and is not thrown about', () => {
+  for (const [x, y, theta] of [[300, -300, Math.PI / 2], [600, -540, 2.37]]) {
+    const env = { ...calm, difficulty: 'hard' }, s = rib({ x, y, theta, vx: 50 * KNOT * Math.cos(theta), vy: 50 * KNOT * Math.sin(theta), heave: .4 }, env);
+    let fastest = 0, aground = 0;
+    drive(s, 40, { throttle: 1 }, { env, each: b => { fastest = Math.max(fastest, speed(b)); if (b.ground?.contact) aground++; } });
+    assert.ok(aground > 60, 'she reaches the shore');
+    between(fastest, 45, 60, 'greatest speed in knots');
+    between(Math.abs(s.heave), 0, 12, 'height');
+  }
+});

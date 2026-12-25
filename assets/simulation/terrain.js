@@ -340,7 +340,9 @@ function contact(s,c,env={}){
   const {x:vx,y:vy,z:vz}=p.jointVelocity?F.pointVelocity(s,p,p.jointVelocity):P.pointMotion(s,q,a);
   const vn=vx*nx+vy*ny+vz*nz;
   // Elastic normal support + one-way damping. Friction only removes energy.
-  const force=clamp(k*penetration-damping*vn,0,m*9.81*18);
+  // A fast motor craft digs into the sand, which gives way and does not throw
+  // her back: on the way out it carries little more than her weight.
+  const force=clamp(k*penetration-damping*vn,0,m*9.81*(c.vee&&vn>0?1.5:c.vee?9:18));
   const tx=vx-vn*nx,ty=vy-vn*ny,tz=vz-vn*nz,vt=Math.hypot(tx,ty,tz);
   const friction=vt>1e-6?Math.min(.62*force/vt,m*20):0;
   const fx=nx*force-friction*tx,fy=ny*force-friction*ty,fz=nz*force-friction*tz;
@@ -365,6 +367,8 @@ function contact(s,c,env={}){
   }
   if(deepest)apply(deepest);
  }
+ // Lying in the sand she cannot roll like a ball.
+ if(c.vee&&out.point){out.roll-=6*c.rollInertia*(s.heelRate||0);out.pitch-=5*c.pitchInertia*(s.pitchRate||0);out.yaw-=2.5*c.yawInertia*(s.omega||0);}
  return out;
 }
 g.SailingWorld={shownHeight,ISLANDS,LANDMARKS,dockClear,docksNear,ROADS:DATA.roads||[],bounds:areaBounds,version:DATA.version,radius,islandSample,shorePoint,sample,heightAt,seabedDepth,contact};
