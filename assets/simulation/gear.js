@@ -92,6 +92,8 @@ const ENGINE={
  yacht:{...DIESEL,revs:19.6,diameter:.46,kt0:.300,kt1:.360,astern:.45,idleDrag:7,sternDrag:110,walkAstern:.045,walkAhead:.008,position:{x:-2.3,y:-1.02,z:0},maxRpm:3000},
  dinghy:{...DIESEL,revs:20,diameter:.38,kt0:.225,kt1:.300,astern:.45,spoolSeconds:1.6,idleDrag:3,sternDrag:80,walkAstern:.035,walkAhead:.006,position:{x:-1.75,y:-.80,z:0},maxRpm:3200}
 };
+// Where the cooling water is spat out, at the port quarter just above the waterline.
+const EXHAUST={yacht:{x:-6.1,y:.16,z:-1.0},dinghy:{x:-4.6,y:.16,z:-.6}};
 // Buoys lie just outside the harbours, with room to swing, in 13-14 m of water
 // and at least 85 m from the routes and marks on the chart.
 const buoys=[['faaborg-1','Faaborg 1',133,-140],['faaborg-2','Faaborg 2',313,-110],['dyreborg-1','Dyreborg 1',-286,-611],
@@ -899,7 +901,11 @@ function load(s,c,a,env,dt,other){
   const e=g.engine,p=ENGINE[c.id],u=(s.vx-(s.waterX||0))*a.fx+(s.vy-(s.waterY||0))*a.fy;
   const screw=root.SailingFerry.propeller(p,c.waterDensity,e.shaft,u);
   // Ventilated or out of the water it only spins.
-  const wet=smooth(.02,.3,-P.bodyPoint(s,p.position).z);
+  const depth=P.waterContact(s,p.position,env).depth,wet=smooth(.02,.3,depth),J=root.SailingPowerboat;
+  if(J){
+   e.under=J.dipped(depth,p.diameter/2);e.exhaust=J.dipped(depth+P.bodyOffset(s,p.position).up-P.bodyOffset(s,EXHAUST[c.id]).up,.06);
+   e.shown=J.counter(e.rpm*(1+.06*(1-e.under)*smooth(.1,.4,Math.abs(e.shaft))),p.maxRpm*1.06,s.time);
+  }
   e.thrust=screw.thrust*wet;e.wash=screw.wash*p.race*wet;
   const still=1-smooth(.05,.3,Math.abs(e.shaft));
   add(p.position,e.thrust-(p.idleDrag*still+(u<0?p.sternDrag:0))*u*Math.abs(u),-(e.shaft<0?p.walkAstern:p.walkAhead)*Math.abs(e.thrust));
@@ -961,7 +967,7 @@ function read(s,env){
   preventer:{on:!!g.preventer,load:g.preventer?.load??0},
   pilot:{mode:p&&!p.dropped?p.mode:'off',value:p?.value??0,steer:p?.steer??0,dropped:p?.dropped??null},
   mooring:{phase:m?'fast':'free',buoy:m?.buoy??near?.id??null,distance:near?.distance??Infinity,load:m?.tension??0},
-  engine:{order:e?.order??0,rpm:e?.rpm??0,thrust:e?.thrust??0,wash:e?.wash??0,shaft:e?.shaft??0},
+  engine:{order:e?.order??0,rpm:e?.rpm??0,shown:e?.shown??e?.rpm??0,under:e?.under??1,exhaust:e?.exhaust??0,thrust:e?.thrust??0,wash:e?.wash??0,shaft:e?.shaft??0},
   furl:g.furl??0,
   berth:b?{phase:b.phase,name:b.name,distance:b.phase==='fast'?0:nearestDock(s,c)?.distance??Infinity,reason:b.reason??'',lines:b.lines.map(l=>({from:{...l.from},to:{...l.to},cleat:l.cleat&&{...l.cleat},tension:l.tension,sag:lineSag(c,l.rest,gapTo(s,l.from,l.to))}))}
    :{phase:moored?'fast':'free',name:moored?root.SailingFerry.nameOf(moored):dock?portName(dock.x,dock.y):'',distance:moored?0:dock?.distance??Infinity,reason:'',lines:moored?sternLines(s,c,moored):[]},

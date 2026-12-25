@@ -34,7 +34,8 @@ function diesels(s,m,p,dt){
  const push=clamp(Math.abs(m.thrust||0)/15900,0,1),load=clamp(.10+.70*push+.65*Math.max(0,Math.abs(m.throttle)-turns)+.5*4*bite*(1-bite),0,1);
  all.forEach((e,i)=>{
   e.sag=move(e.sag,4*bite*(1-bite),dt/(bite?.22:.5));
-  const wanted=Math.max(REVS.idle,REVS.full*turns)-85*e.sag;
+  // The governor lets the revs rise a little when the load goes, never away.
+  const wanted=Math.max(REVS.idle,REVS.full*turns*(1+.06*(1-(m.under??1))))-85*e.sag;
   e.rpm+=(wanted-e.rpm)*(1-Math.exp(-dt/(wanted>e.rpm?.55+.13*i:.60+.10*i)));
   e.load+=(load-e.load)*(1-Math.exp(-dt/.18));
   e.shown=root.SailingPowerboat?root.SailingPowerboat.counter(e.rpm,REVS.full,s.time*.6,i):e.rpm;
@@ -109,12 +110,14 @@ function propeller(p,rho,shaft,u){
  const thrust=way*rho*n*n*D**4*kt*(n<0?p.astern:1);
  return {n,thrust,wash:thrust>0?.72*(Math.sqrt(Math.max(0,u)**2+2*thrust/(rho*area))-Math.max(0,u)):0};
 }
-function forces(s,c,a,wind,P){
+function forces(s,c,a,wind,P,env){
  const m=s.motor,p=c.propulsion,out={forward:0,side:0,vertical:0,roll:0,pitch:0,yaw:0};
  const add=(point,forward,side,up=0)=>{const t=P.forceMoment(s,point,forward,side,up);
   out.forward+=forward;out.side+=side;out.vertical+=up;out.roll+=t.roll;out.pitch+=t.pitch;out.yaw+=t.yaw;};
  const u=(s.vx-(s.waterX||0))*a.fx+(s.vy-(s.waterY||0))*a.fy;
- const {n,thrust,wash}=propeller(p,c.waterDensity,m.shaft,u);
+ // The part of the disc a sea lifts clear of the water gives nothing.
+ m.under=root.SailingPowerboat?root.SailingPowerboat.dipped(P.waterContact(s,p.position,env).depth,p.diameter/2):1;
+ const {n,thrust:full,wash:race}=propeller(p,c.waterDensity,m.shaft,u),thrust=full*m.under,wash=race*m.under;
  m.thrust=thrust;m.wash=wash;
  // A propeller that stands still is a brake, and the square stern digs in
  // when she goes astern.

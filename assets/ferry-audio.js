@@ -34,7 +34,7 @@ function normalise(samples,rate){
 function create(ctx,destination){
  let graph=null,connected=false,quietAt=0,last=null,movedAt=-1;
  const lone=[{rpm:IDLE,load:0}];
- function build(count,kind){
+ function build(count,kind,water){
   const sources=[],nodes=[];
   const gain=(to,value=0)=>{const g=ctx.createGain();g.gain.value=value;g.connect(to);nodes.push(g);return g;};
   const filter=(type,frequency,q,to)=>{const f=ctx.createBiquadFilter();f.type=type;f.frequency.value=frequency;f.Q.value=q;f.connect(to);nodes.push(f);return f;};
@@ -46,17 +46,17 @@ function create(ctx,destination){
    let side=output;if(count>1&&ctx.createStereoPanner){side=ctx.createStereoPanner();side.pan.value=i?.3:-.3;side.connect(output);nodes.push(side);}
    return new global.TackEngineVoice.EngineVoice(ctx,side,kind,i);
   });
-  // The slow propeller: a deep rush that swells with every blade.
-  const wash=gain(output),washTone=filter('lowpass',240,.7,wash),blades=gain(washTone,1),swing=gain(blades.gain,.35),bladeTone=tone('sine',8,swing);
+  // One slow propeller for the ferry, and a small one for a sailing boat's engine.
+  const prop=water?new global.TackPropAudio.PropVoice(ctx,output,water,engines[0]):null;
   const thruster=gain(output),thrusterTone=filter('bandpass',210,.8,thruster);
   const clunk=gain(output),clunkTone=filter('lowpass',150,3,clunk);
-  const n=rumble();run(loop(ctx,n.samples,n.rate),thrusterTone,clunkTone,blades);
+  const n=rumble();run(loop(ctx,n.samples,n.rate),thrusterTone,clunkTone);
   const whine=gain(output),whineTone=tone('triangle',300,whine);
   const pump=gain(output),pumpTone=tone('sawtooth',98,filter('lowpass',420,1.2,pump));
   // Two horns a major third apart.
   const horn=gain(output),bell=filter('lowpass',760,1.1,horn);
   const hornLow=tone('sawtooth',116.5,bell),hornHigh=tone('sawtooth',146.8,bell);
-  return {output,kind,engines,wash,washTone,bladeTone,thruster,thrusterTone,clunk,whine,whineTone,pump,pumpTone,horn,hornLow,hornHigh,sources,nodes};
+  return {output,kind,engines,prop,thruster,thrusterTone,clunk,whine,whineTone,pump,pumpTone,horn,hornLow,hornHigh,sources,nodes};
  }
  function to(param,value,seconds,t=ctx.currentTime){param.setTargetAtTime(value,t,seconds);}
  // Fade out, then take the graph off the output so it costs nothing at all.
@@ -77,7 +77,7 @@ function create(ctx,destination){
   if(!m||!on)return silence(t);
   const all=m.diesels||lone,kind=m.voice||'six';
   if(graph&&(graph.kind!==kind||graph.engines.length!==all.length)){const keep=last;stop();last=keep;}
-  graph??=build(all.length,kind);
+  graph??=build(all.length,kind,m.water??(m.diesels?'ferry':null));
   if(!connected){graph.output.gain.cancelScheduledValues(t);graph.output.gain.setValueAtTime(0,t);graph.output.connect(destination);connected=true;}
   quietAt=0;
   const g=graph;
@@ -85,8 +85,8 @@ function create(ctx,destination){
   const shaft=clamp(Math.abs(number(m.shaft)),0,1),order=clamp(Math.abs(number(m.throttle)),0,1);
   const push=clamp(Math.abs(number(m.thrust))/BOLLARD,0,1);
   if(all===lone){lone[0].rpm=Math.max(IDLE,FULL*shaft);lone[0].load=clamp(.1+.65*push+.5*Math.max(0,order-shaft),0,1);}
-  all.forEach((e,i)=>g.engines[i].update({rpm:number(e.shown??e.rpm),load:number(e.load),volume:all.length>1?(i?.62:.74):.9},t,.05));
-  if(m.diesels){to(g.wash.gain,.34*smooth(shaft*4)*(.25+.75*push),.3);to(g.washTone.frequency,130+420*shaft,.3);to(g.bladeTone.frequency,4+30*shaft,.3);}
+  all.forEach((e,i)=>g.engines[i].update({rpm:number(e.shown??e.rpm),load:number(e.load),exhaust:e.exhaust,volume:all.length>1?(i?.62:.74):1.25},t,.05));
+  if(g.prop){const e=all[0];g.prop.update({rpm:number(e.shown??e.rpm),full:m.full||FULL,gear:shaft>.03?1:0,under:number(m.under??e.under??1),exhaust:number(e.exhaust??0),thrust:m.thrust},t);}
   // The clutch takes hold, or lets go.
   if(before&&before.gear!==gear)strike(t,gear?1.1:.55,.03);
   const bow=clamp(Math.abs(number(m.bow)),0,1);
@@ -109,7 +109,7 @@ function create(ctx,destination){
  }
  function stop(){
   if(!graph)return;
-  for(const engine of graph.engines)engine.stop();
+  graph.prop?.stop();for(const engine of graph.engines)engine.stop();
   for(const source of graph.sources)source.stop();
   for(const node of [...graph.sources,...graph.nodes])node.disconnect();
   graph=null;connected=false;quietAt=0;last=null;movedAt=-1;

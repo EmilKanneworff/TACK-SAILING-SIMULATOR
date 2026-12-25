@@ -129,6 +129,9 @@ function propeller(p,rho,n,u,wet){
  const wash=thrust>0?Math.sqrt(Math.max(0,u)**2+2*thrust/(rho*area))-Math.max(0,u):0;
  return {thrust,torque,wash,cavitation:1-loss};
 }
+// How much of a disc or a pipe is below the surface, 0 to 1: its middle lies
+// `depth` down and it reaches `r` to either side.
+const dipped=(depth,r)=>{const x=clamp(depth/r,-1,1);return .5+(Math.asin(x)+x*Math.sqrt(1-x*x))/PI;};
 function accumulator(s,P){
  const out={forward:0,side:0,vertical:0,roll:0,pitch:0,yaw:0};
  out.add=(point,forward,side,up)=>{const t=P.forceMoment(s,point,forward,side,up);
@@ -148,11 +151,22 @@ function forces(s,c,a,wind,P,env,dt){
   // Near the surface, or tilted far out at speed, the propeller draws air.
   e.wet=smooth(-.12,.16,hit.depth)*(1-p.air*smooth(p.airFrom,p.airTo,m.trim/D-34*(hit.depth-.42))*smooth(9,18,u)*smooth(.1,.5,Math.abs(e.order)));
   const load=propeller(p,c.waterDensity,e.gear*e.rpm/60/p.gear,u,e.wet);
+  // What the eye would say: the share of the disc below the surface, tilted as
+  // it is, and the same for the mouth of the exhaust. The outboards blow out
+  // through the hub.
+  e.under=dipped(hit.depth,p.diameter/2*Math.max(.3,Math.cos(m.trim)));
+  e.exhaust=p.exhaust?dipped(hit.depth+P.bodyOffset(s,point).up-P.bodyOffset(s,{x:p.exhaust.x,y:p.exhaust.y,z:at.z}).up,p.exhaust.r):dipped(hit.depth,.07);
   // The governor opens the throttle for the revs asked for, as far as the
   // engine can pull. The propeller holds against it through the gearbox.
-  const omega=e.rpm*PI/30,target=wantedRpm(p,e)*PI/30,drag=e.gear?load.torque/p.gear/.97:0;
+  // With nothing to hold against, the revs run away, whatever the lever asks for.
+  const free=e.gear&&!m.off?(1-smooth(.1,.7,e.wet))*smooth(.04,.16,Math.abs(e.order)):0,half=4*e.under*(1-e.under);
+  // Blade by blade in and out of the water the load comes and goes.
+  const chop=1+.6*half*(Math.sin(s.time*(9.1+i)+i)+.7*Math.sin(s.time*(15.3-i)+2*i));
+  const omega=e.rpm*PI/30,target=mix(wantedRpm(p,e),p.limit*1.02,free)*PI/30,drag=e.gear?load.torque/p.gear/.97*chop:0;
   const open=curve(p.load,wantedRpm(p,e))*(1+p.droop*Math.max(0,1-omega/target));
-  const pull=clamp(drag+6*(target-omega),-45-.03*omega,Math.min(open,curve(p.torque,e.rpm)));
+  // At the limit the ignition is cut until the revs have fallen a little.
+  e.cut=e.cut?free>.1&&e.rpm>p.limit*.965:free>.3&&e.rpm>p.limit;
+  const pull=e.cut?-45-.03*omega:clamp(drag+6*(target-omega),-45-.03*omega,Math.min(open,curve(p.torque,e.rpm)));
   e.rpm=m.off?Math.max(0,e.rpm-2500*dt):Math.max(p.idle*.6,e.rpm+(pull-drag)/p.inertia*dt*30/PI);
   e.shown=counter(e.rpm,p.limit,s.time,i);
   e.thrust=load.thrust;e.wash=load.wash;e.cavitation=load.cavitation;e.load=clamp(pull/curve(p.torque,e.rpm)||0,0,1);
@@ -285,5 +299,5 @@ const race=s=>s.motor?.wash||0;
 // a little over the other, and at idle each hunts by itself. The thrust is
 // worked out without it, so it never pulls her off her course.
 const counter=(rpm,limit,time,i=0)=>rpm*(1+(i?-.0034:.0034)+(1-smooth(.12,.35,rpm/limit))*(.009*Math.sin(time*(2.1+i*.43)+i)+.006*Math.sin(time*(5.3+i*.7)))+.0012*Math.sin(time*(.31+i*.17)+i*2));
-root.SailingPowerboat={counter,create,prepare,setTrim:trim,accumulator,hub,travel,blades,lifted,forces,hull,propeller,race,hump,strips,leverFor};
+root.SailingPowerboat={counter,dipped,create,prepare,setTrim:trim,accumulator,hub,travel,blades,lifted,forces,hull,propeller,race,hump,strips,leverFor};
 });

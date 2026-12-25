@@ -467,14 +467,15 @@
   }
   const highlight=(scene,part)=>scene.boatRoot?.userData.gear?.highlight(part);
 
-  // The ferry's diesel, smaller and quieter, for the yacht's auxiliary engine.
-  const voice={boatId:'ferry',time:0,motor:{shaft:0,throttle:0,thrust:0,bow:0,horn:0,ramp:0,moored:null}};
+  // The ferry's voice with one small four-cylinder diesel, for the auxiliary engine.
+  const own={shown:0,load:0,under:1,exhaust:0},voice={boatId:'ferry',time:0,motor:{voice:'four',water:'sail',full:3000,diesels:[own],shaft:0,throttle:0,thrust:0,bow:0,horn:0,ramp:0,moored:null}};
   function engineVoice(s,env){
     const G=global.SailingGear;
     if(!s?.gear||!G||s.boatId==='ferry'||!G.list(s.boatId).includes('engine'))return null;
     const e=G.read(s,env).engine;
     if(!(e?.rpm>50))return null;
-    voice.time=s.time;Object.assign(voice.motor,{shaft:shaftOf(e),throttle:e.order||0,thrust:(e.thrust||0)*3});
+    const shaft=shaftOf(e);voice.time=s.time;Object.assign(voice.motor,{shaft,throttle:e.order||0,thrust:e.thrust||0});
+    Object.assign(own,{shown:e.shown,under:e.under,exhaust:e.exhaust,load:clamp(.12+.6*Math.abs(e.thrust||0)/3200+.7*Math.max(0,Math.abs(e.order)-Math.abs(shaft)),0,1)});
     return voice;
   }
 

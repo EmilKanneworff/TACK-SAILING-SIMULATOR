@@ -69,8 +69,12 @@ function forces(s,c,a,wind,P,env,dt){
  const inlet=P.waterContact(s,p.inlet,env),f=inlet.relativeX*a.fx+inlet.relativeY*a.fy,ahead=Math.max(0,f);
  // Air in the pump lets go of the water at once, and takes a moment to clear.
  const wet=smooth(-.07,.0,inlet.depth);m.prime=wet<m.prime?wet:move(m.prime,wet,dt/.28);e.wet=m.prime;
- const lift=m.off?0:(1-m.prime)*900*Math.abs(e.order),aim=Math.min(p.limit*1.03,e.target+lift);
- e.rpm+=(aim-e.rpm)*(1-Math.exp(-dt/(aim>e.rpm?mix(.07,p.spool,m.prime):p.slow)));if(m.off&&e.rpm<40)e.rpm=0;
+ // With air in the pump nothing holds the engine. Half the lever takes it to
+ // its limiter. When the water comes back it is held down again at once.
+ const free=m.off?0:1-m.prime,aim=mix(e.target,Math.max(e.target,Math.min(p.limit*1.02,mix(p.idle,p.limit,2.1*Math.abs(e.order)))),free);
+ e.race=aim>e.target*1.03||!!e.race&&e.rpm>e.target*1.03;
+ e.under=root.SailingPowerboat.dipped(inlet.depth,.07);e.exhaust=root.SailingPowerboat.dipped(inlet.depth+P.bodyOffset(s,p.inlet).up-P.bodyOffset(s,{x:p.exhaust.x,y:p.exhaust.y,z:0}).up,p.exhaust.r);e.cut=free>.3&&e.rpm>p.limit*.985;
+ e.rpm+=(aim-e.rpm)*(1-Math.exp(-dt/(aim>e.rpm?mix(mix(.30,.07,Math.abs(e.order)),p.spool,m.prime):e.race?.10:p.slow)));if(m.off&&e.rpm<40)e.rpm=0;
  e.shown=root.SailingPowerboat.counter(e.rpm,p.limit,s.time);
  const turns=e.rpm/p.limit,own=p.jet*turns*(1-p.choke*(1-smooth(6,22,ahead))*smooth(.6,1,turns)),jet=Math.sqrt(own*own+p.ram*ahead*ahead)*(turns>.03?1:0);
  const flow=rho*p.area*jet*m.prime,gross=flow*jet,drawn=flow*p.intake*ahead;
