@@ -1503,7 +1503,7 @@ function updateCrew(s,controls,env,dt,sail){
  if(automatic)s.reboardedInside=false;
  else s.crewAuto=null;
  let poseTarget=automatic?automaticCrewTarget(s,c,controls,wind,sail??s.sail,dt):manualCrewTarget(s,target);
- if(c.wings)poseTarget=root.SailingSkiff.balance(s,c,sail??s.sail,automatic?Math.abs((s.crewSideBlend??s.crewSide)-s.crewSide)>.5?1:3:poseTarget,automatic,dt);
+ if(c.wings)poseTarget=root.SailingSkiff.balance(s,c,sail??s.sail,poseTarget,automatic,dt);
  const inward=poseTarget<(s.crewPoseBlend??poseTarget);
  // On Let the crew works by itself, but at the pace of people: about a second
  // from the middle to full hiking, and a tack in the time it takes to cross.

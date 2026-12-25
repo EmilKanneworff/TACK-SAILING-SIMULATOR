@@ -20,7 +20,7 @@ const boats=()=>root.SailingBoats,P=()=>root.SailPhysics;
 
 // The wings: from the gunwale out to the rail the crew stand on, over most of the
 // after body. They are hollow, so they float her when she lies on her side.
-const WINGS={from:-2.12,to:.30,inner:.84,outer:1.45,low:.375,rise:.13,thick:.10,strips:5};
+const WINGS={from:-2.12,to:.30,inner:.84,outer:1.45,low:.375,rise:.13,thick:.06,strips:5};
 // Lift and drag of her gennaker by apparent wind angle: the asymmetric in ORC VPP
 // 2023 with a little more lift, for a flat sail built to be sailed at 50 to 90 degrees.
 const POLAR=Object.freeze({angle:[0,28,38,46,55,63,75,100,115,130,150,170,180],drag:[0,.15,.215,.265,.315,.355,.41,.52,.595,.685,.71,.665,.645],lift:[0,.03,.76,1.03,1.19,1.24,1.24,1.12,1.01,.75,.41,.12,0]});
@@ -190,8 +190,15 @@ function wanted(s,c,sail,side,dt){
  return -side*(1.2*s.crewFeel+2*wrap(s.heel)+(s.heelRate||0));
 }
 function balance(s,c,sail,ordered,automatic,dt){
- const on=automatic||helped(s,c);
- if(!on){s.crewTrim=dt>0?(s.crewTrim??0)*Math.exp(-dt/.25):0;s.crewSpill=0;return ordered;}
+ if(!helped(s,c)){
+  // Nobody evens her out, and whoever sits inside slides to the low side as the
+  // floor tips. That is what takes her over when she is left to herself.
+  const heel=wrap(s.heel||0),slide=s.capsized||s.recovering?0:Math.sign(heel)*smooth(12*D,28*D,Math.abs(heel))*(1-smooth(1,1.8,ordered));
+  s.crewSpill=0;s.crewTrim=dt>0?(s.crewTrim??0)+clamp(slide-(s.crewTrim??0),-1.6*dt,1.6*dt):0;
+  return ordered;
+ }
+ // On Let they are free to use the whole way out, and cross low under the boom.
+ if(automatic)ordered=Math.abs((s.crewSideBlend??s.crewSide)-s.crewSide)>.5?1:3;
  const side=(s.crewSideBlend??-1)<0?-1:1,lever=wanted(s,c,sail,side,dt),degree=Math.min(ordered,degreeFor(c,lever)),rest=lever-leverAt(c,degree);
  // The last bit is made inside: a step to one side or the other, .5 m at most.
  const trim=clamp(rest/.42,-1,1)*side*(1-smooth(1,1.8,degree)),step=clamp(trim-(s.crewTrim??0),-3.6*dt,3.6*dt);

@@ -26,7 +26,8 @@ const GEAR={
  rib:['anchor','berth'],
  jetski:['anchor','berth'],
  mahogni:['anchor','berth','fenders'],
- windsurfer:[]
+ windsurfer:[],
+ skiff:['board','anchor','release','vang','berth','balance']
 };
 const VANG=.55;
 // Anchor mass, chain and rope lengths, chain mass per metre and the pull of the
@@ -46,7 +47,9 @@ const ANCHOR={
   // A small folding anchor from the locker in the bow, hauled by hand.
   jetski:{mass:1.6,chain:1,rope:24,chainMass:.4,EA:9e3,pull:200,maxDepth:10},
   // A bright anchor on the fore deck, with a small windlass under the hatch.
-  mahogni:{mass:14,chain:8,rope:60,chainMass:1.6,EA:7e4,pull:1400,maxDepth:24}
+  mahogni:{mass:14,chain:8,rope:60,chainMass:1.6,EA:7e4,pull:1400,maxDepth:24},
+  // As for the Laser: a small folding one, taken along for a stop.
+  skiff:{mass:2.5,chain:2,rope:48,chainMass:.7,EA:2e4,pull:300,maxDepth:18}
 };
 // How fast the line runs, in m/s. By the owner's choice this is a game's pace:
 // a yacht's windlass really makes .3 to .5 m/s, so hauling is seven to ten
@@ -60,7 +63,7 @@ const BOTTOM={
  weed:{name:'ålegræs',hold:10,dig:.55},stone:{name:'sten',hold:14,dig:.5}
 };
 // Mooring lines: stiffness EA and the pull of the crew that takes them in.
-const LINE={laser:[1.5e4,120],dinghy:[6e4,450],yacht:[1.2e5,900],ac75:[1.6e5,1800],ac72:[1.6e5,1800],ferry:[2.4e5,1600],rib:[5e4,500],jetski:[9e3,180],mahogni:[6e4,600]};
+const LINE={laser:[1.5e4,120],dinghy:[6e4,450],yacht:[1.2e5,900],ac75:[1.6e5,1800],ac72:[1.6e5,1800],ferry:[2.4e5,1600],rib:[5e4,500],jetski:[9e3,180],mahogni:[6e4,600],skiff:[1.5e4,150]};
 // Weight of a mooring line per metre, for each newton of its stiffness EA: a
 // 14 mm polyester rope of 1.2e5 N weighs some .15 kg a metre. An estimate.
 const LINE_WEIGHT=1.2e-5;
@@ -119,7 +122,7 @@ function bottomAt(x,y,depth=-bedAt(x,y)){
 
 // ---- Orders ---------------------------------------------------------------
 const RANGE={board:[0,1],rode:[0,200],vang:[0,1],traveller:[-1,1],engine:[-1,1],furl:[0,1]};
-const SWITCH=['rudderUp','anchor','release','heaveTo','preventer','mooring','berth','fenders'];
+const SWITCH=['rudderUp','anchor','release','heaveTo','preventer','mooring','berth','fenders','balance'];
 // A clean copy of an order from outside, or null if any field is wrong.
 function sanitize(order){
  if(order===undefined)return undefined;
@@ -139,7 +142,7 @@ function sanitize(order){
  return out;
 }
 const unusual=o=>o.board!=null&&o.board<1||o.rudderUp||o.anchor||o.release||o.heaveTo||o.vang!=null&&o.vang!==VANG||
- !!o.traveller||o.preventer||o.pilot&&o.pilot.mode!=='off'||o.mooring||o.engine!=null||!!o.furl||o.berth||o.fenders;
+ !!o.traveller||o.preventer||o.pilot&&o.pilot.mode!=='off'||o.mooring||o.engine!=null||!!o.furl||o.berth||o.fenders||o.balance===false;
 // The order that keeps the boat as she is, for a player who comes back.
 function orders(s){
  const out={...(s?.gear?.ask||{})};
@@ -847,7 +850,7 @@ function fendOff(a,ca,b,cb,dt){
 // the dinghies takes least, and the ferry's strake is made for it. These are
 // estimates. Drop tests on thin glass laminate mark it from some ten joules,
 // with a much smaller thing than a quay.
-const MARK={laser:40,dinghy:60,yacht:90,ac75:60,ac72:60,ferry:1500},MOST_MARKS=10,APART=.6;
+const MARK={laser:40,skiff:40,dinghy:60,yacht:90,ac75:60,ac72:60,ferry:1500},MOST_MARKS=10,APART=.6;
 // Writes down that she touched something. `hit` tells what, where along the
 // hull, how fast it closed, the force and the work done on the hull itself.
 // It costs nothing until she touches, and it stays with the boat.
@@ -955,7 +958,7 @@ function read(s,env){
   anchor:a?{phase:a.phase,stage:anchorStage(a),tight:a.fall==null?a.tight??0:1,run:a.run??0,uplift:a.uplift??0,x:a.x,y:a.y,depth:-a.bed,rode:a.rode,wanted:a.wanted??0,holding:a.phase==='down'&&!a.dragging&&!(a.speed>.02),
    dragging:a.dragging,load:a.load,capacity:a.capacity,bottom:a.bottom,bottomName:kind?.name??'',set:a.set,line:anchorLine(s,c,a)}
    :{phase:'stowed',stage:'stowed',tight:0,run:0,uplift:0,x:s.x,y:s.y,depth:s.ground?.depth??-bedAt(s.x,s.y),rode:0,wanted:0,holding:false,dragging:false,load:0,capacity:0,bottom:'',bottomName:'',set:0,line:[]},
-  release:!!g.ask?.release&&has(c,'release'),
+  release:!!g.ask?.release&&has(c,'release'),balance:g.ask?.balance!==false,
   heaveTo:{on:!!g.hove?.on,settled:!!g.hove?.on&&g.hove.settled,back:g.hove?.back??0},
   vang:g.vang??VANG,traveller:g.traveller??0,
   preventer:{on:!!g.preventer,load:g.preventer?.load??0},
