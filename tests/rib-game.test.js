@@ -38,17 +38,17 @@ test('the picker shows RIB 600, and she has her own bar and help', async ({ page
   await expect(card).toHaveAttribute('aria-pressed', 'true');
   expect(await card.locator('img').evaluate(img => img.decode().then(() => img.naturalWidth))).toBe(960);
   await page.click('[data-close="boatPicker"]');
-  await expect(page.locator('#craftPanel')).toBeVisible();
+  await expect(page.locator('#gearDials .dial-name')).toHaveText(['Drej', 'Drej', 'Trosser', 'Brems', 'Lanterner', 'Horn', 'Havn', 'Detaljer']);
   await expect(page.locator('#craftLever')).toBeVisible();
   for (const other of ['#bridgePanel', '#enginePanel', '#sheetControl']) await expect(page.locator(other)).toBeHidden();
-  await page.keyboard.press('KeyH');
+  await page.keyboard.press('?');
   await expect(page.locator('.craft-help')).toBeVisible();
   await expect(page.locator('.craft-help h2')).toHaveText('Gas. Rat. Bølger.');
   await expect(page.locator('#telltaleHelp')).toBeHidden();
   await page.click('[data-close="help"]');
   // Another boat gets her own bar and the common help back.
   await page.evaluate(() => document.querySelector('[data-boat="yacht"]').click());
-  await expect(page.locator('#craftPanel')).toBeHidden();
+  await expect(page.locator('#gearDials [data-dial=turnPort]')).toHaveCount(0);
   await expect(page.locator('#sheetControl')).toBeVisible();
   expect(errors).toEqual([]);
 });

@@ -1,5 +1,5 @@
 'use strict';
-const {introOption}=require('../scripts/browser-setup.cjs');
+const {introOption,chooseReef}=require('../scripts/browser-setup.cjs');
 const {test,expect}=require('@playwright/test');const {pathToFileURL}=require('node:url');const path=require('node:path');
 const game=process.env.TACK_URL||pathToFileURL(path.resolve('index.html')).href;
 test.use({launchOptions:{executablePath:process.env.CHROME_PATH||'/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',args:['--enable-unsafe-swiftshader']}});
@@ -265,7 +265,7 @@ test('20 m/s from Faaborg leaves trim to the player and accepts keyboard helm an
  expect(after.course-before.course).toBeGreaterThan(.22);
  expect(after.sheet).toBe(before.sheet);
  await expect(page.locator('#sailingDock #reefLabel')).toHaveText('Reb begge sejl');
- await page.selectOption('#reefSetting','2');
+ await chooseReef(page,2);
  await page.clock.runFor(3900);
  const reduced=await read();
  expect(reduced.reef).toBe(1);

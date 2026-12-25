@@ -1,6 +1,7 @@
 /* The card beside a part of the boat, and the names on all the parts. The card
    is the dock's fold-out with the dock's colours, buttons and sliders. */
 .gear-fold.part-card{width:300px;background:#143540f2}
+@media(pointer:coarse) and (max-width:1000px){.gear-fold.part-card{background:#143540}}
 .part-card .gear-fold-top{justify-content:flex-start;gap:8px}
 .part-card .gear-fold-top b{white-space:nowrap}
 .part-card .gear-close{margin-inline-start:auto}

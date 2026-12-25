@@ -43,13 +43,20 @@
       this.back=keyboard?this.button:null;
       return true;
     }
+    // The same card from a button in the dock. It stands over the button.
+    openAt(part,button){
+      if(this.shown&&this.over===button){this.dock.close();return;}
+      if(!this.open(part,null))return;
+      this.over=button;this.at=null;button.setAttribute('aria-expanded','true');this.dock.place();
+    }
     // Called by the fold-out when it is put away.
     closed(focus){
+      this.over?.setAttribute('aria-expanded','false');
       // A button held down when the card goes must not stay down.
       for(const view of this.views.values())view.letGo?.();
       const fold=this.dock.folded;fold.classList.remove('part-card');delete fold.dataset.part;fold.style.top='';
-      this.shown=this.at=null;this.views.clear();this.lines.replaceChildren();this.panel.light(null);
-      if(focus&&this.back)this.back.focus({preventScroll:true});else if(focus)this.panel.api.focusSea();
+      const from=this.over;this.shown=this.at=this.over=null;this.views.clear();this.lines.replaceChildren();this.panel.light(null);
+      if(focus&&(from?.getClientRects().length||this.back))(this.back||from).focus({preventScroll:true});else if(focus)this.panel.api.focusSea();
     }
     sync(){
       const about=this.actions.describe(this.shown);if(!about){this.dock.close();return;}
@@ -159,6 +166,8 @@
     }
     // Near the part, clear of the hull, and over as little else as possible.
     choose(room,width,height){
+      // Over its button in the dock, or in the middle when the dock is put away.
+      if(this.over){const box=this.over.getBoundingClientRect(),edge=$('sailingDock').getBoundingClientRect().right;return {x:edge?Math.min(box.left+box.width/2,edge-width/2)-width/2:(room.left+room.right-width)/2,y:room.bottom-height};}
       const G=global.TackPartGrips,part=G.locate(this.scene,this.shown,this.floor)||this.from||{x:innerWidth/2,y:room.bottom/2},{hull,rig}=G.outline(this.scene)||{hull:{left:part.x-60,right:part.x+60,top:part.y-40,bottom:part.y+40}},gap=26;
       const things=[[hull,7],[rig||hull,.5]];
       for(const [selector,weight] of [['#hud .tools',2],['#courseCard',.6],['#coach',1],['#sailingDock',.4]])for(const e of document.querySelectorAll(selector)){const box=e.getBoundingClientRect();if(box.height)things.push([box,weight]);}

@@ -38,7 +38,7 @@
   const has=name=>c=>c.gear.has(name);
   const toggle=(name,after)=>(c,p)=>{const on=!p.ordered(name);p.order(name,on||null);if(on)after?.(c,p);};
   const TOOLS=[
-    {id:'furl',name:'Rul fok',group:'sail',key:'KeyF',hint:'F',part:'jib',on:has('furl'),detail:'slider',step:.25,
+    {id:'furl',name:'Rul fok',group:'sail',hint:'',part:'jib',on:has('furl'),detail:'slider',step:.25,
       view:c=>({state:c.g.furl<.01?'Rullet ud':c.g.furl>.99?'Rullet ind':percent(c.g.furl)+' inde',value:c.g.furl,lit:c.g.furl>.01,
         off:c.sail('jib').level<.02&&c.g.furl<.99?'Fokken er rullet ind':c.reason('furl')}),
       slider:{min:0,max:1,get:c=>c.command.furl??0,text:v=>v<.01?'Helt ude':v>.99?'Helt inde':percent(v)+' inde',set:(v,p)=>p.order('furl',v||null),ends:['Ude','Inde']}},
@@ -226,7 +226,7 @@
     fillHelp(c){
       const threads=document.getElementById('telltaleHelp');if(threads)threads.hidden=c.model.kind==='motor';
       const list=document.getElementById('gearHelp');if(!list)return;
-      list.replaceChildren(...TOOLS.filter(t=>DOES[t.id]&&t.on(c)).flatMap(t=>[make('span',{},t.hint),make('span',{},make('b',{},t.name+': '),DOES[t.id])]));
+      list.replaceChildren(...TOOLS.filter(t=>DOES[t.id]&&t.on(c)).flatMap(t=>[make('span',{},t.hint||'F'),make('span',{},make('b',{},t.name+': '),DOES[t.id])]));
     }
     settle(c){
       const stuck=c.g.berth?.reason||'';if(stuck!==this.stuck){this.stuck=stuck;if(stuck)this.say(stuck+'.',6);}
@@ -341,6 +341,8 @@
     // Returns true when the key belongs to a tool on this boat.
     key(event){
       const {code,shiftKey,repeat}=event;if(!this.api.ready()||!this.boat)return false;
+      // Held down, G looks around, so its dial waits for tap below.
+      if(code!=='KeyG'&&this.layout?.dials.key(event))return true;
       const c=this.context(),run=act=>{act();this.api.wake();this.update();return true;};
       if(code==='KeyM'&&c.model.kind!=='motor'){if(!repeat)this.toggleEngine();return true;}
       if(c.gear.has('engine')){
@@ -355,6 +357,8 @@
       if(!repeat){if(tool.view(c).pressed)run(()=>this.turnOff(tool));else this.press(tool);}
       return true;
     }
+    // A short press on a key that does something else while it is held.
+    tap(code){return this.api.ready()&&!!this.layout?.dials.key({code});}
     escape(){return !!this.layout?.close()||!!this.card?.reveal(false);}
 
     // ---- The boat itself -------------------------------------------------
