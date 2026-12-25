@@ -99,6 +99,9 @@
       for(const q of list){
         const power=q.power*fast;if(power<.03)continue;
         const at=scene.P.bodyPoint(s,{x:q.x-.25,y:0,z:q.z}),h=scene.P.waveHeightAt(at.x,at.y,s.time,env);
+        // Behind a fin at speed the water is torn to mist, and the wind takes it
+        // with it to leeward.
+        if(this.look===BOARD){const mist=.9*q.power*smooth(5.5,12,V)*Math.sqrt(wet);if(mist>.05)scene.emitStrutPlume(s,{x:at.x,y:at.y,height:h},.40*V,mist*many,elapsed,wind,low);}
         // Blades near the surface throw a low fan up and aft.
         // The faster she goes, the more of it hangs as a white cloud.
         const cloud=power*(.35+1.3*smooth(13,26,V));
