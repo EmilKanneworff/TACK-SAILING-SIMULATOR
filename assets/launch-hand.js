@@ -57,6 +57,9 @@
       const at=this.at,next=way(at,job.to),far=Math.hypot(next.u-at.u,next.v-at.v),last=next===job.to,left=last?far:9,quick=t.work||left>6?2.5:1.9,pace=left<.05?0:Math.min(quick,.25+left*2.6);
       this.pace+=clamp(pace-this.pace,-6*dt,4*dt);if(left<.03)this.pace=0;
       const run=Math.min(far,this.pace*dt);if(far>1e-6){at.u+=(next.u-at.u)/far*run;at.v+=(next.v-at.v)/far*run;}this.walked+=run;
+      // What swings round towards her she steps aside for.
+      const here=S.world(at.u,at.v),free=global.SailingContact.aside(s,here.x,here.y);
+      if(free){const q=S.local(free.x,free.y),step=Math.hypot(q.u-at.u,q.v-at.v);at.u=q.u;at.v=q.v;this.walked+=step;if(dt)this.pace=Math.max(this.pace,Math.min(3,step/dt));}
       const w=S.world(at.u,at.v),aim=S.world(next.u,next.v),there=last&&far<.22,going=this.pace>.35&&!there;
       const want=going?Math.atan2(aim.y-w.y,aim.x-w.x):Math.atan2(job.see.y-w.y,job.see.x-w.x);
       this.turn=this.turn==null?want:this.turn+clamp(wrap(want-this.turn),-7*dt,7*dt);

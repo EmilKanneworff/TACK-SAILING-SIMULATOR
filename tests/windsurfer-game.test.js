@@ -96,6 +96,27 @@ test('the keys move the boom, pump, steer and let go', async ({ page }) => {
   expect(errors).toEqual([]);
 });
 
+test('space pumps, E leans, and on Svær W and S lift and lower the foil', async ({ page }) => {
+  test.setTimeout(150000);
+  const errors = await aboard(page), look = () => page.evaluate(() => { const m = SAILING_GAME.state.motor; return { pump: m.pump, bow: m.bow, ride: m.ride, order: m.order, foil: m.foil }; });
+  await page.keyboard.down('Space');
+  await expect.poll(async () => (await look()).pump, wait).toBeGreaterThan(.5);
+  await expect(page.locator('#pauseBadge')).toBeHidden(); await page.keyboard.up('Space');
+  await expect.poll(async () => (await look()).pump, wait).toBeLessThan(.1);
+  // P pauses here, and space lets the game go on.
+  await page.keyboard.press('KeyP'); await expect(page.locator('#pauseBadge')).toBeVisible();
+  await page.keyboard.press('Space'); await expect(page.locator('#pauseBadge')).toBeHidden();
+  await page.keyboard.down('KeyE'); await expect.poll(async () => (await look()).bow, wait).toBe(1); await page.keyboard.up('KeyE');
+  await page.evaluate(() => { const s = SAILING_GAME.state; s.vx = s.vy = 0; const pick = document.getElementById('difficulty'); pick.value = 'hard'; pick.onchange(); });
+  await page.keyboard.press('KeyF'); await expect.poll(async () => (await look()).foil, wait).toBe(true);
+  await page.keyboard.press('ArrowUp'); const before = await look();
+  await page.keyboard.down('KeyW'); await expect.poll(async () => (await look()).ride, wait).toBeGreaterThan(.9); await page.keyboard.up('KeyW');
+  // It is his feet, and not the sail.
+  expect((await look()).order).toBeCloseTo(before.order, 1);
+  await page.keyboard.down('KeyS'); await expect.poll(async () => (await look()).ride, wait).toBeLessThan(.1); await page.keyboard.up('KeyS');
+  expect(errors).toEqual([]);
+});
+
 test('sail and foil are changed lying still, and not at speed', async ({ page }) => {
   test.setTimeout(150000);
   const errors = await aboard(page), still = moving => page.evaluate(v => { const s = SAILING_GAME.state; s.vx = v * Math.cos(s.theta); s.vy = v * Math.sin(s.theta); }, moving);

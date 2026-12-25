@@ -184,13 +184,30 @@ test('she carries an anchor and lines, and no rig', () => {
 });
 
 test('run ashore at full speed she stops in the sand and is not thrown about', () => {
-  for (const [x, y, theta] of [[300, -300, Math.PI / 2], [450, -420, 2.37]]) {
+  // First up on a beach, where she stays, and then against the quay in Faaborg,
+  // which throws her off and leaves her afloat beside it.
+  for (const [x, y, theta, least] of [[300, -300, Math.PI / 2, 60], [450, -420, 2.37, 1]]) {
     const env = { ...calm, difficulty: 'hard' }, s = jet({ x, y, theta, vx: 30 * Math.cos(theta), vy: 30 * Math.sin(theta), heave: .2 }, env);
     let fastest = 0, aground = 0;
     drive(s, 30, { throttle: 1 }, { env, each: (b, t) => { sim.recovery.update(b, env, t * 1000); fastest = Math.max(fastest, speed(b)); if (b.ground?.contact) aground++; } });
-    assert.ok(aground > 60, 'she reaches the shore');
+    assert.ok(aground >= least, 'she reaches the shore');
     between(fastest / KNOT, 45, 74, 'greatest speed in knots');
   }
+});
+
+test('her bow never shakes from step to step, however hard she leaves the water', () => {
+  let reversals = 0, hardest = 0;
+  for (const way of [0, Math.PI / 2, 2.6]) for (const throttle of [.6, 1]) {
+    const env = { ...calm, speed: 11, gusts: .1, waveHeight: .55, chop: .35 }, s = jet({ theta: way, vx: 20 * Math.cos(way), vy: 20 * Math.sin(way), heave: .2 }, env);
+    let before = 0, row = 0;
+    drive(s, 25, { throttle }, { env, each: () => {
+      // How much the stem's speed up or down changes in one step, by her pitching.
+      const now = s.pitchRate, change = (now - (s.lastPitch ?? now)) * 1.5; s.lastPitch = now;
+      row = Math.abs(change) > .08 && change * before < 0 ? row + 1 : 0; before = Math.abs(change) > .08 ? change : 0;
+      if (row >= 3) { reversals++; hardest = Math.max(hardest, Math.abs(change) * 60 / 9.81); }
+    } });
+  }
+  assert.equal(reversals, 0, reversals + ' steps back and forth, up to ' + hardest.toFixed(0) + ' g');
 });
 
 test('she rides over the waves, and does not run her bow into them', () => {
