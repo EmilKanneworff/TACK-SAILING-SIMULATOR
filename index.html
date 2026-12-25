@@ -1929,7 +1929,9 @@ class SailingScene {
       // Below about two metres a second the air only strokes the surface and
       // the water stays glassy. Above that the wavelets rise quickly.
       float rippleSlope(float speed){
-        return sqrt(.0001+.0040*max(0.,speed-.6)*smoothstep(.5,3.6,speed))*(.72+.45*seaRipples);
+        // Slope variance .003+.0051 U, as Cox and Munk (1954) measured, less what
+        // the long waves have.
+        return sqrt(.0001+(.0022+.0050*max(0.,speed-.6))*smoothstep(.6,2.8,speed))*(.72+.45*seaRipples);
       }
       // A gust reaches the water as a dark patch with fingers drawn out along
       // the wind. The patch itself is the shared wind field that also drives
