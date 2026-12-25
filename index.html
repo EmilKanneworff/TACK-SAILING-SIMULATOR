@@ -953,6 +953,7 @@ body:not(.craft-mode) .craft-help,.craft-mode #help .modal>:not(.close,.craft-he
 <script src="assets/harbours.js"></script>
 <script src="assets/archipelago-relief.js"></script>
 <script src="assets/simulation/slipway.js"></script>
+<script src="assets/simulation/pickup.js"></script>
 <script src="assets/simulation/tow.js"></script>
 <script src="assets/simulation/terrain.js"></script>
 <script src="assets/settings.js"></script>
@@ -1545,6 +1546,9 @@ if(typeof module!=='undefined'&&module.exports)module.exports=SailingMap;
 <script src="assets/windsurf-helm.js"></script>
 <script src="assets/craft-camera.js"></script>
 <script src="assets/tow-model.js"></script>
+<script src="assets/pickup-audio.js"></script>
+<script src="assets/launch-audio.js"></script>
+<script src="assets/launch-hand.js"></script>
 <script src="assets/launch.js"></script>
 <script src="assets/outboard-audio.js"></script>
 <script src="assets/windsurf-audio.js"></script>
@@ -4622,7 +4626,7 @@ class SailingScene {
     }
     this.crewBow=bow;this.crewStep=dt;
     this.fittings.update(this,s);
-    if(this.isMotor){motorCraft(this.model).update(this,s,env);this.updateWaterMask(s,env);this.fittings.follow(this,s);return;}
+    if(this.isMotor){motorCraft(this.model).update(this,s,env);this.ashore?.(s);this.updateWaterMask(s,env);this.fittings.follow(this,s);return;}
     if(this.isCat||this.isFoiler||this.isYacht){
       if(this.isCat)this.updateCatBoat(s,env);
       else if(this.isFoiler)this.updateFoilerBoat(s,env,dt);
@@ -5754,7 +5758,7 @@ class SailingScene {
     }
     // From outside the camera swings round the boat, with her in the middle
     // of the picture the further round it goes.
-    const centre=this.boatRoot.position.clone();centre.y=Math.max(0,centre.y)+this.model.deckY+this.rig.mastTop*.18;
+    const centre=this.boatRoot.position.clone();centre.y=Math.max(0,centre.y)+this.model.deckY+this.rig.mastTop*.18;if(this.lookCentre)centre.copy(this.lookCentre);
     const arm=camera.position.clone().sub(centre),reach=arm.length(),height=Math.asin(clamp(arm.y/reach,-1,1)),bearing=Math.atan2(arm.z,arm.x)+look.yaw;
     const tilt=clamp(height-look.pitch,.03,Math.max(1.45,height)),flat=Math.cos(tilt)*reach;
     camera.position.set(centre.x+Math.cos(bearing)*flat,centre.y+Math.sin(tilt)*reach,centre.z+Math.sin(bearing)*flat);
@@ -5808,7 +5812,7 @@ class SailingScene {
     const changed=mode!==this.cameraMode;this.cameraTheta=s.theta;this.cameraReady=true;
     const m=this.model,c=this.cockpitFor(),base=this.boatRoot.position.clone(),f=this.V(Math.cos(this.cameraTheta),0,-Math.sin(this.cameraTheta)),r=this.V(Math.sin(this.cameraTheta),0,Math.cos(this.cameraTheta)),narrow=clamp((.95-this.camera.aspect)/.5,0,1),fit=Math.max(1,.68/this.camera.aspect)*(1+.4*narrow*Math.abs(Math.sin(s.heel))),rig=this.hull.localToWorld(this.V(.35,this.rig.mastTop*.37,0));let pos,target;
     const craft=this.craft&&(global.TackLaunch.now?.frame(this,s,dt,mode,Math.max(1,.68/this.camera.aspect))||global.TackCraftCamera.frame(this,s,dt,mode,Math.max(1,.68/this.camera.aspect)));
-    if(craft)({pos,target}=craft);
+    this.lookCentre=craft?.centre||null;if(craft)({pos,target}=craft);
     else if(mode===1){pos=base.clone().addScaledVector(f,-10*fit).addScaledVector(r,4*fit).add(this.V(0,62*fit,0));target=base.clone().addScaledVector(f,2.5).add(this.V(0,2.4,0));}
     else if(mode===2){
       if(this.isMotor){pos=this.hull.localToWorld(this.V(-.6,5.2+narrow*1.6,0));target=this.hull.localToWorld(this.V(-6.6,.4,0));}
@@ -7308,7 +7312,7 @@ function bind(){
       if(sailingFields.has(field)&&/^(Digit|Numpad)[123]$/.test(e.code)){e.preventDefault();if(!e.repeat)setPose(+e.code.slice(-1));}
       return;
     }
-    if(started&&!e.metaKey&&!e.ctrlKey&&!e.altKey&&launch.on&&launch.key(e.code)){e.preventDefault();return;}
+    if(started&&!e.metaKey&&!e.ctrlKey&&!e.altKey&&launch.key(e.code,e.repeat)){e.preventDefault();return;}
     if(started&&!launch.on&&!e.repeat&&!e.metaKey&&!e.ctrlKey&&!e.altKey&&(bridge.key(e.code)||engineLever.key(e.code))){e.preventDefault();audio.start();return;}
     if(started&&!launch.on&&!e.metaKey&&!e.ctrlKey&&!e.altKey&&gear.key(e)){e.preventDefault();return;}
     if(!controlKeys.has(e.code)&&e.code!=='Escape')return;
@@ -7513,14 +7517,14 @@ function input(){
     setForeAftTarget(selectedCrew().foreAft+shift*(tap?.5:.9*Sim.fixedDt));
   }
   const target=selectedCrew();
-  if(launch.on){steer=0;heldHelm.centre();}
+  if(launch.on||launch.stale){steer=0;heldHelm.centre();}
   return {steer,controlRate:env.controlRate,
     controlSensitivity:env.controlSensitivity,motionDamping:env.motionDamping,steerDigital:touch===null&&!helmStays(),trimFast,trimKey,
     trim:clamp(travel/travelLimit,-1,1),sheetTarget:trimKey>0?1:trimKey<0?0:sheetTarget,crewInput:pendingCrew(),crewPose:target.pose,difficulty,
     rig:state.boatId==='yacht'?{...rigCommand}:{reef:rigCommand.reef,jibSheet:rigCommand.jibSheet,mainDown:rigCommand.mainDown,jibDown:rigCommand.jibDown,
       extraSheet:cfg.extraSails?rigCommand.extraSheet:undefined},
     gear:{...gearCommand},
-    motor:isFerry()?bridge.control(launch.on?0:power,Sim.fixedDt,state):undefined,tow:launch.control(power,steeringInput(touch)),
+    motor:isFerry()?bridge.control(launch.helm(power,steeringInput(touch)),Sim.fixedDt,state):undefined,tow:launch.control(power,steeringInput(touch)),
     spinnaker:spinCommand,downwindType:spinType,ironsHelp:!!env.ironsHelp,helmHold:!!env.helmHold};
 }
 function fixedStep(stepNowMs=performance.now()){
@@ -8456,6 +8460,7 @@ try{
   gear=createGearPanel();
   launch=globalThis.TackLaunch.now=new globalThis.TackLaunch({state:()=>state,easy:()=>env.difficulty==='easy',toast,setText,holdKey,wake:()=>audio.start(),focusSea:()=>$('sea').focus({preventScroll:true}),
     restart:()=>start('free'),camera:()=>{lastRenderAt=0;updateUI();},wanted:()=>personal.launch==='land'&&!waveTrial&&!windTrial,
+    lever:()=>!!bridge.order.throttle,neutral:()=>bridge.now.neutral?.(),kept:key=>personal[key],keep:(key,value)=>{personal[key]=value;savePreferences();updateUI();},
     choose:value=>{personal.launch=value;savePreferences();syncSettings();}});
   surf=new globalThis.TackWindsurfChoice({saved:personal.surf,wind:()=>env.speed,toast,store:kit=>{personal.surf=kit;savePreferences();},
     still:()=>!started||state?.boatId!=='windsurfer'||Math.hypot(state.vx-(state.waterX||0),state.vy-(state.waterY||0))<1.6});
