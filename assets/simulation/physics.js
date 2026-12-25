@@ -20,7 +20,7 @@ const clamp=(x,a,b)=>Math.max(a,Math.min(b,x)),wrap=x=>Math.atan2(Math.sin(x),Ma
 const smooth=(a,b,x)=>{const t=clamp((x-a)/(b-a),0,1);return t*t*(3-2*t);},move=(a,b,d)=>a+clamp(b-a,-d,d);
 const configFor=s=>{const c=B.get(typeof s==='string'?s:s?.boatId||s?.id);return c.loads&&s.load?c.loads[s.load]??c:c;};
 // The ferry has a shaft and a rudder; a powerboat has outboards and a V-bottom.
-const engineRoom=c=>c.vee?root.SailingPowerboat:root.SailingFerry;
+const engineRoom=c=>c.jet?root.SailingJet:c.vee?root.SailingPowerboat:root.SailingFerry;
 const DEFAULT_ENV=Object.freeze({speed:5,direction:0,gusts:.20,waves:.35,autoBalance:true,crewPose:2,ironsHelp:false,helmHold:false,boatId:'laser',controlSensitivity:1,controlRate:1,motionDamping:1});
   // Each train has two shapes. The first is the original reference sea, still
   // used by dimensionless physics probes. The managed one is the sea a player

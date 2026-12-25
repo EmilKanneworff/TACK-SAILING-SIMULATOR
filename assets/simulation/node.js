@@ -7,12 +7,12 @@ function createSimulation(fieldSamplers = {}) {
   const scope = { performance, TackFieldSamplers: fieldSamplers,
     SailingSettings: require('../settings'), FriVindCollisions: require('../collisions') };
   for (const install of [
-    require('./powerboat-lines'), require('./boats'), require('../archipelago'), require('../sea-chart'), require('../archipelago-relief'),
+    require('./powerboat-lines'), require('./boats'), require('../archipelago'), require('../sea-chart'), require('../archipelago-relief'), require('./slipway'), require('./tow'),
     require('./terrain'), require('../shelter'), require('../water-depth'), require('../wind-field'),
-    require('./ferry'), require('./powerboat'), require('./gear'), require('./physics'), require('./foils'), require('./recovery'), require('./weather'), require('./course')
+    require('./ferry'), require('./powerboat'), require('./jetski'), require('./gear'), require('./physics'), require('./foils'), require('./recovery'), require('./weather'), require('./course')
   ]) install(scope);
   return { ...createRuntime(scope), Course: scope.SailingCourse, map: scope.ArchipelagoData, terrain: scope.SailingWorld,
-    foils: scope.FoilingPhysics, gear: scope.SailingGear, powerboat: scope.SailingPowerboat };
+    foils: scope.FoilingPhysics, gear: scope.SailingGear, powerboat: scope.SailingPowerboat, jet: scope.SailingJet, slipway: scope.SailingSlipway, tow: scope.SailingTow };
 }
 
 module.exports = { createSimulation };

@@ -4,6 +4,8 @@
 (function(g){
  'use strict';
  const PI=Math.PI,hash=n=>{const a=Math.sin(n*127.1+311.7)*43758.5453;return a-Math.floor(a);};
+ // Nothing stands in the mouth of the slipway.
+ const onSlip=([x,,z])=>!!g.SailingSlipway?.over(x,-z);
  // Wall tones: 0 yellow, 1 cream, 2 white, 3 pink, 4 brick, 5 red timber,
  // 6 dark timber, 7 grey, 8 black timber, 9 ochre, 10 green, 11 red-brown
  // slats, 12 beige, 13 half-timbering, 14 orange.
@@ -598,7 +600,7 @@
     const p=(o,h,r)=>at((run+o)/len,h,r);
     for(const o of [-.25,.25])out.spar(p(o,-.4,.14),p(o,deck+.05,.14),.07,'#c9b23a');for(let k=0;k<4;k++)out.spar(p(-.25,.1+k*.32,.14),p(.25,.1+k*.32,.14),.05,'#c9b23a');
    }
-   for(let run=22;run<len-2;run+=54){const q=at(run/len,deck,-1.7);out.box(...q,.1,1.5,.1,angle,'#e6e4da');out.box(q[0],q[1]+.85,q[2],.72,.72,.12,angle,'#c9432c');out.box(q[0],q[1]+1.07,q[2],.28,.28,.14,angle,'#e6e4da');}
+   for(let run=22;run<len-2;run+=54){const q=at(run/len,deck,-1.7);if(onSlip(q))continue;out.box(...q,.1,1.5,.1,angle,'#e6e4da');out.box(q[0],q[1]+.85,q[2],.72,.72,.12,angle,'#c9432c');out.box(q[0],q[1]+1.07,q[2],.28,.28,.14,angle,'#e6e4da');}
    if(port.id==='faaborg-havn')for(let run=5;run<len-1;run+=5.5){const q=at(run/len,.25,.17);out.box(...q,.75,.75,.26,angle,'#212325');}
   }
   for(const [id,stone,path,,closed] of port.docks){
@@ -643,7 +645,11 @@
     solid.face([at(k/n,-3),at((k+1)/n,-3),at((k+1)/n,deck),at(k/n,deck)],town?'#8f8a7e':'#99958a',town?CELL.stone:CELL.concrete);
     if(skip)solid.face([at(k/n,-1.6,2.3),at((k+1)/n,-1.6,2.3),at((k+1)/n,deck+.1,-.5),at(k/n,deck+.1,-.5)],'#a59d92',CELL.rubble);
    }
-   solid.box(...at(.5,deck-.14,-.12),len+.1,.36,.34,angle,town?'#a79d88':'#bdb8ab',CELL.concrete);
+   // The kerb is open where the slipway goes down through it.
+   for(const [p,q] of g.SailingSlipway?.opening(a,b)||[[a,b]]){
+    const run=Math.hypot(q.x-p.x,q.y-p.y),mid=Math.hypot((p.x+q.x)/2-a.x,(p.y+q.y)/2-a.y)/len;
+    solid.box(...at(mid,deck-.14,-.12),run+.1,.36,.34,angle,town?'#a79d88':'#bdb8ab',CELL.concrete);
+   }
   }
   for(const [id,stone,path,width,closed] of port.docks){
    if(closed){

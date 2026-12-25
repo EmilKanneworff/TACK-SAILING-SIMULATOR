@@ -23,7 +23,8 @@ const GEAR={
  ac75:['anchor','release','berth'],
  ac72:['anchor','release','berth'],
  ferry:['anchor','pilot','berth','fenders'],
- rib:['anchor','berth']
+ rib:['anchor','berth'],
+ jetski:['anchor','berth']
 };
 const VANG=.55;
 // Anchor mass, chain and rope lengths, chain mass per metre and the pull of the
@@ -39,7 +40,9 @@ const ANCHOR={
  ac72:{mass:45,chain:20,rope:100,chainMass:2.3,EA:1.8e5,pull:4000,maxDepth:30},
  ferry:{mass:70,chain:110,rope:0,chainMass:4,EA:1e7,pull:11000,maxDepth:30},
   // A small electric windlass under the bow hatch.
-  rib:{mass:12,chain:6,rope:60,chainMass:1.6,EA:7e4,pull:1200,maxDepth:22}
+  rib:{mass:12,chain:6,rope:60,chainMass:1.6,EA:7e4,pull:1200,maxDepth:22},
+  // A small folding anchor from the locker in the bow, hauled by hand.
+  jetski:{mass:1.6,chain:1,rope:24,chainMass:.4,EA:9e3,pull:200,maxDepth:10}
 };
 // How fast the line runs, in m/s. By the owner's choice this is a game's pace:
 // a yacht's windlass really makes .3 to .5 m/s, so hauling is seven to ten
@@ -53,7 +56,7 @@ const BOTTOM={
  weed:{name:'ålegræs',hold:10,dig:.55},stone:{name:'sten',hold:14,dig:.5}
 };
 // Mooring lines: stiffness EA and the pull of the crew that takes them in.
-const LINE={laser:[1.5e4,120],dinghy:[6e4,450],yacht:[1.2e5,900],ac75:[1.6e5,1800],ac72:[1.6e5,1800],ferry:[2.4e5,1600],rib:[5e4,500]};
+const LINE={laser:[1.5e4,120],dinghy:[6e4,450],yacht:[1.2e5,900],ac75:[1.6e5,1800],ac72:[1.6e5,1800],ferry:[2.4e5,1600],rib:[5e4,500],jetski:[9e3,180]};
 // Weight of a mooring line per metre, for each newton of its stiffness EA: a
 // 14 mm polyester rope of 1.2e5 N weighs some .15 kg a metre. An estimate.
 const LINE_WEIGHT=1.2e-5;
