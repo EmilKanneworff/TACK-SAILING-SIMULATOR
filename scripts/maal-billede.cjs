@@ -2,6 +2,7 @@
 // Cost of one picture in two or more running versions.
 //   node scripts/maal-billede.cjs PORTS [wind m/s] [qualities] [boat] [rounds]
 //   node scripts/maal-billede.cjs 5200,5201 7 balanced,high dinghy 6
+// STED=x,y in the environment moves the boat from open sea to another place.
 // The same still picture is drawn 24 times in a row and read once at the end. Measured
 // frame by frame with pages by turns, the graphics chip changes its clock and one
 // version can look three times as slow as another that costs the same.
@@ -21,7 +22,7 @@ const [, , ports, wind = '7', qualities = 'balanced', boat = 'dinghy', rounds = 
       await page.goto(`http://127.0.0.1:${port}/`); await page.waitForFunction(() => window.SAILING_GAME);
       await page.evaluate(id => { const pick = document.getElementById('introBoat'); pick.value = id; pick.onchange(); }, boat);
       await page.click('#startButton', { force: true }); await page.waitForTimeout(1500);
-      await page.evaluate(() => { const s = SAILING_GAME.state; s.x = -1500; s.y = -3500; s.vx = 4 * Math.cos(s.theta); s.vy = 4 * Math.sin(s.theta); });
+      await page.evaluate(place => { const s = SAILING_GAME.state; [s.x, s.y] = place; s.vx = 4 * Math.cos(s.theta); s.vy = 4 * Math.sin(s.theta); }, (process.env.STED || '-1500,-3500').split(',').map(Number));
       await page.waitForTimeout(9000);
       await page.evaluate(() => { window.requestAnimationFrame = () => 0; });
       pages.push({ port, page, ms: [] });

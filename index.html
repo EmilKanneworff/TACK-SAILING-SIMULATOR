@@ -1601,6 +1601,9 @@ if(typeof module!=='undefined'&&module.exports)module.exports=SailingMap;
 <script src="assets/spray-sheet.js"></script>
 <script src="assets/bow-roller.js"></script>
 <script src="assets/film.js"></script>
+<script src="assets/land-cover-data.js"></script>
+<script src="assets/land-cover.js"></script>
+<script src="assets/landscape.js"></script>
 <script src="assets/ultra.js"></script>
 <script src="assets/sharp-sky.js"></script>
 <script>
@@ -2434,12 +2437,12 @@ class SailingScene {
     g.setAttribute('waveSpacing',new T.Float32BufferAttribute(spacing,2));
     g.setIndex(indices);return g;
   }
-  buildIslandTerrain(island,material,{sand,grass,stone,darkGrass,trees,hash}){
+  buildIslandTerrain(island,material,{sand,grass,stone}){
     const T=this.T,W=global.SailingWorld,scale=global.ArchipelagoData.horizontalScale,maxEdge=105*scale,tileSize=1100*scale;
     const contour=island.points.map(p=>new T.Vector2(p.x,p.y));
     const faces=T.ShapeUtils.triangulateShape(contour,[]);
     const positions=[],colors=[],indices=[],vertices=new Map(),tiles=new Map(),point=new T.Vector3();
-    const meadow=new T.Color(0xb6ab70),wetSand=new T.Color(0x887e61);
+    const wetSand=new T.Color(0x887e61);
     const heightAt=(x,y)=>Math.max(0,W.shownHeight(x,y,W.islandSample(island,x,y).height));
     const vertex=(p,height)=>{
       const {x,y}=p,key=x+':'+y;
@@ -2450,13 +2453,12 @@ class SailingScene {
       const harbour=h>.3&&global.ArchipelagoData.harbours.find(p=>(x-p.x)**2+(y-p.y)**2<p.radius**2);
       if(harbour)h=Math.max(.1,h-.45);
       const shade=.5+.5*Math.sin(x*.031+y*.022)*Math.cos(x*.015-y*.026);
-      const field=.5+.5*Math.sin(x*.011-y*.019+1.6*Math.sin(y*.033));
-      const beach=wetSand.clone().lerp(sand,clamp(h/.75,0,1));
-      const grove=global.SailingWind.grove(x,y);
-      const pasture=grass.clone().lerp(meadow,field*(.18+.38*shade)).lerp(darkGrass,grove*.76);
-      const color=beach.lerp(pasture,clamp(h/(1.9+1.15*shade),0,1));
+      // The last channel says how much of the ground is grown over. There the
+      // painted map of fields and meadows takes the place of this colour.
+      const grown=clamp((h-.35)/(1.0+.8*shade),0,1);
+      const color=wetSand.clone().lerp(sand,clamp(h/.75,0,1)).lerp(grass,grown);
       const index=positions.length/3;
-      positions.push(x,h,-y);colors.push(color.r,color.g,color.b);
+      positions.push(x,h,-y);colors.push(color.r,color.g,color.b,grown);
       vertices.set(key,index);
       return index;
     };
@@ -2468,19 +2470,6 @@ class SailingScene {
       if(!tile){tile={indices:[],bounds:new T.Box3()};tiles.set(key,tile);}
       tile.indices.push(a,b,c);indices.push(a,b,c);
       for(const index of [a,b,c])tile.bounds.expandByPoint(point.fromArray(positions,index*3));
-      // Sample by ground area, so dense shoreline triangulation doesn't
-      // create a wall of trees. Each trunk sits on the rendered triangle.
-      const h=(positions[a*3+1]+positions[b*3+1]+positions[c*3+1])/3;
-      if(h<2.8||!island.forest||global.ArchipelagoData.harbours.some(p=>(x-p.x)**2+(z+p.y)**2<(p.radius*1.35)**2))return;
-      const area=1.5*Math.abs((positions[3*a]-x)*(positions[3*b+2]-z)-(positions[3*b]-x)*(positions[3*a+2]-z));
-      const seed=x*17+z*13;
-      if(area<22||hash(seed)>area*island.forest*global.SailingWind.grove(x,-z)/345)return;
-      for(const i of [a,b,c]){
-        const weight=.43+.28*hash(i+seed);
-        const height=h+(positions[i*3+1]-h)*weight;
-        if(height>1.8)trees.push({x:x+(positions[i*3]-x)*weight,y:-(z+(positions[i*3+2]-z)*weight),
-          h:height,size:4.7+hash(i*19+seed)*5.8});
-      }
     };
     const length2=(a,b)=>(a.x-b.x)**2+(a.y-b.y)**2;
     const divide=(a,b,c)=>{
@@ -2510,14 +2499,16 @@ class SailingScene {
     // between independently frustum-culled tiles.
     const surface=new T.BufferGeometry();
     surface.setAttribute('position',new T.Float32BufferAttribute(positions,3));
-    surface.setAttribute('color',new T.Float32BufferAttribute(colors,3));
+    surface.setAttribute('color',new T.Float32BufferAttribute(colors,4));
     surface.setIndex(indices);
+    this.landscape.survey(positions,indices);
     surface.computeVertexNormals();
     const normals=surface.attributes.normal,tint=surface.attributes.color,cliff=new T.Color();
     for(let i=0;i<normals.count;i++){
       const slope=1-Math.abs(normals.getY(i));
-      cliff.fromBufferAttribute(tint,i).lerp(stone,clamp((slope-.08)*1.8,0,.72));
-      tint.setXYZ(i,cliff.r,cliff.g,cliff.b);
+      const bare=clamp((slope-.08)*1.8,0,.72);
+      cliff.fromBufferAttribute(tint,i).lerp(stone,bare);
+      tint.setXYZW(i,cliff.r,cliff.g,cliff.b,tint.getW(i)*(1-bare));
     }
     const makeLand=(indices,bounds,landMaterial)=>{
       const geometry=new T.BufferGeometry();
@@ -2607,31 +2598,15 @@ class SailingScene {
     const T=this.T,W=global.SailingWorld;this.coast=new T.Group();this.coast.name='Fixed world coastline';this.scene.add(this.coast);this.coastTerrain=[];this.terrainRegions=[];
     this.coastDecorations=new T.Group();this.coast.add(this.coastDecorations);this.decorationSectors=[];
     if(!W)return;
-    const sand=new T.Color('#c3ad80'),grass=new T.Color('#59734c'),stone=new T.Color('#969682'),darkGrass=new T.Color('#254a39');
+    const sand=new T.Color('#c3ad80'),grass=new T.Color('#76844f'),stone=new T.Color('#969682');
     const hash=x=>{const a=Math.sin(x*127.1+311.7)*43758.5453;return a-Math.floor(a);};
-    const maps=this.surfaceAssets.maps,landMaterial=global.SailingGraphics.groundMaterial(T,maps);
+    const landscape=this.landscape=new global.SailingLandscape(this);
+    const maps=this.surfaceAssets.maps,landMaterial=global.SailingGraphics.groundMaterial(T,maps,true,landscape);
     this.landMaterial=landMaterial;
-    this.simpleLandMaterial=global.SailingGraphics.groundMaterial(T,maps,false);
+    this.simpleLandMaterial=global.SailingGraphics.groundMaterial(T,maps,false,landscape);
     this.coast.userData.photographicMaterials=true;
-    const trees=[];
-    for(const island of W.ISLANDS)this.buildIslandTerrain(island,landMaterial,{sand,grass,stone,darkGrass,trees,hash});
-    // Farmland patches and a narrow road follow the same terrain coordinates.
-    // These visual details do not alter the shoreline or seabed collision.
-    const fieldVertices=[],fieldColors=[],tones=['#819456','#a6a15d','#718e56','#b4a36b','#68834e'];
-    for(const island of W.ISLANDS.filter(q=>['bjorno','lyo','avernako'].includes(q.id))){
-      for(let row=0;row<10;row++)for(let col=0;col<14;col++){
-        const x=island.minX+(island.maxX-island.minX)*(col+.5)/14,y=island.minY+(island.maxY-island.minY)*(row+.5)/10,wx=Math.min(17,(island.maxX-island.minX)/32),wy=Math.min(12,(island.maxY-island.minY)/24);
-        const corners=[[x-wx,y-wy],[x+wx,y-wy],[x+wx,y+wy],[x-wx,y+wy]];
-        if(corners.some(([a,b])=>W.islandSample(island,a,b).distance> -5)||global.ArchipelagoData.harbours.some(p=>(x-p.x)**2+(y-p.y)**2<(p.radius*1.7)**2))continue;
-        const color=new T.Color(tones[Math.floor(hash(col*31+row*71+island.cx)*tones.length)]);
-        // Cut the field into pieces that follow the ground, or the slopes poke through.
-        for(let i=0;i<4;i++)for(let j=0;j<3;j++)for(const [p,q] of [[0,0],[1,0],[1,1],[0,0],[1,1],[0,1]]){
-          const a=x-wx+2*wx*(i+p)/4,b=y-wy+2*wy*(j+q)/3;
-          fieldVertices.push(a,W.shownHeight(a,b)+.42,-b);fieldColors.push(color.r,color.g,color.b);
-        }
-      }
-    }
-    this.coastSurface('Øernes marker',fieldVertices,fieldColors,this.simpleLandMaterial,1);
+    for(const island of W.ISLANDS)this.buildIslandTerrain(island,landMaterial,{sand,grass,stone});
+    landscape.build(this.coast,this.simpleLandMaterial.onBeforeCompile);
     const roadVertices=[];for(const road of W.ROADS||[])for(let i=1;i<road.points.length;i++){
       const a=road.points[i-1],b=road.points[i],dx=b.x-a.x,dy=b.y-a.y,n=Math.ceil(Math.hypot(dx,dy)/8),length=Math.hypot(dx,dy)||1,nx=-dy/length*1.7,ny=dx/length*1.7;
       for(let k=0;k<n;k++){const t=k/n,u=(k+1)/n,x=a.x+dx*t,y=a.y+dy*t,xx=a.x+dx*u,yy=a.y+dy*u;if(W.heightAt((x+xx)/2,(y+yy)/2)<.08||global.ArchipelagoData.harbours.some(p=>(x-p.x)**2+(y-p.y)**2<p.radius**2))continue;const corners=[[x+nx,y+ny],[x-nx,y-ny],[xx+nx,yy+ny],[xx-nx,yy-ny]];for(const j of [0,1,2,1,3,2]){const [px,py]=corners[j];roadVertices.push(px,Math.max(.08,W.shownHeight(px,py))+.24,-py);}}
@@ -2660,24 +2635,9 @@ class SailingScene {
       });
       mesh.name=name;this.coastDecorations.add(mesh);this.coastDetail(mesh,0);
     }
-    this.planCoastTrees(trees);
-    const matrix=new T.Matrix4(),position=this.V(),rotation=new T.Quaternion(),scale=this.V();
+    this.planCoastTrees(landscape.trees());
     // Thin broken foam at actual world-space shore contours gives a clear
     // land/water boundary. Its height reads the same surface as the hulls.
-    // Short hedgerows and field boundaries on the open islands.
-    const hedges=[];for(const island of W.ISLANDS.filter(i=>i.id==='bjorno'||i.id==='lyo'||i.id==='avernako'))for(let row=0;row<4;row++)for(let j=0;j<45;j++){
-      const x=island.minX+(island.maxX-island.minX)*(.18+j*.014),y=island.minY+(island.maxY-island.minY)*(.2+row*.19+j*.004),terrain=W.islandSample(island,x,y);
-      if(terrain.distance< -7&&terrain.height>1&&!global.ArchipelagoData.harbours.some(p=>(x-p.x)**2+(y-p.y)**2<(p.radius*1.7)**2))hedges.push({x,y,h:W.shownHeight(x,y,terrain.height)});
-    }
-    const hedgeGeometry=new T.SphereGeometry(1,5,4),hedgeMaterial=new T.MeshLambertMaterial({color:'#536f43'});
-    scale.set(4,1.1,1.4);
-    for(const batch of this.coastSectors(hedges,q=>q)){
-      const mesh=new T.InstancedMesh(hedgeGeometry,hedgeMaterial,batch.length);
-      batch.forEach((q,i)=>{
-        position.set(q.x,q.h+.75,-q.y);matrix.compose(position,rotation,scale);mesh.setMatrixAt(i,matrix);
-      });
-      this.coastDecorations.add(mesh);this.coastDetail(mesh,1);
-    }
     this.shoreFoamTiles=[];
   }
   planCoastTrees(candidates){
@@ -2859,10 +2819,11 @@ class SailingScene {
         const {shoreBounds,kind}=node.userData;
         if(shoreBounds)node.visible=distanceToBounds(shoreBounds,x,z)<(kind==='house'?houseRange:landRange);
       }
+      this.landscape.update(x,z,far*.6*detailScale,landRange,distanceToBounds);
       this.queueCoastTrees(s,x,z,far*detailScale);
       this.queueShoreFixtures(x,z,budget.fixtureRange*detailScale);
     }
-    if(this.treeQueue.length)this.buildCoastTreeSector(this.treeQueue.shift());
+    if(this.treeQueue.length)this.buildCoastTreeSector(this.treeQueue.shift());else this.landscape.work();
     // Allocate at most two sets of nearby trim per frame, including during a camera change.
     for(const fixture of this.fixtureQueue.splice(0,2)){
       fixture.node=fixture.build();

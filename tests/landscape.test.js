@@ -1,0 +1,55 @@
+const {test,expect}=require('@playwright/test');
+const {pathToFileURL}=require('node:url');
+const path=require('node:path');
+const game=pathToFileURL(path.resolve('index.html')).href;
+test.use({launchOptions:{executablePath:process.env.CHROME_PATH||'/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',args:['--enable-unsafe-swiftshader']}});
+
+test('woods, fields and hedges stand where the map has them',async({page})=>{
+ const errors=[];page.on('pageerror',error=>errors.push(error.message));
+ await page.goto(game);await page.waitForFunction(()=>window.SAILING_GAME?.scene.landscape);
+ const r=await page.evaluate(()=>{
+  const {scene}=SAILING_GAME,{landscape}=scene,cover=SailingLandCover,W=SailingWorld,{BOX}=cover;
+  // Known places in the real archipelago, from their latitude and longitude.
+  const at=(lat,lon)=>{const p=ArchipelagoData.fromLatLon(lat,lon);return cover.kindAt(p.x,p.y);};
+  const canvas=landscape.paint.value.image,c=canvas.getContext('2d'),pixel=(x,y)=>[...c.getImageData(Math.round((x-BOX.x0)/(BOX.x1-BOX.x0)*canvas.width),Math.round((BOX.y1-y)/(BOX.y1-BOX.y0)*canvas.height),1,1).data].slice(0,3);
+  // The middle of the largest wood and field that lie on dry land inside the game.
+  const centre=kind=>{for(const {rings} of cover.areas()[kind]){const xs=rings[0].map(p=>p[0]),ys=rings[0].map(p=>p[1]),x=(Math.min(...xs)+Math.max(...xs))/2,y=(Math.min(...ys)+Math.max(...ys))/2;
+   if(cover.kindAt(x,y)===kind&&landscape.groundAt(x,y)>2)return [x,y];}};
+  const wood=centre('wood'),field=centre('field');
+  let floating=0,buried=0,corners=0,tallest=0;
+  for(const sector of landscape.sectors){
+   const g=landscape.roof(sector,3.2,false);if(!g)continue;const p=g.attributes.position;
+   for(let i=0;i<p.count;i++){
+    const ground=landscape.groundAt(p.getX(i),-p.getZ(i)),over=p.getY(i)-Math.max(0,ground);corners++;tallest=Math.max(tallest,over);
+    // A wood reaches at most one step out over the water, and there it comes down to it.
+    if(ground<0&&p.getY(i)>14)floating++;if(over<-3)buried++;
+   }
+  }
+  const trees=landscape.trees(),houses=W.LANDMARKS.filter(p=>p.kind==='house');
+  return {wood:pixel(...wood),field:pixel(...field),floating,buried,corners,tallest,trees:trees.length,
+   wet:trees.filter(t=>landscape.groundAt(t.x,t.y)<1).length,indoors:trees.filter(t=>houses.some(h=>Math.hypot(h.x-t.x,h.y-t.y)<5)).length,
+   inHarbour:trees.filter(t=>ArchipelagoData.harbours.some(p=>Math.hypot(p.x-t.x,p.y-t.y)<p.radius)).length,
+   places:[at(55.0755,10.2205),at(55.035,10.145),at(55.0975,10.2425)],hedges:cover.areas().hedges.length,
+   drawn:scene.coast.getObjectByName('Skov og hegn')?.material===landscape.wood};
+ });
+ expect(errors).toEqual([]);
+ expect(r.hedges).toBeGreaterThan(1500);expect(r.drawn).toBe(true);
+ expect(r.places).toEqual(['wood','field','town']); // Dyreborg Skov, the west of Lyø and Faaborg.
+ // Woods are painted dark, fields light.
+ expect(r.wood.reduce((a,b)=>a+b)).toBeLessThan(170);expect(r.field.reduce((a,b)=>a+b)).toBeGreaterThan(190);
+ expect(r.corners).toBeGreaterThan(50000);expect(r.floating).toBe(0);expect(r.buried).toBe(0);
+ expect(r.tallest).toBeGreaterThan(8);expect(r.tallest).toBeLessThan(16);
+ expect(r.trees).toBeGreaterThan(5000);expect(r.wet).toBe(0);expect(r.indoors).toBe(0);expect(r.inHarbour).toBe(0);
+});
+
+test('the woods near the boat are built a piece at a time and then rest',async({page})=>{
+ await page.goto(game);await page.waitForFunction(()=>window.SAILING_GAME?.scene.landscape);
+ await page.click('#startButton');
+ await page.evaluate(()=>{const {state,scene}=SAILING_GAME;Object.assign(state,{x:-78,y:-387,vx:0,vy:0});scene.cameraReady=false;});
+ await page.waitForFunction(()=>{const {landscape}=SAILING_GAME.scene;return landscape.sectors.some(s=>s.close&&s.fine)&&!landscape.queue.length;},null,{timeout:45000});
+ const r=await page.evaluate(()=>{
+  const {sectors}=SAILING_GAME.scene.landscape;
+  return {fine:sectors.filter(s=>s.fine).length,all:sectors.length,mismatch:sectors.filter(s=>s.mesh.visible&&s.mesh.geometry!==(s.close&&s.fine||s.coarse)).length};
+ });
+ expect(r.fine).toBeGreaterThan(2);expect(r.fine).toBeLessThan(r.all/2);expect(r.mismatch).toBe(0);
+});
