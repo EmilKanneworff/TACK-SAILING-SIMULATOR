@@ -34,7 +34,7 @@ const percent = async (page, type) => {
   expect(text).toMatch(/^\d+%$/);return parseInt(text, 10);
 };
 const note = page => page.locator('#gearDials .dial-note');
-const inRing = (page, type) => page.locator('.sail-ring [data-sail=' + type + ']');
+const inRing = (page, type) => page.locator('.menu-ring [data-part=' + type + ']');
 
 for (const difficulty of ['easy', 'hard']) test('one press takes a sail down and another sets it again with live progress on ' + difficulty, async ({ page }) => {
   await sail(page, 'yacht', difficulty);
@@ -63,7 +63,7 @@ for (const difficulty of ['easy', 'hard']) test('one press takes a sail down and
   expect(await percent(page, 'main')).toBeGreaterThan(early);
   await page.clock.runFor(4000);
   await says(page, 'main', /^Storsejl: Fuldt, \d+ m²$/);
-  await expect(page.locator('.sail-ring')).toBeVisible();
+  await expect(page.locator('.menu-ring')).toBeVisible();
 });
 
 test('a second click midway turns the sail around', async ({ page }) => {
@@ -182,7 +182,7 @@ test('the keyboard opens the sails, reefs one and keeps the sailing keys', async
   await button.focus();
   await page.keyboard.press('Enter');
   await expect(button).toHaveAttribute('aria-expanded', 'true');
-  await expect(page.locator('.sail-ring')).toBeVisible();
+  await expect(page.locator('.menu-ring')).toBeVisible();
   await sailDial(page, 'main').focus();
   await page.keyboard.press('Space');
   await page.clock.runFor(1000);
@@ -197,7 +197,7 @@ test('the keyboard opens the sails, reefs one and keeps the sailing keys', async
   expect(await page.evaluate(() => SAILING_GAME.state.steerIntent)).toBeGreaterThan(.2);
   await page.keyboard.up('ArrowRight');
   await page.keyboard.press('Escape');
-  await expect(page.locator('.sail-ring')).toBeHidden();
+  await expect(page.locator('.menu-ring')).toBeHidden();
   await expect(button).toHaveAttribute('aria-expanded', 'false');
   await page.keyboard.press('b');
   await expect(page.locator('#boatPicker')).toBeVisible();
@@ -215,7 +215,7 @@ test.describe('phone', () => {
       const label = width + 'x' + height;
       const seen = await page.evaluate(() => {
         const box = element => element.getBoundingClientRect().toJSON(), dials = [...document.querySelectorAll('#gearDials .gear-dial')].filter(e => e.offsetWidth);
-        return { ring: box(document.querySelector('.sail-ring')), dock: box(document.getElementById('sailingDock')), dials: dials.map(box),
+        return { ring: box(document.querySelector('.menu-ring')), dock: box(document.getElementById('sailingDock')), dials: dials.map(box),
           steering: ['steerLeftKey', 'steerRightKey', 'haulKey', 'easeKey'].map(id => box(document.getElementById(id))),
           clipped: dials.filter(e => { const n = e.querySelector('.dial-name'); return n.scrollWidth > n.clientWidth + 1; }).map(e => e.dataset.dial) };
       });
@@ -234,7 +234,7 @@ test.describe('phone', () => {
       }
       await page.locator('#sailPlanToggle').tap();
       await page.clock.runFor(200);
-      await expect(page.locator('.sail-ring')).toBeHidden();
+      await expect(page.locator('.menu-ring')).toBeHidden();
     }
     await page.setViewportSize({ width: 390, height: 844 });
     await page.clock.runFor(300);

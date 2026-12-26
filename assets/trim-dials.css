@@ -1,0 +1,20 @@
+/* The trim menu, see trim-dials.js: the boat from behind. */
+.trim-menu-open .menu-ring .sea{stroke:#5f97a6;stroke-width:1.1}
+.trim-menu-open .menu-ring .sail{fill:#92eddb;fill-opacity:.62;stroke:#d9fbf3;stroke-width:1}
+.trim-menu-open .menu-ring .boom{stroke:#eef6f4;stroke-width:2}
+.trim-menu-open .menu-ring [data-part]{fill:none;stroke:#cfe1e0;stroke-width:1.2;stroke-dasharray:none}
+.trim-menu-open .menu-ring .line{stroke-width:var(--w,1.4)}
+.trim-menu-open .menu-ring .rail{stroke:#8fb0b6;stroke-width:1.6}
+.trim-menu-open .menu-ring rect{fill:#eef6f4;stroke:none}
+.trim-menu-open .menu-ring .under{fill:#7fa9ad;fill-opacity:.55;stroke:none}
+.trim-menu-open .menu-ring .jib{fill:#92eddb1f;stroke:#7fa9ad;stroke-width:.7;stroke-dasharray:2.2 2.2}
+.trim-menu-open .menu-ring [data-part=preventer]:not([data-up],[data-lit],:hover){opacity:0}
+.trim-menu-open .menu-ring [data-up] .line{stroke:#92eddb}
+.trim-menu-open .menu-ring [data-up] .jib{fill:#92eddb66;stroke:#d9fbf3;stroke-dasharray:none}
+.trim-menu-open .menu-ring [data-up] rect{fill:#92eddb}
+.trim-menu-open .menu-ring :is([data-lit],[data-chosen],[data-part]:hover) :is(.line,.jib,.rail,.under){stroke:#ffb47c;stroke-width:2.4}
+.trim-menu-open .menu-ring :is([data-lit],[data-chosen],[data-part]:hover) rect{fill:#ffb47c}
+/* The slider over the dials while one of them is being set. */
+.menu-slide{position:absolute;right:220px;bottom:calc(100% + 10px);display:grid;grid-template-columns:auto 190px auto;align-items:center;gap:2px 9px;padding:9px 14px;border-radius:14px;background:#0b2a36eb;box-shadow:0 0 0 1px #ffffff1f,0 8px 26px #0006;color:var(--cream)}
+.menu-slide output{grid-column:1/-1;text-align:center;font-size:13px;font-weight:600}
+.menu-slide small{color:#b9d2d2;font-size:11px}

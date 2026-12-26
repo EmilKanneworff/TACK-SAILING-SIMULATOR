@@ -34,10 +34,10 @@ async function sail(page, boat, { twa = 60, speed = 5, touch } = {}) {
   await page.clock.runFor(700);
 }
 const look = page => page.evaluate(() => ({
-  open: document.body.classList.contains('sail-menu-open'), ring: !!document.querySelector('.sail-ring:not([hidden])'),
+  open: document.body.classList.contains('sail-menu-open'), ring: !!document.querySelector('.menu-ring:not([hidden])'),
   dials: [...document.querySelectorAll('#gearDials [data-dial^=sail-]')].map(e => e.dataset.dial.slice(5)),
-  drawn: [...document.querySelectorAll('.sail-ring [data-sail]')].map(e => e.dataset.sail).sort(),
-  up: [...document.querySelectorAll('.sail-ring [data-sail][data-up]')].map(e => e.dataset.sail).sort(),
+  drawn: [...document.querySelectorAll('.menu-ring [data-part]')].map(e => e.dataset.part).sort(),
+  up: [...document.querySelectorAll('.menu-ring [data-part][data-up]')].map(e => e.dataset.part).sort(),
   reef: +document.getElementById('reefSetting').value, crew: [1, 2, 3].find(i => document.getElementById('pose' + i).getAttribute('aria-pressed') === 'true'),
   note: document.querySelector('#gearDials .dial-note')?.textContent || ''
 }));
@@ -72,7 +72,7 @@ test('the numbers reef, set and take down, and are the crew again when the menu 
 test('a sail in the ring takes the same order as its dial, and she still steers', async ({ page }) => {
   await sail(page, 'yacht');
   await press(page, 'KeyF');
-  const jib = page.locator('.sail-ring [data-sail=jib]'), box = await jib.boundingBox();
+  const jib = page.locator('.menu-ring [data-part=jib]'), box = await jib.boundingBox();
   await page.mouse.click(box.x + box.width * .45, box.y + box.height * .7);await page.clock.runFor(9000);
   expect((await look(page)).up).toEqual(['main']);
   await page.locator('#gearDials [data-dial=sail-jib]').click();await page.clock.runFor(9000);
@@ -118,7 +118,7 @@ for (const [name, viewport, touch] of [['a wide screen', { width: 1440, height: 
       if (touch) await page.locator('#sailPlanToggle').click();else await page.keyboard.press('KeyF');
       await page.clock.runFor(500);
       const hit = await page.evaluate(() => {
-        const box = e => e.getBoundingClientRect(), ring = box(document.querySelector('.sail-ring')), cx = ring.x + ring.width / 2, cy = ring.y + ring.height / 2, r = ring.width / 2;
+        const box = e => e.getBoundingClientRect(), ring = box(document.querySelector('.menu-ring')), cx = ring.x + ring.width / 2, cy = ring.y + ring.height / 2, r = ring.width / 2;
         const near = b => Math.hypot(Math.max(b.left - cx, 0, cx - b.right), Math.max(b.top - cy, 0, cy - b.bottom)) < r;
         return { size: ring.width, inside: ring.left >= 0 && ring.top >= 0 && ring.right <= innerWidth, over: [...document.querySelectorAll('#sailingDock,#courseCard,.tools button')].filter(e => e.getClientRects().length && near(box(e))).map(e => e.id || e.className) };
       });

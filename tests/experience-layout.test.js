@@ -98,7 +98,7 @@ test.describe('phone sailing',()=>{
       return tops.size;
     });
     expect(positions).toBe(1);
-    await expect(page.locator('.sail-ring')).toBeVisible();
+    await expect(page.locator('.menu-ring')).toBeVisible();
     await expect(sailDial(page,'gennaker')).toHaveAttribute('aria-pressed','true');
   });
 
@@ -532,7 +532,7 @@ test('right rail and map remain usable through live resizing and enlarged text',
     const railTop=await page.locator('.tools').evaluate(element=>element.getBoundingClientRect().top);
     expect(bounds.map).toBeLessThanOrEqual(railTop);
     await page.click('#sailPlanToggle');
-    const plan=await page.locator('.sail-ring').boundingBox();
+    const plan=await page.locator('.menu-ring').boundingBox();
     expect(plan.x).toBeGreaterThanOrEqual(0);
     expect(plan.x+plan.width).toBeLessThanOrEqual(width+.5);
     expect(plan.y+plan.height).toBeLessThanOrEqual(bounds.dock);
