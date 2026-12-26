@@ -406,8 +406,11 @@ test('the eased half of the mainsheet opens more travel and lets soft sails feat
       // few degrees, and her boom comes to rest that much further out.
       assert.ok(Math.abs(loose.boom + loose.sail.wind.awa) < (boatId === 'dinghy' ? 4.5 : 3) * P.DEG, boatId);
       assert.equal(P.sheetTorque({ boom: loose.boom, boomRate: 0 }, loose.limit, boat), 0);
-      // A shaking sail and its mast still have a little drag.
-      assert.ok(loose.sail.main.luff > .85 && force(loose) < force(half) * .16, boatId);
+      // A shaking sail and its mast still have a little drag. The air that the Racer's
+      // jib turns still touches her mainsail at 2.4 degrees, so a little less of its flow
+      // has let go, but the pull itself is all but gone.
+      const [gone, left] = boatId === 'dinghy' ? [.8, .05] : [.85, .16];
+      assert.ok(loose.sail.main.luff > gone && force(loose) < force(half) * left, boatId);
     }
   }
   const wing = P.configFor('ac72');
