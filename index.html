@@ -8048,6 +8048,7 @@ function coachText(instruments){
   }
   if(!state.ground?.contact&&!state.ground?.dockId){const advice=engineLever.advice(state);if(advice)return advice;}
   else if(engineLever.on)return ['Kontakt med kaj eller bund','Sæt motoren i neutral, og bak stille fri',true];
+  if(state.ground?.hauled)return [P.configFor(state).kind==='foiler'?'Følgebåden trækker båden fri':'Båden bliver hevet fri','Styr væk, når den er fri. Tag sejlene ned, hvis vinden holder den fast',true];
   if(state.ground?.dockId)return ['Kontakt med havnekant','Slæk skødet, og styr fri af broen',true];
   if(state.ground?.contact)return ['Kontakt med havbunden','Slæk, og styr mod dybere vand · båden bremser mod bunden',true];
   if(env.difficulty==='hard'&&!P.configFor(state).rigidWing){
