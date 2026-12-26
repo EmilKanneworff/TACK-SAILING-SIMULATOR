@@ -198,8 +198,12 @@
     ...[-1,1].map(side=>({role:'helm',x:-5.62,z:side*6.15,facing:0})),
     {role:'trim',x:-6.17,z:6.27,facing:Math.PI/2}
   ];
-  const CRANK={cat:{r:.17,inner:.20,outer:.31,y:1.96},mono:{r:.11,inner:.18,outer:.18,y:1.24}};
-  const WHEEL={cat:{r:.30,ahead:.50,y:2.10},mono:{r:.20,ahead:.45,y:1.42}};
+  const CRANK={cat:{r:.17,inner:.20,outer:.31,y:1.96},mono:{r:.11,inner:.21,outer:.21,y:1.24}};
+  const WHEEL={cat:{r:.30,ahead:.50,y:2.10},mono:{r:.20,ahead:.45,y:1.33}};
+  // The boom of the AC75 is drawn this high: over the fairings round the
+  // trenches, the handles and the wheels, and low enough for everybody to duck.
+  const BOOM=1.76,BOOM_RADIUS=.11;
+  function rig(scene){const r=scene.rig;r.luff-=BOOM-r.boomY;r.boomY=BOOM;}
   const TURNS=2;
 
   function wheel(scene,look,floor){
@@ -277,35 +281,50 @@
   }
   // Standing sailor, limbs as long as on the other boats. hip is the height of
   // the hips above the ankles, lean the angle of the back from the vertical.
-  function stand({x,z,floor,facing,hip,lean,grips,shift=0,follow=.3,stance=.17,bob=0}){
+  function stand({x,z,floor,facing,hip,lean,grips,shift=0,follow=.3,stance=.17,bob=0,aside=0}){
     const at=bodyAt(point(x+shift,floor+.105,z),facing),ahead=Math.cos(facing),s=Math.sin(lean),c=Math.cos(lean),body={facing};
     hip+=bob;body.pelvis=at(0,hip,0);
-    const cf=.47*s,cy=hip+.47*c;body.chest=at(cf,cy,0);
-    body.head=at(cf+.23*Math.sin(lean*.85),cy+.23*Math.cos(lean*.85),0);
+    const cf=.47*s,cy=hip+.47*c;body.chest=at(cf,cy,aside*.6);
+    body.head=at(cf+.23*Math.sin(lean*.85),cy+.23*Math.cos(lean*.85),aside);
     body.hips=[-1,1].map(q=>at(0,hip,q*.11));
     body.feet=[-1,1].map((q,i)=>{const step=stride(shift,i);return at(.10+(i?-.17:.17)+step.along*ahead,step.lift,q*stance+step.along*Math.sin(facing));});
     const mid=grips&&point((grips[0].x+grips[1].x)/2,(grips[0].y+grips[1].y)/2,(grips[0].z+grips[1].z)/2);
     // Each shoulder goes a little of the way with its own hand.
-    body.shoulders=[-1,1].map((q,i)=>{const p=at(cf-.035*s,cy-.035*c,q*.18);if(mid){p.x+=follow*(grips[i].x-mid.x);p.y+=follow*(grips[i].y-mid.y);}return p;});
+    body.shoulders=[-1,1].map((q,i)=>{const p=at(cf-.035*s,cy-.035*c,q*.18+aside*.6);if(mid){p.x+=follow*(grips[i].x-mid.x);p.y+=follow*(grips[i].y-mid.y);}return p;});
     body.hands=grips?grips.map(p=>({...p})):[-1,1].map(q=>at(.35,hip+.05,q*.2));
     joints(body,.47,.47,.32,.31,at);
     body.lookLift=.02-.22*Math.max(0,lean-.35);body.cg=point(body.pelvis.x,body.pelvis.y,body.pelvis.z);return body;
   }
+  // Under the boom they push themselves aft along the beam and fold in over the
+  // hands, which stay where they are.
+  const BACK=.33,FOLD=1.10;
   function sit({x,z,seat,floor,lean,grips,shift=0,duck=0}){
-    const at=bodyAt(point(x+shift,seat,z),0),s=Math.sin(lean),c=Math.cos(lean),body={facing:0};
+    lean=mix(lean,FOLD,duck);
+    const slide=BACK*duck,at=bodyAt(point(x+shift-slide,seat,z),0),s=Math.sin(lean),c=Math.cos(lean),body={facing:0};
     body.pelvis=at(0,0,0);const cf=.47*s,cy=.47*c;body.chest=at(cf,cy,0);body.head=at(cf+.23*Math.sin(lean*.8),cy+.23*Math.cos(lean*.8),0);
     body.hips=[-1,1].map(q=>at(0,0,q*.13));
-    body.feet=[-1,1].map((q,i)=>{const step=stride(shift,i);return at(.25+step.along,floor-seat+.085+step.lift,q*.21);});
+    body.feet=[-1,1].map((q,i)=>{const step=stride(shift,i);return at(.25+slide+step.along,floor-seat+.085+step.lift,q*.21);});
     body.shoulders=[-1,1].map(q=>at(cf-.035*s,cy-.035*c,q*.18));
-    // Under the boom the hands come off the handles and down to the shins.
-    body.hands=grips.map((p,i)=>{const low=at(.36,-.14,i?.26:-.26);return point(mix(p.x,low.x,duck),mix(p.y,low.y,duck),mix(p.z,low.z,duck));});
+    body.hands=grips.map(p=>({...p}));
     joints(body,.35,.41,.27,.25,at);body.lookLift=.02-.35*Math.max(0,lean-.2);body.cg={...body.pelvis};return body;
   }
-  // 1 where the boom or the foot of the wing passes over a sailor.
+  // 1 where the boom or the foot of the wing is over a sailor or will be within
+  // the next .8 s. The whole way it sweeps counts.
+  const SOON=.8;
   function overhead(scene,s,x,z){
-    const angle=scene.isCat?s.wing?.angle??s.boom??0:s.boom??0,dx=x-scene.mastX,length=scene.model.boomLength;
-    const along=clamp(-dx*Math.cos(angle)+z*Math.sin(angle),0,length);
-    return 1-smooth(.34,.85,Math.hypot(dx+along*Math.cos(angle),z-along*Math.sin(angle)));
+    const rate=s.boomRate||0,looks=clamp(Math.ceil(Math.abs(rate)*24),1,24);let near=Infinity;
+    for(let i=0;i<=looks;i++){
+      const angle=(s.boom??0)+rate*SOON*i/looks,dx=x-scene.mastX,along=clamp(-dx*Math.cos(angle)+z*Math.sin(angle),0,scene.model.boomLength);
+      near=Math.min(near,Math.hypot(dx+along*Math.cos(angle),z-along*Math.sin(angle)));
+    }
+    return 1-smooth(.36,.80,near);
+  }
+  // Down in half a second and up a little slower, without a jerk.
+  function bend(member,target,dt){
+    if(!(dt>0)){member.duck=target;member.dip=0;return;}
+    const most=target>member.duck?2.6:1.5,want=clamp((target-member.duck)*7,-most,most);
+    member.dip=(member.dip||0)+clamp(want-(member.dip||0),-14*dt,14*dt);
+    member.duck=clamp(member.duck+member.dip*dt,0,1);
   }
   // The hand closes round a bar: its palm faces n, a little outside the bar
   // itself, and the knuckles lie along the bar, square to the facing direction.
@@ -323,7 +342,7 @@
       // The whole crew moves fore and aft with its gear. Sideways the masses
       // move further than there is room for in the drawn cockpits.
       const shift=p.x-rest.x,side=(p.z-rest.z)*(cat?.30:.28),x=slot.x,z=slot.z+side;
-      const target=overhead(scene,s,x+shift+.2,z);member.duck+=(target-member.duck)*(dt>0?1-Math.exp(-dt*5):1);
+      bend(member,overhead(scene,s,x+shift+.2,z),dt);
       let grips,wrap,body;const duck=member.duck,breath=.006*Math.sin(time*1.7+i*1.4);
       if(role==='grind'){
         const crank=member.crank,back=Math.cos(facing)<0,look=CRANK[cat?'cat':'mono'],r=look.r,wide=back?look.outer:look.inner;
@@ -333,23 +352,23 @@
         // The handle on starboard points along the crank, the one to port the other way.
         const fist=q=>point(cx+q*r*Math.cos(a),look.y+q*r*Math.sin(a),cz+q*wide);
         wrap=(back?[fist(1),fist(-1)]:[fist(-1),fist(1)]).map(p=>clasp(p,facing,DOWN));grips=wrap.map(q=>q.at);
-        if(cat)body=stand({x,z,floor,facing,shift,grips,hip:mix(mix(.84,.76,work),.44,duck),lean:mix(mix(.52,.84,work),1.15,duck),bob:breath+.012*work*Math.sin(2*a+(back?1:0))});
-        else body=sit({x,z,shift,grips,duck,seat:TRENCH.seat+breath*.4,floor:TRENCH.floor,lean:mix(mix(.12,.30,work)+.05*work*Math.sin(a),1.12,duck)});
+        // Two who face each other over a pedestal each keep to their own left.
+        if(cat)body=stand({x,z,floor,facing,shift,grips,aside:-.10,hip:mix(mix(.84,.76,work),.44,duck),lean:mix(mix(.52,.74,work),.85,duck),bob:breath+.012*work*Math.sin(2*a+(back?1:0))});
+        else body=sit({x,z,shift,grips,duck,seat:TRENCH.seat+breath*.4,floor:TRENCH.floor,lean:mix(.12,.30,work)+.05*work*Math.sin(a)});
       }else if(role==='helm'){
         const {mount,rim,look}=member.helm;rim.rotation.x=turn;
-        // The wheel tips forward and down with the helm when the boom comes over.
-        mount.position.set(x+shift+look.ahead+(cat?0:.28*duck),look.y-(cat?0:.30*duck),slot.z+(cat?0:side));
+        mount.position.set(x+shift+look.ahead,look.y,slot.z+(cat?0:side));
         wrap=[-1,1].map(q=>{const a=q*1.18+turn,c=Math.cos(a),d=Math.sin(a);return clasp(point(mount.position.x,mount.position.y+look.r*c,mount.position.z+look.r*d),0,point(0,-c,-d));});grips=wrap.map(q=>q.at);
         body=cat?stand({x,z,floor,facing,shift,grips,follow:.12,hip:mix(.87,.44,duck)+breath,lean:mix(.20,1.1,duck)})
-          :sit({x,z,shift,grips,duck,seat:TRENCH.seat+breath*.4,floor:TRENCH.floor,lean:mix(.10,1.12,duck)});
+          :sit({x,z,shift,grips,duck,seat:TRENCH.seat+breath*.4,floor:TRENCH.floor,lean:.10});
       }else{
         const pull=work*.03*Math.sin(time*3.1),wz=slot.z-.60;
         grips=[point(x+shift+.10,m.deckY+.40,wz+.04+pull),point(x+shift-.10,m.deckY+.36,wz+.13-pull)].reverse();wrap=grips.map(p=>clasp(p,facing,DOWN));
         body=stand({x,z,floor,facing,shift,grips,hip:mix(.82,.44,duck)+breath,lean:mix(.46,1.1,duck),stance:.15});
       }
       body.knuckles=wrap.map(q=>q.across);
-      member.grips=cat||duck<.02?grips:body.hands;member.body=body;
+      member.grips=grips;member.body=body;
     });
   }
-  global.TackFoiler={shapeOf,hullGeometry,monohull,catamaranHulls,blade,crew,pedestals,demand,place};
+  global.TackFoiler={shapeOf,hullGeometry,monohull,catamaranHulls,blade,crew,pedestals,demand,place,rig,BOOM,BOOM_RADIUS};
 })(globalThis);
