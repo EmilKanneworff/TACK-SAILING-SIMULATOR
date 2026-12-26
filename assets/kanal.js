@@ -1,7 +1,7 @@
 /* The canal through Faaborg, from the inner basin at Det Hvide Pakhus along
  * Kanalvej to the road, where it runs on under the street in a culvert. Its
  * water is cut out of the land in archipelago.js and its walls are quays. Here
- * are the parts on top: the wooden footbridge over the mouth, the end wall
+ * are the parts on top: the humped steel footbridge over the mouth, the end wall
  * with the culvert and the railing of the road, and the small motorboats that
  * lie along the north wall, as an aerial photograph shows them. Lines from
  * © OpenStreetMap contributors, ODbL 1.0 (ways 1218771421, 215783866, 215783864).
@@ -23,22 +23,42 @@
  const port=(g.SeaChart?.ports||[]).find(p=>p.id==='faaborg-havn');
  if(port&&!port.canal){port.canal=true;port.boats.push(...boats);}
 
- // The deck of the footbridge, as a bar that stops a mast and lets a hull pass under.
- const bars=[[...FOOT.from,...FOOT.to,FOOT.width/2,FOOT.top-.34,FOOT.top+1.05]];
+ // The footbridge is humped, as the map has it (incline up/down): it rests on
+ // the two quays and rises over the water, so that a jetski or a small
+ // motorboat goes under its middle and a mast does not. `top` is the deck.
+ const RISE=1.35,LONG=Math.hypot(FOOT.to[0]-FOOT.from[0],FOOT.to[1]-FOOT.from[1]);
+ const top=l=>FOOT.top+RISE*Math.max(0,1-((2*l/LONG)-1)**2),BEAM=.34,RAIL=1.05;
+ // The walls of the canal cross the bridge 0.95 m and 6.41 m from its south end.
+ // Over the water the bars are short, so that what stops a boat follows the arch.
+ const CUTS=[0,...Array.from({length:13},(_,k)=>+(.95+k*(6.41-.95)/12).toFixed(3)),LONG];
+ const bars=CUTS.slice(1).map((l1,i)=>{
+  const l0=CUTS[i],at=l=>[FOOT.from[0]+(FOOT.to[0]-FOOT.from[0])*l/LONG,FOOT.from[1]+(FOOT.to[1]-FOOT.from[1])*l/LONG];
+  const low=Math.min(top(l0),top(l1))-BEAM,high=Math.max(top(l0),top(l1),top((l0+l1)/2))+RAIL;
+  return [...at(l0).map(x=>+x.toFixed(2)),...at(l1).map(x=>+x.toFixed(2)),FOOT.width/2,+low.toFixed(2),+high.toFixed(2)];
+ });
 
  function draw({out,extra,cx,cy,CELL,deck}){
-  const WOOD='#8c7b62',DARK='#5d5346',STEEL='#3a4044',RAIL='#6f6a60';
+  const WOOD='#8c7b62',STEEL='#3a4044',BRIDGE='#c9ccc8',RAIL_COLOR='#d8dad6';
   {
-   const [a,b]=FOOT.from,[u,v]=FOOT.to,len=Math.hypot(u-a,v-b),c=(u-a)/len,s=(v-b)/len,angle=Math.atan2(v-b,u-a);
-   const at=(l,w)=>[cx+a+l*c-w*s,cy+b+l*s+w*c],half=FOOT.width/2,low=FOOT.top-.34;
-   // Two beams from wall to wall, planks across them, and a handrail each side.
-   for(const w of [-.7,.7]){const [x,y]=at(len/2,w);out.box(x,low,-y,len+.6,.26,.18,angle,DARK,CELL.deck);}
-   const n=Math.round(len/.32);
-   for(let k=0;k<n;k++){const [x,y]=at(len*(k+.5)/n,0);out.box(x,low+.26,-y,len/n-.03,.08,FOOT.width,angle,k%3?WOOD:'#968569',CELL.deck,true);}
+   const [a,b]=FOOT.from,[u,v]=FOOT.to,len=LONG,c=(u-a)/len,s=(v-b)/len,half=FOOT.width/2;
+   const at=(l,w,h)=>[cx+a+l*c-w*s,h,-(cy+b+l*s+w*c)],n=Math.round(len/.32),step=len/n;
+   // A piece that follows the hump: its cross section from w0 to w1, from h0
+   // below the deck to h1 above it, between l0 and l1. Seen from all sides.
+   const piece=(l0,l1,w0,w1,h0,h1,color,cell)=>{
+    const p=(l,w,h)=>at(l,w,top(l)+h),A=[p(l0,w0,h0),p(l1,w0,h0),p(l1,w0,h1),p(l0,w0,h1)],B=[p(l0,w1,h0),p(l1,w1,h0),p(l1,w1,h1),p(l0,w1,h1)];
+    out.face([A[0],A[1],A[2],A[3]],color,cell);out.face([B[3],B[2],B[1],B[0]],color,cell);
+    out.face([A[3],A[2],B[2],B[3]],color,cell);out.face([B[0],B[1],A[1],A[0]],color,cell);
+   };
+   // Two steel beams from quay to quay, planks across them, and a steel handrail each side.
+   for(let k=0;k<n;k++){
+    const l0=k*step,l1=l0+step;
+    for(const w of [-.7,.7])piece(l0,l1,w-.09,w+.09,-BEAM,-.08,BRIDGE,0);
+    piece(l0+.015,l1-.015,-half,half,-.08,0,k%3?WOOD:'#968569',CELL.deck);
+   }
    for(const w of [-half+.05,half-.05]){
     const posts=Math.round(len/1.25);
-    for(let k=0;k<=posts;k++){const [x,y]=at(len*k/posts,w);extra.box(x,FOOT.top,-y,.09,1.02,.09,angle,RAIL);}
-    for(const h of [.5,1]){const [x,y]=at(len/2,w);extra.box(x,FOOT.top+h,-y,len,.06,.07,angle,RAIL);}
+    for(let k=0;k<=posts;k++){const l=len*k/posts;extra.box(...at(l,w,top(l)),.09,RAIL-.03,.09,Math.atan2(v-b,u-a),RAIL_COLOR);}
+    for(let k=0;k<n;k++)for(const h of [.5,1])piece(k*step,(k+1)*step,w-.035,w+.035,h,h+.06,RAIL_COLOR,0);
    }
   }
   {
@@ -55,5 +75,5 @@
    for(const h of [.45,1])extra.box(...at(mid,.3,deck+h),len,.05,.06,angle,STEEL);
   }
  }
- g.TackCanal={bars:{'faaborg-havn':bars},draw:{'faaborg-havn':draw},boats,FOOT,CULVERT};
+ g.TackCanal={bars:{'faaborg-havn':bars},draw:{'faaborg-havn':draw},boats,FOOT,CULVERT,top};
 });
