@@ -190,7 +190,9 @@ function pose(p,degree,side,swim=0,offset=0,single=false,motion=null){
 // and come in from the wing as soon as the wind eases. They never go further out
 // than the sailor has ordered, nor to the other side. Without it nobody moves
 // before the order comes.
-const helped=(s,c)=>!!c.wings&&!s.capsized&&!s.recovering&&s.gear?.ask?.balance!==false;
+// On Let the two find their own place. On Svær they go where they are sent,
+// unless the help is switched on.
+const helped=(s,c)=>!!c.wings&&!s.capsized&&!s.recovering&&(s.crewDifficulty==='easy'||s.gear?.ask?.balance===true);
 // They start in this many seconds before the wind is dead astern.
 const GYBE=1.4;
 const reach=new WeakMap();
@@ -219,8 +221,12 @@ function shift(s,to,speed,dt){
 function wanted(s,c,sail,side,dt){
  // Once she rolls in over them, the pull they lean against is not to be trusted.
  const pull=(sail?.rollMoment||0)/(c.crewMass*c.gravity),felt=Number.isFinite(s.crewFeel)?s.crewFeel:pull;
- const falls=smooth(6*D,14*D,-Math.sign(pull)*wrap(s.heel));
- s.crewFeel=dt>0?felt+(pull*(1-falls)-felt)*-Math.expm1(-dt/mix(.9,.2,falls)):pull;
+ // They see her coming in over them before she is there.
+ const falls=smooth(6*D,14*D,-Math.sign(pull)*(wrap(s.heel)+.35*(s.heelRate||0)));
+ // A pull that eases is felt sooner than one that grows: as she bears away the
+ // wind goes out of the sails, and they come in before she rolls in over them.
+ const eases=Math.abs(pull)<Math.abs(felt)||pull*felt<0;
+ s.crewFeel=dt>0?felt+(pull*(1-falls)-felt)*-Math.expm1(-dt/mix(eases?.3:.9,.2,falls)):pull;
  // Inside the hull they answer gently. Two who weigh more than the boat would
  // otherwise set her rocking with every step.
  const inside=1-smooth(1.05,1.5,s.crewPoseBlend??1);
@@ -232,10 +238,13 @@ function balance(s,c,sail,ordered,automatic,dt){
  // Whoever is to go across comes in first, and crosses low under the boom.
  if(Math.abs((s.crewSideBlend??s.crewSide??-1)-(s.crewSide??-1))>.5)ordered=Math.min(ordered,1);
  if(!helped(s,c)){
-  // Nobody evens her out, and whoever sits inside slides to the low side as the
-  // floor tips. That is what takes her over when she is left to herself.
-  const heel=wrap(s.heel||0),slide=s.capsized||s.recovering?0:Math.sign(heel)*smooth(12*D,28*D,Math.abs(heel))*(1-smooth(1,1.8,ordered));
-  s.crewSpill=0;shift(s,slide,1.6,dt);
+  // They stay where they are sent. Only the small step inside the hull is their
+  // own, as anybody's feet would make it: without it she lies over on her side
+  // as soon as she stops.
+  s.crewSpill=0;
+  if(s.capsized||s.recovering){shift(s,0,1.6,dt);return ordered;}
+  const side=(s.crewSideBlend??-1)<0?-1:1,rest=wanted(s,c,sail,side,dt)-leverAt(c,ordered);
+  shift(s,clamp(rest/.42,-1,1)*side*(1-smooth(1,1.8,ordered)),SHIFT.speed,dt);
   return ordered;
  }
  // The pull goes out of the sails as she bears away into a gybe. They come in off

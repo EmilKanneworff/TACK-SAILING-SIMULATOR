@@ -150,7 +150,7 @@ function sanitize(order){
  return out;
 }
 const unusual=o=>o.board!=null&&o.board<1||o.rudderUp||o.anchor||o.release||o.heaveTo||o.vang!=null&&o.vang!==VANG||
- !!o.traveller||o.preventer||o.pilot&&o.pilot.mode!=='off'||o.mooring||o.engine!=null||!!o.furl||o.berth||o.fenders||o.balance===false;
+ !!o.traveller||o.preventer||o.pilot&&o.pilot.mode!=='off'||o.mooring||o.engine!=null||!!o.furl||o.berth||o.fenders||o.balance===true;
 // The order that keeps the boat as she is, for a player who comes back.
 function orders(s){
  const out={...(s?.gear?.ask||{})};
@@ -979,7 +979,7 @@ function read(s,env){
   anchor:a?{phase:a.phase,stage:anchorStage(a),tight:a.fall==null?a.tight??0:1,run:a.run??0,uplift:a.uplift??0,x:a.x,y:a.y,depth:-a.bed,rode:a.rode,wanted:a.wanted??0,holding:a.phase==='down'&&!a.dragging&&!(a.speed>.02),
    dragging:a.dragging,load:a.load,capacity:a.capacity,bottom:a.bottom,bottomName:kind?.name??'',set:a.set,line:anchorLine(s,c,a)}
    :{phase:'stowed',stage:'stowed',tight:0,run:0,uplift:0,x:s.x,y:s.y,depth:s.ground?.depth??-bedAt(s.x,s.y),rode:0,wanted:0,holding:false,dragging:false,load:0,capacity:0,bottom:'',bottomName:'',set:0,line:[]},
-  release:!!g.ask?.release&&has(c,'release'),balance:g.ask?.balance!==false,
+  release:!!g.ask?.release&&has(c,'release'),balance:g.ask?.balance===true,
   heaveTo:{on:!!g.hove?.on,settled:!!g.hove?.on&&g.hove.settled,back:g.hove?.back??0},
   vang:g.vang??VANG,traveller:g.traveller??0,
   preventer:{on:!!g.preventer,load:g.preventer?.load??0},

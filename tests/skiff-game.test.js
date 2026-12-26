@@ -51,14 +51,14 @@ test('the picker shows Skiff 49, and she has her own dials and places', async ({
   expect(errors).toEqual([]);
 });
 
-test('the help with the balance goes off and on, and stays on at Let', async ({ page }) => {
+test('on Svær the help with the balance starts off and goes on and off, and stays on at Let', async ({ page }) => {
   const errors = await aboard(page), help = () => page.evaluate(() => SailingGear.read(SAILING_GAME.state, SAILING_GAME.env).balance);
-  await expect(dial(page, 'balance')).toHaveAttribute('aria-pressed', 'true');
-  await page.keyboard.press('KeyN');
   await expect(dial(page, 'balance')).toHaveAttribute('aria-pressed', 'false'); await expect(dial(page, 'balance').locator('.dial-figure')).toHaveText('Fra');
-  await expect.poll(help, wait).toBe(false);
+  await page.keyboard.press('KeyN');
+  await expect(dial(page, 'balance')).toHaveAttribute('aria-pressed', 'true'); await expect(dial(page, 'balance').locator('.dial-figure')).toHaveText('Til');
+  await expect.poll(help, wait).toBe(true);
   await dial(page, 'balance').click();
-  await expect(dial(page, 'balance').locator('.dial-figure')).toHaveText('Til'); await expect.poll(help, wait).toBe(true);
+  await expect(dial(page, 'balance').locator('.dial-figure')).toHaveText('Fra'); await expect.poll(help, wait).toBe(false);
   await page.evaluate(() => { SAILING_GAME.env.difficulty = 'easy'; });
   await page.keyboard.press('KeyN');
   await expect(page.locator('#toast')).toContainText('På Let er hjælpen altid til');
@@ -121,9 +121,9 @@ test('the coach says what saves her', async ({ page }) => {
   const errors = await aboard(page);
   const said = await page.evaluate(() => {
     const base = { heel: 0, pitch: 0, vx: 5, vy: 0, crewCG: { z: 1.5 }, gear: null }, D = Math.PI / 180, ask = (more, env = 'hard', pose = 3) => TackSkiff.advice({ ...base, ...more }, { difficulty: env }, { windward: 1, pose })?.[0] ?? null;
-    return [ask({}), ask({ pitch: -8 * D }), ask({ heel: -20 * D }), ask({ heel: -20 * D, spinnaker: { fill: 1 } }), ask({ heel: -10 * D }, 'hard', 2), ask({ heel: 10 * D }), ask({ vx: .3, gear: { ask: { balance: false } } }), ask({ vx: .3 })];
+    return [ask({}), ask({ pitch: -8 * D }), ask({ heel: -20 * D }), ask({ heel: -20 * D, spinnaker: { fill: 1 } }), ask({ heel: -10 * D }, 'hard', 2), ask({ heel: 10 * D }), ask({ vx: .3 })];
   });
-  expect(said).toEqual([null, 'Stævnen graver sig ned', 'For meget sejltryk', 'Gennakeren vælter jer', 'Mere modvægt', 'Båden vælter ind over jer', 'Skiffen står ikke af sig selv', null]);
+  expect(said).toEqual([null, 'Stævnen graver sig ned', 'For meget sejltryk', 'Gennakeren vælter jer', 'Mere modvægt', 'Båden vælter ind over jer', null]);
   expect(errors).toEqual([]);
 });
 
