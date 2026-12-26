@@ -62,7 +62,7 @@
     },
     laser(kit,scene){
       const c=scene.cockpitFor(),y=c.floorY+.004,w=c.halfWidth-.07;
-      tail(kit,8,[c.x0+.22,c.x1-.16,-w,w],4.6,y,.0036,CREAM);
+      // The tail of the mainsheet moves: see SheetRope in sail-view.js.
       tail(kit,15,[c.x0+.40,c.x1-.12,-w,w],2.2,y,.0036,DARK);
     }
   };

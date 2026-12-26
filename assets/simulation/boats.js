@@ -139,6 +139,8 @@
    daggerArea:.245,daggerDepth:.95,daggerChord:.30,daggerX:.20,keelDownwash:.5,rudderX:-2.05,rudderArea:.105,rudderChord:.205,rudderRake:.10,
    // Pitch: shell and deck as drawn 61, and the mast's length 30 kg m².
    yawInertia:182,rollInertia:57,pitchInertia:91,boomInertia:4.8,boomDamping:10,
+   // Her sail is a net of masses: sail-cloth.js.
+   cloth:true,sheetHelp:true,
    sheetCurve:.90,sheetReleaseRate:.85,sheetReleaseKeyRate:1.55,sheetRunFactor:5,
    // Wave and form resistance in thousandths of the weight, from Froude .125 in
    // steps of .025: towing-tank drag of a full-size Laser at 160 kg (Day 2017,
@@ -666,11 +668,13 @@
    let target=0;
    if(!motion.capsized&&!motion.recovering){
     const headAtRest=point(seatX,y+Math.cos(lean)*.715,r*sg+Math.sin(lean)*.715);
-    const nextAngle=motion.boom+(motion.boomRate||0)*.19;
-    const nearestAngle=clamp(Math.atan2(headAtRest.z,p.mastX-headAtRest.x),
-     Math.min(motion.boom,nextAngle),Math.max(motion.boom,nextAngle));
+    // A boom that beats comes back as fast as it goes: he reckons with both ways.
+    const swing=Math.abs(motion.boomRate||0)*.19;
+    // And he knows where the wind will take it, so he is down before it comes across.
+    const wind=motion.wind,flies=wind?.aws>1.5&&Math.abs(wind.awa)<Math.PI/2?-wind.awa:motion.boom;
+    const nearestAngle=clamp(Math.atan2(headAtRest.z,p.mastX-headAtRest.x),Math.min(motion.boom-swing,flies),Math.max(motion.boom+swing,flies));
     const near=boomDistance(p,nearestAngle,headAtRest,true);
-    const clearance=(1-smooth((near-.13)/.22))*smooth((headAtRest.y-p.boomY+.25)/.16);
+    const clearance=(1-smooth((near-.13)/.40))*smooth((headAtRest.y-p.boomY+.25)/.16);
     target=Math.max(motion.crewTransfer?1:0,clearance);
    }
    duck=advanceDuck(target);

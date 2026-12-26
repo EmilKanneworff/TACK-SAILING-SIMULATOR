@@ -43,8 +43,18 @@ test('the dock reef setting changes the reference geometry and sail loads on all
      }
      return area;
     }
+    // The Laser's sail is cloth and never lies flat, so its own area is measured
+    // panel by panel on the drawn mesh, however it hangs.
+    function clothArea(mesh){
+     const a=mesh.geometry.attributes.position.array,{index}=mesh.geometry;let area=0;
+     for(let i=0;i<index.count;i+=3){
+      const [p,q,r]=[0,1,2].map(k=>index.getX(i+k)*3),[ux,uy,uz]=[0,1,2].map(k=>a[q+k]-a[p+k]),[vx,vy,vz]=[0,1,2].map(k=>a[r+k]-a[p+k]);
+      area+=.5*Math.hypot(uy*vz-uz*vy,uz*vx-ux*vz,ux*vy-uy*vx);
+     }
+     return area;
+    }
     const mainPoint=scene.isCat?scene.wingPoint:scene.isYacht||scene.isFoiler?scene.mainFoilerPoint:scene.sailPoint;
-    const main=planform((u,v)=>mainPoint.call(scene,u,v,flat));
+    const main=state.boatId==='laser'?clothArea(scene.sailMesh):planform((u,v)=>mainPoint.call(scene,u,v,flat));
     const jib=state.sail.jib?planform((u,v)=>scene.jibFoilerPoint(u,v,flat)):0;
 
     // Hold motion, immersion, wind and trim fixed to isolate the reef's loads.
@@ -59,7 +69,9 @@ test('the dock reef setting changes the reference geometry and sail loads on all
    });
    expect(row.physics[0],boat).toBeCloseTo(areas[level][0],6);
    expect(row.physics[1],boat).toBeCloseTo(areas[level][1],6);
-   expect(row.main,boat).toBeCloseTo(row.physics[0],3);
+   // Slack cloth in a calm is a little gathered, and is drawn from flat panels.
+   if(boat==='laser')expect(Math.abs(row.main/row.physics[0]-1),boat+' '+row.main).toBeLessThan(.03);
+   else expect(row.main,boat).toBeCloseTo(row.physics[0],3);
    expect(row.jib,boat).toBeCloseTo(row.physics[1],3);
    expect(row.shown,boat).toBeCloseTo(row.physics[0]+row.physics[1],boat==='laser'?1:0);
    expect(row.name,boat).toBe(boat==='ac72'?'Kraft':'Reb');
@@ -128,85 +140,105 @@ test('gust loading updates the same cloth shape and foil rigs count each area on
  const r=await page.evaluate(()=>{const P=SailPhysics,e={...SAILING_GAME.env,boatId:'laser',speed:4,gusts:0,waves:0},s=P.createState({x:0,y:-5000,boatId:'laser',theta:0,vx:0,vy:0,boom:.5,boomRate:0},e),c=SailingBoats.get('laser');for(let i=0;i<120;i++){s.sail=P.aero(s,e);P.updateRig(s,c,1/60)}const before=P.aero(s,e);e.speed=9;for(let i=0;i<120;i++){s.sail=P.aero(s,e);P.updateRig(s,c,1/60)}const after=P.aero(s,e);return{before:{force:Math.hypot(before.drive,before.sideForce),camber:before.main.camber},after:{force:Math.hypot(after.drive,after.sideForce),camber:after.main.camber},foils:['ac75','ac72'].map(id=>{const env={...e,boatId:id},boat=P.createState({boatId:id,x:0,y:-5000},env),config=SailingBoats.get(id),a=P.aero(boat,env);return{id,rigid:!!config.rigidWing,main:a.main.area,jib:a.jib.area,configured:config.sailArea,labels:a.accumulator.items.map(x=>x.label)};})};});
  expect(r.after.force).toBeGreaterThan(r.before.force*2);expect(Math.abs(r.after.camber-r.before.camber)).toBeGreaterThan(.00001);for(const f of r.foils){expect(f.main+f.jib).toBeCloseTo(f.configured,6);expect(f.labels.filter(x=>x==='main')).toHaveLength(1);expect(f.labels.filter(x=>x==='jib')).toHaveLength(1);}expect(r.foils[0].rigid).toBe(false);expect(r.foils[1].rigid).toBe(true);
 });
+// The Laser's sail is a net of cloth that the physics moves, and these two tests
+// look at the net as it is drawn. The sail no longer has a shape for each load.
 test('cloth depth follows pressure across a fixed boom on both tacks',async({page})=>{
  await page.goto(process.env.TACK_URL||pathToFileURL(path.resolve('index.html')).href);
  await page.waitForFunction(()=>window.SAILING_GAME?.scene?.sailMesh);
  const phases=await page.evaluate(()=>{
-  const {scene}=SAILING_GAME,P=SailPhysics,model=SailingBoats.get('laser');
+  const {scene}=SAILING_GAME,P=SailPhysics,K=SailingCloth,model=SailingBoats.get('laser');
   const env={...P.DEFAULT_ENV,boatId:'laser',speed:0,gusts:0,shelter:false,waves:0};
   const s=P.createState({boatId:'laser',x:0,y:-5000,theta:0,vx:0,vy:0,boom:0,boomRate:0,heel:0,pitch:0,omega:0,heelRate:0,pitchRate:0,heaveVelocity:0},env);
-  function advance(windY,steps){
-   for(let i=0;i<steps;i++){
-    s.sail=P.aero(s,env,{vx:0,vy:windY});
-    P.updateRig(s,model,1/60);
-   }
-   scene.updateSailGrid(scene.sailMesh,s,false);
-   const row=scene.laserSailRow(.5,s),v=scene.sailMesh.geometry.attributes.position;
-   const onLuff=(scene.sailRows/2)*(scene.sailCols+1),panel=onLuff+.4*scene.sailCols;
-   return {depth:(v.getX(panel)-row.base.x)*row.sin+(v.getZ(panel)-row.base.z)*row.cos,
-    pressure:s.sail.main.pressurePa,lower:s.rig.mainDraft,upper:s.rig.headDraft,
-    luffError:Math.hypot(v.getX(onLuff)-row.base.x,v.getY(onLuff)-row.base.y,v.getZ(onLuff)-row.base.z),
-    clew:[v.getX(scene.sailCols),v.getY(scene.sailCols),v.getZ(scene.sailCols)]};
+  const net=K.prepare(s,model),line={...K.ropes(s,model,env),swing:0}; // hands hold the boom amidships
+  const row=()=>new Float64Array(K.ROWS),air={x:row(),y:row(),z:row(),scale:row().fill(1)};
+  function advance(windZ,steps){
+   air.z.fill(windZ);
+   for(let i=0;i<steps;i++)K.step(net,air,line,1/60);
+   const view=scene.sailView,mesh=scene.sailMesh;
+   scene.fitSailGrid(mesh);view.read(s);view.fill(mesh);
+   const v=mesh.geometry.attributes.position,onLuff=(scene.sailRows/2)*(scene.sailCols+1);
+   const at=n=>({x:v.getX(n),y:v.getY(n),z:v.getZ(n)}),luff=at(onLuff),panel=at(onLuff+.4*scene.sailCols),leech=at(onLuff+scene.sailCols),clew=at(scene.sailCols);
+   const ax=luff.x-leech.x,az=leech.z-luff.z,chord=Math.hypot(ax,az),mast=view.mastAt(luff.y);
+   let push=0;for(let j=0;j<K.ROWS;j++)push+=net.row[j*K.FIELDS+K.FIELD.FZ];
+   return {depth:((panel.z-luff.z)*ax-(luff.x-panel.x)*az)/chord,push,
+    luffError:Math.hypot(luff.x-mast.x,luff.z-mast.z),
+    boom:Math.hypot(model.mastX-clew.x,clew.y-model.boomY,clew.z)-net.net.clewReach,across:clew.z};
   }
-  return [advance(0,240),advance(8,1),advance(8,180),advance(-8,1),advance(-8,180),advance(0,240)];
+  return [advance(0,480),advance(8,1),advance(8,180),advance(-8,1),advance(-8,180),advance(0,480)];
  });
  const [calm,gust,loaded,reversing,opposite,relaxed]=phases;
  console.log('Laser cloth, signed depth in metres:',phases.map(p=>+p.depth.toFixed(4)));
- expect(Math.abs(calm.depth)).toBeLessThan(.001);
- expect(Math.abs(loaded.depth)).toBeGreaterThan(.07);
- expect(Math.abs(gust.lower)).toBeGreaterThan(Math.abs(gust.upper));
- expect(Math.abs(gust.depth)).toBeLessThan(Math.abs(loaded.depth));
- expect(reversing.pressure*loaded.pressure).toBeLessThan(0);
+ // Cloth that hangs by itself is not flat: it sags a little in its cut.
+ expect(Math.abs(calm.depth)).toBeLessThan(.06);
+ expect(loaded.depth).toBeGreaterThan(.07);
+ expect(Math.abs(gust.depth-calm.depth)).toBeLessThan(.5*Math.abs(loaded.depth-calm.depth));
+ expect(reversing.push*loaded.push).toBeLessThan(0);
  expect(reversing.depth*loaded.depth).toBeGreaterThan(0);
  expect(opposite.depth*loaded.depth).toBeLessThan(0);
- for(const phase of [loaded,opposite])expect(phase.depth*phase.pressure).toBeGreaterThan(0);
- expect(Math.abs(relaxed.depth)).toBeLessThan(.001);
+ for(const phase of [loaded,opposite])expect(phase.depth*phase.push).toBeGreaterThan(0);
+ expect(Math.abs(relaxed.depth)).toBeLessThan(.06);
  for(const phase of phases){
   expect(phase.luffError).toBeLessThan(.00001);
-  for(let i=0;i<3;i++)expect(phase.clew[i]).toBeCloseTo(calm.clew[i],6);
+  expect(Math.abs(phase.boom)).toBeLessThan(.00001);
+  expect(Math.abs(phase.across)).toBeLessThan(.00001);
  }
 });
-test('light air moves loose cloth, folds travel aft and local pressure steadies only the loaded panels',async({page})=>{
+test('the drawn cloth rests when it hangs or pulls, and beats in waves that run aft when it is let go',async({page})=>{
  await page.goto(process.env.TACK_URL||pathToFileURL(path.resolve('index.html')).href);
  await page.waitForFunction(()=>window.SAILING_GAME?.scene?.sailMesh);
  const results=await page.evaluate(()=>{
-  const {scene}=SAILING_GAME,P=SailPhysics,model=P.configFor('laser');
-  const run=(aws,loaded)=>{
-   const sections=[0,1,2].map(i=>({localAirSpeed:aws,luff:i<loaded?0:1,pressurePa:i<loaded?14:0}));
-   const main={sections,luff:1-loaded/3,twist:0,load:loaded/3};
-   const s={boatId:'laser',sheet:.5,boom:0,sail:{wind:{aws},main}};
-   const step=()=>P.updateRig(s,model,1/60);
-   for(let i=0;i<180;i++)step();
-   const samples=[],mast=scene.sailPoint(0,.5,s),clew=scene.sailPoint(1,0,s);
-   let drift=0;
-   for(let i=0;i<120;i++){
-    step();
-    drift=Math.max(drift,mast.distanceTo(scene.sailPoint(0,.5,s)),clew.distanceTo(scene.sailPoint(1,0,s)));
-    samples.push([scene.sailPoint(.15,.48,s).z,scene.sailPoint(.32,.48,s).z,
-      scene.sailPoint(.18,.16,s).z,scene.sailPoint(.18,.78,s).z,scene.sailPoint(1,.48,s).z]);
+  const {scene}=SAILING_GAME,P=SailPhysics,D=P.DEG;
+  // The boat is held still 60 degrees from the wind, so that only the cloth moves.
+  const run=(speed,trim)=>{
+   const theta=30*D,env={...P.DEFAULT_ENV,boatId:'laser',difficulty:'hard',windReferenceHeight:2,speed,direction:0,gusts:0,waveHeight:0,chop:0,shelter:false};
+   const s=P.createState({boatId:'laser',x:0,y:-13000,theta,vx:2*Math.cos(theta),vy:2*Math.sin(theta),sheet:P.sheetFromTrim(trim,'laser'),crewPose:1},env);
+   const {x,y,vx,vy,heave}=s,samples=[];let drift=0;
+   for(let i=0;i<600;i++){
+    P.step(s,{steer:0,trim:0,crewPose:1},env,1/60);
+    Object.assign(s,{x,y,theta,vx,vy,heave,heel:0,pitch:0,omega:0,heelRate:0,pitchRate:0,heaveVelocity:0,capsized:false});
+    if(i<240)continue;
+    const view=scene.sailView;view.read(s);
+    const at=(u,v)=>view.at(u,v,scene.V(0,0,0)),mast=at(0,.5),clew=at(1,0),luff=view.mastAt(mast.y),end=view.boomAt(view.reach);
+    drift=Math.max(drift,Math.hypot(mast.x-luff.x,mast.z-luff.z),clew.distanceTo(end));
+    const leech=at(1,.5),ax=mast.x-leech.x,az=leech.z-mast.z,l=Math.hypot(ax,az);
+    const off=u=>{const p=at(u,.5);return ((p.z-mast.z)*ax-(mast.x-p.x)*az)/l;};
+    samples.push([off(.25),off(.5),leech.z]);
    }
-   const range=index=>{
-    const values=samples.map(row=>row[index]);
-    return Math.max(...values)-Math.min(...values);
-   };
-   const error=delay=>samples.slice(0,-6).reduce((sum,row,i)=>sum+(row[0]-samples[i+delay][1])**2,0);
-   return {drift,front:range(0),bottom:range(2),top:range(3),edge:range(4),
-     delayed:Math.min(...[2,3,4,5,6].map(error)),simultaneous:error(0)};
+   const range=k=>{const values=samples.map(row=>row[k]);return Math.max(...values)-Math.min(...values);};
+   const middle=k=>samples.reduce((sum,row)=>sum+row[k]/samples.length,0),[a,b]=[middle(0),middle(1)];
+   // How much of a fold in front is found again half a chord back, some steps later.
+   const alike=delay=>samples.slice(20,-20).reduce((sum,row,i)=>sum+(row[0]-a)*(samples[i+20+delay][1]-b),0);
+   const delays=Array.from({length:21},(_,i)=>i-10);
+   return {drift,front:range(0),edge:range(2),delay:delays.reduce((best,d)=>alike(d)>alike(best)?d:best,0)};
   };
-  return {calm:run(0,0),breeze:run(1.5,0),loose:run(7,0),partial:run(7,2),filled:run(7,3)};
+  return {calm:run(0,0),breeze:run(5,0),loose:run(7,0),filled:run(7,.7)};
  });
- const {calm,breeze,loose,partial,filled}=results;
- for(const r of Object.values(results))expect(r.drift).toBeLessThan(1e-6);
- expect(calm.edge).toBeLessThan(.0001);
- expect(breeze.front).toBeGreaterThan(.01);
+ console.table(results);
+ const {calm,breeze,loose,filled}=results;
+ for(const r of Object.values(results))expect(r.drift).toBeLessThan(1e-3);
+ expect(calm.edge).toBeLessThan(.02);
+ expect(filled.edge).toBeLessThan(.03);
+ expect(filled.front).toBeLessThan(.02);
+ expect(breeze.front).toBeGreaterThan(.05);
  expect(loose.front).toBeGreaterThan(breeze.front);
- expect(loose.delayed).toBeLessThan(.5*loose.simultaneous);
- expect(loose.edge).toBeGreaterThan(.08);
- expect(partial.bottom).toBeLessThan(.2*loose.bottom);
- expect(partial.top).toBeGreaterThan(.8*loose.top);
- expect(filled.edge).toBeLessThan(.02);
+ expect(loose.edge).toBeGreaterThan(.25);
+ expect(loose.delay).toBeGreaterThan(0);
 });
 
+test('only a sail with a net draws its narrow folds from the net',async({page})=>{
+ const errors=[];page.on('pageerror',e=>errors.push(e.message));page.on('console',m=>{if(m.type()==='error'&&/shader|program/i.test(m.text()))errors.push(m.text());});
+ await page.goto(process.env.TACK_URL||pathToFileURL(path.resolve('index.html')).href);
+ await page.waitForFunction(()=>window.SAILING_GAME?.scene?.sailMesh);
+ for(const boat of ['laser','dinghy','yacht']){
+  await page.evaluate(id=>{const picker=document.getElementById('introBoat');picker.value=id;picker.onchange();},boat);
+  await page.waitForFunction(id=>SAILING_GAME.scene.model.id===id,boat);
+  const drawn=await page.evaluate(()=>{const {scene}=SAILING_GAME;scene.render();
+   return ['sailMesh','jibMesh'].map(key=>scene[key]?.material).filter(m=>m?.userData.cloth).map(m=>'CLOTH_NET' in (m.defines||{}));});
+  expect(drawn.length).toBeGreaterThan(0);
+  expect(new Set(drawn)).toEqual(new Set([boat==='laser']));
+ }
+ expect(errors).toEqual([]);
+});
 test('rig evolution is independent of rendering frame rate',async({page})=>{
  await page.goto(pathToFileURL(path.resolve('index.html')).href);await page.waitForFunction(()=>window.SAILING_GAME);
  const runs=await page.evaluate(()=>[30,60,120].map(fps=>{const e={...SAILING_GAME.env,boatId:'laser',speed:6,direction:0,gusts:.2,waves:.12},s=SailPhysics.createState({x:0,y:-5000,boatId:'laser'},e);let acc=0;for(let frame=0;frame<fps*8;frame++){acc+=1/fps;while(acc+1e-12>=1/60){SailPhysics.step(s,{steer:s.time<2?.2:0,trim:s.time<2?.3:0,crewPose:2},e,1/60);acc-=1/60}}return{x:s.x,y:s.y,boom:s.boom,camber:s.rig.camber,twist:s.rig.twist,fill:s.rig.fill,side:s.rig.sideBlend};}));for(const r of runs.slice(1))for(const key of Object.keys(r))expect(r[key]).toBeCloseTo(runs[0][key],8);
@@ -236,8 +268,12 @@ test('a wind shift across the stern moves the boom and loads the sheet on hard',
    }
    return {before,across,shock,flutter,jibFlutter,peakRoll,peakYaw,reaction,gybes:s.gybeCount-was,capsized:s.capsized};
   }
-  return {soft:['laser','dinghy','yacht','ac75'].map(boat=>({boat,easy:run(boat,'easy'),hard:run(boat,'hard')})),
-   sheeted:run('yacht','hard',.92),wing:run('ac72','hard'),laserOnEdge:run('laser','hard',.15,2,300)};
+  // Cloth goes on pulling while the wind comes in over the leech, so a Laser runs
+  // by the lee for about three seconds before the boom comes over. A sailor who
+  // then still sits on the old side is tipped in some seconds later.
+  const steps={laser:330};
+  return {soft:['laser','dinghy','yacht','ac75'].map(boat=>({boat,easy:run(boat,'easy',.15,boat==='laser'?1:2,steps[boat]),hard:run(boat,'hard',.15,boat==='laser'?1:2,steps[boat])})),
+   sheeted:run('yacht','hard',.92),wing:run('ac72','hard'),laserOnEdge:run('laser','hard',.15,2,900)};
  });
  for(const {boat,easy,hard} of results.soft){
   expect(easy.shock,boat).toBe(0);
@@ -263,13 +299,14 @@ test('loaded sail cloth stays quiet and only the luffing sail develops larger ed
  await page.goto(pathToFileURL(path.resolve('index.html')).href);
  const rows=await page.evaluate(()=>{
   const {scene}=SAILING_GAME,P=SailPhysics;
-  return SailingBoats.LIST.map(model=>{
+  // The Laser's cloth is moved by the physics and is looked at above.
+  return SailingBoats.LIST.filter(model=>!model.cloth).map(model=>{
    scene.buildBoat(model.id);
    const main={load:.70,luff:.22,stall:.32},jib={load:.65,luff:.16,stall:.24};
    const s={boatId:model.id,boom:.52,sheet:.58,sail:{wind:{aws:8},main,...(model.jibArea?{jib}:{})}};
    const settle=()=>{for(let i=0;i<120;i++)P.updateRig(s,model,1/60,true);};
    const movement=(isJib,u)=>{
-    const point=()=>model.id==='laser'?scene.sailPoint(u,.53,s):isJib?scene.jibFoilerPoint(u,.53,s):scene.mainFoilerPoint(u,.53,s);
+    const point=()=>isJib?scene.jibFoilerPoint(u,.53,s):scene.mainFoilerPoint(u,.53,s);
     s.rig.flutterPhase=.53*9-(isJib?1.9:0)+Math.PI/2;
     const from=point();
     s.rig.flutterPhase+=Math.PI;
@@ -341,3 +378,44 @@ for(const boat of ['dinghy','ac75','ac72']){
   await expect(page.locator('#sheetValue')).toHaveText('0,0 %');
  });
 }
+test('the mainsheet runs through the hand, and what goes out is taken from the tail in the cockpit',async({page})=>{
+ test.setTimeout(60000);
+ await page.goto(process.env.TACK_URL||pathToFileURL(path.resolve('index.html')).href);
+ await (await introOption(page,'#introBoat')).selectOption('laser');
+ await page.click('#startButton');
+ const rows=await page.evaluate(()=>{
+  const {scene,env}=SAILING_GAME,P=SailPhysics,Sim=TackSimulation,D=P.DEG,B=SailingBoats,m=P.configFor('laser'),out=[];
+  const calm={...env,boatId:'laser',difficulty:'easy',speed:5,direction:0,gusts:0,waveHeight:0,chop:0,shelter:false};
+  const s=Sim.createBoat('laser',{x:0,y:-13000,theta:0,vx:2.5,vy:0,sheet:.8,crewPose:2},calm);
+  const look=()=>{
+   scene.update(s,calm,{marks:[]},1/60,{quality:'low',cameraMode:0});
+   const rope=scene.sheetRope,a=rope.mesh.geometry.attributes.position.array,v=rope.mesh.geometry.attributes.uv.array,hand=scene.person.hands[1].position;
+   let under=0,far=Infinity;
+   for(let i=0;i<a.length;i+=3){
+    far=Math.min(far,Math.hypot(a[i]-hand.x,a[i+1]-hand.y,a[i+2]-hand.z));
+    const over=Math.abs(a[i+2])-B.cockpitHalfAt(m,a[i]);
+    if(a[i]<.2&&a[i]>-1.1&&over>0&&over<.3)under=Math.max(under,B.deckAt(m,a[i],a[i+2])-a[i+1]);
+   }
+   return {sheet:s.sheet,rest:rope.rest,mark:v[36*4*2+1],whole:a.every(Number.isFinite),far,under,limit:s.sheetLoad.limit};
+  };
+  for(const target of [.8,.3,0,.8]){
+   for(let i=0;i<240;i++)Sim.stepBoat(s,{steer:P.clamp(-3*P.wrap(-s.theta)+1.3*s.omega,-1,1),trim:0,sheetTarget:target,trimFast:true,crewPose:2,difficulty:'easy'},calm,1/60);
+   out.push(look());
+  }
+  return out;
+ });
+ for(const row of rows){
+  expect(row.whole).toBe(true);
+  // The fist closes 3.4 cm out from the palm and 1.8 cm along the fingers: clasp() in crew-motion.js.
+  expect(row.far,'the rope goes through the closed hand').toBeLessThan(.045);
+  expect(row.under,'and lies on the side deck, not in it').toBeLessThan(.01);
+  expect(row.rest).toBeGreaterThan(0);
+ }
+ const [close,open,free,home]=rows;
+ expect(close.rest-open.rest).toBeGreaterThan(1);
+ expect(open.rest-free.rest).toBeGreaterThan(.4);
+ // As far in as before, but for the hand, which is never in quite the same place.
+ expect(Math.abs(home.rest-close.rest)).toBeLessThan(.2);
+ // The marks in the hand are other marks: metres of rope have gone by.
+ expect(open.mark-close.mark).toBeGreaterThan(2);
+});

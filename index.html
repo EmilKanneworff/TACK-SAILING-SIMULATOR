@@ -972,6 +972,7 @@ body:not(.craft-mode) .craft-help,.craft-mode #help .modal>:not(.close,.craft-he
 <script src="assets/simulation/windsurf-falls.js"></script>
 <script src="assets/simulation/windsurf.js"></script>
 <script src="assets/simulation/gear.js"></script>
+<script src="assets/simulation/sail-cloth.js"></script>
 <script src="assets/simulation/contact.js"></script>
 <script src="assets/simulation/prop-wash.js"></script>
 <script src="assets/simulation/physics.js"></script>
@@ -1527,6 +1528,8 @@ if(typeof module!=='undefined'&&module.exports)module.exports=SailingMap;
 <script src="assets/held-helm.js"></script>
 <script src="assets/look-around.js"></script>
 <script src="assets/sail-paint.js"></script>
+<script src="assets/sail-forces.js"></script>
+<script src="assets/sail-view.js"></script>
 <script src="assets/laser-detail.glb.js"></script>
 <script src="assets/laser-detail.js"></script>
 <script src="assets/laser-model.js"></script>
@@ -3514,7 +3517,7 @@ class SailingScene {
     this.boomPivot=new T.Group();this.boomPivot.position.set(this.mastX,this.rig.boomY,0);this.hull.add(this.boomPivot);
     this.boom=this.cylinder([-.015,0,0],[-this.rig.boomLength,0,0],.028,sportCarbon||metal,this.boomPivot);this.boom.castShadow=true;this.cylinder([-.04,0,0],[-.04,-.18,0],.038,black,this.boomPivot);
     this.vang=this.line([[this.mastX,deckTop(this.mastX)+.06,0],[this.mastX-.9,this.rig.boomY,0]],'#d8be7d',this.hull);
-    this.sailRows=28;this.sailCols=20;
+    this.sailRows=28;this.sailCols=20;this.sailView=new global.SailView(this);
     this.sailMesh=this.makeSailGrid(this.sailRows,this.sailCols,new T.MeshPhysicalMaterial({
       map:this.makeSailTexture(),color:'#f6f8fc',side:T.DoubleSide,roughness:.73,metalness:0,
       transparent:true,opacity:.97,depthWrite:true,transmission:0
@@ -4149,13 +4152,15 @@ class SailingScene {
     // on the other side: `through` is that share against what it throws back.
     // Only what stands clear of the cloth in the sun, by .4 m, shades it, on
     // either side. Nearer than that a sail would draw lines of shade on itself.
-    const cloth=material.userData.cloth={state:{value:new this.T.Vector4(0,0,0,0)},size:{value:new this.T.Vector2(this.rig.foot,this.rig.luff)}};
+    const cloth=material.userData.cloth={state:{value:new this.T.Vector4(0,0,0,0)},size:{value:new this.T.Vector2(this.rig.foot,this.rig.luff)},folds:{value:new Float32Array(9)}};
+    // The Laser's sail is a net, and the net itself tells how steep its folds are.
+    if(this.model.cloth)material.defines={...material.defines,CLOTH_NET:''};
     const readable=this.readableMarks(material),through={value:material.userData.through??(this.model.racingYacht?.55:.36)};
     const clear='(directionalLightShadow.shadowBias-.0037)',lights=this.T.ShaderChunk.lights_fragment_begin.replace('directionalLightShadow.shadowBias',clear);
     material.onBeforeCompile=shader=>{
       readable(shader);
       shader.fragmentShader=shader.fragmentShader.replace('#include <lights_fragment_begin>',lights);
-      shader.uniforms.clothState=cloth.state;shader.uniforms.clothSize=cloth.size;shader.uniforms.clothThrough=through;
+      shader.uniforms.clothState=cloth.state;shader.uniforms.clothFolds=cloth.folds;shader.uniforms.clothSize=cloth.size;shader.uniforms.clothThrough=through;
       // Relief finer than the mesh: panels puff between their seams, load
       // draws creases from the corners, and slack cloth ripples downstream.
       shader.fragmentShader=`uniform vec4 clothState;uniform vec2 clothSize;uniform float clothThrough;
@@ -4164,6 +4169,29 @@ class SailingScene {
           float d=length(at);
           return cos(atan(at.y,at.x)*rays)*smoothstep(.06,.35,d)*(1.-smoothstep(.35,reach,d));
         }
+        #ifdef CLOTH_NET
+        // Cloth that is too long for the net to hold lies in narrow folds from the
+        // leech up to the head. Each is as steep as the net says there, so it grows
+        // lower as the sail narrows. A wide fold runs aft, and gathers fine ones.
+        uniform float clothFolds[9];
+        float clothSteep(vec2 uv){
+          float place=clamp(uv.x,0.,.999)*8.;int k=int(place);
+          return mix(clothFolds[k],clothFolds[k+1],fract(place))*(1.-uv.y);
+        }
+        // A sail that does not beat has the same cloth to spare at the leech. There
+        // it stands still, in soft creases a hand apart from the clew to the head.
+        float clothCreases(vec2 uv,vec2 at){
+          float grain=1.-smoothstep(.015,.045,fwidth(at.x));
+          return clothSteep(uv)*.030*grain*sin(at.x*38.+1.5*sin(at.y*.9)+.8*sin(at.y*2.3+1.))*(.6+.4*sin(at.y*.8+at.x*4.));
+        }
+        float clothSlack(vec2 uv,vec2 at,float phase){
+          float steep=clothSteep(uv);
+          float lean=1.1*sin(at.y*1.3+at.x*.8)+.7*sin(at.y*2.9-at.x*1.7);
+          float wide=at.x*8.5-phase+lean,narrow=at.x*36.+1.8*sin(wide)+2.2*lean+1.3*sin(at.y*4.7+at.x*9.);
+          float grain=1.-smoothstep(.015,.045,fwidth(at.x));
+          return steep*(.11*sin(wide)+.034*grain*(.55+.45*cos(wide))*(sin(narrow)+.4*sin(narrow*1.62+at.y*2.3)));
+        }
+        #endif
         float clothRelief(vec2 uv){
           float slack=clothState.x,wind=clothState.y,phase=clothState.z,load=clothState.w;
           vec2 at=uv*clothSize;
@@ -4174,10 +4202,14 @@ class SailingScene {
           relief+=.0060*load*(clothFan(vec2(clothSize.x*(1.-uv.x)*(1.-uv.y),at.y),22.,reach)+.7*clothFan(at,20.,reach*.8));
           // Under light load the bolt rope and mast pull short folds from the luff.
           relief+=.0045*(1.-load)*exp(-at.x*1.7)*cos(at.y*13.+at.x*4.);
+          #ifdef CLOTH_NET
+          return relief+smoothstep(0.,.05,uv.x)*mix(clothCreases(uv,at)*(1.-.6*load),clothSlack(uv,at,phase),slack*wind);
+          #else
           float run=at.x*8.5-phase+1.7*sin(at.y*1.15+phase*.13)+1.2*sin(at.y*2.7-at.x*1.9);
           float patches=.5+.5*sin(at.x*2.1+at.y*1.4-phase*.31)*sin(at.y*.9+phase*.11);
           relief+=edge*(.0022*wind+.0150*slack*wind)*(sin(run+at.y*1.4)+.35*sin(run*1.83+at.y*3.1))*(.18+.95*patches*patches);
           return relief+.0050*wind*smoothstep(.86,.99,uv.x)*sin(at.y*9.-phase*1.7);
+          #endif
         }
         #endif
         ${shader.fragmentShader}`.replace('#include <normal_fragment_maps>',`
@@ -4190,7 +4222,13 @@ class SailingScene {
             float relief=clothRelief(vMapUv)*close;
             vec3 px=dFdx(-vViewPosition),py=dFdy(-vViewPosition),r1=cross(py,normal),r2=cross(normal,px);
             float area=dot(px,r1);
-            normal=normalize(abs(area)*normal-sign(area)*(dFdx(relief)*r1+dFdy(relief)*r2));
+            #ifdef CLOTH_NET
+            // Narrow folds are a few pixels wide: take the slope at each pixel.
+            vec2 rise=vec2(clothRelief(vMapUv+dFdx(vMapUv)),clothRelief(vMapUv+dFdy(vMapUv)))*close-relief;
+            #else
+            vec2 rise=vec2(dFdx(relief),dFdy(relief));
+            #endif
+            normal=normalize(abs(area)*normal-sign(area)*(rise.x*r1+rise.y*r2));
           }
         }
         #endif
@@ -4319,9 +4357,7 @@ class SailingScene {
   jibFoilerPoint(u,v,s,fullStay=false){
     return this.sailRowPoint(this.jibFoilerRow(v,s,fullStay),u,0);
   }
-  updateSailGrid(mesh,s,jib,skin=0){
-    // Only the visible cloth is resampled. The same row functions drive
-    // the luff, clew and pressure response on every graphics profile.
+  fitSailGrid(mesh){
     const grid=mesh.userData.grid,compact=!!this.graphicsProfile?.compactSails||this.cpuDetail>0;
     if(grid.compact!==compact){
       const rows=compact?Math.ceil(grid.fullRows*.63):grid.fullRows;
@@ -4331,6 +4367,12 @@ class SailingScene {
       Object.assign(grid,{rows,cols,compact});
       if(mesh===this.sailMesh){this.sailRows=rows;this.sailCols=cols;}
     }
+    return grid;
+  }
+  updateSailGrid(mesh,s,jib,skin=0){
+    // Only the visible cloth is resampled. The same row functions drive
+    // the luff, clew and pressure response on every graphics profile.
+    const grid=this.fitSailGrid(mesh);
     const sail=(jib?s.sail?.jib:s.sail?.main)||{},rig=s.rig||{};
     mesh.material.userData.cloth?.state.value.set(clamp(jib?rig.jibDraftLoose??0:((rig.mainDraftLoose??0)+(rig.headDraftLoose??0))*.5,0,1),
       rig.rippleWind??0,(rig.ripplePhase??0)%6283.18530718+(jib?2.7:0),clamp(sail.load??s.sail?.load??0,0,1));
@@ -4338,7 +4380,7 @@ class SailingScene {
     if(grid.samples?.length!==cols+1)grid.samples=Array.from({length:cols+1},(_,i)=>this.sailColumn(i/cols));
     let index=0;
     for(let j=0;j<=rows;j++){
-      const v=j/rows,row=jib?this.jibFoilerRow(v,s):this.isFoiler||this.isYacht?this.mainFoilerRow(v,s):this.laserSailRow(v,s);
+      const v=j/rows,row=jib?this.jibFoilerRow(v,s):this.mainFoilerRow(v,s);
       const {base,cos,sin}=row,width=row.width-row.takeUp;
       for(const column of grid.samples){
         const u=column.u,depth=this.sailRowDepth(row,column,skin);
@@ -4609,22 +4651,7 @@ class SailingScene {
     p.hands=[0,1].map(i=>{const hand=this.mesh(geometry.grip,skin,this.sailor);hand.scale.x=i===0?1:-1;return hand;});
     this.sailor.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true;}});
   }
-  laserSailRow(v,s){
-    const sail=s.sail?.main||s.sail||{},load=clamp(s.sail?.load||0,0,1),side=s.rig?.sideBlend??s.rig?.side??(Math.sign(s.boom)||1);
-    // A modest square head gives the sports rig its stated projected area.
-    // Integrating foot*(tip+(1-tip)*(1-v)^exponent) over the luff is exactly
-    // sailArea; this is the same area used by the force model.
-    const tip=.14,mean=this.model.sailArea/(this.rig.foot*this.rig.luff),exponent=(1-tip)/(mean-tip)-1;
-    const width=this.model.racingDinghy?this.rig.foot*(tip+(1-tip)*Math.pow(1-v,exponent)):this.rig.foot*(1-v)+(this.model.sailRoach??.058)*Math.sin(Math.PI*v);
-    const w=width*(sail.chordScale??1),twist=(sail.twist??this.model.baseTwist*(.6+.4*(1-s.sheet)))*v*v;
-    const beta=s.boom+side*twist;
-    const height=v*(sail.luffScale??1),base=this.V(this.mastX-.075*load*height*height,this.rig.boomY+.01+this.rig.luff*height,0);
-    const draft=this.P.mainDraftAt(s.rig,v)??side*(sail.camber??this.model.camber);
-    return {base,width:w,cos:Math.cos(beta),sin:Math.sin(beta),
-      camber:draft*w*Math.pow(Math.sin(Math.PI*v),.65),thickness:0,
-      ...this.clothMotion(s.rig,v,w*.68)};
-  }
-  sailPoint(u,v,s){return this.sailRowPoint(this.laserSailRow(v,s),u,0);}
+  sailPoint(u,v,s){this.sailView.read(s,null,0,true);return this.sailView.at(u,v,this.V(0,0,0));}
   updateBoat(s,env,dt){
     this.updateBoatModel(s,env,dt);
     if(this.isMotor||s.gear?.engine)(this.race??=new global.TackPropRace.Race(this)).update(s);
@@ -4657,30 +4684,12 @@ class SailingScene {
     this.boatRoot.position.set(s.x,s.heave??this.P.waveHeightAt(s.x,s.y,s.time,env),-s.y);this.heading.rotation.y=s.theta;
     // Exact same Rz(pitch)*Rx(heel) composition as the force model.
     this.hull.rotation.set(s.heel,0,s.pitch||0,'ZXY');
-    this.boomPivot.rotation.y=s.boom;this.rudder.rotation.y=s.rudder;
-    const load=clamp(s.sail?.load||0,0,1),deck=m.deckY;
-    for(let i=0;i<this.mast.length;i++){const a=deck+(this.rig.mastTop-deck)*i/12,b=deck+(this.rig.mastTop-deck)*(i+1)/12;
-      this.rod(this.mast[i],[this.mastX-.075*load*Math.pow(clamp((a-this.rig.boomY-.01)/this.rig.luff,0,1),2),a,0],[this.mastX-.075*load*Math.pow(clamp((b-this.rig.boomY-.01)/this.rig.luff,0,1),2),b,0]);}
-    this.updateSailGrid(this.sailMesh,s,false);
-    for(const batten of this.sportBattens||[]){
-      const a=batten.line.geometry.attributes.position,row=this.laserSailRow(batten.v,s),start=batten.start??.035;
-      for(let i=0;i<17;i++){
-        const p=this.sailRowPoint(row,start+(1-start)*.98*i/16,0);
-        a.setXYZ(i,p.x,p.y,p.z+.003);
-      }
-      a.needsUpdate=true;
-    }
-    for(const g of this.sailGrommets){g.mesh.position.copy(this.sailPoint(g.u,g.v,s));g.mesh.rotation.y=s.boom+Math.sign(s.boom||1)*(s.sail?.twist||0)*g.v*g.v;}
-    const ea=this.sailEdge.geometry.attributes.position.array;for(let i=0;i<57;i++){const p=i<29?this.sailPoint(1,i/28,s):this.sailPoint(0,(56-i)/27,s);ea[i*3]=p.x;ea[i*3+1]=p.y;ea[i*3+2]=p.z;}this.sailEdge.geometry.attributes.position.needsUpdate=true;
-    for(const t of this.telltales){
-      const point=this.sailPoint(.28,t.v,s);
-      const chord=this.sailPoint(.30,t.v,s).sub(point);chord.y=0;chord.normalize();
-      this.updateTelltale(t,point,s,.27,chord);
-    }
-    const foot=this.rig.foot,by=this.rig.boomY,clew=this.V(this.mastX-Math.cos(s.boom)*foot*.955,by,Math.sin(s.boom)*foot*.955),middle=this.V(this.mastX-Math.cos(s.boom)*foot*.525,by,Math.sin(s.boom)*foot*.525),traveler=this.V(this.travelerX,.345,clamp(clew.z*.28,-this.travelerHalfWidth*.90,this.travelerHalfWidth*.90));
+    this.rudder.rotation.y=s.rudder;this.sailView.update(s,env,dt);
+    const deck=m.deckY;
+    const foot=this.rig.foot,clew=this.sailView.boomAt(foot*.955),traveler=this.V(this.travelerX,.345,clamp(clew.z*.28,-this.travelerHalfWidth*.90,this.travelerHalfWidth*.90));
     this.travelerBlock.position.copy(traveler);
     for(let i=0;i<2;i++){const z=(i?1:-1)*this.travelerHalfWidth;this.rod(this.travelerRope[i],[this.travelerX,global.TackLaser.deckY(m,this.travelerX,z)+.014,z],[traveler.x,traveler.y-.026,traveler.z]);}
-    const vangA=this.V(this.mastX,global.TackLaser.deckY(m,this.mastX,0)+.07,0),vangB=this.V(this.mastX-Math.cos(s.boom)*foot*.35,by,Math.sin(s.boom)*foot*.35);this.updateLine(this.vang,[vangA,vangB]);
+    const vangA=this.V(this.mastX,global.TackLaser.deckY(m,this.mastX,0)+.07,0),vangB=this.sailView.boomAt(foot*.35);this.updateLine(this.vang,[vangA,vangB]);
     const physicalBody=s.crewJoints||global.SailingBoats.crewPoseAt(s),body=this.animatedCrewPose(physicalBody,s),p=this.person;
     let hands=[this.V(-.78,.61,0),this.V(-.12,.65,0)];
     const tillerTip=this.V(m.rudderX+Math.cos(s.rudder)*this.tillerLength,deck+.10,-Math.sin(s.rudder)*this.tillerLength);
@@ -4704,7 +4713,11 @@ class SailingScene {
       anchors[4]=laserLead.clone().lerp(hands[1],body.sheetHold);
     }
     const sa=this.sheetLine.geometry.attributes.position.array;
-    let n=0;for(let seg=0;seg<4;seg++)for(let j=0;j<9;j++){const u=j/9,v=anchors[seg].clone().lerp(anchors[seg+1],u);v.y-=Math.sin(Math.PI*u)*(.018+(1-s.sheet)*.035);sa[n++]=v.x;sa[n++]=v.y;sa[n++]=v.z;}const end=anchors[4];sa[n++]=end.x;sa[n++]=end.y;sa[n++]=end.z;this.sheetLine.geometry.attributes.position.needsUpdate=true;
+    // While the boom is inside its limit the sheet has rope to spare, and hangs.
+    const spare=Math.max(0,(s.sheetLoad?.limit??0)-Math.abs(this.sailView.boom))*foot;
+    let n=0;for(let seg=0;seg<4;seg++){const drop=seg<3?.006+Math.min(seg?.10:.34,global.SailView.hang(anchors[seg].distanceTo(anchors[seg+1]),spare*(seg?.03:.33))):.018+(1-s.sheet)*.035;
+      for(let j=0;j<9;j++){const u=j/9,v=anchors[seg].clone().lerp(anchors[seg+1],u);v.y-=Math.sin(Math.PI*u)*drop;sa[n++]=v.x;sa[n++]=v.y;sa[n++]=v.z;}}const end=anchors[4];sa[n++]=end.x;sa[n++]=end.y;sa[n++]=end.z;this.sheetLine.geometry.attributes.position.needsUpdate=true;
+    (this.sheetRope||=new global.SailView.SheetRope(this)).update(s,sa,!body?.overboard&&!s.capsized);
     this.updateWaterMask(s,env);
   }
   foamRibbonGeometry(capacity,paths,rails=2){
@@ -6269,6 +6282,8 @@ class SeaAudio{
         this.source.connect(rain);rain.connect(this.rainGain);this.rainGain.connect(this.master);this.source.start();
         this.source.connect(foil);foil.connect(this.foilGain);this.foilGain.connect(this.master);
         this.source.connect(impact);impact.connect(this.impactGain);this.impactGain.connect(this.master);
+        const strain=c.createBiquadFilter();strain.type='bandpass';strain.frequency.value=430;strain.Q.value=6;this.strainGain=c.createGain();this.strainGain.gain.value=0;
+        this.source.connect(strain);strain.connect(this.strainGain);this.strainGain.connect(this.master);
         const pawl=c.createBiquadFilter();pawl.type='bandpass';pawl.frequency.value=2900;pawl.Q.value=2.4;this.pawlGain=c.createGain();this.pawlGain.gain.value=0;
         this.source.connect(pawl);pawl.connect(this.pawlGain);this.pawlGain.connect(this.master);
       }
@@ -6281,7 +6296,11 @@ class SeaAudio{
     this.seaGain.gain.setTargetAtTime(on*clamp(s.speed/(flight?14:5),0,1)*(.22+.04*Math.sin(s.time*2))*hullWet,t,.14);
     const rig=s.rig,loose=Math.max(rig?.mainDraftLoose??0,rig?.midDraftLoose??0,rig?.headDraftLoose??0,rig?.jibDraftLoose??0);
     const cloth=Math.max(rig?.flutter??0,rig?.jibFlutter??0,(s.spinnaker?.flutter??0)*.32,.052*loose*(rig?.rippleWind??0));
-    const flutter=cloth*(.48+.52*Math.sin(rig?.flutterPhase??0)**2);
+    // The Laser's cloth is heard as it moves: the push on it changes, and so
+    // does the pull in the sheet. No beat is laid on top.
+    const net=globalThis.SailingCloth.of(s);
+    const flutter=net?.13*clamp(net.beat/2000,0,1.1):cloth*(.48+.52*Math.sin(rig?.flutterPhase??0)**2);
+    this.strainGain.gain.setTargetAtTime(net?on*clamp(net.strain/2500,0,1)*.22:0,t,.03);
     this.flapGain.gain.setTargetAtTime(on*flutter,t,.048);
     this.rainGain.gain.setTargetAtTime(on*W.read(s,env).rain*.19,t,.35);
     this.foilGain.gain.setTargetAtTime(on*(flight?clamp(s.speed/30,0,1)*clamp(flight.liftFraction||0,0,1)*.21:0),t,.22);
@@ -6364,7 +6383,7 @@ function synchronizeRecovery(now=performance.now()){
       recoveryWatchdog=null;
       if(state!==rescuedState||state.recoveryState?.startMs!==startMs)return;
       synchronizeRecovery(performance.now());
-      if(!document.hidden&&!crashed&&world){world.update({...state},liveEnv(),course,0,{cameraMode,quality:effectiveQuality,helpers:env.helpers,windArrows:personal.windArrows,rudderDebug:debug,paused:paused||modalPaused});updateLiveControls();updateUI();}
+      if(!document.hidden&&!crashed&&world){const shown={...state};globalThis.SailingCloth.show(shown,state);world.update(shown,liveEnv(),course,0,{cameraMode,quality:effectiveQuality,helpers:env.helpers,windArrows:personal.windArrows,rudderDebug:debug,paused:paused||modalPaused});updateLiveControls();updateUI();}
     },Math.max(0,record.watchdogMs-now));
     toast('Automatisk opretning · '+(isFerry()?bridge.rescueWords.replace(/^./,c=>c.toLowerCase()):'sejlet aflastes'),2);syncSettings();updateUI();
   }
@@ -7649,6 +7668,7 @@ function frame(now){
     updateRenderBudget(renderSeconds,active);
     const renderDt=Math.min(.12,renderSeconds);lastRenderAt=now;
     const render=active?interpolate(clamp(acc/Sim.fixedDt,0,1)):{...state};
+    globalThis.SailingCloth.show(render,state,active?clamp(acc/Sim.fixedDt,0,1):1);
     if(multiplayer){render.x+=networkView.x;render.y+=networkView.y;render.theta+=networkView.theta;}
     const weather=liveEnv();
     const auto=quality==='auto'&&active,renderStart=auto?performance.now():0;
@@ -8524,7 +8544,7 @@ try{
     }});
   bind();
   globalThis.FriVindLobby?.init({
-    openPanel,closePanel,getBoat:()=>env.boatId,state:()=>state,env:()=>liveEnv(),
+    openPanel,closePanel,getBoat:()=>env.boatId,state:()=>state,env:()=>liveEnv(),lee:sails=>{env.lee=sails;},
     sharedWeather:()=>Settings.normalize(env),scene:()=>world,
     results:rows=>{
       $('raceResults').textContent=rows.length?'Resultater · '+rows.map((r,i)=>(i+1)+'. '+r.name+' · '+B.get(r.boat).name+' · '+timeText(r.time)).join(' | '):'';

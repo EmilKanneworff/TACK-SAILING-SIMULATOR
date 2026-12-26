@@ -186,6 +186,7 @@ export interface RuntimeComponents {
   };
   /** Presses the fenders between two boats and writes down knocks. */
   SailingGear?: object;
+  SailingCloth?: object;
   /** Everything solid: quays, piles, the bed and the other boats. */
   SailingContact: {
     meet(entries: { id: string; state: BoatState }[], boats: RuntimeComponents['SailingBoats'],

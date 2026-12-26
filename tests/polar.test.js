@@ -63,6 +63,8 @@ test('the Laser makes good to windward and to leeward what her measured polars s
     near(up, upwind, .12, .12, `Laser to windward ${wind} kn`);
     near(down, downwind, .12, .12, `Laser to leeward ${wind} kn`);
   }
-  near(best('laser', 12, 3.4, 60, COURSES[60]), 6.3, .1, .1, 'Laser 12 kn 60°');
+  // Her best sheet here lies between .6 and .75: eased she luffs, hauled in she stalls,
+  // and a sail of cloth pays more for either than the old one did.
+  near(best('laser', 12, 3.4, 60, [...COURSES[60], [.67]]), 6.3, .1, .1, 'Laser 12 kn 60°');
   near(best('laser', 12, 3.4, 90, COURSES[90]), 7.4, .15, 0, 'Laser 12 kn 90°');
 });

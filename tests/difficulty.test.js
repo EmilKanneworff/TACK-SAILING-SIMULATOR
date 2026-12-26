@@ -148,7 +148,7 @@ for(const scenario of [
    const {state:s}=SAILING_GAME,P=SailPhysics,a=P.axes(s.theta);
    const mast=s.forces.ledger?.mastWindage?.force;
    const way=(s.vx-s.waterX)*a.fx+(s.vy-s.waterY)*a.fy;
-   return {t:s.time,angle:side*s.wind.twa/P.DEG,yaw:side*s.omega/P.DEG,way,
+   return {t:s.time,angle:side*s.wind.twa/P.DEG,yaw:side*s.omega/P.DEG,way,heel:-side*s.heel/P.DEG,
     rudder:s.rudder,requested:s.steerIntent,sheet:P.trimFromSheet(s.sheet,s),
     wet:s.forces.rudder?.wet,drive:s.sail.drive,assist:s.forces.yawAssist,
     mast:mast?mast.x*a.fx+mast.y*a.fy:0,pose:s.crewPose,side:s.crewSide,
@@ -160,12 +160,16 @@ for(const scenario of [
    await page.clock.runFor(240);
    await expect(page.locator('#coachSub')).toContainText('Slæk med ↓');
   }
-  await slider.fill('46');
+  // At 46 the boom stops 32 degrees out, and the leech of a sail of cloth pushes her up again
+  // until she is 40 degrees off. Let right out to 30 it only flies.
+  await slider.fill('30');
   await page.locator('#sea').focus();
   const fallOff=side>0?'ArrowLeft':'ArrowRight',headUp=side>0?'ArrowRight':'ArrowLeft';
   await page.keyboard.down(fallOff);
+  // The beating sail has the drag of a flag, about 50 N in 9.5 m/s. It stops her and sets
+  // her back at half a metre a second before she turns, so she needs 6 seconds and not 3.
   let sample=await read(),mastThrust=0,steered=false;
-  while(sample.angle<40&&sample.t<5.2&&!sample.capsized){
+  while(sample.angle<40&&sample.t<8&&!sample.capsized){
    await page.clock.runFor(80);
    sample=await read();
    mastThrust=Math.min(mastThrust,sample.mast);
@@ -177,11 +181,12 @@ for(const scenario of [
   expect(mastThrust).toBeLessThan(-8);
   const openTime=sample.t;
 
-  await page.keyboard.press('Digit3');
   await slider.fill('60');
   await page.locator('#sea').focus();
-  let key=null,steady=0;
+  // He hikes out as the sail fills and heels her. Out there before that he pulls her over.
+  let key=null,steady=0,out=false;
   while(sample.t<13&&steady<1&&!sample.capsized){
+   if(!out&&sample.heel>6){out=true;await page.keyboard.press('Digit3');}
    const correction=.12*(50-sample.angle)-.08*sample.yaw;
    const next=correction>.42?fallOff:correction<-.42?headUp:null;
    if(next!==key){
@@ -249,7 +254,8 @@ for (const side of [-1, 1]) {
   await page.clock.runFor(1000);
   await page.evaluate(() => { SAILING_GAME.env.speed = 12; });
   // React while she can still be saved. Past about 60 degrees she goes over.
-  await page.clock.runFor(400);
+  // The cloth has to fill before she heels, so the same heel comes a little later.
+  await page.clock.runFor(500);
   const gust = await read();
   expect(gust.angle).toBeGreaterThan(20);
   expect(gust.angle).toBeLessThan(60);
@@ -275,8 +281,9 @@ for (const side of [-1, 1]) {
    const now = (await read()).angle;
    course += ((now - last + 540) % 360) - 180;
    last = now;
-   // Holding the helm on past dead downwind would only roll her over by the lee.
-   if (course > 170) break;
+   // Downwind the eased sail no longer holds a hiking sailor up. Hold the helm
+   // on, and she rolls to windward until the rudder lifts out.
+   if (course > 145) break;
   }
   await page.keyboard.up(helm);
   const exit = await read();
@@ -637,7 +644,9 @@ test('strong wind leaves the helm and sheet under the player’s control on both
  for(const r of results){
   const evidence=JSON.stringify(r);
   expect(r,evidence).toMatchObject({autoRudder:0,extraMoment:0,extraSheet:0,reef:0,ironAssist:false});
-  expect(r.boomOverrun,evidence).toBeLessThanOrEqual(5.00001);
+  // The boom may take up five degrees of slack. The Laser's sheet is a rope and
+  // no wall: at the 1500 Nm of this wind rope and boom give another 1.8 degrees.
+  expect(r.boomOverrun,evidence).toBeLessThanOrEqual(r.id==='laser'?6.8:5.00001);
   expect(r.wingTrimError,evidence).toBeLessThan(.001);
   expect(r.manualRudder,evidence).toBeGreaterThan(.01);
   expect(r.sheet,evidence).toBeCloseTo(r.expectedSheet,8);
