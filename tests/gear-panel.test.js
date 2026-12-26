@@ -49,18 +49,33 @@ async function openWater(page, { twa = 60, speed = 5, vx = 2 } = {}) {
 }
 const read = page => page.evaluate(() => SailingGear.read(SAILING_GAME.state, SAILING_GAME.env));
 const orders = page => page.evaluate(() => ({ ...TackGear.command }));
+// While a menu is open its points stand where the other dials stood.
+const shut = async page => { if (await page.locator('.menu-ring').isVisible()) await page.locator('#gearDials [data-dial=shut]').click(); };
+// The jib is rolled from the sail menu, behind Mere.
+async function openFurl(page) {
+  if (await page.locator('#gear-furl').count() && await page.locator('#gear-furl').isVisible()) return true;
+  await shut(page);
+  const sails = page.locator('#gearDials [data-dial=reef]'), more = page.locator('#gearDials [data-dial=more]');
+  if (!await sails.count() || !await sails.isVisible()) return false;
+  await sails.click();
+  const there = await more.count() > 0; if (there) await more.click();
+  const seen = there && await page.locator('#gear-furl').isVisible();
+  if (!seen) await page.keyboard.press('Escape');
+  return seen;
+}
+const withFurl = async (page, found) => { if (await openFurl(page)) { found.push('furl'); await page.keyboard.press('Escape'); await page.clock.runFor(50); } return found.sort(); };
 // The gear lies in groups: open the one that holds the tool.
 async function tool(page, id) {
+  if (id === 'furl') { await openFurl(page); return page.locator('#gear-furl'); }
   // The engine is one press on its own dial, with no group to open. Under
   // engine the same key and press set the sails again.
-  if (id === 'engine') return page.locator('#gearDials :is([data-dial=engine],[data-dial=sails])');
+  if (id === 'engine') { await shut(page); return page.locator('#gearDials :is([data-dial=engine],[data-dial=sails])'); }
   const own = page.locator(`#gearDials [data-dial=${id}]`);
   if (HARBOUR.includes(id) && await own.count()) return own;
   const button = page.locator(`:is(#gearFold [data-tool=${id}],#gearDials [data-point=${id}])`);
   for (const group of GROUPS) {
     if (await button.count()) break;
-    // While a menu is open its points stand where the groups stood.
-    if (await page.locator('.menu-ring').isVisible()) await page.locator('#gearDials [data-dial=shut]').click();
+    await shut(page);
     const dial = page.locator(`#gearDials [data-dial=${group}]`);
     if (await dial.count() && await dial.isVisible()) await dial.click(); // Under engine the sails' groups are away.
   }
@@ -75,7 +90,7 @@ const shown = page => page.evaluate(([groups, own]) => {
     dial.click(); found.push(...[...document.querySelectorAll('#gearFold button[data-tool],#gearDials [data-point]')].map(b => b.dataset.tool || b.dataset.point));
     (document.querySelector('#gearDials [data-dial=shut]') || dial).click();
   }
-  return found.sort();
+  return [...new Set(found)].sort(); // The board is in the trim menu and has its own dial.
 }, [GROUPS, OWN]);
 
 test('each boat shows its own gear and nothing else', async ({ page }) => {
@@ -85,7 +100,7 @@ test('each boat shows its own gear and nothing else', async ({ page }) => {
     await change(page, boat);
     await page.waitForFunction(b => SAILING_GAME.state.boatId === b, boat);
     await page.clock.runFor(300);
-    expect(await shown(page), boat).toEqual([...gear].sort());
+    expect(await withFurl(page, await shown(page)), boat).toEqual([...gear].sort());
     for (const id of gear) await expect(await tool(page, id), boat + ' ' + id).toHaveAccessibleName(/\S/);
   }
 });
@@ -375,7 +390,7 @@ const reach = page => page.evaluate(([groups, own]) => {
     if (fold.left >= 0 && fold.right <= innerWidth && fold.top >= 0) found.push(...[...document.querySelectorAll('#gearFold button[data-tool]')].filter(b => b.checkVisibility()).map(b => b.dataset.tool));
     (document.querySelector('#gearDials [data-dial=shut]') || group).click();
   }
-  return found.sort();
+  return [...new Set(found)].sort();
 }, [GROUPS, OWN]);
 const crowded = page => page.evaluate(() => {
   const dock = document.getElementById('sailingDock').getBoundingClientRect(), out = [];
@@ -398,7 +413,7 @@ for (const [size, touch] of [[{ width: 1440, height: 900 }, false], [{ width: 10
         await change(page, boat); await page.waitForFunction(b => SAILING_GAME.state.boatId === b, boat);
         await page.evaluate(() => document.body.classList.remove('dock-open')); await page.clock.runFor(250);
         expect(await crowded(page), boat).toEqual([]);
-        expect(await reach(page), boat).toEqual([...GEAR[boat]].sort());
+        expect(await withFurl(page, await reach(page)), boat).toEqual([...GEAR[boat]].sort());
         expect(await crowded(page), boat + ' open').toEqual([]);
       }
     });
