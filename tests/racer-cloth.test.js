@@ -334,3 +334,32 @@ test('her lee is as large as her rig, and the wind keeps its momentum in it', ()
   const deepest = back => Math.max(...Array.from({ length: 41 }, (_, i) => lost(back, (i - 20) * .3, 5)));
   assert.ok(deepest(8) > .1 * 6 && deepest(8) > deepest(20) && deepest(20) > deepest(45), `${deepest(8)} m/s eight metres behind`);
 });
+
+test('the leech of the mainsail is drawn as one curve, without a knee at every batten', () => {
+  const page = { SailingCloth: K, SailForces: {} }, end = K.ROWS - 1;
+  require('node:vm').runInNewContext(require('node:fs').readFileSync(require.resolve('../assets/sail-view.js'), 'utf8'), page);
+  const view = new page.SailView({ model: c, V: (x, y, z) => ({ x, y, z, set(a, b, d) { this.x = a; this.y = b; this.z = d; return this; } }) });
+  // Degrees that the leech turns from one row to the next, and how much more or less at the row after.
+  const knees = at => {
+    const step = j => { const a = at(j), b = at(j + 1), l = Math.hypot(...a.map((v, k) => b[k] - v)); return a.map((v, k) => (b[k] - v) / l); }, turn = [];
+    for (let j = 1; j < end; j++) { const a = step(j - 1), b = step(j); turn.push(a.map((v, k) => (b[k] - v) / D)); }
+    return Math.max(...turn.slice(1).map((v, j) => Math.hypot(...v.map((q, k) => q - turn[j][k]))));
+  };
+  for (const [wind, twa, trim] of [[5, 42, 1], [10, 42, .8], [8, 90, .55]]) {
+    const env = field(wind), s = hold(launch(env, twa, trim), env, twa, 14), t = K.of(s), at = `${wind} m/s, ${twa} degrees`;
+    const keys = ['x', 'y', 'z', 'u', 'v', 'w', 'was', 'pressure', 'pins', 'load'], before = keys.map(key => [...t[key]]);
+    view.read(s, env, dt);
+    assert.deepEqual(keys.map(key => [...t[key]]), before, `${at}: the drawing changed the net`);
+    const leech = from => j => ['x', 'y', 'z'].map(k => from[k][j * K.WIDE + K.COLS]), net = knees(leech(t)), drawn = knees(leech(view));
+    let moved = 0;
+    for (let n = 0; n < K.NODES; n++) {
+      const far = Math.hypot(view.x[n] - t.x[n], view.y[n] - t.y[n], view.z[n] - t.z[n]); moved = Math.max(moved, far);
+      if (n % K.WIDE === 0 || n < K.WIDE || n >= end * K.WIDE) assert.equal(far, 0, `${at}: luff, foot or head moved`);
+    }
+    // Eleven to twelve degrees in the net and four in the drawing. Those four are bends she has:
+    // the hollow between the clew and the lowest batten, and the twist right under the head.
+    assert.ok(net > 9 && drawn < 5 && drawn < .4 * net, `${at}: knees of ${net.toFixed(1)} degrees are drawn as ${drawn.toFixed(1)}`);
+    assert.ok(moved < .03, `${at}: drawn ${(100 * moved).toFixed(1)} cm from the net`);
+    assert.deepEqual(['x', 'y', 'z'].map(k => [...view.front[k]]), ['x', 'y', 'z'].map(k => [...t.jib[k]]), `${at}: the jib needs no evening out`);
+  }
+});

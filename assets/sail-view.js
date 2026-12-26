@@ -27,6 +27,23 @@ function mixUp(cut,v){
  if(v>corner){const q=clamp((v-corner)/(1-corner),0,1);out[n]=1-q;out[ROWS]=q;}else out.set(mix(n,v/corner));
  return out;
 }
+// The battens of the Racer's mainsail hold her leech 6 cm further out at every other
+// row, and the net has nothing between two rows that can bend. So a curve through its
+// points has a knee at every batten, where cloth is round. This takes out what goes to
+// and fro from row to row and leaves the rest: a curve of the third degree comes out as
+// it went in. It moves the leech under 3 cm in a sail that draws and up to 6 in one that
+// flogs, and the mast, the clew and the head not at all. Only the drawing is evened out.
+// The net and the pull in it are left alone.
+const column=new Float64Array(ROWS+2);
+function evenOut(line){
+ const c=column;
+ for(let i=1;i<WIDE;i++){
+  for(let j=0;j<ROWS;j++)c[j+1]=line[j*WIDE+i];
+  c[0]=2*c[1]-c[2];c[ROWS+1]=2*c[ROWS]-c[ROWS-1];
+  const share=i/COLS/16;
+  for(let j=1;j<ROWS-1;j++)line[j*WIDE+i]+=share*(4*(c[j]+c[j+2])-6*c[j+1]-c[j-1]-c[j+3]);
+ }
+}
 class SailView{
  // The view of a mainsail has the jib's as its `front`.
  constructor(scene,jib=false){
@@ -52,6 +69,7 @@ class SailView{
    this.y[k]=was[k+NODES]+(t.y[k]-was[k+NODES])*part;
    this.z[k]=was[k+2*NODES]+(t.z[k]-was[k+2*NODES])*part;
   }
+  if(cut.strut)for(const line of [this.x,this.y,this.z])evenOut(line);
   // The bend of the masthead, also when the sail is reefed and hangs lower.
   const high=t.net.psi[ROWS]||1;
   this.lean=t.net.lean[ROWS];this.aft=(cut.x-this.lean-this.x[HEAD])/high;this.out=this.z[HEAD]/high;
