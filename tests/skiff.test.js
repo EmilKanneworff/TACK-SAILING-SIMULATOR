@@ -139,3 +139,20 @@ test('two people right her within seven seconds', () => {
     assert.notEqual(down, null, 'she went over'); assert.notEqual(up, null, 'she came up'); between(up - down, 2, 7, 'seconds to right her');
   }
 });
+
+test('the two of them go across without throwing her about', () => {
+  // Together they weigh more than she does. A body that turned over from one side to
+  // the other in a single step once gave the hull 4.5 m/s the opposite way.
+  for (const level of ['easy', 'hard']) for (const wind of [10, 17]) {
+    const b = launch(wind, 50, { trim: .8, level }); let vx, vy, jump = 0;
+    sail(b, 6);
+    for (const twa of [-50, 130, -130]) {
+      b.twa = twa; b.held = 0;
+      sail(b, 8, { crewPose: 1 }, s => {
+        if (vx !== undefined && !s.capsized && !s.recovering) jump = Math.max(jump, Math.hypot(s.vx - vx, s.vy - vy));
+        vx = s.vx; vy = s.vy;
+      });
+    }
+    assert.ok(jump < .6, `${level} in ${wind} knots: ${jump.toFixed(2)} m/s in one step`);
+  }
+});
