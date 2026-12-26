@@ -50,7 +50,7 @@ function create(ctx,out,{noise,breeze=out}){
   const turn=net?0:Math.floor((phase+q.late)/Math.PI),far=net?swung(q,net,row):0;
   if(q.turn===null||Math.abs(turn-q.turn)>4)q.turn=turn;
   if(far||turn!==q.turn){
-   q.turn=turn;const force=r.flap*Math.pow(clamp(swing/.045,0,1.7),1.1)*(net?.75*clamp(far/.35,.2,1.2):1)*mix(.62,1.15,roll());
+   q.turn=turn;const force=r.flap*Math.pow(clamp(swing/.045,0,1.7),1.1)*(net?.95*clamp(far/.35,.2,1.2):1)*mix(.62,1.15,roll());
    if(force>.03){
     for(const name of FLAPS)Bank.load(ctx,name);
     let n=Math.floor(roll()*FLAPS.length);if(n===last)n=(n+1+Math.floor(roll()*3))%FLAPS.length;last=n;
