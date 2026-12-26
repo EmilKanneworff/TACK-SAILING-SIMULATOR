@@ -257,7 +257,9 @@ for(const edge of g.SailingSlipway?.edges()||[])addEdge(...edge);
 const moorings=new Map(),mooringGrid=new Map();
 for(const port of g.SeaChart?.ports||[]){
  const list=[],{cx,cy,deck=1.3}=port,island=ISLANDS.find(i=>i.id===sample(cx,cy).island);
- let area=0,bollard=4;const edges=[];
+ let area=0,bollard=4;const edges=[],f=port.ferryBerth;
+ // Nothing stands where the ferry lays her gate on the quay.
+ const gate=(x,y)=>{if(!Number.isFinite(f?.quayX))return false;const c=Math.cos(f.heading),s=Math.sin(f.heading),u=x-f.quayX,v=y-f.quayY;return Math.abs(u*s-v*c)<1.6&&Math.abs(u*c+v*s)<3.2;};
  island?.points.forEach((p,i)=>{const q=island.points[(i+1)%island.points.length];area+=p.x*q.y-q.x*p.y;});
  for(const [from,to] of island?.quays||[])for(let i=from+1;i<=to;i++){
   let a=island.points[i-1],b=island.points[i];
@@ -265,17 +267,17 @@ for(const port of g.SeaChart?.ports||[]){
   // Land lies to the left of a counter-clockwise outline.
   if(area<0)[a,b]=[b,a];
   const dx=b.x-a.x,dy=b.y-a.y,len=Math.hypot(dx,dy);if(len>1.5)edges.push({a,dx:dx/len,dy:dy/len,len});
-  const put=(run,out,height,what)=>{const x=a.x+dx*run/len-dy/len*out,y=a.y+dy*run/len+dx/len*out;if(run>=0&&run<len&&!g.SailingSlipway?.over(x,y))list.push({x,y,height,angle:Math.atan2(dy,dx),what});};
+  const put=(run,out,height,what)=>{const x=a.x+dx*run/len-dy/len*out,y=a.y+dy*run/len+dx/len*out;if(run>=0&&run<len&&!g.SailingSlipway?.over(x,y)&&!gate(x,y))list.push({x,y,height,angle:Math.atan2(dy,dx),what});};
   for(let run=bollard-11;run<len;run+=11){put(run,.75,deck+.34,'bollard');for(const k of [1,2])put(run+k*11/3,.16,deck+.05,'ring');}
   bollard=len<bollard?bollard-len:(11-(len-bollard)%11);
  }
- const f=port.ferryBerth;
  if(Number.isFinite(f?.quayX))for(const side of [-1,1]){
   // On either side of her stern, as far as the quay reaches.
   const c=Math.cos(f.heading),s=Math.sin(f.heading),x=f.quayX+s*side*3.4,y=f.quayY-c*side*3.4;let best=null;
-  for(const {a,dx,dy,len} of edges){
-   const along=clamp((x-a.x)*dx+(y-a.y)*dy,.75,len-.75),q={x:a.x+dx*along-dy*.75,y:a.y+dy*along+dx*.75,angle:Math.atan2(dy,dx)},distance=Math.hypot(a.x+dx*along-x,a.y+dy*along-y);
-   if(!best||distance<best.distance)best={...q,distance};
+  for(const {a,dx,dy,len} of edges)for(const aside of [0,-.5,.5,-1,1,-1.5,1.5,-2,2,-2.5,2.5,-3,3]){
+   const along=clamp((x-a.x)*dx+(y-a.y)*dy,.75,len-.75)+aside;if(aside&&(along<.75||along>len-.75))continue;
+   const q={x:a.x+dx*along-dy*.75,y:a.y+dy*along+dx*.75,angle:Math.atan2(dy,dx)},distance=Math.hypot(a.x+dx*along-x,a.y+dy*along-y);
+   if((!best||distance<best.distance)&&!gate(q.x,q.y))best={...q,distance};
   }
   if(!best)continue;
   let own=list.find(q=>q.what==='bollard'&&!q.ferry&&Math.hypot(q.x-best.x,q.y-best.y)<2.6);
