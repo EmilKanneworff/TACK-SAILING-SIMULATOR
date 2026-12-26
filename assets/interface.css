@@ -738,3 +738,44 @@ body.clear-view #hud .course-card{display:none}
 .launch-foot [data-do=brake]{display:none}.launch-foot [data-do=brake][aria-pressed=true]{color:#ff8d7c;border-color:#ff5a45}
 @media(pointer:coarse){#launchPanel.driving .launch-foot [data-do=brake]{display:flex}#launchPanel.driving .launch-foot [data-do=tips]{display:none}}
 @media(max-height:480px) and (pointer:coarse){#launchPanel.driving:not([hidden]){width:min(620px,calc(100vw - 16px))}#launchPanel.driving .launch-row{min-width:0}#launchPanel.driving .launch-now{flex:1;width:auto;min-width:0}#launchPanel.driving .launch-plan{flex:none;width:104px;height:70px}}
+/* The pickup's bar is built as the boats' dock: readout on the left, picture
+   and what to do now in the middle, the gear as round dials on the right. */
+#launchPanel .launch-gear .gear-dial em{display:block;min-height:13px;margin:-2px 0 0;text-align:center;color:var(--muted);font-size:10px;font-style:normal;line-height:13px}
+.launch-gear .gear-dial[aria-pressed=true] .dial-name,.launch-gear .gear-dial[aria-pressed=true] em{color:#92eddb}
+.launch-gear .gear-dial:is([aria-pressed=true],:active) .dial-face{--tint:#0d5a55;background:#92eddb;color:#092833}
+.launch-gear .gear-dial.far .dial-ring{opacity:.45}
+.launch-gear .gear-dial[data-gear=brake][aria-pressed=true] .dial-face{--tint:#7a1d12;background:#ff8d7c}
+.launch-gear .gear-dial[data-gear=brake][aria-pressed=true] :is(.dial-name,em){color:#ff8d7c}
+#launchPanel .launch-gear button{display:grid;min-height:0;padding:0;border:0;background:none;border-radius:12px}
+#launchPanel .launch-gear [data-gear=brake]{grid-column:auto}
+.launch-gear kbd{opacity:1}
+#launchPanel .launch-gear{grid-template-columns:none}
+#launchPanel .launch-gear{display:grid;align-content:center;gap:8px}
+@media (min-width:851px) and (min-height:481px){
+#launchPanel:not(.aboard,.driving){left:var(--edge,12px);right:calc(var(--edge,12px) + var(--rail-width,46px) + 8px);width:auto;transform:none;padding:9px 5px 8px}
+#launchPanel:not(.aboard) .launch-row{display:grid;grid-template-columns:1.18fr .87fr 1.25fr;gap:0;align-items:stretch}
+#launchPanel:not(.aboard) .launch-row>*{min-width:0;padding:0 12px}
+#launchPanel:not(.aboard) .launch-row>*+*{border-inline-start:1px solid var(--line)}
+.launch-read{display:flex;gap:10px;align-items:stretch}
+#launchPanel .launch-dash{flex:1;width:auto;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));align-items:center;gap:0;border:0;text-align:center}
+.launch-dash :is(.speed,.gear){display:grid;gap:3px;justify-items:center}
+.launch-dash small{color:var(--muted);font-size:11px;font-weight:500;line-height:16px}
+#launchPanel .launch-dash .gear b,#launchPanel .launch-dash output{display:block;color:var(--cream);font-size:clamp(18px,1.65vw,24px);font-weight:650;line-height:1.15;letter-spacing:-.35px}
+.launch-dash .speed span{display:flex;align-items:baseline;gap:3px}.launch-dash .speed i{color:var(--muted);font-size:10px;font-style:normal}
+#launchPanel .launch-depth{width:46px}
+.launch-mid{display:flex;gap:10px;align-items:center}
+#launchPanel:not(.driving) .launch-mid .launch-plan{width:92px;height:92px}
+.launch-mid .launch-now{min-width:0}
+#launchPanel .launch-gear{width:auto;display:grid;align-content:center;gap:8px}
+}
+@media (min-width:1241px) and (min-height:481px){#launchPanel:not(.aboard,.driving){left:50%;right:auto;width:min(1210px,calc(100% - 2*(var(--rail-width,46px) + 20px)));transform:translateX(-50%)}}
+/* Phones and low screens keep their own order; the dials stand four across. */
+@media not ((min-width:851px) and (min-height:481px)){
+ .launch-read,.launch-mid{display:contents}
+ .launch-plan{order:1}.launch-now{order:2}.launch-dash{order:3}.launch-depth{order:4}#launchPanel .launch-gear{order:5}
+ .launch-dash .speed small,.launch-dash .gear small{display:none}
+ #launchPanel .launch-gear .dial-row{grid-auto-flow:row;grid-template-columns:repeat(4,minmax(0,1fr));gap:2px 4px}
+ #launchPanel .launch-gear .dial-ring{max-width:26px}
+ #launchPanel .launch-gear .gear-dial{display:grid;grid-auto-flow:row;grid-template-columns:minmax(0,1fr);justify-items:center;align-content:center;min-height:44px;gap:1px;font-size:10.5px;letter-spacing:-.2px;white-space:nowrap}
+ #launchPanel .launch-gear .dial-under{gap:3px;min-height:13px}#launchPanel .launch-gear .gear-dial :is(kbd,em){display:none}
+}

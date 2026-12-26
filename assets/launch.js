@@ -14,9 +14,32 @@
   const WHY={held:'Håndbremsen er trukket. Mellemrum slipper den',jackknife:'Traileren er knækket. Kør frem',bump:'Du ramte noget. Kør den anden vej',cast:'Linen er kastet los',fast:'Båden er spændt fast',home:'Båden er trukket helt op. 1 surrer den fast',lashed:'Surringerne holder båden. 1 løsner dem',loose:'Båden er allerede fri',
     strap:'Stroppen når ikke. Bak traileren hen til båden',place:'Båden ligger ikke på plads. Brug spillet',adrift:'Båden er for langt væk til en line',ball:'Bak trækkrogen hen til traileren',far:'For langt væk. Kom tættere på',dry:'Bilen er allerede oppe',stalled:'Der er vand i motoren. Træk bilen op først'};
   // Everything that can be used at any time: name, what it says when on and off, and its key.
-  const GEAR=[['lashings','Surringer','På','Af',1],['strap','Strop','På','Af',2],['in','Spil ind','','',3],['out','Spil ud','','',4],['line','Line','På','Af',5],['engines','Motorer','Oppe','Nede',6],['hitch','Trailer','Koblet på','Fri',7],['brake','Håndbremse','Trukket','Fri','Mellemrum']];
+  const GEAR=[['lashings','Surringer','På','Af',1],['strap','Strop','På','Af',2],['in','Spil ind','','',3],['out','Spil ud','','',4],['line','Line','På','Af',5],['engines','Motorer','Oppe','Nede',6],['hitch','Trailer','Koblet på','Fri',7],['brake','Håndbremse','Trukket','Fri','␣']];
+  // Drawn as the boats' dials are: 24 by 24, a line and a filled part.
+  const DRUM='<rect x="3" y="7.5" width="7.5" height="10" rx="1.6"/><path d="M5.5 7.5v10M8 7.5v10M10.5 12.5H21"/>';
+  const ICON={
+    lashings:'<path d="M3 12.5h18c-1 4.5-4 6.5-9 6.5s-8-2-9-6.5z"/><path class="fill" style="fill:none" d="M8.5 5v14M15.5 5v14"/><path d="M6.5 5h4M13.5 5h4"/>',
+    strap:'<path d="M12 3v9.5a3.8 3.8 0 1 1-3.8 3.8"/><path class="fill" d="M9.8 3h4.4v3.4H9.8z"/>',
+    in:DRUM+'<path class="fill" d="M14.5 9.5l-3.2 3 3.2 3z"/>',
+    out:DRUM+'<path class="fill" d="M17.8 9.5l3.2 3-3.2 3z"/>',
+    line:'<circle cx="11" cy="10.5" r="6.3"/><circle cx="11" cy="10.5" r="3"/><path class="fill" style="fill:none" d="M17.3 10.5c0 5.5 2.5 8 4.2 9.5"/>',
+    engines:'<path d="M9 3.5h6v8.5H9z"/><path d="M12 12v6.5"/><path class="fill" d="M12 17c-3-.5-4.5 1-4.5 2.5h9C16.5 18 15 16.5 12 17z"/><path d="M5 9l2-2 2 2M5 7v8" />',
+    hitch:'<path d="M2.5 15.5h9.5v-4.3"/><circle class="fill" cx="12" cy="8.2" r="2.7"/><path d="M15.5 15.5H21.5M4 15.5v3"/>',
+    brake:'<circle cx="12" cy="12" r="6.3"/><path d="M10.4 15.6V8.4h2.3a2.1 2.1 0 0 1 0 4.2h-2.3M4.2 5.6a10.4 10.4 0 0 0 0 12.8M19.8 5.6a10.4 10.4 0 0 1 0 12.8"/>'
+  };
+  const ARC='M14.4 45.6A22 22 0 1 1 45.6 45.6',RING='<svg viewBox="0 0 60 60" aria-hidden="true"><path class="track" pathLength="100" d="'+ARC+'"/><path class="arc" pathLength="100" d="'+ARC+'"/></svg>';
+  const dial=([id,name,,,key])=>`<button type="button" class="gear-dial" data-gear="${id}"><span class="dial-ring">${RING}<span class="dial-face"><svg class="dial-icon" viewBox="0 0 24 24" aria-hidden="true">${ICON[id]}</svg></span></span><span class="dial-under"><span class="dial-name">${name}</span><kbd aria-hidden="true">${key}</kbd></span><em></em></button>`;
   const PANEL=`
 <div class="launch-row">
+  <div class="launch-read">
+  <div class="launch-dash" aria-label="Bilens instrumenter">
+    <div class="speed"><small>Fart</small><span><output>0</output><i>km/t</i></span></div>
+    <div class="gear"><small>Gear</small><b>P</b></div>
+    <div class="lamps"><span class="park" role="img" aria-label="Håndbremse"><svg viewBox="0 0 32 24"><circle cx="16" cy="12" r="7.6"/><path d="M6.2 3.6a12.4 12.4 0 0 0 0 16.8M25.8 3.6a12.4 12.4 0 0 1 0 16.8"/><path d="M14 16V8h2.7a2.4 2.4 0 0 1 0 4.8H14"/></svg></span><span class="four" title="Firehjulstræk">4×4</span><span class="bend" title="Vinkel mellem bil og trailer">0°</span></div>
+  </div>
+  <div class="launch-depth" role="meter" aria-label="Hvor meget båden flyder" aria-valuemin="0" aria-valuemax="100"><div><i></i></div><span></span></div>
+  </div>
+  <div class="launch-mid">
   <svg class="launch-plan" viewBox="-11 -20 22 20" role="img" aria-label="Bil, trailer og båd set fra oven, med vandet øverst">
     <g class="turn"><g class="town"></g><g class="slip"></g>
     <g class="trailer"><path d="M0-7.6 1.1-1V2.4H-1.1V-1Z"/></g>
@@ -29,12 +52,8 @@
     <p class="launch-way" aria-live="polite" hidden><b></b><span></span></p>
     <p class="launch-tip" aria-live="polite"></p>
   </div>
-  <div class="launch-dash" aria-label="Bilens instrumenter">
-    <div class="gear"><b>P</b><span><output>0</output> km/t</span></div>
-    <div class="lamps"><span class="park" role="img" aria-label="Håndbremse"><svg viewBox="0 0 32 24"><circle cx="16" cy="12" r="7.6"/><path d="M6.2 3.6a12.4 12.4 0 0 0 0 16.8M25.8 3.6a12.4 12.4 0 0 1 0 16.8"/><path d="M14 16V8h2.7a2.4 2.4 0 0 1 0 4.8H14"/></svg></span><span class="four" title="Firehjulstræk">4×4</span><span class="bend" title="Vinkel mellem bil og trailer">0°</span></div>
   </div>
-  <div class="launch-depth" role="meter" aria-label="Hvor meget båden flyder" aria-valuemin="0" aria-valuemax="100"><div><i></i></div><span></span></div>
-  <div class="launch-gear" role="group" aria-label="Udstyr">${GEAR.map(([id,name,,,key])=>`<button type="button" data-gear="${id}"><span>${name}</span><em></em><kbd>${key}</kbd></button>`).join('')}</div>
+  <div class="launch-gear gear-dials" role="group" aria-label="Udstyr" data-rows="2"><div class="dial-row" style="--across:4">${GEAR.map(dial).join('')}</div></div>
 </div>
 <div class="launch-foot"><button type="button" data-do="view"><span></span> <kbd>C</kbd></button><button type="button" data-do="lines">Hjælpelinjer</button><button type="button" data-do="brake">Håndbremse</button><button type="button" data-do="tips">Tip</button><button type="button" data-do="park">Parkér bilen <kbd>P</kbd></button><button type="button" data-do="again">Sæt tilbage <kbd>R</kbd></button><button type="button" data-do="skip">Direkte i vandet</button></div>
 <div class="launch-drive"><button type="button" data-hold="ArrowLeft" aria-label="Styr til venstre. Hold nede">←</button><button type="button" data-hold="ArrowRight" aria-label="Styr til højre. Hold nede">→</button><button type="button" data-hold="ArrowDown">↓ Bak</button><button type="button" data-hold="ArrowUp">↑ Frem</button></div>`;
@@ -48,7 +67,7 @@
       const box=this.box=document.createElement('section');box.id='launchPanel';box.className='glass';box.hidden=true;box.setAttribute('aria-label','Bil og trailer');box.innerHTML=PANEL;document.getElementById('hud').append(box);
       const q=s=>box.querySelector(s);this.el={act:q('.launch-act'),also:q('.also'),actText:q('.launch-act span'),ring:q('.launch-act i'),swap:q('.launch-swap'),swapText:q('.launch-swap span'),tip:q('.launch-tip'),
         car:q('.car'),trailer:q('.trailer'),boat:q('.boat'),slip:q('.slip'),town:q('.town'),way:q('.launch-way'),turn:q('.launch-plan .turn'),plan:q('.launch-plan'),depth:q('.launch-depth'),level:q('.launch-depth i'),load:q('.launch-depth span'),view:q('[data-do=view] span'),lines:q('[data-do=lines]'),tips:q('[data-do=tips]'),park:q('[data-do=park]'),stop:q('[data-do=brake]'),
-        gear:q('.gear b'),speed:q('.gear output'),lamp:q('.lamps .park'),four:q('.lamps .four'),bend:q('.lamps .bend')};
+        gear:q('.gear b'),speed:q('.launch-dash output'),lamp:q('.lamps .park'),four:q('.lamps .four'),bend:q('.lamps .bend')};
       this.gear=GEAR.map(([id,,on,off])=>{const b=q(`[data-gear=${id}]`);return {id,on,off,button:b,word:b.querySelector('em')};});
       const guide=this.guides=document.createElement('div');guide.id='launchGuide';guide.hidden=true;guide.innerHTML=GUIDE;document.getElementById('hud').prepend(guide);
       this.lines={svg:guide.querySelector('svg'),far:guide.querySelector('.far'),mid:guide.querySelector('.mid'),close:guide.querySelector('.close'),marks:guide.querySelector('.marks'),bend:guide.querySelector('.bend'),depth:guide.querySelector('.depth')};
