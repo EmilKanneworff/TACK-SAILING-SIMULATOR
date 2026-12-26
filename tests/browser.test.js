@@ -108,7 +108,7 @@ test('solo race trim builds forward drive from rest during the countdown',async(
   await page.clock.install();
   await page.goto(process.env.TACK_URL||pathToFileURL(path.resolve('index.html')).href);
   await (await introOption(page,'#introBoat')).selectOption('yacht');
-  await page.clock.pauseAt(await page.evaluate(()=>Date.now()+100));
+  await page.clock.pauseAt(await page.evaluate(()=>Date.now()+1500));
   // Gusts depend on place, and so do waves: two seconds from rest they shift her
   // by .05 m/s either way, by where the crests stand. Keep the limit about the
   // boat, not where the course lies.
@@ -147,7 +147,7 @@ test('a tap between physics frames gives one input step without sticking',async(
   await page.clock.install();
   await page.goto(pathToFileURL(path.resolve('index.html')).href);
   await page.click('#startButton');
-  await page.clock.pauseAt(await page.evaluate(()=>Date.now()+85));
+  await page.clock.pauseAt(await page.evaluate(()=>Date.now()+1500));
   const read=()=>page.evaluate(()=>{const s=SAILING_GAME.state;return {sheet:s.sheet,time:s.time,helm:s.rudder};});
   // With the setting off the rudder goes back by itself, as in this test.
   await page.evaluate(()=>{SAILING_GAME.env.helmHold=false;const box=document.getElementById('helmLock');box.checked=false;box.dispatchEvent(new Event('change'));});
@@ -178,7 +178,7 @@ test('the helmsman holds the course after a turn, and the setting frees the helm
   await page.clock.install();
   await page.goto(pathToFileURL(path.resolve('index.html')).href);
   await page.click('#startButton');
-  await page.clock.pauseAt(await page.evaluate(()=>Date.now()+85));
+  await page.clock.pauseAt(await page.evaluate(()=>Date.now()+1500));
   const read=()=>page.evaluate(()=>{const s=SAILING_GAME.state;return {heading:s.theta/SailPhysics.DEG,helm:s.rudder,course:s.helmCourse,input:s.steerIntent};});
   // On Svær the helm is the player's alone. On Let the helmsman holds the course.
   expect(await page.locator('#helmHold').isChecked()).toBe(false);
@@ -205,7 +205,7 @@ test('focus loss clears held controls and discards accumulated time',async({page
   await page.click('#startButton');
   await page.clock.runFor(2500);
   // The clock only moves when told to, also on a busy computer.
-  await page.clock.pauseAt(await page.evaluate(()=>Date.now()+200));
+  await page.clock.pauseAt(await page.evaluate(()=>Date.now()+1500));
   await page.keyboard.down('ArrowRight');
   await page.clock.runFor(1000);
   const read=()=>page.evaluate(()=>({pause:SAILING_GAME.paused,time:SAILING_GAME.state.time,input:SAILING_GAME.state.steerIntent}));
@@ -251,7 +251,7 @@ test('the sailing toolbar keeps the helm active while the sheet or reef control 
   await page.goto(process.env.TACK_URL||pathToFileURL(path.resolve('index.html')).href);
   await page.selectOption('#introDifficulty','hard');
   await page.click('#startButton');
-  await page.clock.pauseAt(await page.evaluate(()=>Date.now()+150));
+  await page.clock.pauseAt(await page.evaluate(()=>Date.now()+1500));
   const initialHeading=await page.evaluate(()=>{
     const {state,env}=SAILING_GAME,P=SailPhysics,theta=54*P.DEG;
     Object.assign(env,{speed:8.6,direction:90,gusts:0,waveHeight:0,chop:0,shelter:false});
@@ -309,7 +309,9 @@ test('the on-screen rudder turns the Laser and releases even outside the button'
   await page.goto(process.env.TACK_URL||pathToFileURL(path.resolve('index.html')).href);
   await page.selectOption('#introDifficulty','hard');
   await page.click('#startButton');
-  await page.clock.pauseAt(await page.evaluate(()=>Date.now()+120));
+  await page.clock.pauseAt(await page.evaluate(()=>Date.now()+1500));
+  // Let the game catch up with the leap of the clock before the tap.
+  await page.clock.runFor(250);
   await page.evaluate(()=>{
     const {state,env}=SAILING_GAME,P=SailPhysics,theta=-28*P.DEG,speed=5/1.94384;
     Object.assign(env,{speed:7.8,direction:90,gusts:0,waveHeight:.35,chop:.4,shelter:false,helmHold:false});

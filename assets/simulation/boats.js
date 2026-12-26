@@ -618,12 +618,14 @@
   if(p.wings)return root.SailingSkiff.pose(p,asked,side,swim,offset,single,motion);
   // In a tack the crew change sides one after the other, not as one block.
   // The order follows the boat's own side blend, so mass and picture agree.
-  if(single&&p.crewOffsets){
+  // One who is on the way is drawn at a place of their own.
+  if(motion?.seatSide!==undefined)side=motion.seatSide;
+  else if(single&&p.crewOffsets){
    const turn=p.crewOffsets.indexOf(offset)/(p.crewOffsets.length-1)*2-1,u=clamp((clamp(side,-1,1)*1.55+.55*turn+1)/2,0,1);side=2*u*u*(3-2*u)-1;
   }
   // On the cruiser the aftmost sailor steers and stays within reach of the wheel.
   const seatNumber=single&&p.crewOffsets?p.crewOffsets.indexOf(offset):-1,place=PLACES[p.id]?.[seatNumber];
-  const helm=p.id==='yacht'&&seatNumber===0,requested=helm?Math.min(asked,2):place?placeDegree(place,asked):asked,sg=clamp(side,-1,1),overboard=p.crewSlipAngle&&motion?clamp(swim,0,1):0,k=overboard?0:clamp(swim,0,1);
+  const helm=p.id==='yacht'&&seatNumber===0,requested=helm?Math.min(asked,2):place?motion?.seatDegree??placeDegree(place,asked):asked,sg=clamp(side,-1,1),overboard=p.crewSlipAngle&&motion?clamp(swim,0,1):0,k=overboard?0:clamp(swim,0,1);
   const smooth=a=>{const q=clamp(a,0,1);return q*q*(3-2*q);};
   // Cross the Laser cockpit from a low, inboard stance. The same joints
   // carry the body mass and drive the visible sailor during the transfer.
