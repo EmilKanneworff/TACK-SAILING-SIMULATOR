@@ -31,6 +31,7 @@ const monotonic=()=>typeof performance!=='undefined'?performance.now():Date.now(
 const SIZES={
  laser:  {expectedUpwindVMG:1.8,gateWidth:16, roundingRadius:5, reach:1},
  dinghy: {expectedUpwindVMG:3.0,gateWidth:34, roundingRadius:10,reach:1.1},
+ skiff:  {expectedUpwindVMG:2.9,gateWidth:26, roundingRadius:8, reach:1.2},
  yacht:  {expectedUpwindVMG:3.8,gateWidth:48, roundingRadius:14,reach:1.2},
  ac75:   {expectedUpwindVMG:7.6,gateWidth:88, roundingRadius:27,reach:1.3},
  ac72:   {expectedUpwindVMG:8.8,gateWidth:104,roundingRadius:32,reach:1.4}

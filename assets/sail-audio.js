@@ -15,6 +15,7 @@ const smooth=(a,b,x)=>{x=clamp((x-a)/(b-a));return x*x*(3-2*x);};
 // creaks when the load comes on. pawl: tone of the winch or the ratchet block, Hz.
 const RIGS={
  laser:{rig:.30,halyard:0,pitch:1.14,flap:.95,strain:0,pawl:3200},
+ skiff:{rig:.55,halyard:0,pitch:1.04,flap:1,strain:.3,pawl:3000},
  dinghy:{rig:.70,halyard:.5,pitch:.96,flap:1,strain:.8,pawl:2700},
  yacht:{rig:1,halyard:1,pitch:.86,flap:1.05,strain:1,pawl:2400},
  ac75:{rig:.55,halyard:0,pitch:.78,flap:1.15,strain:.9,pawl:0},

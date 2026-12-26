@@ -80,7 +80,7 @@
    const fair=[1,2,3,4,5].map(k=>fairLine(v.lines.map(row=>[row[0],row[k]]),80));
    p.lines=fair[0].map(([x],i)=>[x,...fair.map(line=>line[i][1])]);
    p.hullSections=p.lines.map(([x,w])=>[x,w]);
-   p.gunwaleOverhang=p.beam/2-Math.max(...p.lines.map(row=>row[1]));
+   p.gunwaleOverhang=(p.hullBeam??p.beam)/2-Math.max(...p.lines.map(row=>row[1]));
   }else p.hullSections=fairLine(v.shape,32).map(([x,w])=>[x*p.length,w*(p.hullBeam||p.beam)*.5]);
   delete p.shape;
   p.cockpit={minX:p.cockpitMinX,maxX:p.cockpitMaxX,x0:p.cockpitMinX,x1:p.cockpitMaxX,halfWidth:p.cockpitHalfWidth,floorY:p.cockpitFloorY,radius:p.cockpitRadius,noseX:p.cockpitNoseX??p.cockpitMaxX,shelfY:p.cockpitShelfY??p.cockpitFloorY};
@@ -105,6 +105,8 @@
  // powerboat-lines.js; the forces are in powerboat.js.
  if(!root.PowerboatLines&&typeof require==='function')require('./powerboat-lines')(root);
  const powerboat=load=>make('rib','RIB 600','To motorer på 300 hk og en dyb V-bund.',root.PowerboatLines.rib(load));
+ // Skiff 49: two on the wire and wings to stand on. Everything is in skiff.js.
+ if(!root.SailingSkiff&&typeof require==='function')require('./skiff')(root);
  // Windsurfer: one board, six sails, with a fin or a foil under her.
  const windsurfer=(area,foil)=>make('windsurfer','Windsurfer','Ét sejl, ingen ror. Du styrer med rig og fødder.',root.PowerboatLines.windsurfer(area,foil));
  const CONFIGS={
@@ -360,7 +362,8 @@
   rib:powerboat('light'),
   jetski:make('jetski','Jetski 320','320 hk, vandstråle og én fører. 3,66 meter.',root.PowerboatLines.jetski()),
   mahogni:make('mahogni','Mahogni V8','To V8-motorer, aksler og ror. 8,45 meter.',root.PowerboatLines.mahogni()),
-  windsurfer:windsurfer(8)
+  windsurfer:windsurfer(8),
+  skiff:make('skiff','Skiff 49','To i trapez på 4,99 meter. Hurtig, let og uden ro.',root.SailingSkiff.config())
  };
  // The same boat with fuel, gear and people for the published speed test.
  CONFIGS.rib.loads={full:powerboat('full')};
@@ -389,7 +392,7 @@
   return lineAt(p,x,2)+p.gunwale+p.deckCrown*(edge*edge-out*out);
  }
  // Use the same span limits as the drawn blades and split twin-rudder area.
- for(const p of [CONFIGS.laser,CONFIGS.dinghy,CONFIGS.yacht,CONFIGS.ferry,CONFIGS.rib,CONFIGS.rib.loads.full,CONFIGS.jetski,CONFIGS.mahogni,CONFIGS.windsurfer,...Object.values(CONFIGS.windsurfer.loads)]){
+ for(const p of [CONFIGS.laser,CONFIGS.dinghy,CONFIGS.yacht,CONFIGS.ferry,CONFIGS.rib,CONFIGS.rib.loads.full,CONFIGS.jetski,CONFIGS.mahogni,CONFIGS.windsurfer,...Object.values(CONFIGS.windsurfer.loads),CONFIGS.skiff]){
   const taper=.82;
   let rudderRoot=p.rudderRootY??p.deckY-.10;
   if(p.id==='laser'){
@@ -496,9 +499,9 @@
    return out;
   };
   const railZ=-L*p.beam*.485,atRail=(x,d=.27)=>[level(x-d*.5,p.deckY+.03,railZ),level(x+d*.5,p.deckY+.03,railZ)];
-  const boardX=p.daggerX-.05,seatX=p.crewX,time=s.time||0;
+  const boardX=p.daggerX-.05,seatX=p.crewX,time=s.time||0,legs=p.boardLegs;
   // Boots on the board close to the hull, hands on the rail above.
-  const step=r=>[.12,-.12].map(d=>{const q=level(boardX+d,-r,-.02*L);return {...q,u:q.u+.045};});
+  const step=r=>[.12,-.12].map(d=>{const q=level(boardX+d,-r-(p.boardOut??0),-.02*L);return {...q,u:q.u+.045};});
   const poses={
    // Clinging to the high edge with the boots against the far cockpit side.
    perch:()=>{
@@ -518,12 +521,12 @@
    },
    stand:()=>{
     const feet=step(.40),mid=lerp(feet[0],feet[1],.5);
-    return {pelvis:{x:boardX,r:mid.r-L*.20,u:mid.u+.83},spine:{x:0,r:L*.16,u:1},facing:{x:0,r:L,u:-.15},nod:.22,feet,hands:atRail(boardX,.34)};
+    return {pelvis:{x:boardX,r:mid.r-L*.20,u:mid.u+(legs??.83)},spine:{x:0,r:L*.16,u:1},facing:{x:0,r:L,u:-.15},nod:.22,feet,hands:atRail(boardX,.34)};
    },
    // The weight goes out, arms straight on the sheet, small heaves as it bites.
    lean:()=>{
     const feet=step(.47),mid=lerp(feet[0],feet[1],.5),lean=.72+.05*Math.sin(time*4.4),rail=level(boardX,p.deckY+.03,railZ);
-    const pelvis={x:boardX,r:mid.r-L*.80*Math.sin(lean),u:mid.u+.80*Math.cos(lean)},spine={x:0,r:-L*Math.sin(lean*.62),u:Math.cos(lean*.62)};
+    const pelvis={x:boardX,r:mid.r-L*(legs??.80)*Math.sin(lean),u:mid.u+(legs??.80)*Math.cos(lean)},spine={x:0,r:-L*Math.sin(lean*.62),u:Math.cos(lean*.62)};
     const chest=add(pelvis,unit(spine),.45),grip=lerp(chest,rail,Math.min(1,.52/Math.max(.1,Math.hypot(rail.r-chest.r,rail.u-chest.u))));
     return {pelvis,spine,facing:{x:0,r:L,u:.35},nod:.12,feet,hands:[{...grip,x:grip.x-.05},{...grip,x:grip.x+.06}]};
    },
@@ -537,8 +540,8 @@
     feet:[level(seatX+.16,p.cockpit.floorY+.11,L*.22),level(seatX-.16,p.cockpit.floorY+.11,L*.16)],hands:[level(seatX-.27,p.deckY+.05,L*.26),level(seatX+.27,p.deckY+.05,L*.28)]}),
    swim:t=>{
     const along=t=>{
-     const f=clamp(t,0,1)*(swimRoute.length-1),i=Math.min(swimRoute.length-2,Math.floor(f)),u=f-i;
-     const q=[-1,0,1,2].map(j=>swimRoute[clamp(i+j,0,swimRoute.length-1)]);
+     const route=p.swimRoute??swimRoute,f=clamp(t,0,1)*(route.length-1),i=Math.min(route.length-2,Math.floor(f)),u=f-i;
+     const q=[-1,0,1,2].map(j=>route[clamp(i+j,0,route.length-1)]);
      return [0,1].map(k=>.5*(2*q[1][k]+(q[2][k]-q[0][k])*u+(2*q[0][k]-5*q[1][k]+4*q[2][k]-q[3][k])*u*u+(3*q[1][k]-q[0][k]-3*q[2][k]+q[3][k])*u*u*u));
     };
     const at=along(t),next=along(Math.min(1,t+.02)),before=along(Math.max(0,t-.02));
@@ -589,8 +592,30 @@
   const half=asked>2?1:0,rank=half?place.hang:place.out;
   return 1+half+clamp((asked-1-half)*(1+3*STAGGER)-STAGGER*rank,0,1);
  }
+ // Take a body from its seat into the water, or up over the high side, in place.
+ function goOverboard({pelvis,chest,head,hips,knees,feet,shoulders,elbows,hands},p,motion,overboard){
+  const u=overboard*overboard*(3-2*overboard),target=overboardPose(p,motion,motion.crewRight||0);
+  // A fall to windward clears the gunwale. The other paths are staged.
+  const over=motion.crewDry||(motion.crewRight||0)>1?0:.09*Math.sin(Math.PI*u);
+  const move=(a,b)=>Object.assign(a,blendPoint(a,b,u),{y:mix(a.y,b.y,u)+over});
+  const bent=(from,to,L1,L2,pole)=>to.map((q,i)=>jointBetween(from[i],q,L1,L2,pole[i]));
+  const limbs=[[knees,hips,feet,.47,.47,bent(target.hips,target.feet,.47,.47,target.knees)],[elbows,shoulders,hands,.32,.31,bent(target.shoulders,target.hands,.32,.31,target.elbows)]];
+  for(const [key,joint] of Object.entries({pelvis,chest,head}))move(joint,target[key]);
+  for(const [key,joints] of Object.entries({hips,feet,shoulders,hands}))joints.forEach((joint,i)=>move(joint,target[key][i]));
+  // Arms fly out in the fall and fold again in the water.
+  if(!motion.crewDry&&(motion.crewRight||0)<1)hands.forEach((hand,i)=>{
+   const a=shoulders[i],d=Math.hypot(hand.x-a.x,hand.y-a.y,hand.z-a.z)||1,longer=mix(1,Math.max(1,.625/d),Math.sin(Math.PI*u));
+   Object.assign(hand,blendPoint(a,hand,longer));
+  });
+  // Knees and elbows travel between their two solved places, at full length.
+  for(const [joints,from,to,L1,L2,place] of limbs)joints.forEach((joint,i)=>{
+   move(joint,place[i]);const middle=midpoint(from[i],to[i]);
+   Object.assign(joint,jointBetween(from[i],to[i],L1,L2,point(joint.x-middle.x,joint.y-middle.y,joint.z-middle.z)));
+  });
+ }
  function crewPose(model,degree,side,swim=0,offset=0,single=false,motion=null,advanceDuck){
   const p=get(model),asked=clamp(degree,1,3);
+  if(p.wings)return root.SailingSkiff.pose(p,asked,side,swim,offset,single,motion);
   // In a tack the crew change sides one after the other, not as one block.
   // The order follows the boat's own side blend, so mass and picture agree.
   if(single&&p.crewOffsets){
@@ -717,26 +742,7 @@
    const bend=laserMotion?point(direction*.55*(shoulder.y-hand.y),direction*.55*(hand.x-shoulder.x)-.08,sg*.26):place?point(-.5*ahead.x*settled,-1,-.5*ahead.z*settled):point(0,-1,0);
    return jointBetween(shoulder,hand,.32,.31,bend);
   });
-  if(overboard){
-   const u=overboard*overboard*(3-2*overboard),target=overboardPose(p,motion,motion.crewRight||0);
-   // A fall to windward clears the gunwale. The other paths are staged.
-   const over=motion.crewDry||(motion.crewRight||0)>1?0:.09*Math.sin(Math.PI*u);
-   const move=(a,b)=>Object.assign(a,blendPoint(a,b,u),{y:mix(a.y,b.y,u)+over});
-   const bent=(from,to,L1,L2,pole)=>to.map((q,i)=>jointBetween(from[i],q,L1,L2,pole[i]));
-   const limbs=[[knees,hips,feet,.47,.47,bent(target.hips,target.feet,.47,.47,target.knees)],[elbows,shoulders,hands,.32,.31,bent(target.shoulders,target.hands,.32,.31,target.elbows)]];
-   for(const [key,joint] of Object.entries({pelvis,chest,head}))move(joint,target[key]);
-   for(const [key,joints] of Object.entries({hips,feet,shoulders,hands}))joints.forEach((joint,i)=>move(joint,target[key][i]));
-   // Arms fly out in the fall and fold again in the water.
-   if(!motion.crewDry&&(motion.crewRight||0)<1)hands.forEach((hand,i)=>{
-    const a=shoulders[i],d=Math.hypot(hand.x-a.x,hand.y-a.y,hand.z-a.z)||1,longer=mix(1,Math.max(1,.625/d),Math.sin(Math.PI*u));
-    Object.assign(hand,blendPoint(a,hand,longer));
-   });
-   // Knees and elbows travel between their two solved places, at full length.
-   for(const [joints,from,to,L1,L2,place] of limbs)joints.forEach((joint,i)=>{
-    move(joint,place[i]);const middle=midpoint(from[i],to[i]);
-    Object.assign(joint,jointBetween(from[i],to[i],L1,L2,point(joint.x-middle.x,joint.y-middle.y,joint.z-middle.z)));
-   });
-  }
+  if(overboard)goOverboard({pelvis,chest,head,hips,knees,feet,shoulders,elbows,hands},p,motion,overboard);
   const segments=[{mass:27,p:midpoint(pelvis,chest)},{mass:8,p:pelvis},{mass:6,p:head}];
   for(let i=0;i<2;i++){segments.push({mass:8,p:midpoint(hips[i],knees[i])},{mass:4,p:midpoint(knees[i],feet[i])},{mass:1,p:feet[i]},{mass:2,p:midpoint(shoulders[i],elbows[i])},{mass:1.5,p:midpoint(elbows[i],hands[i])},{mass:.5,p:hands[i]});}
   let members;if(p.crewOffsets&&!single){members=p.crewOffsets.map(dx=>crewPose(p,helm?asked:d,sg,k,dx,true,motion));segments.splice(0,segments.length,...members.flatMap(member=>member.segments.map(v=>({mass:v.mass,p:{...v.p}}))));}
@@ -819,12 +825,14 @@
  const racerSails=Object.freeze({
   gennaker:{...cruiserSails.gennaker,open:62,close:52,full:71,maxWind:10,maxTrueWind:11,sheet:.50,trimAngle:104,maxHeel:32,hint:'Til slør og læns i skarpe vinkler'}
  });
+ const ownSails=new WeakMap();
  function extraSailProfile(model,type){
+  const own=model?.downwindSails?.[type];if(own)return ownSails.get(own)??(ownSails.set(own,{...cruiserSails[type],...own}),ownSails.get(own));
   return (model?.racingYacht&&racerSails[type])||cruiserSails[type]||cruiserSails.spinnaker;
  }
  // Course over ground from the wind that gives the best way to windward,
  // measured in this model at 4-10 m/s. Used for the chart's laylines.
- for(const [id,angle] of Object.entries({laser:42,dinghy:41,yacht:43,ac75:61,ac72:64}))CONFIGS[id].upwindCourse=angle;
- root.SailingBoats={CONFIGS,cruiserSails,extraSailProfile,polarAt,extraSailInducedCD,cruiserSailPoint,cruiserSailSwing,cruiserSailSheet,fairLine,LIST:Object.values(CONFIGS).filter(c=>c.kind!=='motor'),ALL:Object.values(CONFIGS),get,halfBeamAt,sideBeamAt,hullBottom,deckAt,cockpitFloorAt,cockpitHalfAt,rudderPoint,laserRudderOutline,insideCockpit,crewPose,crewPoseAt,boomDistance,foilerCrewPositions,softSailReefScale,headsailScale,sailSpread,foilerSailScale,jointBetween,addPointInertia};
+ for(const [id,angle] of Object.entries({laser:42,dinghy:41,yacht:43,ac75:61,ac72:64,skiff:43}))CONFIGS[id].upwindCourse=angle;
+ root.SailingBoats={CONFIGS,cruiserSails,extraSailProfile,polarAt,extraSailInducedCD,cruiserSailPoint,cruiserSailSwing,cruiserSailSheet,fairLine,LIST:Object.values(CONFIGS).filter(c=>c.kind!=='motor'),ALL:Object.values(CONFIGS),get,halfBeamAt,sideBeamAt,hullBottom,deckAt,cockpitFloorAt,cockpitHalfAt,rudderPoint,laserRudderOutline,insideCockpit,crewPose,crewPoseAt,goOverboard,boomDistance,foilerCrewPositions,softSailReefScale,headsailScale,sailSpread,foilerSailScale,jointBetween,addPointInertia};
 
 });

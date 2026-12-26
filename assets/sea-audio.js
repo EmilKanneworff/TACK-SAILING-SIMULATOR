@@ -12,7 +12,7 @@ const Bank=global.TackSoundBank,Knob=Bank.Knob,GROUPS=['motor','vand','vind','om
 const clamp=(x,a=0,b=1)=>Math.max(a,Math.min(b,x)),number=x=>Number.isFinite(x)?x:0,mix=(a,b,t)=>a+(b-a)*t;
 const smooth=(a,b,x)=>{x=clamp((x-a)/(b-a));return x*x*(3-2*x);};
 // Where the camera follows each boat from, in metres. There she sounds as she is.
-const NEAR={laser:12.5,dinghy:28,yacht:34,ac75:49,ac72:74,windsurfer:10,ferry:28,rib:15.5,jetski:7.5,mahogni:14.6};
+const NEAR={laser:12.5,skiff:15,dinghy:28,yacht:34,ac75:49,ac72:74,windsurfer:10,ferry:28,rib:15.5,jetski:7.5,mahogni:14.6};
 const LEVEL=.38;
 // A straight line up to `knee`, and from there a bend that never reaches 1.
 function ceiling(reach,knee=.80){
@@ -94,6 +94,9 @@ class SeaAudio{
   // A board under sail slaps too quickly to be left out of any picture.
   if(s.boatId==='windsurfer')this.board??=global.TackWindsurfAudio?.create(c,this.wake,{wind:this.group.vind});
   this.board?.update(s,on);
+  // Hollow and light: the small waves drum under the skiff, and her boards hum.
+  if(s.boatId==='skiff')this.skiff??=global.TackSkiffAudio?.create(c,this.wake,noise,{rush:false});
+  this.skiff?.update(s,on);
   // Every second picture is enough for an engine: each value glides to the next.
   if(t-this.turned<.022)return;this.turned=t;
   const engines=this.engines,vand=this.wake,around=this.group.omgivelser;

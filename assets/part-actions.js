@@ -97,13 +97,14 @@
       }),{id:'foil-height',as:'reading',label:'Skrog over vand',state:(c.s.foiling?.clearance||0).toFixed(1).replace('.',',').replace('-','−')+' m'}];
     }
     crew(c){
+      const help=c.gear.has('balance')?{...this.tool(c,'balance'),as:'wide'}:null;
       if(c.env.difficulty==='easy')return [this.note('crew-easy','På Let flytter besætningen sig selv. Vælg Svær i menuen for at flytte dem.')];
       const move=$('foreAftSetting'),stop=c.s.recovering||c.s.capsized?'Vent, til båden er rettet op':'';
       const by=d=>()=>{move.value=Math.max(-100,Math.min(100,+move.value+d));move.dispatchEvent(new Event('input'));};
       return [{id:'pose',as:'choice',label:'Vægt',state:$('crewPoseLabel').textContent,children:[1,2,3].map(i=>this.button('pose'+i,$('pose'+i).title,String(i)))},
         {id:'side',as:'choice',label:'Side',children:[this.button('crewPort','Bagbord','Q'),this.button('crewStarboard','Styrbord','E')]},
         {id:'fore-aft',as:'range',label:'Frem og tilbage',key:'Z X',state:$('foreAftValue').textContent,reason:stop,range:{value:move.value/100,min:-1,max:1,set:v=>{move.value=Math.round(v*100);move.dispatchEvent(new Event('input'));},text:()=>$('foreAftValue').textContent},
-          children:[{id:'aft',label:'Agter',run:by(-25),reason:stop},{id:'fore',label:'Frem',run:by(25),reason:stop}]}];
+          children:[{id:'aft',label:'Agter',run:by(-25),reason:stop},{id:'fore',label:'Frem',run:by(25),reason:stop}]},help];
     }
 
     // ---- Parts ----------------------------------------------------------------
@@ -112,7 +113,7 @@
     actions(c,part){
       // A fast craft has a helm of its own, with its own list.
       const own=this.api.bridge().actionsFor?.(this,c,part);if(own)return own;
-      const reef=()=>this.select('reefSetting',$('reefLabel').textContent),foiler=c.model.kind==='foiler';
+      const reef=()=>c.model.oneRig?null:this.select('reefSetting',$('reefLabel').textContent),foiler=c.model.kind==='foiler';
       switch(part){
         case 'main':return [this.sail(c,part),reef(),...this.sheet(c,part),...this.tiles(c,'vang','traveller','preventer','release')];
         case 'jib':return [this.sail(c,part),c.gear.has('furl')?{...this.tool(c,'furl','controls'),heading:'Rul fok'}:null,foiler?reef():c.model.id==='yacht'?this.select('headsailSetting','Størrelse'):null,...this.sheet(c,part),...this.tiles(c,'release','heaveTo')];

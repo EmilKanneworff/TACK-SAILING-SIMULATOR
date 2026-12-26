@@ -125,6 +125,22 @@ Siden 2011 er farven på broens tag og kant skiftet fra blå til orange.
 
 Vægt, dybgang og fart er fra salgsannoncer for en Aquarama Special på 8,78 m: 2950-3000 kg, 0,63 m, 32 knob i march og 40 i top. Der er endnu ingen god film af lav fart og sving.
 
+## Skiff 49
+
+| Kilde | Tid | Skønnede forhold | Det ses |
+| --- | --- | --- | --- |
+| [High Speed 49er Capsize](https://www.youtube.com/watch?v=VG3tndhiJk8), British Sailing Team | 0:16 | Kryds i let vind | Begge sidder på vingen |
+| Samme video | 0:22 | Kryds | Begge i trapez, med strakte ben og fødderne på vingens kant |
+| Samme video | 0:58 | Kæntret | Sejleren står på sværdet for at rejse båden |
+| [49er in 20 knots downwind](https://www.youtube.com/watch?v=x5ghFJHg4-0), MFHSailing | 0:10 | Gennaker i 20 knob vind | Begge står agter på vingen, mere oprejst end på kryds. Hækbølgen har to hvide spor med mørkt vand imellem |
+| Samme video | 0:34 | Gennaker i 20 knob vind | Båden stopper brat, og rorsmanden skylles af vingen |
+| [49er Training 30+ knots](https://www.youtube.com/watch?v=zyP-6n8D4rM), James Peters | 0:38 | Over 30 knob vind | Skummet slår op over stævnen og vingen |
+| [49er Downwind.jpg](https://commons.wikimedia.org/wiki/File:49er_Downwind.jpg) | | Gennaker | Sejlet står på spritten foran stævnen. Begge i trapez |
+| [49er skiff sailing AUS nationals Geelong.jpg](https://commons.wikimedia.org/wiki/File:49er_skiff_sailing_AUS_nationals_Geelong.jpg) | | Slør med gennaker | Skummet begynder midtskibs |
+| [Whole-boat-shown-DEN-8736-5.jpg](https://commons.wikimedia.org/wiki/File:Whole-boat-shown-DEN-8736-5.jpg) | | På land | Lodret stævn, rund bund og vinger |
+
+Vægt er fra [klassereglerne fra oktober 2026](https://www.sailing.org/wp-content/uploads/2022/02/49er_CR_2026-10Oct-01.pdf), og farten er fra [en undersøgelse med GPS](https://doi.org/10.1017/S0373463325101355) af otte sejladser.
+
 ## Windsurfer
 
 | Kilde | Tid | Skønnede forhold | Det ses |
@@ -155,6 +171,7 @@ Vægt, dybgang og fart er fra salgsannoncer for en Aquarama Special på 8,78 m: 
 | AC75 | [Wikipedia](https://en.wikipedia.org/wiki/AC75) og [Yachting World](https://www.yachtingworld.com/americas-cup/americas-cup-boats-7-things-you-might-not-know-about-the-ac75s-129881) | Rekord på 55,5 knob, omkring 40 knob på kryds i ca. 17 knob vind. Der findes ingen offentlig farttabel |
 | AC72 | [Wikipedia](https://en.wikipedia.org/wiki/AC72) | 44,15 knob i 15,8 knob vind, 47,57 knob i 21,8 knob vind, i snit 1,8 gange vindens fart |
 | Lillebjørn | [Shipinfo](https://shipinfo.net/topos/vessel/mmsi/219004145), angivet i spillets README | 8,5 knob målt med AIS |
+| Skiff 49 | [GPS-målinger fra otte sejladser](https://doi.org/10.1017/S0373463325101355) | 7,9 knob på kryds og 11,5 knob med gennaker i 10 knob vind |
 | RIB 600 | Målinger på en 9,45 m RIB med 2 x 300 hk, givet med opgaven | Fart ved seks omdrejningstal og tid til 20 og 30 knob. Se `billeder/rib-fart.svg` |
 
 ## Tal om skumtoppe og sprøjt

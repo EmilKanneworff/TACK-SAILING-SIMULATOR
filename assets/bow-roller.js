@@ -50,7 +50,7 @@ class BowRoller{
       // position.y is the height above the sea. water: along the track, out from
       // the side, share of white, height of the crest. lean: slope out, and out.
       vertexShader:`uniform float time,sea;attribute vec4 water;attribute vec3 lean;uniform sampler2D foamTile;
-        varying vec4 thread;varying vec3 tilt;varying float away;
+        varying vec4 thread;varying vec3 tilt;varying float away;varying vec3 site;
         ${scene.waveShader}
         ${root.SailingHullWater.waveShader}
         void main(){vec3 p=position;
@@ -59,11 +59,12 @@ class BowRoller{
           vec4 lumps=(textureLod(foamTile,q/4.2,4.2)*2.-1.)*4.6;
           p.y=max(p.y*(1.+.20*lumps.x),0.)+.02;p.xz+=lean.yz*lumps.y*.22*water.w;
           p.y+=wave(p.xz).x+contactWave(p.xz).x;
-          thread=water;tilt=lean;vec4 seen=viewMatrix*vec4(p,1.);away=-seen.z;gl_Position=projectionMatrix*seen;}`,
-      fragmentShader:`uniform float time,sunStrength,fogDensity;uniform vec3 sunDir;varying vec4 thread;varying vec3 tilt;varying float away;
+          thread=water;tilt=lean;site=p;vec4 seen=viewMatrix*vec4(p,1.);away=-seen.z;gl_Position=projectionMatrix*seen;}`,
+      fragmentShader:`uniform float time,sunStrength,fogDensity;uniform vec3 sunDir;varying vec4 thread;varying vec3 tilt;varying float away;varying vec3 site;
         ${foam.shader}
+        ${scene.hullMask}
         void main(){
-          if(thread.z<.01)discard;
+          if(thread.z<.01||wingBox.w>0.&&maskHull(site))discard;
           vec2 q=vec2(thread.x,thread.y-time*1.1);
           vec4 lumps=tornWater(q,2.6,0.),grain=tornWater(vec2(q.y,-q.x)+.09*lumps.zw,.83,0.),drops=tornWater(q+.05*grain.zw,.31,.3);
           float level=foamLevel(clamp(thread.z,.002,.995)),clump=.50*lumps.x+.52*grain.x+.62*drops.x;
@@ -92,7 +93,9 @@ class BowRoller{
     const g=this.mesh.geometry,position=g.attributes.position.array,water=g.attributes.water.array,lean=g.attributes.lean.array,index=g.index.array;
     // Thrown higher than this the water comes apart into the drops and the sheets
     // that are drawn by themselves. A broad boat throws a thicker roll.
-    const whole=STANDS*this.scene.model.beam/(hulls?.length>1?2:1);
+    const m=this.scene.model,wings=m.wings,whole=STANDS*(wings?m.hullBeam:m.beam)/(hulls?.length>1?2:1);
+    // Under a wing it is struck flat, and comes out white behind it.
+    const room=i=>{const x=wings?m.hullSections[0][0]+i*gap:0;return wings&&x>wings.from-.1&&x<wings.to+.2?Math.min(whole,.4*(wings.low-wings.thick)):whole;};
     const cos=Math.cos(s.theta),sin=Math.sin(s.theta),pace=Math.max(.8,.9*way),ease=1-Math.exp(-dt/.10);
     if(on)for(const [h,sides] of hulls.slice(0,SIDES/2).entries())for(let side=0;side<2;side++){
       const {lanes,launch}=sides[side],id=h*2+side,n=lanes.length;
@@ -111,7 +114,7 @@ class BowRoller{
       for(let r=0;r<=(n-1)*2;r++){
         const i=r>>1,j=Math.min(n-1,i+(r&1)),a=place[i],b=place[j];
         if(!a||!b){last=-1;continue;}
-        const mean=k=>(state[i][k]+state[j][k])/2,rise=whole*-Math.expm1(-mean('rise')/whole),white=mean('white'),away=CLINGS*mean('away');
+        const mean=k=>(state[i][k]+state[j][k])/2,tall=(room(i)+room(j))/2,rise=tall*-Math.expm1(-mean('rise')/tall),white=mean('white'),away=CLINGS*mean('away');
         const x=(a.x+b.x)/2,y=(a.y+b.y)/2,width=.16+away+1.25*rise,crest=clamp((away*.75+.2*rise)/width,.16,.6),start=vertex;
         // Where the drops come down: most of them at the end of their flight.
         const landed=white*mean('down');
