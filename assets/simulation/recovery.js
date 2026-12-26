@@ -96,6 +96,7 @@ function solvedState(s,env,plan){
 function start(s,env,nowMs){
  if(env?.autoRecovery===false)return{started:false};
  if(active(s)){s.recoveryState.repeatedStartCount++;return{started:false,record:s.recoveryState};}
+ s.heel=wrap(s.heel);s.pitch=wrap(s.pitch||0);
  const now=monotonicNow(nowMs),initial=statePoint(s),plan=windPlan(s,env),r={id:(s.lastRecovery?.id||s.recoveryState?.id||0)+1,active:true,startMs:now,lastMs:now,elapsed:0,phase:'unload',initial,plan,usedFallback:false,fallback:null,stableSince:null,completedAtMs:null,completedElapsedSeconds:null,deadlineMs:now+timing(s).deadlineSeconds*1000,watchdogMs:now+timing(s).watchdogSeconds*1000,clock:'monotonic milliseconds supplied by caller',repeatedStartCount:0};
  delete s.capsizeMotion;
  // Keep one side for the whole climb, also when nobody has fallen out yet.

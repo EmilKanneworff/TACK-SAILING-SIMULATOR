@@ -1824,3 +1824,19 @@ test('on hard no crew moves without an order, on easy it moves at a human pace',
     if (difficulty === 'easy') assert.ok(fastest <= 2.41 && jerk <= 9.1 && cross <= 2.06, JSON.stringify({ id, fastest, jerk, cross }));
   }
 });
+
+test('a boat that has rolled right round begins her heel afresh and comes up like any other', () => {
+  const sim = createSimulation(), D = sim.physics.DEG;
+  for (const side of [1, -1]) {
+    const env = { speed: 0, direction: 0, gusts: 0, waveHeight: 0, chop: 0, shelter: false, boatId: 'laser' };
+    const s = sim.createBoat('laser', { x: 0, y: -9000, vx: 0, vy: 0 }, env);
+    // Thrown over by a sea, past her keel and on.
+    Object.assign(s, { capsized: true, heel: side * 262 * D, heelRate: side * 4 }); let most = 0, jump = 0, before = s.heel;
+    for (let i = 0; i < 60 * 20; i++) {
+      sim.stepBoat(s, { steer: 0, trim: 0, sheetTarget: 1 }, env, sim.fixedDt); sim.recovery.update(s, env, i * 1000 / 60); most = Math.max(most, Math.abs(s.heel));
+      jump = Math.max(jump, Math.abs(sim.physics.wrap(s.heel - before))); before = s.heel;
+    }
+    assert.ok(most < 275 * D, `her heel went to ${(most / D).toFixed(0)} degrees`); assert.ok(jump < 12 * D, `she jumped ${(jump / D).toFixed(0)} degrees in one step`);
+    assert.ok(!s.capsized && Math.abs(s.heel) < 12 * D, `she ends at ${(s.heel / D).toFixed(0)} degrees`);
+  }
+});
