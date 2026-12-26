@@ -711,6 +711,14 @@
   }
  }
 
+ // A stretch of kerb without the piece where the ferry's gate comes down.
+ function ferryGap([a,b],f,half=1.75){
+  if(!f)return [[a,b]];
+  const dx=b.x-a.x,dy=b.y-a.y,len=Math.hypot(dx,dy)||1,t=((f.quayX-a.x)*dx+(f.quayY-a.y)*dy)/len,off=Math.abs((f.quayX-a.x)*dy-(f.quayY-a.y)*dx)/len;
+  if(off>1.5||t<-half||t>len+half)return [[a,b]];
+  const at=u=>({x:a.x+dx*u/len,y:a.y+dy*u/len});
+  return [[0,t-half],[t+half,len]].filter(([u,v])=>v-u>.1).map(([u,v])=>[at(Math.max(0,u)),at(Math.min(len,v))]);
+ }
  // `detail`: 0 low, 1 balanced, 2 high. Returns the parts seen from afar and
  // functions for the closer parts, which are made when first needed.
  function build(T,port,detail=1){
@@ -745,7 +753,8 @@
     if(skip)solid.face([at(k/n,-1.6,2.3),at((k+1)/n,-1.6,2.3),at((k+1)/n,deck+.1,-.5),at(k/n,deck+.1,-.5)],'#a59d92',CELL.rubble);
    }
    // The kerb is open where the slipway goes down through it.
-   for(const [p,q] of g.SailingSlipway?.opening(a,b)||[[a,b]]){
+   // So it is where the ferry lays her gate on the quay.
+   for(const [p,q] of (g.SailingSlipway?.opening(a,b)||[[a,b]]).flatMap(run=>ferryGap(run,port.ferryBerth))){
     const run=Math.hypot(q.x-p.x,q.y-p.y),mid=Math.hypot((p.x+q.x)/2-a.x,(p.y+q.y)/2-a.y)/len;
     solid.box(...at(mid,deck-.14,-.12),run+.1,.36,.34,angle,town?'#a79d88':'#bdb8ab',CELL.concrete);
    }

@@ -252,9 +252,9 @@ I havnene dæmper moler og kajer bølgerne. Spillet ser efter åbent vand i 16 r
 
 Færgen skal føles tung. I gear trækker skruen straks med tomgang, og motoren er 4-5 sekunder om at nå fuld kraft. Gearet går gennem neutral, og roret drejer 18° i sekundet. Når roret slippes med skruen i frem, stopper rorsmanden svinget, også ved lav fart. Færgen løber videre i over et minut, når skruen står stille. Bovpropellen virker bedst ved lav fart, og skruen trækker agterenden til siden, når der bakkes.
 
-Læg til med agterenden mod kajen, fortøj, og sænk rampen. Så går passagererne i land én ad gangen, og nye går om bord. Rampen kan ikke sænkes over 2,5 knob.
+Læg til med agterenden mod kajen, fortøj, og sænk rampen. Så går passagererne i land én ad gangen, og nye går om bord og sætter sig. Hver tredje tur tager en bil. Den bakker om bord, så den kan køre forlæns i land. Rampen kan ikke sænkes over 2,5 knob.
 
-Kræfterne ligger i `assets/simulation/ferry.js`, modellen i `assets/ferry-model.js`, betjeningen i `assets/ferry-bridge.js` og lyden i `assets/ferry-audio.js`. Skruestrøm, bovstråle og dieselrøg tegnes i `assets/ferry-effects.js`: strømmen følger skruens retning og rorets vinkel, og røgen bliver mørk, når motoren skal yde hurtigt. Kameraet **Styrehus** (C) ser ud gennem forruderne. Modellen er tegnet efter fotografier, som ikke indgår i spillet.
+Kræfterne ligger i `assets/simulation/ferry.js`, modellen i `assets/ferry-model.js`, betjeningen i `assets/ferry-bridge.js` og lyden i `assets/ferry-audio.js`. Skipperen, passagererne og bilerne bevæger sig i `assets/ferry-people.js`: hænderne holder om rattet eller gashåndtaget, og hvert færgeleje har sin egen vej til byen uden om huse, kran og lygtepæle. Skruestrøm, bovstråle og dieselrøg tegnes i `assets/ferry-effects.js`: strømmen følger skruens retning og rorets vinkel, og røgen bliver mørk, når motoren skal yde hurtigt. Kameraet **Styrehus** (C) ser ud gennem forruderne. Modellen er tegnet efter fotografier, som ikke indgår i spillet.
 
 ## RIB 600
 
