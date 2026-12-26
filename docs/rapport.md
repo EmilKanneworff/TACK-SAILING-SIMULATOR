@@ -146,7 +146,28 @@ Efter aftenens ændringer er to af tilfældene målt igen, før og efter hinande
 | Høj | 213 → 169 | 263 → 222 |
 | Ultra | 108 → 63 | 127 → 77 |
 
-Målet var 60 på normal og 30 på Ultra. Fysikken er den samme på alle niveauer. **Svage maskiner er ikke prøvet.**
+Målet var 60 på normal og 30 på Ultra. Fysikken er den samme på alle niveauer. Svage maskiner står i næste afsnit.
+
+### På en langsom processor
+
+Målt 26. december i Chrome 1366×768 på samme Apple M5 med processoren bremset 6 gange. Den gamle udgave (før opgaven om ydelse) og den nye kørte på skift, tre runder à 7 sekunder. Tallet er det midterste af de tre. I parentes står farten i de langsomste 1 % af billederne. Skærmen viser højst 60.
+
+| Scene | Lav før | Lav nu | Høj før | Høj nu | Det, der hjalp mest |
+| --- | --- | --- | --- | --- | --- |
+| Laser på åbent hav | 58 (30) | 60 (60) | 49 (30) | 57 (30) | Bjælken skriver kun nye tal |
+| Færge i havnen | 59 (30) | 60 (60) | 47 (30) | 55 (30) | Bjælken skriver kun nye tal |
+| Racer 32 i hård vind | 49 (30) | 60 (40) | 42 (26) | 59 (30) | Bjælken måles kun, når den ændrer sig |
+| RIB ved topfart | 59 (27) | 60 (60) | 33 (20) | 55 (30) | Dråber spørger kun om havet, når de kan nå det |
+| Færge med propelvand | 60 (48) | 60 (60) | 57 (30) | 60 (48) | Bjælken skriver kun nye tal |
+| Søsætning med pickup | 60 (60) | 60 (60) | 59 (30) | 60 (60) | Bjælken skriver kun nye tal |
+| AC75 i flugt | 36 (23) | 48 (26) | 30 (20) | 56 (30) | Besætningen tegnes samlet |
+| Turbåd 43 | 52 (30) | 60 (60) | 42 (30) | 60 (48) | Besætningen tegnes samlet |
+
+- **Stadig for tung:** AC75. På Lav svingede hun mellem 41 og 60 billeder i sekundet i de tre runder, og de langsomste billeder kommer under 30.
+- På Høj falder de langsomste billeder til 30 i fem af de otte scener. Det kan ses som små hak på så langsom en processor.
+- Den sidste kolonne bygger på målinger af hver ændring for sig. De er ikke lavet i alle otte scener, så i færgens scener, ved søsætningen og på Turbåd 43 er den et skøn.
+- Hukommelsen holdt sig på 40-42 MB i 20 minutter med Racer 32 og 41-43 MB med RIB'en.
+- En rigtig langsom computer er ikke prøvet, og et svagt grafikkort er heller ikke.
 
 ## Test, hvor betingelserne er ændret
 
@@ -169,7 +190,8 @@ Bådene sejler anderledes nu. Derfor er disse test ændret med vilje:
 ## Kendte mangler
 
 - **Racer 32:** 13-18 % for hurtig på 90-110° i 20 knob vind. På "let" sætter besætningen ikke gennaker over ca. 18 knob vind. Rigtige både gør det i 18-28 knob. En højere grænse blev prøvet, men stævnen gik 2° ned.
-- **Laser:** taber mere fart i vendinger end før og går hurtigere op i vinden, hvis man hænger for lidt på "svær".
+- **Laser:** går hurtigere op i vinden end før, hvis man hænger for lidt på "svær".
+- **Laser i vendinger:** en [ILCA 7 med måleudstyr](https://www.mdpi.com/2076-3417/15/15/8629) blev vendt 12 gange i 9,2 m/s vind. Hun holdt 2,09 m/s i de ti sekunder omkring vendingen, 87 % af farten ind. Spillets Laser holder 2,08 m/s på fladt vand, 76 % af farten ind (`tests/laser-tack.test.js`). Hun er ca. 2 sekunder længere om at få farten igen. I bølger på 0,35 m holder hun kun 1,6 m/s. Er skødet slækket før vendingen i 9 m/s eller mere, kan hun blive hængende i vindøjet. Hal det helt ind først.
 - **Turbåd 43:** Code 0 og spiler bruger ældre tal. Agterskibet er ikke gjort bredere.
 - **AC75:** kommer langsomt i gang, hvis skødet er over ca. 90 %. Slæk først.
 - **Laser:** rider en bølge i ca. 5 s, hvor en rigtig kan ride i 15 s. Sværdet stikker 0,95 m ned, og på den målte båd er det 0,79 m.
@@ -182,6 +204,6 @@ Bådene sejler anderledes nu. Derfor er disse test ændret med vilje:
 ## Ikke kontrolleret
 
 - Vinden i videoerne er et skøn.
-- Vendinger, bomninger og acceleration har ingen kilde med tal.
+- Bomninger og acceleration har ingen kilde med tal. Det har vendinger kun for Laseren.
 - Ingen video af den rigtige Lillebjørn er fundet.
 - Spillet er kun prøvet i Chrome på én hurtig Mac.

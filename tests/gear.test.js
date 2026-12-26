@@ -7,7 +7,7 @@ const { createSimulation } = require('../assets/simulation/node');
 const { neutral } = require('../server/room');
 
 const sim = createSimulation(), P = sim.physics, Gear = sim.gear, D = Math.PI / 180, KNOT = 1.94384;
-const BOATS = ['laser', 'dinghy', 'yacht', 'ac75', 'ac72', 'ferry', 'rib', 'jetski', 'mahogni'];
+const BOATS = ['laser', 'dinghy', 'yacht', 'ac75', 'ac72', 'ferry', 'rib', 'jetski', 'mahogni', 'skiff'];
 const calm = { direction: 0, gusts: 0, waveHeight: 0, chop: 0, shelter: false, difficulty: 'hard' };
 const bare = { sheetTarget: 0, rig: { mainDown: true, jibDown: true } };
 // The wind is from the north. Positive angles have it on the starboard side.
@@ -45,7 +45,7 @@ test('every boat lists only gear such a boat has', () => {
   for (const id of BOATS) for (const name of ['anchor', 'berth']) assert.ok(has[id].has(name), id + ' ' + name);
   // A board of 2.20 m carries nothing of the kind.
   assert.deepEqual([...Gear.list('windsurfer')], []);
-  assert.deepEqual(BOATS.filter(id => has[id].has('board')), ['laser']);
+  assert.deepEqual(BOATS.filter(id => has[id].has('board')), ['laser', 'skiff']);
   assert.deepEqual(BOATS.filter(id => has[id].has('rudder')), ['laser']);
   assert.deepEqual(BOATS.filter(id => has[id].has('engine')), ['dinghy', 'yacht']);
   assert.deepEqual(BOATS.filter(id => has[id].has('fenders')), ['dinghy', 'yacht', 'ferry', 'mahogni']);
@@ -457,6 +457,16 @@ test('a knock without fenders leaves a scratch; fenders take the same blow until
   // A gentle touch leaves nothing, and a boat that never touched carries nothing.
   assert.deepEqual(strike('yacht', .1, false).touch.marks, []);
   assert.equal(sail(launch('yacht', 6), 5).touch, undefined);
+});
+
+test('every boat with a hard side can be scratched, and the RIB with her tubes cannot', () => {
+  for (const c of sim.profiles.ALL) {
+    const s = { time: 0 }, hit = { hull: 1, against: 'quay', side: 1, x: .4, across: 0, closing: 2, nx: 0, ny: 1, slide: 0, force: 9e4 };
+    for (const [work, count] of [[5, 0], [4000, c.id === 'rib' ? 0 : 1]]) {
+      Gear.knock(s, c, { ...hit, work }, 1 / 60); s.time += 5;
+      assert.equal(s.touch.marks.length, count, `${c.id}: ${work} J`);
+    }
+  }
 });
 
 test('a boat that bumps in the waves for a minute is not told every time', () => {

@@ -75,7 +75,7 @@ test('courses and their tactical envelopes stay in deep water in changing wind',
    cornerDepth:Math.min(...m.meta.tacticalCorners.map(c=>-SailingWorld.heightAt(c.x,c.y))),
    markDepth:Math.min(...m.buoys.map(b=>-SailingWorld.heightAt(b.x,b.y)))};
  }))));
- const legs={laser:90,dinghy:150,yacht:200,ac75:400,ac72:440};
+ const legs={laser:90,skiff:145,dinghy:150,yacht:200,ac75:400,ac72:440};
  for(const c of cases){
   expect(c.length).toBe(legs[c.boatId]);
   expect(c.startWidth).toBeGreaterThanOrEqual(7*c.boatLength);
@@ -105,7 +105,7 @@ test('shore contact remains bounded and recovery returns the boat to navigable w
  });
  expect(r.contacts).toBeGreaterThan(0);expect(r.max).toBeLessThan(8);expect(r.depth).toBeGreaterThan(2);expect(r.capsized).toBe(false);expect(r.recovering).toBe(false);
 });
-test('the beach stays shallow and all five boats clear the coastal shelf',async({page})=>{
+test('the beach stays shallow and all six boats clear the coastal shelf',async({page})=>{
  await page.goto(process.env.TACK_URL||pathToFileURL(path.resolve('index.html')).href);await page.waitForFunction(()=>window.SAILING_GAME);
  const checkpoints=await page.evaluate(()=>{
   const P=SailPhysics,W=SailingWorld,weather={...P.DEFAULT_ENV,speed:0,waves:0,gusts:0};
@@ -134,7 +134,7 @@ test('the beach stays shallow and all five boats clear the coastal shelf',async(
  const [shore,beach,near,drop,shelf,channel,outer]=checkpoints;
  expect(shore.depth).toBeCloseTo(0,6);
  expect(beach.depth).toBeLessThan(1.2);
- expect(beach.contacts.map(hit=>hit.boatId)).toEqual(['laser','dinghy','yacht','ac75','ac72']);
+ expect(beach.contacts.map(hit=>hit.boatId)).toEqual(['laser','dinghy','yacht','ac75','ac72','skiff']);
  expect(near.contacts.map(hit=>hit.boatId)).toEqual(['ac75','ac72']);
  expect(drop.depth).toBeGreaterThan(7);
  expect(shelf.depth).toBeGreaterThan(9);

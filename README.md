@@ -1,6 +1,6 @@
 # TACK · Sailing Simulator
 
-Sejlspil med fem sejlbåde, en windsurfer, to motorbåde, en jetski og en færge, fri sejlads og kapsejlads i Det Sydfynske Øhav omkring Faaborg. `index.html` er udviklingsudgaven og indlæser blandt andet himmel, besætningsrig og øhav fra `assets/`. `index (11).html` er den uændrede baseline fra den tidligere gennemgang. Three.js med MIT-licens og den oprindelige dokumentation er indlejret i HTML-filen.
+Sejlspil med seks sejlbåde, en windsurfer, to motorbåde, en jetski og en færge, fri sejlads og kapsejlads i Det Sydfynske Øhav omkring Faaborg. `index.html` er udviklingsudgaven og indlæser blandt andet himmel, besætningsrig og øhav fra `assets/`. `index (11).html` er den uændrede baseline fra den tidligere gennemgang. Three.js med MIT-licens og den oprindelige dokumentation er indlejret i HTML-filen.
 
 Se [den nye vejrmenu](gennemgang/vejrmenu/README.md) for før/efter og layoutmålinger. Se [afleveringen](gennemgang/aflevering/README.md) for de seneste prøvesejladser, seksbådsløbet, bådprofiler, klip og ydelsesmålinger.
 
@@ -185,7 +185,7 @@ Modellen bruger samme lokale vindfelt i pust og på vandet, men er ikke en målt
 
 ## Bådene og spileren
 
-Bådlisten består af Laserjolle (4,23 m), Racer 32 (9,75 m), Turbåd 43 (13,1 m), foilmonohull og foilkatamaran. De gamle interne identiteter `dinghy` og `yacht` er bevaret i live-protokollen af hensyn til kompatibilitet. Racer 32 er en fiktiv 9,75 m kølbåd. Sejlklar masse er 2.034 kg inklusive 760 kg ballast og fire besætningsmedlemmer på hver 80 kg. Position 3 flytter besætningen ud i trapez. Deres led og masse indgår i tyngdepunkt og inerti. Turbådens model vejer 9.600 kg inklusive fire besætningsmedlemmer på tilsammen 300 kg og har separat ballast og inerti. Besætningens fire positioner indgår i tyngdepunktet og følger den samme animation hos alle spillere. Billederne `assets/model-*.webp` er optaget fra spillets egne 3D-modeller.
+Sejlbådene er Laserjolle (4,23 m), Skiff 49 (4,99 m), Racer 32 (9,75 m), Turbåd 43 (13,1 m), foilmonohull og foilkatamaran. De gamle interne identiteter `dinghy` og `yacht` er bevaret i live-protokollen af hensyn til kompatibilitet. Racer 32 er en fiktiv 9,75 m kølbåd. Sejlklar masse er 2.034 kg inklusive 760 kg ballast og fire besætningsmedlemmer på hver 80 kg. Position 3 flytter besætningen ud i trapez. Deres led og masse indgår i tyngdepunkt og inerti. Turbådens model vejer 9.600 kg inklusive fire besætningsmedlemmer på tilsammen 300 kg og har separat ballast og inerti. Besætningens fire positioner indgår i tyngdepunktet og følger den samme animation hos alle spillere. Billederne `assets/model-*.webp` er optaget fra spillets egne 3D-modeller.
 
 Turbåd 43 har tre ekstra forsejl. **Code 0** er et fladt sejl på 90 m² til skæring og halvvind i let vind. Den hvide **gennaker** på 130 m² har en rundere facon til slør. **Spiler** på 145 m² sættes med spilerbom til dybt slør og læns. Hvert sejl har sit eget arbejdsområde i den relative vind. Arealer og grænser er spilkalibrering. [UK Sailmakers om Code 0 og asymmetriske sejl](https://www.uksailmakers.com/2025/04/11/code-zero-reaching-spinnaker/) · [North Sails om gennaker og symmetrisk spiler](https://www.northsails.com/blogs/north-sails-blog/selecting-the-right-downwind-sails-for-your-multihull)
 
@@ -337,6 +337,39 @@ Akslerne sidder fast, så der er ingen trim. Rorene sidder i skruevandet og virk
 
 Bunden er flad agter, 12°. Vandet løber ud under plankerne og forlader hende ved kanten midtskibs som en bred, flad skumplade, og mellem pladen og skroget ligger mørkt, glat vand, som på film. Skroglinjer og motorer ligger i `assets/simulation/powerboat-lines.js`, og kræfterne er de samme som RIB'ens i `assets/simulation/powerboat.js`. Modellen er `assets/mahogni-model.js`.
 
+## Skiff 49
+
+En skiff til to med vinger, selvvendende fok og gennaker på sprit. Mål, vægt og sejl følger den olympiske tomandsskiff. De to sejlere vejer mere end båden, så deres plads afgør balancen.
+
+| | Mål | Spillet |
+| --- | --- | --- |
+| Længde og bredde med vinger | 4,99 x 2,90 m | 4,99 x 2,90 m |
+| Skrog, og sejlklar uden besætning | 94 kg, ca. 125 kg | 94 kg, 125 kg |
+| Besætning | 150-170 kg | 160 kg |
+| Sejl på kryds, og gennaker | 21,2 m², 38 m² | 21,2 m², 38 m² |
+| Kryds i 10 knob vind | 7,9 knob | 8,0 knob |
+| Med gennaker i 10 knob vind | 11,5 knob | 11,5 knob |
+| Topfart med gennaker | ca. 25 knob | 24,7 knob i 24 knob vind |
+
+Farten i 10 knob vind er [målt med GPS](https://doi.org/10.1017/S0373463325101355) på rigtige både. Fart i spillet på fladt vand:
+
+| Vind, knob | 6 | 8 | 10 | 12 | 14 | 18 | 22 |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| Kryds, 46° fra vinden | 5,0 | 6,6 | 8,0 | 9,0 | 9,9 | 10,5 | 8,6 |
+| Med gennaker på bedste kurs | 7,3 | 9,8 | 12,4 | 14,8 | 16,9 | 20,7 | 24,2 |
+
+| Tast | Virkning |
+| --- | --- |
+| 1 2 3 | Begge inde, den ene i trapez, begge i trapez |
+| Q E | Flyt vægten til bagbord eller styrbord |
+| Z X | Flyt vægten agter eller frem |
+| F | Balancehjælp til og fra på **Svær**. På **Let** er den altid til |
+| J K L Y 4 | Sværd, kicker, slip skøderne, anker, og fortøj ved bro |
+
+Hun planer tidligt og uden en pukkel, hun skal over. Hun kan ikke stå selv: uden fart og uden balancehjælp ligger hun på siden efter få sekunder. Med hjælpen går de to indad, når vinden slipper, men aldrig længere ud, end du har valgt. Går de for langt frem i hårde bølger, graver stævnen sig ned, og hun stopper brat eller slår en kolbøtte. Efter en kæntring stiller de sig på sværdet og har hende oppe igen inden for syv sekunder.
+
+Tal, vinger og balancehjælp ligger i `assets/simulation/skiff.js`, modellen i `assets/skiff-model.js` og lyden i `assets/skiff-audio.js`. Alle andre kræfter er de fælles i `physics.js`.
+
 ## Windsurfer
 
 Et bræt på 2,20 x 0,95 m og 196 liter med sejl fra 4 til 9 m² og enten finne eller foil. Sejl og finne vælges på startsiden, eller med **4-9** og **F** på vandet, når brættet ligger stille.
@@ -454,7 +487,7 @@ I hård vind kan båden skære op, miste fart eller kæntre. Slæk med **↓**. 
 
 En kæntret Laserjolle rejses fra sværdet. Vælter den til læ, kravler sejleren tørskoet over den høje side og ned på sværdet. Vælter den til luv, fordi skødet slippes under fuld hængning, falder sejleren i vandet. Den tomme jolle kan rejse sig selv; så kravler sejleren ombord og sætter sig i cockpittet. Lægger jollen sig helt ned, svømmer sejleren uden om agterspejlet til sværdet. Derfra er forløbet ens: Sejleren læner sig bagud på sværdet, løfter masten fri og kravler ombord. Fra kæntringen til du igen har styringen, går der højst 7 sekunder på alle fem både. Det er hurtigere end i virkeligheden. Kølbådene rejser sig normalt selv på cirka 3 sekunder, når du slipper skødet. Holder du det i hård vind, kan de blive presset ned igen.
 
-I en vending på Racer 32 og turbåden skifter besætningen side en efter en, og turbådens rorsmand går bag om rattet. På **Let** sidder besætningen stille i svag vind, så de ikke rokker båden frem. Når du haler ind, klikker spillet eller skødeblokken.
+I en vending på Racer 32 og turbåden skifter besætningen side en efter en, og turbådens rorsmand går bag om rattet. På Racer 32 går hver af de fire over i menneskefart: bøjet under bommen, med én fod ad gangen og med hænderne på noget, de kan holde i. Fysikken flytter vægten hurtigere, end et menneske kan nå. På **Let** kan en sejler derfor ses op til 1,7 meter efter sin vægt et kort øjeblik i en vending, på **Svær** under en halv meter. Når alle er på plads, er de to samme sted. På **Let** sidder besætningen stille i svag vind, så de ikke rokker båden frem. Når du haler ind, klikker spillet eller skødeblokken.
 
 Bådene har udstyr efter fotografier af rigtige både: skinner, aflastere, fald, spil, luger, skridflader, rulletromle, radar, bagstag og trapez. Turbåden har teakdæk, badetrin i hækken, redningskrans og en blå sejltaske på bommen, hvor storsejlet ligger, når det er taget ned. Det meste er samlet i to figurer pr. båd, så det koster to tegnekald. Vindfanen drejer efter den relative vind, Dannebrog på turbåden slapper af i let vind, spilhåndtaget drejer, når der hales i storskødet, og grinderne på AC75 og AC72 arbejder hurtigere, når der trimmes.
 

@@ -31,6 +31,7 @@
     anchor:'<circle cx="12" cy="5" r="2"/><path d="M12 7v14M8 10.5h8M4 14c1 9 15 9 16 0"/>',
     berth:'<path d="M4 21V9M9 21V9M2 9h10"/><path class="fill" style="fill:none" d="M12 12c4 4 7 0 10 2"/>',
     fenders:'<path d="M5 3h14M12 3v4"/><rect class="live fill" style="transform:translateY(calc((1 - var(--v,0))*-7px)) scaleY(calc(.45 + .55*var(--v,0)));transform-origin:12px 8px" x="8.5" y="7" width="7" height="14" rx="3.5"/>',
+    balance:'<path d="M12 5v14M7 20h10M12 6.5 4 8.5M12 6.5l8 2"/><path class="fill" d="M1.5 14 4 8.5 6.5 14zM17.5 14 20 8.5l2.5 5.5z"/>',
     land:'<path d="M2 19 22 13"/><path class="fill" d="M3 9h7l3 4-1 2.6-9 2.7z"/><path d="M13 14.5 19 9.5M15 7.5h7l-2 4-6 1.6z"/>',
     mooring:'<circle class="fill" cx="12" cy="13" r="5.5"/><path d="M12 7.5V4a2 2 0 1 1 3 2"/><path class="water" d="M2 20c2-1.6 4 1.6 6 0s4 1.6 6 0 4 1.6 6 0"/>'
   };
@@ -68,10 +69,14 @@
         return {state:!still?goal>v?'Sænkes':'Løftes':v>.5?'Nede':'Oppe',value:v,lit:v<.97,busy:!still,off:c.reason('rudder')};},
       press:toggle('rudderUp')},
 
-    {id:'righting',name:'Rejs båden',group:'crew',on:c=>c.model.id==='laser',
+    {id:'righting',name:'Rejs båden',group:'crew',on:c=>c.model.id==='laser'||!!c.model.wings,
       view:c=>({state:c.s.recovering?percent(clamp(c.s.recovery||0,0,1)):c.s.capsized?'Kæntret':'Oprejst',value:c.s.recovering?clamp(c.s.recovery||0,0,1):c.s.capsized?0:1,
-        lit:!!(c.s.recovering||c.s.capsized),full:c.s.recovering?'Sejleren står på sværdet og rejser båden':'Båden er kæntret'}),
+        lit:!!(c.s.recovering||c.s.capsized),full:c.s.recovering?(c.model.wings?'De to står på sværdet og rejser båden':'Sejleren står på sværdet og rejser båden'):'Båden er kæntret'}),
       status:true},
+    {id:'balance',name:'Balancehjælp',group:'crew',key:'KeyF',hint:'F',on:has('balance'),
+      view:c=>{const easy=c.env.difficulty==='easy',on=easy||c.command.balance!==false;return {state:on?'Til':'Fra',value:+on,lit:on,pressed:easy?undefined:on,off:easy?'På Let er hjælpen altid til. Vælg Svær for at slå den fra':'',
+        full:on?'Til. De to flytter sig indad, når vinden slipper':'Fra. De to bliver, hvor du sætter dem'};},
+      press:(c,p)=>p.order('balance',c.command.balance===false?null:false)},
 
     {id:'engine',name:'Motor',group:'engine',hint:'M',on:has('engine'),
       view:c=>{const o=c.command.engine,rpm=c.g.engine.rpm;return {state:o==null?rpm>50?'Stopper':'Slukket':rpm<800?'Starter':!o?'Tændt, neutral':(o>0?'Frem ':'Bak ')+percent(Math.abs(o)),lit:o!=null,off:c.reason('engine')};}},
@@ -114,6 +119,7 @@
     furl:'Forsejlet rulles ind i trin. Skift+F ruller det ud.',release:'Sejlene blafrer, og farten går af båden.',heaveTo:'Båden ligger næsten stille, mens fokken står bak.',
     vang:'Stram kickeren, så bommen holdes nede. Skift+K slækker.',traveller:'Flyt skødevognen mod styrbord. Skift+T flytter den mod bagbord.',preventer:'Sæt bomsikring på læns, så bommen ikke slår over.',
     board:'Løft sværdet i trin. Med sværdet oppe driver båden mere til siden, men glider lettere.',rudder:'Løft roret op eller sænk det. Med roret oppe kan båden næsten ikke styres.',
+    balance:'De to flytter sig indad, når vinden slipper, så båden ikke vælter. De går aldrig længere ud, end du har valgt. Slå hjælpen fra, når du selv kan holde båden.',
     engine:'M tager sejlene ned og starter motoren. ↑ og ↓ giver gas frem og bak, mellemrum er neutral, og X bremser. Q og E drejer stævnen med bovpropellen. M igen sætter sejlene, som de var.',pilot:'Autopiloten holder kursen. Rører du roret, styrer du selv.',
     anchor:'Kast eller hæv anker, når farten er under 2 knob. 8 haler 5 meter line ind, og 9 giver 5 meter mere.',berth:'Gør fast ved en bro, eller kast los.',fenders:'Sæt fendere ud, eller tag dem ind.',mooring:'Gør fast ved en bøje, eller slip den.',land:'Begynd på land med pickup og trailer. Bak ned ad rampen, og sæt båden i vandet.'
   };

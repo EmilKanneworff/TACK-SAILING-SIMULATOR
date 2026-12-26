@@ -60,6 +60,10 @@ test('a sailor who works the jib sheet himself, or has rolled the jib in, keeps 
  assert.ok(own.aback>20&&kept.aback>20,'a jib he has set and left alone is held like any other');
 });
 
+test('a self-tacking jib crosses by itself',()=>{
+ for(const side of [-1,1]){const run=tack('skiff',side,{wave:0,seconds:20,sheet:.6});assert.equal(run.s.jibHeld,undefined);assert.equal(run.s.capsized,false);assert.ok((run.s.wind.twa??0)*side>30*D,'she comes through');}
+});
+
 test('the jib is left alone when she lies head to wind or heaves to, and in the boats with wings',()=>{
  for(const {id,kind,jibArea} of sim.profiles.LIST){
   if(!jibArea)continue;
