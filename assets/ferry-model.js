@@ -213,7 +213,10 @@
     // Winch in the starboard quarter.
     metal.place(new T.CylinderGeometry(.13,.13,.34,14),'#8b9599',-5.12,1.86,1.42,Math.PI/2);for(const z of [1.22,1.62])kit.place(new T.CylinderGeometry(.21,.21,.03,16),'#6d777b',-5.12,1.86,z,Math.PI/2);kit.box(-5.12,1.50,1.42,.30,.44,.44,GREY);
     // Foredeck, trunk, bitts, windlass and the roller for the anchor.
-    const deckN=14;for(let i=0;i<deckN;i++){const a=mix(-.05,5.98,i/deckN),b=mix(-.05,5.98,(i+1)/deckN),w=Math.max(.04,Math.min(widthAt(scene,a,FORE),widthAt(scene,b,FORE))-.03);kit.box((a+b)/2,FORE-.03,0,b-a+.01,.06,w*2,DECK);}
+    // The wheelhouse has a floor of its own, a step lower.
+    const deckX=Array.from({length:15},(_,i)=>mix(-.05,5.98,i/14)).concat(.08,2.98).sort((a,b)=>a-b);
+    for(let i=1;i<deckX.length;i++){const a=deckX[i-1],b=deckX[i],w=Math.max(.04,Math.min(widthAt(scene,a,FORE),widthAt(scene,b,FORE))-.03),x=(a+b)/2;
+      if(x<.08||x>2.98)kit.box(x,FORE-.03,0,b-a+.01,.06,w*2,DECK);else for(const s of both)kit.box(x,FORE-.03,s*(w+1.34)/2,b-a+.01,.06,w-1.34,DECK);}
     slab(kit,[[3.05,-.62],[4.22,-.62],[4.22,.62],[3.05,.62]],[[3.05,-.56],[4.10,-.56],[4.10,.56],[3.05,.56]],FORE,2.42,WHITE);
     kit.box(3.62,2.44,0,.62,.04,.62,GREY);metal.box(3.33,2.48,0,.05,.05,.24,STEEL);
     metal.place(new T.CylinderGeometry(.12,.12,.34,14),'#7d878b',4.78,FORE+.24,0,Math.PI/2);kit.box(4.78,FORE+.10,0,.42,.20,.30,'#4a5357');
@@ -308,9 +311,9 @@
   }
   // The bridge as the skipper sees it. The front windows look over the desk.
   function interior(kit,metal){
-    kit.box(1.52,FORE-.02,0,2.92,.05,2.72,'#4f4a42');for(const x of [.6,1.4,2.2])kit.box(x,3.318,0,.03,.015,2.5,'#c9c3b2');
+    const floor=global.TackFerryPeople.FLOOR;kit.box(1.52,floor-.02,0,2.92,.05,2.72,'#4f4a42');for(const s of [-1,1])kit.box(1.52,(floor+FORE)/2-.02,s*1.35,2.92,FORE-floor+.02,.03,GREY);for(const x of [.6,1.4,2.2])kit.box(x,3.318,0,.03,.015,2.5,'#c9c3b2');
     // Desk: a low front and a sloping top with the instruments.
-    kit.box(2.62,FORE+.38,0,.36,.76,2.40,WOOD);kit.quad([2.41,2.36,1.20],[2.88,2.52,1.20],[2.88,2.52,-1.20],[2.41,2.36,-1.20],DARK);kit.box(2.43,2.33,0,.06,.07,2.42,WOOD);
+    kit.box(2.62,(floor+FORE+.76)/2,0,.36,FORE+.76-floor,2.40,WOOD);kit.quad([2.41,2.36,1.20],[2.88,2.52,1.20],[2.88,2.52,-1.20],[2.41,2.36,-1.20],DARK);kit.box(2.43,2.33,0,.06,.07,2.42,WOOD);
     const face=(z,w,h,c,lift=.0)=>kit.box(2.715,2.60+lift,z,.03,h,w,c,0,0,-.35);
     // Radar, chart plotter and engine gauges.
     kit.box(2.82,2.62,-.62,.16,.30,.42,'#d8d9d3',0,0,-.25);face(-.62,.34,.22,'#0c3a2c',.03);
@@ -321,19 +324,11 @@
     kit.box(2.58,2.44,-1.0,.16,.06,.20,DARK,0,0,.28);kit.rod([2.53,2.47,-1.02],[2.45,2.40,-1.12],.012,DARK,4);
     for(let i=0;i<6;i++)kit.box(2.57,2.432,.98+.04*(i-2.5),.03,.02,.022,i%3?'#d9d9d2':'#c0392b',0,0,.28);
     // Chair, bench and a lamp in the ceiling.
-    kit.box(.80,2.18,.0,.46,.09,.50,DARK);kit.box(.58,2.52,.0,.08,.62,.48,DARK,0,0,.12);metal.drum(.80,1.88,0,.045,.52,STEEL);
-    kit.box(.45,1.98,-1.08,.95,.08,.42,'#2f4a5a');kit.box(.45,1.78,-1.08,.95,.32,.38,WOOD);
+    kit.box(.80,2.18,.0,.46,.09,.50,DARK);kit.box(.58,2.52,.0,.08,.62,.48,DARK,0,0,.12);metal.drum(.80,(floor+2.14)/2,0,.045,2.14-floor,STEEL);
+    kit.box(.45,1.98,-1.08,.95,.08,.42,'#2f4a5a');kit.box(.45,(floor+1.94)/2,-1.08,.95,1.94-floor,.38,WOOD);
     kit.box(1.6,3.31,0,.30,.03,.14,'#fffbe8');
   }
   const JACKETS=['#b2503c','#33506b','#657a4e','#c39b45','#4c4a57','#8d9fa8'];
-  // The jacket is the only part drawn in pure white, so each passenger's own
-  // colour lands there and not on the face.
-  function crowdPaint(material){
-    const paint=material.clone();
-    paint.onBeforeCompile=shader=>{shader.vertexShader=shader.vertexShader.replace('#include <color_vertex>',
-      'vColor=color;\n#ifdef USE_INSTANCING_COLOR\nif(min(color.r,min(color.g,color.b))>.995)vColor*=instanceColor;\n#endif');};
-    paint.customProgramCacheKey=()=>'ferry-crowd';return paint;
-  }
   // Nobody in particular. She looks along x; the people on the quays are the same.
   const JACKET='#ffffff',LEGS='#39434a',SKIN='#d3a184',HAIR='#4d3a2c',SHOE='#23282b';
   function figure(kit,seated=false){
@@ -352,23 +347,13 @@
     kit.ball(-.008,hip+.735,0,.098,.098,.087,HAIR,12);
     return kit;
   }
-  function people(scene,material,parent,count,seated=false){
-    const T=scene.T,kit=figure(new global.SailingBoatDetails.Kit(T),seated),paint=crowdPaint(material),source=kit.build(paint);
-    const mesh=new T.InstancedMesh(source.geometry,paint,count);mesh.count=0;mesh.castShadow=true;mesh.frustumCulled=false;parent.add(mesh);
-    const tint=new T.Color();for(let i=0;i<count;i++)mesh.setColorAt(i,tint.set(JACKETS[(i*5+(seated?0:2))%JACKETS.length]).lerp(new T.Color('#fff'),.12));
-    return mesh;
-  }
-  function vehicle(scene,material){
-    const Kit=global.SailingBoatDetails.Kit,kit=new Kit(scene.T),c='#3f6f91';
+  function vehicle(scene,material,c='#3f6f91'){
+    const Kit=global.SailingBoatDetails.Kit,kit=new Kit(scene.T);
     kit.box(0,.52,0,3.4,.52,1.52,c);kit.box(-.15,1.02,0,1.85,.52,1.36,GLASS);kit.box(-.15,1.30,0,1.70,.06,1.34,c);
     for(const x of [-1.08,1.08])for(const z of [-.72,.72])kit.place(new scene.T.CylinderGeometry(.29,.29,.18,14),'#17191a',x,.29,z,Math.PI/2);
     for(const z of [-.55,.55]){kit.box(1.71,.60,z,.03,.13,.26,'#f7f3dd');kit.box(-1.71,.62,z,.03,.13,.22,'#a92a24');}
     const mesh=kit.build(material);mesh.name='ferry-car';return mesh;
   }
-  // Six on each bench, their backs to the bulwark; the others stand on deck.
-  const BENCH=12,PLACES=Array.from({length:20},(_,i)=>{const side=i%2?1:-1;
-    return i<BENCH?{x:-2.55-(i>>1)*.48,y:.42,z:side*1.42,turn:side*Math.PI/2+.22*Math.sin(i*2.4)}
-      :{x:-2.65-((i-BENCH)>>1)*.72,y:.42,z:side*.40+.08*Math.sin(i*3.1),turn:i*1.7};});
   function build(scene){
     const T=scene.T,m=scene.model,Kit=global.SailingBoatDetails.Kit;
     scene.hullMesh=shell(scene);lettering(scene);
@@ -376,17 +361,21 @@
     const gate=new Kit(T);gate.box(0,GATE.length/2,0,.07,GATE.length,GATE.half*2-.04,WHITE);gate.box(.045,GATE.length/2,0,.03,GATE.length-.08,GATE.half*2-.2,DECK);
     for(let i=1;i<6;i++)gate.box(.068,i*.25,0,.02,.04,GATE.half*2-.25,'#a8b2b2');gate.box(-.045,.93,0,.03,.09,GATE.half*2-.04,BLACK);gate.box(-.045,.70,0,.03,.08,GATE.half*2-.04,BLACK);
     const ramp=new T.Group();ramp.position.set(GATE.x,GATE.y,0);ramp.add(gate.build(paint));scene.hull.add(ramp);ramp.name='ferry-gate';
+    // The flap hangs folded on the outside while the gate is up.
+    const lip=new Kit(T),reach=global.TackFerryPeople.GATE.flap;lip.box(0,reach/2,0,.045,reach,GATE.half*2-.30,WHITE);lip.box(.028,reach/2,0,.02,reach-.06,GATE.half*2-.42,DECK);
+    const flap=lip.build(paint);flap.position.set(-.02,GATE.length,0);ramp.add(flap);
     const wires=[-1,1].map(()=>scene.mesh(new T.CylinderGeometry(.013,.013,1,5),new T.MeshStandardMaterial({color:'#4a5458',roughness:.6}),scene.hull));
     const blade=new Kit(T);blade.box(-.42,-.62,0,.85,1.24,.07,RED);blade.rod([0,.1,0],[0,.9,0],.045,'#7c8589');
     scene.rudder=new T.Group();scene.rudder.position.set(m.rudderX+.2,-.72,0);scene.rudder.add(blade.build(paint));scene.hull.add(scene.rudder);
     const screw=new Kit(T);screw.place(new T.CylinderGeometry(.09,.06,.24,10),'#a58a4c',0,0,0,0,0,Math.PI/2);
     for(let i=0;i<4;i++){const a=i*Math.PI/2;screw.box(0,.27*Math.cos(a),.27*Math.sin(a),.05,.36,.20,'#a58a4c',a,.55,0);}
     const propeller=screw.build(paint);propeller.position.set(-5.12,-1.35,0);scene.hull.add(propeller);
-    // The skipper stands at the wheel, visible through the open side door.
-    const crowd=people(scene,paint,scene.hull,20-BENCH),bench=people(scene,paint,scene.hull,BENCH,true),skipper=people(scene,paint,scene.hull,1),shore=people(scene,paint,scene.scene,20);
-    const place=new T.Object3D();place.position.set(1.72,FORE,.0);place.updateMatrix();skipper.setMatrixAt(0,place.matrix);skipper.count=1;
-    const car=vehicle(scene,paint);car.position.set(-4.0,GATE.y,0);car.visible=false;scene.hull.add(car);
+    // The skipper and the passengers are in ferry-people.js.
+    const P=global.TackFerryPeople,people=new P.People(scene,paint),skipper=P.skipper(scene);
+    const car=vehicle(scene,paint);car.position.set(-4.0,GATE.y,0);car.rotation.y=Math.PI;car.visible=false;scene.hull.add(car);
     const shoreCar=vehicle(scene,paint);shoreCar.visible=false;scene.scene.add(shoreCar);
+    const leftCar=vehicle(scene,paint);leftCar.visible=false;scene.scene.add(leftCar);
+    const coats=[car.geometry,...['#8d3a33','#c9cac4'].map(c=>vehicle(scene,paint,c).geometry)];
     const lamp=(x,y,z,color)=>{const mesh=scene.mesh(new T.SphereGeometry(.07,8,6),new T.MeshBasicMaterial({color}),scene.hull);mesh.position.set(x,y,z);mesh.visible=false;return mesh;};
     const lamps=[lamp(2.5,3.50,1.60,'#3dff8b'),lamp(2.5,3.50,-1.60,'#ff4030'),lamp(1.08,5.75,.30,'#fffbe0'),lamp(-6.1,2.05,0,'#fffbe0')];
     const beam=scene.mesh(new T.ConeGeometry(2.6,24,20,1,true),new T.MeshBasicMaterial({color:'#fff6d0',transparent:true,opacity:.09,depthWrite:false,side:T.DoubleSide,blending:T.AdditiveBlending}),scene.hull);
@@ -399,7 +388,7 @@
     const leverKit=new Kit(T);leverKit.rod([0,0,0],[0,.17,0],.011,STEEL,6);leverKit.ball(0,.18,0,.03,.03,.03,'#1b1f22',8);const lever=leverKit.build(paint);lever.position.set(2.53,2.43,.42);scene.hull.add(lever);
     // The skipper's eyes, for the camera in the wheelhouse.
     const head=new T.Object3D();head.position.set(1.18,3.16,.0);head.rotation.y=Math.PI/2;scene.hull.add(head);scene.helmPerson={head,cap:new T.Object3D(),brim:new T.Object3D(),glasses:new T.Object3D()};
-    scene.ferry={wheel,lever,skipper,effects:new global.TackFerryEffects(scene),ramp,wires,propeller,crowd,bench,shore,car,shoreCar,lamps,beam,place,shown:'',shoreShown:'',spin:0,time:0,detach:()=>{for(const item of [shore,shoreCar])scene.scene.remove(item);shore.dispose();scene.ferry.effects.dispose();}};
+    scene.ferry={wheel,lever,skipper,effects:new global.TackFerryEffects(scene),ramp,flap,wires,propeller,people,car,shoreCar,leftCar,coats,lamps,beam,spin:0,time:0,detach:()=>{scene.scene.remove(shoreCar);scene.scene.remove(leftCar);coats.forEach(g=>g.dispose());people.dispose();scene.ferry.effects.dispose();}};
     scene.boatRoot.userData.ferry=scene.ferry;
   }
   // Over to starboard the top of the wheel goes to starboard, and so does the
@@ -413,34 +402,21 @@
     f.wheel.rotation.x=f.helm/c.rudderMax*Math.PI*2;
   }
   function update(scene,s,env){
-    const f=scene.ferry,m=s.motor||{},T=scene.T,{ramp,place}=f;
+    const f=scene.ferry,m=s.motor||{},P=global.TackFerryPeople,{ramp}=f;
     scene.boatRoot.position.set(s.x,s.heave,-s.y);scene.heading.rotation.y=s.theta;scene.hull.rotation.set(s.heel,0,s.pitch||0,'ZXY');
     const dt=s.time>f.time&&s.time-f.time<.5?s.time-f.time:0;f.time=s.time;
     f.spin=(f.spin+dt*(m.shaft||0)*scene.model.propulsion.revs*Math.PI*2)%(Math.PI*2);f.propeller.rotation.x=f.spin;
     scene.rudder.rotation.y=s.rudder||0;turnWheel(f,s,dt);f.lever.rotation.z=-(m.order||0)*.75;
     // The skipper would block the view from the skipper's own eyes.
-    f.skipper.visible=scene.isRemoteActor||scene.cameraMode!==4;
+    f.skipper.group.visible=scene.isRemoteActor||scene.cameraMode!==4;P.pose(scene,f.skipper,f,s,m,dt);
     f.effects.update(scene,s,dt,env);
     // Down means a slope up to the quay, which lies above the aft deck.
-    const open=m.ramp||0;ramp.rotation.z=open*(Math.PI/2-.30);
+    const b=global.SailingFerry.nearestBerth(s),near=!!b&&b.distance<140,open=m.ramp||0;ramp.rotation.z=open*(Math.PI/2-P.slope(scene,b));f.flap.rotation.z=(1-smooth(.45,.92,open))*Math.PI*.985;
     for(const [i,side] of [-1,1].entries()){
       const a=ramp.rotation.z;scene.rod(f.wires[i],[GATE.x+.05,1.86,side*(GATE.half+.02)],[GATE.x-Math.sin(a)*1.30,GATE.y+Math.cos(a)*1.30,side*(GATE.half-.05)]);
     }
-    const key=(m.passengers||0)+'/'+!!m.car;
-    if(key!==f.shown){f.shown=key;f.car.visible=!!m.car;const aboard=Math.min(20,m.passengers||0);
-      f.bench.count=Math.min(BENCH,aboard);f.crowd.count=aboard-f.bench.count;
-      for(let i=0;i<aboard;i++){const q=PLACES[i],group=i<BENCH?f.bench:f.crowd;place.position.set(q.x,q.y,q.z);place.rotation.y=q.turn;place.updateMatrix();group.setMatrixAt(i<BENCH?i:i-BENCH,place.matrix);}
-      f.crowd.instanceMatrix.needsUpdate=f.bench.instanceMatrix.needsUpdate=true;}
     for(const lamp of f.lamps)lamp.visible=!!m.lights;f.beam.visible=!!m.searchlight;
-    const F=global.SailingFerry,b=F.nearestBerth(s),near=b&&b.distance<140;f.shore.visible=!!near;
-    if(!near){f.shoreCar.visible=false;f.shoreShown='';return;}
-    const queue=(m.waiting&&m.waiting[b.id])||F.crowd(b.id,m.trips||0),shoreKey=b.id+queue.passengers+queue.car;
-    if(shoreKey===f.shoreShown)return;f.shoreShown=shoreKey;
-    const ground=Math.max(.98,global.SailingWorld.heightAt(b.quayX,b.quayY)||0),aft=[-Math.cos(b.heading),-Math.sin(b.heading)];
-    f.shore.count=Math.min(20,queue.passengers);
-    for(let i=0;i<f.shore.count;i++){const back=2.2+Math.floor(i/4)*.8,off=(i%4-1.5)*.75+2.4;place.position.set(b.quayX+aft[0]*back-aft[1]*off,ground,-(b.quayY+aft[1]*back+aft[0]*off));place.rotation.y=i*1.3;place.updateMatrix();f.shore.setMatrixAt(i,place.matrix);}
-    f.shore.instanceMatrix.needsUpdate=true;
-    f.shoreCar.visible=!!queue.car;f.shoreCar.position.set(b.quayX+aft[0]*4.5,ground,-(b.quayY+aft[1]*4.5));f.shoreCar.rotation.y=b.heading;
+    f.people.update(s,m,b,near,ramp.rotation.z);P.car(scene,f,s,m,b,near,dt,ramp.rotation.z);
   }
   global.TackFerry={build,update,fittings,figure,FIGURE:{JACKET,LEGS,SKIN,HAIR,SHOE,JACKETS}};
 })(globalThis);
