@@ -21,7 +21,7 @@ const CAR={mass:2150,length:5.35,width:1.90,height:1.82,wheelbase:3.22,front:.92
  // What she does astern, and when the pedal is let go at a crawl.
  eager:1.3,coast:{ahead:.8,astern:1.3},creep:.32,
  // Two hands on the wheel, and how hard a driver takes a bend with and without the trailer.
- winding:30*D,unwinding:44*D,bend:{towing:3.2,alone:5.4},
+ winding:30*D,unwinding:44*D,bend:{towing:3.2,alone:5.4},cornering:3.2,
  // What the tyres of an axle give for each radian they run askew, and how
  // unwilling she is to turn.
  askew:{front:80000,rear:125000},inertia:5300,
@@ -120,6 +120,8 @@ function drive(car,ask,train,dt){
  const wade=clamp(-ground(car.x,car.y),0,1),borne=(car.wet[0]+car.wet[1])/2,drag=-Math.tanh(car.speed*20)*CAR.rolling*mass*G*(1-borne)-(CAR.drag*(train.mass?1.5:1)+500*wade+900*borne+train.drag)*car.speed*Math.abs(car.speed)-1100*borne*car.speed;
  // Pedals and gear lever. Astern waits until she stands still, and the box
  // takes a moment from one way to the other.
+ // A tap on the wheel is a correction: only a turn held for a moment slows her.
+ const way=Math.abs(ask.steer||0)>.5?Math.sign(ask.steer):0;car.turnHeld=way&&way===car.turnWay?(car.turnHeld||0)+dt:0;car.turnWay=way;
  let foot=0;car.held=false;
  if(ask.stop&&!car.park){foot=1;car.gas=0;}
  else if(car.park){car.gear=0;car.shift=0;car.gas=move(car.gas,want?.35*amount:0,dt*2.5);car.held=!!want;}
@@ -149,7 +151,10 @@ function drive(car,ask,train,dt){
  }else if(car.foot>.02&&(foot||Math.abs(car.speed)<.3)){
   const most=Math.min(car.foot*CAR.brakes,total*.97);brake(most+(car.speed>0?car.foot*train.brake:0));braking=true;used=[most*.64,most*.36];
  }else{
-  const top=car.gear<0?mix(CAR.astern,CAR.ramp,ask.slow||0):train.mass?CAR.ahead:CAR.alone,slack=car.gear<0?CAR.coast.astern:CAR.coast.ahead,pressed=car.gas>.01&&car.gear;
+  // With the wheel turned hard a driver slows down until the wheels may go all
+  // the way round, and brakes for it, as anyone does into a sharp corner.
+  const sharp=car.gear>0?smooth(.4,1.2,car.turnHeld||0):0,corner=Math.sqrt(CAR.wheelbase*(train.mass?CAR.bend.towing:CAR.bend.alone)/Math.tan(CAR.steer))*1.1;
+  const top=car.gear<0?mix(CAR.astern,CAR.ramp,ask.slow||0):mix(train.mass?CAR.ahead:CAR.alone,Math.min(train.mass?CAR.ahead:CAR.alone,corner),sharp),slack=Math.max(car.gear<0?CAR.coast.astern:CAR.coast.ahead,CAR.cornering*sharp),pressed=car.gas>.01&&car.gear;
   // With no pedal at a crawl she comes to rest. On a slope the engine lets her
   // down slowly instead of holding her.
   const aim=pressed?car.gear*top*Math.min(car.gas,amount||1)**(car.gear<0?1.8:1.15):CAR.creep*clamp(slope/mass/.6,-1,1);
