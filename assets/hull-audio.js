@@ -28,9 +28,10 @@ const HULLS={
 };
 // tone and ring: the note the hull answers with, Hz, and how long it lasts, s.
 // body, knock and spray: the hull itself, the dull blow, and the water thrown up.
+// along: the same wave meets the flat of the bottom further aft a moment later.
 const SLAPS={
  rubber:{tone:58,ring:.055,body:.35,knock:1.45,spray:.80},
- shell:{tone:126,ring:.055,body:.50,knock:.85,spray:.75},
+ shell:{tone:126,ring:.035,body:.14,knock:.38,spray:.95,along:.5},
  glass:{tone:82,ring:.10,body:.70,knock:.95,spray:.80},
  wood:{tone:104,ring:.085,body:.80,knock:1.10,spray:.75},
  carbon:{tone:68,ring:.17,body:.95,knock:.95,spray:.80},
@@ -46,7 +47,7 @@ function create(ctx,out,{noise}){
  const knock=gain(out),knockTone=filter('lowpass',170,1.3,knock),body=gain(out),shell=filter('bandpass',90,3.2,gain(body,3.4)),ring=ctx.createOscillator();noise.connect(knockTone);noise.connect(shell);ring.frequency.value=90;ring.connect(gain(body,.22));ring.start();
  const hiss=gain(out),hissTone=filter('bandpass',2400,2.4,hiss),song=gain(out),low=ctx.createOscillator(),high=ctx.createOscillator();noise.connect(hissTone);low.connect(song);high.connect(gain(song,.4));low.start();high.start();
  const k={base:new Knob(base.gain,0,.02),tone:new Knob(baseTone.frequency,undefined,.03),hiss:new Knob(hiss.gain,0,.02),hissTone:new Knob(hissTone.frequency,undefined,.02),song:new Knob(song.gain,0,.02),low:new Knob(low.frequency,300,.004),high:new Knob(high.frequency,900,.004),knock:new Knob(knock.gain,0),body:new Knob(body.gain,0)};
- const roll=Bank.dice(5107);let boat=null,force=0,struck=null,struckAt=-9,last=-1,over=false,rig=0,swim=0,gone=0,ready=false,seen=0,peak=0;
+ const roll=Bank.dice(5107);let seenState=null,boat=null,force=0,struck=null,struckAt=-9,last=-1,over=false,rig=0,swim=0,gone=0,ready=false,seen=0,peak=0;
  // A blow on the bottom. Every one is a little different.
  function slap(kind,f,t){
   const q=SLAPS[kind],h=HULLS[boat],soft=mix(.75,1.15,roll());
@@ -55,12 +56,15 @@ function create(ctx,out,{noise}){
   let n=Math.floor(roll()*WAVES.length);if(n===last)n=(n+1)%WAVES.length;last=n;
   const node=Bank.shot(ctx,WAVES[n],out,{gain:q.spray*Math.pow(f,.8)*soft,rate:h.rate*mix(1.12,.88,f)*mix(.93,1.07,roll()),pan:mix(-.3,.3,roll())});
   struck={f,node};struckAt=t;
+  // The crest runs on under her and slaps the flat aft, softer and duller.
+  if(q.along&&f>.2){const V=Math.max(1.5,Math.hypot(number(seenState?.vx),number(seenState?.vy))),later=clamp(h.long*1.4/V,.09,.35)*mix(.85,1.15,roll());
+   let m=(n+1+Math.floor(roll()*(WAVES.length-1)))%WAVES.length;Bank.shot(ctx,WAVES[m],out,{gain:q.spray*q.along*Math.pow(f,.9)*mix(.7,1.1,roll()),rate:h.rate*mix(.9,.78,f),pan:mix(-.3,.3,roll()),at:t+later});}
  }
  return {
   // The hardest blow since last time. A wave can hit and be gone between two updates.
   feel(s){const v=number(s.motor?s.motor.slam:s.foiling?s.foiling.slamSeverity:s.hydro?.slamSeverity);if(v>peak)peak=v;},
   update(s,on,waves){
-   const t=ctx.currentTime,h=HULLS[s.boatId];if(!h||!on){lap.to(0,1,.1,t);flow.to(0,1,.1,t);fast.to(0,1,.1,t);k.base.to(0,.1,t);k.hiss.to(0,.1,t);k.song.to(0,.1,t);force=0;return;}
+   const t=ctx.currentTime,h=HULLS[s.boatId];seenState=s;if(!h||!on){lap.to(0,1,.1,t);flow.to(0,1,.1,t);fast.to(0,1,.1,t);k.base.to(0,.1,t);k.hiss.to(0,.1,t);k.song.to(0,.1,t);force=0;return;}
    if(boat!==s.boatId){boat=s.boatId;over=!!s.capsized;rig=1;swim=number(s.crewSwim);gone=9;force=9;}
    const m=s.motor,flight=s.foiling,V=Math.hypot(number(s.vx),number(s.vy));
    // How much of her is in the water: a foiler's hull, or a planing bottom.
