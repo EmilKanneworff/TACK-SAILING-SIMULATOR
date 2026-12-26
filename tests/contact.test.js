@@ -119,6 +119,21 @@ test('a skiff that has run into something can be sailed off it', () => {
   }
 });
 
+test('the sailor of a windsurfer swims along a wall and round a pile, not through them', () => {
+  const c = B.get('windsurfer');
+  for (const [kind, way] of [['quay', 'slant'], ['pier', 'slant'], ['mole', 'sideways'], ['pile', 'ahead'], ['moored boat', 'sideways']]) for (const direction of [0, 90, 180, 270]) {
+    const spot = H.find('windsurfer', kind, way), env = { ...CALM, boatId: 'windsurfer', speed: 7, direction }, at = `${kind}, ${way}, wind from ${direction}`;
+    const s = sim.createBoat('windsurfer', { x: spot.x, y: spot.y, theta: spot.theta, vx: Math.cos(spot.course) * 4, vy: Math.sin(spot.course) * 4 }, env); let was = null, wet = 0, inside = 0;
+    for (let i = 0; i < 60 * 14; i++) {
+      if (i === 30) sim.board.drop(s, s.motor, 'over'); sim.stepBoat(s, BARE, env, dt); if (s.motor.act === 'sail') { was = null; continue; }
+      const b = sim.board.body(s, c), a = P.axes(s.theta), [now, ...rest] = [b.pelvis, b.chest, b.head].map(q => [s.x + q.x * a.fx + q.z * a.rx, s.y + q.x * a.fy + q.z * a.ry]); wet++;
+      if (s.motor.act !== 'climb' && [now, ...rest].some(([x, y]) => C.solidAt(x, y, .1)?.penetration > .05)) inside++;
+      if (was) assert.ok(Math.hypot(now[0] - was[0], now[1] - was[1]) < .2, `${at}: moved ${Math.hypot(now[0] - was[0], now[1] - was[1]).toFixed(2)} m in one step`); was = now;
+    }
+    assert.ok(wet > 120, `${at}: in the water`); assert.ok(inside < 20, `${at}: ${(inside / 60).toFixed(1)} s inside`);
+  }
+});
+
 test('jammed between a quay and a moored boat she can be worked loose again', () => {
   const env = { ...CALM, boatId: 'rib' };
   // Pressed into a gap that is narrower than she is.
