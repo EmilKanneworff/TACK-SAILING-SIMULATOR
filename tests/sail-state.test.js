@@ -43,8 +43,8 @@ test('the dock reef setting changes the reference geometry and sail loads on all
      }
      return area;
     }
-    // The Laser's sail is cloth and never lies flat, so its own area is measured
-    // panel by panel on the drawn mesh, however it hangs.
+    // The sails of the Laser and the Racer are cloth and never lie flat, so their own
+    // area is measured panel by panel on the drawn mesh, however they hang.
     function clothArea(mesh){
      const a=mesh.geometry.attributes.position.array,{index}=mesh.geometry;let area=0;
      for(let i=0;i<index.count;i+=3){
@@ -54,15 +54,16 @@ test('the dock reef setting changes the reference geometry and sail loads on all
      return area;
     }
     const mainPoint=scene.isCat?scene.wingPoint:scene.isYacht||scene.isFoiler?scene.mainFoilerPoint:scene.sailPoint;
-    const main=state.boatId==='laser'?clothArea(scene.sailMesh):planform((u,v)=>mainPoint.call(scene,u,v,flat));
-    const jib=state.sail.jib?planform((u,v)=>scene.jibFoilerPoint(u,v,flat)):0;
+    const net=!!SailingCloth.of(state);
+    const main=net?clothArea(scene.sailMesh):planform((u,v)=>mainPoint.call(scene,u,v,flat));
+    const jib=!state.sail.jib?0:net?clothArea(scene.jibMesh):planform((u,v)=>scene.jibFoilerPoint(u,v,flat));
 
     // Hold motion, immersion, wind and trim fixed to isolate the reef's loads.
     const model=P.configFor(state),sample=P.createState({boatId:state.boatId,x:0,y:-1500,theta:0,vx:0,vy:0,boom:.52},env);
     Object.assign(sample,{heave:0,cruiserRig:state.cruiserRig,rig:{side:1,sideBlend:1,reef:state.rig?.reef,camber:model.camber,twist:0,fill:1}});
     if(model.rigidWing)sample.wing={flap:-.12*(1-.78*(state.rig.reef??0)),jibAngle:.32,twist:0};
     const loads=P.aero(sample,env,{vx:0,vy:9,speed:9});
-    return {main,jib,physics:[state.sail.main.area,state.sail.jib?.area??0],
+    return {net,main,jib,physics:[state.sail.main.area,state.sail.jib?.area??0],
      moment:Math.abs(loads.rollMoment),weight:state.hydro.weight,sheet:state.sheet,
      shown:parseFloat(document.querySelector('#gearDials [data-dial=reef] .dial-figure').textContent.replace(',','.')),
      name:document.querySelector('#gearDials [data-dial=reef] .dial-name').textContent};
@@ -70,9 +71,9 @@ test('the dock reef setting changes the reference geometry and sail loads on all
    expect(row.physics[0],boat).toBeCloseTo(areas[level][0],6);
    expect(row.physics[1],boat).toBeCloseTo(areas[level][1],6);
    // Slack cloth in a calm is a little gathered, and is drawn from flat panels.
-   if(boat==='laser')expect(Math.abs(row.main/row.physics[0]-1),boat+' '+row.main).toBeLessThan(.03);
-   else expect(row.main,boat).toBeCloseTo(row.physics[0],3);
-   expect(row.jib,boat).toBeCloseTo(row.physics[1],3);
+   expect(row.net,boat).toBe(boat==='laser'||boat==='dinghy');
+   if(row.net)for(const [i,drawn] of [row.main,row.jib].entries())expect(Math.abs(drawn-row.physics[i]),boat+' '+drawn).toBeLessThanOrEqual(.03*row.physics[i]);
+   else{expect(row.main,boat).toBeCloseTo(row.physics[0],3);expect(row.jib,boat).toBeCloseTo(row.physics[1],3);}
    expect(row.shown,boat).toBeCloseTo(row.physics[0]+row.physics[1],boat==='laser'?1:0);
    expect(row.name,boat).toBe(boat==='ac72'?'Kraft':'Reb');
    if(previous){
@@ -235,7 +236,7 @@ test('only a sail with a net draws its narrow folds from the net',async({page})=
   const drawn=await page.evaluate(()=>{const {scene}=SAILING_GAME;scene.render();
    return ['sailMesh','jibMesh'].map(key=>scene[key]?.material).filter(m=>m?.userData.cloth).map(m=>'CLOTH_NET' in (m.defines||{}));});
   expect(drawn.length).toBeGreaterThan(0);
-  expect(new Set(drawn)).toEqual(new Set([boat==='laser']));
+  expect(new Set(drawn)).toEqual(new Set([boat!=='yacht']));
  }
  expect(errors).toEqual([]);
 });
@@ -270,8 +271,9 @@ test('a wind shift across the stern moves the boom and loads the sheet on hard',
   }
   // Cloth goes on pulling while the wind comes in over the leech, so a Laser runs
   // by the lee for about three seconds before the boom comes over. A sailor who
-  // then still sits on the old side is tipped in some seconds later.
-  const steps={laser:330};
+  // then still sits on the old side is tipped in some seconds later. On the Racer
+  // the crew hauls the boom over against the same pull, which takes four seconds.
+  const steps={laser:330,dinghy:330};
   return {soft:['laser','dinghy','yacht','ac75'].map(boat=>({boat,easy:run(boat,'easy',.15,boat==='laser'?1:2,steps[boat]),hard:run(boat,'hard',.15,boat==='laser'?1:2,steps[boat])})),
    sheeted:run('yacht','hard',.92),wing:run('ac72','hard'),laserOnEdge:run('laser','hard',.15,2,900)};
  });
