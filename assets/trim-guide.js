@@ -47,12 +47,21 @@
       let next=null;
       if(line==='extra'){const best=state.spinnaker?.ideal;if(best!=null)next={best,from:clamp(best-.07,0,1),to:clamp(best+.07,0,1),drive:1};}
       else{
-        const {P}=this,c=P.configFor(state),s=this.i?this.still:this.still=atRest(state);
+        const {P}=this,c=P.configFor(state),dear=c.cloth&&c.jibArea;
         // While the boom still swings the gap says nothing, so it is taken slowly.
         this.slack+=(slackOf(P,state,c)-this.slack)*.012;
-        for(let n=0;n<2&&this.i<=STEPS;n++,this.i++)this.row.push(tryTrim(P,s,env,c,line,this.i/STEPS,this.slack));
+        // Two sails of cloth turn each other's air, and are dear to ask. They get one trim
+        // at a time, and once there is a range to show only in every other picture. It
+        // glides towards the newest answer, so the longer wait is not seen as jumps.
+        if(dear&&this.range){
+          for(const k of ['from','to','best'])this.range[k]+=(this.goal[k]-this.range[k])*.12;
+          if(this.rest=!this.rest)return this.range;
+        }
+        const s=this.i?this.still:this.still=atRest(state),most=dear?1:2;
+        for(let n=0;n<most&&this.i<=STEPS;n++,this.i++)this.row.push(tryTrim(P,s,env,c,line,this.i/STEPS,this.slack));
         if(this.i<=STEPS)return this.range;
         next=pick(this.row);this.i=0;this.full=this.row;this.row=[];
+        if(dear&&next.drive>0){this.goal=next;return this.range||={...next};}
       }
       if(!next)return this.range;
       // Head to wind no trim pulls, and then there is nothing to show.
