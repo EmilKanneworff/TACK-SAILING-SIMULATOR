@@ -75,7 +75,7 @@
       status:true},
     {id:'balance',name:'Balancehjælp',group:'crew',key:'KeyN',hint:'N',on:has('balance'),
       view:c=>{const easy=c.env.difficulty==='easy',on=easy||c.command.balance===true;return {state:on?'Til':'Fra',value:+on,lit:on,pressed:easy?undefined:on,off:easy?'På Let er hjælpen altid til. På Svær sætter du selv vægten':'',
-        full:on?'Til. De to flytter sig selv indad, når vinden slipper':'Fra. De to bliver, hvor du sætter dem'};},
+        full:on?'Til. De to flytter sig selv indad, når vinden slipper':'Fra. De to giver sig lidt, men går aldrig et helt trin ind'};},
       press:(c,p)=>p.order('balance',c.command.balance===true?null:true)},
 
     {id:'engine',name:'Motor',group:'engine',hint:'M',on:has('engine'),
@@ -119,7 +119,7 @@
     furl:'Forsejlet rulles ind i trin. Skift+F ruller det ud.',release:'Sejlene blafrer, og farten går af båden.',heaveTo:'Båden ligger næsten stille, mens fokken står bak.',
     vang:'Stram kickeren, så bommen holdes nede. Skift+K slækker.',traveller:'Flyt skødevognen mod styrbord. Skift+T flytter den mod bagbord.',preventer:'Sæt bomsikring på læns, så bommen ikke slår over.',
     board:'Løft sværdet i trin. Med sværdet oppe driver båden mere til siden, men glider lettere.',rudder:'Løft roret op eller sænk det. Med roret oppe kan båden næsten ikke styres.',
-    balance:'På Svær sætter du selv vægten med 1, 2 og 3. Slå hjælpen til, hvis de to selv skal gå ind, når vinden slipper. De går aldrig længere ud, end du har valgt.',
+    balance:'På Svær sætter du selv vægten med 1, 2 og 3, og de to giver sig kun lidt inden for trinnet. Slå hjælpen til, hvis de to selv skal gå ind, når vinden slipper. De går aldrig længere ud, end du har valgt.',
     engine:'M tager sejlene ned og starter motoren. ↑ og ↓ giver gas frem og bak, mellemrum er neutral, og X bremser. Q drejer stævnen mod styrbord og E mod bagbord med bovpropellen. M igen sætter sejlene, som de var.',pilot:'Autopiloten holder kursen. Rører du roret, styrer du selv.',
     anchor:'Kast eller hæv anker, når farten er under 2 knob. 8 haler 5 meter line ind, og 9 giver 5 meter mere.',berth:'Gør fast ved en bro, eller kast los.',fenders:'Sæt fendere ud, eller tag dem ind.',mooring:'Gør fast ved en bøje, eller slip den.',land:'Begynd på land med pickup og trailer. Bak ned ad rampen, og sæt båden i vandet.'
   };

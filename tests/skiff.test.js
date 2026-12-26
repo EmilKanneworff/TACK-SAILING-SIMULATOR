@@ -105,11 +105,11 @@ test('the two who balance her have weight, so she lies quietly in light air', ()
   }
 });
 
-test('without the help the crew stays where it was sent', () => {
-  for (const crewPose of [1, 2, 3]) {
-    const b = launch(9, 60, { trim: .5, level: 'hard' }), at = [];
-    sail(b, 2.5, { crewPose }, (s, t) => { if (t > 1.8 && !s.capsized) at.push(s.crewPoseBlend); });
-    for (const pose of at) between(pose, crewPose - .06, crewPose + .06, 'pose ' + crewPose);
+test('without the help the crew gives a little inside the stance it was sent to, and never more', () => {
+  for (const crewPose of [1, 2, 3]) for (const knots of [6, 9, 14]) {
+    const b = launch(knots, 60, { trim: .5, level: 'hard' }), at = [];
+    sail(b, 6, { crewPose }, (s, t) => { if (t > 1.8 && !s.capsized) at.push(s.crewPoseBlend); });
+    for (const pose of at) between(pose, Math.max(1, crewPose - .72), crewPose + .03, `pose ${crewPose} in ${knots} knots`);
   }
 });
 
