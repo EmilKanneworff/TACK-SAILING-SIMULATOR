@@ -550,12 +550,12 @@
   const streets=port.radius>200&&g.TackTownStreets?.reach(port);
   const quay=new Set();for(const [a,b] of island.quays||[])for(let i=a;i<=b;i++)quay.add(island.points[i].x+':'+island.points[i].y);
   const shore=new Set(island.points.map(p=>p.x+':'+p.y));
-  const positions=[],uvs=[],indices=[],known=new Map();
+  const positions=[],uvs=[],indices=[],known=new Map(),landing=g.TackFerryLanding?.of(port);let sunk=false;
   const vertex=([x,y])=>{
-   const key=x+':'+y;if(known.has(key))return known.get(key);
+   const place=x+':'+y,key=sunk?place+':':place;if(known.has(key))return known.get(key);
    const r=Math.hypot(x-port.cx,y-port.cy);
    // Dip below the ordinary terrain at natural shores and at the outer rim.
-   const h=quay.has(key)?port.deck:shore.has(key)?-.35:heightAt(x,y)<.02?quayside(x,y)?port.deck:-.35:streets&&r<reach-8?g.SailingTown.height(x,y)-.05*(streets(x-port.cx,y-port.cy)<3.2):heightAt(x,y);
+   const h=sunk?landing.floor(x,y):quay.has(place)?port.deck:shore.has(place)?-.35:heightAt(x,y)<.02?quayside(x,y)?port.deck:-.35:streets&&r<reach-8?g.SailingTown.height(x,y)-.05*(streets(x-port.cx,y-port.cy)<3.2):heightAt(x,y);
    positions.push(x,r>reach-2.5?h-.9:h,-y);uvs.push((x-port.cx)/(2*port.radius+16)+.5,(y-port.cy)/(2*port.radius+16)+.5);
    known.set(key,known.size);return known.size-1;
   };
@@ -593,7 +593,7 @@
    const p=face.map(i=>[island.points[i].x,island.points[i].y]);
    if(Math.max(...p.map(q=>q[0]))<port.cx-reach||Math.min(...p.map(q=>q[0]))>port.cx+reach||Math.max(...p.map(q=>q[1]))<port.cy-reach||Math.min(...p.map(q=>q[1]))>port.cy+reach)continue;
    if((p[1][0]-p[0][0])*(p[2][1]-p[0][1])-(p[1][1]-p[0][1])*(p[2][0]-p[0][0])<0)p.reverse();
-   const part=clip(p);for(let i=2;i<part.length;i++)divide(part[0],part[i-1],part[i]);
+   const part=clip(p);for(const {poly,low} of landing&&part.length>2?landing.split(part):[{poly:part,low:false}]){sunk=low;for(let i=2;i<poly.length;i++)divide(poly[0],poly[i-1],poly[i]);}
   }
   const geometry=new T.BufferGeometry();
   geometry.setAttribute('position',new T.Float32BufferAttribute(positions,3));geometry.setAttribute('uv',new T.Float32BufferAttribute(uvs,2));
@@ -700,7 +700,7 @@
     for(const o of [-.25,.25])out.spar(p(o,-.4,.14),p(o,deck+.05,.14),.07,'#c9b23a');for(let k=0;k<4;k++)out.spar(p(-.25,.1+k*.32,.14),p(.25,.1+k*.32,.14),.05,'#c9b23a');
    }
    for(let run=22;run<len-2;run+=54){const q=at(run/len,deck,-1.7);if(onSlip(q))continue;out.box(...q,.1,1.5,.1,angle,'#e6e4da');out.box(q[0],q[1]+.85,q[2],.72,.72,.12,angle,'#c9432c');out.box(q[0],q[1]+1.07,q[2],.28,.28,.14,angle,'#e6e4da');}
-   if(port.id==='faaborg-havn')for(let run=5;run<len-1;run+=5.5){const q=at(run/len,.25,.17);out.box(...q,.75,.75,.26,angle,'#212325');}
+   if(port.id==='faaborg-havn')for(let run=5;run<len-1;run+=5.5){const q=at(run/len,.25,.17);if(!g.TackFerryLanding?.within(q[0],-q[2]))out.box(...q,.75,.75,.26,angle,'#212325');}
   }
   for(const [id,stone,path,,closed] of port.docks){
    if(stone||closed)continue;
@@ -731,6 +731,7 @@
 
   // Vertical quay faces along exactly the edges used for collision.
   let area=0;island.points.forEach((p,i)=>{const q=island.points[(i+1)%island.points.length];area+=p.x*q.y-q.x*p.y;});
+  const landing=g.TackFerryLanding?.of(port);landing?.sides(face=>solid.face(face,'#a09b90',CELL.concrete),(x,y)=>inPolygon(island.points,x,y));
   const quays=[],revetment=(x,y)=>(F.revetments||[]).some(([a,b,u,v])=>{const d=Math.hypot(u-a,v-b),t=((x-a)*(u-a)+(y-b)*(v-b))/d;return t>-3&&t<d+3&&Math.abs((x-a)*(v-b)-(y-b)*(u-a))/d<3;});
   for(const [from,to] of island.quays||[])for(let i=from+1;i<=to;i++){
    let a=island.points[i-1],b=island.points[i];
@@ -741,11 +742,12 @@
    const at=(t,h,out=0)=>[a.x+dx*t+dy/len*out,h,-(a.y+dy*t-dx/len*out)],skip=revetment((a.x+b.x)/2-cx,(a.y+b.y)/2-cy);
    quays.push({at,len,angle,skip,i,n});
    for(let k=0;k<n;k++){
-    solid.face([at(k/n,-3),at((k+1)/n,-3),at((k+1)/n,deck),at(k/n,deck)],town?'#8f8a7e':'#99958a',town?CELL.stone:CELL.concrete);
+    for(const [u,v,h,o] of landing?landing.wall(a,b,k/n,(k+1)/n):[[k/n,(k+1)/n,deck,deck]])solid.face([at(u,-3),at(v,-3),at(v,o),at(u,h)],town?'#8f8a7e':'#99958a',town?CELL.stone:CELL.concrete);
     if(skip)solid.face([at(k/n,-1.6,2.3),at((k+1)/n,-1.6,2.3),at((k+1)/n,deck+.1,-.5),at(k/n,deck+.1,-.5)],'#a59d92',CELL.rubble);
    }
    // The kerb is open where the slipway goes down through it.
-   for(const [p,q] of g.SailingSlipway?.opening(a,b)||[[a,b]]){
+   // So it is at the ramp for the ferry.
+   for(const [p,q] of (g.SailingSlipway?.opening(a,b)||[[a,b]]).flatMap(run=>landing?landing.open(...run):[run])){
     const run=Math.hypot(q.x-p.x,q.y-p.y),mid=Math.hypot((p.x+q.x)/2-a.x,(p.y+q.y)/2-a.y)/len;
     solid.box(...at(mid,deck-.14,-.12),run+.1,.36,.34,angle,town?'#a79d88':'#bdb8ab',CELL.concrete);
    }
@@ -813,7 +815,7 @@
    for(const {x,y,height,angle,what} of world.mooringsOf(port.id))if(what==='bollard'){out.box(x,height-.34,-y,.34,.46,.34,angle,'#2c3032');out.box(x,height+.06,-y,.5,.12,.5,angle,'#2c3032');}
     else if(what==='ring')out.box(x,height-.05,-y,.30,.07,.10,angle,'#2c3032');
    for(const {at,len,angle,skip,i,n} of quays){
-    if(!skip)for(let k=0;k<=n;k++)if(!town||k%2===0){const p=at(k/n,-3,.1);out.box(...p,.24,3+deck-(town?.25:.1),.22,angle,wood);}
+    if(!skip)for(let k=0;k<=n;k++)if(!town||k%2===0){const p=at(k/n,-3,.1),q=at(k/n,0,-.05);out.box(...p,.24,3+(landing?.within(q[0],-q[2])?landing.floor(q[0],-q[2])-.12:deck-(town?.25:.1)),.22,angle,wood);}
     for(let run=lamp;run<len;run+=32){
      const p=at(run/len,deck,-3.4),q=at(run/len,deck+5.3,-2.2);if(heightAt(p[0],-p[2])<.6||houses.some(([x,y,d])=>Math.hypot(cx+x-p[0],cy+y+p[2])<d-2))continue;
      stands(p[0],-p[2],0,.12,.12);
