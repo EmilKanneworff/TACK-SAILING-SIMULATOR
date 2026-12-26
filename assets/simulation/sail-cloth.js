@@ -42,6 +42,7 @@ const SETUP={
  air:.50,            // share of density x chord that has to move with the cloth (a stiff plate drags pi/4, short folds less)
  stretch:60e3,       // N/m along the threads (estimate: polyester sailcloth has 175e3, seams and crimp give more)
  shear:8e3,          // N/m on the bias (estimate)
+ narrow:0,           // m: where the sail is narrower than this the threads on the bias, which then lie along the leech, are softer
  slack:120,          // N/m left when a thread is pushed together (estimate)
  bend:.04,           // N m of bending stiffness across the folds (estimate)
  batten:.45,         // N m where the battens lie (estimate)
@@ -93,7 +94,7 @@ const RACER_MAIN={...SETUP,carry:1,most:35,
  boomSpring:120e3,kicker:[-.30,-.05,.45],sheetTop:[-.36,1],sheetDrop:1.2,sheetEnd:600e3,sheetSpring:250e3,
  grip:.9,stallEdge:.30,stallLoad:.33}; // as the two above, tuned on polar, heel and helm
 const RACER_JIB={...SETUP,carry:1,most:35,
- cloth:.32,stretch:300e3,shear:20e3,slack:400,bend:.15,batten:12,crease:.3,
+ cloth:.32,stretch:300e3,shear:20e3,narrow:2,slack:400,bend:.15,batten:12,crease:.3,
  depth:.11,cutTwist:6*DEG,cutBend:.10,
  mastTip:6100,       // N/m: a stay of 12.2 m with a pull of 14 kN, sagging in a curve
  mastMass:5,mastDamping:40,
@@ -208,9 +209,9 @@ function restLengths(net,c,chi,small=net.small??1/net.cut.rate,tall=net.tall??1)
  net.mast=mast+net.mass[HEAD]*net.psi[ROWS]*net.psi[ROWS];
  for(let n=0;n<NODES;n++)net.free[n]=net.mass[n]>0?1/net.mass[n]:0;
  for(let j=0;j<ROWS;j++)net.free[j*WIDE]=0;net.free[HEAD]=0;
- const {free}=net,tight=1/(h2*S.shear*.5);
+ const {free}=net;
  for(let j=0;j<ROWS-1;j++)for(let i=0;i<COLS;i++){
-  const n=j*WIDE+i,a=free[n]+free[n+WIDE+1],b=free[n+1]+free[n+WIDE];
+  const wide=S.narrow?Math.min(1,cut.width(heights[j+1])*chi/S.narrow):1,tight=1/(h2*S.shear*.5*wide*wide),n=j*WIDE+i,a=free[n]+free[n+WIDE+1],b=free[n+1]+free[n+WIDE];
   net.riseTight[n]=1/(a+tight);net.riseSlack[n]=1/(a+net.slackGive);net.fallTight[n]=1/(b+tight);net.fallSlack[n]=1/(b+net.slackGive);
  }
  return net;
