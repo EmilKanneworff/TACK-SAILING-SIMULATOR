@@ -57,7 +57,7 @@ for(const id of ['faaborg-havn','dyreborg-havn','bjorno-havn'])test('passengers 
         p.copy(q.at).applyMatrix4(local);const aboard=p.x>G.x&&Math.abs(p.z)<2.1,dry=inland(q.at.x,-q.at.z);
         if(aboard)out.sunk=Math.max(out.sunk,.42-p.y);
         else if(p.x>G.x-2.1&&Math.abs(p.z)<1.2){if((s.motor.ramp||0)<.5)out.left++;}
-        else if(dry)out.sunk=Math.max(out.sunk,SailingWorld.shownHeight(q.at.x,-q.at.z)-q.at.y);else out.wet++;
+        else if(dry)out.sunk=Math.max(out.sunk,TackFerryPeople.ground(q.at.x,q.at.z)-q.at.y);else out.wet++;
       }
     }
     done();return {...out,aboard:s.motor.passengers};
@@ -70,27 +70,44 @@ for(const id of ['faaborg-havn','dyreborg-havn','bjorno-havn'])test('passengers 
 test('the gate rests on the quay, and one car leaves before the next backs on board',async({page})=>{
   test.setTimeout(240000);await page.goto(game);await page.waitForFunction(()=>window.SAILING_GAME);await page.evaluate(alongside);
   const result=await page.evaluate(()=>SailingFerry.berths().map(({id})=>{
-    const {s,b,actor,step,f,done}=visit(id,{passengers:0,car:true,trips:1,lastPort:'another'}),G=TackFerryPeople.GATE,end=new THREE.Vector3(),out={id,rest:0,close:99,jump:0,sunk:0,wet:0,seen:0};let was={};
+    const {s,b,actor,step,f,done}=visit(id,{passengers:0,car:true,trips:1,lastPort:'another'}),G=TackFerryPeople.GATE,inland=(x,y)=>SailingWorld.heightAt(x,y)>.5,end=new THREE.Vector3(),out={id,rest:0,close:99,jump:0,sunk:0,wet:0,seen:0};let was={};
     // The room between two cars, from the corners and sides of one to the other.
     const reach=(a,b)=>{const inv=b.matrixWorld.clone().invert();let least=9;for(let k=0;k<=8;k++)for(const z of [-.81,.81])for(const [x,w] of [[-1.72+3.44*k/8,z],[z>0?1.72:-1.72,-.81+1.62*k/8]]){const p=new THREE.Vector3(x,0,w).applyMatrix4(a.matrixWorld).applyMatrix4(inv),u=Math.abs(p.x)-1.72,v=Math.abs(p.z)-.81;least=Math.min(least,u>0&&v>0?Math.hypot(u,v):Math.max(u,v));}return least;};
     const gap=(a,b)=>{a.updateMatrixWorld(true);b.updateMatrixWorld(true);return Math.min(reach(a,b),reach(b,a));};
     for(let i=0;i<60*45;i++){
       const t=i/60;step();if(t<9.5)continue;
-      actor.hull.updateMatrixWorld(true);end.set(0,G.flap,0).applyMatrix4(f.flap.matrixWorld);out.rest=Math.max(out.rest,Math.abs(end.y-SailingWorld.shownHeight(end.x,-end.z)));
+      actor.hull.updateMatrixWorld(true);end.set(0,G.flap,0).applyMatrix4(f.flap.matrixWorld);out.rest=Math.max(out.rest,Math.abs(end.y-TackFerryPeople.ground(end.x,end.z)));
       const shown=[f.shoreCar,f.leftCar].filter(c=>c.visible);if(f.leftCar.visible)out.seen++;
       if(shown.length===2)out.close=Math.min(out.close,gap(...shown));
       for(const c of shown){
         const w=was[c.uuid];if(w&&i-w.i===1)out.jump=Math.max(out.jump,w.p.distanceTo(c.position));was[c.uuid]={i,p:c.position.clone()};
-        const h=SailingWorld.shownHeight(c.position.x,-c.position.z),l=c.position.clone().applyMatrix4(actor.hull.matrixWorld.clone().invert());if(l.x<G.x-3.4){if(h<.9)out.wet++;else out.sunk=Math.max(out.sunk,h-c.position.y);}
+        // Both pairs of wheels are on the ground, also over the top of the ramp.
+        c.updateMatrixWorld(true);for(const u of [-1.08,1.08]){const p=c.localToWorld(new THREE.Vector3(u,0,0)),h=TackFerryPeople.ground(p.x,p.z);if(p.clone().applyMatrix4(actor.hull.matrixWorld.clone().invert()).x<G.x-2.2){if(!inland(p.x,-p.z))out.wet++;else out.sunk=Math.max(out.sunk,h-p.y);}}
       }
     }
     out.aboard=s.motor.car&&f.car.visible&&!f.shoreCar.visible;done();return out;
   }));
   console.log(JSON.stringify(result));
   for(const r of result){
-    expect(r.rest,r.id).toBeLessThan(.10);expect(r.close,r.id).toBeGreaterThan(.4);expect(r.jump,r.id).toBeLessThan(.12);expect(r.sunk,r.id).toBeLessThan(.12);
+    expect(r.rest,r.id).toBeLessThan(.10);expect(r.close,r.id).toBeGreaterThan(.4);expect(r.jump,r.id).toBeLessThan(.12);expect(r.sunk,r.id).toBeLessThan(.06);
     expect(r.wet,r.id).toBe(0);expect(r.seen,r.id).toBeGreaterThan(200);expect(r.aboard,r.id).toBe(true);
   }
+});
+
+test('the ramp in the quay is drawn where people and cars walk, in one line with the gate',async({page})=>{
+  await page.goto(game);await page.waitForFunction(()=>window.SAILING_GAME);await page.evaluate(alongside);
+  const result=await page.evaluate(()=>SailingFerry.berths().map(({id})=>{
+    const port=SeaChart.ports.find(p=>p.id===id),{s,b,actor,step,f,done}=visit(id,{passengers:5,lastPort:id}),group=new THREE.Group(),built=TackHarbourModel.build(THREE,port,1),ray=new THREE.Raycaster();
+    for(const m of [...built.parts,built.middle(),built.small(),built.streets?.()].flat())if(m?.isObject3D)group.add(m);group.updateMatrixWorld(true);
+    const drawn=(x,z)=>{ray.set(new THREE.Vector3(x,5,z),new THREE.Vector3(0,-1,0));return ray.intersectObject(group,true).find(h=>h.point.y<1.7)?.point.y??-9;};
+    let off=0,through=9;for(let back=.13;back<5;back+=.1)for(const z of [-.83,.03,.87]){const p=TackFerryPeople.ashore(b,back,z);if(SailingWorld.heightAt(p.x,-p.z)>.9)off=Math.max(off,Math.abs(drawn(p.x,p.z)-p.y));}
+    for(let i=0;i<60*11;i++)step();actor.hull.updateMatrixWorld(true);
+    // All the way from the hinge the gate lies over the edge and the ramp.
+    const q=new THREE.Vector3();for(const z of [-1,0,1]){for(let y=.6;y<1.5;y+=.05){q.set(0,y,z).applyMatrix4(f.ramp.matrixWorld);const h=drawn(q.x,q.z);if(h>0)through=Math.min(through,q.y-h);}for(let y=0;y<.5;y+=.05){q.set(0,y,z).applyMatrix4(f.flap.matrixWorld);through=Math.min(through,q.y-drawn(q.x,q.z));}}
+    const turn=(Math.PI/2-f.ramp.rotation.z)*180/Math.PI;done();return {id,off,through,turn};
+  }));
+  console.log(JSON.stringify(result));
+  for(const r of result){expect(r.off,r.id).toBeLessThan(.12);expect(r.through,r.id).toBeGreaterThan(-.03);expect(r.turn,r.id).toBeLessThan(27);}
 });
 
 test('the ways on the quays keep clear of houses, lamps and edges',async({page})=>{
@@ -98,6 +115,7 @@ test('the ways on the quays keep clear of houses, lamps and edges',async({page})
   const result=await page.evaluate(()=>Object.entries(TackFerryPeople.QUAYS).map(([id,ways])=>{
     const port=SeaChart.ports.find(p=>p.id===id),b={id,...port.ferryBerth},boxes=[],M=TackHarbourModel;
     M.record(port);const built=M.build(THREE,port,1);built.middle();built.small();for(const [x,y,a,l,w] of M.recorded())boxes.push([x+port.cx,y+port.cy,a,l,w]);
+    for(const m of SailingWorld.mooringsOf(id))if(m.what==='bollard')boxes.push([m.x,m.y,m.angle,.25,.25]);
     for(const [,,,,a,...rest] of [...port.buildings,...port.town])for(let n=0;n+3<rest.length;n+=4)boxes.push([rest[n]+port.cx,rest[n+1]+port.cy,a,rest[n+2]/2,rest[n+3]/2]);
     const land=SailingWorld.ISLANDS.find(i=>i.id===SailingWorld.sample(port.cx,port.cy).island).points;
     const free=(x,y)=>{
