@@ -408,7 +408,7 @@ and application hashes so results can be matched to this deliverable.
 .intro-difficulty select{min-height:44px}
 .intro-difficulty small{flex-basis:100%;color:#36565b}
 @media(min-width:851px){.lever-mode .sailing-dock{display:grid;grid-template-columns:minmax(0,1.18fr) minmax(0,.87fr) minmax(374px,1.25fr)!important}}
-@media(min-width:851px) and (max-width:1240px){.lever-mode .sailing-dock{grid-template-columns:minmax(0,1fr) minmax(400px,1.6fr)!important}}.lever-mode .sailing-dock .dock-navigation{min-width:0}
+@media(min-width:851px) and (max-width:1100px){.lever-mode .sailing-dock{grid-template-columns:minmax(0,1fr) minmax(400px,1.6fr)!important}}.lever-mode .sailing-dock .dock-navigation{min-width:0}
 .lever-mode .trim-card>.card-heading,.lever-mode #foreAftControls{display:none!important}
 body:not(.craft-mode) .craft-help,.craft-mode #help .modal>:not(.close,.craft-help){display:none}
 .boat-picker .boat-options{grid-template-columns:repeat(4,minmax(0,1fr))}
@@ -912,6 +912,7 @@ body:not(.craft-mode) .craft-help,.craft-mode #help .modal>:not(.close,.craft-he
 <script src="assets/landmark-houses.js"></script>
 <script src="assets/kanalvej.js"></script>
 <script src="assets/town-streets.js"></script>
+<script src="assets/ferry-landing.js"></script>
 <script src="assets/harbour-model.js"></script>
 <script src="assets/harbours.js"></script>
 <script src="assets/archipelago-relief.js"></script>
@@ -1507,6 +1508,7 @@ if(typeof module!=='undefined'&&module.exports)module.exports=SailingMap;
 <script src="assets/trim-guide.js"></script>
 <script src="assets/helm-view.js"></script>
 <script src="assets/craft-kit.js"></script>
+<script src="assets/ferry-people.js"></script>
 <script src="assets/fast-water.js"></script>
 <script src="assets/rib-model.js"></script>
 <script src="assets/jetski-rider.js"></script>
@@ -7188,8 +7190,10 @@ function bind(){
     const limit=Math.max(42,Math.floor(mapBottom-mapTop-2*edge))+'px';
     if(vars.getPropertyValue('--map-limit')!==limit)vars.setProperty('--map-limit',limit);
     const camera=world.camera;
-    if(touchLayout.matches&&dock.height){
-      const width=$('sea').clientWidth,height=$('sea').clientHeight,offset=Math.round(dock.height*.46),view=camera.view;
+    // A dock in two rows would cover the hull, so the picture moves up with it.
+    const lift=Math.round(touchLayout.matches?dock.height*.46:Math.max(0,dock.height-205)*.8);
+    if(lift){
+      const width=$('sea').clientWidth,height=$('sea').clientHeight,offset=lift,view=camera.view;
       if(!view?.enabled||view.fullWidth!==width||view.fullHeight!==height||view.offsetY!==offset){
         camera.setViewOffset(width,height,0,offset,width,height);
         lastRenderAt=0;
