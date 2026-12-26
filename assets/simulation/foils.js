@@ -713,6 +713,14 @@ function autoFoils(s,controls,env,dt,m,hull,sail,water){
  }
  const armTargets={port:f.raisedSide===-1?c.foilUpAngle:0,starboard:f.raisedSide===1?c.foilUpAngle:0};
  for(const side of [-1,1]){const key=side<0?'port':'starboard',a=s.foils[key];a.targetArm=s.recovering?0:armTargets[key];const desiredRate=clamp((a.targetArm-a.arm)*1.6,-c.foilArmRate,c.foilArmRate),oldRate=a.armRate;a.armRate=move(a.armRate,desiredRate,c.foilArmAcceleration*dt);a.armAcceleration=(a.armRate-oldRate)/(dt||1);a.arm+=a.armRate*dt;if(a.arm<0||a.arm>c.foilUpAngle){a.arm=clamp(a.arm,0,c.foilUpAngle);a.armRate=0;}a.deployment=1-a.arm/c.foilUpAngle;}
+ {
+  // Height before roll: what the windward foil cannot pull down, the lee foil
+  // and rudder stop lifting (same rule as the catamaran's).
+  let excess=0,lifting=0;
+  for(const key of ['port','starboard','rudder']){const rudder=key==='rudder',low=rudder?c.rudderFlapMin:c.foilFlapMin,high=rudder?c.rudderFlapMax:c.foilFlapMax;
+   s.foils[key].parts.forEach((part,i)=>{const want=wingRequests[key][i];excess+=foilFlapTarget(part,want,low,high,part.flap).force-want;lifting+=Math.max(0,want);});}
+  if(excess>0&&lifting>0){const share=1-Math.min(1,excess/lifting);for(const key in wingRequests)wingRequests[key]=wingRequests[key].map(load=>load>0?load*share:load);}
+ }
  for(const key of ['port','starboard','rudder']){
   const a=s.foils[key],rudder=key==='rudder',low=rudder?c.rudderFlapMin:c.foilFlapMin,high=rudder?c.rudderFlapMax:c.foilFlapMax;
   const oldInner=a.flapInner??a.flap,oldOuter=a.flapOuter??a.flap,budget=(rudder?c.rudderFlapRate:c.foilFlapRate)*dt;

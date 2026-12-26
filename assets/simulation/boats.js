@@ -253,7 +253,7 @@
    boomInertia:820,boomDamping:3300,gybeTorqueCoefficient:.7,
    foilHingeX:.55,foilHingeY:.75,foilHingeZ:1.9,foilDrop:3.8,foilOutreach:2.7,foilCant:22*D,
    foilSpan:4.5,foilArea:2.0,foilDownAngle:0,foilUpAngle:1.30,foilArmRate:.70,foilArmAcceleration:1.2,
-   foilFlapMin:-10*D,foilFlapMax:17*D,foilFlapRate:22*D,foilDifferentialMax:3*D,foilIncidence:0,
+   foilFlapMin:-10*D,foilFlapMax:17*D,foilFlapRate:45*D,foilDifferentialMax:3*D,foilIncidence:0,
    foilLiftSlope:5.6,foilCLMax:1.10,foilAttachedLimit:.80,foilProfileCD:.0065,foilInducedCD:.030,foilPlateCD:1.20,
    foilStallStart:14*D,foilStallEnd:25*D,foilStrutArea:.95,foilStrutCD:.004,
    foilVentDepth:-.14,foilVentDrag:.022,foilVentLoss:.60,foilVentOnset:.45,foilVentRecovery:2.4,
@@ -275,7 +275,7 @@
    // v10: coordinated finite-actuator flight crew. The load observer trims
    // steady moments; faster attitude loops leave short disturbances intact.
    flightHeight:.68,flightPitch:1.5*D,pitchKp:3.3,pitchKd:2.6,rollKp:3.8,rollKd:2.8,
-   foilTrimLoadTime:.45,flightHeightRateGain:1.2,flightVerticalRateGain:1.65,flightClimbRate:.95,flightDescentRate:.85,
+   foilTrimLoadTime:.12,flightHeightRateGain:1.2,flightVerticalRateGain:1.65,flightClimbRate:.95,flightDescentRate:.85,
    flightBankGain:.36,flightBankLimit:1.5*D,flightTurnHeightReduction:.30,flightClimbPitchGain:.012,flightRollAccelLimit:.95,flightPitchAccelLimit:.70,foilStrutVentCoupling:.70,
    helmFlightInitialFraction:.66,helmFlightGrowthSeconds:.14,
    // The windward foil comes up once it carries less than this share of the lift.
