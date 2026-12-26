@@ -179,11 +179,13 @@ class RoomSimulation {
     P.advanceSea(world,active,fixedDt);
     Sim.runStreams([...this.boats.values()],fixedDt);
     const before = new Map();
+    // Every boat meets the lees the others left a step ago, whoever goes first.
+    const lees = [...this.boats].flatMap(([id,state])=>Sim.cloth.lees([state]).map(lee=>({ id, ...lee })));
     for (const [id,state] of this.boats) {
       const player = players.get(id);
       const control = player.ws && now-player.inputAt<700 ? player.control : neutral(player.control);
       before.set(id,{ x:state.x,y:state.y,theta:state.theta,heel:state.heel,pitch:state.pitch,capsized:state.capsized,recovering:state.recovering });
-      Sim.stepFleetBoat(state,control,{...active,ironsHelp:control.ironsHelp,helmHold:control.helmHold!==false,controlRate:control.controlRate,
+      Sim.stepFleetBoat(state,control,{...active,lee:lees.filter(lee=>lee.id!==id),ironsHelp:control.ironsHelp,helmHold:control.helmHold!==false,controlRate:control.controlRate,
         controlSensitivity:control.controlSensitivity,motionDamping:control.motionDamping,marks:this.model?.buoys},fixedDt,world,now);
       if (player.lastSeq>=0) this.acks[id] = player.lastSeq;
       const race = this.races.get(id);

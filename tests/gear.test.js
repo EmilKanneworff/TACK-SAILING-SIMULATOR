@@ -168,12 +168,17 @@ test('the anchor holds with a long line, and drags with a short one in a hard wi
   assert.ok(swung.line.length > 4 && swung.line.at(-1).height > 0);
 });
 
-test('an anchored Laser stays upright in 15 m/s with the sail down, or let go with the crew to windward', () => {
+test('an anchored Laser stays upright in 15 m/s with the sail down, and in 13 m/s let go with the crew to windward', () => {
   const asks = { nede: { ...bare, crewPose: 1 }, sluppet: { crewPose: 2, crew: 1, release: true } };
+  // Loose cloth flogs. In 15 m/s it pulls to leeward with an eighth of the wind's
+  // pressure on its area, about 250 Nm, and jerks the mast from side to side. That
+  // is more than a sailor amidships can hold and as much as one on the side deck
+  // can. So he sits out until the sail is down, and moves over as the boat swings.
+  const down = { ...bare, crewPose: 2, crew: 1 };
   for (const [name, { release, ...ask }] of Object.entries(asks)) for (const difficulty of ['hard', 'easy']) {
-    const boat = launch('laser', 15, { ...anchorage, theta: heading(35) });
+    const boat = launch('laser', name === 'nede' ? 15 : 13, { ...anchorage, theta: heading(35) });
     let most = 0;
-    sail(boat, 90, { ...ask, difficulty, gear: { anchor: true, release } }, s => { assert.ok(!s.capsized, name + ' ' + difficulty); most = Math.max(most, Math.abs(s.heel) / D); });
+    sail(boat, 90, (s, t) => ({ ...(name === 'nede' && t < 8 ? down : ask), ...(release && { crew: P.windwardCrewSide(s.wind) || 0 }), difficulty, gear: { anchor: true, release } }), s => { assert.ok(!s.capsized, name + ' ' + difficulty); most = Math.max(most, Math.abs(s.heel) / D); });
     assert.ok(most < 30, name + ' ' + most);
   }
 });
@@ -608,7 +613,10 @@ test('every boat that can moor is hauled square to the jetty, and only swings a 
     // out past her hull and lies against one of them. A Laser is only as long as
     // the piles are apart, and her low sides swing in under the planks.
     const most = { ac72: 6, laser: 1.5 }[id] || 1;
-    assert.ok(Math.abs(calm.mean) < most && calm.high - calm.low < 1.5, id + ' lies ' + calm.mean.toFixed(2) + ' degrees askew ' + JSON.stringify(calm));
+    // Her sail cannot come down here, and as cloth it pulls and lets go in the light
+    // wind: she swings up to 1.8 degrees for a minute at a time, and then lies still.
+    const swings = id === 'laser' ? 2 : 1.5;
+    assert.ok(Math.abs(calm.mean) < most && calm.high - calm.low < swings, id + ' lies ' + calm.mean.toFixed(2) + ' degrees askew ' + JSON.stringify(calm));
     if (id !== 'yacht' && id !== 'dinghy') continue;
     const gusty = lie(6, .6, 80), swing = gusty.high - gusty.low;
     assert.ok(swing > .02 && swing < 4 && Math.abs(gusty.mean) < 1.5, id + ' swings ' + JSON.stringify(gusty));
@@ -710,7 +718,10 @@ test('letting go stops and rights her, and the old trim comes back', () => {
     // Ten tonnes of yacht carry their way longer than a dinghy does.
     sail(boat, id === 'yacht' ? 25 : 14, s => ({ ...ask(s), gear: { release: true } }));
     assert.equal(boat.s.sheet, 0);
-    assert.ok(boat.s.sail.main.luff > .6, id + ' blafrer ' + boat.s.sail.main.luff);
+    // Cloth that flogs takes the wind for a moment at every beat, so ask for a second.
+    let luff = 0;
+    sail(boat, 1, s => { luff += s.sail.main.luff / 60; return { ...ask(s), gear: { release: true } }; });
+    assert.ok(luff > .6, id + ' blafrer ' + luff);
     assert.ok(way(boat.s).ahead < before * .6, id);
     if (id !== 'laser') assert.ok(Math.abs(boat.s.heel) < heel * .6, id);
     sail(boat, 10, ask);
@@ -824,11 +835,16 @@ test('a snapshot in the middle of a movement carries on exactly, and a new boat 
     const boat = launch(id, 6, { ...anchorage, theta: heading(40) });
     sail(boat, 7, { gear: everything });
     const copy = { env: boat.env, s: structuredClone(boat.s) };
+    // The Laser's cloth is not in the snapshot. The boat that takes it over keeps
+    // the cloth it had itself at that moment, as the game does online.
+    const cloth = twin => { if (sim.cloth.has(boat.s)) sim.cloth.give(twin, sim.cloth.copy(sim.cloth.of(boat.s))); };
+    cloth(copy.s);
     sail(boat, 6, { gear: everything });
     sail(copy, 6, { gear: everything });
     assert.deepEqual([copy.s.x, copy.s.y, copy.s.theta, copy.s.heel, copy.s.gear], [boat.s.x, boat.s.y, boat.s.theta, boat.s.heel, boat.s.gear], id);
     // Rounded as on the wire, it stays within a hand's breadth.
     const sent = { env: boat.env, s: JSON.parse(JSON.stringify(boat.s, (key, v) => typeof v === 'number' ? Math.round(v * 1e6) / 1e6 : v)) };
+    cloth(sent.s);
     sail(boat, 2, { gear: everything }); sail(sent, 2, { gear: everything });
     assert.ok(Math.hypot(sent.s.x - boat.s.x, sent.s.y - boat.s.y) < .05, id);
     assert.deepEqual(Gear.orders(boat.s), everything);
