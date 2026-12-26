@@ -177,6 +177,7 @@ function prepare(s,c,control,dt){
   m.rider.on=m.act!=='fall';
  }
  if(m.act==='fall'||m.act==='swim'||m.act==='climb')waterwork(s,c,m,dt,aws,hard);else legs(s,c,m,dt,way);
+ if(m.asideX||m.asideY||s.crewJoints?.wants)giveWay(s,m,dt);
  m.heelAim=m.act==='sail'?clamp((s.rudder||0)/c.rudderMax,-1,1)*17*D*smooth(4,8,way)+m.bow*5*D:0;
  return m;
 }
@@ -696,6 +697,16 @@ function flying(s,c,m,still){
  const f=frame(m.rig),fore=boomAt(c,f,Math.min(.34,c.sail.boom*.2),m.lee),aft=boomAt(c,f,Math.min(.92,c.sail.boom*.5),m.lee);
  return blend(blend(standing(c,stood(m),1),W.pose(s,c,m,m.lee<0?[fore,aft]:[aft,fore]),smooth(0,.14,F.t)),p,afloat);
 }
+// By a quay or a pile he lies in the water next to it, not inside it. The pose
+// tells where he ought to be, and he is taken there at the pace of a swimmer.
+function besideWall(s,m,p){
+ const C=m.act==='climb'?{wade:()=>null}:root.SailingContact;if(!C)return p;const a=root.SailPhysics.axes(s.theta),x=(p.pelvis.x+p.chest.x)/2,z=(p.pelvis.z+p.chest.z)/2,at={x:s.x+x*a.fx+z*a.rx,y:s.y+x*a.fy+z*a.ry},to=C.wade(at.x,at.y,.45),u=m.asideX||0,v=m.asideY||0;
+ return {...u||v?moved(p,V(u*a.fx+v*a.fy,0,u*a.rx+v*a.ry)):p,wants:to?{x:to.x-at.x,y:to.y-at.y}:null};
+}
+function giveWay(s,m,dt){
+ const to=m.act!=='climb'&&s.crewJoints?.wants,x=(to?.x||0)-(m.asideX||0),y=(to?.y||0)-(m.asideY||0),far=Math.hypot(x,y);if(!far)return;
+ const k=Math.min(1,2.2*dt/far);m.asideX=(m.asideX||0)+x*k;m.asideY=(m.asideY||0)+y*k;
+}
 function moved(p,d){const o={...p};for(const k of POINTS)o[k]=plus(p[k],d);for(const k of PAIRS)o[k]=p[k].map(q=>plus(q,d));return o;}
 function floating(s,c,m){
  const r=m.rig,f=frame(r),W=m.act==='fall'?m.rider.side:-m.lee,B=c.sail.boom;let t=m.since;
@@ -758,7 +769,8 @@ function body(s,c){
   p=going(s,c,m);
  }else if(m.act==='fall')p=blend(standing(c,stood(m),1),floating(s,c,m),smooth(.1,1,m.since/FALL));
  else p=floating(s,c,m);
- const seen=m.fly&&(m.act==='fall'||m.act==='swim')?flying(s,c,m,m.act==='fall'?floating(s,c,m):p):p;
+ let seen=m.fly&&(m.act==='fall'||m.act==='swim')?flying(s,c,m,m.act==='fall'?floating(s,c,m):p):p;
+ if(m.act==='fall'||m.act==='swim'||m.act==='climb'&&(m.asideX||m.asideY))seen=besideWall(s,m,seen);
  const r=m.rig,f=frame(r),mid=(a,b)=>between(a,b,.5),{pelvis,chest,head,hips,knees,feet,shoulders,elbows,hands}=p,person=c.crewMass-c.sail.rig,segments=[{mass:27,p:mid(pelvis,chest)},{mass:8,p:pelvis},{mass:6,p:head}];
  for(let i=0;i<2;i++)segments.push({mass:8,p:mid(hips[i],knees[i])},{mass:4,p:mid(knees[i],feet[i])},{mass:1,p:feet[i]},{mass:2,p:mid(shoulders[i],elbows[i])},{mass:1.5,p:mid(elbows[i],hands[i])},{mass:.5,p:hands[i]});
  for(const v of segments)v.mass*=person/78;
@@ -773,7 +785,7 @@ function body(s,c){
 function tween(a,b,t){
  if(!a?.rig||!b?.rig||a.act!==b.act)return b;
  const rig={...b.rig};for(const k in rig)rig[k]=k==='sheet'?wrap(a.rig[k]+wrap(b.rig[k]-a.rig[k])*t):mix(a.rig[k],b.rig[k],t);
- const m={...b,rig,fly:Falls().between(a.fly,b.fly,t)};for(const k of ['teeter','since','lean','leg','bend','nod','back','shift','sway','step','poise','strap','near','lift','pump','breath'])if(Number.isFinite(a[k])&&(k!=='since'||b[k]>=a[k]))m[k]=mix(a[k],b[k],t);
+ const m={...b,rig,fly:Falls().between(a.fly,b.fly,t)};for(const k of ['teeter','since','lean','leg','bend','nod','back','shift','sway','step','poise','strap','near','lift','pump','breath','asideX','asideY'])if(Number.isFinite(a[k])&&(k!=='since'||b[k]>=a[k]))m[k]=mix(a[k],b[k],t);
  return m;
 }
 root.SailingBoard={create,finish,between:tween,drop,prepare,forces,hull,body,frame,press,section,onRig,centre,grip,leverFor,hook,STANCE,HANG,FALL,TIMES:{TACK,GYBE,FALL,ROUND,READY,LIFT,CLIMB,HAUL,QUICK},MOVES};

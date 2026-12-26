@@ -133,6 +133,10 @@ function drawnWorld(sim, root = path.join(__dirname, '../..')) {
     }
     const w = c.waterBlades;
     if (w && !c.sailboard) for (const [blade, part, offsets] of [[w.board, 'keel', [0]], [w.rudder, 'rudder', c.rudderOffsets || [0]]]) for (const z of offsets) for (let k = 0; k <= 4; k++) for (const e of [-.5, .5]) points.push({ x: blade.x + e * blade.chord * (1 - k * .05), y: blade.root + (blade.tip - blade.root) * k / 4, z, part });
+    // Wings are whole panels from the gunwale out to the rail.
+    if (c.wings) for (let k = 0; k <= 12; k++) for (const v of [.4, .7, 1]) for (const s of [-1, 1]) { const q = c.wings; points.push({ x: q.from + (q.to - q.from) * k / 12, y: q.low + q.rise * v, z: s * (q.inner + (q.outer - q.inner) * v), part: 'wing' }); }
+    // The pole ahead of the bow.
+    if (c.wings) for (let k = 0; k <= 8; k++) points.push({ x: c.stemHead.x + (c.gennakerTackX - c.stemHead.x) * k / 8, y: c.stemHead.y + (c.gennakerTackY - c.stemHead.y) * k / 8, z: 0, part: 'sprit' });
     if (c.kind !== 'motor') for (let k = 0; k <= 24; k++) points.push({ x: c.mastX, y: c.deckY + (c.mastTop - c.deckY) * k / 24, z: 0, part: 'mast' });
     skins.set(id, points); return points;
   }
@@ -146,6 +150,24 @@ function drawnWorld(sim, root = path.join(__dirname, '../..')) {
     const [u, up, v] = f.out(x, y, z); if (up > c.deckY || u < c.hullSections[0][0] || u > c.hullSections.at(-1)[0]) return 0;
     let best = 0; for (const o of c.hullOffsets || [0]) { const half = halfAt(c, u, up); if (half > Math.abs(v - o)) best = Math.max(best, Math.min(half - Math.abs(v - o), u - c.hullSections[0][0], c.hullSections.at(-1)[0] - u)); }
     return best;
+  }
+  // The corner of a block at a height. A mole is narrower higher up, and its
+  // corners stand further in.
+  function at(solid, [u, v], z) {
+    const w = -(u - solid.x) * Math.sin(solid.angle || 0) + (v - solid.y) * Math.cos(solid.angle || 0), k = solid.narrow ? Math.sign(w) * solid.narrow * (z + 2) : 0;
+    return [u + k * Math.sin(solid.angle || 0), v - k * Math.cos(solid.angle || 0)];
+  }
+  // How far a post, or the corner of a block, stands in under the edge of a wing
+  // and up through it. A low thing that only just reaches it is not far in.
+  function inWing(c, f, x, y, low, high, r = 0) {
+    const q = c.wings; if (!q) return 0; const z0 = f.s.heave || 0, a = f.out(x, y, z0), b = f.out(x, y, z0 + 1), k = q.rise / (q.outer - q.inner); let most = 0;
+    // An upright line meets the plane of each panel in one place.
+    for (const s of [-1, 1]) {
+      const run = b[1] - a[1] - k * s * (b[2] - a[2]); if (Math.abs(run) < 1e-6) continue;
+      const t = (q.low + k * (s * a[2] - q.inner) - a[1]) / run, z = z0 + t, u = a[0] + t * (b[0] - a[0]), side = s * (a[2] + t * (b[2] - a[2]));
+      if (side > q.inner && z > low && z < high) most = Math.max(most, Math.min(q.outer - side + r, u - q.from + r, q.to - u + r, high - z));
+    }
+    return most;
   }
   // The deepest overlap of a boat with everything drawn: how far, what and which part.
   function overlap(s, except) {
@@ -161,11 +183,12 @@ function drawnWorld(sim, root = path.join(__dirname, '../..')) {
     }
     for (const solid of list) {
       if (solid.face || except?.(solid) || solid.afloat || Math.hypot(solid.x - s.x, solid.y - s.y) > solid.reach + reach) continue;
-      for (const [x, y, z, p] of points) if (z > solid.low && z < solid.high) note(depth(solid, x, y, z), solid.what, p.part, x, y, z);
+      for (const [x, y, z, p] of points) if (z > solid.low && z < solid.high) { const d = depth(solid, x, y, z); note(p.part === 'wing' ? Math.min(d, solid.high - z) : d, solid.what, p.part, x, y, z); }
       if (solid.r) for (let z = Math.max(solid.low, -.6); z < Math.min(solid.high, 2); z += .15) { const d = inHull(c, f, solid.x, solid.y, z); if (d) note(d + solid.r, solid.what, 'hull', solid.x, solid.y, z); }
-      else if (solid.ring && !solid.face) for (const [u, v] of solid.ring) for (let z = Math.max(solid.low, -.5) + .02; z < Math.min(solid.high, 2); z += .12) {
-        // A mole is narrower higher up, and its corners stand further in.
-        const w = -(u - solid.x) * Math.sin(solid.angle || 0) + (v - solid.y) * Math.cos(solid.angle || 0), k = solid.narrow ? Math.sign(w) * solid.narrow * (z + 2) : 0, x = u + k * Math.sin(solid.angle || 0), y = v - k * Math.cos(solid.angle || 0);
+      if (solid.r) { const d = inWing(c, f, solid.x, solid.y, solid.low, solid.high, solid.r); if (d) note(d, solid.what, 'wing', solid.x, solid.y, solid.high); }
+      else if (c.wings && solid.ring && !solid.face) for (const q of solid.ring) { const [x, y] = at(solid, q, (s.heave || 0) + c.wings.low), d = inWing(c, f, x, y, solid.low, solid.high); if (d) note(d, solid.what, 'wing', x, y, solid.high); }
+      if (solid.ring && !solid.face) for (const [u, v] of solid.ring) for (let z = Math.max(solid.low, -.5) + .02; z < Math.min(solid.high, 2); z += .12) {
+        const [x, y] = at(solid, [u, v], z);
         const d = inHull(c, f, x, y, z); if (d) note(d, solid.what, 'hull', x, y, z);
       }
     }
