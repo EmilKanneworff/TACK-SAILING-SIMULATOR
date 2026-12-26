@@ -1,4 +1,5 @@
-/* Draws the Laser's sail, mast and boom from the net of cloth the physics moves.
+/* Draws sails, mast and boom from the nets of cloth the physics moves: the Laser's
+ * sail, and the Racer's mainsail and jib.
  * Nothing here is made up along the way: a fold, a bent mast or a lifted boom on
  * screen is a fold, a bend or a lift in the net. Low quality draws the same net
  * with a coarser surface. */
@@ -18,9 +19,18 @@ function mix(n,t){
  for(let k=0;k<4;k++)put(i-1+k,w[k]);
  return out;
 }
+// The same up the sail, by the share of its luff. Under a square head the cloth
+// has a corner, so there the rows are joined by straight lines.
+function mixUp(cut,v){
+ const corner=cut.heights[ROWS-1],n=ROWS-1;if(cut.heights===K.HEIGHT)return mix(ROWS,v);
+ const out=new Float64Array(ROWS+1);
+ if(v>corner){const q=clamp((v-corner)/(1-corner),0,1);out[n]=1-q;out[ROWS]=q;}else out.set(mix(n,v/corner));
+ return out;
+}
 class SailView{
- constructor(scene){
-  this.scene=scene;this.net=null;this.grids=new Map();this.spots=new Map();this.point=scene.V(0,0,0);
+ // The view of a mainsail has the jib's as its `front`.
+ constructor(scene,jib=false){
+  this.scene=scene;this.net=null;this.cut=K.cutOf(scene.model,jib?'jib':'main');this.front=!jib&&scene.model.jibArea?new SailView(scene,true):null;this.grids=new Map();this.spots=new Map();this.point=scene.V(0,0,0);
   this.x=new Float64Array(NODES);this.y=new Float64Array(NODES);this.z=new Float64Array(NODES);
   // Which way the cloth faces at every node. The head has one for each column.
   this.face=[0,1,2].map(()=>new Float64Array(NODES+COLS));
@@ -32,18 +42,25 @@ class SailView{
  // Take over the net at a moment between its last two steps. A boat without
  // a net of its own, such as a friend's, gets one that follows what is known.
  read(s,env,dt,still){
-  const seen=K.seen(s)||this.follow(s,env,dt,still),t=seen.net,part=seen.part,{was}=t;this.net=t;
+  const seen=K.seen(s)||this.follow(s,env,dt,still);this.take(seen.net,seen.part);
+  if(this.front)this.front.take(seen.net.jib,seen.part);
+ }
+ take(t,part){
+  const {was,cut}=t;this.net=t;
   for(let k=0;k<NODES;k++){
    this.x[k]=was[k]+(t.x[k]-was[k])*part;
    this.y[k]=was[k+NODES]+(t.y[k]-was[k+NODES])*part;
    this.z[k]=was[k+2*NODES]+(t.z[k]-was[k+2*NODES])*part;
   }
-  const c=t.config;
-  this.lean=t.net.lean[ROWS];this.aft=c.mastX-this.lean-this.x[HEAD];this.out=this.z[HEAD];
-  this.boom=Math.atan2(this.z[CLEW],c.mastX-this.x[CLEW]);
-  this.rise=this.y[CLEW]-c.boomY;
-  // The part of a struck sail that is rolled up lies on the mast.
-  if(t.furl<1)for(let j=0;j<ROWS;j++)for(let i=1,l=j*WIDE;i<WIDE;i++){
+  // The bend of the masthead, also when the sail is reefed and hangs lower.
+  const high=t.net.psi[ROWS]||1;
+  this.lean=t.net.lean[ROWS];this.aft=(cut.x-this.lean-this.x[HEAD])/high;this.out=this.z[HEAD]/high;
+  this.boom=Math.atan2(this.z[CLEW],cut.x-this.x[CLEW]);
+  this.rise=this.y[CLEW]-cut.y;
+  // The part of a struck sail that is rolled up lies on the mast, or on the stay.
+  // A mainsail that comes down lies on the boom.
+  if(t.furl<1&&cut.lowers)for(let n=WIDE;n<NODES;n++){const l=n===HEAD?0:n%WIDE;this.x[n]=this.x[l]+(this.x[n]-this.x[l])*t.furl;this.y[n]=this.y[l]+(this.y[n]-this.y[l])*t.furl;this.z[n]=this.z[l]+(this.z[n]-this.z[l])*t.furl;}
+  else if(t.furl<1)for(let j=0;j<ROWS;j++)for(let i=1,l=j*WIDE;i<WIDE;i++){
    const n=l+i;this.x[n]=this.x[l]+(this.x[n]-this.x[l])*t.furl;this.y[n]=this.y[l]+(this.y[n]-this.y[l])*t.furl;this.z[n]=this.z[l]+(this.z[n]-this.z[l])*t.furl;
   }
   this.reach=t.net.clewReach;
@@ -63,17 +80,19 @@ class SailView{
  spot(u,v){
   const key=Math.round(u*1e5)*2e5+Math.round(v*1e5);let spot=this.spots.get(key);
   if(!spot){
-   const a=mix(COLS,u),b=mix(ROWS,v),share=new Map();
+   const a=mix(COLS,u),b=mixUp(this.cut,v),share=new Map();
    for(let j=0;j<=ROWS;j++)for(let i=0;i<WIDE;i++){const f=b[j]*a[i],n=j===ROWS?HEAD:j*WIDE+i;if(f)share.set(n,(share.get(n)||0)+f);}
    spot={n:Uint8Array.from(share.keys()),w:Float64Array.from(share.values())};
    this.spots.set(key,spot);
   }
   return spot;
  }
+ // How far up the sail line j of `rows` runs. One of them meets the corner of a square head.
+ shareOf(j,rows){const corner=this.cut.heights[ROWS-1];return this.cut.heights===K.HEIGHT?j/rows:j===rows?1:corner*j/(rows-1);}
  weights(rows,cols){
   const key=rows*100+cols;let g=this.grids.get(key);
   if(!g){
-   g={up:Array.from({length:rows+1},(_,j)=>mix(ROWS,j/rows)),along:Array.from({length:cols+1},(_,i)=>{const w=mix(COLS,i/cols),first=w.findIndex(v=>v);let last=COLS;while(!w[last])last--;return {first,share:w.slice(first,last+1)};})};
+   g={up:Array.from({length:rows+1},(_,j)=>mixUp(this.cut,this.shareOf(j,rows))),along:Array.from({length:cols+1},(_,i)=>{const w=mix(COLS,i/cols),first=w.findIndex(v=>v);let last=COLS;while(!w[last])last--;return {first,share:w.slice(first,last+1)};})};
    this.grids.set(key,g);
   }
   return g;
@@ -140,7 +159,7 @@ class SailView{
  }
  // The mast leans and bends from the gooseneck up, in the shape of its own tubes.
  mastAt(y,to=this.scene.V(0,0,0)){
-  const m=this.scene.model,v=(y-m.boomY)/m.sailLuff,k=K.bent(v);
+  const m=this.scene.model,v=(y-m.boomY)/m.sailLuff,k=this.cut.psi(Math.max(0,v));
   return to.set(m.mastX-this.lean*Math.max(0,v)-this.aft*k,y,this.out*k);
  }
  // A place on the boom, `along` metres from the gooseneck.
@@ -148,17 +167,53 @@ class SailView{
   const m=this.scene.model,tilt=Math.asin(clamp(this.rise/this.reach,-.6,.6)),flat=along*Math.cos(tilt);
   return to.set(m.mastX-flat*Math.cos(this.boom),m.boomY+along*Math.sin(tilt)-below,flat*Math.sin(this.boom));
  }
+ // Hang the net on its mesh, and tell the cloth how its narrow folds run.
+ dress(mesh,s,dt,load){
+  this.scene.fitSailGrid(mesh);this.fill(mesh);
+  this.foldsOf(s.wind?.aws||0,Math.min(.1,Math.max(0,dt||0)));
+  const cloth=mesh.material.userData.cloth;
+  if(cloth){cloth.state.value.set(this.slack,this.beat,this.run*FOLD,load);cloth.folds.value.set(this.steep);}
+ }
+ // The boom swings and lifts with the clew.
+ swing(pivot){pivot.rotation.set(0,this.boom,-Math.asin(clamp(this.rise/this.reach,-.6,.6)),'YZX');}
+ // Up the leech from the clew to the head, and down the luff.
+ outline(line){
+  const edge=line.geometry.attributes.position,n=edge.count,half=Math.ceil(n/2);
+  for(let i=0;i<n;i++){const up=i<half,p=this.at(up?1:0,up?this.shareOf(i,half-1):this.shareOf(n-1-i,n-half-1));edge.setXYZ(i,p.x,p.y,p.z);}
+  edge.needsUpdate=true;
+ }
+ // A place on the jib's stay: along her luff while she is set, else straight.
+ stayAt(v,to=this.scene.V(0,0,0)){
+  const {front}=this,m=this.scene.model;
+  if(!front.net.away&&front.net.net.tall===1)return front.at(0,v,to);
+  const top=this.mastAt(m.jibHeadY),x=top.x+m.jibHeadX-m.mastX;
+  return to.set(m.jibTackX+(x-m.jibTackX)*v,m.jibTackY+(top.y-m.jibTackY)*v,top.z*v);
+ }
+ // The two sheets of the jib: from the clew to the car they run through, and on to
+ // the winch. The one to windward lies slack round the front of the mast.
+ jibSheets(lines,winch){
+  const {front,scene}=this,{net}=front,m=scene.model,clew=front.at(1,0,scene.V(0,0,0)),floor=m.deckY+.03;
+  const side=net.fast||Math.sign(clew.z)||1,mast=this.mastAt(clew.y);
+  for(let i=0;i<2;i++){
+   const own=i?1:-1,lead=side===own,car=scene.V(net.car||m.mastX+.1,m.deckY+.05,own*(net.wide||.9)),turn=scene.V(mast.x+.17,clew.y-.1,0),path=[clew];
+   if(clew.z*own<0&&clew.x<turn.x)path.push(turn);
+   path.push(car);
+   let long=0;for(let k=1;k<path.length;k++)long+=path[k].distanceTo(path[k-1]);
+   const spare=lead?Math.max(0,net.line-long):.5,out=[],parts=path.length-1;
+   for(let k=0;k<parts;k++){
+    const a=path[k],b=path[k+1],n=parts===1?10:5,drop=SailView.hang(a.distanceTo(b),spare/parts);
+    for(let q=0;q<n;q++){const f=q/n,p=a.clone().lerp(b,f);p.y=Math.max(Math.min(p.y,floor),p.y-drop*4*f*(1-f));out.push(p);}
+   }
+   out.push(car,scene.V(winch.x,winch.y,own*winch.z));scene.updateLine(lines[i],out);
+  }
+ }
  update(s,env,dt){
   this.read(s,env,dt);
   const {scene}=this,m=scene.model,deck=m.deckY,top=scene.rig.mastTop,parts=scene.mast.length;
-  scene.boomPivot.rotation.set(0,this.boom,-Math.asin(clamp(this.rise/this.reach,-.6,.6)),'YZX');
+  this.swing(scene.boomPivot);
   let from=this.mastAt(deck);
   for(let i=0;i<parts;i++){const to=this.mastAt(deck+(top-deck)*(i+1)/parts);scene.rod(scene.mast[i],from,to);from=to;}
-  scene.fitSailGrid(scene.sailMesh);this.fill(scene.sailMesh);
-  const load=clamp(s.sail?.load||0,0,1);
-  this.foldsOf(s.wind?.aws||0,Math.min(.1,Math.max(0,dt||0)));
-  const cloth=scene.sailMesh.material.userData.cloth;
-  if(cloth){cloth.state.value.set(this.slack,this.beat,this.run*FOLD,load);cloth.folds.value.set(this.steep);}
+  this.dress(scene.sailMesh,s,dt,clamp(s.sail?.load||0,0,1));
   for(const batten of scene.sportBattens||[]){
    const a=batten.line.geometry.attributes.position,start=batten.start??.035;
    for(let i=0;i<17;i++){const p=this.at(start+(1-start)*.98*i/16,batten.v);a.setXYZ(i,p.x,p.y,p.z+.003);}
@@ -173,8 +228,9 @@ class SailView{
    chord.y=0;chord.normalize();
    scene.updateTelltale(t,point,s,.27,chord);
   }
-  if(global.SailForces.on&&!scene.isRemoteActor)(this.forces||=new global.SailForces(this)).update(this.net,s,env);
+  this.debug(s,env);
  }
+ debug(s,env){if(global.SailForces.on&&!this.scene.isRemoteActor)(this.forces||=new global.SailForces(this)).update(this.net,s,env);}
  // How far a rope hangs below a straight line when it is `spare` metres too long.
  static hang(length,spare){return Math.sqrt(Math.max(0,.375*length*spare));}
 }

@@ -1599,6 +1599,7 @@ if(typeof module!=='undefined'&&module.exports)module.exports=SailingMap;
 'use strict';
 const TAU=Math.PI*2, clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
 const FOIL_ARM_RING=Array.from({length:12},(_,j)=>[Math.cos(j/12*TAU),Math.sin(j/12*TAU)]);
+const SWEEP=.45; // m that the Racer's spreaders point aft, so the leech of a hard-sheeted jib goes clear of them (estimate)
 const {FIRST_PERSON_CAMERA}=global.SailingSettings;
 const VIEW_DISTANCE=8000, WATER_RADIUS=11000, REMOTE_BOAT_RANGE=1850;
 // Light that comes back up out of the water, per unit of light from the sky.
@@ -3901,11 +3902,12 @@ class SailingScene {
       this.mast=[];for(let i=0;i<16;i++){const a=deck+(this.rig.mastTop-deck)*i/16,b=deck+(this.rig.mastTop-deck)*(i+1)/16;const part=this.cylinder([this.mastX,a,0],[this.mastX,b,0],.10*(1-i/35),m.racingYacht?dark:mat.metal,this.hull);part.castShadow=true;this.mast.push(part);}
     }
     this.boomPivot=new T.Group();this.boomPivot.position.set(this.mastX,this.rig.boomY,0);this.hull.add(this.boomPivot);this.boom=this.cylinder([.015,0,0],[-this.rig.boomLength,0,0],.075,dark,this.boomPivot);this.boom.castShadow=true;
+    if(m.cloth)this.sailView=new global.SailView(this);
     this.sailRows=32;this.sailCols=22;this.sailMesh=this.makeSailGrid(this.sailRows,this.sailCols,new T.MeshPhysicalMaterial({map:this.yachtSailTexture(),bumpMap:this.detailTexture('cloth'),bumpScale:.002,color:'#f4f6f8',side:T.DoubleSide,roughness:.72}));this.jibMesh=this.makeSailGrid(28,20,new T.MeshPhysicalMaterial({map:this.yachtSailTexture(true),bumpMap:this.detailTexture('cloth'),bumpScale:.0016,color:'#f4f6f8',side:T.DoubleSide,roughness:.70}));
-    this.sailEdge=this.line(Array.from({length:67},()=>[0,0,0]),'#8a9b9d',this.hull,.65);this.jibEdge=this.line(Array.from({length:59},()=>[0,0,0]),'#8a9b9d',this.hull,.65);this.mainBattens=[];for(const v of [.22,.43,.64,.82])this.mainBattens.push({v,line:this.line(Array.from({length:17},()=>[0,0,0]),'#a3acab',this.hull,.7)});
+    this.sailEdge=this.line(Array.from({length:67},()=>[0,0,0]),'#8a9b9d',this.hull,.65);this.jibEdge=this.line(Array.from({length:59},()=>[0,0,0]),'#8a9b9d',this.hull,.65);this.mainBattens=[];for(const v of m.cloth?this.sailView.cut.battens.map(j=>this.sailView.cut.heights[j]):[.22,.43,.64,.82])this.mainBattens.push({v,line:this.line(Array.from({length:17},()=>[0,0,0]),'#a3acab',this.hull,.7)});
     // The cruiser leads her sheets through blocks and cars, the racer straight.
     const points=n=>Array.from({length:n},()=>[0,0,0]),leads=m.racingYacht?2:4;
-    this.forestay=this.line([[0,0,0],[0,0,0]],'#49656e',this.hull);this.backstay=this.line(points(3),'#596e75',this.hull);this.backstay.visible=!m.racingYacht;this.shrouds=[];for(const side of [-1,1]){this.shrouds.push(this.line([[0,0,0],[0,0,0],[0,0,0]],'#6b8189',this.hull));if(m.racingYacht)this.cylinder([this.mastX,this.rig.mastTop*.53,0],[this.mastX-.18,this.rig.mastTop*.53,side*m.beam*.36],.035,mat.metal,this.hull);}
+    this.forestay=this.line([[0,0,0],[0,0,0]],'#49656e',this.hull);this.backstay=this.line(points(3),'#596e75',this.hull);this.backstay.visible=!m.racingYacht;this.shrouds=[];for(const side of [-1,1]){this.shrouds.push(this.line([[0,0,0],[0,0,0],[0,0,0]],'#6b8189',this.hull));if(m.racingYacht)this.cylinder([this.mastX,this.rig.mastTop*.53,0],[this.mastX-SWEEP,this.rig.mastTop*.53,side*m.beam*.36],.035,mat.metal,this.hull);}
     this.mainSheet=this.line(points(leads),'#b34d43',this.hull);this.sheetTail=this.line([[0,0,0],[0,0,0],[0,0,0]],'#d16048',this.hull,.85);this.vang=this.line([[0,0,0],[0,0,0]],'#c6b078',this.hull);this.jibSheets=[-1,1].map(()=>this.line(points(leads),'#469a85',this.hull));
     this.telltales=[];for(const jib of [false,true])for(const v of [.35,.66])for(const side of [-1,1])this.telltales.push({jib,v,side,line:this.line(Array.from({length:9},()=>[0,0,0]),side<0?'#d97352':'#2bb6a7',this.hull)});
     if(m.extraSails){
@@ -3926,8 +3928,12 @@ class SailingScene {
     const logo=document.createElement('canvas');logo.width=512;logo.height=128;const q=logo.getContext('2d');q.fillStyle=m.racingYacht?'#d7e5df':'#4b545a';q.font='500 60px Arial';q.fillText(m.racingYacht?'RACER 32':'TACK 43',20,90,472);const labelTexture=new T.CanvasTexture(logo);labelTexture.colorSpace=T.SRGBColorSpace;const label=this.mesh(new T.PlaneGeometry(...(m.racingYacht?[1.35,.34]:[.84,.21])),new T.MeshBasicMaterial({map:labelTexture,transparent:true,depthWrite:false,side:T.DoubleSide}),this.hull);if(m.racingYacht)label.position.set(m.hullSections[0][0]-.014,this.cockpitFor().floorY-.12,0);else{label.position.set(-5.375,deck-.42,.16);label.rotation.set(0,0,0);label.rotation.order='YXZ';label.rotation.x=-.27;}
     label.rotation.y=-Math.PI/2;
   }
-  updateYachtBoat(s,env){
-    const m=this.model,deck=m.deckY,c=this.cockpitFor();this.boatRoot.position.set(s.x,s.heave,-s.y);this.heading.rotation.y=s.theta;this.hull.rotation.set(s.heel,0,s.pitch||0,'ZXY');this.boomPivot.rotation.y=s.boom;
+  // The nets of cloth that this boat's sails are drawn from, if they are such.
+  clothView(jib){return this.isYacht&&this.model.cloth?jib?this.sailView.front:this.sailView:null;}
+  updateYachtBoat(s,env,dt){
+    const m=this.model,deck=m.deckY,c=this.cockpitFor();this.boatRoot.position.set(s.x,s.heave,-s.y);this.heading.rotation.y=s.theta;this.hull.rotation.set(s.heel,0,s.pitch||0,'ZXY');
+    const cloth=this.clothView(false);
+    if(cloth){this.clothStep=dt;cloth.read(s,env,dt);cloth.swing(this.boomPivot);}else this.boomPivot.rotation.y=s.boom;
     for(const pivot of this.yachtRudders)pivot.rotation.y=s.rudder;
     if(this.racerTiller)this.racerTiller.rotation.y=s.rudder;
     else this.helmWheel.rotation.x=s.rudder*3.3;
@@ -3936,23 +3942,24 @@ class SailingScene {
     this.jibMesh.visible=this.jibEdge.visible=jibUp;
     this.updateSailGrid(this.sailMesh,s,false);
     if(jibUp)this.updateSailGrid(this.jibMesh,s,true);
-    for(const [line,jib] of [[this.sailEdge,false],[this.jibEdge,true]]){if(jib&&!jibUp)continue;const p=line.geometry.attributes.position.array,n=p.length/3,half=Math.ceil(n/2);for(let i=0;i<n;i++){const u=i<half?1:0,v=i<half?i/(half-1):(n-1-i)/(n-half-1),q=jib?this.jibFoilerPoint(u,v,s):this.mainFoilerPoint(u,v,s);p[i*3]=q.x;p[i*3+1]=q.y;p[i*3+2]=q.z;}line.geometry.attributes.position.needsUpdate=true;}
+    for(const [line,jib] of [[this.sailEdge,false],[this.jibEdge,true]]){if(jib&&!jibUp)continue;if(cloth){this.clothView(jib).outline(line);continue;}const p=line.geometry.attributes.position.array,n=p.length/3,half=Math.ceil(n/2);for(let i=0;i<n;i++){const u=i<half?1:0,v=i<half?i/(half-1):(n-1-i)/(n-half-1),q=jib?this.jibFoilerPoint(u,v,s):this.mainFoilerPoint(u,v,s);p[i*3]=q.x;p[i*3+1]=q.y;p[i*3+2]=q.z;}line.geometry.attributes.position.needsUpdate=true;}
     for(const b of this.mainBattens){
-      const p=b.line.geometry.attributes.position,row=this.mainFoilerRow(b.v,s);
+      const p=b.line.geometry.attributes.position,row=cloth?null:this.mainFoilerRow(b.v,s);
       for(let i=0;i<17;i++){
-        const q=this.sailRowPoint(row,.36+.63*i/16,0);
+        const q=cloth?cloth.at(.02+.96*i/16,b.v):this.sailRowPoint(row,.36+.63*i/16,0);
         p.setXYZ(i,q.x,q.y,q.z+.008);
       }
       p.needsUpdate=true;
     }
-    const top=this.foilerMastPoint(this.rig.mastTop,s);this.updateLine(this.forestay,[this.jibFoilerPoint(0,0,s,true),this.jibFoilerPoint(0,1,s,true)]);
-    for(let i=0;i<2;i++){const side=i?1:-1;this.updateLine(this.shrouds[i],[this.V(this.mastX-.60,deck,side*m.beam*.43),this.foilerMastPoint(this.rig.mastTop*.53,s).add(this.V(-.18,0,side*m.beam*.36)),top]);}
+    const top=this.foilerMastPoint(this.rig.mastTop,s);this.updateLine(this.forestay,Array.from({length:cloth?9:2},(_,i,n=cloth?8:1)=>this.jibFoilerPoint(0,i/n,s,true)));
+    for(let i=0;i<2;i++){const side=i?1:-1;this.updateLine(this.shrouds[i],[this.V(this.mastX-.60,deck,side*m.beam*.43),this.foilerMastPoint(this.rig.mastTop*.53,s).add(this.V(m.racingYacht?-SWEEP:-.18,0,side*m.beam*.36)),top]);}
     if(m.racingYacht){
       this.updateLine(this.mainSheet,[this.mainFoilerPoint(1,0,s),this.V(c.x1-.40,deck+.06,this.travellerZ||0)]);
-      this.updateLine(this.vang,[this.V(this.mastX,deck+.10,0),this.V(this.mastX-Math.cos(s.boom)*1.6,this.rig.boomY,Math.sin(s.boom)*1.6)]);
+      this.updateLine(this.vang,[this.V(this.mastX,deck+.10,0),cloth?cloth.boomAt(1.6):this.V(this.mastX-Math.cos(s.boom)*1.6,this.rig.boomY,Math.sin(s.boom)*1.6)]);
     }
     for(const sheet of this.jibSheets)sheet.visible=jibUp;
     if(!m.racingYacht)global.TackYacht.update(this,s);
+    else if(jibUp&&cloth)cloth.jibSheets(this.jibSheets,{x:m.winchX[1],y:deck+.20,z:c.halfWidth+.16});
     else if(jibUp){
       const jibClew=this.jibFoilerPoint(1,0,s);
       for(let i=0;i<2;i++)this.updateLine(this.jibSheets[i],[jibClew,this.V(m.winchX[1],deck+.20,(i?1:-1)*(c.halfWidth+.16))]);
@@ -3961,8 +3968,11 @@ class SailingScene {
       t.line.visible=!t.jib||jibUp;
       if(!t.line.visible)continue;
       const point=t.jib?this.jibFoilerPoint(.26,t.v,s):this.mainFoilerPoint(.26,t.v,s);
-      this.updateTelltale(t,point,s,.40);
+      const chord=cloth?(t.jib?this.jibFoilerPoint(.30,t.v,s):this.mainFoilerPoint(.30,t.v,s)).sub(point):null;
+      if(chord){chord.y=0;chord.normalize();}
+      this.updateTelltale(t,point,s,.40,chord);
     }
+    cloth?.debug(s,env);
     if(m.extraSails)this.updateCruiserSailCloth(s);
     const crewJoints=s.crewJoints;
     const body=crewJoints?.members?.length===m.crewOffsets.length?crewJoints:global.SailingBoats.crewPoseAt(s);
@@ -4143,7 +4153,7 @@ class SailingScene {
     // Only what stands clear of the cloth in the sun, by .4 m, shades it, on
     // either side. Nearer than that a sail would draw lines of shade on itself.
     const cloth=material.userData.cloth={state:{value:new this.T.Vector4(0,0,0,0)},size:{value:new this.T.Vector2(this.rig.foot,this.rig.luff)},folds:{value:new Float32Array(9)}};
-    // The Laser's sail is a net, and the net itself tells how steep its folds are.
+    // A sail that is a net of cloth: the net itself tells how steep its folds are.
     if(this.model.cloth)material.defines={...material.defines,CLOTH_NET:''};
     const readable=this.readableMarks(material),through={value:material.userData.through??(this.model.racingYacht?.55:.36)};
     const clear='(directionalLightShadow.shadowBias-.0037)',lights=this.T.ShaderChunk.lights_fragment_begin.replace('directionalLightShadow.shadowBias',clear);
@@ -4325,6 +4335,7 @@ class SailingScene {
       row.fineSin*column.fineCos-row.fineCos*column.fineSin;
   }
   mainFoilerPoint(u,v,s,skin=0){
+    const cloth=this.clothView(false);if(cloth)return cloth.at(u,v,this.V(0,0,0));
     return this.sailRowPoint(this.mainFoilerRow(v,s),u,skin);
   }
   sailRowPoint(row,u,skin){
@@ -4332,7 +4343,7 @@ class SailingScene {
     const along=(width-row.takeUp)*u;
     return this.V(base.x-cos*along+sin*depth,base.y,base.z+sin*along+cos*depth);
   }
-  foilerMastPoint(y,s){const v=clamp((y-this.rig.boomY)/this.rig.luff,0,1),load=clamp(s.sail?.load||0,0,1),side=s.rig?.sideBlend??s.sail?.side??1;return this.V(this.mastX-(this.isYacht?.10:.34)*load*v*v,y,side*(this.isYacht?.055:.20)*load*v*v);}
+  foilerMastPoint(y,s){const cloth=this.clothView(false);if(cloth)return cloth.mastAt(y);const v=clamp((y-this.rig.boomY)/this.rig.luff,0,1),load=clamp(s.sail?.load||0,0,1),side=s.rig?.sideBlend??s.sail?.side??1;return this.V(this.mastX-(this.isYacht?.10:.34)*load*v*v,y,side*(this.isYacht?.055:.20)*load*v*v);}
   jibFoilerRow(v,s,fullStay=false){
     const m=this.model,a=s.sail?.jib||s.sail||{};
     const jib=m.jib||{},jt=m.jibTack||jib.tack||{},jh=m.jibHead||jib.head||{},lift=m.id==='yacht'?global.TackYacht.JIB_LIFT:0,tack=this.V(jt.x??jib.tackX??m.jibTackX??9.3,(jt.y??jib.tackY??m.jibTackY??m.deckY+.16)+lift,jt.z??0),headY=(jh.y??jib.headY??m.jibHeadY??23)+lift,head=this.foilerMastPoint(headY,s);head.x+=(jh.x??jib.headX??m.jibHeadX??this.mastX)-this.mastX;
@@ -4345,6 +4356,7 @@ class SailingScene {
       thickness:0,...this.clothMotion(s.rig,v,width*(m.id==='yacht'?.45:.58),true)};
   }
   jibFoilerPoint(u,v,s,fullStay=false){
+    const cloth=this.clothView(true);if(cloth)return fullStay?this.sailView.stayAt(v):cloth.at(u,v,this.V(0,0,0));
     return this.sailRowPoint(this.jibFoilerRow(v,s,fullStay),u,0);
   }
   fitSailGrid(mesh){
@@ -4362,6 +4374,7 @@ class SailingScene {
   updateSailGrid(mesh,s,jib,skin=0){
     // Only the visible cloth is resampled. The same row functions drive
     // the luff, clew and pressure response on every graphics profile.
+    const cloth=this.clothView(jib);if(cloth){cloth.dress(mesh,s,this.clothStep,clamp((jib?s.sail?.jib:s.sail?.main)?.load||0,0,1));return;}
     const grid=this.fitSailGrid(mesh);
     const sail=(jib?s.sail?.jib:s.sail?.main)||{},rig=s.rig||{};
     mesh.material.userData.cloth?.state.value.set(clamp(jib?rig.jibDraftLoose??0:((rig.mainDraftLoose??0)+(rig.headDraftLoose??0))*.5,0,1),

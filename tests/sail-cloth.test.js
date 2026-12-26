@@ -115,7 +115,7 @@ test('the mast leans aft, and carries the push of the sail with it', () => {
 test('narrow folds are told by the slackness and speed of the cloth, and stand when it stands', () => {
   const page = { SailingCloth: K, SailForces: {} };
   require('node:vm').runInNewContext(require('node:fs').readFileSync(require.resolve('../assets/sail-view.js'), 'utf8'), page);
-  const view = new page.SailView({ V: (x, y, z) => ({ x, y, z }) }), env = field(7), s = launch(env, 75, .7);
+  const view = new page.SailView({ model: sim.profiles.get('laser'), V: (x, y, z) => ({ x, y, z }) }), env = field(7), s = launch(env, 75, .7);
   const look = () => { view.read(s, env, dt); view.foldsOf(s.wind.aws, dt); };
   hold(s, env, 75, 8, look);
   assert.ok(view.slack < .15 && view.beat < .3, `drawing: slack ${view.slack}, beat ${view.beat}`);
