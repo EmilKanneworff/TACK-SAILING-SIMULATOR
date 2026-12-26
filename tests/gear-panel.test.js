@@ -171,16 +171,17 @@ for (const boat of ['yacht', 'dinghy']) test('under engine the ' + boat + ' has 
   // H still folds the whole group out.
   await page.keyboard.press('KeyH'); await expect(page.locator('#gearFold')).toHaveAttribute('aria-label', 'Havn'); await page.keyboard.press('KeyH');
   await expect(page.locator('#gearFold')).toBeHidden();
-  // Q sends her bow to port for as long as it is held.
+  // Q pushes water to port, as on the ferry, so her bow goes to starboard for as long as it is held.
   const from = await heading();
   await page.keyboard.down('KeyQ'); await page.clock.runFor(3000);
-  expect((await orders(page)).bow).toBe(-1); await expect(dial('bowPort')).toHaveClass(/input-active/);
+  expect((await orders(page)).bow).toBe(1); await expect(dial('bowPort')).toHaveClass(/input-active/);
+  await expect(page.locator('.hv-bow')).toHaveAttribute('d', /^M20/);
   await page.keyboard.up('KeyQ'); await page.clock.runFor(200);
-  expect((await orders(page)).bow).toBeUndefined(); expect(await heading()).toBeGreaterThan(from + .1);
+  expect((await orders(page)).bow).toBeUndefined(); expect(await heading()).toBeLessThan(from - .1);
   // The dial works for as long as a finger is on it.
   const box = await dial('bowStarboard').boundingBox();
   await page.mouse.move(box.x + box.width / 2, box.y + 12); await page.mouse.down(); await page.clock.runFor(300);
-  expect((await orders(page)).bow).toBe(1); await page.mouse.up(); await page.clock.runFor(200);
+  expect((await orders(page)).bow).toBe(-1); await page.mouse.up(); await page.clock.runFor(200);
   expect((await orders(page)).bow).toBeUndefined();
   // With the sails up again the crew has the keys.
   await page.keyboard.down('KeyQ'); await page.keyboard.press('KeyM'); await page.clock.runFor(200);

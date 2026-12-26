@@ -109,7 +109,7 @@
     power(){
       const by=this.engine;
       return [{id:'sails',name:'Sæt sejl',key:'M',press:()=>this.panel.toggleEngine(),read:()=>({text:'Sluk motoren, og sæt sejlene igen, som de var'})},this.stand(()=>this.engine),
-        this.held('bowPort','Bov','Q','KeyQ','thrustPort',{by,about:'Bovpropel. Stævnen går mod bagbord. Hold nede'}),this.held('bowStarboard','Bov','E','KeyE','thrustStarboard',{by,about:'Bovpropel. Stævnen går mod styrbord. Hold nede'}),
+        this.held('bowPort','Bov','Q','KeyQ','thrustPort',{by,about:'Bovpropel skubber vand mod bagbord. Stævnen drejer mod styrbord. Hold nede'}),this.held('bowStarboard','Bov','E','KeyE','thrustStarboard',{by,about:'Bovpropel skubber vand mod styrbord. Stævnen drejer mod bagbord. Hold nede'}),
         ...this.atHand(),this.details()];
     }
     sails(c){

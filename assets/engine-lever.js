@@ -32,7 +32,7 @@
         if(on)this.sails=this.api.lowerSails();else if(this.sails){this.api.setSails(this.sails);this.sails=null;}
         this.show();
       }
-      const bow=on?this.held.has('KeyE')-this.held.has('KeyQ'):0;if(bow!==this.bow)this.api.thrust(this.bow=bow);
+      const bow=on?this.held.has('KeyQ')-this.held.has('KeyE'):0;if(bow!==this.bow)this.api.thrust(this.bow=bow);
       if(!on)return false;
       this.api.lowerNext(this.sails);
       // A gear chosen elsewhere moves this lever too.

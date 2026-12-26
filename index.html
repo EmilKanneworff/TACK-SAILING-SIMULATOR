@@ -7819,7 +7819,7 @@ function updateLiveControls(numbers=true){
   }
   // Put away, the picture takes no time. On a phone its keys are still there.
   if(touchLayout.matches||dockShown)helmView?.update(state,env,{line:selected,trim:appliedPercent/100,reason,hands:up||down,
-    shaft:isFerry()?state.motor?.shaft||0:engine?state.gear?.engine?.shaft||0:null,bow:isFerry()?state.motor?.bow||0:0,board:bridge?.sail(state)});
+    shaft:isFerry()?state.motor?.shaft||0:engine?state.gear?.engine?.shaft||0:null,bow:isFerry()?state.motor?.bow||0:engine?state.gear?.engine?.bow||0:0,board:bridge?.sail(state)});
 }
 function activeTrimSail(selected){
   const sail=state.sail;
