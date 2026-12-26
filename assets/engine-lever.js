@@ -32,7 +32,7 @@
         if(on)this.sails=this.api.lowerSails();else if(this.sails){this.api.setSails(this.sails);this.sails=null;}
         this.show();
       }
-      const bow=on?this.held.has('KeyE')-this.held.has('KeyQ'):0;if(bow!==this.bow)this.api.thrust(this.bow=bow);
+      const bow=on?this.held.has('KeyQ')-this.held.has('KeyE'):0;if(bow!==this.bow)this.api.thrust(this.bow=bow);
       if(!on)return false;
       this.api.lowerNext(this.sails);
       // A gear chosen elsewhere moves this lever too.
@@ -59,7 +59,7 @@
       if(!this.on)return;
       const e=state.gear?.engine,set=this.api.setText,starting=!(e?.rpm>800),word=starting?'Starter':this.word(state,state.gear?.berth);
       this.showSlider();set(this.orderText,word);this.slider.setAttribute('aria-valuetext',word);this.showShaft(e?.shaft??0);this.showStand();
-      set(this.sailsText,this.api.lowering()?'Sejlene tages ned':'Sejlene er nede');set(this.revsText,global.TackLever.revs(e?.rpm||0));
+      set(this.sailsText,this.api.lowering()?'Sejlene tages ned':'Sejlene er nede');set(this.revsText,global.TackLever.revs(e?.shown??e?.rpm??0));
     }
     // What to do next under engine.
     advice(state){

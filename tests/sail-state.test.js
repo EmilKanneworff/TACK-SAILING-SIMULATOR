@@ -75,7 +75,7 @@ test('the dock reef setting changes the reference geometry and sail loads on all
    if(row.net)for(const [i,drawn] of [row.main,row.jib].entries())expect(Math.abs(drawn-row.physics[i]),boat+' '+drawn).toBeLessThanOrEqual(.03*row.physics[i]);
    else{expect(row.main,boat).toBeCloseTo(row.physics[0],3);expect(row.jib,boat).toBeCloseTo(row.physics[1],3);}
    expect(row.shown,boat).toBeCloseTo(row.physics[0]+row.physics[1],boat==='laser'?1:0);
-   expect(row.name,boat).toBe(boat==='ac72'?'Kraft':'Reb');
+   expect(row.name,boat).toBe('Sejl');
    if(previous){
     if(level>0)expect(row.moment,boat).toBeLessThan(previous.moment);
     expect(row.sheet,boat).toBe(previous.sheet);

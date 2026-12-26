@@ -114,6 +114,7 @@ test('every camera keeps her in the picture at speed, in a turn and when she is 
 test('she sounds like a jet: a high four-stroke note that races when the pump draws air', async ({ page }) => {
   await aboard(page);
   const heard = await page.evaluate(async () => {
+    await TackEngineVoice.ready(new OfflineAudioContext(1, 1, 22050), 'jet');
     const listen = async (rpm, load, volume, wet = 1) => {
       const rate = 22050, ctx = new OfflineAudioContext(1, rate * 2, rate), voice = TackOutboardAudio.create(ctx, ctx.destination);
       const state = t => ({ boatId: 'jetski', time: t, vx: 0, vy: 0, motor: { engines: [{ rpm, load, wet, gear: 1 }], slam: 0, wetArea: 1, horn: 0 } });

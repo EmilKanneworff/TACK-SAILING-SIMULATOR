@@ -127,7 +127,7 @@ test('Racer 32 holds a reach and tacks at 10 m/s with manual crew transfer and p
  await page.waitForFunction(()=>window.SAILING_GAME);
  const runs=await page.evaluate(()=>{
   const P=SailPhysics,D=P.DEG;
-  return [-1,1].flatMap(side=>[false,true].map(tack=>[-13000,-12000,-11000,-10000].map(y=>{
+  return [-1,1].flatMap(side=>[false,true].map(tack=>[-13500,-13000,-12500,-12000,-11500,-11000,-10500,-10000].map(y=>{
    const course=tack?55:90,heading=(90-side*course)*D;
    const env={...P.DEFAULT_ENV,boatId:'dinghy',difficulty:'hard',speed:10,direction:0,shelter:false,
     waveHeight:.50,chop:.24,gusts:.28,windSeed:318031,ironsHelp:false,autoRecovery:false};
@@ -160,7 +160,7 @@ test('Racer 32 holds a reach and tacks at 10 m/s with manual crew transfer and p
  });
  // The wind she meets differs from place to place: 8.4 to 12.6 m/s over the last
  // six seconds, and her heel with it, 17 to 37 degrees on the reach. So the figures
- // hold for the mean of four starting places, and the rest for each run.
+ // hold for the mean of eight starting places, and the rest for each run.
  for(const starts of runs){
   const mean=key=>starts.reduce((sum,run)=>sum+run[key],0)/starts.length,evidence=JSON.stringify(starts),{tack}=starts[0];
   expect(mean('peakHeel'),evidence).toBeLessThan(41);

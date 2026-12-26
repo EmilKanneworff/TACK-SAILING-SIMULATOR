@@ -19,21 +19,27 @@ async function dragMap(page, widthDelta, heightDelta) {
   await page.mouse.up();
 }
 
+// The sail menu, by the button at the sheet. It has a dial for each sail.
+const sailMenu = page => page.locator('body.sail-menu-open').count();
+const sailDial = (page, type) => page.locator('#gearDials [data-dial=sail-'+type+']');
 async function openSails(page) {
-  const closed = page.locator('#sailPlan:not([open]) > summary');
-  if (await closed.count()) await closed.click();
+  if (!await sailMenu(page)) await page.locator('#sailPlanToggle').click();
+}
+async function closeSails(page) {
+  if (await sailMenu(page)) await page.locator('#sailPlanToggle').click();
 }
 
-// Let the sheet trim a sail that is already up.
-async function chooseSail(page, name) {
-  await openSails(page);
-  await page.locator('[data-sail-choice="'+name+'"]').click();
+// Let the sheet trim a sail that is already up, by its picture there.
+async function chooseSail(page, type) {
+  await page.locator('[data-sheet-sail="'+type+'"]').click();
 }
 
-// One press sets the sail or takes it down.
-async function operateExtraSail(page, selector) {
+// One press sets the sail or takes it down, and the menu is put away again.
+async function pressSail(page, type) {
   await openSails(page);
-  await page.locator(selector).click();
+  if (type === 'main') await page.keyboard.press('Digit5');
+  else await sailDial(page, type).click();
+  await closeSails(page);
 }
 
 // A round dial in the dock opens a card with all that the thing can do.
@@ -42,11 +48,16 @@ async function openDial(page, name) {
   if (await dial.getAttribute('aria-expanded') !== 'true') await dial.click();
 }
 
-// Reefs, or a smaller jib, chosen on the card the way a player does it.
+// Reefs by their number in the sail menu, and a smaller jib on the card behind
+// Mere, the way a player does it.
 async function chooseReef(page, level, field = 'reefSetting') {
-  await openDial(page, 'reef');
-  await page.locator('.part-card [data-act="'+field+'-'+level+'"]').click();
+  await openSails(page);
+  if (field === 'reefSetting') await page.keyboard.press('Digit'+(level + 1));
+  else {
+    await page.locator('#gearDials [data-dial=more]').click();
+    await page.locator('.part-card [data-act="'+field+'-'+level+'"]').click();
+  }
   await page.keyboard.press('Escape');
 }
 
-module.exports = { introOption, dragMap, openSails, chooseSail, operateExtraSail, openDial, chooseReef };
+module.exports = { introOption, dragMap, openSails, closeSails, sailDial, chooseSail, pressSail, openDial, chooseReef };

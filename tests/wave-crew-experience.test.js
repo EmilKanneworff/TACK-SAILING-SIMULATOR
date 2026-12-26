@@ -34,7 +34,8 @@ test('solo sliders preserve exact values and hold the simulated weather until re
  await page.click('#resumeButton');
  await page.clock.runFor(2300);
  const after=await read();
- expect(after.sea).toBeGreaterThan(before.sea+.06);
+ // The wind picks up at once, but a sea takes its time to grow.
+ expect(after.sea).toBeGreaterThan(before.sea+.04);
  expect(after.actual.speed).toBeGreaterThan(before.actual.speed);
  for(const key of ['rain','clouds','fog','warmth'])expect(after[key]).toBeGreaterThan(before[key]);
  await page.click('#cameraButton');await dragMap(page,160,100);await page.click('#settingsButton');

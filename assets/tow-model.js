@@ -934,5 +934,12 @@
     group.add(ramp(T,S),works,yard(T,S));return {group};
   }
 
-  global.TackTow={car,trailer,slip,line:line_};
+  // Takes a model out of the harbour with all it owns on the graphics card:
+  // its shapes, and its own materials with their pictures. The shared
+  // materials stay for the next model.
+  function release(object){
+    const keep=new Set(Object.values(shared||{}));object.removeFromParent();
+    object.traverse(o=>{o.geometry?.dispose();for(const m of [].concat(o.material||[])){if(keep.has(m))continue;for(const v of Object.values(m))if(v?.isTexture)v.dispose();m.dispose();}});
+  }
+  global.TackTow={car,trailer,slip,line:line_,release};
 })(globalThis);

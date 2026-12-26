@@ -153,6 +153,8 @@ Hver sejler reagerer på sin egen plads i båden. Spillet beregner punktets hast
 
 På **Let** beregner besætningen, hvor meget oprettende moment den kan tilføje ved at flytte sig ud. Beregningen bruger `ΔM = m · g · Δarm`, hvor armen måles vandret på tværs af den krængende båd og korrigeres for stævnens hældning. Skrogets og besætningens faktiske tyngdemomenter indgår én gang i fysikken. På **Svær** vælger spilleren selv side og stilling. Turbåd 43 har fire personer på 75 kg med hver 72 liter modelleret fortrængning ved fuld neddykning. Hver persons opdrift afhænger af vandstanden ved vedkommendes plads. Se [ORC's beregning af oprettende moment, afsnit 4.4](https://orc.org/uploads/files/ORCsy/2025/2025-VPP-Documentation.pdf#page=31).
 
+Laserens sejler går under bommen med ansigtet mod stævnen. Hånden på rorpinden går forrest over på det nye sidedæk, og agterste fod går først. Skødet hales hjem med én hånd, og først når sejleren sidder, bytter hænderne. Det er kun det, du ser (`assets/laser-crew.js`). Vægten flyttes af fysikken og kan i en vending ligge op til 13 cm til siden for den tegnede krop. Forbilledet er [ILCA-klassens vending](https://ilcasailing.org/tacking/).
+
 På både med storsejl ændrer en bevægelse på skyderens slække halvdel, 0–50 %, bommens frie vandring mere end på den stramme halvdel. Ved 0 % er skødet sluppet helt, så vinden kan føre sejlet ud, så langt riggen tillader. På læns kan sejlet stadig trække.
 
 [Sejladsgennemgangen](gennemgang/haandtering/README.md) viser vindlæ ved Faaborg, Laserjollens stagvending med tastatur og den målte fartforskel til Racer 32.
@@ -191,13 +193,13 @@ Turbåd 43 har tre ekstra forsejl. **Code 0** er et fladt sejl på 90 m² til sk
 
 Racer 32 har én **gennaker** på 103 m², som sættes fra et bovspryd, der skydes ud under hejsningen. Den er stærkest omkring 130-150° fra vinden. Holder du for højt, eller blæser det for hårdt, krænger båden, og roret slipper, så hun skærer op. Slæk da gennakerens skøde helt, og fald af, eller tag sejlet ned. På let niveau venter besætningen i mere end cirka 11 m/s og tager sejlet ned, hvis båden bliver liggende.
 
-Åbn sejlvælgeren ved skødet, og tryk på et sejl for at sætte det eller tage det ned. Et nyt tryk undervejs vender sejlet om. Kontakten viser, hvad du har bedt om, og ikonet viser, hvor meget af sejlet der er oppe. Hvert sejl sættes for sig: At sætte ét sejl tager ikke et andet ned. Er flere sejl oppe, vises de som små billeder ved skødet. Tryk på et billede, eller på **Styr** i sejlvælgeren, for at vælge, hvilket sejl skødet styrer.
+Tryk **F**, eller på sejlets navn ved skødet, for at åbne sejlmenuen. Hvert sejl har sin egen skive, og båden står i en ring ovenover med de sejl, hun har oppe. Tryk på en skive, på sejlet i ringen eller på skivens tal for at sætte sejlet eller tage det ned: **1-3** er fuldt storsejl og de to reb, **4** fokken, **5** storsejlet, **6** gennakeren, **7** Code 0 og **8** spileren. Et nyt tryk undervejs vender sejlet om. Buen viser, hvor meget af sejlet der er oppe. **F** eller **Esc** lukker menuen. Hvert sejl sættes for sig: At sætte ét sejl tager ikke et andet ned. Er flere sejl oppe, vises de som små billeder ved skødet. Tryk på et billede, eller på **9** i sejlmenuen, for at vælge, hvilket sejl skødet styrer.
 
 Besætningen trimmer det ekstra sejl, indtil du selv regulerer skødet. Slækker du for meget, krøller forliget først og falder så sammen. Hal hjem, eller fald af, for at fylde sejlet igen. Haler du for hårdt, staller det og trækker mindre. Sejlet åbner sig først, når det næsten er oppe, og giver et ryk i båden, når det fyldes. Under en bomning skifter spilerbommen side, mens sejlet står foran stævnen.
 
 Slækker du storskødet helt på Racer 32 eller Turbåd 43, slækkes fokken også, så båden taber fart. Indstiller du fokkeskødet selv, bliver det stående.
 
-Åbn sejlvælgeren ved skødet for at tage storsejlet ned eller rulle fokken ind på alle både med de sejl. Et nedtaget storsejl ligger på bommen, og Laserjollens sejl rulles om masten. Begge dele giver stadig en smule vindmodstand. Katamaranens stive vinge kan ikke tages ned på vandet. Brug **Lav kraft** i stedet.
+Brug sejlmenuen til at tage storsejlet ned eller rulle fokken ind på alle både med de sejl. Et nedtaget storsejl ligger på bommen, og Laserjollens sejl rulles om masten. Begge dele giver stadig en smule vindmodstand. Katamaranens stive vinge kan ikke tages ned på vandet. Brug **Lav kraft** i stedet.
 
 Vælg ét ekstra sejl ved skødet. Ved skift tages det første ned, før det næste sættes, for de deler fald. Hver sætning eller bjærgning tager fire simulationssekunder. Fokken bliver stående, til du selv ruller den ind. Bag et ekstra sejl får den kun lidt vind og tager lidt af det ekstra sejls kraft, så båden sejler bedst med fokken rullet ind. På **Svær** bliver det valgte sejl oppe ved kursændringer. Dugen blafrer og giver modstand, når den mister vinden. Fald af for at fylde sejlet igen, eller tryk på det valgte sejl for at tage det ned. På **Let** venter besætningen på en egnet kurs, bjærger sejlet efter fire sekunder uden for dets arbejdsområde og sætter det igen, når forholdene passer. Vælg **Reb storsejl** direkte i bundbjælken på Laserjollen, Racer 32 og Turbåd 43. På foilmonohullen hedder kontrollen **Reb begge sejl**. På foilkatamaranen reducerer **Vinge og fok** vingens belastning med fladere vingeflap og gør fokken mindre. Under **Instrumenter → Forsejl og skøde** kan du vælge mindre fok på Turbåd 43. På **Svær** vælger du her også, hvilket sejl skødet og piletasterne styrer.
 
@@ -229,7 +231,7 @@ Når motoren er til, styres Turbåd 43 og Racer 32 som færgen: ↑ og ↓ flytt
 
 Når motoren er til, ligger alt til havnen fremme i bjælken: fendere, fortøjning, anker, bøje og autopilot har hver sin runde knap med sin tast. Det gælder også RIB, jetski, Mahogni og færgen. På en telefon ligger de mindst brugte bag Mere, og H åbner stadig hele gruppen. Under sejl er de samlet under Havn.
 
-Q og E flytter vægten under sejl. For motor drejer de i stedet båden med bovpropellen, så længe tasten holdes: Q sender stævnen mod bagbord og E mod styrbord. I vindstille drejer Turbåd 43 90° på 13 sekunder og Racer 32 på 10. I 14 m/s vind er turbåden 37 sekunder om det, og med fart i båden virker bovpropellen næsten ikke. Turbådens sidder i en tunnel i stævnen. Racerens klappes ned under skroget, når motoren startes. Tegningen ligger i `assets/bow-thruster.js`.
+Q og E flytter vægten under sejl. For motor drejer de i stedet båden med bovpropellen, så længe tasten holdes: Q skubber vand mod bagbord, så stævnen drejer mod styrbord, og E gør det modsatte, ligesom på færgen. I vindstille drejer Turbåd 43 90° på 13 sekunder og Racer 32 på 10. I 14 m/s vind er turbåden 37 sekunder om det, og med fart i båden virker bovpropellen næsten ikke. Turbådens sidder i en tunnel i stævnen. Racerens klappes ned under skroget, når motoren startes. Tegningen ligger i `assets/bow-thruster.js`.
 
 Værktøjerne står samlet i `assets/gear-panel.js`, og `assets/gear-view.js` tegner udstyret på båden. `assets/gear-dock.js` samler knapperne i bundbjælken: ét felt for hver gruppe (Sejltrim, Sværd og ror, Havn), som folder ud over bjælken ligesom Reb. `assets/part-grips.js` ved, hvor på båden hver del sidder, `assets/part-actions.js` giver en liste over alt, delen kan, og `assets/part-card.js` viser listen som et kort ved delen. Kræfterne er beskrevet i `docs/udstyr.md`, og ordrerne i `docs/udstyr-aftale.md`.
 
@@ -363,7 +365,8 @@ Farten i 10 knob vind er [målt med GPS](https://doi.org/10.1017/S03734633251013
 | 1 2 3 | Begge inde, den ene i trapez, begge i trapez |
 | Q E | Flyt vægten til bagbord eller styrbord |
 | Z X | Flyt vægten agter eller frem |
-| F | Balancehjælp til og fra på **Svær**. På **Let** er den altid til |
+| F | Sejlmenuen, som på de andre både |
+| N | Balancehjælp til og fra på **Svær**. På **Let** er den altid til |
 | J K L Y 4 | Sværd, kicker, slip skøderne, anker, og fortøj ved bro |
 
 Hun planer tidligt og uden en pukkel, hun skal over. Hun kan ikke stå selv: uden fart og uden balancehjælp ligger hun på siden efter få sekunder. Med hjælpen går de to indad, når vinden slipper, men aldrig længere ud, end du har valgt. Går de for langt frem i hårde bølger, graver stævnen sig ned, og hun stopper brat eller slår en kolbøtte. Efter en kæntring stiller de sig på sværdet og har hende oppe igen inden for syv sekunder.
@@ -428,7 +431,7 @@ Fra den øvre by er der cirka 500 m ned til rampen: gennem de gamle gader, ned a
 
 Huse, parkerede biler, træer, bænke og kajkanter kan ikke køres igennem. På **Let** bremser føreren selv før en mur. På **Svær** rammer bilen den. Traileren skærer hjørnerne af, så de skal tages i en stor bue. Grus og græs giver mindre greb end asfalt.
 
-Gader, huse og grundplaner kommer fra OpenStreetMap. Kanalvej 17 er bygget op efter fotos og luftfoto (`assets/kanalvej.js`); højder og vinduer er aflæst med cirka 10 cm usikkerhed på hjørnehuset og mere på de andre fløje. De øvrige huse langs ruten har skønnede højder og farver.
+Gader, huse og grundplaner kommer fra OpenStreetMap. Kanalen fra inderhavnen langs Kanalvej er skåret ind i Fyns kystlinje efter OpenStreetMap og luftfoto, med kajmure, træbro ved mundingen, rørføring under Kanalvej og småbåde langs nordmuren (`assets/kanal.js`). Kanalvej 17 er bygget op efter fotos og luftfoto (`assets/kanalvej.js`); højder og vinduer er aflæst med cirka 10 cm usikkerhed på hjørnehuset og mere på de andre fløje. De øvrige huse langs ruten har skønnede højder og farver.
 
 ### Ved rampen
 

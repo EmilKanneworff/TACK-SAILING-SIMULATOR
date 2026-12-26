@@ -84,8 +84,10 @@
           const share=clamp(1+side*(sway*.17-pull*1.1),.3,2.1),lead=Math.exp(-Math.max(0,led-x)/2.6),blow=global.SailingSpraySheet.launch({x:side*Math.sin(slope),y:-Math.cos(slope),z:0},{x:sway,y:-sink,z:V},0,w*2),fresh=blow?blow.strength*smooth(.5,1.6,blow.into):0;
           // It keeps coming until the planks are under, about a tenth of a second.
           const held=this.struck[n][i]||={burst:0,out:0,up:0},left=Math.exp(-age/.09);held.burst*=left;held.out*=left;held.up*=left;
-          // The chine turns the water outward, so it goes far and not so high.
-          if(fresh>.05){const far=fresh*Math.abs(blow.vx);if(far>held.out)Object.assign(held,{burst:fresh,out:far,up:fresh*Math.min(blow.vh,L.tube?.4+.22*Math.abs(blow.vx):.6+.34*Math.abs(blow.vx))});}
+          // The chine turns the water outward, so it goes far and not so high. The tube
+          // of a RIB holds down what a small wave sends up. When she comes down hard the
+          // sheet is out past the tube first, and stands as high as her crew.
+          if(fresh>.05){const far=fresh*Math.abs(blow.vx),low=L.tube?mix(.4+.22*Math.abs(blow.vx),blow.vh,smooth(2,4,blow.into)):.6+.34*Math.abs(blow.vx);if(far>held.out)Object.assign(held,{burst:fresh,out:far,up:fresh*Math.min(blow.vh,low)});}
           // On a shallow V the water runs out under the planks and leaves at the chine.
           // The tube of a RIB lies above it and sends a burst out from its own side.
           const wet=this.look.chine?1:Math.min(1,deep/Math.max(.05,c-k)*1.4),rim=w*wet+.03,z=side*(L.tube?mix(rim,Math.max(rim,scene.halfBeamAt(x)),smooth(.1,.5,held.burst)):rim),at=P.bodyPoint(s,{x,y:mix(k,c,wet),z}),level=P.waveHeightAt(at.x,at.y,s.time,env);

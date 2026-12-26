@@ -13,7 +13,6 @@
       this.labelMenu();
       matchMedia('(pointer:coarse) and (max-width:1000px)').addEventListener('change',()=>this.close());
       addEventListener('resize',()=>this.place());
-      document.getElementById('sailPlan').addEventListener('toggle',event=>{if(event.target.open)this.close();});
     }
     // The menu shows pictures only, so every button needs a picture and a name.
     labelMenu(){
@@ -34,7 +33,7 @@
     // ---- The fold-out above the dock -----------------------------------------
     // A part of the boat has its card here too. It finds its own place.
     open(anchor,label,content,card){
-      this.close();this.panel.card?.reveal(false);document.getElementById('sailPlan').open=false;
+      this.close();this.panel.card?.reveal(false);
       this.anchor=anchor;this.card=card||null;this.folded.setAttribute('aria-label',label);
       const done=make('button',{type:'button',class:'gear-close','aria-label':'Luk'},'×');done.onclick=()=>this.close(true);
       this.folded.replaceChildren(make('div',{class:'gear-fold-top'},make('b',{},label),done),content);

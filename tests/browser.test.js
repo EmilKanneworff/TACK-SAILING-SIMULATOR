@@ -4,25 +4,33 @@ const {dragMap,introOption}=require('../scripts/browser-setup.cjs');
 const {pathToFileURL}=require('node:url');const path=require('node:path');
 test.use({launchOptions:{executablePath:process.env.CHROME_PATH||'/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',args:['--enable-unsafe-swiftshader']}});
 
-test('the boat picker opens all six sizes in one view with room to scroll on a phone',async({page})=>{
+test('the boat picker opens every boat in the game at one scale, with room to scroll on a phone',async({page})=>{
   await page.setViewportSize({width:1280,height:720});
   await page.goto(process.env.TACK_URL||pathToFileURL(path.resolve('index.html')).href);
   await page.click('#startButton');
   await page.click('#boatMenuButton');
+  const picked=await page.locator('#boatPicker .boat-option').evaluateAll(options=>options.map(option=>option.dataset.boat));
   const opened=page.waitForEvent('popup');
   await page.getByRole('link',{name:'Sammenlign størrelser'}).click();
   const comparison=await opened;
   const viewport=comparison.locator('.comparison-viewport');
   const labels=comparison.locator('.comparison-labels li');
   await expect(comparison.locator('#boatComparison')).toHaveAttribute('data-ready','true');
-  await expect(labels.locator('strong')).toHaveText(['Laserjolle','Skiff 49','Racer 32','Turbåd 43','Foilmonohull','Foilkatamaran']);
-  await expect(labels.locator('span')).toHaveText(['4,23 m','4,99 m','9,75 m','13,1 m','20,7 m','22 m']);
+  expect(picked.length).toBeGreaterThanOrEqual(11);
+  expect((await labels.evaluateAll(items=>items.map(item=>item.dataset.boat))).sort()).toEqual([...picked].sort());
+  await expect(labels.locator('strong')).toHaveText(['Windsurfer','Jetski 320','Laserjolle','Skiff 49','Mahogni V8','RIB 600','Racer 32','M/F Lillebjørn','Turbåd 43','Foilmonohull','Foilkatamaran']);
+  await expect(labels.locator('span')).toHaveText(['2,2 m','3,66 m','4,23 m','4,99 m','8,45 m','9,45 m','9,75 m','12,5 m','13,1 m','20,7 m','22 m']);
+  // Every boat is built in the picture, not only labelled, and drawn at the length it is said to have.
+  for(const item of await labels.evaluateAll(items=>items.map(item=>({boat:item.dataset.boat,drawn:Number(item.dataset.drawn),said:Number(item.querySelector('span').textContent.replace(/[^0-9,]/g,'').replace(',','.'))})))){
+    expect(item.drawn/item.said,item.boat).toBeGreaterThan(.8);
+    expect(item.drawn/item.said,item.boat).toBeLessThan(1.6); // the windsurfer's boom reaches past its 2.2 m board
+  }
   await expect(labels.last()).toBeInViewport({ratio:.99});
   expect(await viewport.evaluate(element=>element.scrollWidth)).toBe(await viewport.evaluate(element=>element.clientWidth));
   expect(await comparison.evaluate(()=>typeof window.SAILING_GAME)).toBe('undefined');
 
   await comparison.setViewportSize({width:390,height:844});
-  await expect(comparison.getByText('Rul sidelæns for at se alle seks både.')).toBeVisible();
+  await expect(comparison.getByText('Rul sidelæns for at se alle både.')).toBeVisible();
   await labels.last().scrollIntoViewIfNeeded();
   await expect(labels.last()).toBeInViewport();
   expect(await viewport.evaluate(element=>element.scrollLeft)).toBeGreaterThan(0);

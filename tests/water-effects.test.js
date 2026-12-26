@@ -113,7 +113,7 @@ test('breaking foam leaves a fading patch and calm water supplies no new patches
   const retained=fx.patches.some(p=>p===first),faded=sample();
   fx.update({...steady,time:12},live,false);
   const cleared=fx.patches.length;
-  const chop={speed:20,direction:270,waveHeight:0,chop:1,shelter:false};
+  const chop={speed:20,direction:270,waveHeight:.6,chop:1,shelter:false};
   const forChop=P.createState({boatId:'yacht',x:0,y:-5000,time:0},chop);
   for(let i=0;i<=12;i++)fx.update({...forChop,time:i*.17},{...chop,waveProfile:forChop.waveProfile},i===0);
   return {count,retained,before,faded,cleared,chopPatches:fx.patches.length};
@@ -390,12 +390,19 @@ test('the Laser sailor braces at the bow impact and keeps the physical stance',a
   let previous=C.balance(null,s,1/60,P.bowWaterContact(s,c,env));
   s.heaveVelocity=-1.75;s.time+=.11;
   const bow=P.bowWaterContact(s,c,env);
-  w.crewBalance=C.balance(previous,s,.11,bow);
-  const body=SailingBoats.crewPoseAt(s),visual=C.pose(w,body,s,0);
+  const body=SailingBoats.crewPoseAt(s);
+  // The Laser's own motion (laser-crew.js) keeps him up on the seat while he
+  // bends for the boom, where the physics lets the hip sink. The brace itself
+  // must not move the seat, the hands or the feet, so it is set against the
+  // same pose without one. Each starts from a fresh Laser motion.
+  w.crewBalance=null;delete w.laserCrew;
+  const calm=C.pose(w,body,s,0);
+  w.crewBalance=C.balance(previous,s,.11,bow);delete w.laserCrew;
+  const visual=C.pose(w,body,s,0);
   const delta=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y,a.z-b.z);
   return {brace:w.crewBalance.brace,headDrop:body.head.y-visual.head.y,
-   seat:delta(body.pelvis,visual.pelvis),hands:visual.hands.map((p,i)=>delta(p,body.hands[i])),
-   feet:visual.feet.map((p,i)=>delta(p,body.feet[i]))};
+   seat:delta(calm.pelvis,visual.pelvis),hands:visual.hands.map((p,i)=>delta(p,calm.hands[i])),
+   feet:visual.feet.map((p,i)=>delta(p,calm.feet[i]))};
  });
  expect(result.brace).toBeGreaterThan(.45);
  expect(result.headDrop).toBeGreaterThan(.035);

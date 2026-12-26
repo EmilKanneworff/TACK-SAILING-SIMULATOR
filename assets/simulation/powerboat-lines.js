@@ -156,7 +156,7 @@ function jetski(){
   cockpitMinX:-1.3,cockpitMaxX:.3,cockpitHalfWidth:.28,cockpitFloorY:.05,cockpitRadius:.10,crewX:-.08,crewFloatVolume:.08,
   hydroNx:16,hydroNz:12,hydroNy:5,mastFloatVolume:.004,rigDragLinear:3,rigDragQuadratic:2,rigRollDamping:25,rigPitchDamping:40,rigYawDamping:20,capsizeAngle:88*D,
   propulsion:{idle:1600,limit:8000,spool:.25,slow:.26,area:.0064,jet:36,ram:.436,intake:.959,choke:0,assist:.42,bucket:.30,reverse:.52,
-   positions:[{x:-1.90,y:-.13,z:0}],nozzle:{x:-1.82,y:-.13,z:0},inlet:{x:-1.05,y:-.26,z:0},bounce:.8,
+   positions:[{x:-1.90,y:-.13,z:0}],nozzle:{x:-1.82,y:-.13,z:0},exhaust:{x:-1.82,y:.02,r:.10},inlet:{x:-1.05,y:-.26,z:0},bounce:.8,
    trim:{in:-6,out:12,tilt:12,start:-3,best:3,turn:-2,rate:12,hand:[8,22,22],stop:.5,pivot:{x:-1.74,y:-.13}}},
   bottom:{transom:.14,entry:.556,rail:.023,chineWet:.352,skin:1.32,hump:.118,slowWaves:.024,waves:.015,wavesPast:1.65,pitchDamping:4.19,rollDamping:6.01,slamLimit:2.6,flat:.1,
    strake:.7,tubeGrip:0,tubeRide:0,turnTrim:.463,turnDrag:.6,turnRoll:1.24,turnPath:true,turnLimit:1.64,turnHeel:.59,turnWet:.2,turnTime:.08,turnHold:.1,yawHold:5,plough:.004,slipFrom:7,slipTo:13,
@@ -202,6 +202,9 @@ function mahogni(){
    // The shafts slope down aft, so the thrust also lifts the stern a little.
    slope:9*D,gearcase:0,air:.5,bounce:0,airFrom:7,airTo:15,
    trim:{in:0,out:0,tilt:0,start:0,best:0,turn:0,rate:0,hand:[0,0,0],stop:9,pivot:{x:-3.25,y:-.48}},
+   // Two pipes out through the transom, over the stripe. The gas blows a hollow
+   // in the water behind them, so they gurgle well before they go under.
+   exhaust:{x:-4.18,y:.225,r:.28},
    positions:[{x:-3.28,y:-.48,z:-.46},{x:-3.28,y:-.48,z:.46}]},
   bottom:{transom:.42,entry:.55,rail:.08,chineWet:.62,skin:1.36,hump:.16,slowWaves:.026,waves:.040,wavesPast:1.65,pitchDamping:3,rollDamping:4,slamLimit:2,flat:.2,
    strake:.30,tubeGrip:0,tubeRide:0,turnTrim:.6,turnDrag:.35,turnRoll:.55,turnLimit:.8,turnWet:.2,turnTime:.5,turnHold:.1,yawHold:900,plough:.012,slipFrom:6,slipTo:11,

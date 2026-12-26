@@ -282,6 +282,9 @@
       if(this.scene!==scene){this.scene=scene;const slip=M.slip(T);scene.scene.add(slip.group);this.models=null;}
       const t=s?.tow;if(!t){if(this.models)for(const m of Object.values(this.models))(m.group||m.mesh).visible=false;return;}
       if(!this.models||this.models.id!==t.id){
+        // The last ones leave the harbour and the graphics card. Before, each change
+        // between the boats on trailers left one more car, trailer and two ropes.
+        if(this.models)for(const m of Object.values(this.models))M.release(m.group||m.mesh);
         const car=M.car(T),trailer=M.trailer(T,t.id),line=M.line(T),tug=M.line(T);this.models={car,trailer,line,tug};Object.defineProperty(this.models,'id',{value:t.id});
         for(const m of [car.group,trailer.group,line.mesh,tug.mesh])scene.scene.add(m);
       }

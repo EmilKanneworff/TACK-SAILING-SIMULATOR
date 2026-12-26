@@ -63,7 +63,7 @@
     const time=s.time||0,idle=.10*Math.sin(time*.31)+.07*Math.sin(time*.83+1);
     ease('glance',clamp((s.omega||0)*2.2-(s.rudder||0)*.25,-.6,.6)+idle,.30);
     const deck=FLOOR+.055,feet=[point(1.80,deck,.17),point(1.72,deck,-.17)],stand=.890+ride.sink*.6+.004*Math.sin(time*1.6);
-    const pelvis=point(1.80+.08*own.lever+up.x*stand*.6,deck+stand,.02*own.back+up.z*stand*.6);
+    const pelvis=point(1.82+.08*own.lever+up.x*stand*.6,deck+stand,.02*own.back+up.z*stand*.6);
     const hands=own.hands.map((h,i)=>{
       if(h.u>=1)return onRim(h.at);
       // Off the rim, towards the body, and on again.
@@ -193,6 +193,9 @@ void walk(inout vec3 p,inout vec3 n){
     along(q,way){
       const pts=way.map(p=>this.world(p,new this.scene.T.Vector3())),at=follow(pts);q.length=long(pts);
       q.shore=0;for(let i=1;i<pts.length&&way[i-1].hull===way[i].hull;i++)q.shore+=pts[i].distanceTo(pts[i-1]);
+      // The step between the quay and the end of the gate, and where the hinge is.
+      const upTo=n=>{let l=0;for(let i=1;i<=n;i++)l+=pts[i].distanceTo(pts[i-1]);return l;};
+      q.over=q.state==='out'?upTo(4):upTo(3);q.hinge=q.state==='out'?upTo(2):upTo(4);
       const a=at(q.d-.25),b=at(q.d+.25);q.at=rounded(at,q.d,spare(q.d,q.length,.25));
       // On the quay the feet follow the ground between the points of the way.
       const out=q.state==='out',last=pts[out?4:1];if(out?q.d>q.shore+pts[3].distanceTo(last):q.d<q.shore)q.at.y=ground(q.at.x,q.at.z);
@@ -211,7 +214,7 @@ void walk(inout vec3 p,inout vec3 n){
       // She takes a car or passengers, not both.
       const next=!near?null:m.lastPort===b.id&&m.waiting?.[b.id]?m.waiting[b.id]:F.crowd(b.id,(m.trips||0)+(m.lastPort&&m.lastPort!==b.id?1:0)),waiting=!next||next.car?0:next.passengers;
       if((near?b.id:null)!==this.port||waiting!==this.queue){
-        this.folk=this.folk.filter(q=>q.state!=='wait');this.port=near?b.id:null;this.queue=waiting;
+        this.folk=this.folk.filter(q=>q.state!=='wait'&&(near||q.state!=='behind'));this.port=near?b.id:null;this.queue=waiting;
         for(let i=0;i<waiting;i++)this.folk.push(this.person('wait',{i}));
       }
     }
@@ -225,12 +228,24 @@ void walk(inout vec3 p,inout vec3 n){
         if(q.state==='in'||q.state==='out'){
           if(q.state==='out'&&q.u<1){q.u=Math.min(1,q.u+dt/.8);q.sit=q.rise*(1-smooth(0,1,q.u));}
           const goes=q.state==='in'||q.u>=1,berth=b||this.berth;this.along(q,this.way(q,berth,turn));
-          // Nobody is left on the gate when it goes up.
-          pace=goes?PACE*(shut&&q.d<q.shore?2.2:1):0;q.d+=pace*dt;
-          if(open<.55&&q.d<q.shore)q.d=q.shore;
-          if(q.d>=q.length){if(q.state==='out')q.state='gone';else{q.state='settle';q.u=0;}}
+          // Nobody is left on the gate when it goes up, and nobody walks out
+          // over the water after her. Who is still on the quay when she goes
+          // stays behind; who has a foot on the gate is on board.
+          const away=!m.moored||open<.55;
+          if(away&&q.state==='in'&&q.d<q.over){
+            if(q.d<q.shore||(!m.moored&&q.d<(q.shore+q.over)/2)){q.state='behind';q.d=Math.min(q.d,q.shore);}
+            else q.d=Math.max(q.d,open<.55?q.hinge:q.over);
+          }else if(away&&q.state==='out'&&q.d<q.over)q.d=q.over;
+          pace=q.state==='behind'?0:goes?PACE*(shut&&q.d<q.shore?2.2:1):0;q.d+=pace*dt;
+          if(q.state!=='behind'&&q.d>=q.length){if(q.state==='out')q.state='gone';else{q.state='settle';q.u=0;}}
           yaw=q.to;if(q.state==='out'&&q.u<1)yaw=null;
           if(q.state==='out'&&q.d>q.shore||q.state==='in'&&q.d<q.shore)stance=0;
+        }
+        // Left on the quay: back to where they queued, and they wait there.
+        if(q.state==='behind'){
+          const at=follow(q.left||=this.way({...q,state:'in'},this.berth,turn).slice(0,3).map(p=>this.world(p,new T.Vector3())));
+          const before=q.d;q.d=Math.max(0,q.d-PACE*dt);pace=before>q.d?PACE:0;q.at=at(q.d);q.at.y=ground(q.at.x,q.at.z);
+          const a=at(q.d+.25),c=at(Math.max(0,q.d-.25));yaw=pace&&Math.hypot(c.x-a.x,c.z-a.z)>.05?Math.atan2(-(c.z-a.z),c.x-a.x):this.berth.heading+.7*Math.sin(q.n*2.4);stance=0;
         }
         if(q.state==='settle'){q.u=Math.min(1,q.u+dt/1.1);q.sit=home[q.slot].seat?smooth(.35,1,q.u):0;if(q.u===1)q.state='there';}
         if(q.state==='settle'||q.state==='there'||(q.state==='out'&&q.u<1)){

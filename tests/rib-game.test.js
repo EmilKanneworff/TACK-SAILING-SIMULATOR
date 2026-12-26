@@ -238,15 +238,15 @@ test('coming down on a wave she throws water out from her sides, and on flat wat
   const thrown = await page.evaluate(() => {
     const G = SAILING_GAME, P = SailPhysics, S = TackSimulation, view = G.scene, found = {};
     window.requestAnimationFrame = () => 0;
-    for (const id of ['rib', 'jetski', 'mahogni']) for (const waveHeight of [0, .7]) {
+    for (const [id, waveHeight, haste] of [...['rib', 'jetski', 'mahogni'].flatMap(id => [[id, 0, 1], [id, .7, 1]]), ['rib', .7, 1.6]]) {
       const env = { ...P.DEFAULT_ENV, ...G.env, boatId: id, shelter: false, speed: waveHeight ? 8 : 2, waveHeight, chop: waveHeight ? .35 : 0, gusts: 0, direction: 0 };
       delete env.waves;
-      const s = S.createBoat(id, { x: 0, y: -13000, theta: .6, vx: 9.5, vy: 6.5, crewPose: 2 }, env);
+      const s = S.createBoat(id, { x: 0, y: -13000, theta: .6, vx: 9.5 * haste, vy: 6.5 * haste, crewPose: 2 }, env);
       // Only the hull and the sea: the sheets are asked for without a picture.
       const water = new TackFastWater({ P, model: { id, jet: id === 'jetski', shafts: id === 'mahogni' }, halfBeamAt: x => view.halfBeamAt(x), spraySheet: { along: () => 0 } });
       let burst = 0, out = 0, up = 0, hits = 0;
       for (let i = 0; i < 1500; i++) {
-        S.stepBoat(s, { steer: 0, steerDigital: false, trim: 0, crewPose: 2, difficulty: 'easy', motor: { throttle: .5 } }, env, 1 / 60);
+        S.stepBoat(s, { steer: 0, steerDigital: false, trim: 0, crewPose: 2, difficulty: 'easy', motor: { throttle: haste > 1 ? .85 : .5 } }, env, 1 / 60);
         if (i < 420 || i % 2) continue;
         const a = P.axes(s.theta), V = s.vx * a.fx + s.vy * a.fy;
         for (const side of water.edges(water.scene, s, env, V, 12)) for (const p of side) if (p?.burst > burst || p?.burst > .5) {
@@ -254,7 +254,7 @@ test('coming down on a wave she throws water out from her sides, and on flat wat
           out = Math.max(out, Math.abs((p.vx - s.vx * .16) * a.rx + (p.vy - s.vy * .16) * a.ry)); up = Math.max(up, p.vh);
         }
       }
-      found[id + (waveHeight ? ' sea' : ' flat')] = { burst, out, up, hits };
+      found[id + (haste > 1 ? ' hard' : waveHeight ? ' sea' : ' flat')] = { burst, out, up, hits };
     }
     return found;
   });
@@ -267,20 +267,24 @@ test('coming down on a wave she throws water out from her sides, and on flat wat
     expect(sea.up, id).toBeLessThan(.6 * sea.out);
     expect(sea.up, id).toBeLessThan(6.5);
   }
+  // The tube holds down what a small wave sends up, but a hard slam throws a sheet
+  // as high as her crew: 4.4 m/s is a metre up from the side of the tube.
+  expect(thrown['rib hard'].up).toBeGreaterThan(4.4);
   expect(errors).toEqual([]);
 });
 
 test('the engines sound at the pitch of their revolutions, and are still when the game is', async ({ page }) => {
   await aboard(page);
   const heard = await page.evaluate(async () => {
+    await TackEngineVoice.ready(new OfflineAudioContext(1, 1, 22050), 'rib');
     const listen = async (rpm, load, volume) => {
       const rate = 22050, ctx = new OfflineAudioContext(1, rate * 2, rate), voice = TackOutboardAudio.create(ctx, ctx.destination);
       const state = t => ({ boatId: 'rib', time: t, vx: 0, vy: 0, motor: { engines: [0, 1].map(() => ({ rpm, load, wet: 1, gear: 1 })), slam: 0, wetArea: 4, horn: 0 } });
       for (let t = .01; t < 2; t += .1) ctx.suspend(t).then(() => { voice.update(state(t), volume); ctx.resume(); });
       const d = (await ctx.startRendering()).getChannelData(0).slice(rate);
       const power = f => { let a = 0, b = 0; for (let i = 0; i < d.length; i++) { const q = 2 * Math.PI * f * i / rate; a += d[i] * Math.cos(q); b += d[i] * Math.sin(q); } return Math.hypot(a, b) / d.length; };
-      // The strongest tone near the firing frequency: three strokes a turn.
-      const fire = rpm / 60 * 3; let best = 0, at = 0;
+      // The strongest tone near the firing frequency: a V8 fires four times a turn.
+      const fire = rpm / 60 * 4; let best = 0, at = 0;
       for (let f = fire * .7; f < fire * 1.3; f += .5) { const p = power(f); if (p > best) { best = p; at = f; } }
       return { rms: Math.sqrt(d.reduce((s, v) => s + v * v, 0) / d.length), pitch: at / fire };
     };
