@@ -46,10 +46,12 @@ const SETUP={
  bend:.04,           // N m of bending stiffness across the folds (estimate)
  batten:.45,         // N m where the battens lie (estimate)
  crease:.05,         // N s/m that a moving fold loses in the cloth (estimate)
+ carry:0,            // 1: air that swings with the cloth is carried on along it, see blow()
  depth:.075,         // depth of the cut, as a share of the chord (estimate, tuned on the polar)
  cutTwist:6*DEG,     // twist that is sewn in (estimate)
  rake:3.6*DEG,       // the mast leans aft in its step: 3.83 m from the top of the lower mast to the aft deck (Rooster's tuning guide, 3.80-3.86 on five boats)
  cutBend:.35,        // m of mast bend the luff curve is cut for (estimate)
+ preBend:0,          // m that the mast stands bent before there is any wind
  outhaul:.992,       // boom length to the clew over the length of the foot (estimate)
  mastTip:167,        // N/m at the tip, from the two tubes
  mastMass:1.01,      // kg that move with the tip in the first bending shape, from the two tubes
@@ -57,6 +59,7 @@ const SETUP={
  boomSpring:2800,    // N/m up at the clew with the kicker at .6 m, from the bending of the boom tube
  kicker:[-.4,-.15,.3], // m that the boom end can rise above level: hard, usual and slack kicker (estimate)
  sheetTop:[-.08,.3],  // m the sheet lets the end rise when hauled home, and more per radian it is eased (estimate, tuned on heel and polar)
+ sheetDrop:0,        // m from the boom down to the traveller: the end lifts as the boom swings in from its sheet. 0: free 2 degrees in
  sheetTurn:120,      // 1/s2, how firmly the sheet stops the boom, over the boom's inertia (as in the shared sheet)
  sheetEnd:48000,     // N m, once the slack in it is out: rope and boom give a degree for 840 N m (estimate)
  sheetSpring:9000,   // N/m when the sheet itself holds the boom end down (estimate)
@@ -64,18 +67,76 @@ const SETUP={
  suction:.90,        // share of the pull at the leading edge that a mast and cloth keep (tuned on the polar)
  stallEdge:.24,      // load at the leading edge, in radians, where half the flow has let go (tuned on the polar)
  stallLoad:.34,      // the same for the whole section, as lift over 2 pi (tuned on the polar)
- stallTravel:2.2     // chords of travel before the flow has let go or joined again (estimate)
+ stallTravel:2.2,    // chords of travel before the flow has let go or joined again (estimate)
+ most:0              // m/s: faster air counts as this. A tall rig that is flung over would else tear the net; 0 is no limit
 };
 // Bent shape of the ILCA 7 mast for a load at its tip.
 const BENT=[0,.011,.042,.090,.155,.239,.354,.494,.653,.823,1];
 const bent=v=>{const t=clamp(v,0,1)*10,i=Math.min(9,Math.floor(t));return BENT[i]+(BENT[i+1]-BENT[i])*(t-i);};
-// Mast mass times the bent shape, and times shape and height: its pull on the step.
-const MAST_PUSH=1.96,MAST_TURN=7.9;
 const HEIGHT=new Float64Array(ROWS+1),PSI=new Float64Array(ROWS+1);
 for(let j=0;j<=ROWS;j++){HEIGHT[j]=j/ROWS;PSI[j]=bent(j/ROWS);}
 const depthAt=u=>u*(1-u)*(1.6-u)/.288;
 const SHAPE=new Float64Array(WIDE);
 for(let i=0;i<WIDE;i++)SHAPE[i]=depthAt(i/COLS);
+const widthOf=(c,v)=>c.sailFoot*(1-v)+(c.sailRoach??0)*Math.sin(PI*v);
+
+// ---- Cuts -----------------------------------------------------------------
+// The Racer's two sails, where they are not as the Laser's. She carries laminate
+// on a stayed mast, so everything is stiffer. All are estimates unless told.
+const RACER_MAIN={...SETUP,carry:1,most:35,
+ cloth:.36,          // laminate with seams, four full battens and head board
+ stretch:300e3,shear:20e3,slack:400,bend:.15,batten:200,crease:.3,
+ depth:.095,
+ cutTwist:5*DEG,rake:0,cutBend:.16,preBend:.12,
+ mastTip:5500,       // N/m at the masthead, for a bend that grows with the height squared: .35 m in a fresh breeze
+ mastMass:12,mastDamping:60,
+ boomSpring:120e3,kicker:[-.30,-.05,.45],sheetTop:[-.36,1],sheetDrop:1.2,sheetEnd:600e3,sheetSpring:250e3,
+ grip:.9,stallEdge:.30,stallLoad:.33}; // as the two above, tuned on polar, heel and helm
+const RACER_JIB={...SETUP,carry:1,most:35,
+ cloth:.32,stretch:300e3,shear:20e3,slack:400,bend:.15,batten:12,crease:.3,
+ depth:.11,cutTwist:6*DEG,cutBend:.10,
+ mastTip:6100,       // N/m: a stay of 12.2 m with a pull of 14 kN, sagging in a curve
+ mastMass:5,mastDamping:40,
+ contact:4e3,clewMass:.8,        // kg, ring and blocks
+ clewRise:.55,       // m from the tack up to the clew
+ sheetSpring:100e3,  // N/m of the sheet
+ lead:{aft:.3,y:.74,near:.35,far:1.5,fore:3.6,hard:.15}, // m, where the sheet meets the deck. The crew moves the car
+                     // out and forward below the clew as they ease, `aft` of it, as far as the rail lets them,
+                     // and pulls the leech down by `hard`.
+ open:9,after:.6,    // the clew stands this many degrees out with the boom amidships, for the mainsail bends its air,
+                     // and goes out by this share of what the boom does (tuned on the polar)
+ haul:3.5,           // m/s that a slack sheet is taken in with
+ // The end of a jib lies in the fast air round the mainsail, so its flow holds on
+ // longer (Gentry, "The Aerodynamics of Sail Interaction", 1971). How much is tuned on the polar.
+ grip:.95,stallEdge:.34,stallLoad:.42};
+// What one sail is made of and what it hangs from: `x` and `y` are the lower end of
+// its luff, `psi` the shape the mast or the stay bends in, `drop` how much of
+// that the head follows, and `tall` the height of cloth round each row.
+const cuts=new WeakMap();
+function cutOf(c,name='main'){
+ let all=cuts.get(c);if(!all)cuts.set(c,all={});
+ return all[name]||(all[name]=name==='jib'?jibCut(c):c.id==='laser'?laserCut(c):mainCut(c));
+}
+const laserCut=c=>({name:'main',S:SETUP,x:c.mastX,y:c.boomY,luff:c.sailLuff,rate:RATE,heights:HEIGHT,psi:bent,drop:1,width:v=>widthOf(c,v),tall:j=>(j?1:.5)*(c.sailLuff/ROWS),
+ boom:true,battens:[3,6,9],strut:false,push:1.96,turn:7.9,induced:c.sailInducedCD});
+const spaced=heights=>j=>.5*(heights[j+1]-heights[Math.max(0,j-1)]);
+// A square head: the top row is a batten that slants from the mast out to the
+// corner of the leech, and the last thread hangs it from the halyard.
+function mainCut(c){
+ const corner=.95,tip=.32,area=c.mainArea/(c.sailFoot*c.sailLuff),round=(1-tip)/(1-(area-.5*tip*(1-corner))/corner)-1;
+ const heights=Float64Array.from({length:ROWS+1},(_,j)=>j===ROWS?1:corner*j/(ROWS-1)),gap=spaced(heights);
+ return {name:'main',S:RACER_MAIN,x:c.mastX,y:c.boomY,luff:c.sailLuff,rate:480,heights,psi:v=>v*v,drop:1,
+  width:v=>c.sailFoot*(v<corner?1-(1-tip)*(v/corner)**round:tip*(1-v)/(1-corner)),tall:j=>gap(j)*c.sailLuff,
+  // 4.9 kg of mast for every metre (estimate), times the bent shape, and shape and height.
+  boom:true,lowers:true,battens:[3,5,7,9,ROWS-1],strut:true,push:4.9*c.sailLuff/3,turn:4.9*c.sailLuff**2/4,induced:c.sailInducedCD*c.mainArea/c.sailArea,span:SPAN(c)};
+}
+function jibCut(c){
+ const luff=c.jibHeadY-c.jibTackY,gap=spaced(HEIGHT),S={...RACER_JIB,rake:Math.atan((c.jibTackX-c.jibHeadX)/luff)};
+ return {name:'jib',S,x:c.jibTackX,y:c.jibTackY,luff,rate:480,heights:HEIGHT,psi:v=>4*v*(1-v),drop:0,width:v=>c.jibFoot*(1-v),tall:j=>gap(j)*luff,
+  boom:false,battens:[3,6,9],strut:false,push:0,turn:0,induced:c.sailInducedCD*c.jibArea/c.sailArea,span:SPAN(c)};
+}
+// The height that her sails spread their wake over, from the induced drag of the whole rig.
+const SPAN=c=>Math.sqrt(c.sailArea/(PI*c.sailInducedCD));
 
 // ---- Thin aerofoil --------------------------------------------------------
 // The angle of the air to each panel gives the Fourier terms of the load, and
@@ -98,65 +159,65 @@ const MODES=6,EDGE=new Float64Array(COLS),LEAD=new Float64Array(COLS),CURVE=new 
 }
 
 // ---- Rest lengths ---------------------------------------------------------
-const widthOf=(c,v)=>c.sailFoot*(1-v)+(c.sailRoach??0)*Math.sin(PI*v);
 // Straight chord of a row whose cloth is `girth` long and `depth` deep.
 const chordOf=(girth,depth)=>girth*(1-8/3*depth*depth);
 // Fill x, y and z with an ideal sail: boom, twist and depth given per height.
-function shapeInto(x,y,z,c,chi,boom,shape){
- const side=shape.side,slope=Math.tan(SETUP.rake),lean=slope*c.sailLuff,rise=(shape.rise||0)+slope*widthOf(c,0)*chi*(1-Math.cos(boom));
+function shapeInto(x,y,z,cut,chi,tall,boom,shape){
+ const {S,heights,psi,drop}=cut,side=shape.side,luff=cut.luff*tall,slope=Math.tan(S.rake),lean=slope*luff,rise=(shape.rise||0)+slope*cut.width(0)*chi*(1-Math.cos(boom))+(S.clewRise??0)*chi;
  for(let j=0;j<ROWS;j++){
-  const v=HEIGHT[j],depth=shape.depth(v),chord=chordOf(widthOf(c,v)*chi,depth),angle=boom+shape.twist(v),co=Math.cos(angle),si=Math.sin(angle);
-  const lx=c.mastX-lean*v-shape.bendAft*PSI[j],lz=shape.bendSide*PSI[j],h=c.boomY+c.sailLuff*v;
+  const v=heights[j],bend=psi(v*tall),depth=shape.depth(v),chord=chordOf(cut.width(v)*chi,depth),angle=boom+shape.twist(v),co=Math.cos(angle),si=Math.sin(angle);
+  const lx=cut.x-lean*v-shape.bendAft*bend,lz=shape.bendSide*bend,h=cut.y+luff*v;
   for(let i=0;i<WIDE;i++){
    const n=j*WIDE+i,along=chord*i/COLS,off=side*depth*chord*SHAPE[i];
    x[n]=lx-along*co+off*si;y[n]=h+rise*(1-v)*(1-v)*i/COLS;z[n]=lz+along*si+off*co;
   }
  }
- x[HEAD]=c.mastX-lean-shape.bendAft;y[HEAD]=c.boomY+c.sailLuff;z[HEAD]=shape.bendSide;
+ const top=drop*(tall===1?1:psi(tall));x[HEAD]=cut.x-lean-shape.bendAft*top;y[HEAD]=cut.y+luff;z[HEAD]=shape.bendSide*top;
 }
 // `small` is the length of a small step: it decides how much a thread may give in one.
-function restLengths(net,c,chi,small=net.small??1/RATE){
- const x=new Float64Array(NODES),y=new Float64Array(NODES),z=new Float64Array(NODES);
- shapeInto(x,y,z,c,chi,0,{side:1,depth:()=>SETUP.depth,twist:v=>SETUP.cutTwist*v*v,bendAft:SETUP.cutBend,bendSide:0});
+function restLengths(net,c,chi,small=net.small??1/net.cut.rate,tall=net.tall??1){
+ const x=new Float64Array(NODES),y=new Float64Array(NODES),z=new Float64Array(NODES),{cut}=net,{S,heights}=cut,luff=cut.luff*tall;
+ shapeInto(x,y,z,cut,chi,tall,0,{side:1,depth:()=>S.depth,twist:v=>S.cutTwist*v*v,bendAft:S.cutBend,bendSide:0});
  const far=(a,b)=>Math.hypot(x[a]-x[b],y[a]-y[b],z[a]-z[b]),h2=small*small;
- net.chi=chi;net.small=small;net.clewReach=Math.max(.04,widthOf(c,0)*chi*SETUP.outhaul);
+ net.chi=chi;net.tall=tall;net.small=small;net.clewReach=Math.max(.04,cut.width(0)*chi*S.outhaul);
  net.mass.fill(0);net.cloth.fill(0);
- net.slope=Math.tan(SETUP.rake);for(let j=0;j<=ROWS;j++)net.lean[j]=net.slope*c.sailLuff*HEIGHT[j];
- const share=c.sailLuff/ROWS;
+ net.slope=Math.tan(S.rake);for(let j=0;j<=ROWS;j++){net.lean[j]=net.slope*luff*heights[j];net.psi[j]=(j<ROWS?1:cut.drop)*cut.psi(heights[j]*tall);}
+ net.slackGive=1/(h2*S.slack);
  for(let j=0;j<ROWS;j++){
-  const girth=widthOf(c,HEIGHT[j])*chi,tall=(j?1:.5)*share;
+  const girth=cut.width(heights[j])*chi,high=cut.tall(j)*tall;
   let round=0;for(let i=0;i<COLS;i++)round+=far(j*WIDE+i,j*WIDE+i+1);
   for(let i=0;i<COLS;i++){
-   const n=j*WIDE+i,area=girth/COLS*tall;
-   net.row[n]=far(n,n+1)*girth/round;net.rowGive[n]=1/(h2*SETUP.stretch*tall/net.row[n]);
-   for(const k of [n,n+1]){net.cloth[k]+=.5*area*SETUP.cloth;net.mass[k]+=.5*area*(SETUP.cloth+SETUP.air*c.airDensity*girth);}
+   const n=j*WIDE+i,area=girth/COLS*high;
+   net.row[n]=far(n,n+1)*girth/round;net.rowGive[n]=1/(h2*S.stretch*high/net.row[n]);
+   // A batten that holds a round leech out takes a push as well as a pull.
+   net.rowSlack[n]=cut.strut&&cut.battens.includes(j)?net.rowGive[n]:net.slackGive;
+   for(const k of [n,n+1]){net.cloth[k]+=.5*area*S.cloth;net.mass[k]+=.5*area*(S.cloth+S.air*c.airDensity*girth);}
   }
   for(let i=0;i<WIDE;i++){
    const n=j*WIDE+i,up=j===ROWS-1?HEAD:n+WIDE,wide=girth/COLS*(i&&i<COLS?1:.5);
-   net.column[n]=far(n,up);net.columnGive[n]=1/(h2*SETUP.stretch*Math.max(.02,wide)/net.column[n]);
+   net.column[n]=far(n,up);net.columnGive[n]=1/(h2*S.stretch*Math.max(.02,wide)/net.column[n]);
    if(j<ROWS-1&&i<COLS){const a=far(n,n+WIDE+1),b=far(n+1,n+WIDE);net.rise[n]=1/(a*a);net.fall[n]=1/(b*b);}
   }
   // Three battens hold the leech out. They lie in the aft third of the sail.
-  net.stiff[j]=(SETUP.bend+SETUP.batten*(j===3||j===6||j===9?1:0))*tall/Math.max(.02,girth/COLS)**3;
+  net.stiff[j]=(S.bend+S.batten*(cut.battens.includes(j)?1:0))*high/Math.max(.02,girth/COLS)**3;
  }
- net.slackGive=1/(h2*SETUP.slack);
- // The boom end carries the boom; the luff rides on the mast.
- net.boomMass=c.boomInertia/(net.clewReach*net.clewReach);
+ // The boom end carries the boom; the luff rides on the mast, or a jib's on its stay.
+ net.boomMass=cut.boom?c.boomInertia/(net.clewReach*net.clewReach):S.clewMass;
  net.mass[CLEW]+=net.boomMass;
- let mast=SETUP.mastMass;for(let j=0;j<ROWS;j++)mast+=net.mass[j*WIDE]*PSI[j]*PSI[j];
- net.mast=mast+net.mass[HEAD];
+ let mast=S.mastMass;for(let j=0;j<ROWS;j++)mast+=net.mass[j*WIDE]*net.psi[j]*net.psi[j];
+ net.mast=mast+net.mass[HEAD]*net.psi[ROWS]*net.psi[ROWS];
  for(let n=0;n<NODES;n++)net.free[n]=net.mass[n]>0?1/net.mass[n]:0;
  for(let j=0;j<ROWS;j++)net.free[j*WIDE]=0;net.free[HEAD]=0;
- const {free}=net,tight=1/(h2*SETUP.shear*.5);
+ const {free}=net,tight=1/(h2*S.shear*.5);
  for(let j=0;j<ROWS-1;j++)for(let i=0;i<COLS;i++){
   const n=j*WIDE+i,a=free[n]+free[n+WIDE+1],b=free[n+1]+free[n+WIDE];
   net.riseTight[n]=1/(a+tight);net.riseSlack[n]=1/(a+net.slackGive);net.fallTight[n]=1/(b+tight);net.fallSlack[n]=1/(b+net.slackGive);
  }
  return net;
 }
-function makeNet(c,chi=1){
+function makeNet(c,chi=1,cut=cutOf(c)){
  const f=()=>new Float64Array(NODES);
- return restLengths({row:f(),rowGive:f(),column:f(),columnGive:f(),rise:f(),fall:f(),riseTight:f(),riseSlack:f(),fallTight:f(),fallSlack:f(),mass:f(),cloth:f(),free:f(),stiff:new Float64Array(ROWS),lean:new Float64Array(ROWS+1)},c,chi);
+ return restLengths({cut,psi:new Float64Array(ROWS+1),out:new Float64Array(ROWS+1),row:f(),rowGive:f(),rowSlack:f(),column:f(),columnGive:f(),rise:f(),fall:f(),riseTight:f(),riseSlack:f(),fallTight:f(),fallSlack:f(),mass:f(),cloth:f(),free:f(),stiff:new Float64Array(ROWS),lean:new Float64Array(ROWS+1)},c,chi);
 }
 
 // ---- State ----------------------------------------------------------------
@@ -165,9 +226,14 @@ const FX=0,FY=1,FZ=2,MX=3,MY=4,MZ=5,NORMAL=6,LIFT=7,LEADING=8,FLOW=9,SPEED=10,AN
 // Pulls in the fastenings: luff and head on the mast (x, y, z), gooseneck (x, y, z),
 // sheet (x, z), sheet down, and kicker.
 const PINS=10;
-function make(c,chi=1){
- const f=()=>new Float64Array(NODES),r=()=>new Float64Array(ROWS);
- return {config:c,net:makeNet(c,chi),x:f(),y:f(),z:f(),u:f(),v:f(),w:f(),px:f(),py:f(),pz:f(),fx:f(),fy:f(),fz:f(),
+function make(c,chi=1,name='main'){
+ const f=()=>new Float64Array(NODES),r=()=>new Float64Array(ROWS),cut=cutOf(c,name),p=()=>new Float64Array(ROWS*COLS);
+ return {config:c,cut,net:makeNet(c,chi,cut),
+  // A boat with two sails keeps the other here. `wash` is the air the one sends
+  // across the other, and `bound` what turns round each panel, which sends it.
+  jib:name==='main'&&c.jibArea?make(c,1,'jib'):null,wash:cut.span?p():null,bound:cut.span?p():null,
+  // The sheet of a jib: which side it is made fast on, how much is out, and its pull.
+  fast:0,line:0,tug:0,car:0,wide:0,side:cut.boom?null:new Int8Array(NODES),x:f(),y:f(),z:f(),u:f(),v:f(),w:f(),px:f(),py:f(),pz:f(),fx:f(),fy:f(),fz:f(),
   // Last step's raw speed and its change, for the filter in advance().
   past:new Float64Array(6*NODES),
   // Where every node was a step ago, so a picture between two steps can be drawn.
@@ -179,19 +245,23 @@ function make(c,chi=1){
   load:new Float64Array(6),
   // What can be heard: how fast the push on the cloth and the pull in the sheet change.
   heard:new Float64Array(ROWS*COLS),beat:0,strain:0,
-  furl:1,boom:0,boomRate:0,sheet:0,sheetUp:0,kicker:0,snap:0,leech:0,account:null};
+  furl:1,roll:0,heap:0,boom:0,boomRate:0,sheet:0,sheetUp:0,kicker:0,snap:0,leech:0,account:null};
 }
-const COPIED=['x','y','z','u','v','w','past','was','bend','flow','wake','pressure','row','area','pins','load','heard'],NUMBERS=['furl','beat','strain','boom','boomRate','sheet','sheetUp','kicker','snap','leech'];
-function copy(from,to=make(from.config,from.net.chi)){
- if(to.net.chi!==from.net.chi)restLengths(to.net,to.config,from.net.chi);
+const COPIED=['x','y','z','u','v','w','past','was','bend','flow','wake','pressure','row','area','pins','load','heard'],NUMBERS=['furl','roll','heap','beat','strain','boom','boomRate','sheet','sheetUp','kicker','snap','leech','fast','line','car','wide'];
+function copy(from,to=make(from.config,from.net.chi,from.cut.name)){
+ if(to.net.chi!==from.net.chi||to.net.tall!==from.net.tall)restLengths(to.net,to.config,from.net.chi,to.net.small,from.net.tall);
  for(const key of COPIED)to[key].set(from[key]);
  for(const key of NUMBERS)to[key]=from[key];
+ for(const key of ['wash','bound','side'])if(from[key])to[key].set(from[key]);
+ to.net.lean.set(from.net.lean);to.net.out.set(from.net.out);
+ if(from.jib)copy(from.jib,to.jib);
  return to;
 }
 function place(t,boom,boomRate,shape){
- const c=t.config;shapeInto(t.x,t.y,t.z,c,t.net.chi,boom,shape);
- const reach=t.net.clewReach;t.x[CLEW]=c.mastX-reach*Math.cos(boom);t.y[CLEW]=c.boomY+(shape.rise||0)+level(t.net,reach*Math.cos(boom));t.z[CLEW]=reach*Math.sin(boom);
- for(let n=0;n<NODES;n++){t.u[n]=boomRate*t.z[n];t.v[n]=0;t.w[n]=boomRate*(c.mastX-t.x[n]);}
+ const {cut}=t;shapeInto(t.x,t.y,t.z,cut,t.net.chi,t.net.tall,boom,shape);
+ const reach=t.net.clewReach;if(cut.boom){t.x[CLEW]=cut.x-reach*Math.cos(boom);t.y[CLEW]=cut.y+(shape.rise||0)+level(t.net,reach*Math.cos(boom));t.z[CLEW]=reach*Math.sin(boom);}
+ else for(let n=0;n<NODES;n++)t.side[n]=t.z[n]<0?-1:1;
+ for(let n=0;n<NODES;n++){t.u[n]=boomRate*t.z[n];t.v[n]=0;t.w[n]=boomRate*(cut.x-t.x[n]);}
  for(let j=0;j<=ROWS;j++){const n=j*WIDE;t.u[n]=t.w[n]=0;}
  t.bend[0]=shape.bendAft;t.bend[1]=0;t.bend[2]=shape.bendSide;t.bend[3]=0;
  t.boom=boom;t.boomRate=boomRate;settleSpeed(t);return t;
@@ -213,13 +283,13 @@ function turn(t,boom,boomRate){
 }
 
 // ---- Air on the cloth -----------------------------------------------------
-const angles=new Float64Array(COLS),areaX=new Float64Array(COLS),areaY=new Float64Array(COLS),areaZ=new Float64Array(COLS),size=new Float64Array(COLS),moves=new Float64Array(COLS);
+const angles=new Float64Array(COLS),areaX=new Float64Array(COLS),areaY=new Float64Array(COLS),areaZ=new Float64Array(COLS),size=new Float64Array(COLS),moves=new Float64Array(COLS),swings=new Float64Array(COLS);
 // Pressure on every panel from the air that passes it. `air` holds the wind
 // relative to the boat at each row, and the share of the row that is out of the
 // water. With h=0 the flow is taken as settled and the cloth as still.
 function blow(t,air,h){
- const {x,y,z,u,v,w,fx,fy,fz,flow,wake,pressure,row,area,config:c}=t,still=h===0,rho=c.airDensity,plate=c.sailPlateCD;
- const grip=SETUP.grip,down=c.sailInducedCD*grip,turned=1/(1+2*PI*down),keep=2*PI*SETUP.suction,half=c.sailProfileCD*.5/COLS;
+ const {x,y,z,u,v,w,fx,fy,fz,flow,wake,pressure,row,area,wash,bound,config:c,cut}=t,{S}=cut,still=h===0,rho=c.airDensity,plate=c.sailPlateCD;
+ const roll=t.roll,grip=S.grip*(1-.2*roll),{most}=S,down=cut.induced*grip,turned=1/(1+2*PI*down),keep=2*PI*S.suction*(1-roll),half=(c.sailProfileCD+.05*roll)*.5/COLS;
  fx.fill(0);fy.fill(0);fz.fill(0);if(still)moves.fill(0);
  for(let j=0;j<ROWS;j++){
   const a=j*WIDE,low=j?a-WIDE:a,top=j===ROWS-1,high=a+WIDE,r=j*FIELDS,first=j*COLS;
@@ -250,9 +320,11 @@ function blow(t,air,h){
    }
    swing/=COLS;
   }
+  // The other sail turns the air that this one meets.
+  if(wash)for(let k=0;k<COLS;k++){swings[k]=still?0:clamp(moves[k],-most,most);moves[k]=swings[k]+wash[first+k];}
   const speed2=calm+swing,speed=Math.sqrt(speed2);
   row[r+SPEED]+=Math.sqrt(calm);
-  if(speed<.02||wet<=0){for(let k=0;k<COLS;k++)pressure[first+k]=0;row[r+FLOW]+=1;continue;}
+  if(speed<.02||wet<=0){for(let k=0;k<COLS;k++)pressure[first+k]=0;if(bound)for(let k=0;k<COLS;k++)bound[first+k]=0;row[r+FLOW]+=1;continue;}
   const cx=x[a+COLS]-x[a],cy=y[a+COLS]-y[a],cz=z[a+COLS]-z[a],chord=Math.sqrt(cx*cx+cy*cy+cz*cz)+1e-9,back=ax*cx+ay*cy+az*cz<0;
   let lead=0,curve=0,cross=0;
   for(let k=0;k<COLS;k++){
@@ -264,22 +336,28 @@ function blow(t,air,h){
   const flat=(lead-down*PI*curve)*turned,swirl=flat+.5*curve;
   if(still)wake[j]=swirl;
   const edge=flat-.5*(swirl-wake[j]),lift=edge+.5*curve;
-  const e=edge/SETUP.stallEdge,l=lift/SETUP.stallLoad,e2=e*e,l2=l*l,e4=e2*e2,l4=l2*l2,joined=1/(1+e4*e4+l4*l4);
+  const e=edge/S.stallEdge,l=lift/S.stallLoad,e2=e*e,l2=l*l,e4=e2*e2,l4=l2*l2,joined=1/(1+e4*e4+l4*l4);
   if(still)flow[j]=joined;
   else{
    const travel=h*speed/chord;
    wake[j]+=(swirl-wake[j])*Math.min(1,.4*travel);
-   flow[j]+=(joined-flow[j])*Math.min(1,travel/SETUP.stallTravel);
+   flow[j]+=(joined-flow[j])*Math.min(1,travel/S.stallTravel);
   }
-  const held=flow[j],loose=1-held,q=.5*rho*speed2*wet;
+  const held=flow[j]*(1-t.heap),loose=1-held,q=.5*rho*(wash&&speed2>most*most?most*most:speed2)*wet;
+  // The air that swings with the cloth drifts on along it and brings its swing to
+  // the next panel. Without this half of the turning force (the term 2 U w_xt of a
+  // flag, Shelley & Zhang 2011) a sail that is let go flogs far too hard. No step
+  // takes it further than half a panel, or the narrow head would shake itself apart.
+  const pass=still||!S.carry?0:COLS*(ax*cx+ay*cy+az*cz)/(chord*chord),drift=S.air*rho*wet*chord*clamp(pass,-.5/h,.5/h);
   let tx=0,ty=0,tz=0,qx=0,qy=0,qz=0,push=0;
   // Skin friction and the mast in its sleeve pull along the air.
   const rub=q*half*total/speed,bx=rub*ax,by=rub*ay,bz=rub*az;
   for(let k=0;k<COLS;k++){
    const s=back?COLS-1-k:k;let cp=0;
    if(held>.001){cp=LEAD[s]*edge;for(let m=0,o=s*COLS;m<COLS;m++)cp+=MATRIX[o+m]*angles[m];cp*=grip;}
-   const g=angles[s],apart=g*(plate+.72*(1-(g<0?-g:g)))*(1.15-.3*(s+.5)/COLS),p=q*(held*cp+loose*apart);
+   const g=angles[s],apart=g*(plate+.72*(1-(g<0?-g:g)))*(1.15-.3*(s+.5)/COLS),p=q*(held*cp+loose*apart)+(drift?drift*(swings[k<COLS-1?k+1:k]-swings[k?k-1:0])/(k&&k<COLS-1?2:1):0);
    pressure[first+k]=p;push+=p*size[k];
+   if(bound)bound[first+k]=q*held*cp*(areaZ[k]*ax-areaX[k]*az<0?-1:1)*size[k];
    const gx=p*areaX[k]+bx,gy=p*areaY[k]+by,gz=p*areaZ[k]+bz,n=a+k,hx=.5*gx,hy=.5*gy,hz=.5*gz;
    fx[n]+=hx;fy[n]+=hy;fz[n]+=hz;fx[n+1]+=hx;fy[n+1]+=hy;fz[n+1]+=hz;
    tx+=gx;ty+=gy;tz+=gz;
@@ -295,6 +373,8 @@ function blow(t,air,h){
   fx[a]+=ox;fy[a]+=oy;fz[a]+=oz;tx+=ox;ty+=oy;tz+=oz;
   qx+=y[a]*oz-z[a]*oy;qy+=z[a]*ox-x[a]*oz;qz+=x[a]*oy-y[a]*ox;
   row[r]+=tx;row[r+1]+=ty;row[r+2]+=tz;row[r+3]+=qx;row[r+4]+=qy;row[r+5]+=qz;
+  // From force to what goes round: over density, speed and the height of the row.
+  if(bound){const g=1/(rho*speed*Math.sqrt(spanX*spanX+spanY*spanY+spanZ*spanZ)+1e-9);for(let k=0;k<COLS;k++)bound[first+k]*=g;}
   row[r+NORMAL]+=push/total;row[r+LIFT]+=push/(q*total);row[r+LEADING]+=edge;row[r+FLOW]+=held;row[r+ANGLE]+=cross/total;
  }
 }
@@ -306,17 +386,17 @@ const TX=new Float64Array(ROWS+1),TY=new Float64Array(ROWS+1),TZ=new Float64Arra
 // Tip of the mast while a step is solved: aft and starboard.
 const tip=new Float64Array(2);
 function chordThreads(t,mast,luffX){
- const {px,py,pz,net:n,pins}=t,{free,row,rowGive,slackGive,lean}=n;
+ const {px,py,pz,net:n,pins}=t,{free,row,rowGive,rowSlack,lean,out}=n;
  for(let j=ROWS-1;j>=0;j--){
-  const a=j*WIDE,psi=PSI[j],luff=luffX-lean[j];
-  px[a]=luff-tip[0]*psi;pz[a]=tip[1]*psi;
+  const a=j*WIDE,psi=n.psi[j],luff=luffX-lean[j],over=out[j];
+  px[a]=luff-tip[0]*psi;pz[a]=tip[1]*psi+over;
   for(let i=0;i<COLS;i++){
    const m=a+i,dx=px[m+1]-px[m],dy=py[m+1]-py[m],dz=pz[m+1]-pz[m],l=Math.sqrt(dx*dx+dy*dy+dz*dz)+1e-9,o=1/l;
    TX[i]=dx*o;TY[i]=dy*o;TZ[i]=dz*o;GAP[i]=l-row[m];
   }
   for(let i=0;i<COLS;i++){
    const m=a+i,wa=i?free[m]:mast*psi*psi*(1-TY[0]*TY[0]),wb=free[m+1];
-   let diag=wa+wb+(GAP[i]<0?slackGive:rowGive[m]);
+   let diag=wa+wb+(GAP[i]<0?rowSlack[m]:rowGive[m]);
    if(i){const off=-wa*(TX[i]*TX[i-1]+TY[i]*TY[i-1]+TZ[i]*TZ[i-1]);diag-=off*CUP[i-1];GAP[i]-=off*GAP[i-1];}
    const inv=1/diag;GAP[i]*=inv;
    if(i<COLS-1)CUP[i]=-wb*(TX[i]*TX[i+1]+TY[i]*TY[i+1]+TZ[i]*TZ[i+1])*inv;
@@ -325,7 +405,7 @@ function chordThreads(t,mast,luffX){
   // GAP now holds how hard each thread pulls its two ends together.
   const g=GAP[0],lx=g*TX[0],ly=g*TY[0],lz=g*TZ[0];
   pins[0]+=lx;pins[1]+=ly;pins[2]+=lz;
-  if(j){tip[0]-=mast*psi*lx;tip[1]+=mast*psi*lz;px[a]=luff-tip[0]*psi;pz[a]=tip[1]*psi;}
+  if(j){tip[0]-=mast*psi*lx;tip[1]+=mast*psi*lz;px[a]=luff-tip[0]*psi;pz[a]=tip[1]*psi+over;}
   for(let i=1;i<COLS;i++){
    const m=a+i,f=free[m],p=GAP[i-1],q=GAP[i];
    px[m]+=f*(q*TX[i]-p*TX[i-1]);py[m]+=f*(q*TY[i]-p*TY[i-1]);pz[m]+=f*(q*TZ[i]-p*TZ[i-1]);
@@ -334,15 +414,15 @@ function chordThreads(t,mast,luffX){
  }
 }
 function risingThreads(t,mast,luffX){
- const {px,py,pz,net:n,pins}=t,{free,column,columnGive,slackGive}=n,last=ROWS-1;
+ const {px,py,pz,net:n,pins}=t,{free,column,columnGive,slackGive}=n,last=ROWS-1,follow=n.psi[ROWS],top=mast*follow*follow;
  for(let i=1;i<WIDE;i++){
-  px[HEAD]=luffX-n.lean[ROWS]-tip[0];pz[HEAD]=tip[1];
+  px[HEAD]=luffX-n.lean[ROWS]-tip[0]*follow;pz[HEAD]=tip[1]*follow+n.out[ROWS];
   for(let j=0;j<ROWS;j++){
    const m=j*WIDE+i,b=j===last?HEAD:m+WIDE,dx=px[b]-px[m],dy=py[b]-py[m],dz=pz[b]-pz[m],l=Math.sqrt(dx*dx+dy*dy+dz*dz)+1e-9,o=1/l;
    TX[j]=dx*o;TY[j]=dy*o;TZ[j]=dz*o;GAP[j]=l-column[m];
   }
   for(let j=0;j<ROWS;j++){
-   const m=j*WIDE+i,wa=free[m],wb=j===last?mast*(1-TY[j]*TY[j]):free[m+WIDE];
+   const m=j*WIDE+i,wa=free[m],wb=j===last?top*(1-TY[j]*TY[j]):free[m+WIDE];
    let diag=wa+wb+(GAP[j]<0?slackGive:columnGive[m]);
    if(j){const off=-wa*(TX[j]*TX[j-1]+TY[j]*TY[j-1]+TZ[j]*TZ[j-1]);diag-=off*CUP[j-1];GAP[j]-=off*GAP[j-1];}
    const inv=1/diag;GAP[j]*=inv;
@@ -354,13 +434,13 @@ function risingThreads(t,mast,luffX){
    const m=j*WIDE+i,f=free[m];p=GAP[j];const ex=p*TX[j],ey=p*TY[j],ez=p*TZ[j];
    px[m]+=f*(ex-qx);py[m]+=f*(ey-qy);pz[m]+=f*(ez-qz);qx=ex;qy=ey;qz=ez;
   }
-  // The head hangs from the top of the mast.
-  tip[0]+=mast*qx;tip[1]-=mast*qz;pins[0]-=qx;pins[1]-=qy;pins[2]-=qz;
+  // The head hangs from the top of the mast, or a jib's from a fixed place on it.
+  tip[0]+=mast*follow*qx;tip[1]-=mast*follow*qz;pins[0]-=qx;pins[1]-=qy;pins[2]-=qz;
   if(i===COLS)t.leech+=GAP[4];
  }
 }
 function biasThreads(t,mast){
- const {px,py,pz,net:n,pins}=t,{free,rise,fall,riseTight,riseSlack,fallTight,fallSlack}=n;
+ const {px,py,pz,net:n,pins}=t,{free,rise,fall,riseTight,riseSlack,fallTight,fallSlack,psi}=n;
  let da=0,dz=0;
  for(let j=0;j<ROWS-1;j++)for(let i=0;i<COLS;i++){
   const a=j*WIDE+i,b=a+1,c=a+WIDE,d=c+1,wa=free[a],wb=free[b],wc=free[c],wd=free[d];
@@ -370,18 +450,18 @@ function biasThreads(t,mast){
   let ex=px[d]-px[a],ey=py[d]-py[a],ez=pz[d]-pz[a],r=(ex*ex+ey*ey+ez*ez)*rise[a]-1;if(r>.6)r=.6;
   let s=r*(.5-r*(.375-r*(.3125-.2734375*r)))*(r<0?riseSlack[a]:riseTight[a]),qx=s*ex,qy=s*ey,qz=s*ez;
   px[a]+=wa*qx;py[a]+=wa*qy;pz[a]+=wa*qz;px[d]-=wd*qx;py[d]-=wd*qy;pz[d]-=wd*qz;
-  if(!i){const f=PSI[j];da-=f*qx;dz+=f*qz;pins[0]+=qx;pins[1]+=qy;pins[2]+=qz;}
+  if(!i){const f=psi[j];da-=f*qx;dz+=f*qz;pins[0]+=qx;pins[1]+=qy;pins[2]+=qz;}
   ex=px[c]-px[b];ey=py[c]-py[b];ez=pz[c]-pz[b];r=(ex*ex+ey*ey+ez*ez)*fall[a]-1;if(r>.6)r=.6;
   s=r*(.5-r*(.375-r*(.3125-.2734375*r)))*(r<0?fallSlack[a]:fallTight[a]);qx=s*ex;qy=s*ey;qz=s*ez;
   px[b]+=wb*qx;py[b]+=wb*qy;pz[b]+=wb*qz;px[c]-=wc*qx;py[c]-=wc*qy;pz[c]-=wc*qz;
-  if(!i){const f=PSI[j+1];da+=f*qx;dz-=f*qz;pins[0]-=qx;pins[1]-=qy;pins[2]-=qz;}
+  if(!i){const f=psi[j+1];da+=f*qx;dz-=f*qz;pins[0]-=qx;pins[1]-=qy;pins[2]-=qz;}
  }
  tip[0]+=mast*da;tip[1]+=mast*dz;
 }
 // Folds: a node resists leaving the middle of its neighbours along the chord,
 // and a moving fold loses energy in the cloth. Solved like a compliant thread.
 function folds(t,mast,h){
- const {x,y,z,px,py,pz,net:n,pins}=t,{free,stiff}=n,soft=SETUP.bend/(SETUP.bend+SETUP.batten),d=4*SETUP.crease*h;
+ const {x,y,z,px,py,pz,net:n,pins}=t,{free,stiff,psi}=n,{S}=t.cut,soft=t.cut.strut?1:S.bend/(S.bend+S.batten),d=4*S.crease*h;
  let da=0,dz=0;
  for(let j=0;j<ROWS;j++)for(let i=1;i<COLS;i++){
   const m=j*WIDE+i,k=4*stiff[j]*h*h*(i>=COLS-3?1:soft),wl=free[m-1],wm=free[m],wr=free[m+1];
@@ -389,7 +469,7 @@ function folds(t,mast,h){
   const ox=.5*(x[m-1]+x[m+1])-x[m],oy=.5*(y[m-1]+y[m+1])-y[m],oz=.5*(z[m-1]+z[m+1])-z[m],s=1/(1+(k+d)*(wm+.25*(wl+wr)));
   const bx=s*(k*cx+d*(cx-ox)),by=s*(k*cy+d*(cy-oy)),bz=s*(k*cz+d*(cz-oz));
   px[m]+=wm*bx;py[m]+=wm*by;pz[m]+=wm*bz;px[m-1]-=.5*wl*bx;py[m-1]-=.5*wl*by;pz[m-1]-=.5*wl*bz;px[m+1]-=.5*wr*bx;py[m+1]-=.5*wr*by;pz[m+1]-=.5*wr*bz;
-  if(i===1){const f=.5*PSI[j];da+=f*bx;dz-=f*bz;pins[0]-=.5*bx;pins[1]-=.5*by;pins[2]-=.5*bz;}
+  if(i===1){const f=.5*psi[j];da+=f*bx;dz-=f*bz;pins[0]-=.5*bx;pins[1]-=.5*by;pins[2]-=.5*bz;}
  }
  tip[0]+=mast*da;tip[1]+=mast*dz;
 }
@@ -397,18 +477,25 @@ function folds(t,mast,h){
 const level=(n,ax)=>n.slope*(n.clewReach-ax);
 // The boom end: a stiff boom on its gooseneck, the kicker, and the sheet.
 function boomEnd(t,line,h,luffX){
- const {px,py,pz,net:n,pins,config:c}=t,f=n.free[CLEW],h2=h*h,m=1/f,az=pz[CLEW];
- let ax=luffX-px[CLEW],ay=py[CLEW]-c.boomY;
+ const {px,py,pz,net:n,pins,cut}=t,{S}=cut,f=n.free[CLEW],h2=h*h,m=1/f,az=pz[CLEW];
+ let ax=luffX-px[CLEW],ay=py[CLEW]-cut.y;
  // The kicker holds the boom square to the mast, which leans aft. So the end
  // rises as the boom swings out, and the kicker pulls a little forward too.
  const over=ay-level(n,ax)-line.top;
- if(over>0){const pull=over/(f*(1+n.slope*n.slope)+1/(SETUP.boomSpring*h2));ay-=f*pull;ax-=f*pull*n.slope;pins[9]-=pull;}
- if(line.taut&&ay>line.sheetTop){const pull=(ay-line.sheetTop)/(f+1/(SETUP.sheetSpring*h2));ay-=f*pull;pins[8]-=pull;}
+ if(over>0){const pull=over/(f*(1+n.slope*n.slope)+1/(S.boomSpring*h2));ay-=f*pull;ax-=f*pull*n.slope;pins[9]-=pull;}
+ let beta=Math.atan2(az,ax);const side=beta<0?-1:1,reach=beta;
+ if(line.lift){
+  const slack=Math.max(0,line.limit-side*beta),far=ay-line.sheetTop-line.lift*slack;
+  if(far>0){
+   const turn=slack&&line.swing===undefined?line.lift:0,give=turn*f/(n.clewReach*n.clewReach),pull=far/(f+turn*give+1/(S.sheetSpring*h2));
+   ay-=f*pull;beta-=side*give*pull;pins[8]-=pull;t.sheet+=turn*pull;
+  }
+ }else if(line.taut&&ay>line.sheetTop){const pull=(ay-line.sheetTop)/(f+1/(S.sheetSpring*h2));ay-=f*pull;pins[8]-=pull;}
  const low=py[CLEW];
  if(ay<-.55){pins[4]+=(-.55-ay)*m;ay=-.55;}
  const flat=Math.sqrt(Math.max(1e-6,n.clewReach*n.clewReach-ay*ay));
  // The angle from amidships follows the boom past the beam.
- let beta=Math.atan2(az,ax);const side=beta<0?-1:1,lever=flat*flat*m,stretch=side*beta-line.limit,reach=beta;
+ const lever=flat*flat*m,stretch=side*beta-line.limit;
  if(line.swing!==undefined)beta=t.boom+line.swing*h;
  else if(stretch>0){
   const moving=side*wrap(beta-t.boom),d=moving>0?line.damping*smooth(0,DEG,stretch)*h:0,k=line.spring*h2;
@@ -419,21 +506,45 @@ function boomEnd(t,line,h,luffX){
  }
  const cx=luffX-flat*Math.cos(beta),cz=flat*Math.sin(beta),sx=luffX-flat*Math.cos(reach),sz=flat*Math.sin(reach);
  pins[3]+=(sx-px[CLEW])*m;pins[5]+=(sz-pz[CLEW])*m;pins[6]+=(cx-sx)*m;pins[7]+=(cz-sz)*m;
- px[CLEW]=cx;py[CLEW]=c.boomY+ay;pz[CLEW]=cz;
+ px[CLEW]=cx;py[CLEW]=cut.y+ay;pz[CLEW]=cz;
  t.boomRate=wrap(beta-t.boom)/h;t.boom=beta;
+}
+// A jib has no boom. Its sheet runs from the clew to the deck on the side it is made
+// fast, and round the front of the mast while the clew is still on the other side.
+function jibSheet(t,line,h){
+ const {side}=line;t.tug=0;if(!side)return;
+ const {px,py,pz,net:n,pins,cut:{S}}=t,f=n.free[CLEW],lx=line.car,ly=S.lead.y,lz=side*line.wide,cx=px[CLEW],cy=py[CLEW],cz=pz[CLEW];
+ let tx=lx,ty=ly,tz=lz,rest=0;
+ if(side*cz<0&&cx+(lx-cx)*cz/(cz-lz)<line.front){tx=line.front;ty=cy;tz=0;rest=Math.sqrt((tx-lx)**2+(ty-ly)**2+lz*lz);}
+ const dx=tx-cx,dy=ty-cy,dz=tz-cz,l=Math.sqrt(dx*dx+dy*dy+dz*dz)+1e-9,stretch=l+rest-line.length;
+ if(stretch<=0)return;
+ const pull=stretch/(f+1/(S.sheetSpring*h*h)),k=pull/l;
+ px[CLEW]+=f*k*dx;py[CLEW]+=f*k*dy;pz[CLEW]+=f*k*dz;
+ pins[6]+=k*dx;pins[8]+=k*dy;pins[7]+=k*dz;t.sheet+=pull;t.tug=pull/(h*h);
+}
+// The leech of a jib reaches in behind the mast. There the mast and the mainsail
+// stand in its way, so cloth can only cross to the other side in front of them.
+function roundMast(t,line,h){
+ const {x,px,pz,side,pins,net:{free}}=t,{front,thick,behind}=line,soft=1/(t.cut.S.contact*h*h);
+ for(let j=0;j<ROWS;j++)for(let i=2;i<WIDE;i++){
+  const k=j*WIDE+i,aft=front-px[k];if(aft<=0)continue;
+  if(x[k]>=front)side[k]=pz[k]<0?-1:1;
+  const s=side[k],bar=(aft<thick?aft:thick)+(aft>thick?Math.max(0,s*behind[j])*(aft-thick):0),d=bar-s*pz[k];
+  if(d>0){const push=d/(free[k]+soft);pz[k]+=s*free[k]*push;pins[5]+=s*push;}
+ }
 }
 // Move the net on by h seconds. `line` is what holds the boom. The air is asked
 // for the push it gives over the next `ask` seconds; without it the last push stands.
 function advance(t,air,line,h,ask=h){
- const n=t.net,{x,y,z,u,v,w,px,py,pz,fx,fy,fz,bend,config:c}=t,{cloth,free}=n,rate=1/h,h2=h*h;
- const {gx,gy,gz}=line,luffX=c.mastX,mast=1/n.mast;
+ const n=t.net,{x,y,z,u,v,w,px,py,pz,fx,fy,fz,bend,config:c,cut}=t,{S}=cut,{cloth,free,psi}=n,rate=1/h,h2=h*h;
+ const {gx,gy,gz}=line,luffX=cut.x,mast=1/n.mast;
  if(ask)blow(t,air,ask);
  // The mast: what the air gives the luff, its own stiffness and its own mass.
- let luffFx=fx[HEAD],luffFz=fz[HEAD];
- for(let j=0;j<ROWS;j++){luffFx+=fx[j*WIDE]*PSI[j];luffFz+=fz[j*WIDE]*PSI[j];}
- const give=1/(1+mast*(SETUP.mastTip*h2+SETUP.mastDamping*h));
- tip[0]=bend[0]+(h*bend[1]+mast*h2*(-luffFx-SETUP.mastTip*bend[0]))*give;
- tip[1]=bend[2]+(h*bend[3]+mast*h2*(luffFz-SETUP.mastTip*bend[2]))*give;
+ let luffFx=fx[HEAD]*psi[ROWS],luffFz=fz[HEAD]*psi[ROWS];
+ for(let j=0;j<ROWS;j++){luffFx+=fx[j*WIDE]*psi[j];luffFz+=fz[j*WIDE]*psi[j];}
+ const give=1/(1+mast*(S.mastTip*h2+S.mastDamping*h));
+ tip[0]=bend[0]+(h*bend[1]+mast*h2*(-luffFx-S.mastTip*(bend[0]-S.preBend)))*give;
+ tip[1]=bend[2]+(h*bend[3]+mast*h2*(luffFz-S.mastTip*bend[2]))*give;
  // Free flight of every mass, before the threads pull. Water holds wet cloth.
  const held=line.water?Math.exp(-line.water*h):1;
  for(let j=0,k=0;j<ROWS;j++){
@@ -446,7 +557,7 @@ function advance(t,air,line,h,ask=h){
  }
  py[HEAD]=y[HEAD];
  // The boom has its own weight and friction, and hands that push it.
- {
+ if(cut.boom){
   const f=free[CLEW]*h2,b=n.boomMass*f*.5,ax=luffX-x[CLEW],az=z[CLEW],torque=line.torque/(ax*ax+az*az+1e-9),damp=c.boomDamping/(n.clewReach*n.clewReach);
   px[CLEW]+=b*gx+f*(torque*az-damp*u[CLEW]);py[CLEW]+=b*gy;pz[CLEW]+=b*gz+f*(torque*ax-damp*w[CLEW]);
  }
@@ -454,10 +565,10 @@ function advance(t,air,line,h,ask=h){
  biasThreads(t,mast);
  risingThreads(t,mast,luffX);
  chordThreads(t,mast,luffX);
- boomEnd(t,line,h,luffX);
+ if(cut.boom)boomEnd(t,line,h,luffX);else{jibSheet(t,line,h);roundMast(t,line,h);}
  const aft=tip[0],out=tip[1];
- for(let j=0;j<ROWS;j++){const k=j*WIDE;px[k]=luffX-n.lean[j]-aft*PSI[j];pz[k]=out*PSI[j];}
- px[HEAD]=luffX-n.lean[ROWS]-aft;pz[HEAD]=out;
+ for(let j=0;j<ROWS;j++){const k=j*WIDE;px[k]=luffX-n.lean[j]-aft*psi[j];pz[k]=out*psi[j]+n.out[j];}
+ px[HEAD]=luffX-n.lean[ROWS]-aft*psi[ROWS];pz[HEAD]=out*psi[ROWS]+n.out[ROWS];
  if(t.account)keepBook(t,air,line,h);
  bend[1]=(aft-bend[0])*rate;bend[3]=(out-bend[2])*rate;bend[0]=aft;bend[2]=out;
  // Threads that pull against each other can pass a small error to and fro every
@@ -471,9 +582,39 @@ function advance(t,air,line,h,ask=h){
  }
 }
 
+// ---- Two sails ------------------------------------------------------------
+// Each sail turns the air that the other meets. What goes round every panel is
+// known from its load, and a line of air that turns so sends the air past the
+// other sail to the side (Katz & Plotkin, chapter 11: main and jib as rows of
+// vortices). A jib lets the mainsail point higher off the wind and takes some of
+// its lift, and gets a better slant itself. Hauled too far in, it backwinds the
+// luff of the mainsail. The eddies behind the sails sink the air for both.
+const CORE=.3;       // m, where the turn of a line of air is spread out (half a panel)
+const CALM=30;       // 1/s, how fast the air between the sails follows (estimate)
+const lane={x:new Float64Array(COLS),z:new Float64Array(COLS),g:new Float64Array(COLS)};
+function crossAir(t,o,air,share){
+ const {x,y,z,wash}=t,{x:X,y:Y,z:Z,bound}=o,reach=.25*o.cut.luff*o.cut.luff,core=CORE*CORE,sunk=2/(PI*o.cut.span);
+ for(let j=0,r=0;j<ROWS;j++){
+  const first=j*COLS,a=j*WIDE,h=y[a+4];
+  while(r<ROWS-2&&Y[(r+1)*WIDE+4]<h)r++;
+  const low=r*WIDE,up=low+WIDE,gap=Y[up+4]-Y[low+4],f=(h-Y[low+4])/(gap>.01?gap:.01),q=f<0?0:f>1?1:f,near=1-smooth(0,2,f<0?-f:f-1);
+  let all=0;
+  if(near>0)for(let i=0;i<COLS;i++){
+   lane.x[i]=(X[low+i]*.75+X[low+i+1]*.25)*(1-q)+(X[up+i]*.75+X[up+i+1]*.25)*q;lane.z[i]=(Z[low+i]*.75+Z[low+i+1]*.25)*(1-q)+(Z[up+i]*.75+Z[up+i+1]*.25)*q;
+   all+=lane.g[i]=near*(bound[r*COLS+i]*(1-q)+bound[(r+1)*COLS+i]*q);
+  }
+  const speed=Math.sqrt(air.x[j]*air.x[j]+air.z[j]*air.z[j])+1e-6,sink=-all*sunk/speed,su=-air.z[j]*sink,sw=air.x[j]*sink;
+  for(let k=0;k<COLS;k++){
+   const n=a+k,ex=x[n+1]-x[n],ez=z[n+1]-z[n],px=x[n]+.75*ex,pz=z[n]+.75*ez;let u=su,w=sw;
+   if(near>0)for(let i=0;i<COLS;i++){const dx=px-lane.x[i],dz=pz-lane.z[i],d=dx*dx+dz*dz,g=lane.g[i]/(2*PI*(d+core)*(1+.5*d/reach));u+=g*dz;w-=g*dx;}
+   wash[first+k]+=((w*ex-u*ez)/(Math.sqrt(ex*ex+ez*ez)+1e-9)-wash[first+k])*share;
+  }
+ }
+}
+
 // Momentum of cloth, boom and the air that follows them, about the boat's origin.
 function momentum(t,out,fixed=true){
- const {x,y,z,u,v,w,bend,net:{mass}}=t,c=t.config;
+ const {x,y,z,u,v,w,bend,cut,net:{mass}}=t;
  let a=0,b=0,d=0,e=0,f=0,g=0;
  for(let k=0;k<NODES;k++){
   if(!fixed&&k%WIDE===0)continue;
@@ -482,8 +623,8 @@ function momentum(t,out,fixed=true){
  }
  if(fixed){
   // The mast's own mass follows the bent shape from the step up.
-  const au=-bend[1]*MAST_PUSH,aw=bend[3]*MAST_PUSH,tu=-bend[1]*MAST_TURN,tw=bend[3]*MAST_TURN;
-  a+=au;d+=aw;e+=tw+c.boomY*aw;f-=c.mastX*aw;g-=tu+c.boomY*au;
+  const au=-bend[1]*cut.push,aw=bend[3]*cut.push,tu=-bend[1]*cut.turn,tw=bend[3]*cut.turn;
+  a+=au;d+=aw;e+=tw+cut.y*aw;f-=cut.x*aw;g-=tu+cut.y*au;
  }
  out[0]=a;out[1]=b;out[2]=d;out[3]=e;out[4]=f;out[5]=g;return out;
 }
@@ -491,7 +632,7 @@ const before=new Float64Array(6),after=new Float64Array(6);
 // One physics step. The pull on the boat is the air's push on the sail less
 // what went into moving cloth, boom and mast.
 function step(t,air,line,dt){
- const parts=Math.max(1,Math.ceil(dt*RATE-1e-6)),h=dt/parts,load=t.load,row=t.row,pins=t.pins,pulled=t.sheet;
+ const parts=Math.max(1,Math.ceil(dt*t.cut.rate-1e-6)),h=dt/parts,load=t.load,row=t.row,pins=t.pins,pulled=t.sheet;
  if(Math.abs(h-t.net.small)>1e-6*h)restLengths(t.net,t.config,t.net.chi,h);
  t.heard.set(t.pressure);
  momentum(t,before);remember(t);
@@ -505,7 +646,7 @@ function step(t,air,line,dt){
  for(let k=0;k<PINS;k++)pins[k]*=force;
  t.sheet*=force;t.leech*=force;t.snap/=h*h;t.sheetUp=-pins[8];t.kicker=-pins[9];
  let beat=0;for(let k=0;k<ROWS*COLS;k++)beat+=Math.abs(t.pressure[k]-t.heard[k])*t.area[(k/COLS)|0];
- t.beat=beat/(COLS*dt);t.strain=Math.abs(t.sheet-pulled)/(t.net.clewReach*dt);
+ t.beat=beat/(COLS*dt);t.strain=Math.abs(t.sheet-pulled)/((t.cut.boom?t.net.clewReach:1)*dt);
  return t;
 }
 
@@ -521,30 +662,32 @@ function openAccount(t,line){
 // What lies in the kicker and the sheet, which hold the boom end down.
 function strain(t,line){
  if(!line)return 0;
- const {net:n,config:c}=t,up=t.py[CLEW]-c.boomY,kicker=Math.max(0,up-level(n,c.mastX-t.px[CLEW])-line.top),sheet=line.taut?Math.max(0,up-line.sheetTop):0;
- return .5*(SETUP.boomSpring*kicker*kicker+SETUP.sheetSpring*sheet*sheet);
+ const {net:n,cut,cut:{S}}=t;
+ if(!cut.boom)return .5*t.tug*t.tug/S.sheetSpring;
+ const up=t.py[CLEW]-cut.y,kicker=Math.max(0,up-level(n,cut.x-t.px[CLEW])-line.top),sheet=line.lift||line.taut?Math.max(0,up-line.sheetTop-line.lift*Math.max(0,line.limit-Math.abs(t.boom))):0;
+ return .5*(S.boomSpring*kicker*kicker+S.sheetSpring*sheet*sheet);
 }
 function energy(t,line){
- const {u,v,w,bend,net:{mass}}=t;let moving=0;
+ const {u,v,w,bend,cut:{S},net:{mass}}=t;let moving=0;
  for(let k=0;k<NODES;k++)moving+=.5*mass[k]*(u[k]*u[k]+v[k]*v[k]+w[k]*w[k]);
- moving+=.5*SETUP.mastMass*(bend[1]*bend[1]+bend[3]*bend[3]);
- const mast=.5*SETUP.mastTip*(bend[0]*bend[0]+bend[2]*bend[2]),ropes=strain(t,line);
+ moving+=.5*S.mastMass*(bend[1]*bend[1]+bend[3]*bend[3]);
+ const mast=.5*S.mastTip*((bend[0]-S.preBend)**2+bend[2]*bend[2]),ropes=strain(t,line);
  return {moving,mast,ropes,total:moving+mast+ropes};
 }
 function keepBook(t,air,line,h){
- const {x,y,z,px,py,pz,fx,fy,fz,bend,net:{cloth,mass,boomMass}}=t,b=t.account,{gx,gy,gz}=line;
+ const {x,y,z,px,py,pz,fx,fy,fz,bend,net:{cloth,mass,boomMass}}=t,b=t.account,{gx,gy,gz}=line,{S,boom}=t.cut;
  let work=0,weight=0,given=0,moving=0;
  for(let k=0;k<NODES;k++){
-  const j=Math.min(ROWS-1,(k/WIDE)|0),dx=px[k]-x[k],dy=py[k]-y[k],dz=pz[k]-z[k],m=k===CLEW?cloth[k]+.5*boomMass:k===HEAD||k%WIDE===0?0:cloth[k];
+  const j=Math.min(ROWS-1,(k/WIDE)|0),dx=px[k]-x[k],dy=py[k]-y[k],dz=pz[k]-z[k],m=k===CLEW&&boom?cloth[k]+.5*boomMass:k===HEAD||k%WIDE===0?0:cloth[k];
   work+=fx[k]*dx+fy[k]*dy+fz[k]*dz;weight+=m*(gx*dx+gy*dy+gz*dz);
   given+=h*(fx[k]*air.x[j]+fy[k]*air.y[j]+fz[k]*air.z[j]);
   moving+=.5*mass[k]*(dx*dx+dy*dy+dz*dz)/(h*h);
  }
- const da=tip[0]-bend[0],ds=tip[1]-bend[2],ax=t.config.mastX-x[CLEW],az=z[CLEW],torque=line.torque/(ax*ax+az*az+1e-9);
- moving+=.5*SETUP.mastMass*(da*da+ds*ds)/(h*h);
+ const da=tip[0]-bend[0],ds=tip[1]-bend[2],ax=t.cut.x-x[CLEW],az=z[CLEW],torque=(line.torque||0)/(ax*ax+az*az+1e-9);
+ moving+=.5*S.mastMass*(da*da+ds*ds)/(h*h);
  b.time+=h;b.given+=given;b.cloth+=work;b.weight+=weight;b.eddies+=given-work;
  b.hands+=torque*(az*(px[CLEW]-x[CLEW])+ax*(pz[CLEW]-z[CLEW]));
- b.stored=moving+.5*SETUP.mastTip*(tip[0]*tip[0]+tip[1]*tip[1])+strain(t,line);
+ b.stored=moving+.5*S.mastTip*((tip[0]-S.preBend)**2+tip[1]*tip[1])+strain(t,line);
  b.lost=b.cloth+b.weight+b.hands-(b.stored-b.start);
 }
 
@@ -553,27 +696,100 @@ function keepBook(t,air,line,h){
 // saved or sent. A state that has none gets one built from its boom and rig.
 const sails=new WeakMap(),physics=()=>root.SailPhysics;
 const has=s=>!!root.SailingBoats.get(s.boatId).cloth;
-// The Laser reefs by rolling the sail round the mast.
-const rolled=(s,c)=>root.SailingBoats.softSailReefScale(c,s.cruiserRig?.reef)*root.SailingBoats.sailSpread(c,'main',s);
 const VANG=.55;
 // How high the kicker lets the boom end go.
-const kickerTop=v=>{const [hard,usual,slack]=SETUP.kicker;return v==null?usual:v>VANG?usual+(hard-usual)*(v-VANG)/(1-VANG):slack+(usual-slack)*v/VANG;};
-// A sail that is struck ends as a roll on the mast. Below a quarter of its width
-// the net stays a quarter wide, and carries the smaller part as less air on it.
+const kickerTop=(S,v)=>{const [hard,usual,slack]=S.kicker;return v==null?usual:v>VANG?usual+(hard-usual)*(v-VANG)/(1-VANG):slack+(usual-slack)*v/VANG;};
+// How much of the sail is set, along the chord and up the luff. The Laser rolls
+// hers round the mast, and a jib round its stay. The Racer's mainsail is shortened
+// at the foot and comes down on the boom; her small jib is lower and narrower.
+function setOf(t,s,c){
+ const B=root.SailingBoats,r=s.cruiserRig,spread=B.sailSpread(c,t.cut.name,s);
+ if(!t.cut.boom){const small=B.headsailScale(r?.headsail);return {chi:small*spread*(1-(s.gear?.furl??0)),tall:small};}
+ const reefed=B.softSailReefScale(c,r?.reef)*spread;
+ return c.id==='laser'?{chi:reefed,tall:1}:{chi:1,tall:reefed};
+}
+// A sail that is struck ends as a roll on the mast or a heap on the boom. Below a
+// quarter of its size the net stays there, and carries the smaller part as less air on it.
 const NARROW=.25;
 function fit(t,s,c){
- const chi=rolled(s,c),wide=Math.max(chi,NARROW);t.furl=chi/wide;
- if(Math.abs(t.net.chi-wide)>1e-6)restLengths(t.net,c,wide);
+ const {chi,tall}=setOf(t,s,c),wide=Math.max(chi,NARROW),high=Math.max(tall,NARROW),{net}=t;t.furl=chi/wide*(tall/high);
+ // The thick, uneven roll on the stay costs lift, and the pull at the leading edge.
+ if(!t.cut.boom)t.roll=root.SailingGear.furledBag(s.gear?.furl??0);
+ // Cloth that lies in a heap on the boom stands in the wind, but lifts no more.
+ if(t.cut.lowers)t.heap=1-t.furl;
+ if(Math.abs(net.chi-wide)>1e-6||Math.abs(net.tall-high)>1e-6){
+  const grow=high/net.tall,{y}=t.cut;restLengths(net,c,wide,net.small,high);
+  if(grow!==1)for(let k=0;k<NODES;k++)t.y[k]=y+(t.y[k]-y)*grow;
+ }
  return t;
 }
 // The sail as the shared rig numbers describe it.
-function drawnShape(s,c){
- const r=s.rig,side=Math.sign(s.boom)||r?.side||-1,angle=(r?.twist??c.baseTwist)*(r?.sideBlend??side);
- const depth=v=>{const d=r?physics().mainDraftAt(r,v):undefined;return Math.abs(d??r?.camber??SETUP.depth);};
+function drawnShape(t,s,c){
+ const r=s.rig,{S}=t.cut;
+ if(!t.cut.boom){
+  const deep=clamp(Math.abs(r?.jibDraft??S.depth),.01,.2),side=r?.jibDraft?Math.sign(r.jibDraft):Math.sign(t.boom)||1,sag=.25*clamp(s.sail?.jib?.load??0,0,1);
+  return {side,depth:()=>deep,twist:v=>side*S.cutTwist*1.6*v,bendAft:.5*sag,bendSide:side*sag};
+ }
+ const side=Math.sign(s.boom)||r?.side||-1,angle=(r?.twist??c.baseTwist)*(r?.sideBlend??side);
+ const depth=v=>{const d=r?physics().mainDraftAt(r,v):undefined;return Math.abs(d??r?.camber??S.depth);};
  // The cloth turns evenly up the mast. The shared number is told as if it grew
  // with the height squared, and .6 of it is the same turn at half and three quarters.
+ const laser=c.id==='laser';
  return {side:r?.mainDraft?Math.sign(r.mainDraft):side,depth:v=>clamp(depth(v),.01,.2),twist:v=>.6*angle*v,
-  bendAft:.37,bendSide:.4*clamp(s.sail?.load??0,0,1)*side,rise:-.1};
+  bendAft:laser?.37:S.cutBend,bendSide:(laser?.4:.2)*clamp(s.sail?.load??0,0,1)*side,rise:laser?-.1:0};
+}
+// ---- Jib sheets
+// The furthest out the clew can go, from the middle of the boat, and on which side
+// the sheet is made fast. A sheet that nobody has touched goes with the mainsheet,
+// and is let run with it. Hove to, the clew is held out to windward.
+function jibTrim(s,c,awa){
+ const P=physics(),own=s.cruiserRig?.jibSheet,{open,after}=cutOf(c,'jib').S,loose=own==null?1-smooth(.02,.22,s.sheet):0,limit=own==null?P.boomLimit(s.sheet,c)*(after+(1.1-after)*loose)+open*DEG:(76-69*own)*DEG;
+ const hove=s.gear?.hove;
+ if(hove&&hove.back>.5)return {side:hove.tack,limit:Math.abs(root.SailingGear.jibAngle(s,0)),out:true};
+ // Aback it stays fast on the old side. Else it is trimmed to leeward, and a boat
+ // that lies head to wind keeps the sheet she has.
+ return {side:s.jibBack?s.jibLee:Math.abs(awa??0)>3*DEG?-Math.sign(awa):0,limit};
+}
+// How far out the car stands, and the rope from it to the clew, when the foot lies
+// `beta` from the middle.
+function carAt(t,beta,out){
+ const {cut:{x,S:{lead}},net:{clewReach:reach}}=t;
+ if(out)return {car:x-reach*Math.cos(beta),wide:reach*Math.sin(beta)};
+ return {car:Math.min(lead.fore,x-reach*Math.cos(beta)-lead.aft),wide:clamp(reach*Math.sin(beta),lead.near,lead.far)};
+}
+function sheetOut(t,beta,out){
+ const {cut:{x,y,S},net:{clewReach:reach,chi}}=t,{car,wide}=carAt(t,beta,out);
+ return Math.hypot(x-reach*Math.cos(beta)-car,y+S.clewRise*chi-S.lead.y-S.lead.hard,reach*Math.sin(beta)-wide);
+}
+function jibRopes(t,s,c,awa,h,main){
+ const {side:wanted,limit,out}=jibTrim(s,c,awa),side=wanted||t.fast||s.jibLee||Math.sign(s.boom)||1,goal=sheetOut(t,limit,out),{car,wide}=carAt(t,limit,out),{cut:{S}}=t,front=c.mastX+.16;
+ if(t.fast!==side||!h){
+  // The new sheet is picked up as it lies: from the clew, round the mast, to the deck.
+  t.line=!h||!t.fast?goal:Math.max(goal,ropeNow(t,side,front,car,wide));t.fast=side;
+ }
+ // What the crew lets out goes at once. A slack sheet comes in hand over hand, and
+ // one that pulls harder than a man can hold is wound in on the winch.
+ t.line=goal>t.line?goal:Math.max(goal,t.line-S.haul*(t.sheet<600?1:.2)*h);
+ t.car=car;t.wide=wide;
+ const cp=Math.cos(s.pitch||0);
+ for(let j=0;j<ROWS;j++)behind[j]=main?besideMast(main,t.y[j*WIDE+4],c):0;
+ return {side,car,wide,length:t.line,front,thick:.12,behind,limit,gx:-G*Math.sin(s.pitch||0),gy:-G*cp*Math.cos(s.heel||0),gz:G*cp*Math.sin(s.heel||0),torque:0,water:9};
+}
+const behind=new Float64Array(ROWS);
+function ropeNow(t,side,front,lx,wide){
+ const ly=t.cut.S.lead.y,cx=t.x[CLEW],cy=t.y[CLEW],cz=t.z[CLEW];
+ return side*cz<0&&cx<front?Math.hypot(front-cx,cz)+Math.hypot(front-lx,cy-ly,wide):Math.hypot(cx-lx,cy-ly,cz-side*wide);
+}
+// How far the mainsail stands to starboard for each metre behind the mast.
+function besideMast(t,y,c){
+ let r=0;while(r<ROWS-2&&t.y[(r+1)*WIDE]<y)r++;
+ const a=r*WIDE,b=a+WIDE,f=clamp((y-t.y[a])/Math.max(.01,t.y[b]-t.y[a]),0,1);
+ return (t.z[a+1]*(1-f)+t.z[b+1]*f)/Math.max(.1,c.mastX-t.x[a+1]*(1-f)-t.x[b+1]*f);
+}
+// The stay is made fast on the mast, and its upper end goes where the mast bends.
+function followMast(t,main){
+ const {net:n,cut}=t,v=clamp((cut.y+cut.luff-main.cut.y)/main.cut.luff,0,1),k=main.cut.psi(v),aft=main.bend[0]*k,out=main.bend[2]*k,luff=cut.luff*n.tall;
+ for(let j=0;j<=ROWS;j++){const f=cut.heights[j]*n.tall;n.lean[j]=n.slope*luff*cut.heights[j]+aft*f;n.out[j]=out*f;}
 }
 function prepare(s,c,env){
  let t=sails.get(s);const fresh=!t;
@@ -581,26 +797,49 @@ function prepare(s,c,env){
  fit(t,s,c);
  // A boat that has just been righted gets her boom on the other side at once.
  // The sail cannot be swung there in one step, so it is hung there anew.
- if(fresh||env&&Math.abs(wrap(s.boom-t.boom))>1.2){place(t,s.boom,s.boomRate||0,drawnShape(s,c));if(env)settle(t,s,c,env);}
+ if(fresh||env&&Math.abs(wrap(s.boom-t.boom))>1.2){place(t,s.boom,s.boomRate||0,drawnShape(t,s,c));if(t.jib)hangJib(t,s,c,env);if(env)settle(t,s,c,env);}
  if(t.boom!==s.boom)turn(t,s.boom,s.boomRate||0);
  return t;
+}
+function hangJib(t,s,c,env){
+ const {jib}=t,awa=physics().windForState(s,env||{}).awa,{side,limit}=jibTrim(s,c,awa);
+ fit(jib,s,c);followMast(jib,t);jib.boom=(side||s.jibLee||Math.sign(s.boom)||1)*Math.min(limit,Math.max(4*DEG,Math.abs(awa??0)));jib.fast=0;jib.wash.fill(0);t.wash.fill(0);
+ place(jib,jib.boom,0,drawnShape(jib,s,c));
 }
 // A new sail, or one whose cloth was lost on the way here, finds its shape with
 // the boom held and the cloth slowed, before it pulls on the boat.
 function settle(t,s,c,env){
  const line=ropes(s,c,env),air=meet(t,s,c,env);line.swing=0;
  for(let i=0;i<40;i++){
-  step(t,air,line,1/60);
-  for(let k=0;k<NODES;k++){t.u[k]*=.8;t.v[k]*=.8;t.w[k]*=.8;}
-  t.bend[1]*=.8;t.bend[3]*=.8;t.past.fill(0);t.past.set(t.u,0);t.past.set(t.v,NODES);t.past.set(t.w,2*NODES);
+  step(t,air,line,1/60);still(t);
+  if(t.jib)moveJib(t,s,c,env,1/60,true);
  }
 }
+function still(t){
+ for(let k=0;k<NODES;k++){t.u[k]*=.8;t.v[k]*=.8;t.w[k]*=.8;}
+ t.bend[1]*=.8;t.bend[3]*=.8;t.past.fill(0);t.past.set(t.u,0);t.past.set(t.v,NODES);t.past.set(t.w,2*NODES);
+}
+// A headsail that is rolled away is not moved at all.
+const jibUp=(s,c)=>root.SailingBoats.sailSpread(c,'jib',s)*(1-(s.gear?.furl??0))>.02;
+// One step of the jib, after the mainsail's. Then the air between the two follows.
+function moveJib(t,s,c,env,h,calm){
+ const {jib}=t;
+ if(!jibUp(s,c)){if(!jib.away){jib.away=true;jib.row.fill(0);jib.load.fill(0);jib.pins.fill(0);jib.bound.fill(0);jib.pressure.fill(0);jib.sheet=jib.beat=jib.strain=0;t.wash.fill(0);}return null;}
+ if(jib.away){jib.away=false;hangJib(t,s,c,env);}
+ fit(jib,s,c);followMast(jib,t);
+ const line=jibRopes(jib,s,c,physics().windForState(s,env).awa,h,t),air=meet(jib,s,c,env,undefined,jibAir);
+ step(jib,air,line,h);if(calm)still(jib);
+ {const before=jib.boom;jib.boom=Math.atan2(jib.z[CLEW],jib.cut.x-jib.x[CLEW]);jib.boomRate=wrap(jib.boom-before)/h;}
+ const share=Math.min(1,CALM*h);crossAir(jib,t,air,share);crossAir(t,jib,air,share);
+ return air;
+}
 const SPOTS=[1,5,10],SPREAD=SPOTS.map((a,i)=>Float64Array.from({length:ROWS},(_,j)=>SPOTS.reduce((p,b,k)=>k===i?p:p*(j-b)/(a-b),1)));
-const flowing={x:new Float64Array(ROWS),y:new Float64Array(ROWS),z:new Float64Array(ROWS),scale:new Float64Array(ROWS),dry:new Float64Array(ROWS),speed:0,power:1};
+const airs=()=>({x:new Float64Array(ROWS),y:new Float64Array(ROWS),z:new Float64Array(ROWS),scale:new Float64Array(ROWS),dry:new Float64Array(ROWS),speed:0,power:1});
+const flowing=airs(),jibAir=airs();
 // The air each row meets: the wind at its place and height, less the way the
 // boat, its roll and its pitch move that place. Three heights carry the rest.
-function meet(t,s,c,env,override){
- const P=physics(),a=P.axes(s.theta),fx=P.bodyOffset(s,{x:1,y:0,z:0}),fy=P.bodyOffset(s,{x:0,y:1,z:0}),fz=P.bodyOffset(s,{x:0,y:0,z:1}),air=flowing;
+function meet(t,s,c,env,override,air=flowing){
+ const P=physics(),a=P.axes(s.theta),fx=P.bodyOffset(s,{x:1,y:0,z:0}),fy=P.bodyOffset(s,{x:0,y:1,z:0}),fz=P.bodyOffset(s,{x:0,y:0,z:1});
  air.x.fill(0);air.y.fill(0);air.z.fill(0);air.speed=0;
  let point=null;
  for(let i=0;i<3;i++){
@@ -609,9 +848,10 @@ function meet(t,s,c,env,override){
   for(let j=0;j<ROWS;j++){air.x[j]+=k[j]*x;air.y[j]+=k[j]*y;air.z[j]+=k[j]*z;}
   air.speed+=q.trueSpeed/3;if(i===1)point=q.point;
  }
+ const {most}=t.cut.S;if(most)for(let j=0;j<ROWS;j++){const v=Math.hypot(air.x[j],air.y[j],air.z[j]);if(v>most){const k=most/v;air.x[j]*=k;air.y[j]*=k;air.z[j]*=k;}}
  // Cloth under water has no wind on it. Upright the foot is clear of the waves.
  const low=Math.abs(P.wrap(s.heel))>.45||Math.abs(P.wrap(s.pitch||0))>.45,sea=low?P.waveHeightAt(point.x,point.y,s.time,env):0;
- air.power=clamp(s.recoveryAeroScale??1,0,1)*t.furl;
+ air.power=clamp(s.recoveryAeroScale??1,0,1)*t.furl*(t.cut.boom?1:P.behindExtra(s));
  for(let j=0;j<ROWS;j++){
   const n=j*WIDE+4;
   const dry=low?smooth(-.05,.22,(s.heave||0)+fx.up*t.x[n]+fy.up*t.y[n]+fz.up*t.z[n]-sea):1;
@@ -621,21 +861,22 @@ function meet(t,s,c,env,override){
 }
 // Sheet, kicker and hands on the boom, and which way is down.
 function ropes(s,c,env,hands=0){
- const P=physics(),gear=root.SailingGear,g=s.gear,limit=g?gear.boomLimit(s,c,P.boomLimit(s.sheet,c)):P.boomLimit(s.sheet,c),stop=Math.min(g?gear.boomStop(s,c):c.boomMax,limit+5*DEG);
+ const P=physics(),gear=root.SailingGear,g=s.gear,{S}=cutOf(c),limit=g?gear.boomLimit(s,c,P.boomLimit(s.sheet,c)):P.boomLimit(s.sheet,c),stop=Math.min(g?gear.boomStop(s,c):c.boomMax,limit+5*DEG);
  const cp=Math.cos(s.pitch||0),side=Math.sign(s.boom)||1;
- return {limit,stopAt:stop,margin:Math.max(0,stop-limit),stop:SETUP.sheetEnd,spring:SETUP.sheetTurn*c.boomInertia,damping:15*c.boomInertia,
-  taut:side*s.boom>=limit-2*DEG,top:kickerTop(g?.vang),sheetTop:SETUP.sheetTop[0]+SETUP.sheetTop[1]*Math.max(0,limit-c.boomMin),
+ return {limit,stopAt:stop,margin:Math.max(0,stop-limit),stop:S.sheetEnd,spring:S.sheetTurn*c.boomInertia,damping:15*c.boomInertia,
+  taut:side*s.boom>=limit-2*DEG,top:kickerTop(S,g?.vang),sheetTop:S.sheetTop[0]+S.sheetTop[1]*Math.max(0,limit-c.boomMin),
+  lift:S.sheetDrop&&c.sailFoot*c.sailFoot*Math.sin(Math.min(PI/2,limit))/S.sheetDrop,
   gx:-G*Math.sin(s.pitch||0),gy:-G*cp*Math.cos(s.heel||0),gz:G*cp*Math.sin(s.heel||0),
   torque:hands+(g?gear.boomTorque(s,c):0),water:9};
 }
 const smoothLuff=cn=>1-smooth(.14,.63,Math.abs(cn));
-// The same report as the tabulated sails give, from the pressure on the cloth.
-// `load` is the pull on the boat; without one the pressure alone is reported.
-function report(s,c,env,t,air,wind,load){
- const P=physics(),fx=P.bodyOffset(s,{x:1,y:0,z:0}),fy=P.bodyOffset(s,{x:0,y:1,z:0}),fz=P.bodyOffset(s,{x:0,y:0,z:1}),a=P.axes(s.theta),{row,net}=t;
- const out=(x,y,z)=>({f:fx.f*x+fy.f*y+fz.f*z,r:fx.r*x+fy.r*y+fz.r*z,up:fx.up*x+fy.up*y+fz.up*z});
- const chi=net.chi*t.furl,nominal=c.sailArea*chi,sections=[],side=s.rig?.side??(Math.sign(s.boom)||-1),sum=new Float64Array(6);
- let cl=0,cd=0,alpha=0,luff=0,stall=0,lift=0,drag=0,qArea=0,area=0,exposure=0,push=0,weight=0,cx=0,cy=0,cz=0;
+// The boat's axes seen from the world: turns a pull in her frame to forward, starboard and up.
+function frameOf(s){const P=physics();return {fx:P.bodyOffset(s,{x:1,y:0,z:0}),fy:P.bodyOffset(s,{x:0,y:1,z:0}),fz:P.bodyOffset(s,{x:0,y:0,z:1})};}
+const turned=({fx,fy,fz},x,y,z)=>({f:fx.f*x+fy.f*y+fz.f*z,r:fx.r*x+fy.r*y+fz.r*z,up:fx.up*x+fy.up*y+fz.up*z});
+// What the wind does to one sail, in three parts from foot to head and in all.
+function measure(t,air,frame,c){
+ const {row,cut:{heights}}=t,sections=[],sum=new Float64Array(6);
+ let cl=0,cd=0,alpha=0,luff=0,stall=0,drag=0,qArea=0,area=0,exposure=0,push=0,weight=0,cx=0,cy=0,cz=0;
  for(let part=0;part<3;part++){
   let sx=0,sy=0,sz=0,sa=0,sn=0,sl=0,sf=0,sg=0,sv=0,sq=0,ux=0,uz=0,px=0,py=0,pz=0;
   for(let j=part*4;j<part*4+4;j++){
@@ -647,36 +888,72 @@ function report(s,c,env,t,air,wind,load){
    px+=t.x[n]*A;py+=t.y[n]*A;pz+=t.z[n]*A;exposure+=air.dry[j]*A;
    const w=Math.abs(row[r+NORMAL])*A;weight+=w;cx+=w*t.x[n];cy+=w*t.y[n];cz+=w*t.z[n];
   }
-  const force=out(sx,sy,sz),cn=sl/sa,u=Math.hypot(ux,uz)+1e-9,flow=out(ux/u,0,uz/u),point={x:px/sa,y:py/sa,z:pz/sa},speed=sv/sa;
-  const section={height:[7/45,13/27,7/9][part],pressurePa:-sn/sa,point,drive:force.f,sideForce:force.r,vertical:force.up,alpha:Math.asin(clamp(sg/sa,-1,1)),luff:speed<.05?1:smoothLuff(cn),stall:1-sf/sa,
+  const force=turned(frame,sx,sy,sz),cn=sl/sa,u=Math.hypot(ux,uz)+1e-9,flow=turned(frame,ux/u,0,uz/u),point={x:px/sa,y:py/sa,z:pz/sa},speed=sv/sa;
+  const section={height:heights===HEIGHT?[7/45,13/27,7/9][part]:heights[part*4+2],pressurePa:-sn/sa,point,drive:force.f,sideForce:force.r,vertical:force.up,alpha:Math.asin(clamp(sg/sa,-1,1)),luff:speed<.05?1:smoothLuff(cn),stall:1-sf/sa,
    airForward:flow.f,airRight:flow.r,localAirSpeed:speed,apparentSpeed:speed,trueSpeed:air.speed,load:Math.hypot(sx,sy,sz)};
   sections.push(section);
   area+=sa;qArea+=sq;push+=sn;cl+=cn*sa;alpha+=section.alpha*sa;luff+=section.luff*sa;stall+=section.stall*sa;
  }
- cl/=area;alpha/=area;luff/=area;stall/=area;exposure/=area;cd=qArea>1e-9?drag/qArea:0;lift=cl*qArea;
- const use=load||sum,total=out(use[0],use[1],use[2]),turnBy=out(use[3],use[4],use[5]);
- const rollMoment=Math.cos(s.pitch||0)*turnBy.f+Math.sin(s.pitch||0)*turnBy.up,pitchMoment=turnBy.r,yawMoment=turnBy.up;
- const twist=s.rig?.twist??c.baseTwist,camber=s.rig?.camber??c.camber,fill=s.rig?.fill??1,pull=Math.hypot(total.f,total.r),aws=wind.aws;
- const centre=weight>1e-9?{x:cx/weight,y:cy/weight,z:cz/weight}:{x:c.mastX-c.sailCPChord*chi*Math.cos(s.boom),y:c.sailCPHeight,z:c.sailCPChord*chi*Math.sin(s.boom)};
- const main={area:nominal,pressurePa:-push/area,luffScale:1,chordScale:chi,trim:s.sheet,centre,angle:s.boom,drive:total.f,sideForce:total.r,vertical:total.up,rollMoment,alpha,luff,stall,
-  load:clamp(Math.hypot(total.f,total.r,total.up)/190,0,1),side,twist,camber,fill,sections,boomTorque:sum[4]+c.mastX*sum[2]};
- const running=wind.awa!=null&&Math.abs(wind.awa)>125*DEG&&total.f>0&&cd>.55*Math.abs(cl),flow=aws<.15||luff>.48?'luff':running?'running':stall>.55?'stalled':'attached';
- return {wind,main,jib:null,spinnaker:null,alpha,cl,cd,lift,drag,qArea,fx:total.f*a.fx+total.r*a.rx,fy:total.f*a.fy+total.r*a.ry,fz:total.up,drive:total.f,sideForce:total.r,side,load:clamp(pull/190,0,1),luff,stall,flow,twist,camber,fill,
+ cl/=area;alpha/=area;luff/=area;stall/=area;exposure/=area;cd=qArea>1e-9?drag/qArea:0;
+ return {sections,sum,cl,cd,alpha,luff,stall,lift:cl*qArea,drag,qArea,area,exposure,push,weight,centre:weight>1e-9?{x:cx/weight,y:cy/weight,z:cz/weight}:null};
+}
+// Forces and turning moments on the boat from a pull in her own frame.
+function pullOf(s,frame,use){
+ const total=turned(frame,use[0],use[1],use[2]),turn=turned(frame,use[3],use[4],use[5]);
+ return {total,rollMoment:Math.cos(s.pitch||0)*turn.f+Math.sin(s.pitch||0)*turn.up,pitchMoment:turn.r,yawMoment:turn.up};
+}
+// The same report as the tabulated sails give, from the pressure on the cloth. With
+// `moving` the loads are the pull on the boat, else the pressure alone.
+function report(s,c,env,t,air,wind,moving,jibAir){
+ const P=physics(),frame=frameOf(s),a=P.axes(s.theta),{net}=t,m=measure(t,air,frame,c),chi=net.chi*t.furl,side=s.rig?.side??(Math.sign(s.boom)||-1),shown=190*(c.id==='laser'?1:c.sailArea/7.06);
+ let {total,rollMoment,pitchMoment,yawMoment}=pullOf(s,frame,moving?t.load:m.sum),{cl,cd,alpha,luff,stall,lift,drag,qArea,exposure}=m;
+ const twist=s.rig?.twist??c.baseTwist,camber=s.rig?.camber??c.camber,fill=s.rig?.fill??1,aws=wind.aws,laser=c.id==='laser',tall=laser?1:net.tall*t.furl,wide=laser?chi:1;
+ const centre=m.centre||{x:c.mastX-c.sailCPChord*chi*Math.cos(s.boom),y:c.sailCPHeight,z:c.sailCPChord*chi*Math.sin(s.boom)};
+ const main={area:(c.mainArea||c.sailArea)*(laser?chi:tall),pressurePa:-m.push/m.area,luffScale:tall,chordScale:wide,trim:s.sheet,centre,angle:s.boom,drive:total.f,sideForce:total.r,vertical:total.up,rollMoment,alpha,luff,stall,
+  load:clamp(Math.hypot(total.f,total.r,total.up)/shown,0,1),side,twist,camber,fill,sections:m.sections,...(laser?{boomTorque:m.sum[4]+c.mastX*m.sum[2]}:{})};
+ let jib=null;
+ if(t.jib){
+  jib=jibReport(s,c,t.jib,jibAir,frame,moving);const {pull:p,m:o}=jib,share=jib.sail.area/(jib.sail.area+main.area);jib=jib.sail;
+  if(p){
+   total={f:total.f+p.total.f,r:total.r+p.total.r,up:total.up+p.total.up};rollMoment+=p.rollMoment;pitchMoment+=p.pitchMoment;yawMoment+=p.yawMoment;
+   const both=(x,y)=>x*(1-share)+y*share;
+   cl=both(cl,o.cl);cd=both(cd,o.cd);alpha=both(alpha,o.alpha);luff=both(luff,o.luff);stall=both(stall,o.stall);exposure=both(exposure,o.exposure);lift+=o.lift;drag+=o.drag;qArea+=o.qArea;
+  }
+ }
+ const pull=Math.hypot(total.f,total.r),running=wind.awa!=null&&Math.abs(wind.awa)>125*DEG&&total.f>0&&cd>.55*Math.abs(cl),flow=aws<.15||luff>.48?'luff':running?'running':stall>.55?'stalled':'attached';
+ return {wind,main,jib,spinnaker:null,alpha,cl,cd,lift,drag,qArea,fx:total.f*a.fx+total.r*a.rx,fy:total.f*a.fy+total.r*a.ry,fz:total.up,drive:total.f,sideForce:total.r,side,load:clamp(pull/190,0,1),luff,stall,flow,twist,camber,fill,
   cpX:centre.x,cpR:centre.z,rollMoment,pitchMoment,yawMoment,exposure};
+}
+function jibReport(s,c,t,air,frame,moving){
+ const small=root.SailingBoats.headsailScale(s.cruiserRig?.headsail),up=air&&!t.away,wide=up?t.net.chi*t.furl:0,m=up?measure(t,air,frame,c):null,pull=up?pullOf(s,frame,moving?t.load:m.sum):null;
+ const total=pull?.total||{f:0,r:0,up:0},area=c.jibArea*small*wide,mid=up?rowShape(t,4):null,[lower,middle]=m?.sections||[],flow=middle||{airForward:-1,airRight:0,localAirSpeed:0};
+ const sail={area,pressurePa:m?-m.push/m.area:0,luffScale:small,chordScale:wide,nominalArea:c.jibArea,trim:s.cruiserRig?.jibSheet??s.sheet,angle:up?rowShape(t,1).angle:0,alpha:m?.alpha??0,cl:m?.cl??0,cd:m?.cd??0,lift:m?.lift??0,drag:m?.drag??0,
+  drive:total.f,sideForce:total.r,vertical:total.up,rollMoment:pull?.rollMoment??0,localAirSpeed:flow.localAirSpeed,localAwa:Math.atan2(-flow.airRight,-flow.airForward),luff:m?.luff??1,stall:m?.stall??0,
+  load:clamp(Math.hypot(total.f,total.r)/(190*c.jibArea/7.06),0,1),point:m?.centre||{x:c.jibCPX,y:c.jibCPHeight,z:0},camber:mid?Math.abs(mid.depth):0,fill:area>0?s.rig?.jibFill??0:0,side:Math.sign(t.boom)||1};
+ return {sail,m,pull};
 }
 // The pull a sail would settle at, without moving any cloth. It answers for any
 // state, also a copy that only asks "what if": the shape comes from the boom,
 // the twist and the depth in the state.
-let ghost=null;
+const ghosts=new WeakMap();
 function steady(s,c,env,override){
- const P=physics(),wind=P.windForState(s,env,override);
- if(!ghost||ghost.config!==c)ghost=make(c);
- const t=fit(ghost,s,c);
- place(t,s.boom,0,drawnShape(s,c));
- const air=meet(t,s,c,env,override);
+ const P=physics(),wind=P.windForState(s,env,override);let t=ghosts.get(c);
+ if(!t)ghosts.set(c,t=make(c));
+ fit(t,s,c);place(t,s.boom,0,drawnShape(t,s,c));
+ const air=meet(t,s,c,env,override),{jib}=t,both=jib&&jibUp(s,c);let front=null;
  if(s.boomRate)for(let j=0;j<ROWS;j++){const n=j*WIDE+4;air.x[j]-=s.boomRate*t.z[n];air.z[j]-=s.boomRate*(c.mastX-t.x[n]);}
- t.row.fill(0);blow(t,air,0);slacken(t);
- return report(s,c,env,t,air,wind,null);
+ if(jib)jib.away=!both;
+ if(both){
+  const {side,limit}=jibTrim(s,c,wind.awa),reach=Math.abs(wind.awa??0),aback=s.jibBack||s.gear?.hove?.back>.5;
+  jib.boom=(side||s.jibLee||Math.sign(s.boom)||1)*(aback?limit:Math.min(limit,Math.max(4*DEG,reach)));
+  fit(jib,s,c);place(jib,jib.boom,0,drawnShape(jib,s,c));front=meet(jib,s,c,env,override,jibAir);
+  jib.wash.fill(0);t.wash.fill(0);blow(t,air,0);
+  // The two sails turn each other's air. Going round twice comes within a few in a hundred.
+  for(let i=0;i<2;i++){crossAir(jib,t,front,1);jib.row.fill(0);blow(jib,front,0);crossAir(t,jib,air,1);t.row.fill(0);blow(t,air,0);}
+  slacken(jib);
+ }else{if(t.wash)t.wash.fill(0);t.row.fill(0);blow(t,air,0);}
+ slacken(t);
+ return report(s,c,env,t,air,wind,false,front);
 }
 // A sail that is let out past the wind does not keep its depth: it flaps. The
 // moving cloth finds this for itself, so the still one is told from the load at
@@ -689,15 +966,16 @@ function slacken(t){
   for(const k of [FX,FY,FZ,MX,MY,MZ,NORMAL,LIFT])row[r+k]*=1-.9*lost;
  }
 }
-// One step of the boat's own sail. Returns what pulls on the boat.
+// One step of the boat's own sails. Returns what pulls on the boat.
 function sail(s,c,env,h,hands,wind){
  const t=prepare(s,c,env),line=ropes(s,c,env,hands),air=meet(t,s,c,env);
  step(t,air,line,h);
  s.boom=t.boom;s.boomRate=t.boomRate;
+ const front=t.jib?moveJib(t,s,c,env,h):null;
  shareRig(s,c,t);
  const moment=t.sheet;
  s.sheetLoad={limit:line.limit,stop:line.stopAt,taut:moment>1e-6,momentNm:moment,mechanicalStop:line.stopAt===c.boomMax&&Math.abs(s.boom)>c.boomMax};
- return {sail:report(s,c,env,t,air,wind,t.load),limit:line.limit,moment,snap:t.snap};
+ return {sail:report(s,c,env,t,air,wind,true,front),limit:line.limit,moment,snap:t.snap};
 }
 // ---- To be looked at ------------------------------------------------------
 // A picture is drawn between two steps, from a copy of the boat's state. `show`
@@ -712,10 +990,10 @@ function follow(t,s,env,dt,still=false){
  const c=root.SailingBoats.get(s.boatId),steps=still?0:Math.min(12,Math.round(dt*60));
  const fresh=!t||t.config!==c;if(fresh)t=make(c);
  fit(t,s,c);
- if(fresh||still||Math.abs(wrap(s.boom-t.boom))>1.2)place(t,s.boom,0,drawnShape(s,c));
+ if(fresh||still||Math.abs(wrap(s.boom-t.boom))>1.2){place(t,s.boom,0,drawnShape(t,s,c));if(t.jib)hangJib(t,s,c,env);}
  if(!steps)return t;
  const line=ropes(s,c,env),air=meet(t,s,c,env);line.swing=wrap(s.boom-t.boom)*60/steps;
- for(let i=0;i<steps;i++)step(t,air,line,1/60);
+ for(let i=0;i<steps;i++){step(t,air,line,1/60);if(t.jib)moveJib(t,s,c,env,1/60);}
  return t;
 }
 // ---- Lee ------------------------------------------------------------------
@@ -724,7 +1002,7 @@ function follow(t,s,env,dt,still=false){
 //   force = density x wind x loss x area of the wake.
 // The wake lies along the apparent wind, since the boat moves on while the air
 // drifts. It wanders from side to side as eddies let go of the edges in turn.
-const LEE={wide:.45,tall:1.5,   // m, half width and height just behind the sail (from its size)
+const LEE={wide:.45,tall:1.5,   // m, half width and height just behind the Laser's sail (from its size). A larger rig's grow with it
  spread:.09,rise:.05,           // growth per metre (estimate, as for wakes in open wind)
  reach:60,                      // m, where it is forgotten
  most:.6,                       // largest loss, as a share of the wind (estimate)
@@ -732,7 +1010,7 @@ const LEE={wide:.45,tall:1.5,   // m, half width and height just behind the sail
 function leeOf(s){
  if(!has(s)||s.capsized||s.recovering||!s.sail||!s.wind||!(s.wind.aws>.5))return null;
  const {avx,avy,aws}=s.wind,m=s.sail.main?.centre,p=physics().bodyPoint(s,m&&Number.isFinite(m.x)?m:{x:0,y:2.7,z:0});
- return {x:p.x,y:p.y,z:Math.max(.5,p.z),vx:s.vx,vy:s.vy,time:s.time,ux:avx/aws,uy:avy/aws,speed:aws,fx:s.sail.fx||0,fy:s.sail.fy||0};
+ return {x:p.x,y:p.y,z:Math.max(.5,p.z),vx:s.vx,vy:s.vy,time:s.time,size:Math.sqrt(root.SailingBoats.get(s.boatId).sailArea/7.06),ux:avx/aws,uy:avy/aws,speed:aws,fx:s.sail.fx||0,fy:s.sail.fy||0};
 }
 // The lees that others feel, one for each boat that has one.
 const lees=states=>states.map(leeOf).filter(Boolean);
@@ -741,7 +1019,7 @@ function inLee(wind,sources,x,y,z,time){
  for(const s of sources){
   const age=time-s.time,dx=x-s.x-s.vx*age,dy=y-s.y-s.vy*age,along=dx*s.ux+dy*s.uy;
   if(!(along>0&&along<LEE.reach))continue;
-  const wide=LEE.wide+LEE.spread*along,tall=LEE.tall+LEE.rise*along,turn=2*PI*LEE.shedding*s.speed/(2*LEE.wide+1);
+  const size=s.size??1,wide=LEE.wide*size+LEE.spread*along,tall=LEE.tall*size+LEE.rise*along,turn=2*PI*LEE.shedding*s.speed/(2*LEE.wide*size+1);
   const across=(dy*s.ux-dx*s.uy)/wide-LEE.sway*Math.sin(turn*(time-along/s.speed));
   if(across>3.5||across<-3.5)continue;
   const up=(z-s.z)/tall,down=(z+s.z)/tall,share=(Math.exp(-.5*up*up)+Math.exp(-.5*down*down))*Math.exp(-.5*across*across)*smooth(0,1.5,along)*smooth(LEE.reach,LEE.reach*.7,along);
@@ -758,6 +1036,11 @@ function rowShape(t,j){
  for(let i=1;i<COLS;i++){const q=((t.z[a+i]-t.z[a])*ax-(t.x[a]-t.x[a+i])*az)/l;if(Math.abs(q)>Math.abs(d))d=q;}
  return {angle:Math.atan2(az,ax),depth:d/l};
 }
+// How fast the cloth moves by itself, beyond the swing of its foot.
+function shaking(t){
+ let shake=0;for(let j=2;j<ROWS;j++)for(let i=2;i<WIDE;i+=2){const n=j*WIDE+i,du=t.u[n]-t.boomRate*t.z[n],dw=t.w[n]-t.boomRate*(t.cut.x-t.x[n]);shake+=du*du+dw*dw;}
+ return Math.sqrt(shake/((ROWS-2)*4));
+}
 // The numbers that are shared with the others keep their old names and meaning.
 function shareRig(s,c,t){
  const r=s.rig,low=rowShape(t,2),mid=rowShape(t,6),high=rowShape(t,9);
@@ -765,12 +1048,12 @@ function shareRig(s,c,t){
  r.camber=(Math.abs(low.depth)*5+Math.abs(mid.depth)*3+Math.abs(high.depth))/9;
  const twist=.5*wrap(high.angle-t.boom)/.5625+.5*wrap(mid.angle-t.boom)/.25;
  r.side=t.boom>.035?1:t.boom<-.035?-1:r.side;r.twist=twist*r.side;
- let shake=0;for(let j=2;j<ROWS;j++)for(let i=2;i<WIDE;i+=2){const n=j*WIDE+i,du=t.u[n]-t.boomRate*t.z[n],dw=t.w[n]-t.boomRate*(c.mastX-t.x[n]);shake+=du*du+dw*dw;}
- shake=Math.sqrt(shake/((ROWS-2)*4));
  // Metres per second of cloth against the old share of the chord.
- r.flutter=Math.min(.14,.03*shake);
+ const size=c.sailFoot/2.7;
+ r.flutter=c.id==='laser'?Math.min(.14,.03*shaking(t)):Math.min(.14,.03*shaking(t)/size);
+ if(t.jib){r.jibDraft=t.jib.away?0:rowShape(t.jib,5).depth;r.jibFlutter=t.jib.away?0:Math.min(.14,.03*shaking(t.jib)/size);}
 }
 
-root.SailingCloth={ROWS,COLS,WIDE,HEAD,NODES,CLEW,RATE,FIELDS,SETUP,HEIGHT,PSI,FIELD:{FX,FY,FZ,MX,MY,MZ,NORMAL,LIFT,LEADING,FLOW,SPEED,ANGLE},make,copy,place,turn,step,advance,blow,momentum,restLengths,widthOf,chordOf,bent,openAccount,energy,
+root.SailingCloth={cutOf,ROWS,COLS,WIDE,HEAD,NODES,CLEW,RATE,FIELDS,SETUP,HEIGHT,PSI,FIELD:{FX,FY,FZ,MX,MY,MZ,NORMAL,LIFT,LEADING,FLOW,SPEED,ANGLE},make,copy,place,turn,step,advance,blow,momentum,restLengths,widthOf,chordOf,bent,openAccount,energy,
  has,prepare,sail,steady,meet,ropes,rowShape,show,seen,follow,LEE,leeOf,lees,inLee,of:s=>sails.get(s),give:(s,t)=>{if(t)sails.set(s,t);else sails.delete(s);}};
 });
