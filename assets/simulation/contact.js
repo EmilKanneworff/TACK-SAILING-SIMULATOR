@@ -376,7 +376,7 @@ const memory=new WeakMap();
 const blank=()=>({x:0,y:0,heave:0,theta:0,heel:0,pitch:0});
 function recordOf(s){
  let r=memory.get(s);
- if(!r)memory.set(s,r={from:blank(),start:blank(),startTime:-1,fresh:true,blow:0,blowAt:0,near:NONE,nearX:Infinity,nearY:Infinity,nearFor:0,flat:false,floats:0,env:null,reach:0,jar:0,jarAt:-9,stood:0,stoodAt:-9,rig:null,car:false,dug:1,sat:0,satAt:0,wedged:0,wedgeAt:0,slack:1,caught:0,caughtAt:0,haulTill:-1,way:0,outX:0,outY:0,on:[null,null,null,null],onAt:[-9,-9,-9,-9],bed:0,points:null,bars:[],kit:null});
+ if(!r)memory.set(s,r={from:blank(),start:blank(),startTime:-1,fresh:true,blow:0,blowAt:0,near:NONE,nearX:Infinity,nearY:Infinity,nearFor:0,flat:false,floats:0,env:null,reach:0,jar:0,jarAt:-9,stood:0,stoodAt:-9,rig:null,car:false,dug:1,sat:0,satAt:0,wedged:0,wedgeAt:0,slack:1,overAt:-99,caught:0,caughtAt:0,haulTill:-1,way:0,outX:0,outY:0,on:[null,null,null,null],onAt:[-9,-9,-9,-9],bed:0,points:null,bars:[],kit:null});
  return r;
 }
 const keep=(p,s)=>{p.x=s.x;p.y=s.y;p.heave=s.heave||0;p.theta=s.theta;p.heel=s.heel||0;p.pitch=s.pitch||0;};
@@ -725,8 +725,8 @@ function toBar(f,r){
  return DIST=d;
 }
 function barShape(b,p,shape,margin,one,df,dr,mate=null){
- // The crew who haul her off lift the pole clear of what it hangs in.
- if((p.part==='sprit'||p.part==='foil')&&b.rec&&b.s&&working(b.s,b.rec))return;
+ // The crew who haul her off lift the pole and the boom clear of what they hang in.
+ if((p.part==='sprit'||p.part==='foil'||p.part==='boom')&&b.rec&&b.s&&working(b.s,b.rec))return;
  if(shape.form===2){if(!barIn(b,p,-60,shape.high))return;}
  else if(!barIn(b,p,shape.low,shape.high))return;
  if(shape.form===0){
@@ -754,12 +754,23 @@ function barShape(b,p,shape,margin,one,df,dr,mate=null){
    if(shape.open&&(shape.open[i]||shape.open[i?i-1:shape.n-1]))continue;
    if(toBar(BF[i],BR[i])-p.r<margin&&(F1-F2)**2+(R1-R2)**2>.01)offer(DIST-p.r,CF,CR,CU,NF,NR,0);
   }
-  // The mast of a boat on her side comes down across a jetty and rests on it, and
-  // so does the pole of one that has run in over it. From below it meets the deck.
-  if((p.part==='mast'||p.part==='sprit')&&found&&!shape.capped&&shape.high<2){
+  // The mast or the boom of a boat that is heeled over comes down across a jetty or
+  // a mole and rests on it, and so does the pole of one that has run in over it.
+  // From below the pole meets the deck.
+  if((p.part==='mast'||p.part==='boom'||p.part==='sprit')&&found&&!shape.capped&&shape.high<2){
    const over=shape.high-b.z-Math.min(U1,U2)+p.r,under=b.z+Math.max(U1,U2)+p.r-shape.low;let least=0;for(let i=0;i<found;i++)least=Math.min(least,cand[i].gap);
-   if(over>0&&over<Math.min(p.part==='mast'?.35:.12,-least))for(let i=0;i<found;i++){const q=cand[i];if(q.gap<-.02){q.gap=b.z+q.u-p.r-shape.high;q.nf=0;q.nr=0;q.nu=1;}}
+   if(over>0&&over<Math.min(p.part==='sprit'?.12:.35,-least))for(let i=0;i<found;i++){const q=cand[i];if(q.gap<-.02){q.gap=b.z+q.u-p.r-shape.high;q.nf=0;q.nr=0;q.nu=1;}}
    else if(p.part==='sprit'&&shape.low>0&&!shape.rests&&under>0&&under<Math.min(.12,-least))for(let i=0;i<found;i++){const q=cand[i];if(q.gap<-.02){q.gap=shape.low-b.z-q.u-p.r;q.nf=0;q.nr=0;q.nu=-1;}}
+  }
+  // A boom that is far inside goes out the way it came, to the side her mast is on.
+  // The nearest side may be the far one, and would draw her in after it.
+  if(p.part==='boom'&&found){
+   let least=0;for(let i=0;i<found;i++)if(!cand[i].nu)least=Math.min(least,cand[i].gap);
+   const uy=b.ch*p.ay-b.sh*p.az,f=b.cp*p.ax-b.sp*uy,r=b.sh*p.ay+b.ch*p.az;
+   if(least<-.35&&toBlock(shape,f,r)>0&&PD<Infinity){
+    const one=(F1-f)*PF+(R1-r)*PR,two=(F2-f)*PF+(R2-r)*PR,first=one<two;found=0;
+    offer(PD+Math.min(one,two)-p.r,first?F1:F2,first?R1:R2,first?U1:U2,PF,PR,0);
+   }
   }
  }
  if(found)choose(b,mate,shape,p.part,margin,p.soft||one,shape.matter,p);
@@ -1203,13 +1214,15 @@ function jar(b,t){
 // hangs there by the rub, and it can be more than her engine or her sails pull.
 // When she has hung so for a while the crew rock her loose: the rub lets go,
 // until she has come clear.
-const WEDGE={share:.15,still:.12,wait:3,loosen:2,left:.06};
+const WEDGE={share:.15,still:.12,wait:3,loosen:2,left:.06,over:.5};
 function rock(b,t,h){
  const r=b.rec,now=b.s.time,since=now-r.wedgeAt,hung=(t.hull-Math.hypot(t.nx,t.ny,t.nz)+Math.max(0,t.nz))/h,held=hung>WEDGE.share*b.m*9.81;r.wedgeAt=now;
  if(!(since>=0&&since<.5))r.wedged=0;
  else if(held&&(r.slack<1||Math.hypot(b.vx,b.vy)<WEDGE.still))r.wedged=Math.min(r.wedged+since,WEDGE.wait+WEDGE.loosen);
  else r.wedged=Math.max(0,r.wedged-(held?1:4)*since);
- r.slack=1-(1-WEDGE.left)*clamp((r.wedged-WEDGE.wait)/WEDGE.loosen,0,1);
+ // Hung up on her side she must not shoot off what she lies on when she comes loose.
+ if(Math.abs(b.s.heel||0)>HANDS.over)r.overAt=now;const left=now-r.overAt<HANDS.work?WEDGE.over:WEDGE.left;
+ r.slack=1-(1-left)*clamp((r.wedged-WEDGE.wait)/WEDGE.loosen,0,1);
 }
 // In sand and mud she sits in the hollow she has made, also where the shore is so
 // steep that she would slide off it. An engine or a sail that pulls her out soon
@@ -1233,10 +1246,10 @@ function dig(b,t,h){
 // The wind can hold her on a shore too. Then a light boat is waded out by her stem,
 // until the water inshore of her reaches their chests, and she has room to bear away. `aground`: the
 // most she makes along the shore while she still counts as held by it.
-const HANDS={share:.12,still:.2,wait:5,work:10,each:400,tow:.35,pace:.7,light:350,aground:.8,chest:1.25};
+const HANDS={share:.12,still:.2,wait:5,work:10,each:400,tow:.35,pace:.7,light:350,over:.7,aground:.8,chest:1.25};
 const working=(s,r)=>s.time<r.haulTill&&r.haulTill-s.time<=HANDS.work;
 function handless(s,c){
- const g=s.gear;return c.kind==='motor'&&!c.sailboard||root.SailingGear?.has(c.id,'engine')||s.capsized||s.recovering||s.crewOut||s.tow||g?.berth||g?.mooring||g?.anchor||c.sailboard&&!afoot(s)||s.sailSet&&Math.max(s.sailSet.main,s.sailSet.jib)<.5;
+ const g=s.gear,over=Math.abs(s.heel||0)>HANDS.over;return !over&&(c.kind==='motor'&&!c.sailboard||root.SailingGear?.has(c.id,'engine'))||s.capsized||s.recovering||s.crewOut||s.tow||g?.berth||g?.mooring||g?.anchor||c.sailboard&&!afoot(s)||!over&&s.sailSet&&Math.max(s.sailSet.main,s.sailSet.jib)<.5;
 }
 // She has been held fast so long that someone takes hold. Which way is out?
 function haul(b,t){
