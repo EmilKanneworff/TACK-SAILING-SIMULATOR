@@ -3424,6 +3424,7 @@ class SailingScene {
     const sections=m.hullSections,sx=m.length/4.23,deck=m.deckY;
     this.rig={mastTop:m.mastHeight??deck+5.92,boomY:m.boomY??deck+.758,boomLength:m.boomLength??2.73*Math.sqrt(m.sailArea/7.06),foot:m.sailFoot??2.67*Math.sqrt(m.sailArea/7.06)};
     this.rig.luff=m.sailLuff??this.rig.mastTop-this.rig.boomY;
+    if(this.isFoiler&&!this.isCat)global.TackFoiler.rig(this);
     if(this.isMotor){motorCraft(m).build(this);this.fittings=global.SailingBoatDetails.attach(this);this.configureWaterMask();this.cameraReady=false;this.cameraMode=-1;return;}
     if(this.isCat){this.buildCatamaran();this.fittings=global.SailingBoatDetails.attach(this);this.configureWaterMask();this.cameraReady=false;this.cameraMode=-1;return;}
     if(m.wings){global.TackSkiff.build(this);this.fittings=global.SailingBoatDetails.attach(this);this.configureWaterMask();this.cameraReady=false;this.cameraMode=-1;return;}
