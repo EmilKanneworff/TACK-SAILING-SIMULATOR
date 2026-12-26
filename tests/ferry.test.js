@@ -310,6 +310,23 @@ test('ferries sail and fall silent in a live room, free and on the start line', 
   }
 });
 
+test('her two diesels sag as the clutch bites, climb slowly, and never quite agree', () => {
+  const s = ferry(), full = scope.SailingFerry.REVS.full, seen = [];
+  sail(s, 3, { throttle: 0 });
+  const revs = i => s.motor.diesels[i].shown;
+  assert.ok(Math.abs(revs(0) - 650) < 25 && Math.abs(revs(1) - 650) < 25, 'idling near 650');
+  assert.ok(s.motor.diesels[0].load < .15);
+  sail(s, 9, { throttle: 1 }, { each: () => seen.push([revs(0), revs(1), Math.abs(s.motor.shaft), s.motor.diesels[0].load]) });
+  const low = Math.min(...seen.slice(0, 120).map(v => v[0])), half = seen.findIndex(v => v[0] > 1575) / 60, top = Math.max(...seen.map(v => v[0]));
+  assert.ok(low < 640 && low > 540, 'a short dip: ' + low);
+  assert.ok(half > 1.8 && half < 6, 'halfway up after ' + half + ' s');
+  assert.ok(top < full * 1.01 && top > full * .97, 'the governor holds her: ' + top);
+  for (let i = 1; i < seen.length; i++) assert.ok(Math.abs(seen[i][0] - seen[i - 1][0]) < 25, 'no leap');
+  const last = seen.at(-1); assert.ok(Math.abs(last[0] - last[1]) > 3 && Math.abs(last[0] - last[1]) < 40);
+  // The same revs carry more while she gathers way than when she is running.
+  const at = seen.find(v => v[0] > 2000)[3]; sail(s, 30, { throttle: .77 }); assert.ok(at > s.motor.diesels[0].load + .1);
+});
+
 test('the live service checks the ferry controls and passes them on', async t => {
   const server = spawn(process.execPath, ['server/index.js'], { env: { ...process.env, PORT: '0', TACK_LIVE_AUTHORITY: 'browser' }, cwd: require('node:path').resolve(__dirname, '..') });
   t.after(() => server.kill());

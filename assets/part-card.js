@@ -219,7 +219,7 @@
         if(focus)this.button.focus({preventScroll:true});return true;
       }
       if(this.map)return true;
-      this.dock.close();$('sailPlan').open=false;
+      this.dock.close();
       const parts=this.scene.boatRoot?.userData.gear;if(!parts)return false;
       const c=this.panel.context(),seen=new Set(),items=[],root=make('div',{id:'partMap',class:'part-map',role:'group','aria-label':'Det, der kan trykkes på'});
       for(const part of [...['main','jib','code0','gennaker','spinnaker'].filter(name=>parts.sail(name)?.visible),...parts.grips().map(grip=>grip.part),...(c.gear.has('mooring')?['mooring']:[])]){

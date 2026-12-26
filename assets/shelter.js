@@ -18,7 +18,7 @@
  function coastRays(direction){
   const rad=direction*Math.PI/180,dx=Math.sin(rad),dy=Math.cos(rad),buckets=new Map(),bucketSize=70;
   for(const island of g.SailingWorld?.ISLANDS||[]){
-   const points=island.points.map(p=>[p.x*dx+p.y*dy,p.x*dy-p.y*dx]);
+   const points=(island.sea||island.points).map(p=>[p.x*dx+p.y*dy,p.x*dy-p.y*dx]);
    for(let k=0,j=points.length-1;k<points.length;j=k++){
     const a=points[j],b=points[k],width=b[1]-a[1];
     if(Math.abs(width)<1e-8)continue;

@@ -166,7 +166,7 @@
       const swing=clamp((transfer-(i===0?.08:.51))/.40,0,1);
       return .22*Math.sin(Math.PI*2*swing)*crossing;
     });
-    return out;
+    return global.TackLaserCrew?.refine(scene,out,body,s)??out;
   }
 
   function balance(previous,s,_dt,bow,station){
@@ -216,7 +216,7 @@
   };
 
   function pose(scene,body,s,index,localBalance){
-    if(!body||!s||s.capsized||s.recovering||body.overboard)return body;
+    if(!body||!s||s.capsized||s.recovering||body.overboard)return body?.sharedMotion&&s&&scene.laserDetailed&&global.TackLaserCrew?global.TackLaserCrew.adrift(scene,body,s):body;
     const out={...body};
     for(const key of ['pelvis','chest','head'])out[key]={...body[key]};
     for(const key of ['hips','knees','feet','shoulders','elbows','hands'])out[key]=body[key].map(point=>({...point}));

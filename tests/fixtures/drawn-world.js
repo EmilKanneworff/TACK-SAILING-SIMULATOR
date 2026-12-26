@@ -7,7 +7,7 @@ const path = require('node:path');
 
 function drawnWorld(sim, root = path.join(__dirname, '../..')) {
   const scope = {};
-  require(path.join(root, 'assets/archipelago'))(scope); require(path.join(root, 'assets/sea-chart'))(scope);
+  require(path.join(root, 'assets/archipelago'))(scope); require(path.join(root, 'assets/sea-chart'))(scope); require(path.join(root, 'assets/kanal'))(scope);
   const chart = scope.SeaChart, land = sim.terrain, slip = sim.slipway, B = sim.profiles, P = sim.physics, solids = [];
   const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), hash = n => { const v = Math.sin(n * 127.1 + 311.7) * 43758.5453; return v - Math.floor(v); };
   const put = solid => {

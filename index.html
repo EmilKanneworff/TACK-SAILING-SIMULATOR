@@ -402,6 +402,7 @@ and application hashes so results can be matched to this deliverable.
 .intro-layer .intro-wordmark h1{font-size:clamp(2rem,8vw,2.6rem);font-weight:800;line-height:1;margin:0;letter-spacing:-.025em}
 .intro-layer .intro-wordmark p{font-size:clamp(.65rem,2.7vw,.8rem);font-weight:600;line-height:1.3;letter-spacing:.23em;text-transform:uppercase;margin:0;color:#b4cbd8}
 .intro-actions{display:grid;gap:12px}
+.intro-layer .intro-continue{display:flex;width:100%;justify-content:center;min-height:54px;margin:0 0 12px;font-size:1.1rem;border-radius:14px;background:#d9efe9;color:#123c42;border:1px solid #208d82}.intro-layer .intro-continue[hidden]{display:none}
 .intro-layer .intro-actions .primary{justify-content:center;min-height:54px;margin:0;font-size:1.1rem;border:1px solid transparent;border-radius:14px}
 .intro-layer .intro-actions :is(#introCourse,#introLobby){background:#204b52;color:#f5f4ec;border-color:#4e7e80}
 .intro-difficulty{display:flex;flex-wrap:wrap;justify-content:space-between;gap:7px 14px;align-items:center;margin:0 0 16px;font-size:.9rem}
@@ -448,6 +449,9 @@ body:not(.craft-mode) .craft-help,.craft-mode #help .modal>:not(.close,.craft-he
 <link rel="stylesheet" href="assets/interface.css">
 <link rel="stylesheet" href="assets/gear-dock.css">
 <link rel="stylesheet" href="assets/gear-dials.css">
+<link rel="stylesheet" href="assets/dial-menu.css">
+<link rel="stylesheet" href="assets/sail-dials.css">
+<link rel="stylesheet" href="assets/trim-dials.css">
 <link rel="stylesheet" href="assets/helm-view.css">
 <link rel="stylesheet" href="assets/part-card.css">
 </head>
@@ -550,49 +554,7 @@ body:not(.craft-mode) .craft-help,.craft-mode #help .modal>:not(.close,.craft-he
 
   <section class="trim-card" aria-label="Skøde og ror">
     <div class="card-heading">
-      <details id="sailPlan">
-        <summary id="sailPlanToggle" title="Sæt sejl, tag dem ned, og vælg hvilket sejl skødet styrer"><span id="sailPlanIcon" class="sail-plan-icon" data-shape="main" aria-hidden="true"><i></i></span><span id="sailPlanName">Storsejl</span></summary>
-        <section class="sail-plan-panel" aria-label="Sejl">
-          <p id="sailMessage" role="status"></p>
-          <div id="sailChoices" role="group" aria-label="Sæt sejl eller tag dem ned">
-            <div class="sail-card" data-sail-card="main">
-              <button id="hoistMain" class="sail-toggle" type="button" data-sail-toggle="main" aria-pressed="true" aria-label="Storsejl" aria-describedby="mainSailStatus mainSailArea">
-                <span class="sail-card-top"><span class="sail-plan-icon" data-shape="main" aria-hidden="true"><i></i></span><span class="sail-switch" aria-hidden="true"></span></span>
-                <b>Storsejl</b><small id="mainSailStatus"></small><span class="sail-area" id="mainSailArea"></span>
-              </button>
-              <button class="sail-trim" type="button" data-sail-choice="main" aria-pressed="true"><span>Styr</span> <span class="sail-trim-value"></span></button>
-            </div>
-            <div class="sail-card" data-sail-card="jib">
-              <button id="hoistJib" class="sail-toggle" type="button" data-sail-toggle="jib" aria-pressed="true" aria-label="Fok" aria-describedby="jibSailStatus jibSailArea">
-                <span class="sail-card-top"><span class="sail-plan-icon" data-shape="jib" aria-hidden="true"><i></i></span><span class="sail-switch" aria-hidden="true"></span></span>
-                <b>Fok</b><small id="jibSailStatus"></small><span class="sail-area" id="jibSailArea"></span>
-              </button>
-              <button class="sail-trim" type="button" data-sail-choice="jib" aria-pressed="false"><span>Styr</span> <span class="sail-trim-value"></span></button>
-            </div>
-            <div class="sail-card" data-sail-card="code0" hidden>
-              <button id="code0Button" class="sail-toggle" type="button" data-sail-toggle="code0" aria-pressed="false" aria-label="Code 0" aria-describedby="code0SailStatus code0SailArea">
-                <span class="sail-card-top"><span class="sail-plan-icon" data-shape="code0" aria-hidden="true"><i></i></span><span class="sail-switch" aria-hidden="true"></span></span>
-                <b>Code 0</b><small id="code0SailStatus"></small><span class="sail-area" id="code0SailArea"></span>
-              </button>
-              <button class="sail-trim" type="button" data-sail-choice="code0" aria-pressed="false"><span>Styr</span> <span class="sail-trim-value"></span></button>
-            </div>
-            <div class="sail-card" data-sail-card="gennaker" hidden>
-              <button id="gennakerButton" class="sail-toggle" type="button" data-sail-toggle="gennaker" aria-pressed="false" aria-label="Gennaker" aria-describedby="gennakerSailStatus gennakerSailArea">
-                <span class="sail-card-top"><span class="sail-plan-icon" data-shape="gennaker" aria-hidden="true"><i></i></span><span class="sail-switch" aria-hidden="true"></span></span>
-                <b>Gennaker</b><small id="gennakerSailStatus"></small><span class="sail-area" id="gennakerSailArea"></span>
-              </button>
-              <button class="sail-trim" type="button" data-sail-choice="gennaker" aria-pressed="false"><span>Styr</span> <span class="sail-trim-value"></span></button>
-            </div>
-            <div class="sail-card" data-sail-card="spinnaker" hidden>
-              <button id="spinnakerButton" class="sail-toggle" type="button" data-sail-toggle="spinnaker" aria-pressed="false" aria-label="Spiler" aria-describedby="spinnakerSailStatus spinnakerSailArea">
-                <span class="sail-card-top"><span class="sail-plan-icon" data-shape="spinnaker" aria-hidden="true"><i></i></span><span class="sail-switch" aria-hidden="true"></span></span>
-                <b>Spiler</b><small id="spinnakerSailStatus"></small><span class="sail-area" id="spinnakerSailArea"></span>
-              </button>
-              <button class="sail-trim" type="button" data-sail-choice="spinnaker" aria-pressed="false"><span>Styr</span> <span class="sail-trim-value"></span></button>
-            </div>
-          </div>
-        </section>
-      </details>
+      <button id="sailPlanToggle" type="button" title="Sejl (F)" aria-expanded="false"><span id="sailPlanIcon" class="sail-plan-icon" data-shape="main" aria-hidden="true"><i></i></span><span id="sailPlanName">Storsejl</span></button>
       <span id="sheetSails" class="sheet-sails" role="group" aria-label="Vælg hvilket sejl skødet styrer" hidden></span>
     </div>
     <input id="sheetControl" type="range" min="0" max="100" value="60" step=".1" aria-label="Skøde · 0 procent helt slækket, 100 procent helt indhalet">
@@ -678,6 +640,7 @@ body:not(.craft-mode) .craft-help,.craft-mode #help .modal>:not(.close,.craft-he
       <select id="introDifficulty" aria-describedby="introDifficultyHelp"><option value="easy">Let</option><option value="hard" selected>Svær</option></select>
       <small id="introDifficultyHelp"></small>
     </div>
+    <button id="continueVoyage" class="primary intro-continue" type="button" hidden>Fortsæt, hvor du slap</button>
     <div class="intro-actions">
       <button id="startButton" class="primary" type="button" disabled>Fri sejlads</button>
       <button id="introCourse" class="primary" type="button" disabled>Kapsejlads</button>
@@ -782,13 +745,19 @@ body:not(.craft-mode) .craft-help,.craft-mode #help .modal>:not(.close,.craft-he
   <div class="weather-row"><label for="fpsLimit">FPS-grænse</label><select id="fpsLimit"><option value="0">Ubegrænset</option><option value="60">60</option><option value="30">30</option></select></div>
   <div class="weather-row"><label for="meterSetting">Ydelsesmåler</label><select id="meterSetting"><option value="off">Fra</option><option value="on">Til</option></select></div>
   <div class="weather-row"><label for="soundSetting">Lydstyrke</label><output id="soundValue" for="soundSetting">100 %</output><input id="soundSetting" type="range" min="0" max="100" step="1"></div>
+  <details class="weather-custom"><summary>Lyde hver for sig</summary>
+   <div class="weather-row"><label for="mix-motor">Motor</label><output id="mix-motor-value" for="mix-motor">100 %</output><input id="mix-motor" data-mix="motor" type="range" min="0" max="100" step="1"></div>
+   <div class="weather-row"><label for="mix-vand">Vand</label><output id="mix-vand-value" for="mix-vand">100 %</output><input id="mix-vand" data-mix="vand" type="range" min="0" max="100" step="1"></div>
+   <div class="weather-row"><label for="mix-vind">Vind og sejl</label><output id="mix-vind-value" for="mix-vind">100 %</output><input id="mix-vind" data-mix="vind" type="range" min="0" max="100" step="1"></div>
+   <div class="weather-row"><label for="mix-omgivelser">Omgivelser</label><output id="mix-omgivelser-value" for="mix-omgivelser">100 %</output><input id="mix-omgivelser" data-mix="omgivelser" type="range" min="0" max="100" step="1"></div>
+  </details>
   <details class="weather-custom"><summary>Sejlhjælp</summary>
    <div class="switch-line"><label for="helmLock">Roret bliver stående, når du slipper</label><input id="helmLock" type="checkbox" checked></div>
    <div class="switch-line"><label for="helmHold">Hold kursen, når roret er midtskibs</label><input id="helmHold" type="checkbox"></div>
    <div class="switch-line"><label for="ironsHelp">Bak sejlet i vindøjet på Let</label><input id="ironsHelp" type="checkbox"></div>
    <div class="switch-line"><label for="helpers">Sejlråd</label><input id="helpers" type="checkbox" checked></div>
   </details>
-  <details class="weather-custom"><summary>Om spillet</summary><p>Version <code id="buildRevision">Lokal fil</code></p></details>
+  <details class="weather-custom" id="aboutGame"><summary>Om spillet</summary><p>Version <code id="buildRevision">Lokal fil</code></p><p>Crashloggen gemmer fejl, frys og tab af grafikkortet, også når spillet går ned. <button type="button" class="text-button" id="crashLogButton">Vis crashlog</button></p><p class="credits" id="soundCredits"></p></details>
 </div></aside>
 <section class="modal-layer" id="lobbyPanel" role="dialog" aria-labelledby="lobbyTitle" aria-modal="true" hidden>
   <div class="modal lobby-modal">
@@ -838,7 +807,7 @@ body:not(.craft-mode) .craft-help,.craft-mode #help .modal>:not(.close,.craft-he
   <details open=""><summary>Den fysiske model</summary><p>Fysisk funderet spilsimulation — ikke en valideret Laser-polar. Bådparametrene ligger samlet i <code>SailingBoats.CONFIGS</code> i denne fil. Racer 32 og Turbåd 43 er fiktive. Laserens kraftkoefficienter er spilværdier. Fysikken kører med fast tidsstep 1/60 s og semi-implicit Euler. Foileren bruger yderligere deltrin til hurtige kraftændringer; grafikken interpolerer mellem tilstandene.</p><table class="details-table"><tbody><tr><td>Bådmodeller</td><td>Laserjolle, Racer 32, Turbåd 43 og America’s Cup med to varianter: AC75-inspireret monohull og AC72-inspireret katamaran. Laserjollen har sværd. Racer 32 og Turbåd 43 har ballastkøl. Monohullen har bevægelige foil-arme og et T-ror. Katamaranen har to særskilte skrog, løftende sværd og to rorfoils. Laserjollen har én sejler på 75 kg, og Racer 32 har tre på 80 kg. Turbåd 43 har fire på 75 kg. Begge Cup-varianter har deres egen besætningsmasse og fordeling.</td></tr><tr><td>Vind &amp; vand</td><td>Vind er en vektor. Relativ vind = luftens hastighed − bådens hastighed. Ingen strøm. Samme bølgefunktion bruges ved skrogets opdriftspunkter og i havets grafik.</td></tr><tr><td>Sejl</td><td>Lift + drag, glatte koefficientkurver, flere højdestriber og fast twist. Læns er dragdomineret. Sejlformen følger beregnet belastning; den er ikke en stof- eller CFD-simulation.</td></tr><tr><td>Storskøde &amp; bom</td><td>Skødet sætter en maksimal åbningsvinkel. Bommen har inerti og dæmpning. En dokumenteret empirisk leech-snap-model med hysterese hjælper bomningen.</td></tr><tr><td>Skrog &amp; foiler</td><td>Empirisk skrogmodstand samt sværd-, køl- og rorkræfter. Laserjollens vandmodstand og medbevægelige vandmasse følger skrog, sværd og rors neddykning. Roret bruger lokal vandhastighed inklusive rotation. Ved bakning vender inputomsætningen med hysterese; de fysiske vandkræfter bevares. Laserjollen og Racer 32 bruger en empirisk planingsmodel med løft og modstand fra neddykkede skrogdele.</td></tr><tr><td>Balance</td><td>Dynamisk rulning, hævning og pitch. Opdrift virker ved de neddykkede skrogdele; vægten virker ved bådens og kroppens tyngdepunkter. Sejl, sværd og ror bidrager med momenter. På Let vælger besætningen side og vægtplacering. På Svær vælger spilleren stilling med 1, 2 og 3 og kan flytte vægten frem og tilbage med X og Z. Q vælger bagbord og E styrbord. 1–3 ændrer kun stillingen.</td></tr><tr><td>Vandlinje</td><td>Fordelt opdrift og vanddæmpning styrer flydehøjden. En skrogmaske fjerner kun vandfragmenter inde i skroget; cockpittet kan overskylles, når rælingen går under.</td></tr><tr><td>Kæntring</td><td>Væltningen sker gennem fysikken. Lukkede opdriftsrum og en forenklet rigkontakt med vandet holder jollen flydende. Opretning starter automatisk. En monoton tidsmåling styrer aflastning, assisterede momenter og om nødvendigt en kontrolleret afslutning til en sikker flydeposition. Normalvarighed 3–4,4 s; watchdog ved 4,5 s. En suspenderet fane færdiggør et udløbet forløb ved første aktive opdatering. Ingen fuld væskesimulation af vand inde i cockpittet.</td></tr><tr><td>Bevægelsesmodel</td><td>Integrationen forskyder kræfter og momenter fra skrogets referencepunkt til det bevægelige tyngdepunkt. Inertitensoren følger besætning og foil-arme. Tyngdekraften går lodret ned og tælles én gang. Denne model tilnærmer vandets medbevægelige masse og dæmpning.</td></tr><tr><td>Vægtbevægelse</td><td>Krop og tyngdepunkt bruger samme glatte posefunktion. Både hastighed og acceleration er begrænset. Bevægelsen ind igen er hurtigere end fuld udlægning. På Svær vælger Q eller E siden, og 1–3 ændrer stillingen. Efter opretning vender besætningen tilbage mod den valgte placering. På Let vælger besætningen selv sin side og vægtplacering. Position 2 er standard; position 3 kan stadig give overbalance.</td></tr><tr><td>Fast rigtrim</td><td>Moderat vang og udhal; neutral cunningham. Fast grundbugt og twist specificeret i konfigurationen. Ingen særskilt rigtrim.</td></tr><tr><td>Foiling</td><td>Begge Cup-modeller beregner lokale vandstrømme, løft, modstand og momenter for hver foil. Nedsænkning, flap og orientering ændrer kræfterne. To flapfelter på hver hovedvinge fordeler løftet langs spændet; dette er en dokumenteret spilforenkling. Skroget aflastes gennem kraftbalancen; dets vandmodstand aftager med vandkontakten. Ventilation fra overfladen har forsinket opbygning og genopretning. Kavitation er ikke modelleret.</td></tr><tr><td>Katamaran</td><td>Opdrift, lokal vandkontakt og modstand beregnes for hvert af de to skrog. Begge løftende sværd holdes nede under normal sejlads; de og de to agterste rorfoils fordeler kræfterne over bredden. Denne firepunktsstøtte er et bevidst tilgivende spilvalg. Den stive vinges projektionsareal tælles én gang. Større stabilitet og højere topfart end monohullen er valgt i spilkalibreringen; det er ikke validerede AC72-data. Automatisk regulerede flapper og rortrim er en spilforenkling, ikke AC72-klasseregler.</td></tr><tr><td>Kontrolrespons</td><td>Holdte taster aflæses ved hvert fysiktrin. Et kort tryk gælder i mindst ét fysiktrin. Progressivt rorudslag med separat aktuatorhastighed. Ved slip går roret tilbage mod midten. Båden drejer efter den faktiske vandstrøm ved roret og sejltrykket. Kontrolvisningen opdateres hvert billede; kameraet har sin egen indstilling.</td></tr><tr><td>Foilbesætning</td><td>Automatikken betjener de samme flapper, pitchtrim og foil-arme, som skaber kræfterne. Begrænset reaktionshastighed og arbejdsområde; ingen låst flyvehøjde eller fartbonus. Spilleren bestemmer kurs og sejltrim. Tasterne 1–3 ændrer vægtfordelingen inden for de faste cockpitpladser. Q/E vælger side for den bevægelige del af besætningen.</td></tr><tr><td>Ror</td><td>Pilene styrer rorvinklen på begge niveauer. Neddykket areal og strømmen ved rorbladet bestemmer drejekraften.</td></tr><tr><td>Kystkontakt</td><td>Havbunden følger den synlige kyst. Kontakt ved skrog, køl, sværd, ror og foils giver elastisk modkraft og dæmpende friktion. Dette er en enkel spiltilnærmelse uden skader eller opmålt dybdekort.</td></tr></tbody></table><pre id="configSummary" class="code-note"></pre></details>
   <details><summary>Vejr &amp; synlige detaljer</summary><p>De seks vejrtyper er valgte spilindstillinger. Justér grundvinden fra 0 til 12 m/s; de lokale vindpust kan komme højere op. Vindretning, pust, bølger, regn, skyer og dis kan indstilles hver for sig. Sejlkræfterne følger den faktiske relative vind, uden en særskilt fartbonus for vejrtypen.</p><p>Regn, tåge, skyer, sollys og vandfarver ændres gradvist gennem samme simulationstilstand. Havet følger langsommere efter vind og bølgeniveau. Regnen hælder med vinden, og dråber danner krusninger. Regn og tåge ændrer udsyn og lyd; de tilfører ikke vandvægt eller ændrer skrogfriktion.</p><p>Riggen har blokke, klamper, mastekrave og sejløjer. Sejldug og dæk er tekstureret i kode. Kyst, fyrtårn, mole, strand, klipper og skov er faste verdenskoordinater, fælles for alle fire både. Samme terræn styrer den synlige kyst og havbunden. Grundstødning giver eftergivelige kontaktkræfter og friktion; der er ingen skadesmodel. Fine vindspor driver med den lokale sande vind. Mørke krusningsfelter bruger samme vindpust som sejlkræfterne. Brug C til at skifte mellem følge-, oversigts-, cockpit- og sidekamera.</p></details>
   <details><summary>Koefficientkurver &amp; kontrolscenarier</summary><canvas id="coefficients" width="900" height="350"></canvas><p id="coefficientCaption">Kurverne viser modellens valgte CL og CD.</p><p>Debug åbnes med tasten <b>´ / `</b> eller knappen herunder.</p><button class="text-button" id="debugButton">Åbn debugvisning</button><button class="text-button" id="detailsTests">Kør matematiske selvtests</button><div id="detailsTestResults" class="test-results" hidden=""></div><p class="about-test" id="verifiedTests">Teststatus vises efter indbygget selvtest.</p></details>
-  <details><summary>Kilder &amp; teknik</summary><p><a href="https://www.cal-sailing.org/images/official_files/Dinghy17.pdf" target="_blank" rel="noopener">Cal Sailing Club · aflastning ved opretning</a> · <a href="https://www.fossen.biz/html/marineCraftModel.html" target="_blank" rel="noopener">Fossen · marine bevægelsesmodeller</a> · <a href="https://gafferongames.com/post/fix_your_timestep/" target="_blank" rel="noopener">Fix Your Timestep · fast fysikstep</a> · <a href="https://www.cupinfo.com/downloads/ac72-class-rule-1p1-a14-052413.pdf" target="_blank" rel="noopener">AC72 Class Rule v1.1 · mål og vingesejl</a> · <a href="https://catalogs.marinersmuseum.org/object/CL30467" target="_blank" rel="noopener">Mariners’ Museum · Oracle Team USA 17, 2013</a> · <a href="https://www.americascup.com/files/m5498_AC75-Class-Rule-v20.pdf" target="_blank" rel="noopener">AC75 Class Rule v2.0 · proportioner og masse</a> · <a href="https://www.americascup.com/news/4409_INSIDE-THE-AC75-THE-LATEST-TRENDS-IN-FOIL-DESIGN" target="_blank" rel="noopener">America’s Cup · foils, flapper og ventilation</a> · <a href="https://www.laserinternational.org/wp-content/uploads/2023/05/ILCA_HANDBOOK_2023.pdf" target="_blank" rel="noopener">ILCA-håndbog 2023, side 13</a> · <a href="https://www.rya.org.uk/training/do-you-know-your-points-of-sail/" target="_blank" rel="noopener">RYA: sejlretninger</a> · <a href="https://www.northsails.com/en-us/blogs/north-sails-blog/upwind-sail-power-by-bill-gladstone" target="_blank" rel="noopener">North Sails: sejlkræfter</a> · <a href="https://www.northsails.com/en-us/blogs/north-sails-blog/puff-response-upwind-northu-bill-gladstone" target="_blank" rel="noopener">North Sails: vindpust</a> · <a href="https://www1.grc.nasa.gov/beginners-guide-to-aeronautics/lift-equation/" target="_blank" rel="noopener">NASA: lift</a> · <a href="https://www1.grc.nasa.gov/beginners-guide-to-aeronautics/drag-equation/" target="_blank" rel="noopener">NASA: drag</a>.</p><p>Alle former, materialer, lyd og teksturer er skabt i kode. Three.js 0.160.1 (MIT) er indlejret i filen. Ingen netværkskald, konto, server eller installation. Kræver en browser med WebGL. Rekorder gemmes lokalt, når browseren tillader det. Licens og komplet modeldokumentation findes i filens kildekode.</p></details>
+  <details><summary>Kilder &amp; teknik</summary><p><a href="https://www.cal-sailing.org/images/official_files/Dinghy17.pdf" target="_blank" rel="noopener">Cal Sailing Club · aflastning ved opretning</a> · <a href="https://www.fossen.biz/html/marineCraftModel.html" target="_blank" rel="noopener">Fossen · marine bevægelsesmodeller</a> · <a href="https://gafferongames.com/post/fix_your_timestep/" target="_blank" rel="noopener">Fix Your Timestep · fast fysikstep</a> · <a href="https://www.cupinfo.com/downloads/ac72-class-rule-1p1-a14-052413.pdf" target="_blank" rel="noopener">AC72 Class Rule v1.1 · mål og vingesejl</a> · <a href="https://catalogs.marinersmuseum.org/object/CL30467" target="_blank" rel="noopener">Mariners’ Museum · Oracle Team USA 17, 2013</a> · <a href="https://www.americascup.com/files/m5498_AC75-Class-Rule-v20.pdf" target="_blank" rel="noopener">AC75 Class Rule v2.0 · proportioner og masse</a> · <a href="https://www.americascup.com/news/4409_INSIDE-THE-AC75-THE-LATEST-TRENDS-IN-FOIL-DESIGN" target="_blank" rel="noopener">America’s Cup · foils, flapper og ventilation</a> · <a href="https://www.laserinternational.org/wp-content/uploads/2023/05/ILCA_HANDBOOK_2023.pdf" target="_blank" rel="noopener">ILCA-håndbog 2023, side 13</a> · <a href="https://www.rya.org.uk/training/do-you-know-your-points-of-sail/" target="_blank" rel="noopener">RYA: sejlretninger</a> · <a href="https://www.northsails.com/en-us/blogs/north-sails-blog/upwind-sail-power-by-bill-gladstone" target="_blank" rel="noopener">North Sails: sejlkræfter</a> · <a href="https://www.northsails.com/en-us/blogs/north-sails-blog/puff-response-upwind-northu-bill-gladstone" target="_blank" rel="noopener">North Sails: vindpust</a> · <a href="https://www1.grc.nasa.gov/beginners-guide-to-aeronautics/lift-equation/" target="_blank" rel="noopener">NASA: lift</a> · <a href="https://www1.grc.nasa.gov/beginners-guide-to-aeronautics/drag-equation/" target="_blank" rel="noopener">NASA: drag</a>.</p><p>Alle former, materialer og teksturer er skabt i kode. Lyden bygger på egne beregninger og frie optagelser; ophav står i indstillingerne under Om spillet. Three.js 0.160.1 (MIT) er indlejret i filen. Ingen netværkskald, konto, server eller installation. Kræver en browser med WebGL. Rekorder gemmes lokalt, når browseren tillader det. Licens og komplet modeldokumentation findes i filens kildekode.</p></details>
 <p>Let styrer besætningens vægt. Ror og skøde følger spillerens input på begge niveauer.</p></div></section>
 <section class="modal-layer" id="startLocationPicker" role="dialog" aria-labelledby="startLocationTitle" aria-modal="true" hidden>
   <div class="modal start-location-picker">
@@ -946,6 +915,7 @@ body:not(.craft-mode) .craft-help,.craft-mode #help .modal>:not(.close,.craft-he
 </section>
 <section class="modal-layer" id="fatal" hidden=""><div class="modal"><h2 id="fatalTitle">Spillet kunne ikke starte</h2><p id="fatalMessage">Prøv en nyere browser med WebGL og hardwareacceleration.</p><button class="primary" onclick="location.reload()">Prøv igen</button></div></section>
 <noscript>Spillet kræver JavaScript. Åbn index.html i en browser med JavaScript og WebGL.</noscript>
+<script src="assets/crash-log.js"></script>
 <script src="assets/three-r160.min.js"></script>
 <script src="assets/simulation/powerboat-lines.js"></script>
 <script src="assets/simulation/skiff.js"></script>
@@ -954,6 +924,7 @@ body:not(.craft-mode) .craft-help,.craft-mode #help .modal>:not(.close,.craft-he
 <script src="assets/sea-chart.js"></script>
 <script src="assets/landmark-houses.js"></script>
 <script src="assets/kanalvej.js"></script>
+<script src="assets/kanal.js"></script>
 <script src="assets/town-streets.js"></script>
 <script src="assets/ferry-landing.js"></script>
 <script src="assets/harbour-model.js"></script>
@@ -1530,6 +1501,7 @@ if(typeof module!=='undefined'&&module.exports)module.exports=SailingMap;
 <script src="assets/performance-level.js"></script>
 <script src="assets/crew-motion.js"></script>
 <script src="assets/deck-crew.js"></script>
+<script src="assets/laser-crew.js"></script>
 <script src="assets/cruiser-crew.js"></script>
 <script src="assets/held-helm.js"></script>
 <script src="assets/look-around.js"></script>
@@ -1545,8 +1517,17 @@ if(typeof module!=='undefined'&&module.exports)module.exports=SailingMap;
 <script src="assets/foiler-detail.js"></script>
 <script src="assets/ferry-effects.js"></script>
 <script src="assets/ferry-model.js"></script>
+<script src="assets/sound-bank.js"></script>
+<script src="assets/sound-list.js"></script>
+<script src="assets/engine-loops.js"></script>
+<script src="assets/engine-voice.js"></script>
+<script src="assets/propeller-audio.js"></script>
 <script src="assets/ferry-audio.js"></script>
 <script src="assets/gear-audio.js"></script>
+<script src="assets/hull-audio.js"></script>
+<script src="assets/sail-audio.js"></script>
+<script src="assets/place-audio.js"></script>
+<script src="assets/sea-audio.js"></script>
 <script src="assets/ferry-bridge.js"></script>
 <script src="assets/engine-lever.js"></script>
 <script src="assets/trim-guide.js"></script>
@@ -1584,6 +1565,9 @@ if(typeof module!=='undefined'&&module.exports)module.exports=SailingMap;
 <script src="assets/gear-dock.js"></script>
 <script src="assets/part-actions.js"></script>
 <script src="assets/part-card.js"></script>
+<script src="assets/dial-menu.js"></script>
+<script src="assets/sail-dials.js"></script>
+<script src="assets/trim-dials.js"></script>
 <script src="assets/slim-dock.js"></script>
 <script src="assets/sky-daylight.js"></script>
 <script src="assets/surface-textures.js"></script>
@@ -4585,7 +4569,7 @@ class SailingScene {
     if(person.detailedVest){
       // The vest faces inboard as the sailor sits out, then towards the bow
       // at midships. The rig retains its own shoulder and hip axes.
-      person.detailedVest.rotation.y=Math.PI/2+(body.side??0)*Math.PI/2;
+      person.detailedVest.rotation.y=body.roles?0:Math.PI/2+(body.side??0)*Math.PI/2;
       person.detailedVest.visible=detailed;
       person.fallbackVest.visible=!detailed;
     }
@@ -4802,9 +4786,9 @@ class SailingScene {
     const tillerTip=this.V(m.rudderX+Math.cos(s.rudder)*this.tillerLength,deck+.10,-Math.sin(s.rudder)*this.tillerLength);
     if(body){
       // The aft hand holds the tiller extension, the forward one the sheet.
-      const held=body!==physicalBody&&!(body.helmRelease>0)&&this.grasp(body,[tillerTip,this.sheetLead.position]);
+      const held=body!==physicalBody&&!(body.helmRelease>0)&&(body.roles?global.TackLaserCrew:this).grasp(...body.roles?[this]:[],body,[tillerTip,this.sheetLead.position]);
       this.posePerson(p,body);
-      hands=held||p.hands.map(hand=>hand.position);
+      hands=held||(body.roles||[0,1]).map(k=>p.hands[k].position);
       this.visibleCrewCG=body.cg;this.visibleCrewPose=body;
     }
     const restingGrip=this.V(tillerTip.x+.74,deck+.13,tillerTip.z-s.rudder*.48);
@@ -6065,6 +6049,10 @@ class SailingScene {
     this.rudderDebug.visible=true;
   }
   update(s,env,course,dt,options={}){
+    // The browser tells of a lost graphics card a moment after it happens. A
+    // picture drawn in between asks the dead card for its shaders, and three.js
+    // stumbles on the empty answer. The card itself knows at once.
+    if(this.renderer.getContext().isContextLost())return;
     this.setGraphicsProfile(options.quality||'high',options.renderScale);
     const modelChanged=(s.boatId||'laser')!==this.boatId;if(modelChanged)this.buildBoat(s.boatId||'laser');
     dt=clamp(dt||1/60,0,.1);env={...env,waveCurrent:s.seaState??env.waveCurrent??env.waves,waveCurrentRate:s.seaStateRate||0,waveProfile:s.waveProfile};const reset=modelChanged||this.lastTime<0||s.time<this.lastTime-.02||Math.hypot((this.lastX??s.x)-s.x,(this.lastY??s.y)-s.y)>80;
@@ -6327,7 +6315,7 @@ function applyLaterOrders(){
 }
 function resetGearControls(order={}){for(const key of Object.keys(gearCommand))delete gearCommand[key];Object.assign(gearCommand,order);gear?.layout?.close();engineLever?.reset();}
 const emptyRigCommand=()=>({reef:0,headsail:0,mainDown:false,jibDown:false});
-let trimSail='main',nextTrimSail=null,sailNotice=null,rigCommand=emptyRigCommand(),lastNetworkCorrection=null;
+let trimSail='main',nextTrimSail=null,rigCommand=emptyRigCommand(),lastNetworkCorrection=null;
 const keys=new Set(),pendingTaps=new Set();
 const cameraName=()=>bridge?.cameraName(cameraMode)||CAMERAS[cameraMode];
 const continuousKeys=new Set(['KeyA','KeyD','KeyW','KeyS','ArrowLeft','ArrowRight','ArrowUp','ArrowDown','KeyZ','KeyX']);
@@ -6335,7 +6323,24 @@ const heldButtons=new Map();
 let touchSteer=0,pendingTouchSteer=null,helmPointer=null,sheetPointer=null,spinCommand=false,spinType='spinnaker',sheetTarget=.62,track=[],lastTrack=-1,lastRenderAt=0,crashed=false;
 let crewRequest=null,crewOrder=-1;
 const heldHelm=new SailingHeldHelm(P),look=new SailingLook();
-let graphicsUnavailable=false;
+let graphicsUnavailable=false,graphicsReloadTimer=0,reloadingGraphics=false;
+// When the graphics card does not come back by itself, the game is saved and
+// the page loaded again, and she sails on from there. Twice in two minutes at
+// most: after that the player is asked to close other tabs first.
+function reloadGraphics(){
+  if(!graphicsUnavailable||crashed)return;
+  if(document.hidden){graphicsReloadTimer=setTimeout(reloadGraphics,1000);return;}
+  let tries=[];try{tries=JSON.parse(sessionStorage.getItem('tack.graphicsReload')||'[]').filter(t=>Date.now()-t<12e4);}catch{}
+  const status=$('graphicsStatus').firstElementChild;
+  globalThis.TackCrashLog?.record('graphics-lost','Grafikken kom ikke tilbage af sig selv inden for 5 sekunder',{reload:tries.length<2?'siden genindlæses':'opgivet'});
+  if(tries.length>=2){status.textContent='Grafikkortet svarer ikke. Luk andre faner eller programmer, og genindlæs siden.';return;}
+  try{sessionStorage.setItem('tack.graphicsReload',JSON.stringify([...tries,Date.now()]));}catch{}
+  status.textContent='Grafikken kom ikke tilbage. Siden genindlæses, og du sejler videre…';
+  if(started&&mode==='free')saveGame(false,true);
+  reloadingGraphics=true;
+  const url=new URL(location.href);if(started&&mode==='free')url.searchParams.set('fortsaet','');
+  setTimeout(()=>location.replace(url.href.replace('fortsaet=','fortsaet')),800);
+}
 const copyAtmosphere=a=>a?Object.fromEntries(Object.entries(a).map(([k,v])=>[k,Array.isArray(v)?v.slice():v])):a;
 const copyTree=v=>Array.isArray(v)?v.map(copyTree):v&&typeof v==='object'?Object.fromEntries(Object.entries(v).map(([k,n])=>[k,copyTree(n)])):v;
 const blendTree=(a,b,t)=>typeof b==='number'&&typeof a==='number'?lerp(a,b,t):Array.isArray(b)?b.map((v,j)=>blendTree(a?.[j],v,t)):b&&typeof b==='object'?Object.fromEntries(Object.entries(b).map(([k,v])=>[k,blendTree(a?.[k],v,t)])):b;
@@ -6354,11 +6359,28 @@ function blendScalars(a,b,t){
   return value;
 }
 function fatal(e){
+  if(gameRunning&&!crashed)saveGame(false,true);
   crashed=true;$('fatal').hidden=false;$('intro').hidden=true;
   const message=e&&e.message?e.message:String(e),shader=/shader/i.test(message);
-  $('fatalTitle').textContent=shader?'Der er en fejl i grafikkoden':'Spillet kunne ikke starte';
+  globalThis.TackCrashLog?.record('fatal',e instanceof Error?e:message,{running:gameRunning});
+  $('fatalTitle').textContent=shader?'Der er en fejl i grafikkoden':gameRunning?'Spillet måtte stoppe':'Spillet kunne ikke starte';
   const help=shader?'En shader kunne ikke kompileres. Fejlen ligger i spillets grafikkode. Brug den seneste version af index.html.':/creating WebGL context|Error creating WebGL|WebGL-forbindelsen/i.test(message)?'Browseren kunne ikke oprette eller bevare WebGL-forbindelsen. Genindlæs filen, og kontrollér at WebGL og hardwareacceleration er tilgængelig.':'Spillet stødte på en fejl. Prøv at åbne den seneste version af index.html igen.';
-  $('fatalMessage').textContent=help+'\n\nDetalje: '+message;console.error(e);
+  $('fatalMessage').textContent=help+'\n\nDetalje: '+message+'\n\nFejlen er gemt i crashloggen: Indstillinger → Om spillet → Vis crashlog.';
+}
+// Before the game runs, nothing can go on without the part that failed. Once
+// it runs, one fault in a sound, an effect or a button must not stop the rest:
+// the crash log writes it down and shows it, and the game goes on. Only a
+// fault in nearly every picture, after the boat has been put back to where
+// she was last whole, stops the game.
+let gameRunning=false,faultTimes=[],faultRescueAt=-Infinity;
+function survive(e){
+  if(crashed)return;
+  if(!gameRunning)return fatal(e);
+  const now=performance.now();
+  faultTimes=faultTimes.filter(t=>now-t<4000);faultTimes.push(now);
+  if(faultTimes.length<45)return;
+  if(now-faultRescueAt>15000&&restoreLastGood('Fejl i næsten hvert billede')){faultRescueAt=now;faultTimes=[];return;}
+  fatal(e);
 }
 window.addEventListener('error',e=>{
   // The browser can defer resize notifications to the next frame.
@@ -6366,82 +6388,11 @@ window.addEventListener('error',e=>{
     e.preventDefault();
     return;
   }
-  if(e.message&&!crashed)fatal(e.error||e.message);
+  if(e.message)survive(e.error||e.message);
 });
-window.addEventListener('unhandledrejection',e=>{if(!crashed)fatal(e.reason);});
+window.addEventListener('unhandledrejection',e=>survive(e.reason));
 
-/* Sound is synthesized locally. No audio files and no audio before interaction. */
-class SeaAudio{
-  constructor(){this.ctx=null;}
-  start(){
-    try{
-      if(!this.ctx){const C=window.AudioContext||window.webkitAudioContext;if(!C)return;this.ctx=new C();const c=this.ctx;
-        const buffer=c.createBuffer(1,c.sampleRate*3,c.sampleRate),data=buffer.getChannelData(0);let seed=92831,low=0;
-        for(let i=0;i<data.length;i++){seed=(Math.imul(seed,1664525)+1013904223)|0;const n=((seed>>>0)/4294967295)*2-1;low=.985*low+.015*n;data[i]=.62*n+low*2;}
-        this.source=c.createBufferSource();this.source.buffer=buffer;this.source.loop=true;
-        const wind=c.createBiquadFilter();wind.type='bandpass';wind.frequency.value=440;wind.Q.value=.55;this.windGain=c.createGain();this.windGain.gain.value=0;
-        const sea=c.createBiquadFilter();sea.type='lowpass';sea.frequency.value=1400;this.seaGain=c.createGain();this.seaGain.gain.value=0;
-        const flap=c.createBiquadFilter();flap.type='lowpass';flap.frequency.value=170;this.flapGain=c.createGain();this.flapGain.gain.value=0;
-        const rain=c.createBiquadFilter();rain.type='highpass';rain.frequency.value=1900;this.rainGain=c.createGain();this.rainGain.gain.value=0;
-        const foil=c.createBiquadFilter();foil.type='bandpass';foil.frequency.value=2200;foil.Q.value=.7;this.foilGain=c.createGain();this.foilGain.gain.value=0;
-        const impact=c.createBiquadFilter();impact.type='lowpass';impact.frequency.value=240;this.impactGain=c.createGain();this.impactGain.gain.value=0;
-        this.master=c.createGain();this.master.gain.value=.38;this.master.connect(c.destination);
-        this.source.connect(wind);wind.connect(this.windGain);this.windGain.connect(this.master);
-        this.source.connect(sea);sea.connect(this.seaGain);this.seaGain.connect(this.master);
-        this.source.connect(flap);flap.connect(this.flapGain);this.flapGain.connect(this.master);
-        this.source.connect(rain);rain.connect(this.rainGain);this.rainGain.connect(this.master);this.source.start();
-        this.source.connect(foil);foil.connect(this.foilGain);this.foilGain.connect(this.master);
-        this.source.connect(impact);impact.connect(this.impactGain);this.impactGain.connect(this.master);
-        const strain=c.createBiquadFilter();strain.type='bandpass';strain.frequency.value=430;strain.Q.value=6;this.strainGain=c.createGain();this.strainGain.gain.value=0;
-        this.source.connect(strain);strain.connect(this.strainGain);this.strainGain.connect(this.master);
-        const pawl=c.createBiquadFilter();pawl.type='bandpass';pawl.frequency.value=2900;pawl.Q.value=2.4;this.pawlGain=c.createGain();this.pawlGain.gain.value=0;
-        this.source.connect(pawl);pawl.connect(this.pawlGain);this.pawlGain.connect(this.master);
-      }
-      if(this.ctx.state==='suspended')this.ctx.resume().catch(()=>{});
-    }catch(e){console.warn('Lyd er ikke tilgængelig:',e.message);}
-  }
-  update(s,active){if(!this.ctx)return;const t=this.ctx.currentTime,on=active?personal.volume:0;
-    this.windGain.gain.setTargetAtTime(on*clamp(s.wind.aws/13,0,1)*.32,t,.18);
-    const flight=s.foiling,hullWet=flight?clamp(flight.hullWetFraction||0,0,1):1;
-    this.seaGain.gain.setTargetAtTime(on*clamp(s.speed/(flight?14:5),0,1)*(.22+.04*Math.sin(s.time*2))*hullWet,t,.14);
-    const rig=s.rig,loose=Math.max(rig?.mainDraftLoose??0,rig?.midDraftLoose??0,rig?.headDraftLoose??0,rig?.jibDraftLoose??0);
-    const cloth=Math.max(rig?.flutter??0,rig?.jibFlutter??0,(s.spinnaker?.flutter??0)*.32,.052*loose*(rig?.rippleWind??0));
-    // The Laser's cloth is heard as it moves: the push on it changes, and so
-    // does the pull in the sheet. No beat is laid on top.
-    const net=globalThis.SailingCloth.of(s);
-    const flutter=net?.13*clamp(net.beat/2000,0,1.1):cloth*(.48+.52*Math.sin(rig?.flutterPhase??0)**2);
-    this.strainGain.gain.setTargetAtTime(net?on*clamp(net.strain/2500,0,1)*.22:0,t,.03);
-    this.flapGain.gain.setTargetAtTime(on*flutter,t,.048);
-    this.rainGain.gain.setTargetAtTime(on*W.read(s,env).rain*.19,t,.35);
-    this.foilGain.gain.setTargetAtTime(on*(flight?clamp(s.speed/30,0,1)*clamp(flight.liftFraction||0,0,1)*.21:0),t,.22);
-    const impact=Math.max(clamp(s.hydro?.slamSeverity||0,0,1)*.45,(s.rig?.gybeImpact??0)*.60);
-    this.impactGain.gain.setTargetAtTime(on*impact,t,.055);
-    if(s.boatId==='ferry')this.ferry??=globalThis.TackFerryAudio?.create(this.ctx,this.master);
-    this.ferry?.update(s,on);
-    if(['rib','jetski','mahogni'].includes(s.boatId))this.craft??=globalThis.TackOutboardAudio?.create(this.ctx,this.master);
-    this.craft?.update(s,on);
-    if(s.boatId==='windsurfer')this.board??=globalThis.TackWindsurfAudio?.create(this.ctx,this.master);
-    this.board?.update(s,on);
-    if(s.boatId==='skiff')this.skiff??=globalThis.TackSkiffAudio?.create(this.ctx,this.master,this.source);
-    this.skiff?.update(s,on);
-    launch.sound(this.ctx,this.master,on);
-    // The yacht's small diesel is the same engine, only quieter.
-    const engine=globalThis.SailingGearView?.engineVoice(s,liveEnv());
-    if(engine)this.engine??=globalThis.TackFerryAudio?.create(this.ctx,this.master);
-    this.engine?.update(engine||{boatId:null},engine?on*.45:0);
-    // Anchor chain, splash, knocks on the hull and creaking fenders.
-    this.gear??=globalThis.TackGearAudio?.create(this.ctx,this.master);this.gear?.update(s,on);
-    // Hauling a sheet turns a winch, or the ratchet block on the Laser. It
-    // clicks once per tooth and louder under load. Easing runs silently.
-    const hauled=clamp(s.sheet-(this.sheet??s.sheet),0,.05);this.sheet=s.sheet;
-    this.teeth=flight||s.recovering?0:(this.teeth||0)+hauled*46;
-    if(this.teeth>=1){
-      this.teeth%=1;const pull=clamp(Math.abs((s.sail?.main?.pressurePa||0)*(s.sail?.main?.area||0))/(P.configFor(s).mass*4),0,1);
-      this.pawlGain.gain.setValueAtTime(on*(.16+.34*pull),t);this.pawlGain.gain.setTargetAtTime(0,t+.003,.009);
-    }
-  }
-}
-const audio=new SeaAudio();
+const audio=new globalThis.TackSeaAudio({volume:()=>personal.volume,winch:()=>world?.jibWork,mix:()=>personal.mix,rain:s=>W.read(s,env).rain,env:()=>liveEnv(),launch:()=>launch,ears:()=>world&&{eye:world.camera,head:world.cameraMode===globalThis.SailingSettings.FIRST_PERSON_CAMERA}});
 let bridge=null,gear=null,engineLever=null,helmView=null,launch=null,surf=null;
 function toast(message,seconds=4){$('toast').textContent=message;$('toast').hidden=false;toastTime=performance.now()+seconds*1000;}
 function clearInput(){
@@ -6462,14 +6413,13 @@ function setPause(value,reason='Pause',source='user'){
   syncPause();
 }
 function resetRigControls(){
-  trimSail='main';nextTrimSail=sailNotice=null;rigCommand=emptyRigCommand();resetGearControls();
-  $('sailPlan').open=false;$('reefSetting').value='0';$('headsailSetting').value='0';
+  trimSail='main';nextTrimSail=null;rigCommand=emptyRigCommand();resetGearControls();
+  $('reefSetting').value='0';$('headsailSetting').value='0';
 }
 function releaseRigControls(){
-  trimSail='main';nextTrimSail=sailNotice=null;spinCommand=false;
+  trimSail='main';nextTrimSail=null;spinCommand=false;
   delete rigCommand.jibSheet;delete rigCommand.extraSheet;
   for(const key of ['release','heaveTo','preventer','pilot','engine'])delete gearCommand[key];
-  $('sailPlan').open=false;
 }
 function discardTrimInput(){for(const code of ['ArrowUp','ArrowDown','KeyW','KeyS','TrimHaul','TrimEase']){keys.delete(code);pendingTaps.delete(code);}sheetPointer=null;sheetTarget=state.sheet;}
 function cancelRecoveryWatchdog(){if(recoveryWatchdog!==null)clearTimeout(recoveryWatchdog);recoveryWatchdog=null;}
@@ -7145,6 +7095,7 @@ function syncSettings(){
   $('windArrows').value=personal.windArrows?'on':'off';$('crestSpray').value=personal.crestSpray?'on':'off';$('fpsLimit').value=String(personal.fpsLimit);$('meterSetting').value=personal.meter?'on':'off';showMeter();
   $('soundSetting').value=String(Math.round(personal.volume*100));$('soundValue').textContent=$('soundSetting').value+' %';
   $('soundSetting').setAttribute('aria-valuetext',$('soundValue').textContent);
+  for(const slider of document.querySelectorAll('[data-mix]')){const share=Math.round(personal.mix[slider.dataset.mix]*100);slider.value=String(share);$(slider.id+'-value').textContent=share+' %';slider.setAttribute('aria-valuetext',share+' %');}
   $('coach').hidden=!env.helpers||!started||paused||modalPaused;
 }
 function bindMapResize(){
@@ -7222,7 +7173,7 @@ function bind(){
       if(!started)settingChanged();
     };
   }
-  window.addEventListener('pagehide',()=>{clearInput();if(weatherSaveTimer!==null)saveWeather();});
+  window.addEventListener('pagehide',()=>{clearInput();if(weatherSaveTimer!==null)saveWeather();if(gameRunning&&!crashed&&!reloadingGraphics)saveGame(true,true);});
   const chart=$('courseCard'),mapView=$('mapView');
   const chartToggle=$('expandChart');
   chartToggle.onclick=()=>{
@@ -7311,6 +7262,8 @@ function bind(){
   $('raceAgain').onclick=()=>start('course');
   $('cameraButton').onclick=switchCamera;$('pauseButton').onclick=()=>{if(started){closePanel('settings');audio.start();setPause(!paused);}};$('resumeButton').onclick=()=>{audio.start();setPause(false);};
   $('soundSetting').oninput=()=>{personal.volume=+$('soundSetting').value/100;if(personal.volume>0)audio.start();savePreferences();syncSettings();};
+  for(const slider of document.querySelectorAll('[data-mix]'))slider.oninput=()=>{personal.mix={...personal.mix,[slider.dataset.mix]:+slider.value/100};audio.start();savePreferences();syncSettings();};
+  $('aboutGame').ontoggle=()=>globalThis.TackSoundBank.sign($('soundCredits'));
   $('preferencesButton').onclick=e=>openSettings('personal',e.currentTarget);
   $('touchBoatMenu').onclick=e=>openPanel('boatPicker',e.currentTarget);
   $('touchRaceMenu').onclick=()=>$('raceButton').click();
@@ -7397,26 +7350,11 @@ function bind(){
     const button=document.createElement('button');button.type='button';button.dataset.sheetSail=type;button.hidden=true;
     button.innerHTML='<span class="sail-plan-icon" data-shape="'+type+'" aria-hidden="true"><i></i></span>';return button;
   }));
-  for(const button of document.querySelectorAll('[data-sail-choice],[data-sheet-sail]'))button.onclick=()=>{
-    trimSail=button.dataset.sailChoice??button.dataset.sheetSail;nextTrimSail=null;
-    $('sailPlan').open=false;$('sea').focus({preventScroll:true});
+  for(const button of $('sheetSails').children)button.onclick=()=>{
+    trimSail=button.dataset.sheetSail;nextTrimSail=null;
+    $('sea').focus({preventScroll:true});
     updateUI();
   };
-  // One press sets a sail or takes it down. The panel stays open to show the work.
-  for(const button of document.querySelectorAll('[data-sail-toggle]'))button.onclick=event=>{
-    if(!state)return;
-    toggleSail(button.dataset.sailToggle);
-    updateUI();
-    // After a tap Space pauses the game again. A keyboard user stays on the sail.
-    if(event.detail)$('sea').focus({preventScroll:true});
-  };
-  $('sailPlan').ontoggle=()=>{
-    sailNotice=null;
-    if($('sailPlan').open)updateSailPlan(P.configFor(state));
-  };
-  document.addEventListener('pointerdown',event=>{
-    if(!$('sailPlan').contains(event.target))$('sailPlan').open=false;
-  });
   $('sheetControl').oninput=()=>{
     setSheet(trimSail,+$('sheetControl').value/100);
     audio.start();
@@ -7458,7 +7396,6 @@ function bind(){
     if(e.code==='Escape'){
       const panel=gamePanels.find(id=>!$(id).hidden);
       if(panel){e.preventDefault();closePanel(panel);return;}
-      if($('sailPlan').open){e.preventDefault();$('sailPlan').open=false;$('sea').focus({preventScroll:true});return;}
       if(!$('telemetryPanel').hidden){e.preventDefault();toggleTelemetry(false);$('telemetryToggle').focus();return;}
       if(started&&gear.escape()){e.preventDefault();$('sea').focus({preventScroll:true});return;}
       if(started&&(document.activeElement===mapView||document.activeElement===$('sheetControl')||document.activeElement===$('reefSetting'))){e.preventDefault();$('sea').focus({preventScroll:true});return;}
@@ -7539,7 +7476,7 @@ function bind(){
     document.body.classList.toggle('dock-slim',slim);document.body.classList.toggle('dock-away',away);slimDock.show(slim);
     const button=$('dockToggle');
     button.setAttribute('aria-expanded',String(!dockStage));button.setAttribute('aria-label',name);button.title=name+' (7)';
-    if(dockStage){$('sailPlan').open=false;gear.escape();toggleTelemetry(false);}
+    if(dockStage){gear.escape();toggleTelemetry(false);}
     sea.focus({preventScroll:true});updateUI();
   };
   $('dockMore').onclick=()=>{
@@ -7566,14 +7503,16 @@ function bind(){
     graphicsUnavailable=true;
     clearInput();
     $('graphicsStatus').hidden=false;
+    clearTimeout(graphicsReloadTimer);graphicsReloadTimer=setTimeout(reloadGraphics,5000);
   });
   $('sea').addEventListener('webglcontextrestored',()=>{
     world.gpuTiming=null;world.gpuMs=null;world.gpuAt=undefined;
     world.resize();
     world.hullWater.lastReflection=-Infinity;
     lastRenderAt=0;
-    graphicsUnavailable=false;
+    graphicsUnavailable=false;clearTimeout(graphicsReloadTimer);
     $('graphicsStatus').hidden=true;
+    $('graphicsStatus').firstElementChild.textContent='Gendanner grafikken…';
   });
   $('debugButton').onclick=()=>{closePanel('details');debug=true;$('debug').hidden=false;};
   $('selfTest').onclick=()=>showTests('testResults');$('detailsTests').onclick=()=>showTests('detailsTestResults');
@@ -7632,7 +7571,7 @@ function createGearPanel(){
     toggleSail:type=>{toggleSail(type);updateUI();},
     chooseSail:type=>{if(sailWork(type,P.configFor(state)).level>.001){trimSail=type;nextTrimSail=null;updateUI();}}});
   panel.layout=new globalThis.TackDock(panel);
-  panel.card=new globalThis.TackPartCard(panel,{bridge:()=>bridge.now,engine:()=>engineLever,holdKey,sailMessage:type=>sailPanelMessage(P.configFor(state),type),setSheet,
+  panel.card=new globalThis.TackPartCard(panel,{bridge:()=>bridge.now,engine:()=>engineLever,holdKey,sailMessage:type=>sailWaitText(type,P.configFor(state)),setSheet,
     sheet:type=>{const line=trimLineOf(type),applied=appliedTrimLine(line);return {can:canTrimSail(type)&&!R.active(state)&&!state.capsized,chosen:type===trimSail,value:line==='extra'?applied:P.trimFromSheet(applied,P.configFor(state))};}});
   return panel;
 }
@@ -7708,7 +7647,14 @@ const waters=()=>mode==='course'&&course?.model?{...env,marks:course.model.buoys
 function fixedStep(stepNowMs=performance.now()){
   const control=input();pendingTaps.clear();pendingTouchSteer=null;previous=snapshot(state);
   const live=globalThis.FriVindLobby;
-  if(live?.step(control,stepNowMs,Sim.fixedDt)!==false)Sim.stepBoat(state,control,waters(),Sim.fixedDt,{diagnostics:debug});
+  if(!keepIfWhole())return;
+  try{
+    if(live?.step(control,stepNowMs,Sim.fixedDt)!==false)Sim.stepBoat(state,control,waters(),Sim.fixedDt,{diagnostics:debug});
+  }catch(e){
+    // A step that breaks half way leaves the boat half moved. She goes back to where she was whole.
+    globalThis.TackCrashLog?.record('contained',e,{part:'fysik'});restoreLastGood('Fejl i fysikken: '+(e?.message||e));return;
+  }
+  if(!keepIfWhole())return;
   if(live?.fleet?.inWorld)live.fleet.remember(state);
   if(isFerry())bridge.notices(state);
   launch.notices();
@@ -7719,6 +7665,82 @@ function fixedStep(stepNowMs=performance.now()){
   synchronizeRecovery(performance.now());
   if(state.ground?.contact&&!previous.ground?.contact&&!state.tow){const dock=state.ground.dockId;if(!live?.fleet?.inWorld)course.invalidate(dock?'Kontakt med mole eller bro':'Kontakt med havbunden');if(!dock)toast('Lavt vand · kontakt med bunden bremser båden.',4);}
   if(!state.recovering&&!state.capsized&&state.time-lastTrack>.35){track.push({x:state.x,y:state.y,t:state.time,time:state.time});lastTrack=state.time;if(track.length>600)track.shift();}
+}
+// The safety net. A number that is no number, or a boat thrown far beyond
+// what any boat can do, is put back to where she was last whole, and the crash
+// log is told. The boat is copied whole every half second of sailing.
+const WHOLE=['x','y','vx','vy','theta','omega','heel','heelRate','heave','heaveVelocity','pitch','pitchRate','sheet','rudder'];
+let lastGood=null,lastGoodAt=-Infinity,rescues=[];
+function brokenNumber(s){
+  for(const k of WHOLE)if(k in s&&!Number.isFinite(s[k]))return k+'='+s[k];
+  if(Math.hypot(s.vx,s.vy)>90)return 'fart='+Math.hypot(s.vx,s.vy).toFixed(0)+' m/s';
+  if(Math.abs(s.heave||0)>60)return 'hiv='+(s.heave||0).toFixed(0)+' m';
+  if(Math.abs(s.x)>2e5||Math.abs(s.y)>2e5)return 'sted='+Math.round(s.x)+','+Math.round(s.y);
+  return '';
+}
+function keepIfWhole(){
+  const broken=brokenNumber(state);
+  if(!broken){
+    if(state.time-lastGoodAt>=.5||state.time<lastGoodAt){lastGood={boatId:state.boatId,state:snapshot(state)};lastGoodAt=state.time;saveGame();}
+    return true;
+  }
+  restoreLastGood('Ugyldigt tal: '+broken);
+  return false;
+}
+function restoreLastGood(reason){
+  const now=performance.now();rescues=rescues.filter(t=>now-t<5000);rescues.push(now);
+  const good=lastGood&&lastGood.boatId===state.boatId&&rescues.length<4?lastGood.state:null;
+  globalThis.TackCrashLog?.record('not-a-number',reason,{boat:state.boatId,restored:good?'sidste gode tilstand':'båden sat tilbage til start'});
+  if(good){state=snapshot(good);state.vx*=.5;state.vy*=.5;state.omega=0;state.heelRate=0;state.pitchRate=0;state.heaveVelocity=0;previous=snapshot(state);acc=0;}
+  else{lastGood=null;start(mode==='course'?'course':'free');}
+  toast('Båden er sat tilbage efter en fejl i fysikken · se crashloggen',4);
+  return true;
+}
+// The game is saved every ten seconds of free sailing alone. When the last
+// visit ended in a fault, a lost graphics card or a tab that closed without
+// saying goodbye, the start page offers to sail on from where she was.
+const RESUME_KEY='tack.resume.v1',RESUME_AGE=3*864e5,revision=document.querySelector('meta[name="fri-vind-revision"]')?.content||'lokal';
+let resumeSavedAt=-Infinity;
+function resumable(){
+  const fleet=globalThis.FriVindLobby?.fleet;
+  return started&&mode==='free'&&!fleet?.session&&!fleet?.inWorld&&!waveTrial&&!windTrial;
+}
+function saveGame(clean=false,force=false){
+  const now=performance.now();
+  if(!force&&now-resumeSavedAt<1e4)return;
+  resumeSavedAt=now;
+  try{
+    const whole=lastGood?.boatId===state.boatId?lastGood.state:state;
+    if(resumable()&&!whole.tow&&!brokenNumber(whole)){
+      settingsStorage?.setItem(RESUME_KEY,JSON.stringify({v:1,revision,at:Date.now(),clean,boat:whole.boatId,state:whole}));
+    }else if(clean&&started){
+      const saved=readResume();
+      if(saved&&!saved.clean)settingsStorage?.setItem(RESUME_KEY,JSON.stringify({...saved,clean:true}));
+    }
+  }catch(e){globalThis.TackCrashLog?.record('contained',e,{part:'gem spillet'});}
+}
+function readResume(){
+  try{
+    const r=JSON.parse(settingsStorage?.getItem(RESUME_KEY)||'null');
+    if(r?.v===1&&B.CONFIGS[r.boat]&&r.state?.boatId===r.boat&&Date.now()-r.at<RESUME_AGE&&!brokenNumber(r.state))return r;
+  }catch{}
+  return null;
+}
+function resumeGame(r){
+  if(env.boatId!==r.boat){env.boatId=r.boat;env.crewPose=2;}
+  if(launch)launch.past=true;
+  startView('free');
+  const at={x:r.state.x,y:r.state.y,theta:r.state.theta,vx:r.state.vx,vy:r.state.vy,crewSide:r.state.crewSide};
+  state=r.revision===revision?r.state:Sim.createBoat(r.boat,at,env);
+  lastGood=null;lastGoodAt=-Infinity;
+  bridge?.reset(state);look.reset();
+  sheetTarget=state.sheet;previous=snapshot(state);acc=0;track=[];lastTrack=-1;
+  if(world){world.lastTime=-1;world.cameraReady=false;}
+  $('sheetControl').value=String(Math.round(P.trimFromSheet(state.sheet,state)*100));
+  syncSettings();updateUI();
+  $('continueVoyage').hidden=true;
+  globalThis.TackCrashLog?.action('fortsæt',B.get(r.boat).name);
+  toast('Du sejler videre, hvor du slap',3);
 }
 function interpolate(alpha){
   const s={...state};for(const k of ['x','y','vx','vy','omega','heel','heelRate','rudder','sheet','boom','boomRate','crew','time','seaState','heave','heaveVelocity','pitch','pitchRate','crewPoseBlend','crewSideBlend','crewSideVelocity','crewForeAft','crewDuck','crewSwim','crewRight','crewFloat','cockpitWet','recovery'])if(typeof state[k]==='number'&&typeof previous[k]==='number')s[k]=lerp(previous[k],state[k],alpha);
@@ -7753,6 +7775,7 @@ function updateRenderBudget(seconds,active){
   }
   if(personal.meter)showMeter();
 }
+const MAX_DEBT=1;
 function frame(now){
   if(crashed)return;requestAnimationFrame(frame);
   const seconds=lastFrame?Math.max(0,(now-lastFrame)/1000):1/60,elapsed=Math.min(seconds,.12);
@@ -7776,6 +7799,15 @@ function frame(now){
     // Keep elapsed simulation time even after a stalled render. Bound each
     // burst so controls and the browser event loop can still run.
     acc+=seconds;
+    // But never more than a second of it. A processor too slow for the
+    // physics would otherwise fall ever further behind and, once free, race
+    // through what it owes. Sailing alone, the boat goes a little slower
+    // instead; a race clock is moved on by what was let go, as over a pause.
+    if(acc>MAX_DEBT&&!multiplayer){
+      const dropped=acc-MAX_DEBT;acc=MAX_DEBT;
+      if(mode==='course'&&course.phase!=='preview'&&!course.finished)
+        for(const k of ['gunAtMs','countdownAtMs','_clockMs','startedAtMs'])if(Number.isFinite(course[k]))course[k]+=dropped*1000;
+    }
     const physicsStart=performance.now(),deadline=physicsStart+13;
     for(let steps=0;acc+1e-12>=Sim.fixedDt&&steps<16&&!paused;steps++){
       fixedStep(now-(acc-Sim.fixedDt)*1000);acc=Math.max(0,acc-Sim.fixedDt);
@@ -7969,7 +8001,6 @@ function sailWork(type,model){
 }
 function toggleSail(type){
   const model=P.configFor(state),work=sailWork(type,model);
-  sailNotice=type;
   if(work.blocked)return;
   if(B.cruiserSails[type]){
     if(!work.ordered)delete rigCommand.extraSheet;
@@ -8003,23 +8034,16 @@ function followTrimSail(model){
     trimSail=standingSail(model,trimSail);
   }
 }
-function sailPanelMessage(model,asked=sailNotice){
-  if(state.recovering||state.capsized)return sailWork('jib',model).blocked;
-  const type=asked??(spinCommand?spinType:null),work=type&&sailWork(type,model);
-  if(work&&(asked||work.phase==='waiting'||work.doused)){
-    if(work.blocked)return work.blocked;
-    if(work.phase==='waiting'){
-      const extra=state.spinnaker;
-      if(extra.type!==type&&extra.hoist>0)return definiteSailName(extra.type,model)+' tages ned først.';
-      const condition={course:'en åbnere kurs',wind:'mere vind',strong:'svagere vind'}[extra.waitingFor];
-      return work.name+' venter på '+condition+'. '+cruiserSailHint(extra.waitingFor,type)+'.';
-    }
-    if(work.doused)return 'Besætningen tager '+(type==='code0'?work.name:work.name.toLowerCase())+' ned, fordi vinden eller kursen ikke passer.';
-    return work.name+({up:' er oppe.',down:work.text==='Nede'?' er nede.':' er rullet ind.'}[work.phase]??' '+work.text.toLowerCase());
+// Why an extra sail that was ordered is not up yet.
+function sailWaitText(type,model){
+  const work=sailWork(type,model),extra=state.spinnaker;
+  if(work.blocked)return work.blocked;
+  if(work.phase==='waiting'){
+    if(extra.type!==type&&extra.hoist>0)return definiteSailName(extra.type,model)+' tages ned først.';
+    const condition={course:'en åbnere kurs',wind:'mere vind',strong:'svagere vind'}[extra.waitingFor];
+    return work.name+' venter på '+condition+'. '+cruiserSailHint(extra.waitingFor,type)+'.';
   }
-  if(!model.jibArea)return 'Tryk på sejlet for at rulle det ind eller ud.';
-  if(model.rigidWing)return 'Tryk på fokken for at rulle den ind eller ud.';
-  return 'Tryk på et sejl for at sætte det eller tage det ned.';
+  return work.doused?'Besætningen tager '+(type==='code0'?work.name:work.name.toLowerCase())+' ned, fordi vinden eller kursen ikke passer.':'';
 }
 function setSailIcon(icon,sail,relativeHoist=1){
   const chord=Math.round(1000*(sail?.chordScale??1))/1000;
@@ -8045,53 +8069,6 @@ function updateSailPlan(model){
   if(selectedIcon.dataset.shape!==shape)selectedIcon.dataset.shape=shape;
   const active=activeTrimSail(line);
   setSailIcon(selectedIcon.firstElementChild,active,line==='extra'?(active?.area??0)/model[B.cruiserSails[trimSail].area]:1);
-  if(!$('sailPlan').open)return;
-  setText($('sailMessage'),sailPanelMessage(model));
-  const reef=model.kind==='foiler'?2*(state.rig?.reef??0):state.cruiserRig?.reef??0;
-  const changingReef=Math.abs(+$('reefSetting').value-reef)>.016;
-  let shown=0;
-  for(const card of $('sailChoices').children){
-    const type=card.dataset.sailCard,profile=B.cruiserSails[type];
-    card.hidden=type==='jib'?!model.jibArea:!!profile&&!model.extraSails?.includes(type);
-    if(card.hidden)continue;
-    shown++;
-    const [button,trim]=card.children,work=sailWork(type,model);
-    const sail=profile?(state.sail?.spinnaker?.type===type?state.sail.spinnaker:null):state.sail?.[type];
-    const area=sail?.area??0;
-    const name=type==='main'?mainName:type==='jib'?'Fok':profile.name;
-    const fixed=type==='main'&&wing;
-    let status=work.text;
-    if(work.phase==='rising')status+=' '+Math.min(99,Math.floor(100*work.level))+'\u00a0%';
-    else if(work.phase==='up'&&!profile){
-      if(fixed)status=changingReef?'Ændres…':['Fuld kraft','Dæmpet','Lav kraft'][Math.round(reef)];
-      else if(type==='main')status=changingReef?'Rebes…':['Oppe','Oppe, ét reb','Oppe, to reb'][Math.round(reef)];
-      else if(area<model.jibArea-.005)status=changingReef&&model.kind==='foiler'?'Rebes…':'Oppe, mindre';
-    }
-    const icon=button.querySelector('.sail-plan-icon');
-    icon.dataset.shape=fixed?'wing':type;
-    setSailIcon(icon.firstElementChild,sail,profile?work.level:1);
-    if(card.dataset.phase!==work.phase)card.dataset.phase=work.phase;
-    card.classList.toggle('sail-fixed',fixed);
-    button.setAttribute('aria-pressed',String(work.ordered));
-    button.setAttribute('aria-label',name);
-    button.setAttribute('aria-disabled',String(!!work.blocked));
-    button.title=work.blocked||(profile?B.extraSailProfile(model,type).hint:'');
-    setText(button.querySelector('b'),name);
-    setText(button.querySelector('small'),status);
-    // A lowered sail shows the size it will have when set.
-    const shownArea=work.phase==='down'||work.phase==='waiting'?model[profile?profile.area:type+'Area']??model.sailArea:area;
-    setText(button.querySelector('.sail-area'),fmt(shownArea,shownArea<10?1:0).replace('.',',')+' m²');
-    const canTrim=work.level>.001&&!state.recovering&&!state.capsized;
-    trim.classList.toggle('sail-trim-away',!canTrim||!model.jibArea);
-    trim.setAttribute('aria-pressed',String(type===trimSail));
-    setText(trim.firstElementChild,type===trimSail?'Styres nu':'Styr');
-    trim.title=type===trimSail?'Skødet styrer dette sejl':'Lad skødet styre dette sejl';
-    trim.setAttribute('aria-label','Styr '+definiteSailName(type,model).replace(/^(?!Code)./,c=>c.toLowerCase())+' med skødet');
-    const applied=canTrim?appliedTrimLine(profile?'extra':type):0;
-    setText(trim.lastElementChild,canTrim?Math.round(100*(profile?applied:P.trimFromSheet(applied,model)))+' %':'');
-  }
-  $('sailPlan').style.setProperty('--sails',shown);
-  $('sailPlan').classList.toggle('single-sail',shown===1);
 }
 function updateRigControls(){
   const cruiser=state.boatId==='yacht',model=P.configFor(state);
@@ -8193,7 +8170,7 @@ function coachText(instruments){
       return ['Båden skærer op',env.difficulty==='easy'?'Fald af · besætningen tager gennakeren ned, hvis båden bliver liggende':
         'Slæk gennakerens skøde helt, og fald af. Tag den ned, hvis roret ikke griber.',true];
     if(env.difficulty==='hard'&&extraSail.hoist>.65&&extraSail.luff>.72){
-      return [name+' blafrer','Fald af, eller tryk på '+name+' i sejlvælgeren for at tage sejlet ned.',true];
+      return [name+' blafrer','Fald af, eller tryk på '+name+' i sejlmenuen (F) for at tage sejlet ned.',true];
     }
   }
   if(assisted())return ['Hjælp i vindøjet','Hold ← eller → · besætningen hjælper stævnen ud af vinden',false];
@@ -8759,11 +8736,27 @@ try{
   $('trialIntro').hidden=!waveTrial&&!windTrial;
   if(windTrial)$('trialIntro').textContent='Sejl ud af læ ved Faaborg med 8,5 m/s fra nord';
   for(const id of ['startButton','introCourse','introLobby','beginRace'])$(id).disabled=false;
+  const saved=!waveTrial&&!windTrial?readResume():null;
+  if(saved&&new URLSearchParams(location.search).has('fortsaet')){history.replaceState(null,'',location.pathname+location.search.replace(/[?&]fortsaet(=[^&]*)?/,'').replace(/^&/,'?')+location.hash);queueMicrotask(()=>resumeGame(saved));}
+  else if(saved&&!saved.clean){$('continueVoyage').hidden=false;$('continueVoyage').textContent='Fortsæt, hvor du slap · '+B.get(saved.boat).name;$('continueVoyage').onclick=()=>resumeGame(saved);}
   $('loadingText').hidden=true;
   $('coach').hidden=true;
   // Read-only state inspection plus reusable pure numerical checks for development.
+  $('crashLogButton').onclick=()=>globalThis.TackCrashLog?.show();
+  // What the crash log writes down with every fault.
+  globalThis.TackCrashLog?.context(()=>{
+    const s=state,ports=globalThis.SeaChart?.ports||[];let near=null,far=Infinity;
+    for(const p of ports){const d=Math.hypot(p.x-s.x,p.y-s.y);if(d<far){far=d;near=p;}}
+    const info=world?.renderer?.info;
+    return {boat:s.boatId,place:Math.round(s.x)+', '+Math.round(s.y)+' m'+(near?' · '+Math.round(far)+' m fra '+near.id:'')+(launch?.on?' · på land':''),
+      wind:(+env.speed).toFixed(1)+' m/s fra '+Math.round(env.direction)+'° · bølger '+(+env.waveHeight).toFixed(1)+' m',
+      quality:quality+(quality==='auto'?' → '+effectiveQuality:''),fps:Math.round(fps),
+      gpu:info?info.memory.geometries+' former, '+info.memory.textures+' teksturer, '+info.render.calls+' tegnekald':'',
+      mode:[mode,paused?'pause':'',started?'':'startskærm',graphicsUnavailable?'uden grafikkort':'',launch?.on?'søsætning':''].filter(Boolean).join(', '),
+      speed:+Math.hypot(s.vx,s.vy).toFixed(1),heel:+(+s.heel||0).toFixed(2),camera:cameraMode,debt:+acc.toFixed(2)};
+  });
   window.SAILING_GAME={get state(){return state;},standings:raceStandings,get env(){return env;},get course(){return course;},get scene(){return world;},get map(){return raceMap;},get previewMap(){return previewMap;},get startLocationMap(){return startLocationMap;},get track(){return track;},get networkView(){return {...networkView};},get simulationDebt(){return acc;},get performanceBudget(){return {fps,tier:effectiveQuality,cpuDetail,load:autoLevel.load,gpuMs:world.gpuMs};},get steeringDiagnostics(){return {step:state.forces?.steering??null,network:lastNetworkCorrection};},get sheetDiagnostics(){return sheetDiagnostics();},get seaDiagnostics(){return seaDiagnostics();},measureSeaAtBoat(){return seaDiagnostics(true);},get paused(){return paused||modalPaused;},selfTests};
-  requestAnimationFrame(frame);
+  gameRunning=true;requestAnimationFrame(frame);
 }catch(e){fatal(e);}
 })();
 })();

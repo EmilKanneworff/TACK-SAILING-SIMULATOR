@@ -134,6 +134,7 @@ test('every camera keeps her in the picture at rest, at speed and in a turn', as
 test('she sounds like two V8s: deep at idle, brighter under load, and silent when off', async ({ page }) => {
   await aboard(page);
   const heard = await page.evaluate(async () => {
+    await TackEngineVoice.ready(new OfflineAudioContext(1, 1, 22050), 'v8');
     const listen = async (rpm, load, volume) => {
       const rate = 22050, ctx = new OfflineAudioContext(1, rate * 2, rate), voice = TackOutboardAudio.create(ctx, ctx.destination);
       const state = t => ({ boatId: 'mahogni', time: t, vx: 0, vy: 0, motor: { engines: [0, 1].map(i => ({ rpm: rpm * (1 + i * .006), load, wet: 1, gear: 1 })), slam: 0, wetArea: 8, horn: 0 } });
@@ -153,4 +154,28 @@ test('she sounds like two V8s: deep at idle, brighter under load, and silent whe
   expect(heard.full.loud).toBeGreaterThan(heard.idle.loud * 1.3);
   expect(heard.full.loud).toBeLessThan(.45);
   expect(heard.off.loud).toBe(0);
+});
+
+test('her V8s fire at the revs on the panel, from the recordings and from the firings alike', async ({ page }) => {
+  await aboard(page);
+  const heard = await page.evaluate(async () => {
+    const V = TackEngineVoice, set = V.loopsOf(new OfflineAudioContext(1, 1, 22050), 'v8');
+    await set.recorded; const real = set.real, layers = set.layers;
+    // The strongest tone near the firing tone, revs / 15 for a four-stroke V8.
+    const listen = async rpm => {
+      const rate = 22050, ctx = new OfflineAudioContext(1, rate * 4, rate), voice = new V.EngineVoice(ctx, ctx.destination, 'v8', 0);
+      for (let t = .01; t < 4; t += .1) ctx.suspend(t).then(() => { voice.update({ rpm, load: .5 }, t); ctx.resume(); });
+      const d = (await ctx.startRendering()).getChannelData(0).slice(rate), fire = rpm / 15; let best = 0, at = 0;
+      for (let f = fire * .85; f < fire * 1.15; f += fire / 400) { let a = 0, b = 0; for (let i = 0; i < d.length; i++) { const q = 2 * Math.PI * f * i / rate, w = .5 - .5 * Math.cos(2 * Math.PI * i / d.length); a += w * d[i] * Math.cos(q); b += w * d[i] * Math.sin(q); } const p = Math.hypot(a, b); if (p > best) { best = p; at = f; } }
+      return at / fire;
+    };
+    const out = { real, recorded: [], made: [] };
+    for (const rpm of [650, 1250, 2400, 4800]) out.recorded.push(await listen(rpm));
+    // Without the files the same loops are made on the spot.
+    set.real = false; await set.make(); out.other = set.layers !== layers;
+    for (const rpm of [650, 2400, 4800]) out.made.push(await listen(rpm));
+    return out;
+  });
+  expect(heard.real).toBe(true); expect(heard.other).toBe(true);
+  for (const ratio of [...heard.recorded, ...heard.made]) expect(Math.abs(ratio - 1)).toBeLessThan(.006);
 });

@@ -6,7 +6,7 @@ const path = require('node:path');
 const {execFileSync} = require('node:child_process');
 const {gzipSync} = require('node:zlib');
 const {chromium} = require('@playwright/test');
-const {introOption,chooseSail,operateExtraSail} = require('./browser-setup.cjs');
+const {introOption,chooseSail,pressSail} = require('./browser-setup.cjs');
 
 const viewport = {width:1120,height:720}, framesPerSecond = 12;
 const sampleMs = 1000/framesPerSecond;
@@ -94,7 +94,7 @@ async function yachtAction(page,frame,modern) {
   if(frame===48)await page.selectOption('#reefSetting','2');
   if(modern&&frame===69)await page.click('#sailPlanToggle');
   if(frame===77){
-    if(modern)await operateExtraSail(page,'#gennakerButton');
+    if(modern)await pressSail(page,'gennaker');
     else await page.click('#gennakerButton');
   }
   if(frame===125){
@@ -103,7 +103,7 @@ async function yachtAction(page,frame,modern) {
   }
   if(currentControls&&frame===144)await page.keyboard.down('ArrowRight');
   if(currentControls&&frame===153)await page.keyboard.up('ArrowRight');
-  if(!currentControls&&modern&&frame===141)await page.locator('#sailPlan:not([open]) > summary').click();
+  if(!currentControls&&modern&&frame===141)await page.click('#sailPlanToggle');
 }
 
 async function readState(page){
