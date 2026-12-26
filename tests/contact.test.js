@@ -129,12 +129,28 @@ test('nobody hauls a boat that only lies against a quay, or one whose sails are 
 });
 
 // Two ways the Racer has lain in waves of a metre. Here the water is still.
-const thrown = pose => { const s = sim.createBoat('dinghy', { x: pose.x, y: pose.y, theta: pose.theta, vx: 0, vy: 0 }, { ...CALM, boatId: 'dinghy' }); return Object.assign(s, pose, { sheet: 0 }); };
+const thrown = (pose, id = 'dinghy') => { const s = sim.createBoat(id, { x: pose.x, y: pose.y, theta: pose.theta, vx: 0, vy: 0 }, { ...CALM, boatId: id }); return Object.assign(s, pose, { sheet: 0 }); };
 
 test('a boom that comes down across a mole rests on it, and does not draw her in after it', () => {
   const s = thrown({ x: -115.7225, y: -105.9235, theta: -0.0643, heel: -0.3675, pitch: 0.0424, heave: 0.1072, boom: -1.447 }); let deep = 0;
   for (let i = 0; i < 60 * 12; i++) { sim.stepBoat(s, BARE, { ...CALM, boatId: 'dinghy' }, dt); deep = Math.max(deep, W.overlap(s).depth); }
   assert.ok(deep < .15, `${deep.toFixed(2)} m into the stones`); assert.ok(Math.abs(s.heel) < 15 * D, `she still heels ${(s.heel / D).toFixed(0)} degrees`);
+});
+
+test('a mast that comes down over a quay or a low boat lies on it, and is not pressed through it', () => {
+  for (const [what, pose] of [['quay', { x: -128.7237, y: -13.1832, theta: -.5465, heel: 1.2738, pitch: -.0376, heave: .4488, boom: .2295 }],
+    ['small boat', { x: -1313.7897, y: -1162.46, theta: -3.0644, heel: 1.7053, pitch: .3634, heave: 1.117, boom: .85 }]]) {
+    const s = thrown(pose, 'skiff'); let deep = 0, fast = 0;
+    for (let i = 0; i < 60 * 8; i++) { sim.stepBoat(s, BARE, { ...CALM, boatId: 'skiff' }, dt); deep = Math.max(deep, W.overlap(s).depth); fast = Math.max(fast, speedOf(s)); }
+    assert.ok(deep < .12, `${what}: ${deep.toFixed(2)} m into it`); assert.ok(fast < 3, `${what}: thrown at ${fast.toFixed(1)} m/s`);
+  }
+});
+
+test('a blow is the same whatever else has been run into before it', () => {
+  const pose = { x: -9.2939, y: 127.2395, theta: 3.0921, heel: 1.1432, pitch: .2881, heave: 1.1352, boom: 1.4486 };
+  const run = (pose, id, n) => { const s = thrown(pose, id); for (let i = 0; i < n; i++) sim.stepBoat(s, BARE, { ...CALM, boatId: id }, dt); return ['x', 'y', 'theta', 'heel', 'pitch', 'heave', 'vx', 'vy'].map(k => s[k]); };
+  const first = run(pose, 'dinghy', 30);
+  for (const n of [6, 30, 120]) { run({ x: -1313.7897, y: -1162.46, theta: -3.0644, heel: 1.7053, pitch: .3634, heave: 1.117, boom: .85 }, 'skiff', n); assert.deepEqual(run(pose, 'dinghy', 30), first); }
 });
 
 test('hung up on a jetty on her side, with the boom on one side and the keel on the other, she is let down again', () => {

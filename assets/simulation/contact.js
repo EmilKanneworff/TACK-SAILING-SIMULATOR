@@ -644,18 +644,37 @@ function hullBlock(b,shape,margin,one){
   }
   // Low things and the underside of a jetty: over or under may be the short way.
   if(least<-.02&&shape.high<2&&found){
-   const over=shape.high-b.z-keelOver(b,off,shape),under=b.z+b.high-shape.low;
+   let over=shape.high-b.z-keelOver(b,off,shape);const under=b.z+b.high-shape.low;
    // What she has come to lie on she goes on lying on, though a blow or her own
    // weight presses her further down into it. An edge that her stem runs at with
    // speed is no ramp: it stops her like the rest of the side.
    let up=!shape.capped&&over>0&&(over<Math.min(.35,-least)||over<Math.min(.9,-3*least)&&aboard(b,shape,false));
-   if(up&&KN){let d=cand[0];for(let i=1;i<found;i++)if(cand[i].gap<d.gap)d=cand[i];up=-(b.vx*(d.nf*b.ct+d.nr*b.st)+b.vy*(d.nf*b.st-d.nr*b.ct))<CLIMB;}
+   if(up&&KN)up=nearing(b)<CLIMB;
+   // A wing that comes down on it as she rights herself lies on it like a mast.
+   if(!up&&b.c.wings&&!shape.capped){
+    const o=shape.high-b.z-wingOver(b,shape);
+    if(o>0&&o<Math.min(.35,-least)&&nearing(b)<CLIMB){over=o;KN=0;KU=1;up=true;}
+   }
    if(up)aboard(b,shape,true);
    if(up)for(let i=0;i<found;i++){const p=cand[i];p.gap=-over*KU*Math.min(1,p.gap/least);p.nf=KN;p.nr=0;p.nu=KU;}
    else if(shape.low>0&&!shape.rests&&under>0&&under<Math.min(.2,-least))for(let i=0;i<found;i++){const p=cand[i];p.gap=-under*Math.min(1,p.gap/least);p.nf=0;p.nr=0;p.nu=-1;}
   }
   choose(b,null,shape,'hull',margin,one,shape.matter);
  }
+}
+// How fast she runs at the side she is deepest in.
+function nearing(b){
+ let d=cand[0];for(let i=1;i<found;i++)if(cand[i].gap<d.gap)d=cand[i];
+ return -(b.vx*(d.nf*b.ct+d.nr*b.st)+b.vy*(d.nf*b.st-d.nr*b.ct));
+}
+// How low the rails of her wings are over that block.
+function wingOver(b,shape){
+ const w=b.c.wings,y=w.low+w.rise,{ch,sh,cp,sp}=b;let least=Infinity;
+ for(const z of [-w.outer,w.outer])for(let i=0;i<5;i++){
+  const x=w.from+(w.to-w.from)*i/4,uy=ch*y-sh*z,u=sp*x+cp*uy;
+  if(u<least&&toBlock(shape,cp*x-sp*uy,sh*y+ch*z)<=0)least=u;
+ }
+ return least;
 }
 // How low the hull is over the block now in BF and BR. A long bow that comes down
 // on a low boat lies on it, though the rest of the hull is far deeper. Where the
@@ -758,7 +777,7 @@ function barShape(b,p,shape,margin,one,df,dr,mate=null){
    const one=(F1-af)*nf+(R1-ar)*nr,two=(F2-af)*nf+(R2-ar)*nr;
    if(Math.min(one,two)<-.02){
     const cut=one*two<0?one/(one-two):-1,k=cut>=0&&U1+(U2-U1)*cut<(one<two?U1:U2)?cut:one<two?0:1,f=F1+(F2-F1)*k,r=R1+(R2-R1)*k,u=U1+(U2-U1)*k,t=(f-af)*tf+(r-ar)*tr,over=shape.high-b.z-u+p.r;
-    if(t>=0&&t<=shape.len&&over<Math.min(p.part==='sprit'?.12:.35,p.r-Math.min(one,two))){found=0;offer(-over,f,r,u,0,0,1);}
+    if(t>=0&&t<=shape.len&&over<Math.min(p.part==='sprit'||p.joint?.12:.35,p.r-Math.min(one,two))){found=0;offer(-over,f,r,u,0,0,1);}
    }
   }
   if(shape.cornerA&&toBar(af,ar)-p.r<margin&&NF*nf+NR*nr>-.2)offer(DIST-p.r,CF,CR,CU,NF,NR,0);
@@ -776,13 +795,14 @@ function barShape(b,p,shape,margin,one,df,dr,mate=null){
   }
   // The mast or the boom of a boat that is heeled over comes down across a jetty or
   // a mole and rests on it, and so does the pole of one that has run in over it.
-  // From below the pole meets the deck.
+  // From below the pole meets the deck. The rig of the windsurfer stands on a loose
+  // foot, and lifts no board.
   if((p.part==='mast'||p.part==='boom'||p.part==='sprit')&&found&&!shape.capped&&shape.high<2){
    let least=0;for(let i=0;i<found;i++)least=Math.min(least,cand[i].gap);
    // Only the stretch of it that is in over the block can lie on the block. One
    // that goes in at one side and out at another has no way out but up.
-   const one=least<-.02&&stretch(shape)?U1+(U2-U1)*LO:Infinity,two=U1+(U2-U1)*HI,over=shape.high-b.z-Math.min(one,two)+p.r,under=b.z+Math.max(U1,U2)+p.r-shape.low;
-   if(over>0&&over<(p.part==='sprit'?Math.min(.12,-least):LO>0&&HI<1?.6:Math.min(.35,-least))){
+   const over=least<-.02&&stretch(shape)?shape.high-b.z-Math.min(U1+(U2-U1)*LO,U1+(U2-U1)*HI)+p.r:0,under=b.z+Math.max(U1,U2)+p.r-shape.low;
+   if(over>0&&over<(p.part==='sprit'||p.joint?Math.min(.12,-least):LO>0&&HI<1?.6:Math.min(.35,-least))){
     found=0;for(const t of [LO,HI]){const u=U1+(U2-U1)*t,gap=b.z+u-p.r-shape.high;if(gap<margin)offer(gap,F1+(F2-F1)*t,R1+(R2-R1)*t,u,0,0,1);}
    }else if(p.part==='sprit'&&shape.low>0&&!shape.rests&&under>0&&under<Math.min(.12,-least))for(let i=0;i<found;i++){const q=cand[i];if(q.gap<-.02){q.gap=shape.low-b.z-q.u-p.r;q.nf=0;q.nr=0;q.nu=-1;}}
   }
