@@ -1,5 +1,5 @@
 'use strict';
-const { introOption, dragMap } = require('../scripts/browser-setup.cjs');
+const { introOption, dragMap, sailDial } = require('../scripts/browser-setup.cjs');
 
 const { test, expect } = require('@playwright/test');
 const { pathToFileURL } = require('node:url');
@@ -80,7 +80,7 @@ test('B supports holding either sheet control and changing the sea without chang
 test.describe('phone sailing',()=>{
   test.use({hasTouch:true,isMobile:true,viewport:{width:390,height:664},deviceScaleFactor:3});
 
-  test('setting the gennaker keeps the sail panel steady under the finger',async({page})=>{
+  test('setting the gennaker keeps the sail menu steady under the finger',async({page})=>{
     await page.setViewportSize({width:320,height:600});
     await page.goto(process.env.TACK_URL||game);
     await (await introOption(page,'#introBoat')).selectOption('yacht');
@@ -88,8 +88,8 @@ test.describe('phone sailing',()=>{
     await page.locator('#sailPlanToggle').tap();
     // The mainsheet still works until there is a gennaker to trim.
     await expect(page.locator('#sheetControl')).toBeEnabled();
-    await page.locator('#gennakerButton').tap();
-    const positions=await page.locator('#gennakerButton').evaluate(async button=>{
+    await sailDial(page,'gennaker').tap();
+    const positions=await sailDial(page,'gennaker').evaluate(async button=>{
       const tops=new Set();
       for(let i=0;i<12;i++){
         await new Promise(resolve=>requestAnimationFrame(resolve));
@@ -98,8 +98,8 @@ test.describe('phone sailing',()=>{
       return tops.size;
     });
     expect(positions).toBe(1);
-    await expect(page.locator('#sailPlan')).toHaveAttribute('open','');
-    await expect(page.locator('#gennakerButton')).toHaveAttribute('aria-pressed','true');
+    await expect(page.locator('.sail-ring')).toBeVisible();
+    await expect(sailDial(page,'gennaker')).toHaveAttribute('aria-pressed','true');
   });
 
   test('large touch buttons operate helm and sheet at once in both orientations',async({page})=>{
@@ -532,7 +532,7 @@ test('right rail and map remain usable through live resizing and enlarged text',
     const railTop=await page.locator('.tools').evaluate(element=>element.getBoundingClientRect().top);
     expect(bounds.map).toBeLessThanOrEqual(railTop);
     await page.click('#sailPlanToggle');
-    const plan=await page.locator('.sail-plan-panel').boundingBox();
+    const plan=await page.locator('.sail-ring').boundingBox();
     expect(plan.x).toBeGreaterThanOrEqual(0);
     expect(plan.x+plan.width).toBeLessThanOrEqual(width+.5);
     expect(plan.y+plan.height).toBeLessThanOrEqual(bounds.dock);

@@ -1,5 +1,5 @@
 'use strict';
-const { introOption, chooseSail, operateExtraSail, chooseReef } = require('../scripts/browser-setup.cjs');
+const { introOption, openSails, closeSails, sailDial, chooseSail, pressSail, chooseReef } = require('../scripts/browser-setup.cjs');
 const {test,expect}=require('@playwright/test');const {pathToFileURL}=require('node:url');const {spawn}=require('node:child_process');const path=require('node:path');
 test.use({launchOptions:{executablePath:process.env.CHROME_PATH||'/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',args:['--enable-unsafe-swiftshader']}});
 test('four crew move the actual mass and all three sails produce different downwind forces',async({page})=>{
@@ -34,18 +34,18 @@ test('switching sails lowers the old sail before showing the new one',async({pag
   return {state:state.spinnaker,shown:[scene.spinnakerMesh,scene.code0Mesh,scene.gennakerMesh].map(mesh=>mesh.visible),
    crew:1+scene.racingCrew.length};
  });
- await operateExtraSail(page,'#spinnakerButton');
+ await pressSail(page,'spinnaker');
  await page.clock.runFor(4500);
  const first=await sail();
  expect(first.state.type).toBe('spinnaker');
  expect(first.state.hoist).toBeGreaterThan(.9);
  expect(first.shown).toEqual([true,false,false]);
  expect(first.crew).toBe(4);
- for(const [from,type,button,shown] of [
-  ['spinnaker','code0','#code0Button',[false,true,false]],
-  ['code0','gennaker','#gennakerButton',[false,false,true]]
+ for(const [from,type,shown] of [
+  ['spinnaker','code0',[false,true,false]],
+  ['code0','gennaker',[false,false,true]]
  ]){
-  await operateExtraSail(page,button);
+  await pressSail(page,type);
   await page.clock.runFor(1000);
   const lowering=await sail();
   expect(lowering.state.type).toBe(from);
@@ -55,8 +55,8 @@ test('switching sails lowers the old sail before showing the new one',async({pag
   await page.clock.runFor(8300);
   expect(await sail()).toMatchObject({state:{type,phase:'up',hoist:1},shown});
  }
- await expect(page.locator('#gennakerButton')).toHaveAttribute('aria-pressed','true');
- await operateExtraSail(page,'#gennakerButton');
+ await openSails(page);await expect(sailDial(page,'gennaker')).toHaveAttribute('aria-pressed','true');
+ await pressSail(page,'gennaker');
  await page.clock.runFor(4500);
  expect(await sail()).toMatchObject({state:{phase:'down',hoist:0},shown:[false,false,false]});
 });
@@ -97,10 +97,10 @@ test('the working jib has its own camber and disappears from the rig when furled
  expect(data.furled.lines).not.toContain(true);
  expect(data.restored).toBe(true);
 });
-for(const {type,button,waiting,bearing} of [
- {type:'code0',button:'#code0Button',waiting:'Code 0 afventer en åbnere kurs',bearing:'270'},
- {type:'gennaker',button:'#gennakerButton',waiting:'Gennaker afventer en åbnere kurs',bearing:'250'},
- {type:'spinnaker',button:'#spinnakerButton',waiting:'Spiler afventer en åbnere kurs',bearing:'200'}
+for(const {type,waiting,bearing} of [
+ {type:'code0',waiting:'Code 0 afventer en åbnere kurs',bearing:'270'},
+ {type:'gennaker',waiting:'Gennaker afventer en åbnere kurs',bearing:'250'},
+ {type:'spinnaker',waiting:'Spiler afventer en åbnere kurs',bearing:'200'}
 ]){
  test(type+' waits with the jib up and fills when the wind opens after a single click',async({page})=>{
   await page.clock.install();
@@ -126,14 +126,14 @@ for(const {type,button,waiting,bearing} of [
   });
   const before=await sail();
   expect(before.sp).toMatchObject({phase:'down',unsafe:0,hoist:0});
-  await operateExtraSail(page,button);
+  await pressSail(page,type);
   await page.clock.runFor(170);
   const queued=await sail();
   expect(queued.sp).toMatchObject({phase:'waiting',selected:type,waitingFor:'course',unsafe:0,hoist:0});
   expect(queued.visible).toEqual([false,false,false]);
   expect(queued.jibArea).toBe(before.jibArea);
   expect(queued.jib).toBeGreaterThan(0);
-  await expect(page.locator(button)).toHaveAttribute('aria-pressed','true');
+  await openSails(page);await expect(sailDial(page,type)).toHaveAttribute('aria-pressed','true');await closeSails(page);
   await expect(page.locator('#coachText')).toHaveText(waiting);
   await page.click('#settingsButton');
   await page.locator('#windDirection').fill(bearing);
@@ -146,7 +146,7 @@ for(const {type,button,waiting,bearing} of [
   expect(filled.drive).toBeGreaterThan(250);
   expect(filled.jibArea).toBe(before.jibArea);
   expect(filled.visible).toEqual(['spinnaker','code0','gennaker'].map(name=>name===type));
-  await operateExtraSail(page,button);
+  await pressSail(page,type);
   await page.clock.runFor(4400);
   const lowered=await sail();
   expect(lowered.sp).toMatchObject({phase:'down',hoist:0,fill:0,selected:null});
@@ -160,8 +160,8 @@ test('hard-mode luff advice names the deployed sail and the button that lowers i
  await (await introOption(page,'#introBoat')).selectOption('yacht');
  await page.selectOption('#introDifficulty','hard');
  await page.click('#startButton');
- for(const [type,label,button,heading] of [
-  ['spinnaker','Spiler','#spinnakerButton',156],['code0','Code 0','#code0Button',101],['gennaker','Gennaker','#gennakerButton',128]
+ for(const [type,label,heading] of [
+  ['spinnaker','Spiler',156],['code0','Code 0',101],['gennaker','Gennaker',128]
  ]){
   await page.evaluate(heading=>{
    const {state,env}=SAILING_GAME,P=SailPhysics,theta=(90-heading)*P.DEG;
@@ -172,7 +172,7 @@ test('hard-mode luff advice names the deployed sail and the button that lowers i
    SailingWeather.initialize(state,env);
   },heading);
   await page.clock.runFor(400);
-  await operateExtraSail(page,button);
+  await pressSail(page,type);
   await page.clock.runFor(7200);
   expect(await page.evaluate(()=>SAILING_GAME.state.spinnaker)).toMatchObject({type,phase:'up',hoist:1});
   await page.evaluate(()=>{
@@ -181,11 +181,13 @@ test('hard-mode luff advice names the deployed sail and the button that lowers i
    state.windClimate={speed:7,direction:env.direction,gusts:0};
   });
   await page.clock.runFor(2050);
-  await expect(page.locator(button)).toHaveAttribute('aria-pressed','true');
-  await expect(page.locator(button)).toHaveAccessibleName(label);
+  await openSails(page);
+  await expect(sailDial(page,type)).toHaveAttribute('aria-pressed','true');
+  await expect(sailDial(page,type)).toHaveAccessibleName(new RegExp('^'+label));
+  await closeSails(page);
   await expect(page.locator('#coachText')).toHaveText(label+' blafrer');
-  await expect(page.locator('#coachSub')).toHaveText('Fald af, eller tryk på '+label+' i sejlvælgeren for at tage sejlet ned.');
-  await operateExtraSail(page,button);
+  await expect(page.locator('#coachSub')).toHaveText('Fald af, eller tryk på '+label+' i sejlmenuen (F) for at tage sejlet ned.');
+  await pressSail(page,type);
   await page.clock.runFor(4800);
   const after=await page.evaluate(()=>({phase:SAILING_GAME.state.spinnaker.phase,
    hoist:SAILING_GAME.state.spinnaker.hoist,jib:SAILING_GAME.state.sail.jib?.area}));
@@ -195,7 +197,7 @@ test('hard-mode luff advice names the deployed sail and the button that lowers i
 test('Gennaker and four crew are synchronised between two live browser clients',async({browser})=>{
  test.setTimeout(120000);const services=[spawn(process.execPath,['server/index.js'],{env:{...process.env,PORT:'33122'},stdio:['ignore','pipe','inherit']}),spawn(process.execPath,['server/static.js'],{env:{...process.env,FRONTEND_PORT:'34122'},stdio:['ignore','pipe','inherit']})];await Promise.all(services.map(p=>new Promise((resolve,reject)=>{p.stdout.once('data',resolve);p.once('error',reject)})));const cs=[],errors=[];
  try{for(let i=0;i<2;i++){const c=await browser.newContext();cs.push(c);const p=await c.newPage();p.on('pageerror',e=>errors.push(e.message));await p.addInitScript(()=>{window.FRI_VIND_REALTIME_URL='ws://127.0.0.1:33122';const Native=WebSocket;window.testSockets=[];window.WebSocket=class extends Native{constructor(...args){super(...args);testSockets.push(this);}};});await p.goto(process.env.TACK_URL||'http://127.0.0.1:34122');await p.waitForFunction(()=>window.SAILING_GAME);if(i)await (await introOption(p, '#introBoat')).selectOption('yacht');await (await introOption(p, '#introLobby')).click();await p.fill('#lobbyName',i?'Gæst':'Vært');if(i){await p.fill('#lobbyCodeInput',await cs[0].pages()[0].locator('#lobbyCode').innerText());await p.click('#lobbyJoin')}else await p.click('#lobbyCreate');await expect(p.locator('#lobbyRoom')).toBeVisible();}const h=cs[0].pages()[0],g=cs[1].pages()[0];await h.click('#lobbySail');await g.waitForFunction(()=>FriVindLobby.fleet.synced);const id=await g.evaluate(()=>FriVindLobby.fleet.id);
- await operateExtraSail(g,'#gennakerButton');
+ await pressSail(g,'gennaker');
  await g.keyboard.press('3');
  await expect.poll(()=>h.evaluate(id=>{
   const fleet=FriVindLobby.fleet,state=fleet.boats.get(id),actor=fleet.actors.get(id);
@@ -214,7 +216,7 @@ test('Gennaker and four crew are synchronised between two live browser clients',
    Math.hypot(person.head.position.x-members[i].head.x,person.head.position.z-members[i].head.z)));
  },id);
  await expect.poll(sync,{timeout:12000}).toBeLessThan(.08);
- await operateExtraSail(g,'#gennakerButton');
+ await pressSail(g,'gennaker');
  await chooseReef(g,2);
  await chooseReef(g,1,'headsailSetting');
  await g.waitForFunction(()=>SAILING_GAME.state.spinnaker?.hoist===0);
