@@ -73,7 +73,7 @@
       view:c=>({state:c.s.recovering?percent(clamp(c.s.recovery||0,0,1)):c.s.capsized?'Kæntret':'Oprejst',value:c.s.recovering?clamp(c.s.recovery||0,0,1):c.s.capsized?0:1,
         lit:!!(c.s.recovering||c.s.capsized),full:c.s.recovering?(c.model.wings?'De to står på sværdet og rejser båden':'Sejleren står på sværdet og rejser båden'):'Båden er kæntret'}),
       status:true},
-    {id:'balance',name:'Balancehjælp',group:'crew',key:'KeyF',hint:'F',on:has('balance'),
+    {id:'balance',name:'Balancehjælp',group:'crew',key:'KeyN',hint:'N',on:has('balance'),
       view:c=>{const easy=c.env.difficulty==='easy',on=easy||c.command.balance!==false;return {state:on?'Til':'Fra',value:+on,lit:on,pressed:easy?undefined:on,off:easy?'På Let er hjælpen altid til. Vælg Svær for at slå den fra':'',
         full:on?'Til. De to flytter sig indad, når vinden slipper':'Fra. De to bliver, hvor du sætter dem'};},
       press:(c,p)=>p.order('balance',c.command.balance===false?null:false)},
