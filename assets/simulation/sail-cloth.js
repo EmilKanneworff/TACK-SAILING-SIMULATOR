@@ -752,13 +752,13 @@ function drawnShape(t,s,c){
 // The furthest out the clew can go, from the middle of the boat, and on which side
 // the sheet is made fast. A sheet that nobody has touched goes with the mainsheet,
 // and is let run with it. Hove to, the clew is held out to windward.
-function jibTrim(s,c,awa){
+function jibTrim(s,c,{awa=0,aws=0}){
  const P=physics(),own=s.cruiserRig?.jibSheet,{open,after}=cutOf(c,'jib').S,loose=own==null?1-smooth(.02,.22,s.sheet):0,limit=own==null?P.boomLimit(s.sheet,c)*(after+(1.1-after)*loose)+open*DEG:(76-69*own)*DEG;
  const hove=s.gear?.hove;
  if(hove&&hove.back>.5)return {side:hove.tack,limit:Math.abs(root.SailingGear.jibAngle(s,0)),out:true};
  // Aback it stays fast on the old side. Else it is trimmed to leeward, and a boat
- // that lies head to wind keeps the sheet she has.
- return {side:s.jibBack?s.jibLee:Math.abs(awa??0)>3*DEG?-Math.sign(awa):0,limit};
+ // that lies head to wind, or in no wind, keeps the sheet she has.
+ return {side:s.jibBack?s.jibLee:Math.abs(awa)>3*DEG&&aws>.5?-Math.sign(awa):0,limit};
 }
 // How far out the car stands, and the rope from it to the clew, when the foot lies
 // `beta` from the middle.
@@ -771,8 +771,8 @@ function sheetOut(t,beta,out){
  const {cut:{x,y,S},net:{clewReach:reach,chi}}=t,{car,wide}=carAt(t,beta,out);
  return Math.hypot(x-reach*Math.cos(beta)-car,y+S.clewRise*chi-S.lead.y-S.lead.hard,reach*Math.sin(beta)-wide);
 }
-function jibRopes(t,s,c,awa,h,main){
- const {side:wanted,limit,out}=jibTrim(s,c,awa),side=wanted||t.fast||s.jibLee||Math.sign(s.boom)||1,goal=sheetOut(t,limit,out),{car,wide}=carAt(t,limit,out),{cut:{S}}=t,front=c.mastX+.16;
+function jibRopes(t,s,c,wind,h,main){
+ const {side:wanted,limit,out}=jibTrim(s,c,wind),side=wanted||t.fast||s.jibLee||Math.sign(s.boom)||1,goal=sheetOut(t,limit,out),{car,wide}=carAt(t,limit,out),{cut:{S}}=t,front=c.mastX+.16;
  if(t.fast!==side||!h){
   // The new sheet is picked up as it lies: from the clew, round the mast, to the deck.
   t.line=!h||!t.fast?goal:Math.max(goal,ropeNow(t,side,front,car,wide));t.fast=side;
@@ -812,8 +812,8 @@ function prepare(s,c,env){
  return t;
 }
 function hangJib(t,s,c,env){
- const {jib}=t,awa=physics().windForState(s,env||{}).awa,{side,limit}=jibTrim(s,c,awa);
- fit(jib,s,c);followMast(jib,t);jib.boom=(side||s.jibLee||Math.sign(s.boom)||1)*Math.min(limit,Math.max(4*DEG,Math.abs(awa??0)));jib.fast=0;jib.wash.fill(0);t.wash.fill(0);
+ const {jib}=t,wind=physics().windForState(s,env||{}),{side,limit}=jibTrim(s,c,wind);
+ fit(jib,s,c);followMast(jib,t);jib.boom=(side||s.jibLee||Math.sign(s.boom)||1)*Math.min(limit,Math.max(4*DEG,Math.abs(wind.awa??0)));jib.fast=0;jib.wash.fill(0);t.wash.fill(0);
  place(jib,jib.boom,0,drawnShape(jib,s,c));
 }
 // A new sail, or one whose cloth was lost on the way here, finds its shape with
@@ -837,7 +837,7 @@ function moveJib(t,s,c,env,h,calm){
  if(!jibUp(s,c)){if(!jib.away){jib.away=true;jib.row.fill(0);jib.load.fill(0);jib.pins.fill(0);jib.bound.fill(0);jib.pressure.fill(0);jib.sheet=jib.beat=jib.strain=0;t.wash.fill(0);}return null;}
  if(jib.away){jib.away=false;hangJib(t,s,c,env);}
  fit(jib,s,c);followMast(jib,t);
- const line=jibRopes(jib,s,c,physics().windForState(s,env).awa,h,t),air=meet(jib,s,c,env,undefined,jibAir);
+ const line=jibRopes(jib,s,c,physics().windForState(s,env),h,t),air=meet(jib,s,c,env,undefined,jibAir);
  step(jib,air,line,h);if(calm)still(jib);
  {const before=jib.boom;jib.boom=Math.atan2(jib.z[CLEW],jib.cut.x-jib.x[CLEW]);jib.boomRate=wrap(jib.boom-before)/h;}
  const share=Math.min(1,CALM*h);crossAir(jib,t,air,share);crossAir(t,jib,air,share);
@@ -954,7 +954,7 @@ function steady(s,c,env,override){
  if(s.boomRate)for(let j=0;j<ROWS;j++){const n=j*WIDE+4;air.x[j]-=s.boomRate*t.z[n];air.z[j]-=s.boomRate*(c.mastX-t.x[n]);}
  if(jib)jib.away=!both;
  if(both){
-  const {side,limit}=jibTrim(s,c,wind.awa),reach=Math.abs(wind.awa??0),aback=s.jibBack||s.gear?.hove?.back>.5;
+  const {side,limit}=jibTrim(s,c,wind),reach=Math.abs(wind.awa??0),aback=s.jibBack||s.gear?.hove?.back>.5;
   jib.boom=(side||s.jibLee||Math.sign(s.boom)||1)*(aback?limit:Math.min(limit,Math.max(4*DEG,reach)));
   fit(jib,s,c);place(jib,jib.boom,0,drawnShape(jib,s,c));front=meet(jib,s,c,env,override,jibAir);
   jib.wash.fill(0);t.wash.fill(0);blow(t,air,0);
