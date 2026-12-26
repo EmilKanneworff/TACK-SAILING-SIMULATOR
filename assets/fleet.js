@@ -6,7 +6,7 @@ const clamp=(value,min,max)=>Math.max(min,Math.min(max,value));
 function blendFields(from,to,fraction,keys){
  if(!to)return to;
  const result={...to};
- for(const key of keys)if(Number.isFinite(from?.[key])&&Number.isFinite(to[key]))result[key]=from[key]+(to[key]-from[key])*fraction;
+ for(const key of keys)if(Number.isFinite(from?.[key])&&Number.isFinite(to[key]))result[key]=from[key]+(key==='heel'||key==='pitch'?P.wrap(to[key]-from[key]):to[key]-from[key])*fraction;
  return result;
 }
 function visualPose(view,now){

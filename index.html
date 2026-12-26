@@ -7610,7 +7610,7 @@ function fixedStep(stepNowMs=performance.now()){
 }
 function interpolate(alpha){
   const s={...state};for(const k of ['x','y','vx','vy','omega','heel','heelRate','rudder','sheet','boom','boomRate','crew','time','seaState','heave','heaveVelocity','pitch','pitchRate','crewPoseBlend','crewSideBlend','crewSideVelocity','crewForeAft','crewDuck','crewSwim','crewRight','crewFloat','cockpitWet','recovery'])if(typeof state[k]==='number'&&typeof previous[k]==='number')s[k]=lerp(previous[k],state[k],alpha);
-  s.theta=previous.theta+P.wrap(state.theta-previous.theta)*alpha;
+  for(const k of ['theta','heel','pitch'])if(typeof state[k]==='number'&&typeof previous[k]==='number')s[k]=previous[k]+P.wrap(state[k]-previous[k])*alpha;
   s.rig=blendTree(previous.rig,state.rig,alpha);
   s.cruiserRig=blendTree(previous.cruiserRig,state.cruiserRig,alpha);
   if(state.gear)s.gear=blendTree(previous.gear,state.gear,alpha);
@@ -8061,6 +8061,7 @@ function coachText(instruments){
   }
   if(!state.ground?.contact&&!state.ground?.dockId){const advice=engineLever.advice(state);if(advice)return advice;}
   else if(engineLever.on)return ['Kontakt med kaj eller bund','Sæt motoren i neutral, og bak stille fri',true];
+  if(state.ground?.hauled)return [P.configFor(state).kind==='foiler'?'Følgebåden trækker båden fri':'Båden bliver hevet fri','Styr væk, når den er fri. Tag sejlene ned, hvis vinden holder den fast',true];
   if(state.ground?.dockId)return ['Kontakt med havnekant','Slæk skødet, og styr fri af broen',true];
   if(state.ground?.contact)return ['Kontakt med havbunden','Slæk, og styr mod dybere vand · båden bremser mod bunden',true];
   if(env.difficulty==='hard'&&!P.configFor(state).rigidWing){

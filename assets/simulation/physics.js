@@ -2821,6 +2821,9 @@ function knockdownLoad(s,c,a,env){
 // long to reckon with one force, and the speeds would grow without end.
 const HURLED={laser:12,skiff:16,windsurfer:20};
 function step(s,controls,inputEnv,dt){
+ // Rolled right round she is on her way up again, and her heel begins afresh.
+ if(Math.abs(s.heel)>1.5*PI)s.heel-=Math.sign(s.heel)*2*PI;
+ if(Math.abs(s.pitch)>1.5*PI)s.pitch-=Math.sign(s.pitch)*2*PI;
  const parts=configFor(s).stepParts??1;
  if(parts===1||dt===0)return stepOnce(s,controls,inputEnv,dt);
  // A very light hull with deep blades: at speed the water on a blade turns her
