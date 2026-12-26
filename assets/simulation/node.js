@@ -7,7 +7,7 @@ function createSimulation(fieldSamplers = {}) {
   const scope = { performance, TackFieldSamplers: fieldSamplers,
     SailingSettings: require('../settings') };
   for (const install of [
-    require('./powerboat-lines'), require('./boats'), require('../archipelago'), require('../sea-chart'), require('../archipelago-relief'), require('./slipway'), require('./town'), require('./pickup'), require('./tow'),
+    require('./powerboat-lines'), require('./skiff'), require('./boats'), require('../archipelago'), require('../sea-chart'), require('../archipelago-relief'), require('./slipway'), require('./town'), require('./pickup'), require('./tow'),
     require('./terrain'), require('../shelter'), require('../water-depth'), require('../land-cover-data'), require('../land-cover'), require('../wind-field'),
     require('./ferry'), require('./powerboat'), require('./jetski'), require('./windsurf-falls'), require('./windsurf'), require('./gear'), require('./sail-cloth'), require('./contact'), require('./prop-wash'), require('./sea-spectrum'), require('./physics'), require('./foils'), require('./recovery'), require('./weather'), require('./course')
   ]) install(scope);

@@ -312,6 +312,12 @@ function fixedBars(c){
   out.push(line('arch',-3.28,1.92,-.66,-3.28,1.92,.66,.3));
  }
  if(c.id==='mahogni')out.push(line('windscreen',.55,.7,-.75,.55,1.12,-.75,.08),line('windscreen',.55,.7,.75,.55,1.12,.75,.08),line('windscreen',.7,1.1,-.6,.7,1.1,.6,.08));
+ if(c.wings){
+  // The rails her crew stand on, the ends of the wings, and the pole ahead of the bow.
+  const w=c.wings,y=w.low+w.rise-.02;
+  for(const s of [-1,1])out.push(line('wing',w.from,y,s*w.outer,w.to,y,s*w.outer,.05),line('wing',w.from,w.low,s*w.inner,w.from,y,s*w.outer,.05),line('wing',w.to,w.low,s*w.inner,w.to,y,s*w.outer,.05));
+  out.push(line('sprit',c.stemHead.x-.3,c.stemHead.y,0,c.gennakerTackX,c.gennakerTackY,0,.04));
+ }
  if(c.id==='ac72'){
   const y=deck+.12,[fore,aft]=c.crossbeamX||[2.35,-7],w=c.hullOffsets[1];
   out.push(line('beam',fore,y,-w,fore,y,w,.16),line('beam',aft,y,-w,aft,y,w,.16),line('sprit',fore,y,0,c.hullSections[c.hullSections.length-1][0]+1.6,deck+.22,0,.10));
@@ -404,7 +410,7 @@ function invert(b,I){
 // sideways it is left out, so that what two boats give each other adds up.
 const SEA={roll:0,pitch:0,yaw:0,xy:0,xz:0,yz:0},WATER={heave:0,roll:0,pitch:0};
 function waterOf(s,c){
- const wet=clamp((s.hydro?.submergedVolume||0)*1025/c.mass,0,1),n=c.hullOffsets?.length||1,half=(c.hullBeam&&n>1?c.hullBeam:c.beam)*.45,L=c.length*.75;
+ const wet=clamp((s.hydro?.submergedVolume||0)*1025/c.mass,0,1),n=c.hullOffsets?.length||1,half=(c.hullBeam&&(n>1||c.wings)?c.hullBeam:c.beam)*.45,L=c.length*.75;
  WATER.heave=wet*n*.5*1025*PI*half*half*L*.8;WATER.pitch=WATER.heave*L*L*.07;WATER.roll=wet*n*.5*1025*PI/8*half**4*L+(n>1?WATER.heave*c.hullOffsets[1]**2:0);return WATER;
 }
 function load(b,s,c,from){
@@ -685,6 +691,9 @@ function hullWall(b,shape,margin,one){
 function corner(q,f,r,margin,nf,nr){if(toSlice(q,f,r)<margin&&-NF*nf-NR*nr>-.2)offer(DIST,CF,CR,CU,-NF,-NR,0);}
 // The stretch of a bar that lies in a band of heights: two ends, seen from above.
 let F1=0,R1=0,U1=0,F2=0,R2=0,U2=0;
+// A blade is met by its breadth, halfway through the band. When she heels, its
+// upper and lower ends there stand to either side, and they are met as well.
+const LEANS=[[0,0,0],[0,0,0]];let leans=false;
 function barIn(b,p,low,high){
  const {ch,sh,cp,sp}=b,lo=low-b.z-p.r,hi=high-b.z+p.r;
  let uy=ch*p.ay-sh*p.az;const af=cp*p.ax-sp*uy,ar=sh*p.ay+ch*p.az,au=sp*p.ax+cp*uy;uy=ch*p.by-sh*p.bz;const bf=cp*p.bx-sp*uy,br=sh*p.by+ch*p.bz,bu=sp*p.bx+cp*uy;
@@ -693,8 +702,12 @@ function barIn(b,p,low,high){
  else{const p0=(lo-au)/du,p1=(hi-au)/du;t0=Math.max(0,Math.min(p0,p1));t1=Math.min(1,Math.max(p0,p1));if(t0>=t1)return false;}
  if(p.chord){
   const t=(t0+t1)/2,half=p.chord/2*(1-.1*t),f=af+(bf-af)*t,r=ar+(br-ar)*t,u=au+du*t;
-  F1=f-half*cp;R1=r;U1=u-half*sp;F2=f+half*cp;R2=r;U2=u+half*sp;return true;
+  F1=f-half*cp;R1=r;U1=u-half*sp;F2=f+half*cp;R2=r;U2=u+half*sp;
+  leans=Math.abs(br-ar)*(t1-t0)>.08;
+  if(leans)for(let k=0;k<2;k++){const e=k?t1:t0,q=LEANS[k];q[0]=af+(bf-af)*e;q[1]=ar+(br-ar)*e;q[2]=au+du*e;}
+  return true;
  }
+ leans=false;
  F1=af+(bf-af)*t0;R1=ar+(br-ar)*t0;U1=au+du*t0;F2=af+(bf-af)*t1;R2=ar+(br-ar)*t1;U2=au+du*t1;return true;
 }
 // From the bar now in F1..U2 to a point: distance and the way from the point.
@@ -710,11 +723,15 @@ function barShape(b,p,shape,margin,one,df,dr,mate=null){
  else if(!barIn(b,p,shape.low,shape.high))return;
  if(shape.form===0){
   if(toBar(df,dr)-shape.r-p.r<margin)offer(DIST-shape.r-p.r,CF,CR,CU,NF,NR,0);
+  if(leans)for(const q of LEANS){
+   const f=q[0]-(F1+F2)/2,r=q[1]-R1,u=q[2]-(U1+U2)/2;F1+=f;F2+=f;R1+=r;R2+=r;U1+=u;U2+=u;
+   if(toBar(df,dr)-shape.r-p.r<margin)offer(DIST-shape.r-p.r,CF,CR,CU,NF,NR,0);
+  }
  }else if(shape.form===2){
   const x=shape.ax-b.x,y=shape.ay-b.y,af=x*b.ct+y*b.st,ar=x*b.st-y*b.ct,tf=shape.tx*b.ct+shape.ty*b.st,tr=shape.tx*b.st-shape.ty*b.ct,nf=shape.nx*b.ct+shape.ny*b.st,nr=shape.nx*b.st-shape.ny*b.ct;
-  for(let k=0;k<2;k++){
-   const f=k?F2:F1,r=k?R2:R1,d=(f-af)*nf+(r-ar)*nr-p.r,t=(f-af)*tf+(r-ar)*tr;
-   if(d<margin&&d>-3&&t>=0&&t<=shape.len&&!(d<0&&(shape.cornerA&&t<-d||shape.cornerB&&shape.len-t<-d)))offer(d,f,r,k?U2:U1,nf,nr,0);
+  for(let k=0;k<(leans?4:2);k++){
+   const e=k>1?LEANS[k-2]:null,f=e?e[0]:k?F2:F1,r=e?e[1]:k?R2:R1,d=(f-af)*nf+(r-ar)*nr-p.r,t=(f-af)*tf+(r-ar)*tr;
+   if(d<margin&&d>-3&&t>=0&&t<=shape.len&&!(d<0&&(shape.cornerA&&t<-d||shape.cornerB&&shape.len-t<-d)))offer(d,f,r,e?e[2]:k?U2:U1,nf,nr,0);
   }
   if(shape.cornerA&&toBar(af,ar)-p.r<margin&&NF*nf+NR*nr>-.2)offer(DIST-p.r,CF,CR,CU,NF,NR,0);
   if(shape.cornerB&&toBar(af+tf*shape.len,ar+tr*shape.len)-p.r<margin&&NF*nf+NR*nr>-.2)offer(DIST-p.r,CF,CR,CU,NF,NR,0);
@@ -724,9 +741,15 @@ function barShape(b,p,shape,margin,one,df,dr,mate=null){
    const t=k*.5,f=F1+(F2-F1)*t,r=R1+(R2-R1)*t,u=U1+(U2-U1)*t;
    if(toBlock(shape,f,r)-p.r<margin)offer(PD-p.r,f,r,u,PF,PR,0);
   }
+  if(leans)for(const q of LEANS)if(toBlock(shape,q[0],q[1])-p.r<margin)offer(PD-p.r,q[0],q[1],q[2],PF,PR,0);
   for(let i=0;i<shape.n;i++){
    if(shape.open&&(shape.open[i]||shape.open[i?i-1:shape.n-1]))continue;
    if(toBar(BF[i],BR[i])-p.r<margin&&(F1-F2)**2+(R1-R2)**2>.01)offer(DIST-p.r,CF,CR,CU,NF,NR,0);
+  }
+  // The mast of a boat on her side comes down across a jetty and rests on it.
+  if(p.part==='mast'&&found&&!shape.capped&&shape.high<2){
+   const over=shape.high-b.z-Math.min(U1,U2)+p.r;let least=0;for(let i=0;i<found;i++)least=Math.min(least,cand[i].gap);
+   if(over>0&&over<Math.min(.35,-least))for(let i=0;i<found;i++){const q=cand[i];if(q.gap<-.02){q.gap=b.z+q.u-p.r-shape.high;q.nf=0;q.nr=0;q.nu=1;}}
   }
  }
  if(found)choose(b,mate,shape,p.part,margin,p.soft||one,shape.matter,p);

@@ -173,7 +173,7 @@ test('a fully hiking Laser sailor reboards to windward, sets off and steers afte
   await page.clock.install();
   await page.goto(game);
   await page.click('#startButton');
-  await page.clock.pauseAt(await page.evaluate(() => Date.now()+100));
+  await page.clock.pauseAt(await page.evaluate(() => Date.now()+1500));
   await page.evaluate(() => {
     const {state,env} = SAILING_GAME, P = SailPhysics;
     Object.assign(env,{speed:10.7,direction:0,gusts:0,waveHeight:0,chop:0,shelter:false,difficulty:'hard'});

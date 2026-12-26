@@ -5,7 +5,7 @@ const HeldHelm=require('../assets/held-helm.js'),Look=require('../assets/look-ar
 test.use({launchOptions:{executablePath:process.env.CHROME_PATH||'/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',args:['--enable-unsafe-swiftshader']}});
 const game=pathToFileURL(path.resolve('index.html')).href,DEG=Math.PI/180,DT=1/60;
 
-for(const boatId of ['laser','dinghy','yacht','ac75','ac72','ferry','rib','jetski','mahogni'])test(boatId+' keeps the rudder angle the player leaves',()=>{
+for(const boatId of ['laser','dinghy','yacht','ac75','ac72','ferry','rib','jetski','mahogni','skiff'])test(boatId+' keeps the rudder angle the player leaves',()=>{
   const sim=createSimulation(),P=sim.physics,helm=new HeldHelm(P);
   const env={...P.DEFAULT_ENV,boatId,difficulty:'hard',speed:6,direction:0,gusts:0,waveHeight:0,chop:0,shelter:false,helmHold:true};
   const s=sim.createBoat(boatId,{x:0,y:-13000,theta:90*DEG,vx:0,vy:4,sheet:.5},env);
