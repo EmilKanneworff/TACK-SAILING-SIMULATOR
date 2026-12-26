@@ -376,7 +376,7 @@ const memory=new WeakMap();
 const blank=()=>({x:0,y:0,heave:0,theta:0,heel:0,pitch:0});
 function recordOf(s){
  let r=memory.get(s);
- if(!r)memory.set(s,r={from:blank(),start:blank(),startTime:-1,fresh:true,blow:0,blowAt:0,near:NONE,nearX:Infinity,nearY:Infinity,nearFor:0,flat:false,floats:0,env:null,reach:0,jar:0,jarAt:-9,rig:null,car:false,dug:1,sat:0,satAt:0,wedged:0,wedgeAt:0,slack:1,caught:0,caughtAt:0,way:0,on:[null,null,null,null],onAt:[-9,-9,-9,-9],bed:0,points:null,bars:[],kit:null});
+ if(!r)memory.set(s,r={from:blank(),start:blank(),startTime:-1,fresh:true,blow:0,blowAt:0,near:NONE,nearX:Infinity,nearY:Infinity,nearFor:0,flat:false,floats:0,env:null,reach:0,jar:0,jarAt:-9,stood:0,stoodAt:-9,rig:null,car:false,dug:1,sat:0,satAt:0,wedged:0,wedgeAt:0,slack:1,caught:0,caughtAt:0,haulTill:-1,way:0,outX:0,outY:0,on:[null,null,null,null],onAt:[-9,-9,-9,-9],bed:0,points:null,bars:[],kit:null});
  return r;
 }
 const keep=(p,s)=>{p.x=s.x;p.y=s.y;p.heave=s.heave||0;p.theta=s.theta;p.heel=s.heel||0;p.pitch=s.pitch||0;};
@@ -413,6 +413,8 @@ function waterOf(s,c){
  const wet=clamp((s.hydro?.submergedVolume||0)*1025/c.mass,0,1),n=c.hullOffsets?.length||1,half=(c.hullBeam&&(n>1||c.wings)?c.hullBeam:c.beam)*.45,L=c.length*.75;
  WATER.heave=wet*n*.5*1025*PI*half*half*L*.8;WATER.pitch=WATER.heave*L*L*.07;WATER.roll=wet*n*.5*1025*PI/8*half**4*L+(n>1?WATER.heave*c.hullOffsets[1]**2:0);return WATER;
 }
+const afoot=s=>/sail|tack|gybe/.test(s.motor?.act);
+const LEAN={after:.4,gone:.3};
 function load(b,s,c,from){
  const rec=recordOf(s),mm=s.massMotion;
  b.s=s;b.c=c;b.rec=rec;b.form=formOf(c);b.m=c.mass*(s.massScale||1);b.im=1/b.m;b.hit=false;
@@ -420,8 +422,12 @@ function load(b,s,c,from){
  // A sailor on his feet and a rider astride are not bolted to the craft. A blow
  // to it goes into the craft, and their weight above it does not tip it over.
  // Nor does the craft spin under them like a top: together they turn no easier
- // than a plank of their weight.
- if(c.sailboard)b.cgy=b.cgz=0;else if(c.jet)b.cgy=Math.min(b.cgy,c.hullCGY??0);
+ // than a plank of their weight. That is for the blow. Once she has stood there a
+ // while the windsurfer leans on her with all his weight, and she turns about the
+ // same point here as in the step before: else the pull of the sail, which the
+ // ground holds up against, would drive her sideways, and up over the land.
+ if(c.sailboard){const lean=s.time-rec.stoodAt<LEAN.gone&&afoot(s)?clamp(rec.stood/LEAN.after,0,1):0;b.cgy*=lean;b.cgz*=lean;}
+ else if(c.jet)b.cgy=Math.min(b.cgy,c.hullCGY??0);
  // Turning rates of the sailing angles to one spin, and the speed of the mass, as
  // she lies at the end of the step. Then back to where she was when it began.
  b.th=s.theta;b.he=s.heel||0;b.pi=s.pitch||0;turnFrame(b);
@@ -720,7 +726,7 @@ function toBar(f,r){
 }
 function barShape(b,p,shape,margin,one,df,dr,mate=null){
  // The crew who haul her off lift the pole clear of what it hangs in.
- if((p.part==='sprit'||p.part==='foil')&&b.rec?.caught>HANDS.wait)return;
+ if((p.part==='sprit'||p.part==='foil')&&b.rec&&b.s&&working(b.s,b.rec))return;
  if(shape.form===2){if(!barIn(b,p,-60,shape.high))return;}
  else if(!barIn(b,p,shape.low,shape.high))return;
  if(shape.form===0){
@@ -1035,6 +1041,7 @@ function sense(s,c,env){
  if(was?.struck){out.contact=true;if(was.dockId!=null)out.dockId=was.dockId;}
  keep(rec.from,s);if(rec.fresh||!(s.time-rec.startTime<STEP-.002)||s.time<rec.startTime){keep(rec.start,s);rec.startTime=s.time;rec.fresh=false;}
  rec.bed=0;
+ if(working(s,rec))pulled(s,c,rec,out);
  const moved=(s.x-rec.nearX)**2+(s.y-rec.nearY)**2,flat=Math.abs(Math.sin(s.heel||0))+Math.abs(Math.sin(s.pitch||0))>.5;
  if(!(moved<rec.nearFor**2)||flat!==rec.flat)look(rec,s,c,flat);
  if(rec.near.length&&!s.tow?.lashed&&phys())fenders(s,c,out,rec);
@@ -1220,29 +1227,42 @@ function dig(b,t,h){
 // has no wind that takes her out. When she has lain so for a while with her sails
 // up, the crew lift the pole clear, take hold of what she hangs on and walk her
 // along it, ahead or astern, whichever way is open. A foiler is too heavy for
-// that. Her chase boat takes her in tow, off a shore as well. `share` is how much of
-// the forces cancel out: none when she only lies against a quay. `each`: newtons
-// from each of the crew. `tow`: the pull of the chase boat as a share of her weight.
-const HANDS={share:.12,still:.2,wait:5,work:10,each:400,tow:.35,pace:.7};
-function haul(b,t,h){
- const s=b.s,c=b.c,r=b.rec,g=s.gear,big=c.kind==='foiler',since=s.time-r.caughtAt;r.caughtAt=s.time;
- if(c.kind==='motor'||c.sailboard||root.SailingGear.has(c.id,'engine')||s.capsized||s.recovering||s.crewOut||g?.berth||g?.mooring||g?.anchor||s.sailSet&&Math.max(s.sailSet.main,s.sailSet.jib)<.5||!(since>=0&&since<.5)){r.caught=0;return;}
- const out=Math.hypot(t.ox,t.oy),ashore=big&&out>0;
- if(r.caught<HANDS.wait){
-  const held=(ashore||t.hull-Math.hypot(t.nx,t.ny,t.nz)>HANDS.share*t.hull)&&Math.hypot(b.vx,b.vy)<HANDS.still;
-  r.caught=Math.max(0,r.caught+(held?since:-since));r.way=t.astern>=t.ahead?-1:1;return;
- }
- r.caught+=since;if(r.caught>HANDS.wait+HANDS.work){r.caught=0;return;}
+// that. Her chase boat takes her in tow. `share` is how much of the forces cancel
+// out: none when she only lies against a quay. `each`: newtons from each of the
+// crew. `tow`: the pull of the chase boat as a share of her weight.
+// The wind can hold her on a shore too. Then a light boat is waded out by her stem,
+// until the water inshore of her reaches their chests, and she has room to bear away. `aground`: the
+// most she makes along the shore while she still counts as held by it.
+const HANDS={share:.12,still:.2,wait:5,work:10,each:400,tow:.35,pace:.7,light:350,aground:.8,chest:1.25};
+const working=(s,r)=>s.time<r.haulTill&&r.haulTill-s.time<=HANDS.work;
+function handless(s,c){
+ const g=s.gear;return c.kind==='motor'&&!c.sailboard||root.SailingGear?.has(c.id,'engine')||s.capsized||s.recovering||s.crewOut||s.tow||g?.berth||g?.mooring||g?.anchor||c.sailboard&&!afoot(s)||s.sailSet&&Math.max(s.sailSet.main,s.sailSet.jib)<.5;
+}
+// She has been held fast so long that someone takes hold. Which way is out?
+function haul(b,t){
+ const s=b.s,c=b.c,r=b.rec,big=c.kind==='foiler',since=s.time-r.caughtAt;r.caughtAt=s.time;
+ if(working(s,r)||handless(s,c)||!(since>=0&&since<2)){r.caught=0;return;}
+ const out=Math.hypot(t.ox,t.oy),ashore=out>0&&(big||c.mass<HANDS.light),way=Math.hypot(b.vx,b.vy);
+ const held=ashore?way<HANDS.aground&&b.vx*t.ox+b.vy*t.oy<HANDS.still*out:t.hull-Math.hypot(t.nx,t.ny,t.nz)>HANDS.share*t.hull&&way<HANDS.still;
+ r.caught=Math.max(0,r.caught+(held?since:-since));if(r.caught<HANDS.wait)return;
+ r.caught=0;r.haulTill=s.time+HANDS.work;
  // Off a shore the way out is straight away from it, else along her own length.
- const x=ashore?t.ox/out:r.way*b.ct,y=ashore?t.oy/out:r.way*b.st,way=x*s.vx+y*s.vy,pull=big?HANDS.tow*b.m*9.81:HANDS.each*c.crewMass/80;
- const gain=pull*clamp((HANDS.pace-way)/.2,0,1)*b.im*h;s.vx+=gain*x;s.vy+=gain*y;
+ r.way=ashore?0:t.astern>=t.ahead?-1:1;if(ashore){r.outX=t.ox/out;r.outY=t.oy/out;}
+}
+// The pull itself, among the other forces on her.
+function pulled(s,c,r,out){
+ const reach=.45*c.length;
+ if(handless(s,c)||!r.way&&c.kind!=='foiler'&&-world().floorAt(s.x-reach*r.outX,s.y-reach*r.outY)>HANDS.chest){r.haulTill=-1;return;}
+ const ct=Math.cos(s.theta),st=Math.sin(s.theta),x=r.way?r.way*ct:r.outX,y=r.way?r.way*st:r.outY,made=x*s.vx+y*s.vy;
+ const pull=(c.kind==='foiler'?HANDS.tow*c.mass*9.81:HANDS.each*c.crewMass/80)*clamp((HANDS.pace-made)/.2,0,1);
+ out.fx+=pull*x;out.fy+=pull*y;out.hauled=true;if(!r.way)out.yaw+=pull*.4*c.length*(ct*y-st*x);
 }
 function tell(b,h){
- const t=tally.get(b);if(!t)return;tally.delete(b);if(!b.s)return;jar(b,t);rock(b,t,h);dig(b,t,h);haul(b,t,h);
+ const t=tally.get(b);if(!t)return;tally.delete(b);if(!b.s)return;const r=b.rec,since=b.s.time-r.stoodAt;r.stood=since>=0&&since<LEAN.gone?Math.min(r.stood+since,LEAN.after):0;r.stoodAt=b.s.time;jar(b,t);rock(b,t,h);dig(b,t,h);haul(b,t);
  const s=b.s,c=b.c,g=s.ground||(s.ground={fx:0,fy:0,fz:0,yaw:0,roll:0,pitch:0,contact:false,depth:0,distance:0,peak:0,part:null,point:null}),fx=t.x/h,fy=t.y/h;
  // Moments about her origin, as the other forces are given.
  const mf=(t.mx*b.ct+t.my*b.st)/h,mr=(t.mx*b.st-t.my*b.ct)/h,mz=t.mz/h;
- g.fx+=fx;g.fy+=fy;g.fz+=t.z/h;g.roll+=mf*b.cp+mz*b.sp;g.pitch+=mr;g.yaw+=mz;g.contact=g.struck=true;if(b.rec.caught>HANDS.wait)g.hauled=true;
+ g.fx+=fx;g.fy+=fy;g.fz+=t.z/h;g.roll+=mf*b.cp+mz*b.sp;g.pitch+=mr;g.yaw+=mz;g.contact=g.struck=true;
  if(t.bed&&t.peak/h>(g.peak||0)&&!t.best){g.peak=t.peak/h;g.part=t.bed.part;g.point={x:t.bed.x,y:t.bed.y,z:t.bed.z,bedHeight:t.bed.h,penetration:Math.max(0,-t.bed.gap)};}
  const q=t.best;
  if(q){

@@ -128,6 +128,33 @@ test('nobody hauls a boat that only lies against a quay, or one whose sails are 
   }
 });
 
+test('with the wind straight on to a shore every boat without an engine can be sailed off it', () => {
+  // One who steers sixty degrees off the wind, on either tack, as anyone would.
+  for (const id of ['laser', 'skiff', 'windsurfer', 'ac72', 'ac75']) for (const [kind, way] of [['shore', 'ahead'], ['stony shore', 'slant']]) for (const side of [1, -1]) {
+    const spot = H.find(id, kind, way); if (!spot) continue;
+    const at = `${id}, ${kind}, ${way}, tack ${side}`, env = { ...CALM, boatId: id }, n = spot.face.n, up = Math.atan2(n[1], n[0]), wind = { ...env, speed: 7, direction: Math.atan2(n[0], n[1]) / D };
+    const s = sim.createBoat(id, { x: spot.x, y: spot.y, theta: spot.theta, vx: Math.cos(spot.course) * 5 / KNOT, vy: Math.sin(spot.course) * 5 / KNOT }, env);
+    for (let i = 0; i < 360; i++) sim.stepBoat(s, BARE, env, dt);
+    const from = [s.x, s.y]; let off = 0, inland = 0;
+    for (let i = 0; i < 60 * 45 && off < 5; i++) {
+      const steer = P.clamp(-1.6 * P.wrap(up + side * 60 * D - s.theta) + .9 * (s.omega || 0), -1, 1);
+      sim.stepBoat(s, { difficulty: 'easy', steer, trim: 0, sheetTarget: id === 'windsurfer' ? .35 : .8, crewPose: 2, ironsHelp: true, rig: { mainDown: false, jibDown: false }, motor: { throttle: 1 } }, wind, dt);
+      off = (s.x - from[0]) * n[0] + (s.y - from[1]) * n[1]; inland = Math.min(inland, off);
+    }
+    assert.ok(off >= 5, `${at}: ${off.toFixed(1)} m off after 45 seconds`);
+    if (!sim.profiles.get(id).foilDrop) assert.ok(inland > -3, `${at}: ${(-inland).toFixed(1)} m in over the land`);
+  }
+});
+
+test('the wind drives no windsurfer up over the land', () => {
+  const spot = H.find('windsurfer', 'shore', 'ahead'), env = { ...CALM, boatId: 'windsurfer' }, n = spot.face.n, wind = { ...env, speed: 7, direction: Math.atan2(n[0], n[1]) / D };
+  for (const steer of [0, .7, -.7]) {
+    const s = sim.createBoat('windsurfer', { x: spot.x, y: spot.y, theta: spot.theta, vx: Math.cos(spot.course) * 5 / KNOT, vy: Math.sin(spot.course) * 5 / KNOT }, env); let high = -9;
+    for (let i = 0; i < 60 * 60; i++) { sim.stepBoat(s, { difficulty: 'easy', steer, trim: 0, sheetTarget: .35, crewPose: 2, rig: { mainDown: false }, motor: { throttle: 1 } }, wind, dt); high = Math.max(high, sim.terrain.heightAt(s.x, s.y)); }
+    assert.ok(high < .8, `rudder ${steer}: she stood where the land is ${high.toFixed(1)} m high`);
+  }
+});
+
 test('the sailor of a windsurfer swims along a wall and round a pile, not through them', () => {
   const c = B.get('windsurfer');
   for (const [kind, way] of [['quay', 'slant'], ['pier', 'slant'], ['mole', 'sideways'], ['pile', 'ahead'], ['moored boat', 'sideways']]) for (const direction of [0, 90, 180, 270]) {
