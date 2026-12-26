@@ -2601,7 +2601,9 @@ function updateBoom(s,c,sail,env,dt,lively){
 }
 // The Laser's sail is cloth on a mast, a boom and ropes. It moves the boom
 // itself, and in a gybe the sailor takes the sheet and pulls: HAUL is about
-// 200 N in the middle of the boom (estimate).
+// 200 N in the middle of the boom (estimate). On the Racer one man pulls 400 N in a
+// tackle of four parts that loses a third, 3.7 m from the mast (estimate), as long
+// as the boom does not outrun his hands.
 const HAUL=280;
 function sailCloth(s,c,env,dt,lively){
  const wind=windForState(s,env),limit=s.gear?root.SailingGear.boomLimit(s,c,boomLimit(s.sheet,c)):boomLimit(s.sheet,c),rig=s.rig,oldRate=s.boomRate;
@@ -2609,7 +2611,7 @@ function sailCloth(s,c,env,dt,lively){
  // Cloth can stay full for some seconds by the lee, so the clock starts as the boom comes over.
  if(rig.gybeSide*s.boom<0)rig.gybeUntil=s.time+2.2;
  // In still air there is no gybe to help: with .4 m/s over the deck he lets the boom be.
- const haul=across*s.boom<0?across*(c.gybeHaul??HAUL)*smooth(.4,1.5,wind.aws):0;
+ const hands=c.gybeHaul?c.gybeHaul*(1-smooth(1,2.4,across*s.boomRate)):HAUL,haul=across*s.boom<0?across*hands*smooth(.4,1.5,wind.aws):0;
  const {sail,moment}=root.SailingCloth.sail(s,c,env,dt,haul+backingBoomTorque(s,c)+(root.SailingRecovery?.boomTorque(s,env)||0),wind);
  withExtra(sail,s,c,env);
  rig.gybeImpact=(rig.gybeImpact??0)*Math.exp(-dt/.30);
