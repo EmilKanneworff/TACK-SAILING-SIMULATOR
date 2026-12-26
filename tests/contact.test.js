@@ -103,6 +103,22 @@ test('at any speed near her top a RIB that glances off a small boat comes clear 
   }
 });
 
+// Her wings are whole panels and her pole sticks out ahead of the bow. Neither
+// may hang on a pile or on the edge of a jetty when she is sailed off again.
+test('a skiff that has run into something can be sailed off it', () => {
+  for (const [kind, way, kn] of [['pile', 'ahead', 5], ['pile', 'slant', 22], ['pier', 'slant', 22], ['pier end', 'glance', 22], ['mole', 'ahead', 5], ['moored boat', 'slant', 5]]) {
+    const spot = H.find('skiff', kind, way); if (!spot) continue; let best = 0;
+    for (const direction of [0, 90, 180, 270]) for (const steer of [0, .6, -.6]) {
+      if (best >= 3) break;
+      const env = { ...CALM, boatId: 'skiff' }, s = sim.createBoat('skiff', { x: spot.x, y: spot.y, theta: spot.theta, vx: Math.cos(spot.course) * kn / KNOT, vy: Math.sin(spot.course) * kn / KNOT }, env);
+      for (let i = 0; i < 360; i++) sim.stepBoat(s, BARE, env, dt);
+      const from = [s.x, s.y], wind = { ...env, speed: 8, direction };
+      for (let i = 0; i < 60 * 30 && best < 3; i++) { sim.stepBoat(s, { difficulty: 'easy', steer, trim: 0, sheetTarget: .5, crewPose: 2, helmHold: true, ironsHelp: true, rig: { mainDown: false, jibDown: false } }, wind, dt); best = Math.max(best, Math.hypot(s.x - from[0], s.y - from[1])); }
+    }
+    assert.ok(best >= 3, `${kind}, ${way}, ${kn} knots: she got ${best.toFixed(2)} m away`);
+  }
+});
+
 test('jammed between a quay and a moored boat she can be worked loose again', () => {
   const env = { ...CALM, boatId: 'rib' };
   // Pressed into a gap that is narrower than she is.

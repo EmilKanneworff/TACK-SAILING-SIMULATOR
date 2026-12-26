@@ -269,7 +269,9 @@ function breadthAt(c,x,y){
  return low;
 }
 function sectionsOf(c){
- const B=boats(),x0=c.hullSections[0][0],x1=c.hullSections[c.hullSections.length-1][0],L=x1-x0,at=[0,.012,.08,.18,.3,.42,.54,.65,.75,.83,.895,.945,.98,1],out=[];
+ const B=boats(),x0=c.hullSections[0][0],x1=c.hullSections[c.hullSections.length-1][0],L=x1-x0,w=c.wings,out=[];
+ // A wing begins and ends square across: a section on either side of its ends.
+ const at=[0,.012,.08,.18,.3,.42,.54,.65,.75,.83,.895,.945,.98,1,...w?[w.from-.004,w.from,w.to,w.to+.004].map(x=>(x-x0)/L):[]].sort((a,b)=>a-b);
  const lines=root.PowerboatLines?.LINES?.[c.id]||root.PowerboatLines?.lines?.[c.id];
  for(const t of at){
   const x=x0+L*clamp(t,1e-4,1-1e-4),wide=B.halfBeamAt(c,x);if(wide<=0)continue;
@@ -284,6 +286,8 @@ function sectionsOf(c){
   else for(let k=1;k<=5;k++){const y=mix(keel,deck,k/5);add(y,k===5?wide:breadthAt(c,x,y));}
   // The ferry's rubbing strake is her widest line, on the height of her deck edge.
   if(c.strake){const w=B.sideBeamAt(c,x);add(c.deckY,Math.max(w,.02));}
+  // Wings are whole panels, from the gunwale up and out to the rail the crew stand on.
+  if(w&&x>w.from-.002&&x<w.to+.002)add(Math.max(deck,w.low+w.rise),w.outer);
   out.push({x,n:ys.length,y:Float64Array.from(ys),z:Float64Array.from(zs)});
  }
  return out;
@@ -311,9 +315,7 @@ function fixedBars(c){
  }
  if(c.id==='mahogni')out.push(line('windscreen',.55,.7,-.75,.55,1.12,-.75,.08),line('windscreen',.55,.7,.75,.55,1.12,.75,.08),line('windscreen',.7,1.1,-.6,.7,1.1,.6,.08));
  if(c.wings){
-  // The rails her crew stand on, the ends of the wings, and the pole ahead of the bow.
-  const w=c.wings,y=w.low+w.rise-.02;
-  for(const s of [-1,1])out.push(line('wing',w.from,y,s*w.outer,w.to,y,s*w.outer,.05),line('wing',w.from,w.low,s*w.inner,w.from,y,s*w.outer,.05),line('wing',w.to,w.low,s*w.inner,w.to,y,s*w.outer,.05));
+  // The pole ahead of the bow.
   out.push(line('sprit',c.stemHead.x-.3,c.stemHead.y,0,c.gennakerTackX,c.gennakerTackY,0,.04));
  }
  if(c.id==='ac72'){
@@ -744,10 +746,12 @@ function barShape(b,p,shape,margin,one,df,dr,mate=null){
    if(shape.open&&(shape.open[i]||shape.open[i?i-1:shape.n-1]))continue;
    if(toBar(BF[i],BR[i])-p.r<margin&&(F1-F2)**2+(R1-R2)**2>.01)offer(DIST-p.r,CF,CR,CU,NF,NR,0);
   }
-  // The mast of a boat on her side comes down across a jetty and rests on it.
-  if(p.part==='mast'&&found&&!shape.capped&&shape.high<2){
-   const over=shape.high-b.z-Math.min(U1,U2)+p.r;let least=0;for(let i=0;i<found;i++)least=Math.min(least,cand[i].gap);
-   if(over>0&&over<Math.min(.35,-least))for(let i=0;i<found;i++){const q=cand[i];if(q.gap<-.02){q.gap=b.z+q.u-p.r-shape.high;q.nf=0;q.nr=0;q.nu=1;}}
+  // The mast of a boat on her side comes down across a jetty and rests on it, and
+  // so does the pole of one that has run in over it. From below it meets the deck.
+  if((p.part==='mast'||p.part==='sprit')&&found&&!shape.capped&&shape.high<2){
+   const over=shape.high-b.z-Math.min(U1,U2)+p.r,under=b.z+Math.max(U1,U2)+p.r-shape.low;let least=0;for(let i=0;i<found;i++)least=Math.min(least,cand[i].gap);
+   if(over>0&&over<Math.min(p.part==='mast'?.35:.12,-least))for(let i=0;i<found;i++){const q=cand[i];if(q.gap<-.02){q.gap=b.z+q.u-p.r-shape.high;q.nf=0;q.nr=0;q.nu=1;}}
+   else if(p.part==='sprit'&&shape.low>0&&!shape.rests&&under>0&&under<Math.min(.12,-least))for(let i=0;i<found;i++){const q=cand[i];if(q.gap<-.02){q.gap=shape.low-b.z-q.u-p.r;q.nf=0;q.nr=0;q.nu=-1;}}
   }
  }
  if(found)choose(b,mate,shape,p.part,margin,p.soft||one,shape.matter,p);
