@@ -269,7 +269,9 @@ function breadthAt(c,x,y){
  return low;
 }
 function sectionsOf(c){
- const B=boats(),x0=c.hullSections[0][0],x1=c.hullSections[c.hullSections.length-1][0],L=x1-x0,at=[0,.012,.08,.18,.3,.42,.54,.65,.75,.83,.895,.945,.98,1],out=[];
+ const B=boats(),x0=c.hullSections[0][0],x1=c.hullSections[c.hullSections.length-1][0],L=x1-x0,w=c.wings,out=[];
+ // A wing begins and ends square across: a section on either side of its ends.
+ const at=[0,.012,.08,.18,.3,.42,.54,.65,.75,.83,.895,.945,.98,1,...w?[w.from-.004,w.from,w.to,w.to+.004].map(x=>(x-x0)/L):[]].sort((a,b)=>a-b);
  const lines=root.PowerboatLines?.LINES?.[c.id]||root.PowerboatLines?.lines?.[c.id];
  for(const t of at){
   const x=x0+L*clamp(t,1e-4,1-1e-4),wide=B.halfBeamAt(c,x);if(wide<=0)continue;
@@ -284,6 +286,8 @@ function sectionsOf(c){
   else for(let k=1;k<=5;k++){const y=mix(keel,deck,k/5);add(y,k===5?wide:breadthAt(c,x,y));}
   // The ferry's rubbing strake is her widest line, on the height of her deck edge.
   if(c.strake){const w=B.sideBeamAt(c,x);add(c.deckY,Math.max(w,.02));}
+  // Wings are whole panels, from the gunwale up and out to the rail the crew stand on.
+  if(w&&x>w.from-.002&&x<w.to+.002)add(Math.max(deck,w.low+w.rise),w.outer);
   out.push({x,n:ys.length,y:Float64Array.from(ys),z:Float64Array.from(zs)});
  }
  return out;
@@ -311,9 +315,7 @@ function fixedBars(c){
  }
  if(c.id==='mahogni')out.push(line('windscreen',.55,.7,-.75,.55,1.12,-.75,.08),line('windscreen',.55,.7,.75,.55,1.12,.75,.08),line('windscreen',.7,1.1,-.6,.7,1.1,.6,.08));
  if(c.wings){
-  // The rails her crew stand on, the ends of the wings, and the pole ahead of the bow.
-  const w=c.wings,y=w.low+w.rise-.02;
-  for(const s of [-1,1])out.push(line('wing',w.from,y,s*w.outer,w.to,y,s*w.outer,.05),line('wing',w.from,w.low,s*w.inner,w.from,y,s*w.outer,.05),line('wing',w.to,w.low,s*w.inner,w.to,y,s*w.outer,.05));
+  // The pole ahead of the bow.
   out.push(line('sprit',c.stemHead.x-.3,c.stemHead.y,0,c.gennakerTackX,c.gennakerTackY,0,.04));
  }
  if(c.id==='ac72'){
@@ -374,7 +376,7 @@ const memory=new WeakMap();
 const blank=()=>({x:0,y:0,heave:0,theta:0,heel:0,pitch:0});
 function recordOf(s){
  let r=memory.get(s);
- if(!r)memory.set(s,r={from:blank(),start:blank(),startTime:-1,fresh:true,blow:0,blowAt:0,near:NONE,nearX:Infinity,nearY:Infinity,nearFor:0,flat:false,floats:0,env:null,reach:0,jar:0,jarAt:-9,rig:null,car:false,dug:1,sat:0,satAt:0,wedged:0,wedgeAt:0,slack:1,on:[null,null,null,null],onAt:[-9,-9,-9,-9],bed:0,points:null,bars:[],kit:null});
+ if(!r)memory.set(s,r={from:blank(),start:blank(),startTime:-1,fresh:true,blow:0,blowAt:0,near:NONE,nearX:Infinity,nearY:Infinity,nearFor:0,flat:false,floats:0,env:null,reach:0,jar:0,jarAt:-9,stood:0,stoodAt:-9,rig:null,car:false,dug:1,sat:0,satAt:0,wedged:0,wedgeAt:0,slack:1,caught:0,caughtAt:0,haulTill:-1,way:0,outX:0,outY:0,on:[null,null,null,null],onAt:[-9,-9,-9,-9],bed:0,points:null,bars:[],kit:null});
  return r;
 }
 const keep=(p,s)=>{p.x=s.x;p.y=s.y;p.heave=s.heave||0;p.theta=s.theta;p.heel=s.heel||0;p.pitch=s.pitch||0;};
@@ -411,6 +413,8 @@ function waterOf(s,c){
  const wet=clamp((s.hydro?.submergedVolume||0)*1025/c.mass,0,1),n=c.hullOffsets?.length||1,half=(c.hullBeam&&(n>1||c.wings)?c.hullBeam:c.beam)*.45,L=c.length*.75;
  WATER.heave=wet*n*.5*1025*PI*half*half*L*.8;WATER.pitch=WATER.heave*L*L*.07;WATER.roll=wet*n*.5*1025*PI/8*half**4*L+(n>1?WATER.heave*c.hullOffsets[1]**2:0);return WATER;
 }
+const afoot=s=>/sail|tack|gybe/.test(s.motor?.act);
+const LEAN={after:.4,gone:.3};
 function load(b,s,c,from){
  const rec=recordOf(s),mm=s.massMotion;
  b.s=s;b.c=c;b.rec=rec;b.form=formOf(c);b.m=c.mass*(s.massScale||1);b.im=1/b.m;b.hit=false;
@@ -418,8 +422,12 @@ function load(b,s,c,from){
  // A sailor on his feet and a rider astride are not bolted to the craft. A blow
  // to it goes into the craft, and their weight above it does not tip it over.
  // Nor does the craft spin under them like a top: together they turn no easier
- // than a plank of their weight.
- if(c.sailboard)b.cgy=b.cgz=0;else if(c.jet)b.cgy=Math.min(b.cgy,c.hullCGY??0);
+ // than a plank of their weight. That is for the blow. Once she has stood there a
+ // while the windsurfer leans on her with all his weight, and she turns about the
+ // same point here as in the step before: else the pull of the sail, which the
+ // ground holds up against, would drive her sideways, and up over the land.
+ if(c.sailboard){const lean=s.time-rec.stoodAt<LEAN.gone&&afoot(s)?clamp(rec.stood/LEAN.after,0,1):0;b.cgy*=lean;b.cgz*=lean;}
+ else if(c.jet)b.cgy=Math.min(b.cgy,c.hullCGY??0);
  // Turning rates of the sailing angles to one spin, and the speed of the mass, as
  // she lies at the end of the step. Then back to where she was when it began.
  b.th=s.theta;b.he=s.heel||0;b.pi=s.pitch||0;turnFrame(b);
@@ -717,6 +725,8 @@ function toBar(f,r){
  return DIST=d;
 }
 function barShape(b,p,shape,margin,one,df,dr,mate=null){
+ // The crew who haul her off lift the pole clear of what it hangs in.
+ if((p.part==='sprit'||p.part==='foil')&&b.rec&&b.s&&working(b.s,b.rec))return;
  if(shape.form===2){if(!barIn(b,p,-60,shape.high))return;}
  else if(!barIn(b,p,shape.low,shape.high))return;
  if(shape.form===0){
@@ -744,10 +754,12 @@ function barShape(b,p,shape,margin,one,df,dr,mate=null){
    if(shape.open&&(shape.open[i]||shape.open[i?i-1:shape.n-1]))continue;
    if(toBar(BF[i],BR[i])-p.r<margin&&(F1-F2)**2+(R1-R2)**2>.01)offer(DIST-p.r,CF,CR,CU,NF,NR,0);
   }
-  // The mast of a boat on her side comes down across a jetty and rests on it.
-  if(p.part==='mast'&&found&&!shape.capped&&shape.high<2){
-   const over=shape.high-b.z-Math.min(U1,U2)+p.r;let least=0;for(let i=0;i<found;i++)least=Math.min(least,cand[i].gap);
-   if(over>0&&over<Math.min(.35,-least))for(let i=0;i<found;i++){const q=cand[i];if(q.gap<-.02){q.gap=b.z+q.u-p.r-shape.high;q.nf=0;q.nr=0;q.nu=1;}}
+  // The mast of a boat on her side comes down across a jetty and rests on it, and
+  // so does the pole of one that has run in over it. From below it meets the deck.
+  if((p.part==='mast'||p.part==='sprit')&&found&&!shape.capped&&shape.high<2){
+   const over=shape.high-b.z-Math.min(U1,U2)+p.r,under=b.z+Math.max(U1,U2)+p.r-shape.low;let least=0;for(let i=0;i<found;i++)least=Math.min(least,cand[i].gap);
+   if(over>0&&over<Math.min(p.part==='mast'?.35:.12,-least))for(let i=0;i<found;i++){const q=cand[i];if(q.gap<-.02){q.gap=b.z+q.u-p.r-shape.high;q.nf=0;q.nr=0;q.nu=1;}}
+   else if(p.part==='sprit'&&shape.low>0&&!shape.rests&&under>0&&under<Math.min(.12,-least))for(let i=0;i<found;i++){const q=cand[i];if(q.gap<-.02){q.gap=shape.low-b.z-q.u-p.r;q.nf=0;q.nr=0;q.nu=-1;}}
   }
  }
  if(found)choose(b,mate,shape,p.part,margin,p.soft||one,shape.matter,p);
@@ -1029,6 +1041,7 @@ function sense(s,c,env){
  if(was?.struck){out.contact=true;if(was.dockId!=null)out.dockId=was.dockId;}
  keep(rec.from,s);if(rec.fresh||!(s.time-rec.startTime<STEP-.002)||s.time<rec.startTime){keep(rec.start,s);rec.startTime=s.time;rec.fresh=false;}
  rec.bed=0;
+ if(working(s,rec))pulled(s,c,rec,out);
  const moved=(s.x-rec.nearX)**2+(s.y-rec.nearY)**2,flat=Math.abs(Math.sin(s.heel||0))+Math.abs(Math.sin(s.pitch||0))>.5;
  if(!(moved<rec.nearFor**2)||flat!==rec.flat)look(rec,s,c,flat);
  if(rec.near.length&&!s.tow?.lashed&&phys())fenders(s,c,out,rec);
@@ -1155,12 +1168,13 @@ function note(dt){
   if(q.jn<=0)continue;
   for(let side=0;side<2;side++){
    const b=side?q.b:q.a;if(!b)continue;
-   let t=tally.get(b);if(!t)tally.set(b,t={x:0,y:0,z:0,mx:0,my:0,mz:0,best:null,bed:null,hull:0,work:0,most:0,peak:0,nx:0,ny:0,nz:0,bx:0,by:0,ox:0,oy:0});
+   let t=tally.get(b);if(!t)tally.set(b,t={x:0,y:0,z:0,mx:0,my:0,mz:0,best:null,bed:null,hull:0,work:0,most:0,peak:0,nx:0,ny:0,nz:0,bx:0,by:0,ox:0,oy:0,ahead:1,astern:1});
    const k=side?-1:1,x=k*(q.jn*q.nx+q.jx),y=k*(q.jn*q.ny+q.jy),z=k*(q.jn*q.nz+q.jz),rx=q.x-b.x,ry=q.y-b.y,rz=q.z-b.z;
    t.x+=x;t.y+=y;t.z+=z;t.mx+=ry*z-rz*y;t.my+=rz*x-rx*z;t.mz+=rx*y-ry*x;
    strike(b,side?q.their:q.bar,q.part,q.jn);
    if(q.bed){t.bx+=x;t.by+=y;t.ox+=q.jn*q.nx;t.oy+=q.jn*q.ny;if(q.jn>t.peak){t.peak=q.jn;t.bed={part:q.part,x:q.x,y:q.y,z:q.z,gap:q.gap,closing:Math.max(0,-q.vn),ground:q.bar.ground,h:q.bar.h};}continue;}
    t.nx+=k*q.jn*q.nx;t.ny+=k*q.jn*q.ny;t.nz+=k*q.jn*q.nz;
+   const along=k*(q.nx*b.ct+q.ny*b.st);if(along<t.ahead)t.ahead=along;if(-along<t.astern)t.astern=-along;
    speedAt(q);t.hull+=q.jn;t.work+=q.jn*Math.max(0,-(q.vn+VX*q.nx+VY*q.ny+VZ*q.nz)/2);
    if(q.jn>t.most){
     t.most=q.jn;const f=rx*b.ct+ry*b.st,r=rx*b.st-ry*b.ct,vx=b.vx,vy=b.vy;
@@ -1209,8 +1223,42 @@ function dig(b,t,h){
  else if(r.dug===1)r.sat=Math.max(0,r.sat-since);
  r.dug=1-clamp((r.sat-DUG.wait)/DUG.loosen,0,1);
 }
+// Caught between two things by her pole, a wing or a foil, a boat without an engine
+// has no wind that takes her out. When she has lain so for a while with her sails
+// up, the crew lift the pole clear, take hold of what she hangs on and walk her
+// along it, ahead or astern, whichever way is open. A foiler is too heavy for
+// that. Her chase boat takes her in tow. `share` is how much of the forces cancel
+// out: none when she only lies against a quay. `each`: newtons from each of the
+// crew. `tow`: the pull of the chase boat as a share of her weight.
+// The wind can hold her on a shore too. Then a light boat is waded out by her stem,
+// until the water inshore of her reaches their chests, and she has room to bear away. `aground`: the
+// most she makes along the shore while she still counts as held by it.
+const HANDS={share:.12,still:.2,wait:5,work:10,each:400,tow:.35,pace:.7,light:350,aground:.8,chest:1.25};
+const working=(s,r)=>s.time<r.haulTill&&r.haulTill-s.time<=HANDS.work;
+function handless(s,c){
+ const g=s.gear;return c.kind==='motor'&&!c.sailboard||root.SailingGear?.has(c.id,'engine')||s.capsized||s.recovering||s.crewOut||s.tow||g?.berth||g?.mooring||g?.anchor||c.sailboard&&!afoot(s)||s.sailSet&&Math.max(s.sailSet.main,s.sailSet.jib)<.5;
+}
+// She has been held fast so long that someone takes hold. Which way is out?
+function haul(b,t){
+ const s=b.s,c=b.c,r=b.rec,big=c.kind==='foiler',since=s.time-r.caughtAt;r.caughtAt=s.time;
+ if(working(s,r)||handless(s,c)||!(since>=0&&since<2)){r.caught=0;return;}
+ const out=Math.hypot(t.ox,t.oy),ashore=out>0&&(big||c.mass<HANDS.light),way=Math.hypot(b.vx,b.vy);
+ const held=ashore?way<HANDS.aground&&b.vx*t.ox+b.vy*t.oy<HANDS.still*out:t.hull-Math.hypot(t.nx,t.ny,t.nz)>HANDS.share*t.hull&&way<HANDS.still;
+ r.caught=Math.max(0,r.caught+(held?since:-since));if(r.caught<HANDS.wait)return;
+ r.caught=0;r.haulTill=s.time+HANDS.work;
+ // Off a shore the way out is straight away from it, else along her own length.
+ r.way=ashore?0:t.astern>=t.ahead?-1:1;if(ashore){r.outX=t.ox/out;r.outY=t.oy/out;}
+}
+// The pull itself, among the other forces on her.
+function pulled(s,c,r,out){
+ const reach=.45*c.length;
+ if(handless(s,c)||!r.way&&c.kind!=='foiler'&&-world().floorAt(s.x-reach*r.outX,s.y-reach*r.outY)>HANDS.chest){r.haulTill=-1;return;}
+ const ct=Math.cos(s.theta),st=Math.sin(s.theta),x=r.way?r.way*ct:r.outX,y=r.way?r.way*st:r.outY,made=x*s.vx+y*s.vy;
+ const pull=(c.kind==='foiler'?HANDS.tow*c.mass*9.81:HANDS.each*c.crewMass/80)*clamp((HANDS.pace-made)/.2,0,1);
+ out.fx+=pull*x;out.fy+=pull*y;out.hauled=true;if(!r.way)out.yaw+=pull*.4*c.length*(ct*y-st*x);
+}
 function tell(b,h){
- const t=tally.get(b);if(!t)return;tally.delete(b);if(!b.s)return;jar(b,t);rock(b,t,h);dig(b,t,h);
+ const t=tally.get(b);if(!t)return;tally.delete(b);if(!b.s)return;const r=b.rec,since=b.s.time-r.stoodAt;r.stood=since>=0&&since<LEAN.gone?Math.min(r.stood+since,LEAN.after):0;r.stoodAt=b.s.time;jar(b,t);rock(b,t,h);dig(b,t,h);haul(b,t);
  const s=b.s,c=b.c,g=s.ground||(s.ground={fx:0,fy:0,fz:0,yaw:0,roll:0,pitch:0,contact:false,depth:0,distance:0,peak:0,part:null,point:null}),fx=t.x/h,fy=t.y/h;
  // Moments about her origin, as the other forces are given.
  const mf=(t.mx*b.ct+t.my*b.st)/h,mr=(t.mx*b.st-t.my*b.ct)/h,mz=t.mz/h;
