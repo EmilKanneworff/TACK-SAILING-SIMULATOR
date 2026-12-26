@@ -2831,16 +2831,22 @@ function updateCruiserSail(s,controls,env,c,dt){
  // A sail whose sheet has to be let run again and again is too much for her.
  const pressed=profile.maxHeel&&Math.abs(wrap(s.heel))>profile.maxHeel*DEG||sp.run>0;
  const unsafe=tooStrong||pressed||angle<profile.close*DEG||trueSpeed<.4;
- sp.unsafe=easy&&holding?(unsafe?(sp.unsafe||0)+dt:Math.max(0,(sp.unsafe||0)-2*dt)):0;
+ // A crew laid over again and again takes it down, even if she comes up for a
+ // moment between the waves: the count forgets at the rate it grows.
+ sp.unsafe=easy&&holding?(unsafe?(sp.unsafe||0)+dt:Math.max(0,(sp.unsafe||0)-dt)):0;
  if(sp.unsafe>=4)sp.dousing=true;
  sp.requested=Boolean(wantedHere&&!sp.dousing&&(!easy||holding||!wait));
  sp.selected=selected;
  sp.waitingFor=easy&&wantedHere&&!sp.requested?wait:null;
  sp.hoist=move(sp.hoist,sp.requested?1:0,dt/(c.extraHoistSeconds??4));
 
- // The asymmetric sails set to leeward, with a deadband on a dead run.
+ // The asymmetric sails set to leeward, with a deadband on a dead run. Once
+ // set, a gennaker goes over only when the wind has been clearly on the other
+ // side for more than half a second: where the sail flies, the roll and pitch
+ // of a light boat in waves swing the wind across for a moment, and the sail
+ // used to flip with it for a frame or two.
  if(speed>.5&&Math.abs(Math.sin(awa))>.08){
-  if(asymmetric)sp.side=-Math.sign(awa);
+  if(asymmetric){const lee=-Math.sign(awa);sp.other=lee!==sp.side&&Math.abs(Math.sin(awa))>.25?(sp.other||0)+dt:0;if(lee!==sp.side&&(wasDown||sp.other>.6)){sp.side=lee;sp.other=0;}}
   else if(angle>100*DEG&&angle<165*DEG)sp.side=Math.sign(awa);
  }
  if(wasDown&&asymmetric)sp.sideBlend=sp.side;
