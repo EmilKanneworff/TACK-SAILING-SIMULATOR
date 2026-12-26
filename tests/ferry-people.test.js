@@ -67,6 +67,33 @@ for(const id of ['faaborg-havn','dyreborg-havn','bjorno-havn'])test('passengers 
   expect(result.jump).toBeLessThan(.06);expect(result.sunk).toBeLessThan(.06);expect(result.wet).toBe(0);expect(result.left).toBe(0);
 });
 
+for(const id of ['faaborg-havn','bjorno-havn'])test('nobody walks out over the water after her when she leaves in the middle of boarding at '+id,async({page})=>{
+  test.setTimeout(180000);await page.goto(game);await page.waitForFunction(()=>window.SAILING_GAME);await page.evaluate(alongside);
+  const result=await page.evaluate(id=>{
+    const {s,actor,step,folk,done}=visit(id,{passengers:0,trips:0,lastPort:'another'}),G=TackFerryPeople.GATE,p=new THREE.Vector3(),out={wet:0,walking:0,behind:0,aboard:0,stuck:0,left:0};
+    const inland=(x,y)=>SailingWorld.heightAt(x,y)>.9;let off=null;
+    for(let i=0;i<60*60;i++){
+      const t=i/60;
+      // She casts off while three or more are still on their way.
+      if(off==null&&s.motor?.passengers>=3&&folk().filter(q=>q.state==='in').length>=3){off=t;out.walking=folk().filter(q=>q.state==='in').length;}
+      if(off==null)step();else step({moor:false,ramp:false,throttle:.5,order:.5});
+      if(off==null||t<off+.02)continue;
+      actor.hull.updateMatrixWorld(true);const local=actor.hull.matrixWorld.clone().invert();
+      for(const q of folk()){
+        p.copy(q.at).applyMatrix4(local);const aboard=p.x>G.x-.1&&Math.abs(p.z)<2.1,onGate=p.x>G.x-2.1&&Math.abs(p.z)<1.2&&p.y>.2;
+        if(!aboard&&!onGate&&!inland(q.at.x,-q.at.z))out.wet++;
+      }
+      if(t>off+20&&folk().some(q=>q.state==='in'))out.stuck++;
+    }
+    out.behind=folk().filter(q=>q.state==='behind').length;out.aboard=folk().filter(q=>q.state==='there').length;out.left=s.motor.passengers;
+    done();return {...out,off};
+  },id);
+  console.log(id,JSON.stringify(result));
+  expect(result.off).not.toBeNull();expect(result.walking).toBeGreaterThanOrEqual(3);
+  expect(result.wet).toBe(0);expect(result.stuck).toBe(0);
+  expect(result.behind+result.aboard).toBe(result.left);
+});
+
 test('the gate rests on the quay, and one car leaves before the next backs on board',async({page})=>{
   test.setTimeout(240000);await page.goto(game);await page.waitForFunction(()=>window.SAILING_GAME);await page.evaluate(alongside);
   const result=await page.evaluate(()=>SailingFerry.berths().map(({id})=>{
