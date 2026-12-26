@@ -170,6 +170,7 @@ Vægt er fra [klassereglerne fra oktober 2026](https://www.sailing.org/wp-conten
 | Laser | [Day 2017, University of Strathclyde](https://strathprints.strath.ac.uk/59980/1/Day_OE_2017_Performance_prediction_for_sailing_dinghies.pdf) | Målt fart i 12 knob vind (Binns 2002, figur 3, 5 og 7) og beregnet fart |
 | Laser | [Semb m.fl. 2025, Applied Sciences](https://www.mdpi.com/2076-3417/15/15/8629) | 12 målte vendinger med en ILCA 7 i 9,2 m/s vind: fart, kurs og rorvinkel (tabel 2) |
 | Melges 32 | [ORC-data for 2024](https://github.com/jieter/orc-data), "Big Bang", ITA/ITA177M32 | Fart ved 8 vindstyrker og 8 vinkler |
+| Melges 32 | [ORC's målebrev for klassen, 2019](https://data.orc.org/public/od/2019/melg32.od.pdf), nr. 176M32 | Mål på mast, storsejl og fok, og samme slags farttabel |
 | Sun Odyssey 439 | [ORC-data for 2024](https://github.com/jieter/orc-data), "Alba", ESP/ESP10717_C | Det samme |
 | AC75 | [Wikipedia](https://en.wikipedia.org/wiki/AC75) og [Yachting World](https://www.yachtingworld.com/americas-cup/americas-cup-boats-7-things-you-might-not-know-about-the-ac75s-129881) | Rekord på 55,5 knob, omkring 40 knob på kryds i ca. 17 knob vind. Der findes ingen offentlig farttabel |
 | AC72 | [Wikipedia](https://en.wikipedia.org/wiki/AC72) | 44,15 knob i 15,8 knob vind, 47,57 knob i 21,8 knob vind, i snit 1,8 gange vindens fart |

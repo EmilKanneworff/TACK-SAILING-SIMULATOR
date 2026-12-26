@@ -74,6 +74,8 @@ Nærmeste rigtige båd er Melges 32. Tallene er fra målebrevet for "Big Bang" i
 | Vægt uden besætning | 1.714 kg | 1.714 kg | ✅ Rettet fra 1.960 kg |
 | Besætning | **4 personer, 320 kg** | 629 kg efter målebrevet, altså 7-8 personer | ⚠️ Men de fire hænger i trapez, hvilket Melges 32 ikke gør |
 | Sejl | 42,6 + 23,6 m² | 42,6 + 23,6 m² | ✅ Rettet fra 35 + 20 m² |
+| Storsejlets højde langs masten | 12,1 m | 13,43 m i [klassens målebrev](https://data.orc.org/public/od/2019/melg32.od.pdf) | ⚠️ Sejlet er bredere i toppen for at få samme størrelse |
+| Fokkens bredde ved skødet og ved kvart, halv og trekvart højde | 3,67, 2,69, 1,84 og 0,95 m | 3,53, 2,77, 1,94 og 1,04 m i [klassens målebrev](https://data.orc.org/public/od/2019/melg32.od.pdf) | ✅ Målt på dugen under sejl |
 | Gennaker | 103 m² | 125 m² i målebrevet. [Melges](https://melges.com/melges-32/) sælger 103 og 121 m² | ✅ Den mindste af de to, så dugen går fri af vandet |
 | Vandlinje til bølgeberegning (`referenceWaterline`) | – | – | ❓ Kølvandet gætter på 91 % af længden |
 
