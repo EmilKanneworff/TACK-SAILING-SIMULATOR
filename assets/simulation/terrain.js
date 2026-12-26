@@ -12,7 +12,10 @@ const smooth=t=>{const q=clamp(t,0,1);return q*q*(3-2*q);};
 // A single set of hand-drawn polygons drives rendering, map and collision.
 const DATA=g.ArchipelagoData;
 if(!DATA)throw Error('Øhavets lokale geodata mangler.');
-const ISLANDS=DATA.lands.map(i=>{const xs=i.points.map(p=>p.x),ys=i.points.map(p=>p.y);return {...i,minX:Math.min(...xs),maxX:Math.max(...xs),minY:Math.min(...ys),maxY:Math.max(...ys),cx:(Math.min(...xs)+Math.max(...xs))/2,cy:(Math.min(...ys)+Math.max(...ys))/2,rx:(Math.max(...xs)-Math.min(...xs))/2,ry:(Math.max(...ys)-Math.min(...ys))/2,phase:0};});
+const ISLANDS=DATA.lands.map(i=>{const xs=i.points.map(p=>p.x),ys=i.points.map(p=>p.y);return {...i,minX:Math.min(...xs),maxX:Math.max(...xs),minY:Math.min(...ys),maxY:Math.max(...ys),cx:(Math.min(...xs)+Math.max(...xs))/2,cy:(Math.min(...ys)+Math.max(...ys))/2,rx:(Math.max(...xs)-Math.min(...xs))/2,ry:(Math.max(...ys)-Math.min(...ys))/2,phase:0,sea:waveCoast(i)};});
+// Waves pass the mouth of a notch as if it were shut: a canal a few metres wide
+// lets no sea into the harbour.
+function waveCoast(i){const notch=(i.quays||[]).filter(q=>q[2]);return notch.length?i.points.filter((_,k)=>!notch.some(([from,to])=>k>from&&k<to)):i.points;}
 function radius(){return 1;}
 function seabedDepth(worldDistance){
  // Preserve the wider depth profile of the compressed archipelago.
@@ -261,7 +264,7 @@ for(const port of g.SeaChart?.ports||[]){
  // Nothing stands where the ferry lays her gate on the quay.
  const gate=(x,y)=>{if(!Number.isFinite(f?.quayX))return false;const c=Math.cos(f.heading),s=Math.sin(f.heading),u=x-f.quayX,v=y-f.quayY;return Math.abs(u*s-v*c)<1.6&&Math.abs(u*c+v*s)<3.2;};
  island?.points.forEach((p,i)=>{const q=island.points[(i+1)%island.points.length];area+=p.x*q.y-q.x*p.y;});
- for(const [from,to] of island?.quays||[])for(let i=from+1;i<=to;i++){
+ const moor=(from,to)=>{for(let i=from+1;i<=to;i++){
   let a=island.points[i-1],b=island.points[i];
   if(Math.hypot(a.x-cx,a.y-cy)>port.radius+12&&Math.hypot(b.x-cx,b.y-cy)>port.radius+12)continue;
   // Land lies to the left of a counter-clockwise outline.
@@ -270,6 +273,12 @@ for(const port of g.SeaChart?.ports||[]){
   const put=(run,out,height,what)=>{const x=a.x+dx*run/len-dy/len*out,y=a.y+dy*run/len+dx/len*out;if(run>=0&&run<len&&!g.SailingSlipway?.over(x,y)&&!gate(x,y))list.push({x,y,height,angle:Math.atan2(dy,dx),what});};
   for(let run=bollard-11;run<len;run+=11){put(run,.75,deck+.34,'bollard');for(const k of [1,2])put(run+k*11/3,.16,deck+.05,'ring');}
   bollard=len<bollard?bollard-len:(11-(len-bollard)%11);
+ }}
+ for(const [from,to,notch] of island?.quays||[]){
+  // A notch, the canal in Faaborg, is spaced as the straight edge across its
+  // mouth, so the bollards beyond it stand where they stood before it was cut.
+  if(notch){const a=island.points[from],b=island.points[to],len=Math.hypot(b.x-a.x,b.y-a.y),from0=bollard;moor(from,to);bollard=len<from0?from0-len:(11-(len-from0)%11);continue;}
+  moor(from,to);
  }
  if(Number.isFinite(f?.quayX))for(const side of [-1,1]){
   // On either side of her stern, as far as the quay reaches.

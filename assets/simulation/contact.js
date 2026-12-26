@@ -128,6 +128,8 @@ function build(){
    }
   }
   for(const boat of port.boats||[])lying(cx,cy,boat);
+  // A bridge deck over a canal: a hull goes under it, a mast does not.
+  for(const [a,b,u,v,half,low,high] of root.TackCanal?.bars[port.id]||[])bar('bridge','pier','timber',cx+a,cy+b,cx+u,cy+v,half,low,high);
   (port.piles||[]).forEach(([x,y],i)=>post('pile','pile','timber',cx+x,cy+y,.24*square,-8,1.4+hash(i)*.6));
   for(const [,x,y,color,height] of port.beacons||[])if(W.heightAt(x,y)<0){
    const half=!whole?.19:color==='leading'?.175:.35;post('beacon','beacon','steel',x,y,half*1.12,-20,whole?Math.max(1.2,height-1):Math.min(height,5.6));
