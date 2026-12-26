@@ -195,8 +195,8 @@
       }
       for(const b of this.panel.querySelectorAll('[data-hold]'))b.classList.toggle('input-active',this.held.has(b.dataset.hold));
       set(this.loadText,m.car?'1 bil om bord':m.passengers+' af 20 passagerer');
-      // Perkins M215C: idles near 650, and gives its 158 kW at 2500 rpm.
-      set(this.revsText,revs(Math.max(650,2500*Math.abs(shaft))));
+      // The same number as the engines are heard at. They idle near 650, and give full power at 2500.
+      const d=m.diesels;set(this.revsText,revs(d?(d[0].shown+d[1].shown)/2:Math.max(650,2500*Math.abs(shaft))));
       const F=global.SailingFerry,b=F.nearestBerth(state);
       set(this.berthText,m.moored?'Ved '+F.nameOf(m.moored)+(m.ramp<.98?' · rampen er oppe':''):this.destination(state,b));
     }
