@@ -10,7 +10,7 @@
   const straight=points=>x=>{let i=1;while(i<points.length-1&&x>points[i][0])i++;const [a,b]=[points[i-1],points[i]];return mix(a[1],b[1],clamp((x-a[0])/(b[0]-a[0]),0,1));};
   // Where the rider sits, holds on and stands. The bars turn about a post that
   // leans aft.
-  const HELM={x:-.08,hip:.60,foot:{x:.36,z:.335},grip:{x:.495,y:.900,z:.315},post:{x:.57,y:.79,lean:.42},turn:35*Math.PI/180};
+  const HELM={x:-.08,hip:.60,foot:{x:.36,z:.335},grip:{x:.495,y:.900,z:.315},post:{x:.57,y:.79,lean:.42},turn:35*Math.PI/180},PLACE={x:HELM.x,hip:HELM.hip,foot:{x:HELM.foot.x,y:.135,z:HELM.foot.z}};
 
   /* The lines of the deck as x, y, z: shoulder of the coloured band, its inner
      edge, the floor of the foot wells, the foot of the body and its shoulder. */
@@ -421,7 +421,7 @@
     scene.buildSailor();const person=scene.person;scene.helmPerson=person;if(person.cap)dress(T,person);
     const lamps=[['#3dff8b',1],['#ff4030',-1]].map(([color,side])=>{const mesh=scene.mesh(new T.SphereGeometry(.014,8,6),new T.MeshBasicMaterial({color}),scene.hull);mesh.position.set(1.02,.572,side*.258);mesh.visible=false;return mesh;});
     const effects=new global.TackFastWater(scene);
-    scene.craft={loose:{D,gloss,carbon,mats},bars:bar,jet,meter,lamps,person,ride:new Ride(),effects,helm:null,time:null,trim:null,bucket:null,top:1.0,seat:null,off:null,hand:[new T.Vector3(),new T.Vector3()],along:[P3(0,0,1),P3(0,0,-1)],grips:grips(scene,lamps),detach:()=>effects.dispose()};
+    scene.craft={loose:{D,gloss,carbon,mats},bars:bar,jet,meter,lamps,person,ride:new Ride(),rider:new global.TackJetRider(),effects,helm:null,time:null,trim:null,bucket:null,top:1.0,seat:null,off:null,hand:[new T.Vector3(),new T.Vector3()],along:[P3(0,0,1),P3(0,0,-1)],grips:grips(scene,lamps),detach:()=>effects.dispose()};
     scene.boatRoot.userData.ferry=scene.craft;
   }
   // Where to take hold of her when a part is pressed. See part-grips.js.
@@ -434,7 +434,7 @@
 
   const P3=(x,y,z)=>({x,y,z}),lerp=(a,b,t)=>P3(mix(a.x,b.x,t),mix(a.y,b.y,t),mix(a.z,b.z,t)),pairs=(a,b,t)=>[lerp(a[0],b[0],t),lerp(a[1],b[1],t)];
   // Between two postures: hips, the way the back points, feet and hands.
-  const blend=(a,b,t)=>({pelvis:lerp(a.pelvis,b.pelvis,t),up:lerp(a.up,b.up,t),elbow:lerp(a.elbow,b.elbow,t),feet:pairs(a.feet,b.feet,t),hands:pairs(a.hands,b.hands,t),knees:pairs(a.knees,b.knees,t),bow:mix(a.bow,b.bow,t),twist:mix(a.twist||0,b.twist||0,t),down:mix(a.down,b.down,t),yaw:mix(a.yaw,b.yaw,t)});
+  const blend=(a,b,t)=>({pelvis:lerp(a.pelvis,b.pelvis,t),up:lerp(a.up,b.up,t),elbow:lerp(a.elbow,b.elbow,t),feet:pairs(a.feet,b.feet,t),hands:pairs(a.hands,b.hands,t),knees:pairs(a.knees,b.knees,t),bow:mix(a.bow,b.bow,t),twist:mix(a.twist||0,b.twist||0,t),down:mix(a.down,b.down,t),yaw:mix(a.yaw,b.yaw,t),roll:mix(a.roll||0,b.roll||0,t),spread:mix(a.spread??.55,b.spread??.55,t)});
   /* The shoulders turn some of the way with the bars. When a hand still cannot
      reach its grip, the chest goes after it, and the hips a little too. */
   function reach(q){
@@ -447,19 +447,20 @@
     return q;
   }
   function put(scene,f,q,knuckles){
-    const l=Math.hypot(q.up.x,q.up.y,q.up.z)||1,joint=global.SailingBoats.jointBetween,twist=q.twist||0,pose=f.pose=body({pelvis:q.pelvis,up:P3(q.up.x/l,q.up.y/l,q.up.z/l),feet:q.feet,hands:q.hands,bow:q.bow,lookDown:q.down,lookYaw:q.yaw,elbow:q.elbow,spread:.55});
-    pose.knees=pose.hips.map((p,i)=>joint(p,pose.feet[i],.47,.47,q.knees[i]));pose.knuckles=knuckles;
-    if(twist){const c=Math.cos(twist),n=Math.sin(twist);pose.facing=twist;for(let i=0;i<2;i++){const side=i?-1:1,a=pose.shoulders[i]=P3(pose.chest.x-.02*c+side*.19*n,pose.chest.y-.045,pose.chest.z+.02*n+side*.19*c),b=q.hands[i],d=Math.hypot(b.x-a.x,b.y-a.y,b.z-a.z);pose.hands[i]=d>.625?lerp(a,b,.625/d):b;pose.elbows[i]=joint(a,pose.hands[i],.32,.31,P3(q.elbow.x,q.elbow.y,q.elbow.z+side*.55));}}
+    const l=Math.hypot(q.up.x,q.up.y,q.up.z)||1,joint=global.SailingBoats.jointBetween,twist=q.twist||0,spread=q.spread??.55,pose=f.pose=body({pelvis:q.pelvis,up:P3(q.up.x/l,q.up.y/l,q.up.z/l),feet:q.feet,hands:q.hands,bow:q.bow,lookDown:q.down,lookYaw:q.yaw,elbow:q.elbow,spread});
+    pose.knees=pose.hips.map((p,i)=>joint(p,pose.feet[i],.47,.47,q.knees[i]));pose.knuckles=knuckles&&q.free?[knuckles[0],null]:knuckles;pose.horizonRoll=q.roll||0;
+    if(twist){const c=Math.cos(twist),n=Math.sin(twist);pose.facing=twist;for(let i=0;i<2;i++){const side=i?-1:1,a=pose.shoulders[i]=P3(pose.chest.x-.02*c+side*.19*n,pose.chest.y-.045,pose.chest.z+.02*n+side*.19*c),b=q.hands[i],d=Math.hypot(b.x-a.x,b.y-a.y,b.z-a.z);pose.hands[i]=d>.625?lerp(a,b,.625/d):b;pose.elbows[i]=joint(a,pose.hands[i],.32,.31,P3(q.elbow.x,q.elbow.y,q.elbow.z+side*spread));}}
     scene.posePerson(f.person,pose);for(const foot of f.person.feet)foot.rotation.y=0;
   }
-  /* In the saddle. The hips slide across the seat into the turn, the back leans
-     on after them, the inner knee opens and the outer one grips the side. */
+  /* In the saddle, or standing over it: see jetski-rider.js. */
   function seated(scene,f,s,m){
-    const ride=f.ride.step(s,scene.P.axes(s.theta)),up=upright(scene.T,ride,scene.hull,.7),r=m.rider||{},z=r.z||0,rise=r.rise||0,aside=Math.abs(z),give=clamp(ride.sink*.25,-.018,.05),{group,turn,hold}=f.bars,foot=HELM.foot;
+    const ride=f.ride.step(s,scene.P.axes(s.theta)),up=upright(scene.T,ride,scene.hull,.7),{group,turn,hold}=f.bars;
     group.updateMatrix();turn.updateMatrix();
     const hands=hold.map((p,i)=>{const v=f.hand[i].copy(p).applyMatrix4(turn.matrix).applyMatrix4(group.matrix);return P3(v.x,v.y,v.z);});
-    return reach({hands,twist:turn.rotation.y*.6,pelvis:P3(HELM.x+(r.x||0)*.8-rise*.25,HELM.hip+rise+give-Math.max(0,aside-.08)*.32,z*.74),up:P3(up.x,up.y,up.z+z*1.05),feet:[P3(foot.x,.135,foot.z),P3(foot.x,.135,-foot.z)],
-      knees:[1,-1].map(k=>P3(1,.55,k*(.42+1.5*Math.max(0,k*z)-.5*Math.max(0,-k*z)))),elbow:P3(-.35,-.55,0),bow:.10+rise*1.5+.6*Math.max(0,r.x||0)+.15*aside,down:.10,yaw:clamp((s.angularVelocity??s.yawRate??0)*.35,-.45,.45)});
+    const q=f.rider.step(s,m,ride,f.helm).pose(s,m,PLACE,up,hands,turn.rotation.y*.6);
+    // The head keeps some of the horizon while the body leans in.
+    q.roll=clamp(-.45*((s.heel||0)+Math.atan2(q.up.z,q.up.y)),-.45,.45);
+    return reach(q);
   }
   const KNEES=[P3(1,.2,.25),P3(1,.2,-.25)];
   // Swimming, with the hips as origin: chest down, the arms by turns, the legs
@@ -487,7 +488,10 @@
     // From where the splash was, astern and round to the middle of the stern.
     const u=smooth(.95,start,away),w=1-u,A=[o.hips.x-.35,1.62*side],B=[-1.75,1.72*side],C=[-3.35,0],E=[-2.55,0],at=k=>w*w*w*A[k]+3*w*w*u*B[k]+3*w*u*u*C[k]+u*u*u*E[k],slope=k=>w*w*(B[k]-A[k])+2*w*u*(C[k]-B[k])+u*u*(E[k]-C[k]);
     let angle=Math.atan2(-slope(1)*side,slope(0));if(angle<-.6)angle+=Math.PI*2;
-    const fall=clamp(away/.55,0,1),x=mix(o.hips.x,at(0),fall),z=mix(o.hips.z,at(1),fall),level=scene.P.waveHeightAt(s.x+x*axes.fx+z*axes.rx,s.y+x*axes.fy+z*axes.ry,s.time,env)-s.heave;
+    const fall=clamp(away/.55,0,1);let x=mix(o.hips.x,at(0),fall),z=mix(o.hips.z,at(1),fall);
+    // Beside a quay or a pile the swimmer keeps clear of it.
+    const dry=global.SailingContact?.wade(s.x+x*axes.fx+z*axes.rx,s.y+x*axes.fy+z*axes.ry);if(dry){const u=dry.x-s.x,v=dry.y-s.y;x=mix(x,u*axes.fx+v*axes.fy,fall*fall);z=mix(z,u*axes.rx+v*axes.ry,fall*fall);}
+    const level=scene.P.waveHeightAt(s.x+x*axes.fx+z*axes.rx,s.y+x*axes.fy+z*axes.ry,s.time,env)-s.heave;
     const way=smooth(.9,1.5,away)*(1-smooth(start-.5,start,away)),wet=smooth(.75,1.25,away),rest=mix(-.50,-.24,way)+.025*Math.sin(s.time*3.1);
     // Under where the splash is, and up again with the vest.
     const y=fall<1?mix(o.hips.y,level-.30,fall*fall)+.88*fall*(1-fall):level+rest-.55*Math.exp(-(((away-.80)/.20)**2))*smooth(.55,.70,away)+(-.30-rest)*(1-smooth(.55,.80,away));

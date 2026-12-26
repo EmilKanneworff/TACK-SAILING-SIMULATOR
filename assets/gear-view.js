@@ -138,8 +138,8 @@
         if(!mesh.visible||distance>260&&item.placed)continue;
         item.placed=true;
         const fast=buoy.id===held,wind=s.wind||{};
-        const run=this.scene.dragFloat(item,buoy.x,buoy.y,distance,s.time,fast?0:.7);
-        mesh.position.set(buoy.x+run.offX,this.scene.P.waveHeightAt(buoy.x,buoy.y,s.time,env)-(fast?.10:0),-buoy.y-run.offY);
+        const run=this.scene.dragFloat(item,buoy.x,buoy.y,distance,s.time,fast?0:.7,s,buoy.id);
+        mesh.position.set(buoy.x+run.offX,this.scene.P.waveHeightAt(buoy.x,buoy.y,s.time,env)-(fast?.10:0)-run.dip,-buoy.y-run.offY);
         // The pick-up line streams to leeward; a moored boat pulls the buoy.
         mesh.rotation.set(.10*Math.sin(s.time*1.3+buoy.x),fast?Math.atan2(s.y-buoy.y,s.x-buoy.x):Math.atan2(wind.vy||0,wind.vx||1),.08*Math.sin(s.time*1.7+buoy.y));
       }
@@ -170,6 +170,7 @@
       if(this.has.has('vang')&&scene.vang)this.buildVang();
       if(this.has.has('traveller')&&scene.mainSheet)this.buildTraveller();
       if(this.has.has('fenders'))this.buildFenders();
+      if(global.SailingGear.ENGINE[m.id]?.bow)this.thruster=new global.TackBowThruster(scene,global.SailingGear.ENGINE[m.id].bow);
       if(scene.jibMesh&&scene.forestay&&!scene.isCat)this.buildRoll();
       for(const sail of SAILS){const mesh=this.sail(sail);if(mesh)this.materials[sail]=[mesh.material];}
     }
@@ -259,6 +260,7 @@
       if(this.car)this.updateTraveller(gear);
       if(this.has.has('preventer'))this.updatePreventer(s,gear,step);
       if(this.fenders)this.updateFenders(gear,step);
+      this.thruster?.update(s.gear?.engine,step);
       if(this.scratches||s.touch?.marks.length)(this.scratches||=new global.TackKnocks.Scratches(this.scene)).update(s);
       if(this.roll)this.updateRoll(s,gear);
       if(this.anchor)this.updateAnchor(gear,s,env);
@@ -474,7 +476,7 @@
     if(!s?.gear||!G||s.boatId==='ferry'||!G.list(s.boatId).includes('engine'))return null;
     const e=G.read(s,env).engine;
     if(!(e?.rpm>50))return null;
-    voice.time=s.time;Object.assign(voice.motor,{shaft:shaftOf(e),throttle:e.order||0,thrust:(e.thrust||0)*3});
+    voice.time=s.time;Object.assign(voice.motor,{shaft:shaftOf(e),throttle:e.order||0,thrust:(e.thrust||0)*3,bow:e.bow});
     return voice;
   }
 

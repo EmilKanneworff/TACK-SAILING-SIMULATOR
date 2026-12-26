@@ -18,6 +18,7 @@ const profiles={
   jetski:{wake:.60,wave:.10,spacing:.34,life:20,response:.12,beside:.65},
   mahogni:{wake:.78,wave:.15,spacing:.52,life:28,response:.20,beside:.35},
   windsurfer:{wake:.34,wave:.055,spacing:.26,life:14,response:.12,beside:.45},
+  skiff:{wake:.50,wave:.085,spacing:.36,life:22,response:.11},
   ac75:{wake:.46,wave:.15,spacing:.67,life:22,response:.23},
   ac72:{wake:.42,wave:.12,spacing:.67,life:20,response:.20}
 };
@@ -145,7 +146,12 @@ class HullWater {
           hullSurface:wet.surface,hullResolution:wet.resolution,hullSurfaceBounds:wet.bounds,hullSurfaceBasis:wet.basis,hullSeaDatum:wet.datum,hullSurfaceSampled:wet.sampled,hullWetLine:wet.wetLine,hullFrame:wet.frame,hullLength:wet.hull,
           hullSunDir:sea.sunDir,hullSunTint:sea.sunTint,hullSunStrength:sea.sunStrength,hullTime:sea.time,hullDetail:sea.waterDetail,hullRipples:sea.rippleNormals});
         shader.vertexShader='varying vec3 contactWorld;\n'+shader.vertexShader.replace('#include <project_vertex>',
-          '#include <project_vertex>\ncontactWorld=(modelMatrix*vec4(transformed,1.)).xyz;');
+          `#include <project_vertex>
+          vec4 contactAt=vec4(transformed,1.);
+          #ifdef USE_INSTANCING
+          contactAt=instanceMatrix*contactAt;
+          #endif
+          contactWorld=(modelMatrix*contactAt).xyz;`);
         shader.fragmentShader=`
           uniform vec4 hullWaterPlane,hullWetFilm,hullSurfaceBounds;
           uniform vec2 hullSurfaceBasis,hullResolution;
@@ -209,6 +215,7 @@ class HullWater {
       material.customProgramCacheKey=()=>'local-hull-water-film';
       material.needsUpdate=true;
     }
+    actor.drawPartsTogether?.(optical);
   }
 
   contactHeight(x,y){
@@ -603,7 +610,7 @@ class HullWater {
         const contact=makingWake&&(immersion>.025||planing>.1||churned>.1)&&current.speed>.48&&strength>.020
           ?{x:mix(corner.x,releaseX,forwardMix),y:mix(corner.y,releaseY,forwardMix),...current}:null;
         this.track(fx,key,contact,{
-          spacing:profile.spacing,width:beam*(.36+.05*pressure+(model.id==='laser'?0:.14*smooth(.42,.72,way/Math.sqrt(G*model.length)))),life:profile.life,strength,
+          spacing:profile.spacing,width:beam*((model.id==='laser'?.25:.36)+.05*pressure+(model.id==='laser'?0:.14*smooth(.42,.72,way/Math.sqrt(G*model.length)))),life:profile.life,strength,
           wakeHeight:wakeHeight*immersion,wakeSide:side,hollow:transom*(1-churned),boil,
           // The flat run of a dinghy leaves a strip of fine bubbles straight aft.
           // A keelboat has dark water there on a flat sea. Tossed about by the
@@ -627,7 +634,7 @@ class HullWater {
           const target=limit(Math.max(thrown,breaks*(model.id==='laser'?1-.62*fast:1)*smooth(-.7,-.1,hit.depth+height))),before=fx.strengths[key]??0;
           const strength=fx.strengths[key]=mix(before,target,1-Math.exp(-dt/.25));
           this.track(fx,key,makingWake&&strength>.04?{...hit,...flow(hit)}:null,
-            {spacing:profile.spacing,width:Math.min(beam*.10+2.6*height,beam*.24)*(1+.9*Math.max(fast,.6*strength)),life:profile.life*(model.id==='laser'?.25:.4),strength:strength*.9,wakeSide:side,bow:true,run:model.length*.20,throwOut:beam*(model.id==='laser'?.16:.32)*fast},s);
+            {spacing:profile.spacing,width:Math.min(beam*.10+2.6*height,beam*(model.id==='laser'?.13:.24))*(1+.9*Math.max(fast,.6*strength)),life:profile.life*(model.id==='laser'?.25:.4),strength:strength*.9,wakeSide:side,bow:true,run:model.length*.20,throwOut:beam*(model.id==='laser'?.06:.32)*fast},s);
         }
       }
       if(actor.isYacht&&!actor.isCat){

@@ -8,6 +8,8 @@
     for(const [k,v] of Object.entries(attributes))e.setAttribute(k,v);
     e.append(...children);return e;
   };
+  // New words go into the text that is there, which leaves the styles of the page alone.
+  const write=(e,text)=>{if(!e.firstChild)e.append('');if(e.firstChild.data!==text)e.firstChild.data=text;};
   // Each reading is its text, or its text and its name. Null leaves it out.
   const READINGS=[['Fart','speed'],['Vind','wind'],['Relativ vind','apparent'],['Kurs','heading'],['Krængning','heel'],['Skøde','work']];
   function reading(label,key){
@@ -15,7 +17,7 @@
     return {root,set(all){
       const given=all[key];root.hidden=given==null;if(given==null)return;
       const [text,title]=Array.isArray(given)?given:[given,label];
-      if(value.textContent!==text)value.textContent=text;if(name.textContent!==title)name.textContent=title;
+      write(value,text);write(name,title);
     }};
   }
   class SlimDock{

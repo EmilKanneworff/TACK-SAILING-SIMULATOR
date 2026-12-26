@@ -898,6 +898,7 @@ function advance(s,controls,env,h){
  }
  P.integrateMass(s,h,m.mass,m.cg,m.inertia,total.force,total,null,balance,
   {before:before.map(p=>({p})),points:m.moving.map(p=>({p,mass:p.mass})),oldBoomRate,boomInertia:c.boomInertia});
+ root.SailingContact?.move(s,c,h);
  if(s.foiling.controller)Object.assign(s.foiling.controller,{actualFoilVertical:water.vertical,actualFoilRoll:water.roll,actualFoilPitch:water.pitch,actualRollAcceleration:(s.heelRate-rollRate)/h,actualPitchAcceleration:(s.pitchRate-pitchRate)/h,actualVerticalAcceleration:total.force.z/m.mass,hullDamping:{...hull.rotationalDamping},hullContactFraction:hull.hullWetFraction});
  s.cockpitWet+=(smooth(.03,-.10,hull.coamingClearance)-s.cockpitWet)*(1-Math.exp(-h/(hull.coamingClearance<0?c.floodFillSeconds:c.floodDrainSeconds)));
  root.SailingRecovery.observe(s,c,hull);

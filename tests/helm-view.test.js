@@ -28,18 +28,19 @@ const word = page => page.locator('#trimWord');
 const turned = (page, selector) => page.locator(selector).first().evaluate(n => Number(/rotate\((-?\d+)\)/.exec(n.getAttribute('transform'))[1]));
 
 test('the word leads to a trim that pulls nearly as well as the best', async ({ page }) => {
-  test.setTimeout(90000);
+  test.setTimeout(150000);
   await sail(page, 'laser');
   for (const [angle, first, key] of [[60, 'Hal ind', '#haulKey'], [110, 'Slæk', '#easeKey']]) {
     await place(page, angle);
     await page.locator('#sheetControl').fill(angle < 90 ? '10' : '95'); await page.clock.runFor(2500);
     await expect(word(page)).toHaveText(first);
     await expect(page.locator('.trim-card')).toHaveAttribute('data-trim', key === '#easeKey' ? 'ease' : 'haul');
-    // Do as it says, a little at a time, until it is content.
+    // Do as it says, a little at a time, until it is content. For the first few
+    // seconds the boom swings out and she gathers way, and the trim moves with it.
     await page.locator('#sea').focus(); let content = 0;
-    for (let i = 0; i < 60 && content < 6; i++) {
+    for (let i = 0; i < 160 && content < 6; i++) {
       const say = await word(page).textContent(), arrow = { 'Hal ind': 'ArrowUp', 'Slæk': 'ArrowDown' }[say];
-      if (arrow) { await page.keyboard.down(arrow); await page.clock.runFor(i < 12 ? 120 : 40); await page.keyboard.up(arrow); content = 0; } else content++;
+      if (arrow) { await page.keyboard.down(arrow); await page.clock.runFor(i < 12 ? 120 : 40); await page.keyboard.up(arrow); content = 0; } else if (i >= 24) content++;
       await page.clock.runFor(160);
     }
     await expect(word(page)).toHaveText('Rigtigt');

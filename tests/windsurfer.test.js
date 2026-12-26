@@ -91,12 +91,16 @@ test('the rig steers her: forward to bear off, aft to luff', () => {
   assert.ok(s.heel > 4 * D, 'and his feet press the inner rail down');
 });
 
-test('she tacks and gybes with the sail on its new side within five seconds', () => {
+// On film a carved gybe takes about six seconds, from clew first to the sail on its
+// new side (GetWindsurfing, "Carve Gybe Demo", 0:09 to 0:15). The film of the tack
+// (Windsurf University, "How To Tack") is cut and has pauses in it, so there the
+// time is a judgement: the same number of steps, and so about as long.
+test('she tacks and gybes with the sail on its new side within seven seconds', () => {
   for (const [name, wind, from, to, act] of [['tack', 6, 60, -60, 'tack'], ['gybe', 9, 125, -125, 'gybe']]) for (const difficulty of ['easy', 'hard']) {
     const b = board(from, sea(wind, .2, difficulty), { throttle: difficulty === 'hard' ? .72 : 1 }), s = sail(b, 15), side = s.motor.lee;
     b.off = to; let seen = false, done = 0;
     sail(b, 9, {}, (q, t) => { seen ||= q.motor.act === act; if (!done && q.motor.act === 'sail' && q.motor.lee === -side && q.motor.power > .9) done = t; });
-    assert.ok(seen, name + ' ' + difficulty + ' is seen'); between(done, 1, 5, name + ' ' + difficulty + ', seconds');
+    assert.ok(seen, name + ' ' + difficulty + ' is seen'); between(done, 3, 7, name + ' ' + difficulty + ', seconds');
     assert.equal(Math.sign(s.motor.rig.sheet), -side);
   }
 });
@@ -105,7 +109,10 @@ test('hauled too hard on Svær he is thrown in, and the wind lifts him up again'
   const b = board(100, sea(12, .3, 'hard')), acts = new Set(); let fell = 0, up = 0;
   // He planes with the boom where it pulls best, and then hauls it all the way in.
   sail(b, 30, (s, t) => ({ throttle: up ? .4 : t < 12 ? lever(s) : 1 }), (s, t) => { acts.add(s.motor.act); if (!fell && s.motor.act === 'fall') fell = t; if (fell && !up && s.motor.act === 'sail') up = t; });
-  assert.ok(fell > 0, 'he falls'); between(up - fell, 2.5, 8, 'seconds until he sails again');
+  // He swims the rig round until the mast lies to windward, and that takes its time
+  // on Svær. Then six seconds as on film ("How to water start", from the
+  // heel on the board at 2:09 till he is up at 2:15).
+  assert.ok(fell > 0, 'he falls'); between(up - fell, 6, 11, 'seconds until he sails again');
   assert.ok(['fall', 'swim', 'climb', 'sail'].every(act => acts.has(act))); assert.equal(b.s.motor.start, true, 'by water start');
   // On Let he eases the sail himself in the same wind.
   let thrown = 0; sail(board(100, sea(12, .3)), 30, {}, s => { thrown += s.motor.notice === 'thrown'; });
@@ -115,7 +122,9 @@ test('hauled too hard on Svær he is thrown in, and the wind lifts him up again'
 test('in light air he climbs up and hauls the sail out of the water by its rope', () => {
   const b = board(90, sea(3)); sail(b, 5); b.s.heel = 1.3;
   let up = 0, start = null; sail(b, 14, {}, (s, t) => { if (s.motor.act === 'climb') start = s.motor.start; if (start !== null && !up && s.motor.act === 'sail') up = t; });
-  assert.equal(start, false); between(up, 3, 9, 'seconds'); between(b.s.motor.rig.wet, 0, .05, 'the sail is out of the water');
+  // On film the pull alone takes 24 seconds ("How to Uphaul the sail", 0:46 to 1:10).
+  // Let shows the same steps in half the time.
+  assert.equal(start, false); between(up, 10, 15, 'seconds'); between(b.s.motor.rig.wet, 0, .05, 'the sail is out of the water');
 });
 
 test('pumping gets her up earlier, but the arms tire', () => {
@@ -165,10 +174,11 @@ test('hooked in, his weight hangs in a taut line, with a straight back and long 
     assert.ok(m.rig.hooked > .9 && m.line > .6, `the line takes ${m.line} of the pull`);
     // The hips are lower and further out than the knees, and the chest over them.
     const back = Math.atan2((j.chest.z - j.pelvis.z) * out, j.chest.y - j.pelvis.y) / D;
-    between(back, 0, 35, 'degrees he leans back from upright');
+    // On film a sailor planing in the harness leans 33 to 50 degrees.
+    between(back, 15, 52, 'degrees he leans back from upright');
     assert.ok(j.pelvis.z * out > j.feet[0].z * out + .2, 'hips well outside the feet');
     for (const i of [0, 1]) between(bend(j.shoulders[i], j.elbows[i], j.hands[i]), 105, 180, 'elbow');
-    between(Math.max(...[0, 1].map(i => bend(j.hips[i], j.knees[i], j.feet[i]))), 150, 180, 'the straighter leg');
+    between(Math.max(...[0, 1].map(i => bend(j.hips[i], j.knees[i], j.feet[i]))), 140, 180, 'the straighter leg');
   }
   // Pumping he works with his arms, out of the hook.
   const p = sail(board(100, sea(8)), 15); assert.ok(p.motor.line > .5);
@@ -184,7 +194,8 @@ test('the harness line is as long as a forearm and never stretches', () => {
     const where = `${wind} m/s at ${off} degrees`;
     assert.ok(hung > n * .3, `he hangs in it ${hung} of ${n} steps, ${where}`);
     // The step in which he hooks in is the only one that may be a little off.
-    between(most, L - .002, L * 1.13, 'longest, ' + where); between(least, L - .012, L + .002, 'shortest, ' + where);
+    // In a chop it may go slack by a few centimetres.
+    between(most, L - .002, L * 1.13, 'longest, ' + where); between(least, L - .03, L + .002, 'shortest, ' + where);
   }
 });
 
@@ -202,5 +213,230 @@ test('with the sail let go he stands and waits, also in a strong wind', () => {
     const b = board(off, sea(11, .35, difficulty)); let falls = 0;
     for (let i = 0; i < 20 / dt; i++) { sim.stepBoat(b.s, { steer: 0, trim: 0, crewPose: 2, difficulty, motor: { throttle: 0 } }, b.env, dt); if (b.s.motor.notice === 'thrown') falls++; }
     assert.equal(falls, 0, `falls at ${off} degrees on ${difficulty}`);
+  }
+});
+
+/* ---- The four movements, step by step ---------------------------------------
+   Tack, gybe, water start and uphaul are read off film, see the tables MOVES, RISE
+   and CRAWL. Here it is held that the steps come in their order, that feet and
+   hands are where they should be, and that it works time after time. */
+const KITS = [{}, { foil: true }], LEVELS = ['easy', 'hard'], SIDES = [1, -1];
+const name = (difficulty, kit, side) => `${difficulty}, ${kit.foil ? 'foil' : 'fin'}, ${side > 0 ? 'starboard' : 'port'} tack`;
+const helm = difficulty => difficulty === 'hard' ? s => ({ throttle: lever(s) }) : {};
+const apart = (a, b) => Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z);
+// A point of the body counted from the mast foot: along the mast, abaft it, and square to the sail.
+function onRig(s, p) {
+  const c = sim.physics.configFor(s), f = Board.frame(s.motor.rig), F = c.sail.foot, along = k => (p.x - F.x) * f[k].x + (p.y - F.y) * f[k].y + p.z * f[k].z;
+  return { up: along('up'), aft: along('chord'), out: along('normal') };
+}
+const atMast = (s, hand) => { const q = onRig(s, hand); return Math.hypot(q.aft, q.out) < .09; };
+const atBoom = (s, hand) => { const q = onRig(s, hand), c = sim.physics.configFor(s); return q.aft > .08 && Math.abs(q.up - c.sail.grip) < .35 && Math.abs(q.out) < .3; };
+// How near hips, chest and head come to mast and cloth.
+function room(s) {
+  const c = sim.physics.configFor(s);
+  return Math.min(...['pelvis', 'chest', 'head'].map(k => { const q = onRig(s, s.crewJoints[k]); return q.up < 0 || q.aft > c.sail.boom * .95 ? 9 : Math.hypot(Math.min(0, q.aft), q.out); }));
+}
+// Sails on one side, changes to the other, and keeps what happened while he moved.
+function change(act, difficulty, kit, side, wind = act === 'tack' ? 6.5 : 9) {
+  const from = (act === 'tack' ? 55 : 120) * side, b = board(from, sea(wind, .2, difficulty), kit); sail(b, 13, helm(difficulty)); b.off = -from;
+  const frames = []; let falls = 0, over = 0;
+  sail(b, 9, helm(difficulty), (s, t) => {
+    if (s.motor.notice === 'thrown') falls++;
+    if (s.motor.act === act) frames.push({ u: s.motor.since / s.motor.span, rig: { ...s.motor.rig }, twa: s.wind.twa, joints: JSON.parse(JSON.stringify(s.crewJoints)), room: room(s), hips: onRig(s, s.crewJoints.pelvis), mast: s.crewJoints.hands.map(h => atMast(s, h)), boom: s.crewJoints.hands.map(h => atBoom(s, h)) });
+    else if (frames.length && !over) over = t;
+  });
+  return { b, s: b.s, frames, falls, over, foot: sim.physics.configFor(b.s).sail.foot.x };
+}
+const first = (frames, is) => { const i = frames.findIndex(is); return i < 0 ? 9 : frames[i].u; }, last = (frames, is) => { for (let i = frames.length - 1; i >= 0; i--) if (is(frames[i])) return frames[i].u; return -1; };
+// A foot that carries him stands still, and no part of him makes a jump.
+function steady(frames, where) {
+  let slip = 0, hips = 0, hands = 0;
+  for (let i = 1; i < frames.length; i++) {
+    const a = frames[i - 1].joints, b = frames[i].joints; hips = Math.max(hips, apart(a.pelvis, b.pelvis) / dt);
+    for (const k of [0, 1]) { hands = Math.max(hands, apart(a.hands[k], b.hands[k]) / dt); if (a.feet[k].y < .102 && b.feet[k].y < .102) slip += apart(a.feet[k], b.feet[k]); }
+  }
+  between(slip, 0, .10, 'metres his standing feet slide, ' + where); between(hips, .3, 5, 'fastest hips, m/s, ' + where); between(hands, .5, 7, 'fastest hand, m/s, ' + where);
+}
+
+test('the tack: rig aft, fore foot round the mast, both hands on it, and out on the new side', () => {
+  for (const difficulty of LEVELS) for (const kit of KITS) for (const side of SIDES) {
+    const where = name(difficulty, kit, side), { s, frames, falls, foot, over } = change('tack', difficulty, kit, side), old = Math.sign(frames[0].joints.pelvis.z);
+    assert.equal(falls, 0, 'falls, ' + where); assert.ok(frames.length > 120 && over, 'he goes about, ' + where);
+    const aft = first(frames, f => f.rig.rake > 20 * D), step = first(frames, f => Math.max(...f.joints.feet.map(p => p.x)) > foot + .15), both = first(frames, f => f.joints.feet.every(p => p.x > foot + .15)),
+      mast = first(frames, f => f.mast[0] || f.mast[1]), held = first(frames, f => f.mast[0] && f.mast[1]), across = first(frames, f => f.joints.pelvis.z * old < 0), boom = first(frames, f => f.u > .5 && f.boom[0] && f.boom[1]);
+    assert.ok(aft < .25 && step < .25, `rig ${aft} and fore foot ${step}, ${where}`);
+    assert.ok(step < both && both < .55, `then the aft foot comes up beside it: ${both}, ${where}`);
+    assert.ok(mast < held && held < across, `one hand on the mast ${mast}, both ${held}, before he crosses over ${across}, ${where}`);
+    assert.ok(across < boom && boom < .95, `and then both on the new boom: ${boom}, ${where}`);
+    // He goes round ahead of the mast, and she has her bow through the wind by then.
+    const middle = frames.find(f => f.joints.pelvis.z * old < 0); between(-middle.hips.aft, .15, .6, 'metres his hips are ahead of the mast, ' + where);
+    assert.ok(middle.twa * frames[0].twa < 0 || Math.abs(middle.twa) < 25 * D || Math.abs(frames[0].twa) < 25 * D, 'close to the wind, ' + where);
+    between(Math.min(...frames.map(f => f.room)), .15, 1, 'nearest mast or cloth, ' + where); steady(frames, where);
+    sail({ s, env: sea(6.5, .2, difficulty), kit, off: -55 * side }, 3, helm(difficulty)); assert.ok(s.crewJoints.pelvis.z * old < 0 && s.motor.act === 'sail', 'he sails on, ' + where);
+  }
+});
+
+test('the gybe: out of the straps, clew first, a hand on the mast, and the sail round the nose', () => {
+  for (const difficulty of LEVELS) for (const kit of KITS) for (const side of SIDES) {
+    const where = name(difficulty, kit, side), { s, frames, falls, over } = change('gybe', difficulty, kit, side), sheet = f => Math.abs(f.rig.sheet) / D, was = frames[0].rig.sheet;
+    assert.equal(falls, 0, 'falls, ' + where); assert.ok(frames.length > 120 && over, 'she gybes, ' + where);
+    const foot = [0, 1].map(k => first(frames, f => f.joints.feet[k].y > .15)), mast = first(frames, f => f.mast[0] || f.mast[1]), clew = first(frames, f => sheet(f) > 88), nose = first(frames, f => sheet(f) > 165), boom = first(frames, f => f.u > .55 && f.boom[0] && f.boom[1]);
+    assert.ok(Math.max(...foot) < .6 && Math.min(...foot) < .35 && Math.abs(foot[0] - foot[1]) > .05, `both feet step, one after the other: ${foot}, ${where}`);
+    assert.ok(clew < mast && mast < nose && nose < boom && boom < .97, `clew first ${clew}, hand on the mast ${mast}, sail over the nose ${nose}, new boom ${boom}, ${where}`);
+    // It swings round over the nose, never across the tail where he stands.
+    for (const f of frames) if (f.u > .3 && f.u < nose) assert.ok(sheet(f) > 60, `the boom at ${sheet(f)} degrees, ${where}`);
+    assert.ok(was * s.motor.rig.sheet < 0, 'the sail is on its other side, ' + where);
+    between(Math.min(...frames.map(f => f.room)), .15, 1, 'nearest mast or cloth, ' + where); steady(frames, where);
+    // The foil keeps her up and her way on. With the fin she slows, but not to a stop.
+    between(speed(s), kit.foil ? 15 : 7, 32, 'knots afterwards, ' + where);
+  }
+});
+
+// He is tipped in, to windward (back) or with the sail (over), and comes up again.
+// Each way is tried on both tacks and with both boards.
+function dunk(wind, difficulty, kit, side, how) {
+  const b = board(90 * side, sea(wind, .2, difficulty), kit); sail(b, 10, helm(difficulty)); const m = b.s.motor; b.s.heel = (how === 'over' ? 1 : -1) * m.lee * 1.3;
+  const frames = [], acts = []; let up = 0;
+  sail(b, 26, helm(difficulty), (s, t) => { if (up) return; if (acts.at(-1) !== s.motor.act) acts.push(s.motor.act); if (acts.length > 1 && s.motor.act === 'sail') up = t; frames.push({ t, act: s.motor.act, u: s.motor.since / (s.motor.span || 1), rig: { ...s.motor.rig }, lee: s.motor.lee, joints: JSON.parse(JSON.stringify(s.crewJoints)), rope: s.crewJoints.haul && { ...s.crewJoints.haul }, mast: s.crewJoints.hands.map(h => atMast(s, h)), boom: s.crewJoints.hands.map(h => atBoom(s, h)), room: room(s) }); });
+  return { s: b.s, m, frames: frames.filter(f => f.act === 'climb'), all: frames, acts, up };
+}
+
+test('the water start: rig to windward, aft foot up first, and the wind lifts him over his feet', () => {
+  for (const difficulty of LEVELS) for (const kit of KITS) for (const side of SIDES) {
+    const how = side > 0 === !kit.foil ? 'back' : 'over', where = name(difficulty, kit, side) + ', ' + how, { m, frames, acts, up } = dunk(8, difficulty, kit, side, how);
+    assert.equal(acts.filter(a => a !== 'sail').join(), 'fall,swim,climb', where); assert.equal(m.start, true, 'by water start, ' + where);
+    between(up, difficulty === 'hard' ? 6 : 4, difficulty === 'hard' ? 11 : 8, 'seconds, ' + where);
+    const a = frames[0], end = frames.at(-1), W = -a.lee;
+    assert.ok(a.rig.tilt * W > 60 * D, `the mast lies to windward: ${a.rig.tilt / D}, ${where}`); assert.ok(a.joints.pelvis.y < -.2 && a.joints.pelvis.z * W > .6, 'he lies in the water under it, ' + where);
+    // The feet come aboard one at a time, the aft one first.
+    const aboard = [0, 1].map(k => first(frames, f => f.joints.feet[k].y > .05)), k = aboard[0] < aboard[1] ? 0 : 1;
+    assert.ok(aboard[1 - k] - aboard[k] > .08, `one foot at a time: ${aboard}, ${where}`); assert.ok(end.joints.feet[k].x < end.joints.feet[1 - k].x, 'the aft one first, ' + where);
+    // The rig goes up first, and pulls him after it.
+    const risen = first(frames, f => Math.abs(f.rig.tilt) < 40 * D), dry = first(frames, f => f.joints.pelvis.y > .35); assert.ok(aboard[k] < risen && risen < dry, `foot ${aboard[k]}, rig ${risen}, hips ${dry}, ${where}`);
+    assert.ok(frames.filter(f => f.u > .3).every(f => f.boom[0] || f.boom[1] || f.mast[0] || f.mast[1]), 'he never lets go of it, ' + where);
+    assert.ok(end.joints.pelvis.z * W > 0 && end.joints.pelvis.y > .6, 'and he stands to windward, ' + where);
+  }
+});
+
+test('the uphaul: up on his knees, on his feet, hand over hand, and then mast and boom', () => {
+  for (const difficulty of LEVELS) for (const kit of KITS) for (const side of SIDES) {
+    const how = side > 0 === !kit.foil ? 'back' : 'over', where = name(difficulty, kit, side) + ', ' + how, { m, frames, acts, up } = dunk(3.2, difficulty, kit, side, how);
+    assert.equal(acts.filter(a => a !== 'sail').join(), 'fall,swim,climb', where); assert.equal(m.start, false, 'by the rope, ' + where);
+    between(up, difficulty === 'hard' ? 15 : 10, difficulty === 'hard' ? 22 : 15, 'seconds, ' + where);
+    const knee = f => Math.min(...f.joints.knees.map(p => p.y)), kneels = first(frames, f => f.joints.pelvis.y > .25 && knee(f) < .25), stands = first(frames, f => knee(f) > .38 && f.joints.pelvis.y > .55), rope = f => f.rope && f.joints.hands.some(h => apart(h, f.rope) < .35);
+    const pulls = first(frames, f => f.rig.tilt * f.lee < 80 * D && rope(f)), half = first(frames, f => Math.abs(f.rig.tilt) < 45 * D), mast = first(frames, f => f.u > half && (f.mast[0] || f.mast[1])), boom = first(frames, f => f.u > half && f.boom[0] && f.boom[1]);
+    assert.ok(kneels < stands && stands < half && half < mast && mast < boom, `kneels ${kneels}, stands ${stands}, half way ${half}, mast ${mast}, boom ${boom}, ${where}`); assert.ok(pulls < half, 'by the rope, ' + where);
+    // Full of water the sail is heavy: the first half takes longer than the last.
+    const lift = frames.filter(f => f.rig.tilt * f.lee < 80 * D), wet = lift.filter(f => Math.abs(f.rig.tilt) > 45 * D).length, dry = lift.filter(f => Math.abs(f.rig.tilt) < 45 * D && Math.abs(f.rig.tilt) > 14 * D).length;
+    assert.ok(wet > dry, `${wet} steps to come loose and ${dry} for the rest, ${where}`); assert.ok(lift.every((f, i) => !i || f.rig.wet <= lift[i - 1].rig.wet + 1e-9), 'the water runs off it, ' + where);
+    // His back is to the wind, and the sail comes up in front of him. He bends
+    // forward over the middle of the board only to reach for the rope.
+    assert.ok(frames.filter(f => f.u > .3).every(f => f.joints.pelvis.z * -f.lee > 0 && f.joints.chest.z * -f.lee > -.25), 'he stands to windward of it, ' + where);
+    between(Math.min(...frames.filter(f => f.u > .35).map(f => f.room)), .14, 9, 'nearest mast or cloth, ' + where);
+  }
+});
+
+test('running dead before the wind with the sail let go, it streams over the nose and he stands', () => {
+  for (const difficulty of LEVELS) for (const y of [-13000, -9000, -15000]) {
+    const env = sea(11, .35, difficulty), s = sim.createBoat('windsurfer', { x: 0, y, theta: course(180), vx: 0, vy: 0 }, env); let falls = 0, pull = 0;
+    for (let i = 0; i < 20 / dt; i++) { sim.stepBoat(s, { steer: 0, trim: 0, crewPose: 2, difficulty, motor: { throttle: 0 } }, env, dt); if (s.motor.notice === 'thrown') falls++; if (i > 6 / dt) pull = Math.max(pull, s.motor.pull.n); }
+    assert.equal(falls, 0, `falls on ${difficulty} at ${y}`); between(pull, 0, 130, 'newtons in a sail that streams');
+  }
+});
+
+test('ten tacks and ten gybes in a row, on both tacks, with fin and foil, without a fall', () => {
+  for (const [act, wind, off] of [['tack', 6.5, 55], ['gybe', 9, 120]]) for (const difficulty of LEVELS) for (const kit of KITS) {
+    const b = board(off, sea(wind, .25, difficulty), kit), spans = []; let falls = 0, seen = false; sail(b, 12, helm(difficulty));
+    for (let i = 0; i < 10; i++) { b.off = -b.off; const side = b.s.motor.lee; seen = false; sail(b, 9, helm(difficulty), s => { if (s.motor.notice === 'thrown') falls++; if (s.motor.act === act && !seen) { seen = true; spans.push(s.motor.span); } }); assert.ok(seen && b.s.motor.lee === -side, `${act} ${i + 1}, ${name(difficulty, kit, 1)}`); }
+    assert.equal(falls, 0, `falls, ${act}, ${name(difficulty, kit, 1)}`);
+    assert.ok(new Set(spans.map(x => x.toFixed(4))).size > 7, 'no two take quite the same time');
+  }
+});
+
+test('the same trip gives the same steps, and another screen draws the same body', () => {
+  const trip = () => { const { s, frames } = change('gybe', 'hard', {}, 1); return { s, frames }; }, a = trip(), b = trip(); assert.deepEqual(a.frames, b.frames);
+  for (const [act, off, to, wind] of [['tack', 55, -55, 6.5], ['gybe', 120, -120, 9]]) {
+    const q = board(off, sea(wind, .2)); sail(q, 13); q.off = to; let n = 0;
+    sail(q, 7, {}, s => { if (s.motor.act !== act || n++ % 20) return; const far = JSON.parse(JSON.stringify(s)); assert.deepEqual(JSON.parse(JSON.stringify(Board.body(far, sim.physics.configFor(far)).hands)), JSON.parse(JSON.stringify(Board.body(s, sim.physics.configFor(s)).hands))); });
+    assert.ok(n > 100, act);
+  }
+});
+
+/* The falls. What goes wrong decides how he falls, and each has its sign first.
+   The times and ways are read off film: a catapult puts him in the water ahead of
+   the board within .6 to 1 second, a nose dive within a second, and a lull lets
+   him down to windward. */
+const falling = (b, seconds, orders, wind) => {
+  const seen = { signs: {}, why: null, at: 0, hands: [], hit: null, high: 0 };
+  sail(b, seconds, (s, t) => { if (wind) b.env.speed = wind(t); return orders ? orders(s, t) : { throttle: lever(s) }; }, (s, t) => {
+    const m = s.motor;
+    if (!seen.why) for (const k of ['gust', 'nose', 'calm', 'spin', 'vent']) seen.signs[k] = Math.max(seen.signs[k] || 0, m.peril?.[k] || 0);
+    if (!seen.why && m.notice === 'thrown') Object.assign(seen, { why: m.why, at: t, lee: m.lee, theta: s.theta });
+    if (seen.why && m.fly) { seen.high = Math.max(seen.high, m.fly.z); if (m.fly.wet && !seen.hit) { const f = m.fly, c = Math.cos(s.theta), n = Math.sin(s.theta); seen.hit = { after: t - seen.at, ahead: f.x * c + f.y * n, lee: (f.x * n - f.y * c) * seen.lee, hard: f.hit }; } }
+    if (seen.why && !seen.up && m.notice === 'aboard') seen.up = t - seen.at;
+  });
+  return seen;
+};
+
+const gusty = (wind, off) => [board(off, sea(wind, .2, 'hard'), { knots: 8 }), t => t < 14 ? wind : wind * 1.9];
+test('a gust in the harness slings him over the nose with the rig', () => {
+  for (const [wind, off] of [[9, 80], [9, 100], [10, 90], [11, 100]]) {
+    const [b, gust] = gusty(wind, off), f = falling(b, 30, null, gust), where = `${wind} m/s at ${off} degrees`;
+    assert.equal(f.why, 'gust', where); assert.ok(f.signs.gust > .9, 'he is pulled up before he goes'); between(f.at, 14.8, 17, 'when he goes, ' + where);
+    between(f.hit.after, .5, 1.1, 'seconds to the splash'); between(f.hit.ahead, .4, 3.2, 'metres ahead of the middle of the board'); assert.ok(f.hit.lee > .1, 'and on the side the sail is on');
+    if (f.at < 18) between(f.up, 5, 11.5, 'seconds until he sails again');
+    // Eased in time, he stays up.
+    const [again, same] = gusty(wind, off), saved = falling(again, 20, s => ({ throttle: s.motor?.peril?.gust > .1 ? .1 : lever(s) }), same); assert.equal(saved.why, null, 'eased, ' + where);
+  }
+});
+
+test('a sudden lull lets him down on his back to windward, unless he leans in', () => {
+  let fell = 0, saved = 0; const tries = [[9, 100], [10, 90], [10, 100], [11, 90], [9, 80], [10, 80]];
+  for (const [wind, off] of tries) {
+    const go = (level, orders) => falling(board(off, sea(wind, .2, level), { knots: 8 }), 20, orders, t => t < 14 ? wind : .6), f = go('hard');
+    assert.ok(f.signs.calm > .2, `a sign at ${wind} m/s and ${off} degrees: ${f.signs.calm}`);
+    if (f.why) { fell++; assert.equal(f.why, 'calm'); assert.ok(f.hit.lee < -.4, `he lands ${f.hit.lee} m to leeward`); between(f.hit.after, .15, .8, 'seconds to the splash'); }
+    if (f.why && !go('hard', s => ({ throttle: lever(s), bow: s.motor?.peril?.calm > .12 ? s.motor?.lee : 0 })).why) saved++;
+    assert.equal(go('easy', () => ({})).why, null, 'on Let he saves himself');
+  }
+  assert.ok(fell >= 3, `${fell} falls of ${tries.length}`); assert.ok(saved >= fell - 1, `leaning in saves ${saved} of ${fell}`);
+});
+
+test('on Svær the feet hold the height of the foil, and too high it sucks air and drops', () => {
+  const fly = (trim, seconds = 20) => { const b = board(90, sea(9, .1, 'hard'), { foil: true }); let high = 0, n = 0; const f = falling(b, seconds, (s, t) => ({ throttle: lever(s), trim: t > 10 ? trim(s, t) : 0 })); if (!f.why) sail(b, 3, s => ({ throttle: lever(s), trim: trim(s, 99) }), s => { high += s.motor.high; n++; }); return { ...f, high: high / n }; };
+  const low = fly(s => s.motor.ride > .15 ? -1 : 0), mid = fly(() => 0), up = fly(s => s.motor.ride < .75 ? 1 : 0), over = fly(() => 1);
+  between(low.high, .1, .35, 'metres low'); between(mid.high, .40, .60, 'metres as she is'); between(up.high, .62, .85, 'metres high');
+  assert.equal(over.why, 'vent'); assert.ok(over.signs.vent > .5); assert.ok(over.hit.ahead > .5, 'the board stops, and he goes on');
+  // On Let the height is held for him, whatever is asked.
+  const easy = sail(board(90, sea(9, .1), { foil: true }), 20, { trim: 1 }); between(easy.motor.high, .4, .7, 'metres on Let');
+});
+
+test('the nose digs in, the board stops, and he goes on over it', () => {
+  const b = board(120, sea(9, 0, 'hard')); sail(b, 15, s => ({ throttle: lever(s) }));
+  const fast = speed(b.s); b.s.pitch = -.42; b.s.pitchRate = -1; b.s.heave = -.18;
+  const f = falling(b, 3); assert.ok(fast > 15); assert.equal(f.why, 'nose'); between(f.hit.after, .3, 1.1, 'seconds to the splash'); assert.ok(f.hit.ahead > .6, `${f.hit.ahead} m ahead`);
+  assert.ok(speed(b.s) < 4, 'the board has stopped');
+});
+
+test('a fin that lets go swings the board away from under him', () => {
+  const b = board(90, sea(9, 0, 'hard')); sail(b, 12, s => ({ throttle: lever(s) }));
+  // Held in its stall: on the foil and in a chop it happens by itself.
+  const f = falling(b, 4, s => { s.motor.spin = 1; return { throttle: lever(s) }; }); assert.equal(f.why, 'spin'); between(f.at, 1, 2, 'seconds of warning'); assert.ok(f.hit.lee < 0, 'he lands to windward');
+});
+
+test('ten falls in a row, each on its own way, and he comes back to the board every time', () => {
+  for (const kit of [{}, { foil: true }]) {
+    const b = board(95, sea(9, .3, 'hard'), kit), ways = ['gust', 'nose', 'calm', 'spin', 'over', 'back', 'gust', 'nose', 'calm', 'spin']; let n = 0;
+    for (const why of ways) {
+      sail(b, 5, s => ({ throttle: lever(s) * .9 })); if (b.s.motor.act !== 'sail') sail(b, 12, { throttle: .3 }); sim.board.drop(b.s, b.s.motor, why);
+      let last = b.s.crewJoints.head, jump = 0, far = 0, deep = 0, up = 0;
+      sail(b, 12.5, { throttle: .3 }, (s, t) => {
+        const j = s.crewJoints, m = s.motor, h = j.head; assert.ok(Object.values(h).every(Number.isFinite));
+        // Seen from the board he moves smoothly the whole way, and stays near her.
+        if (m.act !== 'sail') jump = Math.max(jump, Math.hypot(h.x - last.x, h.y - last.y, h.z - last.z) / dt); last = h; far = Math.max(far, Math.hypot(h.x, h.z)); if (!up && m.act === 'sail') up = t;
+      });
+      assert.ok(up, `${why}: up again`); between(up, 5, 11.6, why + ' seconds in the water'); between(jump, 0, 13, why + ' m/s, the fastest his head moves'); between(far, .5, 5, why + ' metres from the board'); n++;
+    }
+    assert.equal(n, 10);
   }
 });

@@ -4,7 +4,7 @@ const {dragMap,introOption}=require('../scripts/browser-setup.cjs');
 const {pathToFileURL}=require('node:url');const path=require('node:path');
 test.use({launchOptions:{executablePath:process.env.CHROME_PATH||'/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',args:['--enable-unsafe-swiftshader']}});
 
-test('the boat picker opens all five sizes in one view with room to scroll on a phone',async({page})=>{
+test('the boat picker opens all six sizes in one view with room to scroll on a phone',async({page})=>{
   await page.setViewportSize({width:1280,height:720});
   await page.goto(process.env.TACK_URL||pathToFileURL(path.resolve('index.html')).href);
   await page.click('#startButton');
@@ -15,14 +15,14 @@ test('the boat picker opens all five sizes in one view with room to scroll on a 
   const viewport=comparison.locator('.comparison-viewport');
   const labels=comparison.locator('.comparison-labels li');
   await expect(comparison.locator('#boatComparison')).toHaveAttribute('data-ready','true');
-  await expect(labels.locator('strong')).toHaveText(['Laserjolle','Racer 32','Turbåd 43','Foilmonohull','Foilkatamaran']);
-  await expect(labels.locator('span')).toHaveText(['4,23 m','9,75 m','13,1 m','20,7 m','22 m']);
+  await expect(labels.locator('strong')).toHaveText(['Laserjolle','Skiff 49','Racer 32','Turbåd 43','Foilmonohull','Foilkatamaran']);
+  await expect(labels.locator('span')).toHaveText(['4,23 m','4,99 m','9,75 m','13,1 m','20,7 m','22 m']);
   await expect(labels.last()).toBeInViewport({ratio:.99});
   expect(await viewport.evaluate(element=>element.scrollWidth)).toBe(await viewport.evaluate(element=>element.clientWidth));
   expect(await comparison.evaluate(()=>typeof window.SAILING_GAME)).toBe('undefined');
 
   await comparison.setViewportSize({width:390,height:844});
-  await expect(comparison.getByText('Rul sidelæns for at se alle fem både.')).toBeVisible();
+  await expect(comparison.getByText('Rul sidelæns for at se alle seks både.')).toBeVisible();
   await labels.last().scrollIntoViewIfNeeded();
   await expect(labels.last()).toBeInViewport();
   expect(await viewport.evaluate(element=>element.scrollLeft)).toBeGreaterThan(0);
@@ -108,7 +108,7 @@ test('solo race trim builds forward drive from rest during the countdown',async(
   await page.clock.install();
   await page.goto(process.env.TACK_URL||pathToFileURL(path.resolve('index.html')).href);
   await (await introOption(page,'#introBoat')).selectOption('yacht');
-  await page.clock.pauseAt(await page.evaluate(()=>Date.now()+100));
+  await page.clock.pauseAt(await page.evaluate(()=>Date.now()+1500));
   // Gusts depend on place, and so do waves: two seconds from rest they shift her
   // by .05 m/s either way, by where the crests stand. Keep the limit about the
   // boat, not where the course lies.
@@ -147,7 +147,7 @@ test('a tap between physics frames gives one input step without sticking',async(
   await page.clock.install();
   await page.goto(pathToFileURL(path.resolve('index.html')).href);
   await page.click('#startButton');
-  await page.clock.pauseAt(await page.evaluate(()=>Date.now()+85));
+  await page.clock.pauseAt(await page.evaluate(()=>Date.now()+1500));
   const read=()=>page.evaluate(()=>{const s=SAILING_GAME.state;return {sheet:s.sheet,time:s.time,helm:s.rudder};});
   // With the setting off the rudder goes back by itself, as in this test.
   await page.evaluate(()=>{SAILING_GAME.env.helmHold=false;const box=document.getElementById('helmLock');box.checked=false;box.dispatchEvent(new Event('change'));});
@@ -178,7 +178,7 @@ test('the helmsman holds the course after a turn, and the setting frees the helm
   await page.clock.install();
   await page.goto(pathToFileURL(path.resolve('index.html')).href);
   await page.click('#startButton');
-  await page.clock.pauseAt(await page.evaluate(()=>Date.now()+85));
+  await page.clock.pauseAt(await page.evaluate(()=>Date.now()+1500));
   const read=()=>page.evaluate(()=>{const s=SAILING_GAME.state;return {heading:s.theta/SailPhysics.DEG,helm:s.rudder,course:s.helmCourse,input:s.steerIntent};});
   // On Svær the helm is the player's alone. On Let the helmsman holds the course.
   expect(await page.locator('#helmHold').isChecked()).toBe(false);
@@ -205,7 +205,7 @@ test('focus loss clears held controls and discards accumulated time',async({page
   await page.click('#startButton');
   await page.clock.runFor(2500);
   // The clock only moves when told to, also on a busy computer.
-  await page.clock.pauseAt(await page.evaluate(()=>Date.now()+200));
+  await page.clock.pauseAt(await page.evaluate(()=>Date.now()+1500));
   await page.keyboard.down('ArrowRight');
   await page.clock.runFor(1000);
   const read=()=>page.evaluate(()=>({pause:SAILING_GAME.paused,time:SAILING_GAME.state.time,input:SAILING_GAME.state.steerIntent}));
@@ -251,7 +251,7 @@ test('the sailing toolbar keeps the helm active while the sheet or reef control 
   await page.goto(process.env.TACK_URL||pathToFileURL(path.resolve('index.html')).href);
   await page.selectOption('#introDifficulty','hard');
   await page.click('#startButton');
-  await page.clock.pauseAt(await page.evaluate(()=>Date.now()+150));
+  await page.clock.pauseAt(await page.evaluate(()=>Date.now()+1500));
   const initialHeading=await page.evaluate(()=>{
     const {state,env}=SAILING_GAME,P=SailPhysics,theta=54*P.DEG;
     Object.assign(env,{speed:8.6,direction:90,gusts:0,waveHeight:0,chop:0,shelter:false});
@@ -309,7 +309,9 @@ test('the on-screen rudder turns the Laser and releases even outside the button'
   await page.goto(process.env.TACK_URL||pathToFileURL(path.resolve('index.html')).href);
   await page.selectOption('#introDifficulty','hard');
   await page.click('#startButton');
-  await page.clock.pauseAt(await page.evaluate(()=>Date.now()+120));
+  await page.clock.pauseAt(await page.evaluate(()=>Date.now()+1500));
+  // Let the game catch up with the leap of the clock before the tap.
+  await page.clock.runFor(250);
   await page.evaluate(()=>{
     const {state,env}=SAILING_GAME,P=SailPhysics,theta=-28*P.DEG,speed=5/1.94384;
     Object.assign(env,{speed:7.8,direction:90,gusts:0,waveHeight:.35,chop:.4,shelter:false,helmHold:false});

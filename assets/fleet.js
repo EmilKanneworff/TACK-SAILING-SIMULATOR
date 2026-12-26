@@ -1,12 +1,12 @@
 /* Client-side input prediction and rendering of the live server’s fleet. */
 (() => {
 'use strict';
-const Sim=globalThis.TackSimulation,P=Sim.physics;
+const Sim=globalThis.TackSimulation,P=Sim.physics,Cloth=Sim.cloth;
 const clamp=(value,min,max)=>Math.max(min,Math.min(max,value));
 function blendFields(from,to,fraction,keys){
  if(!to)return to;
  const result={...to};
- for(const key of keys)if(Number.isFinite(from?.[key])&&Number.isFinite(to[key]))result[key]=from[key]+(to[key]-from[key])*fraction;
+ for(const key of keys)if(Number.isFinite(from?.[key])&&Number.isFinite(to[key]))result[key]=from[key]+(key==='heel'||key==='pitch'?P.wrap(to[key]-from[key]):to[key]-from[key])*fraction;
  return result;
 }
 function visualPose(view,now){
@@ -50,10 +50,28 @@ const turn=a=>Math.abs(Math.atan2(Math.sin(a),Math.cos(a)));
 const samePose=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y)<.05&&turn(a.theta-b.theta)<.01&&Math.hypot(a.vx-b.vx,a.vy-b.vy)<.08&&
  Math.abs(a.omega-b.omega)<.03&&Math.abs(a.heel-b.heel)<.02&&Math.abs(a.pitch-b.pitch)<.02&&Math.abs(a.heave-b.heave)<.05&&
  Math.abs(a.rudder-b.rudder)<.03&&Math.abs(a.sheet-b.sheet)<.02&&turn(a.boom-b.boom)<.05;
+// The cloth of the own sail is never sent. When the authority's boat replaces the
+// prediction, she keeps the cloth the prediction had at that same moment.
+class SailMemory {
+ constructor(){this.kept=[];}
+ // One place for each step of the shared clock, so a replayed step takes over.
+ slot(time){const n=Math.round(time/Sim.fixedDt)%64;return this.kept[n]||={time:-Infinity,net:null};}
+ keep(state){
+  const net=Cloth.of(state);if(!net)return;
+  const slot=this.slot(state.time);slot.time=state.time;
+  slot.net=slot.net?.config===net.config?Cloth.copy(net,slot.net):Cloth.copy(net);
+ }
+ dress(state){
+  if(!Cloth.has(state))return;
+  const slot=this.slot(state.time);
+  if(slot.net&&Math.abs(slot.time-state.time)<Sim.fixedDt*.6)Cloth.give(state,Cloth.copy(slot.net));
+ }
+ clear(){this.kept.length=0;}
+}
 class Fleet {
  constructor(bridge,send){
   this.bridge=bridge;this.send=send;this.players=[];this.boats=new Map();this.actors=new Map();
-  this.silhouettes=new Map();this.views=new Map();this.inputSeq=0;this.lastSnapshot=-1;this.pending=[];this.history=[];this.replayedAt=-Infinity;this.replayMs=0;
+  this.silhouettes=new Map();this.views=new Map();this.inputSeq=0;this.lastSnapshot=-1;this.pending=[];this.history=[];this.replayedAt=-Infinity;this.replayMs=0;this.sails=new SailMemory();
  }
  joined(room,players){
   if(this.session!==room.session)this.clear();
@@ -128,7 +146,7 @@ class Fleet {
   },100);
  }
  remember(state){
-  this.history.push(poseOf(state));
+  this.history.push(poseOf(state));this.sails.keep(state);
   if(this.history.length>120)this.history.splice(0,60);
  }
  // Replaying every unacknowledged step is the dearest work a client does.
@@ -152,6 +170,7 @@ class Fleet {
   this.bridge.results(packet.results||[]);
   this.races=packet.races||null;
   const ownRace=packet.races?.[this.id],my=packet.boats[this.id];
+  this.bridge.lee?.(Cloth.lees(Object.keys(packet.boats).filter(id=>id!==this.id).map(id=>packet.boats[id])));
   if(packet.mode==='free')this.bridge.free();
   else if(ownRace&&packet.model)this.bridge.race({...ownRace,model:packet.model});
   if(my){
@@ -164,6 +183,7 @@ class Fleet {
    const started=performance.now();
    if(newStart||!this.keepPrediction(my,started)){
     this.history=[];
+    if(newStart)this.sails.clear();else this.sails.dress(my);
     this.bridge.correct(my,this.pending,newStart,rejoined);
     this.replayedAt=performance.now();this.replayMs=this.replayedAt-started;
    }
@@ -210,7 +230,7 @@ class Fleet {
  render(dt){
   if(!this.inWorld||!this.session)return;
   const scene=this.bridge.scene(),env=this.bridge.env(),world=this.bridge.state(),now=performance.now();
-  const {remoteDistance}=scene.graphicsProfile,eye=scene.camera.position;
+  const {remoteDistance}=scene.graphicsProfile,eye=scene.camera.position;scene.others=this.boats;
   for(const [id,s] of this.boats){
    if(id===this.id)continue;
    let actor=this.actors.get(id),silhouette=this.silhouettes.get(id);
@@ -250,6 +270,7 @@ class Fleet {
    }
    const pose=view?visualPose(view,now):s;
    const draw={...pose,time:world.time,seaState:world.seaState,waveProfile:world.waveProfile};
+   const others=Cloth.has(s)?{...env,lee:Cloth.lees([world,...[...this.boats].filter(boat=>boat[0]!==id).map(boat=>boat[1])])}:env;
    actor.boatRoot.visible=actor.hull.visible=true;
    this.updateNameplate(actor.nameplate,distance);
    const crewRange=(scene.quality==='low'?34:96)*(1-.12*scene.cpuDetail);
@@ -258,7 +279,7 @@ class Fleet {
    const detailInterval=baseInterval+(distance>50?scene.cpuDetail*30:0);
    if(!actor.lastDetailAt||now-actor.lastDetailAt>=detailInterval){
     const detailDt=actor.lastDetailAt?Math.min(.2,(now-actor.lastDetailAt)*.001):dt;
-    actor.lastDetailAt=now;actor.updateBoat(draw,env,detailDt);
+    actor.lastDetailAt=now;actor.updateBoat(draw,others,detailDt);
    }else{
     actor.boatRoot.position.set(draw.x,draw.heave,-draw.y);
     actor.heading.rotation.y=draw.theta;actor.hull.rotation.set(draw.heel,0,draw.pitch||0,'ZXY');
@@ -273,7 +294,7 @@ class Fleet {
   this.actors.clear();
   for(const id of this.silhouettes.keys())this.dropSilhouette(id);
   this.boats.clear();this.views.clear();this.pending=[];this.history=[];this.replayedAt=-Infinity;this.lastControl=null;
-  this.inWorld=false;this.synced=false;this.lastInput=-Infinity;this.serial=null;this.serverTime=0;
+  this.inWorld=false;this.synced=false;this.lastInput=-Infinity;this.serial=null;this.serverTime=0;this.sails.clear();this.bridge.lee?.(null);
  }
  clear(){
   clearTimeout(this.weatherCommit);this.weatherCommit=null;

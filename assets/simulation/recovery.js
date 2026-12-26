@@ -44,8 +44,20 @@ function spawnClearance(c,heading){
  const world=root.SailingWorld;
  const requiredDepth=Math.max(2,c.daggerDepth||0,c.foilDrop||0,c.rudderDepth||0)+1.2;
  const halfLength=c.length*.57,halfWidth=Math.max(c.beam*.58,(c.foilHingeZ||0)+(c.foilOutreach||0)+(c.foilSpan||0)*.5),P=physics(),axis=P.axes(heading);
- const clear=(x,y)=>{if(!Number.isFinite(x)||!Number.isFinite(y)||world.dockClear?.(x,y,Math.hypot(halfLength,halfWidth))===false)return false;for(const f of [-halfLength,0,halfLength])for(const r of [-halfWidth,0,halfWidth])if(world.heightAt(x+axis.fx*f+axis.rx*r,y+axis.fy*f+axis.ry*r)>-requiredDepth)return false;return true;};
+ const clear=(x,y)=>{if(!Number.isFinite(x)||!Number.isFinite(y)||world.dockClear?.(x,y,Math.hypot(halfLength,halfWidth))===false||root.SailingContact?.fits(c,x,y,heading)===false)return false;for(const f of [-halfLength,0,halfLength])for(const r of [-halfWidth,0,halfWidth])if(world.heightAt(x+axis.fx*f+axis.rx*r,y+axis.fy*f+axis.ry*r)>-requiredDepth)return false;return true;};
  return {clear,requiredDepth};
+}
+// Righted, she stays where she lay if there is room, or beside it. Only a boat
+// that starts afresh is moved off to open water.
+function besideLocation(s,c,heading){
+ const world=root.SailingWorld,contact=root.SailingContact,x=finite(s.x),y=finite(s.y);
+ if(world&&contact){
+  const {requiredDepth}=spawnClearance(c,heading),axis=physics().axes(heading),L=c.length*.5,B=c.beam*.5;
+  const room=(x,y)=>[-L,0,L].every(f=>[-B,0,B].every(r=>world.heightAt(x+axis.fx*f+axis.rx*r,y+axis.fy*f+axis.ry*r)<-requiredDepth+1))&&contact.fits(c,x,y,heading);
+  if(room(x,y))return {x,y,relocated:false,requiredDepth};
+  for(let radius=1.5;radius<18;radius+=1.5)for(let j=0;j<16;j++){const a=PI*j/8,xx=x+radius*Math.cos(a),yy=y+radius*Math.sin(a);if(room(xx,yy))return {x:xx,y:yy,relocated:true,requiredDepth};}
+ }
+ return safeLocation(s,c,heading);
 }
 function safeLocation(s,c,heading){
  const world=root.SailingWorld;if(!world)return{x:finite(s.x),y:finite(s.y),relocated:false,requiredDepth:0};
@@ -58,7 +70,7 @@ function safeLocation(s,c,heading){
  return{x:0,y:-20000,relocated:true,requiredDepth};
 }
 function solvedState(s,env,plan){
- const P=physics(),c=boats().get(s),where=safeLocation(s,c,plan.heading),sheet=Math.min(CONFIG.sheet,finite(s.sheet,CONFIG.sheet));
+ const P=physics(),c=boats().get(s),where=besideLocation(s,c,plan.heading),sheet=Math.min(CONFIG.sheet,finite(s.sheet,CONFIG.sheet));
  const fresh=P.createState({boatId:s.boatId,massScale:s.massScale||1,x:where.x,y:where.y,theta:plan.heading,time:finite(s.time),vx:0,vy:0,omega:0,heel:0,heelRate:0,pitch:0,pitchRate:0,heaveVelocity:0,crewPose:1,crewPoseBlend:1,crewSide:plan.side,crewSideBlend:plan.side,crewSwim:0,cockpitWet:0,sheet,rudder:0,boom:0,boomRate:0,seaState:s.seaState,atmosphere:s.atmosphere,waveProfile:s.waveProfile,seaStateRate:s.seaStateRate,
   sailSet:s.sailSet?{...s.sailSet}:undefined,
   cruiserRig:s.cruiserRig?{...s.cruiserRig,jibSheet:null,extraSheet:null}:undefined}, {...env,crewPose:1});
@@ -84,6 +96,7 @@ function solvedState(s,env,plan){
 function start(s,env,nowMs){
  if(env?.autoRecovery===false)return{started:false};
  if(active(s)){s.recoveryState.repeatedStartCount++;return{started:false,record:s.recoveryState};}
+ s.heel=wrap(s.heel);s.pitch=wrap(s.pitch||0);
  const now=monotonicNow(nowMs),initial=statePoint(s),plan=windPlan(s,env),r={id:(s.lastRecovery?.id||s.recoveryState?.id||0)+1,active:true,startMs:now,lastMs:now,elapsed:0,phase:'unload',initial,plan,usedFallback:false,fallback:null,stableSince:null,completedAtMs:null,completedElapsedSeconds:null,deadlineMs:now+timing(s).deadlineSeconds*1000,watchdogMs:now+timing(s).watchdogSeconds*1000,clock:'monotonic milliseconds supplied by caller',repeatedStartCount:0};
  delete s.capsizeMotion;
  // Keep one side for the whole climb, also when nobody has fallen out yet.
@@ -181,7 +194,7 @@ function finish(s,env,nowMs,reason){
  const now=Math.max(r.lastMs,monotonicNow(nowMs)),plan=reason==='force-settled'?{...r.plan,heading:s.theta}:r.fallback?{...r.plan,heading:r.fallback.target.theta}:currentRecoveryPlan(s,env),solved=solvedState(s,env,plan),elapsed=(now-r.startMs)/1000;r.plan=plan;
  const crewTarget=s.crewTarget,history={id:r.id,startMs:r.startMs,completedAtMs:now,elapsedSeconds:elapsed,deadlineSeconds:timing(s).deadlineSeconds,reason,usedFallback:r.usedFallback,relocated:!!(solved.where.relocated||r.fallback?.safeLocation.relocated),position:{x:solved.fresh.x,y:solved.fresh.y},heading:solved.fresh.theta,sheet:solved.fresh.sheet,crewPose:1,waterline:solved.fresh.heave,clock:'monotonic wall time',lateAfterInactiveGap:elapsed>timing(s).deadlineSeconds+.55,overdueSeconds:Math.max(0,elapsed-timing(s).deadlineSeconds)};
  // A sailor reboards inside. A pre-capsize full hike would roll an unloaded dinghy to windward.
- const reboardedInside=s.boatId==='laser'&&crewTarget?.pose===3&&(s.crewDifficulty??env.difficulty)!=='easy';
+ const reboardedInside=(s.boatId==='laser'||!!boats().get(s).wings)&&crewTarget?.pose===3&&(s.crewDifficulty??env.difficulty)!=='easy';
  Object.assign(s,solved.fresh,{reboardedInside});if(crewTarget)s.crewTarget=crewTarget;
  Object.assign(r,{active:false,phase:'complete',lastMs:now,elapsed,completedAtMs:now,completedElapsedSeconds:elapsed,reason,stableSince:null});s.recoveryState=r;s.lastRecovery=history;s.recovering=false;s.capsized=false;s.recovery=1;s.recoveryAeroScale=1;s.helmHoldSeconds=0;s.steerIntent=0;s.helmTarget=0;s.helmAssist={active:false,level:0,moment:0};s.steering=null;s.gybeTarget=0;
  return{completed:true,record:history};
@@ -191,7 +204,7 @@ function finish(s,env,nowMs,reason){
 function observe(s,c,hydro){
  if(active(s))return;
  const roll=Math.abs(wrap(s.heel)),pitch=Math.abs(wrap(s.pitch));
- if(!s.capsized&&(roll>c.capsizeAngle||c.kind==='foiler'&&pitch>65*D)){
+ if(!s.capsized&&(roll>c.capsizeAngle||c.kind==='foiler'&&pitch>65*D||c.pitchpole&&pitch>c.pitchpole)){
   s.capsized=true;s.gybeTarget=0;
   s.capsizeMotion={start:s.time,settled:0,touched:false,ready:false};
  }

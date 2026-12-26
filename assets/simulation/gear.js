@@ -26,7 +26,8 @@ const GEAR={
  rib:['anchor','berth'],
  jetski:['anchor','berth'],
  mahogni:['anchor','berth','fenders'],
- windsurfer:[]
+ windsurfer:[],
+ skiff:['board','anchor','release','vang','berth','balance']
 };
 const VANG=.55;
 // Anchor mass, chain and rope lengths, chain mass per metre and the pull of the
@@ -46,7 +47,9 @@ const ANCHOR={
   // A small folding anchor from the locker in the bow, hauled by hand.
   jetski:{mass:1.6,chain:1,rope:24,chainMass:.4,EA:9e3,pull:200,maxDepth:10},
   // A bright anchor on the fore deck, with a small windlass under the hatch.
-  mahogni:{mass:14,chain:8,rope:60,chainMass:1.6,EA:7e4,pull:1400,maxDepth:24}
+  mahogni:{mass:14,chain:8,rope:60,chainMass:1.6,EA:7e4,pull:1400,maxDepth:24},
+  // As for the Laser: a small folding one, taken along for a stop.
+  skiff:{mass:2.5,chain:2,rope:48,chainMass:.7,EA:2e4,pull:300,maxDepth:18}
 };
 // How fast the line runs, in m/s. By the owner's choice this is a game's pace:
 // a yacht's windlass really makes .3 to .5 m/s, so hauling is seven to ten
@@ -60,7 +63,7 @@ const BOTTOM={
  weed:{name:'ålegræs',hold:10,dig:.55},stone:{name:'sten',hold:14,dig:.5}
 };
 // Mooring lines: stiffness EA and the pull of the crew that takes them in.
-const LINE={laser:[1.5e4,120],dinghy:[6e4,450],yacht:[1.2e5,900],ac75:[1.6e5,1800],ac72:[1.6e5,1800],ferry:[2.4e5,1600],rib:[5e4,500],jetski:[9e3,180],mahogni:[6e4,600]};
+const LINE={laser:[1.5e4,120],dinghy:[6e4,450],yacht:[1.2e5,900],ac75:[1.6e5,1800],ac72:[1.6e5,1800],ferry:[2.4e5,1600],rib:[5e4,500],jetski:[9e3,180],mahogni:[6e4,600],skiff:[1.5e4,150]};
 // Weight of a mooring line per metre, for each newton of its stiffness EA: a
 // 14 mm polyester rope of 1.2e5 N weighs some .15 kg a metre. An estimate.
 const LINE_WEIGHT=1.2e-5;
@@ -88,9 +91,15 @@ const LINE_ORDER=[[.42,.28],[-.42,-.28],[.20,-.32],[-.20,.32]];
 // 32 hangs a 10 hp outboard on the stern. Propeller figures are estimates, set
 // so that full power gives each boat close to her hull speed.
 const DIESEL={wake:.08,idle:.28,spoolSeconds:2.2,reverseSeconds:1.3,clutchSeconds:.6,race:.42,idleRpm:850,startRate:620};
+// Both have an electric bow thruster for the harbour. The cruiser's sits in a
+// tunnel: 90 kg of thrust through 185 mm is what the makers list for her length.
+// The Racer is too shallow forward for a tunnel. Hers is small and folds down
+// below the hull while the engine runs, and leaves no drag when she sails.
 const ENGINE={
- yacht:{...DIESEL,revs:19.6,diameter:.46,kt0:.300,kt1:.360,astern:.45,idleDrag:7,sternDrag:110,walkAstern:.045,walkAhead:.008,position:{x:-2.3,y:-1.02,z:0},maxRpm:3000},
- dinghy:{...DIESEL,revs:20,diameter:.38,kt0:.225,kt1:.300,astern:.45,spoolSeconds:1.6,idleDrag:3,sternDrag:80,walkAstern:.035,walkAhead:.006,position:{x:-1.75,y:-.80,z:0},maxRpm:3200}
+ yacht:{...DIESEL,revs:19.6,diameter:.46,kt0:.300,kt1:.360,astern:.45,idleDrag:7,sternDrag:110,walkAstern:.045,walkAhead:.008,position:{x:-2.3,y:-1.02,z:0},maxRpm:3000,
+  bow:{thrust:880,diameter:.185,position:{x:4.7,y:-.30,z:0}}},
+ dinghy:{...DIESEL,revs:20,diameter:.38,kt0:.225,kt1:.300,astern:.45,spoolSeconds:1.6,idleDrag:3,sternDrag:80,walkAstern:.035,walkAhead:.006,position:{x:-1.75,y:-.80,z:0},maxRpm:3200,
+  bow:{thrust:390,diameter:.14,folds:true,position:{x:3.35,y:-.42,z:0}}}
 };
 // Buoys lie just outside the harbours, with room to swing, in 13-14 m of water
 // and at least 85 m from the routes and marks on the chart.
@@ -118,8 +127,8 @@ function bottomAt(x,y,depth=-bedAt(x,y)){
 }
 
 // ---- Orders ---------------------------------------------------------------
-const RANGE={board:[0,1],rode:[0,200],vang:[0,1],traveller:[-1,1],engine:[-1,1],furl:[0,1]};
-const SWITCH=['rudderUp','anchor','release','heaveTo','preventer','mooring','berth','fenders'];
+const RANGE={board:[0,1],rode:[0,200],vang:[0,1],traveller:[-1,1],engine:[-1,1],bow:[-1,1],furl:[0,1]};
+const SWITCH=['rudderUp','anchor','release','heaveTo','preventer','mooring','berth','fenders','balance'];
 // A clean copy of an order from outside, or null if any field is wrong.
 function sanitize(order){
  if(order===undefined)return undefined;
@@ -139,7 +148,7 @@ function sanitize(order){
  return out;
 }
 const unusual=o=>o.board!=null&&o.board<1||o.rudderUp||o.anchor||o.release||o.heaveTo||o.vang!=null&&o.vang!==VANG||
- !!o.traveller||o.preventer||o.pilot&&o.pilot.mode!=='off'||o.mooring||o.engine!=null||!!o.furl||o.berth||o.fenders;
+ !!o.traveller||o.preventer||o.pilot&&o.pilot.mode!=='off'||o.mooring||o.engine!=null||!!o.furl||o.berth||o.fenders||o.balance===false;
 // The order that keeps the boat as she is, for a player who comes back.
 function orders(s){
  const out={...(s?.gear?.ask||{})};
@@ -230,7 +239,7 @@ function prepare(s,c,env,dt,ctrl,order,rescue){
   const jammed=ask.fenders&&g.fenders>.8&&g.fenders<1&&s.ground?.fenders?.press.some(x=>x>.5);
   follow('fenders',ask.fenders?jammed?.98:1:0,0,.28);
  }
- if(has(c,'engine'))engineOrder(g,ENGINE[c.id],down?0:ask.engine,dt);
+ if(has(c,'engine'))engineOrder(g,ENGINE[c.id],down?0:ask.engine,down?0:ask.bow,dt);
  if(c.kind!=='motor')sheets(s,c,g,ask,out,down,dt);
  if(has(c,'preventer'))preventer(s,c,g,ask.preventer&&!down);
  if(has(c,'pilot'))autopilot(s,c,g,ask.pilot,out,env,down,dt);
@@ -248,7 +257,8 @@ function prepare(s,c,env,dt,ctrl,order,rescue){
 }
 // Null is a stopped engine and 0 one that idles in neutral. The starter turns
 // it for a good second before it runs, and only a running engine takes a gear.
-function engineOrder(g,p,order,dt){
+// The bow thruster has power while the engine is on.
+function engineOrder(g,p,order,bow,dt){
  if(order==null&&!g.engine)return;
  const e=g.engine??={order:0,shaft:0,thrust:0,wash:0,rpm:0};
  e.order=clamp(finite(order)?order:0,-1,1);
@@ -257,6 +267,7 @@ function engineOrder(g,p,order,dt){
  e.shaft=move(e.shaft,against?0:target,dt/pace);
  const wanted=order==null&&!e.shaft?0:p.idleRpm+(p.maxRpm-p.idleRpm)*clamp((Math.abs(e.shaft)-p.idle)/(1-p.idle),0,1);
  e.rpm=move(e.rpm,wanted,(wanted&&!runs?p.startRate:1400)*dt);
+ e.bow=move(e.bow||0,order==null?0:clamp(finite(bow)?bow:0,-1,1),dt/.35);
  if(order==null&&!e.shaft&&!e.rpm)delete g.engine;
 }
 // Letting go and heaving to both borrow the sheets. The trim the sailor had is
@@ -846,8 +857,8 @@ function fendOff(a,ca,b,cb,dt){
 // The energy in joules that leaves a mark in the side: the light laminate of
 // the dinghies takes least, and the ferry's strake is made for it. These are
 // estimates. Drop tests on thin glass laminate mark it from some ten joules,
-// with a much smaller thing than a quay.
-const MARK={laser:40,dinghy:60,yacht:90,ac75:60,ac72:60,ferry:1500},MOST_MARKS=10,APART=.6;
+// with a much smaller thing than a quay. The RIB has none: her tubes give.
+const MARK={laser:40,skiff:40,dinghy:60,yacht:90,ac75:60,ac72:60,ferry:1500,mahogni:60,jetski:45,windsurfer:25},MOST_MARKS=10,APART=.6;
 // Writes down that she touched something. `hit` tells what, where along the
 // hull, how fast it closed, the force and the work done on the hull itself.
 // It costs nothing until she touches, and it stays with the boat.
@@ -861,14 +872,16 @@ function knock(s,c,hit,dt){
   t.n++;t.energy=0;t.last={soft,against:hit.against,side:hit.side,x:hit.x,speed:Math.max(0,hit.closing),energy:.5*behind*hit.closing**2,mass,force:0,kick:0,nx:hit.nx,ny:hit.ny,marked:false};
  }
  const l=t.last;
+ // For the sound and the spray: which part of her, what it is made of, and where.
+ if(hit.part&&hit.force>=l.force){l.part=hit.part;l.material=hit.material;l.at=hit.at;}
  t.energy=t.energy*Math.exp(-(now-t.at)/.5)+hit.work;
  t.load=hit.force/mass;t.slide=Math.abs(hit.slide);
  l.kick+=hit.force/mass*dt;l.force=Math.max(l.force,hit.force);
  t.at=now;if(soft)return t;
  t.hull=now;
  // A pile is narrower than a quay, and bites with half the energy.
- const thin=hit.against==='pile',need=MARK[c.id]*(thin?.5:1),z=hit.z||0,near=t.marks.find(m=>m.side===hit.side&&m.z===z&&Math.abs(hit.x-m.x)<m.length/2+.25);
- if(t.energy>need){
+ const thin=hit.thin??hit.against==='pile',need=MARK[c.id]*(thin?.5:1),z=hit.z||0,near=t.marks.find(m=>m.side===hit.side&&m.z===z&&Math.abs(hit.x-m.x)<m.length/2+.25);
+ if(t.energy>need&&(!hit.part||hit.part==='hull')){
   const deep=clamp(Math.sqrt(t.energy/need)/6,.15,1),length=(thin?.1+.2*deep:.2+.7*deep)*Math.sqrt(c.length/10);
   if(!near){
    if(t.marks.length>=MOST_MARKS)t.marks.splice(t.marks.reduce((least,m,i,all)=>m.deep<all[least].deep?i:least,0),1);
@@ -902,6 +915,10 @@ function load(s,c,a,env,dt,other){
   const wet=smooth(.02,.3,-P.bodyPoint(s,p.position).z);
   e.thrust=screw.thrust*wet;e.wash=screw.wash*p.race*wet;
   const still=1-smooth(.05,.3,Math.abs(e.shaft));
+  // The tunnel sucks less the faster the water runs past it, and nothing in air.
+  const b=p.bow,push=(e.bow||0)*b.thrust;
+  e.bowForce=push?push*(1-.6*smooth(0,2.6,Math.abs(u)))*smooth(0,.16,-P.bodyPoint(s,b.position).z):0;
+  if(e.bowForce)add(b.position,0,e.bowForce);
   add(p.position,e.thrust-(p.idleDrag*still+(u<0?p.sternDrag:0))*u*Math.abs(u),-(e.shaft<0?p.walkAstern:p.walkAhead)*Math.abs(e.thrust));
  }
  // The topsides catch the wind on every boat (hullWindage). Lying still or
@@ -955,13 +972,13 @@ function read(s,env){
   anchor:a?{phase:a.phase,stage:anchorStage(a),tight:a.fall==null?a.tight??0:1,run:a.run??0,uplift:a.uplift??0,x:a.x,y:a.y,depth:-a.bed,rode:a.rode,wanted:a.wanted??0,holding:a.phase==='down'&&!a.dragging&&!(a.speed>.02),
    dragging:a.dragging,load:a.load,capacity:a.capacity,bottom:a.bottom,bottomName:kind?.name??'',set:a.set,line:anchorLine(s,c,a)}
    :{phase:'stowed',stage:'stowed',tight:0,run:0,uplift:0,x:s.x,y:s.y,depth:s.ground?.depth??-bedAt(s.x,s.y),rode:0,wanted:0,holding:false,dragging:false,load:0,capacity:0,bottom:'',bottomName:'',set:0,line:[]},
-  release:!!g.ask?.release&&has(c,'release'),
+  release:!!g.ask?.release&&has(c,'release'),balance:g.ask?.balance!==false,
   heaveTo:{on:!!g.hove?.on,settled:!!g.hove?.on&&g.hove.settled,back:g.hove?.back??0},
   vang:g.vang??VANG,traveller:g.traveller??0,
   preventer:{on:!!g.preventer,load:g.preventer?.load??0},
   pilot:{mode:p&&!p.dropped?p.mode:'off',value:p?.value??0,steer:p?.steer??0,dropped:p?.dropped??null},
   mooring:{phase:m?'fast':'free',buoy:m?.buoy??near?.id??null,distance:near?.distance??Infinity,load:m?.tension??0},
-  engine:{order:e?.order??0,rpm:e?.rpm??0,thrust:e?.thrust??0,wash:e?.wash??0,shaft:e?.shaft??0},
+  engine:{order:e?.order??0,rpm:e?.rpm??0,thrust:e?.thrust??0,wash:e?.wash??0,shaft:e?.shaft??0,bow:e?.bow??0,bowForce:e?.bowForce??0},
   furl:g.furl??0,
   berth:b?{phase:b.phase,name:b.name,distance:b.phase==='fast'?0:nearestDock(s,c)?.distance??Infinity,reason:b.reason??'',lines:b.lines.map(l=>({from:{...l.from},to:{...l.to},cleat:l.cleat&&{...l.cleat},tension:l.tension,sag:lineSag(c,l.rest,gapTo(s,l.from,l.to))}))}
    :{phase:moored?'fast':'free',name:moored?root.SailingFerry.nameOf(moored):dock?portName(dock.x,dock.y):'',distance:moored?0:dock?.distance??Infinity,reason:'',lines:moored?sternLines(s,c,moored):[]},

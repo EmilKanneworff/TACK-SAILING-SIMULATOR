@@ -46,8 +46,9 @@ class Race{
     const b=e.D*NARROW,w=speedOf(K,b,V),level=P.waveHeightAt(at.x,at.y,s.time);
     // Astern the hull stands in the way: the race is thrown up and out against
     // her stern, boils there and runs forward along both sides.
+    // At a standstill the rudder and the swirl of the blades throw it upwards at once.
     const fan=(this.random()-.5)*.14+this.sway(s.time)*(1-.6*limit(V/4))+part*(.38+.80*this.random()),c=Math.cos(fan),d=Math.sin(fan);
-    this.lengths.add({x:at.x-vx*late,y:at.y-vy*late,z:Math.max(.05,level-at.z),ux:ux*c-uy*d,uy:uy*c+ux*d,K,V,b,b0:b,v:w,rise:e.rise,wx:0,wy:0,
+    this.lengths.add({x:at.x-vx*late,y:at.y-vy*late,z:Math.max(.05,level-at.z),ux:ux*c-uy*d,uy:uy*c+ux*d,K,V,b,b0:b,v:w,rise:e.rise+(e.astern?0:.34*Math.exp(-V/1.1)),wx:0,wy:0,
       // The air it holds, as thick as it looks from above: the same all the way
       // along a jet from a standstill, thinner the faster she runs away from it.
       air:(e.astern?1.4:1)*e.air*b*b*(w+V),up:0,lift:e.astern?.80:.21,follow:e.astern?.12*this.actor.model.length:.36*this.actor.model.length,life:60,seed:this.random(),under:!!e.astern,wild:e.astern?1.8:1});
@@ -100,10 +101,10 @@ class Race{
       // An eddy as wide as the race turns over once while it runs its own
       // width. Those that turn upwards at the surface make a dome.
       if(q.up>.05){
-        const each=room*q.wild*6*q.v*(q.v+q.V)*EVERY/(q.b*q.b)*q.up;
+        const each=room*q.wild*3.6*q.v*(q.v+q.V)*EVERY/(q.b*q.b)*q.up;
         if(this.random()<each*dt){
           const u=this.random(),w=q.v*(.34+.80*u*u);
-          this.dome(q,w,q.b*(.20+.62*Math.pow(this.random(),1.8)),(this.random()+this.random()-1)*1.25*q.b,(this.random()-.5)*q.b);
+          this.dome(q,w,q.b*(.26+.78*Math.pow(this.random(),1.5)),(this.random()+this.random()-1)*1.25*q.b,(this.random()-.5)*q.b);
         }
       }
     });
@@ -113,11 +114,12 @@ class Race{
     }
     this.live=live;this.count=count;
   }
-  // Water that comes up at w metres a second stands w²/2g above the sea.
+  // Water that comes up spreads at once, so it stands only a hand's breadth above
+  // the sea. Most of the boiling is the small bubbles of water the sea draws itself.
   dome(q,w,size,across,along,splash=0){
     const last=limit(1.7*size/Math.max(.2,w),.45,3.2),R=Math.max(.12,size);
     const d=this.domes.add({x:q.x-q.uy*across+q.ux*along,y:q.y+q.ux*across+q.uy*along,vx:(q.ux*q.v+q.wx)*.62,vy:(q.uy*q.v+q.wy)*.62,w,R,last,life:last*2.6,
-      seed:this.random(),spin:(this.random()-.5)*1.5,high:Math.min(.36*R,1.7*w*w/(2*G)),white:limit(smooth(.06,1.,w*w/(G*R*.5))*(.05+.95*limit(q.air/(q.b*(q.v+q.V))/.22))+.35*splash)});
+      seed:this.random(),spin:(this.random()-.5)*1.5,high:Math.min(.09*R,.10,.8*w*w/(2*G)),white:limit(smooth(.06,1.,w*w/(G*R*.5))*(.05+.95*limit(q.air/(q.b*(q.v+q.V))/.22))+.35*splash)});
     this.born?.(d);
   }
   clear(){for(const q of [...this.lengths.items,...this.domes.items])q.life=0;this.live=0;}
@@ -230,7 +232,7 @@ class Picture{
             if(white<.02)discard;
             float r=rounded(at/id.x,id.y),torn=(texture2D(noise,at/2.3+id.y*vec2(13.,29.),1.).x*2.-1.)*3.2;
             float rim=(r-1.02)/(r<1.02?.16:.30),ring=exp(-rim*rim)*clamp(.86+.40*torn,0.,1.25);
-            gl_FragColor=vec4(ring,ring*.92,exp(-pow(r*.8,4.))*.8,.5*exp(-pow(r*.9,4.)))*white;}`}));
+            gl_FragColor=vec4(ring*.80,ring*.74,exp(-pow(r*.8,4.))*.8,.5*exp(-pow(r*.9,4.)))*white;}`}));
       mesh.frustumCulled=false;mesh.renderOrder=3;return mesh;
     });
   }

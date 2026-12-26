@@ -245,5 +245,24 @@
     return crown;
   }
 
-  global.SailingGraphics={textures,crewGeometry,groundMaterial,sailWeave,timberBox,treeCrown,leafNoise};
+  // What computeVertexNormals of three.js gives, bit for bit, without a vector
+  // object for each corner read. Sails, flaps and foil arms ask in every frame.
+  function smoothNormals(geometry){
+    const position=geometry.attributes.position,index=geometry.index;let normal=geometry.attributes.normal;
+    if(!position||position.isInterleavedBufferAttribute||position.normalized||normal&&(normal.isInterleavedBufferAttribute||normal.normalized)){geometry.computeVertexNormals();return;}
+    if(!normal){normal=new position.constructor(new Float32Array(position.count*3),3);geometry.setAttribute('normal',normal);}
+    const p=position.array,n=normal.array,order=index?.array,corners=order?index.count:position.count;n.fill(0);
+    for(let i=0;i<corners;i+=3){
+      const a=(order?order[i]:i)*3,b=(order?order[i+1]:i+1)*3,c=(order?order[i+2]:i+2)*3;
+      const x=p[b],y=p[b+1],z=p[b+2],ux=p[c]-x,uy=p[c+1]-y,uz=p[c+2]-z,vx=p[a]-x,vy=p[a+1]-y,vz=p[a+2]-z;
+      const nx=uy*vz-uz*vy,ny=uz*vx-ux*vz,nz=ux*vy-uy*vx;
+      n[a]+=nx;n[a+1]+=ny;n[a+2]+=nz;n[b]+=nx;n[b+1]+=ny;n[b+2]+=nz;n[c]+=nx;n[c+1]+=ny;n[c+2]+=nz;
+    }
+    for(let i=0;i<n.length;i+=3){
+      const x=n[i],y=n[i+1],z=n[i+2],k=1/(Math.sqrt(x*x+y*y+z*z)||1);n[i]=x*k;n[i+1]=y*k;n[i+2]=z*k;
+    }
+    normal.needsUpdate=true;
+  }
+
+  global.SailingGraphics={textures,crewGeometry,groundMaterial,sailWeave,timberBox,treeCrown,leafNoise,smoothNormals};
 })(globalThis);
