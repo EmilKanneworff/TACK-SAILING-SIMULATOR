@@ -193,7 +193,7 @@ function finish(s,env,nowMs,reason){
  const now=Math.max(r.lastMs,monotonicNow(nowMs)),plan=reason==='force-settled'?{...r.plan,heading:s.theta}:r.fallback?{...r.plan,heading:r.fallback.target.theta}:currentRecoveryPlan(s,env),solved=solvedState(s,env,plan),elapsed=(now-r.startMs)/1000;r.plan=plan;
  const crewTarget=s.crewTarget,history={id:r.id,startMs:r.startMs,completedAtMs:now,elapsedSeconds:elapsed,deadlineSeconds:timing(s).deadlineSeconds,reason,usedFallback:r.usedFallback,relocated:!!(solved.where.relocated||r.fallback?.safeLocation.relocated),position:{x:solved.fresh.x,y:solved.fresh.y},heading:solved.fresh.theta,sheet:solved.fresh.sheet,crewPose:1,waterline:solved.fresh.heave,clock:'monotonic wall time',lateAfterInactiveGap:elapsed>timing(s).deadlineSeconds+.55,overdueSeconds:Math.max(0,elapsed-timing(s).deadlineSeconds)};
  // A sailor reboards inside. A pre-capsize full hike would roll an unloaded dinghy to windward.
- const reboardedInside=s.boatId==='laser'&&crewTarget?.pose===3&&(s.crewDifficulty??env.difficulty)!=='easy';
+ const reboardedInside=(s.boatId==='laser'||!!boats().get(s).wings)&&crewTarget?.pose===3&&(s.crewDifficulty??env.difficulty)!=='easy';
  Object.assign(s,solved.fresh,{reboardedInside});if(crewTarget)s.crewTarget=crewTarget;
  Object.assign(r,{active:false,phase:'complete',lastMs:now,elapsed,completedAtMs:now,completedElapsedSeconds:elapsed,reason,stableSince:null});s.recoveryState=r;s.lastRecovery=history;s.recovering=false;s.capsized=false;s.recovery=1;s.recoveryAeroScale=1;s.helmHoldSeconds=0;s.steerIntent=0;s.helmTarget=0;s.helmAssist={active:false,level:0,moment:0};s.steering=null;s.gybeTarget=0;
  return{completed:true,record:history};
@@ -203,7 +203,7 @@ function finish(s,env,nowMs,reason){
 function observe(s,c,hydro){
  if(active(s))return;
  const roll=Math.abs(wrap(s.heel)),pitch=Math.abs(wrap(s.pitch));
- if(!s.capsized&&(roll>c.capsizeAngle||c.kind==='foiler'&&pitch>65*D)){
+ if(!s.capsized&&(roll>c.capsizeAngle||c.kind==='foiler'&&pitch>65*D||c.pitchpole&&pitch>c.pitchpole)){
   s.capsized=true;s.gybeTarget=0;
   s.capsizeMotion={start:s.time,settled:0,touched:false,ready:false};
  }
