@@ -314,7 +314,8 @@
       if(this.vane)this.vane.rotation.y=this.vaneAngle+shiver;
       const sheet=s.sheet??0,rate=dt?(sheet-(this.sheet??sheet))/dt:0;this.sheet=sheet;
       // Only hauling in needs the handle; easing runs round the drum.
-      this.haul+=(clamp(rate/.10,0,1)-this.haul)*(1-Math.exp(-dt*7));
+      // A sailor at the jib winch turns it too.
+      this.haul+=(Math.max(clamp(rate/.10,0,1),scene.jibWork||0)-this.haul)*(1-Math.exp(-dt*7));
       this.turn=(this.turn+dt*this.haul*8.5)%(Math.PI*2);
       if(this.handles)for(const handle of this.handles){handle.mesh.rotation.y=-this.turn*handle.side+.6;}
       scene.winchWork={haul:this.haul,turn:this.turn};
