@@ -120,6 +120,14 @@ const ease=u=>mix(u,u*u*(3-2*u),.6);
 // runs slower there: it is a good second from the wire to the middle of the hull.
 const pace=(degree,inward)=>mix(PACE[0],PACE[1],smooth(1.9,2.3,degree))*(inward?1:.9);
 const PACE=[1.3,2.6];
+// Nobody goes across the boat while he still hangs over the edge of it.
+const free=degree=>1-.9*smooth(1.1,1.9,degree);
+// The knee comes up between hip and boot. Where a leg would hang straight below the
+// way it bends, the knee has no side to go to, and it goes forward.
+function bend(hip,boot,way){
+ const x=boot.x-hip.x,y=boot.y-hip.y,z=boot.z-hip.z,under=-(x*way.x+y*way.y+z*way.z)/((Math.hypot(x,y,z)||1)*Math.hypot(way.x,way.y,way.z));
+ return boats().jointBetween(hip,boot,.47,.47,point(way.x+1.5*smooth(.5,.95,under),way.y,way.z));
+}
 // The boots leave the cockpit floor for the rail by way of the wing.
 function member(p,index,degree,side,motion){
  const B=boats(),crew=index===1,seats=crew?CREW:HELM,sg=clamp(side,-1,1),off=1-Math.abs(sg);
@@ -131,19 +139,23 @@ function member(p,index,degree,side,motion){
  const stand=lo*t*smooth(.45,1,-(motion?.crewForeAft??0));
  const lane=mix(A.r,Z.r,t)-.06*stand,z=lane*sg+inside*(1-crossing)*trim*.50,y=mix(A.y,Z.y,t)+.27*stand,hop=Math.sin(Math.PI*t);
  const lean=mix(A.lean,Z.lean,t)*(1-.45*stand)*(1-crossing)*(sg<0?-1:1),fold=.30*inside+.72*crossing,hip=y+(lo?.10*hop:.02*hop)-.05*crossing;
- const turn=mix(mix(A.turn,Z.turn,t),1.35,crossing),out=sg<0?-1:1,ahead=point(Math.sin(turn),0,-Math.cos(turn)*out),across=point(Math.cos(turn),0,Math.sin(turn)*out);
+ // Amidships they look straight ahead. Any other angle would turn their trunks over
+ // from one side to the other in no time, and throw the hull the opposite way.
+ const turn=mix(mix(A.turn,Z.turn,t),Math.PI/2,crossing),out=sg<0?-1:1,ahead=point(Math.sin(turn),0,-Math.cos(turn)*out),across=point(Math.cos(turn),0,Math.sin(turn)*out);
  const up=Math.cos(lean)*Math.cos(fold),aside=Math.sin(lean)*Math.cos(fold),bow=Math.sin(fold);
  const spine=(from,length)=>point(from.x+bow*ahead.x*length,from.y+up*length,from.z+(aside+bow*ahead.z)*length);
  const pelvis=point(x,hip,z),chest=spine(pelvis,.49),head=spine(chest,.225);
  const hips=[1,-1].map(k=>point(x+k*.17*across.x,hip,z+k*.17*across.z));
  const stepLength=mix(A.step,Z.step,t),footR=mix(A.foot,Z.foot,t),sole=mix(A.sole,Z.sole,t)+(lo?.10:0)*hop;
- const feet=[1,-1].map(k=>point(x+k*stepLength,sole,footR*sg+inside*(1-crossing)*trim*.30));
- const knees=hips.map((h,i)=>B.jointBetween(h,feet[i],.47,.47,point(.25*ahead.x,.9,.5*ahead.z)));
+ // Halfway across the boots stand side by side: the one in front on this side is
+ // the one behind on the other, and there they change over.
+ const feet=[1,-1].map(k=>point(x+k*stepLength*(1-crossing),sole,footR*sg+inside*(1-crossing)*trim*.30+k*.14*across.z*crossing));
+ const knees=hips.map((h,i)=>bend(h,feet[i],point(.25*ahead.x,.9,.5*ahead.z)));
  const shoulders=[-1,1].map(k=>point(chest.x+k*.18*across.x,chest.y-.035,chest.z+k*.18*across.z));
  // Out on the wire the arms are long: the helm to the tiller extension, the crew
  // to the sheet. Inside they rest in front of the chest.
  const wire=clamp(q-1,0,1),reach=mix(.25,.50,wire),lift=mix(-.20,.10,wire);
- const hands=[[-.20,.02],[.16,0]].map(([wide,high])=>point(chest.x+wide*across.x+reach*ahead.x*(1-wire)-(wire?.12*wire*(wide<0?1:-1)*.5:0),chest.y+lift+high,chest.z+wide*across.z+reach*(wire?-out*wire:0)+reach*ahead.z*(1-wire)));
+ const hands=[[mix(-.20,-.18,crossing),.02*(1-crossing)],[mix(.16,.18,crossing),0]].map(([wide,high])=>point(chest.x+wide*across.x+reach*ahead.x*(1-wire)-(wire?.12*wire*(wide<0?1:-1)*.5:0),chest.y+lift+high,chest.z+wide*across.z+reach*(wire?-out*wire:0)+reach*ahead.z*(1-wire)));
  const elbows=shoulders.map((q0,i)=>B.jointBetween(q0,hands[i],.32,.31,point(-.3*ahead.x,-1,-.3*ahead.z)));
  return {pelvis,chest,head,hips,knees,feet,shoulders,elbows,hands,lean,side:sg,turn,twist:-turn*out,rest:0,degree:q+1,wire,index};
 }
@@ -215,6 +227,10 @@ function wanted(s,c,sail,side,dt){
  return -side*(1.2*s.crewFeel+mix(2,1.4,inside)*wrap(s.heel)+mix(1,.6,inside)*(s.heelRate||0));
 }
 function balance(s,c,sail,ordered,automatic,dt){
+ // On Let they are free to use the whole way out.
+ if(automatic&&helped(s,c))ordered=3;
+ // Whoever is to go across comes in first, and crosses low under the boom.
+ if(Math.abs((s.crewSideBlend??s.crewSide??-1)-(s.crewSide??-1))>.5)ordered=Math.min(ordered,1);
  if(!helped(s,c)){
   // Nobody evens her out, and whoever sits inside slides to the low side as the
   // floor tips. That is what takes her over when she is left to herself.
@@ -222,8 +238,6 @@ function balance(s,c,sail,ordered,automatic,dt){
   s.crewSpill=0;shift(s,slide,1.6,dt);
   return ordered;
  }
- // On Let they are free to use the whole way out, and cross low under the boom.
- if(automatic)ordered=Math.abs((s.crewSideBlend??s.crewSide)-s.crewSide)>.5?1:3;
  // The pull goes out of the sails as she bears away into a gybe. They come in off
  // the wire before the boom does, or their weight would roll her in over them.
  const angle=sail?.wind?.twa??s.wind?.twa??0,left=(Math.PI-Math.abs(angle))/Math.max(1e-3,s.omega*Math.sign(angle));
@@ -237,5 +251,5 @@ function balance(s,c,sail,ordered,automatic,dt){
  s.crewSpill=(s.crewSpill??0)+(over-(s.crewSpill??0))*-Math.expm1(-dt/(over>(s.crewSpill??0)?.25:1.4));
  return degree;
 }
-root.SailingSkiff={config,WINGS,RAIL,floats,inWater,pose,balance,helped,leverAt,degreeFor,pace};
+root.SailingSkiff={config,WINGS,RAIL,floats,inWater,pose,balance,helped,leverAt,degreeFor,pace,free};
 });
