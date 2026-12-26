@@ -1617,11 +1617,11 @@ const GRAPHICS_PROFILES={
     detailRanges:[240,700,2400],fixtureRange:320,shadows:true,reflectionSize:1024,reflectionInterval:.016,shoreFoam:true,birds:true,ambientFoam:true,rainDrops:1100},
   high:{waterSegments:144,waterFade:[245,460],waterOptics:[185,410],waterDetail:1,pixelRatio:1.5,pixelBudget:1_700_000,scale:1,
     detailRanges:[80,250,700],fixtureRange:120,shadows:true,reflectionSize:448,reflectionInterval:.050,shoreFoam:true,birds:true,ambientFoam:true,rainDrops:520},
-  balanced:{waterSegments:120,waterFade:[205,355],waterOptics:[135,300],waterDetail:.85,pixelRatio:1.4,pixelBudget:1_100_000,scale:.84,
+  balanced:{waterSegments:120,waterFade:[205,355],waterOptics:[135,300],waterDetail:.85,waterSharp:4,pixelRatio:1.4,pixelBudget:1_100_000,scale:.84,
     detailRanges:[70,195,480],fixtureRange:90,shadows:false,reflectionSize:288,reflectionInterval:.092,shoreFoam:true,birds:false,ambientFoam:true,rainDrops:260},
-  low:{waterSegments:96,waterFade:[140,240],waterOptics:[58,125],farRingGrowth:.026,waterDetail:.64,pixelRatio:1,pixelBudget:390_000,scale:.74,
+  low:{waterSegments:96,waterFade:[140,240],waterOptics:[58,125],farRingGrowth:.026,waterDetail:.64,waterSharp:2,pixelRatio:1,pixelBudget:390_000,scale:.74,
     landRange:2600,filmSpacing:.42,compactSails:true,detailRanges:[52,135,310],fixtureRange:64,shadows:false,reflectionSize:0,reflectionInterval:0,shoreFoam:false,birds:false,ambientFoam:false,rainDrops:95},
-  minimum:{waterSegments:80,waterFade:[100,170],waterOptics:[42,96],farRingGrowth:.045,waterDetail:.50,pixelRatio:1,pixelBudget:215_000,scale:.58,
+  minimum:{waterSegments:80,waterFade:[100,170],waterOptics:[42,96],farRingGrowth:.045,waterDetail:.50,waterSharp:2,pixelRatio:1,pixelBudget:215_000,scale:.58,
     landRange:2050,filmSpacing:.52,compactSails:true,detailRanges:[38,95,210],fixtureRange:46,shadows:false,reflectionSize:0,reflectionInterval:0,shoreFoam:false,birds:false,ambientFoam:false,rainDrops:0}
 };
 // The cut of the sails that are tacked on the bow. `girth` is the width at the
@@ -2024,7 +2024,9 @@ class SailingScene {
         return vec2(local,(local-windSpeed)/(1.5+.42*windSpeed));
       }
       // How much of a wave a pixel this wide can no longer show. Far off a pixel
-      // is long and narrow, and the picture follows it eight times as long as wide.
+      // is long and narrow, and the picture follows it up to eight times as long
+      // as wide, \`seaReach\` being one over that.
+      uniform float seaReach;
       float unseen(float width,float wavelength){return smoothstep(.16,.62,width/wavelength);}
       // Wavelets from two metres down to a hand's breadth, that lift no boat. Below
       // its peak a wind sea has the same slope variance in every octave, that of
@@ -2137,7 +2139,8 @@ class SailingScene {
         float simplified=waterView==0?smoothstep(waterOptics.x,waterOptics.y,distanceToEye):0.;
         seaSlope=vSlope;seaFold=vCurvature;
         if(seaWavesDrawn>.5){
-          vec4 heavy=longTrains(vWorld.xz),chop=shortTrains(vWorld.xz-heavy.xy/waveLeads.z);
+          // Farthest out a pixel covers several of the short waves and shows none.
+          vec4 heavy=longTrains(vWorld.xz),chop=vec4(0.);if(simplified<1.)chop=shortTrains(vWorld.xz-heavy.xy/waveLeads.z);
           seaSlope+=heavy.xy*vGain.x+chop.xy*vGain.y;
           seaFold=(heavy.z*vGain.x+chop.z*vGain.y)*whitecap.w;
           if(quayCount>0){
@@ -2193,7 +2196,7 @@ class SailingScene {
         float folding=0.,rough=farRough;
         vec2 small=vec2(0.);
         if(simplified<1.){
-          vec3 ripples=windRipples(vWorld.xz,air,distanceToEye,max(min(pixelWide,pixelTall),.125*max(pixelWide,pixelTall)),rough);
+          vec3 ripples=windRipples(vWorld.xz,air,distanceToEye,max(min(pixelWide,pixelTall),seaReach*max(pixelWide,pixelTall)),rough);
           small=ripples.xy;folding=ripples.z;
         }
         float disturbed=smoothstep(.006,.095,abs(vWake));
@@ -6105,7 +6108,7 @@ class SailingScene {
     this.updateWindRipples(env,waveDt,reset);
     uniforms.windWaveScale.value=this.P.windWaveAt(s.time,wp,env).scale;
     const trains=this.updateWaveTrains(from,to,s,env);
-    this.shortSea.update(s.time,Math.atan2(Math.cos((env.direction??0)*Math.PI/180),-Math.sin((env.direction??0)*Math.PI/180)),this.graphicsProfile?.waterDetail>=1?256:128,env.speed,trains);
+    this.shortSea.update(s.time,Math.atan2(Math.cos((env.direction??0)*Math.PI/180),-Math.sin((env.direction??0)*Math.PI/180)),this.graphicsProfile?.waterDetail>=1?256:128,env.speed,trains,this.graphicsProfile?.waterSharp??8);
     const seaScale=env.waveCurrent??0,crests=this.P.crestScale(to,seaScale,uniforms.windWaveScale.value);
     uniforms.whitecap.value.set(1/Math.max(.02,crests.curvature),
       to.managed?global.THREE.MathUtils.smoothstep(crests.curvature,.02,.09):0,1/Math.max(.05,crests.height),crests.curvature/Math.max(1e-4,crests.steepness));

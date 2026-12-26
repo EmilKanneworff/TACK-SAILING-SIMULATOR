@@ -54,19 +54,21 @@
     constructor(renderer,T){
       this.renderer=renderer;this.T=T;const gl=renderer;
       this.able=gl.capabilities.isWebGL2&&(gl.extensions.has('EXT_color_buffer_float')||gl.extensions.has('EXT_color_buffer_half_float'));
-      this.uniforms={shortSea0:{value:null},shortSea1:{value:null},shortSeaDrawn:{value:this.able?1:0},seaWaves0:{value:null},seaWaves1:{value:null},seaWavesDrawn:{value:0}};
-      this.pieces=PIECES.map((p,i)=>({...p,index:i,trains:[]}));this.waves=SIDES.map((side,index)=>({side,index}));this.bearing=null;this.time=null;this.size=0;
+      this.uniforms={shortSea0:{value:null},shortSea1:{value:null},shortSeaDrawn:{value:this.able?1:0},seaReach:{value:.125},seaWaves0:{value:null},seaWaves1:{value:null},seaWavesDrawn:{value:0}};
+      this.pieces=PIECES.map((p,i)=>({...p,index:i,trains:[]}));this.waves=SIDES.map((side,index)=>({side,index}));this.bearing=null;this.time=null;this.size=0;this.sharp=8;
     }
     // Two pieces of one size share a target, so both are drawn in one go.
     pair(size,mips){
       const T=this.T,t=new T.WebGLMultipleRenderTargets(size,size,2,{type:T.HalfFloatType,format:T.RGBAFormat,depthBuffer:false,generateMipmaps:mips,
         minFilter:mips?T.LinearMipmapLinearFilter:T.LinearFilter,magFilter:T.LinearFilter,wrapS:T.RepeatWrapping,wrapT:T.RepeatWrapping});
-      if(mips)for(const texture of t.texture)texture.anisotropy=8;
+      if(mips)for(const texture of t.texture)texture.anisotropy=this.sharp;
       return t;
     }
-    build(size){
-      if(this.size===size)return;
-      const T=this.T;this.release();this.size=size;
+    // `sharp` is how many times along a slanting pixel the pieces are read. Drawn by
+    // a processor alone, eight of them cost a third of the whole sea.
+    build(size,sharp){
+      if(this.size===size&&this.sharp===sharp)return;
+      const T=this.T;this.release();this.size=size;this.sharp=sharp;this.uniforms.seaReach.value=1/sharp;
       // The longest piece has to hold waves a fiftieth of its side.
       this.near={draft:this.pair(size,false),drawn:this.pair(size,true)};this.far={draft:this.pair(size*2,false),drawn:this.pair(size*2,true)};
       for(const n of [0,1]){this.uniforms['shortSea'+n].value=this.near.drawn.texture[n];this.uniforms['seaWaves'+n].value=this.far.drawn.texture[n];}
@@ -140,9 +142,9 @@
       this.draw(this.far);
     }
     // `bearing` is the way the wind blows, from east towards south, at `speed`.
-    update(time,bearing,size,speed=8,sea=null){
+    update(time,bearing,size,speed=8,sea=null,sharp=8){
       if(!this.able)return;
-      this.build(size);
+      this.build(size,sharp);
       const reset=this.time==null||Math.abs(time-this.time)>4;if(!reset&&time===this.time)return;
       this.choose(bearing,reset);
       const dt=reset?0:Math.max(0,time-this.time),ease=1-Math.exp(-dt/1.6);this.time=time;
