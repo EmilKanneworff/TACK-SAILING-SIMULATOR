@@ -71,5 +71,6 @@ test('the log lives through a crash and finds a game that never said goodbye',as
  // And it can be read in the game.
  await page.evaluate(()=>TackCrashLog.show());
  await expect(page.locator('#crashLog')).toBeVisible();
- await expect(page.locator('#crashLog summary').first()).toContainText('Spillet sluttede uventet');
+ // Newest first: on a busy machine a freeze while loading may lie above it.
+ await expect(page.locator('#crashLog summary',{hasText:'Spillet sluttede uventet'})).toBeVisible();
 });
