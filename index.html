@@ -1525,6 +1525,7 @@ if(typeof module!=='undefined'&&module.exports)module.exports=SailingMap;
 <script src="assets/part-batch.js"></script>
 <script src="assets/performance-level.js"></script>
 <script src="assets/crew-motion.js"></script>
+<script src="assets/deck-crew.js"></script>
 <script src="assets/held-helm.js"></script>
 <script src="assets/look-around.js"></script>
 <script src="assets/sail-paint.js"></script>
@@ -3976,18 +3977,20 @@ class SailingScene {
     if(m.extraSails)this.updateCruiserSailCloth(s);
     const crewJoints=s.crewJoints;
     const body=crewJoints?.members?.length===m.crewOffsets.length?crewJoints:global.SailingBoats.crewPoseAt(s);
-    const helm=this.animatedCrewPose(body.members[0],s,0);
+    const deckCrew=global.TackDeckCrew,shown=deckCrew.follow(this,s,body);
+    if(this.racerTiller){const angle=this.racerTiller.rotation.y;this.racerTillerTip=this.racerTiller.position.clone().add(this.V(1.02*Math.cos(angle),.12,-1.02*Math.sin(angle)));}
+    const helm=this.animatedCrewPose(shown.members[0],deckCrew.own(this,s,0),0);
     if(this.racerTiller){
-      const angle=this.racerTiller.rotation.y,end=this.racerTiller.position.clone().add(this.V(1.02*Math.cos(angle),.12,-1.02*Math.sin(angle)));
+      const end=this.racerTillerTip;
       this.racerTillerExtension.visible=!s.capsized&&!s.recovering;
-      if(helm!==body.members[0])this.rod(this.racerTillerExtension,end,this.grasp(helm,[end])[0]);
+      if(helm!==shown.members[0])this.rod(this.racerTillerExtension,end,this.grasp(helm,[end])[0]);
     }
     this.posePerson(this.person,helm);
-    for(const crew of this.racingCrew)this.posePerson(crew.person,this.animatedCrewPose(body.members[crew.index],s,crew.index));
+    for(const crew of this.racingCrew)this.posePerson(crew.person,this.animatedCrewPose(shown.members[crew.index],deckCrew.own(this,s,crew.index),crew.index));
     for(let i=0;i<this.trapezeLines.length;i++){
       const line=this.trapezeLines[i],harness=(i?this.racingCrew[i-1].person:this.person).harness;
-      const amount=clamp(((s.crewPoseBlend??2)-2)/.35,0,1);
-      line.visible=!s.capsized&&!s.recovering&&amount>.02&&Math.abs(s.crewSideBlend??s.crewSide??0)>.2;
+      const amount=clamp((shown.members[i].degree-2)/.35,0,1);
+      line.visible=!s.capsized&&!s.recovering&&amount>.02&&Math.abs(shown.members[i].side)>.2;
       line.material.opacity=.85*amount;
       this.updateLine(line,[this.foilerMastPoint(this.rig.mastTop*(.66+i*.021),s),harness.position]);
     }
@@ -4441,7 +4444,7 @@ class SailingScene {
       const to=body.hands[i],along=this.V(to.x,to.y,to.z).sub(from).normalize();
       return {...global.SailingCrewMotion.clasp(to,body.elbows[i],along,body.side<0?-1:1),along};
     });
-    body.knuckles=held.map(q=>q.knuckles);
+    body.knuckles=body.hands.map((_,i)=>held[i]?.knuckles||body.knuckles?.[i]);
     return held.map((q,i)=>this.V(q.bar.x,q.bar.y,q.bar.z).addScaledVector(q.along,i?0:.09));
   }
   posePerson(person,body){
