@@ -1,5 +1,5 @@
 'use strict';
-const { introOption } = require('../scripts/browser-setup.cjs');
+const { introOption, sailDial } = require('../scripts/browser-setup.cjs');
 const {test,expect}=require('@playwright/test');const {spawn}=require('node:child_process');const {pathToFileURL}=require('node:url');const path=require('node:path');
 test.use({launchOptions:{executablePath:process.env.CHROME_PATH||'/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',args:['--enable-unsafe-swiftshader']}});
 test('all three crew positions change actual centre of mass and roll moment without changing mass',async({page})=>{
@@ -34,12 +34,12 @@ test('navigation, map and sailing controls fit without overlaps',async({page})=>
   expect(r.pose.right<=r.trim.left+1||r.trim.right<=r.pose.left+1||r.pose.bottom<=r.trim.top+1||r.trim.bottom<=r.pose.top+1).toBe(true);
   if(width<=850)expect(r.coach.right).toBeLessThanOrEqual(r.buttons[0].left);
   await page.click('#sailPlanToggle');
-  await expect(page.locator('#gennakerButton')).toBeVisible();
-  await expect(page.locator('#coach')).toBeHidden();
-  const panel=await page.locator('.sail-plan-panel').boundingBox();
-  expect(panel.y+panel.height).toBeLessThan(r.dock.top);
+  await expect(sailDial(page,'gennaker')).toBeVisible();
+  const {ring,coach,dock}=await page.evaluate(()=>{const rect=e=>document.querySelector(e).getBoundingClientRect().toJSON();return {ring:rect('.sail-ring'),coach:rect('#coach'),dock:rect('#sailingDock')};});
+  expect(ring.bottom).toBeLessThan(dock.top);
+  expect(coach.width===0||coach.right<=ring.left||ring.right<=coach.left||coach.bottom<=ring.top||ring.bottom<=coach.top,'the tip lies clear of the ring at '+width).toBe(true);
   await page.keyboard.press('Escape');
-  await expect(page.locator('.sail-plan-panel')).toBeHidden();
+  await expect(page.locator('.sail-ring')).toBeHidden();
   const camera=await page.evaluate(()=>SAILING_GAME.scene.cameraMode);
   await page.click('#cameraButton');
   await page.waitForFunction(value=>SAILING_GAME.scene.cameraMode===value,(camera+1)%5);
@@ -49,7 +49,7 @@ test('hard steering no longer produces a rudder warning',async({page})=>{
  await page.goto(pathToFileURL(path.resolve('index.html')).href);await page.waitForFunction(()=>window.SAILING_GAME);await page.click('#startButton');await page.keyboard.down('ArrowRight');for(let i=0;i<8;i++){await page.waitForTimeout(250);const msg=await page.locator('#coach').innerText();expect(msg.toLowerCase()).not.toMatch(/rorudslag|roret bremser|mindre udslag/)}await page.keyboard.up('ArrowRight');
 });
 test('the cruiser sail buttons stay clear of sailing controls on a narrow screen',async({page})=>{
- await page.setViewportSize({width:320,height:844});await page.goto(pathToFileURL(path.resolve('index.html')).href);await page.waitForFunction(()=>window.SAILING_GAME);await (await introOption(page, '#introBoat')).selectOption('yacht');await page.click('#startButton');await page.click('#sailPlanToggle');await expect(page.locator('#gennakerButton')).toBeVisible();await page.waitForTimeout(150);const rects=await page.evaluate(()=>{const a=document.querySelector('.sail-plan-panel').getBoundingClientRect(),b=document.querySelector('#sailingDock').getBoundingClientRect();return {bottom:a.bottom,dockTop:b.top,left:a.left,right:a.right}});expect(rects.bottom).toBeLessThan(rects.dockTop);expect(rects.left).toBeGreaterThanOrEqual(0);expect(rects.right).toBeLessThanOrEqual(320);await page.click('#gennakerButton');await expect(page.locator('#sailPlan')).toHaveAttribute('open','');await expect(page.locator('#gennakerButton')).toHaveAttribute('aria-pressed','true');
+ await page.setViewportSize({width:320,height:844});await page.goto(pathToFileURL(path.resolve('index.html')).href);await page.waitForFunction(()=>window.SAILING_GAME);await (await introOption(page, '#introBoat')).selectOption('yacht');await page.click('#startButton');await page.click('#sailPlanToggle');await expect(sailDial(page,'gennaker')).toBeVisible();await page.waitForTimeout(150);const rects=await page.evaluate(()=>{const a=document.querySelector('.sail-ring').getBoundingClientRect(),b=document.querySelector('#sailingDock').getBoundingClientRect();return {bottom:a.bottom,dockTop:b.top,left:a.left,right:a.right}});expect(rects.bottom).toBeLessThan(rects.dockTop);expect(rects.left).toBeGreaterThanOrEqual(0);expect(rects.right).toBeLessThanOrEqual(320);await sailDial(page,'gennaker').click();await expect(page.locator('.sail-ring')).toBeVisible();await expect(sailDial(page,'gennaker')).toHaveAttribute('aria-pressed','true');
 });
 
 test('guest camera selection stays local and does not pause multiplayer',async({browser})=>{

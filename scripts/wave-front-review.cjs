@@ -32,7 +32,7 @@ async function prepare(page,neutral){
 
     document.body.classList.add('clear-view');
     const style=document.createElement('style');
-    style.textContent='.clear-view .tools,.clear-view .sail-plan-panel,.clear-view .brand {display:none!important}';
+    style.textContent='.clear-view .tools,.clear-view .sail-ring,.clear-view .brand {display:none!important}';
     document.head.append(style);
     let label,grid,crest;
     const world=(ahead,across)=>({x:anchor.x+fx*ahead+ax*across,y:anchor.y+fy*ahead+ay*across});

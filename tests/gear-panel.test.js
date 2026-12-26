@@ -111,8 +111,9 @@ test('keys give the same orders as the buttons', async ({ page }) => {
   const press = async key => { await page.keyboard.press(key); await page.clock.runFor(80); return orders(page); };
   expect(await press('KeyL')).toEqual({ release: true });
   expect(await press('KeyL')).toEqual({});
-  // F opens the reefs, and the jib is rolled there.
-  expect(await press('KeyF')).toEqual({}); await expect(page.locator('#gearFold')).toHaveAttribute('aria-label', 'Reb');
+  // F opens the sails, and the jib is rolled part way behind Mere.
+  expect(await press('KeyF')).toEqual({}); await page.locator('#gearDials [data-dial=more]').click();
+  await expect(page.locator('#gearFold')).toHaveAttribute('aria-label', 'Reb'); await expect(page.locator('body')).not.toHaveClass(/sail-menu-open/);
   await page.locator('#gear-furl').fill('50'); expect((await orders(page)).furl).toBeCloseTo(.5);
   await page.evaluate(() => TackGear.order('furl', null)); await page.keyboard.press('Escape');
   for (const [key, name] of [['KeyG', 'Trim'], ['KeyH', 'Havn']]) {
@@ -126,7 +127,7 @@ test('keys give the same orders as the buttons', async ({ page }) => {
   expect((await press('Period')).engine).toBeGreaterThan(0);
   // The Laser has no pilot, engine or fenders to answer the same keys.
   await change(page, 'laser'); await openWater(page);
-  for (const key of ['KeyP', 'Period', 'Digit6', 'KeyF', 'KeyO']) expect(await press(key), key).toEqual({});
+  for (const key of ['KeyP', 'Period', 'Digit6', 'KeyF', 'Escape', 'KeyO']) expect(await press(key), key).toEqual({});
   expect((await press('KeyJ')).board).toBe(.5);
   expect((await press('KeyU')).rudderUp).toBe(true);
 });
@@ -434,8 +435,13 @@ test('the dock goes narrow, then away, then comes back, and she still answers he
   expect(narrow.height).toBeLessThan(60); expect(narrow.y + narrow.height).toBeLessThanOrEqual(screen.height);
   await tab.click();
   await expect(slim).toBeHidden(); await expect(dock).toBeHidden();
-  // A tool's own controls still open, inside the screen.
+  // F brings the whole dock out with the sails, and Esc puts it away again.
   await page.keyboard.press('KeyF');
+  await expect(dock).toBeVisible(); await expect(page.locator('#gearDials [data-dial=sail-main]')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(dock).toBeHidden(); await expect(tab).toHaveAttribute('aria-expanded', 'false');
+  // A tool's own controls still open, inside the screen.
+  await page.keyboard.press('KeyG');
   const fold = page.locator('#gearFold');
   if (await fold.isVisible()) {
     const box = await fold.boundingBox(), size = page.viewportSize();
