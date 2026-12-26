@@ -7,6 +7,8 @@
 // travels a second, from the first moment to a firm pull. The angle stays, so a
 // short press must be a small correction. Easing back to amidships is quicker.
 const TAP=.02,SLOW=.12,FAST=1.1,GROWTH=.6,RETURN=4,AMIDSHIPS=.13,DETENT=.07;
+// Handlebars are shoved over at once; a craft can say so with its own speeds.
+const hand=c=>c.heldHelm||{slow:SLOW,fast:FAST,growth:GROWTH};
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
 class SailingHeldHelm{
   constructor(physics){this.P=physics;this.centre();}
@@ -25,7 +27,8 @@ class SailingHeldHelm{
     // Coming back through amidships she pauses, so that it is easy to stop there.
     if(this.rest>0){this.rest-=dt;return;}
     const returning=this.angle*side<0;
-    let rate=(SLOW+(FAST-SLOW)*(1-Math.exp(-this.seconds/GROWTH)))*limit*eager;
+    const h=hand(c);
+    let rate=(h.slow+(h.fast-h.slow)*(1-Math.exp(-this.seconds/h.growth)))*limit*eager;
     // A wheel cannot be set faster than the steering gear follows.
     rate=Math.min(returning?rate*RETURN:rate,c.rudderRate*1.2);
     const next=this.angle+side*(rate*dt+(fresh?TAP*limit*eager:0));

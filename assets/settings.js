@@ -4,6 +4,10 @@
 const WIND_REFERENCE_HEIGHT=2;
 const MAX_WAVE_HEIGHT=2.5;
 const FIRST_PERSON_CAMERA=4;
+const DRONE_CAMERA=5;
+// How the drone flies, in metres for a boat of about seven metres; bigger boats push it out.
+// Aslant behind and out to one side, as in a boat maker's film: the owner's choice of four tried.
+const DRONE_FLIGHT=Object.freeze({back:14,side:16,up:12,ahead:-4,aim:0,lag:1.5,fov:50});
 const oldSeaHeights=Object.freeze({calm:0,small:.35,large:.85});
 const seaShapes=[
   {height:0,period:3.6,spread:.72,short:.34,ripples:.43},
@@ -54,7 +58,7 @@ function personal(values={}){
   const point=values.startLocation;
   const startLocation=Number.isFinite(point?.x)&&Number.isFinite(point?.y)&&typeof point.mapVersion==='string'
     ?{x:point.x,y:point.y,mapVersion:point.mapVersion}:null;
-  return {camera:integer(numeric(values.camera,0),0,FIRST_PERSON_CAMERA),mapDimensions,startLocation,
+  return {camera:integer(numeric(values.camera,0),0,DRONE_CAMERA),mapDimensions,startLocation,
     quality:['auto','low','balanced','high','ultra'].includes(values.quality)?values.quality:'auto',
     autoLevel:['high','balanced','low','minimum'].includes(values.autoLevel?.tier)&&[0,1,2].includes(values.autoLevel?.detail)?{tier:values.autoLevel.tier,detail:values.autoLevel.detail}:null,
     fpsLimit:[30,60].includes(values.fpsLimit)?values.fpsLimit:0,meter:values.meter===true,
@@ -121,7 +125,7 @@ function advanceWind(state,env,dt,at=state){
   return live(env,state);
 }
 
-const api={WIND_REFERENCE_HEIGHT,MAX_WAVE_HEIGHT,FIRST_PERSON_CAMERA,seaShape,legacySeaName,defaults,personalDefaults,key,normalize,migrate,personal,load,save,live,advanceWind,GUST_PACE,inGusts};
+const api={WIND_REFERENCE_HEIGHT,MAX_WAVE_HEIGHT,FIRST_PERSON_CAMERA,DRONE_CAMERA,DRONE_FLIGHT,seaShape,legacySeaName,defaults,personalDefaults,key,normalize,migrate,personal,load,save,live,advanceWind,GUST_PACE,inGusts};
 if(typeof module!=='undefined'&&module.exports)module.exports=api;
 else root.SailingSettings=api;
 })(globalThis);

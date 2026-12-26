@@ -579,6 +579,9 @@ test('camera click and shortcut preserve the player’s held steering',async({pa
   await page.click('#startButton');
   await page.waitForFunction(()=>SAILING_GAME.scene.cameraMode===4);
   await page.keyboard.press('KeyC');
+  await page.waitForFunction(()=>SAILING_GAME.scene.cameraMode===5);
+  await expect(page.locator('#cameraButton')).toHaveText('Kamera · Drone');
+  await page.keyboard.press('KeyC');
   await page.waitForFunction(()=>SAILING_GAME.scene.cameraMode===0);
 });
 
@@ -658,7 +661,7 @@ test('every boat loads the photographic environment and has skinned crew at phys
       expect(result.skin[i].bones).toBe(14);
       expect(Math.hypot(result.skin[i].pelvis[0]-x,result.skin[i].pelvis[1]-y,result.skin[i].pelvis[2]-z)).toBeLessThan(.05);
     }
-    for(const mode of [1,2,3,4,0]){
+    for(const mode of [1,2,3,4,5,0]){
       await page.click('#cameraButton');
       await page.waitForFunction(value=>SAILING_GAME.scene.cameraMode===value,mode);
       const eye=await page.evaluate(firstPerson=>{
