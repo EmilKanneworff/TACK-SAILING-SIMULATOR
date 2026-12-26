@@ -208,13 +208,14 @@ test('Gennaker and four crew are synchronised between two live browser clients',
    members:SailingBoats.crewPoseAt(state).members?.length,
    visible:actor?.gennakerMesh?.visible,extraCrew:actor?.racingCrew?.length};
  },id),{timeout:20000}).toEqual({type:'gennaker',hoisted:true,rig:true,pose:3,blend:true,members:4,visible:true,extraCrew:3});
- const sync=await h.evaluate(id=>{
+ // Drawn sailors walk to their places, so give them the time it takes.
+ const sync=()=>h.evaluate(id=>{
   const fleet=FriVindLobby.fleet,actor=fleet.actors.get(id);
   const {members}=SailingBoats.crewPoseAt(fleet.boats.get(id));
-  return [actor.person,...actor.racingCrew.map(c=>c.person)].map((person,i)=>
-   Math.hypot(person.head.position.x-members[i].head.x,person.head.position.z-members[i].head.z));
+  return Math.max(...[actor.person,...actor.racingCrew.map(c=>c.person)].map((person,i)=>
+   Math.hypot(person.head.position.x-members[i].head.x,person.head.position.z-members[i].head.z)));
  },id);
- expect(sync.every(v=>v<.08)).toBe(true);
+ await expect.poll(sync,{timeout:12000}).toBeLessThan(.08);
  await pressSail(g,'gennaker');
  await chooseReef(g,2);
  await chooseReef(g,1,'headsailSetting');
