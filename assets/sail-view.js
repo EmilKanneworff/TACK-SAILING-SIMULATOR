@@ -52,7 +52,7 @@ class SailView{
   // Which way the cloth faces at every node. The head has one for each column.
   this.face=[0,1,2].map(()=>new Float64Array(NODES+COLS));
   this.line=Array.from({length:6},()=>new Float64Array(WIDE));
-  this.aft=this.out=this.boom=this.rise=0;
+  this.lean=this.aft=this.out=this.boom=this.rise=0;
   // Slackness, strength and how far the narrow folds have run. See foldsOf().
   this.slack=this.beat=this.run=0;this.steep=new Float32Array(WIDE);
  }
