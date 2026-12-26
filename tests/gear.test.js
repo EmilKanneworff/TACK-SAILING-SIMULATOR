@@ -410,6 +410,9 @@ test('a knock without fenders leaves a scratch; fenders take the same blow until
   const strike = (id, speed, fenders) => {
     const spot = BROADSIDE[id], boat = launch(id, 0, spot), c = sim.profiles.get(id), ask = { ...bare, gear: { fenders } };
     sail(boat, 5, ask);
+    // Sails that come down swing boom and cloth to one side, and she turns half a
+    // degree the other way. She is laid square to the quay again.
+    Object.assign(boat.s, { theta: spot.theta, omega: 0 });
     const gap = Gear.nearestDock(boat.s, c).distance - (fenders ? .4 : .1);
     Object.assign(boat.s, { x: boat.s.x + spot.nx * gap, y: boat.s.y + spot.ny * gap, vx: spot.nx * speed, vy: spot.ny * speed });
     let peak = 0, back = 0, flat = 0, first = null;
@@ -773,7 +776,9 @@ test('the preventer stops an accidental gybe and carries the backed sail', () =>
 
 test('kicker and traveller trade twist, boom angle and power', () => {
   const trim = (id, gear) => {
-    const boat = under(id, 6, 60, 3, .7), steer = hold(heading(60));
+    // Only a full sail is held by sheet and kicker. At 60 degrees and this much
+    // sheet the Racer's jib backwinds her cloth so it hangs loose, so she reaches.
+    const course = id === 'dinghy' ? 90 : 60, boat = under(id, 6, course, 3, .7), steer = hold(heading(course));
     sail(boat, 14, s => ({ steer: steer(s), steerDigital: false, sheetTarget: .7, crewPose: 2, crew: 1, gear }));
     return { twist: boat.s.rig.twist / D, boom: boat.s.boom / D, heel: Math.abs(boat.s.heel) / D };
   };

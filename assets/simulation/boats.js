@@ -160,6 +160,7 @@
   // Melges reference. Dimensions and masses are game calibrations, not class data.
   // The stable 'dinghy' identity is retained for existing multiplayer rooms.
   dinghy:make('dinghy','Racer 32','Let kapsejladsbåd på 9,75 meter med fire sejlere i trapez.',{
+   cloth:true,gybeHaul:1500,
    shortName:'Racer 32',kind:'keelboat',racingYacht:true,courseScale:2.55,
    // One big asymmetric on a retractable sprit. Melges sells two sizes for the
    // Melges 32, 103.4 and 121 m2 (melges.com/melges-32). This is the smaller,

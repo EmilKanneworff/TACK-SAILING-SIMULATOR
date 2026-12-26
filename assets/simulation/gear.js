@@ -158,7 +158,7 @@ const speedOf=s=>Math.hypot(s.vx-(s.waterX||0),s.vy-(s.waterY||0));
 const bowPoint=c=>({x:c.stemHead?.x??c.hullSections.at(-1)[0],y:c.stemHead?.y??c.deckY+.05,z:0});
 const depthAt=(s,c)=>{const p=root.SailPhysics.bodyPoint(s,bowPoint(c));return -bedAt(p.x,p.y);};
 // Main sheet and how far the jib is hauled to windward, in degrees.
-const HOVE={dinghy:{sheet:.40,jib:63},yacht:{sheet:.42,jib:62}};
+const HOVE={dinghy:{sheet:.45,jib:54},yacht:{sheet:.42,jib:62}};
 const no=reason=>({ok:false,reason}),yes=()=>({ok:true,reason:''});
 const deadWind=s=>!((s.wind?.tws??0)>1.5);
 function available(s,env,name){
@@ -429,8 +429,9 @@ function furledPoint(c,p,furl){
  const luff=c.jibTackX+(c.jibHeadX-c.jibTackX)*(p.y-c.jibTackY)/(c.jibHeadY-c.jibTackY);
  p.x=mix(p.x,luff,furl);return p;
 }
+const furledBag=furl=>4*furl*(1-furl)*.55+.45*furl;
 function furledShape(co,furl){
- const bag=4*furl*(1-furl)*.55+.45*furl;
+ const bag=furledBag(furl);
  co.cl*=1-.20*bag;co.cd+=.05*bag+.10*bag*co.cl*co.cl;return co;
 }
 
@@ -983,5 +984,5 @@ function read(s,env){
  };
 }
 root.SailingGear={list,has:(id,name)=>has(config(id),name),available,read,buoys,sanitize,orders,prepare,load,race,boardModel,rudderModel,lifted,rightingGrip,leech,
- boomLimit,boomStop,boomTorque,jibAngle,furledPoint,furledShape,fend,fendOff,fenderForce,fenderPlaces,knock,FENDER,MARK,bottomAt,catenary,angleHold,nearestDock,bowPoint,ANCHOR,LINE_SPEED,BOTTOM,ENGINE,LIMIT,VANG};
+ boomLimit,boomStop,boomTorque,jibAngle,furledPoint,furledBag,furledShape,fend,fendOff,fenderForce,fenderPlaces,knock,FENDER,MARK,bottomAt,catenary,angleHold,nearestDock,bowPoint,ANCHOR,LINE_SPEED,BOTTOM,ENGINE,LIMIT,VANG};
 });

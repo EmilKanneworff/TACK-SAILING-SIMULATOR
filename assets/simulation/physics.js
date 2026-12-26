@@ -1910,7 +1910,8 @@ function backJib(s,c,ctrl,awa,h){
  const hauling=Number.isFinite(ask)&&Math.abs(ask-(s.cruiserRig?.jibSheet??ask))>.01;
  const idle=s.capsized||s.recovering||s.gear?.hove||(s.gear?.furl??0)>.05||(s.sailSet?.jib??1)<.95||jibHauled(s,c)>34*DEG;
  if(!s.jibLee||hauling||idle||Math.abs(awa??PI)>22*DEG)s.jibLee=lee;
- const back=s.jibLee!==lee,held=back&&(s.jibBack?turn>0||helm>.1:turn>.05&&(helm>.1||turn>.12));
+ // A jib of cloth in a hard sheet blows her bow round from head to wind by itself, at up to .2 rad/s. That is no tack.
+ const back=s.jibLee!==lee,held=back&&(s.jibBack?turn>0||helm>.1:turn>.05&&(helm>.1||turn>(c.cloth?.3:.12)));
  if(s.jibBack&&back&&!held)s.jibLee=lee;
  s.jibBack=held;
  // Up as the wind takes it, and across in most of a second when it is let go.
@@ -1962,16 +1963,13 @@ function updateSoftRig(s,control,env,dt){
 function aero(s,inputEnv,overrideWind){
  if(configFor(s).kind==='foiler'&&root.FoilingPhysics)return root.FoilingPhysics.aero(s,inputEnv,overrideWind);
  const c=configFor(s),env={...environment(inputEnv),waveCurrent:s.seaState??seaTarget(inputEnv),waveCurrentRate:s.seaStateRate||0,waveProfile:s.waveProfile},wind=windForState(s,env,overrideWind),a=axes(s.theta),wf=wind.avx*a.fx+wind.avy*a.fy,wr=wind.avx*a.rx+wind.avy*a.ry;
- if(c.cloth)return root.SailingCloth.steady(s,c,env,overrideWind);
+ if(c.cloth)return withExtra(root.SailingCloth.steady(s,c,env,overrideWind),s,c,env,overrideWind);
  const cruiser=s.cruiserRig,areaScale=B.softSailReefScale(c,cruiser?.reef);
  // The Laser wraps sail around the mast. The keelboats shorten the luff at the reef.
  const mainSpread=B.sailSpread(c,'main',s);
  const mainScale=c.id==='laser'?1:areaScale*mainSpread,chordScale=c.id==='laser'?areaScale*mainSpread:1;
  const jibScale=B.headsailScale(cruiser?.headsail),furl=s.gear?.furl??0,jibSpread=B.sailSpread(c,'jib',s)*(1-furl),jibChordScale=jibScale*jibSpread;
- // The sails are set one by one, as the sailor likes. A jib left standing behind
- // a gennaker or a spinnaker lies in its slowed air and spoils some of its flow
- // in turn, which is why most crews roll it in. Both shares are estimates.
- const extraUp=clamp(s.spinnaker?.fill??0,0,1),jibAir=1-.60*extraUp,extraAir=1-.12*jibSpread*Math.min(1,jibScale);
+ const jibAir=behindExtra(s);
  const aft=aftSailLoading(wf,wind.aws),chordArm=loadedChordArm(c,aft)*chordScale;
  const sailPressure=c.kind==='motor'?0:clamp(s.recoveryAeroScale??1,0,1);
  let forceF=0,forceR=0,forceUp=0,cl=0,cd=0,alpha=0,luff=0,stall=0,lift=0,drag=0,rollMoment=0,pitchMoment=0,yawMoment=0,exposure=0;
@@ -2042,8 +2040,17 @@ function aero(s,inputEnv,overrideWind){
   jib={area:jibArea,pressurePa:jibArea?(sectionF*Math.sin(beta)+sectionR*Math.cos(beta))/jibArea:0,luffScale:jibScale,chordScale:jibChordScale,nominalArea:c.jibArea,trim:jibSheet,angle:beta,alpha:co.folded,cl:co.cl,cd:co.cd,lift:L,drag:Fd,drive:ff,sideForce:rr,vertical:up,rollMoment:m.roll,localAirSpeed:js,localAwa:Math.atan2(-jr,-jf),luff:co.luff,stall:co.stall,
    load:clamp(Math.hypot(ff,rr)/(190*c.jibArea/7.06),0,1),point:p,camber,fill:jibArea>0?s.rig?.jibFill??0:0,side:Math.sign(beta)||side};
  }
- let spinnaker=null;
+ const extra=extraPull(s,c,env,overrideWind),spinnaker=extra?.sail??null;
+ if(extra){forceF+=extra.ff;forceR+=extra.rr;forceUp+=extra.up;rollMoment+=extra.m.roll;pitchMoment+=extra.m.pitch;yawMoment+=extra.m.yaw;}
+ const fx=forceF*a.fx+forceR*a.rx,fy=forceF*a.fy+forceR*a.ry,pressure=Math.hypot(forceF,forceR),running=wind.awa!=null&&Math.abs(wind.awa)>125*DEG&&drag>Math.abs(lift)*.55&&forceF>0,flow=wind.aws<.15||luff>.48?'luff':running?'running':stall>.55?'stalled':'attached';
+ const qArea=mainPressure+jibPressure;
+ return{wind,main,jib,spinnaker,alpha,cl,cd,lift,drag,qArea,fx,fy,fz:forceUp,drive:forceF,sideForce:forceR,side,load:clamp(pressure/190,0,1),luff,stall,flow,twist,camber:actualCamber,fill:s.rig?.fill??0,cpX:c.mastX-chordArm*Math.cos(s.boom),cpR:chordArm*Math.sin(s.boom),rollMoment,pitchMoment,yawMoment,exposure};
+}
+// The sail before the mast is a sail of its own, whatever stands behind it.
+function extraPull(s,c,env,overrideWind){
  if(c.extraSails&&s.spinnaker?.hoist>0){
+  const cruiser=s.cruiserRig,sailPressure=c.kind==='motor'?0:clamp(s.recoveryAeroScale??1,0,1),along=bodyOffset(s,{x:1,y:0,z:0}),across=bodyOffset(s,{x:0,y:0,z:1});
+  const extraAir=1-.12*(B.sailSpread(c,'jib',s)*(1-(s.gear?.furl??0)))*Math.min(1,B.headsailScale(cruiser?.headsail));
   const sp=s.spinnaker,profile=B.extraSailProfile(c,sp.type),nominalArea=c[profile.area],area=nominalArea*sp.hoist;
   const {point,speed,angle,forward,across:sectionAcross}=cruiserSailWind(s,c,env,sp,overrideWind);
   const wp=bodyPoint(s,point),exposed=smooth(-.05,.22,wp.z-waveHeightAt(wp.x,wp.y,s.time,env));
@@ -2073,13 +2080,21 @@ function aero(s,inputEnv,overrideWind){
    // The full shoulders lean over the bow and lift as well as pull.
    up=along.up*sectionF+across.up*sectionR+(sp.type==='code0'?0:.14)*load;
   const m=forceMoment(s,point,ff,rr,up);
-  forceF+=ff;forceR+=rr;forceUp+=up;rollMoment+=m.roll;pitchMoment+=m.pitch;yawMoment+=m.yaw;
-  spinnaker={type:sp.type,area,nominalArea,point,fill:sp.fill,luff,drive:ff,sideForce:rr,vertical:up,rollMoment:m.roll,trim:cruiser?.extraSheet??sp.sheet??s.sheet,ideal:sp.ideal,localAirSpeed:speed,localAwa:Math.atan2(-sectionAcross,-forward),angle};
+  return {ff,rr,up,m,sail:{type:sp.type,area,nominalArea,point,fill:sp.fill,luff,drive:ff,sideForce:rr,vertical:up,rollMoment:m.roll,trim:cruiser?.extraSheet??sp.sheet??s.sheet,ideal:sp.ideal,localAirSpeed:speed,localAwa:Math.atan2(-sectionAcross,-forward),angle}};
  }
- const fx=forceF*a.fx+forceR*a.rx,fy=forceF*a.fy+forceR*a.ry,pressure=Math.hypot(forceF,forceR),running=wind.awa!=null&&Math.abs(wind.awa)>125*DEG&&drag>Math.abs(lift)*.55&&forceF>0,flow=wind.aws<.15||luff>.48?'luff':running?'running':stall>.55?'stalled':'attached';
- const qArea=mainPressure+jibPressure;
- return{wind,main,jib,spinnaker,alpha,cl,cd,lift,drag,qArea,fx,fy,fz:forceUp,drive:forceF,sideForce:forceR,side,load:clamp(pressure/190,0,1),luff,stall,flow,twist,camber:actualCamber,fill:s.rig?.fill??0,cpX:c.mastX-chordArm*Math.cos(s.boom),cpR:chordArm*Math.sin(s.boom),rollMoment,pitchMoment,yawMoment,exposure};
+ return null;
 }
+// Sails of cloth bring their own pull; the sail before the mast is added to it.
+function withExtra(sail,s,c,env,overrideWind){
+ const extra=extraPull(s,c,env,overrideWind);if(!extra)return sail;
+ const a=axes(s.theta),{ff,rr,up,m}=extra;
+ sail.drive+=ff;sail.sideForce+=rr;sail.fz+=up;sail.fx+=ff*a.fx+rr*a.rx;sail.fy+=ff*a.fy+rr*a.ry;sail.rollMoment+=m.roll;sail.pitchMoment+=m.pitch;sail.yawMoment+=m.yaw;
+ sail.load=clamp(Math.hypot(sail.drive,sail.sideForce)/190,0,1);sail.spinnaker=extra.sail;return sail;
+}
+// The sails are set one by one, as the sailor likes. A jib left standing behind
+// a gennaker or a spinnaker lies in its slowed air and spoils some of its flow
+// in turn, which is why most crews roll it in. Both shares are estimates.
+const behindExtra=s=>1-.60*clamp(s.spinnaker?.fill??0,0,1);
 function foil(u,v,angle,area,model,ventilation=0,steering=false){const c=model?configFor(model):CONFIG;
  const speed=Math.hypot(u,v);if(speed<1e-8)return{forward:0,side:0,power:0,speed:0,alpha:0,stall:0};
  const wf=-u/speed,wr=-v/speed,cf=-Math.cos(angle),cr=Math.sin(angle);
@@ -2589,8 +2604,9 @@ function sailCloth(s,c,env,dt,lively){
  // Cloth can stay full for some seconds by the lee, so the clock starts as the boom comes over.
  if(rig.gybeSide*s.boom<0)rig.gybeUntil=s.time+2.2;
  // In still air there is no gybe to help: with .4 m/s over the deck he lets the boom be.
- const haul=across*s.boom<0?across*HAUL*smooth(.4,1.5,wind.aws):0;
+ const haul=across*s.boom<0?across*(c.gybeHaul??HAUL)*smooth(.4,1.5,wind.aws):0;
  const {sail,moment}=root.SailingCloth.sail(s,c,env,dt,haul+backingBoomTorque(s,c)+(root.SailingRecovery?.boomTorque(s,env)||0),wind);
+ withExtra(sail,s,c,env);
  rig.gybeImpact=(rig.gybeImpact??0)*Math.exp(-dt/.30);
  // The sheet catches the boom on the new side at the speed it came with.
  if(hardBoom&&rig.gybeUntil>s.time&&rig.gybeSide*s.boom>0&&moment>0){rig.gybeImpact=Math.max(rig.gybeImpact,smooth(.36,2.3,Math.abs(oldRate)));rig.gybeSide=0;}
@@ -2941,7 +2957,7 @@ function recover(s,env,nowMs){const R=root.SailingRecovery;if(!R)throw Error('Op
 function instruments(s,target,env){const a=axes(s.theta),w=s.wind,speed=Math.hypot(s.vx,s.vy);
  const logSpeed=Math.hypot(s.vx-(s.waterX||0),s.vy-(s.waterY||0));
  const flow=waterVelocity(s,env?waveAt(s.x,s.y,s.time,{...env,waveCurrent:s.seaState,waveProfile:s.waveProfile},Math.max(0,-s.heave)):undefined),waterX=s.vx-flow.x,waterY=s.vy-flow.y,waterSpeed=Math.hypot(waterX,waterY);let distance=null,vmg=null,bearing=null;if(target){const dx=target.x-s.x,dy=target.y-s.y;distance=Math.hypot(dx,dy);vmg=distance>1e-8?(s.vx*dx+s.vy*dy)/distance:0;bearing=wrap360(Math.atan2(dx,dy)/DEG);}return{speed,knots:speed*1.9438444924,waterSpeed,waterKnots:waterSpeed*1.9438444924,logKnots:logSpeed*1.9438444924,heading:wrap360(90-s.theta/DEG),course:speed>.03?wrap360(Math.atan2(s.vx,s.vy)/DEG):null,leeway:waterSpeed>.03?Math.atan2(waterX*a.rx+waterY*a.ry,waterX*a.fx+waterY*a.fy):null,tws:w.tws,twd:w.twd,twa:w.twa,aws:w.aws,awa:w.awa,heel:s.heel,sheet:s.sheet,boom:s.boom,distance,vmg,bearing,boatId:s.boatId,crewPose:s.crewPose,heave:s.heave,pitch:s.pitch,vmgWind:w.tws>.01?-(waterX*w.vx+waterY*w.vy)/w.tws:null};}
-root.SailPhysics={attitudeOf,forceMoment,coupledJib,hullDrag,hullWaveForce,immersedMain,windSeaShape,CONFIG,DEFAULT_ENV,environment,WAVE_COMPONENTS,BASE_WAVE_DIRECTION,BASE_WAVE_PERIOD,WAVE_HEIGHT_UNIT,LONG_HEIGHT_UNIT,SHORT_HEIGHT_UNIT,CREST_BEND,SWELL_BEND,PROFILE_SECONDS,MAX_WAVE_HEIGHT,CHOP_PERIOD,CHOP_HEIGHT,SWELL_SPREAD,waveHeightUnit,windWaveAt,windWaveTarget,waveProfileFor,waveBlendAt,advanceWaveProfile,advanceSea,crestScale,waveBand,waveExposureField,waveExposureAt,wavePathField,DEG,clamp,wrap,wrap360,configFor,createState,step,windAt,waveAt,waveHeightAt,seaTarget,aero,sailCoefficients,aftSailLoading,loadedChordArm,foil,windForState,instruments,sheetFromTrim,trimFromSheet,limitSheetTravel,advanceTrimLine,boomLimit,sheetRateFor,updateSheet,sheetTorque,integrateMass,recover,refresh,axes,windwardCrewSide,crewEpoch,bodyPoint,rudderContacts,bodyOffset,pointMotion,waterVelocity,waterContact,bowWaterContact,hydrostatics,equilibriumHeave,waterForHeaveSearch,waterForInstant,hullSamples,updateCrew,updateRig,updateSailSet,updateBoom,mainDraftAt,sailPanelAt,sailFlutter,sailAirAt,updateHelm,helmLimit,steerForHelm,steeringDiagnostic,finishSteeringDiagnostic,backingBoomTorque};
+root.SailPhysics={behindExtra,attitudeOf,forceMoment,coupledJib,hullDrag,hullWaveForce,immersedMain,windSeaShape,CONFIG,DEFAULT_ENV,environment,WAVE_COMPONENTS,BASE_WAVE_DIRECTION,BASE_WAVE_PERIOD,WAVE_HEIGHT_UNIT,LONG_HEIGHT_UNIT,SHORT_HEIGHT_UNIT,CREST_BEND,SWELL_BEND,PROFILE_SECONDS,MAX_WAVE_HEIGHT,CHOP_PERIOD,CHOP_HEIGHT,SWELL_SPREAD,waveHeightUnit,windWaveAt,windWaveTarget,waveProfileFor,waveBlendAt,advanceWaveProfile,advanceSea,crestScale,waveBand,waveExposureField,waveExposureAt,wavePathField,DEG,clamp,wrap,wrap360,configFor,createState,step,windAt,waveAt,waveHeightAt,seaTarget,aero,sailCoefficients,aftSailLoading,loadedChordArm,foil,windForState,instruments,sheetFromTrim,trimFromSheet,limitSheetTravel,advanceTrimLine,boomLimit,sheetRateFor,updateSheet,sheetTorque,integrateMass,recover,refresh,axes,windwardCrewSide,crewEpoch,bodyPoint,rudderContacts,bodyOffset,pointMotion,waterVelocity,waterContact,bowWaterContact,hydrostatics,equilibriumHeave,waterForHeaveSearch,waterForInstant,hullSamples,updateCrew,updateRig,updateSailSet,updateBoom,mainDraftAt,sailPanelAt,sailFlutter,sailAirAt,updateHelm,helmLimit,steerForHelm,steeringDiagnostic,finishSteeringDiagnostic,backingBoomTorque};
 root.SailPhysics.hullStrips=hullStrips;
 
 });

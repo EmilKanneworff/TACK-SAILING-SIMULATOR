@@ -53,7 +53,10 @@ test('a sailor who works the jib sheet himself, or has rolled the jib in, keeps 
  const kept=tack('dinghy',1,{wave:0,seconds:20,orders:()=>({rig:{jibSheet:.80}})});
  const down=tack('dinghy',1,{wave:0,seconds:20,orders:()=>({rig:{jibDown:true}})});
  const slack=tack('dinghy',1,{wave:0,seconds:20,sheet:.40});
- assert.equal(during.aback,0);assert.equal(down.aback,0);assert.equal(slack.aback,0);
+ assert.equal(down.aback,0);assert.equal(slack.aback,0);
+ // Eased, it is let go at once. Cloth has mass, so it takes a quarter of a second
+ // to cross the deck: a jib that is held stays aback for more than a second.
+ assert.ok(during.aback<20&&during.aback<own.aback/3,`${during.aback} of ${own.aback}`);
  assert.ok(own.aback>20&&kept.aback>20,'a jib he has set and left alone is held like any other');
 });
 

@@ -294,7 +294,11 @@ test('reefing follows geometric area and changes only the selected sails', () =>
         assert.ok(areaRatio < 1, boat.id);
         // The Laser's cloth hangs on a mast that bends just as far with a narrow
         // sail, so the reefed sail has nearly, but not exactly, the same shape.
-        assert.ok(Math.abs(reduced.main.drive / full.main.drive - areaRatio) < (boat.cloth ? .02 : 1e-9), boat.id);
+        // The Racer's jib keeps its size and turns the air in front of the mainsail,
+        // which it covers further up when that is reefed. So the drive, a small
+        // difference between lift and drag, falls a little less than the area.
+        const off = ['drive', 'sideForce'].map(k => Math.abs(reduced.main[k] / full.main[k] - areaRatio));
+        assert.ok(off[0] < (boat.id === 'dinghy' ? .07 : boat.cloth ? .02 : 1e-9) && off[1] < (boat.cloth ? .03 : 1e-9), boat.id + ' ' + off);
       }
       if (boat.kind !== 'foiler' && full.jib) assert.equal(reduced.jib.area, full.jib.area, boat.id);
       if (boat.kind === 'foiler') assert.ok(reduced.jib.area < full.jib.area, boat.id);
@@ -398,7 +402,9 @@ test('the eased half of the mainsheet opens more travel and lets soft sails feat
       const half = load(.5), loose = load(0);
       const force = ({ sail }) => Math.hypot(sail.main.drive, sail.main.sideForce);
       assert.ok(Math.abs(loose.boom) > Math.abs(half.boom) + 23 * P.DEG, boatId);
-      assert.ok(Math.abs(loose.boom + loose.sail.wind.awa) < 3 * P.DEG, boatId);
+      // The Racer's jib, let go too, still turns the air that meets her mainsail a
+      // few degrees, and her boom comes to rest that much further out.
+      assert.ok(Math.abs(loose.boom + loose.sail.wind.awa) < (boatId === 'dinghy' ? 4.5 : 3) * P.DEG, boatId);
       assert.equal(P.sheetTorque({ boom: loose.boom, boomRate: 0 }, loose.limit, boat), 0);
       // A shaking sail and its mast still have a little drag.
       assert.ok(loose.sail.main.luff > .85 && force(loose) < force(half) * .16, boatId);
