@@ -777,6 +777,7 @@ body:not(.craft-mode) .craft-help,.craft-mode #help .modal>:not(.close,.craft-he
   <div class="weather-row"><label for="difficulty">Sværhedsgrad</label><select id="difficulty"><option value="easy">Let</option><option value="hard">Svær</option></select></div>
   <h3>Visning</h3>
   <div class="weather-row"><label for="windArrows">Vindpile</label><select id="windArrows"><option value="on">Til</option><option value="off">Fra</option></select></div>
+  <div class="weather-row"><label for="crestSpray">Skumsprøjt</label><select id="crestSpray"><option value="on">Til</option><option value="off">Fra</option></select></div>
   <div class="weather-row"><label for="quality">Ydelse</label><output id="qualityValue" for="quality">Auto</output><input id="quality" type="range" min="0" max="4" step="1" value="0" aria-valuetext="Auto"></div>
   <div class="weather-row"><label for="fpsLimit">FPS-grænse</label><select id="fpsLimit"><option value="0">Ubegrænset</option><option value="60">60</option><option value="30">30</option></select></div>
   <div class="weather-row"><label for="meterSetting">Ydelsesmåler</label><select id="meterSetting"><option value="off">Fra</option><option value="on">Til</option></select></div>
@@ -1593,6 +1594,7 @@ if(typeof module!=='undefined'&&module.exports)module.exports=SailingMap;
 <script src="assets/hull-water.js"></script>
 <script src="assets/prop-race.js"></script>
 <script src="assets/foam-map.js"></script>
+<script src="assets/crest-spray.js"></script>
 <script src="assets/slow-wake.js"></script>
 <script src="assets/spray-sheet.js"></script>
 <script src="assets/bow-roller.js"></script>
@@ -6145,6 +6147,7 @@ class SailingScene {
     else if(this.spray.length){this.sprayPool.push(...this.spray);this.spray.length=0;this.foamPoints.geometry.setDrawRange(0,0);}
     this.updateLensDrops(s,options);
     this.surfaceFoam.update(s,env,reset);
+    (this.crestSpray??=new global.TackCrestSpray.CrestSpray(this)).on=options.crestSpray!==false;this.crestSpray.update(s,env,options);
     if(this.rudderDebug)this.rudderDebug.visible=false;
     this.hullWater.reflect(s,env);
     this.updateRudderDebug(s,env,options.rudderDebug);
@@ -6178,7 +6181,7 @@ class SailingScene {
     this.camera.updateProjectionMatrix();
   }
   dispose(){
-    this.disposeBoat();this.film?.dispose();this.film=null;
+    this.disposeBoat();this.film?.dispose();this.film=null;this.crestSpray?.dispose();this.crestSpray=null;
     const geometries=new Set(this.waterMeshes.values()),materials=new Set(this.fixtureMaterials),textures=new Set();
     for(const geometry of this.fixtureGeometry||[])geometries.add(geometry);
     for(const {fineGeometry,coarseGeometry} of this.decorationSectors||[]){
@@ -6490,7 +6493,7 @@ function synchronizeRecovery(now=performance.now()){
       recoveryWatchdog=null;
       if(state!==rescuedState||state.recoveryState?.startMs!==startMs)return;
       synchronizeRecovery(performance.now());
-      if(!document.hidden&&!crashed&&world){const shown={...state};globalThis.SailingCloth.show(shown,state);world.update(shown,liveEnv(),course,0,{cameraMode,quality:effectiveQuality,helpers:env.helpers,windArrows:personal.windArrows,rudderDebug:debug,paused:paused||modalPaused});updateLiveControls();updateUI();}
+      if(!document.hidden&&!crashed&&world){const shown={...state};globalThis.SailingCloth.show(shown,state);world.update(shown,liveEnv(),course,0,{cameraMode,quality:effectiveQuality,helpers:env.helpers,windArrows:personal.windArrows,crestSpray:personal.crestSpray,rudderDebug:debug,paused:paused||modalPaused});updateLiveControls();updateUI();}
     },Math.max(0,record.watchdogMs-now));
     toast('Automatisk opretning · '+(isFerry()?bridge.rescueWords.replace(/^./,c=>c.toLowerCase()):'sejlet aflastes'),2);syncSettings();updateUI();
   }
@@ -7139,7 +7142,7 @@ function syncSettings(){
   for(const key of ['controlSensitivity','controlRate','motionDamping','cameraResponse']){$(key).value=String(env[key]);$(key+'Value').textContent=Math.round(env[key]*100)+' %';}
   $('helpers').checked=env.helpers;$('ironsHelp').checked=env.ironsHelp;$('helmHold').checked=env.helmHold;$('helmLock').checked=personal.helmLock;
   syncQualityControl();
-  $('windArrows').value=personal.windArrows?'on':'off';$('fpsLimit').value=String(personal.fpsLimit);$('meterSetting').value=personal.meter?'on':'off';showMeter();
+  $('windArrows').value=personal.windArrows?'on':'off';$('crestSpray').value=personal.crestSpray?'on':'off';$('fpsLimit').value=String(personal.fpsLimit);$('meterSetting').value=personal.meter?'on':'off';showMeter();
   $('soundSetting').value=String(Math.round(personal.volume*100));$('soundValue').textContent=$('soundSetting').value+' %';
   $('soundSetting').setAttribute('aria-valuetext',$('soundValue').textContent);
   $('coach').hidden=!env.helpers||!started||paused||modalPaused;
@@ -7384,6 +7387,7 @@ function bind(){
     syncQualityControl();lastRenderAt=0;savePreferences();
   };
   $('windArrows').onchange=()=>{personal.windArrows=$('windArrows').value==='on';savePreferences();};
+  $('crestSpray').onchange=()=>{personal.crestSpray=$('crestSpray').value==='on';savePreferences();};
   $('fpsLimit').onchange=()=>{personal.fpsLimit=Number($('fpsLimit').value);savePreferences();};
   $('meterSetting').onchange=()=>{personal.meter=$('meterSetting').value==='on';meter.clear();showMeter();savePreferences();};
   // A slider sets the desired sheet length. Physical sheeting speed stays finite,
@@ -7800,7 +7804,7 @@ function frame(now){
     globalThis.FriVindLobby?.render(renderDt);
     launch.draw(world,render);
     if(debug||showShapes||shapesOn)TackContactView.update(world,[render,...(fleet?.mapBoats()||[])],shapesOn=debug||showShapes);
-    world.timedDraw(()=>world.update(render,weather,course,renderDt,{cameraMode:launch.on?0:cameraMode,quality:effectiveQuality,helpers:env.helpers,windArrows:personal.windArrows,rudderDebug:debug,look,paused:!active}),auto);
+    world.timedDraw(()=>world.update(render,weather,course,renderDt,{cameraMode:launch.on?0:cameraMode,quality:effectiveQuality,helpers:env.helpers,windArrows:personal.windArrows,crestSpray:personal.crestSpray,rudderDebug:debug,look,paused:!active}),auto);
     if(auto)autoLevel.drawMs+=performance.now()-renderStart;
     const chartInterval=(touchLayout.matches?90:55)+cpuDetail*25;
     if(started&&raceMap&&!$('courseCard').hidden&&(!raceMap.lastRenderAt||now-raceMap.lastRenderAt>=chartInterval)){
