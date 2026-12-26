@@ -64,6 +64,8 @@ Skrevet 23. december 2026. Her er de videoer og billeder, spillet er sammenligne
 | [INEOS Britannia, 16. maj 2024](https://commons.wikimedia.org/wiki/File:C.GREGORY-INEOS_BRITANNIA_20240516_DJI_0719.jpg) | Flyver, 10-15 knob | Set fra luften. **To adskilte spor:** et fra læfoilen og et fra roret. Vandet imellem er roligt |
 | [Prada Cup, første kryds](https://commons.wikimedia.org/wiki/File:Prada_Cup_Final_Race_One_-_First_Upwind_Leg!_(50951184492).jpg) | Bidevind, 10-15 knob | To AC75 på kryds. Begge flyver uden synlig krængning |
 
+Besætningen: På Luna Rossa i 2021 blev alle otte i deres egen side hele sejladsen, med en rorsmand i hver side ([Pirelli](https://www.pirelli.com/global/en-ww/race/luna-rossa-the-crew-guarantees-control)).
+
 ## Foilkatamaran (AC72)
 
 | Kilde | Tid | Bådtype | Skønnede forhold | Det ses |
@@ -76,6 +78,8 @@ Skrevet 23. december 2026. Her er de videoer og billeder, spillet er sammenligne
 | [Emirates Team New Zealand, San Francisco](https://commons.wikimedia.org/wiki/File:AC72_New_Zealand_Aotearoa_San_Francisco_01.jpg) | Flyver, 12-18 knob | Begge skrog er ca. en meter over vandet. Foil og ror går lodret ned. Det hvide spor er højest **bag roret**, ikke ved foilen |
 | [The big boys at play](https://commons.wikimedia.org/wiki/File:The_big_boys_at_play_-_Flickr_-_Robert_Couse-Baker.jpg) | Flyver, 18-25 knob, krapt vand | Nærbillede af Oracle. Skroget er fri af vandet. Smal hvid stribe fra foilen og en fane ved roret |
 | [Luna Rossa ved Alcatraz](https://commons.wikimedia.org/wiki/File:Luna_Rossa_Alcatraz_2013.jpg) | Næsten nede på vandet, 10-15 knob | Skrogene følger vandlinjen uden stor stævnbølge. Kort, hvidt spor |
+
+Besætningen: Alle elleve løb over nettet til den anden side i hver vending, og de sidste gled det sidste stykke. Det tog omkring 4 sekunder ([Sailing Scuttlebutt](https://www.sailingscuttlebutt.com/?p=11460)). I spillet bliver de i hver sin side.
 
 ## M/F Lillebjørn
 
