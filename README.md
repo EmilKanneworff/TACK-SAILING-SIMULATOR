@@ -153,6 +153,8 @@ Hver sejler reagerer på sin egen plads i båden. Spillet beregner punktets hast
 
 På **Let** beregner besætningen, hvor meget oprettende moment den kan tilføje ved at flytte sig ud. Beregningen bruger `ΔM = m · g · Δarm`, hvor armen måles vandret på tværs af den krængende båd og korrigeres for stævnens hældning. Skrogets og besætningens faktiske tyngdemomenter indgår én gang i fysikken. På **Svær** vælger spilleren selv side og stilling. Turbåd 43 har fire personer på 75 kg med hver 72 liter modelleret fortrængning ved fuld neddykning. Hver persons opdrift afhænger af vandstanden ved vedkommendes plads. Se [ORC's beregning af oprettende moment, afsnit 4.4](https://orc.org/uploads/files/ORCsy/2025/2025-VPP-Documentation.pdf#page=31).
 
+Laserens sejler går under bommen med ansigtet mod stævnen. Hånden på rorpinden går forrest over på det nye sidedæk, og agterste fod går først. Skødet hales hjem med én hånd, og først når sejleren sidder, bytter hænderne. Det er kun det, du ser (`assets/laser-crew.js`). Vægten flyttes af fysikken og kan i en vending ligge op til 13 cm til siden for den tegnede krop. Forbilledet er [ILCA-klassens vending](https://ilcasailing.org/tacking/).
+
 På både med storsejl ændrer en bevægelse på skyderens slække halvdel, 0–50 %, bommens frie vandring mere end på den stramme halvdel. Ved 0 % er skødet sluppet helt, så vinden kan føre sejlet ud, så langt riggen tillader. På læns kan sejlet stadig trække.
 
 [Sejladsgennemgangen](gennemgang/haandtering/README.md) viser vindlæ ved Faaborg, Laserjollens stagvending med tastatur og den målte fartforskel til Racer 32.

@@ -1533,6 +1533,7 @@ if(typeof module!=='undefined'&&module.exports)module.exports=SailingMap;
 <script src="assets/performance-level.js"></script>
 <script src="assets/crew-motion.js"></script>
 <script src="assets/deck-crew.js"></script>
+<script src="assets/laser-crew.js"></script>
 <script src="assets/cruiser-crew.js"></script>
 <script src="assets/held-helm.js"></script>
 <script src="assets/look-around.js"></script>
@@ -4500,7 +4501,7 @@ class SailingScene {
     if(person.detailedVest){
       // The vest faces inboard as the sailor sits out, then towards the bow
       // at midships. The rig retains its own shoulder and hip axes.
-      person.detailedVest.rotation.y=Math.PI/2+(body.side??0)*Math.PI/2;
+      person.detailedVest.rotation.y=body.roles?0:Math.PI/2+(body.side??0)*Math.PI/2;
       person.detailedVest.visible=detailed;
       person.fallbackVest.visible=!detailed;
     }
@@ -4717,9 +4718,9 @@ class SailingScene {
     const tillerTip=this.V(m.rudderX+Math.cos(s.rudder)*this.tillerLength,deck+.10,-Math.sin(s.rudder)*this.tillerLength);
     if(body){
       // The aft hand holds the tiller extension, the forward one the sheet.
-      const held=body!==physicalBody&&!(body.helmRelease>0)&&this.grasp(body,[tillerTip,this.sheetLead.position]);
+      const held=body!==physicalBody&&!(body.helmRelease>0)&&(body.roles?global.TackLaserCrew:this).grasp(...body.roles?[this]:[],body,[tillerTip,this.sheetLead.position]);
       this.posePerson(p,body);
-      hands=held||p.hands.map(hand=>hand.position);
+      hands=held||(body.roles||[0,1]).map(k=>p.hands[k].position);
       this.visibleCrewCG=body.cg;this.visibleCrewPose=body;
     }
     const restingGrip=this.V(tillerTip.x+.74,deck+.13,tillerTip.z-s.rudder*.48);
