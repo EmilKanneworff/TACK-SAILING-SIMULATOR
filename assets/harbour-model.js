@@ -728,19 +728,20 @@
    else building(solid,later,b,heightAt,cx,cy,town);
   }
   for(const b of port.town)if(!g.TackLandmarks?.[b[0]])building(solid,later,b,heightAt,cx,cy,town);
+  g.TackCanal?.draw[port.id]?.({out:solid,extra:later,cx,cy,CELL,deck});
 
   // Vertical quay faces along exactly the edges used for collision.
   let area=0;island.points.forEach((p,i)=>{const q=island.points[(i+1)%island.points.length];area+=p.x*q.y-q.x*p.y;});
   const landing=g.TackFerryLanding?.of(port);landing?.sides(face=>solid.face(face,'#a09b90',CELL.concrete),(x,y)=>inPolygon(island.points,x,y));
   const quays=[],revetment=(x,y)=>(F.revetments||[]).some(([a,b,u,v])=>{const d=Math.hypot(u-a,v-b),t=((x-a)*(u-a)+(y-b)*(v-b))/d;return t>-3&&t<d+3&&Math.abs((x-a)*(v-b)-(y-b)*(u-a))/d<3;});
-  for(const [from,to] of island.quays||[])for(let i=from+1;i<=to;i++){
+  for(const [from,to,notch] of island.quays||[])for(let i=from+1;i<=to;i++){
    let a=island.points[i-1],b=island.points[i];
    if(Math.hypot(a.x-cx,a.y-cy)>port.radius+12&&Math.hypot(b.x-cx,b.y-cy)>port.radius+12)continue;
    if(area<0)[a,b]=[b,a];
    const dx=b.x-a.x,dy=b.y-a.y,len=Math.hypot(dx,dy),angle=Math.atan2(dy,dx),n=Math.max(1,Math.round(len/3.2));
    // Land lies to the left of a counter-clockwise outline.
    const at=(t,h,out=0)=>[a.x+dx*t+dy/len*out,h,-(a.y+dy*t-dx/len*out)],skip=revetment((a.x+b.x)/2-cx,(a.y+b.y)/2-cy);
-   quays.push({at,len,angle,skip,i,n});
+   quays.push({at,len,angle,skip,i,n,notch:notch?[from,to]:null});
    for(let k=0;k<n;k++){
     for(const [u,v,h,o] of landing?landing.wall(a,b,k/n,(k+1)/n):[[k/n,(k+1)/n,deck,deck]])solid.face([at(u,-3),at(v,-3),at(v,o),at(u,h)],town?'#8f8a7e':'#99958a',town?CELL.stone:CELL.concrete);
     if(skip)solid.face([at(k/n,-1.6,2.3),at((k+1)/n,-1.6,2.3),at((k+1)/n,deck+.1,-.5),at(k/n,deck+.1,-.5)],'#a59d92',CELL.rubble);
@@ -814,14 +815,19 @@
    let lamp=9;
    for(const {x,y,height,angle,what} of world.mooringsOf(port.id))if(what==='bollard'){out.box(x,height-.34,-y,.34,.46,.34,angle,'#2c3032');out.box(x,height+.06,-y,.5,.12,.5,angle,'#2c3032');}
     else if(what==='ring')out.box(x,height-.05,-y,.30,.07,.10,angle,'#2c3032');
-   for(const {at,len,angle,skip,i,n} of quays){
+   let kept=0;
+   for(const {at,len,angle,skip,i,n,notch} of quays){
+    if(notch&&i===notch[0]+1)kept=lamp;
     if(!skip)for(let k=0;k<=n;k++)if(!town||k%2===0){const p=at(k/n,-3,.1),q=at(k/n,0,-.05);out.box(...p,.24,3+(landing?.within(q[0],-q[2])?landing.floor(q[0],-q[2])-.12:deck-(town?.25:.1)),.22,angle,wood);}
+    // Along the narrow canal they stand at the edge, out of the street.
     for(let run=lamp;run<len;run+=32){
-     const p=at(run/len,deck,-3.4),q=at(run/len,deck+5.3,-2.2);if(heightAt(p[0],-p[2])<.6||houses.some(([x,y,d])=>Math.hypot(cx+x-p[0],cy+y+p[2])<d-2))continue;
+     const back=notch?-.9:-3.4,p=at(run/len,deck,back),q=at(run/len,deck+5.3,back+1.2);if(heightAt(p[0],-p[2])<.6||houses.some(([x,y,d])=>Math.hypot(cx+x-p[0],cy+y+p[2])<d-2))continue;
      stands(p[0],-p[2],0,.12,.12);
      out.spar(p,[p[0],deck+5.4,p[2]],.13,'#6b7274',.7);out.spar([p[0],deck+5.4,p[2]],q,.09,'#6b7274');out.box(q[0],q[1]-.06,q[2],.55,.12,.24,angle+PI/2,'#d9d8cc');
     }
     lamp=len<lamp?lamp-len:(32-(len-lamp)%32);
+    // Past a notch they stand as if the quay ran straight across its mouth.
+    if(notch&&i===notch[1]){const p=island.points[notch[0]],q=island.points[notch[1]],mouth=Math.hypot(q.x-p.x,q.y-p.y);lamp=mouth<kept?kept-mouth:(32-(mouth-kept)%32);}
    }
    for(const [,stone,path,width,closed] of port.docks)if(!stone)for(let i=1;i<path.length;i++){
     const [a,b]=path[i-1],[u,v]=path[i],len=Math.hypot(u-a,v-b),n=Math.max(1,Math.round(len/4)),s=(v-b)/len,c=(u-a)/len,angle=Math.atan2(v-b,u-a);

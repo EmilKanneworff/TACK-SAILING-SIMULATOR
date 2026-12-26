@@ -431,7 +431,7 @@ Fra den øvre by er der cirka 500 m ned til rampen: gennem de gamle gader, ned a
 
 Huse, parkerede biler, træer, bænke og kajkanter kan ikke køres igennem. På **Let** bremser føreren selv før en mur. På **Svær** rammer bilen den. Traileren skærer hjørnerne af, så de skal tages i en stor bue. Grus og græs giver mindre greb end asfalt.
 
-Gader, huse og grundplaner kommer fra OpenStreetMap. Kanalvej 17 er bygget op efter fotos og luftfoto (`assets/kanalvej.js`); højder og vinduer er aflæst med cirka 10 cm usikkerhed på hjørnehuset og mere på de andre fløje. De øvrige huse langs ruten har skønnede højder og farver.
+Gader, huse og grundplaner kommer fra OpenStreetMap. Kanalen fra inderhavnen langs Kanalvej er skåret ind i Fyns kystlinje efter OpenStreetMap og luftfoto, med kajmure, træbro ved mundingen, rørføring under Kanalvej og småbåde langs nordmuren (`assets/kanal.js`). Kanalvej 17 er bygget op efter fotos og luftfoto (`assets/kanalvej.js`); højder og vinduer er aflæst med cirka 10 cm usikkerhed på hjørnehuset og mere på de andre fløje. De øvrige huse langs ruten har skønnede højder og farver.
 
 ### Ved rampen
 
