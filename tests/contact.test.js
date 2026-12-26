@@ -107,6 +107,7 @@ test('at any speed near her top a RIB that glances off a small boat comes clear 
 // on what she runs into. No boat without an engine may be left there for good: her
 // crew haul her clear, and the chase boat of a foiler tows her.
 test('a boat without an engine that has run into something comes off it again', () => {
+  // One that went over in the blow is righted by her crew first, as in the game.
   for (const [id, kind, way, kn] of [['skiff', 'pile', 'ahead', 5], ['skiff', 'pile', 'slant', 22], ['skiff', 'pier', 'slant', 22], ['skiff', 'mole', 'ahead', 5], ['skiff', 'small pier', 'slant', 22], ['skiff', 'small mole', 'glance', 22], ['skiff', 'small boat', 'glance', 22], ['ac72', 'pile', 'slant', 5], ['ac72', 'shore', 'glance', 44]]) {
     const spot = H.find(id, kind, way); if (!spot) continue; let best = 0, hauled = 0;
     for (const direction of [180, 0, 90, 270]) for (const steer of [0, .6, -.6]) {
@@ -114,7 +115,7 @@ test('a boat without an engine that has run into something comes off it again', 
       const env = { ...CALM, boatId: id }, s = sim.createBoat(id, { x: spot.x, y: spot.y, theta: spot.theta, vx: Math.cos(spot.course) * kn / KNOT, vy: Math.sin(spot.course) * kn / KNOT }, env);
       for (let i = 0; i < 360; i++) sim.stepBoat(s, BARE, env, dt);
       const from = [s.x, s.y], wind = { ...env, speed: 8, direction };
-      for (let i = 0; i < 60 * 45 && best < 3; i++) { sim.stepBoat(s, { difficulty: 'easy', steer, trim: 0, sheetTarget: .5, crewPose: 2, helmHold: true, ironsHelp: true, rig: { mainDown: false, jibDown: false } }, wind, dt); best = Math.max(best, Math.hypot(s.x - from[0], s.y - from[1])); if (s.ground?.hauled) { hauled++; assert.ok(speedOf(s) < 4, `${id} at ${kind}: hauled at ${speedOf(s).toFixed(1)} m/s`); } }
+      for (let i = 0; i < 60 * 45 && best < 3; i++) { sim.stepBoat(s, { difficulty: 'easy', steer, trim: 0, sheetTarget: .5, crewPose: 2, helmHold: true, ironsHelp: true, rig: { mainDown: false, jibDown: false } }, wind, dt); sim.recovery.update(s, wind, 1000 * (i + 1) * dt); best = Math.max(best, Math.hypot(s.x - from[0], s.y - from[1])); if (s.ground?.hauled) { hauled++; assert.ok(speedOf(s) < 4, `${id} at ${kind}: hauled at ${speedOf(s).toFixed(1)} m/s`); } }
     }
     assert.ok(best >= 3, `${id}, ${kind}, ${way}, ${kn} knots: she got ${best.toFixed(2)} m away, hauled ${(hauled / 60).toFixed(0)} s`);
   }
@@ -126,6 +127,37 @@ test('nobody hauls a boat that only lies against a quay, or one whose sails are 
     const s = sim.createBoat('laser', { x: spot.x, y: spot.y, theta: spot.theta, vx: 0, vy: 0 }, env);
     for (let i = 0; i < 60 * 30; i++) { sim.stepBoat(s, { ...BARE, rig }, env, dt); assert.ok(!s.ground?.hauled, `hauled after ${(i / 60).toFixed(0)} s`); }
   }
+});
+
+// Two ways the Racer has lain in waves of a metre. Here the water is still.
+const thrown = (pose, id = 'dinghy') => { const s = sim.createBoat(id, { x: pose.x, y: pose.y, theta: pose.theta, vx: 0, vy: 0 }, { ...CALM, boatId: id }); return Object.assign(s, pose, { sheet: 0 }); };
+
+test('a boom that comes down across a mole rests on it, and does not draw her in after it', () => {
+  const s = thrown({ x: -115.7225, y: -105.9235, theta: -0.0643, heel: -0.3675, pitch: 0.0424, heave: 0.1072, boom: -1.447 }); let deep = 0;
+  for (let i = 0; i < 60 * 12; i++) { sim.stepBoat(s, BARE, { ...CALM, boatId: 'dinghy' }, dt); deep = Math.max(deep, W.overlap(s).depth); }
+  assert.ok(deep < .15, `${deep.toFixed(2)} m into the stones`); assert.ok(Math.abs(s.heel) < 15 * D, `she still heels ${(s.heel / D).toFixed(0)} degrees`);
+});
+
+test('a mast that comes down over a quay or a low boat lies on it, and is not pressed through it', () => {
+  for (const [what, pose] of [['quay', { x: -128.7237, y: -13.1832, theta: -.5465, heel: 1.2738, pitch: -.0376, heave: .4488, boom: .2295 }],
+    ['small boat', { x: -1313.7897, y: -1162.46, theta: -3.0644, heel: 1.7053, pitch: .3634, heave: 1.117, boom: .85 }]]) {
+    const s = thrown(pose, 'skiff'); let deep = 0, fast = 0;
+    for (let i = 0; i < 60 * 8; i++) { sim.stepBoat(s, BARE, { ...CALM, boatId: 'skiff' }, dt); deep = Math.max(deep, W.overlap(s).depth); fast = Math.max(fast, speedOf(s)); }
+    assert.ok(deep < .12, `${what}: ${deep.toFixed(2)} m into it`); assert.ok(fast < 3, `${what}: thrown at ${fast.toFixed(1)} m/s`);
+  }
+});
+
+test('a blow is the same whatever else has been run into before it', () => {
+  const pose = { x: -9.2939, y: 127.2395, theta: 3.0921, heel: 1.1432, pitch: .2881, heave: 1.1352, boom: 1.4486 };
+  const run = (pose, id, n) => { const s = thrown(pose, id); for (let i = 0; i < n; i++) sim.stepBoat(s, BARE, { ...CALM, boatId: id }, dt); return ['x', 'y', 'theta', 'heel', 'pitch', 'heave', 'vx', 'vy'].map(k => s[k]); };
+  const first = run(pose, 'dinghy', 30);
+  for (const n of [6, 30, 120]) { run({ x: -1313.7897, y: -1162.46, theta: -3.0644, heel: 1.7053, pitch: .3634, heave: 1.117, boom: .85 }, 'skiff', n); assert.deepEqual(run(pose, 'dinghy', 30), first); }
+});
+
+test('hung up on a jetty on her side, with the boom on one side and the keel on the other, she is let down again', () => {
+  const s = thrown({ x: -9.2939, y: 127.2395, theta: 3.0921, heel: 1.1432, pitch: 0.2881, heave: 1.1352, boom: 1.4486 }); let fast = 0, hauled = 0;
+  for (let i = 0; i < 60 * 25; i++) { sim.stepBoat(s, BARE, { ...CALM, boatId: 'dinghy' }, dt); fast = Math.max(fast, speedOf(s)); hauled += !!s.ground?.hauled; }
+  assert.ok(Math.abs(s.heel) < 10 * D, `she still heels ${(s.heel / D).toFixed(0)} degrees`); assert.ok(hauled); assert.ok(fast < 4.5, `${fast.toFixed(1)} m/s`);
 });
 
 test('with the wind straight on to a shore every boat without an engine can be sailed off it', () => {

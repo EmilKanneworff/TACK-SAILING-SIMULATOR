@@ -24,6 +24,11 @@ test('the drawn topsides are never slimmer than the hull the sea is cut out for'
   for(const r of result){expect(r.inside,r.id).toBeLessThan(.02);expect(r.moved,r.id).toBeLessThan(.02);}
 });
 
+test('the boom that strikes a quay is the boom one sees',async({page})=>{
+  await page.goto(game);await page.waitForFunction(()=>window.SAILING_GAME);
+  const [drawn,solid]=await page.evaluate(()=>[TackFoiler.BOOM,SailingBoats.get('ac75').boomDrawnY]);expect(solid).toBe(drawn);
+});
+
 test('the foiling crews stay in their cockpits with both hands on the gear',async({page})=>{
   await page.goto(game);await page.waitForFunction(()=>window.SAILING_GAME);
   const result=await page.evaluate(()=>['ac72','ac75'].map(boatId=>{

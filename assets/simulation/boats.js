@@ -242,7 +242,7 @@
    shape:[[-.48,.55],[-.40,.77],[-.28,.94],[-.10,1],[.12,.95],[.30,.68],[.43,.32],[.52,.009]],
    hullMass:2890,rigMass:500,equipmentMass:260,armMass:1265,crewMass:720,waterDensity:1025,
    hullCGX:-.30,hullCGY:.52,rigCGY:9.0,
-   sailArea:230,mainArea:165,jibArea:65,mastX:3,mastTop:26.5,boomY:1.35,boomLength:12.86,sailLuff:25,
+   sailArea:230,mainArea:165,jibArea:65,mastX:3,mastTop:26.5,boomY:1.35,boomDrawnY:1.76,boomLength:12.86,sailLuff:25,
    sailCPChord:4.85,sailCPHeight:10.0,mainCPX:-1.85,mainCPHeight:10.0,jibCPX:5.4,jibCPHeight:8.5,
    jibTackX:9.3,jibTackY:1.35,jibHeadX:3,jibHeadY:23,jibLuff:21.65,
    heavyAir:{main:.58,jib:.56},
