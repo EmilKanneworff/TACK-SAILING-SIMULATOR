@@ -191,7 +191,7 @@ function restLengths(net,c,chi,small=net.small??1/net.cut.rate,tall=net.tall??1)
  const x=new Float64Array(NODES),y=new Float64Array(NODES),z=new Float64Array(NODES),{cut}=net,{S,heights}=cut,luff=cut.luff*tall;
  shapeInto(x,y,z,cut,chi,tall,0,{side:1,depth:()=>S.depth,twist:v=>S.cutTwist*v*v,bendAft:S.cutBend,bendSide:0});
  const far=(a,b)=>Math.hypot(x[a]-x[b],y[a]-y[b],z[a]-z[b]),h2=small*small;
- net.chi=chi;net.tall=tall;net.small=small;net.clewReach=Math.max(.04,cut.width(0)*chi*S.outhaul);
+ net.chi=chi;net.tall=tall;net.small=small;net.timed=0;net.clewReach=Math.max(.04,cut.width(0)*chi*S.outhaul);
  net.mass.fill(0);net.cloth.fill(0);
  net.slope=Math.tan(S.rake);for(let j=0;j<=ROWS;j++){net.lean[j]=net.slope*luff*heights[j];net.psi[j]=(j<ROWS?1:cut.drop)*cut.psi(heights[j]*tall);}
  net.slackGive=1/(h2*S.slack);
@@ -229,7 +229,7 @@ function restLengths(net,c,chi,small=net.small??1/net.cut.rate,tall=net.tall??1)
 }
 function makeNet(c,chi=1,cut=cutOf(c)){
  const f=()=>new Float64Array(NODES);
- return restLengths({cut,psi:new Float64Array(ROWS+1),out:new Float64Array(ROWS+1),row:f(),rowGive:f(),rowSlack:f(),column:f(),columnGive:f(),rise:f(),fall:f(),riseTight:f(),riseSlack:f(),fallTight:f(),fallSlack:f(),mass:f(),cloth:f(),free:f(),stiff:new Float64Array(ROWS),lean:new Float64Array(ROWS+1)},c,chi);
+ return restLengths({cut,psi:new Float64Array(ROWS+1),out:new Float64Array(ROWS+1),row:f(),rowGive:f(),rowSlack:f(),column:f(),columnGive:f(),rise:f(),fall:f(),riseTight:f(),riseSlack:f(),fallTight:f(),fallSlack:f(),mass:f(),cloth:f(),free:f(),push:f(),weight:f(),fold:f(),foldGive:f(),timed:0,stiff:new Float64Array(ROWS),lean:new Float64Array(ROWS+1)},c,chi);
 }
 
 // ---- State ----------------------------------------------------------------
@@ -307,16 +307,18 @@ function blow(t,air,h){
  for(let j=0;j<ROWS;j++){
   const a=j*WIDE,low=j?a-WIDE:a,top=j===ROWS-1,high=a+WIDE,r=j*FIELDS,first=j*COLS;
   let mu=0,mv=0,mw=0,sx0=0,sy0=0,sz0=0,total=0,spanX=0,spanY=0,spanZ=0;
-  if(!still){for(let i=0;i<WIDE;i++){mu+=u[a+i];mv+=v[a+i];mw+=w[a+i];}mu/=WIDE;mv/=WIDE;mw/=WIDE;}
+  if(!still){for(let n=a;n<high;n++){mu+=u[n];mv+=v[n];mw+=w[n];}mu/=WIDE;mv/=WIDE;mw/=WIDE;}
+  // Every loop here carries the last node along, in place of reading it again.
+  let x0=0,y0=0,z0=0;
   for(let i=0;i<WIDE;i++){
-   const b=top?HEAD:high+i,d=low+i,sx=.5*(x[b]-x[d]),sy=.5*(y[b]-y[d]),sz=.5*(z[b]-z[d]);
+   const n=a+i,b=top?HEAD:high+i,d=low+i,sx=.5*(x[b]-x[d]),sy=.5*(y[b]-y[d]),sz=.5*(z[b]-z[d]),x1=x[n],y1=y[n],z1=z[n];
    if(i){
-    const n=a+i,ex=x[n]-x[n-1],ey=y[n]-y[n-1],ez=z[n]-z[n-1],hx=.5*(sx+sx0),hy=.5*(sy+sy0),hz=.5*(sz+sz0),k=i-1;
+    const ex=x1-x0,ey=y1-y0,ez=z1-z0,hx=.5*(sx+sx0),hy=.5*(sy+sy0),hz=.5*(sz+sz0),k=i-1;
     const nx=ey*hz-ez*hy,ny=ez*hx-ex*hz,nz=ex*hy-ey*hx,s=Math.sqrt(nx*nx+ny*ny+nz*nz)+1e-12;
     areaX[k]=nx;areaY[k]=ny;areaZ[k]=nz;size[k]=s;total+=s;
    }
    else{spanX=sx;spanY=sy;spanZ=sz;}
-   sx0=sx;sy0=sy;sz0=sz;
+   sx0=sx;sy0=sy;sz0=sz;x0=x1;y0=y1;z0=z1;
   }
   // Only the wind that crosses the mast counts, so a heeled sail meets a smaller
   // angle. Day (Ocean Engineering 2017) reckons a Laser's sail in the heeled plane too.
@@ -327,9 +329,10 @@ function blow(t,air,h){
   // A fold that swings feels its own wind, also in still air.
   let swing=0;
   if(!still){
+   let u0=u[a],v0=v[a],w0=w[a];
    for(let k=0;k<COLS;k++){
-    const n=a+k,m=((mu-.5*(u[n]+u[n+1]))*areaX[k]+(mv-.5*(v[n]+v[n+1]))*areaY[k]+(mw-.5*(w[n]+w[n+1]))*areaZ[k])/size[k];
-    moves[k]=m;swing+=m*m;
+    const n=a+k,u1=u[n+1],v1=v[n+1],w1=w[n+1],m=((mu-.5*(u0+u1))*areaX[k]+(mv-.5*(v0+v1))*areaY[k]+(mw-.5*(w0+w1))*areaZ[k])/size[k];
+    moves[k]=m;swing+=m*m;u0=u1;v0=v1;w0=w1;
    }
    swing/=COLS;
   }
@@ -365,18 +368,21 @@ function blow(t,air,h){
   let tx=0,ty=0,tz=0,qx=0,qy=0,qz=0,push=0;
   // Skin friction and the mast in its sleeve pull along the air.
   const rub=q*half*total/speed,bx=rub*ax,by=rub*ay,bz=rub*az;
+  const a0=angles[0],a1=angles[1],a2=angles[2],a3=angles[3],a4=angles[4],a5=angles[5],a6=angles[6],a7=angles[7];
+  let fx0=0,fy0=0,fz0=0;x0=x[a];y0=y[a];z0=z[a];
   for(let k=0;k<COLS;k++){
-   const s=back?COLS-1-k:k;let cp=0;
-   if(held>.001){cp=LEAD[s]*edge;for(let m=0,o=s*COLS;m<COLS;m++)cp+=MATRIX[o+m]*angles[m];cp*=grip;}
+   const s=back?COLS-1-k:k,o=s*COLS;let cp=0;
+   if(held>.001)cp=grip*(LEAD[s]*edge+MATRIX[o]*a0+MATRIX[o+1]*a1+MATRIX[o+2]*a2+MATRIX[o+3]*a3+MATRIX[o+4]*a4+MATRIX[o+5]*a5+MATRIX[o+6]*a6+MATRIX[o+7]*a7);
    const g=angles[s],apart=g*(plate+.72*(1-(g<0?-g:g)))*(1.15-.3*(s+.5)/COLS),p=q*(held*cp+loose*apart)+(drift?drift*(swings[k<COLS-1?k+1:k]-swings[k?k-1:0])/(k&&k<COLS-1?2:1):0);
    pressure[first+k]=p;push+=p*size[k];
    if(bound)bound[first+k]=q*held*cp*(areaZ[k]*ax-areaX[k]*az<0?-1:1)*size[k];
-   const gx=p*areaX[k]+bx,gy=p*areaY[k]+by,gz=p*areaZ[k]+bz,n=a+k,hx=.5*gx,hy=.5*gy,hz=.5*gz;
-   fx[n]+=hx;fy[n]+=hy;fz[n]+=hz;fx[n+1]+=hx;fy[n+1]+=hy;fz[n+1]+=hz;
+   const gx=p*areaX[k]+bx,gy=p*areaY[k]+by,gz=p*areaZ[k]+bz,n=a+k,x1=x[n+1],y1=y[n+1],z1=z[n+1],hx=.5*gx,hy=.5*gy,hz=.5*gz;
+   fx[n]=fx0+hx;fy[n]=fy0+hy;fz[n]=fz0+hz;fx0=hx;fy0=hy;fz0=hz;
    tx+=gx;ty+=gy;tz+=gz;
-   const mx=.5*(x[n]+x[n+1]),my=.5*(y[n]+y[n+1]),mz=.5*(z[n]+z[n+1]);
-   qx+=my*gz-mz*gy;qy+=mz*gx-mx*gz;qz+=mx*gy-my*gx;
+   const mx=.5*(x0+x1),my=.5*(y0+y1),mz=.5*(z0+z1);
+   qx+=my*gz-mz*gy;qy+=mz*gx-mx*gz;qz+=mx*gy-my*gx;x0=x1;y0=y1;z0=z1;
   }
+  fx[a+COLS]=fx0;fy[a+COLS]=fy0;fz[a+COLS]=fz0;
   // The pull at a rounded leading edge. A sharp leech keeps none of it.
   let ox=COLS*bx,oy=COLS*by,oz=COLS*bz;
   if(!back){
@@ -395,94 +401,113 @@ function blow(t,air,h){
 // ---- Threads --------------------------------------------------------------
 // Each line of threads is solved as one, so a pull at the leech reaches the
 // mast in the same small step however many threads lie between.
+// The loops carry what they have just read or moved on to the next thread, and keep
+// the order of every sum, so they give the same digits as when written out plainly.
 const TX=new Float64Array(ROWS+1),TY=new Float64Array(ROWS+1),TZ=new Float64Array(ROWS+1),GAP=new Float64Array(ROWS+1),CUP=new Float64Array(ROWS+1);
 // Tip of the mast while a step is solved: aft and starboard.
 const tip=new Float64Array(2);
 function chordThreads(t,mast,luffX){
- const {px,py,pz,net:n,pins}=t,{free,row,rowGive,rowSlack,lean,out}=n;
+ const {px,py,pz,net:n,pins}=t,{free,row,rowGive,rowSlack,lean,out}=n,last=COLS-1;
  for(let j=ROWS-1;j>=0;j--){
   const a=j*WIDE,psi=n.psi[j],luff=luffX-lean[j],over=out[j];
-  px[a]=luff-tip[0]*psi;pz[a]=tip[1]*psi+over;
+  let x=px[a]=luff-tip[0]*psi,y=py[a],z=pz[a]=tip[1]*psi+over,tx=0,ty=0,tz=0,gap=0,inv=0;
   for(let i=0;i<COLS;i++){
-   const m=a+i,dx=px[m+1]-px[m],dy=py[m+1]-py[m],dz=pz[m+1]-pz[m],l=Math.sqrt(dx*dx+dy*dy+dz*dz)+1e-9,o=1/l;
-   TX[i]=dx*o;TY[i]=dy*o;TZ[i]=dz*o;GAP[i]=l-row[m];
+   const m=a+i,nx=px[m+1],ny=py[m+1],nz=pz[m+1],dx=nx-x,dy=ny-y,dz=nz-z,l=Math.sqrt(dx*dx+dy*dy+dz*dz)+1e-9,o=1/l,ex=dx*o,ey=dy*o,ez=dz*o;
+   let g=l-row[m],diag=(i?free[m]:mast*psi*psi*(1-ey*ey))+free[m+1]+(g<0?rowSlack[m]:rowGive[m]);
+   // What a node shares between its two threads counts the same in both of them.
+   if(i){const off=-free[m]*(ex*tx+ey*ty+ez*tz),cup=off*inv;CUP[i-1]=cup;diag-=off*cup;g-=off*gap;}
+   inv=1/diag;gap=g*inv;x=nx;y=ny;z=nz;tx=ex;ty=ey;tz=ez;TX[i]=ex;TY[i]=ey;TZ[i]=ez;GAP[i]=gap;
   }
-  for(let i=0;i<COLS;i++){
-   const m=a+i,wa=i?free[m]:mast*psi*psi*(1-TY[0]*TY[0]),wb=free[m+1];
-   let diag=wa+wb+(GAP[i]<0?rowSlack[m]:rowGive[m]);
-   if(i){const off=-wa*(TX[i]*TX[i-1]+TY[i]*TY[i-1]+TZ[i]*TZ[i-1]);diag-=off*CUP[i-1];GAP[i]-=off*GAP[i-1];}
-   const inv=1/diag;GAP[i]*=inv;
-   if(i<COLS-1)CUP[i]=-wb*(TX[i]*TX[i+1]+TY[i]*TY[i+1]+TZ[i]*TZ[i+1])*inv;
+  // `gap` now tells how hard each thread pulls its two ends together, from the leech in.
+  const m=a+COLS,p=free[m]*gap;px[m]-=p*tx;py[m]-=p*ty;pz[m]-=p*tz;
+  let qx=gap*tx,qy=gap*ty,qz=gap*tz;
+  for(let i=last;i>0;i--){
+   const m=a+i,f=free[m];gap=GAP[i-1]-CUP[i-1]*gap;
+   const ex=gap*TX[i-1],ey=gap*TY[i-1],ez=gap*TZ[i-1];
+   px[m]+=f*(qx-ex);py[m]+=f*(qy-ey);pz[m]+=f*(qz-ez);qx=ex;qy=ey;qz=ez;
   }
-  for(let i=COLS-2;i>=0;i--)GAP[i]-=CUP[i]*GAP[i+1];
-  // GAP now holds how hard each thread pulls its two ends together.
-  const g=GAP[0],lx=g*TX[0],ly=g*TY[0],lz=g*TZ[0];
-  pins[0]+=lx;pins[1]+=ly;pins[2]+=lz;
-  if(j){tip[0]-=mast*psi*lx;tip[1]+=mast*psi*lz;px[a]=luff-tip[0]*psi;pz[a]=tip[1]*psi+over;}
-  for(let i=1;i<COLS;i++){
-   const m=a+i,f=free[m],p=GAP[i-1],q=GAP[i];
-   px[m]+=f*(q*TX[i]-p*TX[i-1]);py[m]+=f*(q*TY[i]-p*TY[i-1]);pz[m]+=f*(q*TZ[i]-p*TZ[i-1]);
-  }
-  const m=a+COLS,p=free[m]*GAP[COLS-1];px[m]-=p*TX[COLS-1];py[m]-=p*TY[COLS-1];pz[m]-=p*TZ[COLS-1];
+  pins[0]+=qx;pins[1]+=qy;pins[2]+=qz;
+  if(j){tip[0]-=mast*psi*qx;tip[1]+=mast*psi*qz;px[a]=luff-tip[0]*psi;pz[a]=tip[1]*psi+over;}
  }
 }
 function risingThreads(t,mast,luffX){
  const {px,py,pz,net:n,pins}=t,{free,column,columnGive,slackGive}=n,last=ROWS-1,follow=n.psi[ROWS],top=mast*follow*follow;
  for(let i=1;i<WIDE;i++){
   px[HEAD]=luffX-n.lean[ROWS]-tip[0]*follow;pz[HEAD]=tip[1]*follow+n.out[ROWS];
+  let x=px[i],y=py[i],z=pz[i],tx=0,ty=0,tz=0,gap=0,inv=0;
   for(let j=0;j<ROWS;j++){
-   const m=j*WIDE+i,b=j===last?HEAD:m+WIDE,dx=px[b]-px[m],dy=py[b]-py[m],dz=pz[b]-pz[m],l=Math.sqrt(dx*dx+dy*dy+dz*dz)+1e-9,o=1/l;
-   TX[j]=dx*o;TY[j]=dy*o;TZ[j]=dz*o;GAP[j]=l-column[m];
+   const m=j*WIDE+i,b=j===last?HEAD:m+WIDE,nx=px[b],ny=py[b],nz=pz[b],dx=nx-x,dy=ny-y,dz=nz-z,l=Math.sqrt(dx*dx+dy*dy+dz*dz)+1e-9,o=1/l,ex=dx*o,ey=dy*o,ez=dz*o,w=free[m];
+   let g=l-column[m],diag=w+(j===last?top*(1-ey*ey):free[b])+(g<0?slackGive:columnGive[m]);
+   if(j){const off=-w*(ex*tx+ey*ty+ez*tz),cup=off*inv;CUP[j-1]=cup;diag-=off*cup;g-=off*gap;}
+   inv=1/diag;gap=g*inv;x=nx;y=ny;z=nz;tx=ex;ty=ey;tz=ez;TX[j]=ex;TY[j]=ey;TZ[j]=ez;GAP[j]=gap;
   }
-  for(let j=0;j<ROWS;j++){
-   const m=j*WIDE+i,wa=free[m],wb=j===last?top*(1-TY[j]*TY[j]):free[m+WIDE];
-   let diag=wa+wb+(GAP[j]<0?slackGive:columnGive[m]);
-   if(j){const off=-wa*(TX[j]*TX[j-1]+TY[j]*TY[j-1]+TZ[j]*TZ[j-1]);diag-=off*CUP[j-1];GAP[j]-=off*GAP[j-1];}
-   const inv=1/diag;GAP[j]*=inv;
-   if(j<last)CUP[j]=-wb*(TX[j]*TX[j+1]+TY[j]*TY[j+1]+TZ[j]*TZ[j+1])*inv;
-  }
-  for(let j=last-1;j>=0;j--)GAP[j]-=CUP[j]*GAP[j+1];
-  let p=0,qx=0,qy=0,qz=0;
-  for(let j=0;j<ROWS;j++){
-   const m=j*WIDE+i,f=free[m];p=GAP[j];const ex=p*TX[j],ey=p*TY[j],ez=p*TZ[j];
-   px[m]+=f*(ex-qx);py[m]+=f*(ey-qy);pz[m]+=f*(ez-qz);qx=ex;qy=ey;qz=ez;
-  }
+  let qx=gap*tx,qy=gap*ty,qz=gap*tz;
   // The head hangs from the top of the mast, or a jib's from a fixed place on it.
   tip[0]+=mast*follow*qx;tip[1]-=mast*follow*qz;pins[0]-=qx;pins[1]-=qy;pins[2]-=qz;
+  for(let j=last;j>0;j--){
+   const m=j*WIDE+i,f=free[m];GAP[j-1]=gap=GAP[j-1]-CUP[j-1]*gap;
+   const ex=gap*TX[j-1],ey=gap*TY[j-1],ez=gap*TZ[j-1];
+   px[m]+=f*(qx-ex);py[m]+=f*(qy-ey);pz[m]+=f*(qz-ez);qx=ex;qy=ey;qz=ez;
+  }
+  const f=free[i];px[i]+=f*qx;py[i]+=f*qy;pz[i]+=f*qz;
   if(i===COLS)t.leech+=GAP[4];
  }
 }
 function biasThreads(t,mast){
  const {px,py,pz,net:n,pins}=t,{free,rise,fall,riseTight,riseSlack,fallTight,fallSlack,psi}=n;
- let da=0,dz=0;
- for(let j=0;j<ROWS-1;j++)for(let i=0;i<COLS;i++){
-  const a=j*WIDE+i,b=a+1,c=a+WIDE,d=c+1,wa=free[a],wb=free[b],wc=free[c],wd=free[d];
-  // 1 - rest/length from the squared length: a series, close while a bias
-  // thread is within a fifth of its length. Past that it would turn the wrong
-  // way, so a thread that is jerked longer pulls no harder than at a quarter more.
-  let ex=px[d]-px[a],ey=py[d]-py[a],ez=pz[d]-pz[a],r=(ex*ex+ey*ey+ez*ez)*rise[a]-1;if(r>.6)r=.6;
-  let s=r*(.5-r*(.375-r*(.3125-.2734375*r)))*(r<0?riseSlack[a]:riseTight[a]),qx=s*ex,qy=s*ey,qz=s*ez;
-  px[a]+=wa*qx;py[a]+=wa*qy;pz[a]+=wa*qz;px[d]-=wd*qx;py[d]-=wd*qy;pz[d]-=wd*qz;
-  if(!i){const f=psi[j];da-=f*qx;dz+=f*qz;pins[0]+=qx;pins[1]+=qy;pins[2]+=qz;}
-  ex=px[c]-px[b];ey=py[c]-py[b];ez=pz[c]-pz[b];r=(ex*ex+ey*ey+ez*ez)*fall[a]-1;if(r>.6)r=.6;
-  s=r*(.5-r*(.375-r*(.3125-.2734375*r)))*(r<0?fallSlack[a]:fallTight[a]);qx=s*ex;qy=s*ey;qz=s*ez;
-  px[b]+=wb*qx;py[b]+=wb*qy;pz[b]+=wb*qz;px[c]-=wc*qx;py[c]-=wc*qy;pz[c]-=wc*qz;
-  if(!i){const f=psi[j+1];da+=f*qx;dz-=f*qz;pins[0]-=qx;pins[1]-=qy;pins[2]-=qz;}
+ let da=0,dq=0;
+ // Four corners of a cell: a and b below, c and d above, a and c nearest the luff.
+ for(let j=0;j<ROWS-1;j++){
+  const low=j*WIDE,up=low+WIDE;
+  let ax=px[low],ay=py[low],az=pz[low],wa=free[low],cx=px[up],cy=py[up],cz=pz[up],wc=free[up];
+  for(let i=0;i<COLS;i++){
+   const a=low+i,b=a+1,c=up+i,d=c+1,wb=free[b],wd=free[d];let bx=px[b],by=py[b],bz=pz[b],dx=px[d],dy=py[d],dz=pz[d];
+   // 1 - rest/length from the squared length: a series, close while a bias
+   // thread is within a fifth of its length. Past that it would turn the wrong
+   // way, so a thread that is jerked longer pulls no harder than at a quarter more.
+   let ex=dx-ax,ey=dy-ay,ez=dz-az,r=(ex*ex+ey*ey+ez*ez)*rise[a]-1;if(r>.6)r=.6;
+   let s=r*(.5-r*(.375-r*(.3125-.2734375*r)))*(r<0?riseSlack[a]:riseTight[a]),qx=s*ex,qy=s*ey,qz=s*ez;
+   ax+=wa*qx;ay+=wa*qy;az+=wa*qz;dx-=wd*qx;dy-=wd*qy;dz-=wd*qz;
+   if(!i){const f=psi[j];da-=f*qx;dq+=f*qz;pins[0]+=qx;pins[1]+=qy;pins[2]+=qz;}
+   ex=cx-bx;ey=cy-by;ez=cz-bz;r=(ex*ex+ey*ey+ez*ez)*fall[a]-1;if(r>.6)r=.6;
+   s=r*(.5-r*(.375-r*(.3125-.2734375*r)))*(r<0?fallSlack[a]:fallTight[a]);qx=s*ex;qy=s*ey;qz=s*ez;
+   bx+=wb*qx;by+=wb*qy;bz+=wb*qz;cx-=wc*qx;cy-=wc*qy;cz-=wc*qz;
+   if(!i){const f=psi[j+1];da+=f*qx;dq-=f*qz;pins[0]-=qx;pins[1]-=qy;pins[2]-=qz;}
+   px[a]=ax;py[a]=ay;pz[a]=az;px[c]=cx;py[c]=cy;pz[c]=cz;
+   ax=bx;ay=by;az=bz;wa=wb;cx=dx;cy=dy;cz=dz;wc=wd;
+  }
+  const b=low+COLS,d=up+COLS;px[b]=ax;py[b]=ay;pz[b]=az;px[d]=cx;py[d]=cy;pz[d]=cz;
  }
- tip[0]+=mast*da;tip[1]+=mast*dz;
+ tip[0]+=mast*da;tip[1]+=mast*dq;
+}
+// What weighs the same in every small step of `h` seconds: a push on a node as a
+// distance, the weight of its cloth, and how much a fold there gives.
+function timed(n,h){
+ const h2=h*h,{S}=n.cut,soft=n.cut.strut?1:S.bend/(S.bend+S.batten),d=4*S.crease*h;n.timed=h;
+ for(let k=0;k<NODES;k++){n.push[k]=n.free[k]*h2;n.weight[k]=n.cloth[k]*n.push[k];}
+ for(let j=0;j<ROWS;j++)for(let i=1;i<COLS;i++){
+  const m=j*WIDE+i,k=4*n.stiff[j]*h*h*(i>=COLS-3?1:soft);
+  n.fold[m]=k;n.foldGive[m]=1/(1+(k+d)*(n.free[m]+.25*(n.free[m-1]+n.free[m+1])));
+ }
 }
 // Folds: a node resists leaving the middle of its neighbours along the chord,
 // and a moving fold loses energy in the cloth. Solved like a compliant thread.
 function folds(t,mast,h){
- const {x,y,z,px,py,pz,net:n,pins}=t,{free,stiff,psi}=n,{S}=t.cut,soft=t.cut.strut?1:S.bend/(S.bend+S.batten),d=4*S.crease*h;
+ const {x,y,z,px,py,pz,net:n,pins}=t,{free,fold,foldGive,psi}=n,d=4*t.cut.S.crease*h;
  let da=0,dz=0;
- for(let j=0;j<ROWS;j++)for(let i=1;i<COLS;i++){
-  const m=j*WIDE+i,k=4*stiff[j]*h*h*(i>=COLS-3?1:soft),wl=free[m-1],wm=free[m],wr=free[m+1];
-  const cx=.5*(px[m-1]+px[m+1])-px[m],cy=.5*(py[m-1]+py[m+1])-py[m],cz=.5*(pz[m-1]+pz[m+1])-pz[m];
-  const ox=.5*(x[m-1]+x[m+1])-x[m],oy=.5*(y[m-1]+y[m+1])-y[m],oz=.5*(z[m-1]+z[m+1])-z[m],s=1/(1+(k+d)*(wm+.25*(wl+wr)));
-  const bx=s*(k*cx+d*(cx-ox)),by=s*(k*cy+d*(cy-oy)),bz=s*(k*cz+d*(cz-oz));
-  px[m]+=wm*bx;py[m]+=wm*by;pz[m]+=wm*bz;px[m-1]-=.5*wl*bx;py[m-1]-=.5*wl*by;pz[m-1]-=.5*wl*bz;px[m+1]-=.5*wr*bx;py[m+1]-=.5*wr*by;pz[m+1]-=.5*wr*bz;
-  if(i===1){const f=.5*psi[j];da+=f*bx;dz-=f*bz;pins[0]-=.5*bx;pins[1]-=.5*by;pins[2]-=.5*bz;}
+ for(let j=0;j<ROWS;j++){
+  // Left, middle and right, now and before the small step.
+  const a=j*WIDE;let lx=px[a],ly=py[a],lz=pz[a],mx=px[a+1],my=py[a+1],mz=pz[a+1],wl=free[a],wm=free[a+1],ox=x[a],oy=y[a],oz=z[a],nx=x[a+1],ny=y[a+1],nz=z[a+1];
+  for(let i=1;i<COLS;i++){
+   const m=a+i,rx=px[m+1],ry=py[m+1],rz=pz[m+1],wr=free[m+1],sx=x[m+1],sy=y[m+1],sz=z[m+1],k=fold[m],s=foldGive[m];
+   const cx=.5*(lx+rx)-mx,cy=.5*(ly+ry)-my,cz=.5*(lz+rz)-mz;
+   const bx=s*(k*cx+d*(cx-(.5*(ox+sx)-nx))),by=s*(k*cy+d*(cy-(.5*(oy+sy)-ny))),bz=s*(k*cz+d*(cz-(.5*(oz+sz)-nz))),hl=.5*wl,hr=.5*wr;
+   px[m-1]=lx-hl*bx;py[m-1]=ly-hl*by;pz[m-1]=lz-hl*bz;
+   lx=mx+wm*bx;ly=my+wm*by;lz=mz+wm*bz;mx=rx-hr*bx;my=ry-hr*by;mz=rz-hr*bz;
+   wl=wm;wm=wr;ox=nx;oy=ny;oz=nz;nx=sx;ny=sy;nz=sz;
+   if(i===1){const f=.5*psi[j];da+=f*bx;dz-=f*bz;pins[0]-=.5*bx;pins[1]-=.5*by;pins[2]-=.5*bz;}
+  }
+  const m=a+COLS;px[m-1]=lx;py[m-1]=ly;pz[m-1]=lz;px[m]=mx;py[m]=my;pz[m]=mz;
  }
  tip[0]+=mast*da;tip[1]+=mast*dz;
 }
@@ -587,8 +612,9 @@ function onShroud(t){
 // Move the net on by h seconds. `line` is what holds the boom. The air is asked
 // for the push it gives over the next `ask` seconds; without it the last push stands.
 function advance(t,air,line,h,ask=h){
- const n=t.net,{x,y,z,u,v,w,px,py,pz,fx,fy,fz,bend,config:c,cut}=t,{S}=cut,{cloth,free,psi}=n,rate=1/h,h2=h*h;
+ const n=t.net,{x,y,z,u,v,w,px,py,pz,fx,fy,fz,bend,config:c,cut}=t,{S}=cut,{free,push,weight,psi}=n,rate=1/h,h2=h*h;
  const {gx,gy,gz}=line,luffX=cut.x,mast=1/n.mast;
+ if(n.timed!==h)timed(n,h);
  if(ask)blow(t,air,ask);
  // The mast: what the air gives the luff, its own stiffness and its own mass.
  let luffFx=fx[HEAD]*psi[ROWS],luffFz=fz[HEAD]*psi[ROWS];
@@ -602,7 +628,7 @@ function advance(t,air,line,h,ask=h){
   const wet=h*(held===1?1:1-(1-held)*(1-air.scale[j]));
   px[k]=x[k];py[k]=y[k];pz[k]=z[k];k++;
   for(let i=1;i<WIDE;i++,k++){
-   const f=free[k]*h2,s=cloth[k]*f;
+   const f=push[k],s=weight[k];
    px[k]=x[k]+wet*u[k]+f*fx[k]+s*gx;py[k]=y[k]+wet*v[k]+f*fy[k]+s*gy;pz[k]=z[k]+wet*w[k]+f*fz[k]+s*gz;
   }
  }
