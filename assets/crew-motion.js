@@ -368,7 +368,7 @@
     }
     out.lookDown=(body.lookLift??.05+(index%3)*.10)+.32*duck+.15*balance.brace+.12*balance.trim*Number(index%3===1)
       -clamp((s.pitchRate||0)*.25,-.13,.13);
-    return out;
+    return scene.isYacht&&global.TackDeckCrew?global.TackDeckCrew.refine(scene,out,body,s,index):out;
   }
 
   global.SailingCrewMotion={pose,balance,hikeDemand,massCentre,clasp};
