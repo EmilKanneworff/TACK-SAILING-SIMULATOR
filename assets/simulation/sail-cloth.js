@@ -830,9 +830,11 @@ function drawnShape(t,s,c){
 // ---- Jib sheets
 // The furthest out the clew can go, from the middle of the boat, and on which side
 // the sheet is made fast. A sheet that nobody has touched goes with the mainsheet,
-// and is let run with it. Hove to, the clew is held out to windward.
+// and is let run with it. Aft of the beam a mainsail that is all the way out still draws,
+// and nothing has been let go: there they keep the jib's sheet in hand too, or it would whip
+// round the stay. Hove to, the clew is held out to windward.
 function jibTrim(s,c,{awa=0,aws=0}){
- const P=physics(),own=s.cruiserRig?.jibSheet,{open,after}=cutOf(c,'jib').S,loose=own==null?1-smooth(.02,.22,s.sheet):0,limit=own==null?P.boomLimit(s.sheet,c)*(after+(1.1-after)*loose)+open*DEG:(76-69*own)*DEG;
+ const P=physics(),own=s.cruiserRig?.jibSheet,{open,after}=cutOf(c,'jib').S,loose=own==null?(1-smooth(.02,.22,s.sheet))*(1-smooth(80*DEG,110*DEG,Math.abs(awa))):0,limit=own==null?P.boomLimit(s.sheet,c)*(after+(1.1-after)*loose)+open*DEG:(76-69*own)*DEG;
  const hove=s.gear?.hove;
  if(hove&&hove.back>.5)return {side:hove.tack,limit:Math.abs(root.SailingGear.jibAngle(s,0)),out:true};
  // Aback it stays fast on the old side. Else it is trimmed to leeward, and a boat
