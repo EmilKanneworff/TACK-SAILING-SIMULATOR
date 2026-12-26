@@ -169,7 +169,8 @@ Bådene sejler anderledes nu. Derfor er disse test ændret med vilje:
 ## Kendte mangler
 
 - **Racer 32:** 13-18 % for hurtig på 90-110° i 20 knob vind. På "let" sætter besætningen ikke gennaker over ca. 18 knob vind. Rigtige både gør det i 18-28 knob. En højere grænse blev prøvet, men stævnen gik 2° ned.
-- **Laser:** taber mere fart i vendinger end før og går hurtigere op i vinden, hvis man hænger for lidt på "svær".
+- **Laser:** går hurtigere op i vinden end før, hvis man hænger for lidt på "svær".
+- **Laser i vendinger:** en [ILCA 7 med måleudstyr](https://www.mdpi.com/2076-3417/15/15/8629) blev vendt 12 gange i 9,2 m/s vind. Hun holdt 2,09 m/s i de ti sekunder omkring vendingen, 87 % af farten ind. Spillets Laser holder 2,08 m/s på fladt vand, 76 % af farten ind (`tests/laser-tack.test.js`). Hun er ca. 2 sekunder længere om at få farten igen. I bølger på 0,35 m holder hun kun 1,6 m/s. Er skødet slækket før vendingen i 9 m/s eller mere, kan hun blive hængende i vindøjet. Hal det helt ind først.
 - **Turbåd 43:** Code 0 og spiler bruger ældre tal. Agterskibet er ikke gjort bredere.
 - **AC75:** kommer langsomt i gang, hvis skødet er over ca. 90 %. Slæk først.
 - **Laser:** rider en bølge i ca. 5 s, hvor en rigtig kan ride i 15 s. Sværdet stikker 0,95 m ned, og på den målte båd er det 0,79 m.
@@ -182,6 +183,6 @@ Bådene sejler anderledes nu. Derfor er disse test ændret med vilje:
 ## Ikke kontrolleret
 
 - Vinden i videoerne er et skøn.
-- Vendinger, bomninger og acceleration har ingen kilde med tal.
+- Bomninger og acceleration har ingen kilde med tal. Det har vendinger kun for Laseren.
 - Ingen video af den rigtige Lillebjørn er fundet.
 - Spillet er kun prøvet i Chrome på én hurtig Mac.
