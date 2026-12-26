@@ -786,7 +786,7 @@ body:not(.craft-mode) .craft-help,.craft-mode #help .modal>:not(.close,.craft-he
    <div class="switch-line"><label for="ironsHelp">Bak sejlet i vindøjet på Let</label><input id="ironsHelp" type="checkbox"></div>
    <div class="switch-line"><label for="helpers">Sejlråd</label><input id="helpers" type="checkbox" checked></div>
   </details>
-  <details class="weather-custom"><summary>Om spillet</summary><p>Version <code id="buildRevision">Lokal fil</code></p></details>
+  <details class="weather-custom"><summary>Om spillet</summary><p>Version <code id="buildRevision">Lokal fil</code></p><p>Crashloggen gemmer fejl, frys og tab af grafikkortet, også når spillet går ned. <button type="button" class="text-button" id="crashLogButton">Vis crashlog</button></p></details>
 </div></aside>
 <section class="modal-layer" id="lobbyPanel" role="dialog" aria-labelledby="lobbyTitle" aria-modal="true" hidden>
   <div class="modal lobby-modal">
@@ -944,6 +944,7 @@ body:not(.craft-mode) .craft-help,.craft-mode #help .modal>:not(.close,.craft-he
 </section>
 <section class="modal-layer" id="fatal" hidden=""><div class="modal"><h2 id="fatalTitle">Spillet kunne ikke starte</h2><p id="fatalMessage">Prøv en nyere browser med WebGL og hardwareacceleration.</p><button class="primary" onclick="location.reload()">Prøv igen</button></div></section>
 <noscript>Spillet kræver JavaScript. Åbn index.html i en browser med JavaScript og WebGL.</noscript>
+<script src="assets/crash-log.js"></script>
 <script src="assets/three-r160.min.js"></script>
 <script src="assets/simulation/powerboat-lines.js"></script>
 <script src="assets/simulation/skiff.js"></script>
@@ -6254,9 +6255,25 @@ function blendScalars(a,b,t){
 function fatal(e){
   crashed=true;$('fatal').hidden=false;$('intro').hidden=true;
   const message=e&&e.message?e.message:String(e),shader=/shader/i.test(message);
-  $('fatalTitle').textContent=shader?'Der er en fejl i grafikkoden':'Spillet kunne ikke starte';
+  globalThis.TackCrashLog?.record('fatal',e instanceof Error?e:message,{running:gameRunning});
+  $('fatalTitle').textContent=shader?'Der er en fejl i grafikkoden':gameRunning?'Spillet måtte stoppe':'Spillet kunne ikke starte';
   const help=shader?'En shader kunne ikke kompileres. Fejlen ligger i spillets grafikkode. Brug den seneste version af index.html.':/creating WebGL context|Error creating WebGL|WebGL-forbindelsen/i.test(message)?'Browseren kunne ikke oprette eller bevare WebGL-forbindelsen. Genindlæs filen, og kontrollér at WebGL og hardwareacceleration er tilgængelig.':'Spillet stødte på en fejl. Prøv at åbne den seneste version af index.html igen.';
-  $('fatalMessage').textContent=help+'\n\nDetalje: '+message;console.error(e);
+  $('fatalMessage').textContent=help+'\n\nDetalje: '+message+'\n\nFejlen er gemt i crashloggen: Indstillinger → Om spillet → Vis crashlog.';
+}
+// Before the game runs, nothing can go on without the part that failed. Once
+// it runs, one fault in a sound, an effect or a button must not stop the rest:
+// the crash log writes it down and shows it, and the game goes on. Only a
+// fault in nearly every picture, after the boat has been put back to where
+// she was last whole, stops the game.
+let gameRunning=false,faultTimes=[],faultRescueAt=-Infinity;
+function survive(e){
+  if(crashed)return;
+  if(!gameRunning)return fatal(e);
+  const now=performance.now();
+  faultTimes=faultTimes.filter(t=>now-t<4000);faultTimes.push(now);
+  if(faultTimes.length<45)return;
+  if(now-faultRescueAt>15000&&restoreLastGood('Fejl i næsten hvert billede')){faultRescueAt=now;faultTimes=[];return;}
+  fatal(e);
 }
 window.addEventListener('error',e=>{
   // The browser can defer resize notifications to the next frame.
@@ -6264,9 +6281,9 @@ window.addEventListener('error',e=>{
     e.preventDefault();
     return;
   }
-  if(e.message&&!crashed)fatal(e.error||e.message);
+  if(e.message)survive(e.error||e.message);
 });
-window.addEventListener('unhandledrejection',e=>{if(!crashed)fatal(e.reason);});
+window.addEventListener('unhandledrejection',e=>survive(e.reason));
 
 /* Sound is synthesized locally. No audio files and no audio before interaction. */
 class SeaAudio{
@@ -7590,7 +7607,14 @@ const waters=()=>mode==='course'&&course?.model?{...env,marks:course.model.buoys
 function fixedStep(stepNowMs=performance.now()){
   const control=input();pendingTaps.clear();pendingTouchSteer=null;previous=snapshot(state);
   const live=globalThis.FriVindLobby;
-  if(live?.step(control,stepNowMs,Sim.fixedDt)!==false)Sim.stepBoat(state,control,waters(),Sim.fixedDt,{diagnostics:debug});
+  if(!keepIfWhole())return;
+  try{
+    if(live?.step(control,stepNowMs,Sim.fixedDt)!==false)Sim.stepBoat(state,control,waters(),Sim.fixedDt,{diagnostics:debug});
+  }catch(e){
+    // A step that breaks half way leaves the boat half moved. She goes back to where she was whole.
+    globalThis.TackCrashLog?.record('contained',e,{part:'fysik'});restoreLastGood('Fejl i fysikken: '+(e?.message||e));return;
+  }
+  if(!keepIfWhole())return;
   if(live?.fleet?.inWorld)live.fleet.remember(state);
   if(isFerry())bridge.notices(state);
   launch.notices();
@@ -7601,6 +7625,36 @@ function fixedStep(stepNowMs=performance.now()){
   synchronizeRecovery(performance.now());
   if(state.ground?.contact&&!previous.ground?.contact&&!state.tow){const dock=state.ground.dockId;if(!live?.fleet?.inWorld)course.invalidate(dock?'Kontakt med mole eller bro':'Kontakt med havbunden');if(!dock)toast('Lavt vand · kontakt med bunden bremser båden.',4);}
   if(!state.recovering&&!state.capsized&&state.time-lastTrack>.35){track.push({x:state.x,y:state.y,t:state.time,time:state.time});lastTrack=state.time;if(track.length>600)track.shift();}
+}
+// The safety net. A number that is no number, or a boat thrown far beyond
+// what any boat can do, is put back to where she was last whole, and the crash
+// log is told. The boat is copied whole every half second of sailing.
+const WHOLE=['x','y','vx','vy','theta','omega','heel','heelRate','heave','heaveVelocity','pitch','pitchRate','sheet','rudder'];
+let lastGood=null,lastGoodAt=-Infinity,rescues=[];
+function brokenNumber(s){
+  for(const k of WHOLE)if(k in s&&!Number.isFinite(s[k]))return k+'='+s[k];
+  if(Math.hypot(s.vx,s.vy)>90)return 'fart='+Math.hypot(s.vx,s.vy).toFixed(0)+' m/s';
+  if(Math.abs(s.heave||0)>60)return 'hiv='+(s.heave||0).toFixed(0)+' m';
+  if(Math.abs(s.x)>2e5||Math.abs(s.y)>2e5)return 'sted='+Math.round(s.x)+','+Math.round(s.y);
+  return '';
+}
+function keepIfWhole(){
+  const broken=brokenNumber(state);
+  if(!broken){
+    if(state.time-lastGoodAt>=.5||state.time<lastGoodAt){lastGood={boatId:state.boatId,state:snapshot(state)};lastGoodAt=state.time;}
+    return true;
+  }
+  restoreLastGood('Ugyldigt tal: '+broken);
+  return false;
+}
+function restoreLastGood(reason){
+  const now=performance.now();rescues=rescues.filter(t=>now-t<5000);rescues.push(now);
+  const good=lastGood&&lastGood.boatId===state.boatId&&rescues.length<4?lastGood.state:null;
+  globalThis.TackCrashLog?.record('not-a-number',reason,{boat:state.boatId,restored:good?'sidste gode tilstand':'båden sat tilbage til start'});
+  if(good){state=snapshot(good);state.vx*=.5;state.vy*=.5;state.omega=0;state.heelRate=0;state.pitchRate=0;state.heaveVelocity=0;previous=snapshot(state);acc=0;}
+  else{lastGood=null;start(mode==='course'?'course':'free');}
+  toast('Båden er sat tilbage efter en fejl i fysikken · se crashloggen',4);
+  return true;
 }
 function interpolate(alpha){
   const s={...state};for(const k of ['x','y','vx','vy','omega','heel','heelRate','rudder','sheet','boom','boomRate','crew','time','seaState','heave','heaveVelocity','pitch','pitchRate','crewPoseBlend','crewSideBlend','crewSideVelocity','crewForeAft','crewDuck','crewSwim','crewRight','crewFloat','cockpitWet','recovery'])if(typeof state[k]==='number'&&typeof previous[k]==='number')s[k]=lerp(previous[k],state[k],alpha);
@@ -8644,8 +8698,21 @@ try{
   $('loadingText').hidden=true;
   $('coach').hidden=true;
   // Read-only state inspection plus reusable pure numerical checks for development.
+  $('crashLogButton').onclick=()=>globalThis.TackCrashLog?.show();
+  // What the crash log writes down with every fault.
+  globalThis.TackCrashLog?.context(()=>{
+    const s=state,ports=globalThis.SeaChart?.ports||[];let near=null,far=Infinity;
+    for(const p of ports){const d=Math.hypot(p.x-s.x,p.y-s.y);if(d<far){far=d;near=p;}}
+    const info=world?.renderer?.info;
+    return {boat:s.boatId,place:Math.round(s.x)+', '+Math.round(s.y)+' m'+(near?' · '+Math.round(far)+' m fra '+near.id:'')+(launch?.on?' · på land':''),
+      wind:(+env.speed).toFixed(1)+' m/s fra '+Math.round(env.direction)+'° · bølger '+(+env.waveHeight).toFixed(1)+' m',
+      quality:quality+(quality==='auto'?' → '+effectiveQuality:''),fps:Math.round(fps),
+      gpu:info?info.memory.geometries+' former, '+info.memory.textures+' teksturer, '+info.render.calls+' tegnekald':'',
+      mode:[mode,paused?'pause':'',started?'':'startskærm',graphicsUnavailable?'uden grafikkort':'',launch?.on?'søsætning':''].filter(Boolean).join(', '),
+      speed:+Math.hypot(s.vx,s.vy).toFixed(1),heel:+(+s.heel||0).toFixed(2),camera:cameraMode,debt:+acc.toFixed(2)};
+  });
   window.SAILING_GAME={get state(){return state;},standings:raceStandings,get env(){return env;},get course(){return course;},get scene(){return world;},get map(){return raceMap;},get previewMap(){return previewMap;},get startLocationMap(){return startLocationMap;},get track(){return track;},get networkView(){return {...networkView};},get simulationDebt(){return acc;},get performanceBudget(){return {fps,tier:effectiveQuality,cpuDetail,load:autoLevel.load,gpuMs:world.gpuMs};},get steeringDiagnostics(){return {step:state.forces?.steering??null,network:lastNetworkCorrection};},get sheetDiagnostics(){return sheetDiagnostics();},get seaDiagnostics(){return seaDiagnostics();},measureSeaAtBoat(){return seaDiagnostics(true);},get paused(){return paused||modalPaused;},selfTests};
-  requestAnimationFrame(frame);
+  gameRunning=true;requestAnimationFrame(frame);
 }catch(e){fatal(e);}
 })();
 })();
