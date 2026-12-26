@@ -154,7 +154,7 @@ class FoamMap{
           else{
             vec2 v=raceAt(place-.5*dt*here.xy).xy;float e=.30;
             float opens=(raceAt(place+vec2(e,0.)).x-raceAt(place-vec2(e,0.)).x+raceAt(place+vec2(0.,e)).y-raceAt(place-vec2(0.,e)).y)/(2.*e);
-            old=lies(q-v*dt);old.xy*=opens>0.?max(.8,1.-1.3*opens*dt):min(1.1,1.-.5*opens*dt);
+            old=lies(q-v*dt);old.xy*=opens>0.?max(.62,1.-3.2*opens*dt):min(1.1,1.-.5*opens*dt);
           }
           gl_FragColor=min(old,vec4(1.2))*pow(fade,speed);`)}));
     this.carry.frustumCulled=false;this.carry.visible=false;
@@ -330,14 +330,20 @@ class FoamMap{
       lay();
     }
   }
-  // What a hard driven bow has thrown aside comes down white beside her, and she
-  // runs on and leaves it as two broad arms.
+  // What a hard driven bow has thrown aside comes down beside her as drops. Each
+  // of them beats a little air into the sea: a broken white rim where most of them
+  // land, and specks between it and her side. A small boat throws a thin sheet, so
+  // there is more water than foam in her rim. She runs on and leaves two torn lines.
   bowArms(actor,s){
-    const D=this.drift,t=s.time;
-    for(const rows of actor.bowRoller.fallen||[])if(rows.length>1)this.band(rows.map(q=>{
-      const beat=.84+.16*Math.sin(t*6.7+q.x*1.3+q.z),on=o=>({x:q.x+q.ox*o-D.x,z:q.z+q.oz*o-D.z});
-      return {a:on(q.near),b:on(q.far*(.9+.1*beat)),amount:[limit(1.4*q.white*beat),limit(1.15*q.white*beat),q.white,0]};
-    }),1.1);
+    const D=this.drift,t=s.time,thick=smooth(.8,4,actor.model.beam),rim=mix(.30,.85,thick),specks=mix(.10,.30,thick);
+    for(const rows of actor.bowRoller.fallen||[])if(rows.length>1){
+      const lay=(from,to,share,torn)=>this.band(rows.map(q=>{
+        const beat=.72+.28*Math.sin(t*6.7+q.x*1.3+q.z),on=o=>({x:q.x+q.ox*o-D.x,z:q.z+q.oz*o-D.z});
+        return {a:on(from(q)),b:on(to(q,beat)),amount:[share*q.white*beat,.62*share*q.white*beat,.7*share*q.white,0]};
+      }),torn);
+      lay(q=>.72*q.reach-.10,(q,beat)=>q.reach*(.95+.12*beat)+.16,rim,2.2);
+      lay(()=>.05,q=>.85*q.reach,specks,2.6);
+    }
   }
   // What a sailing hull lets go at her transom and along her sides. A light touch
   // leaves the water smooth and nothing white. A cruiser at hull speed leaves a thin
@@ -347,6 +353,9 @@ class FoamMap{
   hullTrail(actor,s){
     const g=actor.wakeGeometry,{capacity:n,rails,ages,counts}=g.userData,D=this.drift;if(!counts)return;
     const froude=Math.hypot(s.vx-(s.waterX||0),s.vy-(s.waterY||0))/Math.sqrt(G*(actor.model.referenceWaterline??actor.model.length*.91)),whipped=mix(.30,1,smooth(.36,.60,froude)),planes=actor.boatId==='laser'?0:smooth(.52,.74,froude);
+    // A small light hull stirs only the top hand's breadth of the sea. Her bubbles are
+    // up and gone in a few seconds, and what is left is a thin net.
+    const lasts=mix(.34,.54,smooth(1.5,3,actor.model.beam));
     const at=g.attributes.position.array,alpha=g.attributes.alpha.array,churn=g.attributes.fresh.array,last=rails-1,mid=rails>>1;
     counts.forEach((count,side)=>{
       const rows=[];
@@ -357,7 +366,7 @@ class FoamMap{
         // white there is a narrow streak from each quarter, as behind a J/99.
         const from=.5-.5*mix(1,.30,planes),A=mix(at[a],at[b],from)-D.x,B=mix(at[a+2],at[b+2],from)-D.z,C=mix(at[b],at[a],from)-D.x,E=mix(at[b+2],at[a+2],from)-D.z;
         rows.push({a:{x:A,z:B},b:{x:C,z:E},
-          amount:[white*(.26+.55*limit(wild-.7)*(1-.6*planes))*Math.exp(-age*.5),.54*white*(1-.25*planes),.9*limit(wild)*Math.min(1,full*1.8),.2*Math.min(1,full*3)]});
+          amount:[white*(.26+.55*limit(wild-.7)*(1-.6*planes))*Math.exp(-age*.5),lasts*white*(1-.25*planes),.9*limit(wild)*Math.min(1,full*1.8),.2*Math.min(1,full*3)]});
       }
       if(rows.length>1)this.band(rows,1);
     });
@@ -404,13 +413,17 @@ class FoamMap{
       const half=w(stern+.2),tear=smooth(2.0,4.6,V)*upright,now=at(stern,0),churn=Math.max(smooth(.5,3.6,V),.24*smooth(.3,.9,V))*upright,dead=Math.max(churn,.8*smooth(.25,1.1,V)*upright);
       const from=trail.stern&&Math.hypot(now.x-trail.stern.x,now.z-trail.stern.z)<3?trail.stern:now,turn={x:a.rx,z:-a.ry},dir=trail.dir||turn;
       this.band([[from,dir],[now,turn],[at(stern+.4,0),turn]].map(([c,d])=>({a:{x:c.x-d.x*(half+.35),z:c.z-d.z*(half+.35)},b:{x:c.x+d.x*(half+.35),z:c.z+d.z*(half+.35)},amount:[0,0,.75*churn,dead]})),0);
-      // The white water goes on being made for a second behind her.
+      // The white water goes on being made for a second behind her. It lets go in
+      // rollers, now from one side and now from the other, at the beat of the wake
+      // behind any blunt body: a fifth of the speed over the breadth. Between two
+      // rollers there is little but open water and thin threads.
+      const beat=2*Math.PI*.2*V/(2*half);
       if(tear>.02)for(const side of [-1,1]){
         const rows=[];
         for(let i=0;i<=7;i++){
-          const back=i*V*.17,then=t-back/V,wander=.20*Math.sin(then*1.9+side*2)+.13*Math.sin(then*4.3+side),gust=.74+.26*Math.sin(then*2.7+side*1.3)*Math.sin(then*1.1+side);
-          const power=tear*gust*(1-(i/7)**2),z=half-.45*Math.min(1,back/2)+wander;
-          rows.push({a:at(stern+.2-back,side*(z-.62)),b:at(stern+.2-back,side*(z+.50)),amount:[power,.95*power,tear*(1-i/9),0]});
+          const back=i*V*.17,then=t-back/V,turned=beat*then+(side>0?Math.PI:0)+.8*Math.sin(.41*beat*then),roll=.5+.5*Math.sin(turned),lump=.5+.25*(Math.sin(4.7*beat*then+side*1.9)+Math.sin(7.9*beat*then-side*2.3+1.4*roll));
+          const gust=.14+.78*smooth(.25,.88,.42*roll+.58*lump),power=tear*gust*(1-(i/7)**2),z=half-.45*Math.min(1,back/2)+.13*half*Math.cos(turned)+.12*Math.sin(then*4.3+side);
+          rows.push({a:at(stern+.2-back,side*(z-.30-.55*gust)),b:at(stern+.2-back,side*(z+.16+.46*gust)),amount:[power,power*(.25+.55*gust),tear*(1-i/9)*(.55+.45*gust),0]});
         }
         this.band(rows,1);
       }
@@ -424,7 +437,7 @@ class FoamMap{
     for(const q of race.lengths.items){
       if(!(q.life>0)||q.up<.08||q.v<.12)continue;
       const wild=q.up*smooth(.25,2.2,q.v),air=limit(q.air/(q.b*(q.v+q.V))/.20),white=q.up*smooth(.35,2.6,q.v)*air;
-      this.disc(q.x-D.x,-q.y-D.z,.80*q.b,[.26*white,.36*white,.75*wild,.8*q.up*smooth(.12,.8,q.v)],q.seed*6.283,1.5);
+      this.disc(q.x-D.x,-q.y-D.z,.80*q.b,[.10*white,.20*white,.75*wild,.8*q.up*smooth(.12,.8,q.v)],q.seed*6.283,1.5);
     }
   }
 }
@@ -494,11 +507,11 @@ const shader=`
 // For the vertices of the sea.
 const lift=`
   uniform sampler2D foamMap,foamTile;uniform vec4 foamFrame;uniform vec2 foamDrift;
-  // The water a bow throws aside stands up as a heap. Where a propeller lifts
-  // the sea its domes say how high, so its foam only adds its own thickness.
+  // Foam is a layer of bubbles a few fingers thick on top of the sea. What heaves
+  // the water itself is the waves of the hull and the domes of a propeller.
   float foamRise(vec2 p){
     vec4 laid=textureLod(foamMap,(p-foamDrift)*foamFrame.z,1.);
-    return laid.x*mix(.36,.06,smoothstep(.04,.35,laid.w));
+    return laid.x*mix(.045,.06,smoothstep(.04,.35,laid.w));
   }
   vec3 foamHeap(vec2 p,float away){
     if(foamFrame.w<.5||away>70.)return vec3(0.);

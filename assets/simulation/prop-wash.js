@@ -56,6 +56,12 @@ function streams(s,m){
     const ahead=e.shaft>0,bend=ahead?.8*(s.rudder||0):0;
     out.push({...screw.position,D:screw.diameter,T:Math.abs(e.thrust||0),x1:ahead?-Math.cos(bend):1,z1:ahead?Math.sin(bend):0,rise:ahead?.16:.80,air:.12+.36*smooth(.2,.9,Math.abs(e.shaft)),astern:!ahead});
   }
+  // The bow thruster throws its water out on the other side than she turns to.
+  const force=Math.abs(e?.bowForce||0);
+  if(force>40){
+    const b=screw.bow,side=-Math.sign(e.bow);
+    out.push({...b.position,z:b.folds?side*.1:side*root.SailingBoats.halfBeamAt(m,b.position.x),D:b.diameter,T:force,x1:0,z1:side,rise:.10,air:.7});
+  }
   return out;
 }
 

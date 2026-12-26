@@ -72,11 +72,13 @@ function prepare(s,c,control,dt){
    if(e.gear&&e.shift>.15||!e.gear&&e.shift>.25){e.gear=e.gear?0:gear;e.shift=0;}
   }else e.shift=0;
  });
- // On the trailer the engines are off and tilted up out of harm's way.
- m.off=!!(s.tow&&!s.tow.aboard);
- if(m.off){m.order=m.throttle=0;m.trim=p.trim.tilt*D;for(const e of m.engines){e.order=e.gear=0;}return m;}
+ // On the trailer the engines are off and tilted up out of harm's way. They can
+ // be let down and started anywhere, and starting them lets them down.
+ m.off=!!(s.tow&&!s.tow.started);
+ if(m.off){m.order=m.throttle=0;m.trim=move(m.trim,s.tow.tilted?p.trim.tilt*D:0,20*D*dt);for(const e of m.engines){e.order=e.gear=0;}return m;}
  m.throttle=m.order;
  trim(m,p.trim,ask,way,steer,dt);
+ if(s.tow&&!s.tow.tilted&&m.trimAuto&&m.trim>p.trim.out*D)m.trim=move(m.trim,p.trim.out*D,20*D*dt);
  return m;
 }
 // The engines swing about a bracket on the transom: in towards it, or out and
@@ -147,6 +149,7 @@ function forces(s,c,a,wind,P,env,dt){
   const f=hit.relativeX*a.fx+hit.relativeY*a.fy,r=hit.relativeX*a.rx+hit.relativeY*a.ry,u=w.f*f+w.r*r+w.up*hit.relativeZ;
   // Near the surface, or tilted far out at speed, the propeller draws air.
   e.wet=smooth(-.12,.16,hit.depth)*(1-p.air*smooth(p.airFrom,p.airTo,m.trim/D-34*(hit.depth-.42))*smooth(9,18,u)*smooth(.1,.5,Math.abs(e.order)));
+  if(s.ground?.depth<c.length)e.wet*=smooth(.04,.35,hit.depth+root.SailingContact.overBed(s,point));
   const load=propeller(p,c.waterDensity,e.gear*e.rpm/60/p.gear,u,e.wet);
   // The governor opens the throttle for the revs asked for, as far as the
   // engine can pull. The propeller holds against it through the gearbox.
@@ -171,6 +174,11 @@ function forces(s,c,a,wind,P,env,dt){
 // Slope of the water she sits in: she climbs her own bow wave below planing speed.
 const hump=fn=>smooth(.24,.52,fn)*(1-smooth(.60,1.15,fn));
 // Pressure, friction and spray on the bottom, and the tubes when they are down.
+// Damping that would stop a light craft in less than a step. Taken for the whole
+// step at the rate she had when it began, it threw a jetski's bow back harder each
+// time, 47 g at the stem. The rate dies away during the step, so the mean of it
+// counts, and it is not held back with the load of a slam.
+const slowed=(damping,inertia,dt)=>{const share=damping*dt/inertia;return share>1e-3?damping*(1-Math.exp(-share))/share:damping;};
 function hull(s,c,a,env,dt,hydro){
  const P=root.SailPhysics,data=strips(c),k=c.bottom,rho=c.waterDensity,out=accumulator(s,P);
  const upAxis=P.bodyOffset(s,{x:0,y:1,z:0}),sideAxis=P.bodyOffset(s,{x:0,y:0,z:1}),mass=c.mass,weight=mass*c.gravity;
@@ -242,8 +250,8 @@ function hull(s,c,a,env,dt,hydro){
  const deep=clamp(wettedArea/data.area,0,1);
  // With the engines too far out this grip is lost and she porpoises.
  const calm=1-c.propulsion.bounce*smooth(8,12,(s.motor?.trim||0)/D);
- out.pitch-=k.pitchDamping*calm*rho*PI/2*data[0].half**2*Math.abs(speed)*data[0].x**2*deep*s.pitchRate;
- out.roll-=k.rollDamping*rho*data[0].half**4*Math.abs(speed)*deep*s.heelRate;
+ const steadyPitch=-slowed(k.pitchDamping*calm*rho*PI/2*data[0].half**2*Math.abs(speed)*data[0].x**2*deep,c.pitchInertia,dt)*s.pitchRate;
+ const steadyRoll=-slowed(k.rollDamping*rho*data[0].half**4*Math.abs(speed)*deep,c.rollInertia,dt)*s.heelRate;
  out.yaw-=k.yawHold*Math.abs(speed)*deep*smooth(5,13,Math.abs(speed))*s.omega;
  // What a steady turn does to her, as it is seen on film: the bow stays up and
  // she leans well in. A blow from a wave is too short to have this effect.
@@ -268,6 +276,12 @@ function hull(s,c,a,env,dt,hydro){
  // Run too flat, she pushes her bow through the water instead of over it.
  const plough=.5*rho*k.plough*speed*Math.abs(speed)*smooth(1.7,.1,s.pitch/D)*smooth(9,16,Math.abs(speed))*deep;
  out.add(base,-plough,0,0);
+ // Going astern the flat transom pushes a wall of water ahead of it. It drags her
+ // stern down, and that is why no planing craft is fast this way.
+ if(speed<-.2){
+  const first=data[0],edge={x:first.x-first.dx/2,y:first.keel,z:0},hit=P.waterContact(s,edge,env),deep=clamp(hit.depth+speed*speed/2/c.gravity*.6,0,k.transom),wall=.5*rho*1.2*2*first.half*deep*speed*speed;
+  if(hit.depth>0)out.add({x:edge.x,y:first.keel+deep*.45,z:0},wall,0,-.45*wall);
+ }
  out.add(base,-Math.sign(speed)*waves-hydro.buoyancy*Math.max(0,Math.sin(s.pitch))*smooth(.34,.60,fn)*Math.sign(speed),0,0);
  // One step must not throw her back out faster than the water could. The load
  // follows the pressure over the time the entry takes, and settles on it.
@@ -277,7 +291,7 @@ function hull(s,c,a,env,dt,hydro){
  const total=Math.hypot(m.bottom[0],m.bottom[1],m.bottom[2])/(k.slamLimit*weight),cap=Math.pow(1+total**4,-.25);
  const [forward,side,lift,roll,pitch,yaw]=m.bottom.map(v=>v*cap);
  m.slam=Math.max(0,lift/weight-1.25);m.wetArea=wettedArea;m.wetLength=Math.max(0,length-data[0].x);m.friction=friction;
- return {lift,drag:-forward,surge:forward,side,rise:s.heaveVelocity||0,power:0,moment:{roll,pitch,yaw}};
+ return {lift,drag:-forward,surge:forward,side,rise:s.heaveVelocity||0,power:0,moment:{roll:roll+steadyRoll,pitch:pitch+steadyPitch,yaw}};
 }
 const race=s=>s.motor?.wash||0;
 root.SailingPowerboat={create,prepare,setTrim:trim,accumulator,hub,travel,blades,lifted,forces,hull,propeller,race,hump,strips,leverFor};

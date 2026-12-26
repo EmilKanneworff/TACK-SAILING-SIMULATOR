@@ -14,7 +14,7 @@
   /** @param {RuntimeComponents} components */
   function createRuntime(components) {
     const { SailPhysics, SailingBoats, SailingSettings, SailingWind, SailingWeather,
-      SailingRecovery, SailingGear, SailingTow, SailingPropWash, FriVindCollisions } = components;
+      SailingRecovery, SailingGear, SailingTow, SailingPropWash, SailingCloth, SailingContact } = components;
 
     /**
      * @param {BoatId} profile
@@ -110,7 +110,7 @@
 
     /** @param {{id: string, state: BoatState}[]} entries */
     function resolveContacts(entries) {
-      return FriVindCollisions.resolve(entries, SailingBoats, SailingGear);
+      return SailingContact.meet(entries, SailingBoats, SailingGear);
     }
 
     /**
@@ -124,7 +124,7 @@
 
     return { createBoat, stepBoat, stepFleetBoat, runStreams, placeAtSafeSpawn, alignSpawn, resolveContacts,
       fixedDt: SailPhysics.CONFIG.fixedDt, profiles: SailingBoats, physics: SailPhysics,
-      recovery: SailingRecovery, wind: SailingWind };
+      recovery: SailingRecovery, wind: SailingWind, cloth: SailingCloth };
   }
 
   if (typeof module !== 'undefined' && module.exports) module.exports = createRuntime;

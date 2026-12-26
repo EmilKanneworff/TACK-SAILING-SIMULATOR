@@ -192,6 +192,44 @@ test('a windsurfer brings the sail and foil the sailor chose, and only real ones
   for(const motor of [{sail:10},{sail:'8'},{foil:'ja'}]){post(surfer,input(session,2,{motor}));assert.match((await next(surfer,'error')).message,/Ugyldigt/);}
 });
 
+test('a skiff brings her gennaker, and the sailor may turn the help with the balance off',async t=>{
+  const {open}=await service(t);
+  const host=await open(),h=await create(host,'Vært',{speed:5,direction:0,waveHeight:0,chop:0,gusts:0});
+  const sailor=await open();post(sailor,{type:'join',code:h.code,name:'Gast',boat:'skiff'});const w=await next(sailor,'joined'),{session}=h;
+  post(host,{type:'start',session});
+  await next(sailor,'snapshot',m=>m.state.boats[w.id].time>.05);
+  const seen=async(sequence,orders,filter)=>{post(sailor,input(session,sequence,orders));return (await next(host,'snapshot',m=>m.state.acks[w.id]===sequence&&filter(m.state.boats[w.id]))).state.boats[w.id];};
+  const up=await seen(1,{spinnaker:true,downwindType:'gennaker',rig:{extraSheet:.6}},s=>s.spinnaker);
+  assert.equal(up.boatId,'skiff');assert.equal(up.spinnaker.selected,'gennaker');assert.ok(Number.isFinite(up.crewPoseBlend));
+  await seen(2,{gear:{balance:false}},s=>s.gear?.ask?.balance===false);
+  await seen(3,{gear:{}},s=>s.gear?.ask?.balance!==false);
+  post(sailor,input(session,4,{gear:{balance:'nej'}}));assert.match((await next(sailor,'error')).message,/Ugyldigt/);
+});
+
+test('a new map needs no new relay, only the same map for all aboard',async t=>{
+  const {open}=await service(t,{TACK_LIVE_AUTHORITY:'browser'});
+  const host=await open();
+  post(host,{type:'create',name:'Vært',boat:'laser',world:'a-later-map-2'});
+  const h=await next(host,'joined');
+  assert.equal(h.world,'a-later-map-2');
+  const guest=await open();
+  post(guest,{type:'join',code:h.code,name:'Gæst',boat:'rib',world:'a-later-map-2'});
+  assert.equal((await next(guest,'joined')).world,'a-later-map-2');
+  const old=await open();
+  post(old,{type:'join',code:h.code,name:'Gammel',boat:'laser'});
+  const refused=await next(old,'error');
+  assert.equal(refused.code,'version');assert.match(refused.message,/samme version/);
+  for(const map of [undefined,'','a b',{},'x'.repeat(65)]){
+    const odd=await open();
+    post(odd,{type:'create',name:'Vært',boat:'laser',world:map});
+    assert.equal((await next(odd,'error')).code,'version');
+  }
+  // A server that sails the boats itself still needs its own map.
+  const sailing=await service(t),own=await sailing.open();
+  post(own,{type:'create',name:'Vært',boat:'laser',world:'a-later-map-2'});
+  assert.equal((await next(own,'error')).code,'version');
+});
+
 test('replacement sessions, expired rooms and outdated builds receive useful outcomes',async t=>{
   const {open}=await service(t);
   const host=await open(),h=await create(host);

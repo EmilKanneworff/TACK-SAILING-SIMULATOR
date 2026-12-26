@@ -202,7 +202,8 @@
 
   const BUILDERS={laser:dinghy,dinghy:racer,yacht:(kit,metal,scene)=>global.TackYacht.fittings(kit,metal,scene),ac75:foiler,ac72:catamaran,
     ferry:(kit,metal,scene)=>global.TackFerry.fittings(kit,metal,scene),rib:(kit,metal,scene)=>global.TackRib.fittings(kit,metal,scene),jetski:(kit,metal,scene)=>global.TackJetski.fittings(kit,metal,scene),mahogni:(kit,metal,scene)=>global.TackMahogni.fittings(kit,metal,scene),
-    windsurfer:(kit,metal,scene)=>global.TackWindsurf.fittings(kit,metal,scene)};
+    windsurfer:(kit,metal,scene)=>global.TackWindsurf.fittings(kit,metal,scene),
+    skiff:(kit,metal,scene)=>global.TackSkiff.fittings(kit,metal,scene)};
 
   class Fittings{
     constructor(scene){
@@ -368,7 +369,7 @@
           top.y+(foot.y-top.y)*down-drop+.025*Math.sin(time*pace*.8-u*7),
           top.z+(foot.z-top.z)*down+dz*reach+dx*wave+fall*.05*Math.sin(v*9)*u);
       }
-      p.needsUpdate=true;this.flag.geometry.computeVertexNormals();
+      p.needsUpdate=true;global.SailingGraphics.smoothNormals(this.flag.geometry);
     }
   }
 

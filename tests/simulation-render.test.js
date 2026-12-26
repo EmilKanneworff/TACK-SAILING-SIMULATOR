@@ -173,7 +173,7 @@ test('a fully hiking Laser sailor reboards to windward, sets off and steers afte
   await page.clock.install();
   await page.goto(game);
   await page.click('#startButton');
-  await page.clock.pauseAt(await page.evaluate(() => Date.now()+100));
+  await page.clock.pauseAt(await page.evaluate(() => Date.now()+1500));
   await page.evaluate(() => {
     const {state,env} = SAILING_GAME, P = SailPhysics;
     Object.assign(env,{speed:10.7,direction:0,gusts:0,waveHeight:0,chop:0,shelter:false,difficulty:'hard'});
@@ -299,4 +299,25 @@ test('the gear on deck answers the wind, the sheet and the crew', async ({ page 
   }
   expect(report.yacht.flag).toBe(true);
   expect(errors).toEqual([]);
+});
+
+// The quick routine must give the same light as the one in three.js, corner for corner.
+test('sails, foils and flags are shaded by the very normals three.js works out', async ({ page }) => {
+  await page.goto(game);
+  await page.locator('#startButton:enabled').waitFor();
+  await page.click('#startButton');
+  for (const boat of ['laser','yacht','ac75','ac72']) {
+    if (boat !== 'laser') { await page.keyboard.press('KeyB'); await page.locator('[data-boat="' + boat + '"]').click(); }
+    await page.waitForTimeout(400);
+    const seen = await page.evaluate(() => {
+      let checked = 0, wrong = 0;
+      SAILING_GAME.scene.scene.traverse(o => {
+        const g = o.geometry; if (!g?.attributes.normal || !g.attributes.position || g.attributes.position.isInterleavedBufferAttribute || g.attributes.normal.isInterleavedBufferAttribute || g.attributes.position.count > 20000) return;
+        const mine = g.clone(), theirs = g.clone(); SailingGraphics.smoothNormals(mine); theirs.computeVertexNormals(); checked++;
+        if (!mine.attributes.normal.array.every((v, i) => v === theirs.attributes.normal.array[i])) wrong++;
+      });
+      return { checked, wrong, boat: SAILING_GAME.scene.model.id };
+    });
+    expect(seen.boat).toBe(boat); expect(seen.checked, boat).toBeGreaterThan(20); expect(seen.wrong, boat).toBe(0);
+  }
 });
