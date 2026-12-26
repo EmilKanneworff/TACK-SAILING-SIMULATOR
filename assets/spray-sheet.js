@@ -143,7 +143,10 @@
             weave[vertex*4]=p.u+(p.far||0)*travel;weave[vertex*4+1]=p.v;
             // Where the edge was dry just before or after, the sheet has a rim
             // of its own, and a rim is ragged. Only at the hull it is whole.
-            const rim=older&&!older[k]||n&&!last.threads[k]||p.open&&(!k||k===width-1||!row.threads[k-1]||!row.threads[k+1]);
+            // The first water of a slam flies past what was thrown before it, so there
+            // too the sheet has a rim, and not a fold as straight as a ruler.
+            const slam=p.burst>.25&&older?.[k]&&(older[k].burst||0)<.5*p.burst;
+            const rim=older&&!older[k]||slam||n&&!last.threads[k]||p.open&&(!k||k===width-1||!row.threads[k-1]||!row.threads[k+1]);
             weave[vertex*4+2]=rim?0:p.strength*(p.open&&(k===1||k===width-2)?.55:1);
             weave[vertex*4+3]=Math.min(1,q*(1+(p.torn||0)));
             if(k&&row.threads[k-1])tear(vertex,vertex-1,p,row.threads[k-1]);

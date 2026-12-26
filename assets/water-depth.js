@@ -135,10 +135,11 @@
       vec2 value=texture2D(bathymetryMap,(uv*vec2(${width-1}.0,${height-1}.0)+.5)/vec2(${width}.0,${height}.0)).rg;
       return -8.+48.*dot(value,vec2(256./257.,1./257.));
     }
-    vec2 wavePath(sampler2D tex,vec2 p){
+    uniform sampler2DArray wavePaths;
+    vec2 wavePath(float layer,vec2 p){
       vec2 uv=(vec2(p.x,-p.y)-vec2(${shaderOrigin}))/vec2(${shaderExtent});
       if(any(lessThan(uv,vec2(0.)))||any(greaterThan(uv,vec2(1.))))return vec2(0.);
-      vec4 value=texture2D(tex,(uv*vec2(${pathWidth-1}.0,${pathHeight-1}.0)+.5)/vec2(${pathWidth}.0,${pathHeight}.0));
+      vec4 value=texture(wavePaths,vec3((uv*vec2(${pathWidth-1}.0,${pathHeight-1}.0)+.5)/vec2(${pathWidth}.0,${pathHeight}.0),layer));
       return ${phaseRange}.0*vec2(dot(value.rg,vec2(256./257.,1./257.)),dot(value.ba,vec2(256./257.,1./257.)));
     }
     float shallowWaveGain(float d,float limit,float deepK){

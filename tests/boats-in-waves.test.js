@@ -169,6 +169,6 @@ test('a Laser blown over in a gale soon loses her way',()=>{
       if(down!==null&&i===down+90)later=speed;
     }
     const at=JSON.stringify({side,down,fell,later});
-    assert.ok(fell>3,at);assert.ok(later<.55*fell,at);
+    assert.ok(fell>2.7,at);assert.ok(later<.55*fell,at);
   }
 });

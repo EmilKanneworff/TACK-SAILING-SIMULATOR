@@ -285,7 +285,7 @@ function aero(s,inputEnv,overrideWind,knownWind){
  const spreadMain=B.sailSpread(c,'main',s),spreadJib=B.sailSpread(c,'jib',s);
  const areaMain=c.mainArea*scaleMain**2*spreadMain,areaJib=c.jibArea*scaleJib**2*spreadJib,activeArea=areaMain+areaJib;
  const result={wind,fx:0,fy:0,drive:0,sideForce:0,rollMoment:0,pitchMoment:0,yawMoment:0,alpha:0,cl:0,cd:0,lift:0,drag:0,luff:0,stall:0,exposure:0,qArea:0,twist:twist+(c.headTwist?.angle??0)*clamp(s.rig?.headEase??0,0,1),camber:c.camber,side};
- const crest=P.waterForInstant(s.time,env)?.crest??Infinity;
+ const crest=P.crestAt(P.waterForInstant(s.time,env),s,env);
  const flutter=P.sailFlutter(s.rig,.58),head=headTrim(s,c,env.difficulty==='easy');
  const along=bodyVector(s,V(1,0,0)),across=bodyVector(s,V(0,0,1));
  const aft=c.rigidWing?0:P.aftSailLoading(wind.avx*a.fx+wind.avy*a.fy,aws),chordArm=P.loadedChordArm(c,aft);
@@ -344,7 +344,7 @@ const lowest=(a,k,b)=>k<0?k*b:k*a;
 function hullLoads(s,inputEnv,properties,withDamping=true,searchWater){
  const c=cfg(s),env=seaFor(s,inputEnv),acc=accumulator(),prepared=displacedGroups(c),data=prepared.data,m=properties||massProperties(s),{ch,sh,cp,sp}=P.attitudeOf(s),offsets=c.hullOffsets||[0],damping=clamp(env.motionDamping??1,.35,2),ax=P.axes(s.theta),hulls=[];
  const water=searchWater??P.waterForInstant(s.time,env),buoyancyOnly=water?.buoyancyOnly;
- const sampleWater=water?.sample??P.waveAt,surfaceHeight=water?.height??P.waveHeightAt,sampleCell=water?.cell??sampleWater,crest=water?.crest??Infinity;
+ const sampleWater=water?.sample??P.waveAt,surfaceHeight=water?.height??P.waveHeightAt,sampleCell=water?.cell??sampleWater,crest=P.crestAt(water,s,env);
  const dry=water?.dry??((x,y,t,field,z)=>surfaceHeight(x,y,t,field)<=z);
  const {x:sx,y:sy,heave,heelRate,pitchRate,heaveVelocity,time}=s,{fx:afx,fy:afy,rx:arx,ry:ary}=ax,{waterDensity,gravity}=c;
  // Up in the hull as a sum over body x, y and z, and the height of a cell.
@@ -482,7 +482,7 @@ function foilStation(s,key,env,sampleWater,heightAt,crest){
 function foilLoads(s,inputEnv,dt=0,preparedWater,stations={}){
  const c=cfg(s),env=seaFor(s,inputEnv),acc=accumulator(),individual={};let vertical=0,foilDrag=0;
  const water=preparedWater??P.waterForInstant(s.time,env);
- const sampleWater=water?.sample??P.waveAt,heightAt=water?.height??P.waveHeightAt,crest=water?.crest??Infinity;
+ const sampleWater=water?.sample??P.waveAt,heightAt=water?.height??P.waveHeightAt,crest=P.crestAt(water,s,env);
  for(const key of foilKeys(s)){
   const f=s.foils[key],known=stations[key],same=known&&known.arm===f.arm&&known.armRate===f.armRate&&known.armAcceleration===f.armAcceleration;
   const station=same?known:stations[key]=foilStation(s,key,env,sampleWater,heightAt,crest),{rudder,imm,normal,sections}=station;
