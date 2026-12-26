@@ -66,7 +66,7 @@ test('double wind gives four times the pressure, with the two sails turning each
 });
 
 test('the pull in luffs, stay, clews, sheets and kicker is the push of the air on the cloth', () => {
-  for (const [twa, trim, wind] of [[45, .9, 6], [90, .6, 8]]) {
+  for (const [twa, trim, wind] of [[45, .9, 6], [90, .6, 8], [120, .35, 8]]) {
     const env = field(wind), s = launch(env, twa, trim), sums = [[0, 0, 0], [0, 0, 0]], push = [0, 0];let n = 0;
     hold(s, env, twa, 8);
     hold(s, env, twa, 4, (state, t, net) => {
@@ -78,7 +78,7 @@ test('the pull in luffs, stay, clews, sheets and kicker is the push of the air o
         const g = [-9.81 * Math.sin(state.pitch || 0), -9.81 * cp * Math.cos(state.heel), 9.81 * cp * Math.sin(state.heel)];
         g.forEach((v, k) => weight[k] = v * mass);
         // The edge of the cloth that lies in the mast or on the stay gives them its push at once.
-        const held = [p[0] - p[3] - p[6], p[1] - p[4] - p[8] - p[9], p[2] - p[5] - p[7]];
+        const held = [p[0] - p[3] - p[6] - p[10], p[1] - p[4] - p[8] - p[9], p[2] - p[5] - p[7] - p[11]];
         for (let k = 0; k <= K.HEAD; k += K.WIDE) { held[0] += sail.fx[k]; held[1] += sail.fy[k]; held[2] += sail.fz[k]; }
         held.forEach((v, k) => sums[i][k] += v - weight[k] - q[k]);
         push[i] += Math.hypot(q[0], q[1], q[2]);
@@ -144,6 +144,38 @@ test('a mainsail that shakes in the air from the jib does not hit the boat', () 
   hold(s, env, 60, 40, (state, t) => { if (t > 4) full.push(Math.hypot(state.sail.main.drive, state.sail.main.sideForce)); }, { gear: { vang: 0 } });
   // Hauled in at the same angle the sail pulls some 1500 N.
   assert.ok(Math.max(...full) < 1500, `${Math.max(...full)} N`);
+});
+
+// Where the line from p to q goes through the net, or nothing.
+function through(net, p, q) {
+  const take = (a, b) => a.map((v, i) => v - b[i]), dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+  const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+  const at = n => [net.x[n], net.y[n], net.z[n]], along = take(q, p);
+  for (let j = 0; j < K.ROWS - 1; j++) for (let i = 0; i < K.COLS; i++) {
+    const n = j * K.WIDE + i;
+    for (const [a, b, d] of [[at(n), at(n + 1), at(n + K.WIDE)], [at(n + 1), at(n + K.WIDE + 1), at(n + K.WIDE)]]) {
+      const e = take(b, a), f = take(d, a), h = cross(along, f), det = dot(e, h), s = take(p, a), u = dot(s, h) / det, k = cross(s, e), v = dot(along, k) / det, r = dot(f, k) / det;
+      if (u >= 0 && v >= 0 && u + v <= 1 && r >= 0 && r <= 1) return a;
+    }
+  }
+}
+
+test('eased off the wind the mainsail lies against the lee shroud and never goes through it', () => {
+  const { deck, spreader, top, aft, out, x, follow } = K.cutOf(c).shroud;
+  for (const [twa, trim, wind] of [[90, .55, 8], [105, .45, 8], [120, .35, 8], [-120, .35, 11]]) {
+    const env = field(wind), s = launch(env, twa, trim), rest = [];
+    hold(s, env, twa, 14);
+    hold(s, env, twa, 6, (state, t, net) => {
+      rest.push(Math.hypot(net.pins[10], net.pins[11]));
+      // The shrouds go where the mast bends, as they are drawn.
+      const side = Math.sign(state.boom), [back, over] = [net.bend[0], net.bend[2]];
+      const low = [x - aft[0], deck, side * out[0]], tip = [x - back * follow[0] - aft[1], spreader, side * out[1] + over * follow[0]], high = [x - back * follow[1], top, over * follow[1]];
+      for (const [name, sail] of [['mainsail', net], ['jib', net.jib]]) for (const [p, q] of [[low, tip], [tip, high]]) assert.equal(through(sail, p, q), undefined, `${name} at ${twa} degrees after ${t.toFixed(1)} s`);
+    });
+    // The boom is out where it was let to, and what the shroud holds counts in the pull on the boat.
+    assert.ok(Math.abs(s.boom) / D > 27, s.boom / D);
+    if (Math.abs(twa) === 120) assert.ok(mean(rest) > 40, mean(rest));
+  }
 });
 
 test('the jib heads the mainsail, and is lifted by it', () => {

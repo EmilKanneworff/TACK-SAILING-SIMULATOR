@@ -1604,7 +1604,7 @@ if(typeof module!=='undefined'&&module.exports)module.exports=SailingMap;
 'use strict';
 const TAU=Math.PI*2, clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
 const FOIL_ARM_RING=Array.from({length:12},(_,j)=>[Math.cos(j/12*TAU),Math.sin(j/12*TAU)]);
-const SWEEP=.45; // m that the Racer's spreaders point aft, so the leech of a hard-sheeted jib goes clear of them (estimate)
+const {SWEEP}=global.SailingCloth;
 const {FIRST_PERSON_CAMERA}=global.SailingSettings;
 const VIEW_DISTANCE=8000, WATER_RADIUS=11000, REMOTE_BOAT_RANGE=1850;
 // Light that comes back up out of the water, per unit of light from the sky.
@@ -3963,7 +3963,7 @@ class SailingScene {
       p.needsUpdate=true;
     }
     const top=this.foilerMastPoint(this.rig.mastTop,s);this.updateLine(this.forestay,Array.from({length:cloth?9:2},(_,i,n=cloth?8:1)=>this.jibFoilerPoint(0,i/n,s,true)));
-    for(let i=0;i<2;i++){const side=i?1:-1;this.updateLine(this.shrouds[i],[this.V(this.mastX-.60,deck,side*m.beam*.43),this.foilerMastPoint(this.rig.mastTop*.53,s).add(this.V(m.racingYacht?-SWEEP:-.18,0,side*m.beam*.36)),top]);}
+    for(let i=0;i<2;i++){const side=i?1:-1;this.updateLine(this.shrouds[i],[this.V(this.mastX-.60,deck,side*m.beam*.43),this.foilerMastPoint(this.rig.mastTop*.53,s).add(this.V(m.racingYacht?-SWEEP:-.18,0,side*m.beam*.36)),m.racingYacht?this.foilerMastPoint(m.jibHeadY,s):top]);}
     if(m.racingYacht){
       this.updateLine(this.mainSheet,[this.mainFoilerPoint(1,0,s),this.V(c.x1-.40,deck+.06,this.travellerZ||0)]);
       this.updateLine(this.vang,[this.V(this.mastX,deck+.10,0),cloth?cloth.boomAt(1.6):this.V(this.mastX-Math.cos(s.boom)*1.6,this.rig.boomY,Math.sin(s.boom)*1.6)]);

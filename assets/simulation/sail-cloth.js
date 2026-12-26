@@ -93,7 +93,7 @@ const RACER_MAIN={...SETUP,carry:1,most:35,
  mastTip:5500,       // N/m at the masthead, for a bend that grows with the height squared: .35 m in a fresh breeze
  mastMass:12,mastDamping:60,
  boomSpring:120e3,kicker:[-.30,-.05,.45],sheetTop:[-.36,1],sheetDrop:1.2,traveller:.9,sheetEnd:600e3,sheetSpring:250e3,
- grip:.9,stallEdge:.30,stallLoad:.33}; // as the two above, tuned on polar, heel and helm
+ grip:.9,stallEdge:.30,stallLoad:.31}; // as the two above, tuned on polar, heel and helm
 const RACER_JIB={...SETUP,carry:1,most:35,
  cloth:.32,stretch:300e3,shear:20e3,narrow:2,slack:400,bend:.15,batten:12,crease:.3,
  depth:.11,cutTwist:6*DEG,cutBend:.10,
@@ -122,6 +122,12 @@ function cutOf(c,name='main'){
 const laserCut=c=>({name:'main',S:SETUP,x:c.mastX,y:c.boomY,luff:c.sailLuff,rate:RATE,heights:HEIGHT,psi:bent,drop:1,width:v=>widthOf(c,v),tall:j=>(j?1:.5)*(c.sailLuff/ROWS),
  boom:true,battens:[3,6,9],strut:false,push:1.96,turn:7.9,induced:c.sailInducedCD});
 const spaced=heights=>j=>.5*(heights[j+1]-heights[Math.max(0,j-1)]);
+const SWEEP=.45;      // m that the Racer's spreaders point aft, so the leech of a hard-sheeted jib goes clear of them (estimate)
+const shroudOf=c=>{
+ const deck=c.deckY,spreader=.53*c.mastTop,top=c.jibHeadY,bends=y=>((y-c.boomY)/c.sailLuff)**2;
+ return {x:c.mastX,deck,spreader,top,aft:[.60,SWEEP],out:[.43*c.beam,.36*c.beam],follow:[bends(spreader),bends(top)],
+  firm:20e3,most:.03}; // N/m where a row of cloth lies on it, and m that it can be pressed in at once (estimates)
+};
 // A square head: the top row is a batten that slants from the mast out to the
 // corner of the leech, and the last thread hangs it from the halyard.
 function mainCut(c){
@@ -130,7 +136,7 @@ function mainCut(c){
  return {name:'main',S:RACER_MAIN,x:c.mastX,y:c.boomY,luff:c.sailLuff,rate:480,heights,psi:v=>v*v,drop:1,
   width:v=>c.sailFoot*(v<corner?1-(1-tip)*(v/corner)**round:tip*(1-v)/(1-corner)),tall:j=>gap(j)*c.sailLuff,
   // 4.9 kg of mast for every metre (estimate), times the bent shape, and shape and height.
-  boom:true,lowers:true,battens:[3,5,7,9,ROWS-1],strut:true,push:4.9*c.sailLuff/3,turn:4.9*c.sailLuff**2/4,induced:c.sailInducedCD*c.mainArea/c.sailArea,span:SPAN(c)};
+  boom:true,lowers:true,shroud:shroudOf(c),battens:[3,5,7,9,ROWS-1],strut:true,push:4.9*c.sailLuff/3,turn:4.9*c.sailLuff**2/4,induced:c.sailInducedCD*c.mainArea/c.sailArea,span:SPAN(c)};
 }
 function jibCut(c){
  const luff=c.jibHeadY-c.jibTackY,gap=spaced(HEIGHT),S={...RACER_JIB,rake:Math.atan((c.jibTackX-c.jibHeadX)/luff)};
@@ -226,8 +232,9 @@ function makeNet(c,chi=1,cut=cutOf(c)){
 // One line of numbers per row: force, moment, and what the flow does there.
 const FX=0,FY=1,FZ=2,MX=3,MY=4,MZ=5,NORMAL=6,LIFT=7,LEADING=8,FLOW=9,SPEED=10,ANGLE=11,FIELDS=12;
 // Pulls in the fastenings: luff and head on the mast (x, y, z), gooseneck (x, y, z),
-// sheet (x, z), sheet down, and kicker.
-const PINS=10;
+// sheet (x, z), sheet down, kicker, and the lee shroud where the cloth lies on it (x, z).
+// The mast that the leech of a jib lies on counts with the gooseneck.
+const PINS=12;
 function make(c,chi=1,name='main'){
  const f=()=>new Float64Array(NODES),r=()=>new Float64Array(ROWS),cut=cutOf(c,name),p=()=>new Float64Array(ROWS*COLS);
  return {config:c,cut,net:makeNet(c,chi,cut),
@@ -543,6 +550,36 @@ function roundMast(t,line,h){
   if(d>0){const push=d/(free[k]+soft);pz[k]+=s*free[k]*push;pins[5]+=s*push;}
  }
 }
+// Eased off the wind the mainsail lies against the lee shroud and the end of its
+// spreader, which point aft. `against` finds once a step where each row meets them.
+// The boom itself is let past the shroud on a run, so then the cloth must be too.
+// The jib is too narrow to reach them from its stay.
+// `pad` is how far off their middle the cloth is kept: most by the spreader, which
+// has a boot on its end and stands in the way all along (estimate).
+const lee={side:0,soft:0,pad:new Float64Array(ROWS),x:new Float64Array(ROWS),z:new Float64Array(ROWS),at:new Int8Array(ROWS)};
+function against(t,h){
+ const {x,y,z,bend,cut}=t,rig=cut.shroud,side=t.boom<0?-1:1,out=side*t.boom,fast=out<15*DEG?0:1-smooth(50*DEG,62*DEG,out);
+ lee.side=0;if(!fast)return;
+ lee.side=side;lee.soft=1/(rig.firm*fast*h*h);
+ const [mid,head]=rig.follow; // the mast bends, and takes the shrouds with it
+ for(let j=0;j<ROWS;j++){
+  const a=j*WIDE,high=y[a+3]>rig.spreader,f=high?(rig.top-y[a+3])/(rig.top-rig.spreader):(rig.spreader-y[a+3])/(rig.spreader-rig.deck);
+  const aft=high?f*rig.aft[1]:rig.aft[1]*(1-f)+rig.aft[0]*f,wide=high?f*rig.out[1]:rig.out[1]*(1-f)+rig.out[0]*f,follow=high?head+(mid-head)*f:mid*(1-f);
+  lee.x[j]=rig.x-bend[0]*follow-aft;lee.z[j]=side*wide+bend[2]*follow;lee.pad[j]=.07-.05*f;
+  const far=(lee.x[j]-x[a])**2+(lee.z[j]-z[a])**2;
+  let k=1;while(k<COLS-1&&(x[a+k+1]-x[a])**2+(z[a+k+1]-z[a])**2<far)k++;
+  lee.at[j]=f>0&&(x[a+COLS]-x[a])**2+(z[a+COLS]-z[a])**2>far?k:0;
+ }
+}
+function onShroud(t){
+ const {px,pz,pins,net:{free},cut:{shroud:{most}}}=t,{side,soft,pad,x,z,at}=lee;
+ for(let j=0;j<ROWS;j++)if(at[j]){
+  const a=j*WIDE+at[j],b=a+1,ex=px[b]-px[a],ez=pz[b]-pz[a],long=ex*ex+ez*ez+1e-9,o=side/Math.sqrt(long),nx=ez*o,nz=-ex*o,qx=x[j]-px[a],qz=z[j]-pz[a];
+  let deep=pad[j]-qx*nx-qz*nz;if(deep<=0)continue;if(deep>most)deep=most;
+  const u=clamp((qx*ex+qz*ez)/long,0,1),v=1-u,push=deep/(v*v*free[a]+u*u*free[b]+soft),pa=v*free[a]*push,pb=u*free[b]*push;
+  px[a]-=pa*nx;pz[a]-=pa*nz;px[b]-=pb*nx;pz[b]-=pb*nz;pins[10]-=push*nx;pins[11]-=push*nz;
+ }
+}
 // Move the net on by h seconds. `line` is what holds the boom. The air is asked
 // for the push it gives over the next `ask` seconds; without it the last push stands.
 function advance(t,air,line,h,ask=h){
@@ -575,6 +612,7 @@ function advance(t,air,line,h,ask=h){
  biasThreads(t,mast);
  risingThreads(t,mast,luffX);
  chordThreads(t,mast,luffX);
+ if(lee.side)onShroud(t);
  if(cut.boom)boomEnd(t,line,h,luffX);else{jibSheet(t,line,h);roundMast(t,line,h);}
  const aft=tip[0],out=tip[1];
  for(let j=0;j<ROWS;j++){const k=j*WIDE;px[k]=luffX-n.lean[j]-aft*psi[j];pz[k]=out*psi[j]+n.out[j];}
@@ -646,6 +684,7 @@ function step(t,air,line,dt){
  if(Math.abs(h-t.net.small)>1e-6*h)restLengths(t.net,t.config,t.net.chi,h);
  t.heard.set(t.pressure);
  momentum(t,before);remember(t);
+ lee.side=0;if(t.cut.shroud)against(t,h);
  t.sheet=t.leech=t.snap=0;row.fill(0);pins.fill(0);load.fill(0);
  for(let k=0;k<parts;k++)advance(t,air,line,h,k%HOLD?0:Math.min(HOLD,parts-k)*h);
  const share=1/Math.ceil(parts/HOLD),force=1/(dt*h);
@@ -1064,6 +1103,6 @@ function shareRig(s,c,t){
  if(t.jib){r.jibDraft=t.jib.away?0:rowShape(t.jib,5).depth;r.jibFlutter=t.jib.away?0:Math.min(.14,.03*shaking(t.jib)/size);}
 }
 
-root.SailingCloth={cutOf,ROWS,COLS,WIDE,HEAD,NODES,CLEW,RATE,FIELDS,SETUP,HEIGHT,PSI,FIELD:{FX,FY,FZ,MX,MY,MZ,NORMAL,LIFT,LEADING,FLOW,SPEED,ANGLE},make,copy,place,turn,step,advance,blow,momentum,restLengths,widthOf,chordOf,bent,openAccount,energy,
+root.SailingCloth={SWEEP,cutOf,ROWS,COLS,WIDE,HEAD,NODES,CLEW,RATE,FIELDS,SETUP,HEIGHT,PSI,FIELD:{FX,FY,FZ,MX,MY,MZ,NORMAL,LIFT,LEADING,FLOW,SPEED,ANGLE},make,copy,place,turn,step,advance,blow,momentum,restLengths,widthOf,chordOf,bent,openAccount,energy,
  has,prepare,sail,steady,meet,ropes,rowShape,show,seen,follow,LEE,leeOf,lees,inLee,of:s=>sails.get(s),give:(s,t)=>{if(t)sails.set(s,t);else sails.delete(s);}};
 });
