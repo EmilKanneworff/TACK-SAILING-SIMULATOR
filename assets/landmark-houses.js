@@ -262,7 +262,9 @@
   // The lawn south of the first house: clipped hedge, picnic table and the
   // bronze propeller between two granite posts.
   const z=(u,v)=>heightAt(x+u*SIDE[0]+v*T[0],y+u*SIDE[1]+v*T[1])-floor;
-  for(let k=0;k<13;k++){const u=-5.2+k*2.02;box(out,u,-2.9,z(u,-2.9)-.1,2.04,1.35+.05*hash(k),1.05,['#6f8a48','#76904d','#6a8444'][k%3],CELL.leaves);}
+  // It stops where the canal begins.
+  const dry=(u,v)=>z(u,v)+floor>.9;
+  for(let k=0;k<13;k++){const u=-5.2+k*2.02;if(!dry(u-1.1,-2.9)||!dry(u+1.1,-2.9)||!dry(u,-3.5)||!dry(u,-2.3))continue;box(out,u,-2.9,z(u,-2.9)-.1,2.04,1.35+.05*hash(k),1.05,['#6f8a48','#76904d','#6a8444'][k%3],CELL.leaves);}
   const h=z(8,-6);box(extra,7.2,-6,h,.28,1.05,.28,'#9a958b',CELL.concrete);box(extra,8.3,-6.3,h,.28,.8,.28,'#9a958b',CELL.concrete);
   for(let k=0;k<4;k++){const a=k*Math.PI/2+.5;rod(extra,[7.9,-6.5,h+.98],[7.9+.62*Math.cos(a),-6.5+(k%2?.12:-.12),h+.98+.62*Math.sin(a)],.3,'#a58d63',1.15);}box(extra,7.9,-6.5,h+.86,.24,.24,.34,'#9a8259');
   box(extra,10.6,-5.4,h+.7,1.8,.06,.8,'#5c6750');for(const s of [-1,1]){box(extra,10.6,-5.4+s*.75,h+.42,1.8,.05,.28,'#5c6750');for(const a of [-.7,.7])rod(extra,[10.6+a,-5.4+s*.75,h],[10.6+a,-5.4+s*.2,h+.7],.08,'#5c6750');}
