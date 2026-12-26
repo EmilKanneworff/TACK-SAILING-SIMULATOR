@@ -50,7 +50,9 @@ for(const [boatId,type,variant] of scenarios){
     const now=tick*dt*1000;
     const previous={...state};
     P.step(state,pilot.control(state,now),env,dt);
-    if(state.ground?.contact&&!previous.ground?.contact)landContacts++;
+    // The pilot keeps no lookout for the buoys of the chart, and one that she
+    // brushes on her way gives way. That is no land.
+    if(state.ground?.contact&&!previous.ground?.contact&&!Object.keys(state.buoys||{}).length)landContacts++;
     if(state.capsized||state.recovering){
      if(SailingRecovery.update(state,env,now).started)recoveries++;
     }

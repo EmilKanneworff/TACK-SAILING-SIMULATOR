@@ -225,6 +225,8 @@ function stones(){
 const MOORING={r:.42,low:-.24,high:.56,mass:45,slack:.9,hold:420},SEAMARK={r:.45,low:-.25,high:.50,mass:240,slack:1.1,hold:1400};
 const raceMark=q=>q.role==='start-boat'?{r:1.3*(q.scale||1),low:-.2,high:1,mass:700,slack:.8,hold:2500}:{r:.54*(q.scale||1),low:-.16,high:1.05*(q.scale||1),mass:16*(q.scale||1)**2,slack:1.4,hold:160};
 const onRevetment=(x,y)=>{const [a,b,u,v]=[-171,-26,-105,-80.5],d=Math.hypot(u-a,v-b),t=((x-a)*(u-a)+(y-b)*(v-b))/d;return t>-3&&t<d+3&&Math.abs((x-a)*(v-b)-(y-b)*(u-a))/d<3;};
+// The upright sides of the quays, end to end. A heap of stones is none.
+function walls(){if(!shapes)build();return shapes.filter(q=>q.form===2&&q.id==='quay');}
 function shapesNear(x,y){if(!shapes)build();return cells.get(key(cell(x),cell(y)))||NONE;}
 
 // ---- The car by the ramp -----------------------------------------------------
@@ -1369,7 +1371,7 @@ function overSide(s,side,spots){
 }
 // How far a place is inside something that stands still, or nothing.
 const solidAt=(x,y,z)=>{const hit=nearestSolid({near:shapesNear(x,y)},{x,y,z},0,0);return hit&&{...hit};};
-root.SailingContact={sense,aside,wade,overSide,overBed,fits,stones,solidAt,adrift,marksOf:s=>[...memory.get(s)?.env?.marks||NONE].map(markShape),move,meet,shapesNear,recordOf,formOf,barsOf,MATTER,SKIN,BED,
+root.SailingContact={sense,aside,wade,overSide,overBed,fits,stones,solidAt,adrift,marksOf:s=>[...memory.get(s)?.env?.marks||NONE].map(markShape),move,meet,shapesNear,walls,recordOf,formOf,barsOf,MATTER,SKIN,BED,
  // For the picture of the shapes: everything the next steps push with.
  trace(on){traced=on?[]:null;return traced;},load:(s,c)=>{const b=load(makeBody(),s,c,{x:s.x,y:s.y,heave:s.heave||0,theta:s.theta,heel:s.heel||0,pitch:s.pitch||0});b.bars=barsOf(s,c,recordOf(s)).slice();extents(b);return b;},slice};
 if(root.SailingWorld)root.SailingWorld.contact=sense;

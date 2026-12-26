@@ -677,6 +677,7 @@ body.clear-view #hud .course-card{display:none}
 }
 #weatherControls .sea-presets button[aria-pressed=true]{color:#102d32;background:#93eddc}
 #weatherControls .sea-presets button:hover{border-color:#93eddc}
+#windSea{grid-column:1/-1}
 @media(max-width:420px){.sea-presets{grid-template-columns:repeat(2,1fr)}}
 @media(pointer:coarse){#weatherControls .sea-presets button{min-height:44px}}
 

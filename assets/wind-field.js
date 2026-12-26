@@ -332,7 +332,7 @@
   const swingShader=swings.map(([weight,x,y,bend])=>
     `${fixed(weight)}*sin(${fixed(x)}*along+${fixed(y)}*across+${fixed(bend)}+windSeedPhase)`).join('+');
   const shader=`
-    uniform sampler2D windFieldFrom,windFieldTo;
+    uniform sampler2DArray windFields;
     uniform float windFieldBlend,windFieldEnabled,windSeedPhase;uniform vec2 gustShift;
     float puff(float at){return sin(at)+${fixed(FRONT)}*sin(2.*at);}
     vec3 localWind(vec2 p){
@@ -342,7 +342,7 @@
       vec3 terrain=vec3(1.,0.,0.);
       if(windFieldEnabled>.5&&all(greaterThanEqual(uv,vec2(0.)))&&all(lessThanEqual(uv,vec2(1.)))){
         vec2 cell=(uv*vec2(${fixed(width-1)},${fixed(height-1)})+.5)/vec2(${fixed(width)},${fixed(height)});
-        terrain=mix(texture2D(windFieldFrom,cell).rgb,texture2D(windFieldTo,cell).rgb,windFieldBlend);
+        terrain=mix(texture(windFields,vec3(cell,0.)).rgb,texture(windFields,vec3(cell,1.)).rgb,windFieldBlend);
       }
       float along=dot(world,vec2(si,co))+windSpeed*${fixed(GUST_PACE)}*time+gustShift.x,across=dot(world,vec2(co,-si))+gustShift.y;
       float v=${gustShader};

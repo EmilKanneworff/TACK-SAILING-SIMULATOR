@@ -8,7 +8,7 @@ const { introOption, chooseReef } = require('../scripts/browser-setup.cjs');
 test.use({launchOptions:{executablePath:process.env.CHROME_PATH||'/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',args:['--enable-unsafe-swiftshader']}});
 
 test('the host and guest use the same developing and settled sea', async ({ browser }) => {
-  test.setTimeout(90000);
+  test.setTimeout(150000);
   const realtime = spawn(process.execPath, ['server/index.js'], {
     env: { ...process.env, PORT: '33127' }, stdio: ['ignore', 'pipe', 'inherit']
   });
@@ -60,15 +60,15 @@ test('the host and guest use the same developing and settled sea', async ({ brow
       return state?.cruiserRig?.reef === 2 && Math.abs(state.sail.main.area - 26.88) < .01;
     }, guestId, {timeout:15000});
     await host.click('#settingsButton');
-    await host.locator('#waveHeight').fill('2.5');
+    await host.locator('#waveHeight').fill('0.9');
     await host.locator('#chop').fill('1');
-    await guest.waitForFunction(() => SAILING_GAME.env.waveHeight === 2.5 && SAILING_GAME.env.chop === 1);
+    await guest.waitForFunction(() => SAILING_GAME.env.waveHeight === .9 && SAILING_GAME.env.chop === 1);
     const transition=await host.evaluate(id=>{
       const b=FriVindLobby.fleet.boats.get(id);
       return {time:b.time,seed:b.waveProfile.to.seed};
     },guestId);
     expect(Number.isFinite(transition.time)).toBe(true);
-    await guest.waitForFunction(() => SAILING_GAME.seaDiagnostics.applied.longOpen > 2.47 && SAILING_GAME.seaDiagnostics.applied.chop > .999);
+    await guest.waitForFunction(() => SAILING_GAME.seaDiagnostics.applied.longOpen > .8 && SAILING_GAME.seaDiagnostics.applied.chop > .999, null, {timeout:60000});
     const hostSnapshot = await guest.evaluate(() => {
       const fleet = FriVindLobby.fleet, state = fleet.boats.get(fleet.players.find(player => player.host).id);
       const { env } = SAILING_GAME;

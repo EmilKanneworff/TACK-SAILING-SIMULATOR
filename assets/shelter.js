@@ -133,18 +133,85 @@
   const w=g.SailPhysics.WAVE_COMPONENTS[0],c=Math.cos(angle),s=Math.sin(angle),x=w.kx*c-w.ky*s,y=w.kx*s+w.ky*c;
   return ((Math.atan2(-x,-y)*180/Math.PI)%360+360)%360;
  }
+ // ---- Quays throw the waves back ---------------------------------------------
+ // An upright wall sends a wave out again as if it came from behind it. Each
+ // straight run of quay is a mirror: where it starts, which way it runs and
+ // faces, how long it is, and how far out its waves are still felt.
+ const FAR=36,THROWN=.85,CELL=40,NONE=[];
+ let mirrors,mirrorCells;
+ function quays(){
+  if(mirrors)return mirrors;
+  const runs=[];
+  for(const q of g.SailingContact?.walls?.()||NONE){
+   const last=runs[runs.length-1],x=q.ax+q.tx*q.len,y=q.ay+q.ty*q.len;
+   const run=last&&Math.hypot(last.x-q.ax,last.y-q.ay)<.3&&last.tx*q.tx+last.ty*q.ty>.99?last:{ax:q.ax,ay:q.ay};
+   if(run!==last)runs.push(run);
+   run.x=x;run.y=y;run.len=Math.hypot(x-run.ax,y-run.ay);run.tx=(x-run.ax)/run.len;run.ty=(y-run.ay)/run.len;run.nx=run.ty;run.ny=-run.tx;
+  }
+  mirrors=runs.filter(q=>q.len>=5).map((q,id)=>({...q,id,reach:clamp(q.len,8,FAR)}));
+  mirrorCells=new Map();
+  for(const q of mirrors)for(let i=Math.floor((Math.min(q.ax,q.x)-FAR)/CELL);i<=Math.floor((Math.max(q.ax,q.x)+FAR)/CELL);i++)
+   for(let j=Math.floor((Math.min(q.ay,q.y)-FAR)/CELL);j<=Math.floor((Math.max(q.ay,q.y)+FAR)/CELL);j++){const k=i+':'+j;if(!mirrorCells.has(k))mirrorCells.set(k,[]);mirrorCells.get(k).push(q);}
+  return mirrors;
+ }
+ // Can any part of a boat that lies here be among waves from a quay?
+ function nearQuay(x,y){
+  quays();const i=Math.floor(x/CELL),j=Math.floor(y/CELL);
+  for(let a=i-1;a<=i+1;a++)for(let b=j-1;b<=j+1;b++)if(mirrorCells.has(a+':'+b))return true;
+  return false;
+ }
+ // Waves that run along (fx,fy) hit it with this much of their strength.
+ const facing=(q,fx,fy)=>smooth(-(fx*q.nx+fy*q.ny)/.45);
+ // The two quays that give a place the most, and what it gets of the height that
+ // reaches it. The waves come back less far off, and less beyond the ends.
+ function echoes(x,y,fx,fy){
+  quays();
+  const near=mirrorCells.get(Math.floor(x/CELL)+':'+Math.floor(y/CELL));if(!near)return NONE;
+  let first=null,second=null,most=0,more=0;
+  for(const q of near){
+   const d=(x-q.ax)*q.nx+(y-q.ay)*q.ny;if(d<-1||d>=q.reach)continue;
+   const along=(x-q.ax)*q.tx+(y-q.ay)*q.ty,wide=1+.35*Math.max(0,d);
+   const gain=THROWN*facing(q,fx,fy)*smooth((along+wide)/(2*wide))*smooth((q.len-along+wide)/(2*wide))*(1-smooth((d/q.reach-.35)/.65));
+   if(gain<.01)continue;
+   if(gain>most){second=first;more=most;first=q;most=gain;}else if(gain>more){second=q;more=gain;}
+  }
+  if(!first)return NONE;
+  const both=Math.max(1,most+more);
+  return second?[{quay:first,gain:most/both},{quay:second,gain:more/both}]:[{quay:first,gain:most}];
+ }
  const n=value=>Number(value).toFixed(4);
  const shader=`
     uniform float waveShelterEnabled;
-    uniform sampler2D waveExposureFrom,waveExposureTo;
-    vec4 coastWaveFields(sampler2D tex,vec2 p){
+    uniform sampler2DArray waveExposures;
+    // Layer 0 is the coast before a change of sea, layer 1 after it.
+    vec4 coastWaveFields(float layer,vec2 p){
       if(waveShelterEnabled<.5)return vec4(1.);
       vec2 uv=(vec2(p.x,-p.y)-vec2(${n(B.minX)},${n(B.minY)}))/vec2(${n(B.maxX-B.minX)},${n(B.maxY-B.minY)});
       if(any(lessThan(uv,vec2(0.)))||any(greaterThan(uv,vec2(1.))))return vec4(1.);
-      return texture2D(tex,(uv*${n(N-1)}+.5)/${n(N)});
+      return texture(waveExposures,vec3((uv*${n(N-1)}+.5)/${n(N)},layer));
     }
-    vec3 coastExposure(sampler2D tex,vec2 p){return coastWaveFields(tex,p).rgb;}
+    vec3 coastExposure(float layer,vec2 p){return coastWaveFields(layer,p).rgb;}
  `;
- g.SailingShelter={field,combinedField,sample,sampleGradient,waveDirection,shader,bounds:B,size:N,fetchLimit:LIMIT,
+ // The same for the picture. The quays near the eye, x east and z south.
+ const MOST=12,echoShader=`
+    uniform int quayCount;uniform vec4 quayWall[${MOST}],quayRun[${MOST}];
+    float quaySmooth(float x){x=clamp(x,0.,1.);return x*x*(3.-2.*x);}
+    // Where a place sees itself mirrored, the foot of the wall, and the share.
+    int quayEchoes(vec2 p,out vec2 mirrored[2],out vec2 foot[2],out vec2 face[2],out vec2 share){
+      share=vec2(0.);
+      for(int i=0;i<quayCount;i++){
+        vec2 from=p-quayWall[i].xy,out_=quayWall[i].zw,run=vec2(out_.y,-out_.x);
+        float d=dot(from,out_),reach=quayRun[i].y;if(d<-1.||d>=reach)continue;
+        float along=dot(from,run),wide=1.+.35*max(0.,d);
+        float gain=quayRun[i].z*quaySmooth((along+wide)/(2.*wide))*quaySmooth((quayRun[i].x-along+wide)/(2.*wide))*(1.-quaySmooth((d/reach-.35)/.65));
+        if(gain<.01)continue;
+        if(gain>share.x){share.y=share.x;mirrored[1]=mirrored[0];foot[1]=foot[0];face[1]=face[0];share.x=gain;mirrored[0]=p-2.*d*out_;foot[0]=p-d*out_;face[0]=out_;}
+        else if(gain>share.y){share.y=gain;mirrored[1]=p-2.*d*out_;foot[1]=p-d*out_;face[1]=out_;}
+      }
+      share/=max(1.,share.x+share.y);
+      return share.y>0.?2:share.x>0.?1:0;
+    }
+ `;
+ g.SailingShelter={quays,nearQuay,MOST,facing,echoes,echoShader,THROWN,field,combinedField,sample,sampleGradient,waveDirection,shader,bounds:B,size:N,fetchLimit:LIMIT,
    contains:(x,y)=>x>=B.minX&&x<=B.maxX&&y>=B.minY&&y<=B.maxY};
 });

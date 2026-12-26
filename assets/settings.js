@@ -10,8 +10,8 @@ const seaShapes=[
   {height:.35,period:4.2,spread:.85,short:.93,ripples:.77},
   {height:.85,period:5.15,spread:1.04,short:1.22,ripples:1}
 ];
-const defaults=Object.freeze({speed:5,direction:0,gusts:.20,waveHeight:.35,chop:.35,clouds:.18,rain:0,fog:.04,daylight:0});
-const personalDefaults=Object.freeze({camera:0,mapDimensions:null,startLocation:null,quality:'auto',autoLevel:null,fpsLimit:0,meter:false,volume:1,windArrows:true,difficulty:'hard',helmLock:true,launch:'water',launchTips:true,launchLines:true,surf:Object.freeze({sail:8,foil:false})});
+const defaults=Object.freeze({speed:5,direction:0,gusts:.20,waveHeight:.26,chop:.35,clouds:.18,rain:0,fog:.04,daylight:0});
+const personalDefaults=Object.freeze({camera:0,mapDimensions:null,startLocation:null,quality:'auto',autoLevel:null,fpsLimit:0,meter:false,volume:1,windArrows:true,windSea:true,difficulty:'hard',helmLock:true,launch:'water',launchTips:true,launchLines:true,surf:Object.freeze({sail:8,foil:false})});
 const key='fri-vind.settings.v3';
 const previousKeys=['fri-vind.settings.v2','fri-vind.settings.v1','fri-vind-settings'];
 const clamp=(n,a,b)=>Math.max(a,Math.min(b,n));
@@ -58,23 +58,28 @@ function personal(values={}){
     quality:['auto','low','balanced','high','ultra'].includes(values.quality)?values.quality:'auto',
     autoLevel:['high','balanced','low','minimum'].includes(values.autoLevel?.tier)&&[0,1,2].includes(values.autoLevel?.detail)?{tier:values.autoLevel.tier,detail:values.autoLevel.detail}:null,
     fpsLimit:[30,60].includes(values.fpsLimit)?values.fpsLimit:0,meter:values.meter===true,
-    volume:clamp(numeric(values.volume,values.soundEnabled===false?0:1),0,1),windArrows:values.windArrows!==false,
+    volume:clamp(numeric(values.volume,values.soundEnabled===false?0:1),0,1),windArrows:values.windArrows!==false,windSea:values.windSea!==false,
     difficulty:values.difficulty==='easy'?'easy':'hard',helmLock:values.helmLock!==false,launch:['land','town'].includes(values.launch)?values.launch:'water',launchTips:values.launchTips!==false,launchLines:values.launchLines!==false,
     surf:{sail:[4,5,6,7,8,9].includes(values.surf?.sail)?values.surf.sail:8,foil:values.surf?.foil===true}};
+}
+// The sea used to be set by hand only. Whoever never touched it gets the sea
+// the wind raises; a sea somebody chose stays as chosen.
+const untouchedSea=weather=>[.35,defaults.waveHeight].includes(weather.waveHeight)&&weather.chop===defaults.chop;
+function restored(weather,values={}){
+  return {weather,personal:personal({...values,windSea:values.windSea??untouchedSea(weather)})};
 }
 function load(storage){
   try{
     const current=JSON.parse(storage.getItem(key));
     if(current){
-      const settings={weather:migrate(current.weather),personal:personal(current.personal)};
+      const settings=restored(migrate(current.weather),current.personal||{});
       if(Object.hasOwn(current.personal||{},'showWind')||Object.hasOwn(current.weather||{},'waves'))save(storage,settings);
       return settings;
     }
     for(const previousKey of previousKeys){
       const old=JSON.parse(storage.getItem(previousKey));
       if(!old)continue;
-      const migrated={weather:migrate(old.weather&&typeof old.weather==='object'?old.weather:old.env||old),
-        personal:personal(old.personal||old)};
+      const migrated=restored(migrate(old.weather&&typeof old.weather==='object'?old.weather:old.env||old),old.personal||old);
       save(storage,migrated);
       return migrated;
     }

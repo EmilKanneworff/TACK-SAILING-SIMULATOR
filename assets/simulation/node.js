@@ -9,10 +9,10 @@ function createSimulation(fieldSamplers = {}) {
   for (const install of [
     require('./powerboat-lines'), require('./skiff'), require('./boats'), require('../archipelago'), require('../sea-chart'), require('../archipelago-relief'), require('./slipway'), require('./town'), require('./pickup'), require('./tow'),
     require('./terrain'), require('../shelter'), require('../water-depth'), require('../land-cover-data'), require('../land-cover'), require('../wind-field'),
-    require('./ferry'), require('./powerboat'), require('./jetski'), require('./windsurf-falls'), require('./windsurf'), require('./gear'), require('./sail-cloth'), require('./contact'), require('./prop-wash'), require('./physics'), require('./foils'), require('./recovery'), require('./weather'), require('./course')
+    require('./ferry'), require('./powerboat'), require('./jetski'), require('./windsurf-falls'), require('./windsurf'), require('./gear'), require('./sail-cloth'), require('./contact'), require('./prop-wash'), require('./sea-spectrum'), require('./physics'), require('./foils'), require('./recovery'), require('./weather'), require('./course')
   ]) install(scope);
   return { ...createRuntime(scope), Course: scope.SailingCourse, map: scope.ArchipelagoData, terrain: scope.SailingWorld,
-    foils: scope.FoilingPhysics, gear: scope.SailingGear, contact: scope.SailingContact, powerboat: scope.SailingPowerboat, jet: scope.SailingJet, board: scope.SailingBoard, slipway: scope.SailingSlipway, town: scope.SailingTown, pickup: scope.SailingPickup, tow: scope.SailingTow, propWash: scope.SailingPropWash };
+    foils: scope.FoilingPhysics, gear: scope.SailingGear, contact: scope.SailingContact, shelter: scope.SailingShelter, powerboat: scope.SailingPowerboat, jet: scope.SailingJet, board: scope.SailingBoard, slipway: scope.SailingSlipway, town: scope.SailingTown, pickup: scope.SailingPickup, tow: scope.SailingTow, propWash: scope.SailingPropWash };
 }
 
 module.exports = { createSimulation };
