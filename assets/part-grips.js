@@ -30,8 +30,8 @@
     const {scene}=parts,m=scene.model,deck=m.deckY,laser=m.id==='laser',list=[],add=(part,a,b,r)=>list.push({part,a,b,r});
     const thin=laser?.06:m.length>18?.35:.13,bow=parts.bow;
     if(scene.boomPivot&&!m.rigidWing){
-      const angle=scene.boomPivot.rotation.y,reach=m.boomLength;
-      add('main',[m.mastX-.25*reach*Math.cos(angle),m.boomY,.25*reach*Math.sin(angle)],[m.mastX-reach*Math.cos(angle),m.boomY,reach*Math.sin(angle)],thin);
+      const angle=scene.boomPivot.rotation.y,reach=m.boomLength,boomY=scene.rig.boomY;
+      add('main',[m.mastX-.25*reach*Math.cos(angle),boomY,.25*reach*Math.sin(angle)],[m.mastX-reach*Math.cos(angle),boomY,reach*Math.sin(angle)],thin);
       // The Laser's sail is rolled round the mast.
       if(laser&&spread(parts,'main')<.5)add('main',[m.mastX,deck+.4,0],[m.mastX,m.boomY+2.4,0],.1);
     }
