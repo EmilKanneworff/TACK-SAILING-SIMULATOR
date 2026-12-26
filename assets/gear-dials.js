@@ -118,10 +118,10 @@
         {id:'crew',name:'Vægt',key:'1–3',card:'crew',read:c=>{
           const easy=c.env.difficulty==='easy',n=this.pose(),side=Math.sign(c.s.crewCG?.z??c.s.crew??0)||1,word=easy?'Auto':$('pose'+n).title;
           return {value:side*(easy?.62:[0,.12,.62,1][n]),figure:word,text:easy?'Besætningen flytter sig selv':word+' i '+(side<0?'bagbord':'styrbord')+' side'};}},
-        c.gear.has('balance')?{id:'balance',name:'Balance',key:'F',press:()=>panel.press(panel.tool('balance')),read:c=>{const v=panel.tool('balance').view(c);return {on:!!v.lit,value:v.value,figure:v.state,text:v.full};}}:null,
-        c.model.oneRig?null:{id:'reef',name:c.model.rigidWing?'Kraft':'Reb',key:'F',card:'reef',read:c=>{
+        {id:'reef',name:c.model.rigidWing?'Kraft':'Reb',key:'F',card:'reef',read:c=>{
           const at=+$('reefSetting').value,now=c.model.kind==='foiler'?2*(c.s.rig?.reef??0):c.s.cruiserRig?.reef??0;
           return {on:at>0,busy:Math.abs(at-now)>.016,value:1-now/2*.75,figure:$('reefArea').textContent,text:$('reefSetting').selectedOptions[0]?.textContent+', '+$('reefArea').textContent};}},
+        c.gear.has('balance')?{id:'balance',name:'Balance',key:'N',press:()=>panel.press(panel.tool('balance')),read:c=>{const v=panel.tool('balance').view(c);return {on:!!v.lit,value:v.value,figure:v.state,text:v.full};}}:null,
         has('sail')?{id:'trim',name:'Trim',key:'G',group:'sail',read:c=>{
           const used=panel.tools('sail').map(t=>[t,t.view(c)]).filter(([,v])=>v.pressed||v.lit),vang=c.gear.has('vang');
           return {on:used.length>0,value:vang?c.g.vang:0,figure:vang?percent(c.g.vang):'',text:used.map(([t,v])=>t.name+' '+v.state.toLowerCase()).join(' · ')||(vang?'Kicker '+percent(c.g.vang):'')};}}:null,

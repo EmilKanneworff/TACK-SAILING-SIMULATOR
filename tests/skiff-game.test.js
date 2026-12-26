@@ -3,6 +3,7 @@
 // the gennaker on its sprit, a capsize, the cameras and what the coach says.
 const { test, expect } = require('@playwright/test');
 const { spawn } = require('node:child_process');
+const { openSails, sailDial } = require('../scripts/browser-setup.cjs');
 test.use({ viewport: { width: 1280, height: 720 }, launchOptions: { executablePath: process.env.CHROME_PATH || '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', args: ['--enable-unsafe-swiftshader'] } });
 
 let server;
@@ -41,8 +42,8 @@ test('the picker shows Skiff 49, and she has her own dials and places', async ({
   await expect(card).toContainText('Skiff 49'); await expect(card).toHaveAttribute('aria-pressed', 'true');
   expect(await card.locator('img').evaluate(img => img.decode().then(() => img.naturalWidth))).toBe(960);
   await page.click('[data-close="boatPicker"]');
-  // Such a boat has no reef. The help with the balance stands in its place.
-  await expect(page.locator('#gearDials .dial-name')).toHaveText(['Vægt', 'Balance', 'Trim', 'Sværd', 'Havn', 'Detaljer']);
+  // F opens the sails as on every boat, and the help with the balance is beside it.
+  await expect(page.locator('#gearDials .dial-name')).toHaveText(['Vægt', 'Sejl', 'Balance', 'Trim', 'Sværd', 'Havn', 'Detaljer']);
   await dial(page, 'crew').click();
   for (const name of ['Inde', 'En ude', 'Trapez']) await expect(page.locator('#gearFold, .part-card').getByRole('button', { name: new RegExp('^' + name) }).first()).toBeVisible();
   // The main's card offers no reef either.
@@ -53,13 +54,13 @@ test('the picker shows Skiff 49, and she has her own dials and places', async ({
 test('the help with the balance goes off and on, and stays on at Let', async ({ page }) => {
   const errors = await aboard(page), help = () => page.evaluate(() => SailingGear.read(SAILING_GAME.state, SAILING_GAME.env).balance);
   await expect(dial(page, 'balance')).toHaveAttribute('aria-pressed', 'true');
-  await page.keyboard.press('KeyF');
+  await page.keyboard.press('KeyN');
   await expect(dial(page, 'balance')).toHaveAttribute('aria-pressed', 'false'); await expect(dial(page, 'balance').locator('.dial-figure')).toHaveText('Fra');
   await expect.poll(help, wait).toBe(false);
   await dial(page, 'balance').click();
   await expect(dial(page, 'balance').locator('.dial-figure')).toHaveText('Til'); await expect.poll(help, wait).toBe(true);
   await page.evaluate(() => { SAILING_GAME.env.difficulty = 'easy'; });
-  await page.keyboard.press('KeyF');
+  await page.keyboard.press('KeyN');
   await expect(page.locator('#toast')).toContainText('På Let er hjælpen altid til');
   expect(await page.evaluate(() => TackGear.command.balance)).toBeUndefined();
   expect(errors).toEqual([]);
@@ -88,10 +89,13 @@ test('two people sail her from the wire, and all five cameras follow', async ({ 
 test('the gennaker goes up on its sprit and comes down again', async ({ page }) => {
   test.setTimeout(120000);
   const errors = await aboard(page, { level: 'easy', knots: 9, twa: 135, trim: .3 });
-  const press = () => page.evaluate(() => document.getElementById('gennakerButton').click());
-  await page.locator('#sailPlan > summary').click();
-  await expect(page.locator('#gennakerButton .sail-area')).toContainText('38 m²');
-  for (const type of ['code0', 'spinnaker']) await expect(page.locator('#' + type + 'Button')).toBeHidden();
+  const press = () => sailDial(page, 'gennaker').click();
+  // One main without reefs, a jib and a gennaker. Each has its dial in the menu.
+  await openSails(page);
+  await expect(page.locator('#gearDials [data-dial^=sail-] .dial-name')).toHaveText(['Storsejl', 'Fok', 'Gennaker', 'Skøde']);
+  await expect(sailDial(page, 'main')).toHaveAccessibleName(/^Storsejl: Oppe, \d+ m²$/);
+  await page.keyboard.press('Digit2');
+  await expect(sailDial(page, 'main')).toHaveAccessibleName(/^Storsejl: Oppe, \d+ m²$/);
   await press();
   await page.waitForFunction(() => SAILING_GAME.state.spinnaker?.hoist > .95 && SAILING_GAME.state.spinnaker.fill > .8, null, wait);
   const up = await page.evaluate(() => { const w = SAILING_GAME.scene, box = new THREE.Box3().setFromObject(w.gennakerMesh); return { visible: w.gennakerMesh.visible, high: box.max.y - box.min.y, knots: Math.hypot(SAILING_GAME.state.vx, SAILING_GAME.state.vy) * 1.944 }; });

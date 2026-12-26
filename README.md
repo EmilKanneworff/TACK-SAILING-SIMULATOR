@@ -363,7 +363,8 @@ Farten i 10 knob vind er [målt med GPS](https://doi.org/10.1017/S03734633251013
 | 1 2 3 | Begge inde, den ene i trapez, begge i trapez |
 | Q E | Flyt vægten til bagbord eller styrbord |
 | Z X | Flyt vægten agter eller frem |
-| F | Balancehjælp til og fra på **Svær**. På **Let** er den altid til |
+| F | Sejlmenuen, som på de andre både |
+| N | Balancehjælp til og fra på **Svær**. På **Let** er den altid til |
 | J K L Y 4 | Sværd, kicker, slip skøderne, anker, og fortøj ved bro |
 
 Hun planer tidligt og uden en pukkel, hun skal over. Hun kan ikke stå selv: uden fart og uden balancehjælp ligger hun på siden efter få sekunder. Med hjælpen går de to indad, når vinden slipper, men aldrig længere ud, end du har valgt. Går de for langt frem i hårde bølger, graver stævnen sig ned, og hun stopper brat eller slår en kolbøtte. Efter en kæntring stiller de sig på sværdet og har hende oppe igen inden for syv sekunder.

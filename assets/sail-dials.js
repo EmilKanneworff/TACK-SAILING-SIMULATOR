@@ -59,11 +59,13 @@
       const applied=model.kind==='foiler'?2*(s.rig?.reef??0):s.cruiserRig?.reef??0,moving=Math.abs(wanted-applied)>.016;
       const reef=i=>{if(!main.ordered&&!main.blocked)this.panel.press(this.panel.tool('main'));reefs[i].run();};
       const up=main.phase!=='down',work=main.phase==='rising'||main.phase==='lowering',size=area(this.size(c,wanted,true));
-      // The arc has three parts. Each reef takes one away.
-      list.push({n:1,to:3,id:'main',sail:'main',name:wing?'Vinge':'Storsejl',icon:wing?'wing':'main',split:up?3-wanted:0,run:()=>{
-        if(!main.ordered)reef(0);else if(wanted<2)reef(wanted+1);else if(main.blocked)reef(0);else this.panel.press(this.panel.tool('main'));},
-        set:reef,off:stop,on:main.ordered,busy:moving||work,value:up?1:0,figure:up?work?share(main.phase==='rising'?main.level:1-main.level):size:'',
-        text:up?(wing?reefs[wanted].label:REEFS[wanted])+', '+size:main.text});
+      // The arc has three parts. Each reef takes one away. A boat with one rig for
+      // all winds has her main up or down, and no more.
+      const one=!!model.oneRig,hoist=()=>this.panel.press(this.panel.tool('main'));
+      list.push({n:1,to:one?0:3,id:'main',sail:'main',name:wing?'Vinge':'Storsejl',icon:wing?'wing':'main',split:one?null:up?3-wanted:0,run:()=>{
+        if(one)hoist();else if(!main.ordered)reef(0);else if(wanted<2)reef(wanted+1);else if(main.blocked)reef(0);else hoist();},
+        set:reef,off:stop,on:main.ordered,busy:moving||work,value:one?main.level:up?1:0,figure:up?work?share(main.phase==='rising'?main.level:1-main.level):size:'',
+        text:up?(wing?reefs[wanted].label:one?'Oppe':REEFS[wanted])+', '+size:main.text});
       const sail=(n,type)=>{
         const tool=this.panel.tool(type);if(!tool.on(c))return;
         const w=c.sail(type),v=tool.view(c),extra=!!B.cruiserSails[type],moves=w.phase==='rising'||w.phase==='lowering',furl=type==='jib'&&w.ordered?c.g.furl:0;
