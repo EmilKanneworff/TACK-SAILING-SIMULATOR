@@ -103,6 +103,73 @@ test('at any speed near her top a RIB that glances off a small boat comes clear 
   }
 });
 
+// Her wings are whole panels and her pole sticks out ahead of the bow, and both hang
+// on what she runs into. No boat without an engine may be left there for good: her
+// crew haul her clear, and the chase boat of a foiler tows her.
+test('a boat without an engine that has run into something comes off it again', () => {
+  for (const [id, kind, way, kn] of [['skiff', 'pile', 'ahead', 5], ['skiff', 'pile', 'slant', 22], ['skiff', 'pier', 'slant', 22], ['skiff', 'mole', 'ahead', 5], ['skiff', 'small pier', 'slant', 22], ['skiff', 'small mole', 'glance', 22], ['skiff', 'small boat', 'glance', 22], ['ac72', 'pile', 'slant', 5], ['ac72', 'shore', 'glance', 44]]) {
+    const spot = H.find(id, kind, way); if (!spot) continue; let best = 0, hauled = 0;
+    for (const direction of [180, 0, 90, 270]) for (const steer of [0, .6, -.6]) {
+      if (best >= 3) break;
+      const env = { ...CALM, boatId: id }, s = sim.createBoat(id, { x: spot.x, y: spot.y, theta: spot.theta, vx: Math.cos(spot.course) * kn / KNOT, vy: Math.sin(spot.course) * kn / KNOT }, env);
+      for (let i = 0; i < 360; i++) sim.stepBoat(s, BARE, env, dt);
+      const from = [s.x, s.y], wind = { ...env, speed: 8, direction };
+      for (let i = 0; i < 60 * 45 && best < 3; i++) { sim.stepBoat(s, { difficulty: 'easy', steer, trim: 0, sheetTarget: .5, crewPose: 2, helmHold: true, ironsHelp: true, rig: { mainDown: false, jibDown: false } }, wind, dt); best = Math.max(best, Math.hypot(s.x - from[0], s.y - from[1])); if (s.ground?.hauled) { hauled++; assert.ok(speedOf(s) < 4, `${id} at ${kind}: hauled at ${speedOf(s).toFixed(1)} m/s`); } }
+    }
+    assert.ok(best >= 3, `${id}, ${kind}, ${way}, ${kn} knots: she got ${best.toFixed(2)} m away, hauled ${(hauled / 60).toFixed(0)} s`);
+  }
+});
+
+test('nobody hauls a boat that only lies against a quay, or one whose sails are down', () => {
+  const spot = H.find('laser', 'quay', 'sideways'), env = { ...CALM, boatId: 'laser', speed: 7, direction: Math.atan2(spot.face.n[0], spot.face.n[1]) / D };
+  for (const rig of [{ mainDown: false }, { mainDown: true }]) {
+    const s = sim.createBoat('laser', { x: spot.x, y: spot.y, theta: spot.theta, vx: 0, vy: 0 }, env);
+    for (let i = 0; i < 60 * 30; i++) { sim.stepBoat(s, { ...BARE, rig }, env, dt); assert.ok(!s.ground?.hauled, `hauled after ${(i / 60).toFixed(0)} s`); }
+  }
+});
+
+test('with the wind straight on to a shore every boat without an engine can be sailed off it', () => {
+  // One who steers sixty degrees off the wind, on either tack, as anyone would.
+  for (const id of ['laser', 'skiff', 'windsurfer', 'ac72', 'ac75']) for (const [kind, way] of [['shore', 'ahead'], ['stony shore', 'slant']]) for (const side of [1, -1]) {
+    const spot = H.find(id, kind, way); if (!spot) continue;
+    const at = `${id}, ${kind}, ${way}, tack ${side}`, env = { ...CALM, boatId: id }, n = spot.face.n, up = Math.atan2(n[1], n[0]), wind = { ...env, speed: 7, direction: Math.atan2(n[0], n[1]) / D };
+    const s = sim.createBoat(id, { x: spot.x, y: spot.y, theta: spot.theta, vx: Math.cos(spot.course) * 5 / KNOT, vy: Math.sin(spot.course) * 5 / KNOT }, env);
+    for (let i = 0; i < 360; i++) sim.stepBoat(s, BARE, env, dt);
+    const from = [s.x, s.y]; let off = 0, inland = 0;
+    for (let i = 0; i < 60 * 45 && off < 5; i++) {
+      const steer = P.clamp(-1.6 * P.wrap(up + side * 60 * D - s.theta) + .9 * (s.omega || 0), -1, 1);
+      sim.stepBoat(s, { difficulty: 'easy', steer, trim: 0, sheetTarget: id === 'windsurfer' ? .35 : .8, crewPose: 2, ironsHelp: true, rig: { mainDown: false, jibDown: false }, motor: { throttle: 1 } }, wind, dt);
+      off = (s.x - from[0]) * n[0] + (s.y - from[1]) * n[1]; inland = Math.min(inland, off);
+    }
+    assert.ok(off >= 5, `${at}: ${off.toFixed(1)} m off after 45 seconds`);
+    if (!sim.profiles.get(id).foilDrop) assert.ok(inland > -3, `${at}: ${(-inland).toFixed(1)} m in over the land`);
+  }
+});
+
+test('the wind drives no windsurfer up over the land', () => {
+  const spot = H.find('windsurfer', 'shore', 'ahead'), env = { ...CALM, boatId: 'windsurfer' }, n = spot.face.n, wind = { ...env, speed: 7, direction: Math.atan2(n[0], n[1]) / D };
+  for (const steer of [0, .7, -.7]) {
+    const s = sim.createBoat('windsurfer', { x: spot.x, y: spot.y, theta: spot.theta, vx: Math.cos(spot.course) * 5 / KNOT, vy: Math.sin(spot.course) * 5 / KNOT }, env); let high = -9;
+    for (let i = 0; i < 60 * 60; i++) { sim.stepBoat(s, { difficulty: 'easy', steer, trim: 0, sheetTarget: .35, crewPose: 2, rig: { mainDown: false }, motor: { throttle: 1 } }, wind, dt); high = Math.max(high, sim.terrain.heightAt(s.x, s.y)); }
+    assert.ok(high < .8, `rudder ${steer}: she stood where the land is ${high.toFixed(1)} m high`);
+  }
+});
+
+test('the sailor of a windsurfer swims along a wall and round a pile, not through them', () => {
+  const c = B.get('windsurfer');
+  for (const [kind, way] of [['quay', 'slant'], ['pier', 'slant'], ['mole', 'sideways'], ['pile', 'ahead'], ['moored boat', 'sideways']]) for (const direction of [0, 90, 180, 270]) {
+    const spot = H.find('windsurfer', kind, way), env = { ...CALM, boatId: 'windsurfer', speed: 7, direction }, at = `${kind}, ${way}, wind from ${direction}`;
+    const s = sim.createBoat('windsurfer', { x: spot.x, y: spot.y, theta: spot.theta, vx: Math.cos(spot.course) * 4, vy: Math.sin(spot.course) * 4 }, env); let was = null, wet = 0, inside = 0;
+    for (let i = 0; i < 60 * 14; i++) {
+      if (i === 30) sim.board.drop(s, s.motor, 'over'); sim.stepBoat(s, BARE, env, dt); if (s.motor.act === 'sail') { was = null; continue; }
+      const b = sim.board.body(s, c), a = P.axes(s.theta), [now, ...rest] = [b.pelvis, b.chest, b.head].map(q => [s.x + q.x * a.fx + q.z * a.rx, s.y + q.x * a.fy + q.z * a.ry]); wet++;
+      if (s.motor.act !== 'climb' && [now, ...rest].some(([x, y]) => C.solidAt(x, y, .1)?.penetration > .05)) inside++;
+      if (was) assert.ok(Math.hypot(now[0] - was[0], now[1] - was[1]) < .2, `${at}: moved ${Math.hypot(now[0] - was[0], now[1] - was[1]).toFixed(2)} m in one step`); was = now;
+    }
+    assert.ok(wet > 120, `${at}: in the water`); assert.ok(inside < 20, `${at}: ${(inside / 60).toFixed(1)} s inside`);
+  }
+});
+
 test('jammed between a quay and a moored boat she can be worked loose again', () => {
   const env = { ...CALM, boatId: 'rib' };
   // Pressed into a gap that is narrower than she is.
