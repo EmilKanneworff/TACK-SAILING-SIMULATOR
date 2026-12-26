@@ -28,6 +28,27 @@ test('dock previews keep controls in bounds and restore B by default',async({pag
   await expect(page.locator('html')).toHaveAttribute('data-dock','b');
 });
 
+test('the dock leaves the boat in sight in a small window',async({page})=>{
+  test.setTimeout(60000);
+  await page.goto(game);
+  await page.click('#startButton');
+  for(const boat of ['yacht','ferry']){
+    await page.evaluate(id=>{const pick=document.getElementById('introBoat');pick.value=id;pick.onchange();},boat);
+    await page.waitForFunction(id=>SAILING_GAME.state.boatId===id&&SAILING_GAME.state.time>.3,boat);
+    for(const [width,height] of [[1366,768],[1200,760],[1101,700],[1024,768],[860,700]]){
+      await page.setViewportSize({width,height});await page.waitForTimeout(400);
+      const seen=await page.evaluate(()=>{
+        const {scene,state:s}=SAILING_GAME,dock=document.getElementById('sailingDock').getBoundingClientRect();
+        const deck=new THREE.Vector3(s.x,s.heave+scene.model.deckY,-s.y).project(scene.camera);
+        return {dock:innerHeight-dock.top,clear:dock.top-(1-deck.y)/2*innerHeight,keys:[...document.querySelectorAll('#gearDials kbd')].filter(k=>k.offsetWidth).length};
+      });
+      const at=boat+' '+width;
+      expect(seen.clear,at+': deck above the dock').toBeGreaterThan(5);
+      if(width>1100){expect(seen.dock,at+': one row').toBeLessThan(215);expect(seen.keys,at+': keys').toBeGreaterThan(4);}
+    }
+  }
+});
+
 test('B supports holding either sheet control and changing the sea without changing wind',async({page})=>{
   await page.setViewportSize({width:1440,height:840});
   await page.goto(process.env.TACK_URL||game);
