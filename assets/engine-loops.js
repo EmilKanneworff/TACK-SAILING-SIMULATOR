@@ -1,0 +1,106 @@
+/* The beat of an engine, built from its own firings. Every cylinder sends one
+ * push into the exhaust each second turn of the crank, and the pipes ring with
+ * it. A loop holds a whole number of working cycles at one exact number of
+ * revolutions, so played at that rate its tone is the one the panel shows:
+ * revolutions / 15 for a four-stroke V8, revolutions / 20 for a six.
+ * Used until the recordings are there, and as the core they are laid over.
+ */
+(function(install){
+ if(typeof module!=='undefined'&&module.exports)return void(module.exports=install());
+ const made=globalThis.TackEngineLoops=install();
+ // The page runs this file as a worker too, so the frames never wait for a loop.
+ if(typeof document==='undefined'&&typeof importScripts==='function')onmessage=({data:{kind}})=>made.KINDS[kind].steps.forEach((_,step)=>{
+  const loop=made.render(kind,step);postMessage({kind,step,...loop},[loop.samples.buffer]);
+ });
+})(function(){
+'use strict';
+const RATE=22050,TAU=Math.PI*2;
+// The revolutions the loops are made at. Each is used a quarter up or down.
+const V8=[740,1080,1580,2320,3400,5000],SIX=[690,1030,1540,2150];
+// How loud the tones around the firing tone are, in dB below it. The key counts
+// against the crank: 4 is the firing tone of a V8 and 3 that of a six. The halves
+// give the uneven roll, the multiples keep it deep on a small loudspeaker.
+const EIGHT={.5:-15,1:-17,1.5:-8,2:-16,2.5:-8,3:-16,3.5:-11,4.5:-12,5:-18,5.5:-9,6:-17,6.5:-11,7:-19,7.5:-14,8:-4,8.5:-14,9.5:-15,10.5:-16,12:-8,16:-12};
+const KINDS={
+ // Two banks that never fire quite in turn: the ear hears a bank at a time, and
+ // that is the slow roll of a V8. Raw pipes that end at the waterline.
+ v8:{cylinders:8,steps:V8,bank:[0,1,1,0,1,0,0,1],weak:.52,seed:3301,attack:7,decay:30,
+  pipes:[[58,.030,1],[104,.022,.95],[176,.015,.72],[310,.009,.46],[560,.0055,.27],[1020,.003,.13]],second:1.09,gas:.30,gasTone:1500,uneven:.13,early:.020,tones:EIGHT},
+ // The same engine in a modern outboard: rounder pulses, less rasp.
+ rib:{cylinders:8,steps:[...V8.slice(0,5),5200],bank:[0,1,1,0,1,0,0,1],weak:.66,seed:8121,attack:11,decay:36,
+  pipes:[[64,.026,1],[118,.019,.90],[205,.012,.62],[390,.007,.34],[760,.0035,.14]],second:1.06,gas:.20,gasTone:1100,uneven:.08,early:.013,
+  tones:{...EIGHT,1.5:-11,2.5:-11,3.5:-14,5.5:-13,6.5:-15,8:-5,12:-11,16:-16}},
+ // A slow, heavy diesel: a hard knock as each cylinder lights, then the push.
+ six:{cylinders:6,steps:SIX,bank:[0,1,0,1,0,1],weak:.90,seed:4711,attack:9,decay:34,
+  pipes:[[36,.050,1],[67,.034,.95],[112,.022,.62],[198,.012,.40],[345,.007,.24]],second:1.04,gas:.16,gasTone:800,uneven:.10,early:.012,
+  tones:{.5:-14,1:-18,1.5:-10,2:-19,2.5:-16,3.5:-17,4:-19,4.5:-11,5:-20,5.5:-15,6:-3,7.5:-14,9:-6,11:-14,12:-9,15:-13},knock:{at:-9,level:.55,tones:[[640,.0050,.8],[1130,.0034,1],[1890,.0022,.65],[3050,.0013,.32]]}},
+ // The small diesel under the cockpit floor: four cylinders and a light knock.
+ four:{cylinders:4,steps:[900,1350,2000,2900],bank:[0,1,1,0],weak:.86,seed:5227,attack:9,decay:34,
+  pipes:[[52,.034,1],[96,.024,.9],[165,.014,.6],[290,.008,.36],[520,.005,.2]],second:1.05,gas:.16,gasTone:900,uneven:.10,early:.014,
+  tones:{.5:-15,1:-13,1.5:-14,2.5:-15,3:-15,4:-3,6:-6,8:-9,10:-13},knock:{at:-9,level:.34,tones:[[820,.0040,.9],[1480,.0026,1],[2500,.0016,.5]]}},
+ // Quick and dry, for the jetski.
+ jet:{cylinders:4,steps:[1700,2500,3700,5400,7400],bank:[0,1,1,0],weak:.80,seed:6007,attack:9,decay:32,
+  pipes:[[92,.018,1],[180,.012,.9],[340,.007,.62],[650,.004,.36],[1250,.002,.18]],second:1.07,gas:.28,gasTone:2100,uneven:.08,early:.012,tones:{.5:-14,1:-10,1.5:-12,2.5:-13,3:-13,4:-3,6:-5,8:-8,10:-12}}
+};
+function random(seed){return ()=>{seed=(Math.imul(seed,1664525)+1013904223)|0;return (seed>>>0)/4294967295*2-1;};}
+// How many cycles there are in a loop: about three seconds, so nobody hears it come round.
+const cyclesAt=rpm=>Math.max(16,Math.round(3*rpm/120/4)*4);
+function level(samples,rms=.1){
+ let mean=0,power=0;
+ for(const v of samples)mean+=v/samples.length;
+ for(const v of samples)power+=(v-mean)**2/samples.length;
+ const gain=rms/Math.sqrt(power);
+ for(let i=0;i<samples.length;i++)samples[i]=(samples[i]-mean)*gain;
+ return samples;
+}
+// A row of ringing pipes, each a damped tone, fed with the same pushes.
+function ring(input,rate,tones,second,out){
+ for(const [f,decay,strength] of tones){
+  const w=TAU*f*second/rate;if(w>2.6)continue;
+  const r=Math.exp(-1/(decay*rate)),a=2*r*Math.cos(w),b=-r*r,g=strength*Math.sin(w)*3;
+  let y1=0,y2=0;
+  // Once round to settle, so the end of the loop rings on into its start.
+  for(let k=Math.max(0,input.length-Math.round(rate*.35));k<input.length;k++){const y=input[k]+a*y1+b*y2;y2=y1;y1=y;}
+  for(let k=0;k<input.length;k++){const y=input[k]+a*y1+b*y2;y2=y1;y1=y;out[k]+=y*g;}
+ }
+}
+// Put each tone of the engine at its place in the row. The loop is whole cycles,
+// so a tone is one steady wave in it and can be made stronger or weaker by itself.
+function balance(out,cycles,cylinders,tones,slack=1.5){
+ const n=out.length,fire=cylinders/2,list=[[fire,0],...Object.entries(tones).map(([o,v])=>[+o,v])];let main=0;
+ for(const [order,wanted] of list){
+  const w=TAU*order*2*cycles/n,cw=Math.cos(w),sw=Math.sin(w);if(w>2.6)continue;
+  let c=1,s=0,a=0,b=0;for(let i=0;i<n;i++){a+=out[i]*c;b+=out[i]*s;const q=c*cw-s*sw;s=s*cw+c*sw;c=q;}
+  const size=Math.hypot(a,b)*2/n;if(order===fire){main=size;continue;}
+  const off=20*Math.log10(size/main)-wanted,right=Math.abs(off)<slack?0:off-Math.sign(off)*slack;if(!right||!size)continue;
+  const change=(10**(-right/20)-1)*2/n;a*=change;b*=change;c=1;s=0;
+  for(let i=0;i<n;i++){out[i]+=a*c+b*s;const q=c*cw-s*sw;s=s*cw+c*sw;c=q;}
+ }
+ return out;
+}
+function render(kind,step,rate=RATE){
+ const k=KINDS[kind],rpm=k.steps[step],cycles=cyclesAt(rpm),n=Math.round(cycles*120/rpm*rate),noise=random(k.seed+step*97),fires=cycles*k.cylinders;
+ const banks=[new Float32Array(n),new Float32Array(n)],hiss=new Float32Array(n),knocks=k.knock?new Float32Array(n):null,degree=rate/(rpm*6);
+ // At speed the cylinders follow each other more evenly than when she idles.
+ const calm=Math.min(1,Math.sqrt(900/rpm)),attack=Math.max(1,k.attack*degree),decay=k.decay*degree,tail=Math.ceil(attack+decay*5);
+ let drift=0;
+ for(let i=0;i<fires;i++){
+  const cylinder=i%k.cylinders;drift=.8*drift+.2*noise();
+  const power=(k.bank[cylinder]?k.weak:1)*(1+k.uneven*calm*(noise()+.6*drift)+.07*Math.sin(cylinder*2.4+k.seed)),at=(i/fires+k.early*calm*noise()/k.cylinders/cycles)*n,first=Math.ceil(at),out=banks[k.bank[cylinder]];
+  for(let j=0;j<tail;j++){const t=first+j-at,push=power*(t<attack?.5-.5*Math.cos(Math.PI*t/attack):Math.exp(-(t-attack)/decay)),q=(first+j+n)%n;out[q]+=push;hiss[q]+=push*push;}
+  if(knocks){const q=(Math.round(at+k.knock.at*degree)+n)%n,hit=k.knock.level*(1+.5*noise());knocks[q]+=hit*rate/4000;knocks[(q+Math.round(rate*.0011))%n]-=hit*.45*rate/4000;}
+ }
+ const out=new Float32Array(n);
+ // The step from push to rest is what makes the pipes ring.
+ for(const [b,input] of banks.entries()){
+  let last=input[n-1];const edge=new Float32Array(n);for(let i=0;i<n;i++){edge[i]=(input[i]-last)*rate/2200;last=input[i];}
+  ring(edge,rate,k.pipes,b?k.second:1,out);
+ }
+ // Gas rushing out behind each push.
+ const soft=1-Math.exp(-TAU*k.gasTone/rate);let low=0,lower=0;
+ for(let i=0;i<n;i++){const v=noise();low+=soft*(v-low);lower+=.02*(low-lower);out[i]+=k.gas*hiss[i]*(low-lower)*2.2;}
+ if(knocks){const metal=new Float32Array(n);ring(knocks,rate,k.knock.tones,1,metal);for(let i=0;i<n;i++)out[i]+=metal[i];}
+ return {samples:level(balance(out,cycles,k.cylinders,k.tones)),rate,rpm,cycles};
+}
+return {KINDS,RATE,render,level,balance,cyclesAt};
+});
