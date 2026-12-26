@@ -741,13 +741,19 @@ body:not(.craft-mode) .craft-help,.craft-mode #help .modal>:not(.close,.craft-he
   <div class="weather-row"><label for="fpsLimit">FPS-grænse</label><select id="fpsLimit"><option value="0">Ubegrænset</option><option value="60">60</option><option value="30">30</option></select></div>
   <div class="weather-row"><label for="meterSetting">Ydelsesmåler</label><select id="meterSetting"><option value="off">Fra</option><option value="on">Til</option></select></div>
   <div class="weather-row"><label for="soundSetting">Lydstyrke</label><output id="soundValue" for="soundSetting">100 %</output><input id="soundSetting" type="range" min="0" max="100" step="1"></div>
+  <details class="weather-custom"><summary>Lyde hver for sig</summary>
+   <div class="weather-row"><label for="mix-motor">Motor</label><output id="mix-motor-value" for="mix-motor">100 %</output><input id="mix-motor" data-mix="motor" type="range" min="0" max="100" step="1"></div>
+   <div class="weather-row"><label for="mix-vand">Vand</label><output id="mix-vand-value" for="mix-vand">100 %</output><input id="mix-vand" data-mix="vand" type="range" min="0" max="100" step="1"></div>
+   <div class="weather-row"><label for="mix-vind">Vind og sejl</label><output id="mix-vind-value" for="mix-vind">100 %</output><input id="mix-vind" data-mix="vind" type="range" min="0" max="100" step="1"></div>
+   <div class="weather-row"><label for="mix-omgivelser">Omgivelser</label><output id="mix-omgivelser-value" for="mix-omgivelser">100 %</output><input id="mix-omgivelser" data-mix="omgivelser" type="range" min="0" max="100" step="1"></div>
+  </details>
   <details class="weather-custom"><summary>Sejlhjælp</summary>
    <div class="switch-line"><label for="helmLock">Roret bliver stående, når du slipper</label><input id="helmLock" type="checkbox" checked></div>
    <div class="switch-line"><label for="helmHold">Hold kursen, når roret er midtskibs</label><input id="helmHold" type="checkbox"></div>
    <div class="switch-line"><label for="ironsHelp">Bak sejlet i vindøjet på Let</label><input id="ironsHelp" type="checkbox"></div>
    <div class="switch-line"><label for="helpers">Sejlråd</label><input id="helpers" type="checkbox" checked></div>
   </details>
-  <details class="weather-custom"><summary>Om spillet</summary><p>Version <code id="buildRevision">Lokal fil</code></p></details>
+  <details class="weather-custom" id="aboutGame"><summary>Om spillet</summary><p>Version <code id="buildRevision">Lokal fil</code></p><p class="credits" id="soundCredits"></p></details>
 </div></aside>
 <section class="modal-layer" id="lobbyPanel" role="dialog" aria-labelledby="lobbyTitle" aria-modal="true" hidden>
   <div class="modal lobby-modal">
@@ -797,7 +803,7 @@ body:not(.craft-mode) .craft-help,.craft-mode #help .modal>:not(.close,.craft-he
   <details open=""><summary>Den fysiske model</summary><p>Fysisk funderet spilsimulation — ikke en valideret Laser-polar. Bådparametrene ligger samlet i <code>SailingBoats.CONFIGS</code> i denne fil. Racer 32 og Turbåd 43 er fiktive. Laserens kraftkoefficienter er spilværdier. Fysikken kører med fast tidsstep 1/60 s og semi-implicit Euler. Foileren bruger yderligere deltrin til hurtige kraftændringer; grafikken interpolerer mellem tilstandene.</p><table class="details-table"><tbody><tr><td>Bådmodeller</td><td>Laserjolle, Racer 32, Turbåd 43 og America’s Cup med to varianter: AC75-inspireret monohull og AC72-inspireret katamaran. Laserjollen har sværd. Racer 32 og Turbåd 43 har ballastkøl. Monohullen har bevægelige foil-arme og et T-ror. Katamaranen har to særskilte skrog, løftende sværd og to rorfoils. Laserjollen har én sejler på 75 kg, og Racer 32 har tre på 80 kg. Turbåd 43 har fire på 75 kg. Begge Cup-varianter har deres egen besætningsmasse og fordeling.</td></tr><tr><td>Vind &amp; vand</td><td>Vind er en vektor. Relativ vind = luftens hastighed − bådens hastighed. Ingen strøm. Samme bølgefunktion bruges ved skrogets opdriftspunkter og i havets grafik.</td></tr><tr><td>Sejl</td><td>Lift + drag, glatte koefficientkurver, flere højdestriber og fast twist. Læns er dragdomineret. Sejlformen følger beregnet belastning; den er ikke en stof- eller CFD-simulation.</td></tr><tr><td>Storskøde &amp; bom</td><td>Skødet sætter en maksimal åbningsvinkel. Bommen har inerti og dæmpning. En dokumenteret empirisk leech-snap-model med hysterese hjælper bomningen.</td></tr><tr><td>Skrog &amp; foiler</td><td>Empirisk skrogmodstand samt sværd-, køl- og rorkræfter. Laserjollens vandmodstand og medbevægelige vandmasse følger skrog, sværd og rors neddykning. Roret bruger lokal vandhastighed inklusive rotation. Ved bakning vender inputomsætningen med hysterese; de fysiske vandkræfter bevares. Laserjollen og Racer 32 bruger en empirisk planingsmodel med løft og modstand fra neddykkede skrogdele.</td></tr><tr><td>Balance</td><td>Dynamisk rulning, hævning og pitch. Opdrift virker ved de neddykkede skrogdele; vægten virker ved bådens og kroppens tyngdepunkter. Sejl, sværd og ror bidrager med momenter. På Let vælger besætningen side og vægtplacering. På Svær vælger spilleren stilling med 1, 2 og 3 og kan flytte vægten frem og tilbage med X og Z. Q vælger bagbord og E styrbord. 1–3 ændrer kun stillingen.</td></tr><tr><td>Vandlinje</td><td>Fordelt opdrift og vanddæmpning styrer flydehøjden. En skrogmaske fjerner kun vandfragmenter inde i skroget; cockpittet kan overskylles, når rælingen går under.</td></tr><tr><td>Kæntring</td><td>Væltningen sker gennem fysikken. Lukkede opdriftsrum og en forenklet rigkontakt med vandet holder jollen flydende. Opretning starter automatisk. En monoton tidsmåling styrer aflastning, assisterede momenter og om nødvendigt en kontrolleret afslutning til en sikker flydeposition. Normalvarighed 3–4,4 s; watchdog ved 4,5 s. En suspenderet fane færdiggør et udløbet forløb ved første aktive opdatering. Ingen fuld væskesimulation af vand inde i cockpittet.</td></tr><tr><td>Bevægelsesmodel</td><td>Integrationen forskyder kræfter og momenter fra skrogets referencepunkt til det bevægelige tyngdepunkt. Inertitensoren følger besætning og foil-arme. Tyngdekraften går lodret ned og tælles én gang. Denne model tilnærmer vandets medbevægelige masse og dæmpning.</td></tr><tr><td>Vægtbevægelse</td><td>Krop og tyngdepunkt bruger samme glatte posefunktion. Både hastighed og acceleration er begrænset. Bevægelsen ind igen er hurtigere end fuld udlægning. På Svær vælger Q eller E siden, og 1–3 ændrer stillingen. Efter opretning vender besætningen tilbage mod den valgte placering. På Let vælger besætningen selv sin side og vægtplacering. Position 2 er standard; position 3 kan stadig give overbalance.</td></tr><tr><td>Fast rigtrim</td><td>Moderat vang og udhal; neutral cunningham. Fast grundbugt og twist specificeret i konfigurationen. Ingen særskilt rigtrim.</td></tr><tr><td>Foiling</td><td>Begge Cup-modeller beregner lokale vandstrømme, løft, modstand og momenter for hver foil. Nedsænkning, flap og orientering ændrer kræfterne. To flapfelter på hver hovedvinge fordeler løftet langs spændet; dette er en dokumenteret spilforenkling. Skroget aflastes gennem kraftbalancen; dets vandmodstand aftager med vandkontakten. Ventilation fra overfladen har forsinket opbygning og genopretning. Kavitation er ikke modelleret.</td></tr><tr><td>Katamaran</td><td>Opdrift, lokal vandkontakt og modstand beregnes for hvert af de to skrog. Begge løftende sværd holdes nede under normal sejlads; de og de to agterste rorfoils fordeler kræfterne over bredden. Denne firepunktsstøtte er et bevidst tilgivende spilvalg. Den stive vinges projektionsareal tælles én gang. Større stabilitet og højere topfart end monohullen er valgt i spilkalibreringen; det er ikke validerede AC72-data. Automatisk regulerede flapper og rortrim er en spilforenkling, ikke AC72-klasseregler.</td></tr><tr><td>Kontrolrespons</td><td>Holdte taster aflæses ved hvert fysiktrin. Et kort tryk gælder i mindst ét fysiktrin. Progressivt rorudslag med separat aktuatorhastighed. Ved slip går roret tilbage mod midten. Båden drejer efter den faktiske vandstrøm ved roret og sejltrykket. Kontrolvisningen opdateres hvert billede; kameraet har sin egen indstilling.</td></tr><tr><td>Foilbesætning</td><td>Automatikken betjener de samme flapper, pitchtrim og foil-arme, som skaber kræfterne. Begrænset reaktionshastighed og arbejdsområde; ingen låst flyvehøjde eller fartbonus. Spilleren bestemmer kurs og sejltrim. Tasterne 1–3 ændrer vægtfordelingen inden for de faste cockpitpladser. Q/E vælger side for den bevægelige del af besætningen.</td></tr><tr><td>Ror</td><td>Pilene styrer rorvinklen på begge niveauer. Neddykket areal og strømmen ved rorbladet bestemmer drejekraften.</td></tr><tr><td>Kystkontakt</td><td>Havbunden følger den synlige kyst. Kontakt ved skrog, køl, sværd, ror og foils giver elastisk modkraft og dæmpende friktion. Dette er en enkel spiltilnærmelse uden skader eller opmålt dybdekort.</td></tr></tbody></table><pre id="configSummary" class="code-note"></pre></details>
   <details><summary>Vejr &amp; synlige detaljer</summary><p>De seks vejrtyper er valgte spilindstillinger. Justér grundvinden fra 0 til 12 m/s; de lokale vindpust kan komme højere op. Vindretning, pust, bølger, regn, skyer og dis kan indstilles hver for sig. Sejlkræfterne følger den faktiske relative vind, uden en særskilt fartbonus for vejrtypen.</p><p>Regn, tåge, skyer, sollys og vandfarver ændres gradvist gennem samme simulationstilstand. Havet følger langsommere efter vind og bølgeniveau. Regnen hælder med vinden, og dråber danner krusninger. Regn og tåge ændrer udsyn og lyd; de tilfører ikke vandvægt eller ændrer skrogfriktion.</p><p>Riggen har blokke, klamper, mastekrave og sejløjer. Sejldug og dæk er tekstureret i kode. Kyst, fyrtårn, mole, strand, klipper og skov er faste verdenskoordinater, fælles for alle fire både. Samme terræn styrer den synlige kyst og havbunden. Grundstødning giver eftergivelige kontaktkræfter og friktion; der er ingen skadesmodel. Fine vindspor driver med den lokale sande vind. Mørke krusningsfelter bruger samme vindpust som sejlkræfterne. Brug C til at skifte mellem følge-, oversigts-, cockpit- og sidekamera.</p></details>
   <details><summary>Koefficientkurver &amp; kontrolscenarier</summary><canvas id="coefficients" width="900" height="350"></canvas><p id="coefficientCaption">Kurverne viser modellens valgte CL og CD.</p><p>Debug åbnes med tasten <b>´ / `</b> eller knappen herunder.</p><button class="text-button" id="debugButton">Åbn debugvisning</button><button class="text-button" id="detailsTests">Kør matematiske selvtests</button><div id="detailsTestResults" class="test-results" hidden=""></div><p class="about-test" id="verifiedTests">Teststatus vises efter indbygget selvtest.</p></details>
-  <details><summary>Kilder &amp; teknik</summary><p><a href="https://www.cal-sailing.org/images/official_files/Dinghy17.pdf" target="_blank" rel="noopener">Cal Sailing Club · aflastning ved opretning</a> · <a href="https://www.fossen.biz/html/marineCraftModel.html" target="_blank" rel="noopener">Fossen · marine bevægelsesmodeller</a> · <a href="https://gafferongames.com/post/fix_your_timestep/" target="_blank" rel="noopener">Fix Your Timestep · fast fysikstep</a> · <a href="https://www.cupinfo.com/downloads/ac72-class-rule-1p1-a14-052413.pdf" target="_blank" rel="noopener">AC72 Class Rule v1.1 · mål og vingesejl</a> · <a href="https://catalogs.marinersmuseum.org/object/CL30467" target="_blank" rel="noopener">Mariners’ Museum · Oracle Team USA 17, 2013</a> · <a href="https://www.americascup.com/files/m5498_AC75-Class-Rule-v20.pdf" target="_blank" rel="noopener">AC75 Class Rule v2.0 · proportioner og masse</a> · <a href="https://www.americascup.com/news/4409_INSIDE-THE-AC75-THE-LATEST-TRENDS-IN-FOIL-DESIGN" target="_blank" rel="noopener">America’s Cup · foils, flapper og ventilation</a> · <a href="https://www.laserinternational.org/wp-content/uploads/2023/05/ILCA_HANDBOOK_2023.pdf" target="_blank" rel="noopener">ILCA-håndbog 2023, side 13</a> · <a href="https://www.rya.org.uk/training/do-you-know-your-points-of-sail/" target="_blank" rel="noopener">RYA: sejlretninger</a> · <a href="https://www.northsails.com/en-us/blogs/north-sails-blog/upwind-sail-power-by-bill-gladstone" target="_blank" rel="noopener">North Sails: sejlkræfter</a> · <a href="https://www.northsails.com/en-us/blogs/north-sails-blog/puff-response-upwind-northu-bill-gladstone" target="_blank" rel="noopener">North Sails: vindpust</a> · <a href="https://www1.grc.nasa.gov/beginners-guide-to-aeronautics/lift-equation/" target="_blank" rel="noopener">NASA: lift</a> · <a href="https://www1.grc.nasa.gov/beginners-guide-to-aeronautics/drag-equation/" target="_blank" rel="noopener">NASA: drag</a>.</p><p>Alle former, materialer, lyd og teksturer er skabt i kode. Three.js 0.160.1 (MIT) er indlejret i filen. Ingen netværkskald, konto, server eller installation. Kræver en browser med WebGL. Rekorder gemmes lokalt, når browseren tillader det. Licens og komplet modeldokumentation findes i filens kildekode.</p></details>
+  <details><summary>Kilder &amp; teknik</summary><p><a href="https://www.cal-sailing.org/images/official_files/Dinghy17.pdf" target="_blank" rel="noopener">Cal Sailing Club · aflastning ved opretning</a> · <a href="https://www.fossen.biz/html/marineCraftModel.html" target="_blank" rel="noopener">Fossen · marine bevægelsesmodeller</a> · <a href="https://gafferongames.com/post/fix_your_timestep/" target="_blank" rel="noopener">Fix Your Timestep · fast fysikstep</a> · <a href="https://www.cupinfo.com/downloads/ac72-class-rule-1p1-a14-052413.pdf" target="_blank" rel="noopener">AC72 Class Rule v1.1 · mål og vingesejl</a> · <a href="https://catalogs.marinersmuseum.org/object/CL30467" target="_blank" rel="noopener">Mariners’ Museum · Oracle Team USA 17, 2013</a> · <a href="https://www.americascup.com/files/m5498_AC75-Class-Rule-v20.pdf" target="_blank" rel="noopener">AC75 Class Rule v2.0 · proportioner og masse</a> · <a href="https://www.americascup.com/news/4409_INSIDE-THE-AC75-THE-LATEST-TRENDS-IN-FOIL-DESIGN" target="_blank" rel="noopener">America’s Cup · foils, flapper og ventilation</a> · <a href="https://www.laserinternational.org/wp-content/uploads/2023/05/ILCA_HANDBOOK_2023.pdf" target="_blank" rel="noopener">ILCA-håndbog 2023, side 13</a> · <a href="https://www.rya.org.uk/training/do-you-know-your-points-of-sail/" target="_blank" rel="noopener">RYA: sejlretninger</a> · <a href="https://www.northsails.com/en-us/blogs/north-sails-blog/upwind-sail-power-by-bill-gladstone" target="_blank" rel="noopener">North Sails: sejlkræfter</a> · <a href="https://www.northsails.com/en-us/blogs/north-sails-blog/puff-response-upwind-northu-bill-gladstone" target="_blank" rel="noopener">North Sails: vindpust</a> · <a href="https://www1.grc.nasa.gov/beginners-guide-to-aeronautics/lift-equation/" target="_blank" rel="noopener">NASA: lift</a> · <a href="https://www1.grc.nasa.gov/beginners-guide-to-aeronautics/drag-equation/" target="_blank" rel="noopener">NASA: drag</a>.</p><p>Alle former, materialer og teksturer er skabt i kode. Lyden bygger på egne beregninger og frie optagelser; ophav står i indstillingerne under Om spillet. Three.js 0.160.1 (MIT) er indlejret i filen. Ingen netværkskald, konto, server eller installation. Kræver en browser med WebGL. Rekorder gemmes lokalt, når browseren tillader det. Licens og komplet modeldokumentation findes i filens kildekode.</p></details>
 <p>Let styrer besætningens vægt. Ror og skøde følger spillerens input på begge niveauer.</p></div></section>
 <section class="modal-layer" id="startLocationPicker" role="dialog" aria-labelledby="startLocationTitle" aria-modal="true" hidden>
   <div class="modal start-location-picker">
@@ -1488,6 +1494,7 @@ if(typeof module!=='undefined'&&module.exports)module.exports=SailingMap;
 <script src="assets/performance-level.js"></script>
 <script src="assets/crew-motion.js"></script>
 <script src="assets/deck-crew.js"></script>
+<script src="assets/laser-crew.js"></script>
 <script src="assets/cruiser-crew.js"></script>
 <script src="assets/held-helm.js"></script>
 <script src="assets/look-around.js"></script>
@@ -1503,8 +1510,17 @@ if(typeof module!=='undefined'&&module.exports)module.exports=SailingMap;
 <script src="assets/foiler-detail.js"></script>
 <script src="assets/ferry-effects.js"></script>
 <script src="assets/ferry-model.js"></script>
+<script src="assets/sound-bank.js"></script>
+<script src="assets/sound-list.js"></script>
+<script src="assets/engine-loops.js"></script>
+<script src="assets/engine-voice.js"></script>
+<script src="assets/propeller-audio.js"></script>
 <script src="assets/ferry-audio.js"></script>
 <script src="assets/gear-audio.js"></script>
+<script src="assets/hull-audio.js"></script>
+<script src="assets/sail-audio.js"></script>
+<script src="assets/place-audio.js"></script>
+<script src="assets/sea-audio.js"></script>
 <script src="assets/ferry-bridge.js"></script>
 <script src="assets/engine-lever.js"></script>
 <script src="assets/trim-guide.js"></script>
@@ -4449,7 +4465,7 @@ class SailingScene {
     if(person.detailedVest){
       // The vest faces inboard as the sailor sits out, then towards the bow
       // at midships. The rig retains its own shoulder and hip axes.
-      person.detailedVest.rotation.y=Math.PI/2+(body.side??0)*Math.PI/2;
+      person.detailedVest.rotation.y=body.roles?0:Math.PI/2+(body.side??0)*Math.PI/2;
       person.detailedVest.visible=detailed;
       person.fallbackVest.visible=!detailed;
     }
@@ -4666,9 +4682,9 @@ class SailingScene {
     const tillerTip=this.V(m.rudderX+Math.cos(s.rudder)*this.tillerLength,deck+.10,-Math.sin(s.rudder)*this.tillerLength);
     if(body){
       // The aft hand holds the tiller extension, the forward one the sheet.
-      const held=body!==physicalBody&&!(body.helmRelease>0)&&this.grasp(body,[tillerTip,this.sheetLead.position]);
+      const held=body!==physicalBody&&!(body.helmRelease>0)&&(body.roles?global.TackLaserCrew:this).grasp(...body.roles?[this]:[],body,[tillerTip,this.sheetLead.position]);
       this.posePerson(p,body);
-      hands=held||p.hands.map(hand=>hand.position);
+      hands=held||(body.roles||[0,1]).map(k=>p.hands[k].position);
       this.visibleCrewCG=body.cg;this.visibleCrewPose=body;
     }
     const restingGrip=this.V(tillerTip.x+.74,deck+.13,tillerTip.z-s.rudder*.48);
@@ -6231,78 +6247,7 @@ window.addEventListener('error',e=>{
 });
 window.addEventListener('unhandledrejection',e=>{if(!crashed)fatal(e.reason);});
 
-/* Sound is synthesized locally. No audio files and no audio before interaction. */
-class SeaAudio{
-  constructor(){this.ctx=null;}
-  start(){
-    try{
-      if(!this.ctx){const C=window.AudioContext||window.webkitAudioContext;if(!C)return;this.ctx=new C();const c=this.ctx;
-        const buffer=c.createBuffer(1,c.sampleRate*3,c.sampleRate),data=buffer.getChannelData(0);let seed=92831,low=0;
-        for(let i=0;i<data.length;i++){seed=(Math.imul(seed,1664525)+1013904223)|0;const n=((seed>>>0)/4294967295)*2-1;low=.985*low+.015*n;data[i]=.62*n+low*2;}
-        this.source=c.createBufferSource();this.source.buffer=buffer;this.source.loop=true;
-        const wind=c.createBiquadFilter();wind.type='bandpass';wind.frequency.value=440;wind.Q.value=.55;this.windGain=c.createGain();this.windGain.gain.value=0;
-        const sea=c.createBiquadFilter();sea.type='lowpass';sea.frequency.value=1400;this.seaGain=c.createGain();this.seaGain.gain.value=0;
-        const flap=c.createBiquadFilter();flap.type='lowpass';flap.frequency.value=170;this.flapGain=c.createGain();this.flapGain.gain.value=0;
-        const rain=c.createBiquadFilter();rain.type='highpass';rain.frequency.value=1900;this.rainGain=c.createGain();this.rainGain.gain.value=0;
-        const foil=c.createBiquadFilter();foil.type='bandpass';foil.frequency.value=2200;foil.Q.value=.7;this.foilGain=c.createGain();this.foilGain.gain.value=0;
-        const impact=c.createBiquadFilter();impact.type='lowpass';impact.frequency.value=240;this.impactGain=c.createGain();this.impactGain.gain.value=0;
-        this.master=c.createGain();this.master.gain.value=.38;this.master.connect(c.destination);
-        this.source.connect(wind);wind.connect(this.windGain);this.windGain.connect(this.master);
-        this.source.connect(sea);sea.connect(this.seaGain);this.seaGain.connect(this.master);
-        this.source.connect(flap);flap.connect(this.flapGain);this.flapGain.connect(this.master);
-        this.source.connect(rain);rain.connect(this.rainGain);this.rainGain.connect(this.master);this.source.start();
-        this.source.connect(foil);foil.connect(this.foilGain);this.foilGain.connect(this.master);
-        this.source.connect(impact);impact.connect(this.impactGain);this.impactGain.connect(this.master);
-        const strain=c.createBiquadFilter();strain.type='bandpass';strain.frequency.value=430;strain.Q.value=6;this.strainGain=c.createGain();this.strainGain.gain.value=0;
-        this.source.connect(strain);strain.connect(this.strainGain);this.strainGain.connect(this.master);
-        const pawl=c.createBiquadFilter();pawl.type='bandpass';pawl.frequency.value=2900;pawl.Q.value=2.4;this.pawlGain=c.createGain();this.pawlGain.gain.value=0;
-        this.source.connect(pawl);pawl.connect(this.pawlGain);this.pawlGain.connect(this.master);
-      }
-      if(this.ctx.state==='suspended')this.ctx.resume().catch(()=>{});
-    }catch(e){console.warn('Lyd er ikke tilgængelig:',e.message);}
-  }
-  update(s,active){if(!this.ctx)return;const t=this.ctx.currentTime,on=active?personal.volume:0;
-    this.windGain.gain.setTargetAtTime(on*clamp(s.wind.aws/13,0,1)*.32,t,.18);
-    const flight=s.foiling,hullWet=flight?clamp(flight.hullWetFraction||0,0,1):1;
-    this.seaGain.gain.setTargetAtTime(on*clamp(s.speed/(flight?14:5),0,1)*(.22+.04*Math.sin(s.time*2))*hullWet,t,.14);
-    const rig=s.rig,loose=Math.max(rig?.mainDraftLoose??0,rig?.midDraftLoose??0,rig?.headDraftLoose??0,rig?.jibDraftLoose??0);
-    const cloth=Math.max(rig?.flutter??0,rig?.jibFlutter??0,(s.spinnaker?.flutter??0)*.32,.052*loose*(rig?.rippleWind??0));
-    // The Laser's cloth is heard as it moves: the push on it changes, and so
-    // does the pull in the sheet. No beat is laid on top.
-    const net=globalThis.SailingCloth.of(s);
-    const flutter=net?.13*clamp(net.beat/2000,0,1.1):cloth*(.48+.52*Math.sin(rig?.flutterPhase??0)**2);
-    this.strainGain.gain.setTargetAtTime(net?on*clamp(net.strain/2500,0,1)*.22:0,t,.03);
-    this.flapGain.gain.setTargetAtTime(on*flutter,t,.048);
-    this.rainGain.gain.setTargetAtTime(on*W.read(s,env).rain*.19,t,.35);
-    this.foilGain.gain.setTargetAtTime(on*(flight?clamp(s.speed/30,0,1)*clamp(flight.liftFraction||0,0,1)*.21:0),t,.22);
-    const impact=Math.max(clamp(s.hydro?.slamSeverity||0,0,1)*.45,(s.rig?.gybeImpact??0)*.60);
-    this.impactGain.gain.setTargetAtTime(on*impact,t,.055);
-    if(s.boatId==='ferry')this.ferry??=globalThis.TackFerryAudio?.create(this.ctx,this.master);
-    this.ferry?.update(s,on);
-    if(['rib','jetski','mahogni'].includes(s.boatId))this.craft??=globalThis.TackOutboardAudio?.create(this.ctx,this.master);
-    this.craft?.update(s,on);
-    if(s.boatId==='windsurfer')this.board??=globalThis.TackWindsurfAudio?.create(this.ctx,this.master);
-    this.board?.update(s,on);
-    if(s.boatId==='skiff')this.skiff??=globalThis.TackSkiffAudio?.create(this.ctx,this.master,this.source);
-    this.skiff?.update(s,on);
-    launch.sound(this.ctx,this.master,on);
-    // The yacht's small diesel is the same engine, only quieter.
-    const engine=globalThis.SailingGearView?.engineVoice(s,liveEnv());
-    if(engine)this.engine??=globalThis.TackFerryAudio?.create(this.ctx,this.master);
-    this.engine?.update(engine||{boatId:null},engine?on*.45:0);
-    // Anchor chain, splash, knocks on the hull and creaking fenders.
-    this.gear??=globalThis.TackGearAudio?.create(this.ctx,this.master);this.gear?.update(s,on);
-    // Hauling a sheet turns a winch, or the ratchet block on the Laser. It
-    // clicks once per tooth and louder under load. Easing runs silently.
-    const hauled=clamp(s.sheet-(this.sheet??s.sheet),0,.05);this.sheet=s.sheet;
-    this.teeth=flight||s.recovering?0:(this.teeth||0)+hauled*46;
-    if(this.teeth>=1){
-      this.teeth%=1;const pull=clamp(Math.abs((s.sail?.main?.pressurePa||0)*(s.sail?.main?.area||0))/(P.configFor(s).mass*4),0,1);
-      this.pawlGain.gain.setValueAtTime(on*(.16+.34*pull),t);this.pawlGain.gain.setTargetAtTime(0,t+.003,.009);
-    }
-  }
-}
-const audio=new SeaAudio();
+const audio=new globalThis.TackSeaAudio({volume:()=>personal.volume,winch:()=>world?.jibWork,mix:()=>personal.mix,rain:s=>W.read(s,env).rain,env:()=>liveEnv(),launch:()=>launch,ears:()=>world&&{eye:world.camera,head:world.cameraMode===globalThis.SailingSettings.FIRST_PERSON_CAMERA}});
 let bridge=null,gear=null,engineLever=null,helmView=null,launch=null,surf=null;
 function toast(message,seconds=4){$('toast').textContent=message;$('toast').hidden=false;toastTime=performance.now()+seconds*1000;}
 function clearInput(){
@@ -6997,6 +6942,7 @@ function syncSettings(){
   $('windArrows').value=personal.windArrows?'on':'off';$('fpsLimit').value=String(personal.fpsLimit);$('meterSetting').value=personal.meter?'on':'off';showMeter();
   $('soundSetting').value=String(Math.round(personal.volume*100));$('soundValue').textContent=$('soundSetting').value+' %';
   $('soundSetting').setAttribute('aria-valuetext',$('soundValue').textContent);
+  for(const slider of document.querySelectorAll('[data-mix]')){const share=Math.round(personal.mix[slider.dataset.mix]*100);slider.value=String(share);$(slider.id+'-value').textContent=share+' %';slider.setAttribute('aria-valuetext',share+' %');}
   $('coach').hidden=!env.helpers||!started||paused||modalPaused;
 }
 function bindMapResize(){
@@ -7156,6 +7102,8 @@ function bind(){
   $('raceAgain').onclick=()=>start('course');
   $('cameraButton').onclick=switchCamera;$('pauseButton').onclick=()=>{if(started){closePanel('settings');audio.start();setPause(!paused);}};$('resumeButton').onclick=()=>{audio.start();setPause(false);};
   $('soundSetting').oninput=()=>{personal.volume=+$('soundSetting').value/100;if(personal.volume>0)audio.start();savePreferences();syncSettings();};
+  for(const slider of document.querySelectorAll('[data-mix]'))slider.oninput=()=>{personal.mix={...personal.mix,[slider.dataset.mix]:+slider.value/100};audio.start();savePreferences();syncSettings();};
+  $('aboutGame').ontoggle=()=>globalThis.TackSoundBank.sign($('soundCredits'));
   $('preferencesButton').onclick=e=>openSettings('personal',e.currentTarget);
   $('touchBoatMenu').onclick=e=>openPanel('boatPicker',e.currentTarget);
   $('touchRaceMenu').onclick=()=>$('raceButton').click();
