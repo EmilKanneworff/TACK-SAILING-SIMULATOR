@@ -146,7 +146,28 @@ Efter aftenens ændringer er to af tilfældene målt igen, før og efter hinande
 | Høj | 213 → 169 | 263 → 222 |
 | Ultra | 108 → 63 | 127 → 77 |
 
-Målet var 60 på normal og 30 på Ultra. Fysikken er den samme på alle niveauer. **Svage maskiner er ikke prøvet.**
+Målet var 60 på normal og 30 på Ultra. Fysikken er den samme på alle niveauer. Svage maskiner står i næste afsnit.
+
+### På en langsom processor
+
+Målt 26. december i Chrome 1366×768 på samme Apple M5 med processoren bremset 6 gange. Den gamle udgave (før opgaven om ydelse) og den nye kørte på skift, tre runder à 7 sekunder. Tallet er det midterste af de tre. I parentes står farten i de langsomste 1 % af billederne. Skærmen viser højst 60.
+
+| Scene | Lav før | Lav nu | Høj før | Høj nu | Det, der hjalp mest |
+| --- | --- | --- | --- | --- | --- |
+| Laser på åbent hav | 58 (30) | 60 (60) | 49 (30) | 57 (30) | Bjælken skriver kun nye tal |
+| Færge i havnen | 59 (30) | 60 (60) | 47 (30) | 55 (30) | Bjælken skriver kun nye tal |
+| Racer 32 i hård vind | 49 (30) | 60 (40) | 42 (26) | 59 (30) | Bjælken måles kun, når den ændrer sig |
+| RIB ved topfart | 59 (27) | 60 (60) | 33 (20) | 55 (30) | Dråber spørger kun om havet, når de kan nå det |
+| Færge med propelvand | 60 (48) | 60 (60) | 57 (30) | 60 (48) | Bjælken skriver kun nye tal |
+| Søsætning med pickup | 60 (60) | 60 (60) | 59 (30) | 60 (60) | Bjælken skriver kun nye tal |
+| AC75 i flugt | 36 (23) | 48 (26) | 30 (20) | 56 (30) | Besætningen tegnes samlet |
+| Turbåd 43 | 52 (30) | 60 (60) | 42 (30) | 60 (48) | Besætningen tegnes samlet |
+
+- **Stadig for tung:** AC75. På Lav svingede hun mellem 41 og 60 billeder i sekundet i de tre runder, og de langsomste billeder kommer under 30.
+- På Høj falder de langsomste billeder til 30 i fem af de otte scener. Det kan ses som små hak på så langsom en processor.
+- Den sidste kolonne bygger på målinger af hver ændring for sig. De er ikke lavet i alle otte scener, så i færgens scener, ved søsætningen og på Turbåd 43 er den et skøn.
+- Hukommelsen holdt sig på 40-42 MB i 20 minutter med Racer 32 og 41-43 MB med RIB'en.
+- En rigtig langsom computer er ikke prøvet, og et svagt grafikkort er heller ikke.
 
 ## Test, hvor betingelserne er ændret
 

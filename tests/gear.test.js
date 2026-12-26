@@ -456,6 +456,16 @@ test('a knock without fenders leaves a scratch; fenders take the same blow until
   assert.equal(sail(launch('yacht', 6), 5).touch, undefined);
 });
 
+test('every boat with a hard side can be scratched, and the RIB with her tubes cannot', () => {
+  for (const c of sim.profiles.ALL) {
+    const s = { time: 0 }, hit = { hull: 1, against: 'quay', side: 1, x: .4, across: 0, closing: 2, nx: 0, ny: 1, slide: 0, force: 9e4 };
+    for (const [work, count] of [[5, 0], [4000, c.id === 'rib' ? 0 : 1]]) {
+      Gear.knock(s, c, { ...hit, work }, 1 / 60); s.time += 5;
+      assert.equal(s.touch.marks.length, count, `${c.id}: ${work} J`);
+    }
+  }
+});
+
 test('a boat that bumps in the waves for a minute is not told every time', () => {
   require('../assets/knocks');
   const said = [], teller = new globalThis.TackKnocks.Teller(text => said.push(text));
