@@ -18,6 +18,8 @@ function create(){
   passengers:0,car:false,waiting:{},exchange:0,delivered:0,trips:0,lights:false,searchlight:false,horn:0,lastPort:null,notice:null};
 }
 const BACK=4.6;
+// Where she comes down beside the craft, forward and to the side.
+const SPLASH=[[-.5,1.6],[-1.75,1.7]];
 // Lever, bucket, trim and the rider's body.
 function prepare(s,c,control,dt){
  const m=s.motor??=create(),p=c.propulsion,ask=control?.motor||{},r=m.rider,e=m.engines[0];
@@ -29,7 +31,7 @@ function prepare(s,c,control,dt){
  // Thrown off, the rider has the engine cut by the cord on the wrist, swims
  // to the stern and climbs up over it.
  const over=s.capsized||s.recovering;
- if(r.on&&(over||r.struck)){r.struck=false;r.on=false;r.away=0;r.side=Math.sign(s.heel)||1;m.notice='thrown';}
+ if(r.on&&(over||r.struck)){r.struck=false;r.on=false;r.away=0;r.side=Math.sign(s.heel)||1;r.side=root.SailingContact?.overSide(s,r.side,SPLASH)??r.side;m.notice='thrown';}
  if(!r.on){r.away+=dt;if(over)r.away=Math.min(r.away,BACK*.72);if(r.away>=BACK){r.on=true;m.notice='aboard';}}
  m.off=!r.on||!!(s.tow&&!s.tow.started);if(m.off)m.order=0;
  m.throttle=m.order;

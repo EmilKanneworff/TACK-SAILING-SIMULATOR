@@ -360,14 +360,30 @@ Fart med 8 m² på den bedste kurs, på fladt vand:
 | ↑ ↓ | Hal sejlet ind, eller slæk det |
 | ← → | Drej. Sejleren tipper riggen frem for at falde af og bagud for at luffe |
 | Q E | Læn dig mod bagbord eller styrbord |
-| T | Pump med sejlet |
+| Mellemrum T | Pump med sejlet, så længe tasten holdes |
+| W S | Med foil på **Svær**: løft eller sænk brættet med vægten på fødderne. Ellers som ↑ og ↓ |
 | X N | Slip sejlet, så det flagrer frit |
+| P | Pause. På de andre både er det mellemrum |
 
 Der er intet ror. Når riggen tippes frem, flytter sejlets tryk sig foran finnen, og brættet falder af. I fart lægger sejleren vægten på kanten og svinger på den. Fra cirka 6-7 m/s vind kommer brættet op at plane. Så går sejleren bagud i stropperne og hænger i trapezen. Med foil løfter vingen brættet fri af vandet, og kun mast og vinge er tilbage.
 
 På **Let** slækker sejleren selv i vindstød. På **Svær** er håndtaget bommens vinkel. Haler man for meget ind, trækker sejlet sejleren over. I vind fra 5 m/s kommer han op igen med vandstart: riggen svømmes rundt mod vinden, og sejlet løfter ham op. I svagere vind kravler han op og haler sejlet op i snoren.
 
-Kræfter og bevægelser ligger i `assets/simulation/windsurf.js`, modellen i `assets/windsurf-model.js`, betjeningen i `assets/windsurf-helm.js` og lyden i `assets/windsurf-audio.js`. Sejlet har sin egen beregning af tryk og bruger ikke de andre bådes sejldug.
+### Når det går galt
+
+Årsagen afgør faldet. Først kommer et tegn, og på **Svær** kan man nå at redde den. På **Let** redder sejleren sig selv, men tegnene ses stadig.
+
+| Det sker | Tegnet | Faldet | Det redder den |
+| --- | --- | --- | --- |
+| Vindstød i trapezen | Sejlet rykker ham op | Slynges frem over næsen med riggen | Slæk med ↓ |
+| Vinden forsvinder | Han synker ned på hælene | Bagover til luv | Læn dig ind over brættet med Q eller E |
+| Næsen graver sig ned | Sprøjt og brat fald i fart | Frem over næsen, og riggen vælter bagefter | Slæk, og fald ikke så langt af |
+| Finnen slipper | Halen skrider ud | Brættet drejer væk under ham | Slæk, og fald lidt af |
+| Foilen suger luft | Brættet står for højt | Vingen mister løftet, og brættet smækker ned | Sænk med S |
+
+Uden reaktion giver ni minutter i 8-12 m/s med vindstød omkring 11 fald med finne. Den, der svarer på tegnene efter et halvt sekund, falder et par gange.
+
+Faldene ligger i `assets/simulation/windsurf-falls.js`. De andre kræfter og bevægelser ligger i `assets/simulation/windsurf.js`, modellen i `assets/windsurf-model.js`, betjeningen i `assets/windsurf-helm.js` og lyden i `assets/windsurf-audio.js`. Sejlet har sin egen beregning af tryk og bruger ikke de andre bådes sejldug.
 
 ## Start på land
 
