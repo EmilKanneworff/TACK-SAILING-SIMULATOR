@@ -653,7 +653,7 @@ function hullBlock(b,shape,margin,one){
    // A wing that comes down on it as she rights herself lies on it like a mast.
    if(!up&&b.c.wings&&!shape.capped){
     const o=shape.high-b.z-wingOver(b,shape);
-    if(o>0&&o<Math.min(.35,-least)&&nearing(b)<CLIMB){over=o;KN=0;KU=1;up=true;}
+    if(o>0&&o<Math.min(aboard(b,shape,false)?.35:.12,-least)&&nearing(b)<CLIMB){over=o;KN=0;KU=1;up=true;}
    }
    if(up)aboard(b,shape,true);
    if(up)for(let i=0;i<found;i++){const p=cand[i];p.gap=-over*KU*Math.min(1,p.gap/least);p.nf=KN;p.nr=0;p.nu=KU;}

@@ -107,6 +107,7 @@ test('at any speed near her top a RIB that glances off a small boat comes clear 
 // on what she runs into. No boat without an engine may be left there for good: her
 // crew haul her clear, and the chase boat of a foiler tows her.
 test('a boat without an engine that has run into something comes off it again', () => {
+  // One that went over in the blow is righted by her crew first, as in the game.
   for (const [id, kind, way, kn] of [['skiff', 'pile', 'ahead', 5], ['skiff', 'pile', 'slant', 22], ['skiff', 'pier', 'slant', 22], ['skiff', 'mole', 'ahead', 5], ['skiff', 'small pier', 'slant', 22], ['skiff', 'small mole', 'glance', 22], ['skiff', 'small boat', 'glance', 22], ['ac72', 'pile', 'slant', 5], ['ac72', 'shore', 'glance', 44]]) {
     const spot = H.find(id, kind, way); if (!spot) continue; let best = 0, hauled = 0;
     for (const direction of [180, 0, 90, 270]) for (const steer of [0, .6, -.6]) {
@@ -114,7 +115,7 @@ test('a boat without an engine that has run into something comes off it again', 
       const env = { ...CALM, boatId: id }, s = sim.createBoat(id, { x: spot.x, y: spot.y, theta: spot.theta, vx: Math.cos(spot.course) * kn / KNOT, vy: Math.sin(spot.course) * kn / KNOT }, env);
       for (let i = 0; i < 360; i++) sim.stepBoat(s, BARE, env, dt);
       const from = [s.x, s.y], wind = { ...env, speed: 8, direction };
-      for (let i = 0; i < 60 * 45 && best < 3; i++) { sim.stepBoat(s, { difficulty: 'easy', steer, trim: 0, sheetTarget: .5, crewPose: 2, helmHold: true, ironsHelp: true, rig: { mainDown: false, jibDown: false } }, wind, dt); best = Math.max(best, Math.hypot(s.x - from[0], s.y - from[1])); if (s.ground?.hauled) { hauled++; assert.ok(speedOf(s) < 4, `${id} at ${kind}: hauled at ${speedOf(s).toFixed(1)} m/s`); } }
+      for (let i = 0; i < 60 * 45 && best < 3; i++) { sim.stepBoat(s, { difficulty: 'easy', steer, trim: 0, sheetTarget: .5, crewPose: 2, helmHold: true, ironsHelp: true, rig: { mainDown: false, jibDown: false } }, wind, dt); sim.recovery.update(s, wind, 1000 * (i + 1) * dt); best = Math.max(best, Math.hypot(s.x - from[0], s.y - from[1])); if (s.ground?.hauled) { hauled++; assert.ok(speedOf(s) < 4, `${id} at ${kind}: hauled at ${speedOf(s).toFixed(1)} m/s`); } }
     }
     assert.ok(best >= 3, `${id}, ${kind}, ${way}, ${kn} knots: she got ${best.toFixed(2)} m away, hauled ${(hauled / 60).toFixed(0)} s`);
   }
