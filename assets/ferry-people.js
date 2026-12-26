@@ -63,7 +63,7 @@
     const time=s.time||0,idle=.10*Math.sin(time*.31)+.07*Math.sin(time*.83+1);
     ease('glance',clamp((s.omega||0)*2.2-(s.rudder||0)*.25,-.6,.6)+idle,.30);
     const deck=FLOOR+.055,feet=[point(1.80,deck,.17),point(1.72,deck,-.17)],stand=.890+ride.sink*.6+.004*Math.sin(time*1.6);
-    const pelvis=point(1.80+.08*own.lever+up.x*stand*.6,deck+stand,.02*own.back+up.z*stand*.6);
+    const pelvis=point(1.82+.08*own.lever+up.x*stand*.6,deck+stand,.02*own.back+up.z*stand*.6);
     const hands=own.hands.map((h,i)=>{
       if(h.u>=1)return onRim(h.at);
       // Off the rim, towards the body, and on again.
