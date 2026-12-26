@@ -164,6 +164,8 @@
     // Board and rudder. The board is hauled up through the well by gear-view.js.
     const down=m.waterBlades.board,steer=m.waterBlades.rudder,plate=scene.mat('#e9ebe6',{roughness:.32,side:T.DoubleSide});
     scene.daggerboard=blade(scene,{root:deckY+.06,tip:down.tip,chord:down.chord,taper:down.taper,thick:.105,x:down.x,lead:.42},plate,scene.hull);scene.daggerboard.name='centreboard';
+    // gear-view.js lifts the board by how far its head may rise; without it the board was placed at NaN and never drawn.
+    scene.boardHead=deckY+.06;
     scene.rudder=new T.Group();scene.rudder.position.set(m.rudderX,deckY,0);scene.hull.add(scene.rudder);scene.yachtRudders=[scene.rudder];
     blade(scene,{root:steer.root-deckY+.10,tip:steer.tip-deckY,chord:steer.chord,taper:steer.taper,thick:.11},plate,scene.rudder);
     scene.cylinder([0,-.34,0],[0,.10,0],.020,mat.carbon,scene.rudder);
