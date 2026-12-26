@@ -51,11 +51,11 @@
         // While the boom still swings the gap says nothing, so it is taken slowly.
         this.slack+=(slackOf(P,state,c)-this.slack)*.012;
         // Two sails of cloth turn each other's air, and are dear to ask. They get one trim
-        // at a time, and once there is a range to show only in every other picture. It
-        // glides towards the newest answer, so the longer wait is not seen as jumps.
+        // at a time, and once there is a range to show only in every other picture. The
+        // range moves towards the newest answer as often as another boat's does.
         if(dear&&this.range){
-          for(const k of ['from','to','best'])this.range[k]+=(this.goal[k]-this.range[k])*.12;
           if(this.rest=!this.rest)return this.range;
+          if(this.i%4===0)for(const k of ['from','to','best'])this.range[k]+=(this.goal[k]-this.range[k])*.6;
         }
         const s=this.i?this.still:this.still=atRest(state),most=dear?1:2;
         for(let n=0;n<most&&this.i<=STEPS;n++,this.i++)this.row.push(tryTrim(P,s,env,c,line,this.i/STEPS,this.slack));
