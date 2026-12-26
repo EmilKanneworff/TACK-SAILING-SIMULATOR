@@ -195,6 +195,9 @@ function pose(p,degree,side,swim=0,offset=0,single=false,motion=null){
 const helped=(s,c)=>!!c.wings&&!s.capsized&&!s.recovering&&(s.crewDifficulty==='easy'||s.gear?.ask?.balance===true);
 // They start in this many seconds before the wind is dead astern.
 const GYBE=1.4;
+// On Svær they give a little inside the stance they were sent to, as one does on
+// the wire by bending at the hips, never a whole stance and never further out.
+const GIVE=.7;
 const reach=new WeakMap();
 function leverAt(c,degree){
  let z=reach.get(c);
@@ -243,9 +246,9 @@ function balance(s,c,sail,ordered,automatic,dt){
   // as soon as she stops.
   s.crewSpill=0;
   if(s.capsized||s.recovering){shift(s,0,1.6,dt);return ordered;}
-  const side=(s.crewSideBlend??-1)<0?-1:1,rest=wanted(s,c,sail,side,dt)-leverAt(c,ordered);
-  shift(s,clamp(rest/.42,-1,1)*side*(1-smooth(1,1.8,ordered)),SHIFT.speed,dt);
-  return ordered;
+  const side=(s.crewSideBlend??-1)<0?-1:1,lever=wanted(s,c,sail,side,dt),degree=clamp(degreeFor(c,lever),ordered-GIVE,ordered),rest=lever-leverAt(c,degree);
+  shift(s,clamp(rest/.42,-1,1)*side*(1-smooth(1,1.8,degree)),SHIFT.speed,dt);
+  return degree;
  }
  // The pull goes out of the sails as she bears away into a gybe. They come in off
  // the wire before the boom does, or their weight would roll her in over them.

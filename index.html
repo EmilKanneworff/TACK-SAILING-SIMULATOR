@@ -1596,7 +1596,7 @@ if(typeof module!=='undefined'&&module.exports)module.exports=SailingMap;
 const TAU=Math.PI*2, clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
 const FOIL_ARM_RING=Array.from({length:12},(_,j)=>[Math.cos(j/12*TAU),Math.sin(j/12*TAU)]);
 const {SWEEP}=global.SailingCloth;
-const {FIRST_PERSON_CAMERA}=global.SailingSettings;
+const {FIRST_PERSON_CAMERA,DRONE_CAMERA,DRONE_FLIGHT}=global.SailingSettings;
 const VIEW_DISTANCE=8000, WATER_RADIUS=11000, REMOTE_BOAT_RANGE=1850;
 // Light that comes back up out of the water, per unit of light from the sky.
 // The coastal Baltic returns about two parts in a hundred, most of it green,
@@ -5909,6 +5909,28 @@ class SailingScene {
     const turned=clamp(Math.hypot(look.yaw,look.pitch)/.8,0,1),aim=this.camTarget.clone().sub(centre).applyAxisAngle(up,-look.yaw).add(centre);
     camera.up.copy(up);camera.lookAt(aim.lerp(centre,turned*turned*(3-2*turned)));
   }
+  // A drone that follows the boat: it keeps its height and level horizon, does not
+  // heave or heel with her, and swings round after her course with a lag, so a
+  // turn and the wake behind her are seen from above. Same on every boat.
+  updateDroneCamera(s,dt,reset,env){
+    const style=DRONE_FLIGHT,changed=this.cameraMode!==DRONE_CAMERA;
+    const m=this.model,size=clamp(Math.max(m.length||8,(this.rig?.mastTop||m.mastTop||0)*.75),3,24),fit=clamp(.45+size/12,.7,2.4)*Math.max(1,.75/this.camera.aspect);
+    const speed=Math.hypot(s.vx||0,s.vy||0),course=speed>1.2?Math.atan2(s.vy,s.vx):s.theta,d=this.drone??={};
+    if(reset||changed||d.yaw==null){d.yaw=course;d.time=0;}
+    d.yaw+=Math.atan2(Math.sin(course-d.yaw),Math.cos(course-d.yaw))*(1-Math.exp(-dt/style.lag));d.time+=dt;
+    const f=this.V(Math.cos(d.yaw),0,-Math.sin(d.yaw)),r=this.V(Math.sin(d.yaw),0,Math.cos(d.yaw)),base=this.V(s.x,0,-s.y);
+    // A drone hovers: a slow drift of a few decimetres, never a shake.
+    const t=d.time,hover=this.V(Math.sin(t*.53)*.22+Math.sin(t*1.3)*.06,Math.sin(t*.71)*.18,Math.sin(t*.37+1)*.22).multiplyScalar(Math.sqrt(fit));
+    const pos=base.clone().addScaledVector(f,-style.back*fit).addScaledVector(r,style.side*fit).add(this.V(0,style.up*fit,0)).add(hover);
+    // A sail boat's rig is kept in the picture: the drone looks a third of the way up the mast.
+    const rig=this.rig?.mastTop||0;
+    const target=base.clone().addScaledVector(f,style.ahead*fit).add(this.V(0,style.aim*fit+rig*.32,0));
+    this.cameraMode=DRONE_CAMERA;this.cameraTheta=s.theta;this.cameraReady=true;this.lookCentre=null;
+    if(this.camera.fov!==style.fov){this.camera.fov=style.fov;this.camera.updateProjectionMatrix();}
+    this.camera.position.copy(pos);this.camTarget=target;
+    const sea=this.P.waveHeightAt(pos.x,-pos.z,s.time,env);this.camera.position.y=Math.max(pos.y,sea+1.2);
+    this.camera.up.set(0,1,0);this.camera.lookAt(target);this.sky.position.copy(this.boatRoot.position);
+  }
   followCamera(s,dt,mode,reset,env={}){
     // v6: one camera filter, separate from input, actuator and physical damping.
     // Filtering heading and then orbital position used to delay the visible
@@ -5916,6 +5938,7 @@ class SailingScene {
     // only the final eye and look target have a short, tunable time constant.
     this.cameraResponse=clamp(env.cameraResponse??this.cameraResponse??1,.6,1.6);
     if(mode===FIRST_PERSON_CAMERA){this.updateFirstPersonCamera(s,env);return;}
+    if(mode===DRONE_CAMERA){this.updateDroneCamera(s,dt,reset,env);return;}
     if(this.isFoiler){this.updateFoilerCamera(s,dt,mode,reset,env);return;}
     if(this.isYacht&&!this.model.wings||this.isMotor){this.updateYachtCamera(s,dt,mode,reset,env);return;}
     this.cameraTheta=s.theta;this.cameraReady=true;
@@ -6305,7 +6328,7 @@ let recoveryWatchdog=null,recoveryNotice=null,focusPaused=false,resumeRecoveryOn
 const networkView={x:0,y:0,theta:0};
 function toggleTelemetry(open){const show=open==null?$('telemetryPanel').hidden:open;$('telemetryPanel').hidden=!show;for(const id of ['telemetryToggle','compactWind'])$(id).setAttribute('aria-expanded',String(show));if(show){document.body.classList.remove('clear-view');clearView=false;$('viewButton').setAttribute('aria-pressed','false');$('viewLabel').textContent='Skjul instrumenter';}}
 function toggleView(){clearView=!clearView;document.body.classList.toggle('clear-view',clearView);$('viewButton').setAttribute('aria-pressed',String(clearView));$('viewButton').setAttribute('aria-label',clearView?'Vis instrumenter':'Skjul instrumenter');$('viewLabel').textContent=clearView?'Vis instrumenter':'Skjul instrumenter';if(clearView)toggleTelemetry(false);if(started)$('sea').focus({preventScroll:true});}
-const POSES=['','Inde i båden','På kanten','Fuld hængning'],CAMERAS=['Følge','Overblik','Cockpit','Side','Førsteperson'];
+const POSES=['','Inde i båden','På kanten','Fuld hængning'],CAMERAS=['Følge','Overblik','Cockpit','Side','Førsteperson','Drone'];
 const isFoiler=(s=state)=>B.get(s?.boatId||env.boatId).kind==='foiler';
 const isCat=(s=state)=>B.get(s?.boatId||env.boatId).hullType==='catamaran';
 const categoryFor=id=>B.get(id).kind==='foiler'?'cup':id;

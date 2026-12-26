@@ -22,7 +22,7 @@ npm run dev         # http://localhost:5173
 npm run realtime    # WebSocket på port 3001
 ```
 
-Åbn [TACK på localhost](http://localhost:5173/). Vælg **Fri sejlads** eller **Kapsejlads** for at gå i gang. Brug venstre og højre pil til ror, op og ned til trim samt 1–3 til besætningen. Kameraet skifter ét trin pr. tryk. Førsteperson viser udsigten fra rorsmandens øjenhøjde. Før musen over kortet eller tryk på det på touchskærme for at vise kortværktøjerne. Træk i kortets nederste venstre hjørne for at ændre størrelsen. Grafik, kort, kamera og vindpile er personlige valg. Lobbyen bruger en sekscifret kode. Den offentlige gratisversion har fire pladser, og den lokale serversimulation kan køre med seks. Værten vælger fælles vejr og bane.
+Åbn [TACK på localhost](http://localhost:5173/). Vælg **Fri sejlads** eller **Kapsejlads** for at gå i gang. Brug venstre og højre pil til ror, op og ned til trim samt 1–3 til besætningen. Kameraet skifter ét trin pr. tryk. Førsteperson viser udsigten fra rorsmandens øjenhøjde. Drone følger båden skråt bagfra og ude fra siden i omkring 12 meters højde. Den holder horisonten vandret og drejer lidt efter båden, som en rigtig drone gør. Før musen over kortet eller tryk på det på touchskærme for at vise kortværktøjerne. Træk i kortets nederste venstre hjørne for at ændre størrelsen. Grafik, kort, kamera og vindpile er personlige valg. Lobbyen bruger en sekscifret kode. Den offentlige gratisversion har fire pladser, og den lokale serversimulation kan køre med seks. Værten vælger fælles vejr og bane.
 
 Byg og afprøv produktionsfrontenden med samme lokale live-tjeneste.
 
@@ -369,7 +369,7 @@ Farten i 10 knob vind er [målt med GPS](https://doi.org/10.1017/S03734633251013
 | N | Balancehjælp til og fra på **Svær**. På **Let** er den altid til |
 | J K L Y 4 | Sværd, kicker, slip skøderne, anker, og fortøj ved bro |
 
-Hun planer tidligt og uden en pukkel, hun skal over. På **Let** finder de to selv deres plads. På **Svær** sætter du selv vægten med 1, 2, 3 og Q/E, og de bliver, hvor du sender dem. Kun det lille skridt inde i skroget tager de selv, ellers lå hun på siden, så snart hun stopper. Sender du dem ud uden fart, vælter hun ind over dem. Med balancehjælpen (N) går de to selv indad, når vinden slipper, men aldrig længere ud, end du har valgt. Går de for langt frem i hårde bølger, graver stævnen sig ned, og hun stopper brat eller slår en kolbøtte. Efter en kæntring stiller de sig på sværdet og har hende oppe igen inden for syv sekunder.
+Hun planer tidligt og uden en pukkel, hun skal over. På **Let** finder de to selv deres plads. På **Svær** sætter du selv vægten med 1, 2, 3 og Q/E. De giver sig lidt inden for trinnet, som man gør i trapezen ved at bøje i hofterne, men går aldrig et helt trin ind eller længere ud, end du har valgt. Det lille skridt inde i skroget tager de også selv, ellers lå hun på siden, så snart hun stopper. Sender du dem ud uden fart, vælter hun ind over dem. Med balancehjælpen (N) går de to selv indad, når vinden slipper, men aldrig længere ud, end du har valgt. Går de for langt frem i hårde bølger, graver stævnen sig ned, og hun stopper brat eller slår en kolbøtte. Efter en kæntring stiller de sig på sværdet og har hende oppe igen inden for syv sekunder.
 
 Tal, vinger og balancehjælp ligger i `assets/simulation/skiff.js`, modellen i `assets/skiff-model.js` og lyden i `assets/skiff-audio.js`. Alle andre kræfter er de fælles i `physics.js`.
 
