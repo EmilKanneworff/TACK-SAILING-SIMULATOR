@@ -24,7 +24,7 @@ Alt begynder i **`assets/simulation/boats.js`**. Her står hver båds mål, væg
 | Dækket | `deck-life.js`: `wetness` bliver våd af regn og bovsprøjt og tørrer i vind og sol | `deck-life.js`: tovenderne er en del af beslagene, og dækkets materiale viser det våde |
 | Sollys på skroget | Solens højde og Fresnels lov | `hull-water.js`: et net af lys, som vandet kaster op på siden |
 | Sejl | `aero`, `sailCoefficients`, `updateRig` og `updateBoom` i `physics.js`; stiv vinge: `updateRigidWing` i `foils.js`; gennaker, spiler og code 0: `updateCruiserSail` | `updateSailGrid`, `clothMotion` og `updateCruiserSailCloth` i `index.html`; lys og skygge i dugen: `sailCloth`; tal på begge sider: `readableMarks`; dugens mønster i `sail-paint.js` |
-| Besætning | `crewPose` i `boats.js` giver ét skelet, som både vejer og ses. `updateCrew` og `automaticCrewTarget` i `physics.js` vælger pladsen | `crew-rig.js` og `crew-motion.js`. På Racer 32 fører `deck-crew.js` hver enkelt derhen i menneskefart: `follow` giver tempoet, `refine` skridt, hænder, blik og hovedet fri af bommen |
+| Besætning | `crewPose` i `boats.js` giver ét skelet, som både vejer og ses. `updateCrew` og `automaticCrewTarget` i `physics.js` vælger pladsen | `crew-rig.js` og `crew-motion.js`. På Racer 32 fører `deck-crew.js` hver enkelt derhen i menneskefart: `follow` giver tempoet, `refine` skridt, hænder, blik og hovedet fri af bommen. Turbåd 43 bruger de samme bevægelser med sine egne pladser og opgaver i `cruiser-crew.js` |
 | Foiler | `foilLoads`, `autoFoils`, `catAutoFoils` og `flightCommands` i `foils.js` | `updateFoilerBoat` og `updateCatBoat` i `index.html` |
 | Vind | `windAt` i `assets/wind-field.js` og læ i `assets/shelter.js` | `updateWindStrokes` og `updateWindRipples` i `index.html` |
 

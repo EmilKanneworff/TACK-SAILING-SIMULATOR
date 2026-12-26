@@ -1685,7 +1685,8 @@ function updateCrew(s,controls,env,dt,sail){
  else s.crewEase=null;
  crewMotion(s,'crewPoseBlend','crewPoseVelocity',automatic?s.crewEase:poseTarget,c.wings?root.SailingSkiff.pace(s.crewPoseBlend??1,inward):automatic?2.4:inward?c.crewPoseReturnRate:c.crewPoseRate,
   automatic?9:inward?c.crewPoseReturnAcceleration:c.crewPoseAcceleration,automatic?.13:inward?c.crewPoseReturnResponse:c.crewPoseResponse,dt);
- crewMotion(s,'crewSideBlend','crewSideVelocity',s.crewSide,automatic?Math.min(2.15,c.crewCrossRate??2.15):c.crewSideRate,
+ const cross=c.wings?root.SailingSkiff.free(s.crewPoseBlend??1):1;
+ crewMotion(s,'crewSideBlend','crewSideVelocity',s.crewSide,(automatic?Math.min(2.15,c.crewCrossRate??2.15):c.crewSideRate)*cross,
   automatic?9:c.crewSideAcceleration,automatic?.14:c.crewSideResponse,dt);
  // Planing, the crew move aft to keep the bow up: Froude number .42 to .68.
  const foreAft=s.capsized||s.recovering?0:automatic?(c.planingTrim?-smooth(...c.planingTrim,Math.hypot(s.vx,s.vy)):0):target.foreAft;
