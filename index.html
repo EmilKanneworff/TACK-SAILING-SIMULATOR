@@ -6280,7 +6280,7 @@ window.addEventListener('error',e=>{
 });
 window.addEventListener('unhandledrejection',e=>{if(!crashed)fatal(e.reason);});
 
-const audio=new globalThis.TackSeaAudio({volume:()=>personal.volume,mix:()=>personal.mix,rain:s=>W.read(s,env).rain,env:()=>liveEnv(),launch:()=>launch,ears:()=>world&&{eye:world.camera,head:world.cameraMode===globalThis.SailingSettings.FIRST_PERSON_CAMERA}});
+const audio=new globalThis.TackSeaAudio({volume:()=>personal.volume,winch:()=>world?.jibWork,mix:()=>personal.mix,rain:s=>W.read(s,env).rain,env:()=>liveEnv(),launch:()=>launch,ears:()=>world&&{eye:world.camera,head:world.cameraMode===globalThis.SailingSettings.FIRST_PERSON_CAMERA}});
 let bridge=null,gear=null,engineLever=null,helmView=null,launch=null,surf=null;
 function toast(message,seconds=4){$('toast').textContent=message;$('toast').hidden=false;toastTime=performance.now()+seconds*1000;}
 function clearInput(){

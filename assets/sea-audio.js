@@ -86,7 +86,7 @@ class SeaAudio{
   const sails=due('sail',.045),water=due('hull',.045),place=due('place',.2);
   if(due('listen',.09)){this.listen(s,t);const levels=this.game.mix?.();if(levels)for(const name of GROUPS)this.knob[name].to(number(levels[name]??1),.06,t);}
   const noise=this.source,env=this.game.env();
-  this.sail??=global.TackSailAudio.create(c,this.group.vind,{noise,breeze:this.breeze});this.sail.feel(s);if(sails)this.sail.update(s,on);
+  this.sail??=global.TackSailAudio.create(c,this.group.vind,{noise,breeze:this.breeze});this.sail.feel(s);if(sails)this.sail.update(s,on,this.game.winch?.()||0);
   this.hull??=global.TackHullAudio.create(c,this.wake,{noise});this.hull.feel(s);if(water)this.hull.update(s,on,env.waveHeight);
   this.place??=global.TackPlaceAudio.create(c,this.group.omgivelser,{noise});if(place)this.place.update(s,on,env,this.game.rain(s));
   // The car has its own way to the ears.

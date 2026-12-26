@@ -226,6 +226,21 @@ test('sails are heard to flap when they are seen to, crack as they fill, and the
   expect(page.errors).toEqual([]);
 });
 
+test('the winch clicks while a sailor turns it, and is silent while nobody does', async ({ page }) => {
+  await aboard(page, 'yacht');
+  const clicks = await page.evaluate(() => {
+    const ctx = new OfflineAudioContext(1, 22050, 22050), noise = ctx.createGain(), voice = TackSailAudio.create(ctx, ctx.destination, { noise }), s = { ...SAILING_GAME.state, sheet: .5 };
+    const set = AudioParam.prototype.setValueAtTime; let calls = 0, now = 0; AudioParam.prototype.setValueAtTime = function (...a) { calls++; return set.apply(this, a); };
+    Object.defineProperty(ctx, 'currentTime', { get: () => now, configurable: true });
+    const turn = winch => { const from = calls; for (let i = 0; i < 88; i++) { now += 1 / 22; voice.update(s, 1, winch); } return (calls - from) / 2; };
+    turn(0); const out = { rest: turn(0), work: turn(1) }; AudioParam.prototype.setValueAtTime = set; return out;
+  });
+  expect(clicks.rest).toBe(0);
+  // Four seconds at some four and a half clicks a second.
+  expect(clicks.work).toBeGreaterThan(14); expect(clicks.work).toBeLessThan(22);
+  expect(page.errors).toEqual([]);
+});
+
 test('every boat has her own hull, rig and distance, by the name the game calls her', async ({ page }) => {
   await aboard(page, 'dinghy');
   const { ids, hulls, rigs, near } = await page.evaluate(() => ({ ids: [...document.getElementById('introBoat').options].map(o => o.value), hulls: Object.keys(TackHullAudio.HULLS), rigs: Object.keys(TackSailAudio.RIGS), near: Object.keys(TackSeaAudio.NEAR) }));

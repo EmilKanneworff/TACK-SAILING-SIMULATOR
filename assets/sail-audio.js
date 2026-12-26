@@ -67,7 +67,8 @@ function create(ctx,out,{noise,breeze=out}){
  return {
   // The hardest pull in the sheet since last time.
   feel(s){const net=global.SailingCloth?.of(s);if(net&&net.strain>pulled)pulled=net.strain;},
-  update(s,on){
+  // `winch`: 1 while a sailor turns the one for the jib.
+  update(s,on,winch=0){
    const t=ctx.currentTime,pull=pulled;pulled=0;if(!on){k.air.to(0,.1,t);k.flap.to(0,.05,t);k.taut.to(0,.05,t);for(const b of [wind,stays,cloth])b.to(0,1,.1,t);for(const h of k.howl)h.to(0,.1,t);sheet=s.sheet;return;}
    const dt=clamp(t-at,0,.2);at=t;const aws=number(s.wind?.aws),r=RIGS[s.boatId],rig=s.rig,phase=number(rig?.flutterPhase);
    if(boat!==s.boatId){boat=s.boatId;main=sail(0);top=sail(0);jib=sail(1.9);light=sail(.7);sheet=s.sheet;teeth=0;gybe=9;strain=9;}
@@ -103,7 +104,7 @@ function create(ctx,out,{noise,breeze=out}){
    }
    // Hauling a sheet turns a winch, or the ratchet block on the Laser. It
    // clicks once per tooth and louder under load. Easing runs silently.
-   const hauled=clamp(s.sheet-(sheet??s.sheet),0,.05);sheet=s.sheet;teeth=!r.pawl||s.recovering?0:teeth+hauled*46;
+   const hauled=clamp(Math.max(s.sheet-(sheet??s.sheet),.10*dt*winch),0,.05);sheet=s.sheet;teeth=!r.pawl||s.recovering?0:teeth+hauled*46;
    if(teeth>=1){
     teeth%=1;const pull=clamp(Math.abs(number(s.sail?.main?.pressurePa)*number(s.sail?.main?.area))/(global.SailPhysics.configFor(s).mass*4));
     pawl.tone.setValueAtTime(r.pawl*mix(.93,1.08,roll()),t);pawl.level.gain.setValueAtTime((.16+.34*pull)*mix(.8,1.1,roll()),t);pawl.level.gain.setTargetAtTime(0,t+.003,.009);
