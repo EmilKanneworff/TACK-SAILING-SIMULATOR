@@ -1,10 +1,12 @@
 /* Sound of the anchor gear, and of the hull and her fenders against something
-   hard. Synthesised without samples. Nothing is connected while it is quiet,
+   hard. Recordings of a chain, of blows on wood and of a creaking hull lie over
+   what is synthesised, which is all there is until they are fetched. Nothing is connected while it is quiet,
    so a boat that neither anchors nor touches costs nothing. The volume comes
    from the player's own setting, by way of the caller. */
 (function(){
 'use strict';
-const clamp=(x,a,b)=>Math.max(a,Math.min(b,x)),number=x=>Number.isFinite(x)?x:0;
+const Bank=globalThis.TackSoundBank,BLOWS=['stoed-1','stoed-2','stoed-3','stoed-4','stoed-5'],CREAKS=['knirk-1','knirk-2'];
+const clamp=(x,a,b)=>Math.max(a,Math.min(b,x)),number=x=>Number.isFinite(x)?x:0,mix=(a,b,t)=>a+(b-a)*t;
 function random(seed){return ()=>{seed=(Math.imul(seed,1664525)+1013904223)|0;return (seed>>>0)/4294967295*2-1;};}
 // Links of chain over a roller: sharp, ringing knocks at uneven times.
 function chain(rate){
@@ -27,7 +29,7 @@ function rough(rate){
 function level(samples,to){let power=0;for(const v of samples)power+=v*v/samples.length;const gain=to/Math.sqrt(power);for(let i=0;i<samples.length;i++)samples[i]*=gain;return samples;}
 
 function create(ctx,destination){
- let g=null,connected=false,quietAt=0,last=null;
+ const roll=Bank.dice(2707);let g=null,connected=false,quietAt=0,last=null,creakAt=0,turn=0;
  function build(){
   const sources=[],gain=(to,value=0)=>{const n=ctx.createGain();n.gain.value=value;n.connect(to);return n;};
   const filter=(type,frequency,q,to)=>{const f=ctx.createBiquadFilter();f.type=type;f.frequency.value=frequency;f.Q.value=q;f.connect(to);return f;};
@@ -40,12 +42,15 @@ function create(ctx,destination){
   const water=gain(output),waterTone=filter('lowpass',1500,.6,water);
   const knock=gain(output),knockTone=filter('lowpass',210,1.4,knock);
   const scrape=gain(output),scrapeTone=filter('bandpass',760,1.1,scrape);
-  loop(rough(22050),22050,ropeTone,waterTone,knockTone,scrapeTone);
+  // Sand and gravel under a keel: broad, dull and grinding.
+  const sand=gain(output),sandTone=filter('lowpass',520,.7,filter('highpass',70,.6,sand));
+  loop(rough(22050),22050,ropeTone,waterTone,knockTone,scrapeTone,sandTone);
   const body=gain(output),bodyTone=tone('sine',74,body),clank=gain(output);
   tone('triangle',412,clank);tone('triangle',1033,clank);
   // Rubber on a wet hull: a tone that sticks and slips, never quite steady.
   const squeak=gain(output),rubber=tone('sawtooth',520,filter('bandpass',760,3.2,squeak)),wobble=gain(rubber.detune,170);tone('sine',11.3,wobble);
-  return {output,rattle,links,motor,hum,rope,ropeTone,water,waterTone,knock,knockTone,scrape,scrapeTone,body,bodyTone,clank,squeak,rubber,sources};
+  const chain2=new Bank.Bed(ctx,'kaede',output);
+  return {chain2,output,rattle,links,motor,hum,rope,ropeTone,water,waterTone,knock,knockTone,scrape,scrapeTone,sand,sandTone,body,bodyTone,clank,squeak,rubber,sources};
  }
  const to=(param,value,seconds,t=ctx.currentTime)=>param.setTargetAtTime(value,t,seconds);
  function hit(param,strength,rise,fall,t=ctx.currentTime){param.cancelScheduledValues(t);to(param,strength,rise,t);to(param,0,fall,t+rise*4);}
@@ -53,8 +58,10 @@ function create(ctx,destination){
  function listen(s){
   const a=s.gear?.anchor,t=s.touch,k=a&&globalThis.SailingGear?.ANCHOR[s.boatId],ground=s.ground||{};
   const water=a?.fall!=null&&globalThis.SailPhysics?a.fall>globalThis.SailPhysics.bodyPoint(s,globalThis.SailingGear.bowPoint(globalThis.SailPhysics.configFor(s))).z:null;
-  const landed=a&&a.fall==null;
-  return {boat:s.boatId,time:number(s.time),run:number(a?.run),chain:a?clamp((number(k?.chain)-number(a.rode))/2+.5,0,1):0,out:!!a,water,landed,
+ const landed=a&&a.fall==null;
+  // Aground: how much of her weight the bed carries, and how fast she drags over it.
+  const bed=ground.contact&&ground.point?.bedHeight!=null&&!ground.dockId&&(!s.tow||s.tow.off)?clamp(number(ground.peak)/(9.81*(globalThis.SailPhysics?.configFor(s).mass||1e3))*4,.25,1):0;
+  return {bed,going:Math.hypot(number(s.vx),number(s.vy)),boat:s.boatId,time:number(s.time),run:number(a?.run),chain:a?clamp((number(k?.chain)-number(a.rode))/2+.5,0,1):0,out:!!a,water,landed,
    mass:number(k?.mass),heavy:number(k?.pull)>2000,touches:number(t?.n),blow:t?.last||null,
    rub:t&&Math.abs(number(s.time)-t.hull)<.1?clamp(number(t.slide),0,3):0,press:number(t?.load),fender:ground.fenders?number(ground.fenders.load):0,roll:number(ground.fenders?.slide)};
  }
@@ -63,39 +70,57 @@ function create(ctx,destination){
   if(!quietAt){to(g.output.gain,0,.06,t);quietAt=t+.5;}
   else if(t>=quietAt){g.output.disconnect();connected=false;quietAt=0;}
  }
- let heardAt=-9;
+ let heardAt=-9,groundAt=-9;
  function update(s,volume){
   const t=ctx.currentTime,on=clamp(number(volume),0,1),before=last,now=last=s?listen(s):null;
   if(!now||!on)return silence(t);
   const same=before&&before.boat===now.boat&&now.time>=before.time&&now.time-before.time<1;
   const running=Math.abs(now.run)>.05,splash=same&&before.water===false&&now.water===true,surfaced=same&&before.water===true&&now.water===false,landed=same&&before.water!==null&&now.landed&&!before.landed;
   const home=same&&before.out&&!now.out,struck=same&&now.touches>before.touches?now.blow:null;
-  if(running||splash||surfaced||landed||home||struck||now.rub||now.fender>40)heardAt=t;
+  const dragged=now.bed*clamp((now.going-.08)/1.5,0,1),aground=same&&now.bed&&!before.bed&&now.going>.35&&t-groundAt>.6;if(now.bed)groundAt=t;
+  if(running||splash||surfaced||landed||home||struck||now.rub||now.fender>40||dragged||aground)heardAt=t;
   if(t-heardAt>1.6)return silence(t);
   g??=build();
   if(!connected){g.output.gain.cancelScheduledValues(t);g.output.gain.setValueAtTime(0,t);g.output.connect(destination);connected=true;}
   quietAt=0;to(g.output.gain,on,.03);
   // Chain rattles over the roller; rope only whispers through the fairlead.
   const speed=Math.abs(now.run),size=clamp(.35+Math.cbrt(now.mass/20)*.45,.4,1);
-  to(g.rattle.gain,running?now.chain*size*clamp(speed/2.6,.15,1)*.85:0,running?.05:.09);
+  const clatter=running?now.chain*size*clamp(speed/2.6,.15,1):0,real=g.chain2.here&&clatter>0;
+  g.chain2.to(clatter*1.5,clamp(.74+.15*speed,.74,1.2),running?.05:.09,t);
+  to(g.rattle.gain,clatter*(real?.12:.85),running?.05:.09);
   to(g.links.playbackRate,clamp(.35+speed*.3,.35,1.5),.1);
   to(g.rope.gain,running?(1-now.chain)*clamp(speed/3,.1,1)*.32:0,.08);
   to(g.motor.gain,now.run<-.05&&now.heavy?.16:0,.1);to(g.hum.frequency,72+13*speed,.15);
-  if(splash){hit(g.water.gain,1.5*size,.012,.24,t);g.waterTone.frequency.cancelScheduledValues(t);g.waterTone.frequency.setValueAtTime(2600,t);to(g.waterTone.frequency,500,.18,t+.03);hit(g.knock.gain,.8*size,.008,.09,t);}
-  if(surfaced)hit(g.water.gain,.5*size,.04,.2,t);
+  if(splash){Bank.shot(ctx,size>.75?'plask-1':'plask-2',g.output,{gain:.75*size,rate:mix(1.2,.85,size)});hit(g.water.gain,1.5*size,.012,.24,t);g.waterTone.frequency.cancelScheduledValues(t);g.waterTone.frequency.setValueAtTime(2600,t);to(g.waterTone.frequency,500,.18,t+.03);hit(g.knock.gain,.8*size,.008,.09,t);}
+  if(now.out)for(const name of ['plask-1','plask-2','plask-3'])Bank.load(ctx,name);
+  if(surfaced){Bank.shot(ctx,'plask-3',g.output,{gain:.4*size,rate:.95});hit(g.water.gain,.5*size,.04,.2,t);}
   if(landed)hit(g.knock.gain,.5*size,.01,.12,t);
   if(home){hit(g.clank.gain,.22*size,.002,.05,t);hit(g.knock.gain,.7*size,.004,.05,t);}
   if(struck)strike(struck,t);
+  if(aground){const push=clamp(now.going/5,.12,1);for(const name of BLOWS)Bank.load(ctx,name);Bank.shot(ctx,BLOWS[Math.floor(roll()*BLOWS.length)],g.output,{gain:1.1*push,rate:mix(.55,.65,roll())});hit(g.knock.gain,3.4*push,.012,.16,t);}
+  to(g.sand.gain,2.6*Math.sqrt(dragged)*now.bed,dragged?.05:.15);
+  to(g.sandTone.frequency,clamp(300+230*now.going,300,1500),.1);
   // The hull rubs with a harsh, dry noise. Fenders only creak.
   to(g.scrape.gain,now.rub>.03?clamp(now.rub/.8,0,1)*clamp(now.press/4,.15,1)*.8:0,.05);
   to(g.scrapeTone.frequency,560+500*clamp(now.rub,0,1.2),.1);
   const creak=now.fender>40?clamp(now.fender/9000,.08,1)*clamp(Math.abs(now.roll)/.25,.04,1):0;
-  to(g.squeak.gain,creak*.13,.07);to(g.rubber.frequency,380+260*clamp(now.fender/16000,0,1)+140*clamp(Math.abs(now.roll),0,1),.12);
+  to(g.squeak.gain,creak*.10,.07);
+  // Wood and rubber working against each other, never twice alike.
+  if(creak>.03){for(const name of CREAKS)Bank.load(ctx,name);if(t>creakAt){if(creakAt)Bank.shot(ctx,CREAKS[roll()<.5?0:1],g.output,{gain:clamp(.10+.55*creak,0,.5)*mix(.6,1,roll()),rate:mix(.82,1.12,roll()),pan:mix(-.4,.4,roll())});creakAt=t+mix(1.8,6.5,roll());}}
+  to(g.rubber.frequency,380+260*clamp(now.fender/16000,0,1)+140*clamp(Math.abs(now.roll),0,1),.12);
  }
  // A blow: dull and long from a heavy hull, sharp from a light one. Against
  // fenders there is only the push of air and rubber.
  function strike(blow,t){
   const force=clamp(Math.sqrt(number(blow.energy)/9000),.05,1);
+  for(const name of BLOWS)Bank.load(ctx,name);turn=(turn+1+Math.floor(roll()*3))%BLOWS.length;
+  const weight=clamp(Math.cbrt(number(blow.mass)/9000),.2,1.5),rubber=blow.soft||last?.boat==='rib'||blow.material==='tube'||blow.material==='rubber';
+  // The rig rings, and a buoy is a hollow drum.
+  const rig=/^(mast|boom|sprit|arch|windscreen)$/.test(blow.part||''),hollow=blow.material==='plastic'||blow.against==='buoy';
+  if(rig)hit(g.clank.gain,.30*force+.03,.002,.09,t);
+  // A light hull answers high and short, a heavy one low. Rubber only thuds.
+  Bank.shot(ctx,BLOWS[turn],g.output,{gain:(rubber?.45:rig||hollow?.60:1.15)*force,rate:clamp((rubber?.80:rig||hollow?1.45:1.16)/weight**.32,.70,1.60)*mix(.94,1.06,roll()),pan:mix(-.25,.25,roll())});
+  if(rig||hollow)return;
   if(blow.soft){hit(g.knock.gain,.35*force,.03,.12,t);hit(g.squeak.gain,.10*force+.02,.03,.16,t);return;}
   const heavy=clamp(Math.cbrt(number(blow.mass)/9000),.2,1.5);
   g.bodyTone.frequency.cancelScheduledValues(t);g.bodyTone.frequency.setValueAtTime(105/heavy**.5,t);to(g.bodyTone.frequency,52/heavy**.4,.07,t);

@@ -797,6 +797,7 @@ body.clear-view #hud .course-card{display:none}
 /* The optional line that tells how fast the pictures come. */
 .brand .performance-meter{display:block;max-width:none;font-size:11px;letter-spacing:.2px;opacity:.95;white-space:nowrap;font-variant-numeric:tabular-nums}
 .brand .performance-meter[hidden]{display:none}
+.credits{margin:8px 0 0;font-size:10px;line-height:1.5;color:var(--muted)}.credits span{display:block;overflow-wrap:anywhere}.credits a{color:inherit;text-decoration-color:#bad2d544}
 /* The town on the plan in the panel. */
 .launch-plan .town{display:none}.launch-plan.street .town{display:inline}.launch-plan.street .slip :is(.water,.ground){display:none}
 .launch-plan .land{fill:#7f867a}.launch-plan .streets path{fill:none;stroke:#b9bdb6;stroke-linecap:round;stroke-linejoin:round}.launch-plan .houses{fill:#5c5148}.launch-plan .way{fill:none;stroke:#ffd257;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}

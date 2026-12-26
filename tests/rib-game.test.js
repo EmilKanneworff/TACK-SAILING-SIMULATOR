@@ -273,14 +273,15 @@ test('coming down on a wave she throws water out from her sides, and on flat wat
 test('the engines sound at the pitch of their revolutions, and are still when the game is', async ({ page }) => {
   await aboard(page);
   const heard = await page.evaluate(async () => {
+    await TackEngineVoice.ready(new OfflineAudioContext(1, 1, 22050), 'rib');
     const listen = async (rpm, load, volume) => {
       const rate = 22050, ctx = new OfflineAudioContext(1, rate * 2, rate), voice = TackOutboardAudio.create(ctx, ctx.destination);
       const state = t => ({ boatId: 'rib', time: t, vx: 0, vy: 0, motor: { engines: [0, 1].map(() => ({ rpm, load, wet: 1, gear: 1 })), slam: 0, wetArea: 4, horn: 0 } });
       for (let t = .01; t < 2; t += .1) ctx.suspend(t).then(() => { voice.update(state(t), volume); ctx.resume(); });
       const d = (await ctx.startRendering()).getChannelData(0).slice(rate);
       const power = f => { let a = 0, b = 0; for (let i = 0; i < d.length; i++) { const q = 2 * Math.PI * f * i / rate; a += d[i] * Math.cos(q); b += d[i] * Math.sin(q); } return Math.hypot(a, b) / d.length; };
-      // The strongest tone near the firing frequency: three strokes a turn.
-      const fire = rpm / 60 * 3; let best = 0, at = 0;
+      // The strongest tone near the firing frequency: a V8 fires four times a turn.
+      const fire = rpm / 60 * 4; let best = 0, at = 0;
       for (let f = fire * .7; f < fire * 1.3; f += .5) { const p = power(f); if (p > best) { best = p; at = f; } }
       return { rms: Math.sqrt(d.reduce((s, v) => s + v * v, 0) / d.length), pitch: at / fire };
     };

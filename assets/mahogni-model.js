@@ -473,7 +473,7 @@
       f.throttles[i].rotation.z=ease(f.throttles[i].rotation.z,1.02-.85*clamp(Math.abs(own.order??m.order??0),0,1),.08);f.gears[i].rotation.z=ease(f.gears[i].rotation.z,.72-.38*Math.sign(gear),.08);
     }
     for(const lamp of f.lamps)lamp.visible=!!m.lights;
-    if(!scene.isRemoteActor&&(s.time>f.meter.due||s.time<f.meter.due-1)){f.meter.due=s.time+.2;const rev=i=>Math.round((m.engines?.[i]?.rpm||0)/50)*50;f.meter.draw(Math.round(Math.hypot(s.vx||0,s.vy||0)*3.888)/2,rev(0),rev(1),rev(0)+rev(1)>300);}
+    if(!scene.isRemoteActor&&(s.time>f.meter.due||s.time<f.meter.due-1)){f.meter.due=s.time+.2;const rev=i=>Math.round((m.engines?.[i]?.shown||0)/50)*50;f.meter.draw(Math.round(Math.hypot(s.vx||0,s.vy||0)*3.888)/2,rev(0),rev(1),rev(0)+rev(1)>300);}
     pose(scene,f,s);
     f.effects.update(scene,s,dt,env);
   }

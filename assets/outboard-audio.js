@@ -1,21 +1,18 @@
-/* Sound of the fast motor craft: the RIB's two four-stroke outboards, the
- * jetski's one engine and its pump, or a pair of old V8s, the rush of a planing bottom and its slaps
- * against the waves. Synthesised without samples. Each engine is one
- * looped buffer whose playback rate follows its own revolutions, so two of
- * them beat against each other whenever they do not run quite alike.
+/* Sound of the fast motor craft: the RIB's two V8 outboards, the pair of old V8s
+ * in the wooden boat, and the jetski's engine and pump. The engines themselves
+ * are in engine-voice.js and what they do to the water in propeller-audio.js.
+ * Here are the pump, the hiss of a planing bottom, and the horn. Its slaps on the
+ * waves are in hull-audio.js with those of all the others.
  */
 (function(global){
 'use strict';
 const RATE=22050;
-// Cylinders, the revolutions the loop is made at, full speed, how high the tone
-// is, and how many times a turn the gears or the pump's blades sing.
+// The RIB sends her exhaust out through the hub, deep under water while she
+// runs. The old boat's pipes end at the waterline.
 const VOICES={
- rib:{seeds:[4711,8121],cylinders:6,base:2400,full:6000,pitch:1,sing:14.5,song:.010,level:1,breath:1},
- jetski:{seeds:[6007],cylinders:4,base:3200,full:8000,pitch:1.5,sing:8,song:.040,level:1.15,breath:1.35},
- // Two banks that never fire quite in turn: the ear hears a bank at a time,
- // and that is the slow beat of a V8. Her pipes end above the water.
- mahogni:{seeds:[3301,9473],cylinders:8,base:1200,full:4800,pitch:.80,sing:3.5,song:.004,level:1.1,breath:1.25,hollow:1.1,edge:.75,
-  strength:[1.30,.46,.54,1.38,.42,1.24,1.18,.50]}
+ rib:{engine:'rib',engines:2,full:6300,level:1},
+ jetski:{engine:'jet',engines:1,full:8000,level:.92,pump:true},
+ mahogni:{engine:'v8',engines:2,full:4800,level:1}
 };
 const clamp=(x,a=0,b=1)=>Math.max(a,Math.min(b,x)),number=x=>Number.isFinite(x)?x:0,mix=(a,b,t)=>a+(b-a)*t;
 const smooth=(a,b,x)=>{x=clamp((x-a)/(b-a));return x*x*(3-2*x);};
@@ -28,22 +25,6 @@ function level(samples,rms){
  for(let i=0;i<samples.length;i++)samples[i]=(samples[i]-mean)*gain;
  return samples;
 }
-// Sixteen working cycles. The exhaust goes out under the water, so each stroke
-// is a soft push with a gurgle behind it.
-function strokes(seed,{cylinders:CYLINDERS,base,pitch,strength=[1,.86,.97,1.07,.83,.95],hollow=1,edge=.50}){
- const cycles=16,cycle=Math.round(RATE*120/base),out=new Float32Array(cycle*cycles),noise=random(seed);
- const tail=Math.round(RATE*.045*hollow);
- for(let k=0;k<cycles*CYLINDERS;k++){
-  const at=Math.round((k+noise()*.035)*cycle/CYLINDERS),power=strength[k%CYLINDERS]*(1+noise()*.12);
-  let water=0;
-  for(let i=0;i<tail;i++){
-   const t=i/RATE,push=1-Math.exp(-t*2600);
-   water+=.30*(noise()-water);
-   out[(at+i+out.length)%out.length]+=power*push*(Math.exp(-t*120/hollow)*Math.sin(2*Math.PI*150*pitch*t)+edge*Math.exp(-t*190)*Math.sin(2*Math.PI*390*pitch*t+.6)+.55*Math.exp(-t*210)*water);
-  }
- }
- return level(out,.25);
-}
 function rush(){
  const out=new Float32Array(RATE*3),noise=random(5150);
  let low=0,slow=0;
@@ -53,76 +34,70 @@ function rush(){
  return level(out.subarray(0,out.length-Math.round(RATE*.1)).slice(),.25);
 }
 
-function create(ctx,destination){
- let graph=null,voices=null,connected=false,quietAt=0,slam=0,struckAt=-9;
+// water: where the sound of water goes, if it has a volume of its own.
+function create(ctx,destination,{water:sea=destination,around=destination}={}){
+ let graph=null,voices=null,boat=null,connected=false,quietAt=0;
  function build(){
   const sources=[],nodes=[];
   const gain=(to,value=0)=>{const g=ctx.createGain();g.gain.value=value;g.connect(to);nodes.push(g);return g;};
   const filter=(type,frequency,q,to,boost)=>{const f=ctx.createBiquadFilter();f.type=type;f.frequency.value=frequency;f.Q.value=q;if(boost)f.gain.value=boost;f.connect(to);nodes.push(f);return f;};
-  const pan=(to,value)=>{if(!ctx.createStereoPanner)return to;const p=ctx.createStereoPanner();p.pan.value=value;p.connect(to);nodes.push(p);return p;};
+  const pan=(to,value)=>{if(!value||!ctx.createStereoPanner)return to;const p=ctx.createStereoPanner();p.pan.value=value;p.connect(to);nodes.push(p);return p;};
   const loop=(samples,...to)=>{const buffer=ctx.createBuffer(1,samples.length,RATE);buffer.copyToChannel(samples,0);
    const node=ctx.createBufferSource();node.buffer=buffer;node.loop=true;for(const target of to)node.connect(target);node.start(0,0);sources.push(node);return node;};
   const tone=(type,frequency,to)=>{const o=ctx.createOscillator();o.type=type;o.frequency.value=frequency;o.connect(to);o.start();sources.push(o);return o;};
-  const output=ctx.createGain();output.gain.value=0;nodes.push(output);
-  const engines=voices.seeds.map((seed,i,all)=>{
-   const side=pan(output,all.length<2?0:i?.28:-.28),body=gain(side),lowpass=filter('lowpass',420,.6,body),hum=filter('peaking',118,1.1,lowpass,7),roar=gain(side),air=filter('bandpass',900,.7,roar),whine=gain(side);
-   return {body,hum,lowpass,roar,air,whine,motor:loop(strokes(seed,voices),hum,air),gears:tone('triangle',400,whine)};
+  const outlet=target=>{const g=ctx.createGain();g.gain.value=0;g.target=target;nodes.push(g);return g;},output=outlet(destination),wet=outlet(sea),call=outlet(around),outlets=[output,wet,call];
+  const engines=Array.from({length:voices.engines},(_,i)=>{
+   const seat=voices.engines<2?0:i?.28:-.28,engine=new global.TackEngineVoice.EngineVoice(ctx,pan(output,seat),voices.engine,i);
+   return {engine,prop:new global.TackPropAudio.PropVoice(ctx,pan(wet,seat),boat,engine,i)};
   });
-  const n=rush(),water=gain(output),waterTone=filter('bandpass',900,.45,water),thump=gain(output),thumpTone=filter('lowpass',150,1.6,thump),splash=gain(output),splashTone=filter('bandpass',2300,.5,splash);
-  loop(n,waterTone,thumpTone,splashTone);
-  const horn=gain(output),bell=filter('lowpass',1700,.9,horn),hornLow=tone('sawtooth',392,bell),hornHigh=tone('sawtooth',494,bell);
-  return {output,engines,water,waterTone,thump,splash,horn,hornLow,hornHigh,sources,nodes};
+  const n=rush(),water=gain(wet),waterTone=filter('bandpass',900,.45,water);
+  const noise=loop(n,waterTone);
+  // The pump's blades sing. When it draws air they howl, and the air hisses in.
+  let pump=null;
+  if(voices.pump){const sing=gain(output),body=filter('bandpass',900,1.1,sing),suck=gain(output),throat=filter('bandpass',1600,2.6,suck);noise.connect(throat);pump={sing,body,suck,throat,blades:tone('sawtooth',300,body),over:tone('triangle',600,body)};}
+  const horn=gain(call),bell=filter('lowpass',1700,.9,horn),hornLow=tone('sawtooth',392,bell),hornHigh=tone('sawtooth',494,bell);
+  return {outlets,engines,pump,water,waterTone,horn,hornLow,hornHigh,sources,nodes};
  }
- const to=(param,value,seconds,t=ctx.currentTime)=>param.setTargetAtTime(value,t,seconds);
+ const to=(param,value,seconds,t=ctx.currentTime)=>param.setTargetAtTime(value,t,seconds),ease=global.TackSoundBank.ease();
  // Fade out, then take the graph off the output so it costs nothing at all.
  function silence(t){
   if(!connected)return;
-  if(!quietAt){to(graph.output.gain,0,.05,t);quietAt=t+.4;}
-  else if(t>=quietAt){graph.output.disconnect();connected=false;quietAt=0;}
- }
- // The bottom meets a wave: a deep blow, and the water it throws falls after.
- function strike(t,force){
-  for(const [g,peak,rise,fall] of [[graph.thump.gain,1.5*force,.006,.075],[graph.splash.gain,.34*force,.03,.26]]){
-   g.cancelScheduledValues(t);to(g,peak,rise,t);to(g,0,fall,t+rise*4);
-  }
+  if(!quietAt){for(const o of graph.outlets)to(o.gain,0,.05,t);quietAt=t+.4;}
+  else if(t>=quietAt){for(const o of graph.outlets)o.disconnect();connected=false;quietAt=0;}
  }
  function update(state,volume){
   const t=ctx.currentTime,own=VOICES[state?.boatId],m=own?state.motor:null,on=clamp(number(volume));
-  if(!m?.engines||!on){slam=0;return silence(t);}
-  if(own!==voices){stop();voices=own;}
+  if(!m?.engines||!on)return silence(t);
+  if(own!==voices){stop();voices=own;boat=state.boatId;}
   graph??=build();
-  if(!connected){graph.output.gain.cancelScheduledValues(t);graph.output.gain.setValueAtTime(0,t);graph.output.connect(destination);connected=true;}
+  if(!connected){for(const o of graph.outlets){o.gain.cancelScheduledValues(t);o.gain.setValueAtTime(0,t);o.connect(o.target);}connected=true;}
   quietAt=0;
-  const g=graph,time=number(state.time),speed=Math.hypot(number(state.vx),number(state.vy));
-  to(g.output.gain,on,.08);
-  g.engines.forEach((voice,i)=>{
-   const e=m.engines[i],rpm=Math.max(300,number(e.rpm)),turns=rpm/voices.full,load=clamp(number(e.load)),free=1-clamp(number(e.wet??1));
-   const hunt=1+(1-smooth(.12,.35,turns))*(.013*Math.sin(time*(2.1+i*.4))+.008*Math.sin(time*5.7+i))+.0016*Math.sin(time*(.31+i*.17)+i*2);
-   to(voice.motor.playbackRate,rpm/voices.base*hunt,.05);
-   // The far engine is a little fainter, so the two never cancel out.
-   to(voice.body.gain,voices.level*(i?.72:1)*(mix(.33,.58,turns)+.24*load+.25*free*turns),.10);
-   to(voice.lowpass.frequency,voices.breath*(240+520*turns+900*load*turns+1500*free*turns),.10);
-   to(voice.hum.frequency,voices.pitch*mix(96,190,turns),.15);
-   to(voice.roar.gain,(.04+.42*turns*turns*(.35+.65*load))+.35*free*turns,.12);
-   to(voice.air.frequency,mix(420,1250,turns),.15);
-   to(voice.whine.gain,voices.song*smooth(.2,.8,turns)*(e.gear?1:.3)*(1-.6*free),.15);
-   to(voice.gears.frequency,rpm/60*voices.sing,.05);
+  const g=graph,speed=Math.hypot(number(state.vx),number(state.vy));
+  for(const o of g.outlets)to(o.gain,on,.08);
+  g.engines.forEach(({engine,prop},i)=>{
+   const e=m.engines[i],rpm=number(e.shown??e.rpm),wet=clamp(number(e.wet??1)),under=clamp(number(e.under??wet)),exhaust=e.exhaust,volume=voices.level*(i?.86:1);
+   // An engine with nothing to push races, but it does not roar as under load.
+   engine.update({rpm,load:number(e.load)*(e.gear===0?1:mix(.45,1,wet)),exhaust,cut:!!e.cut,volume},t);
+   prop.update({rpm,full:voices.full,gear:e.gear,under,wet,exhaust:number(exhaust??0),thrust:e.thrust,volume},t);
+   if(g.pump){
+    const p=g.pump,turns=clamp(rpm/voices.full,0,1.1),dry=(1-wet)*smooth(.16,.5,turns),note=rpm/60*7;
+    ease(p.blades.frequency,note,.03,t);ease(p.over.frequency,note*2.01,.03,t);ease(p.body.frequency,note*mix(1.1,1.9,dry),.05,t);
+    ease(p.sing.gain,(.020+.05*turns)*smooth(.15,.7,turns)+.17*dry*turns,.05,t);ease(p.suck.gain,.95*dry*turns,.045,t);ease(p.throat.frequency,mix(900,2700,turns),.06,t);
+   }
   });
   // Water along the bottom: nothing at rest, a hiss over the hump, and loud on
   // the plane. In the air it stops at once.
   const wet=smooth(.2,2.2,number(m.wetArea)),wanted=(.10*smooth(1,5,speed)+.62*smooth(5,27,speed))*wet;
-  to(g.water.gain,wanted,wanted?.09:.04);to(g.waterTone.frequency,520+38*speed,.2);
-  const hit=clamp(number(m.slam)/3.2,0,1.2);
-  if(hit>slam+.10&&hit>.14&&t-struckAt>.11){strike(t,hit);struckAt=t;}
-  slam=hit>slam?hit:slam*.86;
+  ease(g.water.gain,wanted,wanted?.09:.04,t);ease(g.waterTone.frequency,520+38*speed,.2,t);
   const horn=number(m.horn)>=1;
-  to(g.horn.gain,horn?.16:0,horn?.02:.05);to(g.hornLow.frequency,horn?392:380,.04);to(g.hornHigh.frequency,horn?494:480,.04);
+  ease(g.horn.gain,horn?.16:0,horn?.02:.05,t);ease(g.hornLow.frequency,horn?392:380,.04,t);ease(g.hornHigh.frequency,horn?494:480,.04,t);
  }
  function stop(){
   if(!graph)return;
+  for(const {engine,prop} of graph.engines){prop.stop();engine.stop();}
   for(const source of graph.sources)source.stop();
   for(const node of [...graph.sources,...graph.nodes])node.disconnect();
-  graph=null;connected=false;quietAt=0;slam=0;struckAt=-9;
+  graph=null;connected=false;quietAt=0;
  }
  return {update,stop};
 }
