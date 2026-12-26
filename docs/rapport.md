@@ -63,6 +63,10 @@ Sprøjt og spor i 20 knob vind. Til venstre før den sidste rettelse, til højre
 | Fendere | Gjorde ingen forskel | Stød blev regnet ens hele vejen rundt | En fender virker, hvor den hænger. Turbåden mod kajen i 2 knob: 131 kN uden og 45 kN med |
 | Besætning | Sad oven på spil, for højt eller frit i luften | Pladserne passede ikke til dækket | Nye stillinger på alle både, og AC-besætninger ved håndsving |
 | Færgen | Kasseformet, gyngede i havn og drejede forkert i bak | Lige linjer, bølger inde i havnen og fejl i rorets retning | Buet linje, skrå stævn, roligt havnevand og rettet styring |
+| Sammenstød | Hurtige både sejlede ind i kaj, bro, pæle og andre både, og nogle røg højt op i luften | Alt fast var tynde streger med en fjeder, og hver båd var én oval set fra oven | Kaj, dæk, pæle, sten, både og bil har nu deres egen form, og hele båden tæller: skrog, køl, ror, mast, bom, vinger og foils. Af 2.327 prøver kommer ingen mere end 34 cm ind i noget. Før var det over en halv meter i 706 af 2.335 |
+| Siddende fast | En båd uden motor kunne hænge ved en bro eller en kyst, til man startede forfra | Vinden kunne ikke trække hende fri, og ingen ombord gjorde noget | Besætningen skubber hende fri, og følgebåden trækker foilbådene. Med pålandsvind kom man fri i 8 af 36 prøver, nu i alle 36 |
+| Høje bølger ved kaj | Mast, bom og vinge blev trykket ned gennem stenene | Kajen kunne kun skubbe sidelæns på en mast, der lå ned | De hviler ovenpå og glider af. I 139 prøver med 11 både, 15 m/s vind og 1 meter bølger er det dybeste faldet fra 1,99 til 0,40 m (målt i de nye bølger) |
+| Skiff 49 i vendinger | Hun fik et spark på op til 4,5 m/s, hver gang de to skiftede side | Kroppene blev spejlet på ét billede midt i båden. De to vejer mere end båden, så den blev kastet den modsatte vej | De går ind, over og ud i én bevægelse. Det største ryk er 0,4 m/s |
 
 ## Femten forskelle fra virkeligheden
 
@@ -206,6 +210,8 @@ Bådene sejler anderledes nu. Derfor er disse test ændret med vilje:
 - **På siden:** en Laser, der ligger ned i 17 m/s, driver 3,5-4,5 m/s. Vandet bremser bom, sejl og dæk for lidt.
 - **Racerens sejl:** er bommen mere end ca. 60° ude, går den gennem vantet, som den også gjorde før. En rigtig båds storsejl ligger på vantet der. I 3 m/s med skødet halet helt hjem går fokkens agterkant op til 12 cm gennem salingshornet. Storsejlet er 1,3 m lavere end på en Melges 32 og derfor bredere i toppen for at få samme størrelse.
 - **Racer 32 på svær:** vender hun i store bølger, og går besætningen for tidligt ind fra rælingen, kan hun stadig gå i stå: målt i 4 af 12 vendinger i 10 m/s vind og en halv meter bølger. Sidder de ude, til hun drejer, er det 2 af 12, og med automatisk besætning ingen. Før blev fokken lagt over sammen med bommen, og så var der intet, der skubbede stævnen rundt. Nu holdes fokken bak, til hun er igennem vinden.
+- **Sammenstød:** to lette både kan kort være inde i hinanden ved høj fart. I 829 af 880 prøver er det under 10 cm. Værst er 37 cm i et kvart sekund, når en RIB rammer en jetski med 62 knob. I høje bølger kan et ror stikke op til 40 cm ind i en sten et øjeblik. Trailerens ramme er ikke hård fra siden.
+- **AC72 frontalt ind i noget med 13 knob:** stødet er 47 g i ét øjeblik. Vingen kan ikke tages ned.
 - Udstyrets mangler står i [udstyr.md](udstyr.md).
 
 ## Ikke kontrolleret
