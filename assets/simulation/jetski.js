@@ -47,7 +47,9 @@ function prepare(s,c,control,dt){
  // The rider feels the stern begin to go and gives with the bars, and does not
  // pull harder round than arms and knees can hold.
  const pull=Math.abs(s.omega||0)*Math.max(0,way)/9.81,q0=c.rider;
- m.ease=(1-(easy?.95:.85)*smooth(b.slipFrom,b.slipTo,slip)*smooth(5,10,way))*(1-.8*smooth(...q0.holds,pull));
+ // Arms give and take back smoothly, not from one moment to the next.
+ const grip=(1-(easy?.95:.85)*smooth(b.slipFrom,b.slipTo,slip)*smooth(5,10,way))*(1-.8*smooth(...q0.holds,pull));
+ m.ease=Number.isFinite(m.ease)?m.ease+(grip-m.ease)*(1-Math.exp(-dt/.12)):grip;
  // The bucket drops over the nozzle to stop and to go astern.
  m.bucket=move(m.bucket,e.order>.04?1:m.order<-.04?-1:0,dt/p.bucket);
  const wish=m.off?0:Math.abs(e.order)<.04?p.idle:mix(p.idle,p.limit*(m.order<0?.62:1),Math.abs(e.order));
