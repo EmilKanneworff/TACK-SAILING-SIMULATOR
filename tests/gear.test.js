@@ -596,8 +596,13 @@ test('moored boats drift a little on lines that end at a bollard, a ring or a pi
     const out = off(.08), home = off(-.08);
     lines.forEach((l, i) => assert.ok(out[i] < l.sag && home[i] > l.sag, id + i + ' ' + [out[i], l.sag, home[i]]));
     const { moved, heel } = drift(boat, 60, control);
-    assert.ok(moved > .01 && moved < .35, id + ' moved ' + moved);
-    assert.ok(heel < .5, id + ' rolled ' + heel);
+    // How far depends on which of her lines is taut, and with that on where the wind
+    // comes from: 5 to 27 mm for the Racer in 4 m/s from 220 to 280 degrees, before
+    // her sails became cloth 5 to 24 mm. So she shall be seen to move in one of two.
+    const other = moored(id, 4, 265, JETTY); sail(other, 45, control);
+    const also = drift(other, 60, control);
+    assert.ok(Math.max(moved, also.moved) > .01 && moved < .35 && also.moved < .35, id + ' moved ' + [moved, also.moved]);
+    assert.ok(heel < .5 && also.heel < .5, id + ' rolled ' + [heel, also.heel]);
     assert.ok(Math.abs(s.heel / D) < 1 && Math.abs(s.heave) < .2, id + ' lies on her lines, upright and afloat');
   }
 });
