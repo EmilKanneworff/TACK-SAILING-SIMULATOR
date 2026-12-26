@@ -16,12 +16,12 @@
     board:ICONS.foils,
     rudder:'<path d="M1 7h15l-1 4.5H1z"/><path class="live fill" style="transform-origin:18px 8px;transform:rotate(calc((1 - var(--v,1))*-88deg))" d="M16.7 7h3v13h-2.4z"/>'
   });
-  // How a press sets what has more than on and off. Three ways to try.
-  const WAY=clamp(+new URLSearchParams(location.search).get('trim')||1,1,3);
-  const STEPS={vang:[0,.25,.55,.8,1],traveller:[0,.5,1,-1,-.5]};
+  // What has more than on and off is set with a slider: a press on its number
+  // shows it, and another hides it (the owner chose this on 26 December).
+  const SLIDE={vang:1,traveller:1};
 
   class Trim{
-    constructor(menu){this.menu=menu;this.held=0;Object.assign(this,{id:'trim',letter:'G',dial:'trim',name:'Trim',words:'trimmenuen'});}
+    constructor(menu){this.menu=menu;Object.assign(this,{id:'trim',letter:'G',dial:'trim',name:'Trim',words:'trimmenuen'});}
     get panel(){return this.menu.panel;}
     // The traveller counts from the middle up towards the wind.
     windward(c){return -(Math.sign(c.s.boom)||1);}
@@ -32,39 +32,27 @@
       return LIST.filter(([,id])=>c.gear.has(id)).map(([n,id,short])=>{
         const t=tool(id),v=t.view(c),off=stop||(v.off&&!v.pressed?v.off:'');
         const point={n,id,name:short||t.name,icon:id,on:!!(v.pressed||v.lit),busy:!!v.busy,off,value:v.value??+!!v.pressed,text:v.full||v.state,run:()=>v.pressed?this.panel.turnOff(t):this.panel.press(t)};
-        if(STEPS[id]){
+        if(SLIDE[id]){
           const now=id==='vang'?c.g.vang:c.g.traveller*this.windward(c),mid=id==='traveller'&&Math.abs(now)<.04;
           Object.assign(point,{value:id==='vang'?now:Math.abs(now),figure:mid?'Midt':whole(100*Math.abs(now)),unit:mid?'':id==='vang'?'% stram':now>0?'% luv':'% læ',text:this.say(id,now),busy:Math.abs(now-this.share(c,id))>.02,run:()=>this.set(c,id)});
-          if(this.chosen===id)Object.assign(point,{hint:true,wait:WAY===2?t.name+': ↑ '+(id==='vang'?'strammer':'mod luv')+', ↓ '+(id==='vang'?'slækker':'mod læ')+'. Tryk '+n+' igen for at slutte':' '});
+          if(this.chosen===id)Object.assign(point,{hint:true,wait:' '});
         }else if(id==='board'||id==='rudder')point.figure=id==='board'?whole(100*c.g.board)+' %':'';
         return point;
       });
     }
-    set(c,id){
-      if(WAY>1){this.choose(this.chosen===id?null:id);return;}
-      // The next step from where it stands, and round again.
-      const list=STEPS[id],v=this.share(c,id),at=list.reduce((best,x,i)=>Math.abs(x-v)<Math.abs(list[best]-v)?i:best,0),next=list[(at+1)%list.length];
-      this.order(c,id,next);this.menu.say(tool(id).name+': '+this.say(id,next));
-    }
+    set(c,id){this.choose(this.chosen===id?null:id);}
     choose(id){
-      this.chosen=id;this.held=0;this.slide?.remove();this.slide=null;
-      if(!id||WAY!==3)return;
+      this.chosen=id;this.slide?.remove();this.slide=null;
+      if(!id)return;
       const c=this.panel.context(),low=id==='vang'?0:-100,input=make('input',{type:'range',class:'sheet-range',min:low,max:100,step:1,value:Math.round(100*this.share(c,id)),'aria-label':tool(id).name}),out=make('output',{});
       const [a,b]=id==='vang'?['Løs','Stram']:['Læ','Luv'],show=()=>{input.style.setProperty('--fill',(input.value-low)/(100-low)*100+'%');out.textContent=tool(id).name+': '+this.say(id,input.value/100);};
       input.oninput=()=>{this.order(this.panel.context(),id,input.value/100);show();};show();
       this.slide=make('div',{class:'menu-slide'},out,make('small',{},a),input,make('small',{},b));this.menu.dock.dock.append(this.slide);
     }
     shown(on){if(!on)this.choose(null);}
-    // While a thing is chosen the arrows work it, and the sheet rests.
-    key(event){
-      if(WAY!==2||!this.chosen)return false;
-      const way={ArrowUp:1,KeyW:1,ArrowDown:-1,KeyS:-1}[event.code];if(!way)return false;
-      if(!event.repeat){this.held=way;this.at=performance.now();addEventListener('keyup',up=>{if(up.code===event.code)this.held=0;},{once:true});}
-      return true;
-    }
     picture(c){return new Picture(this.menu,this,c);}
   }
-  Object.assign(Trim,{letter:'G',title:'Trim',help:'Åbner trimmenuen med et kort tryk. 1 slipper skøderne, 2 lægger bi, 3 er kickeren, 4 skødevognen og 5 bomsikringen. G eller Esc lukker den.'});
+  Object.assign(Trim,{letter:'G',title:'Trim',help:'Åbner trimmenuen med et kort tryk. 1 slipper skøderne, 2 lægger bi, 3 viser en skyder til kickeren, 4 en skyder til skødevognen, og 5 er bomsikringen. Tryk 3 eller 4 igen for at skjule skyderen. G eller Esc lukker menuen.'});
 
   // ---- The boat from behind ---------------------------------------------------
   // The angles are the boat's own: boom, twist and heel. Her width and the track
@@ -79,12 +67,11 @@
         +part('heaveTo','<path class="jib" d=""/>')+'<path class="sail" d=""/><path class="mast" d="M50 '+DECK+'V'+HEAD+'"/><path class="boom" d=""/>'
         +part('preventer','<path class="line" d=""/>')+part('vang','<path class="line" d=""/>')
         +part('traveller','<path class="rail" d="M36 '+(DECK-1.5)+'H64"/><rect x="-3" y="'+(DECK-4)+'" width="6" height="4" rx="1"/>')+part('release','<path class="line" d=""/>')+'</g>','åben top');
-      this.kind=kind;const find=q=>this.nodes[0].querySelector(q);this.turn=find('.heel');this.sail=find('.sail');this.boom=find('.boom');this.of=id=>find('[data-part='+id+']');this.last=0;
+      this.kind=kind;const find=q=>this.nodes[0].querySelector(q);this.turn=find('.heel');this.sail=find('.sail');this.boom=find('.boom');this.of=id=>find('[data-part='+id+']');
     }
     write(node,d){if(node&&node.getAttribute('d')!==d)node.setAttribute('d',d);}
     draw(c){
-      const {kind}=this,{s,g}=c,now=performance.now(),dt=Math.min(.1,(now-this.last)/1000);this.last=now;
-      if(kind.held&&kind.chosen){const id=kind.chosen;kind.order(c,id,kind.share(c,id)+kind.held*dt*.55);}
+      const {kind}=this,{s,g}=c,now=performance.now();
       const sail=s.sail?.main||{},angle=s.boom??0,side=Math.sign(angle)||1,twist=Math.abs(sail.twist??s.sail?.twist??c.model.baseTwist??.1),up=c.sail('main').level,flap=g.release?1:0;
       const out=v=>side*LONG*(1-.93*Math.pow(v,1.15))*Math.sin(Math.min(1.55,Math.abs(angle)+twist*v*v)+flap*.18*Math.sin(now/90+v*9)*v),f=x=>x.toFixed(1),Y=v=>BOOM-(BOOM-HEAD-3)*v*up;
       this.turn.setAttribute('transform','rotate('+f((s.heel||0)/DEG)+' 50 68)');

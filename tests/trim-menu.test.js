@@ -30,6 +30,7 @@ async function sail(page, boat, twa = 60) {
   await page.clock.runFor(700);
 }
 const press = async (page, key, wait = 300) => { await page.keyboard.press(key); await page.clock.runFor(wait); };
+const slide = async (page, value, wait) => { await page.locator('.menu-slide input').evaluate((e, v) => { e.value = v; e.dispatchEvent(new Event('input', { bubbles: true })); }, value); await page.clock.runFor(wait); };
 const dials = page => page.locator('#gearDials [data-point]').evaluateAll(list => list.map(e => e.dataset.point));
 const gear = page => page.evaluate(() => { const { vang, traveller, release, heaveTo, preventer } = SailingGear.read(SAILING_GAME.state); return { vang, traveller, release: !!release, heaveTo: !!heaveTo.on, preventer: !!preventer.on }; });
 
@@ -63,17 +64,29 @@ test('the numbers work the gear, and the ring shows what the boat has done', asy
   await sail(page, 'yacht');
   await press(page, 'KeyG');
   const twist = async () => parseInt(await page.locator('.ring-sum .dial-figure').innerText(), 10), open = await twist();
-  await press(page, 'Digit3', 100);await press(page, 'Digit3', 3500);
+  // 3 shows the kicker's slider, and the slider sets it.
+  await press(page, 'Digit3', 100);
+  await expect(page.locator('.menu-slide output')).toHaveText(/^Kicker: /);
+  await expect(page.locator('.menu-slide small')).toHaveText(['Løs', 'Stram']);
+  await slide(page, 100, 3500);
   expect((await gear(page)).vang).toBeCloseTo(1, 1);
+  await expect(page.locator('.menu-slide output')).toHaveText('Kicker: Helt stram');
   expect(await twist()).toBeLessThan(open);
+  await press(page, 'Digit3', 100);
+  await expect(page.locator('.menu-slide')).toHaveCount(0);
   await press(page, 'Digit1', 1500);
   expect((await gear(page)).release).toBe(true);
   await press(page, 'Digit1', 800);
   expect((await gear(page)).release).toBe(false);
-  // The first notch of the traveller is up to windward, on either tack.
-  await press(page, 'Digit4', 3000);
+  // The traveller's slider counts up towards the wind, on either tack.
+  await press(page, 'Digit4', 100);
+  await expect(page.locator('.menu-slide small')).toHaveText(['Læ', 'Luv']);
+  await slide(page, 60, 3000);
   const { traveller } = await gear(page), side = await page.evaluate(() => Math.sign(SAILING_GAME.state.boom));
   expect(traveller * side).toBeLessThan(-.3);
+  // Closing the menu takes the slider with it.
+  await press(page, 'KeyG');
+  await expect(page.locator('.menu-slide')).toHaveCount(0);
 });
 
 test('what cannot be used says why', async ({ page }) => {

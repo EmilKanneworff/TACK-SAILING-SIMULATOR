@@ -20,3 +20,5 @@
 /* On its side a phone has the chart in the corner. The ring stands beside it. */
 @media(pointer:coarse) and (max-height:480px) and (orientation:landscape){.menu-ring{right:214px;width:116px}}
 @media(pointer:coarse) and (max-height:360px) and (orientation:landscape){.menu-ring{width:100px}}
+/* On a narrow screen the tip at the foot of the sea keeps left of the ring. */
+@media(max-width:850px){body:has(.menu-ring:not([hidden])) #coach{max-width:calc(100vw - 236px)}}
