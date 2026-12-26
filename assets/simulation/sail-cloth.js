@@ -122,7 +122,7 @@ function cutOf(c,name='main'){
 const laserCut=c=>({name:'main',S:SETUP,x:c.mastX,y:c.boomY,luff:c.sailLuff,rate:RATE,heights:HEIGHT,psi:bent,drop:1,width:v=>widthOf(c,v),tall:j=>(j?1:.5)*(c.sailLuff/ROWS),
  boom:true,battens:[3,6,9],strut:false,push:1.96,turn:7.9,induced:c.sailInducedCD});
 const spaced=heights=>j=>.5*(heights[j+1]-heights[Math.max(0,j-1)]);
-const SWEEP=.45;      // m that the Racer's spreaders point aft, so the leech of a hard-sheeted jib goes clear of them (estimate)
+const SWEEP=.60;      // m that the Racer's spreaders point aft, straight above her chainplates, so the leech of a jib goes clear of them (estimate)
 const shroudOf=c=>{
  const deck=c.deckY,spreader=.53*c.mastTop,top=c.jibHeadY,bends=y=>((y-c.boomY)/c.sailLuff)**2;
  return {x:c.mastX,deck,spreader,top,aft:[.60,SWEEP],out:[.43*c.beam,.36*c.beam],follow:[bends(spreader),bends(top)],
@@ -140,7 +140,11 @@ function mainCut(c){
 }
 function jibCut(c){
  const luff=c.jibHeadY-c.jibTackY,gap=spaced(HEIGHT),S={...RACER_JIB,rake:Math.atan((c.jibTackX-c.jibHeadX)/luff)};
- return {name:'jib',S,x:c.jibTackX,y:c.jibTackY,luff,rate:480,heights:HEIGHT,psi:v=>4*v*(1-v),drop:0,width:v=>c.jibFoot*(1-v),tall:j=>gap(j)*luff,
+ // ORC's class certificate for the Melges 32 (176M32, 2019) measures the jib from the
+ // luff to the leech: 3.53 m at the clew, 2.77, 1.94 and 1.04 m at the quarters. A
+ // straight leech would give 2.65, 1.77 and .88 m, and a jib 5 % too small.
+ const round=.18;
+ return {name:'jib',S,x:c.jibTackX,y:c.jibTackY,luff,rate:480,heights:HEIGHT,psi:v=>4*v*(1-v),drop:0,width:v=>c.jibFoot*(1-v)*(1+round*v),tall:j=>gap(j)*luff,
   boom:false,battens:[3,6,9],strut:false,push:0,turn:0,induced:c.sailInducedCD*c.jibArea/c.sailArea,span:SPAN(c)};
 }
 // The height that her sails spread their wake over, from the induced drag of the whole rig.
