@@ -7652,6 +7652,7 @@ function updateRenderBudget(seconds,active){
   }
   if(personal.meter)showMeter();
 }
+const MAX_DEBT=1;
 function frame(now){
   if(crashed)return;requestAnimationFrame(frame);
   const seconds=lastFrame?Math.max(0,(now-lastFrame)/1000):1/60,elapsed=Math.min(seconds,.12);
@@ -7675,6 +7676,15 @@ function frame(now){
     // Keep elapsed simulation time even after a stalled render. Bound each
     // burst so controls and the browser event loop can still run.
     acc+=seconds;
+    // But never more than a second of it. A processor too slow for the
+    // physics would otherwise fall ever further behind and, once free, race
+    // through what it owes. Sailing alone, the boat goes a little slower
+    // instead; a race clock is moved on by what was let go, as over a pause.
+    if(acc>MAX_DEBT&&!multiplayer){
+      const dropped=acc-MAX_DEBT;acc=MAX_DEBT;
+      if(mode==='course'&&course.phase!=='preview'&&!course.finished)
+        for(const k of ['gunAtMs','countdownAtMs','_clockMs','startedAtMs'])if(Number.isFinite(course[k]))course[k]+=dropped*1000;
+    }
     const physicsStart=performance.now(),deadline=physicsStart+13;
     for(let steps=0;acc+1e-12>=Sim.fixedDt&&steps<16&&!paused;steps++){
       fixedStep(now-(acc-Sim.fixedDt)*1000);acc=Math.max(0,acc-Sim.fixedDt);
