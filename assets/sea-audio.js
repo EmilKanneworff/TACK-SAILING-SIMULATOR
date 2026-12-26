@@ -12,7 +12,7 @@ const Bank=global.TackSoundBank,Knob=Bank.Knob,GROUPS=['motor','vand','vind','om
 const clamp=(x,a=0,b=1)=>Math.max(a,Math.min(b,x)),number=x=>Number.isFinite(x)?x:0,mix=(a,b,t)=>a+(b-a)*t;
 const smooth=(a,b,x)=>{x=clamp((x-a)/(b-a));return x*x*(3-2*x);};
 // Where the camera follows each boat from, in metres. There she sounds as she is.
-const NEAR={racer:12.5,dinghy:28,yacht:34,ac75:49,ac72:74,windsurfer:10,ferry:28,rib:15.5,jetski:7.5,mahogni:14.6};
+const NEAR={laser:12.5,dinghy:28,yacht:34,ac75:49,ac72:74,windsurfer:10,ferry:28,rib:15.5,jetski:7.5,mahogni:14.6};
 const LEVEL=.38;
 // A straight line up to `knee`, and from there a bend that never reaches 1.
 function ceiling(reach,knee=.80){
@@ -86,7 +86,7 @@ class SeaAudio{
   const sails=due('sail',.045),water=due('hull',.045),place=due('place',.2);
   if(due('listen',.09)){this.listen(s,t);const levels=this.game.mix?.();if(levels)for(const name of GROUPS)this.knob[name].to(number(levels[name]??1),.06,t);}
   const noise=this.source,env=this.game.env();
-  this.sail??=global.TackSailAudio.create(c,this.group.vind,{noise,breeze:this.breeze});if(sails)this.sail.update(s,on);
+  this.sail??=global.TackSailAudio.create(c,this.group.vind,{noise,breeze:this.breeze});this.sail.feel(s);if(sails)this.sail.update(s,on);
   this.hull??=global.TackHullAudio.create(c,this.wake,{noise});this.hull.feel(s);if(water)this.hull.update(s,on,env.waveHeight);
   this.place??=global.TackPlaceAudio.create(c,this.group.omgivelser,{noise});if(place)this.place.update(s,on,env,this.game.rain(s));
   // The car has its own way to the ears.
@@ -109,6 +109,6 @@ class SeaAudio{
   this.gear??=global.TackGearAudio?.create(c,around);this.gear?.update(s,on);
  }
 }
-SeaAudio.GROUPS=GROUPS;SeaAudio.ceiling=ceiling;
+SeaAudio.GROUPS=GROUPS;SeaAudio.NEAR=NEAR;SeaAudio.ceiling=ceiling;
 global.TackSeaAudio=SeaAudio;
 })(globalThis);
