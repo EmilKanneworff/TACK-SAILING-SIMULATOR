@@ -205,12 +205,18 @@ test('the wave trial starts offshore with an active cockpit and movable crew', a
  expect(before.crew).toHaveLength(4);
  await page.keyboard.press('3');
  await page.waitForFunction(() => SAILING_GAME.state.crewPoseBlend > 2.55);
+ // They walk there, and within a few seconds they sit where their weight is.
+ await page.waitForFunction(() => {
+  const {state,scene} = SAILING_GAME, weights = state.crewJoints.members;
+  return [scene.person, ...scene.racingCrew.map(member => member.person)].every((person,i) => Math.abs(person.head.position.z-weights[i].head.z) < .1);
+ }, null, {timeout: 20000});
  const after = await page.evaluate(() => {
   const {scene} = SAILING_GAME;
   return [scene.person, ...scene.racingCrew.map(member => member.person)].map(person => person.head.position.z);
  });
  // The skipper stays by the wheel. The other three move to the rail.
  expect(after.filter((z,i) => Math.abs(z-before.crew[i]) > .1)).toHaveLength(3);
+ expect(after.filter(z => z < -1.7)).toHaveLength(3);
  await page.click('#preferencesButton');
  await page.keyboard.press('Escape');
  await page.click('#settingsButton');
