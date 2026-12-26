@@ -744,6 +744,11 @@ function barShape(b,p,shape,margin,one,df,dr,mate=null){
    if(shape.open&&(shape.open[i]||shape.open[i?i-1:shape.n-1]))continue;
    if(toBar(BF[i],BR[i])-p.r<margin&&(F1-F2)**2+(R1-R2)**2>.01)offer(DIST-p.r,CF,CR,CU,NF,NR,0);
   }
+  // The mast of a boat on her side comes down across a jetty and rests on it.
+  if(p.part==='mast'&&found&&!shape.capped&&shape.high<2){
+   const over=shape.high-b.z-Math.min(U1,U2)+p.r;let least=0;for(let i=0;i<found;i++)least=Math.min(least,cand[i].gap);
+   if(over>0&&over<Math.min(.35,-least))for(let i=0;i<found;i++){const q=cand[i];if(q.gap<-.02){q.gap=b.z+q.u-p.r-shape.high;q.nf=0;q.nr=0;q.nu=1;}}
+  }
  }
  if(found)choose(b,mate,shape,p.part,margin,p.soft||one,shape.matter,p);
 }

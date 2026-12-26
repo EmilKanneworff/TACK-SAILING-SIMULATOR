@@ -1513,7 +1513,7 @@ function updateCrew(s,controls,env,dt,sail){
  // from the middle to full hiking, and a tack in the time it takes to cross.
  if(automatic)s.crewEase=(s.crewEase??poseTarget)+(poseTarget-(s.crewEase??poseTarget))*-Math.expm1(-dt/.18);
  else s.crewEase=null;
- crewMotion(s,'crewPoseBlend','crewPoseVelocity',automatic?s.crewEase:poseTarget,automatic?2.4:inward?c.crewPoseReturnRate:c.crewPoseRate,
+ crewMotion(s,'crewPoseBlend','crewPoseVelocity',automatic?s.crewEase:poseTarget,c.wings?root.SailingSkiff.pace(s.crewPoseBlend??1,inward):automatic?2.4:inward?c.crewPoseReturnRate:c.crewPoseRate,
   automatic?9:inward?c.crewPoseReturnAcceleration:c.crewPoseAcceleration,automatic?.13:inward?c.crewPoseReturnResponse:c.crewPoseResponse,dt);
  crewMotion(s,'crewSideBlend','crewSideVelocity',s.crewSide,automatic?Math.min(2.15,c.crewCrossRate??2.15):c.crewSideRate,
   automatic?9:c.crewSideAcceleration,automatic?.14:c.crewSideResponse,dt);

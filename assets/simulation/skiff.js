@@ -114,7 +114,12 @@ const CREW=[{r:-.30,y:.55,lean:-.14,foot:.06,sole:.20,turn:.80,step:.18},{r:1.16
 // How far out each is at a stance of 1 to 3: 0 inside, 1 on the wing, 2 on the wire.
 const placeOf=(crew,degree)=>crew?clamp((degree-1)*2,0,2):clamp(degree-1,0,1)+clamp((degree-2)*1,0,1);
 const point=(x,y,z)=>({x,y,z});
-const ease=u=>u*u*u*(u*(u*6-15)+10);
+// They go from place to place in one movement, without a stop on the wing.
+const ease=u=>mix(u,u*u*(3-2*u),.6);
+// From the wing inwards both are on the move over most of the way, and the order
+// runs slower there: it is a good second from the wire to the middle of the hull.
+const pace=(degree,inward)=>mix(PACE[0],PACE[1],smooth(1.9,2.3,degree))*(inward?1:.9);
+const PACE=[1.3,2.6];
 // The boots leave the cockpit floor for the rail by way of the wing.
 function member(p,index,degree,side,motion){
  const B=boats(),crew=index===1,seats=crew?CREW:HELM,sg=clamp(side,-1,1),off=1-Math.abs(sg);
@@ -232,5 +237,5 @@ function balance(s,c,sail,ordered,automatic,dt){
  s.crewSpill=(s.crewSpill??0)+(over-(s.crewSpill??0))*-Math.expm1(-dt/(over>(s.crewSpill??0)?.25:1.4));
  return degree;
 }
-root.SailingSkiff={config,WINGS,RAIL,floats,inWater,pose,balance,helped,leverAt,degreeFor};
+root.SailingSkiff={config,WINGS,RAIL,floats,inWater,pose,balance,helped,leverAt,degreeFor,pace};
 });
