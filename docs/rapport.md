@@ -193,7 +193,8 @@ Bådene sejler anderledes nu. Derfor er disse test ændret med vilje:
 - Racerens sejl er nu dug med vægt. Derfor må fokken være et kvart sekund om at krydse dækket, når den slippes, og bommen får fire sekunder til at komme over, når vinden springer hen over hækken. De tegnede sejls størrelse måles på dugen og skal passe inden for 3 %.
 - Virkningen af bomnedhal og skødevogn prøves for Racer 32 på halvvind. På 60° vender fokken vinden så meget, at storsejlet hænger løst.
 - Racerens løse storsejl må stadig have lidt vind i sig, fordi fokken drejer den. Til gengæld må der højst være 5 % af trækket tilbage mod 16 % før.
-- En fortøjet båd skal rokke synligt i mindst en af to vindretninger, for hvilken line der er stram, afhænger af vindens retning.
+- Racer 32 må være 12,5 % under målebrevet i 6 knob vind ved 60° i stedet for 12 %. Med dug sender fokken luften ned på storsejlet, og hun sejler 5,92 knob mod 6,75. Med de gamle sejl sejlede hun 6,34. Ejeren godkendte det den 26. december 2026.
+- En gennaker skifter først side, når vinden har været klart på den anden side i over et halvt sekund. Før vippede den frem og tilbage et øjeblik, når en let båd rullede i bølgerne, også i den udgivne version. På "let" tager besætningen gennakeren ned, når båden bliver lagt ned igen og igen, også selvom hun rejser sig et øjeblik mellem bølgerne.
 - Laserens surf måles mod hendes egen vægt på bølgens skråning. Den gamle grænse hvilede på et for hårdt skub.
 - Beskeden om vind fra broen prøves med turbåden i 18 m/s. AC75 rører altid bunden først på det sted.
 
