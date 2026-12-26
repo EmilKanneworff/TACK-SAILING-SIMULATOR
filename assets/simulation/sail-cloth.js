@@ -60,7 +60,8 @@ const SETUP={
  boomSpring:2800,    // N/m up at the clew with the kicker at .6 m, from the bending of the boom tube
  kicker:[-.4,-.15,.3], // m that the boom end can rise above level: hard, usual and slack kicker (estimate)
  sheetTop:[-.08,.3],  // m the sheet lets the end rise when hauled home, and more per radian it is eased (estimate, tuned on heel and polar)
- sheetDrop:0,        // m from the boom down to the traveller: the end lifts as the boom swings in from its sheet. 0: free 2 degrees in
+ sheetDrop:0,        // m from the boom down to the traveller, or 0: the sheet holds the end down only within 2 degrees of its length
+ traveller:0,        // m that its car goes out from the middle
  sheetTurn:120,      // 1/s2, how firmly the sheet stops the boom, over the boom's inertia (as in the shared sheet)
  sheetEnd:48000,     // N m, once the slack in it is out: rope and boom give a degree for 840 N m (estimate)
  sheetSpring:9000,   // N/m when the sheet itself holds the boom end down (estimate)
@@ -91,7 +92,7 @@ const RACER_MAIN={...SETUP,carry:1,most:35,
  cutTwist:5*DEG,rake:0,cutBend:.16,preBend:.12,
  mastTip:5500,       // N/m at the masthead, for a bend that grows with the height squared: .35 m in a fresh breeze
  mastMass:12,mastDamping:60,
- boomSpring:120e3,kicker:[-.30,-.05,.45],sheetTop:[-.36,1],sheetDrop:1.2,sheetEnd:600e3,sheetSpring:250e3,
+ boomSpring:120e3,kicker:[-.30,-.05,.45],sheetTop:[-.36,1],sheetDrop:1.2,traveller:.9,sheetEnd:600e3,sheetSpring:250e3,
  grip:.9,stallEdge:.30,stallLoad:.33}; // as the two above, tuned on polar, heel and helm
 const RACER_JIB={...SETUP,carry:1,most:35,
  cloth:.32,stretch:300e3,shear:20e3,narrow:2,slack:400,bend:.15,batten:12,crease:.3,
@@ -476,6 +477,14 @@ function folds(t,mast,h){
 }
 // How much higher the boom end lies than when it is amidships, square to the mast.
 const level=(n,ax)=>n.slope*(n.clewReach-ax);
+// The car of the traveller slides along under the boom, as far out as it goes. There
+// the sheet pulls straight down. Eased further it leads in to the car, and grows slack
+// as the boom swings in: then the end can rise, and what holds it pulls it inboard too.
+const seesaw={rise:0,turn:0};
+function sheetSlack({limit,car,drop,reach},beta){
+ const off=Math.max(0,reach*Math.sin(beta)-car),all=Math.max(0,reach*Math.sin(Math.min(PI/2,limit))-car),inside=beta<limit;
+ seesaw.rise=inside?(all*all-off*off)/(2*drop):0;seesaw.turn=inside?off*reach*Math.cos(beta)/drop:0;return seesaw;
+}
 // The boom end: a stiff boom on its gooseneck, the kicker, and the sheet.
 function boomEnd(t,line,h,luffX){
  const {px,py,pz,net:n,pins,cut}=t,{S}=cut,f=n.free[CLEW],h2=h*h,m=1/f,az=pz[CLEW];
@@ -485,11 +494,11 @@ function boomEnd(t,line,h,luffX){
  const over=ay-level(n,ax)-line.top;
  if(over>0){const pull=over/(f*(1+n.slope*n.slope)+1/(S.boomSpring*h2));ay-=f*pull;ax-=f*pull*n.slope;pins[9]-=pull;}
  let beta=Math.atan2(az,ax);const side=beta<0?-1:1,reach=beta;
- if(line.lift){
-  const slack=Math.max(0,line.limit-side*beta),far=ay-line.sheetTop-line.lift*slack;
+ if(line.drop){
+  const {rise,turn}=sheetSlack(line,side*beta),far=ay-line.sheetTop-rise;
   if(far>0){
-   const turn=slack&&line.swing===undefined?line.lift:0,give=turn*f/(n.clewReach*n.clewReach),pull=far/(f+turn*give+1/(S.sheetSpring*h2));
-   ay-=f*pull;beta-=side*give*pull;pins[8]-=pull;t.sheet+=turn*pull;
+   const lean=line.swing===undefined?turn:0,give=lean*f/(n.clewReach*n.clewReach),pull=far/(f+lean*give+1/(S.sheetSpring*h2));
+   ay-=f*pull;beta-=side*give*pull;pins[8]-=pull;t.sheet+=lean*pull;
   }
  }else if(line.taut&&ay>line.sheetTop){const pull=(ay-line.sheetTop)/(f+1/(S.sheetSpring*h2));ay-=f*pull;pins[8]-=pull;}
  const low=py[CLEW];
@@ -665,7 +674,7 @@ function strain(t,line){
  if(!line)return 0;
  const {net:n,cut,cut:{S}}=t;
  if(!cut.boom)return .5*t.tug*t.tug/S.sheetSpring;
- const up=t.py[CLEW]-cut.y,kicker=Math.max(0,up-level(n,cut.x-t.px[CLEW])-line.top),sheet=line.lift||line.taut?Math.max(0,up-line.sheetTop-line.lift*Math.max(0,line.limit-Math.abs(t.boom))):0;
+ const up=t.py[CLEW]-cut.y,kicker=Math.max(0,up-level(n,cut.x-t.px[CLEW])-line.top),sheet=line.drop?Math.max(0,up-line.sheetTop-sheetSlack(line,Math.abs(t.boom)).rise):line.taut?Math.max(0,up-line.sheetTop):0;
  return .5*(S.boomSpring*kicker*kicker+S.sheetSpring*sheet*sheet);
 }
 function energy(t,line){
@@ -866,7 +875,7 @@ function ropes(s,c,env,hands=0){
  const cp=Math.cos(s.pitch||0),side=Math.sign(s.boom)||1;
  return {limit,stopAt:stop,margin:Math.max(0,stop-limit),stop:S.sheetEnd,spring:S.sheetTurn*c.boomInertia,damping:15*c.boomInertia,
   taut:side*s.boom>=limit-2*DEG,top:kickerTop(S,g?.vang),sheetTop:S.sheetTop[0]+S.sheetTop[1]*Math.max(0,limit-c.boomMin),
-  lift:S.sheetDrop&&c.sailFoot*c.sailFoot*Math.sin(Math.min(PI/2,limit))/S.sheetDrop,
+  drop:S.sheetDrop,reach:c.sailFoot,car:S.traveller,
   gx:-G*Math.sin(s.pitch||0),gy:-G*cp*Math.cos(s.heel||0),gz:G*cp*Math.sin(s.heel||0),
   torque:hands+(g?gear.boomTorque(s,c):0),water:9};
 }
