@@ -402,6 +402,7 @@ and application hashes so results can be matched to this deliverable.
 .intro-layer .intro-wordmark h1{font-size:clamp(2rem,8vw,2.6rem);font-weight:800;line-height:1;margin:0;letter-spacing:-.025em}
 .intro-layer .intro-wordmark p{font-size:clamp(.65rem,2.7vw,.8rem);font-weight:600;line-height:1.3;letter-spacing:.23em;text-transform:uppercase;margin:0;color:#b4cbd8}
 .intro-actions{display:grid;gap:12px}
+.intro-layer .intro-continue{display:flex;width:100%;justify-content:center;min-height:54px;margin:0 0 12px;font-size:1.1rem;border-radius:14px;background:#d9efe9;color:#123c42;border:1px solid #208d82}.intro-layer .intro-continue[hidden]{display:none}
 .intro-layer .intro-actions .primary{justify-content:center;min-height:54px;margin:0;font-size:1.1rem;border:1px solid transparent;border-radius:14px}
 .intro-layer .intro-actions :is(#introCourse,#introLobby){background:#204b52;color:#f5f4ec;border-color:#4e7e80}
 .intro-difficulty{display:flex;flex-wrap:wrap;justify-content:space-between;gap:7px 14px;align-items:center;margin:0 0 16px;font-size:.9rem}
@@ -639,6 +640,7 @@ body:not(.craft-mode) .craft-help,.craft-mode #help .modal>:not(.close,.craft-he
       <select id="introDifficulty" aria-describedby="introDifficultyHelp"><option value="easy">Let</option><option value="hard" selected>Svær</option></select>
       <small id="introDifficultyHelp"></small>
     </div>
+    <button id="continueVoyage" class="primary intro-continue" type="button" hidden>Fortsæt, hvor du slap</button>
     <div class="intro-actions">
       <button id="startButton" class="primary" type="button" disabled>Fri sejlads</button>
       <button id="introCourse" class="primary" type="button" disabled>Kapsejlads</button>
@@ -6213,7 +6215,24 @@ const heldButtons=new Map();
 let touchSteer=0,pendingTouchSteer=null,helmPointer=null,sheetPointer=null,spinCommand=false,spinType='spinnaker',sheetTarget=.62,track=[],lastTrack=-1,lastRenderAt=0,crashed=false;
 let crewRequest=null,crewOrder=-1;
 const heldHelm=new SailingHeldHelm(P),look=new SailingLook();
-let graphicsUnavailable=false;
+let graphicsUnavailable=false,graphicsReloadTimer=0,reloadingGraphics=false;
+// When the graphics card does not come back by itself, the game is saved and
+// the page loaded again, and she sails on from there. Twice in two minutes at
+// most: after that the player is asked to close other tabs first.
+function reloadGraphics(){
+  if(!graphicsUnavailable||crashed)return;
+  if(document.hidden){graphicsReloadTimer=setTimeout(reloadGraphics,1000);return;}
+  let tries=[];try{tries=JSON.parse(sessionStorage.getItem('tack.graphicsReload')||'[]').filter(t=>Date.now()-t<12e4);}catch{}
+  const status=$('graphicsStatus').firstElementChild;
+  globalThis.TackCrashLog?.record('graphics-lost','Grafikken kom ikke tilbage af sig selv inden for 5 sekunder',{reload:tries.length<2?'siden genindlæses':'opgivet'});
+  if(tries.length>=2){status.textContent='Grafikkortet svarer ikke. Luk andre faner eller programmer, og genindlæs siden.';return;}
+  try{sessionStorage.setItem('tack.graphicsReload',JSON.stringify([...tries,Date.now()]));}catch{}
+  status.textContent='Grafikken kom ikke tilbage. Siden genindlæses, og du sejler videre…';
+  if(started&&mode==='free')saveGame(false,true);
+  reloadingGraphics=true;
+  const url=new URL(location.href);if(started&&mode==='free')url.searchParams.set('fortsaet','');
+  setTimeout(()=>location.replace(url.href.replace('fortsaet=','fortsaet')),800);
+}
 const copyAtmosphere=a=>a?Object.fromEntries(Object.entries(a).map(([k,v])=>[k,Array.isArray(v)?v.slice():v])):a;
 const copyTree=v=>Array.isArray(v)?v.map(copyTree):v&&typeof v==='object'?Object.fromEntries(Object.entries(v).map(([k,n])=>[k,copyTree(n)])):v;
 const blendTree=(a,b,t)=>typeof b==='number'&&typeof a==='number'?lerp(a,b,t):Array.isArray(b)?b.map((v,j)=>blendTree(a?.[j],v,t)):b&&typeof b==='object'?Object.fromEntries(Object.entries(b).map(([k,v])=>[k,blendTree(a?.[k],v,t)])):b;
@@ -6232,6 +6251,7 @@ function blendScalars(a,b,t){
   return value;
 }
 function fatal(e){
+  if(gameRunning&&!crashed)saveGame(false,true);
   crashed=true;$('fatal').hidden=false;$('intro').hidden=true;
   const message=e&&e.message?e.message:String(e),shader=/shader/i.test(message);
   globalThis.TackCrashLog?.record('fatal',e instanceof Error?e:message,{running:gameRunning});
@@ -7030,7 +7050,7 @@ function bind(){
       if(!started)settingChanged();
     };
   }
-  window.addEventListener('pagehide',()=>{clearInput();if(weatherSaveTimer!==null)saveWeather();});
+  window.addEventListener('pagehide',()=>{clearInput();if(weatherSaveTimer!==null)saveWeather();if(gameRunning&&!crashed&&!reloadingGraphics)saveGame(true,true);});
   const chart=$('courseCard'),mapView=$('mapView');
   const chartToggle=$('expandChart');
   chartToggle.onclick=()=>{
@@ -7359,14 +7379,16 @@ function bind(){
     graphicsUnavailable=true;
     clearInput();
     $('graphicsStatus').hidden=false;
+    clearTimeout(graphicsReloadTimer);graphicsReloadTimer=setTimeout(reloadGraphics,5000);
   });
   $('sea').addEventListener('webglcontextrestored',()=>{
     world.gpuTiming=null;world.gpuMs=null;world.gpuAt=undefined;
     world.resize();
     world.hullWater.lastReflection=-Infinity;
     lastRenderAt=0;
-    graphicsUnavailable=false;
+    graphicsUnavailable=false;clearTimeout(graphicsReloadTimer);
     $('graphicsStatus').hidden=true;
+    $('graphicsStatus').firstElementChild.textContent='Gendanner grafikken…';
   });
   $('debugButton').onclick=()=>{closePanel('details');debug=true;$('debug').hidden=false;};
   $('selfTest').onclick=()=>showTests('testResults');$('detailsTests').onclick=()=>showTests('detailsTestResults');
@@ -7535,7 +7557,7 @@ function brokenNumber(s){
 function keepIfWhole(){
   const broken=brokenNumber(state);
   if(!broken){
-    if(state.time-lastGoodAt>=.5||state.time<lastGoodAt){lastGood={boatId:state.boatId,state:snapshot(state)};lastGoodAt=state.time;}
+    if(state.time-lastGoodAt>=.5||state.time<lastGoodAt){lastGood={boatId:state.boatId,state:snapshot(state)};lastGoodAt=state.time;saveGame();}
     return true;
   }
   restoreLastGood('Ugyldigt tal: '+broken);
@@ -7549,6 +7571,52 @@ function restoreLastGood(reason){
   else{lastGood=null;start(mode==='course'?'course':'free');}
   toast('Båden er sat tilbage efter en fejl i fysikken · se crashloggen',4);
   return true;
+}
+// The game is saved every ten seconds of free sailing alone. When the last
+// visit ended in a fault, a lost graphics card or a tab that closed without
+// saying goodbye, the start page offers to sail on from where she was.
+const RESUME_KEY='tack.resume.v1',RESUME_AGE=3*864e5,revision=document.querySelector('meta[name="fri-vind-revision"]')?.content||'lokal';
+let resumeSavedAt=-Infinity;
+function resumable(){
+  const fleet=globalThis.FriVindLobby?.fleet;
+  return started&&mode==='free'&&!fleet?.session&&!fleet?.inWorld&&!waveTrial&&!windTrial;
+}
+function saveGame(clean=false,force=false){
+  const now=performance.now();
+  if(!force&&now-resumeSavedAt<1e4)return;
+  resumeSavedAt=now;
+  try{
+    const whole=lastGood?.boatId===state.boatId?lastGood.state:state;
+    if(resumable()&&!whole.tow&&!brokenNumber(whole)){
+      settingsStorage?.setItem(RESUME_KEY,JSON.stringify({v:1,revision,at:Date.now(),clean,boat:whole.boatId,state:whole}));
+    }else if(clean&&started){
+      const saved=readResume();
+      if(saved&&!saved.clean)settingsStorage?.setItem(RESUME_KEY,JSON.stringify({...saved,clean:true}));
+    }
+  }catch(e){globalThis.TackCrashLog?.record('contained',e,{part:'gem spillet'});}
+}
+function readResume(){
+  try{
+    const r=JSON.parse(settingsStorage?.getItem(RESUME_KEY)||'null');
+    if(r?.v===1&&B.CONFIGS[r.boat]&&r.state?.boatId===r.boat&&Date.now()-r.at<RESUME_AGE&&!brokenNumber(r.state))return r;
+  }catch{}
+  return null;
+}
+function resumeGame(r){
+  if(env.boatId!==r.boat){env.boatId=r.boat;env.crewPose=2;}
+  if(launch)launch.past=true;
+  startView('free');
+  const at={x:r.state.x,y:r.state.y,theta:r.state.theta,vx:r.state.vx,vy:r.state.vy,crewSide:r.state.crewSide};
+  state=r.revision===revision?r.state:Sim.createBoat(r.boat,at,env);
+  lastGood=null;lastGoodAt=-Infinity;
+  bridge?.reset(state);look.reset();
+  sheetTarget=state.sheet;previous=snapshot(state);acc=0;track=[];lastTrack=-1;
+  if(world){world.lastTime=-1;world.cameraReady=false;}
+  $('sheetControl').value=String(Math.round(P.trimFromSheet(state.sheet,state)*100));
+  syncSettings();updateUI();
+  $('continueVoyage').hidden=true;
+  globalThis.TackCrashLog?.action('fortsæt',B.get(r.boat).name);
+  toast('Du sejler videre, hvor du slap',3);
 }
 function interpolate(alpha){
   const s={...state};for(const k of ['x','y','vx','vy','omega','heel','heelRate','rudder','sheet','boom','boomRate','crew','time','seaState','heave','heaveVelocity','pitch','pitchRate','crewPoseBlend','crewSideBlend','crewSideVelocity','crewForeAft','crewDuck','crewSwim','crewRight','crewFloat','cockpitWet','recovery'])if(typeof state[k]==='number'&&typeof previous[k]==='number')s[k]=lerp(previous[k],state[k],alpha);
@@ -8544,6 +8612,9 @@ try{
   $('trialIntro').hidden=!waveTrial&&!windTrial;
   if(windTrial)$('trialIntro').textContent='Sejl ud af læ ved Faaborg med 8,5 m/s fra nord';
   for(const id of ['startButton','introCourse','introLobby','beginRace'])$(id).disabled=false;
+  const saved=!waveTrial&&!windTrial?readResume():null;
+  if(saved&&new URLSearchParams(location.search).has('fortsaet')){history.replaceState(null,'',location.pathname+location.search.replace(/[?&]fortsaet(=[^&]*)?/,'').replace(/^&/,'?')+location.hash);queueMicrotask(()=>resumeGame(saved));}
+  else if(saved&&!saved.clean){$('continueVoyage').hidden=false;$('continueVoyage').textContent='Fortsæt, hvor du slap · '+B.get(saved.boat).name;$('continueVoyage').onclick=()=>resumeGame(saved);}
   $('loadingText').hidden=true;
   $('coach').hidden=true;
   // Read-only state inspection plus reusable pure numerical checks for development.
