@@ -96,7 +96,7 @@ test('the keys move the boom, pump, steer and let go', async ({ page }) => {
   expect(errors).toEqual([]);
 });
 
-test('space pumps, E leans, and on Svær W and S lift and lower the foil', async ({ page }) => {
+test('space pumps, E leans, and on Svær Shift with the arrows lifts and lowers the foil, while W and S stay the sail', async ({ page }) => {
   test.setTimeout(150000);
   const errors = await aboard(page), look = () => page.evaluate(() => { const m = SAILING_GAME.state.motor; return { pump: m.pump, bow: m.bow, ride: m.ride, order: m.order, foil: m.foil }; });
   await page.keyboard.down('Space');
@@ -110,10 +110,14 @@ test('space pumps, E leans, and on Svær W and S lift and lower the foil', async
   await page.evaluate(() => { const s = SAILING_GAME.state; s.vx = s.vy = 0; const pick = document.getElementById('difficulty'); pick.value = 'hard'; pick.onchange(); });
   await page.keyboard.press('KeyF'); await expect.poll(async () => (await look()).foil, wait).toBe(true);
   await page.keyboard.press('ArrowUp'); const before = await look();
-  await page.keyboard.down('KeyW'); await expect.poll(async () => (await look()).ride, wait).toBeGreaterThan(.9); await page.keyboard.up('KeyW');
+  await page.keyboard.down('Shift'); await page.keyboard.down('ArrowUp'); await expect.poll(async () => (await look()).ride, wait).toBeGreaterThan(.9); await page.keyboard.up('ArrowUp');
   // It is his feet, and not the sail.
   expect((await look()).order).toBeCloseTo(before.order, 1);
-  await page.keyboard.down('KeyS'); await expect.poll(async () => (await look()).ride, wait).toBeLessThan(.1); await page.keyboard.up('KeyS');
+  await page.keyboard.down('ArrowDown'); await expect.poll(async () => (await look()).ride, wait).toBeLessThan(.1); await page.keyboard.up('ArrowDown'); await page.keyboard.up('Shift');
+  // W and S are the sail, on the foil as well.
+  await page.keyboard.down('KeyS'); await expect.poll(async () => (await look()).order, wait).toBeLessThan(before.order - .2); await page.keyboard.up('KeyS');
+  const eased = (await look()).order;
+  await page.keyboard.down('KeyW'); await expect.poll(async () => (await look()).order, wait).toBeGreaterThan(eased + .2); await page.keyboard.up('KeyW');
   expect(errors).toEqual([]);
 });
 
