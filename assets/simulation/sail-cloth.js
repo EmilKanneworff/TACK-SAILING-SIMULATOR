@@ -34,9 +34,18 @@ const wrap=x=>Math.atan2(Math.sin(x),Math.cos(x));
 
 // ---- Net ------------------------------------------------------------------
 const ROWS=12,COLS=8,WIDE=COLS+1,HEAD=ROWS*WIDE,NODES=HEAD+1,CLEW=COLS,RATE=480;
-// The push of the air is found anew every so many small steps. It is the costly
-// part, and changes slowly beside the pull in the threads.
+// The push of the air is found anew every so many small steps. It changes slowly
+// beside the pull in the threads. The Racer's heavier cloth can wait longer: her sails
+// lie within .2 cm of where they lay with every second step. Asked only every fourth, a
+// mainsail that is let go in 15 m/s would flog a third harder; with every third it does not.
 const HOLD=2;
+// The Racer has two nets, so hers are reckoned with as few small steps as they bear:
+// seven in a sixtieth of a second. With four her cloth trembles and gives so much more
+// that she loses a tenth of her drive close-hauled. Threads on the bias and folds are
+// soft beside the rest, and are solved in four of the seven, 7/4 as hard. The bias needs
+// a little more, for the stiff threads undo some of it in between. So both sails lie
+// within 3 cm of where eight whole steps laid them, with the same drive within 1 in 100.
+const LEAN=420,EACH={every:1,bias:1,fold:1},OTHER={every:2,bias:2.1,fold:1.75};
 const SETUP={
  cloth:.20,          // kg/m2 with seams, battens and window (estimate; 3.8 oz Dacron alone is .16)
  air:.50,            // share of density x chord that has to move with the cloth (a stiff plate drags pi/4, short folds less)
@@ -119,7 +128,7 @@ function cutOf(c,name='main'){
  let all=cuts.get(c);if(!all)cuts.set(c,all={});
  return all[name]||(all[name]=name==='jib'?jibCut(c):c.id==='laser'?laserCut(c):mainCut(c));
 }
-const laserCut=c=>({name:'main',S:SETUP,x:c.mastX,y:c.boomY,luff:c.sailLuff,rate:RATE,heights:HEIGHT,psi:bent,drop:1,width:v=>widthOf(c,v),tall:j=>(j?1:.5)*(c.sailLuff/ROWS),
+const laserCut=c=>({name:'main',S:SETUP,x:c.mastX,y:c.boomY,luff:c.sailLuff,rate:RATE,hold:HOLD,soft:EACH,heights:HEIGHT,psi:bent,drop:1,width:v=>widthOf(c,v),tall:j=>(j?1:.5)*(c.sailLuff/ROWS),
  boom:true,battens:[3,6,9],strut:false,push:1.96,turn:7.9,induced:c.sailInducedCD});
 const spaced=heights=>j=>.5*(heights[j+1]-heights[Math.max(0,j-1)]);
 const SWEEP=.60;      // m that the Racer's spreaders point aft, straight above her chainplates, so the leech of a jib goes clear of them (estimate)
@@ -133,7 +142,7 @@ const shroudOf=c=>{
 function mainCut(c){
  const corner=.95,tip=.32,area=c.mainArea/(c.sailFoot*c.sailLuff),round=(1-tip)/(1-(area-.5*tip*(1-corner))/corner)-1;
  const heights=Float64Array.from({length:ROWS+1},(_,j)=>j===ROWS?1:corner*j/(ROWS-1)),gap=spaced(heights);
- return {name:'main',S:RACER_MAIN,x:c.mastX,y:c.boomY,luff:c.sailLuff,rate:480,heights,psi:v=>v*v,drop:1,
+ return {name:'main',S:RACER_MAIN,x:c.mastX,y:c.boomY,luff:c.sailLuff,rate:LEAN,hold:3,soft:OTHER,heights,psi:v=>v*v,drop:1,
   width:v=>c.sailFoot*(v<corner?1-(1-tip)*(v/corner)**round:tip*(1-v)/(1-corner)),tall:j=>gap(j)*c.sailLuff,
   // 4.9 kg of mast for every metre (estimate), times the bent shape, and shape and height.
   boom:true,lowers:true,shroud:shroudOf(c),battens:[3,5,7,9,ROWS-1],strut:true,push:4.9*c.sailLuff/3,turn:4.9*c.sailLuff**2/4,induced:c.sailInducedCD*c.mainArea/c.sailArea,span:SPAN(c)};
@@ -144,7 +153,7 @@ function jibCut(c){
  // luff to the leech: 3.53 m at the clew, 2.77, 1.94 and 1.04 m at the quarters. A
  // straight leech would give 2.65, 1.77 and .88 m, and a jib 5 % too small.
  const round=.18;
- return {name:'jib',S,x:c.jibTackX,y:c.jibTackY,luff,rate:480,heights:HEIGHT,psi:v=>4*v*(1-v),drop:0,width:v=>c.jibFoot*(1-v)*(1+round*v),tall:j=>gap(j)*luff,
+ return {name:'jib',S,x:c.jibTackX,y:c.jibTackY,luff,rate:LEAN,hold:4,soft:OTHER,heights:HEIGHT,psi:v=>4*v*(1-v),drop:0,width:v=>c.jibFoot*(1-v)*(1+round*v),tall:j=>gap(j)*luff,
   boom:false,battens:[3,6,9],strut:false,push:0,turn:0,induced:c.sailInducedCD*c.jibArea/c.sailArea,span:SPAN(c)};
 }
 // The height that her sails spread their wake over, from the induced drag of the whole rig.
@@ -222,7 +231,7 @@ function restLengths(net,c,chi,small=net.small??1/net.cut.rate,tall=net.tall??1)
  for(let j=0;j<ROWS;j++)net.free[j*WIDE]=0;net.free[HEAD]=0;
  const {free}=net;
  for(let j=0;j<ROWS-1;j++)for(let i=0;i<COLS;i++){
-  const wide=S.narrow?Math.min(1,cut.width(heights[j+1])*chi/S.narrow):1,tight=1/(h2*S.shear*.5*wide*wide),n=j*WIDE+i,a=free[n]+free[n+WIDE+1],b=free[n+1]+free[n+WIDE];
+  const wide=S.narrow?Math.min(1,cut.width(heights[j+1])*chi/S.narrow):1,tight=1/(cut.soft.bias*h2*S.shear*.5*wide*wide),n=j*WIDE+i,a=free[n]+free[n+WIDE+1],b=free[n+1]+free[n+WIDE];
   net.riseTight[n]=1/(a+tight);net.riseSlack[n]=1/(a+net.slackGive);net.fallTight[n]=1/(b+tight);net.fallSlack[n]=1/(b+net.slackGive);
  }
  return net;
@@ -299,8 +308,9 @@ function turn(t,boom,boomRate){
 const angles=new Float64Array(COLS),areaX=new Float64Array(COLS),areaY=new Float64Array(COLS),areaZ=new Float64Array(COLS),size=new Float64Array(COLS),moves=new Float64Array(COLS),swings=new Float64Array(COLS);
 // Pressure on every panel from the air that passes it. `air` holds the wind
 // relative to the boat at each row, and the share of the row that is out of the
-// water. With h=0 the flow is taken as settled and the cloth as still.
-function blow(t,air,h){
+// water. With h=0 the flow is taken as settled and the cloth as still. `part` is how
+// much this push counts in the sum over a step, beside the others.
+function blow(t,air,h,part=1){
  const {x,y,z,u,v,w,fx,fy,fz,flow,wake,pressure,row,area,wash,bound,config:c,cut}=t,{S}=cut,still=h===0,rho=c.airDensity,plate=c.sailPlateCD;
  const roll=t.roll,grip=S.grip*(1-.2*roll),{most}=S,down=cut.induced*grip,turned=1/(1+2*PI*down),keep=2*PI*S.suction*(1-roll),half=(c.sailProfileCD+.05*roll)*.5/COLS;
  fx.fill(0);fy.fill(0);fz.fill(0);if(still)moves.fill(0);
@@ -339,8 +349,8 @@ function blow(t,air,h){
   // The other sail turns the air that this one meets.
   if(wash)for(let k=0;k<COLS;k++){swings[k]=still?0:clamp(moves[k],-most,most);moves[k]=swings[k]+wash[first+k];}
   const speed2=calm+swing,speed=Math.sqrt(speed2);
-  row[r+SPEED]+=Math.sqrt(calm);
-  if(speed<.02||wet<=0){for(let k=0;k<COLS;k++)pressure[first+k]=0;if(bound)for(let k=0;k<COLS;k++)bound[first+k]=0;row[r+FLOW]+=1;continue;}
+  row[r+SPEED]+=part*Math.sqrt(calm);
+  if(speed<.02||wet<=0){for(let k=0;k<COLS;k++)pressure[first+k]=0;if(bound)for(let k=0;k<COLS;k++)bound[first+k]=0;row[r+FLOW]+=part;continue;}
   const cx=x[a+COLS]-x[a],cy=y[a+COLS]-y[a],cz=z[a+COLS]-z[a],chord=Math.sqrt(cx*cx+cy*cy+cz*cz)+1e-9,back=ax*cx+ay*cy+az*cz<0;
   let lead=0,curve=0,cross=0;
   for(let k=0;k<COLS;k++){
@@ -391,10 +401,10 @@ function blow(t,air,h){
   }
   fx[a]+=ox;fy[a]+=oy;fz[a]+=oz;tx+=ox;ty+=oy;tz+=oz;
   qx+=y[a]*oz-z[a]*oy;qy+=z[a]*ox-x[a]*oz;qz+=x[a]*oy-y[a]*ox;
-  row[r]+=tx;row[r+1]+=ty;row[r+2]+=tz;row[r+3]+=qx;row[r+4]+=qy;row[r+5]+=qz;
+  row[r]+=part*tx;row[r+1]+=part*ty;row[r+2]+=part*tz;row[r+3]+=part*qx;row[r+4]+=part*qy;row[r+5]+=part*qz;
   // From force to what goes round: over density, speed and the height of the row.
   if(bound){const g=1/(rho*speed*Math.sqrt(spanX*spanX+spanY*spanY+spanZ*spanZ)+1e-9);for(let k=0;k<COLS;k++)bound[first+k]*=g;}
-  row[r+NORMAL]+=push/total;row[r+LIFT]+=push/(q*total);row[r+LEADING]+=edge;row[r+FLOW]+=held;row[r+ANGLE]+=cross/total;
+  row[r+NORMAL]+=part*(push/total);row[r+LIFT]+=part*(push/(q*total));row[r+LEADING]+=part*edge;row[r+FLOW]+=part*held;row[r+ANGLE]+=part*(cross/total);
  }
 }
 
@@ -483,17 +493,17 @@ function biasThreads(t,mast){
 // What weighs the same in every small step of `h` seconds: a push on a node as a
 // distance, the weight of its cloth, and how much a fold there gives.
 function timed(n,h){
- const h2=h*h,{S}=n.cut,soft=n.cut.strut?1:S.bend/(S.bend+S.batten),d=4*S.crease*h;n.timed=h;
+ const h2=h*h,{S,strut,soft:{fold}}=n.cut,soft=strut?1:S.bend/(S.bend+S.batten),d=4*fold*S.crease*h;n.timed=h;
  for(let k=0;k<NODES;k++){n.push[k]=n.free[k]*h2;n.weight[k]=n.cloth[k]*n.push[k];}
  for(let j=0;j<ROWS;j++)for(let i=1;i<COLS;i++){
-  const m=j*WIDE+i,k=4*n.stiff[j]*h*h*(i>=COLS-3?1:soft);
+  const m=j*WIDE+i,k=4*fold*n.stiff[j]*h*h*(i>=COLS-3?1:soft);
   n.fold[m]=k;n.foldGive[m]=1/(1+(k+d)*(n.free[m]+.25*(n.free[m-1]+n.free[m+1])));
  }
 }
 // Folds: a node resists leaving the middle of its neighbours along the chord,
 // and a moving fold loses energy in the cloth. Solved like a compliant thread.
 function folds(t,mast,h){
- const {x,y,z,px,py,pz,net:n,pins}=t,{free,fold,foldGive,psi}=n,d=4*t.cut.S.crease*h;
+ const {x,y,z,px,py,pz,net:n,pins}=t,{free,fold,foldGive,psi}=n,d=4*t.cut.soft.fold*t.cut.S.crease*h;
  let da=0,dz=0;
  for(let j=0;j<ROWS;j++){
   // Left, middle and right, now and before the small step.
@@ -611,11 +621,12 @@ function onShroud(t){
 }
 // Move the net on by h seconds. `line` is what holds the boom. The air is asked
 // for the push it gives over the next `ask` seconds; without it the last push stands.
-function advance(t,air,line,h,ask=h){
+// `soft` tells whether this small step solves folds and bias too.
+function advance(t,air,line,h,ask=h,soft=true,part=1){
  const n=t.net,{x,y,z,u,v,w,px,py,pz,fx,fy,fz,bend,config:c,cut}=t,{S}=cut,{free,push,weight,psi}=n,rate=1/h,h2=h*h;
  const {gx,gy,gz}=line,luffX=cut.x,mast=1/n.mast;
  if(n.timed!==h)timed(n,h);
- if(ask)blow(t,air,ask);
+ if(ask)blow(t,air,ask,part);
  // The mast: what the air gives the luff, its own stiffness and its own mass.
  let luffFx=fx[HEAD]*psi[ROWS],luffFz=fz[HEAD]*psi[ROWS];
  for(let j=0;j<ROWS;j++){luffFx+=fx[j*WIDE]*psi[j];luffFz+=fz[j*WIDE]*psi[j];}
@@ -638,8 +649,7 @@ function advance(t,air,line,h,ask=h){
   const f=free[CLEW]*h2,b=n.boomMass*f*.5,ax=luffX-x[CLEW],az=z[CLEW],torque=line.torque/(ax*ax+az*az+1e-9),damp=c.boomDamping/(n.clewReach*n.clewReach);
   px[CLEW]+=b*gx+f*(torque*az-damp*u[CLEW]);py[CLEW]+=b*gy;pz[CLEW]+=b*gz+f*(torque*ax-damp*w[CLEW]);
  }
- folds(t,mast,h);
- biasThreads(t,mast);
+ if(soft){folds(t,mast,h);biasThreads(t,mast);}
  risingThreads(t,mast,luffX);
  chordThreads(t,mast,luffX);
  if(lee.side)onShroud(t);
@@ -671,7 +681,7 @@ const CORE=.3;       // m, where the turn of a line of air is spread out (half a
 const CALM=30;       // 1/s, how fast the air between the sails follows (estimate)
 const lane={x:new Float64Array(COLS),z:new Float64Array(COLS),g:new Float64Array(COLS)};
 function crossAir(t,o,air,share){
- const {x,y,z,wash}=t,{x:X,y:Y,z:Z,bound}=o,reach=.25*o.cut.luff*o.cut.luff,core=CORE*CORE,sunk=2/(PI*o.cut.span);
+ const {x,y,z,wash}=t,{x:X,y:Y,z:Z,bound}=o,far=2/(o.cut.luff*o.cut.luff),core=CORE*CORE,sunk=2/(PI*o.cut.span);
  for(let j=0,r=0;j<ROWS;j++){
   const first=j*COLS,a=j*WIDE,h=y[a+4];
   while(r<ROWS-2&&Y[(r+1)*WIDE+4]<h)r++;
@@ -679,12 +689,12 @@ function crossAir(t,o,air,share){
   let all=0;
   if(near>0)for(let i=0;i<COLS;i++){
    lane.x[i]=(X[low+i]*.75+X[low+i+1]*.25)*(1-q)+(X[up+i]*.75+X[up+i+1]*.25)*q;lane.z[i]=(Z[low+i]*.75+Z[low+i+1]*.25)*(1-q)+(Z[up+i]*.75+Z[up+i+1]*.25)*q;
-   all+=lane.g[i]=near*(bound[r*COLS+i]*(1-q)+bound[(r+1)*COLS+i]*q);
+   const g=near*(bound[r*COLS+i]*(1-q)+bound[(r+1)*COLS+i]*q);all+=g;lane.g[i]=g/(2*PI);
   }
   const speed=Math.sqrt(air.x[j]*air.x[j]+air.z[j]*air.z[j])+1e-6,sink=-all*sunk/speed,su=-air.z[j]*sink,sw=air.x[j]*sink;
   for(let k=0;k<COLS;k++){
    const n=a+k,ex=x[n+1]-x[n],ez=z[n+1]-z[n],px=x[n]+.75*ex,pz=z[n]+.75*ez;let u=su,w=sw;
-   if(near>0)for(let i=0;i<COLS;i++){const dx=px-lane.x[i],dz=pz-lane.z[i],d=dx*dx+dz*dz,g=lane.g[i]/(2*PI*(d+core)*(1+.5*d/reach));u+=g*dz;w-=g*dx;}
+   if(near>0)for(let i=0;i<COLS;i++){const dx=px-lane.x[i],dz=pz-lane.z[i],d=dx*dx+dz*dz,g=lane.g[i]/((d+core)*(1+far*d));u+=g*dz;w-=g*dx;}
    wash[first+k]+=((w*ex-u*ez)/(Math.sqrt(ex*ex+ez*ez)+1e-9)-wash[first+k])*share;
   }
  }
@@ -710,14 +720,14 @@ const before=new Float64Array(6),after=new Float64Array(6);
 // One physics step. The pull on the boat is the air's push on the sail less
 // what went into moving cloth, boom and mast.
 function step(t,air,line,dt){
- const parts=Math.max(1,Math.ceil(dt*t.cut.rate-1e-6)),h=dt/parts,load=t.load,row=t.row,pins=t.pins,pulled=t.sheet;
+ const {hold,soft:{every}}=t.cut,parts=Math.max(1,Math.ceil(dt*t.cut.rate-1e-6)),h=dt/parts,load=t.load,row=t.row,pins=t.pins,pulled=t.sheet;
  if(Math.abs(h-t.net.small)>1e-6*h)restLengths(t.net,t.config,t.net.chi,h);
  t.heard.set(t.pressure);
  momentum(t,before);remember(t);
  lee.side=0;if(t.cut.shroud)against(t,h);
  t.sheet=t.leech=t.snap=0;row.fill(0);pins.fill(0);load.fill(0);
- for(let k=0;k<parts;k++)advance(t,air,line,h,k%HOLD?0:Math.min(HOLD,parts-k)*h);
- const share=1/Math.ceil(parts/HOLD),force=1/(dt*h);
+ const asks=Math.ceil(parts/hold),share=1/asks,force=1/(dt*h);
+ for(let k=0;k<parts;k++){const n=k%hold?0:Math.min(hold,parts-k);advance(t,air,line,h,n*h,k%every===0,n*asks/parts);}
  for(let k=0;k<row.length;k++)row[k]*=share;
  for(let j=0;j<ROWS;j++)for(let k=0;k<6;k++)load[k]+=row[j*FIELDS+k];
  momentum(t,after);
@@ -901,22 +911,23 @@ function still(t){
 // A headsail that is rolled away is not moved at all.
 const jibUp=(s,c)=>root.SailingBoats.sailSpread(c,'jib',s)*(1-(s.gear?.furl??0))>.02;
 // One step of the jib, after the mainsail's. Then the air between the two follows.
-function moveJib(t,s,c,env,h,calm){
+function moveJib(t,s,c,env,h,calm,wind=physics().windForState(s,env)){
  const {jib}=t;
  if(!jibUp(s,c)){if(!jib.away){jib.away=true;jib.row.fill(0);jib.load.fill(0);jib.pins.fill(0);jib.bound.fill(0);jib.pressure.fill(0);jib.sheet=jib.beat=jib.strain=0;t.wash.fill(0);}return null;}
  if(jib.away){jib.away=false;hangJib(t,s,c,env);}
  fit(jib,s,c);followMast(jib,t);
- const line=jibRopes(jib,s,c,physics().windForState(s,env),h,t),air=meet(jib,s,c,env,undefined,jibAir);
+ const line=jibRopes(jib,s,c,wind,h,t),air=meet(jib,s,c,env,undefined,jibAir);
  step(jib,air,line,h);if(calm)still(jib);
  {const before=jib.boom;jib.boom=Math.atan2(jib.z[CLEW],jib.cut.x-jib.x[CLEW]);jib.boomRate=wrap(jib.boom-before)/h;}
  const share=Math.min(1,CALM*h);crossAir(jib,t,air,share);crossAir(t,jib,air,share);
  return air;
 }
 const SPOTS=[1,5,10],SPREAD=SPOTS.map((a,i)=>Float64Array.from({length:ROWS},(_,j)=>SPOTS.reduce((p,b,k)=>k===i?p:p*(j-b)/(a-b),1)));
-const airs=()=>({x:new Float64Array(ROWS),y:new Float64Array(ROWS),z:new Float64Array(ROWS),scale:new Float64Array(ROWS),dry:new Float64Array(ROWS),speed:0,power:1});
+const airs=()=>({sea:0,x:new Float64Array(ROWS),y:new Float64Array(ROWS),z:new Float64Array(ROWS),scale:new Float64Array(ROWS),dry:new Float64Array(ROWS),speed:0,power:1});
 const flowing=airs(),jibAir=airs();
 // The air each row meets: the wind at its place and height, less the way the
 // boat, its roll and its pitch move that place. Three heights carry the rest.
+// The jib asks after the mainsail, and takes the height of the water from her.
 function meet(t,s,c,env,override,air=flowing){
  const P=physics(),a=P.axes(s.theta),fx=P.bodyOffset(s,{x:1,y:0,z:0}),fy=P.bodyOffset(s,{x:0,y:1,z:0}),fz=P.bodyOffset(s,{x:0,y:0,z:1});
  air.x.fill(0);air.y.fill(0);air.z.fill(0);air.speed=0;
@@ -929,7 +940,7 @@ function meet(t,s,c,env,override,air=flowing){
  }
  const {most}=t.cut.S;if(most)for(let j=0;j<ROWS;j++){const v=Math.hypot(air.x[j],air.y[j],air.z[j]);if(v>most){const k=most/v;air.x[j]*=k;air.y[j]*=k;air.z[j]*=k;}}
  // Cloth under water has no wind on it. Upright the foot is clear of the waves.
- const low=Math.abs(P.wrap(s.heel))>.45||Math.abs(P.wrap(s.pitch||0))>.45,sea=low?P.waveHeightAt(point.x,point.y,s.time,env):0;
+ const low=Math.abs(P.wrap(s.heel))>.45||Math.abs(P.wrap(s.pitch||0))>.45,sea=air.sea=!low?0:air===jibAir?flowing.sea:P.waveHeightAt(point.x,point.y,s.time,env);
  air.power=clamp(s.recoveryAeroScale??1,0,1)*t.furl*(t.cut.boom?1:P.behindExtra(s));
  for(let j=0;j<ROWS;j++){
   const n=j*WIDE+4;
@@ -1050,7 +1061,7 @@ function sail(s,c,env,h,hands,wind){
  const t=prepare(s,c,env),line=ropes(s,c,env,hands),air=meet(t,s,c,env);
  step(t,air,line,h);
  s.boom=t.boom;s.boomRate=t.boomRate;
- const front=t.jib?moveJib(t,s,c,env,h):null;
+ const front=t.jib?moveJib(t,s,c,env,h,false,wind):null;
  shareRig(s,c,t);
  const moment=t.sheet;
  s.sheetLoad={limit:line.limit,stop:line.stopAt,taut:moment>1e-6,momentNm:moment,mechanicalStop:line.stopAt===c.boomMax&&Math.abs(s.boom)>c.boomMax};
