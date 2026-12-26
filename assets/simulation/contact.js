@@ -361,7 +361,7 @@ function movingBars(s,c,rec){
   if(r)for(const z of c.rudderOffsets||AMID)blade('rudder',r.rudder,z,c.id==='rib'?.12:.03);
  }
  if(c.kind!=='motor'&&!c.rigidWing&&!(s.rig?.mainDown>.5)){
-  const b=s.boom||0;lay('boom',c.mastX,c.boomY,0,c.mastX-c.boomLength*Math.cos(b),c.boomY,c.boomLength*Math.sin(b),.05).boom=true;
+  const b=s.boom||0,by=c.boomDrawnY??c.boomY;lay('boom',c.mastX,by,0,c.mastX-c.boomLength*Math.cos(b),by,c.boomLength*Math.sin(b),.05).boom=true;
  }
  if(c.racingYacht&&s.spinnaker?.hoist>.05)lay('sprit',c.hullSections[c.hullSections.length-1][0]-.6,c.deckY+.05,0,c.gennakerTackX,c.deckY+.05,0,.05);
  if(c.jet&&s.motor?.rider?.on!==false)body(s.crewJoints||root.SailingJet.body(s,c),.17);
