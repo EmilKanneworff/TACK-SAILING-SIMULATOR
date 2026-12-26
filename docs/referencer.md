@@ -28,6 +28,7 @@ Skrevet 23. december 2026. Her er de videoer og billeder, spillet er sammenligne
 | [Melges 32, Downwind in the Mistral](https://www.youtube.com/watch?v=M9RxQx4Q-xY), AdonnanteTv | 0:08, 0:24, 0:39 og 1:56 | Melges 32 | "Mistral firing at 28kts" står i billedet | Sprøjt dækker hele båden i korte stød. Bagved ligger et bredt, hvidt spor. Besætningen flytter sig agterud og sidder tæt |
 | [Masterclass Melges 32: the tack](https://www.youtube.com/watch?v=XqLkUCZuTHs), OneSails | 0:08-1:02 | Melges 32 | Kryds, 8-12 knob | De går over en efter en, **dybt bøjet med ryggen næsten vandret** og en hånd på kanten eller spillet. Trimmeren går først ned i båden og hænger ude igen, før skødet er trimmet færdig. Den, der venter, sidder på knæ eller på hug |
 | [Masterclass Melges 32: the gybe](https://www.youtube.com/watch?v=ke3ZW3r9Hvg), OneSails | 0:14-1:11 | Melges 32 | Slør med gennaker, 6-10 knob | Alle er nede i cockpittet, når bommen kommer. Trimmerne **ser op på gennakeren** det meste af tiden. Hænderne ligger på knæ, lår eller dæk, når de ikke arbejder |
+| [Tacking a Cruising Sailboat](https://www.youtube.com/watch?v=xwDYCuWjBP8), Sail Fanatics | 0:01-0:51 | Tursejler med rat | Kryds, let til jævn vind | Trimmeren rejser sig fra bænken, **bøjer sig over det gamle spil** og kaster los. Ved det nye spil haler personen først ind med hænderne og drejer så med **den ene fod på bænken og en flad hånd på karmen**. Rorsmanden **står bag rattet** med begge hænder på det gennem hele vendingen og sætter sig bagefter i luv |
 | [J/99 in big breeze and seas](https://www.youtube.com/watch?v=LVnT3kpa2og), J Composites | 0:27, 0:33, 0:50 og 1:01 | J/99, 32 fod | Slør med gennaker, 25-30 knob, store bølger | **Stævnen er løftet, og agterenden sidder i vandet.** Stævnbølgen er højere end dækket og helt hvid. Set ovenfra er sporet bredt med to hvide kanter |
 
 | Billede | Skønnede forhold | Det ses |
@@ -63,6 +64,8 @@ Skrevet 23. december 2026. Her er de videoer og billeder, spillet er sammenligne
 | [INEOS Britannia, 16. maj 2024](https://commons.wikimedia.org/wiki/File:C.GREGORY-INEOS_BRITANNIA_20240516_DJI_0719.jpg) | Flyver, 10-15 knob | Set fra luften. **To adskilte spor:** et fra læfoilen og et fra roret. Vandet imellem er roligt |
 | [Prada Cup, første kryds](https://commons.wikimedia.org/wiki/File:Prada_Cup_Final_Race_One_-_First_Upwind_Leg!_(50951184492).jpg) | Bidevind, 10-15 knob | To AC75 på kryds. Begge flyver uden synlig krængning |
 
+Besætningen: På Luna Rossa i 2021 blev alle otte i deres egen side hele sejladsen, med en rorsmand i hver side ([Pirelli](https://www.pirelli.com/global/en-ww/race/luna-rossa-the-crew-guarantees-control)).
+
 ## Foilkatamaran (AC72)
 
 | Kilde | Tid | Bådtype | Skønnede forhold | Det ses |
@@ -75,6 +78,8 @@ Skrevet 23. december 2026. Her er de videoer og billeder, spillet er sammenligne
 | [Emirates Team New Zealand, San Francisco](https://commons.wikimedia.org/wiki/File:AC72_New_Zealand_Aotearoa_San_Francisco_01.jpg) | Flyver, 12-18 knob | Begge skrog er ca. en meter over vandet. Foil og ror går lodret ned. Det hvide spor er højest **bag roret**, ikke ved foilen |
 | [The big boys at play](https://commons.wikimedia.org/wiki/File:The_big_boys_at_play_-_Flickr_-_Robert_Couse-Baker.jpg) | Flyver, 18-25 knob, krapt vand | Nærbillede af Oracle. Skroget er fri af vandet. Smal hvid stribe fra foilen og en fane ved roret |
 | [Luna Rossa ved Alcatraz](https://commons.wikimedia.org/wiki/File:Luna_Rossa_Alcatraz_2013.jpg) | Næsten nede på vandet, 10-15 knob | Skrogene følger vandlinjen uden stor stævnbølge. Kort, hvidt spor |
+
+Besætningen: Alle elleve løb over nettet til den anden side i hver vending, og de sidste gled det sidste stykke. Det tog omkring 4 sekunder ([Sailing Scuttlebutt](https://www.sailingscuttlebutt.com/?p=11460)). I spillet bliver de i hver sin side.
 
 ## M/F Lillebjørn
 
