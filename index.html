@@ -6007,6 +6007,8 @@ class SailingScene {
       this.waterUniforms.waterDetail.value=profile.waterDetail;
       this.waterUniforms.waterFade.value.fromArray(profile.waterFade);
       this.waterUniforms.waterOptics.value.fromArray(profile.waterOptics);
+      const still=this.waterUniforms.rippleNormals.value,sharp=Math.min(4,profile.waterSharp??8);
+      if(still.anisotropy!==sharp){still.anisotropy=sharp;still.needsUpdate=true;}
       if(!this.waterMeshes.has(id))this.waterMeshes.set(id,this.waterGeometry(profile));
       this.water.geometry=this.waterMeshes.get(id);
     }
