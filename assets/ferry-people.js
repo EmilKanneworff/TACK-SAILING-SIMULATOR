@@ -132,20 +132,26 @@ void walk(inout vec3 p,inout vec3 n){
   const DECK=.42,BENCH=12,PLACES=Array.from({length:20},(_,i)=>{const side=i%2?1:-1;
     return i<BENCH?{x:-2.55-(i>>1)*.48,z:side*1.42,turn:side*Math.PI/2+.16*Math.sin(i*2.4),side,seat:true}
       :{x:-2.65-((i-BENCH)>>1)*.72,z:side*.40+.08*Math.sin(i*3.1),turn:i*1.7,side};});
-  /* The gate has a flap at its end that folds out, so she reaches the top of
-     the quay. How steep it lies is a matter of how high the quay is. */
+  /* The gate has a flap at its end. It comes down until it rests on the ramp in
+     the quay (ferry-landing.js), however she lies in the water. */
   const GATE={x:-6.14,y:.42,length:1.52,flap:.50};
   function slope(scene,b){
     const near=b?1-smooth(4,7,b.distance):0;if(!near)return .30;
     scene.hull.updateWorldMatrix(true,false);
     // How high the hinge is, and how she trims, are read off the drawn hull.
-    const e=scene.hull.matrixWorld.elements,hinge=e[1]*GATE.x+e[5]*GATE.y+e[13],rise=(ashore(b,.6,0).y+.04-hinge)/(GATE.length+GATE.flap);
-    return mix(.30,Math.atan2(e[1],e[5])+Math.asin(clamp(rise/Math.hypot(e[1],e[5]),-.1,.75)),near);
+    const e=scene.hull.matrixWorld.elements,L=GATE.length+GATE.flap,hinge=e[1]*GATE.x+e[5]*GATE.y+e[13],x=e[0]*GATE.x+e[4]*GATE.y+e[12],z=e[2]*GATE.x+e[6]*GATE.y+e[14],lies=Math.hypot(e[1],e[5]);let angle=.33;
+    for(let i=0;i<3;i++){const out=L*Math.cos(angle);angle=Math.asin(clamp((ground(x-e[0]*out,z-e[2]*out)+.045-hinge)/L/lies,-.1,.75));}
+    // Nor may she cut into the edge or the ramp on either side on the way there.
+    const least=angle;for(const side of [-1.05,1.05])for(const l of [.8,1.15,1.5]){
+      const out=l*Math.cos(least),px=x+side*e[8]-e[0]*out,pz=z+side*e[10]-e[2]*out;if((global.SailingWorld?.heightAt(px,-pz)||0)<.5)continue;
+      angle=Math.max(angle,Math.asin(clamp((ground(px,pz)+.02-hinge-side*e[9])/l/lies,-.1,.75)));
+    }
+    return mix(.30,Math.atan2(e[1],e[5])+angle,near);
   }
   // A way is a row of points, on deck (in the axes of the hull) or ashore:
   // how far from the edge of the quay, and how far to starboard of her keel.
   const deck=(x,z,y=DECK)=>({hull:true,x,y,z});
-  const ground=(x,z)=>Math.max(.98,(global.SailingWorld?.shownHeight(x,-z)||0)-.015);
+  const ground=(x,z)=>global.TackFerryLanding?.height(x,-z)??Math.max(.98,(global.SailingWorld?.shownHeight(x,-z)||0)-.015);
   function ashore(b,back,off){
     const fx=Math.cos(b.heading),fy=Math.sin(b.heading),x=b.quayX-fx*back+fy*off,y=b.quayY-fy*back-fx*off;
     return {x,y:ground(x,-y),z:-y};
@@ -155,13 +161,13 @@ void walk(inout vec3 p,inout vec3 n){
      waits, its tail towards the gate. In metres from the berth: how far in on
      the quay, how far to starboard of her keel. */
   const QUAYS={
-    'faaborg-havn':{queue:[1.75,-1.8],walk:[[3.2,.3],[4.9,2.8],[5.3,9],[4.9,20],[4.7,44],[8,46.6],[17.5,46.4]],road:[[3.6,.1],[6.1,3.6],[6.3,10],[5.4,30],[5.2,43],[8,46],[17.5,45.9],[31.8,46],[34.4,33]],wait:[[3.4,1.1],[3.5,6.6]]},
-    'dyreborg-havn':{queue:[1.75,1.5],walk:[[3.2,-.3],[4.7,-3],[4.9,-15],[5.4,-29],[6.5,-34.6],[13,-36.6],[23,-34.6]],road:[[3.6,-.1],[5.4,-3.4],[5.6,-15],[5.0,-29]],wait:[[3.2,-1.0],[3.1,-7.6]]},
-    'bjorno-havn':{queue:[3.0,1.9],walk:[[3.4,.5],[7,-.2],[11,-5.2],[19.5,-22.6],[34.4,-48.3],[48.1,-65.6]],road:[[4.2,.4],[7.6,-.6],[11.4,-6.8],[20.0,-22.7],[34.4,-48.5],[48.1,-66],[71.5,-89.4]],wait:[[3.5,1.2],[3.4,8.0]]}
+    'faaborg-havn':{queue:[1.9,-2.3],walk:[[3.2,.3],[4.9,2.8],[5.3,9],[4.9,20],[4.7,44],[8,46.6],[17.5,46.4]],road:[[3.6,.1],[6.1,3.6],[6.3,10],[5.4,30],[5.2,43],[8,46],[17.5,45.9],[31.8,46],[34.4,33]],wait:[[3.4,1.1],[3.5,6.5]]},
+    'dyreborg-havn':{queue:[1.4,2.2],walk:[[3.2,-.3],[4.7,-3],[4.9,-15],[5.4,-29],[6.5,-34.6],[13,-36.6],[23,-34.6]],road:[[3.6,-.1],[5.4,-3.4],[5.6,-15],[5.0,-29]],wait:[[3.2,-1.0],[3.1,-7.6]]},
+    'bjorno-havn':{queue:[3.0,2.1],walk:[[3.4,.5],[7,-.2],[11.6,-5.2],[17.0,-15.6],[19.5,-22.6],[34.4,-48.3],[48.1,-65.6]],road:[[3.4,.8],[5.2,.8],[7.6,-.1],[11.9,-4.9],[12.3,-7.2],[17.5,-15.6],[20.0,-22.7],[34.4,-48.5],[48.1,-66],[71.5,-89.4]],wait:[[3.5,1.2],[3.4,8.0]]}
   },quay=b=>QUAYS[b.id]||QUAYS['faaborg-havn'];
   const queuePlace=(b,i)=>{const [back,off]=quay(b).queue;return ashore(b,back+.85*(i%2)+.12*Math.sin(i*5.1),off+Math.sign(off)*(.68*(i>>1)+.10*Math.sin(i*2.3)));};
   // The upper side of the gate, from the hinge to the end of the flap.
-  const gate=turn=>{const l=GATE.length+GATE.flap;return [deck(GATE.x+.12,0,GATE.y+.03),deck(GATE.x-Math.sin(turn)*l,0,GATE.y+.05+Math.cos(turn)*l)];};
+  const gate=turn=>{const l=GATE.length+GATE.flap;return [deck(GATE.x+.12,0,GATE.y+.03),deck(GATE.x-Math.sin(turn)*l,0,GATE.y+.02+Math.cos(turn)*l)];};
   const rounded=(at,d,by)=>at(d-by).add(at(d+by)).multiplyScalar(.5);
   function follow(pts){return d=>{let i=0,rest=Math.max(0,d);for(;i<pts.length-2;i++){const l=pts[i].distanceTo(pts[i+1]);if(rest<=l)break;rest-=l;}return pts[i].clone().lerp(pts[i+1],Math.min(1,rest/(pts[i].distanceTo(pts[i+1])||1)));};}
   // No rounding past the ends of the way.
@@ -181,7 +187,7 @@ void walk(inout vec3 p,inout vec3 n){
       const place=PLACES[q.slot],stop=place.seat?deck(place.x,place.side*1.02):deck(place.x,place.z),aisle=deck(place.x-(place.seat?.25:.7),place.seat?0:.1*place.side);
       if(place.seat&&aisle.x<GATE.x+.6)aisle.x=GATE.x+.6;
       const over=gate(turn);
-      return q.state==='in'?[q.start,ashore(b,1.7,.45*Math.sign(quay(b).queue[1])),over[1],over[0],aisle,stop]:[stop,aisle,over[0],over[1],ashore(b,1.7,-.2*Math.sign(quay(b).queue[1])),...quay(b).walk.map(([u,v])=>ashore(b,u+.3*(q.n%3-1),v))];
+      return q.state==='in'?[q.start,ashore(b,3,1.5*Math.sign(quay(b).queue[1])),ashore(b,1.7,.3*Math.sign(quay(b).queue[1])),over[1],over[0],aisle,stop]:[stop,aisle,over[0],over[1],ashore(b,1.7,-.2*Math.sign(quay(b).queue[1])),...quay(b).walk.map(([u,v])=>ashore(b,u+.3*(q.n%3-1),v))];
     }
     // Where on the way, and which way it leads. Corners are rounded.
     along(q,way){
@@ -281,5 +287,5 @@ void walk(inout vec3 p,inout vec3 n){
       if(i.d<=parked+.02||open<.55&&m.car)f.in=null;else{f.car.visible=false;put(f.shoreCar,follow(pts),i.d);}
     }else if(queue?.car){paint(f.shoreCar,kind(trip));put(f.shoreCar,follow(pts),waits);}
   }
-  global.TackFerryPeople={skipper,pose,People,PLACES,FLOOR,WHEEL,LEVER,GATE,QUAYS,slope,ashore,queuePlace,car};
+  global.TackFerryPeople={skipper,pose,People,PLACES,FLOOR,WHEEL,LEVER,GATE,QUAYS,slope,ground,ashore,queuePlace,car};
 })(globalThis);
