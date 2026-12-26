@@ -52,8 +52,11 @@ test('a following wave accelerates the dinghy on its face and brakes it on its b
   const stretch=P.waveProfileFor(env).period*w.managedPeriod,k=w.k/stretch**2;
   function run(phase,waveHeight,ticks=120){
    const sea={...env,waveHeight};
+   // In 14 m/s from astern, with the sheet right out, the top of a sail of cloth opens past
+   // square and lifts to windward: she rolls 35 degrees that way, and the push of the wave
+   // would be read on her side. With the sheet at .35 the sail holds the sailor up.
    const s=P.createState({boatId:'laser',x:(phase-w.phase)/k,y:-13000,theta,
-    vx:initialSpeed*Math.cos(theta),vy:initialSpeed*Math.sin(theta),sheet:.13,crewPose:2,crewPoseBlend:2},sea);
+    vx:initialSpeed*Math.cos(theta),vy:initialSpeed*Math.sin(theta),sheet:.35,crewPose:2,crewPoseBlend:2},sea);
    const moments=[],weight=P.configFor(s).mass*P.configFor(s).gravity;let push=0,slope=0;
    for(let i=0;i<ticks;i++){
     const steer=P.clamp(P.wrap(s.theta-theta)*2+s.omega*.9,-1,1);
