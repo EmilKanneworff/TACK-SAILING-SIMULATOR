@@ -655,6 +655,12 @@ function hullBlock(b,shape,margin,one){
     const o=shape.high-b.z-wingOver(b,shape);
     if(o>0&&o<Math.min(aboard(b,shape,false)?.35:.12,-least)&&nearing(b)<CLIMB){over=o;KN=0;KU=1;up=true;}
    }
+   // On her side with her topsides down through the deck of a jetty she is held from
+   // both sides of it at once, and there is no way out along it. Those who haul at
+   // her get her up on it, and from there her keel rights her.
+   if(!up&&least<-.5&&!shape.capped&&b.rec&&b.s&&Math.abs(b.s.heel||0)>HANDS.over&&working(b.s,b.rec)){
+    const o=shape.high-b.z-sideOver(b,off,shape);if(o>0){over=o;KN=0;KU=1;up=true;}
+   }
    if(up)aboard(b,shape,true);
    if(up)for(let i=0;i<found;i++){const p=cand[i];p.gap=-over*KU*Math.min(1,p.gap/least);p.nf=KN;p.nr=0;p.nu=KU;}
    else if(shape.low>0&&!shape.rests&&under>0&&under<Math.min(.2,-least))for(let i=0;i<found;i++){const p=cand[i];p.gap=-under*Math.min(1,p.gap/least);p.nf=0;p.nr=0;p.nu=-1;}
@@ -691,6 +697,15 @@ function keelOver(b,off,shape){
  const aft=keelAt(list,low-.15),here=keelAt(list,low),fore=keelAt(list,low+.15),slope=y=>sp*(y===aft?-.15:.15)+cp*ch*(y-here);
  const behind=aft===null?1:slope(aft),ahead=fore===null?1:slope(fore);
  if(behind<-.004!==ahead<-.004){const rise=behind<-.004?-behind/.15:ahead/.15,len=Math.hypot(rise,1);KN=-rise/len;KU=1/len;}
+ return least;
+}
+// How low her side is over that block, for one that lies on it.
+function sideOver(b,off,shape){
+ const {ch,sh,cp,sp}=b;let least=Infinity;
+ for(const q of b.form.sections)for(let i=0;i<q.n;i++)for(let side=-1;side<2;side+=2){
+  const y=q.y[i],z=off+side*q.z[i],uy=ch*y-sh*z,u=sp*q.x+cp*uy;
+  if(u<least&&toBlock(shape,cp*q.x-sp*uy,sh*y+ch*z)<=0)least=u;
+ }
  return least;
 }
 function keelAt(list,x){
