@@ -74,9 +74,41 @@ const mapBounds=box=>({minX:box.minX*horizontalScale,maxX:box.maxX*horizontalSca
 const mapPoints=points=>points.map(([x,y])=>fromMetric(x,y));
 const harbours=zones.map(z=>({id:z.id,x:z.x*horizontalScale,y:z.y*horizontalScale,
  radius:z.inner,outer:z.outer*horizontalScale,deck:z.deck,depth:z.depth}));
+// The canal through Faaborg runs on under Kanalvej to the channel that comes in
+// from the sea east of the harbour, and a boat can take it from end to end (the
+// owner asked for this on 27 December). Between the two, the land of Fyn is cut
+// in two along the road: the harbour quarter south of the water becomes land
+// of its own. Done here, so that the extracted coastline stays as it is.
+function cutCanal(list){
+ const at=list.findIndex(l=>l.id==='fyn');if(at<0)return list;
+ const fyn=list[at],pts=fyn.points,find=([x,y])=>pts.findIndex(p=>Math.abs(p[0]-x)<.05&&Math.abs(p[1]-y)<.05);
+ // The ends of the canal at the road, and of the channel on the other side.
+ const [westN,westS,eastS,eastN]=[[118,119.32],[111.2,113.67],[129.9,109.4],[131.4,117.2]].map(find);
+ if(westS!==westN+1||eastN!==eastS+1||!(westS<eastS))return list;
+ const shift=eastN-westS,north=[...pts.slice(0,westS),...pts.slice(eastN)];
+ // The quarter starts on its side of the road, so that edge 1 crosses it.
+ const south=[pts[eastS],...pts.slice(westS,eastS)],key=p=>p[0]+':'+p[1],away=new Set(south.map(key));
+ const keep=(q,lo,hi,move)=>{const a=Math.max(q[0],lo),b=Math.min(q[1],hi);return b>a?[move(a),move(b),...q.slice(2)]:null;};
+ const quays=[],harbour=[[0,1]];
+ for(const q of fyn.quays||[]){
+  const n1=keep(q,0,westN,i=>i),n2=keep(q,eastN,pts.length-1,i=>i-shift),s=keep(q,westS,eastS-1,i=>i-westS+1);
+  for(const part of [n1,n2])if(part)quays.push(part);if(s)harbour.push(s);
+ }
+ // Under the road the north bank is a quay too, joining canal and channel.
+ quays.push([westN,westN+1]);quays.sort((a,b)=>a[0]-b[0]);harbour.sort((a,b)=>a[0]-b[0]);
+ const chart=fyn.chartCoast&&fyn.chartCoast.filter(p=>!away.has(key(p)));
+ // The banks are the new quay walls under the road. Bollards, rings and lamps
+ // are spaced along the uncut quays, as before the cut,
+ // all but the ends of the canal and the channel that are now open water.
+ const whole={points:pts,quays:fyn.quays,open:[[westN,westS],[eastS,eastN]]},out=[...list];
+ out.splice(at,1,{...fyn,points:north,quays,chartCoast:chart,whole,banks:[[westN,westN+1]]},
+  {...fyn,id:'faaborg-havnekvarter',name:'Faaborg havnekvarter',points:south,quays:harbour,chartCoast:fyn.chartCoast&&[...south].reverse(),whole,banks:[[0,1]]});
+ return out;
+}
+const landsCut=cutCanal(lands);
 g.ArchipelagoData={
  version:'faaborg-harbours-1',quarterVersion:'faaborg-quarter-1',horizontalScale,origin,fromMetric,toMetric,fromLatLon,harbours,
- lands:lands.map(l=>({...l,points:mapPoints(l.points),chartCoast:l.chartCoast&&mapPoints(l.chartCoast)})),
+ lands:landsCut.map(l=>({...l,points:mapPoints(l.points),chartCoast:l.chartCoast&&mapPoints(l.chartCoast),whole:l.whole&&{...l.whole,points:mapPoints(l.whole.points)}})),
  roads:roads.map(r=>({...r,points:mapPoints(r.points)})),
  landmarks:landmarks.map(mark=>({...mark,...fromMetric(mark.x,mark.y)})),
  bounds:mapBounds(bounds),fieldBounds:mapBounds(fieldBounds),spawn:fromMetric(0,0),windTrial:fromMetric(-1150,-2273)
