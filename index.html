@@ -4080,7 +4080,10 @@ class SailingScene {
     label.rotation.y=-Math.PI/2;
   }
   // The nets of cloth that this boat's sails are drawn from, if they are such.
-  clothView(jib){return this.isYacht&&this.model.cloth?jib?this.sailView.front:this.sailView:null;}
+  clothView(jib){
+    // Cloth that is only for the eye is left off where the picture has to be cheap, and on others' boats.
+    const m=this.model,drawn=m.drawnCloth&&!this.isRemoteActor&&!this.graphicsProfile?.compactSails&&!this.cpuDetail;
+    return this.isYacht&&(m.cloth||drawn)?jib?this.sailView.front:this.sailView:null;}
   updateYachtBoat(s,env,dt){
     const m=this.model,deck=m.deckY,c=this.cockpitFor();this.boatRoot.position.set(s.x,s.heave,-s.y);this.heading.rotation.y=s.theta;this.hull.rotation.set(s.heel,0,s.pitch||0,'ZXY');
     const cloth=this.clothView(false);
@@ -4893,7 +4896,7 @@ class SailingScene {
     if(this.isCat||this.isFoiler||this.isYacht){
       if(this.isCat)this.updateCatBoat(s,env);
       else if(this.isFoiler)this.updateFoilerBoat(s,env,dt);
-      else if(this.model.wings)global.TackSkiff.update(this,s,env);
+      else if(this.model.wings)global.TackSkiff.update(this,s,env,dt);
       else if(this.model.oars)global.TackLongship.update(this,s,env);
       else this.updateYachtBoat(s,env,dt);
       this.fittings.follow(this,s);return;
