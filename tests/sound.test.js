@@ -331,7 +331,7 @@ test('who recorded the sounds stands in small print under Om spillet, and nowher
   const { rows, sources } = await print.evaluate(node => ({ rows: [...node.children].map(r => ({ text: r.textContent, links: [...r.querySelectorAll('a')].map(a => a.href) })), sources: TackSoundBank.credits() }));
   // The menu names those the law asks for (CC BY); docs/LYDKILDER.md keeps every one.
   const owed = sources.filter(s => s.licence.startsWith('CC BY'));
-  expect(sources.length).toBeGreaterThan(20); expect(rows.length).toBe(owed.length); expect(rows.length).toBe(8);
+  expect(sources.length).toBeGreaterThan(20); expect(rows.length).toBe(owed.length); expect(rows.length).toBe(9);
   sources.forEach(s => expect(s.licence).toMatch(/^(CC0 1\.0|CC BY [34]\.0|Public domain)$/));
   owed.forEach((s, i) => { expect(rows[i].text).toContain(s.title); expect(rows[i].text).toContain(s.by); expect(rows[i].links[0]).toBe(new URL(s.link).href); expect(rows[i].links[1]).toContain('creativecommons.org'); });
   for (const needed of ['OpenStreetMap', 'ODbL', 'EMODnet', 'Copernicus WorldDEM-30']) await expect(page.locator('#aboutGame')).toContainText(needed);
