@@ -2549,7 +2549,26 @@ function sailorEases(s,c,control,dt){
  if(home&&s.sheet>goal-.002)s.sheetRun=0;
  return true;
 }
+// A help on easy, not physics: the AC75's trimmer never holds the wing in a
+// stall. He eases it until it draws and hauls on toward what the player asked
+// for, kept in `sheetWish` while the sheet itself is further out. Whoever slacks
+// gets the sheet at once, at the usual speed.
+function trimmerHolds(s,c,control,env,dt){
+ const key=control.trimKey||0;
+ if(key<0||s.capsized||s.recovering||(control.difficulty??env.difficulty)!=='easy'||!Number.isFinite(control.sheetTarget)){s.sheetWish=null;return false;}
+ const time=clamp(env.controlRate??1,.35,2)*dt,rate=sheetRateFor(c,1,control.trimFast,'easy');
+ let wish=clamp(control.sheetTarget,0,1);
+ if(key>0){const from=Math.max(s.sheetWish??s.sheet,s.sheet);wish=from+limitSheetTravel(from,c,rate*time,time);}
+ s.sheetWish=wish;
+ if(wish<s.sheet-1e-9)return false;
+ const alpha=Math.abs(s.sail?.main?.alpha??0)/DEG;
+ if(alpha>13)s.sheet=Math.max(0,s.sheet-Math.min(.3,(alpha-13)*.02)*time);
+ else s.sheet+=limitSheetTravel(s.sheet,c,Math.min(wish-s.sheet,rate*time*Math.min(1,(13-alpha)/4)),time);
+ s.sheetRun=Math.min(0,s.sheetRun||0);
+ return true;
+}
 function updateSheet(s,c,control,env,dt){
+ if(c.sheetTrimmer&&trimmerHolds(s,c,control,env,dt))return;
  if(c.sheetHelp&&(control.difficulty??env.difficulty)==='easy'&&Number.isFinite(control.sheetTarget)&&sailorEases(s,c,control,dt))return;
  if(Number.isFinite(control.sheetTarget)){
   const travel=clamp(control.sheetTarget,0,1)-s.sheet;
