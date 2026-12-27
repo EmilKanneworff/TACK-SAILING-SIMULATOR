@@ -27,10 +27,10 @@
 .helm-keys{grid-area:3/2;justify-self:center;display:grid;grid-template-columns:repeat(3,36px);gap:4px}
 .helm-keys #haulKey{grid-area:1/2}.helm-keys #steerLeftKey{grid-area:2/1}.helm-keys #easeKey{grid-area:2/2}.helm-keys #steerRightKey{grid-area:2/3}
 .hold-control,.hold-control *{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
-#sailingDock .helm-keys button{display:grid;place-items:center;align-content:center;width:100%;min-width:0;height:30px;padding:0;border:1px solid #6b8a8f;border-radius:8px;background:#a0d0d014;color:var(--cream);font-size:15px;line-height:1;touch-action:none}
-#sailingDock .helm-keys button:hover:not(:disabled){border-color:#92eddb}
+#sailingDock .helm-keys button,#launchPanel .helm-keys button{display:grid;place-items:center;align-content:center;width:100%;min-width:0;height:30px;padding:0;border:1px solid #6b8a8f;border-radius:8px;background:#a0d0d014;color:var(--cream);font-size:15px;line-height:1;touch-action:none}
+#sailingDock .helm-keys button:hover:not(:disabled),#launchPanel .helm-keys button:hover{border-color:#92eddb}
 #sailingDock .helm-keys button:disabled{opacity:.4;cursor:default}
-#sailingDock .helm-keys button.input-active{background:#92eddb;border-color:#92eddb;color:#092833}
+#sailingDock .helm-keys button.input-active,#launchPanel .helm-keys button.input-active{background:#92eddb;border-color:#92eddb;color:#092833}
 body:not(.lever-mode) .trim-card[data-trim=haul] .helm-keys #haulKey:not(.input-active),
 body:not(.lever-mode) .trim-card[data-trim=ease] .helm-keys #easeKey:not(.input-active){border-color:#ffad76;color:#ffad76;box-shadow:0 0 0 1px #ffad76}
 
@@ -82,8 +82,8 @@ body:not(.lever-mode) .trim-card[data-trim=ease] .helm-keys #easeKey:not(.input-
  .helm-picture{grid-area:2/3;width:min(100%,10dvh)}
  #sheetControl{grid-area:2/3}
  .helm-keys{display:contents}
- #sailingDock .helm-keys button{height:clamp(64px,10dvh,78px);gap:3px;border-radius:12px;background:#274751;border-color:#52717a;font-size:20px}
- #sailingDock .helm-keys button.input-active{background:#92eddb;color:#092833}
+ #sailingDock .helm-keys button,#launchPanel .helm-keys button{height:clamp(64px,10dvh,78px);gap:3px;border-radius:12px;background:#274751;border-color:#52717a;font-size:20px}
+ #sailingDock .helm-keys button.input-active,#launchPanel .helm-keys button.input-active{background:#92eddb;color:#092833}
  .helm-keys .touch-action{display:block;font-size:12px;line-height:1.2}
  .helm-keys #steerLeftKey{grid-area:2/1}.helm-keys #steerRightKey{grid-area:2/2}.helm-keys #haulKey{grid-area:2/4}.helm-keys #easeKey{grid-area:2/5}
  /* Under engine the harbour gear waits behind Mere, as it does under sail. */

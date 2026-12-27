@@ -200,6 +200,8 @@ test('brake, cameras, guide lines, again and past the harbour', async ({ page })
 test('the car is heard at its own revs, the exhaust gulps under water, and tyres hiss where it is wet', async ({ page }) => {
   await page.goto('http://127.0.0.1:' + PORT); await page.waitForFunction(() => window.TackPickupAudio);
   const heard = await page.evaluate(async () => {
+    // With the recordings in: they are what the player hears.
+    await TackSoundBank.loadAll(new OfflineAudioContext(1, 1, 22050), ['pickup-760', 'pickup-1250', 'pickup-1750', 'pickup-2600']);
     const S = SailingSlipway, listen = async (u, more, volume = .5) => {
       const rate = 22050, ctx = new OfflineAudioContext(1, rate * 3, rate), voice = TackPickupAudio.create(ctx, ctx.destination), w = S.world(u, 0), z = S.height(w.x, w.y);
       const car = { x: w.x, y: w.y, heave: z > -Infinity ? z : S.top, theta: S.heading + Math.PI, pitch: u > 0 ? .13 : 0, speed: 0, side: 0, rpm: 760, load: 0, slip: [0, 0, 0, 0], ...more };

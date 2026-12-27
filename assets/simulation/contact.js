@@ -34,6 +34,7 @@ const MATTER={
 const SKIN={
  ferry:{name:'steel',mu:.9,e:.9,give:.05,press:2.4e6,damp:.5},
  rib:{name:'tube',mu:1.2,e:1,give:.16,press:7e4,damp:.22},
+ gummi:{name:'tube',mu:1.2,e:1,give:.16,press:7e4,damp:.22},
  mahogni:{name:'wood',mu:1,e:1},jetski:{name:'plastic',mu:.8,e:1.3},windsurfer:{name:'plastic',mu:.8,e:1.2},
  other:{name:'laminate',mu:1,e:1}
 };
@@ -211,9 +212,10 @@ function stones(){
   const a=road.points[i-1],b=road.points[i],dx=b.x-a.x,dy=b.y-a.y,L=Math.hypot(dx,dy),n=Math.max(1,Math.floor(L/5)),nx=-dy/L,ny=dx/L;
   for(let j=0;j<n;j++)for(const side of [-1,1]){const t=(j+.5)/n,x=a.x+dx*t+nx*side*3,y=a.y+dy*t+ny*side*3,h=W.heightAt(x,y);if(h>-.8)add(dam,x,y,h,.45+hash(i*127+j*13+side)*.65,i*23+j*7+side);}
  }
- for(const [index,island] of W.ISLANDS.entries())for(let i=0;i<130;i++){
+ // A land cut in two by a canal keeps the stones of its whole outline.
+ for(const [index,island] of W.ISLANDS.entries())if(island.id!=='faaborg-havnekvarter')for(let i=0;i<130;i++){
   if(hash(i*13+index*193)>.30||Math.sin(i*.16+index)<.12)continue;
-  const p=W.shorePoint(island,i/130*2*PI,-.45-hash(i*19)*4.8),h=W.heightAt(p.x,p.y);
+  const p=W.shorePoint(island.whole||island,i/130*2*PI,-.45-hash(i*19)*4.8),h=W.heightAt(p.x,p.y);
   if(h>.13&&h<2&&!ports.some(q=>(p.x-q.x)**2+(p.y-q.y)**2<q.radius**2))add(coast,p.x,p.y,h,.28+hash(i*59+index)*1.28,i*23+index);
  }
  for(const port of root.SeaChart.ports)for(const [x,y,u,v] of ROCKS[port.id]||[]){
@@ -362,7 +364,7 @@ function movingBars(s,c,rec){
  }else{
   const b=(s.gear&&gear?.boardModel?gear.boardModel(s,c):c).waterBlades,r=(c.vee?root.SailingPowerboat.blades(s,c):s.gear&&gear?.rudderModel?gear.rudderModel(s,c):c).waterBlades;
   if(b)blade(c.kind==='keelboat'||c.kind==='motor'?'keel':'daggerboard',b.board,0,.03);
-  if(r)for(const z of c.rudderOffsets||AMID)blade('rudder',r.rudder,z,c.id==='rib'?.12:.03);
+  if(r)for(const z of c.rudderOffsets||AMID)blade('rudder',r.rudder,z,c.id==='rib'||c.id==='gummi'?.12:.03);
  }
  if(c.kind!=='motor'&&!c.rigidWing&&!(s.rig?.mainDown>.5)){
   const b=s.boom||0,by=c.boomDrawnY??c.boomY;lay('boom',c.mastX,by,0,c.mastX-c.boomLength*Math.cos(b),by,c.boomLength*Math.sin(b),.05).boom=true;

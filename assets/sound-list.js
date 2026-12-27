@@ -4,6 +4,8 @@
 'use strict';
 const CC0='CC0 1.0',BY4='CC BY 4.0',PD='Public domain',SSE='SSE Library (Sunset Editorial)',FS=(user,id)=>'https://freesound.org/people/'+user+'/sounds/'+id+'/';
 B.cite({
+ 425862:{by:'Soundholder',title:'Diesel car engine start, idle and stop',licence:'CC BY 3.0',link:FS('Soundholder',425862)},
+ 827860:{by:'Mihacappy',title:'Diesel engine rev and hold',licence:CC0,link:FS('Mihacappy',827860)},
  35499:{by:'Bansemer',title:'Diesel motor on Fishing Boat',licence:CC0,link:FS('Bansemer',35499)},
  240671:{by:'lonemonk',title:'V8 start and idle (exhaust)',licence:BY4,link:FS('lonemonk',240671)},
  123685:{by:'lonemonk',title:'V8 rev and idle',licence:BY4,link:FS('lonemonk',123685)},
@@ -40,6 +42,8 @@ B.cite({
 const engine=(kind,rows)=>B.add(Object.fromEntries(rows.map(([rpm,cycles,...from])=>[kind+'-'+rpm,{file:kind+'-'+rpm+'.mp3',rpm,loop:cycles*120/rpm,from}])));
 engine('v8',[[740,60,'240671'],[1080,56,'123685'],[1580,80,'432508'],[2320,60,'240671'],[3400,84,'123685'],[5000,124,'rover']]);
 engine('rib',[[740,20,'35499'],[1080,28,'35499'],[1580,40,'35499'],[2320,60,'rover'],[3400,84,'rover'],[5200,132,'637744']]);
+// The pickup's four-cylinder turbodiesel.
+engine('pickup',[[760,40,'425862'],[1250,32,'827860'],[1750,28,'827860'],[2600,48,'827860']]);
 engine('six',[[690,16,'831842'],[1030,24,'baudouin'],[1540,40,'450541'],[2150,52,'450541']]);
 engine('jet',[[1700,44],[2500,64,'212441'],[3700,92,'212441'],[5400,136,'212441'],[7400,184]]);
 // Loops go round unheard; the single sounds are played at the strength they are needed.
