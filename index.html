@@ -8314,6 +8314,7 @@ function coachText(instruments){
   const a=Math.abs(state.wind.awa||0),downwind=Math.abs(state.wind.twa||0)>145*DEG,s=state.sail;
   if(launch.on)return launch.advice();
   if(state.recovering)return ['Automatisk opretning',rescuePhaseText().hint,false];
+  if(state.capsized&&state.swamped)return ['Skibet er fyldt','Automatisk opretning starter',true];
   if(state.capsized)return ['Båden er kæntret',physicalCapsize?'Fysisk prøve · R starter forfra':state.capsizeMotion?'Skødet slækkes':'Automatisk opretning starter',true];
   if(state.crewOut&&!state.crewDry)return ['Sejleren er i vandet','Den tomme jolle rejser sig · sejleren kravler ombord igen',true];
   if(isFerry()){
@@ -8330,6 +8331,8 @@ function coachText(instruments){
     if(state.rig?.gybeImpact>.18)return ['Skødet fanger bommen','Hold kursen, og balancér båden på den nye side',true];
     if(state.gybeTarget&&state.rig?.gybeUntil>state.time)return ['Bommen slår over','Hold kursen, mens sejlet fylder på den nye side',true];
   }
+  if(state.shipping>.05)return ['Vand over rælingen – slæk!','Slæk skødet, før skibet fylder',true];
+  if(state.bilge>1)return ['Vand i skibet','Besætningen øser · hold sejlet slækket, til hun er lænset',true];
   const extraSail=state.spinnaker;
   if(P.configFor(state).extraSails&&spinCommand&&extraSail?.selected===spinType){
     const name=B.cruiserSails[spinType].name;
@@ -8486,7 +8489,7 @@ function updateUI(now=performance.now()){if(!state||!course)return;launch.update
   document.querySelectorAll('[data-pose]').forEach(b=>{setAttr(b,'aria-pressed',String(+b.dataset.pose===selectedPose));b.disabled=state.capsized||state.recovering;});
   setHidden($('recoverPanel'),!started||physicalCapsize||(!state.capsized&&!state.recovering));$('recoverButton').disabled=true;setHidden($('recoverButton'),true);
   const rescue=state.recoveryState,phase=state.capsizeMotion?'fall':rescue?.phase;
-  setText($('recoveryTitle'),phase==='fall'?'Båden ligger på siden':rescuePhaseText().title);
+  setText($('recoveryTitle'),phase==='fall'?(state.swamped?'Skibet er fyldt':'Båden ligger på siden'):rescuePhaseText().title);
   setText($('recoveryDescription'),phase==='fall'?'Skødet slækkes. Båden kan stadig rejse sig selv.':rescuePhaseText().text);
   setHidden($('recoveryProgress'),!state.recovering);setHidden($('recoveryLabel'),!state.recovering);$('recoveryProgress').value=clamp(state.recovery||0,0,1);setText($('recoveryLabel'),fmt(rescue?.elapsed||0,1).replace('.',',')+' s · fuld kontrol senest ved '+fmt((rescue?rescue.watchdogMs-rescue.startMs:5000)/1000,1).replace('.',',')+' s');
   updateSpeedReadout(i,now);

@@ -25,6 +25,27 @@ const OARS={each:30,from:-11.6,to:11.9,length:5.4,loom:1.35,port:.38};
 // the water, and the pull of one rower on his oar handle in newtons.
 const STROKE={slow:14,cruise:22,sprint:32,pull:190,catch:.18,blade:.11,blade0:.69,sprintPull:2.4,sprintBlade:.12};
 
+// Water over the rail, in cubic metres. The rail runs `reach` metres fore and
+// aft of amidships. The sea laps in, over it and through the oar ports, when
+// the still surface is within `lip` metres of it, from about 26 degrees of
+// heel; each metre then lets in `weir` * depth^1.5 a second. The crew bail `bail` a second, and
+// with `capacity` aboard she is full. Gameplay figures, set so that she must
+// be eased or she fills in about half a minute.
+const SWAMP={reach:10,stations:5,lip:.23,weir:.2,bail:.2,capacity:20};
+function flood(s,c,env,dt){
+ const k=c.swamp,P=root.SailPhysics;let water=s.bilge||0;
+ if(s.recovering){s.bilge=water<.05?0:water*Math.exp(-dt/.8);s.shipping=0;return s.bilge;}
+ // Lost under them, she stays full until she is put right.
+ if(s.swamped&&s.capsized){s.shipping=0;return water;}
+ const lee=Math.sign(P.wrap(s.heel))||1,piece=2*k.reach/k.stations;let inflow=0;
+ for(let i=0;i<k.stations;i++){
+  const x=-k.reach+piece*(i+.5),depth=P.waterContact(s,{x,y:c.deckY,z:lee*root.SailingBoats.halfBeamAt(c,x)},env).depth+k.lip;
+  if(depth>0)inflow+=k.weir*piece*Math.pow(depth,1.5);
+ }
+ s.shipping=inflow;
+ return s.bilge=clamp(water+(inflow-k.bail)*dt,0,k.capacity);
+}
+
 const config=()=>({
  kind:'keelboat',shortName:'Langskibet',length:29.3,referenceWaterline:28.0,beam:3.8,hullDepth:1.65,deckY:.95,rocker:.55,chinePower:3.2,courseScale:6,
  // Long and lean, full only for a third of her length, with high fine ends.
@@ -62,6 +83,8 @@ const config=()=>({
  // round, stern through the wind.
  ironsSpeed:1.1,ironsYawAcceleration:.006,ironsMaxYawRate:2.5*D,
  oars:OARS,stroke:STROKE,
+ // She is open: with the lee rail under, the sea comes aboard. See `flood`.
+ swamp:SWAMP,
  flotationVolume:60,color:'#6b4a2b'
 });
 
@@ -111,8 +134,14 @@ function load(s,c,a,ask,dt,other,env){
   const share=r.spin?-side*Math.sign(turn):.5*(1-side*turn*2.6);
   add({x:0,y:.4,z:side*(c.beam/2+1.6)},push*share-held/2,0);
  }
+ // The water aboard is dead weight low in the hull, and it runs to the low side.
+ const water=flood(s,c,env,dt);
+ if(water>0){
+  const level=water/(c.cockpit.maxX-c.cockpit.minX)/(2*c.cockpit.halfWidth);
+  add({x:0,y:c.cockpit.floorY+level/2,z:.6*c.cockpit.halfWidth*clamp(P.wrap(s.heel)/(20*D),-1,1)},0,0,-water*c.waterDensity*c.gravity);
+ }
  return out;
 }
 
-root.SailingLongship={config,OARS,STROKE,row,load};
+root.SailingLongship={config,OARS,SWAMP,STROKE,row,load,flood};
 });
