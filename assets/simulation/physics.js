@@ -2721,6 +2721,10 @@ function startGybe(s,c,wind,limit,lively){
   if(hardBoom){rig.gybeSide=-side;rig.gybeUntil=s.time+2.2;}
  }
  if(s.gybeTarget&&s.boom*s.gybeTarget>Math.min(.8*limit,42*DEG))s.gybeTarget=0;
+ // The helmsman came back up before the boom went over: the wind is on the old
+ // side again, so the crew stops hauling and lets the boom go back out. Without
+ // this the cloth sail was held on the centreline with the sheet all out.
+ if(s.gybeTarget&&s.boom*s.gybeTarget<=0&&awa!=null&&Math.sign(awa)===s.gybeTarget&&Math.abs(awa)<PI-Math.max(sternMargin,10*DEG))s.gybeTarget=0;
  return hardBoom;
 }
 function updateBoom(s,c,sail,env,dt,lively){
