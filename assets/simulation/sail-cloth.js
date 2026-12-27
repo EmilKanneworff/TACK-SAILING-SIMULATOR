@@ -140,7 +140,8 @@ const YACHT_JIB={...RACER_JIB,
                      // behind the front of the mast, and caught there its head stayed aback after a tack.
  lead:{aft:0,y:1.18,near:.55,far:1.7,fore:3.6,hard:.6,fade:[22,45]},sheetSpring:140e3,
  open:13,grip:1.15,stallEdge:.40,stallLoad:.49,reach:[28,40,.27,.31],
- narrowest:.45};      // share of her chord that the net keeps when she is rolled further: narrower, it pulls backwards
+ narrowest:.45,       // share of her chord that the net keeps when she is rolled further: narrower, it pulls backwards
+ stalls:true};        // held aback she stops turning the mainsail's air (the Racer's small jib goes on doing it)
 const CUTS={dinghy:{main:RACER_MAIN,jib:RACER_JIB},yacht:{main:YACHT_MAIN,jib:YACHT_JIB}};
 // What one sail is made of and what it hangs from: `x` and `y` are the lower end of
 // its luff, `psi` the shape the mast or the stay bends in, `drop` how much of
@@ -970,7 +971,7 @@ function moveJib(t,s,c,env,h,calm,wind=physics().windForState(s,env)){
  const share=Math.min(1,CALM*h);crossAir(jib,t,air,share);
  // A jib held aback in a tack has stalled: its flow has let go and no longer
  // turns the mainsail's air, which would hold the boom on the old side.
- if(s.jibBack)for(let i=0;i<t.wash.length;i++)t.wash[i]*=1-share;else crossAir(t,jib,air,share);
+ if(s.jibBack&&jib.cut.S.stalls)for(let i=0;i<t.wash.length;i++)t.wash[i]*=1-share;else crossAir(t,jib,air,share);
  return air;
 }
 const SPOTS=[1,5,10],SPREAD=SPOTS.map((a,i)=>Float64Array.from({length:ROWS},(_,j)=>SPOTS.reduce((p,b,k)=>k===i?p:p*(j-b)/(a-b),1)));
