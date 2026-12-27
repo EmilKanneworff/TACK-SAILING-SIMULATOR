@@ -12,24 +12,25 @@
   class Cloud{
     constructor(T,parent){
       const g=this.geometry=new T.BufferGeometry(),make=(name,n)=>{const a=new T.BufferAttribute(new Float32Array(SIZE*n),n).setUsage(T.DynamicDrawUsage);g.setAttribute(name,a);return a;};
-      this.position=make('position',3);this.velocity=make('velocity',3);this.born=make('born',4);this.look=make('look',4);
+      this.position=make('position',3);this.velocity=make('velocity',3);this.born=make('born',4);this.look=make('look',4);this.path=make('path',3);
       this.material=new T.ShaderMaterial({transparent:true,depthWrite:false,uniforms:{now:{value:0},pixels:{value:700},wind:{value:new T.Vector3()}},
-        vertexShader:`attribute vec3 velocity;attribute vec4 born,look;uniform float now,pixels;uniform vec3 wind;varying vec3 v;varying vec4 w;
+        vertexShader:`attribute vec3 velocity,path;attribute vec4 born,look;uniform float now,pixels;uniform vec3 wind;varying vec3 v;varying vec4 w;
           void main(){float age=now-born.x,t=age/born.y;
             if(!(age>=0.&&t<1.)){gl_Position=vec4(2.,2.,2.,1.);gl_PointSize=0.;v=vec3(0.);w=vec4(0.);return;}
             float water=step(.5,look.z),far=.55*(1.-exp(-age/.55)),size=born.z+born.w*t,alpha=look.x*min(1.,age*14.)*pow(1.-t,mix(1.5,.6,water));
             vec3 p=water>.5?position+velocity*age-vec3(0.,.5*look.z*age*age,0.):position+wind*age+(velocity-wind)*far+vec3(0.,velocity.y*(age-far),0.);
-            float landed=water>.5&&p.y<look.w?1.:0.,spray=step(1.5,look.y);
+            float landed=water>.5&&p.y<look.w?1.:0.,code=floor(look.y*.5),spray=step(.5,code),thread=step(1.5,code);
+            if(landed>.5&&thread>.5){gl_Position=vec4(2.,2.,2.,1.);gl_PointSize=0.;v=vec3(0.);w=vec4(0.);return;}
             if(landed>.5){p.y=look.w;size*=1.+.5*t;alpha*=.45;}
             vec4 q=modelViewMatrix*vec4(p,1.);gl_Position=projectionMatrix*q;
             float px=size*pixels*projectionMatrix[1][1]/max(.5,-q.z);w=vec4(0.);
             // Spray is drawn out along the way it flies, or lies, as it shows on screen.
-            if(spray>.5){vec3 way=vec3(velocity.x,landed>.5?0.:velocity.y-look.z*age,velocity.z);
+            if(spray>.5){vec3 way=thread>.5?path:velocity;way.y=landed>.5?0.:way.y-look.z*age;
               vec4 n=projectionMatrix*modelViewMatrix*vec4(p+way*.07,1.);
               vec2 d=(n.xy/max(.1,n.w)-gl_Position.xy/gl_Position.w)*vec2(projectionMatrix[1][1]/projectionMatrix[0][0],1.)*pixels;
               float l=length(d),stretch=clamp(1.8+l/max(px,1.),1.8,4.5);
               w=vec4(l>.01?d/l:vec2(0.,1.),stretch,1.+landed);px*=stretch*.9;}
-            gl_PointSize=clamp(px,1.5,192.);v=vec3(alpha,look.y-2.*spray,water);}`,
+            gl_PointSize=clamp(px,1.5,192.);v=vec3(alpha,look.y-2.*code,water);}`,
         fragmentShader:`varying vec3 v;varying vec4 w;
           float hash(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
           float noise(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(hash(i),hash(i+vec2(1.,0.)),f.x),mix(hash(i+vec2(0.,1.)),hash(i+vec2(1.,1.)),f.x),f.y);}
@@ -57,10 +58,10 @@
       if(renderer)this.material.uniforms.pixels.value=renderer.domElement.height*.5;
     }
     // Sim coordinates: x east, y north, h height.
-    add(x,y,h,vx,vy,vh,born,life,size,grow,alpha,shade,gravity,floor){
+    add(x,y,h,vx,vy,vh,born,life,size,grow,alpha,shade,gravity,floor,px=0,py=0){
       const i=this.next;this.next=(i+1)%SIZE;
-      this.position.array.set([x,h,-y],i*3);this.velocity.array.set([vx,vh,-vy],i*3);this.born.array.set([born,life,size,grow],i*4);this.look.array.set([alpha,shade,gravity,floor],i*4);
-      for(const a of [this.position,this.velocity,this.born,this.look])a.needsUpdate=true;
+      this.position.array.set([x,h,-y],i*3);this.velocity.array.set([vx,vh,-vy],i*3);this.born.array.set([born,life,size,grow],i*4);this.look.array.set([alpha,shade,gravity,floor],i*4);this.path.array.set([px,vh,-py],i*3);
+      for(const a of [this.position,this.velocity,this.born,this.look,this.path])a.needsUpdate=true;
       this.end=Math.max(this.end,born+life);this.mesh.visible=true;
     }
   }
@@ -78,15 +79,15 @@
     return {
       // `aft` and `port` are speeds away from her, `up` upwards. `carry` is how
       // much of her own speed the dot keeps.
-      stream(key,rate,at,{aft=0,port=0,up=0,spread=0,carry=1,life=.6,size=.06,grow=0,alpha=.8,shade=.96,gravity=9.8,spray=false,strong=false}){
+      stream(key,rate,at,{aft=0,port=0,up=0,spread=0,carry=1,life=.6,size=.06,grow=0,alpha=.8,shade=.96,gravity=9.8,spray=false,thread=false,strong=false}){
         if(strong){const much=gravity?WATER:SMOKE;rate*=much.rate;life*=much.life;size*=much.size;grow*=much.grow;alpha=Math.min(1,alpha*much.alpha);aft*=much.speed;port*=much.speed;up*=much.speed;}
         due[key]=Math.min((due[key]||0)+dt*rate*share,strong?200:60);if(due[key]<1)return;
         const p=P.bodyPoint(s,at),floor=P.waveHeightAt(p.x,p.y,s.time,env)+.025;
         while(due[key]>=1){
           due[key]--;
           // Born at some moment since the last picture, or the stream comes in lumps.
-          const lag=Math.random()*dt,r=()=>(Math.random()-.5)*spread,back=aft+r(),side=port+r(),k=.8+.4*Math.random();
-          cloud.add(p.x-s.vx*lag,p.y-s.vy*lag,gravity?p.z:Math.max(p.z,floor+.14),s.vx*carry-a.fx*back-a.rx*side,s.vy*carry-a.fy*back-a.ry*side,up+r(),s.time-lag,life*k,size*(spray?.45+1.5*Math.random()**2:k),grow,alpha,spray?shade+2:shade,gravity,floor);
+          const lag=Math.random()*dt,r=()=>(Math.random()-.5)*spread,back=aft+r(),side=port+r(),k=.8+.4*Math.random(),px=-a.fx*back-a.rx*side,py=-a.fy*back-a.ry*side;
+          cloud.add(p.x-s.vx*lag,p.y-s.vy*lag,gravity?p.z:Math.max(p.z,floor+.14),s.vx*carry+px,s.vy*carry+py,up+r(),s.time-lag,life*k,size*(spray?.45+1.5*Math.random()**2:k),grow,alpha,shade+(thread?4:spray?2:0),gravity,floor,px,py);
         }
       }
     };
@@ -131,7 +132,7 @@
       f.stream('splash'+i,(55+70*power)*splutter,pipe,{strong:true,spray:true,aft:.8+2.6*power,up:.15+.5*power,spread:.35+.8*power,carry:mix(1,.6,fast),life:.5,size:.045+.015*power,grow:.08*power,alpha:.85});
       f.stream('steam'+i,10+8*power,pipe,{strong:true,aft:.6+1.4*power,up:.3,spread:.25,carry:mix(1,.35,fast),life:1.1,size:.09,grow:.6+.5*power,alpha:.24,shade:.86,gravity:0});
     }
-    f.stream('tell',80+70*power,tell,{strong:true,port:1.3+.9*power,up:.75+.3*power,aft:.3,spread:.08,life:.55,size:.032,grow:.02,alpha:.9});
+    f.stream('tell',80+70*power,tell,{strong:true,thread:true,port:1.3+.9*power,up:.75+.3*power,aft:.3+1.2*fast,spread:.07,life:.22,size:.032,grow:.02,alpha:.9});
   }
   // Outboards: drops off the end of each tell-tale, and blue-grey smoke that
   // wells up behind the leg while she ticks over.
@@ -143,12 +144,12 @@
     for(const [i,e] of engines.entries()){
       const rpm=Math.abs(s.motor?.engines?.[i]?.rpm||0);if(rpm<=200)continue;
       f||=frame(scene,s,dt,env);
-      // The end of the tell-tale in the hull's measure, through its tilt and turn.
+      // The mouth of the tell-tale in the hull's measure, through tilt and turn.
       let at=tip.get(e.jet);if(!at)tip.set(e.jet,at=new scene.T.Vector3());
-      at.set(0,-(e.jet.geometry.parameters?.height||.3)*.7,0);
+      at.set(0,0,0);
       for(let o=e.jet;o&&o!==scene.hull;o=o.parent){o.updateMatrix();at.applyMatrix4(o.matrix);}
       const power=clamp((rpm-900)/3500,0,1);
-      f.stream('tell'+i,45+55*power,{x:at.x,y:at.y,z:at.z},{spray:power>.3,port:e.side?-e.side*.55:-.5,aft:.8+.8*power,up:-.3,spread:.12,life:.5,size:.028,grow:.04,alpha:.85});
+      f.stream('tell'+i,45+55*power,{x:at.x,y:at.y,z:at.z},{thread:true,port:e.side?-e.side*.55:-.5,aft:.8+.8*power,up:-.3,spread:.2,life:.28,size:.022,grow:.03,alpha:.65});
       const idle=1-clamp((rpm-1100)/1200,0,1);
       if(idle>0)f.stream('smoke'+i,15*idle,{x:at.x-leg,y:.08,z:e.steer.parent.position.z},{aft:.45,up:.18,spread:.3,life:2,size:.16,grow:.9,alpha:.3,shade:.7,gravity:0});
     }
