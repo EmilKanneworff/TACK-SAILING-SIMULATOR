@@ -454,6 +454,7 @@ body:not(.craft-mode) .craft-help,.craft-mode #help .modal>:not(.close,.craft-he
 <link rel="stylesheet" href="assets/trim-dials.css">
 <link rel="stylesheet" href="assets/helm-view.css">
 <link rel="stylesheet" href="assets/part-card.css">
+<link rel="stylesheet" href="assets/look.css">
 </head>
 <body>
 <canvas id="sea" tabindex="-1" aria-label="3D-sejlads. Venstre og højre styrer. Op haler sejlet ind, og ned slækker det."></canvas><div id="lensDrops" aria-hidden="true"></div><div id="vignette"></div>
@@ -723,41 +724,55 @@ body:not(.craft-mode) .craft-help,.craft-mode #help .modal>:not(.close,.craft-he
   </section>
 </div><div id="personalControls" hidden>
 <div class="sailing-menu" aria-label="Sejlads og hjælp">
+  <button class="icon" id="pauseButton" title="Pause (mellemrum)" aria-label="Pause"><svg id="pauseIcon" viewBox="0 0 24 24"><path d="M8 5v14M16 5v14"></path></svg><span id="pauseLabel">Pause</span></button>
+  <button type="button" id="restartButton" data-sub="Samme tur igen">Start forfra</button>
+  <button type="button" id="raceSetup" data-sub="Vælg kapsejladsbane">Banevalg</button>
+  <button type="button" id="startLocationButton" data-sub="Vælg startsted på kort" aria-haspopup="dialog" aria-controls="startLocationPicker" hidden>Startsted</button>
+  <button id="lobbyButton" class="icon icon-text" title="Lobby" data-sub="Sejl med andre"><span>Lobby</span></button>
   <button type="button" id="touchBoatMenu" class="touch-action">Vælg båd</button>
   <button type="button" id="touchRaceMenu" class="touch-action">Kapsejlads</button>
-  <button type="button" id="raceSetup">Banevalg</button>
-  <button type="button" id="startLocationButton" aria-haspopup="dialog" aria-controls="startLocationPicker" hidden>Vælg startsted på kort</button>
   <button type="button" id="personalEditor" hidden>Baneeditor</button>
-  <button id="lobbyButton" class="icon icon-text" title="Lobby"><span>Lobby</span></button><button class="icon" id="pauseButton" title="Pause (mellemrum)" aria-label="Pause"><svg id="pauseIcon" viewBox="0 0 24 24"><path d="M8 5v14M16 5v14"></path></svg><span id="pauseLabel">Pause</span></button>
-  <button type="button" id="restartButton">Start forfra</button>
-  <button type="button" id="settingsHelp">Styring og sejltips</button>
-  <button id="viewButton" class="icon" aria-label="Skjul instrumenter" aria-pressed="false" title="Fri udsigt · skjul instrumenter"><svg viewBox="0 0 24 24"><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12Z"></path><circle cx="12" cy="12" r="3"></circle></svg><span id="viewLabel">Skjul instrumenter</span></button>
-</div><details class="weather-custom"><summary>Finjustér styring &amp; kamera</summary><div class="setting"><label for="controlSensitivity">Styringsfølsomhed <b id="controlSensitivityValue">100 %</b></label><input id="controlSensitivity" type="range" min=".5" max="1.5" step=".05" value="1"><small>Størrelsen på den ønskede drejehastighed. Korte tryk giver små korrektioner; hold for et skarpere sving.</small></div><div class="setting"><label for="controlRate">Hastighed på ror &amp; trim <b id="controlRateValue">100 %</b></label><input id="controlRate" type="range" min=".6" max="1.6" step=".05" value="1"><small>Hvor hurtigt ror og trim bevæger sig. Ændrer ikke deres maksimale udslag.</small></div><div class="setting"><label for="motionDamping">Fysisk dæmpning <b id="motionDampingValue">100 %</b></label><input id="motionDamping" type="range" min=".6" max="1.6" step=".05" value="1"><small>Dæmper drejning, rulning, stampen og lodret bevægelse gennem kræfterne. Vind og bølger påvirker stadig båden.</small></div><div class="setting"><label for="cameraResponse">Kameraets følgehastighed <b id="cameraResponseValue">100 %</b></label><input id="cameraResponse" type="range" min=".6" max="1.6" step=".05" value="1"><small>Kun kameraet. Højere værdi følger kursændringer hurtigere uden at ændre fysikken.</small></div></details>
-
-
-
-
-  <div class="weather-row"><label for="difficulty">Sværhedsgrad</label><select id="difficulty"><option value="easy">Let</option><option value="hard">Svær</option></select></div>
-  <h3>Visning</h3>
-  <div class="weather-row"><label for="windArrows">Vindpile</label><select id="windArrows"><option value="on">Til</option><option value="off">Fra</option></select></div>
-  <div class="weather-row"><label for="crestSpray">Skumsprøjt</label><select id="crestSpray"><option value="on">Til</option><option value="off">Fra</option></select></div>
-  <div class="weather-row"><label for="quality">Ydelse</label><output id="qualityValue" for="quality">Auto</output><input id="quality" type="range" min="0" max="4" step="1" value="0" aria-valuetext="Auto"></div>
-  <div class="weather-row"><label for="fpsLimit">FPS-grænse</label><select id="fpsLimit"><option value="0">Ubegrænset</option><option value="60">60</option><option value="30">30</option></select></div>
-  <div class="weather-row"><label for="meterSetting">Ydelsesmåler</label><select id="meterSetting"><option value="off">Fra</option><option value="on">Til</option></select></div>
-  <div class="weather-row"><label for="soundSetting">Lydstyrke</label><output id="soundValue" for="soundSetting">100 %</output><input id="soundSetting" type="range" min="0" max="100" step="1"></div>
-  <details class="weather-custom"><summary>Lyde hver for sig</summary>
-   <div class="weather-row"><label for="mix-motor">Motor</label><output id="mix-motor-value" for="mix-motor">100 %</output><input id="mix-motor" data-mix="motor" type="range" min="0" max="100" step="1"></div>
-   <div class="weather-row"><label for="mix-vand">Vand</label><output id="mix-vand-value" for="mix-vand">100 %</output><input id="mix-vand" data-mix="vand" type="range" min="0" max="100" step="1"></div>
-   <div class="weather-row"><label for="mix-vind">Vind og sejl</label><output id="mix-vind-value" for="mix-vind">100 %</output><input id="mix-vind" data-mix="vind" type="range" min="0" max="100" step="1"></div>
-   <div class="weather-row"><label for="mix-omgivelser">Omgivelser</label><output id="mix-omgivelser-value" for="mix-omgivelser">100 %</output><input id="mix-omgivelser" data-mix="omgivelser" type="range" min="0" max="100" step="1"></div>
+</div>
+<h3>Styring og hjælp</h3>
+<div class="menu-card"><div class="weather-row"><label for="difficulty">Sværhedsgrad<small>Let: besætningen flytter vægten og holder kursen. Svær: du styrer alt.</small></label><select id="difficulty"><option value="easy">Let</option><option value="hard">Svær</option></select></div></div>
+<div class="menu-card">
+  <button type="button" id="settingsHelp" data-sub="Se taster og gode råd">Styring og sejltips</button>
+  <button id="viewButton" class="menu-switch" aria-label="Skjul instrumenter" aria-pressed="false" title="Fri udsigt · skjul instrumenter"><svg viewBox="0 0 24 24"><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12Z"></path><circle cx="12" cy="12" r="3"></circle></svg><span id="viewLabel">Skjul instrumenter</span></button>
+</div>
+<h3>Sejlhjælp</h3>
+<div class="menu-card">
+  <div class="switch-line"><label for="helmLock">Roret bliver stående<small>Roret bliver, hvor det er, når du slipper</small></label><input id="helmLock" type="checkbox" checked></div>
+  <div class="switch-line"><label for="helmHold">Hold kursen<small>Når roret er midtskibs</small></label><input id="helmHold" type="checkbox"></div>
+  <div class="switch-line"><label for="ironsHelp">Bak sejlet i vindøjet<small>Hjælper dig fri af vinden. Kun på Let</small></label><input id="ironsHelp" type="checkbox"></div>
+  <div class="switch-line"><label for="helpers">Sejlråd<small>Små beskeder, fx »Sejlet blafrer«</small></label><input id="helpers" type="checkbox" checked></div>
+</div>
+<h3>Finjustér styring &amp; kamera</h3>
+<div class="menu-card">
+  <div class="setting"><label for="controlSensitivity">Styringsfølsomhed <b id="controlSensitivityValue">100 %</b></label><small>Hvor skarpt båden drejer</small><input id="controlSensitivity" type="range" min=".5" max="1.5" step=".05" value="1"></div>
+  <div class="setting"><label for="controlRate">Hastighed på ror og trim <b id="controlRateValue">100 %</b></label><small>Hvor hurtigt de flytter sig</small><input id="controlRate" type="range" min=".6" max="1.6" step=".05" value="1"></div>
+  <div class="setting"><label for="motionDamping">Fysisk dæmpning <b id="motionDampingValue">100 %</b></label><small>Hvor meget båden falder til ro</small><input id="motionDamping" type="range" min=".6" max="1.6" step=".05" value="1"></div>
+  <div class="setting"><label for="cameraResponse">Kameraets følgehastighed <b id="cameraResponseValue">100 %</b></label><small>Hvor hurtigt kameraet følger med</small><input id="cameraResponse" type="range" min=".6" max="1.6" step=".05" value="1"></div>
+</div>
+<h3>Billede</h3>
+<div class="menu-card">
+  <div class="weather-row as-switch"><label for="windArrows">Vindpile<small>Pile på vandet viser vinden</small></label><select id="windArrows"><option value="on">Til</option><option value="off">Fra</option></select></div>
+  <div class="weather-row as-switch"><label for="crestSpray">Skumsprøjt<small>Sprøjt omkring båden</small></label><select id="crestSpray"><option value="on">Til</option><option value="off">Fra</option></select></div>
+  <div class="weather-row"><label for="quality">Ydelse<small>Lavere giver mere jævn kørsel. Ultra er pænest.</small></label><output id="qualityValue" for="quality">Auto</output><input id="quality" type="range" min="0" max="4" step="1" value="0" aria-valuetext="Auto"></div>
+  <div class="weather-row"><label for="fpsLimit">FPS-grænse<small>Højeste antal billeder i sekundet</small></label><select id="fpsLimit"><option value="0">Ubegrænset</option><option value="60">60</option><option value="30">30</option></select></div>
+  <div class="weather-row as-switch"><label for="meterSetting">Ydelsesmåler<small>Viser billeder i sekundet</small></label><select id="meterSetting"><option value="off">Fra</option><option value="on">Til</option></select></div>
+</div>
+<h3>Lyd</h3>
+<div class="menu-card">
+  <div class="weather-row"><label for="soundSetting">Lydstyrke<small>Alt på én gang</small></label><output id="soundValue" for="soundSetting">100 %</output><input id="soundSetting" type="range" min="0" max="100" step="1"></div>
+  <details class="menu-fold"><summary>Lyde hver for sig</summary>
+   <div class="weather-row"><label for="mix-motor">Motor</label><output id="mix-motor-value" for="mix-motor">100 %</output><input id="mix-motor" data-mix="motor" type="range" min="0" max="100" step="1"></div><div class="weather-row"><label for="mix-vand">Vand</label><output id="mix-vand-value" for="mix-vand">100 %</output><input id="mix-vand" data-mix="vand" type="range" min="0" max="100" step="1"></div><div class="weather-row"><label for="mix-vind">Vind og sejl</label><output id="mix-vind-value" for="mix-vind">100 %</output><input id="mix-vind" data-mix="vind" type="range" min="0" max="100" step="1"></div><div class="weather-row"><label for="mix-omgivelser">Omgivelser</label><output id="mix-omgivelser-value" for="mix-omgivelser">100 %</output><input id="mix-omgivelser" data-mix="omgivelser" type="range" min="0" max="100" step="1"></div>
   </details>
-  <details class="weather-custom"><summary>Sejlhjælp</summary>
-   <div class="switch-line"><label for="helmLock">Roret bliver stående, når du slipper</label><input id="helmLock" type="checkbox" checked></div>
-   <div class="switch-line"><label for="helmHold">Hold kursen, når roret er midtskibs</label><input id="helmHold" type="checkbox"></div>
-   <div class="switch-line"><label for="ironsHelp">Bak sejlet i vindøjet på Let</label><input id="ironsHelp" type="checkbox"></div>
-   <div class="switch-line"><label for="helpers">Sejlråd</label><input id="helpers" type="checkbox" checked></div>
-  </details>
-  <details class="weather-custom" id="aboutGame"><summary>Om spillet</summary><p>Version <code id="buildRevision">Lokal fil</code></p><p>Crashloggen gemmer fejl, frys og tab af grafikkortet, også når spillet går ned. <button type="button" class="text-button" id="crashLogButton">Vis crashlog</button></p><p class="credits" id="soundCredits"></p></details>
+</div>
+<h3>Om spillet</h3>
+<div class="menu-card about">
+  <p class="about-line"><span>Version <code id="buildRevision">Lokal fil</code></span><button type="button" class="text-button" id="crashLogButton">Vis crashlog</button></p>
+  <details class="menu-fold" id="aboutGame"><summary>Kilder</summary><div class="credits"><p class="credits" id="soundCredits"></p><p>Kort: © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap-bidragydere</a> (<a href="https://opendatacommons.org/licenses/odbl/1-0/" target="_blank" rel="noopener">ODbL</a>)</p><p>Dybder: <a href="https://doi.org/10.12770/cf51df64-56f9-4a99-b1aa-36b8d7b743a1" target="_blank" rel="noopener">EMODnet Bathymetry (DTM 2024)</a> (<a href="https://creativecommons.org/licenses/by/4.0/deed.da" target="_blank" rel="noopener">CC BY 4.0</a>)</p><p>Terræn: Produced using Copernicus WorldDEM-30 © DLR e.V. 2010–2014 and © Airbus Defence and Space GmbH 2014–2018 provided under COPERNICUS by the European Union and ESA. All rights reserved. Organisationerne, der er ansvarlige for Copernicus-programmet i henhold til lov eller delegation, påtager sig intet ansvar for brugen af Copernicus WorldDEM-30.</p></div></details>
+</div>
 </div></aside>
 <section class="modal-layer" id="lobbyPanel" role="dialog" aria-labelledby="lobbyTitle" aria-modal="true" hidden>
   <div class="modal lobby-modal">
@@ -938,6 +953,7 @@ body:not(.craft-mode) .craft-help,.craft-mode #help .modal>:not(.close,.craft-he
 <script src="assets/simulation/tow.js"></script>
 <script src="assets/simulation/terrain.js"></script>
 <script src="assets/settings.js"></script>
+<script src="assets/menu-choices.js"></script>
 <script src="assets/shelter.js"></script>
 <script src="assets/water-depth.js"></script>
 <script src="assets/wind-field.js"></script>
@@ -5010,7 +5026,7 @@ class SailingScene {
   }
   buildEffects(){
     const T=this.T;
-    this.wakeGeometry=this.foamRibbonGeometry(220,5,7);
+    this.wakeGeometry=this.foamRibbonGeometry(220,7,7);
     const material=new T.ShaderMaterial({transparent:true,depthWrite:false,side:T.DoubleSide,forceSinglePass:true,
       uniforms:{...this.waterUniforms,color:{value:new T.Color('#dcefe9')},density:{value:.00013},light:{value:1},foamPattern:{value:this.hullWater.texture}},
       vertexShader:`uniform float time,sea;uniform mat4 hullInverse;uniform vec4 hullBounds;uniform float hullSize;attribute float alpha,across,fresh;attribute vec2 pattern,lane;varying vec2 foamAt,laneAt;varying float edge,opacity,airBubbles,distanceToEye;varying vec3 foamWorld;
@@ -6415,6 +6431,7 @@ function syncQualityControl(){
   $('quality').value=String(index);
   $('quality').setAttribute('aria-valuetext',value);
   $('qualityValue').textContent=value;
+  globalThis.TackMenuChoices.sync();
 }
 const savePreferences=()=>Settings.save(settingsStorage,{weather:localWeather,personal});
 const liveEnv=(s=state)=>Settings.live(env,s);
@@ -7229,6 +7246,8 @@ function syncSettings(){
   $('soundSetting').setAttribute('aria-valuetext',$('soundValue').textContent);
   for(const slider of document.querySelectorAll('[data-mix]')){const share=Math.round(personal.mix[slider.dataset.mix]*100);slider.value=String(share);$(slider.id+'-value').textContent=share+' %';slider.setAttribute('aria-valuetext',share+' %');}
   $('coach').hidden=!env.helpers||!started||paused||modalPaused;
+  document.documentElement.dataset.trailer=env.boatId;
+  globalThis.TackMenuChoices.sync();
 }
 function bindMapResize(){
   const card=$('courseCard'),handle=$('mapResize');
