@@ -502,7 +502,7 @@
   }
   return result;
  }
- function groundTexture(T,port,island,detail){
+ function groundTexture(T,port,lands,detail){
   const reach=port.radius+8,town=port.radius>200,size=town?[1024,1536,2048][detail]:[512,1024,1024][detail],scale=size/(2*reach);
   const canvas=document.createElement('canvas'),c=canvas.getContext('2d');canvas.width=canvas.height=size;
   const X=x=>(x+reach)*scale,Y=y=>(reach-y)*scale;
@@ -510,7 +510,7 @@
   for(let i=0;i<2200;i++){c.fillStyle=hash(i)<.5?'rgba(255,240,190,.08)':town?'rgba(50,60,35,.13)':'rgba(20,35,10,.11)';const r=2+hash(i+.2)*size*.018;c.fillRect(hash(i+.4)*size,hash(i+.7)*size,r,r);}
   c.lineJoin=c.lineCap='round';
   const trace=points=>{c.beginPath();points.forEach(([x,y],i)=>c[i?'lineTo':'moveTo'](X(x),Y(y)));};
-  const quays=(island.quays||[]).map(([a,b])=>island.points.slice(a,b+1).map(p=>[p.x-port.cx,p.y-port.cy])).filter(q=>q.some(([x,y])=>Math.hypot(x,y)<reach));
+  const quays=lands.flatMap(island=>(island.quays||[]).map(([a,b])=>island.points.slice(a,b+1).map(p=>[p.x-port.cx,p.y-port.cy]))).filter(q=>q.some(([x,y])=>Math.hypot(x,y)<reach));
   const stroke=(points,width,style)=>{trace(points);c.lineWidth=width*scale;c.strokeStyle=style;c.stroke();};
   for(const q of quays)stroke(q,town?52:port.id==='bjorno-havn'?15:19,town?'#8d8b85':'#a5a195');
   const fill=(p,style)=>{trace(p);c.closePath();c.fillStyle=style;c.fill();};
@@ -543,13 +543,13 @@
   for(let i=0;i<5200;i++){c.fillStyle=`rgba(${hash(i)<.5?'255,255,255':'0,0,0'},.05)`;c.fillRect(hash(i+.1)*size,hash(i+.8)*size,2,2);}
   const map=new T.CanvasTexture(canvas);map.colorSpace=T.SRGBColorSpace;map.anisotropy=8;return map;
  }
- function ground(T,port,island,heightAt,detail){
-  const reach=port.radius+6,maxEdge=port.radius>200?6.5:9,contour=island.points.map(p=>new T.Vector2(p.x,p.y));
+ function ground(T,port,lands,heightAt,detail){
+  const reach=port.radius+6,maxEdge=port.radius>200?6.5:9;
   const circle=Array.from({length:48},(_,i)=>[port.cx+reach*Math.cos(i*PI/24),port.cy+reach*Math.sin(i*PI/24)]);
   // Streets are laid over the ground close to, so it lies a little lower there.
   const streets=port.radius>200&&g.TackTownStreets?.reach(port);
-  const quay=new Set();for(const [a,b] of island.quays||[])for(let i=a;i<=b;i++)quay.add(island.points[i].x+':'+island.points[i].y);
-  const shore=new Set(island.points.map(p=>p.x+':'+p.y));
+  const quay=new Set();for(const island of lands)for(const [a,b] of island.quays||[])for(let i=a;i<=b;i++)quay.add(island.points[i].x+':'+island.points[i].y);
+  const shore=new Set(lands.flatMap(island=>island.points.map(p=>p.x+':'+p.y)));
   const positions=[],uvs=[],indices=[],known=new Map(),landing=g.TackFerryLanding?.of(port);let sunk=false;
   const vertex=([x,y])=>{
    const place=x+':'+y,key=sunk?place+':':place;if(known.has(key))return known.get(key);
@@ -560,13 +560,13 @@
    known.set(key,known.size);return known.size-1;
   };
   // Subdivision also creates points along a quay between its mapped corners.
-  const quayside=(x,y)=>(island.quays||[]).some(([a,b])=>{
+  const quayside=(x,y)=>lands.some(island=>(island.quays||[]).some(([a,b])=>{
    for(let i=a+1;i<=b;i++){
     const p=island.points[i-1],q=island.points[i],dx=q.x-p.x,dy=q.y-p.y,t=Math.max(0,Math.min(1,((x-p.x)*dx+(y-p.y)*dy)/(dx*dx+dy*dy)));
     if(Math.hypot(x-p.x-t*dx,y-p.y-t*dy)<.02)return true;
    }
    return false;
-  });
+  }));
   const clip=polygon=>{
    for(let i=0;i<circle.length&&polygon.length;i++){
     const a=circle[i],b=circle[(i+1)%circle.length],out=[],side=p=>(b[0]-a[0])*(p[1]-a[1])-(b[1]-a[1])*(p[0]-a[0]);
@@ -589,7 +589,7 @@
    }
    indices.push(vertex(a),vertex(b),vertex(c));
   };
-  for(const face of T.ShapeUtils.triangulateShape(contour,[])){
+  for(const island of lands)for(const face of T.ShapeUtils.triangulateShape(island.points.map(p=>new T.Vector2(p.x,p.y)),[])){
    const p=face.map(i=>[island.points[i].x,island.points[i].y]);
    if(Math.max(...p.map(q=>q[0]))<port.cx-reach||Math.min(...p.map(q=>q[0]))>port.cx+reach||Math.max(...p.map(q=>q[1]))<port.cy-reach||Math.min(...p.map(q=>q[1]))>port.cy+reach)continue;
    if((p[1][0]-p[0][0])*(p[2][1]-p[0][1])-(p[1][1]-p[0][1])*(p[2][0]-p[0][0])<0)p.reverse();
@@ -598,7 +598,7 @@
   const geometry=new T.BufferGeometry();
   geometry.setAttribute('position',new T.Float32BufferAttribute(positions,3));geometry.setAttribute('uv',new T.Float32BufferAttribute(uvs,2));
   geometry.setIndex(indices);geometry.computeVertexNormals();geometry.computeBoundingSphere();
-  const material=new T.MeshLambertMaterial({map:groundTexture(T,port,island,detail)});
+  const material=new T.MeshLambertMaterial({map:groundTexture(T,port,lands,detail)});
   // The picture of the ground has a point every third of a metre. Close to, the
   // grain of the surface is laid over it, and it fades out with distance.
   if(detail&&g.TackTownStreets)material.onBeforeCompile=shader=>{
@@ -718,6 +718,8 @@
   // Streets, houses and trees ask for the same points several times.
   const heightAt=(x,y)=>{const key=x*4096+y;let h=known.get(key);if(h===undefined)known.set(key,h=world.shownHeight(x,y));return h;};
   const owner=world.sample(cx,cy).island,island=world.ISLANDS.find(i=>i.id===owner);
+  // At Faaborg the canal cuts the land in two, and both halves meet the harbour.
+  const lands=[island,...world.ISLANDS.filter(i=>i!==island&&(i.id==='fyn'||i.id==='faaborg-havnekvarter')&&i.points.some(p=>Math.hypot(p.x-cx,p.y-cy)<port.radius+12))];
   shared||=atlasMaterial(T);
   const solid=writer(T),fittings=[],near=make=>fittings.push(make),town=port.radius>200,F=FURNITURE[port.id]||{};
   // Small parts of the houses are recorded now and written later.
@@ -731,17 +733,24 @@
   g.TackCanal?.draw[port.id]?.({out:solid,extra:later,cx,cy,CELL,deck});
 
   // Vertical quay faces along exactly the edges used for collision.
-  let area=0;island.points.forEach((p,i)=>{const q=island.points[(i+1)%island.points.length];area+=p.x*q.y-q.x*p.y;});
-  const landing=g.TackFerryLanding?.of(port);landing?.sides(face=>solid.face(face,'#a09b90',CELL.concrete),(x,y)=>inPolygon(island.points,x,y));
+  const landing=g.TackFerryLanding?.of(port);landing?.sides(face=>solid.face(face,'#a09b90',CELL.concrete),(x,y)=>lands.some(island=>inPolygon(island.points,x,y)));
   const quays=[],revetment=(x,y)=>(F.revetments||[]).some(([a,b,u,v])=>{const d=Math.hypot(u-a,v-b),t=((x-a)*(u-a)+(y-b)*(v-b))/d;return t>-3&&t<d+3&&Math.abs((x-a)*(v-b)-(y-b)*(u-a))/d<3;});
-  for(const [from,to,notch] of island.quays||[])for(let i=from+1;i<=to;i++){
+  // Spaced along the quays as they ran before the canal was cut through, so
+  // that the lamps stand where they stood; nothing at the open ends.
+  const whole=lands.find(l=>l.whole)?.whole;
+  // The new walls under the road come after, and carry no lamps.
+  for(const island of whole?[whole,...lands.filter(l=>l.banks)]:lands){let area=0;island.points.forEach((p,i)=>{const q=island.points[(i+1)%island.points.length];area+=p.x*q.y-q.x*p.y;});
+  const bank=!!whole&&island!==whole;
+  for(const [from,to,notch] of (bank?island.banks:island.quays)||[])for(let i=from+1;i<=to;i++){
    let a=island.points[i-1],b=island.points[i];
    if(Math.hypot(a.x-cx,a.y-cy)>port.radius+12&&Math.hypot(b.x-cx,b.y-cy)>port.radius+12)continue;
    if(area<0)[a,b]=[b,a];
    const dx=b.x-a.x,dy=b.y-a.y,len=Math.hypot(dx,dy),angle=Math.atan2(dy,dx),n=Math.max(1,Math.round(len/3.2));
    // Land lies to the left of a counter-clockwise outline.
    const at=(t,h,out=0)=>[a.x+dx*t+dy/len*out,h,-(a.y+dy*t-dx/len*out)],skip=revetment((a.x+b.x)/2-cx,(a.y+b.y)/2-cy);
-   quays.push({at,len,angle,skip,i,n,notch:notch?[from,to]:null});
+   const gone=(island.open||[]).some(([u,v])=>i-1===u&&i===v);
+   quays.push({at,len,angle,skip:skip||gone,gone,bank,i,n,notch:notch?[from,to]:null,pts:island.points});
+   if(gone)continue;
    for(let k=0;k<n;k++){
     for(const [u,v,h,o] of landing?landing.wall(a,b,k/n,(k+1)/n):[[k/n,(k+1)/n,deck,deck]])solid.face([at(u,-3),at(v,-3),at(v,o),at(u,h)],town?'#8f8a7e':'#99958a',town?CELL.stone:CELL.concrete);
     if(skip)solid.face([at(k/n,-1.6,2.3),at((k+1)/n,-1.6,2.3),at((k+1)/n,deck+.1,-.5),at(k/n,deck+.1,-.5)],'#a59d92',CELL.rubble);
@@ -752,7 +761,7 @@
     const run=Math.hypot(q.x-p.x,q.y-p.y),mid=Math.hypot((p.x+q.x)/2-a.x,(p.y+q.y)/2-a.y)/len;
     solid.box(...at(mid,deck-.14,-.12),run+.1,.36,.34,angle,town?'#a79d88':'#bdb8ab',CELL.concrete);
    }
-  }
+  }}
   for(const [id,stone,path,width,closed] of port.docks){
    if(closed){
     const contour=path.slice(0,-1).map(([x,y])=>new T.Vector2(x,y)),high=1.05;
@@ -807,7 +816,7 @@
    if(p.distance>-shore||p.height<.6)continue;
    tree(solid,cx+x,p.height,-(cy+y),5+hash(i+.9)*5+(port.id==='bjorno-havn'?3:0),port.id==='bjorno-havn'&&hash(i)<.4,i);n++;
   }
-  const parts=[ground(T,port,island,heightAt,detail),solid.mesh(shared,'Bygninger og kajer')];
+  const parts=[ground(T,port,lands,heightAt,detail),solid.mesh(shared,'Bygninger og kajer')];
   const wood=town?'#6d675d':'#5f564a';
   // Masts and moored boats, bollards, lamps and piles.
   const middle=()=>{
@@ -816,18 +825,19 @@
    for(const {x,y,height,angle,what} of world.mooringsOf(port.id))if(what==='bollard'){out.box(x,height-.34,-y,.34,.46,.34,angle,'#2c3032');out.box(x,height+.06,-y,.5,.12,.5,angle,'#2c3032');}
     else if(what==='ring')out.box(x,height-.05,-y,.30,.07,.10,angle,'#2c3032');
    let kept=0;
-   for(const {at,len,angle,skip,i,n,notch} of quays){
+   for(const {at,len,angle,skip,gone,bank,i,n,notch,pts} of quays){
     if(notch&&i===notch[0]+1)kept=lamp;
     if(!skip)for(let k=0;k<=n;k++)if(!town||k%2===0){const p=at(k/n,-3,.1),q=at(k/n,0,-.05);out.box(...p,.24,3+(landing?.within(q[0],-q[2])?landing.floor(q[0],-q[2])-.12:deck-(town?.25:.1)),.22,angle,wood);}
     // Along the narrow canal they stand at the edge, out of the street.
-    for(let run=lamp;run<len;run+=32){
+    if(bank)continue;
+    if(!gone)for(let run=lamp;run<len;run+=32){
      const back=notch?-.9:-3.4,p=at(run/len,deck,back),q=at(run/len,deck+5.3,back+1.2);if(heightAt(p[0],-p[2])<.6||houses.some(([x,y,d])=>Math.hypot(cx+x-p[0],cy+y+p[2])<d-2))continue;
      stands(p[0],-p[2],0,.12,.12);
      out.spar(p,[p[0],deck+5.4,p[2]],.13,'#6b7274',.7);out.spar([p[0],deck+5.4,p[2]],q,.09,'#6b7274');out.box(q[0],q[1]-.06,q[2],.55,.12,.24,angle+PI/2,'#d9d8cc');
     }
     lamp=len<lamp?lamp-len:(32-(len-lamp)%32);
     // Past a notch they stand as if the quay ran straight across its mouth.
-    if(notch&&i===notch[1]){const p=island.points[notch[0]],q=island.points[notch[1]],mouth=Math.hypot(q.x-p.x,q.y-p.y);lamp=mouth<kept?kept-mouth:(32-(mouth-kept)%32);}
+    if(notch&&i===notch[1]){const p=pts[notch[0]],q=pts[notch[1]],mouth=Math.hypot(q.x-p.x,q.y-p.y);lamp=mouth<kept?kept-mouth:(32-(mouth-kept)%32);}
    }
    for(const [,stone,path,width,closed] of port.docks)if(!stone)for(let i=1;i<path.length;i++){
     const [a,b]=path[i-1],[u,v]=path[i],len=Math.hypot(u-a,v-b),n=Math.max(1,Math.round(len/4)),s=(v-b)/len,c=(u-a)/len,angle=Math.atan2(v-b,u-a);

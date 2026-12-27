@@ -212,9 +212,10 @@ function stones(){
   const a=road.points[i-1],b=road.points[i],dx=b.x-a.x,dy=b.y-a.y,L=Math.hypot(dx,dy),n=Math.max(1,Math.floor(L/5)),nx=-dy/L,ny=dx/L;
   for(let j=0;j<n;j++)for(const side of [-1,1]){const t=(j+.5)/n,x=a.x+dx*t+nx*side*3,y=a.y+dy*t+ny*side*3,h=W.heightAt(x,y);if(h>-.8)add(dam,x,y,h,.45+hash(i*127+j*13+side)*.65,i*23+j*7+side);}
  }
- for(const [index,island] of W.ISLANDS.entries())for(let i=0;i<130;i++){
+ // A land cut in two by a canal keeps the stones of its whole outline.
+ for(const [index,island] of W.ISLANDS.entries())if(island.id!=='faaborg-havnekvarter')for(let i=0;i<130;i++){
   if(hash(i*13+index*193)>.30||Math.sin(i*.16+index)<.12)continue;
-  const p=W.shorePoint(island,i/130*2*PI,-.45-hash(i*19)*4.8),h=W.heightAt(p.x,p.y);
+  const p=W.shorePoint(island.whole||island,i/130*2*PI,-.45-hash(i*19)*4.8),h=W.heightAt(p.x,p.y);
   if(h>.13&&h<2&&!ports.some(q=>(p.x-q.x)**2+(p.y-q.y)**2<q.radius**2))add(coast,p.x,p.y,h,.28+hash(i*59+index)*1.28,i*23+index);
  }
  for(const port of root.SeaChart.ports)for(const [x,y,u,v] of ROCKS[port.id]||[]){
