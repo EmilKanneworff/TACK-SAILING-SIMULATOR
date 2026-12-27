@@ -5,8 +5,8 @@
 const CC0='CC0 1.0',BY4='CC BY 4.0',PD='Public domain',SSE='SSE Library (Sunset Editorial)',FS=(user,id)=>'https://freesound.org/people/'+user+'/sounds/'+id+'/';
 B.cite({
  35499:{by:'Bansemer',title:'Diesel motor on Fishing Boat',licence:CC0,link:FS('Bansemer',35499)},
- 240671:{by:'lonemonk',title:'Chrysler Start and Idle (Exhaust perspective)',licence:BY4,link:FS('lonemonk',240671)},
- 123685:{by:'lonemonk',title:'Chev 350 rev and idle',licence:BY4,link:FS('lonemonk',123685)},
+ 240671:{by:'lonemonk',title:'V8 start and idle (exhaust)',licence:BY4,link:FS('lonemonk',240671)},
+ 123685:{by:'lonemonk',title:'V8 rev and idle',licence:BY4,link:FS('lonemonk',123685)},
  432508:{by:'holderall',title:'Open header V8 cars idling and revving',licence:CC0,link:FS('holderall',432508)},
  637744:{by:'kyles',title:'outboard motor boat onboard high speed',licence:CC0,link:FS('kyles',637744)},
  831842:{by:'kevp888 (Kevin Luce)',title:'250801_194635_PH_Ferry_boat_engine_and_exhaust_system',licence:BY4,link:FS('kevp888',831842)},
