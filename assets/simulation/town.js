@@ -67,6 +67,11 @@ const STANDING={
 // Kanalvej 17 stands closer to its real outline than the four boxes of the map.
 const KANALVEJ=376425858,S=Math.SQRT1_2,WORKSHOP=[[12.8,25.35,-8.42,-4.45],[16.1,32.05,-4.45,3.2],[23.45,35.15,3,12.85],[23.45,33.55,12.8,14.45],[20.5,23.5,3.5,7.7]]
  .map(([a,b,c,d])=>{const u=(a+b)/2,v=(c+d)/2;return [64.7+(u+v)*S,-10.96+(v-u)*S,-Math.PI/4,(b-a)/2,(d-c)/2];});
+// Kanalvej 12-16: the two timber houses with their stairs, the deck wall with
+// the letter boxes, the hedge and what stands by the front door. u and v as in
+// assets/kanalvej16.js, measured from the canal end of number 16.
+const TIMBER=[376425860,376425861],WALK=[[0,16.7,-5.1,7.25,9.8],[0,16.15,-7.1,-5.1,4],[0,16.7,7.25,9.15,6],[0,10.6,16.4,28.8,9.8],[0,10.6,14.8,16.4,6],
+ [15.05,15.45,8.3,16.8],[19.85,21.15,-6.9,11.1],[9.55,11.75,-8.35,-7.3]].map(([a,b,c,d,roof])=>{const u=(a+b)/2-8.35,v=(c+d)/2;return [[35.9-.722*u+.690*v,19.4-.692*u-.724*v,Math.atan2(-.692,-.722),(b-a)/2,(d-c)/2],roof||0];});
 /* The way down to the water with a boat behind the car: from the upper town,
  * through the old streets, down the hill to the harbour and along Kanalvej to
  * the slipway. The corners are taken wide, as one does with a trailer. */
@@ -79,8 +84,8 @@ function survey(){
  // Boxes and poles are filed by the squares they touch, with room for the car.
  const box=([x,y,a,l,w],roof=0)=>file(cells,x,y,Math.hypot(l,w)+9,{x,y,c:Math.cos(a),s:Math.sin(a),l,w,r:Math.hypot(l,w),roof});
  // Houses know how high their ridge is, so that a camera can keep clear of them.
- for(const [id,,,eaves,angle,...parts] of [...P.buildings,...P.town])if(id!==KANALVEJ)for(let k=0;k<parts.length;k+=4)box([parts[k],parts[k+1],angle,parts[k+2]/2,parts[k+3]/2],eaves+.42*Math.min(parts[k+2],parts[k+3]));
- for(const q of WORKSHOP)box(q,5.4);for(const q of STANDING.things)box(q);
+ for(const [id,,,eaves,angle,...parts] of [...P.buildings,...P.town])if(id!==KANALVEJ&&!TIMBER.includes(id))for(let k=0;k<parts.length;k+=4)box([parts[k],parts[k+1],angle,parts[k+2]/2,parts[k+3]/2],eaves+.42*Math.min(parts[k+2],parts[k+3]));
+ for(const q of WORKSHOP)box(q,5.4);for(const [q,high] of WALK)box(q,high);for(const q of STANDING.things)box(q);
  for(const [x,y,r] of STANDING.poles)file(cells,x,y,r+9,{x,y,r,pole:true});
  for(const [width,...p] of P.roads)for(let k=2;k<p.length;k+=2){
   const [a,b,u,v]=[p[k-2],p[k-1],p[k],p[k+1]],len=Math.hypot(u-a,v-b),n=Math.max(1,Math.ceil(len/12));
