@@ -372,7 +372,7 @@ class FoamMap{
     });
   }
   draw(actor,s,fx,dt){
-    if(actor.isFoiler){this.foilTrails(s,fx);return;}
+    if(actor.isFoiler)return;
     // A craft that planes lays its own track.
     if(actor.craft?.effects?.lay)return actor.craft.effects.lay(this,actor,s,fx,dt);
     if(!actor.isMotor){if(this.trails(actor))this.hullTrail(actor,s);if(actor.bowRoller)this.bowArms(actor,s);return;}
