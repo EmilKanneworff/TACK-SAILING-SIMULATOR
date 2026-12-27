@@ -211,6 +211,7 @@
     e.steer.position.y=rpm>200&&rpm<1500?.0022*Math.sin(s.time*53):0;e.jet.visible=rpm>200;
     pose(scene,f,s);
     f.effects.update(scene,s,dt,env);
+    global.TackExhaust.outboard(scene,s,dt,env,[e],.3);
   }
   function fittings(kit,metal,scene){
     const list=scene.craft.list;inside(kit,metal,list);trimmings(kit,metal,list);
