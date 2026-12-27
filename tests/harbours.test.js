@@ -178,6 +178,8 @@ test('Lyø and Avernakø grow inland and leave their harbours, marks and courses
   for(const id of ['lyo-havn','avernako-havn'])for(const [,,path] of port(id).docks)for(const [x,y] of path)still(x,y);
   for(const [,x,y] of chart.marks)still(x,y);
   for(const [,,path] of chart.routes)for(const [x,y] of path)still(x,y);
+  // The open-water start and the fleets' shared launch area are clear of the new shore.
+  for(let k=0;k<12;k++)assert.ok(W.sample(-1500+90*Math.cos(k*Math.PI/6),-2420+90*Math.sin(k*Math.PI/6)).distance>100);
   // Every column keeps its order, so that the map has no fold.
   for(const z of map.growths)for(let x=z.x0-z.ramp;x<=z.x1+z.ramp;x+=20){
     let last=Infinity;
