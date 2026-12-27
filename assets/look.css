@@ -70,6 +70,9 @@
 
 /* Bottom bar */
 #hud #sailingDock{border-radius:34px}
+/* The pickup's bar is its own box: the same corners, and room for its buttons inside them */
+#launchPanel{border-radius:26px}
+@media(min-width:1001px){#launchPanel{border-radius:34px;padding:11px 20px 15px}}
 
 /* Speed, wind and course */
 @media(min-width:1001px){
