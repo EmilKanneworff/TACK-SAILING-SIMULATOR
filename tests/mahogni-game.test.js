@@ -38,14 +38,14 @@ test('the picker shows Mahogni V8, and she has her own help and no trim', async 
   expect(await card.locator('img').evaluate(img => img.decode().then(() => img.naturalWidth))).toBe(960);
   await page.click('[data-close="boatPicker"]');
   await expect(page.locator('#gearDials [data-dial=turnPort]')).toBeVisible();
-  await expect(page.locator('.trim-control')).toBeHidden();
+  await expect(page.locator('#gearDials [data-dial=trimOut]')).toHaveCount(0);
   for (const other of ['#bridgePanel', '#enginePanel', '#sheetControl']) await expect(page.locator(other)).toBeHidden();
   await page.keyboard.press('?');
   await expect(page.locator('.craft-help h2')).toHaveText('To motorer. To ror. Rolig hånd.');
   await page.click('[data-close="help"]');
   // The RIB gets her trim back.
   await page.evaluate(() => document.querySelector('[data-boat="rib"]').click());
-  await expect(page.locator('.trim-control')).toBeVisible();
+  await expect(page.locator('#gearDials [data-dial=trimOut]')).toBeVisible();
   expect(errors).toEqual([]);
 });
 

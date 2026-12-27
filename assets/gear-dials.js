@@ -18,6 +18,11 @@
     trim:'<path d="M5 3v18M5 9h16M18.5 9v11"/><path class="fill" style="fill:none" d="M5 18.5 13.5 9"/>',
     foils:'<path d="M2 6.5h20l-3 5H6z"/><path class="live fill" style="transform:translateY(calc((1 - var(--v,1))*-8px))" d="M10 11.5h4.5l-.6 9.5h-3.3z"/><path class="water" d="M2 14.5h5M17 14.5h5"/>',
     engine:'<circle cx="12" cy="12" r="1.8"/><path class="fill" d="M12.6 10c-2.6-6.5 3.8-7.6 2.7-3.2zM14 12.8c6.9 1 5.2 7.2 1.5 4.4zM10.1 12.6c-4.3 5.5-8.6.7-4.4-1.2z"/>',
+    // An outboard seen from the side, the transom on the right: trimmed in, out,
+    // and finding its own angle.
+    trimIn:'<path d="M20 3v12"/><path class="water" d="M2 16.5h20"/><g style="transform-origin:14px 6px;transform:rotate(-14deg)"><path class="fill" d="M10.5 2.5h6l-.6 5h-4.8z"/><path d="M13.5 7.5v12M10.5 19.5h3"/></g><path d="M3.5 12.5 7.5 11M5.5 9.5l2 1.5-1.5 2"/>',
+    trimOut:'<path d="M20 3v12"/><path class="water" d="M2 16.5h20"/><g style="transform-origin:14px 6px;transform:rotate(20deg)"><path class="fill" d="M10.5 2.5h6l-.6 5h-4.8z"/><path d="M13.5 7.5v12M10.5 19.5h3"/></g><path d="M7.5 9 3.5 10.5M5.5 8l-2 2.5 2 1.5"/>',
+    trimAuto:'<path d="M20 3v12"/><path class="water" d="M2 16.5h20"/><g style="transform-origin:14px 6px;transform:rotate(4deg)"><path class="fill" d="M10.5 2.5h6l-.6 5h-4.8z"/><path d="M13.5 7.5v12M10.5 19.5h3"/></g><path d="M3 8.5a4 4 0 0 1 6.5-2M3.5 12a4 4 0 0 0 5 1.5"/>',
     harbour:'<circle cx="12" cy="5" r="2"/><path d="M12 7v14M8 10.5h8M4 14c1 9 15 9 16 0"/>',
     details:'<path d="M5 18.5a9.5 9.5 0 1 1 14 0"/><path d="M12 13.5 16 8"/><circle class="fill" cx="12" cy="13.5" r="1.5"/>',
     sails:'<path d="M12 3v15"/><path class="fill" d="M10 5 3.5 16H10zM14 7l6 9h-6z"/><path d="M4 20h16"/>',
@@ -95,11 +100,23 @@
         this.stand(()=>this.helm),this.lamp('lights','Lanterner','L'),this.lamp('searchlight','Projektør','K'),
         this.held('horn','Horn','T','KeyT','horn',{spare:true,about:'Horn. Hold nede'}),...this.atHand(),this.details()];
     }
+    // The engines' trim, on the right with the rest (the owner asked for this on
+    // 27 December): in and out while held, the angle on the second, and auto.
+    trim(craft){
+      const Trim=global.TackTrim,now=()=>Trim.now,jet=craft.trim?.kind==='jet',range={in:-6,out:14,...craft.trim},deg=c=>(c.s.motor?.trim||0)/Trim.DEG;
+      if(craft.trim===false||!Trim)return [];
+      return [
+        {id:'trimIn',name:jet?'Trim ned':'Trim ind',key:'⇧↓',icon:'trimIn',wire:b=>Trim.hold(b,-1),about:(jet?'Dysen peger ned. Stævnen bliver nede':'Trim ind. Stævnen kommer ned. Til start og skarpe sving')+'. Hold nede',read:()=>({on:now().button<0||now().run<0})},
+        {id:'trimOut',name:jet?'Trim op':'Trim ud',key:'⇧↑',icon:'trimOut',wire:b=>Trim.hold(b,1),about:(jet?'Dysen peger op. Stævnen løfter sig':'Trim ud. Stævnen løfter sig, og farten stiger')+'. Hold nede',read:c=>{
+          const d=deg(c),up=d>range.out+.5;return {on:now().button>0||now().run>0,figure:up?'Op':Trim.text(d),value:Math.max(0,Math.min(1,(d-range.in)/(range.out-range.in))),hint:d>(range.air??9.5)&&!up,text:up?'Vippet op':Trim.text(d)};}},
+        {id:'trimAuto',name:'Auto-trim',key:'O',icon:'trimAuto',press:()=>this.helm.toggle('trimAuto'),read:()=>{const on=!!now().auto;return {on,value:+on,text:on?(jet?'Dysen':'Motorerne')+' finder selv vinklen':'Du trimmer selv'};}}];
+    }
     craft(){
       const {helm}=this,{craft}=helm,hides=name=>craft.hide?.includes(name),lean=!!craft.side,[port,starboard]=craft.side||[['Drej','Motorerne trækker hver sin vej, så båden drejer på stedet mod bagbord'],['Drej','Motorerne trækker hver sin vej, så båden drejer på stedet mod styrbord']];
       const word=lean?'Læn':'Drej',kit=craft.kit;
       return [
         this.held('turnPort',word,'Q','KeyQ',lean?'leanPort':'spinPort',{about:port[1]+'. Hold nede'}),this.held('turnStarboard',word,'E','KeyE',lean?'leanStarboard':'spinStarboard',{about:starboard[1]+'. Hold nede'}),
+        ...this.trim(craft),
         hides('moor')?null:this.order('moor','Trosser','M',()=>{const {on}=helm.face('moor');return {on,value:+on,text:on?'Fast':'Inde'};}),
         {...this.stand(()=>this.helm,craft.stopWord),...craft.stopWord?{icon:'letGo'}:null},
         kit?{id:'kit',name:'Sejl',key:'4–9',card:'kit',icon:'reef',read:()=>({figure:kit.now().sail+' m²',value:kit.now().sail/9,text:kit.now().sail+' m²'})}:null,
@@ -173,7 +190,8 @@
       root.className='gear-dial';root.dataset.dial=item.id;root.toggleAttribute('data-spare',!!item.spare);set(root,'aria-keyshortcuts',item.key?.length===1?item.key:null);
       root.replaceChildren(make('span',{class:'dial-ring',html:RING}),make('span',{class:'dial-under'},make('span',{class:'dial-name'},item.name),...(item.key?[make('kbd',{'aria-hidden':'true'},item.key)]:[])));
       root.firstChild.append(face,figure,unit);
-      if(item.hold){item.by.holdButton(root,item.hold);root.oncontextmenu=event=>event.preventDefault();}
+      if(item.wire){item.wire(root);root.oncontextmenu=event=>event.preventDefault();}
+      else if(item.hold){item.by.holdButton(root,item.hold);root.oncontextmenu=event=>event.preventDefault();}
       else if(!item.root)root.onclick=event=>{this.press(item,root);if(event.detail&&item.press&&!item.detail)this.panel.api.focusSea();};
       if(item.detail)root.setAttribute('aria-haspopup','dialog');
       if(item.group||item.card)root.setAttribute('aria-expanded','false');
@@ -201,7 +219,7 @@
       const about=item.about||item.name+(now.text?': '+now.text:'')+(now.off?'. '+now.off:'');
       if(view.about!==about){view.about=about;root.setAttribute('aria-label',about);root.title=about+(item.key?' ('+item.key+')':'');}
       if(item.press)set(root,'aria-pressed',String(!!now.on));
-      root.classList.toggle('input-active',!!item.hold&&!!now.on);
+      root.classList.toggle('input-active',!!(item.hold||item.wire)&&!!now.on);
     }
   }
   Dials.ICONS=ICONS;
