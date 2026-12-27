@@ -3,6 +3,7 @@
   "outputDirectory": "dist",
   "installCommand": "npm install",
   "regions": ["arn1"],
+  "git": { "deploymentEnabled": { "main": true, "**": false } },
   "functions": { "api/meet.js": { "maxDuration": 10 } },
   "headers": [
     {
