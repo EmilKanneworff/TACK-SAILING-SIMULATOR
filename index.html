@@ -3431,7 +3431,8 @@ class SailingScene {
     u.hullStationCount.value=read.length;
     for(let i=0;i<16;i++){
       const x=read[Math.min(i,read.length-1)],line=m.lines?.[Math.round((x-from)/(to-from)*(m.lines.length-1))];
-      u.hullStations.value[i].set(x,this.halfBeamAt(x),deckAt(x),this.bottomAt(x,0));u.hullForm.value[i].set(line?.[4]??(vee?8:m.chinePower??2.35),line?.[5]??(vee?rise(x):0));
+      // Behind an inflatable's transom the water runs in between the tubes.
+      u.hullStations.value[i].set(x,this.halfBeamAt(x),deckAt(x),global.PowerboatLines?.openAt?.(m,x,0)?deckAt(x):this.bottomAt(x,0));u.hullForm.value[i].set(line?.[4]??(vee?8:m.chinePower??2.35),line?.[5]??(vee?rise(x):0));
     }
     u.cockpitBox.value.set(c.x0,c.x1,c.halfWidth,c.floorY);u.cockpitRadius.value=c.radius;u.cockpitNose.value.set(c.noseX,c.shelfY);
     // Round the edge of the cockpit, on both sides.

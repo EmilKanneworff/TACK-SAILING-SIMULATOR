@@ -79,10 +79,11 @@ const GUMMI={
  chineY:line([[-1.42,-.075],[-.6,-.075],[.4,-.065],[.9,-.04],[1.3,.03],[1.6,.13],[1.80,.22]]),
  chineZ:line([[-1.42,.42],[-.6,.43],[.4,.40],[.9,.33],[1.3,.22],[1.6,.11],[1.80,.02]]),
  // The tubes run 0.46 m past the transom and end in round cones.
- tube:{aft:-1.88,bow:1.88,stations:[-1.45,-.55,.35,1.2],step:.88,
-  y:line([[-1.88,.13],[-.5,.135],[.4,.155],[1.0,.21],[1.45,.32],[1.72,.45],[1.88,.56]]),
-  z:line([[-1.88,.63],[0,.63],[.6,.60],[1.1,.49],[1.5,.31],[1.75,.13],[1.88,0]]),
-  radius:line([[-1.88,.05],[-1.80,.15],[-1.68,.21],[-1.55,.22],[1.2,.22],[1.88,.19]])}
+ // Between the tubes behind the transom there is only water.
+ tube:{aft:-1.88,bow:1.90,stations:[-1.45,-.55,.35,1.2],step:.88,openAft:true,
+  y:line([[-1.88,.13],[-.5,.135],[.4,.155],[1.0,.21],[1.45,.33],[1.72,.48],[1.90,.60]]),
+  z:line([[-1.88,.63],[0,.63],[.6,.61],[1.1,.53],[1.45,.41],[1.7,.25],[1.84,.10],[1.90,0]]),
+  radius:line([[-1.88,.05],[-1.80,.15],[-1.68,.21],[-1.55,.22],[1.2,.22],[1.90,.20]])}
 };
 // A flat board with thin rails, a little V and a lifted nose.
 const BOARD={
@@ -95,6 +96,11 @@ const BOARD={
 const SAILS=[[4,3.78,1.52,6.6,.0290],[5,4.12,1.66,7.4,.0340],[6,4.42,1.80,8.2,.0385],[7,4.70,1.95,9.0,.0430],[8,4.95,2.10,9.8,.0476],[9,5.18,2.25,10.7,.0520]];
 const LINES={rib:RIB,jetski:JET,mahogni:MAHOGANY,windsurfer:BOARD,gummi:GUMMI};
 // Height of the underside at a point on the plan: bottom, side, then tube.
+// Open water at a point of the plan inside the outline, as between the tubes
+// behind an inflatable's transom. Only the drawing of the water asks this.
+function openAt(p,x,z){
+ const v=LINES[p.id];return !!(v?.tube?.openAft&&x<v.transom-.1&&Math.abs(z)<v.tube.z(x)-v.tube.radius(x));
+}
 function bottom(p,x,z){
  const v=LINES[p.id],r=Math.abs(z),keel=v.keel(x),chine=v.chineZ(x);
  if(r<=chine)return Math.min(p.deckY,keel+(v.chineY(x)-keel)*r/Math.max(.02,chine));
@@ -264,7 +270,9 @@ function gummi(){
    // No power trim: a pin in the bracket, and the engine tips up by hand.
    trim:{in:0,out:0,tilt:70,start:0,best:0,turn:0,rate:0,hand:[0,0,0],stop:9,pivot:{x:-1.46,y:.30}},
    positions:[{x:-1.85,y:-.40,z:0}]},
-  bottom:{transom:.42,entry:.70,rail:.06,chineWet:.62,skin:1.20,hump:.12,slowWaves:.024,waves:.034,wavesPast:1.65,pitchDamping:3,rollDamping:4,slamLimit:2,flat:.2,
+  // Heavy aft with engine and helmsman: below planing speed she climbs her own
+  // bow wave with the bow ten degrees up, and lies down flat once she planes.
+  bottom:{transom:.42,entry:.70,rail:.06,chineWet:.62,skin:1.20,hump:1.6,bowLag:.6,slowWaves:.024,waves:.034,wavesPast:1.65,pitchDamping:3,rollDamping:4,slamLimit:2,flat:.2,
    strake:.30,tubeGrip:.50,tubeRide:.8,turnTrim:.7,turnDrag:.35,turnRoll:.6,turnLimit:.9,turnWet:.2,turnTime:.3,turnHold:.1,yawHold:40,plough:.006,slipFrom:6,slipTo:10,
    centre:{x:-.5,y:-.08,z:0},waterBeam:.85,runOut:.45,fullTo:.8},
   windage:{front:.9,side:1.7,point:{x:-.3,y:.55,z:0}},
@@ -307,5 +315,5 @@ function windsurfer(area=8,foil=false){
   ironsSpeed:0,ironsYawAcceleration:0,ironsMaxYawRate:0,courseScale:1.6,flotationVolume:.196,color:'#0f4a55'
  };
 }
-root.PowerboatLines={LINES,SAILS,line,bottom,rib,jetski,mahogni,windsurfer,gummi};
+root.PowerboatLines={LINES,SAILS,line,bottom,openAt,rib,jetski,mahogni,windsurfer,gummi};
 });

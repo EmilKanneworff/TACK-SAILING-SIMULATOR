@@ -283,7 +283,10 @@ function hull(s,c,a,env,dt,hydro){
  out.add(k.centre,-k.turnDrag*Math.abs(m.load)*Math.sign(speed)*smooth(0,.08,deep)*smooth(5,10,Math.abs(speed)),0,0);
  // Below planing speed she sits in the hollow of her own wave, bow up, and has
  // to climb it. The water also leaves the transom, which costs its pressure.
- const bow=hump(fn)*k.hump*Math.sign(speed)*Math.cos(s.heel)**2,trimStiffness=rho*c.gravity*k.waterBeam*c.referenceWaterline**3/12*.62;
+ // A bow wave takes a moment to build and to fall away. Where it is strong, as
+ // under a light boat heavy aft, it is followed with that lag, from none.
+ const wave=hump(fn)*Math.sign(speed);m.bowWave=k.bowLag?(m.bowWave||0)+(wave-(m.bowWave||0))*(1-Math.exp(-dt/k.bowLag)):wave;
+ const bow=m.bowWave*k.hump*Math.cos(s.heel)**2,trimStiffness=rho*c.gravity*k.waterBeam*c.referenceWaterline**3/12*.62;
  // It fades as the bow comes clear and less of her rests on that wave.
  out.pitch+=trimStiffness*bow*Math.min(1,wettedArea/data.area)**3;
  const waves=weight*(k.slowWaves*smooth(.12,.34,fn)+k.waves*smooth(.30,.50,fn))*(1-smooth(.75,k.wavesPast,fn));

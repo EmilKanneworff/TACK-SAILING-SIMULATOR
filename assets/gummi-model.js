@@ -6,17 +6,17 @@
 (function(global){
   'use strict';
   const {soft,loft,pipe,frames,Ride,upright,body,clamp,mix,smooth}=global.TackCraftKit;
-  const TUBE='#d6d9d6',WORN='#e4e6e2',SEAM='#b9bdba',BAND='#1f2a55',RED='#c8322a',HULL='#c9cdca',FLOOR='#a9b0b2',RIBBED='#959c9f',SEAT='#d2d5d2',BLACK='#121516',GLOSS='#08090a',STEEL='#c9d1d3',OAR='#b8bdbd',BLADE='#d9dcda';
+  const TUBE='#d3d3cc',WORN='#dedfd8',SEAM='#b4b5ae',BAND='#262c4f',RED='#c8322a',HULL='#c9cdca',FLOOR='#a9b0b2',RIBBED='#959c9f',SEAT='#d2d5d2',BLACK='#121516',GLOSS='#08090a',STEEL='#c9d1d3',OAR='#b8bdbd',BLADE='#d9dcda';
   // The point the engine swings about, and the hand on the tiller.
-  const PIVOT={x:-1.56,y:.30},TILLER=.60,SEAT_X=-.40,FLOOR_Y=-.02;
+  const PIVOT={x:-1.56,y:.30},TILLER=.60,SEATS=[-.62,.32],FLOOR_Y=-.02;
   const lines=()=>global.PowerboatLines.LINES.gummi,range=(a,b,n)=>Array.from({length:n+1},(_,i)=>mix(a,b,i/n));
 
   // The outline of the tubes from the port cone round the bow to the starboard one.
   function tubePath(){
-    const v=lines().tube,xs=[...range(-1.88,-1.62,10),...range(-1.58,1.2,34),...range(1.24,1.88,30)],port=xs.map(x=>[x,v.y(x),-v.z(x),v.radius(x)]);
+    const v=lines().tube,xs=[...range(-1.88,-1.62,10),...range(-1.58,1.2,34),...range(1.24,1.90,30)],port=xs.map(x=>[x,v.y(x),-v.z(x),v.radius(x)]);
     let path=[...port,...port.slice(0,-1).reverse().map(([x,y,z,r])=>[x,y,-z,r])];
-    for(let pass=0;pass<30;pass++)path=path.map((p,i)=>{
-      const near=smooth(1.25,1.75,p[0]);if(!near||!path[i-1]||!path[i+1])return p;
+    for(let pass=0;pass<46;pass++)path=path.map((p,i)=>{
+      const near=smooth(1.15,1.80,p[0]);if(!near||!path[i-1]||!path[i+1])return p;
       return p.map((c,k)=>k===3?c:mix(c,(path[i-1][k]+path[i+1][k])/2,.5*near));});
     const out=[path[0]];let left=.045;
     for(let i=1;i<path.length;i++){
@@ -80,33 +80,35 @@
     for(const x of [-.72,0,.62])kit.box(x,FLOOR_Y+.004,0,.012,.006,2*half(x)-.02,RIBBED);
     for(let k=-3;k<=3;k++)kit.box(-.25,FLOOR_Y+.003,k*.1,2.1,.004,.008,RIBBED);
     // The transom: a board between the tubes, with a cap and two plates for the clamps.
-    kit.box(L.transom-.02,.135,0,.045,.53,.86,'#c5c9c6');kit.box(L.transom-.02,.405,0,.06,.025,.88,'#9ea4a2');
-    for(const z of [-.12,.12])kit.box(L.transom-.045,.33,z,.01,.12,.10,'#aab0ae');
-    // The seat across the boat, slung in loops on the tubes.
-    soft(kit,SEAT_X,.27,0,.24,.035,1.02,SEAT,{r:.012});for(const s of [-1,1])soft(kit,SEAT_X,.30,s*.50,.28,.05,.08,'#b9bdba',{r:.02});
+    // Plywood under grey cloth, a black rubber cap, and a pad where the clamps bite.
+    kit.box(L.transom-.02,.135,0,.045,.53,.86,'#7b8280');kit.box(L.transom-.02,.405,0,.07,.03,.89,'#2b2f31');
+    kit.box(L.transom-.046,.31,0,.008,.16,.30,'#3a3f41');
+    // Two seats across the boat, their ends on the tubes, each in a grey loop.
+    for(const x of SEATS){const y=L.tube.y(x)+.10,w=2*(L.tube.z(x)-.02);soft(kit,x,y,0,.25,.035,w,SEAT,{r:.012});soft(kit,x,y-.03,0,.20,.03,w-.5,'#c3c7c4',{r:.01});for(const s of [-1,1])soft(kit,x,y+.004,s*(w/2-.13),.27,.042,.10,'#aeb3b0',{r:.015});}
     // The red tank on the floor, strapped down, its hose to the engine.
-    soft(kit,.30,FLOOR_Y+.13,.05,.34,.25,.24,RED,{r:.04});soft(kit,.30,FLOOR_Y+.27,.05,.16,.035,.06,'#a9261f',{r:.015});kit.drum(.44,FLOOR_Y+.27,.13,.035,.03,BLACK);
-    kit.box(.30,FLOOR_Y+.10,.05,.03,.012,.62,'#5b6266');
-    pipe(kit,[[.42,FLOOR_Y+.20,.17],[.20,FLOOR_Y+.03,.24],[-.6,FLOOR_Y+.03,.20],[-1.2,FLOOR_Y+.06,.10],[-1.40,.30,.05]],.008,BLACK,{round:.12,sides:5});
-    // Two oars along the sides, in their holders.
-    for(const s of [-1,1]){metal.rod([-1.05,.17,s*.34],[.55,.17,s*.36],.016,OAR,7);soft(kit,.72,.17,s*.36,.42,.012,.13,BLADE,{r:.006});kit.drum(-1.08,.17,s*.34,.022,.04,BLACK);}
+    soft(kit,.08,FLOOR_Y+.11,-.10,.34,.21,.24,RED,{r:.04});soft(kit,.08,FLOOR_Y+.23,-.10,.16,.03,.06,'#a9261f',{r:.015});kit.drum(.22,FLOOR_Y+.23,-.02,.032,.03,BLACK);
+    pipe(kit,[[.20,FLOOR_Y+.17,.0],[.20,FLOOR_Y+.03,.24],[-.6,FLOOR_Y+.03,.20],[-1.2,FLOOR_Y+.06,.10],[-1.40,.30,.05]],.008,BLACK,{round:.12,sides:5});
+    // Two oars on top of the tubes, blades aft, in their locks.
+    for(const s of [-1,1]){const y=x=>L.tube.y(x)+.15,z=x=>s*(L.tube.z(x)-.12);metal.rod([-1.05,y(-1.05),z(-1.05)],[.70,y(.70),z(.70)],.014,STEEL,7);soft(kit,-1.30,y(-1.3)-.005,z(-1.3),.44,.012,.13,BLADE,{r:.006,ry:-s*.05});kit.drum(.72,y(.72),z(.72),.018,.06,BLACK);soft(kit,-.30,y(-.3)-.03,z(-.3),.08,.06,.07,'#9aa09d',{r:.02});}
   }
   // Bands, handles, rubbing strake and lifeline on the tubes.
   function trimmings(kit,metal,list){
     const total=list.at(-1).run,at=run=>list.reduce((a,f)=>Math.abs(f.run-run)<Math.abs(a.run-run)?f:a),both=(from,to,...rest)=>{patch(kit,list,from,to,...rest);patch(kit,list,total-to,total-from,...rest);};
     // The navy band over the top and down the inside of each tube, broken at
     // the shoulder, and a red flash on the outside aft.
-    both(.30,2.06,1.15,2.55,.008,BAND,8);both(2.14,3.05,1.10,2.45,.008,BAND,8);both(.40,.95,.70,1.08,.009,RED,4);
+    // As on the boat in the photograph: navy over the top and the inside of the
+    // after half, cut off on a slant, and the cones navy on top.
+    both(.04,1.95,1.20,2.95,.008,BAND,10);both(1.95,2.25,1.45,2.95,.008,BAND,8);both(2.25,2.45,1.80,2.95,.008,BAND,6);
     // A thin navy line low along the outside.
     both(.05,total/2-.04,-.36,-.27,.006,BAND,2);
     // Handles on the bands, and on the cones aft.
-    for(const run of [1.10,1.85,2.45,2.85])for(const f of [at(run),at(total-run)]){
-      const a=onTube(at(f.run-.07),1.75,.012),b=onTube(at(f.run+.07),1.75,.012),up=onTube(f,1.75,.05);pipe(kit,[a.toArray(),a.clone().lerp(up,.9).toArray(),b.clone().lerp(up,.9).toArray(),b.toArray()],.011,SEAT,{round:.02,sides:6});}
+    for(const [run,angle] of [[.55,.05],[1.5,.05],[2.9,.05],[1.0,2.2],[2.1,2.2]])for(const f of [at(run),at(total-run)]){
+      const a=onTube(at(f.run-.07),angle,.012),b=onTube(at(f.run+.07),angle,.012),up=onTube(f,angle,.05);patch(kit,list,f.run-.11,f.run+.11,angle-.16,angle+.16,.005,'#c9ccc9',3);pipe(kit,[a.toArray(),a.clone().lerp(up,.9).toArray(),b.clone().lerp(up,.9).toArray(),b.toArray()],.011,'#b3b8b5',{round:.02,sides:6});}
     // The lifeline round the outside, from eye to eye.
-    const eyes=[.55,1.0,1.45,1.9,2.35,2.8];
+    const eyes=[.45,.95,1.45,1.95,2.45,2.95,3.45,total/2-.02];
     for(const start of [0,1]){let last=null;for(const run of eyes){
-      const f=at(start?total-run:run),p=onTube(f,.85,.012);kit.ball(p.x,p.y,p.z,.016,.016,.016,'#8b9294',8);
-      if(last!=null){const n=7,q=[];for(let i=0;i<=n;i++){const t=i/n,g=at(mix(start?total-last:last,f.run,t));q.push(onTube(g,.85-.30*4*t*(1-t),.014).toArray());}pipe(kit,q,.005,'#3b4675',{sides:5,caps:false,round:.02});}
+      const f=at(start?total-run:run),p=onTube(f,.85,.012);kit.ball(p.x,p.y,p.z,.018,.014,.018,'#1d2448',8);patch(kit,list,f.run-.05,f.run+.05,.70,1.0,.004,'#c9ccc9',3);
+      if(last!=null){const n=7,q=[];for(let i=0;i<=n;i++){const t=i/n,g=at(mix(start?total-last:last,f.run,t));q.push(onTube(g,.85-.30*4*t*(1-t),.014).toArray());}pipe(kit,q,.007,'#1d2448',{sides:5,caps:false,round:.02});}
       last=run;}}
     // Bow handle and towing eye.
     const L=lines(),y=L.tube.y(1.78)+L.tube.radius(1.78);soft(kit,1.74,y+.01,0,.16,.03,.10,'#b9bdba',{r:.012});metal.place(new metal.T.TorusGeometry(.028,.007,6,14),STEEL,1.92,.30,0,0,0,0);
@@ -165,13 +167,23 @@
   }
   function pose(scene,f,s){
     const T=scene.T,ride=f.ride.step(s,scene.P.axes(s.theta)),up=upright(T,ride,scene.hull,.5);
-    // Sitting on the starboard tube by the engine, turned a little inboard.
-    const seat=lines().tube.y(-1.05)+lines().tube.radius(-1.05)+.05,pelvis={x:-1.05+up.x*.2,y:seat-.03+Math.min(0,ride.sink)*.3,z:.44};
-    const feet=[{x:-.60,y:FLOOR_Y+.03,z:.30},{x:-.68,y:FLOOR_Y+.03,z:.06}];
-    // Left hand on the tiller, the right on the lifeline beside the hip.
-    const g=grip(f),left={x:g.x,y:g.y+.02,z:g.z},right={x:-.80,y:seat+.04,z:.68};
-    const glance=clamp((s.angularVelocity??s.yawRate??0)*.6,-.5,.5);
-    f.pose=body({pelvis,up,feet,hands:[right,left],bow:.22,lookDown:.04,lookYaw:glance-.12,knee:{x:1,y:.5,z:0},elbow:{x:-.4,y:-.8,z:0},spread:.30});
+    // Sitting on the inner side of the starboard tube by the engine, his back to
+    // the water, both legs inside and his feet on the floor. The body is drawn
+    // facing ahead and turned in about the hips.
+    const L=lines(),seat=L.tube.y(-1.05)+L.tube.radius(-1.05)+.03,pelvis={x:-1.02+up.x*.2,y:seat-.01+Math.min(0,ride.sink)*.3,z:.54};
+    const turn=1.05,c=Math.cos(turn),n=Math.sin(turn);
+    // From the boat's axes into the body's, and back.
+    const into=p=>{const x=p.x-pelvis.x,z=p.z-pelvis.z;return {x:pelvis.x+x*c-z*n,y:p.y,z:pelvis.z+x*n+z*c};};
+    const out=p=>{const x=p.x-pelvis.x,z=p.z-pelvis.z;return {x:pelvis.x+x*c+z*n,y:p.y,z:pelvis.z-x*n+z*c};};
+    const ahead=(a,side)=>out({x:pelvis.x+a,y:FLOOR_Y+.03,z:pelvis.z+side});
+    const feet=[ahead(.50,.17),ahead(.46,-.15)];
+    // Left hand on the tiller, the right on the tube beside the hip.
+    const g=grip(f),left={x:g.x,y:g.y+.02,z:g.z},right={x:-.86,y:seat-.03,z:.74};
+    const glance=clamp((s.angularVelocity??s.yawRate??0)*.6,-.5,.5),u=into({x:pelvis.x+up.x,y:up.y,z:pelvis.z+up.z});
+    const pose=body({pelvis,up:{x:u.x-pelvis.x,y:up.y,z:u.z-pelvis.z},feet:feet.map(into),hands:[right,left].map(into),bow:.20,lookDown:.06,lookYaw:glance+.25,knee:{x:1,y:.6,z:0},elbow:{x:-.2,y:-.8,z:0},spread:.22});
+    for(const k of ['chest','head'])pose[k]=out(pose[k]);
+    for(const k of ['hips','feet','shoulders','hands','knees','elbows'])pose[k]=pose[k].map(out);
+    pose.facing=turn;pose.lookYaw+=turn;f.pose=pose;
     f.pose.knuckles=[{x:0,y:1,z:0},{x:0,y:0,z:-1}];
     scene.posePerson(f.person,f.pose);
   }
@@ -191,7 +203,7 @@
   }
   function fittings(kit,metal,scene){
     const list=scene.craft.list;inside(kit,metal,list);trimmings(kit,metal,list);
-    return {vaneAt:[-1.5,.9,-.5],vaneSize:.2,staff:[-1.62,.62,-.40],flag:[.30,.20]};
+    return {vaneAt:[-1.5,.9,-.5],vaneSize:.2,vane:false};
   }
   global.TackGummi={build,update,fittings,PIVOT};
 })(globalThis);

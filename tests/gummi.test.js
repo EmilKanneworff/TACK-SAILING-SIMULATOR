@@ -22,6 +22,13 @@ test('she floats level on her tubes and lies still', () => {
   assert.ok(knots(s) < .5);
 });
 
+test('the bow stands up before she planes, and comes down once she does', () => {
+  const s = boat();let most = 0, mostAt = 0;
+  for (let i = 0; i < 20 * 60; i++) { run(s, 1 / 60, { steer: 0, motor: { throttle: 1 } }); if (s.pitch > most) { most = s.pitch; mostAt = knots(s); } }
+  assert.ok(most > 8 * D && mostAt < 9, `most ${most / D}° at ${mostAt} knots`);
+  assert.ok(s.pitch < 4 * D && s.pitch > 0, `planing at ${s.pitch / D}°`);
+});
+
 test('with one aboard she planes in under ten seconds and runs at some 23 knots', () => {
   const s = boat();let planed = null;
   for (let i = 0; i < 25 * 60; i++) { run(s, 1 / 60, { steer: 0, motor: { throttle: 1 } }); if (planed == null && knots(s) > 15) planed = i / 60; }
