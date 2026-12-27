@@ -97,6 +97,9 @@ class SeaAudio{
   // Hollow and light: the small waves drum under the skiff, and her boards hum.
   if(s.boatId==='skiff')this.skiff??=global.TackSkiffAudio?.create(c,this.wake,noise,{rush:false});
   this.skiff?.update(s,on);
+  // Sixty oars in time, and oak that creaks.
+  if(s.boatId==='longship')this.longship??=global.TackLongshipAudio?.create(c,this.wake);
+  this.longship?.update(s,on);
   // Every second picture is enough for an engine: each value glides to the next.
   if(t-this.turned<.022)return;this.turned=t;
   const engines=this.engines,vand=this.wake,around=this.group.omgivelser;
