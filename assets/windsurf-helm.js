@@ -79,7 +79,7 @@
     },
     // Her own two choices, for the dials and the card they open.
     kit:{now:()=>kit,swap:helm=>choose({...kit,foil:!kit.foil},helm)},
-    readings(m){return [name({sail:m.sail,foil:m.foil})+(m.foil&&m.lift>.3?' · '+Math.round(Math.max(0,m.high||0)*10)*10+' cm oppe':''),m.pump>.1||m.breath<.95?'Kræfter '+Math.round(m.breath*100)+' %':!m.rider.on?'':(m.line||0)>.1?'Trapez '+Math.round(m.line*100)+' % af trækket':'Armene holder sejlet'];},
+    readings(m){return [name({sail:m.sail,foil:m.foil})+(m.foil&&m.lift>.3?' · '+Math.round(Math.max(0,m.high||0)*10)*10+' cm oppe':''),m.pump>.1?'Pumper med sejl og ben':!m.rider.on?'':(m.line||0)>.1?'Trapez '+Math.round(m.line*100)+' % af trækket':'Armene holder sejlet'];},
     word(state,helm){
       const m=state.motor,v=helm.order.throttle;if(!m)return '';
       if(m.act==='fall'||m.act==='swim')return 'I vandet';if(m.act==='climb')return m.start?'Vandstart':'Trækker sejlet op';
@@ -98,7 +98,7 @@
       if(m.act==='tack')return ['Vender','Sejleren går rundt om masten',false];
       if(m.act==='gybe')return ['Bommer','Sejlet svinger rundt foran, og fødderne skifter',false];
       if((w.tws??9)<.4)return ['Vindstille','Åbn Vejr (V) for at ændre vinden',false];
-      if(m.pump>.4)return m.breath<.25?['Armene bliver trætte','Slip tasten, og hvil lidt',true]:['Pumper','Hvert tag i sejlet skubber brættet frem',false];
+      if(m.pump>.4)return ['Pumper','Hvert tag i sejlet, og benene skubber brættet og '+(m.foil?'foilen':'finnen')+' frem',false];
       if(helm.order.throttle<.03)return ['Sejlet flagrer','Hal ind med ↑, så begynder brættet at sejle',false];
       if(wide<38)return ['For tæt på vinden','Drej væk fra vinden, så sejlet kan trække',true];
       if(m.spin>.4)return ['Finnen slipper','Fald lidt af, og slæk et øjeblik, så griber den igen',true];
