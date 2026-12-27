@@ -1,7 +1,7 @@
 /* Local chart overlay and batched scene furniture. No tile or network requests. */
 (function(g){
  'use strict';
- const {ports,routes,marks}=g.SeaChart;
+ const {ports,routes,marks,shoreMarks=[],hazards=[]}=g.SeaChart;
  const colours={port:'#ff493d',starboard:'#36e59a',special:'#ffca36'};
  const cones={north:[1,1],south:[-1,-1],west:[-1,1],east:[1,-1]};
  const chartPoint=([x,y])=>({x,y});
@@ -10,6 +10,21 @@
   const c=chart.ctx,scale=chart.view.scale,screen=p=>chart.worldToScreen(chartPoint(p));
   c.save();
   c.lineCap='round';
+  for(const [,name,kind,,points] of hazards){
+   const path=points.map(([x,y])=>chart.worldToScreen({x,y}));
+   const xs=path.map(q=>q.x),ys=path.map(q=>q.y),minX=Math.min(...xs),maxX=Math.max(...xs),minY=Math.min(...ys),maxY=Math.max(...ys);
+   if(maxX<rect.left||minX>rect.right||maxY<rect.top||minY>rect.bottom)continue;
+   const mid={x:(minX+maxX)/2,y:(minY+maxY)/2};
+   c.beginPath();path.forEach((q,i)=>i?c.lineTo(q.x,q.y):c.moveTo(q.x,q.y));c.closePath();
+   c.fillStyle='rgba(214,188,118,.34)';c.fill();
+   c.setLineDash([3,3]);c.lineWidth=1;c.strokeStyle='#e4cc8c';c.stroke();c.setLineDash([]);
+   // The cross of a rock or reef, at a size that can be seen.
+   if(kind==='reef'&&!name&&scale>.22){
+    c.beginPath();c.moveTo(mid.x-3.5,mid.y);c.lineTo(mid.x+3.5,mid.y);c.moveTo(mid.x,mid.y-3.5);c.lineTo(mid.x,mid.y+3.5);
+    c.lineWidth=1.3;c.strokeStyle='#ffe3a3';c.stroke();
+   }
+   if(name&&scale>.12)chart._queueLabel(name,mid,'#ecd9a4',9);
+  }
   for(const [,leading,pts] of routes){
    if(leading&&scale<.32)continue;
    const path=pts.map(screen);
@@ -53,6 +68,11 @@
     });
    }
    c.restore();
+  }
+  if(scale>.3)for(const [,x,y] of shoreMarks){
+   const p=chart.worldToScreen({x,y});
+   if(p.x<rect.left-6||p.x>rect.right+6||p.y<rect.top-6||p.y>rect.bottom+6)continue;
+   c.beginPath();c.arc(p.x,p.y,2.2,0,Math.PI*2);c.fillStyle='#f2f0e4';c.fill();c.lineWidth=1;c.strokeStyle='#10202a';c.stroke();
   }
   c.restore();
  }
@@ -162,6 +182,20 @@
     }
    }
    landmarks.push({group,parts:[main,trim],port,select});
+  }
+  // Beacons ashore stand still: black posts with their topmarks.
+  if(shoreMarks.length){
+   const posts=batch(scene.coast,unit,shoreMarks.length*2,'Båker på land');
+   const balls=batch(scene.coast,new T.SphereGeometry(.5,8,6),shoreMarks.length,'Båkernes kugler');
+   const points=batch(scene.coast,new T.ConeGeometry(.5,1,3),shoreMarks.length,'Båkernes trekanter');
+   for(const [,x,y,look] of shoreMarks){
+    const leading=look.startsWith('lead'),height=look==='lead-rear'?7:leading?5:3.6,base=g.SailingWorld.shownHeight(x,y)-.3,top=base+height;
+    put(posts,'#22282b',x,base+height/2,-y,.2,height,.2);
+    if(leading){put(points,'#d8382c',x,top+.55,-y,1.5,1.2,.3,0,look==='lead-rear'?Math.PI:0);continue;}
+    put(balls,'#f4f2e8',x,top+.3,-y,.6,.6,.6);
+    if(look==='cable-rhombus')put(posts,'#f4f2e8',x,top-.45,-y,.55,.55,.12,0,Math.PI/4);
+   }
+   for(const mesh of [posts,balls,points])mesh.computeBoundingSphere();
   }
   const cylinders=batch(scene.coast,new T.CylinderGeometry(.5,.5,1,8),144,'Sømærker');
   const tops=batch(scene.coast,new T.ConeGeometry(.5,1,8),48,'Topbetegnelser');

@@ -1,6 +1,8 @@
 /* FRI VIND — fixed archipelago and compliant seabed contact. Metres, SI units.
  * World x=east, y=north, z=up. Terrain never follows the boat or camera.
- * Calibrated game bathymetry; no survey data, structural damage or tidal model.
+ * Open water has surveyed depths, not for navigation; harbours and the lack of
+ * data keep a calibrated game bed. No structural damage or tidal model.
+ * Reefs and shoals are mapped, their depths assumed.
  */
 (function(install){
  if(typeof module!=='undefined'&&module.exports)module.exports=install;
@@ -170,6 +172,70 @@ function islandSample(i,x,y){
  const height=inside?Math.min(-distance*.63,reliefAt(i,x,y)):-seabedDepth(distance);
  return {distance,height,island:i.id};
 }
+// Reefs and shoals of the chart. They lift the bed, so the boat grounds on
+// them and the waves break there. The edge falls off by half a metre a metre.
+const HAZARDS=(g.SeaChart?.hazards||[]).map(([, , ,depth,points])=>{
+ const xs=points.map(q=>q[0]),ys=points.map(q=>q[1]),reach=60;
+ return {depth,points,minX:Math.min(...xs)-reach,maxX:Math.max(...xs)+reach,minY:Math.min(...ys)-reach,maxY:Math.max(...ys)+reach};
+});
+function hazardHeight(x,y){
+ let top=-Infinity;
+ for(const h of HAZARDS){
+  if(x<h.minX||x>h.maxX||y<h.minY||y>h.maxY)continue;
+  let inside=false,near=Infinity;const pts=h.points;
+  for(let i=0,j=pts.length-1;i<pts.length;j=i++){
+   const [ax,ay]=pts[j],[bx,by]=pts[i],dx=bx-ax,dy=by-ay,t=clamp(((x-ax)*dx+(y-ay)*dy)/(dx*dx+dy*dy||1),0,1);
+   near=Math.min(near,(x-ax-t*dx)**2+(y-ay-t*dy)**2);
+   if((by>y)!==(ay>y)&&x<(ax-bx)*(y-by)/(ay-by)+bx)inside=!inside;
+  }
+  top=Math.max(top,-h.depth-(inside?0:.5*Math.sqrt(near)));
+ }
+ return top;
+}
+// Surveyed depths (assets/sea-depth-data.js) take over from the synthetic bed in
+// open water. The harbours keep their own basins, the fairways stay deep enough
+// for the ferry, and the last metres shelve from the waterline.
+const SURVEY=g.SeaDepthData,CELLS=SURVEY&&atob(SURVEY.data),SHELF=12,FAIRWAY=4;
+function surveyedDepth(x,y){
+ const {minX,minY,step,unit,width,height}=SURVEY,u=(x-minX)/step,v=(y-minY)/step,i=Math.floor(u),j=Math.floor(v);
+ let sum=0,weight=0;
+ for(let dj=0;dj<2;dj++)for(let di=0;di<2;di++){
+  const a=i+di,b=j+dj;if(a<0||b<0||a>=width||b>=height)continue;
+  const value=CELLS.charCodeAt(b*width+a),w=(di?u-i:1-u+i)*(dj?v-j:1-v+j);
+  if(value){sum+=value*w;weight+=w;}
+ }
+ return weight>.05?sum/weight*unit:null;
+}
+// The harbours keep their bed out past their last jetty, moored boat and buoy.
+// The quarter-scale landings have no zone of their own.
+const KEEP={'faaborg-havn':450,'dyreborg-havn':200,'bjorno-havn':170};
+const KEPT=[...HARBOURS.map(h=>{const from=KEEP[h.id]??h.radius*1.3;return {x:h.x,y:h.y,from,to:from+110};}),
+ ...(g.SeaChart?.ports||[]).filter(p=>p.scale!==1).map(p=>({x:p.x,y:p.y,from:60,to:110}))];
+const fairways=new Map(),square=v=>Math.floor(v/64);
+for(const points of [...(g.SeaChart?.routes||[]).map(r=>r[2]),g.SeaChart?.ferryRoute||[]])for(let k=1;k<points.length;k++){
+ const [ax,ay]=points[k-1],[bx,by]=points[k],edge=[ax,ay,bx-ax,by-ay];
+ for(let i=square(Math.min(ax,bx)-30);i<=square(Math.max(ax,bx)+30);i++)
+  for(let j=square(Math.min(ay,by)-30);j<=square(Math.max(ay,by)+30);j++){
+   const id=i*65536+j;if(!fairways.has(id))fairways.set(id,[]);fairways.get(id).push(edge);
+  }
+}
+function bedDepth(x,y,depth,distance){
+ let share=1;
+ for(const k of KEPT){
+  const d2=(x-k.x)**2+(y-k.y)**2;
+  if(d2<k.to*k.to)share=Math.min(share,smooth((Math.sqrt(d2)-k.from)/(k.to-k.from)));
+ }
+ const real=share>0?surveyedDepth(x,y):null;
+ if(real===null)return depth;
+ let target=real*clamp(distance/SHELF,0,1);
+ let near=Infinity;
+ for(const [ax,ay,dx,dy] of fairways.get(square(x)*65536+square(y))||[]){
+  const t=clamp(((x-ax)*dx+(y-ay)*dy)/(dx*dx+dy*dy||1),0,1);
+  near=Math.min(near,(x-ax-t*dx)**2+(y-ay-t*dy)**2);
+ }
+ if(near<900)target=Math.max(target,Math.min(depth,FAIRWAY)*(1-smooth((Math.sqrt(near)-12)/18)));
+ return depth+(target-depth)*share;
+}
 function sample(x,y,bare){
  let best={distance:900,height:-90,island:null};
  for(const i of ISLANDS){
@@ -177,6 +243,8 @@ function sample(x,y,bare){
   if(Math.hypot(bx,by)>Math.max(800,Math.abs(best.distance)))continue;
   const p=islandSample(i,x,y);if(p.height>best.height)best.height=p.height;if(p.distance<best.distance){best.distance=p.distance;best.island=p.island;}
  }
+ if(SURVEY&&best.height<0&&best.distance>0)best.height=-bedDepth(x,y,-best.height,best.distance);
+ best.height=Math.max(best.height,hazardHeight(x,y));
  if(g.SailingSlipway&&!bare)best.height=Math.max(best.height,g.SailingSlipway.height(x,y));
  return best;
 }
