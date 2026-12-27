@@ -121,7 +121,7 @@
       if(last!=null){const n=7,q=[];for(let i=0;i<=n;i++){const t=i/n,g=at(mix(start?total-last:last,f.run,t));q.push(onTube(g,.85-.30*4*t*(1-t),.014).toArray());}pipe(kit,q,.007,'#1d2448',{sides:5,caps:false,round:.02});}
       last=run;}}
     // Bow handle and towing eye.
-    const L=lines(),y=L.tube.y(1.78)+L.tube.radius(1.78);soft(kit,1.74,y+.01,0,.16,.03,.10,'#b9bdba',{r:.012});metal.place(new metal.T.TorusGeometry(.028,.007,6,14),STEEL,1.92,.30,0,0,0,0);
+    const L=lines(),y=L.tube.y(1.78)+L.tube.radius(1.78);global.SailingBoatDetails.mark('moor',[kit,metal],()=>{soft(kit,1.74,y+.01,0,.16,.03,.10,'#b9bdba',{r:.012});metal.place(new metal.T.TorusGeometry(.028,.007,6,14),STEEL,1.92,.30,0,0,0,0);});
   }
 
   /* The engine, drawn about the point it steers round: a black cowl over a

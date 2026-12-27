@@ -192,11 +192,15 @@
       if(last!=null){const n=8,q=[];for(let i=0;i<=n;i++){const t=i/n,g=at(mix(start?total-last:last,f.run,t));q.push(onTube(g,.62-.42*4*t*(1-t),.018).toArray());}pipe(kit,q,.0075,'#c9ccc4',{sides:5,caps:false,round:.02});}
       last=run;}}
     // Post, bow eye and cleats.
-    const L=lines(),y=L.tube.y(3.66)+.045;metal.drum(3.66,y+.16,0,.042,.32,STEEL);metal.rod([3.66,y+.25,-.13],[3.66,y+.25,.13],.017,STEEL,8);metal.drum(3.66,y+.008,0,.09,.016,STEEL);metal.ball(3.66,y+.32,0,.043,.02,.043,STEEL,12);
+    const L=lines(),y=L.tube.y(3.66)+.045;global.SailingBoatDetails.mark('moor',[metal],()=>{metal.drum(3.66,y+.16,0,.042,.32,STEEL);metal.rod([3.66,y+.25,-.13],[3.66,y+.25,.13],.017,STEEL,8);metal.drum(3.66,y+.008,0,.09,.016,STEEL);metal.ball(3.66,y+.32,0,.043,.02,.043,STEEL,12);});
     metal.place(new metal.T.TorusGeometry(.045,.011,7,16),STEEL,4.36,.36,0,0,0,0);
+    global.SailingBoatDetails.mark('moor',[metal],()=>{
     for(const s of [-1,1]){metal.box(-3.98,.655,s*.72,.17,.018,.03,STEEL);for(const d of [-.04,.04])metal.drum(-3.98+d,.638,s*.72,.012,.03,STEEL);}
+    });
     // Name plate lamps: red to port and green to starboard, on the console.
+    global.SailingBoatDetails.mark('lights',[kit],()=>{
     kit.ball(.28,1.035,-.38,.028,.022,.022,'#c8281f',8);kit.ball(.28,1.035,.38,.028,.022,.022,'#1f9b4f',8);
+    });
   }
 
   /* One of the two engines, drawn about the point it steers round. */

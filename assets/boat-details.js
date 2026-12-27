@@ -50,13 +50,18 @@
       for(let i=0;i<turns;i++)this.place(new this.T.TorusGeometry(r*(1-.17*i),.011,5,18),color,x,y+i*.014,z,Math.PI/2,0,0);
     }
     build(material){
-      const T=this.T,g=new T.BufferGeometry();
+      const T=this.T,g=new T.BufferGeometry(),marks=this.marks;
       g.setAttribute('position',new T.Float32BufferAttribute(this.position,3));
       g.setAttribute('normal',new T.Float32BufferAttribute(this.normal,3));
       g.setAttribute('color',new T.Float32BufferAttribute(this.color,3));
       g.setIndex(this.index);const mesh=new T.Mesh(g,material);
-      mesh.castShadow=mesh.receiveShadow=true;return mesh;
+      mesh.castShadow=mesh.receiveShadow=true;if(marks)mesh.userData.marks=marks;return mesh;
     }
+  }
+  // Notes which points in the kits belong to a part that can be pointed out.
+  function mark(part,kits,draw){
+    const from=kits.map(kit=>kit.position.length/3);draw();
+    kits.forEach((kit,i)=>(kit.marks??=[]).push([part,from[i],kit.position.length/3]));
   }
 
   const STEEL='#c3ccce',BLACK='#1b2226',NAVY='#1f3550',ROPE=['#c9493d','#2f6fa8','#e4dfcf','#3f8f62'];
@@ -394,5 +399,5 @@
     const mesh=new T.Mesh(new T.PlaneGeometry(width,height).rotateY(-Math.PI/2),new T.MeshStandardMaterial({map,transparent:true,roughness:.35,envMapIntensity:.5,polygonOffset:true,polygonOffsetFactor:-2,depthWrite:false}));
     mesh.name='engine-badge';mesh.castShadow=false;return mesh;
   }
-  global.SailingBoatDetails={attach:scene=>{const f=scene.fittings=new Fittings(scene);scene.deckLife=global.SailingDeckLife&&new global.SailingDeckLife.DeckLife(scene);return f;},Kit,badge};
+  global.SailingBoatDetails={attach:scene=>{const f=scene.fittings=new Fittings(scene);scene.deckLife=global.SailingDeckLife&&new global.SailingDeckLife.DeckLife(scene);return f;},Kit,mark,badge};
 })(globalThis);
