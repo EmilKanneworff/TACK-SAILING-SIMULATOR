@@ -1,6 +1,6 @@
 # Lydkilder
 
-Alle lydfiler i `assets/sound/` er klippet af optagelser, som må bruges frit. Kun CC0, fri af ophavsret og CC BY er med. Optagelser med ukendt licens, "NonCommercial" eller "Sampling+" er ikke brugt. Hver side er åbnet og læst 25. december 2026.
+Alle lydfiler i `assets/sound/` er klippet af optagelser, som må bruges frit. Kun CC0, fri af ophavsret og CC BY er med. Optagelser med ukendt licens, "NonCommercial" eller "Sampling+" er ikke brugt. Hver side er åbnet og læst 25. december 2026 (pickuppens 27. december 2026).
 
 I spillet står ophav med småt under **Indstillinger, Om spillet**. Listen laves af `assets/sound-list.js`, så en ny kilde skal kun skrives der.
 
@@ -32,6 +32,17 @@ Originalerne ligger ikke i git. De er ikke ændret.
 | `jet-1700`, `jet-7400`, `four-*` | ingen, beregnet | - | - |
 
 Den kraftigste strækning er 24 procent nedad (`six-1030`). Omdrejningerne i optagelserne er målt, ikke oplyst af optageren.
+
+## Pickuppen
+
+Firecylindret turbodiesel. Hele motorgange lagt i ring ved fire omdrejningstal; spillet blander de to nærmeste og lader belastningen og vandet om udstødningen bestemme klangen.
+
+| Fil | Optagelse og sted | Oprindelige omdrejninger | Strakt |
+|---|---|---|---|
+| `pickup-760` | 425862 (VW Golf II 1,6 diesel), 4-23 s | 826 | 0,92, og det dybeste (under ca. 34 Hz) er dæmpet |
+| `pickup-1250` | 827860 (BlueHDi), 15,8-20,4 s | 1219 | 1,03 |
+| `pickup-1750` | 827860, 30,9-33,6 s | 1728 | 1,01 |
+| `pickup-2600` | 827860, samme sted | 1728 | stempelslagene er rykket tættere |
 
 ## Vand, vind, sejl og havn
 
@@ -74,6 +85,8 @@ CC BY kræver, at ophavsmanden nævnes. Det sker her og i spillet.
 
 | Ophavsmand | Titel | Licens |
 |---|---|---|
+| Soundholder | [Volkswagen Golf II 1.6 Diesel Engine Start Idle Stop Mono](https://freesound.org/people/Soundholder/sounds/425862/) | [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/) |
+| Mihacappy | [bluehdi_rev_hold](https://freesound.org/people/Mihacappy/sounds/827860/) | CC0 1.0 |
 | Bansemer | [Diesel motor on Fishing Boat](https://freesound.org/people/Bansemer/sounds/35499/) | CC0 1.0 |
 | holderall | [Open header V8 cars idling and revving](https://freesound.org/people/holderall/sounds/432508/) | CC0 1.0 |
 | kyles | [outboard motor boat onboard high speed](https://freesound.org/people/kyles/sounds/637744/) | CC0 1.0 |
