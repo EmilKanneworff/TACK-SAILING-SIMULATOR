@@ -4261,6 +4261,8 @@ class SailingScene {
     // on the other side: `through` is that share against what it throws back.
     // Only what stands clear of the cloth in the sun, by .4 m, shades it, on
     // either side. Nearer than that a sail would draw lines of shade on itself.
+    // The water near the sails, shared by all of them: see updateClothSea.
+    const sea=this.clothSea||={a:{value:new this.T.Vector4(0,0,0,0)},b:{value:new this.T.Vector4(0,0,0,0)}};
     const cloth=material.userData.cloth={state:{value:new this.T.Vector4(0,0,0,0)},size:{value:new this.T.Vector2(this.rig.foot,this.rig.luff)},folds:{value:new Float32Array(9)}};
     // A sail that is a net of cloth: the net itself tells how steep its folds are.
     if(this.model.cloth)material.defines={...material.defines,CLOTH_NET:''};
@@ -4270,9 +4272,34 @@ class SailingScene {
       readable(shader);
       shader.fragmentShader=shader.fragmentShader.replace('#include <lights_fragment_begin>',lights);
       shader.uniforms.clothState=cloth.state;shader.uniforms.clothFolds=cloth.folds;shader.uniforms.clothSize=cloth.size;shader.uniforms.clothThrough=through;
+      shader.uniforms.clothSeaA=sea.a;shader.uniforms.clothSeaB=sea.b;
+      shader.vertexShader='varying vec3 clothWorld;\n'+shader.vertexShader.replace('#include <project_vertex>','#include <project_vertex>\nclothWorld=(modelMatrix*vec4(transformed,1.)).xyz;');
+      // Cloth in the water. The sea near the sail is taken as a sloping plane,
+      // and the edge of it is broken by two small running waves. Just above the
+      // surface a film of water lies on the cloth: there white cloth shows
+      // through as the green of shallow water over sand, darkening to the sea.
+      // A lace of foam marks where the film ends, and higher up the cloth is wet,
+      // darker and glossy. A sail that has been in the water stays wet a while.
+      shader.fragmentShader=shader.fragmentShader.replace('#include <color_fragment>',`#include <color_fragment>
+        float clothWet=0.;
+        if(clothSeaA.w>0.){
+          vec3 w=clothWorld;
+          float level=clothSeaA.z+clothSeaB.x*(w.x-clothSeaA.x)+clothSeaB.y*(w.z-clothSeaA.y);
+          float run=clothSeaB.w,n=.5*sin(w.x*6.1+w.z*4.3+run*1.9)+.5*sin(-w.x*3.7+w.z*8.2-run*2.6);
+          float lace=sin(19.*w.x+7.*w.z+run*1.1+2.*n)+sin(-8.*w.x+21.*w.z-run*.9)+sin(13.*w.x-17.*w.z+run*.7+1.3*n);
+          float above=w.y-level+.03*n;
+          float film=1.-smoothstep(.03,.09,above),edge=smoothstep(-.02,.08,above);
+          float foam=smoothstep(.03,.06,above)*(1.-smoothstep(.06,.10,above))*smoothstep(.6,1.7,lace);
+          float streak=.5+.5*sin(w.x*11.+w.z*7.+2.*sin(w.y*3.1));
+          clothWet=max(1.-smoothstep(.10,.55+.2*n,above),clothSeaB.z*(.55+.3*streak));
+          diffuseColor.rgb*=mix(vec3(1.),vec3(.74,.79,.80),clothWet);
+          diffuseColor.rgb=mix(diffuseColor.rgb,mix(vec3(.05,.12,.15),vec3(.20,.34,.35),edge),film*.92);
+          diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.86,.90,.88),foam*.85);
+          clothWet=max(clothWet,film);
+        }`).replace('#include <roughnessmap_fragment>','#include <roughnessmap_fragment>\n        roughnessFactor=mix(roughnessFactor,.26,clothWet);');
       // Relief finer than the mesh: panels puff between their seams, load
       // draws creases from the corners, and slack cloth ripples downstream.
-      shader.fragmentShader=`uniform vec4 clothState;uniform vec2 clothSize;uniform float clothThrough;
+      shader.fragmentShader=`uniform vec4 clothState;uniform vec2 clothSize;uniform float clothThrough;uniform vec4 clothSeaA,clothSeaB;varying vec3 clothWorld;
         #ifdef USE_MAP
         float clothFan(vec2 at,float rays,float reach){
           float d=length(at);
@@ -4362,6 +4389,18 @@ class SailingScene {
         #include <opaque_fragment>
       `);
     };
+  }
+  // Where the water is near the sails, for the look of cloth that lies in it.
+  // Only while the boat lies over, or while her sails are still wet from it.
+  updateClothSea(s,env,dt){
+    const sea=this.clothSea;if(!sea)return;
+    const a=sea.a.value,b=sea.b.value,low=Math.cos(s.heel||0)*Math.cos(s.pitch||0)<.9;
+    if(!low&&b.z<=0){a.w=0;return;}
+    const r=this.rig,c=this.P.bodyPoint(s,{x:(this.model.mastX??0)-r.foot*.35,y:r.boomY+r.luff*.35,z:0}),t=s.time,step=1.5;
+    const h=this.P.waveHeightAt(c.x,c.y,t,env),east=this.P.waveHeightAt(c.x+step,c.y,t,env),north=this.P.waveHeightAt(c.x,c.y+step,t,env);
+    a.set(c.x,-c.y,h,1);b.x=(east-h)/step;b.y=-(north-h)/step;b.w=t%1000;
+    // A sail that lies in the water is soaked at once, and dries in about a minute.
+    b.z=low&&c.z-h<1.2?Math.min(1,b.z+2*dt):Math.max(0,b.z-dt/60);
   }
   mainFoilerRow(v,s){
     const m=this.model,a=s.sail?.main||s.sail||{},side=s.rig?.sideBlend??a.side??s.sail?.side??(Math.sign(s.boom)||1),angle=(s.boom??a.angle??0)+side*(a.twist??s.sail?.twist??m.baseTwist??.08)*(this.isFoiler?v:v*v);
@@ -4784,6 +4823,7 @@ class SailingScene {
     }
     this.crewBow=bow;this.crewStep=dt;
     this.fittings.update(this,s);
+    this.updateClothSea(s,env,dt);
     if(this.isMotor){motorCraft(this.model).update(this,s,env);this.ashore?.(s);this.updateWaterMask(s,env);this.fittings.follow(this,s);return;}
     if(this.isCat||this.isFoiler||this.isYacht){
       if(this.isCat)this.updateCatBoat(s,env);
