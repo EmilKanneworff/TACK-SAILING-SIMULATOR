@@ -17,13 +17,16 @@ Originalerne ligger ikke i git. De er ikke ændret.
 
 | Fil | Optagelse og sted | Oprindelige omdrejninger | Strakt |
 |---|---|---|---|
-| `v8-740`, `rib-740` | 35499, 29,5-40 s | 737 | 1,00 |
+| `rib-740` | 35499, 29,5-40 s | 737 | 1,00 |
+| `v8-740` | Rover V8, tomgang 0,1-2,1 s | 831 | 0,89 |
 | `rib-1080` | 35499, 8,2-18,6 s | 1330 | 0,81 |
 | `v8-1080` | 432508, 22-27,4 s | 1291 | 0,84 |
-| `v8-1580`, `rib-1580` | 35499, 19,4-24,2 s | 1399 | 1,13 |
+| `v8-1580` | 432508, 19,5-23,6 s | 1400 | 1,13 |
+| `rib-1580` | 35499, 19,4-24,2 s | 1399 | 1,13 |
 | `v8-2320`, `rib-2320` | Rover V8, 10-12,2 s | 2769 | 0,84 |
 | `v8-3400`, `rib-3400` | Rover V8, 11,4-13,5 s | 3000 | 1,13 |
-| `v8-5000`, `rib-5200` | 637744, 69-79 s | 5924 | 0,84 og 0,88 |
+| `v8-5000` | Rover V8, 10-12,2 s | 2769 | stempelslagene er rykket tættere, tonen er ikke ændret |
+| `rib-5200` | 637744, 69-79 s | 5924 | 0,88 |
 | `six-690` | 831842, 10-40 s | 484 | stempelslagene er rykket tættere, tonen er ikke ændret |
 | `six-1030` | Baudouin, 82-87 s | 1354 | 0,76 |
 | `six-1540`, `six-2150` | 450541, 10-30 s | 1862 | 0,83 og 1,15 |
@@ -31,7 +34,7 @@ Originalerne ligger ikke i git. De er ikke ændret.
 | `jet-3700` | 212441, 6,2-11 s | 3916 | 0,94 |
 | `jet-1700`, `jet-7400`, `four-*` | ingen, beregnet | - | - |
 
-Den kraftigste strækning er 24 procent nedad (`six-1030`). Omdrejningerne i optagelserne er målt, ikke oplyst af optageren.
+Den kraftigste strækning er 24 procent nedad (`six-1030`). Mahogni (`v8-*`) er kun klippet af rigtige V8-motorer (Rover V8 og 432508). Omdrejningerne i optagelserne er målt, ikke oplyst af optageren.
 
 ## Vand, vind, sejl og havn
 
