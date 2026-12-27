@@ -167,6 +167,9 @@ function orders(s){
 
 // ---- What can be done now -------------------------------------------------
 const speedOf=s=>Math.hypot(s.vx-(s.waterX||0),s.vy-(s.waterY||0));
+// Lying to the bottom or a quay is a matter of how she moves over the ground:
+// in waves and in a current the water about her moves while she lies still.
+const overGround=s=>Math.hypot(s.vx,s.vy);
 const bowPoint=c=>({x:c.stemHead?.x??c.hullSections.at(-1)[0],y:c.stemHead?.y??c.deckY+.05,z:0});
 const depthAt=(s,c)=>{const p=root.SailPhysics.bodyPoint(s,bowPoint(c));return -bedAt(p.x,p.y);};
 // Main sheet and how far the jib is hauled to windward, in degrees.
@@ -177,7 +180,7 @@ function available(s,env,name){
  const c=config(s),g=s.gear;
  if(!has(c,name))return no('Findes ikke på denne båd');
  if(s.capsized||s.recovering)return no('Båden er kæntret');
- const speed=speedOf(s);
+ const speed=name==='anchor'||name==='berth'||name==='mooring'?overGround(s):speedOf(s);
  switch(name){
   case 'anchor':{
    if(g?.anchor)return yes();
@@ -757,7 +760,7 @@ function berthLoad(s,c,g,frame,dt,pull){
  if(s.ground?.contact)b.touch={on:s.ground.dockId?'dock':'bed',left:10};
  else if(b.touch&&(b.touch.left-=dt)<=0)delete b.touch;
  b.reason=late&&dock&&!lying?hindrance(s,dock,b.touch?.on):null;
- if(dock&&b.made===LINE_ORDER.length&&b.lines.length&&(square||late&&dock.distance<.6)&&speedOf(s)<.12){
+ if(dock&&b.made===LINE_ORDER.length&&b.lines.length&&(square||late&&dock.distance<.6)&&overGround(s)<.12){
   b.phase='fast';b.reason=null;
   // The last slack is taken up, and she is belayed with a little play to stir
   // out from the quay: less slack the more a line leads along it.
