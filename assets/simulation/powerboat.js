@@ -178,7 +178,11 @@ function forces(s,c,a,wind,P,env,dt){
   // The gearcase below the hull meets the water at the trim she runs at. Set
   // in, it lifts the stern. Set out, it holds the stern down and the bow comes up.
   const ny=P.bodyOffset(s,{x:Math.sin(m.trim)*Math.cos(angle),y:Math.cos(m.trim),z:-Math.sin(m.trim)*Math.sin(angle)}),vn=ny.f*f+ny.r*r+ny.up*hit.relativeZ;
-  const press=-.5*c.waterDensity*p.gearcase*e.wet*Math.abs(u)*vn;out.add(point,press*ny.f,press*ny.r,press*ny.up);
+  // Tucked right in at speed, the flow leaves much of the gearcase. With the
+  // whole of its side lifting, the stern rose until she ran on a strip of keel
+  // too narrow to stand on, and she fell over on one side and turned.
+  const tucked=1-(1-1/(1+.4*Math.max(0,-m.trim/D)))*smooth(14,20,u);
+  const press=-.5*c.waterDensity*p.gearcase*tucked*e.wet*Math.abs(u)*vn;out.add(point,press*ny.f,press*ny.r,press*ny.up);
   thrust+=load.thrust;wash+=load.wash/m.engines.length;shaft+=e.gear*(e.rpm/6000)/m.engines.length;
  });
  m.thrust=thrust;m.wash=wash*.85;m.shaft=shaft;
