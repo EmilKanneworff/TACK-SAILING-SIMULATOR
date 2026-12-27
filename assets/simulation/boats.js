@@ -249,7 +249,7 @@
    jibTackX:9.3,jibTackY:1.35,jibHeadX:3,jibHeadY:23,jibLuff:21.65,
    heavyAir:{main:.58,jib:.56},
    // Travel and speed of the leech when the crew spills the head of the main.
-   headTwist:{hold:-.04,angle:15*D,open:1.1,close:.35},
+   headTwist:{hold:-.04,angle:15*D,open:1.1,close:.35,hardMost:1},
    crewStations:[-3.1,-4.2,-5.3,-6.4].flatMap(x=>[-1,1].map(side=>({x,y:1.65,z:side*1.25,mass:90}))),
    boomMin:1.0*D,boomMax:82*D,sheetRate:.22,sheetCurve:.68,sheetReleaseKeyRate:.90,baseTwist:2.0*D,camber:.065,
    sailLiftSlope:7.2,sailCLMax:1.45,sailProfileCD:.012,sailInducedCD:.045,sailPlateCD:1.2,stallStart:17*D,stallEnd:30*D,

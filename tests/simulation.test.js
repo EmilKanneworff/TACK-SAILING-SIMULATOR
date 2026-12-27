@@ -1650,9 +1650,9 @@ test('the ripples on the water run across the wind so their direction can be rea
 });
 
 // Keep a true wind angle with a sailor who trims for a steady flow over the main.
-function sailAngle(id, speed, angle, seconds, watch = () => {}) {
+function sailAngle(id, speed, angle, seconds, watch = () => {}, difficulty = 'easy') {
   const sim = createSimulation(), P = sim.physics, D = Math.PI / 180, dt = sim.fixedDt;
-  const env = { ...P.DEFAULT_ENV, boatId: id, windReferenceHeight: 2, difficulty: 'easy', speed, direction: 0, gusts: 0, waveHeight: speed * .03, chop: .2, shelter: false };
+  const env = { ...P.DEFAULT_ENV, boatId: id, windReferenceHeight: 2, difficulty, speed, direction: 0, gusts: 0, waveHeight: speed * .03, chop: .2, shelter: false };
   const course = 90 * D - angle * D, start = /^ac/.test(id) ? 10 : 2;
   const s = sim.createBoat(id, { x: 0, y: -13000, theta: course, vx: start * Math.cos(course), vy: start * Math.sin(course), sheet: .7, crewPose: 2 }, env);
   let sheet = .7;
@@ -1708,6 +1708,12 @@ test('the AC72 reaches on her lee board and lowers the other for a gybe', () => 
     if (s.foiling.windwardSide !== (old === 'port' ? -1 : 1)) turned = s.foils[old].arm;
   }
   assert.ok(turned !== null && turned < .1, `svaerdet stod oppe i vendingen: ${turned}`);
+});
+
+test('an AC75 reaches on her lee foil on the hard setting too', () => {
+  const s = sailAngle('ac75', 9, 95, 30, () => {}, 'hard');
+  const up = s.foils[s.foiling.windwardSide < 0 ? 'port' : 'starboard'].arm;
+  assert.ok(up > 1.2 && s.speed * 1.944 > 33, JSON.stringify({ up, knots: s.speed * 1.944 }));
 });
 
 test('an AC75 beats on one foil in twenty knots of wind', () => {
