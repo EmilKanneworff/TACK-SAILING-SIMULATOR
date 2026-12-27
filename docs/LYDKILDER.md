@@ -62,6 +62,7 @@ Lydene i `dug-1` til `smaeld-2` er klippet mellem de slag, hvor wiren rammer fla
 | `stoed-1` til `-5` | 103996 | 0,1, 4,5, 9,0, 13,2 og 17,9 s | stød mod kaj og andre både |
 | `knirk-1`, `-2` | Boat creaking; moving against dock | 4,1 og 6,0 s | fendere mod kajen, og et skøde, der får træk på, og langskibets skrog og årer |
 | `aare-1` til `-6` | Kayaking in rough weather (509322) | enkelte åretag fra 26,5, 24,8, 90,9, 78,3, 6,8 og 40,9 s | langskibets årer: fire tag ved hvert åretag, i takt med roerne |
+| `takt-1` til `-4` | Crowd Grunting, Exerting, Metered, Rowing (764157) | fire af optagelsens otte tag, fra 2,91, 4,33, 7,05 og 9,75 s i freesounds forhåndslytning (1 s hver) | langskibets roere, der stønner i takt: ved hvert tag i høj takt, en gang imellem i lav. Ejeren valgte det 27. december 2026 |
 | `horn` | 157284 | 2,2 s | færgens horn på T |
 | `faerge-storm` | 138014 | 20 s | blæst og sø om færgens dæk |
 
@@ -87,6 +88,7 @@ CC BY kræver, at ophavsmanden nævnes. Det sker her og i spillet.
 | qubodup | [Big Metal Chain](https://freesound.org/people/qubodup/sounds/199282/) | CC0 1.0 |
 | RutgerMuller | [Jumping on Wooden Plate in Hall](https://freesound.org/people/RutgerMuller/sounds/103996/) | CC0 1.0 |
 | AugustSandberg | [Kayaking in rough weather](https://freesound.org/people/AugustSandberg/sounds/509322/) | CC0 1.0 |
+| ShangusBurger | [CRWDBatl_Crowd Grunting, Exerting, Metered, Rowing](https://freesound.org/people/ShangusBurger/sounds/764157/) | CC0 1.0 |
 | kevp888 (Kevin Luce) | [250801_194635_PH_Ferry_boat_engine_and_exhaust_system](https://freesound.org/people/kevp888/sounds/831842/) | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
 | kevp888 (Kevin Luce) | [221101_2229v2_FR_WindyMarina](https://freesound.org/people/kevp888/sounds/658387/) | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
 | iainmccurdy | [Sailing Ambience - Low Wind](https://freesound.org/people/iainmccurdy/sounds/645974/) | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
