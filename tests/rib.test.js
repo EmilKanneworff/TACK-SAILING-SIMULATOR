@@ -167,7 +167,7 @@ test('the trim switch is quick, stops at the end of the range, and then tilts', 
   between(hold(1, 1), 13.9, 14.01, 'one second to the end, where it stops');
   hold(0, .2);
   between(hold(1, .4), 13.9, 14.01, 'a new press rests there first');
-  between(hold(1, 2), 61, 62.1, 'held on, it tilts them up');
+  between(hold(1, 2.5), 71, 72.1, 'held on, it tilts them up');
   // Up there the propellers are dry, and she floats over shallower ground.
   assert.ok(s.motor.engines.every(e => e.wet < .05), 'propellers clear of the water');
   const lowest = p => sim.powerboat.lifted(s, model, p).y;

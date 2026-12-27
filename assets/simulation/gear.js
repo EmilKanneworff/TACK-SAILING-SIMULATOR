@@ -778,13 +778,16 @@ function berthLoad(s,c,g,frame,dt,pull){
 // bulges out to the sides and pushes no harder. The stretch, the LOSS in the
 // skin and that limit, FLAT, are estimates.
 const AIR=101325,FILL=15000,STRETCH=.4,LOSS=.4,FLAT=.68;
+// The skin gives back less on the way out than it took on the way in, so a
+// fender eases a boat off the quay instead of throwing her back.
+const RETURN_LOSS=.6;
 // What the crew can push with to get a fender down in a narrow gap, in newtons.
 const SHOVE=700;
 function fenderForce(f,squeeze,closing){
  const s=clamp(squeeze,0,FLAT);
  if(!s)return 0;
  const pressure=FILL+STRETCH*(AIR+FILL)*((1-s*s)**-1.4-1);
- return pressure*Math.PI/2*f.across*(f.length-f.across/3)*s*(1+LOSS*clamp(closing/.1,-1,1));
+ return pressure*Math.PI/2*f.across*(f.length-f.across/3)*s*(1+(closing>0?LOSS:RETURN_LOSS)*clamp(closing/.1,-1,1));
 }
 // Where they hang: the skin of the hull behind each fender, port side first.
 const hung=new Map();

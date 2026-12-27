@@ -49,9 +49,10 @@ function prepare(s,c,control,dt){
  m.bow=move(m.bow,clamp(ask.bow||0,-1,1),dt/.35);
  m.lights=!!ask.lights;m.searchlight=!!ask.searchlight;m.horn=ask.horn?1:Math.max(0,m.horn-dt*3);m.notice=null;
  // On Easy the hand on the levers eases off when she leaves the water, and
- // opens up again once she has settled. On Hard that is up to the player.
+ // opens up again once she has settled. On Hard that is up to the player. A
+ // light boat heavy aft climbs her bow wave steeper than that, and he holds on.
  m.aloft=m.bottom&&m.wetArea<.05?m.aloft+dt:0;
- const easy=(control?.difficulty??s.crewDifficulty)!=='hard',flying=m.aloft>.16&&Math.abs(m.shaft)>.4||Math.abs(s.pitch)>.26||Math.abs(s.heel)>.85;
+ const easy=(control?.difficulty??s.crewDifficulty)!=='hard',flying=m.aloft>.16&&Math.abs(m.shaft)>.4||Math.abs(s.pitch)>(c.bottom?.climb??.26)||Math.abs(s.heel)>.85;
  m.hand=move(m.hand,easy&&flying?.25:1,dt*(easy&&flying?5:.55));
  // In a hard turn he keeps her at a speed where she grips, and meets the
  // stern with the wheel before it slides away.
@@ -187,7 +188,7 @@ function forces(s,c,a,wind,P,env,dt){
  return out;
 }
 // Slope of the water she sits in: she climbs her own bow wave below planing speed.
-const hump=fn=>smooth(.24,.52,fn)*(1-smooth(.60,1.15,fn));
+const hump=(fn,to=1.15)=>smooth(.24,.52,fn)*(1-smooth(.60,to,fn));
 // Pressure, friction and spray on the bottom, and the tubes when they are down.
 // Damping that would stop a light craft in less than a step. Taken for the whole
 // step at the rate she had when it began, it threw a jetski's bow back harder each
@@ -285,10 +286,13 @@ function hull(s,c,a,env,dt,hydro){
  // to climb it. The water also leaves the transom, which costs its pressure.
  // A bow wave takes a moment to build and to fall away. Where it is strong, as
  // under a light boat heavy aft, it is followed with that lag, from none.
- const wave=hump(fn)*Math.sign(speed);m.bowWave=k.bowLag?(m.bowWave||0)+(wave-(m.bowWave||0))*(1-Math.exp(-dt/k.bowLag)):wave;
+ const wave=hump(fn,k.humpTo)*Math.sign(speed);m.bowWave=k.bowLag?(m.bowWave||0)+(wave-(m.bowWave||0))*(1-Math.exp(-dt/k.bowLag)):wave;
  const bow=m.bowWave*k.hump*Math.cos(s.heel)**2,trimStiffness=rho*c.gravity*k.waterBeam*c.referenceWaterline**3/12*.62;
  // It fades as the bow comes clear and less of her rests on that wave.
- out.pitch+=trimStiffness*bow*Math.min(1,wettedArea/data.area)**3;
+ out.pitch+=trimStiffness*bow*Math.min(1,wettedArea/data.area)**(k.bowFade??3);
+ // A light boat heavy aft squats in that hollow: the water leaving her transom
+ // pulls the stern down, until she runs free of her wave and lifts out of it.
+ if(k.squat)out.add({x:k.squatX??data[0].x,y:0,z:0},0,0,-k.squat*weight*Math.max(0,m.bowWave)*Math.min(1,wettedArea/data.area));
  const waves=weight*(k.slowWaves*smooth(.12,.34,fn)+k.waves*smooth(.30,.50,fn))*(1-smooth(.75,k.wavesPast,fn));
  const base=k.centre;
  // Run too flat, she pushes her bow through the water instead of over it.

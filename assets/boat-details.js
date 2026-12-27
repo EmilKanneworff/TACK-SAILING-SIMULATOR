@@ -375,5 +375,24 @@
     }
   }
 
-  global.SailingBoatDetails={attach:scene=>{const f=scene.fittings=new Fittings(scene);scene.deckLife=global.SailingDeckLife&&new global.SailingDeckLife.DeckLife(scene);return f;},Kit};
+  // The power on the back of an engine cowl, such as "20 hk": broad, bold and
+  // leaning figures in white with a dark edge, the unit small beside them. The
+  // plate faces aft, so it reads the right way round from behind.
+  function badge(T,text,width,height){
+    const canvas=document.createElement('canvas');canvas.width=512;canvas.height=Math.round(512*height/width);
+    const q=canvas.getContext('2d'),[figure,unit='']=text.split(' '),big=Math.round(canvas.height*.86),small=Math.round(big*.42);
+    const face=size=>`italic 900 ${size}px "Arial Black", Helvetica, Arial, sans-serif`;
+    q.font=face(big);const a=q.measureText(figure).width;q.font=face(small);const b=unit?q.measureText(unit).width+small*.25:0;
+    let x=(canvas.width-a-b)/2;const y=canvas.height*.53;q.textBaseline='middle';q.lineJoin='round';
+    // Leaning forward whatever fonts the machine has.
+    q.setTransform(1,0,-.22,1,canvas.height*.11,0);
+    for(const [part,size,at] of [[figure,big,x],[unit,small,x+a+small*.25]]){
+      if(!part)continue;q.font=face(size);q.lineWidth=size*.12;q.strokeStyle='#1a1d1f';q.strokeText(part,at,part===figure?y:y+big*.2);
+      q.fillStyle='#eef1f0';q.fillText(part,at,part===figure?y:y+big*.2);
+    }
+    const map=new T.CanvasTexture(canvas);map.colorSpace=T.SRGBColorSpace;map.anisotropy=4;
+    const mesh=new T.Mesh(new T.PlaneGeometry(width,height).rotateY(-Math.PI/2),new T.MeshStandardMaterial({map,transparent:true,roughness:.35,envMapIntensity:.5,polygonOffset:true,polygonOffsetFactor:-2,depthWrite:false}));
+    mesh.name='engine-badge';mesh.castShadow=false;return mesh;
+  }
+  global.SailingBoatDetails={attach:scene=>{const f=scene.fittings=new Fittings(scene);scene.deckLife=global.SailingDeckLife&&new global.SailingDeckLife.DeckLife(scene);return f;},Kit,badge};
 })(globalThis);

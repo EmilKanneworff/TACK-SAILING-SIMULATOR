@@ -88,12 +88,12 @@ test('lever, neutral, brake and the turn on the spot work from the keys', async 
 test('U tilts the engines right out of the water with one press, J lowers them, and way on keeps them down', async ({ page }) => {
   test.setTimeout(120000);
   const errors = await aboard(page), look = () => page.evaluate(() => { const m = SAILING_GAME.state.motor; return { angle: m.trim * 180 / Math.PI, auto: m.trimAuto, wet: Math.max(...m.engines.map(e => e.wet)) }; }), angle = async () => (await look()).angle;
-  await page.keyboard.press('KeyU'); await expect.poll(angle, { timeout: 25000 }).toBeGreaterThan(61);
+  await page.keyboard.press('KeyU'); await expect.poll(angle, { timeout: 25000 }).toBeGreaterThan(71);
   expect((await look()).wet).toBeLessThan(.1); await expect(page.locator('#gearDials [data-dial=trimOut] .dial-figure')).toHaveText('Op');
   await page.keyboard.press('KeyJ'); await expect.poll(angle, { timeout: 25000 }).toBeLessThan(0); await expect.poll(async () => (await look()).auto).toBe(true);
   // The same key again stops them on the way.
   await page.keyboard.press('KeyU'); await expect.poll(angle, { timeout: 25000 }).toBeGreaterThan(20); await page.keyboard.press('KeyU'); await page.waitForTimeout(300);
-  const half = await angle(); expect(half).toBeLessThan(58); await page.waitForTimeout(900); expect(Math.abs(await angle() - half)).toBeLessThan(.5);
+  const half = await angle(); expect(half).toBeLessThan(68); await page.waitForTimeout(900); expect(Math.abs(await angle() - half)).toBeLessThan(.5);
   await page.keyboard.press('KeyJ'); await expect.poll(angle, { timeout: 25000 }).toBeLessThan(0);
   // At speed they go to the end of the trim range and no further.
   await page.keyboard.down('ArrowUp'); await page.waitForTimeout(1500); await page.keyboard.up('ArrowUp'); await expect.poll(() => page.evaluate(() => Math.hypot(SAILING_GAME.state.vx, SAILING_GAME.state.vy)), { timeout: 30000 }).toBeGreaterThan(7);

@@ -137,7 +137,8 @@
   // ---- Light on a part that has no paint of its own --------------------------
   function halo(parts,part){
     const {scene}=parts,T=scene.T;
-    if(!part){if(parts.halo)parts.halo.visible=false;return;}
+    coat(parts,part);
+    if(!part||scene.craft?.lit?.[part]){if(parts.halo)parts.halo.visible=false;return;}
     if(!parts.halo){
       parts.halo=new T.InstancedMesh(new T.SphereGeometry(1,14,10),new T.MeshBasicMaterial({color:GLOW,transparent:true,opacity:.45,toneMapped:false,depthTest:false,depthWrite:false,fog:false}),24);
       parts.halo.name='part-halo';parts.halo.frustumCulled=false;parts.halo.renderOrder=9;scene.hull.add(parts.halo);
@@ -150,6 +151,20 @@
       pose.scale.set(length/2+grip.r*.7,grip.r,grip.r);pose.updateMatrix();parts.halo.setMatrixAt(n++,pose.matrix);
     }
     parts.halo.count=n;parts.halo.instanceMatrix.needsUpdate=true;parts.halo.visible=n>0;
+  }
+  // A part the model names is lit itself: a thin coat of light over its own
+  // surfaces, which moves with it, instead of a shape laid around it.
+  function coat(parts,part){
+    const T=parts.scene.T,own=part&&parts.scene.craft?.lit?.[part];
+    if(parts.coated===own)return;
+    for(const mesh of parts.coats||[])mesh.visible=false;parts.coats=[];parts.coated=own;if(!own)return;
+    parts.coatMaterial??=new T.MeshBasicMaterial({color:GLOW,transparent:true,opacity:.5,toneMapped:false,fog:false,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-4});
+    for(const root of own)root?.traverse(node=>{
+      if(!node.geometry||node.isInstancedMesh||node.userData.coat===true||!(node.isMesh||node.drawnTogether))return;
+      let glow=node.userData.coatMesh;
+      if(!glow){glow=node.userData.coatMesh=new T.Mesh(node.geometry,parts.coatMaterial);glow.userData.coat=true;glow.name='part-coat';glow.castShadow=glow.receiveShadow=false;glow.renderOrder=9;glow.raycast=()=>{};node.add(glow);}
+      glow.visible=true;parts.coats.push(glow);
+    });
   }
   global.TackPartGrips={grips,locate,outline,halo};
 })(globalThis);
