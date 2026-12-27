@@ -39,3 +39,18 @@ test('the vertical acceleration of the water is the rate of its vertical speed',
     assert.ok(Math.abs((at(33+h).waterVz-at(33-h).waterVz)/(2*h)-at(33).waterAz)<1e-3);
   }
 });
+
+test('over a level surveyed flat a patch answers for the water, close to the full sum',()=>{
+  // Lyø Sand and the flats by Bjørnø are 1-2 m deep over hundreds of metres.
+  const open={speed:12,direction:225,waveHeight:.9,chop:.6,gusts:0,shelter:true};
+  for(const [cx,cy] of [[535,-880],[-845,-1240]]){
+    const s=P.createState({boatId:'rib',x:cx,y:cy,time:33},open),env={...open,waveCurrent:s.seaState,waveCurrentRate:.02,waveProfile:s.waveProfile};
+    const water=P.waterForInstant(33,env);
+    for(let i=0;i<400;i++){
+      const x=cx+Math.sin(i*1.7)*6,y=cy+Math.cos(i*2.3)*4,depth=(i%5)*.15,full=P.waveAt(x,y,33,env,depth);
+      assert.ok(Math.abs(full.height-water.height(x,y,33,env))<.004);
+      const sample=water.sample(x,y,33,env,depth);
+      assert.ok(Math.abs(full.height-sample.height)<.004&&Math.abs(full.waterVz-sample.waterVz)<.006);
+    }
+  }
+});
