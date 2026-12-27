@@ -6403,7 +6403,9 @@ const saved=Settings.load(settingsStorage),personal=saved.personal;
 let localWeather=saved.weather,receivedWeather=false,wasMultiplayer=false;
 // The height of the sea this wind raises over ten kilometres of open water.
 const windSeaHeight=speed=>Math.round(globalThis.SailingSea.natural(speed).height*100)/100;
-if(personal.windSea)localWeather={...localWeather,waveHeight:windSeaHeight(localWeather.speed)};
+// Followed by the wind, the chop is the one that gives the sea its own length.
+const windSea=speed=>({waveHeight:windSeaHeight(speed),chop:Settings.defaults.chop});
+if(personal.windSea)localWeather={...localWeather,...windSea(localWeather.speed)};
 const env={...localWeather,windReferenceHeight:Settings.WIND_REFERENCE_HEIGHT,courseType:'gates',courseVariant:'short',boatId:'laser',crewPose:2,difficulty:personal.difficulty,
   windSeed:globalThis.SailingWind.CONFIG.seed,autoBalance:false,ironsHelp:false,helmHold:personal.difficulty==='easy',helpers:true,autoRecovery:!physicalCapsize,
   controlSensitivity:1,controlRate:1,motionDamping:1,cameraResponse:1};
@@ -7115,8 +7117,8 @@ function saveWeather(){
 function applyWeather(patch,remote=false){
   if(!remote&&weatherLocked())return;
   if(!remote){
-    if(Object.hasOwn(patch,'waveHeight'))personal.windSea=false;
-    else if(personal.windSea)patch={...patch,waveHeight:windSeaHeight(patch.speed??env.speed)};
+    if(Object.hasOwn(patch,'waveHeight')||Object.hasOwn(patch,'chop'))personal.windSea=false;
+    else if(personal.windSea)patch={...patch,...windSea(patch.speed??env.speed)};
   }
   const next=Settings.normalize(patch,env);
   const changed=Number.isFinite(env.waves)||Object.keys(next).some(key=>next[key]!==env[key]);
@@ -7153,6 +7155,8 @@ function syncWeatherFields(){
   $('windSea').setAttribute('aria-pressed',String(!locked&&personal.windSea));
   $('waveHeightHelp').textContent=locked?'Højden på åbent vand':personal.windSea?'Følger vinden. Flyt skyderen for selv at vælge højden.'
     :'Valgt af dig. Denne vind giver selv '+fmt(windSeaHeight(env.speed),2).replace('.',',')+'\u00a0m.';
+  $('chopPeriodHelp').textContent=(locked?'':personal.windSea?'Følger vinden. ':'Valgt af dig. Vinden giver selv '+Math.round(Settings.defaults.chop*100)+'\u00a0%. ')
+    +'Mere chop gør også de lange bølger kortere og stejlere.';
   for(const input of weatherInputs){
     const key=input.dataset.weatherKey;
     // Both ends point north; keep the handle at its chosen end locally.
@@ -7313,7 +7317,7 @@ function bind(){
   $('windSea').onclick=()=>{
     if(weatherLocked())return;
     personal.windSea=true;
-    applyWeather({chop:Settings.defaults.chop});
+    applyWeather({});
     saveWeather();
     if(!started)settingChanged();
   };
