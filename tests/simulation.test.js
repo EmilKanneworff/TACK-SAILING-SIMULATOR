@@ -189,7 +189,7 @@ test('the cached heave search returns the same equilibrium as full water samplin
 
 test('the release depth and terrain grids preserve every computed sample', async () => {
   const { packed, loader } = bakeFields();
-  const modules = [require('../assets/archipelago'), require('../assets/archipelago-relief'),
+  const modules = [require('../assets/archipelago'), require('../assets/sea-chart'), require('../assets/sea-depth-data'), require('../assets/archipelago-relief'),
     require('../assets/simulation/terrain'), require('../assets/water-depth'), require('../assets/land-cover-data'),
     require('../assets/land-cover'), require('../assets/wind-field')];
   const world = { URL, DecompressionStream, Response, performance, self: { location: { href: 'http://localhost/assets/live-worker.js' } },
@@ -1650,9 +1650,9 @@ test('the ripples on the water run across the wind so their direction can be rea
 });
 
 // Keep a true wind angle with a sailor who trims for a steady flow over the main.
-function sailAngle(id, speed, angle, seconds, watch = () => {}) {
+function sailAngle(id, speed, angle, seconds, watch = () => {}, difficulty = 'easy') {
   const sim = createSimulation(), P = sim.physics, D = Math.PI / 180, dt = sim.fixedDt;
-  const env = { ...P.DEFAULT_ENV, boatId: id, windReferenceHeight: 2, difficulty: 'easy', speed, direction: 0, gusts: 0, waveHeight: speed * .03, chop: .2, shelter: false };
+  const env = { ...P.DEFAULT_ENV, boatId: id, windReferenceHeight: 2, difficulty, speed, direction: 0, gusts: 0, waveHeight: speed * .03, chop: .2, shelter: false };
   const course = 90 * D - angle * D, start = /^ac/.test(id) ? 10 : 2;
   const s = sim.createBoat(id, { x: 0, y: -13000, theta: course, vx: start * Math.cos(course), vy: start * Math.sin(course), sheet: .7, crewPose: 2 }, env);
   let sheet = .7;
@@ -1708,6 +1708,30 @@ test('the AC72 reaches on her lee board and lowers the other for a gybe', () => 
     if (s.foiling.windwardSide !== (old === 'port' ? -1 : 1)) turned = s.foils[old].arm;
   }
   assert.ok(turned !== null && turned < .1, `svaerdet stod oppe i vendingen: ${turned}`);
+});
+
+test('an AC75 reaches on her lee foil on the hard setting too', () => {
+  const s = sailAngle('ac75', 9, 95, 30, () => {}, 'hard');
+  const up = s.foils[s.foiling.windwardSide < 0 ? 'port' : 'starboard'].arm;
+  assert.ok(up > 1.2 && s.speed * 1.944 > 33, JSON.stringify({ up, knots: s.speed * 1.944 }));
+});
+
+test('on easy the AC75 trimmer eases a stalled wing and keeps the wished sheet', () => {
+  const sim = createSimulation(), P = sim.physics, D = Math.PI / 180;
+  const env = { ...P.DEFAULT_ENV, windReferenceHeight: 2, difficulty: 'easy', speed: 9, direction: 0, gusts: 0, waveHeight: .3, chop: .2, shelter: false };
+  const theta = -14 * D, s = sim.createBoat('ac75', { x: 0, y: -13000, theta, vx: 2 * Math.cos(theta), vy: 2 * Math.sin(theta), sheet: .7, crewPose: 2 }, env);
+  const step = control => sim.stepBoat(s, { steer: P.clamp((104 - Math.atan2(Math.cos(s.theta), Math.sin(s.theta)) / D) * .06, -1, 1), crewPose: 2, trimFast: true, ...control }, env, 1 / 60);
+  for (let i = 0; i < 30 * 60; i++) step({ sheetTarget: .95 });
+  const up = () => s.foils[s.foiling.windwardSide < 0 ? 'port' : 'starboard'].arm;
+  assert.ok(up() > 1.2 && s.sheet > .86 && s.speed * 1.944 > 40, JSON.stringify({ up: up(), sheet: s.sheet, knots: s.speed * 1.944 }));
+  // Slacking runs out at the usual speed, never in one jump, and the wish follows.
+  const from = s.sheet;
+  let before = from, most = 0;
+  for (let i = 0; i < 30; i++) { step({ sheetTarget: 0, trimKey: -1 }); most = Math.max(most, before - s.sheet); before = s.sheet; }
+  assert.ok(from - s.sheet > .02 && most < .02 && s.sheetWish === null, JSON.stringify({ from, sheet: s.sheet, most }));
+  // Hauling raises the wish even where the trimmer holds the sheet back.
+  for (let i = 0; i < 60; i++) step({ sheetTarget: 1, trimKey: 1 });
+  assert.ok(s.sheetWish >= s.sheet, JSON.stringify({ wish: s.sheetWish, sheet: s.sheet }));
 });
 
 test('an AC75 beats on one foil in twenty knots of wind', () => {
