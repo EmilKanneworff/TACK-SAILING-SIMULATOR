@@ -30,7 +30,7 @@
     lever:{label:'Sejl',low:0,title:'Prikken er bommen: helt til venstre er sejlet slækket, helt til højre er det halet ind. Den lyse streg er, hvor hårdt sejlet trækker i dig',aria:'Sejlet. Nul er helt slækket, hundrede er halet helt ind'},
     hold:['Slip','Slip sejlet, så det flagrer frit (N)'],stopWord:'Slip',stand:'Slip sejlet, så det flagrer frit, og brættet mister fart',
     horn:['Pump','Pump med sejlet for at komme op at plane. Armene bliver trætte efter cirka 15 sekunder'],
-    side:[['Læn dig','Læn dig mod bagbord'],['Læn dig','Læn dig mod styrbord']],
+    side:[['Læn dig','Læn dig mod bagbord. Væk fra sejlet hænger du lavt og langt ude og står imod trækket'],['Læn dig','Læn dig mod styrbord. Væk fra sejlet hænger du lavt og langt ude og står imod trækket']],
     help:{pause:'P',eyebrow:'Windsurfer',title:'Sejl. Finne. Balance.',intro:'Et bræt på 2,20 meter uden ror. Du styrer med riggen og fødderne. Vælg sejl fra 4 til 9 m², og sejl med finne eller foil. Den når cirka 30 knob med finne og 34 med foil.',keys:[
       ['↑ / ↓','Hal sejlet ind eller slæk det. Det bliver, hvor du slipper tasten.'],
       ['← / →','Drej. Sejleren tipper riggen frem for at falde af og bagud for at luffe. I fart trykker fødderne kanten ned.'],
