@@ -299,8 +299,9 @@ test('loaded sail cloth stays quiet and only the luffing sail develops larger ed
  await page.goto(pathToFileURL(path.resolve('index.html')).href);
  const rows=await page.evaluate(()=>{
   const {scene}=SAILING_GAME,P=SailPhysics;
-  // The Laser's cloth is moved by the physics and is looked at above.
-  return SailingBoats.LIST.filter(model=>!model.cloth).map(model=>{
+  // The Laser's cloth is moved by the physics and is looked at above. The
+  // longship's square sail is not drawn from these points at all.
+  return SailingBoats.LIST.filter(model=>!model.cloth&&!model.squareSail).map(model=>{
    scene.buildBoat(model.id);
    const main={load:.70,luff:.22,stall:.32},jib={load:.65,luff:.16,stall:.24};
    const s={boatId:model.id,boom:.52,sheet:.58,sail:{wind:{aws:8},main,...(model.jibArea?{jib}:{})}};
