@@ -1,7 +1,9 @@
 /* Local chart overlay and batched scene furniture. No tile or network requests. */
 (function(g){
  'use strict';
- const {ports,routes,marks,shoreMarks=[],hazards=[]}=g.SeaChart;
+ const {ports,routes,marks,hazards=[]}=g.SeaChart;
+ // Beacons ashore go with the shore where an island has grown.
+ const shoreMarks=(g.SeaChart.shoreMarks||[]).map(([id,x,y,look])=>{const p=g.ArchipelagoData.grown(x,y);return [id,p.x,p.y,look];});
  const colours={port:'#ff493d',starboard:'#36e59a',special:'#ffca36'};
  const cones={north:[1,1],south:[-1,-1],west:[-1,1],east:[1,-1]};
  const chartPoint=([x,y])=>({x,y});

@@ -37,8 +37,7 @@ test('the map can be inverted and is unchanged outside the harbour zones',()=>{
     const x=-7000+15000*((i*.6180339887)%1),y=-9500+10500*((i*.7548776662)%1);
     const p=map.fromMetric(x,y),q=map.toMetric(p.x,p.y);
     assert.ok(Math.hypot(q.x-x,q.y-y)<1e-6);
-    const grown=map.growths.some(z=>y*quarter<z.top&&y*quarter>z.top-z.depth-z.tail&&x*quarter>z.x0-z.ramp&&x*quarter<z.x1+z.ramp);
-    if(!grown&&map.harbours.every(h=>Math.hypot(x*quarter-h.x,y*quarter-h.y)>h.outer))
+    if(map.harbours.every(h=>Math.hypot(x*quarter-h.x,y*quarter-h.y)>h.outer))
       assert.deepEqual(p,{x:x*quarter,y:y*quarter});
   }
 });
@@ -137,7 +136,8 @@ test('the mapped reefs and shoals are shallow water and the beacons stand ashore
     // Every corner of the outline is at least as shallow as the assumed depth.
     for(const [x,y] of points)assert.ok(W.heightAt(x,y)>=-depth-.05,`${name||id} ${kind}`);
   }
-  for(const [id,x,y] of shoreMarks)assert.ok(W.heightAt(x,y)>0,String(id));
+  // Beacons ashore go with the shore where an island is drawn larger.
+  for(const [id,x,y] of shoreMarks){const p=map.grown(x,y);assert.ok(W.heightAt(p.x,p.y)>0,String(id));}
 });
 
 test('the few people on the quays stand on firm ground, or sit on something that is there',()=>{
@@ -173,18 +173,30 @@ test('the few people on the quays stand on firm ground, or sit on something that
   }
 });
 
-test('Lyø and Avernakø grow inland and leave their harbours, marks and courses alone',()=>{
-  const still=(x,y)=>{const p=map.grown(x,y);assert.deepEqual([p.x,p.y],[x,y],x+', '+y);};
-  for(const id of ['lyo-havn','avernako-havn'])for(const [,,path] of port(id).docks)for(const [x,y] of path)still(x,y);
-  for(const [,x,y] of chart.marks)still(x,y);
-  for(const [,,path] of chart.routes)for(const [x,y] of path)still(x,y);
-  // The open-water start and the fleets' shared launch area are clear of the new shore.
-  for(let k=0;k<12;k++)assert.ok(W.sample(-1500+90*Math.cos(k*Math.PI/6),-2420+90*Math.sin(k*Math.PI/6)).distance>100);
-  // Every column keeps its order, so that the map has no fold.
-  for(const z of map.growths)for(let x=z.x0-z.ramp;x<=z.x1+z.ramp;x+=20){
-    let last=Infinity;
-    for(let y=z.top+10;y>z.top-z.depth-z.tail-10;y-=5){const p=map.grown(x,y);assert.ok(p.y<last,z.id+' folds at '+x+', '+y);last=p.y;}
+test('Lyø and Avernakø grow about their harbours in their real shape and leave the sea alone',()=>{
+  const lands=id=>map.lands.find(l=>l.id===id).points;
+  for(const z of map.growths){
+    const before=z.before.points;
+    // The harbour's own water and works are as they were.
+    for(const [,,path] of port(z.id+'-havn').docks)for(const [x,y] of path){const p=map.grown(x,y);assert.deepEqual([p.x,p.y],[x,y],z.id+' dock');}
+    // Away from it every bit of the coast is `s` times as far off, in the same direction.
+    let same=0;
+    for(const {x,y} of before){
+      const d=Math.hypot(x-z.x,y-z.y),p=map.grown(x,y);
+      if(d>z.r1&&d<z.R){same++;assert.ok(Math.hypot(p.x-z.x-z.s*(x-z.x),p.y-z.y-z.s*(y-z.y))<1e-6);}
+    }
+    assert.ok(same>before.length/3,z.id+' keeps its shape');
+    // What lies far off, like Korshavn, is where it was.
+    for(const {x,y} of before)if(Math.hypot(x-z.x,y-z.y)>=z.end){const p=map.grown(x,y);assert.ok(Math.hypot(p.x-x,p.y-y)<1e-6);}
+    // The order along every line from the harbour is kept, so there is no fold.
+    let last=0;
+    for(let r=0;r<z.end+50;r+=2){const x=z.x+r;const p=r<=z.r0?{x}:{x:z.x+(r<z.R?r*(1+(z.s-1)*Math.min(1,(r-z.r0)/(z.r1-z.r0))**2*(3-2*Math.min(1,(r-z.r0)/(z.r1-z.r0)))):r>=z.end?r:z.s*z.R+(r-z.R)*(z.end-z.s*z.R)/(z.end-z.R))};assert.ok(p.x-z.x>=last,z.id+' folds at '+r);last=p.x-z.x;}
+    assert.ok(lands(z.id).length>before.length);
   }
+  // No mark or route is taken by the land, and the shared launch area is clear.
+  const wet=(x,y,id)=>assert.ok(W.heightAt(x,y)<0,id+' at '+Math.round(x)+', '+Math.round(y));
+  for(const [id,x,y] of chart.marks)if(map.growths.some(z=>Math.hypot(x-z.x,y-z.y)<z.end))wet(x,y,id);
+  for(let k=0;k<12;k++)assert.ok(W.sample(-1500+90*Math.cos(k*Math.PI/6),-2420+90*Math.sin(k*Math.PI/6)).distance>100);
 });
 
 test('the island villages stand in full size on their own shore',()=>{

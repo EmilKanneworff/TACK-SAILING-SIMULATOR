@@ -3,7 +3,7 @@
 // Overpass JSON ("out body geom") of the buildings on each island. Writes
 // assets/island-towns.js: the houses of Lyø By and of the village on Avernakø
 // in full size and true layout, on the islands that assets/archipelago.js
-// lets grow inland from their harbours.
+// draws larger, about their harbours.
 const fs=require('node:fs'),path=require('node:path');
 const root=path.resolve(__dirname,'..'),files=process.argv.slice(2);
 const at=name=>path.join(root,'assets',name+'.js');
@@ -15,8 +15,8 @@ const {wings,segmentsOf}=require('./footprints.cjs')(metric);
 const hash=n=>{const a=Math.sin(n*127.1+311.7)*43758.5453;return a-Math.floor(a);};
 const layers=files.map(f=>JSON.parse(fs.readFileSync(f,'utf8')).elements);
 // The middle of each village in metres from the map origin, its reach, and
-// its place in the game: `at`, inland of its harbour on the grown island.
-const VILLAGES=[{id:'lyo-by',x:-5445,y:-5480,radius:300,at:[-1399,-1723]},{id:'avernako-by',x:1075,y:-6633,radius:300,at:[311,-2050]}];
+// its place in the game: `at`, where it lies on the grown island.
+const VILLAGES=[{id:'lyo-by',x:-5445,y:-5480,radius:300,at:[-1380,-1444]},{id:'avernako-by',x:1075,y:-6633,radius:300,at:[208,-1756]}];
 const towns=[];
 for(const [i,village] of VILLAGES.entries()){
  const houses=[],c={x:village.at[0],y:village.at[1]};
