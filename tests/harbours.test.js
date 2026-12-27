@@ -119,14 +119,24 @@ test('moored boats and piles are solid and keep the ferry lane free',()=>{
 });
 
 test('the production fields are baked from the same quays and basins',()=>{
-  // The build bakes without the chart; land and depth must not depend on it.
+  // The chart carries the reefs and shoals, so the build bakes with it.
   const plain={};
-  for(const name of ['archipelago','archipelago-relief','simulation/terrain'])require('../assets/'+name)(plain);
+  for(const name of ['archipelago','sea-chart','archipelago-relief','simulation/terrain'])require('../assets/'+name)(plain);
   for(const h of map.harbours)for(let i=0;i<300;i++){
     const r=h.outer*Math.sqrt((i*.618)%1),x=h.x+r*Math.cos(i*2.4),y=h.y+r*Math.sin(i*2.4);
     assert.equal(plain.SailingWorld.heightAt(x,y),W.heightAt(x,y));
   }
   assert.ok(bakeFields().packed.length>1000);
+});
+
+test('the mapped reefs and shoals are shallow water and the beacons stand ashore',()=>{
+  const {hazards,shoreMarks}=globalThis.SeaChart??scope.SeaChart;
+  assert.equal(hazards.length,12);assert.equal(shoreMarks.length,14);
+  for(const [id,name,kind,depth,points] of hazards){
+    // Every corner of the outline is at least as shallow as the assumed depth.
+    for(const [x,y] of points)assert.ok(W.heightAt(x,y)>=-depth-.05,`${name||id} ${kind}`);
+  }
+  for(const [id,x,y] of shoreMarks)assert.ok(W.heightAt(x,y)>0,String(id));
 });
 
 test('the few people on the quays stand on firm ground, or sit on something that is there',()=>{

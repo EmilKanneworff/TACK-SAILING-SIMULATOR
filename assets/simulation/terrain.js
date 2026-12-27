@@ -1,6 +1,7 @@
 /* FRI VIND — fixed archipelago and compliant seabed contact. Metres, SI units.
  * World x=east, y=north, z=up. Terrain never follows the boat or camera.
  * Calibrated game bathymetry; no survey data, structural damage or tidal model.
+ * Reefs and shoals are mapped, their depths assumed.
  */
 (function(install){
  if(typeof module!=='undefined'&&module.exports)module.exports=install;
@@ -170,6 +171,26 @@ function islandSample(i,x,y){
  const height=inside?Math.min(-distance*.63,reliefAt(i,x,y)):-seabedDepth(distance);
  return {distance,height,island:i.id};
 }
+// Reefs and shoals of the chart. They lift the bed, so the boat grounds on
+// them and the waves break there. The edge falls off by half a metre a metre.
+const HAZARDS=(g.SeaChart?.hazards||[]).map(([, , ,depth,points])=>{
+ const xs=points.map(q=>q[0]),ys=points.map(q=>q[1]),reach=60;
+ return {depth,points,minX:Math.min(...xs)-reach,maxX:Math.max(...xs)+reach,minY:Math.min(...ys)-reach,maxY:Math.max(...ys)+reach};
+});
+function hazardHeight(x,y){
+ let top=-Infinity;
+ for(const h of HAZARDS){
+  if(x<h.minX||x>h.maxX||y<h.minY||y>h.maxY)continue;
+  let inside=false,near=Infinity;const pts=h.points;
+  for(let i=0,j=pts.length-1;i<pts.length;j=i++){
+   const [ax,ay]=pts[j],[bx,by]=pts[i],dx=bx-ax,dy=by-ay,t=clamp(((x-ax)*dx+(y-ay)*dy)/(dx*dx+dy*dy||1),0,1);
+   near=Math.min(near,(x-ax-t*dx)**2+(y-ay-t*dy)**2);
+   if((by>y)!==(ay>y)&&x<(ax-bx)*(y-by)/(ay-by)+bx)inside=!inside;
+  }
+  top=Math.max(top,-h.depth-(inside?0:.5*Math.sqrt(near)));
+ }
+ return top;
+}
 function sample(x,y,bare){
  let best={distance:900,height:-90,island:null};
  for(const i of ISLANDS){
@@ -177,6 +198,7 @@ function sample(x,y,bare){
   if(Math.hypot(bx,by)>Math.max(800,Math.abs(best.distance)))continue;
   const p=islandSample(i,x,y);if(p.height>best.height)best.height=p.height;if(p.distance<best.distance){best.distance=p.distance;best.island=p.island;}
  }
+ best.height=Math.max(best.height,hazardHeight(x,y));
  if(g.SailingSlipway&&!bare)best.height=Math.max(best.height,g.SailingSlipway.height(x,y));
  return best;
 }
