@@ -4,18 +4,19 @@
 'use strict';
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x)),TURN=.0052,TILT=.0038;
 class SailingLook{
-  constructor(){this.yaw=0;this.pitch=0;this.key=false;this.pointer=null;this.last=null;}
+  constructor(){this.yaw=0;this.pitch=0;this.key=false;this.pointer=null;this.last=null;this.finger=false;}
   get held(){return this.key||this.pointer!==null;}
   get active(){return this.held||this.yaw!==0||this.pitch!==0;}
-  press(event){if(this.pointer!==null)return false;this.pointer=event.pointerId;this.last=[event.clientX,event.clientY];return true;}
+  press(event){if(this.pointer!==null)return false;this.pointer=event.pointerId;this.finger=event.pointerType==='touch';this.last=[event.clientX,event.clientY];return true;}
   lift(event){if(event.pointerId===this.pointer){this.pointer=null;this.last=null;}}
   move(event){
     if(this.pointer!==null?event.pointerId!==this.pointer:!this.key)return;
     const now=[event.clientX,event.clientY],last=this.last;this.last=now;
     if(!last)return;
-    // A finger or a pressed button takes hold of the picture and pulls it along.
-    // With G held the mouse turns the head instead.
-    const sense=this.pointer!==null?-1:1;
+    // The mouse turns the head the way it is dragged, as with G held: drag to the
+    // right and the eyes go right. A finger takes hold of the picture and pulls
+    // it along, as on a phone.
+    const sense=this.pointer!==null&&this.finger?-1:1;
     this.yaw=clamp(this.yaw+sense*(now[0]-last[0])*TURN,-Math.PI,Math.PI);
     this.pitch=clamp(this.pitch-sense*(now[1]-last[1])*TILT,-1.1,1.1);
   }

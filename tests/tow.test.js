@@ -111,7 +111,9 @@ test('with the hand brake forgotten the car rolls slowly out, floats a while, fi
  const fast=yard({difficulty:'hard'},{u:14,v:0,turn:0});fast.step({park:false});lifted=0;until(fast,()=>{lifted=Math.max(lifted,...fast.t.car.lift);return fast.t.car.stalled;},{drive:-1},60);assert.ok(lifted>.05,`bilen flød ${lifted.toFixed(2)} m over bunden`);
 });
 test('lashed down in deep water boat and trailer float together, and touch down again on the way up',()=>{
- const g=yard({},{u:14,v:0,turn:0}),{s,t}=g;g.step({park:false});assert.ok(until(g,()=>t.lift>.3,{drive:-1},60),'de løfter sig');assert.equal(t.lashed,true);assert.ok(s.hydro.buoyancy>0);
+ // A careful driver backs into deep water on part of the pedal; at full pedal
+ // she would run on out until the water reaches the engine.
+ const g=yard({},{u:14,v:0,turn:0}),{s,t}=g;g.step({park:false});assert.ok(until(g,()=>t.lift>.3,{drive:-.7},60),'de løfter sig');assert.equal(t.lashed,true);assert.ok(s.hydro.buoyancy>0);
  if(t.car.stalled){g.step({do:'rescue'});until(g,()=>!t.rescue,{},60);}else until(g,()=>place(t).u<6,{drive:1},40);assert.equal(t.lift,0);assert.equal(t.lashed,true);
 });
 test('left alone she drives away with the wind, and can be hauled in with a line',()=>{
@@ -120,7 +122,7 @@ test('left alone she drives away with the wind, and can be hauled in with a line
 });
 test('she sails up on the trailer again and is driven up the ramp, in wind from every side',()=>{
  for(const direction of [250,30,140,320]){
-  const g=yard({direction,speed:7},{u:13,v:0,turn:0}),{s,t}=g;g.step({park:false});until(g,()=>t.deep,{drive:-1},30);g.step({park:true});run(g,{},.5);g.step({do:'free'});run(g,{},1);g.step({do:'board'});
+  const g=yard({direction,speed:7},{u:13,v:0,turn:0}),{s,t}=g;g.step({park:false});until(g,()=>t.deep,{drive:-.7},30);g.step({park:true});run(g,{},.5);g.step({do:'free'});run(g,{},1);g.step({do:'board'});
   assert.ok(until(g,()=>S.local(s.x,s.y).u>32,{start:true},40,{throttle:-.35}));
   const steer=()=>{const b=S.local(s.x,s.y),want=S.heading-Math.max(-.6,Math.min(.6,.14*(b.v-place(t).v))),e=wrap(want-s.theta),way=s.vx*Math.cos(s.theta)+s.vy*Math.sin(s.theta);return [Math.max(-1,Math.min(1,-e*2)),{throttle:way<1.4?.16:0,bow:Math.max(-1,Math.min(1,-e*3+s.omega*-2))}];};
   for(let i=0;i<60*80&&T.offer(s)?.id!=='fasten';i++){const [rudder,motor]=steer();sim.stepBoat(s,{steer:rudder,difficulty:'easy',motor:{trimAuto:true,...motor},tow:{start:true}},g.env,dt);}
@@ -280,4 +282,10 @@ test('ten launches on Easy and on Hard, in wind and sea of its own each time, an
 test('the same launch twice gives the same numbers',()=>{
  const run=()=>{const {s,t}=quick(yard({speed:9,waveHeight:.8}),{seconds:40});return [s.x,s.y,s.heave,s.theta,t.car.x,t.trailer.theta].join();};
  assert.equal(run(),run());
+});
+test('on Easy nothing slows the car on the way down to the water: the driver decides',()=>{
+ const fastest=difficulty=>{const g=yard({difficulty},{u:-20,v:0,turn:0}),{t}=g;g.step({park:false});let top=0;
+  until(g,()=>{const u=S.local(t.car.x,t.car.y).u;if(u>-6)top=Math.max(top,-t.car.speed);return u>4||t.deep;},{drive:-1},30);return top;};
+ const easy=fastest('easy'),hard=fastest('hard');
+ assert.ok(easy>3,`${easy.toFixed(2)} m/s down the ramp on Easy`);assert.ok(Math.abs(easy-hard)<.15,`Easy ${easy.toFixed(2)}, Hard ${hard.toFixed(2)}`);
 });
