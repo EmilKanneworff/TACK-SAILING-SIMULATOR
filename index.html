@@ -448,6 +448,7 @@ body:not(.craft-mode) .craft-help,.craft-mode #help .modal>:not(.close,.craft-he
 </style>
 <link rel="stylesheet" href="assets/interface.css">
 <link rel="stylesheet" href="assets/gear-dock.css">
+<link rel="stylesheet" href="assets/key-line.css">
 <link rel="stylesheet" href="assets/gear-dials.css">
 <link rel="stylesheet" href="assets/dial-menu.css">
 <link rel="stylesheet" href="assets/sail-dials.css">
@@ -1590,6 +1591,7 @@ if(typeof module!=='undefined'&&module.exports)module.exports=SailingMap;
 <script src="assets/sail-dials.js"></script>
 <script src="assets/trim-dials.js"></script>
 <script src="assets/slim-dock.js"></script>
+<script src="assets/key-line.js"></script>
 <script src="assets/sky-daylight.js"></script>
 <script src="assets/surface-textures.js"></script>
 <script src="assets/scene-resources.js"></script>
@@ -6442,7 +6444,10 @@ let state,previous,world,course,raceMap,previewMap,startLocationMap,startLocatio
 const autoLevel=new TackPerformance.AutoLevel(personal.autoLevel??{tier:autoStartQuality,detail:0},!!personal.autoLevel),pace=new TackPerformance.Pace(),meter=new TackPerformance.Meter();
 let effectiveQuality=quality==='auto'?autoLevel.tier:quality;
 let acc=0,lastFrame=0,lastUi=0,fps=60,toastTime=0,coursePauseAt=null;
-let speedReadout=null,slimDock=null;
+let speedReadout=null,slimDock=null,keyLine=null;
+// The owner chose C for the key line and named sheet buttons (27 December);
+// ?taster=a|b and ?skoede=1|3 still show the other looks.
+const asked=new URLSearchParams(location.search),sheetLook=asked.get('skoede')||'2';
 const qualityChoices=['auto','low','balanced','high','ultra'],qualityNames=['Auto','Lav','Mellem','Høj','Ultra'],LEVEL_NAMES={minimum:'Lavest',low:'Lav',balanced:'Mellem',high:'Høj',ultra:'Ultra'};
 function showMeter(){
   const line=$('performanceMeter');line.hidden=!personal.meter;if(!personal.meter)return;
@@ -7524,8 +7529,10 @@ function bind(){
   // One press on a sail's picture hands the sheet over to that sail.
   $('sheetSails').append(...['main','jib','code0','gennaker','spinnaker'].map(type=>{
     const button=document.createElement('button');button.type='button';button.dataset.sheetSail=type;button.hidden=true;
+    button.dataset.name=type==='main'?'Storsejl':type==='jib'?'Fok':B.cruiserSails[type].name;
     button.innerHTML='<span class="sail-plan-icon" data-shape="'+type+'" aria-hidden="true"><i></i></span>';return button;
   }));
+  if(sheetLook==='2')document.body.classList.add('sheet-names');
   for(const button of $('sheetSails').children)button.onclick=()=>{
     trimSail=button.dataset.sheetSail;nextTrimSail=null;
     $('sea').focus({preventScroll:true});
@@ -7575,6 +7582,13 @@ function bind(){
       if(!$('telemetryPanel').hidden){e.preventDefault();toggleTelemetry(false);$('telemetryToggle').focus();return;}
       if(started&&gear.escape()){e.preventDefault();$('sea').focus({preventScroll:true});return;}
       if(started&&(document.activeElement===mapView||document.activeElement===$('sheetControl')||document.activeElement===$('reefSetting'))){e.preventDefault();$('sea').focus({preventScroll:true});return;}
+      // With nothing left to close, Esc steps the dock: whole, narrow, away.
+      if(started&&!e.repeat&&!e.target.matches?.('input, select, textarea, [contenteditable=true]')){
+        e.preventDefault();
+        if(clearView)toggleView();
+        else{$('dockToggle').click();toast(['Hel bjælke','Smal bjælke','Bjælke skjult'][dockStage],1.1);}
+        return;
+      }
     }
     const activePanel=gamePanels.find(id=>!$(id).hidden);
     if(!activePanel&&e.key==='?'&&!e.target.matches?.('input, textarea, [contenteditable=true]')){e.preventDefault();openPanel('help');return;}
@@ -7646,6 +7660,8 @@ function bind(){
   // The dock has three stages: whole, narrow with the main readings, and put
   // away. On a touch screen the steering keys stay in all of them.
   slimDock=new globalThis.TackSlimDock();$('hud').append(slimDock.root);
+  keyLine=new globalThis.TackKeyLine(gear,asked.get('taster'));$('hud').append(keyLine.root,keyLine.pop);
+  document.body.classList.toggle('key-slim-line',keyLine.mode!=='b');
   const toggleDock=()=>{
     dockStage=(dockStage+1)%3;
     const slim=dockStage===1,away=dockStage===2,name=['Gør bjælken smal','Skjul bjælken','Vis bjælken'][dockStage];
@@ -8234,11 +8250,15 @@ function setSailIcon(icon,sail,relativeHoist=1){
 }
 function updateSailPlan(model){
   followTrimSail(model);
+  // 1: one sheet, the jib after the main, except on Svær. 3: the crew has the jib.
+  const look=sheetLook,crewJib=!!model.jibArea&&(look==='3'||look==='1'&&env.difficulty!=='hard');
+  if(crewJib){if(trimSail==='jib')trimSail='main';delete rigCommand.jibSheet;}
   const wing=!!model.rigidWing,mainName=wing?'Vinge':'Storsejl';
   const line=selectedTrimLine();
   setText($('sailPlanName'),line==='main'?mainName:line==='jib'?'Fok':B.cruiserSails[trimSail].name);
-  const standing=$('sheetSails').children,set=[...standing].map(button=>sailWork(button.dataset.sheetSail,model).level>.001&&(button.dataset.sheetSail!=='jib'||!!model.jibArea)&&(!B.cruiserSails[button.dataset.sheetSail]||!!model.extraSails?.includes(button.dataset.sheetSail)));
+  const standing=$('sheetSails').children,set=[...standing].map(button=>sailWork(button.dataset.sheetSail,model).level>.001&&(button.dataset.sheetSail!=='jib'||!!model.jibArea&&!crewJib)&&(!B.cruiserSails[button.dataset.sheetSail]||!!model.extraSails?.includes(button.dataset.sheetSail)));
   const several=set.filter(Boolean).length>1;if($('sheetSails').hidden===several)$('sheetSails').hidden=!several;
+  if(look==='2'&&standing[0])setAttr(standing[0],'data-name',mainName);
   if(several)for(let i=0;i<standing.length;i++){
     const button=standing[i],type=button.dataset.sheetSail,chosen=String(type===trimSail);
     if(button.hidden===set[i])button.hidden=!set[i];
@@ -8613,6 +8633,7 @@ function updateNavigation(ins,mark){
   setText($('navLayline'),!lay?'—':lay.reached?'Vend nu':lay.metres<1000?dk(lay.metres,0)+' m':dk(lay.metres/1852,2)+' sm');
 }
 function updateSlimDock(ins,heelText){
+  keyLine?.update();
   if(!slimDock||slimDock.root.hidden)return;
   const text=id=>$(id).textContent,g=state.gear?.engine,sail=!isFerry();
   const power=isFerry()?state.motor?.order:g?.order;
