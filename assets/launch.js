@@ -52,11 +52,16 @@
     <p class="launch-way" aria-live="polite" hidden><b></b><span></span></p>
     <p class="launch-tip" aria-live="polite"></p>
   </div>
+  <div class="launch-drive helm-keys" role="group" aria-label="Styr og kør">
+    <button type="button" class="keycap hold-control key-up" data-hold="ArrowUp" aria-label="Kør frem. Hold nede" title="Hold for at køre frem (↑)">↑<span class="touch-action">Frem</span></button>
+    <button type="button" class="keycap hold-control key-left" data-hold="ArrowLeft" aria-label="Styr til venstre. Hold nede" title="Hold for at styre til venstre (←)">←<span class="touch-action">Drej</span></button>
+    <button type="button" class="keycap hold-control key-down" data-hold="ArrowDown" aria-label="Bak. Hold nede" title="Hold for at bakke (↓)">↓<span class="touch-action">Bak</span></button>
+    <button type="button" class="keycap hold-control key-right" data-hold="ArrowRight" aria-label="Styr til højre. Hold nede" title="Hold for at styre til højre (→)">→<span class="touch-action">Drej</span></button>
+  </div>
   </div>
   <div class="launch-gear gear-dials" role="group" aria-label="Udstyr" data-rows="2"><div class="dial-row" style="--across:4">${GEAR.map(dial).join('')}</div></div>
 </div>
-<div class="launch-foot"><button type="button" data-do="view"><span></span> <kbd>C</kbd></button><button type="button" data-do="lines">Hjælpelinjer</button><button type="button" data-do="brake">Håndbremse</button><button type="button" data-do="tips">Tip</button><button type="button" data-do="park">Parkér bilen <kbd>P</kbd></button><button type="button" data-do="again">Sæt tilbage <kbd>R</kbd></button><button type="button" data-do="skip">Direkte i vandet</button></div>
-<div class="launch-drive"><button type="button" data-hold="ArrowLeft" aria-label="Styr til venstre. Hold nede">←</button><button type="button" data-hold="ArrowRight" aria-label="Styr til højre. Hold nede">→</button><button type="button" data-hold="ArrowDown">↓ Bak</button><button type="button" data-hold="ArrowUp">↑ Frem</button></div>`;
+<div class="launch-foot"><button type="button" data-do="view"><span></span> <kbd>C</kbd></button><button type="button" data-do="lines">Hjælpelinjer</button><button type="button" data-do="brake">Håndbremse</button><button type="button" data-do="tips">Tip</button><button type="button" data-do="park">Parkér bilen <kbd>P</kbd></button><button type="button" data-do="again">Sæt tilbage <kbd>R</kbd></button><button type="button" data-do="skip">Direkte i vandet</button></div>`;
   // What the reversing camera shows on top of the picture.
   const GUIDE=`<svg><path class="far"/><path class="mid"/><path class="close"/><path class="marks"/></svg><p><b>Bakkamera</b><span class="bend"></span><span class="depth"></span></p>`;
 
@@ -71,7 +76,7 @@
       this.gear=GEAR.map(([id,,on,off])=>{const b=q(`[data-gear=${id}]`);return {id,on,off,button:b,word:b.querySelector('em')};});
       const guide=this.guides=document.createElement('div');guide.id='launchGuide';guide.hidden=true;guide.innerHTML=GUIDE;document.getElementById('hud').prepend(guide);
       this.lines={svg:guide.querySelector('svg'),far:guide.querySelector('.far'),mid:guide.querySelector('.mid'),close:guide.querySelector('.close'),marks:guide.querySelector('.marks'),bend:guide.querySelector('.bend'),depth:guide.querySelector('.depth')};
-      for(const b of box.querySelectorAll('[data-hold]'))api.holdKey(b,b.dataset.hold);
+      this.holds=[...box.querySelectorAll('[data-hold]')];for(const b of this.holds)api.holdKey(b,b.dataset.hold);
       const does={swap:()=>this.swap(),view:()=>this.turnView(),lines:()=>api.keep('launchLines',!api.kept('launchLines')),tips:()=>api.keep('launchTips',!api.kept('launchTips')),park:()=>this.do('park'),brake:()=>this.use('brake'),again:()=>api.restart(),skip:()=>this.skip()};
       for(const b of box.querySelectorAll('[data-do]'))b.onclick=()=>{does[b.dataset.do]();api.focusSea();};
       for(const {id,button} of this.gear){
@@ -91,6 +96,8 @@
       global.addEventListener?.('blur',()=>{this.down={};this.turnWinch(0);});
       this.choice();this.drawSlip();
     }
+    // The arrows light while their keys are down, as the boats' do.
+    lit(pressed){for(const b of this.holds)b.classList.toggle('input-active',pressed(b.dataset.hold));}
     // The choice on the start page, for the boats that have a trailer.
     choice(){
       const row=this.row=document.createElement('div');row.className='intro-difficulty intro-launch';row.hidden=true;

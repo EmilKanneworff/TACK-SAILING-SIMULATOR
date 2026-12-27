@@ -7958,6 +7958,7 @@ function updateLiveControls(numbers=true){
   }
   const up=haulPressed(),down=easePressed();
   for(const [id,on] of [['steerLeftKey',left],['steerRightKey',right],['haulKey',up],['easeKey',down]])$(id).classList.toggle('input-active',on);
+  launch?.lit(controlPressed);
   setText($('helmIntent'),held?set<0?'Holdt · bagbord':'Holdt · styrbord':left===right?env.helmHold&&state.helmCourse!=null?'Holder kursen':bridge?.springs?'Lige frem':'Ror · neutral':left?'Mod bagbord':'Mod styrbord');
   const r=state.rudder/DEG,c=P.configFor(state);
   if(numbers)setText($('rudderValue'),(r<-.005?'−':r>.005?'+':'')+fmt(Math.abs(r)).replace('.',',')+'°');
