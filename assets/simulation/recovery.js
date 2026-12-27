@@ -77,6 +77,7 @@ function solvedState(s,env,plan){
  if(fresh.foils)for(const f of Object.values(fresh.foils))Object.assign(f,{arm:0,armRate:0,armAcceleration:0,targetArm:0,deployment:1,flap:0,flapInner:0,flapOuter:0,flapRate:0,targetFlap:0,ventilation:0});
  if(fresh.foiling)Object.assign(fresh.foiling,{windwardSide:plan.side,leewardSide:-plan.side,raisedSide:0,overlap:c.foilOverlapSeconds||3,activeFoil:'both',commandedFoil:'both',status:'waterborne',slamSeverity:0});
  if(fresh.wing)Object.assign(fresh.wing,{flap:0,load:0,stall:0});
+ if(c.swamp)Object.assign(fresh,{bilge:0,shipping:0,swamped:false});
  fresh.heave=P.equilibriumHeave(fresh,env);P.refresh(fresh,env);
  // Free, eased boom/wing feathers along the actual apparent air direction.
  fresh.boom=-plan.side*Math.min(P.boomLimit(fresh.sheet,c),Math.abs(fresh.wind.awa||CONFIG.targetWindAngle));fresh.boomRate=0;
@@ -204,15 +205,17 @@ function finish(s,env,nowMs,reason){
 function observe(s,c,hydro){
  if(active(s))return;
  const roll=Math.abs(wrap(s.heel)),pitch=Math.abs(wrap(s.pitch));
- if(!s.capsized&&(roll>c.capsizeAngle||c.kind==='foiler'&&pitch>65*D||c.pitchpole&&pitch>c.pitchpole)){
-  s.capsized=true;s.gybeTarget=0;
+ // An open boat full of water is lost to her crew, however upright she lies.
+ const full=!!c.swamp&&(s.bilge||0)>=c.swamp.capacity*.98;
+ if(!s.capsized&&(full||roll>c.capsizeAngle||c.kind==='foiler'&&pitch>65*D||c.pitchpole&&pitch>c.pitchpole)){
+  s.capsized=true;s.swamped=full;s.gybeTarget=0;
   s.capsizeMotion={start:s.time,settled:0,touched:false,ready:false};
  }
  const m=s.capsizeMotion;
  if(!m)return;
  m.touched ||= hydro.rigWet>.02||!!hydro.immersedMain;
  const age=s.time-m.start;
- if(roll<Math.min(c.capsizeAngle*.68,55*D)&&pitch<32*D&&!hydro.immersedMain&&hydro.rigWet<.02){
+ if(!s.swamped&&roll<Math.min(c.capsizeAngle*.68,55*D)&&pitch<32*D&&!hydro.immersedMain&&hydro.rigWet<.02){
   // The keel or the crew righted the boat under its own power.
   s.capsized=false;delete s.capsizeMotion;return;
  }
