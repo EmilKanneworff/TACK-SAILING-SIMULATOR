@@ -71,7 +71,7 @@ test('the picture follows the quality setting, and without it the old foam is ba
   for(const r of result.slice(0,4)){expect(r.stern,r.quality).toBeGreaterThan(.5);expect([r.ribbon,r.contact,r.frame]).toEqual([false,false,1]);}
   expect([result[4].ribbon,result[4].contact,result[4].frame]).toEqual([true,true,0]);
 });
-test('the foils of a flying boat leave a white line that lasts for several lengths',async({page})=>{
+test('the foils of a flying boat leave a narrow white line that lasts for several lengths',async({page})=>{
   await page.goto(game);await page.waitForFunction(()=>window.SAILING_GAME);
   const result=await page.evaluate(()=>{
     const {scene,env}=SAILING_GAME,sea=scene.hullWater,P=SailPhysics,map=scene.foamMap;
@@ -85,15 +85,23 @@ test('the foils of a flying boat leave a white line that lasts for several lengt
     scene.renderer.readRenderTargetPixels(map.target,0,0,map.size,map.size,raw);
     const at=(x,y)=>{const qx=x-map.drift.x,qz=-y-map.drift.z,i=Math.floor((qx/map.width-Math.floor(qx/map.width))*map.size),j=Math.floor((qz/map.width-Math.floor(qz/map.width))*map.size),out=[0,0,0,0];
       for(let a=-2;a<=2;a++)for(let b=-2;b<=2;b++)for(let c=0;c<4;c++)out[c]=Math.max(out[c],half(raw[(((j+a+map.size)%map.size)*map.size+(i+b+map.size)%map.size)*4+c]));return out;};
-    const trail=fx.tracks.frudder.filter(p=>p.segment===fx.tracks.frudder[0].segment),far=trail.find(p=>Math.hypot(p.x-s.x,p.y-s.y)>3*scene.model.length);
-    return {speed:Math.hypot(s.vx,s.vy),heave:s.heave,near:at(trail[3].x,trail[3].y),far:far&&at(far.x,far.y),
-      under:at(s.x+.3*scene.model.length*Math.cos(s.theta),s.y+.3*scene.model.length*Math.sin(s.theta)),ribbon:scene.foilWakeMesh.visible,hull:scene.wakeMesh.visible};
+    // The line is drawn on its own ribbon: read its whiteness and width near the foils and far astern.
+    const G=scene.foilWakeMesh.geometry,{capacity:n,rails,counts}=G.userData,pa=G.attributes.position.array,aa=G.attributes.alpha.array,L=scene.model.length;
+    let near=0,far=0,widest=0;
+    for(let side=0;side<counts.length;side++)for(let i=0;i<counts[side];i++){
+      const a=(side*n+i)*rails,b=a+rails-1,m=a+(rails>>1),d=Math.hypot(pa[m*3]-s.x,-pa[m*3+2]-s.y);
+      if(d<L){near=Math.max(near,aa[m]);widest=Math.max(widest,Math.hypot(pa[a*3]-pa[b*3],pa[a*3+2]-pa[b*3+2]));}
+      if(d>3*L)far=Math.max(far,aa[m]);
+    }
+    return {speed:Math.hypot(s.vx,s.vy),heave:s.heave,near,far,widest,
+      under:at(s.x+.3*L*Math.cos(s.theta),s.y+.3*L*Math.sin(s.theta)),ribbon:scene.foilWakeMesh.visible,hull:scene.wakeMesh.visible};
   });
   console.log(JSON.stringify(result));
   expect(result.speed).toBeGreaterThan(6);
-  expect(result.near[0]).toBeGreaterThan(.3);expect(result.far[0]).toBeGreaterThan(.04);expect(result.far[1]).toBeGreaterThan(.3);
+  expect(result.near,'white where the arm cuts the water').toBeGreaterThan(.4);expect(result.far,'still there three lengths astern').toBeGreaterThan(.05);
+  expect(result.widest,'narrow like the foil arm near the boat, not the width of a hull wake').toBeLessThan(.8);
   expect(result.under[0],'ahead of the foils the water is untouched').toBe(0);
-  expect([result.ribbon,result.hull]).toEqual([false,true]);
+  expect(result.ribbon).toBe(true);
 });
 test('a racing boat driven hard leaves the water from her bow as two white arms, and none when she only sails along',async({page})=>{
   await page.goto(game);await page.waitForFunction(()=>window.SAILING_GAME);
