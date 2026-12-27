@@ -979,6 +979,7 @@ body:not(.craft-mode) .craft-help,.craft-mode #help .modal>:not(.close,.craft-he
 <script src="assets/simulation/contact.js"></script>
 <script src="assets/simulation/prop-wash.js"></script>
 <script src="assets/simulation/sea-spectrum.js"></script>
+<script src="assets/simulation/boat-water.js"></script>
 <script src="assets/simulation/physics.js"></script>
 <script src="assets/simulation/foils.js"></script>
 <script src="assets/simulation/recovery.js"></script>
@@ -1617,6 +1618,7 @@ if(typeof module!=='undefined'&&module.exports)module.exports=SailingMap;
 <script src="assets/spray-sheet.js"></script>
 <script src="assets/bow-roller.js"></script>
 <script src="assets/film.js"></script>
+<script src="assets/water-debug.js"></script>
 <script src="assets/land-cover-data.js"></script>
 <script src="assets/land-cover.js"></script>
 <script src="assets/landscape.js"></script>
@@ -7822,8 +7824,14 @@ function input(){
     motor:isFerry()?bridge.control(launch.helm(power,steeringInput(touch)),Sim.fixedDt,state):undefined,tow:launch.control(power,steeringInput(touch)),
     spinnaker:spinCommand,downwindType:spinType,ironsHelp:!!env.ironsHelp,helmHold:!!env.helmHold};
 }
+// The water the hulls move, hers and the others', shared by physics and drawing.
+const boatWater=new globalThis.SailingBoatWater.BoatWater({depth:globalThis.SailingBoatWater.seaDepth()});
 // The buoys of the course lie in the water she sails in.
-const waters=()=>mode==='course'&&course?.model?{...env,marks:course.model.buoys}:env;
+function waters(){
+  const fleet=globalThis.FriVindLobby?.fleet;
+  boatWater.main=state;boatWater.peers=fleet?.inWorld?[...fleet.boats.values()]:[];
+  return mode==='course'&&course?.model?{...env,marks:course.model.buoys,boatWater}:{...env,boatWater};
+}
 function fixedStep(stepNowMs=performance.now()){
   syncGuests();const control=input();pendingTaps.clear();pendingTouchSteer=null;previous=snapshot(state);
   const live=globalThis.FriVindLobby;

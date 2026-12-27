@@ -1,0 +1,563 @@
+/* The water that the hulls move. Metres, seconds; x east, y north.
+ *
+ * A height field round the sailor, on top of the wind sea, with the linear
+ * free-surface law of water of depth h: every ripple of wavenumber k runs at
+ * w² = g k tanh(k h) (Tessendorf's iWave: the operator k tanh(k h) is applied
+ * as a small convolution). That gives long waves that outrun short ones, a
+ * group speed of about half the wave speed and slower waves on shoals. A hull
+ * is a patch of pressure that pushes the surface down by the draught of what
+ * it displaces, so bow waves, the Kelvin V, the stern hollow and rings from a
+ * sinking weight all follow by themselves. Quays and land are walls the field
+ * meets; shoals and the rim of the field damp.
+ *
+ * A method with wave packets was weighed against this: it is cheaper but has to
+ * be told where the Kelvin arms go, how waves bend round a mole and how they
+ * meet a wall. The field needs none of that and costs about a millisecond.
+ */
+(function(install){
+ if(typeof module!=='undefined'&&module.exports)module.exports=install;
+ else install(globalThis);
+})(function(root){
+'use strict';
+const G=9.81,PI=Math.PI;
+const clamp=(x,a,b)=>Math.max(a,Math.min(b,x)),smooth=(a,b,x)=>{const t=clamp((x-a)/(b-a),0,1);return t*t*(3-2*t);};
+// Half width of the convolution, in cells.
+const R=6,SIDE=128;
+// Cells to a side of the blocks that carry the long waves, and blocks to a side
+// of the field with a margin of R empty ones all round.
+const BLOCK=4,ACROSS=SIDE/BLOCK+2*R;
+// The offsets of the same kernel among the blocks.
+const FAR=[];
+// Depths, in metres, that each have a kernel of their own.
+const DEPTHS=[.7,1.4,2.8,6,60];
+// Seconds between the steps of the field. Fixed, whatever the frame rate is.
+const STEP=1/20;
+// Cells of damped rim, so that nothing comes back from the edge of the field.
+const RIM=14;
+// Loss of the free waves, 1/s. Stands for breaking and viscosity, which the
+// linear law lacks. Spreading takes most of a wake's height by itself.
+const DECAY=.035;
+// The share of its displacement that a hull presses the sea with. Linear theory
+// raises too high a wave next to a blunt hull; a real one loses some of it in
+// its boundary layer, in eddies and in spray. Tunable: it scales every wake.
+const SHARE=.75;
+// What the screws drive out stays in the water and dies over some seconds.
+const CURRENT_CELL=2,CURRENT_SECONDS=7;
+
+// The offsets of one eighth of the disc of the kernel; the rest mirror them.
+const ARMS=[];
+for(let i=0;i<=R;i++)for(let j=0;j<=i;j++)if(i*i+j*j<=R*R+1)ARMS.push([i,j]);
+const mirrored=(i,j)=>{
+ const set=new Map();
+ for(const [a,b] of [[i,j],[j,i]])for(const sa of [-1,1])for(const sb of [-1,1])set.set((a*sa)+':'+(b*sb),[a*sa,b*sb]);
+ return [...set.values()];
+};
+
+const basis=(points,kx,ky,d)=>{let sum=0;for(const [i,j] of points)sum+=Math.cos((kx*i+ky*j)*d)-1;return sum;};
+// What averaging over a block of cells and reading between the blocks again
+// does to a wave of wavenumber k along one side.
+const through=(k,dx)=>{
+ if(Math.abs(k)<1e-9)return 1;
+ const D=dx*BLOCK,t=Math.sin(k*D/2)/(k*D/2);
+ return Math.sin(k*D/2)/(BLOCK*Math.sin(k*dx/2))*t*t;
+};
+/* The kernels that together come closest to k tanh(k h), by least squares over
+ * the plane of wavenumbers: one on the cells for the short waves and one on
+ * blocks of cells for the long, which reaches four times as far. A single small
+ * kernel would let no wave run faster than over 4 m of water, and a boat at
+ * 10 knots would throw a far too wide wake. Nothing moves a flat sea. */
+function fitKernel(dx,h){
+ const n=ARMS.length-1,N=2*n,A=Array.from({length:N},()=>new Float64Array(N+1)),row=new Float64Array(N);
+ const points=ARMS.map(([i,j])=>mirrored(i,j));
+ const add=(kx,ky,share)=>{
+  const k=Math.hypot(kx,ky);if(!k)return;
+  const want=k*Math.tanh(k*h),length=2*PI/k;
+  // Waves of 2.5 to 90 m are what boats make and what rock them.
+  const weight=(length>2.5?length<90?1:.3:.12)*k/(want*want+.02)*share;
+  const coarse=Math.abs(kx)<PI/dx*.5&&Math.abs(ky)<PI/dx*.5?through(kx,dx)*through(ky,dx):0;
+  for(let m=0;m<n;m++){row[m]=basis(points[m+1],kx,ky,dx);row[n+m]=coarse?coarse*basis(points[m+1],kx,ky,dx*BLOCK):0;}
+  for(let m=0;m<N;m++){if(!row[m])continue;for(let o=0;o<N;o++)A[m][o]+=weight*row[m]*row[o];A[m][N]+=weight*row[m]*want;}
+ };
+ for(let a=0;a<=26;a++)for(let b=0;b<=a;b++)add(a/26*PI/dx,b/26*PI/dx,1);
+ for(let a=0;a<=20;a++)for(let b=0;b<=a;b++)add(a/20*PI/BLOCK,b/20*PI/BLOCK,3*(26/(20*BLOCK))**2);
+ for(let m=0;m<N;m++)A[m][m]+=1e-7;
+ for(let m=0;m<N;m++)for(let r=m+1;r<N;r++){const f=A[r][m]/A[m][m];for(let c=m;c<=N;c++)A[r][c]-=f*A[m][c];}
+ const x=new Float64Array(N);
+ for(let m=N-1;m>=0;m--){let v=A[m][N];for(let c=m+1;c<N;c++)v-=A[m][c]*x[c];x[m]=v/A[m][m];}
+ return [x.subarray(0,n),x.subarray(n)].map(part=>{
+  const weights=new Float64Array(ARMS.length);weights.set(part,1);
+  weights[0]=-part.reduce((sum,w,m)=>sum+w*points[m+1].length,0);
+  return weights;
+ });
+}
+
+// Each depth's kernel is fitted the first time a field meets that depth.
+const kernels=new Map();
+function kernelsFor(dx){
+ let made=kernels.get(dx);
+ if(made)return made;
+ const weights=[];
+ made={of:bin=>weights[bin]??=fitKernel(dx,DEPTHS[bin])};
+ kernels.set(dx,made);return made;
+}
+
+for(const [i,j] of ARMS)FAR.push(Int32Array.from(mirrored(i,j),([a,b])=>b*ACROSS+a));
+
+// The convolution written out for a field of 128 cells: a loop over the
+// offsets took several times as long. `w` follows ARMS.
+function convolve(t,w,k){
+ return w[0]*t[k]
+  +w[1]*(t[k-1]+t[k+1]+t[k-128]+t[k+128])
+  +w[2]*(t[k-129]+t[k+127]+t[k-127]+t[k+129])
+  +w[3]*(t[k-2]+t[k+2]+t[k-256]+t[k+256])
+  +w[4]*(t[k-130]+t[k+126]+t[k-126]+t[k+130]+t[k-257]+t[k+255]+t[k-255]+t[k+257])
+  +w[5]*(t[k-258]+t[k+254]+t[k-254]+t[k+258])
+  +w[6]*(t[k-3]+t[k+3]+t[k-384]+t[k+384])
+  +w[7]*(t[k-131]+t[k+125]+t[k-125]+t[k+131]+t[k-385]+t[k+383]+t[k-383]+t[k+385])
+  +w[8]*(t[k-259]+t[k+253]+t[k-253]+t[k+259]+t[k-386]+t[k+382]+t[k-382]+t[k+386])
+  +w[9]*(t[k-387]+t[k+381]+t[k-381]+t[k+387])
+  +w[10]*(t[k-4]+t[k+4]+t[k-512]+t[k+512])
+  +w[11]*(t[k-132]+t[k+124]+t[k-124]+t[k+132]+t[k-513]+t[k+511]+t[k-511]+t[k+513])
+  +w[12]*(t[k-260]+t[k+252]+t[k-252]+t[k+260]+t[k-514]+t[k+510]+t[k-510]+t[k+514])
+  +w[13]*(t[k-388]+t[k+380]+t[k-380]+t[k+388]+t[k-515]+t[k+509]+t[k-509]+t[k+515])
+  +w[14]*(t[k-516]+t[k+508]+t[k-508]+t[k+516])
+  +w[15]*(t[k-5]+t[k+5]+t[k-640]+t[k+640])
+  +w[16]*(t[k-133]+t[k+123]+t[k-123]+t[k+133]+t[k-641]+t[k+639]+t[k-639]+t[k+641])
+  +w[17]*(t[k-261]+t[k+251]+t[k-251]+t[k+261]+t[k-642]+t[k+638]+t[k-638]+t[k+642])
+  +w[18]*(t[k-389]+t[k+379]+t[k-379]+t[k+389]+t[k-643]+t[k+637]+t[k-637]+t[k+643])
+  +w[19]*(t[k-6]+t[k+6]+t[k-768]+t[k+768])
+  +w[20]*(t[k-134]+t[k+122]+t[k-122]+t[k+134]+t[k-769]+t[k+767]+t[k-767]+t[k+769])
+  ;
+}
+
+const grow=(box,x0,y0,x1,y1)=>box?[Math.min(box[0],x0),Math.min(box[1],y0),Math.max(box[2],x1),Math.max(box[3],y1)]:[x0,y0,x1,y1];
+// Move the contents of a square grid `cx`,`cy` cells.
+function slide(a,n,cx,cy,fill=0){
+ const copy=a.slice();a.fill(fill);
+ const count=n-Math.abs(cx);if(count<=0)return;
+ for(let y=Math.max(0,-cy);y<Math.min(n,n-cy);y++){
+  const from=(y+cy)*n+Math.max(0,cx);
+  a.set(copy.subarray(from,from+count),y*n+Math.max(0,-cx));
+ }
+}
+
+// One field: heights, the draught pressed into it and the motion of its water.
+class Field{
+ constructor(size){
+  this.size=size;const n=size*size;
+  this.eta=new Float32Array(n);this.old=new Float32Array(n);this.next=new Float32Array(n);
+  this.press=new Float32Array(n);this.total=new Float32Array(n);
+  this.u=new Float32Array(n);this.v=new Float32Array(n);
+  this.live=null;this.pressed=null;this.max=0;
+ }
+ clear(){for(const a of [this.eta,this.old,this.next,this.press,this.total,this.u,this.v])a.fill(0);this.live=this.pressed=null;this.max=0;}
+ shift(cx,cy){
+  const n=this.size;
+  for(const a of [this.eta,this.old,this.press,this.u,this.v])slide(a,n,cx,cy);
+  this.total.fill(0);
+  const move=box=>{
+   if(!box)return null;
+   const b=[Math.max(0,box[0]-cx),Math.max(0,box[1]-cy),Math.min(n-1,box[2]-cx),Math.min(n-1,box[3]-cy)];
+   return b[0]<=b[2]&&b[1]<=b[3]?b:null;
+  };
+  this.live=move(this.live);this.pressed=move(this.pressed);
+ }
+}
+
+/* The water round one sailor. `own` holds the waves of her boat, `others` those
+ * of every other hull, so that she can tell them apart. `depth(x,y)` gives the
+ * depth of the sea, and nought or less for quays and land. */
+class BoatWater{
+ constructor({cell=.75,size=SIDE,depth=null}={}){
+  this.cell=cell;this.size=size;this.depthAt=depth;
+  // The written-out convolution fixes the side of the field.
+  if(size!==SIDE)throw Error('Vandfeltet har en fast størrelse.');
+  this.kernels=kernelsFor(cell);
+  this.own=new Field(size);this.others=new Field(size);
+  const n=size*size;
+  // Water depth bin per cell, 255 for land, 254 until asked for.
+  this.bin=new Uint8Array(n).fill(254);this.loss=new Float32Array(n);
+  this.walls=new Uint8Array(n);
+  this.streamSize=Math.round(size*cell/CURRENT_CELL);
+  // Her own jets and the others' are kept apart: a boat is not moved by her own
+  // race, which her engine and rudder already reckon with.
+  const cells=this.streamSize**2;
+  this.streams=[0,1].map(()=>({u:new Float32Array(cells),v:new Float32Array(cells),live:false}));
+  // The sailor's own boat, and the other hulls that press this water.
+  this.main=null;this.peers=[];this.readers=new WeakMap();
+  this.reset();
+ }
+ // Who reads what: the physics of one boat asks through this.
+ reader(state){
+  const own=state===this.main;
+  let made=this.readers.get(state);
+  if(made?.own===own)return made.read;
+  const read=(x,y)=>this.feel(x,y,own);read.water=this;
+  this.readers.set(state,{own,read});return read;
+ }
+ reset(){
+  this.own.clear();this.others.clear();this.bin.fill(254);this.clearStreams();
+  this.i0=null;this.j0=null;this.time=null;this.steps=0;this.memory=0;this.selfShare=0;this.seen=null;
+ }
+ clearStreams(){for(const c of this.streams){c.u.fill(0);c.v.fill(0);c.live=false;}}
+ centre(x,y){
+  const n=this.size,i=Math.round(x/this.cell)-n/2,j=Math.round(y/this.cell)-n/2;
+  if(this.i0===null){this.i0=i;this.j0=j;return;}
+  // Whole cells of the current grid, so that it moves with the waves.
+  const per=Math.round(CURRENT_CELL*3/this.cell),cx=Math.trunc((i-this.i0)/(per*2))*per*2,cy=Math.trunc((j-this.j0)/(per*2))*per*2;
+  if(!cx&&!cy)return;
+  if(Math.abs(cx)>=n||Math.abs(cy)>=n){this.own.clear();this.others.clear();this.bin.fill(254);this.clearStreams();}
+  else{
+   this.own.shift(cx,cy);this.others.shift(cx,cy);
+   slide(this.bin,n,cx,cy,254);slide(this.loss,n,cx,cy);
+   const sx=Math.round(cx*this.cell/CURRENT_CELL),sy=Math.round(cy*this.cell/CURRENT_CELL);
+   for(const c of this.streams){slide(c.u,this.streamSize,sx,sy);slide(c.v,this.streamSize,sx,sy);}
+  }
+  this.i0+=cx;this.j0+=cy;
+ }
+ look(k,i,j){
+  const h=this.depthAt?this.depthAt((this.i0+i)*this.cell,(this.j0+j)*this.cell):60;
+  let bin=255;
+  if(h>.05){bin=0;while(bin<DEPTHS.length-1&&h>Math.sqrt(DEPTHS[bin]*DEPTHS[bin+1]))bin++;}
+  // Waves spend themselves on a shelving shore. A quay stands in deep water and
+  // is met at full height, and throws them back.
+  this.loss[k]=2.5*smooth(1.3,.1,h);
+  return this.bin[k]=bin;
+ }
+
+ // Press one hull into a field: `volume` cubic metres of displaced water with
+ // the shape of a hull seen from above, its weight shifted by `trim` (the
+ // centre of buoyancy as a share of the length, forward positive).
+ stamp(field,{x,y,theta,length,beam,volume,trim=0,offsets,transom=false}){
+  if(!(volume>0))return;
+  const n=this.size,c=Math.cos(theta),s=Math.sin(theta),dx=this.cell;
+  const hulls=offsets?.length>1?offsets:[0],wide=beam/(hulls.length>1?3:1);
+  // Nothing narrower than the grid can hold.
+  const halfL=Math.max(length/2,dx*1.5),halfB=Math.max(wide/2,dx);
+  const along=Math.max(6,Math.ceil(2*halfL/(dx*.7))),across=Math.max(3,Math.ceil(2*halfB/(dx*.7)));
+  const points=[];let sum=0;
+  const lean=clamp(trim*5,-.8,.8);
+  for(const off of hulls)for(let a=0;a<along;a++){
+   // A transom stern carries its breadth and depth right to the end and lets go
+   // there, which raises a deeper hollow and a bigger wave after it.
+   const f=(a+.5)/along*2-1,round=f>0?1:transom?0:.45,half=halfB*Math.sqrt(Math.max(0,1-f*f*round));
+   for(let b=0;b<across;b++){
+    const g=(b+.5)/across*2-1,weight=(1-f*f*(f>0?1:transom?.15:.6))*(1-g*g*.8)*(1+lean*f)*half;
+    if(weight<=0)continue;
+    const px=f*halfL,py=off+g*half;
+    // Ahead is (cos, sin) and starboard (sin, -cos).
+    points.push(x+px*c+py*s,y+px*s-py*c,weight);sum+=weight;
+   }
+  }
+  const per=SHARE*volume/(sum*dx*dx),sheet=this.sheet??=new Float32Array(n*n);
+  let x0=n,y0=n,x1=-1,y1=-1;
+  for(let p=0;p<points.length;p+=3){
+   const u=points[p]/dx-this.i0,v=points[p+1]/dx-this.j0,i=Math.floor(u),j=Math.floor(v);
+   if(i<1||j<1||i>n-3||j>n-3)continue;
+   const a=u-i,b=v-j,d=points[p+2]*per,k=j*n+i;
+   sheet[k]+=d*(1-a)*(1-b);sheet[k+1]+=d*a*(1-b);
+   sheet[k+n]+=d*(1-a)*b;sheet[k+n+1]+=d*a*b;
+   x0=Math.min(x0,i);y0=Math.min(y0,j);x1=Math.max(x1,i+1);y1=Math.max(y1,j+1);
+  }
+  if(x1<0)return;
+  // What a deep hull does under water reaches the surface spread out and weak in
+  // its short lengths (Michell: e^-kz). So a draught of T spreads the pressure
+  // over about .6 T, which leaves a skiff sharp and softens a deep ship.
+  const spread=.6*volume/(.6*length*wide*hulls.length),passes=Math.min(12,Math.round(2*(spread/dx)**2));
+  const margin=Math.ceil(2.5*spread/dx)+1;
+  x0=Math.max(1,x0-margin);y0=Math.max(1,y0-margin);x1=Math.min(n-2,x1+margin);y1=Math.min(n-2,y1+margin);
+  const row=this.blurRow??=new Float32Array(n);
+  for(let pass=0;pass<passes;pass++){
+   for(let j=y0;j<=y1;j++){let before=0;for(let i=x0,k=j*n+i;i<=x1;i++,k++){const here=sheet[k];sheet[k]=.25*before+.5*here+.25*(i<x1?sheet[k+1]:0);before=here;}}
+   row.fill(0,x0,x1+1);
+   for(let j=y0;j<=y1;j++)for(let i=x0,k=j*n+i;i<=x1;i++,k++){const here=sheet[k];sheet[k]=.25*row[i]+.5*here+.25*(j<y1?sheet[k+n]:0);row[i]=here;}
+  }
+  for(let j=y0;j<=y1;j++)for(let i=x0,k=j*n+i;i<=x1;i++,k++){field.press[k]+=sheet[k];sheet[k]=0;}
+  field.pressed=grow(field.pressed,x0,y0,x1,y1);
+ }
+
+ // One step of one field.
+ run(f,dt){
+  const n=this.size,{offsets,starts,of}=this.kernels,{eta,old,next,press,total,u,v}=f,bin=this.bin,loss=this.loss;
+  let box=f.live;
+  if(f.pressed)box=grow(box,...f.pressed);
+  if(!box){f.max=0;return;}
+  // A wave runs at most a cell or two in one step.
+  const x0=Math.max(R,box[0]-2),y0=Math.max(R,box[1]-2),x1=Math.min(n-1-R,box[2]+2),y1=Math.min(n-1-R,box[3]+2);
+  const lx0=x0-R,ly0=y0-R,lx1=x1+R,ly1=y1+R;
+  let walls=false;
+  for(let j=ly0;j<=ly1;j++)for(let i=lx0,k=j*n+lx0;i<=lx1;i++,k++){
+   let b=bin[k];if(b===254)b=this.look(k,i,j);
+   if(b===255)walls=true;
+   total[k]=b===255?0:eta[k]+press[k];
+  }
+  // A wall sends the water back: just inside it stands the mirror of what is
+  // just outside.
+  if(walls){
+   const done=this.walls;done.fill(0);
+   for(let pass=1;pass<=3;pass++){
+    for(let j=Math.max(1,ly0);j<=Math.min(n-2,ly1);j++)for(let i=Math.max(1,lx0),k=j*n+i;i<=Math.min(n-2,lx1);i++,k++){
+     if(bin[k]!==255||done[k])continue;
+     let sum=0,count=0;
+     for(let a=0;a<4;a++){const m=a===0?k-1:a===1?k+1:a===2?k-n:k+n;if(bin[m]!==255||done[m]&&done[m]<pass){sum+=total[m];count++;}}
+     if(count){total[k]=sum/count;done[k]=pass;}
+    }
+   }
+  }
+  const far=this.longWaves(total,x0,y0,x1,y1);
+  const gdt=G*dt*dt;
+  let max=0,ax0=n,ay0=n,ax1=-1,ay1=-1;
+  for(let j=y0;j<=y1;j++)for(let i=x0,k=j*n+x0;i<=x1;i++,k++){
+   const b=bin[k];
+   if(b===255){next[k]=0;continue;}
+   // Against a wall the nearest water gives the depth.
+   // The long waves' share, read between the four blocks round the cell.
+   const at=(j+.5)/BLOCK-.5+R,q=at-(at|0),over=(i+.5)/BLOCK-.5+R,p=over-(over|0),m=(at|0)*ACROSS+(over|0);
+   const pull=convolve(total,of(b)[0],k)+(far[m]*(1-p)+far[m+1]*p)*(1-q)+(far[m+ACROSS]*(1-p)+far[m+ACROSS+1]*p)*q;
+   const edge=Math.min(i,j,n-1-i,n-1-j),rim=edge<RIM+R?((RIM+R-edge)/RIM)**2*5:0;
+   const damp=(DECAY+loss[k]+rim)*dt*.5;
+   let h=(2*eta[k]-(1-damp)*old[k]-gdt*pull)/(1+damp);
+   // No wave here is higher than a breaking one. The wave is what stands above
+   // or below the hollow of a hull, which itself may be deeper.
+   const wave=h+press[k];
+   h=wave>.9?.9-press[k]:wave<-.9?-.9-press[k]:h>-1e-5&&h<1e-5?0:h;
+   // (The smallest numbers are dropped: the machine reckons very slowly with them.)
+   next[k]=h;
+   const size=Math.abs(h+press[k])>Math.abs(press[k])?Math.abs(h+press[k]):Math.abs(press[k]);
+   if(size>.0015){if(size>max)max=size;if(i<ax0)ax0=i;if(i>ax1)ax1=i;if(j<ay0)ay0=j;if(j>ay1)ay1=j;}
+  }
+  // The water's own motion follows the slope of its surface and of what presses.
+  const push=G*dt/(2*this.cell),slow=Math.exp(-dt*.25);
+  for(let j=y0;j<=y1;j++)for(let i=x0,k=j*n+x0;i<=x1;i++,k++){
+   if(bin[k]===255){u[k]=v[k]=0;continue;}
+   u[k]=(u[k]-push*(total[k+1]-total[k-1]))*slow;
+   v[k]=(v[k]-push*(total[k+n]-total[k-n]))*slow;
+   if(u[k]<1e-5&&u[k]>-1e-5)u[k]=0;
+   if(v[k]<1e-5&&v[k]>-1e-5)v[k]=0;
+  }
+  for(let j=y0;j<=y1;j++){const a=j*n+x0,b=j*n+x1+1;old.set(eta.subarray(a,b),a);eta.set(next.subarray(a,b),a);}
+  f.max=max;
+  f.live=ax1<0?null:[ax0,ay0,ax1,ay1];
+  if(!f.live){eta.fill(0);old.fill(0);u.fill(0);v.fill(0);}
+ }
+
+ // The long waves' pull, reckoned on blocks of cells round the box in use.
+ longWaves(total,x0,y0,x1,y1){
+  const n=this.size,side=n/BLOCK,{of}=this.kernels,mean=this.mean??=new Float32Array(ACROSS*ACROSS),out=this.far??=new Float32Array(ACROSS*ACROSS);
+  const depth=this.blockBin??=new Uint8Array(ACROSS*ACROSS);
+  mean.fill(0);depth.fill(255);
+  const shut=[];
+  const cx0=Math.max(0,(x0-R)/BLOCK|0),cy0=Math.max(0,(y0-R)/BLOCK|0),cx1=Math.min(side-1,(x1+R)/BLOCK|0),cy1=Math.min(side-1,(y1+R)/BLOCK|0);
+  for(let j=cy0;j<=cy1;j++)for(let i=cx0;i<=cx1;i++){
+   let sum=0,count=0,bin=255;
+   for(let b=0;b<BLOCK;b++)for(let a=0,k=(j*BLOCK+b)*n+i*BLOCK;a<BLOCK;a++,k++)if(this.bin[k]!==255){
+    // Cells that nothing has asked about yet lie outside the box, and are still.
+    sum+=this.bin[k]===254?0:total[k];count++;if(this.bin[k]!==254)bin=this.bin[k];
+   }
+   const m=(j+R)*ACROSS+i+R;
+   if(count){mean[m]=sum/count;depth[m]=bin===255?DEPTHS.length-1:bin;}
+   else shut.push(m);
+  }
+  // A block that is all land stands as the sea beside it, so that a long wave
+  // meets a wall as a short one does.
+  for(let pass=0;pass<2&&shut.length;pass++){
+   const filled=[];
+   for(const m of shut){
+    let sum=0,count=0;
+    for(const o of [m-1,m+1,m-ACROSS,m+ACROSS])if(depth[o]!==255){sum+=mean[o];count++;}
+    if(count)filled.push(m,sum/count);
+   }
+   for(let a=0;a<filled.length;a+=2){mean[filled[a]]=filled[a+1];depth[filled[a]]=DEPTHS.length;}
+  }
+  const bx0=Math.max(1,(x0/BLOCK|0)-1+R),by0=Math.max(1,(y0/BLOCK|0)-1+R),bx1=Math.min(ACROSS-2,(x1/BLOCK|0)+1+R),by1=Math.min(ACROSS-2,(y1/BLOCK|0)+1+R);
+  out.fill(0);
+  for(let j=by0;j<=by1;j++)for(let i=bx0,m=j*ACROSS+i;i<=bx1;i++,m++){
+   // Land, or land that only stands in for the sea beside it.
+   if(depth[m]>=DEPTHS.length)continue;
+   const w=of(depth[m])[1];let pull=w[0]*mean[m];
+   for(let a=1;a<FAR.length;a++){
+    const o=FAR[a];let sum=0;
+    for(let c=0;c<o.length;c++){const at=m+o[c];if(at>=0&&at<mean.length)sum+=mean[at];}
+    pull+=w[a]*sum;
+   }
+   out[m]=pull;
+  }
+  return out;
+ }
+
+ // What the screws and jets of a boat drive into the water stays there.
+ drive(state,into){
+  const wash=root.SailingPropWash,P=root.SailPhysics;if(!wash||!P)return;
+  const m=P.configFor(state),list=wash.streams(state,m),n=this.streamSize,d=CURRENT_CELL;
+  for(const e of list){
+   const reach=Math.min(26,6+e.D*24);
+   for(let far=1;far<=reach;far+=d*.8){
+    const a=P.axes(state.theta),at=P.bodyPoint(state,{x:e.x,y:e.y,z:e.z}),l=Math.hypot(e.x1,e.z1)||1;
+    const ux=(e.x1*a.fx+e.z1*a.rx)/l,uy=(e.x1*a.fy+e.z1*a.ry)/l,x=at.x+ux*far,y=at.y+uy*far;
+    const flow=wash.flowFrom(state,m,e,x,y);if(!flow)continue;
+    const i=Math.round(x/d-this.i0*this.cell/d),j=Math.round(y/d-this.j0*this.cell/d);
+    if(i<1||j<1||i>n-2||j>n-2)continue;
+    // The share of a cell the jet fills.
+    const k=j*n+i,width=e.D*.36+.2*far,fill=clamp(2*width/d,0,1),take=fill*STEP*2;
+    into.u[k]+=(flow.x-into.u[k])*take;into.v[k]+=(flow.y-into.v[k])*take;
+    into.live=true;
+   }
+  }
+ }
+ // The driven water runs on with itself, spreads, turns at walls and dies.
+ runStream(c,dt){
+  if(!c.live)return;
+  const n=this.streamSize,d=CURRENT_CELL,fade=Math.exp(-dt/CURRENT_SECONDS),{u,v}=c;
+  const a=u.slice(),b=v.slice();let most=0;
+  for(let j=1;j<n-1;j++)for(let i=1,k=j*n+1;i<n-1;i++,k++){
+   const x=clamp(i-a[k]*dt/d,0,n-1.001),y=clamp(j-b[k]*dt/d,0,n-1.001),i0=x|0,j0=y|0,p=x-i0,q=y-j0,m=j0*n+i0;
+   let su=(a[m]*(1-p)+a[m+1]*p)*(1-q)+(a[m+n]*(1-p)+a[m+n+1]*p)*q;
+   let sv=(b[m]*(1-p)+b[m+1]*p)*(1-q)+(b[m+n]*(1-p)+b[m+n+1]*p)*q;
+   su=(su*.9+(a[k-1]+a[k+1]+a[k-n]+a[k+n])*.025)*fade;sv=(sv*.9+(b[k-1]+b[k+1]+b[k-n]+b[k+n])*.025)*fade;
+   u[k]=Math.abs(su)>.002?su:0;v[k]=Math.abs(sv)>.002?sv:0;
+   most=Math.max(most,Math.abs(u[k]),Math.abs(v[k]));
+  }
+  c.live=most>0;
+ }
+ currentAt(x,y,own){
+  const [mine,theirs]=this.streams;
+  if(!theirs.live&&(own||!mine.live))return null;
+  const n=this.streamSize,d=CURRENT_CELL,u=x/d-this.i0*this.cell/d,v=y/d-this.j0*this.cell/d,i=Math.floor(u),j=Math.floor(v);
+  if(!(i>=0&&j>=0&&i<n-1&&j<n-1))return null;
+  const p=u-i,q=v-j,k=j*n+i,read=a=>(a[k]*(1-p)+a[k+1]*p)*(1-q)+(a[k+n]*(1-p)+a[k+n+1]*p)*q;
+  return own?{x:read(theirs.u),y:read(theirs.v)}:{x:read(theirs.u)+read(mine.u),y:read(theirs.v)+read(mine.v)};
+ }
+
+ // What a hull presses into the sea, from the boat's state.
+ static hull(state){
+  const P=root.SailPhysics,m=P.configFor(state);
+  if(state.airborne)return null;
+  const weight=m.mass/m.waterDensity,volume=state.hydro?.submergedVolume??weight;
+  const lift=clamp((state.forces?.planingLift||0)/(m.mass*G),0,.9);
+  const centre=state.hydro?.hullCenterOfBuoyancy?.x??0;
+  return {x:state.x,y:state.y,theta:state.theta,length:m.referenceWaterline??m.length*.91,beam:m.hullBeam??m.beam,offsets:m.hullOffsets,transom:!!m.vee&&!m.sailboard,
+   // What planing lift carries is not displaced, but the hull still presses the
+   // water down with it: most of that weight stays on the surface, further aft.
+   volume:clamp(volume+lift*weight*.7,0,weight*1.7),trim:clamp(centre/m.length-.12*lift,-.2,.2)};
+ }
+
+ /* Bring the water up to the time of `own`, pressed by her and by `others`. */
+ advance(own,others=[]){
+  const time=own.time;
+  root.SailingWater.current=this;
+  if(this.time===null||time<this.time-.5||time>this.time+2||Math.hypot(own.x-this.at.x,own.y-this.at.y)>30){
+   this.reset();this.time=time;this.centre(own.x,own.y);this.at={x:own.x,y:own.y};
+   this.settle(own,others);return;
+  }
+  this.at.x=own.x;this.at.y=own.y;
+  // The speed her own waves were made at, forgotten over some ten seconds.
+  const speed=Math.hypot(own.vx-(own.waterX||0),own.vy-(own.waterY||0)),dt=Math.max(0,time-(this.seen??time));
+  this.seen=time;
+  this.memory=Math.max(speed,this.memory*Math.exp(-dt/12));
+  // While she keeps her speed, the waves round her are the ones that the hull
+  // drag and planing model already charge her for. Only as she falls behind
+  // that speed do they come to her as waves of their own.
+  this.selfShare=this.memory>.5?smooth(.12,.6,1-speed/this.memory)*smooth(.5,1.5,this.memory):0;
+  let count=0;
+  while(this.time+STEP<=time+1e-9&&count++<10){
+   this.time+=STEP;this.steps++;
+   this.centre(own.x,own.y);
+   this.press(own,others,this.time-time);
+   this.run(this.own,STEP);this.run(this.others,STEP);
+   const [mine,theirs]=this.streams;
+   this.drive(own,mine);for(const s of others)if(s&&s!==own&&Math.abs(s.x-own.x)<60&&Math.abs(s.y-own.y)<60)this.drive(s,theirs);
+   this.runStream(mine,STEP);this.runStream(theirs,STEP);
+  }
+  if(count>=10)this.time=time;
+ }
+ press(own,others,behind){
+  for(const f of [this.own,this.others]){
+   if(f.pressed){const n=this.size,[x0,y0,x1,y1]=f.pressed;for(let j=y0;j<=y1;j++)f.press.fill(0,j*n+x0,j*n+x1+1);}
+   f.pressed=null;
+  }
+  const one=(field,s)=>{
+   const hull=BoatWater.hull(s);
+   if(!hull)return;
+   hull.x+=s.vx*behind;hull.y+=s.vy*behind;
+   this.stamp(field,hull);
+  };
+  one(this.own,own);
+  const reach=this.size*this.cell/2;
+  for(const s of others)if(s&&s!==own&&Math.abs(s.x-own.x)<reach&&Math.abs(s.y-own.y)<reach)one(this.others,s);
+ }
+ // Every hull begins at rest in its own hollow, so that none sends out rings.
+ settle(own,others){
+  this.press(own,others,0);
+  for(const f of [this.own,this.others]){
+   for(let k=0;k<f.eta.length;k++)f.eta[k]=f.old[k]=-f.press[k];
+   f.live=f.pressed&&[...f.pressed];
+  }
+  this.seen=own.time;
+ }
+
+ sample(a,x,y){
+  const n=this.size,u=x/this.cell-this.i0,v=y/this.cell-this.j0,i=Math.floor(u),j=Math.floor(v);
+  if(!(i>=0&&j>=0&&i<n-1&&j<n-1))return 0;
+  const p=u-i,q=v-j,k=j*n+i;
+  return (a[k]*(1-p)+a[k+1]*p)*(1-q)+(a[k+n]*(1-p)+a[k+n+1]*p)*q;
+ }
+ // The surface as it is drawn: every wave and hollow.
+ heightAt(x,y){
+  if(this.i0===null)return 0;
+  let height=0;
+  for(const f of [this.own,this.others])if(f.live)height+=this.sample(f.eta,x,y)+this.sample(f.press,x,y);
+  return height;
+ }
+
+ /* What one hull feels at a place: height over the sea, its slope (dx east, dy
+  * north), its rise and the motion of the water. With `own`, she feels the
+  * others' waves in full, and of hers only what is not the hollow she sits in.
+  * Other listeners feel all. Null where the water is still. */
+ feel(x,y,own){
+  if(this.i0===null)return null;
+  const n=this.size,d=this.cell,u=x/d-this.i0,v=y/d-this.j0;
+  if(!(u>=2&&v>=2&&u<n-3&&v<n-3))return null;
+  let height=0,dx=0,dy=0,rise=0,flowX=0,flowY=0;
+  const add=(f,share,pressed)=>{
+   if(!share||!f.live)return;
+   const i=Math.floor(u),j=Math.floor(v),box=f.live;
+   if(i<box[0]-2||i>box[2]+2||j<box[1]-2||j>box[3]+2)return;
+   const p=u-i,q=v-j,a=(1-p)*(1-q),b=p*(1-q),c=(1-p)*q,e=p*q,k=j*n+i;
+   const {eta,old,press}=f,read=(g,o)=>g[k+o]*a+g[k+o+1]*b+g[k+o+n]*c+g[k+o+n+1]*e;
+   const at=pressed?o=>read(eta,o)+read(press,o):o=>read(eta,o);
+   const here=at(0);
+   height+=share*here;
+   dx+=share*(at(1)-at(-1))/(2*d);dy+=share*(at(n)-at(-n))/(2*d);
+   rise+=share*(read(eta,0)-read(old,0))/STEP;
+   flowX+=share*read(f.u,0);flowY+=share*read(f.v,0);
+  };
+  add(this.others,1,false);
+  add(this.own,own?this.selfShare:1,own);
+  const stream=this.currentAt(x,y,own);
+  if(stream){flowX+=stream.x;flowY+=stream.y;}
+  if(!height&&!dx&&!dy&&!flowX&&!flowY)return null;
+  return {height,dx,dy,rise,flowX,flowY};
+ }
+ // The highest the hulls' waves stand anywhere.
+ get crest(){return this.own.max+this.others.max;}
+}
+
+/* The hulls' water for every boat: `at(x,y)` gives height h, slope sx and sy,
+ * horizontal velocity vx and vy and rise vz, all on top of the wind sea and
+ * current. It reads the water of the sailor's own picture of the world, so it
+ * costs a few array reads and may be asked at many points of many boats. */
+const still=Object.freeze({h:0,sx:0,sy:0,vx:0,vy:0,vz:0});
+root.SailingWater={current:null,
+ at(x,y){const w=this.current?.feel(x,y,false);return w?{h:w.height,sx:w.dx,sy:w.dy,vx:w.flowX,vy:w.flowY,vz:w.rise}:still;}
+};
+root.SailingBoatWater={BoatWater,STEP,DEPTHS,CURRENT_CELL,fitKernel,ARMS,mirrored,
+ /* The water as physics reads it: the sea's sample with the hulls' waves on it. */
+ add(sample,w){
+  return {...sample,height:sample.height+w.height,dx:(sample.dx||0)+w.dx,dy:(sample.dy||0)+w.dy,velocity:(sample.velocity||0)+w.rise,
+   waterVx:(sample.waterVx||0)+w.flowX,waterVy:(sample.waterVy||0)+w.flowY,waterVz:(sample.waterVz||0)+w.rise,
+   waterAx:(sample.waterAx||0)-G*w.dx,waterAy:(sample.waterAy||0)-G*w.dy,waterAz:sample.waterAz||0};
+ },
+ /* The depth of the game's sea for the field: land and quays are walls. */
+ seaDepth(){return (x,y)=>-(root.SailingWorld?.heightAt(x,y)??-60);}
+};
+});
