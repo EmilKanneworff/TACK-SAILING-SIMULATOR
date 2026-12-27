@@ -454,7 +454,7 @@ class FoamMap{
       // The crest lies across her track; it breaks hardest on the centreline.
       const half=heap.width*.5,depth=heap.long*.14,cx=heap.x-D.x,cz=-heap.y-D.z,fx_=heap.dirX,fz=-heap.dirY,sx=-fz,sz=fx_,rows=[];
       for(let i=0;i<=6;i++){
-        const u=i/6-.5,beat=.75+.25*Math.sin(t*6.1+i*2.2),power=white*(1-4*u*u*.8)*beat,o=u*2*half;
+        const u=i/6-.5,beat=.75+.25*Math.sin(t*6.1+i*2.2),power=.6*white*(1-4*u*u*.8)*beat,o=u*2*half;
         rows.push({a:{x:cx+sx*o+fx_*depth,z:cz+sz*o+fz*depth},b:{x:cx+sx*o-fx_*depth*(.6+.5*beat),z:cz+sz*o-fz*depth*(.6+.5*beat)},amount:[power,.6*power,.8*power,0]});
       }
       this.band(rows,1.2);
