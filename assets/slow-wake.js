@@ -73,13 +73,19 @@ const shader=`
         float c=cos(round_),s=toward*sin(round_);vec2 ahead=f;f=ahead*c-r*s;r=r*c+ahead*s;
       }
       if(back<0.||back>16.+slowWakeRun.x*22.||abs(side)>.36*back)continue;
-      float stray=.9*lift.x;
+      // Even in still water the crests are never ruled lines: a little drift and
+      // the eddies she left behind bend them, slowly and differently along each arm.
+      float eddy=sin(.23*p.x+.17*p.y+.05*slowWakeAt[i].x)+sin(-.13*p.x+.29*p.y+1.7)+.6*sin(.41*p.x-.33*p.y+4.1);
+      float stray=.9*lift.x+.55*eddy;
       float port=sign(side);vec4 px=vec4(-dot(dx,f),port*dot(dx,r),-dot(dy,f),port*dot(dy,r));
       // The stem starts one pattern and the stern another, with the trough first.
       vec2 own=kelvin(back,abs(side),k0,px,stray)*exp(-back/(8.+slowWakeRun.x*14.));
       float astern=back-slowWakeRun.y*.94;
       own-=.7*kelvin(astern,abs(side),k0,px,stray)*exp(-max(0.,astern)/(8.+slowWakeRun.x*14.));
-      sum+=(-f*own.x+r*own.y*port)*clamp(.75+.42*lift.x+.38*lift.y,.12,1.25);
+      // With no other waves about the ripples are low and fade in patches; in an
+      // ordinary sea, lift near one, they keep their old height.
+      float patchy=.75+.25*sin(.19*p.x-.11*p.y+2.3)*sin(.07*p.x+.15*p.y);
+      sum+=(-f*own.x+r*own.y*port)*clamp(.45+.72*lift.x+.38*lift.y,.12,1.25)*mix(patchy,1.,clamp(lift.x,0.,1.));
     }
     // No ripple stands steeper than about thirteen degrees.
     sum*=slowWakeRun.z;return sum/(1.+2.2*length(sum));

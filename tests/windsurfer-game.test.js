@@ -70,7 +70,7 @@ test('the picker shows the windsurfer, and she has her own dock and help', async
   // The RIB has no sail to choose.
   await page.evaluate(() => document.querySelector('[data-boat="rib"]').click());
   await expect(page.locator('#gearDials [data-dial=kit]')).toHaveCount(0);
-  await expect(page.locator('.trim-control')).toBeVisible();
+  await expect(page.locator('#gearDials [data-dial=trimOut]')).toBeVisible();
   expect(errors).toEqual([]);
 });
 

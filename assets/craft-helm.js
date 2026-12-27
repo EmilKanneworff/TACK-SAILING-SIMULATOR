@@ -228,7 +228,7 @@
     }
     // The words and buttons of the craft that has the helm now.
     fit(craft){
-      this.fitted?.leave?.();this.fitted=craft;this.helpPage.innerHTML=page(craft.help);this.trim.fit(craft.trim||undefined);this.trim.box.hidden=craft.trim===false;
+      this.fitted?.leave?.();this.fitted=craft;this.helpPage.innerHTML=page(craft.help);this.trim.fit(craft.trim||undefined);this.trim.box.hidden=true;
       const q=(s)=>this.panel.querySelector(s),spin=craft.side||SPIN;
       ['KeyQ','KeyE'].forEach((code,i)=>{const b=q('[data-press='+code+']'),[word,title]=spin[i];b.title=title;b.setAttribute('aria-label',title+'. Hold nede');b.childNodes[i?0:1].textContent=i?word+' ':' '+word+' ';});
       for(const code of ['KeyQ','KeyE'])q('[data-press='+code+']').hidden=!!craft.hide?.includes('spin');

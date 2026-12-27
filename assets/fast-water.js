@@ -145,6 +145,9 @@
       const V=(s.vx-(s.waterX||0))*a.fx+(s.vy-(s.waterY||0))*a.fy,sway=(s.vx-(s.waterX||0))*a.rx+(s.vy-(s.waterY||0))*a.ry,motor=s.motor||{},upright=smooth(1.2,.6,Math.abs(s.heel||0));
       const place=(x,z)=>({x:s.x+x*a.fx+z*a.rx-D.x,z:-(s.y+x*a.fy+z*a.ry)-D.z}),w=x=>actor.halfBeamAt(clamp(x,stern,stem));
       const list=this.streams(s),drive=list.reduce((q,e)=>q+e.power,0)/Math.max(1,list.length),load=list.reduce((q,e)=>q+(e.load||0),0)/Math.max(1,list.length),wet=Math.max(clamp((motor.wetArea??3)/(this.look.full??1.6),0,1),motor.foil?.35*(motor.lift||0):0)*upright,near=this.look.near??1;
+      // Up on its foil the board is clear of the water. The foil mast's thin line is
+      // drawn with the foilers' lines, so nothing is laid in the foam map.
+      if(m.sailboard&&motor.foil&&(motor.lift||0)>.5){this.path.length=0;return;}
       const now=place(stern-.35,0),last=this.path[0];
       if(last&&(Math.hypot(now.x-last.x,now.z-last.z)>4||s.time<last.t))this.path.length=0;
       const pull=this.pull(s);
