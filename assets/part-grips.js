@@ -9,6 +9,11 @@
   // Only sails that have come down need another place to be pressed.
   const spread=(parts,sail)=>parts.state?global.SailingBoats.sailSpread(parts.scene.model,sail,parts.state):1;
 
+  // What a boat built earlier has left on the scene is no part of this one.
+  const attached=(scene,node)=>{while(node&&node!==scene.hull)node=node.parent;return !!node;};
+  const people=scene=>[...(scene.foilingCrew||[]).map(c=>c.person),scene.person,...(scene.racingCrew||[]).map(c=>c.person)]
+    .filter(person=>person?.torso&&attached(scene,person.torso));
+
   function ferry(scene){
     const m=scene.model,p=m.propulsion,f=scene.ferry,list=[],add=(part,a,b,r)=>list.push({part,a,b,r});
     const up=f.ramp.rotation.z,hinge=f.ramp.position,tip=k=>[hinge.x-Math.sin(up)*k,hinge.y+Math.cos(up)*k];
@@ -48,7 +53,9 @@
       for(const z of m.rudderOffsets||(m.hullOffsets?m.hullOffsets:[0]))add('rudder',[m.rudderX,top,z],[m.rudderX,tip,z],m.length>18?.4:.2);
     }
     if(scene.helmWheel){const {x,y,z}=scene.helmWheel.position;add('pilot',[x,y-.25,z],[x,y+.45,z],.42);}
-    if(parts.has.has('engine')){
+    if(parts.has.has('engine')&&m.oars){
+      for(const side of BOTH){const z=side*global.SailingBoats.sideBeamAt(m,0);add('engine',[m.oars.from,deck+.3,z],[m.oars.to,deck+.3,z],.3);}
+    }else if(parts.has.has('engine')){
       const z=-scene.halfBeamAt(parts.stern)*.55;
       add('engine',[parts.stern-.04,.42,z-.3],[parts.stern-.04,.42,z+.3],.22);const {x,y}=global.SailingGear.ENGINE[m.id].position;add('engine',[x,y,0],[x+.2,y+.22,0],.3);
     }
@@ -61,8 +68,7 @@
     for(const side of BOTH)for(const x of [m.length*(laser?.34:.42),-m.length*(laser?.36:.42)]){
       const z=side*(hull+global.SailingBoats.sideBeamAt(m,x)*.92);add('berth',[x-.1,deck+.05,z],[x+.1,deck+.05,z],laser?.07:m.length>18?.35:.15);
     }
-    const people=scene.foilingCrew?.length?scene.foilingCrew.map(c=>c.person):[scene.person,...(scene.racingCrew||[]).map(c=>c.person)];
-    for(const person of people)if(person?.torso){
+    for(const person of people(scene)){
       const h=person.belt?.position||person.torso.position,t=person.torso.position;
       add('crew',[h.x,h.y,h.z],[2*t.x-h.x,2*t.y-h.y+.15,2*t.z-h.z],.2);
     }
@@ -137,7 +143,7 @@
   // ---- Light on a part that has no paint of its own --------------------------
   function halo(parts,part){
     const {scene}=parts,T=scene.T;
-    if(!part){if(parts.halo)parts.halo.visible=false;return;}
+    if(coat(parts,part)||!part){if(parts.halo)parts.halo.visible=false;return;}
     if(!parts.halo){
       parts.halo=new T.InstancedMesh(new T.SphereGeometry(1,14,10),new T.MeshBasicMaterial({color:GLOW,transparent:true,opacity:.45,toneMapped:false,depthTest:false,depthWrite:false,fog:false}),24);
       parts.halo.name='part-halo';parts.halo.frustumCulled=false;parts.halo.renderOrder=9;scene.hull.add(parts.halo);
@@ -150,6 +156,70 @@
       pose.scale.set(length/2+grip.r*.7,grip.r,grip.r);pose.updateMatrix();parts.halo.setMatrixAt(n++,pose.matrix);
     }
     parts.halo.count=n;parts.halo.instanceMatrix.needsUpdate=true;parts.halo.visible=n>0;
+  }
+  // A part that can be found on the boat is lit itself: a thin coat of light
+  // over its own surfaces, which moves with it, instead of a shape laid round
+  // it. Either a model names the objects that are the part, or it has marked
+  // them where they are drawn into a larger piece (SailingBoatDetails.mark).
+  function sailingParts(parts,part){
+    const {scene}=parts;
+    if(part==='crew')return people(scene).flatMap(p=>[p.torso,p.belt,p.harness,p.neck,p.head,p.cap,p.brim,p.glasses,p.rig?.mesh,...p.feet,...p.hands]);
+    const foils=rudder=>Object.values(scene.foilVisuals||{}).filter(v=>!!v.isRudder===rudder).flatMap(v=>Object.values(v).filter(o=>o?.isObject3D));
+    if(part==='foils')return foils(false);
+    // The blade is under water, so the tiller is lit with it.
+    if(part==='rudder')return [...scene.yachtRudders||[],...foils(true),scene.racerTiller,scene.racerTillerExtension];
+    if(part==='pilot')return [scene.helmWheel];
+    if(part==='preventer')return [parts.preventer?.mesh];
+    if(part==='engine'&&scene.longship)return [scene.longship.oars];
+    return [];
+  }
+  // The pieces marked for a part inside the merged meshes of the hull, cut out
+  // once and kept with the mesh they lie in, on whose points they are drawn.
+  function marked(parts,part){
+    const list=[];
+    parts.scene.hull.traverse(node=>{
+      const marks=node.userData.marks?.filter(m=>m[0]===part&&m[2]>m[1]);if(!marks?.length)return;
+      const cut=node.userData.cuts??={};
+      if(!cut[part]){
+        const T=parts.scene.T,from=node.geometry,index=[];
+        for(let i=0;i<from.index.count;i+=3){const k=from.index.getX(i);if(marks.some(m=>k>=m[1]&&k<m[2]))index.push(k,from.index.getX(i+1),from.index.getX(i+2));}
+        const geometry=new T.BufferGeometry();geometry.setAttribute('position',from.attributes.position);geometry.setIndex(index);geometry.boundingSphere=from.boundingSphere;
+        cut[part]=glowOn(parts,node,geometry);
+      }
+      list.push(cut[part]);
+    });
+    return list;
+  }
+  function glowOn(parts,node,geometry){
+    const T=parts.scene.T;
+    parts.coatMaterial??=new T.MeshBasicMaterial({color:GLOW,transparent:true,opacity:.5,toneMapped:false,fog:false,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-4});
+    let glow;
+    // A sailor's suit bends on its bones, and the oars are many in one.
+    if(node.isSkinnedMesh){glow=new T.SkinnedMesh(geometry,parts.coatMaterial);glow.bind(node.skeleton,node.bindMatrix);}
+    else if(node.isInstancedMesh){glow=new T.InstancedMesh(geometry,parts.coatMaterial,node.instanceMatrix.count);glow.instanceMatrix=node.instanceMatrix;glow.count=node.count;}
+    else glow=new T.Mesh(geometry,parts.coatMaterial);
+    glow.userData.coat=true;glow.name='part-coat';glow.frustumCulled=false;glow.castShadow=glow.receiveShadow=false;glow.renderOrder=9;glow.raycast=()=>{};node.add(glow);
+    return glow;
+  }
+  // Lights up what there is of the part and tells how much that was.
+  function coat(parts,part){
+    const {scene}=parts;
+    for(const mesh of parts.coats||[])mesh.visible=false;parts.coats=[];if(!part)return 0;
+    const own=scene.craft?.lit?.[part]||scene.ferry?.lit?.[part]||(scene.craft||scene.ferry?[]:sailingParts(parts,part).filter(node=>attached(scene,node)));
+    // The lines ashore are part of mooring her.
+    const lines=part==='moor'||part==='berth'?parts.ropes.filter(rope=>rope.mesh.visible).map(rope=>rope.mesh):[];
+    for(const root of [...own,...lines])root?.traverse(node=>{
+      if(!node.geometry||node.userData.coat===true||node.material?.visible===false||!(node.isMesh||node.drawnTogether))return;
+      const glow=node.userData.coatMesh??=glowOn(parts,node,node.geometry);
+      // Far off a sailor is drawn with plainer shapes.
+      glow.geometry=node.geometry;parts.coats.push(glow);
+    });
+    parts.coats.push(...marked(parts,part));
+    // What works under water is seen through it, as the light laid round it was.
+    const under=part==='rudder'||part==='foils'||part==='motor'&&!!scene.ferry;
+    if(under&&!parts.throughMaterial){parts.throughMaterial=parts.coatMaterial?.clone();if(parts.throughMaterial)parts.throughMaterial.depthTest=false;}
+    for(const glow of parts.coats){glow.visible=true;glow.material=under?parts.throughMaterial:parts.coatMaterial;}
+    return parts.coats.length;
   }
   global.TackPartGrips={grips,locate,outline,halo};
 })(globalThis);
