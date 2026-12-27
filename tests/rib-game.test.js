@@ -38,7 +38,7 @@ test('the picker shows RIB 600, and she has her own bar and help', async ({ page
   await expect(card).toHaveAttribute('aria-pressed', 'true');
   expect(await card.locator('img').evaluate(img => img.decode().then(() => img.naturalWidth))).toBe(960);
   await page.click('[data-close="boatPicker"]');
-  await expect(page.locator('#gearDials .dial-name')).toHaveText(['Drej', 'Drej', 'Trosser', 'Brems', 'Lanterner', 'Horn', 'Anker', 'Fra land', 'Detaljer']);
+  await expect(page.locator('#gearDials .dial-name')).toHaveText(['Drej', 'Drej', 'Trim ind', 'Trim ud', 'Auto-trim', 'Trosser', 'Brems', 'Lanterner', 'Horn', 'Anker', 'Fra land', 'Detaljer']);
   await expect(page.locator('#craftLever')).toBeVisible();
   for (const other of ['#bridgePanel', '#enginePanel', '#sheetControl']) await expect(page.locator(other)).toBeHidden();
   await page.keyboard.press('?');
@@ -88,12 +88,12 @@ test('lever, neutral, brake and the turn on the spot work from the keys', async 
 test('U tilts the engines right out of the water with one press, J lowers them, and way on keeps them down', async ({ page }) => {
   test.setTimeout(120000);
   const errors = await aboard(page), look = () => page.evaluate(() => { const m = SAILING_GAME.state.motor; return { angle: m.trim * 180 / Math.PI, auto: m.trimAuto, wet: Math.max(...m.engines.map(e => e.wet)) }; }), angle = async () => (await look()).angle;
-  await page.keyboard.press('KeyU'); await expect.poll(angle, { timeout: 25000 }).toBeGreaterThan(61);
-  expect((await look()).wet).toBeLessThan(.1); await expect(page.locator('.trim-control b')).toHaveText('Vippet op');
+  await page.keyboard.press('KeyU'); await expect.poll(angle, { timeout: 25000 }).toBeGreaterThan(71);
+  expect((await look()).wet).toBeLessThan(.1); await expect(page.locator('#gearDials [data-dial=trimOut] .dial-figure')).toHaveText('Op');
   await page.keyboard.press('KeyJ'); await expect.poll(angle, { timeout: 25000 }).toBeLessThan(0); await expect.poll(async () => (await look()).auto).toBe(true);
   // The same key again stops them on the way.
   await page.keyboard.press('KeyU'); await expect.poll(angle, { timeout: 25000 }).toBeGreaterThan(20); await page.keyboard.press('KeyU'); await page.waitForTimeout(300);
-  const half = await angle(); expect(half).toBeLessThan(58); await page.waitForTimeout(900); expect(Math.abs(await angle() - half)).toBeLessThan(.5);
+  const half = await angle(); expect(half).toBeLessThan(68); await page.waitForTimeout(900); expect(Math.abs(await angle() - half)).toBeLessThan(.5);
   await page.keyboard.press('KeyJ'); await expect.poll(angle, { timeout: 25000 }).toBeLessThan(0);
   // At speed they go to the end of the trim range and no further.
   await page.keyboard.down('ArrowUp'); await page.waitForTimeout(1500); await page.keyboard.up('ArrowUp'); await expect.poll(() => page.evaluate(() => Math.hypot(SAILING_GAME.state.vx, SAILING_GAME.state.vy)), { timeout: 30000 }).toBeGreaterThan(7);
@@ -101,11 +101,13 @@ test('U tilts the engines right out of the water with one press, J lowers them, 
   expect(errors).toEqual([]);
 });
 
-test('Shift with the lever keys trims the engines, and so do the buttons, a drag and the automatic', async ({ page }) => {
+test('Shift with the lever keys trims the engines, and so do the dials on the right and the automatic', async ({ page }) => {
   test.setTimeout(90000);
   const errors = await aboard(page);
   const trim = () => page.evaluate(() => { const m = SAILING_GAME.state.motor; return { angle: m.trim * 180 / Math.PI, auto: m.trimAuto, order: m.order }; });
-  const box = page.locator('.trim-control'), auto = box.getByRole('button', { name: 'Auto' });
+  const dial = id => page.locator(`#gearDials [data-dial=${id}]`), auto = dial('trimAuto');
+  // The trim has left the middle of the bar for the dials on the right.
+  await expect(page.locator('.trim-control')).toBeHidden();
   await expect(auto).toHaveAttribute('aria-pressed', 'true');
   await page.keyboard.down('Shift'); await page.keyboard.down('ArrowUp');
   await expect.poll(async () => (await trim()).angle, { timeout: 15000 }).toBeGreaterThan(9);
@@ -114,27 +116,15 @@ test('Shift with the lever keys trims the engines, and so do the buttons, a drag
   const after = await trim();
   expect(after.auto).toBe(false); expect(after.order).toBe(0); expect(after.angle).toBeLessThan(63);
   await expect(auto).toHaveAttribute('aria-pressed', 'false');
-  const button = async (name, low, high) => {
-    await box.getByRole('button', { name }).hover(); await page.mouse.down();
-    await expect.poll(async () => (await trim()).angle, { timeout: 15000 }).toBeLessThan(high);
-    await page.mouse.up(); expect((await trim()).angle).toBeGreaterThan(low);
-  };
-  // Her panel is made once, not at every look at the boat.
-  await page.evaluate(() => { window.firstFace = document.querySelector('.trim-face svg'); });
-  await button(/ind mod båden/, -6.1, -4);
-  expect(await page.evaluate(() => firstFace === document.querySelector('.trim-face svg'))).toBe(true);
-  // A drag on the picture leaves the engines where they are pulled to.
-  const face = await page.locator('.trim-face svg').boundingBox();
-  // The drawing keeps its shape and stands to the right in its box.
-  const k = Math.min(face.width / 150, face.height / 68);
-  const at = (x, y) => [face.x + face.width - (150 - x) * k, face.y + face.height / 2 + (y - 26) * k];
-  await page.mouse.move(...at(86, 50)); await page.mouse.down(); await page.mouse.move(...at(74, 50), { steps: 4 });
-  await expect.poll(async () => (await trim()).angle, { timeout: 15000 }).toBeGreaterThan(5); await page.mouse.up();
-  await page.waitForTimeout(600); const rest = (await trim()).angle; expect(rest).toBeGreaterThan(5); expect(rest).toBeLessThan(12);
+  // Held, the dial trims in for as long as it is held.
+  await dial('trimIn').hover(); await page.mouse.down();
+  await expect.poll(async () => (await trim()).angle, { timeout: 15000 }).toBeLessThan(-4);
+  await page.mouse.up(); expect((await trim()).angle).toBeGreaterThan(-6.1);
+  await expect(dial('trimOut').locator('.dial-figure')).toHaveText(/−[56]/);
   await page.keyboard.press('KeyO');
   await expect.poll(async () => (await trim()).auto).toBe(true);
   await expect.poll(async () => (await trim()).angle, { timeout: 15000 }).toBeLessThan(0);
-  await expect(box.locator('b')).toHaveText('−2°');
+  await expect(dial('trimOut').locator('.dial-figure')).toHaveText('−2');
   // The engines drawn on the boat stand at the same angle, and turn with the wheel.
   await page.keyboard.down('ArrowRight');
   await expect.poll(() => page.evaluate(() => Math.abs(SAILING_GAME.scene.craft.engines[0].steer.rotation.y) * 180 / Math.PI), { timeout: 15000 }).toBeGreaterThan(20);

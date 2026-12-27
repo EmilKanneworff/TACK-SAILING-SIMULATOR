@@ -23,6 +23,8 @@ const HULLS={
  windsurfer:{lap:.30,flow:[.4,3,.20],fast:[3,10,.20],rate:1.16,long:.9,slap:null,splash:1.18},
  ferry:{lap:.75,flow:[.3,2.6,.40],fast:[1.6,5,.44],rate:.80,long:6,slap:'steel',splash:.80},
  rib:{lap:.55,flow:[.4,4,.30],fast:[5,22,.30],rate:.94,long:3.4,slap:'rubber',splash:.95},
+ // Two soft tubes and a light floor: a dull, quick slap.
+ gummi:{lap:.38,flow:[.4,3,.22],fast:[4,14,.26],rate:1.16,long:1.3,slap:'rubber',splash:.9},
  jetski:{lap:.35,flow:[.4,3,.22],fast:[5,22,.26],rate:1.10,long:1.2,slap:'shell',splash:1.12},
  mahogni:{lap:.50,flow:[.4,4,.30],fast:[5,20,.32],rate:.92,long:3,slap:'wood',splash:.95},
  // Overlapping oak planks: a long, heavy wooden hull, deep and slow to answer.

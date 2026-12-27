@@ -32,26 +32,27 @@ function strips(c){
    entry:k.entry*PI*PI/4*end,wet:.5*k.chineWet/Math.cos(beta)**2*end});
  }
  // The tubes: four short lengths a side that only work when they are down.
- data.tubes=!v.tube?[]:[-3.7,-1.6,.5,2.5].flatMap(x=>[-1,1].map(side=>({x,side,dx:2.1,z:side*(v.tube.z(x)+.05),y:v.tube.y(x)-v.tube.radius(x),radius:v.tube.radius(x)})));
+ data.tubes=!v.tube?[]:(v.tube.stations||[-3.7,-1.6,.5,2.5]).flatMap(x=>[-1,1].map(side=>({x,side,dx:v.tube.step||2.1,z:side*(v.tube.z(x)+.05),y:v.tube.y(x)-v.tube.radius(x),radius:v.tube.radius(x)})));
  data.area=data.reduce((sum,q)=>sum+2*q.half/Math.cos(q.beta)*q.dx*(q.x<k.fullTo?1:.4),0);
  shapes.set(c.id,data);return data;
 }
-function create(){
+function create(count=2){
  return {throttle:0,order:0,shaft:0,thrust:0,wash:0,trim:0,trimAuto:true,trimStop:0,trimHeld:0,hand:1,turning:1,ease:1,load:0,wetArea:9,bow:0,bowForce:0,ramp:0,rampOrder:0,moored:null,moorOrder:false,
-  engines:[0,1].map(()=>({order:0,gear:0,rpm:650,thrust:0,wash:0,wet:1})),bottom:null,slam:0,air:0,aloft:0,
+  engines:Array.from({length:count},()=>({order:0,gear:0,rpm:650,thrust:0,wash:0,wet:1})),bottom:null,slam:0,air:0,aloft:0,
   passengers:0,car:false,waiting:{},exchange:0,delivered:0,trips:0,lights:false,searchlight:false,horn:0,lastPort:null,notice:null};
 }
 // Levers, gears and trim follow the hand at the wheel.
 function prepare(s,c,control,dt){
- const m=s.motor??=create(),p=c.propulsion,ask=control?.motor||{};
+ const m=s.motor??=create(c.propulsion.positions.length),p=c.propulsion,ask=control?.motor||{};
  if(Number.isFinite(ask.throttle))m.order=clamp(ask.throttle,-1,1);
  // The lever that turns the ferry's bow thruster works the engines against each other here.
  m.bow=move(m.bow,clamp(ask.bow||0,-1,1),dt/.35);
  m.lights=!!ask.lights;m.searchlight=!!ask.searchlight;m.horn=ask.horn?1:Math.max(0,m.horn-dt*3);m.notice=null;
  // On Easy the hand on the levers eases off when she leaves the water, and
- // opens up again once she has settled. On Hard that is up to the player.
+ // opens up again once she has settled. On Hard that is up to the player. A
+ // light boat heavy aft climbs her bow wave steeper than that, and he holds on.
  m.aloft=m.bottom&&m.wetArea<.05?m.aloft+dt:0;
- const easy=(control?.difficulty??s.crewDifficulty)!=='hard',flying=m.aloft>.16&&Math.abs(m.shaft)>.4||Math.abs(s.pitch)>.26||Math.abs(s.heel)>.85;
+ const easy=(control?.difficulty??s.crewDifficulty)!=='hard',flying=m.aloft>.16&&Math.abs(m.shaft)>.4||Math.abs(s.pitch)>(c.bottom?.climb??.26)||Math.abs(s.heel)>.85;
  m.hand=move(m.hand,easy&&flying?.25:1,dt*(easy&&flying?5:.55));
  // In a hard turn he keeps her at a speed where she grips, and meets the
  // stern with the wheel before it slides away.
@@ -60,11 +61,11 @@ function prepare(s,c,control,dt){
  m.turning=move(m.turning,gas,dt*(gas<m.turning?1.6:.7));
  m.ease=easy?(1-.85*smooth(c.bottom.slipFrom,c.bottom.slipTo,slip)*smooth(8,13,way))*(1-.9*smooth(.02,.12,m.aloft)):1;
  // Turning on the spot, the skipper keeps her from creeping off.
- const keep=Math.abs(m.order)<.05?clamp(-.10*way,-.1,.1)*Math.abs(m.bow):0;
+ const keep=m.engines.length>1&&Math.abs(m.order)<.05?clamp(-.10*way,-.1,.1)*Math.abs(m.bow):0;
  m.engines.forEach((e,i)=>{
   // Port ahead and starboard astern turns her to starboard on the spot. A
   // propeller bites less astern, so that engine has to work harder.
-  const turn=(i?-1:1)*m.bow,order=clamp(m.order*m.hand*m.turning+keep+turn*(turn>0?p.twist.ahead:p.twist.astern),-1,1),gear=Math.abs(order)<.04?0:Math.sign(order);
+  const turn=m.engines.length<2?0:(i?-1:1)*m.bow,order=clamp(m.order*m.hand*m.turning+keep+turn*(turn>0?p.twist.ahead:p.twist.astern),-1,1),gear=Math.abs(order)<.04?0:Math.sign(order);
   e.order=order;
   // Through neutral first, and into gear only when the revs have fallen.
   if(gear!==e.gear){
@@ -177,8 +178,12 @@ function forces(s,c,a,wind,P,env,dt){
   // The gearcase below the hull meets the water at the trim she runs at. Set
   // in, it lifts the stern. Set out, it holds the stern down and the bow comes up.
   const ny=P.bodyOffset(s,{x:Math.sin(m.trim)*Math.cos(angle),y:Math.cos(m.trim),z:-Math.sin(m.trim)*Math.sin(angle)}),vn=ny.f*f+ny.r*r+ny.up*hit.relativeZ;
-  const press=-.5*c.waterDensity*p.gearcase*e.wet*Math.abs(u)*vn;out.add(point,press*ny.f,press*ny.r,press*ny.up);
-  thrust+=load.thrust;wash+=load.wash/2;shaft+=e.gear*(e.rpm/6000)/2;
+  // Tucked right in at speed, the flow leaves much of the gearcase. With the
+  // whole of its side lifting, the stern rose until she ran on a strip of keel
+  // too narrow to stand on, and she fell over on one side and turned.
+  const tucked=1-(1-1/(1+.4*Math.max(0,-m.trim/D)))*smooth(14,20,u);
+  const press=-.5*c.waterDensity*p.gearcase*tucked*e.wet*Math.abs(u)*vn;out.add(point,press*ny.f,press*ny.r,press*ny.up);
+  thrust+=load.thrust;wash+=load.wash/m.engines.length;shaft+=e.gear*(e.rpm/6000)/m.engines.length;
  });
  m.thrust=thrust;m.wash=wash*.85;m.shaft=shaft;
  m.air=m.engines.every(e=>e.wet<.25)?Math.min(1,m.air+dt/.06):m.air<.01?0:m.air*Math.exp(-dt/.35);
@@ -187,7 +192,7 @@ function forces(s,c,a,wind,P,env,dt){
  return out;
 }
 // Slope of the water she sits in: she climbs her own bow wave below planing speed.
-const hump=fn=>smooth(.24,.52,fn)*(1-smooth(.60,1.15,fn));
+const hump=(fn,to=1.15)=>smooth(.24,.52,fn)*(1-smooth(.60,to,fn));
 // Pressure, friction and spray on the bottom, and the tubes when they are down.
 // Damping that would stop a light craft in less than a step. Taken for the whole
 // step at the rate she had when it began, it threw a jetski's bow back harder each
@@ -273,7 +278,7 @@ function hull(s,c,a,env,dt,hydro){
  // A light craft is thrown about too much to tell the two apart by the time they
  // last, so there only the force that bends her path counts, fins and all.
  const held=out.side+(s.motor?.bite||0),bend=k.turnPath?clamp(held,Math.min(0,-mass*speed*s.omega),Math.max(0,-mass*speed*s.omega)):out.side;
- const m=s.motor??=create();m.load+=(clamp(bend,-k.turnLimit*weight,k.turnLimit*weight)*smooth(3,7,Math.abs(speed))-m.load)*(1-Math.exp(-dt/k.turnTime*mix(k.turnHold,1,smooth(0,.12,deep))));
+ const m=s.motor??=create(c.propulsion.positions.length);m.load+=(clamp(bend,-k.turnLimit*weight,k.turnLimit*weight)*smooth(3,7,Math.abs(speed))-m.load)*(1-Math.exp(-dt/k.turnTime*mix(k.turnHold,1,smooth(0,.12,deep))));
  out.pitch+=k.turnTrim*Math.abs(m.load)*deep;
  // High on the plane little of her is wet, but that little still leans her.
  // A narrow craft rests on her flat inner panel before she goes right over.
@@ -283,9 +288,15 @@ function hull(s,c,a,env,dt,hydro){
  out.add(k.centre,-k.turnDrag*Math.abs(m.load)*Math.sign(speed)*smooth(0,.08,deep)*smooth(5,10,Math.abs(speed)),0,0);
  // Below planing speed she sits in the hollow of her own wave, bow up, and has
  // to climb it. The water also leaves the transom, which costs its pressure.
- const bow=hump(fn)*k.hump*Math.sign(speed)*Math.cos(s.heel)**2,trimStiffness=rho*c.gravity*k.waterBeam*c.referenceWaterline**3/12*.62;
+ // A bow wave takes a moment to build and to fall away. Where it is strong, as
+ // under a light boat heavy aft, it is followed with that lag, from none.
+ const wave=hump(fn,k.humpTo)*Math.sign(speed);m.bowWave=k.bowLag?(m.bowWave||0)+(wave-(m.bowWave||0))*(1-Math.exp(-dt/k.bowLag)):wave;
+ const bow=m.bowWave*k.hump*Math.cos(s.heel)**2,trimStiffness=rho*c.gravity*k.waterBeam*c.referenceWaterline**3/12*.62;
  // It fades as the bow comes clear and less of her rests on that wave.
- out.pitch+=trimStiffness*bow*Math.min(1,wettedArea/data.area)**3;
+ out.pitch+=trimStiffness*bow*Math.min(1,wettedArea/data.area)**(k.bowFade??3);
+ // A light boat heavy aft squats in that hollow: the water leaving her transom
+ // pulls the stern down, until she runs free of her wave and lifts out of it.
+ if(k.squat)out.add({x:k.squatX??data[0].x,y:0,z:0},0,0,-k.squat*weight*Math.max(0,m.bowWave)*Math.min(1,wettedArea/data.area));
  const waves=weight*(k.slowWaves*smooth(.12,.34,fn)+k.waves*smooth(.30,.50,fn))*(1-smooth(.75,k.wavesPast,fn));
  const base=k.centre;
  // Run too flat, she pushes her bow through the water instead of over it.

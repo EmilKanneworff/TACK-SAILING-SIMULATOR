@@ -1,0 +1,118 @@
+/* The owner's picks of 27 December: the menu as one dark list, round see-through
+   buttons, a rounder bar, bigger readings, a round sail hint, the chart set in
+   from the corner, and a picture over "Fra land". Loaded last. */
+
+/* Menu */
+#settings.drawer:has(#personalControls:not([hidden])){background:#0c242d;border-radius:22px}
+#settings.drawer:has(#personalControls:not([hidden])) .settings-header{background:#0c242d}
+#personalControls small{display:block;font-size:12px;font-weight:400;line-height:1.3;opacity:.72;margin-top:2px}
+#settings #personalControls h3{font-size:12px;text-transform:uppercase;letter-spacing:.06em;color:#9fc3c2;margin:16px 4px 6px}
+#personalControls .menu-card{border-radius:16px;background:#ffffff10;overflow:hidden}
+#personalControls .menu-card+.menu-card{margin-top:8px}
+#personalControls .menu-card>*+*,#personalControls .menu-fold>*+*{border-top:1px solid #ffffff14}
+
+#personalControls .sailing-menu{gap:8px;margin:12px 0 0}
+#personalControls .sailing-menu>button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;
+  min-height:56px;padding:8px;border:0;border-radius:14px;background:#ffffff14;font-size:15px;font-weight:600}
+#personalControls .sailing-menu>button[hidden],#personalControls .sailing-menu>button.touch-action{display:none}
+@media(pointer:coarse) and (max-width:1000px){#personalControls .sailing-menu>button.touch-action{display:flex}}
+#personalControls .sailing-menu>button:hover{background:#ffffff22}
+#personalControls .sailing-menu>#pauseButton{grid-column:1/-1;width:100%;height:auto;min-height:64px;background:#8fe3d0;color:#092833;font-size:18px;font-weight:700}
+#pauseButton::after{content:'Stop tiden'}
+#pauseButton.active::after{content:'Sejl videre'}
+#personalControls [data-sub]::after{content:attr(data-sub);content:attr(data-sub)/""}
+#personalControls .sailing-menu>button::after{font-size:12px;font-weight:400;opacity:.72;line-height:1.3}
+
+#personalControls .menu-card>button{display:grid;grid-template-columns:1fr auto;align-items:center;column-gap:10px;width:100%;min-height:52px;
+  padding:9px 12px;border:0;border-radius:0;background:none;color:inherit;font-size:14px;font-weight:600;text-align:left}
+#personalControls .menu-card>#settingsHelp::after{grid-column:1;font-size:12px;font-weight:400;opacity:.72}
+#personalControls #settingsHelp::before{content:'›';grid-column:2;grid-row:1/span 2;font-size:20px;opacity:.55}
+#personalControls .menu-switch{width:100%;height:auto}
+#personalControls .menu-switch svg{display:none}
+#personalControls .menu-switch span{display:block!important;font-size:14px}
+#personalControls #viewLabel::after{content:'Fri udsigt uden knapper og tal';content:'Fri udsigt uden knapper og tal'/"";display:block;font-size:12px;font-weight:400;opacity:.72}
+
+/* Switches: the checkboxes, the on/off settings and the clear view */
+#personalControls .switch-line{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:52px;padding:9px 12px;margin:0}
+#personalControls .switch-line label{flex:1;font-size:14px;font-weight:600}
+#personalControls .switch-line input,#personalControls .choice-switch button,#personalControls .menu-switch::after{
+  appearance:none;-webkit-appearance:none;flex:none;width:46px;height:27px;min-height:0;margin:0;padding:0;border:0;border-radius:20px;cursor:pointer;
+  background:radial-gradient(circle 10.5px at 13.5px 50%,#fff 98%,#0000) #62808a}
+#personalControls .switch-line input:checked,#personalControls .choice-switch [aria-checked=true],#personalControls .menu-switch[aria-pressed=true]::after{
+  background:radial-gradient(circle 10.5px at 32.5px 50%,#fff 98%,#0000) #1aa28c}
+#personalControls .menu-switch::after{content:'';grid-column:2;grid-row:1}
+
+/* Rows */
+#settings #personalControls .weather-row{grid-template-columns:minmax(0,1fr) auto;gap:6px 10px;border:0;padding:9px 12px;min-height:52px;font-size:14px;font-weight:600}
+#settings #personalControls .menu-card>.weather-row+*,#settings #personalControls .menu-fold>.weather-row{border-top:1px solid #ffffff14}
+#personalControls .weather-row input[type=range],#personalControls .setting input[type=range]{grid-column:1/-1;width:100%;accent-color:#1aa28c}
+#personalControls .setting{margin:0;padding:9px 12px;font-size:14px}
+#personalControls .setting label{display:flex;justify-content:space-between;gap:10px;margin:0;font-size:14px;font-weight:600;color:inherit}
+#personalControls .chosen-by-buttons{position:absolute!important;width:1px!important;height:1px!important;min-height:0!important;padding:0!important;border:0!important;opacity:0;pointer-events:none}
+#personalControls .weather-row{position:relative}
+#personalControls #qualityValue{display:none}
+#personalControls .choices{grid-column:1/-1;display:flex;gap:2px;padding:3px;border-radius:12px;background:#ffffff14}
+#personalControls .choices button{flex:1;min-width:0;min-height:34px;padding:4px 2px;border:0;border-radius:9px;background:none;color:inherit;font-size:13px}
+#personalControls .choices [aria-pressed=true]{background:#8fe3d0;color:#092833;font-weight:700}
+
+/* Folds and Om spillet */
+#personalControls .menu-fold>summary{min-height:48px;margin:0;border:0;border-radius:0;background:none;padding:9px 12px;font-size:14px;font-weight:600}
+#personalControls .menu-fold[open]>summary{margin:0}
+#personalControls .about-line{display:flex;justify-content:space-between;align-items:center;gap:10px;margin:0;padding:4px 12px;font-size:12px}
+#personalControls .about-line button{width:auto;min-height:36px;padding:0;border:0;background:none;color:#8fd6ff;font-size:12px;text-decoration:underline}
+#personalControls .about .credits{margin:0;padding:0 12px}
+#personalControls .about div.credits{padding-block:8px}
+#personalControls .about div.credits>p{padding:0;margin:0 0 4px}
+
+/* Right-hand buttons */
+#hud .tools .icon{border-radius:999px;background:rgba(10,34,44,.52);border:1px solid rgba(255,255,255,.2);
+  box-shadow:0 4px 18px rgba(4,22,30,.25);-webkit-backdrop-filter:blur(18px) saturate(1.4);backdrop-filter:blur(18px) saturate(1.4)}
+
+/* Bottom bar */
+#hud #sailingDock{border-radius:34px}
+/* The pickup's bar is its own box: the same corners, and room for its buttons inside them */
+#launchPanel{border-radius:26px}
+@media(min-width:1001px){#launchPanel{border-radius:34px;padding:11px 20px 15px}}
+
+/* Speed, wind and course */
+@media(min-width:1001px){
+  #sailingDock .speed-readout strong,[data-dock=b] #sailingDock .speed-readout strong{font-size:clamp(28px,2.85vw,40px)}
+  #sailingDock .compact-wind strong,[data-dock=b] #sailingDock .compact-wind strong{font-size:clamp(22px,2.15vw,30px)}
+}
+@media(max-width:1000px){
+  #sailingDock .speed-readout strong,#sailingDock .compact-wind strong,
+  [data-dock=b] #sailingDock .speed-readout strong,[data-dock=b] #sailingDock .compact-wind strong{font-size:21px}
+}
+
+/* Sail hint: round, the same size as before */
+#hud .coach{border-radius:22px;padding:8px 14px;background:rgba(10,34,44,.62);border:1px solid rgba(255,255,255,.2);
+  -webkit-backdrop-filter:blur(18px) saturate(1.4);backdrop-filter:blur(18px) saturate(1.4)}
+
+/* Chart: set in from the corner */
+#hud .course-card{top:calc(var(--edge) + env(safe-area-inset-top));right:calc(var(--edge) + env(safe-area-inset-right));border-radius:22px}
+
+/* The map's credit stays clear of the round corner */
+#hud .course-card .map-attribution{right:11px;bottom:4px}
+
+/* "Fra land": her picture above the button while the pointer is on it */
+.gear-dial[data-dial=land]{position:relative}
+html[data-trailer=rib]{--land-picture:url(fra-land-rib.webp)}
+html[data-trailer=jetski]{--land-picture:url(fra-land-jetski.webp)}
+.gear-dial[data-dial=land]::after{content:'';display:none;position:absolute;z-index:20;left:50%;bottom:calc(100% + 4px);transform:translateX(-50%);
+  width:110px;height:84px;border:4px solid #12333d;border-radius:14px;box-shadow:0 6px 18px #0007;background:#12333d var(--land-picture,none) center/cover;pointer-events:none}
+@media(hover:hover){html:is([data-trailer=rib],[data-trailer=jetski]) .gear-dial[data-dial=land]:hover::after{display:block}}
+@media(hover:none){html:is([data-trailer=rib],[data-trailer=jetski]) .gear-dial[data-dial=land]:active::after{display:block}}
+
+/* Who is aboard */
+.guests-picker{width:min(360px,100%);background:#0c242d;border-radius:22px;padding:18px}
+.guests-picker h2{font-size:22px;margin:2px 0 10px}
+.guests-picker .close{margin:0}
+.guests-picker .guest-count{font-size:17px}
+.guests-picker .guest-note{margin:2px 0 12px;font-size:12px}
+.guests-picker .guest-rows{border-radius:16px;background:#ffffff10;overflow:hidden}
+.guests-picker .guest-row{display:grid;grid-template-columns:1fr 44px 34px 44px;align-items:center;gap:6px;padding:6px 8px 6px 14px;font-size:15px;font-weight:600}
+.guests-picker .guest-row+.guest-row{border-top:1px solid #ffffff14}
+.guests-picker .guest-row b{text-align:center;font-variant-numeric:tabular-nums}
+.guests-picker .guest-row button{width:44px;height:44px;border:0;border-radius:999px;background:#ffffff1a;font-size:22px;line-height:1}
+.guests-picker .guest-row button[aria-disabled=true]{opacity:.3;cursor:default}
+#personalControls .sailing-menu>#guestsButton{grid-column:1/-1}

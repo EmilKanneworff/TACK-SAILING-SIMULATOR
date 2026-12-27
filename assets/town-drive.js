@@ -11,7 +11,7 @@
   function plan(group){
     const T=Town(),P=T?.port,S=Slip();if(!P)return;
     const at=(x,y)=>{const q=S.local(P.cx+x,P.cy+y);return q.v.toFixed(1)+' '+(-q.u).toFixed(1);},line=p=>{let d='';for(let i=0;i<p.length;i+=2)d+=(i?'L':'M')+at(p[i],p[i+1]);return d;};
-    const land=global.SailingWorld.ISLANDS.find(i=>i.id==='fyn').points.map((p,i)=>(i?'L':'M')+at(p.x-P.cx,p.y-P.cy)).join('')+'Z',houses=[];
+    const land=global.SailingWorld.ISLANDS.filter(i=>i.id==='fyn'||i.id==='faaborg-havnekvarter').map(island=>island.points.map((p,i)=>(i?'L':'M')+at(p.x-P.cx,p.y-P.cy)).join('')+'Z').join(''),houses=[];
     for(const [,,,,a,...p] of [...P.buildings,...P.town])for(let k=0;k<p.length;k+=4){const c=Math.cos(a),s=Math.sin(a),l=p[k+2]/2,w=p[k+3]/2;houses.push([[l,w],[l,-w],[-l,-w],[-l,w]].map(([u,v],i)=>(i?'L':'M')+at(p[k]+u*c-v*s,p[k+1]+u*s+v*c)).join('')+'Z');}
     group.innerHTML=`<path class="land" d="${land}"/><g class="streets">${P.roads.filter(r=>r[0]>=4).map(([w,...p])=>`<path d="${line(p)}" stroke-width="${w}"/>`).join('')}</g><path class="houses" d="${houses.join('')}"/><path class="way" d="${line(T.WAY.flat())}"/>`;
   }

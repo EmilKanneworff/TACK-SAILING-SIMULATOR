@@ -1,10 +1,11 @@
 /* The canal through Faaborg, from the inner basin at Det Hvide Pakhus along
- * Kanalvej to the road, where it runs on under the street in a culvert. Its
- * water is cut out of the land in archipelago.js and its walls are quays. Here
- * are the parts on top: the humped steel footbridge over the mouth, the end wall
- * with the culvert and the railing of the road, and the small motorboats that
- * lie along the north wall, as an aerial photograph shows them. Lines from
- * © OpenStreetMap contributors, ODbL 1.0 (ways 1218771421, 215783866, 215783864).
+ * Kanalvej to the road, and under the road on into the channel that runs out to
+ * the sea east of the harbour. Its water is cut out of the land in archipelago.js
+ * and its walls are quays. Here are the parts on top: the humped steel
+ * footbridge over the mouth, the road bridge of Kanalvej, and the small
+ * motorboats that lie along the north wall, as an aerial photograph shows them.
+ * Lines from © OpenStreetMap contributors, ODbL 1.0 (ways 1218771421,
+ * 215783866, 215783864).
  * Local metres from the centre of the harbour, x east, y north. The data is
  * read by the drawing and by contact.js, also in the worker and in node. */
 (function(install){if(typeof module!=='undefined'&&module.exports)module.exports=install;else install(globalThis);})(function(g){
@@ -37,6 +38,30 @@
   return [...at(l0).map(x=>+x.toFixed(2)),...at(l1).map(x=>+x.toFixed(2)),FOOT.width/2,+low.toFixed(2),+high.toFixed(2)];
  });
 
+ // Kanalvej crosses the water on a low bridge where the canal meets the channel
+ // from the sea, so that a small boat goes through from end to end. In truth the
+ // canal runs on in a culvert; the owner wanted to come out on the other side
+ // (27 December). The road rises gently from the quays on both sides, slowly
+ // enough for a car with a trailer, and its underside clears a jetski, a RIB
+ // and the small motorboats. Corners of the water under it, local metres.
+ const GAP={nw:[138,-10.68],sw:[131.2,-16.33],ne:[151.4,-12.8],se:[149.9,-20.6]};
+ const ROAD=(()=>{
+  const mid=(p,q)=>[(p[0]+q[0])/2,(p[1]+q[1])/2],o=mid(mid(GAP.nw,GAP.ne),mid(GAP.sw,GAP.se));
+  // Along the road, from north to south, and across it, from west to east.
+  let rx=(GAP.sw[0]-GAP.nw[0]+GAP.se[0]-GAP.ne[0])/2,ry=(GAP.sw[1]-GAP.nw[1]+GAP.se[1]-GAP.ne[1])/2;const l=Math.hypot(rx,ry);rx/=l;ry/=l;
+  const ax=-ry,ay=rx,along=p=>(p[0]-o[0])*rx+(p[1]-o[1])*ry,across=p=>(p[0]-o[0])*ax+(p[1]-o[1])*ay;
+  const water=Math.max(...Object.values(GAP).map(p=>Math.abs(along(p)))),wide=Math.max(...Object.values(GAP).map(p=>Math.abs(across(p))));
+  return {o,rx,ry,ax,ay,half:water+12,width:wide+1.2,water,rise:1.8,thick:.3,along,across};
+ })();
+ // Height of the road over the deck of the quays, by distance along it.
+ const lift=l=>Math.abs(l)>=ROAD.half?0:ROAD.rise*(1+Math.cos(Math.PI*l/ROAD.half))/2;
+ const road=(x,y,deck=1.5)=>{const p=[x,y],l=ROAD.along(p),w=ROAD.across(p);return Math.abs(l)<ROAD.half&&Math.abs(w)<ROAD.width?deck+lift(l):null;};
+ // What stops a mast: the deck in short lengths across the water.
+ const roadBars=Array.from({length:10},(_,k)=>{
+  const l0=-ROAD.water-1+k*(2*ROAD.water+2)/10,l1=l0+(2*ROAD.water+2)/10,at=l=>[ROAD.o[0]+ROAD.rx*l,ROAD.o[1]+ROAD.ry*l];
+  return [...at(l0).map(x=>+x.toFixed(2)),...at(l1).map(x=>+x.toFixed(2)),ROAD.width,+(1.5+Math.min(lift(l0),lift(l1))-ROAD.thick).toFixed(2),+(1.5+Math.max(lift(l0),lift(l1))+1.1).toFixed(2)];
+ });
+
  function draw({out,extra,cx,cy,CELL,deck}){
   const WOOD='#8c7b62',STEEL='#3a4044',BRIDGE='#c9ccc8',RAIL_COLOR='#d8dad6';
   {
@@ -62,18 +87,30 @@
    }
   }
   {
-   // The end wall: the black mouth of the culvert at the water and the railing
-   // of the road along its top.
-   const [a,b]=CULVERT.north,[u,v]=CULVERT.south,len=Math.hypot(u-a,v-b),c=(u-a)/len,s=(v-b)/len,angle=Math.atan2(v-b,u-a);
-   const at=(l,w,h)=>[cx+a+l*c-w*s,h,-(cy+b+l*s+w*c)],mid=len/2,r=2.1,spring=.25;
-   const ring=[];for(let k=0;k<=12;k++){const t=Math.PI*k/12;ring.push([mid+r*Math.cos(t),spring+r*.55*Math.sin(t)]);}
-   const mouth=[[mid+r,-.6],...ring,[mid-r,-.6]].map(([l,h])=>at(l,-.06,h));
-   out.face(mouth,'#15181a');out.face(mouth.slice().reverse(),'#15181a');
-   for(const [l,h] of ring.filter((_,k)=>k%2===0))out.box(...at(l,-.08,h-.12),.34,.24,.1,angle,'#6e6a62',CELL.stone);
-   const posts=Math.round(len/1.6);
-   for(let k=0;k<=posts;k++)extra.box(...at(len*k/posts,.3,deck),.08,1.05,.08,angle,STEEL);
-   for(const h of [.45,1])extra.box(...at(mid,.3,deck+h),len,.05,.06,angle,STEEL);
+   // The road bridge: asphalt on top, a concrete deck under it, a parapet of
+   // grey stone on each side with a steel railing, and walls down to the quays.
+   const {o,rx,ry,ax,ay,half,width,thick}=ROAD,n=24,angle=Math.atan2(ry,rx);
+   const at=(l,w,h)=>[cx+o[0]+rx*l+ax*w,h,-(cy+o[1]+ry*l+ay*w)],top=l=>deck+lift(l);
+   // Over the water the sides stop at the underside; on land they go down to it.
+   const foot=(l,t)=>Math.abs(l)>ROAD.water?deck-.1:t-thick;
+   for(let k=0;k<n;k++){
+    const l0=-half+2*half*k/n,l1=l0+2*half/n,[t0,t1]=[top(l0),top(l1)],over=Math.max(Math.abs(l0),Math.abs(l1))<=ROAD.water+1.5;
+    // The ground of the town rises with the road onto the bridge; the deck is over the water.
+    if(over)out.face([at(l1,-width,t1+.02),at(l1,width,t1+.02),at(l0,width,t0+.02),at(l0,-width,t0+.02)],k%2?'#8a8882':'#8d8b85',CELL.deck);
+    if(over)out.face([at(l0,-width,t0-thick),at(l0,width,t0-thick),at(l1,width,t1-thick),at(l1,-width,t1-thick)],'#8f908b');
+    for(const side of [-1,1]){
+     const w=side*width,face=[at(l0,w,foot(l0,t0)),at(l1,w,foot(l1,t1)),at(l1,w,t1+.55),at(l0,w,t0+.55)];
+     out.face(side>0?face:face.slice().reverse(),'#a29d92',CELL.stone);
+     const cap=[at(l0,w-side*.25,t0+.55),at(l1,w-side*.25,t1+.55),at(l1,w,t1+.55),at(l0,w,t0+.55)];out.face(side>0?cap:cap.slice().reverse(),'#b9b4a8');
+     const inner=[at(l0,w-side*.25,t0),at(l1,w-side*.25,t1),at(l1,w-side*.25,t1+.55),at(l0,w-side*.25,t0+.55)];out.face(side>0?inner.slice().reverse():inner,'#a29d92');
+    }
+   }
+   for(const side of [-1,1]){
+    const posts=Math.round(2*half/1.6);
+    for(let k=0;k<=posts;k++){const l=-half+2*half*k/posts;extra.box(...at(l,side*(width-.12),top(l)+.55),.06,.5,.06,angle,STEEL);}
+    for(let k=0;k<n;k++){const l=-half+2*half*(k+.5)/n;extra.box(...at(l,side*(width-.12),top(l)+1.03),2*half/n+.02,.05,.05,angle-Math.atan2(top(l+.5)-top(l-.5),1)*0,STEEL);}
+   }
   }
  }
- g.TackCanal={bars:{'faaborg-havn':bars},draw:{'faaborg-havn':draw},boats,FOOT,CULVERT,top};
+ g.TackCanal={bars:{'faaborg-havn':[...bars,...roadBars]},draw:{'faaborg-havn':draw},boats,FOOT,CULVERT,GAP,ROAD,road,top};
 });
