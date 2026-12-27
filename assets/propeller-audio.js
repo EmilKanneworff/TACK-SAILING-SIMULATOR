@@ -16,6 +16,7 @@ const smooth=(a,b,x)=>{x=clamp((x-a)/(b-a));return x*x*(3-2*x);};
 const KINDS={
  rib:{gear:1.75,push:7000,rush:.62,low:[260,2600],gurgle:.45,chop:.95,spit:0,splash:1,whine:.045,teeth:14},
  mahogni:{gear:1.40,push:8000,rush:.55,low:[230,2100],gurgle:1.0,chop:.8,spit:.10,splash:1.1},
+ gummi:{gear:2.08,push:900,rush:.40,low:[380,3400],gurgle:.55,chop:.6,spit:.05,splash:.55},
  jetski:{gear:1,push:6000,rush:.58,low:[420,4200],gurgle:.45,chop:.55,spit:.05,splash:.7},
  ferry:{gear:4.96,push:15900,rush:.95,low:[120,620],gurgle:0,chop:1,spit:0,splash:1.6},
  sail:{gear:2.55,push:3200,rush:.30,low:[170,900],gurgle:.60,chop:.6,spit:.34,splash:.8}

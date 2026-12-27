@@ -288,7 +288,7 @@ function shorePoint(i,a,offset=0){
 }
 const LANDMARKS=DATA.landmarks;
 const areaBounds={...DATA.bounds},mapMargin=50*DATA.horizontalScale;
-for(const i of ISLANDS.filter(q=>q.id!=='fyn')){areaBounds.minX=Math.min(areaBounds.minX,i.minX-mapMargin);areaBounds.maxX=Math.max(areaBounds.maxX,i.maxX+mapMargin);areaBounds.minY=Math.min(areaBounds.minY,i.minY-mapMargin);areaBounds.maxY=Math.max(areaBounds.maxY,i.maxY+mapMargin);}
+for(const i of ISLANDS.filter(q=>q.id!=='fyn'&&q.id!=='faaborg-havnekvarter')){areaBounds.minX=Math.min(areaBounds.minX,i.minX-mapMargin);areaBounds.maxX=Math.max(areaBounds.maxX,i.maxX+mapMargin);areaBounds.minY=Math.min(areaBounds.minY,i.minY-mapMargin);areaBounds.maxY=Math.max(areaBounds.maxY,i.maxY+mapMargin);}
 // Pier widths follow the drawing. Older quarter-scale ports have no width.
 // Index only fixed structures. A moving buoy is a visual aid, not a wall.
 // Expand each bucket by the reach of the largest boat to avoid searching
@@ -327,7 +327,7 @@ for(const edge of g.SailingSlipway?.edges()||[])addEdge(...edge);
 // harbours are drawn from the same list.
 const moorings=new Map(),mooringGrid=new Map();
 for(const port of g.SeaChart?.ports||[]){
- const list=[],{cx,cy,deck=1.3}=port,island=ISLANDS.find(i=>i.id===sample(cx,cy).island);
+ const list=[],{cx,cy,deck=1.3}=port,found=ISLANDS.find(i=>i.id===sample(cx,cy).island),island=found?.whole||found,open=island?.open||[];
  let area=0,bollard=4;const edges=[],f=port.ferryBerth;
  // Nothing stands where the ferry lays her gate on the quay.
  const gate=(x,y)=>{if(!Number.isFinite(f?.quayX))return false;const c=Math.cos(f.heading),s=Math.sin(f.heading),u=x-f.quayX,v=y-f.quayY;return Math.abs(u*s-v*c)<1.6&&Math.abs(u*c+v*s)<3.2;};
@@ -338,7 +338,8 @@ for(const port of g.SeaChart?.ports||[]){
   // Land lies to the left of a counter-clockwise outline.
   if(area<0)[a,b]=[b,a];
   const dx=b.x-a.x,dy=b.y-a.y,len=Math.hypot(dx,dy);if(len>1.5)edges.push({a,dx:dx/len,dy:dy/len,len});
-  const put=(run,out,height,what)=>{const x=a.x+dx*run/len-dy/len*out,y=a.y+dy*run/len+dx/len*out;if(run>=0&&run<len&&!g.SailingSlipway?.over(x,y)&&!gate(x,y))list.push({x,y,height,angle:Math.atan2(dy,dx),what});};
+  const gone=open.some(([u,v])=>i-1===u&&i===v);
+  const put=(run,out,height,what)=>{const x=a.x+dx*run/len-dy/len*out,y=a.y+dy*run/len+dx/len*out;if(!gone&&run>=0&&run<len&&!g.SailingSlipway?.over(x,y)&&!gate(x,y))list.push({x,y,height,angle:Math.atan2(dy,dx),what});};
   for(let run=bollard-11;run<len;run+=11){put(run,.75,deck+.34,'bollard');for(const k of [1,2])put(run+k*11/3,.16,deck+.05,'ring');}
   bollard=len<bollard?bollard-len:(11-(len-bollard)%11);
  }}
