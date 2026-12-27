@@ -37,7 +37,8 @@ test('the map can be inverted and is unchanged outside the harbour zones',()=>{
     const x=-7000+15000*((i*.6180339887)%1),y=-9500+10500*((i*.7548776662)%1);
     const p=map.fromMetric(x,y),q=map.toMetric(p.x,p.y);
     assert.ok(Math.hypot(q.x-x,q.y-y)<1e-6);
-    if(map.harbours.every(h=>Math.hypot(x*quarter-h.x,y*quarter-h.y)>h.outer))
+    const grown=map.growths.some(z=>y*quarter<z.top&&y*quarter>z.top-z.depth-z.tail&&x*quarter>z.x0-z.ramp&&x*quarter<z.x1+z.ramp);
+    if(!grown&&map.harbours.every(h=>Math.hypot(x*quarter-h.x,y*quarter-h.y)>h.outer))
       assert.deepEqual(p,{x:x*quarter,y:y*quarter});
   }
 });
@@ -169,6 +170,18 @@ test('the few people on the quays stand on firm ground, or sit on something that
     for(const [x,y] of F.coils)assert.ok(firm(x,y,.25)&&!house(x,y),`${id} coil ${x}, ${y}`);
     for(const [x,y] of F.boxes)assert.ok(firm(x,y,.35)&&!house(x,y),`${id} boxes ${x}, ${y}`);
     for(const [x,y] of F.bicycles)assert.ok(firm(x,y,.6)&&!house(x,y),`${id} bicycle ${x}, ${y}`);
+  }
+});
+
+test('Lyø and Avernakø grow inland and leave their harbours, marks and courses alone',()=>{
+  const still=(x,y)=>{const p=map.grown(x,y);assert.deepEqual([p.x,p.y],[x,y],x+', '+y);};
+  for(const id of ['lyo-havn','avernako-havn'])for(const [,,path] of port(id).docks)for(const [x,y] of path)still(x,y);
+  for(const [,x,y] of chart.marks)still(x,y);
+  for(const [,,path] of chart.routes)for(const [x,y] of path)still(x,y);
+  // Every column keeps its order, so that the map has no fold.
+  for(const z of map.growths)for(let x=z.x0-z.ramp;x<=z.x1+z.ramp;x+=20){
+    let last=Infinity;
+    for(let y=z.top+10;y>z.top-z.depth-z.tail-10;y-=5){const p=map.grown(x,y);assert.ok(p.y<last,z.id+' folds at '+x+', '+y);last=p.y;}
   }
 });
 

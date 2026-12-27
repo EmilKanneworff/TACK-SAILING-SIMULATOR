@@ -66,12 +66,42 @@ function warp(x,y,limit,radius,from,to){
  }
  return {x:x*(to/from),y:y*(to/from)};
 }
-const fromMetric=(x,y)=>warp(x,y,z=>z.outer,warpRadius,1,horizontalScale);
-const toMetric=(x,y)=>warp(x,y,z=>z.outer*horizontalScale,unwarpRadius,horizontalScale,1);
+// Lyø and Avernakø grow inland, away from their harbours, so that their towns
+// in full size have an island round them. Below `top` (game metres) a place
+// moves south by up to (k-1) times its depth below that line, as far as
+// `depth`; over the next `tail` metres the water gives the room back. It fades
+// out over `ramp` metres beside x0..x1, and x never changes, so that harbours,
+// marks, routes and courses stay where they are.
+const growths=[
+ {id:'lyo',x0:-1840,x1:-1290,ramp:200,top:-1200,depth:500,k:2,tail:1000},
+ {id:'avernako',x0:170,x1:520,ramp:150,top:-1550,depth:550,k:1.7,tail:1000}
+];
+const EASE=60;
+function grow(x,y,back){
+ for(const z of growths){
+  const d=z.top-y;
+  if(d<=0||d>=z.depth+z.tail||x<=z.x0-z.ramp||x>=z.x1+z.ramp)continue;
+  const t=x<z.x0?(x-z.x0+z.ramp)/z.ramp:x>z.x1?(z.x1+z.ramp-x)/z.ramp:1,a=t*t*(3-2*t)*(z.k-1);
+  const full=a*(z.depth-EASE/2);let n;
+  if(!back)n=d+(d<EASE?a*d*d/(2*EASE):d<z.depth?a*(d-EASE/2):full*(1-(d-z.depth)/z.tail));
+  else if(d<EASE+a*EASE/2)n=2*d/(1+Math.sqrt(1+2*a*d/EASE));
+  else if(d<z.depth+full)n=(d+a*EASE/2)/(1+a);
+  else n=(d-full*(1+z.depth/z.tail))/(1-full/z.tail);
+  return {x,y:z.top-n};
+ }
+ return {x,y};
+}
+const fromMetric=(x,y)=>{const p=warp(x,y,z=>z.outer,warpRadius,1,horizontalScale);return grow(p.x,p.y,false);};
+const toMetric=(x,y)=>{const p=grow(x,y,true);return warp(p.x,p.y,z=>z.outer*horizontalScale,unwarpRadius,horizontalScale,1);};
 const fromLatLon=(lat,lon)=>fromMetric((lon-origin.lon)*metresPerDegree.east,(lat-origin.lat)*metresPerDegree.north);
 const mapBounds=box=>({minX:box.minX*horizontalScale,maxX:box.maxX*horizontalScale,
  minY:box.minY*horizontalScale,maxY:box.maxY*horizontalScale});
 const mapPoints=points=>points.map(([x,y])=>fromMetric(x,y));
+// A grown island's long edges are cut up first, so that they bend with it.
+const bent=(points,id)=>!growths.some(z=>z.id===id)?points:points.flatMap(([x,y],i)=>{
+ const [u,v]=points[(i+1)%points.length],n=Math.max(1,Math.ceil(Math.hypot(u-x,v-y)*horizontalScale/25));
+ return Array.from({length:n},(_,k)=>[x+(u-x)*k/n,y+(v-y)*k/n]);
+});
 const harbours=zones.map(z=>({id:z.id,x:z.x*horizontalScale,y:z.y*horizontalScale,
  radius:z.inner,outer:z.outer*horizontalScale,deck:z.deck,depth:z.depth}));
 // The canal through Faaborg runs on under Kanalvej to the channel that comes in
@@ -109,8 +139,8 @@ function cutCanal(list){
 }
 const landsCut=cutCanal(lands);
 g.ArchipelagoData={
- version:'faaborg-harbours-1',quarterVersion:'faaborg-quarter-1',horizontalScale,origin,fromMetric,toMetric,fromLatLon,harbours,
- lands:landsCut.map(l=>({...l,points:mapPoints(l.points),chartCoast:l.chartCoast&&mapPoints(l.chartCoast),whole:l.whole&&{...l.whole,points:mapPoints(l.whole.points)}})),
+ version:'faaborg-harbours-1',quarterVersion:'faaborg-quarter-1',horizontalScale,origin,growths,grown:(x,y)=>grow(x,y,false),fromMetric,toMetric,fromLatLon,harbours,
+ lands:landsCut.map(l=>({...l,points:mapPoints(bent(l.points,l.id)),chartCoast:l.chartCoast&&mapPoints(l.chartCoast),whole:l.whole&&{...l.whole,points:mapPoints(l.whole.points)}})),
  roads:roads.map(r=>({...r,points:mapPoints(r.points)})),
  landmarks:landmarks.map(mark=>({...mark,...fromMetric(mark.x,mark.y)})),
  bounds:mapBounds(bounds),fieldBounds:mapBounds(fieldBounds),spawn:fromMetric(0,0),windTrial:fromMetric(-1150,-2273)

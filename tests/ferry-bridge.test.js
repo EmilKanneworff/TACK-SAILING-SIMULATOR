@@ -118,7 +118,7 @@ test('the lever runs smoothly in per cent, and the brake brings her to rest by h
 
 test('the ferry starts made fast in Faaborg, in a chosen harbour at its quay, and elsewhere where she is put', async ({ page }) => {
   // A place saved for the sailing boats is not hers.
-  await page.addInitScript(() => localStorage.setItem('fri-vind.settings.v3', JSON.stringify({ personal: { startLocation: { x: -1500, y: -1800, mapVersion: '' } } })));
+  await page.addInitScript(() => localStorage.setItem('fri-vind.settings.v3', JSON.stringify({ personal: { startLocation: { x: -1500, y: -2420, mapVersion: '' } } })));
   await page.goto('http://127.0.0.1:34177');
   await page.waitForFunction(() => window.SAILING_GAME);
   await page.evaluate(() => { const pick = document.getElementById('introBoat'); pick.value = 'ferry'; pick.onchange(); });
@@ -145,7 +145,7 @@ test('the ferry starts made fast in Faaborg, in a chosen harbour at its quay, an
   await page.waitForFunction(() => SAILING_GAME.state.motor);
   const free = await place();
   expect(free.moored).toBe(null);
-  expect(Math.hypot(free.x + 1500, free.y + 1800)).toBeLessThan(120);
+  expect(Math.hypot(free.x + 1500, free.y + 2420)).toBeLessThan(120);
   // Picking the ferry again brings her back to Faaborg.
   await page.evaluate(() => { document.querySelector('[data-boat="laser"]').click(); document.querySelector('[data-boat="ferry"]').click(); });
   expect((await place()).moored).toBe('faaborg-havn');

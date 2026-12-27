@@ -594,7 +594,7 @@ test('manual rudder can hold a run and deep broad reaches while each rig builds 
   for (const boat of ['laser', 'dinghy', 'yacht', 'ac75', 'ac72']) {
     const traces = [0, 16, -16].map(heading => {
       const theta = heading * P.DEG;
-      const s = createBoat(boat, { x: -1500, y: -1800, theta, sheet: .04, crewPose: 1,
+      const s = createBoat(boat, { x: -1500, y: -2420, theta, sheet: .04, crewPose: 1,
         // The other tack is a mirror image only with the crew on the other side.
         crewSide: heading > 0 ? 1 : -1,
         vx: .55 * Math.cos(theta), vy: .55 * Math.sin(theta) }, field);

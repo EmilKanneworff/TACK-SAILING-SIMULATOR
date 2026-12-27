@@ -2,9 +2,8 @@
 // node scripts/extract-island-towns.cjs lyo.json avernako.json
 // Overpass JSON ("out body geom") of the buildings on each island. Writes
 // assets/island-towns.js: the houses of Lyø By and of the village on Avernakø
-// in full size and true layout, set down round the village's place on the
-// quarter-scale map. The map itself is not changed, so the island is large
-// beside its village; coast, harbours and courses stay where they are.
+// in full size and true layout, on the islands that assets/archipelago.js
+// lets grow inland from their harbours.
 const fs=require('node:fs'),path=require('node:path');
 const root=path.resolve(__dirname,'..'),files=process.argv.slice(2);
 const at=name=>path.join(root,'assets',name+'.js');
@@ -15,14 +14,12 @@ const metric=p=>[(p.lon-origin.lon)*63703.5624,(p.lat-origin.lat)*111325];
 const {wings,segmentsOf}=require('./footprints.cjs')(metric);
 const hash=n=>{const a=Math.sin(n*127.1+311.7)*43758.5453;return a-Math.floor(a);};
 const layers=files.map(f=>JSON.parse(fs.readFileSync(f,'utf8')).elements);
-// The middle of each village in metres from the map origin and its reach. The
-// village on Avernakø is set down `shift` further inland, where the narrow
-// island has room for it.
-const VILLAGES=[{id:'lyo-by',x:-5445,y:-5480,radius:300,shift:[0,0]},{id:'avernako-by',x:1075,y:-6633,radius:220,shift:[-20,-140]}];
-// The houses: [id, wall, roof, eaves dm, angle, x, y, width, depth, ...]
+// The middle of each village in metres from the map origin, its reach, and
+// its place in the game: `at`, inland of its harbour on the grown island.
+const VILLAGES=[{id:'lyo-by',x:-5445,y:-5480,radius:300,at:[-1399,-1723]},{id:'avernako-by',x:1075,y:-6633,radius:300,at:[311,-2050]}];
 const towns=[];
 for(const [i,village] of VILLAGES.entries()){
- const houses=[],at=map.fromMetric(village.x,village.y),c={x:at.x+village.shift[0],y:at.y+village.shift[1]};
+ const houses=[],c={x:village.at[0],y:village.at[1]};
  // Full size: a metre in the village is a metre in the game.
  const place=([x,y])=>[c.x+x-village.x,c.y+y-village.y];
  for(const e of layers[i]){
