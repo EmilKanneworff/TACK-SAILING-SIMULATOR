@@ -5,6 +5,13 @@ const limit=(x,a=0,b=1)=>Math.max(a,Math.min(b,x));
 const smooth=(a,b,x)=>{const t=limit((x-a)/(b-a));return t*t*(3-2*t);};
 const mix=(a,b,t)=>a+(b-a)*t;
 const MAX_WAVES=34,MAX_WINDOWS=12;
+// Displacement-length ratio, volume over (waterline/10)³, from a light racer to a
+// heavy workboat, and the share of the speed head the dead water behind such a
+// broad, deep transom gives back as it closes in: most of it.
+const HEAVY_FROM=4,HEAVY_FULL=12,HEAVY_HEAD=.8;
+// The crest behind a transom that is running dry stands about as high as the
+// transom was deep.
+const ROOSTER=1;
 // Where along the hull (share of her length from the middle) a sideways slide
 // is felt, from how fast (m/s) it starts to show and is at its full, and the
 // share of the head v²/2g that stands up against the side (estimates).
@@ -410,10 +417,53 @@ class HullWater {
     return Math.min(height,.045*wavelength,.42);
   }
 
-  settleWave(fx,time,height){
+  settleWave(fx,time,way,height){
     // The wave system answers over a second or two, not to each surge.
     const dt=limit(time-(fx.settledAt??time),0,.25);fx.settledAt=time;
+    fx.waveSpeed=fx.waveSpeed==null?way:mix(fx.waveSpeed,way,1-Math.exp(-dt/1.4));
     fx.waveHeight=fx.waveHeight==null?height:mix(fx.waveHeight,height,1-Math.exp(-dt/.6));
+  }
+
+  // Right behind a stern the water closing in heaps up in the stern wave
+  // proper, too close to the hull for the water's field to carry it. The long
+  // wake itself is in that field (simulation/boat-water.js).
+  sternHeap(fx,centre,push){
+    const {actor,state:s}=fx,model=actor.model,length=model.length,beam=model.hullBeam??model.beam;
+    const offsets=actor.isCat?model.hullOffsets:[0],waterline=model.referenceWaterline??length*.91;
+    const segments=this.scene.graphicsProfile?.waterSegments||144;
+    const visible=(x,y,k)=>{
+      // The water grid opens out with distance. Drop waves it cannot carry.
+      const r=Math.hypot(x-centre.x,y-centre.y),step=Math.max(.33+.045*Math.max(0,r-14),2*Math.PI*r/segments);
+      return 1-smooth(.24,.44,step*k/(2*Math.PI));
+    };
+    const {fx:forwardX,fy:forwardY}=this.scene.P.axes(s.theta);
+    const p={x:s.x,y:s.y,forwardX,forwardY,speed:fx.waveSpeed??0,height:fx.waveHeight??0,planing:fx.planing??0,driftX:s.waterX||0,driftY:s.waterY||0};
+    for(const offset of offsets){
+      // Right behind a stern that runs near hull speed the two sides meet again
+      // and heap up in the stern wave proper.
+      // A heavy, full hull that sits deep drags the water round her stern at a
+      // walk already: the flow closes in behind her and rises by a share of its
+      // speed head, the more the heavier she is for her length.
+      const f0=p.speed/Math.sqrt(G*waterline),lifted=1-Math.min(1,p.planing*3);
+      const heaviness=fx.heaviness??0,heavy=smooth(HEAVY_FROM,HEAVY_FULL,heaviness)*Math.sqrt(Math.max(1,heaviness/HEAVY_FULL)),draft=model.draft??model.hullDepth*.55;
+      const closing=Math.min(HEAVY_HEAD*heavy*p.speed*p.speed/(2*G),Math.max(.3*draft,fx.sternDepth??0))*smooth(.06,.16,f0)*(1-smooth(.55,.85,f0));
+      // A transom deep in the water at speed leaves a hole that closes in a high
+      // crest close behind her, highest as the transom first runs dry, at a
+      // transom Froude number of two to three. Further on it lengthens and lies
+      // down flat, as she gets up on the plane.
+      const transomDepth=fx.sternDepth??0,fT=p.speed/Math.sqrt(G*Math.max(.02,transomDepth));
+      const rooster=actor.isMotor?ROOSTER*transomDepth*smooth(1.2,2.6,fT)*(1-smooth(4,6.5,fT)):0;
+      const heap=Math.max(Math.max(p.height*.95*smooth(.20,.36,f0)*(1-smooth(.55,.85,f0)),closing)*lifted,rooster)
+        // It stands only as long as the hull drives it, and falls with the speed.
+        *limit(Math.hypot(fx.state.vx-p.driftX,fx.state.vy-p.driftY)/Math.max(.3,p.speed));
+      fx.sternHeap=null;
+      if(heap>.006){
+        const long=Math.min(2*Math.PI*p.speed*p.speed/G,length)*.62,k=2*Math.PI/long,start=-length*.5-long*.42,at={x:p.x+start*p.forwardX+offset*p.forwardY,y:p.y+start*p.forwardY-offset*p.forwardX};
+        push({...at,dirX:p.forwardX,dirY:p.forwardY,amplitude:heap,len:long*.72,width:beam*.72,phase:0},k*p.forwardX,k*p.forwardY,.0001);
+        // A crest steeper than about one in seven of its length tumbles over.
+        fx.sternHeap={...at,dirX:p.forwardX,dirY:p.forwardY,height:heap,long,width:beam*.72,white:smooth(.10,.16,2*heap/long)*smooth(.13,.30,f0)};
+      }
+    }
   }
 
   transomHollow(p,beam){return 3*beam*Math.cbrt((p.speed/Math.sqrt(G*beam))**2);}
@@ -442,7 +492,11 @@ class HullWater {
     const planing=limit((s.forces?.planingLift||0)/(model.mass*9.81));
     const flightWet=actor.isFoiler?limit((s.foiling?.hullWetFraction??s.hydro?.hullWetFraction??1)*4.6):1;
     fx.planing=planing;
-    this.settleWave(fx,s.time,makingWake?this.waveMaking(s,model,way,planing,density,flightWet):0);
+    // How heavy she is for her length, with what she carries. Lifting on the
+    // plane does not make her lighter, and a swell does not make her heavier.
+    {const line=(model.referenceWaterline??model.length*.91)/10,load=Math.max(model.mass/density,s.hydro?.submergedVolume??0)/(line*line*line);
+     fx.heaviness=fx.heaviness==null?load:mix(fx.heaviness,load,1-Math.exp(-dt/1.5));}
+    this.settleWave(fx,s.time,way,makingWake?this.waveMaking(s,model,way,planing,density,flightWet):0);
     const height=fx.waveHeight,transom=planing>.04?this.transomHollow({speed:way},beam)*Math.min(1,planing*3):0;
     const probe=(x,z,y,joint)=>P.waterContact(s,{x,y,z},env,joint);
     // Resolve the initial orbital motion on the time scale of the dominant sea.
@@ -477,6 +531,8 @@ class HullWater {
       const sternZ=span*(weights[2]-weights[1])/Math.max(.01,weights[0]+weights[1]+weights[2]);
       const sternHit=probe(sternX,offset+sternZ,actor.bottomAt(sternX,sternZ));
       const stern=append('stern'+index,'stern',sternHit,Math.sign(sternHit.point.z-offset),.13,wetHull);
+      // The water closing behind the transom fills the hole she leaves, and rises no higher than that is deep.
+      if(index===0)fx.sternDepth=Math.max(0,sternHit.depth);
       const bow=append('bow'+index,'bow',probe(bowX,offset,actor.bottomAt(bowX,0)),0,.15,wetHull*(1-.49*planing));
       if(local)bow.impact=Math.max(bow.impact,smooth(.45,1.6,bow.closing)*bow.entry*.95);
       const shoulders=[],middle=probe(0,offset,actor.bottomAt(0,0));
@@ -731,6 +787,7 @@ class HullWater {
         const own=fx.packets.filter(p=>!p.shove).slice(0,fx.local?(fx.actor.isCat?6:4):1);
         for(const p of fx.local?[...own,...fx.packets.filter(p=>p.shove)]:own)push(p,0,0,p.heap?.0001:0);
       }
+      this.sternHeap(fx,s,push);
       for(const p of fx.windows){
         if(windows===MAX_WINDOWS||camera.position.y>=47)break;
         contactWindows.value[windows++].set(p.x,-p.y,p.radius,p.strength);

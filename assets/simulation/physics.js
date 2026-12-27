@@ -110,7 +110,10 @@ const DEFAULT_ENV=Object.freeze({speed:5,direction:0,gusts:.20,waves:.35,autoBal
     const older=clamp(Math.cbrt(height/Math.max(.01,own)),.80,1.45),young=chop-DEFAULT_CHOP;
     const wanted=older*(young<0?1+.30*(young/-DEFAULT_CHOP)**1.4:1-.22*young/(1-DEFAULT_CHOP));
     // No wave in these waters is much over sixty metres from crest to crest.
-    const natural=SEA.periodOf(height),period=Math.max(1.15,Math.min(natural*wanted,SEA.LONGEST)),age=period/natural;
+    // However short the chop slider asks for, the sea is no steeper than a wind
+    // can raise it, H = .06 wavelengths. Steeper waves would have broken. More
+    // chop than the wind gives therefore adds only short waves on top.
+    const natural=SEA.periodOf(height),period=Math.max(1.15,3.27*Math.sqrt(height),Math.min(natural*wanted,SEA.LONGEST)),age=period/natural;
     const spread=.28+.72*smooth(0,DEFAULT_CHOP,chop),tail=young<0?(chop/DEFAULT_CHOP)**1.3:1+1.1*young/(1-DEFAULT_CHOP);
     const seeded=root.SailingWind.seedPhase(env.windSeed)-root.SailingWind.seedPhase(root.SailingWind.CONFIG.seed);
     return {angle:wrap((BASE_WAVE_DIRECTION-incoming)*DEG),windAngle:wrap((BASE_WAVE_DIRECTION-wind)*DEG),coupled:false,

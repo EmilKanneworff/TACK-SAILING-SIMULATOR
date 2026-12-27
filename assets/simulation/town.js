@@ -59,14 +59,20 @@ const STANDING={
  [8.99,227.85,-0.24,2.14,0.9],[7.76,222.9,2.9,2.14,0.9],[6.52,217.95,-0.24,2.14,0.9],[19.5,43.9,-0.88,2.14,0.9],[13.62,39,-0.88,2.14,0.9],[110.63,-40.55,2.36,2.14,0.9],[137.62,-121,-0.88,2.14,0.9],
  [-90.64,228.17,-0.59,2.14,0.9],[-15.36,36.81,-0.45,2.14,0.9],[-17.75,32.19,-0.45,2.14,0.9],[-18.94,29.88,-0.45,2.14,0.9],[-20.13,27.57,-0.45,2.14,0.9],[-22.52,22.95,-0.45,2.14,0.9],[4.15,129.44,0.73,2.14,0.9],
  [5.84,127.46,0.73,2.14,0.9],[7.52,125.48,0.73,2.14,0.9],[9.21,123.5,0.73,2.14,0.9],[10.89,121.52,0.73,2.14,0.9],[12.58,119.54,0.73,2.14,0.9],[15.95,115.59,0.73,2.14,0.9],[17.64,113.61,0.73,2.14,0.9],
- [-7.2,31,0.4,0.85,0.35],[-11,25,0.4,0.85,0.35],[-2.6,17,0.4,0.85,0.35],[20,98,-0.8,0.85,0.35],[9,113,-0.8,0.85,0.35],[-9,132,-0.8,0.85,0.35],[-124,166,0.7,0.85,0.35],[-118,158,0.7,0.85,0.35],[35.3,93.4,0.5,1.7,0.75],
- [42.6,87,0.5,1.7,0.75],[25,-73.1,0.7,3,1.2],[30.8,-77.5,0.7,3,1.2],[16,-80,0.7,3,1.2],[-177,20,0.1,3,1.2],[-177,16.5,0.1,3,1.2],[27,100,0.4,0.35,0.38],[-2,121,0.4,0.35,0.38],[-20,40,0.4,0.35,0.38],
- [-136,104,0.4,0.35,0.38],[-131,172,0,1.7,1.1],[-120,160,0,1.7,1.1],[-15,44,-0.45,2,0.85]
+ [32.5,29.7,-0.8,2.14,0.9],[25.4,23.6,-0.8,2.14,0.9],[22.3,20,-0.8,2.14,0.9],[17.7,42.1,-0.84,2.14,0.9],[15.6,40.4,-0.84,2.14,0.9],[11.9,37.1,-0.84,2.14,0.9],[10,35.3,-0.84,2.14,0.9],[-7.2,31,0.4,0.85,0.35],
+ [-11,25,0.4,0.85,0.35],[-2.6,17,0.4,0.85,0.35],[20,98,-0.8,0.85,0.35],[9,113,-0.8,0.85,0.35],[-9,132,-0.8,0.85,0.35],[-124,166,0.7,0.85,0.35],[-118,158,0.7,0.85,0.35],[35.3,93.4,0.5,1.7,0.75],[42.6,87,0.5,1.7,0.75],
+ [25,-73.1,0.7,3,1.2],[30.8,-77.5,0.7,3,1.2],[16,-80,0.7,3,1.2],[-177,20,0.1,3,1.2],[-177,16.5,0.1,3,1.2],[27,100,0.4,0.35,0.38],[-2,121,0.4,0.35,0.38],[-20,40,0.4,0.35,0.38],[-136,104,0.4,0.35,0.38],
+ [-131,172,0,1.7,1.1],[-120,160,0,1.7,1.1],[-15,44,-0.45,2,0.85]
  ]
 };
 // Kanalvej 17 stands closer to its real outline than the four boxes of the map.
 const KANALVEJ=376425858,S=Math.SQRT1_2,WORKSHOP=[[12.8,25.35,-8.42,-4.45],[16.1,32.05,-4.45,3.2],[23.45,35.15,3,12.85],[23.45,33.55,12.8,14.45],[20.5,23.5,3.5,7.7]]
  .map(([a,b,c,d])=>{const u=(a+b)/2,v=(c+d)/2;return [64.7+(u+v)*S,-10.96+(v-u)*S,-Math.PI/4,(b-a)/2,(d-c)/2];});
+// Kanalvej 12-16: the two timber houses with their stairs, the deck wall with
+// the letter boxes, the hedge and what stands by the front door. u and v as in
+// assets/kanalvej16.js, measured from the canal end of number 16.
+const TIMBER=[376425860,376425861],WALK=[[0,16.7,-5.1,7.25,9.8],[0,16.15,-7.1,-5.1,4],[0,16.7,7.25,9.15,6],[0,10.6,16.4,28.8,9.8],[0,10.6,14.8,16.4,6],
+ [15.05,15.45,8.3,16.8],[19.85,21.15,-6.9,11.1],[9.55,11.75,-8.35,-7.3]].map(([a,b,c,d,roof])=>{const u=(a+b)/2-8.35,v=(c+d)/2;return [[35.9-.722*u+.690*v,19.4-.692*u-.724*v,Math.atan2(-.692,-.722),(b-a)/2,(d-c)/2],roof||0];});
 /* The way down to the water with a boat behind the car: from the upper town,
  * through the old streets, down the hill to the harbour and along Kanalvej to
  * the slipway. The corners are taken wide, as one does with a trailer. */
@@ -79,8 +85,8 @@ function survey(){
  // Boxes and poles are filed by the squares they touch, with room for the car.
  const box=([x,y,a,l,w],roof=0)=>file(cells,x,y,Math.hypot(l,w)+9,{x,y,c:Math.cos(a),s:Math.sin(a),l,w,r:Math.hypot(l,w),roof});
  // Houses know how high their ridge is, so that a camera can keep clear of them.
- for(const [id,,,eaves,angle,...parts] of [...P.buildings,...P.town])if(id!==KANALVEJ)for(let k=0;k<parts.length;k+=4)box([parts[k],parts[k+1],angle,parts[k+2]/2,parts[k+3]/2],eaves+.42*Math.min(parts[k+2],parts[k+3]));
- for(const q of WORKSHOP)box(q,5.4);for(const q of STANDING.things)box(q);
+ for(const [id,,,eaves,angle,...parts] of [...P.buildings,...P.town])if(id!==KANALVEJ&&!TIMBER.includes(id))for(let k=0;k<parts.length;k+=4)box([parts[k],parts[k+1],angle,parts[k+2]/2,parts[k+3]/2],eaves+.42*Math.min(parts[k+2],parts[k+3]));
+ for(const q of WORKSHOP)box(q,5.4);for(const [q,high] of WALK)box(q,high);for(const q of STANDING.things)box(q);
  for(const [x,y,r] of STANDING.poles)file(cells,x,y,r+9,{x,y,r,pole:true});
  for(const [width,...p] of P.roads)for(let k=2;k<p.length;k+=2){
   const [a,b,u,v]=[p[k-2],p[k-1],p[k],p[k+1]],len=Math.hypot(u-a,v-b),n=Math.max(1,Math.ceil(len/12));
