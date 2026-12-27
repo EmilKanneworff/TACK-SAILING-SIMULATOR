@@ -183,6 +183,13 @@
    }
    landmarks.push({group,parts:[main,trim],port,select});
   }
+  // The towns behind the island harbours, built on the first approach.
+  const villages=(g.IslandTowns||[]).map(town=>{
+   const group=new T.Group();group.name=town.id;group.visible=false;scene.coast.add(group);
+   const spots=town.houses.map(h=>[h[5],h[6]]),xs=spots.map(p=>p[0]),ys=spots.map(p=>p[1]);
+   const x=(Math.min(...xs)+Math.max(...xs))/2,y=(Math.min(...ys)+Math.max(...ys))/2;
+   return {town,group,x,y,radius:Math.max(...spots.map(p=>Math.hypot(p[0]-x,p[1]-y))),built:null};
+  });
   // Beacons ashore stand still: black posts with their topmarks.
   if(shoreMarks.length){
    const posts=batch(scene.coast,unit,shoreMarks.length*2,'Båker på land');
@@ -238,6 +245,15 @@
      group.visible=distance<(simple?265:510);
      if(distance<(simple?75:140))select(s.x,s.y,simple);else parts[1].visible=false;
     }
+    for(const village of villages){
+     const away=Math.hypot(village.x-s.x,village.y-s.y)-village.radius,{group}=village;
+     group.visible=away<(simple?520:900);
+     if(!group.visible)continue;
+     if(!village.built){village.built=g.TackHarbourModel.village(T,village.town);group.add(village.built.solid);}
+     const close=!simple&&away<90;
+     if(close&&!village.detail)group.add(village.detail=village.built.small());
+     if(village.detail)village.detail.visible=close;
+    }
     for(const m of marks){
      const d=(s.x-m[1])**2+(s.y-m[2])**2;
      if(d<(simple?245:420)**2)near.push({m,d});
@@ -277,7 +293,7 @@
     if(mesh.visible){mesh.instanceMatrix.needsUpdate=true;mesh.instanceColor.needsUpdate=true;}
    }
   }
-  return {update,landmarks,cylinders,tops,near};
+  return {update,landmarks,villages,cylinders,tops,near};
  }
  g.TackHarbours={draw,makeScene};
 })(globalThis);

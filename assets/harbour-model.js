@@ -845,6 +845,16 @@
   const trees=planted;planted=[];
   return {parts,middle,small,streets,trees};
  }
- g.TackHarbourModel={build,FURNITURE,
+ // A town behind a small harbour: its mapped houses in one mesh, and their
+ // small parts in another that is made when first needed.
+ function village(T,town){
+  shared||=atlasMaterial(T);
+  const solid=writer(T),fittings=[],heightAt=(x,y)=>g.SailingWorld.shownHeight(x,y);
+  const later=Object.fromEntries(['face','spar','box'].map(name=>[name,(...a)=>fittings.push(out=>out[name](...a))]));
+  for(const house of town.houses)building(solid,later,house,heightAt,0,0,false);
+  const small=()=>{const out=writer(T);for(const make of fittings)make(out);fittings.length=0;return out.mesh(shared,'Kviste og gavle i '+town.id);};
+  return {solid:solid.mesh(shared,'Huse i '+town.id),small};
+ }
+ g.TackHarbourModel={build,village,FURNITURE,
   record(port){standing=Object.assign([],{cx:port.cx,cy:port.cy});},recorded(){const list=standing;standing=null;return list;}};
 })(globalThis);

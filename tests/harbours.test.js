@@ -171,3 +171,12 @@ test('the few people on the quays stand on firm ground, or sit on something that
     for(const [x,y] of F.bicycles)assert.ok(firm(x,y,.6)&&!house(x,y),`${id} bicycle ${x}, ${y}`);
   }
 });
+
+test('the island villages stand in full size on their own shore',()=>{
+  require('../assets/island-towns')(globalThis);
+  assert.deepEqual(IslandTowns.map(t=>t.id),['lyo-by','avernako-by']);
+  for(const town of IslandTowns){
+    assert.ok(town.houses.length>=40,town.id+' has '+town.houses.length);
+    for(const [id,,,,,x,y] of town.houses)assert.ok(W.sample(x,y).distance<0,id+' stands ashore');
+  }
+});
