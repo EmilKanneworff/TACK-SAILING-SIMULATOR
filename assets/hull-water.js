@@ -273,7 +273,9 @@ class HullWater {
   }
 
   contactHeight(x,y){
-    const hulls=root.SailingWater?.current?.heightAt(x,y)??0;
+    // The drawing fades the hulls' water out at the rim of its grid, and so does this.
+    const water=root.SailingWater?.current;let hulls=water?.heightAt(x,y)??0;
+    if(hulls){const u=x/water.cell-water.i0,v=y/water.cell-water.j0;hulls*=smooth(0,8,Math.min(u,v,127-u,127-v));}
     return hulls+this.packetHeight(x,y);
   }
 

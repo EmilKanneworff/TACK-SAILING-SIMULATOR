@@ -154,6 +154,12 @@ class Field{
  shift(cx,cy){
   const n=this.size;
   for(const a of [this.eta,this.old,this.press,this.u,this.v])slide(a,n,cx,cy);
+  // The outermost cells are never reckoned: what slides into them would stand
+  // there for good.
+  for(const a of [this.eta,this.old,this.u,this.v])for(let j=0;j<n;j++){
+   if(j<R||j>=n-R)a.fill(0,j*n,j*n+n);
+   else{a.fill(0,j*n,j*n+R);a.fill(0,j*n+n-R,j*n+n);}
+  }
   this.total.fill(0);
   const move=box=>{
    if(!box)return null;
