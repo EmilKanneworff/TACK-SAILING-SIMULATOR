@@ -136,5 +136,6 @@ Jeg har søgt på nettet efter en fri optagelse af foil, wire og bovpropel uden 
 - fald og sjækler mod masten (tonerne er målt i en optagelse fra en havn)
 - spil og skralleblok
 - bovpropel, gearkasse og bovport
+- klonket, når en motor går i eller ud af gear, jetskiens skovl over strålen og Mahogniens knitren, når gassen slippes (der blev ikke fundet en fri optagelse af et gearskift, der passede)
 - små dieselmotorer i sejlbådene
 - propel, der slår i overfladen

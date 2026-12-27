@@ -2,7 +2,9 @@
  * own number of revolutions, all turned by one and the same drive. The two
  * nearest the revs shown are mixed, so none is stretched by more than a quarter
  * and the firing tone is always the one that belongs to the number on the panel.
- * The load decides the weight: the same revs sound heavier when she pulls.
+ * The load decides the weight: the same revs sound heavier when she pulls, and
+ * in gear (strain) she is rougher than in neutral. An old V8 crackles and pops
+ * when the throttle is shut on her at speed.
  */
 (function(global){
 'use strict';
@@ -27,7 +29,7 @@ const HEARD={
 // The old V8s in the wooden boat are big, slow and lumpy: a deep burble that
 // stays deep. The RIB's outboards breathe through the hub: thin at the bottom,
 // a dry rasp on top.
- v8:{rest:.25,calm:.2,open:{tone:3.2,bite:10,level:1.12},full:4800,tone:[330,850],quiet:.95,level:.92,roar:.80,heavy:10,bite:2.5,shelf:95,floor:7,rough:[.40,.13],band:[90,260],growl:7},
+ v8:{rest:.25,calm:.2,open:{tone:3.2,bite:10,level:1.12},full:4800,tone:[330,850],quiet:.95,level:.92,roar:.80,heavy:10,bite:2.5,shelf:95,floor:7,rough:[.40,.13],band:[90,260],growl:7,pops:1},
  rib:{rest:1,still:0,open:{tone:3.0,bite:9,level:1.30},full:6200,tone:[620,3600],quiet:.62,level:1.28,roar:.50,heavy:3,bite:5,shelf:150,floor:-4,rough:[.10,.04],band:[320,950]},
  six:{rest:0,open:{tone:1,bite:0,level:1},full:2500,tone:[1350,1350],quiet:.80,level:1.5,roar:.36,heavy:6,bite:1},
  four:{rest:0,open:{tone:1,bite:0,level:1},full:3000,tone:[700,1700],quiet:.60,level:.8,roar:.2,heavy:5,bite:2},
@@ -65,10 +67,20 @@ function wander(ctx){
  for(const v of x)power+=v*v/n;for(let i=0;i<n;i++)x[i]/=Math.sqrt(power);
  b.copyToChannel(x,0);chance.set(ctx,b);return b;
 }
+// Unburnt fuel going off in the pipes: a few short dull cracks to choose from.
+const cracks=new WeakMap();
+function popsOf(ctx){
+ let set=cracks.get(ctx);if(set)return set;
+ let seed=2203;const chance=()=>{seed=(Math.imul(seed,1664525)+1013904223)|0;return (seed>>>0)/4294967295;};
+ set=[118,87,152,101].map(f=>{const rate=22050,b=ctx.createBuffer(1,rate*.12,rate),x=b.getChannelData(0);let low=0;
+  for(let i=0;i<x.length;i++){const t=i/rate;low+=.16*(chance()*2-1-low);x[i]=Math.min(1,t*1500)*(1.5*low*Math.exp(-t*75)+.55*Math.sin(6.2832*f*t)*Math.exp(-t*48));}
+  return b;});
+ cracks.set(ctx,set);return set;
+}
 class EngineVoice{
  // seat: which engine in the boat it is. It starts its loops another place.
  constructor(ctx,out,kind,seat=0){
-  this.ctx=ctx;this.kind=kind;this.seat=seat;this.set=loopsOf(ctx,kind);this.look=HEARD[kind];this.nodes=[];this.sources=[];this.rows=[];this.turn=-1;this.pull=0;
+  this.ctx=ctx;this.kind=kind;this.seat=seat;this.set=loopsOf(ctx,kind);this.look=HEARD[kind];this.nodes=[];this.sources=[];this.rows=[];this.turn=-1;this.pull=0;this.worked=0;this.over=0;this.pop=0;this.seed=6007+seat*389;
   const gain=(to,value=0)=>{const g=ctx.createGain();g.gain.value=value;g.connect(to);this.nodes.push(g);return g;};
   const filter=(type,f,q,to,boost=0)=>{const b=ctx.createBiquadFilter();b.type=type;b.frequency.value=f;b.Q.value=q;b.gain.value=boost;b.connect(to);this.nodes.push(b);return b;};
   this.out=gain(out,1);this.gain=out;
@@ -108,8 +120,11 @@ class EngineVoice{
  }
  // rpm as the panel shows it, load 0..1. volume: how loud this engine is here.
  // exhaust: the share of the pipe's mouth under water. cut: held at the limiter.
- update({rpm,load,volume=1,bright=1,exhaust,cut=false},t,glide=.03){
-  this.fit(t);const look=this.look,k=this.knob,turns=clamp(rpm/look.full,0,1.35);load=clamp(number(load));
+ // strain: 0 in neutral, towards 1 in gear and most astern.
+ update({rpm,load,volume=1,bright=1,exhaust,cut=false,strain=0},t,glide=.03){
+  this.fit(t);const look=this.look,k=this.knob,turns=clamp(rpm/look.full,0,1.35);strain=clamp(number(strain));
+  // The propeller takes hold: even at idle there is something to push.
+  load=clamp(Math.max(number(load),.65*strain));const heavy=strain*(1-.6*clamp(turns));bright*=1-.38*heavy;
   k.rpm.to(Math.max(1,rpm),glide,t);
   const rows=this.rows,last=rows.length-1;
   if(last>=0){
@@ -120,6 +135,7 @@ class EngineVoice{
   // First she draws breath: the throttle opens and the gas goes in before the revs come.
   const more=load-(this.load??load),gone=clamp(t-(this.at??t),0,.2);this.at=t;this.load=load;
   this.pull=Math.min(1,this.pull*Math.exp(-gone/.45)+Math.max(0,more)*.9);if(this.pull<.004)this.pull=0;
+  if(look.pops)this.overrun(rpm,load,gone,volume*(1-.45*clamp(exhaust??look.rest)),t);
   const rest=look.rest,sunk=clamp(exhaust??rest),air=sunk<rest?1-sunk/rest:0,deep=sunk>rest?(sunk-rest)/(1-rest):0,open=look.open;
   volume*=mix(1,open.level,air*mix(look.still??1,1,smooth(.12,.5,turns)))*mix(1,.86,deep);bright*=Math.pow(open.tone,air*(look.calm?mix(1,look.calm,smooth(.15,.6,turns)):1))*mix(1,.62,deep);
   k.muffle.to(14000*Math.pow(mix(300,1300,clamp(turns))/14000,deep),glide*1.3,t);k.limit.to(cut?.42:0,.02,t);
@@ -129,7 +145,19 @@ class EngineVoice{
   k.shelf.to((look.heavy*(load+.6*this.pull)-1)*(1-.8*turns)+(look.floor||0)*smooth(.1,.45,turns)-3*air*open.bite/11,glide*3,t);k.bite.to(look.bite*turns*turns*(.3+.7*load)+open.bite*air*mix(.45,1,smooth(.05,.5,turns)),glide*3,t);
   k.roar.to(look.roar*(.05+load*(.30+.70*turns)+1.3*this.pull)*(1+air*(open.bite/11)*mix(3,.6,clamp(turns*2)))*running*volume,glide*2,t);k.band.to(mix(...(look.band||[210,620]),turns)*(1+.25*this.pull),glide*2,t);
   k.throat?.to(mix(105,320,clamp(turns)),glide*3,t);k.growl?.to(look.growl*(.5+.5*load)*(1-air)*running,glide*3,t);
-  k.sway.to(rpm*.0007,.3,t);k.rough.to(mix(...(look.rough||[.13,.05]),turns),.3,t);
+  k.sway.to(rpm*.0007,.3,t);k.rough.to(mix(...(look.rough||[.13,.05]),turns)*(1+2.6*heavy),.12,t);
+ }
+ // Throttle shut after real work, and the revs still high: she pops for a second
+ // or two, thinner and fainter as the revs come down.
+ overrun(rpm,load,gone,volume,t){
+  this.worked=Math.max(load*smooth(1500,2600,rpm),this.worked*Math.exp(-gone/1.4));
+  if(load<.2&&rpm>1100&&this.worked>.25){this.over=this.worked;this.worked=0;}
+  this.over*=Math.exp(-gone/.9);if(load>.35||this.over<.06){this.over=0;return;}
+  if(t<this.pop)return;
+  const chance=()=>{this.seed=(Math.imul(this.seed,1664525)+1013904223)|0;return (this.seed>>>0)/4294967295;};
+  const source=this.ctx.createBufferSource(),level=this.ctx.createGain(),pops=popsOf(this.ctx);source.buffer=pops[Math.floor(chance()*pops.length)%pops.length];source.playbackRate.value=mix(.8,1.25,chance());
+  level.gain.value=volume*this.over*(.25+.75*chance()**2)*.8;source.connect(level);level.connect(this.out);source.onended=()=>level.disconnect();source.start(t+.001);
+  this.pop=t+mix(.035,.22,chance()**1.5)/Math.max(.3,this.over);
  }
  stop(){for(const s of [...this.sources,...this.rows.map(r=>r.source)])try{s.stop();}catch{}for(const n of [...this.nodes,...this.rows.flatMap(r=>[r.gain,r.rate])])n.disconnect();this.rows=[];}
 }
