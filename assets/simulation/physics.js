@@ -3142,7 +3142,7 @@ function stepOnce(s,controls,inputEnv,dt){
  const engine=c.kind==='motor'?engineRoom(c).forces(s,c,a,{awx:(sail.wind.vx||0)-s.vx,awy:(sail.wind.vy||0)-s.vy},root.SailPhysics,wetEnv,h):null;
  const geared=s.gear?root.SailingGear.load(s,c,a,env,h,engine):engine;
  // The longship's oars: sixty rowers pulling together.
- const motor=c.oars?root.SailingLongship.load(s,c,a,ctrl.oars,h,geared,env):geared;
+ const motor=c.oars?root.SailingLongship.load(s,c,a,ctrl.oars,h,geared,wetEnv):geared;
  const forceF=(motor?.forward??0)+sail.drive+board.forward+rudder.forward+hullF+planingSurge+(mast?.forward??0)+(topside?.forward??0)+(cloth?.forward??0)+(rail?.forward??0);
  const forceR=(motor?.side??0)+sail.sideForce+board.side+rudder.side+hullR+planingSide+(mast?.side??0)+(topside?.side??0)+(cloth?.side??0)+(bottom?.side??0)+(rail?.side??0);
  const damping=clamp(env.motionDamping??1,.35,2),yawDamping=(-c.yawLinearDamping*s.omega-c.yawQuadraticDamping*s.omega*Math.abs(s.omega)-wetRig*c.rigYawDamping*s.omega)*damping;
@@ -3150,6 +3150,9 @@ function stepOnce(s,controls,inputEnv,dt){
  const crewSegments=(s.crewJoints||B.crewPoseAt(s)).segments;
  const inertia={...c.originInertia};
  for(const v of crewSegments)B.addPointInertia(inertia,v.p,v.mass);
+ // Water shipped over the rail is heavy to get moving.
+ const aboard=(s.bilge||0)*c.waterDensity;
+ if(aboard)B.addPointInertia(inertia,{x:0,y:c.cockpit.floorY,z:0},aboard);
  const {roll:inertiaRoll,pitch:inertiaPitch,yaw:inertiaYaw}=inertia;
  let physicalYaw=(motor?.yaw??0)+sail.yawMoment+bMoment.yaw+rMoment.yaw+planingMoment.yaw+resistance.yaw+yawDamping+ground.yaw+hydro.waveYaw+(mast?.yaw??0)+(topside?.yaw??0)+(cloth?.yaw??0)+(bottom?.yaw??0)+(rail?.yaw??0);
  const waterDrive=hydro.waveFx*a.fx+hydro.waveFy*a.fy,waterSide=hydro.waveFx*a.rx+hydro.waveFy*a.ry;
@@ -3206,7 +3209,7 @@ function stepOnce(s,controls,inputEnv,dt){
  if(waterInertia)waterInertia.yawDamping=bladeYawDamping(c,hydro.cg,[[blades.board,board],[blades.rudder,rudder]]);
  // A rider who falls off or climbs back is moved in one step. That is no jump on her.
  const settled=s.motor?.rider&&s.motor.notice?crewSegments:beforeCrew;
- integrateMass(s,h,c.mass,hydro.cg,inertia,force,{roll:rollMoment,pitch:pitchMoment,yaw:yawMoment},waterInertia,balance,
+ integrateMass(s,h,c.mass+aboard,hydro.cg,inertia,force,{roll:rollMoment,pitch:pitchMoment,yaw:yawMoment},waterInertia,balance,
   // Cloth pulls on the boat with its boom's inertia already counted.
   {points:crewSegments,before:settled,oldBoomRate,boomInertia:net?0:c.boomInertia});
  root.SailingContact?.move(s,c,h);
