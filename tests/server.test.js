@@ -206,6 +206,22 @@ test('a skiff brings her gennaker, and the sailor may turn the help with the bal
   post(sailor,input(session,4,{gear:{balance:'nej'}}));assert.match((await next(sailor,'error')).message,/Ugyldigt/);
 });
 
+test('a longship puts out her oars and the others see them pull',async t=>{
+  const {open}=await service(t);
+  const host=await open(),h=await create(host,'Vært',{speed:3,direction:0,waveHeight:0,chop:0,gusts:0});
+  const rower=await open();post(rower,{type:'join',code:h.code,name:'Roer',boat:'longship'});const w=await next(rower,'joined'),{session}=h;
+  post(host,{type:'start',session});
+  await next(rower,'snapshot',m=>m.state.boats[w.id].time>.05);
+  // The game sends its orders many times a second; a quiet player is stopped.
+  let sequence=0;const row=()=>post(rower,input(session,++sequence,{gear:{engine:.6},rig:{mainDown:true}}));
+  row();const pull=setInterval(row,200);t.after(()=>clearInterval(pull));
+  // The host sees the oars out and the stroke going round, not only the boat moving.
+  const seen=(await next(host,'snapshot',m=>m.state.acks[w.id]>=1&&m.state.boats[w.id].oars?.out>.5&&m.state.boats[w.id].oars.rate>5)).state.boats[w.id];
+  clearInterval(pull);
+  assert.equal(seen.boatId,'longship');assert.ok(Number.isFinite(seen.oars.phase));assert.equal(seen.gear.oars.order,.6);
+  post(rower,input(session,sequence+1,{gear:{engine:2}}));assert.match((await next(rower,'error')).message,/Ugyldigt/);
+});
+
 test('a new map needs no new relay, only the same map for all aboard',async t=>{
   const {open}=await service(t,{TACK_LIVE_AUTHORITY:'browser'});
   const host=await open();
