@@ -1,5 +1,5 @@
 /* Draws sails, mast and boom from the nets of cloth the physics moves: the Laser's
- * sail, and the Racer's mainsail and jib.
+ * sail, and the mainsail and jib of the Racer and the cruiser.
  * Nothing here is made up along the way: a fold, a bent mast or a lifted boom on
  * screen is a fold, a bend or a lift in the net. Low quality draws the same net
  * with a coarser surface. */
@@ -204,8 +204,8 @@ class SailView{
  stayAt(v,to=this.scene.V(0,0,0)){
   const {front}=this,m=this.scene.model;
   if(!front.net.away&&front.net.net.tall===1)return front.at(0,v,to);
-  const top=this.mastAt(m.jibHeadY),x=top.x+m.jibHeadX-m.mastX;
-  return to.set(m.jibTackX+(x-m.jibTackX)*v,m.jibTackY+(top.y-m.jibTackY)*v,top.z*v);
+  const top=this.mastAt(m.jibHeadY),x=top.x+m.jibHeadX-m.mastX,low=front.cut.y;
+  return to.set(m.jibTackX+(x-m.jibTackX)*v,low+(top.y-low)*v,top.z*v);
  }
  // The two sheets of the jib: from the clew to the car they run through, and on to
  // the winch. The one to windward lies slack round the front of the mast.

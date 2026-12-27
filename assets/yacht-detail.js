@@ -427,9 +427,9 @@
     }
     position.needsUpdate=true;
     // Mainsheet from the boom to the traveller and back.
-    const cos=Math.cos(s.boom),sin=Math.sin(s.boom),boomY=scene.rig.boomY,hang=d=>V(m.mastX-cos*d,boomY-.16,sin*d),car=shape.roof(SHEET_X,0)+.20,z=scene.travellerZ||0;
+    const cos=Math.cos(s.boom),sin=Math.sin(s.boom),boomY=scene.rig.boomY,cloth=scene.clothView(false),hang=d=>cloth?cloth.boomAt(d,.16):V(m.mastX-cos*d,boomY-.16,sin*d),car=shape.roof(SHEET_X,0)+.20,z=scene.travellerZ||0;
     scene.updateLine(scene.mainSheet,[hang(2.04),V(SHEET_X,car,z+.05),hang(2.24),V(SHEET_X,car,z-.05)]);
-    scene.updateLine(scene.vang,[V(m.mastX-.10,y.foot+.10,0),V(m.mastX-cos*1.55,boomY-.06,sin*1.55)]);
+    scene.updateLine(scene.vang,[V(m.mastX-.10,y.foot+.10,0),cloth?cloth.boomAt(1.55,.06):V(m.mastX-cos*1.55,boomY-.06,sin*1.55)]);
     const top=scene.foilerMastPoint(scene.rig.mastTop,s),quarter=BULKHEAD+.06,out=shape.beam(quarter)-.12;
     scene.updateLine(scene.backstay,[V(quarter,D,-out),top,V(quarter,D,out)]);
     if(scene.jibSheets[0].visible){

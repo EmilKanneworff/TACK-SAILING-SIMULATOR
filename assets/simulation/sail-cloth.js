@@ -120,40 +120,58 @@ const RACER_JIB={...SETUP,carry:1,most:35,
  // The end of a jib lies in the fast air round the mainsail, so its flow holds on
  // longer (Gentry, "The Aerodynamics of Sail Interaction", 1971). How much is tuned on the polar.
  grip:.95,stallEdge:.34,stallLoad:.42};
+// Turbåd 43: a cruising mainsail with a small head and a jib with a straight leech,
+// on a stayed mast. What differs from the Racer's is scaled to her larger rig
+// (estimates, then `grip` and the stall numbers tuned to the speed and heel she had).
+const YACHT_MAIN={...RACER_MAIN,
+ cloth:.42,stretch:500e3,cutBend:.12,preBend:.10,cutTwist:2.3*DEG,rake:0,mastTip:10000,mastMass:20,mastDamping:90,
+ tip:.30,            // head over foot, along the chord. A narrower head flogs in the net at 6 m/s.
+ boomSpring:200e3,kicker:[-.6,-.4,.4],sheetTop:[-1,.3],sheetDrop:.9,traveller:.9,sheetEnd:2e6,sheetSpring:400e3,
+ grip:1.35,stallEdge:.30,stallLoad:.31}; // tuned on the polar, heel and helm
+const YACHT_JIB={...RACER_JIB,
+ cloth:.38,stretch:500e3,mastTip:15000,mastMass:8,mastDamping:60,clewMass:1.4,
+ round:0,            // the leech is straight, so her area is the jib area in boats.js
+ foot:.30,           // m that she is set above her tack, clear of the raised bow
+ clear:.30,          // m further aft than on the Racer before the mast stands in her way. Her whole leech is
+                     // behind the front of the mast, and caught there its head stayed aback after a tack.
+ lead:{aft:.35,y:1.18,near:.55,far:1.7,fore:3.6,hard:.15},sheetSpring:140e3,
+ open:13,grip:1.2,stallEdge:.34,stallLoad:.42};
+const CUTS={dinghy:{main:RACER_MAIN,jib:RACER_JIB},yacht:{main:YACHT_MAIN,jib:YACHT_JIB}};
 // What one sail is made of and what it hangs from: `x` and `y` are the lower end of
 // its luff, `psi` the shape the mast or the stay bends in, `drop` how much of
 // that the head follows, and `tall` the height of cloth round each row.
 const cuts=new WeakMap();
 function cutOf(c,name='main'){
  let all=cuts.get(c);if(!all)cuts.set(c,all={});
- return all[name]||(all[name]=name==='jib'?jibCut(c):c.id==='laser'?laserCut(c):mainCut(c));
+ return all[name]||(all[name]=c.id==='laser'?laserCut(c):name==='jib'?jibCut(c,CUTS[c.id].jib):mainCut(c,CUTS[c.id].main));
 }
 const laserCut=c=>({name:'main',S:SETUP,x:c.mastX,y:c.boomY,luff:c.sailLuff,rate:RATE,hold:HOLD,soft:EACH,heights:HEIGHT,psi:bent,drop:1,width:v=>widthOf(c,v),tall:j=>(j?1:.5)*(c.sailLuff/ROWS),
  boom:true,battens:[3,6,9],strut:false,push:1.96,turn:7.9,induced:c.sailInducedCD});
 const spaced=heights=>j=>.5*(heights[j+1]-heights[Math.max(0,j-1)]);
 const SWEEP=.60;      // m that the Racer's spreaders point aft, straight above her chainplates, so the leech of a jib goes clear of them (estimate)
+const SPREADER={yacht:.18}; // m, the cruiser's as they are drawn
 const shroudOf=c=>{
  const deck=c.deckY,spreader=.53*c.mastTop,top=c.jibHeadY,bends=y=>((y-c.boomY)/c.sailLuff)**2;
- return {x:c.mastX,deck,spreader,top,aft:[.60,SWEEP],out:[.43*c.beam,.36*c.beam],follow:[bends(spreader),bends(top)],
+ return {x:c.mastX,deck,spreader,top,aft:[.60,SPREADER[c.id]??SWEEP],out:[.43*c.beam,.36*c.beam],follow:[bends(spreader),bends(top)],
   firm:20e3,most:.03}; // N/m where a row of cloth lies on it, and m that it can be pressed in at once (estimates)
 };
 // A square head: the top row is a batten that slants from the mast out to the
 // corner of the leech, and the last thread hangs it from the halyard.
-function mainCut(c){
- const corner=.95,tip=.32,area=c.mainArea/(c.sailFoot*c.sailLuff),round=(1-tip)/(1-(area-.5*tip*(1-corner))/corner)-1;
+function mainCut(c,S){
+ const corner=.95,tip=S.tip??.32,area=c.mainArea/(c.sailFoot*c.sailLuff),round=(1-tip)/(1-(area-.5*tip*(1-corner))/corner)-1;
  const heights=Float64Array.from({length:ROWS+1},(_,j)=>j===ROWS?1:corner*j/(ROWS-1)),gap=spaced(heights);
- return {name:'main',S:RACER_MAIN,x:c.mastX,y:c.boomY,luff:c.sailLuff,rate:LEAN,hold:3,soft:OTHER,heights,psi:v=>v*v,drop:1,
+ return {name:'main',S,x:c.mastX,y:c.boomY,luff:c.sailLuff,rate:LEAN,hold:3,soft:OTHER,heights,psi:v=>v*v,drop:1,
   width:v=>c.sailFoot*(v<corner?1-(1-tip)*(v/corner)**round:tip*(1-v)/(1-corner)),tall:j=>gap(j)*c.sailLuff,
   // 4.9 kg of mast for every metre (estimate), times the bent shape, and shape and height.
   boom:true,lowers:true,shroud:shroudOf(c),battens:[3,5,7,9,ROWS-1],strut:true,push:4.9*c.sailLuff/3,turn:4.9*c.sailLuff**2/4,induced:c.sailInducedCD*c.mainArea/c.sailArea,span:SPAN(c)};
 }
-function jibCut(c){
- const luff=c.jibHeadY-c.jibTackY,gap=spaced(HEIGHT),S={...RACER_JIB,rake:Math.atan((c.jibTackX-c.jibHeadX)/luff)};
+function jibCut(c,cloth){
+ const luff=c.jibHeadY-c.jibTackY,gap=spaced(HEIGHT),S={...cloth,rake:Math.atan((c.jibTackX-c.jibHeadX)/luff)};
  // ORC's class certificate for the Melges 32 (176M32, 2019) measures the jib from the
  // luff to the leech: 3.53 m at the clew, 2.77, 1.94 and 1.04 m at the quarters. A
  // straight leech would give 2.65, 1.77 and .88 m, and a jib 5 % too small.
- const round=.18;
- return {name:'jib',S,x:c.jibTackX,y:c.jibTackY,luff,rate:LEAN,hold:4,soft:OTHER,heights:HEIGHT,psi:v=>4*v*(1-v),drop:0,width:v=>c.jibFoot*(1-v)*(1+round*v),tall:j=>gap(j)*luff,
+ const round=S.round??.18;
+ return {name:'jib',S,x:c.jibTackX,y:c.jibTackY+(S.foot??0),luff,rate:LEAN,hold:4,soft:OTHER,heights:HEIGHT,psi:v=>4*v*(1-v),drop:0,width:v=>c.jibFoot*(1-v)*(1+round*v),tall:j=>gap(j)*luff,
   boom:false,battens:[3,6,9],strut:false,push:0,turn:0,induced:c.sailInducedCD*c.jibArea/c.sailArea,span:SPAN(c)};
 }
 // The height that her sails spread their wake over, from the induced drag of the whole rig.
@@ -581,7 +599,7 @@ function jibSheet(t,line,h){
 // The leech of a jib reaches in behind the mast. There the mast and the mainsail
 // stand in its way, so cloth can only cross to the other side in front of them.
 function roundMast(t,line,h){
- const {x,px,pz,side,pins,net:{free}}=t,{front,thick,behind}=line,soft=1/(t.cut.S.contact*h*h);
+ const {x,px,pz,side,pins,net:{free}}=t,{thick,behind}=line,front=line.front-(t.cut.S.clear??0),soft=1/(t.cut.S.contact*h*h);
  for(let j=0;j<ROWS;j++)for(let i=2;i<WIDE;i++){
   const k=j*WIDE+i,aft=front-px[k];if(aft<=0)continue;
   if(x[k]>=front)side[k]=pz[k]<0?-1:1;
