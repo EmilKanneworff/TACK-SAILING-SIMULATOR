@@ -19,6 +19,8 @@ function bakeFields() {
   const world = {};
   for (const install of [
     require('../assets/archipelago'),
+    require('../assets/sea-chart'),
+    require('../assets/sea-depth-data'),
     require('../assets/archipelago-relief'),
     require('../assets/simulation/terrain'),
     require('../assets/water-depth'),

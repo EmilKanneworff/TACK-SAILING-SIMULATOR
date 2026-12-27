@@ -397,6 +397,22 @@ const DEFAULT_ENV=Object.freeze({speed:5,direction:0,gusts:.20,waves:.35,autoBal
   // centimetres. Resolve each train once per patch of water at one instant,
   // then follow its phase and depth decay exactly at every cell.
   const PATCH=1.5,ROW=9,EVEN=4;
+  // Under EVEN metres a patch answers for its water only where the bottom is
+  // level across it: a surveyed flat, not a beach that shelves within the patch.
+  // The bottom does not move, so each patch is judged once.
+  const LEVEL=.04,levels=new Map(); // share of the depth that the bottom may differ by at the patch corners
+  function levelBottom(coast,x,y,depth){
+    if(depth>EVEN)return true;
+    if(!(depth>.3))return false;
+    const key=Math.round(x/PATCH)*1048576+Math.round(y/PATCH);let level=levels.get(key);
+    if(level===undefined){
+      level=true;
+      for(const [ox,oy] of [[-1,-1],[1,-1],[-1,1],[1,1]])if(Math.abs(coast.sample(x+ox*PATCH,y+oy*PATCH).depth-depth)>LEVEL*depth){level=false;break;}
+      if(levels.size>50000)levels.clear();
+      levels.set(key,level);
+    }
+    return level;
+  }
   // Plain rows of numbers are copied faster than typed arrays of this size.
   const numbers=length=>{const list=[];while(list.length<length)list.push(.5);return list;};
   const MOST=Math.max(WAVE_COMPONENTS.length,SEA.TRAINS.length),blankRows=numbers(MOST*ROW),blankPhases=numbers(MOST*2);
@@ -491,6 +507,7 @@ const DEFAULT_ENV=Object.freeze({speed:5,direction:0,gusts:.20,waves:.35,autoBal
     patch.x=x;patch.y=y;patch.height=height;patch.dx=dx;patch.dy=dy;patch.round=round;patch.ix=ix;patch.iy=iy;
     patch.short=height-longHeight;patch.shortX=dx-longX;patch.shortY=dy-longY;patch.shortRound=shortRound;
     patch.steepest=steepest;patch.slip=slip;patch.even=null;patch.asked=0;
+    patch.level=depth===Infinity||levelBottom(coast,x,y,depth);
     return patch;
   }
   // The long sea is even over a patch: no train in it is under seven metres.
@@ -688,7 +705,7 @@ const DEFAULT_ENV=Object.freeze({speed:5,direction:0,gusts:.20,waves:.35,autoBal
     // On a shoal the waves change within a patch, and every point counts.
     const height=(x,y,t,field)=>{
       const patch=settled&&t===time?patchAt(x,y,field,prepared):null;
-      return patch?.depth>EVEN?patchHeight(patch,x,y):analyticWaveAt(x,y,t,field,0,true,undefined,prepared);
+      return patch?.level?patchHeight(patch,x,y):analyticWaveAt(x,y,t,field,0,true,undefined,prepared);
     };
     return {
       crest:highestCrest(prepared),
@@ -696,7 +713,7 @@ const DEFAULT_ENV=Object.freeze({speed:5,direction:0,gusts:.20,waves:.35,autoBal
       cell:(x,y,t,field,depth)=>settled&&t===time?settledCell(x,y,field,depth,prepared):analyticWaveAt(x,y,t,field,depth,false,undefined,prepared,true),
       sample:(x,y,t,field,depth)=>{
         const patch=settled&&t===time?patchAt(x,y,field,prepared):null;
-        return patch?.depth>EVEN?settledSample(patch,x,y,depth||0):analyticWaveAt(x,y,t,field,depth,false,undefined,prepared);
+        return patch?.level?settledSample(patch,x,y,depth||0):analyticWaveAt(x,y,t,field,depth,false,undefined,prepared);
       },
       height,
       // Does the water stay at or below this height here? Most dry points of a
@@ -704,7 +721,7 @@ const DEFAULT_ENV=Object.freeze({speed:5,direction:0,gusts:.20,waves:.35,autoBal
       dry:(x,y,t,field,z)=>{
         if(!settled||t!==time)return height(x,y,t,field)<=z;
         const patch=patchAt(x,y,field,prepared);
-        return patch.depth>EVEN?dryPatch(patch,x,y,z):height(x,y,t,field)<=z;
+        return patch.level?dryPatch(patch,x,y,z):height(x,y,t,field)<=z;
       }
     };
   }
@@ -2549,7 +2566,26 @@ function sailorEases(s,c,control,dt){
  if(home&&s.sheet>goal-.002)s.sheetRun=0;
  return true;
 }
+// A help on easy, not physics: the AC75's trimmer never holds the wing in a
+// stall. He eases it until it draws and hauls on toward what the player asked
+// for, kept in `sheetWish` while the sheet itself is further out. Whoever slacks
+// gets the sheet at once, at the usual speed.
+function trimmerHolds(s,c,control,env,dt){
+ const key=control.trimKey||0;
+ if(key<0||s.capsized||s.recovering||(control.difficulty??env.difficulty)!=='easy'||!Number.isFinite(control.sheetTarget)){s.sheetWish=null;return false;}
+ const time=clamp(env.controlRate??1,.35,2)*dt,rate=sheetRateFor(c,1,control.trimFast,'easy');
+ let wish=clamp(control.sheetTarget,0,1);
+ if(key>0){const from=Math.max(s.sheetWish??s.sheet,s.sheet);wish=from+limitSheetTravel(from,c,rate*time,time);}
+ s.sheetWish=wish;
+ if(wish<s.sheet-1e-9)return false;
+ const alpha=Math.abs(s.sail?.main?.alpha??0)/DEG;
+ if(alpha>13)s.sheet=Math.max(0,s.sheet-Math.min(.3,(alpha-13)*.02)*time);
+ else s.sheet+=limitSheetTravel(s.sheet,c,Math.min(wish-s.sheet,rate*time*Math.min(1,(13-alpha)/4)),time);
+ s.sheetRun=Math.min(0,s.sheetRun||0);
+ return true;
+}
 function updateSheet(s,c,control,env,dt){
+ if(c.sheetTrimmer&&trimmerHolds(s,c,control,env,dt))return;
  if(c.sheetHelp&&(control.difficulty??env.difficulty)==='easy'&&Number.isFinite(control.sheetTarget)&&sailorEases(s,c,control,dt))return;
  if(Number.isFinite(control.sheetTarget)){
   const travel=clamp(control.sheetTarget,0,1)-s.sheet;
