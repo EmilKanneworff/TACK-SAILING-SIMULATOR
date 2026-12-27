@@ -557,7 +557,23 @@ root.SailingBoatWater={BoatWater,STEP,DEPTHS,CURRENT_CELL,fitKernel,ARMS,mirrore
    waterVx:(sample.waterVx||0)+w.flowX,waterVy:(sample.waterVy||0)+w.flowY,waterVz:(sample.waterVz||0)+w.rise,
    waterAx:(sample.waterAx||0)-G*w.dx,waterAy:(sample.waterAy||0)-G*w.dy,waterAz:sample.waterAz||0};
  },
- /* The depth of the game's sea for the field: land and quays are walls. */
- seaDepth(){return (x,y)=>-(root.SailingWorld?.heightAt(x,y)??-60);}
+ /* The depth of the game's sea for the field: land and quays are walls, which
+  * throw waves back. A mole of rubble stands in the way too, but its sloping
+  * stones take up most of what meets them, like a shoal. Jetties on piles let
+  * the water through. */
+ seaDepth(){
+  let moles=null;
+  return (x,y)=>{
+   const depth=-(root.SailingWorld?.heightAt(x,y)??-60);
+   moles??=(root.SeaChart?.ports||[]).flatMap(port=>(port.docks||[]).filter(dock=>dock[1]).flatMap(([,,path,width=1.45])=>
+    path.slice(1).map(([u,v],i)=>({a:path[i][0]+(port.cx||0),b:path[i][1]+(port.cy||0),u:u+(port.cx||0),v:v+(port.cy||0),half:width/2}))));
+   for(const m of moles){
+    const dx=m.u-m.a,dy=m.v-m.b,t=clamp(((x-m.a)*dx+(y-m.b)*dy)/(dx*dx+dy*dy||1),0,1),away=Math.hypot(x-m.a-t*dx,y-m.b-t*dy)-m.half;
+    if(away<.4)return 0;
+    if(away<2.2)return Math.min(depth,.3+(away-.4)*.4);
+   }
+   return depth;
+  };
+ }
 };
 });

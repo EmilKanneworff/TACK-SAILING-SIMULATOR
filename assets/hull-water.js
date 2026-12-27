@@ -145,6 +145,8 @@ class HullWater {
     field.minFilter=field.magFilter=T.LinearFilter;field.generateMipmaps=false;
     this.uniforms.hullField={value:field};this.uniforms.hullFieldBox={value:new T.Vector4()};
     this.fieldStep=-1;
+    // The harbours' moored boats ride the same water.
+    root.SailingHullWater.field={hullField:this.uniforms.hullField,hullFieldBox:this.uniforms.hullFieldBox};
     this.texture=foamTexture(T);
     scene.hemi.layers.enable(reflectLayer);scene.sun.layers.enable(reflectLayer);
   }
