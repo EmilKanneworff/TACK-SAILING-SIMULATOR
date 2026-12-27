@@ -1,10 +1,13 @@
-/* Sound of the pickup, synthesised without samples: a four-cylinder diesel, its
- * exhaust above and under water, and the tyres on dry concrete, on the wet ramp
- * and in the water. Every level follows a number from the physics.
+/* Sound of the pickup: a four-cylinder turbodiesel from recordings, its exhaust
+ * above and under water, and the tyres on dry concrete, on the wet ramp and in
+ * the water. Every level follows a number from the physics. Until the
+ * recordings are there, and if they never come, the engine is worked out.
  */
 (function(global){
 'use strict';
 const IDLE=760,RATE=22050,PIPE={x:-1.06,y:.41,bore:.10};
+// The revolutions the loops of whole working cycles are made at.
+const STEPS=[760,1250,1750,2600],NAMES=STEPS.map(rpm=>'pickup-'+rpm);
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x)),mix=(a,b,t)=>a+(b-a)*t,smooth=(a,b,x)=>{const t=clamp((x-a)/(b-a),0,1);return t*t*(3-2*t);};
 // What there is to hear, from the state of the car alone.
 function heed(car){
@@ -45,7 +48,8 @@ function bubbles(){
 }
 function hiss(){const out=new Float32Array(RATE*3),noise=random(90211);for(let i=0;i<out.length;i++)out[i]=noise();return level(out,.22);}
 function create(ctx,destination){
- let g=null,quiet=0;const LOOPS={};
+ let g=null,quiet=0;const LOOPS={},Bank=global.TackSoundBank;
+ Bank?.loadAll(ctx,NAMES);
  function build(){
   const sources=[],nodes=[],put=n=>{nodes.push(n);return n;};
   const gain=(to,value=0)=>{const n=put(ctx.createGain());n.gain.value=value;n.connect(to);return n;};
@@ -58,9 +62,17 @@ function create(ctx,destination){
   const gulp=gain(output),blow=run('bubbles',bubbles,gulp);
   const roll=gain(output),tread=filter('bandpass',420,.8,roll),spray=gain(output),film=filter('highpass',2300,.5,spray),wash=gain(output),surge=filter('lowpass',620,.6,wash),turbo=gain(output),wheel=filter('bandpass',2600,9,turbo);
   run('hiss',hiss,tread,film,surge,wheel);
-  return {output,exhaust,muffle,knock,push,rap,gulp,blow,roll,tread,spray,wash,surge,turbo,wheel,sources,nodes};
+  // The recordings are heard past a lid that the load opens and the water shuts.
+  const engine=gain(output),lid=filter('lowpass',4000,.5,engine);
+  return {layers:null,engine,lid,gain,output,exhaust,muffle,knock,push,rap,gulp,blow,roll,tread,spray,wash,surge,turbo,wheel,sources,nodes};
  }
  const to=(param,value,seconds)=>param.setTargetAtTime(value,ctx.currentTime,seconds);
+ // Recordings in place of the worked-out engine, once all of them have come.
+ function fit(){
+  if(g.layers||!Bank||!NAMES.every(n=>Bank.get(n)))return;
+  g.layers=NAMES.map((name,i)=>{const source=Bank.source(ctx,name),level=g.gain(g.lid);source.connect(level);source.start(0,source.loopStart);g.sources.push(source);return {source,level,rpm:STEPS[i],scale:Bank.get(name).gain};});
+  for(const s of [g.push,g.rap])s.stop(ctx.currentTime+.4);
+ }
  function stop(){if(!g)return;for(const s of g.sources)s.stop();for(const n of [...g.sources,...g.nodes])n.disconnect();g=null;quiet=0;}
  return {
   update(car,volume){
@@ -68,12 +80,20 @@ function create(ctx,destination){
    // Faded out, it is taken apart, and costs nothing until it is needed again.
    if(!car||!(volume>0)){if(!g)return;if(!quiet){to(g.output.gain,0,.06);quiet=now+.5;}else if(now>quiet)stop();return;}
    if(!g){g=build();g.output.connect(destination);}quiet=0;
-   const h=heed(car),dry=1-h.pipe,beat=Math.max(.35,h.beat*30/IDLE)*(1+.006*Math.sin(now*3.1)+.004*Math.sin(now*7.7));
+   fit();
+   const h=heed(car),dry=1-h.pipe,beat=Math.max(.35,h.beat*30/IDLE)*(1+.006*Math.sin(now*3.1)+.004*Math.sin(now*7.7)),made=g.layers?0:h.running;
+   if(g.layers){
+    // The two loops nearest the revs, so the firing tone is the one of the panel.
+    const rpm=beat*IDLE,last=STEPS.length-1;let i=0;while(i<last-1&&rpm>STEPS[i+1])i++;
+    const q=smooth(.15,.85,Math.log(rpm/STEPS[i])/Math.log(STEPS[i+1]/STEPS[i]))*Math.PI/2;
+    g.layers.forEach((l,n)=>{to(l.source.playbackRate,rpm/l.rpm,.05);to(l.level.gain,l.scale*(n===i?Math.cos(q):n===i+1?Math.sin(q):0),.06);});
+    to(g.engine.gain,h.running*(1.25+.25*h.share+.75*h.load)*mix(.45,1,dry),.05);to(g.lid.frequency,mix(280,1900+1500*h.share+2600*h.load,dry),.05);
+   }
    to(g.output.gain,volume,.06);
    to(g.push.playbackRate,beat,.05);to(g.rap.playbackRate,beat,.05);
    // Under water the pulses are choked: dull and weak, and the gulps take over.
-   to(g.exhaust.gain,h.running*(.62+.20*h.share+.42*h.load)*mix(.38,1,dry),.05);to(g.muffle.frequency,mix(170,380+420*h.share+480*h.load,dry),.05);
-   to(g.knock.gain,h.running*(.13+.05*h.share+.10*h.load),.08);
+   to(g.exhaust.gain,made*(.62+.20*h.share+.42*h.load)*mix(.38,1,dry),.05);to(g.muffle.frequency,mix(170,380+420*h.share+480*h.load,dry),.05);
+   to(g.knock.gain,made*(.13+.05*h.share+.10*h.load),.08);
    to(g.gulp.gain,h.running*h.pipe*(.62+.35*h.share+.30*h.load),.04);to(g.blow.playbackRate,.85+.45*h.share+.25*h.load,.08);
    to(g.turbo.gain,h.running*.55*h.share*(.35+.65*h.load),.25);to(g.wheel.frequency,1700+2600*h.share,.25);
    // Tyres: a hum on dry concrete, a hiss where it is wet, and a wash in water.
