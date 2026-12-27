@@ -7,7 +7,7 @@ const test = require('node:test'), assert = require('node:assert/strict');
 const { createSimulation } = require('../assets/simulation/node');
 const { drawnWorld } = require('./fixtures/drawn-world'), { bumper, CALM, BARE, WAYS, KNOT } = require('./fixtures/bump');
 const sim = createSimulation(), W = drawnWorld(sim), H = bumper(sim, W), B = sim.profiles, P = sim.physics, C = sim.contact, FULL = process.env.CONTACT === 'all';
-const TOP = { laser: 9, dinghy: 12, skiff: 25, yacht: 10, ac75: 50, ac72: 44, ferry: 10, rib: 62, jetski: 66, mahogni: 40, windsurfer: 32, longship: 17 }, BOATS = Object.keys(TOP);
+const TOP = { laser: 9, dinghy: 12, skiff: 25, yacht: 10, ac75: 50, ac72: 44, ferry: 10, rib: 62, jetski: 66, mahogni: 40, windsurfer: 32, longship: 17, gummi: 24 }, BOATS = Object.keys(TOP);
 const HARD = ['quay', 'revetment', 'pier', 'pier end', 'pile', 'mole', 'mole end', 'moored boat', 'moored boat end', 'beacon', 'small pier', 'small mole', 'small quay', 'small boat'];
 const D = Math.PI / 180, dt = 1 / 60, speedOf = s => Math.hypot(s.vx, s.vy);
 
@@ -45,8 +45,9 @@ test('there is room under a jetty and between its piles, as one sees it', () => 
 });
 
 // ---- Every boat into every thing -------------------------------------------
-// The tubes of the RIB are pressed in before they stop her.
-const GIVE = { rib: .32 };
+// The tubes of the RIB and the inflatable are pressed in before they stop her.
+// With her bow up the inflatable rides up a beach on her round tubes.
+const GIVE = { rib: .32, gummi: .20 };
 // A heap of stones is a stair of steps, so a hull may lie as far into the slope
 // one sees as the steps are off it. The skiff's thin blades end just above a step,
 // where the stair is .16 m inside the slope.

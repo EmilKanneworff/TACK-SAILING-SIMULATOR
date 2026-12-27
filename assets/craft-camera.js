@@ -15,6 +15,14 @@
       side:{out:14.5,up:1.75,ahead:1.6,look:.75,grow:.10},
       aboard:{eye:[-2.72,2.72,.50],look:[5.2,.62,-.10],fov:66}
     },
+    gummi:{
+      dip:.22,
+      chase:{back:7.6,side:2.0,up:2.5,look:[5,-1.0],grow:.20},
+      top:{up:19,grow:.55,back:11,look:-1.2},
+      side:{out:7.6,up:1.0,ahead:.6,look:.45,grow:.15},
+      // From the tube by the tiller, over the floor and the bow.
+      aboard:{eye:[-.84,1.12,.30],look:[6,.10,-.05],fov:72}
+    },
     jetski:{
       dip:.26,
       chase:{back:6.9,side:1.7,up:2.15,look:[5,-1.0],grow:.22},
