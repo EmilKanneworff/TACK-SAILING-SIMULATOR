@@ -7605,7 +7605,8 @@ function createGearPanel(){
 }
 // Under engine the sails come down, and the ones that stood go up again after.
 function createEngineLever(){
-  const level=type=>sailWork(type,P.configFor(state)).level,down=()=>!['main','jib',spinType].some(type=>level(type)>.001);
+  // A boat with no jib has none to take down.
+  const level=type=>type==='jib'&&!P.configFor(state).jibArea?0:sailWork(type,P.configFor(state)).level,down=()=>!['main','jib',spinType].some(type=>level(type)>.001);
   // The common rule on a boat of this kind: one reef from 10 m/s, two from 13.
   const reefFor=speed=>speed>=13?2:speed>=10?1:0;
   return new globalThis.TackEngineLever({setText,wake:()=>audio.start(),

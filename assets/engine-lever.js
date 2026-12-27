@@ -58,7 +58,8 @@
     show(){document.body.classList.toggle('engine-mode',this.on);}
     update(state){
       if(!this.on)return;
-      if(this.api.oars?.())return this.updateOars(state);
+      const oars=!!this.api.oars?.();this.api.setText(this.label??=document.querySelector('#engineLever .dock-label'),oars?'Årer':'Motor');
+      if(oars)return this.updateOars(state);
       const e=state.gear?.engine,set=this.api.setText,starting=!(e?.rpm>800),word=starting?'Starter':this.word(state,state.gear?.berth);
       this.showSlider();set(this.orderText,word);this.slider.setAttribute('aria-valuetext',word);this.showShaft(e?.shaft??0);this.showStand();
       set(this.sailsText,this.api.lowering()?'Sejlene tages ned':'Sejlene er nede');set(this.revsText,global.TackLever.revs(e?.shown??e?.rpm??0));
