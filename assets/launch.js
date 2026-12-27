@@ -76,7 +76,10 @@
       this.gear=GEAR.map(([id,,on,off])=>{const b=q(`[data-gear=${id}]`);return {id,on,off,button:b,word:b.querySelector('em')};});
       const guide=this.guides=document.createElement('div');guide.id='launchGuide';guide.hidden=true;guide.innerHTML=GUIDE;document.getElementById('hud').prepend(guide);
       this.lines={svg:guide.querySelector('svg'),far:guide.querySelector('.far'),mid:guide.querySelector('.mid'),close:guide.querySelector('.close'),marks:guide.querySelector('.marks'),bend:guide.querySelector('.bend'),depth:guide.querySelector('.depth')};
+      // Other shapes of the bar, asked for in the address. They add their buttons before the keys are tied on.
+      this.extra=global.TackPickupBar?.fit(this,box);
       this.holds=[...box.querySelectorAll('[data-hold]')];for(const b of this.holds)api.holdKey(b,b.dataset.hold);
+      this.extra?.place();
       const does={swap:()=>this.swap(),view:()=>this.turnView(),lines:()=>api.keep('launchLines',!api.kept('launchLines')),tips:()=>api.keep('launchTips',!api.kept('launchTips')),park:()=>this.do('park'),brake:()=>this.use('brake'),again:()=>api.restart(),skip:()=>this.skip()};
       for(const b of box.querySelectorAll('[data-do]'))b.onclick=()=>{does[b.dataset.do]();api.focusSea();};
       for(const {id,button} of this.gear){
@@ -97,7 +100,7 @@
       this.choice();this.drawSlip();
     }
     // The arrows light while their keys are down, as the boats' do.
-    lit(pressed){for(const b of this.holds)b.classList.toggle('input-active',pressed(b.dataset.hold));}
+    lit(pressed){for(const b of this.holds)b.classList.toggle('input-active',pressed(b.dataset.hold));this.extra?.frame(pressed);}
     // The choice on the start page, for the boats that have a trailer.
     choice(){
       const row=this.row=document.createElement('div');row.className='intro-difficulty intro-launch';row.hidden=true;
@@ -161,7 +164,7 @@
       const t=this.state?.tow;if(!t)return undefined;
       if(this.turns>0&&!--this.turns&&this.ending){this.ending=false;this.wind=0;}
       const ask=this.ask;this.ask={};if(this.wind!==t.strap.way&&(t.strap.on&&this.wind||!this.wind&&this.wound))ask.wind=this.wind;this.wound=!!this.wind;
-      if(!t.aboard)return this.stale?ask:{drive,steer,...ask};
+      if(!t.aboard){if(this.braking)ask.stop=true;return this.stale?ask:{drive,steer,...ask};}
       // Any use of the engine starts it.
       const twist=this.down.KeyQ!=null||this.down.KeyE!=null&&performance.now()-this.down.KeyE>260;
       if(!this.stale&&(drive||twist||this.api.lever()))ask.start=true;
@@ -210,6 +213,7 @@
     }
     update(){
       const s=this.state,t=s?.tow,on=this.on,near=this.near,show=on||near;document.body.classList.toggle('on-land',on);if(this.box.hidden===show)this.box.hidden=!show;if(s&&!show)this.fetched=null;
+      this.extra?.update(on);
       this.api.setText(this.el.view,this.view===3&&on&&Drive().out(t)?'Forfra':VIEWS[this.view]);if(!on||this.view!==2)this.guides.hidden=true;
       if(!show)return;
       const set=this.api.setText,e=this.el,W=global.SailingTow,offer=W.offer(s),reach=!W.ACTS[on?'board':'leave'].why(t,s),flag=(b,name,v)=>b.classList.toggle(name,!!v);

@@ -1,0 +1,186 @@
+/* Variants of the pickup's bar (assets/pickup-bar.js). Every rule needs what
+   only ?pickupbar= adds, so the bar as it is stays untouched. */
+
+/* A: a wheel, pedals, a gear lever and a slider. */
+.pb-drive{display:flex;align-items:flex-end;justify-content:center;gap:14px}
+.pb-drive button{cursor:pointer;touch-action:none;color:var(--cream);font:inherit;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+.pb-drive [hidden]{display:none!important}
+.pb-steer{display:grid;justify-items:center;gap:4px;min-width:0}
+.pb-wheel{width:72px;height:72px;fill:none;stroke:#d6e6e4;stroke-width:7;stroke-linecap:round}
+.pb-wheel .hub{stroke-width:4;fill:#274751}.pb-wheel .top{stroke:#ffad76;stroke-width:9}
+.pb-arc{width:96px;height:56px;fill:none;stroke-linecap:round}
+.pb-arc .rim{stroke:#41626c;stroke-width:8}.pb-arc .ticks{stroke:#d6e6e4;stroke-width:2}.pb-arc .needle{stroke:#92eddb;stroke-width:5}.pb-arc circle{fill:#d6e6e4}
+.pb-turn{display:flex;gap:6px;width:100%;justify-content:center}
+.pb-turn button{width:42px;height:30px;border:1px solid #6b8a8f;border-radius:8px;background:#a0d0d014}
+.pb-drive .pb-turn .input-active{background:#92eddb;border-color:#92eddb;color:#092833}
+.pb-pedals{display:flex;align-items:flex-end;justify-content:center;gap:10px}
+.pb-pedal{display:grid;justify-items:center;gap:3px;padding:2px 4px;border:0;background:none;font-size:11px;perspective:170px}
+.pb-face{display:block;line-height:0;transform-origin:50% 100%;transform:rotateX(calc(var(--p,0)*42deg)) translateY(calc(var(--p,0)*3px));transition:transform .12s;filter:drop-shadow(0 calc(5px - var(--p,0)*4px) 0 #07161c)}
+.pb-face rect{fill:color-mix(in srgb,#92eddb calc(var(--p,0)*100%),#45626c);stroke:#d6e6e4;stroke-width:2;transition:fill .12s}
+.pb-brake-pedal .pb-face rect{fill:color-mix(in srgb,#ff8d7c calc(var(--p,0)*100%),#45626c)}
+.pb-face path{stroke:#0c2229;stroke-width:3;stroke-linecap:round}
+.pb-gas-pedal .pb-face svg{width:34px;height:60px}.pb-brake-pedal .pb-face svg{width:56px;height:44px}
+.pb-pedal.input-active .pb-word{color:#92eddb;font-weight:700}
+.pb-gears{display:grid;grid-template-columns:28px;gap:2px;align-self:center}
+.pb-gears :is(span,button){display:grid;place-items:center;height:20px;padding:0;border:1px solid #ffffff1f;border-radius:5px;background:none;font-size:12px;font-weight:700;color:#ffffff66}
+.pb-drive .pb-gears button{border-color:#6b8a8f;color:var(--cream)}
+.pb-gears .on,.pb-drive .pb-gears button.on{background:#92eddb;border-color:#92eddb;color:#092833}
+.pb-slider{position:relative;display:grid;grid-template-rows:1fr 1fr;width:64px;height:110px;border:1px solid #6b8a8f;border-radius:14px;overflow:hidden;background:color-mix(in srgb,#ff5a45 calc(var(--p,0)*65%),#a0d0d014)}
+.pb-slider button{display:grid;border:0;background:none;padding:6px 0;font-size:11px}
+.pb-slider .pb-up{align-content:start}.pb-slider .pb-down{align-content:end}
+.pb-slider .input-active{background:#92eddb33}
+.pb-knob{position:absolute;left:8px;right:8px;top:calc(50% - 9px - var(--p,0)*23px);height:18px;border-radius:6px;background:linear-gradient(#f4f7f4,#9fb8bb);box-shadow:0 2px 6px #0008;pointer-events:none;transition:top .12s}
+#launchPanel.aboard .pb-drive{display:none!important}
+
+/* B: the hand brake as a lever, a lamp and lever, or a switch. */
+.pb-hand{display:flex;align-items:center;justify-content:center;gap:4px;height:44px}
+#launchPanel:is([data-pb-b="2"],[data-pb-b="3"],[data-pb-b="4"]) .launch-gear [data-gear=brake] .dial-ring{display:none}
+.pb-lever{width:62px;height:44px;overflow:visible;fill:none;stroke:#d6e6e4;stroke-width:3;stroke-linecap:round}
+.pb-lever .floor,.pb-lever .gate{stroke:#6b8a8f}.pb-lever .arm{transform-origin:20px 36px;transition:transform .3s}.pb-lever .arm path{stroke-width:4}.pb-lever .grip{stroke-width:8!important}.pb-lever .knob{fill:#d6e6e4}
+[data-gear=brake][aria-pressed=true] .pb-lever .arm{transform:rotate(-44deg);stroke:#ff8d7c}
+.pb-lamp{display:grid;place-items:center;flex:none;width:30px;height:30px;border-radius:50%;border:2px solid #ffffff33;color:#ffffff4d;font-size:17px}
+[data-gear=brake][aria-pressed=true] .pb-lamp{background:#ff5a45;border-color:#ffb3a8;color:#fff;box-shadow:0 0 16px #ff5a45}
+.pb-strain .pb-lamp,.pb-strain .pb-lever{animation:launch-held .5s steps(2,jump-none) infinite}
+.pb-switch{position:relative;width:54px;height:28px;border-radius:14px;background:#45626c;box-shadow:inset 0 1px 4px #0008;transition:background .25s}
+.pb-switch i{position:absolute;top:3px;left:3px;width:22px;height:22px;border-radius:50%;background:#f4f7f4;transition:left .25s}
+[data-gear=brake][aria-pressed=true] .pb-switch{background:#ff5a45}[data-gear=brake][aria-pressed=true] .pb-switch i{left:29px}
+
+/* C: a round speedometer, a large figure, or one short line. */
+#launchPanel .launch-dash .pb-gauge{width:100%;height:auto;max-width:132px;justify-self:center;fill:none;stroke-width:1;stroke-linecap:round}
+#launchPanel .pb-gauge .rim{stroke:#41626c;stroke-width:4}#launchPanel .pb-gauge .ticks{stroke:#d6e6e4;stroke-width:1.5}#launchPanel .pb-gauge .needle{stroke:#ffad76;stroke-width:3.5}.pb-gauge circle{fill:#d6e6e4}
+.pb-gauge text{stroke:none;fill:#d6e6e4;font-size:9px;text-anchor:middle;dominant-baseline:central}.pb-gauge .unit{font-size:10px}
+#launchPanel[data-pb-c="2"] .launch-dash .speed{display:none}
+#launchPanel[data-pb-c="2"] .launch-dash{grid-template-columns:minmax(0,1.9fr) minmax(0,.7fr) minmax(0,.9fr)}
+.pb-prnd{display:flex;gap:3px;justify-content:center}
+.pb-prnd i{display:grid;place-items:center;width:25px;height:27px;border-radius:6px;border:1px solid #ffffff1f;font-style:normal;font-weight:700;color:#ffffff55}
+.pb-prnd .on{background:#92eddb;border-color:#92eddb;color:#092833}
+#launchPanel[data-pb-c="3"] .launch-dash{display:flex;flex-direction:column;justify-content:center;gap:7px}
+#launchPanel[data-pb-c="3"] .launch-dash .gear{display:none}
+#launchPanel[data-pb-c="3"] .launch-dash .speed small{display:none}
+#launchPanel[data-pb-c="3"] .launch-dash output{font-size:52px;line-height:1;font-variant-numeric:tabular-nums}
+#launchPanel[data-pb-c="3"] .launch-dash .lamps{display:flex;gap:10px}
+#launchPanel[data-pb-c="3"] .launch-dash .lamps .park{display:none}
+#launchPanel[data-pb-c="4"] .launch-read{align-self:center;align-items:center;justify-content:center;gap:8px}
+#launchPanel[data-pb-c="4"] .launch-dash{flex:none;display:flex;flex-direction:row;align-items:center;gap:10px;padding:6px 10px;border:1px solid var(--line);border-radius:10px;background:#081a2066}
+#launchPanel[data-pb-c="4"] .launch-dash small{display:none}
+#launchPanel[data-pb-c="4"] .launch-dash :is(output,.gear b){font-size:20px}
+#launchPanel[data-pb-c="4"] .launch-dash .lamps{display:flex;gap:7px;align-items:center}
+#launchPanel[data-pb-c="4"] .launch-dash svg{width:28px;height:21px}
+#launchPanel[data-pb-c="4"] .launch-depth{flex-direction:row;width:auto;gap:6px;align-items:center}
+#launchPanel[data-pb-c="4"] .launch-depth div{flex:none;width:10px;height:38px}
+
+/* D: keys with pictures, two named groups, or a list with the words. */
+#launchPanel[data-pb-d="2"] .launch-gear .dial-row{gap:6px}
+#launchPanel[data-pb-d="2"] .launch-gear .gear-dial{border:1px solid #6b8a8f;border-radius:10px;background:#a0d0d014;padding:7px 2px 4px;gap:2px}
+#launchPanel[data-pb-d="2"] .launch-gear .gear-dial[aria-pressed=true]{border-color:#92eddb;background:#92eddb2e}
+#launchPanel[data-pb-d="2"] .launch-gear .gear-dial[data-gear=brake][aria-pressed=true]{border-color:#ff5a45;background:#ff5a4530}
+#launchPanel[data-pb-d="2"] .launch-gear .dial-ring>svg{display:none}
+#launchPanel[data-pb-d="2"] .launch-gear .dial-face{background:none;box-shadow:none;border:0;color:var(--cream)}
+#launchPanel[data-pb-d="2"] .launch-gear .dial-icon{width:30px;height:30px}
+.pb-boat,.pb-car{margin:0;font-size:11px;font-weight:700;letter-spacing:.3px;color:#b9d2d2;text-align:center;border-bottom:1px solid var(--line);padding-bottom:3px}
+#launchPanel[data-pb-d="3"] .launch-gear .dial-row{display:grid;grid-auto-flow:row;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px}
+#launchPanel[data-pb-d="3"] .pb-boat{grid-area:1/1/2/4}
+#launchPanel[data-pb-d="3"] .pb-car{grid-area:1/4;margin-left:8px}
+#launchPanel[data-pb-d="3"] [data-gear=lashings]{grid-area:2/1}#launchPanel[data-pb-d="3"] [data-gear=strap]{grid-area:2/2}#launchPanel[data-pb-d="3"] [data-gear=line]{grid-area:2/3}
+#launchPanel[data-pb-d="3"] [data-gear=in]{grid-area:3/1}#launchPanel[data-pb-d="3"] [data-gear=out]{grid-area:3/2}#launchPanel[data-pb-d="3"] [data-gear=engines]{grid-area:3/3}
+#launchPanel[data-pb-d="3"] [data-gear=hitch]{grid-area:2/4}#launchPanel[data-pb-d="3"] [data-gear=brake]{grid-area:3/4}
+#launchPanel[data-pb-d="4"] .launch-gear .dial-row{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:repeat(4,auto);grid-auto-flow:column;gap:4px 8px}
+#launchPanel[data-pb-d="4"] .launch-gear .gear-dial{display:grid;grid-auto-flow:row;grid-template-columns:22px minmax(0,1fr) auto auto;grid-template-rows:auto;align-items:center;justify-items:start;gap:5px;min-height:30px;padding:2px 6px;border:1px solid var(--line);border-radius:8px;text-align:left;font-size:11.5px;white-space:nowrap}
+#launchPanel[data-pb-d="4"] .launch-gear .gear-dial[aria-pressed=true]{border-color:#92eddb;background:#92eddb22}
+#launchPanel[data-pb-d="4"] .launch-gear .dial-ring{grid-area:1/1;width:22px;height:22px}
+#launchPanel[data-pb-d="4"] .launch-gear .dial-ring>svg{display:none}
+#launchPanel[data-pb-d="4"] .launch-gear .dial-face{position:static;width:22px;height:22px;background:none;box-shadow:none;border:0;color:var(--cream)}
+#launchPanel[data-pb-d="4"] .launch-gear .dial-icon{width:20px;height:20px}
+#launchPanel[data-pb-d="4"] .launch-gear .dial-under{display:contents}
+#launchPanel[data-pb-d="4"] .launch-gear .dial-name{grid-area:1/2;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+#launchPanel[data-pb-d="4"] .launch-gear em{grid-area:1/3;margin:0;min-height:0}
+#launchPanel[data-pb-d="4"] .launch-gear kbd{grid-area:1/4}
+
+/* Without the dial's disc the filled parts of the pictures take the light colour. */
+#launchPanel:is([data-pb-d="2"],[data-pb-d="4"]) .launch-gear .gear-dial .dial-face{--tint:#92eddb}
+#launchPanel[data-pb-d="4"] .launch-gear .gear-dial[data-gear=brake][aria-pressed=true]{border-color:#ff5a45;background:#ff5a4522}
+#launchPanel[data-pb-d="4"] .launch-gear .gear-dial em{display:block}
+@media (min-width:851px) and (min-height:481px){
+ /* Room for pedals: under the picture and the words, across the middle. */
+ #launchPanel.pb-own:not(.aboard,.driving) .launch-row{grid-template-columns:minmax(0,1.05fr) minmax(310px,1.05fr) minmax(0,1.2fr)}
+ #launchPanel.pb-own:not(.aboard) .launch-mid .pb-drive{grid-area:2/1/3/3;justify-self:center}
+ #launchPanel.pb-own:not(.aboard) .launch-mid .launch-plan{grid-area:1/1/2/2}
+ /* E: the middle first, or the gear first. */
+ #launchPanel:is([data-pb-e="2"],[data-pb-e="3"]):not(.aboard,.driving) .launch-mid{order:-1;border-inline-start:0}
+ #launchPanel:is([data-pb-e="2"],[data-pb-e="3"]):not(.aboard,.driving) .launch-read{border-inline-start:1px solid var(--line)}
+ #launchPanel[data-pb-e="2"]:not(.aboard,.driving) .launch-row{grid-template-columns:minmax(0,.87fr) minmax(0,1.18fr) minmax(0,1.25fr)}
+ #launchPanel[data-pb-e="3"]:not(.aboard,.driving) .launch-row{grid-template-columns:minmax(0,1.25fr) minmax(272px,.87fr) minmax(0,1.18fr)}
+ #launchPanel[data-pb-e="3"]:not(.aboard,.driving) .launch-gear{order:-2;border-inline-start:0}
+ #launchPanel[data-pb-e="3"]:not(.aboard,.driving) .launch-mid{border-inline-start:1px solid var(--line)}
+ /* The tools stand down the right side, so the pedals lie inside them. */
+ body.pb-corners #launchPanel:not(.aboard,.driving){left:184px;right:264px;width:auto;transform:none}
+ body #pickupPads .pb-drive{padding-right:70px}
+}
+@media not ((min-width:851px) and (min-height:481px)){
+ #launchPanel.pb-own .pb-drive{order:2;width:100%}
+}
+@media(pointer:coarse) and (max-width:1000px) and (min-height:481px){
+ #launchPanel.pb-own:not(.aboard) .pb-drive{display:contents}
+ #launchPanel.pb-own:not(.aboard) .pb-steer{grid-area:2/1/3/3;align-self:end}
+ #launchPanel.pb-own:not(.aboard) .pb-pedals{grid-area:2/4/3/6;align-self:end;gap:6px}
+ #launchPanel.pb-own:not(.aboard) .launch-row .launch-plan{align-self:end}
+ .pb-turn button{width:52px;height:44px}
+ #launchPanel.pb-own .pb-wheel{width:58px;height:58px}
+ .pb-gas-pedal .pb-face svg{width:38px;height:60px}.pb-brake-pedal .pb-face svg{width:58px;height:52px}
+ #launchPanel.pb-own .pb-gas-pedal .pb-face svg{width:34px}#launchPanel.pb-own[data-pb-a="3"] .pb-brake-pedal .pb-face svg{width:44px}
+ #launchPanel:is([data-pb-b="2"],[data-pb-b="3"],[data-pb-b="4"]) .pb-hand{height:30px;transform:scale(.68)}
+ #launchPanel[data-pb-c="2"] .launch-row .launch-dash{display:flex;flex-direction:column}
+ #launchPanel[data-pb-c="3"] .launch-dash output{font-size:32px}
+ #launchPanel[data-pb-c="3"] .pb-prnd{gap:1px}#launchPanel[data-pb-c="3"] .pb-prnd i{width:14px;height:19px;font-size:11px}
+ #launchPanel[data-pb-c="3"] .launch-dash .lamps{gap:5px}
+ #launchPanel[data-pb-c="4"] .launch-row .launch-dash{grid-area:1/4/2/6;flex-wrap:wrap;justify-content:center;align-self:center;gap:4px 8px;padding:5px}
+ #launchPanel[data-pb-c="4"] .launch-row .launch-depth{display:none}
+ #launchPanel[data-pb-d="4"] .launch-gear .gear-dial{grid-template-columns:20px minmax(0,1fr) auto;font-size:11px;min-height:34px}
+ /* With the controls in the corners the picture moves up beside the words. */
+ body.pb-corners #launchPanel:not(.aboard) .launch-row .launch-plan{grid-area:1/1;height:88px}
+ body.pb-corners #launchPanel:not(.aboard) .launch-row .launch-now{grid-area:1/2/2/4}
+ /* E on a phone held upright: the middle on top, or the gear on top. */
+ #launchPanel[data-pb-e="2"]:not(.aboard) .launch-row :is(.helm-keys button,.launch-plan){grid-row:1}
+ #launchPanel[data-pb-e="2"]:not(.aboard) .launch-row .launch-now{grid-area:2/1/3/4}
+ #launchPanel[data-pb-e="2"]:not(.aboard) .launch-row .launch-dash{grid-area:2/4}
+ #launchPanel[data-pb-e="2"]:not(.aboard) .launch-row .launch-depth{grid-area:2/5}
+ #launchPanel[data-pb-e="3"]:not(.aboard) .launch-row .launch-gear{grid-row:1}
+ #launchPanel[data-pb-e="3"]:not(.aboard) .launch-row :is(.helm-keys button,.launch-plan){grid-row:2}
+ #launchPanel[data-pb-e="3"]:not(.aboard) .launch-row .launch-now{grid-area:3/1/4/4}
+ #launchPanel[data-pb-e="3"]:not(.aboard) .launch-row .launch-dash{grid-area:3/4}
+ #launchPanel[data-pb-e="3"]:not(.aboard) .launch-row .launch-depth{grid-area:3/5}
+}
+@media(max-height:480px) and (pointer:coarse){
+ #launchPanel.pb-own:not(.aboard) .pb-drive{display:contents}
+ #launchPanel.pb-own:not(.aboard) .pb-steer{grid-area:1/1/2/3}
+ #launchPanel.pb-own:not(.aboard) .pb-pedals{grid-area:1/7/2/9;gap:4px}
+ #launchPanel.pb-own .pb-wheel{width:64px;height:64px}
+ .pb-turn button{width:58px;height:44px}
+}
+
+/* E4: the wheel and the pedals in the screen's two lower corners, as in a car game. */
+#pickupPads{position:fixed;left:0;right:0;bottom:0;z-index:4;pointer-events:none}
+#pickupPads[hidden]{display:none}
+#pickupPads .pb-drive{justify-content:space-between;padding:0 max(12px,env(safe-area-inset-right)) calc(10px + env(safe-area-inset-bottom)) max(12px,env(safe-area-inset-left))}
+#pickupPads :is(.pb-steer,.pb-pedals){pointer-events:auto;padding:10px 12px;border:1px solid #ffffff26;border-radius:22px;background:#0c2229d9}
+#pickupPads .pb-wheel{width:110px;height:110px}
+#pickupPads .pb-turn button{width:62px;height:44px}
+#pickupPads .pb-gas-pedal .pb-face svg{width:48px;height:94px}
+#pickupPads .pb-brake-pedal .pb-face svg{width:80px;height:66px}
+@media(max-width:760px){
+ body.pb-corners #launchPanel:not(.aboard){bottom:calc(172px + env(safe-area-inset-bottom))}
+ #pickupPads .pb-wheel{width:84px;height:84px}
+ #pickupPads .pb-gas-pedal .pb-face svg{width:40px;height:78px}#pickupPads .pb-brake-pedal .pb-face svg{width:62px;height:54px}
+}
+@media(max-height:480px) and (pointer:coarse){
+ body.pb-corners #launchPanel:not([hidden],.aboard){width:calc(100vw - 280px);grid-template-columns:auto minmax(0,1fr) auto auto}
+ body.pb-corners #launchPanel:not(.aboard) .launch-plan{grid-column:1}
+ body.pb-corners #launchPanel:not(.aboard) .launch-now{grid-column:2}
+ body.pb-corners #launchPanel:not(.aboard) .launch-dash{grid-column:3}
+ body.pb-corners #launchPanel:not(.aboard) .launch-gear{grid-column:4;width:186px}
+ #pickupPads .pb-drive{padding-inline:8px}
+ #pickupPads :is(.pb-steer,.pb-pedals){padding:8px 6px;border-radius:16px;gap:4px}
+ #pickupPads .pb-wheel{width:72px;height:72px}
+ #pickupPads .pb-turn button{width:52px}
+ #pickupPads .pb-gas-pedal .pb-face svg{width:34px;height:70px}#pickupPads .pb-brake-pedal .pb-face svg{width:54px;height:52px}
+}
