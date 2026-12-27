@@ -12,8 +12,9 @@ const smooth=(a,b,x)=>{x=clamp((x-a)/(b-a));return x*x*(3-2*x);};
 // gear: engine turns for each turn of the propeller. push: full thrust, N.
 // rush, gurgle, chop: how much of each. low: how deep the rush lies, Hz.
 // spit: a wet exhaust above the water throws its cooling water out in puffs.
+// whine: the gears in an outboard's leg sing, one tooth at a time (teeth).
 const KINDS={
- rib:{gear:1.75,push:7000,rush:.62,low:[260,2600],gurgle:.85,chop:.95,spit:0,splash:1},
+ rib:{gear:1.75,push:7000,rush:.62,low:[260,2600],gurgle:.45,chop:.95,spit:0,splash:1,whine:.045,teeth:14},
  mahogni:{gear:1.40,push:8000,rush:.55,low:[230,2100],gurgle:1.0,chop:.8,spit:.10,splash:1.1},
  jetski:{gear:1,push:6000,rush:.58,low:[420,4200],gurgle:.45,chop:.55,spit:.05,splash:.7},
  ferry:{gear:4.96,push:15900,rush:.95,low:[120,620],gurgle:0,chop:1,spit:0,splash:1.6},
@@ -34,8 +35,9 @@ class PropVoice{
   this.chop=gain(out,0);const crack=filter('bandpass',1500,.45,this.chop),gate=gain(crack,.12),blade=gain(gate.gain,.5);turn('sawtooth',-1/60/this.look.gear,blade);turn('square',1/60/this.look.gear*3,gain(gate.gain,.3));
   this.uneven=gain(this.chop.gain,0);const sway=ctx.createBufferSource();sway.buffer=global.TackEngineVoice.wander(ctx);sway.loop=true;sway.playbackRate.value=3.1+.4*seat;sway.connect(this.uneven);sway.start(0,seat*2.1);this.sources.push(sway);
   this.spit=gain(out,0);const drops=filter('bandpass',1700,.5,this.spit),puff=gain(drops,.35),puffs=gain(puff.gain,.55);turn('sawtooth',-1/340,puffs);sway.connect(gain(puff.gain,.3));
+  if(this.look.whine){this.whine=gain(out,0);const sing=filter('bandpass',1200,4,this.whine);turn('sine',this.look.teeth/60,sing);turn('sine',2*this.look.teeth/60,gain(sing,.25));}
   this.water=[beat,gate,puff];this.lump=lump;this.fed=false;
-  this.knob={gurgle:new Knob(this.gurgle.gain,0,.01),soft:new Knob(soft.frequency,undefined,.02),lumps:new Knob(this.lumps.gain,0,.02),rush:new Knob(this.rush.gain,0,.01),tone:new Knob(tone.frequency,undefined,.02),chop:new Knob(this.chop.gain,0,.01),uneven:new Knob(this.uneven.gain,0,.02),crack:new Knob(crack.frequency,undefined,.03),spit:new Knob(this.spit.gain,0,.02)};
+  this.knob={gurgle:new Knob(this.gurgle.gain,0,.01),soft:new Knob(soft.frequency,undefined,.02),lumps:new Knob(this.lumps.gain,0,.02),rush:new Knob(this.rush.gain,0,.01),tone:new Knob(tone.frequency,undefined,.02),chop:new Knob(this.chop.gain,0,.01),uneven:new Knob(this.uneven.gain,0,.02),crack:new Knob(crack.frequency,undefined,.03),spit:new Knob(this.spit.gain,0,.02),whine:this.whine&&new Knob(this.whine.gain,0,.03)};
   for(const name of [...LOOPS,...DROPS])Bank.load(ctx,name);
  }
  // The recordings come in when they are there.
@@ -51,12 +53,13 @@ class PropVoice{
   this.feed();const k=this.knob,look=this.look,turns=clamp(rpm/full,0,1.1),run=smooth(120,420,rpm)*volume,on=gear?1:0;
   const half=4*under*(1-under),push=clamp(Math.abs(number(thrust))/look.push);
   k.gurgle.to(look.gurgle*run*Math.pow(clamp(exhaust),.7)*mix(.75,1.15,Math.sqrt(turns))*2.2,.05,t);
-  k.soft.to(mix(620,2600,turns),.1,t);k.lumps.to(mix(.80,.10,smooth(.10,.42,turns)),.2,t);this.bubbles?.to(mix(.82,1.3,turns),.25,t);
+  k.soft.to(mix(620,2600,turns),.1,t);k.lumps.to(mix(look===KINDS.rib?.45:.80,.10,smooth(.10,.42,turns)),.2,t);this.bubbles?.to(mix(.82,1.3,turns),.25,t);
   // Air among the blades takes the depth out of the rush before it is gone.
   k.rush.to(look.rush*run*on*Math.min(under,mix(.35,1,wet))*(.16*Math.min(1,turns*4)+.40*turns+.75*Math.pow(push,.7)),.06,t);
   k.tone.to(mix(look.low[0],look.low[1],Math.pow(turns,1.3)),.08,t);
   const chop=look.chop*run*on*Math.pow(half,1.2)*(.25+1.1*Math.sqrt(turns));k.chop.to(chop,.035,t);k.uneven.to(chop*.45,.06,t);k.crack.to(mix(900,2700,turns),.1,t);
   k.spit.to(look.spit*run*(1-exhaust)*(.6+.5*turns),.08,t);
+  k.whine?.to(look.whine*run*on*under*Math.pow(turns,1.3)*(.5+.5*clamp(Math.abs(number(thrust))/look.push)),.06,t);
   // Down into the water again. The faster she drops, the harder.
   const before=this.was;this.was={under,t};this.low=under<.12?0:this.low+Math.max(0,t-(before?.t??t))*.2;
   if(before&&before.under<.5&&under>=.5&&this.low<.55){
