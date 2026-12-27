@@ -30,10 +30,10 @@ const HEARD={
 // stays deep. The RIB's outboards breathe through the hub: thin at the bottom,
 // a dry rasp on top.
  v8:{rest:.25,calm:.2,open:{tone:3.2,bite:10,level:1.12},full:4800,tone:[330,850],quiet:.95,level:.92,roar:.80,heavy:10,bite:2.5,shelf:95,floor:7,rough:[.40,.13],band:[90,260],growl:7,pops:1},
- rib:{rest:1,still:0,open:{tone:3.0,bite:9,level:1.30},full:6200,tone:[620,3600],quiet:.62,level:1.28,roar:.50,heavy:3,bite:5,shelf:150,floor:-4,rough:[.10,.04],band:[320,950]},
+ rib:{rest:1,still:0,open:{tone:3.0,bite:9,level:1.30},full:6200,tone:[620,3600],quiet:.62,level:1.28,roar:.50,heavy:3,bite:5,shelf:150,floor:-4,rough:[.10,.04],band:[320,950],dip:190},
  six:{rest:0,open:{tone:1,bite:0,level:1},full:2500,tone:[1350,1350],quiet:.80,level:1.5,roar:.36,heavy:6,bite:1},
- four:{rest:0,open:{tone:1,bite:0,level:1},full:3000,tone:[700,1700],quiet:.60,level:.8,roar:.2,heavy:5,bite:2},
- twin:{rest:.6,open:{tone:1.5,bite:5,level:1.15},full:6000,tone:[900,3800],quiet:.70,level:.85,roar:.30,heavy:4,bite:5},
+ four:{rest:0,open:{tone:1,bite:0,level:1},full:3000,tone:[700,1700],quiet:.60,level:.8,roar:.2,heavy:5,bite:2,dip:130},
+ twin:{rest:.6,open:{tone:1.5,bite:5,level:1.15},full:6000,tone:[900,3800],quiet:.70,level:.85,roar:.30,heavy:4,bite:5,dip:180},
  jet:{rest:.3,open:{tone:1.4,bite:3,level:1.1},full:8000,tone:[1700,5200],quiet:.95,level:.9,roar:.45,heavy:4,bite:3.5}
 };
 const sets=new Map();
@@ -80,7 +80,7 @@ function popsOf(ctx){
 class EngineVoice{
  // seat: which engine in the boat it is. It starts its loops another place.
  constructor(ctx,out,kind,seat=0){
-  this.ctx=ctx;this.kind=kind;this.seat=seat;this.set=loopsOf(ctx,kind);this.look=HEARD[kind];this.nodes=[];this.sources=[];this.rows=[];this.turn=-1;this.pull=0;this.worked=0;this.over=0;this.pop=0;this.seed=6007+seat*389;
+  this.ctx=ctx;this.kind=kind;this.seat=seat;this.set=loopsOf(ctx,kind);this.look=HEARD[kind];this.nodes=[];this.sources=[];this.rows=[];this.turn=-1;this.pull=0;this.worked=0;this.over=0;this.geared=null;this.bit=-9;this.pop=0;this.seed=6007+seat*389;
   const gain=(to,value=0)=>{const g=ctx.createGain();g.gain.value=value;g.connect(to);this.nodes.push(g);return g;};
   const filter=(type,f,q,to,boost=0)=>{const b=ctx.createBiquadFilter();b.type=type;b.frequency.value=f;b.Q.value=q;b.gain.value=boost;b.connect(to);this.nodes.push(b);return b;};
   this.out=gain(out,1);this.gain=out;
@@ -120,8 +120,11 @@ class EngineVoice{
  }
  // rpm as the panel shows it, load 0..1. volume: how loud this engine is here.
  // exhaust: the share of the pipe's mouth under water. cut: held at the limiter.
- // strain: 0 in neutral, towards 1 in gear and most astern.
- update({rpm,load,volume=1,bright=1,exhaust,cut=false,strain=0},t,glide=.03){
+ // strain: 0 in neutral, towards 1 in gear and most astern. gear: which way the
+ // box stands, so that the revs can sag as the clutch goes home.
+ update({rpm,load,volume=1,bright=1,exhaust,cut=false,strain=0,gear},t,glide=.03){
+  if(gear!==undefined){const now=Math.sign(number(gear));if(now&&this.geared===0)this.bit=t;this.geared=now;}
+  const since=t-this.bit;if(this.look.dip&&since<1)rpm=Math.max(rpm*.7,rpm-this.look.dip*1.5*Math.min(1,since/.07)*Math.exp(-since/.25));
   this.fit(t);const look=this.look,k=this.knob,turns=clamp(rpm/look.full,0,1.35);strain=clamp(number(strain));
   // The propeller takes hold: even at idle there is something to push.
   load=clamp(Math.max(number(load),.65*strain));const heavy=strain*(1-.6*clamp(turns));bright*=1-.38*heavy;
