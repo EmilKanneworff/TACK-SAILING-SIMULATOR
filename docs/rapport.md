@@ -82,7 +82,7 @@ Runden 25. december. Ni scener blev taget fra rigtige film og stillet op med sam
 | 6 | Bådene vippede for hurtigt | Vandet, skroget flytter med sig, vejede ingenting | Hver skive af skroget bærer og kaster sit eget vand. Turbådens vip tager 2,1 s mod 1,4, Laserens 1,1 mod 0,7 | Foilbådene vipper på den gamle måde |
 | 7 | Kølvandet var for kort | Foilernes luft og færgens spor blev tegnet som korte bånd | Lang, hvid stribe efter foilerne, og færgens spor følger svinget | Sporet efter AC75 er bredere på film |
 | 8 | Havnen spejlede ikke | Småbølgerne i havnen var for korte og matte | Bølger på en tredjedel meter, som 100 meter vand i 3 m/s giver. Kontrasten ved Lillebjørns kaj er 7,4 mod fotoets 9,7 % og var 5,4 | Masterne er mindre skarpe |
-| 9 | Sejlene var flade og ens oplyst | Himlens lys blev talt med to gange, og sejlene var skåret for fladt | Lys side, skyggeside, svagt lys igennem og tal, der anes spejlvendt. Dybden er 13,5 % | Dugen er stadig regnet efter en tabel |
+| 9 | Sejlene var flade og ens oplyst | Himlens lys blev talt med to gange, og sejlene var skåret for fladt | Lys side, skyggeside, svagt lys igennem og tal, der anes spejlvendt. Dybden er 13,5 % | Laserens og Racerens sejl er nu dug, der flyttes af vinden. De andre bådes sejl regnes stadig efter en tabel |
 | 10 | Besætningen lignede dukker | Alle brugte samme stilling og stod i trapez på læns | De sidder tæt, hver på sin måde, og rykker ind på læns | Ansigter og hænder er enkle |
 | 11 | Et vindstød kunne ikke vælte Racer 32 | Gasten slækkede selv, også på "svær" | På "svær" holder han skødet, til spilleren slækker. Et stød fra 9 til 15 m/s lægger båden ned på 5,4 s, J/70 på film 5,6 s | Hun lægger sig 59-81° ned, mod 45-60° på film |
 | 12 | Laserens vending uden rul | Den automatiske sejler ville holde båden flad | Han hænger ud, til bommen er ovre. 22° rul mod 2,5° | Sejlet blafrer ikke, og hun retter sig for hurtigt op |
@@ -119,14 +119,16 @@ Fart i knob på fladt vand. Vinden er i 10 meters højde. Hver celle er **spil /
 
 | Båd | Vinkel | 6 knob | 12 knob | 20 knob |
 | --- | --- | --- | --- | --- |
-| Racer 32 | 60° | 6,3 / 6,8 | 7,9 / 7,9 | 8,2 / 8,3 |
-| Racer 32 | 90° | 6,3 / 6,8 | 9,4 / 8,8 | 11,2 / 10,2 |
-| Racer 32 | 150° | 5,0 / 5,2 | 8,3 / 8,3 | 14,3 / 14,3 |
+| Racer 32 | 60° | 5,9 / 6,8 | 7,7 / 7,9 | 8,6 / 8,3 |
+| Racer 32 | 90° | 6,5 / 6,8 | 8,6 / 8,8 | 11,4 / 10,2 |
+| Racer 32 | 150° | 5,0 / 5,2 | 8,2 / 8,3 | 14,0 / 14,3 |
 | Turbåd 43 | 60° | 5,0 / 5,2 | 7,6 / 7,6 | 8,1 / 8,2 |
 | Turbåd 43 | 90° | 5,1 / 5,6 | 7,8 / 8,1 | 8,5 / 8,9 |
 | Turbåd 43 | 150° | 4,2 / 4,2 | 7,5 / 7,2 | 9,1 / 8,7 |
 
 "Rigtig" er beregnede målebreve for Melges 32 og Sun Odyssey 439 ([ORC 2024](https://github.com/jieter/orc-data)). Laseren sejler 6,7 knob ved 60°, 7,1 ved 90° og 4,9 på læns i 12 knob vind. [Day 2017](https://strathprints.strath.ac.uk/59980/1/Day_OE_2017_Performance_prediction_for_sailing_dinghies.pdf) giver ca. 6,3, 7,4 og på fladt vand 5,2-5,5.
+
+I en vending krydser Racerens bom midten, næsten når stævnen peger lige op i den vind, man mærker om bord: i gennemsnit af 16 vendinger 0,7° før (fra 5,0° før til 7,9° efter). Med de gamle sejl kom den 7,2° for sent (fra 0,7° før til 13,6° efter). Vendingerne er sejlet i 5, 6, 8 og 10 m/s vind på "let" og "svær". Der er ikke fundet en måling fra en rigtig Melges 32.
 
 I 20 knob vind, som den vises i spillet, sejler AC75 45 knob på bidevind og 53 på halvvind. AC72 sejler 36 og 45. Færgen gør 7,2 knob ved 75 % gas.
 
@@ -188,20 +190,26 @@ Bådene sejler anderledes nu. Derfor er disse test ændret med vilje:
 - Færgens stop måles i skibets egen tid, og grænsen er 25 s.
 - AC75 med reb på tværs af 20 m/s prøves fra 18 steder. Ét sted gav 52° krængning, de andre alt fra 38 til 67°, både før og nu. Prøven kræver nu, at hun rejser sig og flyver hver gang, og at middelværdien er under 56°.
 - Racer 32 med gennaker prøves fra seks steder, og middelværdien skal holde den gamle grænse.
+- Racerens sejl er nu dug med vægt. Derfor må fokken være et kvart sekund om at krydse dækket, når den slippes, og bommen får fire sekunder til at komme over, når vinden springer hen over hækken. De tegnede sejls størrelse måles på dugen og skal passe inden for 3 %.
+- Virkningen af bomnedhal og skødevogn prøves for Racer 32 på halvvind. På 60° vender fokken vinden så meget, at storsejlet hænger løst.
+- Racerens løse storsejl må stadig have lidt vind i sig, fordi fokken drejer den. Til gengæld må der højst være 5 % af trækket tilbage mod 16 % før.
+- Racer 32 må være 12,5 % under målebrevet i 6 knob vind ved 60° i stedet for 12 %. Med dug sender fokken luften ned på storsejlet, og hun sejler 5,92 knob mod 6,75. Med de gamle sejl sejlede hun 6,34. Ejeren godkendte det den 26. december 2026.
+- En gennaker skifter først side, når vinden har været klart på den anden side i over et halvt sekund. Før vippede den frem og tilbage et øjeblik, når en let båd rullede i bølgerne, også i den udgivne version. På "let" tager besætningen gennakeren ned, når båden bliver lagt ned igen og igen, også selvom hun rejser sig et øjeblik mellem bølgerne.
 - Laserens surf måles mod hendes egen vægt på bølgens skråning. Den gamle grænse hvilede på et for hårdt skub.
 - Beskeden om vind fra broen prøves med turbåden i 18 m/s. AC75 rører altid bunden først på det sted.
 
 ## Kendte mangler
 
-- **Racer 32:** 13-18 % for hurtig på 90-110° i 20 knob vind. På "let" sætter besætningen ikke gennaker over ca. 18 knob vind. Rigtige både gør det i 18-28 knob. En højere grænse blev prøvet, men stævnen gik 2° ned.
+- **Racer 32:** 12 % for hurtig på 90° i 20 knob vind. I 6 knob vind er hun 12 % for langsom på 60° og 20 % på 120°. På "let" sætter besætningen ikke gennaker over ca. 18 knob vind. Rigtige både gør det i 18-28 knob. En højere grænse blev prøvet, men stævnen gik 2° ned.
 - **Laser:** går hurtigere op i vinden end før, hvis man hænger for lidt på "svær".
 - **Laser i vendinger:** en [ILCA 7 med måleudstyr](https://www.mdpi.com/2076-3417/15/15/8629) blev vendt 12 gange i 9,2 m/s vind. Hun holdt 2,09 m/s i de ti sekunder omkring vendingen, 87 % af farten ind. Spillets Laser holder 2,08 m/s på fladt vand, 76 % af farten ind (`tests/laser-tack.test.js`). Hun er ca. 2 sekunder længere om at få farten igen. I bølger på 0,35 m holder hun kun 1,6 m/s. Er skødet slækket før vendingen i 9 m/s eller mere, kan hun blive hængende i vindøjet. Hal det helt ind først.
 - **Turbåd 43:** Code 0 og spiler bruger ældre tal. Agterskibet er ikke gjort bredere.
 - **AC75:** kommer langsomt i gang, hvis skødet er over ca. 90 %. Slæk først.
 - **Laser:** rider en bølge i ca. 5 s, hvor en rigtig kan ride i 15 s. Sværdet stikker 0,95 m ned, og på den målte båd er det 0,79 m.
 - **AC72:** lige sværd. Vingen kan skære gennem besætningen i læ, når den er helt slækket.
-- **Alle:** kølvandet fra én båd vugger ikke de andre. Skroget glider uden modstand langs kajen. Sejlets kraft kommer fra en tabel og ikke fra dugens egen bevægelse. Skroget synker ikke ned i sin egen bølge, og den tegnede stævn stikker lidt dybere end fysikkens.
+- **Alle:** kølvandet fra én båd vugger ikke de andre. Skroget glider uden modstand langs kajen. Kun Laseren og Racer 32 har dug, der selv giver kraften. De andre bådes sejl følger en tabel. Skroget synker ikke ned i sin egen bølge, og den tegnede stævn stikker lidt dybere end fysikkens.
 - **På siden:** en Laser, der ligger ned i 17 m/s, driver 3,5-4,5 m/s. Vandet bremser bom, sejl og dæk for lidt.
+- **Racerens sejl:** er bommen mere end ca. 60° ude, går den gennem vantet, som den også gjorde før. En rigtig båds storsejl ligger på vantet der. I 3 m/s med skødet halet helt hjem går fokkens agterkant op til 12 cm gennem salingshornet. Storsejlet er 1,3 m lavere end på en Melges 32 og derfor bredere i toppen for at få samme størrelse.
 - **Racer 32 på svær:** vender hun i store bølger, og går besætningen for tidligt ind fra rælingen, kan hun stadig gå i stå: målt i 4 af 12 vendinger i 10 m/s vind og en halv meter bølger. Sidder de ude, til hun drejer, er det 2 af 12, og med automatisk besætning ingen. Før blev fokken lagt over sammen med bommen, og så var der intet, der skubbede stævnen rundt. Nu holdes fokken bak, til hun er igennem vinden.
 - **Sammenstød:** to lette både kan kort være inde i hinanden ved høj fart. I 829 af 880 prøver er det under 10 cm. Værst er 37 cm i et kvart sekund, når en RIB rammer en jetski med 62 knob. I høje bølger kan et ror stikke op til 40 cm ind i en sten et øjeblik. Trailerens ramme er ikke hård fra siden.
 - **AC72 frontalt ind i noget med 13 knob:** stødet er 47 g i ét øjeblik. Vingen kan ikke tages ned.

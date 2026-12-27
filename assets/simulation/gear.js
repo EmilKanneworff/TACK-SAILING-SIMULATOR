@@ -27,7 +27,9 @@ const GEAR={
  jetski:['anchor','berth'],
  mahogni:['anchor','berth','fenders'],
  windsurfer:[],
- skiff:['board','anchor','release','vang','berth','balance']
+ skiff:['board','anchor','release','vang','berth','balance'],
+ // The longship's oars take the engine's place: the same keys and the same lever.
+ longship:['anchor','engine','berth']
 };
 const VANG=.55;
 // Anchor mass, chain and rope lengths, chain mass per metre and the pull of the
@@ -163,7 +165,7 @@ const speedOf=s=>Math.hypot(s.vx-(s.waterX||0),s.vy-(s.waterY||0));
 const bowPoint=c=>({x:c.stemHead?.x??c.hullSections.at(-1)[0],y:c.stemHead?.y??c.deckY+.05,z:0});
 const depthAt=(s,c)=>{const p=root.SailPhysics.bodyPoint(s,bowPoint(c));return -bedAt(p.x,p.y);};
 // Main sheet and how far the jib is hauled to windward, in degrees.
-const HOVE={dinghy:{sheet:.40,jib:63},yacht:{sheet:.42,jib:62}};
+const HOVE={dinghy:{sheet:.55,jib:58},yacht:{sheet:.42,jib:62}};
 const no=reason=>({ok:false,reason}),yes=()=>({ok:true,reason:''});
 const deadWind=s=>!((s.wind?.tws??0)>1.5);
 function available(s,env,name){
@@ -241,7 +243,7 @@ function prepare(s,c,env,dt,ctrl,order,rescue){
   const jammed=ask.fenders&&g.fenders>.8&&g.fenders<1&&s.ground?.fenders?.press.some(x=>x>.5);
   follow('fenders',ask.fenders?jammed?.98:1:0,0,.28);
  }
- if(has(c,'engine'))engineOrder(g,ENGINE[c.id],down?0:ask.engine,down?0:ask.bow,dt);
+ if(has(c,'engine'))(c.oars?oarOrder:engineOrder)(g,ENGINE[c.id],down?0:ask.engine,down?0:ask.bow,dt);
  if(c.kind!=='motor')sheets(s,c,g,ask,out,down,dt);
  if(has(c,'preventer'))preventer(s,c,g,ask.preventer&&!down);
  if(has(c,'pilot'))autopilot(s,c,g,ask.pilot,out,env,down,dt);
@@ -271,6 +273,13 @@ function engineOrder(g,p,order,bow,dt){
  e.rpm=move(e.rpm,wanted,(wanted&&!runs?p.startRate:1400)*dt);
  e.bow=move(e.bow||0,order==null?0:clamp(finite(bow)?bow:0,-1,1),dt/.35);
  if(order==null&&!e.shaft&&!e.rpm)delete g.engine;
+}
+// The oars answer the engine's orders: out, a stroke rate ahead or astern, and
+// one side backing to turn her. What they do with it is in longship.js.
+function oarOrder(g,p,order,bow,dt){
+ if(order==null){delete g.oars;return;}
+ const o=g.oars??={order:0,turn:0};
+ o.order=clamp(finite(order)?order:0,-1,1);o.turn=move(o.turn,clamp(finite(bow)?bow:0,-1,1),dt/.8);
 }
 // Letting go and heaving to both borrow the sheets. The trim the sailor had is
 // kept, and is hauled in again afterwards unless he asks for something else.
@@ -434,8 +443,9 @@ function furledPoint(c,p,furl){
  const luff=c.jibTackX+(c.jibHeadX-c.jibTackX)*(p.y-c.jibTackY)/(c.jibHeadY-c.jibTackY);
  p.x=mix(p.x,luff,furl);return p;
 }
+const furledBag=furl=>4*furl*(1-furl)*.55+.45*furl;
 function furledShape(co,furl){
- const bag=4*furl*(1-furl)*.55+.45*furl;
+ const bag=furledBag(furl);
  co.cl*=1-.20*bag;co.cd+=.05*bag+.10*bag*co.cl*co.cl;return co;
 }
 
@@ -860,7 +870,7 @@ function fendOff(a,ca,b,cb,dt){
 // the dinghies takes least, and the ferry's strake is made for it. These are
 // estimates. Drop tests on thin glass laminate mark it from some ten joules,
 // with a much smaller thing than a quay. The RIB has none: her tubes give.
-const MARK={laser:40,skiff:40,dinghy:60,yacht:90,ac75:60,ac72:60,ferry:1500,mahogni:60,jetski:45,windsurfer:25},MOST_MARKS=10,APART=.6;
+const MARK={laser:40,skiff:40,dinghy:60,yacht:90,ac75:60,ac72:60,ferry:1500,mahogni:60,jetski:45,windsurfer:25,longship:250},MOST_MARKS=10,APART=.6;
 // Writes down that she touched something. `hit` tells what, where along the
 // hull, how fast it closed, the force and the work done on the hull itself.
 // It costs nothing until she touches, and it stays with the boat.
@@ -992,5 +1002,5 @@ function read(s,env){
  };
 }
 root.SailingGear={list,has:(id,name)=>has(config(id),name),available,read,buoys,sanitize,orders,prepare,load,race,boardModel,rudderModel,lifted,rightingGrip,leech,
- boomLimit,boomStop,boomTorque,jibAngle,furledPoint,furledShape,fend,fendOff,fenderForce,fenderPlaces,knock,FENDER,MARK,bottomAt,catenary,angleHold,nearestDock,bowPoint,ANCHOR,LINE_SPEED,BOTTOM,ENGINE,LIMIT,VANG};
+ boomLimit,boomStop,boomTorque,jibAngle,furledPoint,furledBag,furledShape,fend,fendOff,fenderForce,fenderPlaces,knock,FENDER,MARK,bottomAt,catenary,angleHold,nearestDock,bowPoint,ANCHOR,LINE_SPEED,BOTTOM,ENGINE,LIMIT,VANG};
 });

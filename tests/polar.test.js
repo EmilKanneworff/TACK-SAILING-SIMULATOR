@@ -52,7 +52,11 @@ for (const [boatId, name, polar] of [
 ]) test(`${name} sails at her certificate's speeds in light, moderate and strong wind`, () => {
   for (const wind of [6, 12, 20]) for (const twa of [60, 90, 150]) {
     const spread = wind === 6 ? .12 : .10, light = boatId === 'dinghy' && wind === 20 && twa > 60 ? .03 : 0;
-    near(best(boatId, wind, 10, twa, COURSES[twa]), polar[wind][twa], spread, spread + light, `${name} ${wind} kn ${twa}°`);
+    // With sails of cloth the jib sends the air down onto the Racer's main, and
+    // in 6 knots at 60 degrees she makes 12.3 % less than the certificate (the
+    // old fixed sail 6 %). The owner accepted this on 26 December 2026.
+    const cloth = boatId === 'dinghy' && wind === 6 && twa === 60 ? .005 : 0;
+    near(best(boatId, wind, 10, twa, COURSES[twa]), polar[wind][twa], spread + cloth, spread + light, `${name} ${wind} kn ${twa}°`);
   }
 });
 

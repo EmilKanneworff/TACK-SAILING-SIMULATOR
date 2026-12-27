@@ -107,6 +107,8 @@
  const powerboat=load=>make('rib','RIB 600','To motorer på 300 hk og en dyb V-bund.',root.PowerboatLines.rib(load));
  // Skiff 49: two on the wire and wings to stand on. Everything is in skiff.js.
  if(!root.SailingSkiff&&typeof require==='function')require('./skiff')(root);
+ // Langskibet: one square sail and sixty oars. Everything is in longship.js.
+ if(!root.SailingLongship&&typeof require==='function')require('./longship')(root);
  // Windsurfer: one board, six sails, with a fin or a foil under her.
  const windsurfer=(area,foil)=>make('windsurfer','Windsurfer','Ét sejl, ingen ror. Du styrer med rig og fødder.',root.PowerboatLines.windsurfer(area,foil));
  const CONFIGS={
@@ -162,6 +164,7 @@
   // Melges reference. Dimensions and masses are game calibrations, not class data.
   // The stable 'dinghy' identity is retained for existing multiplayer rooms.
   dinghy:make('dinghy','Racer 32','Let kapsejladsbåd på 9,75 meter med fire sejlere i trapez.',{
+   cloth:true,gybeHaul:3800,
    shortName:'Racer 32',kind:'keelboat',racingYacht:true,courseScale:2.55,
    // One big asymmetric on a retractable sprit. Melges sells two sizes for the
    // Melges 32, 103.4 and 121 m2 (melges.com/melges-32). This is the smaller,
@@ -253,7 +256,7 @@
    boomInertia:820,boomDamping:3300,gybeTorqueCoefficient:.7,
    foilHingeX:.55,foilHingeY:.75,foilHingeZ:1.9,foilDrop:3.8,foilOutreach:2.7,foilCant:22*D,
    foilSpan:4.5,foilArea:2.0,foilDownAngle:0,foilUpAngle:1.30,foilArmRate:.70,foilArmAcceleration:1.2,
-   foilFlapMin:-10*D,foilFlapMax:17*D,foilFlapRate:22*D,foilDifferentialMax:3*D,foilIncidence:0,
+   foilFlapMin:-10*D,foilFlapMax:17*D,foilFlapRate:45*D,foilDifferentialMax:3*D,foilIncidence:0,
    foilLiftSlope:5.6,foilCLMax:1.10,foilAttachedLimit:.80,foilProfileCD:.0065,foilInducedCD:.030,foilPlateCD:1.20,
    foilStallStart:14*D,foilStallEnd:25*D,foilStrutArea:.95,foilStrutCD:.004,
    foilVentDepth:-.14,foilVentDrag:.022,foilVentLoss:.60,foilVentOnset:.45,foilVentRecovery:2.4,
@@ -275,7 +278,7 @@
    // v10: coordinated finite-actuator flight crew. The load observer trims
    // steady moments; faster attitude loops leave short disturbances intact.
    flightHeight:.68,flightPitch:1.5*D,pitchKp:3.3,pitchKd:2.6,rollKp:3.8,rollKd:2.8,
-   foilTrimLoadTime:.45,flightHeightRateGain:1.2,flightVerticalRateGain:1.65,flightClimbRate:.95,flightDescentRate:.85,
+   foilTrimLoadTime:.12,flightHeightRateGain:1.2,flightVerticalRateGain:1.65,flightClimbRate:.95,flightDescentRate:.85,
    flightBankGain:.36,flightBankLimit:1.5*D,flightTurnHeightReduction:.30,flightClimbPitchGain:.012,flightRollAccelLimit:.95,flightPitchAccelLimit:.70,foilStrutVentCoupling:.70,
    helmFlightInitialFraction:.66,helmFlightGrowthSeconds:.14,
    // The windward foil comes up once it carries less than this share of the lift.
@@ -363,7 +366,8 @@
   jetski:make('jetski','Jetski 320','320 hk, vandstråle og én fører. 3,66 meter.',root.PowerboatLines.jetski()),
   mahogni:make('mahogni','Mahogni V8','To V8-motorer, aksler og ror. 8,45 meter.',root.PowerboatLines.mahogni()),
   windsurfer:windsurfer(8),
-  skiff:make('skiff','Skiff 49','To i trapez på 4,99 meter. Hurtig, let og uden ro.',root.SailingSkiff.config())
+  skiff:make('skiff','Skiff 49','To i trapez på 4,99 meter. Hurtig, let og uden ro.',root.SailingSkiff.config()),
+  longship:make('longship','Langskibet','Vikingeskib på 29,3 meter med råsejl og 60 årer.',root.SailingLongship.config())
  };
  // The same boat with fuel, gear and people for the published speed test.
  CONFIGS.rib.loads={full:powerboat('full')};
@@ -392,7 +396,7 @@
   return lineAt(p,x,2)+p.gunwale+p.deckCrown*(edge*edge-out*out);
  }
  // Use the same span limits as the drawn blades and split twin-rudder area.
- for(const p of [CONFIGS.laser,CONFIGS.dinghy,CONFIGS.yacht,CONFIGS.ferry,CONFIGS.rib,CONFIGS.rib.loads.full,CONFIGS.jetski,CONFIGS.mahogni,CONFIGS.windsurfer,...Object.values(CONFIGS.windsurfer.loads),CONFIGS.skiff]){
+ for(const p of [CONFIGS.laser,CONFIGS.dinghy,CONFIGS.yacht,CONFIGS.ferry,CONFIGS.rib,CONFIGS.rib.loads.full,CONFIGS.jetski,CONFIGS.mahogni,CONFIGS.windsurfer,...Object.values(CONFIGS.windsurfer.loads),CONFIGS.skiff,CONFIGS.longship]){
   const taper=.82;
   let rudderRoot=p.rudderRootY??p.deckY-.10;
   if(p.id==='laser'){
@@ -705,7 +709,7 @@
    const progress=clamp((transfer-(i===0?.08:.51))/.40,0,1);
    const swing=Math.sin(Math.PI*progress)**2*clamp(Math.abs(motion?.crewSideVelocity||0),0,1);
    const reach=laserMotion?.075*swing:0;
-   const foot=p.kind==='keelboat'?mix(A.foot,trapezeFeet&&lo===1?trapezeFeet[i]:B.foot,t):.045;
+   const foot=p.kind==='keelboat'&&A.foot!=null?mix(A.foot,trapezeFeet&&lo===1?trapezeFeet[i]:B.foot,t):.045;
    // Step along the cockpit with the boots spaced fore and aft. Bringing
    // the aft boot under the crouched hip can flip a folded knee and jerk
    // the crew's physical centre of mass as the boat changes tack.

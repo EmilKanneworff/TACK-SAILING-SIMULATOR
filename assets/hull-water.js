@@ -681,10 +681,11 @@ class HullWater {
         fx.windows.push({x:tip.x,y:tip.y,radius:Math.max(.29,beam*.30),strength:.43*Math.exp(-tip.depth*1.65)});
         if(piercing)fx.windows.push({x:surface.x,y:surface.y,radius:Math.max(.25,beam*.17),strength:.31});
       }
-      // A foil on its way up carries nothing and leaves no trail.
+      // A foil on its way up carries nothing and leaves no trail. The arm is a blade a
+      // hand or two thick: what it leaves on the water is a narrow white line.
       const carry=key==='rudder'?.62:smooth(.05,.28,support);
       if(actor.isFoiler)this.track(fx,'f'+key,makingWake&&piercing&&carry>.02&&contact.speed>2.6&&contact.strength>.023?contact:null,
-        {spacing:1.4,width:1.05+.55*carry,life:30,strength:smooth(3,13,contact.speed)*Math.sqrt(carry)*(.78+.22*support)},s);
+        {spacing:1.4,width:.30+.18*carry,life:30,strength:smooth(3,13,contact.speed)*Math.sqrt(carry)*(.78+.22*support)},s);
     };
     if(actor.isFoiler)for(const key of actor.foilKeys(s)){
       const p=root.FoilingPhysics.foilPose(s,key==='rudder'?0:key),f=s.foils?.[key];

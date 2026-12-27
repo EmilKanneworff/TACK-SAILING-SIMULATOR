@@ -127,12 +127,16 @@ test('in light air he climbs up and hauls the sail out of the water by its rope'
   assert.equal(start, false); between(up, 10, 15, 'seconds'); between(b.s.motor.rig.wet, 0, .05, 'the sail is out of the water');
 });
 
-test('pumping gets her up earlier, but the arms tire', () => {
+test('pumping gets her up much earlier, and he does not tire', () => {
   const at = pump => { const b = board(100, sea(6.6, .1), { knots: 0 }); let when = 99; sail(b, 30, (s, t) => ({ horn: pump && t > 5 && t < 18 }), (s, t) => { if (when === 99 && speed(s) > 12) when = t; }); return when; };
   const [without, pumped] = [at(false), at(true)];
   assert.ok(pumped < without - 1, `planing after ${pumped} s against ${without}`);
-  const b = board(100, sea(5)), s = sail(b, 16, { horn: true }); between(s.motor.breath, 0, .1, 'breath after 16 seconds');
-  sail(b, 14); between(s.motor.breath, .3, 1, 'after a rest');
+  // Pumped all the while, she comes up on the plane in a breeze she cannot plane in
+  // without it, and after half a minute he still pumps as hard as at the start.
+  const b = board(100, sea(6, .15)), s = sail(b, 30, { horn: true }); assert.ok(speed(s) > 15, `pumped in 6 m/s: ${speed(s)} knots`); assert.ok(s.motor.pump > .9, 'still pumping');
+  const lazy = sail(board(100, sea(6, .15)), 30); assert.ok(speed(lazy) < 8, `without pumping in 6 m/s: ${speed(lazy)} knots`);
+  // On the foil the legs drive it up and out of the water in a light breeze.
+  const f = board(100, sea(5, .15), { foil: true }); sail(f, 12, { horn: true }); assert.ok(f.s.motor.lift > .4, `foil after 12 s of pumping in 5 m/s: lift ${f.s.motor.lift}`);
 });
 
 test('ten wild trips in all kinds of wind and sea stay sound', () => {

@@ -644,9 +644,10 @@ test('strong wind leaves the helm and sheet under the player’s control on both
  for(const r of results){
   const evidence=JSON.stringify(r);
   expect(r,evidence).toMatchObject({autoRudder:0,extraMoment:0,extraSheet:0,reef:0,ironAssist:false});
-  // The boom may take up five degrees of slack. The Laser's sheet is a rope and
-  // no wall: at the 1500 Nm of this wind rope and boom give another 1.8 degrees.
-  expect(r.boomOverrun,evidence).toBeLessThanOrEqual(r.id==='laser'?6.8:5.00001);
+  // The boom may take up five degrees of slack. The sheets of the Laser and the
+  // Racer are rope and no wall: at the 1500 and 12,000 Nm of this wind rope and
+  // boom give another 1.8 and 1.1 degrees.
+  expect(r.boomOverrun,evidence).toBeLessThanOrEqual({laser:6.8,dinghy:6.2}[r.id]??5.00001);
   expect(r.wingTrimError,evidence).toBeLessThan(.001);
   expect(r.manualRudder,evidence).toBeGreaterThan(.01);
   expect(r.sheet,evidence).toBeCloseTo(r.expectedSheet,8);

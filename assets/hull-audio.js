@@ -24,7 +24,9 @@ const HULLS={
  ferry:{lap:.75,flow:[.3,2.6,.40],fast:[1.6,5,.44],rate:.80,long:6,slap:'steel',splash:.80},
  rib:{lap:.55,flow:[.4,4,.30],fast:[5,22,.30],rate:.94,long:3.4,slap:'rubber',splash:.95},
  jetski:{lap:.35,flow:[.4,3,.22],fast:[5,22,.26],rate:1.10,long:1.2,slap:'shell',splash:1.12},
- mahogni:{lap:.50,flow:[.4,4,.30],fast:[5,20,.32],rate:.92,long:3,slap:'wood',splash:.95}
+ mahogni:{lap:.50,flow:[.4,4,.30],fast:[5,20,.32],rate:.92,long:3,slap:'wood',splash:.95},
+ // Overlapping oak planks: a long, heavy wooden hull, deep and slow to answer.
+ longship:{hard:0.2,lap:.75,flow:[.3,2.6,.42],fast:[2,6.5,.40],rate:.80,long:12,slap:'wood',splash:.85}
 };
 // tone and ring: the note the hull answers with, Hz, and how long it lasts, s.
 // body, knock and spray: the hull itself, the dull blow, and the water thrown up.

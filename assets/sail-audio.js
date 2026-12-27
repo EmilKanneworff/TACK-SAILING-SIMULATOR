@@ -19,7 +19,10 @@ const RIGS={
  dinghy:{rig:.70,halyard:.5,pitch:.96,flap:1,strain:.8,pawl:2700},
  yacht:{rig:1,halyard:1,pitch:.86,flap:1.05,strain:1,pawl:2400},
  ac75:{rig:.55,halyard:0,pitch:.78,flap:1.15,strain:.9,pawl:0},
- ac72:{rig:.75,halyard:0,pitch:.80,flap:1.05,strain:.9,pawl:0}
+ ac72:{rig:.75,halyard:0,pitch:.80,flap:1.05,strain:.9,pawl:0},
+ // A wool square sail on rope stays and a wooden mast: little to whistle in,
+ // nothing to tap, no winch; the big cloth flaps low and the sheets creak.
+ longship:{rig:.25,halyard:0,pitch:.78,flap:1.1,strain:.8,pawl:0}
 };
 const FLAPS=['dug-1','dug-2','dug-3','dug-4','dug-5'],CRACKS=['smaeld-1','smaeld-2'];
 // A wire or a shackle against a hollow mast, worked out from the notes such

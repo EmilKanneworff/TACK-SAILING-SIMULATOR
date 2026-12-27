@@ -10,6 +10,8 @@
   // Icons are 24 by 24. A part of class live follows --v, the real state.
   const BOW='<path d="M9 21V11.5C9 8 11 5.5 13.5 3 16 5.5 18 8 18 11.5V21"/>';
   const ICONS={
+    // Two oars crossed, blades down.
+    oars:'<path d="M4 3l13.5 13.5M20 3 6.5 16.5"/><path class="fill" d="M16 15l4.5 2.5-3 3-2.5-4.5zM8 15l-4.5 2.5 3 3 2.5-4.5z"/>',
     crew:'<path d="M3 14h18c-1 4.5-4 6.5-9 6.5S4 18.5 3 14z"/><g class="live" style="transform:translateX(calc(var(--v,0)*8.5px))"><circle class="fill" cx="12" cy="5.5" r="2.3"/><path d="M12 8v6"/></g>',
     balance:'<path d="M12 5v14M7 20h10M12 6.5 4 8.5M12 6.5l8 2"/><path class="fill" d="M1.5 14 4 8.5 6.5 14zM17.5 14 20 8.5l2.5 5.5z"/>',
     reef:'<path d="M18 3v18"/><path class="ghost" d="M16 4 4 18.5h12z"/><path class="live fill" style="transform-origin:16px 18.5px;transform:scale(calc(.4 + .6*var(--v,1)))" d="M16 4 4 18.5h12z"/>',
@@ -106,8 +108,12 @@
         hides('horn')?null:this.held('horn',craft.horn?.[0]||'Horn','T','KeyT',craft.horn?'pump':'horn',{spare:!craft.horn,about:(craft.horn?.[1]||'Horn')+'. Hold nede'}),
         ...this.atHand(),this.details()];
     }
-    power(){
+    power(c){
       const by=this.engine;
+      // The longship's rowers turn her on the spot: one side pulls, the other backs.
+      if(c?.model.oars)return [{id:'sails',name:'Sæt sejl',key:'M',press:()=>this.panel.toggleEngine(),read:()=>({text:'Tag årerne ind, og sæt sejlet igen'})},this.stand(()=>this.engine),
+        this.held('bowPort','Drej','Q','KeyQ','spinStarboard',{by,about:'Bagbords årer ror, og styrbords bakker. Stævnen drejer mod styrbord. Hold nede'}),this.held('bowStarboard','Drej','E','KeyE','spinPort',{by,about:'Styrbords årer ror, og bagbords bakker. Stævnen drejer mod bagbord. Hold nede'}),
+        ...this.atHand(),this.details()];
       return [{id:'sails',name:'Sæt sejl',key:'M',press:()=>this.panel.toggleEngine(),read:()=>({text:'Sluk motoren, og sæt sejlene igen, som de var'})},this.stand(()=>this.engine),
         this.held('bowPort','Bov','Q','KeyQ','thrustPort',{by,about:'Bovpropel skubber vand mod bagbord. Stævnen drejer mod styrbord. Hold nede'}),this.held('bowStarboard','Bov','E','KeyE','thrustStarboard',{by,about:'Bovpropel skubber vand mod styrbord. Stævnen drejer mod bagbord. Hold nede'}),
         ...this.atHand(),this.details()];
@@ -127,7 +133,7 @@
           return {on:used.length>0,value:vang?c.g.vang:0,figure:vang?percent(c.g.vang):'',text:used.map(([t,v])=>t.name+' '+v.state.toLowerCase()).join(' · ')||(vang?'Kicker '+percent(c.g.vang):'')};}}:null,
         has('foils')?{id:'foils',name:'Sværd',key:'J',group:'foils',read:c=>{
           const {board}=c.g,up=c.g.rudderDown<.97;return {on:board<.97||up,busy:Math.abs(board-(c.command.board??1))>.02,value:board,figure:percent(board),text:percent(board)+' nede'+(up?' · roret er oppe':'')};}}:null,
-        has('engine')?{id:'engine',name:'Motor',key:'M',press:()=>panel.toggleEngine(),read:c=>({off:c.reason('engine')||'',text:'Slukket'})}:null,
+        has('engine')?{id:'engine',name:c.model.oars?'Årer':'Motor',...c.model.oars?{icon:'oars'}:null,key:'M',press:()=>panel.toggleEngine(),read:c=>({off:c.reason('engine')||'',text:'Slukket'})}:null,
         this.harbour(),this.details()];
     }
     // Which of the four she shows now. The windsurfer changes picture with her fin.
