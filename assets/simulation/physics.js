@@ -20,7 +20,7 @@ if(!SEA)throw Error('Havet er ikke indlæst.');
 const PI=Math.PI,DEG=PI/180,EPS=1e-8,CONFIG=B.get('laser');
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x)),wrap=x=>Math.atan2(Math.sin(x),Math.cos(x)),wrap360=x=>((x%360)+360)%360;
 const smooth=(a,b,x)=>{const t=clamp((x-a)/(b-a),0,1);return t*t*(3-2*t);},move=(a,b,d)=>a+clamp(b-a,-d,d);
-const configFor=s=>{const c=B.get(typeof s==='string'?s:s?.boatId||s?.id);return c.loads&&s.load?c.loads[s.load]??c:c;};
+const configFor=s=>{let c=B.get(typeof s==='string'?s:s?.boatId||s?.id);if(c.loads&&s.load)c=c.loads[s.load]??c;return s?.guests?root.TackGuests.load(c,s.guests):c;};
 // The ferry has a shaft and a rudder; a powerboat has outboards and a V-bottom.
 const engineRoom=c=>c.sailboard?root.SailingBoard:c.jet?root.SailingJet:c.vee?root.SailingPowerboat:root.SailingFerry;
 const DEFAULT_ENV=Object.freeze({speed:5,direction:0,gusts:.20,waves:.35,autoBalance:true,crewPose:2,ironsHelp:false,helmHold:false,boatId:'laser',controlSensitivity:1,controlRate:1,motionDamping:1});
@@ -110,7 +110,10 @@ const DEFAULT_ENV=Object.freeze({speed:5,direction:0,gusts:.20,waves:.35,autoBal
     const older=clamp(Math.cbrt(height/Math.max(.01,own)),.80,1.45),young=chop-DEFAULT_CHOP;
     const wanted=older*(young<0?1+.30*(young/-DEFAULT_CHOP)**1.4:1-.22*young/(1-DEFAULT_CHOP));
     // No wave in these waters is much over sixty metres from crest to crest.
-    const natural=SEA.periodOf(height),period=Math.max(1.15,Math.min(natural*wanted,SEA.LONGEST)),age=period/natural;
+    // However short the chop slider asks for, the sea is no steeper than a wind
+    // can raise it, H = .06 wavelengths. Steeper waves would have broken. More
+    // chop than the wind gives therefore adds only short waves on top.
+    const natural=SEA.periodOf(height),period=Math.max(1.15,3.27*Math.sqrt(height),Math.min(natural*wanted,SEA.LONGEST)),age=period/natural;
     const spread=.28+.72*smooth(0,DEFAULT_CHOP,chop),tail=young<0?(chop/DEFAULT_CHOP)**1.3:1+1.1*young/(1-DEFAULT_CHOP);
     const seeded=root.SailingWind.seedPhase(env.windSeed)-root.SailingWind.seedPhase(root.SailingWind.CONFIG.seed);
     return {angle:wrap((BASE_WAVE_DIRECTION-incoming)*DEG),windAngle:wrap((BASE_WAVE_DIRECTION-wind)*DEG),coupled:false,

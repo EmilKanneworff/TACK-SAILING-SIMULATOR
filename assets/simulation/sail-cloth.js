@@ -120,40 +120,74 @@ const RACER_JIB={...SETUP,carry:1,most:35,
  // The end of a jib lies in the fast air round the mainsail, so its flow holds on
  // longer (Gentry, "The Aerodynamics of Sail Interaction", 1971). How much is tuned on the polar.
  grip:.95,stallEdge:.34,stallLoad:.42};
+// Skiff 49: a square-topped mainsail of film with full battens and a self-tacking jib
+// on a carbon mast. Her nets are only for the eye: the physics sails her by the table
+// and never hears from them. So they are moved as little as still looks right, once in
+// two pictures. There are no measurements of her cloth or her fittings: every number
+// is an estimate.
+const SKIFF_MAIN={...RACER_MAIN,
+ rate:150,            // small steps a second, against the Racer's 420
+ cloth:.22,           // kg/m2 of laminate film with seams and battens, lighter than the Racer's
+ stretch:220e3,shear:14e3,slack:300,bend:.10,crease:.2, // film is a little softer and smoother than the Racer's heavier cloth
+ batten:60,           // full battens, which carry the roach and the square head
+ depth:.095,cutTwist:5*DEG,rake:0,cutBend:.14,preBend:.08, // a flat cut with its mast upright, curved for a mast that bends
+ mastTip:3200,mastMass:4,mastDamping:35, // a slim carbon mast
+ boomSpring:40e3,kicker:[-.20,.02,.45], // a light boom, and the three settings of the kicker
+ sheetTop:[-.40,1.6], // m that the sheet holds the clew down: hard when sheeted in, freer as it is let out
+ sheetDrop:.8,sheetEnd:200e3,sheetSpring:80e3, // a short, stiff sheet of low-stretch line
+ traveller:0,         // m: her sheet leads from the middle of the boat
+ lowest:0,            // m under the gooseneck that the boom end can come: her strut holds the boom level
+ grip:.9,stallEdge:.33,stallLoad:.34}; // how long the flow holds on: less than on the Racer's softer cloth
+const SKIFF_JIB={...RACER_JIB,
+ rate:150,
+ cloth:.20,stretch:220e3,shear:14e3,slack:300,crease:.2, // the same film
+ batten:8,depth:.11,cutTwist:6*DEG,cutBend:.07, // short leech battens, cut fuller than her main
+ mastTip:4000,mastMass:3,mastDamping:25, // the stay's end moves with the same carbon mast
+ contact:3e3,clewMass:.3,clewRise:.35,sheetSpring:40e3,haul:3, // a small, light sail with a light clew block
+ // Her sheet runs to a curved track before the mast and crosses by itself. So the
+ // jib is cut short along the foot with a round leech, to the same 6.2 m2.
+ footLength:1.60,round:.5,clear:.2, // m of foot, the roundness of the leech, and m kept clear before the mast
+ lead:{aft:0,y:.47,near:.2,far:.5,fore:.86,hard:.1}, // where her sheet meets the track before the mast
+ open:6,after:.3,     // the clew stands this far out with the boom amidships, and follows it out by this share
+ grip:.95,stallEdge:.37,stallLoad:.45}; // the slot past the mainsail holds her flow on (Gentry 1971)
+const CUTS={dinghy:{main:RACER_MAIN,jib:RACER_JIB},skiff:{main:SKIFF_MAIN,jib:SKIFF_JIB}};
 // What one sail is made of and what it hangs from: `x` and `y` are the lower end of
 // its luff, `psi` the shape the mast or the stay bends in, `drop` how much of
 // that the head follows, and `tall` the height of cloth round each row.
 const cuts=new WeakMap();
 function cutOf(c,name='main'){
  let all=cuts.get(c);if(!all)cuts.set(c,all={});
- return all[name]||(all[name]=name==='jib'?jibCut(c):c.id==='laser'?laserCut(c):mainCut(c));
+ return all[name]||(all[name]=c.id==='laser'?laserCut(c):name==='jib'?jibCut(c,CUTS[c.id].jib):mainCut(c,CUTS[c.id].main));
 }
 const laserCut=c=>({name:'main',S:SETUP,x:c.mastX,y:c.boomY,luff:c.sailLuff,rate:RATE,hold:HOLD,soft:EACH,heights:HEIGHT,psi:bent,drop:1,width:v=>widthOf(c,v),tall:j=>(j?1:.5)*(c.sailLuff/ROWS),
  boom:true,battens:[3,6,9],strut:false,push:1.96,turn:7.9,induced:c.sailInducedCD});
 const spaced=heights=>j=>.5*(heights[j+1]-heights[Math.max(0,j-1)]);
 const SWEEP=.60;      // m that the Racer's spreaders point aft, straight above her chainplates, so the leech of a jib goes clear of them (estimate)
+// The skiff's shrouds are those that skiff-model.js draws.
+const SHROUDS={skiff:{spreader:.47,aft:[.62,.20],out:[.845,.42]}};
 const shroudOf=c=>{
- const deck=c.deckY,spreader=.53*c.mastTop,top=c.jibHeadY,bends=y=>((y-c.boomY)/c.sailLuff)**2;
- return {x:c.mastX,deck,spreader,top,aft:[.60,SWEEP],out:[.43*c.beam,.36*c.beam],follow:[bends(spreader),bends(top)],
+ const own=SHROUDS[c.id],deck=c.deckY,spreader=(own?.spreader??.53)*c.mastTop,top=c.jibHeadY,bends=y=>((y-c.boomY)/c.sailLuff)**2;
+ return {x:c.mastX,deck,spreader,top,aft:own?.aft??[.60,SWEEP],out:own?.out??[.43*c.beam,.36*c.beam],follow:[bends(spreader),bends(top)],
   firm:20e3,most:.03}; // N/m where a row of cloth lies on it, and m that it can be pressed in at once (estimates)
 };
 // A square head: the top row is a batten that slants from the mast out to the
 // corner of the leech, and the last thread hangs it from the halyard.
-function mainCut(c){
- const corner=.95,tip=.32,area=c.mainArea/(c.sailFoot*c.sailLuff),round=(1-tip)/(1-(area-.5*tip*(1-corner))/corner)-1;
+function mainCut(c,S){
+ const own=c.id==='skiff',corner=.95,tip=own?c.headWidth:.32,area=c.mainArea/(c.sailFoot*c.sailLuff),round=(1-tip)/(1-(area-.5*tip*(1-corner))/corner)-1;
  const heights=Float64Array.from({length:ROWS+1},(_,j)=>j===ROWS?1:corner*j/(ROWS-1)),gap=spaced(heights);
- return {name:'main',S:RACER_MAIN,x:c.mastX,y:c.boomY,luff:c.sailLuff,rate:LEAN,hold:3,soft:OTHER,heights,psi:v=>v*v,drop:1,
+ return {name:'main',S,x:c.mastX,y:c.boomY,luff:c.sailLuff,rate:S.rate??LEAN,hold:3,soft:OTHER,heights,psi:v=>v*v,drop:1,
   width:v=>c.sailFoot*(v<corner?1-(1-tip)*(v/corner)**round:tip*(1-v)/(1-corner)),tall:j=>gap(j)*c.sailLuff,
-  // 4.9 kg of mast for every metre (estimate), times the bent shape, and shape and height.
-  boom:true,lowers:true,shroud:shroudOf(c),battens:[3,5,7,9,ROWS-1],strut:true,push:4.9*c.sailLuff/3,turn:4.9*c.sailLuff**2/4,induced:c.sailInducedCD*c.mainArea/c.sailArea,span:SPAN(c)};
+  // 4.9 kg of mast for every metre of the Racer's and 1.2 of the skiff's carbon one (estimates),
+  // times the bent shape, and shape and height.
+  boom:true,lowers:true,shroud:shroudOf(c),battens:own?[2,3,5,7,8,10,ROWS-1]:[3,5,7,9,ROWS-1],strut:true,push:(own?1.2:4.9)*c.sailLuff/3,turn:(own?1.2:4.9)*c.sailLuff**2/4,induced:c.sailInducedCD*c.mainArea/c.sailArea,span:SPAN(c)};
 }
-function jibCut(c){
- const luff=c.jibHeadY-c.jibTackY,gap=spaced(HEIGHT),S={...RACER_JIB,rake:Math.atan((c.jibTackX-c.jibHeadX)/luff)};
+function jibCut(c,cloth){
+ const luff=c.jibHeadY-c.jibTackY,gap=spaced(HEIGHT),S={...cloth,rake:Math.atan((c.jibTackX-c.jibHeadX)/luff)};
  // ORC's class certificate for the Melges 32 (176M32, 2019) measures the jib from the
  // luff to the leech: 3.53 m at the clew, 2.77, 1.94 and 1.04 m at the quarters. A
  // straight leech would give 2.65, 1.77 and .88 m, and a jib 5 % too small.
- const round=.18;
- return {name:'jib',S,x:c.jibTackX,y:c.jibTackY,luff,rate:LEAN,hold:4,soft:OTHER,heights:HEIGHT,psi:v=>4*v*(1-v),drop:0,width:v=>c.jibFoot*(1-v)*(1+round*v),tall:j=>gap(j)*luff,
+ const round=S.round??.18,foot=S.footLength??c.jibFoot;
+ return {name:'jib',S,x:c.jibTackX,y:c.jibTackY,luff,rate:S.rate??LEAN,hold:4,soft:OTHER,heights:HEIGHT,psi:v=>4*v*(1-v),drop:0,width:v=>foot*(1-v)*(1+round*v),tall:j=>gap(j)*luff,
   boom:false,battens:[3,6,9],strut:false,push:0,turn:0,induced:c.sailInducedCD*c.jibArea/c.sailArea,span:SPAN(c)};
 }
 // The height that her sails spread their wake over, from the induced drag of the whole rig.
@@ -548,7 +582,7 @@ function boomEnd(t,line,h,luffX){
   }
  }else if(line.taut&&ay>line.sheetTop){const pull=(ay-line.sheetTop)/(f+1/(S.sheetSpring*h2));ay-=f*pull;pins[8]-=pull;}
  const low=py[CLEW];
- if(ay<-.55){pins[4]+=(-.55-ay)*m;ay=-.55;}
+ const least=S.lowest??-.55;if(ay<least){pins[4]+=(least-ay)*m;ay=least;}
  const flat=Math.sqrt(Math.max(1e-6,n.clewReach*n.clewReach-ay*ay));
  // The angle from amidships follows the boom past the beam.
  const lever=flat*flat*m,stretch=side*beta-line.limit;
@@ -581,7 +615,7 @@ function jibSheet(t,line,h){
 // The leech of a jib reaches in behind the mast. There the mast and the mainsail
 // stand in its way, so cloth can only cross to the other side in front of them.
 function roundMast(t,line,h){
- const {x,px,pz,side,pins,net:{free}}=t,{front,thick,behind}=line,soft=1/(t.cut.S.contact*h*h);
+ const {x,px,pz,side,pins,net:{free}}=t,{thick,behind}=line,front=line.front-(t.cut.S.clear??0),soft=1/(t.cut.S.contact*h*h);
  for(let j=0;j<ROWS;j++)for(let i=2;i<WIDE;i++){
   const k=j*WIDE+i,aft=front-px[k];if(aft<=0)continue;
   if(x[k]>=front)side[k]=pz[k]<0?-1:1;
@@ -1108,6 +1142,21 @@ function follow(t,s,env,dt,still=false){
  for(let i=0;i<steps;i++){step(t,air,line,1/60);if(t.jib)moveJib(t,s,c,env,1/60);}
  return t;
 }
+// Cloth that is only for the eye. It is moved by the same air and held by the same
+// sheet and boom as the boat's state tells of, in one step for two pictures, and
+// nothing of it goes back. `stamp` counts the steps, so a picture knows when to redraw.
+const SKETCH=1/30; // s
+function sketch(t,s,env,dt){
+ const c=root.SailingBoats.get(s.boatId),fresh=!t||t.config!==c;if(fresh){t=make(c);t.stamp=0;t.owed=SKETCH;}
+ fit(t,s,c);
+ if(fresh||Math.abs(wrap(s.boom-t.boom))>1.2){place(t,s.boom,0,drawnShape(t,s,c));if(t.jib)hangJib(t,s,c,env);t.stamp++;}
+ t.owed+=Math.max(0,dt||0);if(t.owed<SKETCH-1e-3)return t;
+ // A slow machine takes a longer step rather than more of them.
+ const h=Math.min(t.owed,.05);t.owed=0;
+ const line=ropes(s,c,env),air=meet(t,s,c,env);line.swing=wrap(s.boom-t.boom)/h;
+ step(t,air,line,h);if(t.jib)moveJib(t,s,c,env,h);
+ t.stamp++;return t;
+}
 // ---- Lee ------------------------------------------------------------------
 // What the air gave the sail it is missing behind her. The loss spreads as it
 // drifts off, so that the air's lost momentum always equals the pull on the sail:
@@ -1167,5 +1216,5 @@ function shareRig(s,c,t){
 }
 
 root.SailingCloth={SWEEP,cutOf,ROWS,COLS,WIDE,HEAD,NODES,CLEW,RATE,FIELDS,SETUP,HEIGHT,PSI,FIELD:{FX,FY,FZ,MX,MY,MZ,NORMAL,LIFT,LEADING,FLOW,SPEED,ANGLE},make,copy,place,turn,step,advance,blow,momentum,restLengths,widthOf,chordOf,bent,openAccount,energy,
- has,prepare,sail,steady,meet,ropes,rowShape,show,seen,follow,LEE,leeOf,lees,inLee,of:s=>sails.get(s),give:(s,t)=>{if(t)sails.set(s,t);else sails.delete(s);}};
+ has,prepare,sail,steady,meet,ropes,rowShape,show,seen,follow,sketch,LEE,leeOf,lees,inLee,of:s=>sails.get(s),give:(s,t)=>{if(t)sails.set(s,t);else sails.delete(s);}};
 });

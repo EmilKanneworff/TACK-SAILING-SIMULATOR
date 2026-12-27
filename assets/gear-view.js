@@ -100,16 +100,8 @@
           }
         }
       }
-      if(dt>0&&engine.running){
-        // Cooling water and a little grey exhaust at the port quarter.
-        this.due.smoke+=dt*(cheap?1:3)*(.6+power);
-        while(this.due.smoke>1){
-          this.due.smoke--;
-          const at=scene.P.bodyPoint(s,{x:stern-.05,y:.28,z:-scene.halfBeamAt(stern)*.55}),a=scene.P.axes(s.theta);
-          this.smoke.add({x:at.x,y:at.y,h:at.z,vx:s.vx-a.fx*.9,vy:s.vy-a.fy*.9,vh:.25,size:.10+.08*Math.random(),life:1.1+.6*Math.random(),strength:.10+.10*power,shade:.62});
-        }
-      }
-      this.drawWater(scene,s,dt,env);this.drawSmoke(scene,s,dt);
+      global.TackExhaust.sail(scene,s,dt,env,engine);
+      this.drawWater(scene,s,dt,env);
     }
   };
 
@@ -372,13 +364,14 @@
     }
     updateEngine(s,env,step,gear){
       const e=gear.engine||{},running=(e.rpm||0)>50;
+      global.TackExhaust.tick(this.scene,s);
       if(!this.wash){
         if(!running)return;
         this.wash=new (washClass())(this.scene);this.motor={shaft:0,running:false};
-        this.wash.waterMesh.name='engine-wash';this.wash.smokeMesh.name='engine-exhaust';
+        this.wash.waterMesh.name='engine-wash';
       }
       this.motor.shaft=shaftOf(e);this.motor.running=running;
-      if(running||this.wash.live||this.wash.smokeMesh.visible)this.wash.update(this.scene,s,step,env,this.motor);
+      if(running||this.wash.live)this.wash.update(this.scene,s,step,env,this.motor);
     }
 
     light(part,on){
