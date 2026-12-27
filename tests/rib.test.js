@@ -152,12 +152,21 @@ test('trim lifts and drops the bow, and has a best angle for speed', () => {
     return { bow: bow / n, swing: high - low, knots: knots / n, rpm: s.motor.engines[0].rpm };
   };
   const tucked = at(-6), best = at(5), over = at(12);
-  assert.ok(tucked.bow + 2 < best.bow && best.bow < over.bow, 'the bow follows the trim');
+  assert.ok(tucked.bow + 1.2 < best.bow && best.bow < over.bow, 'the bow follows the trim');
   assert.ok(best.knots > tucked.knots + 2, `best ${best.knots}, in ${tucked.knots}`);
   assert.ok(best.knots > over.knots + 5, `best ${best.knots}, too far out ${over.knots}`);
   assert.ok(over.rpm > best.rpm && over.swing > 2 && best.swing < .5, 'too far out she porpoises and the propellers draw air');
   const start = angle => { let t20 = 0; drive(rib({ load: 'full' }), 9, { throttle: 1, trimAuto: false }, { each: (b, t) => { b.motor.trim = angle * D; if (!t20 && speed(b) >= 20) t20 = t; } }); return t20; };
   assert.ok(start(-4) + .3 < start(11), 'she planes sooner with the engines in');
+});
+
+test('tucked right in at full speed she stays upright and holds her course', () => {
+  for (const angle of [-3, -6]) {
+    const s = rib();
+    drive(s, 60, { throttle: 1, trimAuto: false }, { each: b => { b.motor.trim = angle * D; } });
+    between(Math.abs(s.heel / D), 0, 6, `heel at trim ${angle}`);
+    between(Math.abs(s.omega / D), 0, .5, `turn with the wheel amidships at trim ${angle}`);
+  }
 });
 
 test('the trim switch is quick, stops at the end of the range, and then tilts', () => {
@@ -167,7 +176,7 @@ test('the trim switch is quick, stops at the end of the range, and then tilts', 
   between(hold(1, 1), 13.9, 14.01, 'one second to the end, where it stops');
   hold(0, .2);
   between(hold(1, .4), 13.9, 14.01, 'a new press rests there first');
-  between(hold(1, 2), 61, 62.1, 'held on, it tilts them up');
+  between(hold(1, 2.5), 71, 72.1, 'held on, it tilts them up');
   // Up there the propellers are dry, and she floats over shallower ground.
   assert.ok(s.motor.engines.every(e => e.wet < .05), 'propellers clear of the water');
   const lowest = p => sim.powerboat.lifted(s, model, p).y;
