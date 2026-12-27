@@ -448,6 +448,7 @@ body:not(.craft-mode) .craft-help,.craft-mode #help .modal>:not(.close,.craft-he
 </style>
 <link rel="stylesheet" href="assets/interface.css">
 <link rel="stylesheet" href="assets/gear-dock.css">
+<link rel="stylesheet" href="assets/key-line.css">
 <link rel="stylesheet" href="assets/gear-dials.css">
 <link rel="stylesheet" href="assets/dial-menu.css">
 <link rel="stylesheet" href="assets/sail-dials.css">
@@ -952,6 +953,7 @@ body:not(.craft-mode) .craft-help,.craft-mode #help .modal>:not(.close,.craft-he
 <script src="assets/sea-depth-data.js"></script>
 <script src="assets/landmark-houses.js"></script>
 <script src="assets/kanalvej.js"></script>
+<script src="assets/kanalvej16.js"></script>
 <script src="assets/kanal.js"></script>
 <script src="assets/town-streets.js"></script>
 <script src="assets/ferry-landing.js"></script>
@@ -1603,6 +1605,7 @@ if(typeof module!=='undefined'&&module.exports)module.exports=SailingMap;
 <script src="assets/sail-dials.js"></script>
 <script src="assets/trim-dials.js"></script>
 <script src="assets/slim-dock.js"></script>
+<script src="assets/key-line.js"></script>
 <script src="assets/sky-daylight.js"></script>
 <script src="assets/surface-textures.js"></script>
 <script src="assets/scene-resources.js"></script>
@@ -1803,7 +1806,7 @@ class SailingScene {
     const bathymetryMap=new T.DataTexture(depth.data(),depth.width,depth.height,T.RGBAFormat);
     bathymetryMap.minFilter=bathymetryMap.magFilter=T.LinearFilter;bathymetryMap.needsUpdate=true;
     const sky=this.sky.material.uniforms;
-    this.waterUniforms={...this.hullWater.uniforms,...this.foamMap.uniforms,...this.slowWake.uniforms,skyPhoto:{value:sky.skyPhoto.value},skyOvercast:{value:sky.skyOvercast.value},overcastMix:sky.overcastMix,photoMix:sky.photoMix,skyBlue:sky.top,skyCloud:sky.cloudColor,cloudCover:sky.cover,windFields:{value:null},windFieldBlend:{value:0},windFieldEnabled:{value:0},windSeedPhase:{value:0},gustShift:{value:new T.Vector2()},waveShelterEnabled:{value:0},waveExposures:{value:null},waveBlend:{value:1},seaRipples:{value:1},waveCoupled:{value:new T.Vector2()},windWaveScale:{value:1},waveFlow:{value:new T.Vector2(0,1)},rippleNormals:{value:global.SailingWaterDetail.texture(T)},...(this.shortSea=new global.TackShortSea.ShortSea(this.renderer,T)).uniforms,detailAxis:{value:new T.Vector2(0,1)},detailShare:{value:1},whitecap:{value:new T.Vector4(1,0,1,1)},bathymetryMap:{value:bathymetryMap},waterView:{value:0},brightest:{value:2.30},boatShade:{value:null},boatShadeMatrix:{value:new T.Matrix4()},boatShadeOn:{value:0},time:{value:0},sea:{value:.4},windSpeed:{value:5},windDirection:{value:0},gustStrength:{value:.2},rain:{value:0},fogDensity:{value:.0018},sunStrength:{value:1},sunTint:{value:new T.Color('#fff0d6')},
+    this.waterUniforms={...this.hullWater.uniforms,...this.foamMap.uniforms,...this.slowWake.uniforms,skyPhoto:{value:sky.skyPhoto.value},skyOvercast:{value:sky.skyOvercast.value},overcastMix:sky.overcastMix,photoMix:sky.photoMix,skyBlue:sky.top,skyCloud:sky.cloudColor,cloudCover:sky.cover,windFields:{value:null},windFieldBlend:{value:0},buildingLeeMap:{value:null},buildingLeeRect:{value:new T.Vector4()},buildingLeeOn:{value:0},windFieldEnabled:{value:0},windSeedPhase:{value:0},gustShift:{value:new T.Vector2()},waveShelterEnabled:{value:0},waveExposures:{value:null},waveBlend:{value:1},seaRipples:{value:1},waveCoupled:{value:new T.Vector2()},windWaveScale:{value:1},waveFlow:{value:new T.Vector2(0,1)},rippleNormals:{value:global.SailingWaterDetail.texture(T)},...(this.shortSea=new global.TackShortSea.ShortSea(this.renderer,T)).uniforms,detailAxis:{value:new T.Vector2(0,1)},detailShare:{value:1},whitecap:{value:new T.Vector4(1,0,1,1)},bathymetryMap:{value:bathymetryMap},waterView:{value:0},brightest:{value:2.30},boatShade:{value:null},boatShadeMatrix:{value:new T.Matrix4()},boatShadeOn:{value:0},time:{value:0},sea:{value:.4},windSpeed:{value:5},windDirection:{value:0},gustStrength:{value:.2},rain:{value:0},fogDensity:{value:.0018},sunStrength:{value:1},sunTint:{value:new T.Color('#fff0d6')},
       sunDir:{value:this.V(-.45,.72,-.52).normalize()},nearColor:{value:new T.Color('#138c96')},deepColor:{value:new T.Color('#277b98')},horizonColor:{value:new T.Color('#c1e1e6')},seaDeep:{value:new T.Vector3()},seaSun:{value:new T.Vector3()},seaShoal:{value:new T.Vector3()},hullInverse:{value:new T.Matrix4()},hullBounds:{value:new T.Vector4(-2.1,2.2,.685,.222)},hullSize:{value:4.23},hullDeck:{value:new T.Vector2()},hullStations:{value:Array.from({length:16},()=>new T.Vector4())},hullForm:{value:Array.from({length:16},()=>new T.Vector2())},hullStationCount:{value:0},hullCount:{value:1},wingBox:{value:new T.Vector4()},wingRise:{value:new T.Vector4()},hullOffsets:{value:new T.Vector2(0,0)},cockpitBox:{value:new T.Vector4(-1.25,.32,.35,.015)},cockpitWet:{value:0},cockpitRadius:{value:.12},cockpitNose:{value:new T.Vector2()}};
     for(const key in SEA_COLOUR)this.waterUniforms[key].value.set(...SEA_COLOUR[key]);
     Object.assign(this.waterUniforms,{windChopDrift:{value:new T.Vector4()},
@@ -2604,6 +2607,22 @@ class SailingScene {
       const {q,far,share}=near[i];
       quayWall.value[i].set(q.ax,-q.ay,q.nx,-q.ny);quayRun.value[i].set(q.len,q.reach,share*(1-fade(far,end-30,end)),0);
     }
+  }
+  // The lee of the houses round the harbour the boat is in, for the water's
+  // wind: remade only when the harbour or the bearing of the wind changes.
+  updateBuildingLee(s,env,uniforms,wind){
+    const raster=wind.buildingLeeRaster?.(s.x,s.y,env.direction??0),key=raster?raster.id+':'+(env.direction??0):'';
+    if(key===this.buildingLeeKey)return;
+    this.buildingLeeKey=key;
+    if(!raster){uniforms.buildingLeeOn.value=0;return;}
+    const T=this.T,bytes=new Uint8Array(raster.data.length);
+    for(let k=0;k<bytes.length;k++)bytes[k]=Math.round(clamp(raster.data[k],0,1)*255);
+    const old=uniforms.buildingLeeMap.value,texture=new T.DataTexture(bytes,raster.w,raster.h,T.RedFormat,T.UnsignedByteType);
+    texture.minFilter=texture.magFilter=T.LinearFilter;texture.generateMipmaps=false;texture.needsUpdate=true;
+    uniforms.buildingLeeMap.value=texture;old?.dispose();
+    // Texel centres sit on the raster's points.
+    uniforms.buildingLeeRect.value.set(raster.x0-raster.cell/2,raster.y0-raster.cell/2,1/(raster.cell*raster.w),1/(raster.cell*raster.h));
+    uniforms.buildingLeeOn.value=1;
   }
   updateWindRipples(env,dt,reset){
     // Turning a repeating texture about the world origin would sweep distant
@@ -3457,7 +3476,11 @@ class SailingScene {
     // The shader holds sixteen stations. A finer hull is read again at sixteen
     // places from stern to stem, or its whole fore part would go unmasked. A
     // raked stem needs them closest together at the bow.
-    const read=q.length>16?Array.from({length:16},(_,i)=>i===15?to:m.lines?to-(to-from)*(1-i/15)**1.4:from+(to-from)*i/15):q.map(p=>p[0]);
+    let read=q.length>16?Array.from({length:16},(_,i)=>i===15?to:m.lines?to-(to-from)*(1-i/15)**1.4:from+(to-from)*i/15):q.map(p=>p[0]);
+    // Behind an inflatable's transom the water between the tubes must start right
+    // at the transom, not taper in from the tube ends: give it a station there.
+    const open=global.PowerboatLines?.LINES?.[m.id]?.tube?.openAft?global.PowerboatLines.LINES[m.id].transom-.11:null;
+    if(open!=null&&read.length<16&&!read.some(x=>Math.abs(x-open)<.02))read=[...read,open].sort((a,b)=>a-b);
     // Under tubes the bottom rises straight to the chine, and the round of the
     // tube closes it up to the deck.
     const vee=m.vee&&global.PowerboatLines.LINES[m.id],rise=x=>clamp((vee.chineY(x)-vee.keel(x))/(.70*Math.max(.05,deckAt(x)-vee.keel(x))),0,1);
@@ -4071,7 +4094,10 @@ class SailingScene {
     label.rotation.y=-Math.PI/2;
   }
   // The nets of cloth that this boat's sails are drawn from, if they are such.
-  clothView(jib){return this.isYacht&&this.model.cloth?jib?this.sailView.front:this.sailView:null;}
+  clothView(jib){
+    // Cloth that is only for the eye is left off where the picture has to be cheap, and on others' boats.
+    const m=this.model,drawn=m.drawnCloth&&!this.isRemoteActor&&!this.graphicsProfile?.compactSails&&!this.cpuDetail;
+    return this.isYacht&&(m.cloth||drawn)?jib?this.sailView.front:this.sailView:null;}
   updateYachtBoat(s,env,dt){
     const m=this.model,deck=m.deckY,c=this.cockpitFor();this.boatRoot.position.set(s.x,s.heave,-s.y);this.heading.rotation.y=s.theta;this.hull.rotation.set(s.heel,0,s.pitch||0,'ZXY');
     const cloth=this.clothView(false);
@@ -4885,7 +4911,7 @@ class SailingScene {
     if(this.isCat||this.isFoiler||this.isYacht){
       if(this.isCat)this.updateCatBoat(s,env);
       else if(this.isFoiler)this.updateFoilerBoat(s,env,dt);
-      else if(this.model.wings)global.TackSkiff.update(this,s,env);
+      else if(this.model.wings)global.TackSkiff.update(this,s,env,dt);
       else if(this.model.oars)global.TackLongship.update(this,s,env);
       else this.updateYachtBoat(s,env,dt);
       this.fittings.follow(this,s);return;
@@ -6254,7 +6280,8 @@ class SailingScene {
       const fields=wind.field(env.direction??0);
       uniforms.windFields.value=layers(fields.a,fields.b,fields.a.width,fields.a.height);
       uniforms.windFieldBlend.value=fields.blend;
-    }
+      this.updateBuildingLee(s,env,uniforms,wind);
+    }else uniforms.buildingLeeOn.value=0;
     uniforms.waveShelterEnabled.value=uniforms.windFieldEnabled.value=enabled?1:0;
     uniforms.windSeedPhase.value=wind.seedPhase(env.windSeed);uniforms.gustShift.value.set(env.gustAlong||0,env.gustAcross||0);
     uniforms.waveBlend.value=this.P.waveBlendAt(s.time,wp);
@@ -6417,7 +6444,9 @@ const saved=Settings.load(settingsStorage),personal=saved.personal;
 let localWeather=saved.weather,receivedWeather=false,wasMultiplayer=false;
 // The height of the sea this wind raises over ten kilometres of open water.
 const windSeaHeight=speed=>Math.round(globalThis.SailingSea.natural(speed).height*100)/100;
-if(personal.windSea)localWeather={...localWeather,waveHeight:windSeaHeight(localWeather.speed)};
+// Followed by the wind, the chop is the one that gives the sea its own length.
+const windSea=speed=>({waveHeight:windSeaHeight(speed),chop:Settings.defaults.chop});
+if(personal.windSea)localWeather={...localWeather,...windSea(localWeather.speed)};
 const env={...localWeather,windReferenceHeight:Settings.WIND_REFERENCE_HEIGHT,courseType:'gates',courseVariant:'short',boatId:'laser',crewPose:2,difficulty:personal.difficulty,
   windSeed:globalThis.SailingWind.CONFIG.seed,autoBalance:false,ironsHelp:false,helmHold:personal.difficulty==='easy',helpers:true,autoRecovery:!physicalCapsize,
   controlSensitivity:1,controlRate:1,motionDamping:1,cameraResponse:1};
@@ -6433,7 +6462,10 @@ let state,previous,world,course,raceMap,previewMap,startLocationMap,startLocatio
 const autoLevel=new TackPerformance.AutoLevel(personal.autoLevel??{tier:autoStartQuality,detail:0},!!personal.autoLevel),pace=new TackPerformance.Pace(),meter=new TackPerformance.Meter();
 let effectiveQuality=quality==='auto'?autoLevel.tier:quality;
 let acc=0,lastFrame=0,lastUi=0,fps=60,toastTime=0,coursePauseAt=null;
-let speedReadout=null,slimDock=null;
+let speedReadout=null,slimDock=null,keyLine=null;
+// The owner chose C for the key line and named sheet buttons (27 December);
+// ?taster=a|b and ?skoede=1|3 still show the other looks.
+const asked=new URLSearchParams(location.search),sheetLook=asked.get('skoede')||'2';
 const qualityChoices=['auto','low','balanced','high','ultra'],qualityNames=['Auto','Lav','Mellem','Høj','Ultra'],LEVEL_NAMES={minimum:'Lavest',low:'Lav',balanced:'Mellem',high:'Høj',ultra:'Ultra'};
 function showMeter(){
   const line=$('performanceMeter');line.hidden=!personal.meter;if(!personal.meter)return;
@@ -7141,8 +7173,8 @@ function saveWeather(){
 function applyWeather(patch,remote=false){
   if(!remote&&weatherLocked())return;
   if(!remote){
-    if(Object.hasOwn(patch,'waveHeight'))personal.windSea=false;
-    else if(personal.windSea)patch={...patch,waveHeight:windSeaHeight(patch.speed??env.speed)};
+    if(Object.hasOwn(patch,'waveHeight')||Object.hasOwn(patch,'chop'))personal.windSea=false;
+    else if(personal.windSea)patch={...patch,...windSea(patch.speed??env.speed)};
   }
   const next=Settings.normalize(patch,env);
   const changed=Number.isFinite(env.waves)||Object.keys(next).some(key=>next[key]!==env[key]);
@@ -7179,6 +7211,8 @@ function syncWeatherFields(){
   $('windSea').setAttribute('aria-pressed',String(!locked&&personal.windSea));
   $('waveHeightHelp').textContent=locked?'Højden på åbent vand':personal.windSea?'Følger vinden. Flyt skyderen for selv at vælge højden.'
     :'Valgt af dig. Denne vind giver selv '+fmt(windSeaHeight(env.speed),2).replace('.',',')+'\u00a0m.';
+  $('chopPeriodHelp').textContent=(locked?'':personal.windSea?'Følger vinden. ':'Valgt af dig. Vinden giver selv '+Math.round(Settings.defaults.chop*100)+'\u00a0%. ')
+    +'Mere chop gør også de lange bølger kortere og stejlere.';
   for(const input of weatherInputs){
     const key=input.dataset.weatherKey;
     // Both ends point north; keep the handle at its chosen end locally.
@@ -7339,7 +7373,7 @@ function bind(){
   $('windSea').onclick=()=>{
     if(weatherLocked())return;
     personal.windSea=true;
-    applyWeather({chop:Settings.defaults.chop});
+    applyWeather({});
     saveWeather();
     if(!started)settingChanged();
   };
@@ -7526,8 +7560,10 @@ function bind(){
   // One press on a sail's picture hands the sheet over to that sail.
   $('sheetSails').append(...['main','jib','code0','gennaker','spinnaker'].map(type=>{
     const button=document.createElement('button');button.type='button';button.dataset.sheetSail=type;button.hidden=true;
+    button.dataset.name=type==='main'?'Storsejl':type==='jib'?'Fok':B.cruiserSails[type].name;
     button.innerHTML='<span class="sail-plan-icon" data-shape="'+type+'" aria-hidden="true"><i></i></span>';return button;
   }));
+  if(sheetLook==='2')document.body.classList.add('sheet-names');
   for(const button of $('sheetSails').children)button.onclick=()=>{
     trimSail=button.dataset.sheetSail;nextTrimSail=null;
     $('sea').focus({preventScroll:true});
@@ -7577,6 +7613,13 @@ function bind(){
       if(!$('telemetryPanel').hidden){e.preventDefault();toggleTelemetry(false);$('telemetryToggle').focus();return;}
       if(started&&gear.escape()){e.preventDefault();$('sea').focus({preventScroll:true});return;}
       if(started&&(document.activeElement===mapView||document.activeElement===$('sheetControl')||document.activeElement===$('reefSetting'))){e.preventDefault();$('sea').focus({preventScroll:true});return;}
+      // With nothing left to close, Esc steps the dock: whole, narrow, away.
+      if(started&&!e.repeat&&!e.target.matches?.('input, select, textarea, [contenteditable=true]')){
+        e.preventDefault();
+        if(clearView)toggleView();
+        else{$('dockToggle').click();toast(['Hel bjælke','Smal bjælke','Bjælke skjult'][dockStage],1.1);}
+        return;
+      }
     }
     const activePanel=gamePanels.find(id=>!$(id).hidden);
     if(!activePanel&&e.key==='?'&&!e.target.matches?.('input, textarea, [contenteditable=true]')){e.preventDefault();openPanel('help');return;}
@@ -7648,6 +7691,8 @@ function bind(){
   // The dock has three stages: whole, narrow with the main readings, and put
   // away. On a touch screen the steering keys stay in all of them.
   slimDock=new globalThis.TackSlimDock();$('hud').append(slimDock.root);
+  keyLine=new globalThis.TackKeyLine(gear,asked.get('taster'));$('hud').append(keyLine.root,keyLine.pop);
+  document.body.classList.toggle('key-slim-line',keyLine.mode!=='b');
   const toggleDock=()=>{
     dockStage=(dockStage+1)%3;
     const slim=dockStage===1,away=dockStage===2,name=['Gør bjælken smal','Skjul bjælken','Vis bjælken'][dockStage];
@@ -8236,11 +8281,15 @@ function setSailIcon(icon,sail,relativeHoist=1){
 }
 function updateSailPlan(model){
   followTrimSail(model);
+  // 1: one sheet, the jib after the main, except on Svær. 3: the crew has the jib.
+  const look=sheetLook,crewJib=!!model.jibArea&&(look==='3'||look==='1'&&env.difficulty!=='hard');
+  if(crewJib){if(trimSail==='jib')trimSail='main';delete rigCommand.jibSheet;}
   const wing=!!model.rigidWing,mainName=wing?'Vinge':'Storsejl';
   const line=selectedTrimLine();
   setText($('sailPlanName'),line==='main'?mainName:line==='jib'?'Fok':B.cruiserSails[trimSail].name);
-  const standing=$('sheetSails').children,set=[...standing].map(button=>sailWork(button.dataset.sheetSail,model).level>.001&&(button.dataset.sheetSail!=='jib'||!!model.jibArea)&&(!B.cruiserSails[button.dataset.sheetSail]||!!model.extraSails?.includes(button.dataset.sheetSail)));
+  const standing=$('sheetSails').children,set=[...standing].map(button=>sailWork(button.dataset.sheetSail,model).level>.001&&(button.dataset.sheetSail!=='jib'||!!model.jibArea&&!crewJib)&&(!B.cruiserSails[button.dataset.sheetSail]||!!model.extraSails?.includes(button.dataset.sheetSail)));
   const several=set.filter(Boolean).length>1;if($('sheetSails').hidden===several)$('sheetSails').hidden=!several;
+  if(look==='2'&&standing[0])setAttr(standing[0],'data-name',mainName);
   if(several)for(let i=0;i<standing.length;i++){
     const button=standing[i],type=button.dataset.sheetSail,chosen=String(type===trimSail);
     if(button.hidden===set[i])button.hidden=!set[i];
@@ -8615,6 +8664,7 @@ function updateNavigation(ins,mark){
   setText($('navLayline'),!lay?'—':lay.reached?'Vend nu':lay.metres<1000?dk(lay.metres,0)+' m':dk(lay.metres/1852,2)+' sm');
 }
 function updateSlimDock(ins,heelText){
+  keyLine?.update();
   if(!slimDock||slimDock.root.hidden)return;
   const text=id=>$(id).textContent,g=state.gear?.engine,sail=!isFerry();
   const power=isFerry()?state.motor?.order:g?.order;
