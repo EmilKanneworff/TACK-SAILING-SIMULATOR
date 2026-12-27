@@ -527,7 +527,10 @@ test('two boats meet through the fenders, with equal and opposite pushes', () =>
     let jolt = 0, touched = false;
     Object.assign(b.s, { x: 40 }); step(5);
     const beam = id => sim.profiles.get(id).beam / 2;
-    Object.assign(a.s, { x: 0, y: -5000, vx: speed, vy: 0 }); Object.assign(b.s, { x: beam(one) + beam(other) + .35, y: -5000, vx: 0, vy: 0 });
+    // The heading is set too. How hard two bare hulls strike hangs on it: a thousandth of a
+    // radian that the five seconds above can turn a boat moves the jolt by a quarter.
+    const lies = { y: -5000, vy: 0, theta: Math.PI / 2, omega: 0 };
+    Object.assign(a.s, { x: 0, vx: speed, ...lies }); Object.assign(b.s, { x: beam(one) + beam(other) + .35, vx: 0, ...lies });
     jolt = 0; touched = false; step(5);
     healthy(a.s); healthy(b.s);
     return { jolt, touched, apart: b.s.x - a.s.x, a: a.s.touch, b: b.s.touch };
@@ -788,10 +791,11 @@ test('the preventer stops an accidental gybe and carries the backed sail', () =>
 });
 
 test('kicker and traveller trade twist, boom angle and power', () => {
-  const trim = (id, gear) => {
+  const trim = (id, gear, course = id === 'dinghy' ? 90 : 60) => {
     // Only a full sail is held by sheet and kicker. At 60 degrees and this much
     // sheet the Racer's jib backwinds her cloth so it hangs loose, so she reaches.
-    const course = id === 'dinghy' ? 90 : 60, boat = under(id, 6, course, 3, .7), steer = hold(heading(course));
+    // The cruiser's does the same to the traveller, though not to the kicker.
+    const boat = under(id, 6, course, 3, .7), steer = hold(heading(course));
     sail(boat, 14, s => ({ steer: steer(s), steerDigital: false, sheetTarget: .7, crewPose: 2, crew: 1, gear }));
     return { twist: boat.s.rig.twist / D, boom: boat.s.boom / D, heel: Math.abs(boat.s.heel) / D };
   };
@@ -800,7 +804,7 @@ test('kicker and traveller trade twist, boom angle and power', () => {
     assert.ok(loose.twist > usual.twist + 4 && hard.twist < usual.twist - 1, id);
   }
   for (const id of ['dinghy', 'yacht']) {
-    const port = trim(id, { traveller: -1 }), middle = trim(id, {}), starboard = trim(id, { traveller: 1 });
+    const port = trim(id, { traveller: -1 }, 90), middle = trim(id, {}, 90), starboard = trim(id, { traveller: 1 }, 90);
     assert.ok(port.boom < middle.boom - 4 && starboard.boom > middle.boom + 4, id);
   }
 });
