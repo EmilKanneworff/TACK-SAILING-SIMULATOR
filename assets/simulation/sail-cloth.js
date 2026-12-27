@@ -589,6 +589,24 @@ function roundMast(t,line,h){
   if(d>0){const push=d/(free[k]+soft);pz[k]+=s*free[k]*push;pins[5]+=s*push;}
  }
 }
+// Sheeted hard in light air, a jib lays its leech on the lee spreader. The spreader
+// is a bar from the mast out to its tip, at one height, and the cloth that crosses
+// that height between two rows is kept in front of it. Cloth further than REACH
+// behind the bar has come round some other way, and is let be.
+const PAD=.03,REACH=.35; // m: half the spreader with its boot, and how far behind it cloth is still taken to be on it (estimates)
+function onSpreader(t,line,h){
+ const {bar}=line;if(!bar)return;
+ const {px,py,pz,pins,net:{free}}=t,soft=1/(t.cut.S.contact*h*h),{y,mx,mz,side,most}=bar,ex=bar.tx-mx,ez=bar.tz-mz,L2=ex*ex+ez*ez,L=Math.sqrt(L2),nx=side*ez/L,nz=-side*ex/L;
+ for(let j=0;j<ROWS-1;j++)for(let i=1;i<WIDE;i++){
+  const a=j*WIDE+i,b=a+WIDE,ya=py[a],yb=py[b];if(ya===yb||(ya-y)*(yb-y)>0)continue;
+  const f=(y-ya)/(yb-ya),g=1-f,qx=px[a]*g+px[b]*f-mx,qz=pz[a]*g+pz[b]*f-mz;
+  if(side*(qz+mz)<=0)continue;
+  const u=(qx*ex+qz*ez)/L2;if(u<0||u>1)continue;
+  let deep=PAD-qx*nx-qz*nz;if(deep<=0||deep>REACH)continue;if(deep>most)deep=most;
+  const push=deep/(g*g*free[a]+f*f*free[b]+soft),pa=g*free[a]*push,pb=f*free[b]*push;
+  px[a]+=pa*nx;pz[a]+=pa*nz;px[b]+=pb*nx;pz[b]+=pb*nz;pins[10]+=push*nx;pins[11]+=push*nz;
+ }
+}
 // Eased off the wind the mainsail lies against the lee shroud and the end of its
 // spreader, which point aft. `against` finds once a step where each row meets them.
 // The boom itself is let past the shroud on a run, so then the cloth must be too.
@@ -653,7 +671,7 @@ function advance(t,air,line,h,ask=h,soft=true,part=1){
  risingThreads(t,mast,luffX);
  chordThreads(t,mast,luffX);
  if(lee.side)onShroud(t);
- if(cut.boom)boomEnd(t,line,h,luffX);else{jibSheet(t,line,h);roundMast(t,line,h);}
+ if(cut.boom)boomEnd(t,line,h,luffX);else{jibSheet(t,line,h);roundMast(t,line,h);onSpreader(t,line,h);}
  const aft=tip[0],out=tip[1];
  for(let j=0;j<ROWS;j++){const k=j*WIDE;px[k]=luffX-n.lean[j]-aft*psi[j];pz[k]=out*psi[j]+n.out[j];}
  px[HEAD]=luffX-n.lean[ROWS]-aft*psi[ROWS];pz[HEAD]=out*psi[ROWS]+n.out[ROWS];
@@ -864,9 +882,11 @@ function jibRopes(t,s,c,wind,h,main){
  t.car=car;t.wide=wide;
  const cp=Math.cos(s.pitch||0);
  for(let j=0;j<ROWS;j++)behind[j]=main?besideMast(main,t.y[j*WIDE+4],c):0;
- return {side,car,wide,length:t.line,front,thick:.12,behind,limit,gx:-G*Math.sin(s.pitch||0),gy:-G*cp*Math.cos(s.heel||0),gz:G*cp*Math.sin(s.heel||0),torque:0,water:9};
+ const rig=main?.cut.shroud;
+ if(rig){const mid=rig.follow[0];bar.y=rig.spreader;bar.mx=rig.x-main.bend[0]*mid;bar.mz=main.bend[2]*mid;bar.tx=bar.mx-rig.aft[1];bar.tz=side*rig.out[1]+bar.mz;bar.side=side;bar.most=rig.most;}
+ return {side,car,wide,length:t.line,front,thick:.12,behind,bar:rig?bar:null,limit,gx:-G*Math.sin(s.pitch||0),gy:-G*cp*Math.cos(s.heel||0),gz:G*cp*Math.sin(s.heel||0),torque:0,water:9};
 }
-const behind=new Float64Array(ROWS);
+const behind=new Float64Array(ROWS),bar={y:0,mx:0,mz:0,tx:0,tz:0,side:1,most:0};
 function ropeNow(t,side,front,lx,wide){
  const ly=t.cut.S.lead.y,cx=t.x[CLEW],cy=t.y[CLEW],cz=t.z[CLEW];
  return side*cz<0&&cx<front?Math.hypot(front-cx,cz)+Math.hypot(front-lx,cy-ly,wide):Math.hypot(cx-lx,cy-ly,cz-side*wide);

@@ -178,6 +178,19 @@ test('eased off the wind the mainsail lies against the lee shroud and never goes
   }
 });
 
+test('sheeted hard in light air the jib lies on the lee spreader and never goes through it', () => {
+  const { spreader, aft, out, x, follow } = K.cutOf(c).shroud;
+  for (const [twa, wind] of [[40, 3], [45, 3], [60, 3], [60, 5], [-45, 3]]) {
+    const env = field(wind), s = launch(env, twa, 1);
+    hold(s, env, twa, 10);
+    hold(s, env, twa, 6, (state, t, net) => {
+      const side = Math.sign(net.jib.z[K.CLEW]) || 1, [back, over] = [net.bend[0], net.bend[2]];
+      const mast = [x - back * follow[0], spreader, over * follow[0]], tip = [x - back * follow[0] - aft[1], spreader, side * out[1] + over * follow[0]];
+      assert.equal(through(net.jib, mast, tip), undefined, `jib at ${twa} degrees in ${wind} m/s after ${t.toFixed(1)} s`);
+    });
+  }
+});
+
 test('the jib heads the mainsail, and is lifted by it', () => {
   const env = field(6), pull = (rig, gear) => {
     const s = launch(env, 45, .9), seen = { main: [], jib: [] };
