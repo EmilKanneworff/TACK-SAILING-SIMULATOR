@@ -305,6 +305,9 @@ test('loaded sail cloth stays quiet and only the luffing sail develops larger ed
   // longship's square sail is not drawn from these points at all.
   return SailingBoats.LIST.filter(model=>!model.cloth&&!model.squareSail).map(model=>{
    scene.buildBoat(model.id);
+   // A boat that is only drawn as cloth is looked at here as the table draws her,
+   // which is what the cheap picture shows. Her cloth has its own tests.
+   scene.cpuDetail=model.drawnCloth?1:0;
    const main={load:.70,luff:.22,stall:.32},jib={load:.65,luff:.16,stall:.24};
    const s={boatId:model.id,boom:.52,sheet:.58,sail:{wind:{aws:8},main,...(model.jibArea?{jib}:{})}};
    const settle=()=>{for(let i=0;i<120;i++)P.updateRig(s,model,1/60,true);};
