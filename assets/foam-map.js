@@ -374,7 +374,7 @@ class FoamMap{
   draw(actor,s,fx,dt){
     if(actor.isFoiler)return;
     // A craft that planes lays its own track.
-    if(actor.craft?.effects?.lay)return actor.craft.effects.lay(this,actor,s,fx,dt);
+    if(actor.craft?.effects?.lay){const laid=actor.craft.effects.lay(this,actor,s,fx,dt);this.turnWater(actor,s,fx);return laid;}
     if(!actor.isMotor){if(this.trails(actor))this.hullTrail(actor,s);if(actor.bowRoller)this.bowArms(actor,s);return;}
     const m=actor.model,P=this.scene.P,a=P.axes(s.theta),D=this.drift;
     const at=(x,z)=>({x:s.x+x*a.fx+z*a.rx-D.x,z:-(s.y+x*a.fy+z*a.ry)-D.z});
@@ -429,9 +429,17 @@ class FoamMap{
       }
       trail.stern=now;trail.dir=turn;
     }else trail.stern=null;
-    // In a hard turn the side that slides toward the water shoves it up and tears
-    // it white, the stern most, for it swings out fastest. Only the part of the
-    // side that is shoved hard enough to heap the water up breaks it.
+    this.turnWater(actor,s,fx);
+  }
+  // In a hard turn the side that slides toward the water shoves it up and tears
+  // it white, the stern most, for it swings out fastest. Only the part of the
+  // side that is shoved hard enough to heap the water up breaks it. Behind a
+  // heavy stern the water closing in can stand so steep that its crest tumbles.
+  turnWater(actor,s,fx){
+    const m=actor.model,a=this.scene.P.axes(s.theta),D=this.drift,t=s.time;
+    const at=(x,z)=>({x:s.x+x*a.fx+z*a.rx-D.x,z:-(s.y+x*a.fy+z*a.ry)-D.z});
+    const q=m.hullSections,stem=q.at(-1)[0],stern=q[0][0],w=x=>actor.halfBeamAt(limit(x,stern,stem));
+    const upright=smooth(.9,.4,Math.abs(s.heel||0));
     for(const side of [-1,1]){
       const shove=(fx.strengths?.['shove0'+side]||0)*upright;if(shove<.04)continue;
       const rows=[],out=Math.min(m.beam*.9,.6+.45*m.beam*shove);
@@ -440,6 +448,16 @@ class FoamMap{
         rows.push({a:at(x,side*(w(x)-.10)),b:at(x,side*(w(x)+.15+out*fade*beat)),amount:[.85*shove*fade*beat,.55*shove*fade,.75*shove*fade,.25*shove*fade]});
       }
       this.band(rows,1.1,-.35);
+    }
+    const heap=fx.sternHeap,white=(heap?.white||0)*upright;
+    if(white>.03){
+      // The crest lies across her track; it breaks hardest on the centreline.
+      const half=heap.width*.5,depth=heap.long*.14,cx=heap.x-D.x,cz=-heap.y-D.z,fx_=heap.dirX,fz=-heap.dirY,sx=-fz,sz=fx_,rows=[];
+      for(let i=0;i<=6;i++){
+        const u=i/6-.5,beat=.75+.25*Math.sin(t*6.1+i*2.2),power=white*(1-4*u*u*.8)*beat,o=u*2*half;
+        rows.push({a:{x:cx+sx*o+fx_*depth,z:cz+sz*o+fz*depth},b:{x:cx+sx*o-fx_*depth*(.6+.5*beat),z:cz+sz*o-fz*depth*(.6+.5*beat)},amount:[power,.6*power,.8*power,0]});
+      }
+      this.band(rows,1.2);
     }
   }
   // Where a race runs along the surface it lies smooth and churned, and the air
