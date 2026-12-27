@@ -1,6 +1,6 @@
 # Lydkilder
 
-Alle lydfiler i `assets/sound/` er klippet af optagelser, som må bruges frit. Kun CC0, fri af ophavsret og CC BY er med. Optagelser med ukendt licens, "NonCommercial" eller "Sampling+" er ikke brugt. Hver side er åbnet og læst 25. december 2026.
+Alle lydfiler i `assets/sound/` er klippet af optagelser, som må bruges frit. Kun CC0, fri af ophavsret og CC BY er med. Optagelser med ukendt licens, "NonCommercial" eller "Sampling+" er ikke brugt. Hver side er åbnet og læst 25. december 2026 (pickuppens 27. december 2026).
 
 I spillet står ophav med småt under **Indstillinger, Om spillet**. Listen laves af `assets/sound-list.js`, så en ny kilde skal kun skrives der.
 
@@ -17,13 +17,18 @@ Originalerne ligger ikke i git. De er ikke ændret.
 
 | Fil | Optagelse og sted | Oprindelige omdrejninger | Strakt |
 |---|---|---|---|
-| `v8-740`, `rib-740` | 35499, 29,5-40 s | 737 | 1,00 |
+| `rib-740` | 35499, 29,5-40 s | 737 | 1,00 |
+| `v8-740` | lonemonk 240671, 6-45 s | 1570 | 0,47 (cirka halv fart) |
 | `rib-1080` | 35499, 8,2-18,6 s | 1330 | 0,81 |
-| `v8-1080` | 432508, 22-27,4 s | 1291 | 0,84 |
-| `v8-1580`, `rib-1580` | 35499, 19,4-24,2 s | 1399 | 1,13 |
-| `v8-2320`, `rib-2320` | Rover V8, 10-12,2 s | 2769 | 0,84 |
-| `v8-3400`, `rib-3400` | Rover V8, 11,4-13,5 s | 3000 | 1,13 |
-| `v8-5000`, `rib-5200` | 637744, 69-79 s | 5924 | 0,84 og 0,88 |
+| `v8-1080` | lonemonk 123685, 14-25,6 s | 2080 | 0,52 (cirka halv fart) |
+| `v8-1580` | 432508, 19,5-23,6 s | 1400 | 1,13 |
+| `rib-1580` | 35499, 19,4-24,2 s | 1399 | 1,13 |
+| `rib-2320` | Rover V8, 10-12,2 s | 2769 | 0,84 |
+| `v8-2320` | lonemonk 240671, 6-45 s | 1570 | 1,47, stempelslagene er rykket |
+| `rib-3400` | Rover V8, 11,4-13,5 s | 3000 | 1,13 |
+| `v8-3400` | lonemonk 123685, 14-25,6 s | 2080 | 1,65, stempelslagene er rykket |
+| `v8-5000` | Rover V8, 10-12,2 s | 2769 | 1,81, stempelslagene er rykket |
+| `rib-5200` | 637744, 69-79 s | 5924 | 0,88 |
 | `six-690` | 831842, 10-40 s | 484 | stempelslagene er rykket tættere, tonen er ikke ændret |
 | `six-1030` | Baudouin, 82-87 s | 1354 | 0,76 |
 | `six-1540`, `six-2150` | 450541, 10-30 s | 1862 | 0,83 og 1,15 |
@@ -31,7 +36,18 @@ Originalerne ligger ikke i git. De er ikke ændret.
 | `jet-3700` | 212441, 6,2-11 s | 3916 | 0,94 |
 | `jet-1700`, `jet-7400`, `four-*` | ingen, beregnet | - | - |
 
-Den kraftigste strækning er 24 procent nedad (`six-1030`). Omdrejningerne i optagelserne er målt, ikke oplyst af optageren.
+Den kraftigste strækning er cirka halv fart (`v8-740` og `v8-1080`). Mahogni (`v8-*`) er kun klippet af rigtige V8-motorer (lonemonk, 432508 og Rover V8). To af lonemonks optagelser spilles i tomgang og lav fart med cirka halv fart, så de bliver dybe. Omdrejningerne i optagelserne er målt, ikke oplyst af optageren.
+
+## Pickuppen
+
+Firecylindret turbodiesel. Hele motorgange lagt i ring ved fire omdrejningstal; spillet blander de to nærmeste og lader belastningen og vandet om udstødningen bestemme klangen.
+
+| Fil | Optagelse og sted | Oprindelige omdrejninger | Strakt |
+|---|---|---|---|
+| `pickup-760` | 425862 (VW Golf II 1,6 diesel), 4-23 s | 826 | 0,92, og det dybeste (under ca. 34 Hz) er dæmpet |
+| `pickup-1250` | 827860 (BlueHDi), 15,8-20,4 s | 1219 | 1,03 |
+| `pickup-1750` | 827860, 30,9-33,6 s | 1728 | 1,01 |
+| `pickup-2600` | 827860, samme sted | 1728 | stempelslagene er rykket tættere |
 
 ## Vand, vind, sejl og havn
 
@@ -74,6 +90,8 @@ CC BY kræver, at ophavsmanden nævnes. Det sker her og i spillet.
 
 | Ophavsmand | Titel | Licens |
 |---|---|---|
+| Soundholder | [Volkswagen Golf II 1.6 Diesel Engine Start Idle Stop Mono](https://freesound.org/people/Soundholder/sounds/425862/), i spillet kaldt "Diesel car engine start, idle and stop" | [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/) |
+| Mihacappy | [bluehdi_rev_hold](https://freesound.org/people/Mihacappy/sounds/827860/), i spillet kaldt "Diesel engine rev and hold" | CC0 1.0 |
 | Bansemer | [Diesel motor on Fishing Boat](https://freesound.org/people/Bansemer/sounds/35499/) | CC0 1.0 |
 | holderall | [Open header V8 cars idling and revving](https://freesound.org/people/holderall/sounds/432508/) | CC0 1.0 |
 | kyles | [outboard motor boat onboard high speed](https://freesound.org/people/kyles/sounds/637744/) | CC0 1.0 |
@@ -89,6 +107,8 @@ CC BY kræver, at ophavsmanden nævnes. Det sker her og i spillet.
 | RutgerMuller | [Jumping on Wooden Plate in Hall](https://freesound.org/people/RutgerMuller/sounds/103996/) | CC0 1.0 |
 | AugustSandberg | [Kayaking in rough weather](https://freesound.org/people/AugustSandberg/sounds/509322/) | CC0 1.0 |
 | ShangusBurger | [CRWDBatl_Crowd Grunting, Exerting, Metered, Rowing](https://freesound.org/people/ShangusBurger/sounds/764157/) | CC0 1.0 |
+| lonemonk | [Chrysler Start and Idle (Exhaust perspective)](https://freesound.org/people/lonemonk/sounds/240671/), i spillet kaldt "V8 start and idle (exhaust)" | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
+| lonemonk | [Chev 350 rev and idle](https://freesound.org/people/lonemonk/sounds/123685/), i spillet kaldt "V8 rev and idle" | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
 | kevp888 (Kevin Luce) | [250801_194635_PH_Ferry_boat_engine_and_exhaust_system](https://freesound.org/people/kevp888/sounds/831842/) | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
 | kevp888 (Kevin Luce) | [221101_2229v2_FR_WindyMarina](https://freesound.org/people/kevp888/sounds/658387/) | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
 | iainmccurdy | [Sailing Ambience - Low Wind](https://freesound.org/people/iainmccurdy/sounds/645974/) | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |

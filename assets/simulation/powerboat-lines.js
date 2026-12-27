@@ -10,6 +10,10 @@
  * 220 hp V8 engines on shafts, 40 knots and a cruise of 32 are published for
  * the boat she is modelled on. Deadrise, propellers, gears, rudders and the
  * split of the weights are estimates.
+ * Gummibåd 380: length 3.76 m, beam 1.70 m, tubes of 0.44 m, an inner floor of
+ * 2.62 x 0.80 m, 48 kg and 20 hp at most are published for the boat she is
+ * modelled on (Honda's leaflet). Her aluminium floor, the keel, the engine of
+ * 45 kg with its tiller and the split of the weights are estimates.
  * Windsurfer: board 2.20 x 0.95 m, 196 litres, 11.25 kg, an 8 m² sail and a mast
  * of about 4.9 m are published for the class she is modelled on. Lines, fin and
  * the other sails are estimates.
@@ -67,6 +71,20 @@ const MAHOGANY={
  sheer:{y:line([[-4.15,.52],[-2,.60],[0,.70],[2,.82],[3.3,.92],[4.30,1.01]]),
   z:line([[-4.15,.90],[-2.6,1.08],[-.8,1.21],[.8,1.24],[2,1.09],[3,.76],[3.8,.36],[4.30,.03]])}
 };
+// The small inflatable: tubes that meet in a point and lift at the bow, round a
+// shallow V of an aluminium floor on an air keel.
+const GUMMI={
+ transom:-1.42,stem:1.80,
+ keel:line([[-1.42,-.135],[-.6,-.14],[.4,-.135],[.9,-.11],[1.3,-.04],[1.6,.07],[1.80,.20]]),
+ chineY:line([[-1.42,-.075],[-.6,-.075],[.4,-.065],[.9,-.04],[1.3,.03],[1.6,.13],[1.80,.22]]),
+ chineZ:line([[-1.42,.42],[-.6,.43],[.4,.40],[.9,.33],[1.3,.22],[1.6,.11],[1.80,.02]]),
+ // The tubes run 0.46 m past the transom and end in round cones.
+ // Between the tubes behind the transom there is only water.
+ tube:{aft:-1.88,bow:1.90,stations:[-1.45,-.55,.35,1.2],step:.88,openAft:true,
+  y:line([[-1.88,.13],[-.5,.135],[.4,.155],[1.0,.21],[1.45,.33],[1.72,.48],[1.90,.60]]),
+  z:line([[-1.88,.63],[0,.63],[.6,.61],[1.1,.53],[1.45,.41],[1.7,.25],[1.84,.10],[1.90,0]]),
+  radius:line([[-1.88,.05],[-1.80,.15],[-1.68,.21],[-1.55,.22],[1.2,.22],[1.90,.20]])}
+};
 // A flat board with thin rails, a little V and a lifted nose.
 const BOARD={
  transom:-1.10,stem:1.10,
@@ -76,8 +94,13 @@ const BOARD={
 };
 // Sail size, luff, boom, weight of the whole rig and area of the fin that goes with it.
 const SAILS=[[4,3.78,1.52,6.6,.0290],[5,4.12,1.66,7.4,.0340],[6,4.42,1.80,8.2,.0385],[7,4.70,1.95,9.0,.0430],[8,4.95,2.10,9.8,.0476],[9,5.18,2.25,10.7,.0520]];
-const LINES={rib:RIB,jetski:JET,mahogni:MAHOGANY,windsurfer:BOARD};
+const LINES={rib:RIB,jetski:JET,mahogni:MAHOGANY,windsurfer:BOARD,gummi:GUMMI};
 // Height of the underside at a point on the plan: bottom, side, then tube.
+// Open water at a point of the plan inside the outline, as between the tubes
+// behind an inflatable's transom. Only the drawing of the water asks this.
+function openAt(p,x,z){
+ const v=LINES[p.id];return !!(v?.tube?.openAft&&x<v.transom-.1&&Math.abs(z)<v.tube.z(x)-v.tube.radius(x));
+}
 function bottom(p,x,z){
  const v=LINES[p.id],r=Math.abs(z),keel=v.keel(x),chine=v.chineZ(x);
  if(r<=chine)return Math.min(p.deckY,keel+(v.chineY(x)-keel)*r/Math.max(.02,chine));
@@ -213,6 +236,49 @@ function mahogni(){
   ironsSpeed:0,ironsYawAcceleration:0,ironsMaxYawRate:0,courseScale:3,flotationVolume:7,color:'#7a2f16'
  };
 }
+function gummi(){
+ const length=3.76,beam=1.70,half=beam/2,stations=[-1.88,-1.8,-1.68,-1.42,0,.6,1.1,1.5,1.75,1.88];
+ return {
+  shortName:'Gummibåd 380',kind:'motor',vee:true,tiller:true,length,referenceWaterline:3.1,beam,hullDepth:.58,deckY:.36,rocker:0,chinePower:1,
+  shape:stations.map(x=>[x/length,Math.max(.02,Math.min(half,GUMMI.tube.z(x)+GUMMI.tube.radius(x)))/half]),
+  // 48 kg of boat and 22 kg of aluminium floor, a 45 kg engine with 12 kg of
+  // fuel on the transom, and the one at the tiller.
+  hullMass:70,hullCGX:-.15,hullCGY:.04,equipmentMass:57,equipmentCGX:-1.55,rigMass:3,mastX:0,rigCGY:.3,crewMass:85,
+  helmInitialFraction:.5,helmGrowthSeconds:.30,helmSpeedReference:6,helmMinimumFraction:.08,helmReverseThreshold:.25,helmForwardThreshold:.25,helmGain:.8,
+  sailArea:.05,mastTop:1.1,mastDragArea:0,railDragArea:0,broachYaw:0,boomY:.8,boomLength:.2,sailLuff:.3,sailCPChord:.05,sailCPHeight:.9,
+  // The air keel, and the engine's lower unit as the steering blade.
+  daggerArea:.010,daggerDepth:.20,daggerCPY:-.14,daggerChord:.8,daggerX:-.4,keelTopY:-.12,keelBottomY:-.15,keelDownwash:0,
+  rudderArea:.035,rudderDepth:.62,rudderRootY:-.14,rudderChord:.16,rudderX:-1.66,
+  foilLiftSlope:2.4,foilInducedCD:.20,foilProfileCD:.015,
+  rollInertia:26,pitchInertia:95,yawInertia:105,boomInertia:1,boomDamping:2,boomMin:0,boomMax:1*D,sheetRate:.3,
+  // A hand on the tiller swings the engine fast and far.
+  rudderMax:32*D,rudderRate:120*D,rudderCenterRate:110*D,heldHelm:{slow:.9,fast:2.2,growth:.25},
+  hand:[[0,32*D],[6,30*D],[10,24*D],[14,18*D]],
+  hullLinearDrag:0,hullQuadraticDrag:0,hullWaveDrag:0,hullWaveHeelDrag:0,hullLateralLinear:0,hullCrossflowCD:0,
+  yawLinearDamping:55,yawQuadraticDamping:250,heaveDamping:1400,rollDamping:85,pitchDamping:330,
+  cockpitMinX:-1.35,cockpitMaxX:1.0,cockpitHalfWidth:.40,cockpitFloorY:-.04,cockpitRadius:.10,crewX:-1.15,crewFloatVolume:.08,// He sits on the inner side of the tube and keeps his weight over the middle
+  // line: half a degree of heel already pulls a light planing hull off course.
+  helmSeat:{x:-1.05,y:.41,z:.10},
+  hydroNx:16,hydroNz:12,hydroNy:4,mastFloatVolume:.004,rigDragLinear:3,rigDragQuadratic:2,rigRollDamping:25,rigPitchDamping:40,rigYawDamping:20,capsizeAngle:104*D,
+  // A two-cylinder four-stroke of 20 hp on a short shaft: 24 Nm at 5800 revs,
+  // 2.08:1 down to a three-blade propeller of 9.25 x 10 inches.
+  propulsion:{idle:900,limit:6000,astern:3300,gear:2.08,diameter:.235,pitch:.254,inertia:.035,
+   kt:.45,advance:1.30,kq0:.1165,kq1:.0778,blade:.0168,cavitation:.0725,reverse:.55,twist:{ahead:0,astern:0},
+   torque:[[0,10],[900,16],[2000,21],[3000,24],[4000,26],[5000,25.6],[5800,24],[6100,20],[6300,0]],
+   load:[[900,1.8],[1300,2.4],[1800,4.6],[2500,7.2],[3200,9.4],[4000,13.4],[5000,18.6],[5800,23],[6000,24]],droop:1.5,
+   gearcase:.04,air:.5,bounce:.955,airFrom:5,airTo:10,
+   // No power trim: a pin in the bracket, and the engine tips up by hand.
+   trim:{in:0,out:0,tilt:70,start:0,best:0,turn:0,rate:0,hand:[0,0,0],stop:9,pivot:{x:-1.46,y:.30}},
+   positions:[{x:-1.85,y:-.40,z:0}]},
+  // Heavy aft with engine and helmsman: below planing speed she climbs her own
+  // bow wave with the bow ten degrees up, and lies down flat once she planes.
+  bottom:{transom:.42,entry:.70,rail:.06,chineWet:.62,skin:1.20,hump:1.6,bowLag:.6,slowWaves:.024,waves:.034,wavesPast:1.65,pitchDamping:3,rollDamping:4,slamLimit:2,flat:.2,
+   strake:.30,tubeGrip:.50,tubeRide:.8,turnTrim:.7,turnDrag:.35,turnRoll:.6,turnLimit:.9,turnWet:.2,turnTime:.3,turnHold:.1,yawHold:40,plough:.006,slipFrom:6,slipTo:10,
+   centre:{x:-.5,y:-.08,z:0},waterBeam:.85,runOut:.45,fullTo:.8},
+  windage:{front:.9,side:1.7,point:{x:-.3,y:.55,z:0}},
+  ironsSpeed:0,ironsYawAcceleration:0,ironsMaxYawRate:0,courseScale:2.4,flotationVolume:1.0,color:'#d6dad8'
+ };
+}
 function windsurfer(area=8,foil=false){
  const length=2.20,beam=.95,half=beam/2,[,luff,boom,rig,fin]=SAILS.find(q=>q[0]===area);
  return {
@@ -249,5 +315,5 @@ function windsurfer(area=8,foil=false){
   ironsSpeed:0,ironsYawAcceleration:0,ironsMaxYawRate:0,courseScale:1.6,flotationVolume:.196,color:'#0f4a55'
  };
 }
-root.PowerboatLines={LINES,SAILS,line,bottom,rib,jetski,mahogni,windsurfer};
+root.PowerboatLines={LINES,SAILS,line,bottom,openAt,rib,jetski,mahogni,windsurfer,gummi};
 });

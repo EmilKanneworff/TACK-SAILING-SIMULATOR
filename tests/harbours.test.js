@@ -121,7 +121,7 @@ test('moored boats and piles are solid and keep the ferry lane free',()=>{
 test('the production fields are baked from the same quays and basins',()=>{
   // The chart carries the reefs and shoals, so the build bakes with it.
   const plain={};
-  for(const name of ['archipelago','sea-chart','archipelago-relief','simulation/terrain'])require('../assets/'+name)(plain);
+  for(const name of ['archipelago','sea-chart','sea-depth-data','archipelago-relief','simulation/terrain'])require('../assets/'+name)(plain);
   for(const h of map.harbours)for(let i=0;i<300;i++){
     const r=h.outer*Math.sqrt((i*.618)%1),x=h.x+r*Math.cos(i*2.4),y=h.y+r*Math.sin(i*2.4);
     assert.equal(plain.SailingWorld.heightAt(x,y),W.heightAt(x,y));

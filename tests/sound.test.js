@@ -247,7 +247,7 @@ test('every boat has her own hull, rig and distance, by the name the game calls 
   expect(ids.length).toBeGreaterThan(9); expect(ids).toContain('laser');
   expect([...hulls].sort()).toEqual([...ids].sort()); expect([...near].sort()).toEqual([...ids].sort());
   // Boats without an entry here have no sail, or a voice of their own.
-  expect(ids.filter(id => !rigs.includes(id)).sort()).toEqual(['ferry', 'jetski', 'mahogni', 'rib', 'windsurfer']);
+  expect(ids.filter(id => !rigs.includes(id)).sort()).toEqual(['ferry', 'gummi', 'jetski', 'mahogni', 'rib', 'windsurfer']);
   for (const id of rigs) expect(ids).toContain(id);
 });
 

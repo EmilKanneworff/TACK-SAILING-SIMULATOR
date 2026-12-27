@@ -7,7 +7,7 @@ const path = require('node:path');
 
 function drawnWorld(sim, root = path.join(__dirname, '../..')) {
   const scope = {};
-  require(path.join(root, 'assets/archipelago'))(scope); require(path.join(root, 'assets/sea-chart'))(scope); require(path.join(root, 'assets/kanal'))(scope);
+  require(path.join(root, 'assets/archipelago'))(scope); require(path.join(root, 'assets/sea-chart'))(scope); require(path.join(root, 'assets/sea-depth-data'))(scope); require(path.join(root, 'assets/kanal'))(scope);
   const chart = scope.SeaChart, land = sim.terrain, slip = sim.slipway, B = sim.profiles, P = sim.physics, solids = [];
   const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), hash = n => { const v = Math.sin(n * 127.1 + 311.7) * 43758.5453; return v - Math.floor(v); };
   const put = solid => {
@@ -33,8 +33,11 @@ function drawnWorld(sim, root = path.join(__dirname, '../..')) {
       put({ what: 'moored', low, high, angle: a, length: L, beam, kind, ring: [...plan.map(([u, v]) => at(u * L, v * beam * share)), ...plan.map(([u, v]) => at(u * L, -v * beam * share)).reverse()].reverse() });
     if (!kind) post('mast', ...at(.1 * L, 0), .07, deck, deck + L * 1.14);
   };
+  const canal = {}; require('../../assets/kanal')(canal);
   for (const port of chart.ports) {
     const { cx = 0, cy = 0, deck } = port, one = port.scale === 1;
+    // The bridges over the canal in Faaborg, the deck in short lengths.
+    for (const [a, b, u, v, half, low, high] of canal.TackCanal?.bars[port.id] || []) span('bridge', [cx + a, cy + b], [cx + u, cy + v], half, low, high);
     for (const [, stone, line, width = stone ? 1.45 : .85, closed] of port.docks) for (let i = 1; i < line.length; i++) {
       const [a, b] = line[i - 1], [u, v] = line[i], len = Math.hypot(u - a, v - b), c = (u - a) / len, s = (v - b) / len;
       if (len < (one ? .3 : .1)) continue;
@@ -69,7 +72,10 @@ function drawnWorld(sim, root = path.join(__dirname, '../..')) {
       }
       continue;
     }
-    const island = land.ISLANDS.find(i => i.id === land.sample(cx, cy).island), town = port.radius > 200;
+    const owner = land.ISLANDS.find(i => i.id === land.sample(cx, cy).island), town = port.radius > 200;
+    // At Faaborg the canal cuts the land in two, and both halves have quays.
+    const lands = [owner, ...land.ISLANDS.filter(i => i !== owner && (i.id === 'fyn' || i.id === 'faaborg-havnekvarter') && i.points.some(p => Math.hypot(p.x - cx, p.y - cy) < port.radius + 12))];
+    for (const island of lands) {
     let area = 0; island.points.forEach((p, i) => { const q = island.points[(i + 1) % island.points.length]; area += p.x * q.y - q.x * p.y; });
     for (const [from, to] of island.quays || []) for (let i = from + 1; i <= to; i++) {
       let a = island.points[i - 1], b = island.points[i];
@@ -85,6 +91,7 @@ function drawnWorld(sim, root = path.join(__dirname, '../..')) {
       const n = Math.max(1, Math.round(len / 3.2));
       for (let k = 0; k <= n; k++) if (!town || k % 2 === 0) { const [x, y] = at(len * k / n, .1); if (free(x, y)) box('timber', x, y, .24, .22, Math.atan2(dy, dx), -3, deck - (town ? .25 : .1)); }
       if (town) for (let run = 5; run < len - 1; run += 5.5) { const [x, y] = at(run, .17); if (free(x, y)) box('tyre', x, y, .75, .26, Math.atan2(dy, dx), .25, 1); }
+    }
     }
   }
   for (const q of sim.gear.buoys) put({ what: 'mooring buoy', x: q.x, y: q.y, r: .42, low: -.24, high: .56, afloat: true });
