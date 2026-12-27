@@ -38,7 +38,8 @@ const config=()=>({
  // Main and self-tacking jib together 21.2 m2. The main has a wide head, so more
  // of its pressure sits high up than in the pin-headed sails of the other boats.
  sailArea:21.2,mainArea:15.0,jibArea:6.2,mastX:.50,mastTop:8.75,boomY:1.02,boomLength:2.86,sailLuff:7.55,headWidth:.36,sailStrips:[[.44,.16],[.34,.49],[.22,.81]],
- oneRig:true,sailCPChord:1.10,sailCPHeight:4.05,mainCPX:-.55,mainCPHeight:4.05,jibCPX:1.30,jibCPHeight:2.95,selfTacking:true,
+ // Her mainsail and jib are nets of cloth, see sail-cloth.js.
+ cloth:true,oneRig:true,sailCPChord:1.10,sailCPHeight:4.05,mainCPX:-.55,mainCPHeight:4.05,jibCPX:1.30,jibCPHeight:2.95,selfTacking:true,
  jibTackX:2.38,jibTackY:.56,jibHeadX:.50,jibHeadY:7.05,jibLuff:6.75,
  sailCLMax:2.45,sailProfileCD:.046,sailInducedCD:.128,sailFloggingCD:.04,mastDragArea:.24,
  boomMin:4*D,boomMax:80*D,boomInertia:9,boomDamping:22,boomSwingRate:3.8,camber:.115,baseTwist:6*D,pressureTwist:50*D,pressureFlattening:.9,pressureTwistFrom:34,pressureTwistFull:125,

@@ -4809,7 +4809,7 @@ class SailingScene {
     if(this.isCat||this.isFoiler||this.isYacht){
       if(this.isCat)this.updateCatBoat(s,env);
       else if(this.isFoiler)this.updateFoilerBoat(s,env,dt);
-      else if(this.model.wings)global.TackSkiff.update(this,s,env);
+      else if(this.model.wings)global.TackSkiff.update(this,s,env,dt);
       else if(this.model.oars)global.TackLongship.update(this,s,env);
       else this.updateYachtBoat(s,env,dt);
       this.fittings.follow(this,s);return;

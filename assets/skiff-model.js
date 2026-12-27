@@ -2,8 +2,8 @@
    head on the main, and two people out on the wire.
    Everything lies in the axes of the hull: x forward, y up from the still
    waterline, z starboard. The shell is the very surface the buoyancy is worked
-   out from, and the wings are the ones in skiff.js. Sails, folds and people use
-   the same drawing as the other boats. */
+   out from, and the wings are the ones in skiff.js. Main and jib are
+   drawn from their nets of cloth, people as on the other boats. */
 (function(global){
   'use strict';
   const {clamp,mix,smooth,pipe}=global.TackCraftKit;
@@ -178,7 +178,8 @@
     for(const part of [...scene.mast,...scene.spreaders])part.castShadow=true;
     scene.boomPivot=new T.Group();scene.boomPivot.position.set(scene.mastX,scene.rig.boomY,0);scene.hull.add(scene.boomPivot);
     scene.boom=scene.cylinder([-.02,-.035,0],[-scene.rig.boomLength,-.035,0],.030,mat.carbon,scene.boomPivot);scene.boom.castShadow=true;
-    // Sails.
+    // Sails, drawn from their nets of cloth.
+    scene.sailView=new global.SailView(scene);
     scene.sailRows=34;scene.sailCols=22;scene.sailMesh=scene.makeSailGrid(34,22,clothOf(scene,film(scene,false),.62));scene.jibMesh=scene.makeSailGrid(26,16,clothOf(scene,film(scene,true),.62));
     const points=n=>Array.from({length:n},()=>[0,0,0]);
     scene.sailEdge=scene.line(points(67),'#2b3f58',scene.hull,.7);scene.jibEdge=scene.line(points(59),'#2b3f58',scene.hull,.7);
@@ -208,27 +209,25 @@
   }
 
   /* ---- Each picture ------------------------------------------------------ */
-  function update(scene,s,env){
+  function update(scene,s,env,dt){
     const m=scene.model,V=(x,y,z)=>scene.V(x,y,z),c=scene.cockpitFor(),deckY=m.deckY,foot=B().deckAt(m,m.mastX,0),top=scene.rig.mastTop;
     scene.boatRoot.position.set(s.x,s.heave,-s.y);scene.heading.rotation.y=s.theta;scene.hull.rotation.set(s.heel,0,s.pitch||0,'ZXY');
-    scene.boomPivot.rotation.y=s.boom;scene.rudder.rotation.y=scene.racerTiller.rotation.y=s.rudder;
+    const cloth=scene.clothView(false);scene.clothStep=dt;cloth.read(s,env,dt);cloth.swing(scene.boomPivot);
+    scene.rudder.rotation.y=scene.racerTiller.rotation.y=s.rudder;
     const mast=y=>scene.foilerMastPoint(y,s),n=scene.mast.length;
     for(let i=0;i<n;i++)scene.rod(scene.mast[i],mast(foot+(top-foot)*i/n),mast(foot+(top-foot)*(i+1)/n));
     const jibUp=(s.sail?.jib?.area??m.jibArea)>.005;scene.jibMesh.visible=scene.jibEdge.visible=jibUp;
     scene.updateSailGrid(scene.sailMesh,s,false);if(jibUp)scene.updateSailGrid(scene.jibMesh,s,true);
-    for(const [line,jib] of [[scene.sailEdge,false],[scene.jibEdge,true]]){
-      if(jib&&!jibUp)continue;const p=line.geometry.attributes.position,count=p.count,half=Math.ceil(count/2);
-      for(let i=0;i<count;i++){const u=i<half?1:0,v=i<half?i/(half-1):(count-1-i)/(count-half-1),q=jib?scene.jibFoilerPoint(u,v,s):scene.mainFoilerPoint(u,v,s);p.setXYZ(i,q.x,q.y,q.z);}
-      p.needsUpdate=true;
-    }
-    for(const b of scene.mainBattens){const p=b.line.geometry.attributes.position,row=scene.mainFoilerRow(b.v,s);for(let i=0;i<17;i++){const q=scene.sailRowPoint(row,.02+.97*i/16,0);p.setXYZ(i,q.x,q.y,q.z+.006);}p.needsUpdate=true;}
+    cloth.outline(scene.sailEdge);if(jibUp)scene.clothView(true).outline(scene.jibEdge);
+    for(const b of scene.mainBattens){const p=b.line.geometry.attributes.position;for(let i=0;i<17;i++){const q=cloth.at(.02+.97*i/16,b.v);p.setXYZ(i,q.x,q.y,q.z+.006);}p.needsUpdate=true;}
+    cloth.debug(s,env);
     // Standing rigging.
     const chain=CHAIN(m),hound=mast(top*HOUND),mid=mast(top*SPREAD);
     scene.updateLine(scene.forestay,[scene.jibFoilerPoint(0,0,s,true),scene.jibFoilerPoint(0,1,s,true)]);
     [-1,1].forEach((side,i)=>{const tip=mid.clone().add(V(-.20,-.03,side*.42)),plate=V(chain[0],chain[1],side*chain[2]);
       scene.rod(scene.spreaders[i],mid,tip);scene.updateLine(scene.shrouds[i],[plate,tip,hound]);scene.updateLine(scene.lowers[i],[plate,mid]);});
     // The boom, held by the sheet in the middle and by the strut from above.
-    const co=Math.cos(s.boom),si=Math.sin(s.boom),along=(d,y=0)=>V(scene.mastX-co*d,scene.rig.boomY-.035+y,si*d),block=V(-.78,c.floorY+.10,0);
+    const along=(d,y=0)=>cloth.boomAt(d,.035-y),block=V(-.78,c.floorY+.10,0);
     scene.updateLine(scene.vang,[mast(scene.rig.boomY+.86).add(V(-.03,0,0)),along(.86,.03)]);
     scene.updateLine(scene.mainSheet,[along(1.34,-.03),block]);
     if(jibUp){const clew=scene.jibFoilerPoint(1,0,s),z=clamp(clew.z*.62,-.36,.36),x=scene.mastX+.34-.10*(z/.36)**2;scene.updateLine(scene.jibSheets[0],[clew,V(x,foot+.045,z),V(scene.mastX+.12,foot+.03,0)]);}

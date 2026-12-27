@@ -1,5 +1,5 @@
 /* Draws sails, mast and boom from the nets of cloth the physics moves: the Laser's
- * sail, and the Racer's mainsail and jib.
+ * sail, and the mainsail and jib of the Racer and the skiff.
  * Nothing here is made up along the way: a fold, a bent mast or a lifted boom on
  * screen is a fold, a bend or a lift in the net. Low quality draws the same net
  * with a coarser surface. */
