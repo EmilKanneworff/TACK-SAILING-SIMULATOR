@@ -729,6 +729,7 @@ body:not(.craft-mode) .craft-help,.craft-mode #help .modal>:not(.close,.craft-he
   <button type="button" id="raceSetup" data-sub="Vælg kapsejladsbane">Banevalg</button>
   <button type="button" id="startLocationButton" data-sub="Vælg startsted på kort" aria-haspopup="dialog" aria-controls="startLocationPicker" hidden>Startsted</button>
   <button id="lobbyButton" class="icon icon-text" title="Lobby" data-sub="Sejl med andre"><span>Lobby</span></button>
+  <button type="button" id="guestsButton" data-sub="Hvem er med om bord" aria-haspopup="dialog" aria-controls="guestsPanel">Besætning</button>
   <button type="button" id="touchBoatMenu" class="touch-action">Vælg båd</button>
   <button type="button" id="touchRaceMenu" class="touch-action">Kapsejlads</button>
   <button type="button" id="personalEditor" hidden>Baneeditor</button>
@@ -824,6 +825,15 @@ body:not(.craft-mode) .craft-help,.craft-mode #help .modal>:not(.close,.craft-he
   <details><summary>Koefficientkurver &amp; kontrolscenarier</summary><canvas id="coefficients" width="900" height="350"></canvas><p id="coefficientCaption">Kurverne viser modellens valgte CL og CD.</p><p>Debug åbnes med tasten <b>´ / `</b> eller knappen herunder.</p><button class="text-button" id="debugButton">Åbn debugvisning</button><button class="text-button" id="detailsTests">Kør matematiske selvtests</button><div id="detailsTestResults" class="test-results" hidden=""></div><p class="about-test" id="verifiedTests">Teststatus vises efter indbygget selvtest.</p></details>
   <details><summary>Kilder &amp; teknik</summary><p><a href="https://www.cal-sailing.org/images/official_files/Dinghy17.pdf" target="_blank" rel="noopener">Cal Sailing Club · aflastning ved opretning</a> · <a href="https://www.fossen.biz/html/marineCraftModel.html" target="_blank" rel="noopener">Fossen · marine bevægelsesmodeller</a> · <a href="https://gafferongames.com/post/fix_your_timestep/" target="_blank" rel="noopener">Fix Your Timestep · fast fysikstep</a> · <a href="https://www.cupinfo.com/downloads/ac72-class-rule-1p1-a14-052413.pdf" target="_blank" rel="noopener">AC72 Class Rule v1.1 · mål og vingesejl</a> · <a href="https://catalogs.marinersmuseum.org/object/CL30467" target="_blank" rel="noopener">Mariners’ Museum · Oracle Team USA 17, 2013</a> · <a href="https://www.americascup.com/files/m5498_AC75-Class-Rule-v20.pdf" target="_blank" rel="noopener">AC75 Class Rule v2.0 · proportioner og masse</a> · <a href="https://www.americascup.com/news/4409_INSIDE-THE-AC75-THE-LATEST-TRENDS-IN-FOIL-DESIGN" target="_blank" rel="noopener">America’s Cup · foils, flapper og ventilation</a> · <a href="https://www.laserinternational.org/wp-content/uploads/2023/05/ILCA_HANDBOOK_2023.pdf" target="_blank" rel="noopener">ILCA-håndbog 2023, side 13</a> · <a href="https://www.rya.org.uk/training/do-you-know-your-points-of-sail/" target="_blank" rel="noopener">RYA: sejlretninger</a> · <a href="https://www.northsails.com/en-us/blogs/north-sails-blog/upwind-sail-power-by-bill-gladstone" target="_blank" rel="noopener">North Sails: sejlkræfter</a> · <a href="https://www.northsails.com/en-us/blogs/north-sails-blog/puff-response-upwind-northu-bill-gladstone" target="_blank" rel="noopener">North Sails: vindpust</a> · <a href="https://www1.grc.nasa.gov/beginners-guide-to-aeronautics/lift-equation/" target="_blank" rel="noopener">NASA: lift</a> · <a href="https://www1.grc.nasa.gov/beginners-guide-to-aeronautics/drag-equation/" target="_blank" rel="noopener">NASA: drag</a>.</p><p>Alle former, materialer og teksturer er skabt i kode. Lyden bygger på egne beregninger og frie optagelser; ophav står i indstillingerne under Om spillet. Three.js 0.160.1 (MIT) er indlejret i filen. Ingen netværkskald, konto, server eller installation. Kræver en browser med WebGL. Rekorder gemmes lokalt, når browseren tillader det. Licens og komplet modeldokumentation findes i filens kildekode.</p></details>
 <p>Let styrer besætningens vægt. Ror og skøde følger spillerens input på begge niveauer.</p></div></section>
+<section class="modal-layer" id="guestsPanel" role="dialog" aria-labelledby="guestsTitle" aria-modal="true" hidden>
+  <div class="modal guests-picker">
+    <button type="button" class="close" data-close="guestsPanel" aria-label="Luk besætning">×</button>
+    <h2 id="guestsTitle">Besætning</h2>
+    <b class="guest-count"></b>
+    <p class="guest-note"></p>
+    <div class="guest-rows menu-card"></div>
+  </div>
+</section>
 <section class="modal-layer" id="startLocationPicker" role="dialog" aria-labelledby="startLocationTitle" aria-modal="true" hidden>
   <div class="modal start-location-picker">
     <button type="button" class="close" data-close="startLocationPicker" aria-label="Luk startsted">×</button>
@@ -936,6 +946,7 @@ body:not(.craft-mode) .craft-help,.craft-mode #help .modal>:not(.close,.craft-he
 <script src="assets/simulation/skiff.js"></script>
 <script src="assets/simulation/longship.js"></script>
 <script src="assets/simulation/boats.js"></script>
+<script src="assets/simulation/guests.js"></script>
 <script src="assets/archipelago.js"></script>
 <script src="assets/sea-chart.js"></script>
 <script src="assets/sea-depth-data.js"></script>
@@ -1552,6 +1563,7 @@ if(typeof module!=='undefined'&&module.exports)module.exports=SailingMap;
 <script src="assets/helm-view.js"></script>
 <script src="assets/craft-kit.js"></script>
 <script src="assets/ferry-people.js"></script>
+<script src="assets/guests-view.js"></script>
 <script src="assets/fast-water.js"></script>
 <script src="assets/rib-model.js"></script>
 <script src="assets/jetski-rider.js"></script>
@@ -4848,6 +4860,7 @@ class SailingScene {
   sailPoint(u,v,s){this.sailView.read(s,null,0,true);return this.sailView.at(u,v,this.V(0,0,0));}
   updateBoat(s,env,dt){
     this.updateBoatModel(s,env,dt);
+    global.TackGuestsView.update(this,s);
     if(this.isMotor||s.gear?.engine)(this.race??=new global.TackPropRace.Race(this)).update(s);
     global.SailingGearView?.update(this,s,env);
   }
@@ -6618,7 +6631,7 @@ function resumeFromFocus(){
   if(resume&&started&&!course.finished)setPause(false);
 }
 function syncPause(){const p=paused||modalPaused;$('pauseBadge').hidden=!started||!paused||modalPaused||course.finished;$('pauseButton').classList.toggle('active',p);$('pauseButton').setAttribute('aria-label',p?'Fortsæt sejlads':'Pause');$('pauseLabel').textContent=p?'Fortsæt':'Pause';$('pauseIcon').innerHTML=p?'<path d="m8 5 11 7-11 7V5Z"/>':'<path d="M8 5v14M16 5v14"/>';$('coach').hidden=!started||p||!env.helpers;}
-const gamePanels=['settings','help','details','boatPicker','lobbyPanel','racePreview','courseEditor','startLocationPicker'];
+const gamePanels=['settings','help','details','boatPicker','lobbyPanel','racePreview','courseEditor','startLocationPicker','guestsPanel'];
 const panelOpeners=new Map();
 function syncPanelTriggers(){
   const settingsOpen=!$('settings').hidden;
@@ -6674,6 +6687,7 @@ function openPanel(id,opener=document.activeElement,toggle=true){
   if(id==='boatPicker')document.querySelectorAll('[data-boat]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.boat===env.boatId)));
   if(id==='racePreview')showRacePreview();
   if(id==='courseEditor')editor.open();
+  if(id==='guestsPanel')showGuests();
   if(id==='startLocationPicker'){
     const racing=mode==='course';
     $('startAreaRow').hidden=racing;$('startLegRow').hidden=!racing;
@@ -6686,6 +6700,17 @@ function openPanel(id,opener=document.activeElement,toggle=true){
     }else{startLocationMap.fitArea();selectStartLocation(startChoice());}
   }
   $(id).querySelector('.close')?.focus({preventScroll:true});
+}
+// Who has come aboard beyond her own crew. In a shared race the host sails the
+// boats and does not know of them, so there they stay ashore.
+function syncGuests(){
+  if(!state)return;
+  const key=globalThis.FriVindLobby?.fleet?.session?'':globalThis.TackGuestsView.keyFor(state.boatId);
+  if(key)state.guests=key;else delete state.guests;
+}
+function showGuests(){
+  const boat=state?.boatId??env.boatId,shared=!!globalThis.FriVindLobby?.fleet?.session;
+  globalThis.TackGuestsView.panel($('guestsPanel'),boat,B.get(boat).name,shared&&'I fælles sejlads sejler du kun med den faste besætning.',syncGuests);
 }
 function selectedCourse(settings=env){
   const model=settings.courseVariant==='custom'&&editor?.saved?editor.compile(editor.saved):undefined;
@@ -7376,6 +7401,7 @@ function bind(){
   $('startButton').onclick=()=>start('free');$('introCourse').onclick=()=>start('course');
   $('startLeg').onchange=()=>{const value=$('startLeg').value;selectCourseStart(value==='normal'?null:startLocationChoice||startLocationMap.marker,value==='normal'?0:+value);};
   $('startLocationButton').onclick=e=>openPanel('startLocationPicker',e.currentTarget);
+  $('guestsButton').onclick=e=>openPanel('guestsPanel',e.currentTarget);
   $('startLocationPreset').onchange=event=>{
     const id=event.target.value;
     const places=startPlaces();
@@ -7798,7 +7824,7 @@ function input(){
 // The buoys of the course lie in the water she sails in.
 const waters=()=>mode==='course'&&course?.model?{...env,marks:course.model.buoys}:env;
 function fixedStep(stepNowMs=performance.now()){
-  const control=input();pendingTaps.clear();pendingTouchSteer=null;previous=snapshot(state);
+  syncGuests();const control=input();pendingTaps.clear();pendingTouchSteer=null;previous=snapshot(state);
   const live=globalThis.FriVindLobby;
   if(!keepIfWhole())return;
   try{
