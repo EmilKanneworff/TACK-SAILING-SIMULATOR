@@ -248,8 +248,10 @@
     for(const side of [-1,1]){const x=1.23,z=side*.40,y=deckAt(x,z);pipe(chrome,[[x,y,z],[x-.02,y+.26,z],[.985,1.372,z*.98]],.0095,CHROME,{round:.16,sides:8,caps:false});chrome.drum(x,y+.005,z,.028,.012,CHROME,.019,14);}
     // Mirror, and a lamp on a stalk at the port corner.
     block(chrome,.965,1.335,0,.024,.050,.150,CHROME,{r:.012,rz:.12});
+    global.SailingBoatDetails.mark('lights',[chrome,kit],()=>{
     const s=[1.02,deckAt(1.02,1.075),-1.075];chrome.rod(s,[1.02,1.235,-1.075],.010,CHROME,9);chrome.drum(s[0],s[1]+.006,s[2],.032,.014,CHROME,.020,14);chrome.ball(1.005,1.285,-1.075,.066,.062,.062,CHROME,14);chrome.place(new T.TorusGeometry(.058,.008,6,18),CHROME,1.052,1.285,-1.075,0,Math.PI/2,0);
     kit.place(new T.CylinderGeometry(.054,.054,.006,20),'#eef3ef',1.056,1.285,-1.075,0,0,Math.PI/2);
+    });
     const paint=new T.MeshPhysicalMaterial({color:'#bcd6d2',transparent:true,opacity:.15,roughness:.02,envMapIntensity:1.3,depthWrite:false,side:T.DoubleSide});
     // Clear seen straight through, and a mirror of the sky at a slant.
     paint.onBeforeCompile=shader=>{shader.fragmentShader=shader.fragmentShader.replace('#include <opaque_fragment>','float slant=pow(1.-abs(dot(normalize(vViewPosition),normal)),2.6);diffuseColor.a=mix(diffuseColor.a,.75,slant);\n#include <opaque_fragment>');};paint.customProgramCacheKey=()=>'mahogni-glass';
@@ -307,8 +309,10 @@
       const high=x=>L.sheer.y(x)-.185;for(const [x,k] of [[-1.92,1.12],[-2.42,.98],[-2.88,.84],[-3.29,.70]])shell(chrome,x,high(x),side,k);
       hose(chrome,range(-3.74,-1.52,14).map(x=>onSide(x,high(x),.003,side).p),.0048,CHROME,5);
       // Cleats forward and aft.
+      global.SailingBoatDetails.mark('moor',[chrome],()=>{
       for(const [x,z,turn] of [[3.32,.44,.42],[-3.62,.80,0]]){const y=deckAt(x,z);block(chrome,x,y+.008,side*z,.135,.018,.046,CHROME,{r:.008,ry:side*turn});for(const s of [-1,1]){const a=[x+s*.045*Math.cos(turn),z-s*.045*Math.sin(turn)];chrome.rod([a[0],y,side*a[1]],[a[0],y+.045,side*a[1]],.009,CHROME,8);}
         chrome.place(new T.CapsuleGeometry(.0095,.135,2,7),CHROME,x,y+.050,side*z,0,side*turn,Math.PI/2);}
+      });
       // Round lights in the foredeck, vents and filler caps on the after deck.
       const eye=[2.42,deckAt(2.42,.40)+.004,side*.40],n=deckNormal(eye);chrome.place(flat(new T.TorusGeometry(.072,.011,6,22),n),CHROME,...eye);kit.place(flat(new T.CircleGeometry(.070,22),n),'#2a3a3d',...eye);
       const v=[-3.36,deckAt(-3.36,.36),side*.36];sheet(chrome,range(0,1,9).map(s=>range(0,Math.PI,9).map(a=>{const w=Math.sin(Math.min(1,s*1.12+.02)*Math.PI*.5)**.7;return [v[0]+.115-.235*s,v[1]-.004+Math.sin(a)*w*.088,v[2]+Math.cos(a)*w*.078];})),CHROME,p=>[p[0]-v[0],p[1]-v[1]+.05,p[2]-v[2]]);
@@ -334,7 +338,9 @@
     for(const side of [-1,1])kit.ball(x+.030,y+.042,side*.027,.022,.015,.012,side<0?'#b3241c':'#12884a',10);
     chrome.rod([x-.045,y+.02,0],[x-.105,y+.42,0],.0075,CHROME,8,.005);chrome.ball(x-.107,y+.432,0,.013,.013,.013,CHROME,10);
     const hx=2.06,hy=deckAt(2.06,.20)+.060;chrome.place(new T.CylinderGeometry(.044,.013,.19,18,1,true),CHROME,hx+.02,hy,.20,0,0,-Math.PI/2);chrome.place(new T.TorusGeometry(.044,.006,6,20),CHROME,hx+.115,hy,.20,0,Math.PI/2,0);chrome.ball(hx-.095,hy,.20,.034,.030,.030,CHROME,12);kit.place(new T.CylinderGeometry(.030,.030,.004,16),'#101112',hx+.07,hy,.20,0,0,Math.PI/2);for(const s of [-.05,.05])chrome.rod([hx+s,hy-.065,.20],[hx+s,hy-.005,.20],.008,CHROME,8);
+    global.SailingBoatDetails.mark('moor',[chrome],()=>{
     const p=deckAt(2.98,0);block(chrome,2.98,p+.010,0,.17,.020,.050,CHROME,{r:.009});for(const s of [-.05,.05])chrome.rod([2.98+s,p,0],[2.98+s,p+.050,0],.010,CHROME,8);chrome.place(new T.CapsuleGeometry(.0105,.17,2,7),CHROME,2.98,p+.056,0,0,0,Math.PI/2);
+    });
     // Bright staff for the ensign, in its socket, round the shared one of wood.
     const s=STAFF,up=k=>[s[0]-.52*k,s[1]+1.16*k,0],low=up((deckAt(-3.90,0)-s[1])/1.16);chrome.rod(low,up(1.01),.0175,CHROME,10,.0168);chrome.ball(...up(1.02),.026,.026,.026,CHROME,12);chrome.drum(low[0],low[1]+.006,0,.045,.014,CHROME,.036,18);chrome.rod(low,[low[0]-.045,low[1]+.10,0],.027,CHROME,14,.023);
     // Shafts out of the bottom, each in a strut ahead of its propeller.
@@ -424,7 +430,7 @@
     const lamp=(x,y,z,color,r)=>{const mesh=scene.mesh(new T.SphereGeometry(r,8,6),new T.MeshBasicMaterial({color}),scene.hull);mesh.position.set(x,y,z);mesh.visible=false;return mesh;},y=deckAt(3.50,0)+.042;
     const lamps=[lamp(3.53,y,.030,'#3dff8b',.018),lamp(3.53,y,-.030,'#ff4030',.018),lamp(1.064,1.285,-1.075,'#fff6d8',.050),lamp(STAFF[0]-.52*1.02,STAFF[1]+1.16*1.02+.03,0,'#fffbe0',.028)];
     const effects=new global.TackFastWater(scene);
-    scene.craft={loose:{wood,deck,paint,chrome,mats},...helm,drives,meter,lamps,person,ride:new Ride(),effects,helm:null,time:null,top:1.4,grips:grips(lamps),detach:()=>effects.dispose()};
+    scene.craft={loose:{wood,deck,paint,chrome,mats},...helm,drives,meter,lamps,person,ride:new Ride(),effects,helm:null,time:null,top:1.4,grips:grips(lamps),lit:{bridge:[helm.wheel,...helm.throttles,...helm.gears]},detach:()=>effects.dispose()};
     scene.boatRoot.userData.ferry=scene.craft;
   }
   // Where to take hold of her when a part is pressed. See part-grips.js.
@@ -480,7 +486,7 @@
   // Fixed gear: cloth, leather and dull metal go into the shared kits.
   function fittings(kit,metal,scene){
     const T=scene.T,{wood,deck,paint,chrome,mats}=scene.craft.loose;
-    decks(T,wood,deck);cockpit(T,kit,wood,deck,chrome);sunbed(T,kit,wood,chrome);dash(T,kit,wood,chrome);screen(scene,T,kit,chrome);brightwork(T,kit,chrome,metal,scene.model);
+    decks(T,wood,deck);cockpit(T,kit,wood,deck,chrome);global.SailingBoatDetails.mark('motor',[kit,wood,chrome],()=>sunbed(T,kit,wood,chrome));dash(T,kit,wood,chrome);screen(scene,T,kit,chrome);brightwork(T,kit,chrome,metal,scene.model);
     const parts={wood:wood.build(mats.wood),deck:deck.build(mats.deck),paint:paint.build(mats.paint),chrome:chrome.build(mats.chrome)};for(const [name,mesh] of Object.entries(parts)){mesh.name='mahogni-'+name;scene.hull.add(mesh);}
     // Wood and paint both darken where the sea wets them.
     scene.hullMesh=parts.wood;scene.laserHullSurfaces=[parts.wood,parts.paint];scene.craft.loose=null;

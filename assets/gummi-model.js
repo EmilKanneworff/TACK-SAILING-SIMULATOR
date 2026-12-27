@@ -79,10 +79,20 @@
     for(let i=0;i<xs.length-1;i++){const [a,b]=[xs[i],xs[i+1]],ya=Math.max(FLOOR_Y,L.keel(a)+.11),yb=Math.max(FLOOR_Y,L.keel(b)+.11);kit.quad([a,ya,half(a)],[b,yb,half(b)],[b,yb,-half(b)],[a,ya,-half(a)],FLOOR);}
     for(const x of [-.72,0,.62])kit.box(x,FLOOR_Y+.004,0,.012,.006,2*half(x)-.02,RIBBED);
     for(let k=-3;k<=3;k++)kit.box(-.25,FLOOR_Y+.003,k*.1,2.1,.004,.008,RIBBED);
-    // The transom: a board between the tubes, with a cap and two plates for the clamps.
-    // Plywood under grey cloth, a black rubber cap, and a pad where the clamps bite.
-    kit.box(L.transom-.02,.135,0,.045,.53,.86,'#7b8280');kit.box(L.transom-.02,.405,0,.07,.03,.89,'#2b2f31');
-    kit.box(L.transom-.046,.31,0,.008,.16,.30,'#3a3f41');
+    // The transom: a board in the same light grey cloth as the boat, cut to the
+    // V of the bottom below and to the round of the tubes at its sides, so that
+    // nothing of it hangs below the hull. A rubber cap along its top, and a pad
+    // where the clamps bite.
+    {
+      const x=L.transom,k=L.keel(x),c=L.chineY(x),w=L.chineZ(x),tz=L.tube.z(x),ty=L.tube.y(x),r=L.tube.radius(x),top=.385;
+      const inner=a=>[tz-r*Math.cos(a)-.006,ty+r*Math.sin(a)];
+      const half=[[0,k+.004],[w*.5,mix(k,c,.5)],[w-.01,c+.004],...[-.5,-.25,0,.25,.5,.75].map(inner),[tz-r*.55,top]];
+      const shape=new kit.T.Shape();[...half,...half.slice().reverse().map(([z,y])=>[-z,y])].forEach(([z,y],i)=>shape[i?'lineTo':'moveTo'](z,y));
+      const board=new kit.T.ExtrudeGeometry(shape,{depth:.04,bevelEnabled:true,bevelThickness:.006,bevelSize:.006,bevelSegments:1,curveSegments:4});
+      board.rotateY(Math.PI/2).translate(x-.046,0,0);kit.add(board,'#c2c6c3');
+      kit.box(x-.026,top+.008,0,.062,.022,2*(tz-r*.55)+.01,'#3b4042');
+      kit.box(x-.050,.29,0,.008,.15,.30,'#9ea4a6');
+    }
     // Two seats across the boat, their ends on the tubes, each in a grey loop.
     for(const x of SEATS){const y=L.tube.y(x)+.10,w=2*(L.tube.z(x)-.02);soft(kit,x,y,0,.25,.035,w,SEAT,{r:.012});soft(kit,x,y-.03,0,.20,.03,w-.5,'#c3c7c4',{r:.01});for(const s of [-1,1])soft(kit,x,y+.004,s*(w/2-.13),.27,.042,.10,'#aeb3b0',{r:.015});}
     // The red tank on the floor, strapped down, its hose to the engine.
@@ -111,7 +121,7 @@
       if(last!=null){const n=7,q=[];for(let i=0;i<=n;i++){const t=i/n,g=at(mix(start?total-last:last,f.run,t));q.push(onTube(g,.85-.30*4*t*(1-t),.014).toArray());}pipe(kit,q,.007,'#1d2448',{sides:5,caps:false,round:.02});}
       last=run;}}
     // Bow handle and towing eye.
-    const L=lines(),y=L.tube.y(1.78)+L.tube.radius(1.78);soft(kit,1.74,y+.01,0,.16,.03,.10,'#b9bdba',{r:.012});metal.place(new metal.T.TorusGeometry(.028,.007,6,14),STEEL,1.92,.30,0,0,0,0);
+    const L=lines(),y=L.tube.y(1.78)+L.tube.radius(1.78);global.SailingBoatDetails.mark('moor',[kit,metal],()=>{soft(kit,1.74,y+.01,0,.16,.03,.10,'#b9bdba',{r:.012});metal.place(new metal.T.TorusGeometry(.028,.007,6,14),STEEL,1.92,.30,0,0,0,0);});
   }
 
   /* The engine, drawn about the point it steers round: a black cowl over a
@@ -123,11 +133,11 @@
     loft(cowl,[ring(.295,.23,.165),ring(.295,.23,.165),ring(.40,.235,.168),ring(.48,.228,.162,X-.005,-.04),ring(.53,.20,.14,X-.01,-.05),ring(.555,.14,.09,X-.012,-.04),ring(.562,.06,.035,X-.014,-.02)],GLOSS);
     soft(cowl,X-.09,.42,0,.10,.012,.30,'#26292b',{r:.004});for(const s of [-1,1])soft(cowl,X-.04,.36,s*.166,.20,.012,.006,'#3a3f42',{r:.003});
     // Leg, plate, gearcase and skeg.
-    loft(leg,[ring(-.44,.13,.035,-.06,0,2),ring(-.10,.12,.040,-.05,0,2.2),ring(.10,.15,.07,X+.02,0,2.6),ring(.18,.16,.10,X+.02,0,3)],'#151819',{sides:22});
+    loft(leg,[ring(-.44,.13,.035,-.06,0,2),ring(-.10,.12,.040,-.05,0,2.2),ring(.10,.15,.07,X+.02,0,2.6),ring(.18,.16,.10,X+.02,0,3)],BLACK,{sides:22});
     soft(leg,-.10,-.445,0,.34,.012,.17,BLACK,{r:.005});
     leg.place(new T.SphereGeometry(1,16,10),BLACK,-.10,-.70,0,0,0,0,.20,.045,.045);leg.place(new T.CylinderGeometry(.044,.036,.08,14),BLACK,-.23,-.70,0,0,0,Math.PI/2);
     loft(leg,[ring(-.86,.035,.004,-.12,0,2),ring(-.78,.06,.006,-.10,0,2),ring(-.68,.10,.010,-.08,0,2)],BLACK,{sides:14});
-    loft(leg,[ring(-.70,.06,.022,-.05,0,2),ring(-.44,.06,.022,-.05,0,2)],'#151819',{sides:14});
+    loft(leg,[ring(-.70,.06,.022,-.05,0,2),ring(-.44,.06,.022,-.05,0,2)],BLACK,{sides:14});
     // Clamp bracket on the transom, with its two screws and the tilt lever.
     for(const s of [-1,1]){soft(bright,.08,.02,s*.07,.07,.20,.018,'#25292b',{r:.008});bright.rod([.14,.08,s*.07],[.20,.08,s*.07],.007,STEEL,6);soft(bright,.20,.08,s*.07,.012,.035,.035,BLACK,{r:.008});}
     bright.rod([.09,.10,-.09],[.09,.10,.09],.018,'#25292b',8);
@@ -138,7 +148,8 @@
     for(let i=0;i<3;i++){const a=i*Math.PI*2/3,blade=new T.SphereGeometry(1,10,6);blade.scale(.008,.058,.046);blade.rotateY(.60);blade.translate(0,.07,0);blade.rotateX(a);screw.add(blade,STEEL);}
     // The tilt hinge sits on the transom; the steering axis just aft of it.
     const tilt=new T.Group(),steer=new T.Group(),hinge=new T.Group();tilt.position.set(PIVOT.x+.10,PIVOT.y,0);steer.position.set(-.10,0,0);tilt.add(steer);hinge.position.set(PIVOT.x,PIVOT.y,0);hinge.add(bright.build(paint));
-    const tiller=arm.build(paint),propeller=screw.build(metalPaint);propeller.position.set(-.29,-.70,0);steer.add(cowl.build(gloss),leg.build(paint),tiller,propeller);scene.hull.add(tilt,hinge);tilt.name='gummi-engine';
+    const tiller=arm.build(paint),propeller=screw.build(metalPaint);propeller.position.set(-.29,-.70,0);steer.add(cowl.build(gloss),leg.build(paint),tiller,propeller);
+    const power=global.SailingBoatDetails.badge(T,'20 hk',.22,.085);power.position.set(X-.236,.455,0);steer.add(power);scene.hull.add(tilt,hinge);tilt.name='gummi-engine';
     const jet=scene.mesh(new T.CylinderGeometry(.004,.008,.22,6).translate(0,-.11,0),new T.MeshBasicMaterial({color:'#eef6f6',transparent:true,opacity:.6,depthWrite:false}),steer);jet.position.set(X-.13,.12,.06);jet.rotation.z=-.6;jet.castShadow=false;
     return {tilt,steer,propeller,jet,tiller,spin:0};
   }
@@ -151,7 +162,7 @@
     const motor=engine(scene,paint,gloss,steel);scene.rudder=motor.steer;
     scene.buildSailor();const person=scene.person;scene.helmPerson=person;
     const effects=new global.TackFastWater(scene);
-    scene.craft={list,engines:[motor],motor,person,ride:new Ride(),effects,helm:0,time:null,trim:null,top:.9,grips:grips(),detach:()=>effects.dispose()};
+    scene.craft={list,engines:[motor],motor,person,ride:new Ride(),effects,helm:0,time:null,trim:null,top:.9,grips:grips(),lit:{motor:[motor.tilt],bridge:[motor.tiller]},detach:()=>effects.dispose()};
     scene.boatRoot.userData.ferry=scene.craft;
   }
   // Where to take hold of her when a part is pressed. See part-grips.js.

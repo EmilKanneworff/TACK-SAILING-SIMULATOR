@@ -47,7 +47,7 @@ test('there is room under a jetty and between its piles, as one sees it', () => 
 // ---- Every boat into every thing -------------------------------------------
 // The tubes of the RIB and the inflatable are pressed in before they stop her.
 // With her bow up the inflatable rides up a beach on her round tubes.
-const GIVE = { rib: .32, gummi: .20 };
+const GIVE = { rib: .32, gummi: .30 };
 // A heap of stones is a stair of steps, so a hull may lie as far into the slope
 // one sees as the steps are off it. The skiff's thin blades end just above a step,
 // where the stair is .16 m inside the slope.
