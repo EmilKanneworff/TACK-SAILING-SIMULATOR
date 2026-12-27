@@ -26,6 +26,7 @@ const GEAR={
  rib:['anchor','berth'],
  jetski:['anchor','berth'],
  mahogni:['anchor','berth','fenders'],
+ gummi:['anchor','berth'],
  windsurfer:[],
  skiff:['board','anchor','release','vang','berth','balance'],
  // The longship's oars take the engine's place: the same keys and the same lever.
@@ -50,6 +51,8 @@ const ANCHOR={
   jetski:{mass:1.6,chain:1,rope:24,chainMass:.4,EA:9e3,pull:200,maxDepth:10},
   // A bright anchor on the fore deck, with a small windlass under the hatch.
   mahogni:{mass:14,chain:8,rope:60,chainMass:1.6,EA:7e4,pull:1400,maxDepth:24},
+  // A small folding anchor and a line in a bag, hauled by hand.
+  gummi:{mass:2.5,chain:1,rope:24,chainMass:.5,EA:9e3,pull:220,maxDepth:12},
   // As for the Laser: a small folding one, taken along for a stop.
   skiff:{mass:2.5,chain:2,rope:48,chainMass:.7,EA:2e4,pull:300,maxDepth:18}
 };
@@ -65,7 +68,7 @@ const BOTTOM={
  weed:{name:'ålegræs',hold:10,dig:.55},stone:{name:'sten',hold:14,dig:.5}
 };
 // Mooring lines: stiffness EA and the pull of the crew that takes them in.
-const LINE={laser:[1.5e4,120],dinghy:[6e4,450],yacht:[1.2e5,900],ac75:[1.6e5,1800],ac72:[1.6e5,1800],ferry:[2.4e5,1600],rib:[5e4,500],jetski:[9e3,180],mahogni:[6e4,600],skiff:[1.5e4,150]};
+const LINE={laser:[1.5e4,120],dinghy:[6e4,450],yacht:[1.2e5,900],ac75:[1.6e5,1800],ac72:[1.6e5,1800],ferry:[2.4e5,1600],rib:[5e4,500],jetski:[9e3,180],mahogni:[6e4,600],gummi:[9e3,180],skiff:[1.5e4,150]};
 // Weight of a mooring line per metre, for each newton of its stiffness EA: a
 // 14 mm polyester rope of 1.2e5 N weighs some .15 kg a metre. An estimate.
 const LINE_WEIGHT=1.2e-5;
@@ -870,7 +873,7 @@ function fendOff(a,ca,b,cb,dt){
 // the dinghies takes least, and the ferry's strake is made for it. These are
 // estimates. Drop tests on thin glass laminate mark it from some ten joules,
 // with a much smaller thing than a quay. The RIB has none: her tubes give.
-const MARK={laser:40,skiff:40,dinghy:60,yacht:90,ac75:60,ac72:60,ferry:1500,mahogni:60,jetski:45,windsurfer:25,longship:250},MOST_MARKS=10,APART=.6;
+const MARK={laser:40,skiff:40,dinghy:60,yacht:90,ac75:60,ac72:60,ferry:1500,mahogni:60,jetski:45,gummi:40,windsurfer:25,longship:250},MOST_MARKS=10,APART=.6;
 // Writes down that she touched something. `hit` tells what, where along the
 // hull, how fast it closed, the force and the work done on the hull itself.
 // It costs nothing until she touches, and it stays with the boat.

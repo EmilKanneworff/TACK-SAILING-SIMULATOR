@@ -18,8 +18,13 @@
   // low, short sheets come out from under the rails. `full` is the wetted area at
   // which she gives all she has, and `near` keeps the foam close to her.
   const BOARD={...PROPELLERS,slip:0,core:(q,turn)=>({half:.05+.05*Math.pow(q.age,.7)+.16*turn,last:.55+.055*q.V}),torn:.55,white:.95,old:.5,swell:.22,crests:0,sheet:.34,trace:.34,sides:.55,rise:.75,along:.22,edge:300,wall:420,lift:0,cloud:170,plume:[.30,.055,.25,.035],quarter:70,chine:true,throw:.75,climb:.55,hem:.9,full:.55,near:.42};
+  // A small inflatable on one 20 hp outboard. Its propeller beats a narrow white
+  // band that spreads and fades within a few lengths; the light, short hull
+  // throws low sheets close beside the tubes, and the crests that run out from
+  // behind her break only a little. `short` puts her drops on her own short hull.
+  const TENDER={...PROPELLERS,core:(q,turn)=>({half:.16+.06*q.drive+.30*Math.pow(q.age,.6)+.30*turn,last:.9+.08*q.V}),torn:.75,white:1.1,old:.65,swell:.6,crests:.45,sheet:.65,trace:.34,sides:.75,rise:.8,edge:120,wall:160,cloud:180,plume:[.7,.10,.55,.08],quarter:45,near:.65,hem:.6,short:true};
   class FastWater{
-    constructor(scene){this.scene=scene;this.look=scene.model.sailboard?BOARD:scene.model.jet?JET:scene.model.shafts?SHAFTS:PROPELLERS;this.path=[];this.struck=[[],[]];this.due=[0,0];this.shed=0;this.turn=0;this.near=0;this.wetness=1;}
+    constructor(scene){this.scene=scene;this.look=scene.model.sailboard?BOARD:scene.model.jet?JET:scene.model.shafts?SHAFTS:scene.model.id==='gummi'?TENDER:PROPELLERS;this.path=[];this.struck=[[],[]];this.due=[0,0];this.shed=0;this.turn=0;this.near=0;this.wetness=1;}
     // How hard she is turning, in g: over nought to starboard. The water she
     // leans on is thrown the other way.
     pull(s){return clamp(-(s.omega||0)*Math.hypot(s.vx,s.vy)/9.81,-1,1);}
@@ -125,7 +130,7 @@
       // In a turn a wall of white water leaves her outer quarter.
       const pull=this.pull(s),hard=smooth(.15,.6,Math.abs(pull))*smooth(2.5,6,V)*wet;
       if(hard>.03){const side=-Math.sign(pull);
-        for(const x of this.look===JET?[stern+.1,stern+.6,stern+1.1]:[stern+.2,stern+1.3,stern+2.4]){const at=scene.P.bodyPoint(s,{x,y:0,z:side*half*.95}),h=scene.P.waveHeightAt(at.x,at.y,s.time,env),out=2.2+.22*V;
+        for(const x of this.look===JET||this.look.short?[stern+.1,stern+.6,stern+1.1]:[stern+.2,stern+1.3,stern+2.4]){const at=scene.P.bodyPoint(s,{x,y:0,z:side*half*.95}),h=scene.P.waveHeightAt(at.x,at.y,s.time,env),out=2.2+.22*V;
           scene.shedDrops(s,{x:at.x,y:at.y,h:h+.05,vx:s.vx*.25+a.rx*side*out,vy:s.vy*.25+a.ry*side*out,vh:1.6+.10*V+this.look.lift,ax:wind.vx*.12,ay:wind.vy*.12,strength:hard},(low?50:this.look.wall)*many*hard*elapsed,1,elapsed);}}
       for(const side of [-1,1]){
         const at=scene.P.bodyPoint(s,{x:stern+.1,y:0,z:side*half*.70}),h=scene.P.waveHeightAt(at.x,at.y,s.time,env);

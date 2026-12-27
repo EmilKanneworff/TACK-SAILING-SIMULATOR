@@ -74,7 +74,7 @@ const WAY=[[134,254.6],[112,260.4],[103,263],[97.5,264.2],[94.4,262],[93,256.5],
 let town=null;
 function survey(){
  const P=g.SeaChart?.ports.find(p=>p.id==='faaborg-havn');if(!P)return town={P:null};
- const W=g.SailingWorld,island=W.ISLANDS.find(i=>i.id==='fyn'),cells=new Map(),streets=new Map(),nodes=new Map();
+ const W=g.SailingWorld,island=W.ISLANDS.find(i=>i.id==='fyn'),lands=W.ISLANDS.filter(i=>i.id==='fyn'||i.id==='faaborg-havnekvarter'),cells=new Map(),streets=new Map(),nodes=new Map();
  const file=(map,x,y,r,item)=>{for(let i=Math.floor((x-r)/CELL);i<=Math.floor((x+r)/CELL);i++)for(let j=Math.floor((y-r)/CELL);j<=Math.floor((y+r)/CELL);j++){const k=i*4096+j;let list=map.get(k);if(!list)map.set(k,list=[]);list.push(item);}};
  // Boxes and poles are filed by the squares they touch, with room for the car.
  const box=([x,y,a,l,w],roof=0)=>file(cells,x,y,Math.hypot(l,w)+9,{x,y,c:Math.cos(a),s:Math.sin(a),l,w,r:Math.hypot(l,w),roof});
@@ -87,9 +87,10 @@ function survey(){
   for(let i=0;i<n;i++){const x=a+(u-a)*i/n,y=b+(v-b)*i/n,q=a+(u-a)*(i+1)/n,w=b+(v-b)*(i+1)/n;file(streets,(x+q)/2,(y+w)/2,Math.hypot(q-x,w-y)/2+width/2,{x,y,dx:q-x,dy:w-y,width});}
  }
  // Edges of the quays, where the ground is level to the last stone.
- const quays=[];for(const [a,b] of island.quays||[])for(let i=a+1;i<=b;i++){const p=island.points[i-1],q=island.points[i],x=p.x-P.cx,y=p.y-P.cy;if(Math.hypot(x,y)<REACH+60)quays.push([x,y,q.x-p.x,q.y-p.y]);}
+ // The harbour quarter is land of its own since the canal runs through.
+ const quays=[];for(const land of W.ISLANDS.filter(i=>i.id==='fyn'||i.id==='faaborg-havnekvarter'))for(const [a,b] of land.quays||[])for(let i=a+1;i<=b;i++){const p=land.points[i-1],q=land.points[i],x=p.x-P.cx,y=p.y-P.cy;if(Math.hypot(x,y)<REACH+60)quays.push([x,y,q.x-p.x,q.y-p.y]);}
  let along=0;const way=WAY.map(([x,y],i)=>{if(i)along+=Math.hypot(x-WAY[i-1][0],y-WAY[i-1][1]);return {x:P.cx+x,y:P.cy+y,at:along};});
- return town={P,W,island,cells,streets,nodes,quays,way,length:along};
+ return town={P,W,island,lands,cells,streets,nodes,quays,way,length:along};
 }
 const map=()=>town||survey();
 const segment=(x,y,a,b,dx,dy)=>{const t=clamp(((x-a)*dx+(y-b)*dy)/(dx*dx+dy*dy||1),0,1);return Math.hypot(x-a-t*dx,y-b-t*dy);};
@@ -100,6 +101,8 @@ function node(i,j){
  const t=town,k=i*65536+j;let h=t.nodes.get(k);if(h!==undefined)return h;
  const x=i*STEP,y=j*STEP;h=t.W.shownHeight(x+t.P.cx,y+t.P.cy);
  if(h<t.P.deck&&t.quays.some(q=>segment(x,y,...q)<3))h=t.P.deck;
+ // Kanalvej's bridge over the canal carries the road.
+ const bridge=g.TackCanal?.road?.(x,y,t.P.deck);if(bridge!=null)h=Math.max(h,bridge);
  t.nodes.set(k,h);return h;
 }
 function height(x,y){
@@ -126,8 +129,11 @@ function kind(x,y){const k=Math.floor(x)*65536+Math.floor(y);let s=under.get(k);
 const rough=(x,y)=>ROUGH[kind(x,y)],hold=(x,y)=>HOLD[kind(x,y)];
 // Metres a point is out over the water, or out of the town: less than nothing on land.
 function shore(x,y){
- const {P,W,island}=map();if(!P)return 1;
- return Math.max(W.islandSample(island,x,y).distance+.1,Math.hypot(x-P.cx,y-P.cy)-REACH);
+ const {P,W,lands}=map();if(!P)return 1;
+ // On either side of the canal, or on Kanalvej's bridge over it.
+ let off=Math.min(...lands.map(l=>W.islandSample(l,x,y).distance+.1));
+ const R=g.TackCanal?.ROAD;if(R){const p=[x-P.cx,y-P.cy];if(Math.abs(R.along(p))<R.half)off=Math.min(off,Math.abs(R.across(p))-R.width);}
+ return Math.max(off,Math.hypot(x-P.cx,y-P.cy)-REACH);
 }
 // How deep a box on the ground has gone into a wall, a car or a pole. Below zero
 // it is the way left, which counts only up to a metre.
