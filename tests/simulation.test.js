@@ -1716,6 +1716,24 @@ test('an AC75 reaches on her lee foil on the hard setting too', () => {
   assert.ok(up > 1.2 && s.speed * 1.944 > 33, JSON.stringify({ up, knots: s.speed * 1.944 }));
 });
 
+test('on easy the AC75 trimmer eases a stalled wing and keeps the wished sheet', () => {
+  const sim = createSimulation(), P = sim.physics, D = Math.PI / 180;
+  const env = { ...P.DEFAULT_ENV, windReferenceHeight: 2, difficulty: 'easy', speed: 9, direction: 0, gusts: 0, waveHeight: .3, chop: .2, shelter: false };
+  const theta = -14 * D, s = sim.createBoat('ac75', { x: 0, y: -13000, theta, vx: 2 * Math.cos(theta), vy: 2 * Math.sin(theta), sheet: .7, crewPose: 2 }, env);
+  const step = control => sim.stepBoat(s, { steer: P.clamp((104 - Math.atan2(Math.cos(s.theta), Math.sin(s.theta)) / D) * .06, -1, 1), crewPose: 2, trimFast: true, ...control }, env, 1 / 60);
+  for (let i = 0; i < 30 * 60; i++) step({ sheetTarget: .95 });
+  const up = () => s.foils[s.foiling.windwardSide < 0 ? 'port' : 'starboard'].arm;
+  assert.ok(up() > 1.2 && s.sheet > .86 && s.speed * 1.944 > 40, JSON.stringify({ up: up(), sheet: s.sheet, knots: s.speed * 1.944 }));
+  // Slacking runs out at the usual speed, never in one jump, and the wish follows.
+  const from = s.sheet;
+  let before = from, most = 0;
+  for (let i = 0; i < 30; i++) { step({ sheetTarget: 0, trimKey: -1 }); most = Math.max(most, before - s.sheet); before = s.sheet; }
+  assert.ok(from - s.sheet > .02 && most < .02 && s.sheetWish === null, JSON.stringify({ from, sheet: s.sheet, most }));
+  // Hauling raises the wish even where the trimmer holds the sheet back.
+  for (let i = 0; i < 60; i++) step({ sheetTarget: 1, trimKey: 1 });
+  assert.ok(s.sheetWish >= s.sheet, JSON.stringify({ wish: s.sheetWish, sheet: s.sheet }));
+});
+
 test('an AC75 beats on one foil in twenty knots of wind', () => {
   let single = 0, ticks = 0;
   const s = sailAngle('ac75', 8.8, 55, 50, (b, t) => { if (t > 35) { ticks++; if (b.foiling.raisedSide) single++; } });
