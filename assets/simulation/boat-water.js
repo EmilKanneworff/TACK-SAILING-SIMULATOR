@@ -41,6 +41,15 @@ const DECAY=.035;
 // raises too high a wave next to a blunt hull; a real one loses some of it in
 // its boundary layer, in eddies and in spray. Tunable: it scales every wake.
 const SHARE=.75;
+/* A grid of .75 m cells loses most of the short steep waves that a hull under
+ * way raises, so a moving hull presses harder than a still one. The factor is
+ * fitted to the maximum wake height Maynord measured for small semi-planing
+ * and planing boats (River Res. Applic. 21, 2005, eq. 16):
+ *   H/V^(1/3) = C Fr^-.58 (y/V^(1/3))^-.42,  Fr = v/sqrt(g V^(1/3)),
+ * V the displaced volume, y the distance from the track, C .82 flat to 1 vee.
+ * Still hulls keep their own displacement, and so do sailing hulls and ships:
+ * the measurements are of small motor boats, and the grid resolves long hulls. */
+const wakeGain=froude=>1+smooth(.4,1.1,froude)*(2+2*smooth(1.6,4.5,froude));
 // What the screws drive out stays in the water and dies over some seconds.
 const CURRENT_CELL=2,CURRENT_SECONDS=7;
 
@@ -234,7 +243,7 @@ class BoatWater{
  // Press one hull into a field: `volume` cubic metres of displaced water with
  // the shape of a hull seen from above, its weight shifted by `trim` (the
  // centre of buoyancy as a share of the length, forward positive).
- stamp(field,{x,y,theta,length,beam,volume,trim=0,offsets,transom=false}){
+ stamp(field,{x,y,theta,length,beam,volume,trim=0,offsets,transom=false,gain=1}){
   if(!(volume>0))return;
   const n=this.size,c=Math.cos(theta),s=Math.sin(theta),dx=this.cell;
   const hulls=offsets?.length>1?offsets:[0],wide=beam/(hulls.length>1?3:1);
@@ -255,7 +264,7 @@ class BoatWater{
     points.push(x+px*c+py*s,y+px*s-py*c,weight);sum+=weight;
    }
   }
-  const per=SHARE*volume/(sum*dx*dx),sheet=this.sheet??=new Float32Array(n*n);
+  const per=SHARE*gain*volume/(sum*dx*dx),sheet=this.sheet??=new Float32Array(n*n);
   let x0=n,y0=n,x1=-1,y1=-1;
   for(let p=0;p<points.length;p+=3){
    const u=points[p]/dx-this.i0,v=points[p+1]/dx-this.j0,i=Math.floor(u),j=Math.floor(v);
@@ -441,7 +450,9 @@ class BoatWater{
   const weight=m.mass/m.waterDensity,volume=state.hydro?.submergedVolume??weight;
   const lift=clamp((state.forces?.planingLift||0)/(m.mass*G),0,.9);
   const centre=state.hydro?.hullCenterOfBuoyancy?.x??0;
-  return {x:state.x,y:state.y,theta:state.theta,length:m.referenceWaterline??m.length*.91,beam:m.hullBeam??m.beam,offsets:m.hullOffsets,transom:!!m.vee&&!m.sailboard,
+  const way=Math.hypot((state.vx||0)-(state.waterX||0),(state.vy||0)-(state.waterY||0));
+  const gain=m.kind==='motor'?1+(wakeGain(way/Math.sqrt(G*Math.cbrt(weight)))-1)*(1-smooth(4,15,weight)):1;
+  return {gain,x:state.x,y:state.y,theta:state.theta,length:m.referenceWaterline??m.length*.91,beam:m.hullBeam??m.beam,offsets:m.hullOffsets,transom:!!m.vee&&!m.sailboard,
    // What planing lift carries is not displaced, but the hull still presses the
    // water down with it: most of that weight stays on the surface, further aft.
    volume:clamp(volume+lift*weight*.7,0,weight*1.7),trim:clamp(centre/m.length-.12*lift,-.2,.2)};

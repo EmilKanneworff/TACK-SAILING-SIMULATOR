@@ -88,12 +88,20 @@
     shader.vertexShader='attribute vec3 moored;uniform sampler2D hullField;uniform vec4 hullFieldBox;\n'+shader.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>
      if(moored.z>0.&&hullFieldBox.w>.5){
       vec2 cell=(vec2(moored.x,-moored.y)-hullFieldBox.xy)*hullFieldBox.z;
-      if(all(greaterThan(cell,vec2(8.)))&&all(lessThan(cell,vec2(119.)))){
-       float reach=moored.z*.35;vec2 step_=vec2(reach*hullFieldBox.z,0.);
+      // The motion dies away toward the rim of the water's grid.
+      float within=min(min(cell.x,cell.y),min(127.-cell.x,127.-cell.y));
+      if(within>8.){
+       float reach=moored.z*.16;vec2 step_=vec2(reach*hullFieldBox.z,0.);
        float east=texture2D(hullField,(cell+step_+.5)/128.).x,west=texture2D(hullField,(cell-step_+.5)/128.).x;
        float north=texture2D(hullField,(cell+step_.yx+.5)/128.).x,south=texture2D(hullField,(cell-step_.yx+.5)/128.).x;
-       // She rides the mean under her and tips with the slope across her.
-       transformed.y+=(east+west+north+south)*.25+((east-west)*(transformed.x-moored.x)-(north-south)*(transformed.z-moored.y))/(2.*reach);
+       // She rides the water under her and rolls with the slope across her
+       // beam, about a third of her length. A lightly damped hull whose roll
+       // period is near that of the wake rolls about twice the slope.
+       vec2 slope=vec2(east-west,south-north)/(2.*reach)*2.;
+       float above=max(transformed.y,0.);
+       float fade=smoothstep(8.,20.,within);slope*=fade;
+       transformed.y+=(east+west+north+south)*.25*fade+dot(slope,transformed.xz-vec2(moored.x,moored.y))*.5;
+       transformed.xz-=slope*above;
       }
      }`);
    }
