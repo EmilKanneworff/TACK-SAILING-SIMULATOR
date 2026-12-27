@@ -6422,8 +6422,9 @@ const autoLevel=new TackPerformance.AutoLevel(personal.autoLevel??{tier:autoStar
 let effectiveQuality=quality==='auto'?autoLevel.tier:quality;
 let acc=0,lastFrame=0,lastUi=0,fps=60,toastTime=0,coursePauseAt=null;
 let speedReadout=null,slimDock=null,keyLine=null;
-// Looks to choose between: ?taster=a|b|c for the keys, ?skoede=1|2|3 for the sheets.
-const asked=new URLSearchParams(location.search);
+// The owner chose C for the key line and named sheet buttons (27 December);
+// ?taster=a|b and ?skoede=1|3 still show the other looks.
+const asked=new URLSearchParams(location.search),sheetLook=asked.get('skoede')||'2';
 const qualityChoices=['auto','low','balanced','high','ultra'],qualityNames=['Auto','Lav','Mellem','Høj','Ultra'],LEVEL_NAMES={minimum:'Lavest',low:'Lav',balanced:'Mellem',high:'Høj',ultra:'Ultra'};
 function showMeter(){
   const line=$('performanceMeter');line.hidden=!personal.meter;if(!personal.meter)return;
@@ -7506,7 +7507,7 @@ function bind(){
     button.dataset.name=type==='main'?'Storsejl':type==='jib'?'Fok':B.cruiserSails[type].name;
     button.innerHTML='<span class="sail-plan-icon" data-shape="'+type+'" aria-hidden="true"><i></i></span>';return button;
   }));
-  if(asked.get('skoede')==='2')document.body.classList.add('sheet-names');
+  if(sheetLook==='2')document.body.classList.add('sheet-names');
   for(const button of $('sheetSails').children)button.onclick=()=>{
     trimSail=button.dataset.sheetSail;nextTrimSail=null;
     $('sea').focus({preventScroll:true});
@@ -8225,7 +8226,7 @@ function setSailIcon(icon,sail,relativeHoist=1){
 function updateSailPlan(model){
   followTrimSail(model);
   // 1: one sheet, the jib after the main, except on Svær. 3: the crew has the jib.
-  const look=asked.get('skoede'),crewJib=!!model.jibArea&&(look==='3'||look==='1'&&env.difficulty!=='hard');
+  const look=sheetLook,crewJib=!!model.jibArea&&(look==='3'||look==='1'&&env.difficulty!=='hard');
   if(crewJib){if(trimSail==='jib')trimSail='main';delete rigCommand.jibSheet;}
   const wing=!!model.rigidWing,mainName=wing?'Vinge':'Storsejl';
   const line=selectedTrimLine();
