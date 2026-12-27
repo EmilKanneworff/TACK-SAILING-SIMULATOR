@@ -201,6 +201,46 @@ class Landscape{
       const mesh=sector.mesh=this.scene.mesh(sector.coarse||new T.BufferGeometry(),this.wood,group);
       mesh.name='Skov og hegn';mesh.visible=false;this.sectors.push(sector);
     }
+    this.batch=this.batched(group,haze);
+  }
+  // Far off nearly every sector shows its coarse roof. All of those are drawn in
+  // one go: one mesh holds them all, each vertex knows its sector, and a sector
+  // that is out of range or drawn on its own is folded away to nothing.
+  batched(group,haze){
+    const {T}=this.scene,parts=this.sectors.filter(s=>s.coarse);
+    if(parts.length<2)return null;
+    let count=0,corners=0;
+    for(const s of parts){const g=s.coarse;count+=g.attributes.position.count;corners+=g.index?g.index.count:g.attributes.position.count;}
+    const position=new Float32Array(count*3),normal=new Float32Array(count*3),rise=new Float32Array(count),sector=new Float32Array(count),index=new Uint32Array(corners);
+    let v=0,i=0;
+    parts.forEach((s,k)=>{
+      const g=s.coarse,n=g.attributes.position.count;
+      position.set(g.attributes.position.array,v*3);normal.set(g.attributes.normal.array,v*3);rise.set(g.attributes.rise.array,v);sector.fill(k,v,v+n);
+      if(g.index)for(const c of g.index.array)index[i++]=c+v;else for(let c=0;c<n;c++)index[i++]=c+v;
+      s.part=k;v+=n;
+    });
+    const geometry=new T.BufferGeometry();
+    geometry.setAttribute('position',new T.BufferAttribute(position,3));geometry.setAttribute('normal',new T.BufferAttribute(normal,3));
+    geometry.setAttribute('rise',new T.BufferAttribute(rise,1));geometry.setAttribute('sector',new T.BufferAttribute(sector,1));
+    geometry.setIndex(new T.BufferAttribute(index,1));geometry.computeBoundingSphere();
+    const shown=new T.DataTexture(new Uint8Array(parts.length*4),parts.length,1,T.RGBAFormat);shown.needsUpdate=true;
+    const material=this.material(haze),own=material.onBeforeCompile;
+    material.onBeforeCompile=shader=>{
+      own(shader);shader.uniforms.sectorShown={value:shown};
+      shader.vertexShader='attribute float sector;uniform sampler2D sectorShown;\n'+shader.vertexShader.replace('#include <project_vertex>',
+        '#include <project_vertex>\nif(texelFetch(sectorShown,ivec2(int(sector+.5),0),0).r<.5)gl_Position=vec4(2.,2.,2.,1.);');
+    };
+    material.customProgramCacheKey=()=>'landscape-batch';
+    const mesh=this.scene.mesh(geometry,material,group),like=parts[0].mesh;
+    mesh.name='Skov samlet';mesh.castShadow=like.castShadow;mesh.receiveShadow=like.receiveShadow;mesh.visible=false;
+    return {mesh,shown,data:shown.image.data,changed:false};
+  }
+  // Whether a sector's coarse roof is drawn with the others.
+  far(sector,on){
+    const b=this.batch;if(!b||sector.part===undefined)return false;
+    const value=on?255:0,at=sector.part*4;
+    if(b.data[at]!==value){b.data[at]=value;b.changed=true;}
+    return on;
   }
   // The near sectors get every crown and hedge. They are built one at a time.
   update(x,z,near,trees,range,distanceTo){
@@ -209,16 +249,23 @@ class Landscape{
       const distance=distanceTo(sector.bounds,x,z),close=distance<near*(sector.close?1.08:1);
       sector.close=close;
       if(distance<near+90&&sector.fine===undefined)this.queue.push([distance,sector]);
-      const geometry=close&&sector.fine||(distance<trees?sector.middle:sector.coarse);
-      sector.mesh.visible=!!geometry&&distance<range;
+      const geometry=close&&sector.fine||(distance<trees?sector.middle:sector.coarse),seen=!!geometry&&distance<range;
+      const batched=this.far(sector,seen&&geometry===sector.coarse);
+      sector.mesh.visible=seen&&!batched;
       if(geometry)sector.mesh.geometry=geometry;
     }
+    this.flush();
     this.queue.sort((a,b)=>a[0]-b[0]);
+  }
+  flush(){
+    const b=this.batch;if(!b)return;
+    if(b.changed){b.shown.needsUpdate=true;b.changed=false;}
+    b.mesh.visible=this.sectors.some(s=>s.part!==undefined&&b.data[s.part*4]);
   }
   work(){
     const next=this.queue.shift();if(!next)return;
     const sector=next[1];sector.fine=this.roof(sector,FINE,true);
-    if(sector.close&&sector.fine){sector.mesh.geometry=sector.fine;sector.mesh.visible=true;}
+    if(sector.close&&sector.fine){sector.mesh.geometry=sector.fine;sector.mesh.visible=true;this.far(sector,false);this.flush();}
   }
 }
 g.SailingLandscape=Landscape;
