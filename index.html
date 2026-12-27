@@ -4122,6 +4122,24 @@ class SailingScene {
     return {half:v=>scale*outline(v),depth:v=>scale*.62*bag(v)*outline(v)};
   }
   // The foot that gives the filled, curved cloth the sail's own area.
+  clearOfMain(positions,s,m){
+    const sg=Math.sign(s.boom),low=m.boomY??m.deckY+.8,high=m.mastTop,twist=Math.abs(s.rig?.twist??m.baseTwist??.1),foot=m.sailFoot??m.boomLength;
+    for(let k=0;k<positions.count;k++){
+      const x=positions.getX(k),y=positions.getY(k),z=positions.getZ(k);
+      if(y<low-.4||y>high)continue;
+      // The main's chord at this height, out from the mast along the boom and its twist.
+      const v=clamp((y-low)/(high-low),0,1),a=Math.min(Math.PI*.55,Math.abs(s.boom)+twist*v),chord=foot*(1-.82*v);
+      const dx=-Math.cos(a),dz=sg*Math.sin(a),nx=Math.sin(a),nz=sg*Math.cos(a);
+      const rx=x-m.mastX,along=rx*dx+z*dz,depth=rx*nx+z*nz;
+      if(along<-.3)continue;
+      // The main bellies to lee: keep a hand's breadth beyond its deepest part, and
+      // beyond the leech the line on from it, so the clew never comes round behind.
+      const margin=.18+.16*chord*Math.sin(Math.PI*clamp(along/chord,0,1));
+      if(depth>=margin)continue;
+      const fade=clamp((along+.3)/.6,0,1),push=(margin-depth)*fade;
+      positions.setXYZ(k,x+nx*push,y,z+nz*push);
+    }
+  }
   measureAsymmetric(cut,luff,area){
     const cloth=foot=>{
       let sum=0;
@@ -4186,6 +4204,9 @@ class SailingScene {
             leadingZ+side*(Math.sin(beta)*along+billow*.45+shake*Math.cos(beta)));
         }
       }
+      // The gennaker flies to leeward of the main. Where its drawn shape would lie
+      // inside the main, as with the boom far out, the cloth gives way to lee of it.
+      if(m.boomLength&&Math.abs(s.boom||0)>.05)this.clearOfMain(positions,s,m);
       const clew=this.V().fromBufferAttribute(positions,cols);
       this.updateLine(this.spinnakerLines[0],[this.V(tack,base,0),this.V(m.mastX,base+luff*hoist,0)]);
       if(racer||m.wings){
