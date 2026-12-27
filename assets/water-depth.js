@@ -77,6 +77,37 @@
   // The wave phase lags as over at least this depth. Wide surveyed shallows
   // would otherwise bend the sea far from them, also in the harbours.
   const PHASE_DEPTH=5;
+  // How fast the lag may change from place to place, in metres per metre.
+  // Rays are marched one by one, and behind a point of land one starts afresh
+  // beside another that has crossed kilometres of shallows. Unbounded, the
+  // lag jumped by hundreds of metres in one cell, and the waves there were
+  // crushed into vertical walls.
+  const PHASE_SLANT=.5;
+  // Halfway between the nearest even field below and above the marched one.
+  // Where the lag is already even, both are the lag itself. Land holds no waves
+  // and only hands the values on.
+  // One pass down the grid and one back carry a value as far as it reaches.
+  // It runs while the game does, so the four neighbours are written out.
+  let low,high;
+  function even(travel){
+    const w=pathWidth,n=travel.length,side=PHASE_SLANT*pathStepX,up=PHASE_SLANT*pathStepY,slant=PHASE_SLANT*Math.hypot(pathStepX,pathStepY);
+    low??=new Float32Array(n);high??=new Float32Array(n);
+    for(let k=0;k<n;k++){const wet=pathDepth[k]>0;low[k]=wet?travel[k]:1e9;high[k]=wet?travel[k]:-1e9;}
+    for(let pass=0;pass<2;pass++){
+      const way=pass?-1:1,first=pass?w-1:0,last=pass?0:w-1;
+      for(let c=0,k=pass?n-1:0;c<n;c++,k+=way){
+        const i=k%w;let a=low[k],b=high[k],m;
+        if(i!==first){m=k-way;if(low[m]+side<a)a=low[m]+side;if(high[m]-side>b)b=high[m]-side;}
+        if(c>=w){
+          m=k-way*w;if(low[m]+up<a)a=low[m]+up;if(high[m]-up>b)b=high[m]-up;
+          if(i!==first){m=k-way*(w+1);if(low[m]+slant<a)a=low[m]+slant;if(high[m]-slant>b)b=high[m]-slant;}
+          if(i!==last){m=k-way*(w-1);if(low[m]+slant<a)a=low[m]+slant;if(high[m]-slant>b)b=high[m]-slant;}
+        }
+        low[k]=a;high[k]=b;
+      }
+    }
+    for(let k=0;k<n;k++){const v=.5*(low[k]+high[k]);travel[k]=v>0&&v<1e8?v:0;}
+  }
   const roundBearing=angle=>((Math.round(angle/10)*10)%360+360)%360;
   const roundPeriod=period=>Math.max(.75,Math.round(period*4)/4);
   function pathField(longBearing,shortBearing,longPeriod,shortPeriod){
@@ -107,8 +138,14 @@
         // Stop the incoming ray across land. Energy leaking around a
         // headland is already reduced by the shared directional exposure.
         travel[k]=d>0?upstream+distance*excess:0;
-        const edge=Math.min(i,col,rows-1-i,columns-1-col),t=Math.min(1,edge/8);
-        const value=Math.round(65535*Math.min(1,travel[k]*t*t*(3-2*t)/phaseRange));
+      }
+      for(let j=0;j<pathHeight;j++)for(let i=0;i<pathWidth;i++){
+        const t=Math.min(1,Math.min(i,j,pathWidth-1-i,pathHeight-1-j)/8);
+        travel[j*pathWidth+i]*=t*t*(3-2*t);
+      }
+      even(travel);
+      for(let k=0;k<travel.length;k++){
+        const value=Math.round(65535*Math.min(1,travel[k]/phaseRange));
         bytes[k*4+band*2]=value>>8;bytes[k*4+band*2+1]=value&255;
       }
     }
