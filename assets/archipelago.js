@@ -101,8 +101,10 @@ function cutCanal(list){
  // are spaced along the uncut quays, as before the cut,
  // all but the ends of the canal and the channel that are now open water.
  const whole={points:pts,quays:fyn.quays,open:[[westN,westS],[eastS,eastN]]},out=[...list];
- out.splice(at,1,{...fyn,points:north,quays,chartCoast:chart,whole,banks:[[westN,westN+1]]},
-  {...fyn,id:'faaborg-havnekvarter',name:'Faaborg havnekvarter',points:south,quays:harbour,chartCoast:fyn.chartCoast&&[...south].reverse(),whole,banks:[[0,1]]});
+ // The quarter goes last, so that every other land keeps its place in the
+ // list: the stones along the shores are laid out by it.
+ out.splice(at,1,{...fyn,points:north,quays,chartCoast:chart,whole,banks:[[westN,westN+1]]});
+ out.push({...fyn,id:'faaborg-havnekvarter',name:'Faaborg havnekvarter',points:south,quays:harbour,chartCoast:fyn.chartCoast&&[...south].reverse(),whole,banks:[[0,1]]});
  return out;
 }
 const landsCut=cutCanal(lands);
