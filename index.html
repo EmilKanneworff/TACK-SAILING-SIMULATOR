@@ -497,7 +497,7 @@ body:not(.craft-mode) .craft-help,.craft-mode #help .modal>:not(.close,.craft-he
     <ol id="raceStandings" aria-label="Stilling i løbet" hidden></ol>
     <div id="mapWind" class="map-wind" role="img" aria-label="Vindstille" data-calm><span aria-hidden="true">Vind</span><span class="map-wind-arrow" aria-hidden="true"></span></div>
     <button class="touch-action" id="expandChart" type="button" aria-controls="map" aria-expanded="false" aria-label="Udvid søkort">⤢</button>
-    <a class="map-attribution" title="Spilkort · ikke til navigation. Blå stiplet linje viser sejlrende, gul viser anbefalet spor." href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer"><span class="chart-disclaimer">Spilkort · </span>© OpenStreetMap</a>
+    <a class="map-attribution" title="Spilkort · ikke til navigation. Blå stiplet linje viser sejlrende, gul viser anbefalet spor. Dybder: EMODnet Bathymetry (DTM 2024), CC BY 4.0." href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer"><span class="chart-disclaimer">Spilkort · </span>© OpenStreetMap · EMODnet</a>
     <div class="map-controls">
       <div class="map-details">
         <div class="course-top"><div class="eyebrow"><span id="raceCourseName">OP / NED · GATES</span><span id="recordFlag">TIDSSEJLADS</span></div><p id="passageHint"></p><div class="race-sub"><span id="raceLeg"></span><span><b id="distance">—</b> m til næste</span></div></div>
@@ -823,7 +823,7 @@ body:not(.craft-mode) .craft-help,.craft-mode #help .modal>:not(.close,.craft-he
     <p id="startLocationHint">Vælg et område, eller klik på vandet. Blå stiplede linjer viser sejlrender. Kun til brug i spillet.</p>
     <div class="start-location-chart">
       <canvas id="startLocationMap" width="640" height="420" aria-describedby="startLocationHint"></canvas>
-      <a class="map-attribution" title="Spilkort · ikke til navigation. Blå stiplet linje viser sejlrende, gul viser anbefalet spor." href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer"><span class="chart-disclaimer">Spilkort · </span>© OpenStreetMap</a>
+      <a class="map-attribution" title="Spilkort · ikke til navigation. Blå stiplet linje viser sejlrende, gul viser anbefalet spor. Dybder: EMODnet Bathymetry (DTM 2024), CC BY 4.0." href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer"><span class="chart-disclaimer">Spilkort · </span>© OpenStreetMap · EMODnet</a>
     </div>
     <p id="startLocationStatus" role="status"></p>
     <button type="button" class="primary" id="startAtLocation" disabled>Start her</button>
@@ -923,6 +923,7 @@ body:not(.craft-mode) .craft-help,.craft-mode #help .modal>:not(.close,.craft-he
 <script src="assets/simulation/boats.js"></script>
 <script src="assets/archipelago.js"></script>
 <script src="assets/sea-chart.js"></script>
+<script src="assets/sea-depth-data.js"></script>
 <script src="assets/landmark-houses.js"></script>
 <script src="assets/kanalvej.js"></script>
 <script src="assets/kanal.js"></script>
@@ -2338,8 +2339,11 @@ class SailingScene {
           float way=clamp(length(max(abs(beside.xz)-vec2(hullSize*.48,hullBounds.z),0.))/flatEye,.25,80.);
           vec2 ahead=-eye.xz/flatEye,tilt=slope+small*.75;
           float bend=2.4*way/(way+distanceToEye);
-          vec2 upright=vec2(0.,bend),reflectedUV=projected.xy/max(.01,projected.w)*.5+.5
-            +bend*vec2(-.6*eye.y*dot(tilt,vec2(-ahead.y,ahead.x)),-dot(tilt,ahead));
+          vec2 shift=bend*vec2(-.6*eye.y*dot(tilt,vec2(-ahead.y,ahead.x)),-dot(tilt,ahead));
+          vec2 upright=vec2(0.,bend),reflectedUV=projected.xy/max(.01,projected.w)*.5+.5+shift;
+          // Only a few facets lean far enough to mirror her from metres away: the
+          // rest show sky. Without this a wake drags her colours out over the sea.
+          float reach=1.-smoothstep(.035,.14,length(shift));
           if(projected.w>0.&&min(reflectedUV.x,reflectedUV.y)>-.1&&max(reflectedUV.x,reflectedUV.y)<1.1){
             // The wavelets too small to draw: half of the slope variance
             // .003+.00512 U that Cox and Munk (1954) measured in sun glitter.
@@ -2355,7 +2359,7 @@ class SailingScene {
             for(int i=-2;i<=2;i++){vec2 at=reflectedUV+upright*spread*float(i)*.75;
               boat+=textureLod(boatReflection,clamp(at,0.,1.),blur)*(i==0?.32:abs(i)==1?.23:.11);}
             boat*=smoothstep(-.1,.04,min(reflectedUV.x,reflectedUV.y))*smoothstep(1.1,.96,max(reflectedUV.x,reflectedUV.y))*smoothstep(112.,84.,distanceToEye);
-            reflection=mix(reflection,boat.rgb/max(.05,boat.a),clamp(boat.a*.96,0.,.96));
+            reflection=mix(reflection,boat.rgb/max(.05,boat.a),clamp(boat.a*.96*reach,0.,.96));
           }
         }
         float finest=finestSlope(air.z),reflectance=roughFresnel(dot(eye,optical),rough);
@@ -4282,6 +4286,8 @@ class SailingScene {
     // on the other side: `through` is that share against what it throws back.
     // Only what stands clear of the cloth in the sun, by .4 m, shades it, on
     // either side. Nearer than that a sail would draw lines of shade on itself.
+    // The water near the sails, shared by all of them: see updateClothSea.
+    const sea=this.clothSea||={a:{value:new this.T.Vector4(0,0,0,0)},b:{value:new this.T.Vector4(0,0,0,0)}};
     const cloth=material.userData.cloth={state:{value:new this.T.Vector4(0,0,0,0)},size:{value:new this.T.Vector2(this.rig.foot,this.rig.luff)},folds:{value:new Float32Array(9)}};
     // A sail that is a net of cloth: the net itself tells how steep its folds are.
     if(this.model.cloth)material.defines={...material.defines,CLOTH_NET:''};
@@ -4291,9 +4297,34 @@ class SailingScene {
       readable(shader);
       shader.fragmentShader=shader.fragmentShader.replace('#include <lights_fragment_begin>',lights);
       shader.uniforms.clothState=cloth.state;shader.uniforms.clothFolds=cloth.folds;shader.uniforms.clothSize=cloth.size;shader.uniforms.clothThrough=through;
+      shader.uniforms.clothSeaA=sea.a;shader.uniforms.clothSeaB=sea.b;
+      shader.vertexShader='varying vec3 clothWorld;\n'+shader.vertexShader.replace('#include <project_vertex>','#include <project_vertex>\nclothWorld=(modelMatrix*vec4(transformed,1.)).xyz;');
+      // Cloth in the water. The sea near the sail is taken as a sloping plane,
+      // and the edge of it is broken by two small running waves. Just above the
+      // surface a film of water lies on the cloth: there white cloth shows
+      // through as the green of shallow water over sand, darkening to the sea.
+      // A lace of foam marks where the film ends, and higher up the cloth is wet,
+      // darker and glossy. A sail that has been in the water stays wet a while.
+      shader.fragmentShader=shader.fragmentShader.replace('#include <color_fragment>',`#include <color_fragment>
+        float clothWet=0.;
+        if(clothSeaA.w>0.){
+          vec3 w=clothWorld;
+          float level=clothSeaA.z+clothSeaB.x*(w.x-clothSeaA.x)+clothSeaB.y*(w.z-clothSeaA.y);
+          float run=clothSeaB.w,n=.5*sin(w.x*6.1+w.z*4.3+run*1.9)+.5*sin(-w.x*3.7+w.z*8.2-run*2.6);
+          float lace=sin(19.*w.x+7.*w.z+run*1.1+2.*n)+sin(-8.*w.x+21.*w.z-run*.9)+sin(13.*w.x-17.*w.z+run*.7+1.3*n);
+          float above=w.y-level+.03*n;
+          float film=1.-smoothstep(.03,.09,above),edge=smoothstep(-.02,.08,above);
+          float foam=smoothstep(.03,.06,above)*(1.-smoothstep(.06,.10,above))*smoothstep(.6,1.7,lace);
+          float streak=.5+.5*sin(w.x*11.+w.z*7.+2.*sin(w.y*3.1));
+          clothWet=max(1.-smoothstep(.10,.55+.2*n,above),clothSeaB.z*(.55+.3*streak));
+          diffuseColor.rgb*=mix(vec3(1.),vec3(.74,.79,.80),clothWet);
+          diffuseColor.rgb=mix(diffuseColor.rgb,mix(vec3(.05,.12,.15),vec3(.20,.34,.35),edge),film*.92);
+          diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.86,.90,.88),foam*.85);
+          clothWet=max(clothWet,film);
+        }`).replace('#include <roughnessmap_fragment>','#include <roughnessmap_fragment>\n        roughnessFactor=mix(roughnessFactor,.26,clothWet);');
       // Relief finer than the mesh: panels puff between their seams, load
       // draws creases from the corners, and slack cloth ripples downstream.
-      shader.fragmentShader=`uniform vec4 clothState;uniform vec2 clothSize;uniform float clothThrough;
+      shader.fragmentShader=`uniform vec4 clothState;uniform vec2 clothSize;uniform float clothThrough;uniform vec4 clothSeaA,clothSeaB;varying vec3 clothWorld;
         #ifdef USE_MAP
         float clothFan(vec2 at,float rays,float reach){
           float d=length(at);
@@ -4383,6 +4414,18 @@ class SailingScene {
         #include <opaque_fragment>
       `);
     };
+  }
+  // Where the water is near the sails, for the look of cloth that lies in it.
+  // Only while the boat lies over, or while her sails are still wet from it.
+  updateClothSea(s,env,dt){
+    const sea=this.clothSea;if(!sea)return;
+    const a=sea.a.value,b=sea.b.value,low=Math.cos(s.heel||0)*Math.cos(s.pitch||0)<.9;
+    if(!low&&b.z<=0){a.w=0;return;}
+    const r=this.rig,c=this.P.bodyPoint(s,{x:(this.model.mastX??0)-r.foot*.35,y:r.boomY+r.luff*.35,z:0}),t=s.time,step=1.5;
+    const h=this.P.waveHeightAt(c.x,c.y,t,env),east=this.P.waveHeightAt(c.x+step,c.y,t,env),north=this.P.waveHeightAt(c.x,c.y+step,t,env);
+    a.set(c.x,-c.y,h,1);b.x=(east-h)/step;b.y=-(north-h)/step;b.w=t%1000;
+    // A sail that lies in the water is soaked at once, and dries in about a minute.
+    b.z=low&&c.z-h<1.2?Math.min(1,b.z+2*dt):Math.max(0,b.z-dt/60);
   }
   mainFoilerRow(v,s){
     const m=this.model,a=s.sail?.main||s.sail||{},side=s.rig?.sideBlend??a.side??s.sail?.side??(Math.sign(s.boom)||1),angle=(s.boom??a.angle??0)+side*(a.twist??s.sail?.twist??m.baseTwist??.08)*(this.isFoiler?v:v*v);
@@ -4805,6 +4848,7 @@ class SailingScene {
     }
     this.crewBow=bow;this.crewStep=dt;
     this.fittings.update(this,s);
+    this.updateClothSea(s,env,dt);
     if(this.isMotor){motorCraft(this.model).update(this,s,env);this.ashore?.(s);this.updateWaterMask(s,env);this.fittings.follow(this,s);return;}
     if(this.isCat||this.isFoiler||this.isYacht){
       if(this.isCat)this.updateCatBoat(s,env);

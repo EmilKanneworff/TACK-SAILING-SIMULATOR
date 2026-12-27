@@ -191,7 +191,8 @@ test('low and high preserve physical wave displacement at the hull',async({page}
  const readings=await page.evaluate(()=>{
   const {scene:world,env}=SAILING_GAME,P=SailPhysics,T=THREE,renderer=world.renderer;
   const field={...env,waveHeight:2.5,chop:1,speed:8,direction:270,windSeed:2647};
-  const s=P.createState({boatId:'yacht',x:-1500,y:-1800,time:22},field);
+  // Deep water of the surveyed bed; over five metres this sea is breaking.
+  const s=P.createState({boatId:'yacht',x:-1750,y:-2000,time:22},field);
   const uniforms={...world.waterUniforms,coord:{value:new T.Vector2()},radial:{value:new T.Vector2()},spacing:{value:new T.Vector2()}};
   const material=new T.ShaderMaterial({uniforms,vertexShader:'void main(){gl_Position=vec4(position,1.);}',
    fragmentShader:`uniform float time;uniform float sea;uniform vec2 coord,radial,spacing;${world.waveShader}

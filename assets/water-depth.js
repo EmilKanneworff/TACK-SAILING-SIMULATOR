@@ -74,6 +74,9 @@
   const pathStepX=(bounds.maxX-bounds.minX)/(pathWidth-1),pathStepY=(bounds.maxY-bounds.minY)/(pathHeight-1);
   const paths=new Map();
   let pathDepth;
+  // The wave phase lags as over at least this depth. Wide surveyed shallows
+  // would otherwise bend the sea far from them, also in the harbours.
+  const PHASE_DEPTH=5;
   const roundBearing=angle=>((Math.round(angle/10)*10)%360+360)%360;
   const roundPeriod=period=>Math.max(.75,Math.round(period*4)/4);
   function pathField(longBearing,shortBearing,longPeriod,shortPeriod){
@@ -100,7 +103,7 @@
         const previous=col-shift,a=Math.floor(previous),weight=previous-a;
         let upstream=0;
         if(row&&a>=0&&a<columns-1)upstream=travel[index(i-sign,a)]*(1-weight)+travel[index(i-sign,a+1)]*weight;
-        const excess=d>0?indices[Math.min(400,Math.max(1,Math.round(d*10)))]:0;
+        const excess=d>0?indices[Math.min(400,Math.round(Math.max(PHASE_DEPTH,d)*10))]:0;
         // Stop the incoming ray across land. Energy leaking around a
         // headland is already reduced by the shared directional exposure.
         travel[k]=d>0?upstream+distance*excess:0;
