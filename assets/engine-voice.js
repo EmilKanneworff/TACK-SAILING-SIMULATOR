@@ -15,8 +15,20 @@ const smooth=(a,b,x)=>{x=clamp((x-a)/(b-a));return x*x*(3-2*x);};
 // rest: the share of the exhaust under water this describes. open: what more
 // comes out when the whole pipe is in the air: tone, dB of rasp and level.
 const HEARD={
- v8:{rest:.25,open:{tone:1.35,bite:4,level:1.10},full:4800,tone:[620,3600],quiet:.78,level:1,roar:.55,heavy:6,bite:9},
- rib:{rest:1,open:{tone:3.4,bite:11,level:1.30},full:6200,tone:[420,2300],quiet:.60,level:1.12,roar:.40,heavy:5,bite:4},
+// shelf: where the weight lies, Hz. floor: dB of it kept once she revs up. rough:
+// how unevenly the pushes come at idle and at full. band: where the air roars.
+// still: how much louder she gets at idle with the pipe in the air; an outboard
+// idles through a port above the water anyway.
+// growl: dB of throat on the lowest tones of the pipes, following the revs from
+// the first overtone at idle to the bellow at full, most of it under load. Gone
+// when the pipes are lifted out of the water.
+// calm: how much of the opening up is left at speed, where the old boat's
+// pipes ride near the surface all the time.
+// The old V8s in the wooden boat are big, slow and lumpy: a deep burble that
+// stays deep. The RIB's outboards breathe through the hub: thin at the bottom,
+// a dry rasp on top.
+ v8:{rest:.25,calm:.2,open:{tone:3.2,bite:10,level:1.12},full:4800,tone:[330,850],quiet:.95,level:.92,roar:.80,heavy:10,bite:2.5,shelf:95,floor:7,rough:[.40,.13],band:[90,260],growl:7},
+ rib:{rest:1,still:0,open:{tone:3.0,bite:9,level:1.30},full:6200,tone:[620,3600],quiet:.62,level:1.28,roar:.50,heavy:3,bite:5,shelf:150,floor:-4,rough:[.10,.04],band:[320,950]},
  six:{rest:0,open:{tone:1,bite:0,level:1},full:2500,tone:[1350,1350],quiet:.80,level:1.5,roar:.36,heavy:6,bite:1},
  four:{rest:0,open:{tone:1,bite:0,level:1},full:3000,tone:[700,1700],quiet:.60,level:.8,roar:.2,heavy:5,bite:2},
  jet:{rest:.3,open:{tone:1.4,bite:3,level:1.1},full:8000,tone:[1700,5200],quiet:.95,level:.9,roar:.45,heavy:4,bite:3.5}
@@ -61,7 +73,7 @@ class EngineVoice{
   this.out=gain(out,1);this.gain=out;
   // At the limiter the ignition stutters. Under water all but the depth is held back.
   const stutter=gain(this.out,1);this.limit=gain(stutter.gain,0);const trip=ctx.createOscillator();trip.frequency.value=13.5+1.1*seat;trip.connect(this.limit);trip.start();this.sources.push(trip);
-  const level=gain(stutter,0),muffle=filter('lowpass',14000,.5,level),tone=filter('lowpass',900,.6,muffle),bite=filter('peaking',950,.6,tone),shelf=filter('lowshelf',130,.7,bite),beat=gain(shelf,1);
+  const level=gain(stutter,0),muffle=filter('lowpass',14000,.5,level),tone=filter('lowpass',900,.6,muffle),bite=filter('peaking',950,.6,tone),throat=this.look.growl?filter('peaking',110,1,bite):bite,shelf=filter('lowshelf',this.look.shelf||130,.7,throat),beat=gain(shelf,1);
   this.beat=beat;
   // Air and gas rush in time with the pistons: noise let through by the engine's own sound.
   const roar=gain(stutter,0),band=filter('bandpass',320,.7,roar),gate=gain(band,0),swing=gain(gate.gain,5);beat.connect(swing);
@@ -72,6 +84,7 @@ class EngineVoice{
   this.rough=gain(beat.gain,0);const uneven=ctx.createBufferSource();uneven.buffer=drift.buffer;uneven.loop=true;uneven.playbackRate.value=1.7+.19*seat;uneven.connect(this.rough);uneven.start(0,seat*.7);this.sources.push(uneven);
   drift.connect(this.sway);drift.start(0,seat*1.3);this.sources.push(drift);
   this.knob={rpm:new Knob(this.drive.offset,undefined,.0004),level:new Knob(level.gain,0,.01),tone:new Knob(tone.frequency,undefined,.01),muffle:new Knob(muffle.frequency,undefined,.02),limit:new Knob(this.limit.gain,0,.05),shelf:new Knob(shelf.gain,0,.02),bite:new Knob(bite.gain,0,.02),roar:new Knob(roar.gain,0,.01),band:new Knob(band.frequency,undefined,.02),sway:new Knob(this.sway.gain,0,.05),rough:new Knob(this.rough.gain,0,.05)};
+  if(throat!==bite)Object.assign(this.knob,{throat:new Knob(throat.frequency,undefined,.02),growl:new Knob(throat.gain,0,.02)});
  }
  noise(){
   const set=EngineVoice.hiss??=new WeakMap();let b=set.get(this.ctx);if(b)return b;const rate=22050,n=rate*5;b=this.ctx.createBuffer(1,n,rate);const x=b.getChannelData(0);let seed=5150,low=0;
@@ -107,14 +120,15 @@ class EngineVoice{
   const more=load-(this.load??load),gone=clamp(t-(this.at??t),0,.2);this.at=t;this.load=load;
   this.pull=Math.min(1,this.pull*Math.exp(-gone/.45)+Math.max(0,more)*.9);if(this.pull<.004)this.pull=0;
   const rest=look.rest,sunk=clamp(exhaust??rest),air=sunk<rest?1-sunk/rest:0,deep=sunk>rest?(sunk-rest)/(1-rest):0,open=look.open;
-  volume*=mix(1,open.level,air)*mix(1,.86,deep);bright*=Math.pow(open.tone,air)*mix(1,.62,deep);
+  volume*=mix(1,open.level,air*mix(look.still??1,1,smooth(.12,.5,turns)))*mix(1,.86,deep);bright*=Math.pow(open.tone,air*(look.calm?mix(1,look.calm,smooth(.15,.6,turns)):1))*mix(1,.62,deep);
   k.muffle.to(14000*Math.pow(mix(300,1300,clamp(turns))/14000,deep),glide*1.3,t);k.limit.to(cut?.42:0,.02,t);
   const running=smooth(90,320,rpm),size=mix(look.quiet,1,Math.pow(turns,.75))*(.62+.38*load+.18*this.pull)*look.level*running*volume;
   k.level.to(size*2.4,glide*1.5,t);
   k.tone.to(mix(look.tone[0],look.tone[1],Math.pow(turns,1.15))*(.72+.55*load)*bright,glide*2,t);
-  k.shelf.to((look.heavy*(load+.6*this.pull)-1)*(1-.8*turns)-3*air*open.bite/11,glide*3,t);k.bite.to(look.bite*turns*turns*(.3+.7*load)+open.bite*air*mix(.45,1,smooth(.05,.5,turns)),glide*3,t);
-  k.roar.to(look.roar*(.05+load*(.30+.70*turns)+1.3*this.pull)*(1+air*(open.bite/11)*mix(3,.6,clamp(turns*2)))*running*volume,glide*2,t);k.band.to(mix(210,620,turns)*(1+.25*this.pull),glide*2,t);
-  k.sway.to(rpm*.0007,.3,t);k.rough.to(mix(.13,.05,turns),.3,t);
+  k.shelf.to((look.heavy*(load+.6*this.pull)-1)*(1-.8*turns)+(look.floor||0)*smooth(.1,.45,turns)-3*air*open.bite/11,glide*3,t);k.bite.to(look.bite*turns*turns*(.3+.7*load)+open.bite*air*mix(.45,1,smooth(.05,.5,turns)),glide*3,t);
+  k.roar.to(look.roar*(.05+load*(.30+.70*turns)+1.3*this.pull)*(1+air*(open.bite/11)*mix(3,.6,clamp(turns*2)))*running*volume,glide*2,t);k.band.to(mix(...(look.band||[210,620]),turns)*(1+.25*this.pull),glide*2,t);
+  k.throat?.to(mix(105,320,clamp(turns)),glide*3,t);k.growl?.to(look.growl*(.5+.5*load)*(1-air)*running,glide*3,t);
+  k.sway.to(rpm*.0007,.3,t);k.rough.to(mix(...(look.rough||[.13,.05]),turns),.3,t);
  }
  stop(){for(const s of [...this.sources,...this.rows.map(r=>r.source)])try{s.stop();}catch{}for(const n of [...this.nodes,...this.rows.flatMap(r=>[r.gain,r.rate])])n.disconnect();this.rows=[];}
 }

@@ -149,7 +149,10 @@ test('she sounds like two V8s: deep at idle, brighter under load, and silent whe
   });
   expect(heard.idle.loud).toBeGreaterThan(.004);
   expect(heard.idle.deep).toBeGreaterThan(.75);
-  expect(heard.full.deep).toBeLessThan(.6);
+  // The owner asked for old, big V8s that stay deep (26 December): she still
+  // brightens under load, but keeps much of her weight at full revs.
+  expect(heard.full.deep).toBeLessThan(heard.idle.deep - .15);
+  expect(heard.full.deep).toBeLessThan(.72);
   expect(heard.hard.loud).toBeGreaterThan(heard.easy.loud * 1.15);
   expect(heard.full.loud).toBeGreaterThan(heard.idle.loud * 1.3);
   expect(heard.full.loud).toBeLessThan(.45);

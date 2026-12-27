@@ -7792,7 +7792,9 @@ function fixedStep(stepNowMs=performance.now()){
   launch.notices();
   // The pilot lets go by itself when the sailor takes the wheel.
   if(state.gear?.pilot?.dropped)delete gearCommand.pilot;
-  if(state.recovering||previous.recovering||control.trimKey)sheetTarget=state.sheet;
+  // A trimmer who holds the sheet further out than asked still knows the wish.
+  if(state.recovering||previous.recovering)sheetTarget=state.sheet;
+  else if(control.trimKey)sheetTarget=state.sheetWish??state.sheet;
   if(!live?.fleet?.inWorld)raceEvents(course.update(previous,state,Sim.fixedDt,{nowMs:stepNowMs,discontinuity:!!(state.recovering||previous.recovering||state.capsized||previous.capsized)}));
   synchronizeRecovery(performance.now());
   if(state.ground?.contact&&!previous.ground?.contact&&!state.tow){const dock=state.ground.dockId;if(!live?.fleet?.inWorld)course.invalidate(dock?'Kontakt med mole eller bro':'Kontakt med havbunden');if(!dock)toast('Lavt vand · kontakt med bunden bremser båden.',4);}
