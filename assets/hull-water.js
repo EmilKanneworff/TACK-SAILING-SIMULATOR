@@ -684,8 +684,8 @@ class HullWater {
       // A foil on its way up carries nothing and leaves no trail. The arm is a blade a
       // hand or two thick: what it leaves on the water is a narrow white line.
       const carry=key==='rudder'?.62:smooth(.05,.28,support);
-      if(actor.isFoiler)this.track(fx,'f'+key,makingWake&&piercing&&carry>.02&&contact.speed>2.6&&contact.strength>.023?contact:null,
-        {spacing:1.4,width:.30+.18*carry,life:30,strength:smooth(3,13,contact.speed)*Math.sqrt(carry)*(.78+.22*support)},s);
+      if(actor.isFoiler||key==='mast')this.track(fx,'f'+key,makingWake&&piercing&&carry>.02&&contact.speed>2.6&&contact.strength>(fx.previous['f'+key]?.008:.023)?contact:null,
+        {spacing:1.4,width:key==='mast'?.08:(key==='rudder'?.14:.18)+.06*carry,life:30,strength:smooth(2.6,9,contact.speed)*(.55+.45*Math.sqrt(carry))*(.85+.15*support)},s);
     };
     if(actor.isFoiler)for(const key of actor.foilKeys(s)){
       const p=root.FoilingPhysics.foilPose(s,key==='rudder'?0:key),f=s.foils?.[key];
@@ -701,6 +701,9 @@ class HullWater {
         const blade={...model.waterBlades.rudder,z};
         gear('rudder'+i,root.SailingBoats.rudderPoint(blade,1,s.rudder),root.SailingBoats.rudderPoint(blade,0,s.rudder));
       }
+      // A board up on its foil stands on one thin mast, and that is all that cuts
+      // the water: it leaves a single narrow line.
+      if(model.sailboard&&s.motor?.foil&&(s.motor.lift||0)>.5)gear('mast',{x:-.89,y:-.95,z:0},{x:-.89,y:0,z:0},null,1);
     }
     const h=P.waveAt(s.x,s.y,s.time,env),film=actor.hullWetUniforms;
     // Tangent fallback for boats too far away to need a sampled waterline.

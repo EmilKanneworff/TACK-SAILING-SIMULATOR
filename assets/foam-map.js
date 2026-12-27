@@ -203,7 +203,7 @@ class FoamMap{
           tilt=w.yz;crest=vec3(w.w,w.x,localWind(at).z);within=q-seenFrom;
           gl_Position=vec4((q/width-cell)*2.-1.,0.,1.);
         }`,
-      fragmentShader:`varying vec2 at,tilt,within;varying vec3 crest;${root.TackShortSea.shader}uniform sampler2D rippleNormals,foamTile;uniform vec2 detailAxis,foamDrift;uniform float width,foamRows;uniform vec4 windChopDrift;uniform vec4 whitecap;
+      fragmentShader:`uniform float time;varying vec2 at,tilt,within;varying vec3 crest;${root.TackShortSea.shader}uniform sampler2D rippleNormals,foamTile;uniform vec2 detailAxis,foamDrift;uniform float width,foamRows;uniform vec4 windChopDrift;uniform vec4 whitecap;
         ${caps}
         ${rows}
         void main(){
@@ -372,7 +372,7 @@ class FoamMap{
     });
   }
   draw(actor,s,fx,dt){
-    if(actor.isFoiler){this.foilTrails(s,fx);return;}
+    if(actor.isFoiler)return;
     // A craft that planes lays its own track.
     if(actor.craft?.effects?.lay)return actor.craft.effects.lay(this,actor,s,fx,dt);
     if(!actor.isMotor){if(this.trails(actor))this.hullTrail(actor,s);if(actor.bowRoller)this.bowArms(actor,s);return;}
@@ -447,6 +447,11 @@ class FoamMap{
 // 3.18e-5 (U10-3.70)^3, and from 10 m/s 4.82e-6 (U10+1.98)^3 (Callaghan et al.
 // 2008, doi 10.1029/2008GL036165). None at all below 3.7 m/s, one part in seven
 // hundred in 12 knots and one in seventy-five in 20.
+// How a whitecap lives: one cycle of `cycle` seconds per patch, patches of
+// about `across` by `along` metres, and how far a live one lifts its crest
+// over the level where it breaks, in standard deviations (estimates, after
+// filmed whitecaps that break for 0.5-1.5 s).
+const BREAK={cycle:'2.6',across:'7.',along:'11.',spread:'2.5',lift:'1.1',mean:'.72'};
 const capShare=speed=>Math.min(3.18e-5*Math.max(0,1.17*speed-3.70)**3,4.82e-6*(1.17*speed+1.98)**3);
 const caps=`
   float capShare(float speed){return whitecap.y*min(3.18e-5*pow(max(0.,1.17*speed-3.70),3.),4.82e-6*pow(1.17*speed+1.98,3.));}
@@ -462,7 +467,13 @@ const caps=`
     // whitecap is as narrow as the short sea and never a white hilltop.
     float crestOf=.42*curvature*whitecap.x+.42*height*whitecap.z+.62*shortLift.x+.30*shortLift.y+(.2+2.4*lost)*drawn.w+.5*group.w;
     float t=sqrt(-2.*log(share)),level=t-(2.30753+.27061*t)/(1.+.99229*t+.04481*t*t);
-    return crestOf-(level*.75-.34-.06*lost);
+    // A crest does not stay broken. It starts at once, tumbles for about a second
+    // and is spent. Each patch of sea has its own moment in a cycle of BREAK
+    // seconds, and the moments ride along with the short sea that breaks.
+    vec2 carried=onWind-vec2(26.*windChopDrift.y,0.);
+    float moment=(texture2D(rippleNormals,carried/vec2(${BREAK.across},${BREAK.along})+.31,-1.).x*2.-1.)*${BREAK.spread};
+    float age=fract(time/${BREAK.cycle}+moment),life=smoothstep(0.,.10,age)*(1.-smoothstep(.28,.80,age));
+    return crestOf-(level*.75-.34-.06*lost)+${BREAK.lift}*(life-${BREAK.mean});
   }
 `;
 // Where the foam gathers in a strong wind, and what lies on water that has been
