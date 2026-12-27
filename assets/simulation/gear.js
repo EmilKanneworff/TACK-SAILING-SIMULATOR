@@ -54,7 +54,9 @@ const ANCHOR={
   // A small folding anchor and a line in a bag, hauled by hand.
   gummi:{mass:2.5,chain:1,rope:24,chainMass:.5,EA:9e3,pull:220,maxDepth:12},
   // As for the Laser: a small folding one, taken along for a stop.
-  skiff:{mass:2.5,chain:2,rope:48,chainMass:.7,EA:2e4,pull:300,maxDepth:18}
+  skiff:{mass:2.5,chain:2,rope:48,chainMass:.7,EA:2e4,pull:300,maxDepth:18},
+  // A forged iron anchor on a walrus-hide rope, hauled in by many hands.
+  longship:{mass:20,chain:3,rope:60,chainMass:1,EA:3e4,pull:2400,maxDepth:24}
 };
 // How fast the line runs, in m/s. By the owner's choice this is a game's pace:
 // a yacht's windlass really makes .3 to .5 m/s, so hauling is seven to ten
