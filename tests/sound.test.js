@@ -329,8 +329,12 @@ test('who recorded the sounds stands in small print under Om spillet, and nowher
   const print = page.locator('#soundCredits'); await expect(print).toBeHidden(); await expect(print).toBeEmpty();
   await page.locator('#aboutGame summary').click(); await expect(print).toBeVisible();
   const { rows, sources } = await print.evaluate(node => ({ rows: [...node.children].map(r => ({ text: r.textContent, links: [...r.querySelectorAll('a')].map(a => a.href) })), sources: TackSoundBank.credits() }));
-  expect(rows.length).toBe(sources.length); expect(rows.length).toBeGreaterThan(20);
-  sources.forEach((s, i) => { expect(rows[i].text).toContain(s.title); expect(rows[i].text).toContain(s.by); expect(rows[i].links[0]).toBe(new URL(s.link).href); expect(s.licence).toMatch(/^(CC0 1\.0|CC BY [34]\.0|Public domain)$/); if (s.licence.startsWith('CC')) expect(rows[i].links[1]).toContain('creativecommons.org'); });
+  // The menu names those the law asks for (CC BY); docs/LYDKILDER.md keeps every one.
+  const owed = sources.filter(s => s.licence.startsWith('CC BY'));
+  expect(sources.length).toBeGreaterThan(20); expect(rows.length).toBe(owed.length); expect(rows.length).toBe(9);
+  sources.forEach(s => expect(s.licence).toMatch(/^(CC0 1\.0|CC BY [34]\.0|Public domain)$/));
+  owed.forEach((s, i) => { expect(rows[i].text).toContain(s.title); expect(rows[i].text).toContain(s.by); expect(rows[i].links[0]).toBe(new URL(s.link).href); expect(rows[i].links[1]).toContain('creativecommons.org'); });
+  for (const needed of ['OpenStreetMap', 'ODbL', 'EMODnet', 'Copernicus WorldDEM-30']) await expect(page.locator('#aboutGame')).toContainText(needed);
   const { readFileSync, readdirSync } = require('node:fs'), notes = readFileSync('docs/LYDKILDER.md', 'utf8'), names = await page.evaluate(() => TackSoundBank.names);
   for (const s of sources) expect(notes, s.title).toContain(s.title.replace(/^BOAT\w+-?\w*_|^WIND_/, '').split(';')[0]);
   // Every clip the game knows is there, and small enough that nobody waits for it.
