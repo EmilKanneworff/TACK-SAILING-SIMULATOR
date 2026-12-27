@@ -3444,7 +3444,11 @@ class SailingScene {
     // The shader holds sixteen stations. A finer hull is read again at sixteen
     // places from stern to stem, or its whole fore part would go unmasked. A
     // raked stem needs them closest together at the bow.
-    const read=q.length>16?Array.from({length:16},(_,i)=>i===15?to:m.lines?to-(to-from)*(1-i/15)**1.4:from+(to-from)*i/15):q.map(p=>p[0]);
+    let read=q.length>16?Array.from({length:16},(_,i)=>i===15?to:m.lines?to-(to-from)*(1-i/15)**1.4:from+(to-from)*i/15):q.map(p=>p[0]);
+    // Behind an inflatable's transom the water between the tubes must start right
+    // at the transom, not taper in from the tube ends: give it a station there.
+    const open=global.PowerboatLines?.LINES?.[m.id]?.tube?.openAft?global.PowerboatLines.LINES[m.id].transom-.11:null;
+    if(open!=null&&read.length<16&&!read.some(x=>Math.abs(x-open)<.02))read=[...read,open].sort((a,b)=>a-b);
     // Under tubes the bottom rises straight to the chine, and the round of the
     // tube closes it up to the deck.
     const vee=m.vee&&global.PowerboatLines.LINES[m.id],rise=x=>clamp((vee.chineY(x)-vee.keel(x))/(.70*Math.max(.05,deckAt(x)-vee.keel(x))),0,1);
