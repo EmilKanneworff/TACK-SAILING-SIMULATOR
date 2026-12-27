@@ -5535,6 +5535,8 @@ class SailingScene {
   }
   updateContactFoam(s,env,fx){
     const m=this.model,geometry=this.contactFoam.geometry,beam=m.wings?m.hullBeam:m.beam;
+    // Where the foam map shows the water instead, only the spray is worked out.
+    const unseen=this.foamMap.covers(this);
     if(this.isFoiler&&(s.foiling?.hullWetFraction??s.hydro?.hullWetFraction??1)<.014){geometry.setDrawRange(0,0);return;}
     const first=m.hullSections[0][0],last=m.hullSections.at(-1)[0],offsets=this.isCat?m.hullOffsets:[0];
     const out=geometry.attributes.position.array,opacity=geometry.attributes.alpha.array,across=geometry.attributes.across.array,pattern=geometry.attributes.pattern.array;
@@ -5592,7 +5594,7 @@ class SailingScene {
           a=b;
         }
         this.weaveHullSpray(s,env,fx,spray,{hullIndex,offset,i,x,next,cut,wash,refresh:railSpray,elapsed,resolution});
-        for(let side=0;side<2;side++){
+        for(let side=0;side<2&&!unseen;side++){
             // As the lower rail washes under, the intersection moves onto the
             // deck. Fade at the rail to keep white water outside the cockpit.
             const rail=side===0?portRail:a,band=Math.min(.15,beam*.065);
@@ -5633,7 +5635,7 @@ class SailingScene {
     this.bowRoller?.update(s,fx.hullSpray,(last-first)/resolution,way);
     this.deckLife?.update(s,fx,env);
     geometry.setDrawRange(0,count);
-    for(const attr of Object.values(geometry.attributes))attr.needsUpdate=true;
+    if(count)for(const attr of Object.values(geometry.attributes))attr.needsUpdate=true;
   }
   makeLabel(text,current,color='#f0a357'){
     // Marker labels are short world labels, not an extra HUD. Both marks of an
