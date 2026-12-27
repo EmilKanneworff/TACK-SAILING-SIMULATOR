@@ -71,11 +71,16 @@ const config=()=>({
  * the less each stroke adds. The crew tire at a sprint and recover slowly at a
  * steady pace. Returns the push along the keel in newtons. */
 function row(s,c,ask,dt,way){
- const r=s.oars??={rate:0,phase:0,out:0,fresh:1,stroke:0,blade:0,order:0};
- const want=clamp(Number.isFinite(ask?.rate)?ask.rate:r.order,0,1);r.order=want;
- // Oars go out, or in, over three seconds.
- r.out=clamp(r.out+(want>0?1:-1)*dt/3,0,1);
- const k=c.stroke,spm=want>0?mix(k.slow,k.sprint,want):0;
+ const r=s.oars??={rate:0,phase:0,out:0,fresh:1,stroke:0,blade:0,order:0,back:0};
+ // Astern they back water: the same stroke the other way, and weaker.
+ // With no way ordered, Q and E still turn her on the spot: one side pulls
+ // and the other backs, at an easy stroke.
+ const order=clamp(Number.isFinite(ask?.rate)?ask.rate:0,-1,1),turn=clamp(Number.isFinite(ask?.turn)?ask.turn:0,-1,1);
+ const spin=Math.abs(order)<.03&&Math.abs(turn)>.05,want=spin?.35*Math.abs(turn):Math.abs(order),out=ask?.out??want>0;
+ r.order=order;r.spin=spin;if(Math.abs(order)>=.03)r.back=order<0?1:0;
+ // Oars go out, or in, over three seconds, and only pull once they are out.
+ r.out=clamp(r.out+(out?1:-1)*dt/3,0,1);
+ const k=c.stroke,spm=want>.03?mix(k.slow,k.sprint,want):0;
  r.rate=r.rate+(spm-r.rate)*(1-Math.exp(-dt/2.5));
  r.phase=(r.phase+dt*r.rate/60)%1;
  // The drive is the first 40 per cent of the stroke.
@@ -85,22 +90,25 @@ function row(s,c,ask,dt,way){
  // The blade can only hold water while it moves aft faster than she moves
  // ahead. A faster stroke draws it through faster; tired arms draw it slower.
  // Near that speed nearly all of the stroke is slip, and the push fades.
- const blade=Math.max(.3,k.blade*r.rate-k.blade0+k.sprintBlade*Math.max(0,r.rate-k.cruise))*mix(.75,1,r.fresh),slip=Math.max(0,1-Math.max(0,way)/blade);
+ const ahead=r.back&&!spin?-1:1,blade=Math.max(.3,k.blade*r.rate-k.blade0+k.sprintBlade*Math.max(0,r.rate-k.cruise))*mix(.75,1,r.fresh),slip=Math.max(0,1-Math.max(0,way*ahead)/(spin?blade*3:ahead<0?blade*.5:blade));
  const n=OARS.each*2,push=n*k.pull*(OARS.loom/(OARS.length-OARS.loom))*drive*r.out*r.fresh*slip*mix(.85,k.sprintPull,smooth(k.cruise-4,k.sprint,r.rate));
- r.stroke=push;return push;
+ r.stroke=push*(ahead<0?-.6:1);return r.stroke;
 }
 
 /* The oars as a load on the hull, in the form physics.js adds up. `turn` backs
  * the oars on one side and pulls harder on the other, to turn her on the spot. */
 function load(s,c,a,ask,dt,other,env){
  const P=root.SailPhysics,out=other?{...other}:{forward:0,side:0,vertical:0,roll:0,pitch:0,yaw:0};
+ // Without an order of its own it takes the one given at the lever.
+ const g=s.gear?.oars;ask??=g?{out:true,rate:g.order,turn:g.turn}:{out:false,rate:0,turn:0};
  const way=(s.vx-(s.waterX||0))*a.fx+(s.vy-(s.waterY||0))*a.fy,push=row(s,c,ask,dt,way),r=s.oars;
  const turn=clamp(Number.isFinite(ask?.turn)?ask.turn:r.turn||0,-1,1);r.turn=turn;
  // Out in the water the blades also hold her: a drag on each loom in the water.
  const held=r.out*(1-r.blade)*OARS.each*2*1.2*way*Math.abs(way)*.6;
  const add=(point,forward,side,up=0)=>{const m=P.forceMoment(s,point,forward,side,up);out.forward+=forward;out.side+=side;out.vertical+=up;out.roll+=m.roll;out.pitch+=m.pitch;out.yaw+=m.yaw;};
  for(const side of [-1,1]){
-  const share=.5*(1+side*turn*2.6);
+  // Q turns her bow to starboard, as the bow thruster does on the others.
+  const share=r.spin?-side*Math.sign(turn):.5*(1-side*turn*2.6);
   add({x:0,y:.4,z:side*(c.beam/2+1.6)},push*share-held/2,0);
  }
  return out;

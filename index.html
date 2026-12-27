@@ -7606,10 +7606,10 @@ function createEngineLever(){
   const reefFor=speed=>speed>=13?2:speed>=10?1:0;
   return new globalThis.TackEngineLever({setText,wake:()=>audio.start(),
     command:()=>isFerry()?null:globalThis.TackGear.command.engine??null,
-    set:v=>gear.setEngine(v),thrust:v=>gear.setBow(v),stop:()=>gear.stopEngine(),lowering:()=>!down(),
+    set:v=>gear.setEngine(v),thrust:v=>gear.setBow(v),stop:()=>gear.stopEngine(),lowering:()=>!down(),oars:()=>!!P.configFor(state).oars,
     lowerSails(){
       const model=P.configFor(state),stood={main:!rigCommand.mainDown&&!model.rigidWing,jib:!!model.jibArea&&!rigCommand.jibDown,extra:spinCommand?spinType:null};
-      if(!down())toast('Motoren starter, og sejlene tages ned',4);
+      if(!down())toast(model.oars?'Sejlet tages ned, og årerne lægges ud':'Motoren starter, og sejlene tages ned',4);
       if(stood.jib)rigCommand.jibDown=true;
       spinCommand=false;nextTrimSail=null;for(const name of ['heaveTo','release','preventer'])globalThis.TackGear.order(name,null);
       return stood;
@@ -7620,6 +7620,7 @@ function createEngineLever(){
       if(stood.main)rigCommand.mainDown=false;if(stood.jib)rigCommand.jibDown=false;
       if(stood.extra&&!spinCommand){spinCommand=true;spinType=stood.extra;}
       const reef=reefFor(state.wind.speed??env.speed),more=stood.main&&reef>(rigCommand.reef||0);
+      if(P.configFor(state).oars){toast('Årerne tages ind, og sejlet sættes',4);return;}
       toast(!stood.main&&!stood.jib?'Motoren er slukket':more?'Motoren er slukket, og sejlene sættes. Det blæser: tag '+(reef>1?'to reb':'ét reb')+' i storsejlet':'Motoren er slukket, og sejlene sættes igen',more?7:4);
     }});
 }

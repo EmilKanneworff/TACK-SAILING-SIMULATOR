@@ -13,6 +13,7 @@
   </div>
   <div class="bridge-status"><span id="engineSails"></span><span id="engineRevs" title="Motorens omdrejninger i minuttet"></span></div>
 </div>`;
+  const clampUnit=v=>Math.max(-1,Math.min(1,v));
   class EngineLever extends global.TackLever{
     constructor(api){
       super();this.api=api;this.held=new Set();this.bow=0;this.order={throttle:0};this.sent=0;this.leverHeld=0;this.taps=[];this.standing=false;this.on=false;this.sails=null;
@@ -57,13 +58,28 @@
     show(){document.body.classList.toggle('engine-mode',this.on);}
     update(state){
       if(!this.on)return;
+      if(this.api.oars?.())return this.updateOars(state);
       const e=state.gear?.engine,set=this.api.setText,starting=!(e?.rpm>800),word=starting?'Starter':this.word(state,state.gear?.berth);
       this.showSlider();set(this.orderText,word);this.slider.setAttribute('aria-valuetext',word);this.showShaft(e?.shaft??0);this.showStand();
       set(this.sailsText,this.api.lowering()?'Sejlene tages ned':'Sejlene er nede');set(this.revsText,global.TackLever.revs(e?.shown??e?.rpm??0));
     }
+    // On the longship the lever calls the stroke for sixty rowers.
+    updateOars(state){
+      const r=state.oars||{},set=this.api.setText,o=this.order.throttle,word=(r.out??0)<.98?'Årerne lægges ud':Math.abs(o)<.03?'Roerne hviler':(o>0?'Ror ':'Bakker ')+Math.round(r.rate||0)+' tag i minuttet';
+      this.showSlider();set(this.orderText,word);this.slider.setAttribute('aria-valuetext',word);this.showShaft(Math.sign(o)*clampUnit((r.rate||0)/32));this.showStand();
+      set(this.sailsText,this.api.lowering()?'Sejlet tages ned':'Sejlet er nede');set(this.revsText,(r.fresh??1)>.8?'Friske roere':(r.fresh??1)>.5?'Roerne bliver trætte':'Roerne er udmattede');
+    }
     // What to do next under engine.
     advice(state){
       if(!this.on)return null;
+      if(this.api.oars?.()){
+        const r=state.oars||{},o=this.order.throttle;
+        if(this.api.lowering())return ['Sejlet tages ned','Årerne lægges ud om et øjeblik',false];
+        if(this.standing)return ['Roerne bremser','De bakker, til skibet ligger stille',false];
+        if((r.fresh??1)<.5&&Math.abs(o)>.6)return ['Roerne er trætte','Sæt takten ned med ↓, så de kan komme til kræfter',true];
+        if(Math.abs(o)>=.03)return ['Skibet ros','Mellemrum lader roerne hvile · M sætter sejlet igen',false];
+        return ['Årerne er ude','Ro frem med ↑ eller bak med ↓. Q og E drejer skibet på stedet',false];
+      }
       const speed=Math.hypot(state.vx,state.vy)*1.943844;
       if(this.api.lowering())return ['Sejlene tages ned','Motoren er klar om et øjeblik',false];
       if(this.standing)return ['Båden bremser','Motoren arbejder imod farten, til hun ligger stille',false];
