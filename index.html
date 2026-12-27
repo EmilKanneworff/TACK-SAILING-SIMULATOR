@@ -1542,6 +1542,7 @@ if(typeof module!=='undefined'&&module.exports)module.exports=SailingMap;
 <script src="assets/mahogni-model.js"></script>
 <script src="assets/windsurf-model.js"></script>
 <script src="assets/skiff-model.js"></script>
+<script src="assets/longship-model.js"></script>
 <script src="assets/trim-control.js"></script>
 <script src="assets/craft-helm.js"></script>
 <script src="assets/windsurf-helm.js"></script>
@@ -3551,6 +3552,7 @@ class SailingScene {
     if(this.isFoiler&&!this.isCat)global.TackFoiler.rig(this);
     if(this.isMotor){motorCraft(m).build(this);this.fittings=global.SailingBoatDetails.attach(this);this.configureWaterMask();this.cameraReady=false;this.cameraMode=-1;return;}
     if(this.isCat){this.buildCatamaran();this.fittings=global.SailingBoatDetails.attach(this);this.configureWaterMask();this.cameraReady=false;this.cameraMode=-1;return;}
+    if(m.oars){global.TackLongship.build(this);this.fittings=global.SailingBoatDetails.attach(this);this.configureWaterMask();this.cameraReady=false;this.cameraMode=-1;return;}
     if(m.wings){global.TackSkiff.build(this);this.fittings=global.SailingBoatDetails.attach(this);this.configureWaterMask();this.cameraReady=false;this.cameraMode=-1;return;}
     if(m.id==='laser')global.TackLaser.build(this);
     else if(m.id==='yacht')global.TackYacht.hull(this);
@@ -4770,6 +4772,7 @@ class SailingScene {
       if(this.isCat)this.updateCatBoat(s,env);
       else if(this.isFoiler)this.updateFoilerBoat(s,env,dt);
       else if(this.model.wings)global.TackSkiff.update(this,s,env);
+      else if(this.model.oars)global.TackLongship.update(this,s,env);
       else this.updateYachtBoat(s,env,dt);
       this.fittings.follow(this,s);return;
     }
