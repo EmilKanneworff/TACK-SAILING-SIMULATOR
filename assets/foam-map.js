@@ -429,6 +429,18 @@ class FoamMap{
       }
       trail.stern=now;trail.dir=turn;
     }else trail.stern=null;
+    // In a hard turn the side that slides toward the water shoves it up and tears
+    // it white, the stern most, for it swings out fastest. Only the part of the
+    // side that is shoved hard enough to heap the water up breaks it.
+    for(const side of [-1,1]){
+      const shove=(fx.strengths?.['shove0'+side]||0)*upright;if(shove<.04)continue;
+      const rows=[],out=Math.min(m.beam*.9,.6+.45*m.beam*shove);
+      for(let i=0;i<=8;i++){
+        const u=i/8,x=mix(stern,stern+.6*(stem-stern),u),fade=(1-u)**1.4,beat=.78+.22*Math.sin(t*4.1+i*1.9+side*2.3);
+        rows.push({a:at(x,side*(w(x)-.10)),b:at(x,side*(w(x)+.15+out*fade*beat)),amount:[.85*shove*fade*beat,.55*shove*fade,.75*shove*fade,.25*shove*fade]});
+      }
+      this.band(rows,1.1,-.35);
+    }
   }
   // Where a race runs along the surface it lies smooth and churned, and the air
   // that comes up with it turns white where it runs hard.
