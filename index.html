@@ -650,7 +650,7 @@ body:not(.craft-mode) .craft-help,.craft-mode #help .modal>:not(.close,.craft-he
       <summary>Opsætning</summary>
       <div class="intro-boat">
         <label for="introBoat">Båd</label>
-        <select id="introBoat"><option value="laser">Laserjolle</option><option value="dinghy">Racer 32</option><option value="yacht">Turbåd 43</option><option value="ac75">Foilmonohull</option><option value="ac72">Foilkatamaran</option><option value="ferry">Færgen Lillebjørn</option><option value="rib">RIB 600</option><option value="jetski">Jetski 320</option><option value="mahogni">Mahogni V8</option><option value="windsurfer">Windsurfer</option><option value="skiff">Skiff 49</option></select>
+        <select id="introBoat"><option value="laser">Laserjolle</option><option value="dinghy">Racer 32</option><option value="yacht">Turbåd 43</option><option value="ac75">Foilmonohull</option><option value="ac72">Foilkatamaran</option><option value="ferry">Færgen Lillebjørn</option><option value="rib">RIB 600</option><option value="jetski">Jetski 320</option><option value="mahogni">Mahogni V8</option><option value="windsurfer">Windsurfer</option><option value="skiff">Skiff 49</option><option value="longship">Langskibet</option></select>
       </div>
       <div class="intro-setup-actions">
         <button id="introWeatherEdit" type="button">Vejr</button>
@@ -919,6 +919,7 @@ body:not(.craft-mode) .craft-help,.craft-mode #help .modal>:not(.close,.craft-he
 <script src="assets/three-r160.min.js"></script>
 <script src="assets/simulation/powerboat-lines.js"></script>
 <script src="assets/simulation/skiff.js"></script>
+<script src="assets/simulation/longship.js"></script>
 <script src="assets/simulation/boats.js"></script>
 <script src="assets/archipelago.js"></script>
 <script src="assets/sea-chart.js"></script>
@@ -1541,6 +1542,7 @@ if(typeof module!=='undefined'&&module.exports)module.exports=SailingMap;
 <script src="assets/mahogni-model.js"></script>
 <script src="assets/windsurf-model.js"></script>
 <script src="assets/skiff-model.js"></script>
+<script src="assets/longship-model.js"></script>
 <script src="assets/trim-control.js"></script>
 <script src="assets/craft-helm.js"></script>
 <script src="assets/windsurf-helm.js"></script>
@@ -1554,6 +1556,7 @@ if(typeof module!=='undefined'&&module.exports)module.exports=SailingMap;
 <script src="assets/outboard-audio.js"></script>
 <script src="assets/windsurf-audio.js"></script>
 <script src="assets/skiff-audio.js"></script>
+<script src="assets/longship-audio.js"></script>
 <script src="assets/part-grips.js"></script>
 <script src="assets/gear-effects.js"></script>
 <script src="assets/knocks.js"></script>
@@ -3550,6 +3553,7 @@ class SailingScene {
     if(this.isFoiler&&!this.isCat)global.TackFoiler.rig(this);
     if(this.isMotor){motorCraft(m).build(this);this.fittings=global.SailingBoatDetails.attach(this);this.configureWaterMask();this.cameraReady=false;this.cameraMode=-1;return;}
     if(this.isCat){this.buildCatamaran();this.fittings=global.SailingBoatDetails.attach(this);this.configureWaterMask();this.cameraReady=false;this.cameraMode=-1;return;}
+    if(m.oars){global.TackLongship.build(this);this.fittings=global.SailingBoatDetails.attach(this);this.configureWaterMask();this.cameraReady=false;this.cameraMode=-1;return;}
     if(m.wings){global.TackSkiff.build(this);this.fittings=global.SailingBoatDetails.attach(this);this.configureWaterMask();this.cameraReady=false;this.cameraMode=-1;return;}
     if(m.id==='laser')global.TackLaser.build(this);
     else if(m.id==='yacht')global.TackYacht.hull(this);
@@ -4781,6 +4785,7 @@ class SailingScene {
       if(this.isCat)this.updateCatBoat(s,env);
       else if(this.isFoiler)this.updateFoilerBoat(s,env,dt);
       else if(this.model.wings)global.TackSkiff.update(this,s,env);
+      else if(this.model.oars)global.TackLongship.update(this,s,env);
       else this.updateYachtBoat(s,env,dt);
       this.fittings.follow(this,s);return;
     }
@@ -7613,15 +7618,16 @@ function createGearPanel(){
 }
 // Under engine the sails come down, and the ones that stood go up again after.
 function createEngineLever(){
-  const level=type=>sailWork(type,P.configFor(state)).level,down=()=>!['main','jib',spinType].some(type=>level(type)>.001);
+  // A boat with no jib has none to take down.
+  const level=type=>type==='jib'&&!P.configFor(state).jibArea?0:sailWork(type,P.configFor(state)).level,down=()=>!['main','jib',spinType].some(type=>level(type)>.001);
   // The common rule on a boat of this kind: one reef from 10 m/s, two from 13.
   const reefFor=speed=>speed>=13?2:speed>=10?1:0;
   return new globalThis.TackEngineLever({setText,wake:()=>audio.start(),
     command:()=>isFerry()?null:globalThis.TackGear.command.engine??null,
-    set:v=>gear.setEngine(v),thrust:v=>gear.setBow(v),stop:()=>gear.stopEngine(),lowering:()=>!down(),
+    set:v=>gear.setEngine(v),thrust:v=>gear.setBow(v),stop:()=>gear.stopEngine(),lowering:()=>!down(),oars:()=>!!P.configFor(state).oars,
     lowerSails(){
       const model=P.configFor(state),stood={main:!rigCommand.mainDown&&!model.rigidWing,jib:!!model.jibArea&&!rigCommand.jibDown,extra:spinCommand?spinType:null};
-      if(!down())toast('Motoren starter, og sejlene tages ned',4);
+      if(!down())toast(model.oars?'Sejlet tages ned, og årerne lægges ud':'Motoren starter, og sejlene tages ned',4);
       if(stood.jib)rigCommand.jibDown=true;
       spinCommand=false;nextTrimSail=null;for(const name of ['heaveTo','release','preventer'])globalThis.TackGear.order(name,null);
       return stood;
@@ -7632,6 +7638,7 @@ function createEngineLever(){
       if(stood.main)rigCommand.mainDown=false;if(stood.jib)rigCommand.jibDown=false;
       if(stood.extra&&!spinCommand){spinCommand=true;spinType=stood.extra;}
       const reef=reefFor(state.wind.speed??env.speed),more=stood.main&&reef>(rigCommand.reef||0);
+      if(P.configFor(state).oars){toast('Årerne tages ind, og sejlet sættes',4);return;}
       toast(!stood.main&&!stood.jib?'Motoren er slukket':more?'Motoren er slukket, og sejlene sættes. Det blæser: tag '+(reef>1?'to reb':'ét reb')+' i storsejlet':'Motoren er slukket, og sejlene sættes igen',more?7:4);
     }});
 }

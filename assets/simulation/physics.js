@@ -1853,7 +1853,7 @@ function movedWater(s,c,a,slices,cg,inertia,load,h,damping){
   if(volume<=1e-7){wet[i]=null;continue;}
   const strip=strips[i],f=slices[o+1]/volume,r=slices[o+2]/volume,up=slices[o+3]/volume;
   const vz=shade[i]*slices[o+4]/volume,az=shade[i]*slices[o+5]/volume,slopeX=-slices[o+6]/volume/g,slopeY=-slices[o+7]/volume/g;
-  const j=Math.sqrt(Math.min(1,volume/strip.dx/strip.full))*STRIP_AREAS,k=Math.min(STRIP_AREAS-1,Math.floor(j)),t=j-k;
+  const j=Math.sqrt(Math.min(1,volume/strip.dx/(strip.full||volume/strip.dx)))*STRIP_AREAS,k=Math.min(STRIP_AREAS-1,Math.floor(j)),t=j-k;
   const read=table=>{const p=table[hi],q=table[hi+1];return (p[k]*(1-t)+p[k+1]*t)*(1-hf)+(q[k]*(1-t)+q[k+1]*t)*hf;};
   const roll=-cp*r,pitch=f,hull=s.heaveVelocity+roll*s.heelRate+pitch*s.pitchRate;
   const mass=read(strip.mass)*strip.dx,closing=vz+slopeX*vx+slopeY*vy-hull;
@@ -3077,7 +3077,9 @@ function stepOnce(s,controls,inputEnv,dt){
  const topside=c.kind==='motor'?null:hullWindage(s,c,a,env);
  const bottom=bottomWindage(s,c,a,env),rail=c.wings?together(lyingDrag(s,c,a,wetEnv,hydro),root.SailingSkiff.inWater(s,c,a,wetEnv)):c.crewSlipAngle?lyingDrag(s,c,a,wetEnv,hydro):knockdownLoad(s,c,a,wetEnv);
  const engine=c.kind==='motor'?engineRoom(c).forces(s,c,a,{awx:(sail.wind.vx||0)-s.vx,awy:(sail.wind.vy||0)-s.vy},root.SailPhysics,wetEnv,h):null;
- const motor=s.gear?root.SailingGear.load(s,c,a,env,h,engine):engine;
+ const geared=s.gear?root.SailingGear.load(s,c,a,env,h,engine):engine;
+ // The longship's oars: sixty rowers pulling together.
+ const motor=c.oars?root.SailingLongship.load(s,c,a,ctrl.oars,h,geared,env):geared;
  const forceF=(motor?.forward??0)+sail.drive+board.forward+rudder.forward+hullF+planingSurge+(mast?.forward??0)+(topside?.forward??0)+(cloth?.forward??0)+(rail?.forward??0);
  const forceR=(motor?.side??0)+sail.sideForce+board.side+rudder.side+hullR+planingSide+(mast?.side??0)+(topside?.side??0)+(cloth?.side??0)+(bottom?.side??0)+(rail?.side??0);
  const damping=clamp(env.motionDamping??1,.35,2),yawDamping=(-c.yawLinearDamping*s.omega-c.yawQuadraticDamping*s.omega*Math.abs(s.omega)-wetRig*c.rigYawDamping*s.omega)*damping;

@@ -60,7 +60,8 @@ Lydene i `dug-1` til `smaeld-2` er klippet mellem de slag, hvor wiren rammer fla
 |---|---|---|---|
 | `kaede` | 199282 | 12 s | ankerkæden, så hurtigt som den ses løbe |
 | `stoed-1` til `-5` | 103996 | 0,1, 4,5, 9,0, 13,2 og 17,9 s | stød mod kaj og andre både |
-| `knirk-1`, `-2` | Boat creaking; moving against dock | 4,1 og 6,0 s | fendere mod kajen, og et skøde, der får træk på |
+| `knirk-1`, `-2` | Boat creaking; moving against dock | 4,1 og 6,0 s | fendere mod kajen, og et skøde, der får træk på, og langskibets skrog og årer |
+| `aare-1` til `-6` | Kayaking in rough weather (509322) | enkelte åretag fra 26,5, 24,8, 90,9, 78,3, 6,8 og 40,9 s | langskibets årer: fire tag ved hvert åretag, i takt med roerne |
 | `horn` | 157284 | 2,2 s | færgens horn på T |
 | `faerge-storm` | 138014 | 20 s | blæst og sø om færgens dæk |
 
@@ -98,10 +99,6 @@ CC BY kræver, at ophavsmanden nævnes. Det sker her og i spillet.
 | mbrein | [Hack Kampmanns Pl. 1, 8000 Aarhus, Denmark - Feeding seagulls](https://archive.org/details/aporee_44066_50133) | fri af ophavsret |
 | Sunset Editorial | [SSE Library, både](https://archive.org/details/SSE_Library_BOATS): Submarine prop churning, Excursion boat with water surges on bow, Boat creaking | CC0 1.0 |
 | Sunset Editorial | [SSE Library, vind](https://archive.org/details/SSE_Library_WIND): Gusty desert wind | CC0 1.0 |
-
-## Klar, men ikke i brug
-
-`aare-1` til `aare-6` er enkelte åretag fra 509322 (26,5, 24,8, 90,9, 78,3, 6,8 og 40,9 s). Ingen båd i spillet bliver roet endnu. Når en gør, skal de skrives ind i `assets/sound-list.js`. Først da bliver de hentet.
 
 ## Optagelser, der er lyttet igennem med måling, men ikke brugt
 

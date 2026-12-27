@@ -38,6 +38,9 @@
   const svg=name=>'<svg viewBox="0 0 24 24" aria-hidden="true">'+ICONS[name]+'</svg>';
 
   const has=name=>c=>c.gear.has(name);
+  // On the longship the engine's place is taken by sixty oars.
+  const oarsView=c=>{const o=c.command.engine,out=c.s.oars?.out??0;
+    return {name:'Årer',state:o==null?out>.02?'Tages ind':'Inde':out<.98?'Lægges ud':!o?'Ude, hviler':(o>0?'Ror ':'Bakker ')+percent(Math.abs(o)),lit:o!=null,off:c.reason('engine')};};
   const toggle=(name,after)=>(c,p)=>{const on=!p.ordered(name);p.order(name,on||null);if(on)after?.(c,p);};
   const TOOLS=[
     {id:'furl',name:'Rul fok',group:'sail',hint:'',part:'jib',on:has('furl'),detail:'slider',step:.25,
@@ -79,7 +82,7 @@
       press:(c,p)=>p.order('balance',c.command.balance===true?null:true)},
 
     {id:'engine',name:'Motor',group:'engine',hint:'M',on:has('engine'),
-      view:c=>{const o=c.command.engine,rpm=c.g.engine.rpm;return {state:o==null?rpm>50?'Stopper':'Slukket':rpm<800?'Starter':!o?'Tændt, neutral':(o>0?'Frem ':'Bak ')+percent(Math.abs(o)),lit:o!=null,off:c.reason('engine')};}},
+      view:c=>{const o=c.command.engine,rpm=c.g.engine.rpm;if(c.model.oars)return oarsView(c);return {state:o==null?rpm>50?'Stopper':'Slukket':rpm<800?'Starter':!o?'Tændt, neutral':(o>0?'Frem ':'Bak ')+percent(Math.abs(o)),lit:o!=null,off:c.reason('engine')};}},
     {id:'pilot',name:'Autopilot',group:'harbour',key:'KeyP',hint:'P',on:has('pilot'),detail:'pilot',
       view:c=>{const p=c.g.pilot,on=p.mode!=='off';return {state:on?p.mode==='wind'?windAngle(p.value):heading(p.value):'Fra',full:on?p.mode==='wind'?'Holder vinklen til vinden':'Holder kursen':'Fra',
         value:on&&p.mode==='course'?90-p.value/DEG:0,pressed:!!c.command.pilot,off:c.reason('pilot')};},
@@ -115,6 +118,7 @@
   };
 
   // What each tool does, for the help panel.
+  const OARS_DOES='M tager sejlet ned og lægger årerne ud. ↑ og ↓ sætter takten frem og bak, mellemrum lader roerne hvile, og X bremser. Q drejer stævnen mod styrbord og E mod bagbord: den ene side ror, den anden bakker. Spurter de længe, bliver de trætte. M igen tager årerne ind og sætter sejlet.';
   const DOES={
     furl:'Forsejlet rulles ind i trin. Skift+F ruller det ud.',release:'Sejlene blafrer, og farten går af båden.',heaveTo:'Båden ligger næsten stille, mens fokken står bak.',
     vang:'Stram kickeren, så bommen holdes nede. Skift+K slækker.',traveller:'Flyt skødevognen mod styrbord. Skift+T flytter den mod bagbord.',preventer:'Sæt bomsikring på læns, så bommen ikke slår over.',
@@ -235,7 +239,7 @@
     fillHelp(c){
       const threads=document.getElementById('telltaleHelp');if(threads)threads.hidden=c.model.kind==='motor';
       const list=document.getElementById('gearHelp');if(!list)return;
-      list.replaceChildren(...TOOLS.filter(t=>DOES[t.id]&&t.on(c)).flatMap(t=>[make('span',{},t.hint||'F'),make('span',{},make('b',{},t.name+': '),DOES[t.id])]));
+      list.replaceChildren(...TOOLS.filter(t=>DOES[t.id]&&t.on(c)).flatMap(t=>[make('span',{},t.hint||'F'),make('span',{},make('b',{},(t.id==='engine'&&c.model.oars?'Årer':t.name)+': '),t.id==='engine'&&c.model.oars?OARS_DOES:DOES[t.id])]));
     }
     settle(c){
       const stuck=c.g.berth?.reason||'';if(stuck!==this.stuck){this.stuck=stuck;if(stuck)this.say(stuck+'.',6);}
@@ -358,7 +362,7 @@
       if(code==='KeyM'&&c.model.kind!=='motor'){if(!repeat)this.toggleEngine();return true;}
       if(c.gear.has('engine')){
         const push=sign=>{const off=c.command.engine==null,now=c.command.engine??0;if(now)this.stepEngine(sign*.1);else this.setEngine(sign*.5);
-          const v=c.command.engine;this.say((off?'Motoren starter: ':'Motor: ')+(v?(v>0?'frem ':'bak ')+percent(Math.abs(v)):'neutral'),2);};
+          const v=c.command.engine;this.say((c.model.oars?off?'Årerne ud: ':'Årer: ':off?'Motoren starter: ':'Motor: ')+(v?(v>0?'frem ':'bak ')+percent(Math.abs(v)):'neutral'),2);};
         if(code==='Comma')return run(()=>push(-1));
         if(code==='Period')return run(()=>push(1));
       }
