@@ -136,7 +136,7 @@ function drive(car,ask,train,dt){
   const need=want?-slope*want:0,climbs=need>.02*mass*G,short=climbs&&car.tug<need*1.2+.12*mass;
   car.extra=climbs?clamp(car.extra+dt*(short?.7:-.25),0,1-amount):move(car.extra,0,dt*2);
   const goal=want?amount+car.extra:0;
-  car.shift=0;if(want)car.gas=Math.max(car.gas,.12*amount);car.gas=move(car.gas,goal,dt*(want&&car.gas<goal?(want>0?1.5:.7):4));
+  car.shift=0;if(want)car.gas=Math.max(car.gas,.12*amount);car.gas=move(car.gas,goal,dt*(want&&car.gas<goal?(want>0?1.5:.5):4));
   if(climbs&&car.speed*want<.08&&car.tug<need*1.08)foot=.6;
  }
  // The foot lands softly and presses on the longer it is held.

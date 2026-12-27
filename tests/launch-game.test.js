@@ -103,6 +103,8 @@ test('the quick way by keys: back down, E lets her go, B goes aboard, and the ar
   await page.keyboard.up('ArrowDown');
   // The boat's own panel and keys, and only a slip of the car's.
   await expect(page.locator('#craftLever')).toBeVisible(); await expect(panel).toHaveClass(/aboard/); await expect(page.locator('.launch-dash')).toBeHidden(); await expect(act).toHaveText(/Gå til bilen/);
+  // She may still be sliding on the wet ramp with her rear wheels locked.
+  await expect.poll(async () => (await tow(page)).speed, { timeout: 20000 }).toBe(0);
   const car = () => page.evaluate(() => { const c = SAILING_GAME.state.tow.car; return [c.x, c.y, +c.steer.toFixed(6)]; }), stands = await car();
   await page.waitForTimeout(200); await page.keyboard.down('ArrowDown'); await page.waitForTimeout(700); await page.keyboard.up('ArrowDown');
   expect((await tow(page)).started).toBe(true); await expect.poll(() => out(page), { timeout: 60000 }).toBeGreaterThan(40);
