@@ -1790,7 +1790,7 @@ class SailingScene {
     const bathymetryMap=new T.DataTexture(depth.data(),depth.width,depth.height,T.RGBAFormat);
     bathymetryMap.minFilter=bathymetryMap.magFilter=T.LinearFilter;bathymetryMap.needsUpdate=true;
     const sky=this.sky.material.uniforms;
-    this.waterUniforms={...this.hullWater.uniforms,...this.foamMap.uniforms,...this.slowWake.uniforms,skyPhoto:{value:sky.skyPhoto.value},skyOvercast:{value:sky.skyOvercast.value},overcastMix:sky.overcastMix,photoMix:sky.photoMix,skyBlue:sky.top,skyCloud:sky.cloudColor,cloudCover:sky.cover,windFields:{value:null},windFieldBlend:{value:0},windFieldEnabled:{value:0},windSeedPhase:{value:0},gustShift:{value:new T.Vector2()},waveShelterEnabled:{value:0},waveExposures:{value:null},waveBlend:{value:1},seaRipples:{value:1},waveCoupled:{value:new T.Vector2()},windWaveScale:{value:1},waveFlow:{value:new T.Vector2(0,1)},rippleNormals:{value:global.SailingWaterDetail.texture(T)},...(this.shortSea=new global.TackShortSea.ShortSea(this.renderer,T)).uniforms,detailAxis:{value:new T.Vector2(0,1)},detailShare:{value:1},whitecap:{value:new T.Vector4(1,0,1,1)},bathymetryMap:{value:bathymetryMap},waterView:{value:0},brightest:{value:2.30},boatShade:{value:null},boatShadeMatrix:{value:new T.Matrix4()},boatShadeOn:{value:0},time:{value:0},sea:{value:.4},windSpeed:{value:5},windDirection:{value:0},gustStrength:{value:.2},rain:{value:0},fogDensity:{value:.0018},sunStrength:{value:1},sunTint:{value:new T.Color('#fff0d6')},
+    this.waterUniforms={...this.hullWater.uniforms,...this.foamMap.uniforms,...this.slowWake.uniforms,skyPhoto:{value:sky.skyPhoto.value},skyOvercast:{value:sky.skyOvercast.value},overcastMix:sky.overcastMix,photoMix:sky.photoMix,skyBlue:sky.top,skyCloud:sky.cloudColor,cloudCover:sky.cover,windFields:{value:null},windFieldBlend:{value:0},buildingLeeMap:{value:null},buildingLeeRect:{value:new T.Vector4()},buildingLeeOn:{value:0},windFieldEnabled:{value:0},windSeedPhase:{value:0},gustShift:{value:new T.Vector2()},waveShelterEnabled:{value:0},waveExposures:{value:null},waveBlend:{value:1},seaRipples:{value:1},waveCoupled:{value:new T.Vector2()},windWaveScale:{value:1},waveFlow:{value:new T.Vector2(0,1)},rippleNormals:{value:global.SailingWaterDetail.texture(T)},...(this.shortSea=new global.TackShortSea.ShortSea(this.renderer,T)).uniforms,detailAxis:{value:new T.Vector2(0,1)},detailShare:{value:1},whitecap:{value:new T.Vector4(1,0,1,1)},bathymetryMap:{value:bathymetryMap},waterView:{value:0},brightest:{value:2.30},boatShade:{value:null},boatShadeMatrix:{value:new T.Matrix4()},boatShadeOn:{value:0},time:{value:0},sea:{value:.4},windSpeed:{value:5},windDirection:{value:0},gustStrength:{value:.2},rain:{value:0},fogDensity:{value:.0018},sunStrength:{value:1},sunTint:{value:new T.Color('#fff0d6')},
       sunDir:{value:this.V(-.45,.72,-.52).normalize()},nearColor:{value:new T.Color('#138c96')},deepColor:{value:new T.Color('#277b98')},horizonColor:{value:new T.Color('#c1e1e6')},seaDeep:{value:new T.Vector3()},seaSun:{value:new T.Vector3()},seaShoal:{value:new T.Vector3()},hullInverse:{value:new T.Matrix4()},hullBounds:{value:new T.Vector4(-2.1,2.2,.685,.222)},hullSize:{value:4.23},hullDeck:{value:new T.Vector2()},hullStations:{value:Array.from({length:16},()=>new T.Vector4())},hullForm:{value:Array.from({length:16},()=>new T.Vector2())},hullStationCount:{value:0},hullCount:{value:1},wingBox:{value:new T.Vector4()},wingRise:{value:new T.Vector4()},hullOffsets:{value:new T.Vector2(0,0)},cockpitBox:{value:new T.Vector4(-1.25,.32,.35,.015)},cockpitWet:{value:0},cockpitRadius:{value:.12},cockpitNose:{value:new T.Vector2()}};
     for(const key in SEA_COLOUR)this.waterUniforms[key].value.set(...SEA_COLOUR[key]);
     Object.assign(this.waterUniforms,{windChopDrift:{value:new T.Vector4()},
@@ -2591,6 +2591,22 @@ class SailingScene {
       const {q,far,share}=near[i];
       quayWall.value[i].set(q.ax,-q.ay,q.nx,-q.ny);quayRun.value[i].set(q.len,q.reach,share*(1-fade(far,end-30,end)),0);
     }
+  }
+  // The lee of the houses round the harbour the boat is in, for the water's
+  // wind: remade only when the harbour or the bearing of the wind changes.
+  updateBuildingLee(s,env,uniforms,wind){
+    const raster=wind.buildingLeeRaster?.(s.x,s.y,env.direction??0),key=raster?raster.id+':'+(env.direction??0):'';
+    if(key===this.buildingLeeKey)return;
+    this.buildingLeeKey=key;
+    if(!raster){uniforms.buildingLeeOn.value=0;return;}
+    const T=this.T,bytes=new Uint8Array(raster.data.length);
+    for(let k=0;k<bytes.length;k++)bytes[k]=Math.round(clamp(raster.data[k],0,1)*255);
+    const old=uniforms.buildingLeeMap.value,texture=new T.DataTexture(bytes,raster.w,raster.h,T.RedFormat,T.UnsignedByteType);
+    texture.minFilter=texture.magFilter=T.LinearFilter;texture.generateMipmaps=false;texture.needsUpdate=true;
+    uniforms.buildingLeeMap.value=texture;old?.dispose();
+    // Texel centres sit on the raster's points.
+    uniforms.buildingLeeRect.value.set(raster.x0-raster.cell/2,raster.y0-raster.cell/2,1/(raster.cell*raster.w),1/(raster.cell*raster.h));
+    uniforms.buildingLeeOn.value=1;
   }
   updateWindRipples(env,dt,reset){
     // Turning a repeating texture about the world origin would sweep distant
@@ -6240,7 +6256,8 @@ class SailingScene {
       const fields=wind.field(env.direction??0);
       uniforms.windFields.value=layers(fields.a,fields.b,fields.a.width,fields.a.height);
       uniforms.windFieldBlend.value=fields.blend;
-    }
+      this.updateBuildingLee(s,env,uniforms,wind);
+    }else uniforms.buildingLeeOn.value=0;
     uniforms.waveShelterEnabled.value=uniforms.windFieldEnabled.value=enabled?1:0;
     uniforms.windSeedPhase.value=wind.seedPhase(env.windSeed);uniforms.gustShift.value.set(env.gustAlong||0,env.gustAcross||0);
     uniforms.waveBlend.value=this.P.waveBlendAt(s.time,wp);
