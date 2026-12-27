@@ -127,15 +127,17 @@ const YACHT_MAIN={...RACER_MAIN,
  cloth:.42,stretch:500e3,cutBend:.12,preBend:.10,cutTwist:2.3*DEG,rake:0,mastTip:10000,mastMass:20,mastDamping:90,
  tip:.30,            // head over foot, along the chord. A narrower head flogs in the net at 6 m/s.
  boomSpring:200e3,kicker:[-.6,-.4,.4],sheetTop:[-1,.3],sheetDrop:.9,traveller:.9,sheetEnd:2e6,sheetSpring:400e3,
- grip:1.35,stallEdge:.30,stallLoad:.31}; // tuned on the polar, heel and helm
+ fuller:1.025,       // cut a little over her area: hanging slack, the net gathers 2-4 % of it
+ depth:.13,batten:600,grip:1.25,stallEdge:.30,stallLoad:.45}; // tuned on the polar, heel and helm
 const YACHT_JIB={...RACER_JIB,
  cloth:.38,stretch:500e3,mastTip:15000,mastMass:8,mastDamping:60,clewMass:1.4,
- round:0,            // the leech is straight, so her area is the jib area in boats.js
+ round:.15,          // a little roach on the leech: hanging slack, the net gathers about 6 % of her area
  foot:.30,           // m that she is set above her tack, clear of the raised bow
  clear:.30,          // m further aft than on the Racer before the mast stands in her way. Her whole leech is
                      // behind the front of the mast, and caught there its head stayed aback after a tack.
- lead:{aft:.35,y:1.18,near:.55,far:1.7,fore:3.6,hard:.15},sheetSpring:140e3,
- open:13,grip:1.2,stallEdge:.34,stallLoad:.42};
+ lead:{aft:0,y:1.18,near:.55,far:1.7,fore:3.6,hard:.6,fade:[22,45]},sheetSpring:140e3,
+ open:13,grip:1.3,stallEdge:.40,stallLoad:.49,
+ narrowest:.43};      // share of her chord that the net keeps when she is rolled further: narrower, it pulls backwards
 const CUTS={dinghy:{main:RACER_MAIN,jib:RACER_JIB},yacht:{main:YACHT_MAIN,jib:YACHT_JIB}};
 // What one sail is made of and what it hangs from: `x` and `y` are the lower end of
 // its luff, `psi` the shape the mast or the stay bends in, `drop` how much of
@@ -158,7 +160,7 @@ const shroudOf=c=>{
 // A square head: the top row is a batten that slants from the mast out to the
 // corner of the leech, and the last thread hangs it from the halyard.
 function mainCut(c,S){
- const corner=.95,tip=S.tip??.32,area=c.mainArea/(c.sailFoot*c.sailLuff),round=(1-tip)/(1-(area-.5*tip*(1-corner))/corner)-1;
+ const corner=.95,tip=S.tip??.32,area=c.mainArea*(S.fuller??1)/(c.sailFoot*c.sailLuff),round=(1-tip)/(1-(area-.5*tip*(1-corner))/corner)-1;
  const heights=Float64Array.from({length:ROWS+1},(_,j)=>j===ROWS?1:corner*j/(ROWS-1)),gap=spaced(heights);
  return {name:'main',S,x:c.mastX,y:c.boomY,luff:c.sailLuff,rate:LEAN,hold:3,soft:OTHER,heights,psi:v=>v*v,drop:1,
   width:v=>c.sailFoot*(v<corner?1-(1-tip)*(v/corner)**round:tip*(1-v)/(1-corner)),tall:j=>gap(j)*c.sailLuff,
@@ -819,7 +821,7 @@ function setOf(t,s,c){
 // quarter of its size the net stays there, and carries the smaller part as less air on it.
 const NARROW=.25;
 function fit(t,s,c){
- const {chi,tall}=setOf(t,s,c),wide=Math.max(chi,NARROW),high=Math.max(tall,NARROW),{net}=t;t.furl=chi/wide*(tall/high);
+ const {chi,tall}=setOf(t,s,c),wide=Math.max(chi,(!t.cut.boom&&t.cut.S.narrowest)||NARROW),high=Math.max(tall,NARROW),{net}=t;t.furl=chi/wide*(tall/high);
  // The thick, uneven roll on the stay costs lift, and the pull at the leading edge.
  if(!t.cut.boom)t.roll=root.SailingGear.furledBag(s.gear?.furl??0);
  // Cloth that lies in a heap on the boom stands in the wind, but lifts no more.
@@ -868,7 +870,7 @@ function carAt(t,beta,out){
 }
 function sheetOut(t,beta,out){
  const {cut:{x,y,S},net:{clewReach:reach,chi}}=t,{car,wide}=carAt(t,beta,out);
- return Math.hypot(x-reach*Math.cos(beta)-car,y+S.clewRise*chi-S.lead.y-S.lead.hard,reach*Math.sin(beta)-wide);
+ return Math.hypot(x-reach*Math.cos(beta)-car,y+S.clewRise*chi-S.lead.y-S.lead.hard*(S.lead.fade?1-smooth(S.lead.fade[0]*DEG,S.lead.fade[1]*DEG,Math.abs(beta)):1),reach*Math.sin(beta)-wide);
 }
 function jibRopes(t,s,c,wind,h,main){
  const {side:wanted,limit,out}=jibTrim(s,c,wind),side=wanted||t.fast||s.jibLee||Math.sign(s.boom)||1,goal=sheetOut(t,limit,out),{car,wide}=carAt(t,limit,out),{cut:{S}}=t,front=c.mastX+.16;
@@ -1059,7 +1061,9 @@ function steady(s,c,env,override){
   fit(jib,s,c);place(jib,jib.boom,0,drawnShape(jib,s,c));front=meet(jib,s,c,env,override,jibAir);
   jib.wash.fill(0);t.wash.fill(0);blow(t,air,0);
   // The two sails turn each other's air. Going round twice comes within a few in a hundred.
-  for(let i=0;i<2;i++){crossAir(jib,t,front,1);jib.row.fill(0);blow(jib,front,0);crossAir(t,jib,air,1);t.row.fill(0);blow(t,air,0);}
+  // A jib that is let go flaps in the wind and no longer turns the mainsail's air.
+  const flaps=reach<limit-10*DEG&&!aback;
+  for(let i=0;i<2;i++){crossAir(jib,t,front,1);jib.row.fill(0);blow(jib,front,0);if(!flaps)crossAir(t,jib,air,1);t.row.fill(0);blow(t,air,0);}
   slacken(jib);
  }else{if(t.wash)t.wash.fill(0);t.row.fill(0);blow(t,air,0);}
  slacken(t);

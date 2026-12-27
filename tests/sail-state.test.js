@@ -71,7 +71,7 @@ test('the dock reef setting changes the reference geometry and sail loads on all
    expect(row.physics[0],boat).toBeCloseTo(areas[level][0],6);
    expect(row.physics[1],boat).toBeCloseTo(areas[level][1],6);
    // Slack cloth in a calm is a little gathered, and is drawn from flat panels.
-   expect(row.net,boat).toBe(boat==='laser'||boat==='dinghy');
+   expect(row.net,boat).toBe(boat==='laser'||boat==='dinghy'||boat==='yacht');
    if(row.net)for(const [i,drawn] of [row.main,row.jib].entries())expect(Math.abs(drawn-row.physics[i]),boat+' '+drawn).toBeLessThanOrEqual(.03*row.physics[i]);
    else{expect(row.main,boat).toBeCloseTo(row.physics[0],3);expect(row.jib,boat).toBeCloseTo(row.physics[1],3);}
    expect(row.shown,boat).toBeCloseTo(row.physics[0]+row.physics[1],boat==='laser'?1:0);
@@ -226,7 +226,7 @@ test('the drawn cloth rests when it hangs or pulls, and beats in waves that run 
  expect(loose.delay).toBeGreaterThan(0);
 });
 
-test('only a sail with a net draws its narrow folds from the net',async({page})=>{
+test('a sail with a net draws its narrow folds from the net',async({page})=>{
  const errors=[];page.on('pageerror',e=>errors.push(e.message));page.on('console',m=>{if(m.type()==='error'&&/shader|program/i.test(m.text()))errors.push(m.text());});
  await page.goto(process.env.TACK_URL||pathToFileURL(path.resolve('index.html')).href);
  await page.waitForFunction(()=>window.SAILING_GAME?.scene?.sailMesh);
@@ -236,7 +236,7 @@ test('only a sail with a net draws its narrow folds from the net',async({page})=
   const drawn=await page.evaluate(()=>{const {scene}=SAILING_GAME;scene.render();
    return ['sailMesh','jibMesh'].map(key=>scene[key]?.material).filter(m=>m?.userData.cloth).map(m=>'CLOTH_NET' in (m.defines||{}));});
   expect(drawn.length).toBeGreaterThan(0);
-  expect(new Set(drawn)).toEqual(new Set([boat!=='yacht']));
+  expect(new Set(drawn)).toEqual(new Set([true]));
  }
  expect(errors).toEqual([]);
 });
