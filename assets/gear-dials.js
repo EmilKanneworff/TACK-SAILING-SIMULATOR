@@ -99,7 +99,8 @@
       const {helm}=this,{craft}=helm,hides=name=>craft.hide?.includes(name),lean=!!craft.side,[port,starboard]=craft.side||[['Drej','Motorerne trækker hver sin vej, så båden drejer på stedet mod bagbord'],['Drej','Motorerne trækker hver sin vej, så båden drejer på stedet mod styrbord']];
       const word=lean?'Læn':'Drej',kit=craft.kit;
       return [
-        this.held('turnPort',word,'Q','KeyQ',lean?'leanPort':'spinPort',{about:port[1]+'. Hold nede'}),this.held('turnStarboard',word,'E','KeyE',lean?'leanStarboard':'spinStarboard',{about:starboard[1]+'. Hold nede'}),
+        // One engine cannot turn her on the spot.
+        ...hides('spin')?[]:[this.held('turnPort',word,'Q','KeyQ',lean?'leanPort':'spinPort',{about:port[1]+'. Hold nede'}),this.held('turnStarboard',word,'E','KeyE',lean?'leanStarboard':'spinStarboard',{about:starboard[1]+'. Hold nede'})],
         hides('moor')?null:this.order('moor','Trosser','M',()=>{const {on}=helm.face('moor');return {on,value:+on,text:on?'Fast':'Inde'};}),
         {...this.stand(()=>this.helm,craft.stopWord),...craft.stopWord?{icon:'letGo'}:null},
         kit?{id:'kit',name:'Sejl',key:'4–9',card:'kit',icon:'reef',read:()=>({figure:kit.now().sail+' m²',value:kit.now().sail/9,text:kit.now().sail+' m²'})}:null,

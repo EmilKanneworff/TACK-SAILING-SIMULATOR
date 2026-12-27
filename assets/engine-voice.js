@@ -19,6 +19,7 @@ const HEARD={
  rib:{rest:1,open:{tone:3.4,bite:11,level:1.30},full:6200,tone:[420,2300],quiet:.60,level:1.12,roar:.40,heavy:5,bite:4},
  six:{rest:0,open:{tone:1,bite:0,level:1},full:2500,tone:[1350,1350],quiet:.80,level:1.5,roar:.36,heavy:6,bite:1},
  four:{rest:0,open:{tone:1,bite:0,level:1},full:3000,tone:[700,1700],quiet:.60,level:.8,roar:.2,heavy:5,bite:2},
+ twin:{rest:.6,open:{tone:1.5,bite:5,level:1.15},full:6000,tone:[900,3800],quiet:.70,level:.85,roar:.30,heavy:4,bite:5},
  jet:{rest:.3,open:{tone:1.4,bite:3,level:1.1},full:8000,tone:[1700,5200],quiet:.95,level:.9,roar:.45,heavy:4,bite:3.5}
 };
 const sets=new Map();

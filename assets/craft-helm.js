@@ -173,8 +173,45 @@
       return way>37?['Fuld fart','Små bevægelser med rattet er nok nu',false]:way>28?['Marchfart','Motorerne går roligt, og båden ligger godt',false]:['Båden planer','Styr med ← og →',false];
     }
   };
+  const GUMMI={
+    // A pin in the bracket sets the engine; there is no trim to work, and with
+    // one engine nothing turns her on the spot.
+    trim:false,hide:['spin','lights'],
+    help:{eyebrow:'Gummibåd 380',title:'Håndstyr. Lille motor. Tæt på vandet.',intro:'En gummibåd på 3,76 meter med bund af aluminium og en sort 20 hk påhængsmotor, som du styrer med håndtaget på motoren. Med én om bord når den cirka 23 knob.',keys:[
+      ['↑ / ↓','Drej gashåndtaget op eller ned. Hold tasten nede. Gassen bliver, hvor du slipper den, og standser i neutral.'],
+      ['← / →','Båden drejer den vej. Du skubber håndstyret den modsatte vej, og hele motoren drejer med. 0 retter op.'],
+      ['X · N','Brems, til båden ligger stille · Neutral, så båden glider'],
+      ['M','Fortøj ved en bro, eller kast los.'],
+      ['T','Horn']],tips:[
+      ['Kom op at plane.','Giv fuld gas. Stævnen løfter sig, og efter cirka 7 sekunder ligger båden oven på vandet ved 15 knob.'],
+      ['Sving.','Motoren drejer langt, så båden kan vende næsten på stedet. Ved fuld gas og fuldt udslag skrider den og mister det meste af farten.'],
+      ['Bølger.','Båden er let og hopper på bølgerne. Tag gassen af i høj sø, og skær bølgerne skråt.'],
+      ['Under broerne.','Den er lav nok til at sejle under gangbroen i kanalen.']]},
+    difficulty:{easy:'Du styrer gas og håndstyr. Rorsmanden tager selv lidt af gassen i skarpe sving, og når båden hopper.',hard:'Du styrer alt. Gassen bliver, hvor du slipper den, også i skarpe sving og når båden flyver.'},
+    camera:'GAS ↑ / ↓ · HÅNDSTYR ← / → · BREMS X',cameras:{4:'Ved håndstyret'},
+    quay:'Tag gassen af, og drej fri med håndstyret',
+    names:{bridge:'Håndstyr og gas',motor:'Motor'},
+    actions:{
+      bridge:(card,c)=>[...card.lever(c),card.held('horn','Horn','KeyT','T'),{id:'wheel',as:'title',label:'Håndstyr'},...card.steer()],
+      motor:(card,c)=>[...card.lever(c)],
+      moor:RIB.actions.moor
+    },
+    readings(m){const e=m.engines[0];return ['Motor '+global.TackLever.revs(e.shown??e.rpm)+(e.gear<0?' bak':''),''];},
+    advice(state,helm){
+      const m=state.motor,way=ahead(state)*KNOT,gas=m.order||0;
+      if(helm.standing)return ['Båden bremser','Den er let og standser hurtigt',false];
+      if(m.wetArea<.3&&way>10)return ['Båden er i luften','Hold håndstyret lige, til den lander',false];
+      if(gas&&gas*m.shaft<0)return ['Gearet skifter','Motoren går gennem frigear først',false];
+      if(!gas)return Math.abs(way)<.6?['Båden ligger stille','Giv frem med ↑ · styr med ← og →',false]:['Båden glider','Motoren er i frigear. Tryk Brems (X) for at standse',false];
+      if(gas<0)return ['Bakker','Styr med ← og → · agterenden trækker først',false];
+      if(way<5&&gas<.25)return ['Havnefart','Så langsomt laver båden næsten ingen bølger',false];
+      if(way<13)return gas<.6?['Stævnen løfter sig','Giv mere gas for at komme op at plane',false]:['På vej op at plane','Hold gassen. Stævnen falder igen, når båden planer',false];
+      if(Math.abs(state.heel)>.16)return ['Skarpt sving','Rørene griber, og båden lægger sig indad',false];
+      return way>20?['Fuld fart','Små bevægelser med håndstyret er nok nu',false]:['Båden planer','Styr med ← og → · tag gassen af i høj sø',false];
+    }
+  };
   // A craft with a file of its own adds itself here. See windsurf-helm.js.
-  const CRAFT={rib:RIB,jetski:JETSKI,mahogni:MAHOGNI};
+  const CRAFT={rib:RIB,jetski:JETSKI,mahogni:MAHOGNI,gummi:GUMMI};
 
   class CraftHelm extends global.TackLever{
     constructor(api){
@@ -194,6 +231,7 @@
       this.fitted?.leave?.();this.fitted=craft;this.helpPage.innerHTML=page(craft.help);this.trim.fit(craft.trim||undefined);this.trim.box.hidden=craft.trim===false;
       const q=(s)=>this.panel.querySelector(s),spin=craft.side||SPIN;
       ['KeyQ','KeyE'].forEach((code,i)=>{const b=q('[data-press='+code+']'),[word,title]=spin[i];b.title=title;b.setAttribute('aria-label',title+'. Hold nede');b.childNodes[i?0:1].textContent=i?word+' ':' '+word+' ';});
+      for(const code of ['KeyQ','KeyE'])q('[data-press='+code+']').hidden=!!craft.hide?.includes('spin');
       for(const name of ['lights','moor','horn','stand']){const b=q({horn:'[data-press=KeyT]',stand:'[data-stand]'}[name]||'[data-order='+name+']');b.hidden=!!craft.hide?.includes(name);}
       const horn=q('[data-press=KeyT]'),[word,told]=craft.horn||['Horn',''];horn.firstChild.textContent=word+' ';horn.classList.toggle('kept',!!craft.horn);horn.title=told;horn.setAttribute('aria-label',word+'. Hold nede');
       q('[data-stand]').firstChild.textContent=(craft.stopWord||'Brems')+' ';this.fitLever(craft.lever);craft.fit?.(this);

@@ -34,6 +34,7 @@ const MATTER={
 const SKIN={
  ferry:{name:'steel',mu:.9,e:.9,give:.05,press:2.4e6,damp:.5},
  rib:{name:'tube',mu:1.2,e:1,give:.16,press:7e4,damp:.22},
+ gummi:{name:'tube',mu:1.2,e:1,give:.14,press:3e4,damp:.22},
  mahogni:{name:'wood',mu:1,e:1},jetski:{name:'plastic',mu:.8,e:1.3},windsurfer:{name:'plastic',mu:.8,e:1.2},
  other:{name:'laminate',mu:1,e:1}
 };
@@ -362,7 +363,7 @@ function movingBars(s,c,rec){
  }else{
   const b=(s.gear&&gear?.boardModel?gear.boardModel(s,c):c).waterBlades,r=(c.vee?root.SailingPowerboat.blades(s,c):s.gear&&gear?.rudderModel?gear.rudderModel(s,c):c).waterBlades;
   if(b)blade(c.kind==='keelboat'||c.kind==='motor'?'keel':'daggerboard',b.board,0,.03);
-  if(r)for(const z of c.rudderOffsets||AMID)blade('rudder',r.rudder,z,c.id==='rib'?.12:.03);
+  if(r)for(const z of c.rudderOffsets||AMID)blade('rudder',r.rudder,z,c.id==='rib'||c.id==='gummi'?.12:.03);
  }
  if(c.kind!=='motor'&&!c.rigidWing&&!(s.rig?.mainDown>.5)){
   const b=s.boom||0,by=c.boomDrawnY??c.boomY;lay('boom',c.mastX,by,0,c.mastX-c.boomLength*Math.cos(b),by,c.boomLength*Math.sin(b),.05).boom=true;
