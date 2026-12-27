@@ -50,13 +50,13 @@ const config=()=>({
  daggerArea:5.6,daggerDepth:.45,daggerCPY:-.70,daggerChord:20,daggerX:0,keelDownwash:.35,
  // The steering oar hangs over the starboard quarter.
  rudderArea:.95,rudderDepth:2.1,rudderRootY:.1,rudderChord:.42,rudderX:-12.9,rudderOffsets:[1.62],sideRudder:true,
- helmInitialFraction:.30,helmGrowthSeconds:.55,helmSpeedReference:2.6,helmMinimumFraction:.40,rudderMax:32*D,rudderRate:.55,rudderCenterRate:.6,
+ helmInitialFraction:.30,helmGrowthSeconds:.55,helmSpeedReference:2.6,helmMinimumFraction:.40,rudderMax:32*D,rudderRate:.7,rudderCenterRate:.6,
  yawInertia:1.35e6,rollInertia:3.4e4,pitchInertia:1.4e6,
  // Wave resistance in thousandths of the weight, from Froude .125 in steps of
  // .025. A slender hull of length/volume 10 makes little wave below hull speed.
  residuary:[.02,.04,.08,.15,.27,.46,.75,1.15,1.7,2.5,3.8,6.3,10.5,15.8,21.0,25.7,29.6,32.8,35.4,37.6,39.4,41.0,42.4,43.6],hullWaveHeelDrag:2.0,
  hullLateralLinear:900,hullCrossflowCD:.9,yawLinearDamping:9e4,yawQuadraticDamping:1.6e5,rollDamping:6.5e4,
- cockpitMinX:-12,cockpitMaxX:12,cockpitHalfWidth:1.5,cockpitFloorY:.25,cockpitRadius:.3,crewX:0,crewOffsets:[-5,5],crewStepsAft:[0,.2],crewStepsFore:[0,.2],crewForeAftRange:.2,crewHikingInset:.35,crewHikingLean:.12,crewFloatVolume:5,
+ cockpitMinX:-12,cockpitMaxX:12,cockpitHalfWidth:.9,cockpitFloorY:.25,cockpitRadius:.3,crewX:0,crewOffsets:[-5,5],crewStepsAft:[0,.2],crewStepsFore:[0,.2],crewForeAftRange:.2,crewHikingInset:.2,crewHikingLean:.12,crewFloatVolume:5,
  hydroNx:20,hydroNz:8,hydroNy:5,mastFloatVolume:.2,rigDragLinear:200,rigDragQuadratic:140,rigRollDamping:2.0e4,rigPitchDamping:6e4,rigYawDamping:2.5e4,capsizeAngle:60*D,
  // Going about she loses way and can hang in the wind. She can also be worn
  // round, stern through the wind.
