@@ -105,11 +105,12 @@
     trim(craft){
       const Trim=global.TackTrim,now=()=>Trim.now,jet=craft.trim?.kind==='jet',range={in:-6,out:14,...craft.trim},deg=c=>(c.s.motor?.trim||0)/Trim.DEG;
       if(craft.trim===false||!Trim)return [];
-      return [
+      const base=[
         {id:'trimIn',name:jet?'Trim ned':'Trim ind',key:'⇧↓',icon:'trimIn',wire:b=>Trim.hold(b,-1),about:(jet?'Dysen peger ned. Stævnen bliver nede':'Trim ind. Stævnen kommer ned. Til start og skarpe sving')+'. Hold nede',read:()=>({on:now().button<0||now().run<0})},
         {id:'trimOut',name:jet?'Trim op':'Trim ud',key:'⇧↑',icon:'trimOut',wire:b=>Trim.hold(b,1),about:(jet?'Dysen peger op. Stævnen løfter sig':'Trim ud. Stævnen løfter sig, og farten stiger')+'. Hold nede',read:c=>{
           const d=deg(c),up=d>range.out+.5;return {on:now().button>0||now().run>0,figure:up?'Op':Trim.text(d),value:Math.max(0,Math.min(1,(d-range.in)/(range.out-range.in))),hint:d>(range.air??9.5)&&!up,text:up?'Vippet op':Trim.text(d)};}},
         {id:'trimAuto',name:'Auto-trim',key:'O',icon:'trimAuto',press:()=>this.helm.toggle('trimAuto'),read:()=>{const on=!!now().auto;return {on,value:+on,text:on?(jet?'Dysen':'Motorerne')+' finder selv vinklen':'Du trimmer selv'};}}];
+      return global.TackTrimUI?global.TackTrimUI.dials(this,craft,base):base;
     }
     craft(){
       const {helm}=this,{craft}=helm,hides=name=>craft.hide?.includes(name),lean=!!craft.side,[port,starboard]=craft.side||[['Drej','Motorerne trækker hver sin vej, så båden drejer på stedet mod bagbord'],['Drej','Motorerne trækker hver sin vej, så båden drejer på stedet mod styrbord']];

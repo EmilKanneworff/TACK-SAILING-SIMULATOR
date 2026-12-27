@@ -1,0 +1,52 @@
+/* MIDLERTIDIG: udseendet for forslagene i trim-ui.js. */
+.tu-gauge{display:flex;align-items:stretch;gap:8px;color:#fff7e6}
+.tu-motor{width:62px;height:62px;align-self:center;overflow:visible}
+.tu-motor .sea{fill:#6fa9b4;opacity:.28}
+.tu-motor .hull{fill:#5d7d86}
+.tu-motor g{fill:#92eddb}
+.tu-scale{position:relative;width:9px;min-height:62px;border-radius:5px;background:#2f5663}
+.tu-scale i{position:absolute;left:0;right:0}
+.tu-scale .good{background:#3c9c7c}
+.tu-scale .air{top:0;background:#8a5a3a;border-radius:5px 5px 0 0}
+.tu-scale b{position:absolute;left:-4px;right:-4px;height:5px;margin-bottom:-2.5px;border-radius:3px;background:#fff7e6;box-shadow:0 0 4px #000}
+.tu-read{display:grid;align-content:center;min-width:74px;font-variant-numeric:tabular-nums}
+.tu-read strong{font-size:20px;line-height:1.1}
+.tu-read small{color:#b9d2d2;font-size:11px;white-space:nowrap}
+.tu-gauge:not([data-way="0"]) .tu-read small{color:#f0bd70}
+.tu-gauge:not([data-way="0"]) .tu-motor g{fill:#f0bd70}
+.tu-gauge:not([data-way="0"]) .tu-scale b{background:#f0bd70;animation:tu-pulse .5s ease-in-out infinite alternate}
+@keyframes tu-pulse{to{transform:scaleY(1.8)}}
+
+.tu-popup{position:fixed;z-index:30;padding:8px 12px;border-radius:12px;background:#0b2a37f2;box-shadow:0 6px 20px #0006;pointer-events:none;animation:tu-in .18s ease-out}
+@keyframes tu-in{from{opacity:0;transform:translateY(8px)}}
+
+.tu-fold,.tu-rocker{color:#fff7e6}
+.tu-fold{display:grid;grid-template-columns:auto 116px;gap:10px;align-items:center}
+.tu-fold .tu-scale{min-height:118px;width:12px}
+.tu-fold .tu-motor{width:74px;height:74px}
+.tu-stack{display:grid;gap:6px}
+.tu-all{grid-column:1/-1;display:flex;gap:6px}
+.tu-fold button,.tu-rocker button{display:flex;align-items:center;justify-content:space-between;gap:6px;min-height:30px;padding:4px 8px;border:1px solid #6b8a8f;border-radius:9px;background:#123846;color:#fff7e6;font:inherit;font-size:12px;cursor:pointer;touch-action:none;user-select:none}
+.tu-all button{flex:1}
+.tu-fold .tu-hold{min-height:44px;font-weight:650}
+.tu-fold button.input-active,.tu-rocker button.input-active{background:#f0bd70;color:#092833}
+.tu-auto[aria-pressed=true]{background:#92eddb!important;color:#092833!important}
+.tu-fold kbd,.tu-rocker kbd{padding:0 4px;border:1px solid currentColor;border-radius:4px;font:inherit;font-size:10px;opacity:.75}
+
+.tu-why{margin:0;max-width:230px;color:#f0bd70;font-size:11px;line-height:1.3;grid-column:1/-1}
+.tu-why[hidden]{display:none}
+.tu-off{opacity:.45}
+.tu-gauge.tilts .tu-scale::after{content:"";position:absolute;left:-3px;right:-3px;bottom:72%;height:2px;background:#fff7e6aa}
+.tu-gauge.lifted .tu-read strong,.tu-gauge.lifted .tu-read small{color:#f0bd70}
+.tu-rocker{position:fixed;z-index:20;width:236px;box-sizing:border-box;padding:8px 10px;border:1px solid #6b8a8f66;border-radius:14px;background:#0b2a37ee;display:grid;grid-template-columns:96px 1fr;gap:6px 10px;align-items:center}
+.tu-rocker .tu-title{grid-column:1/-1;font-size:12px}
+.tu-rocker .tu-gauge{display:grid;grid-template-columns:1fr auto;justify-items:center;gap:4px 6px}
+.tu-rocker .tu-motor{width:64px;height:64px}
+.tu-rocker .tu-scale{min-height:100px;width:10px}
+.tu-rocker .tu-read{grid-column:1/-1;min-width:0;text-align:center}
+.tu-rocker .tu-read strong{font-size:18px}
+.tu-rocker .tu-read small{font-size:10px;white-space:normal}
+.tu-side{display:grid;gap:4px}
+.tu-rocker button{min-height:27px}
+.tu-rocker .tu-hold{min-height:36px;font-weight:650}
+.tu-rocker[hidden]{display:none}
