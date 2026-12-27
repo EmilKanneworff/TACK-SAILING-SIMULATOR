@@ -102,3 +102,17 @@ html[data-trailer=jetski]{--land-picture:url(fra-land-jetski.webp)}
   width:110px;height:84px;border:4px solid #12333d;border-radius:14px;box-shadow:0 6px 18px #0007;background:#12333d var(--land-picture,none) center/cover;pointer-events:none}
 @media(hover:hover){html:is([data-trailer=rib],[data-trailer=jetski]) .gear-dial[data-dial=land]:hover::after{display:block}}
 @media(hover:none){html:is([data-trailer=rib],[data-trailer=jetski]) .gear-dial[data-dial=land]:active::after{display:block}}
+
+/* Who is aboard */
+.guests-picker{width:min(360px,100%);background:#0c242d;border-radius:22px;padding:18px}
+.guests-picker h2{font-size:22px;margin:2px 0 10px}
+.guests-picker .close{margin:0}
+.guests-picker .guest-count{font-size:17px}
+.guests-picker .guest-note{margin:2px 0 12px;font-size:12px}
+.guests-picker .guest-rows{border-radius:16px;background:#ffffff10;overflow:hidden}
+.guests-picker .guest-row{display:grid;grid-template-columns:1fr 44px 34px 44px;align-items:center;gap:6px;padding:6px 8px 6px 14px;font-size:15px;font-weight:600}
+.guests-picker .guest-row+.guest-row{border-top:1px solid #ffffff14}
+.guests-picker .guest-row b{text-align:center;font-variant-numeric:tabular-nums}
+.guests-picker .guest-row button{width:44px;height:44px;border:0;border-radius:999px;background:#ffffff1a;font-size:22px;line-height:1}
+.guests-picker .guest-row button[aria-disabled=true]{opacity:.3;cursor:default}
+#personalControls .sailing-menu>#guestsButton{grid-column:1/-1}

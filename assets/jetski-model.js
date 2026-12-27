@@ -423,7 +423,7 @@
     scene.buildSailor();const person=scene.person;scene.helmPerson=person;if(person.cap)dress(T,person);
     const lamps=[['#3dff8b',1],['#ff4030',-1]].map(([color,side])=>{const mesh=scene.mesh(new T.SphereGeometry(.014,8,6),new T.MeshBasicMaterial({color}),scene.hull);mesh.position.set(1.02,.572,side*.258);mesh.visible=false;return mesh;});
     const effects=new global.TackFastWater(scene);
-    scene.craft={loose:{D,gloss,carbon,mats},bars:bar,jet,meter,lamps,person,ride:new Ride(),rider:new global.TackJetRider(),effects,helm:null,time:null,trim:null,bucket:null,top:1.0,seat:null,off:null,hand:[new T.Vector3(),new T.Vector3()],along:[P3(0,0,1),P3(0,0,-1)],grips:grips(scene,lamps),lit:{motor:[jet.trim],bridge:[bar.turn]},detach:()=>effects.dispose()};
+    scene.craft={loose:{D,gloss,carbon,mats},outlets:outlets(D),bars:bar,jet,meter,lamps,person,ride:new Ride(),rider:new global.TackJetRider(),effects,helm:null,time:null,trim:null,bucket:null,top:1.0,seat:null,off:null,hand:[new T.Vector3(),new T.Vector3()],along:[P3(0,0,1),P3(0,0,-1)],grips:grips(scene,lamps),lit:{motor:[jet.trim],bridge:[bar.turn]},detach:()=>effects.dispose()};
     scene.boatRoot.userData.ferry=scene.craft;
   }
   // Where to take hold of her when a part is pressed. See part-grips.js.
@@ -504,6 +504,12 @@
     let i=1;while(i<keys.length-1&&k>keys[i][0])i++;const [t0,q0]=keys[i-1],[t1,q1]=keys[i];
     sailor.position.set(0,0,0);sailor.quaternion.copy(o.back).slerp(o.turn.identity(),smooth(0,.35,k));put(scene,f,blend(q0,q1,smooth(0,1,(k-t0)/(t1-t0))),k>.93?f.along:undefined);
   }
+  // Where water leaves her: the pipes under the corner boxes, and the tell-tale
+  // on the port side of the hull.
+  function outlets(D){
+    const L=lines(),h=D.rail(-1.80)-.056,x=-1.30,c=L.chineY(x),w=L.chineZ(x),r=D.rail(x)-.012;
+    return {pipes:[-.455,.455].map(z=>({x:-1.86,y:h,z})),tell:{x,y:.13,z:-mix(w,D.half(x)-.018,clamp((.13-c)/(r-c),-.35,1))-.012}};
+  }
   function update(scene,s,env){
     const f=scene.craft,m=s.motor||{},c=scene.model;
     scene.boatRoot.position.set(s.x,s.heave,-s.y);scene.heading.rotation.y=s.theta;scene.hull.rotation.set(s.heel,0,s.pitch||0,'ZXY');
@@ -523,6 +529,7 @@
     // In the water the eyes look past the body in any direction, so it is left out.
     const own=scene.cameraMode===4&&m.rider?.on===false;if(own!==!!f.own){f.own=own;for(const part of scene.sailor.children)part.visible=!own;}
     f.effects.update(scene,s,dt,env);
+    global.TackExhaust.jetski(scene,s,dt,env,f.outlets);
   }
   // Fixed gear: matt parts and metal go into the shared kits.
   function fittings(kit,metal,scene){

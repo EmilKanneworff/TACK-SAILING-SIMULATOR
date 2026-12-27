@@ -299,6 +299,8 @@
     const {p,n}=onSide(x,y,-.003,side),L=lines(),along=unit([1,(L.sheer.y(x+.2)-L.sheer.y(x-.2))/.4,0]),fore=unit(plus(along,n,-dot(along,n))),up=cross(n,fore),lift=up[1]<0?up.map(v=>-v):up;
     sheet(chrome,range(-1,1,11).map(s=>{const w=Math.sqrt(Math.max(0,1-s*s))*(s<0?1:1-.25*s),rib=s>-.1?1-.16*(.5+.5*Math.cos(s*Math.PI*7)):1;return range(0,Math.PI,6).map(a=>plus(plus(plus(p,fore,-s*.085*k),lift,Math.cos(a)*w*.046*k),n,Math.sin(a)*w*rib*.040*k));}),CHROME,n);
   }
+  // Where the two pipes come out through the transom.
+  const exhaustX=()=>STERN+RAKE*((.225+.12)/.64)**1.2-BULGE*(1-(.44/1.05)**2);
   function brightwork(T,kit,chrome,metal,profile){
     const L=lines(),xs=[...range(-3.99,3.7,32),...range(3.8,4.24,7)],flat=(g,n)=>{const a=unit(plus([1,.06,0],n,-dot([1,.06,0],n)));return g.applyMatrix4(new T.Matrix4().makeBasis(new T.Vector3(...a),new T.Vector3(...cross(n,a)),new T.Vector3(...n)));};
     for(const side of [-1,1]){
@@ -319,9 +321,9 @@
       kit.ball(v[0]-.118,v[1]+.028,v[2],.006,.046,.062,'#0b0c0d',12);
       const cap=deckAt(-3.10,.56);chrome.drum(-3.10,cap+.006,side*.56,.044,.014,CHROME,.040,22);chrome.drum(-3.10,cap+.014,side*.56,.026,.006,CHROME,.024,16);
       // Exhausts through the transom, over the stripe.
-      const h=.225,z=side*.44,q=STERN+RAKE*((h+.12)/.64)**1.2-BULGE*(1-(.44/1.05)**2);
-      chrome.place(new T.CylinderGeometry(.045,.049,.070,20,1,true),CHROME,q-.015,h,z,0,0,Math.PI/2,1,1,1.25);chrome.place(new T.TorusGeometry(.0455,.006,6,20),CHROME,q-.050,h,z,0,Math.PI/2,0,1.25,1,1);chrome.place(new T.TorusGeometry(.058,.006,5,20),CHROME,q-.002,h,z,0,Math.PI/2-.2,0,1.2,1,1);
-      kit.place(new T.CylinderGeometry(.043,.043,.004,16),'#070606',q-.010,h,z,0,0,Math.PI/2,1,1,1.25);kit.place(new T.CylinderGeometry(.040,.040,.060,16,1,true).scale(-1,1,1),'#120f0d',q-.020,h,z,0,0,Math.PI/2,1,1,1.25);
+      const h=.225,z=side*.44,q=exhaustX();
+      chrome.place(new T.CylinderGeometry(.062,.068,.085,20,1,true),CHROME,q-.022,h,z,0,0,Math.PI/2,1,1,1.25);chrome.place(new T.TorusGeometry(.063,.009,6,20),CHROME,q-.064,h,z,0,Math.PI/2,0,1.25,1,1);chrome.place(new T.TorusGeometry(.080,.008,5,20),CHROME,q-.002,h,z,0,Math.PI/2-.2,0,1.2,1,1);
+      kit.place(new T.CylinderGeometry(.059,.059,.004,16),'#070606',q-.010,h,z,0,0,Math.PI/2,1,1,1.25);kit.place(new T.CylinderGeometry(.055,.055,.075,16,1,true).scale(-1,1,1),'#120f0d',q-.020,h,z,0,0,Math.PI/2,1,1,1.25);
       // Oval port in the bow.
       const o=onSide(2.78,.735,.004,side);chrome.place(flat(new T.TorusGeometry(.036,.007,5,20).scale(1.9,1,1),o.n),CHROME,...o.p);kit.place(flat(new T.SphereGeometry(1,16,8).scale(.064,.033,.003),o.n),'#17100c',...o.p);
     }
@@ -482,6 +484,7 @@
     if(!scene.isRemoteActor&&(s.time>f.meter.due||s.time<f.meter.due-1)){f.meter.due=s.time+.2;const rev=i=>Math.round((m.engines?.[i]?.shown||0)/50)*50;f.meter.draw(Math.round(Math.hypot(s.vx||0,s.vy||0)*3.888)/2,rev(0),rev(1),rev(0)+rev(1)>300);}
     pose(scene,f,s);
     f.effects.update(scene,s,dt,env);
+    const x=exhaustX()-.085;global.TackExhaust.inboard(scene,s,dt,env,[{x,y:.225,z:-.44},{x,y:.225,z:.44}]);
   }
   // Fixed gear: cloth, leather and dull metal go into the shared kits.
   function fittings(kit,metal,scene){
