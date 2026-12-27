@@ -497,7 +497,7 @@ body:not(.craft-mode) .craft-help,.craft-mode #help .modal>:not(.close,.craft-he
     <ol id="raceStandings" aria-label="Stilling i løbet" hidden></ol>
     <div id="mapWind" class="map-wind" role="img" aria-label="Vindstille" data-calm><span aria-hidden="true">Vind</span><span class="map-wind-arrow" aria-hidden="true"></span></div>
     <button class="touch-action" id="expandChart" type="button" aria-controls="map" aria-expanded="false" aria-label="Udvid søkort">⤢</button>
-    <a class="map-attribution" title="Spilkort · ikke til navigation. Blå stiplet linje viser sejlrende, gul viser anbefalet spor." href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer"><span class="chart-disclaimer">Spilkort · </span>© OpenStreetMap</a>
+    <a class="map-attribution" title="Spilkort · ikke til navigation. Blå stiplet linje viser sejlrende, gul viser anbefalet spor. Dybder: EMODnet Bathymetry (DTM 2024), CC BY 4.0." href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer"><span class="chart-disclaimer">Spilkort · </span>© OpenStreetMap · EMODnet</a>
     <div class="map-controls">
       <div class="map-details">
         <div class="course-top"><div class="eyebrow"><span id="raceCourseName">OP / NED · GATES</span><span id="recordFlag">TIDSSEJLADS</span></div><p id="passageHint"></p><div class="race-sub"><span id="raceLeg"></span><span><b id="distance">—</b> m til næste</span></div></div>
@@ -823,7 +823,7 @@ body:not(.craft-mode) .craft-help,.craft-mode #help .modal>:not(.close,.craft-he
     <p id="startLocationHint">Vælg et område, eller klik på vandet. Blå stiplede linjer viser sejlrender. Kun til brug i spillet.</p>
     <div class="start-location-chart">
       <canvas id="startLocationMap" width="640" height="420" aria-describedby="startLocationHint"></canvas>
-      <a class="map-attribution" title="Spilkort · ikke til navigation. Blå stiplet linje viser sejlrende, gul viser anbefalet spor." href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer"><span class="chart-disclaimer">Spilkort · </span>© OpenStreetMap</a>
+      <a class="map-attribution" title="Spilkort · ikke til navigation. Blå stiplet linje viser sejlrende, gul viser anbefalet spor. Dybder: EMODnet Bathymetry (DTM 2024), CC BY 4.0." href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer"><span class="chart-disclaimer">Spilkort · </span>© OpenStreetMap · EMODnet</a>
     </div>
     <p id="startLocationStatus" role="status"></p>
     <button type="button" class="primary" id="startAtLocation" disabled>Start her</button>
@@ -923,6 +923,7 @@ body:not(.craft-mode) .craft-help,.craft-mode #help .modal>:not(.close,.craft-he
 <script src="assets/simulation/boats.js"></script>
 <script src="assets/archipelago.js"></script>
 <script src="assets/sea-chart.js"></script>
+<script src="assets/sea-depth-data.js"></script>
 <script src="assets/landmark-houses.js"></script>
 <script src="assets/kanalvej.js"></script>
 <script src="assets/kanal.js"></script>
