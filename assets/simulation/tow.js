@@ -29,8 +29,10 @@ const TRAILERS={
   keel:[-1.2,-.4,.4],roller:.53,side:{at:[-1.05,-.05],z:.32},bunks:{z:.32,from:-1.35,to:.55},stop:{x:2.13,y:.89},
   winch:{x:2.24,y:.84},eye:{x:1.66,y:.05},straps:{x:-1.79,z:.27,y:.03},bow:1.86,beam:.595,flank:{at:[-1.1,1.0],y:.40,z:.56}}
 };
-// The angle between car and trailer where the corner of the tray meets the bow.
-const LOCK=62*D,SHARP=38*D;
+// The angle between car and trailer where the drawbar meets the corner of the
+// bumper, and the angle from which it is called sharp. SCRUB is what the tyres
+// of the trailer hold with when the corner pushes them sideways.
+const LOCK=90*D,SHARP=65*D,SCRUB=.5,DRAG=.8;
 // A keel on rollers. On the flat she stays until the car jerks or bumps, and on
 // the ramp nothing but the strap keeps her there.
 const ROLL={dry:.06,wet:.045};
@@ -148,7 +150,7 @@ function create(id='rib',{difficulty='easy',place=START[difficulty]||START.easy}
   hitched:true,parted:false,lashed:true,strap:{on:true,length:0,pull:0,way:0,lash:false},line:{on:false,length:0,pull:0},tilted:!!T.tilts,aboard:false,started:false,
   // What is known about her: clear of the trailer, and on her way out or home.
   off:false,homeward:false,away:0,share:1,load:0,pull:0,depth:0,touching:0,deep:false,bristle:0,rollers:0,winch:0,
-  skew:false,lift:0,rising:0,ease:{x:0,y:0,tip:0},settle:null,hull:null,shove:0,far:9,waited:0,spinning:0,since:0,
+  skew:false,folded:false,lift:0,rising:0,ease:{x:0,y:0,tip:0},settle:null,hull:null,shove:0,far:9,waited:0,spinning:0,since:0,
   look:0,room:99,knock:0,work:null,queue:null,notice:null,rescue:null,home:null,parked:false,asleep:false,sharp:false,blocked:null,gap:-1,closing:0,bendRate:0,time:0,bumps:0,straightened:0,lastWay:0};
  t.car.theta=t.trailer.theta=theta;t.car.x=axle.x+run*Math.cos(theta);t.car.y=axle.y+run*Math.sin(theta);
  poseCar(t.car);poseTrailer(t);poseTrailer(t);t.strap.length=reach(t);
@@ -173,7 +175,7 @@ function steering(t,ask,dt,easy){
   const S=slip(),bend=wrap(car.theta-p.theta),off=wrap(p.theta-S.heading),{u,v}=S.local(p.x,p.y);
   // Left alone in front of the ramp, the trailer is guided to the middle of it.
   // Elsewhere in the yard it is only kept straight behind the car.
-  const lined=Math.abs(off)<50*D&&Math.abs(v)<9&&u>-32,aim=clamp(.20*v,-.5,.5),hold=steer?steer*.34:lined?clamp(T.hitch.x*.34*(off-aim),-.55,.55):0;
+  const lined=Math.abs(off)<50*D&&Math.abs(v)<9&&u>-32,aim=clamp(.20*v,-.5,.5),hold=steer?steer*1.2:lined?clamp(T.hitch.x*.34*(off-aim),-.55,.55):0;
   const c=-CAR.hitch.x,rate=(-Math.sin(bend)/T.hitch.x-.75*(bend-hold))/(1+c*Math.cos(bend)/T.hitch.x);
   want=clamp(Math.atan(CAR.wheelbase*rate),-CAR.steer,CAR.steer);
  }
@@ -216,21 +218,31 @@ function roll(t,dt){
  const a=axes(car.theta),bend=car.theta-p.theta,c=-CAR.hitch.x,bends=Math.abs(wrap(bend));
  // Close to folding, or to a wall, the driver creeps, so nothing meets at speed.
  const folding=t.hitched&&car.speed<0&&t.bendRate*Math.sign(wrap(bend))>0,near=t.gap>-.7&&t.closing>.02&&Math.abs(car.speed)<2.5;
- const slowly=Math.min(folding?.22+3.2*Math.max(0,LOCK-bends):9,near?.22+2*Math.max(0,-t.gap):9);
+ const slowly=Math.min(folding?.6+4*Math.max(0,LOCK-bends):9,near?.22+2*Math.max(0,-t.gap):9);
  if(!led&&Math.abs(car.speed)>slowly)car.speed=Math.sign(car.speed)*Math.max(slowly,Math.abs(car.speed)-5*dt);
  const turnRate=-car.turn;
  const swing=t.hitched?(car.speed*Math.sin(bend)-(c*turnRate+car.side)*Math.cos(bend))/T.hitch.x:0;
- const old=[car.x,car.y,car.theta,p.theta],before=outside(t),lock=bends;
+ const old=[car.x,car.y,car.theta,p.theta],before=outside(t);
  car.x+=(car.speed*a.fx+car.side*a.rx)*dt;car.y+=(car.speed*a.fy+car.side*a.ry)*dt;car.theta+=turnRate*dt;p.theta+=swing*dt;
+ // Folded right up, the drawbar rests against the corner of the bumper and
+ // pushes the trailer round, its tyres dragged sideways. The car goes on, and
+ // the work of the dragging takes some of its way.
+ const over=t.hitched?wrap(car.theta-p.theta):0,pushed=Math.abs(over)-LOCK;
+ if(pushed>0){
+  p.theta+=Math.sign(over)*pushed;const mass=CAR.mass+T.mass+(t.lashed?t.heavy/G:0),way=Math.abs(car.speed);
+  // Never more than an engine that creeps in low gear can overcome.
+  const lost=Math.min(DRAG*dt,SCRUB*(mass-CAR.mass)*G*pushed*T.hitch.x/(mass*Math.max(.8,way)));car.speed=Math.sign(car.speed)*Math.max(0,way-lost);
+  if(!t.folded){t.folded=true;t.notice='jackknife';}
+ }else if(pushed<-4*D)t.folded=false;
  poseCar(car);if(t.hitched)poseTrailer(t);
  const now=outside(t),bent=t.hitched?Math.abs(wrap(car.theta-p.theta)):0;
- if(!led&&(now>0&&now>before+1e-7||bent>LOCK&&bent>lock)){
+ if(!led&&now>0&&now>before+1e-7){
   [car.x,car.y,car.theta,p.theta]=old;poseCar(car);if(t.hitched)poseTrailer(t);
-  const hard=Math.hypot(car.speed,car.side);if(hard>.12){t.bumps++;t.notice=now>0&&now>before?'bump':'jackknife';}
+  const hard=Math.hypot(car.speed,car.side);if(hard>.12){t.bumps++;t.notice='bump';}
   // A real knock throws her back a little.
-  t.knock=hard;car.speed=hard>1.5?-.12*car.speed:0;car.side=car.turn=0;t.blocked=now>0&&now>before?'bump':'jackknife';return false;
+  t.knock=hard;car.speed=hard>1.5?-.12*car.speed:0;car.side=car.turn=0;t.blocked='bump';return false;
  }
- t.closing=(now-before)/dt;t.gap=now;t.bendRate=turnRate-swing;t.blocked=null;return true;
+ t.closing=(now-before)/dt;t.gap=now;t.bendRate=turnRate-swing;t.blocked=pushed>0?'jackknife':null;return true;
 }
 // Let go, the trailer rolls where the ground takes it. It stands on the flat,
 // and on the ramp it runs down into the water.
