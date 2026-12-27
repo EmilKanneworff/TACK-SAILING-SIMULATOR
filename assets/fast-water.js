@@ -18,17 +18,8 @@
   // low, short sheets come out from under the rails. `full` is the wetted area at
   // which she gives all she has, and `near` keeps the foam close to her.
   const BOARD={...PROPELLERS,slip:0,core:(q,turn)=>({half:.05+.05*Math.pow(q.age,.7)+.16*turn,last:.55+.055*q.V}),torn:.55,white:.95,old:.5,swell:.22,crests:0,sheet:.34,trace:.34,sides:.55,rise:.75,along:.22,edge:300,wall:420,lift:0,cloud:170,plume:[.30,.055,.25,.035],quarter:70,chine:true,throw:.75,climb:.55,hem:.9,full:.55,near:.42};
-  // Two outboards at fifty knots, as the aerial films show them: right behind the
-  // transom a short dark hollow before the race comes up white; the band of the
-  // two propellers spreads to two or three beams further back and frays at its
-  // edges; the rooster tail stays low; and from each chine a white arm runs out
-  // with dark water between it and the band, and lasts a while before it goes.
-  const OUTBOARDS={...PROPELLERS,plume:[1.2,.09,1.0,.07],cloud:420,quarter:90,trace:1.6,sides:1.1,spread:1.9,torn:1.5,hollow:.18,
-    // Foam stays where it falls. The sheet from the chine lands two to three metres out
-    // at fifty knots, so dark water lies between its line and the band.
-    throwOut:.085};
   class FastWater{
-    constructor(scene){this.scene=scene;this.look=scene.model.sailboard?BOARD:scene.model.jet?JET:scene.model.shafts?SHAFTS:OUTBOARDS;this.path=[];this.struck=[[],[]];this.due=[0,0];this.shed=0;this.turn=0;this.near=0;this.wetness=1;}
+    constructor(scene){this.scene=scene;this.look=scene.model.sailboard?BOARD:scene.model.jet?JET:scene.model.shafts?SHAFTS:PROPELLERS;this.path=[];this.struck=[[],[]];this.due=[0,0];this.shed=0;this.turn=0;this.near=0;this.wetness=1;}
     // How hard she is turning, in g: over nought to starboard. The water she
     // leans on is thrown the other way.
     pull(s){return clamp(-(s.omega||0)*Math.hypot(s.vx,s.vy)/9.81,-1,1);}
@@ -149,6 +140,9 @@
       const V=(s.vx-(s.waterX||0))*a.fx+(s.vy-(s.waterY||0))*a.fy,sway=(s.vx-(s.waterX||0))*a.rx+(s.vy-(s.waterY||0))*a.ry,motor=s.motor||{},upright=smooth(1.2,.6,Math.abs(s.heel||0));
       const place=(x,z)=>({x:s.x+x*a.fx+z*a.rx-D.x,z:-(s.y+x*a.fy+z*a.ry)-D.z}),w=x=>actor.halfBeamAt(clamp(x,stern,stem));
       const list=this.streams(s),drive=list.reduce((q,e)=>q+e.power,0)/Math.max(1,list.length),load=list.reduce((q,e)=>q+(e.load||0),0)/Math.max(1,list.length),wet=Math.max(clamp((motor.wetArea??3)/(this.look.full??1.6),0,1),motor.foil?.35*(motor.lift||0):0)*upright,near=this.look.near??1;
+      // Up on its foil the board is clear of the water. The foil mast's thin line is
+      // drawn with the foilers' lines, so nothing is laid in the foam map.
+      if(m.sailboard&&motor.foil&&(motor.lift||0)>.5){this.path.length=0;return;}
       const now=place(stern-.35,0),last=this.path[0];
       if(last&&(Math.hypot(now.x-last.x,now.z-last.z)>4||s.time<last.t))this.path.length=0;
       const pull=this.pull(s);
@@ -170,8 +164,8 @@
             const p=q.wet*smooth(.10,.40,Math.abs(q.pull))*smooth(2.5,5.5,q.V)*beat(q,9);return [1.35*this.look.swell*p*Math.exp(-q.age/3),.6*this.look.old*p*Math.exp(-q.age/4),1.2*this.look.swell*p*Math.exp(-q.age/6),0];},1.05);
           // Two streams that run together a short way behind her into one band.
           const core=q=>this.look.core(q,turn(q));
-          for(const [i,e] of list.entries())if(e.way>0)strip(q=>e.z*(1-(this.look.meet??.62)*smooth(0,.45,q.age)),q=>core(q)?.half??.15+.09*q.drive+(.46*(this.look.spread??1)*Math.pow(q.age,.55)+.5*turn(q))*(.45+.55*plane)+q.load*(.10+.16*Math.sqrt(q.age)),q=>{
-            const p=q.wet*smooth(.06,.62,q.drive)*smooth(1.2,4.5,q.V)*(.90+.10*beat(q,i))*(this.look.hollow?mix(1,smooth(.02,this.look.hollow,q.age),fast):1);// It holds its white longer the faster she goes and the harder she turns.
+          for(const [i,e] of list.entries())if(e.way>0)strip(q=>e.z*(1-(this.look.meet??.62)*smooth(0,.45,q.age)),q=>core(q)?.half??.15+.09*q.drive+(.46*Math.pow(q.age,.55)+.5*turn(q))*(.45+.55*plane)+q.load*(.10+.16*Math.sqrt(q.age)),q=>{
+            const p=q.wet*smooth(.06,.62,q.drive)*smooth(1.2,4.5,q.V)*(.90+.10*beat(q,i));// It holds its white longer the faster she goes and the harder she turns.
             const last=(core(q)?.last??.75+.05*q.V+3*Math.abs(q.pull)+turn(q))+1.1*q.load;return [this.look.white*p*Math.exp(-q.age/last),(.26+.72*fast+.5*q.load)*this.look.old*p,.95*this.look.swell*p*Math.exp(-q.age/2.4),0];},this.look.torn);
           // Where the hollow behind the transom closes, two crests run out from
           // the middle and break as they go. They leave little: what lies between
@@ -182,7 +176,7 @@
           // What the sheets beside her leave as they fall behind.
           for(const side of [-1,1]){
             const share=q=>clamp(1+side*q.sway*.17,.4,1.7);
-            strip(q=>side*(w(stern)*.80+(.42+(this.look.throwOut??.026)*q.V*share(q)+.55*q.age)*near+(gap+.5*fan)*run*smooth(4,11,q.V)*share(q)),q=>(.28+.013*q.V+.14*Math.sqrt(q.age))*near+.5*fan*run*smooth(4,11,q.V),q=>{
+            strip(q=>side*(w(stern)*.80+(.42+.026*q.V*share(q)+.55*q.age)*near+(gap+.5*fan)*run*smooth(4,11,q.V)*share(q)),q=>(.28+.013*q.V+.14*Math.sqrt(q.age))*near+.5*fan*run*smooth(4,11,q.V),q=>{
               const p=q.wet*(.42*smooth(2.2,5.5,q.V)+.45*smooth(6,14,q.V))*share(q)*beat(q,side+3);const b=this.look.sides;return [.85*b*p*Math.exp(-q.age/this.look.trace),.10*b*p*Math.exp(-q.age/.7),.60*b*p*Math.exp(-q.age/.7),0];},1.3);
           }
         }

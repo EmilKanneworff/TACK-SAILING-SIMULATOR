@@ -21,6 +21,7 @@ B.cite({
  384360:{by:'Ali_6868',title:'Waves Crashing Against Wall/Break Water 2',licence:CC0,link:FS('Ali_6868',384360)},
  199282:{by:'qubodup',title:'Big Metal Chain',licence:CC0,link:FS('qubodup',199282)},
  509322:{by:'AugustSandberg',title:'Kayaking in rough weather',licence:CC0,link:FS('AugustSandberg',509322)},
+ 764157:{by:'ShangusBurger',title:'CRWDBatl_Crowd Grunting, Exerting, Metered, Rowing',licence:CC0,link:FS('ShangusBurger',764157)},
  103996:{by:'RutgerMuller',title:'Jumping on Wooden Plate in Hall',licence:CC0,link:FS('RutgerMuller',103996)},
  157284:{by:'inchadney',title:'ships horn',licence:BY4,link:FS('inchadney',157284)},
  138014:{by:'Kyster',title:'On the ferry 2011-12-03',licence:BY4,link:FS('Kyster',138014)},
@@ -50,6 +51,8 @@ shots(['434079','dug'],'dug-1','dug-2','dug-3','dug-4','dug-5','smaeld-1','smael
 shots(['knirk'],'knirk-1','knirk-2');
 // Single oar strokes, played in time with the longship's rowers.
 shots(['509322'],'aare-1','aare-2','aare-3','aare-4','aare-5','aare-6');
+// The rowers grunting together as they pull, one stroke at a time.
+shots(['764157'],'takt-1','takt-2','takt-3','takt-4');
 shots(['103996'],'stoed-1','stoed-2','stoed-3','stoed-4','stoed-5');
 loops([['kaede',6,'199282']]);
 // The ferry's horn, and the storm round her deck.

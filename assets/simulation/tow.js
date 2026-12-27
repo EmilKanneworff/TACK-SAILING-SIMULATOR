@@ -183,8 +183,8 @@ function steering(t,ask,dt,easy){
 // she lies on it, and the water the trailer has to push away.
 function drive(t,ask,dt){
  const car=t.car,T=TRAILERS[t.id],p=t.trailer,S=slip(),easy=ask.easy;
- // On Easy the driver takes it slowly down the ramp.
- const order={drive:ask.drive,steer:ask.steer,easy,slow:easy?smooth(-3,2,S.local(car.x-6*Math.cos(car.theta),car.y-6*Math.sin(car.theta)).u):0};
+ // The driver decides the speed down the ramp, on Easy too: nothing slows her for the water.
+ const order={drive:ask.drive,steer:ask.steer,easy};
  if(!t.hitched)return g.SailingPickup.drive(car,order,{mass:0,ball:0,brake:0,drag:0,force:0},dt);
  const boat=t.lashed?t.heavy*t.share:0,way=Math.cos(car.theta-p.theta),wet=clamp(-p.heave/.8,0,1),borne=smooth(0,.12,t.lift);
  const train={bend:wrap(car.theta-p.theta),mass:T.mass+(t.lashed?t.heavy/G:0),ball:(T.ball*(1-wet*.5)+.055*t.share*t.heavy)*(1-borne),brake:T.brakes*(1-borne),drag:700*wet,

@@ -402,6 +402,22 @@ const DEFAULT_ENV=Object.freeze({speed:5,direction:0,gusts:.20,waves:.35,autoBal
   const MOST=Math.max(WAVE_COMPONENTS.length,SEA.TRAINS.length),blankRows=numbers(MOST*ROW),blankPhases=numbers(MOST*2);
   // Two quays give two images of each.
   const wideRows=numbers(3*MOST*ROW),widePhases=numbers(6*MOST);
+  // A hull asks for hundreds of patches of water in every instant. They are
+  // written over those of an older instant instead of being made anew. An
+  // instant that has lost its patches makes them again when next asked.
+  const shelves=Array.from({length:4},()=>({owner:null,patches:[],used:0}));
+  let turn=0;
+  function sparePatch(prepared){
+    let shelf=prepared.shelf;
+    if(!shelf){
+      shelf=prepared.shelf=shelves[turn=(turn+1)%shelves.length];
+      const old=shelf.owner;
+      if(old)old.patches=old.patch=old.shelf=null;
+      shelf.owner=prepared;shelf.used=0;
+    }
+    return shelf.patches[shelf.used++]??={rows:null,phases:null,end:0,first:0,depth:0,bend:null,x:0,y:0,height:0,dx:0,dy:0,round:0,ix:0,iy:0,
+      short:0,shortX:0,shortY:0,shortRound:0,steepest:0,slip:0,even:null,asked:0,narrow:null,wide:null};
+  }
   // One row per train, the long sea first. Everything but its phase, which
   // belongs to the middle of the patch.
   function waveRows({toBand:band,scale,scaleRate,wind},long,short,longRate,shortRate,depth,longPath,shortPath,around=null){
@@ -451,7 +467,8 @@ const DEFAULT_ENV=Object.freeze({speed:5,direction:0,gusts:.20,waves:.35,autoBal
       train=prepared.open??=waveRows(prepared,1,1,0,0,Infinity,openPath,openPath);
     }
     // Sine and cosine of each train in the middle of the patch.
-    const phases=(around?widePhases:blankPhases).slice(),{rows,terms,end,first,round,shortRound,steepest,slip}=train,bend=band.bend;
+    const patch=sparePatch(prepared),{rows,terms,end,first,round,shortRound,steepest,slip}=train,bend=band.bend;
+    const phases=around?patch.wide??=widePhases.slice():patch.narrow??=blankPhases.slice();
     // From the middle the surface follows its slope there, and no point can
     // stand higher above that than the roundest crest allows.
     let height=0,dx=0,dy=0,sum=0,quarter=0,sumX=0,sumY=0,quarterX=0,quarterY=0,longHeight=0,longX=0,longY=0;
@@ -470,8 +487,11 @@ const DEFAULT_ENV=Object.freeze({speed:5,direction:0,gusts:.20,waves:.35,autoBal
       phases[2*n]=sin;phases[2*n+1]=cos;
       sum+=high;quarter+=far;sumX+=far*kx;sumY+=far*ky;quarterX-=high*kx;quarterY-=high*ky;
     }
-    return {rows,phases,end,first,depth,bend,x,y,height,dx,dy,round,ix,iy,
-      short:height-longHeight,shortX:dx-longX,shortY:dy-longY,shortRound,steepest,slip,even:null,asked:0};
+    patch.rows=rows;patch.phases=phases;patch.end=end;patch.first=first;patch.depth=depth;patch.bend=bend;
+    patch.x=x;patch.y=y;patch.height=height;patch.dx=dx;patch.dy=dy;patch.round=round;patch.ix=ix;patch.iy=iy;
+    patch.short=height-longHeight;patch.shortX=dx-longX;patch.shortY=dy-longY;patch.shortRound=shortRound;
+    patch.steepest=steepest;patch.slip=slip;patch.even=null;patch.asked=0;
+    return patch;
   }
   // The long sea is even over a patch: no train in it is under seven metres.
   // There its trains together make one surface of the fourth degree, however
@@ -2721,6 +2741,10 @@ function startGybe(s,c,wind,limit,lively){
   if(hardBoom){rig.gybeSide=-side;rig.gybeUntil=s.time+2.2;}
  }
  if(s.gybeTarget&&s.boom*s.gybeTarget>Math.min(.8*limit,42*DEG))s.gybeTarget=0;
+ // The helmsman came back up before the boom went over: the wind is on the old
+ // side again, so the crew stops hauling and lets the boom go back out. Without
+ // this the cloth sail was held on the centreline with the sheet all out.
+ if(s.gybeTarget&&s.boom*s.gybeTarget<=0&&awa!=null&&Math.sign(awa)===s.gybeTarget&&Math.abs(awa)<PI-Math.max(sternMargin,10*DEG))s.gybeTarget=0;
  return hardBoom;
 }
 function updateBoom(s,c,sail,env,dt,lively){
