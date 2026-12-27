@@ -395,7 +395,7 @@ Fart med 8 m² på den bedste kurs, på fladt vand:
 | --- | --- |
 | ↑ ↓ | Hal sejlet ind, eller slæk det |
 | ← → | Drej. Sejleren tipper riggen frem for at falde af og bagud for at luffe |
-| Q E | Læn dig mod bagbord eller styrbord |
+| Q E | Læn dig mod bagbord eller styrbord. Væk fra sejlet hænger du lavt og langt ude og står imod et vindstød |
 | Mellemrum T | Pump med sejlet, så længe tasten holdes |
 | W S | Med foil på **Svær**: løft eller sænk brættet med vægten på fødderne. Ellers som ↑ og ↓ |
 | X N | Slip sejlet, så det flagrer frit |
