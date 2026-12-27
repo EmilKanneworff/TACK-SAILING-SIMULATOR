@@ -54,7 +54,9 @@ const ANCHOR={
   // A small folding anchor and a line in a bag, hauled by hand.
   gummi:{mass:2.5,chain:1,rope:24,chainMass:.5,EA:9e3,pull:220,maxDepth:12},
   // As for the Laser: a small folding one, taken along for a stop.
-  skiff:{mass:2.5,chain:2,rope:48,chainMass:.7,EA:2e4,pull:300,maxDepth:18}
+  skiff:{mass:2.5,chain:2,rope:48,chainMass:.7,EA:2e4,pull:300,maxDepth:18},
+  // A forged iron anchor on a walrus-hide rope, hauled in by many hands.
+  longship:{mass:20,chain:3,rope:60,chainMass:1,EA:3e4,pull:2400,maxDepth:24}
 };
 // How fast the line runs, in m/s. By the owner's choice this is a game's pace:
 // a yacht's windlass really makes .3 to .5 m/s, so hauling is seven to ten
@@ -778,13 +780,16 @@ function berthLoad(s,c,g,frame,dt,pull){
 // bulges out to the sides and pushes no harder. The stretch, the LOSS in the
 // skin and that limit, FLAT, are estimates.
 const AIR=101325,FILL=15000,STRETCH=.4,LOSS=.4,FLAT=.68;
+// The skin gives back less on the way out than it took on the way in, so a
+// fender eases a boat off the quay instead of throwing her back.
+const RETURN_LOSS=.6;
 // What the crew can push with to get a fender down in a narrow gap, in newtons.
 const SHOVE=700;
 function fenderForce(f,squeeze,closing){
  const s=clamp(squeeze,0,FLAT);
  if(!s)return 0;
  const pressure=FILL+STRETCH*(AIR+FILL)*((1-s*s)**-1.4-1);
- return pressure*Math.PI/2*f.across*(f.length-f.across/3)*s*(1+LOSS*clamp(closing/.1,-1,1));
+ return pressure*Math.PI/2*f.across*(f.length-f.across/3)*s*(1+(closing>0?LOSS:RETURN_LOSS)*clamp(closing/.1,-1,1));
 }
 // Where they hang: the skin of the hull behind each fender, port side first.
 const hung=new Map();
