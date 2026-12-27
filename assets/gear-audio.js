@@ -114,7 +114,7 @@ function create(ctx,destination){
  function strike(blow,t){
   const force=clamp(Math.sqrt(number(blow.energy)/9000),.05,1);
   for(const name of BLOWS)Bank.load(ctx,name);turn=(turn+1+Math.floor(roll()*3))%BLOWS.length;
-  const weight=clamp(Math.cbrt(number(blow.mass)/9000),.2,1.5),rubber=blow.soft||last?.boat==='rib'||blow.material==='tube'||blow.material==='rubber';
+  const weight=clamp(Math.cbrt(number(blow.mass)/9000),.2,1.5),rubber=blow.soft||last?.boat==='rib'||last?.boat==='gummi'||blow.material==='tube'||blow.material==='rubber';
   // The rig rings, and a buoy is a hollow drum.
   const rig=/^(mast|boom|sprit|arch|windscreen)$/.test(blow.part||''),hollow=blow.material==='plastic'||blow.against==='buoy';
   if(rig)hit(g.clank.gain,.30*force+.03,.002,.09,t);

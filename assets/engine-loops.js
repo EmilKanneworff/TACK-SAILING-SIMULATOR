@@ -38,6 +38,10 @@ const KINDS={
  four:{cylinders:4,steps:[900,1350,2000,2900],bank:[0,1,1,0],weak:.86,seed:5227,attack:9,decay:34,
   pipes:[[52,.034,1],[96,.024,.9],[165,.014,.6],[290,.008,.36],[520,.005,.2]],second:1.05,gas:.16,gasTone:900,uneven:.10,early:.014,
   tones:{.5:-15,1:-13,1.5:-14,2.5:-15,3:-15,4:-3,6:-6,8:-9,10:-13},knock:{at:-9,level:.34,tones:[[820,.0040,.9],[1480,.0026,1],[2500,.0016,.5]]}},
+ // The small outboard: two cylinders that fire one after the other, once each
+ // turn of the crank, so its tone is revolutions / 60. Short, bright pipes.
+ twin:{cylinders:2,steps:[900,1400,2100,3100,4400,6000],bank:[0,1],weak:.85,seed:2207,attack:10,decay:30,
+  pipes:[[128,.016,1],[236,.011,.9],[430,.006,.62],[820,.0035,.36],[1550,.002,.18]],second:1.06,gas:.24,gasTone:1900,uneven:.07,early:.012,tones:{.5:-11,1:-3,1.5:-12,2:-5,2.5:-15,3:-9,4:-11,5:-15,6:-17}},
  // Quick and dry, for the jetski.
  jet:{cylinders:4,steps:[1700,2500,3700,5400,7400],bank:[0,1,1,0],weak:.80,seed:6007,attack:9,decay:32,
   pipes:[[92,.018,1],[180,.012,.9],[340,.007,.62],[650,.004,.36],[1250,.002,.18]],second:1.07,gas:.28,gasTone:2100,uneven:.08,early:.012,tones:{.5:-14,1:-10,1.5:-12,2.5:-13,3:-13,4:-3,6:-5,8:-8,10:-12}}

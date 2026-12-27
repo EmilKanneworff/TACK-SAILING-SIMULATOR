@@ -12,7 +12,9 @@ const RATE=22050;
 const VOICES={
  rib:{engine:'rib',engines:2,full:6300,level:1},
  jetski:{engine:'jet',engines:1,full:8000,level:.92,pump:true},
- mahogni:{engine:'v8',engines:2,full:4800,level:1}
+ mahogni:{engine:'v8',engines:2,full:4800,level:1},
+ // One small twin on the transom of the inflatable, under a hand.
+ gummi:{engine:'twin',engines:1,full:6000,level:.8}
 };
 const clamp=(x,a=0,b=1)=>Math.max(a,Math.min(b,x)),number=x=>Number.isFinite(x)?x:0,mix=(a,b,t)=>a+(b-a)*t;
 const smooth=(a,b,x)=>{x=clamp((x-a)/(b-a));return x*x*(3-2*x);};
