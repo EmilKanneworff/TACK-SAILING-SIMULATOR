@@ -294,6 +294,7 @@
     for(const lamp of f.lamps)lamp.visible=!!m.lights;
     pose(scene,f,s,m);
     f.effects.update(scene,s,dt,env);
+    global.TackExhaust.outboard(scene,s,dt,env,f.engines,.55);
   }
   // Fixed gear, drawn through the shared fittings kit.
   function fittings(kit,metal,scene){
