@@ -4,8 +4,8 @@
 'use strict';
 const CC0='CC0 1.0',BY4='CC BY 4.0',PD='Public domain',SSE='SSE Library (Sunset Editorial)',FS=(user,id)=>'https://freesound.org/people/'+user+'/sounds/'+id+'/';
 B.cite({
- 425862:{by:'Soundholder',title:'Volkswagen Golf II 1.6 Diesel Engine Start Idle Stop Mono',licence:'CC BY 3.0',link:FS('Soundholder',425862)},
- 827860:{by:'Mihacappy',title:'bluehdi_rev_hold',licence:CC0,link:FS('Mihacappy',827860)},
+ 425862:{by:'Soundholder',title:'Diesel car engine start, idle and stop',licence:'CC BY 3.0',link:FS('Soundholder',425862)},
+ 827860:{by:'Mihacappy',title:'Diesel engine rev and hold',licence:CC0,link:FS('Mihacappy',827860)},
  35499:{by:'Bansemer',title:'Diesel motor on Fishing Boat',licence:CC0,link:FS('Bansemer',35499)},
  432508:{by:'holderall',title:'Open header V8 cars idling and revving',licence:CC0,link:FS('holderall',432508)},
  637744:{by:'kyles',title:'outboard motor boat onboard high speed',licence:CC0,link:FS('kyles',637744)},
