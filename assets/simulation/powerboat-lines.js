@@ -143,7 +143,7 @@ function rib(load){
    // Degrees: fully in, end of the trim range, tilted up, and where a good hand
    // sets them to start, to run and to turn. Degrees a second by themselves, and
    // by hand: a tap, held, and tilting. The bracket they swing about.
-   trim:{in:-6,out:14,tilt:62,start:-2,best:5,turn:4,rate:6,hand:[6,18,45],stop:.5,pivot:{x:-4.30,y:.42}},
+   trim:{in:-6,out:14,tilt:72,start:-2,best:5,turn:4,rate:6,hand:[6,18,45],stop:.5,pivot:{x:-4.30,y:.42}},
    positions:[{x:-4.88,y:-.72,z:-.38},{x:-4.88,y:-.72,z:.38}]},
   // Share of the ideal wedge entry, drag of the bottom with wet chines, skin
   // friction with spray, and the wave she makes below planing speed.
@@ -270,9 +270,11 @@ function gummi(){
    // No power trim: a pin in the bracket, and the engine tips up by hand.
    trim:{in:0,out:0,tilt:70,start:0,best:0,turn:0,rate:0,hand:[0,0,0],stop:9,pivot:{x:-1.46,y:.30}},
    positions:[{x:-1.85,y:-.40,z:0}]},
-  // Heavy aft with engine and helmsman: below planing speed she climbs her own
-  // bow wave with the bow ten degrees up, and lies down flat once she planes.
-  bottom:{transom:.42,entry:.70,rail:.06,chineWet:.62,skin:1.20,hump:1.6,bowLag:.6,slowWaves:.024,waves:.034,wavesPast:1.65,pitchDamping:3,rollDamping:4,slamLimit:2,flat:.2,
+  // Heavy aft with engine and helmsman: two seconds after full throttle her bow
+  // stands fourteen degrees up in the hollow of her own wave. Between seven and
+  // ten knots it falls in under two seconds and she runs free, as on film of
+  // 3.8 m inflatables with 20 hp: 15 knots after some eight seconds.
+  bottom:{transom:.42,entry:.70,rail:.06,chineWet:.62,skin:1.20,hump:2.2,humpTo:.75,bowFade:2.5,bowLag:.25,squat:.3,squatX:-1.2,climb:.42,slowWaves:.01,waves:.012,wavesPast:1.65,pitchDamping:3,rollDamping:4,slamLimit:2,flat:.2,
    strake:.30,tubeGrip:.50,tubeRide:.8,turnTrim:.7,turnDrag:.35,turnRoll:.6,turnLimit:.9,turnWet:.2,turnTime:.3,turnHold:.1,yawHold:40,plough:.006,slipFrom:6,slipTo:10,
    centre:{x:-.5,y:-.08,z:0},waterBeam:.85,runOut:.45,fullTo:.8},
   windage:{front:.9,side:1.7,point:{x:-.3,y:.55,z:0}},

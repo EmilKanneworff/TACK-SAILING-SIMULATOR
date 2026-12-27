@@ -327,11 +327,13 @@
     const Kit=global.SailingBoatDetails.Kit,p=scene.model.propulsion.nozzle,trim=new T.Group(),steer=new T.Group(),bucket=new T.Group(),kit=new Kit(T),shell=new Kit(T),wrap=new Kit(T);
     trim.position.set(p.x,p.y,p.z);trim.name='jetski-nozzle';trim.add(steer);
     const ring=(x,r)=>range(0,1,24).slice(0,-1).map(t=>[x,r*Math.sin(t*Math.PI*2),r*Math.cos(t*Math.PI*2)]);
-    wall(kit,ring(.030,.082),ring(-.030,.076),'#4a5154');wall(kit,ring(-.030,.076),ring(-.130,.060),'#4a5154');wall(kit,ring(-.130,.060),ring(-.130,.050),ALLOY);wall(kit,ring(-.130,.050),ring(.020,.066),'#0a0b0c');
+    // A long tapered tube with a bright lip, so it is plain from behind which way
+    // it points: aft and to port when she turns to port.
+    wall(kit,ring(.030,.082),ring(-.030,.078),'#4a5154');wall(kit,ring(-.030,.078),ring(-.270,.054),'#4a5154');wall(kit,ring(-.270,.054),ring(-.270,.044),ALLOY);wall(kit,ring(-.270,.044),ring(.020,.066),'#0a0b0c');
     for(const s of [-1,1]){kit.place(new T.CylinderGeometry(.013,.013,.022,12),ALLOY,0,s*.084,0);soft(kit,-.030,0,s*.084,.070,.034,.014,'#33393b',{r:.005});}
     kit.rod([.05,.03,.110],[-.05,.02,.092],.006,ALLOY,6);
-    // A wide hood on two arms, folded in flat facets.
-    const fold=[[-.030,.108],[-.120,.122],[-.196,.092],[-.224,.030],[-.216,-.040],[-.176,-.092]],row=(k,z,drop)=>fold.map(([x,y])=>[x*k,y*k-drop,z]),cut=[row(.80,-.150,.024),row(1,-.092,0),row(1,0,0),row(1,.092,0),row(.80,.150,.024)];
+    // A hood on two arms, folded in flat facets, longer than it is wide.
+    const fold=[[-.030,.108],[-.168,.122],[-.274,.092],[-.314,.030],[-.302,-.040],[-.246,-.092]],row=(k,z,drop)=>fold.map(([x,y])=>[x*k,y*k-drop,z]),cut=[row(.80,-.128,.024),row(1,-.084,0),row(1,0,0),row(1,.084,0),row(.80,.128,.024)];
     for(let i=0;i<cut.length-1;i++)for(let j=0;j<fold.length-1;j++)wrap.quad(cut[i+1][j],cut[i][j],cut[i][j+1],cut[i+1][j+1],CARBON);
     for(const s of [-1,1]){const edge=[[.026,-.026,.112],[.026,.020,.112],...cut.at(-1)],back=edge.map(q=>[q[0],q[1],(q[2]-.010)*s]);slab(shell,across(s,edge.slice().reverse()),s>0?back.reverse():back,DARK);shell.place(new T.CylinderGeometry(.015,.015,.022,12),ALLOY,.004,0,s*.116,Math.PI/2);}
     bucket.add(shell.build(mats.shell),weave(T,wrap.build(mats.hood)));steer.add(kit.build(mats.paint),bucket);scene.hull.add(trim);return {trim,steer,bucket};
@@ -421,7 +423,7 @@
     scene.buildSailor();const person=scene.person;scene.helmPerson=person;if(person.cap)dress(T,person);
     const lamps=[['#3dff8b',1],['#ff4030',-1]].map(([color,side])=>{const mesh=scene.mesh(new T.SphereGeometry(.014,8,6),new T.MeshBasicMaterial({color}),scene.hull);mesh.position.set(1.02,.572,side*.258);mesh.visible=false;return mesh;});
     const effects=new global.TackFastWater(scene);
-    scene.craft={loose:{D,gloss,carbon,mats},bars:bar,jet,meter,lamps,person,ride:new Ride(),rider:new global.TackJetRider(),effects,helm:null,time:null,trim:null,bucket:null,top:1.0,seat:null,off:null,hand:[new T.Vector3(),new T.Vector3()],along:[P3(0,0,1),P3(0,0,-1)],grips:grips(scene,lamps),detach:()=>effects.dispose()};
+    scene.craft={loose:{D,gloss,carbon,mats},bars:bar,jet,meter,lamps,person,ride:new Ride(),rider:new global.TackJetRider(),effects,helm:null,time:null,trim:null,bucket:null,top:1.0,seat:null,off:null,hand:[new T.Vector3(),new T.Vector3()],along:[P3(0,0,1),P3(0,0,-1)],grips:grips(scene,lamps),lit:{motor:[jet.trim],bridge:[bar.turn]},detach:()=>effects.dispose()};
     scene.boatRoot.userData.ferry=scene.craft;
   }
   // Where to take hold of her when a part is pressed. See part-grips.js.
