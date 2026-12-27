@@ -38,7 +38,7 @@ function create(ctx,out,{noise,breeze=out}){
  const air=lane('bandpass',440,.55,breeze),flap=lane('lowpass',170,1),boom=lane('lowpass',240,1),taut=lane('bandpass',430,6),pawl=lane('bandpass',2900,2.4);
  const wires=[lane('bandpass',300,11,breeze),lane('bandpass',440,13,breeze)],wind=new Bed(ctx,'vind',breeze),stays=new Bed(ctx,'rig',out),cloth=new Bed(ctx,'dug',out);
  const k={air:new Knob(air.level.gain,0,.02),tone:new Knob(air.tone,undefined,.02),flap:new Knob(flap.level.gain,0,.03),boom:new Knob(boom.level.gain,0),taut:new Knob(taut.level.gain,0,.02),howl:wires.map(w=>new Knob(w.level.gain,0,.03)),note:wires.map(w=>new Knob(w.tone,undefined,.008))};
- const roll=Bank.dice(9203);let at=0,boat=null,sheet=null,teeth=0,gybe=0,snatch=0,strain=0,creaked=-9,last=-1,tapAt=0,mast=null,calls=0,heard=null,pulled=0;
+ const roll=Bank.dice(9203);let at=0,last_=-1,heardRustle=0,audible=false,boat=null,sheet=null,teeth=0,gybe=0,snatch=0,strain=0,creaked=-9,last=-1,tapAt=0,mast=null,calls=0,heard=null,pulled=0;
  // One sail. `turn` counts how often its cloth has swung over.
  const sail=late=>({late,turn:null,slack:0});let main=sail(0),top=sail(0),jib=sail(1.9),light=sail(.7);
  const crack=(force,rate)=>Bank.shot(ctx,CRACKS[roll()<.5?0:1],out,{gain:force*mix(.8,1.1,roll()),rate:rate*mix(.93,1.08,roll()),pan:mix(-.2,.2,roll())});
@@ -49,6 +49,34 @@ function create(ctx,out,{noise,breeze=out}){
   if(q.side*(way-q.end)>0)q.end=way;
   else if(Math.abs(way-q.end)>.05){const far=Math.abs(q.end-q.from);q.from=q.end;q.end=way;q.side=-q.side;return far;}
   return 0;
+ }
+ // A sail of real cloth is heard as it moves. Every node's speed across the
+ // sail is followed from step to step; where a fold snaps through, its speed
+ // turns over hard. The cloth's mass times that change squared, summed over the
+ // sail, is the snap's strength. A slap is heard at each peak of it, at the step
+ // the picture shows it, as hard as it is, and a big one cracks as well. In
+ // between, the cloth rustles only as fast as it actually moves.
+ function snaps(q,t,time,r,big){
+  const W=global.SailingCloth.WIDE,rows=t.area.length,N=t.x.length,si=Math.sin(t.boom),co=Math.cos(t.boom),h=time-(q.time??-1);
+  if(!q.d||q.d.length!==N||!(h>1e-4&&h<.12)){q.d=new Float64Array(N);q.v=new Float64Array(N);q.ready=0;q.e=[0,0];}
+  q.time=time;let energy=0,turn=0,moving=0,area=0;
+  for(let k=0;k<N;k++){
+   const l=Math.min(k-k%W,rows*W),j=Math.min(rows-1,(k/W)|0),d=(t.x[k]-t.x[l])*si+(t.z[k]-t.z[l])*co,v=(d-q.d[k])/h,a=t.area[j]/W;q.d[k]=d;
+   if(q.ready>1){const was=q.v[k],dv=Math.abs(v-was);moving+=a*Math.abs(v);area+=a;if(was*v<0&&dv>.3){energy+=a*dv*dv;turn=Math.max(turn,dv);}}
+   q.v[k]=v;
+  }
+  if(q.ready<3){q.ready++;return 0;}
+  // The step before was a peak: louder than the one before it and this one.
+  const [before,last]=q.e;q.e=[last,energy];
+  if(last>.08&&last>=before&&last>energy&&time-(q.at??-9)>.06){
+   q.at=time;const hit=before*.5+last+energy*.5,force=r.flap*clamp(.10+.22*Math.log10(1+hit*6),0,1.15);
+   let n=Math.floor(roll()*FLAPS.length);if(n===last_)n=(n+1+Math.floor(roll()*3))%FLAPS.length;last_=n;
+   for(const name of [...FLAPS,...CRACKS])Bank.load(ctx,name);
+   Bank.shot(ctx,FLAPS[n],out,{gain:force,rate:r.pitch*big*mix(.92,1.08,roll())*(1+.04*clamp(q.spd??0,0,4)),pan:mix(-.18,.18,roll())});
+   if(hit>2.5)crack(r.flap*clamp(.25+.2*Math.log10(hit/2.5+1)*3,0,1.1),r.pitch*big);
+  }
+  q.spd=turn;
+  return area?moving/area:0;
  }
  function flog(q,swing,loose,phase,press,r,big,dt,net,row){
   const turn=net?0:Math.floor((phase+q.late)/Math.PI),far=net?swung(q,net,row):0;
@@ -69,9 +97,18 @@ function create(ctx,out,{noise,breeze=out}){
  }
  return {
   // The hardest pull in the sheet since last time.
-  feel(s){const net=global.SailingCloth?.of(s);if(net&&net.strain>pulled)pulled=net.strain;},
+  // Every frame: the cloth is followed here, so no snap falls between two updates.
+  feel(s){
+   const net=global.SailingCloth?.of(s);if(net&&net.strain>pulled)pulled=net.strain;
+   const r=RIGS[s.boatId];if(!net||!r||!s.rig){heardRustle=0;return;}
+   if(boat!==s.boatId){boat=s.boatId;main=sail(0);top=sail(0);jib=sail(1.9);light=sail(.7);sheet=s.sheet;teeth=0;gybe=9;strain=9;}
+   if(s.capsized||s.recovering||!audible){main.d=null;jib.d=null;heardRustle=0;return;}
+   let rustle=snaps(main,net,number(s.time),r,1);if(net.jib&&!net.jib.away)rustle=Math.max(rustle,snaps(jib,net.jib,number(s.time),r,1.12));
+   heardRustle=rustle;
+  },
   // `winch`: 1 while a sailor turns the one for the jib.
   update(s,on,winch=0){
+   audible=!!on&&!!RIGS[s.boatId];
    const t=ctx.currentTime,pull=pulled;pulled=0;if(!on){k.air.to(0,.1,t);k.flap.to(0,.05,t);k.taut.to(0,.05,t);for(const b of [wind,stays,cloth])b.to(0,1,.1,t);for(const h of k.howl)h.to(0,.1,t);sheet=s.sheet;return;}
    const dt=clamp(t-at,0,.2);at=t;const aws=number(s.wind?.aws),r=RIGS[s.boatId],rig=s.rig,phase=number(rig?.flutterPhase);
    if(boat!==s.boatId){boat=s.boatId;main=sail(0);top=sail(0);jib=sail(1.9);light=sail(.7);sheet=s.sheet;teeth=0;gybe=9;strain=9;}
@@ -88,10 +125,14 @@ function create(ctx,out,{noise,breeze=out}){
    const press=smooth(2,12,aws),down=s.capsized||s.recovering;
    const mainLoose=(number(rig.mainDraftLoose)+number(rig.midDraftLoose)+number(rig.headDraftLoose))/3,sp=s.spinnaker,spin=number(sp?.flutter)*.5;
    const net=global.SailingCloth?.of(s),a=number(rig.flutter),b=s.sail?.jib?number(rig.jibFlutter):0;
-   if(!down){flog(main,a,mainLoose,phase,press,r,1,dt,net,4);if(net)flog(top,a,0,phase,press,r,1.10,dt,net,9);if(s.sail?.jib)flog(jib,b,number(rig.jibDraftLoose),phase,press,r,1.12,dt);if(sp)flog(light,spin,0,phase,press,r,.86,dt);}
+   const rustle=heardRustle;
+   if(!down&&net){flog(main,0,mainLoose,phase,press,r,1,dt);if(!net.jib&&s.sail?.jib)flog(jib,b,number(rig.jibDraftLoose),phase,press,r,1.12,dt);if(sp)flog(light,spin,0,phase,press,r,.86,dt);}
+   else if(!down){flog(main,a,mainLoose,phase,press,r,1,dt);if(s.sail?.jib)flog(jib,b,number(rig.jibDraftLoose),phase,press,r,1.12,dt);if(sp)flog(light,spin,0,phase,press,r,.86,dt);}
    const loose=Math.max(mainLoose,number(rig.jibDraftLoose)),swing=Math.max(a,b,spin),beat=net?clamp(.35+.65*net.beat/(net.beat+900),0,1):.5+.5*Math.abs(Math.sin(phase));
-   cloth.to(down?0:1.25*r.flap*(.75*clamp(swing/.05,0,1.5)+.25*loose*number(rig.rippleWind)*press)*beat,r.pitch*mix(.92,1.12,clamp(aws/18)),.05,t);
-   k.flap.to(down?0:net?.13*clamp(net.beat/2000,0,1.1):.8*Math.max(a,b,spin*.64,.052*loose*number(rig.rippleWind))*beat,.048,t);
+   // Cloth: the rustle is the cloth's own speed across the sail, nothing else.
+   if(net)cloth.to(down?0:.9*r.flap*smooth(.15,1.6,rustle),r.pitch*mix(.92,1.12,clamp(aws/18)),.05,t);
+   else cloth.to(down?0:1.25*r.flap*(.75*clamp(swing/.05,0,1.5)+.25*loose*number(rig.rippleWind)*press)*beat,r.pitch*mix(.92,1.12,clamp(aws/18)),.05,t);
+   k.flap.to(down?0:net?.10*smooth(.15,1.6,rustle):.8*Math.max(a,b,spin*.64,.052*loose*number(rig.rippleWind))*beat,.048,t);
    k.taut.to(net&&!down?.22*clamp(pull/2500):0,.03,t);
    // The boom fetches up on the other side, and the light sail opens with a bang.
    const hit=number(rig.gybeImpact);if(hit>gybe+.06){k.boom.hit(.75*hit,.006,.09,t);for(const name of CRACKS)Bank.load(ctx,name);crack(.9*hit*(.35+.65*press),r.pitch);}gybe=hit;
