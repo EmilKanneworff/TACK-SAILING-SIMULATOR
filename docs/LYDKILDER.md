@@ -90,8 +90,8 @@ CC BY kræver, at ophavsmanden nævnes. Det sker her og i spillet.
 
 | Ophavsmand | Titel | Licens |
 |---|---|---|
-| Soundholder | [Volkswagen Golf II 1.6 Diesel Engine Start Idle Stop Mono](https://freesound.org/people/Soundholder/sounds/425862/) | [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/) |
-| Mihacappy | [bluehdi_rev_hold](https://freesound.org/people/Mihacappy/sounds/827860/) | CC0 1.0 |
+| Soundholder | [Volkswagen Golf II 1.6 Diesel Engine Start Idle Stop Mono](https://freesound.org/people/Soundholder/sounds/425862/), i spillet kaldt "Diesel car engine start, idle and stop" | [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/) |
+| Mihacappy | [bluehdi_rev_hold](https://freesound.org/people/Mihacappy/sounds/827860/), i spillet kaldt "Diesel engine rev and hold" | CC0 1.0 |
 | Bansemer | [Diesel motor on Fishing Boat](https://freesound.org/people/Bansemer/sounds/35499/) | CC0 1.0 |
 | holderall | [Open header V8 cars idling and revving](https://freesound.org/people/holderall/sounds/432508/) | CC0 1.0 |
 | kyles | [outboard motor boat onboard high speed](https://freesound.org/people/kyles/sounds/637744/) | CC0 1.0 |
