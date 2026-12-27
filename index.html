@@ -2379,7 +2379,11 @@ class SailingScene {
         float facing=smoothstep(.02,.34,dot(normalize(eye.xz+1e-4),-seaSlope));
         crest=max(crest,raised*(.30+.70*facing));
         body+=(nearColor*vec3(.09,.105,.075)*backlit+vec3(.010,.026,.016))*crest*sunStrength*(.4+.6*max(0.,1.-eye.y));
-        float roughness=.045+.30*rough+.033*disturbed+.09*smoothstep(16.,98.,distanceToEye);
+        // In still air, as in a sheltered harbour, there are no ripples to break the sun
+        // up: it mirrors as one small bright patch, and nothing sparkles. From a light
+        // breeze up the ripples come and the water is as before.
+        float stillAir=1.-smoothstep(.6,3.5,air.z);
+        float roughness=(.045+.033*disturbed)*mix(1.,.18,stillAir)+.30*rough+.09*smoothstep(16.,98.,distanceToEye)*mix(1.,.35,stillAir);
         // Where the ripples are drawn, each facet mirrors the sun sharply.
         roughness*=mix(.55,1.,smoothstep(8.,45.,distanceToEye));
         // A smooth wavelet does not flash as one sheet: ripples a finger wide
@@ -2394,7 +2398,7 @@ class SailingScene {
         if(brightest>3.){
           // Up close the ripples themselves make the sparks.
           float apart=sqrt(length(dFdx(vWorld.xz))*length(dFdy(vWorld.xz)));
-          glint*=mix(1.,sparks(vWorld.xz,apart),smoothstep(3.,22.,distanceToEye)*.85);
+          glint*=mix(1.,sparks(vWorld.xz,apart),smoothstep(3.,22.,distanceToEye)*.85*(1.-stillAir));
         }
         // Facets below the horizon see other water, not sky.
         vec3 color=seen(body,reflection,reflectance,finest)*gustShade+glint;
