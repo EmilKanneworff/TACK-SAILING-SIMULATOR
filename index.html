@@ -5026,7 +5026,7 @@ class SailingScene {
   }
   buildEffects(){
     const T=this.T;
-    this.wakeGeometry=this.foamRibbonGeometry(220,5,7);
+    this.wakeGeometry=this.foamRibbonGeometry(220,7,7);
     const material=new T.ShaderMaterial({transparent:true,depthWrite:false,side:T.DoubleSide,forceSinglePass:true,
       uniforms:{...this.waterUniforms,color:{value:new T.Color('#dcefe9')},density:{value:.00013},light:{value:1},foamPattern:{value:this.hullWater.texture}},
       vertexShader:`uniform float time,sea;uniform mat4 hullInverse;uniform vec4 hullBounds;uniform float hullSize;attribute float alpha,across,fresh;attribute vec2 pattern,lane;varying vec2 foamAt,laneAt;varying float edge,opacity,airBubbles,distanceToEye;varying vec3 foamWorld;

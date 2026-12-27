@@ -5,6 +5,10 @@ const limit=(x,a=0,b=1)=>Math.max(a,Math.min(b,x));
 const smooth=(a,b,x)=>{const t=limit((x-a)/(b-a));return t*t*(3-2*t);};
 const mix=(a,b,t)=>a+(b-a)*t;
 const MAX_WAVES=34,MAX_WINDOWS=12;
+// Where along the hull (share of her length from the middle) a sideways slide
+// is felt, from how fast (m/s) it starts to show and is at its full, and the
+// share of the head v²/2g that stands up against the side (estimates).
+const SHOVE_STATIONS=[-.44,-.25,.30],SHOVE_FROM=.45,SHOVE_FULL=2.2,SHOVE_HEAD=.8;
 // Heights of the wet edge kept along each side, and how fast it dries.
 const WET_STATIONS=8,WET_SECONDS=5;
 const G=9.81,CUSP_COS=Math.sqrt(2/3),PATH_STEP=.15,PATH_SECONDS=40;
@@ -560,6 +564,31 @@ class HullWater {
         const band=limit(hit.depth*.56+shoulder.impact*.11+.014,0,.16);
         fx.films[film]=Math.max(fx.films[film],band);
       }
+      // A hull that slides sideways in a hard turn shoves the water on the side
+      // it moves toward: the stern swings out fastest. The water heaps up in
+      // front of that side, most of the head v²/2g, as high as the
+      // draft allows, and is torn white along the waterline.
+      if(!actor.isCat&&!actor.isFoiler&&!model.sailboard&&wetHull>.3){
+        const draft=Math.max(.05,model.draft??model.hullDepth*.55);
+        for(const side of [-1,1]){
+          let most=null,push=0;
+          const outX=side*rx,outY=side*ry;
+          for(let k=0;k<SHOVE_STATIONS.length;k++){
+            const at=SHOVE_STATIONS[k]*model.length,z=side*actor.halfBeamAt(at)*.72,hit=probe(at,offset+z,actor.bottomAt(at,z));
+            const out=hit.depth>-.05?side*(hit.relativeX*rx+hit.relativeY*ry):0;
+            if(out>push){push=out;most=hit;}
+          }
+          const key='shove'+index+side,target=most?smooth(SHOVE_FROM,SHOVE_FULL,push):0;
+          const strength=fx.strengths[key]=mix(fx.strengths[key]??0,target,1-Math.exp(-dt/.35));
+          // Where the side is shoved hardest it tears the water white along it.
+          this.track(fx,key,most&&strength>.04&&(makingWake||push>SHOVE_FULL*.5)?{...most,...flow(most),x:most.x+outX*beam*.06,y:most.y+outY*beam*.06}:null,
+            {spacing:profile.spacing,width:beam*.34+.8*Math.min(SHOVE_HEAD*push*push/(2*G),.6*draft),life:profile.life*.55,strength,wakeSide:side},s);
+          if(strength<.02||!most)continue;
+          const height=Math.min(SHOVE_HEAD*push*push/(2*G),.6*draft)*strength,reach=limit(.6+.8*push,1,beam*1.2);
+          fx.packets.push({...most,x:most.x+outX*(.5*reach+beam*.06),y:most.y+outY*(.5*reach+beam*.06),dirX:outX,dirY:outY,
+            amplitude:height,len:reach,width:Math.max(1.5,model.length*.34),phase:0,heap:true,shove:true});
+        }
+      }
       const aft=shoulders.filter((_,i)=>i%2===1).reduce((a,b)=>a.depth>=b.depth?a:b);
       const belly=actor.isFoiler?append('belly'+index,'side',middle,0,.17,wetHull):null;
       const trackContact=stern.depth>-.065?stern:belly&&aft.depth<-.055?belly:aft;
@@ -718,6 +747,8 @@ class HullWater {
   foamPaths(fx){
     const keys=fx.actor.isCat?['h0','h1']:['sternPort','sternStarboard'];
     for(const key of ['bowPort','bowStarboard','lee'])if(fx.tracks[key]?.length)keys.push(key);
+    // The water a side shoves white in a hard turn.
+    for(const key in fx.tracks)if(key.startsWith('shove')&&fx.tracks[key].length)keys.push(key);
     return keys.map(key=>({track:fx.tracks[key]||[],head:fx.previous[key]}));
   }
 
@@ -763,7 +794,11 @@ class HullWater {
     const inView=nearby.filter(([,fx])=>fx.local||Math.hypot(fx.x-camera.position.x,fx.y+camera.position.z)<=36);
     const light=(this.scene.graphicsProfile?.waterSegments||144)<120;
     for(const [,fx] of inView){
-      for(const p of fx.packets.slice(0,fx.local?(fx.actor.isCat?6:4):1))push(p,0,0,p.heap?.0001:0);
+      {
+        // Her own crests first, then the water she shoves aside in a slide.
+        const own=fx.packets.filter(p=>!p.shove).slice(0,fx.local?(fx.actor.isCat?6:4):1);
+        for(const p of fx.local?[...own,...fx.packets.filter(p=>p.shove)]:own)push(p,0,0,p.heap?.0001:0);
+      }
       this.wakeWaves(fx,s.time,s,push,!fx.local?{along:1,arms:1}:light?{along:fx.actor.isCat?2:4,arms:fx.actor.isCat?2:3,inner:1}:{along:fx.actor.isCat?3:5,arms:fx.actor.isCat?3:4,inner:2});
       for(const p of fx.windows){
         if(windows===MAX_WINDOWS||camera.position.y>=47)break;
