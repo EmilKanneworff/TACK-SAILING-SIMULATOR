@@ -372,7 +372,8 @@ and application hashes so results can be matched to this deliverable.
 .sailing-dock{left:50%;width:min(1120px,calc(100% - 2 * (var(--rail-width) + 25px)));padding:6px 15px;gap:12px}
 .sailing-dock .control-hint{display:none}
 .sailing-dock .compact-wind svg{width:48px;height:48px}
-.coach,.toast{bottom:var(--notice-bottom,147px)!important;overflow-wrap:anywhere;pointer-events:none}
+#hud .coach,#hud .toast{bottom:var(--notice-bottom,147px)!important;overflow-wrap:anywhere;pointer-events:none}
+@media(min-width:851px){#hud .coach,#hud .toast{max-width:min(570px,calc(100vw - 180px))}}
 #graphicsStatus{position:fixed;inset:0;z-index:70;display:grid;place-items:center;pointer-events:none}
 #graphicsStatus[hidden]{display:none}
 #graphicsStatus span{max-width:90vw;padding:.7em 1em;text-align:center;border-radius:12px;background:#102c37;color:#f3f9f8}
@@ -551,7 +552,7 @@ body:not(.craft-mode) .craft-help,.craft-mode #help .modal>:not(.close,.craft-he
       <span><small class="dock-label">Kurs</small><strong id="compactHeading">075°</strong></span>
     </button>
     <div class="sailing-readings">
-      <span title="Den orange pil viser vinklen på den vind, sejlet mærker. BB er bagbord, SB er styrbord.">Relativ vind <b id="dockAwa">—</b></span>
+      <span title="Den orange pil viser vinklen på den vind, sejlet mærker, og tallet dens styrke med bådens egen fart regnet med. BB er bagbord, SB er styrbord.">Relativ vind <b id="dockAwa">—</b></span>
       <span id="dockProgress"><span id="progressLabel">Krængning</span> <b id="progressReading">—</b></span>
     </div>
     <button id="dockMore" type="button" aria-controls="sailingDock" aria-expanded="false">Mere</button>
@@ -1653,7 +1654,7 @@ const GRAPHICS_PROFILES={
   // Chosen by hand only. Auto stops at high.
   ultra:{waterSegments:240,waterFade:[330,620],waterOptics:[260,560],waterDetail:1.1,pixelRatio:2,pixelBudget:5_200_000,scale:1,
     detailRanges:[240,700,2400],fixtureRange:320,shadows:true,reflectionSize:1024,reflectionInterval:.016,shoreFoam:true,birds:true,ambientFoam:true,rainDrops:1100},
-  high:{waterSegments:144,waterFade:[245,460],waterOptics:[185,410],waterDetail:1,pixelRatio:1.5,pixelBudget:1_700_000,scale:1,
+  high:{waterSegments:144,waterFade:[245,460],waterOptics:[185,410],waterDetail:1,pixelRatio:1.5,pixelBudget:1_700_000,sharp:{pixelRatio:1.8,pixelBudget:2_800_000},scale:1,
     detailRanges:[80,250,700],fixtureRange:120,shadows:true,reflectionSize:448,reflectionInterval:.050,shoreFoam:true,birds:true,ambientFoam:true,rainDrops:520},
   balanced:{waterSegments:120,waterFade:[205,355],waterOptics:[135,300],waterDetail:.85,waterSharp:4,pixelRatio:1.4,pixelBudget:1_100_000,scale:.84,
     detailRanges:[70,195,480],fixtureRange:90,shadows:false,reflectionSize:288,reflectionInterval:.092,shoreFoam:true,birds:false,ambientFoam:true,rainDrops:260},
@@ -6193,7 +6194,8 @@ class SailingScene {
       this.crewDetail=profile!==GRAPHICS_PROFILES.minimum;
       this.sky.scale.setScalar(5);
       this.renderer.shadowMap.enabled=profile.shadows;
-      this.ultra.set(id==='ultra');this.sharpSky.set(id);
+      if(this.landscape)(this.landscape.fineWood||={value:0}).value=id==='high'||id==='ultra'?1:0;
+      this.ultra.set(id==='ultra',id==='high');this.sharpSky.set(id);
       const filmed=id==='ultra'&&global.SailingFilm.available(this.renderer);
       if(!filmed){this.film?.dispose();this.film=null;}else this.film??=new global.SailingFilm(this.T,this.renderer);
       // A screen shows a glint as white at most. The film holds it as it is.
@@ -6211,11 +6213,17 @@ class SailingScene {
     }
     if(changed||this.renderScale!==renderScale){this.renderScale=renderScale;this.updatePixelBudget();}
   }
+  // The extra sharpness of High. Auto takes it away before anything else.
+  setSharp(on){
+    if(on===(this.sharp!==false))return;
+    this.sharp=on;if(this.graphicsProfile)this.updatePixelBudget();
+  }
   updatePixelBudget(){
     const profile=this.graphicsProfile;
     const width=this.canvas.clientWidth||global.innerWidth,height=this.canvas.clientHeight||global.innerHeight;
-    const native=Math.min(global.devicePixelRatio||1,profile.pixelRatio)*(this.renderScale??profile.scale);
-    const ratio=Math.min(native,Math.sqrt(profile.pixelBudget/(width*height)));
+    const {pixelRatio,pixelBudget}=profile.sharp&&this.sharp!==false?profile.sharp:profile;
+    const native=Math.min(global.devicePixelRatio||1,pixelRatio)*(this.renderScale??profile.scale);
+    const ratio=Math.min(native,Math.sqrt(pixelBudget/(width*height)));
     if(Math.abs(this.renderer.getPixelRatio()-ratio)>.001)this.renderer.setPixelRatio(ratio);
   }
   updateRudderDebug(s,env,enabled){
@@ -6482,6 +6490,24 @@ const autoLevel=new TackPerformance.AutoLevel(personal.autoLevel??{tier:autoStar
 let effectiveQuality=quality==='auto'?autoLevel.tier:quality;
 let acc=0,lastFrame=0,lastUi=0,fps=60,toastTime=0,coursePauseAt=null;
 let speedReadout=null,slimDock=null,keyLine=null;
+// One place for every message: just over whatever stands at the bottom of the
+// screen in this stage of the dock, and low down when nothing does.
+const atBottom=new Set();let layoutLater=()=>{};
+function placeNotices(){
+  let top=0;
+  for(const box of atBottom){
+    const r=box.getBoundingClientRect();
+    // The pickup's small bar at the helm and a card by the pointer stand higher up.
+    if(r.height&&!box.hidden&&!box.classList.contains('aboard')&&r.bottom>innerHeight*.75)top=Math.max(top,Math.ceil(innerHeight-r.top));
+  }
+  const at=top?top+8+'px':'calc(10px + env(safe-area-inset-bottom,0px))',vars=document.documentElement.style;
+  if(vars.getPropertyValue('--notice-bottom')!==at)vars.setProperty('--notice-bottom',at);
+}
+// Each box that can stand at the bottom tells when it comes, goes or grows.
+function standsAtBottom(box){
+  if(!box||atBottom.has(box))return;atBottom.add(box);
+  if(globalThis.ResizeObserver)new ResizeObserver(()=>layoutLater()).observe(box);
+}
 // The owner chose C for the key line and named sheet buttons (27 December);
 // ?taster=a|b and ?skoede=1|3 still show the other looks.
 const asked=new URLSearchParams(location.search),sheetLook=asked.get('skoede')||'2';
@@ -7532,7 +7558,8 @@ function bind(){
     const narrow=slimDock?.root.getBoundingClientRect();
     const footer=Math.max(0,...[dock,narrow].map(box=>box?.height?Math.ceil(innerHeight-box.top):0));
     const vars=document.documentElement.style;
-    const values=[['--footer-height',footer],['--notice-bottom',footer+8]];
+    const values=[['--footer-height',footer]];
+    placeNotices();
     // The menu keeps its place in a small window when the dock is put away.
     if(!dockStage)values.push(['--rail-floor',footer]);
     for(const [name,size] of values){
@@ -7566,6 +7593,8 @@ function bind(){
     const observer=new ResizeObserver(entries=>{measureDock();if(entries.some(e=>e.target!==$('touchHelm')))scheduleLayout();});
     for(const box of [$('sailingDock'),rail,$('touchHelm')])observer.observe(box);
   }
+  layoutLater=scheduleLayout;
+  standsAtBottom($('sailingDock'));
   window.addEventListener('resize',scheduleLayout);
   touchLayout.addEventListener('change',()=>{scheduleLayout();});
   window.visualViewport?.addEventListener('resize',()=>{
@@ -7727,6 +7756,7 @@ function bind(){
   slimDock=new globalThis.TackSlimDock();$('hud').append(slimDock.root);
   keyLine=new globalThis.TackKeyLine(gear,asked.get('taster'));$('hud').append(keyLine.root,keyLine.pop);
   document.body.classList.toggle('key-slim-line',keyLine.mode!=='b');
+  standsAtBottom(slimDock.root);standsAtBottom(keyLine.root);
   const toggleDock=()=>{
     dockStage=(dockStage+1)%3;
     const slim=dockStage===1,away=dockStage===2,name=['Gør bjælken smal','Skjul bjælken','Vis bjælken'][dockStage];
@@ -8038,7 +8068,7 @@ function updateRenderBudget(seconds,active){
   fps=autoLevel.fps;
   if(choose&&autoLevel.step!==before){
     effectiveQuality=autoLevel.tier;cpuDetail=autoLevel.detail;
-    personal.autoLevel={tier:autoLevel.tier,detail:autoLevel.detail};savePreferences();
+    personal.autoLevel={tier:autoLevel.tier,detail:autoLevel.detail,...(!autoLevel.sharp&&{sharp:false})};savePreferences();
   }
   if(personal.meter)showMeter();
 }
@@ -8099,7 +8129,7 @@ function frame(now){
     if(multiplayer){render.x+=networkView.x;render.y+=networkView.y;render.theta+=networkView.theta;}
     const weather=liveEnv();
     const auto=quality==='auto'&&active,renderStart=auto?performance.now():0;
-    world.setGraphicsProfile(effectiveQuality);world.setCpuDetail(cpuDetail);
+    world.setSharp(quality!=='auto'||autoLevel.sharp);world.setGraphicsProfile(effectiveQuality);world.setCpuDetail(cpuDetail);
     globalThis.FriVindLobby?.render(renderDt);
     launch.draw(world,render);
     if(debug||showShapes||shapesOn)TackContactView.update(world,[render,...(fleet?.mapBoats()||[])],shapesOn=debug||showShapes);
@@ -8709,11 +8739,12 @@ function updateSlimDock(ins,heelText){
   const text=id=>$(id).textContent,g=state.gear?.engine,sail=!isFerry();
   const power=isFerry()?state.motor?.order:g?.order;
   slimDock.update({speed:text('speed')+' knob',wind:ins.tws>=.05?fmt(ins.tws).replace('.',',')+' m/s':'Stille',heading:text('compactHeading'),
-    apparent:Number.isFinite(ins.awa)?windAngleText(ins.awa,true):null,heel:[text('progressReading')||heelText,text('progressLabel')],
+    apparent:Number.isFinite(ins.awa)?windAngleText(ins.awa,true)+(ins.aws>=.05?' · '+fmt(ins.aws).replace('.',',')+' m/s':''):null,heel:[text('progressReading')||heelText,text('progressLabel')],
     work:bridge?.work??(!sail||g?[!power?'Neutral':(power>0?'Frem ':'Bak ')+Math.round(100*Math.abs(power))+' %','Motor']:[text('sheetValue'),'Skøde'])});
 }
 function updateSailingReadings(ins,heelText,now){
-  setText($('dockAwa'),windAngleText(ins.awa,true));
+  // The wind the sail feels: its angle, and how hard it blows with the boat's own speed in it.
+  setText($('dockAwa'),windAngleText(ins.awa,true)+(Number.isFinite(ins.aws)&&ins.aws>=.05?' · '+fmt(ins.aws).replace('.',',')+' m/s':''));
   const progress=$('dockProgress');
   let label='Krængning',reading=heelText,help='BB er bagbord, SB er styrbord.',early=false;
   if(course.phase==='countdown'){
@@ -8898,6 +8929,8 @@ try{
     restart:()=>start('free'),camera:()=>{lastRenderAt=0;updateUI();},wanted:()=>!waveTrial&&!windTrial&&personal.launch!=='water'&&personal.launch,
     lever:()=>!!bridge.order.throttle,neutral:()=>bridge.now.neutral?.(),kept:key=>personal[key],keep:(key,value)=>{personal[key]=value;savePreferences();updateUI();},
     choose:value=>{personal.launch=value;savePreferences();syncSettings();}});
+  // The pickup's bar, and the cards of the gear, stand at the bottom too.
+  standsAtBottom(launch.box);standsAtBottom($('gearFold'));
   surf=new globalThis.TackWindsurfChoice({saved:personal.surf,wind:()=>env.speed,toast,store:kit=>{personal.surf=kit;savePreferences();},
     still:()=>!started||state?.boatId!=='windsurfer'||Math.hypot(state.vx-(state.waterX||0),state.vy-(state.waterY||0))<1.6});
   reset();world=new SailingScene(THREE,$('sea'),P,effectiveQuality,{boatId:state.boatId});
@@ -9031,7 +9064,7 @@ try{
       mode:[mode,paused?'pause':'',started?'':'startskærm',graphicsUnavailable?'uden grafikkort':'',launch?.on?'søsætning':''].filter(Boolean).join(', '),
       speed:+Math.hypot(s.vx,s.vy).toFixed(1),heel:+(+s.heel||0).toFixed(2),camera:cameraMode,debt:+acc.toFixed(2)};
   });
-  window.SAILING_GAME={get state(){return state;},standings:raceStandings,get env(){return env;},get course(){return course;},get scene(){return world;},get map(){return raceMap;},get previewMap(){return previewMap;},get startLocationMap(){return startLocationMap;},get track(){return track;},get networkView(){return {...networkView};},get simulationDebt(){return acc;},get performanceBudget(){return {fps,tier:effectiveQuality,cpuDetail,load:autoLevel.load,gpuMs:world.gpuMs};},get steeringDiagnostics(){return {step:state.forces?.steering??null,network:lastNetworkCorrection};},get sheetDiagnostics(){return sheetDiagnostics();},get seaDiagnostics(){return seaDiagnostics();},measureSeaAtBoat(){return seaDiagnostics(true);},get paused(){return paused||modalPaused;},selfTests};
+  window.SAILING_GAME={get state(){return state;},standings:raceStandings,get env(){return env;},get course(){return course;},get scene(){return world;},get map(){return raceMap;},get previewMap(){return previewMap;},get startLocationMap(){return startLocationMap;},get track(){return track;},get networkView(){return {...networkView};},get simulationDebt(){return acc;},get performanceBudget(){return {fps,tier:effectiveQuality,cpuDetail,sharp:quality!=='auto'||autoLevel.sharp,load:autoLevel.load,gpuMs:world.gpuMs};},get steeringDiagnostics(){return {step:state.forces?.steering??null,network:lastNetworkCorrection};},get sheetDiagnostics(){return sheetDiagnostics();},get seaDiagnostics(){return seaDiagnostics();},measureSeaAtBoat(){return seaDiagnostics(true);},get paused(){return paused||modalPaused;},selfTests};
   gameRunning=true;requestAnimationFrame(frame);
 }catch(e){fatal(e);}
 })();
