@@ -549,6 +549,12 @@
    people:[[15.7,18.4,-1.2,2,.52],[2.8,15.4,-1.1,0],[4,14.7,-2.9,3],[28.78,33.72,-1.27,5,.49],[12.6,-2.7,.4,1]],
    bicycles:[[-5.6,17.4,.45,'#2c5a74']],coils:[[-11.2,-24,'#d9d2bd'],[10.4,-4.2,'#3d6f9b']],boxes:[[-6.6,9.3,.35,3],[-7.5,8.9,.4,2],[-17.9,-6.2,-1.1,2]]
   },
+  'avernako-havn':{
+   // Scrub behind the huts, the café's tables, the flag and the cars by the ramp.
+   flags:[[-22,-4,9]],tables:[[-11,-12,-.7],[-8,-15,-.7],[-13,-16,-.7]],benches:[[-2,4,-.7],[24,-28,.8]],bins:[[-40,10],[-41,8]],
+   bushes:[[-8,-27,2],[-4,-31,2.6],[2,-35,2.2],[-13,-31,1.8],[6,-41,2.4],[-6,-38,1.6],[11,-45,2],[1,-44,2.8],[-18,-24,1.5]],
+   parked:[[-44,6,115,3],[-40,-2,115,1],[-29,-16,100,5]],
+  },
   'bjorno-havn':{
    crane:[4.6,7,1.62],flags:[[-31,-52,10]],tables:[[-24,-46,.5],[-36,-66,.7],[-42,-76,.7]],planks:[[-5.6,-5.2,-18.4,-18]],bins:[[-9,-18],[-10.2,-19]],huts:[],
    bushes:[[-26,-76,2.4],[-34,-88,2.6],[-18,-92,2],[-52,-98,2.4]],trees:[[-36,-94,12],[-30,-100,13],[-44,-101,12],[-24,-84,11],[-20,-98,12],[-58,-102,9]],
@@ -878,7 +884,7 @@
    solid.box(x,base-.2,-y,.7,h-base-.8,.7,0,tint);solid.box(x,h-1.05,-y,1.1,.16,1.1,0,'#e4e6dc');solid.box(x,h-.9,-y,.42,.7,.42,0,'#ffffde');solid.box(x,h-.2,-y,.62,.16,.62,0,tint);
   }
   // Trees stand on open ground, away from quays, streets and houses.
-  const count=town?120:port.radius>100?46:16,shore=port.id==='bjorno-havn'?11:town?26:11;
+  const count=port.id==='avernako-havn'?0:town?120:port.radius>100?46:16,shore=port.id==='bjorno-havn'?11:town?26:11;
   for(const [i,[x,y,size]] of (F.trees||[]).entries())tree(solid,cx+x,heightAt(cx+x,cy+y),-(cy+y),size,false,i+.4);
   const houses=[...port.buildings,...port.town].flatMap(b=>pairs(b.slice(5)).filter((_,k)=>k%2===0).map(([x,y],k)=>[x,y,Math.hypot(b[7+k*4],b[8+k*4])/2+2.5]));
   for(let i=0,n=0;i<count*9&&n<count;i++){

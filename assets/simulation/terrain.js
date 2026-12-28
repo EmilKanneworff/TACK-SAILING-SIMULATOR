@@ -210,7 +210,7 @@ function surveyedDepth(x,y){
 // The quarter-scale landings have no zone of their own.
 const KEEP={'faaborg-havn':450,'dyreborg-havn':200,'bjorno-havn':170};
 const KEPT=[...HARBOURS.map(h=>{const from=KEEP[h.id]??h.radius*1.3;return {x:h.x,y:h.y,from,to:from+110};}),
- ...(g.SeaChart?.ports||[]).filter(p=>p.scale!==1).map(p=>({x:p.x,y:p.y,from:60,to:110}))];
+ ...(g.SeaChart?.ports||[]).filter(p=>p.scale!==1||p.id==='avernako-havn').map(p=>({x:p.x,y:p.y,...p.id==='avernako-havn'?{from:170,to:240}:{from:60,to:110}}))];
 const fairways=new Map(),square=v=>Math.floor(v/64);
 for(const points of [...(g.SeaChart?.routes||[]).map(r=>r[2]),g.SeaChart?.ferryRoute||[]])for(let k=1;k<points.length;k++){
  const [ax,ay]=points[k-1],[bx,by]=points[k],edge=[ax,ay,bx-ax,by-ay];

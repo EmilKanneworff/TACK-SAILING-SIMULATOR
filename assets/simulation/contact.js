@@ -136,7 +136,7 @@ function build(){
    const half=!whole?.19:color==='leading'?.175:.35;post('beacon','beacon','steel',x,y,half*1.12,-20,whole?Math.max(1.2,height-1):Math.min(height,5.6));
   }
   // The small harbours have a low wall along the shore in the middle of them.
-  const range={'lyo-havn':15,'avernako-havn':24,'korshavn-bro':10,'fjellebroen-havn':20}[port.id];
+  const range={'lyo-havn':15,'korshavn-bro':10,'fjellebroen-havn':20}[port.id];
   if(range)for(const {points} of W.ISLANDS)for(let i=1;i<points.length;i++){
    const a=points[i-1],b=points[i],len=Math.hypot(b.x-a.x,b.y-a.y);
    if(len>=1&&len<=range&&[a,b].every(q=>Math.hypot(port.x-q.x,port.y-q.y)<=range)){
