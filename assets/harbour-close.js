@@ -62,10 +62,10 @@
    out.spar(at(u,v*(b+over),eave-.08),at(u,v*(b+.07),eave-.45),.07,ZINC);
    out.spar(at(u,v*(b+.07),eave-.45),at(u,v*(b+.07),base+.35),.08,ZINC);
   }
-  // Ridge tiles.
-  const n=Math.max(1,Math.round(w/1.1));
+  // Ridge tiles, along the shorter ridge of a half-hipped roof.
+  const ridge=w-2*(r.hip||0),n=Math.max(1,Math.round(ridge/1.1));
   for(let i=0;i<n;i++){
-   const u=-a+w*i/n,s=u+w/n-.04;
+   const u=-ridge/2+ridge*i/n,s=u+ridge/n-.04;
    out.spar(at(u,0,top+rise+.02+.015*(i%2)),at(s,0,top+rise+.02+.015*(i%2)),.19,tone);
   }
  }
