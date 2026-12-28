@@ -15,7 +15,7 @@ const seaShapes=[
   {height:.85,period:5.15,spread:1.04,short:1.22,ripples:1}
 ];
 const defaults=Object.freeze({speed:5,direction:0,gusts:.20,waveHeight:.26,chop:.35,clouds:.18,rain:0,fog:.04,daylight:0});
-const personalDefaults=Object.freeze({camera:0,mapDimensions:null,startLocation:null,quality:'auto',autoLevel:null,fpsLimit:0,meter:false,volume:1,mix:Object.freeze({motor:1,vand:1,vind:1,omgivelser:1}),windArrows:true,crestSpray:true,windSea:true,difficulty:'hard',helmLock:true,launch:'water',launchTips:true,launchLines:true,surf:Object.freeze({sail:8,foil:false})});
+const personalDefaults=Object.freeze({camera:0,mapDimensions:null,mapPlace:null,mapFolded:false,startLocation:null,quality:'auto',autoLevel:null,fpsLimit:0,meter:false,volume:1,mix:Object.freeze({motor:1,vand:1,vind:1,omgivelser:1}),windArrows:true,crestSpray:true,windSea:true,difficulty:'hard',helmLock:true,launch:'water',launchTips:true,launchLines:true,surf:Object.freeze({sail:8,foil:false})});
 const key='fri-vind.settings.v3';
 const previousKeys=['fri-vind.settings.v2','fri-vind.settings.v1','fri-vind-settings'];
 const clamp=(n,a,b)=>Math.max(a,Math.min(b,n));
@@ -55,10 +55,13 @@ function personal(values={}){
   const mapDimensions=Number.isFinite(size?.width)&&size.width>0&&Number.isFinite(size?.height)&&size.height>0
     ?{width:Math.max(1,Math.round(size.width)),height:Math.max(1,Math.round(size.height))}
     :values.mapSize===1?{width:470,height:330}:values.mapSize===2?{width:920,height:600}:null;
+  const at=values.mapPlace;
+  const mapPlace=[at?.x,at?.y,at?.wide,at?.high].every(n=>Number.isFinite(n)&&n>=0)
+    ?{left:at.left===true,low:at.low===true,x:at.x,y:at.y,wide:at.wide,high:at.high}:null;
   const point=values.startLocation;
   const startLocation=Number.isFinite(point?.x)&&Number.isFinite(point?.y)&&typeof point.mapVersion==='string'
     ?{x:point.x,y:point.y,mapVersion:point.mapVersion}:null;
-  return {camera:integer(numeric(values.camera,0),0,DRONE_CAMERA),mapDimensions,startLocation,
+  return {camera:integer(numeric(values.camera,0),0,DRONE_CAMERA),mapDimensions,mapPlace,mapFolded:values.mapFolded===true,startLocation,
     quality:['auto','low','balanced','high','ultra'].includes(values.quality)?values.quality:'auto',
     autoLevel:['high','balanced','low','minimum'].includes(values.autoLevel?.tier)&&[0,1,2].includes(values.autoLevel?.detail)?{tier:values.autoLevel.tier,detail:values.autoLevel.detail,...(values.autoLevel.sharp===false&&{sharp:false})}:null,
     fpsLimit:[30,60].includes(values.fpsLimit)?values.fpsLimit:0,meter:values.meter===true,
