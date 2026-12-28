@@ -99,7 +99,7 @@
        // period is near that of the wake rolls about twice the slope.
        vec2 slope=vec2(east-west,south-north)/(2.*reach)*2.;
        float above=max(transformed.y,0.);
-       float fade=smoothstep(8.,20.,within);slope*=fade;
+       float fade=smoothstep(8.,20.,within);slope*=fade*${(g.SailingBoatWater?.TUNE.roll??1).toFixed(2)};
        transformed.y+=(east+west+north+south)*.25*fade+dot(slope,transformed.xz-vec2(moored.x,moored.y))*.5;
        transformed.xz-=slope*above;
       }
