@@ -685,7 +685,7 @@ body.clear-view #hud .course-card{display:none}
 .launch-gear{flex:none;width:262px;display:grid;grid-template-columns:1fr 1fr;gap:4px}
 .launch-gear button,.launch-foot button{display:flex;align-items:center;gap:6px;min-height:25px;padding:2px 7px;border-radius:7px;border:1px solid var(--line);background:#ffffff0f;color:var(--cream);font-size:11.5px;white-space:nowrap}
 .launch-gear em{margin-left:auto;font-style:normal;color:var(--muted);font-size:10.5px}.launch-gear [aria-pressed=true]{border-color:#7ae4cf90}.launch-gear [aria-pressed=true] em{color:var(--teal)}
-.launch-gear :is([data-gear=in],[data-gear=out]){touch-action:none}.launch-gear :is([data-gear=in],[data-gear=out],[data-gear=spil])[aria-pressed=true]{background:#7ae4cf30}
+.launch-gear :is([data-gear=in],[data-gear=out]){touch-action:none}.launch-gear :is([data-gear=in],[data-gear=out])[aria-pressed=true]{background:#7ae4cf30}
 .launch-gear [data-gear=brake]{grid-column:1/-1}.launch-gear [data-gear=brake][aria-pressed=true],.launch-gear [data-gear=brake][aria-pressed=true] em{color:#ff8d7c;border-color:#ff5a45}
 .launch-foot{display:flex;flex-wrap:wrap;gap:5px;margin-top:8px}.launch-foot button{color:var(--muted)}.launch-foot button[aria-pressed=true]{color:var(--cream);border-color:#7ae4cf90}.launch-foot [data-do=park]{margin-left:auto}
 /* Aboard, the boat's own dock is back, and what is left is a slip at the top. */
@@ -711,8 +711,8 @@ body.clear-view #hud .course-card{display:none}
 /* One row, as wide as what is in it. The winch is always there, dim when it cannot turn. */
 #launchPanel .launch-gear .dial-row{display:flex;gap:4px}
 #launchPanel:not(.aboard) .launch-gear .gear-dial{flex:1 1 0}
-#launchPanel .launch-gear :is([data-gear=in],[data-gear=out],[data-gear=spil]){touch-action:none}
-@media(min-width:761px) and (min-height:481px){#launchPanel:not(.aboard) .launch-gear{width:min(470px,44vw)}#launchPanel[data-ui=c] .launch-gear kbd{display:none}#launchPanel:not(.aboard) .launch-gear .dial-name{white-space:nowrap}#launchPanel:not(.aboard) .launch-gear .gear-dial{flex:1 0 auto}}
+#launchPanel .launch-gear :is([data-gear=in],[data-gear=out]){touch-action:none}
+@media(min-width:761px) and (min-height:481px){#launchPanel:not(.aboard) .launch-gear{width:min(470px,44vw)}#launchPanel:not(.aboard) .launch-gear .dial-name{white-space:nowrap}#launchPanel:not(.aboard) .launch-gear .gear-dial{flex:1 0 auto}}
 #launchPanel .launch-more>div em{margin-left:auto;font-style:normal;color:var(--muted)}
 .intro-launch{margin-top:10px}
 @media(max-width:760px){#launchPanel{width:calc(100vw - 16px);bottom:calc(8px + env(safe-area-inset-bottom));padding:8px 9px 12px}.launch-row{flex-wrap:wrap;gap:8px}.launch-plan{width:64px;height:88px}.launch-dash{width:58px;gap:4px}.launch-depth{width:44px}.launch-now{min-width:140px}
