@@ -1636,6 +1636,7 @@ if(typeof module!=='undefined'&&module.exports)module.exports=SailingMap;
 <script src="assets/short-sea.js"></script>
 <script src="assets/breaking-foam.js"></script>
 <script src="assets/hull-water.js"></script>
+<script src="assets/fine-water.js"></script>
 <script src="assets/prop-race.js"></script>
 <script src="assets/foam-map.js"></script>
 <script src="assets/crest-spray.js"></script>
@@ -1748,7 +1749,7 @@ class SailingScene {
     this.surfaceAssets=global.SailingGraphics.textures(THREE);
     this.waterSampleMode=new URLSearchParams(global.location.search).has('vandproever');
     this.ultra=new global.SailingUltra(this);this.finish=new global.SailingBoatFinish(this);this.close=new global.SailingBoatClose(this);this.crewClose=new global.SailingCrewClose(this);this.shore=new global.SailingShoreDetail(this);this.sharpSky=new global.SailingSharpSky(this);this.sunShade=new global.SailingSunShade(this);
-    this.buildLights();this.buildSky();this.hullWater=new global.SailingHullWater(this);this.foamMap=new global.SailingFoamMap.FoamMap(this);this.slowWake=new global.TackSlowWake.SlowWake(this.T);this.buildWater(quality);
+    this.buildLights();this.buildSky();this.hullWater=new global.SailingHullWater(this);this.fineWater=new global.SailingFineWater.FineWater(this);this.foamMap=new global.SailingFoamMap.FoamMap(this);this.slowWake=new global.TackSlowWake.SlowWake(this.T);this.buildWater(quality);
     if(!comparison){
       this.buildCoast();this.buildShoreDetails();this.buildFarCoast();this.buildBoat(boatId);this.buildEffects();
       this.surfaceFoam=new global.SailingBreakingFoam(this);this.breakingFoam=this.surfaceFoam.mesh;
@@ -1835,7 +1836,7 @@ class SailingScene {
     const bathymetryMap=new T.DataTexture(depth.data(),depth.width,depth.height,T.RGBAFormat);
     bathymetryMap.minFilter=bathymetryMap.magFilter=T.LinearFilter;bathymetryMap.needsUpdate=true;
     const sky=this.sky.material.uniforms;
-    this.waterUniforms={foamShown:{value:1},...this.hullWater.uniforms,...this.foamMap.uniforms,...this.slowWake.uniforms,skyPhoto:{value:this.surfaceAssets.maps.daylight},skyDusk:{value:0},skyOvercast:{value:sky.skyOvercast.value},overcastMix:sky.overcastMix,photoMix:sky.photoMix,skyBlue:sky.top,skyCloud:sky.cloudColor,cloudCover:sky.cover,windFields:{value:null},windFieldBlend:{value:0},buildingLeeMap:{value:null},buildingLeeRect:{value:new T.Vector4()},buildingLeeOn:{value:0},windFieldEnabled:{value:0},windSeedPhase:{value:0},gustShift:{value:new T.Vector2()},waveShelterEnabled:{value:0},waveExposures:{value:null},waveBlend:{value:1},seaRipples:{value:1},waveCoupled:{value:new T.Vector2()},windWaveScale:{value:1},waveFlow:{value:new T.Vector2(0,1)},rippleNormals:{value:global.SailingWaterDetail.texture(T)},...(this.shortSea=new global.TackShortSea.ShortSea(this.renderer,T)).uniforms,detailAxis:{value:new T.Vector2(0,1)},detailShare:{value:1},whitecap:{value:new T.Vector4(1,0,1,1)},bathymetryMap:{value:bathymetryMap},waterView:{value:0},brightest:{value:2.30},cloudShade:{value:global.SailingSunShade.cloud},boatShade:{value:null},boatShadeMatrix:{value:new T.Matrix4()},boatShadeOn:{value:0},time:{value:0},sea:{value:.4},windSpeed:{value:5},windDirection:{value:0},gustStrength:{value:.2},rain:{value:0},fogDensity:{value:.0018},sunStrength:{value:1},sunTint:{value:new T.Color('#fff0d6')},
+    this.waterUniforms={foamShown:{value:1},...this.hullWater.uniforms,...this.fineWater.uniforms,...this.foamMap.uniforms,...this.slowWake.uniforms,skyPhoto:{value:this.surfaceAssets.maps.daylight},skyDusk:{value:0},skyOvercast:{value:sky.skyOvercast.value},overcastMix:sky.overcastMix,photoMix:sky.photoMix,skyBlue:sky.top,skyCloud:sky.cloudColor,cloudCover:sky.cover,windFields:{value:null},windFieldBlend:{value:0},buildingLeeMap:{value:null},buildingLeeRect:{value:new T.Vector4()},buildingLeeOn:{value:0},windFieldEnabled:{value:0},windSeedPhase:{value:0},gustShift:{value:new T.Vector2()},waveShelterEnabled:{value:0},waveExposures:{value:null},waveBlend:{value:1},seaRipples:{value:1},waveCoupled:{value:new T.Vector2()},windWaveScale:{value:1},waveFlow:{value:new T.Vector2(0,1)},rippleNormals:{value:global.SailingWaterDetail.texture(T)},...(this.shortSea=new global.TackShortSea.ShortSea(this.renderer,T)).uniforms,detailAxis:{value:new T.Vector2(0,1)},detailShare:{value:1},whitecap:{value:new T.Vector4(1,0,1,1)},bathymetryMap:{value:bathymetryMap},waterView:{value:0},brightest:{value:2.30},cloudShade:{value:global.SailingSunShade.cloud},boatShade:{value:null},boatShadeMatrix:{value:new T.Matrix4()},boatShadeOn:{value:0},time:{value:0},sea:{value:.4},windSpeed:{value:5},windDirection:{value:0},gustStrength:{value:.2},rain:{value:0},fogDensity:{value:.0018},sunStrength:{value:1},sunTint:{value:new T.Color('#fff0d6')},
       sunDir:{value:this.V(-.45,.72,-.52).normalize()},nearColor:{value:new T.Color('#138c96')},deepColor:{value:new T.Color('#277b98')},horizonColor:{value:new T.Color('#c1e1e6')},seaDeep:{value:new T.Vector3()},seaSun:{value:new T.Vector3()},seaShoal:{value:new T.Vector3()},hullInverse:{value:new T.Matrix4()},hullBounds:{value:new T.Vector4(-2.1,2.2,.685,.222)},hullSize:{value:4.23},hullDeck:{value:new T.Vector2()},hullStations:{value:Array.from({length:16},()=>new T.Vector4())},hullForm:{value:Array.from({length:16},()=>new T.Vector2())},hullStationCount:{value:0},hullCount:{value:1},wingBox:{value:new T.Vector4()},wingRise:{value:new T.Vector4()},hullOffsets:{value:new T.Vector2(0,0)},cockpitBox:{value:new T.Vector4(-1.25,.32,.35,.015)},cockpitWet:{value:0},cockpitRadius:{value:.12},cockpitNose:{value:new T.Vector2()}};
     for(const key in SEA_COLOUR)this.waterUniforms[key].value.set(...SEA_COLOUR[key]);
     Object.assign(this.waterUniforms,{windChopDrift:{value:new T.Vector4()},
@@ -1973,6 +1974,7 @@ class SailingScene {
       ${global.SailingFoamMap.lift}
       varying vec3 vWorld;varying vec2 vSlope,vGain;varying float vCurvature,vWake,vSpread,vBroken;uniform float seaWavesDrawn,foamShown;${this.waveShader}
       ${global.SailingHullWater.waveShader}
+      ${global.SailingFineWater.shader}
       void main(){vec4 p=modelMatrix*vec4(position,1.);
         float radius=length(position.xz);vSpread=radius;
         // Wind gusts and depth vary across metres. Sample them on the water
@@ -1988,7 +1990,7 @@ class SailingScene {
           vec2 radial=radius>.01?position.xz/radius:vec2(1.,0.);
           w=waveAtDepth(p.xz,radial,waveSpacing,waveShelterEnabled>.5?d:40.)*(1.-smoothstep(waterFade.x,waterFade.y,radius));
         }
-        vec4 contact=contactWave(p.xz);vec3 heap=foamHeap(p.xz,radius)*foamShown;p.y=w.x+contact.x+heap.x;
+        vec4 contact=contactWave(p.xz);vec3 heap=foamHeap(p.xz,radius)*foamShown;p.y=w.x+contact.x+heap.x+fineWave(p.xz).x;
         // What a propeller drives up lifts the sea itself.
         if(raceFrame.w>0.&&radius<90.)p.y+=raceAt(p.xz).z*(1.-smoothstep(60.,90.,radius));vWorld=p.xyz;
         // Where the picture holds the trains itself, only the hull's own waves are left.
@@ -2195,6 +2197,7 @@ class SailingScene {
       }
       uniform vec4 cloudShade;
       ${global.SailingSunShade.shader}
+      ${global.SailingFineWater.shader}
       // Share of the sun that gets past the boat and her sails to the water. The
       // edge is sharp close under them and soft far out.
       float sunPastBoat(vec3 p){
@@ -2215,7 +2218,7 @@ class SailingScene {
         vec3 eye=view/max(.001,distanceToEye);
         float fog=1.-exp(-fogDensity*fogDensity*distanceToEye*distanceToEye);
         float simplified=waterView==0?smoothstep(waterOptics.x,waterOptics.y,distanceToEye):0.;
-        seaSlope=vSlope;seaFold=vCurvature;
+        seaSlope=vSlope+fineWave(vWorld.xz).yz;seaFold=vCurvature;
         if(seaWavesDrawn>.5){
           // Farthest out a pixel covers several of the short waves and shows none.
           vec4 heavy=longTrains(vWorld.xz),chop=vec4(0.);if(simplified<1.)chop=shortTrains(vWorld.xz-heavy.xy/waveLeads.z);
@@ -6448,7 +6451,7 @@ class SailingScene {
     (this.jolt??=new global.TackKnocks.Jolt()).feel(s,dt,this);
     this.updateSceneRange(s);this.ultra.update(s.time,env.speed);this.finish.update();this.shore.update(s.time,env.speed);this.updateShoreFoam();this.updateWindStrokes(s,env,reset,options.windArrows!==false);this.updateMarks(s,env,course||{marks:[]},options);
     this.foamPoints.material.uniforms.pointScale.value=this.renderer.domElement.height/(2*Math.tan(this.camera.fov*Math.PI/360));
-    this.hullWater.publish(s,this.camera);
+    this.hullWater.publish(s,this.camera);this.fineWater.update(s);
     if(this.contactFoam.visible){
       if(this.camera.position.y<58)this.updateContactFoam(s,env,contact);
       else this.contactFoam.geometry.setDrawRange(0,0);
@@ -6540,7 +6543,7 @@ class SailingScene {
     for(const texture of textures)if(!texture.userData.sharedGraphics)texture.dispose();
     for(const geometry of geometries)if(!geometry.userData.sharedGraphics)geometry.dispose();
     if(this.gpuTiming?.query)this.renderer.getContext().deleteQuery(this.gpuTiming.query);
-    this.hullWater.target.dispose();this.foamMap.dispose();this.shortSea.dispose();this.sun.shadow.dispose();this.renderer.dispose();
+    this.hullWater.target.dispose();this.fineWater.dispose();this.foamMap.dispose();this.shortSea.dispose();this.sun.shadow.dispose();this.renderer.dispose();
   }
 }
 global.SailingScene=SailingScene;
