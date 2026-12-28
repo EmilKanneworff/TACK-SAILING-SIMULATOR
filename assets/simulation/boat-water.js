@@ -221,6 +221,7 @@ class BoatWater{
  }
  reset(){
   this.own.clear();this.others.clear();this.bin.fill(254);this.clearStreams();
+  this.own.motor=this.own.tracked=this.others.motor=this.others.tracked=false;
   this.i0=null;this.j0=null;this.time=null;this.steps=0;this.memory=0;this.selfShare=0;this.seen=null;
  }
  clearStreams(){for(const c of this.streams){c.u.fill(0);c.v.fill(0);c.live=false;}}
@@ -465,7 +466,7 @@ class BoatWater{
   const gain=m.kind==='motor'?1+(wakeGain(way/Math.sqrt(G*Math.cbrt(weight)))-1)*(1-smooth(4,15,weight)):1;
   const froude=way/Math.sqrt(G*Math.cbrt(weight));
   const small=m.kind==='motor'&&weight<15?TUNE.wake*(1+(TUNE.slow-1)*smooth(.2,.5,froude)*(1-smooth(.9,1.3,froude))):1;
-  return {gain:gain*small,x:state.x,y:state.y,theta:state.theta,length:m.referenceWaterline??m.length*.91,beam:m.hullBeam??m.beam,offsets:m.hullOffsets,transom:!!m.vee&&!m.sailboard,
+  return {gain:gain*small,tracked:m.kind!=='motor',x:state.x,y:state.y,theta:state.theta,length:m.referenceWaterline??m.length*.91,beam:m.hullBeam??m.beam,offsets:m.hullOffsets,transom:!!m.vee&&!m.sailboard,
    // What planing lift carries is not displaced, but the hull still presses the
    // water down with it: most of that weight stays on the surface, further aft.
    volume:clamp(volume+lift*weight*.7,0,weight*1.7),trim:clamp(centre/m.length-.12*lift,-.2,.2)};
@@ -509,6 +510,10 @@ class BoatWater{
   const one=(field,s)=>{
    const hull=BoatWater.hull(s);
    if(!hull)return;
+   // Sail and paddle craft have their wake drawn from their track; the drawing
+   // leaves a field out when it holds only their waves.
+   if(!hull.tracked)field.motor=true;
+   field.tracked=!field.motor;
    hull.x+=s.vx*behind;hull.y+=s.vy*behind;
    this.stamp(field,hull);
   };
@@ -533,12 +538,13 @@ class BoatWater{
   return (a[k]*(1-p)+a[k+1]*p)*(1-q)+(a[k+n]*(1-p)+a[k+n+1]*p)*q;
  }
  // The surface as it is drawn: every wave and hollow.
- heightAt(x,y){
+ heightAt(x,y,drawnOnly){
   if(this.i0===null)return 0;
   let height=0;
-  for(const f of [this.own,this.others])if(f.live)height+=this.sample(f.eta,x,y)+this.sample(f.press,x,y);
+  for(const f of [this.own,this.others])if(f.live&&!(drawnOnly&&f.tracked))height+=this.sample(f.eta,x,y)+this.sample(f.press,x,y);
   return height;
  }
+ drawnAt(x,y){return this.heightAt(x,y,true);}
 
  /* What one hull feels at a place: height over the sea, its slope (dx east, dy
   * north), its rise and the motion of the water. With `own`, she feels the

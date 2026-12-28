@@ -92,8 +92,8 @@
       float within=min(min(cell.x,cell.y),min(127.-cell.x,127.-cell.y));
       if(within>8.){
        float reach=moored.z*.16;vec2 step_=vec2(reach*hullFieldBox.z,0.);
-       float east=texture2D(hullField,(cell+step_+.5)/128.).x,west=texture2D(hullField,(cell-step_+.5)/128.).x;
-       float north=texture2D(hullField,(cell+step_.yx+.5)/128.).x,south=texture2D(hullField,(cell-step_.yx+.5)/128.).x;
+       float east=texture2D(hullField,(cell+step_+.5)/128.).a,west=texture2D(hullField,(cell-step_+.5)/128.).a;
+       float north=texture2D(hullField,(cell+step_.yx+.5)/128.).a,south=texture2D(hullField,(cell-step_.yx+.5)/128.).a;
        // She rides the water under her and rolls with the slope across her
        // beam, about a third of her length. A lightly damped hull whose roll
        // period is near that of the wake rolls about twice the slope.
