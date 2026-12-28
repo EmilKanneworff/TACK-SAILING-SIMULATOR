@@ -1226,6 +1226,71 @@ function follow(t,s,env,dt,still=false){
 // sheet and boom as the boat's state tells of, in one step for two pictures, and
 // nothing of it goes back. `stamp` counts the steps, so a picture knows when to redraw.
 const SKETCH=1/30; // s
+// Nothing is pulled out of this cloth, so nothing needs it to fold the wrong way. A soft
+// net let out to the wind, or one in the jib's downwash, turns its belly to windward while
+// the boat's state says the sail still draws. So a sail that draws keeps at least this
+// depth to leeward of its chords, and only one that truly flaps is left to do as it likes.
+const BELLY=.06;       // share of the chord
+const APART=.1;        // m, the least there is between one drawn sail and the next
+function lies(t,s,sail){
+ const awa=s.wind?.awa??0,lee=-Math.sign(awa);
+ if(!lee||s.capsized||s.recovering||Math.sign(t.z[CLEW])!==lee)return;
+ const share=BELLY*(1-smooth(.75,.95,sail?.luff??0))*smooth(12*DEG,22*DEG,Math.abs(awa));
+ if(!share)return;
+ for(let j=1;j<ROWS;j++){
+  const a=j*WIDE,dx=t.x[a+COLS]-t.x[a],dz=t.z[a+COLS]-t.z[a],l=Math.sqrt(dx*dx+dz*dz);
+  if(l<.05)continue;
+  const nx=lee*dz/l,nz=-lee*dx/l;
+  for(let i=1;i<COLS;i++){
+   const n=a+i,push=share*l*Math.sin(PI*i/COLS)-(t.x[n]-t.x[a])*nx-(t.z[n]-t.z[a])*nz;
+   if(push>0)shift(t,n,nx,nz,push);
+  }
+ }
+}
+function shift(t,n,nx,nz,push){
+ t.x[n]+=push*nx;t.z[n]+=push*nz;
+ const back=t.u[n]*nx+t.w[n]*nz;if(back<0){t.u[n]-=back*nx;t.w[n]-=back*nz;}
+}
+// How far, and which way, a place of another sail must move to stand to leeward of this
+// mainsail, whose nodes are `main`. Null where the two do not overlap or it already does.
+const rowAt=new Float64Array(2*WIDE);
+function beside(main,px,py,pz,lee,gap=APART){
+ const {x,y,z}=main;
+ let j=0;while(j<ROWS-1&&y[(j+1)*WIDE]<py)j++;
+ const a=j*WIDE,b=a+WIDE<NODES-1?a+WIDE:a,low=y[a],high=b>a?y[b]:y[HEAD];
+ if(py<low-.3||py>y[HEAD])return null;
+ const f=clamp((py-low)/(high-low||1),0,1),to=b>a?b:-1;
+ for(let i=0;i<WIDE;i++){
+  const n=a+i,m=to<0?HEAD:to+i;
+  rowAt[2*i]=x[n]+(x[m]-x[n])*f;rowAt[2*i+1]=z[n]+(z[m]-z[n])*f;
+ }
+ const ax=rowAt[0],az=rowAt[1],dx=rowAt[2*COLS]-ax,dz=rowAt[2*COLS+1]-az,l=Math.sqrt(dx*dx+dz*dz);
+ if(l<.05)return null;
+ const u=((px-ax)*dx+(pz-az)*dz)/(l*l);
+ if(u<0||u>1.08)return null;
+ const nx=lee*dz/l,nz=-lee*dx/l;
+ // How far the mainsail stands off its own chord just here.
+ let i=1,before=0,was=0,depth=0;
+ for(;i<=COLS;i++){
+  const ex=rowAt[2*i]-ax,ez=rowAt[2*i+1]-az,at=(ex*dx+ez*dz)/(l*l),off=ex*nx+ez*nz;
+  if(at>=u||i===COLS){depth=before+(off-before)*clamp((u-was)/(at-was||1),0,1);break;}
+  was=at;before=off;
+ }
+ const push=depth+gap-(px-ax)*nx-(pz-az)*nz;
+ // Far to windward is another matter, as with a sail set on the other side.
+ return push>0&&push<3?{x:nx*push,z:nz*push}:null;
+}
+function jibLies(t,s){
+ const {jib}=t,aback=s.jibBack||s.gear?.hove?.back>.5;
+ if(!jib||jib.away||aback)return;
+ lies(jib,s,s.sail?.jib);
+ const lee=-Math.sign(s.wind?.awa??0);
+ if(!lee||s.capsized||s.recovering||Math.sign(t.z[CLEW])!==lee||Math.sign(jib.z[CLEW])!==lee)return;
+ for(let j=0;j<ROWS;j++)for(let i=1,a=j*WIDE;i<WIDE;i++){
+  const n=a+i,move=beside(t,jib.x[n],jib.y[n],jib.z[n],lee);
+  if(move){const push=Math.hypot(move.x,move.z);shift(jib,n,move.x/push,move.z/push,push);}
+ }
+}
 // A sail that takes turns is stepped every fourth picture of sixty. In between, it is
 // drawn on the way from where it stood before its last step to where that step took it.
 function between(t){
@@ -1243,14 +1308,14 @@ function sketch(t,s,env,dt){
  if(t.cut.S.turns&&t.jib){
   const tick=Math.max(1,Math.min(3,Math.round(t.owed/SKETCH)))*SKETCH;t.owed=clamp(t.owed-tick,0,SKETCH);
   t.lag=Math.min(4*SKETCH,(t.lag||0)+tick);t.jib.lag=Math.min(4*SKETCH,(t.jib.lag||0)+tick);t.turn=!t.turn;
-  if(t.turn){const line=ropes(s,c,env),air=meet(t,s,c,env);line.swing=wrap(s.boom-t.boom)/t.lag;step(t,air,line,t.lag);t.span=t.lag;t.age=t.lag=0;t.stamp++;}
-  else{moveJib(t,s,c,env,t.jib.lag);t.jib.span=t.jib.lag;t.jib.age=t.jib.lag=0;t.jib.stamp=(t.jib.stamp||0)+1;}
+  if(t.turn){const line=ropes(s,c,env),air=meet(t,s,c,env);line.swing=wrap(s.boom-t.boom)/t.lag;step(t,air,line,t.lag);lies(t,s,s.sail?.main);t.span=t.lag;t.age=t.lag=0;t.stamp++;}
+  else{moveJib(t,s,c,env,t.jib.lag);jibLies(t,s);t.jib.span=t.jib.lag;t.jib.age=t.jib.lag=0;t.jib.stamp=(t.jib.stamp||0)+1;}
   return between(t);
  }
  // A slow machine takes a longer step rather than more of them.
  const h=Math.min(t.owed,.05);t.owed=0;
  const line=ropes(s,c,env),air=meet(t,s,c,env);line.swing=wrap(s.boom-t.boom)/h;
- step(t,air,line,h);if(t.jib)moveJib(t,s,c,env,h);
+ step(t,air,line,h);lies(t,s,s.sail?.main);if(t.jib){moveJib(t,s,c,env,h);jibLies(t,s);}
  t.stamp++;return t;
 }
 // ---- Lee ------------------------------------------------------------------
@@ -1312,5 +1377,5 @@ function shareRig(s,c,t){
 }
 
 root.SailingCloth={SWEEP,cutOf,ROWS,COLS,WIDE,HEAD,NODES,CLEW,RATE,FIELDS,SETUP,HEIGHT,PSI,FIELD:{FX,FY,FZ,MX,MY,MZ,NORMAL,LIFT,LEADING,FLOW,SPEED,ANGLE},make,copy,place,turn,step,advance,blow,momentum,restLengths,widthOf,chordOf,bent,openAccount,energy,
- has,prepare,sail,steady,meet,ropes,rowShape,show,seen,follow,sketch,LEE,leeOf,lees,inLee,of:s=>sails.get(s),give:(s,t)=>{if(t)sails.set(s,t);else sails.delete(s);}};
+ has,prepare,sail,steady,meet,ropes,rowShape,show,seen,follow,sketch,beside,LEE,leeOf,lees,inLee,of:s=>sails.get(s),give:(s,t)=>{if(t)sails.set(s,t);else sails.delete(s);}};
 });

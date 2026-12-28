@@ -97,6 +97,37 @@ test('the working jib has its own camber and disappears from the rig when furled
  expect(data.furled.lines).not.toContain(true);
  expect(data.restored).toBe(true);
 });
+test('only one headsail flies, and the other sail keeps to leeward of the main',async({page})=>{
+ await page.clock.install();
+ await page.goto(pathToFileURL(path.resolve('index.html')).href);
+ await (await introOption(page,'#introBoat')).selectOption('yacht');
+ await page.selectOption('#introDifficulty','easy');
+ await page.click('#startButton');
+ for(const heading of [101,259]){
+  await page.evaluate(heading=>{
+   const {state,env}=SAILING_GAME,P=SailPhysics,a=(90-heading)*P.DEG;
+   Object.assign(env,{speed:6,direction:0,gusts:0,waveHeight:0,shelter:false,helmHold:true});
+   Object.assign(state,P.createState({boatId:'yacht',x:0,y:-5000,time:state.time,theta:a,vx:2*Math.cos(a),vy:2*Math.sin(a),sheet:.52},env));
+   SailingWeather.initialize(state,env);
+  },heading);
+  await pressSail(page,'code0');
+  await page.clock.runFor(9000);
+  const up=await page.evaluate(()=>{
+   const {state,scene}=SAILING_GAME,net=scene.sailView,positions=scene.code0Mesh.geometry.attributes.position,lee=Math.sign(state.boom);
+   let through=0;
+   for(let k=0;k<positions.count;k++){
+    if(SailingCloth.beside(net,positions.getX(k),positions.getY(k),positions.getZ(k),lee,0))through++;
+   }
+   return {hoist:state.spinnaker.hoist,jib:state.sail.jib.area,mesh:scene.jibMesh.visible,lee,through};
+  });
+  expect(up.hoist).toBeGreaterThan(.9);
+  expect(up).toMatchObject({jib:0,mesh:false,through:0});
+  // The jib asked for again: the Code 0 comes down first, and then she rolls out.
+  await pressSail(page,'jib');
+  await page.clock.runFor(14000);
+  expect(await page.evaluate(()=>({hoist:SAILING_GAME.state.spinnaker.hoist,jib:SAILING_GAME.state.sail.jib.area}))).toEqual({hoist:0,jib:32});
+ }
+});
 for(const {type,waiting,bearing} of [
  {type:'code0',waiting:'Code 0 afventer en åbnere kurs',bearing:'270'},
  {type:'gennaker',waiting:'Gennaker afventer en åbnere kurs',bearing:'250'},
@@ -144,17 +175,20 @@ for(const {type,waiting,bearing} of [
   expect(filled.sp).toMatchObject({type,phase:'up',hoist:1,waitingFor:null});
   expect(filled.sp.fill).toBeGreaterThan(.45);
   expect(filled.drive).toBeGreaterThan(250);
-  expect(filled.jibArea).toBe(before.jibArea);
+  // Only one headsail flies: the jib was rolled in as this one went up.
+  expect(filled.jibArea).toBe(0);
   expect(filled.visible).toEqual(['spinnaker','code0','gennaker'].map(name=>name===type));
   await pressSail(page,type);
   await page.clock.runFor(4400);
   const lowered=await sail();
   expect(lowered.sp).toMatchObject({phase:'down',hoist:0,fill:0,selected:null});
   expect(lowered.visible).toEqual([false,false,false]);
+  await page.clock.runFor(5000);
+  expect((await sail()).jibArea).toBe(before.jibArea);
  });
 }
 test('hard-mode luff advice names the deployed sail and the button that lowers it',async({page})=>{
- test.setTimeout(60000);
+ test.setTimeout(180000);
  await page.clock.install();
  await page.goto(process.env.TACK_URL||pathToFileURL(path.resolve('index.html')).href);
  await (await introOption(page,'#introBoat')).selectOption('yacht');
@@ -188,7 +222,8 @@ test('hard-mode luff advice names the deployed sail and the button that lowers i
   await expect(page.locator('#coachText')).toHaveText(label+' blafrer');
   await expect(page.locator('#coachSub')).toHaveText('Fald af, eller tryk på '+label+' i sejlmenuen (F) for at tage sejlet ned.');
   await pressSail(page,type);
-  await page.clock.runFor(4800);
+  // Down in a few seconds, and then the jib is rolled out again.
+  await page.clock.runFor(9800);
   const after=await page.evaluate(()=>({phase:SAILING_GAME.state.spinnaker.phase,
    hoist:SAILING_GAME.state.spinnaker.hoist,jib:SAILING_GAME.state.sail.jib?.area}));
   expect(after).toEqual({phase:'down',hoist:0,jib:32});

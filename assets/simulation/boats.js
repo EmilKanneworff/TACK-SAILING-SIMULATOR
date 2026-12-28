@@ -803,6 +803,15 @@
   return 1-(model.id==='laser'?.16:.22)*reef;
  }
  function headsailScale(setting=0){return Math.sqrt(1-.42*setting);}
+// Only one headsail flies at a time. The jib is rolled in as soon as a Code 0, a gennaker
+// or a spinnaker goes up, and comes out again when that sail is down and no longer asked
+// for. A sail that only waits for its wind leaves the jib where she is. `held` tells that
+// the jib is in on the other sail's account, so a jib the sailor took down stays down.
+function headsailRule(jib,hoist,ordered){
+ if(hoist>.001)return jib.down?{down:true,held:jib.held,change:null}:{down:true,held:true,change:'in'};
+ if(jib.held&&!ordered)return {down:false,held:false,change:'out'};
+ return {down:jib.down,held:jib.held,change:null};
+}
  // A lowered main lies flaked on the boom, and a dinghy sail is wound round
  // its mast. Both leave a small bundle in the wind; a furled jib does not.
  function sailSpread(model,name,s){
@@ -864,6 +873,6 @@
  // Course over ground from the wind that gives the best way to windward,
  // measured in this model at 4-10 m/s. Used for the chart's laylines.
  for(const [id,angle] of Object.entries({laser:42,dinghy:41,yacht:43,ac75:61,ac72:64,skiff:43,optimist:45}))CONFIGS[id].upwindCourse=angle;
- root.SailingBoats={CONFIGS,cruiserSails,extraSailProfile,polarAt,extraSailInducedCD,cruiserSailPoint,cruiserSailSwing,cruiserSailSheet,fairLine,LIST:Object.values(CONFIGS).filter(c=>c.kind!=='motor'),ALL:Object.values(CONFIGS),get,halfBeamAt,sideBeamAt,hullBottom,deckAt,cockpitFloorAt,cockpitHalfAt,rudderPoint,laserRudderOutline,insideCockpit,crewPose,crewPoseAt,goOverboard,boomDistance,foilerCrewPositions,softSailReefScale,headsailScale,sailSpread,foilerSailScale,jointBetween,addPointInertia};
+ root.SailingBoats={CONFIGS,cruiserSails,extraSailProfile,polarAt,extraSailInducedCD,cruiserSailPoint,cruiserSailSwing,cruiserSailSheet,fairLine,LIST:Object.values(CONFIGS).filter(c=>c.kind!=='motor'),ALL:Object.values(CONFIGS),get,halfBeamAt,sideBeamAt,hullBottom,deckAt,cockpitFloorAt,cockpitHalfAt,rudderPoint,laserRudderOutline,insideCockpit,crewPose,crewPoseAt,goOverboard,boomDistance,foilerCrewPositions,softSailReefScale,headsailScale,headsailRule,sailSpread,foilerSailScale,jointBetween,addPointInertia};
 
 });
