@@ -13,6 +13,10 @@
   const STRAKES=8,LAP=.06;
   // Oars: how high the port is, how far they sweep and dip.
   const PORT_Y=.82,CATCH=28*D,FINISH=-24*D,DIP=14*D,LIFT=-3*D;
+  // The blade is the outer part of the oar. In the drive its neck lies this deep,
+  // so that all of the blade is covered and none of the loom; in the recovery its
+  // tip clears the water by this much. The ports allow no more than these angles.
+  const BLADE=.9,COVER=.10,CLEAR=.42,DIP_MIN=-17*D,DIP_MAX=36*D;
   // The nearest a handle comes to the middle line.
   const HANDLE_GAP=.04;
   // Rowers: seat, hip and where the hip sits forward of the port.
@@ -190,27 +194,85 @@
     });
   }
 
-  // Oars and rowers for one instant of the stroke.
-  function row(scene,oars){
+  // The angle below level that puts the point `r` metres out along the oar at a
+  // height `rise` over the port, on a hull that heels and pitches: `a` and `up`
+  // are how much the oar's level and downward parts point at the sky.
+  function dipFor(rise,r,a,up){
+    const length=Math.hypot(a,up);
+    return clamp(Math.atan2(a,up)-Math.asin(clamp(rise/(r*length),-1,1)),DIP_MIN,DIP_MAX);
+  }
+
+  /* ---- What the blades do to the water ----------------------------------- */
+  // Drops where a blade goes in or comes out. `way` is how fast the blade moves
+  // through the water there, in the sim's east and north.
+  function burst(cloud,s,x,y,h,count,catching,wx,wy){
+    for(let i=0;i<count;i++){
+      const big=i<2,rx=Math.random()-.5,ry=Math.random()-.5,up=(catching?.5:.35)+Math.random()*(catching?1.5:1),throwing=catching?.25:.5;
+      cloud.add(x+rx*.45,y+ry*.45,h+.04,s.vx*.4+wx*throwing+rx*1.1,s.vy*.4+wy*throwing+ry*1.1,big?up*.45:up,s.time-Math.random()*.04,
+        big?.9:.45+.35*Math.random(),big?.17+.08*Math.random():.035+.06*Math.random()**2,big?.35:.02,big?.55:.9,.97+2,big?5:9.8,h+.02,wx*.3+rx,wy*.3+ry);
+    }
+  }
+  // The eddies a blade leaves lie on the sea itself: they are laid in the foam
+  // picture (foam-map.js), which keeps them where they are while she draws away.
+  function puddle(L,x,z,catching){
+    if(L.puddleCount>=L.puddles.length/3)return;
+    const k=L.puddleCount++*3;L.puddles[k]=x;L.puddles[k+1]=z;L.puddles[k+2]=catching?1:0;
+  }
+
+  // Oars and rowers for one instant of the stroke. Without `s` they are not yet
+  // at sea and take no notice of the water.
+  function row(scene,oars,s,env){
     const L=scene.longship,m=scene.model,T=scene.T;
     const out=clamp(oars?.out??0,0,1),phase=((oars?.phase??0)%1+1)%1,turn=oars?.turn??0;
-    const key=out.toFixed(3)+'|'+(out?phase.toFixed(3):'')+'|'+(Math.abs(turn)>.5?Math.sign(turn):0);
+    // Out on the sea the blades follow it, so they move with the clock as well.
+    const key=out.toFixed(3)+'|'+(out?phase.toFixed(3)+'|'+(s?.time??''):'')+'|'+(Math.abs(turn)>.5?Math.sign(turn):0);
+    if(s)L.now=s.time;
     if(key===L.key)return;L.key=key;
     const drive=phase<.4,p=drive?smooth(0,.4,phase):1-smooth(.4,1,phase),wet=phase<.5?1-smooth(.36,.46,phase):smooth(.93,1,phase),run=smooth(0,1,out);
+    // The blade is turned square before it goes in, and flat only once it is out.
+    const square=phase<.5?1-smooth(.42,.50,phase):smooth(.84,.93,phase);
+    // The sea as it is drawn: the waves, and the hulls' own on top of them.
+    const sea=s&&out>0?scene.P.waterForInstant(s.time,env)?.height??scene.P.waveHeightAt:null,hulls=scene.hullWater;
+    const dt=s&&L.rowed!=null?clamp(s.time-L.rowed,0,.1):0;L.rowed=s?.time??null;
+    let M=null,cloud=null,rowing=false,much=1;
+    if(sea){
+      scene.hull.updateWorldMatrix(true,false);M=scene.hull.matrixWorld.elements;
+      rowing=out>=1&&(oars?.rate??0)>2&&dt>0;
+      if(rowing){
+        cloud=global.TackExhaust?.cloud(scene);cloud?.tick(s.time,s.wind,scene.renderer);
+        const quality=scene.graphicsProfile?.id;much=(quality==='high'||quality==='ultra'?1:quality==='balanced'?.7:.45)*(scene.isRemoteActor?.4:1);
+      }
+    }
+    L.puddleCount=0;
     const t=L.scratch??={at:new T.Object3D(),X:new T.Vector3(),Y:new T.Vector3(),Z:new T.Vector3(),up:new T.Vector3(0,1,0),frame:new T.Matrix4(),row:new T.Quaternion(),
       pivot:new T.Vector3(),hip:new T.Vector3(),shoulder:new T.Vector3(),hand:new T.Vector3(),rest:new T.Vector3(),feather:new T.Quaternion(),shaft:new T.Vector3(),axisX:new T.Vector3(1,0,0),axisZ:new T.Vector3(0,0,1),one:new T.Vector3(1,1,1),arm:new T.Vector3()};
+    const time=s?.time;
     L.seats.forEach((q,k)=>{
       // Turning on the spot, one side backs water.
-      const back=Math.abs(turn)>.5&&q.side===-Math.sign(turn),s=back?1-p:p;
-      const sweep=mix(CATCH,FINISH,s),dip=mix(LIFT,DIP,wet);
+      const back=Math.abs(turn)>.5&&q.side===-Math.sign(turn),stroke=back?1-p:p;
+      const sweep=mix(CATCH,FINISH,stroke);
+      let dip=mix(LIFT,DIP,wet),water=0,level=0,a=0;
+      if(sea){
+        // Where the neck of the blade is, and the water under it. It is looked for
+        // where the oar pointed in the last picture.
+        const was=L.dip[k],reach=Math.cos(sweep)*Math.cos(was),r=m.oars.length-m.oars.loom-BLADE+Math.max(0,(HANDLE_GAP-q.port-.02)/reach+m.oars.loom);
+        const hx=q.x+r*Math.sin(sweep)*Math.cos(was),hy=PORT_Y-r*Math.sin(was),hz=q.side*(q.port+.02+r*Math.cos(sweep)*Math.cos(was));
+        const wx=M[0]*hx+M[4]*hy+M[8]*hz+M[12],wz=M[2]*hx+M[6]*hy+M[10]*hz+M[14];
+        water=sea(wx,-wz,time,env)+(hulls?hulls.contactHeight(wx,-wz):0);
+        level=M[13]+M[1]*q.x+M[5]*PORT_Y+M[9]*q.side*(q.port+.02);
+        a=M[1]*Math.sin(sweep)+M[9]*q.side*Math.cos(sweep);
+        // Each man lifts his oar over the crests and reaches down into the troughs.
+        const buried=dipFor(water-COVER-level,r,a,M[5]),clear=dipFor(water+CLEAR-level,r+BLADE,a,M[5]);
+        dip=mix(dip,mix(clear,buried,wet),run);L.dip[k]=dip;
+      }
       t.X.set(Math.sin(sweep)*Math.cos(dip),-Math.sin(dip),q.side*Math.cos(sweep)*Math.cos(dip));
       t.Z.crossVectors(t.X,t.up).normalize();t.Y.crossVectors(t.Z,t.X);
       // The blade stands square in the water and lies flat in the air.
-      t.row.setFromRotationMatrix(t.frame.makeBasis(t.X,t.Y,t.Z)).multiply(t.feather.setFromAxisAngle(t.axisX,(1-wet)*Math.PI/2));
+      t.row.setFromRotationMatrix(t.frame.makeBasis(t.X,t.Y,t.Z)).multiply(t.feather.setFromAxisAngle(t.axisX,(1-square)*Math.PI/2));
       t.pivot.set(q.x,PORT_Y,q.side*(q.port+.02));
       // Towards the ends she is narrower than the loom is long. There the man
       // lets his oar out through the port, clear of the one from the other side.
-      const reach=t.X.z*q.side;t.pivot.addScaledVector(t.X,Math.max(0,(HANDLE_GAP-q.port-.02)/reach+m.oars.loom));
+      const reach=t.X.z*q.side,slid=Math.max(0,(HANDLE_GAP-q.port-.02)/reach+m.oars.loom);t.pivot.addScaledVector(t.X,slid);
       t.hand.copy(t.pivot).addScaledVector(t.X,-(m.oars.loom-.12));
       t.at.position.fromArray(q.stow).lerp(t.pivot,run);t.at.quaternion.copy(t.row);t.at.scale.copy(t.one);
       if(run<1){
@@ -221,8 +283,32 @@
         t.Z.crossVectors(t.shaft,t.up).normalize();t.Y.crossVectors(t.Z,t.shaft);
         t.at.quaternion.setFromRotationMatrix(t.frame.makeBasis(t.shaft,t.Y,t.Z)).multiply(t.feather.setFromAxisAngle(t.axisX,Math.PI/2));
       }t.at.updateMatrix();L.oars.setMatrixAt(k,t.at.matrix);
+      if(sea){
+        // Does the tip of the blade go through the surface here?
+        const tip=level+(m.oars.length-m.oars.loom+slid)*(a*Math.cos(dip)-M[5]*Math.sin(dip))-water,under=L.under[k]?tip<.03:tip<-.03;
+        L.depth[k]=tip;
+        if(rowing&&under!==!!L.under[k]){
+          t.hand.copy(t.pivot).addScaledVector(t.X,m.oars.length-m.oars.loom-.3).applyMatrix4(scene.hull.matrixWorld);
+          const x=t.hand.x,y=-t.hand.z;
+          // In the drive the blade goes aft through the water; backing, forward.
+          const way=(under?0:1)*(back?-1:1),ax=-M[0]*way,ay=M[2]*way;
+          if(cloud)burst(cloud,s,x,y,water,Math.round((under?9:11)*much),under,ax*1.3,ay*1.3);
+          puddle(L,x,-y,under);L.wetAt=time;
+          t.hand.copy(t.pivot).addScaledVector(t.X,-(m.oars.loom-.12));
+        }
+        L.under[k]=under?1:0;
+        // Water runs off the blade as it comes back through the air.
+        if(cloud&&!under&&phase>.42&&phase<.82){
+          L.drip[k]+=dt*16*much*(1-smooth(.5,.82,phase));
+          if(L.drip[k]>=1){
+            L.drip[k]%=1;
+            t.shaft.copy(t.pivot).addScaledVector(t.X,m.oars.length-m.oars.loom-BLADE*Math.random()**2).applyMatrix4(scene.hull.matrixWorld);
+            cloud.add(t.shaft.x,-t.shaft.z,t.shaft.y-.06,s.vx*.9,s.vy*.9,-.1,time,.6,.028+.025*Math.random(),.01,.85,.97+4,9.8,water,s.vx*.05,s.vy*.05);
+          }
+        }
+      }
       // He faces aft and lays back into the drive.
-      const lean=mix(.10,mix(.46,-.30,s),run);
+      const lean=mix(.10,mix(.46,-.30,stroke),run);
       t.hip.set(q.x+AFT_OF_PORT,HIP,q.side*q.hip);
       t.at.position.copy(t.hip);t.at.quaternion.setFromAxisAngle(t.axisZ,lean);t.at.updateMatrix();
       L.bodies.setMatrixAt(k,t.at.matrix);L.heads.setMatrixAt(k,t.at.matrix);
@@ -279,7 +365,11 @@
   const FLOOR_END=12.4;
   function build(scene){
     const T=scene.T,m=scene.model;
-    const L=scene.longship={phase:0,time:null,key:null,seats:seats(m),up:new T.Vector3(0,1,0),hold:new T.Vector3()};
+    const n=m.oars.each*2;
+    const L=scene.longship={phase:0,time:null,key:null,seats:seats(m),
+      // Where each blade is against the water, and the eddies laid this picture.
+      under:new Uint8Array(n),depth:new Float32Array(n),dip:new Float32Array(n).fill(DIP),drip:Float32Array.from({length:n},()=>Math.random()),
+      puddles:new Float32Array(n*3),puddleCount:0,rowed:null,now:0,wetAt:-Infinity,up:new T.Vector3(0,1,0),hold:new T.Vector3()};
     L.wood=new T.MeshStandardMaterial({vertexColors:true,roughness:.65,envMapIntensity:.22});L.wood2=scene.mat('#8c6238',{roughness:.7});
     scene.deckMaterial=L.wood2;
     shell(scene);crew(scene);
@@ -326,7 +416,7 @@
       scene.updateLine(L.sheets[i],[clew,along(clamp(clew.x-3.2,-9,9),Math.sign(clew.z)||end)]);
     });
     const r=L.rudder;r.turn.setFromAxisAngle(r.axis,s.rudder);r.oar.quaternion.copy(r.turn).multiply(r.lean);
-    row(scene,s.oars);
+    row(scene,s.oars,s,env);
     helmsman(scene,s.rudder);
     scene.visibleCrewCG=(s.crewJoints||B().crewPoseAt(s)).cg;scene.updateWaterMask(s,env);
   }
