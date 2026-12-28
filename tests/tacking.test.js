@@ -8,11 +8,11 @@ const HeldHelm = require('../assets/held-helm.js');
 
 const sim = createSimulation(), P = sim.physics, D = P.DEG, dt = 1 / 60;
 
-function tack(boatId, wind, difficulty) {
-  const env = { ...P.DEFAULT_ENV, boatId, difficulty, speed: wind, direction: 0, gusts: 0, waveHeight: .15, chop: .2, waves: .15, shelter: false, autoRecovery: false };
+function tack(boatId, wind, difficulty, { gusts = 0, sea = .15, reef } = {}) {
+  const env = { ...P.DEFAULT_ENV, boatId, difficulty, speed: wind, direction: 0, gusts, waveHeight: sea, chop: .2, waves: sea, shelter: false, autoRecovery: false };
   const course = 135 * D, sheet = .95;
   const s = sim.createBoat(boatId, { x: 0, y: -13000, theta: course, vx: 2 * Math.cos(course), vy: 2 * Math.sin(course), sheet, crewPose: 2, crewSide: -1, crewSideBlend: -1 }, env);
-  const orders = { trim: 0, sheetTarget: sheet, crewPose: 2, difficulty, steerDigital: false };
+  const orders = { trim: 0, sheetTarget: sheet, crewPose: 2, difficulty, steerDigital: false, ...(reef && { rig: { reef } }) };
   for (let i = 0; i < 40 / dt; i++) sim.stepBoat(s, { ...orders, steer: P.clamp(2 * P.wrap(s.theta - course) + 1.5 * s.omega, -1, 1) }, env, dt);
   const helm = new HeldHelm(P), entry = Math.hypot(s.vx, s.vy);
   let slowest = entry, way = 0;
@@ -37,3 +37,10 @@ for (const [boatId, wind, difficulty, within] of [['yacht', 5, 'hard', 10], ['ya
     assert.ok(!run.capsized, seen);
   });
 }
+
+// With full sail she misses about four tacks in ten in this wind, so she is reefed, as she would be.
+test('the reefed yacht tacks through in 14 m/s with gusts and the sea that wind raises', () => {
+  const run = tack('yacht', 14, 'hard', { gusts: .2, sea: .72, reef: 2 }), seen = JSON.stringify(run);
+  assert.ok(run.seconds < 15, seen);
+  assert.ok(!run.capsized, seen);
+});
