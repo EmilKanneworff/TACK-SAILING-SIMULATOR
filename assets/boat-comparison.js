@@ -10,7 +10,8 @@
     const slots=models.map(model=>Math.max(11,model.length+3.5));
     const span=slots.reduce((total,width)=>total+width,0);
     const meters=new Intl.NumberFormat('da-DK',{maximumFractionDigits:2});
-    labels.style.gridTemplateColumns=slots.map(width=>width+'fr').join(' ');
+    // Each name keeps under its own boat: a column may not grow past its share for a long word.
+    labels.style.gridTemplateColumns=slots.map(width=>'minmax(0,'+width+'fr)').join(' ');
     for(const model of models){
       const item=document.createElement('li');
       item.dataset.boat=model.id;

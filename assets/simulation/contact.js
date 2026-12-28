@@ -36,7 +36,7 @@ const SKIN={
  faaborg3:{name:'steel',mu:.9,e:.9,give:.08,press:6e7,damp:.6},
  rib:{name:'tube',mu:1.2,e:1,give:.16,press:7e4,damp:.22},
  gummi:{name:'tube',mu:1.2,e:1,give:.30,press:3.5e3,damp:.5},
- mahogni:{name:'wood',mu:1,e:1},jetski:{name:'plastic',mu:.8,e:1.3},windsurfer:{name:'plastic',mu:.8,e:1.2},
+ mahogni:{name:'wood',mu:1,e:1},jetski:{name:'plastic',mu:.8,e:1.3},windsurfer:{name:'plastic',mu:.8,e:1.2},minijet:{name:'plastic',mu:.8,e:1.3},speedboat:{name:'laminate',mu:.9,e:1.2},
  other:{name:'laminate',mu:1,e:1}
 };
 const skinOf=c=>SKIN[c.id]||SKIN.other;
@@ -1270,7 +1270,7 @@ function strike(b,bar,part,impulse){
 }
 // Those who stand or sit loose on what they ride are thrown by a sudden stop:
 // more than they can hold, in metres a second lost within a tenth of a second.
-const HOLD={windsurfer:2,jetski:3.6};
+const HOLD={windsurfer:2,jetski:3.6,minijet:5};
 function jar(b,t){
  const s=b.s,c=b.c,most=HOLD[c.id];if(!most||!s.motor)return;
  const r=b.rec,gone=s.time-r.jarAt;r.jar=(gone>=0&&gone<1?r.jar*Math.exp(-gone/.1):0)+Math.hypot(t.x,t.y)*b.im;r.jarAt=s.time;if(r.jar<most)return;

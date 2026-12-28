@@ -15,13 +15,15 @@
     faaborg3:'M-6-46H6L13-30L16-14V40H-16V-14L-13-30ZM-10-12H10V14H-10Z',
     rib:'M0-46C9-42 14-30 14-16V34C14 38 7 38 7 34H-7C-7 38-14 38-14 34V-16C-14-30-9-42 0-46ZM0-36C6-32 8-24 8-14V30H-8V-14C-8-24-6-32 0-36Z',
     gummi:'M0-44C9-36 15-24 15-10V34C15 38 9 38 9 34V-8C9-18 5-28 0-33C-5-28-9-18-9-8V34C-9 38-15 38-15 34V-10C-15-24-9-36 0-44Z',
+    speedboat:'M0-46C9-37 14-26 15-10C15 8 14 24 11 38Q0 41-11 38C-14 24-15 8-15-10C-14-26-9-37 0-46ZM-10-14Q0-20 10-14V8H-10ZM-9 13H9V32H-9ZM0 13V32',
+    minijet:'M0-40C10-38 16-30 16-16V36H-16V-16C-16-30-10-38 0-40ZM-10-6H10V24H-10Z',
     jetski:'M0-42C7-34 12-20 12-6V24L10 34H-10L-12 24V-6C-12-20-7-34 0-42ZM0-20C5-16 6-10 6-4V20C6 25-6 25-6 20V-4C-6-10-5-16 0-20ZM-11-8H11',
     mahogni:'M0-46C9-37 14-26 15-10C15 8 14 24 11 38Q0 41-11 38C-14 24-15 8-15-10C-14-26-9-37 0-46ZM-10-14Q0-20 10-14V8H-10ZM-9 13H9V32H-9ZM0 13V32',
     skiff:'M0-46C6-36 12-24 14-10H22Q25-10 25-7V29Q25 32 22 32H13L12 38H-12L-13 32H-22Q-25 32-25 29V-7Q-25-10-22-10H-14C-12-24-6-36 0-46ZM-9-4H9V38H-9Z',
     windsurfer:'M0-44C8-41 14-30 16-14C18 6 16 26 11 38Q0 41-11 38C-16 26-18 6-16-14C-14-30-8-41 0-44Z'
   };
   // How far apart the rudders or the engines stand, and how far aft.
-  const HELMS={cat:[21,36],rib:[5,37],jetski:[0,34],gummi:[0,36],mahogni:[5,35],windsurfer:[0,33],skiff:[0,38]};
+  const HELMS={cat:[21,36],rib:[5,37],jetski:[0,34],gummi:[0,36],minijet:[0,36],speedboat:[5,36],mahogni:[5,35],windsurfer:[0,33],skiff:[0,38]};
   const SVG=`<svg viewBox="-62 -62 ${VIEW} ${VIEW}" aria-hidden="true">
     <g class="hv-windarm"><path class="hv-wind" d="M0-46l-7.5-15h15z"/></g><path class="hv-hull"/>
     <path class="hv-good"/>

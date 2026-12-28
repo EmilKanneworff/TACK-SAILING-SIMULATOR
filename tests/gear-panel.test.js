@@ -16,14 +16,14 @@ const GEAR = {
   ac75: ['release', 'anchor', 'berth'],
   ac72: ['release', 'anchor', 'berth'],
   ferry: ['pilot', 'anchor', 'fenders'],
-  rib: ['anchor', 'land'], jetski: ['anchor', 'land'], mahogni: ['anchor', 'fenders'], windsurfer: [],
+  rib: ['anchor', 'land', 'tube'], jetski: ['anchor', 'land', 'tube'], mahogni: ['anchor', 'fenders', 'tube'], windsurfer: [],
   skiff: ['release', 'vang', 'board', 'anchor', 'berth'],
   optimist: ['release', 'vang', 'board', 'anchor', 'berth']
 };
 // The dials that open a group: a menu in the dials themselves, or a fold-out.
 const GROUPS = ['trim', 'foils', 'harbour'];
 // Under power each tool of the harbour has a dial of its own.
-const HARBOUR = ['pilot', 'anchor', 'berth', 'fenders', 'mooring', 'land'], OWN = HARBOUR.map(id => `#gearDials [data-dial=${id}]`).join();
+const HARBOUR = ['pilot', 'anchor', 'berth', 'fenders', 'mooring', 'land', 'tube'], OWN = HARBOUR.map(id => `#gearDials [data-dial=${id}]`).join();
 const errors = [];
 test.beforeEach(({ page }) => { errors.length = 0; page.on('pageerror', e => errors.push(e.message)); });
 test.afterEach(() => expect(errors).toEqual([]));

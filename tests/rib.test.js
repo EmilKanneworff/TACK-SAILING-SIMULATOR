@@ -234,7 +234,7 @@ test('waves slam her and throw her clear, without breaking the numbers', () => {
 });
 
 test('she is not the ferry: no gate, no ferry berth, and plain data on the wire', () => {
-  assert.deepEqual(sim.gear.list('rib'), ['anchor', 'berth']);
+  assert.deepEqual(sim.gear.list('rib'), ['anchor', 'berth', 'tube']);
   const s = drive(rib(), 2, { throttle: .3, ramp: true, moor: true });
   assert.equal(s.motor.moored, null);
   assert.equal(s.motor.ramp, 0);
