@@ -166,7 +166,10 @@ class HullWater {
     actor.hullWetUniforms=wet;
     const surface=actor.laserHullSurfaces||[actor.hullMesh,...(actor.catHulls||[]).map(h=>h.shell)];
     const optical=[...surface,actor.daggerboard,actor.keel];
-    for(const part of [actor.rudder,...Object.values(actor.catRudders||{}),actor.rudderElevator,...Object.values(actor.foilVisuals||{}).flatMap(v=>[v.arm,v.group,v.root,v.wing,v.strut])]){
+    // An outboard's leg and screw stand in the water too: seen through it they
+    // are dimmed like the rest of the hull.
+    const legs=(actor.craft?.engines||[]).map(e=>e.steer||e.tilt).filter(Boolean);
+    for(const part of [...legs,actor.rudder,...Object.values(actor.catRudders||{}),actor.rudderElevator,...Object.values(actor.foilVisuals||{}).flatMap(v=>[v.arm,v.group,v.root,v.wing,v.strut])]){
       part?.traverse?.(node=>{if(node.isMesh)optical.push(node);});
     }
     for(const node of [actor.hullMesh,...surface,actor.sailMesh,actor.sailSkinMesh,actor.jibMesh,actor.wingMain,actor.wingFlap]){
