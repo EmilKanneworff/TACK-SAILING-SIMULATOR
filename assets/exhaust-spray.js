@@ -134,8 +134,9 @@
     }
     f.stream('tell',80+70*power,tell,{strong:true,thread:true,port:1.3+.9*power,up:.75+.3*power,aft:.3+1.2*fast,spread:.07,life:.22,size:.032,grow:.02,alpha:.9});
   }
-  // Outboards: drops off the end of each tell-tale, and blue-grey smoke that
-  // wells up behind the leg while she ticks over.
+  // Outboards: drops off the end of each tell-tale, and a little blue-grey smoke
+  // while she ticks over. The exhaust leaves through the hub under water, so it
+  // is first seen where its bubbles break the surface, astern of the propeller.
   const tip=new WeakMap();
   function outboard(scene,s,dt,env,engines,leg){
     tick(scene,s);
@@ -151,7 +152,7 @@
       const power=clamp((rpm-900)/3500,0,1);
       f.stream('tell'+i,45+55*power,{x:at.x,y:at.y,z:at.z},{thread:true,port:e.side?-e.side*.55:-.5,aft:.8+.8*power,up:-.3,spread:.2,life:.28,size:.022,grow:.03,alpha:.65});
       const idle=1-clamp((rpm-1100)/1200,0,1);
-      if(idle>0)f.stream('smoke'+i,15*idle,{x:at.x-leg,y:.08,z:e.steer.parent.position.z},{aft:.45,up:.18,spread:.3,life:2,size:.16,grow:.9,alpha:.3,shade:.7,gravity:0});
+      if(idle>0)f.stream('smoke'+i,15*idle,{x:at.x-leg-.45,y:-.1,z:e.steer.parent.position.z},{aft:.6,up:.05,spread:.3,life:1.6,size:.09,grow:.45,alpha:.2,shade:.58,gravity:0});
     }
   }
   global.TackExhaust={cloud:cloudOf,tick,sail,inboard,jetski,outboard};
