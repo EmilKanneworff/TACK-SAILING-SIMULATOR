@@ -24,7 +24,7 @@ const G=9.81,PI=Math.PI;
 const TUNE={
  roll:2,   // how far moored boats roll (owner chose A2, 28 Dec)
  stop:1,   // how hard her own wake takes her when she is stopped
- past:2,   // how much her waves that have left her are raised (1: the field's own)
+ past:2,   // how much the waves she leaves in a turn are raised (1: the field's own)
  catch:1.5,// a modelled following wave at a hard stop from the plane, which the
            // field does not raise in time by itself (owner chose both, 28 Dec)
  sooner:0, // 1: her own wake is felt at slow speeds too
@@ -569,13 +569,16 @@ class BoatWater{
   if(!box||!hull)return;
   const R=BEHIND*hull.length,inner=(.8*R)**2,n=this.size,d=this.cell,share=1-Math.exp(-STEP/HANDOVER);
   let x0=n,y0=n,x1=-1,y1=-1;
+  // Only what she leaves in a turn, and so comes round to: a straight wake
+  // keeps the height the field gives it.
+  const raise=1+(TUNE.past-1)*smooth(.08,.25,Math.abs(own.omega||0));
   for(let j=box[1];j<=box[3];j++){
    const dy=(this.j0+j)*d-own.y;
    for(let i=box[0],k=j*n+i;i<=box[2];i++,k++){
     const dx=(this.i0+i)*d-own.x,r=dx*dx+dy*dy;
     if(r<=inner||!(from.eta[k]||from.old[k]))continue;
     const part=share*smooth(.8*R,1.2*R,Math.sqrt(r)),a=from.eta[k]*part,b=from.old[k]*part;
-    from.eta[k]-=a;from.old[k]-=b;to.eta[k]+=a*TUNE.past;to.old[k]+=b*TUNE.past;
+    from.eta[k]-=a;from.old[k]-=b;to.eta[k]+=a*raise;to.old[k]+=b*raise;
     if(i<x0)x0=i;if(i>x1)x1=i;if(j<y0)y0=j;if(j>y1)y1=j;
    }
   }
