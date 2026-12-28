@@ -17,13 +17,11 @@
  const CELL={plain:0,window:1,door:2,hatch:3,tiles:4,boards:5,slate:6,stone:7,brick:8,brickwindow:9,frame:10,framewindow:11,boardwindow:12,gate:13,thatch:14,deck:15,
   concrete:16,rubble:17,skylight:19,shop:20,twin:21,pair:22,seam:23,brickdoor:24,lantern:25,clad:26,painted:27};
  const COLS=8,ROWS=4,S=128;
- // Trial (?grafik=facader): a sharper wall picture with more in it.
- const FINE=/[?&]grafik=[^&]*facader/.test(g.location?.search||''),K=FINE?2:1;
  let shared;
  // Texture cells. A second canvas marks where the wall colour applies, so
  // window frames, glass and doors keep their own colours.
  function atlas(T){
-  const sheet=()=>{const canvas=document.createElement('canvas');canvas.width=S*COLS*K;canvas.height=S*ROWS*K;const c=canvas.getContext('2d',{willReadFrequently:true});c.scale(K,K);c.fillStyle='#fff';c.fillRect(0,0,S*COLS,S*ROWS);return c;};
+  const sheet=()=>{const canvas=document.createElement('canvas');canvas.width=S*COLS;canvas.height=S*ROWS;const c=canvas.getContext('2d',{willReadFrequently:true});c.fillStyle='#fff';c.fillRect(0,0,S*COLS,S*ROWS);return c;};
   const c=sheet(),mask=sheet();
   const cell=(n,draw)=>{for(const k of [c,mask]){k.save();k.beginPath();k.rect(n%COLS*S,Math.floor(n/COLS)*S,S,S);k.clip();k.translate(n%COLS*S,Math.floor(n/COLS)*S);}draw();c.restore();mask.restore();};
   const tint=(x,y,w,h,style)=>{c.fillStyle=style;c.fillRect(x,y,w,h);};
@@ -39,17 +37,6 @@
    own(x-3,y-3,w+6,h+6,'#f4f2ea');own(x,y,w,h,'#3b4d55');own(x,y,w,h*.24,'#71858b');
    own(x+w/2-2,y,4,h,'#f4f2ea');for(let k=1;k<panes;k++)own(x,y+h*k/panes-1,w,2.4,'#f4f2ea');
    own(x-5,y+h+3,w+10,4,'#c9c4b6');
-   if(!FINE)return;
-   // The pane sits back in the wall: the frame throws a shadow on it, the sill
-   // one on the wall, and the glass mirrors a slant of sky.
-   own(x,y,w,3.2,'rgba(8,16,20,.62)');own(x,y,2.4,h,'rgba(8,16,20,.5)');
-   for(let k=1;k<panes;k++)own(x,y+h*k/panes+1.4,w,1.2,'rgba(8,16,20,.45)');
-   c.save();c.beginPath();c.rect(x,y,w,h);c.clip();const shine=c.createLinearGradient(x,y,x+w,y+h);
-   shine.addColorStop(.18,'rgba(210,232,242,0)');shine.addColorStop(.42,'rgba(210,232,242,.34)');shine.addColorStop(.5,'rgba(210,232,242,.05)');shine.addColorStop(.72,'rgba(210,232,242,.18)');shine.addColorStop(.85,'rgba(210,232,242,0)');
-   c.fillStyle=shine;c.fillRect(x,y,w,h);c.restore();
-   own(x+2,y+h*.04,w*.2,h*.55,'rgba(228,220,200,.55)');own(x+w*.78,y+h*.04,w*.2,h*.55,'rgba(228,220,200,.55)');
-   own(x-5,y+h+3,w+10,1.2,'#f2eee2');tint(x-5,y+h+7,w+10,4,'rgba(0,0,0,.34)');tint(x-3,y-8,w+6,4.5,'rgba(0,0,0,.16)');
-   tint(x-5,y+h+11,3,22,'rgba(0,0,0,.09)');tint(x+w+2,y+h+11,3,18,'rgba(0,0,0,.09)');
   };
   cell(CELL.plain,plaster);
   cell(CELL.window,()=>{plaster();casement(42,30,44,62,3);});
@@ -84,17 +71,10 @@
   cell(CELL.lantern,()=>{own(16,10,96,108,'#f0ede2');own(24,20,80,90,'#3a474c');for(let i=1;i<4;i++)own(24+i*20-1,20,3,90,'#f0ede2');own(24,62,80,3,'#f0ede2');});
   // Overlapping horizontal boards: a lit lower edge over a deep shadow.
   cell(CELL.clad,()=>{for(let y=0,k=0;y<S;y+=25.6,k++){tint(0,y,S,25.6,`rgba(0,0,0,${.04+.12*hash(k+.4)})`);tint(0,y+20.5,S,2,'rgba(255,225,200,.22)');tint(0,y+22.5,S,3.4,'rgba(0,0,0,.62)');}speckle(150,.16,34,2,.4);});
-  if(FINE){
-   // Grain in everything that is wall or roof, and brick by brick a shade of its own.
-   const grain=(n,count,shade)=>cell(n,()=>{for(let i=0;i<count;i++)tint(hash(i+n*7)*S,hash(i+n*7+.6)*S,.9,.9,hash(i+.21)<.45?`rgba(255,250,235,${shade*hash(i+.4)})`:`rgba(0,0,0,${shade*hash(i+.3)})`);});
-   for(const n of [CELL.plain,CELL.boards,CELL.concrete,CELL.clad,CELL.slate,CELL.tiles,CELL.deck,CELL.painted])grain(n,2600,.2);
-   cell(CELL.tiles,()=>{for(let y=0;y<S;y+=8){tint(0,y+2.2,S,1.3,'rgba(255,215,180,.24)');for(let x=0;x<S;x+=5.33)tint(x,y+2,5.33,6,`rgba(${hash(x*7+y)<.5?'40,10,0':'255,190,140'},${.18*hash(x+y*3)})`);}});
-   cell(CELL.brick,()=>{for(let y=0,k=0;y<S;y+=6,k++)for(let x=k%2*7;x<S;x+=14)tint(x+1,y+1.2,12.8,4.8,`rgba(${hash(x*5+y)<.5?'30,8,0':'255,200,160'},${.22*hash(x+y*9)})`);});
-  }
-  const colour=c.getImageData(0,0,S*COLS*K,S*ROWS*K),shape=mask.getImageData(0,0,S*COLS*K,S*ROWS*K).data,data=new Uint8Array(colour.data);
+  const colour=c.getImageData(0,0,S*COLS,S*ROWS),shape=mask.getImageData(0,0,S*COLS,S*ROWS).data,data=new Uint8Array(colour.data);
   for(let i=3;i<data.length;i+=4)data[i]=shape[i-1];
-  const map=new T.DataTexture(data,S*COLS*K,S*ROWS*K);map.colorSpace=T.SRGBColorSpace;map.generateMipmaps=true;
-  map.minFilter=T.LinearMipmapLinearFilter;map.magFilter=T.LinearFilter;map.anisotropy=FINE?8:4;map.needsUpdate=true;
+  const map=new T.DataTexture(data,S*COLS,S*ROWS);map.colorSpace=T.SRGBColorSpace;map.generateMipmaps=true;
+  map.minFilter=T.LinearMipmapLinearFilter;map.magFilter=T.LinearFilter;map.anisotropy=4;map.needsUpdate=true;
   return map;
  }
  function atlasMaterial(T){
@@ -152,9 +132,7 @@
    for(let i=0;i<points.length;i++){
     positions.push(points[i][0],points[i][1],points[i][2]);
     if(directions){const d=directions[i];normals.push(Math.round(127*d[0]),Math.round(127*d[1]),Math.round(127*d[2]),0);}else normals.push(nx,ny,nz,0);
-    // Trial: less of the sky reaches the foot of a wall.
-    const foot=FINE&&!paint&&!directions&&Math.abs(ny)<20&&i<2?shade*.80:shade;
-    colors.push(Math.min(255,q[0]*foot),Math.min(255,q[1]*foot),Math.min(255,q[2]*foot),255);
+    colors.push(Math.min(255,q[0]*shade),Math.min(255,q[1]*shade),Math.min(255,q[2]*shade),255);
     // Triangles use the middle of the cell's upper edge for their tip.
     const u=points.length===3?[0,1,.5][i]:i===1||i===2?1:0;
     uvs.push(Math.round(65535*(left+width*u)),Math.round(65535*(i>1?high:low)));

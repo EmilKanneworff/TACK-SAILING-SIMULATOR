@@ -12,7 +12,7 @@ function sail(auto, { cpu, gpu, screen = 60, timer = true, limit = 0 }, seconds)
     const took = Math.max(1, Math.ceil(Math.max(work, card) / every - 1e-6)) * every; ms += took;
     auto.physicsMs += work * .3; auto.drawMs += work * .6;
     auto.frame(took / 1000, { gpuMs: timer ? card : null, limit });
-    if (auto.step !== at) { at = auto.step; moves.push([ms / 1000, auto.tier, auto.detail]); }
+    if (auto.step !== at) { at = auto.step; moves.push([ms / 1000, auto.tier, auto.detail, auto.sharp]); }
   }
   return moves;
 }
@@ -31,9 +31,26 @@ test('a very slow computer is down where it can sail within the first seconds, a
   assert.ok(moves.filter(([at]) => at > 450).length <= 4, JSON.stringify(moves));
 });
 
+test('the extra sharpness is the first thing given up, and the last to come back', () => {
+  const auto = new AutoLevel({ tier: 'high', detail: 0 });
+  assert.equal(auto.sharp, true);
+  const [first] = sail(auto, { cpu: 4, gpu: 22 }, 9);
+  assert.deepEqual(first.slice(1), ['high', 0, false]);
+  // Room again: the card is fast once more.
+  const back = sail(auto, { cpu: 4, gpu: 4 }, 900);
+  assert.equal(auto.tier, 'high'); assert.equal(auto.detail, 0); assert.equal(auto.sharp, true);
+  assert.deepEqual(back.at(-1).slice(1), ['high', 0, true]);
+  assert.ok(back.slice(0, -1).every(([, , , sharp]) => !sharp), JSON.stringify(back));
+});
+
+test('a level that was saved without its sharpness is remembered so', () => {
+  assert.equal(new AutoLevel({ tier: 'high', detail: 0, sharp: false }).sharp, false);
+  assert.equal(new AutoLevel({ tier: 'high', detail: 0 }).sharp, true);
+});
+
 test('a slow processor gives up small things first and then the reflections', () => {
   const auto = new AutoLevel({ tier: 'high', detail: 0 }), moves = sail(auto, { cpu: 30, gpu: 3 }, 9);
-  assert.deepEqual(moves.slice(0, 3).map(([, tier, detail]) => [tier, detail]), [['high', 1], ['high', 2], ['balanced', 2]]);
+  assert.deepEqual(moves.slice(0, 4).map(([, tier, detail]) => [tier, detail]), [['high', 0], ['high', 1], ['high', 2], ['balanced', 2]]);
 });
 
 for (const timer of [true, false]) test('a screen that shows 30 pictures costs nothing in looks' + (timer ? '' : ', also without a clock on the graphics card'), () => {

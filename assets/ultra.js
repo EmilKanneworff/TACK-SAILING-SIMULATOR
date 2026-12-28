@@ -1,4 +1,4 @@
-/* Extra detail for the Ultra setting: leafy trees and wider shore textures. Nothing here is built or fetched on the other settings. */
+/* Leafy trees for High and Ultra, and for Ultra wider shore textures and finer shadows. Nothing here is built on the lower settings. */
 (function(g){
 'use strict';
 const NEAR=230, FAR=1500, STEP=18, MOST_NEAR=260, MOST_FAR=1500;
@@ -47,7 +47,7 @@ function crownGeometry(T,cards,size,seed){
 }
 class SailingUltra{
   constructor(scene){
-    this.scene=scene;this.on=false;this.trees=[];this.plain=[];this.known=new Set();this.eye=null;this.time={value:0};this.wind={value:0};
+    this.scene=scene;this.on=false;this.soft={value:0};this.trees=[];this.plain=[];this.known=new Set();this.eye=null;this.time={value:0};this.wind={value:0};
   }
   // Every tree in the world registers its place, whatever the setting.
   plant({x,y,z,size,wide=.47,tall=.43,seed=0}){
@@ -61,16 +61,19 @@ class SailingUltra{
     crowns.userData.trees=crowns.count;this.plain.push(crowns);
     if(this.on)crowns.count=0;
   }
-  // `trial` lets High try parts of this: leafy trees, and sharper shadows with
-  // ground textures further out.
-  set(ultra,{trees=false,sharp=false}={}){
-    const on=ultra||trees;
-    this.scene.surfaceAssets.reach.value=ultra?2600:sharp?900:260;
-    const shadow=this.scene.sun.shadow,size=ultra?3072:sharp?2048:1024;
+  // Ultra has leafy trees, sharper shadows and ground textures far out. High
+  // has the trees alone, and fewer of them close by.
+  set(ultra,high=false){
+    const on=ultra||high;
+    this.scene.surfaceAssets.reach.value=ultra?2600:260;
+    const shadow=this.scene.sun.shadow,size=ultra?3072:1024;
     if(shadow.mapSize.x!==size){shadow.mapSize.set(size,size);shadow.map?.dispose();shadow.map=null;}
     this.most=ultra?[MOST_NEAR,MOST_FAR,NEAR]:[110,MOST_FAR,120];
-    if(on===this.on){this.eye=null;return;}
-    this.on=on;this.eye=null;
+    // On High a leaf is read a step blurrier, so it blinks less as one sails.
+    this.soft.value=ultra?0:1.2;
+    this.eye=null;
+    if(on===this.on)return;
+    this.on=on;
     if(on)this.build();
     if(this.near)this.near.visible=this.far.visible=on;
     for(const crowns of this.plain)crowns.count=on?0:crowns.userData.trees;
@@ -80,15 +83,15 @@ class SailingUltra{
     const T=this.scene.T,map=leafTexture(T);
     const material=new T.MeshLambertMaterial({color:'#8ba765',map,side:T.DoubleSide,alphaToCoverage:true});
     material.onBeforeCompile=shader=>{
-      shader.uniforms.leafTime=this.time;shader.uniforms.leafWind=this.wind;
+      shader.uniforms.leafTime=this.time;shader.uniforms.leafWind=this.wind;shader.uniforms.leafSoft=this.soft;
       shader.vertexShader='attribute float leafShade;varying float vLeaf;uniform float leafTime,leafWind;\n'+shader.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>
         vLeaf=leafShade;
         float leafPhase=instanceMatrix[3].x*.21+instanceMatrix[3].z*.17;
         float bend=leafWind*(position.y+1.);
         transformed.x+=bend*(.020*sin(leafTime*1.3+leafPhase)+.010*sin(leafTime*4.1+leafPhase*3.+position.z*5.));
         transformed.y+=leafWind*.012*sin(leafTime*5.3+leafPhase+position.x*7.);`);
-      shader.fragmentShader='varying float vLeaf;\n'+shader.fragmentShader
-        .replace('#include <map_fragment>',`vec4 leaf=texture2D(map,vMapUv);
+      shader.fragmentShader='varying float vLeaf;uniform float leafSoft;\n'+shader.fragmentShader
+        .replace('#include <map_fragment>',`vec4 leaf=texture2D(map,vMapUv,leafSoft);
           float cover=clamp((leaf.a-.42)/max(fwidth(leaf.a),.0001)+.5,0.,1.);
           if(cover<.02)discard;
           diffuseColor.rgb*=vLeaf*(.55+.85*leaf.r/max(leaf.a,.05));diffuseColor.a=cover;`)
