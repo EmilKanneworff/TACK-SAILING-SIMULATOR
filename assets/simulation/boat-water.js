@@ -24,6 +24,9 @@ const G=9.81,PI=Math.PI;
 const TUNE={
  roll:2,   // how far moored boats roll (owner chose A2, 28 Dec)
  stop:1,   // how hard her own wake takes her when she is stopped
+ past:2,   // how much the waves she leaves in a turn are raised (1: the field's own)
+ catch:1.5,// a modelled following wave at a hard stop from the plane, which the
+           // field does not raise in time by itself (owner chose both, 28 Dec)
  sooner:0, // 1: her own wake is felt at slow speeds too
  slow:1,   // how much harder a small motor boat presses at those speeds
  wake:1,   // height of small motor boats' wakes
@@ -72,6 +75,7 @@ const TURN_REACH=24;
 // The most a wave stands under a hull that is being overtaken by her own wake,
 // in metres: higher than that it breaks, within a fraction of a second.
 const BREAK=.35,BREAK_SECONDS=.1;
+const FOLLOW_HEIGHT=.25,FOLLOW_LONG=2,FOLLOW_GAP=2.5,FOLLOW_SECONDS=4;
 const CURRENT_CELL=2,CURRENT_SECONDS=7;
 /* The ferry. A 12.5 m hull of 22 t makes waves of 5 to 12 m, which the field
  * holds with cells of 1 m, and it then reaches a third further: 128 m, enough
@@ -259,7 +263,7 @@ class BoatWater{
  reset(){
   this.own.clear();this.others.clear();this.past.clear();this.bin.fill(254);this.clearStreams();
   for(const f of [this.own,this.others,this.past])f.motor=f.tracked=false;
-  this.i0=null;this.j0=null;this.off={x:0,y:0};this.time=null;this.steps=0;this.memory=0;this.selfShare=0;this.seen=null;
+  this.i0=null;this.j0=null;this.off={x:0,y:0};this.wave=null;this.planed=0;this.was=undefined;this.time=null;this.steps=0;this.memory=0;this.selfShare=0;this.seen=null;
   this.lead={x:0,y:0};this.flows=new WeakMap();this.squat=null;this.piled=[];
  }
  // How far the water has dropped along the ferry's sides, forward and aft: she
@@ -606,6 +610,7 @@ class BoatWater{
   if(TUNE.sooner&&this.memory>.5&&this.memory<3.5)this.selfShare=Math.max(this.selfShare,TUNE.sooner*smooth(.02,.15,1-speed/this.memory));
   // A boat that turns loses way too, but runs out of her own wake, not ahead of it.
   this.selfShare*=1-smooth(.08,.25,Math.abs(own.omega||0));
+  this.follow(own,speed,dt);
   let count=0;
   while(this.time+STEP<=time+1e-9&&count++<10){
    this.time+=STEP;this.steps++;
@@ -625,6 +630,30 @@ class BoatWater{
    this.runStream(mine,STEP);this.runStream(theirs,STEP);
   }
   if(count>=10)this.time=time;
+ }
+ // The water that followed her keeps her speed as she drops off the plane, and
+ // so comes up from astern, lifts the transom and runs forward under her.
+ follow(own,speed,dt){
+  const slowing=dt>0?((this.was??speed)-speed)/dt:0;this.was=speed;
+  if(this.wave){this.wave.age+=dt;if(this.wave.age>FOLLOW_SECONDS)this.wave=null;}
+  const m=root.SailPhysics.configFor(own);
+  if(!TUNE.catch||m.kind!=='motor')return;
+  const lift=(own.forces?.planingLift||0)/(m.mass*G);
+  this.planed=Math.max(lift,this.planed-dt*.5);
+  if(this.wave||this.planed<.3||slowing<1.5||speed<4||Math.abs(own.omega||0)>.1)return;
+  const ux=(own.vx-(own.waterX||0))/speed,uy=(own.vy-(own.waterY||0))/speed,back=m.length/2+FOLLOW_GAP;
+  this.wave={x:own.x-ux*back,y:own.y-uy*back,ux,uy,speed:this.memory,wide:1.5*(m.hullBeam??m.beam),
+   height:TUNE.catch*FOLLOW_HEIGHT*smooth(4,9,this.memory),age:0};
+  this.planed=0;
+ }
+ followAt(x,y){
+  const w=this.wave;
+  if(!w)return 0;
+  // It loses speed over some seconds.
+  const run=4*w.speed*(1-Math.exp(-w.age/4)),dx=x-w.x,dy=y-w.y;
+  const along=(dx*w.ux+dy*w.uy-run)/FOLLOW_LONG,across=(dy*w.ux-dx*w.uy)/w.wide;
+  if(Math.abs(along)>3||Math.abs(across)>3)return 0;
+  return w.height*smooth(0,.5,w.age)*(1-smooth(.6*FOLLOW_SECONDS,FOLLOW_SECONDS,w.age))*Math.exp(-along*along-across*across);
  }
  lean({vx=0,vy=0,omega=0}){
   const speed=Math.hypot(vx,vy),turn=Math.abs(omega);
@@ -647,17 +676,25 @@ class BoatWater{
   if(!box||!hull)return;
   const R=BEHIND*hull.length,inner=(.8*R)**2,n=this.size,d=this.cell,share=1-Math.exp(-STEP/HANDOVER);
   let x0=n,y0=n,x1=-1,y1=-1;
+  // Only what she leaves in a turn, and so comes round to: a straight wake
+  // keeps the height the field gives it.
+  const raise=1+(TUNE.past-1)*smooth(.08,.25,Math.abs(own.omega||0));
   for(let j=box[1];j<=box[3];j++){
    const dy=(this.j0+j)*d-own.y;
    for(let i=box[0],k=j*n+i;i<=box[2];i++,k++){
     const dx=(this.i0+i)*d-own.x,r=dx*dx+dy*dy;
     if(r<=inner||!(from.eta[k]||from.old[k]))continue;
     const part=share*smooth(.8*R,1.2*R,Math.sqrt(r)),a=from.eta[k]*part,b=from.old[k]*part;
-    from.eta[k]-=a;from.old[k]-=b;to.eta[k]+=a;to.old[k]+=b;
+    from.eta[k]-=a;from.old[k]-=b;to.eta[k]+=a*raise;to.old[k]+=b*raise;
     if(i<x0)x0=i;if(i>x1)x1=i;if(j<y0)y0=j;if(j>y1)y1=j;
    }
   }
-  if(x1>=0){to.live=grow(to.live,x0,y0,x1,y1);to.fed=[x0,y0,x1,y1];to.tracked=from.tracked;}
+  if(x1>=0){
+   to.live=grow(to.live,x0,y0,x1,y1);to.fed=[x0,y0,x1,y1];
+   // A motor boat's waves stay drawn after they have left her.
+   if(from.motor)to.motor=true;
+   to.tracked=!to.motor;
+  }
  }
  // Waves that overtake her as she slows stand no higher under her than a wave
  // can before it breaks.
@@ -814,7 +851,7 @@ class BoatWater{
    if(f.live)height+=this.sample(f.eta,x,y)+this.sample(f.press,x,y);
    if(f.lifted)height+=this.sample(f.lift,x,y);
   }
-  return height;
+  return height+this.followAt(x,y);
  }
  drawnAt(x,y){return this.heightAt(x,y,true);}
 
@@ -849,13 +886,21 @@ class BoatWater{
   // only: the slopes of her own standing waves are part of her resistance.
   const sunk=own&&this.squat;
   if(sunk){const along=clamp(((x-sunk.x)*sunk.c+(y-sunk.y)*sunk.s)/sunk.half,-1,1);height+=(1-this.selfShare)*(sunk.fore*(1+along)+sunk.aft*(1-along))/2;}
+  if(this.wave){
+   const here=this.followAt(x,y);
+   height+=here;
+   dx+=(this.followAt(x+d,y)-this.followAt(x-d,y))/(2*d);dy+=(this.followAt(x,y+d)-this.followAt(x,y-d))/(2*d);
+   // Its rise, as it runs on.
+   const {ux,uy,speed,age}=this.wave,go=speed*Math.exp(-age/4)*STEP;
+   rise+=(this.followAt(x-ux*go,y-uy*go)-here)/STEP;
+  }
   const stream=this.currentAt(x,y,own);
   if(stream){flowX+=stream.x;flowY+=stream.y;}
   if(!height&&!dx&&!dy&&!flowX&&!flowY)return null;
   return {height,dx,dy,rise,flowX,flowY};
  }
  // The highest the hulls' waves stand anywhere.
- get crest(){return this.own.max+this.others.max+this.past.max;}
+ get crest(){return this.own.max+this.others.max+this.past.max+(this.wave?.height??0);}
 }
 
 /* The hulls' water for every boat: `at(x,y)` gives height h, slope sx and sy,

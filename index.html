@@ -1635,7 +1635,11 @@ if(typeof module!=='undefined'&&module.exports)module.exports=SailingMap;
 <script src="assets/land-cover.js"></script>
 <script src="assets/landscape.js"></script>
 <script src="assets/ultra.js"></script>
+<script src="assets/boat-finish.js"></script>
+<script src="assets/boat-close.js"></script>
+<script src="assets/shore-detail.js"></script>
 <script src="assets/sharp-sky.js"></script>
+<script src="assets/sun-shade.js"></script>
 <script>
 /* Procedural Laser scene. Coordinates: local X forward, Y up, Z starboard;
    world (x, height, -north). Every animated object reads the simulation snapshot. */
@@ -1730,7 +1734,7 @@ class SailingScene {
     `;
     this.surfaceAssets=global.SailingGraphics.textures(THREE);
     this.waterSampleMode=new URLSearchParams(global.location.search).has('vandproever');
-    this.ultra=new global.SailingUltra(this);this.sharpSky=new global.SailingSharpSky(this);
+    this.ultra=new global.SailingUltra(this);this.finish=new global.SailingBoatFinish(this);this.close=new global.SailingBoatClose(this);this.shore=new global.SailingShoreDetail(this);this.sharpSky=new global.SailingSharpSky(this);this.sunShade=new global.SailingSunShade(this);
     this.buildLights();this.buildSky();this.hullWater=new global.SailingHullWater(this);this.foamMap=new global.SailingFoamMap.FoamMap(this);this.slowWake=new global.TackSlowWake.SlowWake(this.T);this.buildWater(quality);
     if(!comparison){
       this.buildCoast();this.buildShoreDetails();this.buildFarCoast();this.buildBoat(boatId);this.buildEffects();
@@ -1784,14 +1788,15 @@ class SailingScene {
   buildSky(){
     const T=this.T;
     const g=new T.SphereGeometry(1300,28,16);
-    const m=new T.ShaderMaterial({side:T.BackSide,depthWrite:false,uniforms:{skyPhoto:{value:this.surfaceAssets.maps.daylight},skyOvercast:{value:this.surfaceAssets.maps.overcast},overcastMix:{value:0},skyFloor:{value:0},photoMix:{value:0},top:{value:new T.Color('#66b4d3')},bottom:{value:new T.Color('#d6eced')},cloudColor:{value:new T.Color('#f1f4ec')},cover:{value:.18},time:{value:0},warmth:{value:0},distanceHaze:{value:0},horizon:{value:new T.Color('#9abaca')},sunDir:{value:this.V(-.45,.72,-.52).normalize()}},
+    const m=new T.ShaderMaterial({side:T.BackSide,depthWrite:false,uniforms:{skyPhoto:{value:this.surfaceAssets.maps.daylight},skyOvercast:{value:this.surfaceAssets.maps.overcast},overcastMix:{value:0},skyFloor:{value:0},skyDusk:{value:0},duskFloor:{value:0},photoMix:{value:0},top:{value:new T.Color('#66b4d3')},bottom:{value:new T.Color('#d6eced')},cloudColor:{value:new T.Color('#f1f4ec')},cover:{value:.18},time:{value:0},warmth:{value:0},distanceHaze:{value:0},horizon:{value:new T.Color('#9abaca')},sunDir:{value:this.V(-.45,.72,-.52).normalize()}},
       vertexShader:'varying vec3 vP;void main(){vP=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
-      fragmentShader:`varying vec3 vP;uniform vec3 top;uniform vec3 bottom;uniform vec3 cloudColor;uniform vec3 sunDir;uniform float cover;uniform float time;uniform float warmth;uniform sampler2D skyPhoto,skyOvercast;uniform float photoMix,overcastMix,distanceHaze,skyFloor;uniform vec3 horizon;
+      fragmentShader:`varying vec3 vP;uniform vec3 top;uniform vec3 bottom;uniform vec3 cloudColor;uniform vec3 sunDir;uniform float cover;uniform float time;uniform float warmth;uniform sampler2D skyPhoto,skyOvercast;uniform float photoMix,overcastMix,distanceHaze,skyFloor,skyDusk,duskFloor;uniform vec3 horizon;
         ${this.skyProjection}
         void main(){vec3 dir=normalize(vP);float h=max(0.,dir.y);vec3 c=mix(bottom,top,pow(clamp(h*3.2,0.,1.),.64));
           vec2 panoramaUV=skyCoordinates(dir);
+          vec2 photoUV=vec2(panoramaUV.x,(panoramaUV.y-mix(skyFloor,duskFloor,skyDusk))/(1.-mix(skyFloor,duskFloor,skyDusk)));
           panoramaUV.y=(panoramaUV.y-skyFloor)/(1.-skyFloor);
-          vec3 day=skyGrade(skySample(skyPhoto,panoramaUV,0.));
+          vec3 day=skySample(skyPhoto,photoUV,0.);day=mix(skyGrade(day),day,skyDusk);
           vec3 photo=mix(day,skySample(skyOvercast,panoramaUV,0.),overcastMix);
           c=mix(c,photo,photoMix*smoothstep(-.015,.06,dir.y));
           float solar=max(0.,dot(dir,sunDir));
@@ -1817,7 +1822,7 @@ class SailingScene {
     const bathymetryMap=new T.DataTexture(depth.data(),depth.width,depth.height,T.RGBAFormat);
     bathymetryMap.minFilter=bathymetryMap.magFilter=T.LinearFilter;bathymetryMap.needsUpdate=true;
     const sky=this.sky.material.uniforms;
-    this.waterUniforms={...this.hullWater.uniforms,...this.foamMap.uniforms,...this.slowWake.uniforms,skyPhoto:{value:sky.skyPhoto.value},skyOvercast:{value:sky.skyOvercast.value},overcastMix:sky.overcastMix,photoMix:sky.photoMix,skyBlue:sky.top,skyCloud:sky.cloudColor,cloudCover:sky.cover,windFields:{value:null},windFieldBlend:{value:0},buildingLeeMap:{value:null},buildingLeeRect:{value:new T.Vector4()},buildingLeeOn:{value:0},windFieldEnabled:{value:0},windSeedPhase:{value:0},gustShift:{value:new T.Vector2()},waveShelterEnabled:{value:0},waveExposures:{value:null},waveBlend:{value:1},seaRipples:{value:1},waveCoupled:{value:new T.Vector2()},windWaveScale:{value:1},waveFlow:{value:new T.Vector2(0,1)},rippleNormals:{value:global.SailingWaterDetail.texture(T)},...(this.shortSea=new global.TackShortSea.ShortSea(this.renderer,T)).uniforms,detailAxis:{value:new T.Vector2(0,1)},detailShare:{value:1},whitecap:{value:new T.Vector4(1,0,1,1)},bathymetryMap:{value:bathymetryMap},waterView:{value:0},brightest:{value:2.30},boatShade:{value:null},boatShadeMatrix:{value:new T.Matrix4()},boatShadeOn:{value:0},time:{value:0},sea:{value:.4},windSpeed:{value:5},windDirection:{value:0},gustStrength:{value:.2},rain:{value:0},fogDensity:{value:.0018},sunStrength:{value:1},sunTint:{value:new T.Color('#fff0d6')},
+    this.waterUniforms={foamShown:{value:1},...this.hullWater.uniforms,...this.foamMap.uniforms,...this.slowWake.uniforms,skyPhoto:{value:this.surfaceAssets.maps.daylight},skyDusk:{value:0},skyOvercast:{value:sky.skyOvercast.value},overcastMix:sky.overcastMix,photoMix:sky.photoMix,skyBlue:sky.top,skyCloud:sky.cloudColor,cloudCover:sky.cover,windFields:{value:null},windFieldBlend:{value:0},buildingLeeMap:{value:null},buildingLeeRect:{value:new T.Vector4()},buildingLeeOn:{value:0},windFieldEnabled:{value:0},windSeedPhase:{value:0},gustShift:{value:new T.Vector2()},waveShelterEnabled:{value:0},waveExposures:{value:null},waveBlend:{value:1},seaRipples:{value:1},waveCoupled:{value:new T.Vector2()},windWaveScale:{value:1},waveFlow:{value:new T.Vector2(0,1)},rippleNormals:{value:global.SailingWaterDetail.texture(T)},...(this.shortSea=new global.TackShortSea.ShortSea(this.renderer,T)).uniforms,detailAxis:{value:new T.Vector2(0,1)},detailShare:{value:1},whitecap:{value:new T.Vector4(1,0,1,1)},bathymetryMap:{value:bathymetryMap},waterView:{value:0},brightest:{value:2.30},cloudShade:{value:global.SailingSunShade.cloud},boatShade:{value:null},boatShadeMatrix:{value:new T.Matrix4()},boatShadeOn:{value:0},time:{value:0},sea:{value:.4},windSpeed:{value:5},windDirection:{value:0},gustStrength:{value:.2},rain:{value:0},fogDensity:{value:.0018},sunStrength:{value:1},sunTint:{value:new T.Color('#fff0d6')},
       sunDir:{value:this.V(-.45,.72,-.52).normalize()},nearColor:{value:new T.Color('#138c96')},deepColor:{value:new T.Color('#277b98')},horizonColor:{value:new T.Color('#c1e1e6')},seaDeep:{value:new T.Vector3()},seaSun:{value:new T.Vector3()},seaShoal:{value:new T.Vector3()},hullInverse:{value:new T.Matrix4()},hullBounds:{value:new T.Vector4(-2.1,2.2,.685,.222)},hullSize:{value:4.23},hullDeck:{value:new T.Vector2()},hullStations:{value:Array.from({length:16},()=>new T.Vector4())},hullForm:{value:Array.from({length:16},()=>new T.Vector2())},hullStationCount:{value:0},hullCount:{value:1},wingBox:{value:new T.Vector4()},wingRise:{value:new T.Vector4()},hullOffsets:{value:new T.Vector2(0,0)},cockpitBox:{value:new T.Vector4(-1.25,.32,.35,.015)},cockpitWet:{value:0},cockpitRadius:{value:.12},cockpitNose:{value:new T.Vector2()}};
     for(const key in SEA_COLOUR)this.waterUniforms[key].value.set(...SEA_COLOUR[key]);
     Object.assign(this.waterUniforms,{windChopDrift:{value:new T.Vector4()},
@@ -1953,7 +1958,7 @@ class SailingScene {
       uniform float windSpeed,windDirection,gustStrength;varying vec4 vSite;varying float vOpen;
       ${global.SailingWind.shader}
       ${global.SailingFoamMap.lift}
-      varying vec3 vWorld;varying vec2 vSlope,vGain;varying float vCurvature,vWake,vSpread,vBroken;uniform float seaWavesDrawn;${this.waveShader}
+      varying vec3 vWorld;varying vec2 vSlope,vGain;varying float vCurvature,vWake,vSpread,vBroken;uniform float seaWavesDrawn,foamShown;${this.waveShader}
       ${global.SailingHullWater.waveShader}
       void main(){vec4 p=modelMatrix*vec4(position,1.);
         float radius=length(position.xz);vSpread=radius;
@@ -1970,7 +1975,7 @@ class SailingScene {
           vec2 radial=radius>.01?position.xz/radius:vec2(1.,0.);
           w=waveAtDepth(p.xz,radial,waveSpacing,waveShelterEnabled>.5?d:40.)*(1.-smoothstep(waterFade.x,waterFade.y,radius));
         }
-        vec4 contact=contactWave(p.xz);vec3 heap=foamHeap(p.xz,radius);p.y=w.x+contact.x+heap.x;
+        vec4 contact=contactWave(p.xz);vec3 heap=foamHeap(p.xz,radius)*foamShown;p.y=w.x+contact.x+heap.x;
         // What a propeller drives up lifts the sea itself.
         if(raceFrame.w>0.&&radius<90.)p.y+=raceAt(p.xz).z*(1.-smoothstep(60.,90.,radius));vWorld=p.xyz;
         // Where the picture holds the trains itself, only the hull's own waves are left.
@@ -2009,14 +2014,14 @@ class SailingScene {
     const fragment=`uniform float time;uniform float windSpeed;uniform float windDirection;uniform float gustStrength;uniform float rain;uniform float fogDensity;uniform float sunStrength;uniform vec3 sunTint;uniform float detailShare;uniform vec4 whitecap;
       ${global.SailingWaterDetail.shader}
       ${global.TackShortSea.shader}${global.SailingShelter.echoShader}
-      uniform sampler2D skyPhoto,skyOvercast;uniform float photoMix,overcastMix;uniform vec3 skyBlue;uniform vec3 skyCloud;uniform float cloudCover;uniform vec3 sunDir;uniform vec3 nearColor;uniform vec3 deepColor;uniform vec3 horizonColor;uniform vec3 seaDeep,seaSun,seaShoal;uniform vec4 wavePartHeights;uniform int waterView;uniform float brightest;uniform sampler2D boatShade;uniform mat4 boatShadeMatrix;uniform float boatShadeOn;
+      uniform sampler2D skyPhoto,skyOvercast;uniform float photoMix,overcastMix,skyDusk;uniform vec3 skyBlue;uniform vec3 skyCloud;uniform float cloudCover;uniform vec3 sunDir;uniform vec3 nearColor;uniform vec3 deepColor;uniform vec3 horizonColor;uniform vec3 seaDeep,seaSun,seaShoal;uniform vec4 wavePartHeights;uniform int waterView;uniform float brightest;uniform sampler2D boatShade;uniform mat4 boatShadeMatrix;uniform float boatShadeOn;
       varying vec4 vSite;varying float vOpen;
       uniform float seaRipples,waterDetail;
       uniform vec2 waterOptics,seaSteepness;uniform vec4 waveLeads;
       ${hullMask}
       uniform sampler2D boatReflection;uniform mat4 boatReflectionMatrix;uniform float boatReflectionEnabled,boatReflectionHeight;
       uniform int contactWindowCount;uniform vec4 contactWindows[12],contactWindowBounds;
-      uniform float wakeBreak;varying vec3 vWorld;varying vec2 vSlope,vGain;varying float vCurvature,vWake,vSpread,vBroken;
+      uniform float wakeBreak,foamShown;varying vec3 vWorld;varying vec2 vSlope,vGain;varying float vCurvature,vWake,vSpread,vBroken;
       // Slope and folding of all the waves that lift a boat, at this very pixel.
       vec2 seaSlope=vec2(0.);float seaFold=0.;
       ${this.skyProjection}
@@ -2175,13 +2180,21 @@ class SailingScene {
         }
         return sum*32.;
       }
-      // Share of the sun that gets past the boat and her sails to the water.
+      uniform vec4 cloudShade;
+      ${global.SailingSunShade.shader}
+      // Share of the sun that gets past the boat and her sails to the water. The
+      // edge is sharp close under them and soft far out.
       float sunPastBoat(vec3 p){
         vec4 q=boatShadeMatrix*vec4(p,1.);vec3 at=q.xyz/q.w;
         if(boatShadeOn<.5||min(at.x,at.y)<.004||max(at.x,at.y)>.996||at.z>1.)return 1.;
-        float lit=0.;vec2 wide=vec2(1.6)/vec2(textureSize(boatShade,0));
-        for(int y=-1;y<=1;y++)for(int x=-1;x<=1;x++)lit+=step(at.z-.0006,dot(textureLod(boatShade,at.xy+vec2(x,y)*wide,0.),vec4(.99609375,.99609375/256.,.99609375/65536.,1./16777216.)));
-        return lit/9.;
+        const vec4 unpack=vec4(.99609375,.99609375/256.,.99609375/65536.,1./16777216.);
+        vec2 texel=1./vec2(textureSize(boatShade,0));
+        float lit=0.,depth=0.,blockers=0.;
+        for(int i=0;i<6;i++){float a=float(i)*2.3999632,there=dot(textureLod(boatShade,at.xy+sqrt((float(i)+.5)/6.)*vec2(cos(a),sin(a))*18.*texel,0.),unpack);
+          if(there<at.z-.0006){depth+=there;blockers+=1.;}}
+        float spread=blockers>0.?clamp((at.z-depth/blockers)*.11/texel.x,1.6,22.):1.6;
+        for(int i=0;i<12;i++){float a=float(i)*2.3999632+.7;lit+=step(at.z-.0006,dot(textureLod(boatShade,at.xy+sqrt((float(i)+.5)/12.)*vec2(cos(a),sin(a))*spread*1.3*texel,0.),unpack));}
+        return lit/12.;
       }
       void main(){
         vec3 view=cameraPosition-vWorld;
@@ -2209,6 +2222,8 @@ class SailingScene {
         }
         vec3 air=vSite.xyz;
         vec2 gustPatch=gustOnWater(vWorld.xz,air.z,distanceToEye);air.z=gustPatch.x;
+        // A passing cloud takes the sun off the water below it.
+        float underCloud=tackCloud(vWorld.xz,cloudShade),cloudDim=mix(.80,1.,underCloud);
         // Rougher water shows less sky and more of its own dark body.
         // Seen flat across the water it is all mirror, and there it shows the most.
         float gustShade=1.-clamp(gustPatch.y*mix(.55,mix(1.05,.62,smoothstep(7.,13.,windSpeed)),smoothstep(12.,70.,distanceToEye)),-.32,.48)*smoothstep(1.,4.,max(windSpeed,air.z));
@@ -2237,7 +2252,7 @@ class SailingScene {
           farColor=seen(farBody,farSky,farFresnel*smoothstep(-.25,.10,reflectedY),finestSlope(air.z));
         }
         if(simplified>=1.){
-          gl_FragColor=vec4(mix(farColor*gustShade,horizonColor,fog),1.);
+          gl_FragColor=vec4(mix(farColor*gustShade*cloudDim,horizonColor,fog),1.);
           #include <tonemapping_fragment>
           #include <colorspace_fragment>
           return;
@@ -2255,10 +2270,10 @@ class SailingScene {
         small*=1.+.45*disturbed;
         // Water a hull has been through: torn lumps while it churns, and
         // afterwards a smooth streak where the wind finds no ripples to hold.
-        vec4 laid=foamLaid(vWorld.xz,distanceToEye);vec2 onFoam=vWorld.xz-foamDrift;float stirred=laid.z;
+        vec4 laid=foamLaid(vWorld.xz,distanceToEye);laid.xyz*=foamShown;vec2 onFoam=vWorld.xz-foamDrift;float stirred=laid.z;
         // \`breaking\` counts standard deviations above the breaking level.
         float breaking=-9.,capBack=0.;vec2 onWind=vec2(dot(vWorld.xz,detailAxis),dot(vWorld.xz,vec2(-detailAxis.y,detailAxis.x)));
-        float capsHere=capShare(air.z);
+        float capsHere=capShare(air.z)*foamShown;
         if(capsHere>.0001){
           breaking=capBreaking(vWorld.xz,capsHere,seaFold,vWorld.y-vWake,shortLift,smoothstep(14.,58.,vSpread));
           // The crest tumbles down the lee face. Behind it, on the back of
@@ -2278,7 +2293,7 @@ class SailingScene {
         float glassy=0.,cloud=0.,bubbles=0.;vec2 heave=vec2(0.),run=vec2(0.);
         float popping=0.;
         if(raceFrame.w>0.&&distanceToEye<190.){
-          vec4 race=raceAt(vWorld.xz);bubbles=race.w;cloud=1.-exp(-bubbles);run=race.xy;
+          vec4 race=raceAt(vWorld.xz);bubbles=race.w*foamShown;cloud=1.-exp(-bubbles);run=race.xy;
           if(abs(race.z)>.0004||race.w>.01){
             float e=max(.14,.6*raceFrame.w);
             heave=vec2(raceAt(vWorld.xz+vec2(e,0.)).z-raceAt(vWorld.xz-vec2(e,0.)).z,raceAt(vWorld.xz+vec2(0.,e)).z-raceAt(vWorld.xz-vec2(0.,e)).z)/(2.*e);
@@ -2293,7 +2308,7 @@ class SailingScene {
             vec4 boil=boils(vWorld.xz+bent,1.15,1.05,run);
             if(waterDetail>.6)boil+=.8*boils(vWorld.zx+7.7+bent.yx*.7,.52,1.7,run.yx).yxzw;
             heave+=hard*boil.xy;popping=hard*min(1.,boil.w);glassy=max(glassy,.85*popping);
-            laid.xy=max(laid.xy*(1.-.80*popping),hard*vec2(.34,.48)*min(1.,boil.z));
+            laid.xy=max(laid.xy*(1.-.80*popping),foamShown*hard*vec2(.34,.48)*min(1.,boil.z));
           }
         }
         churned=churned||bubbles>.004;
@@ -2319,7 +2334,7 @@ class SailingScene {
           // The air comes up in billows, thick here and thin there.
           // Its own eddies fold the edge of the cloud in and out.
           if(raceFrame.w>0.&&distanceToEye<190.){
-            bubbles=raceAt(vWorld.xz+.30*lumps.zw+.13*grain.zw).w;
+            bubbles=raceAt(vWorld.xz+.30*lumps.zw+.13*grain.zw).w*foamShown;
             cloud=1.-exp(-bubbles*exp(.80*lumps.x+.34*grain.y-.30));
           }
           float close=1.-smoothstep(20.,90.,distanceToEye);
@@ -2368,9 +2383,11 @@ class SailingScene {
           vec3 ray=normalize(vec3(reflected.x,max(.022,reflected.y),reflected.z));
           vec2 uv=skyCoordinates(ray);
           float bias=1.2+13.*rough+1.8*smoothstep(85.,400.,distanceToEye);
-          if(overcastMix<=0.)photo=skyGrade(skySample(skyPhoto,uv,bias));
-          else if(overcastMix>=1.)photo=skySample(skyOvercast,uv,bias);
-          else photo=mix(skyGrade(skySample(skyPhoto,uv,bias)),skySample(skyOvercast,uv,bias),overcastMix);
+          if(overcastMix>=1.)photo=skySample(skyOvercast,uv,bias);
+          else{
+            photo=skySample(skyPhoto,uv,bias);photo=mix(skyGrade(photo),photo,skyDusk);
+            if(overcastMix>0.)photo=mix(photo,skySample(skyOvercast,uv,bias),overcastMix);
+          }
           if(waterDetail<1.)photo=mix(photo,sky,smoothstep(.68*photoEnd,photoEnd,distanceToEye));
         }
         vec3 body=offshore*mix(1.25,1.,smoothstep(3.,14.,depth));
@@ -2429,6 +2446,7 @@ class SailingScene {
         // with the waves as every mirrored thing does.
         vec2 rocked=clamp((slope+small)*12.,-.3,.3)*calm;
         float pastBoat=distanceToEye<160.?sunPastBoat(vWorld+vec3(rocked.x,0.,rocked.y)):1.;
+        pastBoat*=underCloud;
         light*=mix(1.-.24*smoothstep(.3,.95,sunStrength),1.,pastBoat);
         float wakeCrest=smoothstep(.12,1.35,vWake/wakeBreak),wakeTrough=smoothstep(.12,1.5,-vWake/wakeBreak);
         body*=light*(1.+.34*wakeCrest-.26*wakeTrough);
@@ -2481,7 +2499,7 @@ class SailingScene {
           glint*=mix(1.,.55+.6*sparks(vWorld.xz,apart),.4*broken);
         }
         // Facets below the horizon see other water, not sky.
-        vec3 color=seen(body,reflection,reflectance,finest)*gustShade+glint;
+        vec3 color=seen(body,reflection,reflectance,finest)*gustShade*cloudDim+glint;
         if(breaking>-1.4&&capNear<1.){
           vec4 lace=texture2D(rippleNormals,onWind*vec2(.25,.21)+.1*seaSlope-vec2(windChopDrift.y*.5,0.))*2.-1.;
           vec4 torn=texture2D(rippleNormals,vWorld.zx*.83+.15*lace.xy)*2.-1.;
@@ -2492,7 +2510,7 @@ class SailingScene {
           color=mix(color,vec3(.80,.86,.85)*(.40+.50*sunStrength)*light,(1.-capNear)*min(.95,foam));
         }
         // The boat's own crest curls over where it stands high and steep.
-        if(vWake>wakeBreak*.55&&distanceToEye<140.){
+        if(foamShown>.5&&vWake>wakeBreak*.55&&distanceToEye<140.){
           float curl=smoothstep(wakeBreak,wakeBreak*2.3,vWake*(1.+.75*folding))*smoothstep(-.35,.30,folding+.5*seaFold);
           vec4 froth=texture2D(rippleNormals,vWorld.xz*.41+.3*seaSlope)*2.-1.,fine=texture2D(rippleNormals,vWorld.zx*1.13)*2.-1.;
           vec4 lace=texture2D(rippleNormals,vWorld.xz*2.3+.12*froth.xy)*2.-1.;
@@ -2550,7 +2568,7 @@ class SailingScene {
           color=mix(color,froth,max(cover*thick,veil));
         }
         // From a fresh breeze the foam gathers in thin lines along the wind.
-        if(foamReady>.5&&waterDetail>.6){
+        if(foamShown<.5){}else if(foamReady>.5&&waterDetail>.6){
           // The picture of the foam holds the streaks near the boat. Beyond it
           // lies what a long blow has left there.
           float beyond=foamRows>0.&&distanceToEye<420.?1.-foamKept(vWorld.xz)*(1.-smoothstep(130.,190.,distanceToEye)):0.;
@@ -2571,7 +2589,7 @@ class SailingScene {
           lines*=mix(smoothstep(.12,.62,torn.w+.55*speck.w),.42,smoothstep(45.,130.,distanceToEye));
           color=mix(color,vec3(.70,.78,.78)*(.34+.42*sunStrength)*light,lines*.26*detailShare*smoothstep(7.5,15.,air.z)*(1.-smoothstep(120.,240.,distanceToEye)));
         }
-        color=mix(mix(color,farColor*gustShade,simplified),horizonColor,fog);
+        color=mix(mix(color,farColor*gustShade*cloudDim,simplified),horizonColor,fog);
         if(waterView==1){
           vec3 geometryNormal=normalize(cross(dFdx(vWorld),dFdy(vWorld)));geometryNormal*=sign(geometryNormal.y);
           color=vec3(.23,.32,.35)*(1.+1.5*(dot(geometryNormal,sunDir)-sunDir.y));
@@ -3260,9 +3278,9 @@ class SailingScene {
     set(this.sky.material.uniforms.top.value,a.skyTop,this.clearAtmosphere.skyTop);set(this.sky.material.uniforms.bottom.value,a.skyBottom,this.clearAtmosphere.skyBottom);set(this.sky.material.uniforms.cloudColor.value,a.cloudColor,this.clearAtmosphere.cloudColor);
     this.sky.material.uniforms.cover.value=a.clouds;
     const overcast=a.clouds*(.35+.65*a.clouds);
-    const photoMix=this.skyPhotoLoaded?clamp(1.10-a.rain*.45-a.fog*.82-a.sunWarmth*.70-.12*a.clouds,0,1):0;
+    const photoMix=this.skyPhotoLoaded?clamp(this.sharpSky.light(a.sunWarmth,1.10-a.rain*.45-a.fog*.82-.12*a.clouds),0,1):0;
     this.sky.material.uniforms.overcastMix.value=overcast;
-    if(this.skyPhotoLoaded)this.scene.environment=overcast>.54?this.surfaceAssets.maps.overcast:this.surfaceAssets.maps.daylight;
+    if(this.skyPhotoLoaded)this.scene.environment=overcast>.54?this.surfaceAssets.maps.overcast:this.sharpSky.eveningSky||this.surfaceAssets.maps.daylight;
     this.sky.material.uniforms.photoMix.value=photoMix;this.sky.material.uniforms.time.value=s.time;this.sky.material.uniforms.warmth.value=a.sunWarmth;
     set(this.scene.background,a.skyBottom,this.clearAtmosphere.skyBottom);
     set(this.scene.fog.color,a.horizon,this.clearAtmosphere.horizon);
@@ -3273,6 +3291,7 @@ class SailingScene {
     set(this.sun.color,a.sunColor,this.clearAtmosphere.sunColor);this.sun.intensity=a.sunIntensity*(1-.14*overcast);this.renderer.toneMappingExposure=a.exposure;
     const elev=a.sunElevation,sd=this.V(-.62*Math.cos(elev),Math.sin(elev),-.78*Math.cos(elev)).normalize();this.sky.material.uniforms.sunDir.value.copy(sd);this.waterUniforms.sunDir.value.copy(sd);
     this.sun.position.copy(this.V(s.x,1,-s.y)).addScaledVector(sd,80);this.sun.target.position.set(s.x,1,-s.y);
+    this.sunShade.update(s,env,sd);
     const sunDistance=1000;
     this.sunSprite.position.copy(this.V(s.x,0,-s.y)).addScaledVector(sd,sunDistance);this.sunSprite.scale.setScalar(sunDistance*(.17+.08*a.sunWarmth));this.sunSprite.material.opacity=(1-photoMix)*clamp((1-a.clouds*.94)*(1-a.fog*.65),0,1);set(this.sunSprite.material.color,a.sunColor,this.clearAtmosphere.sunColor);
     set(this.waterUniforms.nearColor.value,a.waterNear,this.clearAtmosphere.waterNear);set(this.waterUniforms.deepColor.value,a.waterDeep,this.clearAtmosphere.waterDeep);set(this.waterUniforms.horizonColor.value,a.horizon,this.clearAtmosphere.horizon);set(this.waterUniforms.sunTint.value,a.sunColor,this.clearAtmosphere.sunColor);
@@ -6227,7 +6246,7 @@ class SailingScene {
       this.sky.scale.setScalar(5);
       this.renderer.shadowMap.enabled=profile.shadows;
       if(this.landscape)(this.landscape.fineWood||={value:0}).value=id==='high'||id==='ultra'?1:0;
-      this.ultra.set(id==='ultra',id==='high');this.sharpSky.set(id);
+      this.ultra.set(id==='ultra',id==='high');this.finish.set(id==='high'||id==='ultra');this.close.set(id==='high'||id==='ultra');this.shore.set(!!this.coast&&(id==='high'||id==='ultra'));this.sharpSky.set(id);this.sunShade.set(profile.shadows);
       const filmed=id==='ultra'&&global.SailingFilm.available(this.renderer);
       if(!filmed){this.film?.dispose();this.film=null;}else this.film??=new global.SailingFilm(this.T,this.renderer);
       // A screen shows a glint as white at most. The film holds it as it is.
@@ -6365,7 +6384,7 @@ class SailingScene {
     const contact=this.updateEffects(s,env,dt,reset);
     this.updateWaterSamples(s,env);this.updateRain(s);this.updateCamera(s,dt,options.cameraMode||0,reset,env,options.look);
     (this.jolt??=new global.TackKnocks.Jolt()).feel(s,dt,this);
-    this.updateSceneRange(s);this.ultra.update(s.time,env.speed);this.updateShoreFoam();this.updateWindStrokes(s,env,reset,options.windArrows!==false);this.updateMarks(s,env,course||{marks:[]},options);
+    this.updateSceneRange(s);this.ultra.update(s.time,env.speed);this.finish.update();this.shore.update(s.time,env.speed);this.updateShoreFoam();this.updateWindStrokes(s,env,reset,options.windArrows!==false);this.updateMarks(s,env,course||{marks:[]},options);
     this.foamPoints.material.uniforms.pointScale.value=this.renderer.domElement.height/(2*Math.tan(this.camera.fov*Math.PI/360));
     this.hullWater.publish(s,this.camera);
     if(this.contactFoam.visible){
@@ -6391,9 +6410,25 @@ class SailingScene {
     this.releaseRetiredBoat();
   }
   draw(){
+    this.close?.update();
+    this.sunShade.before();
     if(this.film)this.film.render(this.scene,this.camera);else this.renderer.render(this.scene,this.camera);
+    this.sunShade.after();
+  }
+  // The foam button of the F8 view: every layer of foam and spray is left out
+  // of the picture and put back after it, so that nothing else learns of it.
+  renderWithoutFoam(){
+    const layers=[this.foamPoints,this.spraySheet?.mesh,this.contactFoam,this.wakeMesh,this.fleetWakeMesh,this.foilWakeMesh,
+      this.surfaceFoam?.mesh,this.bowRoller?.mesh,this.crestSpray?.points,this.shoreFoam];
+    this.scene.traverse(node=>{if(['exhaust-spray','ferry-wash','ferry-smoke'].includes(node.name))layers.push(node);});
+    const hidden=layers.filter(node=>node?.visible);
+    for(const node of hidden)node.visible=false;
+    this.waterUniforms.foamShown.value=0;this.foamHidden=true;
+    try{this.render();}
+    finally{for(const node of hidden)node.visible=true;this.waterUniforms.foamShown.value=1;this.foamHidden=false;}
   }
   render(){
+    if(global.SailingFoam?.off&&!this.foamHidden){this.renderWithoutFoam();return;}
     if(this.cameraMode!==FIRST_PERSON_CAMERA){
       this.draw();
       return;

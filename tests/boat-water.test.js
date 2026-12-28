@@ -275,3 +275,8 @@ test('the ferry\'s race stands up against a quay, and the ferry sinks into her o
   const sunk = (open.squat.fore + open.squat.aft) / 2;
   assert.ok(sunk < -.08 && sunk >= -.35, 'sunk ' + sunk);
 });
+
+test('the strengths the owner chose are in force',()=>{
+ const {TUNE}=sim.boatWater;
+ assert.deepEqual([TUNE.past,TUNE.catch],[2,1.5]);
+});

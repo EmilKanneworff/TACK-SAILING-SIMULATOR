@@ -253,7 +253,7 @@ class HullWater {
   // Hand the drawing the water that the hulls are sailing in.
   publishField(){
     const water=root.SailingWater?.current,box=this.uniforms.hullFieldBox.value,map=this.uniforms.hullField.value;
-    if(!water||water.i0===null||this.layers.has('lokale-boelger')||!(water.own.live||water.others.live||water.past.live)){box.w=0;this.fieldStep=-1;return;}
+    if(!water||water.i0===null||this.layers.has('lokale-boelger')||!(water.own.live||water.others.live||water.past.live||water.wave)){box.w=0;this.fieldStep=-1;return;}
     const {cell,size,i0,j0}=water;
     if(this.fieldStep===water.steps&&this.fieldWater===water&&box.w)return;
     this.fieldStep=water.steps;this.fieldWater=water;
@@ -264,6 +264,8 @@ class HullWater {
       const [x0,y0,x1,y1]=f.live;
       for(let j=y0;j<=y1;j++)for(let i=x0,k=j*size+x0;i<=x1;i++,k++){const h=f.eta[k]+f.press[k]+f.lift[k];every[k]+=h;if(!f.tracked)height[k]+=h;}
     }
+    // The following wave is not in any field.
+    if(water.wave)for(let j=1;j<size-1;j++)for(let i=1,k=j*size+1;i<size-1;i++,k++){const h=water.followAt((i0+i)*cell,(j0+j)*cell);height[k]+=h;every[k]+=h;}
     for(let j=1;j<size-1;j++)for(let i=1,k=j*size+1;i<size-1;i++,k++){
       data[k*4]=half(height[k]);data[k*4+3]=half(every[k]);
       data[k*4+1]=half((height[k+1]-height[k-1])/(2*cell));
