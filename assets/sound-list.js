@@ -48,8 +48,9 @@ engine('six',[[690,16,'831842'],[1030,24,'baudouin'],[1540,40,'450541'],[2150,52
 engine('jet',[[1700,44],[2500,64,'212441'],[3700,92,'212441'],[5400,136,'212441'],[7400,184]]);
 // Loops go round unheard; the single sounds are played at the strength they are needed.
 const loops=rows=>B.add(Object.fromEntries(rows.map(([name,loop,...from])=>[name,{file:name+'.mp3',loop,from}]))),shots=(from,...names)=>B.add(Object.fromEntries(names.map(name=>[name,{file:name+'.mp3',from}])));
-// A gear clunk to try out (?gearlyd=ny), in two stages.
+// The gear clunk, in two stages, and a heavier one to try (?gearlyd=mere).
 shots(['bsb1540','bsb1539','bsb1512','bsb1527'],'gearklonk');
+shots(['bsb1540','bsb1539','bsb1512','bsb1527','bsb1774'],'gearklonk2');
 // Water round propellers and along the hull.
 loops([['bobler',4.4,'bobler'],['skruevand',6.5,'propel'],['klukken',13,'637945'],['skrog',8,'371169'],['skrog-fart',7,'bovbrus']]);
 // Wind, rig and cloth. Each flap is the body of one recording with the crispness of another.

@@ -127,9 +127,11 @@ CC BY kræver, at ophavsmanden nævnes. Det sker her og i spillet.
 - 252670, AugustSandberg, "Sailboat sailing interior 2", CC0: optaget inde i kahytten. Spillet bliver altid hørt udefra eller fra dækket.
 - 544119, bruno.auzet, "atlantic storm", CC0: stormen om færgen er taget fra 138014 i stedet, som er optaget på en færge.
 
-## Gearklonk på prøve
+## Gearklonk
 
-Bruges kun med `?gearlyd=ny` i adressen. Der er ikke fundet en fri optagelse af et bådgear, så `gearklonk` er sat sammen af fire optagelser af Joseph Sardin fra BigSoundBank, alle CC0: først grebet ([stallås, der låses](https://bigsoundbank.com/barn-lock-locking-s1540.html)), 0,2 sekunder efter en tung rigel der falder i hak ([stallås, der låses op](https://bigsoundbank.com/barn-lock-unlocking-s1539.html), spillet langsommere) med vægt fra et [bagagerumslåg](https://bigsoundbank.com/car-trunk-1-s1512.html) og efterklang fra en [metalpostkasse](https://bigsoundbank.com/metal-mailbox-1-s1527.html).
+Spilles, når en motor går i eller ud af gear. Der er ikke fundet en fri optagelse af et bådgear, så `gearklonk` er sat sammen af fire optagelser af Joseph Sardin fra BigSoundBank, alle CC0: først grebet ([stallås, der låses](https://bigsoundbank.com/barn-lock-locking-s1540.html)), 0,2 sekunder efter en tung rigel der falder i hak ([stallås, der låses op](https://bigsoundbank.com/barn-lock-unlocking-s1539.html), spillet langsommere) med vægt fra et [bagagerumslåg](https://bigsoundbank.com/car-trunk-1-s1512.html) og efterklang fra en [metalpostkasse](https://bigsoundbank.com/metal-mailbox-1-s1527.html).
+
+`gearklonk2` (kun med `?gearlyd=mere`) er den samme med en tungere dump og metalklang fra en [stålstang, der falder](https://bigsoundbank.com/falling-sheet-steel-bar-4-s1774.html) (Joseph Sardin, CC0).
 
 ## Lyde, spillet selv beregner
 
@@ -140,6 +142,6 @@ Jeg har søgt på nettet efter en fri optagelse af foil, wire og bovpropel uden 
 - fald og sjækler mod masten (tonerne er målt i en optagelse fra en havn)
 - spil og skralleblok
 - bovpropel, gearkasse og bovport
-- klonket, når en motor går i eller ud af gear, jetskiens skovl over strålen og Mahogniens knitren, når gassen slippes (der blev ikke fundet en fri optagelse af et gearskift, der passede)
+- jetskiens skovl over strålen og Mahogniens knitren, når gassen slippes
 - små dieselmotorer i sejlbådene
 - propel, der slår i overfladen

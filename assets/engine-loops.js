@@ -22,35 +22,19 @@ const V8=[740,1080,1580,2320,3400,5000],SIX=[690,1030,1540,2150];
 // give the uneven roll, the multiples keep it deep on a small loudspeaker.
 const EIGHT={.5:-15,1:-17,1.5:-8,2:-16,2.5:-8,3:-16,3.5:-11,4.5:-12,5:-18,5.5:-9,6:-17,6.5:-11,7:-19,7.5:-14,8:-4,8.5:-14,9.5:-15,10.5:-16,12:-8,16:-12};
 const KINDS={
- // The two old V8s of the wooden runabout, voiced after levels measured on
- // recordings of such a boat: third-octave levels per Hz in dB, tones and noise
- // apart, from 31.5 Hz up, and the engine's orders, at three speeds. Only these
- // figures are taken from them; every sample is worked out here.
- riva:{cylinders:8,gas:.65,steps:[660,950,1400,2000,2800,3800,4900],seed:9137,bank:[0,1,1,0,1,0,0,1],
-  // Uneven cylinders, and how much one working cycle differs from the next.
-  cylinder:[1,.8,.95,.74,.98,.84,.88,.78],
-  at:[{rpm:700,lope:.17,wet:.65,
-    tone:[-22,-24,-3,-16,-21,-19,-24,-24,-26,-25,-32,-40,-43,-28,-35,-39,-40,-50,-46,-58,-57,-60,-60],
-    noise:[-13,-14,-3,-6,-11,-9,-14,-14,-16,-16,-23,-31,-33,-28,-25,-29,-31,-40,-46,-49,-48,-55,-58],
-    orders:{2.5:-13,3:-20,3.5:-15,4.5:-13,5:-13,5.5:-7,6:-12,6.5:-15,7:-20,7.5:-14,8:-10,8.5:-15,9:-13,9.5:-15,10:-16,12:-21,16:-19}},
-   {rpm:1400,lope:.05,wet:.45,
-    tone:[-29,-30,-23,-1,-24,-2,-9,-27,-7,-17,-27,-19,-30,-38,-38,-40,-44,-53,-50,-48,-52,-54,-56],
-    noise:[-19,-20,-13,-8,-14,-9,-11,-17,-9,-7,-18,-10,-20,-32,-28,-31,-34,-43,-40,-39,-42,-45,-46],
-    orders:{1.5:-18,2:-13,2.5:1,3:-12,3.5:-21,4.5:-20,5:-12,5.5:-7,6:-17,6.5:-19,7:-24,7.5:-19,8:-5,8.5:-15,9:-9,9.5:-8,10:-8,12:-15,16:-13}},
-   {rpm:2000,lope:.03,wet:.45,
-    tone:[-29,-28,-26,-20,-14,-8,-2,-18,-18,-19,-19,-23,-29,-30,-30,-33,-35,-36,-38,-40,-43,-45,-47],
-    noise:[-20,-18,-16,-10,-7,-5,-4,-8,-9,-9,-9,-14,-19,-20,-21,-23,-25,-27,-28,-31,-33,-35,-37],
-    orders:{1:-24,1.5:-24,2:-13,2.5:-7,3:-5,3.5:-18,4.5:-20,5:-9,5.5:-16,6:-10,6.5:-18,7:-14,7.5:-12,8:-14,8.5:-16,9:-9,9.5:-16,10:-15,12:-16,16:-24}}]},
- // Two banks that never fire quite in turn: the ear hears a bank at a time, and
- // that is the slow roll of a V8. Raw pipes that end at the waterline.
- v8:{cylinders:8,steps:V8,bank:[0,1,1,0,1,0,0,1],weak:.52,seed:3301,attack:7,decay:30,
-  pipes:[[58,.030,1],[104,.022,.95],[176,.015,.72],[310,.009,.46],[560,.0055,.27],[1020,.003,.13]],second:1.09,gas:.30,gasTone:1500,uneven:.13,early:.020,tones:EIGHT},
- // Three voices to try out, not heard unless asked for in the address. They are
- // measured the same way: a Lamborghini V12 in the same kind of runabout, a
- // small four-stroke outboard of two cylinders, and a big V8 outboard.
- v12:{cylinders:12,steps:[660,950,1250,1550,1900,2600,3600,4900],seed:7349,gas:.65,
-  cylinder:[1,.93,.97,.9,.99,.92,.96,.91,.98,.94,.95,.9],
+ // The two old V12s of the wooden runabout and the small outboard of the
+ // inflatable, voiced after levels measured on recordings of such engines:
+ // third-octave levels per Hz in dB, tones and noise apart, from 31.5 Hz up, and
+ // the engine's orders, at a few speeds. Only figures are taken from them; every
+ // sample is worked out here. At idle the old boat is made to stand and roar,
+ // with more weight than any recording gave: the owner asked for it.
+ v12:{cylinders:12,gas:.65,steps:[660,840,1080,1400,1900,2600,3600,4900],seed:7349,
+  cylinder:[1,.72,.93,.62,.97,.75,.88,.66,.99,.73,.9,.63],
   at:[
+   {lope:0.3,wet:.8,throb:0.34,rpm:660,
+    tone:[-9,-4,-1,0,-2,-1,-3,-4,-6,-9,-11,-14,-17,-20,-23,-26,-29,-33,-37,-41,-45,-49,-53],
+    noise:[-21,-17,-13,-11,-10,-9,-10,-11,-12,-14,-16,-18,-20,-23,-26,-29,-33,-37,-41,-45,-49,-53,-57],
+    orders:{2:-7,2.5:-9,3:-3,3.5:-10,4:-8,4.5:-5,5:-9,9:-5,12:-7}},
    {lope:0.03,wet:0.5,rpm:1252,
     tone:[-49,-49,-48,-44,-39,-34,0,-27,-25,-27,-29,-29,-34,-37,-38,-41,-47,-49,-55,-55,-59,-60,-60],
     noise:[-40,-40,-38,-35,-30,-24,-11,-18,-16,-17,-20,-20,-24,-27,-29,-31,-37,-39,-45,-45,-49,-53,-56],
@@ -63,7 +47,26 @@ const KINDS={
     tone:[-52,-54,-49,-45,-41,-26,-29,0,-10,-4,-11,-26,-30,-32,-35,-37,-44,-49,-53,-54,-58,-60,-60],
     noise:[-42,-45,-40,-36,-32,-22,-19,-10,-15,-15,-16,-17,-20,-22,-25,-28,-34,-39,-44,-44,-49,-52,-54],
     orders:{1:-24,1.5:-24,2:-24,2.5:-24,3:-24,3.5:-24,4:-24,4.5:-23,5:-24,5.5:-11,6.5:-24,7:-20,7.5:-24,8:-23,8.5:-24,9:-3,9.5:-24,10:-24,10.5:-24,11:-19,11.5:-23,12:-8,12.5:-24,13:-24,13.5:-24,14:-24,14.5:-24,15:-24,15.5:-24,16:-24}}]},
- twin2:{cylinders:2,steps:[900,1300,2000,2900,4100,5400,6200],seed:3187,gas:.65,
+ v12plus:{cylinders:12,gas:.65,steps:[660,840,1080,1400,1900,2600,3600,4900],seed:7349,
+  cylinder:[1,.72,.93,.62,.97,.75,.88,.66,.99,.73,.9,.63],
+  at:[
+   {lope:0.45,wet:.8,throb:0.55,rpm:660,
+    tone:[-9,-4,-1,0,2,3,1,0,-2,-5,-7,-10,-13,-20,-23,-26,-29,-33,-37,-41,-45,-49,-53],
+    noise:[-21,-17,-13,-11,-5,-4,-5,-6,-7,-9,-11,-13,-15,-23,-26,-29,-33,-37,-41,-45,-49,-53,-57],
+    orders:{2:-7,2.5:-9,3:-3,3.5:-10,4:-8,4.5:-5,5:-9,9:-5,12:-7}},
+   {lope:0.03,wet:0.5,rpm:1252,
+    tone:[-49,-49,-48,-44,-39,-34,0,-27,-25,-27,-29,-29,-34,-37,-38,-41,-47,-49,-55,-55,-59,-60,-60],
+    noise:[-40,-40,-38,-35,-30,-24,-11,-18,-16,-17,-20,-20,-24,-27,-29,-31,-37,-39,-45,-45,-49,-53,-56],
+    orders:{1.5:-24,2:-24,2.5:-24,3:-24,3.5:-24,4:-24,4.5:-24,5:-24,5.5:-4,6.5:-23,7:-24,7.5:-24,8:-24,8.5:-16,9:-15,9.5:-24,10:-21,10.5:-24,11:-17,11.5:-24,12:-19,12.5:-24,13:-24,13.5:-24,14:-24,14.5:-24,15:-24,15.5:-24,16:-22}},
+   {lope:0.03,wet:0.5,rpm:1547,
+    tone:[-45,-44,-30,-38,-7,-26,-22,-1,-20,-21,-23,-23,-25,-27,-31,-33,-38,-40,-44,-44,-50,-54,-60],
+    noise:[-35,-34,-28,-29,-17,-17,-13,-5,-10,-12,-14,-14,-15,-18,-21,-23,-28,-30,-35,-35,-41,-44,-50],
+    orders:{1.5:-24,2:-24,2.5:-24,3:-9,3.5:-24,4:-24,4.5:-24,5:-16,5.5:-17,6.5:-9,7:-16,7.5:-16,8:-17,8.5:-17,9:-19,9.5:-13,10:-22,10.5:-19,11:-21,11.5:-20,12:-21,12.5:-23,13:-18,13.5:-19,14:-18,14.5:-23,15:-22,15.5:-21,16:-20}},
+   {lope:0.03,wet:0.5,rpm:1764,
+    tone:[-52,-54,-49,-45,-41,-26,-29,0,-10,-4,-11,-26,-30,-32,-35,-37,-44,-49,-53,-54,-58,-60,-60],
+    noise:[-42,-45,-40,-36,-32,-22,-19,-10,-15,-15,-16,-17,-20,-22,-25,-28,-34,-39,-44,-44,-49,-52,-54],
+    orders:{1:-24,1.5:-24,2:-24,2.5:-24,3:-24,3.5:-24,4:-24,4.5:-23,5:-24,5.5:-11,6.5:-24,7:-20,7.5:-24,8:-23,8.5:-24,9:-3,9.5:-24,10:-24,10.5:-24,11:-19,11.5:-23,12:-8,12.5:-24,13:-24,13.5:-24,14:-24,14.5:-24,15:-24,15.5:-24,16:-24}}]},
+ twin:{cylinders:2,steps:[950,1350,2000,2900,4100,5400,6200],seed:3187,gas:.65,
   cylinder:[1,.9],
   at:[
    {lope:0.1,wet:0.6,rpm:1318,
@@ -74,17 +77,21 @@ const KINDS={
     tone:[-46,-43,-37,-35,-8,0,-37,-28,-6,-14,-14,-18,-16,-25,-27,-34,-32,-30,-36,-45,-46,-47,-51],
     noise:[-37,-33,-27,-26,-14,-12,-28,-23,-16,-22,-23,-16,-11,-16,-20,-25,-22,-20,-27,-35,-37,-37,-42],
     orders:{0.5:-24,1.5:-24,2:-8,2.5:-24,3:-12,3.5:-24,4:-19,4.5:-24,5:-6,5.5:-15,6:-15,6.5:-22,7:-14,7.5:-18,8:-18,8.5:-22,9:-19,9.5:-24,10:-24,10.5:-24,11:-22,11.5:-24,12:-24,12.5:-24,13:-22,13.5:-24,14:-24,14.5:-24,15:-20,15.5:-24,16:-22}}]},
- rib2:{cylinders:8,steps:[700,1100,1600,2100,2700,3400,4600,6200],seed:5693,gas:.25,
-  cylinder:[1,.9,.96,.88,.98,.91,.95,.9],
+ twin3:{cylinders:2,gas:.65,steps:[950,1350,2000,2900,4100,5400,6200],seed:3187,
+  cylinder:[1,.86],
   at:[
-   {lope:0.05,wet:0.5,rpm:2083,
-    tone:[-28,-27,-25,-22,-20,-8,-15,-10,-15,-15,-14,-18,-20,-17,-20,-23,-21,-25,-26,-25,-26,-30,-35],
-    noise:[-19,-18,-15,-13,-11,-1,-5,0,-6,-5,-4,-8,-11,-8,-11,-13,-12,-16,-17,-15,-17,-20,-25],
+   {lope:.14,wet:.7,bubble:1,rpm:950,
+    tone:[-30,-17,-19,-9,-11,-9,-9,-6,-1,0,-6,-9,-9,-10,-11,-13,-13,-16,-19,-23,-28,-33,-40],
+    noise:[-30,-22,-19,-14,-13,-12,-12,-10,-7,-6,-9,-11,-12,-13,-14,-16,-18,-20,-23,-27,-31,-36,-43],
     orders:{}},
-   {lope:0.04,wet:0.4,rpm:3341,
-    tone:[-39,-39,-35,-33,-28,-25,-23,-24,-1,-17,-21,-22,-26,-26,-26,-26,-30,-35,-34,-35,-38,-39,-46],
-    noise:[-30,-30,-26,-24,-19,-15,-14,-14,-8,-8,-12,-12,-16,-16,-17,-17,-21,-26,-24,-25,-28,-30,-37],
-    orders:{1:-24,1.5:-24,2:-24,2.5:-18,3:-19,3.5:-15,4.5:-17,5:-10,5.5:-18,6:-14,6.5:-14,7:-18,7.5:-19,8:-12,8.5:-20,9:-24,9.5:-22,10:-17,10.5:-14,11:-20,11.5:-24,12:-24,12.5:-24,13:-21,13.5:-19,14:-19,14.5:-19,15:-22,15.5:-24,16:-16}}]},
+   {lope:.05,wet:.45,bubble:.3,rpm:2600,
+    tone:[-36,-30,-22,-18,-10,-4,-14,-12,-2,0,-6,-8,-8,-12,-13,-17,-17,-18,-23,-28,-32,-37,-43],
+    noise:[-34,-30,-25,-22,-16,-12,-18,-15,-10,-9,-12,-12,-11,-14,-16,-20,-20,-20,-24,-29,-33,-38,-44],
+    orders:{2:-8,3:-10,5:-6}},
+   {lope:.03,wet:.4,rpm:5400,
+    tone:[-46,-43,-37,-35,-8,0,-37,-28,-6,-10,-9,-11,-8,-15,-12,-21,-24,-24,-31,-40,-44,-46,-51],
+    noise:[-37,-33,-27,-26,-14,-12,-28,-23,-16,-20,-19,-16,-10,-15,-18,-23,-21,-20,-27,-35,-37,-37,-42],
+    orders:{2:-8,3:-12,4:-14,5:-6,5.5:-15,6:-4,7:-12,8:-5,10:-10,12:-9,16:-14}}]},
  // The same engine in a modern outboard: rounder pulses, less rasp.
  rib:{cylinders:8,steps:[...V8.slice(0,5),5200],bank:[0,1,1,0,1,0,0,1],weak:.66,seed:8121,attack:11,decay:36,
   pipes:[[64,.026,1],[118,.019,.90],[205,.012,.62],[390,.007,.34],[760,.0035,.14]],second:1.06,gas:.20,gasTone:1100,uneven:.08,early:.013,
@@ -97,10 +104,6 @@ const KINDS={
  four:{cylinders:4,steps:[900,1350,2000,2900],bank:[0,1,1,0],weak:.86,seed:5227,attack:9,decay:34,
   pipes:[[52,.034,1],[96,.024,.9],[165,.014,.6],[290,.008,.36],[520,.005,.2]],second:1.05,gas:.16,gasTone:900,uneven:.10,early:.014,
   tones:{.5:-15,1:-13,1.5:-14,2.5:-15,3:-15,4:-3,6:-6,8:-9,10:-13},knock:{at:-9,level:.34,tones:[[820,.0040,.9],[1480,.0026,1],[2500,.0016,.5]]}},
- // The small outboard: two cylinders that fire one after the other, once each
- // turn of the crank, so its tone is revolutions / 60. Short, bright pipes.
- twin:{cylinders:2,steps:[900,1400,2100,3100,4400,6000],bank:[0,1],weak:.85,seed:2207,attack:10,decay:30,
-  pipes:[[128,.016,1],[236,.011,.9],[430,.006,.62],[820,.0035,.36],[1550,.002,.18]],second:1.06,gas:.24,gasTone:1900,uneven:.07,early:.012,tones:{.5:-11,1:-3,1.5:-12,2:-5,2.5:-15,3:-9,4:-11,5:-15,6:-17}},
  // Quick and dry, for the jetski.
  jet:{cylinders:4,steps:[1700,2500,3700,5400,7400],bank:[0,1,1,0],weak:.80,seed:6007,attack:9,decay:32,
   pipes:[[92,.018,1],[180,.012,.9],[340,.007,.62],[650,.004,.36],[1250,.002,.18]],second:1.07,gas:.28,gasTone:2100,uneven:.08,early:.012,tones:{.5:-14,1:-10,1.5:-12,2.5:-13,3:-13,4:-3,6:-5,8:-8,10:-12}}
@@ -188,7 +191,7 @@ function voiced(k,step){
  const low=k.at[a],high=k.at[a+1],t=Math.max(0,Math.min(1,Math.log(rpm/low.rpm)/Math.log(high.rpm/low.rpm))),blend=(x,y)=>x+(y-x)*t;
  const tone=low.tone.map((v,i)=>blend(v,high.tone[i])),hiss=low.noise.map((v,i)=>blend(v,high.noise[i])),orders={};
  for(const o of new Set([...Object.keys(low.orders),...Object.keys(high.orders)]))orders[o]=blend(low.orders[o]??-24,high.orders[o]??-24);
- const lope=blend(low.lope,high.lope),wet=blend(low.wet,high.wet),calm=Math.min(1,Math.sqrt(900/rpm));
+ const throb=blend(low.throb||0,high.throb||0),bubble=blend(low.bubble||0,high.bubble||0),lope=blend(low.lope,high.lope),wet=blend(low.wet,high.wet),calm=Math.min(1,Math.sqrt(900/rpm));
  const re=new Float64Array(n),im=new Float64Array(n),gas=new Float64Array(n),gim=new Float64Array(n),open=new Float32Array(n),fires=cycles*cyl,span=n/fires;
  let drift=0;
  for(let c=0;c<cycles;c++){
@@ -196,7 +199,7 @@ function voiced(k,step){
   const weight=1+lope*(Math.sin(TAU*(c%4)/4+.7)+.35*noise());
   for(let i=0;i<cyl;i++){
    drift=.8*drift+.2*noise();
-   const at=(c*cyl+i+.035*calm*calm*noise())*span,power=Math.max(.1,weight*k.cylinder[i]**(1+2.5*Math.min(1,(700/rpm)**3))*(1+.07*calm*calm*(noise()+drift))),first=Math.floor(at),part=at-first;
+   const at=(c*cyl+i+.035*calm*calm*noise())*span,power=Math.max(.1,weight*(1+throb*Math.sin(TAU*2*i/cyl))*k.cylinder[i]**(1+2.5*Math.min(1,(700/rpm)**3))*(1+.07*calm*calm*(noise()+drift))),first=Math.floor(at),part=at-first;
    re[(first+n)%n]+=power*(1-part);re[(first+1+n)%n]+=power*part;
    // Water and gas behind each push; now and then a bubble bursts much louder.
    const burst=power*(.7+1.2*chance()**3*calm+.4*(1-calm)),length=rate*(.004+.012*calm*chance());
@@ -215,6 +218,14 @@ function voiced(k,step){
  fft(re,im,1);fft(gas,gim,1);
  const pure=balance(Float32Array.from(re),cycles,cyl,orders),out=new Float32Array(n);
  for(let i=0;i<n;i++)out[i]=pure[i]+g*gas[i];
+ if(bubble){
+  // Short rising blips, as when gas breaks the surface by the leg.
+  level(out,1);
+  for(let b=Math.round(bubble*14*n/rate);b>0;b--){
+   const at=Math.floor(chance()*n),f=170+260*chance(),size=bubble*(.5+1.5*chance()**2),length=rate*(.012+.02*chance());
+   let phase=0;for(let j=0;j<length*4;j++){phase+=TAU*f*(1+.6*j/(length*4))/rate;out[(at+j)%n]+=size*Math.sin(phase)*Math.min(1,j/(rate*.002))*Math.exp(-j/length);}
+  }
+ }
  return {samples:level(out),rate,rpm,cycles};
 }
 function render(kind,step,rate=RATE){
