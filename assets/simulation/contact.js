@@ -1312,7 +1312,7 @@ function dig(b,t,h){
 // until the water inshore of her reaches their chests, and she has room to bear away. `aground`: the
 // most she makes along the shore while she still counts as held by it. `away`: at that
 // speed she looks after herself.
-const HANDS={share:.12,still:.2,wait:5,work:10,each:400,tow:.35,pace:.7,light:350,over:.7,aground:.8,away:2,chest:1.25};
+const HANDS={share:.12,still:.2,wait:5,work:10,each:400,tow:.35,pace:.7,light:350,over:.7,aground:.8,away:2,chest:1.25,grip:.5};
 const working=(s,r)=>s.time<r.haulTill&&r.haulTill-s.time<=HANDS.work;
 function handless(s,c){
  const g=s.gear,over=Math.abs(s.heel||0)>HANDS.over;return !over&&(c.kind==='motor'&&!c.sailboard||root.SailingGear?.has(c.id,'engine'))||s.capsized||s.recovering||s.crewOut||s.tow||g?.berth||g?.mooring||g?.anchor||c.sailboard&&!afoot(s)||!over&&s.sailSet&&Math.max(s.sailSet.main,s.sailSet.jib)<.5;
@@ -1333,7 +1333,9 @@ function pulled(s,c,r,out){
  const reach=.45*c.length;
  if(handless(s,c)||Math.hypot(s.vx,s.vy)>HANDS.away||!r.way&&c.kind!=='foiler'&&-world().floorAt(s.x-reach*r.outX,s.y-reach*r.outY)>HANDS.chest){r.haulTill=-1;return;}
  const ct=Math.cos(s.theta),st=Math.sin(s.theta),x=r.way?r.way*ct:r.outX,y=r.way?r.way*st:r.outY,made=x*s.vx+y*s.vy;
- const pull=(c.kind==='foiler'?HANDS.tow*c.mass*9.81:HANDS.each*c.crewMass/80)*clamp((HANDS.pace-made)/.2,0,1);
+ // Hands take hold before they push: the pull builds over the first half second.
+ const grip=clamp((s.time-(r.haulTill-HANDS.work))/HANDS.grip,0,1);
+ const pull=(c.kind==='foiler'?HANDS.tow*c.mass*9.81:HANDS.each*c.crewMass/80)*clamp((HANDS.pace-made)/.2,0,1)*grip;
  out.fx+=pull*x;out.fy+=pull*y;out.hauled=true;if(!r.way)out.yaw+=pull*.4*c.length*(ct*y-st*x);
 }
 function tell(b,h){
