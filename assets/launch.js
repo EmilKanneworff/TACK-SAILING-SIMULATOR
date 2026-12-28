@@ -192,7 +192,7 @@
       const s=this.state,t=s.tow,car=t.car,W=global.SailingTow,offer=W.offer(s)?.id,u=global.SailingSlipway.local(t.trailer.x,t.trailer.y).u,tied=W.fast(t),still=Math.abs(car.speed)<.05;
       if(t.aboard){
         if(offer==='fasten')return ['home','E spænder båden fast, og spillet trækker den på plads.'];
-        if(!t.started)return ['engine','↑ og ↓ starter motoren. Den sænker sig selv.'];
+        if(!t.started)return ['engine',t.tilted?'U sænker motoren. ↑ og ↓ starter den.':'↑ og ↓ starter motoren.'];
         return t.homeward&&!t.parked&&this.near?['return','Vil du op igen? Sejl stævnen ind mellem trailerens ruller.']:null;
       }
       if(t.rescue)return null;
