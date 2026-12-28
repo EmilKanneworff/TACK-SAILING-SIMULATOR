@@ -1651,7 +1651,7 @@ const GRAPHICS_PROFILES={
   // Chosen by hand only. Auto stops at high.
   ultra:{waterSegments:240,waterFade:[330,620],waterOptics:[260,560],waterDetail:1.1,pixelRatio:2,pixelBudget:5_200_000,scale:1,
     detailRanges:[240,700,2400],fixtureRange:320,shadows:true,reflectionSize:1024,reflectionInterval:.016,shoreFoam:true,birds:true,ambientFoam:true,rainDrops:1100},
-  high:{waterSegments:144,waterFade:[245,460],waterOptics:[185,410],waterDetail:1,pixelRatio:1.5,pixelBudget:1_700_000,scale:1,
+  high:{waterSegments:144,waterFade:[245,460],waterOptics:[185,410],waterDetail:1,pixelRatio:1.5,pixelBudget:1_700_000,sharp:{pixelRatio:1.8,pixelBudget:2_800_000},scale:1,
     detailRanges:[80,250,700],fixtureRange:120,shadows:true,reflectionSize:448,reflectionInterval:.050,shoreFoam:true,birds:true,ambientFoam:true,rainDrops:520},
   balanced:{waterSegments:120,waterFade:[205,355],waterOptics:[135,300],waterDetail:.85,waterSharp:4,pixelRatio:1.4,pixelBudget:1_100_000,scale:.84,
     detailRanges:[70,195,480],fixtureRange:90,shadows:false,reflectionSize:288,reflectionInterval:.092,shoreFoam:true,birds:false,ambientFoam:true,rainDrops:260},
@@ -6191,7 +6191,8 @@ class SailingScene {
       this.crewDetail=profile!==GRAPHICS_PROFILES.minimum;
       this.sky.scale.setScalar(5);
       this.renderer.shadowMap.enabled=profile.shadows;
-      this.ultra.set(id==='ultra');this.sharpSky.set(id);
+      if(this.landscape)(this.landscape.fineWood||={value:0}).value=id==='high'||id==='ultra'?1:0;
+      this.ultra.set(id==='ultra',id==='high');this.sharpSky.set(id);
       const filmed=id==='ultra'&&global.SailingFilm.available(this.renderer);
       if(!filmed){this.film?.dispose();this.film=null;}else this.film??=new global.SailingFilm(this.T,this.renderer);
       // A screen shows a glint as white at most. The film holds it as it is.
@@ -6209,11 +6210,17 @@ class SailingScene {
     }
     if(changed||this.renderScale!==renderScale){this.renderScale=renderScale;this.updatePixelBudget();}
   }
+  // The extra sharpness of High. Auto takes it away before anything else.
+  setSharp(on){
+    if(on===(this.sharp!==false))return;
+    this.sharp=on;if(this.graphicsProfile)this.updatePixelBudget();
+  }
   updatePixelBudget(){
     const profile=this.graphicsProfile;
     const width=this.canvas.clientWidth||global.innerWidth,height=this.canvas.clientHeight||global.innerHeight;
-    const native=Math.min(global.devicePixelRatio||1,profile.pixelRatio)*(this.renderScale??profile.scale);
-    const ratio=Math.min(native,Math.sqrt(profile.pixelBudget/(width*height)));
+    const {pixelRatio,pixelBudget}=profile.sharp&&this.sharp!==false?profile.sharp:profile;
+    const native=Math.min(global.devicePixelRatio||1,pixelRatio)*(this.renderScale??profile.scale);
+    const ratio=Math.min(native,Math.sqrt(pixelBudget/(width*height)));
     if(Math.abs(this.renderer.getPixelRatio()-ratio)>.001)this.renderer.setPixelRatio(ratio);
   }
   updateRudderDebug(s,env,enabled){
@@ -8043,7 +8050,7 @@ function updateRenderBudget(seconds,active){
   fps=autoLevel.fps;
   if(choose&&autoLevel.step!==before){
     effectiveQuality=autoLevel.tier;cpuDetail=autoLevel.detail;
-    personal.autoLevel={tier:autoLevel.tier,detail:autoLevel.detail};savePreferences();
+    personal.autoLevel={tier:autoLevel.tier,detail:autoLevel.detail,...(!autoLevel.sharp&&{sharp:false})};savePreferences();
   }
   if(personal.meter)showMeter();
 }
@@ -8104,7 +8111,7 @@ function frame(now){
     if(multiplayer){render.x+=networkView.x;render.y+=networkView.y;render.theta+=networkView.theta;}
     const weather=liveEnv();
     const auto=quality==='auto'&&active,renderStart=auto?performance.now():0;
-    world.setGraphicsProfile(effectiveQuality);world.setCpuDetail(cpuDetail);
+    world.setSharp(quality!=='auto'||autoLevel.sharp);world.setGraphicsProfile(effectiveQuality);world.setCpuDetail(cpuDetail);
     globalThis.FriVindLobby?.render(renderDt);
     launch.draw(world,render);
     if(debug||showShapes||shapesOn)TackContactView.update(world,[render,...(fleet?.mapBoats()||[])],shapesOn=debug||showShapes);
@@ -9039,7 +9046,7 @@ try{
       mode:[mode,paused?'pause':'',started?'':'startskærm',graphicsUnavailable?'uden grafikkort':'',launch?.on?'søsætning':''].filter(Boolean).join(', '),
       speed:+Math.hypot(s.vx,s.vy).toFixed(1),heel:+(+s.heel||0).toFixed(2),camera:cameraMode,debt:+acc.toFixed(2)};
   });
-  window.SAILING_GAME={get state(){return state;},standings:raceStandings,get env(){return env;},get course(){return course;},get scene(){return world;},get map(){return raceMap;},get previewMap(){return previewMap;},get startLocationMap(){return startLocationMap;},get track(){return track;},get networkView(){return {...networkView};},get simulationDebt(){return acc;},get performanceBudget(){return {fps,tier:effectiveQuality,cpuDetail,load:autoLevel.load,gpuMs:world.gpuMs};},get steeringDiagnostics(){return {step:state.forces?.steering??null,network:lastNetworkCorrection};},get sheetDiagnostics(){return sheetDiagnostics();},get seaDiagnostics(){return seaDiagnostics();},measureSeaAtBoat(){return seaDiagnostics(true);},get paused(){return paused||modalPaused;},selfTests};
+  window.SAILING_GAME={get state(){return state;},standings:raceStandings,get env(){return env;},get course(){return course;},get scene(){return world;},get map(){return raceMap;},get previewMap(){return previewMap;},get startLocationMap(){return startLocationMap;},get track(){return track;},get networkView(){return {...networkView};},get simulationDebt(){return acc;},get performanceBudget(){return {fps,tier:effectiveQuality,cpuDetail,sharp:quality!=='auto'||autoLevel.sharp,load:autoLevel.load,gpuMs:world.gpuMs};},get steeringDiagnostics(){return {step:state.forces?.steering??null,network:lastNetworkCorrection};},get sheetDiagnostics(){return sheetDiagnostics();},get seaDiagnostics(){return seaDiagnostics();},measureSeaAtBoat(){return seaDiagnostics(true);},get paused(){return paused||modalPaused;},selfTests};
   gameRunning=true;requestAnimationFrame(frame);
 }catch(e){fatal(e);}
 })();

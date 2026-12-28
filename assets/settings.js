@@ -60,7 +60,7 @@ function personal(values={}){
     ?{x:point.x,y:point.y,mapVersion:point.mapVersion}:null;
   return {camera:integer(numeric(values.camera,0),0,DRONE_CAMERA),mapDimensions,startLocation,
     quality:['auto','low','balanced','high','ultra'].includes(values.quality)?values.quality:'auto',
-    autoLevel:['high','balanced','low','minimum'].includes(values.autoLevel?.tier)&&[0,1,2].includes(values.autoLevel?.detail)?{tier:values.autoLevel.tier,detail:values.autoLevel.detail}:null,
+    autoLevel:['high','balanced','low','minimum'].includes(values.autoLevel?.tier)&&[0,1,2].includes(values.autoLevel?.detail)?{tier:values.autoLevel.tier,detail:values.autoLevel.detail,...(values.autoLevel.sharp===false&&{sharp:false})}:null,
     fpsLimit:[30,60].includes(values.fpsLimit)?values.fpsLimit:0,meter:values.meter===true,
     volume:clamp(numeric(values.volume,values.soundEnabled===false?0:1),0,1),
     mix:Object.fromEntries(Object.keys(personalDefaults.mix).map(name=>[name,clamp(numeric(values.mix?.[name],1),0,1)])),windArrows:values.windArrows!==false,crestSpray:values.crestSpray!==false,windSea:values.windSea!==false,

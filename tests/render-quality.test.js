@@ -354,7 +354,7 @@ test('slow frames retain the fixed-step time and give the same physical result a
   for (const key of ['time','x','y','theta','heel','rudder']) expect(slow[key],key).toBeCloseTo(fast[key],7);
 });
 
-test('Ultra adds a sharp sky and leafy trees, and High puts the plain scene back', async ({ page }) => {
+test('Ultra adds a sharp sky, High keeps its leafy trees, and Low puts the plain scene back', async ({ page }) => {
   const errors = [];
   page.on('pageerror', error => errors.push(error.message));
   await page.goto(game);
@@ -386,7 +386,7 @@ test('Ultra adds a sharp sky and leafy trees, and High puts the plain scene back
   await choose('3');
   await page.waitForFunction(() => SAILING_GAME.scene.graphicsProfile.id === 'high');
   await page.waitForFunction(() => SAILING_GAME.scene.sky.material.uniforms.skyPhoto.value.image.width === 4096);
-  expect(await look()).toMatchObject({ id: 'high', leafy: false, plain: true, water: true });
+  expect(await look()).toMatchObject({ id: 'high', leafy: true, plain: false, water: true });
   await choose('1');
   await page.waitForFunction(() => SAILING_GAME.scene.graphicsProfile.id === 'low');
   expect(await look()).toMatchObject({ id: 'low', leafy: false, plain: true, width: 2048, floor: 0, water: true });
