@@ -13,10 +13,10 @@ class SailingLook{
     if(this.pointer!==null?event.pointerId!==this.pointer:!this.key)return;
     const now=[event.clientX,event.clientY],last=this.last;this.last=now;
     if(!last)return;
-    // The mouse turns the head the way it is dragged, as with G held: drag to the
-    // right and the eyes go right. A finger takes hold of the picture and pulls
-    // it along, as on a phone.
-    const sense=this.pointer!==null&&this.finger?-1:1;
+    // A mouse or a finger takes hold of the picture and pulls it along, as in a
+    // map: drag to the right and what lies to the left comes into view (the
+    // owner's choice, 28 Dec). With G held the mouse turns the head instead.
+    const sense=this.pointer!==null?-1:1;
     this.yaw=clamp(this.yaw+sense*(now[0]-last[0])*TURN,-Math.PI,Math.PI);
     this.pitch=clamp(this.pitch-sense*(now[1]-last[1])*TILT,-1.1,1.1);
   }
