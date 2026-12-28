@@ -524,3 +524,30 @@ test('the frame limit holds, the meter is optional, and Auto starts where it end
   const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('fri-vind.settings.v3')).personal);
   expect(saved).toMatchObject({ fpsLimit: 0, meter: false });
 });
+
+test('the small things on the crew and the ferry are drawn on High and left off on Low', async ({ page }) => {
+  const errors = [];
+  page.on('pageerror', error => errors.push(error.message));
+  await page.goto(game);
+  await page.waitForFunction(() => window.SAILING_GAME);
+  const seen = await page.evaluate(() => {
+    window.requestAnimationFrame = () => 0;
+    const { scene, env } = SAILING_GAME, out = {};
+    for (const boatId of ['dinghy', 'ferry']) {
+      const s = SailPhysics.createState({ boatId, x: 4, y: -150 }, env);
+      scene.buildBoat(boatId);
+      for (const quality of ['high', 'low', 'high']) {
+        for (let i = 0; i < 4; i++) { s.time += 1 / 30; scene.update(s, env, { marks: [] }, 1 / 30, { quality, cameraMode: 0, windArrows: false }); }
+        let crew = 0, ferry = 0;
+        scene.scene.traverse(o => { if (o.visible && o.name.startsWith('crew-close')) crew += o.count; if (o.visible && o.name === 'ferry-close') ferry++; });
+        (out[boatId] ||= []).push({ crew, ferry });
+      }
+    }
+    return out;
+  });
+  expect(seen.dinghy[0].crew, JSON.stringify(seen)).toBeGreaterThan(10);
+  expect(seen.dinghy[1]).toEqual({ crew: 0, ferry: 0 });
+  expect(seen.dinghy[2].crew).toBe(seen.dinghy[0].crew);
+  expect(seen.ferry.map(v => v.ferry)).toEqual([1, 0, 1]);
+  expect(errors).toEqual([]);
+});
