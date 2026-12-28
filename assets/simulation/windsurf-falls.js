@@ -41,7 +41,7 @@ const KINDS={
 const SIGNS=['gust','nose','calm','spin','vent'];
 // Seconds the warning of a gust stands, and seconds from too hard a pull until
 // the sail has him over.
-const WARN=1.2,GUST=1.0,HOLDS=1.6;
+const WARN=1.2,GUST=.95,HOLDS=1.0;
 // A straight walk through the keys, with a soft step at each.
 function at(keys,t,start){
  const all=start?[[0,...start],...keys]:keys;if(t<=all[0][0])return all[0].slice(1);
