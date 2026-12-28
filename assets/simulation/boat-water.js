@@ -51,6 +51,15 @@ const SHARE=.75;
  * the measurements are of small motor boats, and the grid resolves long hulls. */
 const wakeGain=froude=>1+smooth(.4,1.1,froude)*(2+2*smooth(1.6,4.5,froude));
 // What the screws drive out stays in the water and dies over some seconds.
+// Water that lies this many hull lengths from her has left her: it is a wave of
+// its own, which she meets like any other if she comes back to it.
+const BEHIND=1.2,HANDOVER=.4;
+// In a turn the field lies round the middle of the circle, up to this far from
+// her, so that it still holds the wake she comes round to.
+const TURN_REACH=24;
+// The most a wave stands under a hull that is being overtaken by her own wake,
+// in metres: higher than that it breaks, within a fraction of a second.
+const BREAK=.35,BREAK_SECONDS=.1;
 const CURRENT_CELL=2,CURRENT_SECONDS=7;
 
 // The offsets of one eighth of the disc of the kernel; the rest mirror them.
@@ -180,7 +189,8 @@ class Field{
 }
 
 /* The water round one sailor. `own` holds the waves of her boat, `others` those
- * of every other hull, so that she can tell them apart. `depth(x,y)` gives the
+ * of every other hull, so that she can tell them apart; `past` holds the waves
+ * of her own that have left her. `depth(x,y)` gives the
  * depth of the sea, and nought or less for quays and land. */
 class BoatWater{
  constructor({cell=.75,size=SIDE,depth=null}={}){
@@ -188,7 +198,7 @@ class BoatWater{
   // The written-out convolution fixes the side of the field.
   if(size!==SIDE)throw Error('Vandfeltet har en fast størrelse.');
   this.kernels=kernelsFor(cell);
-  this.own=new Field(size);this.others=new Field(size);
+  this.own=new Field(size);this.others=new Field(size);this.past=new Field(size);
   const n=size*size;
   // Water depth bin per cell, 255 for land, 254 until asked for.
   this.bin=new Uint8Array(n).fill(254);this.loss=new Float32Array(n);
@@ -211,8 +221,8 @@ class BoatWater{
   this.readers.set(state,{own,read});return read;
  }
  reset(){
-  this.own.clear();this.others.clear();this.bin.fill(254);this.clearStreams();
-  this.i0=null;this.j0=null;this.time=null;this.steps=0;this.memory=0;this.selfShare=0;this.seen=null;
+  this.own.clear();this.others.clear();this.past.clear();this.bin.fill(254);this.clearStreams();
+  this.i0=null;this.j0=null;this.off={x:0,y:0};this.time=null;this.steps=0;this.memory=0;this.selfShare=0;this.seen=null;
  }
  clearStreams(){for(const c of this.streams){c.u.fill(0);c.v.fill(0);c.live=false;}}
  centre(x,y){
@@ -221,9 +231,9 @@ class BoatWater{
   // Whole cells of the current grid, so that it moves with the waves.
   const per=Math.round(CURRENT_CELL*3/this.cell),cx=Math.trunc((i-this.i0)/(per*2))*per*2,cy=Math.trunc((j-this.j0)/(per*2))*per*2;
   if(!cx&&!cy)return;
-  if(Math.abs(cx)>=n||Math.abs(cy)>=n){this.own.clear();this.others.clear();this.bin.fill(254);this.clearStreams();}
+  if(Math.abs(cx)>=n||Math.abs(cy)>=n){this.own.clear();this.others.clear();this.past.clear();this.bin.fill(254);this.clearStreams();}
   else{
-   this.own.shift(cx,cy);this.others.shift(cx,cy);
+   this.own.shift(cx,cy);this.others.shift(cx,cy);this.past.shift(cx,cy);
    slide(this.bin,n,cx,cy,254);slide(this.loss,n,cx,cy);
    const sx=Math.round(cx*this.cell/CURRENT_CELL),sy=Math.round(cy*this.cell/CURRENT_CELL);
    for(const c of this.streams){slide(c.u,this.streamSize,sx,sy);slide(c.v,this.streamSize,sx,sy);}
@@ -475,17 +485,76 @@ class BoatWater{
   // drag and planing model already charge her for. Only as she falls behind
   // that speed do they come to her as waves of their own.
   this.selfShare=this.memory>.5?smooth(.12,.6,1-speed/this.memory)*smooth(.5,1.5,this.memory):0;
+  // A boat that turns loses way too, but runs out of her own wake, not ahead of it.
+  this.selfShare*=1-smooth(.08,.25,Math.abs(own.omega||0));
   let count=0;
   while(this.time+STEP<=time+1e-9&&count++<10){
    this.time+=STEP;this.steps++;
-   this.centre(own.x,own.y);
+   this.lean(own);
+   this.centre(own.x+this.off.x,own.y+this.off.y);
    this.press(own,others,this.time-time);
-   this.run(this.own,STEP);this.run(this.others,STEP);
+   this.run(this.own,STEP);this.run(this.others,STEP);this.run(this.past,STEP);
+   this.leave(own);if(this.selfShare>0)this.breakUnder(own);
    const [mine,theirs]=this.streams;
    this.drive(own,mine);for(const s of others)if(s&&s!==own&&Math.abs(s.x-own.x)<60&&Math.abs(s.y-own.y)<60)this.drive(s,theirs);
    this.runStream(mine,STEP);this.runStream(theirs,STEP);
   }
   if(count>=10)this.time=time;
+ }
+ lean({vx=0,vy=0,omega=0}){
+  const speed=Math.hypot(vx,vy),turn=Math.abs(omega);
+  const reach=speed>.5?Math.min(TURN_REACH,speed/Math.max(turn,.01))*smooth(.08,.25,turn)*Math.sign(omega)/speed:0;
+  const k=1-Math.exp(-STEP/2);
+  this.off.x+=(-vy*reach-this.off.x)*k;this.off.y+=(vx*reach-this.off.y)*k;
+ }
+ // The cells round her within `far` metres that a field has waves in.
+ near(box,x,y,far){
+  if(!box)return null;
+  const d=this.cell,a=[Math.max(box[0],Math.floor((x-far)/d)-this.i0),Math.max(box[1],Math.floor((y-far)/d)-this.j0),
+   Math.min(box[2],Math.ceil((x+far)/d)-this.i0),Math.min(box[3],Math.ceil((y+far)/d)-this.j0)];
+  return a[0]<=a[2]&&a[1]<=a[3]?a:null;
+ }
+ // Her own waves that have run clear of her pass over, a little each step, to
+ // the field of the waves that have left her. The water is linear, so the sum of
+ // the two is the same sea.
+ leave(own){
+  const from=this.own,to=this.past,box=from.live,hull=BoatWater.hull(own);
+  if(!box||!hull)return;
+  const R=BEHIND*hull.length,inner=(.8*R)**2,n=this.size,d=this.cell,share=1-Math.exp(-STEP/HANDOVER);
+  let x0=n,y0=n,x1=-1,y1=-1;
+  for(let j=box[1];j<=box[3];j++){
+   const dy=(this.j0+j)*d-own.y;
+   for(let i=box[0],k=j*n+i;i<=box[2];i++,k++){
+    const dx=(this.i0+i)*d-own.x,r=dx*dx+dy*dy;
+    if(r<=inner||!(from.eta[k]||from.old[k]))continue;
+    const part=share*smooth(.8*R,1.2*R,Math.sqrt(r)),a=from.eta[k]*part,b=from.old[k]*part;
+    from.eta[k]-=a;from.old[k]-=b;to.eta[k]+=a;to.old[k]+=b;
+    if(i<x0)x0=i;if(i>x1)x1=i;if(j<y0)y0=j;if(j>y1)y1=j;
+   }
+  }
+  if(x1>=0)to.live=grow(to.live,x0,y0,x1,y1);
+ }
+ // Waves that overtake her as she slows stand no higher under her than a wave
+ // can before it breaks.
+ breakUnder(own){
+  const hull=BoatWater.hull(own);
+  if(!hull)return;
+  const R=2*BEHIND*hull.length,n=this.size,d=this.cell,rate=1-Math.exp(-STEP*this.selfShare/BREAK_SECONDS);
+  for(const f of [this.own,this.past]){
+   const box=this.near(f.live,own.x,own.y,R);
+   if(!box)continue;
+   for(let j=box[1];j<=box[3];j++){
+    const dy=(this.j0+j)*d-own.y;
+    for(let i=box[0],k=j*n+i;i<=box[2];i++,k++){
+     const h=f.eta[k]+f.press[k];
+     if(h<.5*BREAK&&h>-.5*BREAK)continue;
+     const r=Math.hypot((this.i0+i)*d-own.x,dy);
+     if(r>=R)continue;
+     const cut=(BREAK*Math.tanh(h/BREAK)-h)*rate*(1-smooth(.5*R,R,r));
+     f.eta[k]+=cut;f.old[k]+=cut;
+    }
+   }
+  }
  }
  press(own,others,behind){
   for(const f of [this.own,this.others]){
@@ -522,13 +591,14 @@ class BoatWater{
  heightAt(x,y){
   if(this.i0===null)return 0;
   let height=0;
-  for(const f of [this.own,this.others])if(f.live)height+=this.sample(f.eta,x,y)+this.sample(f.press,x,y);
+  for(const f of [this.own,this.others,this.past])if(f.live)height+=this.sample(f.eta,x,y)+this.sample(f.press,x,y);
   return height;
  }
 
  /* What one hull feels at a place: height over the sea, its slope (dx east, dy
   * north), its rise and the motion of the water. With `own`, she feels the
-  * others' waves in full, and of hers only what is not the hollow she sits in.
+  * others' waves and those that have left her in full, and of the water still
+  * round her only what is not the hollow she sits in.
   * Other listeners feel all. Null where the water is still. */
  feel(x,y,own){
   if(this.i0===null)return null;
@@ -549,6 +619,7 @@ class BoatWater{
    flowX+=share*read(f.u,0);flowY+=share*read(f.v,0);
   };
   add(this.others,1,false);
+  add(this.past,1,false);
   add(this.own,own?this.selfShare:1,own);
   const stream=this.currentAt(x,y,own);
   if(stream){flowX+=stream.x;flowY+=stream.y;}
@@ -556,7 +627,7 @@ class BoatWater{
   return {height,dx,dy,rise,flowX,flowY};
  }
  // The highest the hulls' waves stand anywhere.
- get crest(){return this.own.max+this.others.max;}
+ get crest(){return this.own.max+this.others.max+this.past.max;}
 }
 
 /* The hulls' water for every boat: `at(x,y)` gives height h, slope sx and sy,
