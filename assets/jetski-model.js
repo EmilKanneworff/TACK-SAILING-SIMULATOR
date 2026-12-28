@@ -510,12 +510,15 @@
     const L=lines(),h=D.rail(-1.80)-.056,x=-1.30,c=L.chineY(x),w=L.chineZ(x),r=D.rail(x)-.012;
     return {pipes:[-.455,.455].map(z=>({x:-1.86,y:h,z})),tell:{x,y:.13,z:-mix(w,D.half(x)-.018,clamp((.13-c)/(r-c),-.35,1))-.012}};
   }
+  // The pump and engine under the seat buzz through hull and bars.
+  function shake(scene,s,f){f.bars.turn.rotation.x=global.TackShake.hull('jetski',scene,s,Math.abs(s.motor?.engines?.[0]?.rpm||0)).roll*1.4;}
   function update(scene,s,env){
     const f=scene.craft,m=s.motor||{},c=scene.model;
     scene.boatRoot.position.set(s.x,s.heave,-s.y);scene.heading.rotation.y=s.theta;scene.hull.rotation.set(s.heel,0,s.pitch||0,'ZXY');
     const dt=f.time!=null&&s.time>f.time&&s.time-f.time<.5?s.time-f.time:0;f.time=s.time;const ease=(now,to,tau)=>dt&&now!=null?now+(to-now)*(1-Math.exp(-dt/tau)):to;
     f.helm=ease(f.helm,(s.rudder||0)/c.rudderMax,.05);f.trim=ease(f.trim,m.trim||0,.12);f.bucket=ease(f.bucket,m.bucket??1,.06);
     f.bars.turn.rotation.y=-f.helm*HELM.turn;f.jet.steer.rotation.y=s.rudder||0;f.jet.trim.rotation.z=-f.trim;
+    shake(scene,s,f);
     // The bucket is up over the nozzle, half way, or right down across it.
     f.jet.bucket.rotation.z=.10-1.36*clamp((f.bucket+1)/2,0,1);
     for(const lamp of f.lamps)lamp.visible=!!m.lights;

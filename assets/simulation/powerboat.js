@@ -41,6 +41,23 @@ function create(count=2){
   engines:Array.from({length:count},()=>({order:0,gear:0,rpm:650,thrust:0,wash:0,wet:1})),bottom:null,slam:0,air:0,aloft:0,
   passengers:0,car:false,waiting:{},exchange:0,delivered:0,trips:0,lights:false,searchlight:false,horn:0,lastPort:null,notice:null};
 }
+/* The jolt when a gear bites or lets go: a short half-sine of force and pitch.
+ * dv is the change of speed in m/s and dw of pitch rate in rad/s that the whole
+ * pulse would give a free boat. The water takes some of it at once. A new boat
+ * with a gearbox joins with a line here. */
+const JOLT=.12,KICKS={rib:{dv:.10,dw:.10},gummi:{dv:.15,dw:.20},mahogni:{dv:.09,dw:.09},ferry:{dv:.025,dw:.012},other:{dv:.09,dw:.09}};
+// `way` is 1 for a bite ahead, -1 astern, and less the other way when it lets go.
+// It is harder the faster the engine idles.
+function kick(m,from,to,rpm,idle,share){
+ const way=(to||-.6*from)*clamp(rpm/idle,1,1.8)*share;
+ if(m.kick?.age===0)m.kick.way+=way;else m.kick={age:0,way};
+}
+function age(m,dt){if(m.kick&&(m.kick.age+=dt)>1.2)delete m.kick;}
+function jolt(m,c,out,dt){
+ const k=m.kick,t=k?k.age+dt/2:JOLT;if(t>=JOLT)return;
+ const size=KICKS[c.id]||KICKS.other,shape=k.way*PI/(2*JOLT)*Math.sin(PI*t/JOLT);
+ out.forward+=c.mass*size.dv*shape;out.pitch+=c.pitchInertia*size.dw*shape;
+}
 // Levers, gears and trim follow the hand at the wheel.
 function prepare(s,c,control,dt){
  const m=s.motor??=create(c.propulsion.positions.length),p=c.propulsion,ask=control?.motor||{};
@@ -54,6 +71,7 @@ function prepare(s,c,control,dt){
  m.aloft=m.bottom&&m.wetArea<.05?m.aloft+dt:0;
  const easy=(control?.difficulty??s.crewDifficulty)!=='hard',flying=m.aloft>.16&&Math.abs(m.shaft)>.4||Math.abs(s.pitch)>(c.bottom?.climb??.26)||Math.abs(s.heel)>.85;
  m.hand=move(m.hand,easy&&flying?.25:1,dt*(easy&&flying?5:.55));
+ age(m,dt);
  // In a hard turn he keeps her at a speed where she grips, and meets the
  // stern with the wheel before it slides away.
  const steer=clamp(Math.abs(control?.steer||0),0,1),vx=s.vx-(s.waterX||0),vy=s.vy-(s.waterY||0),cos=Math.cos(s.theta),sin=Math.sin(s.theta),way=vx*cos+vy*sin;
@@ -70,7 +88,8 @@ function prepare(s,c,control,dt){
   // Through neutral first, and into gear only when the revs have fallen.
   if(gear!==e.gear){
    e.shift=(e.shift||0)+dt;
-   if(e.gear&&e.shift>.15||!e.gear&&e.shift>.25){e.gear=e.gear?0:gear;e.shift=0;}
+   if(e.gear&&e.shift>.15||!e.gear&&e.shift>.25){const was=e.gear;e.gear=was?0:gear;e.shift=0;
+    if(!(s.tow&&!s.tow.started))kick(m,was,e.gear,e.rpm,p.idle,1/m.engines.length);}
   }else e.shift=0;
  });
  // On the trailer the engines are off and tilted up out of harm's way. They can
@@ -187,6 +206,7 @@ function forces(s,c,a,wind,P,env,dt){
  });
  m.thrust=thrust;m.wash=wash*.85;m.shaft=shaft;
  m.air=m.engines.every(e=>e.wet<.25)?Math.min(1,m.air+dt/.06):m.air<.01?0:m.air*Math.exp(-dt/.35);
+ jolt(m,c,out,dt);
  const f=wind.awx*a.fx+wind.awy*a.fy,r=wind.awx*a.rx+wind.awy*a.ry,q=.5*c.airDensity*Math.hypot(f,r),k=c.windage;
  out.add(k.point,q*k.front*f,q*k.side*r,0);
  return out;
@@ -324,5 +344,5 @@ const race=s=>s.motor?.wash||0;
 // a little over the other, and at idle each hunts by itself. The thrust is
 // worked out without it, so it never pulls her off her course.
 const counter=(rpm,limit,time,i=0)=>rpm*(1+(i?-.0034:.0034)+(1-smooth(.12,.35,rpm/limit))*(.009*Math.sin(time*(2.1+i*.43)+i)+.006*Math.sin(time*(5.3+i*.7)))+.0012*Math.sin(time*(.31+i*.17)+i*2));
-root.SailingPowerboat={counter,dipped,create,prepare,setTrim:trim,accumulator,hub,travel,blades,lifted,forces,hull,propeller,race,hump,strips,leverFor};
+root.SailingPowerboat={kick,age,jolt,KICKS,counter,dipped,create,prepare,setTrim:trim,accumulator,hub,travel,blades,lifted,forces,hull,propeller,race,hump,strips,leverFor};
 });
