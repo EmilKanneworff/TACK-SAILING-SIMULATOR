@@ -472,7 +472,7 @@
   // Two V8s rock her unevenly at idle, and the wheel and levers with her.
   function shake(scene,s,f){
     const b=global.TackShake.hull('mahogni',scene,s,Math.abs(s.motor?.engines?.[0]?.rpm||0));
-    for(const [i,lever] of f.throttles.entries())lever.rotation.x=b.roll*(i?5:-5);
+    f.throttles[0].rotation.x=-5*b.roll;f.throttles[1].rotation.x=5*b.roll;
   }
   function update(scene,s,env){
     const f=scene.craft,m=s.motor||{},c=scene.model;
