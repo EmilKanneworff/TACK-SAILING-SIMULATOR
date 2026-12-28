@@ -14,6 +14,10 @@
 // already making waves when its energy set out: it travels at its group speed,
 // half as fast as its crests, so the front of the pattern does too. When she
 // stops or turns, what is on the water runs on as before.
+//
+// A long hull running faster carries her own waves on the grid, but not the
+// short ones that leave her track at a slant and make the V inside her arms.
+// Those are drawn here too, from the same track.
 const limit=(x,a=0,b=1)=>Math.max(a,Math.min(b,x)),smooth=(a,b,x)=>{const t=limit((x-a)/(b-a));return t*t*(3-2*t);};
 const G=9.81,HULLS=2,POINTS=16,SPANS=24,SPAN=2;
 
@@ -47,14 +51,14 @@ class SlowWake{
     if(!this.log.length||s.time-this.log[0].t>=.5){this.log.unshift({t:s.time,strength:this.strength});this.log.length=Math.min(this.log.length,(SPANS+1)*SPAN*2);}
     // The source of the pattern: her stem, and once she has lost her way, a
     // place that runs on as she last did, for what is still on the water.
-    if(V>.3||!this.way)this.way={at:{x,y},from:{x,y},since:s.time,V:limit(V,.4,3),fx:a.fx,fy:a.fy};
+    if(V>.3||!this.way)this.way={at:{x,y},from:{x,y},since:s.time,V:limit(V,.4,6),fx:a.fx,fy:a.fy};
     else{const on=this.way,run=on.V*(s.time-on.since);on.at={x:on.from.x+on.fx*run,y:on.from.y+on.fy*run};}
     const front={x:this.way.at.x,y:this.way.at.y,t:s.time,V:this.way.V},track=this.track,last=track[0];
     const bent=track[1]&&Math.abs(Math.atan2((front.x-last.x)*(last.y-track[1].y)-(front.y-last.y)*(last.x-track[1].x),(front.x-last.x)*(last.x-track[1].x)+(front.y-last.y)*(last.y-track[1].y)))>.14;
     const gone=last?Math.hypot(front.x-last.x,front.y-last.y):Infinity;
     if(!last||gone>3||gone>1&&bent){track.unshift(front);track.length=Math.min(track.length,POINTS-1);}
     const u=this.uniforms,now=this.made(0);
-    let any=now>.04;
+    let any=now>.04||m.length>7&&track.some(p=>p.V>2.8);
     u.slowWakeThen.value.forEach((v,i)=>{const four=[0,1,2,3].map(j=>this.made((i*4+j)*SPAN));v.set(...four);any||=four.some(h=>h>.04);});
     const points=Math.hypot(front.x-track[0].x,front.y-track[0].y)>.05?[front,...track]:track;
     if(!any||points.length<2){u.slowWakeHulls.value=0;return;}
@@ -112,6 +116,18 @@ const shader=`
     }
     return sum;
   }
+  // The short slanting waves of a long hull running fast: one train from a
+  // source, t being the steeper of the two bearings that stand still here.
+  vec2 slant(float back,float side,float k0,vec4 px,float stray){
+    float T=side/max(.001,back);
+    if(back<.5||T>.35||T<.05)return vec2(0.);
+    float root=sqrt(max(0.,1.-8.*T*T)),t=(1.+root)/(4.*T),s=sqrt(1.+t*t),k=k0*s*s,wide=6.2832/k;
+    // Longer ones the grid draws; shorter ones are lost in the broken water.
+    float share=smoothstep(.7,1.4,wide)*(1.-smoothstep(3.5,6.,wide));
+    vec2 run=k0*s*vec2(1.,-t);share*=1.-smoothstep(1.1,2.8,abs(dot(run,px.xy))+abs(dot(run,px.zw)));
+    float height=.24*share*smoothstep(.05,.12,T)*inversesqrt(1.+.06*length(vec2(back,side)));
+    return vec2(1.,-t)/s*sin(k0*s*(back-side*t)+.35*stray)*height;
+  }
   // lift: how high the other short waves stand here, one on average.
   vec2 slowWake(vec2 p,vec2 lift){
     vec2 sum=vec2(0.),dx=dFdx(p),dy=dFdy(p);
@@ -132,13 +148,20 @@ const shader=`
       float back=passed*speed,side=dot(p-foot,r)-slowWakeAt[i].x,k0=9.81/(speed*speed);
       // A long hull's slow ripples are spent within a couple of her lengths.
       float big=smoothstep(7.,11.,slowWakeRun.y),far=mix(16.+speed*22.,2.2*slowWakeRun.y+4.,big),run_=mix(8.+speed*14.,4.+.5*slowWakeRun.y+speed*4.,big);
-      if(back<0.||back>far||abs(side)>.36*back)continue;
+      float quick=big*smoothstep(2.8,3.8,speed);
+      if(back<0.||back>mix(far,4.*slowWakeRun.y,quick)||abs(side)>.36*back)continue;
       float ending=1.-smoothstep(.6*far,far,back);
       // Even in still water the crests are never ruled lines: a little drift and
       // the eddies she left behind bend them, slowly and differently along each arm.
       float eddy=sin(.23*p.x+.17*p.y+3.*slowWakeAt[i].x)+sin(-.13*p.x+.29*p.y+1.7)+.6*sin(.41*p.x-.33*p.y+4.1);
       float stray=.9*lift.x+.55*eddy;
       float port=sign(side);vec4 px=vec4(-dot(dx,f),port*dot(dx,r),-dot(dy,f),port*dot(dy,r));
+      if(quick>0.){
+        vec2 v=slant(back,abs(side),k0,px,stray)-.7*slant(back-slowWakeRun.y*.94,abs(side),k0,px,stray);
+        v*=quick*exp(-back/(2.*slowWakeRun.y));
+        sum+=-f*v.x+r*v.y*port;slowWakeSteep+=.5*length(v);
+      }
+      if(back>far)continue;
       // The stem starts one pattern and the stern another, with the trough first.
       vec3 own=kelvin(back,abs(side),k0,px,stray,passed)*exp(-back/run_);
       float astern=back-slowWakeRun.y*.94;

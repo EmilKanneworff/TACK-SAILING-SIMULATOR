@@ -37,6 +37,9 @@ const RIM=14;
 // Loss of the free waves, 1/s. Stands for breaking and viscosity, which the
 // linear law lacks. Spreading takes most of a wake's height by itself.
 const DECAY=.035;
+// Between quays the ferry's long waves cross the basin many times before they
+// are spent: they lose less there than the steep, breaking water of a wake.
+const HARBOUR_DECAY=.018;
 // The share of its displacement that a hull presses the sea with. Linear theory
 // raises too high a wave next to a blunt hull; a real one loses some of it in
 // its boundary layer, in eddies and in spray. Tunable: it scales every wake.
@@ -347,6 +350,7 @@ class BoatWater{
    if(b===255)walls=true;
    total[k]=b===255?0:eta[k]+press[k];
   }
+  const decay=walls&&this.cell>=FERRY_CELL?HARBOUR_DECAY:DECAY;
   // A wall sends the water back: just inside it stands the mirror of what is
   // just outside.
   if(walls){
@@ -371,7 +375,7 @@ class BoatWater{
    const at=(j+.5)/BLOCK-.5+R,q=at-(at|0),over=(i+.5)/BLOCK-.5+R,p=over-(over|0),m=(at|0)*ACROSS+(over|0);
    const pull=convolve(total,of(b)[0],k)+(far[m]*(1-p)+far[m+1]*p)*(1-q)+(far[m+ACROSS]*(1-p)+far[m+ACROSS+1]*p)*q;
    const edge=Math.min(i,j,n-1-i,n-1-j),rim=edge<RIM+R?((RIM+R-edge)/RIM)**2*5:0;
-   const damp=(DECAY+loss[k]+rim)*dt*.5;
+   const damp=(decay+loss[k]+rim)*dt*.5;
    let h=(2*eta[k]-(1-damp)*old[k]-gdt*pull)/(1+damp);
    // No wave here is higher than a breaking one. The wave is what stands above
    // or below the hollow of a hull, which itself may be deeper.

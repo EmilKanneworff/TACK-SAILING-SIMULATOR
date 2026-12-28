@@ -2455,8 +2455,8 @@ class SailingScene {
         roughness=max(roughness,min(.13,1.2*slowWakeSteep)*stillAir);
         // The steep water of a heavy wake is broken by short ripples also in still
         // air: the sun stands in it as grains, not as one smooth sheet.
-        float broken=smoothstep(.03,.16,vBroken);
-        roughness=max(roughness,.11*broken);
+        float broken=smoothstep(.02,.10,vBroken);
+        roughness=max(roughness,.3*broken);
         // Where the ripples are drawn, each facet mirrors the sun sharply.
         roughness*=mix(.55,1.,smoothstep(8.,45.,distanceToEye));
         // A smooth wavelet does not flash as one sheet: ripples a finger wide
@@ -2468,7 +2468,7 @@ class SailingScene {
           vec2 fine=wavelets2(vWorld.xz*5.7+small,-.3).xy*max(rippleSlope(air.z)*(1.-stillAir),.07*broken)*1.3*(1.-smoothstep(40.,90.,distanceToEye))*smoothstep(.75,.92,toSun);
           facet=normalize(optical-vec3(fine.x,0.,fine.y));
         }
-        vec3 glint=sunTint*sunGlint(facet,eye,roughness,stillAir)*sunStrength*pastBoat*(1.-smoothstep(170.,650.,distanceToEye));
+        vec3 glint=sunTint*sunGlint(facet,eye,roughness,max(stillAir,broken))*sunStrength*pastBoat*(1.-smoothstep(170.,650.,distanceToEye));
         if(brightest>3.){
           // Up close the ripples themselves make the sparks.
           float apart=sqrt(length(dFdx(vWorld.xz))*length(dFdy(vWorld.xz)));
@@ -2477,7 +2477,7 @@ class SailingScene {
         else if(broken>0.&&waterDetail>.6&&distanceToEye<170.){
           // The broken water of a wake glitters in grains at any setting.
           float apart=sqrt(length(dFdx(vWorld.xz))*length(dFdy(vWorld.xz)));
-          glint*=mix(1.,.25+sparks(vWorld.xz,apart),.75*broken);
+          glint*=mix(1.,.55+.6*sparks(vWorld.xz,apart),.4*broken);
         }
         // Facets below the horizon see other water, not sky.
         vec3 color=seen(body,reflection,reflectance,finest)*gustShade+glint;
