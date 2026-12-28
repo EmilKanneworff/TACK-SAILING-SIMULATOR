@@ -60,8 +60,8 @@
     // Sim coordinates: x east, y north, h height.
     add(x,y,h,vx,vy,vh,born,life,size,grow,alpha,shade,gravity,floor,px=0,py=0){
       const i=this.next;this.next=(i+1)%SIZE;
-      this.position.array.set([x,h,-y],i*3);this.velocity.array.set([vx,vh,-vy],i*3);this.born.array.set([born,life,size,grow],i*4);this.look.array.set([alpha,shade,gravity,floor],i*4);this.path.array.set([px,vh,-py],i*3);
-      for(const a of [this.position,this.velocity,this.born,this.look,this.path])a.needsUpdate=true;
+      this.position.setXYZ(i,x,h,-y);this.velocity.setXYZ(i,vx,vh,-vy);this.born.setXYZW(i,born,life,size,grow);this.look.setXYZW(i,alpha,shade,gravity,floor);this.path.setXYZ(i,px,vh,-py);
+      this.position.needsUpdate=this.velocity.needsUpdate=this.born.needsUpdate=this.look.needsUpdate=this.path.needsUpdate=true;
       this.end=Math.max(this.end,born+life);this.mesh.visible=true;
     }
   }
@@ -154,5 +154,5 @@
       if(idle>0)f.stream('smoke'+i,15*idle,{x:at.x-leg,y:.08,z:e.steer.parent.position.z},{aft:.45,up:.18,spread:.3,life:2,size:.16,grow:.9,alpha:.3,shade:.7,gravity:0});
     }
   }
-  global.TackExhaust={tick,sail,inboard,jetski,outboard};
+  global.TackExhaust={cloud:cloudOf,tick,sail,inboard,jetski,outboard};
 })(globalThis);
