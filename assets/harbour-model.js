@@ -214,7 +214,7 @@
   197777814:{ridge:8,dormers:2,chimneys:1,tone:'#cf7a4c'},197777818:{ridge:7.5,chimneys:2},197777812:{ridge:7.5,chimneys:1},1264103384:{ridge:7.2,chimneys:1},
   197777826:{ridge:7.5,chimneys:1},446068769:{ridge:7.8,dormers:2,chimneys:1,tone:'#c97048'},197777822:{ridge:7,chimneys:1},197777810:{ridge:7.4,chimneys:1},197777816:{ridge:7,chimneys:1},
   // Svendborgvej: dormers as seen from the air.
-  495211037:{dormers:4},586254592:{dormers:1},586255638:{dormers:2},586255741:{dormers:2},586256926:{dormers:1,chimneys:1},
+  495211037:{dormers:4},586254592:{dormers:1},586255638:{dormers:2},586255741:{dormers:2},586256926:{chimneys:1},
   586258281:{dormers:1},586259600:{dormers:1},586256949:{dormers:1},173582024:{dormers:2},173589566:{dormers:1},173466777:{dormers:1},173467350:{dormers:3},
   131251982:{dormers:0},
   // Bjørnø
@@ -269,7 +269,9 @@
   if(hip){
    const end=a+over,ridge=a-hip;
    for(const e of [-1,1]){
-    out.face([roofAt(-e*end,e*(b+over)),roofAt(-e*end,e*cut),roofAt(-e*ridge,0),roofAt(e*ridge,0),roofAt(e*end,e*cut),roofAt(e*end,e*(b+over))],tone,skin,null,slope);
+    // Hipped to the eaves, the two corners at the cut are the eaves corners.
+    const slant=[roofAt(-e*end,e*(b+over)),roofAt(-e*end,e*cut),roofAt(-e*ridge,0),roofAt(e*ridge,0),roofAt(e*end,e*cut),roofAt(e*end,e*(b+over))];
+    out.face(full?slant.filter((p,i)=>i!==1&&i!==4):slant,tone,skin,null,slope);
     out.face([roofAt(e*end,-e*cut),roofAt(e*end,e*cut),roofAt(e*ridge,0)],tone,skin,null,slope*.94);
    }
   }else for(let i=0;i<n;i++){
@@ -294,7 +296,7 @@
    const u=e*(a+.03),t=.95;extra.face([at(u,-e*t,top+.25),at(u,e*t,top+.25),at(u,e*t,top+2.05),at(u,-e*t,top+2.05)],color,window,null,shade);
   }
   // Dormers with a white front, dark cheeks and a small gable or flat lid.
-  const dormers=traits.dormers??(roof===0&&!timber&&w>8&&rise>2.8&&hash(seed+11)<.45?1+Math.floor(hash(seed+12)*w/6):0);
+  const dormers=full?0:traits.dormers??(roof===0&&!timber&&w>8&&rise>2.8&&hash(seed+11)<.45?1+Math.floor(hash(seed+12)*w/6):0);
   for(let i=0;i<dormers;i++)for(const e of [-1,1]){
    const u=((i+.5)/dormers-.5)*w*.84,r=.72,front=b*.7,h=top+rise*.3,high=h+1.45,back=Math.max(0,b*(1-(high-top)/rise));
    const L=at(u+e*r,e*front,h),R=at(u-e*r,e*front,h),LT=at(u+e*r,e*front,high),RT=at(u-e*r,e*front,high),LB=at(u+e*r,e*back,high),RB=at(u-e*r,e*back,high);
