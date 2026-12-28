@@ -136,7 +136,8 @@ test('the mapped reefs and shoals are shallow water and the beacons stand ashore
     // Every corner of the outline is at least as shallow as the assumed depth.
     for(const [x,y] of points)assert.ok(W.heightAt(x,y)>=-depth-.05,`${name||id} ${kind}`);
   }
-  for(const [id,x,y] of shoreMarks)assert.ok(W.heightAt(x,y)>0,String(id));
+  // Beacons ashore go with the shore where an island is drawn larger.
+  for(const [id,x,y] of shoreMarks){const p=map.grown(x,y);assert.ok(W.heightAt(p.x,p.y)>0,String(id));}
 });
 
 test('the few people on the quays stand on firm ground, or sit on something that is there',()=>{
@@ -169,5 +170,40 @@ test('the few people on the quays stand on firm ground, or sit on something that
     for(const [x,y] of F.coils)assert.ok(firm(x,y,.25)&&!house(x,y),`${id} coil ${x}, ${y}`);
     for(const [x,y] of F.boxes)assert.ok(firm(x,y,.35)&&!house(x,y),`${id} boxes ${x}, ${y}`);
     for(const [x,y] of F.bicycles)assert.ok(firm(x,y,.6)&&!house(x,y),`${id} bicycle ${x}, ${y}`);
+  }
+});
+
+test('Lyø and Avernakø grow about their harbours in their real shape and leave the sea alone',()=>{
+  const lands=id=>map.lands.find(l=>l.id===id).points;
+  for(const z of map.growths){
+    const before=z.before.points;
+    // The harbour's own water and works are as they were.
+    for(const [,,path] of port(z.id+'-havn').docks)for(const [x,y] of path){const p=map.grown(x,y);assert.deepEqual([p.x,p.y],[x,y],z.id+' dock');}
+    // Away from it every bit of the coast is `s` times as far off, in the same direction.
+    let same=0;
+    for(const {x,y} of before){
+      const d=Math.hypot(x-z.x,y-z.y),p=map.grown(x,y);
+      if(d>z.r1&&d<z.R){same++;assert.ok(Math.hypot(p.x-z.x-z.s*(x-z.x),p.y-z.y-z.s*(y-z.y))<1e-6);}
+    }
+    assert.ok(same>before.length/3,z.id+' keeps its shape');
+    // What lies far off, like Korshavn, is where it was.
+    for(const {x,y} of before)if(Math.hypot(x-z.x,y-z.y)>=z.end){const p=map.grown(x,y);assert.ok(Math.hypot(p.x-x,p.y-y)<1e-6);}
+    // The order along every line from the harbour is kept, so there is no fold.
+    let last=0;
+    for(let r=0;r<z.end+50;r+=2){const x=z.x+r;const p=r<=z.r0?{x}:{x:z.x+(r<z.R?r*(1+(z.s-1)*Math.min(1,(r-z.r0)/(z.r1-z.r0))**2*(3-2*Math.min(1,(r-z.r0)/(z.r1-z.r0)))):r>=z.end?r:z.s*z.R+(r-z.R)*(z.end-z.s*z.R)/(z.end-z.R))};assert.ok(p.x-z.x>=last,z.id+' folds at '+r);last=p.x-z.x;}
+    assert.ok(lands(z.id).length>before.length);
+  }
+  // No mark or route is taken by the land, and the shared launch area is clear.
+  const wet=(x,y,id)=>assert.ok(W.heightAt(x,y)<0,id+' at '+Math.round(x)+', '+Math.round(y));
+  for(const [id,x,y] of chart.marks)if(map.growths.some(z=>Math.hypot(x-z.x,y-z.y)<z.end))wet(x,y,id);
+  for(let k=0;k<12;k++)assert.ok(W.sample(-1500+90*Math.cos(k*Math.PI/6),-2420+90*Math.sin(k*Math.PI/6)).distance>100);
+});
+
+test('the island villages stand in full size on their own shore',()=>{
+  require('../assets/island-towns')(globalThis);
+  assert.deepEqual(IslandTowns.map(t=>t.id),['lyo-by','avernako-by']);
+  for(const town of IslandTowns){
+    assert.ok(town.houses.length>=40,town.id+' has '+town.houses.length);
+    for(const [id,,,,,x,y] of town.houses)assert.ok(W.sample(x,y).distance<0,id+' stands ashore');
   }
 });

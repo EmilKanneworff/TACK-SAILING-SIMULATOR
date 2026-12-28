@@ -80,6 +80,31 @@
  function atlasMaterial(T){
   const material=new T.MeshLambertMaterial({map:atlas(T),vertexColors:true});
   material.onBeforeCompile=shader=>{
+   // A boat that lies moored heaves and tips with the water the hulls move:
+   // `moored` holds her middle in the scene and her length.
+   const field=g.SailingHullWater?.field;
+   if(field){
+    Object.assign(shader.uniforms,field);
+    shader.vertexShader='attribute vec3 moored;uniform sampler2D hullField;uniform vec4 hullFieldBox;\n'+shader.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>
+     if(moored.z>0.&&hullFieldBox.w>.5){
+      vec2 cell=(vec2(moored.x,-moored.y)-hullFieldBox.xy)*hullFieldBox.z;
+      // The motion dies away toward the rim of the water's grid.
+      float within=min(min(cell.x,cell.y),min(127.-cell.x,127.-cell.y));
+      if(within>8.){
+       float reach=moored.z*.16;vec2 step_=vec2(reach*hullFieldBox.z,0.);
+       float east=texture2D(hullField,(cell+step_+.5)/128.).x,west=texture2D(hullField,(cell-step_+.5)/128.).x;
+       float north=texture2D(hullField,(cell+step_.yx+.5)/128.).x,south=texture2D(hullField,(cell-step_.yx+.5)/128.).x;
+       // She rides the water under her and rolls with the slope across her
+       // beam, about a third of her length. A lightly damped hull whose roll
+       // period is near that of the wake rolls about twice the slope.
+       vec2 slope=vec2(east-west,south-north)/(2.*reach)*2.;
+       float above=max(transformed.y,0.);
+       float fade=smoothstep(8.,20.,within);slope*=fade;
+       transformed.y+=(east+west+north+south)*.25*fade+dot(slope,transformed.xz-vec2(moored.x,moored.y))*.5;
+       transformed.xz-=slope*above;
+      }
+     }`);
+   }
    shader.fragmentShader=shader.fragmentShader.replace('#include <color_fragment>','diffuseColor=vec4(diffuseColor.rgb*mix(vec3(1.),vColor.rgb,sampledDiffuseColor.a),1.);');
   };
   material.customProgramCacheKey=()=>'havne-atlas';
@@ -88,6 +113,9 @@
  const PAINT=-1;
  function writer(T){
   const positions=[],normals=[],colors=[],uvs=[],indices=[],tint=new T.Color(),cache=new Map();
+  // Runs of corners that belong to one moored boat.
+  const afloat=[];let riding=null;
+  function moor(boat){if(riding)afloat.push({...riding,end:positions.length/3});riding=boat&&{boat,from:positions.length/3};}
   const rgb=hex=>{
    if(!cache.has(hex)){tint.set(hex);cache.set(hex,[tint.r,tint.g,tint.b].map(v=>Math.round(255*v)));}
    return cache.get(hex);
@@ -151,12 +179,17 @@
    geometry.setAttribute('color',new T.BufferAttribute(new Uint8Array(colors),4,true));
    geometry.setAttribute('uv',new T.BufferAttribute(new Uint16Array(uvs),2,true));
    geometry.setIndex(positions.length/3>65535?new T.BufferAttribute(new Uint32Array(indices),1):new T.BufferAttribute(new Uint16Array(indices),1));
+   if(afloat.length){
+    const at=new Float32Array(positions.length);
+    for(const {boat,from,end} of afloat)for(let k=from;k<end;k++)at.set(boat,k*3);
+    geometry.setAttribute('moored',new T.BufferAttribute(at,3));
+   }
    const result=new T.Mesh(geometry,material);
    result.name=name;result.matrixAutoUpdate=false;
    geometry.computeBoundingSphere();
    return result;
   }
-  return {face,skin,box,spar,solid,mesh};
+  return {face,skin,box,spar,solid,mesh,moor};
  }
 
  // Ridge height above ground in metres and special traits per building,
@@ -726,7 +759,7 @@
   shared||=atlasMaterial(T);
   const solid=writer(T),fittings=[],near=make=>fittings.push(make),town=port.radius>200,F=FURNITURE[port.id]||{};
   // Small parts of the houses are recorded now and written later.
-  const later={face:(...a)=>near(o=>o.face(...a)),spar:(...a)=>near(o=>o.spar(...a)),box:(...a)=>near(o=>o.box(...a))};
+  const later={face:(...a)=>near(o=>o.face(...a)),spar:(...a)=>near(o=>o.spar(...a)),box:(...a)=>near(o=>o.box(...a)),moor:(...a)=>near(o=>o.moor(...a))};
   for(const b of port.buildings){
    if(b[0]===586254782)belfry(solid,[...b.slice(0,5),cx+b[5],cy+b[6],b[7],b[8]],heightAt(cx+b[5],cy+b[6]));
    else if(g.TackLandmarks?.[b[0]])g.TackLandmarks[b[0]]({out:solid,extra:later,heightAt,cx,cy,CELL,angle:b[4],part:b.slice(5)});
@@ -848,7 +881,11 @@
     for(let k=0;k<=n;k++)for(const side of closed?[0]:[-1,1]){const q=side*(width/2-.1);out.box(a+(u-a)*k/n-q*s,-3,-(b+(v-b)*k/n+q*c),.2,4.30,.2,angle,wood);}
    }
    for(const [i,[x,y]] of port.piles.entries())out.box(cx+x,-3,-(cy+y),.24,4.4+hash(i)*.6,.24,hash(i)*2,'#5d5244');
-   for(const [i,b] of port.boats.entries())boat(out,later,cx,cy,b,i+port.radius);
+   for(const [i,b] of port.boats.entries()){
+    const at=[cx+b[0],-(cy+b[1]),b[3]];out.moor(at);later.moor(at);
+    boat(out,later,cx,cy,b,i+port.radius);
+    out.moor(null);later.moor(null);
+   }
    for(const [i,b] of (F.ashore||[]).entries())stands(cx+b[0],cy+b[1],b[2]*PI/180,b[3]/2,b[3]*.16),boat(out,later,cx,cy,b,i+3.5,heightAt(cx+b[0],cy+b[1])+.95);
    for(const {x,y,size:r,k} of g.SailingContact.stones().harbour[port.id]||[])out.box(x,heightAt(x,y)-.25,-y,r*1.3,r,r,hash(k)*3,pick(['#9a968c','#8b877d','#aea99c'],k));
    return out.mesh(shared,'Pæle og fortøjede både');
@@ -858,6 +895,16 @@
   const trees=planted;planted=[];
   return {parts,middle,small,streets,trees};
  }
- g.TackHarbourModel={build,FURNITURE,
+ // A town behind a small harbour: its mapped houses in one mesh, and their
+ // small parts in another that is made when first needed.
+ function village(T,town){
+  shared||=atlasMaterial(T);
+  const solid=writer(T),fittings=[],heightAt=(x,y)=>g.SailingWorld.shownHeight(x,y);
+  const later=Object.fromEntries(['face','spar','box'].map(name=>[name,(...a)=>fittings.push(out=>out[name](...a))]));
+  for(const house of town.houses)building(solid,later,house,heightAt,0,0,false);
+  const small=()=>{const out=writer(T);for(const make of fittings)make(out);fittings.length=0;return out.mesh(shared,'Kviste og gavle i '+town.id);};
+  return {solid:solid.mesh(shared,'Huse i '+town.id),small};
+ }
+ g.TackHarbourModel={build,village,FURNITURE,
   record(port){standing=Object.assign([],{cx:port.cx,cy:port.cy});},recorded(){const list=standing;standing=null;return list;}};
 })(globalThis);

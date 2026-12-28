@@ -74,7 +74,7 @@ class RoomSimulation {
     // A deep, shared launch area gives even the largest rigs room to separate.
     const theta = (90-this.env.direction-103)*P.DEG;
     const axis = P.axes(theta), spacing = 32, row = Math.floor(slot/3), across = (slot%3-1)*spacing;
-    return { x: -1500+across*axis.rx-row*spacing*axis.fx, y: -1800+across*axis.ry-row*spacing*axis.fy,
+    return { x: -1500+across*axis.rx-row*spacing*axis.fx, y: -2420+across*axis.ry-row*spacing*axis.fy,
       theta, vx: .8*axis.fx, vy: .8*axis.fy };
   }
 
@@ -184,6 +184,7 @@ class RoomSimulation {
     for (const [id,state] of this.boats) {
       const player = players.get(id);
       const control = player.ws && now-player.inputAt<700 ? player.control : neutral(player.control);
+      if(control.guests)state.guests=control.guests;else delete state.guests;
       before.set(id,{ x:state.x,y:state.y,theta:state.theta,heel:state.heel,pitch:state.pitch,capsized:state.capsized,recovering:state.recovering });
       Sim.stepFleetBoat(state,control,{...active,lee:lees.filter(lee=>lee.id!==id),ironsHelp:control.ironsHelp,helmHold:control.helmHold!==false,controlRate:control.controlRate,
         controlSensitivity:control.controlSensitivity,motionDamping:control.motionDamping,marks:this.model?.buoys},fixedDt,world,now);

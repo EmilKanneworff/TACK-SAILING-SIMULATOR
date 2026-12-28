@@ -85,6 +85,29 @@ const onRamp = (page, u, set = {}) => page.evaluate(([u, set]) => { const s = SA
 const loose = { lashed: false }, letGo = page => page.evaluate(() => { const t = SAILING_GAME.state.tow; t.lashed = t.strap.on = false; });
 const out = page => page.evaluate(() => { const s = SAILING_GAME.state; return SailingSlipway.local(s.x, s.y).u; });
 
+test('with the car stopped up by the car park, E takes him down to her, and the helm and the view go with him', async ({ page }) => {
+  test.setTimeout(240000);
+  const errors = await open(page);
+  await onRamp(page, 17); await page.keyboard.press('Space'); await page.keyboard.down('ArrowDown');
+  await expect(page.locator('.launch-depth')).toHaveClass(/deep/, { timeout: 40000 }); await page.keyboard.up('ArrowDown'); await page.keyboard.press('Space');
+  await page.keyboard.press('KeyE'); await expect.poll(async () => { const t = await tow(page); return t.lashed || t.strap; }, { timeout: 20000 }).toBe(false);
+  // Drive up off the ramp and leave her floating, then let the car park itself.
+  await page.keyboard.press('Space'); await page.keyboard.down('ArrowUp'); await expect.poll(async () => (await tow(page)).off, { timeout: 30000 }).toBe(true);
+  await expect.poll(() => page.evaluate(() => { const s = SAILING_GAME.state, c = s.tow.car; return Math.hypot(s.x - c.x, s.y - c.y); }), { timeout: 40000 }).toBeGreaterThan(45);
+  await page.keyboard.up('ArrowUp'); await expect.poll(async () => Math.abs((await tow(page)).speed), { timeout: 20000 }).toBeLessThan(.05);
+  const far = await page.evaluate(() => { const s = SAILING_GAME.state, c = s.tow.car; return Math.hypot(s.x - c.x, s.y - c.y); });
+  expect(far).toBeGreaterThan(32);
+  await page.keyboard.press('KeyE'); await expect.poll(async () => (await tow(page)).aboard).toBe(true);
+  await expect(page.locator('#craftLever')).toBeVisible(); await expect(page.locator('.launch-dash')).toBeHidden();
+  // The view glides over to her, and the arrows drive her, not the car.
+  const car = await page.evaluate(() => { const c = SAILING_GAME.state.tow.car; return [c.x, c.y]; });
+  await page.waitForTimeout(2800); await page.keyboard.down('ArrowUp'); await page.waitForTimeout(900); await page.keyboard.up('ArrowUp');
+  expect((await tow(page)).started).toBe(true);
+  expect(await page.evaluate(() => { const c = SAILING_GAME.state.tow.car; return [c.x, c.y]; })).toEqual(car);
+  const view = await page.evaluate(() => { const s = SAILING_GAME.state, cam = SAILING_GAME.scene.camera.position, root = SAILING_GAME.scene.boatRoot.position; return Math.hypot(cam.x - root.x, cam.z - root.z); });
+  expect(view).toBeLessThan(40);
+  expect(errors).toEqual([]);
+});
 test('the quick way by keys: back down, E lets her go, B goes aboard, and the arrows sail', async ({ page }) => {
   test.setTimeout(240000);
   const errors = await open(page);
@@ -105,6 +128,8 @@ test('the quick way by keys: back down, E lets her go, B goes aboard, and the ar
   await page.keyboard.up('ArrowDown');
   // The boat's own panel and keys, and only a slip of the car's.
   await expect(page.locator('#craftLever')).toBeVisible(); await expect(panel).toHaveClass(/aboard/); await expect(page.locator('.launch-dash')).toBeHidden(); await expect(act).toHaveText(/Gå til bilen/);
+  // She may still be sliding on the wet ramp with her rear wheels locked.
+  await expect.poll(async () => (await tow(page)).speed, { timeout: 20000 }).toBe(0);
   const car = () => page.evaluate(() => { const c = SAILING_GAME.state.tow.car; return [c.x, c.y, +c.steer.toFixed(6)]; }), stands = await car();
   await page.waitForTimeout(200); await page.keyboard.down('ArrowDown'); await page.waitForTimeout(700); await page.keyboard.up('ArrowDown');
   expect((await tow(page)).started).toBe(true); await expect.poll(() => out(page), { timeout: 60000 }).toBeGreaterThan(40);

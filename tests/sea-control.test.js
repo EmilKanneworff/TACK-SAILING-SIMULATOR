@@ -59,7 +59,7 @@ test('slackening the sheet and steering from the cockpit builds way in following
  await page.evaluate(()=>{
   const {env,state}=SAILING_GAME;
   Object.assign(state,TackSimulation.createBoat('laser',{
-   x:-1500,y:-1930,theta:0,time:1,vx:1.8,vy:0,sheet:.35,crewPose:1
+   x:-1500,y:-2420,theta:0,time:1,vx:1.8,vy:0,sheet:.35,crewPose:1
   },env));
  });
  await page.locator('#sea').focus();

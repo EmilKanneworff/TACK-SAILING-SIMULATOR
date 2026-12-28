@@ -111,7 +111,9 @@ test('a racing boat driven hard leaves the water from her bow as two white arms,
     const run=(speed,quality='high')=>{
       const calm={...env,boatId:'dinghy',speed:0,waveHeight:0,chop:0,gusts:0,waterCurrentSpeed:0},s=P.createState({boatId:'dinghy',x:0,y:-13000,theta:0},calm);
       s.seaState=0;s.waterX=s.waterY=0;s.vx=speed;s.vy=0;scene.lastTime=-1;sea.actors.clear();scene.bowRoller.clear();map.min=null;
-      for(let i=0;i<30*5;i++){s.time+=1/30;s.x+=speed/30;scene.update(s,calm,{marks:[]},1/30,{quality,cameraMode:0});}
+      // The water the hull sails in, which the simulation steps in the game.
+      const field=new SailingBoatWater.BoatWater();
+      for(let i=0;i<30*5;i++){s.time+=1/30;s.x+=speed/30;field.advance(s,[]);scene.update(s,calm,{marks:[]},1/30,{quality,cameraMode:0});}
       if(!scene.waterUniforms.foamFrame.value.w)return {drawn:false,ribbon:scene.wakeMesh.visible};
       const raw=new Uint16Array(map.size*map.size*4),half=THREE.DataUtils.fromHalfFloat,d=map.width/map.size;
       scene.renderer.readRenderTargetPixels(map.target,0,0,map.size,map.size,raw);

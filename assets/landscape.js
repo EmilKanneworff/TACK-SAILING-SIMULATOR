@@ -79,6 +79,7 @@ class Landscape{
   trees(){
     const {BOX,CELL,COLUMNS,ROWS,KINDS,areas}=g.SailingLandCover,grid=this.growth(),found=[],wood=KINDS.indexOf('wood');
     const houses=(g.SailingWorld.LANDMARKS||[]).filter(p=>p.kind==='house'),taken=new Set(houses.flatMap(({x,y})=>[-1,0,1].flatMap(i=>[-1,0,1].map(j=>Math.round(x/7)+i+':'+(Math.round(y/7)+j)))));
+    for(const town of g.IslandTowns||[])for(const h of town.houses)for(let k=5;k<h.length;k+=4)for(const i of [-1,0,1])for(const j of [-1,0,1])taken.add(Math.round(h[k]/7)+i+':'+(Math.round(h[k+1]/7)+j));
     const plant=(x,y,size)=>{const h=this.groundAt(x,y);if(h>1.1&&!this.inHarbour(x,y,1.2)&&!taken.has(Math.round(x/7)+':'+Math.round(y/7)))found.push({x,y,h:h-.1,size});};
     for(let j=1;j<ROWS-1;j++)for(let i=1;i<COLUMNS-1;i++){
       const k=j*COLUMNS+i,kind=grid[k];if(!kind||this.ground[k]<1)continue;

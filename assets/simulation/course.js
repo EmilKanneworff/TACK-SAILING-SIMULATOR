@@ -48,11 +48,11 @@ function rounding(buoy,incoming,outgoing,side='port'){
  const rotation=side==='port'?1:-1,start=mul(right(incoming),rotation),end=mul(right(outgoing),rotation),startAngle=Math.atan2(start.y,start.x),sweep=positive(rotation*(Math.atan2(end.y,end.x)-startAngle))||TAU;
  return {buoyId:buoy.id,side,rotation,startAngle,endAngle:startAngle+rotation*sweep,sweep,entryDirection:{...incoming},outgoingDirection:{...outgoing}};
 }
-// From Faaborg bay to open water between Lyø and Avernakø. Test a disk
+// From Faaborg bay to open water between and south of Lyø and Avernakø. Test a disk
 // enclosing the full tactical rectangle, including the pre-start area.
 // Distance to the nearest coastline bounds depth across the disk at any
 // wind angle, without sampling a large grid for each course preview.
-const raceAreas=[[-100,-130],[30,-250],[100,-370],[-170,-1150],[-480,-1390],[-580,-1750],[-610,-1920]];
+const raceAreas=[[-100,-130],[30,-250],[100,-370],[-170,-1150],[-480,-1390],[-580,-1750],[-610,-1920],[-610,-2200]];
 function terrainPlacement(localBounds,axis,rt){
  const {minX,maxX,minY,maxY}=localBounds,terrain=g.SailingWorld;
  const radius=Math.hypot(maxX-minX,maxY-minY)/2;

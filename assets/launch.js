@@ -11,7 +11,7 @@
   const OFFER={free:'Frigør båden',fasten:'Spænd fast',board:'Gå om bord',leave:'Gå til bilen',line:'Hent med line',hitch:'Kobl på',rescue:'Træk bilen op'};
   const DOING={free:'Løsner …',fasten:'Spænder fast …',lashings:'Surringer …',strap:'Stroppen …',line:'Linen …',hitch:'Traileren …'};
   // Why something out of reach did not happen.
-  const WHY={held:'Håndbremsen er trukket. Mellemrum slipper den',jackknife:'Traileren er knækket. Kør frem',bump:'Du ramte noget. Kør den anden vej',cast:'Linen er kastet los',fast:'Båden er spændt fast',home:'Båden er trukket helt op. 1 surrer den fast',lashed:'Surringerne holder båden. 1 løsner dem',loose:'Båden er allerede fri',
+  const WHY={held:'Håndbremsen er trukket. Mellemrum slipper den',jackknife:'Trækstangen rører bilen. Kør frem og ret op',bump:'Du ramte noget. Kør den anden vej',cast:'Linen er kastet los',fast:'Båden er spændt fast',home:'Båden er trukket helt op. 1 surrer den fast',lashed:'Surringerne holder båden. 1 løsner dem',loose:'Båden er allerede fri',
     strap:'Stroppen når ikke. Bak traileren hen til båden',place:'Båden ligger ikke på plads. Brug spillet',adrift:'Båden er for langt væk til en line',ball:'Bak trækkrogen hen til traileren',far:'For langt væk. Kom tættere på',dry:'Bilen er allerede oppe',stalled:'Der er vand i motoren. Træk bilen op først'};
   // Everything that can be used at any time: name, what it says when on and off, and its key.
   const GEAR=[['lashings','Surringer','På','Af',1],['strap','Strop','På','Af',2],['in','Spil ind','Kører','Hold',3],['out','Spil ud','Kører','Hold',4],['line','Line','På','Af',5],['engines','Motorer','Oppe','Nede',6],['hitch','Trailer','Koblet','Koblet fra',7],['brake','Håndbremse','Trukket','Sluppet','␣']];

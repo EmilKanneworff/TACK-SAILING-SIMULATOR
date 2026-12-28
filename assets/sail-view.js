@@ -1,5 +1,5 @@
 /* Draws sails, mast and boom from nets of cloth: those the physics moves for the
- * Laser and the Racer, and nets only for the eye for the skiff.
+ * Laser, the Racer and the cruiser, and nets only for the eye for the skiff.
  * Nothing here is made up along the way: a fold, a bent mast or a lifted boom on
  * screen is a fold, a bend or a lift in the net. Low quality draws the same net
  * with a coarser surface. */
@@ -231,8 +231,8 @@ class SailView{
  stayAt(v,to=this.scene.V(0,0,0)){
   const {front}=this,m=this.scene.model;
   if(!front.net.away&&front.net.net.tall===1)return front.at(0,v,to);
-  const top=this.mastAt(m.jibHeadY),x=top.x+m.jibHeadX-m.mastX;
-  return to.set(m.jibTackX+(x-m.jibTackX)*v,m.jibTackY+(top.y-m.jibTackY)*v,top.z*v);
+  const top=this.mastAt(m.jibHeadY),x=top.x+m.jibHeadX-m.mastX,low=front.cut.y;
+  return to.set(m.jibTackX+(x-m.jibTackX)*v,low+(top.y-low)*v,top.z*v);
  }
  // The two sheets of the jib: from the clew to the car they run through, and on to
  // the winch. The one to windward lies slack round the front of the mast.
@@ -310,7 +310,7 @@ class SheetRope{
   const {scene,path:p}=this,m=scene.model,lead=scene.sheetLead.position,beta=s.sheetLoad?.limit??Math.abs(s.boom),side=Math.sign(s.boom)||1;
   const co=Math.cos(beta),si=Math.sin(beta)*side,[a,b]=scene.sheetBlocks.map(block=>-block.position.x),y=m.boomY-.04;
   const ax=m.mastX-a*co,az=a*si,bx=m.mastX-b*co,bz=b*si,wide=scene.travelerHalfWidth*.9,h=HAND*3;
-  return 2*Math.hypot(ax-scene.travelerX,y-.345,az-clamp(.28*az,-wide,wide))+(a-b)+Math.hypot(bx-lead.x,y-lead.y,bz-lead.z)+Math.hypot(p[h]-lead.x,p[h+1]-lead.y,p[h+2]-lead.z);
+  return 2*Math.hypot(ax-scene.travelerX,y-(scene.travelerY??.345),az-clamp(.28*az,-wide,wide))+(a-b)+Math.hypot(bx-lead.x,y-lead.y,bz-lead.z)+Math.hypot(p[h]-lead.x,p[h+1]-lead.y,p[h+2]-lead.z);
  }
  // The rope lies on the side deck and goes over the edge of the cockpit.
  overEdge(o){

@@ -298,7 +298,9 @@ test('reefing follows geometric area and changes only the selected sails', () =>
         // which it covers further up when that is reefed. So the drive, a small
         // difference between lift and drag, falls a little less than the area.
         const off = ['drive', 'sideForce'].map(k => Math.abs(reduced.main[k] / full.main[k] - areaRatio));
-        assert.ok(off[0] < (boat.id === 'dinghy' ? .07 : boat.cloth ? .02 : 1e-9) && off[1] < (boat.cloth ? .03 : 1e-9), boat.id + ' ' + off);
+        // The Optimist's sail is shortened by its height on the same sprit rig, and its drive
+        // follows the area within 3 %.
+        assert.ok(off[0] < (boat.id === 'dinghy' ? .07 : boat.sprit ? .03 : boat.cloth ? .02 : 1e-9) && off[1] < (boat.cloth ? .03 : 1e-9), boat.id + ' ' + off);
       }
       if (boat.kind !== 'foiler' && full.jib) assert.equal(reduced.jib.area, full.jib.area, boat.id);
       if (boat.kind === 'foiler') assert.ok(reduced.jib.area < full.jib.area, boat.id);
@@ -594,7 +596,7 @@ test('manual rudder can hold a run and deep broad reaches while each rig builds 
   for (const boat of ['laser', 'dinghy', 'yacht', 'ac75', 'ac72']) {
     const traces = [0, 16, -16].map(heading => {
       const theta = heading * P.DEG;
-      const s = createBoat(boat, { x: -1500, y: -1800, theta, sheet: .04, crewPose: 1,
+      const s = createBoat(boat, { x: -1500, y: -2420, theta, sheet: .04, crewPose: 1,
         // The other tack is a mirror image only with the crew on the other side.
         crewSide: heading > 0 ? 1 : -1,
         vx: .55 * Math.cos(theta), vy: .55 * Math.sin(theta) }, field);

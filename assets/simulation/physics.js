@@ -20,7 +20,7 @@ if(!SEA)throw Error('Havet er ikke indlæst.');
 const PI=Math.PI,DEG=PI/180,EPS=1e-8,CONFIG=B.get('laser');
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x)),wrap=x=>Math.atan2(Math.sin(x),Math.cos(x)),wrap360=x=>((x%360)+360)%360;
 const smooth=(a,b,x)=>{const t=clamp((x-a)/(b-a),0,1);return t*t*(3-2*t);},move=(a,b,d)=>a+clamp(b-a,-d,d);
-const configFor=s=>{let c=B.get(typeof s==='string'?s:s?.boatId||s?.id);if(c.loads&&s.load)c=c.loads[s.load]??c;return s?.guests?root.TackGuests.load(c,s.guests):c;};
+const configFor=s=>{let c=B.get(typeof s==='string'?s:s?.boatId||s?.id);if(c.loads&&s.load)c=c.loads[s.load]??c;const guests=s?.guests&&root.TackGuests.aboard(s);return guests?root.TackGuests.load(c,guests):c;};
 // The ferry has a shaft and a rudder; a powerboat has outboards and a V-bottom.
 const engineRoom=c=>c.sailboard?root.SailingBoard:c.jet?root.SailingJet:c.vee?root.SailingPowerboat:root.SailingFerry;
 const DEFAULT_ENV=Object.freeze({speed:5,direction:0,gusts:.20,waves:.35,autoBalance:true,crewPose:2,ironsHelp:false,helmHold:false,boatId:'laser',controlSensitivity:1,controlRate:1,motionDamping:1});
@@ -193,9 +193,28 @@ const DEFAULT_ENV=Object.freeze({speed:5,direction:0,gusts:.20,waves:.35,autoBal
   // `lee` lists the sails to windward that take some of the wind.
   const windAt=(x,y,time,env,z)=>{const w=openWind(x,y,time,env,z);return env?.lee?.length?root.SailingCloth.inLee(w,env.lee,x,y,z??2,time):w;};
   const injectedWater=root.TackFieldSamplers?.water;
-  const waveAt=injectedWater??analyticWaveAt;
-  const waveHeightAt=(x,y,time,env,depth)=>injectedWater
-    ?injectedWater(x,y,time,env,depth).height:analyticWaveAt(x,y,time,env,0,true);
+  const seaAt=injectedWater??analyticWaveAt;
+  // The sea with the waves and currents of the hulls on it (boat-water.js).
+  // `env.hullWater` reads them for one boat, and is absent where there are none.
+  const waveAt=(x,y,time,env,depth,...rest)=>{
+    const sea=seaAt(x,y,time,env,depth,...rest),hulls=env?.hullWater?.(x,y);
+    return hulls?root.SailingBoatWater.add(sea,hulls):sea;
+  };
+  const waveHeightAt=(x,y,time,env,depth)=>(injectedWater
+    ?injectedWater(x,y,time,env,depth).height:analyticWaveAt(x,y,time,env,0,true))+(env?.hullWater?.(x,y)?.height??0);
+  function withHulls(water,hulls){
+    if(!water||!(hulls.water.crest>0||hulls.water.streams.some(c=>c.live)))return water;
+    const {add}=root.SailingBoatWater;
+    const wet=(sample,x,y)=>{const w=hulls(x,y);return w?add(sample,w):sample;};
+    const height=(x,y,t,field)=>water.height(x,y,t,field)+(hulls(x,y)?.height??0);
+    return {
+      crest:water.crest+hulls.water.crest,
+      cell:(x,y,t,field,depth)=>wet(water.cell(x,y,t,field,depth),x,y),
+      sample:(x,y,t,field,depth)=>wet(water.sample(x,y,t,field,depth),x,y),
+      height,
+      dry:(x,y,t,field,z)=>{const w=hulls(x,y);return w?height(x,y,t,field)<=z:water.dry(x,y,t,field,z);}
+    };
+  }
   const waveBands=new WeakMap(),openWater={v:1,dx:0,dy:0},openPath={v:0,dx:0,dy:0};
   // How far the second-order part of a sea is bent, and which wave stands for it
   // over a bottom, is decided by the sea the wind is on its way to. Only the
@@ -689,6 +708,10 @@ const DEFAULT_ENV=Object.freeze({speed:5,direction:0,gusts:.20,waves:.35,autoBal
   let latest=null;
   function waterForInstant(time,env){
     if(injectedWater)return null;
+    const water=seaForInstant(time,env),hulls=env?.hullWater;
+    return hulls?withHulls(water,hulls):water;
+  }
+  function seaForInstant(time,env){
     const profile=env?.waveProfile,known=latest;
     if(known&&profile?.wind&&known.time===time&&known.profile===profile&&known.scale===env.waveCurrent&&known.rate===env.waveCurrentRate
       &&known.component===env.waveComponent&&known.shelter===env.shelter)return known.water;
@@ -1666,7 +1689,7 @@ function automaticCrewTarget(s,c,controls,wind,sail,dt){
  const alert=roll?1:smooth(1.6,4,wind.tws||0);
  const steady=(calm,brisk)=>calm+(brisk-calm)*alert;
  // The answer to heel is a moment, so a longer reach needs less of it.
- const reach=c.id==='laser'?.73:1;
+ const reach=c.family==='laser'?.73:1;
  // A keelboat's crew needs longer to shift, and the sail eases as she rolls to
  // leeward. They look further ahead, or they would follow the roll around.
  const lead=c.kind==='keelboat'?.6:.32*alert;
@@ -1675,7 +1698,7 @@ function automaticCrewTarget(s,c,controls,wind,sail,dt){
  const inTack=wind.tws>.6&&angle<23*DEG&&(Math.abs(controls.steer||0)>.19||Math.abs(s.omega)>.12);
  const crossingEye=!roll&&inTack&&Math.abs(predicted)<19*DEG;
  const crossing=s.crewSideBlend*side<.46;
- const load=clamp(demand*side,0,1),extend=c.id==='laser'||c.racingYacht?stanceFor(c,load):1+2*((load+.05)**.57-.1813)/.8469;
+ const load=clamp(demand*side,0,1),extend=c.family==='laser'||c.racingYacht?stanceFor(c,load):1+2*((load+.05)**.57-.1813)/.8469;
  // The racer's four hang in their trapezes as long as the wind presses from the
  // side. On a run they sit on the rail, where the sheets and the tiller are.
  const outermost=c.racingYacht?3-smooth(100*DEG,125*DEG,angle):3;
@@ -3059,7 +3082,7 @@ function knockdownLoad(s,c,a,env){
 // The lightest craft, struck by something heavy, fly off faster than they ever
 // sail. The water then brakes them so hard that a sixtieth of a second is too
 // long to reckon with one force, and the speeds would grow without end.
-const HURLED={laser:12,skiff:16,windsurfer:20};
+const HURLED={laser:12,optimist:7,skiff:16,windsurfer:20};
 function step(s,controls,inputEnv,dt){
  // Rolled right round she is on her way up again, and her heel begins afresh.
  if(Math.abs(s.heel)>1.5*PI)s.heel-=Math.sign(s.heel)*2*PI;
