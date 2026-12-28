@@ -4070,7 +4070,7 @@ class SailingScene {
       this.mast=[];for(let i=0;i<16;i++){const a=deck+(this.rig.mastTop-deck)*i/16,b=deck+(this.rig.mastTop-deck)*(i+1)/16;const part=this.cylinder([this.mastX,a,0],[this.mastX,b,0],.10*(1-i/35),m.racingYacht?dark:mat.metal,this.hull);part.castShadow=true;this.mast.push(part);}
     }
     this.boomPivot=new T.Group();this.boomPivot.position.set(this.mastX,this.rig.boomY,0);this.hull.add(this.boomPivot);this.boom=this.cylinder([.015,0,0],[-this.rig.boomLength,0,0],.075,dark,this.boomPivot);this.boom.castShadow=true;
-    if(m.cloth)this.sailView=new global.SailView(this);
+    if(m.cloth||m.drawnCloth)this.sailView=new global.SailView(this);
     this.sailRows=32;this.sailCols=22;this.sailMesh=this.makeSailGrid(this.sailRows,this.sailCols,new T.MeshPhysicalMaterial({map:this.yachtSailTexture(),bumpMap:this.detailTexture('cloth'),bumpScale:.002,color:'#f4f6f8',side:T.DoubleSide,roughness:.72}));this.jibMesh=this.makeSailGrid(28,20,new T.MeshPhysicalMaterial({map:this.yachtSailTexture(true),bumpMap:this.detailTexture('cloth'),bumpScale:.0016,color:'#f4f6f8',side:T.DoubleSide,roughness:.70}));
     this.sailEdge=this.line(Array.from({length:67},()=>[0,0,0]),'#8a9b9d',this.hull,.65);this.jibEdge=this.line(Array.from({length:59},()=>[0,0,0]),'#8a9b9d',this.hull,.65);this.mainBattens=[];for(const v of m.cloth?this.sailView.cut.battens.map(j=>this.sailView.cut.heights[j]):[.22,.43,.64,.82])this.mainBattens.push({v,line:this.line(Array.from({length:17},()=>[0,0,0]),'#a3acab',this.hull,.7)});
     // The cruiser leads her sheets through blocks and cars, the racer straight.
@@ -4488,6 +4488,12 @@ class SailingScene {
     b.z=low&&c.z-h<1.2?Math.min(1,b.z+2*dt):Math.max(0,b.z-dt/60);
   }
   mainFoilerRow(v,s){
+    // What lies against a sail of cloth, such as the cruiser's bag and lazy jacks, is told of its row as it hangs.
+    const cloth=this.clothView(false);
+    if(cloth){
+      const base=cloth.at(0,v,this.V(0,0,0)),leech=cloth.at(1,v,this.V(0,0,0)),dx=leech.x-base.x,dz=leech.z-base.z,width=Math.hypot(dx,dz)+1e-9,cos=-dx/width,sin=dz/width,mid=cloth.at(.5,v,leech);
+      return {base,width,cos,sin,takeUp:0,camber:((mid.x-base.x)*sin+(mid.z-base.z)*cos)/this.sailColumn(.5).profile,thickness:0,flutter:0,foldSin:0,foldCos:0,fineSin:0,fineCos:0};
+    }
     const m=this.model,a=s.sail?.main||s.sail||{},side=s.rig?.sideBlend??a.side??s.sail?.side??(Math.sign(s.boom)||1),angle=(s.boom??a.angle??0)+side*(a.twist??s.sail?.twist??m.baseTwist??.08)*(this.isFoiler?v:v*v);
     const area=m.mainArea??m.sailArea*.76,mean=clamp(area/(this.rig.foot*this.rig.luff),.32,.88),tip=m.headWidth??(m.racingYacht?.27:.12),exponent=clamp((1-tip)/(mean-tip)-1,.18,2.5),width=(a.chordScale??1)*this.rig.foot*(tip+(1-tip)*Math.pow(1-v,exponent));
     // Flaked cloth on the boom has no belly left to fill.

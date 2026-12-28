@@ -24,6 +24,8 @@ test('the dock reef setting changes the reference geometry and sail loads on all
    Object.assign(env,{speed:0,gusts:0,waveHeight:0,chop:0,shelter:false});
    state.windClimate={speed:0,direction:0,gusts:0};
   });
+  // Cloth that was hung as the game began needs a few seconds to settle in the calm.
+  await page.clock.runFor(8000);
   let previous;
   for(const level of [0,1,2,0]){
    await chooseReef(page,level);
@@ -54,7 +56,8 @@ test('the dock reef setting changes the reference geometry and sail loads on all
      return area;
     }
     const mainPoint=scene.isCat?scene.wingPoint:scene.isYacht||scene.isFoiler?scene.mainFoilerPoint:scene.sailPoint;
-    const net=!!SailingCloth.of(state);
+    // The cruiser's cloth is only drawn, so there is no net in the physics to ask for.
+    const net=!!SailingCloth.of(state)||!!scene.clothView?.(false);
     const main=net?clothArea(scene.sailMesh):planform((u,v)=>mainPoint.call(scene,u,v,flat));
     const jib=!state.sail.jib?0:net?clothArea(scene.jibMesh):planform((u,v)=>scene.jibFoilerPoint(u,v,flat));
 
@@ -71,7 +74,7 @@ test('the dock reef setting changes the reference geometry and sail loads on all
    expect(row.physics[0],boat).toBeCloseTo(areas[level][0],6);
    expect(row.physics[1],boat).toBeCloseTo(areas[level][1],6);
    // Slack cloth in a calm is a little gathered, and is drawn from flat panels.
-   expect(row.net,boat).toBe(boat==='laser'||boat==='dinghy');
+   expect(row.net,boat).toBe(boat==='laser'||boat==='dinghy'||boat==='yacht');
    if(row.net)for(const [i,drawn] of [row.main,row.jib].entries())expect(Math.abs(drawn-row.physics[i]),boat+' '+drawn).toBeLessThanOrEqual(.03*row.physics[i]);
    else{expect(row.main,boat).toBeCloseTo(row.physics[0],3);expect(row.jib,boat).toBeCloseTo(row.physics[1],3);}
    expect(row.shown,boat).toBeCloseTo(row.physics[0]+row.physics[1],boat==='laser'?1:0);
