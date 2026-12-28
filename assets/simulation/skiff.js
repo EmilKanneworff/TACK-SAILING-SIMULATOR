@@ -76,7 +76,15 @@ const config=()=>({
 // stands on. The flare is in her lines, so it floats her with the rest of the hull.
 const FLARE={from:-1.90,to:.25,inner:.66,outer:.885,low:.335,rise:.015,thick:0,strips:5,hull:true};
 const config29=()=>({...config(),
- shortName:'29er',wings:FLARE,length:4.45,referenceWaterline:4.20,beam:1.77,hullBeam:1.77,hullDepth:.44,deckY:.33,courseScale:1.2,
+ shortName:'29er',wings:FLARE,
+ // Under the gennaker she is light for her sail. More of her weight goes on to the
+ // plane than on the 49er, less of her skin is then wet, the wave drag stops
+ // growing at Froude .70, above what she makes to windward, and the gennaker
+ // lifts a quarter more. Set for some 13, 16, 17.5 and 20 knots at 140 degrees
+ // in 6, 7, 8 and 10 m/s of wind. All estimates.
+ planingDry:.95,planingLiftSlope:2.6,
+ residuary:[...config().residuary.slice(0,24),21.6,21.6],
+ downwindSails:{gennaker:{...config().downwindSails.gennaker,polar:{...POLAR,lift:POLAR.lift.map(x=>x*1.25)}}},length:4.45,referenceWaterline:4.20,beam:1.77,hullBeam:1.77,hullDepth:.44,deckY:.33,courseScale:1.2,
  lines:[[-2.18,.700,.320,-.026,6.4,.22],[-1.74,.765,.323,-.049,6.2,.25],[-1.20,.825,.328,-.073,6.0,.29],[-.67,.858,.334,-.092,5.6,.32],
   [-.13,.865,.340,-.106,4.6,.34],[.40,.800,.347,-.112,3.7,.34],[.89,.660,.356,-.108,3.0,.34],[1.34,.475,.367,-.097,2.4,.38],
   [1.74,.290,.378,-.076,1.9,.42],[1.98,.170,.385,-.047,1.55,.45],[2.16,.074,.391,.000,1.35,.48],[2.27,.026,.394,.135,1.25,.50]],
@@ -97,9 +105,9 @@ const config29=()=>({...config(),
  crewX:-.82,crewOffsets:[-.36,.36],crewForeAftRange:.70,poseNames:['Inde','På kanten','Trapez'],
  cockpitMinX:-2.12,cockpitMaxX:.18,cockpitHalfWidth:.50,cockpitFloorY:.105,
  rigDragLinear:8,rigDragQuadratic:5,rigRollDamping:170,rigPitchDamping:160,rigYawDamping:120,mastFloatVolume:.022,
- flotationVolume:1.1,color:'#3b4247',
+ flotationVolume:1.1,color:'#3a3f45',
  // How she is drawn, see skiff-model.js.
- look:{name:'29er',number:'29',hull:'#41484d',dark:'#272d31',letters:'#f3f4f0',chain:[-.12,.80],tiller:.88}
+ look:{name:'29er',number:'29',hull:'#3a3f45',dark:'#272d31',letters:'#f3f4f0',chain:[-.12,.80],tiller:.88}
 });
 
 // Extra cells of hull for the buoyancy sum: the two wings.

@@ -48,8 +48,9 @@ test('hull, crew and sails have the published size and weight', () => {
 
 test('she sails 8 to 10 knots to windward and planes under the gennaker', () => {
   between(steady(launch(14, 46, { trim: .8 })), 7.6, 10, 'to windward in 14 knots');
-  between(steady(launch(14, 140, { trim: .2, kite: true })), 13, 18, 'with the gennaker in 14 knots');
-  between(steady(launch(16, 140, { trim: .2, kite: true })), 15, 19, 'with the gennaker in 16 knots');
+  // The gennaker at 140 degrees in 6, 7, 8 and 10 m/s of wind.
+  for (const [ms, low, high] of [[6, 13, 14], [7, 15, 16.5], [8, 17, 18], [10, 19, 21]]) between(steady(launch(ms / KNOT, 140, { trim: .2, kite: true })), low, high, `with the gennaker in ${ms} m/s`);
+  between(steady(launch(8 / KNOT, 46, { trim: .8 })), 7.5, 9.1, 'to windward in 8 m/s');
 });
 
 test('only the crew goes out on the wire, and the helm hikes from the side', () => {
