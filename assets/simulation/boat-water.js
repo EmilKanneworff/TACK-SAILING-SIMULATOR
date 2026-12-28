@@ -96,7 +96,7 @@ const FERRY_CELL=1,FERRY_SHARE=.7,FERRY_CURRENT_SECONDS=20,FERRY_LEAD=16;
  * (V² - |u|²)/2g. RELIEF is what is left of it because water also passes under
  * her (tunable), and STERN what her own boundary layer leaves of it aft. */
 const RELIEF=.4,STERN=.6;
-// The most the ferry sinks into her own hollow, m, and how quickly.
+// The most a hull sinks into her own hollow, m, and how quickly.
 const SQUAT=.35,SQUAT_SECONDS=1;
 // The race against a quay: how far off it still strikes, m, the most it stands
 // up, m, and how quickly.
@@ -268,22 +268,28 @@ class BoatWater{
   this.i0=null;this.j0=null;this.off={x:0,y:0};this.wave=null;this.planed=0;this.was=undefined;this.brake=0;this.jolt=0;this.lag={x:0,y:0};this.time=null;this.steps=0;this.memory=0;this.selfShare=0;this.seen=null;
   this.lead={x:0,y:0};this.flows=new WeakMap();this.squat=null;this.piled=[];
  }
- // How far the water has dropped along the ferry's sides, forward and aft: she
- // lies that much lower, so the sea stays at her waterline and her bottom
- // paint stays under.
+ // How far the water has dropped round her, forward and aft, below where it
+ // stands round a still hull: she lies that much lower, so the sea stays at her
+ // waterline. The ferry's is read along her sides; a small hull's under her too.
+ // Only height and trim follow. No slope reaches her, so the hollow neither
+ // drives nor drags her: her resistance already counts it. What the water stands
+ // higher is left out, as her planing lift already carries her.
  settleInto(state){
   const hull=BoatWater.hull(state);
-  if(!hull?.ferry||this.i0===null){this.squat=null;return;}
-  const c=Math.cos(state.theta),s=Math.sin(state.theta),half=hull.length*.5,out=hull.beam*.6;
+  if(!hull||this.i0===null){this.squat=null;return;}
+  const c=Math.cos(state.theta),s=Math.sin(state.theta),half=hull.length*.5,out=hull.beam*(hull.ferry?.6:.35),across=hull.ferry?[-out,out]:[-out,0,out];
   const drop=(from,to)=>{
    let sum=0,n=0;
-   for(let f=from;f<=to+1e-9;f+=(to-from)/3)for(const r of [-out,out]){
+   for(let f=from;f<=to+1e-9;f+=(to-from)/3)for(const r of across){
     const x=state.x+f*half*c+r*s,y=state.y+f*half*s-r*c;
     sum+=this.sample(this.own.eta,x,y)+this.sample(this.own.press,x,y)+this.sample(this.own.lift,x,y);n++;
    }
    return clamp(sum/n,-SQUAT,0);
   };
-  const was=this.squat,rate=was?1-Math.exp(-STEP/SQUAT_SECONDS):1,way=smooth(.5,2.5,Math.hypot((state.vx||0)-(state.waterX||0),(state.vy||0)-(state.waterY||0))),fore=way*drop(.1,.85),aft=way*drop(-.85,-.1);
+  const was=this.squat,rate=was?1-Math.exp(-STEP/SQUAT_SECONDS):1,way=smooth(.5,2.5,Math.hypot((state.vx||0)-(state.waterX||0),(state.vy||0)-(state.waterY||0)));
+  let fore=way*drop(.1,.85),aft=way*drop(-.85,-.1);
+  // A small hull's trim is her planing model's: more of it would change her drag.
+  if(!hull.ferry)fore=aft=(fore+aft)/2;
   this.squat={x:state.x,y:state.y,c,s,half,fore:(was?.fore??0)+(fore-(was?.fore??0))*rate,aft:(was?.aft??0)+(aft-(was?.aft??0))*rate};
  }
  // The grid follows the sailor's boat: the ferry has longer waves.
@@ -908,7 +914,7 @@ class BoatWater{
   add(this.others,1,false);
   add(this.past,1,false);
   add(this.own,own?this.selfShare*TUNE.stop:1,own);
-  // A ship under way sinks into the hollow she makes. It moves her up and down
+  // A boat under way sinks into the hollow she makes. It moves her up and down
   // only: the slopes of her own standing waves are part of her resistance.
   const sunk=own&&this.squat;
   if(sunk){const along=clamp(((x-sunk.x)*sunk.c+(y-sunk.y)*sunk.s)/sunk.half,-1,1);height+=(1-this.selfShare)*(sunk.fore*(1+along)+sunk.aft*(1-along))/2;}

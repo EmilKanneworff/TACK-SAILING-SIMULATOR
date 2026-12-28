@@ -307,3 +307,24 @@ test('the strengths the owner chose are in force',()=>{
  const {TUNE}=sim.boatWater;
  assert.deepEqual([TUNE.past,TUNE.catch],[2,1.5]);
 });
+
+test('a small motor boat sinks into her own hollow under way, and it neither drives nor drags her', () => {
+  // The same throttle for half a minute, on water that knows her and on water
+  // that does not.
+  for (const [id, knots] of [['rib', 8], ['speedboat', 6]]) {
+    const start = boat(id, { vx: knots * KNOT });
+    let lever = .4;
+    for (let i = 0; i < 30 / dt; i++) { lever = Math.max(.02, Math.min(1, lever + (knots - Math.hypot(start.vx, start.vy) / KNOT) * dt * .05)); step(start, null, lever); }
+    const run = sinks => {
+      const s = JSON.parse(JSON.stringify(start)), water = new BoatWater({ depth: () => 60 });
+      if (!sinks) water.settleInto = () => {};
+      let low = 0;
+      for (let i = 0; i < 20 / dt; i++) { step(s, water, lever); water.advance(s); if (i * dt > 10) low += s.heave * dt / 10; }
+      return { x: s.x, speed: Math.hypot(s.vx, s.vy), low };
+    };
+    const flat = run(false), sunk = run(true);
+    assert.ok(sunk.low < flat.low - .03, id + ' sinks ' + (flat.low - sunk.low));
+    assert.ok(Math.abs(sunk.speed / flat.speed - 1) < .01, id + ' speed ' + sunk.speed + ' ' + flat.speed);
+    assert.ok(Math.abs((sunk.x - start.x) / (flat.x - start.x) - 1) < .01, id + ' distance');
+  }
+});
