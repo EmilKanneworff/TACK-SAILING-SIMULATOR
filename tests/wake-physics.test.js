@@ -78,10 +78,12 @@ test('waves grow with speed up to hull speed and with displacement',t=>{
     for(const [light,heavy] of heights.slice(1))assert.ok(heavy>light*(boat==='ferry'?1.08:1.12)&&heavy<light*(boat==='ferry'?1.9:1.5),`${boat} ${light} ${heavy}`);
   }
   // Nearly the same length and speed, very different weight.
-  const v=7*KNOT,ferry=sail('ferry',v),yacht=sail('yacht',v);
-  t.diagnostic(`7 kn: ferry ${ferry.model.mass} kg ${sternHeight(ferry,v).toFixed(3)} m, yacht ${yacht.model.mass} kg ${sternHeight(yacht,v).toFixed(3)} m`);
+  // Each is measured before the next is sailed: the drawing reads the water of
+  // the boat that sailed last.
+  const v=7*KNOT,ferry=sail('ferry',v),behindFerry=sternHeight(ferry,v),yacht=sail('yacht',v),behindYacht=sternHeight(yacht,v);
+  t.diagnostic(`7 kn: ferry ${ferry.model.mass} kg ${behindFerry.toFixed(3)} m, yacht ${yacht.model.mass} kg ${behindYacht.toFixed(3)} m`);
   assert.ok(ferry.model.mass>yacht.model.mass);
-  assert.ok(sternHeight(ferry,v)>sternHeight(yacht,v));
+  assert.ok(behindFerry>behindYacht);
 });
 
 test('the wake stays where the boat went when it turns',()=>{

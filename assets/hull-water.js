@@ -264,7 +264,7 @@ class HullWater {
     const height=this.fieldHeights??=new Float32Array(size*size),every=this.fieldAll??=new Float32Array(size*size);height.fill(0);every.fill(0);
     for(const f of fields){
       const [x0,y0,x1,y1]=f.live;
-      for(let j=y0;j<=y1;j++)for(let i=x0,k=j*size+x0;i<=x1;i++,k++){const h=f.eta[k]+f.press[k];every[k]+=h;if(!f.tracked)height[k]+=h;}
+      for(let j=y0;j<=y1;j++)for(let i=x0,k=j*size+x0;i<=x1;i++,k++){const h=f.eta[k]+f.press[k]+f.lift[k];every[k]+=h;if(!f.tracked)height[k]+=h;}
     }
     // The following wave is not in any field.
     if(water.wave)for(let j=1;j<size-1;j++)for(let i=1,k=j*size+1;i<size-1;i++,k++){const h=water.followAt((i0+i)*cell,(j0+j)*cell);height[k]+=h;every[k]+=h;}
@@ -513,7 +513,9 @@ class HullWater {
       fx.sternHeap=null;
       if(heap>.006){
         const long=Math.min(2*Math.PI*p.speed*p.speed/G,length)*.62,k=2*Math.PI/long,at=place(p,0,-length*.5-long*.42,offset,0,0);
-        push({...at,dirX:p.forwardX,dirY:p.forwardY,amplitude:heap,len:long*.72,width:beam*.72,phase:0},k*p.forwardX,k*p.forwardY,.0001);
+        // The ferry's stern wave stands in the hulls' water itself; a second one
+        // tied to her stern would follow her track like a wall.
+        if(model.id!=='ferry')push({...at,dirX:p.forwardX,dirY:p.forwardY,amplitude:heap,len:long*.72,width:beam*.72,phase:0},k*p.forwardX,k*p.forwardY,.0001);
         // A crest steeper than about one in seven of its length tumbles over.
         fx.sternHeap={...at,dirX:p.forwardX,dirY:p.forwardY,height:heap,long,width:beam*.72,white:smooth(.10,.16,2*heap/long)*smooth(.13,.30,f0)};
       }

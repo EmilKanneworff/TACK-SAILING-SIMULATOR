@@ -1967,7 +1967,7 @@ class SailingScene {
       uniform float windSpeed,windDirection,gustStrength;varying vec4 vSite;varying float vOpen;
       ${global.SailingWind.shader}
       ${global.SailingFoamMap.lift}
-      varying vec3 vWorld;varying vec2 vSlope,vGain;varying float vCurvature,vWake,vSpread;uniform float seaWavesDrawn,foamShown;${this.waveShader}
+      varying vec3 vWorld;varying vec2 vSlope,vGain;varying float vCurvature,vWake,vSpread,vBroken;uniform float seaWavesDrawn,foamShown;${this.waveShader}
       ${global.SailingHullWater.waveShader}
       void main(){vec4 p=modelMatrix*vec4(position,1.);
         float radius=length(position.xz);vSpread=radius;
@@ -1988,7 +1988,7 @@ class SailingScene {
         // What a propeller drives up lifts the sea itself.
         if(raceFrame.w>0.&&radius<90.)p.y+=raceAt(p.xz).z*(1.-smoothstep(60.,90.,radius));vWorld=p.xyz;
         // Where the picture holds the trains itself, only the hull's own waves are left.
-        vSlope=w.yz*step(seaWavesDrawn,.5)+contact.yz+heap.yz;vCurvature=w.w;vGain=seaGain(p.xz,d);vWake=contact.w;gl_Position=projectionMatrix*viewMatrix*p;}`;
+        vSlope=w.yz*step(seaWavesDrawn,.5)+contact.yz+heap.yz;vCurvature=w.w;vGain=seaGain(p.xz,d);vWake=contact.w;vBroken=length(contact.yz);gl_Position=projectionMatrix*viewMatrix*p;}`;
     // Where the boat is, no water and no foam is drawn.
     const hullMask=this.hullMask=`uniform mat4 hullInverse;uniform vec4 hullBounds;uniform float hullSize;uniform vec4 hullStations[16];uniform vec2 hullForm[16],hullDeck;uniform int hullStationCount;uniform int hullCount;uniform vec2 hullOffsets;uniform vec4 wingBox,wingRise;uniform vec4 cockpitBox;uniform float cockpitWet;uniform float cockpitRadius;uniform vec2 cockpitNose;
       bool maskOneHull(vec3 p){
@@ -2030,7 +2030,7 @@ class SailingScene {
       ${hullMask}
       uniform sampler2D boatReflection;uniform mat4 boatReflectionMatrix;uniform float boatReflectionEnabled,boatReflectionHeight;
       uniform int contactWindowCount;uniform vec4 contactWindows[12],contactWindowBounds;
-      uniform float wakeBreak,foamShown;varying vec3 vWorld;varying vec2 vSlope,vGain;varying float vCurvature,vWake,vSpread;
+      uniform float wakeBreak,foamShown;varying vec3 vWorld;varying vec2 vSlope,vGain;varying float vCurvature,vWake,vSpread,vBroken;
       // Slope and folding of all the waves that lift a boat, at this very pixel.
       vec2 seaSlope=vec2(0.);float seaFold=0.;
       ${this.skyProjection}
@@ -2151,7 +2151,17 @@ class SailingScene {
         float closed=smoothstep(.40,1.,cloudCover);
         return mix(horizonColor*mix(1.02,.80,closed),mix(skyBlue,skyCloud*.62,.30+.45*cloudCover)*mix(.76,1.,closed),1.-exp(-max(0.,up)*mix(5.2,3.4,closed)));
       }
-      float sunGlint(vec3 normal,vec3 eye,float roughness){
+      // A calm harbour is never a mirror. Long low waves, left over from boats and
+      // the sea outside, keep rocking it. Their slope, waves of a few metres.
+      vec2 harbourSwell(vec2 p){
+        p+=.7*sin(p.yx*vec2(.53,.41)+vec2(1.3,4.2));
+        return vec2(.83,.56)*.012*cos(dot(p,vec2(.83,.56))*1.37-time*3.67)
+          +vec2(-.45,.89)*.011*cos(dot(p,vec2(-.45,.89))*2.09-time*4.53+1.9)
+          +vec2(.97,-.24)*.012*cos(dot(p,vec2(.97,-.24))*2.86-time*5.30+4.1)
+          +vec2(.20,.98)*.013*cos(dot(p,vec2(.20,.98))*3.93-time*6.21+.7)
+          +vec2(-.91,-.41)*.011*cos(dot(p,vec2(-.91,-.41))*5.7-time*7.48+2.6);
+      }
+      float sunGlint(vec3 normal,vec3 eye,float roughness,float soft){
         vec3 halfVector=normalize(sunDir+eye);
         float noH=max(0.,dot(normal,halfVector)),noL=max(0.,dot(normal,sunDir));
         float noV=max(.025,dot(normal,eye)),a2=roughness*roughness;
@@ -2161,7 +2171,10 @@ class SailingScene {
         float lightShadow=noL+sqrt(a2+(1.-a2)*noL*noL);
         float grazing=1.-max(0.,dot(eye,halfVector));
         float fresnel=.0204+.9796*pow(grazing,5.);
-        return min(brightest,distribution*fresnel*noL/(viewShadow*lightShadow));
+        float light=distribution*fresnel*noL/(viewShadow*lightShadow);
+        // Soft shoulder: where the light is strongest it still has shades, and no
+        // flat white sheet.
+        return mix(min(brightest,light),light/(1.+light/1.2),soft);
       }
       // The sun is mirrored by thousands of small facets, and each one flashes
       // for a moment. The mean light is unchanged, but it comes as sparks. The
@@ -2341,6 +2354,8 @@ class SailingScene {
         small*=1.-.42*laid.w*(1.-laid.z);small*=1.-.55*glassy;small+=heave;
         // The eddies of a race break up every small wave that runs into it.
         if(slowWakeHulls>0)small+=slowWake(vWorld.xz,shortLift)*(1.-.9*cloud);
+        float calm=1.-smoothstep(.6,3.5,air.z);
+        if(calm>0.)small+=harbourSwell(vWorld.xz)*calm*(1.-smoothstep(45.,120.,distanceToEye));
         vec2 slope=seaSlope;
         vec3 surfaceNormal=normalize(vec3(-slope.x,1.,-slope.y));
         vec2 tilt=slope+small;tilt-=toEye*dot(tilt,toEye)*closeness+lean;
@@ -2436,7 +2451,11 @@ class SailingScene {
         // Light that has passed through the water: brighter where a face turns
         // to the sun, and green where a crest is thin and lit from behind.
         float light=clamp(1.+2.1*(dot(normalize(mix(surfaceNormal,optical,.5)),sunDir)-sunDir.y),.52,1.55);
-        float pastBoat=(distanceToEye<160.?sunPastBoat(vWorld):1.)*underCloud;
+        // In still water what stands before the sun is mirrored, and its edge rocks
+        // with the waves as every mirrored thing does.
+        vec2 rocked=clamp((slope+small)*12.,-.3,.3)*calm;
+        float pastBoat=distanceToEye<160.?sunPastBoat(vWorld+vec3(rocked.x,0.,rocked.y)):1.;
+        pastBoat*=underCloud;
         light*=mix(1.-.24*smoothstep(.3,.95,sunStrength),1.,pastBoat);
         float wakeCrest=smoothstep(.12,1.35,vWake/wakeBreak),wakeTrough=smoothstep(.12,1.5,-vWake/wakeBreak);
         body*=light*(1.+.34*wakeCrest-.26*wakeTrough);
@@ -2454,25 +2473,39 @@ class SailingScene {
         crest=max(crest,raised*(.30+.70*facing));
         body+=(nearColor*vec3(.09,.105,.075)*backlit+vec3(.010,.026,.016))*crest*sunStrength*(.4+.6*max(0.,1.-eye.y));
         // In still air, as in a sheltered harbour, there are no ripples to break the sun
-        // up: it mirrors as one small bright patch, and nothing sparkles. From a light
-        // breeze up the ripples come and the water is as before.
-        float stillAir=1.-smoothstep(.6,3.5,air.z);
-        float roughness=(.045+.033*disturbed)*mix(1.,.18,stillAir)+.30*rough+.09*smoothstep(16.,98.,distanceToEye)*mix(1.,.35,stillAir);
+        // up: it mirrors as a soft patch that the low waves break in a few, and nothing
+        // sparkles. From a light breeze up the ripples come and the water is as before.
+        float stillAir=calm;
+        float roughness=(.045+.033*disturbed)*mix(1.,.4,stillAir)+.30*rough+.09*smoothstep(16.,98.,distanceToEye)*mix(1.,.35,stillAir);
+        // The waves of a slow hull do not come alone: they carry finer ripples that
+        // no picture draws. So the sun spreads on them, and does not stand in the
+        // sharp mirror of still water, where each drawn crest would flash as a stripe.
+        roughness=max(roughness,min(.13,1.2*slowWakeSteep)*stillAir);
+        // The steep water of a heavy wake is broken by short ripples also in still
+        // air: the sun stands in it as grains, not as one smooth sheet.
+        float broken=smoothstep(.07,.24,vBroken);
+        roughness=max(roughness,.3*broken);
         // Where the ripples are drawn, each facet mirrors the sun sharply.
         roughness*=mix(.55,1.,smoothstep(8.,45.,distanceToEye));
         // A smooth wavelet does not flash as one sheet: ripples a finger wide
         // break the sun into sparks.
         vec3 facet=optical;
         float toSun=dot(reflected,sunDir);
-        if(waterDetail>.6&&distanceToEye<90.&&toSun>.75){
-          vec2 fine=wavelets2(vWorld.xz*5.7+small,-.3).xy*rippleSlope(air.z)*1.3*(1.-smoothstep(40.,90.,distanceToEye))*smoothstep(.75,.92,toSun);
+        // None of them in still air: the sharp mirror would show every one as a crease.
+        if(waterDetail>.6&&distanceToEye<90.&&toSun>.75&&(stillAir<1.||broken>0.)){
+          vec2 fine=wavelets2(vWorld.xz*5.7+small,-.3).xy*max(rippleSlope(air.z)*(1.-stillAir),.07*broken)*1.3*(1.-smoothstep(40.,90.,distanceToEye))*smoothstep(.75,.92,toSun);
           facet=normalize(optical-vec3(fine.x,0.,fine.y));
         }
-        vec3 glint=sunTint*sunGlint(facet,eye,roughness)*sunStrength*pastBoat*(1.-smoothstep(170.,650.,distanceToEye));
+        vec3 glint=sunTint*sunGlint(facet,eye,roughness,max(stillAir,broken))*sunStrength*pastBoat*(1.-smoothstep(170.,650.,distanceToEye));
         if(brightest>3.){
           // Up close the ripples themselves make the sparks.
           float apart=sqrt(length(dFdx(vWorld.xz))*length(dFdy(vWorld.xz)));
           glint*=mix(1.,sparks(vWorld.xz,apart),smoothstep(3.,22.,distanceToEye)*.85*(1.-stillAir));
+        }
+        else if(broken>0.&&waterDetail>.6&&distanceToEye<170.){
+          // The broken water of a wake glitters in grains at any setting.
+          float apart=sqrt(length(dFdx(vWorld.xz))*length(dFdy(vWorld.xz)));
+          glint*=mix(1.,.55+.6*sparks(vWorld.xz,apart),.4*broken);
         }
         // Facets below the horizon see other water, not sky.
         vec3 color=seen(body,reflection,reflectance,finest)*gustShade*cloudDim+glint;
