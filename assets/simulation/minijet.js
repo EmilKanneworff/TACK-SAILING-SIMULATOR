@@ -54,7 +54,7 @@ function config(){
   propulsion:{idle:1700,limit:7000,spool:.25,slow:.26,area:.005,jet:21.5,ram:.436,intake:.959,choke:0,assist:.35,bucket:.30,reverse:.52,
    positions:[{x:-1.552,y:-.12,z:0}],nozzle:{x:-1.525,y:-.12,z:0},exhaust:{x:-1.50,y:.05,r:.05},inlet:{x:-.86,y:-.17,z:0},bounce:.8,
    trim:{in:0,out:0,tilt:0,start:0,best:0,turn:0,rate:6,hand:[1,1,1],stop:.5,pivot:{x:-1.469,y:-.12}}},
-  bottom:{transom:.14,entry:.556,rail:.034,chineWet:.352,skin:1.32,hump:.07,slowWaves:.024,waves:.015,wavesPast:1.65,pitchDamping:4.19,rollDamping:6.01,slamLimit:2.6,flat:.1,
+  bottom:{transom:.14,entry:.556,rail:.034,chineWet:.352,skin:1.32,hump:.07,hard:.8,slowWaves:.024,waves:.015,wavesPast:1.65,pitchDamping:4.19,rollDamping:6.01,slamLimit:2.6,flat:.1,
    strake:.7,tubeGrip:0,tubeRide:0,turnTrim:.463,turnDrag:.6,turnRoll:.9,turnPath:true,turnLimit:1.3,turnHeel:.45,turnWet:.2,turnTime:.08,turnHold:.1,yawHold:2,plough:.004,slipFrom:6,slipTo:11,
    centre:{x:-.415,y:-.09,z:0},waterBeam:1.09,runOut:.58,fullTo:.85},
   // The ride plate under the pump and the chines aft. They bite until they draw air.

@@ -147,7 +147,7 @@ function rib(load){
    positions:[{x:-4.88,y:-.72,z:-.38},{x:-4.88,y:-.72,z:.38}]},
   // Share of the ideal wedge entry, drag of the bottom with wet chines, skin
   // friction with spray, and the wave she makes below planing speed.
-  bottom:{transom:.42,entry:.80,rail:.12,chineWet:.62,skin:1.13,hump:.11,slowWaves:.024,waves:.034,wavesPast:1.65,pitchDamping:3,rollDamping:4,slamLimit:2,flat:.2,
+  bottom:{transom:.42,entry:.80,rail:.12,chineWet:.62,skin:1.13,hump:.11,hard:.8,slowWaves:.024,waves:.034,wavesPast:1.65,pitchDamping:3,rollDamping:4,slamLimit:2,flat:.2,
    // In a turn: grip of the spray rails and the tubes, how far she leans in and
    // lifts her bow, and the slide in degrees where a skipper eases the wheel.
    strake:.45,tubeGrip:.45,tubeRide:.8,turnTrim:.9,turnDrag:.3,turnRoll:.7,turnLimit:.8,turnWet:.2,turnTime:.5,turnHold:.1,yawHold:750,plough:.009,slipFrom:6,slipTo:10,
@@ -181,7 +181,7 @@ function jetski(){
   propulsion:{idle:1600,limit:8000,spool:.25,slow:.26,area:.0064,jet:36,ram:.436,intake:.959,choke:0,assist:.42,bucket:.30,reverse:.52,
    positions:[{x:-1.90,y:-.13,z:0}],nozzle:{x:-1.82,y:-.13,z:0},exhaust:{x:-1.82,y:.02,r:.10},inlet:{x:-1.05,y:-.26,z:0},bounce:.8,
    trim:{in:-6,out:12,tilt:12,start:-3,best:3,turn:-2,rate:12,hand:[8,22,22],stop:.5,pivot:{x:-1.74,y:-.13}}},
-  bottom:{transom:.14,entry:.556,rail:.023,chineWet:.352,skin:1.32,hump:.118,slowWaves:.024,waves:.015,wavesPast:1.65,pitchDamping:4.19,rollDamping:6.01,slamLimit:2.6,flat:.1,
+  bottom:{transom:.14,entry:.556,rail:.023,chineWet:.352,skin:1.32,hump:.118,hard:.5,hardTo:1.6,slowWaves:.024,waves:.015,wavesPast:1.65,pitchDamping:4.19,rollDamping:6.01,slamLimit:2.6,flat:.1,
    strake:.7,tubeGrip:0,tubeRide:0,turnTrim:.463,turnDrag:.6,turnRoll:1.24,turnPath:true,turnLimit:1.64,turnHeel:.59,turnWet:.2,turnTime:.08,turnHold:.1,yawHold:5,plough:.004,slipFrom:7,slipTo:13,
    centre:{x:-.5,y:-.12,z:0},waterBeam:.98,runOut:.55,fullTo:.8},
   // The topsides, which hold her up when she lies on her side, and the flat
@@ -229,7 +229,7 @@ function mahogni(){
    // in the water behind them, so they gurgle well before they go under.
    exhaust:{x:-4.18,y:.225,r:.28},
    positions:[{x:-3.28,y:-.48,z:-.46},{x:-3.28,y:-.48,z:.46}]},
-  bottom:{transom:.42,entry:.55,rail:.08,chineWet:.62,skin:1.36,hump:.16,slowWaves:.026,waves:.040,wavesPast:1.65,pitchDamping:3,rollDamping:4,slamLimit:2,flat:.2,
+  bottom:{transom:.42,entry:.55,rail:.08,chineWet:.62,skin:1.36,hump:.16,hard:2.5,slowWaves:.026,waves:.040,wavesPast:1.65,pitchDamping:3,rollDamping:4,slamLimit:2,flat:.2,
    strake:.30,tubeGrip:0,tubeRide:0,turnTrim:.6,turnDrag:.35,turnRoll:.55,turnLimit:.8,turnWet:.2,turnTime:.5,turnHold:.1,yawHold:900,plough:.012,slipFrom:6,slipTo:11,
    centre:{x:-1.2,y:-.2,z:0},waterBeam:2.0,runOut:1.1,fullTo:1.6},
   windage:{front:2.6,side:6.2,point:{x:.2,y:.62,z:0}},

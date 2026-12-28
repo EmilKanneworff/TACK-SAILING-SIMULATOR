@@ -293,7 +293,12 @@ function hull(s,c,a,env,dt,hydro){
  // A bow wave takes a moment to build and to fall away. Where it is strong, as
  // under a light boat heavy aft, it is followed with that lag, from none.
  const wave=hump(fn,k.humpTo)*Math.sign(speed);m.bowWave=k.bowLag?(m.bowWave||0)+(wave-(m.bowWave||0))*(1-Math.exp(-dt/k.bowLag)):wave;
- const bow=m.bowWave*k.hump*Math.cos(s.heel)**2,trimStiffness=rho*c.gravity*k.waterBeam*c.referenceWaterline**3/12*.62;
+ // Opening up hard she squats further: the water has not yet moved out of her
+ // way, so the lift sits far aft until she stops gathering speed. Running
+ // steadily it is nothing, and the chop's small jerks are left out.
+ const way=Math.abs(speed);m.gathering=(m.gathering||0)+((way-(m.way??way))/dt/c.gravity-(m.gathering||0))*(1-Math.exp(-dt/.4));m.way=way;
+ const hard=(k.hard||0)*clamp(m.gathering-.05,0,.35)*hump(fn,k.hardTo??k.humpTo)*Math.sign(speed);
+ const bow=(m.bowWave*k.hump+hard)*Math.cos(s.heel)**2,trimStiffness=rho*c.gravity*k.waterBeam*c.referenceWaterline**3/12*.62;
  // It fades as the bow comes clear and less of her rests on that wave.
  out.pitch+=trimStiffness*bow*Math.min(1,wettedArea/data.area)**(k.bowFade??3);
  // A light boat heavy aft squats in that hollow: the water leaving her transom

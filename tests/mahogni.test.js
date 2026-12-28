@@ -59,7 +59,7 @@ test('she starts calmly, lifts her bow, and then runs level on the plane', () =>
   between(early, .5, 5, 'knots after the first second');
   between(twenty, 5.5, 8, 'seconds to 20 knots');
   between(thirty, 8, 12, 'seconds to 30 knots');
-  between(bow, 5, 9, 'greatest bow-up angle');
+  between(bow, 7, 11, 'greatest bow-up angle');
   between(at, 8, 16, 'and where she has it');
   assert.ok(s.pitch / D < bow - 1.2, 'the bow comes down again');
 });
