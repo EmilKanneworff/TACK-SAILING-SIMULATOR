@@ -71,3 +71,21 @@ test('no engine screams at full revs, and Mahogni V8 still fires at rpm / 15', a
   for (const v of [heard.idle, heard.half, heard.mahogni]) expect(Math.abs(v.fire - 1)).toBeLessThan(.02);
   expect(errors).toEqual([]);
 });
+
+test('the gear goes in with a heavy, low clunk, not the same ahead, astern and out', async ({ page }) => {
+  test.setTimeout(400000);
+  await page.goto('http://127.0.0.1:' + PORT, { waitUntil: 'domcontentloaded' });
+  await page.waitForFunction(() => window.TackPropAudio, null, { timeout: 200000 });
+  const heard = await page.evaluate(() => ['metal', 'stern', 'deep'].map(kind => Object.fromEntries(['ahead', 'astern', 'out'].map(way => {
+    const x = TackPropAudio.clunk(new OfflineAudioContext(1, 1, 22050), kind, way).getChannelData(0);
+    // How much of it is left above some 2 kHz, and when it is at its hardest.
+    let low = 0, all = 0, high = 0, at = 0;
+    for (let i = 0; i < x.length; i++) { low += .43 * (x[i] - low); all += x[i] * x[i]; high += (x[i] - low) ** 2; if (Math.abs(x[i]) > Math.abs(x[at])) at = i; }
+    return [way, { high: high / all, at: at / 22050 }];
+  }))));
+  for (const ways of heard) {
+    for (const way of Object.values(ways)) expect(way.high).toBeLessThan(.05);
+    // Astern the dogs skip before they catch.
+    expect(ways.astern.at).toBeGreaterThan(ways.ahead.at + .05);
+  }
+});
