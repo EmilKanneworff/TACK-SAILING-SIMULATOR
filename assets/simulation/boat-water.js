@@ -104,6 +104,9 @@ const SQUAT=.35,SQUAT_SECONDS=1;
 // The race against a quay: how far off it still strikes, m, the most it stands
 // up, m, and how quickly.
 const PILE_REACH=18,PILE_MOST=.45,PILE_SECONDS=.5;
+// How much the race against a wall surges, as a share of its height, and the
+// beats of its three patches, s. Tunable.
+const SURGE=.7,SURGE_SECONDS=[1.3,1.9,1.55];
 
 // The offsets of one eighth of the disc of the kernel; the rest mirror them.
 const ARMS=[];
@@ -269,7 +272,7 @@ class BoatWater{
   this.own.clear();this.others.clear();this.past.clear();this.bin.fill(254);this.clearStreams();
   for(const f of [this.own,this.others,this.past])f.motor=f.tracked=false;
   this.i0=null;this.j0=null;this.off={x:0,y:0};this.wave=null;this.planed=0;this.was=undefined;this.brake=0;this.jolt=0;this.lag={x:0,y:0};this.time=null;this.steps=0;this.memory=0;this.selfShare=0;this.seen=null;
-  this.lead={x:0,y:0};this.flows=new WeakMap();this.squat=null;this.piled=[];
+  this.lead={x:0,y:0};this.flows=new WeakMap();this.squat=null;this.piled=[];this.surged=[];
  }
  // How far the water has dropped round her, forward and aft, below where it
  // stands round a still hull: she lies that much lower, so the sea stays at her
@@ -841,7 +844,7 @@ class BoatWater{
     break;
    }
    const before=was[at],height=(before?.height??0)+(head-(before?.height??0))*(1-Math.exp(-STEP/PILE_SECONDS));
-   now[at]=height>.005?{...(hit??before),height}:null;
+   now[at]=height>.005?{...(hit??before),height,ux:hit?ux:before.ux,uy:hit?uy:before.uy}:null;
   }
   const add=(q,share)=>{
    if(!q)return;
@@ -858,9 +861,17 @@ class BoatWater{
    }
    field.lifted=grow(field.lifted,x0,y0,x1,y1);field.live=grow(field.live,x0,y0,x1,y1);
   };
-  for(const q of was)add(q,-1);
-  for(const q of now)add(q,1);
-  this.piled=now;
+  // A screw's race is turbulent: against a wall it surges and sags from place
+  // to place along it, and throws short waves off the wall. Three patches side
+  // by side, each with a beat of its own.
+  const surges=[];
+  for(const [at,q] of now.entries())if(q)for(const [k,side] of [-1,0,1].entries()){
+   const beat=2*PI/SURGE_SECONDS[k],swell=1+SURGE*Math.sin(beat*this.time+2.1*at+1.7*k);
+   surges.push({x:q.x-q.uy*side*q.wide,y:q.y+q.ux*side*q.wide,wide:q.wide*(side?.6:1),height:q.height*swell*(side?.6:1)});
+  }
+  for(const q of this.surged??[])add(q,-1);
+  for(const q of surges)add(q,1);
+  this.piled=now;this.surged=surges;
  }
 
  // Every hull begins at rest in its own hollow, so that none sends out rings.
