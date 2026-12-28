@@ -206,7 +206,7 @@
   }
 
   const BUILDERS={laser:dinghy,optimist:(kit,metal,scene)=>global.TackOptimist.fittings(kit,metal,scene),dinghy:racer,yacht:(kit,metal,scene)=>global.TackYacht.fittings(kit,metal,scene),ac75:foiler,ac72:catamaran,
-    ferry:(kit,metal,scene)=>global.TackFerry.fittings(kit,metal,scene),rib:(kit,metal,scene)=>global.TackRib.fittings(kit,metal,scene),jetski:(kit,metal,scene)=>global.TackJetski.fittings(kit,metal,scene),gummi:(kit,metal,scene)=>global.TackGummi.fittings(kit,metal,scene),mahogni:(kit,metal,scene)=>global.TackMahogni.fittings(kit,metal,scene),
+    ferry:(kit,metal,scene)=>global.TackFerry.fittings(kit,metal,scene),rib:(kit,metal,scene)=>global.TackRib.fittings(kit,metal,scene),jetski:(kit,metal,scene)=>global.TackJetski.fittings(kit,metal,scene),gummi:(kit,metal,scene)=>global.TackGummi.fittings(kit,metal,scene),speedboat:(kit,metal,scene)=>global.TackSpeedboat.fittings(kit,metal,scene),minijet:(kit,metal,scene)=>global.TackMinijet.fittings(kit,metal,scene),mahogni:(kit,metal,scene)=>global.TackMahogni.fittings(kit,metal,scene),
     windsurfer:(kit,metal,scene)=>global.TackWindsurf.fittings(kit,metal,scene),
     skiff:(kit,metal,scene)=>global.TackSkiff.fittings(kit,metal,scene),
     '29er':(kit,metal,scene)=>global.TackSkiff.fittings(kit,metal,scene),
@@ -218,7 +218,7 @@
       const kit=new Kit(T),metal=new Kit(T);
       this.spec=BUILDERS[m.id](kit,metal,scene)||{};
       global.SailingDeckLife?.fittings(kit,scene);
-      this.paint=new T.MeshStandardMaterial({vertexColors:true,roughness:.68,envMapIntensity:.28,side:m.id==='yacht'||m.id==='ferry'?T.DoubleSide:T.FrontSide});
+      this.paint=new T.MeshStandardMaterial({vertexColors:true,roughness:.68,envMapIntensity:.28,side:m.id==='yacht'||m.id==='ferry'||m.id==='speedboat'?T.DoubleSide:T.FrontSide});
       this.metal=new T.MeshStandardMaterial({vertexColors:true,roughness:.30,metalness:.72,envMapIntensity:.75});
       const painted=kit.build(this.paint),steel=metal.build(this.metal);
       painted.name='boat-fittings';steel.name='boat-metalwork';scene.hull.add(painted,steel);

@@ -12,7 +12,7 @@ const Bank=global.TackSoundBank,Knob=Bank.Knob,GROUPS=['motor','vand','vind','om
 const clamp=(x,a=0,b=1)=>Math.max(a,Math.min(b,x)),number=x=>Number.isFinite(x)?x:0,mix=(a,b,t)=>a+(b-a)*t;
 const smooth=(a,b,x)=>{x=clamp((x-a)/(b-a));return x*x*(3-2*x);};
 // Where the camera follows each boat from, in metres. There she sounds as she is.
-const NEAR={laser:12.5,optimist:6,skiff:15.6,'29er':14,dinghy:28,yacht:34,ac75:49,ac72:74,windsurfer:10,ferry:28,rib:15.5,jetski:7.5,mahogni:14.6,longship:40,gummi:7};
+const NEAR={laser:12.5,optimist:6,skiff:15.6,'29er':14,dinghy:28,yacht:34,ac75:49,ac72:74,windsurfer:10,ferry:28,rib:15.5,jetski:7.5,mahogni:14.6,longship:40,gummi:7,minijet:6.5,speedboat:13};
 const LEVEL=.38;
 // A straight line up to `knee`, and from there a bend that never reaches 1.
 function ceiling(reach,knee=.80){
@@ -105,7 +105,7 @@ class SeaAudio{
   const engines=this.engines,vand=this.wake,around=this.group.omgivelser;
   if(s.boatId==='ferry')this.ferry??=global.TackFerryAudio?.create(c,engines,{water:vand,around});
   this.ferry?.update(s,on,this.aboard,env.waveHeight);
-  if(['rib','jetski','mahogni','gummi'].includes(s.boatId))this.craft??=global.TackOutboardAudio?.create(c,engines,{water:vand,around});
+  if(['rib','jetski','mahogni','gummi','minijet','speedboat'].includes(s.boatId))this.craft??=global.TackOutboardAudio?.create(c,engines,{water:vand,around});
   this.craft?.update(s,on);
   // The yacht's small diesel is the same engine, only quieter.
   const engine=global.SailingGearView?.engineVoice(s,env);
