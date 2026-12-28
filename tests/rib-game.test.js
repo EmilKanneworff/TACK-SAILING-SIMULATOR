@@ -38,7 +38,7 @@ test('the picker shows RIB 600, and she has her own bar and help', async ({ page
   await expect(card).toHaveAttribute('aria-pressed', 'true');
   expect(await card.locator('img').evaluate(img => img.decode().then(() => img.naturalWidth))).toBe(960);
   await page.click('[data-close="boatPicker"]');
-  await expect(page.locator('#gearDials .dial-name')).toHaveText(['Drej', 'Drej', 'Trim ind', 'Trim ud', 'Auto-trim', 'Trosser', 'Brems', 'Lanterner', 'Horn', 'Anker', 'Fra land', 'Detaljer']);
+  await expect(page.locator('#gearDials .dial-name')).toHaveText(['Drej', 'Drej', 'Ned', 'Op', 'Vip', 'Auto', 'Trosser', 'Brems', 'Lanterner', 'Horn', 'Anker', 'Fra land', 'Detaljer']);
   await expect(page.locator('#craftLever')).toBeVisible();
   for (const other of ['#bridgePanel', '#enginePanel', '#sheetControl']) await expect(page.locator(other)).toBeHidden();
   await page.keyboard.press('?');
@@ -97,7 +97,7 @@ test('U tilts the engines right out of the water with one press, J lowers them, 
   await page.keyboard.press('KeyJ'); await expect.poll(angle, { timeout: 25000 }).toBeLessThan(0);
   // At speed they go to the end of the trim range and no further.
   await page.keyboard.down('ArrowUp'); await page.waitForTimeout(1500); await page.keyboard.up('ArrowUp'); await expect.poll(() => page.evaluate(() => Math.hypot(SAILING_GAME.state.vx, SAILING_GAME.state.vy)), { timeout: 30000 }).toBeGreaterThan(7);
-  await page.keyboard.press('KeyU'); await expect(page.locator('#toast')).toContainText('helt trimmet ud', { timeout: 15000 }); expect(await angle()).toBeLessThan(14.6);
+  await page.keyboard.press('KeyU'); await expect(page.locator('#toast')).toContainText('helt trimmet op', { timeout: 15000 }); expect(await angle()).toBeLessThan(14.6);
   expect(errors).toEqual([]);
 });
 
@@ -132,6 +132,27 @@ test('Shift with the lever keys trims the engines, and so do the dials on the ri
   expect(errors).toEqual([]);
 });
 
+test('+ and − trim, the picture shows it, and Vip lifts the engines out of the water and back', async ({ page }) => {
+  test.setTimeout(120000);
+  const errors = await aboard(page), angle = () => page.evaluate(() => SAILING_GAME.state.motor.trim * 180 / Math.PI);
+  const dial = id => page.locator(`#gearDials [data-dial=${id}]`), popup = page.locator('.trim-popup');
+  await page.keyboard.down('+');
+  await expect.poll(angle, { timeout: 25000 }).toBeGreaterThan(8);
+  await expect(popup).toBeVisible();
+  await expect(popup.locator('small')).toContainText('Manuel');
+  await page.keyboard.up('+');
+  await page.keyboard.down('-');
+  await expect.poll(angle, { timeout: 25000 }).toBeLessThan(-4);
+  await page.keyboard.up('-');
+  await dial('trimLift').click();
+  await expect.poll(angle, { timeout: 30000 }).toBeGreaterThan(71);
+  await expect(popup.locator('strong')).toHaveText('Vippet op');
+  await expect(popup.locator('p')).toContainText('J sænker');
+  await dial('trimLift').click();
+  await expect.poll(angle, { timeout: 30000 }).toBeLessThan(0);
+  expect(errors).toEqual([]);
+});
+
 test('her parts can be pressed, and each card gives the orders of her own helm', async ({ page }) => {
   const errors = await aboard(page);
   const open = async part => {
@@ -148,7 +169,7 @@ test('her parts can be pressed, and each card gives the orders of her own helm',
   await expect.poll(async () => (await motor(page)).bow).toBe(1);
   await page.mouse.up();
   await expect.poll(async () => (await motor(page)).bow).toBe(0);
-  await page.getByRole('button', { name: /^Ud/ }).last().hover(); await page.mouse.down();
+  await page.getByRole('button', { name: /^Op/ }).last().hover(); await page.mouse.down();
   await expect.poll(() => page.evaluate(() => SAILING_GAME.state.motor.trim), { timeout: 15000 }).toBeGreaterThan(.08);
   await page.mouse.up();
   await page.keyboard.press('Escape');

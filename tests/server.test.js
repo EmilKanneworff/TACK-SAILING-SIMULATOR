@@ -304,3 +304,26 @@ test('foil snapshots omit duplicate rudder loads and preserve the next physics s
     assert.deepEqual(packed, previous);
   }
 });
+
+test('who has come aboard travels with the helm to a host and into the shared picture',async t=>{
+  const relay=await service(t,{TACK_LIVE_AUTHORITY:'browser'});
+  const host=await relay.open(),h=await create(host),guest=await relay.open(),g=await join(guest,h.code);
+  post(host,{type:'start',session:h.session,settings:{mode:'free',courseType:'gates',courseVariant:'short'}});
+  await next(host,'authority',m=>m.action==='start');
+  post(guest,input(h.session,g.nextSeq,{guests:'1,0,1,0,0'}));
+  assert.equal((await next(host,'authority',m=>m.action==='input'&&m.id===g.id)).control.guests,'1,0,1,0,0');
+  // Anything else is left out, and the helm still counts.
+  post(guest,input(h.session,g.nextSeq+1,{guests:{mand:1},steer:.5}));
+  const odd=(await next(host,'authority',m=>m.action==='input'&&m.seq===g.nextSeq+1)).control;
+  assert.deepEqual([odd.steer,odd.guests],[.5,undefined]);
+
+  const sailing=await service(t);
+  const a=await sailing.open(),room=await create(a,'Vært',{speed:2,waveHeight:0,chop:0,gusts:0});
+  const b=await sailing.open(),mate=await join(b,room.code);
+  post(a,{type:'start',session:room.session});
+  await next(b,'snapshot',m=>m.state.boats[mate.id].time>.05);
+  post(b,input(room.session,1,{guests:'1,0,0,0,0'}));
+  const seen=(await next(a,'snapshot',m=>m.state.acks[mate.id]===1)).state;
+  assert.equal(seen.boats[mate.id].guests,'1,0,0,0,0');
+  assert.equal(seen.boats[room.id].guests,undefined);
+});

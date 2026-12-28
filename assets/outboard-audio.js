@@ -1,7 +1,7 @@
 /* Sound of the fast motor craft: the RIB's two V8 outboards, the pair of old V8s
  * in the wooden boat, and the jetski's engine and pump. The engines themselves
  * are in engine-voice.js and what they do to the water in propeller-audio.js.
- * Here are the pump, the hiss of a planing bottom, and the horn. Its slaps on the
+ * Here are the pump, the jetski's bucket, the hiss of a planing bottom, and the horn. Its slaps on the
  * waves are in hull-audio.js with those of all the others.
  */
 (function(global){
@@ -50,15 +50,15 @@ function create(ctx,destination,{water:sea=destination,around=destination}={}){
   const outlet=target=>{const g=ctx.createGain();g.gain.value=0;g.target=target;nodes.push(g);return g;},output=outlet(destination),wet=outlet(sea),call=outlet(around),outlets=[output,wet,call];
   const engines=Array.from({length:voices.engines},(_,i)=>{
    const seat=voices.engines<2?0:i?.28:-.28,engine=new global.TackEngineVoice.EngineVoice(ctx,pan(output,seat),voices.engine,i);
-   return {engine,prop:new global.TackPropAudio.PropVoice(ctx,pan(wet,seat),boat,engine,i)};
+   return {engine,prop:new global.TackPropAudio.PropVoice(ctx,pan(wet,seat),boat,engine,i,pan(output,seat))};
   });
   const n=rush(),water=gain(wet),waterTone=filter('bandpass',900,.45,water);
   const noise=loop(n,waterTone);
   // The pump's blades sing. When it draws air they howl, and the air hisses in.
-  let pump=null;
-  if(voices.pump){const sing=gain(output),body=filter('bandpass',900,1.1,sing),suck=gain(output),throat=filter('bandpass',1600,2.6,suck);noise.connect(throat);pump={sing,body,suck,throat,blades:tone('sawtooth',300,body),over:tone('triangle',600,body)};}
+  let pump=null,bucket=null;
+  if(voices.pump){const spill=gain(wet),mouth=filter('bandpass',480,.7,spill),slop=gain(mouth,1),lap=gain(slop.gain,.45),other=gain(slop.gain,.3);noise.connect(slop);tone('sine',5.3,lap);tone('sine',8.7,other);bucket={spill,mouth,was:null,moved:0};const sing=gain(output),body=filter('bandpass',900,1.1,sing),suck=gain(output),throat=filter('bandpass',1600,2.6,suck);noise.connect(throat);pump={sing,body,suck,throat,blades:tone('sawtooth',300,body),over:tone('triangle',600,body)};}
   const horn=gain(call),bell=filter('lowpass',1700,.9,horn),hornLow=tone('sawtooth',392,bell),hornHigh=tone('sawtooth',494,bell);
-  return {outlets,engines,pump,water,waterTone,horn,hornLow,hornHigh,sources,nodes};
+  return {outlets,engines,pump,bucket,water,waterTone,horn,hornLow,hornHigh,sources,nodes};
  }
  const to=(param,value,seconds,t=ctx.currentTime)=>param.setTargetAtTime(value,t,seconds),ease=global.TackSoundBank.ease();
  // Fade out, then take the graph off the output so it costs nothing at all.
@@ -79,12 +79,19 @@ function create(ctx,destination,{water:sea=destination,around=destination}={}){
   g.engines.forEach(({engine,prop},i)=>{
    const e=m.engines[i],rpm=number(e.shown??e.rpm),wet=clamp(number(e.wet??1)),under=clamp(number(e.under??wet)),exhaust=e.exhaust,volume=voices.level*(i?.86:1);
    // An engine with nothing to push races, but it does not roar as under load.
-   engine.update({rpm,load:number(e.load)*(e.gear===0?1:mix(.45,1,wet)),exhaust,cut:!!e.cut,volume},t);
+   // In gear at low revs the propeller drags on her, astern more than ahead.
+   const strain=!e.gear||voices.pump&&e.gear>0?0:(e.gear<0?1:.7)*wet*smooth(200,600,rpm);
+   engine.update({rpm,load:number(e.load)*(e.gear===0?1:mix(.45,1,wet)),exhaust,cut:!!e.cut,volume,gear:voices.pump?undefined:e.gear,strain:strain*(1-smooth(.25,.65,rpm/voices.full))},t);
    prop.update({rpm,full:voices.full,gear:e.gear,under,wet,exhaust:number(exhaust??0),thrust:e.thrust,volume},t);
    if(g.pump){
     const p=g.pump,turns=clamp(rpm/voices.full,0,1.1),dry=(1-wet)*smooth(.16,.5,turns),note=rpm/60*7;
     ease(p.blades.frequency,note,.03,t);ease(p.over.frequency,note*2.01,.03,t);ease(p.body.frequency,note*mix(1.1,1.9,dry),.05,t);
-    ease(p.sing.gain,(.020+.05*turns)*smooth(.15,.7,turns)+.17*dry*turns,.05,t);ease(p.suck.gain,.95*dry*turns,.045,t);ease(p.throat.frequency,mix(900,2700,turns),.06,t);
+    // The bucket turns the jet down and forward. Halfway it spills both ways
+    // and she stands still; right down the water boils back under the hull.
+    const b=g.bucket,where=clamp(number(m.bucket??1),-1,1),down=(1-where)/2,run=smooth(120,420,rpm)*volume;
+    if(b.was!==null)b.moved=Math.max(Math.abs(where-b.was)*9,b.moved*.82);b.was=where;
+    ease(b.spill.gain,run*wet*(down*(.20+.50*down+1.1*turns*(.3+down))+Math.min(.45,b.moved)),.06,t);ease(b.mouth.frequency,mix(760,330,down)+500*turns,.08,t);
+    ease(p.sing.gain,((.020+.05*turns)*smooth(.15,.7,turns))*(1-.5*down)+.17*dry*turns,.05,t);ease(p.suck.gain,.95*dry*turns,.045,t);ease(p.throat.frequency,mix(900,2700,turns),.06,t);
    }
   });
   // Water along the bottom: nothing at rest, a hiss over the hump, and loud on
