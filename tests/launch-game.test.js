@@ -143,22 +143,25 @@ test('the quick way by keys: back down, E lets her go, B goes aboard, and the ar
   expect(errors).toEqual([]);
 });
 
-test('every piece of gear has its own button and key, in any order', async ({ page }) => {
+test('every piece of gear has its own button and its place on H, in any order', async ({ page }) => {
   test.setTimeout(120000);
   const errors = await open(page), gear = id => page.locator(`[data-gear=${id}]`), on = async (id, value) => expect(gear(id)).toHaveAttribute('aria-pressed', String(value), { timeout: 15000 });
-  for (const [key, id, was] of [['Digit7', 'hitch', true], ['Digit5', 'line', false], ['Digit1', 'lashings', true], ['Digit6', 'engines', true], ['Digit2', 'strap', true]]) {
-    await on(id, was); await page.keyboard.press(key); await on(id, !was);
+  // H opens the car's gear, and H again turns to the next three.
+  const AT = { lashings: [0, 4], strap: [0, 5], in: [0, 6], out: [1, 4], line: [1, 5], engines: [1, 6], hitch: [2, 4] };
+  const key = async id => { await page.keyboard.press('Escape'); for (let i = 0; i <= AT[id][0]; i++) await page.keyboard.press('KeyH'); return 'Digit' + AT[id][1]; };
+  for (const [id, was] of [['hitch', true], ['line', false], ['lashings', true], ['engines', true], ['strap', true]]) {
+    await on(id, was); await page.keyboard.press(await key(id)); await on(id, !was);
     if (id !== 'line') { await gear(id).click(); await on(id, was); }
   }
   await gear('line').click(); await on('line', false);
   // The winch runs only while the key or the button is held.
-  await page.keyboard.press('Digit3'); await expect(page.locator('#toast')).toContainText('Surringerne holder båden');
-  await onRamp(page, 14); await page.keyboard.press('Digit1'); await on('lashings', false); await page.keyboard.press('Digit3'); await expect(page.locator('#toast')).toContainText('trukket helt op');
-  await page.keyboard.down('Digit4'); await expect.poll(async () => (await tow(page)).way).toBe(-1); await expect.poll(async () => (await tow(page)).length).toBeGreaterThan(1.6); await page.keyboard.up('Digit4'); await expect.poll(async () => (await tow(page)).way).toBe(0);
+  await page.keyboard.press(await key('in')); await expect(page.locator('#toast')).toContainText('Surringerne holder båden');
+  await onRamp(page, 14); await page.keyboard.press(await key('lashings')); await on('lashings', false); await page.keyboard.press(await key('in')); await expect(page.locator('#toast')).toContainText('trukket helt op');
+  await key('out'); await page.keyboard.down('Digit4'); await expect.poll(async () => (await tow(page)).way).toBe(-1); await expect.poll(async () => (await tow(page)).length).toBeGreaterThan(1.6); await page.keyboard.up('Digit4'); await expect.poll(async () => (await tow(page)).way).toBe(0);
   const box = await gear('in').boundingBox(); await page.mouse.move(box.x + 20, box.y + 8); await page.mouse.down(); await expect.poll(async () => (await tow(page)).way).toBe(1); await expect.poll(async () => (await tow(page)).length).toBeLessThan(1.4); await page.mouse.up(); await expect.poll(async () => (await tow(page)).way).toBe(0);
   // What is out of reach says why, and nothing stops.
   await onRamp(page, -12, { lashed: false }); await letGo(page); await page.evaluate(() => { const s = SAILING_GAME.state, w = SailingSlipway.world(60, 0); Object.assign(s, { x: w.x, y: w.y, heave: .2 }); });
-  await page.keyboard.press('Digit2'); await expect(page.locator('#toast')).toContainText('Stroppen når ikke'); await page.keyboard.press('KeyB'); await expect(page.locator('#toast')).toContainText('For langt væk'); expect((await tow(page)).aboard).toBe(false);
+  await page.keyboard.press(await key('strap')); await expect(page.locator('#toast')).toContainText('Stroppen når ikke'); await page.keyboard.press('KeyB'); await expect(page.locator('#toast')).toContainText('For langt væk'); expect((await tow(page)).aboard).toBe(false);
   expect(errors).toEqual([]);
 });
 
@@ -291,7 +294,7 @@ test('a boat already afloat goes back on land by a dial of its own', async ({ pa
   // A boat without a trailer has no such button.
   await page.evaluate(() => { const e = document.getElementById('introBoat'); e.value = 'yacht'; e.onchange(); });
   await page.keyboard.press('KeyR'); await page.keyboard.press('KeyH');
-  await expect(page.locator('#gearFold')).toBeVisible();
+  await expect(page.locator('.key-line')).toContainText('Havn 1/');
   await expect(land).toHaveCount(0);
   expect(errors).toEqual([]);
 });

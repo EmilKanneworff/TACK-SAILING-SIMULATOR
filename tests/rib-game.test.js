@@ -80,7 +80,7 @@ test('lever, neutral, brake and the turn on the spot work from the keys', async 
   await expect.poll(async () => (await motor(page)).horn).toBe(1);
   await page.keyboard.up('KeyT');
   // Nothing to tie up to out here, and she says why.
-  await page.keyboard.press('KeyM');
+  await page.keyboard.press('KeyH'); await page.keyboard.press('Digit4'); await page.keyboard.press('Escape');
   await expect(page.locator('#toast')).toContainText('bro');
   expect(errors).toEqual([]);
 });
@@ -200,7 +200,7 @@ test('she makes fast at a jetty, and power on the lines lets her go', async ({ p
     return false;
   });
   expect(found).toBe(true);
-  await page.keyboard.press('KeyM');
+  await page.keyboard.press('KeyH'); await page.keyboard.press('Digit4'); await page.keyboard.press('Escape');
   await expect(page.locator('#craftPanel [data-order="moor"]')).toHaveAttribute('aria-pressed', 'true');
   await expect(page.locator('#craftPanel [data-order="moor"]')).toContainText('Kast los');
   await page.keyboard.down('ArrowUp'); await page.waitForTimeout(500); await page.keyboard.up('ArrowUp');

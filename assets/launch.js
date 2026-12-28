@@ -14,7 +14,7 @@
   const WHY={held:'Håndbremsen er trukket. Mellemrum slipper den',jackknife:'Trækstangen rører bilen. Kør frem og ret op',bump:'Du ramte noget. Kør den anden vej',cast:'Linen er kastet los',fast:'Båden er spændt fast',home:'Båden er trukket helt op. 1 surrer den fast',lashed:'Surringerne holder båden. 1 løsner dem',loose:'Båden er allerede fri',
     strap:'Stroppen når ikke. Bak traileren hen til båden',place:'Båden ligger ikke på plads. Brug spillet',adrift:'Båden er for langt væk til en line',ball:'Bak trækkrogen hen til traileren',far:'For langt væk. Kom tættere på',dry:'Bilen er allerede oppe',stalled:'Der er vand i motoren. Træk bilen op først'};
   // Everything that can be used at any time: name, what it says when on and off, and its key.
-  const GEAR=[['lashings','Surringer','På','Af',1],['strap','Strop','På','Af',2],['in','Spil ind','Kører','Hold',3],['out','Spil ud','Kører','Hold',4],['line','Line','På','Af',5],['engines','Motorer','Oppe','Nede',6],['hitch','Trailer','Koblet','Koblet fra',7],['brake','Håndbremse','Trukket','Sluppet','␣']];
+  const GEAR=[['lashings','Surringer','På','Af',''],['strap','Strop','På','Af',''],['in','Spil ind','Kører','Hold',''],['out','Spil ud','Kører','Hold',''],['line','Line','På','Af',''],['engines','Motorer','Oppe','Nede',''],['hitch','Trailer','Koblet','Koblet fra',''],['brake','Håndbremse','Trukket','Sluppet','␣']];
   // Why a dial is dim, in place of its state.
   const FAR={place:'Skæv',strap:'For langt',adrift:'For langt',ball:'For langt',lashed:'Surret',none:'Kan ikke'};
   // Drawn as the boats' dials are: 24 by 24, a line and a filled part.
@@ -32,7 +32,7 @@
     swap:'<path d="M4 8.5h13M4 15.5h13" transform="translate(1.5 0)"/><path class="fill" d="M18 5l4 3.500-4 3.5zM6 12l-4 3.500 4 3.5z"/>'
   };
   const ARC='M14.4 45.6A22 22 0 1 1 45.6 45.6',RING='<svg viewBox="0 0 60 60" aria-hidden="true"><path class="track" pathLength="100" d="'+ARC+'"/><path class="arc" pathLength="100" d="'+ARC+'"/></svg>';
-  const button=(attr,icon,name,key)=>`<button type="button" ${attr}><span class="dial-ring">${RING}<span class="dial-face"><svg class="dial-icon" viewBox="0 0 24 24" aria-hidden="true">${ICON[icon]}</svg></span></span><span class="dial-under"><span class="dial-name">${name}</span><kbd aria-hidden="true">${key}</kbd></span><em></em></button>`;
+  const button=(attr,icon,name,key)=>`<button type="button" ${attr}><span class="dial-ring">${RING}<span class="dial-face"><svg class="dial-icon" viewBox="0 0 24 24" aria-hidden="true">${ICON[icon]}</svg></span></span><span class="dial-under"><span class="dial-name">${name}</span>${key?`<kbd aria-hidden="true">${key}</kbd>`:''}</span><em></em></button>`;
   const dial=([id,name,,,key])=>button(`class="gear-dial" data-gear="${id}"`,id,name,key);
   // The one key and the change of seat stand first in the two rows, before what they act on.
   const DIALS=[button('class="gear-dial launch-act"','act','Handling','E'),...GEAR.slice(0,4).map(dial),button('class="gear-dial launch-swap" data-do="swap"','swap','Til båden','B'),...GEAR.slice(4).map(dial)].join('');
