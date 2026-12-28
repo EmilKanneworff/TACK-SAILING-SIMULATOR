@@ -841,8 +841,11 @@ class HullWater {
       const contact=append(key,'appendage',surface,Math.sign(point.z),.12,piercing?1:smooth(0,.22,tip.depth));
       contact.piercing=piercing;
       if(tip.depth>0){
-        fx.windows.push({x:tip.x,y:tip.y,radius:Math.max(.29,beam*.30),strength:.43*Math.exp(-tip.depth*1.65)});
-        if(piercing)fx.windows.push({x:surface.x,y:surface.y,radius:Math.max(.25,beam*.17),strength:.31});
+        // None round a dinghy's thin blades: there it reads as a pale disc.
+        if(model.kind!=='dinghy'){
+          fx.windows.push({x:tip.x,y:tip.y,radius:Math.max(.29,beam*.30),strength:.43*Math.exp(-tip.depth*1.65)});
+          if(piercing)fx.windows.push({x:surface.x,y:surface.y,radius:Math.max(.25,beam*.17),strength:.31});
+        }
       }
       // A foil on its way up carries nothing and leaves no trail. The arm is a blade a
       // hand or two thick: what it leaves on the water is a narrow white line.
