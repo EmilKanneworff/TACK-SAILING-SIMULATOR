@@ -45,8 +45,11 @@ function create(count=2){
  * dv is the change of speed in m/s and dw of pitch rate in rad/s that the whole
  * pulse would give a free boat. The water takes some of it at once. A new boat
  * with a gearbox joins with a line here. */
-const JOLT=.12,KICKS={rib:{dv:.10,dw:.10},gummi:{dv:.15,dw:.20},mahogni:{dv:.09,dw:.09},ferry:{dv:.025,dw:.012},other:{dv:.09,dw:.09}};
-// `way` is 1 for a bite ahead, -1 astern, and less the other way when it lets go.
+const JOLT=.10,KICKS={rib:{dv:.14,dw:.15},gummi:{dv:.20,dw:.27},mahogni:{dv:.13,dw:.14},ferry:{dv:.04,dw:.03},other:{dv:.13,dw:.13}};
+// kick() is the one place a gear change is felt. It is called in the step where
+// s.motor.engines[i].gear changes (ferry: the sign of s.motor.throttle), the
+// same change the clunk is heard on. `way` is 1 for a bite ahead, -1 astern,
+// and less the other way when it lets go.
 // It is harder the faster the engine idles.
 function kick(m,from,to,rpm,idle,share){
  const way=(to||-.6*from)*clamp(rpm/idle,1,1.8)*share;

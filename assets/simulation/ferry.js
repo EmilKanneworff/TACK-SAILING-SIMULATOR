@@ -41,10 +41,9 @@ function diesels(s,m,p,dt){
   e.shown=root.SailingPowerboat?root.SailingPowerboat.counter(e.rpm,REVS.full,s.time*.6,i):e.rpm;
  });
 }
-// The clutch bites when an order is taken up, and lets go when it is withdrawn.
-// Ordered the other way, it lets go first and bites as the shaft comes round.
-function clutch(s,m,p,dt,target){
- const P=root.SailingPowerboat,was=m.clutch||0,now=target&&target*m.shaft>=0?Math.sign(target):0;
+// The gear is thrown with the order, as the clunk is heard: ahead, astern or out.
+function clutch(s,m,dt){
+ const P=root.SailingPowerboat,was=m.clutch||0,now=Math.sign(m.throttle);
  P?.age(m,dt);if(now===was)return;
  m.clutch=now;P?.kick(m,was,now,m.diesels?.[0]?.rpm??REVS.idle,REVS.idle,1);
 }
@@ -95,7 +94,7 @@ function prepare(s,c,control,dt){
  const target=asked<.04?0:Math.sign(m.order)*(asked<p.slipOrder?mix(p.slipShaft,inGear(p.slipOrder),(asked-.04)/(p.slipOrder-.04)):inGear(asked)),against=target*m.shaft<0;
  const pace=against?p.reverseSeconds:target&&Math.abs(m.shaft)<p.idle?p.clutchSeconds/p.idle:p.spoolSeconds;
  m.throttle=target;m.shaft=move(m.shaft,against?0:target,dt/pace);
- clutch(s,m,p,dt,target);
+ clutch(s,m,dt);
  diesels(s,m,p,dt);
  m.bow=move(m.bow,clamp(ask.bow||0,-1,1),dt/.7);
  m.lights=!!ask.lights;m.searchlight=!!ask.searchlight;m.horn=ask.horn?1:Math.max(0,m.horn-dt*3);

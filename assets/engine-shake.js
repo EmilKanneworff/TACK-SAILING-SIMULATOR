@@ -8,11 +8,11 @@ const TAU=Math.PI*2,clamp=(x,a,b)=>Math.max(a,Math.min(b,x)),smooth=(a,b,x)=>{co
 // gear bites, rad. order: visible shakes a turn. A screen shows 60 pictures a
 // second, so nothing faster than 23 a second is asked for.
 const LOOK={
- gummi:{shift:.0045,roll:.017,kick:.085,order:1,idle:900,fast:3200},
- rib:{shift:.0028,roll:.009,kick:.060,order:1,idle:650,fast:3000},
+ gummi:{shift:.0045,roll:.017,kick:.13,order:1,idle:900,fast:3200},
+ rib:{shift:.0028,roll:.009,kick:.095,order:1,idle:650,fast:3000},
  jetski:{shift:.0012,roll:.009,kick:0,order:.8,idle:1600,fast:4500},
- mahogni:{shift:.0012,roll:.0032,kick:.006,order:.5,idle:650,fast:2500,lumpy:.6},
- ferry:{shift:.0035,roll:.0012,kick:.004,order:.75,idle:650,fast:1800}
+ mahogni:{shift:.0012,roll:.0032,kick:.012,order:.5,idle:650,fast:2500,lumpy:.6},
+ ferry:{shift:.0035,roll:.0012,kick:.007,order:.75,idle:650,fast:1800}
 };
 const now={x:0,y:0,z:0,roll:0,pitch:0};
 // The tremble at these revs. It is strongest at idle and a third as much under way.
@@ -33,8 +33,10 @@ function swing(kick){
 // `steer` group below it. Ahead, the propeller pulls the leg forward.
 function outboard(id,s,engine,i,trim,rpm){
  const look=LOOK[id]||LOOK.rib,home=engine.home??=engine.steer.position.clone(),b=buzz(look,s.time,rpm,i);
- engine.tilt.rotation.z=-trim+look.kick*swing(s.motor?.kick);
- engine.steer.position.set(home.x+b.x,home.y+b.y,home.z+b.z);
+ const w=swing(s.motor?.kick);
+ engine.tilt.rotation.z=-trim+look.kick*w;
+ // The whole engine also jerks on its clamps.
+ engine.steer.position.set(home.x+b.x+.012*w,home.y+b.y,home.z+b.z);
  engine.steer.rotation.x=b.roll;engine.steer.rotation.z=b.pitch;
 }
 // The hull of a boat with the engine inside. Seen through the skipper's own

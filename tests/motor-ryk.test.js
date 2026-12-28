@@ -72,3 +72,18 @@ test('a stopped engine is still, and it trembles less under way than at idle', (
     assert.ok(most(look.idle) <= .008, 'no more than a few millimetres');
   }
 });
+
+test('the jolt starts in the very step the gear changes, which is what the clunk is heard on', () => {
+  for (const [id, gear] of [['rib', m => m.engines[0].gear], ['mahogni', m => m.engines[0].gear], ['ferry', m => Math.sign(m.throttle)]]) {
+    const s = sim.createBoat(id, { x: 0, y: -13000 }, calm), changes = [], jolts = [];
+    let was = 0;
+    for (const [i, throttle] of [0, .06, 0, -.06, .06].flatMap(t => Array(Math.round(2 / dt)).fill(t)).entries()) {
+      sim.stepBoat(s, { motor: { throttle } }, calm, dt);
+      const now = gear(s.motor) || 0;
+      if (now !== was) { changes.push(i); was = now; }
+      if (s.motor.kick?.age === 0) jolts.push(i);
+    }
+    assert.ok(changes.length >= 4, id);
+    assert.deepEqual(jolts, changes, id);
+  }
+});
