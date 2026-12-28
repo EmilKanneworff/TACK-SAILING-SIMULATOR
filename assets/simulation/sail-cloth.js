@@ -125,13 +125,16 @@ const RACER_JIB={...SETUP,carry:1,most:35,
 // sails her by the table. What differs from the Racer's is scaled to her larger rig
 // (estimates, tuned on how the sails stand).
 const YACHT_MAIN={...RACER_MAIN,
+ // Her nets take turns, mainsail and jib, each at 15 pictures a second and at half the pace
+ // of the air: a picture costs half as much, and her large sails move slowly anyway.
+ turns:true,
  cloth:.42,stretch:500e3,cutBend:.12,preBend:.10,cutTwist:2.3*DEG,rake:0,mastTip:10000,mastMass:20,mastDamping:90,
  tip:.212,            // head over foot, along the chord. A wider head hung caught after a tack in light
                      // air; some narrower ones flog in the net at 6 m/s.
  sheetTurn:430,      // 1/s2: with the shared 120 her large sail stretched the mainsheet 5 degrees
  boomSpring:200e3,kicker:[-.6,-.4,.4],sheetTop:[-1,.3],sheetDrop:.9,traveller:.9,sheetEnd:2e6,sheetSpring:400e3,
  fuller:1.048,       // cut a little over her area: hanging slack, the net gathers 2-4 % of it
- depth:.13,batten:600,grip:1.25,stallEdge:.30,stallLoad:.45}; // how long the flow holds on to the cloth
+ depth:.13,batten:60,grip:1.25,stallEdge:.30,stallLoad:.45}; // with stiffer battens she flogs on broad reaches and runs
 const YACHT_JIB={...RACER_JIB,
  cloth:.38,stretch:500e3,mastTip:15000,mastMass:8,mastDamping:60,clewMass:1.4,
  round:.24,          // roach on the leech: hanging slack, the net gathers about 8 % of her area
@@ -1171,8 +1174,15 @@ const SKETCH=1/30; // s
 function sketch(t,s,env,dt){
  const c=root.SailingBoats.get(s.boatId),fresh=!t||t.config!==c;if(fresh){t=make(c);t.stamp=0;t.owed=SKETCH;}
  fit(t,s,c);
- if(fresh||Math.abs(wrap(s.boom-t.boom))>1.2){place(t,s.boom,0,drawnShape(t,s,c));if(t.jib)hangJib(t,s,c,env);t.stamp++;}
+ if(fresh||Math.abs(wrap(s.boom-t.boom))>1.2){place(t,s.boom,0,drawnShape(t,s,c));if(t.jib){hangJib(t,s,c,env);if(t.cut.S.turns)t.jib.stamp=(t.jib.stamp||0)+1;}t.stamp++;}
  t.owed+=Math.max(0,dt||0);if(t.owed<SKETCH-1e-3)return t;
+ // Sails that take turns are moved one at a time, in steps that are all alike.
+ if(t.cut.S.turns&&t.jib){
+  t.owed=0;t.turn=!t.turn;
+  if(t.turn){const line=ropes(s,c,env),air=meet(t,s,c,env);line.swing=wrap(s.boom-t.boom)/SKETCH;step(t,air,line,SKETCH);t.stamp++;}
+  else{moveJib(t,s,c,env,SKETCH);t.jib.stamp=(t.jib.stamp||0)+1;}
+  return t;
+ }
  // A slow machine takes a longer step rather than more of them.
  const h=Math.min(t.owed,.05);t.owed=0;
  const line=ropes(s,c,env),air=meet(t,s,c,env);line.swing=wrap(s.boom-t.boom)/h;
