@@ -83,10 +83,10 @@ function prepare(s,c,control,dt){
   m.order=m.throttle=0;for(const e of m.engines){e.order=e.gear=0;}
   // By hand they go where they are put; else where the trailer work left them.
   if(push){m.trim=clamp(m.trim+push*(p.trim.hand[2]||20)*D*dt,p.trim.in*D,p.trim.tilt*D);m.kept=s.tow.tilted=push>0;}
-  else if(m.kept!==s.tow.tilted){m.kept=undefined;m.trim=move(m.trim,s.tow.tilted?p.trim.tilt*D:0,20*D*dt);}
+  else if(m.kept!==s.tow.tilted){delete m.kept;m.trim=move(m.trim,s.tow.tilted?p.trim.tilt*D:0,20*D*dt);}
   return m;
  }
- m.kept=undefined;
+ delete m.kept;
  m.throttle=m.order;
  trim(m,p.trim,ask,way,steer,dt);
  if(s.tow&&push)s.tow.tilted=m.trim>(p.trim.out+.5)*D;
