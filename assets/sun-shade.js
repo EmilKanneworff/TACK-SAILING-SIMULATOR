@@ -95,7 +95,7 @@ class SunShade{
     if(on===this.on)return;
     this.on=on;this.centre=null;this.count=-1;
     if(on)this.scene.scene.add(this.far,this.far.target);
-    else{this.scene.scene.remove(this.far,this.far.target);this.far.shadow.map?.dispose();this.far.shadow.map=null;cloud[2]=2;cloud[3]=0;}
+    else{this.scene.scene.remove(this.far,this.far.target);this.far.shadow.map?.dispose();this.far.shadow.map=null;this.dispose();cloud[2]=2;cloud[3]=0;}
       }
   update(s,env,sunDirection){
     if(!this.on)return;
@@ -137,15 +137,26 @@ class SunShade{
     });
     // The leafy trees are cards. Their plain round crowns throw the shadow.
     for(const crowns of this.scene.ultra.plain)if(!crowns.count){crowns.count=crowns.userData.trees;this.kept.push([crowns,null]);}
-    // The near map is drawn in the same picture, so it waits for the next one.
-    this.scene.sun.shadow.autoUpdate=false;this.far.shadow.needsUpdate=true;this.baking=true;
+    // The still map is drawn in a pass of its own, into a tiny picture that a
+    // lens a few millimetres deep sees almost nothing of, and everything is put
+    // back before the real picture. Drawn in the real picture, the boat's own
+    // near map had to wait a picture, and the boat flickered once in a while
+    // (the owner, 28 Dec).
+    const {renderer,scene,camera}=this.scene,near=this.scene.sun.shadow,old=renderer.getRenderTarget(),wasNear=near.autoUpdate;
+    this.tiny??=new T.WebGLRenderTarget(4,4);
+    const blind=this.blind??=new T.PerspectiveCamera(1,1,.001,.002);
+    blind.layers.mask=camera.layers.mask;blind.position.copy(camera.position);blind.quaternion.copy(camera.quaternion);blind.updateMatrixWorld();
+    try{
+      near.autoUpdate=false;near.needsUpdate=false;this.far.shadow.needsUpdate=true;renderer.shadowMap.needsUpdate=true;
+      renderer.setRenderTarget(this.tiny);renderer.render(scene,blind);
+    }finally{
+      renderer.setRenderTarget(old);near.autoUpdate=wasNear;
+      for(const [o,was] of this.kept)if(was===null)o.count=0;else o.castShadow=was;
+      this.kept.length=0;
+    }
   }
-  after(){
-    if(!this.baking)return;
-    this.baking=false;
-    for(const [o,was] of this.kept)if(was===null)o.count=0;else o.castShadow=was;
-    this.kept.length=0;this.scene.sun.shadow.autoUpdate=true;
-  }
+  after(){}
+  dispose(){this.tiny?.dispose();this.tiny=null;}
 }
 SunShade.shader=NOISE;SunShade.cloud=cloud;
 g.SailingSunShade=SunShade;
