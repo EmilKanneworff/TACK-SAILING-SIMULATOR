@@ -1636,6 +1636,7 @@ if(typeof module!=='undefined'&&module.exports)module.exports=SailingMap;
 <script src="assets/landscape.js"></script>
 <script src="assets/ultra.js"></script>
 <script src="assets/boat-finish.js"></script>
+<script src="assets/boat-close.js"></script>
 <script src="assets/shore-detail.js"></script>
 <script src="assets/sharp-sky.js"></script>
 <script src="assets/sun-shade.js"></script>
@@ -1733,7 +1734,7 @@ class SailingScene {
     `;
     this.surfaceAssets=global.SailingGraphics.textures(THREE);
     this.waterSampleMode=new URLSearchParams(global.location.search).has('vandproever');
-    this.ultra=new global.SailingUltra(this);this.finish=new global.SailingBoatFinish(this);this.shore=new global.SailingShoreDetail(this);this.sharpSky=new global.SailingSharpSky(this);this.sunShade=new global.SailingSunShade(this);
+    this.ultra=new global.SailingUltra(this);this.finish=new global.SailingBoatFinish(this);this.close=new global.SailingBoatClose(this);this.shore=new global.SailingShoreDetail(this);this.sharpSky=new global.SailingSharpSky(this);this.sunShade=new global.SailingSunShade(this);
     this.buildLights();this.buildSky();this.hullWater=new global.SailingHullWater(this);this.foamMap=new global.SailingFoamMap.FoamMap(this);this.slowWake=new global.TackSlowWake.SlowWake(this.T);this.buildWater(quality);
     if(!comparison){
       this.buildCoast();this.buildShoreDetails();this.buildFarCoast();this.buildBoat(boatId);this.buildEffects();
@@ -6212,7 +6213,7 @@ class SailingScene {
       this.sky.scale.setScalar(5);
       this.renderer.shadowMap.enabled=profile.shadows;
       if(this.landscape)(this.landscape.fineWood||={value:0}).value=id==='high'||id==='ultra'?1:0;
-      this.ultra.set(id==='ultra',id==='high');this.finish.set(id==='high'||id==='ultra');this.shore.set(!!this.coast&&(id==='high'||id==='ultra'));this.sharpSky.set(id);this.sunShade.set(profile.shadows);
+      this.ultra.set(id==='ultra',id==='high');this.finish.set(id==='high'||id==='ultra');this.close.set(id==='high'||id==='ultra');this.shore.set(!!this.coast&&(id==='high'||id==='ultra'));this.sharpSky.set(id);this.sunShade.set(profile.shadows);
       const filmed=id==='ultra'&&global.SailingFilm.available(this.renderer);
       if(!filmed){this.film?.dispose();this.film=null;}else this.film??=new global.SailingFilm(this.T,this.renderer);
       // A screen shows a glint as white at most. The film holds it as it is.
@@ -6376,6 +6377,7 @@ class SailingScene {
     this.releaseRetiredBoat();
   }
   draw(){
+    this.close?.update();
     this.sunShade.before();
     if(this.film)this.film.render(this.scene,this.camera);else this.renderer.render(this.scene,this.camera);
     this.sunShade.after();
