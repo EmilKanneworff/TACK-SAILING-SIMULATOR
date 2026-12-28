@@ -53,3 +53,22 @@ test('Q and E do nothing with one engine', () => {
   const s = run(boat(), 4, { steer: 0, motor: { throttle: 0, bow: 1 } });
   assert.ok(Math.abs(s.omega || 0) < .02 && knots(s) < .5);
 });
+
+test('full astern she keeps her propeller in the water and the revs steady', () => {
+  const s = run(boat(), 1, { steer: 0, motor: { throttle: 0 } });
+  for (let i = 0; i < 12 * 60; i++) {
+    run(s, 1 / 60, { steer: 0, motor: { throttle: -1 } });
+    if (i < 3 * 60) continue;
+    const e = s.motor.engines[0];
+    assert.ok(e.under > .9 && e.rpm < 3400, `second ${(i / 60).toFixed(1)}: under ${e.under.toFixed(2)}, ${e.rpm | 0} rpm`);
+  }
+});
+
+test('tilted up by hand the engine stays up under throttle, until it is lowered', () => {
+  const s = run(boat(), 2, { steer: 0, motor: { throttle: 0, trim: 1, trimAuto: false } });
+  assert.ok(s.motor.trim > 69 * D);
+  run(s, 3, { steer: 0, motor: { throttle: 1, trimAuto: true } });
+  assert.ok(s.motor.trim > 69 * D && knots(s) < 1);
+  run(s, 2, { steer: 0, motor: { throttle: 0, trim: -1 } });
+  assert.ok(s.motor.trim < D);
+});

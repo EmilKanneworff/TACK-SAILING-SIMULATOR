@@ -325,7 +325,7 @@ const ACTS={
   else{const q=coupling(t);const tip=t.trailer.pitch;t.ease={x:q.x,y:q.y,tip:0};t.hitched=true;poseTrailer(t);t.ease.tip=tip-t.trailer.pitch;t.trailer.speed=0;t.trailer.held=false;t.car.speed*=.5;}}},
  // At once.
  engines:{why:t=>TRAILERS[t.id].tilts?null:'none',done:t=>{t.tilted=!t.tilted;if(t.tilted)t.started=false;}},
- start:{why:t=>t.aboard?null:'ashore',done:t=>{t.started=true;t.tilted=false;if(t.line.on){t.line.on=false;t.line.pull=0;t.notice='cast';}}},
+ start:{why:t=>t.aboard?null:'ashore',done:t=>{t.started=true;if(t.line.on){t.line.on=false;t.line.pull=0;t.notice='cast';}}},
  board:{why:(t,s)=>gap(t.car,s)<REACH.step||walkable(t,s)?null:'far',done:t=>{t.aboard=true;t.since=0;}},
  leave:{why:(t,s)=>gap(t.car,s)<REACH.step||walkable(t,s)?null:'far',done:t=>{t.aboard=t.started=false;t.home=null;t.since=0;if(fast(t))t.tilted=!!TRAILERS[t.id].tilts;}},
  rescue:{why:t=>!t.rescue&&(lost(t)||slip().local(t.car.x,t.car.y).u>=2)?null:'dry',done:t=>{t.rescue={trailer:!t.car.stalled&&lost(t)};t.home=null;}},

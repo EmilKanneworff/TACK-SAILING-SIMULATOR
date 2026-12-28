@@ -85,12 +85,12 @@ test('lever, neutral, brake and the turn on the spot work from the keys', async 
   expect(errors).toEqual([]);
 });
 
-test('U tilts the engines right out of the water with one press, J lowers them, and way on keeps them down', async ({ page }) => {
+test('U tilts the engines right out of the water with one press and down with the next, and way on keeps them down', async ({ page }) => {
   test.setTimeout(120000);
   const errors = await aboard(page), look = () => page.evaluate(() => { const m = SAILING_GAME.state.motor; return { angle: m.trim * 180 / Math.PI, auto: m.trimAuto, wet: Math.max(...m.engines.map(e => e.wet)) }; }), angle = async () => (await look()).angle;
   await page.keyboard.press('KeyU'); await expect.poll(angle, { timeout: 25000 }).toBeGreaterThan(71);
   expect((await look()).wet).toBeLessThan(.1); await expect(page.locator('#gearDials [data-dial=trimOut] .dial-figure')).toHaveText('Op');
-  await page.keyboard.press('KeyJ'); await expect.poll(angle, { timeout: 25000 }).toBeLessThan(0); await expect.poll(async () => (await look()).auto).toBe(true);
+  await page.keyboard.press('KeyU'); await expect.poll(angle, { timeout: 25000 }).toBeLessThan(0); await expect.poll(async () => (await look()).auto).toBe(true);
   // The same key again stops them on the way.
   await page.keyboard.press('KeyU'); await expect.poll(angle, { timeout: 25000 }).toBeGreaterThan(20); await page.keyboard.press('KeyU'); await page.waitForTimeout(300);
   const half = await angle(); expect(half).toBeLessThan(68); await page.waitForTimeout(900); expect(Math.abs(await angle() - half)).toBeLessThan(.5);
@@ -147,7 +147,7 @@ test('+ and − trim, the picture shows it, and Vip lifts the engines out of the
   await dial('trimLift').click();
   await expect.poll(angle, { timeout: 30000 }).toBeGreaterThan(71);
   await expect(popup.locator('strong')).toHaveText('Vippet op');
-  await expect(popup.locator('p')).toContainText('J sænker');
+  await expect(popup.locator('p')).toContainText('U sænker');
   await dial('trimLift').click();
   await expect.poll(angle, { timeout: 30000 }).toBeLessThan(0);
   expect(errors).toEqual([]);
