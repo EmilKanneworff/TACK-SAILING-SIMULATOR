@@ -564,6 +564,14 @@ class HullWater {
 
   transomHollow(p,beam){return 3*beam*Math.cbrt((p.speed/Math.sqrt(G*beam))**2);}
 
+  // Height of the bow wave of a slender hull (Noblesse and others, Ocean
+  // Engineering 2006): Z g/V² = 2.2/(1+Fd) tan a/cos a, Fd = V/sqrt(g T), a the
+  // half angle of the entrance. No steeper than the waves may stand.
+  bowWave(way,draft,entrance){
+    const Z=way*way/G*2.2/(1+way/Math.sqrt(G*draft))*Math.tan(entrance)/Math.cos(entrance);
+    return Math.min(Z,.045*2*Math.PI*way*way/G);
+  }
+
   sample(id,actor,s,env,{reset=false,local=false}={}){
     this.bind(actor);
     const model=actor.model,profile=profiles[model.id]||(model.racingYacht?profiles.dinghy:profiles.yacht);
@@ -757,6 +765,27 @@ class HullWater {
         this.track(fx,'lee',makingWake&&lee.wet>.1&&load>.03?{...lee,x:lee.x+rx*reach,y:lee.y+ry*reach}:null,
           {spacing:profile.spacing,width:beam*.20+.06,life:12,strength:load*lee.strength*.9,wakeHeight:.10*load,wakeSide:side},s);
       }
+      // A dinghy is narrower than the grid of the shared water, and its short
+      // waves at walking pace are too. They are laid here: the bow wave stands
+      // up at the stem, and a transom that runs dry leaves a furrow astern.
+      if(model.kind==='dinghy'&&!recovering&&makingWake){
+        const stem=model.length*.40,back=model.length*.15,half=Math.max(.05,actor.halfBeamAt(stem-back)-actor.halfBeamAt(stem));
+        const draft=Math.max(.08,model.draft??model.hullDepth*.45),// Near hull speed and on the plane the trains from her track carry the
+        // bow wave; a second one here would pour over her low deck.
+          hump=1-smooth(.3,.55,way/Math.sqrt(G*(model.referenceWaterline??model.length*.91))),
+          crest=this.bowWave(way,draft,Math.atan2(half,back))*limit(wetHull)*hump;
+        if(crest>.004){
+          const at=probe(stem,offset,actor.bottomAt(stem,0));
+          fx.packets.push({...at,dirX:forwardX,dirY:forwardY,amplitude:crest,len:limit(way*way*.2,.45,1.1),width:beam*.85,phase:0,heap:true});
+        }
+        // No deeper than the transom is under water, and heeled no deeper than
+        // her own draught: the deep lee corner is not the whole transom.
+        const sunk=Math.min(fx.sternDepth??0,draft),dry=sunk*smooth(.8,2.5,way/Math.sqrt(G*Math.max(.02,sunk)))*wetHull;
+        if(dry>.004){
+          const long=this.transomHollow({speed:way},beam),x=model.hullSections[0][0]-long*.45,at=probe(x,offset,actor.bottomAt(model.hullSections[0][0],0));
+          fx.packets.push({...at,dirX:forwardX,dirY:forwardY,amplitude:-dry,len:long*.75,width:beam*.55,phase:0,heap:true});
+        }
+      }
       if(!recovering){
         const fore=shoulders.filter((_,i)=>i%2===0).reduce((a,b)=>a.depth>=b.depth?a:b);
         const root=bow.depth>-.055?bow:belly&&fore.depth<-.055?belly:fore;
@@ -881,7 +910,7 @@ class HullWater {
     for(const [,fx] of inView){
       {
         // Her own crests first, then the water she shoves aside in a slide.
-        const own=fx.packets.filter(p=>!p.shove).slice(0,fx.local?(fx.actor.isCat?6:4):1);
+        const own=fx.packets.filter(p=>!p.shove).slice(0,fx.local?(fx.actor.isCat||fx.actor.model.kind==='dinghy'?6:4):1);
         for(const p of fx.local?[...own,...fx.packets.filter(p=>p.shove)]:own)push(p,0,0,p.heap?.0001:0);
       }
       this.wakeWaves(fx,s.time,s,push,!fx.local?{along:1,arms:1}:light?{along:fx.actor.isCat?2:4,arms:fx.actor.isCat?2:3,inner:1}:{along:fx.actor.isCat?3:5,arms:fx.actor.isCat?3:4,inner:2});
