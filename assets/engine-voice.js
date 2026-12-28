@@ -32,6 +32,9 @@ const HEARD={
 // stays deep. The RIB's outboards breathe through the hub: thin at the bottom,
 // a dry rasp on top.
  v8:{rest:.25,calm:.2,open:{tone:3.3,bite:9,level:1.12},full:4800,tone:[300,540],quiet:.8,level:.86,roar:.95,heavy:10,bite:1,shelf:190,floor:2.5,rough:[.40,.16],band:[90,240],growl:8,sub:.05,pops:1,dip:130},
+ // The wooden boat: her loops already carry the measured colour of the pipes and
+ // the water, so little is done to them on the way.
+ riva:{rest:.25,calm:.2,open:{tone:1.5,bite:4,level:1.12},full:4800,tone:[6000,10000],quiet:.25,level:1.45,roar:.06,heavy:3,bite:2,shelf:150,floor:0,rough:[.08,.04],band:[90,240],pops:1,dip:130},
  rib:{rest:1,still:0,open:{tone:3.5,bite:9,level:1.30},full:6200,tone:[500,1300],quiet:.62,level:1.28,roar:.45,heavy:3,bite:1.5,shelf:180,floor:3,rough:[.10,.04],band:[260,560],sub:.022,dip:190},
  six:{rest:0,open:{tone:1,bite:0,level:1},full:2500,tone:[1350,1000],quiet:.80,level:1.5,roar:.36,heavy:6,bite:.5,sub:.012,dip:80},
  four:{rest:0,open:{tone:1,bite:0,level:1},full:3000,tone:[700,1200],quiet:.60,level:.8,roar:.2,heavy:5,bite:1,sub:.01,dip:130},
@@ -128,7 +131,9 @@ class EngineVoice{
  // box stands, so that the revs can sag as the clutch goes home.
  update({rpm,load,volume=1,bright=1,exhaust,cut=false,strain=0,gear},t,glide=.03){
   if(gear!==undefined){const now=Math.sign(number(gear));if(now&&this.geared===0)this.bit=t;this.geared=now;}
-  const since=t-this.bit;if(this.look.dip&&since<1)rpm=Math.max(rpm*.7,rpm-this.look.dip*1.5*Math.min(1,since/.07)*Math.exp(-since/.25));
+  // The clunk comes first; then the load takes hold, the revs sag and she
+  // answers with a deeper note before she picks them up again.
+  const since=t-this.bit-.08;if(this.look.dip&&since>0&&since<1.3)rpm=Math.max(rpm*.68,rpm-this.look.dip*2.1*Math.min(1,since/.16)*Math.exp(-since/.38));
   this.fit(t);const look=this.look,k=this.knob,turns=clamp(rpm/look.full,0,1.35);strain=clamp(number(strain));
   // The propeller takes hold: even at idle there is something to push.
   load=clamp(Math.max(number(load),.65*strain));const heavy=strain*(1-.6*clamp(turns));bright*=1-.38*heavy;

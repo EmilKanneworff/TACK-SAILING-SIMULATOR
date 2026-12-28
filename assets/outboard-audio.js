@@ -12,7 +12,7 @@ const RATE=22050;
 const VOICES={
  rib:{engine:'rib',engines:2,full:6300,level:1},
  jetski:{engine:'jet',engines:1,full:8000,level:.92,pump:true},
- mahogni:{engine:'v8',engines:2,full:4800,level:1},
+ mahogni:{engine:'riva',engines:2,full:4800,level:1},
  // One small twin on the transom of the inflatable, under a hand.
  gummi:{engine:'twin',engines:1,full:6000,level:.8}
 };

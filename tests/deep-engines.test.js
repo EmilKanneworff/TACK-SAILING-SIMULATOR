@@ -25,7 +25,7 @@ test('no engine screams at full revs, and Mahogni V8 still fires at rpm / 15', a
   const heard = await page.evaluate(async BOATS => {
     window.requestAnimationFrame = () => 0;
     const boot = new OfflineAudioContext(1, 1, 22050);
-    for (const kind of ['v8', 'rib', 'jet', 'twin', 'six']) await TackEngineVoice.recorded(boot, kind);
+    for (const kind of ['riva', 'v8', 'rib', 'jet', 'twin', 'six']) await TackEngineVoice.recorded(boot, kind);
     await TackSoundBank.loadAll(boot, TackSoundBank.names);
     // The power in each step of the frequency row, over one second and a half.
     const spectrum = d => {
@@ -81,10 +81,14 @@ test('the gear goes in with a heavy, low clunk, not the same ahead, astern and o
     // How much of it is left above some 2 kHz, and when it is at its hardest.
     let low = 0, all = 0, high = 0, at = 0;
     for (let i = 0; i < x.length; i++) { low += .43 * (x[i] - low); all += x[i] * x[i]; high += (x[i] - low) ** 2; if (Math.abs(x[i]) > Math.abs(x[at])) at = i; }
-    return [way, { high: high / all, at: at / 22050 }];
+    // When nine tenths of it has been heard.
+    let sum = 0, long = 0; while (sum < .9 * all) { sum += x[long] ** 2; long++; }
+    return [way, { high: high / all, at: at / 22050, long: long / 22050 }];
   }))));
   for (const ways of heard) {
     for (const way of Object.values(ways)) expect(way.high).toBeLessThan(.05);
+    // As slow as a real one: it swells to its blow and rings on.
+    for (const way of [ways.ahead, ways.astern]) { expect(way.at).toBeGreaterThan(.03); expect(way.long).toBeGreaterThan(.12); expect(way.long).toBeLessThan(.5); }
     // Astern the dogs skip before they catch.
     expect(ways.astern.at).toBeGreaterThan(ways.ahead.at + .05);
   }

@@ -22,6 +22,25 @@ const V8=[740,1080,1580,2320,3400,5000],SIX=[690,1030,1540,2150];
 // give the uneven roll, the multiples keep it deep on a small loudspeaker.
 const EIGHT={.5:-15,1:-17,1.5:-8,2:-16,2.5:-8,3:-16,3.5:-11,4.5:-12,5:-18,5.5:-9,6:-17,6.5:-11,7:-19,7.5:-14,8:-4,8.5:-14,9.5:-15,10.5:-16,12:-8,16:-12};
 const KINDS={
+ // The two old V8s of the wooden runabout, voiced after levels measured on
+ // recordings of such a boat: third-octave levels per Hz in dB, tones and noise
+ // apart, from 31.5 Hz up, and the engine's orders, at three speeds. Only these
+ // figures are taken from them; every sample is worked out here.
+ riva:{cylinders:8,steps:[660,950,1400,2000,2800,3800,4900],seed:9137,bank:[0,1,1,0,1,0,0,1],
+  // Uneven cylinders, and how much one working cycle differs from the next.
+  cylinder:[1,.8,.95,.74,.98,.84,.88,.78],
+  at:[{rpm:700,lope:.17,wet:.65,
+    tone:[-22,-24,-3,-16,-21,-19,-24,-24,-26,-25,-32,-40,-43,-28,-35,-39,-40,-50,-46,-58,-57,-60,-60],
+    noise:[-13,-14,-3,-6,-11,-9,-14,-14,-16,-16,-23,-31,-33,-28,-25,-29,-31,-40,-46,-49,-48,-55,-58],
+    orders:{2.5:-13,3:-20,3.5:-15,4.5:-13,5:-13,5.5:-7,6:-12,6.5:-15,7:-20,7.5:-14,8:-10,8.5:-15,9:-13,9.5:-15,10:-16,12:-21,16:-19}},
+   {rpm:1400,lope:.05,wet:.45,
+    tone:[-29,-30,-23,-1,-24,-2,-9,-27,-7,-17,-27,-19,-30,-38,-38,-40,-44,-53,-50,-48,-52,-54,-56],
+    noise:[-19,-20,-13,-8,-14,-9,-11,-17,-9,-7,-18,-10,-20,-32,-28,-31,-34,-43,-40,-39,-42,-45,-46],
+    orders:{1.5:-18,2:-13,2.5:1,3:-12,3.5:-21,4.5:-20,5:-12,5.5:-7,6:-17,6.5:-19,7:-24,7.5:-19,8:-5,8.5:-15,9:-9,9.5:-8,10:-8,12:-15,16:-13}},
+   {rpm:2000,lope:.03,wet:.45,
+    tone:[-29,-28,-26,-20,-14,-8,-2,-18,-18,-19,-19,-23,-29,-30,-30,-33,-35,-36,-38,-40,-43,-45,-47],
+    noise:[-20,-18,-16,-10,-7,-5,-4,-8,-9,-9,-9,-14,-19,-20,-21,-23,-25,-27,-28,-31,-33,-35,-37],
+    orders:{1:-24,1.5:-24,2:-13,2.5:-7,3:-5,3.5:-18,4.5:-20,5:-9,5.5:-16,6:-10,6.5:-18,7:-14,7.5:-12,8:-14,8.5:-16,9:-9,9.5:-16,10:-15,12:-16,16:-24}}]},
  // Two banks that never fire quite in turn: the ear hears a bank at a time, and
  // that is the slow roll of a V8. Raw pipes that end at the waterline.
  v8:{cylinders:8,steps:V8,bank:[0,1,1,0,1,0,0,1],weak:.52,seed:3301,attack:7,decay:30,
@@ -82,7 +101,84 @@ function balance(out,cycles,cylinders,tones,slack=1.5){
  }
  return out;
 }
+// Fast Fourier transform in place; back again when sign is 1.
+function fft(re,im,sign=-1){
+ const n=re.length;
+ for(let i=1,j=0;i<n;i++){let bit=n>>1;for(;j&bit;bit>>=1)j^=bit;j|=bit;if(i<j){let t=re[i];re[i]=re[j];re[j]=t;t=im[i];im[i]=im[j];im[j]=t;}}
+ for(let size=2;size<=n;size*=2){const half=size/2,w=sign*TAU/size;
+  for(let k=0;k<half;k++){const c=Math.cos(w*k),s=Math.sin(w*k);for(let i=k;i<n;i+=size){const j=i+half,a=re[j]*c-im[j]*s,b=re[j]*s+im[j]*c;re[j]=re[i]-a;im[j]=im[i]-b;re[i]+=a;im[i]+=b;}}}
+ if(sign>0)for(let i=0;i<n;i++){re[i]/=n;im[i]/=n;}
+}
+// Third-octave figures read as a smooth curve of power per Hz.
+function curve(bands,f){
+ const x=Math.max(0,3*Math.log2(f/31.5)),i=Math.min(bands.length-2,Math.floor(x)),t=Math.min(1,x-i);let db=bands[i]+(bands[i+1]-bands[i])*t;
+ if(x>bands.length-1)db-=12*(x-bands.length+1)/3;
+ if(f<31.5)db-=24*Math.log2(31.5/Math.max(f,1));
+ return 10**(db/10);
+}
+// Bring a row to the wanted curve, third of an octave by third of an octave,
+// and keep what stands within each third as it is.
+function shape(re,im,rate,bands){
+ const n=re.length,half=n/2,step=rate/n,count=28,gain=new Float64Array(count);
+ const at=f=>3*Math.log2(f/20);
+ const have=new Float64Array(count),want=new Float64Array(count);
+ for(let j=1;j<half;j++){const f=j*step,b=Math.round(at(f));if(b<0||b>=count)continue;have[b]+=re[j]**2+im[j]**2;want[b]+=curve(bands,f);}
+ for(let b=0;b<count;b++)gain[b]=have[b]>0?Math.sqrt(want[b]/have[b]):0;
+ for(let b=1;b<count;b++)if(!have[b])gain[b]=gain[b-1];
+ for(let j=0;j<=half;j++){
+  const f=j*step,x=Math.max(0,Math.min(count-1.001,at(Math.max(f,1)))),i=Math.floor(x),g=f<20?0:gain[i]+(gain[i+1]-gain[i])*(x-i),over=f>9000?Math.exp(-(f-9000)/600):1;
+  re[j]*=g*over;im[j]*=g*over;if(j&&j<half){re[n-j]=re[j];im[n-j]=-im[j];}
+ }
+}
+// The delay each tone gets from a filter with this curve that answers as early
+// as it can: a sharp onset and a ring behind it, as out of a pipe.
+function onset(bands,n,rate){
+ const re=new Float64Array(n),im=new Float64Array(n);
+ for(let j=0;j<n;j++){const f=Math.min(j,n-j)*rate/n;re[j]=.5*Math.log(Math.max(1e-9,curve(bands,Math.max(f,10))));}
+ fft(re,im,1);
+ for(let i=1;i<n/2;i++){re[i]*=2;im[i]*=2;}
+ for(let i=n/2+1;i<n;i++){re[i]=0;im[i]=0;}
+ fft(re,im);return im;
+}
+function voiced(k,step){
+ const rpm=k.steps[step],n=65536,cycles=Math.max(8,Math.round(n*rpm/(120*RATE))),rate=n*rpm/(120*cycles),noise=random(k.seed+step*97),chance=()=>(noise()+1)/2;
+ // Between two measured speeds the figures are mixed; above the last they hold,
+ // so the pipes stay where they are while the orders climb through them.
+ let a=0;while(a<k.at.length-2&&rpm>k.at[a+1].rpm)a++;
+ const low=k.at[a],high=k.at[a+1],t=Math.max(0,Math.min(1,Math.log(rpm/low.rpm)/Math.log(high.rpm/low.rpm))),blend=(x,y)=>x+(y-x)*t;
+ const tone=low.tone.map((v,i)=>blend(v,high.tone[i])),hiss=low.noise.map((v,i)=>blend(v,high.noise[i])),orders={};
+ for(const o of new Set([...Object.keys(low.orders),...Object.keys(high.orders)]))orders[o]=blend(low.orders[o]??-24,high.orders[o]??-24);
+ const lope=blend(low.lope,high.lope),wet=blend(low.wet,high.wet),calm=Math.min(1,Math.sqrt(900/rpm));
+ const re=new Float64Array(n),im=new Float64Array(n),gas=new Float64Array(n),gim=new Float64Array(n),open=new Float32Array(n),fires=cycles*8,span=n/fires;
+ let drift=0;
+ for(let c=0;c<cycles;c++){
+  // She lopes: four cycles round, and never quite the same.
+  const weight=1+lope*(Math.sin(TAU*(c%4)/4+.7)+.35*noise());
+  for(let i=0;i<8;i++){
+   drift=.8*drift+.2*noise();
+   const at=(c*8+i+.035*calm*calm*noise())*span,power=Math.max(.1,weight*k.cylinder[i]**(1+2.5*Math.min(1,(700/rpm)**3))*(1+.07*calm*calm*(noise()+drift))),first=Math.floor(at),part=at-first;
+   re[(first+n)%n]+=power*(1-part);re[(first+1+n)%n]+=power*part;
+   // Water and gas behind each push; now and then a bubble bursts much louder.
+   const burst=power*(.7+1.2*chance()**3*calm+.4*(1-calm)),length=rate*(.004+.012*calm*chance());
+   for(let j=0;j<length*4;j++)open[(first+j+n)%n]+=burst*Math.min(1,j/(rate*.0006))*Math.exp(-j/length);
+  }
+ }
+ let mean=0;for(const v of open)mean+=v/n;
+ for(let i=0;i<n;i++)gas[i]=noise()*(1-wet+wet*open[i]/mean);
+ fft(re,im);fft(gas,gim);
+ const turn=onset(tone,n,rate);
+ for(let j=1;j<n/2;j++){const c=Math.cos(turn[j]),s=Math.sin(turn[j]),x=re[j],y=im[j];re[j]=x*c-y*s;im[j]=x*s+y*c;re[n-j]=re[j];im[n-j]=-im[j];}
+ re[0]=im[0]=0;shape(re,im,rate,tone);shape(gas,gim,rate,hiss);
+ // Both curves are power per Hz of one recording, so they add as they stood.
+ let body=0,air=0,want=0,wanted=0;for(let j=1;j<n/2;j++){const f=j*rate/n;body+=re[j]**2+im[j]**2;air+=gas[j]**2+gim[j]**2;want+=curve(tone,f);wanted+=curve(hiss,f);}
+ const g=.65*Math.sqrt(wanted/want*body/air);
+ fft(re,im,1);fft(gas,gim,1);
+ const pure=balance(Float32Array.from(re),cycles,8,orders),out=new Float32Array(n);
+ for(let i=0;i<n;i++)out[i]=pure[i]+g*gas[i];
+ return {samples:level(out),rate,rpm,cycles};
+}
 function render(kind,step,rate=RATE){
+ if(KINDS[kind].at)return voiced(KINDS[kind],step);
  const k=KINDS[kind],rpm=k.steps[step],cycles=cyclesAt(rpm),n=Math.round(cycles*120/rpm*rate),noise=random(k.seed+step*97),fires=cycles*k.cylinders;
  const banks=[new Float32Array(n),new Float32Array(n)],hiss=new Float32Array(n),knocks=k.knock?new Float32Array(n):null,degree=rate/(rpm*6);
  // At speed the cylinders follow each other more evenly than when she idles.
