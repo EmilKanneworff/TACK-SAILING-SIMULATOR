@@ -214,3 +214,8 @@ test('a hard stop from speed sets her down smoothly', () => {
   assert.ok(fastest * 180 / Math.PI < 12, 'pitching at ' + fastest * 180 / Math.PI + ' degrees a second');
   assert.ok(roll * 180 / Math.PI < 1.5, 'rolled by ' + roll * 180 / Math.PI);
 });
+
+test('the stronger settings are off unless asked for',()=>{
+ const {TUNE}=createSimulation().boatWater;
+ assert.deepEqual({...TUNE},{past:1,catch:0});
+});
