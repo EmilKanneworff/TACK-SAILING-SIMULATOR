@@ -193,9 +193,28 @@ const DEFAULT_ENV=Object.freeze({speed:5,direction:0,gusts:.20,waves:.35,autoBal
   // `lee` lists the sails to windward that take some of the wind.
   const windAt=(x,y,time,env,z)=>{const w=openWind(x,y,time,env,z);return env?.lee?.length?root.SailingCloth.inLee(w,env.lee,x,y,z??2,time):w;};
   const injectedWater=root.TackFieldSamplers?.water;
-  const waveAt=injectedWater??analyticWaveAt;
-  const waveHeightAt=(x,y,time,env,depth)=>injectedWater
-    ?injectedWater(x,y,time,env,depth).height:analyticWaveAt(x,y,time,env,0,true);
+  const seaAt=injectedWater??analyticWaveAt;
+  // The sea with the waves and currents of the hulls on it (boat-water.js).
+  // `env.hullWater` reads them for one boat, and is absent where there are none.
+  const waveAt=(x,y,time,env,depth,...rest)=>{
+    const sea=seaAt(x,y,time,env,depth,...rest),hulls=env?.hullWater?.(x,y);
+    return hulls?root.SailingBoatWater.add(sea,hulls):sea;
+  };
+  const waveHeightAt=(x,y,time,env,depth)=>(injectedWater
+    ?injectedWater(x,y,time,env,depth).height:analyticWaveAt(x,y,time,env,0,true))+(env?.hullWater?.(x,y)?.height??0);
+  function withHulls(water,hulls){
+    if(!water||!(hulls.water.crest>0||hulls.water.streams.some(c=>c.live)))return water;
+    const {add}=root.SailingBoatWater;
+    const wet=(sample,x,y)=>{const w=hulls(x,y);return w?add(sample,w):sample;};
+    const height=(x,y,t,field)=>water.height(x,y,t,field)+(hulls(x,y)?.height??0);
+    return {
+      crest:water.crest+hulls.water.crest,
+      cell:(x,y,t,field,depth)=>wet(water.cell(x,y,t,field,depth),x,y),
+      sample:(x,y,t,field,depth)=>wet(water.sample(x,y,t,field,depth),x,y),
+      height,
+      dry:(x,y,t,field,z)=>{const w=hulls(x,y);return w?height(x,y,t,field)<=z:water.dry(x,y,t,field,z);}
+    };
+  }
   const waveBands=new WeakMap(),openWater={v:1,dx:0,dy:0},openPath={v:0,dx:0,dy:0};
   // How far the second-order part of a sea is bent, and which wave stands for it
   // over a bottom, is decided by the sea the wind is on its way to. Only the
@@ -689,6 +708,10 @@ const DEFAULT_ENV=Object.freeze({speed:5,direction:0,gusts:.20,waves:.35,autoBal
   let latest=null;
   function waterForInstant(time,env){
     if(injectedWater)return null;
+    const water=seaForInstant(time,env),hulls=env?.hullWater;
+    return hulls?withHulls(water,hulls):water;
+  }
+  function seaForInstant(time,env){
     const profile=env?.waveProfile,known=latest;
     if(known&&profile?.wind&&known.time===time&&known.profile===profile&&known.scale===env.waveCurrent&&known.rate===env.waveCurrentRate
       &&known.component===env.waveComponent&&known.shelter===env.shelter)return known.water;

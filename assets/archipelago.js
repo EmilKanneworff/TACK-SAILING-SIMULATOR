@@ -72,6 +72,64 @@ const fromLatLon=(lat,lon)=>fromMetric((lon-origin.lon)*metresPerDegree.east,(la
 const mapBounds=box=>({minX:box.minX*horizontalScale,maxX:box.maxX*horizontalScale,
  minY:box.minY*horizontalScale,maxY:box.maxY*horizontalScale});
 const mapPoints=points=>points.map(([x,y])=>fromMetric(x,y));
+// Lyø and Avernakø are drawn larger than the quarter-scale map, so that their
+// towns in full size have an island round them. Each grows `s` times about its
+// harbour, which keeps its real outline: within r0 game metres of the harbour
+// nothing moves, beyond r1 the growth is the same all round, and past R the
+// water gives the room back until `end`, so that nothing further off moves.
+// Only the island and what stands on it grows. The marks, routes and courses
+// are where they were. Directions from the harbour never change.
+const growths=[
+ {id:'lyo',x:-1299.125,y:-1123.9,s:1.3,r0:70,r1:160,R:720,end:1356},
+ {id:'avernako',x:171.9,y:-1470.3,s:1.2,r0:70,r1:160,R:810,end:1262}
+];
+function radius(z,r){
+ if(r<=z.r0)return r;
+ if(r<z.R){const t=Math.min(1,(r-z.r0)/(z.r1-z.r0));return r*(1+(z.s-1)*t*t*(3-2*t));}
+ return r>=z.end?r:z.s*z.R+(r-z.R)*(z.end-z.s*z.R)/(z.end-z.R);
+}
+function shrunkRadius(z,d){
+ if(d<=z.r0)return d;
+ if(d>=z.end)return d;
+ if(d>=z.s*z.R)return z.R+(d-z.s*z.R)*(z.end-z.R)/(z.end-z.s*z.R);
+ if(d>=z.s*z.r1)return d/z.s;
+ let low=z.r0,high=z.r1;
+ for(let i=0;i<40;i++){const r=(low+high)/2;if(radius(z,r)<d)low=r;else high=r;}
+ return (low+high)/2;
+}
+function radial(z,x,y,change){
+ const dx=x-z.x,dy=y-z.y,d=Math.sqrt(dx*dx+dy*dy),k=d?change(z,d)/d:1;
+ return k===1?{x,y}:{x:z.x+dx*k,y:z.y+dy*k};
+}
+// Is the place on this outline, or within `margin` of it?
+function onLand(shape,x,y,margin){
+ const {points,box}=shape;
+ if(x<box[0]-margin||x>box[1]+margin||y<box[2]-margin||y>box[3]+margin)return false;
+ let inside=false;
+ for(let i=0,j=points.length-1;i<points.length;j=i++){
+  const a=points[i],b=points[j],dx=b.x-a.x,dy=b.y-a.y,t=Math.max(0,Math.min(1,((x-a.x)*dx+(y-a.y)*dy)/(dx*dx+dy*dy||1)));
+  if((x-a.x-t*dx)**2+(y-a.y-t*dy)**2<margin*margin)return true;
+  if(a.y>y!==b.y>y&&x<a.x+(y-a.y)/dy*dx)inside=!inside;
+ }
+ return inside;
+}
+const shapeOf=points=>{const xs=points.map(p=>p.x),ys=points.map(p=>p.y);return {points,box:[Math.min(...xs),Math.max(...xs),Math.min(...ys),Math.max(...ys)]};};
+// The islands as they lie on the quarter-scale map, and as they have grown.
+for(const z of growths){
+ z.before=shapeOf(lands.find(l=>l.id===z.id).points.map(([x,y])=>fromMetric(x,y)));
+ z.after=shapeOf(z.before.points.flatMap((a,i)=>{
+  const b=z.before.points[(i+1)%z.before.points.length],n=Math.max(1,Math.ceil(Math.hypot(b.x-a.x,b.y-a.y)/25));
+  return Array.from({length:n},(_,k)=>radial(z,a.x+(b.x-a.x)*k/n,a.y+(b.y-a.y)*k/n,radius));
+ }));
+}
+// A place ashore on the old map, on the new one.
+const grown=(x,y)=>{const z=growths.find(z=>onLand(z.before,x,y,30));return z?radial(z,x,y,radius):{x,y};};
+// Where the ground under a place on the new map comes from, in metres.
+function terrainMetric(x,y){
+ const z=growths.find(z=>onLand(z.after,x,y,10)),p=z?radial(z,x,y,shrunkRadius):{x,y};
+ return toMetric(p.x,p.y);
+}
+const onGrown=points=>points.map(p=>grown(p.x,p.y));
 const harbours=zones.map(z=>({id:z.id,x:z.x*horizontalScale,y:z.y*horizontalScale,
  radius:z.inner,outer:z.outer*horizontalScale,deck:z.deck,depth:z.depth}));
 // The canal through Faaborg runs on under Kanalvej to the channel that comes in
@@ -109,10 +167,10 @@ function cutCanal(list){
 }
 const landsCut=cutCanal(lands);
 g.ArchipelagoData={
- version:'faaborg-harbours-1',quarterVersion:'faaborg-quarter-1',horizontalScale,origin,fromMetric,toMetric,fromLatLon,harbours,
- lands:landsCut.map(l=>({...l,points:mapPoints(l.points),chartCoast:l.chartCoast&&mapPoints(l.chartCoast),whole:l.whole&&{...l.whole,points:mapPoints(l.whole.points)}})),
- roads:roads.map(r=>({...r,points:mapPoints(r.points)})),
- landmarks:landmarks.map(mark=>({...mark,...fromMetric(mark.x,mark.y)})),
+ version:'faaborg-harbours-1',quarterVersion:'faaborg-quarter-1',horizontalScale,origin,growths,grown,terrainMetric,fromMetric,toMetric,fromLatLon,harbours,
+ lands:landsCut.map(l=>({...l,points:growths.find(z=>z.id===l.id)?.after.points??mapPoints(l.points),chartCoast:l.chartCoast&&mapPoints(l.chartCoast),whole:l.whole&&{...l.whole,points:mapPoints(l.whole.points)}})),
+ roads:roads.map(r=>({...r,points:onGrown(mapPoints(r.points))})),
+ landmarks:landmarks.map(mark=>{const p=fromMetric(mark.x,mark.y);return {...mark,...grown(p.x,p.y)};}),
  bounds:mapBounds(bounds),fieldBounds:mapBounds(fieldBounds),spawn:fromMetric(0,0),windTrial:fromMetric(-1150,-2273)
 };
 });

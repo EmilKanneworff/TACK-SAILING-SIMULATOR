@@ -1,0 +1,168 @@
+'use strict';
+
+const assert = require('node:assert/strict');
+const { test } = require('node:test');
+const sim = require('../assets/simulation/node').createSimulation();
+
+const { BoatWater, STEP } = sim.boatWater;
+const calm = { speed: 0, direction: 0, gusts: 0, waveHeight: 0, chop: 0, shelter: false, difficulty: 'easy' };
+const dt = sim.fixedDt, KNOT = .514444, G = 9.81;
+const boat = (id, at = {}) => sim.createBoat(id, { x: 0, y: -13000, theta: 0, vx: 0, vy: 0, ...at }, calm);
+const step = (s, water, throttle = 0) => sim.stepBoat(s, { steer: 0, trim: 0, crewPose: 2, helmHold: true, difficulty: 'easy', motor: { throttle } },
+  water ? { ...calm, boatWater: water } : calm, dt);
+
+// A field alone, centred on the origin.
+function field(depth = null) {
+  const water = new BoatWater({ depth });
+  water.centre(0, 0);
+  return water;
+}
+const run = (water, seconds) => { for (let i = 0; i < Math.round(seconds / STEP); i++) water.run(water.own, STEP); };
+// A packet of waves of one length that runs toward +x.
+function packet(water, length, centre, width = 10, depth = 60) {
+  const f = water.own, n = water.size, k = 2 * Math.PI / length, omega = Math.sqrt(G * k * Math.tanh(k * depth));
+  for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
+    const at = (i + water.i0) * water.cell, y = (j + water.j0) * water.cell;
+    const shape = (x2) => .1 * Math.exp(-(((x2 - centre) / width) ** 2) - ((y / 30) ** 2)) * Math.cos(k * (x2 - centre));
+    f.eta[j * n + i] = shape(at);
+    f.old[j * n + i] = .1 * Math.exp(-(((at + omega / k * STEP / 2 - centre) / width) ** 2) - ((y / 30) ** 2)) * Math.cos(k * (at - centre) + omega * STEP);
+  }
+  f.live = [0, 0, n - 1, n - 1];
+}
+const line = water => Array.from({ length: water.size }, (_, i) => water.own.eta[64 * water.size + i]);
+const crestNear = (values, water, x) => {
+  let best = null;
+  for (let i = 1; i < values.length - 1; i++) {
+    const at = (i + water.i0) * water.cell;
+    if (Math.abs(at - x) < 2 && (best === null || values[i] > values[best])) best = i;
+  }
+  const a = values[best - 1], b = values[best], c = values[best + 1];
+  return (best + water.i0 + .5 * (a - c) / (a - 2 * b + c)) * water.cell;
+};
+
+test('a wave of 4 m runs about 2.5 m/s and its energy half as fast', () => {
+  const water = field();
+  packet(water, 4, -15, 8);
+  let at = -15, t = 0;
+  while (t < 4 - 1e-9) { run(water, .2); t += .2; at = crestNear(line(water), water, at + .5); }
+  const speed = (at + 15) / t;
+  assert.ok(Math.abs(speed - 2.5) < .2, 'phase speed ' + speed);
+  const values = line(water);
+  let sum = 0, weight = 0;
+  values.forEach((h, i) => { sum += h * h * (i + water.i0) * water.cell; weight += h * h; });
+  const group = (sum / weight + 15) / t;
+  assert.ok(Math.abs(group - 1.25) < .3, 'group speed ' + group);
+});
+
+test('a long wave outruns a short one, and a shoal slows it', () => {
+  const speed = (length, depth = 60) => {
+    const water = field(() => depth);
+    packet(water, length, -10, 9, depth);
+    let at = -10, t = 0;
+    while (t < 2 - 1e-9) { run(water, .2); t += .2; at = crestNear(line(water), water, at + Math.sqrt(G * length / 6.28) * .2); }
+    return (at + 10) / t;
+  };
+  const short = speed(4), long = speed(10), shoal = speed(10, 1.4);
+  assert.ok(long > short * 1.4, `${long} ${short}`);
+  assert.ok(shoal < long * .92, `${shoal} ${long}`);
+});
+
+test('a lowered box displaces its mass of water and sends out rings', () => {
+  const water = field(), mass = 1000, volume = mass / 1025;
+  water.stamp(water.own, { x: 0, y: 0, theta: 0, length: 3, beam: 2, volume });
+  const pressed = water.own.press.reduce((a, b) => a + b, 0) * water.cell ** 2;
+  assert.ok(Math.abs(pressed - .75 * volume) < .01 * volume, 'pressed volume ' + pressed);
+  assert.equal(water.heightAt(12, 0), 0);
+  run(water, 4);
+  assert.ok(Math.abs(water.sample(water.own.eta, 12, 0)) > .001, 'a ring has reached 12 m');
+  run(water, 40);
+  // At rest the hollow under it is the box's own draught, and the rest is flat.
+  assert.ok(Math.abs(water.heightAt(0, 0)) < .02, 'rest under the box ' + water.heightAt(0, 0));
+});
+
+test('a quay sends the wave back and a beach does not', () => {
+  const back = depth => {
+    const water = field(depth);
+    packet(water, 6, -5, 6);
+    run(water, 20);
+    let most = 0;
+    for (let x = -2; x < 11; x += .75) most = Math.max(most, Math.abs(water.sample(water.own.eta, x, 0)));
+    return most;
+  };
+  const open = back(null), quay = back(x => x > 12 ? 0 : 4), beach = back(x => x > 12 ? 0 : x > -2 ? (12 - x) / 14 : 4);
+  assert.ok(quay > 1.6 * open && quay > .02, `quay ${quay} open ${open}`);
+  assert.ok(beach < quay * .4, `beach ${beach} quay ${quay}`);
+});
+
+test('calm water with no boat under way stays as it was', () => {
+  const water = new BoatWater(), a = boat('rib'), b = boat('rib');
+  for (let i = 0; i < 6 / dt; i++) { step(a, water); step(b, null); }
+  assert.ok(Math.hypot(a.x - b.x, a.y - b.y) < .05, 'she does not drift');
+  assert.ok(Math.abs(a.heave - b.heave) < .01 && Math.abs(a.pitch - b.pitch) < .004, 'and lies on her marks');
+  assert.ok(Math.abs(water.heightAt(25, -13000)) < .003);
+});
+
+// Brought to `knots`, and then the throttle is shut, at once or over some seconds.
+function stopping(knots, { water, gentle = 0, seconds = 12 }) {
+  const s = boat('rib', { vx: knots * KNOT }), field = water ? new BoatWater() : null;
+  let lever = sim.powerboat.leverFor(sim.profiles.get('rib'), knots > 8 ? 2400 : 1300);
+  for (let i = 0; i < 18 / dt; i++) {
+    lever = Math.max(.02, Math.min(1, lever + (knots - Math.hypot(s.vx, s.vy) / KNOT) * dt * .02));
+    step(s, field, lever);
+  }
+  const from = s.x, log = [];
+  for (let i = 1; i <= seconds / dt; i++) {
+    step(s, field, gentle ? Math.max(0, lever * (1 - i * dt / gentle)) : 0);
+    log.push({ v: Math.hypot(s.vx, s.vy), x: s.x - from, pitch: s.pitch, wave: field?.feel(s.x - 4.5, s.y, true)?.height ?? 0 });
+  }
+  return log;
+}
+
+test('after a hard stop her own wake catches up, presses her bow down and pushes her on', () => {
+  const still = stopping(10, { water: false }), wet = stopping(10, { water: true });
+  let dip = 0, lift = 0;
+  wet.forEach((p, i) => { dip = Math.max(dip, still[i].pitch - p.pitch); lift = Math.max(lift, p.wave); });
+  assert.ok(lift > .03, 'the wave under the stern ' + lift);
+  assert.ok(dip * 180 / Math.PI > .5, 'bow down by ' + dip * 180 / Math.PI + ' degrees');
+  assert.ok(wet.at(-1).x - still.at(-1).x > .5, 'carried on by ' + (wet.at(-1).x - still.at(-1).x));
+});
+
+test('a gentle stop feels much less of it', () => {
+  const push = gentle => stopping(10, { water: true, gentle }).at(-1).x - stopping(10, { water: false, gentle }).at(-1).x;
+  assert.ok(Math.abs(push(14)) < push(0) * .7);
+});
+
+test('a moored boat lies still until the passing ferry\'s waves reach it', () => {
+  const water = new BoatWater(), moored = boat('rib'), ferry = boat('ferry', { x: -35, y: -12980, vx: 4 });
+  water.main = moored;
+  water.peers = [ferry];
+  const rest = { heave: null }, seen = [];
+  for (let i = 0; i < 24 / dt; i++) {
+    step(ferry, null, .9);
+    ferry.time = moored.time + dt;
+    step(moored, water);
+    if (i === Math.round(1 / dt)) rest.heave = moored.heave;
+    if (i > 1 / dt) seen.push({ t: i * dt, x: ferry.x, move: Math.abs(moored.heave - rest.heave) });
+  }
+  const first = seen.find(p => p.move > .015);
+  assert.ok(first, 'she rocks');
+  assert.ok(first.x > -18, 'not before the ferry is near: ferry at x ' + first.x);
+  assert.ok(Math.max(...seen.filter(p => p.t > 16).map(p => p.move)) > .005, 'and goes on for a while');
+});
+
+test('a heavy hull of the same length raises a bigger wave than a light one', () => {
+  const height = volume => {
+    const water = field();
+    water.memory = 0;
+    for (let i = 0; i < 6 / STEP; i++) {
+      const f = water.own;
+      f.press.fill(0); f.pressed = null;
+      water.stamp(f, { x: -20 + i * STEP * 3, y: 0, theta: 0, length: 7, beam: 2.4, volume });
+      water.run(f, STEP);
+    }
+    let most = 0;
+    for (let y = 5; y < 20; y += .75) for (let x = -25; x < 0; x += .75) most = Math.max(most, Math.abs(water.heightAt(x, y)));
+    return most;
+  };
+  assert.ok(height(2) > 2.5 * height(.5));
+});

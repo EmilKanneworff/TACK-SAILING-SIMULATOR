@@ -497,7 +497,7 @@ test('a room sends the scratches along, so the others see them too', () => {
   const room = new RoomSimulation(roomWeather({ speed: 0, waveHeight: 0, chop: 0, gusts: 0 }, { windSeed: 2647 }));
   const players = new Map(['a', 'b'].map(id => [id, { id, boat: 'yacht', name: id, ws: true, lastSeq: 0, control: neutral({ steer: 0, trim: 0, crewPose: 1 }), inputAt: 0 }]));
   room.start(players);
-  const spawn = { x: -1500, y: -1800, theta: Math.PI / 2 };
+  const spawn = { x: -1500, y: -2420, theta: Math.PI / 2 };
   room.spawn(players.get('a'), { ...spawn, vx: 1 }); room.spawn(players.get('b'), { ...spawn, x: spawn.x + 4.3 });
   for (let i = 1; i < 60; i++) room.step(players, i * Sim.fixedDt * 1000);
   const { a, b } = JSON.parse(JSON.stringify(room.packet())).boats;
