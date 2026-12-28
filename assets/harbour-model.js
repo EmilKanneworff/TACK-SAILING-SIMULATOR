@@ -12,8 +12,9 @@
  const WALLS=['#d9b562','#e6d9b4','#eae7dc','#cf9d90','#a5604d','#87473c','#54443b','#a9aaa3','#3f3b38','#cfa368','#6f8465','#7a5142','#d8c6a0','#ece3cb','#c67a3c'];
  const TIMBER=new Set([5,6,8,10,11,14]);
  // Roofs: 0 pantiles, 1 slate, 2 flat, 3 grey sheet, 4 thatch, 5 black seam,
- // 6 black glazed tiles. Ten more means a half-hipped roof.
- const ROOFS=['#bd6c4c','#4b4d50','#74746f','#8d9291','#8f8068','#3a3c3f','#35383b'];
+ // 6 black glazed tiles, 7 brown tiles, 8 orange tiles. Ten more means a
+ // half-hipped roof, twenty more a roof hipped down to the eaves.
+ const ROOFS=['#bd6c4c','#4b4d50','#74746f','#8d9291','#8f8068','#3a3c3f','#35383b','#7d5c4b','#cf7a4c'];
  const TILES=['#c07350','#ad6248','#99604a','#c97f58','#b26a4e','#a0664f','#c97450'];
  const CELL={plain:0,window:1,door:2,hatch:3,tiles:4,boards:5,slate:6,stone:7,brick:8,brickwindow:9,frame:10,framewindow:11,boardwindow:12,gate:13,thatch:14,deck:15,
   concrete:16,rubble:17,skylight:19,shop:20,twin:21,pair:22,seam:23,brickdoor:24,lantern:25,clad:26,painted:27};
@@ -212,13 +213,17 @@
   197793752:{ridge:4,trim:1},379797132:{ridge:3.9,gates:1},379797135:{ridge:3.3},
   197777814:{ridge:8,dormers:2,chimneys:1,tone:'#cf7a4c'},197777818:{ridge:7.5,chimneys:2},197777812:{ridge:7.5,chimneys:1},1264103384:{ridge:7.2,chimneys:1},
   197777826:{ridge:7.5,chimneys:1},446068769:{ridge:7.8,dormers:2,chimneys:1,tone:'#c97048'},197777822:{ridge:7,chimneys:1},197777810:{ridge:7.4,chimneys:1},197777816:{ridge:7,chimneys:1},
+  // Svendborgvej: dormers as seen from the air.
+  495211037:{dormers:4},586254592:{dormers:1},586255638:{dormers:2},586255741:{dormers:2},586256926:{dormers:1,chimneys:1},
+  586258281:{dormers:1},586259600:{dormers:1},586256949:{dormers:1},173582024:{dormers:2},173589566:{dormers:1},173466777:{dormers:1},173467350:{dormers:3},
+  131251982:{dormers:0},
   // Bjørnø
   195733089:{ridge:7.8,dormers:1,chimneys:1},195733064:{ridge:7.6,dormers:2,chimneys:1},195733095:{ridge:7.4,chimneys:1},1155021568:{ridge:5.8}
  };
  // One wing with gables, or a flat roof for modern buildings. Main shapes go
  // to `out`, dormers and other small parts to `extra`.
  function wing(out,extra,x,y,w,d,angle,eaves,base,floor,wall,code,seed,traits,main){
-  const roof=code%10,hipped=code>=10;
+  const roof=code%10,hipped=code>=10,full=code>=20;
   // Ridges follow the long side; in the street fronts they follow the street.
   if(d>w&&!traits.street){[w,d]=[d,w];angle+=PI/2;}
   const c=Math.cos(angle),s=Math.sin(angle),at=(u,v,h)=>[x+u*c-v*s,h,-(y+u*s+v*c)];
@@ -249,12 +254,12 @@
    for(const u of [-a,a])out.box(x+u*c,top-.1,-(y+u*s),.22,.42,d+.2,angle,'#d2d0c8');
    return;
   }
-  const pitch=roof===4?.5:roof===0||roof===6?.43+.1*hash(seed+6):roof===3||roof===5?.26:.34;
+  const pitch=roof===4?.5:roof===0||roof>=6?.43+.1*hash(seed+6):roof===3||roof===5?.26:.34;
   const rise=traits.ridge?(traits.ridge-eaves)*Math.min(1,d/main):Math.min(d*pitch,d>14?4.4:5.4),over=roof===4?.5:.3,drop=over*rise/b;
-  const tone=traits.tone||(roof?ROOFS[roof]:TILES[Math.floor(hash(seed)*TILES.length)]),skin=[CELL.tiles,CELL.slate,0,CELL.seam,CELL.thatch,CELL.seam,CELL.tiles][roof];
+  const tone=traits.tone||(roof?ROOFS[roof]:TILES[Math.floor(hash(seed)*TILES.length)]),skin=[CELL.tiles,CELL.slate,0,CELL.seam,CELL.thatch,CELL.seam,CELL.tiles,CELL.tiles,CELL.tiles][roof];
   // A half-hipped roof cuts the top off each gable and slopes back from it.
-  const hip=hipped?Math.min(w*.22,b*.8):0,cut=b*.5,under=top+rise*.5;
-  for(const e of [-1,1]){
+  const hip=hipped?full?Math.min(a*.95,b):Math.min(w*.22,b*.8):0,cut=full?b+over:b*.5,under=top+rise*.5;
+  if(!full)for(const e of [-1,1]){
    if(!hip){out.face([at(e*a,-e*b,top),at(e*a,e*b,top),at(e*a,0,top+rise)],color,plain,null,shade);continue;}
    out.face([at(e*a,-e*b,top),at(e*a,e*b,top),at(e*a,e*cut,under),at(e*a,-e*cut,under)],color,plain,null,shade);
   }
@@ -298,7 +303,7 @@
    const cover=(p,q)=>at(u+p*e,e*q,high+.06);extra.face([cover(r+.12,front+.15),cover(-r-.12,front+.15),cover(-r-.12,back),cover(r+.12,back)],tone,skin,null,slope);
   }
   // Roof windows on some of the other tiled roofs.
-  if(!traits.ridge&&(roof<2||roof===6)&&!dormers&&w>9&&hash(seed+13)<.5)for(const e of [-1,1]){
+  if(!traits.ridge&&(roof<2||roof>=6)&&!dormers&&w>9&&hash(seed+13)<.5)for(const e of [-1,1]){
    const u=(hash(seed+14+e)-.5)*w*.6,k=e*.4;extra.face([roofAt(u+k,e*b*.62,.05),roofAt(u-k,e*b*.62,.05),roofAt(u-k,e*b*.38,.05),roofAt(u+k,e*b*.38,.05)],'#ffffff',CELL.skylight);
   }
  }
