@@ -97,6 +97,16 @@ class SailingFilm{
         if(view==1)gl_FragColor=vec4(vec3(textureLod(corner,at,0.).x),1.);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
+        // A northern grade on the finished picture: cool shade and water, warm
+        // sunlight, land that is not neon, whites with room left in them and
+        // no shadow entirely black.
+        if(view==0){
+          vec3 g=gl_FragColor.rgb;float light=dot(g,vec3(.2126,.7152,.0722));
+          g*=mix(vec3(.955,1.,1.045),vec3(1.035,1.005,.958),smoothstep(.22,.72,light));
+          float green=max(0.,g.g-max(g.r,g.b));g.g-=green*.22;g.r+=green*.06;
+          g=mix(g,.88+(g-.88)*.62,step(.88,g));
+          gl_FragColor.rgb=g*.978+vec3(.014,.017,.022);
+        }
       }`,true);
   }
   fit(){
