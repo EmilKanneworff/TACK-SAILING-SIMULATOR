@@ -216,6 +216,6 @@ test('a hard stop from speed sets her down smoothly', () => {
 });
 
 test('the stronger settings are off unless asked for',()=>{
- const {TUNE}=createSimulation().boatWater;
+ const {TUNE}=sim.boatWater;
  assert.deepEqual({...TUNE},{past:1,catch:0});
 });
