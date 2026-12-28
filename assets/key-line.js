@@ -33,6 +33,8 @@
       if(this.gear.tools('harbour').length&&!keys.some(([key])=>key==='H'))keys.push(['H','Havn']);
       return keys;
     }
+    // The letters whose dial opens a card or a group of tools.
+    opens(){return new Set((this.gear.layout?.dials.views||[]).filter(v=>v.item.key&&(v.item.group||v.item.card||v.item.menu)).map(v=>v.item.key));}
     arrows(){const c=this.gear.context(),motor=c.model.kind==='motor'||c.command.engine!=null;return [['← →','Ror'],['↑ ↓',motor?'Gas':'Skøde']];}
     all(){return [...this.arrows(),...(this.gear.context().model.kind==='motor'?[]:[['0','Midt']]),...this.own(),['C','Kamera'],['Mellemrum','Pause'],['V','Vejr'],['B','Båd'],['?','Hjælp'],['Esc','Bjælke']];}
     // What is open just now, with its own keys, or null. An open card comes
@@ -79,7 +81,8 @@
       if(now){this.root.replaceChildren(make('b','key-title',now.title),...all.map(k=>this.pressable(k)),chip(now.back,'back'));return;}
       if(this.mode==='c'&&this.open){this.writeRow(all);return;}
       if(this.mode==='a'){this.root.replaceChildren(...all.map(k=>chip(k)));return;}
-      const used=['← →','↑ ↓','M','H','C','Esc'],few=all.filter(k=>used.includes(k[0]));
+      // A key that opens more always stands on the short line (owner, 28 Dec).
+      const used=['← →','↑ ↓','M','H','C','Esc'],opens=this.opens(),few=all.filter(k=>used.includes(k[0])||opens.has(k[0]));
       this.root.replaceChildren(...few.map(k=>chip(k)),this.toggle('Alle taster'));
     }
     // The button that lays the whole row out, or folds it again.
