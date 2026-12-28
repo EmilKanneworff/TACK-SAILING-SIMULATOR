@@ -15,7 +15,7 @@ const point=([x,y])=>({x,y}),east=data.fyn.east.map(point),west=data.fyn.west.ma
 function wider(land){
  const points=[land.points[0],...east,...west,...land.points.slice(3)],added=points.length-land.points.length;
  const move=list=>list?.map(([from,to,...rest])=>[from+(from>2?added:0),to+(to>2?added:0),...rest]);
- return {points,quays:move(land.quays),banks:move(land.banks)};
+ return {points,added,quays:move(land.quays),banks:move(land.banks)};
 }
 const at=map.lands.findIndex(l=>l.id==='fyn');
 if(at>=0){
@@ -24,7 +24,8 @@ if(at>=0){
  const shared={points:all.points,quays:all.quays,open:whole.open?.map(([a,b])=>[a+(a>2?all.points.length-whole.points.length:0),b+(b>2?all.points.length-whole.points.length:0)])};
  // The stones along Fyn's shore are laid out by its outline, so they keep the old one.
  const stones={points:whole.points};
- map.lands[at]={...fyn,points:out.points,quays:out.quays,banks:out.banks,chartCoast:chart,whole:fyn.whole&&shared,stones};
+ // `added` says how far the old corners have moved along the list.
+ map.lands[at]={...fyn,points:out.points,added:out.added,quays:out.quays,banks:out.banks,chartCoast:chart,whole:fyn.whole&&shared,stones};
  const quarter=map.lands.find(l=>l.id==='faaborg-havnekvarter');
  if(quarter){quarter.whole=map.lands[at].whole;quarter.stones=stones;}
 }

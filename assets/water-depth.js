@@ -23,6 +23,8 @@
     if(baked?.length===width*rows*4)return (grid=baked);
     if(root.TackArchipelagoFields)throw Error('Produktionsbuildets dybdegitter har forkerte dimensioner.');
     grid=new Uint8Array(width*rows*4);
+    // Rows of the outer sea are narrower than the texture; the rest stays flat.
+    for(let k=3;k<grid.length;k+=4)grid[k]=255;
     const put=(k,d,blend)=>{
       const value=Math.round(65535*((1-blend)+blend*Math.max(0,Math.min(1,(d-minDepth)/span))));
       grid[k*4]=value>>8;grid[k*4+1]=value&255;grid[k*4+3]=255;

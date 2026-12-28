@@ -189,7 +189,7 @@ test('the cached heave search returns the same equilibrium as full water samplin
 
 test('the release depth and terrain grids preserve every computed sample', async () => {
   const { packed, loader } = bakeFields();
-  const modules = [require('../assets/archipelago'), require('../assets/sea-chart'), require('../assets/sea-depth-data'), require('../assets/archipelago-relief'),
+  const modules = [require('../assets/archipelago'), require('../assets/sea-chart'), require('../assets/sea-depth-data'), require('../assets/archipelago-relief'), require('../assets/outer-map-data'), require('../assets/outer-map'),
     require('../assets/simulation/terrain'), require('../assets/water-depth'), require('../assets/land-cover-data'),
     require('../assets/land-cover'), require('../assets/wind-field')];
   const world = { URL, DecompressionStream, Response, performance, self: { location: { href: 'http://localhost/assets/live-worker.js' } },

@@ -241,9 +241,12 @@ function bedDepth(x,y,depth,distance){
 }
 function sample(x,y,bare){
  let best={distance:900,height:-90,island:null};
+ // A land farther off than the nearest shore found, and past the beach's own
+ // profile, changes nothing. By a harbour's quays every land is asked.
+ const plain=!harbourAt(x,y);
  for(const i of ISLANDS){
-  const bx=Math.max(i.minX-x,0,x-i.maxX),by=Math.max(i.minY-y,0,y-i.maxY);
-  if(Math.hypot(bx,by)>Math.max(800,Math.abs(best.distance)))continue;
+  const bx=Math.max(i.minX-x,0,x-i.maxX),by=Math.max(i.minY-y,0,y-i.maxY),off=Math.hypot(bx,by);
+  if(off>Math.max(800,Math.abs(best.distance))||plain&&off>Math.max(36,best.distance))continue;
   const p=islandSample(i,x,y);if(p.height>best.height)best.height=p.height;if(p.distance<best.distance){best.distance=p.distance;best.island=p.island;}
  }
  if(SURVEY&&best.height<0&&best.distance>0)best.height=-bedDepth(x,y,-best.height,best.distance);

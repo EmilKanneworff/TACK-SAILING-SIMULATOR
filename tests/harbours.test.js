@@ -201,6 +201,8 @@ test('Lyø and Avernakø grow about their harbours in their real shape and leave
 
 test('the villages stand with houses in full size on their own shore',()=>{
   require('../assets/island-towns')(globalThis);
+  // Beside the sea that came later, what stood out in it is left out.
+  globalThis.SailingWorld??=W;require('../assets/outer-towns')(globalThis);
   for(const id of ['lyo-by','avernako-by','bjorno-by','svendborgvej-1'])assert.ok(IslandTowns.some(t=>t.id===id),id);
   for(const town of IslandTowns){
     // The villages on the two grown islands are whole; elsewhere there are only
