@@ -14,20 +14,22 @@ const LOOK={
  mahogni:{shift:.0012,roll:.0032,kick:.012,order:.5,idle:650,fast:2500,lumpy:.6},
  ferry:{shift:.0035,roll:.0012,kick:.007,order:.75,idle:650,fast:1800}
 };
+// The owner asked for 15 % less than first shown (28 Dec).
+const SHAKE=.85;
 const now={x:0,y:0,z:0,roll:0,pitch:0};
 // The tremble at these revs. It is strongest at idle and a third as much under way.
 function buzz(look,time,rpm,i=0){
  const level=rpm>200?1-.65*smooth(look.idle*1.3,look.fast,rpm):0,f=clamp(rpm/60*look.order,4,23)*TAU,p=time*f*(i?1.031:1)+i*2.1;
  // An uneven idle: every other beat a little weaker, as a big V8 rocks.
  const uneven=1+(look.lumpy||0)*Math.sin(p*.5+1.3*Math.sin(time*2.3+i));
- const a=level*uneven,s=Math.sin(p),c=Math.sin(p*1.37+1.1);
+ const a=SHAKE*level*uneven,s=Math.sin(p),c=Math.sin(p*1.37+1.1);
  now.x=a*look.shift*.5*c;now.y=a*look.shift*s;now.z=a*look.shift*.7*Math.sin(p*.93+2.4);
  now.roll=a*look.roll*s;now.pitch=a*look.roll*.45*c;return now;
 }
 // 0 to about ±1: the swing after a gear has bitten, dead within a second.
 function swing(kick){
  if(!kick||kick.age>1)return 0;
- return clamp(kick.way,-1.8,1.8)*Math.exp(-kick.age/.17)*Math.sin(TAU*4.2*kick.age)/.72;
+ return .85*clamp(kick.way,-1.8,1.8)*Math.exp(-kick.age/.17)*Math.sin(TAU*4.2*kick.age)/.72;
 }
 // An outboard or a drive leg: `engine` has a `tilt` group on its hinge and a
 // `steer` group below it. Ahead, the propeller pulls the leg forward.

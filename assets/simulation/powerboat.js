@@ -45,7 +45,8 @@ function create(count=2){
  * dv is the change of speed in m/s and dw of pitch rate in rad/s that the whole
  * pulse would give a free boat. The water takes some of it at once. A new boat
  * with a gearbox joins with a line here. */
-const JOLT=.10,KICKS={rib:{dv:.14,dw:.15},gummi:{dv:.20,dw:.27},mahogni:{dv:.13,dw:.14},ferry:{dv:.04,dw:.03},other:{dv:.13,dw:.13}};
+// The owner asked for the jolt 15 % softer than first shown (28 Dec): GENTLER scales it all.
+const JOLT=.10,GENTLER=.85,KICKS={rib:{dv:.14*GENTLER,dw:.15*GENTLER},gummi:{dv:.20*GENTLER,dw:.27*GENTLER},mahogni:{dv:.13*GENTLER,dw:.14*GENTLER},ferry:{dv:.04*GENTLER,dw:.03*GENTLER},other:{dv:.13*GENTLER,dw:.13*GENTLER}};
 // kick() is the one place a gear change is felt. It is called in the step where
 // s.motor.engines[i].gear changes (ferry: the sign of s.motor.throttle), the
 // same change the clunk is heard on. `way` is 1 for a bite ahead, -1 astern,
