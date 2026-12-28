@@ -22,8 +22,9 @@ const KINDS={
  mahogni:{gear:1.40,push:8000,rush:.55,low:[200,1100],gurgle:1.0,chop:.8,spit:.10,splash:1.1,clunk:['stern',1.8,1],back:.9},
  gummi:{gear:2.08,push:900,rush:.40,low:[320,1700],gurgle:.55,chop:.6,spit:.05,splash:.55,clunk:['metal',3,1.3],back:.7,slosh:.8},
  jetski:{gear:1,push:6000,rush:.58,low:[340,1500],gurgle:.45,chop:.55,spit:.05,splash:.7},
- speedboat:{gear:1.50,push:4500,rush:.58,low:[280,2800],gurgle:.42,chop:.85,spit:0,splash:.9,clunk:['metal',2.6,1],back:1},
- minijet:{gear:1,push:2500,rush:.48,low:[420,3600],gurgle:.40,chop:.5,spit:.03,splash:.45},
+ // The Daycruiser's sterndrive shifts like the Mahogni's: a dog clutch down in the leg.
+ speedboat:{gear:1.50,push:4500,rush:.58,low:[240,1400],gurgle:.42,chop:.85,spit:0,splash:.9,clunk:['stern',1.6,1],back:.9},
+ minijet:{gear:1,push:2500,rush:.48,low:[340,1400],gurgle:.40,chop:.5,spit:.03,splash:.45},
  ferry:{gear:4.96,push:15900,rush:.95,low:[120,620],gurgle:0,chop:1,spit:0,splash:1.6,clunk:['deep',1.7,.72],back:.8},
  sail:{gear:2.55,push:3200,rush:.30,low:[170,900],gurgle:.60,chop:.6,spit:.34,splash:.8,clunk:['deep',1.7,1.3],back:.7,slosh:.8}
 };

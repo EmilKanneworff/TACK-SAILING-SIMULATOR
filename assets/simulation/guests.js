@@ -29,8 +29,12 @@
   // in grown-ups: the bow wave's hold on her, the pull on her stern and the drag
   // of the tubes. The hump was fitted to one aboard, and without this a second
   // person held her at five knots, where a real one still gets up and runs.
-  gummi:{max:3,seats:[seat(-.62,.253,-.14,0,-.02),seat(.32,.27,.16,0,-.02),seat(.32,.27,-.28,0,-.02)],dog:seat(.98,-.02,0),
-   relief:[{hump:2.2,squat:.3,tubeDrag:1},{hump:.6,squat:.03,tubeDrag:.85},{hump:.25,squat:0,tubeDrag:.45},{hump:.15,squat:0,tubeDrag:.2}]},
+  gummi:{max:3,seats:[seat(-.62,.253,0,0,-.02),seat(.32,.27,.22,0,-.02),seat(.32,.27,-.22,0,-.02)],dog:seat(.98,-.02,0),
+   // They shuffle a little to hold her level, until someone is moved by hand.
+   trimmed:true,
+   // On the side tubes facing in, and right aft beside the man at the tiller.
+   spots:[seat(-.14,.357,.56,-1,-.02),seat(-.14,.357,-.56,1,-.02),seat(-.98,.357,-.56,1,-.02)],
+   relief:[{hump:2.2,squat:.3,tubeDrag:1},{hump:.6,squat:.03,tubeDrag:.85},{hump:.35,squat:.01,tubeDrag:.5},{hump:.27,squat:.014,tubeDrag:.23}]},
   rib:{max:8,seats:[...pair(-2.62,.49,.40,.19),...pair(.98,.645,.38,.19),...pair(1.86,.645,.33,.19),...pair(2.58,.645,.27,.19)],dog:seat(3.15,0.601,0)},
   mahogni:{max:5,seats:[seat(.06,.35,.46,0,.012),seat(-.84,.27,-.55,0,.012),seat(-.84,.27,.55,0,.012),seat(-.84,.27,0,0,.012),
    seat(-2.05,.93,0,0,.93,{long:true})],dog:seat(-.34,-.05,0)},
@@ -44,12 +48,15 @@
   dinghy:{max:3,seats:[seat(-.12,.68,-.85,-1),seat(-.12,.68,.85,1),seat(-4.46,.68,0)],dog:seat(2.5,.68,0)},
   longship:{max:10,seats:[-2.6,2.6,-4,4,-5.4,5.4,-6.8,6.8,-8.2,8.2].map(x=>seat(x,.27,0)),dog:seat(9.5,.27,0,2)}
  };
+ // Where one of them can be moved to by hand: the usual places, and `spots`.
+ // They are fixed, so nobody ends up through a tube or through another.
+ const spots=id=>{const b=BOATS[id];return b?b.all??=[...b.seats,b.dog,...b.spots??[]]:[];};
  const NONE=Object.freeze([0,0,0,0,0]);
  const max=id=>BOATS[id]?.max??0;
  // How many of each kind, cut to what the boat has room for.
  function counts(id,key){
   if(!key)return NONE;
-  let left=max(id);const given=String(key).split(',');
+  let left=max(id);const given=String(key).split('@')[0].split(',');
   return KINDS.map((_,i)=>{const n=Math.max(0,Math.min(left,Math.floor(+given[i])||0));left-=n;return n;});
  }
  const keyOf=list=>list.some(n=>n>0)?list.join(','):'';
@@ -57,9 +64,19 @@
  // Who sits where.
  function places(id,key){
   const boat=BOATS[id],list=counts(id,key);if(!boat||!total(list))return [];
-  const free=[...boat.seats],out=[];let dog=boat.dog;
-  KINDS.forEach((kind,i)=>{for(let n=0;n<list[i];n++){let at;if(kind.id==='hund'&&dog){at=dog;dog=null;}else at=free.shift()??dog;out.push({kind,seat:at});}});
-  return out;
+  // After an @ follow the places they have been moved to, one for each.
+  const all=spots(id),moved=String(key).split('@')[1]?.split('.')??[],used=new Set(),who=KINDS.flatMap((kind,i)=>Array(list[i]).fill(kind));
+  const taken=who.map((_,n)=>{const at=moved[n]?all[+moved[n]]:undefined;if(!at||used.has(at))return null;used.add(at);return at;});
+  return who.map((kind,n)=>{
+   let at=taken[n];
+   if(!at){at=kind.id==='hund'&&!used.has(boat.dog)?boat.dog:[...boat.seats,boat.dog,...all].find(q=>!used.has(q));used.add(at);}
+   return {kind,seat:at,spot:all.indexOf(at)};
+  });
+ }
+ // The key after number n has been moved to a free spot.
+ function move(id,key,n,spot){
+  const now=places(id,key);if(!now[n]||!spots(id)[spot]||now.some(p=>p.spot===spot))return key;
+  return keyOf(counts(id,key))+'@'+now.map((p,i)=>i===n?spot:p.spot).join('.');
  }
  // The bottom's figures between the steps of a relief table.
  function eased(table,adults){
@@ -68,20 +85,22 @@
   return out;
  }
  // In the water they are no weight on her: capsized, and until she is up again.
- const aboard=s=>s&&!s.capsized&&!s.recovering?s.guests:undefined;
+ const aboard=s=>s&&!s.capsized&&!s.recovering&&s.guests?s.seats?s.guests+'@'+s.seats:s.guests:undefined;
  // The same hull with their weight where they sit.
  const made=new WeakMap();
  function load(config,key){
   const id=config.id,list=counts(id,key);if(!total(list))return config;
   let own=made.get(config);if(!own)made.set(config,own=new Map());
-  const name=list.join(',');let c=own.get(name);if(c)return c;
+  const by=String(key).split('@')[1],name=list.join(',')+(by?'@'+by:'');let c=own.get(name);if(c)return c;
   const add=places(id,name).map(({kind,seat})=>({mass:kind.mass,x:seat.x,y:seat.y+kind.up,z:seat.mz??seat.z}));
   const extra=add.reduce((sum,m)=>sum+m.mass,0),inertia={...config.originInertia};
+  // Left to themselves they sit so that she floats level.
+  if(BOATS[id].trimmed&&!by){const off=add.reduce((sum,m)=>sum+m.mass*m.z,0)/extra;for(const m of add)m.z-=off;}
   for(const m of add)root.SailingBoats.addPointInertia(inertia,m,m.mass);
-  c={...config,mass:config.mass+extra,hullRigMass:config.hullRigMass+extra,massPoints:[...config.massPoints,...add],
+  c={...config,guestMass:extra,mass:config.mass+extra,hullRigMass:config.hullRigMass+extra,massPoints:[...config.massPoints,...add],
    originInertia:inertia,rollInertia:inertia.roll,pitchInertia:inertia.pitch,yawInertia:inertia.yaw};
   const relief=BOATS[id].relief;if(relief)c.bottom={...config.bottom,...eased(relief,extra/80)};
   own.set(name,c);return c;
  }
- root.TackGuests={KINDS,BOATS,max,counts,keyOf,total,places,aboard,load};
+ root.TackGuests={KINDS,BOATS,max,spots,counts,keyOf,total,places,move,aboard,load};
 });
