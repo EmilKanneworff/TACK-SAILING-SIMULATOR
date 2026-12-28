@@ -5307,7 +5307,7 @@ class SailingScene {
     const n=Math.floor(wanted+(this.sheetRemainder||0)),sin=Math.sin(s.theta),cos=Math.cos(s.theta),wind=s.wind||{vx:0,vy:0};
     this.sheetRemainder=wanted+(this.sheetRemainder||0)-n;
     for(let i=0;i<n;i++){
-      const a=this.sprayRandom(),b=this.sprayRandom(),c=this.sprayRandom(),mist=b<.45*this.sprayFineness();
+      const a=this.sprayRandom(),b=this.sprayRandom(),c=this.sprayRandom(),mist=this.model.kind!=='dinghy'&&b<.45;
       const out=side*(.5+2.1*drive*a)*Math.sqrt(scale),shift=(c-.5)*along;
       const p=this.newDrop();
       // Spread one burst over the time since the last, or it lands in stripes.
@@ -5524,6 +5524,8 @@ class SailingScene {
   }
   updateSprayGeometry(s,env){
     const time=s.time,sea=this.hullWater;
+    // Off a dinghy the drops are fine: at full size they read as white balls.
+    const bead=this.model.kind==='dinghy'?.5:1;
     const g=this.foamPoints.geometry,pp=g.attributes.position.array,op=g.attributes.opacity.array,ss=g.attributes.size.array,sd=g.attributes.seed.array;
     const lifetime=1.15,budget=this.quality==='low'?300:g.attributes.position.count;
     let visible=0;
@@ -5561,8 +5563,8 @@ class SailingScene {
       }
       pp[visible*3]=x;pp[visible*3+1]=z;pp[visible*3+2]=-y;
       if(Math.abs(x-eye.x)<reach&&Math.abs(y+eye.z)<reach&&Math.abs(z-eye.y)<reach)near++;
-      const left=Math.max(0,1-age/life);op[visible]=p.alpha*left*Math.sqrt(left)*(1.04-.04*left);
-      ss[visible]=p.size+age*p.grow;sd[visible]=p.seed;
+      const left=Math.max(0,1-age/life);op[visible]=p.alpha*left*Math.sqrt(left)*(1.04-.04*left)*(bead<1?.75:1);
+      ss[visible]=(p.size+age*p.grow)*bead;sd[visible]=p.seed;
       this.spray[visible++]=p;
     }
     this.spray.length=visible;this.sprayNear=near;
@@ -5571,13 +5573,10 @@ class SailingScene {
       a.clearUpdateRanges();a.addUpdateRange(0,visible*a.itemSize);a.needsUpdate=true;
     }
   }
-  // How fine the water a small hull throws: 1 for a big one, near nought for a
-  // dinghy, whose bow flings drops and thin sheets but tears up no mist.
-  sprayFineness(){
-    const m=this.model;if(m.kind!=='dinghy')return 1;
-    return clamp((clamp((m.wings?m.hullBeam:m.beam)/2.9,.55,1.25)-.5)/.6,.1,1);
-  }
   addImpactFoam(hit,time,energy){
+    // A dinghy is too light to leave lumps of foam behind where she meets the
+    // water: what leaves her edge is the thin sheet and its drops.
+    if(this.model.kind==='dinghy')return;
     const foam=this.surfaceFoam;
     if(!foam||energy<.25)return;
     foam.impact(hit,time,energy);
@@ -5649,7 +5648,7 @@ class SailingScene {
     const fine=clamp((heft-.5)/.6,.1,1);
     for(let i=0;i<n;i++){
       // On a dinghy few drops gather into puffs: they looked like white balls.
-      const a=this.sprayRandom(),b=this.sprayRandom(),c=this.sprayRandom(),puff=this.sprayRandom()<(.30+.32*fine)*this.sprayFineness(),q=this.newDrop();
+      const a=this.sprayRandom(),b=this.sprayRandom(),c=this.sprayRandom(),puff=this.sprayRandom()<(this.model.kind==='dinghy'?0:.30+.32*fine),q=this.newDrop();
       // Spread one burst over the time since the last, or it lands in stripes.
       const lag=this.sprayRandom()*span,shift=(this.sprayRandom()-.5)*along,pace=puff?.30+.75*a:.6+.75*a;
       q.x=p.x+cos*shift-s.vx*lag;q.y=p.y+sin*shift-s.vy*lag;q.h=p.h+.02;
