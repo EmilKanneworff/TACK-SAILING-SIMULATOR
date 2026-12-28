@@ -262,7 +262,7 @@ class HullWater {
     const height=this.fieldHeights??=new Float32Array(size*size);height.fill(0);
     for(const f of fields){
       const [x0,y0,x1,y1]=f.live;
-      for(let j=y0;j<=y1;j++)for(let i=x0,k=j*size+x0;i<=x1;i++,k++)height[k]+=f.eta[k]+f.press[k];
+      for(let j=y0;j<=y1;j++)for(let i=x0,k=j*size+x0;i<=x1;i++,k++)height[k]+=f.eta[k]+f.press[k]+f.lift[k];
     }
     for(let j=1;j<size-1;j++)for(let i=1,k=j*size+1;i<size-1;i++,k++){
       data[k*4]=half(height[k]);
