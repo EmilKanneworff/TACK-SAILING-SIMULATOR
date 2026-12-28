@@ -39,7 +39,11 @@ const ROLL={dry:.06,wet:.045};
 const WINCH={pull:.95,in:.42,out:.55,long:12};
 // How far a hand reaches: to hook on the strap, from the coupling to the ball,
 // to go aboard or ashore, and with a throwing line.
-const REACH={strap:9.6,ball:1.5,step:32,line:160};
+const REACH={strap:9.6,ball:1.5,step:32,line:160,walk:140};
+// From a car standing still the driver walks down to her, and back, as long as
+// she lies still off the foot of the slipway, within wading reach of the jetty:
+// the car on the car park is some sixty metres off.
+const walkable=(t,s)=>Math.abs(t.car.speed)<.05&&Math.hypot(s.vx,s.vy)<.8&&gap(t.car,s)<REACH.walk&&slip().local(s.x,s.y).u<45;
 const slip=()=>g.SailingSlipway;
 const gap=(p,q)=>Math.hypot(p.x-q.x,p.y-q.y);
 // A vector in the frame of a pose, out to the world and back.
@@ -310,8 +314,8 @@ const ACTS={
  // At once.
  engines:{why:t=>TRAILERS[t.id].tilts?null:'none',done:t=>{t.tilted=!t.tilted;if(t.tilted)t.started=false;}},
  start:{why:t=>t.aboard?null:'ashore',done:t=>{t.started=true;t.tilted=false;if(t.line.on){t.line.on=false;t.line.pull=0;t.notice='cast';}}},
- board:{why:(t,s)=>gap(t.car,s)<REACH.step?null:'far',done:t=>{t.aboard=true;t.since=0;}},
- leave:{why:(t,s)=>gap(t.car,s)<REACH.step?null:'far',done:t=>{t.aboard=t.started=false;t.home=null;t.since=0;if(fast(t))t.tilted=!!TRAILERS[t.id].tilts;}},
+ board:{why:(t,s)=>gap(t.car,s)<REACH.step||walkable(t,s)?null:'far',done:t=>{t.aboard=true;t.since=0;}},
+ leave:{why:(t,s)=>gap(t.car,s)<REACH.step||walkable(t,s)?null:'far',done:t=>{t.aboard=t.started=false;t.home=null;t.since=0;if(fast(t))t.tilted=!!TRAILERS[t.id].tilts;}},
  rescue:{why:t=>!t.rescue&&(lost(t)||slip().local(t.car.x,t.car.y).u>=2)?null:'dry',done:t=>{t.rescue={trailer:!t.car.stalled&&lost(t)};t.home=null;}},
  park:{why:t=>t.home?'loose':t.car.stalled?'stalled':slip().local(t.car.x,t.car.y).u<-7?'dry':null,done:t=>{t.home={leg:0};t.parked=false;}}
 };
@@ -331,7 +335,9 @@ function offer(s){
  const t=s.tow;if(!t)return null;const say=id=>({id,why:ACTS[id].why(t,s)}),can=id=>!ACTS[id].why(t,s);
  if(!t.aboard&&!t.rescue&&!t.hitched&&t.parted&&can('hitch'))return say('hitch');
  const near=!t.off&&t.homeward&&can('fasten')&&Math.abs(astray(t,s).turn)<40*D&&!fast(t);
- if(t.aboard)return near?say('fasten'):can('leave')&&!t.started&&t.homeward&&fast(t)?say('leave'):fast(t)?say('free'):can('leave')?say('leave'):null;
+ // Aboard, E sends him back to the car only close to it; from further off B does.
+ const ashore=gap(t.car,s)<REACH.step;
+ if(t.aboard)return near?say('fasten'):ashore&&!t.started&&t.homeward&&fast(t)?say('leave'):fast(t)?say('free'):ashore?say('leave'):null;
  if(t.rescue)return null;
  if(t.car.stalled||t.spinning>2.5||lost(t))return say('rescue');
  if(fast(t)&&(t.hitched||gap(t.car,t.trailer)<15))return say('free');
