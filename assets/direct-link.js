@@ -95,8 +95,8 @@
     let seat = await meet('open'), closed = false;
     const { RoomSimulation, Sim, neutral, roomWeather } = globalThis.TackLiveRoom;
     const id = () => Array.from(crypto.getRandomValues(new Uint8Array(16)), byte => byte.toString(16).padStart(2, '0')).join('');
-    const live = globalThis.TackLiveRooms({ Sim, RoomSimulation, neutral, roomWeather, id, hostLeaves: true, maxBuffer: 96 * 1024, log: () => {},
-      identity: { protocol: globalThis.TackLiveProtocol, build: 'direct', world: Sim.map.version, authority: 'browser', capacity: 4 },
+    const live = globalThis.TackLiveRooms({ Sim, RoomSimulation, neutral, roomWeather, id, hostLeaves: true, maxBuffer: 192 * 1024, log: () => {},
+      identity: { protocol: globalThis.TackLiveProtocol, build: 'direct', world: Sim.map.version, authority: 'browser', capacity: 8 },
       validCode: () => true, newCode: () => seat.code, randomInt: (low, high) => low + Math.floor(Math.random() * (high - low)) });
     const guests = new Set(), own = { local: true, ip: 'host', readyState: 1, bufferedAmount: 0, terminate: () => line.close(), close: () => line.close(),
       send: m => { const mail = m.type === 'snapshot' ? { ...m, state: { ...m.state, env: structuredClone(m.state.env) } } : structuredClone(m); queueMicrotask(() => line.deliver(mail)); } };
