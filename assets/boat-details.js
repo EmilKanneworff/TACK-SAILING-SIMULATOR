@@ -209,6 +209,7 @@
     ferry:(kit,metal,scene)=>global.TackFerry.fittings(kit,metal,scene),rib:(kit,metal,scene)=>global.TackRib.fittings(kit,metal,scene),jetski:(kit,metal,scene)=>global.TackJetski.fittings(kit,metal,scene),gummi:(kit,metal,scene)=>global.TackGummi.fittings(kit,metal,scene),mahogni:(kit,metal,scene)=>global.TackMahogni.fittings(kit,metal,scene),
     windsurfer:(kit,metal,scene)=>global.TackWindsurf.fittings(kit,metal,scene),
     skiff:(kit,metal,scene)=>global.TackSkiff.fittings(kit,metal,scene),
+    '29er':(kit,metal,scene)=>global.TackSkiff.fittings(kit,metal,scene),
     longship:(kit,metal,scene)=>global.TackLongship.fittings(kit,metal,scene)};
 
   class Fittings{

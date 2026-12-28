@@ -167,7 +167,7 @@ body.boat-comparison > :not(#boatComparison):not(script){display:none!important}
  border-top:1px solid #4a7279;
  text-align:center;
 }
-.comparison-labels li{padding:14px 4px 16px}
+.comparison-labels li{padding:14px 2px 16px}
 .comparison-labels strong,.comparison-labels span{display:block}
 .comparison-labels strong{font-size:clamp(.81rem,1.45vw,1.05rem)}
 .comparison-labels span{margin-top:4px;color:#b6d8d2;font-variant-numeric:tabular-nums}

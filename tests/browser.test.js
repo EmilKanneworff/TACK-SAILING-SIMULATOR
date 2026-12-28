@@ -18,8 +18,8 @@ test('the boat picker opens every boat in the game at one scale, with room to sc
   await expect(comparison.locator('#boatComparison')).toHaveAttribute('data-ready','true');
   expect(picked.length).toBeGreaterThanOrEqual(13);
   expect((await labels.evaluateAll(items=>items.map(item=>item.dataset.boat))).sort()).toEqual([...picked].sort());
-  await expect(labels.locator('strong')).toHaveText(['Windsurfer','Optimistjolle','Jetski 320','Gummibåd 380','Laserjolle','Skiff 49','Mahogni V8','RIB 600','Racer 32','M/F Lillebjørn','Turbåd 43','Foilmonohull','Foilkatamaran','Langskibet']);
-  await expect(labels.locator('span')).toHaveText(['2,2 m','2,31 m','3,66 m','3,76 m','4,23 m','4,99 m','8,45 m','9,45 m','9,75 m','12,5 m','13,1 m','20,7 m','22 m','29,3 m']);
+  await expect(labels.locator('strong')).toHaveText(['Windsurfer','Optimistjolle','Jetski 320','Gummibåd 380','Laserjolle','29er','Skiff 49','Mahogni V8','RIB 600','Racer 32','M/F Lillebjørn','Turbåd 43','Foilmonohull','Foilkatamaran','Langskibet']);
+  await expect(labels.locator('span')).toHaveText(['2,2 m','2,31 m','3,66 m','3,76 m','4,23 m','4,45 m','4,99 m','8,45 m','9,45 m','9,75 m','12,5 m','13,1 m','20,7 m','22 m','29,3 m']);
   // Every boat is built in the picture, not only labelled, and drawn at the length it is said to have.
   for(const item of await labels.evaluateAll(items=>items.map(item=>({boat:item.dataset.boat,drawn:Number(item.dataset.drawn),said:Number(item.querySelector('span').textContent.replace(/[^0-9,]/g,'').replace(',','.'))})))){
     expect(item.drawn/item.said,item.boat).toBeGreaterThan(.8);
