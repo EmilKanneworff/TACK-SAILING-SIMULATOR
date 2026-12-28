@@ -60,32 +60,34 @@
      up to the tubes. */
   function shell(scene){
     const T=scene.T,L=lines(),xs=[...range(L.transom,1.2,24),...range(1.25,L.stem,14)],position=[],color=[],index=[],light=new T.Color(HULL),dark=new T.Color('#b4b8b5');
-    const section=x=>{const k=L.keel(x),c=L.chineY(x),w=L.chineZ(x);return [[0,k],[w*.5,mix(k,c,.5)-.004],[w,c],[Math.max(.01,Math.min(w+.02,L.tube.z(x)-.02)),Math.max(c+.02,L.tube.y(x)-.12)]];};
-    const rows=xs.map(section),n=rows[0].length;
+    // The cloth is glued to the tube: its upper edge lies just inside the skin
+    // of the tube as it is drawn, so the sea never shows between them.
+    const path=tubePath(),seal=(x,y,z)=>{let near=null,d=1e9;for(const p of path){const q=Math.hypot(x-p[0],y-p[1],z-p[2]);if(p[2]>=-.001&&q<d){d=q;near=p;}}
+      const t=Math.min(1,(near[3]-.015)/d);return [mix(near[0],x,t),Math.max(0,mix(near[2],z,t)),mix(near[1],y,t)];};
+    const section=x=>{const k=L.keel(x),c=L.chineY(x),w=L.chineZ(x),top=seal(x,c,w);return [[x,0,k],[x,w*.5,mix(k,c,.5)-.004],[x,w,c],top];};
+    // At the stem the whole end of the bottom is drawn up into the tubes.
+    const rows=[...xs.map(section),section(L.stem).map(([x,z,y])=>seal(x,y,z))],n=rows[0].length;
     for(const s of [-1,1])for(let j=0;j<n-1;j++){
       const base=position.length/3,c=j===n-2?dark:light;
-      xs.forEach((x,i)=>{for(const q of [rows[i][j],rows[i][j+1]]){position.push(x,q[1],s*q[0]);color.push(c.r,c.g,c.b);}});
-      for(let i=0;i<xs.length-1;i++){const a=base+i*2;if(s>0)index.push(a,a+2,a+1,a+1,a+2,a+3);else index.push(a,a+1,a+2,a+1,a+3,a+2);}
+      rows.forEach(row=>{for(const q of [row[j],row[j+1]]){position.push(q[0],q[2],s*q[1]);color.push(c.r,c.g,c.b);}});
+      for(let i=0;i<rows.length-1;i++){const a=base+i*2;if(s>0)index.push(a,a+2,a+1,a+1,a+2,a+3);else index.push(a,a+1,a+2,a+1,a+3,a+2);}
     }
     const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(position,3));g.setAttribute('color',new T.Float32BufferAttribute(color,3));g.setIndex(index);g.computeVertexNormals();
-    const mesh=scene.mesh(g,new T.MeshStandardMaterial({vertexColors:true,roughness:.5,envMapIntensity:.5,side:T.DoubleSide}),scene.hull);mesh.castShadow=mesh.receiveShadow=true;mesh.name='gummi-hull';return mesh;
+    const mesh=scene.mesh(g,new T.MeshStandardMaterial({vertexColors:true,roughness:.5,envMapIntensity:.5,side:T.DoubleSide}),scene.hull);mesh.castShadow=mesh.receiveShadow=true;mesh.name='gummi-hull';mesh.userData.unmirrored=true;return mesh;
   }
 
-  // Floor boards, transom, seat, tank and oars.
-  function inside(kit,metal,list){
-    const L=lines(),half=x=>Math.max(.04,Math.min(L.chineZ(x)+.02,L.tube.z(x)-L.tube.radius(x)+.01));
-    // Aluminium boards, ribbed, with the joins between them.
-    const xs=range(-1.40,1.25,14);
-    for(let i=0;i<xs.length-1;i++){const [a,b]=[xs[i],xs[i+1]],ya=Math.max(FLOOR_Y,L.keel(a)+.11),yb=Math.max(FLOOR_Y,L.keel(b)+.11);kit.quad([a,ya,half(a)],[b,yb,half(b)],[b,yb,-half(b)],[a,ya,-half(a)],FLOOR);}
-    for(const x of [-.72,0,.62])kit.box(x,FLOOR_Y+.004,0,.012,.006,2*half(x)-.02,RIBBED);
-    for(let k=-3;k<=3;k++)kit.box(-.25,FLOOR_Y+.003,k*.1,2.1,.004,.008,RIBBED);
+  // The transom stands by itself and is left out of the mirror in the water:
+  // calm water showed it as a light floor between the tubes, with the leg
+  // standing on it.
+  function transom(scene,paint){
+    const kit=new global.SailingBoatDetails.Kit(scene.T),L=lines();
     // The transom: a board in the same light grey cloth as the boat, cut to the
     // V of the bottom below and to the round of the tubes at its sides, so that
     // nothing of it hangs below the hull. A rubber cap along its top, and a pad
     // where the clamps bite.
     {
       const x=L.transom,k=L.keel(x),c=L.chineY(x),w=L.chineZ(x),tz=L.tube.z(x),ty=L.tube.y(x),r=L.tube.radius(x),top=.385;
-      const inner=a=>[tz-r*Math.cos(a)-.006,ty+r*Math.sin(a)];
+      const inner=a=>[tz-r*Math.cos(a)+.006,ty+r*Math.sin(a)];
       const half=[[0,k+.004],[w*.5,mix(k,c,.5)],[w-.01,c+.004],...[-.5,-.25,0,.25,.5,.75].map(inner),[tz-r*.55,top]];
       const shape=new kit.T.Shape();[...half,...half.slice().reverse().map(([z,y])=>[-z,y])].forEach(([z,y],i)=>shape[i?'lineTo':'moveTo'](z,y));
       const board=new kit.T.ExtrudeGeometry(shape,{depth:.04,bevelEnabled:true,bevelThickness:.006,bevelSize:.006,bevelSegments:1,curveSegments:4});
@@ -93,6 +95,17 @@
       kit.box(x-.026,top+.008,0,.062,.022,2*(tz-r*.55)+.01,'#3b4042');
       kit.box(x-.050,.29,0,.008,.15,.30,'#9ea4a6');
     }
+    const mesh=kit.build(paint);mesh.name='gummi-transom';mesh.userData.unmirrored=true;mesh.castShadow=mesh.receiveShadow=true;scene.hull.add(mesh);
+  }
+
+  // Floor boards, seat, tank and oars.
+  function inside(kit,metal,list){
+    const L=lines(),half=x=>Math.max(.04,Math.min(L.chineZ(x)+.02,L.tube.z(x)-L.tube.radius(x)+.01));
+    // Aluminium boards, ribbed, with the joins between them.
+    const xs=range(-1.40,1.25,14);
+    for(let i=0;i<xs.length-1;i++){const [a,b]=[xs[i],xs[i+1]],ya=Math.max(FLOOR_Y,L.keel(a)+.11),yb=Math.max(FLOOR_Y,L.keel(b)+.11);kit.quad([a,ya,half(a)],[b,yb,half(b)],[b,yb,-half(b)],[a,ya,-half(a)],FLOOR);}
+    for(const x of [-.72,0,.62])kit.box(x,FLOOR_Y+.004,0,.012,.006,2*half(x)-.02,RIBBED);
+    for(let k=-3;k<=3;k++)kit.box(-.25,FLOOR_Y+.003,k*.1,2.1,.004,.008,RIBBED);
     // Two seats across the boat, their ends on the tubes, each in a grey loop.
     for(const x of SEATS){const y=L.tube.y(x)+.10,w=2*(L.tube.z(x)-.02);soft(kit,x,y,0,.25,.035,w,SEAT,{r:.012});soft(kit,x,y-.03,0,.20,.03,w-.5,'#c3c7c4',{r:.01});for(const s of [-1,1])soft(kit,x,y+.004,s*(w/2-.13),.27,.042,.10,'#aeb3b0',{r:.015});}
     // The red tank on the floor, strapped down, its hose to the engine.
@@ -159,7 +172,7 @@
     const T=scene.T,list=tubeFrames(T);
     const paint=new T.MeshStandardMaterial({vertexColors:true,roughness:.62,envMapIntensity:.35}),gloss=new T.MeshPhysicalMaterial({vertexColors:true,roughness:.35,metalness:0,clearcoat:1,clearcoatRoughness:.06,envMapIntensity:.55}),steel=new T.MeshStandardMaterial({vertexColors:true,roughness:.24,metalness:.85,envMapIntensity:.95});
     scene.deckMaterial=paint;scene.hullMesh=shell(scene);const skin=tubes(scene,list);
-    scene.laserHullSurfaces=[scene.hullMesh,skin];
+    scene.laserHullSurfaces=[scene.hullMesh,skin];transom(scene,paint);
     const motor=engine(scene,paint,gloss,steel);scene.rudder=motor.steer;
     scene.buildSailor();const person=scene.person;scene.helmPerson=person;
     const effects=new global.TackFastWater(scene);
