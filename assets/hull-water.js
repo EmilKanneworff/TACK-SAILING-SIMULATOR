@@ -168,10 +168,10 @@ class HullWater {
       part?.traverse?.(node=>{if(node.isMesh)optical.push(node);});
     }
     for(const node of [actor.hullMesh,...surface,actor.sailMesh,actor.sailSkinMesh,actor.jibMesh,actor.wingMain,actor.wingFlap]){
-      if(node?.isMesh)node.layers.enable(reflectLayer);
+      if(node?.isMesh&&!node.userData.unmirrored)node.layers.enable(reflectLayer);
     }
     // Low on the water the whole ship is mirrored, not only the topsides.
-    if(actor.isMotor)actor.hull.traverse(node=>{if(node.isMesh&&!node.material.transparent)node.layers.enable(reflectLayer);});
+    if(actor.isMotor)actor.hull.traverse(node=>{if(node.isMesh&&!node.material.transparent&&!node.userData.unmirrored)node.layers.enable(reflectLayer);});
     const materials=new Set(optical.filter(Boolean).map(node=>node.material)),sea=this.scene.waterUniforms;
     for(const material of materials){
       if(!material?.isMeshStandardMaterial)continue;

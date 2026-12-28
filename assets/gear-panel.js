@@ -109,7 +109,7 @@
       press:(c,p)=>{if(!c.command.tube)p.order('tube',true);else if(!c.command.tubeHold)p.order('tubeHold',true);else{p.order('tube',null);p.order('tubeHold',null);}},
       slider:{min:0,max:3,get:c=>c.command.tubeRiders??2,text:v=>riders(Math.round(v)),set:(v,p)=>p.order('tubeRiders',Math.round(v)),ends:['Tom','3']}},
     {id:'land',name:'Fra land',group:'harbour',part:null,on:c=>!!global.TackLaunch?.has(c.model.id),
-      view:()=>({state:'Bil og trailer',full:'Begynd på land, og sæt båden i vandet fra rampen i Faaborg',off:global.FriVindLobby?.fleet?.session?'Kun når du sejler alene':''}),press:()=>global.TackLaunch.now.fromLand()}
+      view:()=>({state:'Bil og trailer',full:'Start på land med pickup og trailer. Bak ned ad rampen, og frigør med E',off:global.FriVindLobby?.fleet?.session?'Kun når du sejler alene':''}),press:()=>global.TackLaunch.now.fromLand()}
   ];
   const riders=n=>n?n+(n===1?' person':' personer'):'Tom ring';
   // Where the tube is found, for the owner to choose between: 'a' among the
@@ -215,7 +215,8 @@
       setText(parts.name,name);setText(parts.state,off&&!using?brief(off):v.state);
       const full=v.full||v.state,said=': '+full+(off?'. '+off:'');
       setText(parts.full,said);
-      const title=name+' · '+(off||full)+(tool.hint?' ('+tool.hint+')':'');
+      // Fra land has its own card, and the browser's tooltip would lie over it.
+      const title=tool.id==='land'&&!off?'':name+' · '+(off||full)+(tool.hint?' ('+tool.hint+')':'');
       if(parts.title!==title)root.title=parts.title=title;
       if(parts.on!==!!using)root.toggleAttribute('data-on',parts.on=!!using);
       if(parts.busy!==!!v.busy)root.toggleAttribute('data-busy',parts.busy=!!v.busy);
@@ -425,6 +426,9 @@
         if(!from||from.id!==event.pointerId||performance.now()-from.at>700||!this.api.ready())return;
         const touch=event.pointerType!=='mouse';
         if(Math.hypot(event.clientX-from.x,event.clientY-from.y)>(touch?10:5))return;
+        // The people aboard come before the parts of the boat.
+        const about=global.TackGuestsView?.click(this.api.scene(),event.clientX,event.clientY);
+        if(about!=null){if(about)this.say(about,2.5);return;}
         this.card?.press(global.SailingGearView?.pick(this.api.scene(),event.clientX,event.clientY,touch?24:14)||null,event);
       });
       sea.addEventListener('pointercancel',()=>{down=null;});

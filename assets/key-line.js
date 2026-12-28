@@ -12,6 +12,10 @@
       this.gear=gear;this.mode=['a','b','c'].includes(mode)?mode:'c';this.shown='';this.timer=0;
       this.root=make('section','key-line');this.root.setAttribute('aria-label','Genvejstaster');this.root.dataset.mode=this.mode;
       this.pop=make('div','key-pop');this.pop.hidden=true;
+      // The readings stand above the line by its height. A hidden line measures
+      // nothing, so the height is taken again each time the line is shown or
+      // changes size, and a height of nought is never kept (owner, 28 Dec).
+      if(global.ResizeObserver)new ResizeObserver(()=>this.measure()).observe(this.root);
       // After the game has had the key, so the list is the one the key led to.
       if(this.mode==='b')addEventListener('keydown',event=>{
         if(event.repeat||event.ctrlKey||event.metaKey||event.altKey||event.target.matches?.('input,select,textarea'))return;
@@ -56,8 +60,9 @@
       this.root.toggleAttribute('data-context',!!now);
       this.write(now,all);
       // The readings and the cards stand above the line, however tall it is.
-      document.body.style.setProperty('--key-line-height',this.root.offsetHeight+'px');
+      this.measure();
     }
+    measure(){const tall=this.root.offsetHeight;if(tall>0)document.body.style.setProperty('--key-line-height',tall+'px');}
     // A choice of a menu can be pressed on the line, as on its dial.
     pressable(entry){
       const id=entry[3],node=chip(entry,id?'press':'');

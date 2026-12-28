@@ -60,45 +60,104 @@ function swimmers(list,boat,side){
   return list.map(({kind,seat},i)=>{const size=LOOKS[kind.id]?.size,y=size?-.47*size:-.34;
     return {kind,seat:{x:seat.x,y,z:side*(half+.45+.5*(i%2)),face:side<0?1:-1,floor:y-.6}};});
 }
+// One merged figure for everybody, or, where they can be moved by hand, one
+// each in a group, built round its own seat so that it can lean and be picked.
 function build(T,boat,key,side){
   let list=G().places(boat,key);if(!list.length)return null;
   if(side)list=swimmers(list,boat,side);
-  const kit=new global.SailingBoatDetails.Kit(T);
-  const seen={};
-  for(const {kind,seat} of list){
+  const each=!side&&!!G().BOATS[boat].spots,Kit=global.SailingBoatDetails.Kit,paint=()=>new T.MeshStandardMaterial({vertexColors:true,roughness:.85,envMapIntensity:.2});
+  let kit=new Kit(T);
+  const seen={},group=each?new T.Group():null;
+  for(const [index,{kind,seat,spot}] of list.entries()){
+    if(each)kit=new Kit(T);
     const from=kit.position.length,drop=seat.y-seat.floor;
     if(kind.id==='hund')dog(kit,drop);else{const n=seen[kind.id]=(seen[kind.id]??-1)+1,tops=TOPS[kind.id];person(kit,{...LOOKS[kind.id],top:tops[n%tops.length]},seat,drop);}
-    const a=TURN(seat.face),c=Math.cos(a),s=Math.sin(a),p=kit.position,n=kit.normal;
+    const a=TURN(seat.face),c=Math.cos(a),s=Math.sin(a),p=kit.position,n=kit.normal,ox=each?0:seat.x,oy=each?0:seat.y,oz=each?0:seat.z;
     for(let i=from;i<p.length;i+=3){
       const x=p[i],z=p[i+2],nx=n[i],nz=n[i+2];
-      p[i]=seat.x+x*c+z*s;p[i+1]+=seat.y;p[i+2]=seat.z-x*s+z*c;n[i]=nx*c+nz*s;n[i+2]=nz*c-nx*s;
+      p[i]=ox+x*c+z*s;p[i+1]+=oy;p[i+2]=oz-x*s+z*c;n[i]=nx*c+nz*s;n[i+2]=nz*c-nx*s;
+    }
+    if(each){
+      const mesh=kit.build(paint());mesh.position.set(seat.x,seat.y,seat.z);mesh.castShadow=mesh.receiveShadow=true;
+      mesh.userData={index,spot,kind,x:seat.x};group.add(mesh);
     }
   }
-  return kit.build(new T.MeshStandardMaterial({vertexColors:true,roughness:.85,envMapIntensity:.2}));
+  return group??kit.build(paint());
+}
+const drop=object=>{object.removeFromParent();object.traverse(node=>{node.geometry?.dispose();node.material?.dispose();});};
+// Forward and over the knees as far as they lean. Those right in the bow have
+// little room left ahead of them.
+function lean(group,amount){
+  for(const mesh of group.children){
+    const u=mesh.userData;if(u.index===undefined)continue;
+    mesh.position.x=u.x+amount*(u.x<.7?.25:.08);mesh.rotation.z=-.30*amount;
+  }
 }
 // Keep the drawn boat in step with what her state says is aboard. When she goes
 // over they are in the water, level with the sea and not rolled with the hull,
 // and back in their places once she is up.
 function update(scene,s){
-  const hull=scene.hull,wet=!!(s.capsized||s.recovering),key=s.guests||'',had=hull.userData.guests;
+  const hull=scene.hull,wet=!!(s.capsized||s.recovering),key=s.guests?s.seats?s.guests+'@'+s.seats:s.guests:'',had=hull.userData.guests;
   let now=had;
   if((had?.key??'')!==key||(had?.wet??false)!==wet&&key){
-    if(had?.mesh){had.mesh.removeFromParent();had.mesh.geometry.dispose();had.mesh.material.dispose();}
+    if(had?.mesh)drop(had.mesh);
     const mesh=key?build(scene.T,scene.boatId,key,wet?-Math.sign(Math.sin(s.heel||0))||1:0):null;
     if(mesh){mesh.name='guests';mesh.castShadow=mesh.receiveShadow=true;(wet?hull.parent:hull).add(mesh);}
+    if(picked?.hull===hull)choose(null);
     now=hull.userData.guests={key,wet,mesh};
   }
+  if(now?.mesh?.isGroup)lean(now.mesh,s.motor?.lean||0);
   if(now?.wet&&now.mesh)now.mesh.position.y=Number.isFinite(s.crewFloat)&&s.crewSwim>0?s.crewFloat:-(s.heave||0);
 }
 // ---- What was chosen, per boat ------------------------------------------
-let store,chosen={};
-try{store=global.localStorage;chosen=JSON.parse(store?.getItem(STORE)||'{}')||{};}catch{}
+let store,chosen={},placed={},picked=null;
+try{store=global.localStorage;chosen=JSON.parse(store?.getItem(STORE)||'{}')||{};placed=JSON.parse(store?.getItem(STORE+'.places')||'{}')||{};}catch{}
 const keyFor=boat=>G().keyOf(G().counts(boat,chosen[boat]));
+const seatsFor=boat=>placed[boat]?.split('@')[0]===keyFor(boat)?placed[boat].split('@')[1]:undefined;
 function set(boat,kind,step){
   const list=[...G().counts(boat,chosen[boat])],i=G().KINDS.findIndex(k=>k.id===kind);
   if(i<0||step>0&&G().total(list)>=G().max(boat))return;
   list[i]=Math.max(0,list[i]+step);chosen[boat]=G().keyOf(list);
-  try{store?.setItem(STORE,JSON.stringify(chosen));}catch{}
+  delete placed[boat];
+  try{store?.setItem(STORE,JSON.stringify(chosen));store?.setItem(STORE+'.places',JSON.stringify(placed));}catch{}
+}
+// ---- Moving them by hand ---------------------------------------------------
+// A click on one of them picks him out, and a click on a ring moves him there.
+function choose(next){
+  if(picked){picked.mesh.material.emissive.setHex(0);if(picked.rings)drop(picked.rings);}
+  picked=next;
+}
+function rings(T,boat,key){
+  const G0=G(),taken=new Set(G0.places(boat,key).map(p=>p.spot)),group=new T.Group();group.name='guest-spots';
+  const paint=new T.MeshBasicMaterial({color:'#ffd23a',toneMapped:false,fog:false,depthTest:false,transparent:true,opacity:.9}),ring=new T.TorusGeometry(.13,.022,6,24),room=new T.SphereGeometry(.18,8,6);
+  G0.spots(boat).forEach((seat,spot)=>{
+    if(taken.has(spot))return;
+    const mark=new T.Mesh(ring,paint);mark.rotation.x=Math.PI/2;mark.position.set(seat.x,seat.y+.05,seat.z);mark.renderOrder=20;mark.userData.spot=spot;
+    const reach=new T.Mesh(room,paint);reach.visible=false;reach.userData.spot=spot;reach.position.copy(mark.position);group.add(mark,reach);
+  });
+  return group;
+}
+// Returns what to tell the player when the click was about them, else nothing.
+function click(scene,x,y){
+  const hull=scene?.hull,now=hull?.userData.guests,boat=scene?.boatId;
+  if(!now?.mesh?.isGroup||now.wet){choose(null);return null;}
+  const T=scene.T,box=scene.canvas.getBoundingClientRect(),ray=new T.Raycaster();
+  ray.setFromCamera(new T.Vector2((x-box.left)/box.width*2-1,1-(y-box.top)/box.height*2),scene.camera);
+  hull.updateWorldMatrix(true,true);
+  if(picked?.rings){
+    const hit=ray.intersectObjects(picked.rings.children,false)[0];
+    if(hit){
+      const key=G().move(boat,now.key,picked.mesh.userData.index,hit.object.userData.spot);
+      placed[boat]=key;try{store?.setItem(STORE+'.places',JSON.stringify(placed));}catch{}
+      const name=picked.mesh.userData.kind.name;choose(null);return name+' har skiftet plads';
+    }
+  }
+  const person=ray.intersectObjects(now.mesh.children,false).find(h=>h.object.userData.index!==undefined)?.object;
+  if(!person){const had=!!picked;choose(null);return had?'':null;}
+  if(picked?.mesh===person){choose(null);return '';}
+  choose({hull,mesh:person});person.material.emissive.setHex(0x7a5c00);
+  picked.rings=rings(T,boat,now.key);hull.add(picked.rings);
+  return person.userData.kind.name+' er valgt · klik på en gul ring';
 }
 // ---- The list in the menu -------------------------------------------------
 function panel(root,boat,name,changed){
@@ -122,5 +181,5 @@ function panel(root,boat,name,changed){
     }
   }
 }
-global.TackGuestsView={update,keyFor,set,panel,build};
+global.TackGuestsView={update,keyFor,seatsFor,set,panel,build,click};
 })(globalThis);

@@ -40,6 +40,7 @@
     thrustStarboard:'<g transform="matrix(-1 0 0 1 24 0)">'+BOW+'<path class="fill" d="M6.5 8.5v6L1.5 11.5z"/></g>',
     spinPort:'<path d="M9.5 19v-7.5c0-2.5 1-4.5 2.5-6.5 1.5 2 2.5 4 2.5 6.5V19z"/><path class="fill" style="fill:none" d="M5.5 17a9 9 0 0 1 .5-10.5M3 8.5 6.2 6l.8 3.8"/>',
     spinStarboard:'<g transform="matrix(-1 0 0 1 24 0)"><path d="M9.5 19v-7.5c0-2.5 1-4.5 2.5-6.5 1.5 2 2.5 4 2.5 6.5V19z"/><path class="fill" style="fill:none" d="M5.5 17a9 9 0 0 1 .5-10.5M3 8.5 6.2 6l.8 3.8"/></g>',
+    leanFwd:'<circle class="fill" cx="16" cy="6" r="2.2"/><path d="M14.5 9 9 17M12.5 11.5l5 2.5M4 20.5h14M16 17h5M19 15l2 2-2 2"/>',
     leanPort:'<circle class="fill" cx="6" cy="6.5" r="2.2"/><path d="M7.5 9 13 17M9.5 11.5l5-2.5M5 20.5h14"/>',
     leanStarboard:'<g transform="matrix(-1 0 0 1 24 0)"><circle class="fill" cx="6" cy="6.5" r="2.2"/><path d="M7.5 9 13 17M9.5 11.5l5-2.5M5 20.5h14"/></g>',
     letGo:'<path d="M7 3v18"/><path class="fill" d="M9 4c7 1 9 4 6 7-2 2 3 3 4 6-4-1-6 0-10 0z"/>',
@@ -133,6 +134,7 @@
         ...this.trim(craft),
         hides('moor')?null:this.order('moor','Trosser','M',()=>{const {on}=helm.face('moor');return {on,value:+on,text:on?'Fast':'Inde'};}),
         {...this.stand(()=>this.helm,craft.stopWord),...craft.stopWord?{icon:'letGo'}:null},
+        craft.lean?this.order('lean','Læn frem','F',()=>{const on=!!helm.order.lean;return {on,value:+on,text:on?'Alle læner sig frem':'Alle sidder tilbage'};},{icon:'leanFwd',about:'Læn frem til og fra, så båden lettere kommer op at plane'}):null,
         kit?{id:'kit',name:'Sejl',key:'4–9',card:'kit',icon:'reef',read:()=>({figure:kit.now().sail+' m²',value:kit.now().sail/9,text:kit.now().sail+' m²'})}:null,
         kit?{id:'under',name:kit.now().foil?'Foil':'Finne',key:'F',press:()=>kit.swap(helm),icon:kit.now().foil?'foil':'fin',read:()=>({text:kit.now().foil?'Sejler med foil':'Sejler med finne'})}:null,
         hides('lights')?null:this.lamp('lights','Lanterner','L'),
@@ -231,7 +233,8 @@
       if(now.icon&&view.icon!==now.icon){view.icon=now.icon;root.querySelector('.dial-face').innerHTML=icon(now.icon);}
       const value=(now.value||0).toFixed(2);if(view.value!==value){view.value=value;root.style.setProperty('--v',value);root.style.setProperty('--arc',Math.round(Math.abs(value)*100));root.toggleAttribute('data-empty',Math.abs(value)<.01);}
       const about=item.about||item.name+(now.text?': '+now.text:'')+(now.off?'. '+now.off:'');
-      if(view.about!==about){view.about=about;root.setAttribute('aria-label',about);root.title=about+(item.key?' ('+item.key+')':'');}
+      if(view.about!==about){view.about=about;root.setAttribute('aria-label',about);// Fra land has its own card, and the browser's tooltip would lie over it.
+        root.title=item.id==='land'&&!now.off?'':about+(item.key?' ('+item.key+')':'');}
       if(item.press)set(root,'aria-pressed',String(!!now.on));
       root.classList.toggle('input-active',!!(item.hold||item.wire)&&!!now.on);
     }
