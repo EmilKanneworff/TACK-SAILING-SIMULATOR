@@ -182,7 +182,7 @@
     // Sitting on the inner side of the starboard tube by the engine, his back to
     // the water, both legs inside and his feet on the floor. The body is drawn
     // facing ahead and turned in about the hips.
-    const L=lines(),seat=L.tube.y(-1.05)+L.tube.radius(-1.05)+.03,pelvis={x:-1.02+up.x*.2,y:seat-.01+Math.min(0,ride.sink)*.3,z:.54};
+    const L=lines(),seat=L.tube.y(-1.05)+L.tube.radius(-1.05)+.03,lean=s.motor?.lean||0,pelvis={x:-1.02+up.x*.2+.20*lean,y:seat-.01+Math.min(0,ride.sink)*.3,z:.54};
     const turn=1.05,c=Math.cos(turn),n=Math.sin(turn);
     // From the boat's axes into the body's, and back.
     const into=p=>{const x=p.x-pelvis.x,z=p.z-pelvis.z;return {x:pelvis.x+x*c-z*n,y:p.y,z:pelvis.z+x*n+z*c};};
@@ -191,8 +191,9 @@
     const feet=[ahead(.50,.17),ahead(.46,-.15)];
     // Left hand on the tiller, the right on the tube beside the hip.
     const g=grip(f),left={x:g.x,y:g.y+.02,z:g.z},right={x:-.86,y:seat-.03,z:.74};
-    const glance=clamp((s.angularVelocity??s.yawRate??0)*.6,-.5,.5),u=into({x:pelvis.x+up.x,y:up.y,z:pelvis.z+up.z});
-    const pose=body({pelvis,up:{x:u.x-pelvis.x,y:up.y,z:u.z-pelvis.z},feet:feet.map(into),hands:[right,left].map(into),bow:.20,lookDown:.06,lookYaw:glance+.25,knee:{x:1,y:.6,z:0},elbow:{x:-.2,y:-.8,z:0},spread:.22});
+    // Leaning forward (F) he bends from the hips towards the bow.
+    const glance=clamp((s.angularVelocity??s.yawRate??0)*.6,-.5,.5),u=into({x:pelvis.x+up.x+.42*lean,y:up.y,z:pelvis.z+up.z});
+    const pose=body({pelvis,up:{x:u.x-pelvis.x,y:up.y,z:u.z-pelvis.z},feet:feet.map(into),hands:[right,left].map(into),bow:.20+.20*lean,lookDown:.06-.10*lean,lookYaw:glance+.25,knee:{x:1,y:.6,z:0},elbow:{x:-.2,y:-.8,z:0},spread:.22});
     for(const k of ['chest','head'])pose[k]=out(pose[k]);
     for(const k of ['hips','feet','shoulders','hands','knees','elbows'])pose[k]=pose[k].map(out);
     pose.facing=turn;pose.lookYaw+=turn;f.pose=pose;

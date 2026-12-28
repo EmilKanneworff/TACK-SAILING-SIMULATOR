@@ -392,6 +392,9 @@
         if(!from||from.id!==event.pointerId||performance.now()-from.at>700||!this.api.ready())return;
         const touch=event.pointerType!=='mouse';
         if(Math.hypot(event.clientX-from.x,event.clientY-from.y)>(touch?10:5))return;
+        // The people aboard come before the parts of the boat.
+        const about=global.TackGuestsView?.click(this.api.scene(),event.clientX,event.clientY);
+        if(about!=null){if(about)this.say(about,2.5);return;}
         this.card?.press(global.SailingGearView?.pick(this.api.scene(),event.clientX,event.clientY,touch?24:14)||null,event);
       });
       sea.addEventListener('pointercancel',()=>{down=null;});

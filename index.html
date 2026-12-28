@@ -6785,6 +6785,8 @@ function syncGuests(){
   if(!state)return;
   const key=globalThis.TackGuestsView.keyFor(state.boatId);
   if(key)state.guests=key;else delete state.guests;
+  const seats=key&&globalThis.TackGuestsView.seatsFor(state.boatId);
+  if(seats)state.seats=seats;else delete state.seats;
 }
 function showGuests(){
   const boat=state?.boatId??env.boatId;
