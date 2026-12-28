@@ -46,7 +46,8 @@ class VWake{
     const froude=speed/Math.sqrt(G*waterline);
     let wet=actor.isFoiler?limit((state.foiling?.hullWetFraction??state.hydro?.hullWetFraction??1)*4.6):1;
     if(m.sailboard&&state.motor?.foil)wet*=1-limit((state.motor.lift||0)*1.4);
-    const strength=steepness(speed,waterline,now.planing||0,wet,fx.heaviness??0);
+    // A dinghy's arms stand lower than a ship's.
+    const strength=steepness(speed,waterline,now.planing||0,wet,fx.heaviness??0)*mix(.95,1.05,smooth(2,7,waterline));
     if(strength<.012)return false;
     const reach=limit(5.5*length+7*speed,12,150),stem=m.hullSections?.at(-1)?.[0]??length*.46;
     let back=0,x=0,z=0,left=Infinity,right=-Infinity,low=Infinity,high=-Infinity;
@@ -68,7 +69,7 @@ class VWake{
     u.vwBox.value[n].set((left+right)/2,(low+high)/2,Math.hypot(right-left,high-low)/2+spread,0);
     u.vwShape.value[n].set(wave,limit(.11+.035*length,.16,.8),slope,offset+beam*.14);
     // White along the ridge: a trace at hull speed, a clear line on the plane.
-    u.vwMore.value[n].set(length,froude,.14*smooth(.28,.45,froude)+.5*smooth(.5,1.1,froude),back);
+    u.vwMore.value[n].set(length,froude,.07*smooth(.28,.45,froude)+.30*smooth(.5,1.1,froude),back);
     return true;
   }
 }
@@ -99,23 +100,24 @@ const shader=`
       float n=(out_-shape.w-slope*back)*cosine;
       // The ridge spreads slowly, and is never drawn thinner than a pixel.
       float thin=shape.y*sqrt(1.+back/(5.*more.x)),w=max(thin,.9*pixel);
-      if(n>3.*w||n<-3.5*wave-3.*w)continue;
+      if(n>3.*w||n<-5.*wave-3.*w)continue;
       float S=strength*sqrt(thin/w)*pow(1.+back/(2.5*more.x),-.42)
         *smoothstep(0.,.3*more.x,back)*(1.-smoothstep(.65*more.w,more.w,back));
       float one=n/w,two=(n+1.75*w)/w,ridge=exp(-one*one),hollow=exp(-two*two);
       float k=6.2832/wave,phase=k*(back*.8165-out_*.5774),sn=sin(phase),cs=cos(phase);
-      // The ridge is beaded by the crests that run off it.
-      float beads=.8+.2*cs,across=S*1.17*(-2.*one*ridge*beads+1.3*two*hollow);
+      // The ridge is made up of the slanting crests that run off it.
+      float beads=.86+.24*cs,across=S*1.17*(-2.*one*ridge*beads+1.3*two*hollow);
       float fine=1.-smoothstep(.16,.38,pixel/wave);
-      float inside=smoothstep(.2*w,2.*w,-n)*exp(min(0.,n)/(1.25*wave))*fine;
-      float feather=-.62*S*sn*inside;
+      float inside=smoothstep(-.3*w,1.4*w,-n)*exp(min(0.,n)/(2.*wave))*fine;
+      float feather=-1.05*S*sn*inside;
       // Athwart crests between the arms, seen only below hull speed.
       float athwart=.2*S*sin(k*.6667*back)*smoothstep(wave,2.*wave,-n)*exp(min(0.,n+wave)/(2.*wave))*(1.-smoothstep(.45,.65,more.y))*fine;
       float dBack=-sine*across+feather*.8165-athwart,dSide=cosine*across-feather*.5774;
       sum+=astern*dBack+aside*dSide;
       float strong=clamp(S/.2,0.,1.);
       shade.x+=strong*(ridge*beads-.7*hollow+.35*inside*cs);
-      shade.y=max(shade.y,more.z*strong*smoothstep(.45,.95,ridge)*(.7+.3*cs)*exp(-back/(5.*more.x)));
+      // White on the tops of the crests, thinning between them.
+      shade.y=max(shade.y,more.z*strong*smoothstep(.45,.95,ridge)*(.6+.4*cs)*exp(-back/(4.*more.x)));
     }
     shade.x=clamp(shade.x,-1.,1.);
     return sum/max(1.,length(sum)/.45);
