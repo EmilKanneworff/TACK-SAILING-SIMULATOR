@@ -147,9 +147,8 @@
    out.spar(from,sag,.03,ROPE);out.spar(sag,to,.03,ROPE);
   }
   if(kind===1&&L<7.2){
-   // Thwarts, a pair of oars and the head of the outboard.
-   for(const u of [-.3,.24])out.spar(edge(u,-1,.03,.92),edge(u,1,.03,.92),.17,'#a77d4d');
-   for(const v of [-.2,.2])if(h(v)<.6){out.spar(at(-.28*L,v*B,deck+.16),at(.24*L,v*B*.7,deck+.16),.055,'#b98f55');out.box(...at(.3*L,v*B*.68,deck+.13),.42,.04,.14,Math.atan2(at(0,0,0)[2]-at(1,0,0)[2],at(1,0,0)[0]-at(0,0,0)[0]),'#b98f55');}
+   // The head of the outboard. These hulls are decked or covered over, so
+   // they get no thwarts or loose oars.
    out.spar(at(-.5*L-.14,0,.4),at(-.5*L-.14,0,.82),.3,'#1f2224',.75);out.spar(at(-.5*L-.1,0,.75),at(-.38*L,.04,deck+.2),.05,IRON);
    return;
   }
