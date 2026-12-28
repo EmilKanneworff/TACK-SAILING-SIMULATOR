@@ -1947,7 +1947,7 @@ class SailingScene {
       uniform float windSpeed,windDirection,gustStrength;varying vec4 vSite;varying float vOpen;
       ${global.SailingWind.shader}
       ${global.SailingFoamMap.lift}
-      varying vec3 vWorld;varying vec2 vSlope,vGain;varying float vCurvature,vWake,vSpread;uniform float seaWavesDrawn;${this.waveShader}
+      varying vec3 vWorld;varying vec2 vSlope,vGain;varying float vCurvature,vWake,vSpread,vBroken;uniform float seaWavesDrawn;${this.waveShader}
       ${global.SailingHullWater.waveShader}
       void main(){vec4 p=modelMatrix*vec4(position,1.);
         float radius=length(position.xz);vSpread=radius;
@@ -1968,7 +1968,7 @@ class SailingScene {
         // What a propeller drives up lifts the sea itself.
         if(raceFrame.w>0.&&radius<90.)p.y+=raceAt(p.xz).z*(1.-smoothstep(60.,90.,radius));vWorld=p.xyz;
         // Where the picture holds the trains itself, only the hull's own waves are left.
-        vSlope=w.yz*step(seaWavesDrawn,.5)+contact.yz+heap.yz;vCurvature=w.w;vGain=seaGain(p.xz,d);vWake=contact.w;gl_Position=projectionMatrix*viewMatrix*p;}`;
+        vSlope=w.yz*step(seaWavesDrawn,.5)+contact.yz+heap.yz;vCurvature=w.w;vGain=seaGain(p.xz,d);vWake=contact.w;vBroken=length(contact.yz);gl_Position=projectionMatrix*viewMatrix*p;}`;
     // Where the boat is, no water and no foam is drawn.
     const hullMask=this.hullMask=`uniform mat4 hullInverse;uniform vec4 hullBounds;uniform float hullSize;uniform vec4 hullStations[16];uniform vec2 hullForm[16],hullDeck;uniform int hullStationCount;uniform int hullCount;uniform vec2 hullOffsets;uniform vec4 wingBox,wingRise;uniform vec4 cockpitBox;uniform float cockpitWet;uniform float cockpitRadius;uniform vec2 cockpitNose;
       bool maskOneHull(vec3 p){
@@ -2010,7 +2010,7 @@ class SailingScene {
       ${hullMask}
       uniform sampler2D boatReflection;uniform mat4 boatReflectionMatrix;uniform float boatReflectionEnabled,boatReflectionHeight;
       uniform int contactWindowCount;uniform vec4 contactWindows[12],contactWindowBounds;
-      uniform float wakeBreak;varying vec3 vWorld;varying vec2 vSlope,vGain;varying float vCurvature,vWake,vSpread;
+      uniform float wakeBreak;varying vec3 vWorld;varying vec2 vSlope,vGain;varying float vCurvature,vWake,vSpread,vBroken;
       // Slope and folding of all the waves that lift a boat, at this very pixel.
       vec2 seaSlope=vec2(0.);float seaFold=0.;
       ${this.skyProjection}
@@ -2448,6 +2448,10 @@ class SailingScene {
         // no picture draws. So the sun spreads on them, and does not stand in the
         // sharp mirror of still water, where each drawn crest would flash as a stripe.
         roughness=max(roughness,min(.13,1.2*slowWakeSteep)*stillAir);
+        // The steep water of a heavy wake is broken by short ripples also in still
+        // air: the sun stands in it as grains, not as one smooth sheet.
+        float broken=smoothstep(.03,.16,vBroken);
+        roughness=max(roughness,.11*broken);
         // Where the ripples are drawn, each facet mirrors the sun sharply.
         roughness*=mix(.55,1.,smoothstep(8.,45.,distanceToEye));
         // A smooth wavelet does not flash as one sheet: ripples a finger wide
@@ -2455,8 +2459,8 @@ class SailingScene {
         vec3 facet=optical;
         float toSun=dot(reflected,sunDir);
         // None of them in still air: the sharp mirror would show every one as a crease.
-        if(waterDetail>.6&&distanceToEye<90.&&toSun>.75&&stillAir<1.){
-          vec2 fine=wavelets2(vWorld.xz*5.7+small,-.3).xy*rippleSlope(air.z)*(1.-stillAir)*1.3*(1.-smoothstep(40.,90.,distanceToEye))*smoothstep(.75,.92,toSun);
+        if(waterDetail>.6&&distanceToEye<90.&&toSun>.75&&(stillAir<1.||broken>0.)){
+          vec2 fine=wavelets2(vWorld.xz*5.7+small,-.3).xy*max(rippleSlope(air.z)*(1.-stillAir),.07*broken)*1.3*(1.-smoothstep(40.,90.,distanceToEye))*smoothstep(.75,.92,toSun);
           facet=normalize(optical-vec3(fine.x,0.,fine.y));
         }
         vec3 glint=sunTint*sunGlint(facet,eye,roughness,stillAir)*sunStrength*pastBoat*(1.-smoothstep(170.,650.,distanceToEye));
@@ -2464,6 +2468,11 @@ class SailingScene {
           // Up close the ripples themselves make the sparks.
           float apart=sqrt(length(dFdx(vWorld.xz))*length(dFdy(vWorld.xz)));
           glint*=mix(1.,sparks(vWorld.xz,apart),smoothstep(3.,22.,distanceToEye)*.85*(1.-stillAir));
+        }
+        else if(broken>0.&&waterDetail>.6&&distanceToEye<170.){
+          // The broken water of a wake glitters in grains at any setting.
+          float apart=sqrt(length(dFdx(vWorld.xz))*length(dFdy(vWorld.xz)));
+          glint*=mix(1.,.25+sparks(vWorld.xz,apart),.75*broken);
         }
         // Facets below the horizon see other water, not sky.
         vec3 color=seen(body,reflection,reflectance,finest)*gustShade+glint;
