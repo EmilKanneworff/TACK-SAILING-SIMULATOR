@@ -37,3 +37,21 @@ test('a loaded boat floats lower and stays upright',()=>{
   assert.ok(full.heave<alone.heave-.03,'deeper by '+(alone.heave-full.heave));
   assert.ok(!full.capsized&&Math.abs(full.heel)<.1,'heel '+full.heel);
 });
+
+test('the small inflatable still gets up and planes with guests, only later',()=>{
+  const sim=createSimulation(),env={speed:0,direction:0,gusts:0,waves:0,waveHeight:0,chop:0,shelter:false,difficulty:'easy'};
+  let before=0;
+  for(const guests of ['','1','2']){
+    const s=sim.createBoat('gummi',{x:0,y:-13000,theta:0,vx:0,vy:0,...(guests?{guests}:{})},env);
+    let planed=null;
+    for(let i=0;i<30*60&&planed==null;i++){sim.stepBoat(s,{motor:{throttle:1}},env,1/60);if(Math.hypot(s.vx,s.vy)>15*.514444)planed=i/60;}
+    assert.ok(planed!=null&&planed<22&&planed>before,(guests||0)+' guests: 15 knots after '+planed);
+    before=planed;
+  }
+});
+
+test('in the water they are no weight on her, and aboard again once she is up',()=>{
+  const base=B.get('rib'),loaded=G.load(base,'2');
+  for(const state of [{capsized:true},{recovering:true}])assert.equal(B.get({boatId:'rib',guests:'2',...state}),base);
+  assert.equal(B.get({boatId:'rib',guests:'2'}),loaded);
+});

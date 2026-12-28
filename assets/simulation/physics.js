@@ -20,7 +20,7 @@ if(!SEA)throw Error('Havet er ikke indlæst.');
 const PI=Math.PI,DEG=PI/180,EPS=1e-8,CONFIG=B.get('laser');
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x)),wrap=x=>Math.atan2(Math.sin(x),Math.cos(x)),wrap360=x=>((x%360)+360)%360;
 const smooth=(a,b,x)=>{const t=clamp((x-a)/(b-a),0,1);return t*t*(3-2*t);},move=(a,b,d)=>a+clamp(b-a,-d,d);
-const configFor=s=>{let c=B.get(typeof s==='string'?s:s?.boatId||s?.id);if(c.loads&&s.load)c=c.loads[s.load]??c;return s?.guests?root.TackGuests.load(c,s.guests):c;};
+const configFor=s=>{let c=B.get(typeof s==='string'?s:s?.boatId||s?.id);if(c.loads&&s.load)c=c.loads[s.load]??c;const guests=s?.guests&&root.TackGuests.aboard(s);return guests?root.TackGuests.load(c,guests):c;};
 // The ferry has a shaft and a rudder; a powerboat has outboards and a V-bottom.
 const engineRoom=c=>c.sailboard?root.SailingBoard:c.jet?root.SailingJet:c.vee?root.SailingPowerboat:root.SailingFerry;
 const DEFAULT_ENV=Object.freeze({speed:5,direction:0,gusts:.20,waves:.35,autoBalance:true,crewPose:2,ironsHelp:false,helmHold:false,boatId:'laser',controlSensitivity:1,controlRate:1,motionDamping:1});
@@ -1864,7 +1864,7 @@ function sliceBuffer(c){
 // way in also accelerates new water, and that is the blow of a landing bow.
 const NO_MOVED_WATER=Object.freeze({x:0,y:0,up:0,roll:0,pitch:0,yaw:0,entry:0});
 // One set of working numbers for all boats: a step is over before the next one
-// begins, and up to four boats take sixty steps a second.
+// begins, and up to eight boats take sixty steps a second.
 const slicePool=[],wet=[],shade=new Float64Array(64),equations=[[0,0,0],[0,0,0],[0,0,0]],loads=[0,0,0];
 function coupleSlices(row,column,coefficient){ // force on slice `row` from the motion of slice `column`
  const [m0,m1,m2]=equations,b=coefficient*column.roll,c=coefficient*column.pitch;

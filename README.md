@@ -22,7 +22,7 @@ npm run dev         # http://localhost:5173
 npm run realtime    # WebSocket på port 3001
 ```
 
-Åbn [TACK på localhost](http://localhost:5173/). Vælg **Fri sejlads** eller **Kapsejlads** for at gå i gang. Brug venstre og højre pil til ror, op og ned til trim samt 1–3 til besætningen. Kameraet skifter ét trin pr. tryk. Førsteperson viser udsigten fra rorsmandens øjenhøjde. Drone følger båden skråt bagfra og ude fra siden i omkring 12 meters højde. Den holder horisonten vandret og drejer lidt efter båden, som en rigtig drone gør. Før musen over kortet eller tryk på det på touchskærme for at vise kortværktøjerne. Træk i kortets nederste venstre hjørne for at ændre størrelsen. Grafik, kort, kamera og vindpile er personlige valg. Lobbyen bruger en sekscifret kode. Den offentlige gratisversion har fire pladser, og den lokale serversimulation kan køre med seks. Værten vælger fælles vejr og bane.
+Åbn [TACK på localhost](http://localhost:5173/). Vælg **Fri sejlads** eller **Kapsejlads** for at gå i gang. Brug venstre og højre pil til ror, op og ned til trim samt 1–3 til besætningen. Kameraet skifter ét trin pr. tryk. Førsteperson viser udsigten fra rorsmandens øjenhøjde. Drone følger båden skråt bagfra og ude fra siden i omkring 12 meters højde. Den holder horisonten vandret og drejer lidt efter båden, som en rigtig drone gør. Før musen over kortet eller tryk på det på touchskærme for at vise kortværktøjerne. Træk i kortets nederste venstre hjørne for at ændre størrelsen. Grafik, kort, kamera og vindpile er personlige valg. Lobbyen bruger en sekscifret kode. Et spil direkte fra browser til browser har otte pladser. Reservetjenesten på Render har fire, og den lokale serversimulation kan køre med seks. Værten vælger fælles vejr og bane.
 
 Byg og afprøv produktionsfrontenden med samme lokale live-tjeneste.
 
@@ -282,11 +282,11 @@ Spillet begynder med let last. `npm run measure:rib` sejler målingerne igen og 
 | N | Neutral |
 | M | Fortøj eller kast los |
 | U J | Vip motorerne helt op af vandet eller helt ned med ét tryk. Et tryk til standser dem undervejs. Med fart på går de kun til yderste trim |
-| Shift + ↑ ↓ | Fintrim motorerne ud og ind |
+| + − | Trim motorerne op og ned, så længe tasten holdes. Shift + ↑ ↓ virker også |
 | O | Auto-trim til og fra |
 | L T | Lanterner og horn |
 
-Motorerne og rattet følger hinanden: op til 32° ved lav fart og cirka 10° ved fuld fart. Med fuldt rat lægger båden sig 25-30° ind i svinget og tegner en cirkel på 11-30 m, som på film. Trimmet hæver eller sænker stævnen. Inde er bedst til start og sving, cirka 5° ude giver mest fart, og for langt ude hopper stævnen, og skruerne suger luft.
+Motorerne og rattet følger hinanden: op til 32° ved lav fart og cirka 10° ved fuld fart. Med fuldt rat lægger båden sig 25-30° ind i svinget og tegner en cirkel på 11-30 m, som på film. Trimmet hæver eller sænker stævnen. Trimmet ned er bedst til start og sving, cirka 5° op giver mest fart, og for højt hopper stævnen, og skruerne suger luft.
 
 Bunden er delt i strimler på tværs af skroget. Hver strimmel møder vandet med sin egen fart og vinkel, så opdrift, pukkelfart, krængning i sving, hop og slag kommer af det samme tryk. Skruerne mister trykket, når de slår luft ned i vandet eller kommer fri af det. På Let tager rorsmanden selv gas af, når båden flyver. På Svær gør spilleren det, og fuld gas i høj sø kan vælte båden.
 
@@ -308,7 +308,7 @@ En vandscooter på 3,66 m med 320 hk og én fører. Den vejer 367 kg tør. Topfa
 | ← → | Styr. Strålen drejer med |
 | Q E | Læn dig mod bagbord eller styrbord |
 | N | Hold gassen, hvor den er |
-| Shift + ↑ ↓ | Trim dysen op og ned |
+| + − | Trim dysen op og ned. Shift + ↑ ↓ virker også |
 | X M | Brems til stop, fortøj |
 
 Pumpen kaster vandet bagud hurtigere, end det kommer ind, og trykket er forskellen. Derfor drejer jetskien mindre uden gas, og derfor løber motoren op i omdrejninger, når indsuget kommer fri af vandet. Slipper man gassen i fart med styret drejet, holder motoren lidt kraft til svinget, som på en ny vandscooter. I et sving bider pladen under agterenden og finnerne på siden, til de suger luft, og skroget lægger sig cirka 26° indad. Føreren er med i vægten: hofterne glider ud over sædet, og benene tager stødene. I luften retter føreren jetskien op med kroppen, så den lander, som den skal. Vælter den, falder føreren af, snoren om håndleddet stopper motoren, og inden for syv sekunder er føreren oppe igen bagfra.

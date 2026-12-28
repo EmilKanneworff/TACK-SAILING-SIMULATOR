@@ -150,7 +150,8 @@
     const tilt=new T.Group(),steer=new T.Group(),hinge=new T.Group();tilt.position.set(PIVOT.x+.10,PIVOT.y,0);steer.position.set(-.10,0,0);tilt.add(steer);hinge.position.set(PIVOT.x,PIVOT.y,0);hinge.add(bright.build(paint));
     const tiller=arm.build(paint),propeller=screw.build(metalPaint);propeller.position.set(-.29,-.70,0);steer.add(cowl.build(gloss),leg.build(paint),tiller,propeller);
     const power=global.SailingBoatDetails.badge(T,'20 hk',.22,.085);power.position.set(X-.236,.455,0);steer.add(power);scene.hull.add(tilt,hinge);tilt.name='gummi-engine';
-    const jet=scene.mesh(new T.CylinderGeometry(.004,.008,.22,6).translate(0,-.11,0),new T.MeshBasicMaterial({color:'#eef6f6',transparent:true,opacity:.6,depthWrite:false}),steer);jet.position.set(X-.13,.12,.06);jet.rotation.z=-.6;jet.castShadow=false;
+    // Where cooling water leaves her; exhaust-spray.js draws it while she runs.
+    const jet=new T.Object3D();jet.position.set(X-.13,.12,.06);steer.add(jet);
     return {tilt,steer,propeller,jet,tiller,spin:0};
   }
 
@@ -208,7 +209,7 @@
     const turns=rpm/60/c.propulsion.gear*(own.gear?1:0),way=(own.gear||0)<0?-1:1;
     e.spin=(e.spin+(turns*dt>.31?.31+.05*Math.sin(s.time*37):turns*dt)*Math.PI*2*way)%(Math.PI*2);e.propeller.rotation.x=e.spin;
     // A small twin shakes on its clamps at idle.
-    e.steer.position.y=rpm>200&&rpm<1500?.0022*Math.sin(s.time*53):0;e.jet.visible=rpm>200;
+    e.steer.position.y=rpm>200&&rpm<1500?.0022*Math.sin(s.time*53):0;
     pose(scene,f,s);
     f.effects.update(scene,s,dt,env);
     global.TackExhaust.outboard(scene,s,dt,env,[e],.3);

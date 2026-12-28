@@ -8,7 +8,7 @@
 })(function ({ Sim,RoomSimulation,neutral,roomWeather,identity,validCode,newCode,id,randomInt,log,hostLeaves=false,maxBuffer=256*1024 }) {
 const protocol = identity.protocol, browserAuthority = identity.authority==='browser', MAX_PLAYERS = identity.capacity;
 const GRACE_MS = 30000, LOBBY_TTL = 60*60*1000, MAX_BUFFER = maxBuffer;
-const playerPalette = ['#fbbf4c','#63cbd7','#ee785c','#bd9cf5','#8dcc6b','#ef89ba'];
+const playerPalette = ['#fbbf4c','#63cbd7','#ee785c','#bd9cf5','#8dcc6b','#ef89ba','#7d9bff','#f2f0e6'];
 const rooms = new Map(), attempts = new Map();
 const send = (ws,message,replaceable=false) => {
   if (ws?.readyState !== 1) return;
@@ -208,6 +208,9 @@ function readControl(m,boat) {
     difficulty:m.difficulty??'hard',ironsHelp:m.ironsHelp??false,helmHold:m.helmHold??true,spinnaker:m.spinnaker??false,
     downwindType:m.downwindType??'spinnaker',trimFast:m.trimFast??true,trimKey:m.trimKey??0,steerDigital:m.steerDigital??true,
     controlRate:m.controlRate??1,controlSensitivity:m.controlSensitivity??1,motionDamping:m.motionDamping??1 };
+  // Who has come aboard beyond the crew: one number for each kind. An older
+  // relay leaves the field out, and then they are simply not shown to others.
+  if(typeof m.guests==='string'&&/^\d\d?(,\d\d?){0,4}$/.test(m.guests))control.guests=m.guests;
   if(m.crewInput!==undefined){
     const input=m.crewInput;
     if(input!==null&&(!input||typeof input!=='object'||Array.isArray(input)||

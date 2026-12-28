@@ -13,26 +13,52 @@ function crests(f,from,to,step=.05){
   }
   return found;
 }
+// Half angle of the outer edge of the arms. Kelvin's wedge ends where the Airy
+// function that describes the crests passes zero argument. There the energy has
+// fallen to (Ai(0)/max Ai)² = (.355/.536)² = .44 of its highest value.
+function wedge(w,v,from,to){
+  const L=w.length,wave=Math.min(2*Math.PI*v*v/G,L*1.2),points=[];
+  for(let back=from*L;back<to*L;back+=L*.1){
+    const row=[];
+    for(let side=.14*back;side<back*.9;side+=L*.02){
+      let energy=0;
+      for(let k=0;k<12;k++)energy+=w.at(-(back+(k/12-.5)*wave),side)**2;
+      row.push([side,energy]);
+    }
+    const top=Math.max(...row.map(r=>r[1])),at=row.findIndex(r=>r[1]===top);
+    points.push([back,row.slice(at).find(r=>r[1]<.44*top)[0]]);
+  }
+  const mean=k=>points.reduce((sum,p)=>sum+p[k],0)/points.length,mx=mean(0),my=mean(1);
+  return Math.atan(points.reduce((s,p)=>s+(p[0]-mx)*(p[1]-my),0)/points.reduce((s,p)=>s+(p[0]-mx)**2,0))*180/Math.PI;
+}
+
 test('crests along the track stand 2πV²/g apart',t=>{
-  for(const [boat,knots] of [['laser',4.5],['dinghy',5],['yacht',5],['ferry',6]]){
+  for(const [boat,knots] of [['laser',3.5],['laser',4.5],['dinghy',5],['dinghy',7.5],['yacht',5],['yacht',8],['ac75',10],['ferry',6]]){
+    // The ferry's wake is in the hulls' water, a coarser grid with less of the
+    // track in it; the others are drawn from their track.
+    const motor=boat==='ferry';
     const v=knots*KNOT,w=sail(boat,v),wave=2*Math.PI*v*v/G;
-    const found=crests(x=>w.at(-x,0),w.length*.55+wave*1.6,w.length*.55+wave*4.2);
-    assert.ok(found.length>=2,`${boat} ${knots} kn: ${found.length} crests`);
+    const found=crests(x=>w.at(-x,0),w.length*.55+wave*(motor?1.6:.9),w.length*.55+wave*(motor?4.2:4.6));
+    assert.ok(found.length>=(motor?2:3),`${boat} ${knots} kn: ${found.length} crests`);
     const spacing=(found.at(-1)-found[0])/(found.length-1);
     t.diagnostic(`${boat} ${knots} kn: ${spacing.toFixed(2)} m, theory ${wave.toFixed(2)} m`);
-    assert.ok(Math.abs(spacing/wave-1)<.1,`${boat} ${knots} kn: ${spacing} against ${wave}`);
+    assert.ok(Math.abs(spacing/wave-1)<(motor?.1:.05),`${boat} ${knots} kn: ${spacing} against ${wave}`);
   }
 });
 
-test('the waves stay inside the Kelvin wedge',t=>{
-  // Nothing that keeps up with a boat lies far outside 19.5 degrees. The wedge
-  // is a few metres wider here, as the hull is not a point.
-  for(const [boat,knots] of [['yacht',8],['ferry',8.5]]){
-    const v=knots*KNOT,w=sail(boat,v,{seconds:30});
-    const rms=(from,to)=>{let sum=0,n=0;for(let back=14;back<=30;back+=1)for(const side of [-1,1])for(let a=from;a<=to;a+=2){sum+=w.at(-back,side*back*Math.tan(a*Math.PI/180))**2;n++;}return Math.sqrt(sum/n);};
-    const inside=rms(6,22),outside=rms(34,46);
-    t.diagnostic(`${boat}: ${(100*inside).toFixed(1)} cm inside, ${(100*outside).toFixed(1)} cm outside`);
-    assert.ok(outside<inside*.5,`${boat} ${outside} ${inside}`);
+test('the arms follow the Kelvin angle and close in at high Froude number',t=>{
+  for(const [boat,knots] of [['laser',4.5],['dinghy',7.5],['yacht',8],['ferry',8.5]]){
+    const v=knots*KNOT,w=sail(boat,v),angle=wedge(w,v,1,3.5);
+    t.diagnostic(`${boat} Fn ${froudeOf(w,v).toFixed(2)}: ${angle.toFixed(1)}°`);
+    assert.ok(Math.abs(angle-19.47)<2.5,`${boat} ${angle}`);
+  }
+  // A hull makes no waves much longer than itself. A crest of length L that keeps
+  // up with the boat, left at group speed, lies at tan a = √(2πF²-1)/(4πF²-1).
+  for(const [boat,knots,planing] of [['laser',10,.5],['dinghy',12,.4]]){
+    const v=knots*KNOT,w=sail(boat,v,{planing}),angle=wedge(w,v,1,3.5);
+    const f=2*Math.PI*froudeOf(w,v)**2,theory=Math.atan(Math.sqrt(f-1)/(2*f-1))*180/Math.PI;
+    t.diagnostic(`${boat} Fn ${froudeOf(w,v).toFixed(2)}: ${angle.toFixed(1)}°, theory ${theory.toFixed(1)}°`);
+    assert.ok(angle<17&&Math.abs(angle-theory)<2,`${boat} ${angle} ${theory}`);
   }
 });
 
@@ -48,24 +74,29 @@ test('waves grow with speed up to hull speed and with displacement',t=>{
       return [sternHeight(sail(boat,v),v),sternHeight(sail(boat,v,{load:1.4}),v)];
     });
     t.diagnostic(`${boat} Fn .2/.3/.4: ${heights.map(h=>h[0].toFixed(3)).join(' / ')} m, 40 % heavier ${heights.map(h=>h[1].toFixed(3)).join(' / ')} m`);
-    assert.ok(heights[0][0]<heights[1][0],boat);
-    for(const [light,heavy] of heights.slice(1))assert.ok(heavy>light*1.08&&heavy<light*1.9,`${boat} ${light} ${heavy}`);
+    assert.ok(heights[0][0]<heights[1][0]&&heights[1][0]<heights[2][0],boat);
+    for(const [light,heavy] of heights.slice(1))assert.ok(heavy>light*(boat==='ferry'?1.08:1.12)&&heavy<light*(boat==='ferry'?1.9:1.5),`${boat} ${light} ${heavy}`);
   }
   // Nearly the same length and speed, very different weight.
   const v=7*KNOT,ferry=sail('ferry',v),yacht=sail('yacht',v);
   t.diagnostic(`7 kn: ferry ${ferry.model.mass} kg ${sternHeight(ferry,v).toFixed(3)} m, yacht ${yacht.model.mass} kg ${sternHeight(yacht,v).toFixed(3)} m`);
   assert.ok(ferry.model.mass>yacht.model.mass);
-  assert.ok(sternHeight(ferry,v)>sternHeight(yacht,v)*.9);
+  assert.ok(sternHeight(ferry,v)>sternHeight(yacht,v));
 });
 
 test('the wake stays where the boat went when it turns',()=>{
   const v=8*KNOT,turn=t=>t<30?0:Math.min(Math.PI/2,(t-30)*.3);
   const w=sail('yacht',v,{seconds:36.5,course:turn}),h=(x,y)=>w.water.contactHeight(x,y);
   const corner=w.track[30*60];
-  // The waves of the old leg are still there when she has turned away from it.
-  let old=0;
-  for(let i=0;i<40;i++)for(let j=-8;j<=8;j++)old=Math.max(old,Math.abs(h(corner[0]-10-i*.5,corner[1]+j)));
+  // On the old leg there are waves, and beside it, where a wake fixed to the
+  // boat would have been swung out to, there are none.
+  let old=0,swung=0;
+  for(let i=0;i<40;i++)for(let j=-3;j<=3;j++){
+    old=Math.max(old,Math.abs(h(corner[0]-10-i*.5,corner[1]+j)));
+    swung=Math.max(swung,Math.abs(h(w.s.x+j,w.s.y-w.length*.6-34-i*.5)));
+  }
   assert.ok(old>.03,String(old));
+  assert.ok(swung<old*.25,`${swung} ${old}`);
 });
 
 test('the waves run on when the boat stops, and the foam lies still',()=>{
@@ -74,12 +105,12 @@ test('the waves run on when the boat stops, and the foam lies still',()=>{
   const w=sail('yacht',v,{seconds:36,pace:t=>t<30?v:0,after:({t,s,fx,water,camera})=>{
     if(Math.abs(t-30)<.004){
       camera.position.x=s.x;camera.position.z=-s.y;water.publish(s,camera);
-      running=peak(x=>water.contactHeight(s.x-x,s.y),18,40);
+      running=peak(x=>water.contactHeight(s.x-x,s.y),8,40);
       for(const p of fx.tracks.sternPort.slice(5,25))marks.push([p,p.x,p.y]);
     }
   }});
   const later=peak(x=>w.water.contactHeight(w.s.x-x,w.s.y),0,40);
-  assert.ok(later>running*.2,`${later} ${running}`);
+  assert.ok(later>running*.25,`${later} ${running}`);
   assert.equal(marks.length,20);
   for(const [p,x,y] of marks){assert.ok(w.fx.tracks.sternPort.includes(p));assert.deepEqual([p.x,p.y],[x,y]);}
 });
@@ -90,7 +121,7 @@ test('the two hulls of a catamaran make waves that cross and add up',t=>{
   const middle=(w,x)=>w.at(-x,0)/w.fx.waveHeight;
   const together=peak(x=>middle(both,x),12,45),alone=peak(x=>middle(one,x),12,45);
   t.diagnostic(`midway: ${together.toFixed(2)} with two hulls, ${alone.toFixed(2)} with one`);
-  assert.ok(together>alone*1.15);
+  assert.ok(together>alone*1.5);
   // Out on the side the near hull rules and there is no doubling.
   const outside=w=>peak(x=>w.at(-x,-6.15-x*.33)/w.fx.waveHeight,14,40);
   assert.ok(outside(both)<outside(one)*1.45,`${outside(both)} ${outside(one)}`);
