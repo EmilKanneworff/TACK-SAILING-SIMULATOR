@@ -66,7 +66,7 @@
   </div>
   <div class="launch-gear gear-dials" role="group" aria-label="Udstyr" data-rows="2"><div class="dial-row" style="--across:5">${DIALS}</div></div>
 </div>
-<div class="launch-foot"><button type="button" data-do="view"><span></span> <kbd>C</kbd></button><button type="button" data-do="lines">Hjælpelinjer</button><button type="button" data-do="brake">Håndbremse</button><button type="button" data-do="tips">Tip</button><button type="button" data-do="park">Parkér bilen <kbd>P</kbd></button><button type="button" data-do="again">Start forfra <kbd>R</kbd></button><button type="button" data-do="skip">Direkte i vandet</button></div>`;
+<div class="launch-foot"><button type="button" data-do="view"><span></span> <kbd>C</kbd></button><button type="button" data-do="park">Parkér bilen <kbd>P</kbd></button><button type="button" data-do="brake">Håndbremse</button><details class="launch-more"><summary>Mere</summary><div><button type="button" data-do="lines">Hjælpelinjer</button><button type="button" data-do="tips">Tip</button><button type="button" data-do="again">Start forfra <kbd>R</kbd></button><button type="button" data-do="skip">Direkte i vandet</button></div></details></div>`;
   // What the reversing camera shows on top of the picture.
   const GUIDE=`<svg><path class="far"/><path class="mid"/><path class="close"/><path class="marks"/></svg><p><b>Bakkamera</b><span class="bend"></span><span class="depth"></span></p>`;
 
@@ -83,7 +83,9 @@
       this.lines={svg:guide.querySelector('svg'),far:guide.querySelector('.far'),mid:guide.querySelector('.mid'),close:guide.querySelector('.close'),marks:guide.querySelector('.marks'),bend:guide.querySelector('.bend'),depth:guide.querySelector('.depth')};
       this.holds=[...box.querySelectorAll('[data-hold]')];for(const b of this.holds)api.holdKey(b,b.dataset.hold);
       const does={swap:()=>this.swap(),view:()=>this.turnView(),lines:()=>api.keep('launchLines',!api.kept('launchLines')),tips:()=>api.keep('launchTips',!api.kept('launchTips')),park:()=>this.do('park'),brake:()=>this.use('brake'),again:()=>api.restart(),skip:()=>this.skip()};
-      for(const b of box.querySelectorAll('[data-do]'))b.onclick=()=>{does[b.dataset.do]();api.focusSea();};
+      const more=q('.launch-more');for(const b of box.querySelectorAll('[data-do]'))b.onclick=()=>{does[b.dataset.do]();more.open=false;api.focusSea();};
+      // The fold-out shuts when something else is pressed, and never keeps the keys.
+      more.firstElementChild.onclick=()=>setTimeout(api.focusSea);global.addEventListener?.('pointerdown',e=>{if(more.open&&!more.contains(e.target))more.open=false;});
       for(const {id,button} of this.gear){
         if(id!=='in'&&id!=='out'){button.onclick=()=>{this.use(id);api.focusSea();};continue;}
         // The winch runs while the button is held.
