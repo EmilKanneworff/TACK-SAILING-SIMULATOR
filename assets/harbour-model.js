@@ -654,9 +654,11 @@
 
  // Rear to front: place, height of the body and half its width.
  const BODY=[[-2.12,.66,.72],[-2.02,.88,.8],[-1.3,.93,.86],[.2,.93,.86],[.95,.9,.85],[1.6,.8,.82],[1.98,.66,.76],[2.12,.5,.68]];
+ const carColour=seed=>pick(['#d9dadb','#d9dadb','#3b3e42','#22252a','#8c9298','#7d2523','#27466f','#b9bdbf','#4d5a50'],seed);
  function car(out,x,h,y,a,seed){
   stands(x,y,a,2.14,.9);
-  const colour=pick(['#d9dadb','#d9dadb','#3b3e42','#22252a','#8c9298','#7d2523','#27466f','#b9bdbf','#4d5a50'],seed),c=Math.cos(a),s=Math.sin(a),at=(u,v,z)=>[x+u*c-v*s,h+z,-(y+u*s+v*c)];
+  notes?.cars?.push({x,h,y,a,seed});
+  const colour=carColour(seed),c=Math.cos(a),s=Math.sin(a),at=(u,v,z)=>[x+u*c-v*s,h+z,-(y+u*s+v*c)];
   loft(out,at,BODY.map(([u,z,w])=>[[u,-w*.95,.24],[u,-w,.52],[u,-w*.93,z],[u,w*.93,z],[u,w,.52],[u,w*.95,.24]]),()=>colour);
   for(const [u,z,w,k] of [[...BODY[0],-1],[...BODY.at(-1),1]])out.face([[-k,.24],[k,.24],[k,z],[-k,z]].map(([v,z])=>at(u,v*w*.95,z)),k<0?colour:'#26292c',PAINT);
   const disc=(u,v,r,color)=>out.face(Array.from({length:10},(_,i)=>{const t=i*PI/5*(v<0?1:-1);return at(u+r*Math.cos(t),v,.32+r*Math.sin(t));}),color,PAINT);
@@ -910,7 +912,11 @@
     const hulls=[];notes={openings:[],roofs:[],hulls};boat(nothing,nothing,cx,cy,b,i+port.radius);notes=null;
     return hulls[0]&&{...hulls[0],kind:b[4],seed:i+port.radius,moored:[cx+b[0],-(cy+b[1]),b[3]]};
    }).filter(Boolean);
-   return {openings:drawnClose.openings,roofs:drawnClose.roofs,boats,quays,bollards:world.mooringsOf(port.id).filter(m=>m.what==='bollard'),
+   // The parked cars are placed with the other small things. Draw those into
+   // nothing too, and leave the trees and bushes as they were.
+   const cars=[],grown=planted.length;
+   notes={openings:[],roofs:[],hulls:[],cars};furnish(T,nothing,port,quays,heightAt);notes=null;planted.length=grown;
+   return {openings:drawnClose.openings,roofs:drawnClose.roofs,boats,cars:cars.map(c=>({...c,colour:carColour(c.seed)})),quays,bollards:world.mooringsOf(port.id).filter(m=>m.what==='bollard'),
     deck,cx,cy,town,tyres:port.id==='faaborg-havn',rim:fair,writer:()=>writer(T),material:shared,CELL};
   };
   return {parts,middle,small,streets,trees,close};

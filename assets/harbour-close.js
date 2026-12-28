@@ -1,6 +1,7 @@
 /* Close-up detail of the true-size harbours on High and Ultra: sills, lintels
  * and door steps, gutters and downpipes, coping, wales and tyres along the
- * quays, round bollards, and rails, fenders and lines on the moored boats.
+ * quays, round bollards, rails, fenders and lines on the moored boats, and
+ * the small parts of the parked cars.
  * Geometry only, in squares of ground that are built when the player first
  * comes near and hidden again behind him. x east, z south, y up. Metres. */
 (function(g){
@@ -174,6 +175,34 @@
   out.spar(edge(.44,1,.08,0),edge(.515,1,.06,0),.07,ZINC);
  }
 
+ // A parked car: mirrors, window posts, door gaps and handles, wheel arches and
+ // spokes, number plates, grille and wipers. `u` forward, `v` to the side.
+ function parked(out,{x,h,y,a,colour,seed}){
+  const c=Math.cos(a),s=Math.sin(a),at=(u,v,z)=>[x+u*c-v*s,h+z,-(y+u*s+v*c)],DARK='#15171a',TRIM='#2a2d30';
+  for(const v of [-1,1]){
+   out.spar(at(.86,v*.82,.92),at(.84,v*.94,.98),.05,TRIM);
+   out.box(...at(.82,v*.99,.93),.13,.13,.2,a,colour);
+   for(const [u0,w0,u1,w1,size] of [[1.02,.765,.3,.625,.08],[-.45,.775,-.45,.648,.09],[-1.85,.782,-1.43,.672,.13]])out.spar(at(u0,v*w0,.9),at(u1,v*w1,1.425),size,colour);
+   out.spar(at(1.02,v*.765,.905),at(-1.85,v*.782,.905),.035,TRIM);
+   for(const u of [.94,-.45,-1.5])out.spar(at(u,v*.87,.5),at(u,v*.812,.92),.018,DARK);
+   for(const u of [-.22,-1.27])out.box(...at(u,v*.84,.76),.17,.035,.045,a,TRIM);
+   out.spar(at(.9,v*.875,.42),at(-.9,v*.875,.42),.09,TRIM);
+   for(const u of [-1.32,1.32]){
+    const arch=k=>at(u+.4*Math.cos(k*PI/6),v*.885,.32+.4*Math.sin(k*PI/6));
+    for(let k=0;k<6;k++)out.spar(arch(k),arch(k+1),.07,TRIM);
+    for(let k=0;k<5;k++){const t=k*PI*.4+seed;out.spar(at(u,v*.9,.32),at(u+.17*Math.cos(t),v*.9,.32+.17*Math.sin(t)),.032,TRIM);}
+    out.box(...at(u,v*.895,.29),.07,.03,.06,a,'#cfd2d4');
+   }
+  }
+  // Yellow-white plates front and back, a grille under the bonnet, wipers.
+  for(const [u,z,k] of [[2.135,.3,1],[-2.15,.58,-1]]){
+   out.face([[-k,0],[k,0],[k,.12],[-k,.12]].map(([v,w])=>at(u,v*.27,z+w)),'#e8e8e2');
+   out.face([[-k,.03],[k,.03],[k,.09],[-k,.09]].map(([v,w])=>at(u+.006*k,v*.2,z+w)),'#3a3d40');
+  }
+  for(const z of [.47,.52,.57])out.spar(at(2.12-(z-.46)*.8+.015,-.3,z),at(2.12-(z-.46)*.8+.015,.3,z),.022,DARK);
+  for(const v of [-.12,.42])out.spar(at(.99,v,.93),at(.78,v-.42,1.085),.018,DARK);
+  out.spar(at(-1.2,0,1.47),at(-1.42,0,1.62),.025,DARK);
+ }
  // Everything sorted into squares of ground, each built on first need.
  function plan(data){
   const squares=new Map();
@@ -196,6 +225,7 @@
    post(out,m.x,-m.y,m.height-.34,m.height+.1,.25,IRON,.21);post(out,m.x,-m.y,m.height+.1,m.height+.2,.33,IRON,.28);
   });
   for(const b of data.boats)put(b.moored[0],b.moored[1],out=>moored(out,b,data));
+  for(const c of data.cars||[])put(c.x,-c.y,out=>parked(out,c));
   return {
    // Shows the squares within reach of (x,y) and builds those still missing.
    show(group,x,y,on){
