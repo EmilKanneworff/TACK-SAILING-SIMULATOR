@@ -52,15 +52,28 @@ function rounding(buoy,incoming,outgoing,side='port'){
 // enclosing the full tactical rectangle, including the pre-start area.
 // Distance to the nearest coastline bounds depth across the disk at any
 // wind angle, without sampling a large grid for each course preview.
-const raceAreas=[[-100,-130],[30,-250],[100,-370],[-170,-1150],[-480,-1390],[-580,-1750],[-610,-1920],[-610,-2200]];
+// The surveyed bed is shallower than the coast alone suggests, so the whole
+// rectangle is sounded too; the last area is the deep water further south-west.
+const raceAreas=[[-100,-130],[30,-250],[100,-370],[-170,-1150],[-480,-1390],[-580,-1750],[-610,-1920],[-610,-2200],[-1450,-2260]];
+function sounded(terrain,origin,{minX,maxX,minY,maxY},axis,rt){
+ const across=Math.ceil((maxX-minX)/40),up=Math.ceil((maxY-minY)/40);
+ for(let i=0;i<=across;i++)for(let j=0;j<=up;j++){
+  const p=add(origin,add(mul(rt,mix(minX,maxX,i/across)),mul(axis,mix(minY,maxY,j/up))));
+  if(terrain.heightAt(p.x,p.y)>-10)return false;
+ }
+ return true;
+}
 function terrainPlacement(localBounds,axis,rt){
  const {minX,maxX,minY,maxY}=localBounds,terrain=g.SailingWorld;
  const radius=Math.hypot(maxX-minX,maxY-minY)/2;
  const offset=add(mul(rt,(minX+maxX)/2),mul(axis,(minY+maxY)/2));
- for(const [index,[x,y]] of raceAreas.entries()){
+ // The big foilers' rectangles fit nowhere on the surveyed bed; they keep the
+ // first area that is clear of the coast.
+ for(const sound of [true,false])for(const [index,[x,y]] of raceAreas.entries()){
   const clearance=terrain?terrain.sample(x,y).distance-radius:Infinity;
   const depth=terrain?terrain.seabedDepth(Math.max(0,clearance)):90;
-  if(depth>=10)return {origin:sub({x,y},offset),depth,checkedSamples:index+1};
+  const origin=sub({x,y},offset);
+  if(depth>=10&&(!sound||!terrain||sounded(terrain,origin,localBounds,axis,rt)))return {origin,depth,checkedSamples:index+1};
  }
  throw Error('Der er ikke plads til banen på dybt vand.');
 }
