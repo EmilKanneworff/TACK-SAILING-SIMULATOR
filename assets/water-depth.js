@@ -11,31 +11,70 @@
   const width=1+Math.ceil((bounds.maxX-bounds.minX)/resolution),height=1+Math.ceil((bounds.maxY-bounds.minY)/resolution),minDepth=-8,span=48;
   const stepX=(bounds.maxX-bounds.minX)/(width-1),stepY=(bounds.maxY-bounds.minY)/(height-1);
   const open={depth:minDepth+span,dx:0,dy:0};
+  // The sea beyond has a coarser grid, in rows under the near one in the same
+  // texture, so that the water needs no sampler more.
+  const far=root.ArchipelagoData?.outerBounds,farResolution=20;
+  const farWidth=far?1+Math.ceil((far.maxX-far.minX)/farResolution):0,farHeight=far?1+Math.ceil((far.maxY-far.minY)/farResolution):0;
+  const rows=height+farHeight;
   let grid;
   function data(){
     if(grid)return grid;
     const baked=root.TackArchipelagoFields?.depth;
-    if(baked?.length===width*height*4)return (grid=baked);
+    if(baked?.length===width*rows*4)return (grid=baked);
     if(root.TackArchipelagoFields)throw Error('Produktionsbuildets dybdegitter har forkerte dimensioner.');
-    grid=new Uint8Array(width*height*4);
-    for(let j=0;j<height;j++)for(let i=0;i<width;i++){
-      const d=-root.SailingWorld.heightAt(bounds.minX+i*stepX,bounds.minY+j*stepY);
-      const edge=Math.min(i,j,width-1-i,height-1-j)/5;
-      const t=Math.min(1,edge),blend=t*t*(3-2*t);
+    grid=new Uint8Array(width*rows*4);
+    const put=(k,d,blend)=>{
       const value=Math.round(65535*((1-blend)+blend*Math.max(0,Math.min(1,(d-minDepth)/span))));
-      const k=(j*width+i)*4;
-      grid[k]=value>>8;grid[k+1]=value&255;grid[k+3]=255;
+      grid[k*4]=value>>8;grid[k*4+1]=value&255;grid[k*4+3]=255;
+    };
+    for(let j=0;j<height;j++)for(let i=0;i<width;i++){
+      // Without a sea beyond, the edge fades to open water.
+      const t=far?1:Math.min(1,Math.min(i,j,width-1-i,height-1-j)/5),blend=t*t*(3-2*t);
+      put(j*width+i,-root.SailingWorld.heightAt(bounds.minX+i*stepX,bounds.minY+j*stepY),blend);
     }
+    if(far)beyond(put);
     return grid;
   }
+  // The outer sea is read from the outlines and the survey alone: asking the
+  // whole world for every cell of it would hold up the start by seconds.
+  function beyond(put){
+    const land=new Uint8Array(farWidth*farHeight),world=root.SailingWorld;
+    for(const island of world.ISLANDS){
+      const points=island.points;
+      const from=Math.max(0,Math.ceil((island.minY-far.minY)/farResolution)),to=Math.min(farHeight-1,Math.floor((island.maxY-far.minY)/farResolution));
+      for(let j=from;j<=to;j++){
+        const y=far.minY+j*farResolution,cross=[];
+        for(let k=0,l=points.length-1;k<points.length;l=k++){
+          const a=points[l],b=points[k];
+          if(a.y>y!==b.y>y)cross.push(a.x+(y-a.y)/(b.y-a.y)*(b.x-a.x));
+        }
+        cross.sort((a,b)=>a-b);
+        for(let k=0;k+1<cross.length;k+=2){
+          const a=Math.max(0,Math.ceil((cross[k]-far.minX)/farResolution)),b=Math.min(farWidth-1,Math.floor((cross[k+1]-far.minX)/farResolution));
+          if(b>=a)land.fill(1,j*farWidth+a,j*farWidth+b+1);
+        }
+      }
+    }
+    for(let j=0;j<farHeight;j++)for(let i=0;i<farWidth;i++){
+      const k=j*farWidth+i;
+      // The shore cells shelve towards the waterline.
+      const shore=i&&land[k-1]||i<farWidth-1&&land[k+1]||j&&land[k-farWidth]||j<farHeight-1&&land[k+farWidth];
+      const depth=land[k]?-3:(world.surveyedDepth(far.minX+i*farResolution,far.minY+j*farResolution)??30)*(shore?.4:1);
+      put((height+j)*width+i,depth,1);
+    }
+  }
   function sample(x,y){
-    const u=(x-bounds.minX)/stepX,v=(y-bounds.minY)/stepY;
-    if(u<0||v<0||u>width-1||v>height-1)return open;
-    const i=Math.min(width-2,Math.floor(u)),j=Math.min(height-2,Math.floor(v));
-    const a=u-i,b=v-j,bytes=data(),k=(j*width+i)*4,row=width*4;
+    let u=(x-bounds.minX)/stepX,v=(y-bounds.minY)/stepY,dx=stepX,dy=stepY,wide=width,high=height,first=0;
+    if(u<0||v<0||u>width-1||v>height-1){
+      if(!far)return open;
+      u=(x-far.minX)/farResolution;v=(y-far.minY)/farResolution;dx=dy=farResolution;wide=farWidth;high=farHeight;first=height;
+      if(u<0||v<0||u>wide-1||v>high-1)return open;
+    }
+    const i=Math.min(wide-2,Math.floor(u)),j=Math.min(high-2,Math.floor(v));
+    const a=u-i,b=v-j,bytes=data(),k=((first+j)*width+i)*4,row=width*4;
     const read=i=>minDepth+span*(bytes[i]*256+bytes[i+1])/65535;
     const f=read(k),g=read(k+4),h=read(k+row),l=read(k+row+4);
-    return {depth:(f*(1-a)+g*a)*(1-b)+(h*(1-a)+l*a)*b,dx:((g-f)*(1-b)+(l-h)*b)/stepX,dy:((h-f)*(1-a)+(l-g)*a)/stepY};
+    return {depth:(f*(1-a)+g*a)*(1-b)+(h*(1-a)+l*a)*b,dx:((g-f)*(1-b)+(l-h)*b)/dx,dy:((h-f)*(1-a)+(l-g)*a)/dy};
   }
   const damp=(depth,limit)=>{
     const q=Math.max(0,Math.min(1,depth/limit));
@@ -171,8 +210,14 @@
     uniform sampler2D bathymetryMap;
     float seaDepth(vec2 p){
       vec2 uv=(vec2(p.x,-p.y)-vec2(${shaderOrigin}))/vec2(${shaderExtent});
-      if(any(lessThan(uv,vec2(0.)))||any(greaterThan(uv,vec2(1.))))return 40.;
-      vec2 value=texture2D(bathymetryMap,(uv*vec2(${width-1}.0,${height-1}.0)+.5)/vec2(${width}.0,${height}.0)).rg;
+      vec2 cell=uv*vec2(${width-1}.0,${height-1}.0);
+      if(any(lessThan(uv,vec2(0.)))||any(greaterThan(uv,vec2(1.)))){${far?`
+        uv=(vec2(p.x,-p.y)-vec2(${far.minX.toFixed(3)},${far.minY.toFixed(3)}))/${farResolution}.0;
+        if(any(lessThan(uv,vec2(0.)))||any(greaterThan(uv,vec2(${farWidth-1}.0,${farHeight-1}.0))))return 40.;
+        cell=uv+vec2(0.,${height}.0);`:`
+        return 40.;`}
+      }
+      vec2 value=texture2D(bathymetryMap,(cell+.5)/vec2(${width}.0,${rows}.0)).rg;
       return -8.+48.*dot(value,vec2(256./257.,1./257.));
     }
     uniform sampler2DArray wavePaths;
@@ -198,6 +243,6 @@
       return vec2(gain,(tail*tail-gain)/ratio);
     }
   `;
-  root.SailingWaterDepth={data,sample,damp,width,height,shader,waveNumber,phaseVelocity,waveGain,pathField,samplePath,
+  root.SailingWaterDepth={data,sample,damp,width,height:rows,core:height,shader,waveNumber,phaseVelocity,waveGain,pathField,samplePath,
     breakingLimit,breakingRatio,breakingOnset,swellDepth:2.4,chopDepth:1.4};
 });

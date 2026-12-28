@@ -215,7 +215,7 @@ function stones(){
  // A land cut in two by a canal keeps the stones of its whole outline.
  for(const [index,island] of W.ISLANDS.entries())if(island.id!=='faaborg-havnekvarter')for(let i=0;i<130;i++){
   if(hash(i*13+index*193)>.30||Math.sin(i*.16+index)<.12)continue;
-  const p=W.shorePoint(island.whole||island,i/130*2*PI,-.45-hash(i*19)*4.8),h=W.heightAt(p.x,p.y);
+  const p=W.shorePoint(island.stones||island.whole||island,i/130*2*PI,-.45-hash(i*19)*4.8),h=W.heightAt(p.x,p.y);
   if(h>.13&&h<2&&!ports.some(q=>(p.x-q.x)**2+(p.y-q.y)**2<q.radius**2))add(coast,p.x,p.y,h,.28+hash(i*59+index)*1.28,i*23+index);
  }
  for(const port of root.SeaChart.ports)for(const [x,y,u,v] of ROCKS[port.id]||[]){
