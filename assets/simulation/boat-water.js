@@ -22,7 +22,7 @@
 const G=9.81,PI=Math.PI;
 // The owner's choices; these values leave the water as it is.
 const TUNE={
- roll:1,   // how far moored boats roll
+ roll:2,   // how far moored boats roll (owner chose A2, 28 Dec)
  stop:1,   // how hard her own wake takes her when she is stopped
  sooner:0, // 1: her own wake is felt at slow speeds too
  slow:1,   // how much harder a small motor boat presses at those speeds
