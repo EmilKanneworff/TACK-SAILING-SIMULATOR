@@ -11,6 +11,19 @@
   // and the ramp stands on the car deck at RAMP.
   const FLOOR=1.5,TOP=6.2,RAIL=7.6,KEEL=-1.65,STERN=-19.95,BOW=19.95,HINGE=16.4;
   const RAMP={x:17.7,length:2.8,flap:1.7,half:2.4},HOUSE={x0:-5.7,x1:10.5,half:4.9,top:9.4},BRIDGE={x0:3.2,x1:9.8,half:7.15,floor:9.9,sill:11.0,head:12.3,roof:12.65};
+  // The port in the bow is a U cut out of her front: its half width at a height,
+  // and the frame where the side of the bow is that wide. Aft of the frame is
+  // hull, forward of it the visor that fills the cut.
+  const PORT={low:1.35,half:3.3},notch=y=>y<=PORT.low?0:PORT.half*Math.pow(unit((y-PORT.low)/(TOP-PORT.low)),.34);
+  function cut(y){const w=notch(y);if(halfAt(BOW,y)>=w)return BOW;let a=HINGE-1.5,b=BOW;for(let i=0;i<24;i++){const c=(a+b)/2;if(halfAt(c,y)>w)a=c;else b=c;}return a;}
+  const CUT=[PORT.low,1.5,1.75,2.15,2.9,3.6,4.4,5.3,TOP];
+  // One strip of the bow's sides between two heights, from one curve to another.
+  function strip(kit,u,v,from,to,color,steps=5){
+    for(const side of [-1,1])for(let i=0;i<steps;i++){
+      const p=(y,t)=>{const xb=mix(from(y),to(y),t);return [along(xb,y),y,side*halfAt(xb,y)];},q=[p(u,i/steps),p(u,(i+1)/steps),p(v,(i+1)/steps),p(v,i/steps)];
+      kit.quad(...(side>0?q:q.reverse()),color);
+    }
+  }
   // Where the bridge wings end: the eye of whoever walks out there.
   const WING={x:7.4,z:8.3};
   // The bulwark rises towards the bow, up to the top of the visor.
@@ -56,14 +69,21 @@
     const T=scene.T,Kit=global.SailingBoatDetails.Kit,glass=new Kit(T),both=[-1,1];
     const heights=[KEEL,-1.3,-.7,0,1.4,1.5,2.9,4.4,TOP];
     shell(kit,STERN,HINGE,heights,48);
-    shell(kit,HINGE,BOW,[KEEL,-1.3,-.7,0,1.4,1.5],8);
+    shell(kit,HINGE,BOW,[KEEL,-1.3,-.7,0,PORT.low],8);
+    // Her cheeks beside the port, the front face outside the cut, and the dark
+    // rubber round its edge.
+    for(let j=1;j<CUT.length;j++){const u=CUT[j-1],v=CUT[j],color=paint((u+v)/2);strip(kit,u,v,()=>HINGE,cut,color);
+      for(const side of [-1,1]){const face=y=>{const w=halfAt(BOW,y);return [[along(BOW,y),y,side*Math.min(w,notch(y))],[along(BOW,y),y,side*w]];},[a,b]=face(u),[c,d]=face(v),q=[a,b,d,c];kit.quad(...(side>0?q:q.reverse()),color);}}
+    for(const side of [-1,1])metal.tube(CUT.map(y=>[along(cut(y),y),y,side*Math.min(notch(y),halfAt(cut(y),y))]),.055,BLACK,4);
+    // The posts on the forecastle that carry the visor's arms.
+    for(const z of [-1.7,1.7]){kit.box(15.7,TOP+.75,z,.5,1.5,.3,WHITE,0,0,-.22);metal.rod([14.6,TOP,z],[15.8,TOP+1.3,z],.09,GREY,6);}
     // The bulwark over the hull side, and the ledge that takes the knocks.
     for(const s of both)for(let i=0;i<36;i++){const a=mix(STERN,HINGE,i/36),b=mix(STERN,HINGE,(i+1)/36),p=(x,y,d=0)=>[along(x,y),y,s*(halfAt(x,y)+d)],
         wall=[p(a,TOP),p(b,TOP),p(b,sheer(b)),p(a,sheer(a))],ledge=[[p(a,1.3,.2),p(b,1.3,.2),p(b,1.45,.2),p(a,1.45,.2)],[p(a,1.45,.2),p(b,1.45,.2),p(b,1.55),p(a,1.55)]];
       for(const q of [wall,...ledge])kit.quad(...(s>0?q:[...q].reverse()),q===wall?WHITE:BOOT);}
     // The bulb: a big round stem under water, standing out ahead of the bow.
     kit.ball(17.2,-.9,0,2.5,.82,.9,RED,20);
-    for(const [u,v] of [[KEEL,-1.3],[-1.3,-.7],[-.7,0],[0,1.4],[1.4,1.5]]){const p=(y,s)=>[along(BOW,y),y,s*halfAt(BOW,y)];kit.quad(p(u,-1),p(u,1),p(v,1),p(v,-1),paint((u+v)/2));}
+    for(const [u,v] of [[KEEL,-1.3],[-1.3,-.7],[-.7,0],[0,PORT.low]]){const p=(y,s)=>[along(BOW,y),y,s*halfAt(BOW,y)];kit.quad(p(u,-1),p(u,1),p(v,1),p(v,-1),paint((u+v)/2));}
     // The bottom, and the transom with its small step.
     floor(kit,STERN,BOW,KEEL,RED,24);
     for(let j=1;j<heights.length;j++){const u=heights[j-1],v=heights[j],w=y=>halfAt(STERN,y);kit.quad([STERN,u,-w(u)],[STERN,u,w(u)],[STERN,v,w(v)],[STERN,v,-w(v)],paint((u+v)/2));}
@@ -209,18 +229,31 @@
     const mesh=scene.mesh(g,new T.MeshBasicMaterial({map,transparent:true,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-4}),scene.hull);mesh.name='faaborg-name';
   }
 
-  // The visor: the upper bow with a striped underside, hung at its aft top edge.
+  // The visor: the pointed front of the bow that fills the U, hooded on top.
+  // It hangs from arms at its top and swings up and forward until it lies
+  // level over the forecastle, its front face turned to the sky.
+  const PIVOT={x:16.4,y:RAIL+.1};
   function visor(scene,material){
-    const T=scene.T,kit=new global.SailingBoatDetails.Kit(T),heights=[1.5,2.9,4.4,TOP,RAIL];
-    shell(kit,HINGE,BOW,heights,10);
-    for(let j=1;j<heights.length;j++){const u=heights[j-1],v=heights[j],p=(y,s)=>[along(BOW,y),y,s*halfAt(BOW,y)];kit.quad(p(u,-1),p(u,1),p(v,1),p(v,-1),paint((u+v)/2));}
-    floor(kit,HINGE,BOW,RAIL,WHITE,8);
-    for(let i=0;i<5;i++){const a=mix(HINGE,BOW,i/5),b=mix(HINGE,BOW,(i+1)/5);floor(kit,a,b,1.52,i%2?WHITE:BLUE,1,.02);}
-    const group=new T.Group(),mesh=kit.build(material);mesh.position.set(-HINGE,-RAIL,0);group.position.set(HINGE,RAIL,0);group.add(mesh);group.name='faaborg-visor';scene.hull.add(group);
-    // The two arms that lift it.
-    for(const z of [-2.4,2.4]){const arm=new global.SailingBoatDetails.Kit(T);arm.box(1.1,-.28,z,2.2,.28,.22,WHITE);group.add(arm.build(material));}
+    const T=scene.T,kit=new global.SailingBoatDetails.Kit(T),front=()=>BOW;
+    // A shade proud of the cheeks, so that its edge shows when it is shut.
+    for(let j=1;j<CUT.length;j++){const u=CUT[j-1],v=CUT[j],color=paint((u+v)/2);strip(kit,u,v,cut,front,color);
+      const p=(y,z)=>[along(BOW,y)+.012,y,z],w=y=>Math.min(notch(y),halfAt(BOW,y));kit.quad(p(u,-w(u)),p(u,w(u)),p(v,w(v)),p(v,-w(v)),color);}
+    strip(kit,TOP,RAIL,cut,front,WHITE);
+    kit.quad([along(BOW,TOP),TOP,-halfAt(BOW,TOP)],[along(BOW,TOP),TOP,halfAt(BOW,TOP)],[BOW,RAIL,halfAt(BOW,RAIL)],[BOW,RAIL,-halfAt(BOW,RAIL)],WHITE);
+    // The hood: two sloping sides meeting in a ridge, with the blue band over it.
+    const aft=cut(RAIL),eave=(t,side)=>{const xb=mix(aft,BOW,t);return [along(xb,RAIL),RAIL,side*halfAt(xb,RAIL)];},ridge=t=>[mix(along(aft,RAIL)-.5,BOW-.1,t),mix(RAIL+1.0,RAIL+.12,t),0];
+    for(let i=0;i<6;i++){const a=i/6,b=(i+1)/6,color=i===2||i===3?BLUE:WHITE;
+      kit.quad(eave(a,1),eave(b,1),ridge(b),ridge(a),color);kit.quad(eave(b,-1),eave(a,-1),ridge(a),ridge(b),color);}
+    // Inside: the frames that stiffen it.
+    for(const y of [2.6,4.2,5.9]){const x=along(cut(y),y)+.25,w=Math.min(notch(y),halfAt(cut(y),y))-.25;kit.box(x,y,0,.12,.18,w*2,INNER);}
+    for(const z of [-1.1,1.1])kit.box(along(cut(5),5)+.3,4.6,z,.1,3.4,.1,INNER,0,0,-.3);
+    // The arms.
+    for(const z of [-1.7,1.7]){kit.box(17.0,RAIL-.35,z,1.7,.3,.26,WHITE);kit.box(17.75,RAIL-1.4,z,.24,2.2,.22,WHITE,0,0,-.1);}
+    const group=new T.Group(),mesh=kit.build(material);mesh.position.set(-PIVOT.x,-PIVOT.y,0);group.position.set(PIVOT.x,PIVOT.y,0);group.add(mesh);group.name='faaborg-visor';scene.hull.add(group);
     return group;
   }
+  // The visor at a share of its way up.
+  function lifted(port,lift){port.rotation.z=lift*1.78;port.position.set(PIVOT.x-lift*.5,PIVOT.y+lift*.7,0);}
   // A small family car, 4.2 m, nose towards +x. White parts take the paint.
   function carShape(T){
     const kit=new global.SailingBoatDetails.Kit(T);
@@ -241,9 +274,11 @@
     scene.deckMaterial=material;
     lettering(scene);
     const port=visor(scene,material);scene.hullMesh=port.children[0];
-    const plate=(length,half,color)=>{const k=new Kit(T);k.box(0,length/2,0,.1,length,half*2,color);for(let y=.35;y<length;y+=.35)k.box(.065,y,0,.03,.05,half*2-.2,'#aab2b2');for(const s of [-1,1])k.box(.1,length/2,s*(half-.07),.14,length,.12,'#d4a92c');return k.build(material);};
-    const ramp=new T.Group();ramp.position.set(RAMP.x,FLOOR,0);ramp.add(plate(RAMP.length,RAMP.half,CAR_DECK));ramp.name='faaborg-ramp';scene.hull.add(ramp);
-    const flap=plate(RAMP.flap,RAMP.half-.1,CAR_DECK);flap.position.y=RAMP.length;ramp.add(flap);
+    const plate=(length,half,color)=>{const k=new Kit(T);k.box(0,length/2,0,.1,length,half*2,color);k.box(.07,length/2,0,.02,length,.12,'#d4a92c');for(let y=.35;y<length;y+=.35)k.box(.065,y,0,.03,.05,half*2-.2,'#aab2b2');for(const s of [-1,1])k.box(.1,length/2,s*(half-.07),.14,length,.12,'#d4a92c');return k.build(material);};
+    const ramp=new T.Group();ramp.position.set(RAMP.x,FLOOR,0);ramp.add(plate(RAMP.length,RAMP.half,'#2c4437'));ramp.name='faaborg-ramp';scene.hull.add(ramp);
+    const flap=plate(RAMP.flap,RAMP.half-.1,'#2c4437');flap.position.y=RAMP.length;ramp.add(flap);
+    // The two hydraulic cylinders, seen while the ramp still stands.
+    const rams=(()=>{const k=new Kit(T);for(const z of [-.5,.5]){k.box(.3,.55,z,.22,1.1,.22,'#c9d0d2');k.box(.3,1.45,z,.13,.8,.13,STEEL);k.box(.2,1.85,z,.3,.18,.3,GREY);}k.box(.3,.05,0,.3,.2,1.5,DECK);return k.build(material);})();ramp.add(rams);
     const painted=new T.MeshStandardMaterial({vertexColors:true,roughness:.4,metalness:.2,envMapIntensity:.6});
     const cars=instances(scene,carShape(T),CARS,'faaborg-cars',painted);
     const kit=new Kit(T);global.TackFerry.figure(kit,false);const base=kit.build(null).geometry,cloth=new T.MeshStandardMaterial({vertexColors:true,roughness:.85});
@@ -256,7 +291,7 @@
     beam.rotation.z=Math.PI/2-.14;beam.position.set(39,9.4,0);beam.visible=false;
     // The skipper's eyes, for the camera in the wheelhouse.
     const head=new T.Object3D();head.position.set(7.2,BRIDGE.floor+1.85,0);head.rotation.y=Math.PI/2;scene.hull.add(head);scene.helmPerson={head,cap:new T.Object3D(),brim:new T.Object3D(),glasses:new T.Object3D()};
-    const f={lit:{ramp:[ramp,port]},ramp,flap,port,cars,folk,lamps,beam,
+    const f={lit:{ramp:[ramp,port]},rams,ramp,flap,port,cars,folk,lamps,beam,
       detach:()=>{for(const mesh of [cars,...folk]){scene.scene.remove(mesh);mesh.geometry.dispose();mesh.dispose();}painted.dispose();cloth.dispose();},
       grips:()=>grips(f),frame:(s,mode,fit)=>frame(scene,s,mode,fit),
       // 0 is inside the wheelhouse, -1 the port wing and 1 the starboard wing.
@@ -311,12 +346,12 @@
     const on=([x,y])=>V(x,P.ground(x,-y),-y);
     // The visor lifts first, then the ramp comes down on the quay.
     const open=m.ramp||0,lift=smooth(0,.55,open),lower=smooth(.4,1,open);
-    f.port.rotation.z=lift*.95;
+    lifted(f.port,lift);
     let down=Math.PI/2+.22;
     if(near&&b.d<12){const hinge=world(RAMP.x,FLOOR,0),reach=RAMP.length+RAMP.flap;let angle=-.2;
       for(let i=0;i<3;i++){const tip=world(RAMP.x+reach*Math.cos(angle),FLOOR,0);angle=Math.asin(Math.max(-.5,Math.min(.5,(P.ground(tip.x,tip.z)+.08-hinge.y)/reach)));}
       down=Math.PI/2-angle;}
-    f.ramp.visible=open>.01;f.ramp.rotation.z=-lower*down;f.flap.rotation.z=(1-smooth(.6,.95,open))*Math.PI*.97;
+    f.ramp.visible=open>.01;f.rams.visible=lower<.04;f.ramp.rotation.z=-lower*down;f.flap.rotation.z=(1-smooth(.6,.95,open))*Math.PI*.97;
     for(const lamp of f.lamps)lamp.visible=!!m.lights;f.beam.visible=!!m.searchlight;
 
     // Cars: those aboard in their places, the one that drives, and the queue.
