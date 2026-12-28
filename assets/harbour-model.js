@@ -909,7 +909,13 @@
  }
  // The streets, hedges and garden trees round a village, in the same mesh as
  // its houses so that they cost no more draw calls.
- function grounds(out,{roads=[],hedges=[],trees=[]},heightAt){
+ function grounds(out,{roads=[],hedges=[],trees=[],piers=[]},heightAt){
+  // Plank jetties on posts.
+  for(const [ax,ay,bx,by] of piers){
+   const length=Math.hypot(bx-ax,by-ay),angle=Math.atan2(by-ay,bx-ax),u=(bx-ax)/length,v=(by-ay)/length;
+   out.box((ax+bx)/2,.55,-(ay+by)/2,length,.14,1.7,angle,'#8b8172',CELL.concrete,true);
+   for(let t=2;t<=length;t+=3.5)for(const side of [-.7,.7])out.box(ax+u*t-v*side,-2,-(ay+v*t+u*side),.2,2.95,.2,angle,'#5f564a');
+  }
   for(const [width,gravel,...line] of roads)for(let k=2;k<line.length;k+=2){
    const [ax,ay,bx,by]=line.slice(k-2,k+2),length=Math.hypot(bx-ax,by-ay)||1,nx=(ay-by)/length*width/2,ny=(bx-ax)/length*width/2;
    const at=(x,y)=>[x,heightAt(x,y)+(gravel?.1:.16),-y];

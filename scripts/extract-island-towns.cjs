@@ -115,7 +115,26 @@ const mappedTrees=details.filter(e=>e.type==='node').map(metric);
 const all=towns.flatMap(t=>t.houses.flatMap(boxOf));
 const clear=([x,y],r)=>!all.some(([u,v,q])=>Math.abs(x-u)<q+r&&Math.abs(y-v)<q+r&&Math.hypot(x-u,y-v)<q*.8+r);
 const dry=([x,y],room)=>world.sample(x,y).distance<-room;
-const planted=new Set();
+const planted=new Set(),jetties=[];
+// A mapped jetty keeps its true length and bearing, and is moved along that
+// bearing until it starts on the game's shore.
+const jetty=(line,place)=>{
+ const a=line[0],b=line.at(-1),length=Math.hypot(b[0]-a[0],b[1]-a[1]);
+ if(length<6||length>80)return null;
+ const m=place([(a[0]+b[0])/2,(a[1]+b[1])/2]),u=[(b[0]-a[0])/length,(b[1]-a[1])/length];
+ const at=(d,t)=>[m[0]+d[0]*t,m[1]+d[1]*t];
+ for(let step=0;step<=60;step++)for(const d of [u,[-u[0],-u[1]]])for(const t of step?[step*2,-step*2]:[0]){
+  const shore=at(d,t);
+  if(world.sample(...shore).distance>0||world.sample(...at(d,t+4)).distance<1)continue;
+  const start=at(d,t-2),end=at(d,t+length);
+  for(let k=6;k<=length;k+=3){const p=at(d,t+k);if(world.sample(...p).distance<1||onQuay(p))return null;}
+  const middle=at(d,t+length/2);
+  if(onQuay(start)||jetties.some(j=>Math.hypot(j[0]-middle[0],j[1]-middle[1])<7))return null;
+  jetties.push(middle);
+  return [...start,...end].map(v=>round(v));
+ }
+ return null;
+};
 for(const [i,village] of [...VILLAGES,...AREAS].entries()){
  const mine=towns.filter(t=>t.id===village.id||village.mapped&&t.id.startsWith(village.id+'-'));
  if(!mine.length||!details.length)continue;
@@ -124,9 +143,11 @@ for(const [i,village] of [...VILLAGES,...AREAS].entries()){
  const place=village.mapped?([x,y])=>{const p=map.fromMetric(x,y);return [p.x,p.y];}:([x,y])=>[c.x+x-village.x,c.y+y-village.y];
  const here=village.select??(([x,y])=>Math.hypot(x-village.x,y-village.y)<village.radius+40);
  const open=p=>dry(p,8)&&!onQuay(p)&&!streets.some(s=>lineDistance(p,s.line)<s.half+3);
- const roads=[],hedges=[],trees=[];
+ const roads=[],hedges=[],trees=[],piers=[];
  for(const {tags,line} of lines){
   const road=village.kind==='suburb'&&tags.highway==='service'?null:ROADS[tags.highway],hedge=tags.barrier==='hedge'||tags.natural==='tree_row';
+  // Areas drawn as jetties are quays and moles, which the charts have.
+  if(tags.man_made==='pier'&&Math.hypot(line[0][0]-line.at(-1)[0],line[0][1]-line.at(-1)[1])>1&&here(line[0])){const laid=jetty(line,place);if(laid)piers.push(laid);}
   if(!road&&!hedge)continue;
   for(const run of runs(dense(line,road?7:5),here)){
    const points=run.map(place);
@@ -144,11 +165,12 @@ for(const [i,village] of [...VILLAGES,...AREAS].entries()){
  }
  // A road or a wood is shared among the pieces of a long village.
  const piece=x=>mine.length===1?mine[0]:mine.reduce((a,b)=>Math.abs(b.houses[0][5]-x)<Math.abs(a.houses[0][5]-x)?b:a);
- for(const t of mine)Object.assign(t,{roads:[],hedges:[],trees:[]});
+ for(const t of mine)Object.assign(t,{roads:[],hedges:[],trees:[],piers:[]});
  for(const r of roads)piece(r[2]).roads.push(r);
  for(const h of hedges)piece(h[0]).hedges.push(h);
  for(const t of trees)piece(t[0]).trees.push(t);
- console.error(village.id,'roads',roads.length,'hedges',hedges.length,'trees',trees.length);
+ for(const p of piers)piece(p[0]).piers.push(p);
+ console.error(village.id,'roads',roads.length,'hedges',hedges.length,'trees',trees.length,'jetties',piers.length);
 }
 fs.writeFileSync(at('island-towns'),`/* Houses of the island and coast villages and along Svendborgvej © OpenStreetMap contributors · ODbL 1.0.
  * Footprints are mapped; walls and roofs are not. Game metres.
