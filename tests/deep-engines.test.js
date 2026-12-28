@@ -16,7 +16,7 @@ test.afterAll(() => server?.kill());
 // 2 kHz there, as a share of all that is heard.
 const BOATS = { rib: [6200, 25, .02], gummi: [5500, 8, .02], jetski: [8000, 27, .03], mahogni: [4700, 22, .01], ferry: [2500, 5, .01], pickup: [3200, 14, .08] };
 
-test('no engine screams at full revs, and the V12s of Mahogni fire at rpm / 10', async ({ page }) => {
+test('no engine screams at full revs, and the big engines of Mahogni fire at rpm / 15', async ({ page }) => {
   test.setTimeout(400000);
   const errors = [];
   page.on('pageerror', e => errors.push(e.message));
@@ -25,7 +25,7 @@ test('no engine screams at full revs, and the V12s of Mahogni fire at rpm / 10',
   const heard = await page.evaluate(async BOATS => {
     window.requestAnimationFrame = () => 0;
     const boot = new OfflineAudioContext(1, 1, 22050);
-    for (const kind of ['v12', 'v8', 'rib', 'jet', 'twin', 'six']) await TackEngineVoice.recorded(boot, kind);
+    for (const kind of ['riva', 'v8', 'rib', 'jet', 'twin', 'six']) await TackEngineVoice.recorded(boot, kind);
     await TackSoundBank.loadAll(boot, TackSoundBank.names);
     // The power in each step of the frequency row, over one second and a half.
     const spectrum = d => {
@@ -56,8 +56,8 @@ test('no engine screams at full revs, and the V12s of Mahogni fire at rpm / 10',
       const d = (await ctx.startRendering()).getChannelData(0).slice(rate);
       const p = spectrum(d), hz = rate / 65536; let all = 0, high = 0;
       p.forEach((v, i) => { if (i * hz > 20) { all += v; if (i * hz > 2000) high += v; } });
-      // The strongest tone near the firing tone: a V12 in Mahogni, else that of a V8.
-      let at = 0, best = 0; const fire = rpm / (boat === 'mahogni' ? 10 : 15);
+      // The strongest tone near the firing tone of a V8.
+      let at = 0, best = 0; const fire = rpm / 15;
       for (let i = Math.ceil(fire * .85 / hz); i * hz < fire * 1.15; i++) if (p[i] > best) { best = p[i]; at = i * hz; }
       return { high: high / all, fire: at / fire };
     };

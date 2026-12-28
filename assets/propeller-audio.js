@@ -29,9 +29,9 @@ const KINDS={
  sail:{gear:2.55,push:3200,rush:.30,low:[170,900],gurgle:.60,chop:.6,spit:.34,splash:.8,clunk:['deep',1.7,1.3],back:.7,slosh:.8}
 };
 // The gear clunk is cut from real recordings (docs/LYDKILDER.md); the one worked
-// out above is heard only until the file is there. ?gearlyd=mere: a heavier,
-// more metallic one to listen to.
-const MORE=new URLSearchParams(global.location?.search||'').get('gearlyd')==='mere',CLUNK=MORE?'gearklonk2':'gearklonk';
+// out above is heard only until the file is there. ?gearlyd=kraft: a creak,
+// a push, a deep thud and a bang, to listen to.
+const CLUNK=new URLSearchParams(global.location?.search||'').get('gearlyd')==='kraft'?'gearkraft':'gearklonk';
 const LOOPS=['bobler','skruevand'],DROPS=['plask-1','plask-2'];
 // The dog clutch going home: heavy steel dogs meeting at once, the casing
 // ringing low and the hull taking a thud. metal: an outboard's leg. stern: the
@@ -103,7 +103,7 @@ class PropVoice{
   const c=this.look.clunk;if(!c||was===null||was===now||rpm<300||!(volume>0))return;
   const source=this.ctx.createBufferSource(),level=this.ctx.createGain();const real=Bank.get(CLUNK);source.buffer=real?real.buffer:clunk(this.ctx,c[0],now>0?'ahead':now<0?'astern':'out');source.playbackRate.value=(real?Math.sqrt(c[2]):c[2])*mix(.95,1.05,this.chance());
   // The faster she idles, the harder the dogs meet.
-  level.gain.value=(real?(MORE?1.7:1.3):1)*c[1]*volume*(now?1:.55)*mix(.85,1.4,smooth(600,1800,rpm))*mix(.92,1.08,this.chance());source.connect(level);level.connect(this.box);source.onended=()=>level.disconnect();source.start(t+.001+.055*this.seat);
+  level.gain.value=(real?1.3:1)*c[1]*volume*(now?1:.55)*mix(.85,1.4,smooth(600,1800,rpm))*mix(.92,1.08,this.chance());source.connect(level);level.connect(this.box);source.onended=()=>level.disconnect();source.start(t+.001+.055*this.seat);
  }
  chance(){this.seed=(Math.imul(this.seed,1664525)+1013904223)|0;return (this.seed>>>0)/4294967295;}
  // rpm and full: the engine's revs now and at full speed. gear: 0 in neutral.

@@ -1,4 +1,4 @@
-/* Mahogni V8, drawn over the lines the simulation floats on. The deck, the
+/* Mahogni V12, drawn over the lines the simulation floats on. The deck, the
    screen, the seats and the chrome were read off photographs of varnished
    runabouts from the 1960s. Everything fixed is merged into a few meshes; the
    wheel, the levers, the propellers, the rudders and the skipper follow the
@@ -356,7 +356,7 @@
   function lettering(scene,T){
     const c=document.createElement('canvas');c.width=1024;c.height=320;const q=c.getContext('2d');q.textBaseline='middle';q.fillStyle='#ffffff';q.strokeStyle='#ffffff';q.lineJoin='round';
     const fit=(font,text,x,y,wide)=>{q.font=font;const k=Math.min(1,wide/q.measureText(text).width);q.save();q.translate(x,y);q.scale(k,1);q.lineWidth=3;q.strokeText(text,0,0);q.fillText(text,0,0);q.restore();};
-    fit('italic 700 150px "Snell Roundhand","Segoe Script","Brush Script MT","Apple Chancery",cursive','Mahogni V8',34,96,940);q.fillRect(40,176,930,6);fit('600 100px Arial, sans-serif','DK 845',24,262,500);
+    fit('italic 700 150px "Snell Roundhand","Segoe Script","Brush Script MT","Apple Chancery",cursive','Mahogni V12',34,96,940);q.fillRect(40,176,930,6);fit('600 100px Arial, sans-serif','DK 845',24,262,500);
     const map=new T.CanvasTexture(c);map.colorSpace=T.SRGBColorSpace;map.anisotropy=8;const position=[],normal=[],uv=[],index=[],L=lines();
     const lay=(x0,x1,low,high,[a0,b0,a1,b1])=>{for(const side of [-1,1]){const n=14,base=position.length/3;
       for(let i=0;i<=n;i++)for(let k=0;k<=4;k++){const x=mix(x0,x1,i/n),s=onSide(x,mix(low(x),high(x),k/4),.0025,side),t=side>0?i/n:1-i/n;position.push(...s.p);normal.push(...s.n);uv.push(mix(a0,a1,t)/1024,1-mix(b1,b0,k/4)/320);}
