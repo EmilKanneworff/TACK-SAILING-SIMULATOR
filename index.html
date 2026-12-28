@@ -3035,7 +3035,7 @@ class SailingScene {
     crowns.name='Trækroner i havnen';crowns.computeBoundingSphere();group.add(crowns);this.ultra.replaces(crowns);
   }
   buildCoastTreeSector({sector}){
-    const T=this.T,trees=sector.points;
+    const T=this.T,trees=sector.points.filter(q=>q.h!==undefined||global.TackOuterView.root(q));
     sector.pending=false;
     sector.points=null;
     const {canopy,smallCanopy,trunkGeometry,woodMaterial,leafMaterial}=this.treeParts();

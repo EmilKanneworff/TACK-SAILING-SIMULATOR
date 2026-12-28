@@ -194,7 +194,8 @@ const marks=things.filter(e=>e.type==='node'&&e.tags&&markType(e.tags)&&!known.h
   .map(({e,p})=>[e.id,...game(p).map(v=>round(v,2)),markType(e.tags)]);
 const spot=(id,name,kind,lat,lon)=>{const [x,y]=game(metric({lat,lon}));return {id,name,kind,x:round(x),y:round(y)};};
 const lighthouse=things.find(e=>e.tags?.man_made==='lighthouse'&&/Skjoldn/i.test(e.tags.name||'')),lp=lighthouse&&(lighthouse.geometry?lighthouse.geometry[0]:lighthouse);
-const landmarks=[spot('skjoldnaes-fyr','Skjoldnæs Fyr','lighthouse',lp?.lat??54.9707,lp?.lon??10.2030)];
+// `mapped`: it has a model of its own (outer-view.js).
+const landmarks=[{...spot('skjoldnaes-fyr','Skjoldnæs Fyr','lighthouse',lp?.lat??54.9707,lp?.lon??10.2030),mapped:true}];
 for(const [name,shown] of [['Drejø By'],['Søby'],['Bøjden'],['Skarø By','Skarø By'],['Vester Skerninge'],['Ulbølle'],['Åstrup'],['Vester Aaby'],['Ollerup'],['Horne']]){
   const found=places.find(p=>p.name===name);if(!found)continue;
   const [x,y]=game(found.p);landmarks.push({id:slug(name),name:shown||name,kind:'town',x:round(x),y:round(y)});

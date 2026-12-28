@@ -55,14 +55,22 @@ function colourAt(x,y){
 function trees(){
  if(!g.OuterMapData)return [];
  cells();
- const world=g.SailingWorld,found=[],wood=KINDS.indexOf('wood'),step=11;
+ const found=[],wood=KINDS.indexOf('wood'),step=11;
  for(let y=box.minY;y<box.maxY;y+=step)for(let x=box.minX;x<box.maxX;x+=step){
   const px=x+step*hash(x,y),py=y+step*hash(y,x),i=Math.floor((px-box.minX)/CELL),j=Math.floor((py-box.minY)/CELL);
   if(grid[j*columns+i]!==wood||!outside(px,py))continue;
-  const height=world.heightAt(px,py);if(height<.8)continue;
-  found.push({x:px,y:py,h:world.shownHeight(px,py,height)-.1,size:5+4*hash(px,py)});
+  found.push({x:px,y:py,size:5+4*hash(px,py)});
  }
  return found;
+}
+// The ground under a tree is read when the trees of its sector are built, not
+// for the whole sea at the start. False for a crown over the water.
+function root(tree){
+ if(tree.h!==undefined)return true;
+ const world=g.SailingWorld,height=world.heightAt(tree.x,tree.y);
+ if(height<.8)return false;
+ tree.h=world.shownHeight(tree.x,tree.y,height)-.1;
+ return true;
 }
 // Skjoldnæs Fyr: a granite tower on the north point of Ærø, 22 m to the lantern.
 function lighthouse(T,x,y,base){
@@ -95,5 +103,5 @@ function build(scene){
  const mesh=lighthouse(scene.T,mark.x,mark.y,Math.max(.3,world.shownHeight(mark.x,mark.y)));
  mesh.name='Skjoldnæs Fyr';scene.coast.add(mesh);
 }
-g.TackOuterView={outside,colourAt,kindAt,trees,build};
+g.TackOuterView={outside,colourAt,kindAt,trees,root,build};
 })(globalThis);
