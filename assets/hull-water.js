@@ -378,6 +378,11 @@ class HullWater {
   }
 
   track(fx,id,hit,params,s){
+    // Below planing a dinghy leaves a narrow line of bubbles, not a white sheet.
+    if(fx.actor?.model.kind==='dinghy'){
+      const on=smooth(.48,.66,(hit?.speed??0)/Math.sqrt(G*Math.max(4,fx.actor.model.length)));
+      params={...params,strength:params.strength*mix(.14,1,on),width:params.width*mix(.55,1,on),life:params.life*mix(.6,1,on)};
+    }
     let track=fx.tracks[id];
     if(!track)track=fx.tracks[id]=[];
     const ageLimit=params.life,time=s.time;
@@ -567,6 +572,14 @@ class HullWater {
   }
 
   transomHollow(p,beam){return 3*beam*Math.cbrt((p.speed/Math.sqrt(G*beam))**2);}
+
+  // Height of the bow wave of a slender hull (Noblesse and others, Ocean
+  // Engineering 2006): Z g/V² = 2.2/(1+Fd) tan a/cos a, Fd = V/sqrt(g T), a the
+  // half angle of the entrance. No steeper than the waves may stand.
+  bowWave(way,draft,entrance){
+    const Z=way*way/G*2.2/(1+way/Math.sqrt(G*draft))*Math.tan(entrance)/Math.cos(entrance);
+    return Math.min(Z,.045*2*Math.PI*way*way/G);
+  }
 
   sample(id,actor,s,env,{reset=false,local=false}={}){
     this.bind(actor);
@@ -761,6 +774,42 @@ class HullWater {
         this.track(fx,'lee',makingWake&&lee.wet>.1&&load>.03?{...lee,x:lee.x+rx*reach,y:lee.y+ry*reach}:null,
           {spacing:profile.spacing,width:beam*.20+.06,life:12,strength:load*lee.strength*.9,wakeHeight:.10*load,wakeSide:side},s);
       }
+      // A dinghy is narrower than the grid of the shared water, and its short
+      // waves at walking pace are too. They are laid here: the bow wave stands
+      // up at the stem, and a transom that runs dry leaves a furrow astern.
+      if(model.kind==='dinghy'&&!recovering&&makingWake){
+        // The bow wave stands at the stem and the wave leaving it has the
+        // length 2πv²/g: at five knots one length is the hull, so there is a
+        // hollow amidships and a second crest at the transom. Shorter than
+        // 1.3 m the water mesh cannot show it. Near hull speed and on the
+        // plane the trains from her track take over.
+        const draft=Math.max(.08,model.draft??model.hullDepth*.45),
+          hump=1-smooth(.38,.57,way/Math.sqrt(G*(model.referenceWaterline??model.length*.91))),
+          stem=model.length*.40,back=model.length*.15,half=Math.max(.05,actor.halfBeamAt(stem-back)-actor.halfBeamAt(stem)),
+          crest=Math.min(.09,this.bowWave(way,draft,Math.atan2(half,back)))*limit(wetHull)*hump;
+        const length=Math.max(1.3,2*Math.PI*way*way/G),k=2*Math.PI/length;
+        if(crest>.004)for(const [x,amplitude] of [[stem,crest],[-model.length*.52,crest*.75]]){
+          const at=probe(x,offset,actor.bottomAt(x,0));
+          fx.packets.push({...at,dirX:forwardX,dirY:forwardY,kx:forwardX*k,ky:forwardY*k,amplitude,
+            len:limit(length*.8,1.1,3.2),width:beam*1.35,phase:0});
+        }
+        // Heeled, she presses the lee side into the water: a hollow runs along
+        // the lee topsides with a ridge ahead of it and one behind.
+        const tilt=Math.abs(Math.sin(s.heel)),press=Math.min(.085,way*way/(2*G)*tilt)*smooth(.06,.2,tilt)*limit(wetHull);
+        if(press>.004){
+          const side=Math.sign(s.heel),span=model.length*.56,q=2*Math.PI/span,
+            at=probe(0,offset+side*actor.halfBeamAt(0)*1.25,actor.bottomAt(0,0));
+          fx.packets.push({...at,dirX:forwardX,dirY:forwardY,kx:forwardX*q,ky:forwardY*q,amplitude:-press,
+            len:span*1.15,width:beam*.55,phase:0});
+        }
+        // No deeper than the transom is under water, and heeled no deeper than
+        // her own draught: the deep lee corner is not the whole transom.
+        const sunk=Math.min(fx.sternDepth??0,draft),dry=sunk*smooth(.8,2.5,way/Math.sqrt(G*Math.max(.02,sunk)))*wetHull;
+        if(dry>.004){
+          const long=this.transomHollow({speed:way},beam),x=model.hullSections[0][0]-long*.45,at=probe(x,offset,actor.bottomAt(model.hullSections[0][0],0));
+          fx.packets.push({...at,dirX:forwardX,dirY:forwardY,amplitude:-dry*.55,len:long*.9,width:beam*.8,phase:0,heap:true});
+        }
+      }
       if(!recovering){
         const fore=shoulders.filter((_,i)=>i%2===0).reduce((a,b)=>a.depth>=b.depth?a:b);
         const root=bow.depth>-.055?bow:belly&&fore.depth<-.055?belly:fore;
@@ -796,8 +845,11 @@ class HullWater {
       const contact=append(key,'appendage',surface,Math.sign(point.z),.12,piercing?1:smooth(0,.22,tip.depth));
       contact.piercing=piercing;
       if(tip.depth>0){
-        fx.windows.push({x:tip.x,y:tip.y,radius:Math.max(.29,beam*.30),strength:.43*Math.exp(-tip.depth*1.65)});
-        if(piercing)fx.windows.push({x:surface.x,y:surface.y,radius:Math.max(.25,beam*.17),strength:.31});
+        // None round a dinghy's thin blades: there it reads as a pale disc.
+        if(model.kind!=='dinghy'){
+          fx.windows.push({x:tip.x,y:tip.y,radius:Math.max(.29,beam*.30),strength:.43*Math.exp(-tip.depth*1.65)});
+          if(piercing)fx.windows.push({x:surface.x,y:surface.y,radius:Math.max(.25,beam*.17),strength:.31});
+        }
       }
       // A foil on its way up carries nothing and leaves no trail. The arm is a blade a
       // hand or two thick: what it leaves on the water is a narrow white line.
@@ -879,14 +931,15 @@ class HullWater {
     };
     // A dinghy's stern wave breaks at a few centimetres, a ferry's at many.
     const own=nearby.find(([,fx])=>fx.local)?.[1];
-    this.uniforms.wakeBreak.value=limit((own?.waveHeight??.1)*.8,.03,.24);
+    // Her bow and lee waves are smooth water: they do not break below planing.
+    this.uniforms.wakeBreak.value=limit((own?.waveHeight??.1)*.8,own?.actor.model.kind==='dinghy'?.1*(1-smooth(.48,.66,Math.hypot(s.vx,s.vy)/Math.sqrt(G*Math.max(4,own.actor.model.length)))):.03,.24);
     const inView=nearby.filter(([,fx])=>fx.local||Math.hypot(fx.x-camera.position.x,fx.y+camera.position.z)<=36);
     const light=(this.scene.graphicsProfile?.waterSegments||144)<120;
     for(const [,fx] of inView){
       {
         // Her own crests first, then the water she shoves aside in a slide.
-        const own=fx.packets.filter(p=>!p.shove).slice(0,fx.local?(fx.actor.isCat?6:4):1);
-        for(const p of fx.local?[...own,...fx.packets.filter(p=>p.shove)]:own)push(p,0,0,p.heap?.0001:0);
+        const own=fx.packets.filter(p=>!p.shove).slice(0,fx.local?(fx.actor.isCat||fx.actor.model.kind==='dinghy'?8:4):1);
+        for(const p of fx.local?[...own,...fx.packets.filter(p=>p.shove)]:own)push(p,p.kx||0,p.ky||0,p.heap||p.kx?.0001:0);
       }
       this.wakeWaves(fx,s.time,s,push,!fx.local?{along:1,arms:1}:light?{along:fx.actor.isCat?2:4,arms:fx.actor.isCat?2:3,inner:1}:{along:fx.actor.isCat?3:5,arms:fx.actor.isCat?3:4,inner:2});
       for(const p of fx.windows){

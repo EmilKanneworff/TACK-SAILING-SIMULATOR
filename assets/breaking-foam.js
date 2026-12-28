@@ -23,7 +23,11 @@
             float specks=.42*lace.r+.30*fine.r+.28*fine.g;
             float edge=1.-smoothstep(.42,.96,length(foamShape.xy)+1.5*(specks-.5));
             float holes=smoothstep(.36,.62,specks);
-            float alpha=edge*holes*foamShape.z*exp(-pow(distanceToEye*fogDensity,2.));
+            // A dinghy's streak (negative seed) is too narrow to be torn into holes.
+            if(foamShape.w<0.){edge=1.-smoothstep(.45,1.,length(foamShape.xy)+.6*(specks-.5));holes=.3+.7*holes;
+              // Drawn out along her: thin threads of white with water between.
+              holes*=smoothstep(.34,.62,texture2D(foamPattern,vec2(foamShape.x*.22,foamShape.y*.9)+fract(foamShape.w*.137)).r);}
+            float alpha=min(1.,edge*holes*foamShape.z)*exp(-pow(distanceToEye*fogDensity,2.));
             gl_FragColor=vec4(vec3(.68,.79,.73)*(.84+.16*specks),alpha);
             #include <tonemapping_fragment>
             #include <colorspace_fragment>
@@ -34,10 +38,10 @@
       this.patches=[];this.recent=new Map();this.last=-Infinity;this.index=0;
       geometry.setDrawRange(0,0);
     }
-    impact(hit,time,energy){
+    impact(hit,time,energy,shape){
       if(this.patches.length>=LIMIT)return;
       this.patches.push({x:hit.x,y:hit.y,time,life:1.1+Math.min(.8,energy),length:.28+energy*.52,width:.18+energy*.32,
-        angle:Math.atan2(hit.dirX,hit.dirY),noise:time*21,strength:clamp(energy*.48,.13,.68),vx:hit.driftX,vy:hit.driftY});
+        angle:Math.atan2(hit.dirX,hit.dirY),noise:time*21,strength:clamp(energy*.48,.13,.68),vx:hit.driftX,vy:hit.driftY,...shape});
     }
     update(state,env,reset){
       const time=state.time,scene=this.scene,P=scene.P;
