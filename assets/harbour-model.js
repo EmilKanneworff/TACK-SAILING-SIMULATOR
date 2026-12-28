@@ -907,6 +907,29 @@
   const trees=planted;planted=[];
   return {parts,middle,small,streets,trees};
  }
+ // The streets, hedges and garden trees round a village, in the same mesh as
+ // its houses so that they cost no more draw calls.
+ function grounds(out,{roads=[],hedges=[],trees=[]},heightAt){
+  for(const [width,gravel,...line] of roads)for(let k=2;k<line.length;k+=2){
+   const [ax,ay,bx,by]=line.slice(k-2,k+2),length=Math.hypot(bx-ax,by-ay)||1,nx=(ay-by)/length*width/2,ny=(bx-ax)/length*width/2;
+   const at=(x,y)=>[x,heightAt(x,y)+(gravel?.1:.16),-y];
+   out.face([at(ax-nx,ay-ny),at(bx-nx,by-ny),at(bx+nx,by+ny),at(ax+nx,ay+ny)],gravel?'#978b70':'#5f605e',CELL.concrete);
+  }
+  for(const line of hedges)for(let k=2;k<line.length;k+=2){
+   const [ax,ay,bx,by]=line.slice(k-2,k+2),x=(ax+bx)/2,y=(ay+by)/2;
+   out.box(x,heightAt(x,y)-.25,-y,Math.hypot(bx-ax,by-ay)+.3,1.45+.5*hash(ax+ay),.9,Math.atan2(by-ay,bx-ax),hash(ax*3+by)<.5?'#3f5530':'#49602f');
+  }
+  for(const [x,y,r] of trees){
+   const ground=heightAt(x,y),mid=ground+1+r*.85,turn=hash(x*7+y)*PI,leaf=['#47602c','#52692f','#3d5529','#5b7336'][Math.floor(hash(x+y*3)*4)];
+   // Two rings of six, so the crown is round from any side.
+   const ring=(k,q,h)=>Array.from({length:6},(_,i)=>{const a=turn+(i+k)*PI/3,o=r*q*(.86+.28*hash(x+i*3+k));return [x+o*Math.cos(a),mid+r*h,-(y+o*Math.sin(a))];});
+   const low=ring(0,.95,-.3),high=ring(.5,.8,.4),top=[x,mid+r*.9,-y],foot=[x,mid-r*.8,-y];
+   const round=p=>{const d=[p[0]-x,p[1]-mid,p[2]+y],n=Math.hypot(...d)||1;return d.map(v=>v/n);};
+   const leafy=(points,shade)=>out.face(points,leaf,0,points.map(round),shade);
+   for(let i=0;i<6;i++){const j=(i+1)%6;leafy([low[j],low[i],foot],.7);leafy([low[i],low[j],high[i]],.92);leafy([low[j],high[j],high[i]],.92);leafy([high[i],high[j],top],1.1);}
+   out.box(x,ground-.2,-y,.28,1.5+r*.3,.28,turn,'#5a4a38');
+  }
+ }
  // A town behind a small harbour: its mapped houses in one mesh, and their
  // small parts in another that is made when first needed.
  function village(T,town){
@@ -914,6 +937,7 @@
   const solid=writer(T),fittings=[],heightAt=(x,y)=>g.SailingWorld.shownHeight(x,y);
   const later=Object.fromEntries(['face','spar','box'].map(name=>[name,(...a)=>fittings.push(out=>out[name](...a))]));
   for(const house of town.houses)building(solid,later,house,heightAt,0,0,false);
+  grounds(solid,town,heightAt);
   const small=()=>{const out=writer(T);for(const make of fittings)make(out);fittings.length=0;return out.mesh(shared,'Kviste og gavle i '+town.id);};
   return {solid:solid.mesh(shared,'Huse i '+town.id),small};
  }
