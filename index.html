@@ -2211,9 +2211,20 @@ class SailingScene {
         vec2 gustPatch=gustOnWater(vWorld.xz,air.z,distanceToEye);air.z=gustPatch.x;
         // A passing cloud takes the sun off the water below it.
         float underCloud=tackCloud(vWorld.xz,cloudShade),cloudDim=mix(.80,1.,underCloud);
+        // The wind does not ruffle water evenly: cat's paws and slicks lie drawn
+        // out along it and drift with it, the more so in the lee. High and Ultra.
+        float pawShade=1.;
+        if(waterDetail>=1.){
+          vec2 q=vec2(dot(vWorld.xz,vec2(-detailAxis.y,detailAxis.x)),dot(vWorld.xz,detailAxis)*.42-55.*windChopDrift.w);
+          float paw=smoothstep(.36,.64,.66*tackNoise(q/31.)+.34*tackNoise(q/9.+7.3)),lee=1.-smoothstep(0.,.8,vOpen);
+          air.z*=mix(mix(.55,.32,lee),mix(1.3,1.1,lee),paw);
+          // Ruffled water shows its own darker body, a slick more of the sky.
+          pawShade=mix(1.09,.86,paw);
+        }
         // Rougher water shows less sky and more of its own dark body.
         // Seen flat across the water it is all mirror, and there it shows the most.
         float gustShade=1.-clamp(gustPatch.y*mix(.55,mix(1.05,.62,smoothstep(7.,13.,windSpeed)),smoothstep(12.,70.,distanceToEye)),-.32,.48)*smoothstep(1.,4.,max(windSpeed,air.z));
+        gustShade*=pawShade;
         // Inside a harbour the quays keep most of the wind off the water. It has
         // a hundred metres to work on, which raises ripples a hand long and no
         // more (JONSWAP growth), so the basin mirrors what stands round it.
