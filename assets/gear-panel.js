@@ -219,7 +219,8 @@
         // lets the anchor go when that is the next thing to do.
         const b=global.TackAnchor.look==='b';
         if(b||global.TackAnchor.next(c.g.anchor,c.command)==='slip')tool.press(c,this);
-        if(!b&&anchor)this.layout?.fold(tool,anchor);
+        // The strip has the button from here on, so an open group is put away.
+        if(b)this.layout?.close();else if(anchor)this.layout?.fold(tool,anchor);
         this.update();return;
       }
       if(!v.pressed||!tool.detail)tool.press?.(c,this);

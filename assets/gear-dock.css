@@ -208,7 +208,7 @@ body:not(.dock-slim) #dockToggle .dock-narrow,body:is(.dock-slim,.dock-away) #do
 .anchor-scope[data-grade=short] i{background:#ff8b4a}
 .anchor-scope[data-grade=good] i{background:#7ae4cf}
 .anchor-grade{display:block;min-height:14px;text-align:right;font-size:11px;color:#a9ccd2}
-.anchor-strip{position:fixed;left:50%;transform:translateX(-50%);z-index:6;display:flex;align-items:center;gap:16px;padding:8px 8px 8px 18px;border-radius:16px;background:#082830e8;color:#f1ede0;box-shadow:0 4px 18px #0006;white-space:nowrap;pointer-events:auto}
+.anchor-strip{position:fixed;left:50%;transform:translateX(-50%);z-index:30;display:flex;align-items:center;gap:16px;padding:8px 8px 8px 18px;border-radius:16px;background:#082830e8;color:#f1ede0;box-shadow:0 4px 18px #0006;white-space:nowrap;pointer-events:auto}
 .anchor-strip[hidden]{display:none}
 .anchor-strip>span{display:flex;flex-direction:column;line-height:1.15;min-width:52px}
 .anchor-strip small{font-size:11px;color:#a9ccd2}
