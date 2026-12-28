@@ -21,6 +21,9 @@
     level. `dog` is where the first dog sits. Boats left out have no room. */
  const BOATS={
   jetski:{max:2,seats:[seat(-.42,.59,0,0,.135,{wide:.30}),seat(-.72,.60,0,0,.135,{wide:.30})]},
+  // The seat beside the driver. Her physics keeps the driver amidships though he
+  // is drawn to starboard, so the one beside him counts there too and she sits level.
+  minijet:{max:1,seats:[seat(-.30,.26,-.24,0,.05,{mz:0})]},
   // On the two thwarts, the after one first, and the dog on the boards forward.
   // `relief` is what a load does to her below planing speed, by the extra weight
   // in grown-ups: the bow wave's hold on her, the pull on her stern and the drag
@@ -34,6 +37,8 @@
   // Forward of the cockpit: her own crew of four use the whole of it.
   yacht:{max:6,seats:[seat(-.40,1.08,-1.50,-1),seat(-.40,1.08,1.50,1),
    seat(2.7,1.11,-.78,-1,1.11,{long:true}),seat(2.7,1.11,.78,1,1.11,{long:true}),seat(3.7,1.14,-.60,-1,1.14,{long:true}),seat(3.7,1.14,.60,1,1.14,{long:true})],dog:seat(4.6,1.09,0)},
+  // Seven aboard with the driver: the port bucket, the sofa across the stern and its arm along the port side.
+  speedboat:{max:6,seats:[seat(-.40,.74,-.60,0,.26),seat(-2.17,.78,.25,0,.26),seat(-2.17,.78,-.70,0,.26),seat(-1.30,.78,-.72,1,.26),seat(-2.17,.78,-.22,0,.26),seat(-1.85,.78,-.72,1,.26)],dog:seat(-1.0,.26,.35,2)},
   // Her crew fill and cross the cockpit, so these sit on the deck clear of it:
   // one on each side ahead of it, and one right aft.
   dinghy:{max:3,seats:[seat(-.12,.68,-.85,-1),seat(-.12,.68,.85,1),seat(-4.46,.68,0)],dog:seat(2.5,.68,0)},
@@ -70,7 +75,7 @@
   const id=config.id,list=counts(id,key);if(!total(list))return config;
   let own=made.get(config);if(!own)made.set(config,own=new Map());
   const name=list.join(',');let c=own.get(name);if(c)return c;
-  const add=places(id,name).map(({kind,seat})=>({mass:kind.mass,x:seat.x,y:seat.y+kind.up,z:seat.z}));
+  const add=places(id,name).map(({kind,seat})=>({mass:kind.mass,x:seat.x,y:seat.y+kind.up,z:seat.mz??seat.z}));
   const extra=add.reduce((sum,m)=>sum+m.mass,0),inertia={...config.originInertia};
   for(const m of add)root.SailingBoats.addPointInertia(inertia,m,m.mass);
   c={...config,mass:config.mass+extra,hullRigMass:config.hullRigMass+extra,massPoints:[...config.massPoints,...add],

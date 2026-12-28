@@ -31,6 +31,22 @@
       // The rider's eyes, which lean with the rider.
       aboard:{eye:[.02,1.47,0],look:[6,.55,0],fov:70,lean:1.5,adrift:[-4.2,1.5,2.2]}
     },
+    speedboat:{
+      dip:.15,
+      chase:{back:12.5,side:3.2,up:3.8,look:[7,-2.0],grow:.17},
+      top:{up:28,grow:.48,back:17,look:-2.2},
+      side:{out:12.5,up:1.5,ahead:1.2,look:.65,grow:.11},
+      // Behind the wheel, over the screen.
+      aboard:{eye:[-.55,2.05,-.12],look:[6,.9,-.05],fov:66}
+    },
+    minijet:{
+      dip:.28,
+      chase:{back:8.6,side:2.2,up:2.6,look:[5.5,-1.2],grow:.22},
+      top:{up:20,grow:.55,back:12,look:-1.6},
+      side:{out:8.6,up:1.1,ahead:.8,look:.50,grow:.14},
+      // The driver's eyes, low over the cowl and the wheel.
+      aboard:{eye:[-.28,1.02,.24],look:[6,.55,.24],fov:70,adrift:[-4.0,1.4,2.2]}
+    },
     mahogni:{
       dip:.11,
       chase:{back:13.6,side:3.8,up:3.7,look:[6.5,-1.7],grow:.17},
@@ -58,6 +74,15 @@
     const e=scene.craft.eye??={y:s.heave||0,pitch:s.pitch||0,heel:s.heel||0,time:s.time},step=clamp(s.time-e.time,0,.2),jump=s.time<e.time||s.time-e.time>1;e.time=s.time;
     const ease=(now,to,tau)=>jump?to:now+(to-now)*(1-Math.exp(-step/tau));
     e.y=ease(e.y,s.heave||0,.09);e.pitch=ease(e.pitch,s.pitch||0,.16);e.heel=ease(e.heel,s.heel||0,.14);
+    // Looking aft from the helm, at the wake and whatever she tows. The eye
+    // turns towards the tube as it swings out, so it stays in the picture.
+    if(scene.lookBack&&view.aboard&&!view.aboard.head){
+      const a=view.aboard,cp=Math.cos(e.pitch),sp=Math.sin(e.pitch),ch=Math.cos(e.heel),sh=Math.sin(e.heel);
+      const put=([x,y,z])=>{const up=y*ch-z*sh,out=y*sh+z*ch;return at(x*cp-up*sp,e.y+x*sp+up*cp,out);};
+      const pos=put([a.eye[0]+.15,a.eye[1]+.45,a.eye[2]]),aft=put([-24,-3.4,0]),tube=global.SailingTube?.read(s);
+      if(tube){const t=V(tube.x,tube.z-2.6,-tube.y);e.tube=e.tube?e.tube.lerp(t,1-Math.exp(-step/.25)):t;aft.lerp(e.tube,.75);}else e.tube=null;
+      return {pos,target:aft,fov:a.fov+4,rigid:true};
+    }
     if(mode===2){
       const a=view.aboard,cp=Math.cos(e.pitch),sp=Math.sin(e.pitch),ch=Math.cos(e.heel),sh=Math.sin(e.heel);
       const lean=(a.lean||0)*(e.lean=ease(e.lean||0,s.motor?.rider?.z||0,.12)),put=([x,y,z])=>{const up=y*ch-z*sh,out=y*sh+z*ch;return at(x*cp-up*sp,e.y+x*sp+up*cp,out);};
@@ -84,5 +109,5 @@
     const e=scene.craft.gaze??={level:1,time:s.time},step=clamp(s.time-e.time,0,.2);e.time=s.time;
     e.level+=((s.motor?.rider?.on===false?0:1)-e.level)*(1-Math.exp(-step/.15));return .36*e.level;
   }
-  global.TackCraftCamera={frame,tilt,dip:scene=>VIEWS[scene.boatId]?.dip};
+  global.TackCraftCamera={frame,tilt,canLookBack:scene=>!!(VIEWS[scene.boatId]?.aboard&&!VIEWS[scene.boatId].aboard.head),dip:scene=>VIEWS[scene.boatId]?.dip};
 })(globalThis);
