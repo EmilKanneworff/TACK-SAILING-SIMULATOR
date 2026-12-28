@@ -74,7 +74,9 @@ class FoamMap{
 
   get on(){return this.able&&!!SIZES[this.scene.graphicsProfile?.id]&&!this.scene.hullWater.layers.has('skumkort');}
   // The boats that draw here. The rest trail their foam as ribbons.
-  draws(actor){return !!(actor.isMotor||actor.race?.live||actor.isFoiler||this.armed(actor)||this.trails(actor))&&this.on;}
+  draws(actor){return !!(actor.isMotor||actor.race?.live||actor.isFoiler||this.armed(actor)||this.rowed(actor)||this.trails(actor))&&this.on;}
+  // A boat under oars leaves her eddies here, on every setting that has a picture.
+  rowed(actor){const L=actor.model?.oars&&actor.longship;return !!L&&L.now-L.wetAt<ARMS_LAST;}
   // The player's own sailing hull leaves all her foam here. Hers alone, for the
   // others are seen from further off and their ribbons will do.
   trails(actor){return !actor.isMotor&&!actor.isFoiler&&!actor.isRemoteActor&&this.scene.graphicsProfile?.id!=='low'&&this.on;}
@@ -330,6 +332,21 @@ class FoamMap{
       lay();
     }
   }
+  // Where a blade has gone in or come out: a round slick of smoothed water with a
+  // broken rim, and two small eddies that the edges of the blade spin off. Each is
+  // drawn once; the picture then holds it where it is while she draws away.
+  puddles(L){
+    const D=this.drift,q=L.puddles;
+    for(let i=0;i<L.puddleCount;i++){
+      const x=q[i*3]-D.x,z=q[i*3+1]-D.z,catching=q[i*3+2],turn=(q[i*3]*12.9898+q[i*3+1]*78.233)%6.283;
+      if(catching){this.disc(x,z,.42,this.eddy(.34,.10,.40,.65),turn,1.8);continue;}
+      this.disc(x,z,.75,this.eddy(.04,.10,.42,1),turn,1.4);
+      const dx=Math.cos(turn)*.36,dz=Math.sin(turn)*.36;
+      this.disc(x+dx,z+dz,.27,this.eddy(.22,.30,.75,0),turn+1,2.2);
+      this.disc(x-dx,z-dz,.23,this.eddy(.16,.26,.70,0),turn+3,2.2);
+    }
+  }
+  eddy(white,old,churn,smoothed){const a=this.laid||=[0,0,0,0];a[0]=white;a[1]=old;a[2]=churn;a[3]=smoothed;return a;}
   // What a hard driven bow has thrown aside comes down beside her as drops. Each
   // of them beats a little air into the sea: a broken white rim where most of them
   // land, and specks between it and her side. A small boat throws a thin sheet, so
@@ -375,6 +392,7 @@ class FoamMap{
     if(actor.isFoiler)return;
     // A craft that planes lays its own track.
     if(actor.craft?.effects?.lay){const laid=actor.craft.effects.lay(this,actor,s,fx,dt);this.turnWater(actor,s,fx);return laid;}
+    if(actor.model.oars&&actor.longship)this.puddles(actor.longship);
     if(!actor.isMotor){if(this.trails(actor))this.hullTrail(actor,s);if(actor.bowRoller)this.bowArms(actor,s);return;}
     const m=actor.model,P=this.scene.P,a=P.axes(s.theta),D=this.drift;
     const at=(x,z)=>({x:s.x+x*a.fx+z*a.rx-D.x,z:-(s.y+x*a.fy+z*a.ry)-D.z});
