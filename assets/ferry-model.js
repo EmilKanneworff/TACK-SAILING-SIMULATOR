@@ -334,6 +334,41 @@
     kit.box(.45,1.98,-1.08,.95,.08,.42,'#2f4a5a');kit.box(.45,(floor+1.94)/2,-1.08,.95,1.94-floor,.38,WOOD);
     kit.box(1.6,3.31,0,.30,.03,.14,'#fffbe8');
   }
+  // Small things that only show close to, on High and Ultra: seams in the decks
+  // and the plating, bolts in the fender, coiled lines, rails on the roofs,
+  // boards behind the sidelights and the bands of the lifebuoy. One mesh.
+  function closeDetail(scene){
+    const T=scene.T,kit=new global.SailingBoatDetails.Kit(T),both=[-1,1],x0=scene.model.hullSections[0][0],SEAM='#566264',PLATE='#d9dbd6';
+    // Planks on the open deck aft and on the foredeck.
+    for(let z=-1.55;z<=1.56;z+=.22)kit.box(-4.02,GATE.y+.002,z,4.1,.004,.014,SEAM);
+    for(let z=-1.1;z<=1.11;z+=.22){const end=Math.abs(z)<.6?4.9:4.4;kit.box((3.1+end)/2,FORE+.002,z,end-3.1,.004,.014,SEAM);}
+    for(const s of both){
+      // Bolt heads along the upper fender and welded seams in the plating.
+      for(let x=x0+.3;x<6;x+=.34){const y=fender(x);kit.box(x,y,s*(widthAt(scene,x,y)+.078),.035,.035,.012,'#8b9295');}
+      for(let x=-5.6;x<5;x+=1.15){
+        const low=fender(x)+.09,high=Math.min(sheer(x,s),1.85)-.05;
+        for(let k=0;k<5;k++){const a=mix(low,high,k/5),b=mix(low,high,(k+1)/5);if(b>low+.01)kit.rod([x,a,s*(widthAt(scene,x,a,s)+.002)],[x,b,s*(widthAt(scene,x,b,s)+.002)],.006,PLATE,4);}
+      }
+      // Draught marks at stem and quarter.
+      for(const x of [-5.75,5.2])for(let k=0;k<5;k++){const y=.16+k*.17;kit.box(x,y,s*(widthAt(scene,x,y,s)+.004),k%2?.09:.15,.035,.008,'#e8e8e2');}
+      // A rail along the cabin roof, clear of the rafts.
+      for(let x=-1.68;x<=.01;x+=.56){kit.rod([x,CABIN.roof,s*1.72],[x,CABIN.roof+.34,s*1.72],.014,STEEL,5);}
+      kit.rod([-1.68,CABIN.roof+.34,s*1.72],[.0,CABIN.roof+.34,s*1.72],.018,STEEL,6);
+      // Grab rail along the wheelhouse roof and a board behind each sidelight.
+      for(let x=.3;x<=2.7;x+=.8)kit.rod([x,HOUSE.roof,s*1.24],[x,HOUSE.roof+.12,s*1.24],.012,STEEL,5);
+      kit.rod([.2,HOUSE.roof+.12,s*1.24],[2.8,HOUSE.roof+.12,s*1.24],.016,STEEL,6);
+      kit.box(2.46,3.50,s*1.555,.42,.22,.025,BLACK);kit.box(2.27,3.50,s*1.60,.025,.22,.11,BLACK);
+      // Coiled lines by the mooring posts.
+      for(const [x,y,z] of [[-5.45,GATE.y,1.30],[4.55,FORE,.80]])for(let i=0;i<4;i++)kit.place(new T.TorusGeometry(.20-.012*i-.03*(i%2),.018,5,18),'#d3c59e',x,y+.02+.03*i,s*z,Math.PI/2);
+    }
+    // White bands and the line round the lifebuoy on the cabin.
+    const bx=cabinBack(1.75)-.06;
+    for(let i=0;i<4;i++)kit.place(new T.TorusGeometry(.30,.069,8,5,.34).rotateZ(i*Math.PI/2+.6).rotateY(Math.PI/2),'#f4f2ea',bx,1.75,-.05);
+    // Mushroom vents and a hatch with its hinges on the roofs and foredeck.
+    for(const [x,z] of [[-1.35,1.05],[-1.0,1.15]]){kit.drum(x,CABIN.roof+.09,z,.05,.18,'#8d9598');kit.ball(x,CABIN.roof+.19,z,.11,.05,.11,'#c9cecc',10);}
+    kit.box(2.95+1.75,FORE+.04,-.55,.5,.07,.5,'#c3c8c4');for(const d of [-.16,.16])kit.box(4.45,FORE+.08,-.55+d,.06,.025,.09,DARK);
+    const mesh=kit.build(scene.deckMaterial);mesh.name='ferry-close';mesh.castShadow=false;return mesh;
+  }
   const JACKETS=['#b2503c','#33506b','#657a4e','#c39b45','#4c4a57','#8d9fa8'];
   // Nobody in particular. She looks along x; the people on the quays are the same.
   const JACKET='#ffffff',LEGS='#39434a',SKIN='#d3a184',HAIR='#4d3a2c',SHOE='#23282b';
@@ -418,6 +453,10 @@
   }
   function update(scene,s,env){
     const f=scene.ferry,m=s.motor||{},P=global.TackFerryPeople,{ramp}=f;
+    // The close detail is made the first time it is wanted.
+    const fine=scene.quality==='high';
+    if(fine&&!f.close){f.close=closeDetail(scene);scene.hull.add(f.close);}
+    if(f.close)f.close.visible=fine;
     scene.boatRoot.position.set(s.x,s.heave,-s.y);scene.heading.rotation.y=s.theta;scene.hull.rotation.set(s.heel,0,s.pitch||0,'ZXY');
     const dt=s.time>f.time&&s.time-f.time<.5?s.time-f.time:0;f.time=s.time;
     f.spin=(f.spin+dt*(m.shaft||0)*scene.model.propulsion.revs*Math.PI*2)%(Math.PI*2);f.propeller.rotation.x=f.spin;
