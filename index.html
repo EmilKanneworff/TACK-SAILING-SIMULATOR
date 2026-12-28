@@ -2629,7 +2629,9 @@ class SailingScene {
           float weight=max(0.,1.-dot(delta,delta)*.40);
           transmission=max(transmission,window.w*weight*weight);
         }
-        float opacity=1.-transmission*mix(.23,1.,smoothstep(.16,.68,dot(eye,optical)));
+        // Water full of air from a propeller cannot be seen into: the legs of the
+        // engines go out of sight where they enter it.
+        float opacity=1.-transmission*(1.-cloud)*mix(.23,1.,smoothstep(.16,.68,dot(eye,optical)));
         gl_FragColor=vec4(color,opacity);\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n
       }`;
     this.water=this.mesh(this.waterGeometry(GRAPHICS_PROFILES[quality]),new T.ShaderMaterial({uniforms:this.waterUniforms,vertexShader:vertex,fragmentShader:fragment,
