@@ -296,3 +296,77 @@ test('on Easy nothing slows the car on the way down to the water: the driver dec
  const easy=fastest('easy'),hard=fastest('hard');
  assert.ok(easy>3,`${easy.toFixed(2)} m/s down the ramp on Easy`);assert.ok(Math.abs(easy-hard)<.15,`Easy ${easy.toFixed(2)}, Hard ${hard.toFixed(2)}`);
 });
+
+/* ---- The panel's way: the winch, and he does the rest ---- */
+function easily(id,place){
+ const env={...CALM,difficulty:'easy',boatId:id},s=sim.createBoat(id,{x:S.x,y:S.y},env);T.begin(s,id,{difficulty:'easy',place});const t=s.tow;
+ // The winch is sent as the panel sends it: only when it is to change.
+ return {s,t,env,step:(tow={})=>sim.stepBoat(s,{steer:0,difficulty:'easy',motor:{throttle:0,trimAuto:true},tow:{auto:true,...tow}},env,dt)};
+}
+for(const id of ['rib','jetski'])test(`${id}: back in, slacken the winch, and she floats off; winch in and drive up, and she is on again`,()=>{
+ const g=easily(id),{s,t}=g;
+ assert.ok(until(g,()=>t.deep,{drive:-.8,park:false},60),'der er dybt nok');assert.equal(t.lashed,true,'surret hele vejen ned');assert.equal(t.strap.on,true);assert.ok(Math.hypot(...[T.astray(t,s).x,T.astray(t,s).y])<.6,'linen holder hende på traileren');
+ g.step({park:true});run(g,{},1.5);g.step({wind:-1});assert.equal(t.lashed,false,'at slække tager surringerne');assert.ok(until(g,()=>!t.strap.on,{},15),'krogen går selv af');g.step({wind:0});assert.equal(t.line.on,true,'han holder hende med linen');
+ assert.ok(until(g,()=>t.off,{},40),'hun flyder fri '+JSON.stringify([t.share,t.waited,t.shove]));assert.equal(t.bumps,0);
+});
+test('winched in she is led home and tied, and driven up the ramp she stays there',()=>{
+ const g=easily('rib',{u:19,v:0,turn:0}),{s,t}=g;g.step({park:true});run(g,{},1);assert.ok(t.deep);g.step({wind:-1});assert.equal(t.lashed,false,'at slække tager surringerne');run(g,{},1.5);
+ g.step({wind:0,do:'strap'});run(g,{},1);if(t.strap.on===false){g.step({do:'strap'});run(g,{},1);}
+ g.step({wind:1});assert.ok(until(g,()=>t.lashed,{},40),'spændt fast '+JSON.stringify(T.astray(t,s)));
+ g.step({wind:0,park:false});assert.ok(until(g,()=>place(t).u<-3,{drive:1},40));assert.equal(t.lashed,true);assert.ok(Math.abs(s.heel)<3*D);
+});
+test('in a wind that takes her as fast as the winch pays out, the hook still comes off',()=>{
+ for(const direction of [250,30,140,320]){
+  const g=easily('rib',{u:19.8,v:0,turn:0}),{t}=g;Object.assign(g.env,{speed:8,direction});g.step({park:true});run(g,{},1);assert.ok(t.deep,`vind ${direction}: hun flyder `+t.share);g.step({wind:-1});run(g,{},3);g.step({wind:0});
+  assert.ok(until(g,()=>!t.strap.on,{},15),`vind ${direction}: krogen går af `+JSON.stringify([t.share,t.strap.pull,T.astray(t,g.s).x]));
+ }
+});
+
+/* ---- She does not fall off ---- */
+// How far she ever gets from her place in the cradle while the car is driven so.
+function worst(g,plan){
+ let most=0;for(const [ask,seconds,until_] of plan)for(let i=0;i<seconds*60&&!until_?.();i++){g.step(typeof ask==='function'?ask(i):ask);const q=T.astray(g.t,g.s);most=Math.max(most,Math.hypot(q.x,q.y,q.z));}
+ return most;
+}
+for(const id of ['rib','jetski']){
+ test(`${id}: hard gas, hard brake and a sharp turn, on the road and on the slipway, and she stays seated`,()=>{
+  // On the yard: full gas, the brake, the hand brake, full lock both ways, and astern.
+  const yard_=easily(id,{u:-22,v:-4,turn:180*D}),town=easily(id,sim.town.start());
+  for(const [where,g] of [['pladsen',yard_],['vejen',town]]){
+   let top=0;const most=worst(g,[[i=>{top=Math.max(top,g.t.car.speed);return {drive:1,park:false};},4],[{drive:-1},2],[{drive:1},3],[{park:true},2],[{drive:1,park:false,steer:1},3],[{drive:1,steer:-1},2],[{drive:-1,steer:1},4]]);
+   assert.ok(top>3,`${where}: der blev kørt til, ${top.toFixed(1)} m/s`);assert.ok(most<.05,`${where}: ${(most*100).toFixed(1)} cm`);assert.equal(g.t.lashed,true);
+  }
+ });
+ test(`${id}: down the slipway with wet wheels but not afloat, then hard gas and brake, and she stays seated`,()=>{
+  const g=easily(id,{u:-6,v:0,turn:0}),{t}=g,R=T.TRAILERS[id];
+  const wet=()=>{const q=T.at(t.trailer,{x:R.axles[0],y:0,z:0});return q.z<-.02;};
+  let most=worst(g,[[{drive:-.5,park:false},40,wet],[{park:true},3]]);assert.ok(wet(),'hjulene er våde');assert.equal(t.deep,false,'hun flyder ikke endnu');
+  most=Math.max(most,worst(g,[[{drive:1,park:false},1.5],[{drive:-1},1],[{park:true},1.5],[{drive:1,park:false,steer:1},1.2],[{drive:-.5,steer:-1},1],[{park:true},2]]));
+  assert.ok(most<.05,`${(most*100).toFixed(1)} cm`);assert.equal(t.lashed,true);assert.equal(t.strap.on,true);
+ });
+ test(`${id}: the winch does not let out before she floats, and nothing else drops her on land`,()=>{
+  for(const u of [-13.5,9]){
+   const g=easily(id,{u,v:0,turn:0}),{t}=g;g.step({park:true});run(g,{},1);const length=t.strap.length;let said=0;
+   let most=worst(g,[[i=>{said+=t.notice==='shallow'?1:0;return {wind:-1};},5],[{wind:0},1]]);
+   assert.equal(t.deep,false);assert.ok(said>0,'der siges hvorfor');assert.equal(t.strap.length,length,'linen er ikke givet ud');assert.equal(t.lashed,true);
+   g.step({do:'free'});assert.equal(t.notice,'shallow');g.step({act:true});run(g,{},1);assert.ok(t.lashed&&t.strap.on,'E slipper hende ikke');
+   // Lashings off by hand: then the strap is the last that holds her, and it stays.
+   g.step({do:'lashings'});run(g,{},1);assert.equal(t.lashed,false);g.step({do:'strap'});run(g,{},1);assert.equal(t.strap.on,true);
+   // Driving so, he winds her home and ties her.
+   most=Math.max(most,worst(g,[[{drive:1,park:false},1.5],[{drive:-1},1],[{park:true},4]]));
+   assert.ok(most<.08,`${u}: ${(most*100).toFixed(1)} cm`);assert.equal(t.lashed,true);
+  }
+ });
+ test(`${id}: driven off just as the winch was let out, she is still with the trailer`,()=>{
+  const g=easily(id),{s,t}=g;assert.ok(until(g,()=>t.deep,{drive:-.8,park:false},60));g.step({park:true});run(g,{},1.5);g.step({wind:-1});run(g,{},.3);g.step({wind:0,park:false});
+  assert.ok(until(g,()=>place(t).u<-3,{drive:1},40));run(g,{park:true},4);
+  if(t.strap.on){assert.equal(t.lashed,true);const q=T.astray(t,s);assert.ok(Math.hypot(q.x,q.y)<.1);}
+  else assert.ok(slipU(s)>8,'hun blev i vandet');
+ });
+}
+test('near the depth where she floats, the winch does not stop half way',()=>{
+ for(const [id,u] of [['rib',19],['jetski',17.5]]){
+  const g=easily(id,{u,v:0,turn:0}),{t}=g;g.step({park:true});run(g,{},.5);assert.ok(t.deep,id);g.step({wind:-1});assert.ok(until(g,()=>!t.strap.on,{},20),id+' '+JSON.stringify([t.share,t.strap.length,t.strap.way]));
+ }
+});
+const slipU=s=>S.local(s.x,s.y).u;
