@@ -57,6 +57,13 @@
         actual = SailingSettings.advanceWind(state, { ...own, direction: bearing }, dt);
       }
       if (options.diagnostics) actual.forceDiagnostics = true;
+      const water = field.boatWater;
+      if (water) {
+        // Her water is brought up to date before she moves in it.
+        if (state !== water.main && !water.peers.includes(state)) water.main = state;
+        if (state === water.main) water.advance(state, water.peers);
+        actual = { ...actual, hullWater: water.reader(state) };
+      }
       if (!state.tow) return stepPrepared(state, control, actual, dt);
       const profile = SailPhysics.configFor(state);
       SailingTow.step(state, profile, control.tow, actual, dt);

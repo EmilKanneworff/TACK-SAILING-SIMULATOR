@@ -3,9 +3,10 @@
 // boat, the physics and the wave packets are the real ones; only the scene
 // graph around them is a stub.
 const scope={performance,TackFieldSamplers:{},SailingSettings:require('../../assets/settings')};
-for(const name of ['simulation/boats','archipelago','sea-chart','sea-depth-data','archipelago-relief','simulation/terrain','shelter','water-depth','land-cover-data','land-cover','wind-field','simulation/ferry','simulation/gear','simulation/sail-cloth','simulation/sea-spectrum','simulation/physics','simulation/foils'])
+for(const name of ['simulation/boats','archipelago','sea-chart','sea-depth-data','archipelago-relief','simulation/terrain','shelter','water-depth','land-cover-data','land-cover','wind-field','simulation/ferry','simulation/gear','simulation/sail-cloth','simulation/sea-spectrum','simulation/boat-water','simulation/physics','simulation/foils'])
   require('../../assets/'+name)(scope);
 const P=scope.SailPhysics,B=scope.SailingBoats;
+globalThis.SailingWater=scope.SailingWater;
 globalThis.SailingBoats=B;globalThis.FoilingPhysics=scope.FoilingPhysics;globalThis.location??={search:''};
 class Vector{
   constructor(...v){this.set(...v);}
@@ -37,12 +38,14 @@ function sail(boat,speed,{seconds=40,rate=60,load=1,hulls=null,course=()=>0,pace
   // More cargo presses the hull deeper: the same boat, a larger displacement.
   s.hydro.submergedVolume*=load;
   if(planing!=null)s.forces={...s.forces,planingLift:planing*actor.model.mass*9.81};
+  const field=new scope.SailingBoatWater.BoatWater();
   let fx;const steps=Math.round(seconds*rate),dt=1/rate,track=[];
   const camera={position:{x:0,y:62,z:0}};
   for(let i=0;i<=steps;i++){
     const t=i*dt,v=pace(t);s.theta=course(t);s.time=1+t;
     s.vx=v*Math.cos(s.theta);s.vy=v*Math.sin(s.theta);
     if(i){s.x+=s.vx*dt;s.y+=s.vy*dt;}
+    field.advance(s);
     fx=water.sample('local',actor,s,env,{reset:!i,local:true});track.push([s.x,s.y]);
     after?.({t,s,fx,water,camera});
   }

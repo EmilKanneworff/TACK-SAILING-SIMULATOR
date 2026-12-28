@@ -18,7 +18,7 @@ const ROOSTER=1;
 const SHOVE_STATIONS=[-.44,-.25,.30],SHOVE_FROM=.45,SHOVE_FULL=2.2,SHOVE_HEAD=.8;
 // Heights of the wet edge kept along each side, and how fast it dries.
 const WET_STATIONS=8,WET_SECONDS=5;
-const G=9.81,CUSP_COS=Math.sqrt(2/3),PATH_STEP=.15,PATH_SECONDS=40;
+const G=9.81;
 const SURFACE_COLUMNS=19,SURFACE_ROWS=11,SURFACE_RANGE=12;
 const profiles={
   laser:{wake:.46,wave:.103,spacing:.32,life:24,response:.12},
@@ -78,7 +78,18 @@ uniform int contactWaveCount;
 uniform vec4 contactWaveBounds;
 uniform vec4 contactCentres[${MAX_WAVES}], contactShapes[${MAX_WAVES}];
 uniform vec3 contactWake[${MAX_WAVES}];
-vec4 contactWave(vec2 p) {
+// The waves the hulls have set going (simulation/boat-water.js): height and its
+// slope on a grid. Box: world x and y of the first cell, cells per metre, on.
+uniform sampler2D hullField;uniform vec4 hullFieldBox;
+vec4 fieldWave(vec2 p){
+  if(hullFieldBox.w<.5)return vec4(0.);
+  vec2 cell=(vec2(p.x,-p.y)-hullFieldBox.xy)*hullFieldBox.z;
+  float edge=min(min(cell.x,cell.y),min(127.-cell.x,127.-cell.y));
+  if(edge<=0.)return vec4(0.);
+  vec3 f=texture2D(hullField,(cell+.5)/128.).xyz*smoothstep(0.,8.,edge);
+  return vec4(f,f.x);
+}
+vec4 packetWave(vec2 p) {
   if(contactWaveCount==0||any(lessThan(p,contactWaveBounds.xy))||any(greaterThan(p,contactWaveBounds.zw)))return vec4(0.);
   vec4 sum=vec4(0.);
   for(int i=0;i<${MAX_WAVES};i++){
@@ -110,6 +121,7 @@ vec4 contactWave(vec2 p) {
   float limitHeight=1.+.8*abs(sum.x);
   return vec4(sum.x/limitHeight,sum.yz/(limitHeight*limitHeight),sum.w/(1.+.8*abs(sum.w)));
 }
+vec4 contactWave(vec2 p){return packetWave(p)+fieldWave(p);}
 `;
 
 class HullWater {
@@ -129,6 +141,12 @@ class HullWater {
       contactWindowCount:{value:0},contactWindowBounds:{value:new T.Vector4()},contactWindows:{value:vectors(MAX_WINDOWS)},
       boatReflection:{value:this.target.texture},boatReflectionMatrix:{value:new T.Matrix4()},boatReflectionEnabled:{value:0},boatReflectionHeight:{value:0}
     };
+    const field=new T.DataTexture(new Uint16Array(128*128*4),128,128,T.RGBAFormat,T.HalfFloatType);
+    field.minFilter=field.magFilter=T.LinearFilter;field.generateMipmaps=false;
+    this.uniforms.hullField={value:field};this.uniforms.hullFieldBox={value:new T.Vector4()};
+    this.fieldStep=-1;
+    // The harbours' moored boats ride the same water.
+    root.SailingHullWater.field={hullField:this.uniforms.hullField,hullFieldBox:this.uniforms.hullFieldBox};
     this.texture=foamTexture(T);
     scene.hemi.layers.enable(reflectLayer);scene.sun.layers.enable(reflectLayer);
   }
@@ -230,7 +248,38 @@ class HullWater {
     actor.drawPartsTogether?.(optical);
   }
 
+  // Hand the drawing the water that the hulls are sailing in.
+  publishField(){
+    const water=root.SailingWater?.current,box=this.uniforms.hullFieldBox.value,map=this.uniforms.hullField.value;
+    if(!water||water.i0===null||this.layers.has('lokale-boelger')||!(water.own.live||water.others.live)){box.w=0;this.fieldStep=-1;return;}
+    const {cell,size,i0,j0}=water;
+    if(this.fieldStep===water.steps&&this.fieldWater===water&&box.w)return;
+    this.fieldStep=water.steps;this.fieldWater=water;
+    const half=this.T.DataUtils?.toHalfFloat,data=map.image.data,fields=[water.own,water.others].filter(f=>f.live);
+    if(!half)return;
+    const height=this.fieldHeights??=new Float32Array(size*size);height.fill(0);
+    for(const f of fields){
+      const [x0,y0,x1,y1]=f.live;
+      for(let j=y0;j<=y1;j++)for(let i=x0,k=j*size+x0;i<=x1;i++,k++)height[k]+=f.eta[k]+f.press[k];
+    }
+    for(let j=1;j<size-1;j++)for(let i=1,k=j*size+1;i<size-1;i++,k++){
+      data[k*4]=half(height[k]);
+      data[k*4+1]=half((height[k+1]-height[k-1])/(2*cell));
+      // The scene's z runs south.
+      data[k*4+2]=half((height[k-size]-height[k+size])/(2*cell));
+    }
+    map.needsUpdate=true;
+    box.set(i0*cell,j0*cell,1/cell,1);
+  }
+
   contactHeight(x,y){
+    // The drawing fades the hulls' water out at the rim of its grid, and so does this.
+    const water=root.SailingWater?.current;let hulls=water?.heightAt(x,y)??0;
+    if(hulls){const u=x/water.cell-water.i0,v=y/water.cell-water.j0;hulls*=smooth(0,8,Math.min(u,v,127-u,127-v));}
+    return hulls+this.packetHeight(x,y);
+  }
+
+  packetHeight(x,y){
     const u=this.uniforms,b=u.contactWaveBounds.value,z=-y;
     if(x<b.x||x>b.z||z<b.y||z>b.w)return 0;
     let height=0;
@@ -372,63 +421,28 @@ class HullWater {
     return Math.min(height,.045*wavelength,.42);
   }
 
-  recordPath(fx,s,way,height,planing,forwardX,forwardY){
-    const path=fx.path,dt=limit(s.time-(path[0]?.t??s.time),0,.25);
+  settleWave(fx,time,way,height){
     // The wave system answers over a second or two, not to each surge.
+    const dt=limit(time-(fx.settledAt??time),0,.25);fx.settledAt=time;
     fx.waveSpeed=fx.waveSpeed==null?way:mix(fx.waveSpeed,way,1-Math.exp(-dt/1.4));
     fx.waveHeight=fx.waveHeight==null?height:mix(fx.waveHeight,height,1-Math.exp(-dt/.6));
-    let live=path[0];
-    if(!live||path.length<2||live.t-path[1].t>=PATH_STEP){
-      while(path.length>1&&s.time-path.at(-1).t>PATH_SECONDS)path.pop();
-      path.unshift(live={});
-    }
-    live.t=s.time;live.x=s.x;live.y=s.y;live.forwardX=forwardX;live.forwardY=forwardY;
-    live.speed=fx.waveSpeed;live.height=fx.waveHeight;live.planing=planing;
-    live.driftX=s.waterX||0;live.driftY=s.waterY||0;
   }
 
-  // The boat as it was the given number of seconds ago.
-  pathAt(path,time){
-    let low=0,high=path.length-1;
-    if(high<0||path[high].t>time)return null;
-    if(path[0].t<=time)return path[0];
-    while(high-low>1){const middle=(low+high)>>1;if(path[middle].t>time)low=middle;else high=middle;}
-    if(path[low].t-path[high].t>1.5)return null;
-    const a=path[low],b=path[high],t=(a.t-time)/Math.max(1e-6,a.t-b.t),point={};
-    for(const key in a)point[key]=mix(a[key],b[key],t);
-    return point;
-  }
-
-  // Waves are left in the water where the boat made them and travel on at half
-  // their phase speed. Reading the boat's past at fixed ages puts each stretch
-  // of wave in its true place, so the pattern is steady behind a steady boat,
-  // bends with the track and runs on when the boat stops.
-  wakeWaves(fx,time,centre,push,{along,arms,inner=arms}){
-    const {path,actor}=fx,model=actor.model,length=model.length,beam=model.hullBeam??model.beam;
+  // Right behind a stern the water closing in heaps up in the stern wave
+  // proper, too close to the hull for the water's field to carry it. The long
+  // wake itself is in that field (simulation/boat-water.js).
+  sternHeap(fx,centre,push){
+    const {actor,state:s}=fx,model=actor.model,length=model.length,beam=model.hullBeam??model.beam;
     const offsets=actor.isCat?model.hullOffsets:[0],waterline=model.referenceWaterline??length*.91;
-    const beside=(profiles[model.id]?.beside)??1;
     const segments=this.scene.graphicsProfile?.waterSegments||144;
-    // The height comes from the drag and holds for the wave a boat trails. A
-    // full, slow hull carries its displacement deep and hardly bends the
-    // water along its own side, so there the waves are still building.
-    const built=(back)=>mix(beside,1,smooth(.62,1.12,back/length));
     const visible=(x,y,k)=>{
       // The water grid opens out with distance. Drop waves it cannot carry.
       const r=Math.hypot(x-centre.x,y-centre.y),step=Math.max(.33+.045*Math.max(0,r-14),2*Math.PI*r/segments);
       return 1-smooth(.24,.44,step*k/(2*Math.PI));
     };
-    const place=(p,age,start,offset,travelX,travelY)=>({
-      x:p.x+start*p.forwardX+offset*p.forwardY+(p.driftX+travelX)*age,
-      y:p.y+start*p.forwardY-offset*p.forwardX+(p.driftY+travelY)*age});
+    const {fx:forwardX,fy:forwardY}=this.scene.P.axes(s.theta);
+    const p={x:s.x,y:s.y,forwardX,forwardY,speed:fx.waveSpeed??0,height:fx.waveHeight??0,planing:fx.planing??0,driftX:s.waterX||0,driftY:s.waterY||0};
     for(const offset of offsets){
-      // Behind a planing transom the water leaves clean, sinks into a hollow
-      // and closes in a crest. Savitsky's centreline profile gives the length.
-      const p=path[0],hollow=this.transomHollow(p,beam);
-      if(p.planing>.04&&p.height>0){
-        const k=2*Math.PI/(1.45*hollow),shift=-length*.48-hollow*.72;
-        push({...place(p,0,shift,offset,0,0),dirX:p.forwardX,dirY:p.forwardY,amplitude:Math.min(1,p.planing*2.2)*beam*.055,
-          len:hollow*.95,width:beam*.95,phase:k*hollow*.28},k*p.forwardX,k*p.forwardY,.0001);
-      }
       // Right behind a stern that runs near hull speed the two sides meet again
       // and heap up in the stern wave proper.
       // A heavy, full hull that sits deep drags the water round her stern at a
@@ -448,60 +462,10 @@ class HullWater {
         *limit(Math.hypot(fx.state.vx-p.driftX,fx.state.vy-p.driftY)/Math.max(.3,p.speed));
       fx.sternHeap=null;
       if(heap>.006){
-        const long=Math.min(2*Math.PI*p.speed*p.speed/G,length)*.62,k=2*Math.PI/long,at=place(p,0,-length*.5-long*.42,offset,0,0);
+        const long=Math.min(2*Math.PI*p.speed*p.speed/G,length)*.62,k=2*Math.PI/long,start=-length*.5-long*.42,at={x:p.x+start*p.forwardX+offset*p.forwardY,y:p.y+start*p.forwardY-offset*p.forwardX};
         push({...at,dirX:p.forwardX,dirY:p.forwardY,amplitude:heap,len:long*.72,width:beam*.72,phase:0},k*p.forwardX,k*p.forwardY,.0001);
         // A crest steeper than about one in seven of its length tumbles over.
         fx.sternHeap={...at,dirX:p.forwardX,dirY:p.forwardY,height:heap,long,width:beam*.72,white:smooth(.10,.16,2*heap/long)*smooth(.13,.30,f0)};
-      }
-      // Transverse waves, crest at the stem and one wavelength between crests.
-      let age=0,size=0;
-      for(let i=0,tries=0;i<along&&tries<24;tries++){
-        const now=this.pathAt(path,time-age);
-        if(!now)break;
-        const speed=Math.max(.3,now.speed),wavelength=2*Math.PI*speed*speed/G;
-        const next=Math.max(wavelength,length*.42)*(1+.12*i),step=size?(size+next)*.5:next*.75;
-        age+=2*step/speed;size=next;
-        const p=this.pathAt(path,time-age);
-        if(!p)break;
-        const k=G/Math.max(.09,p.speed*p.speed),distance=p.speed*age*.5;
-        const froude=p.speed/Math.sqrt(G*waterline),at=place(p,age,length*.46,offset,p.forwardX*p.speed*.5,p.forwardY*p.speed*.5);
-        const amplitude=p.height*1.1/(1+(froude/.62)**5)/Math.sqrt(1+distance*k/(2*Math.PI)*.6)*Math.exp(-age/30)*visible(at.x,at.y,k)*built(distance);
-        if(amplitude<.004){if(p.speed<.6)age+=.5;continue;}
-        const width=1.3*(beam*.6+.385*distance);
-        push({...at,dirX:p.forwardX,dirY:p.forwardY,amplitude,len:size,width,phase:-k*distance},
-          k*p.forwardX,k*p.forwardY,.23*k*width);
-        i++;
-      }
-      // Diverging waves along the two arms, from the bow and from the quarters.
-      // A hull cannot drive waves much longer than itself, so above hull speed
-      // the arms close in from the Kelvin angle.
-      // The stern lets the water go to both sides: those two are the waves one
-      // sees part behind a boat, so they stand highest.
-      for(const [start,out,count,share] of [[-.47,.44,arms,1.75],[.44,.10,arms-1,.9]])for(const side of [-1,1]){
-        // Between two hulls the inner arms cross and add up to a rooster tail.
-        const reachable=offset&&side!==Math.sign(offset)?Math.min(count,inner):count;
-        age=0;size=0;
-        for(let i=0,tries=0;i<reachable&&tries<24;tries++){
-          const now=this.pathAt(path,time-age);
-          if(!now)break;
-          const speed=Math.max(.3,now.speed),reach=Math.max(2*Math.PI*speed*speed/G*.55,length*.46);
-          const next=Math.min(reach,length*.95)*(1+.42*i),step=size?(size+next)*.5:next*.8;
-          size=next;
-          const pace=q=>{const cos=Math.min(CUSP_COS,Math.sqrt(.92*length*G/(2*Math.PI))/Math.max(.3,q.speed)),sin=Math.sqrt(1-cos*cos);
-            return {cos,sin,back:1-.5*cos*cos,aside:.5*sin*cos};};
-          const a=pace(now);age+=step/(speed*Math.hypot(a.back,a.aside));
-          const p=this.pathAt(path,time-age);
-          if(!p)break;
-          const {cos,sin,back,aside}=pace(p),v=Math.max(.3,p.speed),k=G/(v*v*cos*cos);
-          const wx=p.forwardX*cos+side*sin*p.forwardY,wy=p.forwardY*cos-side*sin*p.forwardX,travel=v*cos*.5;
-          const at=place(p,age,length*start,offset+side*out*beam,wx*travel,wy*travel);
-          const r=Math.hypot(back,aside),distance=v*age*r;
-          const amplitude=p.height*share*Math.cbrt(1/(1+distance*k/(2*Math.PI)*.5))*Math.exp(-age/32)*visible(at.x,at.y,k)*(1-.3*i/count)*built(.47*length-start*length+v*age*back);
-          if(amplitude<.004){if(p.speed<.6)age+=.5;continue;}
-          push({...at,dirX:(p.forwardX*back-side*aside*p.forwardY)/r,dirY:(p.forwardY*back+side*aside*p.forwardX)/r,
-            amplitude,len:size,width:(.62-.30*(1-cos/CUSP_COS))*2*Math.PI/k*(cos/CUSP_COS)+.10*distance*(cos/CUSP_COS)+beam*.12,phase:-k*travel*age},k*wx,k*wy,.0001);
-          i++;
-        }
       }
     }
   }
@@ -515,7 +479,7 @@ class HullWater {
     const recovering=!!s.recovering;
     if(reset||!fx||fx.actor!==actor||fx.boat!==actor.boatRoot||s.time<fx.time||
       Math.hypot(s.x-fx.x,s.y-fx.y)>Math.max(8,Math.hypot(s.vx,s.vy)*(s.time-fx.time)*2+2)||recovering!==fx.recovering){
-      fx={actor,boat:actor.boatRoot,time:s.time,path:[],tracks:{},previous:{},distance:{},segment:0,contacts:[],packets:[],windows:[],strengths:{},films:[0,0,0,0],recovering};
+      fx={actor,boat:actor.boatRoot,time:s.time,tracks:{},previous:{},distance:{},segment:0,contacts:[],packets:[],windows:[],strengths:{},films:[0,0,0,0],recovering};
       this.actors.set(id,fx);
     }
     const dt=limit(s.time-fx.time,0,.2);
@@ -536,7 +500,7 @@ class HullWater {
     // plane does not make her lighter, and a swell does not make her heavier.
     {const line=(model.referenceWaterline??model.length*.91)/10,load=Math.max(model.mass/density,s.hydro?.submergedVolume??0)/(line*line*line);
      fx.heaviness=fx.heaviness==null?load:mix(fx.heaviness,load,1-Math.exp(-dt/1.5));}
-    this.recordPath(fx,s,way,makingWake?this.waveMaking(s,model,way,planing,density,flightWet):0,planing,forwardX,forwardY);
+    this.settleWave(fx,s.time,way,makingWake?this.waveMaking(s,model,way,planing,density,flightWet):0);
     const height=fx.waveHeight,transom=planing>.04?this.transomHollow({speed:way},beam)*Math.min(1,planing*3):0;
     const probe=(x,z,y,joint)=>P.waterContact(s,{x,y,z},env,joint);
     // Resolve the initial orbital motion on the time scale of the dominant sea.
@@ -793,6 +757,7 @@ class HullWater {
   }
 
   publish(s,camera){
+    this.publishField();
     const {contactCentres,contactShapes,contactWake,contactWindows,contactWaveCount,contactWindowCount,contactWaveBounds,contactWindowBounds}=this.uniforms;
     let waves=0,windows=0;
     const nearby=[...this.actors.entries()].filter(([,fx])=>s.time-fx.time<.48&&s.time-fx.time>-.5)
@@ -820,14 +785,13 @@ class HullWater {
     const own=nearby.find(([,fx])=>fx.local)?.[1];
     this.uniforms.wakeBreak.value=limit((own?.waveHeight??.1)*.8,.03,.24);
     const inView=nearby.filter(([,fx])=>fx.local||Math.hypot(fx.x-camera.position.x,fx.y+camera.position.z)<=36);
-    const light=(this.scene.graphicsProfile?.waterSegments||144)<120;
     for(const [,fx] of inView){
       {
         // Her own crests first, then the water she shoves aside in a slide.
         const own=fx.packets.filter(p=>!p.shove).slice(0,fx.local?(fx.actor.isCat?6:4):1);
         for(const p of fx.local?[...own,...fx.packets.filter(p=>p.shove)]:own)push(p,0,0,p.heap?.0001:0);
       }
-      this.wakeWaves(fx,s.time,s,push,!fx.local?{along:1,arms:1}:light?{along:fx.actor.isCat?2:4,arms:fx.actor.isCat?2:3,inner:1}:{along:fx.actor.isCat?3:5,arms:fx.actor.isCat?3:4,inner:2});
+      this.sternHeap(fx,s,push);
       for(const p of fx.windows){
         if(windows===MAX_WINDOWS||camera.position.y>=47)break;
         contactWindows.value[windows++].set(p.x,-p.y,p.radius,p.strength);
