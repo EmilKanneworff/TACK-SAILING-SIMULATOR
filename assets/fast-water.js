@@ -23,13 +23,16 @@
   // throws low sheets close beside the tubes, and the crests that run out from
   // behind her break only a little. `short` puts her drops on her own short hull.
   const TENDER={...PROPELLERS,core:(q,turn)=>({half:.16+.06*q.drive+.30*Math.pow(q.age,.6)+.30*turn,last:.9+.08*q.V}),torn:.75,white:1.1,old:.65,swell:.6,crests:.45,sheet:.65,trace:.34,sides:.75,rise:.8,edge:120,wall:160,cloud:180,plume:[.7,.10,.55,.08],quarter:45,near:.65,hem:.6,short:true};
+  // The RIB's white lies close: `spread` narrows every band, its edges run out
+  // softly, and the bands beside her are only as white as her bottom slams.
+  const RIB={...PROPELLERS,spread:.55,soft:true,slams:true};
   // The half angle of the wake behind a hull of waterline L at speed V, as its
   // tangent. Up to Froude .5 it is Kelvin's 19.5°; faster, the longest waves the
   // hull can raise fall ever further inside it: about 1/(2 sqrt(2 pi) Fr)
   // (Rabaud and Moisy, Phys. Rev. Lett. 110, 2013).
   const wakeSlope=(V,L)=>Math.min(Math.tan(Math.asin(1/3)),Math.sqrt(9.81*L)/(2*Math.sqrt(2*Math.PI)*Math.max(.1,Math.abs(V))));
   class FastWater{
-    constructor(scene){this.scene=scene;this.look=scene.model.sailboard?BOARD:scene.model.jet?JET:scene.model.shafts?SHAFTS:scene.model.id==='gummi'?TENDER:PROPELLERS;this.path=[];this.struck=[[],[]];this.due=[0,0];this.shed=0;this.turn=0;this.near=0;this.wetness=1;}
+    constructor(scene){this.scene=scene;this.look=scene.model.sailboard?BOARD:scene.model.jet?JET:scene.model.shafts?SHAFTS:scene.model.id==='gummi'?TENDER:scene.model.id==='rib'?RIB:PROPELLERS;this.path=[];this.struck=[[],[]];this.due=[0,0];this.shed=0;this.turn=0;this.near=0;this.wetness=1;}
     // How hard she is turning, in g: over nought to starboard. The water she
     // leans on is thrown the other way.
     pull(s){return clamp(-(s.omega||0)*Math.hypot(s.vx,s.vy)/9.81,-1,1);}
@@ -158,7 +161,9 @@
       const now=place(stern-.35,0),last=this.path[0];
       if(last&&(Math.hypot(now.x-last.x,now.z-last.z)>4||s.time<last.t))this.path.length=0;
       const pull=this.pull(s);
-      this.path.unshift({...now,rx:a.rx,rz:-a.ry,t:s.time,V,sway,wet,drive,pull,load});
+      // How hard the bottom is striking the water just now.
+      const slam=this.look.slams?smooth(0,.4,Math.max(0,...this.struck.flatMap(side=>side.map(hit=>hit?.burst||0)))):1,spread=this.look.spread??1;
+      this.path.unshift({...now,rx:a.rx,rz:-a.ry,t:s.time,V,sway,wet,drive,pull,load,slam});
       while(this.path.length>2&&s.time-this.path.at(-1).t>KEEP)this.path.pop();
       const plane=smooth(5.5,11,V),fast=smooth(11,24,V),semi=smooth(1.6,4.8,V),t=s.time;
       const quarter=stern+.25*(stem-stern),slope=V=>wakeSlope(V,m.referenceWaterline??m.length*.91),arm=(d,V)=>w(quarter)*.92+.2+d*slope(V);
@@ -167,7 +172,9 @@
         const rows=[];let next=0;
         for(const q of this.path){const age=t-q.t;if(age>=next-1e-4){rows.push({...q,age});next=age+.03+.07*age;}}
         if(rows.length>1){
-          const strip=(centre,half,amount,torn=1,inner=-1)=>map.band(rows.map(q=>{const c=centre(q),h=half(q);return {a:{x:q.x+q.rx*(c-h),z:q.z+q.rz*(c-h)},b:{x:q.x+q.rx*(c+h),z:q.z+q.rz*(c+h)},amount:amount(q)};}),torn,inner);
+          const strip=(centre,half,amount,torn=1,inner=-1)=>map.band(rows.map(q=>{const c=centre(q),h=half(q);return {a:{x:q.x+q.rx*(c-h),z:q.z+q.rz*(c-h)},b:{x:q.x+q.rx*(c+h),z:q.z+q.rz*(c+h)},amount:amount(q)};}),this.look.soft?-torn:torn,inner);
+          // The water her bottom throws aside is white where it struck hard.
+          const struck=q=>this.look.slams?.35+.65*q.slam:1;
           const beat=(q,k)=>.80+.20*Math.sin(q.t*7.1+k)*Math.sin(q.t*3.3+2*k);
           // The breadth she has pressed smooth, and the churned strip in it.
           const turn=q=>Math.min(1.4,Math.abs(q.sway)*.22+Math.abs(q.pull)*1.1);
@@ -177,15 +184,15 @@
             const p=q.wet*smooth(.10,.40,Math.abs(q.pull))*smooth(2.5,5.5,q.V)*beat(q,9);return [1.35*this.look.swell*p*Math.exp(-q.age/3),.6*this.look.old*p*Math.exp(-q.age/4),1.2*this.look.swell*p*Math.exp(-q.age/6),0];},1.05);
           // Two streams that run together a short way behind her into one band.
           const core=q=>this.look.core(q,turn(q));
-          for(const [i,e] of list.entries())if(e.way>0)strip(q=>e.z*(1-(this.look.meet??.62)*smooth(0,.45,q.age)),q=>core(q)?.half??.15+.09*q.drive+(.46*Math.pow(q.age,.55)+.5*turn(q))*(.45+.55*plane)+q.load*(.10+.16*Math.sqrt(q.age)),q=>{
+          for(const [i,e] of list.entries())if(e.way>0)strip(q=>e.z*(1-(this.look.meet??.62)*smooth(0,.45,q.age)),q=>core(q)?.half??.15+.09*q.drive+(.46*Math.pow(q.age,.55)*spread+.5*turn(q))*(.45+.55*plane)+q.load*(.10+.16*Math.sqrt(q.age)),q=>{
             const p=q.wet*smooth(.06,.62,q.drive)*smooth(1.2,4.5,q.V)*(.90+.10*beat(q,i));// It holds its white longer the faster she goes and the harder she turns.
             const last=(core(q)?.last??.75+.05*q.V+3*Math.abs(q.pull)+turn(q))+1.1*q.load;return [this.look.white*p*Math.exp(-q.age/last),(.26+.72*fast+.5*q.load)*this.look.old*p,.95*this.look.swell*p*Math.exp(-q.age/2.4),0];},this.look.torn);
           // Where the hollow behind the transom closes, two crests run out from
           // the middle and break as they go. They leave little: what lies between
           // them and the band is dark water.
           const k=this.look.crests,gap=this.look.gap||0,fan=this.look.fan||0,run=clamp((motor.wetLength??6)+.25,0,6);
-          if(k)for(const side of [-1,1])strip(q=>{const d=Math.max(0,q.age*Math.max(3,q.V)-.8-.10*q.V)/Math.max(3,q.V);return side*(.12+3.7*d-.32*d*d);},q=>.24+.12*Math.sqrt(q.age)+.006*q.V,q=>{
-            const d=smooth(.5+.06*q.V,1.6+.16*q.V,q.age*q.V),p=q.wet*d*smooth(3.6,9,q.V)*(.70+.30*q.drive)*beat(q,side+5)*Math.exp(-q.age/3.2);return [.98*k*p,.03*p,.30*p,0];},.8);
+          if(k)for(const side of [-1,1])strip(q=>{const d=Math.max(0,q.age*Math.max(3,q.V)-.8-.10*q.V)/Math.max(3,q.V);return side*(.12+(3.7*d-.32*d*d)*spread);},q=>(.24+.12*Math.sqrt(q.age)+.006*q.V)*spread,q=>{
+            const d=smooth(.5+.06*q.V,1.6+.16*q.V,q.age*q.V),p=q.wet*d*smooth(3.6,9,q.V)*(.70+.30*q.drive)*beat(q,side+5)*Math.exp(-q.age/3.2)*struck(q);return [.98*k*p,.03*p,.30*p,0];},.8);
           // What the sheets beside her leave as they fall behind.
           // On the V8 the outer white lies along the two arms of her wake: it
           // leaves her at the aft quarter and spreads at the angle her speed
@@ -198,18 +205,18 @@
                 const p=share*lit(q),b=this.look.sides;return [.85*b*p*Math.exp(-q.age/this.look.trace),.10*b*p*Math.exp(-q.age/.7),.60*b*p*Math.exp(-q.age/.7),0];},1.6);
           }else for(const side of [-1,1]){
             const share=q=>clamp(1+side*q.sway*.17,.4,1.7);
-            strip(q=>side*(w(stern)*.80+(.42+.026*q.V*share(q)+.55*q.age)*near+(gap+.5*fan)*run*smooth(4,11,q.V)*share(q)),q=>(.28+.013*q.V+.14*Math.sqrt(q.age))*near+.5*fan*run*smooth(4,11,q.V),q=>{
-              const p=q.wet*(.42*smooth(2.2,5.5,q.V)+.45*smooth(6,14,q.V))*share(q)*beat(q,side+3);const b=this.look.sides;return [.85*b*p*Math.exp(-q.age/this.look.trace),.10*b*p*Math.exp(-q.age/.7),.60*b*p*Math.exp(-q.age/.7),0];},1.3);
+            strip(q=>side*(w(stern)*.80+((.42+.026*q.V*share(q)+.55*q.age)*near+(gap+.5*fan)*run*smooth(4,11,q.V)*share(q))*spread),q=>((.28+.013*q.V+.14*Math.sqrt(q.age))*near+.5*fan*run*smooth(4,11,q.V))*spread,q=>{
+              const p=q.wet*(.42*smooth(2.2,5.5,q.V)+.45*smooth(6,14,q.V))*share(q)*beat(q,side+3)*struck(q);const b=this.look.sides;return [.85*b*p*Math.exp(-q.age/this.look.trace),.10*b*p*Math.exp(-q.age/.7),.60*b*p*Math.exp(-q.age/.7),0];},1.3);
           }
         }
         // Under the sheets beside the hull, from where the bottom meets the sea.
         const front=this.look.arms?quarter:clamp(stern+(motor.wetLength??6)+.25,stern+.6,stem-.3),white=wet*(.30*smooth(1.8,4.5,V)+.62*plane)*(this.look.hem||1);
         if(white>.02)for(const side of [-1,1]){
-          const share=clamp(1+side*sway*.17,.4,1.7),out=(.25+.042*V)*share*near,q=[];
+          const share=clamp(1+side*sway*.17,.4,1.7),out=(.25+.042*V)*share*near*spread,q=[];
           for(let i=0;i<=8;i++){const u=i/8,x=mix(front,stern-.35,u),d=front-x,beat=1+.18*Math.sin(t*9.1+side+8*u)+.10*Math.sin(t*15.7+5*u),hull=Math.min(w(x),1.35)*mix(.45,.80,smooth(0,.35,u));
             const power=white*share*(this.look.gap?mix(Math.min(1,.25+2.2*u),smooth(.30,.70,u),plane):Math.min(1,.25+2.2*u))*(.8+.2*beat),leave=(this.look.gap||0)*d*plane*share;
             q.push({a:place(x,side*(hull-.10+leave)),b:place(x-.12*d,side*(hull+.12+leave+(this.look.fan||0)*d*plane*share+out*(1-Math.exp(-d/1.7))*beat)),amount:[Math.min(1,power),.08*power,.8*power,0]});}
-          if(!this.look.arms){map.band(q,1.1,-.35);continue;}
+          if(!this.look.arms){map.band(q,this.look.soft?-1.1:1.1,-.35);continue;}
           // Her arms begin here, out of nothing, and join the strips astern.
           map.band(Array.from({length:9},(_,i)=>{const u=i/8,x=mix(quarter,stern-.35,u),d=quarter-x,at=arm(d,V),half=.20+.11*Math.sqrt(d);
             const power=white*share*smooth(0,.7,u)*(1+.2*Math.sin(t*9.1+side+8*u));

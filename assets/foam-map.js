@@ -172,9 +172,11 @@ class FoamMap{
         void main(){
           // Edges are torn, never ruled.
           float torn=(texture2D(noise,q/9.3,1.5).x*2.-1.)*3.2;
-          float inside=1.-length(edge.xy),white=smoothstep(0.,.38,inside+edge.z*.24*torn*step(.02,inside));
-          float patchy=clamp(1.+edge.z*.38*torn,.12,1.2);
-          gl_FragColor=value*vec4(white*patchy,white*patchy,smoothstep(0.,.45,inside),smoothstep(0.,.45,inside));
+          // A negative tear asks for a soft edge that runs out over most of the band.
+          float ragged=abs(edge.z),soft=edge.z<0.?1.:0.;
+          float inside=1.-length(edge.xy),white=smoothstep(0.,mix(.38,.95,soft),inside+ragged*.24*torn*step(.02,inside));
+          float patchy=clamp(1.+ragged*.38*torn,.12,1.2),under=smoothstep(0.,mix(.45,.95,soft),inside);
+          gl_FragColor=value*vec4(white*patchy,white*patchy,under,under);
         }`}));
     this.wipe.frustumCulled=this.lay.frustumCulled=false;this.lay.renderOrder=1;
     this.stage.add(this.wipe,this.carry,this.lay,...(this.rims=this.race.rims(shared.width,this.raceBase={value:new T.Vector2()})));
