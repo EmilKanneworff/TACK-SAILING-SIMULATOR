@@ -37,13 +37,17 @@ class SailingFilm{
         for(int i=0;i<12;i++){
           float k=(float(i)+.5)/12.,a=float(i)*2.3999632+turn;
           vec3 ray=vec3(cos(a)*sqrt(1.-k*k),sin(a)*sqrt(1.-k*k),k),side=normalize(cross(normal,abs(normal.y)<.9?vec3(0.,1.,0.):vec3(1.,0.,0.)));
-          vec3 probe=here+normal*away*.0015+(side*ray.x+cross(normal,side)*ray.y+normal*ray.z)*reach*mix(.12,1.,k*k);
+          // Every other look reaches three times as far: the shade where two boats
+          // lie side by side or a jetty stands over the water, not only in a seam.
+          float wide=i%2==0?reach:min(reach*3.,3.5);
+          vec3 probe=here+normal*away*.0015+(side*ray.x+cross(normal,side)*ray.y+normal*ray.z)*wide*mix(.12,1.,k*k);
           vec4 q=project*vec4(probe,1.);vec2 p=q.xy/q.w*.5+.5;
           if(p.x<0.||p.y<0.||p.x>1.||p.y>1.)continue;
           float front=seen(p).z-probe.z;
-          hidden+=step(.012+away*.0008,front)*smoothstep(1.,0.,front/(reach*1.6));
+          hidden+=step(.012+away*.0008,front)*smoothstep(1.,0.,front/(wide*1.6));
         }
-        gl_FragColor=vec4(vec3(mix(1.-hidden/12.*.95,1.,smoothstep(70.,120.,away))),1.);
+        // Deeper where much is hidden, and next to nothing along a bare edge.
+        gl_FragColor=vec4(vec3(mix(pow(max(0.,1.-hidden/12.*1.45),2.4),1.,smoothstep(70.,120.,away))),1.);
       }`);
     this.smoothCorners=pass({source:picture(),depth:picture(),near:{value:.1},far:{value:1000},step:{value:new T.Vector2()}},`
       uniform sampler2D source;uniform highp sampler2D depth;uniform float near,far;uniform vec2 step;
@@ -68,10 +72,25 @@ class SailingFilm{
       void main(){vec3 c=vec3(0.);
         for(int y=-1;y<=1;y++)for(int x=-1;x<=1;x++)c+=textureLod(source,at+vec2(x,y)*pixel,0.).rgb*(x==0?2.:1.)*(y==0?2.:1.);
         gl_FragColor=vec4(textureLod(finer,at,0.).rgb+c/16.*.85,1.);}`);
-    this.develop=pass({source:picture(),corner:picture(),glow:picture(),exposure:{value:1},cornerShare:{value:1},view:{value:0}},`
+    this.ahead=new T.Vector3();this.develop=pass({source:picture(),corner:picture(),glow:picture(),exposure:{value:1},cornerShare:{value:1},view:{value:0},
+      depth:picture(),unproject:{value:new T.Matrix4()},project:{value:new T.Matrix4()},travel:{value:new T.Vector3()},centre:{value:new T.Vector3()},up:{value:new T.Vector3()},eyeHeight:{value:1},clearOf:{value:4}},`
       uniform sampler2D source,corner,glow;uniform float exposure,cornerShare;uniform int view;
+      uniform highp sampler2D depth;uniform mat4 unproject,project;uniform vec3 travel,centre,up;uniform float eyeHeight,clearOf;
+      vec3 seen(vec2 p){vec4 v=unproject*vec4(vec3(p,textureLod(depth,p,0.).x)*2.-1.,1.);return v.xyz/v.w;}
+      // The near sea and what flies over it, never the boat or the far view.
+      float streaks(vec3 p){return step(eyeHeight+dot(up,p),.7)*smoothstep(clearOf*.8,clearOf*1.2,length(p-centre))*(1.-smoothstep(25.,55.,-p.z));}
+      // A short shutter: the sea near the eye runs past while it is open.
+      vec3 exposed(){
+        vec3 c=textureLod(source,at,0.).rgb;if(dot(travel,travel)==0.)return c;
+        vec3 here=seen(at);float share=streaks(here);if(share<=0.)return c;
+        vec4 q=project*vec4(here+travel,1.);vec2 run=(q.xy/q.w*.5+.5-at)*share;
+        run*=min(1.,.011/max(length(run),1e-5));
+        float weight=1.;
+        for(int i=0;i<8;i++){vec2 p=at+run*((float(i)+.5)/8.-.5);float w=streaks(seen(p));c+=textureLod(source,p,0.).rgb*w;weight+=w;}
+        return c/weight;
+      }
       void main(){
-        vec3 c=textureLod(source,at,0.).rgb;float open=mix(1.,textureLod(corner,at,0.).x,cornerShare);
+        vec3 c=exposed();float open=mix(1.,textureLod(corner,at,0.).x,cornerShare);
         // The sun reaches corners that the sky does not, so bright places keep more.
         float lit=dot(c,vec3(.2126,.7152,.0722));open=mix(open,1.,smoothstep(.5,1.6,lit)*.6);
         gl_FragColor=vec4(c*open+textureLod(glow,at,0.).rgb*.16/exposure,1.);
@@ -102,7 +121,8 @@ class SailingFilm{
     }
     this.sheet.material=material;this.renderer.setRenderTarget(target);this.renderer.render(this.stage,this.eye);
   }
-  render(scene,camera){
+  // travel: how the boat moves over the shutter time, and where it is.
+  render(scene,camera,motion){
     this.fit();
     const {renderer,picture,down,up}=this,exposure=renderer.toneMappingExposure,shadows=renderer.shadowMap.autoUpdate,clear=renderer.autoClear,reset=renderer.info.autoReset;
     // Keep one count of draws for the whole picture.
@@ -117,7 +137,14 @@ class SailingFilm{
       this.pass(this.bright,down[0],{source:picture.texture,pixel:[1/picture.width,1/picture.height],exposure});
       for(let i=1;i<LEVELS;i++)this.pass(this.shrink,down[i],{source:down[i-1].texture,pixel:[1/down[i-1].width,1/down[i-1].height]});
       for(let i=LEVELS-2;i>=0;i--){const from=i===LEVELS-2?down[i+1]:up[i+1];this.pass(this.widen,up[i],{source:from.texture,finer:down[i].texture,pixel:[1/from.width,1/from.height]});}
-      this.pass(this.develop,null,{source:picture.texture,corner:this.cornerA.texture,glow:up[0].texture,exposure});
+      const look=this.develop.uniforms;look.travel.value.set(0,0,0);
+      if(motion){
+        look.travel.value.copy(motion.travel).transformDirection(camera.matrixWorldInverse).multiplyScalar(motion.travel.length());
+        look.centre.value.copy(motion.boat).applyMatrix4(camera.matrixWorldInverse);
+        look.up.value.set(0,1,0).transformDirection(camera.matrixWorldInverse);
+        look.eyeHeight.value=camera.getWorldPosition(this.ahead).y;look.clearOf.value=motion.radius;
+      }
+      this.pass(this.develop,null,{source:picture.texture,corner:this.cornerA.texture,glow:up[0].texture,exposure,depth:picture.depthTexture,unproject:camera.projectionMatrixInverse,project:camera.projectionMatrix});
     }finally{renderer.setRenderTarget(null);renderer.shadowMap.autoUpdate=shadows;renderer.autoClear=clear;renderer.info.autoReset=reset;}
   }
   dispose(){
