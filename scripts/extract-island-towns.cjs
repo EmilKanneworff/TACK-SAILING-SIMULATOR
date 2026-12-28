@@ -27,7 +27,8 @@ const VILLAGES=[{id:'lyo-by',x:-5445,y:-5480,radius:300,at:[-1380,-1444]},{id:'a
 // one is mapped, so it keeps to the coast and the roads of the quarter map.
 const road=layers[4]?.map(e=>e.geometry.map(metric))||[];
 const lineDistance=([x,y],line)=>{let best=Infinity;for(let i=1;i<line.length;i++){const [a,b]=line[i-1],[u,v]=line[i],dx=u-a,dy=v-b,t=Math.max(0,Math.min(1,((x-a)*dx+(y-b)*dy)/(dx*dx+dy*dy||1)));best=Math.min(best,Math.hypot(x-a-t*dx,y-b-t*dy));}return best;};
-const AREAS=[{id:'svendborgvej',mapped:true,room:6,select:([x,y])=>x>500&&x<5500&&road.some(line=>lineDistance([x,y],line)<150)}];
+const AREAS=[{id:'svendborgvej',mapped:true,room:6,select:([x,y])=>x>500&&x<5500&&road.some(line=>lineDistance([x,y],line)<150)},
+ {id:'dyreborg-by',x:-1851,y:-2558,radius:450,room:5},{id:'ny-dyreborg-by',x:-2038,y:-2060,radius:400,room:5}];
 // The streets the game draws: nothing is built across them.
 const pairs=flat=>Array.from({length:(flat.length-1)/2},(_,k)=>[flat[1+2*k],flat[2+2*k]]);
 const streets=[...map.roads.map(r=>({line:r.points.map(p=>[p.x,p.y]),half:3})),...scope.SeaChart.ports.flatMap(p=>(p.roads||[]).map(r=>({line:pairs(r),half:r[0]/2})))];
