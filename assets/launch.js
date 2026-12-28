@@ -98,7 +98,6 @@
       global.addEventListener?.('keyup',e=>{
         const at=this.down[e.code];delete this.down[e.code];if(at==null)return;
         if(e.code==='KeyE'&&this.near&&performance.now()-at<260)this.act();
-        if(/3$|4$/.test(e.code))this.turnWinch(0);
       });
       global.addEventListener?.('blur',()=>{this.down={};this.turnWinch(0);});
       this.choice();this.drawSlip();
@@ -146,10 +145,12 @@
       if(!held)this.down[code]=performance.now();
       if(code==='KeyB'){if(!held)this.swap();return true;}
       if(code==='KeyP'){if(!held)this.do('park');return true;}
-      // At the helm E also turns her on the spot while it is held down.
-      if(near){if(number==='5'){if(!held)this.do('line');return true;}return false;}
+      // At the helm E also turns her on the spot while it is held down. There 1, 2
+      // and 3 move the weight, and the line is in the harbour group on H.
+      if(near)return false;
       if(code==='KeyE'){delete this.down.KeyE;if(!held)this.act();return true;}
-      if(number){if(held)return true;if(number==='3'||number==='4')this.turnWinch(number==='3'?1:-1);else this.use(GEAR[number-1][0]);return true;}
+      // The car's gear is in the group on H. Down here there is no weight to move.
+      if(number)return true;
       if(code==='Space'){if(!held)this.use('brake');}else if(code==='KeyC'){if(!held)this.turnView();}
       else return /^(Digit|Numpad)[089]$/.test(code)||['KeyQ','KeyX','KeyZ','KeyN','KeyM','KeyL','KeyO','KeyT','KeyF','KeyY','KeyU','KeyI','KeyJ','KeyK'].includes(code);
       return true;
