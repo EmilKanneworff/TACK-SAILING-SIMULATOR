@@ -5210,6 +5210,8 @@ class SailingScene {
           vec3 p=position;float clearance=p.y-wave(p.xz).x-contactWave(p.xz).x;
           vA=opacity*smoothstep(-.06,.018,clearance);
           vec4 mv=modelViewMatrix*vec4(p,1.);
+          // A drop against the lens would be a white disc: let it fade out instead.
+          vA*=smoothstep(.35,2.4,-mv.z);
           vGrain=size;vSeed=seed;
           gl_PointSize=clamp(size*pointScale/max(.35,-mv.z),1.,150.);
           // How high the middle hangs over the sea, counted in its own width,
