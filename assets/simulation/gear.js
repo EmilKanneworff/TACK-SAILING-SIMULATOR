@@ -18,6 +18,8 @@ const config=s=>root.SailingBoats.get(typeof s==='string'?s:s.boatId);
 
 const GEAR={
  laser:['board','rudder','anchor','release','vang','berth'],
+ // The Optimist's rudder is a fixed blade; her daggerboard is pulled up by hand.
+ optimist:['board','anchor','release','vang','berth'],
  dinghy:['anchor','release','heaveTo','vang','traveller','engine','furl','berth','fenders'],
  yacht:['anchor','release','heaveTo','vang','traveller','preventer','pilot','mooring','engine','furl','berth','fenders'],
  ac75:['anchor','release','berth'],
@@ -39,6 +41,7 @@ const VANG=.55;
 // length and windage would carry, handled from the chase boat.
 const ANCHOR={
  laser:{mass:2.5,chain:2,rope:48,chainMass:.7,EA:2e4,pull:260,maxDepth:18},
+ optimist:{mass:1.5,chain:1,rope:20,chainMass:.4,EA:9e3,pull:150,maxDepth:10},
  // Her line goes to a cockpit winch. Two hands alone lose to a fresh wind.
  dinghy:{mass:10,chain:6,rope:85,chainMass:1.4,EA:6e4,pull:1200,maxDepth:26},
  yacht:{mass:20,chain:60,rope:70,chainMass:2.3,EA:1.5e5,pull:5000,maxDepth:32},
@@ -70,7 +73,7 @@ const BOTTOM={
  weed:{name:'ålegræs',hold:10,dig:.55},stone:{name:'sten',hold:14,dig:.5}
 };
 // Mooring lines: stiffness EA and the pull of the crew that takes them in.
-const LINE={laser:[1.5e4,120],dinghy:[6e4,450],yacht:[1.2e5,900],ac75:[1.6e5,1800],ac72:[1.6e5,1800],ferry:[2.4e5,1600],rib:[5e4,500],jetski:[9e3,180],mahogni:[6e4,600],gummi:[9e3,180],skiff:[1.5e4,150]};
+const LINE={laser:[1.5e4,120],optimist:[9e3,80],dinghy:[6e4,450],yacht:[1.2e5,900],ac75:[1.6e5,1800],ac72:[1.6e5,1800],ferry:[2.4e5,1600],rib:[5e4,500],jetski:[9e3,180],mahogni:[6e4,600],gummi:[9e3,180],skiff:[1.5e4,150]};
 // Weight of a mooring line per metre, for each newton of its stiffness EA: a
 // 14 mm polyester rope of 1.2e5 N weighs some .15 kg a metre. An estimate.
 const LINE_WEIGHT=1.2e-5;
@@ -878,7 +881,7 @@ function fendOff(a,ca,b,cb,dt){
 // the dinghies takes least, and the ferry's strake is made for it. These are
 // estimates. Drop tests on thin glass laminate mark it from some ten joules,
 // with a much smaller thing than a quay. The RIB has none: her tubes give.
-const MARK={laser:40,skiff:40,dinghy:60,yacht:90,ac75:60,ac72:60,ferry:1500,mahogni:60,jetski:45,gummi:40,windsurfer:25,longship:250},MOST_MARKS=10,APART=.6;
+const MARK={laser:40,skiff:40,dinghy:60,yacht:90,ac75:60,ac72:60,ferry:1500,mahogni:60,jetski:45,gummi:40,windsurfer:25,longship:250,optimist:30},MOST_MARKS=10,APART=.6;
 // Writes down that she touched something. `hit` tells what, where along the
 // hull, how fast it closed, the force and the work done on the hull itself.
 // It costs nothing until she touches, and it stays with the boat.
