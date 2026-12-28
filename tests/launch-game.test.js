@@ -12,6 +12,8 @@ test.beforeAll(async () => {
 });
 test.afterAll(() => server?.kill());
 
+// Start forfra, Tip and the like wait under Mere.
+const more = async (page, what) => { await page.click('.launch-more>summary'); await page.click(`[data-do=${what}]`); };
 async function open(page, { land = true, boat = 'rib', difficulty = 'easy' } = {}) {
   const errors = [];
   page.on('pageerror', e => errors.push(e.message));
@@ -173,7 +175,7 @@ test('tips go away by themselves, come at most twice, and can be switched off fo
   const errors = await open(page), tip = page.locator('.launch-tip');
   await expect(tip).toHaveClass(/shown/); await expect(tip).not.toHaveClass(/shown/, { timeout: 15000 });
   await page.keyboard.press('Space'); await expect.poll(async () => (await tow(page)).park).toBe(false);
-  await page.click('[data-do=tips]'); await expect(page.locator('[data-do=tips]')).toHaveAttribute('aria-pressed', 'false'); await onRamp(page, 19); await page.waitForTimeout(900); await expect(tip).not.toHaveClass(/shown/);
+  await more(page, 'tips'); await expect(page.locator('[data-do=tips]')).toHaveAttribute('aria-pressed', 'false'); await onRamp(page, 19); await page.waitForTimeout(900); await expect(tip).not.toHaveClass(/shown/);
   await page.reload(); await page.waitForFunction(() => window.SAILING_GAME);
   await page.evaluate(() => { const e = document.getElementById('introBoat'); e.value = 'rib'; e.onchange(); }); await page.click('#startButton'); await expect(page.locator('#launchPanel')).toBeVisible(); await page.waitForTimeout(1200); await expect(tip).not.toHaveClass(/shown/); await expect(page.locator('[data-do=tips]')).toHaveAttribute('aria-pressed', 'false');
   expect(errors).toEqual([]);
@@ -205,14 +207,14 @@ test('brake, cameras, guide lines, again and past the harbour', async ({ page })
   const guide = page.locator('#launchGuide');
   await expect(guide).toBeVisible(); await expect(guide).toContainText('Vinkel'); await expect(guide).toContainText('På land');
   await expect(guide.locator('.far')).toHaveAttribute('d', /^M[\d.-]+ [\d.-]+L/);
-  await page.click('[data-do=lines]'); await expect(guide).toBeHidden(); await page.click('[data-do=lines]'); await expect(guide).toBeVisible();
+  await more(page, 'lines'); await expect(guide).toBeHidden(); await more(page, 'lines'); await expect(guide).toBeVisible();
   // On Hard the wheel is the player's own, also in reverse.
   await page.keyboard.down('ArrowDown'); await page.keyboard.down('ArrowRight');
   await expect.poll(async () => (await tow(page)).steer, { timeout: 15000 }).toBeGreaterThan(.4);
   await page.keyboard.up('ArrowRight'); await page.keyboard.up('ArrowDown');
-  await page.click('[data-do=again]');
+  await more(page, 'again');
   await expect.poll(async () => Math.abs((await tow(page)).steer)).toBeLessThan(.02);
-  await page.click('[data-do=skip]');
+  await more(page, 'skip');
   await expect(page.locator('#launchPanel')).toBeHidden(); await expect(guide).toBeHidden();
   expect(await tow(page)).toBeFalsy();
   expect(await page.evaluate(() => SailingWorld.heightAt(SAILING_GAME.state.x, SAILING_GAME.state.y))).toBeLessThan(-1);
@@ -252,7 +254,7 @@ test('back to the start and past the harbour work whatever has happened', async 
     await page.keyboard.press('KeyR');
     await expect.poll(async () => { const t = await tow(page); return t && t.lashed && t.strap && t.park && t.hitched && !t.aboard; }, { message: 'Sæt tilbage: ' + name }).toBe(true);
     await at(u, set); await page.waitForTimeout(250);
-    await page.click('[data-do=skip]'); await expect(page.locator('#launchPanel')).toBeHidden(); expect(await tow(page), 'Direkte i vandet: ' + name).toBeFalsy();
+    await more(page, 'skip'); await expect(page.locator('#launchPanel')).toBeHidden(); expect(await tow(page), 'Direkte i vandet: ' + name).toBeFalsy();
     await page.keyboard.press('KeyR'); await expect(page.locator('#launchPanel')).toBeVisible();
   }
   // An engine full of water: E pulls the car up again.
@@ -277,7 +279,7 @@ test('a boat already afloat goes back on land by a dial of its own', async ({ pa
   await expect(page.locator('#launchPanel')).toBeHidden();
   await change('rib'); await page.waitForFunction(() => SAILING_GAME.state.boatId === 'rib');
   await page.keyboard.press('KeyH'); await land.click();
-  await page.click('[data-do=skip]');
+  await more(page, 'skip');
   await expect(page.locator('#launchPanel')).toBeHidden();
   // The choice on the start page is the player's own, so the next start is afloat.
   await expect(page.locator('#introLaunch')).toHaveValue('water');
