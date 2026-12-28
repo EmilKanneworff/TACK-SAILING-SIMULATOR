@@ -18,6 +18,9 @@
   concrete:16,rubble:17,skylight:19,shop:20,twin:21,pair:22,seam:23,brickdoor:24,lantern:25,clad:26,painted:27};
  const COLS=8,ROWS=4,S=128;
  let shared;
+ // On High and Ultra stone and timber are dark and wet just above the water.
+ const soaked={value:0};
+ const wet=on=>{soaked.value=on?1:0;};
  // Texture cells. A second canvas marks where the wall colour applies, so
  // window frames, glass and doors keep their own colours.
  function atlas(T){
@@ -80,6 +83,7 @@
  function atlasMaterial(T){
   const material=new T.MeshLambertMaterial({map:atlas(T),vertexColors:true});
   material.onBeforeCompile=shader=>{
+   shader.uniforms.soaked=soaked;
    // A boat that lies moored heaves and tips with the water the hulls move:
    // `moored` holds her middle in the scene and her length.
    const field=g.SailingHullWater?.field;
@@ -105,7 +109,20 @@
       }
      }`);
    }
-   shader.fragmentShader=shader.fragmentShader.replace('#include <color_fragment>','diffuseColor=vec4(diffuseColor.rgb*mix(vec3(1.),vColor.rgb,sampledDiffuseColor.a),1.);');
+   // The mesh stands where it was built, so its own heights are heights above the
+   // sea. Moored boats keep their paint: their own vertices are marked.
+   shader.vertexShader='varying vec3 vSoak;\n'+shader.vertexShader.replace('#include <fog_vertex>',`#include <fog_vertex>
+     vSoak=(modelMatrix*vec4(transformed,1.)).xyz;
+     #ifdef USE_MOORED
+     if(moored.z>0.)vSoak.y=9.;
+     #endif`);
+   if(field)shader.vertexShader='#define USE_MOORED\n'+shader.vertexShader;
+   shader.fragmentShader='varying vec3 vSoak;uniform float soaked;\n'+shader.fragmentShader.replace('#include <color_fragment>',`diffuseColor=vec4(diffuseColor.rgb*mix(vec3(1.),vColor.rgb,sampledDiffuseColor.a),1.);
+     // The line wanders, as the last waves have left it, with weed at the foot.
+     float tide=vSoak.y+.07*sin(vSoak.x*2.3+vSoak.z*1.7)+.05*sin(vSoak.x*7.1-vSoak.z*5.3);
+     float damp=soaked*(1.-smoothstep(.22,.55,tide)),weed=soaked*(1.-smoothstep(.04,.2,tide));
+     diffuseColor.rgb*=mix(vec3(1.),vec3(.46,.48,.47),damp);
+     diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*vec3(.55,.75,.38),weed*.8);`);
   };
   material.customProgramCacheKey=()=>'havne-atlas';
   return material;
@@ -905,6 +922,6 @@
   const small=()=>{const out=writer(T);for(const make of fittings)make(out);fittings.length=0;return out.mesh(shared,'Kviste og gavle i '+town.id);};
   return {solid:solid.mesh(shared,'Huse i '+town.id),small};
  }
- g.TackHarbourModel={build,village,FURNITURE,
+ g.TackHarbourModel={wet,build,village,FURNITURE,
   record(port){standing=Object.assign([],{cx:port.cx,cy:port.cy});},recorded(){const list=standing;standing=null;return list;}};
 })(globalThis);
