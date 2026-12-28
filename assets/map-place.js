@@ -5,7 +5,7 @@
   'use strict';
   const clamp=(n,low,high)=>Math.max(low,Math.min(high,n));
   // What a smaller or turned window must not push the chart onto.
-  const KEEP_CLEAR='#sailingDock,#slimDock,#launchPanel,#touchHelm,.key-line,#hud .tools button';
+  const KEEP_CLEAR='#sailingDock,#slimDock,#launchPanel,#touchHelm,.key-line,.away-hud,#hud .tools button';
   const GAP=8;
   class MapPlace{
     constructor({card,grip,fold,kept,keep,folded,keepFolded,changed,done}){
