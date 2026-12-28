@@ -143,7 +143,9 @@ const YACHT_JIB={...RACER_JIB,
  foot:.30,           // m that she is set above her tack, clear of the raised bow
  clear:.30,          // m further aft than on the Racer before the mast stands in her way. Her whole leech is
                      // behind the front of the mast, and caught there its head stayed aback after a tack.
- lead:{aft:0,y:1.18,near:.55,far:1.7,fore:3.6,hard:.6,fade:[22,45]},sheetSpring:140e3,
+ // The crew keeps the lead out at the rail and holds the leech down far out: led
+ // as for close-hauled, the upper half of her blew off in a ribbon on a reach.
+ lead:{aft:0,y:1.18,near:.55,far:2.1,fore:3.6,hard:1,fade:[60,110]},sheetSpring:140e3,
  open:13,grip:1.15,stallEdge:.40,stallLoad:.49,
  narrowest:.45};      // share of her chord that the net keeps when she is rolled further: narrower, it folds up
 // Skiff 49: a square-topped mainsail of film with full battens and a self-tacking jib
@@ -1224,19 +1226,26 @@ function follow(t,s,env,dt,still=false){
 // sheet and boom as the boat's state tells of, in one step for two pictures, and
 // nothing of it goes back. `stamp` counts the steps, so a picture knows when to redraw.
 const SKETCH=1/30; // s
+// A sail that takes turns is stepped every fourth picture of sixty. In between, it is
+// drawn on the way from where it stood before its last step to where that step took it.
+function between(t){
+ if(t.cut.S.turns&&t.jib)for(const q of [t,t.jib])q.part=q.span?Math.min(1,q.age/q.span):1;
+ return t;
+}
 function sketch(t,s,env,dt){
  const c=root.SailingBoats.get(s.boatId),fresh=!t||t.config!==c;if(fresh){t=make(c);t.stamp=0;t.owed=SKETCH;}
  fit(t,s,c);
+ if(t.cut.S.turns&&t.jib){t.age=(t.age||0)+Math.max(0,dt||0);t.jib.age=(t.jib.age||0)+Math.max(0,dt||0);}
  if(fresh||Math.abs(wrap(s.boom-t.boom))>1.2){place(t,s.boom,0,drawnShape(t,s,c));if(t.jib){hangJib(t,s,c,env);if(t.cut.S.turns)t.jib.stamp=(t.jib.stamp||0)+1;}t.stamp++;}
- t.owed+=Math.max(0,dt||0);if(t.owed<SKETCH-1e-3)return t;
+ t.owed+=Math.max(0,dt||0);if(t.owed<SKETCH-1e-3)return between(t);
  // Sails that take turns are moved one at a time, each by all the time since its own last
  // turn. Whole thirtieths of a second keep their small steps alike.
  if(t.cut.S.turns&&t.jib){
   const tick=Math.max(1,Math.min(3,Math.round(t.owed/SKETCH)))*SKETCH;t.owed=clamp(t.owed-tick,0,SKETCH);
   t.lag=Math.min(4*SKETCH,(t.lag||0)+tick);t.jib.lag=Math.min(4*SKETCH,(t.jib.lag||0)+tick);t.turn=!t.turn;
-  if(t.turn){const line=ropes(s,c,env),air=meet(t,s,c,env);line.swing=wrap(s.boom-t.boom)/t.lag;step(t,air,line,t.lag);t.lag=0;t.stamp++;}
-  else{moveJib(t,s,c,env,t.jib.lag);t.jib.lag=0;t.jib.stamp=(t.jib.stamp||0)+1;}
-  return t;
+  if(t.turn){const line=ropes(s,c,env),air=meet(t,s,c,env);line.swing=wrap(s.boom-t.boom)/t.lag;step(t,air,line,t.lag);t.span=t.lag;t.age=t.lag=0;t.stamp++;}
+  else{moveJib(t,s,c,env,t.jib.lag);t.jib.span=t.jib.lag;t.jib.age=t.jib.lag=0;t.jib.stamp=(t.jib.stamp||0)+1;}
+  return between(t);
  }
  // A slow machine takes a longer step rather than more of them.
  const h=Math.min(t.owed,.05);t.owed=0;
