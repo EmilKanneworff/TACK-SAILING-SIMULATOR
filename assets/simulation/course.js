@@ -48,13 +48,10 @@ function rounding(buoy,incoming,outgoing,side='port'){
  const rotation=side==='port'?1:-1,start=mul(right(incoming),rotation),end=mul(right(outgoing),rotation),startAngle=Math.atan2(start.y,start.x),sweep=positive(rotation*(Math.atan2(end.y,end.x)-startAngle))||TAU;
  return {buoyId:buoy.id,side,rotation,startAngle,endAngle:startAngle+rotation*sweep,sweep,entryDirection:{...incoming},outgoingDirection:{...outgoing}};
 }
-// From Faaborg bay to open water between and south of Lyø and Avernakø. Test a disk
-// enclosing the full tactical rectangle, including the pre-start area.
-// Distance to the nearest coastline bounds depth across the disk at any
-// wind angle, without sampling a large grid for each course preview.
-// The surveyed bed is shallower than the coast alone suggests, so the whole
-// rectangle is sounded too; the last area is the deep water further south-west.
-const raceAreas=[[-100,-130],[30,-250],[100,-370],[-170,-1150],[-480,-1390],[-580,-1750],[-610,-1920],[-610,-2200],[-1450,-2260]];
+// From Faaborg bay to open water between and south of Lyø and Avernakø. The
+// distance to the coast rejects an area first, on a disk enclosing the full
+// tactical rectangle; the rectangle is then sounded on the surveyed bed.
+const raceAreas=[[-100,-130],[30,-250],[100,-370],[-170,-1150],[-480,-1390],[-580,-1750],[-610,-1920],[-610,-2200]];
 function sounded(terrain,origin,{minX,maxX,minY,maxY},axis,rt){
  const across=Math.ceil((maxX-minX)/40),up=Math.ceil((maxY-minY)/40);
  for(let i=0;i<=across;i++)for(let j=0;j<=up;j++){
@@ -67,13 +64,11 @@ function terrainPlacement(localBounds,axis,rt){
  const {minX,maxX,minY,maxY}=localBounds,terrain=g.SailingWorld;
  const radius=Math.hypot(maxX-minX,maxY-minY)/2;
  const offset=add(mul(rt,(minX+maxX)/2),mul(axis,(minY+maxY)/2));
- // The big foilers' rectangles fit nowhere on the surveyed bed; they keep the
- // first area that is clear of the coast.
- for(const sound of [true,false])for(const [index,[x,y]] of raceAreas.entries()){
+ for(const [index,[x,y]] of raceAreas.entries()){
   const clearance=terrain?terrain.sample(x,y).distance-radius:Infinity;
   const depth=terrain?terrain.seabedDepth(Math.max(0,clearance)):90;
   const origin=sub({x,y},offset);
-  if(depth>=10&&(!sound||!terrain||sounded(terrain,origin,localBounds,axis,rt)))return {origin,depth,checkedSamples:index+1};
+  if(depth>=10&&(!terrain||sounded(terrain,origin,localBounds,axis,rt)))return {origin,depth,checkedSamples:index+1};
  }
  throw Error('Der er ikke plads til banen på dybt vand.');
 }

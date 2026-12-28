@@ -75,7 +75,8 @@ test('courses and their tactical envelopes stay in deep water in changing wind',
    cornerDepth:Math.min(...m.meta.tacticalCorners.map(c=>-SailingWorld.heightAt(c.x,c.y))),
    markDepth:Math.min(...m.buoys.map(b=>-SailingWorld.heightAt(b.x,b.y)))};
  }))));
- const legs={laser:90,skiff:145,dinghy:150,yacht:200,ac75:400,ac72:440};
+ // The optimist and the longship sail the laser's course.
+  const legs={laser:90,optimist:90,longship:90,skiff:145,dinghy:150,yacht:200,ac75:400,ac72:440};
  for(const c of cases){
   expect(c.length).toBe(legs[c.boatId]);
   expect(c.startWidth).toBeGreaterThanOrEqual(7*c.boatLength);

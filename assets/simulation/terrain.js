@@ -197,7 +197,7 @@ function hazardHeight(x,y){
 // for the ferry, and the last metres shelve from the waterline.
 const SURVEY=g.SeaDepthData,CELLS=SURVEY&&atob(SURVEY.data),SHELF=12,FAIRWAY=4;
 function surveyedDepth(x,y){
- const {minX,minY,step,unit,width,height}=SURVEY,u=(x-minX)/step,v=(y-minY)/step,i=Math.floor(u),j=Math.floor(v);
+ const {minX,minY,step,unit,width,height}=SURVEY,u=(x-minX)/step,v=Math.max(0,(y-minY)/step),i=Math.floor(u),j=Math.floor(v);
  let sum=0,weight=0;
  for(let dj=0;dj<2;dj++)for(let di=0;di<2;di++){
   const a=i+di,b=j+dj;if(a<0||b<0||a>=width||b>=height)continue;
@@ -218,6 +218,15 @@ for(const points of [...(g.SeaChart?.routes||[]).map(r=>r[2]),g.SeaChart?.ferryR
   for(let j=square(Math.min(ay,by)-30);j<=square(Math.max(ay,by)+30);j++){
    const id=i*65536+j;if(!fairways.has(id))fairways.set(id,[]);fairways.get(id).push(edge);
   }
+}
+// The survey has no ten metres of water where the two big foilers race, so the
+// bed under their courses is dredged: a disk about each course centre, wide
+// enough for every wind direction, its side sloping 150 m out to the survey.
+const DREDGED=[[-610,-1920,460],[-610,-2200,565]],DREDGE=10.5,SLOPE=150;
+function dredged(x,y,depth){
+ let share=0;
+ for(const [cx,cy,r] of DREDGED){const d=Math.hypot(x-cx,y-cy);if(d<r+SLOPE)share=Math.max(share,1-smooth((d-r)/SLOPE));}
+ return depth+Math.max(0,DREDGE-depth)*share;
 }
 function bedDepth(x,y,depth,distance){
  let share=1;
@@ -243,7 +252,7 @@ function sample(x,y,bare){
   if(Math.hypot(bx,by)>Math.max(800,Math.abs(best.distance)))continue;
   const p=islandSample(i,x,y);if(p.height>best.height)best.height=p.height;if(p.distance<best.distance){best.distance=p.distance;best.island=p.island;}
  }
- if(SURVEY&&best.height<0&&best.distance>0)best.height=-bedDepth(x,y,-best.height,best.distance);
+ if(SURVEY&&best.height<0&&best.distance>0)best.height=-dredged(x,y,bedDepth(x,y,-best.height,best.distance));
  best.height=Math.max(best.height,hazardHeight(x,y));
  if(g.SailingSlipway&&!bare)best.height=Math.max(best.height,g.SailingSlipway.height(x,y));
  return best;
