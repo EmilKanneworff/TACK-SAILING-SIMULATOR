@@ -74,8 +74,9 @@
       set(this.say,word(a));this.say.dataset.tone=tone(a);
       set(this.button,LABEL[step]);this.button.dataset.step=step;
       // Over the dials, wherever they stand on this screen.
-      const bar=document.getElementById('sailingDock')?.getBoundingClientRect();
-      const low=(bar&&bar.height?Math.max(8,innerHeight-bar.top+8):76)+'px';if(this.root.style.bottom!==low)this.root.style.bottom=low;
+      // With the dock narrow the slim one stands in its place.
+      const bar=['#sailingDock','.slim-dock'].map(q=>document.querySelector(q)?.getBoundingClientRect()).find(r=>r&&r.height);
+      const low=(bar?Math.max(8,innerHeight-bar.top+8):76)+'px';if(this.root.style.bottom!==low)this.root.style.bottom=low;
     }
     remove(){this.root.remove();}
   }
