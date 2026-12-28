@@ -208,6 +208,9 @@ function readControl(m,boat) {
     difficulty:m.difficulty??'hard',ironsHelp:m.ironsHelp??false,helmHold:m.helmHold??true,spinnaker:m.spinnaker??false,
     downwindType:m.downwindType??'spinnaker',trimFast:m.trimFast??true,trimKey:m.trimKey??0,steerDigital:m.steerDigital??true,
     controlRate:m.controlRate??1,controlSensitivity:m.controlSensitivity??1,motionDamping:m.motionDamping??1 };
+  // Who has come aboard beyond the crew: one number for each kind. An older
+  // relay leaves the field out, and then they are simply not shown to others.
+  if(typeof m.guests==='string'&&/^\d\d?(,\d\d?){0,4}$/.test(m.guests))control.guests=m.guests;
   if(m.crewInput!==undefined){
     const input=m.crewInput;
     if(input!==null&&(!input||typeof input!=='object'||Array.isArray(input)||

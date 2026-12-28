@@ -6734,16 +6734,16 @@ function openPanel(id,opener=document.activeElement,toggle=true){
   }
   $(id).querySelector('.close')?.focus({preventScroll:true});
 }
-// Who has come aboard beyond her own crew. In a shared race the host sails the
-// boats and does not know of them, so there they stay ashore.
+// Who has come aboard beyond her own crew. In a shared race the helm's message
+// carries them to the host, who sails the boats.
 function syncGuests(){
   if(!state)return;
-  const key=globalThis.FriVindLobby?.fleet?.session?'':globalThis.TackGuestsView.keyFor(state.boatId);
+  const key=globalThis.TackGuestsView.keyFor(state.boatId);
   if(key)state.guests=key;else delete state.guests;
 }
 function showGuests(){
-  const boat=state?.boatId??env.boatId,shared=!!globalThis.FriVindLobby?.fleet?.session;
-  globalThis.TackGuestsView.panel($('guestsPanel'),boat,B.get(boat).name,shared&&'I fælles sejlads sejler du kun med den faste besætning.',syncGuests);
+  const boat=state?.boatId??env.boatId;
+  globalThis.TackGuestsView.panel($('guestsPanel'),boat,B.get(boat).name,syncGuests);
 }
 function selectedCourse(settings=env){
   const model=settings.courseVariant==='custom'&&editor?.saved?editor.compile(editor.saved):undefined;
@@ -7870,7 +7870,7 @@ function input(){
 // The buoys of the course lie in the water she sails in.
 const waters=()=>mode==='course'&&course?.model?{...env,marks:course.model.buoys}:env;
 function fixedStep(stepNowMs=performance.now()){
-  syncGuests();const control=input();pendingTaps.clear();pendingTouchSteer=null;previous=snapshot(state);
+  syncGuests();const control=input();if(state.guests)control.guests=state.guests;pendingTaps.clear();pendingTouchSteer=null;previous=snapshot(state);
   const live=globalThis.FriVindLobby;
   if(!keepIfWhole())return;
   try{

@@ -377,7 +377,7 @@
  // Scale the explicit wing outline once to its stated projected area. Physics
  // and the two-element render mesh use this exact, inspectable table.
  {const p=CONFIGS.ac72,a=p.wingSections,raw=a.slice(1).reduce((sum,v,i)=>sum+(v[0]-a[i][0])*(v[1]+a[i][1])*.5,0)*p.sailLuff,factor=p.mainArea/raw;p.wingSections=a.map(([v,chord])=>[v,chord*factor]);p.boomLength=p.wingSections[0][1];p.sailFoot=p.boomLength;}
- function get(id){let guests;if(id&&typeof id==='object'){if(id.hullSections)return id;guests=id.guests;id=id.boatId||id.id;}const c=CONFIGS[id]||CONFIGS.laser;return guests?root.TackGuests.load(c,guests):c;}
+ function get(id){let guests;if(id&&typeof id==='object'){if(id.hullSections)return id;guests=id.guests&&root.TackGuests.aboard(id);id=id.boatId||id.id;}const c=CONFIGS[id]||CONFIGS.laser;return guests?root.TackGuests.load(c,guests):c;}
  // One column of a measured hull at x, from the even rows of its fair table.
  function lineAt(p,x,column){
   const a=p.lines,last=a.length-1,at=clamp((x-a[0][0])/(a[last][0]-a[0][0]),0,1)*last,i=Math.min(last-1,Math.floor(at));

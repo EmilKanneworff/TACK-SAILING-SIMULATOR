@@ -264,7 +264,7 @@ function hull(s,c,a,env,dt,hydro){
   // Pushed sideways she rides up on the round of the tube.
   const ride=outward>0?.5*rho*k.tubeRide*Math.min(depth,tube.radius)*tube.dx*r*r*(1-smooth(tube.radius,2*tube.radius,depth)):0;
   stiff+=2*cushion*Math.abs(down);
-  out.add(point,-.5*rho*(.006*(width+depth)+.035*depth)*tube.dx*f*Math.abs(f),sideways,vertical+ride);
+  out.add(point,-.5*rho*(.006*(width+depth)+.035*depth)*(k.tubeDrag??1)*tube.dx*f*Math.abs(f),sideways,vertical+ride);
  }
  // A bow that swings up or down has to turn the water leaving at the transom.
  const deep=clamp(wettedArea/data.area,0,1);
