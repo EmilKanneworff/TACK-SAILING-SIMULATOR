@@ -453,6 +453,7 @@ body:not(.craft-mode) .craft-help,.craft-mode #help .modal>:not(.close,.craft-he
 <link rel="stylesheet" href="assets/dial-menu.css">
 <link rel="stylesheet" href="assets/sail-dials.css">
 <link rel="stylesheet" href="assets/trim-dials.css">
+<link rel="stylesheet" href="assets/trim-gauge.css">
 <link rel="stylesheet" href="assets/helm-view.css">
 <link rel="stylesheet" href="assets/part-card.css">
 <link rel="stylesheet" href="assets/look.css">
@@ -1602,6 +1603,7 @@ if(typeof module!=='undefined'&&module.exports)module.exports=SailingMap;
 <script src="assets/anchor-panel.js"></script>
 <script src="assets/gear-panel.js"></script>
 <script src="assets/gear-dials.js"></script>
+<script src="assets/trim-gauge.js"></script>
 <script src="assets/gear-dock.js"></script>
 <script src="assets/part-actions.js"></script>
 <script src="assets/part-card.js"></script>
@@ -3810,7 +3812,9 @@ class SailingScene {
     const pulley=(parent,x,y,z,r=.047)=>{const group=new T.Group();group.position.set(x,y,z);parent.add(group);this.mesh(new T.TorusGeometry(r,.014,6,16),m.black,group);this.cylinder([0,0,-.018],[0,0,.018],r*.40,m.metal,group);return group;};
     this.sheetBlocks=[pulley(this.boomPivot,-foot*.955,-.038,0),pulley(this.boomPivot,-foot*.525,-.038,0)];
     pulley(this.boomPivot,-foot*.35,-.06,0,.036);
-    this.sheetLead=pulley(this.hull,...this.sheetFoot.toArray(),.036);
+    // A boat built first on a fresh page (the Optimist) has no sheet foot yet: its own model
+    // moves this block to the right place afterwards.
+    this.sheetLead=pulley(this.hull,...(this.sheetFoot||this.V(this.travelerX||0,.33,0)).toArray(),.036);
     this.travelerBlock=pulley(this.hull,this.travelerX,.33,0,.026);
     this.line([[-.12,.025,.035],[-foot,.025,.035]],'#d6af69',this.boomPivot);
     const clewStrap=this.mesh(new T.TorusGeometry(.035,.009,5,12),m.black,this.boomPivot);clewStrap.position.set(-foot,0,0);clewStrap.rotation.y=Math.PI/2;
@@ -6750,16 +6754,16 @@ function openPanel(id,opener=document.activeElement,toggle=true){
   }
   $(id).querySelector('.close')?.focus({preventScroll:true});
 }
-// Who has come aboard beyond her own crew. In a shared race the host sails the
-// boats and does not know of them, so there they stay ashore.
+// Who has come aboard beyond her own crew. In a shared race the helm's message
+// carries them to the host, who sails the boats.
 function syncGuests(){
   if(!state)return;
-  const key=globalThis.FriVindLobby?.fleet?.session?'':globalThis.TackGuestsView.keyFor(state.boatId);
+  const key=globalThis.TackGuestsView.keyFor(state.boatId);
   if(key)state.guests=key;else delete state.guests;
 }
 function showGuests(){
-  const boat=state?.boatId??env.boatId,shared=!!globalThis.FriVindLobby?.fleet?.session;
-  globalThis.TackGuestsView.panel($('guestsPanel'),boat,B.get(boat).name,shared&&'I fælles sejlads sejler du kun med den faste besætning.',syncGuests);
+  const boat=state?.boatId??env.boatId;
+  globalThis.TackGuestsView.panel($('guestsPanel'),boat,B.get(boat).name,syncGuests);
 }
 function selectedCourse(settings=env){
   const model=settings.courseVariant==='custom'&&editor?.saved?editor.compile(editor.saved):undefined;
@@ -7892,7 +7896,7 @@ function waters(){
   return mode==='course'&&course?.model?{...env,marks:course.model.buoys,boatWater}:{...env,boatWater};
 }
 function fixedStep(stepNowMs=performance.now()){
-  syncGuests();const control=input();pendingTaps.clear();pendingTouchSteer=null;previous=snapshot(state);
+  syncGuests();const control=input();if(state.guests)control.guests=state.guests;pendingTaps.clear();pendingTouchSteer=null;previous=snapshot(state);
   const live=globalThis.FriVindLobby;
   if(!keepIfWhole())return;
   try{

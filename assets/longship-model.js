@@ -13,6 +13,8 @@
   const STRAKES=8,LAP=.06;
   // Oars: how high the port is, how far they sweep and dip.
   const PORT_Y=.82,CATCH=28*D,FINISH=-24*D,DIP=14*D,LIFT=-3*D;
+  // The nearest a handle comes to the middle line.
+  const HANDLE_GAP=.04;
   // Rowers: seat, hip and where the hip sits forward of the port.
   const SEAT=.62,HIP=.73,AFT_OF_PORT=.40;
   const TUNICS=['#7b3f2e','#3f5560','#6a6a42','#8a7350','#4c4440','#9a5b35','#566b52','#6f5a6e'];
@@ -206,6 +208,9 @@
       // The blade stands square in the water and lies flat in the air.
       t.row.setFromRotationMatrix(t.frame.makeBasis(t.X,t.Y,t.Z)).multiply(t.feather.setFromAxisAngle(t.axisX,(1-wet)*Math.PI/2));
       t.pivot.set(q.x,PORT_Y,q.side*(q.port+.02));
+      // Towards the ends she is narrower than the loom is long. There the man
+      // lets his oar out through the port, clear of the one from the other side.
+      const reach=t.X.z*q.side;t.pivot.addScaledVector(t.X,Math.max(0,(HANDLE_GAP-q.port-.02)/reach+m.oars.loom));
       t.hand.copy(t.pivot).addScaledVector(t.X,-(m.oars.loom-.12));
       t.at.position.fromArray(q.stow).lerp(t.pivot,run);t.at.quaternion.copy(t.row);t.at.scale.copy(t.one);
       if(run<1){
