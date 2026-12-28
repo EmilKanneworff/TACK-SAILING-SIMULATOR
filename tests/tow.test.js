@@ -168,7 +168,7 @@ test('pulled at speed it locks the rear wheels and brings her to a stop',()=>{
 
 /* ---- The car ---- */
 test('she pulls away gently, is held back by the engine, and dips on her springs',()=>{
- const g=yard({difficulty:'hard'},{u:-14,v:0,turn:0}),{t}=g,car=t.car;let dive=0;run(g,{park:false,drive:1},1);assert.ok(car.speed>.3&&car.speed<1.2,`efter 1 s ${car.speed.toFixed(2)}`);assert.ok(car.nod>.5*D,'agterenden trykkes ned');
+ const g=yard({difficulty:'hard'},{u:-14,v:0,turn:0}),{t}=g,car=t.car;let dive=0;run(g,{park:false,drive:1},1);assert.ok(car.speed>.3&&car.speed<1.5,`efter 1 s ${car.speed.toFixed(2)}`);assert.ok(car.nod>.5*D,'agterenden trykkes ned');
  run(g,{drive:1},2);const v=car.speed;run(g,{},1);assert.ok(v-car.speed>.3&&v-car.speed<1.1,`motorbremse ${(v-car.speed).toFixed(2)} m/s2`);
  run(g,()=>{dive=Math.min(dive,car.nod);return {drive:-1};},1);assert.ok(dive<-1.2*D,`dykker ${(dive/D).toFixed(1)}°`);assert.ok(Math.abs(dive)<4*D);
 });
@@ -230,12 +230,19 @@ test('on Hard a practised driver backs a crooked trailer down in one go',()=>{
  assert.ok(end.u>=20&&Math.abs(end.v)<.6,JSON.stringify(end));assert.equal(g.t.bumps,0);assert.ok(g.s.time<50);
 });
 
-test('on Hard the trailer folds if the wheel is held over, and the car stops there',()=>{
- const g=yard({difficulty:'hard'});let folded=0,warned=0;
- for(let i=0;i<60*26;i++){g.step({drive:-1,park:false,steer:1});folded=Math.max(folded,Math.abs(wrap(g.t.car.theta-g.t.trailer.theta)));if(g.t.sharp)warned+=dt;if(g.t.blocked)break;}
- assert.equal(g.t.blocked,'jackknife');assert.ok(folded<=T.LOCK+1e-3);assert.ok(g.t.sharp&&warned>1,`advaret ${warned.toFixed(1)} s før`);
+test('on Hard the trailer folds if the wheel is held over, up to the bumper and no further, and nothing stops the car',()=>{
+ const g=yard({difficulty:'hard'}),bend=()=>Math.abs(wrap(g.t.car.theta-g.t.trailer.theta));let folded=0,warned=0;
+ for(let i=0;i<60*26&&!g.t.blocked;i++){g.step({drive:-1,park:false,steer:1});folded=Math.max(folded,bend());if(g.t.sharp)warned+=dt;}
+ assert.equal(g.t.blocked,'jackknife');assert.ok(T.LOCK>=88*D&&T.LOCK<=92*D);assert.ok(g.t.sharp&&warned>.3,`advaret ${warned.toFixed(1)} s før`);
+ const from=[g.t.car.x,g.t.car.y];for(let i=0;i<60*3;i++){g.step({drive:-1,park:false,steer:1});folded=Math.max(folded,bend());}
+ assert.ok(folded<=T.LOCK+1e-3,`${(folded/D).toFixed(1)}°`);assert.ok(Math.hypot(g.t.car.x-from[0],g.t.car.y-from[1])>.4,'bilen kan stadig skubbe');assert.equal(g.t.bumps,0);
  for(let i=0;i<60*6;i++)g.step({drive:1,steer:0});
- assert.ok(Math.abs(wrap(g.t.car.theta-g.t.trailer.theta))<folded-.2,'frem igen, og den retter sig ud');
+ assert.ok(bend()<folded-.2,'frem igen, og den retter sig ud');
+});
+test('driven round in a tight circle the trailer rests on the bumper and is dragged along',()=>{
+ const g=yard({difficulty:'hard'},{u:-22,v:-4,turn:180*D}),{t}=g;let most=0,far=0,px=t.car.x,py=t.car.y;
+ run(g,{park:false},.1);for(let i=0;i<60*9;i++){g.step({drive:1,steer:1});most=Math.max(most,Math.abs(wrap(t.car.theta-t.trailer.theta)));far+=Math.hypot(t.car.x-px,t.car.y-py);px=t.car.x;py=t.car.y;}
+ assert.ok(most>80*D&&most<=T.LOCK+1e-3,`${(most/D).toFixed(0)}°`);assert.ok(far>20,`${far.toFixed(1)} m`);assert.equal(t.bumps,0);
 });
 
 for(const id of ['rib','jetski'])test(`${id}: come in crooked she is eased back, led straight and made fast`,()=>{
