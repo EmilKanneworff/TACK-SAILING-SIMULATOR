@@ -197,3 +197,26 @@ body:not(.dock-slim) #dockToggle .dock-narrow,body:is(.dock-slim,.dock-away) #do
 .anchor-picture .rule{fill:none;stroke:#a9ccd2;stroke-width:.9}
 .anchor-picture text{fill:#dcebea;font-size:10.5px;font-variant-numeric:tabular-nums}
 .anchor-picture .line-length{fill:#fff;font-weight:600;paint-order:stroke;stroke:#1a2d2f;stroke-width:2.5px;stroke-linejoin:round}
+
+/* The one button that lets the anchor go, stops the line and hauls it in. */
+.gear-controls .anchor-go{width:100%;min-height:46px;font-size:17px;font-weight:700;border-radius:10px;border:0;background:#7ae4cf;color:#062a31;cursor:pointer}
+.anchor-go[data-step=stop]{background:#f0bd70!important;color:#2a1a02!important}
+.anchor-go:disabled{opacity:.45;cursor:default}
+.anchor-scope{position:relative;height:7px;margin-top:2px;border-radius:4px;background:#ffffff1f;overflow:hidden}
+.anchor-scope::after{content:"";position:absolute;left:62.5%;width:25%;top:0;bottom:0;background:#7ae4cf55}
+.anchor-scope i{display:block;height:100%;width:0;background:#f0bd70}
+.anchor-scope[data-grade=short] i{background:#ff8b4a}
+.anchor-scope[data-grade=good] i{background:#7ae4cf}
+.anchor-grade{display:block;min-height:14px;text-align:right;font-size:11px;color:#a9ccd2}
+.anchor-strip{position:fixed;left:50%;transform:translateX(-50%);z-index:6;display:flex;align-items:center;gap:16px;padding:8px 8px 8px 18px;border-radius:16px;background:#082830e8;color:#f1ede0;box-shadow:0 4px 18px #0006;white-space:nowrap;pointer-events:auto}
+.anchor-strip[hidden]{display:none}
+.anchor-strip>span{display:flex;flex-direction:column;line-height:1.15;min-width:52px}
+.anchor-strip small{font-size:11px;color:#a9ccd2}
+.anchor-strip b{font-size:19px;font-variant-numeric:tabular-nums}
+.anchor-strip [data-grade=short] b{color:#ff8b4a}
+.anchor-strip [data-grade=near] b{color:#f0bd70}
+.anchor-strip [data-grade=good] b{color:#7ae4cf}
+.anchor-strip .anchor-say{font-size:13px;min-width:74px}
+.anchor-strip .anchor-say[data-tone=bad]{color:#ffb47c}
+.anchor-strip button{min-width:104px;min-height:44px;border:0;border-radius:11px;font-size:16px;font-weight:700;background:#7ae4cf;color:#062a31;cursor:pointer}
+@media(max-width:560px){.anchor-strip{gap:9px;padding:6px 6px 6px 10px}.anchor-strip .anchor-say{display:none}.anchor-strip>span{min-width:0}.anchor-strip b{font-size:15px}.anchor-strip button{min-width:80px}}

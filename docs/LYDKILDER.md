@@ -1,6 +1,6 @@
 # Lydkilder
 
-Alle lydfiler i `assets/sound/` er klippet af optagelser, som må bruges frit. Kun CC0, fri af ophavsret og CC BY er med. Optagelser med ukendt licens, "NonCommercial" eller "Sampling+" er ikke brugt. Hver side er åbnet og læst 25. december 2026 (pickuppens 27. december 2026).
+Alle lydfiler i `assets/sound/` er klippet af optagelser, som må bruges frit. Kun CC0, fri af ophavsret og CC BY er med. Optagelser med ukendt licens, "NonCommercial" eller "Sampling+" er ikke brugt. Hver side er åbnet og læst 25. december 2026 (pickuppens 27. december 2026, ankerets 28. december 2026).
 
 I spillet står ophav med småt under **Indstillinger, Om spillet**. Listen laves af `assets/sound-list.js`, så en ny kilde skal kun skrives der.
 
@@ -74,7 +74,9 @@ Lydene i `dug-1` til `smaeld-2` er klippet mellem de slag, hvor wiren rammer fla
 
 | Fil | Optagelse | Sted i optagelsen | Bruges til |
 |---|---|---|---|
-| `kaede` | 199282 | 12 s | ankerkæden, så hurtigt som den ses løbe |
+| `kaede` | BOATMech_Anchor drops over side of boat | 1,9-10,4 s | ankerkæden, der løber ud, så hurtigt som den ses løbe |
+| `spil` | CHAINMvmt_Hitting chain with metal object, Chain winch sounds og Chains moving on deck | enkelte led fra 43-89 s, en pal fra skralden og lidt dæk fra 5-9 s | spillet, der haler kæden ind, led for led |
+| `tov` | sfx_rope_pull_01 (JC Sounds) | 0,15-3,65 s | ankertov, der løber ud eller hales hånd over hånd |
 | `stoed-1` til `-5` | 103996 | 0,1, 4,5, 9,0, 13,2 og 17,9 s | stød mod kaj og andre både |
 | `knirk-1`, `-2` | Boat creaking; moving against dock | 4,1 og 6,0 s | fendere mod kajen, og et skøde, der får træk på, og langskibets skrog og årer |
 | `aare-1` til `-6` | Kayaking in rough weather (509322) | enkelte åretag fra 26,5, 24,8, 90,9, 78,3, 6,8 og 40,9 s | langskibets årer: fire tag ved hvert åretag, i takt med roerne |
@@ -103,7 +105,10 @@ CC BY kræver, at ophavsmanden nævnes. Det sker her og i spillet.
 | borralbi | [Sailboat, mic at the side of the boat](https://freesound.org/people/borralbi/sounds/371169/) | CC0 1.0 |
 | Pfannkuchn | [Stronger wind at a marina, rattling at masts and rigging of the yachts](https://freesound.org/people/Pfannkuchn/sounds/360633/) | CC0 1.0 |
 | Ali_6868 | [Waves Crashing Against Wall/Break Water 2](https://freesound.org/people/Ali_6868/sounds/384360/) | CC0 1.0 |
-| qubodup | [Big Metal Chain](https://freesound.org/people/qubodup/sounds/199282/) | CC0 1.0 |
+| Sunset Editorial | [SSE Library, både](https://archive.org/details/SSE_Library_BOATS): Anchor drops over side of boat | CC0 1.0 |
+| Sunset Editorial | [SSE Library, kæder](https://archive.org/details/SSE_Library_CHAINS): Hitting chain with metal object, Chains moving on deck of ship | CC0 1.0 |
+| bart | [Chain winch sounds](https://opengameart.org/content/chain-winch-sounds) | CC0 1.0 |
+| JC Sounds | [JC Sounds - Pirate Pack Vol 1](https://opengameart.org/content/jc-sounds-pirate-pack-vol-1) | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
 | RutgerMuller | [Jumping on Wooden Plate in Hall](https://freesound.org/people/RutgerMuller/sounds/103996/) | CC0 1.0 |
 | AugustSandberg | [Kayaking in rough weather](https://freesound.org/people/AugustSandberg/sounds/509322/) | CC0 1.0 |
 | ShangusBurger | [CRWDBatl_Crowd Grunting, Exerting, Metered, Rowing](https://freesound.org/people/ShangusBurger/sounds/764157/) | CC0 1.0 |

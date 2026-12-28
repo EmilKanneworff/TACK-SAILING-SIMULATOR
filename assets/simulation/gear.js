@@ -66,11 +66,12 @@ const ANCHOR={
   // A forged iron anchor on a walrus-hide rope, hauled in by many hands.
   longship:{mass:20,chain:3,rope:60,chainMass:1,EA:3e4,pull:2400,maxDepth:24}
 };
-// How fast the line runs, in m/s. By the owner's choice this is a game's pace:
+// How fast the line runs, in m/s. It runs out as fast as the anchor falls, so
+// that there is time to say stop. By the owner's choice hauling is a game's pace:
 // a yacht's windlass really makes .3 to .5 m/s, so hauling is seven to ten
 // times too quick. The pull is not, so the boat's weight on the line still slows it.
 // The fall is close to the real one for an anchor with its chain.
-const LINE_SPEED={fall:2.4,pay:3.2,haul:3.4,start:2.5};
+const LINE_SPEED={fall:2.4,pay:2.4,haul:3.4,start:2.5};
 // Holding power as a multiple of the anchor's weight, on a level pull, and how
 // deep the flukes can dig.
 const BOTTOM={
@@ -1007,12 +1008,14 @@ function sternLines(s,c,id){
  return lines;
 }
 function read(s,env){
- const c=config(s),g=s.gear||{},a=g.anchor,near=has(c,'mooring')?nearestBuoy(s,c):null;
+ const P=root.SailPhysics,c=config(s),g=s.gear||{},a=g.anchor,near=has(c,'mooring')?nearestBuoy(s,c):null;
  const m=g.mooring,b=g.berth,moored=s.motor?.moored,dock=b||!has(c,'berth')?null:nearestDock(s,c);
  const kind=a&&a.fall==null?BOTTOM[a.bottom]:null,p=g.pilot,e=g.engine;
  return {
   board:g.board??1,rudderDown:g.rudderDown??1,
-  anchor:a?{phase:a.phase,stage:anchorStage(a),tight:a.fall==null?a.tight??0:1,run:a.run??0,uplift:a.uplift??0,x:a.x,y:a.y,depth:-a.bed,rode:a.rode,wanted:a.wanted??0,holding:a.phase==='down'&&!a.dragging&&!(a.speed>.02),
+  anchor:a?{phase:a.phase,stage:anchorStage(a),tight:a.fall==null?a.tight??0:1,run:a.run??0,uplift:a.uplift??0,x:a.x,y:a.y,depth:-a.bed,rode:a.rode,wanted:a.wanted??0,
+   // Rode to the depth counted from the bow roller, as a sailor reckons it.
+   scope:a.fall==null?a.rode/Math.max(.2,P.bodyPoint(s,bowPoint(c)).z-a.bed):0,holding:a.phase==='down'&&!a.dragging&&!(a.speed>.02),
    dragging:a.dragging,load:a.load,capacity:a.capacity,bottom:a.bottom,bottomName:kind?.name??'',set:a.set,line:anchorLine(s,c,a)}
    :{phase:'stowed',stage:'stowed',tight:0,run:0,uplift:0,x:s.x,y:s.y,depth:s.ground?.depth??-bedAt(s.x,s.y),rode:0,wanted:0,holding:false,dragging:false,load:0,capacity:0,bottom:'',bottomName:'',set:0,line:[]},
   release:!!g.ask?.release&&has(c,'release'),balance:g.ask?.balance===true,

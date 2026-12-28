@@ -29,6 +29,8 @@ function rough(rate){
 function level(samples,to){let power=0;for(const v of samples)power+=v*v/samples.length;const gain=to/Math.sqrt(power);for(let i=0;i<samples.length;i++)samples[i]*=gain;return samples;}
 
 function create(ctx,destination){
+ // Fetched at once, so that the first splash is already the recording.
+ for(const name of ['kaede','spil','tov'])Bank.load(ctx,name);
  const roll=Bank.dice(2707);let g=null,connected=false,quietAt=0,last=null,creakAt=0,turn=0;
  function build(){
   const sources=[],gain=(to,value=0)=>{const n=ctx.createGain();n.gain.value=value;n.connect(to);return n;};
@@ -49,8 +51,9 @@ function create(ctx,destination){
   tone('triangle',412,clank);tone('triangle',1033,clank);
   // Rubber on a wet hull: a tone that sticks and slips, never quite steady.
   const squeak=gain(output),rubber=tone('sawtooth',520,filter('bandpass',760,3.2,squeak)),wobble=gain(rubber.detune,170);tone('sine',11.3,wobble);
-  const chain2=new Bank.Bed(ctx,'kaede',output);
-  return {chain2,output,rattle,links,motor,hum,rope,ropeTone,water,waterTone,knock,knockTone,scrape,scrapeTone,sand,sandTone,body,bodyTone,clank,squeak,rubber,sources};
+  // The chain running out, the windlass heaving it in, and rope in the fairlead.
+  const chain2=new Bank.Bed(ctx,'kaede',output),spil=new Bank.Bed(ctx,'spil',output),line=new Bank.Bed(ctx,'tov',output);
+  return {chain2,spil,line,output,rattle,links,motor,hum,rope,ropeTone,water,waterTone,knock,knockTone,scrape,scrapeTone,sand,sandTone,body,bodyTone,clank,squeak,rubber,sources};
  }
  const to=(param,value,seconds,t=ctx.currentTime)=>param.setTargetAtTime(value,t,seconds);
  function hit(param,strength,rise,fall,t=ctx.currentTime){param.cancelScheduledValues(t);to(param,strength,rise,t);to(param,0,fall,t+rise*4);}
@@ -83,13 +86,21 @@ function create(ctx,destination){
   g??=build();
   if(!connected){g.output.gain.cancelScheduledValues(t);g.output.gain.setValueAtTime(0,t);g.output.connect(destination);connected=true;}
   quietAt=0;to(g.output.gain,on,.03);
-  // Chain rattles over the roller; rope only whispers through the fairlead.
-  const speed=Math.abs(now.run),size=clamp(.35+Math.cbrt(now.mass/20)*.45,.4,1);
-  const clatter=running?now.chain*size*clamp(speed/2.6,.15,1):0,real=g.chain2.here&&clatter>0;
-  g.chain2.to(clatter*1.5,clamp(.74+.15*speed,.74,1.2),running?.05:.09,t);
-  to(g.rattle.gain,clatter*(real?.12:.85),running?.05:.09);
+  // Chain rattles over the roller and rope hisses through the fairlead, each as
+  // fast as it runs. Hauled in, the chain comes a link at a time, and rope comes
+  // hand over hand on a boat with no windlass. The synthesis stands in only if
+  // the recordings never arrived.
+  const speed=Math.abs(now.run),hauled=now.run<0,size=clamp(.35+Math.cbrt(now.mass/20)*.45,.4,1);
+  const clatter=running?now.chain*size*clamp(speed/2.4,.25,1):0,hiss=running?(1-now.chain)*clamp(speed/2.4,.2,1):0;
+  g.chain2.to(hauled?0:clatter*1.5,clamp(.7+.13*speed,.7,1.15)/clamp(.8+.2*size,.8,1),running?.05:.04,t);
+  g.spil.to(hauled?clatter*1.7:0,clamp(.55+.14*speed,.6,1.2),running?.08:.04,t);
+  const pull=hauled&&!now.heavy?.35+.65*Math.abs(Math.sin(now.time*3.6)):1;
+  g.line.to(hiss*pull*(hauled?1.3:.9),clamp((hauled?.6:.75)+.13*speed,.6,1.15),running?.05:.04,t);
+  to(g.rattle.gain,g.chain2.here&&g.spil.here?0:clatter*.6,running?.05:.09);
   to(g.links.playbackRate,clamp(.35+speed*.3,.35,1.5),.1);
-  to(g.rope.gain,running?(1-now.chain)*clamp(speed/3,.1,1)*.32:0,.08);
+  to(g.rope.gain,g.line.here?0:hiss*.3,.08);
+  // Stop: the brake takes the gypsy and the chain fetches up with one clank.
+  if(same&&landed===false&&now.landed&&before.run>.5&&!now.run&&now.chain>.5){hit(g.clank.gain,.2*size,.002,.06,t);hit(g.knock.gain,1.1*size,.004,.06,t);}
   to(g.motor.gain,now.run<-.05&&now.heavy?.16:0,.1);to(g.hum.frequency,72+13*speed,.15);
   if(splash){Bank.shot(ctx,size>.75?'plask-1':'plask-2',g.output,{gain:.75*size,rate:mix(1.2,.85,size)});hit(g.water.gain,1.5*size,.012,.24,t);g.waterTone.frequency.cancelScheduledValues(t);g.waterTone.frequency.setValueAtTime(2600,t);to(g.waterTone.frequency,500,.18,t+.03);hit(g.knock.gain,.8*size,.008,.09,t);}
   if(now.out||now.tube)for(const name of ['plask-1','plask-2','plask-3'])Bank.load(ctx,name);
@@ -128,7 +139,7 @@ function create(ctx,destination){
   g.bodyTone.frequency.cancelScheduledValues(t);g.bodyTone.frequency.setValueAtTime(105/heavy**.5,t);to(g.bodyTone.frequency,52/heavy**.4,.07,t);
   hit(g.body.gain,1.5*force,.004,.11*heavy,t);hit(g.knock.gain,2.4*force,.003,.07*heavy,t);hit(g.scrape.gain,1.1*force,.005,.10,t);
  }
- function stop(){if(!g)return;for(const n of g.sources)n.stop();g.output.disconnect();g=null;connected=false;quietAt=0;last=null;}
+ function stop(){if(!g)return;g.chain2.stop();g.spil.stop();g.line.stop();for(const n of g.sources)n.stop();g.output.disconnect();g=null;connected=false;quietAt=0;last=null;}
  return {update,stop};
 }
 globalThis.TackGearAudio={create};

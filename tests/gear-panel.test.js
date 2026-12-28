@@ -256,16 +256,22 @@ test('the anchor shows and says each step, in its panel and with the panel close
   await page.keyboard.press('Escape');
   await expect(page.locator('#gearDials [data-dial=harbour]')).toHaveAccessibleName(/Anker: line ud/i);
   await expect(page.locator('#gearDials [data-dial=harbour] .dial-unit')).toHaveText('m');
+  // Y is the next press: stop, and the line is held as long as it is then.
+  await page.keyboard.press('KeyY'); await page.clock.runFor(100);
+  const held = (await read(page)).anchor.rode;
+  await page.clock.runFor(5000);
+  expect(Math.abs((await read(page)).anchor.rode - held)).toBeLessThan(.6);
   await page.keyboard.press('KeyY'); await page.clock.runFor(700);
   await expect(toast).toHaveText('Båden hales op til ankeret.');
-  // Regret it with the button: she gives line again. Then bring the anchor home.
+  // Regret it with the card: stop hauling, give line again, and then bring it home.
   await (await tool(page, 'anchor')).click(); await page.clock.runFor(300);
-  await expect(now).toHaveText('Ankeret er på bunden. Linen løber ud');
-  await page.locator('.anchor-controls').getByRole('button', { name: 'Hæv ankeret (Y)' }).click();
+  const go = page.locator('.anchor-controls .anchor-go');
+  await expect(go).toHaveText('Stop'); await go.click(); await page.clock.runFor(300);
+  await expect(go).toHaveText('Hal ind'); await go.click();
   await page.clock.runFor(40000);
   expect((await read(page)).anchor.phase).toBe('stowed');
   await expect(now).toHaveText('Ankeret er oppe');
-  await expect(page.locator('.anchor-controls').getByRole('button', { name: 'Kast ankeret (Y)' })).toBeVisible();
+  await expect(go).toHaveText('Slip anker');
 });
 
 test('a knock is told once and leaves scratches in the side; fenders are squeezed and save the paint', async ({ page }) => {
