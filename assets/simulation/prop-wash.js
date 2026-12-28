@@ -79,16 +79,32 @@ function flowFrom(s,m,e,x,y){
 }
 // The water that the other boats' streams drive past this one, felt over her
 // whole length. It reaches her with a little delay, and dies out as slowly.
+// Land and quay walls stand in a stream's way: a boat behind them feels nothing
+// of it. The same depth as the shared water's walls, looked at every 1.5 m.
+let depthAt=null;
+function open(ax,ay,bx,by){
+  depthAt??=root.SailingBoatWater?.seaDepth?.()||(()=>1);
+  const n=Math.ceil(Math.hypot(bx-ax,by-ay)/1.5);
+  for(let i=1;i<n;i++){const t=i/n;if(depthAt(ax+(bx-ax)*t,ay+(by-ay)*t)<=0)return false;}
+  return true;
+}
 function pushOn(s,others,dt){
-  const m=root.SailPhysics.configFor(s),a=root.SailPhysics.axes(s.theta);let x=0,y=0;
+  const P=root.SailPhysics,m=P.configFor(s),a=P.axes(s.theta);let x=0,y=0;
   for(const o of others){
     if(o===s||Math.hypot(o.x-s.x,o.y-s.y)>70)continue;
-    const c=root.SailPhysics.configFor(o),list=streams(o,c);
-    for(const e of list)for(const at of [-.35,0,.35]){const f=flowFrom(o,c,e,s.x+at*m.length*a.fx,s.y+at*m.length*a.fy);if(f){x+=f.x/3;y+=f.y/3;}}
+    const c=P.configFor(o),list=streams(o,c);
+    for(const e of list){
+      let from=null;
+      for(const at of [-.35,0,.35]){
+        const px=s.x+at*m.length*a.fx,py=s.y+at*m.length*a.fy,f=flowFrom(o,c,e,px,py);if(!f)continue;
+        from??=P.bodyPoint(o,{x:e.x,y:e.y,z:e.z});
+        if(open(from.x,from.y,px,py)){x+=f.x/3;y+=f.y/3;}
+      }
+    }
   }
   if(!x&&!y&&!s.waterX&&!s.waterY)return;
   const k=1-Math.exp(-dt/1.4);s.waterX=(s.waterX||0)+(x-(s.waterX||0))*k;s.waterY=(s.waterY||0)+(y-(s.waterY||0))*k;
   if(!x&&!y&&Math.hypot(s.waterX,s.waterY)<.002)s.waterX=s.waterY=0;
 }
-root.SailingPropWash={streams,flowFrom,pushOn,speedOf,WIDENS,NARROW};
+root.SailingPropWash={streams,flowFrom,pushOn,open,speedOf,WIDENS,NARROW};
 });

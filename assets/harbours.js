@@ -222,12 +222,12 @@
    mesh.frustumCulled=false;mesh.instanceMatrix.setUsage(T.DynamicDrawUsage);
   }
   const near=[],axis=new T.Vector3(),q=new T.Quaternion(),tilt=new T.Euler();
-  let time=-Infinity,lastX=Infinity,lastY=Infinity,low=null;
+  let time=-Infinity,lastX=Infinity,lastY=Infinity,low=null,level=null;
   function update(s,env){
    const simple=scene.quality==='low'||scene.cpuDetail>0;
    const moved=(s.x-lastX)**2+(s.y-lastY)**2>64;
-   if(moved||simple!==low||s.time<time){
-    low=simple;lastX=s.x;lastY=s.y;near.length=0;
+   if(moved||simple!==low||scene.quality!==level||s.time<time){
+    low=simple;level=scene.quality;lastX=s.x;lastY=s.y;near.length=0;
     for(const {group,parts,port,select} of landmarks){
      if(port.scale===1){
       // Built on the first approach, then only switched on and off. Boats and
@@ -238,6 +238,10 @@
       const add=mesh=>{group.add(mesh);return mesh;},built=parts[0]||=g.TackHarbourModel.build(T,port,scene.quality==='low'?0:scene.quality==='high'?2:1);
       if(built.trees.length)scene.plantHarbour(group,built.trees.splice(0));
       if(built.parts){built.parts.forEach(add);built.parts=null;}
+      // Close detail on High and Ultra, square by square around the player.
+      const detailed=scene.quality==='high'&&away<60;
+      if(detailed&&g.TackHarbourClose)built.near||=g.TackHarbourClose.plan(built.close());
+      built.near?.show(group,s.x,s.y,detailed);
       // The driver of the car sees what stands in his way at any quality.
       const driven=!!s.tow&&!s.tow.aboard,wanted={middle:away<(simple?70:240),small:(!simple||driven)&&away<60};
       if((driven||!simple)&&away<20&&built.streetMesh===undefined){built.streetMesh=built.streets();if(built.streetMesh)add(built.streetMesh);}

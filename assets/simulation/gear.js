@@ -178,6 +178,9 @@ function orders(s){
 
 // ---- What can be done now -------------------------------------------------
 const speedOf=s=>Math.hypot(s.vx-(s.waterX||0),s.vy-(s.waterY||0));
+// Lying to the bottom or a quay is a matter of how she moves over the ground:
+// in waves and in a current the water about her moves while she lies still.
+const overGround=s=>Math.hypot(s.vx,s.vy);
 const bowPoint=c=>({x:c.stemHead?.x??c.hullSections.at(-1)[0],y:c.stemHead?.y??c.deckY+.05,z:0});
 const depthAt=(s,c)=>{const p=root.SailPhysics.bodyPoint(s,bowPoint(c));return -bedAt(p.x,p.y);};
 // Main sheet and how far the jib is hauled to windward, in degrees.
@@ -188,7 +191,7 @@ function available(s,env,name){
  const c=config(s),g=s.gear;
  if(!has(c,name))return no('Findes ikke på denne båd');
  if(s.capsized||s.recovering)return no('Båden er kæntret');
- const speed=speedOf(s);
+ const speed=name==='anchor'||name==='berth'||name==='mooring'?overGround(s):speedOf(s);
  switch(name){
   case 'anchor':{
    if(g?.anchor)return yes();
@@ -731,12 +734,18 @@ function berthPlace(s,c,g,dock,last){
  return {x:dock.x+along*x-y*off,y:dock.y+along*y+x*off,theta:Math.atan2(y,x)};
 }
 // Why the lines cannot bring her in.
-function hindrance(s,dock,touch){
+function hindrance(s,env,dock,lines,touch){
  const w=s.wind||{},dx=dock.x-s.x,dy=dock.y-s.y,d=Math.hypot(dx,dy)||1;
  if(touch)return touch==='dock'?'Båden rører noget, før den når broen':'For lavt vand helt inde ved broen';
+ // The current that screws drive, not the swing of the water in the waves. Her
+ // own race is left out. A fifth of a m/s pushes a hull as hard as a breeze.
+ const c=env?.hullWater?.water?.currentAt(s.x,s.y,true),cx=(s.waterX||0)+(c?.x||0),cy=(s.waterY||0)+(c?.y||0);
+ // Toward where her lines go ashore: pushed far off, another jetty may be nearer.
+ const ex=lines.reduce((sum,l)=>sum+l.to.x,0)/lines.length-s.x,ey=lines.reduce((sum,l)=>sum+l.to.y,0)/lines.length-s.y;
+ if((cx*ex+cy*ey)/(Math.hypot(ex,ey)||1)<-.2)return 'Strømmen holder båden fra broen';
  return (w.vx*dx+w.vy*dy)/d<-3?'Vinden holder båden fra broen':'Linerne kan ikke trække båden helt ind';
 }
-function berthLoad(s,c,g,frame,dt,pull){
+function berthLoad(s,c,g,env,frame,dt,pull){
  const b=g.berth;if(!b)return;
  const dock=b.off==null?nearestDock(s,c):null;
  if(b.lines.some(l=>gapTo(s,l.from,l.to)>l.rest+c.length+15)){delete g.berth;return;}
@@ -767,8 +776,8 @@ function berthLoad(s,c,g,frame,dt,pull){
  // Keels and foil arms knock on a bank rather than rest on it.
  if(s.ground?.contact)b.touch={on:s.ground.dockId?'dock':'bed',left:10};
  else if(b.touch&&(b.touch.left-=dt)<=0)delete b.touch;
- b.reason=late&&dock&&!lying?hindrance(s,dock,b.touch?.on):null;
- if(dock&&b.made===LINE_ORDER.length&&b.lines.length&&(square||late&&dock.distance<.6)&&speedOf(s)<.12){
+ b.reason=late&&dock&&!lying?hindrance(s,env,dock,b.lines,b.touch?.on):null;
+ if(dock&&b.made===LINE_ORDER.length&&b.lines.length&&(square||late&&dock.distance<.6)&&overGround(s)<.12){
   b.phase='fast';b.reason=null;
   // The last slack is taken up, and she is belayed with a little play to stir
   // out from the quay: less slack the more a line leads along it.
@@ -938,7 +947,7 @@ function load(s,c,a,env,dt,other){
   out.forward+=forward;out.side+=side;out.vertical+=up;out.roll+=m.roll;out.pitch+=m.pitch;out.yaw+=m.yaw;
  };
  const pull=(point,x,y,z)=>add(point,x*a.fx+y*a.fy,x*a.rx+y*a.ry,z);
- anchorLoad(s,c,g,a,dt,pull);mooringLoad(s,c,g,a,dt,pull);berthLoad(s,c,g,a,dt,pull);
+ anchorLoad(s,c,g,a,dt,pull);mooringLoad(s,c,g,a,dt,pull);berthLoad(s,c,g,env,a,dt,pull);
  // A tube on a rope astern: its own state and forces are in tube.js.
  if(has(c,'tube')&&(g.ask?.tube||g.tube))root.SailingTube?.step(s,c,g,g.ask||{},a,dt,pull,env);
  if(g.engine){

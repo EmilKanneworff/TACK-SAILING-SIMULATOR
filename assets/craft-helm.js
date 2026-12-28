@@ -177,9 +177,12 @@
     // A pin in the bracket sets the engine; there is no trim to work, and with
     // one engine nothing turns her on the spot.
     trim:false,hide:['spin','lights'],
+    // F: everybody leans towards the bow, to help her up onto the plane.
+    lean:true,orders:(state,helm)=>({lean:!!helm.order.lean}),
     help:{eyebrow:'Gummibåd 380',title:'Håndstyr. Lille motor. Tæt på vandet.',intro:'En gummibåd på 3,76 meter med bund af aluminium og en sort 20 hk påhængsmotor, som du styrer med håndtaget på motoren. Med én om bord når den cirka 23 knob.',keys:[
       ['↑ / ↓','Drej gashåndtaget op eller ned. Hold tasten nede. Gassen bliver, hvor du slipper den, og standser i neutral.'],
       ['← / →','Båden drejer den vej. Du skubber håndstyret den modsatte vej, og hele motoren drejer med. 0 retter op.'],
+      ['F','Læn frem til og fra. Vægten rykker mod stævnen, så båden lettere kommer op at plane.'],
       ['X · N','Brems, til båden ligger stille · Neutral, så båden glider'],
       ['M','Fortøj ved en bro, eller kast los.'],
       ['T','Horn']],tips:[
@@ -249,7 +252,7 @@
     get revsNote(){return this.status.map(e=>e.textContent).join(' · ');}
     face(name){
       const on=name==='moor'?!!this.api.berthed():name==='trimAuto'?this.trim.auto:!!this.order[name];
-      return {on,key:{moor:'M',lights:'L',trimAuto:'O',cruise:'N'}[name],label:name==='moor'?on?'Kast los':'Fortøj':{lights:'Lanterner',trimAuto:'Auto-trim',cruise:'Hold gas'}[name]};
+      return {on,key:{moor:'M',lights:'L',trimAuto:'O',cruise:'N',lean:'F'}[name],label:name==='moor'?on?'Kast los':'Fortøj':{lean:'Læn frem',lights:'Lanterner',trimAuto:'Auto-trim',cruise:'Hold gas'}[name]};
     }
     actionsFor(card,c,part){return this.craft.actions[part]?.(card,c);}
     get craft(){return CRAFT[this.api.boat()]||null;}
@@ -269,6 +272,7 @@
       if(this.craft.takes?.(code,this)){this.held.add(code);return true;}
       if(LEVER[code]&&(!this.trim.shift||this.craft.trim===false))this.taps.push(LEVER[code]);
       if(this.craft.key?.(code,this))return true;
+      if(code==='KeyF'&&this.craft.lean){this.toggle('lean');return true;}
       if(code==='KeyM'){if(!this.craft.hide?.includes('moor'))this.toggle('moor');return true;}
       if(code==='KeyL'){if(!this.craft.hide?.includes('lights'))this.toggle('lights');return true;}
       if(code==='KeyO'){if(this.craft.trim!==false)this.toggle('trimAuto');return true;}

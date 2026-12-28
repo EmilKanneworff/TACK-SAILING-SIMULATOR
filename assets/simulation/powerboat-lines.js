@@ -259,6 +259,9 @@ function gummi(){
   cockpitMinX:-1.35,cockpitMaxX:1.0,cockpitHalfWidth:.40,cockpitFloorY:-.04,cockpitRadius:.10,crewX:-1.15,crewFloatVolume:.08,// He sits on the inner side of the tube and keeps his weight over the middle
   // line: half a degree of heel already pulls a light planing hull off course.
   helmSeat:{x:-1.05,y:.41,z:.10},
+  // Leaning forward (F): how far the weight of the one at the tiller and of
+  // each guest moves towards the bow, in metres.
+  lean:{helm:.35,others:.55},
   hydroNx:16,hydroNz:12,hydroNy:4,mastFloatVolume:.004,rigDragLinear:3,rigDragQuadratic:2,rigRollDamping:25,rigPitchDamping:40,rigYawDamping:20,capsizeAngle:104*D,
   // A two-cylinder four-stroke of 20 hp on a short shaft: 24 Nm at 5800 revs,
   // 2.08:1 down to a three-blade propeller of 9.25 x 10 inches.

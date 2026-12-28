@@ -25,6 +25,8 @@ const RIGS={
  // nothing to tap, no winch; the big cloth flaps low and the sheets creak.
  longship:{rig:.25,halyard:0,pitch:.78,flap:1.1,strain:.8,pawl:0}
 };
+// Motor boats have no stays to whistle in, and their wind is a deep buffeting.
+const MOTOR=['rib','gummi','jetski','mahogni','speedboat','minijet'];
 const FLAPS=['dug-1','dug-2','dug-3','dug-4','dug-5'],CRACKS=['smaeld-1','smaeld-2'];
 // A wire or a shackle against a hollow mast, worked out from the notes such
 // masts have in a harbour: about 560 and 1420 Hz.
@@ -114,12 +116,12 @@ function create(ctx,out,{noise,breeze=out}){
    const dt=clamp(t-at,0,.2);at=t;const aws=number(s.wind?.aws),r=RIGS[s.boatId],rig=s.rig,phase=number(rig?.flutterPhase);
    if(boat!==s.boatId){boat=s.boatId;main=sail(0);top=sail(0);jib=sail(1.9);light=sail(.7);sheet=s.sheet;teeth=0;gybe=9;strain=9;}
    const slow=calls++%4===0||boat!==heard;heard=boat;
-   if(slow){k.air.to(.25*Math.pow(clamp(aws/13,0,1.7),1.25),.18,t);k.tone.to(300+24*aws,.3,t);
-   const pace=clamp(.86+.018*aws,.86,1.16);
-   wind.to(.62*smooth(2.5,16,aws),pace,.25,t);
+   if(slow){const open=MOTOR.includes(s.boatId);k.air.to((open?.17:.25)*Math.pow(clamp(aws/13,0,1.7),1.25),.18,t);k.tone.to(open?260+8*aws:300+24*aws,.3,t);
+   const pace=open?.72:clamp(.86+.018*aws,.86,1.16);
+   wind.to((open?.4:.62)*smooth(2.5,16,aws),pace,.25,t);
    // Air that tears off a wire sings, and the note is the speed of the wind over
    // the thickness of the wire. A gust is heard before it is felt.
-   const wires=r?.rig??.35,time=number(s.time),hum=smooth(7,19,aws);
+   const wires=open?0:r?.rig??.35,time=number(s.time),hum=smooth(7,19,aws);
    for(let i=0;i<2;i++){const wander=1+.030*Math.sin(time*(.83+.37*i))+.022*Math.sin(time*(2.11+.6*i)+i);k.note[i].to((i?38:25)*aws*wander,.10,t);k.howl[i].to((i?.62:1)*1.5*wires*hum*(.72+.28*Math.sin(time*(.47+.23*i)+2*i)),.15,t);}
    stays.to(r&&rig?.34*r.rig*smooth(8,18,aws):0,clamp(.78+.02*aws,.84,1.16),.3,t);}
    if(!r||!rig){k.flap.to(0,.05,t);k.taut.to(0,.05,t);cloth.to(0,1,.1,t);sheet=s.sheet;return;}
