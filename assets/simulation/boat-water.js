@@ -80,6 +80,8 @@ const CURRENT_CELL=2,CURRENT_SECONDS=7;
  * to what ship wake measurements give (Kriebel and Seelig 2005: about .2 m at
  * 6 knots and .4 m at 8.5). Her big slow screw leaves eddies that live three
  * times as long as an outboard's. All four are for tuning. */
+// The ferry's full, round bilge spreads her pressure further still, m.
+const FERRY_ROUND=.3;
 const FERRY_CELL=1,FERRY_SHARE=.7,FERRY_CURRENT_SECONDS=20,FERRY_LEAD=16;
 /* What the flow round a hull does to the surface beside it, which the field's
  * pressure patch cannot show: the water stops and climbs at the stem and stern
@@ -352,8 +354,10 @@ class BoatWater{
   if(x1<0)return;
   // What a deep hull does under water reaches the surface spread out and weak in
   // its short lengths (Michell: e^-kz). So a draught of T spreads the pressure
-  // over about .6 T, which leaves a skiff sharp and softens a deep ship.
-  const spread=.6*volume/(.6*length*wide*hulls.length),exact=Math.min(12,2*(spread/dx)**2);
+  // over about .6 T, which leaves a skiff sharp and softens a deep ship. The
+  // ferry's full, round body spreads it further, and below her hull speed she
+  // presses less, for her waves then are low and round.
+  const spread=.6*volume/(.6*length*wide*hulls.length)+(ferry?FERRY_ROUND:0),exact=Math.min(12,2*(spread/dx)**2);
   // On the ferry's coarse cells a whole pass more or less would outweigh what
   // a load adds, so hers go in shares.
   const passes=ferry?Math.ceil(exact):Math.round(exact);
@@ -575,7 +579,7 @@ class BoatWater{
  const froude=way/Math.sqrt(G*Math.cbrt(weight));
   const small=m.kind==='motor'&&weight<15?TUNE.wake*(1+(TUNE.slow-1)*smooth(.2,.5,froude)*(1-smooth(.9,1.3,froude))):1;
   const ferry=m.id==='ferry';
-  return {ferry,vx:(state.vx||0)-(state.waterX||0),vy:(state.vy||0)-(state.waterY||0),gain:ferry?FERRY_SHARE:gain*small,tracked:m.kind!=='motor',x:state.x,y:state.y,theta:state.theta,length:m.referenceWaterline??m.length*.91,beam:m.hullBeam??m.beam,offsets:m.hullOffsets,transom:!!m.vee&&!m.sailboard,
+  return {ferry,vx:(state.vx||0)-(state.waterX||0),vy:(state.vy||0)-(state.waterY||0),gain:ferry?FERRY_SHARE*(.5+.5*smooth(.18,.38,way/Math.sqrt(G*(m.referenceWaterline??m.length*.91)))):gain*small,tracked:m.kind!=='motor',x:state.x,y:state.y,theta:state.theta,length:m.referenceWaterline??m.length*.91,beam:m.hullBeam??m.beam,offsets:m.hullOffsets,transom:!!m.vee&&!m.sailboard,
    // What planing lift carries is not displaced, but the hull still presses the
    // water down with it: most of that weight stays on the surface, further aft.
    volume:clamp(volume+lift*weight*.7,0,weight*1.7),trim:clamp(centre/m.length-.12*lift,-.2,.2)};
