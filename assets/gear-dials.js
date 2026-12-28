@@ -101,16 +101,19 @@
         this.held('horn','Horn','T','KeyT','horn',{spare:true,about:'Horn. Hold nede'}),...this.atHand(),this.details()];
     }
     // The engines' trim, on the right with the rest (the owner asked for this on
-    // 27 December): in and out while held, the angle on the second, and auto.
+    // 27 December): down and up while held, one press all the way, and auto. The
+    // owner chose buttons with their keys on them; trim-gauge.js shows the rest.
     trim(craft){
-      const Trim=global.TackTrim,now=()=>Trim.now,jet=craft.trim?.kind==='jet',range={in:-6,out:14,...craft.trim},deg=c=>(c.s.motor?.trim||0)/Trim.DEG;
+      const Trim=global.TackTrim,Gauge=global.TackTrimGauge,now=()=>Trim.now,jet=craft.trim?.kind==='jet',range={in:-6,out:14,...craft.trim},motor=c=>c.s.motor||{trim:0},deg=c=>motor(c).trim/Trim.DEG;
       if(craft.trim===false||!Trim)return [];
-      const base=[
-        {id:'trimIn',name:jet?'Trim ned':'Trim ind',key:'⇧↓',icon:'trimIn',wire:b=>Trim.hold(b,-1),about:(jet?'Dysen peger ned. Stævnen bliver nede':'Trim ind. Stævnen kommer ned. Til start og skarpe sving')+'. Hold nede',read:()=>({on:now().button<0||now().run<0})},
-        {id:'trimOut',name:jet?'Trim op':'Trim ud',key:'⇧↑',icon:'trimOut',wire:b=>Trim.hold(b,1),about:(jet?'Dysen peger op. Stævnen løfter sig':'Trim ud. Stævnen løfter sig, og farten stiger')+'. Hold nede',read:c=>{
-          const d=deg(c),up=d>range.out+.5;return {on:now().button>0||now().run>0,figure:up?'Op':Trim.text(d),value:Math.max(0,Math.min(1,(d-range.in)/(range.out-range.in))),hint:d>(range.air??9.5)&&!up,text:up?'Vippet op':Trim.text(d)};}},
-        {id:'trimAuto',name:'Auto-trim',key:'O',icon:'trimAuto',press:()=>this.helm.toggle('trimAuto'),read:()=>{const on=!!now().auto;return {on,value:+on,text:on?(jet?'Dysen':'Motorerne')+' finder selv vinklen':'Du trimmer selv'};}}];
-      return global.TackTrimUI?global.TackTrimUI.dials(this,craft,base):base;
+      Gauge.fit(range,jet);
+      return [
+        {id:'trimIn',name:'Ned',key:'−',icon:'trimIn',wire:b=>Trim.hold(b,-1),about:(jet?'Trim dysen ned. Stævnen bliver nede':'Trim ned. Stævnen kommer ned. Til start og skarpe sving')+'. Hold nede',read:()=>({on:now().button<0||now().run<0})},
+        {id:'trimOut',name:'Op',key:'+',icon:'trimOut',wire:b=>Trim.hold(b,1),about:(jet?'Trim dysen op. Stævnen løfter sig':'Trim op. Stævnen løfter sig, og farten stiger')+'. Hold nede',read:c=>{
+          const d=deg(c),up=Gauge.lifted(motor(c));return {on:now().button>0||now().run>0,figure:up?'Op':Trim.text(d),value:Math.max(0,Math.min(1,(d-range.in)/(range.out-range.in))),hint:d>(range.air??9.5)&&!up,text:up?'Vippet op':Trim.text(d)};}},
+        {id:'trimLift',name:jet?'Helt op':'Vip',key:'U',icon:'trimOut',press:()=>{const m=this.panel.api.state().motor;now().travel(Gauge.lifted(m)||now().run>0?-1:1);},read:c=>{
+          const up=Gauge.lifted(motor(c));return {on:up||now().run>0,busy:!!now().run,figure:up?'Oppe':'',value:+up,text:Gauge.why(motor(c))||(jet?'Trim dysen helt op med U og helt ned med J':'Vip motorerne helt op af vandet med U og ned med J')};}},
+        {id:'trimAuto',name:'Auto',key:'O',icon:'trimAuto',press:()=>this.helm.toggle('trimAuto'),read:()=>{const on=!!now().auto;return {on,value:+on,text:on?(jet?'Dysen':'Motorerne')+' finder selv vinklen':'Du trimmer selv'};}}];
     }
     craft(){
       const {helm}=this,{craft}=helm,hides=name=>craft.hide?.includes(name),lean=!!craft.side,[port,starboard]=craft.side||[['Drej','Motorerne trækker hver sin vej, så båden drejer på stedet mod bagbord'],['Drej','Motorerne trækker hver sin vej, så båden drejer på stedet mod styrbord']];
