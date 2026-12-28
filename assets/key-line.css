@@ -26,3 +26,5 @@ body:not(.dock-slim) :is(.key-line,.key-pop),.clear-view :is(.key-line,.key-pop)
 /* Sheet look 2: the two sail buttons say which sail they are. */
 .sheet-names .sheet-sails button{width:auto;height:auto;display:inline-flex;align-items:center;gap:5px;padding:4px 9px}
 .sheet-names .sheet-sails button::after{content:attr(data-name);font-size:12px}
+/* The pickup's bar has its own keys, and the line would lie on its buttons. */
+body:has(#launchPanel:not([hidden],.aboard)) .key-line{display:none}
