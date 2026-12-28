@@ -411,7 +411,8 @@ test('the people on the quays are drawn with the small things of the harbour, an
       const small = shown.find(o => o.name === 'Udstyr, kviste og biler');
       // A jacket stands about 1.2 m over the deck of the quay where the first of them is placed.
       const at = ([x, y]) => { if (!small) return 0; const p = small.geometry.attributes.position; let n = 0; for (let i = 0; i < p.count; i++) if (Math.hypot(p.getX(i) - port.cx - x, p.getZ(i) + port.cy + y) < .45 && p.getY(i) > 1.6 && p.getY(i) < 3.4) n++; return n; };
-      out[quality] = { meshes: shown.length, there: people.map(at) };
+      const squares = shown.filter(o => o.name === 'Nærdetaljer').length;
+      out[quality] = { meshes: shown.length - squares, squares, there: people.map(at) };
     }
     return out;
   });
@@ -421,6 +422,9 @@ test('the people on the quays are drawn with the small things of the harbour, an
     // Trees, ground, streets, buildings, moored boats and one mesh with everything small.
     expect(seen[level].meshes).toBe(6);
   }
+  // Only High adds the close detail, square by square.
+  expect(seen.balanced.squares).toBe(0);
+  expect(seen.high.squares).toBeGreaterThan(0);
   expect(errors).toEqual([]);
 });
 
@@ -519,4 +523,31 @@ test('the frame limit holds, the meter is optional, and Auto starts where it end
   await expect(page.locator('#performanceMeter')).toBeHidden();
   const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('fri-vind.settings.v3')).personal);
   expect(saved).toMatchObject({ fpsLimit: 0, meter: false });
+});
+
+test('the small things on the crew and the ferry are drawn on High and left off on Low', async ({ page }) => {
+  const errors = [];
+  page.on('pageerror', error => errors.push(error.message));
+  await page.goto(game);
+  await page.waitForFunction(() => window.SAILING_GAME);
+  const seen = await page.evaluate(() => {
+    window.requestAnimationFrame = () => 0;
+    const { scene, env } = SAILING_GAME, out = {};
+    for (const boatId of ['dinghy', 'ferry']) {
+      const s = SailPhysics.createState({ boatId, x: 4, y: -150 }, env);
+      scene.buildBoat(boatId);
+      for (const quality of ['high', 'low', 'high']) {
+        for (let i = 0; i < 4; i++) { s.time += 1 / 30; scene.update(s, env, { marks: [] }, 1 / 30, { quality, cameraMode: 0, windArrows: false }); }
+        let crew = 0, ferry = 0;
+        scene.scene.traverse(o => { if (o.visible && o.name.startsWith('crew-close')) crew += o.count; if (o.visible && o.name === 'ferry-close') ferry++; });
+        (out[boatId] ||= []).push({ crew, ferry });
+      }
+    }
+    return out;
+  });
+  expect(seen.dinghy[0].crew, JSON.stringify(seen)).toBeGreaterThan(10);
+  expect(seen.dinghy[1]).toEqual({ crew: 0, ferry: 0 });
+  expect(seen.dinghy[2].crew).toBe(seen.dinghy[0].crew);
+  expect(seen.ferry.map(v => v.ferry)).toEqual([1, 0, 1]);
+  expect(errors).toEqual([]);
 });
