@@ -59,7 +59,9 @@
       this.close();this.dock.close();this.panel.card.reveal(false);if(!$('telemetryPanel').hidden)$('telemetryClose').click();
       // With the instruments hidden a menu would open where nobody sees it.
       if(document.body.classList.contains('clear-view'))$('viewButton').click();
-      this.was=this.stage();this.toStage(0);
+      // With the keys on the narrow dock the menu is read there, and the dock stays narrow.
+      this.was=this.stage();this.inLine=this.was===1&&!TOUCH.matches&&document.body.classList.contains('key-slim-line');
+      if(!this.inLine)this.toStage(0);
       // The game looks for this button by its name, also while its dial is away.
       this.shelf.append($('telemetryToggle'));
       this.kind=kind;this.read(c);this.say('');
@@ -102,7 +104,7 @@
     }
     after(){this.panel.api.wake();this.panel.update();this.kind?.after?.();}
     // An answer to a press stands for a while. Then the note is the boat's own again.
-    say(text,seconds=6){this.answer=text;this.until=performance.now()+1000*seconds;this.speak();}
+    say(text,seconds=6){if(text&&this.inLine)this.panel.api.toast(text,seconds);this.answer=text;this.until=performance.now()+1000*seconds;this.speak();}
     speak(){const {setText}=this.panel.api;if(performance.now()>this.until)this.answer='';setText(this.note,this.answer||this.said);}
     view(id){return this.dials.views.find(v=>v.item.point===id);}
     draw(c){if(!this.kind)return;this.speak();this.picture?.draw(c);}
@@ -129,7 +131,7 @@
   const wrap=(proto,name,before,after)=>{const own=proto[name];proto[name]=function(...args){before?.(this,args);const result=own.apply(this,args);after?.(this,args);return result;};};
   wrap(Dock.prototype,'update',(dock,[c])=>{
     menu||=new Menu(dock);if(menu.boat!==c.model.id){menu.boat=c.model.id;menu.close();}
-    if(menu.shown&&menu.stage()){menu.was=0;menu.close();}
+    if(menu.shown&&menu.stage()>(menu.inLine?1:0)){menu.was=0;menu.close();}
     if(menu.shown&&(!menu.panel.api.ready()||!$('telemetryPanel').hidden))menu.close();
   },(dock,[c])=>menu.draw(c));
   wrap(Dock.prototype,'open',()=>menu?.close());

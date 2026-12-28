@@ -56,3 +56,18 @@ test('her two sails lie quietly close-hauled', () => {
   assert.ok(front / n < 1, `jib ${(front / n).toFixed(2)} m/s`);
   console.log(`quiet: main ${(main / n).toFixed(2)} m/s, jib ${(front / n).toFixed(2)} m/s`);
 });
+
+// Each sail is stepped every fourth picture. Drawn only then, it moved in jerks.
+test('her sails move in every picture, not only when they are stepped', () => {
+  for (const which of ['main', 'jib']) {
+    let last = null, still = 0, moved = 0;
+    sailDrawn(launch(150), -150, 12, undefined, (i, net) => {
+      if (i < 2 * 60) return;
+      const t = which === 'jib' ? net.jib : net, part = t.part ?? 1;
+      const node = 5 * K.WIDE + K.COLS, at = [0, 1, 2].map(a => { const q = a * K.NODES + node, now = [t.x, t.y, t.z][a][node]; return t.was[q] + (now - t.was[q]) * part; });
+      if (last) { const d = Math.hypot(...at.map((v, a) => v - last[a])); if (d > 1e-4) moved++; else still++; }
+      last = at;
+    });
+    assert.ok(still < .2 * (still + moved), `${which}: still in ${still} of ${still + moved} pictures`);
+  }
+});

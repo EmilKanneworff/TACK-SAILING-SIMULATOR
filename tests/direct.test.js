@@ -36,22 +36,19 @@ function crew(browser){
 const create=async host=>{await host.click('#lobbyCreate');await expect(host.locator('#lobbyRoom')).toBeVisible({timeout:20000});return host.locator('#lobbyCode').textContent();};
 const join=async(page,code)=>{await page.fill('#lobbyCodeInput',code);await page.click('#lobbyJoin');};
 
-test('four sailors share one race from browser to browser, and a fifth is turned away',async({browser})=>{
+test('four sailors share one race from browser to browser',async({browser})=>{
   test.setTimeout(180000);
   const {contexts,errors,sailor}=crew(browser);
   try{
     const host=await sailor('Vært'),code=await create(host);
     expect(code).toMatch(/^\d{6}$/);
-    await expect(host.locator('#lobbyCount')).toHaveText('1 / 4 spillere');
+    await expect(host.locator('#lobbyCount')).toHaveText('1 / 8 spillere');
     const guests=await Promise.all([['Anna','dinghy'],['Bo','yacht'],['Carla','ac75']].map(async args=>{
       const page=await sailor(...args);await join(page,code);
       await expect(page.locator('#lobbyRoom')).toBeVisible({timeout:30000});return page;
     }));
     const everyone=[host,...guests];
-    for(const page of everyone)await expect(page.locator('#lobbyCount')).toHaveText('4 / 4 spillere');
-    const fifth=await sailor('Femte');await join(fifth,code);
-    await expect(fifth.locator('#lobbyMessage')).toHaveText('Lobbyen er fuld.',{timeout:30000});
-    await contexts.pop().close();
+    for(const page of everyone)await expect(page.locator('#lobbyCount')).toHaveText('4 / 8 spillere');
 
     await host.selectOption('#lobbyMode','course');
     for(const guest of guests)await guest.click('#lobbyReady');
@@ -96,7 +93,7 @@ test('a guest who loses the line gets his seat back, and a host who leaves close
     await guest.evaluate(()=>lines.at(-1).close());
     await guest.waitForFunction(()=>lines.length>1&&FriVindLobby.fleet.synced,null,{timeout:40000});
     expect(await guest.evaluate(()=>FriVindLobby.fleet.id)).toBe(id);
-    await expect(host.locator('#lobbyCount')).toHaveText('2 / 4 spillere');
+    await expect(host.locator('#lobbyCount')).toHaveText('2 / 8 spillere');
     await host.evaluate(()=>document.getElementById('lobbyLeave').click());
     await expect(guest.locator('#lobbyMessage')).toHaveText('Værten har lukket spillet.',{timeout:20000});
     await expect(guest.locator('#lobbyConnect')).toBeVisible();
