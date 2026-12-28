@@ -185,7 +185,7 @@ class Field{
   this.lift=new Float32Array(n);this.lifted=null;
   this.live=null;this.pressed=null;this.max=0;
  }
- clear(){for(const a of [this.eta,this.old,this.next,this.press,this.total,this.u,this.v,this.lift])a.fill(0);this.live=this.pressed=this.lifted=null;this.max=0;}
+ clear(){for(const a of [this.eta,this.old,this.next,this.press,this.total,this.u,this.v,this.lift])a.fill(0);this.live=this.pressed=this.lifted=this.fed=null;this.max=0;}
  shift(cx,cy){
   const n=this.size;
   for(const a of [this.eta,this.old,this.press,this.u,this.v,this.lift])slide(a,n,cx,cy);
@@ -201,7 +201,7 @@ class Field{
    const b=[Math.max(0,box[0]-cx),Math.max(0,box[1]-cy),Math.min(n-1,box[2]-cx),Math.min(n-1,box[3]-cy)];
    return b[0]<=b[2]&&b[1]<=b[3]?b:null;
   };
-  this.live=move(this.live);this.pressed=move(this.pressed);this.lifted=move(this.lifted);
+  this.live=move(this.live);this.pressed=move(this.pressed);this.lifted=move(this.lifted);this.fed=move(this.fed);
  }
 }
 
@@ -394,6 +394,9 @@ class BoatWater{
   for(let j=y0;j<=y1;j++){const a=j*n+x0,b=j*n+x1+1;old.set(eta.subarray(a,b),a);eta.set(next.subarray(a,b),a);}
   f.max=max;
   f.live=ax1<0?null:[ax0,ay0,ax1,ay1];
+  // Water just handed over comes in small shares: it must stay reckoned while it
+  // gathers, or a small boat's waves would be dropped share by share.
+  if(f.fed){f.live=grow(f.live,...f.fed);f.fed=null;}
   if(!f.live){eta.fill(0);old.fill(0);u.fill(0);v.fill(0);}
   if(f.lifted)f.live=grow(f.live,...f.lifted);
  }
@@ -607,7 +610,7 @@ class BoatWater{
     if(i<x0)x0=i;if(i>x1)x1=i;if(j<y0)y0=j;if(j>y1)y1=j;
    }
   }
-  if(x1>=0)to.live=grow(to.live,x0,y0,x1,y1);
+  if(x1>=0){to.live=grow(to.live,x0,y0,x1,y1);to.fed=[x0,y0,x1,y1];}
  }
  // Waves that overtake her as she slows stand no higher under her than a wave
  // can before it breaks.
