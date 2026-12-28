@@ -38,7 +38,7 @@
   class Effects{
     constructor(scene){
       const T=this.T=scene.T;this.parent=scene.scene;this.count=scene.isRemoteActor?110:340;
-      this.water=new Pool(this.count);this.smoke=new Pool(scene.isRemoteActor?24:90);
+      this.water=new Pool(this.count);this.smoke=new Pool(scene.isRemoteActor?90:360);
       this.due={smoke:0};this.turn=0;
       const n=this.count,g=this.sheet=new T.BufferGeometry(),uv=[],index=[];
       for(let i=0;i<n;i++){uv.push(0,0,.5,0,.5,1,0,1);const k=i*4;index.push(k,k+1,k+2,k,k+2,k+3);}
@@ -63,16 +63,16 @@
         // The race itself is counted in prop-race.js. Where there is no foam map to
         // draw it in, each dome that wells up is a flat disc of foam here.
         if(scene.race)scene.race.born=scene.foamMap?.covers(scene)?null:d=>this.water.add({run:0,boil:true,swell:.8,spin:this.random()*6.283,x:d.x,y:d.y,vx:d.vx,vy:d.vy,drag:.3,size:1.25*d.R,life:7+4*this.random(),strength:.35+.6*d.white,ox:s.waterX||0,oy:s.waterY||0});
-        // Diesel: a thin grey haze when steady, dark smoke when the engine
-        // is asked for more than the turbo can follow, or reversed.
+        // An old ferry's diesel: sooty smoke all the while, and thick and black
+        // when the engine is asked for more than the turbo can follow, or reversed.
         const change=clamp(Math.abs((m.throttle||0)-shaft)*1.5,0,1)*(Math.abs(m.throttle||0)>Math.abs(shaft)||(m.throttle||0)*shaft<0?1:.15);
         this.labour=(this.labour||0)+(change-(this.labour||0))*(1-Math.exp(-dt/.45));
         // Under load it comes in puffs, not as an even ribbon.
         const puff=1+this.labour*1.4*Math.sin(s.time*7.5)*Math.sin(s.time*3.1+1);
-        this.due.smoke+=dt*detail*(2.2+5*Math.abs(shaft)+17*this.labour*puff);
+        this.due.smoke+=dt*detail*(24+22*Math.abs(shaft)+34*this.labour*puff);
         while(this.due.smoke>1){this.due.smoke--;
           const at=scene.P.bodyPoint(s,{x:-2.22,y:4.56,z:-1.42}),a=scene.P.axes(s.theta),k=this.labour;
-          this.smoke.add({x:at.x,y:at.y,h:at.z,vx:s.vx-a.fx*(1.2+1.5*k)+(Math.random()-.5)*.9*k,vy:s.vy-a.fy*(1.2+1.5*k)+(Math.random()-.5)*.9*k,vh:1.1+1.6*k,size:(.17+.24*k)*(.75+.6*Math.random()),life:1.7+2.6*k,strength:(.10+.10*Math.abs(shaft)+.55*k)*(.6+.6*Math.random()),shade:mix(.52,.10,k)});
+          this.smoke.add({x:at.x,y:at.y,h:at.z,vx:s.vx-a.fx*(1.2+1.5*k)+(Math.random()-.5)*(.5+.9*k),vy:s.vy-a.fy*(1.2+1.5*k)+(Math.random()-.5)*(.5+.9*k),vh:(1.1+1.6*k)*(.85+.3*Math.random()),size:(.42+.3*k)*(.75+.6*Math.random()),life:2.8+2.4*k,strength:Math.min(1,(.5+.22*Math.abs(shaft)+.6*k)*(.7+.6*Math.random())),shade:mix(.10,.025,k)});
         }
       }
       this.drawWater(scene,s,dt,env);this.drawSmoke(scene,s,dt);
@@ -109,7 +109,7 @@
         if(!(q.life>0))continue;q.age+=dt;if(q.age>=q.life){q.life=0;continue;}
         q.vx+=((wind.vx||0)-q.vx)*follow;q.vy+=((wind.vy||0)-q.vy)*follow;q.vh*=Math.exp(-dt/1.6);
         q.x+=q.vx*dt;q.y+=q.vy*dt;q.h+=q.vh*dt;const t=q.age/q.life;
-        p[n*3]=q.x;p[n*3+1]=q.h;p[n*3+2]=-q.y;c[n*3]=q.size+2.1*t;c[n*3+1]=q.strength*Math.min(1,q.age*9)*(1-t)**1.5;c[n*3+2]=mix(q.shade,.45,t*.5);n++;
+        p[n*3]=q.x;p[n*3+1]=q.h;p[n*3+2]=-q.y;c[n*3]=q.size+2.7*t;c[n*3+1]=q.strength*Math.min(1,q.age*9)*(1-t)**1.5;c[n*3+2]=mix(q.shade,.30,t*.5);n++;
       }
       this.cloud.setDrawRange(0,n);this.smokeMesh.visible=n>0;
       if(n){this.smokePosition.needsUpdate=this.smokeLook.needsUpdate=true;const r=scene.renderer;if(r)this.smokeMesh.material.uniforms.pixels.value=r.domElement.height*.5;}
