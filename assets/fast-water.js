@@ -95,7 +95,9 @@
           if(fresh>.05){const far=fresh*Math.abs(blow.vx),low=L.tube?mix(.4+.22*Math.abs(blow.vx),blow.vh,smooth(2,4,blow.into)):.6+.34*Math.abs(blow.vx);if(far>held.out)Object.assign(held,{burst:fresh,out:far,up:fresh*Math.min(blow.vh,low)});}
           // On a shallow V the water runs out under the planks and leaves at the chine.
           // The tube of a RIB lies above it and sends a burst out from its own side.
-          const wet=this.look.chine?1:Math.min(1,deep/Math.max(.05,c-k)*1.4),rim=w*wet+.03,z=side*(L.tube?mix(rim,Math.max(rim,scene.halfBeamAt(x)),smooth(.1,.5,held.burst)):rim),at=P.bodyPoint(s,{x,y:mix(k,c,wet),z}),level=P.waveHeightAt(at.x,at.y,s.time,env);
+          // The tubes of a small inflatable lie in the water along the whole floor, so all
+          // that leaves her leaves from outside them.
+          const wet=this.look.chine?1:Math.min(1,deep/Math.max(.05,c-k)*1.4),rim=w*wet+.03,z=side*(L.tube?.openAft?Math.max(rim,scene.halfBeamAt(x))+.02:L.tube?mix(rim,Math.max(rim,scene.halfBeamAt(x)),smooth(.1,.5,held.burst)):rim),at=P.bodyPoint(s,{x,y:mix(k,c,wet),z}),level=P.waveHeightAt(at.x,at.y,s.time,env);
           const burst=held.burst,push=Math.max((.12+.115*V)*share*(.35+.65*lead)*(this.look.throw||1),held.out),rise=(.35+.062*V)*share*(.30+.70*lead)*(this.look.climb||1);
           out[n].push({x:at.x,y:at.y,h:Math.max(level,at.z)+.02,vx:s.vx*.16+a.rx*side*push,vy:s.vy*.16+a.ry*side*push,vh:Math.max(rise,held.up),jump:held.up,ax:wind.vx*.1,ay:wind.vy*.1,
             u:come*.9+x*.4,v:x*.9+side*4,strength:clamp(smooth(3.5,11,V)*(this.look.chine?1.15*smooth(.38,.80,lead):.30+.75*lead)*share+burst,0,1),burst,far:held.out*.8,torn:1.7*burst,open:true});

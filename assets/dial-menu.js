@@ -57,6 +57,8 @@
     open(kind){
       if(!this.panel.api.ready())return;const c=this.panel.context();if(c.model.kind==='motor')return;
       this.close();this.dock.close();this.panel.card.reveal(false);if(!$('telemetryPanel').hidden)$('telemetryClose').click();
+      // With the instruments hidden a menu would open where nobody sees it.
+      if(document.body.classList.contains('clear-view'))$('viewButton').click();
       this.was=this.stage();this.toStage(0);
       // The game looks for this button by its name, also while its dial is away.
       this.shelf.append($('telemetryToggle'));

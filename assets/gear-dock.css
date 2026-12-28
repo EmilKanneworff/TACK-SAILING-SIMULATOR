@@ -68,7 +68,7 @@
 .part-tip small{color:#b9d2d2;font-size:12px}
 .part-tip kbd{padding:1px 6px;border:1px solid #ffffff44;border-radius:5px;font:inherit;font-size:12px}
 #sea.on-part{cursor:pointer}
-.clear-view :is(.gear-fold,.part-tip){display:none}
+.clear-view .part-tip{display:none}
 
 /* Large screens: the menu shows pictures only, and the dock takes the width. */
 @media(min-width:1001px),(pointer:fine) and (min-width:851px){
