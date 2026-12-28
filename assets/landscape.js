@@ -170,8 +170,10 @@ class Landscape{
     const {T}=this.scene,material=new T.MeshLambertMaterial({color:'#4c6032'});
     material.onBeforeCompile=shader=>{
       haze(shader);
+      // Trial (?grafik=skov): leaves in the wall of a wood that is near.
+      shader.uniforms.woodFine=this.fineWood||=({value:0});
       shader.vertexShader='attribute float rise;varying float vRise;varying vec3 inWood;\n'+shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nvRise=rise;inWood=position;');
-      shader.fragmentShader=`varying float vRise;varying vec3 inWood;
+      shader.fragmentShader=`varying float vRise;varying vec3 inWood;uniform float woodFine;
         ${g.SailingGraphics.leafNoise}
         `+shader.fragmentShader.replace('#include <color_fragment>',`#include <color_fragment>
         // Boughs in light and shade, and the outline frayed by leaves. Each part of the wood has a green of its own.
@@ -180,7 +182,17 @@ class Landscape{
         if(abs(dot(normalize(vNormal),normalize(vViewPosition)))<(.02+.20*(.6*leaf+.4*bough-.30))*step(.3,vRise))discard;
         float tint=sin(inWood.x*.055+1.4*sin(inWood.z*.043))*.5+.5;
         diffuseColor.rgb*=mix(vec3(.80,.90,.86),vec3(1.12,1.06,.86),tint);
-        diffuseColor.rgb*=(.52+.62*bough+.42*(leaf-.12))*mix(.34,1.22,smoothstep(.05,1.15,vRise));`);
+        diffuseColor.rgb*=(.52+.62*bough+.42*(leaf-.12))*mix(.34,1.22,smoothstep(.05,1.15,vRise));
+        float close=woodFine*(1.-smoothstep(120.,340.,reach));
+        if(close>.01){
+          // Clumps of leaves a metre or two across, lit from above, with dark holes
+          // between them, and a ragged edge against what is behind.
+          float clump=leafNoise(inWood*1.15+3.),spray=leafNoise(inWood*4.6+11.),above=leafNoise((inWood+vec3(0.,.45,0.))*1.15+3.);
+          float edge=abs(dot(normalize(vNormal),normalize(vViewPosition)));
+          if(edge<close*(.50*spray+.24*clump-.22)*step(.3,vRise))discard;
+          float relief=clamp(.5+2.4*(clump-above),0.,1.);
+          diffuseColor.rgb*=mix(1.,(.45+1.1*relief)*(.55+.9*spray)*mix(.55,1.,smoothstep(.22,.55,clump)),close);
+        }`);
     };
     return material;
   }

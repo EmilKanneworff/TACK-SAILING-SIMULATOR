@@ -61,15 +61,19 @@ class SailingUltra{
     crowns.userData.trees=crowns.count;this.plain.push(crowns);
     if(this.on)crowns.count=0;
   }
-  set(on){
-    if(on===this.on)return;
+  // `trial` lets High try parts of this: leafy trees, and sharper shadows with
+  // ground textures further out.
+  set(ultra,{trees=false,sharp=false}={}){
+    const on=ultra||trees;
+    this.scene.surfaceAssets.reach.value=ultra?2600:sharp?900:260;
+    const shadow=this.scene.sun.shadow,size=ultra?3072:sharp?2048:1024;
+    if(shadow.mapSize.x!==size){shadow.mapSize.set(size,size);shadow.map?.dispose();shadow.map=null;}
+    this.most=ultra?[MOST_NEAR,MOST_FAR,NEAR]:[110,MOST_FAR,120];
+    if(on===this.on){this.eye=null;return;}
     this.on=on;this.eye=null;
     if(on)this.build();
     if(this.near)this.near.visible=this.far.visible=on;
-    this.scene.surfaceAssets.reach.value=on?2600:260;
     for(const crowns of this.plain)crowns.count=on?0:crowns.userData.trees;
-    const shadow=this.scene.sun.shadow,size=on?3072:1024;
-    if(shadow.mapSize.x!==size){shadow.mapSize.set(size,size);shadow.map?.dispose();shadow.map=null;}
   }
   build(){
     if(this.near)return;
@@ -110,7 +114,7 @@ class SailingUltra{
     places.sort((a,b)=>a[0]-b[0]);
     this.near.count=this.far.count=0;
     for(const [d,tree] of places){
-      const mesh=d<NEAR&&this.near.count<MOST_NEAR?this.near:this.far.count<MOST_FAR?this.far:null;
+      const [mostNear,mostFar,nearTo]=this.most,mesh=d<nearTo&&this.near.count<mostNear?this.near:this.far.count<mostFar?this.far:null;
       if(!mesh)break;
       const i=mesh.count++,s=tree.seed;
       at.set(tree.x,tree.y,tree.z);turn.setFromAxisAngle(up,s*6.28);
