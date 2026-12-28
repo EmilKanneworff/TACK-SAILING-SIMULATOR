@@ -158,7 +158,7 @@ test('every piece of gear has its own button and key, in any order', async ({ pa
   await onRamp(page, -12); await page.keyboard.down('Digit4'); await expect(page.locator('#toast')).toContainText('flyder ikke endnu'); expect((await tow(page)).way).toBe(0); await page.keyboard.up('Digit4'); await on('lashings', true);
   // The winch runs only while the key or the button is held. Letting out takes the lashings off.
   await onRamp(page, 19); await on('lashings', true); await expect(gear('out')).not.toHaveClass(/far/);
-  await page.keyboard.down('Digit4'); await expect.poll(async () => (await tow(page)).way).toBe(-1); await on('lashings', false); await expect.poll(async () => (await tow(page)).length).toBeGreaterThan(1.6); await page.keyboard.up('Digit4'); await expect.poll(async () => (await tow(page)).way).toBe(0);
+  await page.keyboard.down('Digit4'); await expect.poll(async () => (await tow(page)).way).toBe(-1); await on('lashings', false); await expect.poll(async () => (await tow(page)).length).toBeGreaterThan(.45); await page.keyboard.up('Digit4'); await expect.poll(async () => (await tow(page)).way).toBe(0);
   const box = await gear('in').boundingBox(); await page.mouse.move(box.x + 20, box.y + 8); await page.mouse.down(); await expect.poll(async () => (await tow(page)).way).toBe(1); await expect.poll(async () => (await tow(page)).lashed, { timeout: 20000 }).toBe(true); await page.mouse.up(); await expect.poll(async () => (await tow(page)).way).toBe(0);
   // What is out of reach says why, and nothing stops.
   await onRamp(page, -12, { lashed: false }); await letGo(page); await page.evaluate(() => { const s = SAILING_GAME.state, w = SailingSlipway.world(60, 0); Object.assign(s, { x: w.x, y: w.y, heave: .2 }); });

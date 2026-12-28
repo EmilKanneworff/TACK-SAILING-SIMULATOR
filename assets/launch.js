@@ -241,7 +241,7 @@
       for(const g of this.gear){const v=states[g.id],b=g.button;if(b.getAttribute('aria-pressed')!==String(v))b.setAttribute('aria-pressed',String(v));
         if(g.id==='line'&&b.parentNode.classList.contains('dial-row')&&b.hidden!==on)b.hidden=on;
         const way=g.id==='in'?1:g.id==='out'?-1:0;
-        const why=way<0&&!t.deep&&!t.off?'shallow':way?(t.lashed?way>0?'home':null:winch):W.ACTS[g.id]?.why(t,s);
+        const why=way<0&&W.aground(t)?'shallow':way?(t.lashed?way>0?'home':null:winch):W.ACTS[g.id]?.why(t,s);
         set(g.word,why?FAR[why]||'':way?t.strap.way===way?'Kører':'Hold':g.id==='engines'&&!v&&t.started?'Kører':v?g.on:g.off);flag(b,'far',why);}
       if(!on)return;
       const car=t.car,bend=Math.round(Math.abs(angle(t))/DEG),S=global.SailingSlipway;

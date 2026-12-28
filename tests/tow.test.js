@@ -364,4 +364,9 @@ for(const id of ['rib','jetski']){
   else assert.ok(slipU(s)>8,'hun blev i vandet');
  });
 }
+test('near the depth where she floats, the winch does not stop half way',()=>{
+ for(const [id,u] of [['rib',19],['jetski',17.5]]){
+  const g=easily(id,{u,v:0,turn:0}),{t}=g;g.step({park:true});run(g,{},.5);assert.ok(t.deep,id);g.step({wind:-1});assert.ok(until(g,()=>!t.strap.on,{},20),id+' '+JSON.stringify([t.share,t.strap.length,t.strap.way]));
+ }
+});
 const slipU=s=>S.local(s.x,s.y).u;

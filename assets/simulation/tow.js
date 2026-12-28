@@ -315,7 +315,9 @@ function coupling(t){
  * winch let out, he unhooks the strap and takes her on the bow line. */
 const unlash=t=>{t.lashed=false;loosen(t);};
 // On the trailer and not borne by the water: what holds her may not all be let go.
-const aground=t=>!t.deep&&!t.off;
+// She must float before the lashings come off. Once they are off and the winch
+// lets out, a little weight on the rollers does not stop it half way.
+const aground=t=>!t.off&&(t.lashed?!t.deep:t.share>.6);
 function helper(t,s,dt){
  const car=t.car,r=t.strap;
  if(aground(t)&&r.way<0)r.way=0;
@@ -586,5 +588,5 @@ function hold(t,s,c,push){
  const way=Math.hypot(s.vx,s.vy),fend=clamp(900*(way-.15),0,350)*smooth(3.6,2.6,length)/Math.max(way,.1);push(eye,-s.vx*fend,-s.vy*fend,0);
  t.line.pull=pull;push(eye,q.x/length*pull,q.y/length*pull,q.z/length*pull*.5);
 }
-g.SailingTow={CAR,TRAILERS,LOCK,SHARP,START,REACH,WINCH,ACTS,cleat,create,begin,step,settle,support,offer,coupling,astray,at,into,turn,ground,outside,fast};
+g.SailingTow={CAR,TRAILERS,LOCK,SHARP,START,REACH,WINCH,ACTS,cleat,create,begin,step,settle,support,offer,coupling,astray,at,into,turn,ground,outside,fast,aground};
 });
