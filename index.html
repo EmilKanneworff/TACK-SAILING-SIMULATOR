@@ -7816,14 +7816,11 @@ function bind(){
   // The dock has three stages: whole, narrow with the main readings, and put
   // away. On a touch screen the steering keys stay in all of them.
   slimDock=new globalThis.TackSlimDock();$('hud').append(slimDock.root);
-  keyLine=new globalThis.TackKeyLine(gear,asked.get('taster'),asked.get('keys'));$('hud').append(keyLine.root,keyLine.pop);
+  keyLine=new globalThis.TackKeyLine(gear,asked.get('taster'));$('hud').append(keyLine.root,keyLine.pop);
   document.body.classList.toggle('key-slim-line',keyLine.mode!=='b');
   standsAtBottom(slimDock.root);standsAtBottom(keyLine.root);
-  // ?hud=a|b|c, a choice still open: three instruments while the dock is away.
-  if(globalThis.TackAwayHud.LOOKS.includes(asked.get('hud'))){
-    awayHud=new globalThis.TackAwayHud(asked.get('hud'));$('hud').append(awayHud.root);
-    awayHud.atBottom().forEach(standsAtBottom);
-  }
+  // Speed, wind and course stay on the screen while the dock is away.
+  awayHud=new globalThis.TackAwayHud();$('hud').append(awayHud.root);standsAtBottom(awayHud.root);
   const toggleDock=()=>{
     dockStage=(dockStage+1)%3;
     const slim=dockStage===1,away=dockStage===2,name=['Gør bjælken smal','Skjul bjælken','Vis bjælken'][dockStage];
@@ -8802,8 +8799,12 @@ function updateNavigation(ins,mark){
 }
 function updateSlimDock(ins,heelText){
   keyLine?.update();
-  if(awayHud&&document.body.classList.contains('dock-away'))awayHud.update({knots:$('speed').textContent,wind:ins.tws>=.05?fmt(ins.tws).replace('.',','):null,
-    from:ins.tws>=.05?compassName(ins.twd):'',angle:ins.twa,heading:$('compactHeading').textContent,north:-ins.heading});
+  if(awayHud&&document.body.classList.contains('dock-away')){
+    // Ashore the figures are the pickup's: its speed, and the way it points.
+    const car=launch.on?state.tow.car:null,head=car?(90-car.theta/DEG+360)%360:ins.heading,windy=ins.tws>=.05;
+    awayHud.update({speed:car?String(Math.round(Math.abs(car.speed)*3.6)):$('speed').textContent,unit:car?'km/t':'knob',
+      wind:windy?fmt(ins.tws).replace('.',','):null,from:windy?compassName(ins.twd):'',angle:windy?(ins.twd-head)*DEG:null,heading:bearing(head)});
+  }
   if(!slimDock||slimDock.root.hidden)return;
   const text=id=>$(id).textContent,g=state.gear?.engine,sail=!isFerry();
   const power=isFerry()?state.motor?.order:g?.order;

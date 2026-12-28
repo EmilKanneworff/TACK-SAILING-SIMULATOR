@@ -6,10 +6,7 @@ body:not(.dock-slim) :is(.key-line,.key-pop),.clear-view :is(.key-line,.key-pop)
 .key-chip{display:inline-flex;align-items:center;gap:4px;white-space:nowrap}
 .key-chip kbd{min-width:18px;padding:1px 5px;border:1px solid #ffffff55;border-bottom-width:2px;border-radius:5px;font:600 10px/15px inherit;text-align:center}
 .key-chip.pressed kbd{background:#7ae4cf;color:#06222b;border-color:#7ae4cf}
-.key-rest{position:relative;pointer-events:auto}
-.key-more{background:none;border:1px dashed #ffffff66;border-radius:6px;color:inherit;font-size:11px;padding:2px 8px}
-.key-all{display:none;position:absolute;right:0;bottom:100%;width:max-content;max-width:min(430px,80vw);flex-wrap:wrap;gap:6px 12px;padding:10px 12px;background:#0c2330f2;border:1px solid var(--line);border-radius:12px}
-.key-rest:is(:hover,:focus-within) .key-all{display:flex}
+.key-more{pointer-events:auto;flex:none;background:none;border:1px dashed #ffffff66;border-radius:6px;color:inherit;font-size:11px;padding:2px 8px}
 /* The readings step up to make room for the line under them. */
 .key-line{min-height:30px}
 .key-title{font-size:12px;color:#7ae4cf}
@@ -28,31 +25,12 @@ body:not(.dock-slim) :is(.key-line,.key-pop),.clear-view :is(.key-line,.key-pop)
 .sheet-names .sheet-sails button::after{content:attr(data-name);font-size:12px}
 /* The pickup's bar has its own keys, and the line would lie on its buttons. */
 body:has(#launchPanel:not([hidden],.aboard)) .key-line{display:none}
-/* ?keys=a|b|c, the open row: always one row, rolled sideways when too long. */
-.key-line[data-row] .key-more{pointer-events:auto;flex:none}
-.key-line[data-row][data-open]{flex-wrap:nowrap;pointer-events:auto}
+/* "Alle taster": always one row, rolled sideways when too long. */
+.key-line[data-open]{flex-wrap:nowrap;pointer-events:auto;max-width:calc(100vw - 16px);animation:key-grow .22s ease-out}
+@keyframes key-grow{from{clip-path:inset(0 30% round 12px)}to{clip-path:inset(0 round 12px)}}
 .key-scroll{display:flex;align-items:center;gap:14px;min-width:0;overflow-x:auto;scrollbar-width:none;pointer-events:auto}
 .key-scroll::-webkit-scrollbar{display:none}
 .key-scroll>:first-child{margin-left:auto}.key-scroll>:last-child{margin-right:auto}
 .key-scroll.more-right{-webkit-mask-image:linear-gradient(90deg,#000 calc(100% - 36px),transparent);mask-image:linear-gradient(90deg,#000 calc(100% - 36px),transparent)}
 .key-scroll.more-left{-webkit-mask-image:linear-gradient(90deg,transparent,#000 36px);mask-image:linear-gradient(90deg,transparent,#000 36px)}
 .key-scroll.more-left.more-right{-webkit-mask-image:linear-gradient(90deg,transparent,#000 36px,#000 calc(100% - 36px),transparent);mask-image:linear-gradient(90deg,transparent,#000 36px,#000 calc(100% - 36px),transparent)}
-/* a: one band from edge to edge, with larger keys. */
-.key-line[data-row=a][data-open]{left:0;right:0;bottom:0;transform:none;width:auto;max-width:none;border-radius:14px 14px 0 0;border-width:1px 0 0;padding:10px 14px calc(10px + env(safe-area-inset-bottom,0px));font-size:13px;background:#0c2330f2}
-.key-line[data-row=a][data-open] .key-scroll{flex:1;gap:20px}
-.key-line[data-row=a][data-open] kbd{min-width:24px;padding:3px 7px;font-size:12px}
-/* b: the keys in named groups, each name under its cap, a line between. */
-.key-line[data-row=b][data-open]{max-width:calc(100vw - 16px);padding:6px 10px 7px;border-radius:14px}
-.key-line[data-row=b][data-open] .key-scroll{gap:0;align-items:stretch}
-.key-group{display:flex;flex-direction:column;align-items:center;gap:4px;padding:0 9px;flex:none}
-.key-group+.key-group{border-left:1px solid #ffffff38}
-.key-group>b{font-size:9px;font-weight:700;letter-spacing:1px;text-transform:uppercase;color:#7ae4cf}
-.key-group-keys{display:flex;gap:8px}
-.key-group .key-chip{flex-direction:column;gap:2px;font-size:10px}
-/* A low window has no room for two lines: the names stand beside their caps. */
-@media(max-height:500px){.key-group>b{display:none}.key-group .key-chip{flex-direction:row;gap:4px}}
-/* c: the line as it was, only longer. */
-.key-line[data-row=c][data-open]{max-width:calc(100vw - 16px);animation:key-grow .22s ease-out}
-@keyframes key-grow{from{clip-path:inset(0 30% round 12px)}to{clip-path:inset(0 round 12px)}}
-/* The band reaches the right edge, so the round buttons step up over it. */
-body.dock-slim:has(.key-line[data-row=a][data-open]){--rail-bottom:calc(var(--key-line-height,44px) + 8px)}
