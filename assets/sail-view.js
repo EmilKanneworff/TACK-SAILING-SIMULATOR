@@ -1,5 +1,5 @@
-/* Draws sails, mast and boom from the nets of cloth the physics moves: the Laser's
- * sail, and the Racer's mainsail and jib.
+/* Draws sails, mast and boom from nets of cloth: those the physics moves for the
+ * Laser and the Racer, and nets only for the eye for the skiff.
  * Nothing here is made up along the way: a fold, a bent mast or a lifted boom on
  * screen is a fold, a bend or a lift in the net. Low quality draws the same net
  * with a coarser surface. */
@@ -61,6 +61,27 @@ class SailView{
  read(s,env,dt,still){
   const seen=K.seen(s)||this.follow(s,env,dt,still);this.take(seen.net,seen.part);
   if(this.front)this.front.take(seen.net.jib,seen.part);
+  if(this.scene.model.drawnCloth){this.lay(s,env);this.front?.lay(s,env);}
+ }
+ // Over on her side, cloth that would be under the water lies on it instead, as far
+ // from the foot of the sail as it was, so that the head does not go down with the
+ // mast. Only the picture is moved.
+ lay(s,env){
+  const share=clamp((Math.abs(Math.atan2(Math.sin(s.heel),Math.cos(s.heel)))-1)/.3,0,1);this.afloat=share>0;if(!share)return;
+  const P=global.SailPhysics,fx=P.bodyOffset(s,{x:1,y:0,z:0}),fy=P.bodyOffset(s,{x:0,y:1,z:0}),fz=P.bodyOffset(s,{x:0,y:0,z:1}),sea=(s.heave||0)-P.waveHeightAt(s.x,s.y,s.time,env);
+  const m=this.scene.model,ox=m.mastX,oy=m.boomY,ux=fx.up,uy=fy.up,uz=fz.up,low=sea+ux*ox+uy*oy,lie=.18; // m: clear of the small waves round her
+  // Which way along the water the sail is laid: where her mast points.
+  let ax=-uy*ux,ay=1-uy*uy,az=-uy*uz,l=Math.hypot(ax,ay,az);
+  if(l<.2){ax=-uz*ux;ay=-uz*uy;az=1-uz*uz;l=Math.hypot(ax,ay,az);}
+  ax/=l;ay/=l;az/=l;
+  for(let n=0;n<NODES;n++){
+   const dx=this.x[n]-ox,dy=this.y[n]-oy,dz=this.z[n],up=ux*dx+uy*dy+uz*dz,h=low+up;if(h>=lie)continue;
+   // Along the water from the foot of the sail, then as far out as keeps its distance.
+   const rise=lie-low,hx=dx-up*ux,hy=dy-up*uy,hz=dz-up*uz,far=Math.sqrt(Math.max(0,dx*dx+dy*dy+dz*dz-rise*rise));
+   const along=hx*ax+hy*ay+hz*az,cx=hx-along*ax,cy=hy-along*ay,cz=hz-along*az,across=Math.min(far,Math.hypot(cx,cy,cz)),out=Math.sqrt(far*far-across*across),q=across/(Math.hypot(cx,cy,cz)+1e-9);
+   const x=ox+out*ax+q*cx+rise*ux,y=oy+out*ay+q*cy+rise*uy,z=out*az+q*cz+rise*uz;
+   this.x[n]+=(x-this.x[n])*share;this.y[n]+=(y-this.y[n])*share;this.z[n]+=(z-this.z[n])*share;
+  }
  }
  take(t,part){
   const {was,cut}=t;this.net=t;
@@ -84,7 +105,7 @@ class SailView{
   this.reach=t.net.clewReach;
  }
  follow(s,env,dt,still=!!this.scene.graphicsProfile?.compactSails){
-  this.own=K.follow(this.own,s,env,dt,still);
+  this.own=this.scene.model.drawnCloth?K.sketch(this.own,s,env,dt):K.follow(this.own,s,env,dt,still);
   return {net:this.own,part:1};
  }
  // Where a place in the sail is: u from luff to leech, v from foot to head.
@@ -187,8 +208,14 @@ class SailView{
  }
  // Hang the net on its mesh, and tell the cloth how its narrow folds run.
  dress(mesh,s,dt,load){
-  this.scene.fitSailGrid(mesh);this.fill(mesh);
-  this.foldsOf(s.wind?.aws||0,Math.min(.1,Math.max(0,dt||0)));
+  this.scene.fitSailGrid(mesh);
+  // Cloth that has not moved since it was drawn is left as it lies.
+  const stamp=this.scene.model.drawnCloth&&!this.afloat?this.net.stamp:undefined;
+  if(stamp!==undefined&&this.drawn?.stamp===stamp&&this.drawn.geometry===mesh.geometry)return;
+  const since=stamp===undefined?dt:(s.time||0)-(this.drawn?.time??(s.time||0));
+  this.drawn={stamp,geometry:mesh.geometry,time:s.time||0};
+  this.fill(mesh);
+  this.foldsOf(s.wind?.aws||0,Math.min(.1,Math.max(0,since||0)));
   const cloth=mesh.material.userData.cloth;
   if(cloth){cloth.state.value.set(this.slack,this.beat,this.run*FOLD,load);cloth.folds.value.set(this.steep);}
  }

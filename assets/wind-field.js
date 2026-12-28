@@ -260,7 +260,121 @@
     return mix(mix(data[k+c],data[k+c+4],a),mix(data[k+c+row],data[k+c+row+4],a),b)/255;
   }
 
+  // Houses and warehouses along the quays and the canal. The ground grid above
+  // is 25 m, too coarse for a canal fifteen metres wide between houses of two
+  // storeys, so their lee is worked out here, on a 4 m raster round each
+  // harbour, from their mapped outlines and eaves. Behind a solid row the wind
+  // near the water is a third of the open wind at a few heights downwind and
+  // has come back to four fifths at some twelve heights; a town lets more by.
+  const LEE=Object.freeze({cell:4,pad:170,recovery:9,most:.8,keep:24});
+  let blocks=null;
+  function buildingBlocks(){
+    if(blocks)return blocks;
+    blocks=[];
+    for(const port of g.SeaChart?.ports||[]){
+      const boxes=[];
+      for(const [,,,eaves,angle,...parts] of [...(port.buildings||[]),...(port.town||[])])for(let k=0;k+3<parts.length;k+=4){
+        const l=parts[k+2],w=parts[k+3];
+        // The ridge stands some way over the eaves; half of it stops the wind.
+        boxes.push({x:port.cx+parts[k],y:port.cy+parts[k+1],c:Math.cos(angle),s:Math.sin(angle),l:l/2,w:w/2,h:(port.deck??1.4)+eaves/10+Math.min(.21*Math.min(l,w),2.7)});
+      }
+      if(!boxes.length)continue;
+      const C=LEE.cell;
+      let x0=Infinity,y0=Infinity,x1=-Infinity,y1=-Infinity;
+      for(const b of boxes){const r=Math.hypot(b.l,b.w);x0=Math.min(x0,b.x-r);y0=Math.min(y0,b.y-r);x1=Math.max(x1,b.x+r);y1=Math.max(y1,b.y+r);}
+      x0=Math.floor((x0-LEE.pad)/C)*C;y0=Math.floor((y0-LEE.pad)/C)*C;
+      const w=Math.ceil((x1+LEE.pad-x0)/C)+1,h=Math.ceil((y1+LEE.pad-y0)/C)+1,roofs=new Float32Array(w*h);
+      for(const b of boxes){
+        const r=Math.hypot(b.l,b.w);
+        for(let j=Math.max(0,Math.floor((b.y-r-y0)/C));j<=Math.min(h-1,Math.ceil((b.y+r-y0)/C));j++)
+          for(let i=Math.max(0,Math.floor((b.x-r-x0)/C));i<=Math.min(w-1,Math.ceil((b.x+r-x0)/C));i++){
+            const u=x0+i*C-b.x,v=y0+j*C-b.y;
+            if(Math.abs(u*b.c+v*b.s)<=b.l+C/2&&Math.abs(v*b.c-u*b.s)<=b.w+C/2&&roofs[j*w+i]<b.h)roofs[j*w+i]=b.h;
+          }
+      }
+      blocks.push({id:port.id,x0,y0,w,h,roofs,lee:new Map()});
+    }
+    return blocks;
+  }
+  // The lee for wind from one bearing, carried downwind across the raster in
+  // one sweep: each cell takes what the cells two lengths upwind of it hold,
+  // weakened over that distance by the height of the roof that made it, or
+  // the lee of its own roof if that is more. Along a line this is the lee of
+  // the strongest roof upwind, falling off over some nine of its heights; the
+  // blend between cells spreads it a little to the sides, as the air does.
+  function sweep(block,direction){
+    const {w,h,roofs}=block,C=LEE.cell,step=2,a=direction*DEG,ux=Math.sin(a),uy=Math.cos(a);
+    const lee=new Float32Array(w*h),from=new Float32Array(w*h);
+    const xFirst=Math.abs(ux)>=Math.abs(uy);
+    const outer=xFirst?w:h,inner=xFirst?h:w,flipOuter=(xFirst?ux:uy)>0,flipInner=(xFirst?uy:ux)>0;
+    const ox=ux*step,oy=uy*step;
+    for(let A=0;A<outer;A++){
+      const o=flipOuter?outer-1-A:A;
+      for(let Bn=0;Bn<inner;Bn++){
+        const n=flipInner?inner-1-Bn:Bn,i=xFirst?o:n,j=xFirst?n:o,k=j*w+i;
+        let best=0,height=0;
+        const qx=i+ox,qy=j+oy;
+        if(qx>=0&&qy>=0&&qx<w-1&&qy<h-1){
+          const fi=Math.floor(qx),fj=Math.floor(qy),fa=qx-fi,fb=qy-fj,q=fj*w+fi;
+          const w00=(1-fa)*(1-fb),w10=fa*(1-fb),w01=(1-fa)*fb,w11=fa*fb;
+          const held=lee[q]*w00+lee[q+1]*w10+lee[q+w]*w01+lee[q+w+1]*w11;
+          if(held>.002){
+            height=Math.max(.5,(from[q]*w00+from[q+1]*w10+from[q+w]*w01+from[q+w+1]*w11)/Math.max(1e-6,(lee[q]>0?w00:0)+(lee[q+1]>0?w10:0)+(lee[q+w]>0?w01:0)+(lee[q+w+1]>0?w11:0)));
+            best=held*Math.exp(-step*C/(LEE.recovery*height));
+          }
+        }
+        const roof=roofs[k];
+        if(roof>.5){const own=LEE.most*(1-Math.exp(-roof/3));if(own>=best){best=own;height=roof;}}
+        lee[k]=best;from[k]=height;
+      }
+    }
+    return lee;
+  }
+  function leeGrid(block,direction){
+    let grid=block.lee.get(direction);
+    if(!grid){
+      grid=sweep(block,direction);
+      if(block.lee.size>=LEE.keep)block.lee.delete(block.lee.keys().next().value);
+      block.lee.set(direction,grid);
+    }
+    return grid;
+  }
+  function leeIn(block,grid,x,y){
+    const u=(x-block.x0)/LEE.cell,v=(y-block.y0)/LEE.cell,i=Math.min(block.w-2,Math.floor(u)),j=Math.min(block.h-2,Math.floor(v)),a=u-i,b=v-j,k=j*block.w+i;
+    return mix(mix(grid[k],grid[k+1],a),mix(grid[k+block.w],grid[k+block.w+1],a),b);
+  }
+  // The same lee as a raster for the water: the harbour holding the point,
+  // for the bearing given, blended between the two nearest bearings.
+  function buildingLeeRaster(x,y,direction){
+    for(const block of buildingBlocks()){
+      if(x<block.x0||y<block.y0||x>block.x0+(block.w-1)*LEE.cell||y>block.y0+(block.h-1)*LEE.cell)continue;
+      const d=wrap(direction),step=CONFIG.directionStep,lo=Math.floor(d/step)*step,t=(d-lo)/step,a=leeGrid(block,lo);
+      let data=a;
+      if(t>0){const b=leeGrid(block,wrap(lo+step));data=new Float32Array(a.length);for(let k=0;k<a.length;k++)data[k]=mix(a[k],b[k],t);}
+      return {id:block.id,x0:block.x0,y0:block.y0,w:block.w,h:block.h,cell:LEE.cell,data};
+    }
+    return null;
+  }
+  function buildingLee(x,y,direction){
+    for(const block of buildingBlocks()){
+      if(x<block.x0||y<block.y0||x>block.x0+(block.w-1)*LEE.cell||y>block.y0+(block.h-1)*LEE.cell)continue;
+      const d=wrap(direction),step=CONFIG.directionStep,lo=Math.floor(d/step)*step,t=(d-lo)/step;
+      const a=leeIn(block,leeGrid(block,lo),x,y);
+      return t===0?a:mix(a,leeIn(block,leeGrid(block,wrap(lo+step)),x,y),t);
+    }
+    return 0;
+  }
+
   function terrain(x,y,direction,enabled=true,z=CONFIG.referenceHeight){
+    const open=terrainGrid(x,y,direction,enabled,z);
+    if(!enabled)return open;
+    const lee=buildingLee(x,y,direction);
+    if(!(lee>.002))return open;
+    // Over the roofs the wind is free again.
+    const vertical=Math.exp(-Math.max(0,z-CONFIG.referenceHeight)/8),kept=1-lee*vertical;
+    return {exposure:open.exposure*kept,turbulence:Math.min(1,open.turbulence+.5*lee*vertical)};
+  }
+  function terrainGrid(x,y,direction,enabled=true,z=CONFIG.referenceHeight){
     const u=(x-B.minX)/CONFIG.gridStep,v=(y-B.minY)/CONFIG.gridStep;
     if(!enabled||u<0||v<0||u>width-1||v>height-1)return {exposure:1,turbulence:0};
     const i=Math.min(width-2,Math.floor(u)),j=Math.min(height-2,Math.floor(v));
@@ -334,6 +448,7 @@
   const shader=`
     uniform sampler2DArray windFields;
     uniform float windFieldBlend,windFieldEnabled,windSeedPhase;uniform vec2 gustShift;
+    uniform sampler2D buildingLeeMap;uniform vec4 buildingLeeRect;uniform float buildingLeeOn;
     float puff(float at){return sin(at)+${fixed(FRONT)}*sin(2.*at);}
     vec3 localWind(vec2 p){
       float a=windDirection*0.017453292519943,si=sin(a),co=cos(a);
@@ -343,6 +458,13 @@
       if(windFieldEnabled>.5&&all(greaterThanEqual(uv,vec2(0.)))&&all(lessThanEqual(uv,vec2(1.)))){
         vec2 cell=(uv*vec2(${fixed(width-1)},${fixed(height-1)})+.5)/vec2(${fixed(width)},${fixed(height)});
         terrain=mix(texture(windFields,vec3(cell,0.)).rgb,texture(windFields,vec3(cell,1.)).rgb,windFieldBlend);
+        if(buildingLeeOn>.5){
+          vec2 leeUv=(world-buildingLeeRect.xy)*buildingLeeRect.zw;
+          if(all(greaterThanEqual(leeUv,vec2(0.)))&&all(lessThanEqual(leeUv,vec2(1.)))){
+            float lee=texture(buildingLeeMap,leeUv).r;
+            terrain.r*=1.-lee;terrain.b=min(1.,terrain.b+.5*lee);
+          }
+        }
       }
       float along=dot(world,vec2(si,co))+windSpeed*${fixed(GUST_PACE)}*time+gustShift.x,across=dot(world,vec2(co,-si))+gustShift.y;
       float v=${gustShader};
@@ -352,5 +474,5 @@
       return vec3(-sin(heading),cos(heading),max(0.,windSpeed*terrain.r*(1.+gustStrength*g)));
     }
   `;
-  g.SailingWind={at,terrain,field,prepare,groundRaster,shader,seedPhase,CONFIG,bounds:B};
+  g.SailingWind={at,terrain,field,prepare,groundRaster,shader,seedPhase,CONFIG,bounds:B,buildingLee,buildingLeeRaster};
 });
