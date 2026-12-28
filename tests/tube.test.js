@@ -188,3 +188,27 @@ test('the tube presses the water under it and its waves do not push the boat', (
   water.pads = [];water.pressPads(0);
   assert.equal(water.past.pressed, null);
 });
+
+const pad = s => [{ x: s.x - 20, y: s.y, heading: 0, length: 1.9, beam: 1.6, draught: .18, u: 0 }];
+const lie = (water, s, seconds) => { for (let i = 0; i < seconds * 60; i++) { s.time += 1 / 60; water.advance(s); } };
+
+test('a tube that is out when the sea starts lies in its hollow and sends out no rings', () => {
+  const s = boat(), water = new sim.boatWater.BoatWater({ depth: null }), at = pad(s);
+  water.main = s;water.pads = at;
+  lie(water, s, 4);
+  assert.ok(water.sample(water.past.press, at[0].x, at[0].y) > .01, 'the tube presses the water');
+  let ring = 0;
+  for (let r = 3; r <= 12; r++) for (let a = 0; a < 8; a++) ring = Math.max(ring, Math.abs(water.sample(water.past.eta, at[0].x + r * Math.cos(a * Math.PI / 4), at[0].y + r * Math.sin(a * Math.PI / 4))));
+  assert.ok(ring < .002, `a ring of ${ring} m`);
+});
+
+test('taking the tube in draws the waves astern as before again', () => {
+  for (const [id, motor] of [['optimist', false], ['speedboat', true]]) {
+    const s = boat(id), water = new sim.boatWater.BoatWater({ depth: null });
+    water.main = s;water.pads = pad(s);
+    lie(water, s, .5);
+    assert.deepEqual([water.past.motor, water.past.tracked], [true, false], `${id} with a tube`);
+    water.pads = null;lie(water, s, .5);
+    assert.deepEqual([water.past.motor, water.past.tracked], [motor, !motor], `${id} without`);
+  }
+});

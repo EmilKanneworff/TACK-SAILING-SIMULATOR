@@ -782,8 +782,12 @@ class BoatWater{
    this.stamp(f,{x:p.x+Math.cos(p.heading)*run,y:p.y+Math.sin(p.heading)*run,theta:p.heading,length:p.length,beam:p.beam,volume,
     gain:1+PAD_GAIN*(wakeGain(p.u/Math.sqrt(G*Math.cbrt(volume)))-1)});
   }
-  this.padded=!!f.pressed;
-  if(this.padded){f.motor=true;f.tracked=false;}
+  // Once the patches are gone the field is drawn as it was before them, or as
+  // her own hull says if that draws waves of its own.
+  const padded=!!f.pressed;
+  if(padded){if(!this.padded)this.motorWas=f.motor;f.motor=true;f.tracked=false;}
+  else if(this.padded){f.motor=this.own.motor||this.motorWas;f.tracked=!f.motor;}
+  this.padded=padded;
  }
  /* The standing water round a ferry that moves. It goes with her; when her way
   * changes, what it no longer holds is let go as free water, which runs on. */
@@ -873,7 +877,7 @@ class BoatWater{
  // Every hull begins at rest in its own hollow, so that none sends out rings.
  settle(own,others){
   this.press(own,others,0);
-  for(const f of [this.own,this.others]){
+  for(const f of this.padded?[this.own,this.others,this.past]:[this.own,this.others]){
    for(let k=0;k<f.eta.length;k++)f.eta[k]=f.old[k]=-f.press[k];
    f.live=f.pressed&&[...f.pressed];
   }
