@@ -72,6 +72,8 @@ const TURN_REACH=24;
 // The most a wave stands under a hull that is being overtaken by her own wake,
 // in metres: higher than that it breaks, within a fraction of a second.
 const BREAK=.35,BREAK_SECONDS=.1;
+// The share of her own waves a motor boat takes when she is eased down.
+const EASED=.3;
 const FOLLOW_HEIGHT=.25,FOLLOW_LONG=2,FOLLOW_GAP=2.5,FOLLOW_SECONDS=4;
 const CURRENT_CELL=2,CURRENT_SECONDS=7;
 
@@ -236,7 +238,7 @@ class BoatWater{
  reset(){
   this.own.clear();this.others.clear();this.past.clear();this.bin.fill(254);this.clearStreams();
   this.own.motor=this.own.tracked=this.others.motor=this.others.tracked=this.past.motor=this.past.tracked=false;
-  this.i0=null;this.j0=null;this.off={x:0,y:0};this.wave=null;this.planed=0;this.was=undefined;this.time=null;this.steps=0;this.memory=0;this.selfShare=0;this.seen=null;
+  this.i0=null;this.j0=null;this.off={x:0,y:0};this.wave=null;this.planed=0;this.was=undefined;this.brake=0;this.jolt=0;this.lag={x:0,y:0};this.time=null;this.steps=0;this.memory=0;this.selfShare=0;this.seen=null;
  }
  clearStreams(){for(const c of this.streams){c.u.fill(0);c.v.fill(0);c.live=false;}}
  centre(x,y){
@@ -510,6 +512,10 @@ class BoatWater{
   // A boat that turns loses way too, but runs out of her own wake, not ahead of it.
   this.selfShare*=1-smooth(.08,.25,Math.abs(own.omega||0));
   this.follow(own,speed,dt);
+  // A motor boat that eases down stays among her own waves, which settle with
+  // her: the hull's drag and planing model charge her for those. The harder she
+  // brakes, the more of them she runs ahead of, and takes on the transom.
+  if(root.SailPhysics.configFor(own).kind==='motor')this.selfShare*=EASED+(1-EASED)*this.hardness(this.jolt);
   let count=0;
   while(this.time+STEP<=time+1e-9&&count++<10){
    this.time+=STEP;this.steps++;
@@ -523,12 +529,27 @@ class BoatWater{
    this.runStream(mine,STEP);this.runStream(theirs,STEP);
   }
   if(count>=10)this.time=time;
+  // The field stands at its last step, up to a twentieth of a second ago, while
+  // she has run on: at fifty knots more than a metre. Her waves are drawn
+  // carried on with her, or the hollow behind her transom would jump back and
+  // forth and at times stand under her as a heap.
+  const late=Math.max(0,time-this.time);this.lag={x:(own.vx||0)*late,y:(own.vy||0)*late};
  }
  // The water that followed her keeps her speed as she drops off the plane, and
  // so comes up from astern, lifts the transom and runs forward under her.
  follow(own,speed,dt){
   const slowing=dt>0?((this.was??speed)-speed)/dt:0;this.was=speed;
-  if(this.wave){this.wave.age+=dt;if(this.wave.age>FOLLOW_SECONDS)this.wave=null;}
+  // How hard she brakes now, and the hardest of this stop.
+  if(dt>0)this.brake+=(slowing-this.brake)*(1-Math.exp(-dt/.6));
+  const share=this.brake/Math.max(3,this.memory);
+  this.jolt=Math.max(share,this.jolt*Math.exp(-dt/12));
+  const w=this.wave;
+  if(w){
+   w.age+=dt;
+   // The wave behind her is as high as the speed she drops faster than it.
+   if(w.age<1){w.hard=Math.max(w.hard,share);w.height=w.full*this.hardness(w.hard);}
+   if(w.age>FOLLOW_SECONDS)this.wave=null;
+  }
   const m=root.SailPhysics.configFor(own);
   if(!TUNE.catch||m.kind!=='motor')return;
   const lift=(own.forces?.planingLift||0)/(m.mass*G);
@@ -536,9 +557,13 @@ class BoatWater{
   if(this.wave||this.planed<.3||slowing<1.5||speed<4||Math.abs(own.omega||0)>.1)return;
   const ux=(own.vx-(own.waterX||0))/speed,uy=(own.vy-(own.waterY||0))/speed,back=m.length/2+FOLLOW_GAP;
   this.wave={x:own.x-ux*back,y:own.y-uy*back,ux,uy,speed:this.memory,wide:1.5*(m.hullBeam??m.beam),
-   height:TUNE.catch*FOLLOW_HEIGHT*smooth(4,9,this.memory),age:0};
+   full:TUNE.catch*FOLLOW_HEIGHT*smooth(4,9,this.memory),hard:Math.max(this.jolt,slowing/Math.max(3,this.memory)),height:0,age:0};
+  this.wave.height=this.wave.full*this.hardness(this.wave.hard);
   this.planed=0;
  }
+ // 0 as she is eased down, 1 as the throttle is shut: by the share of her
+ // speed that she loses a second.
+ hardness(a){return smooth(.15,.23,a);}
  followAt(x,y){
   const w=this.wave;
   if(!w)return 0;
@@ -650,7 +675,8 @@ class BoatWater{
  heightAt(x,y,drawnOnly){
   if(this.i0===null)return 0;
   let height=0;
-  for(const f of [this.own,this.others,this.past])if(f.live&&!(drawnOnly&&f.tracked))height+=this.sample(f.eta,x,y)+this.sample(f.press,x,y);
+  const u=x-this.lag.x,v=y-this.lag.y;
+  for(const f of [this.own,this.others,this.past])if(f.live&&!(drawnOnly&&f.tracked))height+=this.sample(f.eta,u,v)+this.sample(f.press,u,v);
   return height+this.followAt(x,y);
  }
  drawnAt(x,y){return this.heightAt(x,y,true);}

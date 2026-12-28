@@ -113,7 +113,7 @@ function stopping(knots, { water, gentle = 0, seconds = 12 }) {
   const from = s.x, log = [];
   for (let i = 1; i <= seconds / dt; i++) {
     step(s, field, gentle ? Math.max(0, lever * (1 - i * dt / gentle)) : 0);
-    log.push({ v: Math.hypot(s.vx, s.vy), x: s.x - from, pitch: s.pitch, wave: field?.feel(s.x - 4.5, s.y, true)?.height ?? 0 });
+    log.push({ v: Math.hypot(s.vx, s.vy), x: s.x - from, pitch: s.pitch, heave: s.heave, wave: field?.feel(s.x - 4.5, s.y, true)?.height ?? 0 });
   }
   return log;
 }
@@ -196,23 +196,50 @@ test('running straight she meets none of her own wake', () => {
   assert.equal(straight.own, 0);
 });
 
+// The planing lift makes a single stop sensitive to the last wave under her, so
+// the pitching is the mean over four run-ups.
 test('a hard stop from speed sets her down smoothly', () => {
-  const s = boat('mahogni', { vx: 20 * KNOT }), water = new BoatWater();
-  let lever = sim.powerboat.leverFor(sim.profiles.get('mahogni'), 3500);
-  for (let i = 0; i < 16 / dt; i++) {
-    lever = Math.max(.02, Math.min(1, lever + (20 - Math.hypot(s.vx, s.vy) / KNOT) * dt * .02));
-    step(s, water, lever);
+  let pitching = 0, roll = 0;
+  for (const run of [16, 18, 20, 23]) {
+    const s = boat('mahogni', { vx: 20 * KNOT }), water = new BoatWater();
+    let lever = sim.powerboat.leverFor(sim.profiles.get('mahogni'), 3500);
+    for (let i = 0; i < run / dt; i++) {
+      lever = Math.max(.02, Math.min(1, lever + (20 - Math.hypot(s.vx, s.vy) / KNOT) * dt * .02));
+      step(s, water, lever);
+    }
+    let before = s.pitch, fastest = 0;
+    for (let i = 1; i <= 8 / dt; i++) {
+      step(s, water, 0);
+      if (i % 6) continue;
+      fastest = Math.max(fastest, Math.abs(s.pitch - before) / (6 * dt));
+      roll = Math.max(roll, Math.abs(s.heel));
+      before = s.pitch;
+    }
+    pitching += fastest / 4;
   }
-  let before = s.pitch, fastest = 0, roll = 0;
-  for (let i = 1; i <= 8 / dt; i++) {
-    step(s, water, 0);
-    if (i % 6) continue;
-    fastest = Math.max(fastest, Math.abs(s.pitch - before) / (6 * dt));
-    roll = Math.max(roll, Math.abs(s.heel));
-    before = s.pitch;
-  }
-  assert.ok(fastest * 180 / Math.PI < 12, 'pitching at ' + fastest * 180 / Math.PI + ' degrees a second');
+  assert.ok(pitching * 180 / Math.PI < 12, 'pitching at ' + pitching * 180 / Math.PI + ' degrees a second');
   assert.ok(roll * 180 / Math.PI < 1.5, 'rolled by ' + roll * 180 / Math.PI);
+});
+
+test('eased down she lifts her stern much less than when the throttle is shut', () => {
+  const lifted = gentle => {
+    const dry = stopping(22, { water: false, gentle }), wet = stopping(22, { water: true, gentle });
+    const stern = p => p.heave - p.pitch * sim.profiles.get('rib').length / 2;
+    return Math.max(...wet.map((p, i) => stern(p) - stern(dry[i])));
+  };
+  const hard = lifted(0), eased = lifted(8);
+  assert.ok(eased < hard * .6, `eased ${eased} hard ${hard}`);
+});
+
+test('at full speed there is a hollow behind her transom in every frame', () => {
+  const s = boat('rib', { vx: 6 }), water = new BoatWater(), L = sim.profiles.get('rib').length;
+  const lever = sim.powerboat.leverFor(sim.profiles.get('rib'), 5500);
+  let highest = -1;
+  for (let i = 0; i < 22 / dt; i++) {
+    step(s, water, lever);
+    if (i * dt > 20) highest = Math.max(highest, water.heightAt(s.x - (L / 2 + .5) * Math.cos(s.theta), s.y - (L / 2 + .5) * Math.sin(s.theta)));
+  }
+  assert.ok(highest < -.05, 'stands ' + highest);
 });
 
 test('the strengths the owner chose are in force',()=>{

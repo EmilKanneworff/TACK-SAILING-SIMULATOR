@@ -255,7 +255,8 @@ class HullWater {
     const water=root.SailingWater?.current,box=this.uniforms.hullFieldBox.value,map=this.uniforms.hullField.value;
     if(!water||water.i0===null||this.layers.has('lokale-boelger')||!(water.own.live||water.others.live||water.past.live||water.wave)){box.w=0;this.fieldStep=-1;return;}
     const {cell,size,i0,j0}=water;
-    if(this.fieldStep===water.steps&&this.fieldWater===water&&box.w)return;
+    const late=water.lag;
+    if(this.fieldStep===water.steps&&this.fieldWater===water&&box.w){box.x=i0*cell+late.x;box.y=j0*cell+late.y;return;}
     this.fieldStep=water.steps;this.fieldWater=water;
     const half=this.T.DataUtils?.toHalfFloat,data=map.image.data,fields=[water.own,water.others,water.past].filter(f=>f.live);
     if(!half)return;
@@ -265,7 +266,7 @@ class HullWater {
       for(let j=y0;j<=y1;j++)for(let i=x0,k=j*size+x0;i<=x1;i++,k++){const h=f.eta[k]+f.press[k];every[k]+=h;if(!f.tracked)height[k]+=h;}
     }
     // The following wave is not in any field.
-    if(water.wave)for(let j=1;j<size-1;j++)for(let i=1,k=j*size+1;i<size-1;i++,k++){const h=water.followAt((i0+i)*cell,(j0+j)*cell);height[k]+=h;every[k]+=h;}
+    if(water.wave)for(let j=1;j<size-1;j++)for(let i=1,k=j*size+1;i<size-1;i++,k++){const h=water.followAt((i0+i)*cell+late.x,(j0+j)*cell+late.y);height[k]+=h;every[k]+=h;}
     for(let j=1;j<size-1;j++)for(let i=1,k=j*size+1;i<size-1;i++,k++){
       data[k*4]=half(height[k]);data[k*4+3]=half(every[k]);
       data[k*4+1]=half((height[k+1]-height[k-1])/(2*cell));
@@ -273,7 +274,7 @@ class HullWater {
       data[k*4+2]=half((height[k-size]-height[k+size])/(2*cell));
     }
     map.needsUpdate=true;
-    box.set(i0*cell,j0*cell,1/cell,1);
+    box.set(i0*cell+late.x,j0*cell+late.y,1/cell,1);
   }
 
   contactHeight(x,y){
