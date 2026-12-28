@@ -54,8 +54,15 @@ function dog(kit,drop){
 // Grown-ups and children of one kind do not all dress alike.
 const TOPS={mand:['#3d5873','#5b6b4a','#7d4a3c','#4a4f57'],dame:['#c8685a','#4f8f8c','#8a6aa0','#c99a4a'],pige:['#e0b43c','#d9688c'],dreng:['#4f8a63','#4a78b0']};
 const TURN=face=>face===2?Math.PI:-face*Math.PI/2;
-function build(T,boat,key){
-  const list=G().places(boat,key);if(!list.length)return null;
+// In the water beside her, on the side away from the rig: head and shoulders up.
+function swimmers(list,boat,side){
+  const half=global.SailingBoats.get(boat).beam/2;
+  return list.map(({kind,seat},i)=>{const size=LOOKS[kind.id]?.size,y=size?-.47*size:-.34;
+    return {kind,seat:{x:seat.x,y,z:side*(half+.45+.5*(i%2)),face:side<0?1:-1,floor:y-.6}};});
+}
+function build(T,boat,key,side){
+  let list=G().places(boat,key);if(!list.length)return null;
+  if(side)list=swimmers(list,boat,side);
   const kit=new global.SailingBoatDetails.Kit(T);
   const seen={};
   for(const {kind,seat} of list){
@@ -69,14 +76,19 @@ function build(T,boat,key){
   }
   return kit.build(new T.MeshStandardMaterial({vertexColors:true,roughness:.85,envMapIntensity:.2}));
 }
-// Keep the drawn boat in step with what her state says is aboard.
+// Keep the drawn boat in step with what her state says is aboard. When she goes
+// over they are in the water, level with the sea and not rolled with the hull,
+// and back in their places once she is up.
 function update(scene,s){
-  const hull=scene.hull,key=s.capsized||s.recovering?'':s.guests||'',had=hull.userData.guests;
-  if((had?.key??'')===key)return;
-  if(had?.mesh){hull.remove(had.mesh);had.mesh.geometry.dispose();had.mesh.material.dispose();}
-  const mesh=key?build(scene.T,scene.boatId,key):null;
-  if(mesh){mesh.name='guests';mesh.castShadow=mesh.receiveShadow=true;hull.add(mesh);}
-  hull.userData.guests={key,mesh};
+  const hull=scene.hull,wet=!!(s.capsized||s.recovering),key=s.guests||'',had=hull.userData.guests;
+  let now=had;
+  if((had?.key??'')!==key||(had?.wet??false)!==wet&&key){
+    if(had?.mesh){had.mesh.removeFromParent();had.mesh.geometry.dispose();had.mesh.material.dispose();}
+    const mesh=key?build(scene.T,scene.boatId,key,wet?-Math.sign(Math.sin(s.heel||0))||1:0):null;
+    if(mesh){mesh.name='guests';mesh.castShadow=mesh.receiveShadow=true;(wet?hull.parent:hull).add(mesh);}
+    now=hull.userData.guests={key,wet,mesh};
+  }
+  if(now?.wet&&now.mesh)now.mesh.position.y=Number.isFinite(s.crewFloat)&&s.crewSwim>0?s.crewFloat:-(s.heave||0);
 }
 // ---- What was chosen, per boat ------------------------------------------
 let store,chosen={};
@@ -89,10 +101,10 @@ function set(boat,kind,step){
   try{store?.setItem(STORE,JSON.stringify(chosen));}catch{}
 }
 // ---- The list in the menu -------------------------------------------------
-function panel(root,boat,name,note,changed){
+function panel(root,boat,name,changed){
   const list=G().counts(boat,chosen[boat]),max=G().max(boat),sum=G().total(list);
   root.querySelector('.guest-count').textContent=max?sum+' af '+max+' om bord':'';
-  root.querySelector('.guest-note').textContent=note||(max?'Ud over den faste besætning. De vejer med i båden.':boat==='ferry'?'Færgen har sine egne passagerer.':'På '+name+' er der ikke plads til flere.');
+  root.querySelector('.guest-note').textContent=(max?'Ud over den faste besætning. De vejer med i båden.':boat==='ferry'?'Færgen har sine egne passagerer.':'På '+name+' er der ikke plads til flere.');
   const rows=root.querySelector('.guest-rows');rows.hidden=!max;
   if(!rows.childElementCount)for(const kind of G().KINDS){
     const row=document.createElement('div');row.className='guest-row';row.dataset.kind=kind.id;
@@ -105,7 +117,7 @@ function panel(root,boat,name,note,changed){
     for(const b of row.querySelectorAll('button')){
       const step=+b.dataset.step,off=step<0?!list[i]:sum>=max;
       b.setAttribute('aria-disabled',String(off));
-      b.onclick=()=>{if(b.getAttribute('aria-disabled')==='true')return;set(boat,row.dataset.kind,step);panel(root,boat,name,note,changed);changed();};
+      b.onclick=()=>{if(b.getAttribute('aria-disabled')==='true')return;set(boat,row.dataset.kind,step);panel(root,boat,name,changed);changed();};
     }
   }
 }
