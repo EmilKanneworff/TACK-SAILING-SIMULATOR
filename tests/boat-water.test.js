@@ -166,3 +166,78 @@ test('a heavy hull of the same length raises a bigger wave than a light one', ()
   };
   assert.ok(height(2) > 2.5 * height(.5));
 });
+
+// The ferry, 8.5 knots in open water: what she does to the sea beside her, and
+// how far her waves reach a boat moored out there.
+test('the ferry sinks the water along her sides and her waves reach 20 m', () => {
+  const water = field(() => 20), s = boat('ferry');
+  const go = seconds => { for (let i = 0; i < Math.round(seconds / dt); i++) { step(s, water, 1); water.advance(s); } };
+  go(30);
+  const x = s.x + 25, y = s.y - 20;
+  let side = 0, low = 0, high = 0, n = 0;
+  for (let t = 0; t < 30; t += 1) {
+    for (let i = 0; i < 4; i++) { go(.25); const h = water.heightAt(x, y); low = Math.min(low, h); high = Math.max(high, h); }
+    side += water.heightAt(s.x, s.y - 2.4); n++;
+  }
+  assert.ok(side / n < -.1, 'water beside her ' + side / n);
+  assert.ok(high - low > .15, 'wave 20 m off her track ' + (high - low));
+});
+
+test('the ferry\'s race runs along a quay and not through it', () => {
+  const water = field(x => x < -12 ? 0 : 10), s = boat('ferry');
+  const here = { x: s.x, y: s.y };
+  for (let t = 0; t < 12; t += dt) {
+    step(s, water, .6); Object.assign(s, { ...here, theta: 0, vx: 0, vy: 0, omega: 0 }); water.advance(s);
+  }
+  const at = (x, y) => water.currentAt(x, here.y + y, false) ?? { x: 0, y: 0 };
+  assert.equal(at(-16, 0).x, 0, 'behind the wall');
+  assert.ok(at(-10, 8).y > .1 && at(-10, -8).y < -.1, `along the quay ${at(-10, 8).y} ${at(-10, -8).y}`);
+});
+
+// Full throttle and hard over, or straight on.
+function turning(id, steer, seconds) {
+  const s = boat(id, { vx: 8 * KNOT }), water = new BoatWater(), lever = sim.powerboat.leverFor(sim.profiles.get(id), 6000);
+  const go = helm => sim.stepBoat(s, { steer: helm, trim: 0, crewPose: 2, helmHold: true, difficulty: 'easy', motor: { throttle: lever } }, { ...calm, boatWater: water }, dt);
+  for (let i = 0; i < 10 / dt; i++) go(0);
+  let met = 0, roll = 0, own = 0;
+  for (let i = 0; i < seconds / dt; i++) {
+    go(steer);
+    if (i % 12) continue;
+    met = Math.max(met, Math.abs(water.sample(water.past.eta, s.x, s.y)));
+    roll = Math.max(roll, Math.abs(s.heel));
+    own = Math.max(own, water.selfShare);
+  }
+  return { met, roll: roll * 180 / Math.PI, own };
+}
+
+test('in a tight circle she runs into the waves she made before', () => {
+  const circle = turning('rib', 1, 14);
+  assert.ok(circle.met > .05, 'her old wake under her ' + circle.met);
+  assert.ok(circle.roll > 2, 'rolled by ' + circle.roll);
+  assert.equal(circle.own, 0, 'and not by the water she is still making');
+});
+
+test('running straight she meets none of her own wake', () => {
+  const straight = turning('rib', 0, 14);
+  assert.ok(straight.met < .005, 'under her ' + straight.met);
+  assert.equal(straight.own, 0);
+});
+
+test('a hard stop from speed sets her down smoothly', () => {
+  const s = boat('mahogni', { vx: 20 * KNOT }), water = new BoatWater();
+  let lever = sim.powerboat.leverFor(sim.profiles.get('mahogni'), 3500);
+  for (let i = 0; i < 16 / dt; i++) {
+    lever = Math.max(.02, Math.min(1, lever + (20 - Math.hypot(s.vx, s.vy) / KNOT) * dt * .02));
+    step(s, water, lever);
+  }
+  let before = s.pitch, fastest = 0, roll = 0;
+  for (let i = 1; i <= 8 / dt; i++) {
+    step(s, water, 0);
+    if (i % 6) continue;
+    fastest = Math.max(fastest, Math.abs(s.pitch - before) / (6 * dt));
+    roll = Math.max(roll, Math.abs(s.heel));
+    before = s.pitch;
+  }
+  assert.ok(fastest * 180 / Math.PI < 12, 'pitching at ' + fastest * 180 / Math.PI + ' degrees a second');
+  assert.ok(roll * 180 / Math.PI < 1.5, 'rolled by ' + roll * 180 / Math.PI);
+});
