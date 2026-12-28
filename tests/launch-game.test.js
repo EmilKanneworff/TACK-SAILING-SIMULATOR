@@ -131,6 +131,8 @@ test('the quick way by keys: back down, E lets her go, B goes aboard, and the ar
   // She may still be sliding on the wet ramp with her rear wheels locked.
   await expect.poll(async () => (await tow(page)).speed, { timeout: 20000 }).toBe(0);
   const car = () => page.evaluate(() => { const c = SAILING_GAME.state.tow.car; return [c.x, c.y, +c.steer.toFixed(6)]; }), stands = await car();
+  // Starting leaves the engines tilted, so U lowers them first, also with them stopped.
+  await page.keyboard.press('KeyU'); await expect.poll(() => page.evaluate(() => SAILING_GAME.state.motor.trim), { timeout: 30000 }).toBeLessThan(0);
   await page.waitForTimeout(200); await page.keyboard.down('ArrowDown'); await page.waitForTimeout(700); await page.keyboard.up('ArrowDown');
   expect((await tow(page)).started).toBe(true); await expect.poll(() => out(page), { timeout: 60000 }).toBeGreaterThan(40);
   expect(await car()).toEqual(stands);

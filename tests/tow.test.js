@@ -22,7 +22,9 @@ function quick(g,{steer=()=>0,deep=g=>g.t.deep,watch=()=>{},seconds=90}={}){
  const {s,t}=g;let i=0;const go=(until,ask,motor)=>{for(;i<seconds*60&&!until();i++){g.step(typeof ask==='function'?ask(i):ask,motor);watch(i);assert.ok(Number.isFinite(s.x+s.heave+s.heel),'alle tal er rigtige tal');}};
  go(()=>deep(g),i=>({drive:place(t).u>6||t.car.speed<-1.9&&t.car.speed>-9?-.6:-1,park:false,steer:steer(g,i)}));
  g.step({park:true});go(()=>!t.car.speed,{});g.step({act:true});go(()=>!t.lashed&&!t.strap.on&&!t.work,{});
- g.step({do:'board'});go(()=>S.local(s.x,s.y).u>45,{start:true},{throttle:-.5});return g;
+ g.step({do:'board'});
+ // Starting leaves the engines where they are: they are lowered by hand first.
+ run(g,{},2,{trim:-1});go(()=>S.local(s.x,s.y).u>45,{start:true},{throttle:-.5});return g;
 }
 const run=(g,ask,seconds,motor)=>{for(let i=0;i<seconds*60;i++)g.step(typeof ask==='function'?ask(i):ask,motor);};
 const until=(g,done,ask,seconds,motor)=>{for(let i=0;i<seconds*60;i++){if(done())return true;g.step(typeof ask==='function'?ask(i):ask,motor);}return done();};
@@ -49,7 +51,14 @@ test('the quick way on Easy: back down, one key, and she slides off without a je
  quick(g,{watch(){low=Math.min(low,clearance(s));if(was&&!t.lashed&&!t.aboard)jolt=Math.max(jolt,Math.hypot(s.vx-was[0],s.vy-was[1],s.heaveVelocity-was[2])/dt);was=[s.vx,s.vy,s.heaveVelocity];}});
  assert.ok(t.aboard&&t.started&&!t.lashed&&!t.strap.on);assert.ok(S.local(s.x,s.y).u>=45,'hun sejler');assert.equal(t.bumps,0);
  assert.ok(low>-.02,`kølen er aldrig nede i rampen: ${low.toFixed(3)}`);assert.ok(jolt<12,`intet ryk: ${jolt.toFixed(1)} m/s2`);
- assert.ok(s.motor.trim<15*D,'motorerne sænkede sig selv');
+ assert.ok(s.motor.trim<15*D,'motorerne er sænket');
+});
+
+test('the tilted engines take the trim with the engine stopped, and starting does not lower them',()=>{
+ const g=yard(),{s,t}=g;g.step({do:'free'});run(g,{},2);g.step({do:'board'});run(g,{},3);
+ assert.ok(t.tilted&&s.motor.trim>70*D);g.step({start:true},{throttle:.5});run(g,{},3,{throttle:.5});assert.ok(t.started&&t.tilted&&s.motor.trim>70*D,'de bliver oppe');
+ t.started=false;run(g,{},3,{trim:-1});assert.ok(!t.tilted&&s.motor.trim<0,'ned med slukket motor');
+ run(g,{},3,{trim:1});assert.ok(t.tilted&&s.motor.trim>70*D,'og op igen');
 });
 
 /* ---- Everything has a state of its own ---- */

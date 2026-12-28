@@ -76,23 +76,33 @@ function prepare(s,c,control,dt){
   }else e.shift=0;
  });
  // On the trailer the engines are off and tilted up out of harm's way. They can
- // be let down and started anywhere, and starting them lets them down.
+ // be let down and tilted anywhere, and starting them leaves them as they are.
  m.off=!!(s.tow&&!s.tow.started);
- if(m.off){m.order=m.throttle=0;m.trim=move(m.trim,s.tow.tilted?p.trim.tilt*D:0,20*D*dt);for(const e of m.engines){e.order=e.gear=0;}return m;}
+ const push=Math.abs(ask.trim)>.02?clamp(ask.trim,-1,1):0;
+ if(m.off){
+  m.order=m.throttle=0;for(const e of m.engines){e.order=e.gear=0;}
+  // By hand they go where they are put; else where the trailer work left them.
+  if(push){m.trim=clamp(m.trim+push*(p.trim.hand[2]||20)*D*dt,p.trim.in*D,p.trim.tilt*D);m.kept=s.tow.tilted=push>0;}
+  else if(m.kept!==s.tow.tilted){m.kept=undefined;m.trim=move(m.trim,s.tow.tilted?p.trim.tilt*D:0,20*D*dt);}
+  return m;
+ }
+ m.kept=undefined;
  m.throttle=m.order;
  trim(m,p.trim,ask,way,steer,dt);
+ if(s.tow&&push)s.tow.tilted=m.trim>(p.trim.out+.5)*D;
  if(s.tow&&!s.tow.tilted&&m.trimAuto&&m.trim>p.trim.out*D)m.trim=move(m.trim,p.trim.out*D,20*D*dt);
  return m;
 }
 // The engines swing about a bracket on the transom: in towards it, or out and
 // up. The trim range is for planing. Beyond it they are tilted up for shallow
-// water, where they must not run hard, and power lowers them again.
+// water, and stay there until they are lowered. Only way on presses a powered
+// tilt back down.
 function trim(m,t,ask,way,steer,dt){
  const push=Math.abs(ask.trim)>.02?clamp(ask.trim,-1,1):0;
  m.trimAuto=ask.trimAuto!==false;
  // A tap moves them a little. Held, they soon run at full pace.
  m.trimHeld=push?m.trimHeld+dt:0;
- if(m.trimAuto&&!push){
+ if(m.trimAuto&&!push&&m.trim<=t.out*D+1e-3){
   const best=mix(t.start,t.best,smooth(8,17,way));
   m.trim=move(m.trim,(way>13?mix(best,t.turn,steer):best)*D,t.rate*(m.trim>t.out*D?1:.45)*D*dt);
  }else if(push){
@@ -101,7 +111,7 @@ function trim(m,t,ask,way,steer,dt){
   const past=m.trim>end+1e-6||m.trimStop>t.stop;
   m.trim=clamp(m.trim+push*mix(t.hand[0],past?t.hand[2]:t.hand[1],smooth(0,.35,m.trimHeld))*D*dt,t.in*D,past?t.tilt*D:end);
  }else m.trimStop=0;
- if(m.trim>t.out*D&&(Math.abs(m.order)>.3||way>6))m.trim=Math.max(t.out*D,m.trim-t.hand[2]*D*dt);
+ if(!t.manual&&m.trim>t.out*D&&way>6)m.trim=Math.max(t.out*D,m.trim-t.hand[2]*D*dt);
 }
 const hub=(p,at,t)=>{const b=p.trim.pivot,x=at.x-b.x,y=at.y-b.y,c=Math.cos(t),s=Math.sin(t);return {x:b.x+x*c+y*s,y:b.y+y*c-x*s,z:at.z};};
 // The lower units as steering blades, and as what touches the seabed first.
@@ -292,7 +302,9 @@ function hull(s,c,a,env,dt,hydro){
  // to climb it. The water also leaves the transom, which costs its pressure.
  // A bow wave takes a moment to build and to fall away. Where it is strong, as
  // under a light boat heavy aft, it is followed with that lag, from none.
- const wave=hump(fn,k.humpTo)*Math.sign(speed);m.bowWave=k.bowLag?(m.bowWave||0)+(wave-(m.bowWave||0))*(1-Math.exp(-dt/k.bowLag)):wave;
+ // A boat that squats in it has no such wave astern: there it stood her on her
+ // bow, lifted the propeller clear and let the engine race, over and over.
+ const wave=hump(fn,k.humpTo)*(k.squat?speed>0?1:0:Math.sign(speed));m.bowWave=k.bowLag?(m.bowWave||0)+(wave-(m.bowWave||0))*(1-Math.exp(-dt/k.bowLag)):wave;
  const bow=m.bowWave*k.hump*Math.cos(s.heel)**2,trimStiffness=rho*c.gravity*k.waterBeam*c.referenceWaterline**3/12*.62;
  // It fades as the bow comes clear and less of her rests on that wave.
  out.pitch+=trimStiffness*bow*Math.min(1,wettedArea/data.area)**(k.bowFade??3);
