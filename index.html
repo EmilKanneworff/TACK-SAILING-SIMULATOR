@@ -3809,7 +3809,9 @@ class SailingScene {
     const pulley=(parent,x,y,z,r=.047)=>{const group=new T.Group();group.position.set(x,y,z);parent.add(group);this.mesh(new T.TorusGeometry(r,.014,6,16),m.black,group);this.cylinder([0,0,-.018],[0,0,.018],r*.40,m.metal,group);return group;};
     this.sheetBlocks=[pulley(this.boomPivot,-foot*.955,-.038,0),pulley(this.boomPivot,-foot*.525,-.038,0)];
     pulley(this.boomPivot,-foot*.35,-.06,0,.036);
-    this.sheetLead=pulley(this.hull,...this.sheetFoot.toArray(),.036);
+    // A boat built first on a fresh page (the Optimist) has no sheet foot yet: its own model
+    // moves this block to the right place afterwards.
+    this.sheetLead=pulley(this.hull,...(this.sheetFoot||this.V(this.travelerX||0,.33,0)).toArray(),.036);
     this.travelerBlock=pulley(this.hull,this.travelerX,.33,0,.026);
     this.line([[-.12,.025,.035],[-foot,.025,.035]],'#d6af69',this.boomPivot);
     const clewStrap=this.mesh(new T.TorusGeometry(.035,.009,5,12),m.black,this.boomPivot);clewStrap.position.set(-foot,0,0);clewStrap.rotation.y=Math.PI/2;
