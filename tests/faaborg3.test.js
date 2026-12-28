@@ -12,7 +12,7 @@ require.cache[chartPath].exports = target => { installChart(target); scope = tar
 const sim = require('../assets/simulation/node').createSimulation();
 require.cache[chartPath].exports = installChart;
 const BERTHS = { 'faaborg-havn': -13000, 'avernako-havn': -13600, 'lyo-havn': -14200 };
-for (const port of scope.SeaChart.ports) delete port.ferryBerth;
+for (const port of scope.SeaChart.ports) { delete port.ferryBerth; delete port.carBerth; }
 for (const [id, y] of Object.entries(BERTHS)) scope.SeaChart.ports.find(p => p.id === id).ferryBerth = { x: 0, y, heading: 0, quayX: 0, quayY: y };
 // She lies bow to the quay, further out than the chart's berth.
 const LIES = id => ({ x: 21.2, y: BERTHS[id] - 1.2, theta: Math.PI });

@@ -23,8 +23,10 @@ const ORDER=['faaborg-havn','bjorno-havn'];
 // and one with her port in the bow lies bow to the quay (berthBow).
 const config=id=>root.SailingBoats?.CONFIGS?.[id];
 const isFerry=id=>id==='ferry'||!!config(id)?.carFerry;
-const berths=id=>{const c=config(id),reach=c?.berthReach;return (root.SeaChart?.ports||[]).filter(p=>p.ferryBerth&&(!c?.berthPorts||c.berthPorts.includes(p.id))).map(p=>{
- const b=p.ferryBerth,fx=Math.cos(b.heading),fy=Math.sin(b.heading),aside=c?.berthAside||0;return reach?{...b,id:p.id,x:b.quayX+fx*reach+fy*aside,y:b.quayY+fy*reach-fx*aside,quayHeading:b.heading,heading:b.heading+(c.berthBow?Math.PI:0)}:{id:p.id,...b};});};
+const berths=id=>{const c=config(id),reach=c?.berthReach;// A car ferry has her own berth where the chart lays one, such as in Faaborg.
+ const at=p=>(c?.carFerry&&p.carBerth)||p.ferryBerth;
+ return (root.SeaChart?.ports||[]).filter(p=>at(p)&&(!c?.berthPorts||c.berthPorts.includes(p.id))).map(p=>{
+ const b=at(p),fx=Math.cos(b.heading),fy=Math.sin(b.heading),aside=c?.berthAside||0;return reach?{...b,id:p.id,x:b.quayX+fx*reach+fy*aside,y:b.quayY+fy*reach-fx*aside,quayHeading:b.heading,heading:b.heading+(c.berthBow?Math.PI:0)}:{id:p.id,...b};});};
 const nameOf=id=>({'faaborg-havn':'Faaborg','bjorno-havn':'Bjørnø','dyreborg-havn':'Dyreborg','avernako-havn':'Avernakø','lyo-havn':'Lyø'})[id]||id;
 
 function create(){

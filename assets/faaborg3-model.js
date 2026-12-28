@@ -298,8 +298,6 @@
   }
 
   // ---- Cars and people -------------------------------------------------------
-  // Faaborg's quay has its own measured road; another quay borrows its shape.
-  function road(P,b){return [[3.6,.1],...(P.QUAYS[b.id]||P.QUAYS['faaborg-havn']).road.slice(1)];}
   // A point d metres along a row of points, straight on past its end.
   function follow(pts,d){let i=1;for(;i<pts.length-1;i++){const l=pts[i-1].distanceTo(pts[i]);if(d<=l)break;d-=l;}return pts[i-1].clone().lerp(pts[i],Math.max(0,d/(pts[i-1].distanceTo(pts[i])||1)));}
   const long=pts=>pts.slice(1).reduce((sum,p,i)=>sum+p.distanceTo(pts[i]),0);
@@ -308,9 +306,9 @@
     scene.boatRoot.position.set(s.x,s.heave,-s.y);scene.heading.rotation.y=s.theta;scene.hull.rotation.set(s.heel,0,s.pitch||0,'ZXY');
     scene.hull.updateWorldMatrix(true,false);
     const V=(x,y,z)=>new T.Vector3(x,y,z),world=(x,y,z)=>V(x,y,z).applyMatrix4(scene.hull.matrixWorld);
-    const b=F.berths(s.boatId).map(b=>({...b,d:Math.hypot(b.x-s.x,b.y-s.y)})).sort((p,q)=>p.d-q.d)[0],near=!!b&&b.d<220;
+    const b=F.berths(s.boatId).map(b=>({...b,d:Math.hypot(b.x-s.x,b.y-s.y)})).sort((p,q)=>p.d-q.d)[0],near=!!b&&b.d<220,ways=b&&(global.TackFerryPeople.CAR_QUAYS[b.quays||b.id]||global.TackFerryPeople.CAR_QUAYS['faaborg-lyo']);
     const quay=b&&{...b,heading:b.quayHeading};
-    const ashore=(back,off)=>{const p=P.ashore(quay,back,off);return V(p.x,p.y,p.z);};
+    const on=([x,y])=>V(x,P.ground(x,-y),-y);
     // The visor lifts first, then the ramp comes down on the quay.
     const open=m.ramp||0,lift=smooth(0,.55,open),lower=smooth(.4,1,open);
     f.port.rotation.z=lift*.95;
@@ -337,14 +335,14 @@
       return [...from,tip,world(RAMP.x,FLOOR+.06,0),world(15.6,FLOOR,0),world(11.4,FLOOR,q.z),world(q.x,FLOOR,q.z)];};
     const driven=unloading?cars-1:cars;
     for(let i=0;i<(unloading?cars-1:cars);i++)parked(i);
-    if(near&&loading){const way=inWay(driven,[ashore(6,8),ashore(3.6,.1)]),total=long(way);drive(way,1.4+smooth(0,1,u)*(total-1.4),PAINTS[(driven*5+trip+(m.lastPort===b.id?0:1))%6]);}
-    if(near&&unloading){const way=inWay(driven,[ashore(15,-4),ashore(7,-3),ashore(2.4,-.2)]),total=long(way);
+    if(near&&loading){const way=inWay(driven,[on(ways.road[1]),on(ways.road[0])]),total=long(way);drive(way,1.4+smooth(0,1,u)*(total-1.4),PAINTS[(driven*5+trip+(m.lastPort===b.id?0:1))%6]);}
+    if(near&&unloading){const way=inWay(driven,ways.out.map(on)),total=long(way);
       // Out the way it came, turning off the other way from the queue.
       drive(way,(1-smooth(0,1,u))*total,PAINTS[(driven*5+trip)%6]);}
     else if(unloading)parked(driven);
     if(near&&queue){
-      const way=road(P,b).map(([x,z])=>ashore(x,z)),waiting=Math.min(queue.cars,17);
-      const from=long([way[0],way[1]])+2.5;
+      const way=ways.road.map(on),waiting=Math.min(queue.cars,17);
+      const from=ways.from;
       for(let k=loading?1:0;k<waiting;k++){const d=from+5.4*(k-(loading?smooth(0,1,u):0)),p=follow(way,d+1.35),q=follow(way,d-1.35),v=q.clone().sub(p).normalize();
         const at=p.add(q).multiplyScalar(.5);at.y=P.ground(at.x,at.z);put(at,Math.atan2(-v.z,v.x),0,PAINTS[((cars+k)*5+trip+1)%6]);}
     }
@@ -356,7 +354,7 @@
       const x=-18.4+(i*3.7)%11.4,z=-3+((i*2.9)%6.0),top=i%6===5;
       person(world(top?-4.8+(i%4):x,top?HOUSE.top:TOP,top?-3+(i*1.3)%6:z),s.theta+i*2.1);
     }
-    if(near&&queue)for(let i=0;i<Math.min(queue.passengers,24);i++){const at=ashore(2.6+1.0*(i%6),-6.5-.9*Math.floor(i/6)-.2*Math.sin(i*3));person(at,quay.heading+Math.PI+.4*Math.sin(i));}
+    if(near&&queue){const [fx,fy,dx,dy]=ways.folk;for(let i=0;i<Math.min(queue.passengers,24);i++){const k=i%8,row=Math.floor(i/8)*.55+.1*Math.sin(i*3),at=on([fx+dx*k-dy*row,fy+dy*k+dx*row]);person(at,quay.heading+Math.PI+.4*Math.sin(i));}}
     f.folk.forEach((mesh,k)=>{mesh.count=count[k];mesh.instanceMatrix.needsUpdate=true;});
   }
   global.TackFaaborg3={build,update,fittings,slot,LANES,ROWS,follow};
