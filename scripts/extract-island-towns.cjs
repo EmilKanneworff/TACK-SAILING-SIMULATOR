@@ -53,7 +53,7 @@ function look(e,w,kind='village'){
  const shed=['shed','garage','carport','hut'].includes(t.building)||w.area<55;
  const farm=['barn','farm_auxiliary','stable','cowshed'].includes(t.building)||w.area>(kind==='suburb'?600:260);
  let wall,roof,eaves=levels?levels*2.8+.2:n<.6?2.7:3.2;
- if(summer){eaves=shed?2:2.3;wall=pick(n,[[.4,8],[.7,5],[.86,6],[1,2]]);roof=pick(m,[[.6,5],[.85,3],[1,6]]);}
+ if(summer){eaves=shed?2:2.3;wall=pick(n,[[.3,8],[.52,5],[.74,11],[.88,6],[1,2]]);roof=pick(m,[[.6,5],[.85,3],[1,6]]);}
  else if(shed){eaves=2.2;wall=pick(n,[[.35,8],[.6,5],[.8,6],[1,2]]);roof=m<.6?5:3;}
  else if(farm){eaves=3.2;wall=pick(n,[[.4,4],[.7,2],[.85,5],[1,0]]);roof=pick(m,[[.65,3],[.85,0],[1,6]]);}
  else if(kind==='suburb'){wall=pick(n,[[.35,4],[.6,0],[.9,2],[1,5]]);roof=pick(m,[[.5,0],[.8,6],[1,3]]);}
