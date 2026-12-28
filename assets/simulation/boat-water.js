@@ -20,6 +20,18 @@
 })(function(root){
 'use strict';
 const G=9.81,PI=Math.PI;
+// The owner's choices; these values leave the water as it is.
+const TUNE={
+ roll:2,   // how far moored boats roll (owner chose A2, 28 Dec)
+ stop:1,   // how hard her own wake takes her when she is stopped
+ past:1,   // how much her waves that have left her are raised (1: the field's own)
+ catch:0,  // a modelled following wave at a hard stop from the plane; the field
+           // does not raise it in time by itself. 0 is off.
+ sooner:0, // 1: her own wake is felt at slow speeds too
+ slow:1,   // how much harder a small motor boat presses at those speeds
+ wake:1,   // height of small motor boats' wakes
+ wall:0    // what a quay takes of a wave; 0 throws it all back
+};
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x)),smooth=(a,b,x)=>{const t=clamp((x-a)/(b-a),0,1);return t*t*(3-2*t);};
 // Half width of the convolution, in cells.
 const R=6,SIDE=128;
@@ -60,11 +72,6 @@ const TURN_REACH=24;
 // The most a wave stands under a hull that is being overtaken by her own wake,
 // in metres: higher than that it breaks, within a fraction of a second.
 const BREAK=.35,BREAK_SECONDS=.1;
-// Strengths to compare. past: how much her own waves that have left her are
-// raised above what the field makes of them (1 is the field's own answer).
-// catch: a modelled following wave at a hard stop from the plane, in shares of
-// its full height; the field cannot raise it in time by itself. 0 is off.
-const TUNE={past:1,catch:0};
 const FOLLOW_HEIGHT=.25,FOLLOW_LONG=2,FOLLOW_GAP=2.5,FOLLOW_SECONDS=4;
 const CURRENT_CELL=2,CURRENT_SECONDS=7;
 
@@ -228,6 +235,7 @@ class BoatWater{
  }
  reset(){
   this.own.clear();this.others.clear();this.past.clear();this.bin.fill(254);this.clearStreams();
+  this.own.motor=this.own.tracked=this.others.motor=this.others.tracked=this.past.motor=this.past.tracked=false;
   this.i0=null;this.j0=null;this.off={x:0,y:0};this.wave=null;this.planed=0;this.time=null;this.steps=0;this.memory=0;this.selfShare=0;this.seen=null;
  }
  clearStreams(){for(const c of this.streams){c.u.fill(0);c.v.fill(0);c.live=false;}}
@@ -253,6 +261,8 @@ class BoatWater{
   // Waves spend themselves on a shelving shore. A quay stands in deep water and
   // is met at full height, and throws them back.
   this.loss[k]=2.5*smooth(1.3,.1,h);
+  if(TUNE.wall&&h>.05&&this.depthAt){const x=(this.i0+i)*this.cell,y=(this.j0+j)*this.cell;
+   if([1.5,3,4.5].some(r=>[[r,0],[-r,0],[0,r],[0,-r]].some(([a,b])=>this.depthAt(x+a,y+b)<=.05)))this.loss[k]=Math.max(this.loss[k],TUNE.wall);}
   return this.bin[k]=bin;
  }
 
@@ -471,7 +481,9 @@ class BoatWater{
   const centre=state.hydro?.hullCenterOfBuoyancy?.x??0;
   const way=Math.hypot((state.vx||0)-(state.waterX||0),(state.vy||0)-(state.waterY||0));
   const gain=m.kind==='motor'?1+(wakeGain(way/Math.sqrt(G*Math.cbrt(weight)))-1)*(1-smooth(4,15,weight)):1;
-  return {gain,x:state.x,y:state.y,theta:state.theta,length:m.referenceWaterline??m.length*.91,beam:m.hullBeam??m.beam,offsets:m.hullOffsets,transom:!!m.vee&&!m.sailboard,
+  const froude=way/Math.sqrt(G*Math.cbrt(weight));
+  const small=m.kind==='motor'&&weight<15?TUNE.wake*(1+(TUNE.slow-1)*smooth(.2,.5,froude)*(1-smooth(.9,1.3,froude))):1;
+  return {gain:gain*small,tracked:m.kind!=='motor',x:state.x,y:state.y,theta:state.theta,length:m.referenceWaterline??m.length*.91,beam:m.hullBeam??m.beam,offsets:m.hullOffsets,transom:!!m.vee&&!m.sailboard,
    // What planing lift carries is not displaced, but the hull still presses the
    // water down with it: most of that weight stays on the surface, further aft.
    volume:clamp(volume+lift*weight*.7,0,weight*1.7),trim:clamp(centre/m.length-.12*lift,-.2,.2)};
@@ -494,6 +506,7 @@ class BoatWater{
   // drag and planing model already charge her for. Only as she falls behind
   // that speed do they come to her as waves of their own.
   this.selfShare=this.memory>.5?smooth(.12,.6,1-speed/this.memory)*smooth(.5,1.5,this.memory):0;
+  if(TUNE.sooner&&this.memory>.5&&this.memory<3.5)this.selfShare=Math.max(this.selfShare,TUNE.sooner*smooth(.02,.15,1-speed/this.memory));
   // A boat that turns loses way too, but runs out of her own wake, not ahead of it.
   this.selfShare*=1-smooth(.08,.25,Math.abs(own.omega||0));
   this.follow(own,speed,dt);
@@ -565,7 +578,12 @@ class BoatWater{
     if(i<x0)x0=i;if(i>x1)x1=i;if(j<y0)y0=j;if(j>y1)y1=j;
    }
   }
-  if(x1>=0){to.live=grow(to.live,x0,y0,x1,y1);to.fed=[x0,y0,x1,y1];}
+  if(x1>=0){
+   to.live=grow(to.live,x0,y0,x1,y1);to.fed=[x0,y0,x1,y1];
+   // A motor boat's waves stay drawn after they have left her.
+   if(from.motor)to.motor=true;
+   to.tracked=!to.motor;
+  }
  }
  // Waves that overtake her as she slows stand no higher under her than a wave
  // can before it breaks.
@@ -597,6 +615,10 @@ class BoatWater{
   const one=(field,s)=>{
    const hull=BoatWater.hull(s);
    if(!hull)return;
+   // Sail and paddle craft have their wake drawn from their track; the drawing
+   // leaves a field out when it holds only their waves.
+   if(!hull.tracked)field.motor=true;
+   field.tracked=!field.motor;
    hull.x+=s.vx*behind;hull.y+=s.vy*behind;
    this.stamp(field,hull);
   };
@@ -621,12 +643,13 @@ class BoatWater{
   return (a[k]*(1-p)+a[k+1]*p)*(1-q)+(a[k+n]*(1-p)+a[k+n+1]*p)*q;
  }
  // The surface as it is drawn: every wave and hollow.
- heightAt(x,y){
+ heightAt(x,y,drawnOnly){
   if(this.i0===null)return 0;
   let height=0;
-  for(const f of [this.own,this.others,this.past])if(f.live)height+=this.sample(f.eta,x,y)+this.sample(f.press,x,y);
+  for(const f of [this.own,this.others,this.past])if(f.live&&!(drawnOnly&&f.tracked))height+=this.sample(f.eta,x,y)+this.sample(f.press,x,y);
   return height+this.followAt(x,y);
  }
+ drawnAt(x,y){return this.heightAt(x,y,true);}
 
  /* What one hull feels at a place: height over the sea, its slope (dx east, dy
   * north), its rise and the motion of the water. With `own`, she feels the
@@ -653,7 +676,7 @@ class BoatWater{
   };
   add(this.others,1,false);
   add(this.past,1,false);
-  add(this.own,own?this.selfShare:1,own);
+  add(this.own,own?this.selfShare*TUNE.stop:1,own);
   if(this.wave){
    const here=this.followAt(x,y);
    height+=here;

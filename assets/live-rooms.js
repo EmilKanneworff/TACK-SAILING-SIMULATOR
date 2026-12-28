@@ -8,7 +8,7 @@
 })(function ({ Sim,RoomSimulation,neutral,roomWeather,identity,validCode,newCode,id,randomInt,log,hostLeaves=false,maxBuffer=256*1024 }) {
 const protocol = identity.protocol, browserAuthority = identity.authority==='browser', MAX_PLAYERS = identity.capacity;
 const GRACE_MS = 30000, LOBBY_TTL = 60*60*1000, MAX_BUFFER = maxBuffer;
-const playerPalette = ['#fbbf4c','#63cbd7','#ee785c','#bd9cf5','#8dcc6b','#ef89ba'];
+const playerPalette = ['#fbbf4c','#63cbd7','#ee785c','#bd9cf5','#8dcc6b','#ef89ba','#7d9bff','#f2f0e6'];
 const rooms = new Map(), attempts = new Map();
 const send = (ws,message,replaceable=false) => {
   if (ws?.readyState !== 1) return;

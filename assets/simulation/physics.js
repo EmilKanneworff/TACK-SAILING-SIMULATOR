@@ -1864,7 +1864,7 @@ function sliceBuffer(c){
 // way in also accelerates new water, and that is the blow of a landing bow.
 const NO_MOVED_WATER=Object.freeze({x:0,y:0,up:0,roll:0,pitch:0,yaw:0,entry:0});
 // One set of working numbers for all boats: a step is over before the next one
-// begins, and up to four boats take sixty steps a second.
+// begins, and up to eight boats take sixty steps a second.
 const slicePool=[],wet=[],shade=new Float64Array(64),equations=[[0,0,0],[0,0,0],[0,0,0]],loads=[0,0,0];
 function coupleSlices(row,column,coefficient){ // force on slice `row` from the motion of slice `column`
  const [m0,m1,m2]=equations,b=coefficient*column.roll,c=coefficient*column.pitch;

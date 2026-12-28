@@ -46,8 +46,7 @@ test('the graphics card and the hull contact read the same water height',async({
       scene.buildBoat(boat);
       const calm={...env,boatId:boat,waveHeight:0,chop:0,waterCurrentSpeed:0},s=P.createState({boatId:boat,x:0,y:-13000,theta:0},calm);
       s.seaState=0;s.vx=speed;scene.updateBoat(s,calm,0);water.forget(scene);
-      const field=new SailingBoatWater.BoatWater();
-      for(let i=0;i<900;i++){s.time+=1/30;s.x+=speed/30;field.advance(s,[]);water.sample('local',scene,s,calm,{local:true});}
+      for(let i=0;i<900;i++){s.time+=1/30;s.x+=speed/30;water.sample('local',scene,s,calm,{local:true});}
       const view=new T.PerspectiveCamera();view.position.set(s.x,62,-s.y);water.publish(s,view);
       area.value.set(s.x-15,-s.y,30,14);
       renderer.setRenderTarget(target);renderer.render(probe,camera);renderer.readRenderTargetPixels(target,0,0,64,32,pixels);renderer.setRenderTarget(null);
@@ -57,14 +56,14 @@ test('the graphics card and the hull contact read the same water height',async({
         const drawn=(pixels[k]+pixels[k+1]/255)/255-.5,read=water.contactHeight(x,-z);
         worst=Math.max(worst,Math.abs(drawn-read));top=Math.max(top,Math.abs(read));
       }
-      out[boat]={worst,top,waves:water.uniforms.contactWaveCount.value,field:water.uniforms.hullFieldBox.value.w};
+      out[boat]={worst,top,waves:water.uniforms.contactWaveCount.value};
     }
     target.dispose();material.dispose();mesh.geometry.dispose();
     return out;
   });
   console.log(JSON.stringify(result));
   for(const boat of ['yacht','ac72']){
-    expect(result[boat].top).toBeGreaterThan(.05);
+    expect(result[boat].top).toBeGreaterThan(.08);
     expect(result[boat].worst).toBeLessThan(.006);
   }
 });
