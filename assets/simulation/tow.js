@@ -154,7 +154,7 @@ function create(id='rib',{difficulty='easy',place=START[difficulty]||START.easy}
   hitched:true,parted:false,lashed:true,strap:{on:true,length:0,pull:0,way:0,lash:false},line:{on:false,length:0,pull:0},tilted:!!T.tilts,aboard:false,started:false,
   // What is known about her: clear of the trailer, and on her way out or home.
   off:false,homeward:false,away:0,share:1,load:0,pull:0,depth:0,touching:0,deep:false,bristle:0,rollers:0,winch:0,
-  skew:false,folded:false,lift:0,rising:0,ease:{x:0,y:0,tip:0},settle:null,hull:null,shove:0,far:9,waited:0,spinning:0,since:0,
+  skew:false,eased:false,floating:0,folded:false,lift:0,rising:0,ease:{x:0,y:0,tip:0},settle:null,hull:null,shove:0,far:9,waited:0,spinning:0,since:0,
   look:0,room:99,knock:0,work:null,queue:null,notice:null,rescue:null,home:null,parked:false,asleep:false,sharp:false,blocked:null,gap:-1,closing:0,bendRate:0,time:0,bumps:0,straightened:0,lastWay:0};
  t.car.theta=t.trailer.theta=theta;t.car.x=axle.x+run*Math.cos(theta);t.car.y=axle.y+run*Math.sin(theta);
  poseCar(t.car);poseTrailer(t);poseTrailer(t);t.strap.length=reach(t);
@@ -309,6 +309,23 @@ function coupling(t){
  const T=TRAILERS[t.id],h=at(t.trailer,{x:T.hitch.x,y:T.hitch.y,z:0}),b=at(t.car,{x:CAR.hitch.x,y:CAR.hitch.y,z:0});
  return {gap:gap(h,b),x:h.x-b.x,y:h.y-b.y,bend:Math.abs(wrap(t.car.theta-t.trailer.theta))};
 }
+/* What he does unasked, when the panel says so (`ask.auto`): the lashings come
+ * off as the trailer backs down the ramp and go on again as she is pulled up, and
+ * with the winch slackened and her afloat he unhooks the strap and takes her on
+ * the bow line. Nothing is forced: the forces still decide where she goes. */
+const unlash=t=>{t.lashed=false;loosen(t);};
+function helper(t,s,dt){
+ const car=t.car,r=t.strap,u=slip().local(t.trailer.x,t.trailer.y).u;
+ if(t.lashed){if(r.on&&!t.work&&!t.rescue&&car.speed<-.05&&u>1)unlash(t);}
+ else if(r.on&&!r.way&&!t.work&&car.speed>.5&&r.length<=reach(t)+.05&&inPlace(astray(t,s)))tie(t,s);
+ if(r.way<0)t.eased=true;else if(r.way>0||!r.on)t.eased=false;
+ // Slack, or gone off the rollers as fast as it was paid out: either way she floats free.
+ const free=t.eased&&r.on&&!t.lashed&&t.deep&&t.depth>0&&(t.off||astray(t,s).x<-.8||r.pull<60&&r.length-span(winch(t),eye(t,s))>.1);
+ t.floating=free?t.floating+dt:0;
+ if(t.floating<.6)return;
+ r.on=r.lash=t.eased=false;r.pull=r.way=t.floating=0;loosen(t);t.notice='floats';
+ if(!t.aboard&&!t.line.on&&!ACTS.line.why(t,s))ACTS.line.done(t,s);
+}
 /* What hands can do. `time` is how long it takes. `why` says what stands in the
  * way, and that is only ever reach. `on` tells the state of what can be both. */
 const ACTS={
@@ -368,7 +385,10 @@ function work(s,t,ask,dt){
  if(wish){if(!t.work)begun(t,s,wish);else if(wish!==t.work.id)t.queue=wish;}
  if(ask.start&&t.aboard&&(!t.started||t.line.on))begun(t,s,'start');
  // The winch, by hand: in, out or neither.
- if(ask.wind!=null){if(ask.wind)t.notice=!t.strap.on?'loose':t.lashed?'lashed':ask.wind>0&&span(winch(t),eye(t,s))<=reach(t)+.03?'home':null;t.strap.way=ask.wind;t.strap.lash=false;}
+ if(ask.wind!=null){
+  // Letting out, the lashings come off first. Hauling in, he leads her home and ties her.
+  if(ask.auto&&ask.wind<0&&t.lashed&&t.strap.on)unlash(t);
+  if(ask.wind)t.notice=!t.strap.on?'loose':t.lashed?(ask.auto?null:'lashed'):ask.wind>0&&span(winch(t),eye(t,s))<=reach(t)+.03?'home':null;t.strap.way=ask.wind;t.strap.lash=!!ask.auto&&ask.wind>0;}
  if(!t.work||(t.work.left-=dt)>0)return;
  const {id}=t.work,next=t.queue;t.work=t.queue=null;
  // It has moved out of reach meanwhile.
@@ -408,7 +428,7 @@ function step(s,c,ask,env,dt){
   q.vx=(q.x-o[0])/dt;q.vy=(q.y-o[1])/dt;q.heaveVelocity=(q.heave-o[2])/dt;q.omega=(q.theta-o[3])/dt;q.pitchRate=(q.pitch-o[4])/dt;q.heelRate=(q.heel-o[5])/dt;
  }
  for(let i=0;i<2;i++)p.roll[i]+=(p.vx*Math.cos(p.theta)+p.vy*Math.sin(p.theta)-(i?-1:1)*p.omega*T.track/2)*dt/T.tyre;
- reel(t,s,dt);
+ reel(t,s,dt);if(ask.auto)helper(t,s,dt);
  t.pull=0;t.load=0;t.touching=0;
  const stern=at(p,{x:T.tail+.35,y:0,z:0});t.depth=(place.u>-20?0:-1)-ground(stern.x,stern.y);
  if(t.lashed)seat(t,s);
