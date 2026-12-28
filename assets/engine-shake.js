@@ -12,6 +12,8 @@ const LOOK={
  rib:{shift:.0028,roll:.009,kick:.095,order:1,idle:650,fast:3000},
  jetski:{shift:.0012,roll:.009,kick:0,order:.8,idle:1600,fast:4500},
  mahogni:{shift:.0012,roll:.0032,kick:.012,order:.5,idle:650,fast:2500,lumpy:.6},
+ speedboat:{shift:.0024,roll:.007,kick:.085,order:1,idle:650,fast:3000},
+ minijet:{shift:.0012,roll:.009,kick:0,order:.8,idle:1600,fast:4500},
  ferry:{shift:.0035,roll:.0012,kick:.007,order:.75,idle:650,fast:1800}
 };
 // The owner asked for 15 % less than first shown (28 Dec).
