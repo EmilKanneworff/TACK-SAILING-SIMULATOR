@@ -24,6 +24,8 @@ test('the dock reef setting changes the reference geometry and sail loads on all
    Object.assign(env,{speed:0,gusts:0,waveHeight:0,chop:0,shelter:false});
    state.windClimate={speed:0,direction:0,gusts:0};
   });
+  // Cloth that was hung as the game began needs a few seconds to settle in the calm.
+  await page.clock.runFor(8000);
   let previous;
   for(const level of [0,1,2,0]){
    await chooseReef(page,level);
@@ -54,7 +56,8 @@ test('the dock reef setting changes the reference geometry and sail loads on all
      return area;
     }
     const mainPoint=scene.isCat?scene.wingPoint:scene.isYacht||scene.isFoiler?scene.mainFoilerPoint:scene.sailPoint;
-    const net=!!SailingCloth.of(state);
+    // The cruiser's cloth is only drawn, so there is no net in the physics to ask for.
+    const net=!!SailingCloth.of(state)||!!scene.clothView?.(false);
     const main=net?clothArea(scene.sailMesh):planform((u,v)=>mainPoint.call(scene,u,v,flat));
     const jib=!state.sail.jib?0:net?clothArea(scene.jibMesh):planform((u,v)=>scene.jibFoilerPoint(u,v,flat));
 
@@ -226,7 +229,7 @@ test('the drawn cloth rests when it hangs or pulls, and beats in waves that run 
  expect(loose.delay).toBeGreaterThan(0);
 });
 
-test('a sail with a net draws its narrow folds from the net',async({page})=>{
+test('only a sail with a net draws its narrow folds from the net',async({page})=>{
  const errors=[];page.on('pageerror',e=>errors.push(e.message));page.on('console',m=>{if(m.type()==='error'&&/shader|program/i.test(m.text()))errors.push(m.text());});
  await page.goto(process.env.TACK_URL||pathToFileURL(path.resolve('index.html')).href);
  await page.waitForFunction(()=>window.SAILING_GAME?.scene?.sailMesh);
@@ -236,7 +239,7 @@ test('a sail with a net draws its narrow folds from the net',async({page})=>{
   const drawn=await page.evaluate(()=>{const {scene}=SAILING_GAME;scene.render();
    return ['sailMesh','jibMesh'].map(key=>scene[key]?.material).filter(m=>m?.userData.cloth).map(m=>'CLOTH_NET' in (m.defines||{}));});
   expect(drawn.length).toBeGreaterThan(0);
-  expect(new Set(drawn)).toEqual(new Set([true]));
+  expect(new Set(drawn)).toEqual(new Set([boat!=='yacht']));
  }
  expect(errors).toEqual([]);
 });

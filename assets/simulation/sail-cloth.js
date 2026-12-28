@@ -121,27 +121,26 @@ const RACER_JIB={...SETUP,carry:1,most:35,
  // longer (Gentry, "The Aerodynamics of Sail Interaction", 1971). How much is tuned on the polar.
  grip:.95,stallEdge:.34,stallLoad:.42};
 // Turbåd 43: a cruising mainsail with a small head and a jib with a straight leech,
-// on a stayed mast. What differs from the Racer's is scaled to her larger rig
-// (estimates, then `grip` and the stall numbers tuned to the speed and heel she had).
+// on a stayed mast. Like the skiff's, her nets are only for the eye: the physics
+// sails her by the table. What differs from the Racer's is scaled to her larger rig
+// (estimates, tuned on how the sails stand).
 const YACHT_MAIN={...RACER_MAIN,
  cloth:.42,stretch:500e3,cutBend:.12,preBend:.10,cutTwist:2.3*DEG,rake:0,mastTip:10000,mastMass:20,mastDamping:90,
  tip:.212,            // head over foot, along the chord. A wider head hung caught after a tack in light
                      // air; some narrower ones flog in the net at 6 m/s.
  sheetTurn:430,      // 1/s2: with the shared 120 her large sail stretched the mainsheet 5 degrees
  boomSpring:200e3,kicker:[-.6,-.4,.4],sheetTop:[-1,.3],sheetDrop:.9,traveller:.9,sheetEnd:2e6,sheetSpring:400e3,
- fuller:1.04,       // cut a little over her area: hanging slack, the net gathers 2-4 % of it
- depth:.13,batten:600,grip:1.25,stallEdge:.30,stallLoad:.45, // tuned on the polar, heel and helm
- reach:[24.2,30,.27,.31]}; // boom angles, in degrees, between which the two stall numbers change to these, tuned on the old reaching speeds
+ fuller:1.048,       // cut a little over her area: hanging slack, the net gathers 2-4 % of it
+ depth:.13,batten:600,grip:1.25,stallEdge:.30,stallLoad:.45}; // how long the flow holds on to the cloth
 const YACHT_JIB={...RACER_JIB,
  cloth:.38,stretch:500e3,mastTip:15000,mastMass:8,mastDamping:60,clewMass:1.4,
- round:.15,          // a little roach on the leech: hanging slack, the net gathers about 6 % of her area
+ round:.24,          // roach on the leech: hanging slack, the net gathers about 8 % of her area
  foot:.30,           // m that she is set above her tack, clear of the raised bow
  clear:.30,          // m further aft than on the Racer before the mast stands in her way. Her whole leech is
                      // behind the front of the mast, and caught there its head stayed aback after a tack.
  lead:{aft:0,y:1.18,near:.55,far:1.7,fore:3.6,hard:.6,fade:[22,45]},sheetSpring:140e3,
- open:13,grip:1.15,stallEdge:.40,stallLoad:.49,reach:[28,40,.27,.31],
- narrowest:.45,       // share of her chord that the net keeps when she is rolled further: narrower, it pulls backwards
- stalls:true};        // held aback she stops turning the mainsail's air (the Racer's small jib goes on doing it)
+ open:13,grip:1.15,stallEdge:.40,stallLoad:.49,
+ narrowest:.45};      // share of her chord that the net keeps when she is rolled further: narrower, it folds up
 // Skiff 49: a square-topped mainsail of film with full battens and a self-tacking jib
 // on a carbon mast. Her nets are only for the eye: the physics sails her by the table
 // and never hears from them. So they are moved as little as still looks right, once in
@@ -370,9 +369,6 @@ const angles=new Float64Array(COLS),areaX=new Float64Array(COLS),areaY=new Float
 function blow(t,air,h,part=1){
  const {x,y,z,u,v,w,fx,fy,fz,flow,wake,pressure,row,area,wash,bound,config:c,cut}=t,{S}=cut,still=h===0,rho=c.airDensity,plate=c.sailPlateCD;
  const roll=t.roll,grip=S.grip*(1-.2*roll),{most}=S,down=cut.induced*grip,turned=1/(1+2*PI*down),keep=2*PI*S.suction*(1-roll),half=(c.sailProfileCD+.05*roll)*.5/COLS;
- // A sheet that is let out can give the flow another point to let go at.
- const eased=S.reach?smooth(S.reach[0]*DEG,S.reach[1]*DEG,Math.abs(t.boom)):0;
- const stallEdge=S.stallEdge+(eased&&S.reach[2]-S.stallEdge)*eased,stallLoad=S.stallLoad+(eased&&S.reach[3]-S.stallLoad)*eased;
  fx.fill(0);fy.fill(0);fz.fill(0);if(still)moves.fill(0);
  for(let j=0;j<ROWS;j++){
   const a=j*WIDE,low=j?a-WIDE:a,top=j===ROWS-1,high=a+WIDE,r=j*FIELDS,first=j*COLS;
@@ -422,7 +418,7 @@ function blow(t,air,h,part=1){
   const flat=(lead-down*PI*curve)*turned,swirl=flat+.5*curve;
   if(still)wake[j]=swirl;
   const edge=flat-.5*(swirl-wake[j]),lift=edge+.5*curve;
-  const e=edge/stallEdge,l=lift/stallLoad,e2=e*e,l2=l*l,e4=e2*e2,l4=l2*l2,joined=1/(1+e4*e4+l4*l4);
+  const e=edge/S.stallEdge,l=lift/S.stallLoad,e2=e*e,l2=l*l,e4=e2*e2,l4=l2*l2,joined=1/(1+e4*e4+l4*l4);
   if(still)flow[j]=joined;
   else{
    const travel=h*speed/chord;
@@ -1001,10 +997,7 @@ function moveJib(t,s,c,env,h,calm,wind=physics().windForState(s,env)){
  const line=jibRopes(jib,s,c,wind,h,t),air=meet(jib,s,c,env,undefined,jibAir);
  step(jib,air,line,h);if(calm)still(jib);
  {const before=jib.boom;jib.boom=Math.atan2(jib.z[CLEW],jib.cut.x-jib.x[CLEW]);jib.boomRate=wrap(jib.boom-before)/h;}
- const share=Math.min(1,CALM*h);crossAir(jib,t,air,share);
- // A jib held aback in a tack has stalled: its flow has let go and no longer
- // turns the mainsail's air, which would hold the boom on the old side.
- if(s.jibBack&&jib.cut.S.stalls)for(let i=0;i<t.wash.length;i++)t.wash[i]*=1-share;else crossAir(t,jib,air,share);
+ const share=Math.min(1,CALM*h);crossAir(jib,t,air,share);crossAir(t,jib,air,share);
  return air;
 }
 const SPOTS=[1,5,10],SPREAD=SPOTS.map((a,i)=>Float64Array.from({length:ROWS},(_,j)=>SPOTS.reduce((p,b,k)=>k===i?p:p*(j-b)/(a-b),1)));
@@ -1124,9 +1117,7 @@ function steady(s,c,env,override){
   fit(jib,s,c);place(jib,jib.boom,0,drawnShape(jib,s,c));front=meet(jib,s,c,env,override,jibAir);
   jib.wash.fill(0);t.wash.fill(0);blow(t,air,0);
   // The two sails turn each other's air. Going round twice comes within a few in a hundred.
-  // A jib that is let go flaps in the wind and no longer turns the mainsail's air.
-  const flaps=reach<limit-10*DEG&&!aback;
-  for(let i=0;i<2;i++){crossAir(jib,t,front,1);jib.row.fill(0);blow(jib,front,0);if(!flaps)crossAir(t,jib,air,1);t.row.fill(0);blow(t,air,0);}
+  for(let i=0;i<2;i++){crossAir(jib,t,front,1);jib.row.fill(0);blow(jib,front,0);crossAir(t,jib,air,1);t.row.fill(0);blow(t,air,0);}
   slacken(jib);
  }else{if(t.wash)t.wash.fill(0);t.row.fill(0);blow(t,air,0);}
  slacken(t);
