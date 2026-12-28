@@ -1689,7 +1689,7 @@ function automaticCrewTarget(s,c,controls,wind,sail,dt){
  const alert=roll?1:smooth(1.6,4,wind.tws||0);
  const steady=(calm,brisk)=>calm+(brisk-calm)*alert;
  // The answer to heel is a moment, so a longer reach needs less of it.
- const reach=c.id==='laser'?.73:1;
+ const reach=c.family==='laser'?.73:1;
  // A keelboat's crew needs longer to shift, and the sail eases as she rolls to
  // leeward. They look further ahead, or they would follow the roll around.
  const lead=c.kind==='keelboat'?.6:.32*alert;
@@ -1698,7 +1698,7 @@ function automaticCrewTarget(s,c,controls,wind,sail,dt){
  const inTack=wind.tws>.6&&angle<23*DEG&&(Math.abs(controls.steer||0)>.19||Math.abs(s.omega)>.12);
  const crossingEye=!roll&&inTack&&Math.abs(predicted)<19*DEG;
  const crossing=s.crewSideBlend*side<.46;
- const load=clamp(demand*side,0,1),extend=c.id==='laser'||c.racingYacht?stanceFor(c,load):1+2*((load+.05)**.57-.1813)/.8469;
+ const load=clamp(demand*side,0,1),extend=c.family==='laser'||c.racingYacht?stanceFor(c,load):1+2*((load+.05)**.57-.1813)/.8469;
  // The racer's four hang in their trapezes as long as the wind presses from the
  // side. On a run they sit on the rail, where the sheets and the tiller are.
  const outermost=c.racingYacht?3-smooth(100*DEG,125*DEG,angle):3;
@@ -3082,7 +3082,7 @@ function knockdownLoad(s,c,a,env){
 // The lightest craft, struck by something heavy, fly off faster than they ever
 // sail. The water then brakes them so hard that a sixtieth of a second is too
 // long to reckon with one force, and the speeds would grow without end.
-const HURLED={laser:12,skiff:16,windsurfer:20};
+const HURLED={laser:12,optimist:7,skiff:16,windsurfer:20};
 function step(s,controls,inputEnv,dt){
  // Rolled right round she is on her way up again, and her heel begins afresh.
  if(Math.abs(s.heel)>1.5*PI)s.heel-=Math.sign(s.heel)*2*PI;
