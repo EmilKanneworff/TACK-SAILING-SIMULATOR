@@ -2474,7 +2474,7 @@ class SailingScene {
         roughness=max(roughness,min(.13,1.2*slowWakeSteep)*stillAir);
         // The steep water of a heavy wake is broken by short ripples also in still
         // air: the sun stands in it as grains, not as one smooth sheet.
-        float broken=smoothstep(.02,.10,vBroken);
+        float broken=smoothstep(.07,.24,vBroken);
         roughness=max(roughness,.3*broken);
         // Where the ripples are drawn, each facet mirrors the sun sharply.
         roughness*=mix(.55,1.,smoothstep(8.,45.,distanceToEye));
