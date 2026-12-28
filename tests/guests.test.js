@@ -5,7 +5,7 @@ const scope={};require('../assets/simulation/powerboat-lines')(scope);require('.
 const B=scope.SailingBoats,G=scope.TackGuests;
 
 test('each boat takes no more than it has room for',()=>{
-  const most={laser:0,windsurfer:0,skiff:0,ac75:0,ac72:0,ferry:0,jetski:2,dinghy:3,gummi:3,mahogni:5,yacht:6,rib:8,longship:10};
+  const most={laser:0,windsurfer:0,skiff:0,ac75:0,ac72:0,ferry:0,jetski:2,minijet:1,dinghy:3,gummi:3,mahogni:5,yacht:6,rib:8,longship:10};
   for(const [id,max] of Object.entries(most)){
     assert.equal(G.max(id),max,id);
     assert.equal(G.total(G.counts(id,'9,9,9,9,9')),max,id);

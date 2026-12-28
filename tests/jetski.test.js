@@ -179,8 +179,8 @@ test('the body on her: seated on flat water, up in a crouch through a turn, and 
   assert.ok(back.pose.yaw < -.9, 'astern the rider looks over the shoulder');
 });
 
-test('she carries an anchor and lines, and no rig', () => {
-  assert.deepEqual(sim.gear.list('jetski'), ['anchor', 'berth']);
+test('she carries an anchor, lines and a tow tube, and no rig', () => {
+  assert.deepEqual(sim.gear.list('jetski'), ['anchor', 'berth', 'tube']);
 });
 
 test('run ashore at full speed she stops in the sand and is not thrown about', () => {

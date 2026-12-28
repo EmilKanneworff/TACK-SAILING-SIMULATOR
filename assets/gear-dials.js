@@ -29,6 +29,7 @@
     ramp:'<path d="M12 6h10M12 6v9h10M2 19.5h7"/><path class="live fill" style="fill:none;transform-origin:12px 14px;transform:rotate(calc((1 - var(--v,0))*62deg))" d="M12 14 3.5 18"/>',
     // Drawn in outline while they are stowed, and full when they hang out.
     fenders:'<path d="M4 3h16M12 3v4"/><rect x="8.3" y="7" width="7.4" height="14" rx="3.7"/><rect class="fill" style="opacity:var(--v,0)" x="8.3" y="7" width="7.4" height="14" rx="3.7"/>',
+    tube:'<path d="M2 5h6M8 5c2 2 3 4 4 6"/><ellipse cx="15" cy="14" rx="7" ry="4.5"/><ellipse class="fill" style="opacity:var(--v,0)" cx="15" cy="14" rx="7" ry="4.5"/><ellipse cx="15" cy="14" rx="3" ry="1.8"/>',
     moor:'<path d="M4 20V9M9 20V9M2 9h9M2 20h9"/><path class="fill" style="fill:none" d="M9 13c4 4 8 0 13 2"/>',
     lights:'<path class="fill" d="M8.5 13.5a5.5 5.5 0 1 1 7 0c-.8 1-1 2-1 3h-5c0-1-.2-2-1-3z"/><path d="M10 20h4"/>',
     searchlight:'<path class="fill" d="M3 9.5 9 6v12l-6-3.5z"/><path d="m13 8 8-3M13 12h8M13 16l8 3"/>',
@@ -78,7 +79,7 @@
     // Under power every tool of the harbour has a dial of its own, so that
     // fenders, lines and anchor are one press away. The most used come first.
     atHand(){
-      const rank=['fenders','berth','anchor','mooring','pilot','land'];
+      const rank=['fenders','berth','anchor','mooring','pilot','land','tube'];
       return this.panel.tools('harbour').sort((a,b)=>rank.indexOf(a.id)-rank.indexOf(b.id)).map(tool=>({id:tool.id,name:tool.name,key:tool.hint,spare:!['fenders','berth'].includes(tool.id),detail:tool.detail,press:button=>this.panel.press(tool,button),read:c=>{
         const v=tool.view(c),on=!!(v.pressed||v.lit),{anchor}=c.g;
         return {on,busy:v.busy,off:on?'':v.off,text:v.full||v.state,...tool.id==='anchor'?{value:Math.min(1,(anchor.rode||0)/50),figure:on?whole(anchor.rode||0)+' m':''}

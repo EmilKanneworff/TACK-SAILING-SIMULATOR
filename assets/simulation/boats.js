@@ -111,6 +111,10 @@
  if(!root.SailingLongship&&typeof require==='function')require('./longship')(root);
  // Optimist: a pram for one child with a sprit sail. Everything is in optimist.js.
  if(!root.SailingOptimist&&typeof require==='function')require('./optimist')(root);
+ // Minijet 22: a jet boat for one, seated. Lines and weights in minijet.js.
+ if(!root.SailingMinijet&&typeof require==='function')require('./minijet')(root);
+ // Daycruiser 21: a day cruiser with a cuddy and a sterndrive. Lines and weights in speedboat.js.
+ if(!root.SailingSpeedboat&&typeof require==='function')require('./speedboat')(root);
  // Windsurfer: one board, six sails, with a fin or a foil under her.
  const windsurfer=(area,foil)=>make('windsurfer','Windsurfer','Ét sejl, ingen ror. Du styrer med rig og fødder.',root.PowerboatLines.windsurfer(area,foil));
  const CONFIGS={
@@ -374,6 +378,8 @@
   skiff:make('skiff','Skiff 49','To i trapez på 4,99 meter. Hurtig, let og uden ro.',root.SailingSkiff.config()),
   gummi:make('gummi','Gummibåd 380','Gummibåd på 3,76 meter med 20 hk og håndstyr.',root.PowerboatLines.gummi()),
   longship:make('longship','Langskibet','Vikingeskib på 29,3 meter med råsejl og 60 årer.',root.SailingLongship.config()),
+  minijet:make('minijet','Minijet 22','Lille jetbåd i aluminium på 3,05 meter. 60 hk og vandstråle.',root.SailingMinijet.config()),
+  speedboat:make('speedboat','Daycruiser 21','Daycruiser på 6,30 meter med kahyt, til syv. 220 hk V6 indenbords med hækaggregat.',root.SailingSpeedboat.config()),
   optimist:make('optimist','Optimistjolle','2,31 meter. Børnenes jolle med sprydsejl.',root.SailingOptimist.config())
  };
  // The same boat with fuel, gear and people for the published speed test.
@@ -403,7 +409,7 @@
   return lineAt(p,x,2)+p.gunwale+p.deckCrown*(edge*edge-out*out);
  }
  // Use the same span limits as the drawn blades and split twin-rudder area.
- for(const p of [CONFIGS.laser,CONFIGS.dinghy,CONFIGS.yacht,CONFIGS.ferry,CONFIGS.rib,CONFIGS.rib.loads.full,CONFIGS.jetski,CONFIGS.mahogni,CONFIGS.gummi,CONFIGS.windsurfer,...Object.values(CONFIGS.windsurfer.loads),CONFIGS.skiff,CONFIGS.longship,CONFIGS.optimist]){
+ for(const p of [CONFIGS.laser,CONFIGS.dinghy,CONFIGS.yacht,CONFIGS.ferry,CONFIGS.rib,CONFIGS.rib.loads.full,CONFIGS.jetski,CONFIGS.mahogni,CONFIGS.gummi,CONFIGS.windsurfer,...Object.values(CONFIGS.windsurfer.loads),CONFIGS.skiff,CONFIGS.longship,CONFIGS.minijet,CONFIGS.optimist,CONFIGS.speedboat]){
   const taper=.82;
   let rudderRoot=p.rudderRootY??p.deckY-.10;
   if(p.family==='laser'){
@@ -768,9 +774,10 @@
  // The one at the tiller of the inflatable sits on the tube by the engine, feet
  // on the floor, and leans in over the boat.
  function seated(p){
-  const q=p.helmSeat,pelvis={x:q.x,y:q.y,z:q.z},chest={x:q.x+.12,y:q.y+.46,z:q.z-.10},head={x:q.x+.18,y:q.y+.72,z:q.z-.14};
-  const hips=[-1,1].map(k=>({x:q.x,y:q.y,z:q.z+k*.11})),knees=[-1,1].map(k=>({x:q.x+.42,y:q.y-.02,z:q.z-.16+k*.12})),feet=[-1,1].map(k=>({x:q.x+.40,y:p.cockpitFloorY+.06,z:q.z-.30+k*.12}));
-  const shoulders=[-1,1].map(k=>({x:chest.x,y:chest.y+.06,z:chest.z+k*.19})),hands=[{x:q.x+.25,y:q.y+.05,z:q.z+.2},{x:q.x+.1,y:q.y+.1,z:q.z-.55}],elbows=shoulders.map((v,i)=>({x:(v.x+hands[i].x)/2,y:(v.y+hands[i].y)/2-.1,z:(v.z+hands[i].z)/2}));
+  const q=p.helmSeat,lean=q.wheel?0:1,pelvis={x:q.x,y:q.y,z:q.z},chest={x:q.x+.12,y:q.y+.46,z:q.z-.10*lean},head={x:q.x+.18,y:q.y+.72,z:q.z-.14*lean};
+  // At a wheel the driver faces ahead, knees up and both hands on the rim.
+  const w=q.wheel,hips=[-1,1].map(k=>({x:q.x,y:q.y,z:q.z+k*.11})),knees=[-1,1].map(k=>w?{x:q.x+.40,y:q.y+.20,z:q.z+k*.15}:{x:q.x+.42,y:q.y-.02,z:q.z-.16+k*.12}),feet=[-1,1].map(k=>w?{x:q.x+.78,y:p.cockpitFloorY+.06,z:q.z+k*.16}:{x:q.x+.40,y:p.cockpitFloorY+.06,z:q.z-.30+k*.12});
+  const shoulders=[-1,1].map(k=>({x:chest.x,y:chest.y+.06,z:chest.z+k*.19})),hands=w?[-1,1].map(k=>({x:w.x,y:w.y,z:q.z+k*w.r})):[{x:q.x+.25,y:q.y+.05,z:q.z+.2},{x:q.x+.1,y:q.y+.1,z:q.z-.55}],elbows=shoulders.map((v,i)=>({x:(v.x+hands[i].x)/2,y:(v.y+hands[i].y)/2-.1,z:(v.z+hands[i].z)/2}));
   const mid=(a,b)=>({x:(a.x+b.x)/2,y:(a.y+b.y)/2,z:(a.z+b.z)/2}),segments=[{mass:27,p:mid(pelvis,chest)},{mass:8,p:pelvis},{mass:6,p:head}];
   for(let i=0;i<2;i++)segments.push({mass:8,p:mid(hips[i],knees[i])},{mass:4,p:mid(knees[i],feet[i])},{mass:1,p:feet[i]},{mass:2,p:mid(shoulders[i],elbows[i])},{mass:1.5,p:mid(elbows[i],hands[i])},{mass:.5,p:hands[i]});
   const total=segments.reduce((n,v)=>n+v.mass,0),cg={x:0,y:0,z:0};for(const v of segments){v.mass*=p.crewMass/total;for(const k of ['x','y','z'])cg[k]+=v.p[k]*v.mass/p.crewMass;}
@@ -778,7 +785,7 @@
  }
  function crewPoseAt(s,advanceDuck){
   // A rider sits astride and has a body of its own.
-  const p=get(s.boatId);if(p.rider&&root.SailingJet)return root.SailingJet.body(s,p);if(p.helmSeat)return seated(p);if(p.sailboard&&root.SailingBoard)return root.SailingBoard.body(s,p);
+  const p=get(s.boatId);if(p.helmSeat)return seated(p);if(p.rider&&root.SailingJet)return root.SailingJet.body(s,p);if(p.sailboard&&root.SailingBoard)return root.SailingBoard.body(s,p);
   return crewPose(s.boatId,s.crewPoseBlend??s.crewPose??1,s.crewSideBlend??s.crewSide??-1,s.crewSwim||0,0,false,s,advanceDuck);
  }
 

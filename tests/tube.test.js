@@ -1,0 +1,104 @@
+'use strict';
+// The towed tube: a rope that only pulls, a tube that swings wide in the turns,
+// riders who can be shaken off and climb back on.
+const test = require('node:test'), assert = require('node:assert/strict');
+const { createSimulation } = require('../assets/simulation/node');
+const sim = createSimulation(), KNOT = .514444;
+const env = { speed: 4, direction: 0, gusts: 0, waveHeight: 0, chop: 0, shelter: false, difficulty: 'easy' };
+const boat = (id = 'speedboat') => sim.createBoat(id, { x: 0, y: -13000, theta: 0, vx: 0, vy: 0 }, { ...env, boatId: id });
+const run = (s, seconds, control, each) => { for (let i = 0; i < seconds * 60; i++) { sim.stepBoat(s, { trim: 0, difficulty: 'easy', helmHold: true, steer: 0, ...control }, env, sim.fixedDt); each && each(); } return s; };
+const knots = s => Math.hypot(s.vx, s.vy) / KNOT;
+const tube = s => s.gear?.tube;
+const across = s => { const t = tube(s), a = sim.physics.axes(s.theta); return Math.abs((t.x - s.x) * a.rx + (t.y - s.y) * a.ry); };
+const order = (riders, hold = false) => ({ tube: true, tubeRiders: riders, tubeHold: hold });
+const zigzag = (s, gear, each) => { for (let k = 0; k < 3; k++) { run(s, 2.5, { steer: 1, gear, motor: { throttle: .85 } }, each); run(s, 2.5, { steer: -1, gear, motor: { throttle: .85 } }, each); } return s; };
+
+test('only the boats with a towing eye can take a tube', () => {
+  const s = run(boat('optimist'), 1, { gear: order(2) });
+  assert.ok(!tube(s));
+  for (const id of ['speedboat', 'rib', 'jetski', 'mahogni']) assert.ok(tube(run(boat(id), .5, { gear: order(1), motor: { throttle: 0 } })), id);
+});
+
+test('the rope pulls when she tows and lies slack when she stops', () => {
+  const s = run(boat(), 20, { gear: order(2), motor: { throttle: .6 } });
+  assert.ok(tube(s).tension > 200, `towing ${tube(s).tension}`);
+  assert.ok(Math.abs(knots(s) - Math.hypot(tube(s).vx, tube(s).vy) / KNOT) < 1.5, 'the tube keeps up');
+  run(s, 12, { gear: order(2), motor: { throttle: 0 } });
+  assert.ok(tube(s).tension < 30, `stopped ${tube(s).tension}`);
+});
+
+test('towing the tube costs her speed', () => {
+  const free = knots(run(boat(), 20, { motor: { throttle: .6 } }));
+  const towing = knots(run(boat(), 20, { gear: order(3), motor: { throttle: .6 } }));
+  assert.ok(towing < free - .5, `${towing} towing, ${free} free`);
+});
+
+test('a slack rope snaps tight when she opens up', () => {
+  const peak = slack => {
+    const s = run(boat(), 3, { gear: order(2), motor: { throttle: 0 } }), t = tube(s), a = sim.physics.axes(s.theta);
+    t.x += a.fx * slack;t.y += a.fy * slack;let most = 0;
+    run(s, 4, { gear: order(2), motor: { throttle: 1 } }, () => { most = Math.max(most, tube(s).jerk); });
+    return most;
+  };
+  const taut = peak(0), snap = peak(5);
+  assert.ok(snap > 2 * taut, `snap ${snap} N/s, taut ${taut} N/s`);
+});
+
+test('on a straight run everyone stays on', () => {
+  const s = run(boat(), 30, { gear: order(3), motor: { throttle: .85 } });
+  assert.equal(tube(s).fallen, 0);
+  assert.ok(tube(s).riders.every(r => r.on && r.grip > .9));
+});
+
+test('in ordinary hard S-turns the tube swings out wide and everyone holds on', () => {
+  const s = run(boat(), 25, { gear: order(3), motor: { throttle: .85 } });let wide = 0;
+  zigzag(s, order(3), () => { wide = Math.max(wide, across(s)); });
+  assert.ok(wide > 8, `widest ${wide} m`);
+  assert.equal(tube(s).fallen, 0);
+});
+
+test('full-throttle S-turns throw someone off; holding on keeps them on', () => {
+  const ride = hold => { const s = run(boat(), 25, { gear: order(3, hold), motor: { throttle: 1 } });
+    for (let k = 0; k < 3; k++) { run(s, 3, { steer: 1, gear: order(3, hold), motor: { throttle: 1 } }); run(s, 3, { steer: -1, gear: order(3, hold), motor: { throttle: 1 } }); }
+    return tube(s).fallen; };
+  const shaken = ride(false), held = ride(true);
+  assert.ok(shaken >= 1, 'nobody came off');
+  assert.ok(held < shaken, `holding ${held}, shaken ${shaken}`);
+});
+
+test('the tube bumps off her hull when she stops short and never goes through it', () => {
+  for (const id of ['speedboat', 'rib', 'mahogni']) {
+    const s = run(boat(id), 20, { gear: order(2), motor: { throttle: .8 } });let inside = 0, knocks = 0;
+    run(s, 12, { gear: order(2), motor: { throttle: -1 } }, () => {
+      const t = tube(s), a = sim.physics.axes(s.theta), ox = t.x - s.x, oy = t.y - s.y, lx = ox * a.fx + oy * a.fy, ly = ox * a.rx + oy * a.ry;
+      if (lx > -2.5 && lx < 2.5 && Math.abs(ly) < .9) inside++;
+      if (t.hit > 0) knocks++;
+    });
+    assert.equal(inside, 0, `${id} went through her`);
+    assert.ok(knocks > 0, `${id} never touched`);
+  }
+});
+
+test('after one hard turn the tube swings across behind her and back, like a pendulum', () => {
+  const s = run(boat(), 30, { gear: order(2), motor: { throttle: .7 } });
+  run(s, 7, { steer: 1, gear: order(2), motor: { throttle: .7 } });
+  const side = () => { const t = tube(s), a = sim.physics.axes(s.theta); return (t.x - s.x) * a.rx + (t.y - s.y) * a.ry; };
+  const first = side();let other = 0;
+  run(s, 14, { gear: order(2), motor: { throttle: .7 } }, () => { if (Math.sign(side()) !== Math.sign(first)) other = Math.max(other, Math.abs(side())); });
+  assert.ok(Math.abs(first) > 8, `out ${first} m`);
+  assert.ok(other > 3, `swung ${other} m past the middle`);
+});
+
+test('snapping the turn the other way whips the tube round at one and a half times her speed', () => {
+  const s = run(boat(), 30, { gear: order(2), motor: { throttle: .8 } });
+  run(s, 3, { steer: -1, gear: order(2), motor: { throttle: .8 } });let ratio = 0;
+  run(s, 6, { steer: 1, gear: order(2), motor: { throttle: .8 } }, () => { const t = tube(s); ratio = Math.max(ratio, Math.hypot(t.vx, t.vy) / Math.max(Math.hypot(s.vx, s.vy), .5)); });
+  assert.ok(ratio > 1.4 && ratio < 2.2, `tube at ${ratio} times her speed`);
+});
+
+test('a rider in the water swims to the still tube and climbs back on', () => {
+  const s = run(boat(), 3, { gear: order(2), motor: { throttle: 0 } }), t = tube(s), r = t.riders[0];
+  r.on = false;r.grip = 0;r.away = 0;r.climb = 0;r.vx = 0;r.vy = 0;r.x = t.x + 4;r.y = t.y;
+  run(s, 20, { gear: order(2), motor: { throttle: 0 } });
+  assert.ok(r.on, `still ${Math.hypot(r.x - t.x, r.y - t.y)} m away`);
+});
