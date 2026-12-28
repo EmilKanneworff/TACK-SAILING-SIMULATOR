@@ -674,7 +674,7 @@ body.clear-view #hud .course-card{display:none}
 #launchPanel .far{color:#ffffff66}
 .launch-tip{margin:0;min-height:2.7em;font-size:12px;line-height:1.35;color:var(--muted);opacity:0;transition:opacity .5s}.launch-tip.shown{opacity:1}
 .launch-dash{flex:none;width:84px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;border-left:1px solid var(--line);border-right:1px solid var(--line)}
-.launch-dash .gear{display:grid;justify-items:center;font-size:11px;color:var(--muted)}.launch-dash .gear b{font-size:30px;line-height:1;color:var(--cream)}.launch-dash output{color:var(--cream);font-weight:600;font-size:13px;font-variant-numeric:tabular-nums}
+.launch-dash .speed span{display:flex;align-items:baseline;justify-content:center;gap:3px}.launch-dash .gear{display:grid;justify-items:center;font-size:11px;color:var(--muted)}.launch-dash .gear b{font-size:30px;line-height:1;color:var(--cream)}.launch-dash output{color:var(--cream);font-weight:600;font-size:13px;font-variant-numeric:tabular-nums}
 .launch-dash .lamps{display:grid;grid-template-columns:1fr 1fr;gap:3px 6px;justify-items:center;align-items:center;font-size:11px;font-weight:600;color:#ffffff40}
 .launch-dash .park{grid-column:1/-1;line-height:0}.launch-dash svg{width:42px;height:31px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 .launch-dash .park.on{color:#ff5a45}.launch-dash .park.held{animation:launch-held .5s steps(2,jump-none) infinite}.launch-dash .four.on{color:#7fdc6e}.launch-dash .bend{color:var(--muted);font-variant-numeric:tabular-nums}.launch-dash .bend.on{color:var(--orange)}
@@ -697,14 +697,25 @@ body.clear-view #hud .course-card{display:none}
 #launchGuide{position:absolute;inset:0;pointer-events:none}#launchGuide svg{width:100%;height:100%;display:block;fill:none;stroke-width:4;stroke-linecap:round;stroke-linejoin:round;filter:drop-shadow(0 1px 2px #0009)}
 #launchGuide .close{stroke:#ff5a45}#launchGuide .mid{stroke:#ffc83d}#launchGuide .far{stroke:#7fdc6e}
 #launchGuide p{position:absolute;top:calc(14px + env(safe-area-inset-top));left:50%;transform:translateX(-50%);display:flex;gap:14px;margin:0;padding:7px 14px;border-radius:10px;background:#0c2229d9;color:var(--cream);font-size:13px;white-space:nowrap}#launchGuide b{color:var(--teal)}#launchGuide .warn{color:var(--orange)}#launchGuide .good{color:#a5ec98}
+/* The rare buttons wait under Mere, and what cannot be used now leaves its place empty, so nothing else moves. */
+.launch-more{position:relative;margin:0;color:var(--muted);font-size:11.5px}
+#launchPanel .launch-more>summary{margin:0;justify-content:center;font-size:11.5px;font-weight:400;display:flex;align-items:center;gap:6px;min-height:25px;padding:2px 10px;border-radius:7px;border:1px solid var(--line);background:#ffffff0f;color:var(--muted);list-style:none;white-space:nowrap}
+.launch-more>summary::-webkit-details-marker{display:none}
+#launchPanel .launch-more>summary::after{display:none}
+#launchPanel .launch-more[open]>summary{color:var(--cream);border-color:#7ae4cf90}
+.launch-more>div{position:absolute;z-index:6;left:0;bottom:calc(100% + 6px);display:flex;flex-direction:column;gap:5px;min-width:172px;padding:8px;border:1px solid #6b8a8f;border-radius:12px;background:#143540;box-shadow:0 8px 26px #0008}
+#launchPanel .launch-more>div button{justify-content:space-between;min-height:32px}
+#launchPanel.aboard .launch-more>div{top:calc(100% + 6px);bottom:auto;left:auto;right:0}
+#launchPanel .launch-foot [data-do=park]:is(.far,:disabled){display:none}
+#launchPanel .launch-gear .gear-dial.far:not(.launch-act){visibility:hidden}
 .intro-launch{margin-top:10px}
-@media(max-width:760px){#launchPanel{width:calc(100vw - 16px);bottom:calc(8px + env(safe-area-inset-bottom));padding:8px}.launch-row{flex-wrap:wrap;gap:8px}.launch-plan{width:64px;height:88px}.launch-dash{width:58px;gap:4px}.launch-depth{width:44px}.launch-now{min-width:140px}
+@media(max-width:760px){#launchPanel{width:calc(100vw - 16px);bottom:calc(8px + env(safe-area-inset-bottom));padding:8px 9px 12px}.launch-row{flex-wrap:wrap;gap:8px}.launch-plan{width:64px;height:88px}.launch-dash{width:58px;gap:4px}.launch-depth{width:44px}.launch-now{min-width:140px}
 .launch-gear{width:100%;grid-template-columns:repeat(4,1fr)}.launch-gear button{flex-direction:column;justify-content:center;gap:0;min-height:36px;padding:2px}.launch-gear em{margin:0}.launch-gear [data-gear=brake]{grid-column:auto}#launchPanel :is(.launch-gear,.launch-foot,.launch-now) kbd{display:none}.launch-foot button{min-height:30px;flex:1;justify-content:center}
 #launchPanel.aboard{width:max-content;max-width:calc(100vw - 16px);top:calc(140px + env(safe-area-inset-top))}}
 /* A phone held flat: steer with the left thumb, drive with the right, and keep
    the view of the car above a low panel. */
 @media(max-height:480px) and (pointer:fine){#launchPanel{width:min(740px,calc(100vw - 232px))}}
-@media(max-height:480px) and (pointer:coarse){#launchPanel:not([hidden],.aboard){display:grid;grid-template-columns:64px 64px auto minmax(0,1fr) auto auto 64px 64px;gap:5px 6px;align-items:center;width:min(860px,calc(100vw - 16px));padding:7px 8px 8px;bottom:calc(6px + env(safe-area-inset-bottom))}
+@media(max-height:480px) and (pointer:coarse){#launchPanel:not([hidden],.aboard){display:grid;grid-template-columns:64px 64px auto minmax(0,1fr) auto auto 64px 64px;gap:5px 6px;align-items:center;width:min(860px,calc(100vw - 16px));padding:7px 10px 10px;bottom:calc(6px + env(safe-area-inset-bottom))}
 #launchPanel:not(.aboard) :is(.launch-row,.launch-drive){display:contents}
 #launchPanel:not(.aboard) :is(.launch-plan,.launch-now,.launch-dash,.launch-gear,.helm-keys button){grid-row:1}
 #launchPanel:not(.aboard) .helm-keys button{height:78px}
@@ -758,7 +769,9 @@ body.clear-view #hud .course-card{display:none}
 #launchPanel .launch-gear{grid-template-columns:none}
 #launchPanel .launch-gear{display:grid;align-content:center;gap:8px}
 @media (min-width:851px) and (min-height:481px){
-#launchPanel:not(.aboard,.driving){left:var(--edge,12px);right:calc(var(--edge,12px) + var(--rail-width,46px) + 8px);width:auto;transform:none;padding:9px 5px 8px}
+#launchPanel:not(.aboard,.driving){left:var(--edge,12px);right:calc(var(--edge,12px) + var(--rail-width,46px) + 8px);width:auto;transform:none;padding:11px 14px 12px}
+/* The footer stands clear of the round corners, and the keys clear of the names. */
+#launchPanel:not(.aboard) .launch-foot{margin-top:10px}
 #launchPanel:not(.aboard) .launch-row{display:grid;grid-template-columns:1.18fr .87fr 1.25fr;gap:0;align-items:stretch}
 #launchPanel:not(.aboard) .launch-row>*{min-width:0;padding:0 12px}
 #launchPanel:not(.aboard) .launch-row>*+*{border-inline-start:1px solid var(--line)}
@@ -771,7 +784,11 @@ body.clear-view #hud .course-card{display:none}
 #launchPanel .launch-depth{width:46px}
 .launch-mid{display:flex;gap:10px;align-items:center}
 /* The middle as on the boats: the picture, and beside it the word over the arrows. */
-#launchPanel:not(.aboard,.driving) .launch-row{grid-template-columns:minmax(0,1.18fr) minmax(272px,.87fr) minmax(0,1.25fr)}
+#launchPanel:not(.aboard,.driving) .launch-row{grid-template-columns:minmax(0,1.05fr) minmax(272px,.85fr) minmax(0,1.4fr)}
+/* The first and last columns hold the long names. Fixed shares, so nothing moves when the one key changes its name. */
+#launchPanel:not(.aboard) .launch-gear .dial-row{grid-template-columns:minmax(0,1.35fr) minmax(0,1fr) minmax(0,.9fr) minmax(0,.9fr) minmax(0,1.2fr)}
+#launchPanel:not(.aboard) .launch-gear .dial-under{gap:7px}
+#launchPanel:not(.aboard) .launch-gear .dial-name{text-wrap:balance}
 #launchPanel:not(.aboard) .launch-mid{display:grid;grid-template-columns:92px minmax(0,1fr);gap:3px 14px;align-content:center;align-items:center}
 #launchPanel.driving .launch-mid{grid-template-columns:168px 210px}
 #launchPanel:not(.aboard) .launch-mid .launch-plan{grid-area:1/1/3/2}
@@ -780,7 +797,20 @@ body.clear-view #hud .course-card{display:none}
 #launchPanel:not(.driving) .launch-mid .launch-plan{width:92px;height:92px}
 #launchPanel .launch-gear{width:auto;display:grid;align-content:center;gap:8px}
 }
-@media (min-width:1241px) and (min-height:481px){#launchPanel:not(.aboard,.driving){left:50%;right:auto;width:min(1210px,calc(100% - 2*(var(--rail-width,46px) + 20px)));transform:translateX(-50%)}}
+/* As low as the boats' bar: the footer stands under the instruments instead of on a line of its own. */
+@media (min-width:851px) and (min-height:481px){
+#launchPanel:not(.aboard,.driving){display:grid;grid-template-columns:minmax(0,.8fr) minmax(272px,.85fr) minmax(0,1.4fr);grid-template-rows:minmax(0,1fr) auto;padding-block:8px 9px}
+#launchPanel:not(.aboard,.driving) .launch-gear{gap:5px}
+#launchPanel:not(.aboard,.driving) .launch-gear .dial-row{row-gap:5px}
+#launchPanel:not(.aboard,.driving) .launch-row{display:contents}
+#launchPanel:not(.aboard,.driving) .launch-read{grid-area:1/1;min-width:0;padding:0 12px}
+#launchPanel:not(.aboard,.driving) .launch-mid{grid-area:1/2/3/3;min-width:0;padding:0 12px}
+#launchPanel:not(.aboard,.driving) .launch-gear{grid-area:1/3/3/4;min-width:0;padding:0 12px}
+#launchPanel:not(.aboard,.driving) .launch-foot{grid-area:2/1;margin:8px 0 0;padding:0 12px;align-self:end}
+#launchPanel:not(.aboard,.driving) .launch-foot [data-do=park]{margin-left:0}
+#launchPanel:not(.aboard,.driving) .launch-gear .dial-ring{max-width:39px}
+}
+@media (min-width:1241px) and (min-height:481px){#launchPanel:not(.aboard,.driving){left:50%;right:auto;width:min(1040px,calc(100% - 2*(var(--rail-width,46px) + 20px)));transform:translateX(-50%)}}
 /* The arrows are the boats' keys; a finger on a wide screen gets them larger. */
 #launchPanel .key-up{grid-area:1/2}#launchPanel .key-left{grid-area:2/1}#launchPanel .key-down{grid-area:2/2}#launchPanel .key-right{grid-area:2/3}
 @media(pointer:coarse){#launchPanel .launch-drive{grid-template-columns:repeat(3,44px)}#launchPanel .helm-keys button{height:44px}}
@@ -793,6 +823,16 @@ body.clear-view #hud .course-card{display:none}
  #launchPanel .launch-gear .dial-ring{max-width:26px}
  #launchPanel .launch-gear .gear-dial{display:grid;grid-auto-flow:row;grid-template-columns:minmax(0,1fr);justify-items:center;align-content:center;min-height:44px;gap:1px;font-size:10.5px;letter-spacing:-.2px;white-space:nowrap}
  #launchPanel .launch-gear .dial-under{gap:3px;min-height:13px}#launchPanel .launch-gear .gear-dial :is(kbd,em){display:none}
+}
+@media not ((min-width:851px) and (min-height:481px)){.launch-more{margin-left:auto}.launch-more>div{left:auto;right:0}}
+/* A narrow window with a mouse: the dials take their own line, inside the box and clear of the buttons on the right. */
+@media (pointer:fine) and (min-width:761px) and (max-width:850px) and (min-height:481px){
+ #launchPanel:not(.aboard,.driving){left:var(--edge,12px);right:calc(var(--edge,12px) + var(--rail-width,46px) + 8px);width:auto;transform:none;padding:10px 12px 12px}
+ #launchPanel:not(.aboard,.driving) .launch-row{flex-wrap:wrap}
+ #launchPanel:not(.aboard) .launch-row .launch-gear{width:100%}
+ /* There is room for the keys here, so they show. */
+ #launchPanel:not(.aboard) .launch-gear .dial-ring{max-width:34px}
+ #launchPanel:not(.aboard) .launch-gear .gear-dial kbd{display:inline-block}
 }
 /* A phone held upright, as the boats: two keys for each thumb, the picture between them. */
 @media(pointer:coarse) and (max-width:1000px) and (min-height:481px){
