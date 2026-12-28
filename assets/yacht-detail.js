@@ -468,27 +468,41 @@
     });
     y.wire.instanceMatrix.needsUpdate=true;
   }
+  // The lips of the bag above the boom, `t` from the mast to its end: low while the
+  // sail is set, and deeper as more of it lies there.
+  const bagHigh=(t,full)=>mix(.36-.18*t,.86-.52*t**.85,full);
   function bag(scene,s){
     const y=scene.yacht,m=scene.model,L=m.boomLength,position=y.bag.geometry.attributes.position,luff=s.sail?.main?.luffScale??1;
     // Cloth lies in the bag from the first reef, and all of it when lowered.
     const stowed=clamp((1-luff)/.97,0,1),row=scene.mainFoilerRow(.045/Math.max(.1,luff),s),full=smooth(.02,.5,stowed);
     y.flakes.visible=stowed>.05;
     if(y.flakes.visible){const h=mix(.50,1,smooth(0,.9,stowed));y.flakes.scale.set(1,h,mix(.55,1,stowed));}
+    // The bag swings with the boom. Where the sail is a net of cloth, its foot is
+    // asked for in the frame of the boom, so that the sides lie outside it.
+    const cloth=scene.clothView(false),pivot=scene.boomPivot,back=cloth&&pivot.quaternion.clone().invert(),foot=scene.rig.foot,rise=scene.rig.luff;
     let index=0;
     for(let i=0;i<=y.bagRows;i++){
-      const t=i/y.bagRows,x=-.17-t*(L-.42),h=(.86-.52*t**.85)*(1+.012*Math.sin(t*19)),drop=.055;
-      const belly=scene.sailRowDepth(row,scene.sailColumn(clamp((-x)/Math.max(.5,row.width),0,1)),0),ease=1-full;
+      const t=i/y.bagRows,x=-.17-t*(L-.42),h=bagHigh(t,full)*(1+.012*Math.sin(t*19)),drop=.055;
+      const belly=cloth?0:scene.sailRowDepth(row,scene.sailColumn(clamp((-x)/Math.max(.5,row.width),0,1)),0),ease=1-full;
       // The lee side gives way to the foot of the sail.
-      const spread=side=>Math.max(mix(.150,.175,full)*mix(1,.72,t),(side*belly+.055)*ease*(luff>.1?1:0));
+      const spread=side=>Math.max(mix(.150,.175,full)*mix(1,.72,t),cloth?0:(side*belly+.055)*ease*(luff>.1?1:0));
       const nose=i===0?.55:i===1?.92:1;
+      // How far to each side the cloth stands at this place, up to the lips.
+      let out=0,in_=0;
+      if(cloth&&luff>.1)for(let k=1;k<=4;k++){
+        const height=h*k/4,v=height/rise,u=clamp(-x/(foot*Math.max(.2,1-v)),0,1);
+        const p=cloth.at(Math.round(u*40)/40,Math.round(v*400)/400,scene.V(0,0,0)).sub(pivot.position).applyQuaternion(back);
+        out=Math.max(out,p.z);in_=Math.min(in_,p.z);
+      }
       for(let j=0;j<=y.bagPoints;j++){
         const k=j/y.bagPoints*2-1,side=k<0?-1:1,a=Math.abs(k),up=clamp((a-.22)/.78,0,1),round=Math.min(1,a/.22);
         const bulge=.055*Math.sin(Math.PI*up)*mix(.7,1.05,full)*mix(1,.7,t),crease=.006*Math.sin(t*41+up*7+side)*Math.sin(Math.PI*up);
-        const width=(mix(.085,spread(side),up**.8)+bulge+crease)*(round<1?Math.sin(round*Math.PI/2):1)*nose;
+        const clear=((side>0?out:-in_)+.035)*ease*(cloth&&luff>.1?1:0);
+        const width=(Math.max(mix(.085,spread(side),up**.8),clear*Math.min(1,up*3))+bulge+crease)*(round<1?Math.sin(round*Math.PI/2):1)*nose;
         position.setXYZ(index++,x+(i===0?-.03*(1-up):0),-drop+(h+drop)*up**1.05+(1-round)*-.012,side*width);
       }
     }
-    position.needsUpdate=true;global.SailingGraphics.smoothNormals(y.bag.geometry);y.bagTop=t=>[-.17-t*(L-.42),.86-.52*t**.85];
+    position.needsUpdate=true;global.SailingGraphics.smoothNormals(y.bag.geometry);y.bagTop=t=>[-.17-t*(L-.42),bagHigh(t,full)];
   }
   function jacks(scene,s){
     const y=scene.yacht,m=scene.model;if(!y.jacks.visible)return;

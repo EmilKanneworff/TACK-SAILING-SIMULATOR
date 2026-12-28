@@ -5,7 +5,8 @@
 (function(global){
   'use strict';
   const make=(tag,className,...children)=>{const e=document.createElement(tag);if(className)e.className=className;e.append(...children);return e;};
-  const chip=([key,name],className)=>make('span','key-chip'+(className?' '+className:''),make('kbd','',key),name);
+  // A key, what it does and, in a menu, how it stands now. Not all have a key.
+  const chip=([key,name,state],className)=>make('span','key-chip'+(className?' '+className:''),...(key?[make('kbd','',key)]:[]),name,...(state?[make('small','',state)]:[]));
   class KeyLine{
     constructor(gear,mode){
       this.gear=gear;this.mode=['a','b','c'].includes(mode)?mode:'c';this.shown='';this.timer=0;
@@ -26,11 +27,45 @@
     }
     arrows(){const c=this.gear.context(),motor=c.model.kind==='motor'||c.command.engine!=null;return [['← →','Ror'],['↑ ↓',motor?'Gas':'Skøde']];}
     all(){return [...this.arrows(),...(this.gear.context().model.kind==='motor'?[]:[['0','Midt']]),...this.own(),['C','Kamera'],['Mellemrum','Pause'],['V','Vejr'],['B','Båd'],['?','Hjælp'],['Esc','Bjælke']];}
+    // What is open just now, with its own keys, or null. An open card comes
+    // first, then a menu on the dials, then the engine of a boat with sails.
+    context(){
+      const back=['Esc','tilbage'],fold=document.querySelector('#gearFold:not([hidden])'),views=this.gear.layout?.dials.views||[],c=this.gear.context();
+      if(fold){
+        const keys=[...fold.querySelectorAll('.gear-buttons button,.card-body button')].filter(b=>b.getClientRects().length).map(b=>{
+          const key=b.getAttribute('aria-keyshortcuts')||b.querySelector('kbd')?.textContent||'';
+          const name=(b.querySelector('.gear-name')||b.querySelector('span:not(.sr-only)'))?.textContent||b.getAttribute('aria-label')||'';
+          return [key,name.trim(),b.querySelector('.gear-state')?.textContent||''];
+        }).filter(k=>k[1]);
+        return keys.length?{title:fold.querySelector('.gear-fold-top b')?.textContent||'',keys,back}:null;
+      }
+      if(document.body.classList.contains('dial-menu-open')){
+        // Also what has no key, such as "Mere": it is pressed with the mouse.
+        const keys=views.filter(v=>v.item.id!=='shut').map(v=>[v.item.key||'',v.item.name,v.item.read(c).text||'',v.item.id]);
+        return {title:document.body.classList.contains('trim-menu-open')?'Trim':'Sejl',keys,back};
+      }
+      // Under engine the sailing boat's dials are the engine's own.
+      if(c.model.kind!=='motor'&&c.command.engine!=null)return {title:c.model.oars?'Årer':'Motor',keys:[...this.arrows(),...this.own().filter(([key])=>key!=='M')],back:['M','tilbage til sejl']};
+      return null;
+    }
     // The line is only written again when a key or a word has changed.
     update(){
       if(!document.body.classList.contains('dock-slim')){this.pop.hidden=true;return;}
       if(this.mode==='b')return;
-      const all=this.all(),text=JSON.stringify(all);if(text===this.shown)return;this.shown=text;
+      const now=this.context(),all=now?now.keys:this.all(),text=JSON.stringify(now||all);if(text===this.shown)return;this.shown=text;
+      this.root.toggleAttribute('data-context',!!now);
+      this.write(now,all);
+      // The readings and the cards stand above the line, however tall it is.
+      document.body.style.setProperty('--key-line-height',this.root.offsetHeight+'px');
+    }
+    // A choice of a menu can be pressed on the line, as on its dial.
+    pressable(entry){
+      const id=entry[3],node=chip(entry,id?'press':'');
+      if(id)node.addEventListener('click',()=>{document.querySelector('#gearDials [data-dial="'+id+'"]')?.click();document.getElementById('sea').focus({preventScroll:true});});
+      return node;
+    }
+    write(now,all){
+      if(now){this.root.replaceChildren(make('b','key-title',now.title),...all.map(k=>this.pressable(k)),chip(now.back,'back'));return;}
       if(this.mode==='a'){this.root.replaceChildren(...all.map(k=>chip(k)));return;}
       const used=['← →','↑ ↓','M','H','C','Esc'],few=all.filter(k=>used.includes(k[0])),rest=all.filter(k=>!used.includes(k[0]));
       const more=make('button','key-more','Alle taster');more.type='button';

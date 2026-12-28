@@ -59,8 +59,8 @@ class SailView{
  // Take over the net at a moment between its last two steps. A boat without
  // a net of its own, such as a friend's, gets one that follows what is known.
  read(s,env,dt,still){
-  const seen=K.seen(s)||this.follow(s,env,dt,still);this.take(seen.net,seen.part);
-  if(this.front)this.front.take(seen.net.jib,seen.part);
+  const seen=K.seen(s)||this.follow(s,env,dt,still);this.take(seen.net,seen.net.part??seen.part);
+  if(this.front)this.front.take(seen.net.jib,seen.net.jib.part??seen.part);
   if(this.scene.model.drawnCloth){this.lay(s,env);this.front?.lay(s,env);}
  }
  // Over on her side, cloth that would be under the water lies on it instead, as far
@@ -84,7 +84,7 @@ class SailView{
   }
  }
  take(t,part){
-  const {was,cut}=t;this.net=t;
+  const {was,cut}=t;this.net=t;this.part=part;
   for(let k=0;k<NODES;k++){
    this.x[k]=was[k]+(t.x[k]-was[k])*part;
    this.y[k]=was[k+NODES]+(t.y[k]-was[k+NODES])*part;
@@ -210,14 +210,19 @@ class SailView{
  dress(mesh,s,dt,load){
   this.scene.fitSailGrid(mesh);
   // Cloth that has not moved since it was drawn is left as it lies.
-  const stamp=this.scene.model.drawnCloth&&!this.afloat?this.net.stamp:undefined;
-  if(stamp!==undefined&&this.drawn?.stamp===stamp&&this.drawn.geometry===mesh.geometry)return;
+  const stamp=this.scene.model.drawnCloth&&!this.afloat?this.net.stamp:undefined,part=this.part;
+  const same=stamp!==undefined&&this.drawn?.stamp===stamp&&this.drawn.geometry===mesh.geometry;
+  if(same&&this.drawn.part===part)return;
+  if(same){this.drawn.part=part;this.fill(mesh);return;}
   const since=stamp===undefined?dt:(s.time||0)-(this.drawn?.time??(s.time||0));
-  this.drawn={stamp,geometry:mesh.geometry,time:s.time||0};
+  this.drawn={stamp,part,geometry:mesh.geometry,time:s.time||0};
   this.fill(mesh);
   this.foldsOf(s.wind?.aws||0,Math.min(.1,Math.max(0,since||0)));
   const cloth=mesh.material.userData.cloth;
-  if(cloth){cloth.state.value.set(this.slack,this.beat,this.run*FOLD,load);cloth.folds.value.set(this.steep);}
+  // A net that is only for the eye is coarse in its folds: drawn in full, the cruiser's
+  // laminate looked like crumpled paper in a fresh breeze.
+  const fine=this.scene.model.drawnCloth?.2:1;
+  if(cloth){cloth.state.value.set(this.slack*fine,this.beat,this.run*FOLD,load);for(let i=0;i<this.steep.length;i++)cloth.folds.value[i]=this.steep[i]*fine;}
  }
  // The boom swings and lifts with the clew.
  swing(pivot){pivot.rotation.set(0,this.boom,-Math.asin(clamp(this.rise/this.reach,-.6,.6)),'YZX');}
