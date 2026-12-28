@@ -372,7 +372,8 @@ and application hashes so results can be matched to this deliverable.
 .sailing-dock{left:50%;width:min(1120px,calc(100% - 2 * (var(--rail-width) + 25px)));padding:6px 15px;gap:12px}
 .sailing-dock .control-hint{display:none}
 .sailing-dock .compact-wind svg{width:48px;height:48px}
-.coach,.toast{bottom:var(--notice-bottom,147px)!important;overflow-wrap:anywhere;pointer-events:none}
+#hud .coach,#hud .toast{bottom:var(--notice-bottom,147px)!important;overflow-wrap:anywhere;pointer-events:none}
+@media(min-width:851px){#hud .coach,#hud .toast{max-width:min(570px,calc(100vw - 180px))}}
 #graphicsStatus{position:fixed;inset:0;z-index:70;display:grid;place-items:center;pointer-events:none}
 #graphicsStatus[hidden]{display:none}
 #graphicsStatus span{max-width:90vw;padding:.7em 1em;text-align:center;border-radius:12px;background:#102c37;color:#f3f9f8}
@@ -6475,6 +6476,24 @@ const autoLevel=new TackPerformance.AutoLevel(personal.autoLevel??{tier:autoStar
 let effectiveQuality=quality==='auto'?autoLevel.tier:quality;
 let acc=0,lastFrame=0,lastUi=0,fps=60,toastTime=0,coursePauseAt=null;
 let speedReadout=null,slimDock=null,keyLine=null;
+// One place for every message: just over whatever stands at the bottom of the
+// screen in this stage of the dock, and low down when nothing does.
+const atBottom=new Set();let layoutLater=()=>{};
+function placeNotices(){
+  let top=0;
+  for(const box of atBottom){
+    const r=box.getBoundingClientRect();
+    // The pickup's small bar at the helm and a card by the pointer stand higher up.
+    if(r.height&&!box.hidden&&!box.classList.contains('aboard')&&r.bottom>innerHeight*.75)top=Math.max(top,Math.ceil(innerHeight-r.top));
+  }
+  const at=top?top+8+'px':'calc(10px + env(safe-area-inset-bottom,0px))',vars=document.documentElement.style;
+  if(vars.getPropertyValue('--notice-bottom')!==at)vars.setProperty('--notice-bottom',at);
+}
+// Each box that can stand at the bottom tells when it comes, goes or grows.
+function standsAtBottom(box){
+  if(!box||atBottom.has(box))return;atBottom.add(box);
+  if(globalThis.ResizeObserver)new ResizeObserver(()=>layoutLater()).observe(box);
+}
 // The owner chose C for the key line and named sheet buttons (27 December);
 // ?taster=a|b and ?skoede=1|3 still show the other looks.
 const asked=new URLSearchParams(location.search),sheetLook=asked.get('skoede')||'2';
@@ -7512,7 +7531,8 @@ function bind(){
     const narrow=slimDock?.root.getBoundingClientRect();
     const footer=Math.max(0,...[dock,narrow].map(box=>box?.height?Math.ceil(innerHeight-box.top):0));
     const vars=document.documentElement.style;
-    const values=[['--footer-height',footer],['--notice-bottom',footer+8]];
+    const values=[['--footer-height',footer]];
+    placeNotices();
     // The menu keeps its place in a small window when the dock is put away.
     if(!dockStage)values.push(['--rail-floor',footer]);
     for(const [name,size] of values){
@@ -7544,6 +7564,8 @@ function bind(){
     const observer=new ResizeObserver(entries=>{measureDock();if(entries.some(e=>e.target!==$('touchHelm')))scheduleLayout();});
     for(const box of [$('sailingDock'),rail,$('touchHelm')])observer.observe(box);
   }
+  layoutLater=scheduleLayout;
+  standsAtBottom($('sailingDock'));
   window.addEventListener('resize',scheduleLayout);
   touchLayout.addEventListener('change',()=>{scheduleLayout();});
   window.visualViewport?.addEventListener('resize',()=>{
@@ -7705,6 +7727,7 @@ function bind(){
   slimDock=new globalThis.TackSlimDock();$('hud').append(slimDock.root);
   keyLine=new globalThis.TackKeyLine(gear,asked.get('taster'));$('hud').append(keyLine.root,keyLine.pop);
   document.body.classList.toggle('key-slim-line',keyLine.mode!=='b');
+  standsAtBottom(slimDock.root);standsAtBottom(keyLine.root);
   const toggleDock=()=>{
     dockStage=(dockStage+1)%3;
     const slim=dockStage===1,away=dockStage===2,name=['Gør bjælken smal','Skjul bjælken','Vis bjælken'][dockStage];
@@ -8876,6 +8899,8 @@ try{
     restart:()=>start('free'),camera:()=>{lastRenderAt=0;updateUI();},wanted:()=>!waveTrial&&!windTrial&&personal.launch!=='water'&&personal.launch,
     lever:()=>!!bridge.order.throttle,neutral:()=>bridge.now.neutral?.(),kept:key=>personal[key],keep:(key,value)=>{personal[key]=value;savePreferences();updateUI();},
     choose:value=>{personal.launch=value;savePreferences();syncSettings();}});
+  // The pickup's bar, and the cards of the gear, stand at the bottom too.
+  standsAtBottom(launch.box);standsAtBottom($('gearFold'));
   surf=new globalThis.TackWindsurfChoice({saved:personal.surf,wind:()=>env.speed,toast,store:kit=>{personal.surf=kit;savePreferences();},
     still:()=>!started||state?.boatId!=='windsurfer'||Math.hypot(state.vx-(state.waterX||0),state.vy-(state.waterY||0))<1.6});
   reset();world=new SailingScene(THREE,$('sea'),P,effectiveQuality,{boatId:state.boatId});
