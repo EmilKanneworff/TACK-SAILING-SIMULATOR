@@ -1,0 +1,58 @@
+'use strict';
+// Turbåd 43 is drawn as cloth: nets that are moved by the boat's state and give
+// nothing back. The physics sails her by the table.
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const { createSimulation } = require('../assets/simulation/node');
+
+const sim = createSimulation(), P = sim.physics, K = sim.cloth, D = P.DEG, dt = 1 / 60;
+const env = { ...P.DEFAULT_ENV, boatId: 'yacht', difficulty: 'hard', windReferenceHeight: 2, speed: 6, direction: 0,
+  gusts: 0, waveHeight: 0, chop: 0, shelter: false, helmHold: true };
+const launch = twa => {
+  const theta = (90 - twa) * D;
+  return sim.createBoat('yacht', { x: 0, y: -13000, theta, vx: 2 * Math.cos(theta), vy: 2 * Math.sin(theta),
+    sheet: P.sheetFromTrim(.88, 'yacht'), crewPose: 2 }, env);
+};
+const step = (s, twa) => {
+  const theta = (90 - twa) * D, off = P.wrap(theta - s.theta);
+  sim.stepBoat(s, { steer: P.clamp(-3.2 * off + 1.3 * s.omega, -1, 1), steerDigital: false, trim: 0, crewPose: 2, difficulty: 'hard' }, env, dt);
+};
+// Sail her, and draw her once a step as a screen does.
+const sailDrawn = (s, twa, seconds, net, watch) => {
+  for (let i = 0; i < seconds * 60; i++) {
+    step(s, twa);
+    net = K.sketch(net, s, env, dt);
+    watch?.(i, net);
+  }
+  return net;
+};
+
+test('drawing the cloth changes nothing in how she sails', () => {
+  const c = P.configFor('yacht');
+  assert.ok(c.drawnCloth && !c.cloth);
+  const a = launch(45), b = launch(45);
+  sailDrawn(a, 45, 5); sailDrawn(a, 135, 5);
+  for (let i = 0; i < 300; i++) step(b, 45);
+  for (let i = 0; i < 300; i++) step(b, 135);
+  assert.equal(JSON.stringify(a), JSON.stringify(b));
+  assert.equal(K.of(a), undefined);
+});
+
+test('after a tack the whole jib stands to leeward, also her head behind the mast', () => {
+  const s = launch(45), net = sailDrawn(s, 135, 60, sailDrawn(s, 45, 30)), { jib } = net, side = Math.sign(jib.z[K.CLEW]);
+  for (let row = 1; row < K.ROWS; row++)
+    for (let i = 2; i < K.WIDE; i += 2) assert.ok(side * jib.z[row * K.WIDE + i] > 0, `row ${row}, ${i} of ${K.COLS} from the luff`);
+});
+
+test('her two sails lie quietly close-hauled', () => {
+  let main = 0, front = 0, n = 0;
+  sailDrawn(launch(45), 45, 30, undefined, (i, net) => {
+    if (i < 20 * 60) return;
+    const rms = t => Math.sqrt(t.u.reduce((a, u, k) => a + u * u + t.v[k] ** 2 + t.w[k] ** 2, 0) / K.NODES);
+    main += rms(net); front += rms(net.jib); n++;
+  });
+  // With a narrow head the mainsail flogged at 6 m/s here without a pause.
+  assert.ok(main / n < 1, `mainsail ${(main / n).toFixed(2)} m/s`);
+  assert.ok(front / n < 1, `jib ${(front / n).toFixed(2)} m/s`);
+  console.log(`quiet: main ${(main / n).toFixed(2)} m/s, jib ${(front / n).toFixed(2)} m/s`);
+});

@@ -74,7 +74,7 @@ class RoomSimulation {
     // A deep, shared launch area gives even the largest rigs room to separate.
     const theta = (90-this.env.direction-103)*P.DEG;
     const axis = P.axes(theta), spacing = 32, row = Math.floor(slot/3), across = (slot%3-1)*spacing;
-    return { x: -1500+across*axis.rx-row*spacing*axis.fx, y: -1800+across*axis.ry-row*spacing*axis.fy,
+    return { x: -1500+across*axis.rx-row*spacing*axis.fx, y: -2420+across*axis.ry-row*spacing*axis.fy,
       theta, vx: .8*axis.fx, vy: .8*axis.fy };
   }
 

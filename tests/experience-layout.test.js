@@ -392,7 +392,7 @@ test('all start areas offer a safe launch for the foil catamaran on a touch scre
       return {state:{boatId:s.boatId,x:s.x,y:s.y},contact:s.ground.contact};
     });
     expect(state.boatId).toBe('ac72');
-    expect(Math.hypot(state.x+1500,state.y+1800)).toBeLessThan(8);
+    expect(Math.hypot(state.x+1500,state.y+2420)).toBeLessThan(8);
     expect(contact).toBe(false);
   }finally{await context.close();}
 });
