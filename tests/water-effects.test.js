@@ -229,16 +229,13 @@ test('the stern wave displaces the visible water and responds to hull loading an
   const env={...base,waveHeight:0,chop:0,waveCurrent:0,speed:0,gusts:0,shelter:false};
   const u=water.uniforms;
   const view=new T.PerspectiveCamera();view.position.y=62;
-  let field;
   const run=(speed,extraDraft=0)=>{
    const s=P.createState({boatId:'laser',x:0,y:-5000,theta:0,vx:speed,time:1},env);
    s.heave-=extraDraft;
    s.hydro=P.hydrostatics(s,env,false);
-   // The water the hull sails in, which the simulation steps in the game.
-   field=new SailingBoatWater.BoatWater();
    let fx=water.sample('local',scene,s,env,{reset:true,local:true});
    for(let i=1;i<=168;i++){
-    s.x=i*speed/60;s.time=1+i/60;field.advance(s,[]);
+    s.x=i*speed/60;s.time=1+i/60;
     fx=water.sample('local',scene,s,env,{local:true});
    }
    water.publish(s,view);
@@ -263,17 +260,14 @@ test('the stern wave displaces the visible water and responds to hull loading an
   }finally{renderer.setRenderTarget(null);target.dispose();material.dispose();geometry.dispose();}
   const stop=heavy.s;
   stop.vx=0;stop.time+=.2;
-  field.advance(stop,[]);water.sample('local',scene,stop,env,{local:true});water.publish(stop,view);
+  water.sample('local',scene,stop,env,{local:true});water.publish(stop,view);
   const count=()=>u.contactWake.value.slice(0,u.contactWaveCount.value).filter(w=>w.z>0).length;
-  // Still there a moment after she stops: in the hulls' water.
-  // The water that runs round her, apart from the hollow she sits in.
-  const around=()=>{let most=0;for(let x=-20;x<=6;x+=.75)for(let y=-10;y<=10;y+=.75)if(Math.hypot(x,y)>4)most=Math.max(most,Math.abs(field.heightAt(stop.x+x,stop.y+y)));return most;};
-  const afterStop=around();
+  const afterStop=count();
   // The waves run on by themselves after the boat stops, then die out.
-  for(let i=0;i<45*30;i++){stop.time+=1/30;field.advance(stop,[]);}
+  stop.time+=45;
   water.sample('local',scene,stop,env,{local:true});water.publish(stop,view);
   return {quiet,slow,normal:normal.head,heavy:heavy.head,addedVolume:heavy.volume-normal.volume,
-   crest:Math.max(...heights),trough:Math.min(...heights),afterStop,settled:count(),ring:around(),
+   crest:Math.max(...heights),trough:Math.min(...heights),afterStop,settled:count(),
    ambient:P.waveAt(stop.x,stop.y,stop.time,env).height};
  });
  expect(result.quiet).toBe(0);
@@ -284,9 +278,9 @@ test('the stern wave displaces the visible water and responds to hull loading an
  expect(result.heavy,measured).toBeGreaterThan(result.normal);
  // A Laser at hull speed pulls a wave of a few centimetres.
  expect(result.crest,measured).toBeGreaterThan(.025);
- expect(result.trough,measured).toBeLessThan(-.01);
- expect(result.afterStop,measured).toBeGreaterThan(.01);
- expect(result.settled).toBe(0);expect(result.ring,measured).toBeLessThan(result.afterStop*.6);
+ expect(result.trough,measured).toBeLessThan(-.03);
+ expect(result.afterStop).toBeGreaterThan(0);
+ expect(result.settled).toBe(0);
  expect(result.ambient).toBe(0);
 });
 

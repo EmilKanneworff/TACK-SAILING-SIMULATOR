@@ -1,0 +1,38 @@
+/* The chart's grip and fold button, top left on the chart. */
+.map-move{position:absolute;top:5px;left:5px;z-index:3;display:flex;flex-direction:column;gap:3px}
+#hud .map-move button{
+ display:grid;place-items:center;width:26px;height:23px;min-height:0;margin:0;padding:0;border:0;border-radius:6px;
+ background:#0b2b36e8;color:#dff7f2;font-size:15px;font-weight:700;line-height:1
+}
+#hud .map-move button:hover,#hud .map-move button.dragging{background:#36545e}
+#hud .map-move #mapGrip{cursor:grab;touch-action:none;user-select:none;-webkit-user-select:none}
+#hud .map-move #mapGrip.dragging{cursor:grabbing}
+#mapGrip::before{content:'';width:14px;height:12px;background:radial-gradient(circle,currentColor 1.4px,#0000 1.9px) 0 0/5px 4px}
+.course-card .map-details{left:36px}
+
+/* Folded: only the grip and a tab to open her again. */
+#hud .course-card.map-folded{width:auto;height:auto;max-height:none;border-radius:999px;border:1px solid #ffffff33}
+#hud .course-card.map-folded>:not(.map-move),#hud .course-card.map-folded #map{display:none}
+.map-folded .map-move{position:static;flex-direction:row;padding:4px}
+#hud .course-card.map-folded .map-move button{width:auto;min-width:36px;height:36px;border-radius:999px;background:none;font-size:13px}
+#hud .course-card.map-folded .map-move button:hover{background:#36545e}
+#hud .course-card.map-folded #mapFold{padding:0 12px 0 6px}
+
+/* On the left half of the screen the size handle sits bottom right. */
+.course-card.map-left .map-resize{left:auto;right:0;place-items:end;padding:0 8px 6px 0;border-radius:7px 0 0;cursor:nwse-resize}
+.course-card.map-left .map-resize::before{transform:scaleX(-1)}
+.course-card.map-left .map-attribution{right:44px}
+
+.chart-expanded .map-move{display:none}
+
+@media (pointer:coarse) and (max-width:1000px){
+ .map-move{top:3px;left:3px}
+ #hud .course-card:not(.map-folded) .map-move button{width:32px;height:30px}
+ #hud .course-card:not(.map-folded) #mapFold{height:22px}
+ #hud .course-card:not(.chart-expanded) .map-race-status{left:39px}
+ /* The open button keeps the bottom left corner, also when she stands on the left. */
+ .course-card.map-left .map-attribution{right:11px}
+}
+
+/* The standings of a shared race start beside the grip. */
+#hud .course-card #raceStandings{padding-left:38px}
