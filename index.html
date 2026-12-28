@@ -1784,14 +1784,15 @@ class SailingScene {
   buildSky(){
     const T=this.T;
     const g=new T.SphereGeometry(1300,28,16);
-    const m=new T.ShaderMaterial({side:T.BackSide,depthWrite:false,uniforms:{skyPhoto:{value:this.surfaceAssets.maps.daylight},skyOvercast:{value:this.surfaceAssets.maps.overcast},overcastMix:{value:0},skyFloor:{value:0},photoMix:{value:0},top:{value:new T.Color('#66b4d3')},bottom:{value:new T.Color('#d6eced')},cloudColor:{value:new T.Color('#f1f4ec')},cover:{value:.18},time:{value:0},warmth:{value:0},distanceHaze:{value:0},horizon:{value:new T.Color('#9abaca')},sunDir:{value:this.V(-.45,.72,-.52).normalize()}},
+    const m=new T.ShaderMaterial({side:T.BackSide,depthWrite:false,uniforms:{skyPhoto:{value:this.surfaceAssets.maps.daylight},skyOvercast:{value:this.surfaceAssets.maps.overcast},overcastMix:{value:0},skyFloor:{value:0},skyDusk:{value:0},duskFloor:{value:0},photoMix:{value:0},top:{value:new T.Color('#66b4d3')},bottom:{value:new T.Color('#d6eced')},cloudColor:{value:new T.Color('#f1f4ec')},cover:{value:.18},time:{value:0},warmth:{value:0},distanceHaze:{value:0},horizon:{value:new T.Color('#9abaca')},sunDir:{value:this.V(-.45,.72,-.52).normalize()}},
       vertexShader:'varying vec3 vP;void main(){vP=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
-      fragmentShader:`varying vec3 vP;uniform vec3 top;uniform vec3 bottom;uniform vec3 cloudColor;uniform vec3 sunDir;uniform float cover;uniform float time;uniform float warmth;uniform sampler2D skyPhoto,skyOvercast;uniform float photoMix,overcastMix,distanceHaze,skyFloor;uniform vec3 horizon;
+      fragmentShader:`varying vec3 vP;uniform vec3 top;uniform vec3 bottom;uniform vec3 cloudColor;uniform vec3 sunDir;uniform float cover;uniform float time;uniform float warmth;uniform sampler2D skyPhoto,skyOvercast;uniform float photoMix,overcastMix,distanceHaze,skyFloor,skyDusk,duskFloor;uniform vec3 horizon;
         ${this.skyProjection}
         void main(){vec3 dir=normalize(vP);float h=max(0.,dir.y);vec3 c=mix(bottom,top,pow(clamp(h*3.2,0.,1.),.64));
           vec2 panoramaUV=skyCoordinates(dir);
+          vec2 photoUV=vec2(panoramaUV.x,(panoramaUV.y-mix(skyFloor,duskFloor,skyDusk))/(1.-mix(skyFloor,duskFloor,skyDusk)));
           panoramaUV.y=(panoramaUV.y-skyFloor)/(1.-skyFloor);
-          vec3 day=skyGrade(skySample(skyPhoto,panoramaUV,0.));
+          vec3 day=skySample(skyPhoto,photoUV,0.);day=mix(skyGrade(day),day,skyDusk);
           vec3 photo=mix(day,skySample(skyOvercast,panoramaUV,0.),overcastMix);
           c=mix(c,photo,photoMix*smoothstep(-.015,.06,dir.y));
           float solar=max(0.,dot(dir,sunDir));
@@ -1817,7 +1818,7 @@ class SailingScene {
     const bathymetryMap=new T.DataTexture(depth.data(),depth.width,depth.height,T.RGBAFormat);
     bathymetryMap.minFilter=bathymetryMap.magFilter=T.LinearFilter;bathymetryMap.needsUpdate=true;
     const sky=this.sky.material.uniforms;
-    this.waterUniforms={foamShown:{value:1},...this.hullWater.uniforms,...this.foamMap.uniforms,...this.slowWake.uniforms,skyPhoto:{value:sky.skyPhoto.value},skyOvercast:{value:sky.skyOvercast.value},overcastMix:sky.overcastMix,photoMix:sky.photoMix,skyBlue:sky.top,skyCloud:sky.cloudColor,cloudCover:sky.cover,windFields:{value:null},windFieldBlend:{value:0},buildingLeeMap:{value:null},buildingLeeRect:{value:new T.Vector4()},buildingLeeOn:{value:0},windFieldEnabled:{value:0},windSeedPhase:{value:0},gustShift:{value:new T.Vector2()},waveShelterEnabled:{value:0},waveExposures:{value:null},waveBlend:{value:1},seaRipples:{value:1},waveCoupled:{value:new T.Vector2()},windWaveScale:{value:1},waveFlow:{value:new T.Vector2(0,1)},rippleNormals:{value:global.SailingWaterDetail.texture(T)},...(this.shortSea=new global.TackShortSea.ShortSea(this.renderer,T)).uniforms,detailAxis:{value:new T.Vector2(0,1)},detailShare:{value:1},whitecap:{value:new T.Vector4(1,0,1,1)},bathymetryMap:{value:bathymetryMap},waterView:{value:0},brightest:{value:2.30},boatShade:{value:null},boatShadeMatrix:{value:new T.Matrix4()},boatShadeOn:{value:0},time:{value:0},sea:{value:.4},windSpeed:{value:5},windDirection:{value:0},gustStrength:{value:.2},rain:{value:0},fogDensity:{value:.0018},sunStrength:{value:1},sunTint:{value:new T.Color('#fff0d6')},
+    this.waterUniforms={foamShown:{value:1},...this.hullWater.uniforms,...this.foamMap.uniforms,...this.slowWake.uniforms,skyPhoto:{value:this.surfaceAssets.maps.daylight},skyDusk:{value:0},skyOvercast:{value:sky.skyOvercast.value},overcastMix:sky.overcastMix,photoMix:sky.photoMix,skyBlue:sky.top,skyCloud:sky.cloudColor,cloudCover:sky.cover,windFields:{value:null},windFieldBlend:{value:0},buildingLeeMap:{value:null},buildingLeeRect:{value:new T.Vector4()},buildingLeeOn:{value:0},windFieldEnabled:{value:0},windSeedPhase:{value:0},gustShift:{value:new T.Vector2()},waveShelterEnabled:{value:0},waveExposures:{value:null},waveBlend:{value:1},seaRipples:{value:1},waveCoupled:{value:new T.Vector2()},windWaveScale:{value:1},waveFlow:{value:new T.Vector2(0,1)},rippleNormals:{value:global.SailingWaterDetail.texture(T)},...(this.shortSea=new global.TackShortSea.ShortSea(this.renderer,T)).uniforms,detailAxis:{value:new T.Vector2(0,1)},detailShare:{value:1},whitecap:{value:new T.Vector4(1,0,1,1)},bathymetryMap:{value:bathymetryMap},waterView:{value:0},brightest:{value:2.30},boatShade:{value:null},boatShadeMatrix:{value:new T.Matrix4()},boatShadeOn:{value:0},time:{value:0},sea:{value:.4},windSpeed:{value:5},windDirection:{value:0},gustStrength:{value:.2},rain:{value:0},fogDensity:{value:.0018},sunStrength:{value:1},sunTint:{value:new T.Color('#fff0d6')},
       sunDir:{value:this.V(-.45,.72,-.52).normalize()},nearColor:{value:new T.Color('#138c96')},deepColor:{value:new T.Color('#277b98')},horizonColor:{value:new T.Color('#c1e1e6')},seaDeep:{value:new T.Vector3()},seaSun:{value:new T.Vector3()},seaShoal:{value:new T.Vector3()},hullInverse:{value:new T.Matrix4()},hullBounds:{value:new T.Vector4(-2.1,2.2,.685,.222)},hullSize:{value:4.23},hullDeck:{value:new T.Vector2()},hullStations:{value:Array.from({length:16},()=>new T.Vector4())},hullForm:{value:Array.from({length:16},()=>new T.Vector2())},hullStationCount:{value:0},hullCount:{value:1},wingBox:{value:new T.Vector4()},wingRise:{value:new T.Vector4()},hullOffsets:{value:new T.Vector2(0,0)},cockpitBox:{value:new T.Vector4(-1.25,.32,.35,.015)},cockpitWet:{value:0},cockpitRadius:{value:.12},cockpitNose:{value:new T.Vector2()}};
     for(const key in SEA_COLOUR)this.waterUniforms[key].value.set(...SEA_COLOUR[key]);
     Object.assign(this.waterUniforms,{windChopDrift:{value:new T.Vector4()},
@@ -2009,7 +2010,7 @@ class SailingScene {
     const fragment=`uniform float time;uniform float windSpeed;uniform float windDirection;uniform float gustStrength;uniform float rain;uniform float fogDensity;uniform float sunStrength;uniform vec3 sunTint;uniform float detailShare;uniform vec4 whitecap;
       ${global.SailingWaterDetail.shader}
       ${global.TackShortSea.shader}${global.SailingShelter.echoShader}
-      uniform sampler2D skyPhoto,skyOvercast;uniform float photoMix,overcastMix;uniform vec3 skyBlue;uniform vec3 skyCloud;uniform float cloudCover;uniform vec3 sunDir;uniform vec3 nearColor;uniform vec3 deepColor;uniform vec3 horizonColor;uniform vec3 seaDeep,seaSun,seaShoal;uniform vec4 wavePartHeights;uniform int waterView;uniform float brightest;uniform sampler2D boatShade;uniform mat4 boatShadeMatrix;uniform float boatShadeOn;
+      uniform sampler2D skyPhoto,skyOvercast;uniform float photoMix,overcastMix,skyDusk;uniform vec3 skyBlue;uniform vec3 skyCloud;uniform float cloudCover;uniform vec3 sunDir;uniform vec3 nearColor;uniform vec3 deepColor;uniform vec3 horizonColor;uniform vec3 seaDeep,seaSun,seaShoal;uniform vec4 wavePartHeights;uniform int waterView;uniform float brightest;uniform sampler2D boatShade;uniform mat4 boatShadeMatrix;uniform float boatShadeOn;
       varying vec4 vSite;varying float vOpen;
       uniform float seaRipples,waterDetail;
       uniform vec2 waterOptics,seaSteepness;uniform vec4 waveLeads;
@@ -2353,9 +2354,11 @@ class SailingScene {
           vec3 ray=normalize(vec3(reflected.x,max(.022,reflected.y),reflected.z));
           vec2 uv=skyCoordinates(ray);
           float bias=1.2+13.*rough+1.8*smoothstep(85.,400.,distanceToEye);
-          if(overcastMix<=0.)photo=skyGrade(skySample(skyPhoto,uv,bias));
-          else if(overcastMix>=1.)photo=skySample(skyOvercast,uv,bias);
-          else photo=mix(skyGrade(skySample(skyPhoto,uv,bias)),skySample(skyOvercast,uv,bias),overcastMix);
+          if(overcastMix>=1.)photo=skySample(skyOvercast,uv,bias);
+          else{
+            photo=skySample(skyPhoto,uv,bias);photo=mix(skyGrade(photo),photo,skyDusk);
+            if(overcastMix>0.)photo=mix(photo,skySample(skyOvercast,uv,bias),overcastMix);
+          }
           if(waterDetail<1.)photo=mix(photo,sky,smoothstep(.68*photoEnd,photoEnd,distanceToEye));
         }
         vec3 body=offshore*mix(1.25,1.,smoothstep(3.,14.,depth));
@@ -3228,9 +3231,9 @@ class SailingScene {
     set(this.sky.material.uniforms.top.value,a.skyTop,this.clearAtmosphere.skyTop);set(this.sky.material.uniforms.bottom.value,a.skyBottom,this.clearAtmosphere.skyBottom);set(this.sky.material.uniforms.cloudColor.value,a.cloudColor,this.clearAtmosphere.cloudColor);
     this.sky.material.uniforms.cover.value=a.clouds;
     const overcast=a.clouds*(.35+.65*a.clouds);
-    const photoMix=this.skyPhotoLoaded?clamp(1.10-a.rain*.45-a.fog*.82-a.sunWarmth*.70-.12*a.clouds,0,1):0;
+    const photoMix=this.skyPhotoLoaded?clamp(this.sharpSky.light(a.sunWarmth,1.10-a.rain*.45-a.fog*.82-.12*a.clouds),0,1):0;
     this.sky.material.uniforms.overcastMix.value=overcast;
-    if(this.skyPhotoLoaded)this.scene.environment=overcast>.54?this.surfaceAssets.maps.overcast:this.surfaceAssets.maps.daylight;
+    if(this.skyPhotoLoaded)this.scene.environment=overcast>.54?this.surfaceAssets.maps.overcast:this.sharpSky.eveningSky||this.surfaceAssets.maps.daylight;
     this.sky.material.uniforms.photoMix.value=photoMix;this.sky.material.uniforms.time.value=s.time;this.sky.material.uniforms.warmth.value=a.sunWarmth;
     set(this.scene.background,a.skyBottom,this.clearAtmosphere.skyBottom);
     set(this.scene.fog.color,a.horizon,this.clearAtmosphere.horizon);
