@@ -78,9 +78,9 @@
       // With the engine on, or a menu open, the dials are already the answer.
       if(letter==='M'||document.body.classList.contains('dial-menu-open'))return {title:'Nu kan du',keys:[...this.arrows(),...own]};
       const dial=(this.gear.layout?.dials.views||[]).find(v=>v.item.key===letter);
-      const tool=['sail','harbour','foils','crew'].flatMap(g=>this.gear.tools(g).map(t=>[g,t])).find(([,t])=>t.hint===letter);
+      const tool=['sail','harbour','foils','crew','leg'].flatMap(g=>this.gear.tools(g).map(t=>[g,t])).find(([,t])=>t.hint===letter);
       const group=dial?.item.group||tool?.[0];
-      if(group)return {title:{sail:'Trim',harbour:'Havn',foils:'Foil',crew:'Besætning'}[group]||'Mere',keys:this.gear.tools(group).filter(t=>t.hint).map(t=>[t.hint,t.name])};
+      if(group)return {title:{sail:'Trim',harbour:'Havn',foils:'Foil',crew:'Besætning',leg:'Vandsport'}[group]||'Mere',keys:this.gear.tools(group).filter(t=>t.hint).map(t=>[t.hint,t.name])};
       if(own.some(([key])=>key===letter)||/^(Digit|Numpad)[1-9]$|^Key[QEXZ]$/.test(code))return {title:'Flere taster',keys:own};
       return null;
     }

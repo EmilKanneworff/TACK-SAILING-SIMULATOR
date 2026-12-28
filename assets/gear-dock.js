@@ -27,7 +27,7 @@
     // ---- Groups --------------------------------------------------------------
     families(){
       const {panel}=this;
-      return [['sail','Trim'],['foils','Sværd og ror'],['harbour','Havn']].map(([id,label])=>({id,label,tools:panel.tools(id)})).filter(f=>f.tools.length);
+      return [['sail','Trim'],['foils','Sværd og ror'],['harbour','Havn'],['leg','Vandsport']].map(([id,label])=>({id,label,tools:panel.tools(id)})).filter(f=>f.tools.length);
     }
 
     // ---- The fold-out above the dock -----------------------------------------

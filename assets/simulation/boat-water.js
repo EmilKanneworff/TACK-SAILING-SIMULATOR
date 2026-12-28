@@ -72,6 +72,8 @@ const TURN_REACH=24;
 // The most a wave stands under a hull that is being overtaken by her own wake,
 // in metres: higher than that it breaks, within a fraction of a second.
 const BREAK=.35,BREAK_SECONDS=.1;
+// The share of its box, length by beam by draught, that an extra patch displaces.
+const PAD_BLOCK=.55,PAD_GAIN=.4;
 const FOLLOW_HEIGHT=.25,FOLLOW_LONG=2,FOLLOW_GAP=2.5,FOLLOW_SECONDS=4;
 const CURRENT_CELL=2,CURRENT_SECONDS=7;
 
@@ -223,6 +225,8 @@ class BoatWater{
   this.streams=[0,1].map(()=>({u:new Float32Array(cells),v:new Float32Array(cells),live:false}));
   // The sailor's own boat, and the other hulls that press this water.
   this.main=null;this.peers=[];this.readers=new WeakMap();
+  // Extra patches of pressure, such as a towed tube: {x,y,heading,length,beam,draught,u}.
+  this.pads=null;
   this.reset();
  }
  // Who reads what: the physics of one boat asks through this.
@@ -236,7 +240,7 @@ class BoatWater{
  reset(){
   this.own.clear();this.others.clear();this.past.clear();this.bin.fill(254);this.clearStreams();
   this.own.motor=this.own.tracked=this.others.motor=this.others.tracked=this.past.motor=this.past.tracked=false;
-  this.i0=null;this.j0=null;this.off={x:0,y:0};this.wave=null;this.planed=0;this.was=undefined;this.time=null;this.steps=0;this.memory=0;this.selfShare=0;this.seen=null;
+  this.padded=false;this.i0=null;this.j0=null;this.off={x:0,y:0};this.wave=null;this.planed=0;this.was=undefined;this.time=null;this.steps=0;this.memory=0;this.selfShare=0;this.seen=null;
  }
  clearStreams(){for(const c of this.streams){c.u.fill(0);c.v.fill(0);c.live=false;}}
  centre(x,y){
@@ -629,6 +633,21 @@ class BoatWater{
   one(this.own,own);
   const reach=this.size*this.cell/2;
   for(const s of others)if(s&&s!==own&&Math.abs(s.x-own.x)<reach&&Math.abs(s.y-own.y)<reach)one(this.others,s);
+  if(this.pads?.length||this.padded)this.pressPads(behind);
+ }
+ // The extra patches press the sea as a hull does. They lie in the field of the
+ // waves that have left her: what trails her on a line is no part of her own
+ // hollow, and that field already reaches astern.
+ pressPads(behind){
+  const f=this.past,n=this.size;
+  if(f.pressed){const [x0,y0,x1,y1]=f.pressed;for(let j=y0;j<=y1;j++)f.press.fill(0,j*n+x0,j*n+x1+1);f.pressed=null;}
+  for(const p of this.pads||[]){
+   const volume=PAD_BLOCK*p.length*p.beam*p.draught,run=p.u*behind;
+   this.stamp(f,{x:p.x+Math.cos(p.heading)*run,y:p.y+Math.sin(p.heading)*run,theta:p.heading,length:p.length,beam:p.beam,volume,
+    gain:1+PAD_GAIN*(wakeGain(p.u/Math.sqrt(G*Math.cbrt(volume)))-1)});
+  }
+  this.padded=!!f.pressed;
+  if(this.padded){f.motor=true;f.tracked=false;}
  }
  // Every hull begins at rest in its own hollow, so that none sends out rings.
  settle(own,others){

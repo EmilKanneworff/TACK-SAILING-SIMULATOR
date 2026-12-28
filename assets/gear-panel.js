@@ -103,14 +103,35 @@
     {id:'mooring',name:'Bøje',group:'harbour',key:'Digit5',hint:'5',part:'mooring',on:has('mooring'),
       view:c=>{const m=c.g.mooring;return {state:m.phase==='fast'?'Fast':m.distance<200?metres(m.distance):'Fri',full:m.phase==='fast'?'Fortøjet ved bøjen':m.distance<200?metres(m.distance)+' til bøjen':'Fri',
         pressed:!!c.command.mooring,off:c.reason('mooring')};},press:toggle('mooring',(c,p)=>p.order('pilot',null))},
-    {id:'tube',name:'Badering',group:'harbour',part:null,on:has('tube'),detail:'slider',step:1,
+    {id:'tube',name:'Badering',group:'leg',part:null,on:has('tube'),detail:'slider',step:1,
       view:c=>{const o=!!c.command.tube,hold=!!c.command.tubeHold,t=c.g.tube,on=t?t.riders.filter(r=>r.on).length:0,all=t?.riders.length??c.command.tubeRiders??2;
-        return {state:!o?'Inde':hold?'Holder fast':'Ude',full:!o?'Ringen ligger i båden':'Ringen er ude, '+on+' af '+all+' på'+(hold?'. De holder fast':'. Sving hårdt, og de falder af'),value:+o,pressed:o,off:c.reason('tube')};},
+        return {state:!o?'Inde':hold?'Holder fast':'Ude',full:!o?'Ringen ligger i båden':!all?'Ringen er ude uden nogen på':'Ringen er ude, '+on+' af '+all+' på'+(hold?'. De holder fast':'. Kun hårde sving begge veje med fuld gas smider dem af'),value:+o,pressed:o,off:c.reason('tube')};},
       press:(c,p)=>{if(!c.command.tube)p.order('tube',true);else if(!c.command.tubeHold)p.order('tubeHold',true);else{p.order('tube',null);p.order('tubeHold',null);}},
-      slider:{min:1,max:3,get:c=>c.command.tubeRiders??2,text:v=>Math.round(v)+(Math.round(v)===1?' person':' personer'),set:(v,p)=>p.order('tubeRiders',Math.round(v)),ends:['1','3']}},
+      slider:{min:0,max:3,get:c=>c.command.tubeRiders??2,text:v=>riders(Math.round(v)),set:(v,p)=>p.order('tubeRiders',Math.round(v)),ends:['Tom','3']}},
     {id:'land',name:'Fra land',group:'harbour',part:null,on:c=>!!global.TackLaunch?.has(c.model.id),
       view:()=>({state:'Bil og trailer',full:'Begynd på land, og sæt båden i vandet fra rampen i Faaborg',off:global.FriVindLobby?.fleet?.session?'Kun når du sejler alene':''}),press:()=>global.TackLaunch.now.fromLand()}
   ];
+  const riders=n=>n?n+(n===1?' person':' personer'):'Tom ring';
+  // Where the tube is found, for the owner to choose between: 'a' among the
+  // people in Besætning, 'b' behind a dial of its own group, Vandsport, and
+  // 'c' on a dial of its own. Set by ?badering= or localStorage 'tack.badering'.
+  const tubePlace={
+    get now(){let kept;try{kept=localStorage.getItem('tack.badering');}catch{}const v=new URLSearchParams(global.location?.search).get('badering')||kept;return v==='a'||v==='b'?v:'c';},
+    // The rows of variant a, under the people in the Besætning panel.
+    crew(root,boat){
+      let box=root.querySelector('.tube-rows');
+      if(this.now!=='a'||!global.SailingGear?.list(boat).includes('tube')){box?.remove();return;}
+      if(!box){box=make('div',{class:'guest-rows menu-card tube-rows'});root.querySelector('.guest-rows').after(box);}
+      const command=global.TackGear.command,out=!!command.tube,n=command.tubeRiders??2;
+      const button=(text,label,off,run)=>{const b=make('button',{type:'button','aria-label':label,'aria-disabled':String(off)},text);b.onclick=()=>{if(off)return;run();this.crew(root,boat);};return b;};
+      const set=(name,value)=>global.TackGear.order(name,value);
+      const row=(label,...parts)=>make('div',{class:'guest-row'},make('span',{},label),...parts);
+      box.replaceChildren(row('Badering',button(out?'Ude':'Inde',out?'Tag ringen ind':'Sæt ringen ud',false,()=>{set('tube',out?null:true);if(out)set('tubeHold',null);})),
+        row('På ringen',button('−','Færre på ringen',n<=0,()=>set('tubeRiders',n-1)),make('b',{'aria-live':'polite'},String(n)),button('+','Flere på ringen',n>=3,()=>set('tubeRiders',n+1))),
+        row('Holder fast',button(command.tubeHold?'Ja':'Nej','Holder fast',!out,()=>set('tubeHold',command.tubeHold?null:true))));
+    }
+  };
+  global.TackTubePlace=tubePlace;
   // Orders the crew may refuse or give up. They are taken back, so that a
   // control never claims something the boat is not doing.
   const HELD={anchor:g=>g.anchor.phase!=='stowed',heaveTo:g=>g.heaveTo.on,preventer:g=>g.preventer.on,mooring:g=>g.mooring.phase==='fast',berth:g=>g.berth.phase!=='free',pilot:g=>g.pilot.mode!=='off'};
@@ -297,7 +318,14 @@
         const line=row();line.classList.add('gear-slide');line.append(input);row().append(make('small',{},slider.ends[0]),output,make('small',{},slider.ends[1]));let dragging=false;
         input.onpointerdown=()=>{dragging=true;};input.onpointerup=input.onpointercancel=()=>{dragging=false;};
         input.oninput=()=>{slider.set(+input.value/100,this);this.update();};
+        // A second press on the tool only opens this, so the tube is held on to
+        // and taken in from here.
+        let hold,take;
+        if(tool.id==='tube'){const r=row();hold=button(r,'Holder fast','Bed dem holde fast',c=>this.order('tubeHold',c.command.tubeHold?null:true));
+          take=button(r,'Tag ind','Tag baderingen ind',c=>{const out=!c.command.tube;this.order('tube',out?true:null);this.order('tubeHold',null);});}
         sync=c=>{
+          if(hold){const out=!!c.command.tube;hold.disabled=!out;hold.setAttribute('aria-pressed',String(!!c.command.tubeHold));
+            setText(take,out?'Tag ind':'Sæt ud');const label=out?'Tag baderingen ind':'Sæt baderingen ud';if(take.title!==label){take.title=label;take.setAttribute('aria-label',label);}}
           const v=slider.get(c),value=String(Math.round(v*100));
           if(!dragging&&input.value!==value)input.value=value;
           const fill=((input.value/100-slider.min)/(slider.max-slider.min)*100).toFixed(0)+'%';

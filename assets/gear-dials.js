@@ -78,11 +78,19 @@
     // Under power every tool of the harbour has a dial of its own, so that
     // fenders, lines and anchor are one press away. The most used come first.
     atHand(){
-      const rank=['fenders','berth','anchor','mooring','pilot','land','tube'];
+      const rank=['fenders','berth','anchor','mooring','pilot','land'];
       return this.panel.tools('harbour').sort((a,b)=>rank.indexOf(a.id)-rank.indexOf(b.id)).map(tool=>({id:tool.id,name:tool.name,key:tool.hint,spare:!['fenders','berth'].includes(tool.id),detail:tool.detail,press:button=>this.panel.press(tool,button),read:c=>{
         const v=tool.view(c),on=!!(v.pressed||v.lit),{anchor}=c.g;
         return {on,busy:v.busy,off:on?'':v.off,text:v.full||v.state,...tool.id==='anchor'?{value:Math.min(1,(anchor.rode||0)/50),figure:on?whole(anchor.rode||0)+' m':''}
-          :tool.id==='pilot'?{value:v.value,figure:on?v.state:''}:{value:v.value??+on}};}}));
+          :tool.id==='pilot'?{value:v.value,figure:on?v.state:''}:{value:v.value??+on}};}})).concat(this.play());
+    }
+    // The toys that are towed: see TackTubePlace in gear-panel.js for where.
+    play(){
+      const tools=this.panel.tools('leg'),place=global.TackTubePlace?.now;
+      if(!tools.length||place==='a')return [];
+      if(place==='b')return [{id:'play',name:'Vandsport',icon:'tube',group:'leg',read:c=>{const out=!!c.command.tube;return {on:out,value:+out,text:out?'Ringen er ude':'Badering'};}}];
+      return tools.map(tool=>({id:tool.id,name:tool.name,detail:tool.detail,press:button=>this.panel.press(tool,button),read:c=>{
+        const v=tool.view(c),on=!!(v.pressed||v.lit);return {on,off:on?'':v.off,text:v.full||v.state,value:v.value??+on};}}));
     }
     // A button that works for as long as it is held, on the bridge or on the
     // helm that `by` names.
