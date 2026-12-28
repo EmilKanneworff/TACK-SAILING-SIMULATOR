@@ -96,8 +96,8 @@
 
 /* "Fra land": her picture, and what happens, above the button while the pointer is on it */
 :is(.gear-dial[data-dial=land],.gear-tool[data-tool=land]){position:relative}
-html[data-trailer=rib]{--land-picture:url(fra-land-rib.webp);--land-text:"Du starter på land i Faaborg med pickup og trailer. Bak ned ad rampen, frigør båden med E, gå om bord med B, og sejl ud."}
-html[data-trailer=jetski]{--land-picture:url(fra-land-jetski.webp);--land-text:"Du starter på land i Faaborg med pickup og trailer. Bak ned ad rampen, frigør jetskien med E, gå om bord med B, og sejl ud."}
+html[data-trailer=rib]{--land-picture:url(fra-land-rib.webp);--land-text:"Start på land med pickup og trailer. Bak ned ad rampen, og frigør båden med E."}
+html[data-trailer=jetski]{--land-picture:url(fra-land-jetski.webp);--land-text:"Start på land med pickup og trailer. Bak ned ad rampen, og frigør jetskien med E."}
 @media(hover:hover){
   html:is([data-trailer=rib],[data-trailer=jetski]) :is(.gear-dial[data-dial=land]:not([data-off]),.gear-tool[data-tool=land]:not([aria-disabled=true])):hover::after{content:var(--land-text);
     position:absolute;z-index:20;left:50%;bottom:calc(100% + 6px);transform:translateX(-50%);box-sizing:border-box;width:224px;padding:158px 12px 11px;
