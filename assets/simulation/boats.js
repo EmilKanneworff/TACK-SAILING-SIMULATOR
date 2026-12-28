@@ -376,9 +376,9 @@
    // Single-ended: a square stern, and a blunt bow under the port. The stem is
    // raked, so the hull in the water ends well aft of the tip on deck.
    shape:[[-.5,.92],[-.42,.97],[-.25,1],[.2,1],[.26,.82],[.316,.57],[.363,.43],[.394,.33],[.431,.16]],
-   strake:[[-19.95,5.3],[-16,5.65],[-10,5.75],[8,5.75],[12,5.35],[16,4.2],[18,3.2],[19.95,1.7]],
+   strake:[[-19.95,5.3],[-16,5.65],[-10,5.75],[8,5.7],[10,5.2],[12,4.4],[14,3.5],[16,2.6],[18.1,1.2]],
    mooringPost:{x:13,y:2.2,z:5.1},
-   hullMass:300000,rigMass:8000,equipmentMass:62000,ballastMass:80000,crewMass:85,hullCGX:-3.8,hullCGY:-.3,rigCGY:7,
+   hullMass:300000,rigMass:8000,equipmentMass:62000,ballastMass:80000,crewMass:85,hullCGX:-3.4,hullCGY:-.3,rigCGY:7,
    ballastX:-.5,ballastY:-1.3,ballastVolume:.42,keelBottomY:-2.5,keelTopY:-1.6,keelChord:7,keelArea:6,
    helmInitialFraction:.35,helmGrowthSeconds:.45,helmSpeedReference:7,helmMinimumFraction:.9,helmReverseThreshold:.25,helmForwardThreshold:.25,
    sailArea:2,mastX:5,mastTop:13,mastDragArea:0,railDragArea:0,broachYaw:0,boomY:5,boomLength:.8,sailLuff:1.6,sailCPChord:.3,sailCPHeight:6,
