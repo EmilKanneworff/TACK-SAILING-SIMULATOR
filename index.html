@@ -4328,9 +4328,11 @@ class SailingScene {
     const mesh=code0?this.code0Mesh:gennaker?this.gennakerMesh:this.spinnakerMesh;
     const {rows,cols}=mesh.userData.grid,positions=mesh.geometry.attributes.position;
     if(asymmetric){
-      const tack=racer||m.wings?m.gennakerTackX-.03:m.hullSections.at(-1)[0]-.10,base=m.gennakerTackY??deck+(racer?.09:.40),luff=m.mastTop*(code0?.96:.95)-base;
-      const cut=m.gennakerCut??ASYMMETRIC_CUT[sp.type],eased=1-clamp((sp.sheet??.5)-(sp.ideal??.5)+.5,0,1);
-      const foot=(this.asymmetricFeet??={})[sp.type]??=this.measureAsymmetric(cut,luff,m[code0?'code0Area':'gennakerArea']);
+      const tack=racer||m.wings?m.gennakerTackX-.03:m.hullSections.at(-1)[0]-.10,base=m.gennakerTackY??deck+(racer?.09:.40),own=code0?null:m.gennakerCut;
+      // How high up the mast the halyard takes the head, as a share of the masthead.
+      const luff=m.mastTop*(own?.hoist??(code0?.96:.95))-base;
+      const cut=own??ASYMMETRIC_CUT[sp.type],eased=1-clamp((sp.sheet??.5)-(sp.ideal??.5)+.5,0,1);
+      const foot=cut.foot??((this.asymmetricFeet??={})[sp.type]??=this.measureAsymmetric(cut,luff,m[code0?'code0Area':'gennakerArea']));
       // The sheet leads aft, so the sail stands closer to the boat on a reach
       // and swings out before the mast as the wind draws aft.
       const past=clamp((Math.abs(s.wind?.awa??2)-1.66)/1.05,0,1),deep=code0?0:past*past*(3-2*past);
