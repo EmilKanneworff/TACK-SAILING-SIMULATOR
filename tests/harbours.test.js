@@ -210,3 +210,17 @@ test('the villages stand with houses in full size on their own shore',()=>{
     for(const [id,,,,,x,y] of town.houses)assert.ok(W.sample(x,y).distance<0,id+' stands ashore');
   }
 });
+
+test('the close detail is built square by square and only around the player',()=>{
+  require('../assets/harbour-close');
+  const written=()=>{let n=0;const add=()=>n++;return {face:add,box:add,spar:add,moor(){},mesh:()=>({visible:true,parts:n})};};
+  const window_=(x,z)=>({from:[x,2,z],to:[x+2.4,2,z],top:4.9,cell:1});
+  const near=globalThis.TackHarbourClose.plan({openings:[window_(0,0),window_(300,0)],roofs:[],quays:[],boats:[],bollards:[],writer:written}),meshes=[],group={add:m=>meshes.push(m)};
+  near.show(group,0,0,false);
+  assert.equal(meshes.length,0,'nothing is built while it is switched off');
+  near.show(group,0,0,true);
+  assert.equal(meshes.length,1,'only the square by the player');
+  assert.ok(meshes[0].parts>10);
+  near.show(group,300,0,true);
+  assert.deepEqual(meshes.map(m=>m.visible),[false,true]);
+});

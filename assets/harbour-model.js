@@ -214,6 +214,9 @@
   // Bjørnø
   195733089:{ridge:7.8,dormers:1,chimneys:1},195733064:{ridge:7.6,dormers:2,chimneys:1},195733095:{ridge:7.4,chimneys:1},1155021568:{ridge:5.8}
  };
+ // Windows, doors, roofs and hulls as they are drawn, noted down for the
+ // close detail (harbour-close.js). Null while nobody is taking notes.
+ let notes=null;
  // One wing with gables, or a flat roof for modern buildings. Main shapes go
  // to `out`, dormers and other small parts to `extra`.
  function wing(out,extra,x,y,w,d,angle,eaves,base,floor,wall,roof,seed,traits,main){
@@ -235,7 +238,9 @@
     for(let i=0;i<n;i++){
      const a=i/n,b=(i+1)/n,open=long?!timber||window!==kind[1]||hash(seed+i*3+face)<.6:hash(seed+i*5+face)<.62;
      const cell=k===0&&i===entry?door:traits.gates&&k===0&&i%2===0&&long?CELL.gate:traits.hatches&&i%3===1?CELL.hatch:open?window:plain;
-     out.face([p(a,floor+k*storey),p(b,floor+k*storey),p(b,floor+(k+1)*storey),p(a,floor+(k+1)*storey)],color,cell,null,shade);
+     const quad=[p(a,floor+k*storey),p(b,floor+k*storey),p(b,floor+(k+1)*storey),p(a,floor+(k+1)*storey)];
+     out.face(quad,color,cell,null,shade);
+     if(cell!==plain)notes?.openings.push({from:quad[0],to:quad[1],top:quad[2][1],cell});
     }
    }
   };
@@ -261,6 +266,7 @@
    out.face([roofAt(v,b+over),roofAt(u,b+over),roofAt(u,0),roofAt(v,0)],tone,skin,null,slope);
   }
   if(roof===4)out.box(x,top+rise-.18,-y,w+.5,.36,.7,angle,'#6f6350',CELL.thatch);
+  notes?.roofs.push({x,y,at,w,d,angle,top,base,rise,over,drop,roof,tone});
   const chimneys=traits.chimneys??(!timber&&w>7&&eaves>2.6?hash(seed+3)<.7?1:2:0);
   for(let i=0;i<chimneys;i++){
    const u=chimneys===1?(hash(seed+3)-.5)*w*.6:(i?.36:-.36)*w,thick=.6+.3*hash(seed+i);
@@ -362,6 +368,7 @@
   }
  }
  function hull(out,at,plan,length,B,deck,sheer,topside,bottom,stripe,floor){
+  notes?.hulls.push({at,plan,length,B,deck,sheer});
   // The quarters are rounded into the transom.
   const [[,stern,rise],...more]=fair(plan,length>15?14:9),line=[[-.5,stern*.84,rise],[-.492,stern*.965,rise],...more],rim=r=>deck+r*sheer;
   // Bottom, turn of the bilge, topside and, on some, a painted stripe.
@@ -647,9 +654,11 @@
 
  // Rear to front: place, height of the body and half its width.
  const BODY=[[-2.12,.66,.72],[-2.02,.88,.8],[-1.3,.93,.86],[.2,.93,.86],[.95,.9,.85],[1.6,.8,.82],[1.98,.66,.76],[2.12,.5,.68]];
+ const carColour=seed=>pick(['#d9dadb','#d9dadb','#3b3e42','#22252a','#8c9298','#7d2523','#27466f','#b9bdbf','#4d5a50'],seed);
  function car(out,x,h,y,a,seed){
   stands(x,y,a,2.14,.9);
-  const colour=pick(['#d9dadb','#d9dadb','#3b3e42','#22252a','#8c9298','#7d2523','#27466f','#b9bdbf','#4d5a50'],seed),c=Math.cos(a),s=Math.sin(a),at=(u,v,z)=>[x+u*c-v*s,h+z,-(y+u*s+v*c)];
+  notes?.cars?.push({x,h,y,a,seed});
+  const colour=carColour(seed),c=Math.cos(a),s=Math.sin(a),at=(u,v,z)=>[x+u*c-v*s,h+z,-(y+u*s+v*c)];
   loft(out,at,BODY.map(([u,z,w])=>[[u,-w*.95,.24],[u,-w,.52],[u,-w*.93,z],[u,w*.93,z],[u,w,.52],[u,w*.95,.24]]),()=>colour);
   for(const [u,z,w,k] of [[...BODY[0],-1],[...BODY.at(-1),1]])out.face([[-k,.24],[k,.24],[k,z],[-k,z]].map(([v,z])=>at(u,v*w*.95,z)),k<0?colour:'#26292c',PAINT);
   const disc=(u,v,r,color)=>out.face(Array.from({length:10},(_,i)=>{const t=i*PI/5*(v<0?1:-1);return at(u+r*Math.cos(t),v,.32+r*Math.sin(t));}),color,PAINT);
@@ -760,6 +769,7 @@
   const solid=writer(T),fittings=[],near=make=>fittings.push(make),town=port.radius>200,F=FURNITURE[port.id]||{};
   // Small parts of the houses are recorded now and written later.
   const later={face:(...a)=>near(o=>o.face(...a)),spar:(...a)=>near(o=>o.spar(...a)),box:(...a)=>near(o=>o.box(...a)),moor:(...a)=>near(o=>o.moor(...a))};
+  const drawnClose=notes={openings:[],roofs:[],hulls:[]};
   for(const b of port.buildings){
    if(b[0]===586254782)belfry(solid,[...b.slice(0,5),cx+b[5],cy+b[6],b[7],b[8]],heightAt(cx+b[5],cy+b[6]));
    else if(g.TackLandmarks?.[b[0]])g.TackLandmarks[b[0]]({out:solid,extra:later,heightAt,cx,cy,CELL,angle:b[4],part:b.slice(5)});
@@ -767,6 +777,7 @@
   }
   for(const b of port.town)if(!g.TackLandmarks?.[b[0]])building(solid,later,b,heightAt,cx,cy,town);
   g.TackCanal?.draw[port.id]?.({out:solid,extra:later,cx,cy,CELL,deck});
+  notes=null;
 
   // Vertical quay faces along exactly the edges used for collision.
   const landing=g.TackFerryLanding?.of(port);landing?.sides(face=>solid.face(face,'#a09b90',CELL.concrete),(x,y)=>lands.some(island=>inPolygon(island.points,x,y)));
@@ -893,7 +904,22 @@
   const small=()=>{const out=writer(T);for(const make of fittings)make(out);furnish(T,out,port,quays,heightAt);fittings.length=0;return out.mesh(shared,'Udstyr, kviste og biler');};
   const streets=()=>town&&g.TackTownStreets?g.TackTownStreets.build(T,port,g.SailingTown.height):null;
   const trees=planted;planted=[];
-  return {parts,middle,small,streets,trees};
+  // What the close detail is built from. The moored boats are drawn once more
+  // into nothing, only to note where their hulls lie.
+  const close=()=>{
+   const nothing={face(){},skin(){},box(){},spar(){},solid(){},moor(){}};
+   const boats=port.boats.map((b,i)=>{
+    const hulls=[];notes={openings:[],roofs:[],hulls};boat(nothing,nothing,cx,cy,b,i+port.radius);notes=null;
+    return hulls[0]&&{...hulls[0],kind:b[4],seed:i+port.radius,moored:[cx+b[0],-(cy+b[1]),b[3]]};
+   }).filter(Boolean);
+   // The parked cars are placed with the other small things. Draw those into
+   // nothing too, and leave the trees and bushes as they were.
+   const cars=[],grown=planted.length;
+   notes={openings:[],roofs:[],hulls:[],cars};furnish(T,nothing,port,quays,heightAt);notes=null;planted.length=grown;
+   return {openings:drawnClose.openings,roofs:drawnClose.roofs,boats,cars:cars.map(c=>({...c,colour:carColour(c.seed)})),quays,bollards:world.mooringsOf(port.id).filter(m=>m.what==='bollard'),
+    deck,cx,cy,town,tyres:port.id==='faaborg-havn',rim:fair,writer:()=>writer(T),material:shared,CELL};
+  };
+  return {parts,middle,small,streets,trees,close};
  }
  // A town behind a small harbour: its mapped houses in one mesh, and their
  // small parts in another that is made when first needed.
