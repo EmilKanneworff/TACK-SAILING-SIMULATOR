@@ -25,6 +25,7 @@ const GEAR={
  ac75:['anchor','release','berth'],
  ac72:['anchor','release','berth'],
  ferry:['anchor','pilot','berth','fenders'],
+ faaborg3:['anchor','pilot','berth','fenders'],
  rib:['anchor','berth'],
  jetski:['anchor','berth'],
  mahogni:['anchor','berth','fenders'],
@@ -48,6 +49,7 @@ const ANCHOR={
  ac75:{mass:35,chain:20,rope:100,chainMass:2.3,EA:1.8e5,pull:4000,maxDepth:30},
  ac72:{mass:45,chain:20,rope:100,chainMass:2.3,EA:1.8e5,pull:4000,maxDepth:30},
  ferry:{mass:70,chain:110,rope:0,chainMass:4,EA:1e7,pull:11000,maxDepth:30},
+  faaborg3:{mass:900,chain:200,rope:0,chainMass:25,EA:1.5e8,pull:90000,maxDepth:35},
   // A small electric windlass under the bow hatch.
   rib:{mass:12,chain:6,rope:60,chainMass:1.6,EA:7e4,pull:1200,maxDepth:22},
   // A small folding anchor from the locker in the bow, hauled by hand.
@@ -73,7 +75,7 @@ const BOTTOM={
  weed:{name:'ålegræs',hold:10,dig:.55},stone:{name:'sten',hold:14,dig:.5}
 };
 // Mooring lines: stiffness EA and the pull of the crew that takes them in.
-const LINE={laser:[1.5e4,120],optimist:[9e3,80],dinghy:[6e4,450],yacht:[1.2e5,900],ac75:[1.6e5,1800],ac72:[1.6e5,1800],ferry:[2.4e5,1600],rib:[5e4,500],jetski:[9e3,180],mahogni:[6e4,600],gummi:[9e3,180],skiff:[1.5e4,150]};
+const LINE={laser:[1.5e4,120],optimist:[9e3,80],dinghy:[6e4,450],yacht:[1.2e5,900],ac75:[1.6e5,1800],ac72:[1.6e5,1800],ferry:[2.4e5,1600],faaborg3:[3e6,16000],rib:[5e4,500],jetski:[9e3,180],mahogni:[6e4,600],gummi:[9e3,180],skiff:[1.5e4,150]};
 // Weight of a mooring line per metre, for each newton of its stiffness EA: a
 // 14 mm polyester rope of 1.2e5 N weighs some .15 kg a metre. An estimate.
 const LINE_WEIGHT=1.2e-5;
@@ -85,6 +87,7 @@ const FENDER={
  dinghy:{across:.20,length:.58,at:[-.32,-.13,.05,.21]},
  yacht:{across:.25,length:.76,at:[-.32,-.13,.05,.21]},
  ferry:{across:.35,length:1,at:[-.36,-.14,.08,.27]},
+ faaborg3:{across:.6,length:1.8,at:[-.34,-.12,.12,.28]},
  mahogni:{across:.20,length:.56,at:[-.30,-.07,.14]}
 };
 // How far she can stir from the quay before her lines hold, as a share of her
@@ -881,7 +884,7 @@ function fendOff(a,ca,b,cb,dt){
 // the dinghies takes least, and the ferry's strake is made for it. These are
 // estimates. Drop tests on thin glass laminate mark it from some ten joules,
 // with a much smaller thing than a quay. The RIB has none: her tubes give.
-const MARK={laser:40,skiff:40,dinghy:60,yacht:90,ac75:60,ac72:60,ferry:1500,mahogni:60,jetski:45,gummi:40,windsurfer:25,longship:250,optimist:30},MOST_MARKS=10,APART=.6;
+const MARK={laser:40,skiff:40,dinghy:60,yacht:90,ac75:60,ac72:60,ferry:1500,faaborg3:25000,mahogni:60,jetski:45,gummi:40,windsurfer:25,longship:250,optimist:30},MOST_MARKS=10,APART=.6;
 // Writes down that she touched something. `hit` tells what, where along the
 // hull, how fast it closed, the force and the work done on the hull itself.
 // It costs nothing until she touches, and it stays with the boat.
@@ -982,7 +985,7 @@ function anchorLine(s,c,a){
 // this is what they look like: made up with a little slack for the load she has
 // on board, they lift as she drifts off and hang as she comes back.
 function sternLines(s,c,id){
- const b=root.SailingFerry.berths().find(b=>b.id===id);if(!b)return [];
+ const b=root.SailingFerry.berths(c.id).find(b=>b.id===id);if(!b)return [];
  const lying={...s,x:b.x,y:b.y,theta:b.heading},lines=[];
  for(const q of world()?.mooringsNear?.(b.x,b.y)||[])if(q.ferry&&Math.hypot(q.x-b.x,q.y-b.y)<c.length){
   const from={...c.mooringPost,z:q.ferry*c.mooringPost.z};

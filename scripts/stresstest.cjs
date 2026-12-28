@@ -14,7 +14,7 @@ let seed=Number(process.argv[4]||1)>>>0;
 const chrome=process.env.CHROME_PATH||'/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
 const random=()=>{seed=(seed+0x6D2B79F5)|0;let t=Math.imul(seed^seed>>>15,1|seed);t=t+Math.imul(t^t>>>7,61|t)^t;return ((t^t>>>14)>>>0)/4294967296;};
 const pick=list=>list[Math.floor(random()*list.length)],between=(a,b)=>a+(b-a)*random();
-const BOATS=['laser','dinghy','yacht','ac75','ac72','ferry','rib','jetski','mahogni','windsurfer','skiff','longship','gummi','optimist'];
+const BOATS=['laser','dinghy','yacht','ac75','ac72','ferry','rib','jetski','mahogni','windsurfer','skiff','longship','gummi','optimist','faaborg3'];
 fs.mkdirSync(out,{recursive:true});for(const f of ['actions.jsonl','faults.jsonl','memory.jsonl'])fs.writeFileSync(path.join(out,f),'');
 const write=(file,row)=>fs.appendFileSync(path.join(out,file),JSON.stringify(row)+'\n');
 const begun=Date.now(),clock=()=>+((Date.now()-begun)/1000).toFixed(1);

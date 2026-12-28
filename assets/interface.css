@@ -169,7 +169,7 @@ body.boat-comparison > :not(#boatComparison):not(script){display:none!important}
 }
 .comparison-labels li{padding:14px 4px 16px}
 .comparison-labels strong,.comparison-labels span{display:block}
-.comparison-labels strong{font-size:clamp(.81rem,1.45vw,1.05rem)}
+.comparison-labels strong{font-size:clamp(.78rem,1.2vw,1.05rem)}
 .comparison-labels span{margin-top:4px;color:#b6d8d2;font-variant-numeric:tabular-nums}
 .comparison-scroll-note{display:none;font-size:.875rem}
 @media(max-width:960px){.comparison-scroll-note{display:block}}

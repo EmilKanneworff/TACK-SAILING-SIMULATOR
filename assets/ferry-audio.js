@@ -78,7 +78,7 @@ function create(ctx,destination,{water:sea=destination,around=destination}={}){
  }
  // aboard: heard on her own deck. waves: height of the sea, m.
  function update(state,volume,aboard=false,waves=0){
-  const t=ctx.currentTime,m=state?.boatId==='ferry'?state.motor:null,on=clamp(number(volume),0,1);
+  const t=ctx.currentTime,m=state&&global.SailingFerry.isFerry(state.boatId)?state.motor:null,on=clamp(number(volume),0,1);
   const before=last,ramp=clamp(number(m?.ramp),0,1);
   const gear=Math.sign(number(m?.throttle));
   last=m?{ramp,moored:m.moored||null,gear}:null;

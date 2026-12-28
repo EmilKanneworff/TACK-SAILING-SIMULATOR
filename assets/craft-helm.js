@@ -364,7 +364,7 @@
     // A sail in the picture of the dock, or nothing for an engine.
     sail(state){return this.craft.craft?.sail?.(state)||null;}
     get quayWords(){return this.craft.craft?.quay||'Sæt motoren i neutral, og skub fri med bovpropellen';}
-    cameraName(mode){return (this.craft.craft?.cameras||(this.ferry.active?{2:'Agter',4:'Styrehus'}:{}))[mode];}
+    cameraName(mode){return (this.craft.craft?.cameras||(this.ferry.active?{2:this.ferry.bow?'Porten':'Agter',4:'Styrehus'}:{}))[mode];}
     get order(){return this.now.order;}
     // A short press on a button in the dock is one notch of the lever.
     get taps(){return this.now.taps;}
