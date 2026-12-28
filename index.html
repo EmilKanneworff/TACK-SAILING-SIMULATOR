@@ -763,6 +763,7 @@ body:not(.craft-mode) .craft-help,.craft-mode #help .modal>:not(.close,.craft-he
 <div class="menu-card">
   <div class="weather-row as-switch"><label for="windArrows">Vindpile<small>Pile på vandet viser vinden</small></label><select id="windArrows"><option value="on">Til</option><option value="off">Fra</option></select></div>
   <div class="weather-row as-switch"><label for="crestSpray">Skumsprøjt<small>Sprøjt omkring båden</small></label><select id="crestSpray"><option value="on">Til</option><option value="off">Fra</option></select></div>
+  <div class="weather-row as-switch"><label for="motionBlur">Fartsløring<small>Nært vand ved høj fart (Ultra)</small></label><select id="motionBlur"><option value="on">Til</option><option value="off">Fra</option></select></div>
   <div class="weather-row"><label for="quality">Ydelse<small>Lavere giver mere jævn kørsel. Ultra er pænest.</small></label><output id="qualityValue" for="quality">Auto</output><input id="quality" type="range" min="0" max="4" step="1" value="0" aria-valuetext="Auto"></div>
   <div class="weather-row"><label for="fpsLimit">FPS-grænse<small>Højeste antal billeder i sekundet</small></label><select id="fpsLimit"><option value="0">Ubegrænset</option><option value="60">60</option><option value="30">30</option></select></div>
   <div class="weather-row as-switch"><label for="meterSetting">Ydelsesmåler<small>Viser billeder i sekundet</small></label><select id="meterSetting"><option value="off">Fra</option><option value="on">Til</option></select></div>
@@ -5210,6 +5211,8 @@ class SailingScene {
           vec3 p=position;float clearance=p.y-wave(p.xz).x-contactWave(p.xz).x;
           vA=opacity*smoothstep(-.06,.018,clearance);
           vec4 mv=modelViewMatrix*vec4(p,1.);
+          // A drop against the lens would be a white disc: let it fade out instead.
+          vA*=smoothstep(.35,2.4,-mv.z);
           vGrain=size;vSeed=seed;
           gl_PointSize=clamp(size*pointScale/max(.35,-mv.z),1.,150.);
           // How high the middle hangs over the sea, counted in its own width,
@@ -5280,6 +5283,14 @@ class SailingScene {
         }`});
     this.contactFoam=this.mesh(cg,waterline);this.contactFoam.name='Hull waterline foam';
     this.contactFoam.frustumCulled=false;this.contactFoam.renderOrder=2;
+  }
+  // From three metres a second the near water starts to streak, fully at nine.
+  motionBlur(s){
+    const speed=Math.hypot(s.vx,s.vy),much=clamp((speed-3)/6,0,1);
+    if(!much)return null;
+    const m=this.blur??={travel:new this.T.Vector3(),boat:new this.T.Vector3()};
+    m.travel.set(s.vx,0,-s.vy).multiplyScalar(much/90);this.hull.getWorldPosition(m.boat);m.radius=this.model.length*.75;
+    return m;
   }
   spraySource(s,env,hit,side){
     if(hit.kind==='appendage')return hit;
@@ -6378,6 +6389,7 @@ class SailingScene {
     else if(this.spray.length){this.sprayPool.push(...this.spray);this.spray.length=0;this.foamPoints.geometry.setDrawRange(0,0);}
     this.updateLensDrops(s,options);
     this.surfaceFoam.update(s,env,reset);
+    this.blurred=options.motionBlur!==false?this.motionBlur(s):null;
     (this.crestSpray??=new global.TackCrestSpray.CrestSpray(this)).on=options.crestSpray!==false;this.crestSpray.update(s,env,options);
     if(this.rudderDebug)this.rudderDebug.visible=false;
     this.hullWater.reflect(s,env);
@@ -6388,7 +6400,7 @@ class SailingScene {
   draw(){
     this.close?.update();
     this.sunShade.before();
-    if(this.film)this.film.render(this.scene,this.camera);else this.renderer.render(this.scene,this.camera);
+    if(this.film)this.film.render(this.scene,this.camera,this.blurred);else this.renderer.render(this.scene,this.camera);
     this.sunShade.after();
   }
   // The foam button of the F8 view: every layer of foam and spray is left out
@@ -6729,7 +6741,7 @@ function synchronizeRecovery(now=performance.now()){
       recoveryWatchdog=null;
       if(state!==rescuedState||state.recoveryState?.startMs!==startMs)return;
       synchronizeRecovery(performance.now());
-      if(!document.hidden&&!crashed&&world){const shown={...state};globalThis.SailingCloth.show(shown,state);world.update(shown,liveEnv(),course,0,{cameraMode,lookBack,quality:effectiveQuality,helpers:env.helpers,windArrows:personal.windArrows,crestSpray:personal.crestSpray,rudderDebug:debug,paused:paused||modalPaused});updateLiveControls();updateUI();}
+      if(!document.hidden&&!crashed&&world){const shown={...state};globalThis.SailingCloth.show(shown,state);world.update(shown,liveEnv(),course,0,{cameraMode,lookBack,quality:effectiveQuality,helpers:env.helpers,windArrows:personal.windArrows,crestSpray:personal.crestSpray,motionBlur:personal.motionBlur,rudderDebug:debug,paused:paused||modalPaused});updateLiveControls();updateUI();}
     },Math.max(0,record.watchdogMs-now));
     toast('Automatisk opretning · '+(isFerry()?bridge.rescueWords.replace(/^./,c=>c.toLowerCase()):'sejlet aflastes'),2);syncSettings();updateUI();
   }
@@ -7392,7 +7404,7 @@ function syncSettings(){
   for(const key of ['controlSensitivity','controlRate','motionDamping','cameraResponse']){$(key).value=String(env[key]);$(key+'Value').textContent=Math.round(env[key]*100)+' %';}
   $('helpers').checked=env.helpers;$('ironsHelp').checked=env.ironsHelp;$('helmHold').checked=env.helmHold;$('helmLock').checked=personal.helmLock;
   syncQualityControl();
-  $('windArrows').value=personal.windArrows?'on':'off';$('crestSpray').value=personal.crestSpray?'on':'off';$('fpsLimit').value=String(personal.fpsLimit);$('meterSetting').value=personal.meter?'on':'off';showMeter();
+  $('windArrows').value=personal.windArrows?'on':'off';$('crestSpray').value=personal.crestSpray?'on':'off';$('motionBlur').value=personal.motionBlur===false?'off':'on';$('fpsLimit').value=String(personal.fpsLimit);$('meterSetting').value=personal.meter?'on':'off';showMeter();
   $('soundSetting').value=String(Math.round(personal.volume*100));$('soundValue').textContent=$('soundSetting').value+' %';
   $('soundSetting').setAttribute('aria-valuetext',$('soundValue').textContent);
   for(const slider of document.querySelectorAll('[data-mix]')){const share=Math.round(personal.mix[slider.dataset.mix]*100);slider.value=String(share);$(slider.id+'-value').textContent=share+' %';slider.setAttribute('aria-valuetext',share+' %');}
@@ -7662,6 +7674,7 @@ function bind(){
   };
   $('windArrows').onchange=()=>{personal.windArrows=$('windArrows').value==='on';savePreferences();};
   $('crestSpray').onchange=()=>{personal.crestSpray=$('crestSpray').value==='on';savePreferences();};
+  $('motionBlur').onchange=()=>{personal.motionBlur=$('motionBlur').value==='on';savePreferences();};
   $('fpsLimit').onchange=()=>{personal.fpsLimit=Number($('fpsLimit').value);savePreferences();};
   $('meterSetting').onchange=()=>{personal.meter=$('meterSetting').value==='on';meter.clear();showMeter();savePreferences();};
   // A slider sets the desired sheet length. Physical sheeting speed stays finite,
@@ -8180,7 +8193,7 @@ function frame(now){
     globalThis.FriVindLobby?.render(renderDt);
     launch.draw(world,render);
     if(debug||showShapes||shapesOn)TackContactView.update(world,[render,...(fleet?.mapBoats()||[])],shapesOn=debug||showShapes);
-    world.timedDraw(()=>world.update(render,weather,course,renderDt,{cameraMode:launch.on?0:cameraMode,lookBack:!launch.on&&lookBack,quality:effectiveQuality,helpers:env.helpers,windArrows:personal.windArrows,crestSpray:personal.crestSpray,rudderDebug:debug,look,paused:!active}),auto);
+    world.timedDraw(()=>world.update(render,weather,course,renderDt,{cameraMode:launch.on?0:cameraMode,lookBack:!launch.on&&lookBack,quality:effectiveQuality,helpers:env.helpers,windArrows:personal.windArrows,crestSpray:personal.crestSpray,motionBlur:personal.motionBlur,rudderDebug:debug,look,paused:!active}),auto);
     if(auto)autoLevel.drawMs+=performance.now()-renderStart;
     const chartInterval=(touchLayout.matches?90:55)+cpuDetail*25;
     if(started&&raceMap&&!$('courseCard').hidden&&!mapPlace.folded&&(!raceMap.lastRenderAt||now-raceMap.lastRenderAt>=chartInterval)){

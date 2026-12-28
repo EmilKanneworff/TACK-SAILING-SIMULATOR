@@ -384,7 +384,12 @@
     const coats=[car.geometry,...['#8d3a33','#c9cac4'].map(c=>vehicle(scene,paint,c).geometry)];
     const lamp=(x,y,z,color)=>{const mesh=scene.mesh(new T.SphereGeometry(.07,8,6),new T.MeshBasicMaterial({color}),scene.hull);mesh.position.set(x,y,z);mesh.visible=false;return mesh;};
     const lamps=[lamp(2.5,3.50,1.60,'#3dff8b'),lamp(2.5,3.50,-1.60,'#ff4030'),lamp(1.08,5.75,.30,'#fffbe0'),lamp(-6.1,2.05,0,'#fffbe0')];
-    const beam=scene.mesh(new T.ConeGeometry(2.6,24,20,1,true),new T.MeshBasicMaterial({color:'#fff6d0',transparent:true,opacity:.09,depthWrite:false,side:T.DoubleSide,blending:T.AdditiveBlending}),scene.hull);
+    // A beam only shows in what hangs in the air: soft at its sides, strongest at the lamp.
+    const beam=scene.mesh(new T.ConeGeometry(2.6,24,20,1,true),new T.ShaderMaterial({transparent:true,depthWrite:false,side:T.DoubleSide,blending:T.AdditiveBlending,uniforms:{strength:{value:.02}},
+      vertexShader:'varying vec2 along;varying vec3 face,eye;void main(){along=uv;vec4 mv=modelViewMatrix*vec4(position,1.);face=normalMatrix*normal;eye=-mv.xyz;gl_Position=projectionMatrix*mv;}',
+      fragmentShader:'uniform float strength;varying vec2 along;varying vec3 face,eye;void main(){float side=abs(dot(normalize(face),normalize(eye)));gl_FragColor=vec4(vec3(1.,.93,.70),strength*pow(side,1.6)*along.y*along.y);\n#include <colorspace_fragment>\n}'}),scene.hull);
+    // Over the sea, which is drawn after it would otherwise be.
+    beam.renderOrder=5;
     beam.rotation.z=Math.PI/2-.10;beam.position.set(14.8,2.85,.62);beam.visible=false;
     // Wheel and engine lever move with the ship.
     const wheelKit=new Kit(T);wheelKit.place(new T.TorusGeometry(.23,.018,7,26),WOOD,0,0,0,0,Math.PI/2,0);for(let i=0;i<6;i++){const a=i*Math.PI/3;wheelKit.rod([0,0,0],[0,Math.cos(a)*.27,Math.sin(a)*.27],.011,i?'#b98a4a':'#f3efe2',5);}
@@ -422,6 +427,8 @@
       const a=ramp.rotation.z;scene.rod(f.wires[i],[GATE.x+.05,1.86,side*(GATE.half+.02)],[GATE.x-Math.sin(a)*1.30,GATE.y+Math.cos(a)*1.30,side*(GATE.half-.05)]);
     }
     for(const lamp of f.lamps)lamp.visible=!!m.lights;f.beam.visible=!!m.searchlight;
+    const air=scene.atmosphere,haze=Math.min(1,1.6*Math.max(air?.fog||0,.6*(air?.sunWarmth||0),.25*Math.max(0,(air?.clouds||0)-.5)));
+    f.beam.material.uniforms.strength.value=.03+.32*haze;
     f.people.update(s,m,b,near,ramp.rotation.z);P.car(scene,f,s,m,b,near,dt,ramp.rotation.z);
   }
   global.TackFerry={build,update,fittings,figure,FIGURE:{JACKET,LEGS,SKIN,HAIR,SHOE,JACKETS}};
