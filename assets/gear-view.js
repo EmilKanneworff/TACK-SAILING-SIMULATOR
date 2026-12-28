@@ -148,6 +148,134 @@
     if(!ferry){c.fillStyle='#1f3f63';for(const x of [13,18,45,50])c.fillRect(x,30,2,68);}
     const map=new T.CanvasTexture(canvas);map.colorSpace=T.SRGBColorSpace;return map;
   }
+  // The kicker as it is rigged on each boat. It runs between the ends of the
+  // line the boat model draws from mast to boom, so the boom is always where the
+  // sail has it: a haul only takes rope out of the tackle and into the tail.
+  //   t: blocks and parts      c: cascade, two purchases behind a wire
+  //   s: rigid strut with a gas spring and a tackle under it
+  //   g: the skiff's strut above the boom, its boom end drawn to the mast by a cascade
+  // rope and block are radii in metres, gap the width of a tackle, tail how far
+  // the loose end runs out from slack to hard.
+  const KICKER={laser:{kind:'t',parts:3,rope:.0055,block:.030,gap:.018,tail:.55},
+    optimist:{kind:'t',parts:2,rope:.0045,block:.022,gap:.016,tail:.35},
+    dinghy:{kind:'c',rope:.009,block:.052,gap:.036,tail:.70},
+    yacht:{kind:'s',rope:.010,block:.060,gap:.040,tail:.80},
+    skiff:{kind:'g',rope:.005,block:.028,gap:.022,tail:.50}};
+  const HEMP='#d8be7d',BLUE='#3d6fa8',WIRE='#59656a',STROP='#24292c';
+
+  class Kicker{
+    constructor(scene){
+      const T=this.T=scene.T,kit=new global.SailingBoatDetails.Kit(T);
+      this.scene=scene;this.spec=KICKER[scene.model.id]||KICKER.laser;
+      // One block of unit size, lying along its line: cheeks, sheave pin, shackles.
+      for(const z of [-.45,.45])kit.ball(0,0,z,.72,1,.20,'#1d2327',10);
+      kit.rod([0,0,-.68],[0,0,.68],.24,'#d9dcd8',8);
+      kit.rod([0,.85,0],[0,1.35,0],.16,'#c3ccce',6);kit.rod([0,-.85,0],[0,-1.35,0],.16,'#c3ccce',6);
+      const block=kit.build(new T.MeshStandardMaterial({vertexColors:true,roughness:.45,metalness:.35,envMapIntensity:.5})).geometry;
+      const make=(geometry,material,count,name)=>{
+        const mesh=new T.InstancedMesh(geometry,material,count);mesh.name=name;mesh.frustumCulled=false;mesh.castShadow=true;scene.hull.add(mesh);return mesh;
+      };
+      this.legs=make(new T.CylinderGeometry(1,1,1,6,1,true),new T.MeshStandardMaterial({roughness:.7,envMapIntensity:.3}),48,'vang-tackle');
+      this.blocks=make(block,new T.MeshStandardMaterial({vertexColors:true,roughness:.45,metalness:.35,envMapIntensity:.5}),10,'vang-blocks');
+      // The colours are set once for every place, so the shader is built with them.
+      const white=new T.Color('#ffffff');for(let i=0;i<48;i++)this.legs.setColorAt(i,white);
+      this.pose=new T.Object3D();this.up=new T.Vector3(0,1,0);this.paint=new T.Color();
+      this.a=new T.Vector3();this.b=new T.Vector3();this.was=[];
+      // What is drawn, for picking and for the tests.
+      this.from=new T.Vector3();this.to=new T.Vector3();this.length=0;this.tail=0;
+    }
+    leg(p,q,r,color){
+      const {pose}=this,i=this.legs.count++,d=q.clone().sub(p),long=d.length();
+      pose.position.copy(p).add(q).multiplyScalar(.5);pose.scale.set(r,Math.max(1e-4,long),r);
+      pose.quaternion.setFromUnitVectors(this.up,d.divideScalar(long||1));pose.updateMatrix();
+      this.legs.setMatrixAt(i,pose.matrix);this.legs.setColorAt(i,this.paint.set(color));
+      return long;
+    }
+    block(at,along,size){
+      const {pose}=this;pose.position.copy(at);pose.scale.setScalar(size);
+      pose.quaternion.setFromUnitVectors(this.up,along);pose.updateMatrix();this.blocks.setMatrixAt(this.blocks.count++,pose.matrix);
+    }
+    // A frame on the line from a to b: `at(t,off,drop)` is t metres along it,
+    // off to the side and drop under it, hanging `sag` in the middle.
+    frame(a,b,sag){
+      const u=b.clone().sub(a),D=u.length()||1;u.divideScalar(D);
+      const w=u.clone().cross(this.up);if(w.lengthSq()<1e-6)w.set(0,0,1);w.normalize();
+      const n=w.clone().cross(u).normalize();if(n.y>0)n.negate();
+      const at=(t,off=0,drop=0)=>{const f=clamp(t/D,0,1),p=a.clone().addScaledVector(u,t).addScaledVector(w,off).addScaledVector(n,drop);p.y-=4*sag*f*(1-f);return p;};
+      return {D,u,at};
+    }
+    // A rope between two places on the frame, in pieces so that it can hang.
+    run(frame,t0,o0,t1,o1,r,color,drop=0){
+      let last=frame.at(t0,o0,drop),long=0;
+      for(let i=1;i<=3;i++){const f=i/3,next=frame.at(mix(t0,t1,f),mix(o0,o1,f),drop);long+=this.leg(last,next,r,color);last=next;}
+      return long;
+    }
+    // The free end: from the lower block to its cleat, and along the deck aft.
+    loose(from,v){
+      const {spec}=this,cleat=from.clone(),end=from.clone();
+      cleat.x-=.16;cleat.y-=.035;cleat.z+=.05;
+      this.tail=.12+spec.tail*v;end.copy(cleat);end.x-=this.tail;end.y-=.02;end.z+=.07;
+      this.leg(from,cleat,spec.rope,HEMP);this.leg(cleat,end,spec.rope,HEMP);
+      const knot=end.clone();knot.x-=.03;this.leg(end,knot,spec.rope*2,HEMP);
+    }
+    tackle(a,b,v,slack){
+      const s=this.spec,f=this.frame(a,b,slack*slack*.07),{D,u,at}=f,low=s.block*2.4,high=D-Math.min(.2*D,.16);
+      this.leg(at(0),at(low),s.rope*.9,STROP);this.leg(at(high),at(D),s.rope*1.2,STROP);
+      let long=0;
+      for(let i=0;i<s.parts;i++){const off=(i/(s.parts-1)-.5)*2*s.gap;long+=this.run(f,low,off*.7,high,off,s.rope,HEMP);}
+      this.block(at(low),u,s.block);this.block(at(high),u,s.block*.85);
+      this.loose(at(low),v);return long/s.parts;
+    }
+    // Two purchases in a row behind a wire. The first floating block moves with
+    // the boom, the second twice as far.
+    cascade(a,b,level,v,slack){
+      const s=this.spec,f=this.frame(a,b,slack*slack*.06),{D,u,at}=f,low=s.block*2.2,span=level-low;
+      const first=clamp(D-.34*span,low+.45*span,D-.08),second=clamp(low+.34*span+2*(D-level),low+3*s.block,first-3*s.block),g=s.gap;
+      this.leg(at(first),at(D),s.rope*.8,WIRE);
+      let long=this.run(f,low*.5,-g*1.8,first,-g*.6,s.rope,BLUE)+this.run(f,first,g*.6,second,g*1.2,s.rope,BLUE);
+      for(const off of [-g*.8,0,g*.8])long+=this.run(f,low,off*.7,second,off,s.rope*.9,HEMP)/3;
+      this.leg(at(0),at(low),s.rope*1.2,STROP);this.leg(at(0),at(low*.5,-g*1.8),s.rope,STROP);
+      this.block(at(low),u,s.block);this.block(at(second),u,s.block*.9);this.block(at(first),u,s.block*.8);
+      this.loose(at(low),v);return long;
+    }
+    strut(a,b,level,v,slack){
+      const s=this.spec,f=this.frame(a,b,0),{D,u,at}=f,sleeve=.60*level,low=.10,high=D-.16,drop=.12;
+      // The sleeve on the mast side, and in it the rod from the boom with its gas spring.
+      this.leg(at(0),at(sleeve),.040,'#2c363b');this.leg(at(sleeve-.07),at(sleeve),.050,'#c3ccce');
+      this.leg(at(D-.62*level),at(D),.025,'#e4e8e8');this.leg(at(D-.10),at(D),.040,'#2c363b');
+      this.block(at(0),u,.05);this.block(at(D),u,.05);
+      const t=this.frame(at(low,0,drop),at(high,0,drop),slack*slack*.05);
+      let long=0;
+      for(const off of [-1,-.33,.33,1])long+=this.run(t,0,off*s.gap*.7,t.D,off*s.gap,s.rope,off<0?HEMP:BLUE)/4;
+      this.leg(at(low),t.at(0),s.rope*1.3,STROP);this.leg(at(high),t.at(t.D),s.rope*1.3,STROP);
+      this.block(t.at(0),t.u,s.block);this.block(t.at(t.D),t.u,s.block*.85);
+      this.loose(t.at(0),v);return long;
+    }
+    // The strut is pinned to the mast and keeps its length, so its other end
+    // slides in a shoe on the boom. The purchase draws the shoe towards the mast,
+    // which brings the boom down.
+    gnav(a,b,v,slack){
+      const s=this.spec,goose=this.scene.V(this.scene.model.mastX,this.scene.rig.boomY-.005,0);
+      const u=b.clone().sub(goose).normalize(),g=a.clone().sub(goose),along=u.dot(g),long=Math.hypot(.83,.86);
+      const d=along+Math.sqrt(Math.max(0,along*along+long*long-g.lengthSq())),shoe=goose.clone().addScaledVector(u,d);
+      this.leg(a,shoe,.017,'#1c2226');this.leg(a.clone().lerp(shoe,.93),shoe,.024,'#c3ccce');
+      this.block(shoe,u,s.block*1.5);
+      const rest=0.86,top=shoe.clone(),foot=goose.clone();top.y+=.012;foot.y+=.012;
+      return this.cascade(foot,top,rest,v,slack);
+    }
+    update(a,b,v){
+      // Nothing is rewritten while boom and kicker are still.
+      const w=this.was;
+      if(w.length&&Math.abs(w[0]-b.x)+Math.abs(w[1]-b.y)+Math.abs(w[2]-b.z)+Math.abs(w[3]-v)+Math.abs(w[4]-a.y)<1e-4)return;
+      w[0]=b.x;w[1]=b.y;w[2]=b.z;w[3]=v;w[4]=a.y;
+      this.from.copy(a);this.to.copy(b);this.legs.count=this.blocks.count=0;
+      const slack=1-v,kind=this.spec.kind,level=Math.hypot(b.x-a.x,this.scene.rig.boomY-a.y,b.z-a.z);
+      this.length=kind==='t'?this.tackle(a,b,v,slack):kind==='c'?this.cascade(a,b,level,v,slack):kind==='s'?this.strut(a,b,level,v,slack):this.gnav(a,b,v,slack);
+      this.legs.instanceMatrix.needsUpdate=this.blocks.instanceMatrix.needsUpdate=this.legs.instanceColor.needsUpdate=true;
+    }
+    dispose(){for(const mesh of [this.legs,this.blocks]){mesh.removeFromParent();mesh.geometry.dispose();mesh.material.dispose();mesh.dispose();}}
+  }
+
   class Parts{
     constructor(scene){
       const T=scene.T,m=scene.model;
@@ -199,13 +327,8 @@
       if(this.stowed)this.materials.anchor.push(this.stowed.material=this.stowed.material.clone());
     }
     buildVang(){
-      const {scene}=this;
-      // A solid strut stays. A plain hairline gives way to a rope with slack.
-      this.vangDrop=scene.fittings?.strut||scene.yacht?.16:0;
-      if(!this.vangDrop)scene.vang.visible=false;
-      this.vang=new Rope(this.T,scene.hull,10,scene.model.id==='laser'?.006:.010,'#d8be7d');
-      this.vang.mesh.visible=true;this.vang.mesh.name='vang-tackle';this.lines.push(this.vang);
-      this.materials.vang=[this.vang.material];
+      this.vang=new Kicker(this.scene);this.lines.push(this.vang);
+      this.materials.vang=[this.vang.legs.material,this.vang.blocks.material];
     }
     buildTraveller(){
       // A boat model that builds its own track gives the place in travellerAt.
@@ -265,8 +388,10 @@
       return out.set(x,y,z).applyMatrix4(this.scene.hull.matrixWorld);
     }
     updateVang(gear){
-      const p=this.scene.vang.geometry.attributes.position,last=p.count-1,slack=1-clamp(gear.vang,0,1);
-      this.vang.hang(p.getX(0),p.getY(0),p.getZ(0),p.getX(last),p.getY(last)-this.vangDrop*.4,p.getZ(last),this.vangDrop+slack*slack*.11);
+      const {scene}=this,p=scene.vang.geometry.attributes.position,{a,b}=this.vang;
+      // The plain line and the fixed strut of the boat model give way to the rig.
+      scene.vang.visible=false;if(scene.fittings?.strut)scene.fittings.strut.visible=false;
+      this.vang.update(a.fromBufferAttribute(p,0),b.fromBufferAttribute(p,p.count-1),clamp(gear.vang,0,1));
     }
     updateTraveller(gear){
       const {x,span}=this.track,z=clamp(gear.traveller,-1,1)*span,y=this.car.position.y+.02;
@@ -407,7 +532,7 @@
       }
       if(this.anchor)list.push({part:'anchor',a:[this.bow-.35,deck+.08,0],b:[this.bow+.18,deck+.02,0],r:laser?.10:.26});
       if(this.car){const z=this.car.position.z;list.push({part:'traveller',a:[this.track.x,deck+.05,z-.1],b:[this.track.x,deck+.05,z+.1],r:.16});}
-      if(this.vang){const p=this.vang.path,k=p.length-3;list.push({part:'vang',a:[p[0],p[1],p[2]],b:[p[k],p[k+1],p[k+2]],r:laser?.07:.13});}
+      if(this.vang)list.push({part:'vang',a:this.vang.from.toArray(),b:this.vang.to.toArray(),r:laser?.07:.13});
       return list.concat(global.TackPartGrips?.grips(this)||[]);
     }
   }
