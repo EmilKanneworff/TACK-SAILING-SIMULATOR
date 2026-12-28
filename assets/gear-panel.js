@@ -103,7 +103,7 @@
       view:c=>{const m=c.g.mooring;return {state:m.phase==='fast'?'Fast':m.distance<200?metres(m.distance):'Fri',full:m.phase==='fast'?'Fortøjet ved bøjen':m.distance<200?metres(m.distance)+' til bøjen':'Fri',
         pressed:!!c.command.mooring,off:c.reason('mooring')};},press:toggle('mooring',(c,p)=>p.order('pilot',null))},
     {id:'land',name:'Fra land',group:'harbour',part:null,on:c=>!!global.TackLaunch?.has(c.model.id),
-      view:()=>({state:'Bil og trailer',full:'Begynd på land, og sæt båden i vandet fra rampen i Faaborg',off:global.FriVindLobby?.fleet?.session?'Kun når du sejler alene':''}),press:()=>global.TackLaunch.now.fromLand()}
+      view:()=>({state:'Bil og trailer',full:'Start på land med pickup og trailer. Bak ned ad rampen, og frigør med E',off:global.FriVindLobby?.fleet?.session?'Kun når du sejler alene':''}),press:()=>global.TackLaunch.now.fromLand()}
   ];
   // Orders the crew may refuse or give up. They are taken back, so that a
   // control never claims something the boat is not doing.
@@ -188,7 +188,8 @@
       setText(parts.name,name);setText(parts.state,off&&!using?brief(off):v.state);
       const full=v.full||v.state,said=': '+full+(off?'. '+off:'');
       setText(parts.full,said);
-      const title=name+' · '+(off||full)+(tool.hint?' ('+tool.hint+')':'');
+      // Fra land has its own card, and the browser's tooltip would lie over it.
+      const title=tool.id==='land'&&!off?'':name+' · '+(off||full)+(tool.hint?' ('+tool.hint+')':'');
       if(parts.title!==title)root.title=parts.title=title;
       if(parts.on!==!!using)root.toggleAttribute('data-on',parts.on=!!using);
       if(parts.busy!==!!v.busy)root.toggleAttribute('data-busy',parts.busy=!!v.busy);
