@@ -504,7 +504,9 @@ class HullWater {
       fx.sternHeap=null;
       if(heap>.006){
         const long=Math.min(2*Math.PI*p.speed*p.speed/G,length)*.62,k=2*Math.PI/long,at=place(p,0,-length*.5-long*.42,offset,0,0);
-        push({...at,dirX:p.forwardX,dirY:p.forwardY,amplitude:heap,len:long*.72,width:beam*.72,phase:0},k*p.forwardX,k*p.forwardY,.0001);
+        // The ferry's stern wave stands in the hulls' water itself; a second one
+        // tied to her stern would follow her track like a wall.
+        if(model.id!=='ferry')push({...at,dirX:p.forwardX,dirY:p.forwardY,amplitude:heap,len:long*.72,width:beam*.72,phase:0},k*p.forwardX,k*p.forwardY,.0001);
         // A crest steeper than about one in seven of its length tumbles over.
         fx.sternHeap={...at,dirX:p.forwardX,dirY:p.forwardY,height:heap,long,width:beam*.72,white:smooth(.10,.16,2*heap/long)*smooth(.13,.30,f0)};
       }

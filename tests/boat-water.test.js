@@ -241,3 +241,37 @@ test('a hard stop from speed sets her down smoothly', () => {
   assert.ok(fastest * 180 / Math.PI < 12, 'pitching at ' + fastest * 180 / Math.PI + ' degrees a second');
   assert.ok(roll * 180 / Math.PI < 1.5, 'rolled by ' + roll * 180 / Math.PI);
 });
+
+test('the ferry\'s transverse waves stand 2πv²/g apart behind her', () => {
+  for (const knots of [5, 8]) {
+    const water = new BoatWater({ depth: () => 60 }), want = knots * KNOT;
+    const s = boat('ferry', { vx: want });
+    let lever = .6;
+    for (let t = 0; t < 45; t += dt) {
+      lever = Math.max(0, Math.min(1, lever + (want - s.vx) * dt * .2));
+      step(s, water, lever);
+      water.advance(s);
+    }
+    const along = [];
+    for (let back = 8; back <= 48; back += .25) along.push(water.heightAt(s.x - back, s.y));
+    const mean = along.reduce((a, b) => a + b, 0) / along.length;
+    const up = along.map((h, i) => i && along[i - 1] < mean && h >= mean ? i * .25 : null).filter(x => x !== null);
+    const gap = (up.at(-1) - up[0]) / (up.length - 1), theory = 2 * Math.PI * s.vx * s.vx / G;
+    assert.ok(Math.abs(gap / theory - 1) < .1, `${knots} kn: ${gap.toFixed(2)} m against ${theory.toFixed(2)} m`);
+  }
+});
+
+test('the ferry\'s race stands up against a quay, and the ferry sinks into her own hollow under way', () => {
+  const water = new BoatWater({ depth: x => x < -12 ? 0 : 10 }), s = boat('ferry');
+  for (let t = 0; t < 10; t += dt) {
+    step(s, water, 1);
+    Object.assign(s, { x: 0, y: -13000, theta: 0, vx: 0, vy: 0, omega: 0 });
+    water.advance(s);
+  }
+  const rise = water.heightAt(-11.5, -13000);
+  assert.ok(rise > .08 && rise < .5, 'rise at the wall ' + rise);
+  const open = new BoatWater({ depth: () => 20 }), runs = boat('ferry', { vx: 4 });
+  for (let t = 0; t < 20; t += dt) { step(runs, open, 1); open.advance(runs); }
+  const sunk = (open.squat.fore + open.squat.aft) / 2;
+  assert.ok(sunk < -.08 && sunk >= -.35, 'sunk ' + sunk);
+});
