@@ -2424,14 +2424,19 @@ class SailingScene {
         // breeze up the ripples come and the water is as before.
         float stillAir=1.-smoothstep(.6,3.5,air.z);
         float roughness=(.045+.033*disturbed)*mix(1.,.18,stillAir)+.30*rough+.09*smoothstep(16.,98.,distanceToEye)*mix(1.,.35,stillAir);
+        // The waves of a slow hull do not come alone: they carry finer ripples that
+        // no picture draws. So the sun spreads on them, and does not stand in the
+        // sharp mirror of still water, where each drawn crest would flash as a stripe.
+        roughness=max(roughness,min(.13,1.2*slowWakeSteep)*stillAir);
         // Where the ripples are drawn, each facet mirrors the sun sharply.
         roughness*=mix(.55,1.,smoothstep(8.,45.,distanceToEye));
         // A smooth wavelet does not flash as one sheet: ripples a finger wide
         // break the sun into sparks.
         vec3 facet=optical;
         float toSun=dot(reflected,sunDir);
-        if(waterDetail>.6&&distanceToEye<90.&&toSun>.75){
-          vec2 fine=wavelets2(vWorld.xz*5.7+small,-.3).xy*rippleSlope(air.z)*1.3*(1.-smoothstep(40.,90.,distanceToEye))*smoothstep(.75,.92,toSun);
+        // None of them in still air: the sharp mirror would show every one as a crease.
+        if(waterDetail>.6&&distanceToEye<90.&&toSun>.75&&stillAir<1.){
+          vec2 fine=wavelets2(vWorld.xz*5.7+small,-.3).xy*rippleSlope(air.z)*(1.-stillAir)*1.3*(1.-smoothstep(40.,90.,distanceToEye))*smoothstep(.75,.92,toSun);
           facet=normalize(optical-vec3(fine.x,0.,fine.y));
         }
         vec3 glint=sunTint*sunGlint(facet,eye,roughness)*sunStrength*pastBoat*(1.-smoothstep(170.,650.,distanceToEye));
