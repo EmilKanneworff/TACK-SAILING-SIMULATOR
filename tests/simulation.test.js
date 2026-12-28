@@ -298,7 +298,9 @@ test('reefing follows geometric area and changes only the selected sails', () =>
         // which it covers further up when that is reefed. So the drive, a small
         // difference between lift and drag, falls a little less than the area.
         const off = ['drive', 'sideForce'].map(k => Math.abs(reduced.main[k] / full.main[k] - areaRatio));
-        assert.ok(off[0] < (boat.id === 'dinghy' ? .07 : boat.cloth ? .02 : 1e-9) && off[1] < (boat.cloth ? .03 : 1e-9), boat.id + ' ' + off);
+        // The Optimist's sail is shortened by its height on the same sprit rig, and its drive
+        // follows the area within 3 %.
+        assert.ok(off[0] < (boat.id === 'dinghy' ? .07 : boat.sprit ? .03 : boat.cloth ? .02 : 1e-9) && off[1] < (boat.cloth ? .03 : 1e-9), boat.id + ' ' + off);
       }
       if (boat.kind !== 'foiler' && full.jib) assert.equal(reduced.jib.area, full.jib.area, boat.id);
       if (boat.kind === 'foiler') assert.ok(reduced.jib.area < full.jib.area, boat.id);

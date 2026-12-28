@@ -310,7 +310,7 @@ class SheetRope{
   const {scene,path:p}=this,m=scene.model,lead=scene.sheetLead.position,beta=s.sheetLoad?.limit??Math.abs(s.boom),side=Math.sign(s.boom)||1;
   const co=Math.cos(beta),si=Math.sin(beta)*side,[a,b]=scene.sheetBlocks.map(block=>-block.position.x),y=m.boomY-.04;
   const ax=m.mastX-a*co,az=a*si,bx=m.mastX-b*co,bz=b*si,wide=scene.travelerHalfWidth*.9,h=HAND*3;
-  return 2*Math.hypot(ax-scene.travelerX,y-.345,az-clamp(.28*az,-wide,wide))+(a-b)+Math.hypot(bx-lead.x,y-lead.y,bz-lead.z)+Math.hypot(p[h]-lead.x,p[h+1]-lead.y,p[h+2]-lead.z);
+  return 2*Math.hypot(ax-scene.travelerX,y-(scene.travelerY??.345),az-clamp(.28*az,-wide,wide))+(a-b)+Math.hypot(bx-lead.x,y-lead.y,bz-lead.z)+Math.hypot(p[h]-lead.x,p[h+1]-lead.y,p[h+2]-lead.z);
  }
  // The rope lies on the side deck and goes over the edge of the cockpit.
  overEdge(o){
