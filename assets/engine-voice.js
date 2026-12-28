@@ -131,9 +131,7 @@ class EngineVoice{
  // box stands, so that the revs can sag as the clutch goes home.
  update({rpm,load,volume=1,bright=1,exhaust,cut=false,strain=0,gear},t,glide=.03){
   if(gear!==undefined){const now=Math.sign(number(gear));if(now&&this.geared===0)this.bit=t;this.geared=now;}
-  // The clunk comes first; then the load takes hold, the revs sag and she
-  // answers with a deeper note before she picks them up again.
-  const since=t-this.bit-.08;if(this.look.dip&&since>0&&since<1.3)rpm=Math.max(rpm*.68,rpm-this.look.dip*2.1*Math.min(1,since/.16)*Math.exp(-since/.38));
+  const since=t-this.bit;if(this.look.dip&&since<1)rpm=Math.max(rpm*.7,rpm-this.look.dip*1.5*Math.min(1,since/.07)*Math.exp(-since/.25));
   this.fit(t);const look=this.look,k=this.knob,turns=clamp(rpm/look.full,0,1.35);strain=clamp(number(strain));
   // The propeller takes hold: even at idle there is something to push.
   load=clamp(Math.max(number(load),.65*strain));const heavy=strain*(1-.6*clamp(turns));bright*=1-.38*heavy;

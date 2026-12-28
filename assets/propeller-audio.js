@@ -20,61 +20,47 @@ const smooth=(a,b,x)=>{x=clamp((x-a)/(b-a));return x*x*(3-2*x);};
 const KINDS={
  rib:{gear:1.75,push:7000,rush:.62,low:[220,1300],gurgle:.45,chop:.95,spit:0,splash:1,clunk:['metal',2.6,1],back:1,slosh:1},
  mahogni:{gear:1.40,push:8000,rush:.55,low:[200,1100],gurgle:1.0,chop:.8,spit:.10,splash:1.1,clunk:['stern',1.8,1],back:.9},
- gummi:{gear:2.08,push:900,rush:.40,low:[320,1700],gurgle:.55,chop:.6,spit:.05,splash:.55,clunk:['metal',3,1.25],idle:900,back:.7,slosh:.8},
+ gummi:{gear:2.08,push:900,rush:.40,low:[320,1700],gurgle:.55,chop:.6,spit:.05,splash:.55,clunk:['metal',3,1.3],back:.7,slosh:.8},
  jetski:{gear:1,push:6000,rush:.58,low:[340,1500],gurgle:.45,chop:.55,spit:.05,splash:.7},
  ferry:{gear:4.96,push:15900,rush:.95,low:[120,620],gurgle:0,chop:1,spit:0,splash:1.6,clunk:['deep',1.7,.72],back:.8},
- sail:{gear:2.55,push:3200,rush:.30,low:[170,900],gurgle:.60,chop:.6,spit:.34,splash:.8,clunk:['deep',1.7,1.25],idle:900,back:.7,slosh:.8}
+ sail:{gear:2.55,push:3200,rush:.30,low:[170,900],gurgle:.60,chop:.6,spit:.34,splash:.8,clunk:['deep',1.7,1.3],back:.7,slosh:.8}
 };
 const LOOPS=['bobler','skruevand'],DROPS=['plask-1','plask-2'];
-// The dog clutch going home, heard from the boat: it happens down in the
-// gearcase, so what arrives has come up through the leg and the transom. Dull,
-// ringing mostly between 200 and 500 Hz, and slow enough to follow: the dogs
-// rap against each other, meet, and the shaft takes up its slack. Lengths and
-// pitch follow recordings of real shifts. metal: an outboard's leg. stern: the
+// The dog clutch going home: heavy steel dogs meeting at once, the casing
+// ringing low and the hull taking a thud. metal: an outboard's leg. stern: the
 // V8's drive. deep: a big gearbox inside the hull.
 // ring: [Hz, how fast it dies, level]. thud: [Hz, how fast it dies, level].
 const CLUNKS={
- metal:{ring:[[232,13,.9],[294,14,1],[383,17,.7],[512,24,.4],[810,45,.14],[236,6,.2]],thud:[96,13,.45]},
- stern:{ring:[[206,11,.9],[257,12,1],[341,15,.75],[452,21,.45],[700,40,.13],[214,5,.22]],thud:[72,10,.55]},
- deep:{ring:[[128,8,.9],[207,10,1],[266,13,.7],[375,20,.4],[560,35,.14],[132,4.5,.22]],thud:[46,8,1.1]}
+ metal:{ring:[[96,20,.85],[182,28,.9],[437,44,.55],[905,70,.3],[1520,110,.14]],thud:[62,16,1.0]},
+ stern:{ring:[[74,15,.9],[131,22,.95],[288,34,.55],[610,60,.26],[1080,100,.1]],thud:[46,11,1.25]},
+ deep:{ring:[[47,11,1],[83,17,.8],[196,30,.4],[520,70,.12]],thud:[34,8,1.1]}
 };
-// What happens, by the way she goes: [when, how hard, which part]. Astern the
-// dogs skip over each other longer before they catch. Coming out is a let-go.
+// What happens, by the way she goes: [when, how hard, which part]. Ahead the
+// dogs slam home, bounce once and the shaft takes up its slack. Astern they
+// skip over each other before they catch. Coming out is one short let-go.
 const WAYS={
- ahead:[[0,.13,'tick'],[.022,.2,'tick'],[.042,1,'all'],[.175,.3,'ring'],[.19,.3,'thud']],
- astern:[[0,.16,'tick'],[.034,.26,'tick'],[.066,.3,'tick'],[.11,1,'all'],[.255,.35,'ring'],[.27,.35,'thud']],
- out:[[0,.2,'tick'],[.018,.55,'ring'],[.024,.3,'thud']]
+ ahead:[[0,1,'all'],[.036,.45,'ring'],[.115,.5,'thud']],
+ astern:[[0,.5,'ring'],[.028,.38,'ring'],[.055,.45,'ring'],[.092,1,'all'],[.19,.55,'thud']],
+ out:[[0,.6,'ring'],[.004,.35,'thud'],[.06,.2,'ring']]
 };
 const clunks=new WeakMap();
 function clunk(ctx,kind,way='ahead'){
  let set=clunks.get(ctx);if(!set)clunks.set(ctx,set={});const key=kind+way;if(set[key])return set[key];
- const rate=22050,c=CLUNKS[kind],buffer=ctx.createBuffer(1,rate*.9,rate),x=buffer.getChannelData(0);let seed=kind==='deep'?811:577,peak=0;
- const chance=()=>{seed=(Math.imul(seed,1664525)+1013904223)|0;return (seed>>>0)/4294967295*2-1;};
- for(const [at,force,part] of WAYS[way]){
-  let low=0;
-  for(let i=Math.round(at*rate);i<x.length;i++){
-   const t=i/rate-at;low+=.12*(chance()-low);let v;
-   // A rap of the dogs is short; the blow itself swells for a hundredth or two
-   // of a second, as heavy parts and the water round them give way.
-   if(part==='tick')v=(2.5*low+Math.sin(6.2832*c.ring[2][0]*t))*Math.exp(-t*90)*Math.min(1,t*350);
-   else{
-    v=0;
-    if(part!=='thud'){v+=2.2*low*Math.exp(-t*45);for(const [f,fall,level] of c.ring)v+=level*Math.sin(6.2832*f*t)*Math.exp(-t*fall);}
-    if(part!=='ring'){const [f,fall,level]=c.thud;v+=level*1.3*Math.sin(6.2832*f*(t+.012*(1-Math.exp(-t*40))))*Math.exp(-t*fall);}
-    v*=t<.022?.5-.5*Math.cos(Math.PI*t/.022):1;
-   }
-   x[i]+=force*v;
+ const rate=22050,c=CLUNKS[kind],buffer=ctx.createBuffer(1,rate*.6,rate),x=buffer.getChannelData(0);let seed=kind==='deep'?811:577,low=0,peak=0;
+ for(const [at,force,part] of WAYS[way])for(let i=Math.round(at*rate);i<x.length;i++){
+  const t=i/rate-at;let v=0;
+  // The blow itself is short and dull, and its parts rise in a millisecond
+  // or two: a knock of weight, not a click.
+  if(part!=='thud'){
+   seed=(Math.imul(seed,1664525)+1013904223)|0;low+=.3*((seed>>>0)/4294967295*2-1-low);v+=1.3*low*Math.exp(-t*130);
+   for(const [f,fall,level] of c.ring)v+=level*Math.sin(6.2832*f*t)*Math.exp(-t*fall);
   }
+  if(part!=='ring'){const [f,fall,level]=c.thud;v+=level*1.6*Math.sin(6.2832*f*(t+.012*(1-Math.exp(-t*40))))*Math.exp(-t*fall);}
+  x[i]+=force*v*Math.min(1,t*600);
  }
- // The hull between the gearcase and the ear takes the edge off it.
- const soft=1-Math.exp(-6.2832*1100/rate);let one=0,two=0;
- for(let i=0;i<x.length;i++){one+=soft*(x[i]-one);two+=soft*(one-two);x[i]=two;peak=Math.max(peak,Math.abs(two));}
- for(let i=0;i<x.length;i++)x[i]*=.9/peak*Math.min(1,(x.length-i)/(rate*.1));
+ for(const v of x)peak=Math.max(peak,Math.abs(v));for(let i=0;i<x.length;i++)x[i]*=.9/peak*Math.min(1,(x.length-i)/(rate*.05));
  return set[key]=buffer;
 }
-// The faster she idles when the lever is pulled, the harder the dogs meet, as
-// far as the boat's own jolt goes.
-const clunkStrength=(rpm,idle=650)=>clamp(rpm/idle,1,1.8);
 class PropVoice{
  // engine: the voice in engine-voice.js whose drive turns this propeller.
  constructor(ctx,out,kind,engine,seat=0,box=out){
@@ -109,7 +95,7 @@ class PropVoice{
   const c=this.look.clunk;if(!c||was===null||was===now||rpm<300||!(volume>0))return;
   const source=this.ctx.createBufferSource(),level=this.ctx.createGain();source.buffer=clunk(this.ctx,c[0],now>0?'ahead':now<0?'astern':'out');source.playbackRate.value=c[2]*mix(.95,1.05,this.chance());
   // The faster she idles, the harder the dogs meet.
-  level.gain.value=c[1]*volume*(now?1:.55)*clunkStrength(rpm,this.look.idle)*mix(.92,1.08,this.chance());source.connect(level);level.connect(this.box);source.onended=()=>level.disconnect();source.start(t+.001+.055*this.seat);
+  level.gain.value=c[1]*volume*(now?1:.55)*mix(.85,1.4,smooth(600,1800,rpm))*mix(.92,1.08,this.chance());source.connect(level);level.connect(this.box);source.onended=()=>level.disconnect();source.start(t+.001+.055*this.seat);
  }
  chance(){this.seed=(Math.imul(this.seed,1664525)+1013904223)|0;return (this.seed>>>0)/4294967295;}
  // rpm and full: the engine's revs now and at full speed. gear: 0 in neutral.
@@ -138,5 +124,5 @@ class PropVoice{
  }
  stop(){for(const s of this.sources)try{s.stop();}catch{}for(const n of [...this.sources,...this.nodes])n.disconnect();this.sources=[];}
 }
-global.TackPropAudio={PropVoice,KINDS,clunk,clunkStrength,names:[...LOOPS,...DROPS]};
+global.TackPropAudio={PropVoice,KINDS,clunk,names:[...LOOPS,...DROPS]};
 })(globalThis);
