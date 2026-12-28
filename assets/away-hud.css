@@ -1,0 +1,26 @@
+/* Seen only while the dock is put away. There is no box, so a dark rim and a
+   soft shadow round the letters hold them against sky, foam and white water. */
+.away-hud{display:none;position:fixed;left:50%;transform:translateX(-50%);bottom:calc(10px + env(safe-area-inset-bottom,0px));z-index:3;align-items:baseline;gap:30px;white-space:nowrap;pointer-events:none;color:#fff;font-variant-numeric:tabular-nums;text-shadow:0 0 2px #031018,0 0 2px #031018,0 1px 3px #031018,0 0 8px #031018cc,0 0 16px #03101880}
+body.dock-away:not(.clear-view) .away-hud{display:flex}
+.away-gauge{display:flex;align-items:baseline;gap:6px}
+.away-gauge small{font-size:12px;font-weight:700}
+.away-gauge b{font-size:28px;font-weight:750;line-height:1}
+.away-gauge em{font-style:normal;font-size:11px;font-weight:700}
+.away-gauge[data-reading=speed] b{color:#a6f0dc}
+.away-mark{align-self:center;width:0;height:0;border:7px solid transparent;border-top:15px solid #7ae4cf;border-bottom:0;filter:drop-shadow(0 0 1px #031018) drop-shadow(0 0 3px #031018)}
+.away-mark[hidden]{display:none}
+@media(max-width:700px){
+  .away-hud{gap:14px}
+  .away-gauge{gap:4px}
+  .away-gauge small{font-size:10px}
+  .away-gauge b{font-size:21px}
+  .away-gauge em{font-size:10px}
+}
+/* Ashore the line takes the pickup's bar away too. A touch screen keeps the
+   bar, as the driving keys are on it, and then the figures stay off. */
+@media not all and (pointer:coarse){body.dock-away #launchPanel:not(.aboard){display:none!important}}
+@media(pointer:coarse){
+  body:has(#launchPanel:not([hidden],.aboard)) .away-hud{display:none}
+  /* A phone held upright: over the steering keys. */
+  @media(orientation:portrait){.away-hud{bottom:calc(112px + env(safe-area-inset-bottom,0px))}}
+}
