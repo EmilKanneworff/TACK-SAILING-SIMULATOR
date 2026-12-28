@@ -63,7 +63,7 @@ function create(ctx,destination){
   const bed=ground.contact&&ground.point?.bedHeight!=null&&!ground.dockId&&(!s.tow||s.tow.off)?clamp(number(ground.peak)/(9.81*(globalThis.SailPhysics?.configFor(s).mass||1e3))*4,.25,1):0;
   return {bed,going:Math.hypot(number(s.vx),number(s.vy)),boat:s.boatId,time:number(s.time),run:number(a?.run),chain:a?clamp((number(k?.chain)-number(a.rode))/2+.5,0,1):0,out:!!a,water,landed,
    mass:number(k?.mass),heavy:number(k?.pull)>2000,touches:number(t?.n),blow:t?.last||null,
-   rub:t&&Math.abs(number(s.time)-t.hull)<.1?clamp(number(t.slide),0,3):0,press:number(t?.load),fender:ground.fenders?number(ground.fenders.load):0,roll:number(ground.fenders?.slide)};
+   tube:!!s.gear?.tube,fallen:number(s.gear?.tube?.fallen),rub:t&&Math.abs(number(s.time)-t.hull)<.1?clamp(number(t.slide),0,3):0,press:number(t?.load),fender:ground.fenders?number(ground.fenders.load):0,roll:number(ground.fenders?.slide)};
  }
  function silence(t){
   if(!connected)return;
@@ -76,9 +76,9 @@ function create(ctx,destination){
   if(!now||!on)return silence(t);
   const same=before&&before.boat===now.boat&&now.time>=before.time&&now.time-before.time<1;
   const running=Math.abs(now.run)>.05,splash=same&&before.water===false&&now.water===true,surfaced=same&&before.water===true&&now.water===false,landed=same&&before.water!==null&&now.landed&&!before.landed;
-  const home=same&&before.out&&!now.out,struck=same&&now.touches>before.touches?now.blow:null;
+  const fell=same&&now.fallen>before.fallen,home=same&&before.out&&!now.out,struck=same&&now.touches>before.touches?now.blow:null;
   const dragged=now.bed*clamp((now.going-.08)/1.5,0,1),aground=same&&now.bed&&!before.bed&&now.going>.35&&t-groundAt>.6;if(now.bed)groundAt=t;
-  if(running||splash||surfaced||landed||home||struck||now.rub||now.fender>40||dragged||aground)heardAt=t;
+  if(fell||running||splash||surfaced||landed||home||struck||now.rub||now.fender>40||dragged||aground)heardAt=t;
   if(t-heardAt>1.6)return silence(t);
   g??=build();
   if(!connected){g.output.gain.cancelScheduledValues(t);g.output.gain.setValueAtTime(0,t);g.output.connect(destination);connected=true;}
@@ -92,7 +92,9 @@ function create(ctx,destination){
   to(g.rope.gain,running?(1-now.chain)*clamp(speed/3,.1,1)*.32:0,.08);
   to(g.motor.gain,now.run<-.05&&now.heavy?.16:0,.1);to(g.hum.frequency,72+13*speed,.15);
   if(splash){Bank.shot(ctx,size>.75?'plask-1':'plask-2',g.output,{gain:.75*size,rate:mix(1.2,.85,size)});hit(g.water.gain,1.5*size,.012,.24,t);g.waterTone.frequency.cancelScheduledValues(t);g.waterTone.frequency.setValueAtTime(2600,t);to(g.waterTone.frequency,500,.18,t+.03);hit(g.knock.gain,.8*size,.008,.09,t);}
-  if(now.out)for(const name of ['plask-1','plask-2','plask-3'])Bank.load(ctx,name);
+  if(now.out||now.tube)for(const name of ['plask-1','plask-2','plask-3'])Bank.load(ctx,name);
+  // Someone thrown off the towed tube, some twenty metres astern.
+  if(fell){Bank.shot(ctx,'plask-1',g.output,{gain:.55,rate:mix(.9,1.05,roll())});hit(g.water.gain,.8,.015,.3,t);}
   if(surfaced){Bank.shot(ctx,'plask-3',g.output,{gain:.4*size,rate:.95});hit(g.water.gain,.5*size,.04,.2,t);}
   if(landed)hit(g.knock.gain,.5*size,.01,.12,t);
   if(home){hit(g.clank.gain,.22*size,.002,.05,t);hit(g.knock.gain,.7*size,.004,.05,t);}
