@@ -199,11 +199,12 @@ test('Lyø and Avernakø grow about their harbours in their real shape and leave
   for(let k=0;k<12;k++)assert.ok(W.sample(-1500+90*Math.cos(k*Math.PI/6),-2420+90*Math.sin(k*Math.PI/6)).distance>100);
 });
 
-test('the island villages stand in full size on their own shore',()=>{
+test('the island villages stand with houses in full size on their own shore',()=>{
   require('../assets/island-towns')(globalThis);
-  assert.deepEqual(IslandTowns.map(t=>t.id),['lyo-by','avernako-by']);
+  assert.deepEqual(IslandTowns.map(t=>t.id),['lyo-by','avernako-by','bjorno-by']);
   for(const town of IslandTowns){
-    assert.ok(town.houses.length>=40,town.id+' has '+town.houses.length);
+    // Bjørnø By is small, and its island is drawn as it was.
+    assert.ok(town.houses.length>=(town.id==='bjorno-by'?15:40),town.id+' has '+town.houses.length);
     for(const [id,,,,,x,y] of town.houses)assert.ok(W.sample(x,y).distance<0,id+' stands ashore');
   }
 });
