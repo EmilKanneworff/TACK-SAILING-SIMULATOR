@@ -30,6 +30,8 @@ const profiles={
   rib:{wake:.80,wave:.14,spacing:.52,life:26,response:.20,beside:.65},
   jetski:{wake:.60,wave:.10,spacing:.34,life:20,response:.12,beside:.65},
   gummi:{wake:.55,wave:.09,spacing:.32,life:20,response:.12,beside:.6},
+  speedboat:{wake:.72,wave:.13,spacing:.46,life:24,response:.18,beside:.62},
+  minijet:{wake:.66,wave:.12,spacing:.40,life:22,response:.15,beside:.55},
   mahogni:{wake:.78,wave:.15,spacing:.52,life:28,response:.20,beside:.35},
   windsurfer:{wake:.34,wave:.055,spacing:.26,life:14,response:.12,beside:.45},
   skiff:{wake:.50,wave:.085,spacing:.36,life:22,response:.11},
@@ -166,10 +168,10 @@ class HullWater {
       part?.traverse?.(node=>{if(node.isMesh)optical.push(node);});
     }
     for(const node of [actor.hullMesh,...surface,actor.sailMesh,actor.sailSkinMesh,actor.jibMesh,actor.wingMain,actor.wingFlap]){
-      if(node?.isMesh)node.layers.enable(reflectLayer);
+      if(node?.isMesh&&!node.userData.unmirrored)node.layers.enable(reflectLayer);
     }
     // Low on the water the whole ship is mirrored, not only the topsides.
-    if(actor.isMotor)actor.hull.traverse(node=>{if(node.isMesh&&!node.material.transparent)node.layers.enable(reflectLayer);});
+    if(actor.isMotor)actor.hull.traverse(node=>{if(node.isMesh&&!node.material.transparent&&!node.userData.unmirrored)node.layers.enable(reflectLayer);});
     const materials=new Set(optical.filter(Boolean).map(node=>node.material)),sea=this.scene.waterUniforms;
     for(const material of materials){
       if(!material?.isMeshStandardMaterial)continue;
@@ -253,17 +255,19 @@ class HullWater {
   // Hand the drawing the water that the hulls are sailing in.
   publishField(){
     const water=root.SailingWater?.current,box=this.uniforms.hullFieldBox.value,map=this.uniforms.hullField.value;
-    if(!water||water.i0===null||this.layers.has('lokale-boelger')||!(water.own.live||water.others.live)){box.w=0;this.fieldStep=-1;return;}
+    if(!water||water.i0===null||this.layers.has('lokale-boelger')||!(water.own.live||water.others.live||water.past.live||water.wave)){box.w=0;this.fieldStep=-1;return;}
     const {cell,size,i0,j0}=water;
     if(this.fieldStep===water.steps&&this.fieldWater===water&&box.w)return;
     this.fieldStep=water.steps;this.fieldWater=water;
-    const half=this.T.DataUtils?.toHalfFloat,data=map.image.data,fields=[water.own,water.others].filter(f=>f.live);
+    const half=this.T.DataUtils?.toHalfFloat,data=map.image.data,fields=[water.own,water.others,water.past].filter(f=>f.live);
     if(!half)return;
     const height=this.fieldHeights??=new Float32Array(size*size),every=this.fieldAll??=new Float32Array(size*size);height.fill(0);every.fill(0);
     for(const f of fields){
       const [x0,y0,x1,y1]=f.live;
       for(let j=y0;j<=y1;j++)for(let i=x0,k=j*size+x0;i<=x1;i++,k++){const h=f.eta[k]+f.press[k];every[k]+=h;if(!f.tracked)height[k]+=h;}
     }
+    // The following wave is not in any field.
+    if(water.wave)for(let j=1;j<size-1;j++)for(let i=1,k=j*size+1;i<size-1;i++,k++){const h=water.followAt((i0+i)*cell,(j0+j)*cell);height[k]+=h;every[k]+=h;}
     for(let j=1;j<size-1;j++)for(let i=1,k=j*size+1;i<size-1;i++,k++){
       data[k*4]=half(height[k]);data[k*4+3]=half(every[k]);
       data[k*4+1]=half((height[k+1]-height[k-1])/(2*cell));

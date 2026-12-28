@@ -203,8 +203,10 @@
     });
   }
 
-  /* One of the two engines, drawn about the point it steers round. */
-  function engine(scene,side,paint,gloss,metalPaint){
+  /* One of the two engines, drawn about the point it steers round. `at` is
+     where its bracket hangs; another boat with the same engine passes its own,
+     and the power on its badge. */
+  function engine(scene,side,paint,gloss,metalPaint,at=ENGINE,power='300 hk'){
     const T=scene.T,Kit=global.SailingBoatDetails.Kit,cowl=new Kit(T),leg=new Kit(T),bright=new Kit(T),X=-.22;
     // Cowling: full at the shoulders, falling away aft, over a pan with a lip.
     const GLOSS='#080a0b',ring=(y,a,b,x=X,tilt=0,p=4.2)=>({x,y,a,b,p,tilt});
@@ -225,9 +227,9 @@
     pipe(leg,[[.10,.14,-side*.10],[.26,.24,-side*.12],[.44,.18,-side*.20],[.52,.02,-side*.24]],.032,'#0e1112',{round:.09,sides:9});
     const screw=new Kit(T);screw.place(new T.CylinderGeometry(.034,.055,.15,14),STEEL,0,0,0,0,0,Math.PI/2);screw.ball(-.075,0,0,.030,.033,.033,STEEL,10);
     for(let i=0;i<3;i++){const a=i*Math.PI*2/3,blade=new T.SphereGeometry(1,12,8);blade.scale(.012,.085,.072);blade.rotateY(.60);blade.translate(0,.112,0);blade.rotateX(a);screw.add(blade,STEEL);}
-    const tilt=new T.Group(),steer=new T.Group(),hinge=new T.Group();tilt.position.set(ENGINE.x+.12,ENGINE.y,side*ENGINE.z);steer.position.set(-.12,0,0);tilt.add(steer);hinge.position.set(ENGINE.x,ENGINE.y,side*ENGINE.z);hinge.add(bright.build(paint));
+    const tilt=new T.Group(),steer=new T.Group(),hinge=new T.Group();tilt.position.set(at.x+.12,at.y,side*at.z);steer.position.set(-.12,0,0);tilt.add(steer);hinge.position.set(at.x,at.y,side*at.z);hinge.add(bright.build(paint));
     const parts=[cowl.build(gloss),leg.build(paint)],propeller=screw.build(metalPaint);propeller.position.set(-.60,-1.12,0);steer.add(...parts,propeller);scene.hull.add(tilt,hinge);
-    const power=global.SailingBoatDetails.badge(T,'300 hk',.40,.13);power.position.set(X-.398,.56,0);steer.add(power);
+    const badge=global.SailingBoatDetails.badge(T,power,.40,.13);badge.position.set(X-.398,.56,0);steer.add(badge);
     tilt.name='rib-engine-'+(side<0?'port':'starboard');
     // Where cooling water leaves her; exhaust-spray.js draws it while she runs.
     const jet=new T.Object3D();jet.position.set(X-.33,.16,side*.17);steer.add(jet);
@@ -305,5 +307,5 @@
     const panes=glass.build(new T.MeshStandardMaterial({color:'#5b7480',transparent:true,opacity:.26,roughness:.05,metalness:.1,envMapIntensity:1.7,depthWrite:false,side:T.DoubleSide}));panes.castShadow=false;panes.name='rib-glass';scene.hull.add(panes);
     return {vaneAt:[-2.86,2.30,-.40],vaneSize:.42,staff:[-3.95,1.18,-.80],flag:[.52,.39]};
   }
-  global.TackRib={build,update,fittings,HELM};
+  global.TackRib={build,update,fittings,HELM,engine};
 })(globalThis);

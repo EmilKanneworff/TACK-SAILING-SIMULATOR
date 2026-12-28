@@ -60,7 +60,7 @@ function create(ctx,destination){
   const exhaust=gain(output),muffle=filter('lowpass',420,.7,exhaust),knock=gain(output),block=filter('highpass',500,.6,knock);
   const push=run('push',()=>strokes('push'),muffle),rap=run('knock',()=>strokes('knock'),block);
   const gulp=gain(output),blow=run('bubbles',bubbles,gulp);
-  const roll=gain(output),tread=filter('bandpass',420,.8,roll),spray=gain(output),film=filter('highpass',2300,.5,spray),wash=gain(output),surge=filter('lowpass',620,.6,wash),turbo=gain(output),wheel=filter('bandpass',2600,9,turbo);
+  const roll=gain(output),tread=filter('bandpass',420,.8,roll),spray=gain(output),film=filter('highpass',2300,.5,spray),wash=gain(output),surge=filter('lowpass',620,.6,wash),turbo=gain(output),wheel=filter('bandpass',1200,3,turbo);
   run('hiss',hiss,tread,film,surge,wheel);
   // The recordings are heard past a lid that the load opens and the water shuts.
   const engine=gain(output),lid=filter('lowpass',4000,.5,engine);
@@ -87,7 +87,7 @@ function create(ctx,destination){
     const rpm=beat*IDLE,last=STEPS.length-1;let i=0;while(i<last-1&&rpm>STEPS[i+1])i++;
     const q=smooth(.15,.85,Math.log(rpm/STEPS[i])/Math.log(STEPS[i+1]/STEPS[i]))*Math.PI/2;
     g.layers.forEach((l,n)=>{to(l.source.playbackRate,rpm/l.rpm,.05);to(l.level.gain,l.scale*(n===i?Math.cos(q):n===i+1?Math.sin(q):0),.06);});
-    to(g.engine.gain,h.running*(1.25+.25*h.share+.75*h.load)*mix(.45,1,dry),.05);to(g.lid.frequency,mix(280,1900+1500*h.share+2600*h.load,dry),.05);
+    to(g.engine.gain,h.running*(1.25+.25*h.share+.75*h.load)*mix(.45,1,dry),.05);to(g.lid.frequency,mix(280,650+200*h.share+300*h.load,dry),.05);
    }
    to(g.output.gain,volume,.06);
    to(g.push.playbackRate,beat,.05);to(g.rap.playbackRate,beat,.05);
@@ -95,7 +95,7 @@ function create(ctx,destination){
    to(g.exhaust.gain,made*(.62+.20*h.share+.42*h.load)*mix(.38,1,dry),.05);to(g.muffle.frequency,mix(170,380+420*h.share+480*h.load,dry),.05);
    to(g.knock.gain,made*(.13+.05*h.share+.10*h.load),.08);
    to(g.gulp.gain,h.running*h.pipe*(.62+.35*h.share+.30*h.load),.04);to(g.blow.playbackRate,.85+.45*h.share+.25*h.load,.08);
-   to(g.turbo.gain,h.running*.55*h.share*(.35+.65*h.load),.25);to(g.wheel.frequency,1700+2600*h.share,.25);
+   to(g.turbo.gain,h.running*.12*h.share*(.35+.65*h.load),.25);to(g.wheel.frequency,800+700*h.share,.25);
    // Tyres: a hum on dry concrete, a hiss where it is wet, and a wash in water.
    const pace=clamp(h.speed/6,0,1.5);
    to(g.roll.gain,.55*pace*(1-.5*h.wet)*(1-h.wade)+.5*clamp(h.slip,0,1)*(1-h.wet),.07);to(g.tread.frequency,260+420*pace,.1);

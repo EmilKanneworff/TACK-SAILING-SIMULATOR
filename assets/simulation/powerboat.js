@@ -68,6 +68,8 @@ function prepare(s,c,control,dt){
  if(Number.isFinite(ask.throttle))m.order=clamp(ask.throttle,-1,1);
  // The lever that turns the ferry's bow thruster works the engines against each other here.
  m.bow=move(m.bow,clamp(ask.bow||0,-1,1),dt/.35);
+ // They lean forward or sit back in under half a second.
+ if(c.lean)m.lean=move(m.lean||0,ask.lean?1:0,dt/.4);
  m.lights=!!ask.lights;m.searchlight=!!ask.searchlight;m.horn=ask.horn?1:Math.max(0,m.horn-dt*3);m.notice=null;
  // On Easy the hand on the levers eases off when she leaves the water, and
  // opens up again once she has settled. On Hard that is up to the player. A
@@ -340,8 +342,10 @@ function hull(s,c,a,env,dt,hydro){
  // Air under the bottom and the length of the hull take the top of a slam.
  const total=Math.hypot(m.bottom[0],m.bottom[1],m.bottom[2])/(k.slamLimit*weight),cap=Math.pow(1+total**4,-.25);
  const [forward,side,lift,roll,pitch,yaw]=m.bottom.map(v=>v*cap);
+ // Weight moved forward presses the bow down, about the centre of it all.
+ const leaning=c.lean&&m.lean?m.lean*c.gravity*(c.lean.helm*c.crewMass+c.lean.others*(c.guestMass||0))*Math.min(1,deep*4):0;
  m.slam=Math.max(0,lift/weight-1.25);m.wetArea=wettedArea;m.wetLength=Math.max(0,length-data[0].x);m.friction=friction;
- return {lift,drag:-forward,surge:forward,side,rise:s.heaveVelocity||0,power:0,moment:{roll:roll+steadyRoll,pitch:pitch+steadyPitch,yaw}};
+ return {lift,drag:-forward,surge:forward,side,rise:s.heaveVelocity||0,power:0,moment:{roll:roll+steadyRoll,pitch:pitch+steadyPitch-leaning,yaw}};
 }
 const race=s=>s.motor?.wash||0;
 // What the counter on the panel shows. No two engines run quite alike: one lies

@@ -15,7 +15,7 @@ function draw(){
  if(!water||water.i0===null||!game)return;
  const g=canvas.getContext('2d'),n=water.size,cell=water.cell,image=draw.image??=new ImageData(n,n),data=image.data;
  for(let j=0;j<n;j++)for(let i=0;i<n;i++){
-  const k=j*n+i,h=water.own.eta[k]+water.own.press[k]+water.others.eta[k]+water.others.press[k];
+  const k=j*n+i,h=water.own.eta[k]+water.own.press[k]+water.others.eta[k]+water.others.press[k]+water.past.eta[k];
   const t=Math.max(-1,Math.min(1,h/.25)),o=((n-1-j)*n+i)*4,land=water.bin[k]===255;
   data[o]=land?90:20+235*Math.max(0,t);data[o+1]=land?80:30+60*Math.abs(t);data[o+2]=land?60:45+210*Math.max(0,-t);data[o+3]=235;
  }
