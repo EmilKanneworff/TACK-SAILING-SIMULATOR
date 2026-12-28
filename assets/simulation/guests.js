@@ -26,8 +26,10 @@
   // in grown-ups: the bow wave's hold on her, the pull on her stern and the drag
   // of the tubes. The hump was fitted to one aboard, and without this a second
   // person held her at five knots, where a real one still gets up and runs.
-  gummi:{max:3,seats:[seat(-.62,.253,-.14,0,-.02),seat(.32,.27,.16,0,-.02),seat(.32,.27,-.28,0,-.02)],dog:seat(.98,-.02,0),
-   relief:[{hump:2.2,squat:.3,tubeDrag:1},{hump:.6,squat:.03,tubeDrag:.85},{hump:.25,squat:0,tubeDrag:.45},{hump:.15,squat:0,tubeDrag:.2}]},
+  gummi:{max:3,seats:[seat(-.62,.253,0,0,-.02),seat(.32,.27,.22,0,-.02),seat(.32,.27,-.22,0,-.02)],dog:seat(.98,-.02,0),
+   // They shuffle a little to hold her level.
+   trimmed:true,
+   relief:[{hump:2.2,squat:.3,tubeDrag:1},{hump:.6,squat:.03,tubeDrag:.85},{hump:.35,squat:.01,tubeDrag:.5},{hump:.27,squat:.014,tubeDrag:.23}]},
   rib:{max:8,seats:[...pair(-2.62,.49,.40,.19),...pair(.98,.645,.38,.19),...pair(1.86,.645,.33,.19),...pair(2.58,.645,.27,.19)],dog:seat(3.15,0.601,0)},
   mahogni:{max:5,seats:[seat(.06,.35,.46,0,.012),seat(-.84,.27,-.55,0,.012),seat(-.84,.27,.55,0,.012),seat(-.84,.27,0,0,.012),
    seat(-2.05,.93,0,0,.93,{long:true})],dog:seat(-.34,-.05,0)},
@@ -72,8 +74,10 @@
   const name=list.join(',');let c=own.get(name);if(c)return c;
   const add=places(id,name).map(({kind,seat})=>({mass:kind.mass,x:seat.x,y:seat.y+kind.up,z:seat.z}));
   const extra=add.reduce((sum,m)=>sum+m.mass,0),inertia={...config.originInertia};
+  // Left to themselves they sit so that she floats level.
+  if(BOATS[id].trimmed){const off=add.reduce((sum,m)=>sum+m.mass*m.z,0)/extra;for(const m of add)m.z-=off;}
   for(const m of add)root.SailingBoats.addPointInertia(inertia,m,m.mass);
-  c={...config,mass:config.mass+extra,hullRigMass:config.hullRigMass+extra,massPoints:[...config.massPoints,...add],
+  c={...config,guestMass:extra,mass:config.mass+extra,hullRigMass:config.hullRigMass+extra,massPoints:[...config.massPoints,...add],
    originInertia:inertia,rollInertia:inertia.roll,pitchInertia:inertia.pitch,yawInertia:inertia.yaw};
   const relief=BOATS[id].relief;if(relief)c.bottom={...config.bottom,...eased(relief,extra/80)};
   own.set(name,c);return c;

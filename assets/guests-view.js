@@ -60,21 +60,38 @@ function swimmers(list,boat,side){
   return list.map(({kind,seat},i)=>{const size=LOOKS[kind.id]?.size,y=size?-.47*size:-.34;
     return {kind,seat:{x:seat.x,y,z:side*(half+.45+.5*(i%2)),face:side<0?1:-1,floor:y-.6}};});
 }
+// One merged figure for everybody, or, where they lean, one
+// each in a group, built round its own seat.
 function build(T,boat,key,side){
   let list=G().places(boat,key);if(!list.length)return null;
   if(side)list=swimmers(list,boat,side);
-  const kit=new global.SailingBoatDetails.Kit(T);
-  const seen={};
+  const each=!side&&!!G().BOATS[boat].trimmed,Kit=global.SailingBoatDetails.Kit,paint=()=>new T.MeshStandardMaterial({vertexColors:true,roughness:.85,envMapIntensity:.2});
+  let kit=new Kit(T);
+  const seen={},group=each?new T.Group():null;
   for(const {kind,seat} of list){
+    if(each)kit=new Kit(T);
     const from=kit.position.length,drop=seat.y-seat.floor;
     if(kind.id==='hund')dog(kit,drop);else{const n=seen[kind.id]=(seen[kind.id]??-1)+1,tops=TOPS[kind.id];person(kit,{...LOOKS[kind.id],top:tops[n%tops.length]},seat,drop);}
-    const a=TURN(seat.face),c=Math.cos(a),s=Math.sin(a),p=kit.position,n=kit.normal;
+    const a=TURN(seat.face),c=Math.cos(a),s=Math.sin(a),p=kit.position,n=kit.normal,ox=each?0:seat.x,oy=each?0:seat.y,oz=each?0:seat.z;
     for(let i=from;i<p.length;i+=3){
       const x=p[i],z=p[i+2],nx=n[i],nz=n[i+2];
-      p[i]=seat.x+x*c+z*s;p[i+1]+=seat.y;p[i+2]=seat.z-x*s+z*c;n[i]=nx*c+nz*s;n[i+2]=nz*c-nx*s;
+      p[i]=ox+x*c+z*s;p[i+1]+=oy;p[i+2]=oz-x*s+z*c;n[i]=nx*c+nz*s;n[i+2]=nz*c-nx*s;
+    }
+    if(each){
+      const mesh=kit.build(paint());mesh.position.set(seat.x,seat.y,seat.z);mesh.castShadow=mesh.receiveShadow=true;
+      mesh.userData={x:seat.x};group.add(mesh);
     }
   }
-  return kit.build(new T.MeshStandardMaterial({vertexColors:true,roughness:.85,envMapIntensity:.2}));
+  return group??kit.build(paint());
+}
+const drop=object=>{object.removeFromParent();object.traverse(node=>{node.geometry?.dispose();node.material?.dispose();});};
+// Forward and over the knees as far as they lean. Those right in the bow have
+// little room left ahead of them.
+function lean(group,amount){
+  for(const mesh of group.children){
+    const u=mesh.userData;
+    mesh.position.x=u.x+amount*(u.x<.7?.25:.08);mesh.rotation.z=-.30*amount;
+  }
 }
 // Keep the drawn boat in step with what her state says is aboard. When she goes
 // over they are in the water, level with the sea and not rolled with the hull,
@@ -83,11 +100,12 @@ function update(scene,s){
   const hull=scene.hull,wet=!!(s.capsized||s.recovering),key=s.guests||'',had=hull.userData.guests;
   let now=had;
   if((had?.key??'')!==key||(had?.wet??false)!==wet&&key){
-    if(had?.mesh){had.mesh.removeFromParent();had.mesh.geometry.dispose();had.mesh.material.dispose();}
+    if(had?.mesh)drop(had.mesh);
     const mesh=key?build(scene.T,scene.boatId,key,wet?-Math.sign(Math.sin(s.heel||0))||1:0):null;
     if(mesh){mesh.name='guests';mesh.castShadow=mesh.receiveShadow=true;(wet?hull.parent:hull).add(mesh);}
     now=hull.userData.guests={key,wet,mesh};
   }
+  if(now?.mesh?.isGroup)lean(now.mesh,s.motor?.lean||0);
   if(now?.wet&&now.mesh)now.mesh.position.y=Number.isFinite(s.crewFloat)&&s.crewSwim>0?s.crewFloat:-(s.heave||0);
 }
 // ---- What was chosen, per boat ------------------------------------------
