@@ -21,26 +21,39 @@ const layers=files.map(f=>JSON.parse(fs.readFileSync(f,'utf8')).elements);
 // its place in the game: `at`, where it lies on the island. `spread` draws the
 // houses closer together where the island is too small for the true layout, and
 // `room` is how near the water a corner may be.
-const VILLAGES=[{id:'lyo-by',x:-5445,y:-5480,radius:300,at:[-1380,-1444]},{id:'avernako-by',x:1075,y:-6633,radius:300,at:[208,-1756]},{id:'bjorno-by',x:685,y:-3044,radius:300,at:[175,-820],spread:.75,room:3}];
-const towns=[];
-for(const [i,village] of VILLAGES.entries()){
- const houses=[],c={x:village.at[0],y:village.at[1]};
+const VILLAGES=[{id:'lyo-by',x:-5445,y:-5480,radius:300,at:[-1380,-1444]},{id:'avernako-by',x:1075,y:-6633,radius:300,at:[208,-1756]},{id:'bjorno-by',x:685,y:-3044,radius:300,at:[180,-830],room:3}];
+// Beyond the island villages the fourth file holds the buildings of the whole
+// map and the fifth Svendborgvej. A road is followed house by house where each
+// one is mapped, so it keeps to the coast and the roads of the quarter map.
+const road=layers[4]?.map(e=>e.geometry.map(metric))||[];
+const lineDistance=([x,y],line)=>{let best=Infinity;for(let i=1;i<line.length;i++){const [a,b]=line[i-1],[u,v]=line[i],dx=u-a,dy=v-b,t=Math.max(0,Math.min(1,((x-a)*dx+(y-b)*dy)/(dx*dx+dy*dy||1)));best=Math.min(best,Math.hypot(x-a-t*dx,y-b-t*dy));}return best;};
+const AREAS=[{id:'svendborgvej',mapped:true,room:6,select:([x,y])=>x>500&&x<5500&&road.some(line=>lineDistance([x,y],line)<150)}];
+// The streets the game draws: nothing is built across them.
+const pairs=flat=>Array.from({length:(flat.length-1)/2},(_,k)=>[flat[1+2*k],flat[2+2*k]]);
+const streets=[...map.roads.map(r=>({line:r.points.map(p=>[p.x,p.y]),half:3})),...scope.SeaChart.ports.flatMap(p=>(p.roads||[]).map(r=>({line:pairs(r),half:r[0]/2})))];
+const boxOf=b=>{const boxes=[];for(let k=5;k<b.length;k+=4)boxes.push([b[k],b[k+1],Math.hypot(b[k+2],b[k+3])/2]);return boxes;};
+const overlaps=(boxes,others,share)=>boxes.some(a=>others.some(b=>Math.hypot(a[0]-b[0],a[1]-b[1])<(a[2]+b[2])*share));
+// What stands already, in the game.
+const drawn=scope.SeaChart.ports.flatMap(p=>[...p.buildings||[],...p.town||[]].flatMap(boxOf));
+const towns=[],used=new Set(charted);
+for(const [i,village] of [...VILLAGES,...AREAS.filter(()=>layers[3])].entries()){
+ const houses=[],c=village.at?{x:village.at[0],y:village.at[1]}:village.mapped?null:map.fromMetric(village.x,village.y);
  // Full size: a metre of a house is a metre in the game.
- const {spread=1,room=12}=village,drawn=[];
- for(const e of layers[i]){
-  const t=e.tags||{};
-  if(!t.building||t.building==='roof'||!(e.geometry||e.members)||charted.has(e.id))continue;
-  const pts=segmentsOf(e).flat();
-  if(!pts.length)continue;
-  if(pts.some(p=>Math.hypot(p[0]-village.x,p[1]-village.y)>village.radius))continue;
+ const {room=12,mapped=false}=village,later=i>=VILLAGES.length;
+ const candidates=(layers[later?3:i]).filter(e=>{const t=e.tags||{};return t.building&&t.building!=='roof'&&(e.geometry||e.members)&&!used.has(e.id);})
+  .map(e=>({e,pts:segmentsOf(e).flat()})).filter(({pts})=>pts.length);
+ for(const {e,pts} of later?candidates.sort((a,b)=>a.e.id-b.e.id):candidates){
+  const t=e.tags;
+  const centre=[pts.reduce((s,p)=>s+p[0],0)/pts.length,pts.reduce((s,p)=>s+p[1],0)/pts.length];
+  if(village.select?!village.select(centre):pts.some(p=>Math.hypot(p[0]-village.x,p[1]-village.y)>village.radius))continue;
   const w=wings(e);if(w.area<=9)continue;
-  const [cx,cy]=w.out[0],moved=(spread-1)*(cx-village.x),up=(spread-1)*(cy-village.y);
-  const place=([x,y])=>[c.x+x-village.x+moved,c.y+y-village.y+up];
-  // Ashore, with room to the water, and not through a house already there.
+  const [cx,cy]=w.out[0],here=mapped&&map.fromMetric(cx,cy);
+  const place=mapped?([x,y])=>[here.x+x-cx,here.y+y-cy]:([x,y])=>[c.x+x-village.x,c.y+y-village.y];
+  // Ashore, with room to the water, and not through a house or a street.
   if(pts.some(p=>world.sample(...place(p)).distance>-room))continue;
   const boxes=w.out.map(([x,y,width,depth])=>[...place([x,y]),Math.hypot(width,depth)/2]);
-  if(spread<1&&boxes.some(a=>drawn.some(b=>Math.hypot(a[0]-b[0],a[1]-b[1])<(a[2]+b[2])*.45)))continue;
-  drawn.push(...boxes);
+  if(later&&(overlaps(boxes,drawn,.6)||boxes.some(([x,y,r])=>streets.some(s=>lineDistance([x,y],s.line)<s.half+r*.7))))continue;
+  drawn.push(...boxes);used.add(e.id);
   const levels=Number(t['building:levels'])||0,n=hash(e.id%9973),m=hash(e.id%7919);
   // Appearance is not mapped: white, yellow and red village houses.
   const small=w.area<60;
@@ -50,10 +63,15 @@ for(const [i,village] of VILLAGES.entries()){
   houses.push([e.id,wall,roof,Math.round(eaves*10),round(w.angle,3),...w.out.flatMap(([x,y,width,depth])=>{const [u,v]=place([x,y]);return [round(u),round(v),round(width),round(depth)];})]);
  }
  houses.sort((a,b)=>a[0]-b[0]);
- towns.push({id:village.id,x:round(c.x),y:round(c.y),radius:village.radius,houses});
+ // A long road is cut in pieces, so that only what is near is built and drawn.
+ if(mapped){
+  const pieces=new Map();
+  for(const h of houses){const key=Math.floor(h[5]/250);if(!pieces.has(key))pieces.set(key,[]);pieces.get(key).push(h);}
+  for(const [n,[,list]] of [...pieces].sort((a,b)=>a[0]-b[0]).entries())towns.push({id:village.id+'-'+(n+1),houses:list});
+ }else towns.push({id:village.id,x:round(c.x),y:round(c.y),radius:village.radius,houses});
  console.error(village.id,'houses',houses.length);
 }
-fs.writeFileSync(at('island-towns'),`/* Houses of Lyø, Avernakø and Bjørnø © OpenStreetMap contributors · ODbL 1.0.
+fs.writeFileSync(at('island-towns'),`/* Houses of the villages and along Svendborgvej © OpenStreetMap contributors · ODbL 1.0.
  * Footprints are mapped; walls and roofs are not. Game metres.
  * Generated by scripts/extract-island-towns.cjs. */
 (function(install){if(typeof module!=='undefined'&&module.exports)module.exports=install;else install(globalThis);})(function(g){
