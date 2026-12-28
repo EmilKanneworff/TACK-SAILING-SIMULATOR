@@ -6107,12 +6107,11 @@ class SailingScene {
   // Not from on board, and not with the eyes of the driver over the trailer.
   keepClear(s,dt,mode,reset){
     const driven=!!s.tow&&!s.tow.aboard;
-    if(mode===FIRST_PERSON_CAMERA||!driven&&(mode===2||this.lookBack)||driven&&global.TackLaunch?.now?.view===2)return false;
+    if(mode===FIRST_PERSON_CAMERA||!driven&&(mode===2||this.lookBack)||driven&&global.TackLaunch?.now?.view===2){this.cameraClear?.off();return false;}
     const centre=driven&&this.lookCentre?this.lookCentre.clone():this.boatRoot.position.clone();
     centre.y=Math.max(0,centre.y)+(driven?.6:this.model.deckY+1);
     const clear=this.cameraClear??=new global.TackCameraClear();
-    clear.apply(this,centre,driven?3:clamp((this.model.length||6)*.5,2.5,12),dt,reset,mode);
-    return clear.t>0;
+    return clear.apply(this,centre,driven?4:clamp((this.model.length||6)*.5,2,12),dt,reset,mode,driven?s.tow.car.theta:s.theta,driven);
   }
   turnLook(s,mode,env,look){
     const {camera}=this,up=this.V(0,1,0);
