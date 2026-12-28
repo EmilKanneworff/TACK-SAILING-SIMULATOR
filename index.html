@@ -549,7 +549,7 @@ body:not(.craft-mode) .craft-help,.craft-mode #help .modal>:not(.close,.craft-he
       <span><small class="dock-label">Kurs</small><strong id="compactHeading">075°</strong></span>
     </button>
     <div class="sailing-readings">
-      <span title="Den orange pil viser vinklen på den vind, sejlet mærker. BB er bagbord, SB er styrbord.">Relativ vind <b id="dockAwa">—</b></span>
+      <span title="Den orange pil viser vinklen på den vind, sejlet mærker, og tallet dens styrke med bådens egen fart regnet med. BB er bagbord, SB er styrbord.">Relativ vind <b id="dockAwa">—</b></span>
       <span id="dockProgress"><span id="progressLabel">Krængning</span> <b id="progressReading">—</b></span>
     </div>
     <button id="dockMore" type="button" aria-controls="sailingDock" aria-expanded="false">Mere</button>
@@ -8691,11 +8691,12 @@ function updateSlimDock(ins,heelText){
   const text=id=>$(id).textContent,g=state.gear?.engine,sail=!isFerry();
   const power=isFerry()?state.motor?.order:g?.order;
   slimDock.update({speed:text('speed')+' knob',wind:ins.tws>=.05?fmt(ins.tws).replace('.',',')+' m/s':'Stille',heading:text('compactHeading'),
-    apparent:Number.isFinite(ins.awa)?windAngleText(ins.awa,true):null,heel:[text('progressReading')||heelText,text('progressLabel')],
+    apparent:Number.isFinite(ins.awa)?windAngleText(ins.awa,true)+(ins.aws>=.05?' · '+fmt(ins.aws).replace('.',',')+' m/s':''):null,heel:[text('progressReading')||heelText,text('progressLabel')],
     work:bridge?.work??(!sail||g?[!power?'Neutral':(power>0?'Frem ':'Bak ')+Math.round(100*Math.abs(power))+' %','Motor']:[text('sheetValue'),'Skøde'])});
 }
 function updateSailingReadings(ins,heelText,now){
-  setText($('dockAwa'),windAngleText(ins.awa,true));
+  // The wind the sail feels: its angle, and how hard it blows with the boat's own speed in it.
+  setText($('dockAwa'),windAngleText(ins.awa,true)+(Number.isFinite(ins.aws)&&ins.aws>=.05?' · '+fmt(ins.aws).replace('.',',')+' m/s':''));
   const progress=$('dockProgress');
   let label='Krængning',reading=heelText,help='BB er bagbord, SB er styrbord.',early=false;
   if(course.phase==='countdown'){
