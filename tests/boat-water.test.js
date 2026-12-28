@@ -215,7 +215,7 @@ test('a hard stop from speed sets her down smoothly', () => {
   assert.ok(roll * 180 / Math.PI < 1.5, 'rolled by ' + roll * 180 / Math.PI);
 });
 
-test('the stronger settings are off unless asked for',()=>{
+test('the strengths the owner chose are in force',()=>{
  const {TUNE}=sim.boatWater;
- assert.deepEqual([TUNE.past,TUNE.catch],[1,0]);
+ assert.deepEqual([TUNE.past,TUNE.catch],[2,1.5]);
 });

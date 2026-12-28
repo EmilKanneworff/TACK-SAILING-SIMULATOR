@@ -24,9 +24,9 @@ const G=9.81,PI=Math.PI;
 const TUNE={
  roll:2,   // how far moored boats roll (owner chose A2, 28 Dec)
  stop:1,   // how hard her own wake takes her when she is stopped
- past:1,   // how much her waves that have left her are raised (1: the field's own)
- catch:0,  // a modelled following wave at a hard stop from the plane; the field
-           // does not raise it in time by itself. 0 is off.
+ past:2,   // how much her waves that have left her are raised (1: the field's own)
+ catch:1.5,// a modelled following wave at a hard stop from the plane, which the
+           // field does not raise in time by itself (owner chose both, 28 Dec)
  sooner:0, // 1: her own wake is felt at slow speeds too
  slow:1,   // how much harder a small motor boat presses at those speeds
  wake:1,   // height of small motor boats' wakes
@@ -236,7 +236,7 @@ class BoatWater{
  reset(){
   this.own.clear();this.others.clear();this.past.clear();this.bin.fill(254);this.clearStreams();
   this.own.motor=this.own.tracked=this.others.motor=this.others.tracked=this.past.motor=this.past.tracked=false;
-  this.i0=null;this.j0=null;this.off={x:0,y:0};this.wave=null;this.planed=0;this.time=null;this.steps=0;this.memory=0;this.selfShare=0;this.seen=null;
+  this.i0=null;this.j0=null;this.off={x:0,y:0};this.wave=null;this.planed=0;this.was=undefined;this.time=null;this.steps=0;this.memory=0;this.selfShare=0;this.seen=null;
  }
  clearStreams(){for(const c of this.streams){c.u.fill(0);c.v.fill(0);c.live=false;}}
  centre(x,y){
@@ -529,8 +529,9 @@ class BoatWater{
  follow(own,speed,dt){
   const slowing=dt>0?((this.was??speed)-speed)/dt:0;this.was=speed;
   if(this.wave){this.wave.age+=dt;if(this.wave.age>FOLLOW_SECONDS)this.wave=null;}
-  if(!TUNE.catch)return;
-  const m=root.SailPhysics.configFor(own),lift=(own.forces?.planingLift||0)/(m.mass*G);
+  const m=root.SailPhysics.configFor(own);
+  if(!TUNE.catch||m.kind!=='motor')return;
+  const lift=(own.forces?.planingLift||0)/(m.mass*G);
   this.planed=Math.max(lift,this.planed-dt*.5);
   if(this.wave||this.planed<.3||slowing<1.5||speed<4||Math.abs(own.omega||0)>.1)return;
   const ux=(own.vx-(own.waterX||0))/speed,uy=(own.vy-(own.waterY||0))/speed,back=m.length/2+FOLLOW_GAP;
