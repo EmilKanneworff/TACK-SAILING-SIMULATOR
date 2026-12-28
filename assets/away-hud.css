@@ -1,0 +1,72 @@
+/* The instruments of ?hud=a|b|c, seen only while the dock is put away. The dark
+   glass and the shadow under the figures keep them readable over sky and sun. */
+.away-hud{display:none;pointer-events:none;color:#fff;text-shadow:0 1px 3px #000c;font-variant-numeric:tabular-nums}
+body.dock-away:not(.clear-view) .away-hud{display:flex}
+body:has(#launchPanel:not([hidden],.aboard)) .away-hud{display:none!important}
+.away-gauge{box-sizing:border-box;background:#0a20304d;border:1px solid #ffffff4d;backdrop-filter:blur(7px);-webkit-backdrop-filter:blur(7px);box-shadow:0 4px 18px #04121a33}
+.away-gauge small{font-size:11px;font-weight:650;white-space:nowrap}
+.away-gauge b{font-weight:750;line-height:1;white-space:nowrap}
+.away-gauge em{font-style:normal;font-size:10px;font-weight:600}
+.away-gauge[data-reading=speed] b{color:#a6f0dc}
+/* The marks: an arrow for the wind, turned from the bow, and north. */
+.away-mark{display:none;position:absolute;inset:0;transform:rotate(var(--turn,0rad));pointer-events:none}
+.away-gauge[data-reading=wind] .away-mark::after{content:"";position:absolute;left:calc(50% - 6px);top:2px;border:6px solid transparent;border-top:11px solid #7ae4cf;border-bottom:0;filter:drop-shadow(0 1px 2px #000a)}
+/* The N rides on the rim and stays upright however the dial is turned. */
+.away-mark span{position:absolute;left:calc(50% - 8px);top:-7px;width:16px;height:16px;border-radius:50%;background:#0a2030d9;text-align:center;font-weight:750;font-size:10px;line-height:16px;color:#ffad76;text-shadow:none;transform:rotate(calc(-1 * var(--turn,0rad)))}
+.away-mark[hidden]{display:none!important}
+/* a: three round dials, low in the middle. */
+.away-hud[data-look=a]{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(12px + env(safe-area-inset-bottom,0px));gap:14px}
+[data-look=a] .away-gauge{position:relative;width:112px;height:112px;border-radius:50%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px}
+[data-look=a] .away-gauge b{font-size:30px}
+[data-look=a] .away-mark{display:block}
+[data-look=a] .away-gauge em:empty{display:none}
+/* b: one thin strip at the top. */
+.away-hud[data-look=b]{position:fixed;left:50%;transform:translateX(-50%);top:calc(12px + env(safe-area-inset-top,0px));background:#0a203047;border:1px solid #ffffff40;border-radius:12px;backdrop-filter:blur(7px);-webkit-backdrop-filter:blur(7px);box-shadow:0 4px 18px #04121a26}
+[data-look=b] .away-gauge{display:flex;align-items:baseline;gap:6px;padding:6px 18px;background:none;border:0;box-shadow:none;backdrop-filter:none;-webkit-backdrop-filter:none}
+[data-look=b] .away-gauge+.away-gauge{border-left:1px solid #ffffff40}
+[data-look=b] .away-gauge b{font-size:22px}
+[data-look=b] [data-reading=wind] .away-mark{display:block;position:static;width:12px;height:16px;align-self:center;order:3}
+[data-look=b] [data-reading=wind] .away-mark::after{left:0;top:2px}
+/* c: large figures, each in a corner of its own. */
+.away-hud[data-look=c]{position:fixed;inset:0}
+[data-look=c] .away-gauge{position:fixed;width:168px;height:104px;border-radius:18px;display:grid;grid-template-columns:auto auto;justify-content:center;align-content:center;align-items:baseline;gap:4px 5px}
+[data-look=c] .away-gauge small{grid-column:1/-1;text-align:center;font-size:12px}
+[data-look=c] .away-gauge b{font-size:48px}
+[data-look=c] .away-gauge em:empty{display:none}
+[data-look=c] .away-gauge em:empty+*,[data-look=c] [data-reading=heading] b{grid-column:1/-1;text-align:center}
+[data-look=c] [data-reading=speed]{left:18px;bottom:calc(16px + env(safe-area-inset-bottom,0px))}
+[data-look=c] [data-reading=heading]{right:82px;bottom:calc(16px + env(safe-area-inset-bottom,0px))}
+[data-look=c] [data-reading=wind]{left:18px;top:82px}
+[data-look=c] [data-reading=wind] .away-mark{display:block;inset:auto;right:8px;top:8px;width:30px;height:30px;border:1px solid #ffffff55;border-radius:50%}
+[data-look=c] [data-reading=wind] .away-mark::after{left:calc(50% - 6px);top:1px}
+@media(max-width:700px),(max-height:500px){
+  .away-hud[data-look=a]{gap:8px}
+  [data-look=a] .away-gauge{width:96px;height:96px}
+  [data-look=a] .away-gauge b{font-size:25px}
+  [data-look=a] .away-gauge small{font-size:10px}
+  [data-look=b] .away-gauge{padding:5px 8px;gap:4px}
+  [data-look=b] .away-gauge b{font-size:18px}
+  [data-look=b] .away-gauge small{font-size:9px}
+  [data-look=c] .away-gauge{width:112px;height:76px}
+  [data-look=c] .away-gauge b{font-size:32px}
+  [data-look=c] [data-reading=heading]{right:12px}
+  [data-look=c] [data-reading=speed]{left:12px}
+  [data-look=c] [data-reading=wind]{width:138px}
+  [data-look=c] [data-reading=wind] .away-mark{width:22px;height:22px;right:5px;top:5px}
+}
+/* A phone held upright: over the helm keys; the strip over the chart and tools. */
+@media(pointer:coarse) and (orientation:portrait){
+  .away-hud[data-look=a]{bottom:calc(112px + env(safe-area-inset-bottom,0px))}
+  [data-look=c] [data-reading=speed],[data-look=c] [data-reading=heading]{bottom:calc(112px + env(safe-area-inset-bottom,0px))}
+  [data-look=c] [data-reading=wind]{left:auto;right:12px;top:190px}
+  .away-hud[data-look=b]{width:calc(100vw - 16px);justify-content:space-around;top:calc(6px + env(safe-area-inset-top,0px))}
+  body.dock-away:has(.away-hud[data-look=b]) :is(.topbar,.course-card){margin-top:40px}
+  body.dock-away:has(.away-hud[data-look=b]) .brand{visibility:hidden}
+}
+@media(pointer:coarse) and (orientation:landscape){
+  [data-look=c] [data-reading=speed]{left:196px}
+  [data-look=c] [data-reading=heading]{right:196px}
+  [data-look=c] [data-reading=wind]{left:auto;right:300px;top:12px}
+  .away-hud[data-look=b]{top:calc(6px + env(safe-area-inset-top,0px));left:calc(50% - 20px)}
+  body.dock-away:has(.away-hud[data-look=b]) .topbar{margin-top:40px}
+}

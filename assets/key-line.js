@@ -1,16 +1,26 @@
 /* The keys, shown while the dock is narrow. Three looks to choose between,
    ?taster=a|b|c: a, every key on a slim line; b, the keys that belong to the one
    just pressed; c, the few most used, and the rest on hover. The boat's own keys
-   are read off her dials, so no list is kept here. */
+   are read off her dials, so no list is kept here.
+   ?keys=a|b|c is a choice still open: "Alle taster" lays every key out in one
+   row along the bottom; a, a band over the whole width; b, grouped keys with
+   dividers; c, the line itself grown longer. */
 (function(global){
   'use strict';
   const make=(tag,className,...children)=>{const e=document.createElement(tag);if(className)e.className=className;e.append(...children);return e;};
   // A key, what it does and, in a menu, how it stands now. Not all have a key.
   const chip=([key,name,state],className)=>make('span','key-chip'+(className?' '+className:''),...(key?[make('kbd','',key)]:[]),name,...(state?[make('small','',state)]:[]));
   class KeyLine{
-    constructor(gear,mode){
+    constructor(gear,mode,row){
       this.gear=gear;this.mode=['a','b','c'].includes(mode)?mode:'c';this.shown='';this.timer=0;
       this.root=make('section','key-line');this.root.setAttribute('aria-label','Genvejstaster');this.root.dataset.mode=this.mode;
+      this.row=this.mode==='c'&&['a','b','c'].includes(row)?row:null;this.open=false;
+      if(this.row){
+        this.root.dataset.row=this.row;
+        // The wheel rolls the row sideways where it is longer than the window.
+        this.root.addEventListener('wheel',event=>{const s=this.root.querySelector('.key-scroll');if(s){s.scrollLeft+=event.deltaY;this.edges();}},{passive:true});
+        addEventListener('resize',()=>{if(this.open)requestAnimationFrame(()=>this.edges());});
+      }
       this.pop=make('div','key-pop');this.pop.hidden=true;
       // After the game has had the key, so the list is the one the key led to.
       if(this.mode==='b')addEventListener('keydown',event=>{
@@ -50,11 +60,13 @@
     }
     // The line is only written again when a key or a word has changed.
     update(){
-      if(!document.body.classList.contains('dock-slim')){this.pop.hidden=true;return;}
+      if(!document.body.classList.contains('dock-slim')){this.pop.hidden=true;if(this.open){this.open=false;this.shown='';this.root.removeAttribute('data-open');}return;}
       if(this.mode==='b')return;
-      const now=this.context(),all=now?now.keys:this.all(),text=JSON.stringify(now||all);if(text===this.shown)return;this.shown=text;
+      const now=this.context(),all=now?now.keys:this.all(),text=JSON.stringify([now||all,this.open]);if(text===this.shown)return;this.shown=text;
       this.root.toggleAttribute('data-context',!!now);
+      this.root.toggleAttribute('data-open',this.open&&!now);
       this.write(now,all);
+      if(this.open&&!now)this.edges();
       // The readings and the cards stand above the line, however tall it is.
       document.body.style.setProperty('--key-line-height',this.root.offsetHeight+'px');
     }
@@ -66,10 +78,34 @@
     }
     write(now,all){
       if(now){this.root.replaceChildren(make('b','key-title',now.title),...all.map(k=>this.pressable(k)),chip(now.back,'back'));return;}
+      if(this.row&&this.open){this.writeRow(all);return;}
       if(this.mode==='a'){this.root.replaceChildren(...all.map(k=>chip(k)));return;}
       const used=['← →','↑ ↓','M','H','C','Esc'],few=all.filter(k=>used.includes(k[0])),rest=all.filter(k=>!used.includes(k[0]));
       const more=make('button','key-more','Alle taster');more.type='button';
+      if(this.row){this.root.replaceChildren(...few.map(k=>chip(k)),this.toggle('Alle taster'));return;}
       this.root.replaceChildren(...few.map(k=>chip(k)),make('span','key-rest',more,make('span','key-all',...rest.map(k=>chip(k)))));
+    }
+    // The button that lays the whole row out, or folds it again.
+    toggle(name){
+      const button=make('button','key-more',name);button.type='button';button.setAttribute('aria-expanded',String(this.open));
+      button.addEventListener('click',()=>{this.open=!this.open;this.update();document.getElementById('sea').focus({preventScroll:true});});
+      return button;
+    }
+    writeRow(all){
+      let items=all.map(k=>chip(k));
+      if(this.row==='b'){
+        const of=names=>all.filter(k=>names.includes(k[0])),own=this.own().map(k=>k[0]);
+        items=[['Styring',of(['← →','↑ ↓','0'])],['Båden',all.filter(k=>own.includes(k[0]))],['Udsigt',of(['C','V','B'])],['Spillet',of(['Mellemrum','?','Esc'])]]
+          .filter(([,keys])=>keys.length).map(([name,keys])=>make('span','key-group',make('b','',name),make('span','key-group-keys',...keys.map(k=>chip(k)))));
+      }
+      const scroll=make('span','key-scroll',...items);
+      scroll.addEventListener('scroll',()=>this.edges(),{passive:true});
+      this.root.replaceChildren(scroll,this.toggle('Færre'));
+    }
+    // A faded edge says that there is more to that side.
+    edges(){
+      const s=this.root.querySelector('.key-scroll');if(!s)return;
+      s.classList.toggle('more-left',s.scrollLeft>1);s.classList.toggle('more-right',s.scrollLeft<s.scrollWidth-s.clientWidth-1);
     }
     // What goes with the key that was just pressed.
     related(code){
