@@ -27,6 +27,8 @@ const KINDS={
  ferry:{gear:4.96,push:15900,rush:.95,low:[120,620],gurgle:0,chop:1,spit:0,splash:1.6,clunk:['deep',1.7,.72],back:.8},
  sail:{gear:2.55,push:3200,rush:.30,low:[170,900],gurgle:.60,chop:.6,spit:.34,splash:.8,clunk:['deep',1.7,1.3],back:.7,slosh:.8}
 };
+// ?gearlyd=ny in the address: a clunk made of real recordings, to listen to.
+const NEWCLUNK=new URLSearchParams(global.location?.search||'').get('gearlyd')==='ny';
 const LOOPS=['bobler','skruevand'],DROPS=['plask-1','plask-2'];
 // The dog clutch going home: heavy steel dogs meeting at once, the casing
 // ringing low and the hull taking a thud. metal: an outboard's leg. stern: the
@@ -66,6 +68,7 @@ function clunk(ctx,kind,way='ahead'){
 class PropVoice{
  // engine: the voice in engine-voice.js whose drive turns this propeller.
  constructor(ctx,out,kind,engine,seat=0,box=out){
+  if(NEWCLUNK&&KINDS[kind].clunk)Bank.load(ctx,'gearklonk');
   this.ctx=ctx;this.look=KINDS[kind];this.nodes=[];this.sources=[];this.out=out;this.box=box;this.shifted=null;this.seat=seat;this.seed=4409+seat*977;this.was=null;this.low=1;
   const gain=(to,value=0)=>{const g=ctx.createGain();g.gain.value=value;g.connect(to);this.nodes.push(g);return g;};
   const filter=(type,f,q,to,boost=0)=>{const b=ctx.createBiquadFilter();b.type=type;b.frequency.value=f;b.Q.value=q;b.gain.value=boost;b.connect(to);this.nodes.push(b);return b;};
@@ -95,9 +98,9 @@ class PropVoice{
  shift(gear,rpm,volume,t){
   const was=this.shifted,now=Math.sign(number(gear));this.shifted=now;
   const c=this.look.clunk;if(!c||was===null||was===now||rpm<300||!(volume>0))return;
-  const source=this.ctx.createBufferSource(),level=this.ctx.createGain();source.buffer=clunk(this.ctx,c[0],now>0?'ahead':now<0?'astern':'out');source.playbackRate.value=c[2]*mix(.95,1.05,this.chance());
+  const source=this.ctx.createBufferSource(),level=this.ctx.createGain();const real=NEWCLUNK&&Bank.get('gearklonk');source.buffer=real?real.buffer:clunk(this.ctx,c[0],now>0?'ahead':now<0?'astern':'out');source.playbackRate.value=(real?Math.sqrt(c[2]):c[2])*mix(.95,1.05,this.chance());
   // The faster she idles, the harder the dogs meet.
-  level.gain.value=c[1]*volume*(now?1:.55)*mix(.85,1.4,smooth(600,1800,rpm))*mix(.92,1.08,this.chance());source.connect(level);level.connect(this.box);source.onended=()=>level.disconnect();source.start(t+.001+.055*this.seat);
+  level.gain.value=(real?1.3:1)*c[1]*volume*(now?1:.55)*mix(.85,1.4,smooth(600,1800,rpm))*mix(.92,1.08,this.chance());source.connect(level);level.connect(this.box);source.onended=()=>level.disconnect();source.start(t+.001+.055*this.seat);
  }
  chance(){this.seed=(Math.imul(this.seed,1664525)+1013904223)|0;return (this.seed>>>0)/4294967295;}
  // rpm and full: the engine's revs now and at full speed. gear: 0 in neutral.

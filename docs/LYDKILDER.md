@@ -127,6 +127,10 @@ CC BY kræver, at ophavsmanden nævnes. Det sker her og i spillet.
 - 252670, AugustSandberg, "Sailboat sailing interior 2", CC0: optaget inde i kahytten. Spillet bliver altid hørt udefra eller fra dækket.
 - 544119, bruno.auzet, "atlantic storm", CC0: stormen om færgen er taget fra 138014 i stedet, som er optaget på en færge.
 
+## Gearklonk på prøve
+
+Bruges kun med `?gearlyd=ny` i adressen. Der er ikke fundet en fri optagelse af et bådgear, så `gearklonk` er sat sammen af fire optagelser af Joseph Sardin fra BigSoundBank, alle CC0: først grebet ([stallås, der låses](https://bigsoundbank.com/barn-lock-locking-s1540.html)), 0,2 sekunder efter en tung rigel der falder i hak ([stallås, der låses op](https://bigsoundbank.com/barn-lock-unlocking-s1539.html), spillet langsommere) med vægt fra et [bagagerumslåg](https://bigsoundbank.com/car-trunk-1-s1512.html) og efterklang fra en [metalpostkasse](https://bigsoundbank.com/metal-mailbox-1-s1527.html).
+
 ## Lyde, spillet selv beregner
 
 Jeg har søgt på nettet efter en fri optagelse af foil, wire og bovpropel uden at finde en, der passer. Disse er derfor beregnet:

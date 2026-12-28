@@ -19,6 +19,10 @@ const VOICES={
  // The Minijet has a water scooter's engine, smaller than the jetski's.
  minijet:{engine:'jet',engines:1,full:7000,level:.78,pump:true}
 };
+// Voices to listen to, asked for in the address: ?mahognimotor=v12,
+// ?ribmotor=ny, ?gummimotor=ny. None of them is used otherwise.
+const asked=new URLSearchParams(global.location?.search||'');
+for(const [boat,value,engine] of [['mahogni','v12','v12'],['rib','ny','rib2'],['gummi','ny','twin2']])if(asked.get(boat+'motor')===value)VOICES[boat].engine=engine;
 const clamp=(x,a=0,b=1)=>Math.max(a,Math.min(b,x)),number=x=>Number.isFinite(x)?x:0,mix=(a,b,t)=>a+(b-a)*t;
 const smooth=(a,b,x)=>{x=clamp((x-a)/(b-a));return x*x*(3-2*x);};
 function random(seed){return ()=>{seed=(Math.imul(seed,1664525)+1013904223)|0;return (seed>>>0)/4294967295*2-1;};}
