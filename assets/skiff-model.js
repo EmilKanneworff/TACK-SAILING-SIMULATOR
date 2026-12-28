@@ -8,6 +8,10 @@
   'use strict';
   const {clamp,mix,smooth,pipe}=global.TackCraftKit;
   const WHITE='#f3f4f0',NAVY='#1d3557',YELLOW='#f2b61f',GRIP='#747c7e',CARBON='#1c2124',BLACK='#15191b',STEEL='#b9c2c5';
+  // The 49er's own figures. A boat with a `look` of her own takes those instead,
+  // and what was placed by hand along the 49er is placed in proportion on her.
+  const LOOK={name:'SKIFF 49',number:'49',hull:WHITE,dark:NAVY,letters:NAVY,chain:[-.12,.845],tiller:1};
+  const lookOf=m=>m.look??LOOK,sized=m=>m.length/4.99;
   const B=()=>global.SailingBoats,range=(a,b,n)=>Array.from({length:n+1},(_,i)=>a+(b-a)*i/n);
 
   // A grid of points [x,y,z] as one surface. `tint` gives each point its colour.
@@ -38,10 +42,10 @@
     const T=scene.T,m=scene.model,rows=stations(m).map(x=>{const half=halfSection(m,x,22);
       return [...half.slice(1).reverse().map(([z,y])=>[x,y,-z]),...half.map(([z,y])=>[x,y,z])];});
     // The boat stands on her bottom ashore, so that half is the darker one.
-    const paint=(u,v,p)=>{const x=p[0],top=B().hullBottom(m,x,B().halfBeamAt(m,x)),h=(top-p[1]);return h<.018?NAVY:WHITE;};
+    const look=lookOf(m),paint=(u,v,p)=>{const x=p[0],top=B().hullBottom(m,x,B().halfBeamAt(m,x)),h=(top-p[1]);return h<.018?look.dark:look.hull;};
     const g=sheet(T,rows,{tint:paint}),n=rows[0].length,position=[...g.attributes.position.array],color=[...g.attributes.color.array],index=[...g.index.array];
     // The transom: closed below the floor, open above it between the two tanks.
-    const c=scene.cockpitFor(),x=rows[0][0][0],base=position.length/3,open=c.halfWidth*.86,white=new T.Color(WHITE);
+    const c=scene.cockpitFor(),x=rows[0][0][0],base=position.length/3,open=c.halfWidth*.86,white=new T.Color(look.hull);
     const lift=z=>Math.abs(z)<open?Math.min(B().deckAt(m,x,z),c.floorY):B().deckAt(m,x,z),cut=[];
     for(const p of rows[0])cut.push(p[2]);cut.push(-open-.004,-open+.004,open-.004,open+.004);cut.sort((a,b)=>a-b);
     for(const z of cut)for(const y of [Math.min(B().hullBottom(m,x,z),lift(z)),lift(z)]){position.push(x,y,z);color.push(white.r,white.g,white.b);}
@@ -100,13 +104,13 @@
 
   /* ---- Letters on the topsides ------------------------------------------- */
   function lettering(scene){
-    const T=scene.T,m=scene.model,paint=scene.sailPaint(1024,128,q=>{
-      q.clearRect(0,0,1024,128);q.fillStyle=NAVY;q.font='italic 700 84px Arial';q.textBaseline='middle';q.fillText('SKIFF 49',70,68);
-      const from=70+q.measureText('SKIFF 49').width+38;q.fillStyle=YELLOW;q.beginPath();q.moveTo(from+16,40);q.lineTo(1000,40);q.lineTo(984,56);q.lineTo(from,56);q.fill();
-      q.fillStyle=NAVY;q.beginPath();q.moveTo(from-6,64);q.lineTo(976,64);q.lineTo(950,92);q.lineTo(from-34,92);q.fill();});
+    const T=scene.T,m=scene.model,look=lookOf(m),k=sized(m),paint=scene.sailPaint(1024,128,q=>{
+      q.clearRect(0,0,1024,128);q.fillStyle=look.letters;q.font='italic 700 84px Arial';q.textBaseline='middle';q.fillText(look.name,70,68);
+      const from=70+q.measureText(look.name).width+38;q.fillStyle=YELLOW;q.beginPath();q.moveTo(from+16,40);q.lineTo(1000,40);q.lineTo(984,56);q.lineTo(from,56);q.fill();
+      q.fillStyle=look.letters;q.beginPath();q.moveTo(from-6,64);q.lineTo(976,64);q.lineTo(950,92);q.lineTo(from-34,92);q.fill();});
     const material=new T.MeshStandardMaterial({map:paint,transparent:true,roughness:.4,envMapIntensity:.3,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2});
     for(const side of [-1,1]){
-      const rows=range(-.55,1.75,30).map(x=>{const half=halfSection(m,x,60),y1=half.at(-1)[1]-.045,y0=y1-.205;
+      const rows=range(-.55*k,1.75*k,30).map(x=>{const half=halfSection(m,x,60),y1=half.at(-1)[1]-.045*k,y0=y1-.205*k;
         return range(0,1,8).map(t=>{const y=mix(y0,y1,t);let k=half.length-1;while(k>1&&half[k-1][1]>y)k--;const [a,b]=[half[k-1],half[k]],s=clamp((y-a[1])/Math.max(1e-6,b[1]-a[1]),0,1);return [x,y,side*(mix(a[0],b[0],s)+.003)];});});
       const mesh=scene.mesh(sheet(T,rows,{flip:side>0,uv:(u,v)=>[side>0?u:1-u,v]}),material,scene.hull);mesh.name='skiff-name';
     }
@@ -130,7 +134,7 @@
   // Clear film between dark yarns, held in by broad tapes along the battens, with
   // solid cloth where the crew's shoulders and the boom rub.
   function film(scene,jib){
-    const paint=global.SailPaint;
+    const paint=global.SailPaint,number=lookOf(scene.model).number;
     return scene.sailPaint(1024,1536,q=>{
       const w=1024,h=1536;
       paint.membrane(q,{light:'#c9d0d3',dark:'#aab3b8',yarn:'rgba(24,30,36,.46)',tapes:'rgba(24,30,36,.30)',bands:jib?3:5});q.canvas.sailTone='#c0c8cc';
@@ -144,7 +148,7 @@
         panel([[0,.86],[1,.84],[1,1],[0,1]],NAVY,.95);
         for(const v of BATTENS)curve([[0,v+.010],[1,v]],v>.8?'#f7e2a0':YELLOW,15);
         curve([[.012,0],[.012,1]],NAVY,42);curve([[.990,.18],[.990,.86]],YELLOW,16);
-        q.textAlign='center';q.fillStyle=NAVY;q.font='italic 700 190px Arial';scene.markSail(q,'49',545,h*(1-.64),700);
+        q.textAlign='center';q.fillStyle=NAVY;q.font='italic 700 190px Arial';scene.markSail(q,number,545,h*(1-.64),700);
         q.font='700 104px Arial';scene.markSail(q,'DEN 2612',545,h*(1-.505),820);
         q.fillStyle='#f7f7f2';q.font='700 96px Arial';scene.markSail(q,'TACK',515,h*(1-.905),760);
       }
@@ -155,12 +159,12 @@
   const clothOf=(scene,map,through)=>new scene.T.MeshPhysicalMaterial({map,color:'#f4f6f8',side:scene.T.DoubleSide,roughness:.58,transparent:true,opacity:.93,depthWrite:true,userData:{through}});
 
   /* ---- Putting her together ---------------------------------------------- */
-  const CHAIN=m=>[-.12,B().deckAt(m,-.12)+.01,.845],HOUND=.815,SPREAD=.47;
+  const CHAIN=m=>{const [x,z]=lookOf(m).chain;return [x,B().deckAt(m,x)+.01,z];},HOUND=.815,SPREAD=.47;
   function build(scene){
     const T=scene.T,m=scene.model,c=scene.cockpitFor(),deckY=m.deckY,foot=B().deckAt(m,m.mastX,0),mat=scene.materials;
     mat.shell=new T.MeshPhysicalMaterial({color:'#ffffff',vertexColors:true,roughness:.30,clearcoat:.55,clearcoatRoughness:.22,envMapIntensity:.4,side:T.DoubleSide});
     mat.carbon=scene.mat(CARBON,{roughness:.38,metalness:.25,bumpMap:scene.detailTexture('carbon'),bumpScale:.0012});
-    scene.hullMesh=shell(scene);deck(scene);wings(scene);lettering(scene);
+    scene.hullMesh=shell(scene);deck(scene);if(!m.wings.hull)wings(scene);lettering(scene);
     // Board and rudder. The board is hauled up through the well by gear-view.js.
     const down=m.waterBlades.board,steer=m.waterBlades.rudder,plate=scene.mat('#e9ebe6',{roughness:.32,side:T.DoubleSide});
     scene.daggerboard=blade(scene,{root:deckY+.06,tip:down.tip,chord:down.chord,taper:down.taper,thick:.105,x:down.x,lead:.42},plate,scene.hull);scene.daggerboard.name='centreboard';
@@ -170,7 +174,7 @@
     blade(scene,{root:steer.root-deckY+.10,tip:steer.tip-deckY,chord:steer.chord,taper:steer.taper,thick:.11},plate,scene.rudder);
     scene.cylinder([0,-.34,0],[0,.10,0],.020,mat.carbon,scene.rudder);
     scene.racerTiller=new T.Group();scene.racerTiller.position.set(m.rudderX,deckY+.10,0);scene.hull.add(scene.racerTiller);
-    scene.cylinder([-.06,0,0],[1.02,.05,0],.017,mat.carbon,scene.racerTiller).name='skiff-tiller';
+    scene.cylinder([-.06,0,0],[1.02*lookOf(m).tiller,.05,0],.017,mat.carbon,scene.racerTiller).name='skiff-tiller';
     scene.racerTillerExtension=scene.cylinder([0,0,0],[1,0,0],.0105,mat.carbon,scene.hull);scene.racerTillerExtension.name='skiff-tiller-extension';
     // Mast, spreaders, boom and the strut that holds the boom down from above.
     scene.mast=[];for(let i=0;i<14;i++)scene.mast.push(scene.cylinder([0,i,0],[0,i+1,0],mix(.037,.021,i/13),mat.carbon,scene.hull,mix(.037,.021,(i+1)/14)));
@@ -237,7 +241,7 @@
     [-1,1].forEach((side,i)=>{const tip=mid.clone().add(V(-.20,-.03,side*.42)),plate=V(chain[0],chain[1],side*chain[2]);
       scene.rod(scene.spreaders[i],mid,tip);scene.updateLine(scene.shrouds[i],[plate,tip,hound]);scene.updateLine(scene.lowers[i],[plate,mid]);});
     // The boom, held by the sheet in the middle and by the strut from above.
-    const co=Math.cos(s.boom),si=Math.sin(s.boom),along=cloth?(d,y=0)=>cloth.boomAt(d,.035-y):(d,y=0)=>V(scene.mastX-co*d,scene.rig.boomY-.035+y,si*d),block=V(-.78,c.floorY+.10,0);
+    const co=Math.cos(s.boom),si=Math.sin(s.boom),along=cloth?(d,y=0)=>cloth.boomAt(d,.035-y):(d,y=0)=>V(scene.mastX-co*d,scene.rig.boomY-.035+y,si*d),block=V(-.78*sized(m),c.floorY+.10,0);
     scene.updateLine(scene.vang,[mast(scene.rig.boomY+.86).add(V(-.03,0,0)),along(.86,.03)]);
     scene.updateLine(scene.mainSheet,[along(1.34,-.03),block]);
     if(jibUp){const clew=scene.jibFoilerPoint(1,0,s),z=clamp(clew.z*.62,-.36,.36),x=scene.mastX+.34-.10*(z/.36)**2;scene.updateLine(scene.jibSheets[0],[clew,V(x,foot+.045,z),V(scene.mastX+.12,foot+.03,0)]);}
@@ -248,7 +252,7 @@
     // The people. The helm holds the extension, the crew the sheet; when the
     // gennaker is up the crew plays that, and the helm takes over the main.
     const own=s.crewJoints,body=own?.members?.length===2?own:B().crewPoseAt(s),helm=scene.animatedCrewPose(body.members[0],s,0),crew=scene.animatedCrewPose(body.members[1],s,1);
-    const angle=s.rudder,end=scene.racerTiller.position.clone().add(V(1.02*Math.cos(angle),.05,-1.02*Math.sin(angle))),afloat=!s.capsized&&!s.recovering;
+    const angle=s.rudder,grip=1.02*lookOf(m).tiller,end=scene.racerTiller.position.clone().add(V(grip*Math.cos(angle),.05,-grip*Math.sin(angle))),afloat=!s.capsized&&!s.recovering;
     scene.racerTillerExtension.visible=afloat;
     if(helm!==body.members[0])scene.rod(scene.racerTillerExtension,end,scene.grasp(helm,[end])[0]);
     scene.posePerson(scene.person,helm);scene.posePerson(scene.racingCrew[0].person,crew);
@@ -270,38 +274,40 @@
 
   /* ---- Fittings that never move ------------------------------------------ */
   function fittings(kit,metal,scene){
-    const m=scene.model,c=scene.cockpitFor(),w=m.wings,[wa,wb]=wingEnds(w),top=(x,z=0)=>B().deckAt(m,x,z),foot=top(m.mastX),bow=m.hullSections.at(-1)[0],x0=m.hullSections[0][0];
+    const m=scene.model,c=scene.cockpitFor(),w=m.wings,[wa,wb]=wingEnds(w),top=(x,z=0)=>B().deckAt(m,x,z),foot=top(m.mastX),bow=m.hullSections.at(-1)[0],x0=m.hullSections[0][0],k=sized(m),flare=!!w.hull;
     const under=(z,k=.03)=>wingY(w,z)-k;
     for(const side of [-1,1]){
       // Struts from the topside out under the wing, and the wire along its edge.
-      for(const x of [w.to-.34,-1.02,w.from+.24]){const hullZ=B().halfBeamAt(m,x);
+      for(const x of flare?[]:[w.to-.34,-1.02,w.from+.24]){const hullZ=B().halfBeamAt(m,x);
         metal.rod([x,B().hullBottom(m,x,hullZ*.985)+.02,side*(hullZ-.004)],[x,under(1.24),side*1.24],.0115,'#cfd5d5',7);}
-      metal.rod([wb-.42,under(w.outer-.10),side*(w.outer-.10)],[wa+.32,under(w.outer-.10),side*(w.outer-.10)],.003,STEEL,4);
+      if(!flare)metal.rod([wb-.42,under(w.outer-.10),side*(w.outer-.10)],[wa+.32,under(w.outer-.10),side*(w.outer-.10)],.003,STEEL,4);
       // Foot loops: two on the rail for the helm, one for the crew, and a line aft.
-      for(const x of [-1.98,-1.42,-.80]){const z=w.outer-.10,y=wingY(w,z)+.024;pipe(kit,[[x-.12,y,side*z],[x-.09,y+.052,side*(z+.015)],[x+.09,y+.052,side*(z+.015)],[x+.12,y,side*z]],.010,BLACK,{round:.03,sides:6});}
-      pipe(kit,[[wa+.10,wingY(w,1.02)+.01,side*1.02],[wa-.20,wingY(w,1.02)+.035,side*1.05],[wa-.20,wingY(w,1.30)+.035,side*1.27],[wa+.10,wingY(w,1.30)+.01,side*1.30]],.011,BLACK,{round:.07,sides:7});
+      // In the flared hull the straps lie along the floor of the well instead.
+      if(flare)pipe(kit,[[-1.75,c.floorY+.02,side*.24],[-1.50,c.floorY+.12,side*.27],[-.75,c.floorY+.12,side*.27],[-.50,c.floorY+.02,side*.24]],.009,GRIP,{round:.05,sides:6});
+      for(const x of flare?[]:[-1.98,-1.42,-.80]){const z=w.outer-.10,y=wingY(w,z)+.024;pipe(kit,[[x-.12,y,side*z],[x-.09,y+.052,side*(z+.015)],[x+.09,y+.052,side*(z+.015)],[x+.12,y,side*z]],.010,BLACK,{round:.03,sides:6});}
+      if(!flare)pipe(kit,[[wa+.10,wingY(w,1.02)+.01,side*1.02],[wa-.20,wingY(w,1.02)+.035,side*1.05],[wa-.20,wingY(w,1.30)+.035,side*1.27],[wa+.10,wingY(w,1.30)+.01,side*1.30]],.011,BLACK,{round:.07,sides:7});
       // Rail edge the boots grip.
-      kit.tube(range(wa+.30,wb-.36,8).map(x=>[x,wingY(w,w.outer)+.021,side*(w.outer-.012)]),.007,BLACK,5);
+      if(!flare)kit.tube(range(wa+.30,wb-.36,8).map(x=>[x,wingY(w,w.outer)+.021,side*(w.outer-.012)]),.007,BLACK,5);
       // Chainplate, control lines along the tank, and a cleat bank on it.
       const [cx,cy,cz]=CHAIN(m);metal.box(cx,cy+.02,side*cz,.05,.07,.008,STEEL);
-      for(let i=0;i<3;i++){const z=side*(.50-.035*i),color=['#d9462f','#2f6fa8','#e4dfcf'][i];kit.tube([[m.mastX-.08,foot+.03,side*(.06+.02*i)],[c.x1+.03,top(c.x1+.03,z)+.012,z],[c.x1-.10,top(c.x1,.7)+.010,side*(c.halfWidth+.055+.03*i)],[-1.05,top(-1.05,.7)+.010,side*(c.halfWidth+.055+.03*i)]],.004,color,5);
-        kit.box(-1.02,top(-1.0,.7)+.016,side*(c.halfWidth+.055+.03*i),.045,.026,.022,BLACK);}
-      kit.box(x0+.03,top(x0+.05,.66)+.004,side*.665,.05,.012,.045,BLACK);
+      for(let i=0;i<3;i++){const z=side*(.50-.035*i)*k,color=['#d9462f','#2f6fa8','#e4dfcf'][i];kit.tube([[m.mastX-.08,foot+.03,side*(.06+.02*i)],[c.x1+.03,top(c.x1+.03,z)+.012,z],[c.x1-.10,top(c.x1,.7)+.010,side*(c.halfWidth+.055+.03*i)],[-1.05*k,top(-1.05*k,.7)+.010,side*(c.halfWidth+.055+.03*i)]],.004,color,5);
+        kit.box(-1.02*k,top(-1.0*k,.7)+.016,side*(c.halfWidth+.055+.03*i),.045,.026,.022,BLACK);}
+      kit.box(x0+.03,top(x0+.05,.66*k)+.004,side*.665*k,.05,.012,.045,BLACK);
     }
     // Round the mast: step, collar, the curved track of the self-tacking jib.
     kit.drum(m.mastX,foot+.02,0,.075,.045,BLACK,.055);
-    metal.tube(range(-1,1,10).map(q=>[m.mastX+.34-.10*q*q,foot+.028,.38*q]),.009,STEEL,6);
-    for(const q of [-1,1])kit.box(m.mastX+.24,foot+.026,.38*q,.03,.03,.02,BLACK);
+    metal.tube(range(-1,1,10).map(q=>[m.mastX+.34-.10*q*q,foot+.028,.38*k*q]),.009,STEEL,6);
+    for(const q of [-1,1])kit.box(m.mastX+.24,foot+.026,.38*k*q,.03,.03,.02,BLACK);
     // The mouth the gennaker is pulled down through, and its cloth lid.
-    kit.place(new scene.T.SphereGeometry(1,22,12,0,Math.PI*2,0,Math.PI/2),'#eef0ec',1.42,top(1.42)-.02,0,0,0,0,.50,.085,.19);
-    kit.ball(1.86,top(1.86)+.012,0,.10,.035,.115,YELLOW,14);
+    kit.place(new scene.T.SphereGeometry(1,22,12,0,Math.PI*2,0,Math.PI/2),'#eef0ec',1.42*k,top(1.42*k)-.02,0,0,0,0,.50*k,.085,.19*k);
+    kit.ball(1.86*k,top(1.86*k)+.012,0,.10*k,.035,.115*k,YELLOW,14);
     // Stem fitting, sheet block in the well, slot of the board, gantry for the rudder.
     metal.box(m.jibTackX,top(m.jibTackX)+.03,0,.09,.05,.010,STEEL);
-    kit.drum(-.78,c.floorY+.02,0,.045,.03,BLACK,.035);kit.ball(-.78,c.floorY+.075,0,.036,.036,.020,'#2a3236',12);
+    kit.drum(-.78*k,c.floorY+.02,0,.045,.03,BLACK,.035);kit.ball(-.78*k,c.floorY+.075,0,.036,.036,.020,'#2a3236',12);
     kit.box(m.daggerX,top(m.daggerX)+.006,0,m.daggerChord+.08,.014,.075,BLACK);
     metal.rod([x0+.02,c.floorY+.02,-.09],[m.rudderX+.012,m.deckY-.02,0],.010,'#cfd5d5',6);metal.rod([x0+.02,c.floorY+.02,.09],[m.rudderX+.012,m.deckY-.02,0],.010,'#cfd5d5',6);
     kit.box(m.rudderX-.01,m.deckY-.16,0,.07,.24,.044,CARBON);
-    kit.coil(-1.70,c.floorY+.02,.28,.07,'#2f6fa8',3);
+    kit.coil(-1.70*k,c.floorY+.02,.28*k,.07,'#2f6fa8',3);
     return {strut:.013,vaneSize:.5,vaneAt:[m.jibTackX+.02,top(m.jibTackX)+.62,0],ropes:[['mainSheet',.0045,'#d9462f'],['sheetTail',.0045,'#d9462f'],['shrouds',.0024,'#7c878b'],['lowers',.0020,'#7c878b'],['forestay',.0024,'#7c878b'],['jibSheets',.0035,'#2f6fa8'],['trapezeLines',.0032,'#c4cccd'],['spinnakerLines',.0035,'#2f6fa8']]};
   }
 
