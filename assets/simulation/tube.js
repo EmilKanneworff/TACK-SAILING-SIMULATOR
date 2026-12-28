@@ -37,7 +37,7 @@ const TOW={
  jetski:{x:-1.80,y:.26,z:0},
  mahogni:{x:-4.20,y:.95,z:0}
 };
-// What a violent ride is: the helm past this share of hard over, this much
+// What a violent ride is: the helm ordered past this share of hard over, this much
 // throttle, the tube this fast (m/s), and over to the other side within so many
 // seconds. The ride stays violent for some seconds after.
 const WHIP={helm:.85,throttle:.95,speed:7,within:8,lasts:5};
@@ -52,7 +52,11 @@ const GRIP={side:.3,held:1.15,wear:3,over:.75,back:.06,surge:.6,yank:1.2,skid:.0
 const DRAG={slow:.012,plane:.08,rise:.0012,side:1.2};
 // Contact with her own hull: the tube is an air-filled ring of some 0.78 m
 // from its middle to its side, and it gives a little before it springs back.
-const KNOCK={reach:.78,bounce:.35,rub:.25,toss:3,held:4.5,shake:.35};
+// A blow shakes riders off only with the throttle open past this share.
+const KNOCK={reach:.78,bounce:.35,rub:.25,toss:3,held:10,throttle:.85,shake:.35};
+// With the rope slack nothing holds its nose up: it digs in and pulls up
+// short, as a share of its weight.
+const SLACK={drag:.2,settle:.4};
 const SWIM={speed:.7,reach:12,climb:1.2,still:.7,time:2.2};
 const can=c=>!!TOW[c.id];
 // The water under a point: the wind sea, and on it the waves and wakes of
@@ -70,7 +74,7 @@ function launch(s,c,riders){
  const P=root.SailPhysics,a=P.axes(s.theta),t=P.bodyPoint(s,TOW[c.id]),back=ROPE.length*.97+TUBE.front;
  const list=Array.from({length:clamp(riders|0,0,TUBE.most)},(_,i)=>({on:true,grip:1,strength:GRIP.strengths[i%3],x:0,y:0,vx:0,vy:0,away:0,climb:0}));
  return {x:t.x-a.fx*back,y:t.y-a.fy*back,z:0,vx:s.vx,vy:s.vy,vz:0,theta:s.theta,omega:0,tension:0,jerk:0,air:false,
-  side:0,heave:0,riders:list,fallen:0,hold:false,last:null,draught:DRAUGHT[list.length],run:0,skip:2,pace:0,turn:0,since:0,whip:0,
+  side:0,heave:0,riders:list,fallen:0,hold:false,last:null,draught:DRAUGHT[list.length],run:0,skip:2,slack:0,pace:0,turn:0,since:0,whip:0,
   patch:{x:0,y:0,heading:0,length:TUBE.length,beam:TUBE.width,draught:0,u:0},pads:[]};
 }
 // The tube as a patch of pressure on the water, for the field that the hulls
@@ -116,7 +120,9 @@ function knock(s,c,t,mass,dt,pull){
 // Is this a ride that can throw them off? The helm hard over to one side and,
 // soon after, hard over to the other, with the throttle open and the tube fast.
 function whip(s,t,dt){
- const helm=(s.rudder||0)/(s.helmMaximum||.55),throttle=Math.abs(s.motor?.throttle??0);
+ // The order given to the helm, not the blade's share of its travel: that
+ // travel shrinks and grows with the speed and the sea.
+ const helm=s.steering?.input||0,throttle=Math.abs(s.motor?.throttle??0);
  t.pace=Math.max(Math.hypot(t.vx,t.vy),t.pace*Math.exp(-dt/10));
  t.since+=dt;t.whip=Math.max(0,t.whip-dt);
  if(Math.abs(helm)>=WHIP.helm&&throttle>=WHIP.throttle&&t.pace>=WHIP.speed){
@@ -164,11 +170,13 @@ function step(s,c,g,ask,a,dt,pull,env){
  // it swing out on the rope like a pendulum and whip round faster than the boat.
  const u=t.vx*h.x+t.vy*h.y,w=t.vx*n.x+t.vy*n.y,v=Math.hypot(u,w),speed=Math.abs(u),[low,high,later,longer]=LOAD.plane,plane=smooth(low+later*load,high+longer*load,v);
  const planing=weight*(DRAG.plane+DRAG.rise*v*v)*(LOAD.drag[0]+LOAD.drag[1]*load)/(v||1);
+ t.slack+=((tension>0?0:1)-t.slack)*(1-Math.exp(-dt/SLACK.settle));
+ const dig=weight*SLACK.drag*t.slack/(v||1);
  const along=wet?mix(weight*DRAG.slow*v*Math.abs(u),planing*Math.abs(u),plane):.5*1.2*.6*u*u;
  const across=wet?mix(.5*RHO*(.10+.05*load)*w*w+25*Math.abs(w),DRAG.side*(LOAD.side[0]+LOAD.side[1]*load)/(LOAD.drag[0]+LOAD.drag[1]*load)*planing*Math.abs(w),plane):.5*1.2*.8*w*w;
  let ax=tension*ux/mass,ay=tension*uy/mass;
  // Drag never turns the tube round: it takes at most what way there is.
- const du=Math.min(speed,along/mass*dt)*Math.sign(u),dw=Math.min(Math.abs(w),across/mass*dt)*Math.sign(w);
+ const du=Math.min(speed,(along+(wet?dig*speed:0))/mass*dt)*Math.sign(u),dw=Math.min(Math.abs(w),(across+(wet?dig*Math.abs(w):0))/mass*dt)*Math.sign(w);
  const before={x:t.vx,y:t.vy};
  t.vx+=ax*dt-du*h.x-dw*n.x;t.vy+=ay*dt-du*h.y-dw*n.y;
  t.x+=t.vx*dt;t.y+=t.vy*dt;
@@ -207,7 +215,7 @@ function step(s,c,g,ask,a,dt,pull,env){
    const bear=(t.hold?GRIP.held:GRIP.side)*r.strength,toss=(t.hold?KNOCK.held:KNOCK.toss)*r.strength;
    if(wild&&strain>bear)r.grip-=Math.min(strain-bear,t.hold?.15:GRIP.over)*GRIP.wear*(t.hold?.5:1)*dt;
    // A hard knock against her hull shakes them off at once.
-   if(hit>toss)r.grip-=(hit-toss)*KNOCK.shake;else if(!wild)r.grip=Math.min(1,r.grip+GRIP.back*dt);
+   if(hit>toss&&(s.motor?.throttle??0)>KNOCK.throttle)r.grip-=(hit-toss)*KNOCK.shake;else if(!wild)r.grip=Math.min(1,r.grip+GRIP.back*dt);
    if(r.grip<=0){
     // Off: thrown out across the tube with some of its way, then the water stops them.
     const side=Math.sign(w)||1;r.on=false;r.grip=0;r.away=0;r.climb=0;t.fallen++;
@@ -233,5 +241,5 @@ function read(s){
  const t=s.gear?.tube;if(!t)return null;
  return {x:t.x,y:t.y,z:t.z,vx:t.vx,vy:t.vy,theta:t.theta,lean:t.lean||0,tension:t.tension,air:t.air,draught:t.draught,riders:t.riders.map(r=>({on:r.on,grip:r.grip,x:r.x,y:r.y,climb:r.climb})),fallen:t.fallen,hold:t.hold};
 }
-root.SailingTube={WHIP,DRAUGHT,LOAD,patch,TUBE,ROPE,TOW,GRIP,DRAG,KNOCK,knock,can,step,read,launch,waterAt};
+root.SailingTube={SLACK,WHIP,DRAUGHT,LOAD,patch,TUBE,ROPE,TOW,GRIP,DRAG,KNOCK,knock,can,step,read,launch,waterAt};
 });
