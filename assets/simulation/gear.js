@@ -994,8 +994,9 @@ function anchorLine(s,c,a){
 function sternLines(s,c,id){
  const b=root.SailingFerry.berths(c.id).find(b=>b.id===id);if(!b)return [];
  const lying={...s,x:b.x,y:b.y,theta:b.heading},lines=[];
- for(const q of world()?.mooringsNear?.(b.x,b.y)||[])if(q.ferry&&Math.hypot(q.x-b.x,q.y-b.y)<c.length){
-  const from={...c.mooringPost,z:q.ferry*c.mooringPost.z};
+ for(const q of world()?.mooringsNear?.(b.x,b.y)||[]){
+  const side=(c.carFerry&&q.carFerry)||q.ferry;if(!side||Math.hypot(q.x-b.x,q.y-b.y)>=c.length)continue;
+  const from={...c.mooringPost,z:side*c.mooringPost.z};
   lines.push({from,to:{x:q.x,y:q.y,height:q.height},tension:0,sag:lineSag(c,gapTo(lying,from,q)+.05,gapTo(s,from,q))});
  }
  return lines;
