@@ -262,7 +262,12 @@
         level=M[13]+M[1]*q.x+M[5]*PORT_Y+M[9]*q.side*(q.port+.02);
         a=M[1]*Math.sin(sweep)+M[9]*q.side*Math.cos(sweep);
         // Each man lifts his oar over the crests and reaches down into the troughs.
-        const buried=dipFor(water-COVER-level,r,a,M[5]),clear=dipFor(water+CLEAR-level,r+BLADE,a,M[5]);
+        // The tip is looked at too: over a short sea it may lie in a trough while
+        // the neck lies under a crest, and then it is the tip that must reach down.
+        const tr=r+BLADE,tx=q.x+tr*Math.sin(sweep)*Math.cos(was),ty=PORT_Y-tr*Math.sin(was),tz=q.side*(q.port+.02+tr*Math.cos(sweep)*Math.cos(was));
+        const ux=M[0]*tx+M[4]*ty+M[8]*tz+M[12],uz=M[2]*tx+M[6]*ty+M[10]*tz+M[14];
+        const tipWater=sea(ux,-uz,time,env)+(hulls?hulls.contactHeight(ux,-uz):0);
+        const buried=Math.max(dipFor(water-COVER-level,r,a,M[5]),dipFor(tipWater-COVER-level,tr,a,M[5])),clear=dipFor(Math.max(water,tipWater)+CLEAR-level,tr,a,M[5]);
         dip=mix(dip,mix(clear,buried,wet),run);L.dip[k]=dip;
       }
       t.X.set(Math.sin(sweep)*Math.cos(dip),-Math.sin(dip),q.side*Math.cos(sweep)*Math.cos(dip));
