@@ -33,6 +33,7 @@
     fenders:'<path d="M5 3h14M12 3v4"/><rect class="live fill" style="transform:translateY(calc((1 - var(--v,0))*-7px)) scaleY(calc(.45 + .55*var(--v,0)));transform-origin:12px 8px" x="8.5" y="7" width="7" height="14" rx="3.5"/>',
     balance:'<path d="M12 5v14M7 20h10M12 6.5 4 8.5M12 6.5l8 2"/><path class="fill" d="M1.5 14 4 8.5 6.5 14zM17.5 14 20 8.5l2.5 5.5z"/>',
     land:'<path d="M2 19 22 13"/><path class="fill" d="M3 9h7l3 4-1 2.6-9 2.7z"/><path d="M13 14.5 19 9.5M15 7.5h7l-2 4-6 1.6z"/>',
+    tube:'<path d="M2 5h6"/><ellipse class="live fill" style="opacity:calc(.35 + .65*var(--v,0))" cx="15" cy="14" rx="7" ry="4.5"/><ellipse cx="15" cy="14" rx="3" ry="1.8"/><path d="M8 5c2 2 3 4 4 6"/><path class="water" d="M2 21c2-1.6 4 1.6 6 0s4 1.6 6 0 4 1.6 6 0"/>',
     mooring:'<circle class="fill" cx="12" cy="13" r="5.5"/><path d="M12 7.5V4a2 2 0 1 1 3 2"/><path class="water" d="M2 20c2-1.6 4 1.6 6 0s4 1.6 6 0 4 1.6 6 0"/>'
   };
   const svg=name=>'<svg viewBox="0 0 24 24" aria-hidden="true">'+ICONS[name]+'</svg>';
@@ -102,6 +103,11 @@
     {id:'mooring',name:'Bøje',group:'harbour',key:'Digit5',hint:'5',part:'mooring',on:has('mooring'),
       view:c=>{const m=c.g.mooring;return {state:m.phase==='fast'?'Fast':m.distance<200?metres(m.distance):'Fri',full:m.phase==='fast'?'Fortøjet ved bøjen':m.distance<200?metres(m.distance)+' til bøjen':'Fri',
         pressed:!!c.command.mooring,off:c.reason('mooring')};},press:toggle('mooring',(c,p)=>p.order('pilot',null))},
+    {id:'tube',name:'Badering',group:'harbour',part:null,on:has('tube'),detail:'slider',step:1,
+      view:c=>{const o=!!c.command.tube,hold=!!c.command.tubeHold,t=c.g.tube,on=t?t.riders.filter(r=>r.on).length:0,all=t?.riders.length??c.command.tubeRiders??2;
+        return {state:!o?'Inde':hold?'Holder fast':'Ude',full:!o?'Ringen ligger i båden':'Ringen er ude, '+on+' af '+all+' på'+(hold?'. De holder fast':'. Sving hårdt, og de falder af'),value:+o,pressed:o,off:c.reason('tube')};},
+      press:(c,p)=>{if(!c.command.tube)p.order('tube',true);else if(!c.command.tubeHold)p.order('tubeHold',true);else{p.order('tube',null);p.order('tubeHold',null);}},
+      slider:{min:1,max:3,get:c=>c.command.tubeRiders??2,text:v=>Math.round(v)+(Math.round(v)===1?' person':' personer'),set:(v,p)=>p.order('tubeRiders',Math.round(v)),ends:['1','3']}},
     {id:'land',name:'Fra land',group:'harbour',part:null,on:c=>!!global.TackLaunch?.has(c.model.id),
       view:()=>({state:'Bil og trailer',full:'Begynd på land, og sæt båden i vandet fra rampen i Faaborg',off:global.FriVindLobby?.fleet?.session?'Kun når du sejler alene':''}),press:()=>global.TackLaunch.now.fromLand()}
   ];
@@ -125,7 +131,7 @@
     board:'Løft sværdet i trin. Med sværdet oppe driver båden mere til siden, men glider lettere.',rudder:'Løft roret op eller sænk det. Med roret oppe kan båden næsten ikke styres.',
     balance:'På Svær sætter du selv vægten med 1, 2 og 3, og de to giver sig kun lidt inden for trinnet. Slå hjælpen til, hvis de to selv skal gå ind, når vinden slipper. De går aldrig længere ud, end du har valgt.',
     engine:'M tager sejlene ned og starter motoren. ↑ og ↓ giver gas frem og bak, mellemrum er neutral, og X bremser. Q drejer stævnen mod styrbord og E mod bagbord med bovpropellen. M igen sætter sejlene, som de var.',pilot:'Autopiloten holder kursen. Rører du roret, styrer du selv.',
-    anchor:'Kast eller hæv anker, når farten er under 2 knob. 8 haler 5 meter line ind, og 9 giver 5 meter mere.',berth:'Gør fast ved en bro, eller kast los.',fenders:'Sæt fendere ud, eller tag dem ind.',mooring:'Gør fast ved en bøje, eller slip den.',land:'Begynd på land med pickup og trailer. Bak ned ad rampen, og sæt båden i vandet.'
+    anchor:'Kast eller hæv anker, når farten er under 2 knob. 8 haler 5 meter line ind, og 9 giver 5 meter mere.',berth:'Gør fast ved en bro, eller kast los.',fenders:'Sæt fendere ud, eller tag dem ind.',mooring:'Gør fast ved en bøje, eller slip den.',tube:'Sæt badering ud på 18 meter reb. Tryk igen, så holder de fast, og en tredje gang tager ringen ind. Skyderen vælger 1 til 3 personer.',land:'Begynd på land med pickup og trailer. Bak ned ad rampen, og sæt båden i vandet.'
   };
 
   // A grey button says why in two or three words. The whole reason is in its
