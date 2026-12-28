@@ -15,7 +15,7 @@ const seaShapes=[
   {height:.85,period:5.15,spread:1.04,short:1.22,ripples:1}
 ];
 const defaults=Object.freeze({speed:5,direction:0,gusts:.20,waveHeight:.26,chop:.35,clouds:.18,rain:0,fog:.04,daylight:0});
-const personalDefaults=Object.freeze({camera:0,mapDimensions:null,mapPlace:null,mapFolded:false,startLocation:null,quality:'auto',autoLevel:null,fpsLimit:0,meter:false,volume:1,mix:Object.freeze({motor:1,vand:1,vind:1,omgivelser:1}),windArrows:true,crestSpray:true,windSea:true,difficulty:'hard',helmLock:true,launch:'water',launchTips:true,launchLines:true,surf:Object.freeze({sail:8,foil:false})});
+const personalDefaults=Object.freeze({camera:0,mapDimensions:null,mapPlace:null,mapFolded:false,startLocation:null,quality:'auto',autoLevel:null,fpsLimit:0,meter:false,volume:1,mix:Object.freeze({motor:1,vand:1,vind:1,omgivelser:1}),windArrows:true,crestSpray:true,motionBlur:true,windSea:true,difficulty:'hard',helmLock:true,launch:'water',launchTips:true,launchLines:true,surf:Object.freeze({sail:8,foil:false})});
 const key='fri-vind.settings.v3';
 const previousKeys=['fri-vind.settings.v2','fri-vind.settings.v1','fri-vind-settings'];
 const clamp=(n,a,b)=>Math.max(a,Math.min(b,n));
@@ -66,7 +66,7 @@ function personal(values={}){
     autoLevel:['high','balanced','low','minimum'].includes(values.autoLevel?.tier)&&[0,1,2].includes(values.autoLevel?.detail)?{tier:values.autoLevel.tier,detail:values.autoLevel.detail,...(values.autoLevel.sharp===false&&{sharp:false})}:null,
     fpsLimit:[30,60].includes(values.fpsLimit)?values.fpsLimit:0,meter:values.meter===true,
     volume:clamp(numeric(values.volume,values.soundEnabled===false?0:1),0,1),
-    mix:Object.fromEntries(Object.keys(personalDefaults.mix).map(name=>[name,clamp(numeric(values.mix?.[name],1),0,1)])),windArrows:values.windArrows!==false,crestSpray:values.crestSpray!==false,windSea:values.windSea!==false,
+    mix:Object.fromEntries(Object.keys(personalDefaults.mix).map(name=>[name,clamp(numeric(values.mix?.[name],1),0,1)])),windArrows:values.windArrows!==false,crestSpray:values.crestSpray!==false,motionBlur:values.motionBlur!==false,windSea:values.windSea!==false,
     difficulty:values.difficulty==='easy'?'easy':'hard',helmLock:values.helmLock!==false,launch:['land','town'].includes(values.launch)?values.launch:'water',launchTips:values.launchTips!==false,launchLines:values.launchLines!==false,
     surf:{sail:[4,5,6,7,8,9].includes(values.surf?.sail)?values.surf.sail:8,foil:values.surf?.foil===true}};
 }

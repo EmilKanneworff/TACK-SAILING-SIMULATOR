@@ -6,10 +6,7 @@ body:not(.dock-slim) :is(.key-line,.key-pop),.clear-view :is(.key-line,.key-pop)
 .key-chip{display:inline-flex;align-items:center;gap:4px;white-space:nowrap}
 .key-chip kbd{min-width:18px;padding:1px 5px;border:1px solid #ffffff55;border-bottom-width:2px;border-radius:5px;font:600 10px/15px inherit;text-align:center}
 .key-chip.pressed kbd{background:#7ae4cf;color:#06222b;border-color:#7ae4cf}
-.key-rest{position:relative;pointer-events:auto}
-.key-more{background:none;border:1px dashed #ffffff66;border-radius:6px;color:inherit;font-size:11px;padding:2px 8px}
-.key-all{display:none;position:absolute;right:0;bottom:100%;width:max-content;max-width:min(430px,80vw);flex-wrap:wrap;gap:6px 12px;padding:10px 12px;background:#0c2330f2;border:1px solid var(--line);border-radius:12px}
-.key-rest:is(:hover,:focus-within) .key-all{display:flex}
+.key-more{pointer-events:auto;flex:none;background:none;border:1px dashed #ffffff66;border-radius:6px;color:inherit;font-size:11px;padding:2px 8px}
 /* The readings step up to make room for the line under them. */
 .key-line{min-height:30px}
 .key-title{font-size:12px;color:#7ae4cf}
@@ -28,3 +25,12 @@ body:not(.dock-slim) :is(.key-line,.key-pop),.clear-view :is(.key-line,.key-pop)
 .sheet-names .sheet-sails button::after{content:attr(data-name);font-size:12px}
 /* The pickup's bar has its own keys, and the line would lie on its buttons. */
 body:has(#launchPanel:not([hidden],.aboard)) .key-line{display:none}
+/* "Alle taster": always one row, rolled sideways when too long. */
+.key-line[data-open]{flex-wrap:nowrap;pointer-events:auto;max-width:calc(100vw - 16px);animation:key-grow .22s ease-out}
+@keyframes key-grow{from{clip-path:inset(0 30% round 12px)}to{clip-path:inset(0 round 12px)}}
+.key-scroll{display:flex;align-items:center;gap:14px;min-width:0;overflow-x:auto;scrollbar-width:none;pointer-events:auto}
+.key-scroll::-webkit-scrollbar{display:none}
+.key-scroll>:first-child{margin-left:auto}.key-scroll>:last-child{margin-right:auto}
+.key-scroll.more-right{-webkit-mask-image:linear-gradient(90deg,#000 calc(100% - 36px),transparent);mask-image:linear-gradient(90deg,#000 calc(100% - 36px),transparent)}
+.key-scroll.more-left{-webkit-mask-image:linear-gradient(90deg,transparent,#000 36px);mask-image:linear-gradient(90deg,transparent,#000 36px)}
+.key-scroll.more-left.more-right{-webkit-mask-image:linear-gradient(90deg,transparent,#000 36px,#000 calc(100% - 36px),transparent);mask-image:linear-gradient(90deg,transparent,#000 36px,#000 calc(100% - 36px),transparent)}

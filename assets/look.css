@@ -94,14 +94,22 @@
 /* The map's credit stays clear of the round corner */
 #hud .course-card .map-attribution{right:11px;bottom:4px}
 
-/* "Fra land": her picture above the button while the pointer is on it */
-.gear-dial[data-dial=land]{position:relative}
-html[data-trailer=rib]{--land-picture:url(fra-land-rib.webp)}
-html[data-trailer=jetski]{--land-picture:url(fra-land-jetski.webp)}
-.gear-dial[data-dial=land]::after{content:'';display:none;position:absolute;z-index:20;left:50%;bottom:calc(100% + 4px);transform:translateX(-50%);
-  width:110px;height:84px;border:4px solid #12333d;border-radius:14px;box-shadow:0 6px 18px #0007;background:#12333d var(--land-picture,none) center/cover;pointer-events:none}
-@media(hover:hover){html:is([data-trailer=rib],[data-trailer=jetski]) .gear-dial[data-dial=land]:hover::after{display:block}}
-@media(hover:none){html:is([data-trailer=rib],[data-trailer=jetski]) .gear-dial[data-dial=land]:active::after{display:block}}
+/* "Fra land": her picture, and what happens, above the button while the pointer is on it */
+:is(.gear-dial[data-dial=land],.gear-tool[data-tool=land]){position:relative}
+html[data-trailer=rib]{--land-picture:url(fra-land-rib.webp);--land-text:"Start på land med pickup og trailer. Bak ned ad rampen, og frigør båden med E."}
+html[data-trailer=jetski]{--land-picture:url(fra-land-jetski.webp);--land-text:"Start på land med pickup og trailer. Bak ned ad rampen, og frigør jetskien med E."}
+@media(hover:hover){
+  html:is([data-trailer=rib],[data-trailer=jetski]) :is(.gear-dial[data-dial=land]:not([data-off]),.gear-tool[data-tool=land]:not([aria-disabled=true])):hover::after{content:var(--land-text);
+    position:absolute;z-index:20;left:50%;bottom:calc(100% + 6px);transform:translateX(-50%);box-sizing:border-box;width:224px;padding:158px 12px 11px;
+    border:4px solid #12333d;border-radius:14px;box-shadow:0 6px 18px #0007;background:#12333d var(--land-picture,none) top center/100% 150px no-repeat;
+    color:#f2f6ee;font-size:12.5px;font-weight:500;line-height:1.45;letter-spacing:0;text-align:left;white-space:normal;pointer-events:none}
+  /* The card lies over an open fold-out, not under it. */
+  html:is([data-trailer=rib],[data-trailer=jetski]) #sailingDock:has(.gear-dial[data-dial=land]:hover){z-index:14}
+  /* The fold-out lets the card reach above it. */
+  .gear-fold:has(.gear-tool[data-tool=land]:hover){overflow:visible}
+}
+@media(hover:none){html:is([data-trailer=rib],[data-trailer=jetski]) .gear-dial[data-dial=land]:active::after{content:'';position:absolute;z-index:20;left:50%;bottom:calc(100% + 4px);transform:translateX(-50%);
+  width:110px;height:84px;border:4px solid #12333d;border-radius:14px;box-shadow:0 6px 18px #0007;background:#12333d var(--land-picture,none) center/cover;pointer-events:none}}
 
 /* Who is aboard */
 .guests-picker{width:min(360px,100%);background:#0c242d;border-radius:22px;padding:18px}

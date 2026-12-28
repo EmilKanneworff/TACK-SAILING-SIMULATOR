@@ -29,6 +29,7 @@
     ramp:'<path d="M12 6h10M12 6v9h10M2 19.5h7"/><path class="live fill" style="fill:none;transform-origin:12px 14px;transform:rotate(calc((1 - var(--v,0))*62deg))" d="M12 14 3.5 18"/>',
     // Drawn in outline while they are stowed, and full when they hang out.
     fenders:'<path d="M4 3h16M12 3v4"/><rect x="8.3" y="7" width="7.4" height="14" rx="3.7"/><rect class="fill" style="opacity:var(--v,0)" x="8.3" y="7" width="7.4" height="14" rx="3.7"/>',
+    tube:'<path d="M2 5h6M8 5c2 2 3 4 4 6"/><ellipse cx="15" cy="14" rx="7" ry="4.5"/><ellipse class="fill" style="opacity:var(--v,0)" cx="15" cy="14" rx="7" ry="4.5"/><ellipse cx="15" cy="14" rx="3" ry="1.8"/>',
     moor:'<path d="M4 20V9M9 20V9M2 9h9M2 20h9"/><path class="fill" style="fill:none" d="M9 13c4 4 8 0 13 2"/>',
     lights:'<path class="fill" d="M8.5 13.5a5.5 5.5 0 1 1 7 0c-.8 1-1 2-1 3h-5c0-1-.2-2-1-3z"/><path d="M10 20h4"/>',
     searchlight:'<path class="fill" d="M3 9.5 9 6v12l-6-3.5z"/><path d="m13 8 8-3M13 12h8M13 16l8 3"/>',
@@ -39,6 +40,7 @@
     thrustStarboard:'<g transform="matrix(-1 0 0 1 24 0)">'+BOW+'<path class="fill" d="M6.5 8.5v6L1.5 11.5z"/></g>',
     spinPort:'<path d="M9.5 19v-7.5c0-2.5 1-4.5 2.5-6.5 1.5 2 2.5 4 2.5 6.5V19z"/><path class="fill" style="fill:none" d="M5.5 17a9 9 0 0 1 .5-10.5M3 8.5 6.2 6l.8 3.8"/>',
     spinStarboard:'<g transform="matrix(-1 0 0 1 24 0)"><path d="M9.5 19v-7.5c0-2.5 1-4.5 2.5-6.5 1.5 2 2.5 4 2.5 6.5V19z"/><path class="fill" style="fill:none" d="M5.5 17a9 9 0 0 1 .5-10.5M3 8.5 6.2 6l.8 3.8"/></g>',
+    leanFwd:'<circle class="fill" cx="16" cy="6" r="2.2"/><path d="M14.5 9 9 17M12.5 11.5l5 2.5M4 20.5h14M16 17h5M19 15l2 2-2 2"/>',
     leanPort:'<circle class="fill" cx="6" cy="6.5" r="2.2"/><path d="M7.5 9 13 17M9.5 11.5l5-2.5M5 20.5h14"/>',
     leanStarboard:'<g transform="matrix(-1 0 0 1 24 0)"><circle class="fill" cx="6" cy="6.5" r="2.2"/><path d="M7.5 9 13 17M9.5 11.5l5-2.5M5 20.5h14"/></g>',
     letGo:'<path d="M7 3v18"/><path class="fill" d="M9 4c7 1 9 4 6 7-2 2 3 3 4 6-4-1-6 0-10 0z"/>',
@@ -77,7 +79,7 @@
     // Under power every tool of the harbour has a dial of its own, so that
     // fenders, lines and anchor are one press away. The most used come first.
     atHand(){
-      const rank=['fenders','berth','anchor','mooring','pilot','land'];
+      const rank=['fenders','berth','anchor','mooring','pilot','land','tube'];
       return this.panel.tools('harbour').sort((a,b)=>rank.indexOf(a.id)-rank.indexOf(b.id)).map(tool=>({id:tool.id,name:tool.name,key:tool.hint,spare:!['fenders','berth'].includes(tool.id),detail:tool.detail,press:button=>this.panel.press(tool,button),read:c=>{
         const v=tool.view(c),on=!!(v.pressed||v.lit),{anchor}=c.g;
         return {on,busy:v.busy,off:on?'':v.off,text:v.full||v.state,...tool.id==='anchor'?{value:Math.min(1,(anchor.rode||0)/50),figure:on?whole(anchor.rode||0)+' m':''}
@@ -124,6 +126,7 @@
         ...this.trim(craft),
         hides('moor')?null:this.order('moor','Trosser','M',()=>{const {on}=helm.face('moor');return {on,value:+on,text:on?'Fast':'Inde'};}),
         {...this.stand(()=>this.helm,craft.stopWord),...craft.stopWord?{icon:'letGo'}:null},
+        craft.lean?this.order('lean','Læn frem','F',()=>{const on=!!helm.order.lean;return {on,value:+on,text:on?'Alle læner sig frem':'Alle sidder tilbage'};},{icon:'leanFwd',about:'Læn frem til og fra, så båden lettere kommer op at plane'}):null,
         kit?{id:'kit',name:'Sejl',key:'4–9',card:'kit',icon:'reef',read:()=>({figure:kit.now().sail+' m²',value:kit.now().sail/9,text:kit.now().sail+' m²'})}:null,
         kit?{id:'under',name:kit.now().foil?'Foil':'Finne',key:'F',press:()=>kit.swap(helm),icon:kit.now().foil?'foil':'fin',read:()=>({text:kit.now().foil?'Sejler med foil':'Sejler med finne'})}:null,
         hides('lights')?null:this.lamp('lights','Lanterner','L'),
@@ -222,7 +225,8 @@
       if(now.icon&&view.icon!==now.icon){view.icon=now.icon;root.querySelector('.dial-face').innerHTML=icon(now.icon);}
       const value=(now.value||0).toFixed(2);if(view.value!==value){view.value=value;root.style.setProperty('--v',value);root.style.setProperty('--arc',Math.round(Math.abs(value)*100));root.toggleAttribute('data-empty',Math.abs(value)<.01);}
       const about=item.about||item.name+(now.text?': '+now.text:'')+(now.off?'. '+now.off:'');
-      if(view.about!==about){view.about=about;root.setAttribute('aria-label',about);root.title=about+(item.key?' ('+item.key+')':'');}
+      if(view.about!==about){view.about=about;root.setAttribute('aria-label',about);// Fra land has its own card, and the browser's tooltip would lie over it.
+        root.title=item.id==='land'&&!now.off?'':about+(item.key?' ('+item.key+')':'');}
       if(item.press)set(root,'aria-pressed',String(!!now.on));
       root.classList.toggle('input-active',!!(item.hold||item.wire)&&!!now.on);
     }

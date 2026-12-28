@@ -167,6 +167,33 @@ test('a heavy hull of the same length raises a bigger wave than a light one', ()
   assert.ok(height(2) > 2.5 * height(.5));
 });
 
+// The ferry, 8.5 knots in open water: what she does to the sea beside her, and
+// how far her waves reach a boat moored out there.
+test('the ferry sinks the water along her sides and her waves reach 20 m', () => {
+  const water = field(() => 20), s = boat('ferry');
+  const go = seconds => { for (let i = 0; i < Math.round(seconds / dt); i++) { step(s, water, 1); water.advance(s); } };
+  go(30);
+  const x = s.x + 25, y = s.y - 20;
+  let side = 0, low = 0, high = 0, n = 0;
+  for (let t = 0; t < 30; t += 1) {
+    for (let i = 0; i < 4; i++) { go(.25); const h = water.heightAt(x, y); low = Math.min(low, h); high = Math.max(high, h); }
+    side += water.heightAt(s.x, s.y - 2.4); n++;
+  }
+  assert.ok(side / n < -.1, 'water beside her ' + side / n);
+  assert.ok(high - low > .15, 'wave 20 m off her track ' + (high - low));
+});
+
+test('the ferry\'s race runs along a quay and not through it', () => {
+  const water = field(x => x < -12 ? 0 : 10), s = boat('ferry');
+  const here = { x: s.x, y: s.y };
+  for (let t = 0; t < 12; t += dt) {
+    step(s, water, .6); Object.assign(s, { ...here, theta: 0, vx: 0, vy: 0, omega: 0 }); water.advance(s);
+  }
+  const at = (x, y) => water.currentAt(x, here.y + y, false) ?? { x: 0, y: 0 };
+  assert.equal(at(-16, 0).x, 0, 'behind the wall');
+  assert.ok(at(-10, 8).y > .1 && at(-10, -8).y < -.1, `along the quay ${at(-10, 8).y} ${at(-10, -8).y}`);
+});
+
 // Full throttle and hard over, or straight on.
 function turning(id, steer, seconds) {
   const s = boat(id, { vx: 8 * KNOT }), water = new BoatWater(), lever = sim.powerboat.leverFor(sim.profiles.get(id), 6000);
@@ -219,6 +246,40 @@ test('a hard stop from speed sets her down smoothly', () => {
   }
   assert.ok(pitching * 180 / Math.PI < 12, 'pitching at ' + pitching * 180 / Math.PI + ' degrees a second');
   assert.ok(roll * 180 / Math.PI < 1.5, 'rolled by ' + roll * 180 / Math.PI);
+});
+
+test('the ferry\'s transverse waves stand 2πv²/g apart behind her', () => {
+  for (const knots of [5, 8]) {
+    const water = new BoatWater({ depth: () => 60 }), want = knots * KNOT;
+    const s = boat('ferry', { vx: want });
+    let lever = .6;
+    for (let t = 0; t < 45; t += dt) {
+      lever = Math.max(0, Math.min(1, lever + (want - s.vx) * dt * .2));
+      step(s, water, lever);
+      water.advance(s);
+    }
+    const along = [];
+    for (let back = 8; back <= 48; back += .25) along.push(water.heightAt(s.x - back, s.y));
+    const mean = along.reduce((a, b) => a + b, 0) / along.length;
+    const up = along.map((h, i) => i && along[i - 1] < mean && h >= mean ? i * .25 : null).filter(x => x !== null);
+    const gap = (up.at(-1) - up[0]) / (up.length - 1), theory = 2 * Math.PI * s.vx * s.vx / G;
+    assert.ok(Math.abs(gap / theory - 1) < .1, `${knots} kn: ${gap.toFixed(2)} m against ${theory.toFixed(2)} m`);
+  }
+});
+
+test('the ferry\'s race stands up against a quay, and the ferry sinks into her own hollow under way', () => {
+  const water = new BoatWater({ depth: x => x < -12 ? 0 : 10 }), s = boat('ferry');
+  for (let t = 0; t < 10; t += dt) {
+    step(s, water, 1);
+    Object.assign(s, { x: 0, y: -13000, theta: 0, vx: 0, vy: 0, omega: 0 });
+    water.advance(s);
+  }
+  const rise = water.heightAt(-11.5, -13000);
+  assert.ok(rise > .08 && rise < .5, 'rise at the wall ' + rise);
+  const open = new BoatWater({ depth: () => 20 }), runs = boat('ferry', { vx: 4 });
+  for (let t = 0; t < 20; t += dt) { step(runs, open, 1); open.advance(runs); }
+  const sunk = (open.squat.fore + open.squat.aft) / 2;
+  assert.ok(sunk < -.08 && sunk >= -.35, 'sunk ' + sunk);
 });
 
 test('eased down she lifts her stern much less than when the throttle is shut', () => {

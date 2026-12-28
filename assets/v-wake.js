@@ -76,7 +76,7 @@ const shader=`
   uniform vec4 vwBox[${HULLS}],vwShape[${HULLS}],vwMore[${HULLS}],vwPath[${HULLS*POINTS}];uniform int vwHulls;
   // Slope of the water, and into shade: how high the ridge stands here (-1..1)
   // and how white it is.
-  vec2 vWake(vec2 p,float pixel,out vec2 shade){
+  vec2 sharpV(vec2 p,float pixel,out vec2 shade){
     vec2 sum=vec2(0.);shade=vec2(0.);
     for(int i=0;i<${HULLS};i++){
       if(i>=vwHulls)break;

@@ -28,6 +28,8 @@ const HULLS={
  // Two soft tubes and a light floor: a dull, quick slap.
  gummi:{lap:.38,flow:[.4,3,.22],fast:[4,14,.26],rate:1.16,long:1.3,slap:'rubber',splash:.9},
  jetski:{lap:.35,flow:[.4,3,.22],fast:[5,22,.26],rate:1.10,long:1.2,slap:'shell',splash:1.12},
+ speedboat:{lap:.50,flow:[.4,4,.28],fast:[5,20,.30],rate:.98,long:2.8,slap:'shell',splash:.95},
+ minijet:{lap:.30,flow:[.4,3,.20],fast:[4,14,.24],rate:1.18,long:1.1,slap:'shell',splash:.95},
  mahogni:{lap:.50,flow:[.4,4,.30],fast:[5,20,.32],rate:.92,long:3,slap:'wood',splash:.95},
  // Overlapping oak planks: a long, heavy wooden hull, deep and slow to answer.
  longship:{hard:0.2,lap:.75,flow:[.3,2.6,.42],fast:[2,6.5,.40],rate:.80,long:12,slap:'wood',splash:.85}

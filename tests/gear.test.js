@@ -604,6 +604,27 @@ test('moored boats drift a little on lines that end at a bollard, a ring or a pi
   }
 });
 
+// The stream of another boat's screw, the same over the whole sea.
+const stream = (x, y) => {
+  const read = () => ({ height: 0, dx: 0, dy: 0, rise: 0, flowX: x, flowY: y });
+  read.water = { crest: 0, streams: [{ live: true }], currentAt: () => ({ x, y }) };
+  return read;
+};
+
+test('a stream off the quay is named as what holds her out, and one along it lets her make fast', () => {
+  const lie = (speed, way) => {
+    const boat = launch('yacht', 0, { x: quay.x, y: quay.y, theta: quay.theta });
+    boat.env = { ...boat.env, hullWater: stream(speed * way.x, speed * way.y) };
+    sail(boat, 3, { ...bare, gear: { berth: true } });
+    sail(boat, 90, { ...bare, gear: { berth: true } });
+    return Gear.read(boat.s, boat.env).berth;
+  };
+  const off = lie(2.5, { x: -quay.towards.x, y: -quay.towards.y });
+  assert.equal(off.reason, 'Strømmen holder båden fra broen', off.phase);
+  const along = lie(.35, { x: -quay.towards.y, y: quay.towards.x });
+  assert.equal(along.phase, 'fast', along.reason);
+});
+
 test('every boat that can moor is hauled square to the jetty, and only swings a little in the gusts', () => {
   const [ax, ay, bx, by] = [-23.2, 116.5, 3.5, 139.4], len = Math.hypot(bx - ax, by - ay), u = { x: (bx - ax) / len, y: (by - ay) / len };
   for (const id of ['yacht', 'dinghy', 'laser', 'ac75', 'ac72', 'rib']) {
