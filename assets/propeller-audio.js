@@ -14,15 +14,14 @@ const smooth=(a,b,x)=>{x=clamp((x-a)/(b-a));return x*x*(3-2*x);};
 // gear: engine turns for each turn of the propeller. push: full thrust, N.
 // rush, gurgle, chop: how much of each. low: how deep the rush lies, Hz.
 // spit: a wet exhaust above the water throws its cooling water out in puffs.
-// whine: the gears in an outboard's leg sing, one tooth at a time (teeth).
 // clunk: the gearbox, [kind, level, rate]. back: how foul the water is astern.
 // slosh: astern, the water thrown forward slaps along the hull.
 // A jetski has no gear, only a bucket (outboard-audio.js).
 const KINDS={
- rib:{gear:1.75,push:7000,rush:.62,low:[260,2600],gurgle:.45,chop:.95,spit:0,splash:1,whine:.045,teeth:14,clunk:['metal',2.1,1],back:1,slosh:1},
- mahogni:{gear:1.40,push:8000,rush:.55,low:[230,2100],gurgle:1.0,chop:.8,spit:.10,splash:1.1,clunk:['deep',.85,1],back:.9},
- gummi:{gear:2.08,push:900,rush:.40,low:[380,3400],gurgle:.55,chop:.6,spit:.05,splash:.55,clunk:['metal',3,1.3],back:.7,slosh:.8},
- jetski:{gear:1,push:6000,rush:.58,low:[420,4200],gurgle:.45,chop:.55,spit:.05,splash:.7},
+ rib:{gear:1.75,push:7000,rush:.62,low:[220,1300],gurgle:.45,chop:.95,spit:0,splash:1,clunk:['metal',2.1,1],back:1,slosh:1},
+ mahogni:{gear:1.40,push:8000,rush:.55,low:[200,1100],gurgle:1.0,chop:.8,spit:.10,splash:1.1,clunk:['deep',.85,1],back:.9},
+ gummi:{gear:2.08,push:900,rush:.40,low:[320,1700],gurgle:.55,chop:.6,spit:.05,splash:.55,clunk:['metal',3,1.3],back:.7,slosh:.8},
+ jetski:{gear:1,push:6000,rush:.58,low:[340,1500],gurgle:.45,chop:.55,spit:.05,splash:.7},
  ferry:{gear:4.96,push:15900,rush:.95,low:[120,620],gurgle:0,chop:1,spit:0,splash:1.6,clunk:['deep',1.2,.72],back:.8},
  sail:{gear:2.55,push:3200,rush:.30,low:[170,900],gurgle:.60,chop:.6,spit:.34,splash:.8,clunk:['deep',1.7,1.3],back:.7,slosh:.8}
 };
@@ -63,10 +62,9 @@ class PropVoice{
   // Astern the whole rush heaves too.
   this.heave=gain(this.rush.gain,0);sway.connect(this.heave);
   this.spit=gain(out,0);const drops=filter('bandpass',1700,.5,this.spit),puff=gain(drops,.35),puffs=gain(puff.gain,.55);turn('sawtooth',-1/340,puffs);sway.connect(gain(puff.gain,.3));
-  if(this.look.whine){this.whine=gain(out,0);const sing=filter('bandpass',1200,4,this.whine);turn('sine',this.look.teeth/60,sing);turn('sine',2*this.look.teeth/60,gain(sing,.25));}
   this.water=[beat,gate,puff];this.lump=lump;this.fed=false;this.slapAt=0;
   if(this.look.slosh){this.slosh=gain(out,0);this.water.push(filter('bandpass',850,.6,this.slosh));this.surge=gain(this.slosh.gain,0);sway.connect(this.surge);}
-  this.knob={gurgle:new Knob(this.gurgle.gain,0,.01),soft:new Knob(soft.frequency,undefined,.02),lumps:new Knob(this.lumps.gain,0,.02),rush:new Knob(this.rush.gain,0,.01),tone:new Knob(tone.frequency,undefined,.02),chop:new Knob(this.chop.gain,0,.01),uneven:new Knob(this.uneven.gain,0,.02),heave:new Knob(this.heave.gain,0,.03),crack:new Knob(crack.frequency,undefined,.03),spit:new Knob(this.spit.gain,0,.02),whine:this.whine&&new Knob(this.whine.gain,0,.03),slosh:this.slosh&&new Knob(this.slosh.gain,0,.03),surge:this.surge&&new Knob(this.surge.gain,0,.03)};
+  this.knob={gurgle:new Knob(this.gurgle.gain,0,.01),soft:new Knob(soft.frequency,undefined,.02),lumps:new Knob(this.lumps.gain,0,.02),rush:new Knob(this.rush.gain,0,.01),tone:new Knob(tone.frequency,undefined,.02),chop:new Knob(this.chop.gain,0,.01),uneven:new Knob(this.uneven.gain,0,.02),heave:new Knob(this.heave.gain,0,.03),crack:new Knob(crack.frequency,undefined,.03),spit:new Knob(this.spit.gain,0,.02),slosh:this.slosh&&new Knob(this.slosh.gain,0,.03),surge:this.surge&&new Knob(this.surge.gain,0,.03)};
   for(const name of [...LOOPS,...DROPS])Bank.load(ctx,name);
  }
  // The recordings come in when they are there.
@@ -95,13 +93,12 @@ class PropVoice{
   // Air among the blades takes the depth out of the rush before it is gone.
   const rush=look.rush*(1+.6*back)*run*on*Math.min(under,mix(.35,1,wet))*(.16*Math.min(1,turns*4)+.40*turns+.75*Math.pow(push,.7)+(look.clunk?.11+.09*back:0));k.rush.to(rush,.06,t);k.heave.to(.45*back*rush,.06,t);
   k.tone.to(mix(look.low[0],look.low[1],Math.pow(turns,1.3)),.08,t);
-  const chop=look.chop*run*on*(Math.pow(half,1.2)*(.25+1.1*Math.sqrt(turns))+back*under*(.9+2.2*Math.sqrt(turns)));k.chop.to(chop,.035,t);k.uneven.to(chop*(back?1.3:.45),.06,t);k.crack.to(mix(900,2700,turns)*(back?.7:1),.1,t);
+  const chop=look.chop*run*on*(Math.pow(half,1.2)*(.25+1.1*Math.sqrt(turns))+back*under*(.9+2.2*Math.sqrt(turns)));k.chop.to(chop,.035,t);k.uneven.to(chop*(back?1.3:.45),.06,t);k.crack.to(mix(700,1300,turns)*(back?.7:1),.1,t);
   if(this.slosh){
    const wash=back?look.slosh*run*under*(.7+1.6*Math.sqrt(turns)):0;k.slosh.to(wash,.12,t);k.surge.to(wash*.9,.12,t);
    if(wash&&t>=this.slapAt){Bank.shot(this.ctx,DROPS[this.chance()<.5?0:1],this.out,{gain:.34*look.slosh*volume*mix(.6,1.3,this.chance()),rate:mix(.95,1.3,this.chance())});this.slapAt=t+mix(.3,.75,this.chance());}
   }
   k.spit.to(look.spit*run*(1-exhaust)*(.6+.5*turns),.08,t);
-  k.whine?.to(look.whine*run*on*under*Math.pow(turns,1.3)*(.5+.5*clamp(Math.abs(number(thrust))/look.push)),.06,t);
   // Down into the water again. The faster she drops, the harder.
   const before=this.was;this.was={under,t};this.low=under<.12?0:this.low+Math.max(0,t-(before?.t??t))*.2;
   if(before&&before.under<.5&&under>=.5&&this.low<.55){

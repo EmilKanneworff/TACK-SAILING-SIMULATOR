@@ -52,11 +52,11 @@ function create(ctx,destination,{water:sea=destination,around=destination}={}){
    const seat=voices.engines<2?0:i?.28:-.28,engine=new global.TackEngineVoice.EngineVoice(ctx,pan(output,seat),voices.engine,i);
    return {engine,prop:new global.TackPropAudio.PropVoice(ctx,pan(wet,seat),boat,engine,i,pan(output,seat))};
   });
-  const n=rush(),water=gain(wet),waterTone=filter('bandpass',900,.45,water);
+  const n=rush(),water=gain(wet),waterTone=filter('lowpass',600,.6,water);
   const noise=loop(n,waterTone);
   // The pump's blades sing. When it draws air they howl, and the air hisses in.
   let pump=null,bucket=null;
-  if(voices.pump){const spill=gain(wet),mouth=filter('bandpass',480,.7,spill),slop=gain(mouth,1),lap=gain(slop.gain,.45),other=gain(slop.gain,.3);noise.connect(slop);tone('sine',5.3,lap);tone('sine',8.7,other);bucket={spill,mouth,was:null,moved:0};const sing=gain(output),body=filter('bandpass',900,1.1,sing),suck=gain(output),throat=filter('bandpass',1600,2.6,suck);noise.connect(throat);pump={sing,body,suck,throat,blades:tone('sawtooth',300,body),over:tone('triangle',600,body)};}
+  if(voices.pump){const spill=gain(wet),mouth=filter('bandpass',480,.7,spill),slop=gain(mouth,1),lap=gain(slop.gain,.45),other=gain(slop.gain,.3);noise.connect(slop);tone('sine',5.3,lap);tone('sine',8.7,other);bucket={spill,mouth,was:null,moved:0};const sing=gain(output),body=filter('bandpass',900,1.1,sing),suck=gain(output),throat=filter('bandpass',1600,2.6,suck);noise.connect(throat);pump={sing,body,suck,throat,blades:tone('triangle',300,body),over:tone('sine',150,body)};}
   const horn=gain(call),bell=filter('lowpass',1700,.9,horn),hornLow=tone('sawtooth',392,bell),hornHigh=tone('sawtooth',494,bell);
   return {outlets,engines,pump,bucket,water,waterTone,horn,hornLow,hornHigh,sources,nodes};
  }
@@ -84,20 +84,20 @@ function create(ctx,destination,{water:sea=destination,around=destination}={}){
    engine.update({rpm,load:number(e.load)*(e.gear===0?1:mix(.45,1,wet)),exhaust,cut:!!e.cut,volume,gear:voices.pump?undefined:e.gear,strain:strain*(1-smooth(.25,.65,rpm/voices.full))},t);
    prop.update({rpm,full:voices.full,gear:e.gear,under,wet,exhaust:number(exhaust??0),thrust:e.thrust,volume},t);
    if(g.pump){
-    const p=g.pump,turns=clamp(rpm/voices.full,0,1.1),dry=(1-wet)*smooth(.16,.5,turns),note=rpm/60*7;
-    ease(p.blades.frequency,note,.03,t);ease(p.over.frequency,note*2.01,.03,t);ease(p.body.frequency,note*mix(1.1,1.9,dry),.05,t);
+    const p=g.pump,turns=clamp(rpm/voices.full,0,1.1),dry=(1-wet)*smooth(.16,.5,turns),note=rpm/60*3;
+    ease(p.blades.frequency,note,.03,t);ease(p.over.frequency,note*.503,.03,t);ease(p.body.frequency,note*mix(1.1,2.2,dry),.05,t);
     // The bucket turns the jet down and forward. Halfway it spills both ways
     // and she stands still; right down the water boils back under the hull.
     const b=g.bucket,where=clamp(number(m.bucket??1),-1,1),down=(1-where)/2,run=smooth(120,420,rpm)*volume;
     if(b.was!==null)b.moved=Math.max(Math.abs(where-b.was)*9,b.moved*.82);b.was=where;
     ease(b.spill.gain,run*wet*(down*(.20+.50*down+1.1*turns*(.3+down))+Math.min(.45,b.moved)),.06,t);ease(b.mouth.frequency,mix(760,330,down)+500*turns,.08,t);
-    ease(p.sing.gain,((.020+.05*turns)*smooth(.15,.7,turns))*(1-.5*down)+.17*dry*turns,.05,t);ease(p.suck.gain,.95*dry*turns,.045,t);ease(p.throat.frequency,mix(900,2700,turns),.06,t);
+    ease(p.sing.gain,((.015+.025*turns)*smooth(.15,.7,turns))*(1-.5*down)+.14*dry*turns,.05,t);ease(p.suck.gain,.95*dry*turns,.045,t);ease(p.throat.frequency,mix(700,1500,turns),.06,t);
    }
   });
   // Water along the bottom: nothing at rest, a hiss over the hump, and loud on
   // the plane. In the air it stops at once.
   const wet=smooth(.2,2.2,number(m.wetArea)),wanted=(.10*smooth(1,5,speed)+.62*smooth(5,27,speed))*wet;
-  ease(g.water.gain,wanted,wanted?.09:.04,t);ease(g.waterTone.frequency,520+38*speed,.2,t);
+  ease(g.water.gain,wanted,wanted?.09:.04,t);ease(g.waterTone.frequency,420+14*speed,.2,t);
   const horn=number(m.horn)>=1;
   ease(g.horn.gain,horn?.16:0,horn?.02:.05,t);ease(g.hornLow.frequency,horn?392:380,.04,t);ease(g.hornHigh.frequency,horn?494:480,.04,t);
  }
