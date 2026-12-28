@@ -131,7 +131,7 @@ test('left alone she drives away with the wind, and can be hauled in with a line
 });
 test('she sails up on the trailer again and is driven up the ramp, in wind from every side',()=>{
  for(const direction of [250,30,140,320]){
-  const g=yard({direction,speed:7},{u:13,v:0,turn:0}),{s,t}=g;g.step({park:false});until(g,()=>t.deep,{drive:-.7},30);g.step({park:true});run(g,{},.5);g.step({do:'free'});run(g,{},1);g.step({do:'board'});
+  const g=yard({direction,speed:7},{u:13,v:0,turn:0}),{s,t}=g;g.step({park:false});until(g,()=>t.deep,{drive:-.7},30);g.step({park:true});run(g,{},.5);g.step({do:'free'});run(g,{},1);g.step({do:'board'});run(g,{},2,{trim:-1});
   assert.ok(until(g,()=>S.local(s.x,s.y).u>32,{start:true},40,{throttle:-.35}));
   const steer=()=>{const b=S.local(s.x,s.y),want=S.heading-Math.max(-.6,Math.min(.6,.14*(b.v-place(t).v))),e=wrap(want-s.theta),way=s.vx*Math.cos(s.theta)+s.vy*Math.sin(s.theta);return [Math.max(-1,Math.min(1,-e*2)),{throttle:way<1.4?.16:0,bow:Math.max(-1,Math.min(1,-e*3+s.omega*-2))}];};
   for(let i=0;i<60*80&&T.offer(s)?.id!=='fasten';i++){const [rudder,motor]=steer();sim.stepBoat(s,{steer:rudder,difficulty:'easy',motor:{trimAuto:true,...motor},tow:{start:true}},g.env,dt);}
@@ -202,10 +202,11 @@ test('each wheel has its own grip, and drive to all four takes the train up the 
 });
 
 /* ---- Aboard ---- */
-test('any use of the engine starts it: it lowers itself, and the line is let go',()=>{
+test('any use of the engine starts it: the line is let go, and a tilted engine stays up until it is lowered',()=>{
  const g=yard({},{u:16,v:0,turn:0}),{s,t}=g;run(g,{},.5);g.step({do:'free'});run(g,{},6);g.step({do:'line'});run(g,{},1);g.step({do:'board'});run(g,{},2,{throttle:-.4});
  assert.ok(s.motor.engines.every(e=>e.rpm===0&&e.thrust===0),'slukket, indtil den bruges');assert.ok(s.motor.trim>60*D&&t.line.on);
- g.step({start:true},{throttle:-.4});assert.equal(t.notice,'cast');run(g,{},4,{throttle:-.4});assert.ok(t.started&&!t.line.on&&s.motor.trim<15*D);assert.ok(s.motor.engines.every(e=>e.thrust<-100));
+ g.step({start:true},{throttle:-.4});assert.equal(t.notice,'cast');run(g,{},4,{throttle:-.4});assert.ok(t.started&&!t.line.on&&s.motor.trim>60*D);
+ run(g,{},2,{trim:-1});run(g,{},3,{throttle:-.4});assert.ok(s.motor.trim<15*D);assert.ok(s.motor.engines.every(e=>e.thrust<-100));
 });
 test('with the propeller in the air the engine races and does not push her',()=>{
  const g=yard({},{u:4,v:0,turn:0}),{s,t}=g;run(g,{},.5);g.step({do:'free'});run(g,{},.9);g.step({do:'fasten'});run(g,{},2);g.step({do:'board'});const at=[s.x,s.y];run(g,{start:true},5,{throttle:-1});
