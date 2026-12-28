@@ -9,8 +9,12 @@
   const mix=(a,b,t)=>a+(b-a)*t,unit=t=>Math.max(0,Math.min(1,t)),smooth=(a,b,x)=>{const t=unit((x-a)/(b-a));return t*t*(3-2*t);};
   // Car deck, top of the hull and keel. The visor hangs from the top at HINGE
   // and the ramp stands on the car deck at RAMP.
-  const FLOOR=1.5,TOP=4.2,RAIL=4.4,KEEL=-1.65,STERN=-19.95,BOW=19.95,HINGE=16.4;
-  const RAMP={x:18,length:2.8,flap:1.7,half:2.4},HOUSE={x0:-5.7,x1:10.5,half:4.9,top:6.6},BRIDGE={x0:3.2,x1:9.8,half:5.55,floor:8.4,sill:9.35,head:10.65,roof:11.0};
+  const FLOOR=1.5,TOP=6.2,RAIL=7.6,KEEL=-1.65,STERN=-19.95,BOW=19.95,HINGE=16.4;
+  const RAMP={x:17.7,length:2.8,flap:1.7,half:2.4},HOUSE={x0:-5.7,x1:10.5,half:4.9,top:9.4},BRIDGE={x0:3.2,x1:9.8,half:7.15,floor:9.9,sill:11.0,head:12.3,roof:12.65};
+  // Where the bridge wings end: the eye of whoever walks out there.
+  const WING={x:7.4,z:8.3};
+  // The bulwark rises towards the bow, up to the top of the visor.
+  const sheer=x=>mix(TOP+.12,RAIL,smooth(7,15,x));
   // Parked cars: three lanes, filled from aft so that none drives through another.
   const LANES=[-3.1,0,3.1],ROWS=[-14,-9.6,-5.2,-.8,3.6,8];
   const slot=i=>({x:ROWS[Math.floor(i/3)%ROWS.length],z:LANES[[1,0,2][i%3]]});
@@ -25,7 +29,7 @@
     const bow=smooth(6,17,xb),flare=1-.42*bow*(1-unit(y/RAIL)),bilge=y<0?1-.55*Math.pow(y/KEEL,3):1;
     return planAt(xb)*flare*bilge;
   }
-  const paint=y=>y<0?RED:y<.85?BOOT:y<2.9?WHITE:y<TOP?BLUE:WHITE;
+  const paint=y=>y<0?RED:y<1.4?BOOT:y<4.4?WHITE:y<TOP?BLUE:WHITE;
   // One part of the shell between two frames and two heights, on both sides.
   function shell(kit,x0,x1,heights,steps){
     for(const side of [-1,1])for(let i=0;i<steps;i++){
@@ -50,16 +54,22 @@
 
   function fittings(kit,metal,scene){
     const T=scene.T,Kit=global.SailingBoatDetails.Kit,glass=new Kit(T),both=[-1,1];
-    const heights=[KEEL,-1.3,-.7,0,.85,1.5,2.9,TOP,RAIL];
+    const heights=[KEEL,-1.3,-.7,0,1.4,1.5,2.9,4.4,TOP];
     shell(kit,STERN,HINGE,heights,48);
-    shell(kit,HINGE,BOW,[KEEL,-1.3,-.7,0,.85,1.5],8);
-    for(const [u,v] of [[KEEL,-1.3],[-1.3,-.7],[-.7,0],[0,.85],[.85,1.5]]){const p=(y,s)=>[along(BOW,y),y,s*halfAt(BOW,y)];kit.quad(p(u,-1),p(u,1),p(v,1),p(v,-1),paint((u+v)/2));}
+    shell(kit,HINGE,BOW,[KEEL,-1.3,-.7,0,1.4,1.5],8);
+    // The bulwark over the hull side, and the ledge that takes the knocks.
+    for(const s of both)for(let i=0;i<36;i++){const a=mix(STERN,HINGE,i/36),b=mix(STERN,HINGE,(i+1)/36),p=(x,y,d=0)=>[along(x,y),y,s*(halfAt(x,y)+d)],
+        wall=[p(a,TOP),p(b,TOP),p(b,sheer(b)),p(a,sheer(a))],ledge=[[p(a,1.3,.2),p(b,1.3,.2),p(b,1.45,.2),p(a,1.45,.2)],[p(a,1.45,.2),p(b,1.45,.2),p(b,1.55),p(a,1.55)]];
+      for(const q of [wall,...ledge])kit.quad(...(s>0?q:[...q].reverse()),q===wall?WHITE:BOOT);}
+    // The bulb: a big round stem under water, standing out ahead of the bow.
+    kit.ball(17.2,-.9,0,2.5,.82,.9,RED,20);
+    for(const [u,v] of [[KEEL,-1.3],[-1.3,-.7],[-.7,0],[0,1.4],[1.4,1.5]]){const p=(y,s)=>[along(BOW,y),y,s*halfAt(BOW,y)];kit.quad(p(u,-1),p(u,1),p(v,1),p(v,-1),paint((u+v)/2));}
     // The bottom, and the transom with its small step.
     floor(kit,STERN,BOW,KEEL,RED,24);
     for(let j=1;j<heights.length;j++){const u=heights[j-1],v=heights[j],w=y=>halfAt(STERN,y);kit.quad([STERN,u,-w(u)],[STERN,u,w(u)],[STERN,v,w(v)],[STERN,v,-w(v)],paint((u+v)/2));}
-    kit.box(STERN-.22,.95,0,.45,.14,10.2,BOOT);
+    kit.box(STERN-.22,1.38,0,.45,.16,10.2,BOOT);
     // The enclosed car deck: floor, linings and the deck over it.
-    floor(kit,STERN+.1,RAMP.x,FLOOR,CAR_DECK,24,.06);
+    floor(kit,STERN+.1,BOW,FLOOR,CAR_DECK,24,.06);
     for(const s of both)for(let i=0;i<24;i++){const a=mix(STERN+.1,HINGE,i/24),b=mix(STERN+.1,HINGE,(i+1)/24),w=(x,y)=>s*(halfAt(x,y)-.14);
       kit.quad([along(a,FLOOR),FLOOR,w(a,FLOOR)],[along(b,FLOOR),FLOOR,w(b,FLOOR)],[along(b,TOP-.1),TOP-.1,w(b,TOP-.1)],[along(a,TOP-.1),TOP-.1,w(a,TOP-.1)],INNER);}
     kit.quad([STERN+.1,FLOOR,-5.1],[STERN+.1,FLOOR,5.1],[STERN+.1,TOP-.1,5.1],[STERN+.1,TOP-.1,-5.1],INNER);
@@ -68,29 +78,32 @@
     for(let x=-16;x<15;x+=6)kit.box(x,TOP-.14,0,.5,.05,.2,'#fffbe0');
     // Fender marks low on the white and the boxed anchor at each bow.
     for(const s of both){
-      for(const x of [-18.6,9.7,12.2]){const y=1.25,z=s*(halfAt(x,y)+.03),turn=Math.atan2(halfAt(x+.3,y)-halfAt(x-.3,y),.6)*-s;
+      for(const x of [-18.6,9.7,12.2]){const y=2.1,z=s*(halfAt(x,y)+.03),turn=Math.atan2(halfAt(x+.3,y)-halfAt(x-.3,y),.6)*-s;
         metal.place(new T.TorusGeometry(.3,.045,6,18),BLACK,along(x,y),y,z,0,turn,0);for(const a of [.78,-.78])metal.box(along(x,y),y,z,.55,.06,.03,BLACK,0,turn,a);}
-      kit.box(13.7,3.25,s*(halfAt(14.2,3.25)+.02),1.5,.9,.12,BOOT,0,s*.3,0);kit.box(13.7,3.25,s*(halfAt(14.2,3.25)+.09),.7,.4,.06,GREY,0,s*.3,0);
+      kit.box(13.7,5.0,s*(halfAt(14.2,5.0)+.02),1.5,.9,.12,BOOT,0,s*.3,0);kit.box(13.7,5.0,s*(halfAt(14.2,5.0)+.09),.7,.4,.06,GREY,0,s*.3,0);
     }
 
     // The passenger house, its front raked, with five square windows a side.
     const low=[[HOUSE.x0,-HOUSE.half],[9.2,-HOUSE.half],[HOUSE.x1,-3.2],[HOUSE.x1,3.2],[9.2,HOUSE.half],[HOUSE.x0,HOUSE.half]];
     const high=[[HOUSE.x0,-HOUSE.half],[8.4,-HOUSE.half],[9.3,-3.2],[9.3,3.2],[8.4,HOUSE.half],[HOUSE.x0,HOUSE.half]];
     house(kit,low,high,TOP,HOUSE.top,WHITE);
-    for(const s of both)for(let i=0;i<5;i++)glass.box(6.5-i*2.1,5.45,s*(HOUSE.half+.02),1.5,1.1,.04,GLASS);
+    for(const s of both)for(let i=0;i<5;i++)glass.box(6.5-i*2.1,7.95,s*(HOUSE.half+.02),1.5,1.35,.04,GLASS);
     const rake=Math.atan2(1.2,HOUSE.top-TOP);
-    for(const z of [-2.25,-.75,.75,2.25])glass.box(mix(HOUSE.x1,9.3,.57)+.03,5.55,z,.05,1.25,1.3,GLASS,0,0,rake);
-    for(const s of both)glass.box(9.35,5.55,s*4.1,.05,1.15,1.35,GLASS,0,s*-.95,rake*.8);
+    for(const z of [-2.25,-.75,.75,2.25])glass.box(mix(HOUSE.x1,9.3,.55)+.03,8.15,z,.05,1.25,1.3,GLASS,0,0,rake);
+    for(const s of both)glass.box(9.35,8.15,s*4.1,.05,1.15,1.35,GLASS,0,s*-.95,rake*.8);
     // The small deck house under the wheelhouse.
     house(kit,oct(1.2,8.6,3.6,.8),oct(1.2,8.2,3.6,.8),HOUSE.top,BRIDGE.floor,WHITE);
-    for(const s of both)for(const x of [2.4,4.2])glass.box(x,7.55,s*3.62,.8,.7,.04,GLASS);
-    kit.box(1.18,7.4,1.8,.06,1.8,.8,GREY);
+    // A door and two ports low on each side of the passenger house.
+    for(const s of both){kit.box(-4.6,TOP+1.05,s*(HOUSE.half+.02),.9,2.1,.04,GREY);for(const x of [-2.9,-2])glass.box(x,TOP+1.5,s*(HOUSE.half+.02),.5,.5,.04,GLASS);}
 
     // The wheelhouse: floor, wall up to the sill, raked windows all round and
     // a blue edge on an overhanging roof.
     const {x0,x1,half,floor:base,sill,head,roof}=BRIDGE,wing=(d,f)=>oct(x0-d,x1+f,half+d,2.0);
     house(kit,oct(x0+.3,x1-.5,half-1.4,1.4),wing(-.15,-.25),base-.35,base,WHITE,CAR_DECK);
     house(kit,wing(-.15,-.25),wing(0,0),base,sill,WHITE,null);
+    // The walkway's edge under the wings, and the tall windows at their ends.
+    for(const s of both){kit.box((x0+x1)/2,base-.02,s*(half+.06),x1-x0-1.8,.08,.2,WHITE);
+      for(const x of [6.9,8.0]){glass.box(x,(base+sill)/2+.12,s*(half-.02),.95,sill-base-.3,.1,'#2a4450');metal.box(x-.52,(base+sill)/2+.1,s*(half+.02),.07,sill-base,.07,WHITE);}}
     const a=wing(0,0),b=wing(.14,.28);
     for(let i=0;i<a.length;i++){const j=(i+1)%a.length,len=Math.hypot(a[j][0]-a[i][0],a[j][1]-a[i][1]),n=Math.max(1,Math.round(len/1.25));
       const at=(t,y,k)=>{const q=(y-sill)/(head-sill);return [mix(mix(a[i][0],a[j][0],t),mix(b[i][0],b[j][0],t),q),y,mix(mix(a[i][1],a[j][1],t),mix(b[i][1],b[j][1],t),q)];};
@@ -109,29 +122,49 @@
     const rail=(points,y,h=1.0)=>{for(const k of [h,h*.55])metal.tube(points.map(([x,z])=>[x,y+k,z]),.035,WHITE,4);
       for(let i=1;i<points.length;i++){const [p,q]=[points[i-1],points[i]],n=Math.max(1,Math.round(Math.hypot(q[0]-p[0],q[1]-p[1])/1.4));
         for(let k=0;k<=n;k++){const x=mix(p[0],q[0],k/n),z=mix(p[1],q[1],k/n);metal.rod([x,y,z],[x,y+h,z],.028,WHITE,4);}}};
-    rail([[HOUSE.x0,-5.6],[-12,-5.6],[-19.7,-5.15],[-19.7,5.15],[-12,5.6],[HOUSE.x0,5.6]],TOP);
-    for(const s of both)rail([[HOUSE.x1,s*5.4],[14,s*4.75],[16.3,s*3.9]],RAIL,.75);
+    rail([[HOUSE.x0,-5.6],[-12,-5.6],[-19.7,-5.15],[-19.7,5.15],[-12,5.6],[HOUSE.x0,5.6]],TOP+.1);
+    for(const s of both)rail([[14.6,s*4.4],[16.3,s*3.75]],RAIL,.6);
     rail([[HOUSE.x0,-HOUSE.half],[1.1,-HOUSE.half]],HOUSE.top);rail([[1.1,HOUSE.half],[HOUSE.x0,HOUSE.half],[HOUSE.x0,-HOUSE.half]],HOUSE.top);
     rail(wing(.1,.2).concat([wing(.1,.2)[0]]),roof+.32,.9);
     // Stairs up from the aft deck, life rafts and benches.
     for(const s of both){
-      for(let k=0;k<9;k++)kit.box(-8+k*.27,TOP+.14+k*.27,s*3.9,.3,.06,1.0,GREY);
-      metal.tube([[-8,TOP+1.1,s*4.42],[-5.7,HOUSE.top+1.0,s*4.42]],.035,WHITE,4);
+      for(let k=0;k<12;k++)kit.box(-8.6+k*.25,TOP+.14+k*.265,s*3.9,.3,.06,1.0,GREY);
+      metal.tube([[-8.6,TOP+1.1,s*4.42],[-5.7,HOUSE.top+1.0,s*4.42]],.035,WHITE,4);
       for(const x of [-9.6,-8.4])kit.place(new T.CapsuleGeometry(.36,.55,4,12),WHITE,x,TOP+.75,s*4.95,0,0,Math.PI/2);
       for(const x of [-16.5,-13.5,-10.5])kit.box(x,TOP+.45,s*1.2,1.8,.1,.45,'#8d6b45');
     }
-    // Two exhaust casings aft: a blue box with a grey grille and two pipes.
+    // Two exhaust casings aft: a blue box with louvres and a door, on top an
+    // open white grating, and two tall pipes with black mouths.
     global.SailingBoatDetails.mark('motor',[kit,metal],()=>{
       for(const s of both){
-        const z=s*4.25,ring=(x0,x1)=>[[x0,z-.8],[x1,z-.8],[x1,z+.8],[x0,z+.8]];
-        house(kit,ring(-17.2,-11.2),ring(-17.2,-13.4),TOP,6.9,BLUE,GREY);
-        for(let k=0;k<5;k++)kit.box(-15.6,7.02+k*.17,z,2.9-k*.12,.06,1.5,GREY);
-        for(const x of [-16.9,-14.3])metal.rod([x,6.9,z],[x,7.85,z],.05,GREY,4);
-        for(const d of [-.3,.3]){metal.rod([-15.4,7.6,z+d],[-15.4,9.1,z+d],.13,'#c9d0d2',10);metal.rod([-15.4,9.05,z+d],[-15.75,9.4,z+d],.14,'#3a4043',10);}
+        const z=s*4.25,ring=(x0,x1,w=.8)=>[[x0,z-w],[x1,z-w],[x1,z+w],[x0,z+w]],deck=TOP,lid=8.8,cage=10.0;
+        house(kit,ring(-17.2,-11.6),ring(-17.2,-13.4),deck,lid,BLUE,GREY);
+        house(kit,ring(-17.28,-11.5,.86),ring(-17.28,-11.62,.86),deck,deck+.28,WHITE);
+        house(kit,ring(-17.22,-13.36,.84),ring(-17.22,-13.36,.84),lid-.12,lid+.02,WHITE);
+        // Louvres on the outer side and aft, and a door with its handle.
+        for(const d of [-1,1]){kit.box(-15.9,deck+1.45,z+d*.81,1.5,1.3,.03,GREY);for(let k=0;k<7;k++)kit.box(-15.9,deck+.9+k*.18,z+d*.84,1.38,.05,.03,'#5d686d');}
+        kit.box(-17.23,deck+1.6,z,.04,1.6,1.0,GREY);for(let k=0;k<8;k++)kit.box(-17.26,deck+.95+k*.18,z,.03,.05,.9,'#5d686d');
+        kit.box(-14.2,deck+.98,z+s*.82,.7,1.75,.03,WHITE);kit.box(-13.95,deck+1.0,z+s*.86,.06,.18,.05,BLACK);
+        // The grating: posts, a frame and slats all round, a little open.
+        const g=[-16.95,-13.65];
+        for(const x of [g[0],(g[0]+g[1])/2,g[1]])for(const d of [-.72,.72])metal.rod([x,lid,z+d],[x,cage,z+d],.04,WHITE,5);
+        for(let k=1;k<=6;k++){const y=lid+k*(cage-lid)/6;metal.tube([[g[0],y,z-.72],[g[1],y,z-.72],[g[1],y,z+.72],[g[0],y,z+.72],[g[0],y,z-.72]],.03,WHITE,4);}
+        for(let k=0;k<6;k++)metal.rod([g[0]+k*.66,cage,z-.72],[g[0]+k*.66,cage,z+.72],.03,WHITE,4);
+        // Two pipes up through it, clamped together and bent aft at the top.
+        for(const d of [-.28,.28]){metal.rod([-15.3,lid,z+d],[-15.3,11.3,z+d],.15,'#b9c1c4',12);metal.rod([-15.3,11.2,z+d],[-15.3,11.55,z+d],.17,'#2c3235',12);metal.rod([-15.3,11.5,z+d],[-15.72,11.85,z+d],.16,'#1d2225',12);
+          for(const y of [9.3,10.6])metal.place(new T.TorusGeometry(.17,.028,6,16),STEEL,-15.3,y,z+d,Math.PI/2);}
+        metal.box(-15.3,10.6,z,.1,.08,.56,STEEL);
+        // A ladder up the forward face and a mushroom vent beside it.
+        for(const d of [-.22,.22])metal.rod([-11.6,deck,z+d],[-13.35,lid,z+d],.03,WHITE,4);
+        for(let k=1;k<9;k++){const t=k/9;metal.rod([mix(-11.6,-13.35,t),mix(deck,lid,t),z-.22],[mix(-11.6,-13.35,t),mix(deck,lid,t),z+.22],.022,WHITE,4);}
+        for(const x of [-18.3,-10.9]){kit.drum(x,deck+.28,z,.12,.56,WHITE);kit.ball(x,deck+.6,z,.24,.12,.24,WHITE,10);}
       }
     });
     // Mast: two legs with cross bars, a yard, the radar and two stays.
     const M=5.2,up=roof+.32;
+    // The radar on its own white post, forward and to port.
+    metal.rod([8.1,up,-2.9],[8.1,up+1.25,-2.9],.09,WHITE,8);for(const d of [-.35,.35])metal.rod([8.1+d,up,-2.9],[8.1,up+.9,-2.9],.04,WHITE,5);
+    kit.drum(8.1,up+1.32,-2.9,.16,.14,WHITE);kit.box(8.1,up+1.48,-2.9,.2,.13,2.1,BLUE);
     for(const s of both){metal.rod([M,up,s*.35],[M,up+4.4,s*.1],.07,WHITE,6);metal.rod([M,up+3.6,0],[M+3.6,up,s*3.2],.015,GREY,3);}
     for(let k=1;k<8;k++)metal.box(M,up+k*.52,0,.06,.05,.62-k*.05,WHITE);
     metal.rod([M,up+3.6,-1.4],[M,up+3.6,1.4],.05,WHITE,6);metal.rod([M,up+4.4,0],[M,up+5.3,0],.03,WHITE,5);
@@ -167,10 +200,10 @@
     };
     const hull=(x,y)=>{let a=STERN,b=BOW;for(let i=0;i<20;i++){const c=(a+b)/2;if(along(c,y)<x)a=c;else b=c;}return halfAt((a+b)/2,y);};
     for(const side of [-1,1]){
-      decal(side,-14.4,-1.6,3.03,4.07,[0,0,2048,192],hull);
-      decal(side,8.4,12.9,3.2,3.9,[20,200,1004,376],hull);
-      decal(side,-19.5,-17.0,3.1,3.6,[1076,230,1724,346],hull);
-      decal(side,-16.3,-14.9,4.75,6.45,[1810,190,2048,512],()=>5.06);
+      decal(side,-14.4,-1.6,4.72,5.88,[0,0,2048,192],hull);
+      decal(side,8.4,12.9,4.9,5.7,[20,200,1004,376],hull);
+      decal(side,-19.5,-17.0,4.7,5.2,[1076,230,1724,346],hull);
+      decal(side,-14.9,-13.7,7.25,8.65,[1810,190,2048,512],()=>5.06);
     }
     const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(position,3));g.setAttribute('uv',new T.Float32BufferAttribute(uv,2));g.setIndex(index);
     const mesh=scene.mesh(g,new T.MeshBasicMaterial({map,transparent:true,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-4}),scene.hull);mesh.name='faaborg-name';
@@ -178,14 +211,14 @@
 
   // The visor: the upper bow with a striped underside, hung at its aft top edge.
   function visor(scene,material){
-    const T=scene.T,kit=new global.SailingBoatDetails.Kit(T),heights=[1.5,2.9,TOP,RAIL];
+    const T=scene.T,kit=new global.SailingBoatDetails.Kit(T),heights=[1.5,2.9,4.4,TOP,RAIL];
     shell(kit,HINGE,BOW,heights,10);
     for(let j=1;j<heights.length;j++){const u=heights[j-1],v=heights[j],p=(y,s)=>[along(BOW,y),y,s*halfAt(BOW,y)];kit.quad(p(u,-1),p(u,1),p(v,1),p(v,-1),paint((u+v)/2));}
     floor(kit,HINGE,BOW,RAIL,WHITE,8);
     for(let i=0;i<5;i++){const a=mix(HINGE,BOW,i/5),b=mix(HINGE,BOW,(i+1)/5);floor(kit,a,b,1.52,i%2?WHITE:BLUE,1,.02);}
     const group=new T.Group(),mesh=kit.build(material);mesh.position.set(-HINGE,-RAIL,0);group.position.set(HINGE,RAIL,0);group.add(mesh);group.name='faaborg-visor';scene.hull.add(group);
     // The two arms that lift it.
-    for(const z of [-2.6,2.6]){const arm=new global.SailingBoatDetails.Kit(T);arm.box(1.1,-.28,z,2.2,.28,.22,WHITE);group.add(arm.build(material));}
+    for(const z of [-2.4,2.4]){const arm=new global.SailingBoatDetails.Kit(T);arm.box(1.1,-.28,z,2.2,.28,.22,WHITE);group.add(arm.build(material));}
     return group;
   }
   // A small family car, 4.2 m, nose towards +x. White parts take the paint.
@@ -218,25 +251,39 @@
     base.dispose();
     for(let i=0;i<CARS;i++)cars.setColorAt(i,new T.Color('#fff'));
     const lamp=(x,y,z,color)=>{const mesh=scene.mesh(new T.SphereGeometry(.14,8,6),new T.MeshBasicMaterial({color}),scene.hull);mesh.position.set(x,y,z);mesh.visible=false;return mesh;};
-    const lamps=[lamp(9.6,11.5,4.2,'#3dff8b'),lamp(9.6,11.5,-4.2,'#ff4030'),lamp(5.2,15.4,0,'#fffbe0'),lamp(-19.8,5.4,2,'#fffbe0')];
+    const lamps=[lamp(8.6,BRIDGE.head+.45,BRIDGE.half+.4,'#3dff8b'),lamp(8.6,BRIDGE.head+.45,-BRIDGE.half-.4,'#ff4030'),lamp(5.2,18.3,0,'#fffbe0'),lamp(-19.8,7.5,2,'#fffbe0')];
     const beam=scene.mesh(new T.ConeGeometry(5,60,20,1,true),new T.MeshBasicMaterial({color:'#fff6d0',transparent:true,opacity:.07,depthWrite:false,side:T.DoubleSide,blending:T.AdditiveBlending}),scene.hull);
-    beam.rotation.z=Math.PI/2-.14;beam.position.set(39,7.6,0);beam.visible=false;
+    beam.rotation.z=Math.PI/2-.14;beam.position.set(39,9.4,0);beam.visible=false;
     // The skipper's eyes, for the camera in the wheelhouse.
     const head=new T.Object3D();head.position.set(7.2,BRIDGE.floor+1.85,0);head.rotation.y=Math.PI/2;scene.hull.add(head);scene.helmPerson={head,cap:new T.Object3D(),brim:new T.Object3D(),glasses:new T.Object3D()};
     const f={lit:{ramp:[ramp,port]},ramp,flap,port,cars,folk,lamps,beam,
       detach:()=>{for(const mesh of [cars,...folk]){scene.scene.remove(mesh);mesh.geometry.dispose();mesh.dispose();}painted.dispose();cloth.dispose();},
-      grips:()=>grips(f),frame:(s,mode,fit)=>frame(scene,s,mode,fit)};
+      grips:()=>grips(f),frame:(s,mode,fit)=>frame(scene,s,mode,fit),
+      // 0 is inside the wheelhouse, -1 the port wing and 1 the starboard wing.
+      wing:0,walk:()=>f.wing=f.wing===0?-1:f.wing<0?1:0,
+      wingName:()=>f.wing<0?'Bagbords brovinge':f.wing>0?'Styrbords brovinge':null,
+      wingView:(camera,s)=>wingView(scene,camera,s)};
     scene.ferry=f;scene.boatRoot.userData.ferry=f;
+  }
+  // Out on the end of a bridge wing, looking aft and down along her side, as
+  // she is seen when she is laid alongside.
+  function wingView(scene,camera,s){
+    const side=scene.ferry.wing;if(!side)return false;
+    const at=(x,y,z)=>scene.hull.localToWorld(scene.V(x,y,z));
+    camera.position.copy(at(WING.x,BRIDGE.floor+1.75,side*WING.z));
+    camera.up.copy(scene.V(0,1,0));camera.lookAt(at(WING.x-13,3.2,side*(WING.z-.9)));
+    if(camera.fov!==68){camera.fov=68;camera.updateProjectionMatrix();}
+    return true;
   }
   function grips(f){
     const list=[],add=(part,a,b,r)=>list.push({part,a,b,r});
-    add('ramp',[19,3,-1.6],[19,3,1.6],1.4);
-    add('bridge',[7,10,-3],[7,10,3],1.4);
-    add('searchlight',[9,12,0],[9.3,12.2,0],.5);add('horn',[5.5,12.2,.3],[6,12.2,.3],.5);
+    add('ramp',[19,3.5,-1.6],[19,3.5,1.6],1.4);
+    add('bridge',[7,11.6,-3],[7,11.6,3],1.4);
+    add('searchlight',[9,13.3,0],[9.3,13.6,0],.5);add('horn',[5.5,13.9,.3],[6,13.9,.3],.5);
     for(const lamp of f.lamps){const {x,y,z}=lamp.position;add('lights',[x,y-.1,z],[x,y+.1,z],.4);}
-    add('motor',[-15.4,6,-4.2],[-15.4,9,-4.2],1);add('motor',[-15.4,6,4.2],[-15.4,9,4.2],1);
+    add('motor',[-15.3,7.5,-4.2],[-15.3,11.2,-4.2],1);add('motor',[-15.3,7.5,4.2],[-15.3,11.2,4.2],1);
     add('thruster',[13.5,-.6,-3],[13.5,-.6,3],1);
-    add('moor',[13,4.3,-5],[13,4.3,5],.6);
+    add('moor',[13,6.4,-5],[13,6.4,5],.6);
     return list;
   }
   // Her own views: from above, the port from the bow quarter and from the side.
@@ -246,8 +293,8 @@
     const V=(x,y,z)=>scene.V(x,y,z),f=V(Math.cos(s.theta),0,-Math.sin(s.theta)),r=V(Math.sin(s.theta),0,Math.cos(s.theta)),base=V(s.x,s.heave||0,-s.y);
     const at=(x,y,z)=>base.clone().addScaledVector(f,x).addScaledVector(r,z).add(V(0,y,0));
     if(mode===1)return {pos:at(-22*fit,95*fit,12),target:at(4,0,0)};
-    if(mode===2)return {pos:at(36,11*fit,-17*fit),target:at(15,2.2,0),fov:52};
-    return {pos:at(0,11*fit,66*fit),target:at(0,4,0)};
+    if(mode===2)return {pos:at(38,13*fit,-19*fit),target:at(15,3.6,0),fov:52};
+    return {pos:at(0,13*fit,70*fit),target:at(0,5.6,0)};
   }
 
   // ---- Cars and people -------------------------------------------------------

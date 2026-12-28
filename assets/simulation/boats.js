@@ -377,7 +377,11 @@
   // and the shape of the hull are estimates; see ferry-azimuth.js.
   faaborg3:make('faaborg3','Faaborg III','Lyøfærgen med bildæk, stor stævnport og to drejelige skruer.',{
    shortName:'Faaborg III',kind:'motor',carFerry:true,azimuth:true,length:39.9,referenceWaterline:37,beam:11.5,hullDepth:3.31,deckY:1.5,rocker:.45,chinePower:5,
-   // Single-ended: a square stern, and a blunt bow under the port. The stem is
+   // The bulb under her bow lengthens the waterline she makes waves with and
+    // damps her pitching (the lower hullWaveDrag and higher pitchDamping
+    // below), but drags when she creeps, and more so astern.
+    bulb:{creep:90,astern:160,from:1.5,to:3.5,point:{x:18,y:-.9,z:0}},
+    // Single-ended: a square stern, and a blunt bow under the port. The stem is
    // raked, so the hull in the water ends well aft of the tip on deck.
    shape:[[-.5,.92],[-.42,.97],[-.25,1],[.2,1],[.26,.82],[.316,.57],[.363,.43],[.394,.33],[.431,.16]],
    strake:[[-19.95,5.3],[-16,5.65],[-10,5.75],[8,5.7],[10,5.2],[12,4.4],[14,3.5],[16,2.6],[18.1,1.2]],
@@ -389,8 +393,8 @@
    daggerArea:6,daggerDepth:2.5,daggerCPY:-1.9,daggerChord:7,daggerX:-6,keelDownwash:0,rudderArea:.01,rudderDepth:2,rudderChord:.1,rudderX:-17,
    foilLiftSlope:2.6,foilInducedCD:.20,foilProfileCD:.012,
    helmGain:.3,yawInertia:52000000,rollInertia:7500000,pitchInertia:50000000,boomInertia:20,boomDamping:60,
-   hullLinearDrag:900,hullQuadraticDrag:380,hullWaveDrag:40,hullWaveHeelDrag:0,hullLateralLinear:16000,hullCrossflowCD:.6,
-   yawLinearDamping:600000,yawQuadraticDamping:6000000,rollDamping:12000000,pitchDamping:60000000,
+   hullLinearDrag:900,hullQuadraticDrag:380,hullWaveDrag:33,hullWaveHeelDrag:0,hullLateralLinear:16000,hullCrossflowCD:.6,
+   yawLinearDamping:600000,yawQuadraticDamping:6000000,rollDamping:12000000,pitchDamping:72000000,
    boomMin:0,boomMax:1*D,sheetRate:.3,rudderMax:45*D,rudderRate:14*D,rudderCenterRate:18*D,
    cockpitMinX:-18,cockpitMaxX:14,cockpitHalfWidth:5.2,cockpitFloorY:1.5,cockpitRadius:.15,crewX:6,crewFloatVolume:.08,
    hydroNx:16,hydroNz:8,hydroNy:6,mastFloatVolume:.02,rigDragLinear:200,rigDragQuadratic:150,rigRollDamping:200000,rigPitchDamping:400000,rigYawDamping:150000,capsizeAngle:104*D,
@@ -398,7 +402,7 @@
    // two thrusters, bowPosition the middle of the two tunnels.
    propulsion:{revs:5.2,diameter:1.5,kt0:.45,kt1:.28,wake:.15,astern:1,idle:.25,slipOrder:.2,slipShaft:.1,clutchSeconds:2,spoolSeconds:8,reverseSeconds:6,walkAstern:0,walkAhead:0,idleDrag:700,sternDrag:0,
     position:{x:-16,y:-1.8,z:0},pods:[{x:-16,y:-1.8,z:-3},{x:-16,y:-1.8,z:3}],swing:20*D,bowThrust:24000,bowPosition:{x:13.5,y:-1.2,z:0}},
-   windage:{front:70,side:200,point:{x:0,y:3.5,z:0}},loadPoints:{passengers:{x:-1,y:4.5,z:0},car:{x:-1,y:2.2,z:0}},rampHinge:{x:18,y:1.5},
+   windage:{front:85,side:240,point:{x:0,y:4.5,z:0}},loadPoints:{passengers:{x:-1,y:6.8,z:0},car:{x:-1,y:2.2,z:0}},rampHinge:{x:18,y:1.5},
    service:{passengers:147,cars:17,carSeconds:6,boardSeconds:.12},
    // She lies bow to the quay at the ramp Lillebjørn uses, only further out.
    // Avernakø and Lyø come into the route when the chart gets a berth there.

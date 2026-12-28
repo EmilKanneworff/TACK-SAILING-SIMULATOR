@@ -829,7 +829,7 @@ body:not(.craft-mode) .craft-help,.craft-mode #help .modal>:not(.close,.craft-he
   <details><summary>Vejr &amp; synlige detaljer</summary><p>De seks vejrtyper er valgte spilindstillinger. Justér grundvinden fra 0 til 12 m/s; de lokale vindpust kan komme højere op. Vindretning, pust, bølger, regn, skyer og dis kan indstilles hver for sig. Sejlkræfterne følger den faktiske relative vind, uden en særskilt fartbonus for vejrtypen.</p><p>Regn, tåge, skyer, sollys og vandfarver ændres gradvist gennem samme simulationstilstand. Havet følger langsommere efter vind og bølgeniveau. Regnen hælder med vinden, og dråber danner krusninger. Regn og tåge ændrer udsyn og lyd; de tilfører ikke vandvægt eller ændrer skrogfriktion.</p><p>Riggen har blokke, klamper, mastekrave og sejløjer. Sejldug og dæk er tekstureret i kode. Kyst, fyrtårn, mole, strand, klipper og skov er faste verdenskoordinater, fælles for alle fire både. Samme terræn styrer den synlige kyst og havbunden. Grundstødning giver eftergivelige kontaktkræfter og friktion; der er ingen skadesmodel. Fine vindspor driver med den lokale sande vind. Mørke krusningsfelter bruger samme vindpust som sejlkræfterne. Brug C til at skifte mellem følge-, oversigts-, cockpit- og sidekamera.</p></details>
   <details><summary>Koefficientkurver &amp; kontrolscenarier</summary><canvas id="coefficients" width="900" height="350"></canvas><p id="coefficientCaption">Kurverne viser modellens valgte CL og CD.</p><p>Debug åbnes med tasten <b>´ / `</b> eller knappen herunder.</p><button class="text-button" id="debugButton">Åbn debugvisning</button><button class="text-button" id="detailsTests">Kør matematiske selvtests</button><div id="detailsTestResults" class="test-results" hidden=""></div><p class="about-test" id="verifiedTests">Teststatus vises efter indbygget selvtest.</p></details>
   <details><summary>Kilder &amp; teknik</summary><p><a href="https://www.cal-sailing.org/images/official_files/Dinghy17.pdf" target="_blank" rel="noopener">Cal Sailing Club · aflastning ved opretning</a> · <a href="https://www.fossen.biz/html/marineCraftModel.html" target="_blank" rel="noopener">Fossen · marine bevægelsesmodeller</a> · <a href="https://gafferongames.com/post/fix_your_timestep/" target="_blank" rel="noopener">Fix Your Timestep · fast fysikstep</a> · <a href="https://www.cupinfo.com/downloads/ac72-class-rule-1p1-a14-052413.pdf" target="_blank" rel="noopener">AC72 Class Rule v1.1 · mål og vingesejl</a> · <a href="https://catalogs.marinersmuseum.org/object/CL30467" target="_blank" rel="noopener">Mariners’ Museum · Oracle Team USA 17, 2013</a> · <a href="https://www.americascup.com/files/m5498_AC75-Class-Rule-v20.pdf" target="_blank" rel="noopener">AC75 Class Rule v2.0 · proportioner og masse</a> · <a href="https://www.americascup.com/news/4409_INSIDE-THE-AC75-THE-LATEST-TRENDS-IN-FOIL-DESIGN" target="_blank" rel="noopener">America’s Cup · foils, flapper og ventilation</a> · <a href="https://www.laserinternational.org/wp-content/uploads/2023/05/ILCA_HANDBOOK_2023.pdf" target="_blank" rel="noopener">ILCA-håndbog 2023, side 13</a> · <a href="https://www.rya.org.uk/training/do-you-know-your-points-of-sail/" target="_blank" rel="noopener">RYA: sejlretninger</a> · <a href="https://www.northsails.com/en-us/blogs/north-sails-blog/upwind-sail-power-by-bill-gladstone" target="_blank" rel="noopener">North Sails: sejlkræfter</a> · <a href="https://www.northsails.com/en-us/blogs/north-sails-blog/puff-response-upwind-northu-bill-gladstone" target="_blank" rel="noopener">North Sails: vindpust</a> · <a href="https://www1.grc.nasa.gov/beginners-guide-to-aeronautics/lift-equation/" target="_blank" rel="noopener">NASA: lift</a> · <a href="https://www1.grc.nasa.gov/beginners-guide-to-aeronautics/drag-equation/" target="_blank" rel="noopener">NASA: drag</a>.</p><p>Alle former, materialer og teksturer er skabt i kode. Lyden bygger på egne beregninger og frie optagelser; ophav står i indstillingerne under Om spillet. Three.js 0.160.1 (MIT) er indlejret i filen. Ingen netværkskald, konto, server eller installation. Kræver en browser med WebGL. Rekorder gemmes lokalt, når browseren tillader det. Licens og komplet modeldokumentation findes i filens kildekode.</p></details>
-<p>Let styrer besætningens vægt. Ror og skøde følger spillerens input på begge niveauer.</p></div></section>
+<p>Let styrer besætningens vægt. Ror og skøde følger spillerens input på begge niveauer.</p><p><b>Faaborg III</b> På broen går <b>U</b> ud på bagbords brovinge, igen til styrbords og igen ind i styrehuset. C skifter kamera.</p></div></section>
 <section class="modal-layer" id="guestsPanel" role="dialog" aria-labelledby="guestsTitle" aria-modal="true" hidden>
   <div class="modal guests-picker">
     <button type="button" class="close" data-close="guestsPanel" aria-label="Luk besætning">×</button>
@@ -6056,6 +6056,7 @@ class SailingScene {
     return view;
   }
   updateFirstPersonCamera(s,env){
+    if(this.ferry?.wingView?.(this.camera,s)){this.cameraMode=FIRST_PERSON_CAMERA;this.sky.position.copy(this.boatRoot.position);return;}
     const {camera,hull}=this, {head}=(this.helmPerson||this.person);
     // The face looks down its local +Z axis. Use its animated eye position, including ducking.
     const eye=head.localToWorld(this.V(0,.025,.106));
@@ -6602,7 +6603,9 @@ function resetGearControls(order={}){for(const key of Object.keys(gearCommand))d
 const emptyRigCommand=()=>({reef:0,headsail:0,mainDown:false,jibDown:false});
 let trimSail='main',nextTrimSail=null,rigCommand=emptyRigCommand(),lastNetworkCorrection=null;
 const keys=new Set(),pendingTaps=new Set();
-const cameraName=()=>lookBack&&canLookBack()?'Bagud':bridge?.cameraName(cameraMode)||CAMERAS[cameraMode];
+const cameraName=()=>lookBack&&canLookBack()?'Bagud':cameraMode===globalThis.SailingSettings.FIRST_PERSON_CAMERA&&world?.ferry?.wingName?.()||bridge?.cameraName(cameraMode)||CAMERAS[cameraMode];
+// U walks from the wheelhouse out on a bridge wing: port, starboard, in again.
+function walkWing(){if(!world?.ferry?.walk)return;const eyes=globalThis.SailingSettings.FIRST_PERSON_CAMERA;if(cameraMode!==eyes){cameraMode=eyes;world.ferry.wing=0;personal.camera=cameraMode;savePreferences();}world.ferry.walk();world.cameraMode=-1;lastRenderAt=0;updateUI();}
 // K looks aft from the helm of a motor boat, at the wake and the tube she tows.
 let lookBack=false;const canLookBack=()=>!!(world&&globalThis.TackCraftCamera?.canLookBack(world));
 function toggleLookBack(){lookBack=!lookBack;if(world)world.cameraMode=-1;lastRenderAt=0;updateUI();}
@@ -7183,7 +7186,7 @@ function recover(){
   // Kept as a compatible internal entry point; recovery needs no click.
   synchronizeRecovery(performance.now());
 }
-function switchCamera(){if(lookBack){lookBack=false;if(world)world.cameraMode=-1;}cameraMode=(cameraMode+1)%CAMERAS.length;lastRenderAt=0;personal.camera=cameraMode;savePreferences();updateUI();}
+function switchCamera(){if(world?.ferry?.walk)world.ferry.wing=0;if(lookBack){lookBack=false;if(world)world.cameraMode=-1;}cameraMode=(cameraMode+1)%CAMERAS.length;lastRenderAt=0;personal.camera=cameraMode;savePreferences();updateUI();}
 function openSettings(view,opener){
   const personal=view==='personal';
   const switching=!$('settings').hidden&&$('weatherControls').hidden!==personal;
@@ -7760,6 +7763,7 @@ function bind(){
     if(started&&!e.metaKey&&!e.ctrlKey&&!e.altKey&&launch.key(e.code,e.repeat)){e.preventDefault();return;}
     if(started&&!launch.on&&!e.repeat&&!e.metaKey&&!e.ctrlKey&&!e.altKey&&!(paused&&e.code==='Space')&&(bridge.key(e.code)||engineLever.key(e.code))){e.preventDefault();audio.start();return;}
     if(started&&!launch.on&&!e.metaKey&&!e.ctrlKey&&!e.altKey&&gear.key(e)){e.preventDefault();return;}
+    if(started&&e.code==='KeyU'&&!launch.on&&!e.metaKey&&!e.ctrlKey&&!e.altKey&&world?.ferry?.walk){e.preventDefault();if(!e.repeat)walkWing();return;}
     if(started&&e.code==='KeyK'&&!launch.on&&!e.metaKey&&!e.ctrlKey&&!e.altKey&&canLookBack()){e.preventDefault();if(!e.repeat)toggleLookBack();return;}
     if(!controlKeys.has(e.code)&&e.code!=='Escape')return;
     e.preventDefault();if(e.repeat)return;

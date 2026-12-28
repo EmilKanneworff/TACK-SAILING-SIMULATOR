@@ -62,6 +62,10 @@ function forces(s,c,a,wind,P,env){
   add(at,thrust*cos,thrust*sin);
  });
  m.thrust=total*(Math.cos(m.pods[0].angle)<0?-1:1);m.wash=0;
+ // The bulb's own drag: felt creeping ahead, gone at service speed, and
+ // larger going astern, where the water meets its blunt back.
+ const b=c.bulb;
+ if(b){const t=clamp((Math.abs(u)-b.from)/(b.to-b.from),0,1),k=u<0?b.astern:b.creep*(1-t*t*(3-2*t));add(b.point,-k*u*Math.abs(u),0);}
  // ferry.js knows of one car; the rest of the deck load is added here.
  const more=Math.max(0,(m.cars||0)-(m.car?1:0));
  if(more)add(c.loadPoints.car,0,0,-more*F.CAR*c.gravity);
