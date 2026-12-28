@@ -21,16 +21,16 @@ const layers=files.map(f=>JSON.parse(fs.readFileSync(f,'utf8')).elements);
 // its place in the game: `at`, where it lies on the island. `spread` draws the
 // houses closer together where the island is too small for the true layout, and
 // `room` is how near the water a corner may be.
-const VILLAGES=[{id:'lyo-by',x:-5445,y:-5480,radius:300,at:[-1380,-1444]},{id:'avernako-by',x:1075,y:-6633,radius:300,at:[208,-1756]},{id:'bjorno-by',x:685,y:-3044,radius:300,at:[180,-830],room:3}];
+const VILLAGES=[{id:'lyo-by',kind:'island',x:-5445,y:-5480,radius:300,at:[-1380,-1444]},{id:'avernako-by',kind:'island',x:1075,y:-6633,radius:300,at:[208,-1756]},{id:'bjorno-by',kind:'island',x:685,y:-3044,radius:300,at:[180,-830],room:3}];
 // Beyond the island villages the fourth file holds the buildings of the whole
 // map and the fifth Svendborgvej. A road is followed house by house where each
 // one is mapped, so it keeps to the coast and the roads of the quarter map.
 const road=layers[4]?.map(e=>e.geometry.map(metric))||[];
 const lineDistance=([x,y],line)=>{let best=Infinity;for(let i=1;i<line.length;i++){const [a,b]=line[i-1],[u,v]=line[i],dx=u-a,dy=v-b,t=Math.max(0,Math.min(1,((x-a)*dx+(y-b)*dy)/(dx*dx+dy*dy||1)));best=Math.min(best,Math.hypot(x-a-t*dx,y-b-t*dy));}return best;};
-const AREAS=[{id:'svendborgvej',mapped:true,room:6,select:([x,y])=>x>500&&x<5500&&road.some(line=>lineDistance([x,y],line)<150)},
- {id:'dyreborg-by',x:-1851,y:-2558,radius:450,room:5},{id:'ny-dyreborg-by',x:-2038,y:-2060,radius:400,room:5},
- {id:'nab-by',x:5339,y:-3873,radius:450,room:5},{id:'fjaellebroen-by',x:9056,y:-3563,radius:450,room:5},{id:'strandhuse-by',x:9622,y:-4161,radius:400,room:5},
- {id:'horne-by',x:-4647,y:1764,radius:250,room:5},{id:'horne-sommerland',x:-7214,y:-38,radius:350,room:5},{id:'boejden-by',x:-8300,y:1237,radius:450,room:5}];
+const AREAS=[{id:'svendborgvej',kind:'suburb',mapped:true,room:14,apart:1.05,select:([x,y])=>x>500&&x<5500&&road.some(line=>lineDistance([x,y],line)<150)},
+ {id:'dyreborg-by',x:-1851,y:-2558,radius:450,room:10},{id:'ny-dyreborg-by',x:-2038,y:-2060,radius:400,room:10},
+ {id:'nab-by',x:5339,y:-3873,radius:450,room:10},{id:'fjaellebroen-by',x:9056,y:-3563,radius:450,room:10},{id:'strandhuse-by',x:9622,y:-4161,radius:400,room:10},
+ {id:'horne-by',kind:'island',x:-4647,y:1764,radius:250,room:10},{id:'horne-sommerland',kind:'summer',x:-7214,y:-38,radius:350,room:10},{id:'boejden-by',x:-8300,y:1237,radius:450,room:10}];
 // The streets the game draws: nothing is built across them.
 const pairs=flat=>Array.from({length:(flat.length-1)/2},(_,k)=>[flat[1+2*k],flat[2+2*k]]);
 const streets=[...map.roads.map(r=>({line:r.points.map(p=>[p.x,p.y]),half:3})),...scope.SeaChart.ports.flatMap(p=>(p.roads||[]).map(r=>({line:pairs(r),half:r[0]/2})))];
@@ -39,6 +39,36 @@ const overlaps=(boxes,others,share)=>boxes.some(a=>others.some(b=>Math.hypot(a[0
 // What stands already, in the game.
 const drawn=scope.SeaChart.ports.flatMap(p=>[...p.buildings||[],...p.town||[]].flatMap(boxOf));
 const towns=[],used=new Set(charted);
+// Appearance is mapped only here and there. Otherwise it follows what drone
+// films and photographs show of each sort of place: white and yellow houses
+// with red or black tiles in the old villages, low dark wooden summer houses,
+// long farm buildings under grey fibre cement, and dark sheds.
+const pick=(n,list)=>list.find(([limit])=>n<limit)[1];
+const MAPPED_ROOF={thatch:4,reed:4,slate:1,roof_tiles:0,tar_paper:5,metal:5,eternit:3,asbestos:3};
+const tone=colour=>{const m=/^#?([0-9a-f]{6})$/i.exec(colour||'');if(!m)return {red:0,black:6,grey:3}[colour];
+ const [r,g,b]=[0,2,4].map(k=>parseInt(m[1].slice(k,k+2),16));return r>g*1.25?0:r<85?6:3;};
+function look(e,w,kind='village'){
+ const t=e.tags,n=hash(e.id%9973),m=hash(e.id%7919),levels=Number(t['building:levels'])||0;
+ const summer=kind==='summer'||t.building==='allotment_house';
+ const shed=['shed','garage','carport','hut'].includes(t.building)||w.area<55;
+ const farm=['barn','farm_auxiliary','stable','cowshed'].includes(t.building)||w.area>(kind==='suburb'?600:260);
+ let wall,roof,eaves=levels?levels*2.8+.2:n<.6?2.7:3.2;
+ if(summer){eaves=shed?2:2.3;wall=pick(n,[[.4,8],[.7,5],[.86,6],[1,2]]);roof=pick(m,[[.6,5],[.85,3],[1,6]]);}
+ else if(shed){eaves=2.2;wall=pick(n,[[.35,8],[.6,5],[.8,6],[1,2]]);roof=m<.6?5:3;}
+ else if(farm){eaves=3.2;wall=pick(n,[[.4,4],[.7,2],[.85,5],[1,0]]);roof=pick(m,[[.65,3],[.85,0],[1,6]]);}
+ else if(kind==='suburb'){wall=pick(n,[[.35,4],[.6,0],[.9,2],[1,5]]);roof=pick(m,[[.5,0],[.8,6],[1,3]]);}
+ else{
+  wall=pick(n,[[.45,2],[.65,0],[.73,1],[.88,4],[1,5]]);
+  roof=pick(m,[[.55,0],[.77,6],[.93,3],[1,kind==='island'?4:0]]);
+ }
+ if(t['building:material']==='wood')wall=wall===2?2:8;
+ const mapped=MAPPED_ROOF[t['roof:material']]??tone(t['roof:colour']);
+ if(mapped!==undefined)roof=mapped;
+ if(t['roof:shape']==='flat')roof=2;
+ // Ten more for a half-hipped or hipped roof.
+ if(/hipped/.test(t['roof:shape']||'')||roof===4)roof+=10;
+ return [wall,eaves,roof];
+}
 for(const [i,village] of [...VILLAGES,...AREAS.filter(()=>layers[3])].entries()){
  const houses=[],c=village.at?{x:village.at[0],y:village.at[1]}:village.mapped?null:map.fromMetric(village.x,village.y);
  // Full size: a metre of a house is a metre in the game.
@@ -55,14 +85,9 @@ for(const [i,village] of [...VILLAGES,...AREAS.filter(()=>layers[3])].entries())
   // Ashore, with room to the water, and not through a house or a street.
   if(pts.some(p=>world.sample(...place(p)).distance>-room))continue;
   const boxes=w.out.map(([x,y,width,depth])=>[...place([x,y]),Math.hypot(width,depth)/2]);
-  if(later&&(overlaps(boxes,drawn,.6)||boxes.some(([x,y,r])=>streets.some(s=>lineDistance([x,y],s.line)<s.half+r*.7))))continue;
+  if(later&&(overlaps(boxes,drawn,village.apart??.6)||boxes.some(([x,y,r])=>streets.some(s=>lineDistance([x,y],s.line)<s.half+r*.7))))continue;
   drawn.push(...boxes);used.add(e.id);
-  const levels=Number(t['building:levels'])||0,n=hash(e.id%9973),m=hash(e.id%7919);
-  // Appearance is not mapped: white, yellow and red village houses.
-  const small=w.area<60;
-  const eaves=levels?levels*2.8+.2:small?2.3:n<.6?2.7:3.2;
-  const wall=small?(n<.5?5:7):[[.34,1],[.56,0],[.78,4],[.9,2],[1,13]].find(([limit])=>n<limit)[1];
-  const roof=t['roof:shape']==='flat'?2:small?1:m>.82?4:m>.62?1:0;
+  const [wall,eaves,roof]=look(e,w,village.kind);
   houses.push([e.id,wall,roof,Math.round(eaves*10),round(w.angle,3),...w.out.flatMap(([x,y,width,depth])=>{const [u,v]=place([x,y]);return [round(u),round(v),round(width),round(depth)];})]);
  }
  houses.sort((a,b)=>a[0]-b[0]);
