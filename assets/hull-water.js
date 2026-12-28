@@ -9,6 +9,8 @@ const MAX_WAVES=34,MAX_WINDOWS=12;
 // heavy workboat, and the share of the speed head the dead water behind such a
 // broad, deep transom gives back as it closes in: most of it.
 const HEAVY_FROM=4,HEAVY_FULL=12,HEAVY_HEAD=.8;
+// The lee furrow's depth per unit sine of heel, m (tunable).
+const FURROW=.16;
 // The crest behind a transom that is running dry stands about as high as the
 // transom was deep.
 const ROOSTER=1;
@@ -444,7 +446,7 @@ class HullWater {
       path.unshift(live={});
     }
     live.t=s.time;live.x=s.x;live.y=s.y;live.forwardX=forwardX;live.forwardY=forwardY;
-    live.speed=fx.waveSpeed;live.height=fx.waveHeight;live.planing=planing;
+    live.speed=fx.waveSpeed;live.height=fx.waveHeight;live.planing=planing;live.heel=s.heel||0;
     live.driftX=s.waterX||0;live.driftY=s.waterY||0;
   }
 
@@ -485,6 +487,18 @@ class HullWater {
       x:p.x+start*p.forwardX+offset*p.forwardY+(p.driftX+travelX)*age,
       y:p.y+start*p.forwardY-offset*p.forwardX+(p.driftY+travelY)*age});
     const drawn=model.kind!=='motor';
+    // Heeled, she presses the water down along her lee side and leaves a furrow
+    // there: where she is now, and where she was a length and two ago. The grid
+    // of the hulls' water is too coarse to hold it for a small boat.
+    if(drawn&&!actor.isCat)for(const [back,share] of [[0,1],[1.1,.7],[2.3,.45]]){
+      const p=path[0]&&this.pathAt(path,path[0].t-back*length/Math.max(.5,path[0].speed));
+      if(!p||!p.heel)continue;
+      const depth=FURROW*Math.abs(Math.sin(p.heel))*smooth(.5,2.5,p.speed)*(1-p.planing)*share;
+      if(depth<.004)continue;
+      // Starboard is the lee side when she heels that way.
+      const at=place(p,0,-length*.12,Math.sign(p.heel)*beam*.55,0,0);
+      push({...at,dirX:p.forwardX,dirY:p.forwardY,amplitude:-depth,len:length*.62,width:Math.max(.55,beam*.42),phase:0},0,0,.0001);
+    }
     for(const offset of offsets){
       // Behind a planing transom the water leaves clean, sinks into a hollow
       // and closes in a crest. Savitsky's centreline profile gives the length.

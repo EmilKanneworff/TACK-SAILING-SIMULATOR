@@ -65,6 +65,9 @@ const SHARE=.75;
  * Still hulls keep their own displacement, and so do sailing hulls and ships:
  * the measurements are of small motor boats, and the grid resolves long hulls. */
 const wakeGain=froude=>1+smooth(.4,1.1,froude)*(2+2*smooth(1.6,4.5,froude));
+// How much of her breadth's weight goes over to leeward per unit sine of heel.
+// Tunable: 2 puts nearly all of it on the lee side at 25 degrees.
+const HEEL=2;
 // What the screws drive out stays in the water and dies over some seconds.
 // Water that lies this many hull lengths from her has left her: it is a wave of
 // its own, which she meets like any other if she comes back to it.
@@ -332,7 +335,7 @@ class BoatWater{
  // Press one hull into a field: `volume` cubic metres of displaced water with
  // the shape of a hull seen from above, its weight shifted by `trim` (the
  // centre of buoyancy as a share of the length, forward positive).
- stamp(field,{x,y,theta,length,beam,volume,trim=0,offsets,transom=false,gain=1,ferry=false}){
+ stamp(field,{x,y,theta,length,beam,volume,trim=0,heel=0,offsets,transom=false,gain=1,ferry=false}){
   if(!(volume>0))return;
   const n=this.size,c=Math.cos(theta),s=Math.sin(theta),dx=this.cell;
   const hulls=offsets?.length>1?offsets:[0],wide=beam/(hulls.length>1?3:1);
@@ -341,14 +344,17 @@ class BoatWater{
   const along=Math.max(6,Math.ceil(2*halfL/(dx*.7))),across=Math.max(3,Math.ceil(2*halfB/(dx*.7)));
   const points=[];let sum=0;
   const lean=clamp(trim*5,-.8,.8);
+  // Heeled, a hull has its lee side down in the water and the weather side half
+  // out of it: the same displacement, pressed to leeward.
+  const list=clamp(HEEL*Math.sin(heel),-.95,.95);
   for(const off of hulls)for(let a=0;a<along;a++){
    // A transom stern carries its breadth and depth right to the end and lets go
    // there, which raises a deeper hollow and a bigger wave after it.
    const f=(a+.5)/along*2-1,round=f>0?1:transom?0:.45,half=halfB*Math.sqrt(Math.max(0,1-f*f*round));
    for(let b=0;b<across;b++){
-    const g=(b+.5)/across*2-1,weight=(1-f*f*(f>0?1:transom?.15:.6))*(1-g*g*.8)*(1+lean*f)*half;
+    const g=(b+.5)/across*2-1,weight=(1-f*f*(f>0?1:transom?.15:.6))*(1-g*g*.8)*(1+lean*f)*(1+list*g)*half;
     if(weight<=0)continue;
-    const px=f*halfL,py=off+g*half;
+    const px=f*halfL,py=off+g*half+list*halfB*.5;
     // Ahead is (cos, sin) and starboard (sin, -cos).
     points.push(x+px*c+py*s,y+px*s-py*c,weight);sum+=weight;
    }
@@ -591,7 +597,7 @@ class BoatWater{
  const froude=way/Math.sqrt(G*Math.cbrt(weight));
   const small=m.kind==='motor'&&weight<15?TUNE.wake*(1+(TUNE.slow-1)*smooth(.2,.5,froude)*(1-smooth(.9,1.3,froude))):1;
   const ferry=m.id==='ferry';
-  return {ferry,vx:(state.vx||0)-(state.waterX||0),vy:(state.vy||0)-(state.waterY||0),gain:ferry?FERRY_SHARE*(.5+.5*smooth(.18,.38,way/Math.sqrt(G*(m.referenceWaterline??m.length*.91)))):gain*small,tracked:m.kind!=='motor',x:state.x,y:state.y,theta:state.theta,length:m.referenceWaterline??m.length*.91,beam:m.hullBeam??m.beam,offsets:m.hullOffsets,transom:!!m.vee&&!m.sailboard,
+  return {ferry,vx:(state.vx||0)-(state.waterX||0),vy:(state.vy||0)-(state.waterY||0),gain:ferry?FERRY_SHARE*(.5+.5*smooth(.18,.38,way/Math.sqrt(G*(m.referenceWaterline??m.length*.91)))):gain*small,tracked:m.kind!=='motor',x:state.x,y:state.y,theta:state.theta,heel:m.hullOffsets?0:state.heel||0,length:m.referenceWaterline??m.length*.91,beam:m.hullBeam??m.beam,offsets:m.hullOffsets,transom:!!m.vee&&!m.sailboard,
    // What planing lift carries is not displaced, but the hull still presses the
    // water down with it: most of that weight stays on the surface, further aft.
    volume:clamp(volume+lift*weight*.7,0,weight*1.7),trim:clamp(centre/m.length-.12*lift,-.2,.2)};
