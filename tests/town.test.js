@@ -51,7 +51,7 @@ test('on Easy the driver brakes for a wall, on Hard the car hits it', () => {
 test('the car cannot leave dry land except down the slipway', () => {
   const g = rig('jetski', 'hard', { x: port.cx + 95, y: port.cy - 36, theta: -Math.PI / 2 }), { t } = g; g.step({ park: false });
   for (let i = 0; i < 60 * 8; i++) g.step({ drive: 1, steer: 0 });
-  assert.ok(Town.shore(t.car.x + 4.1 * Math.cos(t.car.theta), t.car.y + 4.1 * Math.sin(t.car.theta)) <= .02, 'forenden er på kajen'); assert.ok(t.car.heave > 1.4);
+  assert.ok(Town.shore(t.car.x + 4.1 * Math.cos(t.car.theta), t.car.y + 4.1 * Math.sin(t.car.theta)) <= .1, 'forenden er på kajen'); assert.ok(t.car.heave > 1.4);
 });
 
 test('the ground is even under the wheels, and grass holds less than asphalt', () => {

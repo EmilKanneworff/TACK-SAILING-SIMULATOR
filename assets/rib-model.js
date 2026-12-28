@@ -229,8 +229,8 @@
     const parts=[cowl.build(gloss),leg.build(paint)],propeller=screw.build(metalPaint);propeller.position.set(-.60,-1.12,0);steer.add(...parts,propeller);scene.hull.add(tilt,hinge);
     const power=global.SailingBoatDetails.badge(T,'300 hk',.40,.13);power.position.set(X-.398,.56,0);steer.add(power);
     tilt.name='rib-engine-'+(side<0?'port':'starboard');
-    // Cooling water runs from a tell-tale while the engine turns.
-    const jet=scene.mesh(new T.CylinderGeometry(.006,.012,.34,6).translate(0,-.17,0),new T.MeshBasicMaterial({color:'#eef6f6',transparent:true,opacity:.62,depthWrite:false}),steer);jet.position.set(X-.33,.16,side*.17);jet.rotation.z=-.55;jet.castShadow=false;
+    // Where cooling water leaves her; exhaust-spray.js draws it while she runs.
+    const jet=new T.Object3D();jet.position.set(X-.33,.16,side*.17);steer.add(jet);
     return {tilt,steer,propeller,jet,side,spin:side*.7};
   }
 
@@ -289,7 +289,7 @@
       const turns=rpm/60/c.propulsion.gear*(own.gear?1:0);e.spin=(e.spin+(turns*dt>.31?.31+.05*Math.sin(s.time*37+i):turns*dt)*Math.PI*2*way*(i?1:-1))%(Math.PI*2);e.propeller.rotation.x=e.spin;
       // Idle shakes the engines a little in their mounts.
       const shake=rpm>200&&rpm<1300?.0016*Math.sin(s.time*61+i*2):0;e.steer.position.y=shake;
-      e.jet.visible=rpm>200;f.levers[i].rotation.z=-(own.order??m.order??0)*.62+.12;
+      f.levers[i].rotation.z=-(own.order??m.order??0)*.62+.12;
     }
     for(const lamp of f.lamps)lamp.visible=!!m.lights;
     pose(scene,f,s,m);

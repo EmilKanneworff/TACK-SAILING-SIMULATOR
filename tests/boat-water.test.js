@@ -193,3 +193,51 @@ test('the ferry\'s race runs along a quay and not through it', () => {
   assert.equal(at(-16, 0).x, 0, 'behind the wall');
   assert.ok(at(-10, 8).y > .1 && at(-10, -8).y < -.1, `along the quay ${at(-10, 8).y} ${at(-10, -8).y}`);
 });
+
+// Full throttle and hard over, or straight on.
+function turning(id, steer, seconds) {
+  const s = boat(id, { vx: 8 * KNOT }), water = new BoatWater(), lever = sim.powerboat.leverFor(sim.profiles.get(id), 6000);
+  const go = helm => sim.stepBoat(s, { steer: helm, trim: 0, crewPose: 2, helmHold: true, difficulty: 'easy', motor: { throttle: lever } }, { ...calm, boatWater: water }, dt);
+  for (let i = 0; i < 10 / dt; i++) go(0);
+  let met = 0, roll = 0, own = 0;
+  for (let i = 0; i < seconds / dt; i++) {
+    go(steer);
+    if (i % 12) continue;
+    met = Math.max(met, Math.abs(water.sample(water.past.eta, s.x, s.y)));
+    roll = Math.max(roll, Math.abs(s.heel));
+    own = Math.max(own, water.selfShare);
+  }
+  return { met, roll: roll * 180 / Math.PI, own };
+}
+
+test('in a tight circle she runs into the waves she made before', () => {
+  const circle = turning('rib', 1, 14);
+  assert.ok(circle.met > .05, 'her old wake under her ' + circle.met);
+  assert.ok(circle.roll > 2, 'rolled by ' + circle.roll);
+  assert.equal(circle.own, 0, 'and not by the water she is still making');
+});
+
+test('running straight she meets none of her own wake', () => {
+  const straight = turning('rib', 0, 14);
+  assert.ok(straight.met < .005, 'under her ' + straight.met);
+  assert.equal(straight.own, 0);
+});
+
+test('a hard stop from speed sets her down smoothly', () => {
+  const s = boat('mahogni', { vx: 20 * KNOT }), water = new BoatWater();
+  let lever = sim.powerboat.leverFor(sim.profiles.get('mahogni'), 3500);
+  for (let i = 0; i < 16 / dt; i++) {
+    lever = Math.max(.02, Math.min(1, lever + (20 - Math.hypot(s.vx, s.vy) / KNOT) * dt * .02));
+    step(s, water, lever);
+  }
+  let before = s.pitch, fastest = 0, roll = 0;
+  for (let i = 1; i <= 8 / dt; i++) {
+    step(s, water, 0);
+    if (i % 6) continue;
+    fastest = Math.max(fastest, Math.abs(s.pitch - before) / (6 * dt));
+    roll = Math.max(roll, Math.abs(s.heel));
+    before = s.pitch;
+  }
+  assert.ok(fastest * 180 / Math.PI < 12, 'pitching at ' + fastest * 180 / Math.PI + ' degrees a second');
+  assert.ok(roll * 180 / Math.PI < 1.5, 'rolled by ' + roll * 180 / Math.PI);
+});

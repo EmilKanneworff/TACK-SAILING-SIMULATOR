@@ -253,11 +253,11 @@ class HullWater {
   // Hand the drawing the water that the hulls are sailing in.
   publishField(){
     const water=root.SailingWater?.current,box=this.uniforms.hullFieldBox.value,map=this.uniforms.hullField.value;
-    if(!water||water.i0===null||this.layers.has('lokale-boelger')||!(water.own.live||water.others.live)){box.w=0;this.fieldStep=-1;return;}
+    if(!water||water.i0===null||this.layers.has('lokale-boelger')||!(water.own.live||water.others.live||water.past.live)){box.w=0;this.fieldStep=-1;return;}
     const {cell,size,i0,j0}=water;
     if(this.fieldStep===water.steps&&this.fieldWater===water&&box.w)return;
     this.fieldStep=water.steps;this.fieldWater=water;
-    const half=this.T.DataUtils?.toHalfFloat,data=map.image.data,fields=[water.own,water.others].filter(f=>f.live);
+    const half=this.T.DataUtils?.toHalfFloat,data=map.image.data,fields=[water.own,water.others,water.past].filter(f=>f.live);
     if(!half)return;
     const height=this.fieldHeights??=new Float32Array(size*size);height.fill(0);
     for(const f of fields){
