@@ -424,9 +424,9 @@ class FoamMap{
       if(near>.02)for(const side of [-1,1]){
         const rows=[];
         for(let i=0;i<=12;i++){
-          const u=i/12,d=1+u*m.length*1.3,x=stem-d,clear=w(Math.max(stern,stem-.3*m.length));
+          const u=i/12,d=1+u*m.length,x=stem-d,clear=w(Math.max(stern,stem-.3*m.length));
           const tumble=1+.22*Math.sin(t*4.1+side*2+11*u)+.14*Math.sin(t*7.9+23*u);
-          const middle=Math.min(x>stern?w(x):clear,clear*u*4)+.35*d,half=(.25+1.1*Math.sin(Math.PI*Math.min(1,.12+u)))*tumble,power=near*(1-u*u)*(.5+.2*tumble);
+          const middle=Math.min(x>stern?w(x):clear,clear*u*4)+.22*d,half=(.25+1.1*Math.sin(Math.PI*Math.min(1,.12+u)))*tumble,power=near*(1-u*u)*(.5+.2*tumble);
           rows.push({a:at(x,side*Math.max(x>stern?w(x)-.12:0,middle-half)),b:at(x-.6,side*(middle+half)),amount:[power,.35*power,.6*power,0]});
         }
         this.band(rows,2.2);
