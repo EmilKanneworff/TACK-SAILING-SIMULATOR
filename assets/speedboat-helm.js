@@ -13,7 +13,7 @@
       ['Shift + ↑ / ↓','Fintrim motoren ud / ind, så længe du holder.'],
       ['O','Auto-trim til og fra.'],
       ['X · N','Brems, til båden ligger stille · Neutral, så båden glider'],
-      ['M','Fortøj ved en bro, eller kast los.'],
+      ['H, så 4–6','Fortøj ved en bro, eller kast los.'],
       ['L · T','Lanterner · Horn']],tips:[
       ['Kom op at plane.','Giv fuld gas. Stævnen løfter sig, og efter cirka 8 sekunder planer båden ved 20 knob.'],
       ['Sving.','V-bunden bider sig fast, og båden lægger sig indad. Ved fuld fart bliver svinget stort, så tag gassen af først.'],

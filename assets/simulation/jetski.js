@@ -62,7 +62,9 @@ function prepare(s,c,control,dt){
  const side=(steer*fast*.8+own*.6)*q.heel*D;r.aim=side;
  const feel=q.feel+q.level*(1-Math.abs(steer))*fast,lean=clamp(steer*fast*.45+own*.7+(side-s.heel)*feel-s.heelRate*q.quick,-1,1);
  r.z+=(lean*q.lean-r.z)*(1-Math.exp(-dt/.16));
- r.x+=((m.order>.5&&way<14?1:m.order<0?-.7:.25*smooth(.05,.2,s.pitch))*q.forward-r.x)*(1-Math.exp(-dt/.25));
+ // 1, 2 and 3 move the rider forward, amidships or aft on the seat.
+ if(ask.stance||m.shift)m.shift=move(m.shift||0,ask.stance||0,dt/.6);
+ r.x+=((m.order>.5&&way<14?1:m.order<0?-.7:.25*smooth(.05,.2,s.pitch))*q.forward+(m.shift||0)*.18-r.x)*(1-Math.exp(-dt/.25));
  // The legs take the blows, and stand up a little in rough water.
  r.shake+=(Math.max(0,m.slam)-r.shake)*(1-Math.exp(-dt/(m.slam>r.shake?.05:1.2)));
  r.rise+=((m.aloft>.05?.16:.10*smooth(.2,1.2,r.shake))-r.rise)*(1-Math.exp(-dt/.12));
@@ -80,8 +82,8 @@ function forces(s,c,a,wind,P,env,dt){
  e.under=root.SailingPowerboat.dipped(inlet.depth,.07);e.exhaust=root.SailingPowerboat.dipped(inlet.depth+P.bodyOffset(s,p.inlet).up-P.bodyOffset(s,{x:p.exhaust.x,y:p.exhaust.y,z:0}).up,p.exhaust.r);e.cut=free>.3&&e.rpm>p.limit*.985;
  e.rpm+=(aim-e.rpm)*(1-Math.exp(-dt/(aim>e.rpm?mix(mix(.30,.07,Math.abs(e.order)),p.spool,m.prime):e.race?.10:p.slow)));if(m.off&&e.rpm<40)e.rpm=0;
  e.shown=root.SailingPowerboat.counter(e.rpm,p.limit,s.time);
- const turns=e.rpm/p.limit,own=p.jet*turns*(1-p.choke*(1-smooth(6,22,ahead))*smooth(.6,1,turns)),jet=Math.sqrt(own*own+p.ram*ahead*ahead)*(turns>.03?1:0);
- const flow=rho*p.area*root.SailingPowerboat.pullOf(c)*jet*m.prime,gross=flow*jet,drawn=flow*p.intake*ahead;
+ const turns=e.rpm/p.limit,own=p.jet*root.SailingPowerboat.revsOf(c)*turns*(1-p.choke*(1-smooth(6,22,ahead))*smooth(.6,1,turns)),jet=Math.sqrt(own*own+p.ram*ahead*ahead)*(turns>.03?1:0);
+ const flow=rho*p.area*root.SailingPowerboat.boostOf(c)*jet*m.prime,gross=flow*jet,drawn=flow*p.intake*ahead;
  // Half way down the bucket sends as much water forward as aft.
  const way=m.bucket>=0?m.bucket:m.bucket*p.reverse*(1+.5*smooth(3,12,ahead)),t=m.trim;
  const n=root.SailingPowerboat.hub(p,p.nozzle,t),axis={x:Math.cos(angle)*Math.cos(t),y:-Math.sin(t),z:-Math.sin(angle)*Math.cos(t)*(way<0?-.6:1)},w=P.bodyOffset(s,axis),push=gross*way;

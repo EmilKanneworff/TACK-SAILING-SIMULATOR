@@ -10,10 +10,11 @@ const sim = require('../assets/simulation/node').createSimulation();
 const MEASURED = [[1000, 5.6], [2000, 10.3], [3000, 24.3], [4000, 35.0], [5000, 42.9], [6000, 52.2]];
 const KNOT = .514444, D = Math.PI / 180, dt = sim.fixedDt, model = sim.profiles.get('rib');
 // Since 29 December 2026 she pulls half as much again as the tested boat. The
-// comparisons with the real one are made with the pull slider set back to it.
+// comparisons with the real one are made with that extra pull taken away. The
+// slider cannot do it: it stands for a bigger engine, not a harder push.
 const asTested = run => () => {
-  sim.powerboat.tuning.rib = { power: 1 / model.handling.power };
-  try { run(); } finally { delete sim.powerboat.tuning.rib; }
+  const was = model.handling.power; model.handling.power = 1;
+  try { run(); } finally { model.handling.power = was; }
 };
 const calm = { speed: 0, direction: 0, gusts: 0, waveHeight: 0, chop: 0, shelter: false, difficulty: 'easy' };
 const rib = (initial = {}, env = calm) => sim.createBoat('rib', { x: 0, y: -13000, theta: 0, vx: 0, vy: 0, ...initial }, env);
