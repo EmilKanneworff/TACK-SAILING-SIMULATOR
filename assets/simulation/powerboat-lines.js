@@ -111,11 +111,15 @@ function bottom(p,x,z){
 }
 // RIB 600: all the numbers for turning, grip and pulling away, in one place.
 // "was" is the value before 29 December 2026. The sliders under Detaljer in the
-// game multiply the pull and the steering on top of these.
+// game multiply the pull and the steering on top of these. The owner chose the
+// wilder of the two tries: pull 1.5 became 1.8, and the steering 1.15.
 const RIB_HANDLING={
  // Pull. The thrust and the engines' torque at these times the real twin 300
  // hp, and how fast she may rev astern (rpm), which is how hard she brakes.
- power:1.5,      // was 1
+ power:1.8,      // was 1
+ // Steering: the lock and the quickness of the wheel below half speed, times
+ // the figures here.
+ steer:1.15,     // was 1
  astern:4500,    // was 3400
  // The wheel. How much of the lock a key gives at once and how soon the rest
  // comes (s), and how fast the engines swing over and back (degrees a second).

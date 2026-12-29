@@ -146,13 +146,15 @@ function blades(s,c){
  tilted.set(key,model);return model;
 }
 const lifted=(s,c,p)=>p.kind==='rudder'?{...p,...hub(c.propulsion,p,s.motor?.trim||0)}:p;
-// The player's own settings for a boat: how strong her engines are and how hard
-// she steers, times her standard. Kept by the page, never sent to others.
-const tuning={},tuned=(c,key)=>c.handling?clamp(tuning[c.id]?.[key]??1,.5,2):1;
+// The boats with a motor. Each has two settings of the player's own: how strong
+// her engines are and how hard she steers, times her standard. Kept by the page,
+// never sent to others. 1 is the boat as she is.
+const TUNABLE=['rib','gummi','mahogni','speedboat','minijet','jetski','yacht','dinghy','ferry'];
+const tuning={},tuned=(c,key)=>clamp(tuning[c.id]?.[key]??1,.5,2);
 const pullOf=c=>(c.handling?.power??1)*tuned(c,'power');
 // More steering counts in full up to half speed and not at all at top speed,
 // where more lock or a quicker wheel would throw her over.
-const steerFactor=(c,way=0)=>{const f=tuned(c,'steer');return f>1?mix(f,1,smooth(8,20,Math.abs(way))):f;};
+const steerFactor=(c,way=0)=>{const f=(c.handling?.steer??1)*tuned(c,'steer');return f>1?mix(f,1,smooth(8,20,Math.abs(way))):f;};
 // The angle a full wheel gives the engines at this speed.
 const travel=(c,forward,m)=>Math.min(50*D,curve(c.hand,Math.abs(forward))*steerFactor(c,forward))*(m?.ease??1);
 const curve=(table,x)=>{let i=1;while(i<table.length-1&&x>table[i][0])i++;const [a,p]=table[i-1],[b,q]=table[i];return mix(p,q,clamp((x-a)/(b-a),0,1));};
@@ -382,5 +384,5 @@ const race=s=>s.motor?.wash||0;
 // a little over the other, and at idle each hunts by itself. The thrust is
 // worked out without it, so it never pulls her off her course.
 const counter=(rpm,limit,time,i=0)=>rpm*(1+(i?-.0034:.0034)+(1-smooth(.12,.35,rpm/limit))*(.009*Math.sin(time*(2.1+i*.43)+i)+.006*Math.sin(time*(5.3+i*.7)))+.0012*Math.sin(time*(.31+i*.17)+i*2));
-root.SailingPowerboat={tuning,pullOf,steerFactor,kick,age,jolt,KICKS,counter,dipped,create,prepare,setTrim:trim,accumulator,hub,travel,blades,lifted,forces,hull,propeller,race,hump,strips,leverFor};
+root.SailingPowerboat={TUNABLE,tuning,pullOf,steerFactor,kick,age,jolt,KICKS,counter,dipped,create,prepare,setTrim:trim,accumulator,hub,travel,blades,lifted,forces,hull,propeller,race,hump,strips,leverFor};
 });

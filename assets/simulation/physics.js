@@ -2693,9 +2693,14 @@ function helmFlight(s,c){
  return c.kind==='foiler'?(1-smooth(.015,.30,s.foiling?.hullWetFraction??1))*smooth(-.05,.22,s.foiling?.clearance??-.2):0;
 }
 // How far the blade can be laid over at this speed.
-function helmTravel(c,{steer,digital,easy,flight,speed,forward,heldSeconds,motor,engine}){
+function helmTravel(c,o){
  // A hand on a wheel or bars goes by the speed of the boat, not of the race.
- if(c.hand&&steer)return root.SailingPowerboat.travel(c,forward,motor);
+ if(c.hand&&o.steer)return root.SailingPowerboat.travel(c,o.forward,o.motor);
+ const travel=bladeTravel(c,o),more=c.hand?1:root.SailingPowerboat?.steerFactor(c,o.forward)??1;
+ // The player's steering setting, short of laying a blade across the stream.
+ return more===1?travel:Math.min(travel*more,Math.max(travel,60*DEG));
+}
+function bladeTravel(c,{steer,digital,easy,flight,speed,forward,heldSeconds,engine}){
  const waterborneMax=c.waterborneRudderMax??c.rudderMax;
  const flightMax=c.flightRudderMax??c.rudderMax;
  let flightTravel=flightMax;
@@ -2778,7 +2783,7 @@ function updateHelm(s,controls,inputEnv,dt){
  const available=helmTravel(c,{steer,digital,easy,flight,speed,forward:easy&&!c.hand?u:meanForward,heldSeconds:s.helmHoldSeconds,motor:s.motor,engine:s.gear?.engine});
  s.helmTarget=clamp(demand*(sign?sensitivity:1),-1,1)*available*s.helmFlowSign;
  s.helmMaximum=available;s.helmDigital=digital;
- s.rudder=move(s.rudder,s.helmTarget,(sign||steady?c.rudderRate:c.rudderCenterRate)*rate*(c.handling?root.SailingPowerboat.steerFactor(c,meanForward):1)*dt);
+ s.rudder=move(s.rudder,s.helmTarget,(sign||steady?c.rudderRate:c.rudderCenterRate)*rate*(root.SailingPowerboat?.steerFactor(c,meanForward)??1)*dt);
  s.steering={mode:'rudder',input:steer,targetRudder:s.helmTarget,localForward:u,meanForward,flowSign:s.helmFlowSign};
 
  // Backing the sail is a separate, opt-in manoeuvre for getting out of irons.

@@ -1,7 +1,7 @@
 'use strict';
 
-// How the RIB 600 turns, grips and pulls since 29 December 2026. The numbers
-// sit in RIB_HANDLING in powerboat-lines.js; these lock what they give.
+// How the RIB 600 turns, grips and pulls since 29 December 2026, as the owner
+// chose it: the wilder of the two tries. The numbers sit in RIB_HANDLING in powerboat-lines.js; these lock what they give.
 const assert = require('node:assert/strict');
 const { test } = require('node:test');
 const sim = require('../assets/simulation/node').createSimulation();
@@ -36,11 +36,11 @@ function halfTurn(s, throttle) {
 for (const difficulty of ['easy', 'hard']) {
   test(`the slower she goes the tighter she turns, ${difficulty}`, () => {
     const [low, mid, high] = [.25, .5, 1].map(throttle => { const s = boat(difficulty); s.run(30, throttle); return halfTurn(s, throttle); });
-    between(low.radius, 5, 8.5, 'radius at 13 knots');
-    between(mid.radius, 8.5, 13, 'radius at 30 knots');
-    between(high.radius, 20, 48, 'radius at full speed');
-    between(mid.time, 2.8, 4.2, 'seconds for 180 degrees at 30 knots');
-    between(high.time, 4.5, 6.5, 'seconds for 180 degrees at full speed');
+    between(low.radius, 4.5, 7, 'radius at 13 knots');
+    between(mid.radius, 7.5, 11, 'radius at 30 knots');
+    between(high.radius, 24, 55, 'radius at full speed');
+    between(mid.time, 2.4, 3.8, 'seconds for 180 degrees at 30 knots');
+    between(high.time, 5.5, 7, 'seconds for 180 degrees at full speed');
   });
 
   test(`full speed, gas off, hard over, straighten and full gas, ${difficulty}`, () => {
@@ -50,8 +50,8 @@ for (const difficulty of ['easy', 'hard']) {
     // Off the gas with the wheel hard over, then gas to bring the stern round.
     s.run(1, 0, 1);
     const turn = halfTurn(s, .6), back = s.run(30, 1, 0, () => speed(s) >= .9 * top);
-    between(1 + turn.time, 3.5, 6, 'seconds from letting the gas go to the half turn');
-    between(back, 3.5, 5.5, 'seconds from straightening to nine tenths of top speed');
+    between(1 + turn.time, 3, 5.5, 'seconds from letting the gas go to the half turn');
+    between(back, 2.8, 4.5, 'seconds from straightening to nine tenths of top speed');
   });
 
   test(`straightened up she soon stops turning, ${difficulty}`, () => {
@@ -85,18 +85,18 @@ test('in the turn she leans in, slides her stern a little and loses way', () => 
   assert.ok(speed(s) < .7 * straight);
 });
 
-test('half as much again pull: top speed, from rest, and from full astern', () => {
+test('the pull: top speed, from rest, and from full astern', () => {
   const s = boat('hard');
   s.run(40, 1);
   const top = speed(s);
-  between(top / KNOT, 56, 60, 'top speed in knots');
+  between(top / KNOT, 57, 61, 'top speed in knots');
   const rest = boat('hard');
   rest.run(3, 0);
-  between(rest.run(20, 1, 0, () => speed(rest) >= .95 * top), 5.4, 6.8, 'seconds from rest');
+  between(rest.run(20, 1, 0, () => speed(rest) >= .95 * top), 4.3, 5.4, 'seconds from rest');
   const back = boat('hard');
   back.run(15, -1);
-  between(-ahead(back) / KNOT, 7.5, 10, 'knots astern');
-  between(back.run(20, 1, 0, () => ahead(back) >= .95 * top), 5.6, 7.2, 'seconds from full astern');
+  between(-ahead(back) / KNOT, 8.5, 11, 'knots astern');
+  between(back.run(20, 1, 0, () => ahead(back) >= .95 * top), 4.6, 5.8, 'seconds from full astern');
 });
 
 test('full astern from full speed stops her hard, and the screws whip the water white', () => {
@@ -104,7 +104,7 @@ test('full astern from full speed stops her hard, and the screws whip the water 
   s.run(40, 1);
   let white = 0;
   const stop = s.run(10, -1, 0, () => { white = Math.max(white, s.motor.churn); return ahead(s) < 3 * KNOT; });
-  between(stop, 3, 4.5, 'seconds to a near stop');
+  between(stop, 2.7, 4, 'seconds to a near stop');
   assert.ok(white > .5);
 });
 
@@ -119,4 +119,28 @@ test('the sliders: more pull, more steering, and never a roll over at full speed
     const slow = steer => { sim.powerboat.tuning.rib = { steer }; const s = boat('hard'); s.run(30, .25); return halfTurn(s, .25).radius; };
     assert.ok(slow(2) < slow(1) && slow(1) < slow(.5));
   } finally { delete sim.powerboat.tuning.rib; }
+});
+
+// Every boat with a motor has the two sliders. At 1 she is the boat as she is.
+for (const id of sim.powerboat.TUNABLE) test(`${id}: the sliders change her pull and her steering, and 1 changes nothing`, () => {
+  const sailer = id === 'yacht' || id === 'dinghy', water = env('easy');
+  const run = tune => {
+    if (tune) sim.powerboat.tuning[id] = tune;
+    try {
+      const s = sim.createBoat(id, { x: 0, y: -13000, theta: 0, vx: 0, vy: 0 }, water);
+      const go = (seconds, steer) => {
+        for (let i = 0; i < Math.round(seconds / dt); i++) sim.stepBoat(s, { steer, motor: { throttle: 1 },
+          gear: sailer ? { engine: 1 } : undefined, sheetTarget: sailer ? 1 : undefined }, water, dt);
+      };
+      go(12, 0);
+      const straight = speed(s);
+      let most = 0;
+      for (let i = 0; i < 16; i++) { go(.25, 1); most = Math.max(most, Math.abs(s.rudder)); }
+      return { straight, most, state: [s.x, s.y, s.theta, s.vx, s.vy] };
+    } finally { delete sim.powerboat.tuning[id]; }
+  };
+  const plain = run();
+  assert.deepEqual(run({ power: 1, steer: 1 }), plain);
+  assert.ok(run({ power: 1.5 }).straight > plain.straight, 'more pull, more way');
+  assert.ok(run({ steer: .5 }).most < plain.most, 'less steering, less lock');
 });

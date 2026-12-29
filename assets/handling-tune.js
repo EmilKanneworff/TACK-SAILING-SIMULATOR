@@ -4,7 +4,7 @@
  * nothing of this is sent. */
 (function(global){
 'use strict';
-const KEY='tack.handling.v1',NAMES={power:'Motorkraft',steer:'Styring'};
+const KEY='tack.handling.v2',NAMES={power:'Motorkraft',steer:'Styring'};
 const clean=x=>Number.isFinite(+x)?Math.max(.5,Math.min(2,+x)):1;
 let saved={},box,inputs,shown,online;
 try{saved=JSON.parse(global.localStorage.getItem(KEY))||{};}catch{saved={};}
@@ -30,7 +30,7 @@ function build(panel){
 }
 // Called each step with the boat being sailed.
 function frame(id,shared){
-  const has=!!global.SailingBoats?.CONFIGS?.[id]?.handling,panel=global.document.getElementById('telemetryPanel');
+  const has=!!global.SailingPowerboat?.TUNABLE.includes(id),panel=global.document.getElementById('telemetryPanel');
   if(id===shown&&!!shared===online)return;
   shown=id;online=!!shared;
   if(!box&&has&&panel)build(panel);

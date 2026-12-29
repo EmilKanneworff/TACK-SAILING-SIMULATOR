@@ -117,6 +117,13 @@ function propeller(p,rho,shaft,u){
  const thrust=way*rho*n*n*D**4*kt*(n<0?p.astern:1);
  return {n,thrust,wash:thrust>0?.72*(Math.sqrt(Math.max(0,u)**2+2*thrust/(rho*area))-Math.max(0,u)):0};
 }
+// Thrust and race with the player's pull setting: the same propeller, pushing
+// that much harder.
+function stronger(p,c,{thrust,wash},u){
+ const k=root.SailingPowerboat?.pullOf(c)??1;if(k===1)return [thrust,wash];
+ const T=thrust*k,area=Math.PI*p.diameter**2/4;
+ return [T,T>0?.72*(Math.sqrt(Math.max(0,u)**2+2*T/(c.waterDensity*area))-Math.max(0,u)):0];
+}
 function forces(s,c,a,wind,P,env,dt){
  const m=s.motor,p=c.propulsion,out={forward:0,side:0,vertical:0,roll:0,pitch:0,yaw:0};
  const add=(point,forward,side,up=0)=>{const t=P.forceMoment(s,point,forward,side,up);
@@ -124,7 +131,7 @@ function forces(s,c,a,wind,P,env,dt){
  const u=(s.vx-(s.waterX||0))*a.fx+(s.vy-(s.waterY||0))*a.fy;
  // The part of the disc a sea lifts clear of the water gives nothing.
  m.under=root.SailingPowerboat?root.SailingPowerboat.dipped(P.waterContact(s,p.position,env).depth,p.diameter/2):1;
- const {n,thrust:full,wash:race}=propeller(p,c.waterDensity,m.shaft,u),thrust=full*m.under,wash=race*m.under;
+ const screw=propeller(p,c.waterDensity,m.shaft,u),n=screw.n,[full,race]=stronger(p,c,screw,u),thrust=full*m.under,wash=race*m.under;
  m.thrust=thrust;m.wash=wash;
  // A propeller that stands still is a brake, and the square stern digs in
  // when she goes astern.
