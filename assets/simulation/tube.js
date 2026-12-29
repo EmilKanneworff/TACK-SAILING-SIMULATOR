@@ -67,7 +67,7 @@ function waterAt(s,env,x,y){
  const P=root.SailPhysics,sea=P.waveHeightAt?P.waveHeightAt(x,y,s.time||0,env):0,hulls=root.SailingWater?.at?.(x,y);
  // Its own patch is not under it: the field's hollow there is what it sits in.
  const field=root.SailingWater?.current,own=field?.padded&&s.gear?.tube?.pads?.length?field.sample(field.past.press,x,y):0;
- return {h:sea+(hulls?.h||0)+own,vz:hulls?.vz};
+ return {h:sea+(hulls?.h||0)+own,vz:hulls?.vz,sx:hulls?.sx||0,sy:hulls?.sy||0,vx:hulls?.vx||0,vy:hulls?.vy||0};
 }
 // Put the tube in the water behind her, the rope just slack.
 function launch(s,c,riders){
@@ -160,21 +160,24 @@ function step(s,c,g,ask,a,dt,pull,env){
  // The water under it, its own waves and the boat's wake, and how fast it rises.
  // The tube is 1.93 m long and 1.55 m wide: it lies on the mean of the water
  // under it, so short chop lifts it less than a long wave or a wake does.
- const spots=[[0,0],[.8,0],[-.8,0],[0,.6],[0,-.6]];let water=0,lift=0,lifts=0;
- for(const [a,b] of spots){const q=waterAt(s,env,t.x+h.x*a+n.x*b,t.y+h.y*a+n.y*b);water+=q.h/spots.length;if(q.vz!=null){lift+=q.vz;lifts++;}}
+ const spots=[[0,0],[.8,0],[-.8,0],[0,.6],[0,-.6]];let water=0,lift=0,lifts=0,sx=0,sy=0,wx=0,wy=0;
+ for(const [a,b] of spots){const q=waterAt(s,env,t.x+h.x*a+n.x*b,t.y+h.y*a+n.y*b),f=1/spots.length;water+=q.h*f;sx+=q.sx*f;sy+=q.sy*f;wx+=q.vx*f;wy+=q.vy*f;if(q.vz!=null){lift+=q.vz;lifts++;}}
  const rise=lifts?lift/lifts:t.water==null?0:(water-t.water)/dt;t.water=water;
  const depth=water-t.z,wet=depth>-.02;t.air=!wet;
  // On the water: a round, flat tube that planes skids almost as freely sideways
  // as ahead, so its drag on the plane goes with its whole speed, a little more
  // across. Slow, it ploughs and is held much harder across. That is what lets
  // it swing out on the rope like a pendulum and whip round faster than the boat.
- const u=t.vx*h.x+t.vy*h.y,w=t.vx*n.x+t.vy*n.y,v=Math.hypot(u,w),speed=Math.abs(u),[low,high,later,longer]=LOAD.plane,plane=smooth(low+later*load,high+longer*load,v);
+ // The drag goes with the way through the water, and a wake's water moves.
+ const rx=t.vx-(wet?wx:0),ry=t.vy-(wet?wy:0);
+ const u=rx*h.x+ry*h.y,w=rx*n.x+ry*n.y,v=Math.hypot(u,w),speed=Math.abs(u),[low,high,later,longer]=LOAD.plane,plane=smooth(low+later*load,high+longer*load,v);
  const planing=weight*(DRAG.plane+DRAG.rise*v*v)*(LOAD.drag[0]+LOAD.drag[1]*load)/(v||1);
  t.slack+=((tension>0?0:1)-t.slack)*(1-Math.exp(-dt/SLACK.settle));
  const dig=weight*SLACK.drag*t.slack/(v||1);
  const along=wet?mix(weight*DRAG.slow*v*Math.abs(u),planing*Math.abs(u),plane):.5*1.2*.6*u*u;
  const across=wet?mix(.5*RHO*(.10+.05*load)*w*w+25*Math.abs(w),DRAG.side*(LOAD.side[0]+LOAD.side[1]*load)/(LOAD.drag[0]+LOAD.drag[1]*load)*planing*Math.abs(w),plane):.5*1.2*.8*w*w;
- let ax=tension*ux/mass,ay=tension*uy/mass;
+ // On the face of a wake it slides down the slope, as a floating thing does.
+ let ax=tension*ux/mass-(wet?G*sx:0),ay=tension*uy/mass-(wet?G*sy:0);
  // Drag never turns the tube round: it takes at most what way there is.
  const du=Math.min(speed,(along+(wet?dig*speed:0))/mass*dt)*Math.sign(u),dw=Math.min(Math.abs(w),(across+(wet?dig*Math.abs(w):0))/mass*dt)*Math.sign(w);
  const before={x:t.vx,y:t.vy};
