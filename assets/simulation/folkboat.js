@@ -34,7 +34,8 @@ function config(){
   daggerArea:2.30,daggerDepth:1.20,daggerCPY:-.70,daggerChord:2.6,daggerX:-.15,keelDownwash:.5,
   // The rudder hangs on the raked sternpost at the after end of the keel.
   rudderArea:.55,rudderChord:.42,rudderX:-3.42,rudderRootY:.10,rudderDepth:1.67,rudderRake:-1.0,
-  yawInertia:6500,rollInertia:900,pitchInertia:6500,boomInertia:28,boomDamping:70,
+  // Yaw takes in the water the long keel drags sideways with it (estimate).
+  yawInertia:9000,rollInertia:900,pitchInertia:6500,boomInertia:28,boomDamping:70,
   // Residuary resistance: the cruiser's table (ORC VPP 2023) scaled for a heavier
   // displacement and then tuned to the published speeds (estimate).
   residuary:[.04,.08,.16,.32,.58,1,1.7,2.6,3.9,6.2,12.3,25.6,38.1,49.3,58.8,66.8,73.4,78.7,82.9,86.4,89.6,92.5,95.1,97.5],
