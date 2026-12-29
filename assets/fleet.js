@@ -5,16 +5,8 @@ const Sim=globalThis.TackSimulation,P=Sim.physics,Cloth=Sim.cloth;
 const clamp=(value,min,max)=>Math.max(min,Math.min(max,value));
 // The name over another sailor, in one place. width and height are today's
 // plate in metres. Within `full` metres the plate shrinks on the screen, evenly
-// with the distance, to nearShare of its size there at `near`. style a: only that;
-// b: it also climbs above the masthead; c: inside dotFrom it turns into a dot.
-const NAMEPLATE={width:5,height:2.2,full:60,near:8,nearShare:.45,overMast:1.2,dotFrom:30,dotFade:12,dot:.9,
- style:(new URLSearchParams(globalThis.location?.search||'').get('navneskilt')||'a').toLowerCase()};
-function nameDot(color){
- const c=document.createElement('canvas');c.width=c.height=64;const q=c.getContext('2d');
- q.fillStyle='rgba(17,47,56,.85)';q.beginPath();q.arc(32,32,28,0,Math.PI*2);q.fill();
- q.fillStyle=color;q.beginPath();q.arc(32,32,16,0,Math.PI*2);q.fill();
- const map=new THREE.CanvasTexture(c);map.colorSpace=THREE.SRGBColorSpace;return map;
-}
+// with the distance, to nearShare of its size there at `near`.
+const NAMEPLATE={width:5,height:2.2,full:60,near:8,nearShare:.45};
 function blendFields(from,to,fraction,keys){
  if(!to)return to;
  const result={...to};
@@ -220,45 +212,29 @@ class Fleet {
  ready(){return !this.inWorld||this.synced;}
  mapBoats(){return [...this.boats].map(([id,s])=>({...s,player:this.players.find(p=>p.id===id)}));}
  makeNameplate(scene,id,boatId){
-  const info=this.players.find(p=>p.id===id),look=NAMEPLATE;
+  const info=this.players.find(p=>p.id===id);
   const label=new THREE.Sprite(new THREE.SpriteMaterial({
    map:scene.makeLabel(info?.name||'Sejler',false,info?.color||'#ffffff'),transparent:true,depthWrite:false
   }));
-  const mast=scene.modelFor(boatId).mastHeight;
-  label.userData.nameplate={low:mast*.5+2,top:mast+look.overMast};
-  label.position.set(0,label.userData.nameplate.low,0);
-  label.scale.set(look.width,look.height,1);
-  if(look.style==='c'){
-   // Close by she carries a small dot in the sailor's colour instead.
-   const dot=new THREE.Sprite(new THREE.SpriteMaterial({map:nameDot(info?.color||'#ffffff'),transparent:true,depthWrite:false}));
-   dot.visible=false;label.userData.nameplate.dot=dot;label.add(dot);
-  }
+  label.position.set(0,scene.modelFor(boatId).mastHeight*.5+2,0);
+  label.scale.set(NAMEPLATE.width,NAMEPLATE.height,1);
   return label;
  }
- // The plate is as large as today far off, so the others can be found. Inside
+ // The plate is as large as before far off, so the others can be found. Inside
  // NAMEPLATE.full it shrinks on the screen in step with the distance, down to
  // nearShare at NAMEPLATE.near, so it never covers her sails.
  updateNameplate(label,distance){
-  const look=NAMEPLATE,fade=clamp((460-distance)/150,0,1),own=label.userData.nameplate;
-  label.visible=distance<460;
-  const d=Math.max(distance,1),near=clamp((look.full-d)/(look.full-look.near),0,1),ease=near;
-  // size is the plate's world size as a part of today's: today's size far off,
-  // and close by the size that keeps its height on the screen as at `full`.
-  const size=d>=look.full?1:d/look.full*(1-(1-look.nearShare)*ease);
+  const look=NAMEPLATE,d=Math.max(distance,1),near=clamp((look.full-d)/(look.full-look.near),0,1);
+  // size is the plate's world size as a part of the old one.
+  const size=d>=look.full?1:d/look.full*(1-(1-look.nearShare)*near);
+  label.visible=distance<460;label.material.opacity=clamp((460-distance)/150,0,1);
   label.scale.set(look.width*size,look.height*size,1);
-  if(own)label.position.y=look.style==='b'?own.low+(own.top+look.height*size*.5-own.low)*ease:own.low;
-  if(own?.dot){
-   const dot=clamp((look.dotFrom-d)/look.dotFade,0,1);
-   label.material.opacity=fade*(1-dot);own.dot.visible=dot>0;
-   own.dot.material.opacity=fade*dot;own.dot.scale.set(look.dot*2/look.width,look.dot*2/look.height,1);
-  }else label.material.opacity=fade;
  }
  dropSilhouette(id){
   const silhouette=this.silhouettes.get(id);
   silhouette.root.removeFromParent();
   if(silhouette.nameplate){
    silhouette.nameplate.material.map.dispose();silhouette.nameplate.material.dispose();
-   const dot=silhouette.nameplate.userData.nameplate?.dot;if(dot){dot.material.map.dispose();dot.material.dispose();}
   }
   this.silhouettes.delete(id);
  }
