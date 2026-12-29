@@ -859,13 +859,15 @@
     if(stone){
      // A rubble mound whose waterline has the collision width.
      const p=(along,across,h)=>[x+along*c-across*s,h,-(y+along*s+across*c)],half=len/2,edge=width/2,n=Math.max(1,Math.round(len/3));
+     // Avernakø's moles are bare reddish granite, darker on the crest.
+     const [flank,crest]=port.id==='avernako-havn'?['#97786a','#82695e']:['#9d988c','#a5a196'];
      for(const side of [-1,1])for(let k=0;k<n;k++){
       const l=-half-.6+(len+1.2)*k/n,r=-half-.6+(len+1.2)*(k+1)/n,q=[p(l,side*(edge+1.8),-2),p(r,side*(edge+1.8),-2),p(r,side*.7,1.35),p(l,side*.7,1.35)];
-      solid.face(side<0?q:[q[1],q[0],q[3],q[2]],'#9d988c',CELL.rubble);
+      solid.face(side<0?q:[q[1],q[0],q[3],q[2]],flank,CELL.rubble);
      }
-     solid.face([p(-half-.6,-.7,1.35),p(half+.6,-.7,1.35),p(half+.6,.7,1.35),p(-half-.6,.7,1.35)],'#a5a196',CELL.rubble);
+     solid.face([p(-half-.6,-.7,1.35),p(half+.6,-.7,1.35),p(half+.6,.7,1.35),p(-half-.6,.7,1.35)],crest,CELL.rubble);
      for(const end of [-1,1]){
-      const q=[p(end*(half+.6),-end*(edge+1.8),-2),p(end*(half+.6),end*(edge+1.8),-2),p(end*(half+.6),end*.7,1.35),p(end*(half+.6),-end*.7,1.35)];solid.face(q,'#9d988c',CELL.rubble);
+      const q=[p(end*(half+.6),-end*(edge+1.8),-2),p(end*(half+.6),end*(edge+1.8),-2),p(end*(half+.6),end*.7,1.35),p(end*(half+.6),-end*.7,1.35)];solid.face(q,flank,CELL.rubble);
      }
      continue;
     }
