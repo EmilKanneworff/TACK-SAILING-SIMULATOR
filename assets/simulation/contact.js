@@ -312,7 +312,7 @@ const line=(part,ax,ay,az,bx,by,bz,r)=>({part,ax,ay,az,bx,by,bz,r,chord:0,boom:f
 const BODY={mu:.5,e:.05,give:.16,press:9e3,damp:.9};
 function fixedBars(c){
  const out=[],deck=c.deckY;if(!c.hullSections)return out;
- if(c.kind!=='motor')out.push(line('mast',c.mastX,deck,0,c.mastX,c.mastTop,0,Math.max(.03,.0065*c.length)));
+ if(c.kind!=='motor')out.push(line('mast',c.mastX,deck,0,c.mastX,c.drawnRig?.mastTop??c.mastTop,0,Math.max(.03,.0065*c.length)));
  if(c.id==='rib'){
   // Console and screen, and the arch over the stern.
   out.push(line('console',-.05,.5,0,-.05,1.7,0,.42));
@@ -1098,7 +1098,7 @@ function soundings(c){
  // Up on land she lies on her decks and her rig as well.
  add(.40*c.length,c.deckY,0,'hull');add(-.40*c.length,c.deckY,0,'hull');
  for(const side of [-1,1])add(0,c.deckY,side*B.halfBeamAt(c,0),'hull');
- if(c.kind!=='motor')add(c.mastX,c.mastTop,0,'mast');
+ if(c.kind!=='motor')add(c.mastX,c.drawnRig?.mastTop??c.mastTop,0,'mast');
  POINT.set(c,out);return out;
 }
 // How far a part of her is over the bed. A propeller or a pump that lies in a few
@@ -1132,7 +1132,7 @@ function look(rec,s,c,flat){
  // The list holds until she has gone so far that something new may be in reach:
  // about four times a second at speed, and seldom when she goes slowly.
  rec.nearX=s.x;rec.nearY=s.y;rec.flat=flat;rec.nearFor=clamp(.25*Math.hypot(s.vx||0,s.vy||0),3,9);
- const all=shapesNear(s.x,s.y),reach=formOf(c).reach+(flat?Math.min(c.mastTop||0,18):Math.max(c.boomLength||0,2))+2+rec.nearFor;
+ const all=shapesNear(s.x,s.y),reach=formOf(c).reach+(flat?Math.min(c.drawnRig?.mastTop??c.mastTop??0,18):Math.max(c.boomLength||0,2))+2+rec.nearFor;
  rec.floats=0;const car=s.tow&&Math.hypot(s.tow.car.x-s.x,s.tow.car.y-s.y)<60;if(!all.length&&!car){rec.near=NONE;rec.car=false;return;}
  rec.near=all.filter(q=>Math.hypot(q.x-s.x,q.y-s.y)<q.reach+reach);if(rec.car=!!car)rec.near.push(...rig(rec,s.tow));
  for(const q of rec.near)if(q.form===3)rec.floats++;
@@ -1451,7 +1451,7 @@ function meet(entries,models,gear){
  for(let i=0;i<at.length;i++)for(let j=i+1;j<at.length;j++){
   const a=at[i],b=at[j],d=Math.hypot(a.s.x-b.s.x,a.s.y-b.s.y),swift=(Math.hypot(a.s.vx,a.s.vy)+Math.hypot(b.s.vx,b.s.vy))*STEP;
   if(gear&&(a.s.gear?.fenders||b.s.gear?.fenders)&&d<(a.c.length+b.c.length)/2+1)gear.fendOff(a.s,a.c,b.s,b.c,STEP);
-  const rig=(a.c.mastTop||0)*Math.abs(Math.sin(a.s.heel||0))+(b.c.mastTop||0)*Math.abs(Math.sin(b.s.heel||0))+(a.c.kind==='foiler'?3:0)+(b.c.kind==='foiler'?3:0);
+  const rig=(a.c.drawnRig?.mastTop??a.c.mastTop??0)*Math.abs(Math.sin(a.s.heel||0))+(b.c.drawnRig?.mastTop??b.c.mastTop??0)*Math.abs(Math.sin(b.s.heel||0))+(a.c.kind==='foiler'?3:0)+(b.c.kind==='foiler'?3:0);
   if(d<a.r+b.r+swift+rig+.5){at[find(i)].group=find(j);close=true;}
  }
  if(close)for(let k=0;k<at.length;k++){

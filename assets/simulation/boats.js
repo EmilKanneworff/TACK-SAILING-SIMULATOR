@@ -179,10 +179,16 @@
    // all-round one.
    extraSails:['gennaker'],gennakerArea:103.4,gennakerTackX:6.97,gennakerReach:2.9,extraHoistSeconds:3.2,
    // The drawn sail: hoisted to the masthead, tacked as far before the mast as
-   // on the Melges 32 (J 3.29 m and 2.44 m of sprit). Foot 8.8, half width 8.9
-   // and leech 14.3 m are within its class limits, and the cloth is 103.4 m².
-   // The luff is 15.2 m where the class has 16 to 17: this mast is shorter.
-   gennakerCut:{hoist:.99,foot:8.45,girth:[1,1.04,.92,.66,.05],angle:.50,belly:1.99,side:.88,lead:2.74,rise:1.40},
+   // on the Melges 32 (J 3.29 m and 2.44 m of sprit). Luff 16.2, leech 14.3, foot
+   // 8.8 and half width 8.7 m are within its class limits (G.5.3), and the cloth
+   // is 103.4 m².
+   // The rig as drawn and as it can be run into, to Melges 32 class rules 2014:
+   // 13.43 m between the mainsail's limit marks (C.9.3), a jib luff of 12.5 m
+   // (G.4.3). The physics keeps her lower rig (mastTop, sailLuff, jibHeadY) and
+   // the same sail areas. `slim` narrows the drawn mainsail by that share at the
+   // head, so that the longer luff adds no cloth.
+   drawnRig:{mastTop:15.1,sailLuff:13.43,jibHeadY:12.81,slim:.25,jibSlim:.07},
+   gennakerCut:{hoist:.99,foot:7.99,girth:[1,1.04,.92,.66,.05],angle:.50,belly:2.05,side:.88,lead:2.35,rise:3.04},
    helmInitialFraction:.35,helmGrowthSeconds:.24,helmSpeedReference:4.4,helmMinimumFraction:.42,
    crewPoseRate:2.75,crewPoseAcceleration:16,crewPoseResponse:.10,
    crewPoseReturnRate:2.3,crewPoseReturnAcceleration:9,crewPoseReturnResponse:.13,

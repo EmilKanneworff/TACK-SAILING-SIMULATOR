@@ -1690,6 +1690,18 @@ const ASYMMETRIC_CUT={
   gennaker:{girth:[1,1.03,.98,.72,.05],angle:.50,belly:1.9,side:.88,lead:.48,rise:2.15},
   code0:{girth:[1,.80,.56,.30,.03],angle:.47,belly:.72,side:.6,lead:0,rise:1.6}
 };
+// The area of a sail grid, triangle by triangle.
+function clothArea(a,rows,cols){
+  let area=0;
+  for(let j=0;j<rows;j++)for(let i=0;i<cols;i++){
+    const p=3*(j*(cols+1)+i),r=p+3,u=p+3*(cols+1),d=u+3;
+    for(const [o,x,y] of [[p,r,u],[u,r,d]]){
+      const bx=a[x]-a[o],by=a[x+1]-a[o+1],bz=a[x+2]-a[o+2],cx=a[y]-a[o],cy=a[y+1]-a[o+1],cz=a[y+2]-a[o+2];
+      area+=Math.hypot(by*cz-bz*cy,bz*cx-bx*cz,bx*cy-by*cx)/2;
+    }
+  }
+  return area;
+}
 function asymmetricGirth(cut,v){
   const at=i=>i<0?2*cut.girth[0]-cut.girth[1]:cut.girth[Math.min(4,i)],q=clamp(v,0,1)*4,i=Math.min(3,Math.floor(q)),t=q-i;
   const [a,b,c,d]=[at(i-1),at(i),at(i+1),i===3?-.9:at(i+2)];
@@ -3697,8 +3709,8 @@ class SailingScene {
     const white=this.mat(this.isFoiler?'#15343d':'#f4f5ef',{roughness:this.isFoiler?.29:.33,metalness:this.isFoiler?.36:.08}),under=new T.MeshPhysicalMaterial({color:this.isFoiler?'#0b202b':m.racingDinghy?'#1c526e':'#dce9e8',roughness:m.racingDinghy?.27:.36,metalness:this.isFoiler?.28:m.racingDinghy?.18:0,clearcoat:.48,clearcoatRoughness:.24,side:T.DoubleSide}),black=this.mat('#263c43'),metal=this.mat('#becbd1',{metalness:.72,roughness:.25}),dark=this.mat('#30434a'),orange=this.mat('#ed663f');
     this.materials={white,black,metal,dark,orange};
     const sections=m.hullSections,sx=m.length/4.23,deck=m.deckY;
-    this.rig={mastTop:m.mastHeight??deck+5.92,boomY:m.boomY??deck+.758,boomLength:m.boomLength??2.73*Math.sqrt(m.sailArea/7.06),foot:m.sailFoot??2.67*Math.sqrt(m.sailArea/7.06)};
-    this.rig.luff=m.sailLuff??this.rig.mastTop-this.rig.boomY;
+    this.rig={mastTop:m.drawnRig?.mastTop??m.mastHeight??deck+5.92,boomY:m.boomY??deck+.758,boomLength:m.boomLength??2.73*Math.sqrt(m.sailArea/7.06),foot:m.sailFoot??2.67*Math.sqrt(m.sailArea/7.06)};
+    this.rig.luff=m.drawnRig?.sailLuff??m.sailLuff??this.rig.mastTop-this.rig.boomY;
     if(this.isFoiler&&!this.isCat)global.TackFoiler.rig(this);
     if(this.isMotor){motorCraft(m).build(this);this.fittings=global.SailingBoatDetails.attach(this);this.configureWaterMask();this.cameraReady=false;this.cameraMode=-1;return;}
     if(this.isCat){this.buildCatamaran();this.fittings=global.SailingBoatDetails.attach(this);this.configureWaterMask();this.cameraReady=false;this.cameraMode=-1;return;}
@@ -4210,7 +4222,7 @@ class SailingScene {
       p.needsUpdate=true;
     }
     const top=this.foilerMastPoint(this.rig.mastTop,s);this.updateLine(this.forestay,Array.from({length:cloth?9:2},(_,i,n=cloth?8:1)=>this.jibFoilerPoint(0,i/n,s,true)));
-    for(let i=0;i<2;i++){const side=i?1:-1;this.updateLine(this.shrouds[i],[this.V(this.mastX-.60,deck,side*m.beam*.43),this.foilerMastPoint(this.rig.mastTop*.53,s).add(this.V(m.racingYacht?-SWEEP:-.18,0,side*m.beam*.36)),m.racingYacht?this.foilerMastPoint(m.jibHeadY,s):top]);}
+    for(let i=0;i<2;i++){const side=i?1:-1;this.updateLine(this.shrouds[i],[this.V(this.mastX-.60,deck,side*m.beam*.43),this.foilerMastPoint(this.rig.mastTop*.53,s).add(this.V(m.racingYacht?-SWEEP:-.18,0,side*m.beam*.36)),m.racingYacht?this.foilerMastPoint(m.drawnRig?.jibHeadY??m.jibHeadY,s):top]);}
     if(m.racingYacht){
       this.updateLine(this.mainSheet,[this.mainFoilerPoint(1,0,s),this.V(c.x1-.40,deck+.06,this.travellerZ||0)]);
       this.updateLine(this.vang,[this.V(this.mastX,deck+.10,0),cloth?cloth.boomAt(1.6):this.V(this.mastX-Math.cos(s.boom)*1.6,this.rig.boomY,Math.sin(s.boom)*1.6)]);
@@ -4274,7 +4286,7 @@ class SailingScene {
   }
   // The foot that gives the filled, curved cloth the sail's own area.
   clearOfMain(positions,s,m){
-    const sg=Math.sign(s.boom),low=m.boomY??m.deckY+.8,high=m.mastTop,twist=Math.abs(s.rig?.twist??m.baseTwist??.1),foot=m.sailFoot??m.boomLength;
+    const sg=Math.sign(s.boom),low=m.boomY??m.deckY+.8,high=this.rig.mastTop,twist=Math.abs(s.rig?.twist??m.baseTwist??.1),foot=m.sailFoot??m.boomLength;
     for(let k=0;k<positions.count;k++){
       const x=positions.getX(k),y=positions.getY(k),z=positions.getZ(k);
       if(y<low-.4||y>high)continue;
@@ -4331,19 +4343,19 @@ class SailingScene {
     if(asymmetric){
       const tack=racer||m.wings?m.gennakerTackX-.03:m.hullSections.at(-1)[0]-.10,base=m.gennakerTackY??deck+(racer?.09:.40),own=code0?null:m.gennakerCut;
       // How high up the mast the halyard takes the head, as a share of the masthead.
-      const luff=m.mastTop*(own?.hoist??(code0?.96:.95))-base;
+      const luff=this.rig.mastTop*(own?.hoist??(code0?.96:.95))-base;
       const cut=own??ASYMMETRIC_CUT[sp.type],eased=1-clamp((sp.sheet??.5)-(sp.ideal??.5)+.5,0,1);
       const foot=cut.foot??((this.asymmetricFeet??={})[sp.type]??=this.measureAsymmetric(cut,luff,m[code0?'code0Area':'gennakerArea']));
       // The sheet leads aft, so the sail stands closer to the boat on a reach
       // and swings out before the mast as the wind draws aft.
       const past=clamp((Math.abs(s.wind?.awa??2)-1.66)/1.05,0,1),deep=code0?0:past*past*(3-2*past);
       const beta0=cut.angle+.18*deep+.34*eased,rise=cut.rise+.9*Math.max(0,eased-.5);
-      for(let j=0;j<=rows;j++){
+      const draw=grow=>{for(let j=0;j<=rows;j++){
         // The foot is rounded too, so the belly does not end in a flat edge.
         const v=j/rows,span=Math.sin(Math.PI*v),bag=Math.sin(Math.PI*(.15+.85*v)),beta=beta0+.14*v;
         const leadingX=tack+(m.mastX-tack)*v+cut.lead*span*fill;
         const leadingZ=side*cut.side*span*fill;
-        const chord=foot*asymmetricGirth(cut,v)*cloth;
+        const chord=foot*asymmetricGirth(cut,v)*cloth*grow;
         for(let i=0;i<=cols;i++){
           const u=i/cols,along=chord*u,billow=cut.belly*Math.sin(Math.PI*u)*bag*fill;
           // The tack and head stay fixed. A curl moves the cloth just aft of
@@ -4356,10 +4368,18 @@ class SailingScene {
             base+luff*v*hoist+rise*u*(1-v)**2*hoist,
             leadingZ+side*(Math.sin(beta)*along+billow*.45+shake*Math.cos(beta)));
         }
-      }
+      }};
+      draw(1);
       // The gennaker flies to leeward of the main. Where its drawn shape would lie
       // inside the main, as with the boom far out, the cloth gives way to lee of it.
-      if(m.boomLength&&Math.abs(s.boom||0)>.05)this.clearOfMain(positions,s,m);
+      // Giving way flattens it, so it is let out until it has its own area again.
+      if(m.boomLength&&Math.abs(s.boom||0)>.05){
+        const whole=clothArea(positions.array,rows,cols);this.clearOfMain(positions,s,m);
+        for(let pass=0,grow=1;pass<3;pass++){
+          const left=clothArea(positions.array,rows,cols);if(left>whole*.985)break;
+          grow*=whole/left;draw(grow);this.clearOfMain(positions,s,m);
+        }
+      }
       const clew=this.V().fromBufferAttribute(positions,cols);
       this.updateLine(this.spinnakerLines[0],[this.V(tack,base,0),this.V(m.mastX,base+luff*hoist,0)]);
       if(racer||m.wings){
