@@ -20,7 +20,7 @@ function create(ctx,destination,noise,{rush=true}={}){
  }
  function stop(){g?.stop();g=null;slack=0;}
  function update(s,volume){
-  if(s?.boatId!=='skiff')return stop();
+  if(s?.boatId!=='skiff'&&s?.boatId!=='29er')return stop();
   g??=build();const t=ctx.currentTime,to=(param,value,seconds)=>param.setTargetAtTime(value,t,seconds);
   const on=clamp(number(volume)),V=Math.hypot(number(s.vx),number(s.vy)),upright=s.capsized||s.recovering?0:1,time=number(s.time);
   to(g.output.gain,on,.08);
