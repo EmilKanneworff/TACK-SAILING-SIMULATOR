@@ -12,9 +12,10 @@
  const WALLS=['#d9b562','#e6d9b4','#eae7dc','#cf9d90','#a5604d','#87473c','#54443b','#a9aaa3','#3f3b38','#cfa368','#6f8465','#7a5142','#d8c6a0','#ece3cb','#c67a3c'];
  const TIMBER=new Set([5,6,8,10,11,14]);
  // Roofs: 0 pantiles, 1 slate, 2 flat, 3 grey sheet, 4 thatch, 5 black seam,
- // 6 black glazed tiles, 7 brown tiles, 8 orange tiles. Ten more means a
+ // 6 black glazed tiles, 7 brown tiles, 8 orange tiles, 9 weathered red tiles
+ // (7 to 9 are toned after aerial photographs of Svendborgvej). Ten more means a
  // half-hipped roof, twenty more a roof hipped down to the eaves.
- const ROOFS=['#bd6c4c','#4b4d50','#74746f','#8d9291','#6c6355','#3a3c3f','#35383b','#7d5c4b','#cf7a4c'];
+ const ROOFS=['#bd6c4c','#4b4d50','#74746f','#8d9291','#6c6355','#3a3c3f','#35383b','#80675a','#b8765a','#8f5b4e'];
  const TILES=['#c07350','#ad6248','#99604a','#c97f58','#b26a4e','#a0664f','#c97450'];
  const CELL={plain:0,window:1,door:2,hatch:3,tiles:4,boards:5,slate:6,stone:7,brick:8,brickwindow:9,frame:10,framewindow:11,boardwindow:12,gate:13,thatch:14,deck:15,
   concrete:16,rubble:17,skylight:19,shop:20,twin:21,pair:22,seam:23,brickdoor:24,lantern:25,clad:26,painted:27};
@@ -278,7 +279,7 @@
   }
   const pitch=roof===4?.5:roof===0||roof>=6?.43+.1*hash(seed+6):roof===3||roof===5?.26:.34;
   const rise=traits.ridge?(traits.ridge-eaves)*Math.min(1,d/main):Math.min(d*pitch,d>14?4.4:5.4),over=roof===4?.5:.3,drop=over*rise/b;
-  const tone=traits.tone||(roof?ROOFS[roof]:TILES[Math.floor(hash(seed)*TILES.length)]),skin=[CELL.tiles,CELL.slate,0,CELL.seam,CELL.thatch,CELL.seam,CELL.tiles,CELL.tiles,CELL.tiles][roof];
+  const tone=traits.tone||(roof?ROOFS[roof]:TILES[Math.floor(hash(seed)*TILES.length)]),skin=[CELL.tiles,CELL.slate,0,CELL.seam,CELL.thatch,CELL.seam,CELL.tiles,CELL.tiles,CELL.tiles,CELL.tiles][roof];
   // A half-hipped roof cuts the top off each gable and slopes back from it.
   const hip=hipped?full?Math.min(a*.95,b):Math.min(w*.22,b*.8):0,cut=full?b+over:b*.5,under=top+rise*.5;
   if(!full)for(const e of [-1,1]){
@@ -957,16 +958,65 @@
   };
   return {parts,middle,small,streets,trees,close};
  }
+ // Svendborgvej as the aerial photographs show it: smooth light asphalt in one
+ // unbroken ribbon, a kerb and a pavement along the wider roads, and a drive up
+ // to each house. Pavements and drives lie lowest, so that carriageways cross
+ // them. Which side has a drive, and its width, are guesses.
+ function streetsOf(out,roads,houses,heightAt){
+  const at=([x,y],lift)=>[x,heightAt(x,y)+lift,-y];
+  const lines=roads.map(([width,gravel,...flat])=>({width,gravel,points:pairs(flat).filter((p,i,all)=>!i||Math.hypot(p[0]-all[i-1][0],p[1]-all[i-1][1])>.3)})).filter(r=>r.points.length>1);
+  // At a tight bend the inner edge can fold back, so each half of a piece is
+  // turned to face the sky by itself.
+  const flat3=(a,b,c,color)=>out.face((b[2]-a[2])*(c[0]-a[0])-(b[0]-a[0])*(c[2]-a[2])<0?[a,c,b]:[a,b,c],color,PAINT);
+  const lay=([a,b,c,d],color)=>{flat3(a,b,c,color);flat3(a,c,d,color);};
+  for(const {width,gravel,points} of lines){
+   // The unit normal at each point, lengthened at bends to keep the width.
+   const normals=points.map((p,i)=>{
+    const unit=(a,b)=>{const d=Math.hypot(b[0]-a[0],b[1]-a[1])||1;return [(a[1]-b[1])/d,(b[0]-a[0])/d];};
+    const before=unit(points[i-1]||p,points[i-1]?p:points[i+1]),after=unit(points[i+1]?p:points[i-1],points[i+1]||p);
+    const x=before[0]+after[0],y=before[1]+after[1],d=Math.hypot(x,y)||1,k=1/Math.max(.6,(x*before[0]+y*before[1])/d);
+    return [x/d*k,y/d*k];
+   });
+   const strip=(from,to,lift,color)=>{for(let i=1;i<points.length;i++){
+    const side=(j,off)=>at([points[j][0]+normals[j][0]*off,points[j][1]+normals[j][1]*off],lift);
+    lay([side(i-1,from),side(i,from),side(i,to),side(i-1,to)],color);
+   }};
+   const half=width/2;
+   strip(-half,half,(gravel?.11:.14)+width*.006,gravel?'#978f7d':'#65666a');
+   if(!gravel&&width>=4)for(const s of [-1,1]){
+    const band=(a,b,lift,color)=>strip(Math.min(s*a,s*b),Math.max(s*a,s*b),lift,color);
+    band(half,half+.16,.125,'#aeaba3');band(half+.16,half+(width>=5.5?1.8:.7),.11,'#8f8c85');
+   }
+   // A dashed middle line along the through road.
+   if(width>=5.5)for(let i=1;i<points.length;i++){
+    const [ax,ay]=points[i-1],[bx,by]=points[i],d=Math.hypot(bx-ax,by-ay),x=(bx-ax)/d,y=(by-ay)/d,at3=(t,o)=>at([ax+x*t-y*o,ay+y*t+x*o],.152+width*.006);
+    if(i%2&&d>3)lay([at3(1,-.07),at3(4,-.07),at3(4,.07),at3(1,.07)],'#c9c8c0');
+   }
+  }
+  for(const [id,,,,,x,y] of houses){
+   let best=null;
+   for(const {width,points} of lines)for(let i=1;i<points.length;i++){
+    const [a,b]=points[i-1],[u,v]=points[i],dx=u-a,dy=v-b,t=Math.max(0,Math.min(1,((x-a)*dx+(y-b)*dy)/(dx*dx+dy*dy||1))),p=[a+t*dx,b+t*dy],d=Math.hypot(x-p[0],y-p[1]);
+    if(!best||d<best.d)best={d,p,width};
+   }
+   if(!best||best.d>28||best.d<best.width/2+4)continue;
+   const ux=(x-best.p[0])/best.d,uy=(y-best.p[1])/best.d,wide=1.3+.5*hash(id%991),shift=(hash(id%877)-.5)*5;
+   const corner=(along,across)=>at([best.p[0]+ux*along-uy*(across+shift),best.p[1]+uy*along+ux*(across+shift)],.1);
+   lay([corner(best.width/2,-wide),corner(best.d,-wide),corner(best.d,wide),corner(best.width/2,wide)],hash(id%769)<.5?'#7f7c76':'#989184');
+  }
+ }
  // The streets, hedges and garden trees round a village, in the same mesh as
  // its houses so that they cost no more draw calls.
- function grounds(out,{roads=[],hedges=[],trees=[],piers=[]},heightAt){
+ function grounds(out,{id='',roads=[],houses=[],hedges=[],trees=[],piers=[]},heightAt){
   // Plank jetties on posts.
   for(const [ax,ay,bx,by] of piers){
    const length=Math.hypot(bx-ax,by-ay),angle=Math.atan2(by-ay,bx-ax),u=(bx-ax)/length,v=(by-ay)/length;
    out.box((ax+bx)/2,.55,-(ay+by)/2,length,.14,1.7,angle,'#8b8172',CELL.concrete,true);
    for(let t=2;t<=length;t+=3.5)for(const side of [-.7,.7])out.box(ax+u*t-v*side,-2,-(ay+v*t+u*side),.2,2.95,.2,angle,'#5f564a');
   }
-  for(const [width,gravel,...line] of roads)for(let k=2;k<line.length;k+=2){
+  const paved=id.startsWith('svendborgvej');
+  if(paved)streetsOf(out,roads,houses,heightAt);
+  else for(const [width,gravel,...line] of roads)for(let k=2;k<line.length;k+=2){
    const [ax,ay,bx,by]=line.slice(k-2,k+2),length=Math.hypot(bx-ax,by-ay)||1,nx=(ay-by)/length*width/2,ny=(bx-ax)/length*width/2;
    const at=(x,y)=>[x,heightAt(x,y)+(gravel?.1:.16),-y];
    out.face([at(ax-nx,ay-ny),at(bx-nx,by-ny),at(bx+nx,by+ny),at(ax+nx,ay+ny)],gravel?'#978b70':'#5f605e',CELL.concrete);

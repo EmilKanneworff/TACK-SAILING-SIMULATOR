@@ -58,7 +58,9 @@ function look(e,w,kind='village'){
  const farm=['barn','farm_auxiliary','stable','cowshed'].includes(t.building)||w.area>(kind==='suburb'?600:260);
  let wall,roof,eaves=levels?levels*2.8+.2:n<.6?2.7:3.2;
  if(summer){eaves=shed?2:2.3;wall=pick(n,[[.3,8],[.52,5],[.74,11],[.88,6],[1,2]]);roof=pick(m,[[.6,5],[.85,3],[1,6]]);}
- else if(shed){eaves=2.2;wall=pick(n,[[.35,8],[.6,5],[.8,6],[1,2]]);roof=m<.6?5:3;}
+ else if(shed){eaves=2.2;wall=pick(n,[[.35,8],[.6,5],[.8,6],[1,2]]);roof=m<.6?5:3;
+  // Along Svendborgvej most garages have a flat roof of dark felt.
+  if(kind==='suburb'){wall=pick(n,[[.3,2],[.55,4],[.8,8],[1,7]]);roof=m<.75?2:3;}}
  else if(farm){eaves=3.2;wall=pick(n,[[.4,4],[.7,2],[.85,5],[1,0]]);roof=pick(m,[[.65,3],[.85,0],[1,6]]);}
  else if(kind==='suburb'){wall=pick(n,[[.35,4],[.6,0],[.9,2],[1,5]]);roof=pick(m,[[.5,0],[.8,6],[1,3]]);}
  else{
@@ -79,18 +81,29 @@ for(const [i,village] of [...VILLAGES,...AREAS.filter(()=>layers[3])].entries())
  const {room=12,mapped=false}=village,later=i>=VILLAGES.length;
  const candidates=(layers[later?3:i]).filter(e=>{const t=e.tags||{};return t.building&&t.building!=='roof'&&(e.geometry||e.members)&&!used.has(e.id);})
   .map(e=>({e,pts:segmentsOf(e).flat()})).filter(({pts})=>pts.length);
- for(const {e,pts} of later?candidates.sort((a,b)=>wings(b.e).area-wings(a.e).area||a.e.id-b.e.id):candidates){
+ // Along Svendborgvej a footprint keeps its notches, so that L and U plans
+ // read as such, and garages and sheds are built too.
+ const full=mapped?.92:undefined;
+ for(const {e,pts} of later?candidates.sort((a,b)=>(b.e.id in observed)-(a.e.id in observed)||wings(b.e,full).area-wings(a.e,full).area||a.e.id-b.e.id):candidates){
   const t=e.tags;
   const centre=[pts.reduce((s,p)=>s+p[0],0)/pts.length,pts.reduce((s,p)=>s+p[1],0)/pts.length];
   if(village.select?!village.select(centre):pts.some(p=>Math.hypot(p[0]-village.x,p[1]-village.y)>village.radius))continue;
-  const w=wings(e);// Where the road is pressed together, the small sheds give way.
-  if(w.area<=(mapped?35:9))continue;
-  const [cx,cy]=w.out[0],here=mapped&&map.fromMetric(cx,cy);
-  const place=mapped?([x,y])=>[here.x+x-cx,here.y+y-cy]:([x,y])=>[c.x+x-village.x,c.y+y-village.y];
-  // Ashore, with room to the water, and not through a house or a street.
-  if(pts.some(p=>world.sample(...place(p)).distance>-room))continue;
-  const boxes=w.out.map(([x,y,width,depth])=>[...place([x,y]),Math.hypot(width,depth)/2]);
-  if(later&&(overlaps(boxes,drawn,village.apart??.6)||boxes.some(([x,y,r])=>streets.some(s=>lineDistance([x,y],s.line)<s.half+r*.7))))continue;
+  // A house seen on the photographs falls back to the plainer plan if its
+  // notched one does not fit.
+  let found=null;
+  for(const fill of mapped&&e.id in observed?[full,undefined]:[full]){
+   const w=wings(e,fill);// Where the road is pressed together, the small sheds give way.
+   if(w.area<=(mapped?18:9))continue;
+   const [cx,cy]=w.out[0],here=mapped&&map.fromMetric(cx,cy);
+   const place=mapped?([x,y])=>[here.x+x-cx,here.y+y-cy]:([x,y])=>[c.x+x-village.x,c.y+y-village.y];
+   // Ashore, with room to the water, and not through a house or a street.
+   if(pts.some(p=>world.sample(...place(p)).distance>-room))continue;
+   const boxes=w.out.map(([x,y,width,depth])=>[...place([x,y]),Math.hypot(width,depth)/2]);
+   if(later&&(overlaps(boxes,drawn,e.id in observed?.7:village.apart??.6)||boxes.some(([x,y,r])=>streets.some(s=>lineDistance([x,y],s.line)<s.half+r*.7))))continue;
+   found={w,place,boxes};break;
+  }
+  if(!found)continue;
+  const {w,place,boxes}=found;
   drawn.push(...boxes);used.add(e.id);
   const [wall,roof,eaves]=observed[e.id]??(([a,h,r])=>[a,r,Math.round(h*10)])(look(e,w,village.kind));
   houses.push([e.id,wall,roof,eaves,round(w.angle,3),...w.out.flatMap(([x,y,width,depth])=>{const [u,v]=place([x,y]);return [round(u),round(v),round(width),round(depth)];})]);

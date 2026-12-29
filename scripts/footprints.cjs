@@ -7,7 +7,7 @@ const segmentsOf=e=>(e.geometry?[e.geometry]:e.members.map(m=>m.geometry).filter
 });
 // Oriented rectangles covering a footprint. A plain house is one rectangle;
 // wings of an L-shaped or courtyard building get one each.
-function wings(e){
+function wings(e,full=.83){
  const edges=segmentsOf(e);
  const [a,b]=edges.reduce((best,s)=>Math.hypot(s[1][0]-s[0][0],s[1][1]-s[0][1])>Math.hypot(best[1][0]-best[0][0],best[1][1]-best[0][1])?s:best);
  const angle=Math.atan2(b[1]-a[1],b[0]-a[0]),c=Math.cos(angle),s=Math.sin(angle);
@@ -27,7 +27,7 @@ function wings(e){
   const x=u0+(i+w/2)*du,y=v0+(j+d/2)*dv;
   out.push([x*c-y*s,x*s+y*c,w*du,d*dv]);
  };
- if(count>.83*cols*rows){add(0,0,cols,rows);return {angle,area,out};}
+ if(count>full*cols*rows){add(0,0,cols,rows);return {angle,area,out};}
  for(let left=count;left>.13*count&&out.length<9;){
   // Largest rectangle under a histogram, row by row.
   const height=new Int32Array(cols+1);let best=null;
