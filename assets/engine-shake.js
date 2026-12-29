@@ -16,8 +16,9 @@ const LOOK={
  minijet:{shift:.0012,roll:.009,kick:0,order:.8,idle:1600,fast:4500},
  ferry:{shift:.0035,roll:.0012,kick:.007,order:.75,idle:650,fast:1800}
 };
-// The owner asked for 15 % less than first shown (28 Dec).
-const SHAKE=.85;
+// The owner asked for 15 % less than first shown (28 Dec), and then 15 % less
+// again on every motorboat (29 Dec).
+const SHAKE=.85*.85;
 const now={x:0,y:0,z:0,roll:0,pitch:0};
 // The tremble at these revs. It is strongest at idle and a third as much under way.
 function buzz(look,time,rpm,i=0){
