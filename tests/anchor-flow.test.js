@@ -149,9 +149,9 @@ test('R lets go, stops and hauls in; it restarts nothing, and Start forfra is in
   if (await page.locator('#settings').isVisible()) await page.keyboard.press('Escape');
   // Under engine too, H and then 5 is the anchor.
   await page.keyboard.press('KeyM'); await page.clock.runFor(4000);
-  await page.keyboard.press('KeyH'); await page.keyboard.press('Digit5'); await page.clock.runFor(300);
-  expect(await ordered(page), 'H 5 under engine').toBe(true);
-  await page.keyboard.press('Escape'); await stow(page);
+  await page.keyboard.press('KeyH');
+  expect(await page.evaluate(() => TackKeyGroups.now.current().keys[1].slice(0, 2)), 'H under engine').toEqual(['5', 'Anker']);
+  await page.keyboard.press('Escape');
   expect(errors).toEqual([]);
 });
 

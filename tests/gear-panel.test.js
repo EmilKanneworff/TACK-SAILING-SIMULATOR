@@ -233,9 +233,10 @@ test('the engine lever on the yacht is the lever on the ferry', async ({ page })
 
 test('a grey button says why and gives no order', async ({ page }) => {
   await sail(page, 'yacht'); await openWater(page, { vx: 4 });
-  const anchor = await tool(page, 'anchor');
-  await expect(anchor).toHaveAttribute('aria-disabled', 'true');
-  await expect(anchor).toContainText(/For (høj fart|dybt)/);
+  // The anchor has its own dial now: grey, with the reason in its name.
+  const anchor = page.locator('#gearDials [data-dial=anchor]');
+  await expect(anchor).toHaveAttribute('data-off', '');
+  await expect(anchor).toHaveAttribute('aria-label', /For (høj fart|dybt)/);
   await anchor.click({ force: true }); await page.clock.runFor(100);
   expect((await orders(page)).anchor).toBeUndefined();
   await expect(page.locator('#toast')).toContainText(/\S/);
