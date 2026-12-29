@@ -96,7 +96,8 @@ test('U tilts the engines right out of the water with one press and down with th
   const half = await angle(); expect(half).toBeLessThan(68); await page.waitForTimeout(900); expect(Math.abs(await angle() - half)).toBeLessThan(.5);
   await page.keyboard.press('KeyJ'); await expect.poll(angle, { timeout: 25000 }).toBeLessThan(0);
   // At speed they go to the end of the trim range and no further.
-  await page.keyboard.down('ArrowUp'); await page.waitForTimeout(1500); await page.keyboard.up('ArrowUp'); await expect.poll(() => page.evaluate(() => Math.hypot(SAILING_GAME.state.vx, SAILING_GAME.state.vy)), { timeout: 30000 }).toBeGreaterThan(7);
+  // Held until the lever is well forward: on a busy machine 1.5 s gives few frames.
+  await page.keyboard.down('ArrowUp'); await expect.poll(() => page.evaluate(() => SAILING_GAME.state.motor.order), { timeout: 15000 }).toBeGreaterThan(.8); await page.keyboard.up('ArrowUp'); await expect.poll(() => page.evaluate(() => Math.hypot(SAILING_GAME.state.vx, SAILING_GAME.state.vy)), { timeout: 30000 }).toBeGreaterThan(7);
   await page.keyboard.press('KeyU'); await expect(page.locator('#toast')).toContainText('helt trimmet op', { timeout: 15000 }); expect(await angle()).toBeLessThan(14.6);
   expect(errors).toEqual([]);
 });
