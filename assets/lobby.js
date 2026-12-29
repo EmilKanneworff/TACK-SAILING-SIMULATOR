@@ -259,5 +259,5 @@
   }
   globalThis.FriVindLobby={init,boatChanged,startFree:()=>fleet?.startFree(),startRace:(...args)=>fleet?.startRace(...args),
     step:(...args)=>fleet?.step(...args),release:()=>fleet?.release(),render:(...args)=>fleet?.render(...args),
-    back:()=>send({type:'lobby'}),get fleet(){return fleet;}};
+    back:()=>send({type:'lobby'}),get online(){return !!room;},get fleet(){return fleet;}};
 })();

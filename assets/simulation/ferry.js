@@ -104,6 +104,15 @@ function prepare(s,c,control,dt){
  m.throttle=target;m.shaft=move(m.shaft,against?0:target,dt/pace);
  clutch(s,m,dt);
  diesels(s,m,p,dt);
+ // Screws driving against the way she carries, or biting while she still
+ // stands, whip the water white. Only the fight against her way shudders in the
+ // hull. Both 0 to 1.
+ if(c.handling){
+  const u=(s.vx-(s.waterX||0))*Math.cos(s.theta)+(s.vy-(s.waterY||0))*Math.sin(s.theta),turns=Math.abs(m.shaft);
+  const against=smooth(.3,1.5,-Math.sign(m.shaft)*u),bite=smooth(p.idle,.75,turns)*(m.under??1);
+  m.churn=move(m.churn||0,bite*Math.max(against,.6*(1-smooth(.5,2.2,Math.abs(u)))),dt*2);
+  m.shudder=move(m.shudder||0,bite*against,dt*2);
+ }
  m.bow=move(m.bow,clamp(ask.bow||0,-1,1),dt/.7);
  m.lights=!!ask.lights;m.searchlight=!!ask.searchlight;m.horn=ask.horn?1:Math.max(0,m.horn-dt*3);
  m.notice=null;
@@ -125,6 +134,13 @@ function propeller(p,rho,shaft,u){
  const thrust=way*rho*n*n*D**4*kt*(n<0?p.astern:1);
  return {n,thrust,wash:thrust>0?.72*(Math.sqrt(Math.max(0,u)**2+2*thrust/(rho*area))-Math.max(0,u)):0};
 }
+// Thrust and race with the player's pull setting: the same propeller, pushing
+// that much harder.
+function stronger(p,c,{thrust,wash},u){
+ const k=root.SailingPowerboat?.pullOf(c)??1;if(k===1)return [thrust,wash];
+ const T=thrust*k,area=Math.PI*p.diameter**2/4;
+ return [T,T>0?.72*(Math.sqrt(Math.max(0,u)**2+2*T/(c.waterDensity*area))-Math.max(0,u)):0];
+}
 function forces(s,c,a,wind,P,env,dt){
  const m=s.motor,p=c.propulsion,out={forward:0,side:0,vertical:0,roll:0,pitch:0,yaw:0};
  const add=(point,forward,side,up=0)=>{const t=P.forceMoment(s,point,forward,side,up);
@@ -132,7 +148,7 @@ function forces(s,c,a,wind,P,env,dt){
  const u=(s.vx-(s.waterX||0))*a.fx+(s.vy-(s.waterY||0))*a.fy;
  // The part of the disc a sea lifts clear of the water gives nothing.
  m.under=root.SailingPowerboat?root.SailingPowerboat.dipped(P.waterContact(s,p.position,env).depth,p.diameter/2):1;
- const {n,thrust:full,wash:race}=propeller(p,c.waterDensity,m.shaft,u),thrust=full*m.under,wash=race*m.under;
+ const screw=propeller(p,c.waterDensity,m.shaft,u),n=screw.n,[full,race]=stronger(p,c,screw,u),thrust=full*m.under,wash=race*m.under;
  m.thrust=thrust;m.wash=wash;
  // A propeller that stands still is a brake, and the square stern digs in
  // when she goes astern.
