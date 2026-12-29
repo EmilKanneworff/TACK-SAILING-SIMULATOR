@@ -131,6 +131,8 @@ CC BY kræver, at ophavsmanden nævnes. Det sker her og i spillet.
 
 Spilles, når en motor går i eller ud af gear. Der er ikke fundet en fri optagelse af et bådgear, så `gearklonk` er sat sammen af optagelser af Joseph Sardin fra BigSoundBank, alle CC0. Skiftet fortælles i fire trin på knap 0,4 sekunder: et knirk (en [stor skralde](https://bigsoundbank.com/large-ratchet-s0795.html), spillet langsomt), et skub ([bagagerumslåget](https://bigsoundbank.com/car-trunk-1-s1512.html) bagfra), et dybt dunk (samme låg, spillet langsomt og uden diskant) og et dæmpet klonk ([stallås, der låses op](https://bigsoundbank.com/barn-lock-unlocking-s1539.html) og [låses](https://bigsoundbank.com/barn-lock-locking-s1540.html)).
 
+Optagelserne hedder hos BigSoundBank "Large ratchet", "Car trunk 1", "Barn lock, unlocking" og "Barn lock, locking".
+
 ## Lyde, spillet selv beregner
 
 Jeg har søgt på nettet efter en fri optagelse af foil, wire og bovpropel uden at finde en, der passer. Disse er derfor beregnet:

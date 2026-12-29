@@ -61,6 +61,10 @@ const KINDS={
     tone:[-46,-43,-37,-35,-8,0,-37,-28,-6,-10,-9,-11,-8,-15,-12,-21,-24,-24,-31,-40,-44,-46,-51],
     noise:[-37,-33,-27,-26,-14,-12,-28,-23,-16,-20,-19,-16,-10,-15,-18,-23,-21,-20,-27,-35,-37,-37,-42],
     orders:{2:-8,3:-12,4:-14,5:-6,5.5:-15,6:-4,7:-12,8:-5,10:-10,12:-9,16:-14}}]},
+ // Two banks that never fire quite in turn: the ear hears a bank at a time, and
+ // that is the slow roll of a V8. Raw pipes that end at the waterline.
+ v8:{cylinders:8,steps:V8,bank:[0,1,1,0,1,0,0,1],weak:.52,seed:3301,attack:7,decay:30,
+  pipes:[[58,.030,1],[104,.022,.95],[176,.015,.72],[310,.009,.46],[560,.0055,.27],[1020,.003,.13]],second:1.09,gas:.30,gasTone:1500,uneven:.13,early:.020,tones:EIGHT},
  // The same engine in a modern outboard: rounder pulses, less rasp.
  rib:{cylinders:8,steps:[...V8.slice(0,5),5200],bank:[0,1,1,0,1,0,0,1],weak:.66,seed:8121,attack:11,decay:36,
   pipes:[[64,.026,1],[118,.019,.90],[205,.012,.62],[390,.007,.34],[760,.0035,.14]],second:1.06,gas:.20,gasTone:1100,uneven:.08,early:.013,
