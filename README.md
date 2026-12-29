@@ -58,7 +58,7 @@ npm run test:six-rigs               # seks klienter med blandede rigs
 
 `npm test` og `npm run test:browser` finder selv testfilerne i `tests/` (`scripts/run-tests.cjs`). En ny test skal ikke skrives ind i `package.json`. Lange browserkørsler med deres eget script står i `BROWSER_APART`. `node scripts/run-tests.cjs node --list` viser listen.
 
-Før en landing kører man kun ændringens egne tests og `node --test tests/all-boats-finite.test.js` (ca. 18 s), som sejler alle både og fejler ved ugyldige tal og nedbrud. Den fulde pakke (`npm test`, `npm run test:browser` og `node scripts/run-tests.cjs long`) kører bagefter på main.
+Før en landing kører man kun ændringens egne tests og `node --test tests/all-boats-finite.test.js` (ca. 18 s), som sejler alle både og fejler ved ugyldige tal og nedbrud. Den fulde pakke (`npm test`, `npm run test:browser` og `node scripts/run-tests.cjs long`) kører bagefter i skyen ved hver ændring på main (`.github/workflows/full-tests.yml`).
 
 Browserprøverne bruger Playwright og Chrome. Standardkørslen bruger én testarbejder, så lokale flerklientprøver ikke konkurrerer om maskinen. Angiv `CHROME_PATH` for en anden Chrome-installation. Optagelser i afleveringen kan genskabes med `node scripts/review-manoeuvres.cjs` og kræver også ffmpeg.
 
