@@ -138,10 +138,24 @@
   // while she ticks over. The exhaust leaves through the hub under water, so it
   // is first seen where its bubbles break the surface, astern of the propeller.
   const tip=new WeakMap();
+  // Spray off a small inflatable: ragged bursts from both sides that break into
+  // drops and fall. No two are alike, or they would draw two straight lines.
+  function torn(f,scene,s){
+    const m=scene.model,speed=Math.hypot(s.vx,s.vy),fly=clamp((speed-3.5)/4,0,1),half=m.beam/2;
+    if(fly<=0)return;
+    for(const side of [-1,1]){
+      // Bursts come and go on each side on their own.
+      const beat=Math.max(0,Math.sin(s.time*(6.1+side*.9))+.7*Math.sin(s.time*(14.3-side*1.7)+2));
+      const at=m.length*(.08-.45*Math.random()),out=1+1.7*Math.random();
+      f.stream('fly'+side,fly*(60+420*beat*beat),{x:at,y:.10,z:side*(half+.02)},
+        {port:-side*out,up:.5+1.5*Math.random(),aft:.4,spread:1.5,carry:.45,life:.75,size:.032,grow:.03,alpha:.85,spray:true});
+    }
+  }
   function outboard(scene,s,dt,env,engines,leg){
     tick(scene,s);
     if(!(dt>0))return;
     let f=null;
+    if(scene.model.id==='gummi'&&engines.some((e,i)=>Math.abs(s.motor?.engines?.[i]?.rpm||0)>200))torn(f=frame(scene,s,dt,env),scene,s);
     for(const [i,e] of engines.entries()){
       const rpm=Math.abs(s.motor?.engines?.[i]?.rpm||0);if(rpm<=200)continue;
       f||=frame(scene,s,dt,env);
