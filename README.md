@@ -56,6 +56,8 @@ FRI_VIND_TEST_FRONTEND=dist npm run test:physical-fleet
 npm run test:six-rigs               # seks klienter med blandede rigs
 ```
 
+`npm test` og `npm run test:browser` finder selv testfilerne i `tests/` (`scripts/run-tests.cjs`). En ny test skal ikke skrives ind i `package.json`. Lange browserkørsler med deres eget script står i `BROWSER_APART`. `node scripts/run-tests.cjs node --list` viser listen.
+
 Browserprøverne bruger Playwright og Chrome. Standardkørslen bruger én testarbejder, så lokale flerklientprøver ikke konkurrerer om maskinen. Angiv `CHROME_PATH` for en anden Chrome-installation. Optagelser i afleveringen kan genskabes med `node scripts/review-manoeuvres.cjs` og kræver også ffmpeg.
 
 ## Simulation og live-tjeneste
