@@ -1599,6 +1599,7 @@ if(typeof module!=='undefined'&&module.exports)module.exports=SailingMap;
 <script src="assets/minijet-helm.js"></script>
 <script src="assets/speedboat-helm.js"></script>
 <script src="assets/craft-camera.js"></script>
+<script src="assets/camera-clear.js"></script>
 <script src="assets/tow-model.js"></script>
 <script src="assets/pickup-audio.js"></script>
 <script src="assets/launch-audio.js"></script>
@@ -6176,9 +6177,22 @@ class SailingScene {
     if(this.lookRest){this.camera.position.copy(this.lookRest);this.lookRest=null;}
     this.followCamera(s,dt,mode,reset,env);
     look?.settle(dt);
-    if(!look?.yaw&&!look?.pitch)return;
+    const rest=this.camera.position.clone();
+    if(look?.yaw||look?.pitch){this.lookRest=rest;this.turnLook(s,mode,env,look);}
+    // Outside, the eye rises over whatever stands between it and the boat.
+    if(this.keepClear(s,dt,mode,reset))this.lookRest=rest;
+  }
+  // Not from on board, and not with the eyes of the driver over the trailer.
+  keepClear(s,dt,mode,reset){
+    const driven=!!s.tow&&!s.tow.aboard;
+    if(mode===FIRST_PERSON_CAMERA||!driven&&(mode===2||this.lookBack)||driven&&global.TackLaunch?.now?.view===2){this.cameraClear?.off();return false;}
+    const centre=driven&&this.lookCentre?this.lookCentre.clone():this.boatRoot.position.clone();
+    centre.y=Math.max(0,centre.y)+(driven?.6:this.model.deckY+1);
+    const clear=this.cameraClear??=new global.TackCameraClear();
+    return clear.apply(this,centre,driven?4:clamp((this.model.length||6)*.5,2,12),dt,reset,mode,driven?s.tow.car.theta:s.theta,driven);
+  }
+  turnLook(s,mode,env,look){
     const {camera}=this,up=this.V(0,1,0);
-    this.lookRest=camera.position.clone();
     if(mode===FIRST_PERSON_CAMERA||mode===2){
       // From on board the head turns.
       const ahead=camera.getWorldDirection(this.V()),level=Math.asin(clamp(ahead.y,-1,1));
