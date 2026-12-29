@@ -46,11 +46,14 @@ class VWake{
     const froude=speed/Math.sqrt(G*waterline);
     let wet=actor.isFoiler?limit((state.foiling?.hullWetFraction??state.hydro?.hullWetFraction??1)*4.6):1;
     if(m.sailboard&&state.motor?.foil)wet*=1-limit((state.motor.lift||0)*1.4);
-    // A dinghy's arms stand lower than a ship's.
-    const strength=steepness(speed,waterline,now.planing||0,wet,fx.heaviness??0)*mix(.95,1.05,smooth(2,7,waterline));
+    // A dinghy the size of a Laser is small in the picture, so her arms are
+    // drawn a little steeper and wider to read as well as a motor boat's.
+    const dinghy=smooth(2.2,3.6,waterline)*(1-smooth(4.5,7,waterline));
+    const strength=steepness(speed,waterline,now.planing||0,wet,fx.heaviness??0)*mix(.95,1.05,smooth(2,7,waterline))*(1+.22*dinghy);
     if(strength<.012)return false;
     const reach=limit(5.5*length+7*speed,12,150),stem=m.hullSections?.at(-1)?.[0]??length*.46;
     let back=0,x=0,z=0,left=Infinity,right=-Infinity,low=Infinity,high=-Infinity;
+    const track=[];
     for(let i=0;i<POINTS;i++){
       const age=AT[i]*reach/Math.max(.4,speed),p=(i&&water.pathAt(path,time-age))||(i?path.at(-1):now);
       const px=p.x+stem*p.forwardX+(p.driftX||0)*(time-p.t),pz=-(p.y+stem*p.forwardY+(p.driftY||0)*(time-p.t));
@@ -60,14 +63,23 @@ class VWake{
       back+=at;x=qx;z=qz;
       // She only leaves a wave where she has been going, and it dies with age.
       const laid=i?smooth(.3,1.2,p.speed)*Math.exp(-(time-p.t)/35):1;
-      u.vwPath.value[n*POINTS+i].set(x,z,back,strength*laid*(i===POINTS-1?0:1));
+      track.push({x,z,back,strength:strength*laid*(i===POINTS-1?0:1)});
       left=Math.min(left,x);right=Math.max(right,x);low=Math.min(low,z);high=Math.max(high,z);
     }
+    // Sailing straight, one stretch from her stem to the end says it all, and
+    // the water is spared four of the five.
+    const a=track[0],b=track[POINTS-1],held=track[POINTS-2].strength,cx=b.x-a.x,cz=b.z-a.z,chord=Math.hypot(cx,cz)||1;
+    const straight=track.every((p,i)=>i===POINTS-1||Math.abs((p.x-a.x)*cz-(p.z-a.z)*cx)/chord<.25&&
+      Math.abs(p.strength-mix(a.strength,held,p.back/b.back))<.2*a.strength);
+    if(straight){
+      u.vwPath.value[n*POINTS].set(a.x,a.z,0,a.strength);
+      u.vwPath.value[n*POINTS+1].set(cx/chord,cz/chord,chord,held);
+    }else track.forEach((p,i)=>u.vwPath.value[n*POINTS+i].set(p.x,p.z,p.back,p.strength));
     const slope=armSlope(speed,waterline),wave=limit(2*Math.PI*speed*speed/G*2/3,.6,.7+.34*length);
     const offset=actor.isCat?Math.max(...m.hullOffsets.map(Math.abs)):0;
     const spread=back*slope+offset+2*wave;
-    u.vwBox.value[n].set((left+right)/2,(low+high)/2,Math.hypot(right-left,high-low)/2+spread,0);
-    u.vwShape.value[n].set(wave,limit(.11+.035*length,.16,.8),slope,offset+beam*.14);
+    u.vwBox.value[n].set((left+right)/2,(low+high)/2,Math.hypot(right-left,high-low)/2+spread,straight?0:1);
+    u.vwShape.value[n].set(wave,limit(.11+.035*length,.16,.8)+.05*dinghy,slope,offset+beam*.14);
     // White along the ridge: a trace at hull speed, a clear line on the plane.
     u.vwMore.value[n].set(length,froude,.07*smooth(.28,.45,froude)+.30*smooth(.5,1.1,froude),back);
     return true;
@@ -81,37 +93,55 @@ const shader=`
     vec2 sum=vec2(0.);shade=vec2(0.);
     for(int i=0;i<${HULLS};i++){
       if(i>=vwHulls)break;
-      vec2 from=p-vwBox[i].xy;
-      if(dot(from,from)>vwBox[i].z*vwBox[i].z)continue;
-      float nearest=1e9,back=0.,strength=0.,out_=0.;vec2 astern=vec2(0.),aside=vec2(0.);
-      for(int j=0;j<${POINTS-1};j++){
-        vec4 a=vwPath[i*${POINTS}+j],b=vwPath[i*${POINTS}+j+1];
-        vec2 run=b.xy-a.xy,d=p-a.xy;float long2=max(1e-6,dot(run,run));
-        float t=clamp(dot(d,run)/long2,0.,1.);vec2 off=d-run*t;float far=dot(off,off);
-        if(far<nearest){
-          nearest=far;back=mix(a.z,b.z,t);strength=mix(a.w,b.w,t);astern=run/sqrt(long2);
-          aside=vec2(-astern.y,astern.x);float s=dot(d,aside);out_=abs(s);if(s<0.)aside=-aside;
+      float back=0.,strength=0.,out_=0.;vec2 astern=vec2(0.),aside=vec2(0.);
+      if(vwBox[i].w<.5){
+        // Her track is one straight line: where she is and which way it runs.
+        vec4 a=vwPath[i*${POINTS}],b=vwPath[i*${POINTS}+1];
+        vec2 d=p-a.xy;back=dot(d,b.xy);
+        if(back<=0.||back>=b.z)continue;
+        astern=b.xy;aside=vec2(-b.y,b.x);float s=dot(d,aside);out_=abs(s);if(s<0.)aside=-aside;
+        strength=mix(a.w,b.w,back/b.z);
+      }else{
+        vec2 from=p-vwBox[i].xy;
+        if(dot(from,from)>vwBox[i].z*vwBox[i].z)continue;
+        float nearest=1e9;
+        for(int j=0;j<${POINTS-1};j++){
+          vec4 a=vwPath[i*${POINTS}+j],b=vwPath[i*${POINTS}+j+1];
+          vec2 run=b.xy-a.xy,d=p-a.xy;float long2=max(1e-6,dot(run,run));
+          float t=clamp(dot(d,run)/long2,0.,1.);vec2 off=d-run*t;float far=dot(off,off);
+          if(far<nearest){
+            nearest=far;back=mix(a.z,b.z,t);strength=mix(a.w,b.w,t);astern=run/sqrt(long2);
+            aside=vec2(-astern.y,astern.x);float s=dot(d,aside);out_=abs(s);if(s<0.)aside=-aside;
+          }
         }
+        if(back<=0.)continue;
       }
-      if(back<=0.||strength<=0.)continue;
+      if(strength<=0.)continue;
       vec4 shape=vwShape[i],more=vwMore[i];
       float wave=shape.x,slope=shape.z,cosine=inversesqrt(1.+slope*slope),sine=slope*cosine;
       // Across the arm, outward positive.
       float n=(out_-shape.w-slope*back)*cosine;
       // The ridge spreads slowly, and is never drawn thinner than a pixel.
       float thin=shape.y*sqrt(1.+back/(5.*more.x)),w=max(thin,.9*pixel);
-      if(n>3.*w||n<-5.*wave-3.*w)continue;
+      // An arm far under a pixel wide shows nothing worth the sums.
+      if(thin<.12*pixel)continue;
+      if(n>2.8*w||n<-4.*wave-2.*w)continue;
       float S=strength*sqrt(thin/w)*pow(1.+back/(2.5*more.x),-.42)
         *smoothstep(0.,.3*more.x,back)*(1.-smoothstep(.65*more.w,more.w,back));
-      float one=n/w,two=(n+1.75*w)/w,ridge=exp(-one*one),hollow=exp(-two*two);
+      // The ridge and its hollow are only reckoned where they reach.
+      float one=n/w,two=(n+1.75*w)/w,ridge=0.,hollow=0.;
+      if(n>-4.6*w){ridge=exp(-one*one);hollow=exp(-two*two);}
       float k=6.2832/wave,phase=k*(back*.8165-out_*.5774),sn=sin(phase),cs=cos(phase);
       // The ridge is made up of the slanting crests that run off it.
       float beads=.86+.24*cs,across=S*1.17*(-2.*one*ridge*beads+1.3*two*hollow);
       float fine=1.-smoothstep(.16,.38,pixel/wave);
-      float inside=smoothstep(-.3*w,1.4*w,-n)*exp(min(0.,n)/(2.*wave))*fine;
-      float feather=-1.05*S*sn*inside;
-      // Athwart crests between the arms, seen only below hull speed.
-      float athwart=.2*S*sin(k*.6667*back)*smoothstep(wave,2.*wave,-n)*exp(min(0.,n+wave)/(2.*wave))*(1.-smoothstep(.45,.65,more.y))*fine;
+      float inside=0.,feather=0.,athwart=0.;
+      if(n<.3*w){
+        inside=smoothstep(-.3*w,1.4*w,-n)*exp(min(0.,n)/(2.*wave))*smoothstep(-4.*wave-2.*w,-3.*wave,n)*fine;
+        feather=-1.05*S*sn*inside;
+        // Athwart crests between the arms, seen only below hull speed.
+        if(more.y<.65&&n<-wave)athwart=.2*S*sin(k*.6667*back)*smoothstep(wave,2.*wave,-n)*exp(min(0.,n+wave)/(2.*wave))*(1.-smoothstep(.45,.65,more.y))*fine;
+      }
       float dBack=-sine*across+feather*.8165-athwart,dSide=cosine*across-feather*.5774;
       sum+=astern*dBack+aside*dSide;
       float strong=clamp(S/.2,0.,1.);
