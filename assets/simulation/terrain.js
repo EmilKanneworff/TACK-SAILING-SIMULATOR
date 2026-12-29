@@ -334,9 +334,9 @@ for(const edge of g.SailingSlipway?.edges()||[])addEdge(...edge);
 const moorings=new Map(),mooringGrid=new Map();
 for(const port of g.SeaChart?.ports||[]){
  const list=[],{cx,cy,deck=1.3}=port,found=ISLANDS.find(i=>i.id===sample(cx,cy).island),island=found?.whole||found,open=island?.open||[];
- let area=0,bollard=4;const edges=[],f=port.ferryBerth;
+ let area=0,bollard=4;const edges=[],berths=[port.ferryBerth,port.carBerth].filter(b=>Number.isFinite(b?.quayX));
  // Nothing stands where the ferry lays her gate on the quay.
- const gate=(x,y)=>{if(!Number.isFinite(f?.quayX))return false;const c=Math.cos(f.heading),s=Math.sin(f.heading),u=x-f.quayX,v=y-f.quayY;return Math.abs(u*s-v*c)<1.6&&Math.abs(u*c+v*s)<3.2;};
+ const gate=(x,y)=>berths.some(f=>{const c=Math.cos(f.heading),s=Math.sin(f.heading),u=x-f.quayX,v=y-f.quayY;return Math.abs(u*s-v*c)<1.6&&Math.abs(u*c+v*s)<3.2;});
  island?.points.forEach((p,i)=>{const q=island.points[(i+1)%island.points.length];area+=p.x*q.y-q.x*p.y;});
  const moor=(from,to)=>{for(let i=from+1;i<=to;i++){
   let a=island.points[i-1],b=island.points[i];
@@ -355,7 +355,7 @@ for(const port of g.SeaChart?.ports||[]){
   if(notch){const a=island.points[from],b=island.points[to],len=Math.hypot(b.x-a.x,b.y-a.y),from0=bollard;moor(from,to);bollard=len<from0?from0-len:(11-(len-from0)%11);continue;}
   moor(from,to);
  }
- if(Number.isFinite(f?.quayX))for(const side of [-1,1]){
+ for(const f of berths)for(const side of [-1,1]){
   // On either side of her stern, as far as the quay reaches.
   const c=Math.cos(f.heading),s=Math.sin(f.heading),x=f.quayX+s*side*3.4,y=f.quayY-c*side*3.4;let best=null;
   for(const {a,dx,dy,len} of edges)for(const aside of [0,-.5,.5,-1,1,-1.5,1.5,-2,2,-2.5,2.5,-3,3]){
@@ -363,10 +363,16 @@ for(const port of g.SeaChart?.ports||[]){
    const q={x:a.x+dx*along-dy*.75,y:a.y+dy*along+dx*.75,angle:Math.atan2(dy,dx)},distance=Math.hypot(a.x+dx*along-x,a.y+dy*along-y);
    if((!best||distance<best.distance)&&!gate(q.x,q.y))best={...q,distance};
   }
+  // The island berths have no quay in the outline: there the bollards stand
+  // on the berth's own apron.
+  const apron=f===port.carBerth&&(!best||best.distance>6);
+  if(apron)best={x:f.quayX+s*side*3.2-c*.75,y:f.quayY-c*side*3.2-s*.75,angle:f.heading+Math.PI/2};
   if(!best)continue;
-  let own=list.find(q=>q.what==='bollard'&&!q.ferry&&Math.hypot(q.x-best.x,q.y-best.y)<2.6);
-  if(!own)list.push(own={x:best.x,y:best.y,height:deck+.34,angle:best.angle,what:'bollard'});
-  own.ferry=side;
+  // The car ferry's bollards are marked apart, so each berth keeps its own two.
+  const tag=f===port.carBerth?'carFerry':'ferry';
+  let own=list.find(q=>q.what==='bollard'&&!q.ferry&&!q.carFerry&&Math.hypot(q.x-best.x,q.y-best.y)<2.6);
+  if(!own)list.push(own={x:best.x,y:best.y,height:apron?1.32:deck+.34,angle:best.angle,what:'bollard'});
+  own[tag]=side;
  }
  for(const [,stone,path,width=.85,closed] of port.docks||[])if(!stone)for(let i=1;i<path.length;i++){
   const [a,b]=path[i-1],[u,v]=path[i],len=Math.hypot(u-a,v-b),n=Math.max(1,Math.round(len/4)),s=(v-b)/len,c=(u-a)/len;

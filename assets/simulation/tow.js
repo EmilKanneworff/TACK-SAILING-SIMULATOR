@@ -42,10 +42,13 @@ const WINCH={pull:.95,in:.42,out:.55,long:12};
 // How far a hand reaches: to hook on the strap, from the coupling to the ball,
 // to go aboard or ashore, and with a throwing line.
 const REACH={strap:9.6,ball:1.5,step:32,line:160,walk:140};
-// From a car standing still the driver walks down to her, and back, as long as
-// she lies still off the foot of the slipway, within wading reach of the jetty:
+// The one key takes him to a boat further off only from a car standing still, as
+// long as she lies still off the foot of the slipway, within reach of the jetty:
 // the car on the car park is some sixty metres off.
 const walkable=(t,s)=>Math.abs(t.car.speed)<.05&&Math.hypot(s.vx,s.vy)<.8&&gap(t.car,s)<REACH.walk&&slip().local(s.x,s.y).u<45;
+// Between the car and the helm he goes whenever she is still on the trailer, and
+// else as long as the car is no more than a walk away.
+const reachable=(t,s)=>!t.off||gap(t.car,s)<REACH.walk;
 const slip=()=>g.SailingSlipway;
 const gap=(p,q)=>Math.hypot(p.x-q.x,p.y-q.y);
 // A vector in the frame of a pose, out to the world and back.
@@ -350,8 +353,8 @@ const ACTS={
  // At once.
  engines:{why:t=>TRAILERS[t.id].tilts?null:'none',done:t=>{t.tilted=!t.tilted;if(t.tilted)t.started=false;}},
  start:{why:t=>t.aboard?null:'ashore',done:t=>{t.started=true;if(t.line.on){t.line.on=false;t.line.pull=0;t.notice='cast';}}},
- board:{why:(t,s)=>gap(t.car,s)<REACH.step||walkable(t,s)?null:'far',done:t=>{t.aboard=true;t.since=0;}},
- leave:{why:(t,s)=>gap(t.car,s)<REACH.step||walkable(t,s)?null:'far',done:t=>{t.aboard=t.started=false;t.home=null;t.since=0;if(fast(t))t.tilted=!!TRAILERS[t.id].tilts;}},
+ board:{why:(t,s)=>reachable(t,s)?null:'far',done:t=>{t.aboard=true;t.since=0;}},
+ leave:{why:(t,s)=>reachable(t,s)?null:'far',done:t=>{t.aboard=t.started=false;t.home=null;t.since=0;if(fast(t))t.tilted=!!TRAILERS[t.id].tilts;}},
  rescue:{why:t=>!t.rescue&&(lost(t)||slip().local(t.car.x,t.car.y).u>=2)?null:'dry',done:t=>{t.rescue={trailer:!t.car.stalled&&lost(t)};t.home=null;}},
  park:{why:t=>t.home?'loose':t.car.stalled?'stalled':slip().local(t.car.x,t.car.y).u<-7?'dry':null,done:t=>{t.home={leg:0};t.parked=false;}}
 };
@@ -379,7 +382,7 @@ function offer(s){
  if(fast(t)&&(t.hitched||gap(t.car,t.trailer)<15))return say('free');
  const dry=t.share>.6&&t.waited>1.2;
  if(can('fasten')&&(near||dry||t.off&&s.ground?.contact&&t.depth<.3))return say('fasten');
- if(can('board')&&!t.lashed)return say('board');
+ if((gap(t.car,s)<REACH.step||walkable(t,s))&&!t.lashed)return say('board');
  return !t.line.on&&!t.lashed?say('line'):null;
 }
 // With the panel's help, the last thing that holds her stays on until she floats.

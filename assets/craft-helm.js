@@ -360,7 +360,7 @@
     constructor(api){this.api=api;this.ferry=new global.TackFerryBridge(api);this.craft=new CraftHelm(api);}
     get now(){return this.craft.craft?this.craft:this.ferry;}
     // The words the page shows about her elsewhere.
-    get cameraWords(){return this.craft.craft?.camera||'BOVPROPEL Q / E · RAMPE F · FORTØJ M';}
+    get cameraWords(){return this.craft.craft?.camera||(this.ferry.api.boat()==='faaborg3'?'BOVPROPEL Q / E · BROVINGE U · RAMPE F · FORTØJ M':'BOVPROPEL Q / E · RAMPE F · FORTØJ M');}
     difficultyWords(easy){return (this.craft.craft||(this.ferry.active?FERRY:null))?.difficulty[easy?'easy':'hard'];}
     get groundWords(){return this.craft.craft?.ground||'Bak stille ud mod dybere vand';}
     get rescueWords(){return this.craft.craft?.rescue||'Motoren er stoppet';}
@@ -371,7 +371,7 @@
     // A sail in the picture of the dock, or nothing for an engine.
     sail(state){return this.craft.craft?.sail?.(state)||null;}
     get quayWords(){return this.craft.craft?.quay||'Sæt motoren i neutral, og skub fri med bovpropellen';}
-    cameraName(mode){return (this.craft.craft?.cameras||(this.ferry.active?{2:'Agter',4:'Styrehus'}:{}))[mode];}
+    cameraName(mode){return (this.craft.craft?.cameras||(this.ferry.active?{2:this.ferry.bow?'Porten':'Agter',4:'Styrehus'}:{}))[mode];}
     get order(){return this.now.order;}
     // A short press on a button in the dock is one notch of the lever.
     get taps(){return this.now.taps;}
