@@ -300,6 +300,10 @@
       const wheel=scene.helmWheel.position;
       const angle=side*1.12,radius=scene.helmWheel.userData.radius;
       hold(1,{x:wheel.x,y:wheel.y+Math.cos(angle)*radius,z:wheel.z+Math.sin(angle)*radius},1-duck);
+    }else if(scene.model.id==='folkboat'&&index===0&&scene.racerTillerTip){
+      // The Folkboat's helm has a hand on the end of the tiller.
+      hold(1,scene.racerTillerTip,1-duck);
+      if(cockpit)hold(0,{x:out.pelvis.x-.22,y:scene.model.deckY+.16,z:side*(cockpit.halfWidth+.04)},.6);
     }else if(scene.isYacht){
       const hoist=s.spinnaker?.hoist||0;
       const sail=index===1?s.sail?.jib:index===2&&hoist>0?s.sail?.spinnaker:s.sail?.main;

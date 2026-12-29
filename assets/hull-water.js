@@ -24,6 +24,7 @@ const profiles={
   laser:{wake:.46,wave:.103,spacing:.32,life:24,response:.12},
   // A short pram at walking pace: a small, close wake, as a 2.3 m waterline makes.
   optimist:{wake:.40,wave:.075,spacing:.24,life:16,response:.10},
+  folkboat:{wake:.48,wave:.12,spacing:.47,life:28,response:.17},
   dinghy:{wake:.46,wave:.11,spacing:.48,life:26,response:.15},
   yacht:{wake:.62,wave:.155,spacing:.61,life:32,response:.27},
   ferry:{wake:.72,wave:.17,spacing:.61,life:34,response:.30,beside:.30},

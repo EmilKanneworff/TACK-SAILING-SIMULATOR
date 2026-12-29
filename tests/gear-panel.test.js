@@ -18,6 +18,7 @@ const GEAR = {
   ferry: ['pilot', 'anchor', 'fenders'],
   rib: ['anchor', 'land', 'tube'], jetski: ['anchor', 'land', 'tube'], mahogni: ['anchor', 'fenders', 'tube'], windsurfer: [],
   skiff: ['release', 'vang', 'board', 'anchor', 'berth'],
+  folkboat: ['release', 'vang', 'traveller', 'heaveTo', 'anchor', 'mooring', 'berth', 'fenders'],
   optimist: ['release', 'vang', 'board', 'anchor', 'berth']
 };
 // The dials that open a group: a menu in the dials themselves, or a fold-out.
