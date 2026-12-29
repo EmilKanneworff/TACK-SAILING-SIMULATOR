@@ -367,22 +367,26 @@
     // A car d metres along a way, standing on its two axles.
     const drive=(way,d,paint,back)=>{const p=follow(way,d+1.35),q=follow(way,d-1.35),at=p.clone().add(q).multiplyScalar(.5),v=back?q.sub(p):p.sub(q);v.normalize();put(at,Math.atan2(-v.z,v.x),Math.asin(v.y),paint);};
     const hullTurn=new T.Quaternion().setFromRotationMatrix(scene.hull.matrixWorld),astern=new T.Quaternion().setFromAxisAngle(V(0,1,0),Math.PI);
-    const parked=i=>{const q=slot(i);put(world(q.x,FLOOR,q.z),0,0,PAINTS[(i*5+trip)%6],hullTurn.clone().multiply(astern));};
+    // A car keeps one colour from the queue to her place on deck and off again:
+    // it goes by the place on deck she takes, and by nothing that changes on the way.
+    const paintOf=i=>PAINTS[(i*5)%6];
+    const parked=i=>{const q=slot(i);put(world(q.x,FLOOR,q.z),0,0,paintOf(i),hullTurn.clone().multiply(astern));};
     // The way in: from the quay over the ramp, down the middle, into the lane.
     const inWay=(i,from)=>{const q=slot(i),a=f.ramp.rotation.z,reach=RAMP.length+RAMP.flap,tip=world(RAMP.x-Math.sin(a)*reach,FLOOR+Math.cos(a)*reach,0);
       return [...from,tip,world(RAMP.x,FLOOR+.06,0),world(15.6,FLOOR,0),world(11.4,FLOOR,q.z),world(q.x,FLOOR,q.z)];};
     const driven=unloading?cars-1:cars;
     for(let i=0;i<(unloading?cars-1:cars);i++)parked(i);
-    if(near&&loading){const way=inWay(driven,[on(ways.road[1]),on(ways.road[0])]),total=long(way);drive(way,1.4+smooth(0,1,u)*(total-1.4),PAINTS[(driven*5+trip+(m.lastPort===b.id?0:1))%6]);}
+    if(near&&loading){const way=inWay(driven,[on(ways.road[1]),on(ways.road[0])]),total=long(way);drive(way,1.4+smooth(0,1,u)*(total-1.4),paintOf(driven));}
     if(near&&unloading){const way=inWay(driven,ways.out.map(on)),total=long(way);
       // Out the way it came, turning off the other way from the queue.
-      drive(way,(1-smooth(0,1,u))*total,PAINTS[(driven*5+trip)%6]);}
+      drive(way,(1-smooth(0,1,u))*total,paintOf(driven));}
     else if(unloading)parked(driven);
     if(near&&queue){
       const way=ways.road.map(on),waiting=Math.min(queue.cars,17);
-      const from=ways.from;
+      // The deck is emptied before the queue drives on, so the first in the queue takes place 0.
+      const from=ways.from,first=unloading?0:cars;
       for(let k=loading?1:0;k<waiting;k++){const d=from+5.4*(k-(loading?smooth(0,1,u):0)),p=follow(way,d+1.35),q=follow(way,d-1.35),v=q.clone().sub(p).normalize();
-        const at=p.add(q).multiplyScalar(.5);at.y=P.ground(at.x,at.z);put(at,Math.atan2(-v.z,v.x),0,PAINTS[((cars+k)*5+trip+1)%6]);}
+        const at=p.add(q).multiplyScalar(.5);at.y=P.ground(at.x,at.z);put(at,Math.atan2(-v.z,v.x),0,paintOf(first+k));}
     }
     f.cars.count=n;f.cars.instanceMatrix.needsUpdate=true;if(f.cars.instanceColor)f.cars.instanceColor.needsUpdate=true;
 

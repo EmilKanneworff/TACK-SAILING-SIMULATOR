@@ -52,18 +52,27 @@ test('the ferry starts at the quay and leaves on the bridge controls', async ({ 
   expect(errors).toEqual([]);
 });
 
-test('power ahead lets go the lines, raises the ramp and takes her out against the wind', async ({ page }) => {
+test('power ahead at the quay only says what to do first; the player casts off, then she goes out', async ({ page }) => {
   await board(page);
   const from = await page.evaluate(() => [SAILING_GAME.state.x, SAILING_GAME.state.y]);
   // Her two lines are ropes like those of the other boats, and hang from her to the quay.
   const lines = () => page.evaluate(() => { let n = 0; SAILING_GAME.scene.scene.traverse(o => { if (o.name === 'mooring-line' && o.visible) n++; }); return n; });
   expect(await lines()).toBe(2);
+  // The lever alone never casts off or raises the ramp (owner, 29 Dec): it says how.
   await page.keyboard.down('ArrowUp'); await page.waitForTimeout(1200); await page.keyboard.up('ArrowUp');
-  await expect.poll(async () => (await motor(page)).moored).toBe(null);
-  await expect(page.locator('[data-toggle="moor"]')).toHaveAttribute('aria-pressed', 'false');
+  await expect(page.locator('#toast')).toContainText(/først \(F [12]\)/);
+  await page.waitForTimeout(1000);
+  expect((await motor(page)).moored).not.toBe(null);
+  expect(await lines()).toBe(2);
+  await page.keyboard.press('KeyN');
+  // Ramp up and lines in by hand, and then she goes.
+  await page.keyboard.press('KeyF'); await page.keyboard.press('Digit4');
   await expect.poll(async () => (await motor(page)).ramp, { timeout: 25000 }).toBe(0);
-  const way = await page.evaluate(([x, y]) => Math.hypot(SAILING_GAME.state.x - x, SAILING_GAME.state.y - y), from);
-  expect(way).toBeGreaterThan(4);
+  await page.keyboard.press('Digit5');
+  await expect.poll(async () => (await motor(page)).moored).toBe(null);
+  await page.keyboard.press('Escape');
+  await page.keyboard.down('ArrowUp'); await page.waitForTimeout(1200); await page.keyboard.up('ArrowUp');
+  await expect.poll(async () => page.evaluate(([x, y]) => Math.hypot(SAILING_GAME.state.x - x, SAILING_GAME.state.y - y), from), { timeout: 25000 }).toBeGreaterThan(4);
   expect(await lines()).toBe(0);
 });
 
