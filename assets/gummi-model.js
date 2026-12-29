@@ -213,17 +213,17 @@
     f.pose.knuckles=[{x:0,y:1,z:0},{x:0,y:0,z:-1}];
     scene.posePerson(f.person,f.pose);
   }
+  // A small twin shakes on its clamps, and rocks on them when the gear bites.
+  const shake=(s,e,trim,rpm)=>global.TackShake.outboard('gummi',s,e,0,trim,rpm);
   function update(scene,s,env){
     const f=scene.craft,m=s.motor||{},c=scene.model,e=f.motor,own=m.engines?.[0]||{},rpm=Math.abs(own.rpm||0);
     scene.boatRoot.position.set(s.x,s.heave,-s.y);scene.heading.rotation.y=s.theta;scene.hull.rotation.set(s.heel,0,s.pitch||0,'ZXY');
     const dt=f.time!=null&&s.time>f.time&&s.time-f.time<.5?s.time-f.time:0;f.time=s.time;
     const helm=s.rudder||0;f.helm=dt?f.helm+(helm-f.helm)*(1-Math.exp(-dt/.05)):helm;
     const trim=m.trim||0;f.trim=dt?mix(f.trim??trim,trim,1-Math.exp(-dt/.18)):trim;
-    e.tilt.rotation.z=-f.trim;e.steer.rotation.y=f.helm;
+    e.steer.rotation.y=f.helm;shake(s,e,f.trim,rpm);
     const turns=rpm/60/c.propulsion.gear*(own.gear?1:0),way=(own.gear||0)<0?-1:1;
     e.spin=(e.spin+(turns*dt>.31?.31+.05*Math.sin(s.time*37):turns*dt)*Math.PI*2*way)%(Math.PI*2);e.propeller.rotation.x=e.spin;
-    // A small twin shakes on its clamps at idle.
-    e.steer.position.y=rpm>200&&rpm<1500?.0022*Math.sin(s.time*53):0;
     pose(scene,f,s);
     f.effects.update(scene,s,dt,env);
     global.TackExhaust.outboard(scene,s,dt,env,[e],.3);
