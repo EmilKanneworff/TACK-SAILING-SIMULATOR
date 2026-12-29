@@ -2589,8 +2589,7 @@ class SailingScene {
         // Its ridge catches the light and its hollow lies dark, from any height.
         color*=1.+arm.x*(arm.x>0.?.42:.34);
         if(arm.y>.01){
-          float torn=texture2D(rippleNormals,vWorld.xz*.9).w+texture2D(rippleNormals,vWorld.zx*2.3).w-1.;
-          color=mix(color,vec3(.80,.86,.87)*(.40+.50*sunStrength)*light,arm.y*clamp(.45+2.2*torn,0.,1.)*foamShown);
+          color=mix(color,vec3(.80,.86,.87)*(.40+.50*sunStrength)*light,arm.y*foamShown);
         }
         if(breaking>-1.4&&capNear<1.){
           vec4 lace=texture2D(rippleNormals,onWind*vec2(.25,.21)+.1*seaSlope-vec2(windChopDrift.y*.5,0.))*2.-1.;
