@@ -344,3 +344,28 @@ test.describe('on a phone', () => {
     expect(errors).toEqual([]);
   });
 });
+
+test('aboard on the trailer: Slip båden refuses on land, lets her go on the wet ramp, and B goes back', async ({ page }) => {
+  test.setTimeout(240000);
+  const errors = await open(page);
+  const act = page.locator('.launch-act'), tip = page.locator('.launch-tip'), toast = page.locator('#toast');
+  await page.keyboard.press('KeyB'); await expect.poll(async () => (await tow(page)).aboard).toBe(true);
+  await expect(page.locator('#craftLever')).toBeVisible(); await expect(act).toHaveText(/Slip båden/);
+  await expect(tip).toHaveText(/B går til bilen/);
+  // On dry land nothing lets go, and she stays where she is.
+  await page.keyboard.press('KeyE'); await expect(toast).toHaveText(/bak længere ned i vandet/);
+  expect(await tow(page)).toMatchObject({ lashed: true, strap: true, off: false });
+  // Back to the car, down the ramp, and aboard again.
+  await page.keyboard.press('KeyB'); await expect.poll(async () => (await tow(page)).aboard).toBe(false);
+  await onRamp(page, 17); await page.keyboard.press('Space'); await page.keyboard.down('ArrowDown');
+  await expect(page.locator('.launch-depth')).toHaveClass(/deep/, { timeout: 40000 }); await page.keyboard.up('ArrowDown'); await page.keyboard.press('Space');
+  await page.keyboard.press('KeyB'); await expect.poll(async () => (await tow(page)).aboard).toBe(true);
+  await expect(tip).toHaveText(/E slipper båden/, { timeout: 20000 });
+  await act.click();
+  await expect.poll(async () => { const t = await tow(page); return t.lashed || t.strap; }, { timeout: 20000 }).toBe(false);
+  await expect.poll(async () => (await tow(page)).off, { timeout: 90000 }).toBe(true);
+  expect((await tow(page)).aboard).toBe(true);
+  await page.keyboard.press('KeyB'); await expect.poll(async () => (await tow(page)).aboard).toBe(false);
+  await expect(page.locator('.launch-swap')).toHaveText(/Til båden/);
+  expect(errors).toEqual([]);
+});
