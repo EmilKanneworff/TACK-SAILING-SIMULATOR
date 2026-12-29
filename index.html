@@ -5494,9 +5494,11 @@ class SailingScene {
     const foamy=time-(fx.lastWashFoam??-Infinity)>.13;
     if(foamy)fx.lastWashFoam=time;
     // Aft of her the streaks run on as a narrow trail.
-    if(foamy&&this.fineSpray){
+    // It comes in patches, with clear water between them.
+    if(foamy&&this.fineSpray&&Math.sin(time*7)+.4*Math.sin(time*17)>-.35){
       const at=this.P.bodyPoint(s,{x:first-.25,y:0,z:side*this.halfBeamAt(first)*.4});
-      this.addFoamStreak({x:at.x,y:at.y,driftX:s.vx*.05,driftY:s.vy*.05,dirX:0,dirY:0},time,.3+drive*.5,1.6,.75);
+      // Two pieces each time, so that the gaps do not leave the trail empty.
+      for(const lag of [0,.063])this.addLooseFoam({x:at.x-s.vx*lag,y:at.y-s.vy*lag,driftX:s.vx*.05,driftY:s.vy*.05,dirX:0,dirY:0},time+lag*.01,.3+drive*.5,1.5,.8);
     }
     // A dinghy's lee bow peels off a thin white wave, in streaks from the stem
     // to two fifths of the way aft.
@@ -5697,10 +5699,21 @@ class SailingScene {
     // Under way a dinghy is too light for lumps of foam: every third touch
     // leaves a short streak along her.
     this.foamTouch=((this.foamTouch||0)+1)%3;
-    if(!this.foamTouch)this.addFoamStreak(hit,time,energy);
+    if(!this.foamTouch)this.addLooseFoam(hit,time,energy);
   }
-  addFoamStreak(hit,time,energy,size=1,thin=1){
-    this.surfaceFoam?.impact(hit,time,energy,{length:(.20+.14*energy)*size,width:(.06+.025*energy)*size*thin,life:.7*size,strength:Math.min(2,1+.6*energy),noise:-1-(time*21)%50,angle:-(this.foamHeading||0)});
+  // What is left astern is foam the flow has pulled about: faint pieces of
+  // uneven length, with gaps, that wander from side to side and drift apart.
+  addLooseFoam(hit,time,energy,size=1,thin=1){
+    const hash=n=>{const v=Math.sin(time*91.7+hit.x*12.9+hit.y*78.2+n*37.7)*43758.5453;return v-Math.floor(v);};
+    if(hash(0)<.18)return;
+    const heading=this.foamHeading||0,aside=.20*Math.sin(time*2.1)+.11*Math.sin(time*5.3+1.7)+(hash(1)-.5)*.34;
+    const sx=-Math.sin(heading),sy=Math.cos(heading),apart=(hash(2)-.5)*.34,along=(hash(3)-.5)*.5;
+    this.addFoamStreak({...hit,x:hit.x+sx*aside+Math.cos(heading)*along,y:hit.y+sy*aside+Math.sin(heading)*along,
+      driftX:(hit.driftX||0)+sx*apart,driftY:(hit.driftY||0)+sy*apart},time,energy,size*(.7+.55*hash(4)),thin*(.55+.5*hash(5)),
+      {strength:.35+.25*hash(6),angle:(hash(7)-.5)*.6-heading});
+  }
+  addFoamStreak(hit,time,energy,size=1,thin=1,shape){
+    this.surfaceFoam?.impact(hit,time,energy,{length:(.20+.14*energy)*size,width:(.06+.025*energy)*size*thin,life:.7*size,strength:Math.min(2,1+.6*energy),noise:-1-(time*21)%50,angle:-(this.foamHeading||0),...shape});
   }
   // How hard the planking is driven into the water where the surface cuts it,
   // and the water that is thrown off there. Speed, pitching, rolling, waves
