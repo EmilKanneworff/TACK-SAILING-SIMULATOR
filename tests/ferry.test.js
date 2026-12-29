@@ -379,13 +379,18 @@ test('the owner\'s ferry pulls harder, turns sharper and whips the water from as
     sail(ferry(), 20, { throttle: 1 }, { each: (s, t) => { if (!t95 && ahead(s) >= 8.5) t95 = t; } });
     between(t95, 6, 10.5, 'seconds from rest to the old full speed');
     const s = sail(ferry(), 30, { throttle: -1 });
-    let stopped, churn = 0;
-    sail(s, 20, { throttle: 1 }, { each: (b, t) => { churn = Math.max(churn, b.motor.churn); if (!stopped && ahead(b) >= 0) stopped = t; } });
+    let stopped, churn = 0, shudder = 0;
+    sail(s, 20, { throttle: 1 }, { each: (b, t) => { churn = Math.max(churn, b.motor.churn); shudder = Math.max(shudder, b.motor.shudder); if (!stopped && ahead(b) >= 0) stopped = t; } });
     between(stopped, 3.5, 7, 'seconds to stop her from full astern');
     assert.ok(ahead(s) > 7, 'she shoots ahead: ' + ahead(s));
     assert.ok(churn > .9, 'churn ' + churn);
+    assert.ok(shudder > .9, 'shudder ' + shudder);
     sail(s, 30, { throttle: 1 });
     assert.ok(s.motor.churn < .01, 'still churning under way ' + s.motor.churn);
+    assert.ok(s.motor.shudder < .01, 'still shuddering under way ' + s.motor.shudder);
+    let biting = 0;
+    sail(ferry(), 2.5, { throttle: 1 }, { each: b => { biting = Math.max(biting, b.motor.shudder); } });
+    assert.equal(biting, 0, 'no shudder pulling away from rest');
     assert.equal(s.capsized, false);
   } finally { asBuilt(); }
 });

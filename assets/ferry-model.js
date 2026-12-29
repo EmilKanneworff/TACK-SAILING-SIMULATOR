@@ -447,12 +447,16 @@
     if(!Number.isFinite(f.helm))f.helm=rudder;
     f.wheel.rotation.x=f.helm/c.rudderMax*Math.PI*2;
   }
+  // Metres of lift and radians of roll when the screw fights the water.
+  const SHUDDER={lift:.003,roll:.0012};
   // The big diesels shake her slowly and heavily.
   function shake(scene,s,f,m){
     const b=global.TackShake.hull('ferry',scene,s,m.diesels?.[0]?.rpm||0);f.lever.rotation.x=b.roll*9;f.wheel.rotation.y=b.pitch*9;
-    // With the screw fighting the water the whole ship shudders.
-    const a=m.churn||0;scene.hull.position.y+=a*.035*Math.sin(s.time*2*Math.PI*7);
-    if(a&&scene.cameraMode!==global.SailingSettings?.FIRST_PERSON_CAMERA){scene.hull.rotation.x+=a*.010*Math.sin(s.time*2*Math.PI*6.1);scene.hull.rotation.z+=a*.005*Math.sin(s.time*2*Math.PI*8.3);}
+    // With the screw fighting her way a fine tremor runs through the stern: she
+    // turns about a point at the stem, a few millimetres aft and none forward.
+    const a=m.shudder||0;if(!a)return;
+    const y=a*SHUDDER.lift*Math.sin(s.time*2*Math.PI*9);scene.hull.position.y+=y;
+    if(scene.cameraMode!==global.SailingSettings?.FIRST_PERSON_CAMERA){scene.hull.rotation.z-=y/6;scene.hull.rotation.x+=a*SHUDDER.roll*Math.sin(s.time*2*Math.PI*11);}
   }
   function update(scene,s,env){
     const f=scene.ferry,m=s.motor||{},P=global.TackFerryPeople,{ramp}=f;
