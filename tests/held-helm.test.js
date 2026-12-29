@@ -5,7 +5,7 @@ const HeldHelm=require('../assets/held-helm.js'),Look=require('../assets/look-ar
 test.use({launchOptions:{executablePath:process.env.CHROME_PATH||'/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',args:['--enable-unsafe-swiftshader']}});
 const game=pathToFileURL(path.resolve('index.html')).href,DEG=Math.PI/180,DT=1/60;
 
-for(const boatId of ['laser','dinghy','yacht','ac75','ac72','ferry','rib','jetski','mahogni','skiff','29er','longship','gummi','minijet','optimist','speedboat'])test(boatId+' keeps the rudder angle the player leaves',()=>{
+for(const boatId of ['laser','dinghy','yacht','ac75','ac72','ferry','rib','jetski','mahogni','skiff','29er','longship','gummi','minijet','optimist','speedboat','faaborg3'])test(boatId+' keeps the rudder angle the player leaves',()=>{
   const sim=createSimulation(),P=sim.physics,helm=new HeldHelm(P);
   const env={...P.DEFAULT_ENV,boatId,difficulty:'hard',speed:6,direction:0,gusts:0,waveHeight:0,chop:0,shelter:false,helmHold:true};
   const s=sim.createBoat(boatId,{x:0,y:-13000,theta:90*DEG,vx:0,vy:4,sheet:.5},env);
@@ -13,12 +13,12 @@ for(const boatId of ['laser','dinghy','yacht','ac75','ac72','ferry','rib','jetsk
     for(let i=0;i<seconds*60;i++){
       helm.step(push,s,env,DT);
       sim.stepBoat(s,{steer:helm.steer(s,env),steerDigital:false,trim:0,crewPose:2,helmHold:true,difficulty:'hard',
-        ...(boatId==='ferry'&&{motor:{throttle:.5}})},env,DT);
+        ...((boatId==='ferry'||boatId==='faaborg3')&&{motor:{throttle:.5}})},env,DT);
     }
   };
   run(.25,1);const set=helm.angle;
   expect(set).toBeGreaterThan(1*DEG);
-  run(boatId==='ferry'?2:.6,0);
+  run(boatId==='ferry'||boatId==='faaborg3'?2:.6,0);
   const before=s.rudder;expect(Math.abs(before-set)).toBeLessThan(.35*DEG);
   // She turns, speeds up and slows down; the blade stays where it was put.
   for(let i=0;i<8;i++){run(.5,0);if(s.capsized||s.recovering||P.helmLimit(s,env)<set)break;expect(Math.abs(s.rudder-set)).toBeLessThan(.6*DEG);}

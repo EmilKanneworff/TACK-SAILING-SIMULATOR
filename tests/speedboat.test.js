@@ -44,3 +44,9 @@ test('a hard turn at full speed leans her in, slows her, and does not roll her o
   assert.ok(most > 8 * D && most < 35 * D, `heel ${most / D}`);
   assert.ok(knots(s) < before, 'she slows in the turn');
 });
+
+test('the engine voice she borrows from the old V8 can be made', () => {
+  const loops = require('../assets/engine-loops');
+  assert.match(require('node:fs').readFileSync(require.resolve('../assets/outboard-audio'), 'utf8'), /speedboat:\{engine:'v8'/);
+  assert.equal(loops.render('v8', 0).rpm, loops.KINDS.v8.steps[0]);
+});

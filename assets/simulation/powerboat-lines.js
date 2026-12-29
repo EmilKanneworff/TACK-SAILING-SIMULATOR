@@ -6,7 +6,7 @@
  * Jetski 320: length 3.66 m, beam 1.19 m, 367 kg dry and 320 hp are published
  * for the craft she is modelled on. Lines, pump and centre of gravity are
  * estimates.
- * Mahogni V8: length 8.45 m, beam 2.60 m, draught 0.60 m, about 2800 kg, twin
+ * Mahogni V12: length 8.45 m, beam 2.60 m, draught 0.60 m, about 2800 kg, twin
  * 220 hp V8 engines on shafts, 40 knots and a cruise of 32 are published for
  * the boat she is modelled on. Deadrise, propellers, gears, rudders and the
  * split of the weights are estimates.
@@ -200,7 +200,7 @@ function jetski(){
 function mahogni(){
  const length=8.45,beam=2.60,half=beam/2,stations=[-4.15,-3.4,-2.6,-.8,.8,2,3,3.8,4.1,4.29];
  return {
-  shortName:'Mahogni V8',kind:'motor',vee:true,shafts:true,length,referenceWaterline:7.1,beam,hullDepth:1.05,deckY:.72,rocker:0,chinePower:1,
+  shortName:'Mahogni V12',kind:'motor',vee:true,shafts:true,length,referenceWaterline:7.1,beam,hullDepth:1.05,deckY:.72,rocker:0,chinePower:1,
   shape:stations.map(x=>[x/length,Math.max(.02,MAHOGANY.side.z(x))/half]),
   // Two cast V8 engines of about 390 kg with their gears lie side by side
   // behind the sun bed, over the point she balances on.
@@ -265,8 +265,12 @@ function gummi(){
   hydroNx:16,hydroNz:12,hydroNy:4,mastFloatVolume:.004,rigDragLinear:3,rigDragQuadratic:2,rigRollDamping:25,rigPitchDamping:40,rigYawDamping:20,capsizeAngle:104*D,
   // A two-cylinder four-stroke of 20 hp on a short shaft: 24 Nm at 5800 revs,
   // 2.08:1 down to a three-blade propeller of 9.25 x 10 inches.
+  // Her cupped blades hold the water longer than the bigger engines' figure:
+  // at .0725 the propeller lost two thirds of its pull below planing speed. On
+  // film of 3.8 m inflatables with 20 hp she planes in about four seconds and is
+  // at full speed in eight to ten.
   propulsion:{idle:900,limit:6000,astern:3300,gear:2.08,diameter:.235,pitch:.254,inertia:.035,
-   kt:.45,advance:1.30,kq0:.1165,kq1:.0778,blade:.0168,cavitation:.0725,reverse:.55,twist:{ahead:0,astern:0},
+   kt:.45,advance:1.30,kq0:.1165,kq1:.0778,blade:.0168,cavitation:.105,reverse:.55,twist:{ahead:0,astern:0},
    torque:[[0,10],[900,16],[2000,21],[3000,24],[4000,26],[5000,25.6],[5800,24],[6100,20],[6300,0]],
    load:[[900,1.8],[1300,2.4],[1800,4.6],[2500,7.2],[3200,9.4],[4000,13.4],[5000,18.6],[5800,23],[6000,24]],droop:1.5,
    gearcase:.04,air:.5,bounce:.955,airFrom:5,airTo:10,
@@ -276,8 +280,10 @@ function gummi(){
   // Heavy aft with engine and helmsman: two seconds after full throttle her bow
   // stands fourteen degrees up in the hollow of her own wave. Between seven and
   // ten knots it falls in under two seconds and she runs free, as on film of
-  // 3.8 m inflatables with 20 hp: 15 knots after some eight seconds.
-  bottom:{transom:.42,entry:.70,rail:.06,chineWet:.62,skin:1.20,hump:2.2,humpTo:.75,bowFade:2.5,bowLag:.25,squat:.3,squatX:-1.2,climb:.42,slowWaves:.01,waves:.012,wavesPast:1.65,pitchDamping:3,rollDamping:4,slamLimit:2,flat:.2,
+  // 3.8 m inflatables with 20 hp: 15 knots after some five seconds.
+  // Her bow swing is damped more than that fit: at 3 she was thrown over
+  // backwards in a short 8 m/s sea when the bow struck a wave under power.
+  bottom:{transom:.42,entry:.70,rail:.06,chineWet:.62,skin:1.20,hump:2.2,humpTo:.75,bowFade:2.5,bowLag:.25,squat:.3,squatX:-1.2,climb:.42,slowWaves:.01,waves:.012,wavesPast:1.65,pitchDamping:5,rollDamping:4,slamLimit:2,flat:.2,
    strake:.30,tubeGrip:.50,tubeRide:.8,turnTrim:.7,turnDrag:.35,turnRoll:.6,turnLimit:.9,turnWet:.2,turnTime:.3,turnHold:.1,yawHold:40,plough:.006,slipFrom:6,slipTo:10,
    centre:{x:-.5,y:-.08,z:0},waterBeam:.85,runOut:.45,fullTo:.8},
   windage:{front:.9,side:1.7,point:{x:-.3,y:.55,z:0}},
