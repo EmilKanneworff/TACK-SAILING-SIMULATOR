@@ -18,18 +18,25 @@ const smooth=(a,b,x)=>{x=clamp((x-a)/(b-a));return x*x*(3-2*x);};
 // slosh: astern, the water thrown forward slaps along the hull.
 // deep: astern she thrums low and the exhaust bubbles up around the transom.
 // No hiss then: broad noise with the propeller under water sounded like wind.
+// calm: a motor boat whose bubbles stay faint, without a beat at idle, and are
+// gone once she planes and the propeller sits in solid water. The owner heard
+// them as a rattle, and as an odd bubbling at full speed.
 // A jetski has no gear, only a bucket (outboard-audio.js).
 const KINDS={
- rib:{gear:1.75,push:7000,rush:.62,low:[220,1300],gurgle:.45,chop:.95,spit:0,splash:1,clunk:['metal',2.6,1],deep:1,back:1,slosh:1},
- mahogni:{gear:1.40,push:8000,rush:.55,low:[200,1100],gurgle:1.0,chop:.8,spit:.10,splash:1.1,clunk:['stern',1.8,1],deep:1,back:.9},
- gummi:{gear:2.08,push:900,rush:.40,low:[320,1700],gurgle:.55,chop:.6,spit:.05,splash:.55,clunk:['metal',3,1.3],deep:1,back:.7,slosh:.8},
+ rib:{gear:1.75,push:7000,rush:.62,low:[220,1300],gurgle:.45,chop:.95,spit:0,splash:1,clunk:['metal',2.6,1],deep:1,back:1,slosh:1,calm:1},
+ mahogni:{gear:1.40,push:8000,rush:.55,low:[200,1100],gurgle:1.0,chop:.8,spit:.10,splash:1.1,clunk:['stern',1.8,1],deep:1,back:.9,calm:1},
+ gummi:{gear:2.08,push:900,rush:.40,low:[320,1700],gurgle:.55,chop:.6,spit:.05,splash:.55,clunk:['metal',3,1.3],deep:1,back:.7,slosh:.8,calm:1},
  jetski:{gear:1,push:6000,rush:.58,low:[340,1500],gurgle:.45,chop:.55,spit:.05,splash:.7},
  // The Daycruiser's sterndrive shifts like the Mahogni's: a dog clutch down in the leg.
- speedboat:{gear:1.50,push:4500,rush:.58,low:[240,1400],gurgle:.42,chop:.85,spit:0,splash:.9,clunk:['stern',1.6,1],deep:1,back:.9},
- minijet:{gear:1,push:2500,rush:.48,low:[340,1400],gurgle:.40,chop:.5,spit:.03,splash:.45},
+ speedboat:{gear:1.50,push:4500,rush:.58,low:[240,1400],gurgle:.42,chop:.85,spit:0,splash:.9,clunk:['stern',1.6,1],deep:1,back:.9,calm:1},
+ minijet:{gear:1,push:2500,rush:.48,low:[340,1400],gurgle:.40,chop:.5,spit:.03,splash:.45,calm:1},
  ferry:{gear:4.96,push:15900,rush:.95,low:[120,620],gurgle:0,chop:1,spit:0,splash:1.6,clunk:['deep',1.7,.72],back:.8},
  sail:{gear:2.55,push:3200,rush:.30,low:[170,900],gurgle:.60,chop:.6,spit:.34,splash:.8,clunk:['deep',1.7,1.3],back:.7,slosh:.8}
 };
+// The gear clunk is cut from real recordings (docs/LYDKILDER.md): a creak, a
+// push, a deep thud and a bang, and then the big dull blow of the gear sitting. The one worked out above is heard only until the
+// file is there.
+const CLUNK='gearklonk';
 const LOOPS=['bobler','skruevand'],DROPS=['plask-1','plask-2'];
 // The dog clutch going home: heavy steel dogs meeting at once, the casing
 // ringing low and the hull taking a thud. metal: an outboard's leg. stern: the
@@ -69,6 +76,7 @@ function clunk(ctx,kind,way='ahead'){
 class PropVoice{
  // engine: the voice in engine-voice.js whose drive turns this propeller.
  constructor(ctx,out,kind,engine,seat=0,box=out){
+  if(KINDS[kind].clunk)Bank.load(ctx,CLUNK);
   this.ctx=ctx;this.look=KINDS[kind];this.nodes=[];this.sources=[];this.out=out;this.box=box;this.shifted=null;this.seat=seat;this.seed=4409+seat*977;this.was=null;this.low=1;
   const gain=(to,value=0)=>{const g=ctx.createGain();g.gain.value=value;g.connect(to);this.nodes.push(g);return g;};
   const filter=(type,f,q,to,boost=0)=>{const b=ctx.createBiquadFilter();b.type=type;b.frequency.value=f;b.Q.value=q;b.gain.value=boost;b.connect(to);this.nodes.push(b);return b;};
@@ -98,28 +106,28 @@ class PropVoice{
  shift(gear,rpm,volume,t){
   const was=this.shifted,now=Math.sign(number(gear));this.shifted=now;
   const c=this.look.clunk;if(!c||was===null||was===now||rpm<300||!(volume>0))return;
-  const source=this.ctx.createBufferSource(),level=this.ctx.createGain();source.buffer=clunk(this.ctx,c[0],now>0?'ahead':now<0?'astern':'out');source.playbackRate.value=c[2]*mix(.95,1.05,this.chance());
+  const source=this.ctx.createBufferSource(),level=this.ctx.createGain();const real=Bank.get(CLUNK);source.buffer=real?real.buffer:clunk(this.ctx,c[0],now>0?'ahead':now<0?'astern':'out');source.playbackRate.value=(real?Math.sqrt(c[2]):c[2])*mix(.95,1.05,this.chance());
   // The faster she idles, the harder the dogs meet.
-  level.gain.value=c[1]*volume*(now?1:.55)*mix(.85,1.4,smooth(600,1800,rpm))*mix(.92,1.08,this.chance());source.connect(level);level.connect(this.box);source.onended=()=>level.disconnect();source.start(t+.001+.055*this.seat);
+  level.gain.value=(real?1.5:1)*c[1]*volume*(now?1:.55)*mix(.85,1.4,smooth(600,1800,rpm))*mix(.92,1.08,this.chance());source.connect(level);level.connect(this.box);source.onended=()=>level.disconnect();source.start(t+.001+.055*this.seat);
  }
  chance(){this.seed=(Math.imul(this.seed,1664525)+1013904223)|0;return (this.seed>>>0)/4294967295;}
  // rpm and full: the engine's revs now and at full speed. gear: 0 in neutral.
  // wet: how well the blades hold, thrust in N. t: the audio clock.
- update({rpm,full,gear=1,under=1,exhaust=0,wet=under,thrust=0,volume=1},t){
+ update({rpm,full,gear=1,order=gear,under=1,exhaust=0,wet=under,thrust=0,volume=1},t){
   this.feed();const k=this.knob,look=this.look,turns=clamp(rpm/full,0,1.1),run=smooth(120,420,rpm)*volume,on=gear?1:0;
-  this.shift(gear,rpm,volume,t);
+  this.shift(order,rpm,volume,t);
   const back=gear<0?look.back||0:0,half=4*under*(1-under),push=clamp(Math.abs(number(thrust))/look.push);
   // hum: astern in one of the boats that thrum instead of hissing.
   const hum=back&&look.deep?1:0;k.thump.to(hum?.5:.16,.15,t);
-  k.gurgle.to(look.gurgle*run*Math.pow(clamp(exhaust),.7)*mix(.75,1.15,Math.sqrt(turns))*2.2*(1+.5*hum),.05,t);
-  k.soft.to(mix(620,2600,turns),.1,t);k.lumps.to(mix(look===KINDS.rib?.45:.80,.10,smooth(.10,.42,turns)),.2,t);this.bubbles?.to(mix(.82,1.3,turns),.25,t);
+  k.gurgle.to(look.gurgle*run*Math.pow(clamp(exhaust),.7)*mix(.75,1.15,Math.sqrt(turns))*2.2*(1+.5*hum)*(look.calm?.45*(1-smooth(.3,.65,turns)):1),.05,t);
+  k.soft.to(mix(620,2600,turns),.1,t);k.lumps.to(mix(look.calm?.15:.80,.10,smooth(.10,.42,turns)),.2,t);this.bubbles?.to(mix(.82,1.3,turns),.25,t);
   // Air among the blades takes the depth out of the rush before it is gone.
   const rush=look.rush*(1+(hum?.3:.6)*back)*run*on*Math.min(under,mix(.35,1,wet))*(.16*Math.min(1,turns*4)+.40*turns+.75*Math.pow(push,.7)+(look.clunk?.11+.09*back:0));k.rush.to(rush,.06,t);k.heave.to(.45*back*rush,.06,t);
   k.tone.to(mix(look.low[0],look.low[1],Math.pow(turns,1.3))*(hum?.6:1),.08,t);
   const chop=look.chop*run*on*(Math.pow(half,1.2)*(.25+1.1*Math.sqrt(turns))+(hum?0:back*under*(.9+2.2*Math.sqrt(turns))));k.chop.to(chop,.035,t);k.uneven.to(chop*(back&&!hum?1.3:.45),.06,t);k.crack.to(mix(700,1300,turns)*(back?.7:1),.1,t);
   if(this.slosh){
    const wash=back?look.slosh*run*under*(.7+1.6*Math.sqrt(turns))*(hum?.7:1):0;k.slosh.to(wash,.12,t);k.surge.to(wash*.9,.12,t);
-   if(wash&&t>=this.slapAt){Bank.shot(this.ctx,DROPS[this.chance()<.5?0:1],this.out,{gain:.34*look.slosh*volume*mix(.6,1.3,this.chance()),rate:mix(.95,1.3,this.chance())});this.slapAt=t+mix(.3,.75,this.chance());}
+   if(wash&&t>=this.slapAt){Bank.shot(this.ctx,DROPS[this.chance()<.5?0:1],this.out,{gain:(look.calm?.12:.34)*look.slosh*volume*mix(.6,1.3,this.chance()),rate:mix(.95,1.3,this.chance())});this.slapAt=t+mix(.3,.75,this.chance());}
   }
   k.spit.to(look.spit*run*(1-exhaust)*(.6+.5*turns),.08,t);
   // Down into the water again. The faster she drops, the harder.

@@ -121,7 +121,7 @@ Siden 2011 er farven på broens tag og kant skiftet fra blå til orange.
 | [Belassi Burrasca Review](https://www.youtube.com/watch?v=-W_gggJYxV0), Watercraft Zone | 9:33 | GPS-måling på fladt vand | 118,9 km/t i top. 5-50 km/t på 2,5 s, 5-80 på 4,0 s og 5-100 på 5,7 s |
 | Samme video | 11:15 | Høj fart fra siden | Sprøjtet står ud ved førerens knæ og ned langs siden |
 
-## Mahogni V8
+## Mahogni V12
 
 | Kilde | Tid | Skønnede forhold | Det ses |
 | --- | --- | --- | --- |
