@@ -17,7 +17,7 @@ function noise(seconds,seed){
 }
 // wind: where the sound of the sail goes, if it has a volume of its own.
 function create(ctx,destination,{wind:sky=destination}={}){
- const roll=Bank.dice(8171);let flapAt=0,g=null,connected=false,quietAt=0,tapped=0,struckAt=-9,seen={act:'sail',belly:0};
+ const roll=Bank.dice(8171);let flapAt=0,g=null,connected=false,quietAt=0,tapped=0,struckAt=-9,seen={act:'sail',belly:0,warn:false,dry:true};
  function build(){
   const sources=[],nodes=[],outlet=target=>{const o=ctx.createGain();o.gain.value=0;o.target=target;nodes.push(o);return o;},output=outlet(destination),air=outlet(sky);
   const gain=(to,value=0)=>{const n=ctx.createGain();n.gain.value=value;n.connect(to);nodes.push(n);return n;};
@@ -56,9 +56,13 @@ function create(ctx,destination,{wind:sky=destination}={}){
   const hit=clamp(number(m.slam)/2.6,0,1.1);if(hit>tapped+.12&&hit>.16&&t-struckAt>.12){burst(g.knock,1.25*hit,.005,.055,t);struckAt=t;}tapped=hit>tapped?hit:tapped*.85;
   // The battens snap over when the sail fills on its new side, and at each pump.
   const belly=number(rig.belly);if(Math.sign(belly)!==Math.sign(seen.belly)&&Math.abs(belly)>.12){for(const name of ['smaeld-1','smaeld-2'])Bank.load(ctx,name);const real=Bank.shot(ctx,belly>0?'smaeld-1':'smaeld-2',g.air,{gain:.8*smooth(2,10,wind),rate:1.22*mix(.94,1.06,roll())});burst(g.crack,(real?.15:.5)*smooth(2,9,wind),.004,.05,t);seen.belly=belly;}
+   // A gust: the cloth cracks and the sail draws tight, before it throws him.
+   const warn=m.act==='sail'&&m.peril?.warn>0;if(warn&&!seen.warn){Bank.load(ctx,'smaeld-1');Bank.shot(ctx,'smaeld-1',g.air,{gain:.9,rate:.92});burst(g.crack,.45,.02,.16,t);}seen.warn=warn;
    // The sailor goes in with a splash as hard as the fall.
    const splash=force=>{const real=Bank.shot(ctx,'plask-1',g.outlets[0],{gain:force,rate:1.14*mix(.95,1.05,roll())});burst(g.splash,force*(real?.26:1),.03,.42,t);};
    if(m.fly?.wet&&!seen.wet&&m.act==='fall'){splash(.45+.12*number(m.fly.hit));seen.wet=true;}
+   // Torn up by the sail, the water runs and splashes off him.
+   const up=m.act!=='climb'||!m.start||m.since>.55*m.span;if(up&&!seen.dry)splash(.4);seen.dry=up;
    if(m.act!==seen.act){if(m.act==='swim'&&!seen.wet)splash(.95);seen.wet=false;if(seen.act==='climb'&&m.act==='sail')burst(g.crack,.3,.006,.07,t);seen.act=m.act;}
  }
  function stop(){if(!g)return;g.rustle.stop();for(const s of g.sources)s.stop();for(const n of [...g.sources,...g.nodes])n.disconnect();g=null;connected=false;quietAt=0;}
