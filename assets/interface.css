@@ -707,6 +707,8 @@ body.clear-view #hud .course-card{display:none}
 #launchPanel .launch-more>div button{justify-content:space-between;min-height:32px}
 #launchPanel.aboard .launch-more>div{top:calc(100% + 6px);bottom:auto;left:auto;right:0}
 #launchPanel .launch-foot [data-do=park]:is(.far,:disabled){display:none}
+/* Out in the streets the dials are put away, and this is the way aboard. */
+#launchPanel:not(.driving) .launch-board{display:none}
 #launchPanel .launch-gear .gear-dial.far[data-gear=hitch]{visibility:hidden}
 /* One row, as wide as what is in it. The winch is always there, dim when it cannot turn. */
 #launchPanel .launch-gear .dial-row{display:flex;gap:4px}
