@@ -83,7 +83,7 @@
       return this.panel.tools('harbour').sort((a,b)=>rank.indexOf(a.id)-rank.indexOf(b.id)).map(tool=>this.gearDial(tool));
     }
     gearDial(tool){
-      return {id:tool.id,name:tool.name,key:tool.hint,spare:!['fenders','berth','anchor'].includes(tool.id),detail:tool.detail,press:button=>this.panel.press(tool,button),read:c=>{
+      return {id:tool.id,name:tool.name,key:tool.hint||'',spare:!['fenders','berth','anchor'].includes(tool.id),detail:tool.detail,press:button=>this.panel.press(tool,button),read:c=>{
         const v=tool.view(c),on=!!(v.pressed||v.lit),{anchor}=c.g;
         return {on,busy:v.busy,off:on?'':v.off,text:v.full||v.state,...tool.id==='anchor'?{value:Math.min(1,(anchor.rode||0)/50),figure:on?whole(anchor.rode||0)+' m':''}
           :tool.id==='pilot'?{value:v.value,figure:on?v.state:''}:{value:v.value??+on}};}};
@@ -100,8 +100,8 @@
     ferry(){
       const {helm}=this,motor=c=>c.s.motor||{};
       return [
-        this.order('ramp','Rampe','F',c=>{const r=motor(c).ramp||0;return {on:r>.02,busy:r>.02&&r<.98,value:r,text:r>.98?'Nede':r>.02?percent(r)+' nede':'Oppe'};}),
-        this.order('moor','Trosser','M',c=>{const {on}=helm.face('moor',c.s);return {on,value:+on,text:on?'Fast':'Inde'};}),
+        this.order('ramp','Rampe','',c=>{const r=motor(c).ramp||0;return {on:r>.02,busy:r>.02&&r<.98,value:r,text:r>.98?'Nede':r>.02?percent(r)+' nede':'Oppe'};}),
+        this.order('moor','Trosser','',c=>{const {on}=helm.face('moor',c.s);return {on,value:+on,text:on?'Fast':'Inde'};}),
         this.held('bowPort','Bov','Q','KeyQ','thrustPort',{about:'Bovpropel skubber vand mod bagbord. Stævnen drejer mod styrbord. Hold nede'}),
         this.held('bowStarboard','Bov','E','KeyE','thrustStarboard',{about:'Bovpropel skubber vand mod styrbord. Stævnen drejer mod bagbord. Hold nede'}),
         this.stand(()=>this.helm),this.lamp('lights','Lanterner','L'),this.lamp('searchlight','Projektør','K'),
@@ -132,11 +132,11 @@
         // One engine cannot turn her on the spot.
         ...hides('spin')?[]:[this.held('turnPort',word,'Q','KeyQ',lean?'leanPort':'spinPort',{about:port[1]+'. Hold nede'}),this.held('turnStarboard',word,'E','KeyE',lean?'leanStarboard':'spinStarboard',{about:starboard[1]+'. Hold nede'})],
         ...this.trim(craft),
-        hides('moor')?null:this.order('moor','Trosser','M',()=>{const {on}=helm.face('moor');return {on,value:+on,text:on?'Fast':'Inde'};}),
+        hides('moor')?null:this.order('moor','Trosser','',()=>{const {on}=helm.face('moor');return {on,value:+on,text:on?'Fast':'Inde'};}),
         {...this.stand(()=>this.helm,craft.stopWord),...craft.stopWord?{icon:'letGo'}:null},
-        craft.lean?this.order('lean','Læn frem','F',()=>{const on=!!helm.order.lean;return {on,value:+on,text:on?'Alle læner sig frem':'Alle sidder tilbage'};},{icon:'leanFwd',about:'Læn frem til og fra, så båden lettere kommer op at plane'}):null,
-        kit?{id:'kit',name:'Sejl',key:'4–9',card:'kit',icon:'reef',read:()=>({figure:kit.now().sail+' m²',value:kit.now().sail/9,text:kit.now().sail+' m²'})}:null,
-        kit?{id:'under',name:kit.now().foil?'Foil':'Finne',key:'F',press:()=>kit.swap(helm),icon:kit.now().foil?'foil':'fin',read:()=>({text:kit.now().foil?'Sejler med foil':'Sejler med finne'})}:null,
+        craft.lean?this.order('lean','Læn frem','',()=>{const on=!!helm.order.lean;return {on,value:+on,text:on?'Alle læner sig frem':'Alle sidder tilbage'};},{icon:'leanFwd',about:'Læn frem til og fra, så båden lettere kommer op at plane'}):null,
+        kit?{id:'kit',name:'Sejl',key:'F',card:'kit',icon:'reef',read:()=>({figure:kit.now().sail+' m²',value:kit.now().sail/9,text:kit.now().sail+' m²'})}:null,
+        kit?{id:'under',name:kit.now().foil?'Foil':'Finne',press:()=>kit.swap(helm),icon:kit.now().foil?'foil':'fin',read:()=>({text:kit.now().foil?'Sejler med foil':'Sejler med finne'})}:null,
         hides('lights')?null:this.lamp('lights','Lanterner','L'),
         hides('horn')?null:this.held('horn',craft.horn?.[0]||'Horn','T','KeyT',craft.horn?'pump':'horn',{spare:!craft.horn,about:(craft.horn?.[1]||'Horn')+'. Hold nede'}),
         ...this.atHand(),this.details()];

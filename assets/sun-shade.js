@@ -82,6 +82,24 @@ function install(){
 }
 install();
 
+// three.js draws every shadow with one depth material, and works its program
+// out anew each time it goes between a plain, a skinned and an instanced mesh:
+// some thirty times in a picture. Give each kind its own, set as three.js would
+// set its own. Cut-out leaves and the like keep the ones three.js makes them.
+function ownDepth(){
+  if(!T)return;
+  const made={};
+  for(const [Kind,name] of [[T.SkinnedMesh,()=>'skinned'],[T.InstancedMesh,mesh=>mesh.instanceColor?'tinted':'instanced']]){
+    Object.defineProperty(Kind.prototype,'customDepthMaterial',{configurable:true,
+      get(){
+        const m=this.material;if(m.alphaTest>0&&(m.map||m.alphaMap))return undefined;
+        return made[name(this)]||=new T.MeshDepthMaterial({depthPacking:T.RGBADepthPacking});
+      },
+      set(value){Object.defineProperty(this,'customDepthMaterial',{value,writable:true,configurable:true,enumerable:true});}});
+  }
+}
+ownDepth();
+
 class SunShade{
   constructor(scene){
     this.scene=scene;this.on=false;this.drift=[0,0];this.last=null;this.centre=null;this.sun=new scene.T.Vector3();

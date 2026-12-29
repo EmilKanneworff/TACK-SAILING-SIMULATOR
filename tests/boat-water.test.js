@@ -211,7 +211,8 @@ function turning(id, steer, seconds) {
 }
 
 test('in a tight circle she runs into the waves she made before', () => {
-  const circle = turning('rib', 1, 14);
+  // The RIB with more power draws a wider circle and is longer in coming round.
+  const circle = turning('rib', 1, 25);
   assert.ok(circle.met > .05, 'her old wake under her ' + circle.met);
   assert.ok(circle.roll > 2, 'rolled by ' + circle.roll);
   assert.equal(circle.own, 0, 'and not by the water she is still making');
