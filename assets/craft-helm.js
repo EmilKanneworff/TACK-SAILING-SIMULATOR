@@ -36,7 +36,7 @@
       ['↑ / ↓','Skub gashåndtaget frem eller tilbage. Hold tasten nede, og det løber hurtigt. Det bliver, hvor du slipper det, og standser i neutral.'],
       ['← / →','Drej rattet. Begge motorer drejer med. 0 retter rattet op.'],
       ['Q / E','Drej på stedet mod bagbord / styrbord. Den ene motor går frem, den anden bak.'],
-      ['U / J','Vip motorerne helt op / helt ned med ét tryk. Tryk igen for at standse dem undervejs.'],
+      ['U','Vip motorerne helt op af vandet eller helt ned med ét tryk. Tryk igen for at standse dem undervejs. J sænker dem også.'],
       ['+ / −','Trim motorerne op / ned, så længe du holder. Shift + ↑ / ↓ virker også.'],
       ['O','Auto-trim til og fra. Motorerne finder selv den bedste vinkel.'],
       ['X · N','Brems, til båden ligger stille · Neutral, så båden glider'],
@@ -69,7 +69,7 @@
       if(spinning&&Math.abs(way)<7)return ['Drejer på stedet','Den ene motor går frem, den anden bak',false];
       if(!gas)return Math.abs(way)<.6?['Båden ligger stille','Giv frem med ↑ · drej på stedet med Q og E',false]:['Båden glider','Motorerne er i frigear. Tryk Brems (X) for at standse',false];
       const trim=(m.trim||0)/DEG;
-      if(trim>14.5)return ['Motorerne er vippet op','Tryk J, så går de ned i vandet',false];
+      if(trim>14.5)return ['Motorerne er vippet op','Tryk U, så går de ned i vandet',false];
       if(gas<0)return ['Bakker','Styr med ← og → · motorerne trækker agterenden med',false];
       if(way<6&&gas<.2)return ['Havnefart','Så langsomt laver båden næsten ingen bølger',false];
       if(way<19&&trim>7&&gas>.3)return ['Stævnen peger højt','Trim ned med −, så kommer båden hurtigere op at plane',true];
@@ -92,7 +92,7 @@
       ['← / →','Drej styret. Strålen drejer med, og det er den, der svinger båden. 0 retter styret op.'],
       ['Q / E','Læn dig mod bagbord / styrbord.'],
       ['N','Hold gassen, hvor den er. Tryk en pil for at slippe den.'],
-      ['U / J','Trim dysen helt op / helt ned med ét tryk.'],
+      ['U','Trim dysen helt op eller helt ned med ét tryk. J trimmer den også ned.'],
       ['+ / −','Trim dysen op / ned, så længe du holder. Shift + ↑ / ↓ virker også.'],
       ['O','Auto-trim til og fra.'],
       ['X · M','Brems til stop · Fortøj ved en bro, eller kast los']],tips:[
@@ -176,13 +176,14 @@
   const GUMMI={
     // A pin in the bracket sets the engine; there is no trim to work, and with
     // one engine nothing turns her on the spot.
-    trim:false,hide:['spin','lights'],
+    trim:false,tilt:true,hide:['spin','lights'],
     // F: everybody leans towards the bow, to help her up onto the plane.
     lean:true,orders:(state,helm)=>({lean:!!helm.order.lean}),
     help:{eyebrow:'Gummibåd 380',title:'Håndstyr. Lille motor. Tæt på vandet.',intro:'En gummibåd på 3,76 meter med bund af aluminium og en sort 20 hk påhængsmotor, som du styrer med håndtaget på motoren. Med én om bord når den cirka 23 knob.',keys:[
       ['↑ / ↓','Drej gashåndtaget op eller ned. Hold tasten nede. Gassen bliver, hvor du slipper den, og standser i neutral.'],
       ['← / →','Båden drejer den vej. Du skubber håndstyret den modsatte vej, og hele motoren drejer med. 0 retter op.'],
       ['F','Læn frem til og fra. Vægten rykker mod stævnen, så båden lettere kommer op at plane.'],
+      ['U','Vip motoren helt op af vandet, og tryk igen for at sænke den. Den bliver, hvor du sætter den, også når du starter den.'],
       ['X · N','Brems, til båden ligger stille · Neutral, så båden glider'],
       ['M','Fortøj ved en bro, eller kast los.'],
       ['T','Horn']],tips:[
@@ -204,6 +205,7 @@
       const m=state.motor,way=ahead(state)*KNOT,gas=m.order||0;
       if(helm.standing)return ['Båden bremser','Den er let og standser hurtigt',false];
       if(m.wetArea<.3&&way>10)return ['Båden er i luften','Hold håndstyret lige, til den lander',false];
+      if((m.trim||0)/DEG>14.5)return ['Motoren er vippet op','Tryk U, så går den ned i vandet',false];
       if(gas&&gas*m.shaft<0)return ['Gearet skifter','Motoren går gennem frigear først',false];
       if(!gas)return Math.abs(way)<.6?['Båden ligger stille','Giv frem med ↑ · styr med ← og →',false]:['Båden glider','Motoren er i frigear. Tryk Brems (X) for at standse',false];
       if(gas<0)return ['Bakker','Styr med ← og → · agterenden trækker først',false];
@@ -276,7 +278,7 @@
       if(code==='KeyM'){if(!this.craft.hide?.includes('moor'))this.toggle('moor');return true;}
       if(code==='KeyL'){if(!this.craft.hide?.includes('lights'))this.toggle('lights');return true;}
       if(code==='KeyO'){if(this.craft.trim!==false)this.toggle('trimAuto');return true;}
-      if(code==='KeyU'||code==='KeyJ'){if(this.craft.trim!==false)this.trim.travel(code==='KeyU'?1:-1);return true;}
+      if(code==='KeyU'||code==='KeyJ'){if(this.craft.trim!==false||this.craft.tilt){if(code==='KeyU')this.trim.flip(this.motor);else this.trim.travel(-1);}return true;}
       if(code==='KeyN'){if(this.craft.spring)this.toggle('cruise');else this.neutral();return true;}
       if(code==='KeyX'){this.stand();return true;}
       if(HELD.includes(code)){this.held.add(code);return true;}
@@ -292,7 +294,8 @@
       this.order.throttle=Math.abs(way)>4.2?0:-clamp(way*.30+Math.sign(way)*.06,-.42,.42);
     }
     control(push,dt,state){
-      const o=this.order,fixed=this.craft?.trim===false,trimming=!fixed&&this.trim.takes(push)?push:0,trim=fixed?0:this.trim.order(this.trim.shift?trimming:0,state.motor,this.highest(state));
+      this.motor=state.motor;
+      const o=this.order,fixed=this.craft?.trim===false&&!this.craft.tilt,trimming=!fixed&&this.trim.takes(push)?push:0,trim=fixed?0:this.trim.order(this.trim.shift?trimming:0,state.motor,this.highest(state));
       push=trimming?0:push;if(this.craft?.spring)this.trigger(push,dt,state);else this.run(push,dt,state);this.trimPush=trim;
       // Power on her lines lets them go, so she never pulls at the quay.
       if(Math.abs(o.throttle)>.08&&this.api.berthed()){this.api.moor(false);this.api.toast('Trosserne kastes',3);}
