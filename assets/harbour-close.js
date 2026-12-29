@@ -87,20 +87,25 @@
  }
  // One stretch of quay between `run` and `end` metres along a face.
  function quay(out,q,run,end,info){
-  const {at,len,angle}=q,{deck,tyres}=info;
+  const {at,len,angle}=q,{deck,tyres,landing}=info;
   // The face of the quay is wound to show to the water; `o` is out from it.
   const p=(s,h,o)=>at(s/len,h,o);
+  // The parts of a stretch from a to b that the ferry's ramp leaves standing.
+  const ground=s=>{const c=p(s,0,0);return {x:c[0],y:-c[2]};};
+  const beside=(a,b)=>landing?landing.open(ground(a),ground(b)).map(part=>part.map(c=>a+Math.hypot(c.x-ground(a).x,c.y-ground(a).y))):[[a,b]];
   // Coping stones with joints between them, over the plain kerb.
   for(let s=run;s<end-.3;s+=1.5){
    const e=Math.min(end,s+1.5)-.05,shade=['#c4bdac','#b9b2a1','#cbc4b3'][Math.floor(hash(s+len)*3)];
-   const c=p((s+e)/2,deck+.2,-.1);
-   if(!g.SailingSlipway?.over(c[0],-c[2]))out.box(c[0],c[1],c[2],e-s,.07,.46,angle,shade);
+   for(const [a,b] of beside(s,e)){
+    const c=p((a+b)/2,deck+.2,-.1);
+    if(!g.SailingSlipway?.over(c[0],-c[2]))out.box(c[0],c[1],c[2],b-a,.07,.46,angle,shade);
+   }
   }
   // A wale of heavy timber with the bolts that hold it.
   const wet=(s)=>{const c=p(s,0,.2);return !g.SailingSlipway?.over(c[0],-c[2])&&!g.TackFerryLanding?.within(c[0],-c[2]);};
   if(wet(run)&&wet(end)){
-   out.spar(p(run,deck-.38,.09),p(end-.04,deck-.38,.09),.2,TIMBER);
-   for(let s=run+.5;s<end;s+=2)out.box(...p(s,deck-.43,.21),.09,.09,.04,angle,IRON);
+   for(const [a,b] of beside(run,end-.04))out.spar(p(a,deck-.38,.09),p(b,deck-.38,.09),.2,TIMBER);
+   for(let s=run+.5;s<end;s+=2){const c=p(s,0,.2);if(!g.TackFerryLanding?.within(c[0],-c[2]))out.box(...p(s,deck-.43,.21),.09,.09,.04,angle,IRON);}
   }
   // Round tyres over the flat fenders, where Faaborg has them.
   if(tyres)for(let s=5;s<len-1;s+=5.5)if(s>=run&&s<end){
