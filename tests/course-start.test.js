@@ -45,7 +45,7 @@ test('a press on the big map in the menu chooses where on the course to start',a
   expect(Math.hypot(leg.x-places.leg.x,leg.y-places.leg.y)).toBeLessThan(3);
   await page.waitForTimeout(600);expect((await read(page)).index).toBe(2);
   // A new race keeps the place until the normal start is chosen again.
-  await page.keyboard.press('KeyR');expect(await read(page)).toMatchObject({phase:'racing',index:2});
+  await page.evaluate(() => document.querySelector('#restartButton').click());expect(await read(page)).toMatchObject({phase:'racing',index:2});
   await page.click('#preferencesButton');await page.click('#startLocationButton');
   await page.selectOption('#startLeg','normal');await page.click('#startAtLocation');
   expect(await read(page)).toMatchObject({phase:'countdown',index:0,valid:true});

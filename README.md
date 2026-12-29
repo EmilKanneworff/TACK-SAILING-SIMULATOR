@@ -315,9 +315,9 @@ Pumpen kaster vandet bagud hurtigere, end det kommer ind, og trykket er forskell
 
 Fysikken ligger i `assets/simulation/jetski.js` og bruger samme V-bund som RIB'en i `assets/simulation/powerboat.js`. Modellen er `assets/jetski-model.js`.
 
-## Mahogni V8
+## Mahogni V12
 
-En lakeret mahognibåd på 8,45 x 2,60 m med to V8-motorer på 220 hk, aksler og ror. Mål, vægt og fart følger de italienske sportsbåde fra 1960'erne og 70'erne, som de står i salgsannoncer.
+En lakeret mahognibåd på 8,45 x 2,60 m med to V12-motorer på 220 hk, aksler og ror. Mål, vægt og fart følger de italienske sportsbåde fra 1960'erne og 70'erne, som de står i salgsannoncer.
 
 | | Mål | Spillet |
 | --- | --- | --- |
