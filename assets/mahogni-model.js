@@ -469,6 +469,11 @@
     // Seen from the seat, the camera stands where the head is.
     const own=f.person,inside=!scene.isRemoteActor&&scene.cameraMode===2;own.head.visible=own.cap.visible=own.brim.visible=!inside;if(inside)own.glasses.visible=false;
   }
+  // Two V8s rock her unevenly at idle, and the wheel and levers with her.
+  function shake(scene,s,f){
+    const b=global.TackShake.hull('mahogni',scene,s,Math.abs(s.motor?.engines?.[0]?.rpm||0));
+    f.throttles[0].rotation.x=-5*b.roll;f.throttles[1].rotation.x=5*b.roll;
+  }
   function update(scene,s,env){
     const f=scene.craft,m=s.motor||{},c=scene.model;
     scene.boatRoot.position.set(s.x,s.heave,-s.y);scene.heading.rotation.y=s.theta;scene.hull.rotation.set(s.heel,0,s.pitch||0,'ZXY');
@@ -480,6 +485,7 @@
       const turns=rpm/60/c.propulsion.gear*(gear?1:0);d.spin=(d.spin+(turns*dt>.31?.31+.05*Math.sin(s.time*37+i):turns*dt)*Math.PI*2*(gear<0?-1:1)*d.hand)%(Math.PI*2);d.propeller.rotation.x=d.spin;
       f.throttles[i].rotation.z=ease(f.throttles[i].rotation.z,1.02-.85*clamp(Math.abs(own.order??m.order??0),0,1),.08);f.gears[i].rotation.z=ease(f.gears[i].rotation.z,.72-.38*Math.sign(gear),.08);
     }
+    shake(scene,s,f);
     for(const lamp of f.lamps)lamp.visible=!!m.lights;
     if(!scene.isRemoteActor&&(s.time>f.meter.due||s.time<f.meter.due-1)){f.meter.due=s.time+.2;const rev=i=>Math.round((m.engines?.[i]?.shown||0)/50)*50;f.meter.draw(Math.round(Math.hypot(s.vx||0,s.vy||0)*3.888)/2,rev(0),rev(1),rev(0)+rev(1)>300);}
     pose(scene,f,s);
