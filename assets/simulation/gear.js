@@ -955,15 +955,14 @@ function load(s,c,a,env,dt,other){
  if(has(c,'tube')&&(g.ask?.tube||g.tube))root.SailingTube?.step(s,c,g,g.ask||{},a,dt,pull,env);
  if(g.engine){
   const e=g.engine,p=ENGINE[c.id],u=(s.vx-(s.waterX||0))*a.fx+(s.vy-(s.waterY||0))*a.fy;
-  const screw=root.SailingFerry.propeller(p,c.waterDensity,e.shaft,u);
+  const screw=root.SailingFerry.propeller(p,c.waterDensity,e.shaft*(root.SailingPowerboat?.revsOf(c)??1),u);
   // Ventilated or out of the water it only spins.
   const depth=P.waterContact(s,p.position,env).depth,wet=smooth(.02,.3,depth),J=root.SailingPowerboat;
   if(J){
    e.under=J.dipped(depth,p.diameter/2);e.exhaust=J.dipped(depth+P.bodyOffset(s,p.position).up-P.bodyOffset(s,EXHAUST[c.id]).up,.06);
    e.shown=J.counter(e.rpm*(1+.06*(1-e.under)*smooth(.1,.4,Math.abs(e.shaft))),p.maxRpm*1.06,s.time);
   }
-  const k=J?.pullOf(c)??1;
-  e.thrust=screw.thrust*k*wet;e.wash=(k===1?screw.wash:screw.thrust>0?.72*(Math.sqrt(Math.max(0,u)**2+2*screw.thrust*k/(c.waterDensity*Math.PI*p.diameter**2/4))-Math.max(0,u)):0)*p.race*wet;
+  e.thrust=screw.thrust*wet;e.wash=screw.wash*p.race*wet;
   const still=1-smooth(.05,.3,Math.abs(e.shaft));
   // The tunnel sucks less the faster the water runs past it, and nothing in air.
   const b=p.bow,push=(e.bow||0)*b.thrust;
