@@ -8,10 +8,11 @@ on:
     branches: [main]
   workflow_dispatch:
 
-# Only the newest main is worth testing: a newer push cancels an older run.
+# A run always finishes. Pushes that land meanwhile wait, and only the newest
+# of them is tested next: main changes faster than a run takes.
 concurrency:
   group: full-tests
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 env:
   CHROME_PATH: /usr/bin/google-chrome
