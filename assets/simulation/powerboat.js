@@ -293,17 +293,26 @@ function hull(s,c,a,env,dt,hydro){
  // A bow wave takes a moment to build and to fall away. Where it is strong, as
  // under a light boat heavy aft, it is followed with that lag, from none.
  const wave=hump(fn,k.humpTo)*Math.sign(speed);m.bowWave=k.bowLag?(m.bowWave||0)+(wave-(m.bowWave||0))*(1-Math.exp(-dt/k.bowLag)):wave;
- // Opening up hard she squats further: the water has not yet moved out of her
- // way, so the lift sits far aft until she stops gathering speed. Running
- // steadily it is nothing, and the chop's small jerks are left out.
- const way=Math.abs(speed);m.gathering=(m.gathering||0)+((way-(m.way??way))/dt/c.gravity-(m.gathering||0))*(1-Math.exp(-dt/.4));m.way=way;
- const hard=(k.hard||0)*clamp(m.gathering-.05,0,.35)*hump(fn,k.hardTo??k.humpTo)*Math.sign(speed);
- const bow=(m.bowWave*k.hump+hard)*Math.cos(s.heel)**2,trimStiffness=rho*c.gravity*k.waterBeam*c.referenceWaterline**3/12*.62;
+ const bow=m.bowWave*k.hump*Math.cos(s.heel)**2,trimStiffness=rho*c.gravity*k.waterBeam*c.referenceWaterline**3/12*.62;
  // It fades as the bow comes clear and less of her rests on that wave.
  out.pitch+=trimStiffness*bow*Math.min(1,wettedArea/data.area)**(k.bowFade??3);
  // A light boat heavy aft squats in that hollow: the water leaving her transom
  // pulls the stern down, until she runs free of her wave and lifts out of it.
  if(k.squat)out.add({x:k.squatX??data[0].x,y:0,z:0},0,0,-k.squat*weight*Math.max(0,m.bowWave)*Math.min(1,wettedArea/data.area));
+ // The propeller or the pump draws its water from under the stern. Driven hard
+ // below planing speed it lowers the pressure there and pulls the stern down.
+ // She weighs what she did, so the water carries the same load further forward,
+ // under her centre of weight, and she swings about it: nothing pushes at the
+ // bow. It goes with the thrust, and only with the engine driven hard, over half
+ // its revs: cruising it is not there, it is gone when the throttle is shut, and
+ // there is none going astern. With the stern already deep it draws no further,
+ // and leaning into a turn she gets little of it.
+ // The strength is set by film of real boats, not measured on a hull.
+ if(k.suck&&speed>=0){
+  const revs=m.engines.reduce((n,e)=>n+e.rpm,0)/m.engines.length/c.propulsion.limit;
+  const pull=k.suck*Math.max(0,m.thrust||0)*smooth(.55,.8,revs)*hump(fn,k.suckTo??k.humpTo)*(1-smooth(13*D,20*D,s.pitch))*(1-smooth(.15,.45,Math.abs(s.heel)));
+  out.add({x:data[0].x,y:0,z:0},0,0,-pull);out.add(hydro.cg,0,0,pull);
+ }
  const waves=weight*(k.slowWaves*smooth(.12,.34,fn)+k.waves*smooth(.30,.50,fn))*(1-smooth(.75,k.wavesPast,fn));
  const base=k.centre;
  // Run too flat, she pushes her bow through the water instead of over it.

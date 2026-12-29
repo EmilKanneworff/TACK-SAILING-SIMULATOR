@@ -58,7 +58,7 @@ function config(){
    // degrees, for the trailer and for shallow water.
    trim:{in:-5,out:10,tilt:50,start:-3,best:4,turn:2,rate:5,hand:[5,15,30],stop:.5,pivot:{x:-3.02,y:.02}},
    positions:[{x:-3.52,y:-.50,z:0}]},
-  bottom:{transom:.42,entry:.70,rail:.10,chineWet:.62,skin:1.18,hump:.07,hard:3,slowWaves:.022,waves:.032,wavesPast:1.65,pitchDamping:3,rollDamping:4,slamLimit:2,flat:.2,
+  bottom:{transom:.42,entry:.70,rail:.10,chineWet:.62,skin:1.18,hump:.07,suck:1.28,suckTo:.72,slowWaves:.022,waves:.032,wavesPast:1.65,pitchDamping:3,rollDamping:4,slamLimit:2,flat:.2,
    strake:.45,tubeGrip:0,tubeRide:0,turnTrim:.65,turnDrag:.33,turnRoll:.25,turnLimit:.8,turnWet:.2,turnTime:.48,turnHold:.1,yawHold:620,plough:.011,slipFrom:6,slipTo:10,
    centre:{x:-.8,y:-.2,z:0},waterBeam:1.85,runOut:.85,fullTo:1.5},
   windage:{front:3.0,side:6.0,point:{x:.1,y:.85,z:0}},
