@@ -176,6 +176,33 @@ body:not(.dock-slim) #dockToggle .dock-narrow,body:is(.dock-slim,.dock-away) #do
  .slim-dock{bottom:calc(var(--keys-height,0px) - 18px)}
 }
 .clear-view .slim-dock{display:none}
+/* The one thing to press on the narrow dock: the anchor. */
+.slim-anchor{display:flex;align-items:center;gap:6px;min-height:36px;padding:4px 10px;border:1px solid var(--line);border-radius:9px;background:#a0d0d014;color:inherit;font-size:13px;white-space:nowrap;pointer-events:auto;touch-action:manipulation}
+.slim-anchor svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round}
+.slim-anchor b{font-weight:650}
+.slim-anchor kbd{padding:0 4px;border:1px solid #6b8a8f;border-radius:4px;color:#c4e0df;font:inherit;font-size:10px;line-height:14px}
+.slim-anchor[data-on]{background:#92eddb;border-color:#92eddb;color:#092833}
+.slim-anchor[data-on] kbd{color:inherit;border-color:currentColor}
+@media(pointer:coarse){.slim-anchor kbd{display:none}.slim-anchor{min-height:44px}}
+@media(pointer:coarse) and (max-width:1000px){.slim-dock{flex-wrap:wrap;justify-content:center;width:max-content}}
+/* In a very narrow window a second row of dials takes the room of the menu
+   rail. The anchor stays, and Details, which the wind's figures also open, goes. */
+@media(pointer:fine) and (max-width:360px){
+ body:not(.dial-menu-open) .gear-dial[data-dial=details]{display:none}
+ body:not(.dial-menu-open) .gear-dials .dial-row{grid-auto-flow:column;grid-template-columns:none;grid-auto-columns:minmax(0,1fr)}
+}
+/* A phone under sail keeps its dials behind Mere. The anchor stands beside it,
+   and the little compass gives up its room; the wind's figures stay. */
+.dock-anchor{display:none}
+@media(pointer:coarse) and (max-width:1000px){
+ body:not(.dock-open):not(.lever-mode) #sailingDock .dock-anchor:not([hidden]){display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;position:absolute;right:68px;top:0;width:52px;min-height:44px;padding:0;border:1px solid #52717a;border-radius:10px;background:none;color:#f4f7f3;font-size:11px;line-height:1.1;touch-action:manipulation}
+ body:not(.dock-open):not(.lever-mode) #sailingDock .dock-navigation:has(.dock-anchor:not([hidden])){padding-right:126px}
+ body:not(.dock-open):not(.lever-mode) #sailingDock .dock-navigation:has(.dock-anchor:not([hidden])) .wind-compass{display:none}
+ .dock-anchor svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round}
+ .dock-anchor b{font-weight:600}
+ .dock-anchor kbd{display:none}
+ #sailingDock .dock-anchor[data-on]{background:#92eddb;border-color:#92eddb;color:#092833}
+}
 /* The anchor: what it is doing now, and a side view of it. */
 .anchor-controls{width:min(330px,calc(100vw - 40px))}
 .gear-controls .anchor-now{display:flex;align-items:center;gap:7px;min-height:18px;color:var(--cream);font-size:13px;font-weight:600}
@@ -197,3 +224,26 @@ body:not(.dock-slim) #dockToggle .dock-narrow,body:is(.dock-slim,.dock-away) #do
 .anchor-picture .rule{fill:none;stroke:#a9ccd2;stroke-width:.9}
 .anchor-picture text{fill:#dcebea;font-size:10.5px;font-variant-numeric:tabular-nums}
 .anchor-picture .line-length{fill:#fff;font-weight:600;paint-order:stroke;stroke:#1a2d2f;stroke-width:2.5px;stroke-linejoin:round}
+
+/* The one button that lets the anchor go, stops the line and hauls it in. */
+.gear-controls .anchor-go{width:100%;min-height:46px;font-size:17px;font-weight:700;border-radius:10px;border:0;background:#7ae4cf;color:#062a31;cursor:pointer}
+.anchor-go[data-step=stop]{background:#f0bd70!important;color:#2a1a02!important}
+.anchor-go:disabled{opacity:.45;cursor:default}
+.anchor-scope{position:relative;height:7px;margin-top:2px;border-radius:4px;background:#ffffff1f;overflow:hidden}
+.anchor-scope::after{content:"";position:absolute;left:62.5%;width:25%;top:0;bottom:0;background:#7ae4cf55}
+.anchor-scope i{display:block;height:100%;width:0;background:#f0bd70}
+.anchor-scope[data-grade=short] i{background:#ff8b4a}
+.anchor-scope[data-grade=good] i{background:#7ae4cf}
+.anchor-grade{display:block;min-height:14px;text-align:right;font-size:11px;color:#a9ccd2}
+.anchor-strip{position:fixed;left:50%;transform:translateX(-50%);z-index:30;display:flex;align-items:center;gap:16px;padding:8px 8px 8px 18px;border-radius:16px;background:#082830e8;color:#f1ede0;box-shadow:0 4px 18px #0006;white-space:nowrap;pointer-events:auto}
+.anchor-strip[hidden]{display:none}
+.anchor-strip>span{display:flex;flex-direction:column;line-height:1.15;min-width:52px}
+.anchor-strip small{font-size:11px;color:#a9ccd2}
+.anchor-strip b{font-size:19px;font-variant-numeric:tabular-nums}
+.anchor-strip [data-grade=short] b{color:#ff8b4a}
+.anchor-strip [data-grade=near] b{color:#f0bd70}
+.anchor-strip [data-grade=good] b{color:#7ae4cf}
+.anchor-strip .anchor-say{font-size:13px;min-width:74px}
+.anchor-strip .anchor-say[data-tone=bad]{color:#ffb47c}
+.anchor-strip button{min-width:104px;min-height:44px;border:0;border-radius:11px;font-size:16px;font-weight:700;background:#7ae4cf;color:#062a31;cursor:pointer}
+@media(max-width:560px){.anchor-strip{gap:9px;padding:6px 6px 6px 10px}.anchor-strip .anchor-say{display:none}.anchor-strip>span{min-width:0}.anchor-strip b{font-size:15px}.anchor-strip button{min-width:80px}}
