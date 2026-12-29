@@ -398,19 +398,28 @@
    foilLiftSlope:2.6,foilInducedCD:.20,foilProfileCD:.012,
    helmGain:.3,yawInertia:52000000,rollInertia:7500000,pitchInertia:50000000,boomInertia:20,boomDamping:60,
    hullLinearDrag:900,hullQuadraticDrag:380,hullWaveDrag:33,hullWaveHeelDrag:0,hullLateralLinear:16000,hullCrossflowCD:.6,
-   yawLinearDamping:600000,yawQuadraticDamping:6000000,rollDamping:12000000,pitchDamping:72000000,
+   // A 450 t ship: the water along her sides holds her in a turn and damps
+   // her roll, so she turns sluggishly and does not answer small waves.
+   yawLinearDamping:900000,yawQuadraticDamping:6000000,rollDamping:20000000,pitchDamping:72000000,
    boomMin:0,boomMax:1*D,sheetRate:.3,rudderMax:45*D,rudderRate:14*D,rudderCenterRate:18*D,
    cockpitMinX:-18,cockpitMaxX:14,cockpitHalfWidth:5.2,cockpitFloorY:1.5,cockpitRadius:.15,crewX:6,crewFloatVolume:.08,
    hydroNx:16,hydroNz:8,hydroNy:6,mastFloatVolume:.02,rigDragLinear:200,rigDragQuadratic:150,rigRollDamping:200000,rigPitchDamping:400000,rigYawDamping:150000,capsizeAngle:104*D,
    // position is where ferry.js puts the drag of standing screws; pods are the
-   // two thrusters, bowPosition the middle of the two tunnels.
+   // two thrusters, bowPosition the middle of the two tunnels: two strong bow
+   // thrusters of about 25 kN each, which turn her on the spot at the quay.
    propulsion:{revs:5.2,diameter:1.5,kt0:.45,kt1:.28,wake:.15,astern:1,idle:.25,slipOrder:.2,slipShaft:.1,clutchSeconds:2,spoolSeconds:8,reverseSeconds:6,walkAstern:0,walkAhead:0,idleDrag:700,sternDrag:0,
-    position:{x:-16,y:-1.8,z:0},pods:[{x:-16,y:-1.8,z:-3},{x:-16,y:-1.8,z:3}],swing:20*D,bowThrust:24000,bowPosition:{x:13.5,y:-1.2,z:0}},
+    position:{x:-16,y:-1.8,z:0},pods:[{x:-16,y:-1.8,z:-3},{x:-16,y:-1.8,z:3}],swing:14*D,bowThrust:50000,bowPosition:{x:13.5,y:-1.2,z:0},
+    // Big tunnels: they take two seconds to spin up, are nearly gone at
+    // service speed, and throw a boil up beside the bow.
+    bowSpool:2,bowFade:.92,bowFadeSpeed:4.5,bowDiameter:1.3,bowRise:.35},
    windage:{front:85,side:240,point:{x:0,y:4.5,z:0}},loadPoints:{passengers:{x:-1,y:6.8,z:0},car:{x:-1,y:2.2,z:0}},rampHinge:{x:18,y:1.5},
    service:{passengers:147,cars:17,carSeconds:6,boardSeconds:.12},
    // She lies bow to the quay at the ramp Lillebjørn uses, only further out.
    // Avernakø and Lyø come into the route when the chart gets a berth there.
-   berthPorts:['faaborg-havn','avernako-havn','lyo-havn'],berthReach:21.2,berthAside:1.2,berthBow:true,
+   berthPorts:['faaborg-havn','avernako-havn','lyo-havn'],berthReach:21.2,berthAside:1.2,berthBow:true,bridgeWings:true,
+   // The follow view stands further back, so all of a 40 m ship and the water
+   // she churns up are in the picture.
+   cameraBack:1.3,cameraUp:1.15,
    berthHold:{k:180000,d:320000,limit:500000,yawK:26000000,yawD:36000000,yawLimit:18000000},
    ironsSpeed:0,ironsYawAcceleration:0,ironsMaxYawRate:0,courseScale:5,flotationVolume:900,color:'#1f4fa0'}),
   rib:powerboat('light'),

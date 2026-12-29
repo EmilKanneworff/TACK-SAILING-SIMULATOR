@@ -38,6 +38,10 @@ function prepare(s,c,control,dt){
   // Port is i=0: it goes round through negative angles, starboard through positive.
   const to=kick?-Math.sign(helm)*PI/2:m.astern?(i?PI:-PI)-turn:-turn;
   pod.angle=move(pod.angle,to,p.swing*dt);
+  // A pod that is still swinging round gives way to its own wash: the bridge
+  // holds it back until it points within a quarter turn of where it is sent,
+  // so the lever astern never first drives her ahead.
+  pod.aim=Math.max(0,Math.cos(to-pod.angle));
  });
  const along=(Math.cos(m.pods[0].angle)+Math.cos(m.pods[1].angle))/2;
  // What the lever, the sounds and the words see: revs with the way they push.
@@ -57,7 +61,7 @@ function forces(s,c,a,wind,P,env,dt){
   // The water that meets the pod, along the way it points.
   const inflow=u*cos+(v+omega*at.x)*sin;
   m.under=root.SailingPowerboat?root.SailingPowerboat.dipped(P.waterContact(s,at,env).depth,p.diameter/2):1;
-  const thrust=F.propeller(p,c.waterDensity,m.revs||0,inflow).thrust*m.under;
+  const thrust=F.propeller(p,c.waterDensity,m.revs||0,inflow).thrust*m.under*(pod.aim??1);
   pod.thrust=thrust;total+=thrust;
   add(at,thrust*cos,thrust*sin);
  });
