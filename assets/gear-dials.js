@@ -85,13 +85,9 @@
         return {on,busy:v.busy,off:on?'':v.off,text:v.full||v.state,...tool.id==='anchor'?{value:Math.min(1,(anchor.rode||0)/50),figure:on?whole(anchor.rode||0)+' m':''}
           :tool.id==='pilot'?{value:v.value,figure:on?v.state:''}:{value:v.value??+on}};}})).concat(this.play());
     }
-    // The toys that are towed: see TackTubePlace in gear-panel.js for where.
+    // The toys that are towed have a group of their own, Vandsport, behind one dial.
     play(){
-      const tools=this.panel.tools('leg'),place=global.TackTubePlace?.now;
-      if(!tools.length||place==='a')return [];
-      if(place==='b')return [{id:'play',name:'Vandsport',icon:'tube',group:'leg',read:c=>{const out=!!c.command.tube;return {on:out,value:+out,text:out?'Ringen er ude':'Badering'};}}];
-      return tools.map(tool=>({id:tool.id,name:tool.name,detail:tool.detail,press:button=>this.panel.press(tool,button),read:c=>{
-        const v=tool.view(c),on=!!(v.pressed||v.lit);return {on,off:on?'':v.off,text:v.full||v.state,value:v.value??+on};}}));
+      return this.panel.tools('leg').length?[{id:'play',name:'Vandsport',icon:'tube',group:'leg',read:c=>{const out=!!c.command.tube;return {on:out,value:+out,text:out?'Ringen er ude':'Badering'};}}]:[];
     }
     // A button that works for as long as it is held, on the bridge or on the
     // helm that `by` names.

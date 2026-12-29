@@ -123,6 +123,4 @@ html[data-trailer=jetski]{--land-picture:url(fra-land-jetski.webp);--land-text:"
 .guests-picker .guest-row b{text-align:center;font-variant-numeric:tabular-nums}
 .guests-picker .guest-row button{width:44px;height:44px;border:0;border-radius:999px;background:#ffffff1a;font-size:22px;line-height:1}
 .guests-picker .guest-row button[aria-disabled=true]{opacity:.3;cursor:default}
-.guests-picker .tube-rows{margin-top:10px}
-.guests-picker .tube-rows .guest-row>span+button:last-child{grid-column:2/-1;width:100%;font-size:15px}
 #personalControls .sailing-menu>#guestsButton{grid-column:1/-1}

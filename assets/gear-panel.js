@@ -112,26 +112,6 @@
       view:()=>({state:'Bil og trailer',full:'Start på land med pickup og trailer. Bak ned ad rampen, og slæk spillet',off:global.FriVindLobby?.fleet?.session?'Kun når du sejler alene':''}),press:()=>global.TackLaunch.now.fromLand()}
   ];
   const riders=n=>n?n+(n===1?' person':' personer'):'Tom ring';
-  // Where the tube is found, for the owner to choose between: 'a' among the
-  // people in Besætning, 'b' behind a dial of its own group, Vandsport, and
-  // 'c' on a dial of its own. Set by ?badering= or localStorage 'tack.badering'.
-  const tubePlace={
-    get now(){let kept;try{kept=localStorage.getItem('tack.badering');}catch{}const v=new URLSearchParams(global.location?.search).get('badering')||kept;return v==='a'||v==='b'?v:'c';},
-    // The rows of variant a, under the people in the Besætning panel.
-    crew(root,boat){
-      let box=root.querySelector('.tube-rows');
-      if(this.now!=='a'||!global.SailingGear?.list(boat).includes('tube')){box?.remove();return;}
-      if(!box){box=make('div',{class:'guest-rows menu-card tube-rows'});root.querySelector('.guest-rows').after(box);}
-      const command=global.TackGear.command,out=!!command.tube,n=command.tubeRiders??2;
-      const button=(text,label,off,run)=>{const b=make('button',{type:'button','aria-label':label,'aria-disabled':String(off)},text);b.onclick=()=>{if(off)return;run();this.crew(root,boat);};return b;};
-      const set=(name,value)=>global.TackGear.order(name,value);
-      const row=(label,...parts)=>make('div',{class:'guest-row'},make('span',{},label),...parts);
-      box.replaceChildren(row('Badering',button(out?'Ude':'Inde',out?'Tag ringen ind':'Sæt ringen ud',false,()=>{set('tube',out?null:true);if(out)set('tubeHold',null);})),
-        row('På ringen',button('−','Færre på ringen',n<=0,()=>set('tubeRiders',n-1)),make('b',{'aria-live':'polite'},String(n)),button('+','Flere på ringen',n>=3,()=>set('tubeRiders',n+1))),
-        row('Holder fast',button(command.tubeHold?'Ja':'Nej','Holder fast',!out,()=>set('tubeHold',command.tubeHold?null:true))));
-    }
-  };
-  global.TackTubePlace=tubePlace;
   // Orders the crew may refuse or give up. They are taken back, so that a
   // control never claims something the boat is not doing.
   const HELD={anchor:g=>g.anchor.phase!=='stowed',heaveTo:g=>g.heaveTo.on,preventer:g=>g.preventer.on,mooring:g=>g.mooring.phase==='fast',berth:g=>g.berth.phase!=='free',pilot:g=>g.pilot.mode!=='off'};

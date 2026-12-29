@@ -161,7 +161,6 @@ function click(scene,x,y){
 }
 // ---- The list in the menu -------------------------------------------------
 function panel(root,boat,name,changed){
-  global.TackTubePlace?.crew(root,boat);
   const list=G().counts(boat,chosen[boat]),max=G().max(boat),sum=G().total(list);
   root.querySelector('.guest-count').textContent=max?sum+' af '+max+' om bord':'';
   root.querySelector('.guest-note').textContent=(max?'Ud over den faste besætning. De vejer med i båden.':boat==='ferry'?'Færgen har sine egne passagerer.':'På '+name+' er der ikke plads til flere.');
