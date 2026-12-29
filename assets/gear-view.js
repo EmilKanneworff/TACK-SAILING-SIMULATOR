@@ -156,10 +156,10 @@
   //   g: the skiff's strut above the boom, its boom end drawn to the mast by a cascade
   // rope and block are radii in metres, gap the width of a tackle, tail how far
   // the loose end runs out from slack to hard.
-  const KICKER={laser:{kind:'t',parts:3,rope:.0055,block:.030,gap:.018,tail:.55},
-    optimist:{kind:'t',parts:2,rope:.0045,block:.022,gap:.016,tail:.35},
-    dinghy:{kind:'c',rope:.009,block:.052,gap:.036,tail:.70},
-    yacht:{kind:'s',rope:.010,block:.060,gap:.040,tail:.80},
+  const KICKER={laser:{kind:'t',parts:3,rope:.0055,block:.030,gap:.026,tail:.55},
+    optimist:{kind:'t',parts:2,rope:.0045,block:.022,gap:.022,tail:.35},
+    dinghy:{kind:'c',rope:.009,block:.052,gap:.040,tail:.70},
+    yacht:{kind:'s',rope:.010,block:.060,gap:.046,tail:.80},
     skiff:{kind:'g',rope:.005,block:.028,gap:.022,tail:.50},
     '29er':{kind:'g',rope:.0045,block:.024,gap:.018,tail:.40}};
   const HEMP='#d8be7d',BLUE='#3d6fa8',WIRE='#59656a',STROP='#24292c';
@@ -197,12 +197,14 @@
       pose.quaternion.setFromUnitVectors(this.up,along);pose.updateMatrix();this.blocks.setMatrixAt(this.blocks.count++,pose.matrix);
     }
     // A frame on the line from a to b: `at(t,off,drop)` is t metres along it,
-    // off to the side and drop under it, hanging `sag` in the middle.
-    frame(a,b,sag){
+    // off to the side and drop under it, hanging `sag` in the middle. The parts of
+    // a tackle lie in the plane of mast and boom, so that they are seen apart from
+    // the side; `flat` lays them side by side instead, as on top of a boom.
+    frame(a,b,sag,flat){
       const u=b.clone().sub(a),D=u.length()||1;u.divideScalar(D);
       const w=u.clone().cross(this.up);if(w.lengthSq()<1e-6)w.set(0,0,1);w.normalize();
       const n=w.clone().cross(u).normalize();if(n.y>0)n.negate();
-      const at=(t,off=0,drop=0)=>{const f=clamp(t/D,0,1),p=a.clone().addScaledVector(u,t).addScaledVector(w,off).addScaledVector(n,drop);p.y-=4*sag*f*(1-f);return p;};
+      const side=flat?1:.3,in_=flat?0:1,at=(t,off=0,drop=0)=>{const f=clamp(t/D,0,1),p=a.clone().addScaledVector(u,t).addScaledVector(w,off*side).addScaledVector(n,off*in_+drop);p.y-=4*sag*f*(1-f);return p;};
       return {D,u,at};
     }
     // A rope between two places on the frame, in pieces so that it can hang.
@@ -229,8 +231,8 @@
     }
     // Two purchases in a row behind a wire. The first floating block moves with
     // the boom, the second twice as far.
-    cascade(a,b,level,v,slack){
-      const s=this.spec,f=this.frame(a,b,slack*slack*.06),{D,u,at}=f,low=s.block*2.2,span=level-low;
+    cascade(a,b,level,v,slack,flat){
+      const s=this.spec,f=this.frame(a,b,flat?0:slack*slack*.06,flat),{D,u,at}=f,low=s.block*2.2,span=level-low;
       const first=clamp(D-.34*span,low+.45*span,D-.08),second=clamp(low+.34*span+2*(D-level),low+3*s.block,first-3*s.block),g=s.gap;
       this.leg(at(first),at(D),s.rope*.8,WIRE);
       let long=this.run(f,low*.5,-g*1.8,first,-g*.6,s.rope,BLUE)+this.run(f,first,g*.6,second,g*1.2,s.rope,BLUE);
@@ -262,7 +264,7 @@
       this.leg(a,shoe,.017,'#1c2226');this.leg(a.clone().lerp(shoe,.93),shoe,.024,'#c3ccce');
       this.block(shoe,u,s.block*1.5);
       const rest=0.86,top=shoe.clone(),foot=goose.clone();top.y+=.012;foot.y+=.012;
-      return this.cascade(foot,top,rest,v,slack);
+      return this.cascade(foot,top,rest,v,slack,true);
     }
     update(a,b,v){
       // Nothing is rewritten while boom and kicker are still.
