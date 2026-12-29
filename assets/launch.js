@@ -68,7 +68,7 @@
   </div>
   <div class="launch-gear gear-dials" role="group" aria-label="Udstyr"><div class="dial-row">${DIALS}</div></div>
 </div>
-<div class="launch-foot"><button type="button" data-do="view"><span></span> <kbd>C</kbd></button><button type="button" data-do="park">Parkér bilen <kbd>P</kbd></button><button type="button" data-do="brake">Håndbremse</button><details class="launch-more"><summary>Mere</summary><div>${SELDOM}<button type="button" data-do="lines">Hjælpelinjer</button><button type="button" data-do="tips">Tip</button><button type="button" data-do="again">Start forfra <kbd>R</kbd></button><button type="button" data-do="skip">Direkte i vandet</button></div></details></div>`;
+<div class="launch-foot"><button type="button" data-do="view"><span></span> <kbd>C</kbd></button><button type="button" data-do="park">Parkér bilen <kbd>P</kbd></button><button type="button" data-do="brake">Håndbremse</button><details class="launch-more"><summary>Mere</summary><div>${SELDOM}<button type="button" data-do="lines">Hjælpelinjer</button><button type="button" data-do="tips">Tip</button><button type="button" data-do="again">Start forfra</button><button type="button" data-do="skip">Direkte i vandet</button></div></details></div>`;
   // What the reversing camera shows on top of the picture.
   const GUIDE=`<svg><path class="far"/><path class="mid"/><path class="close"/><path class="marks"/></svg><p><b>Bakkamera</b><span class="bend"></span><span class="depth"></span></p>`;
 

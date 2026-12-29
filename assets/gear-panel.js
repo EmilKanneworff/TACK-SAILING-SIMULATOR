@@ -88,7 +88,7 @@
       view:c=>{const p=c.g.pilot,on=p.mode!=='off';return {state:on?p.mode==='wind'?windAngle(p.value):heading(p.value):'Fra',full:on?p.mode==='wind'?'Holder vinklen til vinden':'Holder kursen':'Fra',
         value:on&&p.mode==='course'?90-p.value/DEG:0,pressed:!!c.command.pilot,off:c.reason('pilot')};},
       press:(c,p)=>{if(c.command.pilot)p.order('pilot',null);else{p.order('heaveTo',null);p.order('pilot',{mode:'course',value:c.s.theta});}}},
-    {id:'anchor',name:'Anker',group:'harbour',hint:'H 5',num:'5',part:'anchor',on:has('anchor'),detail:'anchor',
+    {id:'anchor',name:'Anker',group:'harbour',hint:'R',part:'anchor',on:has('anchor'),detail:'anchor',
       view:c=>{const a=c.g.anchor,A=global.TackAnchor;return {state:A.word(a),full:A.sentence(a),
         lit:a.phase!=='stowed',busy:A.tone(a)==='work'||a.dragging,pressed:!!c.command.anchor,off:c.reason('anchor')};},
       press:(c,p)=>global.TackAnchor.press(c,p)},
@@ -131,7 +131,7 @@
     board:'Løft sværdet i trin. Med sværdet oppe driver båden mere til siden, men glider lettere.',rudder:'Løft roret op eller sænk det. Med roret oppe kan båden næsten ikke styres.',
     balance:'På Svær sætter du selv vægten med 1, 2 og 3, og de to giver sig kun lidt inden for trinnet. Slå hjælpen til, hvis de to selv skal gå ind, når vinden slipper. De går aldrig længere ud, end du har valgt.',
     engine:'M tager sejlene ned og starter motoren. ↑ og ↓ giver gas frem og bak, mellemrum er neutral, og X bremser. Q drejer stævnen mod styrbord og E mod bagbord med bovpropellen. M igen sætter sejlene, som de var.',pilot:'Autopiloten holder kursen. Rører du roret, styrer du selv.',
-    anchor:'H og så 5, eller ankerknappen. Slip anker, når farten er under 2 knob. Tryk Stop, når der er 5 til 7 gange dybden ude, og Hal ind tager det op. 8 haler 5 meter line ind, og 9 slipper 5 meter mere.',berth:'Gør fast ved en bro, eller kast los.',fenders:'Sæt fendere ud, eller tag dem ind.',mooring:'Gør fast ved en bøje, eller slip den.',tube:'Sæt badering ud på 18 meter reb. Tryk igen, så holder de fast, og en tredje gang tager ringen ind. Skyderen vælger 1 til 3 personer.',land:'Begynd på land med pickup og trailer. Bak ned ad rampen, og sæt båden i vandet.'
+    anchor:'R, H og så 5 eller ankerknappen. Slip anker, når farten er under 2 knob. Tryk Stop, når der er 5 til 7 gange dybden ude, og Hal ind tager det op. 8 haler 5 meter line ind, og 9 slipper 5 meter mere.',berth:'Gør fast ved en bro, eller kast los.',fenders:'Sæt fendere ud, eller tag dem ind.',mooring:'Gør fast ved en bøje, eller slip den.',tube:'Sæt badering ud på 18 meter reb. Tryk igen, så holder de fast, og en tredje gang tager ringen ind. Skyderen vælger 1 til 3 personer.',land:'Begynd på land med pickup og trailer. Bak ned ad rampen, og sæt båden i vandet.'
   };
 
   // A grey button says why in two or three words. The whole reason is in its
@@ -174,7 +174,7 @@
     // The name over an icon and the state.
     button(tool){
       const name=make('span',{class:'gear-name'},tool.name),state=make('small',{class:'gear-state','aria-hidden':'true'}),full=make('span',{class:'sr-only'});
-      const root=make(tool.status?'div':'button',{class:'gear-tool gear-card','data-tool':tool.id,...(tool.status?{role:'status'}:{type:'button','aria-keyshortcuts':tool.num||(tool.hint?.length===1&&tool.id!=='mooring'?tool.hint:null)})});
+      const root=make(tool.status?'div':'button',{class:'gear-tool gear-card','data-tool':tool.id,...(tool.status?{role:'status'}:{type:'button','aria-keyshortcuts':tool.hint?.length===1&&tool.id!=='mooring'?tool.hint:null})});
       const parts={root,tool,name,state,full};
       const face=make('span',{class:'gear-face',html:tool.sail?sailIcon(tool.sail):svg(tool.icon||tool.id)});parts.svg=face.firstElementChild;
       face.append(state);root.append(face,name,full);
@@ -195,7 +195,8 @@
       const full=v.full||v.state,said=': '+full+(off?'. '+off:'');
       setText(parts.full,said);
       // Fra land has its own card, and the browser's tooltip would lie over it.
-      const title=tool.id==='land'&&!off?'':name+' · '+(off||full)+(tool.hint?' ('+tool.hint+')':'');
+      // Havn open, 5 is the anchor, so the buoy has no number there.
+      const hint=tool.id==='mooring'?'':tool.hint,title=tool.id==='land'&&!off?'':name+' · '+(off||full)+(hint?' ('+hint+')':'');
       if(parts.title!==title)root.title=parts.title=title;
       if(parts.on!==!!using)root.toggleAttribute('data-on',parts.on=!!using);
       if(parts.busy!==!!v.busy)root.toggleAttribute('data-busy',parts.busy=!!v.busy);
@@ -258,7 +259,7 @@
     slimBar(c){
       const root=document.getElementById('slimDock');if(!root)return;
       if(!this.slimAnchor){
-        const b=this.slimAnchor=make('button',{type:'button',class:'slim-anchor','aria-haspopup':'dialog',html:svg('anchor')+'<b></b><kbd aria-hidden="true">H 5</kbd>'});
+        const b=this.slimAnchor=make('button',{type:'button',class:'slim-anchor','aria-haspopup':'dialog',html:svg('anchor')+'<b></b><kbd aria-hidden="true">R</kbd>'});
         b.onclick=event=>{this.press(this.tool('anchor'),b);if(event.detail)this.api.focusSea();};root.append(b);
       }
       const b=this.slimAnchor,has=c.gear.has('anchor');if(b.hidden===has)b.hidden=!has;
@@ -339,7 +340,7 @@
           setText(value,!p?'Fra':p.mode==='wind'?windAngle(p.value):heading(p.value));};
       }else{
         const A=global.TackAnchor,now=make('p',{class:'anchor-now',role:'status'}),picture=new A.Picture();root.classList.add('anchor-controls');
-        const go=button(root,'Slip anker','Slip anker (H 5)',c=>A.press(c,this));go.className='anchor-go';
+        const go=button(root,'Slip anker','Slip anker (R)',c=>A.press(c,this));go.className='anchor-go';
         const read=row(),meter=make('div',{class:'anchor-scope','aria-hidden':'true'},make('i'));
         const rode=cell(read,'Line ude'),depth=cell(read,'Dybde'),scope=cell(read,'Forhold'),hold=cell(read,'Træk');
         const graded=make('small',{class:'anchor-grade'});root.append(meter,graded,now,picture.root);
@@ -347,7 +348,7 @@
         const note=make('p');root.append(note);
         sync=c=>{
           const a=c.g.anchor,down=a.phase==='down',out=a.phase!=='stowed',v=tool.view(c),step=A.next(a,c.command),off=step==='slip'&&!out&&v.off,f=A.figures(a);
-          setText(go,A.LABEL[step]);go.dataset.step=step;go.disabled=!!off;if(go.title!==A.LABEL[step]+' (H 5)'){go.title=A.LABEL[step]+' (H 5)';go.setAttribute('aria-label',go.title);}
+          setText(go,A.LABEL[step]);go.dataset.step=step;go.disabled=!!off;if(go.title!==A.LABEL[step]+' (R)'){go.title=A.LABEL[step]+' (R)';go.setAttribute('aria-label',go.title);}
           setText(now,A.sentence(a));if(now.dataset.tone!==A.tone(a))now.dataset.tone=A.tone(a);picture.update(a,c.s,c.model);
           setText(depth,f.depth);setText(rode,f.rode);setText(scope,f.scope);
           // The bar is full at eight times the depth; the green part is five to seven.
@@ -402,8 +403,8 @@
         if(code==='Comma')return run(()=>push(-1));
         if(code==='Period')return run(()=>push(1));
       }
-      // The anchor is H and then 5, on every boat that has one (owner, 29 Dec).
-      if((code==='Digit5'||code==='Numpad5')&&this.layout?.group==='harbour'&&c.gear.has('anchor')){
+      // The anchor is R, and also H and then 5, on every boat that has one (owner, 29 Dec).
+      if((code==='KeyR'||(code==='Digit5'||code==='Numpad5')&&this.layout?.group==='harbour')&&c.gear.has('anchor')){
         const anchor=this.tool('anchor');
         if(!repeat){if(c.g.anchor.phase!=='stowed'||anchor.view(c).pressed)run(()=>this.turnOff(anchor));else this.press(anchor);}
         return true;

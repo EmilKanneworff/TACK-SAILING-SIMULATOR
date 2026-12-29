@@ -70,6 +70,8 @@ async function change(page, boat) {
   await page.waitForFunction(b => SAILING_GAME.state.boatId === b, boat);
   await page.evaluate(() => {
     const { state, env } = SAILING_GAME, P = SailPhysics;
+    // The ferry begins made fast at the quay, where she cannot anchor.
+    if (state.motor?.moored) Object.assign(state.motor, { moored: null, moorOrder: false, ramp: 0, rampOrder: 0 });
     let y = -140; while (y < 0 && -SailingWorld.heightAt(133, y) > 7) y++;
     Object.assign(state, P.createState({ boatId: state.boatId, x: 133, y, time: state.time, theta: 2.1, vx: 0, vy: 0, sheet: 0 }, env));
     SailingWeather.initialize(state, env);
@@ -79,8 +81,10 @@ async function change(page, boat) {
   expect(depth, boat + ' depth').toBeGreaterThan(3); expect(depth, boat + ' depth').toBeLessThan(9);
 }
 const ordered = page => page.evaluate(() => !!TackGear.command.anchor);
+// The anchor stowed at once, for the next try.
+const stow = async page => { await page.evaluate(() => { TackGear.order('anchor', null); TackGear.order('rode', null); delete SAILING_GAME.state.gear; }); await page.clock.runFor(100); };
 
-test('every boat with an anchor has its button in the bar, whole or narrow, and lets go with H and 5', async ({ page }) => {
+test('every boat with an anchor has its button in the bar, whole or narrow, and lets go with R and with H and 5', async ({ page }) => {
   test.setTimeout(600000);
   const errors = []; page.on('pageerror', e => errors.push(e.message));
   await sail(page, 'yacht', '');
@@ -88,22 +92,25 @@ test('every boat with an anchor has its button in the bar, whole or narrow, and 
   for (const boat of ANCHORED) {
     await change(page, boat);
     await expect(fold, boat).toBeHidden();
-    await expect(own, boat).toBeVisible(); await expect(own.locator('kbd'), boat).toHaveText('H 5');
+    await expect(own, boat).toBeVisible(); await expect(own.locator('kbd'), boat).toHaveText('R');
     // Y is no longer the anchor's, and 5 alone does not reach it.
     for (const key of ['KeyY', 'Digit5']) await page.keyboard.press(key);
     await page.clock.runFor(100); expect(await ordered(page), boat + ' Y').toBe(false);
+    await page.keyboard.press('KeyR'); await page.clock.runFor(300);
+    expect(await ordered(page), boat + ' R').toBe(true);
+    await stow(page);
     await page.keyboard.press('KeyH'); await expect(fold, boat).toHaveAttribute('aria-label', 'Havn');
     await page.keyboard.press('Digit5'); await page.clock.runFor(300);
     expect(await ordered(page), boat + ' H 5').toBe(true);
     await page.keyboard.press('Escape');
-    await page.evaluate(() => TackGear.order('anchor', null)); await page.clock.runFor(100);
+    await stow(page);
     await page.locator('#dockToggle').click(); await page.clock.runFor(200);
     await expect(slim, boat + ' narrow').toBeVisible();
     await slim.click(); await page.clock.runFor(300);
     expect(await ordered(page), boat + ' narrow').toBe(true);
     await expect(page.locator('.anchor-controls .anchor-go'), boat).toBeVisible();
     await page.keyboard.press('Escape'); await expect(fold, boat).toBeHidden();
-    await page.evaluate(() => TackGear.order('anchor', null));
+    await stow(page);
     for (let i = 0; i < 2; i++) await page.locator('#dockToggle').click();
     await page.clock.runFor(200);
   }
@@ -111,6 +118,59 @@ test('every boat with an anchor has its button in the bar, whole or narrow, and 
   await expect(own).toHaveCount(0);
   await page.locator('#dockToggle').click(); await page.clock.runFor(200);
   await expect(slim).toBeHidden();
+  expect(errors).toEqual([]);
+});
+
+test('R lets go, stops and hauls in; it restarts nothing, and Start forfra is in the menu', async ({ page }) => {
+  test.setTimeout(400000);
+  const errors = []; page.on('pageerror', e => errors.push(e.message));
+  await sail(page, 'yacht', '');
+  const time = () => page.evaluate(() => SAILING_GAME.state.time), before = await time();
+  await page.keyboard.press('KeyR'); await page.clock.runFor(14000);
+  expect(await ordered(page)).toBe(true); expect(await time()).toBeGreaterThan(before + 10);
+  await page.keyboard.press('KeyR'); await page.clock.runFor(500);
+  const held = (await anchor(page)).rode;
+  await page.clock.runFor(5000); expect(Math.abs((await anchor(page)).rode - held)).toBeLessThan(.6);
+  await page.keyboard.press('KeyR'); await page.clock.runFor(45000);
+  expect((await anchor(page)).phase).toBe('stowed');
+  // R also reaches the anchor with Havn open and with a sail menu open.
+  for (const group of ['KeyH', 'KeyF']) {
+    await page.keyboard.press(group); await page.keyboard.press('KeyR'); await page.clock.runFor(300);
+    expect(await ordered(page), group).toBe(true);
+    await page.keyboard.press('Escape'); await stow(page);
+  }
+  await page.locator('#preferencesButton').click();
+  await expect(page.locator('#restartButton')).toBeVisible(); await expect(page.locator('#restartButton')).toHaveText('Start forfra');
+  const running = await time(); await page.locator('#restartButton').click(); await page.clock.runFor(200);
+  expect(await time()).toBeLessThan(running);
+  if (await page.locator('#settings').isVisible()) await page.keyboard.press('Escape');
+  // Under engine the buoy shows 5, but not while Havn is open and 5 is the anchor's.
+  await page.keyboard.press('KeyM'); await page.clock.runFor(4000);
+  const buoy = page.locator('#gearDials [data-dial=mooring] kbd');
+  await expect(buoy).toBeVisible();
+  await page.keyboard.press('KeyH'); await page.clock.runFor(200); await expect(buoy).toBeHidden();
+  await expect(page.locator('#gearFold [data-tool=mooring]')).not.toHaveAttribute('title', /\(5\)/);
+  await page.keyboard.press('KeyH'); await page.clock.runFor(200); await expect(buoy).toBeVisible();
+  expect(errors).toEqual([]);
+});
+
+test('by the trailer 5 is the line, but with Havn open it is the anchor', async ({ page }) => {
+  test.setTimeout(400000);
+  const errors = []; page.on('pageerror', e => errors.push(e.message));
+  await sail(page, 'rib', '');
+  await page.evaluate(() => {
+    const s = SAILING_GAME.state; SailingTow.begin(s, s.boatId, { place: { u: 25, v: 0, turn: 0 } });
+    Object.assign(s.tow, { aboard: true, lashed: false }); s.tow.strap.on = false;
+  });
+  await page.clock.runFor(500);
+  const line = () => page.evaluate(() => SAILING_GAME.state.tow.line.on), was = await line();
+  await page.keyboard.press('KeyH'); await expect(page.locator('#gearFold')).toBeVisible();
+  await page.keyboard.press('Digit5'); await page.clock.runFor(1500);
+  expect(await line()).toBe(was);
+  // The anchor got the key: it is let go, or it says why it cannot be.
+  if (!await ordered(page)) await expect(page.locator('#toast')).toContainText(/anker|ankre|Fortøjet/i);
+  await page.keyboard.press('Escape'); await page.keyboard.press('Digit5'); await page.clock.runFor(1500);
+  expect(await line()).toBe(!was);
   expect(errors).toEqual([]);
 });
 

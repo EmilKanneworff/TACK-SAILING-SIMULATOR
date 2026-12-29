@@ -233,8 +233,11 @@
       if(now.icon&&view.icon!==now.icon){view.icon=now.icon;root.querySelector('.dial-face').innerHTML=icon(now.icon);}
       const value=(now.value||0).toFixed(2);if(view.value!==value){view.value=value;root.style.setProperty('--v',value);root.style.setProperty('--arc',Math.round(Math.abs(value)*100));root.toggleAttribute('data-empty',Math.abs(value)<.01);}
       const about=item.about||item.name+(now.text?': '+now.text:'')+(now.off?'. '+now.off:'');
-      if(view.about!==about){view.about=about;root.setAttribute('aria-label',about);// Fra land has its own card, and the browser's tooltip would lie over it.
-        root.title=item.id==='land'&&!now.off?'':about+(item.key?' ('+item.key+')':'');}
+      // Havn open, 5 is the anchor, so the buoy shows no number.
+      const key=item.id==='mooring'&&this.dock.group==='harbour'?'':item.key,kbd=item.id==='mooring'&&root.querySelector('kbd');if(kbd)kbd.hidden=!key;
+      if(view.about!==about+key){view.about=about+key;root.setAttribute('aria-label',about);// Fra land has its own card, and the browser's tooltip would lie over it.
+        root.title=item.id==='land'&&!now.off?'':about+(key?' ('+key+')':'');
+        set(root,'aria-keyshortcuts',key?.length===1?key:null);}
       if(item.press)set(root,'aria-pressed',String(!!now.on));
       root.classList.toggle('input-active',!!(item.hold||item.wire)&&!!now.on);
     }

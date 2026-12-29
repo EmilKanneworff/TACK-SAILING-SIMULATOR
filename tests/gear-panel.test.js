@@ -163,7 +163,7 @@ for (const boat of ['yacht', 'dinghy']) test('under engine the ' + boat + ' has 
   expect((await orders(page)).bow).toBeUndefined();
   await page.keyboard.press('KeyM'); await page.clock.runFor(4000);
   await expect(dial('harbour')).toHaveCount(0);
-  await expect(dial('anchor')).toBeVisible(); await expect(dial('anchor').locator('kbd')).toHaveText('H 5');
+  await expect(dial('anchor')).toBeVisible(); await expect(dial('anchor').locator('kbd')).toHaveText('R');
   for (const [id, key] of Object.entries({ fenders: '6', berth: '4', bowPort: 'Q', bowStarboard: 'E' })) {
     await expect(dial(id)).toBeVisible(); await expect(dial(id)).toHaveAttribute('aria-keyshortcuts', key);
   }
@@ -259,8 +259,8 @@ test('the anchor shows and says each step, in its panel and with the panel close
   await page.keyboard.press('Escape');
   await expect(page.locator('#gearDials [data-dial=harbour]')).toHaveAccessibleName(/Anker: line ud/i);
   await expect(page.locator('#gearDials [data-dial=harbour] .dial-unit')).toHaveText('m');
-  // H and 5 is the next press: stop, and the line is held as long as it is then.
-  const next = async () => { for (const key of ['KeyH', 'Digit5', 'KeyH']) await page.keyboard.press(key); };
+  // R is the next press: stop, and the line is held as long as it is then.
+  const next = () => page.keyboard.press('KeyR');
   await next(); await page.clock.runFor(100);
   const held = (await read(page)).anchor.rode;
   await page.clock.runFor(5000);
