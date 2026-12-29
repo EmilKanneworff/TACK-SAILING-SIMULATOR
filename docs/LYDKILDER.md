@@ -129,7 +129,7 @@ CC BY kræver, at ophavsmanden nævnes. Det sker her og i spillet.
 
 ## Gearklonk
 
-Spilles, når en motor går i eller ud af gear. Der er ikke fundet en fri optagelse af et bådgear, så `gearklonk` er sat sammen af optagelser af Joseph Sardin fra BigSoundBank, alle CC0. Skiftet fortælles i fire trin på knap 0,4 sekunder: et knirk (en [stor skralde](https://bigsoundbank.com/large-ratchet-s0795.html), spillet langsomt), et skub ([bagagerumslåget](https://bigsoundbank.com/car-trunk-1-s1512.html) bagfra), et dybt dunk (samme låg, spillet langsomt og uden diskant) og et dæmpet klonk ([stallås, der låses op](https://bigsoundbank.com/barn-lock-unlocking-s1539.html) og [låses](https://bigsoundbank.com/barn-lock-locking-s1540.html)).
+Spilles, når en motor går i eller ud af gear. Der er ikke fundet en fri optagelse af et bådgear, så `gearklonk` er sat sammen af optagelser af Joseph Sardin fra BigSoundBank, alle CC0. Skiftet fortælles i fem trin: et knirk (en [stor skralde](https://bigsoundbank.com/large-ratchet-s0795.html), spillet langsomt), et skub ([bagagerumslåget](https://bigsoundbank.com/car-trunk-1-s1512.html) bagfra), et dybt dunk (samme låg, spillet langsomt og uden diskant) og et dæmpet klonk ([stallås, der låses op](https://bigsoundbank.com/barn-lock-unlocking-s1539.html) og [låses](https://bigsoundbank.com/barn-lock-locking-s1540.html)) og lige efter et stort, dybt klonk, når gearet sætter sig (bagagerumslåget på en tredjedel af farten og uden diskant, med stallåsens rigel spillet langsomt ovenpå).
 
 ## Lyde, spillet selv beregner
 

@@ -48,7 +48,8 @@ engine('six',[[690,16,'831842'],[1030,24,'baudouin'],[1540,40,'450541'],[2150,52
 engine('jet',[[1700,44],[2500,64,'212441'],[3700,92,'212441'],[5400,136,'212441'],[7400,184]]);
 // Loops go round unheard; the single sounds are played at the strength they are needed.
 const loops=rows=>B.add(Object.fromEntries(rows.map(([name,loop,...from])=>[name,{file:name+'.mp3',loop,from}]))),shots=(from,...names)=>B.add(Object.fromEntries(names.map(name=>[name,{file:name+'.mp3',from}])));
-// The gear clunk, told in four stages: creak, push, thud and bang.
+// The gear clunk, told in five stages: creak, push, thud, bang and the
+// big dull blow of the gear sitting.
 B.cite({
  bsb0795:{by:'Joseph Sardin (BigSoundBank)',title:'Large ratchet',licence:CC0,link:'https://bigsoundbank.com/large-ratchet-s0795.html'},
  bsb1512:{by:'Joseph Sardin (BigSoundBank)',title:'Car trunk 1',licence:CC0,link:'https://bigsoundbank.com/car-trunk-1-s1512.html'},
