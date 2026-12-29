@@ -201,18 +201,20 @@ const DEFAULT_ENV=Object.freeze({speed:5,direction:0,gusts:.20,waves:.35,autoBal
     return hulls?root.SailingBoatWater.add(sea,hulls):sea;
   };
   const waveHeightAt=(x,y,time,env,depth)=>(injectedWater
-    ?injectedWater(x,y,time,env,depth).height:analyticWaveAt(x,y,time,env,0,true))+(env?.hullWater?.(x,y)?.height??0);
+    ?injectedWater(x,y,time,env,depth).height:analyticWaveAt(x,y,time,env,0,true))+(env?.hullWater?hullRise(env.hullWater,x,y):0);
+  // How much higher the water stands for the hulls' waves.
+  function hullRise(hulls,x,y){return hulls.height?hulls.height(x,y):hulls(x,y)?.height??0;}
   function withHulls(water,hulls){
     if(!water||!(hulls.water.crest>0||hulls.water.streams.some(c=>c.live)))return water;
     const {add}=root.SailingBoatWater;
     const wet=(sample,x,y)=>{const w=hulls(x,y);return w?add(sample,w):sample;};
-    const height=(x,y,t,field)=>water.height(x,y,t,field)+(hulls(x,y)?.height??0);
+    const height=(x,y,t,field)=>water.height(x,y,t,field)+hullRise(hulls,x,y);
     return {
       crest:water.crest+hulls.water.crest,
       cell:(x,y,t,field,depth)=>wet(water.cell(x,y,t,field,depth),x,y),
       sample:(x,y,t,field,depth)=>wet(water.sample(x,y,t,field,depth),x,y),
       height,
-      dry:(x,y,t,field,z)=>{const w=hulls(x,y);return w?height(x,y,t,field)<=z:water.dry(x,y,t,field,z);}
+      dry:(x,y,t,field,z)=>{const rise=hullRise(hulls,x,y);return rise?water.height(x,y,t,field)+rise<=z:water.dry(x,y,t,field,z);}
     };
   }
   const waveBands=new WeakMap(),openWater={v:1,dx:0,dy:0},openPath={v:0,dx:0,dy:0};

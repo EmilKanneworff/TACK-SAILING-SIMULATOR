@@ -191,12 +191,38 @@ function convolve(t,w,k){
 const grow=(box,x0,y0,x1,y1)=>box?[Math.min(box[0],x0),Math.min(box[1],y0),Math.max(box[2],x1),Math.max(box[3],y1)]:[x0,y0,x1,y1];
 // Move the contents of a square grid `cx`,`cy` cells.
 function slide(a,n,cx,cy,fill=0){
- const copy=a.slice();a.fill(fill);
- const count=n-Math.abs(cx);if(count<=0)return;
- for(let y=Math.max(0,-cy);y<Math.min(n,n-cy);y++){
-  const from=(y+cy)*n+Math.max(0,cx);
-  a.set(copy.subarray(from,from+count),y*n+Math.max(0,-cx));
+ // In place, without a copy of the grid: rows are taken in the order that reads
+ // each one before it is written over, and copyWithin does the same along a row.
+ const count=n-Math.abs(cx),step=cy<0?-1:1;
+ for(let c=0,y=cy<0?n-1:0;c<n;c++,y+=step){
+  const to=y*n,from=(y+cy)*n+Math.max(0,cx),start=to+Math.max(0,-cx);
+  if(y+cy<0||y+cy>=n||count<=0){a.fill(fill,to,to+n);continue;}
+  a.copyWithin(start,from,from+count);
+  if(cx>0)a.fill(fill,to+count,to+n);else if(cx<0)a.fill(fill,to,start);
  }
+}
+
+// A value read between four cells of a grid with rows of n.
+const between=(g,k,n,p,q)=>(g[k]*(1-p)+g[k+1]*p)*(1-q)+(g[k+n]*(1-p)+g[k+n+1]*p)*q;
+const felt=new Float64Array(6);
+// Adds one field's share at (u,v), in cells, to out. With `pressed`, the hull's
+// own pressure stands in the place of the standing water round a ferry.
+function gather(f,share,pressed,n,d,u,v,out){
+ if(!share||!f.live)return;
+ const i=Math.floor(u),j=Math.floor(v),box=f.live;
+ if(i<box[0]-2||i>box[2]+2||j<box[1]-2||j>box[3]+2)return;
+ const p=u-i,q=v-j,a=(1-p)*(1-q),b=p*(1-q),c=(1-p)*q,e=p*q,k=j*n+i;
+ const {eta,old}=f,under=pressed?f.press:f.lift;
+ // Her own standing wave is part of her resistance already. The reads of the
+ // four cells are written out: a function that hands back a number makes one
+ // on the heap when it is not inlined.
+ const w=k-1,x=k+1,s=k-n,t=k+n;
+ out[0]+=share*((eta[k]*a+eta[k+1]*b+eta[k+n]*c+eta[k+n+1]*e)+(under[k]*a+under[k+1]*b+under[k+n]*c+under[k+n+1]*e));
+ out[1]+=share*(((eta[x]*a+eta[x+1]*b+eta[x+n]*c+eta[x+n+1]*e)+(under[x]*a+under[x+1]*b+under[x+n]*c+under[x+n+1]*e))-((eta[w]*a+eta[w+1]*b+eta[w+n]*c+eta[w+n+1]*e)+(under[w]*a+under[w+1]*b+under[w+n]*c+under[w+n+1]*e)))/(2*d);
+ out[2]+=share*(((eta[t]*a+eta[t+1]*b+eta[t+n]*c+eta[t+n+1]*e)+(under[t]*a+under[t+1]*b+under[t+n]*c+under[t+n+1]*e))-((eta[s]*a+eta[s+1]*b+eta[s+n]*c+eta[s+n+1]*e)+(under[s]*a+under[s+1]*b+under[s+n]*c+under[s+n+1]*e)))/(2*d);
+ out[3]+=share*((eta[k]*a+eta[k+1]*b+eta[k+n]*c+eta[k+n+1]*e)-(old[k]*a+old[k+1]*b+old[k+n]*c+old[k+n+1]*e))/STEP;
+ const{u:vx,v:vy}=f;
+ out[4]+=share*(vx[k]*a+vx[k+1]*b+vx[k+n]*c+vx[k+n+1]*e);out[5]+=share*(vy[k]*a+vy[k+1]*b+vy[k+n]*c+vy[k+n+1]*e);
 }
 
 // One field: heights, the draught pressed into it and the motion of its water.
@@ -260,6 +286,8 @@ class BoatWater{
   let made=this.readers.get(state);
   if(made?.own===own)return made.read;
   const read=(x,y)=>this.feel(x,y,own);read.water=this;
+  // Most points of a hull only ask how high the water stands.
+  read.height=(x,y)=>this.riseAt(x,y,own);
   this.readers.set(state,{own,read});return read;
  }
  reset(){
@@ -553,24 +581,35 @@ class BoatWater{
   for(let j=1;j<n-1;j++)for(let i=1,k=j*n+1;i<n-1;i++,k++)div[k]=shut[k]?0:(u[k+1]-u[k-1]+v[k+n]-v[k-n])*.5;
   for(let pass=0;pass<12;pass++)for(let j=1;j<n-1;j++)for(let i=1,k=j*n+1;i<n-1;i++,k++){
    if(shut[k])continue;
-   const at=m=>shut[m]?p[k]:p[m];
-   p[k]=(at(k-1)+at(k+1)+at(k-n)+at(k+n)-div[k])*.25;
+   // A wall next door stands as the cell itself. (No function per cell here:
+   // this runs twelve times over every cell, twenty times a second.)
+   const c=p[k];
+   p[k]=((shut[k-1]?c:p[k-1])+(shut[k+1]?c:p[k+1])+(shut[k-n]?c:p[k-n])+(shut[k+n]?c:p[k+n])-div[k])*.25;
   }
   for(let j=1;j<n-1;j++)for(let i=1,k=j*n+1;i<n-1;i++,k++){
    if(shut[k])continue;
-   const at=m=>shut[m]?p[k]:p[m];
-   u[k]-=(at(k+1)-at(k-1))*.5;v[k]-=(at(k+n)-at(k-n))*.5;
+   const c=p[k];
+   u[k]-=((shut[k+1]?c:p[k+1])-(shut[k-1]?c:p[k-1]))*.5;v[k]-=((shut[k+n]?c:p[k+n])-(shut[k-n]?c:p[k-n]))*.5;
    if(shut[k-1]&&u[k]<0||shut[k+1]&&u[k]>0)u[k]=0;
    if(shut[k-n]&&v[k]<0||shut[k+n]&&v[k]>0)v[k]=0;
   }
  }
  currentAt(x,y,own){
+  felt[4]=felt[5]=0;
+  return this.drift(x,y,own,felt)?{x:felt[4],y:felt[5]}:null;
+ }
+ // What the screws and jets have left moving here, added to out[4] and out[5].
+ // Gives false, and adds nothing, where no water is driven.
+ drift(x,y,own,out){
   const [mine,theirs]=this.streams;
-  if(!theirs.live&&(own||!mine.live))return null;
+  if(!theirs.live&&(own||!mine.live))return false;
   const n=this.streamSize,d=CURRENT_CELL,u=x/d-this.i0*this.cell/d,v=y/d-this.j0*this.cell/d,i=Math.floor(u),j=Math.floor(v);
-  if(!(i>=0&&j>=0&&i<n-1&&j<n-1))return null;
-  const p=u-i,q=v-j,k=j*n+i,read=a=>(a[k]*(1-p)+a[k+1]*p)*(1-q)+(a[k+n]*(1-p)+a[k+n+1]*p)*q;
-  return own?{x:read(theirs.u),y:read(theirs.v)}:{x:read(theirs.u)+read(mine.u),y:read(theirs.v)+read(mine.v)};
+  if(!(i>=0&&j>=0&&i<n-1&&j<n-1))return false;
+  const p=u-i,q=v-j,k=j*n+i;
+  let cx=between(theirs.u,k,n,p,q),cy=between(theirs.v,k,n,p,q);
+  if(!own){cx+=between(mine.u,k,n,p,q);cy+=between(mine.v,k,n,p,q);}
+  out[4]+=cx;out[5]+=cy;
+  return true;
  }
 
  // What a hull presses into the sea, from the boat's state.
@@ -890,24 +929,13 @@ class BoatWater{
   if(this.i0===null)return null;
   const n=this.size,d=this.cell,u=x/d-this.i0,v=y/d-this.j0;
   if(!(u>=2&&v>=2&&u<n-3&&v<n-3))return null;
-  let height=0,dx=0,dy=0,rise=0,flowX=0,flowY=0;
-  const add=(f,share,pressed)=>{
-   if(!share||!f.live)return;
-   const i=Math.floor(u),j=Math.floor(v),box=f.live;
-   if(i<box[0]-2||i>box[2]+2||j<box[1]-2||j>box[3]+2)return;
-   const p=u-i,q=v-j,a=(1-p)*(1-q),b=p*(1-q),c=(1-p)*q,e=p*q,k=j*n+i;
-   const {eta,old,press,lift}=f,read=(g,o)=>g[k+o]*a+g[k+o+1]*b+g[k+o+n]*c+g[k+o+n+1]*e;
-   // Her own standing wave is part of her resistance already.
-   const at=pressed?o=>read(eta,o)+read(press,o):o=>read(eta,o)+read(lift,o);
-   const here=at(0);
-   height+=share*here;
-   dx+=share*(at(1)-at(-1))/(2*d);dy+=share*(at(n)-at(-n))/(2*d);
-   rise+=share*(read(eta,0)-read(old,0))/STEP;
-   flowX+=share*read(f.u,0);flowY+=share*read(f.v,0);
-  };
-  add(this.others,1,false);
-  add(this.past,1,false);
-  add(this.own,own?this.selfShare*TUNE.stop:1,own);
+  // Height, slopes, rise and flow, summed over the fields. No closures here:
+  // this is asked for at every point of every hull, many times a step.
+  const out=felt;out.fill(0);
+  gather(this.others,1,false,n,d,u,v,out);
+  gather(this.past,1,false,n,d,u,v,out);
+  gather(this.own,own?this.selfShare*TUNE.stop:1,own,n,d,u,v,out);
+  let height=out[0],dx=out[1],dy=out[2],rise=out[3];
   // A ship under way sinks into the hollow she makes. It moves her up and down
   // only: the slopes of her own standing waves are part of her resistance.
   const sunk=own&&this.squat;
@@ -920,10 +948,28 @@ class BoatWater{
    const {ux,uy,speed,age}=this.wave,go=speed*Math.exp(-age/4)*STEP;
    rise+=(this.followAt(x-ux*go,y-uy*go)-here)/STEP;
   }
-  const stream=this.currentAt(x,y,own);
-  if(stream){flowX+=stream.x;flowY+=stream.y;}
+  this.drift(x,y,own,out);
+  const flowX=out[4],flowY=out[5];
   if(!height&&!dx&&!dy&&!flowX&&!flowY)return null;
   return {height,dx,dy,rise,flowX,flowY};
+ }
+ // The height that `feel` gives, and nothing else: nought where it gives null.
+ riseAt(x,y,own){
+  if(this.i0===null)return 0;
+  const n=this.size,d=this.cell,u=x/d-this.i0,v=y/d-this.j0;
+  if(!(u>=2&&v>=2&&u<n-3&&v<n-3))return 0;
+  const i=Math.floor(u),j=Math.floor(v),p=u-i,q=v-j,a=(1-p)*(1-q),b=p*(1-q),c=(1-p)*q,e=p*q,k=j*n+i;
+  let height=0;
+  for(let part=0;part<3;part++){
+   const f=part===0?this.others:part===1?this.past:this.own,share=part<2?1:own?this.selfShare*TUNE.stop:1,box=f.live;
+   if(!share||!box||i<box[0]-2||i>box[2]+2||j<box[1]-2||j>box[3]+2)continue;
+   const eta=f.eta,under=part===2&&own?f.press:f.lift;
+   height+=share*((eta[k]*a+eta[k+1]*b+eta[k+n]*c+eta[k+n+1]*e)+(under[k]*a+under[k+1]*b+under[k+n]*c+under[k+n+1]*e));
+  }
+  const sunk=own&&this.squat;
+  if(sunk){const along=clamp(((x-sunk.x)*sunk.c+(y-sunk.y)*sunk.s)/sunk.half,-1,1);height+=(1-this.selfShare)*(sunk.fore*(1+along)+sunk.aft*(1-along))/2;}
+  if(this.wave)height+=this.followAt(x,y);
+  return height;
  }
  // The highest the hulls' waves stand anywhere.
  get crest(){return this.own.max+this.others.max+this.past.max+(this.wave?.height??0);}
@@ -953,8 +999,11 @@ root.SailingBoatWater={BoatWater,TUNE,STEP,DEPTHS,CURRENT_CELL,fitKernel,ARMS,mi
   return (x,y)=>{
    const depth=-(root.SailingWorld?.heightAt(x,y)??-60);
    moles??=(root.SeaChart?.ports||[]).flatMap(port=>(port.docks||[]).filter(dock=>dock[1]).flatMap(([,,path,width=1.45])=>
-    path.slice(1).map(([u,v],i)=>({a:path[i][0],b:path[i][1],u,v,half:width/2}))));
+    path.slice(1).map(([u,v],i)=>{const a=path[i][0],b=path[i][1],reach=width/2+2.2;
+     return {a,b,u,v,half:width/2,left:Math.min(a,u)-reach,right:Math.max(a,u)+reach,low:Math.min(b,v)-reach,high:Math.max(b,v)+reach};})));
    for(const m of moles){
+    // A mole further off than 2.2 m changes nothing.
+    if(x<m.left||x>m.right||y<m.low||y>m.high)continue;
     const dx=m.u-m.a,dy=m.v-m.b,t=clamp(((x-m.a)*dx+(y-m.b)*dy)/(dx*dx+dy*dy||1),0,1),away=Math.hypot(x-m.a-t*dx,y-m.b-t*dy)-m.half;
     if(away<.4)return 0;
     if(away<2.2)return Math.min(depth,.3+(away-.4)*.4);
