@@ -1716,6 +1716,9 @@ class SailingScene {
     this.renderer.toneMapping=THREE.ACESFilmicToneMapping;
     this.renderer.toneMappingExposure=1.15;
     this.renderer.shadowMap.enabled=true; this.renderer.shadowMap.type=THREE.PCFSoftShadowMap;
+    // The sea reads 17-18 textures in its two stages together. Each stage is within
+    // its own 16, but three.js counts them as one and warned in every picture.
+    const gl=this.renderer.getContext();this.renderer.capabilities.maxTextures=gl.getParameter(gl.MAX_COMBINED_TEXTURE_IMAGE_UNITS);
     this.scene=new THREE.Scene(); this.scene.background=new THREE.Color('#c5e0ed');
     this.scene.fog=new THREE.FogExp2('#9abaca',.00013);
     this.camera=new THREE.PerspectiveCamera(48,1,.12,VIEW_DISTANCE);
