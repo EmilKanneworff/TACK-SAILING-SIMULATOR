@@ -6,6 +6,9 @@
 (function(){
 'use strict';
 const Bank=globalThis.TackSoundBank,BLOWS=['stoed-1','stoed-2','stoed-3','stoed-4','stoed-5'],CREAKS=['knirk-1','knirk-2'];
+// Turbåd 43 has a heavy anchor with a sound of its own for each step: the chain
+// running out, the splash, the blow on the bottom, the windlass and the catch.
+const HEAVY=['anker-ud','anker-hal','anker-plask','anker-bund','anker-laas'];
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x)),number=x=>Number.isFinite(x)?x:0,mix=(a,b,t)=>a+(b-a)*t;
 function random(seed){return ()=>{seed=(Math.imul(seed,1664525)+1013904223)|0;return (seed>>>0)/4294967295*2-1;};}
 // Links of chain over a roller: sharp, ringing knocks at uneven times.
@@ -49,8 +52,8 @@ function create(ctx,destination){
   tone('triangle',412,clank);tone('triangle',1033,clank);
   // Rubber on a wet hull: a tone that sticks and slips, never quite steady.
   const squeak=gain(output),rubber=tone('sawtooth',520,filter('bandpass',760,3.2,squeak)),wobble=gain(rubber.detune,170);tone('sine',11.3,wobble);
-  const chain2=new Bank.Bed(ctx,'kaede',output);
-  return {chain2,output,rattle,links,motor,hum,rope,ropeTone,water,waterTone,knock,knockTone,scrape,scrapeTone,sand,sandTone,body,bodyTone,clank,squeak,rubber,sources};
+  const chain2=new Bank.Bed(ctx,'kaede',output),out43=new Bank.Bed(ctx,'anker-ud',output),haul43=new Bank.Bed(ctx,'anker-hal',output);
+  return {chain2,out43,haul43,output,rattle,links,motor,hum,rope,ropeTone,water,waterTone,knock,knockTone,scrape,scrapeTone,sand,sandTone,body,bodyTone,clank,squeak,rubber,sources};
  }
  const to=(param,value,seconds,t=ctx.currentTime)=>param.setTargetAtTime(value,t,seconds);
  function hit(param,strength,rise,fall,t=ctx.currentTime){param.cancelScheduledValues(t);to(param,strength,rise,t);to(param,0,fall,t+rise*4);}
@@ -85,19 +88,26 @@ function create(ctx,destination){
   quietAt=0;to(g.output.gain,on,.03);
   // Chain rattles over the roller; rope only whispers through the fairlead.
   const speed=Math.abs(now.run),size=clamp(.35+Math.cbrt(now.mass/20)*.45,.4,1);
-  const clatter=running?now.chain*size*clamp(speed/2.6,.15,1):0,real=g.chain2.here&&clatter>0;
+  // The heavy anchor's own recordings take over once they are all there.
+  const yacht=now.boat==='yacht';if(yacht&&(now.out||before?.out))for(const name of HEAVY)Bank.load(ctx,name);
+  const own=yacht&&HEAVY.every(Bank.get),pace=clamp(speed/2.4,0,1);
+  g.out43.to(own&&now.run>.05?1.3*clamp(pace,.3,1):0,mix(.85,1.05,pace),now.run>.05?.04:.07,t);
+  g.haul43.to(own&&now.run<-.05?1.3*clamp(pace,.45,1):0,mix(.85,1.1,pace),now.run<-.05?.06:.08,t);
+  const clatter=running&&!own?now.chain*size*clamp(speed/2.6,.15,1):0,real=g.chain2.here&&clatter>0;
   g.chain2.to(clatter*1.5,clamp(.74+.15*speed,.74,1.2),running?.05:.09,t);
   to(g.rattle.gain,clatter*(real?.12:.85),running?.05:.09);
   to(g.links.playbackRate,clamp(.35+speed*.3,.35,1.5),.1);
-  to(g.rope.gain,running?(1-now.chain)*clamp(speed/3,.1,1)*.32:0,.08);
-  to(g.motor.gain,now.run<-.05&&now.heavy?.16:0,.1);to(g.hum.frequency,72+13*speed,.15);
-  if(splash){Bank.shot(ctx,size>.75?'plask-1':'plask-2',g.output,{gain:.75*size,rate:mix(1.2,.85,size)});hit(g.water.gain,1.5*size,.012,.24,t);g.waterTone.frequency.cancelScheduledValues(t);g.waterTone.frequency.setValueAtTime(2600,t);to(g.waterTone.frequency,500,.18,t+.03);hit(g.knock.gain,.8*size,.008,.09,t);}
+  to(g.rope.gain,running&&!own?(1-now.chain)*clamp(speed/3,.1,1)*.32:0,.08);
+  to(g.motor.gain,now.run<-.05&&now.heavy&&!own?.16:0,.1);to(g.hum.frequency,72+13*speed,.15);
+  if(splash&&own)Bank.shot(ctx,'anker-plask',g.output,{gain:.6});
+  else if(splash){Bank.shot(ctx,size>.75?'plask-1':'plask-2',g.output,{gain:.75*size,rate:mix(1.2,.85,size)});hit(g.water.gain,1.5*size,.012,.24,t);g.waterTone.frequency.cancelScheduledValues(t);g.waterTone.frequency.setValueAtTime(2600,t);to(g.waterTone.frequency,500,.18,t+.03);hit(g.knock.gain,.8*size,.008,.09,t);}
   if(now.out||now.tube)for(const name of ['plask-1','plask-2','plask-3'])Bank.load(ctx,name);
   // Someone thrown off the towed tube, some twenty metres astern.
   if(fell){Bank.shot(ctx,'plask-1',g.output,{gain:.55,rate:mix(.9,1.05,roll())});hit(g.water.gain,.8,.015,.3,t);}
   if(surfaced){Bank.shot(ctx,'plask-3',g.output,{gain:.4*size,rate:.95});hit(g.water.gain,.5*size,.04,.2,t);}
-  if(landed)hit(g.knock.gain,.5*size,.01,.12,t);
-  if(home){hit(g.clank.gain,.22*size,.002,.05,t);hit(g.knock.gain,.7*size,.004,.05,t);}
+  if(landed){if(own)Bank.shot(ctx,'anker-bund',g.output,{gain:.72});else hit(g.knock.gain,.5*size,.01,.12,t);}
+  if(home&&own)Bank.shot(ctx,'anker-laas',g.output,{gain:.9});
+  else if(home){hit(g.clank.gain,.22*size,.002,.05,t);hit(g.knock.gain,.7*size,.004,.05,t);}
   if(struck)strike(struck,t);
   if(aground){const push=clamp(now.going/5,.12,1);for(const name of BLOWS)Bank.load(ctx,name);Bank.shot(ctx,BLOWS[Math.floor(roll()*BLOWS.length)],g.output,{gain:1.1*push,rate:mix(.55,.65,roll())});hit(g.knock.gain,3.4*push,.012,.16,t);}
   to(g.sand.gain,2.6*Math.sqrt(dragged)*now.bed,dragged?.05:.15);

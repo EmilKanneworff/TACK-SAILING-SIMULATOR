@@ -70,6 +70,9 @@ shots(['509322'],'aare-1','aare-2','aare-3','aare-4','aare-5','aare-6');
 shots(['764157'],'takt-1','takt-2','takt-3','takt-4');
 shots(['103996'],'stoed-1','stoed-2','stoed-3','stoed-4','stoed-5');
 loops([['kaede',6,'199282']]);
+// Turbåd 43's heavy anchor.
+loops([['anker-ud',4,'199282'],['anker-hal',3.2,'199282']]);
+shots(['434978'],'anker-plask');shots(['103996'],'anker-bund');shots(['199282','103996'],'anker-laas');
 // The ferry's horn, and the storm round her deck.
 loops([['horn',2.6,'157284'],['faerge-storm',11,'138014']]);
 // Harbour and shore.
