@@ -60,7 +60,7 @@
       // The arc has three parts. Each reef takes one away. A boat with one rig for
       // all winds has her main up or down, and no more.
       const one=!!model.oneRig,hoist=()=>this.panel.press(this.panel.tool('main'));
-      list.push({n:1,to:one?0:3,id:'main',sail:'main',name:wing?'Vinge':'Storsejl',icon:wing?'wing':'main',split:one?null:up?3-wanted:0,run:()=>{
+      list.push({n:1,id:'main',sail:'main',name:wing?'Vinge':'Storsejl',icon:wing?'wing':'main',split:one?null:up?3-wanted:0,typed:hoist,run:()=>{
         if(one)hoist();else if(!main.ordered)reef(0);else if(wanted<2)reef(wanted+1);else if(main.blocked)reef(0);else hoist();},
         set:reef,off:stop,on:main.ordered,busy:moving||work,value:one?main.level:up?1:0,figure:up?work?share(main.phase==='rising'?main.level:1-main.level):size:'',
         text:up?(wing?reefs[wanted].label:one?'Oppe':REEFS[wanted])+', '+size:main.text});
@@ -83,7 +83,11 @@
         if(w.doused)point.wait=this.panel.card.actions.waiting(c,type);
         list.push(point);
       };
-      sail(4,'jib');for(const [n,type] of EXTRA)sail(n,type);
+      sail(4,'jib');
+      // The reef has its own place beside the two sails: one press, one step round.
+      if(!one)list.push({n:2,id:'reef',sail:'main',name:wing?'Kraft':'Reb',icon:'reef',off:stop,on:wanted>0,busy:moving,value:1-wanted/3,
+        text:wing?reefs[wanted].label:REEFS[wanted],run:()=>reef((wanted+1)%3)});
+      for(const [n,type] of EXTRA)sail(n,type);
       if(model.jibArea){
         const {api}=this.panel.card.actions,up=['main','jib',...EXTRA.map(e=>e[1])].filter(type=>this.panel.tool(type).on(c)&&c.sail(type).level>.001&&api.sheet(type).can);
         const at=Math.max(0,up.findIndex(type=>api.sheet(type).chosen)),name=type=>this.panel.tool(type).view(c).name,only=up.length>1?'':up.length?'Kun ét sejl er sat':'Intet sejl er sat',value=up.length?api.sheet(up[at]).value:0;
@@ -92,8 +96,6 @@
       }
       return list;
     }
-    // The main has one dial for its three sizes. 5 takes it down and sets it.
-    typed(n){if(n!==5)return false;this.panel.press(this.panel.tool('main'));return true;}
     told(point,c){return point.hint&&!point.on&&c.env.difficulty!=='easy'?point.name+' blafrer her. '+point.text:'';}
     // What takes more than a number: the jib rolled part way, and its size.
     more(c){
@@ -102,11 +104,11 @@
     }
     // The pictures beside the sheet say the same as 9 does here.
     after(){
-      const told=$('toast'),words=told.textContent.replace('Tryk på sejlets billede ved skødet',TOUCH.matches?'Tryk på Skøde':'Tryk 9');if(told.textContent!==words)told.textContent=words;
+      const told=$('toast'),words=told.textContent.replace('Tryk på sejlets billede ved skødet',TOUCH.matches?'Tryk på Skøde':'Tryk F, og vælg Skøde');if(told.textContent!==words)told.textContent=words;
     }
     picture(c){return new Picture(this.menu,c);}
   }
-  Object.assign(Sails,{letter:'F',title:'Sejl',help:'Åbner sejlmenuen. 1 til 9 sætter, ruller og reber. F eller Esc lukker den.'});
+  Object.assign(Sails,{letter:'F',title:'Sejl',help:'Åbner sejlmenuen. 4, 5 og 6 sætter, ruller og reber. F igen viser de næste tre, og Esc lukker den. 1, 2 og 3 er altid vægten.'});
 
   // ---- The boat in the ring ------------------------------------------------------
   // Her own mast, boom and sails from the side, by the measures of the model. The
