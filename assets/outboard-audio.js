@@ -85,7 +85,7 @@ function create(ctx,destination,{water:sea=destination,around=destination}={}){
    // In gear at low revs the propeller drags on her, astern more than ahead.
    const strain=!e.gear||voices.pump&&e.gear>0?0:(e.gear<0?1:.7)*wet*smooth(200,600,rpm);
    engine.update({rpm,load:number(e.load)*(e.gear===0?1:mix(.45,1,wet)),exhaust,cut:!!e.cut,volume,gear:voices.pump?undefined:e.gear,strain:strain*(1-smooth(.25,.65,rpm/voices.full))},t);
-   prop.update({rpm,full:voices.full,gear:e.gear,under,wet,exhaust:number(exhaust??0),thrust:e.thrust,volume},t);
+   prop.update({rpm,full:voices.full,gear:e.gear,order:Math.abs(number(e.order??e.gear))<.04?0:e.order??e.gear,bite:e.gear,gas:e.order,under,wet,exhaust:number(exhaust??0),thrust:e.thrust,volume},t);
    if(g.pump){
     const p=g.pump,turns=clamp(rpm/voices.full,0,1.1),dry=(1-wet)*smooth(.16,.5,turns),note=rpm/60*3;
     ease(p.blades.frequency,note,.03,t);ease(p.over.frequency,note*.503,.03,t);ease(p.body.frequency,note*mix(1.1,2.2,dry),.05,t);

@@ -34,7 +34,10 @@ const HEARD={
  v8:{rest:.25,calm:.2,open:{tone:3.3,bite:9,level:1.12},full:4800,tone:[300,540],quiet:.8,level:.86,roar:.95,heavy:10,bite:1,shelf:190,floor:2.5,rough:[.40,.16],band:[90,240],growl:8,sub:.05,pops:1,dip:130},
  // The wooden boat and the small outboard carry the measured colour of pipes and
  // water in their loops, so little is done to them on the way.
- riva:{rest:.25,calm:.2,open:{tone:1.5,bite:4,level:1.12},full:4800,tone:[6000,10000],quiet:.55,level:1.45,roar:.5,heavy:3,bite:2,shelf:150,floor:0,rough:[.24,.05],band:[90,240],pops:1,dip:130,growl:8},
+ riva:{rest:.25,calm:.2,open:{tone:1.5,bite:4,level:1.12},full:4800,tone:[6000,10000],quiet:.55,level:1.45,roar:.5,heavy:3,bite:2,shelf:150,floor:0,rough:[.24,.05],band:[90,240],pops:1,dip:130,growl:8,
+  // A real V8 idling under the worked out one, gone as the revs rise. at: the
+  // revs it was recorded at.
+  idle:{name:'mahogni-tomgang',at:865,level:1,from:900,to:1900}},
  twin:{rest:.6,open:{tone:1.4,bite:3,level:1.12},full:6000,tone:[6000,10000],quiet:.5,level:1.25,roar:.08,heavy:3,bite:1,rough:[.08,.04],band:[260,560],dip:180},
  rib:{rest:1,still:0,open:{tone:3.5,bite:9,level:1.30},full:6200,tone:[500,1300],quiet:.62,level:1.28,roar:.45,heavy:3,bite:1.5,shelf:180,floor:3,rough:[.10,.04],band:[260,560],sub:.022,dip:190},
  six:{rest:0,open:{tone:1,bite:0,level:1},full:2500,tone:[1350,1000],quiet:.80,level:1.5,roar:.36,heavy:6,bite:.5,sub:.012,dip:80},
@@ -92,7 +95,7 @@ class EngineVoice{
   // At the limiter the ignition stutters. Under water all but the depth is held back.
   const stutter=gain(this.out,1);this.limit=gain(stutter.gain,0);const trip=ctx.createOscillator();trip.frequency.value=13.5+1.1*seat;trip.connect(this.limit);trip.start();this.sources.push(trip);
   const level=gain(stutter,0),muffle=filter('lowpass',14000,.5,level),tone=filter('lowpass',900,.6,muffle),bite=filter('peaking',950,.6,tone),throat=this.look.growl?filter('peaking',110,1,bite):bite,shelf=filter('lowshelf',this.look.shelf||130,.7,throat),beat=gain(shelf,1);
-  this.beat=beat;
+  this.beat=beat;this.under=shelf;this.idle=null;if(this.look.idle)Bank.load(ctx,this.look.idle.name);
   // Air and gas rush in time with the pistons: noise let through by the engine's own sound.
   const roar=gain(stutter,0),band=filter('bandpass',320,.7,roar),gate=gain(band,0),swing=gain(gate.gain,5);beat.connect(swing);
   const noise=this.start(this.noise(),gate);noise.playbackRate.value=1+.07*seat;
@@ -136,6 +139,7 @@ class EngineVoice{
   // The propeller takes hold: even at idle there is something to push.
   load=clamp(Math.max(number(load),.65*strain));const heavy=strain*(1-.6*clamp(turns));bright*=1-.38*heavy;
   k.rpm.to(Math.max(1,rpm),glide,t);
+  if(look.idle)this.tick(rpm,glide,t);
   const rows=this.rows,last=rows.length-1;
   if(last>=0){
    let i=0;while(i<last-1&&rpm>rows[i+1].rpm)i++;
@@ -159,6 +163,17 @@ class EngineVoice{
   k.sub.to((look.sub||0)*(.15+.85*smooth(.3,.9,turns))*smooth(.08,.25,turns)*(.55+.45*load)*(1-lifted)*running,glide*3,t);
   k.throat?.to(clamp(rpm/30,55,220),glide*3,t);k.growl?.to(look.growl*(.5+.5*load)*(.45+.55*clamp(turns))*(1-lifted)*running,glide*3,t);
   k.sway.to(rpm*.0007,.3,t);k.rough.to(mix(...(look.rough||[.13,.05]),turns)*(1+2.6*heavy),.12,t);
+ }
+ // The recorded idle, started when it has arrived.
+ tick(rpm,glide,t){
+  const idle=this.look.idle;
+  if(!this.idle){
+   const source=Bank.source(this.ctx,idle.name);if(!source)return;
+   const gain=this.ctx.createGain();gain.gain.value=0;source.connect(gain);gain.connect(this.under);source.start(0,source.loopStart+this.seat*3.7);this.nodes.push(gain);this.sources.push(source);
+   this.idle={level:new Knob(gain.gain,0,.01),speed:new Knob(source.playbackRate,1,.005)};
+  }
+  this.idle.level.to(idle.level*(1-smooth(idle.from,idle.to,rpm)),glide*2,t);
+  this.idle.speed.to(clamp(rpm/idle.at,.72,1.3)*(1+.012*this.seat),glide*3,t);
  }
  // Throttle shut after real work, and the revs still high: she pops for a second
  // or two, thinner and fainter as the revs come down.

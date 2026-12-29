@@ -33,12 +33,12 @@ const KINDS={
  ferry:{gear:4.96,push:15900,rush:.95,low:[120,620],gurgle:0,chop:1,spit:0,splash:1.6,clunk:['deep',1.7,.72],back:.8},
  sail:{gear:2.55,push:3200,rush:.30,low:[170,900],gurgle:.60,chop:.6,spit:.34,splash:.8,clunk:['deep',3.2,1.3],back:.7,slosh:.8}
 };
-// The gear clunk is cut from real recordings (docs/LYDKILDER.md), in two layers:
-// the lever at the helm, close and bright, and after it the box down below: a
-// creak, a push, a deep thud, a bang, the big dull blow and last the gears
-// sitting down with a dull clang of iron. The one worked out above is heard only until the
-// file is there.
-const CLUNK='gearklonk';
+// The gear clunk is cut from real recordings (docs/LYDKILDER.md), in two files.
+// The run-up sounds as the lever goes: the click at the helm, a creak, a push and
+// a deep thud. The iron klonk of the gears sitting down sounds in the very update
+// the box takes hold, which is when the boat gets her jolt. The one worked out
+// above is heard only until the files are there.
+const CLUNK='gearklonk',BITE='gearbid';
 const LOOPS=['bobler','skruevand'],DROPS=['plask-1','plask-2'];
 // The dog clutch going home: heavy steel dogs meeting at once, the casing
 // ringing low and the hull taking a thud. metal: an outboard's leg. stern: the
@@ -78,8 +78,8 @@ function clunk(ctx,kind,way='ahead'){
 class PropVoice{
  // engine: the voice in engine-voice.js whose drive turns this propeller.
  constructor(ctx,out,kind,engine,seat=0,box=out){
-  if(KINDS[kind].clunk)Bank.load(ctx,CLUNK);
-  this.ctx=ctx;this.look=KINDS[kind];this.nodes=[];this.sources=[];this.out=out;this.box=box;this.shifted=null;this.seat=seat;this.seed=4409+seat*977;this.was=null;this.low=1;
+  if(KINDS[kind].clunk){Bank.load(ctx,CLUNK);Bank.load(ctx,BITE);}
+  this.ctx=ctx;this.look=KINDS[kind];this.nodes=[];this.sources=[];this.out=out;this.box=box;this.shifted=null;this.asked=null;this.runUp=null;this.driven=0;this.seat=seat;this.seed=4409+seat*977;this.was=null;this.low=1;
   const gain=(to,value=0)=>{const g=ctx.createGain();g.gain.value=value;g.connect(to);this.nodes.push(g);return g;};
   const filter=(type,f,q,to,boost=0)=>{const b=ctx.createBiquadFilter();b.type=type;b.frequency.value=f;b.Q.value=q;b.gain.value=boost;b.connect(to);this.nodes.push(b);return b;};
   const turn=(type,ratio,to)=>{const o=ctx.createOscillator(),r=gain(o.frequency,ratio);o.type=type;o.frequency.value=0;engine.drive.connect(r);o.connect(to);o.start();this.sources.push(o);return o;};
@@ -103,21 +103,29 @@ class PropVoice{
   const start=(name,rate,...to)=>{const s=Bank.source(this.ctx,name);s.playbackRate.value=rate;for(const n of to)s.connect(n);s.start(0,s.loopStart+(.4+this.seat*1.9)%2.5);this.sources.push(s);return s;};
   this.bubbles=new Knob(start('bobler',1,this.lump).playbackRate,1,.02);start('skruevand',this.look===KINDS.ferry?.72:1-.06*this.seat,...this.water);
  }
- // In or out of gear: a knock, harder going in than coming out. Twin engines
- // never go home in quite the same instant.
- shift(gear,rpm,volume,t){
-  const was=this.shifted,now=Math.sign(number(gear));this.shifted=now;
-  const c=this.look.clunk;if(!c||was===null||was===now||rpm<300||!(volume>0))return;
-  const source=this.ctx.createBufferSource(),level=this.ctx.createGain();const real=Bank.get(CLUNK);source.buffer=real?real.buffer:clunk(this.ctx,c[0],now>0?'ahead':now<0?'astern':'out');source.playbackRate.value=(real?Math.sqrt(c[2]):c[2])*mix(.95,1.05,this.chance());
-  // The faster she idles, the harder the dogs meet.
-  level.gain.value=(real?1.6:1)*c[1]*volume*(now?1:.55)*mix(.85,1.4,smooth(600,1800,rpm))*mix(.92,1.08,this.chance());source.connect(level);level.connect(this.box);source.onended=()=>level.disconnect();source.start(t+.001+.055*this.seat);
+ // The lever moves (order), and a moment later the box takes hold or lets go
+ // (bite). Going in is harder than coming out, and harder still with fast revs,
+ // with gas on the lever and when she comes from the other direction. Twin
+ // engines never go home in quite the same instant.
+ shift(order,bite,rpm,gas,volume,t){
+  const lever=Math.sign(number(order)),now=Math.sign(number(bite)),was=this.shifted,asked=this.asked;this.shifted=now;this.asked=lever;
+  const c=this.look.clunk;if(!c||was===null||rpm<300||!(volume>0))return;
+  const rate=Math.sqrt(c[2])*mix(.95,1.05,this.chance()),play=(buffer,level,at,speed=rate)=>{
+   const source=this.ctx.createBufferSource(),gain=this.ctx.createGain();source.buffer=buffer;source.playbackRate.value=speed;gain.gain.value=level;source.connect(gain);gain.connect(this.box);source.onended=()=>gain.disconnect();source.start(at);return {source,gain};};
+  if(asked!==lever){const up=Bank.get(CLUNK);if(up)this.runUp=play(up.buffer,1.3*c[1]*volume,t+.001+.055*this.seat);}
+  if(was===now)return;
+  const real=Bank.get(BITE),back=!!now&&this.driven===-now,force=(now?1:.6)*mix(.85,1.4,smooth(600,1800,rpm))*Math.min(1.6,(back?1.25:1)*(1+.4*clamp(Math.abs(number(gas)))));
+  if(now)this.driven=now;
+  play(real?real.buffer:clunk(this.ctx,c[0],now>0?'ahead':now<0?'astern':'out'),(real?1.7:1)*c[1]*volume*force*mix(.95,1.05,this.chance()),t+.001+.018*this.seat,real?rate:c[2]);
+  // What is left of the run-up gives way to the klonk.
+  this.runUp?.gain.gain.setTargetAtTime(0,t+.06,.035);this.runUp=null;
  }
  chance(){this.seed=(Math.imul(this.seed,1664525)+1013904223)|0;return (this.seed>>>0)/4294967295;}
  // rpm and full: the engine's revs now and at full speed. gear: 0 in neutral.
  // wet: how well the blades hold, thrust in N. t: the audio clock.
- update({rpm,full,gear=1,order=gear,under=1,exhaust=0,wet=under,thrust=0,volume=1},t){
+ update({rpm,full,gear=1,order=gear,bite=order,gas=0,under=1,exhaust=0,wet=under,thrust=0,volume=1},t){
   this.feed();const k=this.knob,look=this.look,turns=clamp(rpm/full,0,1.1),run=smooth(120,420,rpm)*volume,on=gear?1:0;
-  this.shift(order,rpm,volume,t);
+  this.shift(order,bite,rpm,gas,volume,t);
   const back=gear<0?look.back||0:0,half=4*under*(1-under),push=clamp(Math.abs(number(thrust))/look.push);
   // hum: astern in one of the boats that thrum instead of hissing.
   const hum=back&&look.deep?1:0;k.thump.to(hum?.5:.16,.15,t);

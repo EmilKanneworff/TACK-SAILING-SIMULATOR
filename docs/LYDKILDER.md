@@ -22,6 +22,7 @@ Originalerne ligger ikke i git. De er ikke ændret.
 | `rib-1080` | 35499, 8,2-18,6 s | 1330 | 0,81 |
 | `v8-1080` | lonemonk 123685, 14-25,6 s | 2080 | 0,52 (cirka halv fart) |
 | `v8-1580` | 432508, 19,5-23,6 s | 1400 | 1,13 |
+| `mahogni-tomgang` | 432508, 74-82 s: 8 s i ring, uændret klang (kun rumlen under 25 Hz fjernet). En bil-V8 med åbne rør, ikke en båd | ca. 865 | følger omdrejningerne, 0,72-1,3 |
 | `rib-1580` | 35499, 19,4-24,2 s | 1399 | 1,13 |
 | `rib-2320` | Rover V8, 10-12,2 s | 2769 | 0,84 |
 | `v8-2320` | lonemonk 240671, 6-45 s | 1570 | 1,47, stempelslagene er rykket |
@@ -36,7 +37,7 @@ Originalerne ligger ikke i git. De er ikke ændret.
 | `jet-3700` | 212441, 6,2-11 s | 3916 | 0,94 |
 | `jet-1700`, `jet-7400`, `four-*` | ingen, beregnet | - | - |
 
-Den kraftigste strækning er cirka halv fart (`v8-740` og `v8-1080`). `v8-*` er kun klippet af rigtige V8-motorer (lonemonk, 432508 og Rover V8). Mahogni bruger dem ikke: hendes to motorer regnes ud (`riva` i `engine-loops.js`): en V8 i tomgang og en V12 over cirka 1500 omdrejninger. To af lonemonks optagelser spilles i tomgang og lav fart med cirka halv fart, så de bliver dybe. Omdrejningerne i optagelserne er målt, ikke oplyst af optageren.
+Den kraftigste strækning er cirka halv fart (`v8-740` og `v8-1080`). `v8-*` er kun klippet af rigtige V8-motorer (lonemonk, 432508 og Rover V8). Mahogni bruger dem ikke: hendes to motorer har en rigtig tomgangsoptagelse (`mahogni-tomgang`) nederst, og resten regnes ud (`riva` i `engine-loops.js`): en V8 i tomgang og en V12 over cirka 1500 omdrejninger. To af lonemonks optagelser spilles i tomgang og lav fart med cirka halv fart, så de bliver dybe. Omdrejningerne i optagelserne er målt, ikke oplyst af optageren.
 
 ## Pickuppen
 
@@ -129,7 +130,7 @@ CC BY kræver, at ophavsmanden nævnes. Det sker her og i spillet.
 
 ## Gearklonk
 
-Spilles, når en motor går i eller ud af gear. Der er ikke fundet en fri optagelse af et bådgear, så `gearklonk` er sat sammen af optagelser af Joseph Sardin fra BigSoundBank, alle CC0. Skiftet har to lag. Først grebet oppe ved føreren, tæt på og lyst: stallåsens klik og et lille tik fra skralden. Derefter gearkassen nede i båden: et knirk (en [stor skralde](https://bigsoundbank.com/large-ratchet-s0795.html), spillet langsomt), et skub ([bagagerumslåget](https://bigsoundbank.com/car-trunk-1-s1512.html) bagfra), et dybt dunk (samme låg, spillet langsomt og uden diskant) og et dæmpet klonk ([stallås, der låses op](https://bigsoundbank.com/barn-lock-unlocking-s1539.html) og [låses](https://bigsoundbank.com/barn-lock-locking-s1540.html)) og lige efter et stort, dybt klonk, når gearet sætter sig (bagagerumslåget på en tredjedel af farten og uden diskant, med stallåsens rigel spillet langsomt ovenpå). Til sidst sætter tandhjulene sig med et dæmpet klonk af jern: stallåsens rigel og lås spillet langsomt og uden diskant, med vægt fra bagagerumslåget.
+Spilles, når en motor går i eller ud af gear. Der er ikke fundet en fri optagelse af et bådgear, så de to filer er sat sammen af optagelser af Joseph Sardin fra BigSoundBank, alle CC0. `gearklonk` lyder, når grebet flyttes: stallåsens klik og et lille tik fra skralden, et knirk (en [stor skralde](https://bigsoundbank.com/large-ratchet-s0795.html), spillet langsomt), et skub ([bagagerumslåget](https://bigsoundbank.com/car-trunk-1-s1512.html) bagfra) og et dybt dunk (samme låg, langsomt og uden diskant). `gearbid` er klonket af jern, når gearet griber og båden får sit ryk ([stallås, der låses op](https://bigsoundbank.com/barn-lock-unlocking-s1539.html) og [låses](https://bigsoundbank.com/barn-lock-locking-s1540.html), med vægt fra bagagerumslåget). Efterklangen af gearhusets jern er regnet oven på slaget. Hvad der er tilbage af `gearklonk`, dæmpes, når klonket kommer.
 
 Optagelserne hedder hos BigSoundBank "Large ratchet", "Car trunk 1", "Barn lock, unlocking" og "Barn lock, locking".
 
