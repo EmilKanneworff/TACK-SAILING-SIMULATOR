@@ -73,18 +73,23 @@
       if(g.mooring.phase==='fast')out.push('I bøje');if(g.pilot.mode!=='off')out.push('Autopilot');if(c.command.fenders)out.push('Fendere ude');return out;
     }
     harbour(){
-      return this.panel.tools('harbour').length?{id:'harbour',name:'Havn',key:'H',group:'harbour',spare:true,read:c=>{
+      return this.panel.tools('harbour').length?{id:'harbour',name:'Havn',icon:'moor',key:'H',group:'harbour',spare:true,read:c=>{
         const use=this.moored(c),{anchor}=c.g,out=anchor.phase!=='stowed';return {on:!!use.length,value:out?Math.min(1,(anchor.rode||0)/50):0,figure:out?whole(anchor.rode||0)+' m':'',text:use.join(' · ')};}}:null;
     }
     // Under power every tool of the harbour has a dial of its own, so that
     // fenders, lines and anchor are one press away. The most used come first.
     atHand(){
       const rank=['fenders','berth','anchor','mooring','pilot','land','tube'];
-      return this.panel.tools('harbour').sort((a,b)=>rank.indexOf(a.id)-rank.indexOf(b.id)).map(tool=>({id:tool.id,name:tool.name,key:tool.hint,spare:!['fenders','berth'].includes(tool.id),detail:tool.detail,press:button=>this.panel.press(tool,button),read:c=>{
+      return this.panel.tools('harbour').sort((a,b)=>rank.indexOf(a.id)-rank.indexOf(b.id)).map(tool=>this.gearDial(tool));
+    }
+    gearDial(tool){
+      return {id:tool.id,name:tool.name,key:tool.hint,spare:!['fenders','berth','anchor'].includes(tool.id),detail:tool.detail,press:button=>this.panel.press(tool,button),read:c=>{
         const v=tool.view(c),on=!!(v.pressed||v.lit),{anchor}=c.g;
         return {on,busy:v.busy,off:on?'':v.off,text:v.full||v.state,...tool.id==='anchor'?{value:Math.min(1,(anchor.rode||0)/50),figure:on?whole(anchor.rode||0)+' m':''}
-          :tool.id==='pilot'?{value:v.value,figure:on?v.state:''}:{value:v.value??+on}};}}));
+          :tool.id==='pilot'?{value:v.value,figure:on?v.state:''}:{value:v.value??+on}};}};
     }
+    // The anchor has a button of its own wherever the boat has one.
+    anchor(){const tool=this.panel.tool('anchor');return this.panel.tools('harbour').includes(tool)?this.gearDial(tool):null;}
     // A button that works for as long as it is held, on the bridge or on the
     // helm that `by` names.
     held(id,name,key,code,picture,more){const helm=more.by||this.helm;return {id,name,key,hold:code,icon:picture,...more,by:helm,read:()=>({on:helm.held.has(code)})};}
@@ -162,7 +167,7 @@
         has('foils')?{id:'foils',name:'Sværd',key:'J',group:'foils',read:c=>{
           const {board}=c.g,up=c.g.rudderDown<.97;return {on:board<.97||up,busy:Math.abs(board-(c.command.board??1))>.02,value:board,figure:percent(board),text:percent(board)+' nede'+(up?' · roret er oppe':'')};}}:null,
         has('engine')?{id:'engine',name:c.model.oars?'Årer':'Motor',...c.model.oars?{icon:'oars'}:null,key:'M',press:()=>panel.toggleEngine(),read:c=>({off:c.reason('engine')||'',text:'Slukket'})}:null,
-        this.harbour(),this.details()];
+        this.anchor(),this.harbour(),this.details()];
     }
     // Which of the four she shows now. The windsurfer changes picture with her fin.
     kind(c){return this.helm.active?'ferry':this.helm.craft?'craft'+(this.helm.craft.kit?.now().foil||''):c.command.engine!=null?'power':'sails';}

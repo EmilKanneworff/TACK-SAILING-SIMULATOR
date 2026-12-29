@@ -79,7 +79,7 @@
       if(now){this.root.replaceChildren(make('b','key-title',now.title),...all.map(k=>this.pressable(k)),chip(now.back,'back'));return;}
       if(this.mode==='c'&&this.open){this.writeRow(all);return;}
       if(this.mode==='a'){this.root.replaceChildren(...all.map(k=>chip(k)));return;}
-      const used=['← →','↑ ↓','M','H','C','Esc'],few=all.filter(k=>used.includes(k[0]));
+      const used=['← →','↑ ↓','M','H','H 5','C','Esc'],few=all.filter(k=>used.includes(k[0]));
       this.root.replaceChildren(...few.map(k=>chip(k)),this.toggle('Alle taster'));
     }
     // The button that lays the whole row out, or folds it again.

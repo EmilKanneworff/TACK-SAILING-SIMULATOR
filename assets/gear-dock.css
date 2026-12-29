@@ -176,6 +176,15 @@ body:not(.dock-slim) #dockToggle .dock-narrow,body:is(.dock-slim,.dock-away) #do
  .slim-dock{bottom:calc(var(--keys-height,0px) - 18px)}
 }
 .clear-view .slim-dock{display:none}
+/* The one thing to press on the narrow dock: the anchor. */
+.slim-anchor{display:flex;align-items:center;gap:6px;min-height:36px;padding:4px 10px;border:1px solid var(--line);border-radius:9px;background:#a0d0d014;color:inherit;font-size:13px;white-space:nowrap;pointer-events:auto;touch-action:manipulation}
+.slim-anchor svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round}
+.slim-anchor b{font-weight:650}
+.slim-anchor kbd{padding:0 4px;border:1px solid #6b8a8f;border-radius:4px;color:#c4e0df;font:inherit;font-size:10px;line-height:14px}
+.slim-anchor[data-on]{background:#92eddb;border-color:#92eddb;color:#092833}
+.slim-anchor[data-on] kbd{color:inherit;border-color:currentColor}
+@media(pointer:coarse){.slim-anchor kbd{display:none}.slim-anchor{min-height:44px}}
+@media(pointer:coarse) and (max-width:1000px){.slim-dock{flex-wrap:wrap;justify-content:center;width:max-content}}
 /* The anchor: what it is doing now, and a side view of it. */
 .anchor-controls{width:min(330px,calc(100vw - 40px))}
 .gear-controls .anchor-now{display:flex;align-items:center;gap:7px;min-height:18px;color:var(--cream);font-size:13px;font-weight:600}

@@ -61,6 +61,59 @@ for (const look of ['a', 'b']) test('look ' + look + ': Slip anker runs the line
   expect(errors).toEqual([]);
 });
 
+// Every boat with an anchor, and the windsurfer is the one without.
+const ANCHORED = ['laser', 'optimist', 'skiff', '29er', 'dinghy', 'yacht', 'ac75', 'ac72', 'longship', 'ferry', 'rib', 'jetski', 'mahogni', 'gummi', 'minijet', 'speedboat'];
+// At rest off Faaborg on whichever boat is chosen now, in 4 to 8 m of water: the
+// smallest anchors do not reach the bottom in 13.
+async function change(page, boat) {
+  await page.evaluate(b => document.querySelector(`[data-boat="${b}"]`).click(), boat);
+  await page.waitForFunction(b => SAILING_GAME.state.boatId === b, boat);
+  await page.evaluate(() => {
+    const { state, env } = SAILING_GAME, P = SailPhysics;
+    let y = -140; while (y < 0 && -SailingWorld.heightAt(133, y) > 7) y++;
+    Object.assign(state, P.createState({ boatId: state.boatId, x: 133, y, time: state.time, theta: 2.1, vx: 0, vy: 0, sheet: 0 }, env));
+    SailingWeather.initialize(state, env);
+  });
+  await page.clock.runFor(700);
+  const depth = (await anchor(page)).depth;
+  expect(depth, boat + ' depth').toBeGreaterThan(3); expect(depth, boat + ' depth').toBeLessThan(9);
+}
+const ordered = page => page.evaluate(() => !!TackGear.command.anchor);
+
+test('every boat with an anchor has its button in the bar, whole or narrow, and lets go with H and 5', async ({ page }) => {
+  test.setTimeout(600000);
+  const errors = []; page.on('pageerror', e => errors.push(e.message));
+  await sail(page, 'yacht', '');
+  const own = page.locator('#gearDials [data-dial=anchor]'), slim = page.locator('.slim-anchor'), fold = page.locator('#gearFold');
+  for (const boat of ANCHORED) {
+    await change(page, boat);
+    await expect(fold, boat).toBeHidden();
+    await expect(own, boat).toBeVisible(); await expect(own.locator('kbd'), boat).toHaveText('H 5');
+    // Y is no longer the anchor's, and 5 alone does not reach it.
+    for (const key of ['KeyY', 'Digit5']) await page.keyboard.press(key);
+    await page.clock.runFor(100); expect(await ordered(page), boat + ' Y').toBe(false);
+    await page.keyboard.press('KeyH'); await expect(fold, boat).toHaveAttribute('aria-label', 'Havn');
+    await page.keyboard.press('Digit5'); await page.clock.runFor(300);
+    expect(await ordered(page), boat + ' H 5').toBe(true);
+    await page.keyboard.press('Escape');
+    await page.evaluate(() => TackGear.order('anchor', null)); await page.clock.runFor(100);
+    await page.locator('#dockToggle').click(); await page.clock.runFor(200);
+    await expect(slim, boat + ' narrow').toBeVisible();
+    await slim.click(); await page.clock.runFor(300);
+    expect(await ordered(page), boat + ' narrow').toBe(true);
+    await expect(page.locator('.anchor-controls .anchor-go'), boat).toBeVisible();
+    await page.keyboard.press('Escape'); await expect(fold, boat).toBeHidden();
+    await page.evaluate(() => TackGear.order('anchor', null));
+    for (let i = 0; i < 2; i++) await page.locator('#dockToggle').click();
+    await page.clock.runFor(200);
+  }
+  await change(page, 'windsurfer');
+  await expect(own).toHaveCount(0);
+  await page.locator('#dockToggle').click(); await page.clock.runFor(200);
+  await expect(slim).toBeHidden();
+  expect(errors).toEqual([]);
+});
+
 test.describe('on a phone', () => {
   test.use({ viewport: { width: 390, height: 800 }, hasTouch: true, isMobile: true });
   test('the strip and its button are within reach of a finger', async ({ page }) => {
