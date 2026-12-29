@@ -610,8 +610,9 @@ test('the easy crew crosses to the new windward side on all six boats',async({pa
   const evidence=JSON.stringify(r);
   expect(r.before,evidence).toBeLessThan(-.8);
   expect(r.switchedAt,evidence).not.toBeNull();
-  // Two sailors cross the skiff's wide wings, so they get a moment longer.
-  expect(r.switchedAt-r.crossedAt,evidence).toBeLessThan(r.boatId==='skiff'?1.35:1.25);
+  // Two sailors cross the wings of the Skiff 49 and the racks of the 29er, so they
+  // get a moment longer. Both boats have the same crew model.
+  expect(r.switchedAt-r.crossedAt,evidence).toBeLessThan(r.boatId==='skiff'||r.boatId==='29er'?1.35:1.25);
   expect(r.after,evidence).toBeGreaterThan(.8);
  }
 });
@@ -644,10 +645,10 @@ test('strong wind leaves the helm and sheet under the player’s control on both
  for(const r of results){
   const evidence=JSON.stringify(r);
   expect(r,evidence).toMatchObject({autoRudder:0,extraMoment:0,extraSheet:0,reef:0,ironAssist:false});
-  // The boom may take up five degrees of slack. The sheets of the Laser and the
-  // Racer are rope and no wall: at the 1500 and 12,000 Nm of this wind rope and
-  // boom give another 1.8 and 1.1 degrees.
-  expect(r.boomOverrun,evidence).toBeLessThanOrEqual({laser:6.8,dinghy:6.2}[r.id]??5.00001);
+  // The boom may take up five degrees of slack. The sheets of the Laser, the
+  // Racer and the Optimist are rope and no wall: at the 800, 11,500 and 650 Nm of
+  // this wind rope and boom give another 1.5, 1.1 and .55 degrees.
+  expect(r.boomOverrun,evidence).toBeLessThanOrEqual({laser:6.8,dinghy:6.2,optimist:5.8}[r.id]??5.00001);
   expect(r.wingTrimError,evidence).toBeLessThan(.001);
   expect(r.manualRudder,evidence).toBeGreaterThan(.01);
   expect(r.sheet,evidence).toBeCloseTo(r.expectedSheet,8);
