@@ -135,7 +135,7 @@
   const MAHOGNI={
     // Her shafts are fixed, so there is nothing to trim.
     trim:false,
-    help:{eyebrow:'Mahogni V8',title:'To motorer. To ror. Rolig hånd.',intro:'En lakeret mahognibåd på 8,45 meter med to V8-motorer på 220 hk. Skruerne sidder på faste aksler under bunden, og bag dem drejer to ror båden. Den når cirka 40 knob og kører roligt ved 32.',keys:[
+    help:{eyebrow:'Mahogni V12',title:'To motorer. To ror. Rolig hånd.',intro:'En lakeret mahognibåd på 8,45 meter med to V12-motorer på 220 hk. Skruerne sidder på faste aksler under bunden, og bag dem drejer to ror båden. Den når cirka 40 knob og kører roligt ved 32.',keys:[
       ['↑ / ↓','Skub gashåndtagene frem eller tilbage. Hold tasten nede. Gassen bliver, hvor du slipper den, og standser i neutral.'],
       ['← / →','Drej rattet. De to ror drejer med. 0 retter rattet op.'],
       ['Q / E','Drej på stedet mod bagbord / styrbord. Den ene motor går frem, den anden bak.'],

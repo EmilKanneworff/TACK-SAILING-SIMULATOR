@@ -32,10 +32,13 @@ const HEARD={
 // stays deep. The RIB's outboards breathe through the hub: thin at the bottom,
 // a dry rasp on top.
  v8:{rest:.25,calm:.2,open:{tone:3.3,bite:9,level:1.12},full:4800,tone:[300,540],quiet:.8,level:.86,roar:.95,heavy:10,bite:1,shelf:190,floor:2.5,rough:[.40,.16],band:[90,240],growl:8,sub:.05,pops:1,dip:130},
+ // The wooden boat and the small outboard carry the measured colour of pipes and
+ // water in their loops, so little is done to them on the way.
+ riva:{rest:.25,calm:.2,open:{tone:1.5,bite:4,level:1.12},full:4800,tone:[6000,10000],quiet:.25,level:1.45,roar:.06,heavy:3,bite:2,shelf:150,floor:0,rough:[.08,.04],band:[90,240],pops:1,dip:130},
+ twin:{rest:.6,open:{tone:1.4,bite:3,level:1.12},full:6000,tone:[6000,10000],quiet:.5,level:1.25,roar:.08,heavy:3,bite:1,rough:[.08,.04],band:[260,560],dip:180},
  rib:{rest:1,still:0,open:{tone:3.5,bite:9,level:1.30},full:6200,tone:[500,1300],quiet:.62,level:1.28,roar:.45,heavy:3,bite:1.5,shelf:180,floor:3,rough:[.10,.04],band:[260,560],sub:.022,dip:190},
  six:{rest:0,open:{tone:1,bite:0,level:1},full:2500,tone:[1350,1000],quiet:.80,level:1.5,roar:.36,heavy:6,bite:.5,sub:.012,dip:80},
  four:{rest:0,open:{tone:1,bite:0,level:1},full:3000,tone:[700,1200],quiet:.60,level:.8,roar:.2,heavy:5,bite:1,sub:.01,dip:130},
- twin:{rest:.6,open:{tone:1.6,bite:5,level:1.15},full:6000,tone:[800,1700],quiet:.70,level:.85,roar:.30,heavy:4,bite:2,sub:.015,dip:180},
  jet:{rest:.3,open:{tone:1.5,bite:3,level:1.1},full:8000,tone:[520,460],quiet:.95,level:.9,roar:.45,heavy:4,bite:.5,band:[200,400],sub:.045}
 };
 const sets=new Map();

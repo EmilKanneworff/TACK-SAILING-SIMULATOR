@@ -36,7 +36,7 @@ Originalerne ligger ikke i git. De er ikke ændret.
 | `jet-3700` | 212441, 6,2-11 s | 3916 | 0,94 |
 | `jet-1700`, `jet-7400`, `four-*` | ingen, beregnet | - | - |
 
-Den kraftigste strækning er cirka halv fart (`v8-740` og `v8-1080`). Mahogni (`v8-*`) er kun klippet af rigtige V8-motorer (lonemonk, 432508 og Rover V8). To af lonemonks optagelser spilles i tomgang og lav fart med cirka halv fart, så de bliver dybe. Omdrejningerne i optagelserne er målt, ikke oplyst af optageren.
+Den kraftigste strækning er cirka halv fart (`v8-740` og `v8-1080`). `v8-*` er kun klippet af rigtige V8-motorer (lonemonk, 432508 og Rover V8). Mahogni bruger dem ikke: hendes to motorer regnes ud (`riva` i `engine-loops.js`): en V8 i tomgang og en V12 over cirka 1500 omdrejninger. To af lonemonks optagelser spilles i tomgang og lav fart med cirka halv fart, så de bliver dybe. Omdrejningerne i optagelserne er målt, ikke oplyst af optageren.
 
 ## Pickuppen
 
@@ -127,6 +127,12 @@ CC BY kræver, at ophavsmanden nævnes. Det sker her og i spillet.
 - 252670, AugustSandberg, "Sailboat sailing interior 2", CC0: optaget inde i kahytten. Spillet bliver altid hørt udefra eller fra dækket.
 - 544119, bruno.auzet, "atlantic storm", CC0: stormen om færgen er taget fra 138014 i stedet, som er optaget på en færge.
 
+## Gearklonk
+
+Spilles, når en motor går i eller ud af gear. Der er ikke fundet en fri optagelse af et bådgear, så `gearklonk` er sat sammen af optagelser af Joseph Sardin fra BigSoundBank, alle CC0. Skiftet fortælles i fem trin: et knirk (en [stor skralde](https://bigsoundbank.com/large-ratchet-s0795.html), spillet langsomt), et skub ([bagagerumslåget](https://bigsoundbank.com/car-trunk-1-s1512.html) bagfra), et dybt dunk (samme låg, spillet langsomt og uden diskant) og et dæmpet klonk ([stallås, der låses op](https://bigsoundbank.com/barn-lock-unlocking-s1539.html) og [låses](https://bigsoundbank.com/barn-lock-locking-s1540.html)) og lige efter et stort, dybt klonk, når gearet sætter sig (bagagerumslåget på en tredjedel af farten og uden diskant, med stallåsens rigel spillet langsomt ovenpå).
+
+Optagelserne hedder hos BigSoundBank "Large ratchet", "Car trunk 1", "Barn lock, unlocking" og "Barn lock, locking".
+
 ## Lyde, spillet selv beregner
 
 Jeg har søgt på nettet efter en fri optagelse af foil, wire og bovpropel uden at finde en, der passer. Disse er derfor beregnet:
@@ -136,6 +142,6 @@ Jeg har søgt på nettet efter en fri optagelse af foil, wire og bovpropel uden 
 - fald og sjækler mod masten (tonerne er målt i en optagelse fra en havn)
 - spil og skralleblok
 - bovpropel, gearkasse og bovport
-- klonket, når en motor går i eller ud af gear, jetskiens skovl over strålen og Mahogniens knitren, når gassen slippes (der blev ikke fundet en fri optagelse af et gearskift, der passede)
+- jetskiens skovl over strålen og Mahogniens knitren, når gassen slippes
 - små dieselmotorer i sejlbådene
 - propel, der slår i overfladen
