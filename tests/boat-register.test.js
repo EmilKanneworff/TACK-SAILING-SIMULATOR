@@ -30,3 +30,22 @@ test('every boat can be chosen in the menu and has her picture', () => {
     assert.ok(fs.existsSync(path.join(root, 'assets', `model-${id}.webp`)), `assets/model-${id}.webp is missing`);
   }
 });
+
+// The menu and the picker are put in order of hull length when the page loads.
+test('the boat lists are put in order of size, shortest first', () => {
+  const boats = html.indexOf('src="assets/simulation/boats.js"'), order = html.indexOf('src="assets/boat-order.js"');
+  assert.ok(order > boats, 'assets/boat-order.js must load after boats.js');
+  const { createSimulation } = require('../assets/simulation/node');
+  const register = createSimulation().profiles, length = id => register.get(id).length;
+  // A page of two lists in the order they are written, which the script sorts.
+  const list = () => ({ out: [], querySelectorAll: () => ids.map(id => ({ value: id, dataset: { boat: id } })), appendChild(el) { this.out.push(el.value); } });
+  const menu = list(), picker = list();
+  const before = globalThis.SailingBoats; globalThis.SailingBoats = register;
+  try {
+    require('../assets/boat-order.js').order({ getElementById: () => menu, querySelector: () => picker });
+  } finally { globalThis.SailingBoats = before; }
+  for (const out of [menu.out, picker.out]) {
+    assert.equal(out.length, ids.length);
+    for (let i = 1; i < out.length; i++) assert.ok(length(out[i - 1]) <= length(out[i]), `${out[i - 1]} comes before ${out[i]}`);
+  }
+});
