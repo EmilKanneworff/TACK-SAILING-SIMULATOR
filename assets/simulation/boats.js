@@ -115,6 +115,8 @@
  if(!root.SailingMinijet&&typeof require==='function')require('./minijet')(root);
  // Daycruiser 21: a day cruiser with a cuddy and a sterndrive. Lines and weights in speedboat.js.
  if(!root.SailingSpeedboat&&typeof require==='function')require('./speedboat')(root);
+ // Nordisk Folkebåd: a clinker-built long-keeler. Everything is in folkboat.js.
+ if(!root.SailingFolkboat&&typeof require==='function')require('./folkboat')(root);
  // Windsurfer: one board, six sails, with a fin or a foil under her.
  const windsurfer=(area,foil)=>make('windsurfer','Windsurfer','Ét sejl, ingen ror. Du styrer med rig og fødder.',root.PowerboatLines.windsurfer(area,foil));
  // The ferry's pull, wheel and throttle, in one place. Before: power 1, steer 1,
@@ -416,19 +418,30 @@
    foilLiftSlope:2.6,foilInducedCD:.20,foilProfileCD:.012,
    helmGain:.3,yawInertia:52000000,rollInertia:7500000,pitchInertia:50000000,boomInertia:20,boomDamping:60,
    hullLinearDrag:900,hullQuadraticDrag:380,hullWaveDrag:33,hullWaveHeelDrag:0,hullLateralLinear:16000,hullCrossflowCD:.6,
-   yawLinearDamping:600000,yawQuadraticDamping:6000000,rollDamping:12000000,pitchDamping:72000000,
+   // A 450 t ship: the water along her sides holds her in a turn and damps
+   // her roll, so she turns sluggishly and does not answer small waves.
+   yawLinearDamping:900000,yawQuadraticDamping:6000000,rollDamping:20000000,pitchDamping:72000000,
    boomMin:0,boomMax:1*D,sheetRate:.3,rudderMax:45*D,rudderRate:14*D,rudderCenterRate:18*D,
    cockpitMinX:-18,cockpitMaxX:14,cockpitHalfWidth:5.2,cockpitFloorY:1.5,cockpitRadius:.15,crewX:6,crewFloatVolume:.08,
    hydroNx:16,hydroNz:8,hydroNy:6,mastFloatVolume:.02,rigDragLinear:200,rigDragQuadratic:150,rigRollDamping:200000,rigPitchDamping:400000,rigYawDamping:150000,capsizeAngle:104*D,
    // position is where ferry.js puts the drag of standing screws; pods are the
-   // two thrusters, bowPosition the middle of the two tunnels.
+   // two thrusters, bowPosition the middle of the two tunnels: two strong bow
+   // thrusters of about 25 kN each, which turn her on the spot at the quay.
    propulsion:{revs:5.2,diameter:1.5,kt0:.45,kt1:.28,wake:.15,astern:1,idle:.25,slipOrder:.2,slipShaft:.1,clutchSeconds:2,spoolSeconds:8,reverseSeconds:6,walkAstern:0,walkAhead:0,idleDrag:700,sternDrag:0,
-    position:{x:-16,y:-1.8,z:0},pods:[{x:-16,y:-1.8,z:-3},{x:-16,y:-1.8,z:3}],swing:20*D,bowThrust:24000,bowPosition:{x:13.5,y:-1.2,z:0}},
+    position:{x:-16,y:-1.8,z:0},pods:[{x:-16,y:-1.8,z:-3},{x:-16,y:-1.8,z:3}],swing:14*D,bowThrust:50000,bowPosition:{x:13.5,y:-1.2,z:0},
+    // Big tunnels: they take two seconds to spin up, are nearly gone at
+    // service speed, and throw a boil up beside the bow.
+    bowSpool:2,bowFade:.92,bowFadeSpeed:4.5,bowDiameter:1.3,bowRise:.35},
    windage:{front:85,side:240,point:{x:0,y:4.5,z:0}},loadPoints:{passengers:{x:-1,y:6.8,z:0},car:{x:-1,y:2.2,z:0}},rampHinge:{x:18,y:1.5},
    service:{passengers:147,cars:17,carSeconds:6,boardSeconds:.12},
    // She lies bow to the quay at the ramp Lillebjørn uses, only further out.
    // Avernakø and Lyø come into the route when the chart gets a berth there.
-   berthPorts:['faaborg-havn','avernako-havn','lyo-havn'],berthReach:21.2,berthAside:1.2,berthBow:true,
+   berthPorts:['faaborg-havn','avernako-havn','lyo-havn'],berthReach:21.2,berthAside:1.2,berthBow:true,bridgeWings:true,
+   // The follow view stands further back, so all of a 40 m ship and the water
+   // she churns up are in the picture.
+   cameraBack:1.3,cameraUp:1.15,
+   // The tops of her two funnels, at the aft corners of the car deck.
+   exhausts:[{x:-15.3,y:11.4,z:-4.2},{x:-15.3,y:11.4,z:4.2}],
    berthHold:{k:180000,d:320000,limit:500000,yawK:26000000,yawD:36000000,yawLimit:18000000},
    ironsSpeed:0,ironsYawAcceleration:0,ironsMaxYawRate:0,courseScale:5,flotationVolume:900,color:'#1f4fa0'}),
   rib:powerboat('light'),
@@ -445,7 +458,8 @@
   longship:make('longship','Langskibet','Vikingeskib på 29,3 meter med råsejl og 60 årer.',root.SailingLongship.config()),
   minijet:make('minijet','Minijet 22','Lille jetbåd i aluminium på 3,05 meter. 60 hk og vandstråle.',root.SailingMinijet.config()),
   speedboat:make('speedboat','Daycruiser 21','Daycruiser på 6,30 meter med kahyt, til syv. 220 hk V6 indenbords med hækaggregat.',root.SailingSpeedboat.config()),
-  optimist:make('optimist','Optimistjolle','2,31 meter. Børnenes jolle med sprydsejl.',root.SailingOptimist.config())
+  optimist:make('optimist','Optimistjolle','2,31 meter. Børnenes jolle med sprydsejl.',root.SailingOptimist.config()),
+  folkboat:make('folkboat','Folkebåd','Klinkbygget træbåd på 7,68 meter med lang køl og rorpind.',root.SailingFolkboat.config())
  };
  // The same boat with fuel, gear and people for the published speed test.
  CONFIGS.rib.loads={full:powerboat('full')};
@@ -474,7 +488,7 @@
   return lineAt(p,x,2)+p.gunwale+p.deckCrown*(edge*edge-out*out);
  }
  // Use the same span limits as the drawn blades and split twin-rudder area.
- for(const p of [CONFIGS.laser,CONFIGS.dinghy,CONFIGS.yacht,CONFIGS.ferry,CONFIGS.rib,CONFIGS.rib.loads.full,CONFIGS.jetski,CONFIGS.mahogni,CONFIGS.gummi,CONFIGS.windsurfer,...Object.values(CONFIGS.windsurfer.loads),CONFIGS.skiff,CONFIGS['29er'],CONFIGS.longship,CONFIGS.minijet,CONFIGS.optimist,CONFIGS.speedboat,CONFIGS.faaborg3]){
+ for(const p of [CONFIGS.laser,CONFIGS.dinghy,CONFIGS.yacht,CONFIGS.ferry,CONFIGS.rib,CONFIGS.rib.loads.full,CONFIGS.jetski,CONFIGS.mahogni,CONFIGS.gummi,CONFIGS.windsurfer,...Object.values(CONFIGS.windsurfer.loads),CONFIGS.skiff,CONFIGS['29er'],CONFIGS.longship,CONFIGS.minijet,CONFIGS.optimist,CONFIGS.speedboat,CONFIGS.faaborg3,CONFIGS.folkboat]){
   const taper=.82;
   let rudderRoot=p.rudderRootY??p.deckY-.10;
   if(p.family==='laser'){
@@ -666,6 +680,11 @@
    {out:1,hang:2,inside:{turn:.30,step:.18},rail:{turn:.80,lean:-.16,step:.17,foot:.40},wire:{turn:.50,lean:.12,step:.17,r:-.05}},
    {out:2,hang:0,inside:{turn:-.20,step:.20},rail:{turn:-.25,lean:.34,step:.24},wire:{turn:.95,lean:.20,step:.16,r:-.04}},
    {out:3,hang:1,inside:{turn:-.60,step:.16},rail:{turn:-1.45,lean:.30,step:.10,r:.02,rest:1},wire:{turn:-.10,lean:.36,step:.22,r:-.02}}
+  ],
+  folkboat:[
+   {out:0,hang:0,inside:{turn:1.35,step:.15},rail:{turn:.45,lean:.12,step:.20}},
+   {out:1,hang:1,inside:{turn:.30,step:.17},rail:{turn:.55,lean:.04,step:.17}},
+   {out:2,hang:0,inside:{turn:-.25,step:.18},rail:{turn:-.20,lean:.24,step:.20}}
   ]
  };
  // The crew leave their seats one by one. All have moved when the order has.
@@ -707,7 +726,7 @@
   }
   // On the cruiser the aftmost sailor steers and stays within reach of the wheel.
   const seatNumber=single&&p.crewOffsets?p.crewOffsets.indexOf(offset):-1,place=PLACES[p.id]?.[seatNumber];
-  const helm=p.id==='yacht'&&seatNumber===0,requested=helm?Math.min(asked,2):place?motion?.seatDegree??placeDegree(place,asked):asked,sg=clamp(side,-1,1),overboard=p.crewSlipAngle&&motion?clamp(swim,0,1):0,k=overboard?0:clamp(swim,0,1);
+  const helm=(p.id==='yacht'||p.id==='folkboat')&&seatNumber===0,requested=helm?Math.min(asked,2):place?motion?.seatDegree??placeDegree(place,asked):asked,sg=clamp(side,-1,1),overboard=p.crewSlipAngle&&motion?clamp(swim,0,1):0,k=overboard?0:clamp(swim,0,1);
   const smooth=a=>{const q=clamp(a,0,1);return q*q*(3-2*q);};
   // Cross the Laser cockpit from a low, inboard stance. The same joints
   // carry the body mass and drive the visible sailor during the transfer.
@@ -719,7 +738,7 @@
   const lo=Math.min(1,Math.floor(d-1)),u=d-1-lo,t=u*u*u*(u*(u*6-15)+10);
   const along=helm?0:motion?.crewForeAft??0,steps=place&&(along<0?p.crewStepsAft:p.crewStepsFore);
   const seatX=p.crewX+offset+along*(steps?.[seatNumber]??p.crewForeAftRange);
-  const cruiser=p.id==='yacht';
+  const cruiser=p.id==='yacht'||p.id==='folkboat';
   const edge=p.kind==='keelboat'?halfBeamAt(p,seatX):p.beam*.5;
   const trapezeFeet=p.racingYacht?[halfBeamAt(p,seatX+.15)-.04,halfBeamAt(p,seatX-.15)-.04]:null;
   // Fixed human segment lengths across all hulls and through the transfer.
@@ -928,7 +947,7 @@
  }
  // Course over ground from the wind that gives the best way to windward,
  // measured in this model at 4-10 m/s. Used for the chart's laylines.
- for(const [id,angle] of Object.entries({laser:42,dinghy:41,yacht:43,ac75:61,ac72:64,skiff:43,'29er':43,optimist:45}))CONFIGS[id].upwindCourse=angle;
+ for(const [id,angle] of Object.entries({laser:42,dinghy:41,yacht:43,ac75:61,ac72:64,skiff:43,'29er':43,optimist:45,folkboat:42}))CONFIGS[id].upwindCourse=angle;
  root.SailingBoats={CONFIGS,cruiserSails,extraSailProfile,polarAt,extraSailInducedCD,cruiserSailPoint,cruiserSailSwing,cruiserSailSheet,fairLine,LIST:Object.values(CONFIGS).filter(c=>c.kind!=='motor'),ALL:Object.values(CONFIGS),get,halfBeamAt,sideBeamAt,hullBottom,deckAt,cockpitFloorAt,cockpitHalfAt,rudderPoint,laserRudderOutline,insideCockpit,crewPose,crewPoseAt,goOverboard,boomDistance,foilerCrewPositions,softSailReefScale,headsailScale,sailSpread,foilerSailScale,jointBetween,addPointInertia};
 
 });

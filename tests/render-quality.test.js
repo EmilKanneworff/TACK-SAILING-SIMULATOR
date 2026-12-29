@@ -261,7 +261,11 @@ test('auto lowers resolution for GPU load and keeps it for CPU load', async ({ p
     window.spend = ms => { time += ms; };
   });
   await page.goto(game);
+  await page.waitForFunction(() => window.SAILING_GAME && window.tickGame);
+  await page.evaluate(() => { window.tickGame(16); TackLoader.done(); });
   await page.click('#startButton');
+  // One frame puts the loading screen up, and the test ends it.
+  await page.evaluate(() => { window.tickGame(16); TackLoader.done(); });
   const result = await page.evaluate(() => {
     const { scene } = SAILING_GAME, update = scene.update, timedDraw = scene.timedDraw;
     let cpuCost = 0;
@@ -333,7 +337,10 @@ test('slow frames retain the fixed-step time and give the same physical result a
         };
       }, quality);
       await page.goto(game);
+      await page.waitForFunction(() => window.SAILING_GAME && window.tickGame);
+      await page.evaluate(() => { tickGame(1); TackLoader.done(); });
       await page.click('#startButton');
+      await page.evaluate(() => { tickGame(1); TackLoader.done(); });
       return await page.evaluate(cadence => {
         const {scene, state} = SAILING_GAME;
         scene.update = () => {};
@@ -501,6 +508,7 @@ test('the frame limit holds, the meter is optional, and Auto starts where it end
   expect(await page.evaluate(() => SAILING_GAME.performanceBudget)).toMatchObject({ tier: 'low', cpuDetail: 1 });
   await expect(page.locator('#performanceMeter')).toBeHidden();
   await page.click('#startButton');
+  await page.waitForFunction(() => SAILING_GAME.state.time > 0);
   const pictures = limit => page.evaluate(async limit => {
     const choose = (id, value) => { const field = document.getElementById(id); field.value = value; field.dispatchEvent(new Event('change', { bubbles: true })); };
     choose('fpsLimit', limit); choose('meterSetting', limit === '30' ? 'on' : 'off');

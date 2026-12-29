@@ -151,7 +151,7 @@ const lifted=(s,c,p)=>p.kind==='rudder'?{...p,...hub(c.propulsion,p,s.motor?.tri
 // The boats with a motor. Each has two settings of the player's own: how strong
 // her engines are and how hard she steers, times her standard. Kept by the page,
 // never sent to others. 1 is the boat as she is.
-const TUNABLE=['rib','gummi','mahogni','speedboat','minijet','jetski','yacht','dinghy','ferry'];
+const TUNABLE=['rib','gummi','mahogni','speedboat','minijet','jetski','yacht','dinghy','ferry','faaborg3'];
 const tuning={},tuned=(c,key)=>clamp(tuning[c.id]?.[key]??1,.5,key==='power'?5:2);
 const pullOf=c=>(c.handling?.power??1)*tuned(c,'power');
 // A bigger engine is matched to its propeller: with k times the power the
