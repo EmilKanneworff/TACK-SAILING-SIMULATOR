@@ -2695,7 +2695,7 @@ function helmFlight(s,c){
  return c.kind==='foiler'?(1-smooth(.015,.30,s.foiling?.hullWetFraction??1))*smooth(-.05,.22,s.foiling?.clearance??-.2):0;
 }
 // How far the blade can be laid over at this speed.
-function helmTravel(c,{steer,digital,easy,flight,speed,forward,heldSeconds,motor}){
+function helmTravel(c,{steer,digital,easy,flight,speed,forward,heldSeconds,motor,engine}){
  // A hand on a wheel or bars goes by the speed of the boat, not of the race.
  if(c.hand&&steer)return root.SailingPowerboat.travel(c,forward,motor);
  const waterborneMax=c.waterborneRudderMax??c.rudderMax;
@@ -2714,14 +2714,17 @@ function helmTravel(c,{steer,digital,easy,flight,speed,forward,heldSeconds,motor
  // In Hard, use the hull's way through the mean current for the progressive
  // helm travel. Water at an individual blade can change its force abruptly
  // without taking the selected travel away during a turn or wave passage.
- return travel*(c.helmMinimumFraction+(1-c.helmMinimumFraction)/(1+(forward/c.helmSpeedReference)**2));
+ const given=travel*(c.helmMinimumFraction+(1-c.helmMinimumFraction)/(1+(forward/c.helmSpeedReference)**2));
+ // In the harbour, under engine, the wheel goes all the way to its stops.
+ if(!engine||!c.harbourRudderMax)return given;
+ return given+(c.harbourRudderMax-given)*(1-smooth(1.5,3,Math.abs(forward)));
 }
 // The blade angle an analogue order between 0 and 1 gives her now.
 function helmAngle(s,steer,env){
  const c=configFor(s),flight=helmFlight(s,c),flow=waterVelocity(s),easy=env.difficulty==='easy';
  const forward=(easy&&!c.hand?s.steering?.localForward:s.steering?.meanForward)??0;
  return Math.min(1,Math.pow(steer,1.25-.37*flight)*clamp(env.controlSensitivity??1,.35,1.8))*
-  helmTravel(c,{steer,digital:false,easy,flight,speed:Math.hypot(s.vx-flow.x,s.vy-flow.y),forward,heldSeconds:0,motor:s.motor});
+  helmTravel(c,{steer,digital:false,easy,flight,speed:Math.hypot(s.vx-flow.x,s.vy-flow.y),forward,heldSeconds:0,motor:s.motor,engine:s.gear?.engine});
 }
 const helmLimit=(s,env)=>helmAngle(s,1,env);
 // The order that holds a chosen blade angle, whatever her speed is.
@@ -2774,7 +2777,7 @@ function updateHelm(s,controls,inputEnv,dt){
  const asked=digital?steer*progressive:sign*Math.pow(Math.abs(steer),1.25-.37*flight);
  const steady=steadyHelm(s,steer,meanForward,env,dt),demand=sign?asked:steady;
  const easy=(controls.difficulty??env.difficulty)==='easy',speed=Math.hypot(s.vx-flow.x,s.vy-flow.y);
- const available=helmTravel(c,{steer,digital,easy,flight,speed,forward:easy&&!c.hand?u:meanForward,heldSeconds:s.helmHoldSeconds,motor:s.motor});
+ const available=helmTravel(c,{steer,digital,easy,flight,speed,forward:easy&&!c.hand?u:meanForward,heldSeconds:s.helmHoldSeconds,motor:s.motor,engine:s.gear?.engine});
  s.helmTarget=clamp(demand*(sign?sensitivity:1),-1,1)*available*s.helmFlowSign;
  s.helmMaximum=available;s.helmDigital=digital;
  s.rudder=move(s.rudder,s.helmTarget,(sign||steady?c.rudderRate:c.rudderCenterRate)*rate*dt);
