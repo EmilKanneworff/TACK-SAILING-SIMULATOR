@@ -1638,6 +1638,7 @@ if(typeof module!=='undefined'&&module.exports)module.exports=SailingMap;
 <script src="assets/short-sea.js"></script>
 <script src="assets/breaking-foam.js"></script>
 <script src="assets/hull-water.js"></script>
+<script src="assets/float-line.js"></script>
 <script src="assets/prop-race.js"></script>
 <script src="assets/foam-map.js"></script>
 <script src="assets/crest-spray.js"></script>
@@ -6396,6 +6397,8 @@ class SailingScene {
     // picture drawn in between asks the dead card for its shaders, and three.js
     // stumbles on the empty answer. The card itself knows at once.
     if(this.renderer.getContext().isContextLost())return;
+    // She is drawn down to her painted waterline (float-line.js).
+    s=global.TackFloatLine.shown(this.P,s);
     this.setGraphicsProfile(options.quality||'high',options.renderScale);
     const modelChanged=(s.boatId||'laser')!==this.boatId;if(modelChanged)this.buildBoat(s.boatId||'laser');
     dt=clamp(dt||1/60,0,.1);env={...env,waveCurrent:s.seaState??env.waveCurrent??env.waves,waveCurrentRate:s.seaStateRate||0,waveProfile:s.waveProfile};const reset=modelChanged||this.lastTime<0||s.time<this.lastTime-.02||Math.hypot((this.lastX??s.x)-s.x,(this.lastY??s.y)-s.y)>80;
