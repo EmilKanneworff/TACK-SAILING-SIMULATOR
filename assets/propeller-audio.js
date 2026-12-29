@@ -31,10 +31,12 @@ const KINDS={
  speedboat:{gear:1.50,push:4500,rush:.58,low:[240,1400],gurgle:.42,chop:.85,spit:0,splash:.9,clunk:['stern',1.6,1],deep:1,back:.9,calm:1},
  minijet:{gear:1,push:2500,rush:.48,low:[340,1400],gurgle:.40,chop:.5,spit:.03,splash:.45,calm:1},
  ferry:{gear:4.96,push:15900,rush:.95,low:[120,620],gurgle:0,chop:1,spit:0,splash:1.6,clunk:['deep',1.7,.72],back:.8},
- sail:{gear:2.55,push:3200,rush:.30,low:[170,900],gurgle:.60,chop:.6,spit:.34,splash:.8,clunk:['deep',1.7,1.3],back:.7,slosh:.8}
+ sail:{gear:2.55,push:3200,rush:.30,low:[170,900],gurgle:.60,chop:.6,spit:.34,splash:.8,clunk:['deep',3.2,1.3],back:.7,slosh:.8}
 };
-// The gear clunk is cut from real recordings (docs/LYDKILDER.md): a creak, a
-// push, a deep thud and a bang, and then the big dull blow of the gear sitting. The one worked out above is heard only until the
+// The gear clunk is cut from real recordings (docs/LYDKILDER.md), in two layers:
+// the lever at the helm, close and bright, and after it the box down below: a
+// creak, a push, a deep thud, a bang, the big dull blow and last the gears
+// sitting down with a dull clang of iron. The one worked out above is heard only until the
 // file is there.
 const CLUNK='gearklonk';
 const LOOPS=['bobler','skruevand'],DROPS=['plask-1','plask-2'];
@@ -108,7 +110,7 @@ class PropVoice{
   const c=this.look.clunk;if(!c||was===null||was===now||rpm<300||!(volume>0))return;
   const source=this.ctx.createBufferSource(),level=this.ctx.createGain();const real=Bank.get(CLUNK);source.buffer=real?real.buffer:clunk(this.ctx,c[0],now>0?'ahead':now<0?'astern':'out');source.playbackRate.value=(real?Math.sqrt(c[2]):c[2])*mix(.95,1.05,this.chance());
   // The faster she idles, the harder the dogs meet.
-  level.gain.value=(real?1.5:1)*c[1]*volume*(now?1:.55)*mix(.85,1.4,smooth(600,1800,rpm))*mix(.92,1.08,this.chance());source.connect(level);level.connect(this.box);source.onended=()=>level.disconnect();source.start(t+.001+.055*this.seat);
+  level.gain.value=(real?1.6:1)*c[1]*volume*(now?1:.55)*mix(.85,1.4,smooth(600,1800,rpm))*mix(.92,1.08,this.chance());source.connect(level);level.connect(this.box);source.onended=()=>level.disconnect();source.start(t+.001+.055*this.seat);
  }
  chance(){this.seed=(Math.imul(this.seed,1664525)+1013904223)|0;return (this.seed>>>0)/4294967295;}
  // rpm and full: the engine's revs now and at full speed. gear: 0 in neutral.
