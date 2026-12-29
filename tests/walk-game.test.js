@@ -16,7 +16,7 @@ test.afterAll(() => server?.kill());
 for (const boat of ['rib', 'dinghy']) test(boat + ': ashore, along the quay, back aboard and off again', async ({ page }) => {
   test.setTimeout(600000);
   const errors = [];
-  page.on('pageerror', e => errors.push(e.message));
+  page.on('pageerror', e => errors.push(e.stack || e.message));
   const quay = await moorInFaaborg(page, 'http://127.0.0.1:' + PORT, boat);
   const moored = await page.evaluate(() => ({ x: SAILING_GAME.state.x, y: SAILING_GAME.state.y }));
 
@@ -42,8 +42,13 @@ for (const boat of ['rib', 'dinghy']) test(boat + ': ashore, along the quay, bac
   const start = await place(page);
   // Walking is about 5 km/h.
   expect(await walkTo(page, quay.along(12))).toBeLessThan(1.6);
-  // Running is between 15 and 20 km/h.
-  expect(await walkTo(page, quay.along(32), 1.5, true)).toBeGreaterThan(4);
+  // Running forward is between 15 and 20 km/h. He is faced along the quay first.
+  const on = quay.along(32);
+  await page.evaluate(to => { const w = SAILING_GAME.walker; w.turn = w.face = Math.atan2(to.y - w.at.y, to.x - w.at.x); }, on);
+  await page.keyboard.down('ShiftLeft'); await page.keyboard.down('KeyW');
+  await page.waitForFunction(() => SAILING_GAME.walker.pace > 4.5 && SAILING_GAME.walker.pace < 5.6, null, { timeout: 30000 });
+  await page.keyboard.up('KeyW'); await page.keyboard.up('ShiftLeft');
+  await walkTo(page, on, 1.5, true);
   const far = await place(page);
   expect(Math.hypot(far.x - start.x, far.y - start.y)).toBeGreaterThan(28);
   // Too far to get aboard, and the keys of the boat do nothing.

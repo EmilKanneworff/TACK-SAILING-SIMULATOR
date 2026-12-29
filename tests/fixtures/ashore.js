@@ -60,6 +60,8 @@ async function walkTo(page, to, near = .9, run = false) {
     if (Math.cos(off) > .38) keys.push('KeyW'); else if (Math.cos(off) < -.38) keys.push('KeyS');
     if (Math.sin(off) > .38) keys.push('KeyA'); else if (Math.sin(off) < -.38) keys.push('KeyD');
     for (const key of keys) await page.keyboard.down(key);
+    // Under a loaded machine few pictures are drawn a second: give him the time to get going.
+    if (run && far > 6) await page.waitForFunction(() => SAILING_GAME.walker.pace > 4.1, null, { timeout: 5000 }).catch(() => {});
     await page.waitForTimeout(Math.min(far / (run ? 5 : 1.4), run ? 1.2 : .7) * 1000);
     fastest = Math.max(fastest, await page.evaluate(() => SAILING_GAME.walker.pace));
     for (const key of keys) await page.keyboard.up(key);
