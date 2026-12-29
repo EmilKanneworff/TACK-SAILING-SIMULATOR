@@ -12,6 +12,7 @@
     boat:'M0-44C13-26 16-8 15 14L11 38H-11L-15 14C-16-8-13-26 0-44Z',
     cat:'M-21-42C-16-30-15-8-16 36H-26C-27-8-26-30-21-42ZM21-42C26-30 27-8 26 36H16C15-8 16-30 21-42ZM-16-14H16V-9H-16ZM-16 22H16V27H-16Z',
     ferry:'M-9-44H9C15-38 17-28 17-14V32C17 36 14 38 11 38H-11C-14 38-17 36-17 32V-14C-17-28-15-38-9-44ZM-10 4H10V28H-10Z',
+    faaborg3:'M-6-46H6L13-30L16-14V40H-16V-14L-13-30ZM-10-12H10V14H-10Z',
     rib:'M0-46C9-42 14-30 14-16V34C14 38 7 38 7 34H-7C-7 38-14 38-14 34V-16C-14-30-9-42 0-46ZM0-36C6-32 8-24 8-14V30H-8V-14C-8-24-6-32 0-36Z',
     gummi:'M0-44C9-36 15-24 15-10V34C15 38 9 38 9 34V-8C9-18 5-28 0-33C-5-28-9-18-9-8V34C-9 38-15 38-15 34V-10C-15-24-9-36 0-44Z',
     speedboat:'M0-46C9-37 14-26 15-10C15 8 14 24 11 38Q0 41-11 38C-14 24-15 8-15-10C-14-26-9-37 0-46ZM-10-14Q0-20 10-14V8H-10ZM-9 13H9V32H-9ZM0 13V32',
@@ -34,7 +35,7 @@
     <path class="hv-push"/><path class="hv-bow"/></svg>`;
   // Heeled further than this she sails better with a looser sheet, whatever the
   // sails alone would like. The foilers balance their heel in the air.
-  const UPRIGHT={laser:20/DEG,optimist:20/DEG,dinghy:28/DEG,yacht:28/DEG,skiff:9/DEG,'29er':9/DEG};
+  const UPRIGHT={laser:20/DEG,optimist:20/DEG,dinghy:28/DEG,yacht:28/DEG,folkboat:28/DEG,skiff:9/DEG,'29er':9/DEG};
 
   class HelmView{
     constructor(P,setText){

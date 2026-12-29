@@ -14,7 +14,7 @@ test('the sail menu strikes and sets the main and jib in the running game', asyn
   await page.waitForFunction(() => SAILING_GAME.state.time > .3);
   const full = await page.evaluate(() => SAILING_GAME.state.sail.main.area);
   await openSails(page);
-  await page.keyboard.press('Digit5');
+  await page.keyboard.press('Digit4');
   await sailDial(page, 'jib').click();
   for (const type of ['main', 'jib']) await expect(sailDial(page, type)).toHaveAttribute('aria-pressed','false');
   await page.waitForFunction(() => SAILING_GAME.state.sailSet?.main === 0 && SAILING_GAME.state.sailSet.jib === 0);

@@ -229,3 +229,10 @@ test('she rides over the waves, and does not run her bow into them', () => {
   assert.ok(under / steps < .01, 'the hood is under water ' + (under / steps * 100).toFixed(1) + ' % of the time');
   assert.ok(deepest < .25, 'and never deep: ' + deepest.toFixed(2) + ' m'); assert.equal(over, 0, 'she stays upright');
 });
+
+test('1, 2 and 3 move the rider along the seat, and she trims with it', () => {
+  const at = stance => drive(jet(), 10, { throttle: 0, stance });
+  const fore = at(1), middle = at(0), aft = at(-1);
+  between(fore.motor.rider.x - aft.motor.rider.x, .3, .4, 'the way the rider has moved');
+  assert.ok(fore.pitch < middle.pitch && middle.pitch < aft.pitch, `pitch ${[fore.pitch, middle.pitch, aft.pitch].map(p => (p / D).toFixed(2))}`);
+});

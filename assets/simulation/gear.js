@@ -21,10 +21,12 @@ const GEAR={
  // The Optimist's rudder is a fixed blade; her daggerboard is pulled up by hand.
  optimist:['board','anchor','release','vang','berth'],
  dinghy:['anchor','release','heaveTo','vang','traveller','engine','furl','berth','fenders'],
+ folkboat:['anchor','release','heaveTo','vang','traveller','mooring','berth','fenders'],
  yacht:['anchor','release','heaveTo','vang','traveller','preventer','pilot','mooring','engine','furl','berth','fenders'],
  ac75:['anchor','release','berth'],
  ac72:['anchor','release','berth'],
  ferry:['anchor','pilot','berth','fenders'],
+ faaborg3:['anchor','pilot','berth','fenders'],
  rib:['anchor','berth','tube'],
  jetski:['anchor','berth','tube'],
  mahogni:['anchor','berth','fenders','tube'],
@@ -47,10 +49,12 @@ const ANCHOR={
  optimist:{mass:1.5,chain:1,rope:20,chainMass:.4,EA:9e3,pull:150,maxDepth:10},
  // Her line goes to a cockpit winch. Two hands alone lose to a fresh wind.
  dinghy:{mass:10,chain:6,rope:85,chainMass:1.4,EA:6e4,pull:1200,maxDepth:26},
+ folkboat:{mass:12,chain:6,rope:25,chainMass:1,EA:5e4,pull:500,maxDepth:16},
  yacht:{mass:20,chain:60,rope:70,chainMass:2.3,EA:1.5e5,pull:5000,maxDepth:32},
  ac75:{mass:35,chain:20,rope:100,chainMass:2.3,EA:1.8e5,pull:4000,maxDepth:30},
  ac72:{mass:45,chain:20,rope:100,chainMass:2.3,EA:1.8e5,pull:4000,maxDepth:30},
  ferry:{mass:70,chain:110,rope:0,chainMass:4,EA:1e7,pull:11000,maxDepth:30},
+  faaborg3:{mass:900,chain:200,rope:0,chainMass:25,EA:1.5e8,pull:90000,maxDepth:35},
   // A small electric windlass under the bow hatch.
   rib:{mass:12,chain:6,rope:60,chainMass:1.6,EA:7e4,pull:1200,maxDepth:22},
   // A small folding anchor from the locker in the bow, hauled by hand.
@@ -68,11 +72,12 @@ const ANCHOR={
   // A forged iron anchor on a walrus-hide rope, hauled in by many hands.
   longship:{mass:20,chain:3,rope:60,chainMass:1,EA:3e4,pull:2400,maxDepth:24}
 };
-// How fast the line runs, in m/s. By the owner's choice this is a game's pace:
+// How fast the line runs, in m/s. It runs out as fast as the anchor falls, so
+// that there is time to say stop. By the owner's choice hauling is a game's pace:
 // a yacht's windlass really makes .3 to .5 m/s, so hauling is seven to ten
 // times too quick. The pull is not, so the boat's weight on the line still slows it.
 // The fall is close to the real one for an anchor with its chain.
-const LINE_SPEED={fall:2.4,pay:3.2,haul:3.4,start:2.5};
+const LINE_SPEED={fall:2.4,pay:2.4,haul:3.4,start:2.5};
 // Holding power as a multiple of the anchor's weight, on a level pull, and how
 // deep the flukes can dig.
 const BOTTOM={
@@ -80,7 +85,7 @@ const BOTTOM={
  weed:{name:'ålegræs',hold:10,dig:.55},stone:{name:'sten',hold:14,dig:.5}
 };
 // Mooring lines: stiffness EA and the pull of the crew that takes them in.
-const LINE={laser:[1.5e4,120],optimist:[9e3,80],dinghy:[6e4,450],yacht:[1.2e5,900],ac75:[1.6e5,1800],ac72:[1.6e5,1800],ferry:[2.4e5,1600],rib:[5e4,500],jetski:[9e3,180],mahogni:[6e4,600],gummi:[9e3,180],skiff:[1.5e4,150],'29er':[1.2e4,130],minijet:[9e3,160],speedboat:[4e4,420]};
+const LINE={laser:[1.5e4,120],optimist:[9e3,80],dinghy:[6e4,450],yacht:[1.2e5,900],folkboat:[5e4,400],ac75:[1.6e5,1800],ac72:[1.6e5,1800],ferry:[2.4e5,1600],faaborg3:[3e6,16000],rib:[5e4,500],jetski:[9e3,180],mahogni:[6e4,600],gummi:[9e3,180],skiff:[1.5e4,150],'29er':[1.2e4,130],minijet:[9e3,160],speedboat:[4e4,420]};
 // Weight of a mooring line per metre, for each newton of its stiffness EA: a
 // 14 mm polyester rope of 1.2e5 N weighs some .15 kg a metre. An estimate.
 const LINE_WEIGHT=1.2e-5;
@@ -90,8 +95,10 @@ const LINE_WEIGHT=1.2e-5;
 // one fender for every ten feet.
 const FENDER={
  dinghy:{across:.20,length:.58,at:[-.32,-.13,.05,.21]},
+ folkboat:{across:.16,length:.50,at:[-.30,-.08,.14]},
  yacht:{across:.25,length:.76,at:[-.32,-.13,.05,.21]},
  ferry:{across:.35,length:1,at:[-.36,-.14,.08,.27]},
+ faaborg3:{across:.6,length:1.8,at:[-.34,-.12,.12,.28]},
  mahogni:{across:.20,length:.56,at:[-.30,-.07,.14]}
 };
 // How far she can stir from the quay before her lines hold, as a share of her
@@ -113,7 +120,7 @@ const DIESEL={wake:.08,idle:.28,spoolSeconds:2.2,reverseSeconds:1.3,clutchSecond
 // The Racer is too shallow forward for a tunnel. Hers is small and folds down
 // below the hull while the engine runs, and leaves no drag when she sails.
 const ENGINE={
- yacht:{...DIESEL,revs:19.6,diameter:.46,kt0:.300,kt1:.360,astern:.45,idleDrag:7,sternDrag:110,walkAstern:.045,walkAhead:.008,position:{x:-2.3,y:-1.02,z:0},maxRpm:3000,
+ yacht:{...DIESEL,revs:19.6,diameter:.46,kt0:.300,kt1:.360,astern:.45,idleDrag:7,sternDrag:110,walkAstern:.045,walkAhead:.008,position:{x:-2.3,y:-1.02,z:0},maxRpm:3000,rudderRace:1.6,
   bow:{thrust:880,diameter:.185,position:{x:4.7,y:-.30,z:0}}},
  dinghy:{...DIESEL,revs:20,diameter:.38,kt0:.225,kt1:.300,astern:.45,spoolSeconds:1.6,idleDrag:3,sternDrag:80,walkAstern:.035,walkAhead:.006,position:{x:-1.75,y:-.80,z:0},maxRpm:3200,
   bow:{thrust:390,diameter:.14,folds:true,position:{x:3.35,y:-.42,z:0}}}
@@ -183,7 +190,7 @@ const overGround=s=>Math.hypot(s.vx,s.vy);
 const bowPoint=c=>({x:c.stemHead?.x??c.hullSections.at(-1)[0],y:c.stemHead?.y??c.deckY+.05,z:0});
 const depthAt=(s,c)=>{const p=root.SailPhysics.bodyPoint(s,bowPoint(c));return -bedAt(p.x,p.y);};
 // Main sheet and how far the jib is hauled to windward, in degrees.
-const HOVE={dinghy:{sheet:.55,jib:58},yacht:{sheet:.42,jib:62}};
+const HOVE={dinghy:{sheet:.55,jib:58},folkboat:{sheet:.48,jib:60},yacht:{sheet:.42,jib:62}};
 const no=reason=>({ok:false,reason}),yes=()=>({ok:true,reason:''});
 const deadWind=s=>!((s.wind?.tws??0)>1.5);
 function available(s,env,name){
@@ -897,7 +904,7 @@ function fendOff(a,ca,b,cb,dt){
 // the dinghies takes least, and the ferry's strake is made for it. These are
 // estimates. Drop tests on thin glass laminate mark it from some ten joules,
 // with a much smaller thing than a quay. The RIB has none: her tubes give.
-const MARK={laser:40,skiff:40,'29er':35,dinghy:60,yacht:90,ac75:60,ac72:60,ferry:1500,mahogni:60,jetski:45,gummi:40,windsurfer:25,longship:250,minijet:35,optimist:30,speedboat:55},MOST_MARKS=10,APART=.6;
+const MARK={laser:40,skiff:40,'29er':35,dinghy:60,yacht:90,folkboat:55,ac75:60,ac72:60,ferry:1500,faaborg3:3500,mahogni:60,jetski:45,gummi:40,windsurfer:25,longship:250,minijet:35,optimist:30,speedboat:55},MOST_MARKS=10,APART=.6;
 // Writes down that she touched something. `hit` tells what, where along the
 // hull, how fast it closed, the force and the work done on the hull itself.
 // It costs nothing until she touches, and it stays with the boat.
@@ -951,7 +958,7 @@ function load(s,c,a,env,dt,other){
  if(has(c,'tube')&&(g.ask?.tube||g.tube))root.SailingTube?.step(s,c,g,g.ask||{},a,dt,pull,env);
  if(g.engine){
   const e=g.engine,p=ENGINE[c.id],u=(s.vx-(s.waterX||0))*a.fx+(s.vy-(s.waterY||0))*a.fy;
-  const screw=root.SailingFerry.propeller(p,c.waterDensity,e.shaft,u);
+  const screw=root.SailingFerry.propeller(p,c.waterDensity,e.shaft*(root.SailingPowerboat?.revsOf(c)??1),u);
   // Ventilated or out of the water it only spins.
   const depth=P.waterContact(s,p.position,env).depth,wet=smooth(.02,.3,depth),J=root.SailingPowerboat;
   if(J){
@@ -975,7 +982,11 @@ function load(s,c,a,env,dt,other){
  }
  return out;
 }
-const race=s=>s.gear?.engine?.wash||0;
+// How much of the race the rudder meets. The panel and the foam keep the wash
+// itself, so this is the blade's share alone. The cruiser's deep spade stands
+// in the whole jet: about half its speed reaches the blade, so a short burst
+// with the wheel over throws her stern before she gathers way.
+const race=s=>(s.gear?.engine?.wash||0)*(ENGINE[s.boatId]?.rudderRace??1);
 
 // ---- Reading --------------------------------------------------------------
 function anchorLine(s,c,a){
@@ -1000,21 +1011,24 @@ function anchorLine(s,c,a){
 // this is what they look like: made up with a little slack for the load she has
 // on board, they lift as she drifts off and hang as she comes back.
 function sternLines(s,c,id){
- const b=root.SailingFerry.berths().find(b=>b.id===id);if(!b)return [];
+ const b=root.SailingFerry.berths(c.id).find(b=>b.id===id);if(!b)return [];
  const lying={...s,x:b.x,y:b.y,theta:b.heading},lines=[];
- for(const q of world()?.mooringsNear?.(b.x,b.y)||[])if(q.ferry&&Math.hypot(q.x-b.x,q.y-b.y)<c.length){
-  const from={...c.mooringPost,z:q.ferry*c.mooringPost.z};
+ for(const q of world()?.mooringsNear?.(b.x,b.y)||[]){
+  const side=(c.carFerry&&q.carFerry)||q.ferry;if(!side||Math.hypot(q.x-b.x,q.y-b.y)>=c.length)continue;
+  const from={...c.mooringPost,z:side*c.mooringPost.z};
   lines.push({from,to:{x:q.x,y:q.y,height:q.height},tension:0,sag:lineSag(c,gapTo(lying,from,q)+.05,gapTo(s,from,q))});
  }
  return lines;
 }
 function read(s,env){
- const c=config(s),g=s.gear||{},a=g.anchor,near=has(c,'mooring')?nearestBuoy(s,c):null;
+ const P=root.SailPhysics,c=config(s),g=s.gear||{},a=g.anchor,near=has(c,'mooring')?nearestBuoy(s,c):null;
  const m=g.mooring,b=g.berth,moored=s.motor?.moored,dock=b||!has(c,'berth')?null:nearestDock(s,c);
  const kind=a&&a.fall==null?BOTTOM[a.bottom]:null,p=g.pilot,e=g.engine;
  return {
   board:g.board??1,rudderDown:g.rudderDown??1,
-  anchor:a?{phase:a.phase,stage:anchorStage(a),tight:a.fall==null?a.tight??0:1,run:a.run??0,uplift:a.uplift??0,x:a.x,y:a.y,depth:-a.bed,rode:a.rode,wanted:a.wanted??0,holding:a.phase==='down'&&!a.dragging&&!(a.speed>.02),
+  anchor:a?{phase:a.phase,stage:anchorStage(a),tight:a.fall==null?a.tight??0:1,run:a.run??0,uplift:a.uplift??0,x:a.x,y:a.y,depth:-a.bed,rode:a.rode,wanted:a.wanted??0,
+   // Rode to the depth counted from the bow roller, as a sailor reckons it.
+   scope:a.fall==null?a.rode/Math.max(.2,P.bodyPoint(s,bowPoint(c)).z-a.bed):0,holding:a.phase==='down'&&!a.dragging&&!(a.speed>.02),
    dragging:a.dragging,load:a.load,capacity:a.capacity,bottom:a.bottom,bottomName:kind?.name??'',set:a.set,line:anchorLine(s,c,a)}
    :{phase:'stowed',stage:'stowed',tight:0,run:0,uplift:0,x:s.x,y:s.y,depth:s.ground?.depth??-bedAt(s.x,s.y),rode:0,wanted:0,holding:false,dragging:false,load:0,capacity:0,bottom:'',bottomName:'',set:0,line:[]},
   release:!!g.ask?.release&&has(c,'release'),balance:g.ask?.balance===true,

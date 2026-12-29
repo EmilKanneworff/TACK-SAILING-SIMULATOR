@@ -1,4 +1,5 @@
-export type BoatId = 'laser' | 'dinghy' | 'yacht' | 'ac75' | 'ac72' | 'ferry' | 'rib' | 'jetski' | 'mahogni' | 'windsurfer' | 'skiff' | '29er' | 'longship' | 'gummi' | 'minijet' | 'optimist' | 'speedboat';
+// Any id in SailingBoats.ALL; the list itself lives in boats.js.
+export type BoatId = string;
 export type Difficulty = 'easy' | 'hard';
 export type CrewPose = 1 | 2 | 3;
 

@@ -61,7 +61,20 @@ class SailView{
  read(s,env,dt,still){
   const seen=K.seen(s)||this.follow(s,env,dt,still);this.take(seen.net,seen.net.part??seen.part);
   if(this.front)this.front.take(seen.net.jib,seen.net.jib.part??seen.part);
+  if(this.scene.model.drawnRig){this.raise();this.front?.raise();}
   if(this.scene.model.drawnCloth){this.lay(s,env);this.front?.lay(s,env);}
+ }
+ // A rig that is drawn taller than the physics has it: every row is moved up in
+ // proportion, and narrowed a little towards the head.
+ raise(){
+  const m=this.scene.model,R=m.drawnRig,jib=this.cut.y!==m.boomY;
+  const foot=jib?m.jibTackY:m.boomY,luff=jib?m.jibHeadY-m.jibTackY:m.sailLuff,k=((jib?R.jibHeadY:foot+R.sailLuff)-foot)/luff,slim=jib?R.jibSlim:R.slim;
+  const {x,y,z}=this;
+  for(let n=0;n<NODES;n++){
+   const v=(y[n]-foot)/luff;if(v<=0)continue;
+   const l=n===HEAD?n:n-n%WIDE,w=1-slim*Math.min(1,v);
+   x[n]=x[l]+(x[n]-x[l])*w;z[n]=z[l]+(z[n]-z[l])*w;y[n]=foot+v*luff*k;
+  }
  }
  // Over on her side, cloth that would be under the water lies on it instead, as far
  // from the foot of the sail as it was, so that the head does not go down with the
@@ -198,7 +211,7 @@ class SailView{
  }
  // The mast leans and bends from the gooseneck up, in the shape of its own tubes.
  mastAt(y,to=this.scene.V(0,0,0)){
-  const m=this.scene.model,v=(y-m.boomY)/m.sailLuff,k=this.cut.psi(Math.max(0,v));
+  const m=this.scene.model,v=(y-m.boomY)/(m.drawnRig?.sailLuff??m.sailLuff),k=this.cut.psi(Math.max(0,v));
   return to.set(m.mastX-this.lean*Math.max(0,v)-this.aft*k,y,this.out*k);
  }
  // A place on the boom, `along` metres from the gooseneck.
@@ -236,7 +249,7 @@ class SailView{
  stayAt(v,to=this.scene.V(0,0,0)){
   const {front}=this,m=this.scene.model;
   if(!front.net.away&&front.net.net.tall===1)return front.at(0,v,to);
-  const top=this.mastAt(m.jibHeadY),x=top.x+m.jibHeadX-m.mastX,low=front.cut.y;
+  const top=this.mastAt(m.drawnRig?.jibHeadY??m.jibHeadY),x=top.x+m.jibHeadX-m.mastX,low=front.cut.y;
   return to.set(m.jibTackX+(x-m.jibTackX)*v,low+(top.y-low)*v,top.z*v);
  }
  // The two sheets of the jib: from the clew to the car they run through, and on to

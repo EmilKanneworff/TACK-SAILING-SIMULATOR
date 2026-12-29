@@ -56,6 +56,10 @@ FRI_VIND_TEST_FRONTEND=dist npm run test:physical-fleet
 npm run test:six-rigs               # seks klienter med blandede rigs
 ```
 
+`npm test` og `npm run test:browser` finder selv testfilerne i `tests/` (`scripts/run-tests.cjs`). En ny test skal ikke skrives ind i `package.json`. Lange browserkørsler med deres eget script står i `BROWSER_APART`. `node scripts/run-tests.cjs node --list` viser listen.
+
+Før en landing kører man kun ændringens egne tests og `node --test tests/all-boats-finite.test.js` (ca. 18 s), som sejler alle både og fejler ved ugyldige tal og nedbrud. Den fulde pakke (`npm test`, `npm run test:browser` og `node scripts/run-tests.cjs long`) kører bagefter i skyen ved hver ændring på main (`.github/workflows/full-tests.yml`).
+
 Browserprøverne bruger Playwright og Chrome. Standardkørslen bruger én testarbejder, så lokale flerklientprøver ikke konkurrerer om maskinen. Angiv `CHROME_PATH` for en anden Chrome-installation. Optagelser i afleveringen kan genskabes med `node scripts/review-manoeuvres.cjs` og kræver også ffmpeg.
 
 ## Simulation og live-tjeneste
@@ -187,7 +191,9 @@ Modellen bruger samme lokale vindfelt i pust og på vandet, men er ikke en målt
 
 ## Bådene og spileren
 
-Sejlbådene er Laserjolle (4,23 m), Skiff 49 (4,99 m), Racer 32 (9,75 m), Turbåd 43 (13,1 m), foilmonohull og foilkatamaran. De gamle interne identiteter `dinghy` og `yacht` er bevaret i live-protokollen af hensyn til kompatibilitet. Racer 32 er en fiktiv 9,75 m kølbåd. Sejlklar masse er 2.034 kg inklusive 760 kg ballast og fire besætningsmedlemmer på hver 80 kg. Position 3 flytter besætningen ud i trapez. Deres led og masse indgår i tyngdepunkt og inerti. Turbådens model vejer 9.600 kg inklusive fire besætningsmedlemmer på tilsammen 300 kg og har separat ballast og inerti. Besætningens fire positioner indgår i tyngdepunktet og følger den samme animation hos alle spillere. Billederne `assets/model-*.webp` er optaget fra spillets egne 3D-modeller.
+Sejlbådene er Laserjolle (4,23 m), Skiff 49 (4,99 m), Nordisk Folkebåd (7,68 m), Racer 32 (9,75 m), Turbåd 43 (13,1 m), foilmonohull og foilkatamaran. De gamle interne identiteter `dinghy` og `yacht` er bevaret i live-protokollen af hensyn til kompatibilitet. Racer 32 er en fiktiv 9,75 m kølbåd. Sejlklar masse er 2.034 kg inklusive 760 kg ballast og fire besætningsmedlemmer på hver 80 kg. Position 3 flytter besætningen ud i trapez. Deres led og masse indgår i tyngdepunkt og inerti. Turbådens model vejer 9.600 kg inklusive fire besætningsmedlemmer på tilsammen 300 kg og har separat ballast og inerti. Besætningens fire positioner indgår i tyngdepunktet og følger den samme animation hos alle spillere. Billederne `assets/model-*.webp` er optaget fra spillets egne 3D-modeller.
+
+Folkebåden er 7,68 × 2,20 m, klinkbygget, vejer 1.930 kg med 1.000 kg jern i en lang køl og har 24 m² storsejl og fok uden spiler. Målene følger [klassereglerne](https://folkboats.com/wp-content/uploads/2025/03/NORDIC-FOLKBOAT-CLASS-RULES-2025-2028-incl-spinnaker.pdf); farten er sammenlignet med [klassens årbog](https://www.folkboats.com/yearbook2019/files/assets/basic-html/page28.html) og [Keel Index](https://keelindex.com/boat/nordic-folkboat). Hun har ingen motor i spillet.
 
 Turbåd 43 har tre ekstra forsejl. **Code 0** er et fladt sejl på 90 m² til skæring og halvvind i let vind. Den hvide **gennaker** på 130 m² har en rundere facon til slør. **Spiler** på 145 m² sættes med spilerbom til dybt slør og læns. Hvert sejl har sit eget arbejdsområde i den relative vind. Arealer og grænser er spilkalibrering. [UK Sailmakers om Code 0 og asymmetriske sejl](https://www.uksailmakers.com/2025/04/11/code-zero-reaching-spinnaker/) · [North Sails om gennaker og symmetrisk spiler](https://www.northsails.com/blogs/north-sails-blog/selecting-the-right-downwind-sails-for-your-multihull)
 
@@ -315,9 +321,9 @@ Pumpen kaster vandet bagud hurtigere, end det kommer ind, og trykket er forskell
 
 Fysikken ligger i `assets/simulation/jetski.js` og bruger samme V-bund som RIB'en i `assets/simulation/powerboat.js`. Modellen er `assets/jetski-model.js`.
 
-## Mahogni V8
+## Mahogni V12
 
-En lakeret mahognibåd på 8,45 x 2,60 m med to V8-motorer på 220 hk, aksler og ror. Mål, vægt og fart følger de italienske sportsbåde fra 1960'erne og 70'erne, som de står i salgsannoncer.
+En lakeret mahognibåd på 8,45 x 2,60 m med to V12-motorer på 220 hk, aksler og ror. Mål, vægt og fart følger de italienske sportsbåde fra 1960'erne og 70'erne, som de står i salgsannoncer.
 
 | | Mål | Spillet |
 | --- | --- | --- |

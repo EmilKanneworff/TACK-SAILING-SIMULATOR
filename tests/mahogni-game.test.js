@@ -1,5 +1,5 @@
-// Mahogni V8 in the game itself: the picker, her helm without trim, the turn on
-// the spot, her parts, the cameras, her fenders and the sound of two V8s.
+// Mahogni V12 in the game itself: the picker, her helm without trim, the turn on
+// the spot, her parts, the cameras, her fenders and the sound of two engines.
 const { test, expect } = require('@playwright/test');
 const { spawn } = require('node:child_process');
 test.use({ viewport: { width: 1280, height: 720 }, launchOptions: { executablePath: process.env.CHROME_PATH || '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', args: ['--enable-unsafe-swiftshader'] } });
@@ -29,11 +29,11 @@ const motor = page => page.evaluate(() => {
 });
 const wait = { timeout: 30000 };
 
-test('the picker shows Mahogni V8, and she has her own help and no trim', async ({ page }) => {
+test('the picker shows Mahogni V12, and she has her own help and no trim', async ({ page }) => {
   const errors = await aboard(page);
   await page.keyboard.press('KeyB');
   const card = page.locator('[data-boat="mahogni"]');
-  await expect(card).toContainText('Mahogni V8');
+  await expect(card).toContainText('Mahogni V12');
   await expect(card).toHaveAttribute('aria-pressed', 'true');
   expect(await card.locator('img').evaluate(img => img.decode().then(() => img.naturalWidth))).toBe(960);
   await page.click('[data-close="boatPicker"]');
@@ -92,7 +92,13 @@ test('her parts can be pressed, and her fenders go over the side', async ({ page
   await expect.poll(async () => (await motor(page)).bow, wait).toBe(1);
   await page.mouse.up();
   await page.keyboard.press('Escape');
-  await page.keyboard.press('Digit6');
+  // Fenders are in the harbour group; the pages are turned until they show.
+  await page.keyboard.press('KeyH');
+  for (let i = 0; i < 4; i++) {
+    const key = await page.evaluate(() => TackKeyGroups.now.current().keys.find(k => k[1] === 'Fendere')?.[0]);
+    if (key) { await page.keyboard.press('Digit' + key); break; }
+    await page.keyboard.press('KeyH');
+  }
   await expect.poll(() => page.evaluate(() => SAILING_GAME.state.gear?.fenders ?? 0), wait).toBeGreaterThan(.95);
   const hung = await page.evaluate(() => {
     const w = SAILING_GAME.scene, mesh = w.hull.getObjectByName('fenders'), box = new THREE.Box3(), m = new THREE.Matrix4(), out = [];
@@ -131,10 +137,10 @@ test('every camera keeps her in the picture at rest, at speed and in a turn', as
   expect(errors).toEqual([]);
 });
 
-test('she sounds like two V8s: deep at idle, brighter under load, and silent when off', async ({ page }) => {
+test('she sounds like two engines: deep at idle, brighter under load, and silent when off', async ({ page }) => {
   await aboard(page);
   const heard = await page.evaluate(async () => {
-    await TackEngineVoice.ready(new OfflineAudioContext(1, 1, 22050), 'v8');
+    await TackEngineVoice.ready(new OfflineAudioContext(1, 1, 22050), 'riva');
     const listen = async (rpm, load, volume) => {
       const rate = 22050, ctx = new OfflineAudioContext(1, rate * 2, rate), voice = TackOutboardAudio.create(ctx, ctx.destination);
       const state = t => ({ boatId: 'mahogni', time: t, vx: 0, vy: 0, motor: { engines: [0, 1].map(i => ({ rpm: rpm * (1 + i * .006), load, wet: 1, gear: 1 })), slam: 0, wetArea: 8, horn: 0 } });
@@ -149,37 +155,38 @@ test('she sounds like two V8s: deep at idle, brighter under load, and silent whe
   });
   expect(heard.idle.loud).toBeGreaterThan(.004);
   expect(heard.idle.deep).toBeGreaterThan(.75);
-  // The owner asked for old, big V8s that stay deep (26 December): she still
+  // The owner asked for old, big engines that stay deep (26 December): she still
   // brightens under load, but keeps much of her weight at full revs.
   expect(heard.full.deep).toBeLessThan(heard.idle.deep - .15);
   // Deeper again on 28 December: at full revs the weight is meant to be low.
   expect(heard.full.deep).toBeLessThan(.86);
   expect(heard.hard.loud).toBeGreaterThan(heard.easy.loud * 1.15);
   expect(heard.full.loud).toBeGreaterThan(heard.idle.loud * 1.3);
-  expect(heard.full.loud).toBeLessThan(.45);
+  // The owner asked her to roar and be louder at high revs (29 December).
+  expect(heard.full.loud).toBeLessThan(.7);
   expect(heard.off.loud).toBe(0);
 });
 
-test('her V8s fire at the revs on the panel, from the recordings and from the firings alike', async ({ page }) => {
+test('her engines fire at the revs on the panel, also in the voice worked out from the firings', async ({ page }) => {
   await aboard(page);
   const heard = await page.evaluate(async () => {
-    const V = TackEngineVoice, set = V.loopsOf(new OfflineAudioContext(1, 1, 22050), 'v8');
-    await set.recorded; const real = set.real, layers = set.layers;
-    // The strongest tone near the firing tone, revs / 15 for a four-stroke V8.
+    const V = TackEngineVoice, set = V.loopsOf(new OfflineAudioContext(1, 1, 22050), 'riva');
+    await set.recorded;
+    // There are no files for this voice: nothing of anybody else's is in it.
+    const real = set.real;
+    // The strongest tone near the firing tone: revs / 15 for the V8 at idle,
+    // revs / 10 for the V12 above it.
     const listen = async rpm => {
-      const rate = 22050, ctx = new OfflineAudioContext(1, rate * 4, rate), voice = new V.EngineVoice(ctx, ctx.destination, 'v8', 0);
+      const rate = 22050, ctx = new OfflineAudioContext(1, rate * 4, rate), voice = new V.EngineVoice(ctx, ctx.destination, 'riva', 0);
       for (let t = .01; t < 4; t += .1) ctx.suspend(t).then(() => { voice.update({ rpm, load: .5 }, t); ctx.resume(); });
-      const d = (await ctx.startRendering()).getChannelData(0).slice(rate), fire = rpm / 15; let best = 0, at = 0;
+      const d = (await ctx.startRendering()).getChannelData(0).slice(rate), fire = rpm / (rpm > 1500 ? 10 : 15); let best = 0, at = 0;
       for (let f = fire * .85; f < fire * 1.15; f += fire / 400) { let a = 0, b = 0; for (let i = 0; i < d.length; i++) { const q = 2 * Math.PI * f * i / rate, w = .5 - .5 * Math.cos(2 * Math.PI * i / d.length); a += w * d[i] * Math.cos(q); b += w * d[i] * Math.sin(q); } const p = Math.hypot(a, b); if (p > best) { best = p; at = f; } }
       return at / fire;
     };
-    const out = { real, recorded: [], made: [] };
-    for (const rpm of [650, 1250, 2400, 4800]) out.recorded.push(await listen(rpm));
-    // Without the files the same loops are made on the spot.
-    set.real = false; await set.make(); out.other = set.layers !== layers;
-    for (const rpm of [650, 2400, 4800]) out.made.push(await listen(rpm));
+    const out = { real, made: [] };
+    for (const rpm of [650, 1250, 2400, 4800]) out.made.push(await listen(rpm));
     return out;
   });
-  expect(heard.real).toBe(true); expect(heard.other).toBe(true);
-  for (const ratio of [...heard.recorded, ...heard.made]) expect(Math.abs(ratio - 1)).toBeLessThan(.006);
+  expect(heard.real).toBe(false);
+  for (const ratio of heard.made) expect(Math.abs(ratio - 1)).toBeLessThan(.006);
 });

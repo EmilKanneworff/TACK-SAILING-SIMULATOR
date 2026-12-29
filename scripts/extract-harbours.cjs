@@ -4,6 +4,7 @@
 // buildings, man_made, natural=coastline, highway, parking and ferry routes.
 // The fourth is the quarter-scale chart with seamarks and the small island
 // ports: git show 02b297b:assets/sea-chart.js > quarter-chart.js
+// Run extract-avernako.cjs afterwards: it redraws Avernakø Havn in the new chart.
 // Rewrites the shore inside the 1:1 zones of assets/archipelago.js and all
 // of assets/sea-chart.js. Running it twice gives the same files.
 const fs=require('node:fs'),path=require('node:path');
@@ -58,7 +59,7 @@ const PORTS=[
 // open aerial photographs calibrated against these footprints (about 1 m).
 const LOOKS={
  // Faaborg: sheds on the peninsula, dark timber houses, Det Hvide Pakhus.
- 287557308:[5,3.6,3],287557307:[5,3.2,1],376425860:[6,6.4,5],376425861:[6,6.4,5],376425859:[2,4,1],
+ 287557308:[5,3.6,3],287557307:[5,3.2,1],376425860:[6,6.4,5],376425861:[6,6.4,5],376425859:[2,4,5],
  376425862:[11,6,1],376425863:[11,6,1],376425858:[2,3.5,1],586255401:[2,3.4,1],379780897:[12,6.2,0],
  586253904:[2,2.6,2],586257241:[2,2.6,2],
  // Old seed store (Øhavsmuseet), smokehouse and the western yard.
@@ -333,6 +334,13 @@ for(const zone of zones){
 // The sailable ferry route between the two berths, in game metres.
 const ferry=byId(layers[0],25844837).geometry.map(metric).reverse();
 chart.ferryRoute=leg(ferry);
+// The berths of the car ferry to Lyø and Avernakø, from the ends of her routes
+// in OpenStreetMap (ways 36973884 and 141509969). In Faaborg it lies 200 m
+// south-east of the berth of the Bjørnø ferry.
+const CAR_BERTHS={'faaborg-havn':{x:104.79,y:-56.17,heading:-2.05,quayX:108,quayY:-50,quays:'faaborg-lyo'},
+ 'lyo-havn':{x:-1304.23,y:-1119.12,heading:2.3,quayX:-1299.6,quayY:-1124.3},
+ 'avernako-havn':{x:170.45,y:-1453.02,heading:1.65,quayX:171,quayY:-1460}};
+for(const [id,berth] of Object.entries(CAR_BERTHS))chart.ports.find(p=>p.id===id).carBerth=berth;
 // Marks and hazards added by extract-sea-marks.cjs stay.
 const current={};install(chartFile)(current);
 const known=new Set(chart.marks.map(m=>m[0]));
