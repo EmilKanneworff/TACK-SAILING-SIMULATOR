@@ -150,7 +150,7 @@ const lifted=(s,c,p)=>p.kind==='rudder'?{...p,...hub(c.propulsion,p,s.motor?.tri
 // her engines are and how hard she steers, times her standard. Kept by the page,
 // never sent to others. 1 is the boat as she is.
 const TUNABLE=['rib','gummi','mahogni','speedboat','minijet','jetski','yacht','dinghy','ferry'];
-const tuning={},tuned=(c,key)=>clamp(tuning[c.id]?.[key]??1,.5,2);
+const tuning={},tuned=(c,key)=>clamp(tuning[c.id]?.[key]??1,.5,key==='power'?5:2);
 const pullOf=c=>(c.handling?.power??1)*tuned(c,'power');
 // More steering counts in full up to half speed and not at all at top speed,
 // where more lock or a quicker wheel would throw her over.

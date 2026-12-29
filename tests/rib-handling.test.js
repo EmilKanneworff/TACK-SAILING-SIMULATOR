@@ -144,3 +144,12 @@ for (const id of sim.powerboat.TUNABLE) test(`${id}: the sliders change her pull
   assert.ok(run({ power: 1.5 }).straight > plain.straight, 'more pull, more way');
   assert.ok(run({ steer: .5 }).most < plain.most, 'less steering, less lock');
 });
+
+test('motor power goes to five times and steering to two', () => {
+  const P = sim.powerboat, c = sim.profiles.get('gummi');
+  P.tuning.gummi = { power: 9, steer: 9 };
+  try {
+    assert.equal(P.pullOf(c), 5);
+    assert.equal(P.steerFactor(c, 0), 2);
+  } finally { delete P.tuning.gummi; }
+});

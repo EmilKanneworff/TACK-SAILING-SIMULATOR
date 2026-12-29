@@ -4,13 +4,13 @@
  * nothing of this is sent. */
 (function(global){
 'use strict';
-const KEY='tack.handling.v2',NAMES={power:'Motorkraft',steer:'Styring'};
-const clean=x=>Number.isFinite(+x)?Math.max(.5,Math.min(2,+x)):1;
+const KEY='tack.handling.v2',NAMES={power:'Motorkraft',steer:'Styring'},MOST={power:5,steer:2};
+const clean=(x,key)=>Number.isFinite(+x)?Math.max(.5,Math.min(MOST[key],+x)):1;
 let saved={},box,inputs,shown,online;
 try{saved=JSON.parse(global.localStorage.getItem(KEY))||{};}catch{saved={};}
 const comma=x=>x.toFixed(2).replace('.',',');
 function show(id){
-  for(const key in NAMES){const value=clean(saved[id]?.[key]??1);inputs[key].input.value=value;inputs[key].text.textContent=comma(value);inputs[key].input.disabled=online;}
+  for(const key in NAMES){const value=clean(saved[id]?.[key]??1,key);inputs[key].input.value=value;inputs[key].text.textContent=comma(value);inputs[key].input.disabled=online;}
 }
 function apply(id){const tuning=global.SailingPowerboat.tuning;tuning[id]=online?undefined:saved[id];}
 function build(panel){
@@ -19,8 +19,8 @@ function build(panel){
   inputs={};
   for(const key in NAMES){
     const row=el('label'),input=el('input'),text=el('strong');row.style.cssText='display:grid;grid-template-columns:90px 1fr 36px;gap:8px;align-items:center';
-    Object.assign(input,{type:'range',min:.5,max:2,step:.05,id:'handling-'+key});
-    input.oninput=()=>{(saved[shown]??={})[key]=clean(input.value);text.textContent=comma(clean(input.value));apply(shown);
+    Object.assign(input,{type:'range',min:.5,max:MOST[key],step:.05,id:'handling-'+key});
+    input.oninput=()=>{(saved[shown]??={})[key]=clean(input.value,key);text.textContent=comma(clean(input.value,key));apply(shown);
       try{global.localStorage.setItem(KEY,JSON.stringify(saved));}catch{/* private window */}};
     // Or the arrow keys would move the slider instead of the wheel.
     input.onchange=()=>input.blur();

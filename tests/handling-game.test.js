@@ -30,13 +30,13 @@ for (const boat of ['rib', 'gummi', 'ferry']) test(`${boat} has the two sliders,
   await expect(page.locator('#handlingTune')).toBeVisible();
   for (const key of ['power', 'steer']) {
     await expect(page.locator('#handling-' + key)).toHaveValue('1');
-    await expect(page.locator('#handling-' + key)).toHaveAttribute('max', '2');
+    await expect(page.locator('#handling-' + key)).toHaveAttribute('max', key === 'power' ? '5' : '2');
   }
-  await set(page, 'power', '2');
+  await set(page, 'power', '5');
   await set(page, 'steer', '1.5');
-  expect(await page.evaluate(id => SailingPowerboat.tuning[id], boat)).toEqual({ power: 2, steer: 1.5 });
+  expect(await page.evaluate(id => SailingPowerboat.tuning[id], boat)).toEqual({ power: 5, steer: 1.5 });
   await aboard(page, boat);
-  await expect(page.locator('#handling-power')).toHaveValue('2');
+  await expect(page.locator('#handling-power')).toHaveValue('5');
   await expect(page.locator('#handling-steer')).toHaveValue('1.5');
   expect(errors).toEqual([]);
 });
