@@ -292,7 +292,9 @@
     // The skipper's eyes, for the camera in the wheelhouse.
     const head=new T.Object3D();head.position.set(7.2,BRIDGE.floor+1.85,0);head.rotation.y=Math.PI/2;scene.hull.add(head);scene.helmPerson={head,cap:new T.Object3D(),brim:new T.Object3D(),glasses:new T.Object3D()};
     const f={lit:{ramp:[ramp,port]},rams,ramp,flap,port,cars,folk,lamps,beam,
-      detach:()=>{for(const mesh of [cars,...folk]){scene.scene.remove(mesh);mesh.geometry.dispose();mesh.dispose();}painted.dispose();cloth.dispose();},
+      // The race, the bow thrusters' jet and the smoke are the ferries' own, shared.
+      effects:global.TackFerryEffects?new global.TackFerryEffects(scene):null,time:0,
+      detach:()=>{for(const mesh of [cars,...folk]){scene.scene.remove(mesh);mesh.geometry.dispose();mesh.dispose();}painted.dispose();cloth.dispose();scene.ferry?.effects?.dispose();},
       grips:()=>grips(f),frame:(s,mode,fit)=>frame(scene,s,mode,fit),
       // 0 is inside the wheelhouse, -1 the port wing and 1 the starboard wing.
       wing:0,walk:()=>f.wing=f.wing===0?-1:f.wing<0?1:0,
@@ -340,6 +342,7 @@
     const f=scene.ferry,m=s.motor||{},T=scene.T,P=global.TackFerryPeople,F=global.SailingFerry,spec=scene.model.service;
     scene.boatRoot.position.set(s.x,s.heave,-s.y);scene.heading.rotation.y=s.theta;scene.hull.rotation.set(s.heel,0,s.pitch||0,'ZXY');
     scene.hull.updateWorldMatrix(true,false);
+    const dt=s.time>f.time&&s.time-f.time<.5?s.time-f.time:0;f.time=s.time;f.effects?.update(scene,s,dt,env);
     const V=(x,y,z)=>new T.Vector3(x,y,z),world=(x,y,z)=>V(x,y,z).applyMatrix4(scene.hull.matrixWorld);
     const b=F.berths(s.boatId).map(b=>({...b,d:Math.hypot(b.x-s.x,b.y-s.y)})).sort((p,q)=>p.d-q.d)[0],near=!!b&&b.d<220,ways=b&&(global.TackFerryPeople.CAR_QUAYS[b.quays||b.id]||global.TackFerryPeople.CAR_QUAYS['faaborg-lyo']);
     const quay=b&&{...b,heading:b.quayHeading};

@@ -424,6 +424,8 @@
    // The follow view stands further back, so all of a 40 m ship and the water
    // she churns up are in the picture.
    cameraBack:1.3,cameraUp:1.15,
+   // The tops of her two funnels, at the aft corners of the car deck.
+   exhausts:[{x:-15.3,y:11.4,z:-4.2},{x:-15.3,y:11.4,z:4.2}],
    berthHold:{k:180000,d:320000,limit:500000,yawK:26000000,yawD:36000000,yawLimit:18000000},
    ironsSpeed:0,ironsYawAcceleration:0,ironsMaxYawRate:0,courseScale:5,flotationVolume:900,color:'#1f4fa0'}),
   rib:powerboat('light'),
