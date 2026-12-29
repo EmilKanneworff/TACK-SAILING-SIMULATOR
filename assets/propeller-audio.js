@@ -33,11 +33,11 @@ const KINDS={
  ferry:{gear:4.96,push:15900,rush:.95,low:[120,620],gurgle:0,chop:1,spit:0,splash:1.6,clunk:['deep',1.7,.72],back:.8},
  sail:{gear:2.55,push:3200,rush:.30,low:[170,900],gurgle:.60,chop:.6,spit:.34,splash:.8,clunk:['deep',3.2,1.3],back:.7,slosh:.8}
 };
-// The gear change is made from recordings (docs/LYDKILDER.md), in two files.
-// As the lever goes, a short scrape of the teeth and a hiss. Then one dull klonk
-// with nothing that rings, in the very update the box takes hold, which is when
-// the boat gets her jolt. The one worked out above is heard only until the files
-// are there.
+// The gear clunk is cut from real recordings (docs/LYDKILDER.md), in two files.
+// The run-up sounds as the lever goes: the click at the helm, a creak, a push and
+// a deep thud. The iron klonk of the gears sitting down sounds in the very update
+// the box takes hold, which is when the boat gets her jolt. The one worked out
+// above is heard only until the files are there.
 const CLUNK='gearklonk',BITE='gearbid';
 const LOOPS=['bobler','skruevand'],DROPS=['plask-1','plask-2'];
 // The dog clutch going home: heavy steel dogs meeting at once, the casing
@@ -112,11 +112,11 @@ class PropVoice{
   const c=this.look.clunk;if(!c||was===null||rpm<300||!(volume>0))return;
   const rate=Math.sqrt(c[2])*mix(.95,1.05,this.chance()),play=(buffer,level,at,speed=rate)=>{
    const source=this.ctx.createBufferSource(),gain=this.ctx.createGain();source.buffer=buffer;source.playbackRate.value=speed;gain.gain.value=level;source.connect(gain);gain.connect(this.box);source.onended=()=>gain.disconnect();source.start(at);return {source,gain};};
-  if(asked!==lever){const up=Bank.get(CLUNK);if(up)this.runUp=play(up.buffer,.8*c[1]*volume,t+.001+.055*this.seat);}
+  if(asked!==lever){const up=Bank.get(CLUNK);if(up)this.runUp=play(up.buffer,1.3*c[1]*volume,t+.001+.055*this.seat);}
   if(was===now)return;
   const real=Bank.get(BITE),back=!!now&&this.driven===-now,force=(now?1:.6)*mix(.85,1.4,smooth(600,1800,rpm))*Math.min(1.6,(back?1.25:1)*(1+.4*clamp(Math.abs(number(gas)))));
   if(now)this.driven=now;
-  play(real?real.buffer:clunk(this.ctx,c[0],now>0?'ahead':now<0?'astern':'out'),(real?.9:1)*c[1]*volume*force*mix(.95,1.05,this.chance()),t+.001+.018*this.seat,real?rate:c[2]);
+  play(real?real.buffer:clunk(this.ctx,c[0],now>0?'ahead':now<0?'astern':'out'),(real?1.35:1)*c[1]*volume*force*mix(.95,1.05,this.chance()),t+.001+.018*this.seat,real?rate:c[2]);
   // What is left of the run-up gives way to the klonk.
   this.runUp?.gain.gain.setTargetAtTime(0,t+.06,.035);this.runUp=null;
  }
