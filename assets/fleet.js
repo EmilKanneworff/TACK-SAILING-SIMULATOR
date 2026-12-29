@@ -7,7 +7,7 @@ const clamp=(value,min,max)=>Math.max(min,Math.min(max,value));
 // plate in metres. Within `full` metres the plate keeps the size it has on the
 // screen there and shrinks to nearShare of it at `near`. style a: only that;
 // b: it also climbs above the masthead; c: inside dotFrom it turns into a dot.
-const NAMEPLATE={width:5,height:2.2,full:60,near:10,nearShare:.6,overMast:1.2,dotFrom:30,dotFade:12,dot:.9,
+const NAMEPLATE={width:5,height:2.2,full:40,near:10,nearShare:.8,overMast:1.2,dotFrom:30,dotFade:12,dot:.9,
  style:(new URLSearchParams(globalThis.location?.search||'').get('navneskilt')||'a').toLowerCase()};
 function nameDot(color){
  const c=document.createElement('canvas');c.width=c.height=64;const q=c.getContext('2d');
