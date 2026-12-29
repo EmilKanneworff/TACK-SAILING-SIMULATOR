@@ -1,9 +1,16 @@
 'use strict';
 
-async function introOption(page, selector) {
-  const closedSetup = page.locator('#introSetup:not([open]) > summary');
-  if (await closedSetup.count()) await closedSetup.click();
-  return page.locator(selector);
+// A boat is chosen in the boat picker on B, the weather on V, also before start.
+async function pressGameKey(page, key) {
+  await page.evaluate(() => document.activeElement?.blur());
+  await page.keyboard.press(key);
+}
+async function chooseBoat(page, id) {
+  if (await page.locator('#boatPicker').isHidden()) await pressGameKey(page, 'KeyB');
+  await page.locator('#boatPicker [data-boat="' + id + '"]').click();
+}
+async function openWeather(page) {
+  await pressGameKey(page, 'KeyV');
 }
 
 async function dragMap(page, widthDelta, heightDelta) {
@@ -64,4 +71,4 @@ async function chooseReef(page, level, field = 'reefSetting') {
   await page.keyboard.press('Escape');
 }
 
-module.exports = { introOption, dragMap, openSails, closeSails, sailDial, chooseSail, pressSail, openDial, chooseReef };
+module.exports = { chooseBoat, openWeather, dragMap, openSails, closeSails, sailDial, chooseSail, pressSail, openDial, chooseReef };

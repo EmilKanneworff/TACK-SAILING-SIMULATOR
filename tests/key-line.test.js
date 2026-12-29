@@ -9,7 +9,7 @@ const url = () => process.env.TACK_URL || pathToFileURL(path.resolve('index.html
 test('the readings stay clear of the keys, also when the line was hidden as it was written', async ({ page }) => {
   await page.goto(url());
   await page.waitForFunction(() => window.SAILING_GAME && !document.getElementById('startButton').disabled);
-  await page.evaluate(() => { const pick = document.getElementById('introBoat'); pick.value = 'rib'; pick.onchange(); });
+  await page.evaluate(() => { document.querySelector('#boatPicker [data-boat="rib"]').click(); });
   await page.click('#startButton');
   await page.waitForFunction(() => SAILING_GAME.state.time > .2);
   await page.addStyleTag({ content: '.hide-keys .key-line{display:none!important}' });
@@ -30,7 +30,7 @@ test('the readings stay clear of the keys, also when the line was hidden as it w
 test('the keys that open more always stand on the short line', async ({ page }) => {
   await page.goto(url());
   await page.waitForFunction(() => window.SAILING_GAME && !document.getElementById('startButton').disabled);
-  await page.evaluate(() => { const pick = document.getElementById('introBoat'); pick.value = 'yacht'; pick.onchange(); });
+  await page.evaluate(() => { document.querySelector('#boatPicker [data-boat="yacht"]').click(); });
   await page.click('#startButton');
   await page.waitForFunction(() => SAILING_GAME.state.time > .2);
   for (let i = 0; i < 3 && !(await page.evaluate(() => document.body.classList.contains('dock-slim'))); i++) {

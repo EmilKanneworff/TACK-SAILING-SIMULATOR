@@ -19,8 +19,7 @@ async function board(page) {
     // The bollards of the harbours stand where the map has a quay, so this berth brings its own two.
     const near = SailingWorld.mooringsNear;
     SailingWorld.mooringsNear = (x, y) => Math.hypot(x, y + 13000) < 30 ? [-1, 1].map(ferry => ({ x: -3.8 + Math.sin(-1) * ferry * 3.4, y: -12994 - Math.cos(-1) * ferry * 3.4, height: 1.64, ferry })) : near(x, y);
-    const pick = document.getElementById('introBoat');
-    pick.value = 'ferry'; pick.onchange();
+    document.querySelector('#boatPicker [data-boat="ferry"]').click();
   });
   await page.click('#startButton');
   await page.waitForFunction(() => SAILING_GAME.state.motor?.moored);
@@ -121,7 +120,7 @@ test('the ferry starts made fast in Faaborg, in a chosen harbour at its quay, an
   await page.addInitScript(() => localStorage.setItem('fri-vind.settings.v3', JSON.stringify({ personal: { startLocation: { x: -1500, y: -2420, mapVersion: '' } } })));
   await page.goto('http://127.0.0.1:34177');
   await page.waitForFunction(() => window.SAILING_GAME);
-  await page.evaluate(() => { const pick = document.getElementById('introBoat'); pick.value = 'ferry'; pick.onchange(); });
+  await page.evaluate(() => { document.querySelector('#boatPicker [data-boat="ferry"]').click(); });
   await page.click('#startButton');
   const place = () => page.evaluate(() => {
     const s = SAILING_GAME.state, b = SailingFerry.berths().find(b => b.id === s.motor.moored);

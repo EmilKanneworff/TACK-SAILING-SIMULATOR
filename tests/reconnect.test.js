@@ -1,4 +1,4 @@
-const { introOption, dragMap } = require('../scripts/browser-setup.cjs');
+const { dragMap } = require('../scripts/browser-setup.cjs');
 const {test,expect}=require('@playwright/test');
 const {spawn}=require('node:child_process');
 test.use({launchOptions:{executablePath:process.env.CHROME_PATH||'/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',args:['--enable-unsafe-swiftshader']}});
@@ -13,7 +13,7 @@ test('guest rejoins the same boat and menus keep the shared world running',async
    await page.addInitScript(()=>{window.FRI_VIND_REALTIME_URL='ws://127.0.0.1:33114';const Native=window.WebSocket;window.testSockets=[];window.WebSocket=class extends Native{constructor(...args){super(...args);window.testSockets.push(this)}};});
    await page.goto('http://127.0.0.1:34114');await page.waitForFunction(()=>window.SAILING_GAME);
    await page.locator('#quality').evaluate(select=>{select.value='1';select.dispatchEvent(new Event('change',{bubbles:true}));});
-   await (await introOption(page, '#introLobby')).click();await page.fill('#lobbyName',i?'Gæst':'Vært');
+   await page.locator('#introLobby').click();await page.fill('#lobbyName',i?'Gæst':'Vært');
    if(i){await page.fill('#lobbyCodeInput',await contexts[0].pages()[0].locator('#lobbyCode').innerText());await page.click('#lobbyJoin');}else await page.click('#lobbyCreate');
    await expect(page.locator('#lobbyRoom')).toBeVisible();
   }

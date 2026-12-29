@@ -42,7 +42,6 @@ details > summary:focus-visible{outline:2px solid var(--orange);outline-offset:2
  background-color:#f8faf5;color:#193b44;
 }
 #intro #introDifficulty{min-width:104px}
-#introBoat{min-height:44px}
 @media(forced-colors:active){
  :is(#intro,#settings,#telemetryPanel,#racePreview,#courseEditor,#startLocationPicker) select,
  #hud .map-tools select{appearance:auto;background-image:none;padding-inline-end:12px}
@@ -92,7 +91,7 @@ details > summary:focus-visible{outline:2px solid var(--orange);outline-offset:2
  border:1px solid var(--line);background:#a0d0d012;line-height:1;
 }
 .telemetry-panel > header{column-gap:12px}
-.sailing-menu button,.intro-setup-actions button{border-radius:var(--control-radius)}
+.sailing-menu button{border-radius:var(--control-radius)}
 .start-location-picker{
  position:relative;width:min(1240px,calc(100vw - 16px));height:calc(100dvh - 16px);max-height:none;
  display:flex;flex-direction:column;overflow:auto;padding:clamp(10px,2vw,20px);text-align:left;

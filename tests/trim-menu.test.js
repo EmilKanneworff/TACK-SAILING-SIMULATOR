@@ -1,7 +1,7 @@
 'use strict';
 // The trim menu on G: a dial for each thing that trims the sails, and the boat
 // from behind in a ring above them.
-const { introOption } = require('../scripts/browser-setup.cjs');
+const { chooseBoat } = require('../scripts/browser-setup.cjs');
 const path = require('node:path');
 const { pathToFileURL } = require('node:url');
 const { test, expect } = require('@playwright/test');
@@ -19,7 +19,7 @@ async function sail(page, boat, twa = 60) {
   await page.goto(game);
   await page.waitForFunction(() => window.SAILING_GAME && window.TackGear);
   await page.locator('#quality').evaluate(s => { s.value = '1'; s.dispatchEvent(new Event('change', { bubbles: true })); });
-  await (await introOption(page, '#introBoat')).selectOption(boat);
+  await chooseBoat(page, boat);
   await page.click('#startButton');
   await page.evaluate(twa => {
     const { state, env } = SAILING_GAME, P = SailPhysics, theta = (90 - twa) * P.DEG;

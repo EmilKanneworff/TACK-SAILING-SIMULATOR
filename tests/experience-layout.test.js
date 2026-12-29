@@ -1,5 +1,5 @@
 'use strict';
-const { introOption, dragMap, sailDial } = require('../scripts/browser-setup.cjs');
+const { dragMap, sailDial, chooseBoat } = require('../scripts/browser-setup.cjs');
 
 const { test, expect } = require('@playwright/test');
 const { pathToFileURL } = require('node:url');
@@ -33,7 +33,7 @@ test('the dock leaves the boat in sight in a small window',async({page})=>{
   await page.goto(game);
   await page.click('#startButton');
   for(const boat of ['yacht','ferry']){
-    await page.evaluate(id=>{const pick=document.getElementById('introBoat');pick.value=id;pick.onchange();},boat);
+    await page.evaluate(id=>{document.querySelector('#boatPicker [data-boat="'+id+'"]').click();},boat);
     await page.waitForFunction(id=>SAILING_GAME.state.boatId===id&&SAILING_GAME.state.time>.3,boat);
     for(const [width,height] of [[1366,768],[1200,760],[1101,700],[1024,768],[860,700]]){
       await page.setViewportSize({width,height});await page.waitForTimeout(400);
@@ -83,7 +83,7 @@ test.describe('phone sailing',()=>{
   test('setting the gennaker keeps the sail menu steady under the finger',async({page})=>{
     await page.setViewportSize({width:320,height:600});
     await page.goto(process.env.TACK_URL||game);
-    await (await introOption(page,'#introBoat')).selectOption('yacht');
+    await chooseBoat(page, 'yacht');
     await page.locator('#startButton').tap();
     await page.locator('#sailPlanToggle').tap();
     // The mainsheet still works until there is a gennaker to trim.
@@ -297,7 +297,7 @@ test.describe('phone sailing',()=>{
 
 async function sail(page, boat='laser'){
   await page.goto(game);
-  await (await introOption(page, '#introBoat')).selectOption(boat);
+  await chooseBoat(page, boat);
   await page.click('#startButton');
   await page.waitForFunction(() => SAILING_GAME.state.time>.15);
 }
@@ -375,7 +375,7 @@ test('all start areas offer a safe launch for the foil catamaran on a touch scre
     const page=await context.newPage();
     await page.goto(process.env.TACK_URL||game);
     await page.waitForFunction(()=>window.SAILING_GAME);
-    await (await introOption(page,'#introBoat')).selectOption('ac72');
+    await chooseBoat(page, 'ac72');
     await page.locator('#startButton').tap();
     await page.locator('#preferencesButton').tap();
     await page.locator('#startLocationButton').tap();

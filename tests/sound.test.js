@@ -17,7 +17,7 @@ async function aboard(page, boat) {
   page.on('request', r => { const at = r.url().indexOf('/assets/sound/'); if (at > 0) page.files.push(r.url().slice(at + 14)); });
   await page.goto('http://127.0.0.1:' + PORT);
   await page.waitForFunction(() => window.SAILING_GAME);
-  await page.evaluate(id => { const pick = document.getElementById('introBoat'); pick.value = id; pick.onchange(); }, boat);
+  await page.evaluate(id => { document.querySelector('#boatPicker [data-boat="'+id+'"]').click(); }, boat);
   await page.click('#startButton');
   await page.waitForFunction(() => SAILING_GAME.state.time > 1);
 }
@@ -245,7 +245,7 @@ test('the winch clicks while a sailor turns it, and is silent while nobody does'
 
 test('every boat has her own hull, rig and distance, by the name the game calls her', async ({ page }) => {
   await aboard(page, 'dinghy');
-  const { ids, hulls, rigs, near, motor } = await page.evaluate(() => ({ ids: [...document.getElementById('introBoat').options].map(o => o.value), hulls: Object.keys(TackHullAudio.HULLS), rigs: Object.keys(TackSailAudio.RIGS), near: Object.keys(TackSeaAudio.NEAR),
+  const { ids, hulls, rigs, near, motor } = await page.evaluate(() => ({ ids: [...document.querySelectorAll('#boatPicker [data-boat]')].map(b => b.dataset.boat), hulls: Object.keys(TackHullAudio.HULLS), rigs: Object.keys(TackSailAudio.RIGS), near: Object.keys(TackSeaAudio.NEAR),
     motor: SailingBoats.ALL.filter(c => c.kind === 'motor').map(c => c.id) }));
   expect(ids.length).toBeGreaterThan(9); expect(ids).toContain('laser');
   expect([...hulls].sort()).toEqual([...ids].sort()); expect([...near].sort()).toEqual([...ids].sort());

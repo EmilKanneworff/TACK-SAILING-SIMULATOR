@@ -37,7 +37,7 @@ test('four sailors share one race through the public relay and a fifth is turned
       },delay);
       await page.goto(url);
       await page.locator('#startButton:enabled').waitFor();
-      await page.evaluate(boat=>{const select=document.querySelector('#introBoat');select.value=boat;select.dispatchEvent(new Event('change',{bubbles:true}));},boat);
+      await page.evaluate(boat=>{document.querySelector('#boatPicker [data-boat="'+boat+'"]').click();},boat);
       await page.click('#introLobby');
       await page.fill('#lobbyName',name);
       return page;

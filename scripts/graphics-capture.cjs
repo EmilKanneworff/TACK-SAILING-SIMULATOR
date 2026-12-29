@@ -4,7 +4,7 @@ const fs = require('node:fs/promises');
 const path = require('node:path');
 const { spawn } = require('node:child_process');
 const { chromium } = require('@playwright/test');
-const { introOption } = require('./browser-setup.cjs');
+const { chooseBoat } = require('./browser-setup.cjs');
 
 const phase = process.argv[2];
 if (!['foer','efter'].includes(phase)) throw Error('Vælg foer eller efter.');
@@ -23,7 +23,7 @@ const scenarios = {
 const waitTo = (page, time) => page.waitForFunction(value=>SAILING_GAME.state.time>=value,time,{timeout:60000});
 
 async function select(page, boat, quality) {
-  await (await introOption(page, '#introBoat')).selectOption(boat);
+  await chooseBoat(page, boat);
   await page.locator('#quality').evaluate((select,value)=>{
     select.value=value;
     select.dispatchEvent(new Event('change',{bubbles:true}));
@@ -192,7 +192,7 @@ async function multiplayer(browser,report){
       });
       await page.goto(url);
       await select(page,boat,'low');
-      await (await introOption(page,'#introLobby')).click();
+      await page.locator('#introLobby').click();
       await page.fill('#lobbyName',`Sejler ${i+1}`);
       if(i){await page.fill('#lobbyCodeInput',code);await page.click('#lobbyJoin');}
       else await page.click('#lobbyCreate');

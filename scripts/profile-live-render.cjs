@@ -73,8 +73,7 @@ ${debtLimit}`).replace(original, `
       const response = await page.goto(url);
       const build = await response.headerValue('x-fri-vind-revision');
       if (i) {
-        await page.locator('#introSetup summary').click();
-        await page.selectOption('#introBoat',types[i]);
+        await page.evaluate(id=>document.querySelector('#boatPicker [data-boat="'+id+'"]').click(),types[i]);
       }
       await page.click('#introLobby');
       await page.fill('#lobbyName', name);

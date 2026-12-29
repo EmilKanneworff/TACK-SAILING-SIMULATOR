@@ -28,7 +28,7 @@ function crew(browser){
     await page.addInitScript(before);
     await page.goto(`http://127.0.0.1:${PORT}/`);
     await page.locator('#startButton:enabled').waitFor();
-    await page.evaluate(boat=>{const select=document.querySelector('#introBoat');select.value=boat;select.dispatchEvent(new Event('change',{bubbles:true}));},boat);
+    await page.evaluate(boat=>{document.querySelector('#boatPicker [data-boat="'+boat+'"]').click();},boat);
     await page.click('#introLobby');await page.fill('#lobbyName',name);
     return page;
   }};

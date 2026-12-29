@@ -25,7 +25,7 @@ async function aboard(page, boat, address = '') {
   });
   await page.goto('http://127.0.0.1:' + PORT + '/' + address);
   await page.waitForFunction(() => window.SAILING_GAME);
-  await page.evaluate(id => { const pick = document.getElementById('introBoat'); pick.value = id; pick.onchange(); }, boat);
+  await page.evaluate(id => { document.querySelector('#boatPicker [data-boat="'+id+'"]').click(); }, boat);
   await page.click('#startButton');
   await page.waitForFunction(() => SAILING_GAME.state.time > .2);
   await page.evaluate(() => hold());

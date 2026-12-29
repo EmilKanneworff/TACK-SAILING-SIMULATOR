@@ -21,7 +21,7 @@ async function aboard(page, { level = 'hard', knots = 9, twa = 60, trim = .5 } =
   await page.addInitScript(level => localStorage.setItem('fri-vind.settings.v3', JSON.stringify({ personal: { difficulty: level, quality: 'low' } })), level);
   await page.goto('http://127.0.0.1:' + PORT);
   await page.waitForFunction(() => window.SAILING_GAME, null, { timeout: 60000 });
-  await page.evaluate(() => { const pick = document.getElementById('introBoat'); pick.value = 'skiff'; pick.onchange(); });
+  await page.evaluate(() => { document.querySelector('#boatPicker [data-boat="skiff"]').click(); });
   await page.click('#startButton');
   await place(page, { knots, twa, trim });
   return errors;
