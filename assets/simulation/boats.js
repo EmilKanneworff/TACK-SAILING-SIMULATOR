@@ -379,6 +379,44 @@
     position:{x:-5.05,y:-1.35,z:0},bowThrust:2800,bowPosition:{x:3.35,y:-.45,z:0}},
    windage:{front:15,side:30,point:{x:.2,y:1.55,z:0}},loadPoints:{passengers:{x:-3.4,y:1.4,z:0},car:{x:-3.6,y:1.0,z:0}},rampHinge:{x:-6.1,y:.42},
    ironsSpeed:0,ironsYawAcceleration:0,ironsMaxYawRate:0,courseScale:4,flotationVolume:40,color:'#f0683c'}),
+  // M/F Faaborg III, the Lyø ferry, built 2012. Length, beam, draught, 11
+  // knots, 147 passengers, 16-18 cars, two azimuth thrusters and two bow
+  // thrusters are published. Displacement (450 t), engine size, thruster force
+  // and the shape of the hull are estimates; see ferry-azimuth.js.
+  faaborg3:make('faaborg3','Faaborg III','Lyøfærgen med bildæk, stor stævnport og to drejelige skruer.',{
+   shortName:'Faaborg III',kind:'motor',carFerry:true,azimuth:true,length:39.9,referenceWaterline:37,beam:11.5,hullDepth:3.31,deckY:1.5,rocker:.45,chinePower:5,
+   // The bulb under her bow lengthens the waterline she makes waves with and
+    // damps her pitching (the lower hullWaveDrag and higher pitchDamping
+    // below), but drags when she creeps, and more so astern.
+    bulb:{creep:90,astern:160,from:1.5,to:3.5,point:{x:18,y:-.9,z:0}},
+    // Single-ended: a square stern, and a blunt bow under the port. The stem is
+   // raked, so the hull in the water ends well aft of the tip on deck.
+   shape:[[-.5,.92],[-.42,.97],[-.25,1],[.2,1],[.26,.82],[.316,.57],[.363,.43],[.394,.33],[.431,.16]],
+   strake:[[-19.95,5.3],[-16,5.65],[-10,5.75],[8,5.7],[10,5.2],[12,4.4],[14,3.5],[16,2.6],[18.1,1.2]],
+   mooringPost:{x:13,y:2.2,z:5.1},
+   hullMass:300000,rigMass:8000,equipmentMass:62000,ballastMass:80000,crewMass:85,hullCGX:-3.4,hullCGY:-.3,rigCGY:7,
+   ballastX:-.5,ballastY:-1.3,ballastVolume:.42,keelBottomY:-2.5,keelTopY:-1.6,keelChord:7,keelArea:6,
+   helmInitialFraction:.35,helmGrowthSeconds:.45,helmSpeedReference:7,helmMinimumFraction:.9,helmReverseThreshold:.25,helmForwardThreshold:.25,
+   sailArea:2,mastX:5,mastTop:13,mastDragArea:0,railDragArea:0,broachYaw:0,boomY:5,boomLength:.8,sailLuff:1.6,sailCPChord:.3,sailCPHeight:6,
+   daggerArea:6,daggerDepth:2.5,daggerCPY:-1.9,daggerChord:7,daggerX:-6,keelDownwash:0,rudderArea:.01,rudderDepth:2,rudderChord:.1,rudderX:-17,
+   foilLiftSlope:2.6,foilInducedCD:.20,foilProfileCD:.012,
+   helmGain:.3,yawInertia:52000000,rollInertia:7500000,pitchInertia:50000000,boomInertia:20,boomDamping:60,
+   hullLinearDrag:900,hullQuadraticDrag:380,hullWaveDrag:33,hullWaveHeelDrag:0,hullLateralLinear:16000,hullCrossflowCD:.6,
+   yawLinearDamping:600000,yawQuadraticDamping:6000000,rollDamping:12000000,pitchDamping:72000000,
+   boomMin:0,boomMax:1*D,sheetRate:.3,rudderMax:45*D,rudderRate:14*D,rudderCenterRate:18*D,
+   cockpitMinX:-18,cockpitMaxX:14,cockpitHalfWidth:5.2,cockpitFloorY:1.5,cockpitRadius:.15,crewX:6,crewFloatVolume:.08,
+   hydroNx:16,hydroNz:8,hydroNy:6,mastFloatVolume:.02,rigDragLinear:200,rigDragQuadratic:150,rigRollDamping:200000,rigPitchDamping:400000,rigYawDamping:150000,capsizeAngle:104*D,
+   // position is where ferry.js puts the drag of standing screws; pods are the
+   // two thrusters, bowPosition the middle of the two tunnels.
+   propulsion:{revs:5.2,diameter:1.5,kt0:.45,kt1:.28,wake:.15,astern:1,idle:.25,slipOrder:.2,slipShaft:.1,clutchSeconds:2,spoolSeconds:8,reverseSeconds:6,walkAstern:0,walkAhead:0,idleDrag:700,sternDrag:0,
+    position:{x:-16,y:-1.8,z:0},pods:[{x:-16,y:-1.8,z:-3},{x:-16,y:-1.8,z:3}],swing:20*D,bowThrust:24000,bowPosition:{x:13.5,y:-1.2,z:0}},
+   windage:{front:85,side:240,point:{x:0,y:4.5,z:0}},loadPoints:{passengers:{x:-1,y:6.8,z:0},car:{x:-1,y:2.2,z:0}},rampHinge:{x:18,y:1.5},
+   service:{passengers:147,cars:17,carSeconds:6,boardSeconds:.12},
+   // She lies bow to the quay at the ramp Lillebjørn uses, only further out.
+   // Avernakø and Lyø come into the route when the chart gets a berth there.
+   berthPorts:['faaborg-havn','avernako-havn','lyo-havn'],berthReach:21.2,berthAside:1.2,berthBow:true,
+   berthHold:{k:180000,d:320000,limit:500000,yawK:26000000,yawD:36000000,yawLimit:18000000},
+   ironsSpeed:0,ironsYawAcceleration:0,ironsMaxYawRate:0,courseScale:5,flotationVolume:900,color:'#1f4fa0'}),
   rib:powerboat('light'),
   jetski:make('jetski','Jetski 320','320 hk, vandstråle og én fører. 3,66 meter.',root.PowerboatLines.jetski()),
   mahogni:make('mahogni','Mahogni V12','To V12-motorer, aksler og ror. 8,45 meter.',root.PowerboatLines.mahogni()),
@@ -418,7 +456,7 @@
   return lineAt(p,x,2)+p.gunwale+p.deckCrown*(edge*edge-out*out);
  }
  // Use the same span limits as the drawn blades and split twin-rudder area.
- for(const p of [CONFIGS.laser,CONFIGS.dinghy,CONFIGS.yacht,CONFIGS.ferry,CONFIGS.rib,CONFIGS.rib.loads.full,CONFIGS.jetski,CONFIGS.mahogni,CONFIGS.gummi,CONFIGS.windsurfer,...Object.values(CONFIGS.windsurfer.loads),CONFIGS.skiff,CONFIGS['29er'],CONFIGS.longship,CONFIGS.minijet,CONFIGS.optimist,CONFIGS.speedboat]){
+ for(const p of [CONFIGS.laser,CONFIGS.dinghy,CONFIGS.yacht,CONFIGS.ferry,CONFIGS.rib,CONFIGS.rib.loads.full,CONFIGS.jetski,CONFIGS.mahogni,CONFIGS.gummi,CONFIGS.windsurfer,...Object.values(CONFIGS.windsurfer.loads),CONFIGS.skiff,CONFIGS['29er'],CONFIGS.longship,CONFIGS.minijet,CONFIGS.optimist,CONFIGS.speedboat,CONFIGS.faaborg3]){
   const taper=.82;
   let rudderRoot=p.rudderRootY??p.deckY-.10;
   if(p.family==='laser'){

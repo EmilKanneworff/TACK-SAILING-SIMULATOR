@@ -140,7 +140,7 @@ test('the quick way by keys: back down, slacken the winch, B goes aboard, and th
   expect((await tow(page)).started).toBe(true); await expect.poll(() => out(page), { timeout: 60000 }).toBeGreaterThan(40);
   expect(await car()).toEqual(stands);
   // Far enough out the slip goes away, and B is the choice of boat again.
-  await page.evaluate(() => { const s = SAILING_GAME.state, w = SailingSlipway.world(60, 120); Object.assign(s, { x: w.x, y: w.y }); });
+  await page.evaluate(() => { const s = SAILING_GAME.state, w = SailingSlipway.world(60, 220); Object.assign(s, { x: w.x, y: w.y }); });
   await expect(panel).toBeHidden();
   await page.keyboard.press('KeyB'); await expect(page.locator('#boatPicker')).toBeVisible();
   expect(errors).toEqual([]);
@@ -163,7 +163,7 @@ test('every piece of gear has its own button and key, in any order', async ({ pa
   await page.keyboard.down('Digit4'); await expect.poll(async () => (await tow(page)).way).toBe(-1); await on('lashings', false); await expect.poll(async () => (await tow(page)).length).toBeGreaterThan(.45); await page.keyboard.up('Digit4'); await expect.poll(async () => (await tow(page)).way).toBe(0);
   const box = await gear('in').boundingBox(); await page.mouse.move(box.x + 20, box.y + 8); await page.mouse.down(); await expect.poll(async () => (await tow(page)).way).toBe(1); await expect.poll(async () => (await tow(page)).lashed, { timeout: 20000 }).toBe(true); await page.mouse.up(); await expect.poll(async () => (await tow(page)).way).toBe(0);
   // What is out of reach says why, and nothing stops.
-  await onRamp(page, -12, { lashed: false }); await letGo(page); await page.evaluate(() => { const s = SAILING_GAME.state, w = SailingSlipway.world(60, 0); Object.assign(s, { x: w.x, y: w.y, heave: .2 }); });
+  await onRamp(page, -12, { lashed: false }); await letGo(page); await page.evaluate(() => { const s = SAILING_GAME.state, w = SailingSlipway.world(170, 0); Object.assign(s, { x: w.x, y: w.y, heave: .2 }); });
   await page.keyboard.press('Digit2'); await expect(page.locator('#toast')).toContainText('Stroppen når ikke'); await page.keyboard.press('KeyB'); await expect(page.locator('#toast')).toContainText('For langt væk'); expect((await tow(page)).aboard).toBe(false);
   expect(errors).toEqual([]);
 });
@@ -343,4 +343,37 @@ test.describe('on a phone', () => {
     await finger.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
     expect(errors).toEqual([]);
   });
+});
+
+// Car and helm can be changed wherever she is near enough, by key and by button.
+for (const boat of ['rib', 'jetski']) test(`between the car and the helm: in the streets, at the ramp and afloat, ${boat}`, async ({ page }) => {
+  test.setTimeout(300000);
+  const errors = await open(page, { boat, land: 'town' });
+  const panel = page.locator('#launchPanel'), button = name => panel.locator('button:visible').filter({ hasText: name }).first();
+  const aboard = want => expect.poll(async () => (await tow(page)).aboard).toBe(want);
+  const both = async () => {
+    await page.keyboard.press('KeyB'); await aboard(true); await page.keyboard.press('KeyB'); await aboard(false);
+    await button(/Til båden|Gå om bord/).click(); await aboard(true); await button(/Til bilen|Gå til bilen/).click(); await aboard(false);
+  };
+  // Driving in the streets, where the dials are put away.
+  await page.keyboard.press('Space'); await page.keyboard.down('ArrowUp'); await page.waitForTimeout(1500); await page.keyboard.up('ArrowUp');
+  await expect(panel).toHaveClass(/driving/); await both();
+  await expect(panel).toHaveClass(/driving/);
+  // By the ramp on land, and backed into the water with her still on the trailer.
+  await onRamp(page, -13.5); await expect(panel).not.toHaveClass(/driving/); await both();
+  await onRamp(page, 20); await page.waitForTimeout(1500); await both();
+  // Let go from the helm, and straight back to the car while she slides.
+  await page.keyboard.press('KeyB'); await aboard(true); await page.keyboard.press('KeyE');
+  await expect.poll(async () => (await tow(page)).lashed, { timeout: 20000 }).toBe(false);
+  await page.keyboard.press('KeyB'); await aboard(false); await page.keyboard.press('KeyB'); await aboard(true);
+  await expect.poll(async () => (await tow(page)).off, { timeout: 90000 }).toBe(true);
+  await both();
+  // Out from the harbour, as far as a walk reaches.
+  await page.keyboard.press('KeyB'); await aboard(true);
+  const move = u => page.evaluate(u => { const s = SAILING_GAME.state, p = SailingSlipway.world(u, 0); Object.assign(s, { x: p.x, y: p.y, vx: 0, vy: 0, omega: 0 }); }, u);
+  await move(110); await page.keyboard.press('KeyB'); await aboard(false); await page.keyboard.press('KeyB'); await aboard(true);
+  await button(/Til bilen/).click(); await aboard(false); await button(/Til båden|Gå om bord/).click(); await aboard(true);
+  // Further than that there is nothing to press.
+  await move(250); await expect(panel).toBeHidden(); await page.keyboard.press('KeyB'); await page.waitForTimeout(600); await aboard(true);
+  expect(errors).toEqual([]);
 });
