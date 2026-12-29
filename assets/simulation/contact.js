@@ -36,7 +36,7 @@ const SKIN={
  faaborg3:{name:'steel',mu:.9,e:.9,give:.08,press:6e7,damp:.6},
  rib:{name:'tube',mu:1.2,e:1,give:.16,press:7e4,damp:.22},
  gummi:{name:'tube',mu:1.2,e:1,give:.30,press:3.5e3,damp:.5},
- mahogni:{name:'wood',mu:1,e:1},jetski:{name:'plastic',mu:.8,e:1.3},windsurfer:{name:'plastic',mu:.8,e:1.2},minijet:{name:'plastic',mu:.8,e:1.3},speedboat:{name:'laminate',mu:.9,e:1.2},
+ mahogni:{name:'wood',mu:1,e:1},folkboat:{name:'wood',mu:1,e:1},jetski:{name:'plastic',mu:.8,e:1.3},windsurfer:{name:'plastic',mu:.8,e:1.2},minijet:{name:'plastic',mu:.8,e:1.3},speedboat:{name:'laminate',mu:.9,e:1.2},
  other:{name:'laminate',mu:1,e:1}
 };
 const skinOf=c=>SKIN[c.id]||SKIN.other;
