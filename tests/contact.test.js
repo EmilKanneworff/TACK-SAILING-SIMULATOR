@@ -268,7 +268,9 @@ test('a buoy gives way, is pushed under, and stands up again', () => {
 // she just floats free.
 function strand(id, kind, speed) {
   const c = B.get(id), L = sim.terrain, deep = Math.max(c.waterBlades ? -c.waterBlades.board.tip : 0, c.waterBlades ? -c.waterBlades.rudder.tip : 0, c.foilDrop || 0, c.hullDepth - c.deckY, .4) + .3;
-  for (const face of H.faces(kind)) {
+  // The sand is tried on the straight edge that closes Fyn in the north: the
+  // same beach everywhere, whatever is added along the real coasts.
+  for (const face of kind === 'shore' ? [{ x: 0, y: L.bounds.maxY - 12.5, n: [0, 1] }] : H.faces(kind)) {
     const n = face.n, bed = d => L.heightAt(face.x + n[0] * d, face.y + n[1] * d); if (L.dockClear(face.x + n[0] * 25, face.y + n[1] * 25, 35) === false) continue;
     if (![45, 50, 55, 60, 65, 70, 75].every(d => bed(d) < -deep - .3)) continue;
     let d = 2; while (d < 70 && -bed(d) < deep) d += .5;

@@ -971,6 +971,8 @@ body:not(.craft-mode) .craft-help,.craft-mode #help .modal>:not(.close,.craft-he
 <script src="assets/harbour-close.js"></script>
 <script src="assets/harbours.js"></script>
 <script src="assets/archipelago-relief.js"></script>
+<script src="assets/outer-map-data.js"></script>
+<script src="assets/outer-map.js"></script>
 <script src="assets/simulation/slipway.js"></script>
 <script src="assets/simulation/town.js"></script>
 <script src="assets/simulation/pickup.js"></script>
@@ -1650,6 +1652,8 @@ if(typeof module!=='undefined'&&module.exports)module.exports=SailingMap;
 <script src="assets/water-debug.js"></script>
 <script src="assets/land-cover-data.js"></script>
 <script src="assets/land-cover.js"></script>
+<script src="assets/outer-view.js"></script>
+<script src="assets/outer-towns.js"></script>
 <script src="assets/landscape.js"></script>
 <script src="assets/ultra.js"></script>
 <script src="assets/boat-finish.js"></script>
@@ -2795,7 +2799,7 @@ class SailingScene {
     const contour=island.points.map(p=>new T.Vector2(p.x,p.y));
     const faces=T.ShapeUtils.triangulateShape(contour,[]);
     const positions=[],colors=[],indices=[],vertices=new Map(),tiles=new Map(),point=new T.Vector3();
-    const wetSand=new T.Color(0x6b6554);
+    const wetSand=new T.Color(0x6b6554),field=new T.Color();
     const heightAt=(x,y)=>Math.max(0,W.shownHeight(x,y,W.islandSample(island,x,y).height));
     const vertex=(p,height)=>{
       const {x,y}=p,key=x+':'+y;
@@ -2809,9 +2813,12 @@ class SailingScene {
       // The last channel says how much of the ground is grown over. There the
       // painted map of fields and meadows takes the place of this colour.
       const grown=clamp((h-.22)/(.35+.75*shade),0,1);
-      const color=wetSand.clone().lerp(sand,clamp(h/.75,0,1)).lerp(grass,grown);
+      const color=wetSand.clone().lerp(sand,clamp(h/.75,0,1));
+      // Beyond the painted map the corner itself carries the field or wood.
+      const outer=global.TackOuterView?.outside(x,y);
+      color.lerp(outer?field.set(global.TackOuterView.colourAt(x,y)):grass,grown);
       const index=positions.length/3;
-      positions.push(x,h,-y);colors.push(color.r,color.g,color.b,grown);
+      positions.push(x,h,-y);colors.push(color.r,color.g,color.b,outer?0:grown);
       vertices.set(key,index);
       return index;
     };
@@ -2982,7 +2989,8 @@ class SailingScene {
       });
       mesh.name=name;this.coastDecorations.add(mesh);this.coastDetail(mesh,0);
     }
-    this.planCoastTrees(landscape.trees());
+    this.planCoastTrees(landscape.trees().concat(global.TackOuterView?.trees()??[]));
+    global.TackOuterView?.build(this);
     // Thin broken foam at actual world-space shore contours gives a clear
     // land/water boundary. Its height reads the same surface as the hulls.
     this.shoreFoamTiles=[];
@@ -3043,7 +3051,7 @@ class SailingScene {
     crowns.name='Trækroner i havnen';crowns.computeBoundingSphere();group.add(crowns);this.ultra.replaces(crowns);
   }
   buildCoastTreeSector({sector}){
-    const T=this.T,trees=sector.points;
+    const T=this.T,trees=sector.points.filter(q=>q.h!==undefined||global.TackOuterView.root(q));
     sector.pending=false;
     sector.points=null;
     const {canopy,smallCanopy,trunkGeometry,woodMaterial,leafMaterial}=this.treeParts();
