@@ -1,0 +1,17 @@
+/* The loading screen, in the dress of the start page. */
+#loader{position:fixed;inset:0;z-index:50;display:flex;align-items:center;padding-left:max(5vw,30px);padding-right:30px;background:linear-gradient(90deg,#0b3440,#2b6675 75%,#4d8a99)}
+.loader-card{width:445px;max-width:100%;border-radius:23px;background:#f7f6eef5;color:#143740;padding:39px 37px;box-shadow:0 22px 70px #12333b55}
+.loader-card .eyebrow{color:#42666a;font-size:10px;letter-spacing:2px}
+#loader h2{font-size:30px;font-weight:450;letter-spacing:-1px;margin:14px 0 20px}
+#loader progress{appearance:none;-webkit-appearance:none;display:block;width:100%;height:6px;border:0;border-radius:4px;overflow:hidden;background:#dce3dc;color:#2b5962}
+#loader progress::-webkit-progress-bar{background:#dce3dc}
+#loader progress::-webkit-progress-value{background:#2b5962;transition:width .3s}
+#loader progress::-moz-progress-bar{background:#2b5962}
+#loader ol{list-style:none;margin:20px 0 0;padding:0;font-size:14px;line-height:2;color:#92a4a7}
+#loader li:before{content:"○";display:inline-block;width:24px}
+#loader li.done{color:#567077}
+#loader li.done:before{content:"✓"}
+#loader li.now{color:#173f47;font-weight:600}
+#loader li.now:before{content:"●";animation:loader-beat 1s ease-in-out infinite alternate}
+/* A transform moves on even while the page is busy compiling. */
+@keyframes loader-beat{from{transform:scale(.6)}to{transform:scale(1.1)}}

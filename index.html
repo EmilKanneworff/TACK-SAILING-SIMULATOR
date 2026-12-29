@@ -460,8 +460,18 @@ body:not(.craft-mode) .craft-help,.craft-mode #help .modal>:not(.close,.craft-he
 <link rel="stylesheet" href="assets/map-place.css">
 <link rel="stylesheet" href="assets/part-card.css">
 <link rel="stylesheet" href="assets/look.css">
+<link rel="stylesheet" href="assets/loader.css">
 </head>
 <body>
+<div id="loader" role="status">
+  <div class="loader-card">
+    <span class="eyebrow">TACK · SAILING SIMULATOR</span>
+    <h2>Gør klar til at sejle</h2>
+    <progress max="3" value="0.5" aria-label="Indlæsning"></progress>
+    <ol><li class="now">Loader spillet</li><li>Loader spillets grafik</li><li>Loader båden</li></ol>
+  </div>
+</div>
+<script src="assets/loader.js"></script>
 <canvas id="sea" tabindex="-1" aria-label="3D-sejlads. Venstre og højre styrer. Op haler sejlet ind, og ned slækker det."></canvas><div id="lensDrops" aria-hidden="true"></div><div id="vignette"></div>
 <main id="boatComparison" hidden>
   <header class="comparison-header">
@@ -8234,7 +8244,9 @@ function frame(now){
   const multiplayer=!!globalThis.FriVindLobby?.fleet?.inWorld;
   if(multiplayer!==wasMultiplayer){wasMultiplayer=multiplayer;updatePanelPause();}
   if(receivedWeather&&!globalThis.FriVindLobby?.fleet?.session){Object.assign(env,localWeather);receivedWeather=false;syncSettings();}
-  const active=started&&!paused&&!modalPaused&&(!graphicsUnavailable||multiplayer)&&(!course.finished||multiplayer)&&(!multiplayer||globalThis.FriVindLobby.fleet.ready());
+  // Alone, nothing moves while the loading screen is up.
+  const loading=graphicsUnavailable?globalThis.TackLoader.done():globalThis.TackLoader.watch(started+'|'+state.boatId,!!launch?.on);
+  const active=started&&!(loading&&!multiplayer)&&!paused&&!modalPaused&&(!graphicsUnavailable||multiplayer)&&(!course.finished||multiplayer)&&(!multiplayer||globalThis.FriVindLobby.fleet.ready());
   if(!active||graphicsUnavailable)updateRenderBudget(0,false);
   // Freeze the solo race clock over a pause, including a hidden browser tab.
   const fleet=globalThis.FriVindLobby?.fleet;
@@ -8273,7 +8285,7 @@ function frame(now){
   // Graphics quality changes drawing work, not camera cadence or input.
   // Under sustained load, keep visible feedback while reserving time for
   // pending physics. HUD and input continue on each browser callback.
-  const renderDue=!graphicsUnavailable&&(!lastRenderAt||(active?acc<.07||now-lastRenderAt>=48:now-lastRenderAt>=280))&&(!active||pace.due(now,personal.fpsLimit));
+  const renderDue=!graphicsUnavailable&&loading!=='hold'&&(loading==='draw'||(!lastRenderAt||(active?acc<.07||now-lastRenderAt>=48:now-lastRenderAt>=280))&&(!active||pace.due(now,personal.fpsLimit)));
   if(renderDue){
     const renderSeconds=lastRenderAt?(now-lastRenderAt)/1000:seconds;
     updateRenderBudget(renderSeconds,active);
@@ -8289,6 +8301,7 @@ function frame(now){
     if(debug||showShapes||shapesOn)TackContactView.update(world,[render,...(fleet?.mapBoats()||[])],shapesOn=debug||showShapes);
     world.timedDraw(()=>world.update(render,weather,course,renderDt,{cameraMode:launch.on?0:cameraMode,lookBack:!launch.on&&lookBack,quality:effectiveQuality,helpers:env.helpers,windArrows:personal.windArrows,crestSpray:personal.crestSpray,motionBlur:personal.motionBlur,rudderDebug:debug,look,paused:!active}),auto);
     if(auto)autoLevel.drawMs+=performance.now()-renderStart;
+    if(loading)globalThis.TackLoader.drawn(world);
     const chartInterval=(touchLayout.matches?90:55)+cpuDetail*25;
     if(started&&raceMap&&!$('courseCard').hidden&&!mapPlace.folded&&(!raceMap.lastRenderAt||now-raceMap.lastRenderAt>=chartInterval)){
       raceMap.remoteBoats=fleet?.mapBoats()||[];
@@ -9204,7 +9217,7 @@ try{
   $('buildRevision').textContent=document.querySelector('meta[name="fri-vind-revision"]')?.content||'Lokal fil';
   $('trialIntro').hidden=!waveTrial&&!windTrial;
   if(windTrial)$('trialIntro').textContent='Sejl ud af læ ved Faaborg med 8,5 m/s fra nord';
-  for(const id of ['startButton','introCourse','introLobby','beginRace'])$(id).disabled=false;
+  globalThis.TackLoader.ready(()=>{for(const id of ['startButton','introCourse','introLobby','beginRace'])$(id).disabled=false;});
   const saved=!waveTrial&&!windTrial?readResume():null;
   if(saved&&new URLSearchParams(location.search).has('fortsaet')){history.replaceState(null,'',location.pathname+location.search.replace(/[?&]fortsaet(=[^&]*)?/,'').replace(/^&/,'?')+location.hash);queueMicrotask(()=>resumeGame(saved));}
   else if(saved&&!saved.clean){$('continueVoyage').hidden=false;$('continueVoyage').textContent='Fortsæt, hvor du slap · '+B.get(saved.boat).name;$('continueVoyage').onclick=()=>resumeGame(saved);}
