@@ -4,7 +4,7 @@
   'use strict';
   const $ = id=>document.getElementById(id);
   const assets=new URL('.',document.currentScript.src);
-  const protocol=globalThis.TackLiveProtocol, reconnectMs=30000, sessionKey='tack.live.session';
+  const protocol=globalThis.TackLiveProtocol, reconnectMs=30000, sessionKey='tack.live.session', nameKey='tack.lobby.name';
   const phases={lobby:'Venter på start',free:'Fri sejlads',countdown:'Nedtælling',race:'Kapsejlads',results:'Resultater'};
   let ws,room,adapter,fleet,pending,retryTimer,openTimer,reconnectDeadline=0,attempt=0;
   let worker,workerRun,settingsDraft;
@@ -32,12 +32,13 @@
   function setPending(type){
     pending=type;
     $('lobbyCreate').disabled=$('lobbyJoin').disabled=Boolean(type);
-    $('lobbyCreate').textContent=type==='create'?'Opretter spil…':'Opret spil';
-    $('lobbyJoin').textContent=type==='join'?'Tilslutter…':'Deltag i spil';
+    $('lobbyCreate').textContent=type==='create'?'Opretter…':'Opret lobby';
+    $('lobbyJoin').textContent=type==='join'?'Tilslutter…':'Tilmeld';
   }
   function view(){
     $('lobbyConnect').hidden=Boolean(room);
     $('lobbyRoom').hidden=!room;
+    $('lobbyTitle').textContent=room&&room.phase==='lobby'?'Venterum':'Sejl sammen';
     if(!room)return;
     $('lobbySetup').hidden=!(room.host&&room.phase==='lobby');
     $('lobbyCourse').hidden=$('lobbyCourseLabel').hidden=(settingsDraft??room.settings).mode!=='course';
@@ -61,9 +62,18 @@
       const li=document.createElement('li');
       const flag=p.host?' · Vært':'';
       const status=p.connected?(p.ready?' · Klar':' · Forbundet'):' · Afbrudt';
-      li.textContent=p.name+' · '+SailingBoats.get(p.boat).name+flag+status;
+      const dot=document.createElement('i');dot.style.background=p.color;
+      li.append(dot,p.name+' · '+SailingBoats.get(p.boat).name+flag+status);
       return li;
     }));
+    // A free place shows that the room still takes people.
+    const open=info.phase==='lobby'&&info.players.length<room.capacity;
+    if(open){
+      const seat=document.createElement('li');seat.className='lobby-seat';seat.textContent='Ledig plads …';
+      $('lobbyPlayers').append(seat);
+    }
+    $('lobbyWaiting').textContent=info.phase!=='lobby'?'':!room.host?'Du er med. Vent på, at værten starter.':
+      info.players.length<2?'Venter på, at nogen skriver koden …':'Start, når alle er her.';
     const courses={gates:'Op/ned',triangle:'Trekant'};
     const detail=info.settings.mode==='course'?'Kapsejlads · '+courses[info.settings.courseType]+
       (info.settings.courseVariant==='long'?' · Lang':info.settings.courseVariant==='short'?' · Kort':' · Egen bane'):'Fri sejlads';
@@ -199,8 +209,10 @@
     if(pending||ws||room)return;
     if(!url()&&!direct())return message('Live-tjenesten er midlertidigt utilgængelig.');
     if(!direct()&&location.protocol==='https:'&&!url().startsWith('wss://'))return message('Live-tjenesten kræver en sikker forbindelse.');
-    const name=$('lobbyName').value.trim(),code=$('lobbyCodeInput').value.trim();
-    if(!name){message('Skriv dit navn.');$('lobbyName').focus();return;}
+    const typed=$('lobbyName').value.trim(),code=$('lobbyCodeInput').value.trim();
+    // A code is all it takes: without a name she is simply "Sejler".
+    const name=typed||'Sejler';
+    try{localStorage.setItem(nameKey,typed);}catch{}
     if(type==='join'&&!/^\d{6}$/.test(code)){message('Koden skal have seks cifre.');$('lobbyCodeInput').focus();return;}
     setPending(type);message(type==='create'?'Opretter spil…':'Tilslutter…');
     openSocket({type,name,code,boat:adapter.getBoat(),...(type==='create'?{env:adapter.sharedWeather()}: {})});
@@ -237,11 +249,12 @@
     };
     $('lobbyCopy').onclick=()=>copy(room.code,'Koden er kopieret.');
     $('lobbyInvite').onclick=()=>copy(inviteUrl(),'Invitationslinket er kopieret.');
+    try{$('lobbyName').value=localStorage.getItem(nameKey)??'';}catch{}
     const code=new URLSearchParams(location.search).get('lobby');
     if(/^\d{6}$/.test(code??'')){
       $('lobbyCodeInput').value=code;
       adapter.openPanel('lobbyPanel',null,false);
-      $('lobbyName').focus();
+      $('lobbyJoin').focus();
     }
     let credentials;
     try{credentials=JSON.parse(sessionStorage.getItem(sessionKey));}catch{}
