@@ -2,6 +2,7 @@
 // Finds the test files, so a new test needs no line in package.json.
 //   node scripts/run-tests.cjs node [args]     every tests/*.test.js without Playwright
 //   node scripts/run-tests.cjs browser [args]  every Playwright file but the long runs
+//   node scripts/run-tests.cjs long [args]     only the long browser runs
 //   node scripts/run-tests.cjs <kind> --list   only print the files
 const fs = require('node:fs');
 const path = require('node:path');
@@ -27,7 +28,8 @@ const BROWSER_APART = [
 function pick(kind) {
   if (kind === 'node') return files.filter(name => !usesBrowser(name) && !NODE_APART[name]);
   if (kind === 'browser') return files.filter(name => usesBrowser(name) && !BROWSER_APART.includes(name));
-  throw Error('Unknown kind: ' + kind + ' (node or browser)');
+  if (kind === 'long') return files.filter(name => BROWSER_APART.includes(name));
+  throw Error('Unknown kind: ' + kind + ' (node, browser or long)');
 }
 
 if (require.main === module) {
