@@ -4,10 +4,10 @@
 const Sim=globalThis.TackSimulation,P=Sim.physics,Cloth=Sim.cloth;
 const clamp=(value,min,max)=>Math.max(min,Math.min(max,value));
 // The name over another sailor, in one place. width and height are today's
-// plate in metres. Within `full` metres the plate keeps the size it has on the
-// screen there and shrinks to nearShare of it at `near`. style a: only that;
+// plate in metres. Within `full` metres the plate shrinks on the screen, evenly
+// with the distance, to nearShare of its size there at `near`. style a: only that;
 // b: it also climbs above the masthead; c: inside dotFrom it turns into a dot.
-const NAMEPLATE={width:5,height:2.2,full:40,near:10,nearShare:.8,overMast:1.2,dotFrom:30,dotFade:12,dot:.9,
+const NAMEPLATE={width:5,height:2.2,full:60,near:8,nearShare:.45,overMast:1.2,dotFrom:30,dotFade:12,dot:.9,
  style:(new URLSearchParams(globalThis.location?.search||'').get('navneskilt')||'a').toLowerCase()};
 function nameDot(color){
  const c=document.createElement('canvas');c.width=c.height=64;const q=c.getContext('2d');
@@ -236,12 +236,12 @@ class Fleet {
   return label;
  }
  // The plate is as large as today far off, so the others can be found. Inside
- // NAMEPLATE.full it stops growing on the screen and shrinks a little, down to
- // a fixed small size at NAMEPLATE.near, so it never covers her sails.
+ // NAMEPLATE.full it shrinks on the screen in step with the distance, down to
+ // nearShare at NAMEPLATE.near, so it never covers her sails.
  updateNameplate(label,distance){
   const look=NAMEPLATE,fade=clamp((460-distance)/150,0,1),own=label.userData.nameplate;
   label.visible=distance<460;
-  const d=Math.max(distance,1),near=clamp((look.full-d)/(look.full-look.near),0,1),ease=near*near*(3-2*near);
+  const d=Math.max(distance,1),near=clamp((look.full-d)/(look.full-look.near),0,1),ease=near;
   // size is the plate's world size as a part of today's: today's size far off,
   // and close by the size that keeps its height on the screen as at `full`.
   const size=d>=look.full?1:d/look.full*(1-(1-look.nearShare)*ease);
