@@ -191,8 +191,8 @@
    // the hull's own length/volume and beam/draught ratios, 7.3 and 5.3.
    // The shell balances at the centroid of its own plan, and winches and
    // rudder gear sit in the cockpit. She then floats level with the crew aboard.
-   hullMass:700,rigMass:130,equipmentMass:124,equipmentCGX:-.85,ballastMass:760,crewMass:320,hullCGX:-.55,hullCGY:.10,rigCGY:4.4,
-   ballastX:.10,ballastY:-2.12,ballastVolume:.096,keelBottomY:-2.27,keelTopY:-.26,keelChord:.80,keelArea:1.35,
+   hullMass:700,rigMass:130,equipmentMass:124,equipmentCGX:-.85,ballastMass:760,crewMass:320,hullCGX:-.55,hullCGY:.24,rigCGY:4.54,
+   ballastX:.10,ballastY:-1.98,ballastVolume:.096,keelBottomY:-2.13,keelTopY:-.26,keelChord:.80,keelArea:1.35,
    sailFloggingCD:.04,boomSwingRate:2.8,mastDragArea:.54,railDragArea:.17,broachYaw:.0032,sailArea:66.2,mainArea:42.6,jibArea:23.6,mastX:1.20,mastTop:13.6,boomY:1.30,boomLength:4.72,sailLuff:12.1,
    sailCPChord:1.90,sailCPHeight:5.85,mainCPX:-.62,mainCPHeight:5.85,jibCPX:1.65,jibCPHeight:5.15,
    jibTackX:4.55,jibTackY:.77,jibHeadX:1.20,jibHeadY:12.5,jibLuff:12.20,
