@@ -24,9 +24,10 @@ function next(){
  }
 }
 // Resolves with the clip, or with null if it can't be had. Asking twice is free.
-function load(ctx,name){
+// first: it goes to the head of the line.
+function load(ctx,name,first){
  const clip=clips.get(name);if(!clip)return Promise.resolve(null);
- return clip.promise??=new Promise(done=>{queue.push({clip,ctx,done});next();});
+ return clip.promise??=new Promise(done=>{queue[first?'unshift':'push']({clip,ctx,done});next();});
 }
 const get=name=>{const c=clips.get(name);return c?.buffer?c:null;};
 const loadAll=(ctx,names)=>Promise.all(names.map(n=>load(ctx,n))).then(all=>all.every(Boolean)?all:null);

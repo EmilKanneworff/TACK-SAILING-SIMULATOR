@@ -24,6 +24,7 @@ const profiles={
   laser:{wake:.46,wave:.103,spacing:.32,life:24,response:.12},
   // A short pram at walking pace: a small, close wake, as a 2.3 m waterline makes.
   optimist:{wake:.40,wave:.075,spacing:.24,life:16,response:.10},
+  folkboat:{wake:.48,wave:.12,spacing:.47,life:28,response:.17},
   dinghy:{wake:.46,wave:.11,spacing:.48,life:26,response:.15},
   yacht:{wake:.62,wave:.155,spacing:.61,life:32,response:.27},
   ferry:{wake:.72,wave:.17,spacing:.61,life:34,response:.30,beside:.30},
@@ -148,6 +149,25 @@ function sternShare(a,x,y){
   if(Math.abs(dx)>far||Math.abs(dy)>far)return 0;
   const along=(dx*a.cos+dy*a.sin)/a.length,across=Math.abs(dx*a.sin-dy*a.cos)/a.beam;
   return STERN_CALM*a.strength*smooth(-2.4,-1.6,along)*(1-smooth(.1,.55,along))*(1-smooth(.8,1.8,across));
+}
+
+// A small inflatable is too narrow for the shared water grid, so the water
+// round her is laid as short stretches of wave. Positions are metres: x forward,
+// z to the side.
+function skiffWaves(model,time,way,planing=0){
+  const run=smooth(.6,3.2,way),waves=[];
+  if(run<=0)return waves;
+  const L=model.length,half=model.beam/2,high=.15*run*(1-.4*planing),back=.22*L*planing;
+  waves.push({x:.47*L-back,z:0,amplitude:high,len:.7,width:.85,angle:0});
+  for(const side of [-1,1])for(const [x,out,share,len] of [[.20,.22,1,1.15],[-.14,.34,-.75,1.2],[-.52,.55,.75,1.25]])
+    waves.push({x:x*L-back,z:side*(half+out),amplitude:high*share,len,width:.66,angle:side*.34});
+  // No two humps of the boil behind the motor are alike, and none stands still.
+  const transom=-.48*model.length;
+  for(let i=0;i<4;i++){
+    const beat=Math.sin(time*(8.3+2.9*i)+1.7*i)*.6+Math.sin(time*(13.1-1.3*i)+4.2*i)*.4;
+    waves.push({x:transom-.45-.6*i,z:.30*Math.sin(time*(5.3+1.9*i)+2.1*i),amplitude:run*(.03+.085*beat)*(1-.17*i),len:.62,width:.55,angle:0});
+  }
+  return waves;
 }
 
 class HullWater {
@@ -845,6 +865,11 @@ class HullWater {
           fx.packets.push({...at,dirX:forwardX,dirY:forwardY,amplitude:-dry*.55,len:long*.9,width:beam*.8,phase:0,heap:true});
         }
       }
+      if(model.id==='gummi'&&!recovering&&wetHull>.1)for(const w of skiffWaves(model,s.time,way,planing)){
+        const c=Math.cos(w.angle),n=Math.sin(w.angle);
+        fx.packets.push({x:s.x+forwardX*w.x+rx*w.z,y:s.y+forwardY*w.x+ry*w.z,dirX:forwardX*c-rx*n,dirY:forwardY*c-ry*n,
+          amplitude:w.amplitude*wetHull,len:w.len,width:w.width,phase:0,heap:true,skiff:true});
+      }
       if(!recovering){
         const fore=shoulders.filter((_,i)=>i%2===0).reduce((a,b)=>a.depth>=b.depth?a:b);
         const root=bow.depth>-.055?bow:belly&&fore.depth<-.055?belly:fore;
@@ -973,8 +998,8 @@ class HullWater {
     for(const [,fx] of inView){
       {
         // Her own crests first, then the water she shoves aside in a slide.
-        const own=fx.packets.filter(p=>!p.shove).slice(0,fx.local?(fx.actor.isCat||fx.actor.model.kind==='dinghy'?8:4):1);
-        for(const p of fx.local?[...own,...fx.packets.filter(p=>p.shove)]:own)push(p,p.kx||0,p.ky||0,p.heap||p.kx?.0001:0);
+        const own=fx.packets.filter(p=>!p.shove&&!p.skiff).slice(0,fx.local?(fx.actor.isCat||fx.actor.model.kind==='dinghy'?8:4):1);
+        for(const p of fx.local?[...fx.packets.filter(p=>p.skiff),...own,...fx.packets.filter(p=>p.shove)]:own)push(p,p.kx||0,p.ky||0,p.heap||p.kx?.0001:0);
       }
       this.wakeWaves(fx,s.time,s,push,!fx.local?{along:1,arms:1}:light?{along:fx.actor.isCat?2:4,arms:fx.actor.isCat?2:3,inner:1}:{along:fx.actor.isCat?3:5,arms:fx.actor.isCat?3:4,inner:2});
       for(const p of fx.windows){
@@ -1045,6 +1070,6 @@ class HullWater {
   }
 }
 
-HullWater.waveShader=waveShader;HullWater.reflectLayer=reflectLayer;HullWater.stern={of:sternOf,share:sternShare};
+HullWater.waveShader=waveShader;HullWater.reflectLayer=reflectLayer;HullWater.stern={of:sternOf,share:sternShare};HullWater.skiffWaves=skiffWaves;
 root.SailingHullWater=HullWater;
 })(typeof window==='undefined'?globalThis:window);
