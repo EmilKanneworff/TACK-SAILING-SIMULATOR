@@ -415,7 +415,7 @@
    ironsSpeed:0,ironsYawAcceleration:0,ironsMaxYawRate:0,courseScale:5,flotationVolume:900,color:'#1f4fa0'}),
   rib:powerboat('light'),
   jetski:make('jetski','Jetski 320','320 hk, vandstråle og én fører. 3,66 meter.',root.PowerboatLines.jetski()),
-  mahogni:make('mahogni','Mahogni V8','To V8-motorer, aksler og ror. 8,45 meter.',root.PowerboatLines.mahogni()),
+  mahogni:make('mahogni','Mahogni V12','To V12-motorer, aksler og ror. 8,45 meter.',root.PowerboatLines.mahogni()),
   windsurfer:windsurfer(8),
   skiff:make('skiff','Skiff 49','To i trapez på 4,99 meter. Hurtig, let og uden ro.',root.SailingSkiff.config()),
   '29er':make('29er','29er','4,45 meter. Lille skiff: én i trapez og én hænger ud.',root.SailingSkiff.config29()),

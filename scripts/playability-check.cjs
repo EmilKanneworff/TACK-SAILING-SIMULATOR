@@ -221,7 +221,7 @@ async function runPlan(page, tick, plan, snapshots, captureDir) {
     }
     if (actions.includes('@restart')) {
       await tick(200);
-      await page.keyboard.press('KeyR');
+      await page.evaluate(() => document.querySelector('#restartButton').click());
     }
     if (actions.includes('@boat')) {
       await tick(200);

@@ -78,7 +78,7 @@ const ACTIONS={
  async sails(){const keys=['f','1','f','2','f','4','f','6','f','7','f','8'];const n=2*Math.floor(between(2,6));act('sails',{n});for(let i=0;i<n;i++)await press(pick(keys),20);await press('Escape',20);await awake();},
  async pause(){const n=2*Math.floor(between(1,6));act('pause',{n});for(let i=0;i<n;i++){await press('Space',10);await wait(between(5,120));}await run(()=>{if(document.body.classList.contains('paused')){}});},
  async land(){const id=pick(['rib','jetski']),where=pick(['land','town']);act('land',{id,where});await boat(id);
-  await run(where=>{const e=document.getElementById('introLaunch'),v=[...e.options].map(o=>o.value);e.value=v.includes(where)?where:v[v.length-1];e.dispatchEvent(new Event('change',{bubbles:true}));},where);await press('r');await wait(400);
+  await run(where=>{const e=document.getElementById('introLaunch'),v=[...e.options].map(o=>o.value);e.value=v.includes(where)?where:v[v.length-1];e.dispatchEvent(new Event('change',{bubbles:true}));},where);await page.evaluate(()=>document.querySelector('#restartButton').click());await wait(400);
   for(let i=0;i<5;i++){await press(pick(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','w','s']),between(300,1500));if(random()<.7)await press(pick(['e','q','r','Tab']),30);}
   await run(()=>{const e=document.getElementById('introLaunch');e.value=e.options[0].value;e.dispatchEvent(new Event('change',{bubbles:true}));});},
  async topspeed(){const id=pick(['rib','jetski','mahogni','gummi','minijet','ac75','ac72','skiff','29er','windsurfer']);act('topspeed',{id});await boat(id);await fast(between(8,18),between(.6,2));
@@ -87,7 +87,7 @@ const ACTIONS={
   await run(([v,a,which])=>{const G=SAILING_GAME,s=G.state,spots=[[-9,127],[-60,60],[20,190],[4,-47],[-1210,-1180],[-520,-2010]],[x,y]=spots[which%spots.length];Object.assign(s,{x:x-Math.cos(a)*25,y:y-Math.sin(a)*25,theta:a,vx:v*Math.cos(a),vy:v*Math.sin(a)});},[v,turn,Math.floor(random()*6)]);await wait(between(1500,5000));},
  async capsize(){const way=pick([1,-1]);act('capsize',{way});await run(w=>{const s=SAILING_GAME.state;s.heel=w*1.7;s.heelRate=w*3;},way);await wait(between(600,6000));},
  async pitchpole(){act('pitchpole');await run(()=>{const s=SAILING_GAME.state;s.pitch=-.8;s.pitchRate=-3;s.vx*=2;s.vy*=2;});await wait(between(500,3000));},
- async restart(){act('restart');await press('r');await wait(between(50,700));},
+ async restart(){act('restart');await page.evaluate(()=>document.querySelector('#restartButton').click());await wait(between(50,700));},
  async course(){act('course');await run(()=>{document.getElementById('courseStart')?.click();});await wait(300);await awake();},
  async resize(){const n=2+Math.floor(random()*5),sizes=[];for(let i=0;i<n;i++)sizes.push([Math.round(between(340,1900)),Math.round(between(300,1050))]);act('resize',{sizes});for(const [width,height] of sizes){await limit(page.setViewportSize({width,height}),20000,'resize');await wait(between(30,400));}await page.setViewportSize({width:1366,height:768});},
  async tab(){const ms=between(300,7000);act('tab',{ms:Math.round(ms)});const other=await browser.contexts()[0].newPage();await other.bringToFront();await wait(ms);await page.bringToFront();await other.close();await wait(200);},
