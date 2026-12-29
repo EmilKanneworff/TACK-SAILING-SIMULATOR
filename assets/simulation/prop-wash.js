@@ -28,8 +28,8 @@ function streams(s,m){
     const T=motor.thrust||0,ahead=motor.shaft>0,bend=ahead?.75*(s.rudder||0):0;
     // A pod throws its race the way it points, against its own thrust.
     if(m.azimuth)(motor.pods||[]).forEach((pod,i)=>{const at=p.pods[i];if(at&&pod.thrust>60&&(motor.revs||0)>.03)
-      out.push({...at,D:p.diameter,T:pod.thrust,x1:-Math.cos(pod.angle),z1:-Math.sin(pod.angle),rise:Math.cos(pod.angle)>0?.20:.90,air:.30+.70*smooth(.15,.85,motor.revs),astern:Math.cos(pod.angle)<0});});
-    else if(Math.abs(motor.shaft||0)>.03)out.push({...p.position,D:p.diameter,T:Math.abs(T),x1:ahead?-Math.cos(bend):1,z1:ahead?Math.sin(bend):0,rise:ahead?.20:.90,air:.30+.70*smooth(.15,.85,Math.abs(motor.shaft)),astern:!ahead});
+      out.push({...at,D:p.diameter,T:pod.thrust,x1:-Math.cos(pod.angle),z1:-Math.sin(pod.angle),rise:Math.cos(pod.angle)>0?.20+.60*(motor.churn||0):.90,air:Math.max(.30+.70*smooth(.15,.85,motor.revs),motor.churn||0),astern:Math.cos(pod.angle)<0});});
+    else if(Math.abs(motor.shaft||0)>.03)out.push({...p.position,D:p.diameter,T:Math.abs(T),x1:ahead?-Math.cos(bend):1,z1:ahead?Math.sin(bend):0,rise:ahead?.20+.60*(motor.churn||0):.90,air:Math.max(.30+.70*smooth(.15,.85,Math.abs(motor.shaft)),motor.churn||0),astern:!ahead});
     const force=Math.abs(motor.bowForce||0),side=-Math.sign(motor.bow||0);
     if(force>60)out.push({x:p.bowPosition.x,y:p.bowPosition.y,z:side*root.SailingBoats.halfBeamAt(m,p.bowPosition.x),D:p.bowDiameter||.45,T:force,x1:0,z1:side,rise:p.bowRise??.10,air:.9});
     return out;
@@ -50,7 +50,7 @@ function streams(s,m){
       const angle=m.shafts?(way>0?.75*(s.rudder||0):0):s.rudder||0,trim=motor.trim||0,at=drive.hub(p,p.positions[i],trim),hard=smooth(.05,.6,Math.abs(e.order||0));
       if(!m.shafts){at.x-=(Math.cos(angle)-1)*.25;at.z+=Math.sin(angle)*.25;}
       // The exhaust of an outboard leaves through the hub, so its race is white even at low revs.
-      out.push({...at,D:p.diameter,T,x1:-way*Math.cos(angle),z1:way*Math.sin(angle),rise:way>0?(m.shafts?.16:.20+Math.max(0,trim)*.5):.50,air:m.shafts?.24+.60*hard:.55+.45*hard,astern:way<0});
+      out.push({...at,D:p.diameter,T,x1:-way*Math.cos(angle),z1:way*Math.sin(angle),rise:way>0?(m.shafts?.16:.20+Math.max(0,trim)*.5):.50+.45*(motor.churn||0),air:m.shafts?.24+.60*hard:Math.max(.55+.45*hard,motor.churn||0),astern:way<0});
     });
     return out;
   }

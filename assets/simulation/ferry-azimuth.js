@@ -61,7 +61,8 @@ function forces(s,c,a,wind,P,env,dt){
   // The water that meets the pod, along the way it points.
   const inflow=u*cos+(v+omega*at.x)*sin;
   m.under=root.SailingPowerboat?root.SailingPowerboat.dipped(P.waterContact(s,at,env).depth,p.diameter/2):1;
-  const thrust=F.propeller(p,c.waterDensity,m.revs||0,inflow).thrust*m.under*(pod.aim??1);
+  // The player's Motorkraft turns the pods faster, as on the other motor boats.
+  const thrust=F.propeller(p,c.waterDensity,(m.revs||0)*(root.SailingPowerboat?.revsOf(c)??1),inflow).thrust*m.under*(pod.aim??1);
   pod.thrust=thrust;total+=thrust;
   add(at,thrust*cos,thrust*sin);
  });
