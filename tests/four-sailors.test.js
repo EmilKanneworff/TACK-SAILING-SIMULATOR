@@ -49,7 +49,7 @@ test('four sailors share one race through the public relay and a fifth is turned
     const code=await host.locator('#lobbyCode').textContent();
     const guests=await Promise.all([['Anna','dinghy',0],['Bo','yacht',90],['Carla','ac75',0]].map(async args=>{
       const page=await sailor(...args);
-      await page.fill('#lobbyCodeInput',code);
+      await page.click('#lobbyTabJoin');await page.fill('#lobbyCodeInput',code);
       await page.click('#lobbyJoin');
       await expect(page.locator('#lobbyRoom')).toBeVisible();
       return page;
@@ -58,7 +58,7 @@ test('four sailors share one race through the public relay and a fifth is turned
     for(const page of everyone)await expect(page.locator('#lobbyCount')).toHaveText('4 / 4 spillere');
 
     const fifth=await sailor('Femte','laser');
-    await fifth.fill('#lobbyCodeInput',code);
+    await fifth.click('#lobbyTabJoin');await fifth.fill('#lobbyCodeInput',code);
     await fifth.click('#lobbyJoin');
     await expect(fifth.locator('#lobbyMessage')).toHaveText('Lobbyen er fuld.');
     await contexts.pop().close();
