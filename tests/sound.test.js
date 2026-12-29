@@ -31,6 +31,13 @@ test('a sailing boat fetches water, wind and cloth, and nothing of what she has 
   expect(page.errors).toEqual([]);
 });
 
+test('the anchor is heard with its own recordings the first time it goes: they are there before anyone lets go', async ({ page }) => {
+  await aboard(page, 'mahogni');
+  await expect.poll(() => page.evaluate(() => ['ud', 'tov', 'hal', 'haand', 'plask', 'bund', 'laas'].filter(n => !TackSoundBank.get('anker-' + n)))).toEqual([]);
+  expect(await page.evaluate(() => !!SAILING_GAME.state.gear?.anchor)).toBe(false);
+  expect(page.errors).toEqual([]);
+});
+
 test('the ferry fires at the revs on her panel, each diesel by itself', async ({ page }) => {
   await aboard(page, 'ferry');
   await expect.poll(() => page.files.filter(f => /^six-/.test(f)).length).toBe(4);
