@@ -21,16 +21,14 @@ test('Gennaker is white and the visible cloth follows the simulated lee side',as
   const neg=sumZ();
   state.spinnaker.sideBlend=1;
   scene.updateBoat(state,env,0);
-  const {rows,cols}=mesh.userData.grid;
-  const chord=i=>Math.hypot(p.getX(i+cols)-p.getX(i),p.getZ(i+cols)-p.getZ(i));
+  // The area of the drawn cloth itself, triangle by triangle.
+  const {rows,cols}=mesh.userData.grid,at=(i,j)=>new scene.T.Vector3().fromBufferAttribute(p,j*(cols+1)+i);
   let area=0;
-  for(let i=0;i<rows;i++){
-   const a=i*(cols+1),b=a+cols+1;
-   area+=(p.getY(b)-p.getY(a))*(chord(a)+chord(b))/2;
-  }
+  for(let j=0;j<rows;j++)for(let i=0;i<cols;i++)for(const [a,b,c] of [[at(i,j),at(i,j+1),at(i+1,j)],[at(i+1,j),at(i,j+1),at(i+1,j+1)]])
+   area+=b.sub(a).cross(c.sub(a)).length()/2;
   return {visible:mesh.visible,cloth:mesh.material.map===SAILING_GAME.scene.spinnakerMesh.material.map?'shared':mesh.material.map?'own':'none',vertexColors:mesh.material.vertexColors,
    neg,pos:sumZ(),area,expectedArea:SailingBoats.get('yacht').gennakerArea};
  });
  expect(r.visible).toBe(true);expect(r.cloth).toBe('own');expect(r.vertexColors).toBe(false);expect(r.neg).toBeLessThan(0);expect(r.pos).toBeGreaterThan(0);
- expect(Math.abs(r.area-r.expectedArea)).toBeLessThan(1);
+ expect(Math.abs(r.area/r.expectedArea-1)).toBeLessThan(.05);
 });
