@@ -1701,6 +1701,8 @@ const distanceToBounds=(bounds,x,z)=>Math.hypot(
 const inDetailRange=(distance,limit,visible)=>distance<limit+(visible?14:0);
 // Each motor craft has a model of its own.
 const motorCraft=m=>({rib:global.TackRib,jetski:global.TackJetski,mahogni:global.TackMahogni,gummi:global.TackGummi,minijet:global.TackMinijet,speedboat:global.TackSpeedboat,windsurfer:global.TackWindsurf})[m.id]||global.TackFerry;
+// How far over a motorboat's deck the sea is still left out of the picture, m.
+const DRY_ABOVE_DECK=.8;
 // All drops have the same fields in the same order, so the thousands that a
 // fast boat throws up are read quickly.
 class SprayDrop {
@@ -1838,7 +1840,7 @@ class SailingScene {
     bathymetryMap.minFilter=bathymetryMap.magFilter=T.LinearFilter;bathymetryMap.needsUpdate=true;
     const sky=this.sky.material.uniforms;
     this.waterUniforms={foamShown:{value:1},...this.hullWater.uniforms,...this.foamMap.uniforms,...this.slowWake.uniforms,skyPhoto:{value:this.surfaceAssets.maps.daylight},skyDusk:{value:0},skyOvercast:{value:sky.skyOvercast.value},overcastMix:sky.overcastMix,photoMix:sky.photoMix,skyBlue:sky.top,skyCloud:sky.cloudColor,cloudCover:sky.cover,windFields:{value:null},windFieldBlend:{value:0},buildingLeeMap:{value:null},buildingLeeRect:{value:new T.Vector4()},buildingLeeOn:{value:0},windFieldEnabled:{value:0},windSeedPhase:{value:0},gustShift:{value:new T.Vector2()},waveShelterEnabled:{value:0},waveExposures:{value:null},waveBlend:{value:1},seaRipples:{value:1},waveCoupled:{value:new T.Vector2()},windWaveScale:{value:1},waveFlow:{value:new T.Vector2(0,1)},rippleNormals:{value:global.SailingWaterDetail.texture(T)},...(this.shortSea=new global.TackShortSea.ShortSea(this.renderer,T)).uniforms,detailAxis:{value:new T.Vector2(0,1)},detailShare:{value:1},whitecap:{value:new T.Vector4(1,0,1,1)},bathymetryMap:{value:bathymetryMap},waterView:{value:0},brightest:{value:2.30},cloudShade:{value:global.SailingSunShade.cloud},boatShade:{value:null},boatShadeMatrix:{value:new T.Matrix4()},boatShadeOn:{value:0},time:{value:0},sea:{value:.4},windSpeed:{value:5},windDirection:{value:0},gustStrength:{value:.2},rain:{value:0},fogDensity:{value:.0018},sunStrength:{value:1},sunTint:{value:new T.Color('#fff0d6')},
-      sunDir:{value:this.V(-.45,.72,-.52).normalize()},nearColor:{value:new T.Color('#138c96')},deepColor:{value:new T.Color('#277b98')},horizonColor:{value:new T.Color('#c1e1e6')},seaDeep:{value:new T.Vector3()},seaSun:{value:new T.Vector3()},seaShoal:{value:new T.Vector3()},hullInverse:{value:new T.Matrix4()},hullBounds:{value:new T.Vector4(-2.1,2.2,.685,.222)},hullSize:{value:4.23},hullDeck:{value:new T.Vector2()},hullStations:{value:Array.from({length:16},()=>new T.Vector4())},hullForm:{value:Array.from({length:16},()=>new T.Vector2())},hullStationCount:{value:0},hullCount:{value:1},wingBox:{value:new T.Vector4()},wingRise:{value:new T.Vector4()},hullOffsets:{value:new T.Vector2(0,0)},cockpitBox:{value:new T.Vector4(-1.25,.32,.35,.015)},cockpitWet:{value:0},cockpitRadius:{value:.12},cockpitNose:{value:new T.Vector2()}};
+      sunDir:{value:this.V(-.45,.72,-.52).normalize()},nearColor:{value:new T.Color('#138c96')},deepColor:{value:new T.Color('#277b98')},horizonColor:{value:new T.Color('#c1e1e6')},seaDeep:{value:new T.Vector3()},seaSun:{value:new T.Vector3()},seaShoal:{value:new T.Vector3()},hullInverse:{value:new T.Matrix4()},hullBounds:{value:new T.Vector4(-2.1,2.2,.685,.222)},hullSize:{value:4.23},hullDeck:{value:new T.Vector2()},hullStations:{value:Array.from({length:16},()=>new T.Vector4())},hullForm:{value:Array.from({length:16},()=>new T.Vector2())},hullStationCount:{value:0},hullCount:{value:1},wingBox:{value:new T.Vector4()},wingRise:{value:new T.Vector4()},hullOffsets:{value:new T.Vector2(0,0)},cockpitBox:{value:new T.Vector4(-1.25,.32,.35,.015)},cockpitWet:{value:0},cockpitRadius:{value:.12},cockpitNose:{value:new T.Vector2()},hullDry:{value:0}};
     for(const key in SEA_COLOUR)this.waterUniforms[key].value.set(...SEA_COLOUR[key]);
     Object.assign(this.waterUniforms,{windChopDrift:{value:new T.Vector4()},
       waterDetail:{value:1},waterFade:{value:new T.Vector2()},waterOptics:{value:new T.Vector2()},waveManaged:{value:new T.Vector2()},wavePaths:{value:null},
@@ -1996,14 +1998,19 @@ class SailingScene {
         // Where the picture holds the trains itself, only the hull's own waves are left.
         vSlope=w.yz*step(seaWavesDrawn,.5)+contact.yz+heap.yz;vCurvature=w.w;vGain=seaGain(p.xz,d);vWake=contact.w;vBroken=length(contact.yz);gl_Position=projectionMatrix*viewMatrix*p;}`;
     // Where the boat is, no water and no foam is drawn.
-    const hullMask=this.hullMask=`uniform mat4 hullInverse;uniform vec4 hullBounds;uniform float hullSize;uniform vec4 hullStations[16];uniform vec2 hullForm[16],hullDeck;uniform int hullStationCount;uniform int hullCount;uniform vec2 hullOffsets;uniform vec4 wingBox,wingRise;uniform vec4 cockpitBox;uniform float cockpitWet;uniform float cockpitRadius;uniform vec2 cockpitNose;
+    const hullMask=this.hullMask=`uniform mat4 hullInverse;uniform vec4 hullBounds;uniform float hullSize;uniform vec4 hullStations[16];uniform vec2 hullForm[16],hullDeck;uniform int hullStationCount;uniform int hullCount;uniform vec2 hullOffsets;uniform vec4 wingBox,wingRise;uniform vec4 cockpitBox;uniform float cockpitWet;uniform float cockpitRadius;uniform vec2 cockpitNose;uniform float hullDry;
       bool maskOneHull(vec3 p){
-        if(p.x<hullBounds.x||p.x>hullBounds.y||abs(p.z)>hullBounds.z||p.y>hullBounds.w)return false;
+        if(p.x<hullBounds.x||p.x>hullBounds.y||abs(p.z)>hullBounds.z||p.y>hullBounds.w+hullDry)return false;
         // A station holds its place, half beam, deck edge and keel, and its form
         // the fullness of the bilge and the rise of the bottom.
         vec4 s=vec4(0.);vec2 form=vec2(1.,0.);
         for(int i=0;i<15;i++){if(i<hullStationCount-1){vec4 a=hullStations[i],b=hullStations[i+1];if(p.x>=a.x&&p.x<=b.x){float t=(p.x-a.x)/max(.0001,b.x-a.x);s=mix(a,b,t);form=mix(hullForm[i],hullForm[i+1],t);}}}
-        float w=s.y;if(w<.001||abs(p.z)>=w||p.y>s.z+hullDeck.y*(w*w-p.z*p.z))return false;
+        // A motorboat lifts over the sea she meets: it is not drawn through her
+        // deck either. Where the stern is open (no keel under the deck) it is.
+        // Over the deck only well inside the outline and short of the stem: at
+        // the rim nothing of the boat lies behind, and the sky would show there.
+        float w=s.y,deck=s.z+hullDeck.y*(w*w-p.z*p.z);if(w<.001||abs(p.z)>=w||p.y>deck+(s.z-s.w>.01?hullDry:0.))return false;
+        if(p.y>deck&&(abs(p.z)>=w*.8||p.x>hullBounds.y-.08*hullSize))return false;
         float r=abs(p.z)/w;
         if(p.y<s.w+(s.z-hullDeck.x-s.w)*((1.-form.y)*pow(r,form.x)+form.y*r))return false;
         float open=0.,sole=cockpitBox.w;
@@ -3598,14 +3605,19 @@ class SailingScene {
     this.boatRoot.updateMatrixWorld(true);this.waterUniforms.hullInverse.value.copy(this.hull.matrixWorld).invert();
     let wetDepth=-Infinity;
     for(const p of this.coamingSamples){const w=p.clone().applyMatrix4(this.hull.matrixWorld),sea=this.P.waveHeightAt(w.x,-w.z,s.time,env);wetDepth=Math.max(wetDepth,sea-w.y);}
-    this.cockpitWet=(s.hydro?.coamingClearance??-wetDepth)<-.008||(s.hydro?.cockpitWet??s.cockpitWet??0)>.08;
+    // A motorboat's cockpit opens to the sea only when she has water in her, not
+    // for one crest along the gunwale.
+    const motor=!!this.model.vee&&!this.model.sailboard,shipped=(s.hydro?.cockpitWet??s.cockpitWet??0)>.08;
+    this.cockpitWet=shipped||!motor&&(s.hydro?.coamingClearance??-wetDepth)<-.008;
     this.waterUniforms.cockpitWet.value=this.cockpitWet?1:0;this.coamingSubmergence=wetDepth;
+    this.waterUniforms.hullDry.value=motor&&!shipped&&!s.capsized&&Math.abs(s.heel)<1?DRY_ABOVE_DECK:0;
 
   }
   waterMaskedAt(worldPoint){
     // CPU twin of maskHull in the water shader, exposed for geometric QA.
     const p=(worldPoint?.isVector3?worldPoint.clone():this.V(worldPoint.x,worldPoint.y,worldPoint.z)).applyMatrix4(this.waterUniforms.hullInverse.value),m=this.model,B=global.SailingBoats,q=m.hullSections,w=this.halfBeamAt(p.x),offsets=this.isCat?(m.hullOffsets||[]):[0];
-    for(const offset of offsets){const z=p.z-offset;if(p.x<q[0][0]||p.x>q[q.length-1][0]||Math.abs(z)>=w||p.y>B.deckAt(m,p.x,z)||p.y<this.bottomAt(p.x,z))continue;
+    const dry=this.waterUniforms.hullDry.value;
+    for(const offset of offsets){const z=p.z-offset,deck=B.deckAt(m,p.x,z);if(p.x<q[0][0]||p.x>q[q.length-1][0]||Math.abs(z)>=w||p.y>deck+dry||p.y<this.bottomAt(p.x,z)||p.y>deck&&(Math.abs(z)>=w*.8||p.x>q[q.length-1][0]-.08*m.length))continue;
       if(!(this.cockpitWet&&B.insideCockpit(m,p.x,z)&&p.y>B.cockpitFloorAt(m,p.x)))return true;
     }return false;
   }
@@ -5765,6 +5777,9 @@ class SailingScene {
     const cos=Math.cos(s.theta),sin=Math.sin(s.theta),reach=Math.max(.3,Math.hypot(p.vx,p.vy,p.vh)),heft=p.heft||clamp((this.model.wings?this.model.hullBeam:this.model.beam)/2.9,.55,1.25);
     // A small bow throws drops. Only a big one tears water fine enough to hang as mist.
     const fine=clamp((heft-.5)/.6,.1,1);
+    // A planing motorboat throws flat sheets off her chine. Her puffs swell half
+    // as much, and what hangs behind her stays small: no cloud that hides her.
+    const planing=!!this.model.vee&&!this.model.sailboard,swell=planing?.45:1;
     for(let i=0;i<n;i++){
       // On a dinghy few drops gather into puffs: they looked like white balls.
       const a=this.sprayRandom(),b=this.sprayRandom(),c=this.sprayRandom(),puff=this.sprayRandom()<(this.fineSpray?0:.30+.32*fine)&&!p.drops,q=this.newDrop();
@@ -5774,11 +5789,11 @@ class SailingScene {
       // The faster a puff goes out, the lower it goes.
       q.vx=p.vx*pace+s.vx*.10*b;q.vy=p.vy*pace+s.vy*.10*b;q.vh=p.vh*(.30+.95*c)*(1.12-.3*a);
       q.ax=p.ax*(puff?1.6:1);q.ay=p.ay*(puff?1.6:1);q.t=s.time-lag;q.seed=(a*9+c)*(puff&&this.sprayRandom()>fine?-1:1);
-      q.size=puff?(.05+.075*b)*(.5+reach*.55)*heft:.010+.022*b*b;q.grow=puff?(.12+.10*reach)*heft*(.45+.55*fine):.01;
+      q.size=puff?(.05+.075*b)*(.5+reach*(planing?.35:.55))*heft:.010+.022*b*b;q.grow=puff?(.12+.10*reach)*heft*(.45+.55*fine)*swell:.01;
       if(p.roof<1){q.size=Math.min(q.size,.35*Math.max(.1,p.roof));q.grow*=.4;}
       q.alpha=puff?.16+.62*p.strength:.55+.35*b;q.landing=null;this.flight(q,puff?p.fall||3.2+2*c:0,s.wind,p.life);
       // The hardest jets also leave a fine mist that hangs and drifts to leeward.
-      if(puff&&reach>2.4&&a<.3*fine){q.vh*=1.25;q.size*=1.6;q.grow*=2.6;q.alpha*=.42;this.flight(q,1.3+1.2*c,s.wind,1.9);}
+      if(puff&&reach>2.4&&a<.3*fine){q.vh*=planing?1:1.25;q.size*=planing?1.2:1.6;q.grow*=planing?1.5:2.6;q.alpha*=.42;this.flight(q,planing?2.6+1.2*c:1.3+1.2*c,s.wind,planing?1.2:1.9);}
       this.spray.push(q);
     }
   }
