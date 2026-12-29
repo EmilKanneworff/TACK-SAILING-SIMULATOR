@@ -2002,7 +2002,7 @@ class SailingScene {
       uniform float windSpeed,windDirection,gustStrength;varying vec4 vSite;varying float vOpen;
       ${global.SailingWind.shader}
       ${global.SailingFoamMap.lift}
-      varying vec3 vWorld;varying vec2 vSlope,vGain;varying float vCurvature,vWake,vSpread,vBroken;uniform float seaWavesDrawn,foamShown;${this.waveShader}
+      varying vec3 vWorld;varying vec2 vSlope,vGain;varying float vCurvature,vWake,vSpread,vBroken,vFine;uniform float seaWavesDrawn,foamShown;${this.waveShader}
       ${global.SailingHullWater.waveShader}
       ${global.SailingFineWater.shader}
       void main(){vec4 p=modelMatrix*vec4(position,1.);
@@ -2020,7 +2020,7 @@ class SailingScene {
           vec2 radial=radius>.01?position.xz/radius:vec2(1.,0.);
           w=waveAtDepth(p.xz,radial,waveSpacing,waveShelterEnabled>.5?d:40.)*(1.-smoothstep(waterFade.x,waterFade.y,radius));
         }
-        vec4 contact=contactWave(p.xz);vec3 heap=foamHeap(p.xz,radius)*foamShown;p.y=w.x+contact.x+heap.x+fineWave(p.xz).x;
+        vec4 contact=contactWave(p.xz);vec3 heap=foamHeap(p.xz,radius)*foamShown;float fine=fineWave(p.xz).x;vFine=max(0.,fine);p.y=w.x+contact.x+heap.x+fine;
         // What a propeller drives up lifts the sea itself.
         if(raceFrame.w>0.&&radius<90.)p.y+=raceAt(p.xz).z*(1.-smoothstep(60.,90.,radius));vWorld=p.xyz;
         // Where the picture holds the trains itself, only the hull's own waves are left.
@@ -2071,7 +2071,7 @@ class SailingScene {
       ${hullMask}
       uniform sampler2D boatReflection;uniform mat4 boatReflectionMatrix;uniform float boatReflectionEnabled,boatReflectionHeight;
       uniform int contactWindowCount;uniform vec4 contactWindows[12],contactWindowBounds;
-      uniform float wakeBreak,foamShown;varying vec3 vWorld;varying vec2 vSlope,vGain;varying float vCurvature,vWake,vSpread,vBroken;
+      uniform float wakeBreak,foamShown;varying vec3 vWorld;varying vec2 vSlope,vGain;varying float vCurvature,vWake,vSpread,vBroken,vFine;
       // Slope and folding of all the waves that lift a boat, at this very pixel.
       vec2 seaSlope=vec2(0.);float seaFold=0.;
       ${this.skyProjection}
@@ -2320,7 +2320,8 @@ class SailingScene {
           #include <colorspace_fragment>
           return;
         }
-        if(maskHull(vWorld))discard;
+        // The fine water only adds to the drawn sea, and may not lift it onto a deck.
+        if(maskHull(vWorld)||vFine>0.&&maskHull(vWorld-vec3(0.,vFine,0.)))discard;
         float depth=vSite.w;
         vec2 wideOf=dFdx(vWorld.xz),tallOf=dFdy(vWorld.xz);float pixelWide=length(wideOf),pixelTall=length(tallOf);
         float folding=0.,rough=farRough;
