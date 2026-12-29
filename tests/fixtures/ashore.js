@@ -49,16 +49,20 @@ async function moorInFaaborg(page, url, boat, options = {}) {
 
 const place = page => page.evaluate(() => { const w = SAILING_GAME.walker, at = w.at; return { x: at.x, y: at.y, h: at.h, turn: w.turn }; });
 
-// Turn towards it with A and D, and walk with W, as a player does.
-async function walkTo(page, to, near = .9) {
+// Step towards it with W, A, S and D, whichever way he faces, as a player does.
+// With `run` Shift is held. Returns the fastest he was seen to go.
+async function walkTo(page, to, near = .9, run = false) {
+  let fastest = 0;
   for (let i = 0; i < 400; i++) {
     const at = await place(page), far = Math.hypot(to.x - at.x, to.y - at.y);
-    if (far < near) return;
-    const aim = Math.atan2(to.y - at.y, to.x - at.x), off = Math.atan2(Math.sin(aim - at.turn), Math.cos(aim - at.turn));
-    const turn = Math.abs(off) > .15, key = turn ? (off > 0 ? 'KeyA' : 'KeyD') : 'KeyW';
-    await page.keyboard.down(key);
-    await page.waitForTimeout(turn ? Math.abs(off) / 2.4 * 800 : Math.min(far / 1.8, .7) * 1000);
-    await page.keyboard.up(key);
+    if (far < near) return fastest;
+    const off = Math.atan2(to.y - at.y, to.x - at.x) - at.turn, keys = run ? ['ShiftLeft'] : [];
+    if (Math.cos(off) > .38) keys.push('KeyW'); else if (Math.cos(off) < -.38) keys.push('KeyS');
+    if (Math.sin(off) > .38) keys.push('KeyA'); else if (Math.sin(off) < -.38) keys.push('KeyD');
+    for (const key of keys) await page.keyboard.down(key);
+    await page.waitForTimeout(Math.min(far / (run ? 5 : 1.4), run ? 1.2 : .7) * 1000);
+    fastest = Math.max(fastest, await page.evaluate(() => SAILING_GAME.walker.pace));
+    for (const key of keys) await page.keyboard.up(key);
   }
   throw new Error('Never got there: ' + JSON.stringify({ to, at: await place(page) }));
 }

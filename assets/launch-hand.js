@@ -85,7 +85,7 @@
     }
     // Joints for what she does. Her own x is forward and z to the right.
     shape(act,s,dt,pace,walked,{x,y,h},t){
-      const c=Math.cos(this.turn),q=Math.sin(this.turn),under=(a,b)=>clamp((this.floor||floor)(x+a*c+b*q,y+a*q-b*c)-h,-.22,.22);
+      const c=Math.cos(this.turn),q=Math.sin(this.turn),under=(a,b)=>clamp(floor(x+a*c+b*q,y+a*q-b*c)-h,-.22,.22);
       const breath=.004*Math.sin(s.time*1.7),up={x:0,y:1,z:0},spot=(a,b,lift=0)=>({x:a,y:.06+under(a,b)+lift,z:b});
       let pelvis={x:0,y:.995+breath,z:0},feet=[spot(.05,.13),spot(-.04,-.13)],hands=[{x:.06,y:.84,z:.26},{x:.04,y:.84,z:-.26}],bow=.02,look=0,down=.05;
       if(pace>.2){

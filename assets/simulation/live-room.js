@@ -185,6 +185,7 @@ class RoomSimulation {
       const player = players.get(id);
       const control = player.ws && now-player.inputAt<700 ? player.control : neutral(player.control);
       if(control.guests)state.guests=control.guests;else delete state.guests;
+      if(control.ashore)state.ashore=true;else delete state.ashore;
       before.set(id,{ x:state.x,y:state.y,theta:state.theta,heel:state.heel,pitch:state.pitch,capsized:state.capsized,recovering:state.recovering });
       Sim.stepFleetBoat(state,control,{...active,lee:lees.filter(lee=>lee.id!==id),ironsHelp:control.ironsHelp,helmHold:control.helmHold!==false,controlRate:control.controlRate,
         controlSensitivity:control.controlSensitivity,motionDamping:control.motionDamping,marks:this.model?.buoys},fixedDt,world,now);

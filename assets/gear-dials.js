@@ -80,7 +80,7 @@
     // fenders, lines and anchor are one press away. The most used come first.
     atHand(){
       const rank=['fenders','berth','anchor','mooring','pilot','land','tube'];
-      return this.panel.tools('harbour').sort((a,b)=>rank.indexOf(a.id)-rank.indexOf(b.id)).map(tool=>({id:tool.id,name:tool.name,key:tool.hint,spare:!['fenders','berth'].includes(tool.id),detail:tool.detail,press:button=>this.panel.press(tool,button),read:c=>{
+      return this.panel.tools('harbour').filter(t=>t.id!=='ashore').sort((a,b)=>rank.indexOf(a.id)-rank.indexOf(b.id)).map(tool=>({id:tool.id,name:tool.name,key:tool.hint,spare:!['fenders','berth'].includes(tool.id),detail:tool.detail,press:button=>this.panel.press(tool,button),read:c=>{
         const v=tool.view(c),on=!!(v.pressed||v.lit),{anchor}=c.g;
         return {on,busy:v.busy,off:on?'':v.off,text:v.full||v.state,...tool.id==='anchor'?{value:Math.min(1,(anchor.rode||0)/50),figure:on?whole(anchor.rode||0)+' m':''}
           :tool.id==='pilot'?{value:v.value,figure:on?v.state:''}:{value:v.value??+on}};}}));

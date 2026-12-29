@@ -106,3 +106,13 @@ test('only a boat that is made fast and lies still is left',()=>{
   assert.ok(!Walk.moored({vx:0,vy:0,gear:{berth:{...berth,off:.3}}}));
   assert.ok(!Walk.moored({vx:0,vy:0,capsized:true,gear:{berth}}));
 });
+
+test('the boat weighs less while the helm is ashore', () => {
+  const sim = require('../assets/simulation/node.js').createSimulation();
+  for (const [id, gone] of [['rib', 80], ['dinghy', 80], ['racer', null]]) {
+    const all = sim.profiles.get(id), left = sim.profiles.get({ boatId: id, ashore: true });
+    assert.ok(left.mass < all.mass && left.crewMass > 0);
+    if (gone) assert.ok(Math.abs(all.mass - left.mass - gone) < 1e-6);
+    assert.equal(sim.profiles.get({ boatId: id }).mass, all.mass);
+  }
+});

@@ -4985,7 +4985,7 @@ class SailingScene {
   }
   sailPoint(u,v,s){this.sailView.read(s,null,0,true);return this.sailView.at(u,v,this.V(0,0,0));}
   updateBoat(s,env,dt){
-    this.updateBoatModel(s,env,dt);this.afoot?.hide(this);
+    this.updateBoatModel(s,env,dt);globalThis.TackWalk?.unmanned(this,s);
     global.TackGuestsView.update(this,s);
     if(this.isMotor||s.gear?.engine)(this.race??=new global.TackPropRace.Race(this)).update(s);
     global.SailingGearView?.update(this,s,env);
@@ -8096,7 +8096,7 @@ function waters(){
   return mode==='course'&&course?.model?{...env,marks:course.model.buoys,boatWater}:{...env,boatWater};
 }
 function fixedStep(stepNowMs=performance.now()){
-  syncGuests();const control=input();if(state.guests)control.guests=state.guests;pendingTaps.clear();pendingTouchSteer=null;previous=snapshot(state);
+  syncGuests();const control=input();if(state.guests)control.guests=state.guests;if(state.ashore)control.ashore=true;pendingTaps.clear();pendingTouchSteer=null;previous=snapshot(state);
   const live=globalThis.FriVindLobby;
   if(!keepIfWhole())return;
   try{
@@ -8165,7 +8165,7 @@ function saveGame(clean=false,force=false){
   try{
     const whole=lastGood?.boatId===state.boatId?lastGood.state:state;
     if(resumable()&&!whole.tow&&!brokenNumber(whole)){
-      settingsStorage?.setItem(RESUME_KEY,JSON.stringify({v:1,revision,at:Date.now(),clean,boat:whole.boatId,state:whole}));
+      settingsStorage?.setItem(RESUME_KEY,JSON.stringify({v:1,revision,at:Date.now(),clean,boat:whole.boatId,state:{...whole,ashore:undefined}}));
     }else if(clean&&started){
       const saved=readResume();
       if(saved&&!saved.clean)settingsStorage?.setItem(RESUME_KEY,JSON.stringify({...saved,clean:true}));

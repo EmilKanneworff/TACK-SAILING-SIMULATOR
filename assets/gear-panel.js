@@ -108,6 +108,10 @@
         return {state:!o?'Inde':hold?'Holder fast':'Ude',full:!o?'Ringen ligger i båden':'Ringen er ude, '+on+' af '+all+' på'+(hold?'. De holder fast':'. Sving hårdt, og de falder af'),value:+o,pressed:o,off:c.reason('tube')};},
       press:(c,p)=>{if(!c.command.tube)p.order('tube',true);else if(!c.command.tubeHold)p.order('tubeHold',true);else{p.order('tube',null);p.order('tubeHold',null);}},
       slider:{min:1,max:3,get:c=>c.command.tubeRiders??2,text:v=>Math.round(v)+(Math.round(v)===1?' person':' personer'),set:(v,p)=>p.order('tubeRiders',Math.round(v)),ends:['1','3']}},
+    // H and then E, the same as the short press on E. Only there when she lies
+    // made fast where one can step ashore.
+    {id:'ashore',name:'Gå i land',group:'harbour',part:null,inside:'E',on:()=>!!global.SAILING_GAME?.walker?.spot,
+      view:()=>({state:'Til fods',full:'Gå op på kajen',off:''}),press:()=>global.SAILING_GAME.walker.act()},
     {id:'land',name:'Fra land',group:'harbour',part:null,on:c=>!!global.TackLaunch?.has(c.model.id),
       view:()=>({state:'Bil og trailer',full:'Start på land med pickup og trailer. Bak ned ad rampen, og slæk spillet',off:global.FriVindLobby?.fleet?.session?'Kun når du sejler alene':''}),press:()=>global.TackLaunch.now.fromLand()}
   ];
@@ -126,6 +130,7 @@
   // What each tool does, for the help panel.
   const OARS_DOES='M tager sejlet ned og lægger årerne ud. ↑ og ↓ sætter takten frem og bak, mellemrum lader roerne hvile, og X bremser. Q drejer stævnen mod styrbord og E mod bagbord: den ene side ror, den anden bakker. Spurter de længe, bliver de trætte. M igen tager årerne ind og sætter sejlet.';
   const DOES={
+    ashore:'Gå fra båden op på kajen, når hun er fortøjet. Kort tryk på E, eller H og så E. E igen ved båden går om bord.',
     furl:'Forsejlet rulles ind i trin. Skift+F ruller det ud.',release:'Sejlene blafrer, og farten går af båden.',heaveTo:'Båden ligger næsten stille, mens fokken står bak.',
     vang:'Stram kickeren, så bommen holdes nede. Skift+K slækker.',traveller:'Flyt skødevognen mod styrbord. Skift+T flytter den mod bagbord.',preventer:'Sæt bomsikring på læns, så bommen ikke slår over.',
     board:'Løft sværdet i trin. Med sværdet oppe driver båden mere til siden, men glider lettere.',rudder:'Løft roret op eller sænk det. Med roret oppe kan båden næsten ikke styres.',
@@ -174,7 +179,7 @@
     // The name over an icon and the state.
     button(tool){
       const name=make('span',{class:'gear-name'},tool.name),state=make('small',{class:'gear-state','aria-hidden':'true'}),full=make('span',{class:'sr-only'});
-      const root=make(tool.status?'div':'button',{class:'gear-tool gear-card','data-tool':tool.id,...(tool.status?{role:'status'}:{type:'button','aria-keyshortcuts':tool.hint&&tool.hint.length===1?tool.hint:null})});
+      const root=make(tool.status?'div':'button',{class:'gear-tool gear-card','data-tool':tool.id,...(tool.status?{role:'status'}:{type:'button','aria-keyshortcuts':(tool.hint||tool.inside)?.length===1?tool.hint||tool.inside:null})});
       const parts={root,tool,name,state,full};
       const face=make('span',{class:'gear-face',html:tool.sail?sailIcon(tool.sail):svg(tool.icon||tool.id)});parts.svg=face.firstElementChild;
       face.append(state);root.append(face,name,full);
@@ -246,7 +251,7 @@
     fillHelp(c){
       const threads=document.getElementById('telltaleHelp');if(threads)threads.hidden=c.model.kind==='motor';
       const list=document.getElementById('gearHelp');if(!list)return;
-      list.replaceChildren(...TOOLS.filter(t=>DOES[t.id]&&t.on(c)).flatMap(t=>[make('span',{},t.hint||'F'),make('span',{},make('b',{},(t.id==='engine'&&c.model.oars?'Årer':t.name)+': '),t.id==='engine'&&c.model.oars?OARS_DOES:DOES[t.id])]));
+      list.replaceChildren(...TOOLS.filter(t=>DOES[t.id]&&t.on(c)).flatMap(t=>[make('span',{},t.hint||(t.inside?'H '+t.inside:'F')),make('span',{},make('b',{},(t.id==='engine'&&c.model.oars?'Årer':t.name)+': '),t.id==='engine'&&c.model.oars?OARS_DOES:DOES[t.id])]));
     }
     settle(c){
       const stuck=c.g.berth?.reason||'';if(stuck!==this.stuck){this.stuck=stuck;if(stuck)this.say(stuck+'.',6);}

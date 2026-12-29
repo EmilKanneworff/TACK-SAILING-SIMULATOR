@@ -211,6 +211,8 @@ function readControl(m,boat) {
   // Who has come aboard beyond the crew: one number for each kind. An older
   // relay leaves the field out, and then they are simply not shown to others.
   if(typeof m.guests==='string'&&/^\d\d?(,\d\d?){0,4}$/.test(m.guests))control.guests=m.guests;
+  // The helm has gone ashore. Left out by an older page, and ignored by an older relay.
+  if(m.ashore===true)control.ashore=true;
   if(m.crewInput!==undefined){
     const input=m.crewInput;
     if(input!==null&&(!input||typeof input!=='object'||Array.isArray(input)||

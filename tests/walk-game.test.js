@@ -20,16 +20,30 @@ for (const boat of ['rib', 'dinghy']) test(boat + ': ashore, along the quay, bac
   const quay = await moorInFaaborg(page, 'http://127.0.0.1:' + PORT, boat);
   const moored = await page.evaluate(() => ({ x: SAILING_GAME.state.x, y: SAILING_GAME.state.y }));
 
+  // The RIB by H and then E, the dinghy by a short press on E.
+  if (boat === 'rib') await page.keyboard.press('KeyH');
   await page.keyboard.press('KeyE');
   await expect(page.locator('body')).toHaveClass(/on-foot/);
   await expect(page.locator('#sailingDock')).toBeHidden();
-  // A second and a half over the side.
-  await page.waitForTimeout(1800);
+  // The physics is told that nobody is at the helm.
+  await expect.poll(() => page.evaluate(() => SAILING_GAME.state.ashore)).toBe(true);
+  // Over the side and up.
+  await page.waitForTimeout(2800);
+  // Dragging turns him, and A steps to the side without turning him.
+  const before = await place(page);
+  await page.mouse.move(640, 300); await page.mouse.down(); await page.mouse.move(740, 300, { steps: 8 }); await page.mouse.up();
+  await expect.poll(async () => Math.abs((await place(page)).turn - before.turn)).toBeGreaterThan(.1);
+  const turned = await place(page);
+  await page.keyboard.down('KeyA'); await page.waitForTimeout(400); await page.keyboard.up('KeyA');
+  expect((await place(page)).turn).toBe(turned.turn);
   const from = await place(page);
   // Thirty metres along the quay, and back to the boat.
   await walkTo(page, quay.along(2));
   const start = await place(page);
-  await walkTo(page, quay.along(32));
+  // Walking is about 5 km/h.
+  expect(await walkTo(page, quay.along(12))).toBeLessThan(1.6);
+  // Running is between 15 and 20 km/h.
+  expect(await walkTo(page, quay.along(32), 1.5, true)).toBeGreaterThan(4);
   const far = await place(page);
   expect(Math.hypot(far.x - start.x, far.y - start.y)).toBeGreaterThan(28);
   // Too far to get aboard, and the keys of the boat do nothing.
@@ -44,6 +58,7 @@ for (const boat of ['rib', 'dinghy']) test(boat + ': ashore, along the quay, bac
 
   await page.keyboard.press('KeyE');
   await expect(page.locator('body')).not.toHaveClass(/on-foot/);
+  expect(await page.evaluate(() => SAILING_GAME.state.ashore)).toBeFalsy();
   await expect(page.locator('#sailingDock, #craftLever').first()).toBeVisible();
   // Cast off, and under way.
   if (boat === 'rib') {
