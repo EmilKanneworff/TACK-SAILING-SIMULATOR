@@ -191,11 +191,14 @@ function convolve(t,w,k){
 const grow=(box,x0,y0,x1,y1)=>box?[Math.min(box[0],x0),Math.min(box[1],y0),Math.max(box[2],x1),Math.max(box[3],y1)]:[x0,y0,x1,y1];
 // Move the contents of a square grid `cx`,`cy` cells.
 function slide(a,n,cx,cy,fill=0){
- const copy=a.slice();a.fill(fill);
- const count=n-Math.abs(cx);if(count<=0)return;
- for(let y=Math.max(0,-cy);y<Math.min(n,n-cy);y++){
-  const from=(y+cy)*n+Math.max(0,cx);
-  a.set(copy.subarray(from,from+count),y*n+Math.max(0,-cx));
+ // In place, without a copy of the grid: rows are taken in the order that reads
+ // each one before it is written over, and copyWithin does the same along a row.
+ const count=n-Math.abs(cx),step=cy<0?-1:1;
+ for(let c=0,y=cy<0?n-1:0;c<n;c++,y+=step){
+  const to=y*n,from=(y+cy)*n+Math.max(0,cx),start=to+Math.max(0,-cx);
+  if(y+cy<0||y+cy>=n||count<=0){a.fill(fill,to,to+n);continue;}
+  a.copyWithin(start,from,from+count);
+  if(cx>0)a.fill(fill,to+count,to+n);else if(cx<0)a.fill(fill,to,start);
  }
 }
 
