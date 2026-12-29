@@ -301,7 +301,8 @@ test('a boat already afloat goes back on land by a dial of its own', async ({ pa
   expect(await tow(page)).toBeFalsy();
   // A boat without a trailer has no such button.
   await page.evaluate(() => { const e = document.getElementById('introBoat'); e.value = 'yacht'; e.onchange(); });
-  await page.evaluate(() => document.querySelector('#restartButton').click()); await page.keyboard.press('KeyH');
+  await page.evaluate(() => document.querySelector('#restartButton').click());
+  await page.keyboard.press('Escape'); await page.keyboard.press('KeyH');
   await expect(page.locator('.key-line')).toContainText('Havn 1/');
   await expect(land).toHaveCount(0);
   expect(errors).toEqual([]);

@@ -42,7 +42,10 @@
         if(!hides('lights'))items.push(this.order('lights','Lanterner'));
         if(!hides('horn'))items.push(this.hold('KeyT',helm.craft.horn?.[0]||'Horn'));
       }
-      items.push(...this.panel.tools('harbour').map(t=>this.tool(t)));
+      const tools=this.panel.tools('harbour'),anchor=tools.find(t=>t.id==='anchor');
+      items.push(...tools.filter(t=>t!==anchor).map(t=>this.tool(t)));
+      // The anchor is always H and then 5 (owner, 29 Dec), and does what R does.
+      if(anchor)items.splice(Math.min(1,items.length),0,{...this.tool(anchor),run:()=>this.panel.key({code:'KeyR',repeat:false,shiftKey:false})});
       if(c.g.anchor.phase!=='stowed')items.push({name:'Mere ankerline',run:()=>this.panel.stepRode(5)},{name:'Mindre ankerline',run:()=>this.panel.stepRode(-5)});
       return items;
     }

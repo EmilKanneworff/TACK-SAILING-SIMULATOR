@@ -233,8 +233,7 @@ test('the engine lever on the yacht is the lever on the ferry', async ({ page })
 
 test('a grey button says why and gives no order', async ({ page }) => {
   await sail(page, 'yacht'); await openWater(page, { vx: 4 });
-  await page.keyboard.press('KeyH');
-  const anchor = page.locator('#gearFold [data-tool=anchor]');
+  const anchor = await tool(page, 'anchor');
   await expect(anchor).toHaveAttribute('aria-disabled', 'true');
   await expect(anchor).toContainText(/For (høj fart|dybt)/);
   await anchor.click({ force: true }); await page.clock.runFor(100);
