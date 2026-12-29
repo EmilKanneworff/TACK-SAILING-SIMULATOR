@@ -38,6 +38,23 @@ test('the keys that open more always stand on the short line', async ({ page }) 
   }
   await expect.poll(() => page.evaluate(() => document.querySelector('.key-line').textContent.length)).toBeGreaterThan(0);
   const keys = await page.evaluate(() => [...document.querySelectorAll('.key-line .key-chip kbd')].map(k => k.textContent));
-  for (const key of ['G', 'F', 'M', 'H']) expect(keys).toContain(key);
-  expect(await page.locator('.key-line .key-more').count()).toBe(1);
+  // Only the boat's extra functions: the basic keys and the menus' keys are not listed.
+  expect(keys).toEqual(['F', 'G', 'H', 'M', 'R']);
+  expect(await page.locator('.key-line button').count()).toBe(0);
+});
+
+test('the ferry has her own functions on the line, and they can be pressed there', async ({ page }) => {
+  await page.goto(url());
+  await page.waitForFunction(() => window.SAILING_GAME && !document.getElementById('startButton').disabled);
+  await page.evaluate(() => { const pick = document.getElementById('introBoat'); pick.value = 'ferry'; pick.onchange(); });
+  await page.click('#startButton');
+  await page.waitForFunction(() => SAILING_GAME.state.time > .2);
+  await page.locator('#dockToggle').click();
+  const chips = page.locator('.key-line .key-chip');
+  await expect(chips).toContainText(['Færgen', 'Havn', 'Motor', 'Bov', 'Bov', 'Brems', 'Lanterner', 'Projektør', 'Horn', 'Anker', 'Autopilot', 'Rampe', 'Trosser', 'Fendere']);
+  await expect(chips).toHaveCount(14);
+  const fenders = chips.filter({ hasText: 'Fendere' });
+  await expect(fenders).not.toHaveAttribute('data-on');
+  await fenders.click();
+  await expect(fenders).toHaveAttribute('data-on');
 });
