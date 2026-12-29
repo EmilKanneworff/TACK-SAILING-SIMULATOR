@@ -457,3 +457,16 @@ test('a fast hull leaves two white bands with dark water between, a slow one lea
   expect(result.dinghyfast.side).toBeGreaterThan(result.dinghyfast.centre*2);
   expect(result.dinghyslow.side).toBeLessThan(result.dinghyfast.side*.6);
 });
+test('the sea is not drawn through a motorboat that has no water in her',async({page})=>{
+ await page.clock.install();await page.goto(game);await page.waitForFunction(()=>window.SAILING_GAME);
+ await page.evaluate(()=>{const p=document.getElementById('introBoat');p.value='rib';p.onchange();});await page.click('#startButton');
+ const r=await page.evaluate(()=>{const g=SAILING_GAME,w=g.scene,s=g.state,m=w.model,c=w.cockpitFor();
+  const look=state=>{w.updateWaterMask(state,g.env);w.hull.updateMatrixWorld(true);
+   const inside=(y,z)=>w.waterMaskedAt(w.hull.localToWorld(new THREE.Vector3(0,y,z)));
+   // Over the deck, down in the cockpit, and outboard of the hull.
+   return [inside(m.deckY+.3,0),inside((c.floorY+m.deckY)/2,0),inside(m.deckY+.3,3)];};
+  const hydro={coamingClearance:-.2,cockpitWet:0};
+  return [look({...s,hydro,cockpitWet:0}),look({...s,hydro:{...hydro,cockpitWet:.5},cockpitWet:.5})];});
+ // A crest along the gunwale leaves her dry; shipped water opens her again.
+ expect(r).toEqual([[true,true,false],[false,false,false]]);
+});
