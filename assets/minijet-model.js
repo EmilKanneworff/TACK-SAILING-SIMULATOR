@@ -191,6 +191,7 @@
     // Two and a half turns lock to lock would hide the hands; half a turn reads.
     f.bars.turn.rotation.y=-f.helm*1.6;f.jet.steer.rotation.y=s.rudder||0;
     f.jet.bucket.rotation.z=-1.2*clamp((1-f.bucket)/2,0,1);
+    global.TackShake.hull('minijet',scene,s,Math.abs(m.engines?.[0]?.rpm||0));
     pose(scene,f,s,m);
     // Seen from the seat, the camera is where the head is.
     const p=f.person,inside=scene.cameraMode===2&&m.rider?.on!==false;for(const part of [p.head,p.cap,p.brim,p.glasses])if(part)part.visible=!inside;

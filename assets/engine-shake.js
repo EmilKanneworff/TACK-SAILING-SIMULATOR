@@ -1,0 +1,55 @@
+/* What the eye sees of an engine: it rocks on its mounts when the gear bites,
+ * and trembles with the revs. Only the drawing moves. Nothing here touches the
+ * boat's state. */
+(function(global){
+'use strict';
+const TAU=Math.PI*2,clamp=(x,a,b)=>Math.max(a,Math.min(b,x)),smooth=(a,b,x)=>{const t=clamp((x-a)/(b-a),0,1);return t*t*(3-2*t);};
+// shift: sideways travel, m. roll: rocking, rad. kick: lean on the mount when a
+// gear bites, rad. order: visible shakes a turn. A screen shows 60 pictures a
+// second, so nothing faster than 23 a second is asked for.
+const LOOK={
+ gummi:{shift:.0045,roll:.017,kick:.13,order:1,idle:900,fast:3200},
+ rib:{shift:.0028,roll:.009,kick:.095,order:1,idle:650,fast:3000},
+ jetski:{shift:.0012,roll:.009,kick:0,order:.8,idle:1600,fast:4500},
+ mahogni:{shift:.0012,roll:.0032,kick:.012,order:.5,idle:650,fast:2500,lumpy:.6},
+ speedboat:{shift:.0024,roll:.007,kick:.085,order:1,idle:650,fast:3000},
+ minijet:{shift:.0012,roll:.009,kick:0,order:.8,idle:1600,fast:4500},
+ ferry:{shift:.0035,roll:.0012,kick:.007,order:.75,idle:650,fast:1800}
+};
+// The owner asked for 15 % less than first shown (28 Dec).
+const SHAKE=.85;
+const now={x:0,y:0,z:0,roll:0,pitch:0};
+// The tremble at these revs. It is strongest at idle and a third as much under way.
+function buzz(look,time,rpm,i=0){
+ const level=rpm>200?1-.65*smooth(look.idle*1.3,look.fast,rpm):0,f=clamp(rpm/60*look.order,4,23)*TAU,p=time*f*(i?1.031:1)+i*2.1;
+ // An uneven idle: every other beat a little weaker, as a big V8 rocks.
+ const uneven=1+(look.lumpy||0)*Math.sin(p*.5+1.3*Math.sin(time*2.3+i));
+ const a=SHAKE*level*uneven,s=Math.sin(p),c=Math.sin(p*1.37+1.1);
+ now.x=a*look.shift*.5*c;now.y=a*look.shift*s;now.z=a*look.shift*.7*Math.sin(p*.93+2.4);
+ now.roll=a*look.roll*s;now.pitch=a*look.roll*.45*c;return now;
+}
+// 0 to about ±1: the swing after a gear has bitten, dead within a second.
+function swing(kick){
+ if(!kick||kick.age>1)return 0;
+ return .85*clamp(kick.way,-1.8,1.8)*Math.exp(-kick.age/.17)*Math.sin(TAU*4.2*kick.age)/.72;
+}
+// An outboard or a drive leg: `engine` has a `tilt` group on its hinge and a
+// `steer` group below it. Ahead, the propeller pulls the leg forward.
+function outboard(id,s,engine,i,trim,rpm){
+ const look=LOOK[id]||LOOK.rib,home=engine.home??=engine.steer.position.clone(),b=buzz(look,s.time,rpm,i);
+ const w=swing(s.motor?.kick);
+ engine.tilt.rotation.z=-trim+look.kick*w;
+ // The whole engine also jerks on its clamps.
+ engine.steer.position.set(home.x+b.x+.012*w,home.y+b.y,home.z+b.z);
+ engine.steer.rotation.x=b.roll;engine.steer.rotation.z=b.pitch;
+}
+// The hull of a boat with the engine inside. Seen through the skipper's own
+// eyes the view hangs on the hull, so it is not rolled then.
+function hull(id,scene,s,rpm){
+ const look=LOOK[id]||LOOK.jetski,b=buzz(look,s.time,rpm),own=scene.cameraMode===global.SailingSettings?.FIRST_PERSON_CAMERA;
+ scene.hull.position.y=b.y;
+ if(!own)scene.hull.rotation.x+=b.roll+look.kick*swing(s.motor?.kick);
+ return b;
+}
+global.TackShake={LOOK,buzz,swing,outboard,hull};
+})(globalThis);

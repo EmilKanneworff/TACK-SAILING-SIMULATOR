@@ -295,7 +295,7 @@
     const helm=(s.rudder||0)/c.rudderMax;f.helm=dt?f.helm+(helm-f.helm)*(1-Math.exp(-dt/.06)):helm;f.wheel.rim.rotation.x=f.helm*Math.PI*1.6;
     const trim=m.trim||0;f.trim=dt?mix(f.trim??trim,trim,1-Math.exp(-dt/.18)):trim;
     const e=f.engine,own=m.engines?.[0]||{},rpm=Math.abs(own.rpm||0),way=(own.gear||0)<0?-1:1;
-    e.tilt.rotation.z=-f.trim;e.steer.rotation.y=s.rudder||0;
+    global.TackShake.outboard('speedboat',s,e,0,f.trim,rpm);e.steer.rotation.y=s.rudder||0;
     const turns=rpm/60/c.propulsion.gear*(own.gear?1:0);e.spin=(e.spin+(turns*dt>.31?.31+.05*Math.sin(s.time*37):turns*dt)*Math.PI*2*way)%(Math.PI*2);e.propeller.rotation.x=e.spin;
     f.wheel.lever.rotation.z=-(own.order??m.order??0)*.62+.12;
     for(const lamp of f.lamps)lamp.visible=!!m.lights;
