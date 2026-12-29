@@ -11,7 +11,7 @@ test('every kicker shortens when hauled and brings the boom down',async({page})=
  try{
   await page.goto('http://127.0.0.1:34191');await page.waitForFunction(()=>window.SAILING_GAME&&window.TackGear,null,{timeout:90000});
   await page.locator('#windSpeed').evaluate(e=>{e.value='7';e.dispatchEvent(new Event('input',{bubbles:true}));e.dispatchEvent(new Event('change',{bubbles:true}));});
-  for(const id of ['laser','optimist','dinghy','yacht','skiff']){
+  for(const id of ['laser','optimist','dinghy','yacht','skiff','29er']){
    await page.evaluate(id=>document.querySelector(`[data-boat="${id}"]`).click(),id);
    await page.waitForFunction(id=>SAILING_GAME.state.boatId===id&&SAILING_GAME.scene.boatId===id,id,{timeout:60000});
    await page.evaluate(()=>document.querySelector('#restartButton').click());

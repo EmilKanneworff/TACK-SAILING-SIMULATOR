@@ -160,7 +160,8 @@
     optimist:{kind:'t',parts:2,rope:.0045,block:.022,gap:.016,tail:.35},
     dinghy:{kind:'c',rope:.009,block:.052,gap:.036,tail:.70},
     yacht:{kind:'s',rope:.010,block:.060,gap:.040,tail:.80},
-    skiff:{kind:'g',rope:.005,block:.028,gap:.022,tail:.50}};
+    skiff:{kind:'g',rope:.005,block:.028,gap:.022,tail:.50},
+    '29er':{kind:'g',rope:.0045,block:.024,gap:.018,tail:.40}};
   const HEMP='#d8be7d',BLUE='#3d6fa8',WIRE='#59656a',STROP='#24292c';
 
   class Kicker{
