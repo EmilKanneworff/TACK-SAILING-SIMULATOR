@@ -180,7 +180,18 @@
    // One big asymmetric on a retractable sprit. Melges sells two sizes for the
    // Melges 32, 103.4 and 121 m2 (melges.com/melges-32). This is the smaller,
    // all-round one.
-   extraSails:['gennaker'],gennakerArea:103.4,gennakerTackX:6.75,gennakerReach:2.9,extraHoistSeconds:3.2,
+   extraSails:['gennaker'],gennakerArea:103.4,gennakerTackX:6.97,gennakerReach:2.9,extraHoistSeconds:3.2,
+   // The drawn sail: hoisted to the masthead, tacked as far before the mast as
+   // on the Melges 32 (J 3.29 m and 2.44 m of sprit). Luff 16.2, leech 14.3, foot
+   // 8.8 and half width 8.7 m are within its class limits (G.5.3), and the cloth
+   // is 103.4 m².
+   // The rig as drawn and as it can be run into, to Melges 32 class rules 2014:
+   // 13.43 m between the mainsail's limit marks (C.9.3), a jib luff of 12.5 m
+   // (G.4.3). The physics keeps her lower rig (mastTop, sailLuff, jibHeadY) and
+   // the same sail areas. `slim` narrows the drawn mainsail by that share at the
+   // head, so that the longer luff adds no cloth.
+   drawnRig:{mastTop:15.1,sailLuff:13.43,jibHeadY:12.81,slim:.25,jibSlim:.07},
+   gennakerCut:{hoist:.99,foot:7.99,girth:[1,1.04,.92,.66,.05],angle:.50,belly:2.05,side:.88,lead:2.35,rise:3.04},
    helmInitialFraction:.35,helmGrowthSeconds:.24,helmSpeedReference:4.4,helmMinimumFraction:.42,
    crewPoseRate:2.75,crewPoseAcceleration:16,crewPoseResponse:.10,
    crewPoseReturnRate:2.3,crewPoseReturnAcceleration:9,crewPoseReturnResponse:.13,
@@ -231,6 +242,9 @@
    // Residuary resistance: ORC VPP 2023 at length/volume 5.9, beam/draught 3.0.
    ballastX:.25,ballastY:-1.88,ballastVolume:.265,keelBottomY:-2.15,keelTopY:-.50,keelChord:1.65,keelArea:2.90,
    sailFloggingCD:.04,boomSwingRate:1.9,mastDragArea:1.8,railDragArea:.34,broachYaw:.0052,sailArea:80,mainArea:48,jibArea:32,extraSails:['code0','gennaker','spinnaker'],code0Area:90,gennakerArea:130,spinnakerArea:145,mastX:1.5,mastTop:18.2,boomY:2.0,boomLength:5.7,sailLuff:16.0,
+   // No class: an asymmetric of 130 m² as a 43-foot cruiser carries it, with
+   // the leech .88 of the luff and the foot and half width .53 of it.
+   gennakerCut:{hoist:.99,foot:9.02,girth:[1,1.041,.935,.66,.05],angle:.50,belly:2.09,side:.88,lead:2.39,rise:3.12},
    sailCPChord:2.3,runningPressureArm:.28,sailCPHeight:7.8,mainCPX:-.8,mainCPHeight:7.8,jibCPX:1.7,jibCPHeight:6.9,
    jibTackX:5.7,jibTackY:1.13,jibHeadX:1.5,jibHeadY:16.9,jibLuff:16.3,
    daggerArea:2.90,daggerDepth:3.15,daggerCPY:-1.325,daggerChord:1.65,daggerX:.80,keelDownwash:.5,rudderArea:.82,rudderChord:.62,rudderX:-5.25,
@@ -421,7 +435,11 @@
   jetski:make('jetski','Jetski 320','320 hk, vandstråle og én fører. 3,66 meter.',root.PowerboatLines.jetski()),
   mahogni:make('mahogni','Mahogni V12','To V12-motorer, aksler og ror. 8,45 meter.',root.PowerboatLines.mahogni()),
   windsurfer:windsurfer(8),
-  skiff:make('skiff','Skiff 49','To i trapez på 4,99 meter. Hurtig, let og uden ro.',root.SailingSkiff.config()),
+  skiff:make('skiff','Skiff 49','To i trapez på 4,99 meter. Hurtig, let og uden ro.',{...root.SailingSkiff.config(),
+   // Her own drawn gennaker, so that a boat built on her keeps the one in
+   // skiff.js. The class does not publish its sail's measurements: the area is
+   // the class's 38 m², the proportions are those of an asymmetric.
+   gennakerCut:{hoist:.99,foot:5.46,girth:[1,1.037,.92,.66,.05],angle:.46,belly:1.10,side:.52,lead:1.57,rise:1.62}}),
   '29er':make('29er','29er','4,45 meter. Lille skiff: én i trapez og én hænger ud.',root.SailingSkiff.config29()),
   gummi:make('gummi','Gummibåd 380','Gummibåd på 3,76 meter med 20 hk og håndstyr.',root.PowerboatLines.gummi()),
   longship:make('longship','Langskibet','Vikingeskib på 29,3 meter med råsejl og 60 årer.',root.SailingLongship.config()),

@@ -24,3 +24,20 @@ test('the readings stay clear of the keys, also when the line was hidden as it w
     return keys.height > 0 && dock.height > 0 && dock.bottom <= keys.top;
   })).toBe(true);
 });
+
+// The keys that open more, such as Trim and Reb, always stand on the short line
+// (owner, 28 Dec: "de vigtigeste funktioner som åbner underfunktioner altid være fremme").
+test('the keys that open more always stand on the short line', async ({ page }) => {
+  await page.goto(url());
+  await page.waitForFunction(() => window.SAILING_GAME && !document.getElementById('startButton').disabled);
+  await page.evaluate(() => { const pick = document.getElementById('introBoat'); pick.value = 'yacht'; pick.onchange(); });
+  await page.click('#startButton');
+  await page.waitForFunction(() => SAILING_GAME.state.time > .2);
+  for (let i = 0; i < 3 && !(await page.evaluate(() => document.body.classList.contains('dock-slim'))); i++) {
+    await page.keyboard.press('Escape'); await page.waitForTimeout(400);
+  }
+  await expect.poll(() => page.evaluate(() => document.querySelector('.key-line').textContent.length)).toBeGreaterThan(0);
+  const keys = await page.evaluate(() => [...document.querySelectorAll('.key-line .key-chip kbd')].map(k => k.textContent));
+  for (const key of ['G', 'F', 'M', 'H']) expect(keys).toContain(key);
+  expect(await page.locator('.key-line .key-more').count()).toBe(1);
+});

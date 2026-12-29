@@ -64,7 +64,9 @@ function prepare(s,c,control,dt){
  const side=(steer*fast*.8+own*.6)*q.heel*D;r.aim=side;
  const feel=q.feel+q.level*(1-Math.abs(steer))*fast,lean=clamp(steer*fast*.45+own*.7+(side-s.heel)*feel-s.heelRate*q.quick,-1,1);
  r.z+=(lean*q.lean-r.z)*(1-Math.exp(-dt/.16));
- r.x+=((m.order>.5&&way<14?1:m.order<0?-.7:.25*smooth(.05,.2,s.pitch))*q.forward-r.x)*(1-Math.exp(-dt/.25));
+ // 1, 2 and 3 move the rider forward, amidships or aft on the seat.
+ if(ask.stance||m.shift)m.shift=move(m.shift||0,ask.stance||0,dt/.6);
+ r.x+=((m.order>.5&&way<14?1:m.order<0?-.7:.25*smooth(.05,.2,s.pitch))*q.forward+(m.shift||0)*.18-r.x)*(1-Math.exp(-dt/.25));
  // The legs take the blows, and stand up a little in rough water.
  r.shake+=(Math.max(0,m.slam)-r.shake)*(1-Math.exp(-dt/(m.slam>r.shake?.05:1.2)));
  r.rise+=((m.aloft>.05?.16:.10*smooth(.2,1.2,r.shake))-r.rise)*(1-Math.exp(-dt/.12));

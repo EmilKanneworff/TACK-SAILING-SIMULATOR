@@ -1,73 +1,97 @@
-/* What the key sounds like beside the engine's own voice: the starter whining
- * and chugging over the compressions, the thud of each stroke that lights, the
- * catch, and at the end the last cough and rock. Worked out from the same
- * timeline (simulation/ignition.js) as the revs and the shaking, so they cannot
- * drift apart. The running engine itself is engine-voice.js.
+/* What the key sounds like beside the engine's own voice: the starter, the
+ * compression strokes, the catch, and at the end the last cough. The logic is
+ * the same for every boat, and every stroke is cut from the loop her own engine
+ * idles with (engine-voice.js), so the crank runs straight into her own idle.
+ * Only the starter motor itself is one recording for all, pitched to the size of
+ * the engine. Worked out from the same timeline (simulation/ignition.js) as the
+ * revs and the shaking, so they cannot drift apart.
  */
 (function(global){
 'use strict';
 const RATE=22050,TAU=Math.PI*2;
-// whine: the starter's pinion, Hz. thud: the weight of a stroke, Hz.
+// starter: how fast the starter recording is played. thud: the weight of a
+// stroke, Hz, where her own voice is not here. peak: the loudest it gets, below
+// full scale so that it never clips on top of the engine.
 const HEARD={
- outboard:{whine:620,thud:78,level:.8},v8:{whine:430,thud:52,level:1},jet:{whine:760,thud:105,level:.7},
- ferry:{whine:290,thud:40,level:1.1},aux:{whine:520,thud:66,level:.75}
+ outboard:{starter:1.12,thud:78,peak:.46},v8:{starter:.8,thud:52,peak:.45},jet:{starter:1.3,thud:105,peak:.42},
+ ferry:{starter:.66,thud:40,peak:.5},aux:{starter:.95,thud:66,peak:.42}
 };
-function render(kind,off,engines=1,rate=RATE){
- const I=global.TackIgnition,k=I.KINDS[kind],h=HEARD[kind],out=new Float32Array(Math.ceil(I.length(kind,off,engines)*rate));
+// The engine voice of each boat, as outboard-audio.js, ferry-audio.js and the
+// small diesel of the sailing boats use them.
+const VOICE={rib:'rib',jetski:'jet',minijet:'jet',mahogni:'riva',gummi:'twin',speedboat:'v8'};
+const voiceOf=s=>VOICE[s.boatId]||(global.SailingFerry?.isFerry(s.boatId)?s.motor?.voice||'six':'four');
+// Plays a loop from `from` seconds on, at `pitch` times its own speed.
+const reader=(own,pitch,rate,from=0)=>{const n=own.samples.length;let at=from*own.rate%n;return ()=>{const i=Math.floor(at),f=at-i,v=own.samples[i]*(1-f)+own.samples[(i+1)%n]*f;at=(at+pitch*own.rate/rate)%n;return v;};};
+// Where her loudest firings lie in the loop, seconds, the strongest first.
+function strokes(own){
+ const win=Math.round(own.rate*.012),all=[];
+ for(let i=0;i+win<=own.samples.length;i+=win){let p=0;for(let j=i;j<i+win;j++)p+=own.samples[j]**2;all.push([p,i/own.rate]);}
+ const found=[];
+ for(const [,at] of all.sort((a,b)=>b[0]-a[0])){if(found.every(x=>Math.abs(x-at)>.08))found.push(at);if(found.length>5)break;}
+ let top=0;for(const v of own.samples)top=Math.max(top,Math.abs(v));
+ return {at:found,scale:1/(top||1)};
+}
+// voice: {own:{samples,rate}, starter:{samples,rate}}, either may be missing.
+function render(kind,off,engines=1,rate=RATE,voice={}){
+ const I=global.TackIgnition,k=I.KINDS[kind],h=HEARD[kind],{own,starter}=voice,out=new Float32Array(Math.ceil(I.length(kind,off,engines)*rate));
  let seed=4099;const noise=()=>{seed=(Math.imul(seed,1664525)+1013904223)|0;return (seed>>>0)/4294967295*2-1;};
+ const hits=own&&strokes(own);
  for(let e=0;e<engines;e++){
-  const from=Math.round(e*k.gap*(off?.25:1)*rate),level=h.level*(e?.85:1);
+  const from=Math.round(e*k.gap*(off?.25:1)*rate),level=e?.85:1;
   const add=(at,seconds,wave)=>{const a=from+Math.round(at*rate),n=Math.round(seconds*rate);for(let i=0;i<n&&a+i<out.length;i++)if(a+i>=0)out[a+i]+=level*wave(i/rate);};
-  // A dull blow: a low tone that sags, with a little dirt on top.
-  const thud=(at,force,hz=h.thud,decay=.07)=>{let low=0;add(at,decay*5,t=>{low+=.12*(noise()-low);return force*Math.min(1,t*600)*Math.exp(-t/decay)*(Math.sin(TAU*hz*t*(1-t*.8))+1.4*low);});};
+  // One stroke: a short cut of her own idle round a firing, or else a low tone
+  // that sags, with a little dirt on top.
+  let turn=0;
+  const thud=(at,force,pitch=1,decay=.07)=>{
+   let low=0;const read=hits&&reader(own,pitch,rate,Math.max(0,hits.at[turn++%hits.at.length]-.008));
+   add(at,decay*5,t=>{low+=.12*(noise()-low);const env=force*Math.min(1,t*600)*Math.exp(-t/decay),tone=Math.sin(TAU*h.thud*pitch*t*(1-t*.8));
+    return env*(read?1.6*hits.scale*read()+.45*tone:tone+1.4*low);});
+  };
   const click=(at,force)=>{let was=0;add(at,.03,t=>{const n=noise(),high=n-was;was=n;return force*high*Math.exp(-t/.005);});};
   if(off){
    click(0,.12);
-   thud(k.cough,.42,h.thud*1.1,.09);
-   thud(k.stop*.92,.30,h.thud*.7,.11);
+   thud(k.cough,.5,.85,.09);
+   thud(k.stop*.92,.34,.6,.12);
    // Something loose rattles as she rocks to rest.
    for(let i=1;i<4;i++)click(k.stop*.92+i*.055,.10/i);
    continue;
   }
-  // The solenoid, then the starter: it slows over each compression.
+  // The solenoid, then the starter, straining over each compression, with her
+  // own engine being dragged round under it.
   click(0,.3);
-  let phase=0,hiss=0;
-  add(0,k.crank+.09,t=>{
-   const push=Math.sin(TAU*k.beat*t),gone=Math.max(0,(t-k.crank)/.09),spin=Math.min(1,t/.1);
-   phase=(phase+h.whine*spin*(1-.16*push+1.2*gone)/rate)%1;hiss+=.35*(noise()-hiss);
-   const tone=Math.sin(TAU*phase)+.55*Math.sin(TAU*2*phase)+.3*Math.sin(TAU*3.01*phase);
-   return .11*spin*(1-gone)*(tone*(.75+.25*push)+.7*hiss);
+  const motor=starter&&reader(starter,h.starter,rate),dragged=own&&reader(own,.55,rate);let hiss=0;
+  add(0,k.crank+.06,t=>{
+   const push=.35+1.3*Math.max(0,Math.sin(TAU*k.beat*t))**2,spin=Math.min(1,t/.02)*Math.min(1,(k.crank+.06-t)/.06);
+   hiss+=.12*(noise()-hiss);
+   return spin*push*((motor?.45*motor():.2*hiss)+(dragged?.22*hits.scale*dragged():0));
   });
-  for(let n=0;(n+.25)/k.beat<k.crank;n++)thud((n+.25)/k.beat,.16,h.thud*1.25,.04);
-  for(const f of k.fires)thud(f,.45);
-  // She catches: the big blow, and the pinion thrown out of the flywheel.
-  thud(k.crank,.6,h.thud*.9,.13);click(k.crank+.07,.16);
+  for(let n=0;(n+.25)/k.beat<k.crank-.08;n++)thud((n+.25)/k.beat,.34,.8,.055);
+  for(const f of k.fires)thud(f,.5,1,.06);
+  // She catches: the big blow, and her own note racing up into the flare.
+  thud(k.crank,.9,.7,.15);click(k.crank+.07,.12);
+  if(own){let phase=Math.floor((hits.at[0]||0)*own.rate);
+   add(k.crank,.8,t=>{const v=own.samples[Math.floor(phase)%own.samples.length];phase+=(.8+.9*Math.min(1,t/.25))*own.rate/rate;return .5*hits.scale*v*Math.min(1,t/.03)*Math.exp(-Math.max(0,t-.2)/.2);});}
  }
- for(let i=0;i<out.length;i++)out[i]=Math.tanh(out[i]);
+ let top=0;
+ for(let i=0;i<out.length;i++){out[i]=Math.tanh(out[i]*1.3);top=Math.max(top,Math.abs(out[i]));}
+ const scale=top?h.peak/top:0;
+ for(let i=0;i<out.length;i++)out[i]*=scale;
  return out;
 }
 // How many engines of this boat answer the key.
 const enginesOf=s=>s.motor?.diesels?.length||(s.boatId==='ferry'?2:s.motor?.engines?.length||1);
-// Three starters to choose between, cut from real recordings (docs/LYDKILDER.md)
-// and tried with ?starter=c1, c2 or c3, on the Mahogni's V8 and the small diesel.
-// Without it she plays the one worked out above.
-const PICK=new URLSearchParams(global.location?.search||'').get('starter'),CRANK={c1:1.1,c2:1.1,c3:1.4},TRIED=['v8','aux'];
 const BASE=global.document?.currentScript?.src?.replace(/engine-start-audio\.js.*$/,'sound/');
-if(CRANK[PICK])for(const kind of TRIED){
- // The longer crank moves the catch, so shaking and smoke move with the sound.
- const k=global.TackIgnition.KINDS[kind],more=CRANK[PICK]-k.crank;k.crank+=more;k.fires=k.fires.map(f=>f+more);
-}
 function create(ctx,destination){
  const made=new Map(),gain=ctx.createGain();gain.gain.value=0;gain.connect(destination);
- // The chosen starter is fetched at once; until it is here the other is heard.
- const real=new Map();
- if(CRANK[PICK]&&BASE)for(const kind of TRIED)for(const way of ['start','stop'])
-  fetch(BASE+'key-'+PICK+'-'+kind+'-'+way+'.mp3').then(r=>r.arrayBuffer()).then(a=>ctx.decodeAudioData(a)).then(b=>real.set(kind+way,b)).catch(()=>{});
- // One recording for each engine, each at its own moment.
- function each(one,kind,off,engines){
-  const gap=global.TackIgnition.KINDS[kind].gap*(off?.25:1),late=Math.round(gap*one.sampleRate),all=ctx.createBuffer(1,one.length+late*(engines-1),one.sampleRate),x=all.getChannelData(0),from=one.getChannelData(0);
-  for(let e=0;e<engines;e++)for(let i=0;i<from.length;i++)x[e*late+i]+=from[i]*(e?.85:1);
-  return all;
+ let starter=null;
+ if(BASE)fetch(BASE+'key-krank.mp3').then(r=>r.arrayBuffer()).then(a=>ctx.decodeAudioData(a)).then(b=>starter={samples:b.getChannelData(0),rate:b.sampleRate}).catch(()=>{});
+ // The loop her engine idles with: the recording where there is one.
+ function ownVoice(kind){
+  const Bank=global.TackSoundBank,real=global.TackEngineVoice?.HEARD[kind]?.real?.[0];
+  if(real){const c=Bank.get(real.name);if(!c){Bank.load(ctx,real.name);return null;}
+   const a=Math.round(Bank.START*c.buffer.sampleRate);return {samples:c.buffer.getChannelData(0).subarray(a,a+Math.round(c.loop*c.buffer.sampleRate)),rate:c.buffer.sampleRate};}
+  const l=global.TackEngineVoice?.loopsOf(ctx,kind).layers?.[0];if(!l)return null;
+  const rate=l.buffer.sampleRate,a=Math.round(l.start*rate);return {samples:l.buffer.getChannelData(0).subarray(a,a+Math.round(l.loop*rate)),rate};
  }
  let playing=null;
  function stop(){if(playing?.source){try{playing.source.stop();}catch{}playing.source.disconnect();}playing=null;}
@@ -76,19 +100,19 @@ function create(ctx,destination){
   gain.gain.setTargetAtTime(Math.max(0,Math.min(1,Number(volume)||0)),ctx.currentTime,.02);
   // A start that has run out is left to ring; another boat cuts it off.
   if(playing&&playing.boat!==state?.boatId)stop();
+  // Her own loop is asked for before the key is turned.
+  const own=state?.motor||state?.gear?ownVoice(voiceOf(state)):null;
   if(!key)return;
   if(playing&&playing.off===key.off&&key.t>=playing.t-.2){playing.t=key.t;return;}
   stop();
-  const kind=global.TackIgnition.kindOf(state.boatId),engines=enginesOf(state),name=kind+key.off+engines;
-  const found=real.get(kind+(key.off?'stop':'start'));
-  let buffer=made.get(name+!!found);
-  if(!buffer&&found){buffer=each(found,kind,key.off,engines);made.set(name+true,buffer);}
-  if(!buffer){const samples=render(kind,key.off,engines,RATE);buffer=ctx.createBuffer(1,samples.length,RATE);buffer.copyToChannel(samples,0);made.set(name+false,buffer);}
+  const kind=global.TackIgnition.kindOf(state.boatId),engines=enginesOf(state),name=[state.boatId,key.off,engines,!!own,!!starter].join();
+  let buffer=made.get(name);
+  if(!buffer){const samples=render(kind,key.off,engines,RATE,{own,starter});buffer=ctx.createBuffer(1,samples.length,RATE);buffer.copyToChannel(samples,0);made.set(name,buffer);}
   playing={boat:state.boatId,off:key.off,t:key.t,source:null};
   if(key.t>=buffer.duration)return;
   playing.source=ctx.createBufferSource();playing.source.buffer=buffer;playing.source.connect(gain);playing.source.start(0,key.t);
  }
  return {update,stop};
 }
-global.TackStartAudio={create,render,HEARD};
+global.TackStartAudio={create,render,voiceOf,HEARD};
 })(globalThis);

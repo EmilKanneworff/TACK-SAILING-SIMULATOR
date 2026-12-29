@@ -40,7 +40,7 @@
       ['+ / −','Trim motorerne op / ned, så længe du holder. Shift + ↑ / ↓ virker også.'],
       ['O','Auto-trim til og fra. Motorerne finder selv den bedste vinkel.'],
       ['X · N','Brems, til båden ligger stille · Neutral, så båden glider'],
-      ['M','Fortøj ved en bro, eller kast los.'],
+      ['H, så 4–6','Fortøj ved en bro, eller kast los.'],
       ['L · T','Lanterner · Horn']],tips:[
       ['Kom op at plane.','Giv rigeligt gas. Stævnen løfter sig først. Ved cirka 19 knob falder den igen, og båden bliver hurtig og let at styre.'],
       ['Sving.','Båden lægger sig indad i svinget og mister fart. Under 30 knob vender den på et par bådlængder. Ved fuld fart bliver svinget større, så tag gassen af først.'],
@@ -95,7 +95,7 @@
       ['U','Trim dysen helt op eller helt ned med ét tryk. J trimmer den også ned.'],
       ['+ / −','Trim dysen op / ned, så længe du holder. Shift + ↑ / ↓ virker også.'],
       ['O','Auto-trim til og fra.'],
-      ['X · M','Brems til stop · Fortøj ved en bro, eller kast los']],tips:[
+      ['X · H','Brems til stop · Fortøj ved en bro, eller kast los']],tips:[
       ['Giv gas for at styre.','Det er strålen, der drejer båden. Slipper du gassen i fart, holder motoren lidt kraft til svinget, men den drejer mindre. Langsomt og uden gas glider den ligeud, så giv lidt gas for at dreje.'],
       ['Sving.','Føreren læner sig selv indad. Fra 40 knob vender den helt rundt på godt fire sekunder og mister en del fart.'],
       ['Bølger.','Den hopper let. Når den er i luften, suger pumpen luft, og motoren løber op i omdrejninger. På Let slipper føreren selv gassen. På Svær gør du det.'],
@@ -182,10 +182,10 @@
     help:{eyebrow:'Gummibåd 380',title:'Håndstyr. Lille motor. Tæt på vandet.',intro:'En gummibåd på 3,76 meter med bund af aluminium og en sort 20 hk påhængsmotor, som du styrer med håndtaget på motoren. Med én om bord når den cirka 23 knob.',keys:[
       ['↑ / ↓','Drej gashåndtaget op eller ned. Hold tasten nede. Gassen bliver, hvor du slipper den, og standser i neutral.'],
       ['← / →','Båden drejer den vej. Du skubber håndstyret den modsatte vej, og hele motoren drejer med. 0 retter op.'],
-      ['F','Læn frem til og fra. Vægten rykker mod stævnen, så båden lettere kommer op at plane.'],
+      ['M, så 4–6','Læn frem til og fra. Vægten rykker mod stævnen, så båden lettere kommer op at plane.'],
       ['U','Vip motoren helt op af vandet, og tryk igen for at sænke den. Den bliver, hvor du sætter den, også når du starter den.'],
       ['X · N','Brems, til båden ligger stille · Neutral, så båden glider'],
-      ['M','Fortøj ved en bro, eller kast los.'],
+      ['H, så 4–6','Fortøj ved en bro, eller kast los.'],
       ['T','Horn']],tips:[
       ['Kom op at plane.','Giv fuld gas. Stævnen løfter sig, og efter cirka 7 sekunder ligger båden oven på vandet ved 15 knob.'],
       ['Sving.','Motoren drejer langt, så båden kan vende næsten på stedet. Ved fuld gas og fuldt udslag skrider den og mister det meste af farten.'],
@@ -254,7 +254,7 @@
     get revsNote(){return this.status.map(e=>e.textContent).join(' · ');}
     face(name){
       const on=name==='moor'?!!this.api.berthed():name==='trimAuto'?this.trim.auto:!!this.order[name];
-      return {on,key:{moor:'M',lights:'L',trimAuto:'O',cruise:'N',lean:'F'}[name],label:name==='moor'?on?'Kast los':'Fortøj':{lean:'Læn frem',lights:'Lanterner',trimAuto:'Auto-trim',cruise:'Hold gas'}[name]};
+      return {on,key:{moor:'H',lights:'L',trimAuto:'O',cruise:'N',lean:'M'}[name],label:name==='moor'?on?'Kast los':'Fortøj':{lean:'Læn frem',lights:'Lanterner',trimAuto:'Auto-trim',cruise:'Hold gas'}[name]};
     }
     actionsFor(card,c,part){return this.craft.actions[part]?.(card,c);}
     get craft(){return CRAFT[this.api.boat()]||null;}
@@ -304,7 +304,7 @@
       // Power on her lines lets them go, so she never pulls at the quay.
       if(Math.abs(o.throttle)>.08&&this.api.berthed()){this.api.moor(false);this.api.toast('Trosserne kastes',3);}
       const down=c=>this.held.has(c)?1:0;
-      return {throttle:Math.abs(o.throttle)<.03&&!push?0:o.throttle,bow:down('KeyE')-down('KeyQ'),lights:o.lights,horn:!!down('KeyT'),trim,trimAuto:this.trim.auto,off:o.off,...this.craft?.orders?.(state,this)};
+      return {throttle:Math.abs(o.throttle)<.03&&!push?0:o.throttle,bow:down('KeyE')-down('KeyQ'),lights:o.lights,horn:!!down('KeyT'),trim,trimAuto:this.trim.auto,off:o.off,...o.stance?{stance:o.stance}:{},...this.craft?.orders?.(state,this)};
     }
     // Off the water altogether only when she is slow and out of gear.
     highest(state){

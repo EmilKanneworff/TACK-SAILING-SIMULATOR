@@ -14,8 +14,10 @@ test.afterAll(() => server?.kill());
 
 // Start forfra, Tip and the like wait under Mere.
 const more = async (page, what) => { await page.click('.launch-more>summary'); await page.click(`[data-do=${what}]`); };
-// The winch is slackened by holding 4 until she floats and the hook comes off.
-const slacken = async page => { await page.keyboard.down('Digit4'); await expect.poll(async () => (await tow(page)).strap, { timeout: 40000 }).toBe(false); await page.keyboard.up('Digit4'); };
+// The winch is slackened from the car's group on H, by holding 4 until she
+// floats and the hook comes off.
+const closeGroup = page => page.evaluate(() => TackKeyGroups.now.close());
+const slacken = async page => { await closeGroup(page); for (const code of ['KeyH', 'KeyH']) await page.keyboard.press(code); await page.keyboard.down('Digit4'); await expect.poll(async () => (await tow(page)).strap, { timeout: 40000 }).toBe(false); await page.keyboard.up('Digit4'); };
 async function open(page, { land = true, boat = 'rib', difficulty = 'easy' } = {}) {
   const errors = [];
   page.on('pageerror', e => errors.push(e.message));
@@ -146,25 +148,28 @@ test('the quick way by keys: back down, slacken the winch, B goes aboard, and th
   expect(errors).toEqual([]);
 });
 
-test('every piece of gear has its own button and key, in any order', async ({ page }) => {
+test('every piece of gear has its own button and its place on H, in any order', async ({ page }) => {
   test.setTimeout(120000);
   const errors = await open(page), gear = id => page.locator(`[data-gear=${id}]`).last(), on = async (id, value) => expect(gear(id)).toHaveAttribute('aria-pressed', String(value), { timeout: 15000 });
+  // H opens the car's gear, and H again turns to the next three.
+  const AT = { lashings: [0, 4], strap: [0, 5], in: [0, 6], out: [1, 4], line: [1, 5], engines: [1, 6], hitch: [2, 4] };
+  const key = async id => { await closeGroup(page); for (let i = 0; i <= AT[id][0]; i++) await page.keyboard.press('KeyH'); return 'Digit' + AT[id][1]; };
   // What is seldom wanted waits under Mere.
   const click = async id => { if (id !== 'hitch') await page.click('.launch-more>summary'); await gear(id).click(); };
-  for (const [key, id, was] of [['Digit7', 'hitch', true], ['Digit5', 'line', false], ['Digit1', 'lashings', true], ['Digit6', 'engines', true], ['Digit2', 'strap', true]]) {
-    await on(id, was); await page.keyboard.press(key); await on(id, !was);
+  for (const [id, was] of [['hitch', true], ['line', false], ['lashings', true], ['engines', true], ['strap', true]]) {
+    await on(id, was); await page.keyboard.press(await key(id)); await on(id, !was);
     if (id !== 'line') { await click(id); await on(id, was); }
   }
   await click('line'); await on('line', false);
   // On dry land the winch does not let out, and says why.
-  await onRamp(page, -12); await page.keyboard.down('Digit4'); await expect(page.locator('#toast')).toContainText('flyder ikke endnu'); expect((await tow(page)).way).toBe(0); await page.keyboard.up('Digit4'); await on('lashings', true);
+  await onRamp(page, -12); await key('out'); await page.keyboard.down('Digit4'); await expect(page.locator('#toast')).toContainText('flyder ikke endnu'); expect((await tow(page)).way).toBe(0); await page.keyboard.up('Digit4'); await on('lashings', true);
   // The winch runs only while the key or the button is held. Letting out takes the lashings off.
   await onRamp(page, 19); await on('lashings', true); await expect(gear('out')).not.toHaveClass(/far/);
-  await page.keyboard.down('Digit4'); await expect.poll(async () => (await tow(page)).way).toBe(-1); await on('lashings', false); await expect.poll(async () => (await tow(page)).length).toBeGreaterThan(.45); await page.keyboard.up('Digit4'); await expect.poll(async () => (await tow(page)).way).toBe(0);
+  await key('out'); await page.keyboard.down('Digit4'); await expect.poll(async () => (await tow(page)).way).toBe(-1); await on('lashings', false); await expect.poll(async () => (await tow(page)).length).toBeGreaterThan(.45); await page.keyboard.up('Digit4'); await expect.poll(async () => (await tow(page)).way).toBe(0);
   const box = await gear('in').boundingBox(); await page.mouse.move(box.x + 20, box.y + 8); await page.mouse.down(); await expect.poll(async () => (await tow(page)).way).toBe(1); await expect.poll(async () => (await tow(page)).lashed, { timeout: 20000 }).toBe(true); await page.mouse.up(); await expect.poll(async () => (await tow(page)).way).toBe(0);
   // What is out of reach says why, and nothing stops.
   await onRamp(page, -12, { lashed: false }); await letGo(page); await page.evaluate(() => { const s = SAILING_GAME.state, w = SailingSlipway.world(170, 0); Object.assign(s, { x: w.x, y: w.y, heave: .2 }); });
-  await page.keyboard.press('Digit2'); await expect(page.locator('#toast')).toContainText('Stroppen når ikke'); await page.keyboard.press('KeyB'); await expect(page.locator('#toast')).toContainText('For langt væk'); expect((await tow(page)).aboard).toBe(false);
+  await page.keyboard.press(await key('strap')); await expect(page.locator('#toast')).toContainText('Stroppen når ikke'); await page.keyboard.press('KeyB'); await expect(page.locator('#toast')).toContainText('For langt væk'); expect((await tow(page)).aboard).toBe(false);
   expect(errors).toEqual([]);
 });
 
@@ -296,8 +301,9 @@ test('a boat already afloat goes back on land by a dial of its own', async ({ pa
   expect(await tow(page)).toBeFalsy();
   // A boat without a trailer has no such button.
   await page.evaluate(() => { const e = document.getElementById('introBoat'); e.value = 'yacht'; e.onchange(); });
-  await page.evaluate(() => document.querySelector('#restartButton').click()); await page.keyboard.press('KeyH');
-  await expect(page.locator('#gearFold')).toBeVisible();
+  await page.evaluate(() => document.querySelector('#restartButton').click());
+  await page.keyboard.press('Escape'); await page.keyboard.press('KeyH');
+  await expect(page.locator('.key-line')).toContainText('Havn 1/');
   await expect(land).toHaveCount(0);
   expect(errors).toEqual([]);
 });
@@ -322,7 +328,9 @@ test.describe('on a phone', () => {
     const slip = await page.locator('#launchPanel').boundingBox(); expect(slip.x).toBeGreaterThanOrEqual(0); expect(slip.x + slip.width).toBeLessThanOrEqual(390);
     await page.locator('.launch-act').tap(); await expect.poll(async () => (await tow(page)).aboard, { timeout: 20000 }).toBe(false);
     // The winch runs while the thumb is on it.
-    await onRamp(page, 19, { lashed: false }); await down(await middle('[data-gear=out]')); await expect.poll(async () => (await tow(page)).way).toBe(-1); await up(); await expect.poll(async () => (await tow(page)).way).toBe(0);
+    // Back on land the loading screen covers her for a moment, and a thumb would land on that.
+    await onRamp(page, 19, { lashed: false }); await page.evaluate(() => new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done)))); await page.waitForFunction(() => !TackLoader.busy);
+    await down(await middle('[data-gear=out]')); await expect.poll(async () => (await tow(page)).way).toBe(-1); await up(); await expect.poll(async () => (await tow(page)).way).toBe(0);
     expect(errors).toEqual([]);
   });
   for (const [width, height] of [[390, 844], [844, 390]]) test(`up in the town a thumb lets the hand brake go and drives, ${width} wide`, async ({ page }) => {

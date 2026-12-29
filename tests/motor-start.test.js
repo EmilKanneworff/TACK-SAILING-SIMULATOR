@@ -24,10 +24,13 @@ test('the key starts and stops her, heard and seen',async({page})=>{
  await new Promise((resolve,reject)=>{service.stdout.once('data',resolve);service.once('error',reject);});
  try{
   await page.goto('http://127.0.0.1:34193');await page.waitForFunction(()=>window.SAILING_GAME&&window.TackStartAudio);
+  const loaded=()=>page.waitForFunction(()=>!window.TackLoader.busy,null,{timeout:60000});
+  await page.evaluate(()=>TackLoader.done());
   await page.locator('#quality').evaluate(select=>{select.value='1';select.dispatchEvent(new Event('change',{bubbles:true}));});
   for(const id of ['mahogni','rib','ferry','faaborg3']){
    await page.evaluate(id=>{document.querySelector(`[data-boat="${id}"]`).click();document.querySelector('#restartButton').click();},id);
    await page.waitForFunction(id=>SAILING_GAME.state.boatId===id&&SAILING_GAME.state.motor,id,{timeout:20000});
+   await loaded();
    await page.evaluate(()=>SAILING_GAME.audio.start());await page.waitForTimeout(2500);
    const idle=await watch(page,1000);expect(idle.loud).toBeGreaterThan(.005);
    await page.keyboard.press('i');
@@ -44,6 +47,7 @@ test('the key starts and stops her, heard and seen',async({page})=>{
   // The sailing boats have had the key all along: M.
   await page.evaluate(()=>{document.querySelector('[data-boat="yacht"]').click();document.querySelector('#restartButton').click();});
   await page.waitForFunction(()=>SAILING_GAME.state.boatId==='yacht');
+  await loaded();
   await page.keyboard.press('m');
   await page.waitForFunction(()=>SAILING_GAME.state.gear?.engine?.rpm>800&&!SAILING_GAME.state.gear.engine.key,null,{timeout:40000});
   await page.keyboard.press('m');

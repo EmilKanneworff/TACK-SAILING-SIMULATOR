@@ -139,15 +139,9 @@ CC BY kræver, at ophavsmanden nævnes. Det sker her og i spillet.
 - 252670, AugustSandberg, "Sailboat sailing interior 2", CC0: optaget inde i kahytten. Spillet bliver altid hørt udefra eller fra dækket.
 - 544119, bruno.auzet, "atlantic storm", CC0: stormen om færgen er taget fra 138014 i stedet, som er optaget på en færge.
 
-## Nøglen: starter og stop (tre forslag, ikke valgt)
+## Nøglen: starter og stop
 
-`key-c1`, `-c2` og `-c3` til Mahognis V8 (`v8`) og den lille diesel (`aux`) prøves med `?starter=c1`, `c2` eller `c3`. Kranken er lavpasfiltreret, så den ikke hviner. Når ét er valgt, slettes de andre.
-
-| Forslag | Krank | Greb | Stop |
-|---|---|---|---|
-| c1 | V8: lonemonk 240671, 0,74-1,42 s. Diesel: 425862, 0,27-0,72 s | samme optagelse | 425862 fra 39,3 s (V8 spillet dybere) |
-| c2 | SSE, Large car engine tries to start | 240671 / 425862 | samme, lidt dybere, med et beregnet dunk |
-| c3 | SSE som c2, delt i tydelige slag med beregnede dunk | 240671 / 425862 med et dybt beregnet slag | samme med dunk |
+Selve startermotoren er `key-krank.mp3`: SSE, Large car engine tries to start, 0,5-1,9 s, højpas 28 Hz, lavpas 1100 Hz to gange og +7 dB bas, så den ikke hviner. Den afspilles hurtigere eller langsommere efter motorens størrelse. Kompressionsslag, tænding, greb og sidste host klippes i browseren ud af bådens egen tomgangssløjfe (`engine-start-audio.js`), så starten har samme klang som motoren.
 
 ## Gearklonk
 

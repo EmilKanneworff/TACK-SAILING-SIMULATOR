@@ -70,6 +70,8 @@ function prepare(s,c,control,dt){
  m.bow=move(m.bow,clamp(ask.bow||0,-1,1),dt/.35);
  // They lean forward or sit back in under half a second.
  if(c.lean)m.lean=move(m.lean||0,ask.lean?1:0,dt/.4);
+ // 1, 2 and 3 send the people forward, amidships or aft, at a walking pace.
+ if(ask.stance||m.shift)m.shift=move(m.shift||0,ask.stance||0,dt/.6);
  m.lights=!!ask.lights;m.searchlight=!!ask.searchlight;m.horn=ask.horn?1:Math.max(0,m.horn-dt*3);m.notice=null;
  // On Easy the hand on the levers eases off when she leaves the water, and
  // opens up again once she has settled. On Hard that is up to the player. A
@@ -385,9 +387,11 @@ function hull(s,c,a,env,dt,hydro){
  // Weight moved forward presses the bow down, about the centre of it all.
  const leaning=c.lean&&m.lean?m.lean*c.gravity*(c.lean.helm*c.crewMass+c.lean.others*(c.guestMass||0))*Math.min(1,deep*4):0;
  m.slam=Math.max(0,lift/weight-1.25);m.wetArea=wettedArea;m.wetLength=Math.max(0,length-data[0].x);m.friction=friction;
- // With the wheel amidships a hull with the handling for it soon stops turning.
- const stop=c.handling?.stopGrip?-slowed(c.handling.stopGrip*steerFactor(c,speed)*(1-clamp(Math.abs(s.steerIntent||0),0,1))*(1-Math.abs(m.bow))*smooth(0,.1,deep),c.yawInertia,dt)*s.omega:0;
- return {lift,drag:-forward,surge:forward,side,rise:s.heaveVelocity||0,power:0,moment:{roll:roll+steadyRoll,pitch:pitch+steadyPitch-leaning,yaw:yaw+stop}};
+  // Their weight moved along her, a tenth of her length at most 60 cm.
+  const shifted=m.shift?m.shift*c.gravity*(c.crewMass+(c.guestMass||0))*Math.min(.6,.1*c.referenceWaterline)*Math.min(1,deep*4):0;
+  // With the wheel amidships a hull with the handling for it soon stops turning.
+  const stop=c.handling?.stopGrip?-slowed(c.handling.stopGrip*steerFactor(c,speed)*(1-clamp(Math.abs(s.steerIntent||0),0,1))*(1-Math.abs(m.bow))*smooth(0,.1,deep),c.yawInertia,dt)*s.omega:0;
+  return {lift,drag:-forward,surge:forward,side,rise:s.heaveVelocity||0,power:0,moment:{roll:roll+steadyRoll,pitch:pitch+steadyPitch-leaning-shifted,yaw:yaw+stop}};
 }
 const race=s=>s.motor?.wash||0;
 // What the counter on the panel shows. No two engines run quite alike: one lies

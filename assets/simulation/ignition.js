@@ -14,11 +14,11 @@ const TAU=Math.PI*2,clamp=(x,a,b)=>Math.max(a,Math.min(b,x)),mix=(a,b,t)=>a+(b-a
 // settle: until she is even again. gap: before the next engine is started.
 // stop: from the key to a still crankshaft. cough: the last stroke that lights.
 const KINDS={
- outboard:{crank:.75,turn:230,beat:8,fires:[.45,.62],flare:1.75,settle:2.2,gap:.7,stop:.75,cough:.42},
- v8:{crank:.95,turn:180,beat:7,fires:[.48,.68,.84],flare:1.95,settle:2.6,gap:.9,stop:.95,cough:.55},
- jet:{crank:.55,turn:320,beat:11,fires:[.38],flare:1.9,settle:1.6,gap:0,stop:.45,cough:.25},
- ferry:{crank:2.2,turn:150,beat:5.5,fires:[1.05,1.45,1.72,1.98],flare:1.35,settle:3.4,gap:1.6,stop:2,cough:1.35},
- aux:{crank:.95,turn:240,beat:8.5,fires:[.55,.76],flare:1.55,settle:1,gap:0,stop:.9,cough:.55}
+ outboard:{crank:1.1,turn:230,beat:6.4,fires:[.8,.97],flare:1.75,settle:2.2,gap:.7,stop:.75,cough:.42},
+ v8:{crank:1.4,turn:180,beat:4.6,fires:[.93,1.13,1.29],flare:1.95,settle:2.6,gap:.9,stop:.95,cough:.55},
+ jet:{crank:.8,turn:320,beat:8,fires:[.63],flare:1.9,settle:1.6,gap:0,stop:.45,cough:.25},
+ ferry:{crank:2.2,turn:150,beat:4,fires:[1.05,1.45,1.72,1.98],flare:1.35,settle:3.4,gap:1.6,stop:2,cough:1.35},
+ aux:{crank:1.4,turn:240,beat:5.6,fires:[1,1.21],flare:1.55,settle:1,gap:0,stop:.9,cough:.55}
 };
 const BOATS={rib:'outboard',gummi:'outboard',mahogni:'v8',speedboat:'v8',jetski:'jet',minijet:'jet',ferry:'ferry',faaborg3:'ferry'};
 const kindOf=id=>BOATS[id]||'aux';

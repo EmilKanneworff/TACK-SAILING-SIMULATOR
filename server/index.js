@@ -6,7 +6,7 @@ const { execFileSync } = require('node:child_process');
 const { WebSocketServer } = require('ws');
 const { validCode,newCode } = require('./codes');
 const protocol = require('../assets/live-protocol');
-const { RoomSimulation,Sim,neutral,roomWeather } = require('./room');
+const { RoomSimulation,Sim,neutral,roomWeather,warm } = require('./room');
 
 const PORT = Number(process.env.PORT || 3001);
 const HOST = process.env.HOST || '0.0.0.0';
@@ -122,4 +122,5 @@ function shutdown(){
 process.on('SIGTERM',shutdown);
 process.on('SIGINT',shutdown);
 
+if(!browserAuthority)warm();
 server.listen(PORT,HOST,()=>log('listening',null,null,{ ...identity,host:HOST,port:server.address().port }));

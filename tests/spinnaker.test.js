@@ -93,7 +93,7 @@ test('the racer hoists, trims and douses her gennaker from the sail menu',async(
  await page.waitForFunction(()=>SAILING_GAME.state.spinnaker?.hoist>.9,null,{timeout:30000});
  await expect(sailDial(page,'gennaker')).toContainText('103m²');await closeSails(page);
  expect(await page.evaluate(()=>{const w=SAILING_GAME.scene,m=w.gennakerMesh;return {visible:m.visible,tip:w.racerSprit.position.x+w.racerSprit.scale.y/2,tack:w.model.gennakerTackX};}))
-  .toMatchObject({visible:true,tip:expect.closeTo(6.75,2),tack:6.75});
+  .toMatchObject({visible:true,tip:expect.closeTo(6.97,2),tack:6.97});
  // The arrows stay with the mainsheet until the sailor picks the gennaker's.
  await page.locator('[data-sheet-sail=gennaker]').click();
  await page.keyboard.down('ArrowDown');
