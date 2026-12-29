@@ -156,7 +156,8 @@ test('she sounds like two engines: deep at idle, brighter under load, and silent
   expect(heard.full.deep).toBeLessThan(.86);
   expect(heard.hard.loud).toBeGreaterThan(heard.easy.loud * 1.15);
   expect(heard.full.loud).toBeGreaterThan(heard.idle.loud * 1.3);
-  expect(heard.full.loud).toBeLessThan(.45);
+  // The owner asked her to roar and be louder at high revs (29 December).
+  expect(heard.full.loud).toBeLessThan(.7);
   expect(heard.off.loud).toBe(0);
 });
 
