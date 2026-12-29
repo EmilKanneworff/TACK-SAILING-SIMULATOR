@@ -1584,6 +1584,7 @@ if(typeof module!=='undefined'&&module.exports)module.exports=SailingMap;
 <script src="assets/hull-audio.js"></script>
 <script src="assets/sail-audio.js"></script>
 <script src="assets/place-audio.js"></script>
+<script src="assets/others-audio.js"></script>
 <script src="assets/sea-audio.js"></script>
 <script src="assets/ferry-bridge.js"></script>
 <script src="assets/engine-lever.js"></script>
@@ -6796,7 +6797,7 @@ window.addEventListener('error',e=>{
 });
 window.addEventListener('unhandledrejection',e=>survive(e.reason));
 
-const audio=new globalThis.TackSeaAudio({volume:()=>personal.volume,winch:()=>world?.jibWork,mix:()=>personal.mix,rain:s=>W.read(s,env).rain,env:()=>liveEnv(),launch:()=>launch,ears:()=>world&&{eye:world.camera,head:world.cameraMode===globalThis.SailingSettings.FIRST_PERSON_CAMERA}});
+const audio=new globalThis.TackSeaAudio({others:()=>{const fleet=globalThis.FriVindLobby?.fleet;return fleet?.inWorld?fleet.boats:null;},volume:()=>personal.volume,winch:()=>world?.jibWork,mix:()=>personal.mix,rain:s=>W.read(s,env).rain,env:()=>liveEnv(),launch:()=>launch,ears:()=>world&&{eye:world.camera,head:world.cameraMode===globalThis.SailingSettings.FIRST_PERSON_CAMERA}});
 let bridge=null,gear=null,engineLever=null,helmView=null,launch=null,surf=null;
 function toast(message,seconds=4){$('toast').textContent=message;$('toast').hidden=false;toastTime=performance.now()+seconds*1000;}
 function clearInput(){
@@ -9240,7 +9241,7 @@ try{
       mode:[mode,paused?'pause':'',started?'':'startskærm',graphicsUnavailable?'uden grafikkort':'',launch?.on?'søsætning':''].filter(Boolean).join(', '),
       speed:+Math.hypot(s.vx,s.vy).toFixed(1),heel:+(+s.heel||0).toFixed(2),camera:cameraMode,debt:+acc.toFixed(2)};
   });
-  window.SAILING_GAME={get state(){return state;},standings:raceStandings,get env(){return env;},get course(){return course;},get scene(){return world;},get map(){return raceMap;},get previewMap(){return previewMap;},get startLocationMap(){return startLocationMap;},get track(){return track;},get networkView(){return {...networkView};},get simulationDebt(){return acc;},get performanceBudget(){return {fps,tier:effectiveQuality,cpuDetail,sharp:quality!=='auto'||autoLevel.sharp,load:autoLevel.load,gpuMs:world.gpuMs};},get steeringDiagnostics(){return {step:state.forces?.steering??null,network:lastNetworkCorrection};},get sheetDiagnostics(){return sheetDiagnostics();},get seaDiagnostics(){return seaDiagnostics();},measureSeaAtBoat(){return seaDiagnostics(true);},get paused(){return paused||modalPaused;},selfTests};
+  window.SAILING_GAME={get state(){return state;},get sound(){return audio;},get water(){return boatWater;},standings:raceStandings,get env(){return env;},get course(){return course;},get scene(){return world;},get map(){return raceMap;},get previewMap(){return previewMap;},get startLocationMap(){return startLocationMap;},get track(){return track;},get networkView(){return {...networkView};},get simulationDebt(){return acc;},get performanceBudget(){return {fps,tier:effectiveQuality,cpuDetail,sharp:quality!=='auto'||autoLevel.sharp,load:autoLevel.load,gpuMs:world.gpuMs};},get steeringDiagnostics(){return {step:state.forces?.steering??null,network:lastNetworkCorrection};},get sheetDiagnostics(){return sheetDiagnostics();},get seaDiagnostics(){return seaDiagnostics();},measureSeaAtBoat(){return seaDiagnostics(true);},get paused(){return paused||modalPaused;},selfTests};
   gameRunning=true;requestAnimationFrame(frame);
 }catch(e){fatal(e);}
 })();
