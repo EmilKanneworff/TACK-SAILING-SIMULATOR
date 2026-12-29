@@ -17,12 +17,12 @@
   const rides=helm=>kit.foil&&!helm.easy,LIFT={ArrowUp:1,KeyW:1,ArrowDown:-1,KeyS:-1};
   const lifts=helm=>{let way=(helm.held.has('FoilUp')?1:0)-(helm.held.has('FoilDown')?1:0);if(helm.trim.shift)for(const code in LIFT)if(helm.held.has(code))way+=LIFT[code];return Math.sign(way);};
   // Why he fell in, and what to do about it the next time.
-  const FELL={gust:['Et vindstød slyngede sejleren over forenden','Slæk med ↓, når vindstødet rammer'],over:['Sejlet trak sejleren over','Slæk ud, næste gang sejlet trækker for hårdt'],
+  const FELL={gust:['Et vindstød slyngede sejleren over forenden','Tryk Q eller E, så snart vindstødet varsles'],over:['Sejlet trak sejleren over','Slæk ud, næste gang sejlet trækker for hårdt'],
     nose:['Næsen gravede sig ned, og brættet stoppede brat','Slæk lidt, og fald ikke så langt af i høje bølger'],calm:['Vinden forsvandt, og sejleren faldt bagover','Læn dig ind over brættet, når sejlet mister trækket'],
     spin:['Finnen slap, og brættet drejede ud under sejleren','Slæk, og fald lidt af, så griber finnen igen'],vent:['Foilen kom for højt og sugede luft','Sænk brættet med Shift og ↓, før foilen når op til overfladen'],
     back:['Sejleren faldt bagover i vandet','Hal lidt mere ind, så sejlet holder dig oppe']};
   // The signs before a fall, while there is still time to do something.
-  const signs=m=>({gust:['Sejlet rykker dig over','Slæk med ↓ nu'],nose:['Næsen graver sig ned','Slæk med ↓ nu'],calm:['Sejlet mister trækket','Læn dig ind over brættet med '+(m.lee>0?'E':'Q')],
+  const signs=m=>({gust:['Vindstødet rykker i sejlet','Tryk Q eller E, og hold: ned i knæ, og slæk'],nose:['Næsen graver sig ned','Slæk med ↓ nu'],calm:['Sejlet mister trækket','Læn dig ind over brættet med '+(m.lee>0?'E':'Q')],
     spin:[m.foil?'Foilen skrider ud til siden':'Finnen slipper','Fald lidt af, og slæk et øjeblik, så griber den igen'],vent:['Foilen er næsten oppe af vandet','Sænk brættet med Shift og ↓ nu']})[m.peril?.why];
 
   const SURF={
@@ -30,11 +30,11 @@
     lever:{label:'Sejl',low:0,title:'Prikken er bommen: helt til venstre er sejlet slækket, helt til højre er det halet ind. Den lyse streg er, hvor hårdt sejlet trækker i dig',aria:'Sejlet. Nul er helt slækket, hundrede er halet helt ind'},
     hold:['Slip','Slip sejlet, så det flagrer frit (N)'],stopWord:'Slip',stand:'Slip sejlet, så det flagrer frit, og brættet mister fart',
     horn:['Pump','Pump med sejlet for at komme op at plane. Armene bliver trætte efter cirka 15 sekunder'],
-    side:[['Læn dig','Læn dig mod bagbord. Væk fra sejlet hænger du lavt og langt ude og står imod trækket'],['Læn dig','Læn dig mod styrbord. Væk fra sejlet hænger du lavt og langt ude og står imod trækket']],
+    side:[['Læn dig','Læn dig mod bagbord. Væk fra sejlet hænger du lavt og langt ude og står imod trækket. Ved vindstød går sejleren i knæ og slækker sejlet'],['Læn dig','Læn dig mod styrbord. Væk fra sejlet hænger du lavt og langt ude og står imod trækket. Ved vindstød går sejleren i knæ og slækker sejlet']],
     help:{pause:'P',eyebrow:'Windsurfer',title:'Sejl. Finne. Balance.',intro:'Et bræt på 2,20 meter uden ror. Du styrer med riggen og fødderne. Vælg sejl fra 4 til 9 m², og sejl med finne eller foil. Den når cirka 30 knob med finne og 34 med foil.',keys:[
       ['↑ / ↓','Hal sejlet ind eller slæk det. Det bliver, hvor du slipper tasten.'],
       ['← / →','Drej. Sejleren tipper riggen frem for at falde af og bagud for at luffe. I fart trykker fødderne kanten ned.'],
-      ['Q / E','Læn dig mod bagbord / styrbord.'],
+      ['Q / E','Læn dig mod bagbord / styrbord. Ved vindstød: tryk en af dem, så går sejleren ned i knæ, flytter vægten tilbage og slækker sejlet.'],
       ['Mellemrum · T','Pump med sejlet. Hold tasten nede. Det hjælper brættet op at plane i let vind.'],
       ['W / S','Det samme som ↑ og ↓.'],
       ['Shift + ↑ / ↓','På foilen på Svær: løft eller sænk brættet med vægten på fødderne.'],
@@ -47,7 +47,7 @@
       ['Foil.','Vingen sidder næsten en meter under brættet. Den løfter fra cirka 5–6 m/s vind, og så flyver brættet frit af bølgerne. På Svær styrer du højden med Shift og ↑ / ↓. Kommer den for højt, suger den luft, og brættet falder. Pas på grundt vand.'],
       ['Hold øje med tegnene.','Før et fald mærker du det: Sejlet rykker, trækket forsvinder, næsen dykker, eller finnen slipper. Teksten siger, hvad du kan nå at gøre. På Let redder sejleren sig selv.'],
       ['Hvis du falder.','Sejleren svømmer riggen rundt mod vinden og lader sejlet løfte sig op. Det hedder vandstart. Er der for lidt vind, kravler sejleren op og trækker sejlet op i snoren.']]},
-    difficulty:{easy:'Du styrer kursen og hvor meget sejlet trækker. Sejleren slækker selv i vindstødene og holder balancen.',hard:'Du styrer bommen selv. Haler du for meget ind, staller sejlet, og bliver trækket for stort, bliver sejleren kastet i vandet. Med foil styrer du også højden med Shift og ↑ / ↓.'},
+    difficulty:{easy:'Du styrer kursen og hvor meget sejlet trækker. Sejleren slækker selv i vindstødene og holder balancen.',hard:'Du styrer bommen selv. Haler du for meget ind, staller sejlet, og bliver trækket for stort, bliver sejleren kastet i vandet. Et vindstød varsles: tryk Q eller E, så står du imod. Med foil styrer du også højden med Shift og ↑ / ↓.'},
     camera:'LÆN DIG Q / E · PUMP MELLEMRUM · SLIP X',cameras:{4:'Med sejlerens øjne'},
     quay:'Slip sejlet, og drej væk fra kajen',ground:'Drej ud mod dybere vand. Finnen eller foilen rører bunden',rescue:'Sejlet er sluppet',
     names:{bridge:'Sejl og styring',kit:'Sejl og finne'},
@@ -92,7 +92,12 @@
     advice(state,helm){
       const m=state.motor,way=ahead(state)*KNOT,w=state.wind||{},wide=Math.abs(w.twa||0)/DEG,boom=Math.abs(m.rig.sheet)/DEG,best=Math.abs(m.best||0)/DEG,flying=m.foil&&m.lift>.5;
       if(m.act==='fall'||m.act==='swim'&&m.fly)return [...(FELL[m.why]||FELL.back),true];
-      if(!helm.easy&&m.act==='sail'&&m.peril?.level>.2&&signs(m))return [...signs(m),true];
+      // A gust is told before the other signs, while there is still time.
+      if(!helm.easy&&m.act==='sail'){
+        if(m.saved>0)return ['Du står imod','Knæene bøjet, vægten tilbage og sejlet slækket til det, du kan holde',false];
+        if(m.peril?.warn>0)return ['Vindstød!','Tryk Q eller E, og hold: ned i knæ, og slæk',true];
+        if(m.peril?.level>.2&&signs(m))return [...signs(m),true];
+      }
       if(m.act==='swim')return m.start?['Sejleren svømmer riggen rundt','Masten skal ligge mod vinden, før sejlet kan løfte',false]:['Sejleren svømmer hen til brættet','Der er for lidt vind til vandstart',false];
       if(m.act==='climb')return m.start?['Vandstart','Vinden tager fat i sejlet og løfter sejleren op på brættet',false]:['Sejlet trækkes op','Sejleren står på brættet og haler i snoren',false];
       if(m.act==='tack')return ['Vender','Sejleren går rundt om masten',false];

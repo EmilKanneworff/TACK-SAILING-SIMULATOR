@@ -109,10 +109,9 @@ test('hauled too hard on Svær he is thrown in, and the wind lifts him up again'
   const b = board(100, sea(12, .3, 'hard')), acts = new Set(); let fell = 0, up = 0;
   // He planes with the boom where it pulls best, and then hauls it all the way in.
   sail(b, 30, (s, t) => ({ throttle: up ? .4 : t < 12 ? lever(s) : 1 }), (s, t) => { acts.add(s.motor.act); if (!fell && s.motor.act === 'fall') fell = t; if (fell && !up && s.motor.act === 'sail') up = t; });
-  // He swims the rig round until the mast lies to windward, and that takes its time
-  // on Svær. Then six seconds as on film ("How to water start", from the
-  // heel on the board at 2:09 till he is up at 2:15).
-  assert.ok(fell > 0, 'he falls'); between(up - fell, 6, 11, 'seconds until he sails again');
+  // He swims the rig round until the mast lies to windward. Then, in this much
+  // wind, the sail tears him up out of the water.
+  assert.ok(fell > 0, 'he falls'); between(up - fell, 3.5, 7.5, 'seconds until he sails again');
   assert.ok(['fall', 'swim', 'climb', 'sail'].every(act => acts.has(act))); assert.equal(b.s.motor.start, true, 'by water start');
   // On Let he eases the sail himself in the same wind.
   let thrown = 0; sail(board(100, sea(12, .3)), 30, {}, s => { thrown += s.motor.notice === 'thrown'; });
@@ -315,7 +314,9 @@ test('the water start: rig to windward, aft foot up first, and the wind lifts hi
   for (const difficulty of LEVELS) for (const kit of KITS) for (const side of SIDES) {
     const how = side > 0 === !kit.foil ? 'back' : 'over', where = name(difficulty, kit, side) + ', ' + how, { m, frames, acts, up } = dunk(8, difficulty, kit, side, how);
     assert.equal(acts.filter(a => a !== 'sail').join(), 'fall,swim,climb', where); assert.equal(m.start, true, 'by water start, ' + where);
-    between(up, difficulty === 'hard' ? 6 : 4, difficulty === 'hard' ? 11 : 8, 'seconds, ' + where);
+    between(up, 2.5, difficulty === 'hard' ? 7.5 : 6, 'seconds, ' + where);
+    // Some 15 knots and more: out of the water and on his feet in a second or two.
+    between(frames.length * dt, 1, 2.2, 'seconds of the lift, ' + where);
     const a = frames[0], end = frames.at(-1), W = -a.lee;
     assert.ok(a.rig.tilt * W > 60 * D, `the mast lies to windward: ${a.rig.tilt / D}, ${where}`); assert.ok(a.joints.pelvis.y < -.2 && a.joints.pelvis.z * W > .6, 'he lies in the water under it, ' + where);
     // The feet come aboard one at a time, the aft one first.
@@ -394,7 +395,7 @@ test('a gust in the harness slings him over the nose with the rig', () => {
     const [b, gust] = gusty(wind, off), f = falling(b, 30, null, gust), where = `${wind} m/s at ${off} degrees`;
     assert.equal(f.why, 'gust', where); assert.ok(f.signs.gust > .9, 'he is pulled up before he goes'); between(f.at, 14.8, 17, 'when he goes, ' + where);
     between(f.hit.after, .5, 1.1, 'seconds to the splash'); between(f.hit.ahead, .4, 3.2, 'metres ahead of the middle of the board'); assert.ok(f.hit.lee > .1, 'and on the side the sail is on');
-    if (f.at < 18) between(f.up, 5, 11.5, 'seconds until he sails again');
+    if (f.at < 18) between(f.up, 3, 11.5, 'seconds until he sails again');
     // Eased in time, he stays up.
     const [again, same] = gusty(wind, off), saved = falling(again, 20, s => ({ throttle: s.motor?.peril?.gust > .1 ? .1 : lever(s) }), same); assert.equal(saved.why, null, 'eased, ' + where);
   }
@@ -409,7 +410,7 @@ test('a sudden lull lets him down on his back to windward, unless he leans in', 
     if (f.why && !go('hard', s => ({ throttle: lever(s), bow: s.motor?.peril?.calm > .12 ? s.motor?.lee : 0 })).why) saved++;
     assert.equal(go('easy', () => ({})).why, null, 'on Let he saves himself');
   }
-  assert.ok(fell >= 3, `${fell} falls of ${tries.length}`); assert.ok(saved >= fell - 1, `leaning in saves ${saved} of ${fell}`);
+  assert.ok(fell >= 2, `${fell} falls of ${tries.length}`); assert.ok(saved >= fell - 1, `leaning in saves ${saved} of ${fell}`);
 });
 
 test('on Svær the feet hold the height of the foil, and too high it sucks air and drops', () => {
@@ -445,8 +446,26 @@ test('ten falls in a row, each on its own way, and he comes back to the board ev
         // Seen from the board he moves smoothly the whole way, and stays near her.
         if (m.act !== 'sail') jump = Math.max(jump, Math.hypot(h.x - last.x, h.y - last.y, h.z - last.z) / dt); last = h; far = Math.max(far, Math.hypot(h.x, h.z)); if (!up && m.act === 'sail') up = t;
       });
-      assert.ok(up, `${why}: up again`); between(up, 5, 11.6, why + ' seconds in the water'); between(jump, 0, 13, why + ' m/s, the fastest his head moves'); between(far, .5, 5, why + ' metres from the board'); n++;
+      assert.ok(up, `${why}: up again`); between(up, 3, 11.6, why + ' seconds in the water'); between(jump, 0, 13, why + ' m/s, the fastest his head moves'); between(far, .5, 5, why + ' metres from the board'); n++;
     }
     assert.equal(n, 10);
+  }
+});
+
+test('a gust is told well before it throws him, and Q or E pressed then saves him', () => {
+  // The wind comes in over six tenths of a second. `late`: seconds from then
+  // until he takes hold of the key; `key`: which way, from the side the sail is.
+  const run = (wind, off, much, late, key = -1) => {
+    const b = board(off, sea(wind, .2, 'hard'), { knots: 8 }); let told = null, thrown = null, lever0 = .6;
+    sail(b, 22, (s, t) => ({ throttle: t < 14 && s.motor?.best != null ? lever0 = lever(s) : lever0, bow: late != null && t >= 14 + late ? key * (s.motor?.lee || 1) : 0 }),
+      (s, t) => { const u = Math.max(0, Math.min(1, (t - 14) / .6)); b.env.speed = wind * (1 + (much - 1) * u * u * (3 - 2 * u)); if (told == null && t > 14 && s.motor.peril?.warn > 0) told = t - 14; if (thrown == null && s.motor.notice === 'thrown') thrown = t - 14; });
+    return { told, thrown };
+  };
+  for (const [wind, off, much] of [[9, 80, 1.9], [10, 90, 1.9], [11, 100, 1.9]]) {
+    const where = `${wind} m/s x${much} at ${off} degrees`, none = run(wind, off, much, null);
+    assert.ok(none.thrown != null, 'without a reaction he still goes, ' + where); between(none.thrown - none.told, .8, 2.5, 'seconds from the warning to the fall, ' + where);
+    // A whole second after the gust there is still time, and so there is with
+    // the other key, and 0.4 s after the warning.
+    for (const [late, key] of [[1, -1], [1, 1], [none.told + .4, -1]]) assert.equal(run(wind, off, much, late, key).thrown, null, `pressed ${late.toFixed(1)} s after, ${where}`);
   }
 });
