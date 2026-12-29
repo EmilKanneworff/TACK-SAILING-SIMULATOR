@@ -77,12 +77,21 @@ Lydene i `dug-1` til `smaeld-2` er klippet mellem de slag, hvor wiren rammer fla
 | Fil | Optagelse | Sted i optagelsen | Bruges til |
 |---|---|---|---|
 | `kaede` | 199282 | 12 s | ankerkæden, så hurtigt som den ses løbe |
+| `anker-ud` | 199282 og beregnede stød | fire sekunder af kæden, spillet langsommere | kæden over rullen, på alle både |
+| `anker-tov` | beregnet, oven på en svag bid af 434079 | tre sekunder | tovet gennem klyset |
+| `anker-hal` | beregnet elspil med palklik | 3,2 sekunder | spillet, på de tunge ankre |
+| `anker-haand` | beregnede træk i vådt tov | 3,2 sekunder | hal ind med hænderne, på de lette ankre |
+| `anker-plask` | 434978 og et beregnet dybt slag | 11,6 s | ankeret rammer vandet |
+| `anker-bund` | 103996 og et beregnet dybt slag | 0,1 s | ankeret rammer bunden |
+| `anker-laas` | 199282, 103996 og beregnet klang | enkelte slag | ankeret låser i stævnen |
 | `stoed-1` til `-5` | 103996 | 0,1, 4,5, 9,0, 13,2 og 17,9 s | stød mod kaj og andre både |
 | `knirk-1`, `-2` | Boat creaking; moving against dock | 4,1 og 6,0 s | fendere mod kajen, og et skøde, der får træk på, og langskibets skrog og årer |
 | `aare-1` til `-6` | Kayaking in rough weather (509322) | enkelte åretag fra 26,5, 24,8, 90,9, 78,3, 6,8 og 40,9 s | langskibets årer: fire tag ved hvert åretag, i takt med roerne |
 | `takt-1` til `-4` | Crowd Grunting, Exerting, Metered, Rowing (764157) | fire af optagelsens otte tag, fra 2,91, 4,33, 7,05 og 9,75 s i freesounds forhåndslytning (1 s hver) | langskibets roere, der stønner i takt: ved hvert tag i høj takt, en gang imellem i lav. Ejeren valgte det 27. december 2026 |
 | `horn` | 157284 | 2,2 s | færgens horn på T |
 | `faerge-storm` | 138014 | 20 s | blæst og sø om færgens dæk |
+
+De syv `anker-*` filer findes i tre udgaver (B1, B2, B3) uden for repoet, i `TACK-referencer/anker/varianter/`. Spillet har B1; skift ved at kopiere de syv filer. B2 bygger på optagelserne fra c554d27, så deres kreditering skal ind igen.
 
 `horn` er gjort kraftigere i overtonerne, så det kan høres på en telefon. En hylende tone ved 985 Hz er fjernet fra 138014.
 

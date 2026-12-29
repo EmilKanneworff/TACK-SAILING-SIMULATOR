@@ -4,6 +4,7 @@
 // buildings, man_made, natural=coastline, highway, parking and ferry routes.
 // The fourth is the quarter-scale chart with seamarks and the small island
 // ports: git show 02b297b:assets/sea-chart.js > quarter-chart.js
+// Run extract-avernako.cjs afterwards: it redraws Avernakø Havn in the new chart.
 // Rewrites the shore inside the 1:1 zones of assets/archipelago.js and all
 // of assets/sea-chart.js. Running it twice gives the same files.
 const fs=require('node:fs'),path=require('node:path');
@@ -58,7 +59,7 @@ const PORTS=[
 // open aerial photographs calibrated against these footprints (about 1 m).
 const LOOKS={
  // Faaborg: sheds on the peninsula, dark timber houses, Det Hvide Pakhus.
- 287557308:[5,3.6,3],287557307:[5,3.2,1],376425860:[6,6.4,5],376425861:[6,6.4,5],376425859:[2,4,1],
+ 287557308:[5,3.6,3],287557307:[5,3.2,1],376425860:[6,6.4,5],376425861:[6,6.4,5],376425859:[2,4,5],
  376425862:[11,6,1],376425863:[11,6,1],376425858:[2,3.5,1],586255401:[2,3.4,1],379780897:[12,6.2,0],
  586253904:[2,2.6,2],586257241:[2,2.6,2],
  // Old seed store (Øhavsmuseet), smokehouse and the western yard.

@@ -22,6 +22,7 @@
     <button type="button" data-toggle="searchlight" aria-pressed="false">Projektør <kbd>K</kbd></button>
     <button type="button" data-stand aria-pressed="false" title="Motoren bakker selv, til færgen ligger stille, og går så i neutral. Tryk igen for at afbryde">Brems <kbd>X</kbd></button>
     <button type="button" data-hold="KeyT" aria-label="Horn. Hold nede">Horn <kbd>T</kbd></button>
+    <button type="button" data-wing hidden title="Gå ud på brovingen og se ned langs siden: bagbord, styrbord og ind igen (U)">Brovinge <kbd>U</kbd></button>
   </div>
   <div class="bridge-status"><span id="bridgeLoad"></span><span id="bridgeRevs" title="Motorens omdrejninger i minuttet"></span><span id="bridgeBerth"></span></div>
 </div>`;
@@ -121,6 +122,9 @@
       this.loadText=$('bridgeLoad');this.berthText=$('bridgeBerth');this.revsText=$('bridgeRevs');
       for(const b of panel.querySelectorAll('[data-toggle]'))b.onclick=()=>this.toggle(b.dataset.toggle);
       for(const b of panel.querySelectorAll('[data-hold]'))this.holdButton(b,b.dataset.hold);
+      // A ship with bridge wings: the same as U, out to port, to starboard and in again.
+      this.wingButton=panel.querySelector('[data-wing]');
+      this.wingButton.onclick=()=>global.dispatchEvent(new KeyboardEvent('keydown',{code:'KeyU',key:'u',bubbles:true}));
     }
     // What the button for an order says, and whether it is on.
     face(name,state){
@@ -196,7 +200,9 @@
       for(const b of this.panel.querySelectorAll('[data-toggle]')){
         const face=this.face(b.dataset.toggle,state),label=b.querySelector('span');b.setAttribute('aria-pressed',String(face.on));if(label)set(label,face.label);
       }
-      for(const b of this.panel.querySelectorAll('[data-hold]'))b.classList.toggle('input-active',this.held.has(b.dataset.hold));
+      // The bow buttons stay lit while the thruster runs, also as it spins down.
+      for(const b of this.panel.querySelectorAll('[data-hold]'))b.classList.toggle('input-active',this.held.has(b.dataset.hold)||b.dataset.hold==='KeyQ'&&m.bow>.05||b.dataset.hold==='KeyE'&&m.bow<-.05);
+      this.wingButton.hidden=!this.config?.bridgeWings;
       const room=this.config?.service;
       set(this.loadText,room?(m.cars||0)+' af '+room.cars+' biler · '+m.passengers+' af '+room.passengers+' passagerer':m.car?'1 bil om bord':m.passengers+' af 20 passagerer');
       // The same number as the engines are heard at. They idle near 650, and give full power at 2500.
@@ -260,7 +266,7 @@
       if(b&&b.distance<130){
         if(speed>4.5)return ['For høj fart i havnen','Tag gassen af nu. Færgen løber langt.',true];
         if(b.off>F.BERTH.angle)return ['Læg til med agterenden','Drej stævnen fra kajen med Q og E',false];
-        if(F.canMoor(state,b))return ['Klar til at fortøje','Tryk M',false];
+        if(F.canMoor(state,b))return ['Klar til at fortøje','Tryk F, og vælg Trosser',false];
         return ['Bak ind til kajen','Lidt bak ad gangen · hold agterenden lige med Q og E',false];
       }
       if(m.throttle&&m.throttle*m.shaft<0)return ['Gearet skifter','Skruen skal stoppe, før den går den anden vej',false];

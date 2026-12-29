@@ -213,7 +213,8 @@ test('the anchor gives no energy, is refused at speed and in deep water, and com
   sail(boat, 40, bare);
   assert.equal(Gear.read(boat.s, boat.env).anchor.phase, 'stowed');
   assert.equal(Gear.available(under('yacht', 5, 90, 3).s, {}, 'anchor').reason, 'For høj fart til at ankre');
-  assert.match(Gear.available(launch('yacht', 5).s, {}, 'anchor').reason, /^For dybt til ankeret/);
+  // Far from every land, where the bed lies deepest.
+  assert.match(Gear.available(launch('yacht', 5, { y: -50000 }).s, {}, 'anchor').reason, /^For dybt til ankeret/);
 });
 
 // A level bottom ten metres down, for times that can be compared.
