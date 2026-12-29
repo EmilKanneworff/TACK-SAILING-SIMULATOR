@@ -8022,7 +8022,7 @@ function createEngineLever(){
       if(stood.jib)rigCommand.jibDown=true;
       spinCommand=false;nextTrimSail=null;for(const name of ['heaveTo','release','preventer'])globalThis.TackGear.order(name,null);
       // Under engine they sit inside, and the bow thruster has Q and E.
-      const {pose,foreAft}=selectedCrew();engineCrew={pose,foreAft};requestCrew({pose:1,foreAft:0});
+      const {pose,foreAft}=selectedCrew();if(!model.oars){engineCrew={pose,foreAft};requestCrew({pose:1,foreAft:0});}
       return stood;
     },
     // The crew takes the headsails first, and then the main.

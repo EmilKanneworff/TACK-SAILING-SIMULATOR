@@ -52,7 +52,7 @@ for (const [boat, dials] of Object.entries(SAILS)) test('F shows the sails of ' 
   expect(await press(page, 'Escape')).toMatchObject({ open: false, ring: false, dials: [] });
   // F again turns to the next three where there are more, and else shuts.
   await press(page, 'KeyF');expect((await press(page, 'KeyF')).open).toBe(boat !== 'laser');
-  await press(page, 'Escape');
+  if ((await look(page)).open) await press(page, 'Escape');
   await page.locator('#gearDials [data-dial=details]').click();
   await expect(page.locator('#telemetryPanel')).toBeVisible();
 });
