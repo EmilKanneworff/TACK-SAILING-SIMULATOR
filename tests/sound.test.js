@@ -98,8 +98,10 @@ test('a propeller lifted out of the water: rush and bubbles stop, and the engine
     expect(Math.abs(again.high - down.high), name + ' is deep again').toBeLessThan(.08);
     expect(h.jump, name + ' clicks at ' + h.at).toBeLessThan(16);
   }
-  // At idle only the engine is left. With the gas on she cries out.
-  expect(heard.rib0.windows[1].loud).toBeLessThan(heard.rib0.windows[0].loud * .75);
+  // At idle only the engine is left. With the gas on she cries out. The
+  // bubbles in the water were turned down on the owner's word (round 7), so
+  // less is lost when the propeller comes up.
+  expect(heard.rib0.windows[1].loud).toBeLessThan(heard.rib0.windows[0].loud * .88);
   expect(heard.rib1.windows[1].loud).toBeGreaterThan(heard.rib1.windows[0].loud * 1.1);
   expect(page.errors).toEqual([]);
 });
