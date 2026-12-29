@@ -3084,7 +3084,7 @@ function knockdownLoad(s,c,a,env){
 // The lightest craft, struck by something heavy, fly off faster than they ever
 // sail. The water then brakes them so hard that a sixtieth of a second is too
 // long to reckon with one force, and the speeds would grow without end.
-const HURLED={laser:12,optimist:7,skiff:16,windsurfer:20};
+const HURLED={laser:12,optimist:7,skiff:16,'29er':15,windsurfer:20};
 function step(s,controls,inputEnv,dt){
  // Rolled right round she is on her way up again, and her heel begins afresh.
  if(Math.abs(s.heel)>1.5*PI)s.heel-=Math.sign(s.heel)*2*PI;
