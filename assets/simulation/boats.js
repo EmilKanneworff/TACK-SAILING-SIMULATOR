@@ -182,7 +182,7 @@
    crewPoseRate:2.75,crewPoseAcceleration:16,crewPoseResponse:.10,
    crewPoseReturnRate:2.3,crewPoseReturnAcceleration:9,crewPoseReturnResponse:.13,
    crewSideRate:1.60,crewSideAcceleration:5.5,crewSideResponse:.18,
-   length:9.75,referenceWaterline:8.93,beam:3.10,hullDepth:1.05,deckY:.68,rocker:.18,chinePower:3.0,
+   length:9.75,referenceWaterline:8.93,beam:3.10,hullDepth:1.05,hullLift:.140,deckY:.68,rocker:.18,chinePower:3.0,
    planing:true,planingAreaFraction:.13,planingLiftSlope:1.1,planingMaxWeightFraction:.52,
    planingStrips:[[-.65,.28],[0,.44],[.65,.28]],
    shape:[[-.48,.88],[-.36,.98],[-.17,1],[.04,.95],[.24,.77],[.4,.41],[.515,.012]],
@@ -192,7 +192,7 @@
    // The shell balances at the centroid of its own plan, and winches and
    // rudder gear sit in the cockpit. She then floats level with the crew aboard.
    hullMass:700,rigMass:130,equipmentMass:124,equipmentCGX:-.85,ballastMass:760,crewMass:320,hullCGX:-.55,hullCGY:.10,rigCGY:4.4,
-   ballastX:.10,ballastY:-2.12,ballastVolume:.096,keelBottomY:-2.27,keelTopY:-.40,keelChord:.80,keelArea:1.35,
+   ballastX:.10,ballastY:-2.12,ballastVolume:.096,keelBottomY:-2.27,keelTopY:-.26,keelChord:.80,keelArea:1.35,
    sailFloggingCD:.04,boomSwingRate:2.8,mastDragArea:.54,railDragArea:.17,broachYaw:.0032,sailArea:66.2,mainArea:42.6,jibArea:23.6,mastX:1.20,mastTop:13.6,boomY:1.30,boomLength:4.72,sailLuff:12.1,
    sailCPChord:1.90,sailCPHeight:5.85,mainCPX:-.62,mainCPHeight:5.85,jibCPX:1.65,jibCPHeight:5.15,
    jibTackX:4.55,jibTackY:.77,jibHeadX:1.20,jibHeadY:12.5,jibLuff:12.20,
@@ -220,13 +220,13 @@
    crewPoseRate:1.95,crewPoseAcceleration:6.2,crewPoseResponse:.16,
    crewPoseReturnRate:1.95,crewPoseReturnAcceleration:6.2,crewPoseReturnResponse:.16,
    drawnCloth:true,
-   kind:'keelboat',length:13.1,referenceWaterline:12.5,beam:4.05,hullDepth:1.75,deckY:1.08,rocker:.32,chinePower:2.4,
+   kind:'keelboat',length:13.1,referenceWaterline:12.5,beam:4.05,hullDepth:1.75,hullLift:.083,deckY:1.08,rocker:.32,chinePower:2.4,
    shape:[[-.48,.69],[-.37,.91],[-.18,1],[.04,.985],[.22,.86],[.38,.53],[.51,.014]],
    // Shell at the centroid of its plan, engine and tanks under the cockpit:
    // she floats on her lines.
    hullMass:5200,rigMass:400,equipmentMass:900,equipmentCGX:-2.3,ballastMass:2800,crewMass:300,hullCGX:-.52,hullCGY:.18,rigCGY:6.5,
    // Residuary resistance: ORC VPP 2023 at length/volume 5.9, beam/draught 3.0.
-   ballastX:.25,ballastY:-1.88,ballastVolume:.265,keelBottomY:-2.15,keelTopY:-.50,keelChord:1.65,keelArea:2.90,
+   ballastX:.25,ballastY:-1.88,ballastVolume:.265,keelBottomY:-2.15,keelTopY:-.417,keelChord:1.65,keelArea:2.90,
    sailFloggingCD:.04,boomSwingRate:1.9,mastDragArea:1.8,railDragArea:.34,broachYaw:.0052,sailArea:80,mainArea:48,jibArea:32,extraSails:['code0','gennaker','spinnaker'],code0Area:90,gennakerArea:130,spinnakerArea:145,mastX:1.5,mastTop:18.2,boomY:2.0,boomLength:5.7,sailLuff:16.0,
    sailCPChord:2.3,runningPressureArm:.28,sailCPHeight:7.8,mainCPX:-.8,mainCPHeight:7.8,jibCPX:1.7,jibCPHeight:6.9,
    jibTackX:5.7,jibTackY:1.13,jibHeadX:1.5,jibHeadY:16.9,jibLuff:16.3,
@@ -405,7 +405,8 @@
  function sideBeamAt(model,x){const p=get(model),a=p.strake;if(!a)return halfBeamAt(p,x);const i=Math.max(1,a.findIndex(q=>q[0]>=x));return x>a[a.length-1][0]?0:mix(a[i-1][1],a[i][1],clamp((x-a[i-1][0])/(a[i][0]-a[i-1][0]),0,1));}
  function hullBottom(model,x,z){const p=get(model),w=halfBeamAt(p,x);if(w<=0)return p.deckY;if(p.vee)return root.PowerboatLines.bottom(p,x,z);const r=clamp(Math.abs(z)/w,0,1);
   if(p.lines){const keel=lineAt(p,x,3),rise=lineAt(p,x,5);return keel+(lineAt(p,x,2)-keel)*((1-rise)*Math.pow(r,lineAt(p,x,4))+rise*r);}
-  const u=x/(p.length*.52),depth=(p.hullDepth-p.rocker*u*u)*(.58+.42*Math.min(1,w/((p.hullBeam||p.beam)*.25)));return p.deckY-depth*(1-Math.pow(r,p.chinePower));}
+  const u=x/(p.length*.52),depth=(p.hullDepth-p.rocker*u*u)*(.58+.42*Math.min(1,w/((p.hullBeam||p.beam)*.25)));// hullLift raises the underside to where she floats on her painted waterline.
+  return Math.min(p.deckY,p.deckY-depth*(1-Math.pow(r,p.chinePower))+(p.hullLift||0));}
  // Top of the deck. A moulded deck has a sheer and is crowned to one radius;
  // the other decks are flat. Without z it is the edge outside the gunwale.
  function deckAt(model,x,z){

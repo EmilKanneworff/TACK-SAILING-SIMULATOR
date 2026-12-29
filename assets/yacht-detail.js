@@ -29,7 +29,7 @@
     // Below the waterline this is the physical hull. The topsides are a little
     // fuller, and rise with the sheer.
     const skin=(x,r)=>{
-      const a=Math.abs(r),w=beam(x),y=D-depth(x)*(1-a**power),t=clamp((y-.12)/(D-.12),0,1);
+      const a=Math.abs(r),w=beam(x),y=Math.min(D,D-depth(x)*(1-a**power)+(m.hullLift||0)),t=clamp((y-.12)/(D-.12),0,1);
       return [x,y+sheer(x)*smooth(.12,D,y),w*(r+Math.sign(r)*.17*t*t*(1-t))];
     };
     const sternDepth=depth(stern),rowAt=y=>(1-(D-y)/sternDepth)**(1/power);

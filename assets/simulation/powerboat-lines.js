@@ -39,11 +39,14 @@ function line(points){
   return (2*v-3*u+1)*y0+(v-2*u+t)*w*tangent[i-1]+(3*u-2*v)*y1+(v-u)*w*tangent[i];
  };
 }
+// How far the RIB's underside is raised so that she floats on her painted
+// waterline. It fades out up the stem, which is clear of the water anyway.
+const raised=(lift,points)=>line(points.map(([x,y])=>[x,y+lift*clamp(1-y/.3,0,1)]));
 const RIB={
  transom:-4.20,stem:4.45,
  // The V-bottom: keel, chine height and chine half-beam. 24 degrees aft.
- keel:line([[-4.2,-.50],[0,-.50],[1.6,-.47],[2.8,-.33],[3.6,-.08],[4.15,.28],[4.45,.58]]),
- chineY:line([[-4.2,-.075],[-1,-.065],[1,-.03],[2.4,.07],[3.4,.22],[4.1,.42],[4.45,.58]]),
+ keel:raised(.127,[[-4.2,-.50],[0,-.50],[1.6,-.47],[2.8,-.33],[3.6,-.08],[4.15,.28],[4.45,.58]]),
+ chineY:raised(.127,[[-4.2,-.075],[-1,-.065],[1,-.03],[2.4,.07],[3.4,.22],[4.1,.42],[4.45,.58]]),
  chineZ:line([[-4.2,.96],[-1,.98],[1,.94],[2.4,.78],[3.4,.50],[4.1,.20],[4.45,.02]]),
  // The tubes run past the transom and end in cones.
  tube:{aft:-4.72,bow:4.45,
@@ -120,7 +123,7 @@ function rib(load){
   helmInitialFraction:.45,helmGrowthSeconds:.40,helmSpeedReference:9,helmMinimumFraction:.03,helmReverseThreshold:.25,helmForwardThreshold:.25,helmGain:.8,
   sailArea:.2,mastTop:2.3,mastDragArea:0,railDragArea:0,broachYaw:0,boomY:1.6,boomLength:.3,sailLuff:.6,sailCPChord:.1,sailCPHeight:1.8,
   // A short keel strip, and the lower units as the steering blades.
-  daggerArea:.012,daggerDepth:.60,daggerCPY:-.55,daggerChord:.5,daggerX:-3.2,keelTopY:-.48,keelBottomY:-.54,keelDownwash:0,
+  daggerArea:.012,daggerDepth:.60,daggerCPY:-.55,daggerChord:.5,daggerX:-3.2,keelTopY:-.36,keelBottomY:-.42,keelDownwash:0,
   rudderArea:.22,rudderDepth:1.53,rudderRootY:-.50,rudderChord:.27,rudderX:-4.78,rudderOffsets:[-.38,.38],
   foilLiftSlope:2.4,foilInducedCD:.20,foilProfileCD:.021,
   rollInertia:1750,pitchInertia:5600,yawInertia:5900,boomInertia:1,boomDamping:2,boomMin:0,boomMax:1*D,sheetRate:.3,

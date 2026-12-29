@@ -269,7 +269,7 @@ class Fleet {
     this.actors.set(id,actor);
    }
    const pose=view?visualPose(view,now):s;
-   const draw=globalThis.TackFloatLine.shown(P,{...pose,time:world.time,seaState:world.seaState,waveProfile:world.waveProfile});
+   const draw={...pose,time:world.time,seaState:world.seaState,waveProfile:world.waveProfile};
    const others=Cloth.has(s)?{...env,lee:Cloth.lees([world,...[...this.boats].filter(boat=>boat[0]!==id).map(boat=>boat[1])])}:env;
    actor.boatRoot.visible=actor.hull.visible=true;
    this.updateNameplate(actor.nameplate,distance);
