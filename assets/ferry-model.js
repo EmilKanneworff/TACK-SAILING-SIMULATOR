@@ -448,7 +448,7 @@
     f.wheel.rotation.x=f.helm/c.rudderMax*Math.PI*2;
   }
   // Metres of lift and radians of roll when the screw fights the water.
-  const SHUDDER={lift:.003,roll:.0012};
+  const SHUDDER={lift:.00255,roll:.00102};
   // The big diesels shake her slowly and heavily.
   function shake(scene,s,f,m){
     const b=global.TackShake.hull('ferry',scene,s,m.diesels?.[0]?.rpm||0);f.lever.rotation.x=b.roll*9;f.wheel.rotation.y=b.pitch*9;
