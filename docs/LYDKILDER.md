@@ -37,7 +37,7 @@ Originalerne ligger ikke i git. De er ikke ændret.
 | `jet-3700` | 212441, 6,2-11 s | 3916 | 0,94 |
 | `jet-1700`, `jet-7400`, `four-*` | ingen, beregnet | - | - |
 
-Den kraftigste strækning er cirka halv fart (`v8-740` og `v8-1080`). `v8-*` er kun klippet af rigtige V8-motorer (lonemonk, 432508 og Rover V8). Mahogni bruger dem ikke: hendes to motorer har en rigtig tomgangsoptagelse (`mahogni-tomgang`) nederst, og resten regnes ud (`riva` i `engine-loops.js`): en V8 i tomgang og en V12 over cirka 1500 omdrejninger. To af lonemonks optagelser spilles i tomgang og lav fart med cirka halv fart, så de bliver dybe. Omdrejningerne i optagelserne er målt, ikke oplyst af optageren.
+Den kraftigste strækning er cirka halv fart (`v8-740` og `v8-1080`). `v8-*` er kun klippet af rigtige V8-motorer (lonemonk, 432508 og Rover V8). Mahogni har rigtige V8-optagelser nederst hele vejen op (`mahogni-tomgang`, derefter `v8-1580`, `v8-2320`, `v8-3400` og `v8-5000`; alle biler, ingen både). Ovenpå regnes hendes to motorer ud (`riva` i `engine-loops.js`): en V8 i tomgang og en V12 over cirka 1500 omdrejninger. To af lonemonks optagelser spilles i tomgang og lav fart med cirka halv fart, så de bliver dybe. Omdrejningerne i optagelserne er målt, ikke oplyst af optageren.
 
 ## Pickuppen
 
@@ -130,7 +130,7 @@ CC BY kræver, at ophavsmanden nævnes. Det sker her og i spillet.
 
 ## Gearklonk
 
-Spilles, når en motor går i eller ud af gear. Der er ikke fundet en fri optagelse af et bådgear, så de to filer er sat sammen af optagelser af Joseph Sardin fra BigSoundBank, alle CC0. `gearklonk` lyder, når grebet flyttes: stallåsens klik og et lille tik fra skralden, et knirk (en [stor skralde](https://bigsoundbank.com/large-ratchet-s0795.html), spillet langsomt), et skub ([bagagerumslåget](https://bigsoundbank.com/car-trunk-1-s1512.html) bagfra) og et dybt dunk (samme låg, langsomt og uden diskant). `gearbid` er klonket af jern, når gearet griber og båden får sit ryk ([stallås, der låses op](https://bigsoundbank.com/barn-lock-unlocking-s1539.html) og [låses](https://bigsoundbank.com/barn-lock-locking-s1540.html), med vægt fra bagagerumslåget). Efterklangen af gearhusets jern er regnet oven på slaget. Hvad der er tilbage af `gearklonk`, dæmpes, når klonket kommer.
+Spilles, når en motor går i eller ud af gear. Der er ikke fundet en fri optagelse af et bådgear, så de to filer er sat sammen af optagelser af Joseph Sardin fra BigSoundBank, alle CC0. `gearklonk` lyder, når grebet flyttes: stallåsens klik og et lille tik fra skralden, et knirk (en [stor skralde](https://bigsoundbank.com/large-ratchet-s0795.html), spillet langsomt), et skub ([bagagerumslåget](https://bigsoundbank.com/car-trunk-1-s1512.html) bagfra) og et dybt dunk (samme låg, langsomt og uden diskant). `gearbid` er klonket af jern, når gearet griber og båden får sit ryk ([stallås, der låses op](https://bigsoundbank.com/barn-lock-unlocking-s1539.html) og [låses](https://bigsoundbank.com/barn-lock-locking-s1540.html), med vægt fra bagagerumslåget). Slaget er spillet en trediedel dybere og uden det meste af diskanten, med et regnet dybt dunk under, så det mest er bas og kun lidt metal. Hvad der er tilbage af `gearklonk`, dæmpes, når klonket kommer.
 
 Optagelserne hedder hos BigSoundBank "Large ratchet", "Car trunk 1", "Barn lock, unlocking" og "Barn lock, locking".
 

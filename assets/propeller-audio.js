@@ -116,7 +116,7 @@ class PropVoice{
   if(was===now)return;
   const real=Bank.get(BITE),back=!!now&&this.driven===-now,force=(now?1:.6)*mix(.85,1.4,smooth(600,1800,rpm))*Math.min(1.6,(back?1.25:1)*(1+.4*clamp(Math.abs(number(gas)))));
   if(now)this.driven=now;
-  play(real?real.buffer:clunk(this.ctx,c[0],now>0?'ahead':now<0?'astern':'out'),(real?1.7:1)*c[1]*volume*force*mix(.95,1.05,this.chance()),t+.001+.018*this.seat,real?rate:c[2]);
+  play(real?real.buffer:clunk(this.ctx,c[0],now>0?'ahead':now<0?'astern':'out'),(real?1.35:1)*c[1]*volume*force*mix(.95,1.05,this.chance()),t+.001+.018*this.seat,real?rate:c[2]);
   // What is left of the run-up gives way to the klonk.
   this.runUp?.gain.gain.setTargetAtTime(0,t+.06,.035);this.runUp=null;
  }
