@@ -14,8 +14,9 @@ test.afterAll(() => server?.kill());
 
 // Start forfra, Tip and the like wait under Mere.
 const more = async (page, what) => { await page.click('.launch-more>summary'); await page.click(`[data-do=${what}]`); };
-// The winch is slackened by holding 4 until she floats and the hook comes off.
-const slacken = async page => { await page.keyboard.down('Digit4'); await expect.poll(async () => (await tow(page)).strap, { timeout: 40000 }).toBe(false); await page.keyboard.up('Digit4'); };
+// The winch is slackened from the car's group on H, by holding 4 until she
+// floats and the hook comes off.
+const slacken = async page => { for (const code of ['Escape', 'KeyH', 'KeyH']) await page.keyboard.press(code); await page.keyboard.down('Digit4'); await expect.poll(async () => (await tow(page)).strap, { timeout: 40000 }).toBe(false); await page.keyboard.up('Digit4'); };
 async function open(page, { land = true, boat = 'rib', difficulty = 'easy' } = {}) {
   const errors = [];
   page.on('pageerror', e => errors.push(e.message));
