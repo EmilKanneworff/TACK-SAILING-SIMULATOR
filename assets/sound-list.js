@@ -23,11 +23,7 @@ B.cite({
  658387:{by:'kevp888 (Kevin Luce)',title:'221101_2229v2_FR_WindyMarina',licence:BY4,link:FS('kevp888',658387)},
  360633:{by:'Pfannkuchn',title:'Stronger wind at a marina, rattling at masts and rigging of the yachts',licence:CC0,link:FS('Pfannkuchn',360633)},
  384360:{by:'Ali_6868',title:'Waves Crashing Against Wall/Break Water 2',licence:CC0,link:FS('Ali_6868',384360)},
- ankerud:{by:SSE,title:'BOATMech_Anchor drops over side of boat',licence:CC0,link:'https://archive.org/details/SSE_Library_BOATS'},
- kaedeslag:{by:SSE,title:'CHAINMvmt_Hitting chain with metal object; dragging',licence:CC0,link:'https://archive.org/details/SSE_Library_CHAINS'},
- kaededaek:{by:SSE,title:'CHAINMvmt_Chains moving on deck of ship; waves',licence:CC0,link:'https://archive.org/details/SSE_Library_CHAINS'},
- skralde:{by:'bart',title:'Chain winch sounds',licence:CC0,link:'https://opengameart.org/content/chain-winch-sounds'},
- toertov:{by:'JC Sounds',title:'JC Sounds - Pirate Pack Vol 1 (sfx_rope_pull_01)',licence:BY4,link:'https://opengameart.org/content/jc-sounds-pirate-pack-vol-1'},
+ 199282:{by:'qubodup',title:'Big Metal Chain',licence:CC0,link:FS('qubodup',199282)},
  509322:{by:'AugustSandberg',title:'Kayaking in rough weather',licence:CC0,link:FS('AugustSandberg',509322)},
  764157:{by:'ShangusBurger',title:'CRWDBatl_Crowd Grunting, Exerting, Metered, Rowing',licence:CC0,link:FS('ShangusBurger',764157)},
  103996:{by:'RutgerMuller',title:'Jumping on Wooden Plate in Hall',licence:CC0,link:FS('RutgerMuller',103996)},
@@ -64,8 +60,7 @@ shots(['509322'],'aare-1','aare-2','aare-3','aare-4','aare-5','aare-6');
 // The rowers grunting together as they pull, one stroke at a time.
 shots(['764157'],'takt-1','takt-2','takt-3','takt-4');
 shots(['103996'],'stoed-1','stoed-2','stoed-3','stoed-4','stoed-5');
-// The anchor's chain and rope: running out, and heaved in.
-loops([['kaede',8,'ankerud'],['spil',4,'kaedeslag','skralde','kaededaek'],['tov',3.1,'toertov']]);
+loops([['kaede',6,'199282']]);
 // The ferry's horn, and the storm round her deck.
 loops([['horn',2.6,'157284'],['faerge-storm',11,'138014']]);
 // Harbour and shore.
