@@ -403,7 +403,6 @@ and application hashes so results can be matched to this deliverable.
 .intro-layer .intro-wordmark h1{font-size:clamp(2rem,8vw,2.6rem);font-weight:800;line-height:1;margin:0;letter-spacing:-.025em}
 .intro-layer .intro-wordmark p{font-size:clamp(.65rem,2.7vw,.8rem);font-weight:600;line-height:1.3;letter-spacing:.23em;text-transform:uppercase;margin:0;color:#b4cbd8}
 .intro-actions{display:grid;gap:12px}
-.intro-layer .intro-continue{display:flex;width:100%;justify-content:center;min-height:54px;margin:0 0 12px;font-size:1.1rem;border-radius:14px;background:#d9efe9;color:#123c42;border:1px solid #208d82}.intro-layer .intro-continue[hidden]{display:none}
 .intro-layer .intro-actions .primary{justify-content:center;min-height:54px;margin:0;font-size:1.1rem;border:1px solid transparent;border-radius:14px}
 .intro-layer .intro-actions :is(#introCourse,#introLobby){background:#204b52;color:#f5f4ec;border-color:#4e7e80}
 .intro-difficulty{display:flex;flex-wrap:wrap;justify-content:space-between;gap:7px 14px;align-items:center;margin:0 0 16px;font-size:.9rem}
@@ -647,7 +646,6 @@ body:not(.craft-mode) .craft-help,.craft-mode #help .modal>:not(.close,.craft-he
       <select id="introDifficulty" aria-describedby="introDifficultyHelp"><option value="easy">Let</option><option value="hard" selected>Svær</option></select>
       <small id="introDifficultyHelp"></small>
     </div>
-    <button id="continueVoyage" class="primary intro-continue" type="button" hidden>Fortsæt, hvor du slap</button>
     <div class="intro-actions">
       <button id="startButton" class="primary" type="button" disabled>Fri sejlads</button>
       <button id="introCourse" class="primary" type="button" disabled>Kapsejlads</button>
@@ -8224,7 +8222,6 @@ function resumeGame(r){
   if(world){world.lastTime=-1;world.cameraReady=false;}
   $('sheetControl').value=String(Math.round(P.trimFromSheet(state.sheet,state)*100));
   syncSettings();updateUI();
-  $('continueVoyage').hidden=true;
   globalThis.TackCrashLog?.action('fortsæt',B.get(r.boat).name);
   toast('Du sejler videre, hvor du slap',3);
 }
@@ -9242,7 +9239,7 @@ try{
   for(const id of ['startButton','introCourse','introLobby','beginRace'])$(id).disabled=false;
   const saved=!waveTrial&&!windTrial?readResume():null;
   if(saved&&new URLSearchParams(location.search).has('fortsaet')){history.replaceState(null,'',location.pathname+location.search.replace(/[?&]fortsaet(=[^&]*)?/,'').replace(/^&/,'?')+location.hash);queueMicrotask(()=>resumeGame(saved));}
-  else if(saved&&!saved.clean){$('continueVoyage').hidden=false;$('continueVoyage').textContent='Fortsæt, hvor du slap · '+B.get(saved.boat).name;$('continueVoyage').onclick=()=>resumeGame(saved);}
+  // No "sail on where you left off" button on the start page (owner, 29 Dec).
   $('loadingText').hidden=true;
   $('coach').hidden=true;
   // Read-only state inspection plus reusable pure numerical checks for development.
