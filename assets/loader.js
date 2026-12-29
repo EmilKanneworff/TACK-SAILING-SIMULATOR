@@ -79,8 +79,17 @@ global.TackLoader={
     const now=performance.now(),renderer=world.renderer,mine=job;
     if(mine.phase==='graphics'){
       mine.phase='compiling';
+      // Not compileAsync: in r160 it throws when a material is thrown away
+      // while it waits, as when a sailor joins or leaves.
       const compiled=()=>{if(mine.phase==='compiling')mine.phase='upload';};
-      try{renderer.compileAsync(world.scene,world.camera).then(compiled,compiled);}catch{compiled();}
+      try{
+        const materials=[...renderer.compile(world.scene,world.camera)];
+        const wait=()=>{
+          const waiting=materials.some(m=>renderer.properties.get(m).currentProgram?.isReady()===false);
+          if(waiting&&job===mine)setTimeout(wait,10);else compiled();
+        };
+        setTimeout(wait,10);
+      }catch{compiled();}
     }else if(mine.phase==='upload'){
       const all=textures(world.scene);
       for(const texture of all.filter(arrived))renderer.initTexture(texture);

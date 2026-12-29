@@ -121,12 +121,15 @@ test('solo race trim builds forward drive from rest during the countdown',async(
   await page.clock.install();
   await page.goto(process.env.TACK_URL||pathToFileURL(path.resolve('index.html')).href);
   await (await introOption(page,'#introBoat')).selectOption('yacht');
+  await expect(page.locator('#introCourse')).toBeEnabled();
   await page.clock.pauseAt(await page.evaluate(()=>Date.now()+1500));
   // Gusts depend on place, and so do waves: two seconds from rest they shift her
   // by .05 m/s either way, by where the crests stand. Keep the limit about the
   // boat, not where the course lies.
   await page.evaluate(()=>{Object.assign(SAILING_GAME.env,{gusts:0,waveHeight:0});});
-  await page.click('#introCourse');
+  await page.click('#introCourse',{force:true});
+  // One frame puts the loading screen up, and the test ends it.
+  await page.clock.runFor(50);await page.evaluate(()=>TackLoader.done());
   const read=()=>page.evaluate(()=>{
     const {state,course}=SAILING_GAME;
     const {fx,fy}=SailPhysics.axes(state.theta);
