@@ -41,6 +41,12 @@ function diesels(s,m,p,dt){
   e.shown=root.SailingPowerboat?root.SailingPowerboat.counter(e.rpm,REVS.full,s.time*.6,i):e.rpm;
  });
 }
+// The gear is thrown with the order, as the clunk is heard: ahead, astern or out.
+function clutch(s,m,dt){
+ const P=root.SailingPowerboat,was=m.clutch||0,now=Math.sign(m.throttle);
+ P?.age(m,dt);if(now===was)return;
+ m.clutch=now;P?.kick(m,was,now,m.diesels?.[0]?.rpm??REVS.idle,REVS.idle,1);
+}
 const loadMass=m=>m.passengers*PERSON+(m.car?CAR:0);
 function nearestBerth(s){
  let best=null;
@@ -88,6 +94,7 @@ function prepare(s,c,control,dt){
  const target=asked<.04?0:Math.sign(m.order)*(asked<p.slipOrder?mix(p.slipShaft,inGear(p.slipOrder),(asked-.04)/(p.slipOrder-.04)):inGear(asked)),against=target*m.shaft<0;
  const pace=against?p.reverseSeconds:target&&Math.abs(m.shaft)<p.idle?p.clutchSeconds/p.idle:p.spoolSeconds;
  m.throttle=target;m.shaft=move(m.shaft,against?0:target,dt/pace);
+ clutch(s,m,dt);
  diesels(s,m,p,dt);
  m.bow=move(m.bow,clamp(ask.bow||0,-1,1),dt/.7);
  m.lights=!!ask.lights;m.searchlight=!!ask.searchlight;m.horn=ask.horn?1:Math.max(0,m.horn-dt*3);
@@ -110,7 +117,7 @@ function propeller(p,rho,shaft,u){
  const thrust=way*rho*n*n*D**4*kt*(n<0?p.astern:1);
  return {n,thrust,wash:thrust>0?.72*(Math.sqrt(Math.max(0,u)**2+2*thrust/(rho*area))-Math.max(0,u)):0};
 }
-function forces(s,c,a,wind,P,env){
+function forces(s,c,a,wind,P,env,dt){
  const m=s.motor,p=c.propulsion,out={forward:0,side:0,vertical:0,roll:0,pitch:0,yaw:0};
  const add=(point,forward,side,up=0)=>{const t=P.forceMoment(s,point,forward,side,up);
   out.forward+=forward;out.side+=side;out.vertical+=up;out.roll+=t.roll;out.pitch+=t.pitch;out.yaw+=t.yaw;};
@@ -136,6 +143,7 @@ function forces(s,c,a,wind,P,env){
  if(car)add(c.loadPoints.car,0,0,-car);
  // A lowered gate drags through the water once she moves.
  if(m.ramp>.6&&!m.moored)add({x:c.rampHinge.x-1,y:0,z:0},-(m.ramp-.6)*900*u*Math.abs(u),0);
+ root.SailingPowerboat?.jolt(m,c,out,dt);
  const b=m.moored&&berths().find(b=>b.id===m.moored);
  if(b){
   const dx=b.x-s.x,dy=b.y-s.y,k=9000,d=16000,limit=26000;

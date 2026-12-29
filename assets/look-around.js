@@ -16,9 +16,11 @@ class SailingLook{
     // A mouse or a finger takes hold of the picture and pulls it along, as in a
     // map: drag to the right and what lies to the left comes into view (the
     // owner's choice, 28 Dec). With G held the mouse turns the head instead.
+    // Up and down follow the mouse either way: drag up and the eyes go up
+    // (the owner, 28 Dec evening: left and right were right, up and down not).
     const sense=this.pointer!==null?-1:1;
     this.yaw=clamp(this.yaw+sense*(now[0]-last[0])*TURN,-Math.PI,Math.PI);
-    this.pitch=clamp(this.pitch-sense*(now[1]-last[1])*TILT,-1.1,1.1);
+    this.pitch=clamp(this.pitch-(now[1]-last[1])*TILT,-1.1,1.1);
   }
   hold(on){if(on===this.key)return;this.key=on;if(this.pointer===null)this.last=null;}
   release(){this.key=false;this.pointer=null;this.last=null;}
