@@ -245,11 +245,12 @@ test('the winch clicks while a sailor turns it, and is silent while nobody does'
 
 test('every boat has her own hull, rig and distance, by the name the game calls her', async ({ page }) => {
   await aboard(page, 'dinghy');
-  const { ids, hulls, rigs, near } = await page.evaluate(() => ({ ids: [...document.getElementById('introBoat').options].map(o => o.value), hulls: Object.keys(TackHullAudio.HULLS), rigs: Object.keys(TackSailAudio.RIGS), near: Object.keys(TackSeaAudio.NEAR) }));
+  const { ids, hulls, rigs, near, motor } = await page.evaluate(() => ({ ids: [...document.getElementById('introBoat').options].map(o => o.value), hulls: Object.keys(TackHullAudio.HULLS), rigs: Object.keys(TackSailAudio.RIGS), near: Object.keys(TackSeaAudio.NEAR),
+    motor: SailingBoats.ALL.filter(c => c.kind === 'motor').map(c => c.id) }));
   expect(ids.length).toBeGreaterThan(9); expect(ids).toContain('laser');
   expect([...hulls].sort()).toEqual([...ids].sort()); expect([...near].sort()).toEqual([...ids].sort());
-  // Boats without an entry here have no sail, or a voice of their own.
-  expect(ids.filter(id => !rigs.includes(id)).sort()).toEqual(['ferry', 'gummi', 'jetski', 'mahogni', 'minijet', 'rib', 'speedboat', 'windsurfer']);
+  // Boats without an entry here are those under engine, or with a voice of their own (the windsurfer).
+  expect(ids.filter(id => !rigs.includes(id)).sort()).toEqual([...motor].sort());
   for (const id of rigs) expect(ids).toContain(id);
 });
 
