@@ -328,7 +328,9 @@ test.describe('on a phone', () => {
     const slip = await page.locator('#launchPanel').boundingBox(); expect(slip.x).toBeGreaterThanOrEqual(0); expect(slip.x + slip.width).toBeLessThanOrEqual(390);
     await page.locator('.launch-act').tap(); await expect.poll(async () => (await tow(page)).aboard, { timeout: 20000 }).toBe(false);
     // The winch runs while the thumb is on it.
-    await onRamp(page, 19, { lashed: false }); await down(await middle('[data-gear=out]')); await expect.poll(async () => (await tow(page)).way).toBe(-1); await up(); await expect.poll(async () => (await tow(page)).way).toBe(0);
+    // Back on land the loading screen covers her for a moment, and a thumb would land on that.
+    await onRamp(page, 19, { lashed: false }); await page.evaluate(() => new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done)))); await page.waitForFunction(() => !TackLoader.busy);
+    await down(await middle('[data-gear=out]')); await expect.poll(async () => (await tow(page)).way).toBe(-1); await up(); await expect.poll(async () => (await tow(page)).way).toBe(0);
     expect(errors).toEqual([]);
   });
   for (const [width, height] of [[390, 844], [844, 390]]) test(`up in the town a thumb lets the hand brake go and drives, ${width} wide`, async ({ page }) => {

@@ -178,9 +178,14 @@ const SKIFF_JIB={...RACER_JIB,
  lead:{aft:0,y:.47,near:.2,far:.5,fore:.86,hard:.1}, // where her sheet meets the track before the mast
  open:6,after:.3,     // the clew stands this far out with the boom amidships, and follows it out by this share
  grip:.95,stallEdge:.37,stallLoad:.45}; // the slot past the mainsail holds her flow on (Gentry 1971)
+// The Folkboat's mainsail and jib are the cruiser's kind of cloth on a wooden mast
+// that gives more. All are estimates.
+const FOLK_MAIN={...YACHT_MAIN,cloth:.45,mastTip:5000,mastMass:14,mastDamping:60,boomSpring:90e3,sheetEnd:8e5,sheetSpring:200e3,tip:.10};
+const FOLK_JIB={...YACHT_JIB,cloth:.32,mastTip:7000,mastMass:5,mastDamping:40,clewMass:.9,round:.14,foot:.08,clear:.1,
+ lead:{aft:0,y:.86,near:.4,far:1.3,fore:2.4,hard:.7,fade:[60,110]}};
 // The 29er's are the same film on a smaller rig: the jib and its track scaled with it.
 const SMALL_JIB={...SKIFF_JIB,footLength:1.22,lead:{aft:0,y:.42,near:.16,far:.40,fore:.68,hard:.08}};
-const CUTS={dinghy:{main:RACER_MAIN,jib:RACER_JIB},yacht:{main:YACHT_MAIN,jib:YACHT_JIB},skiff:{main:SKIFF_MAIN,jib:SKIFF_JIB},'29er':{main:SKIFF_MAIN,jib:SMALL_JIB}};
+const CUTS={folkboat:{main:FOLK_MAIN,jib:FOLK_JIB},dinghy:{main:RACER_MAIN,jib:RACER_JIB},yacht:{main:YACHT_MAIN,jib:YACHT_JIB},skiff:{main:SKIFF_MAIN,jib:SKIFF_JIB},'29er':{main:SKIFF_MAIN,jib:SMALL_JIB}};
 // What one sail is made of and what it hangs from: `x` and `y` are the lower end of
 // its luff, `psi` the shape the mast or the stay bends in, `drop` how much of
 // that the head follows, and `tall` the height of cloth round each row.
