@@ -141,7 +141,9 @@
   // Spray off a small inflatable: ragged bursts from both sides that break into
   // drops and fall. No two are alike, or they would draw two straight lines.
   function torn(f,scene,s){
-    const m=scene.model,speed=Math.hypot(s.vx,s.vy),fly=clamp((speed-3.5)/4,0,1),half=m.beam/2;
+    const m=scene.model,speed=Math.hypot(s.vx,s.vy),fly=clamp((speed-3.5)/4,0,1),half=m.beam/2,boil=clamp((speed-1.2)/3,0,1);
+    if(boil>0)f.stream('boil',(70+110*fly)*boil,{x:-.47*m.length-.55-.9*Math.random(),y:.02,z:(Math.random()-.5)*.55},
+      {aft:.3,up:.35+.9*Math.random()*boil,spread:1,carry:.12,life:.7,size:.07,grow:.22,alpha:.7,spray:true});
     if(fly<=0)return;
     for(const side of [-1,1]){
       // Bursts come and go on each side on their own.
