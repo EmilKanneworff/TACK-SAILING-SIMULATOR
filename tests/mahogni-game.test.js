@@ -167,11 +167,12 @@ test('her engines fire at the revs on the panel, also in the voice worked out fr
     await set.recorded;
     // There are no files for this voice: nothing of anybody else's is in it.
     const real = set.real;
-    // The strongest tone near the firing tone, revs / 15 for a four-stroke V8.
+    // The strongest tone near the firing tone: revs / 15 for the V8 at idle,
+    // revs / 10 for the V12 above it.
     const listen = async rpm => {
       const rate = 22050, ctx = new OfflineAudioContext(1, rate * 4, rate), voice = new V.EngineVoice(ctx, ctx.destination, 'riva', 0);
       for (let t = .01; t < 4; t += .1) ctx.suspend(t).then(() => { voice.update({ rpm, load: .5 }, t); ctx.resume(); });
-      const d = (await ctx.startRendering()).getChannelData(0).slice(rate), fire = rpm / 15; let best = 0, at = 0;
+      const d = (await ctx.startRendering()).getChannelData(0).slice(rate), fire = rpm / (rpm > 1500 ? 10 : 15); let best = 0, at = 0;
       for (let f = fire * .85; f < fire * 1.15; f += fire / 400) { let a = 0, b = 0; for (let i = 0; i < d.length; i++) { const q = 2 * Math.PI * f * i / rate, w = .5 - .5 * Math.cos(2 * Math.PI * i / d.length); a += w * d[i] * Math.cos(q); b += w * d[i] * Math.sin(q); } const p = Math.hypot(a, b); if (p > best) { best = p; at = f; } }
       return at / fire;
     };

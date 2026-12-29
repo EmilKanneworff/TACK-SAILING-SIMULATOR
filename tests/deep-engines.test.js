@@ -16,7 +16,7 @@ test.afterAll(() => server?.kill());
 // 2 kHz there, as a share of all that is heard.
 const BOATS = { rib: [6200, 25, .02], gummi: [5500, 8, .02], jetski: [8000, 27, .03], mahogni: [4700, 22, .01], ferry: [2500, 5, .01], pickup: [3200, 14, .08] };
 
-test('no engine screams at full revs, and the big engines of Mahogni fire at rpm / 15', async ({ page }) => {
+test('no engine screams at full revs, and the big engines of Mahogni fire as twelve cylinders at speed', async ({ page }) => {
   test.setTimeout(400000);
   const errors = [];
   page.on('pageerror', e => errors.push(e.message));
@@ -38,7 +38,7 @@ test('no engine screams at full revs, and the big engines of Mahogni fire at rpm
       }
       return Float64Array.from({ length: n / 2 }, (_, i) => re[i] * re[i] + im[i] * im[i]);
     };
-    const listen = async (boat, rpm, speed) => {
+    const listen = async (boat, rpm, speed, per = 15) => {
       const rate = 44100, ctx = new OfflineAudioContext(1, rate * 3, rate), noise = ctx.createBufferSource();
       noise.buffer = ctx.createBuffer(1, rate * 3, rate); let seed = 1; const x = noise.buffer.getChannelData(0);
       for (let i = 0; i < x.length; i++) { seed = (Math.imul(seed, 1664525) + 1013904223) | 0; x[i] = (seed >>> 0) / 2147483648 - 1; }
@@ -56,14 +56,14 @@ test('no engine screams at full revs, and the big engines of Mahogni fire at rpm
       const d = (await ctx.startRendering()).getChannelData(0).slice(rate);
       const p = spectrum(d), hz = rate / 65536; let all = 0, high = 0;
       p.forEach((v, i) => { if (i * hz > 20) { all += v; if (i * hz > 2000) high += v; } });
-      // The strongest tone near the firing tone of a V8.
-      let at = 0, best = 0; const fire = rpm / 15;
+      // The strongest tone near the firing tone: revs / 15 for a V8, / 10 for a V12.
+      let at = 0, best = 0; const fire = rpm / per;
       for (let i = Math.ceil(fire * .85 / hz); i * hz < fire * 1.15; i++) if (p[i] > best) { best = p[i]; at = i * hz; }
       return { high: high / all, fire: at / fire };
     };
     const out = {};
-    for (const [boat, [rpm, speed]] of Object.entries(BOATS)) out[boat] = await listen(boat, rpm, speed);
-    out.idle = await listen('mahogni', 650, 0); out.half = await listen('mahogni', 2400, 8);
+    for (const [boat, [rpm, speed]] of Object.entries(BOATS)) out[boat] = await listen(boat, rpm, speed, boat === 'mahogni' ? 10 : 15);
+    out.idle = await listen('mahogni', 650, 0); out.half = await listen('mahogni', 2400, 8, 10);
     return out;
   }, BOATS);
   console.log(Object.entries(heard).map(([k, v]) => k + ' ' + (100 * v.high).toFixed(2) + ' % ' + v.fire.toFixed(3)).join(', '));

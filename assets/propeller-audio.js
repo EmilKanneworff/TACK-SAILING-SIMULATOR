@@ -28,10 +28,10 @@ const KINDS={
  ferry:{gear:4.96,push:15900,rush:.95,low:[120,620],gurgle:0,chop:1,spit:0,splash:1.6,clunk:['deep',1.7,.72],back:.8},
  sail:{gear:2.55,push:3200,rush:.30,low:[170,900],gurgle:.60,chop:.6,spit:.34,splash:.8,clunk:['deep',1.7,1.3],back:.7,slosh:.8}
 };
-// The gear clunk is cut from real recordings (docs/LYDKILDER.md); the one worked
-// out above is heard only until the file is there. ?gearlyd=kraft: a creak,
-// a push, a deep thud and a bang, to listen to.
-const CLUNK=new URLSearchParams(global.location?.search||'').get('gearlyd')==='kraft'?'gearkraft':'gearklonk';
+// The gear clunk is cut from real recordings (docs/LYDKILDER.md): a creak, a
+// push, a deep thud and a bang. The one worked out above is heard only until the
+// file is there.
+const CLUNK='gearklonk';
 const LOOPS=['bobler','skruevand'],DROPS=['plask-1','plask-2'];
 // The dog clutch going home: heavy steel dogs meeting at once, the casing
 // ringing low and the hull taking a thud. metal: an outboard's leg. stern: the

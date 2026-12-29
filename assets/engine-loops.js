@@ -21,24 +21,16 @@ const V8=[740,1080,1580,2320,3400,5000],SIX=[690,1030,1540,2150];
 // against the crank: 4 is the firing tone of a V8 and 3 that of a six. The halves
 // give the uneven roll, the multiples keep it deep on a small loudspeaker.
 const EIGHT={.5:-15,1:-17,1.5:-8,2:-16,2.5:-8,3:-16,3.5:-11,4.5:-12,5:-18,5.5:-9,6:-17,6.5:-11,7:-19,7.5:-14,8:-4,8.5:-14,9.5:-15,10.5:-16,12:-8,16:-12};
-// A twelve-cylinder boat engine, measured the same way.
+// A twelve-cylinder boat engine at speed, measured the same way.
 const TWELVE={cylinders:12,seed:7349,gas:.65,
   cylinder:[1,.93,.97,.9,.99,.92,.96,.91,.98,.94,.95,.9],
   at:[
-   {lope:0.03,wet:0.5,rpm:1252,
-    tone:[-49,-49,-48,-44,-39,-34,0,-27,-25,-27,-29,-29,-34,-37,-38,-41,-47,-49,-55,-55,-59,-60,-60],
-    noise:[-40,-40,-38,-35,-30,-24,-11,-18,-16,-17,-20,-20,-24,-27,-29,-31,-37,-39,-45,-45,-49,-53,-56],
-    orders:{1.5:-24,2:-24,2.5:-24,3:-24,3.5:-24,4:-24,4.5:-24,5:-24,5.5:-4,6.5:-23,7:-24,7.5:-24,8:-24,8.5:-16,9:-15,9.5:-24,10:-21,10.5:-24,11:-17,11.5:-24,12:-19,12.5:-24,13:-24,13.5:-24,14:-24,14.5:-24,15:-24,15.5:-24,16:-22}},
-   {lope:0.03,wet:0.5,rpm:1547,
-    tone:[-45,-44,-30,-38,-7,-26,-22,-1,-20,-21,-23,-23,-25,-27,-31,-33,-38,-40,-44,-44,-50,-54,-60],
-    noise:[-35,-34,-28,-29,-17,-17,-13,-5,-10,-12,-14,-14,-15,-18,-21,-23,-28,-30,-35,-35,-41,-44,-50],
-    orders:{1.5:-24,2:-24,2.5:-24,3:-9,3.5:-24,4:-24,4.5:-24,5:-16,5.5:-17,6.5:-9,7:-16,7.5:-16,8:-17,8.5:-17,9:-19,9.5:-13,10:-22,10.5:-19,11:-21,11.5:-20,12:-21,12.5:-23,13:-18,13.5:-19,14:-18,14.5:-23,15:-22,15.5:-21,16:-20}},
    {lope:0.03,wet:0.5,rpm:1764,
     tone:[-52,-54,-49,-45,-41,-26,-29,0,-10,-4,-11,-26,-30,-32,-35,-37,-44,-49,-53,-54,-58,-60,-60],
     noise:[-42,-45,-40,-36,-32,-22,-19,-10,-15,-15,-16,-17,-20,-22,-25,-28,-34,-39,-44,-44,-49,-52,-54],
     orders:{1:-24,1.5:-24,2:-24,2.5:-24,3:-24,3.5:-24,4:-24,4.5:-23,5:-24,5.5:-11,6.5:-24,7:-20,7.5:-24,8:-23,8.5:-24,9:-3,9.5:-24,10:-24,10.5:-24,11:-19,11.5:-23,12:-8,12.5:-24,13:-24,13.5:-24,14:-24,14.5:-24,15:-24,15.5:-24,16:-24}}]};
 const KINDS={
- // The two old V8s of the wooden runabout, called V12 wherever they are named,
+ // The two old engines of the wooden runabout, a V8 at idle and V12 above it,
  // and the small outboard of the inflatable, voiced after levels measured on
  // recordings of such engines: third-octave levels per Hz in dB, tones and noise
  // apart, from 31.5 Hz up, and the engine's orders, at a few speeds. Only figures
@@ -53,11 +45,7 @@ const KINDS={
    {rpm:1400,lope:.05,wet:.45,
     tone:[-29,-30,-23,-1,-24,-2,-9,-27,-7,-17,-27,-19,-30,-38,-38,-40,-44,-53,-50,-48,-52,-54,-56],
     noise:[-19,-20,-13,-8,-14,-9,-11,-17,-9,-7,-18,-10,-20,-32,-28,-31,-34,-43,-40,-39,-42,-45,-46],
-    orders:{1.5:-18,2:-13,2.5:1,3:-12,3.5:-21,4.5:-20,5:-12,5.5:-7,6:-17,6.5:-19,7:-24,7.5:-19,8:-5,8.5:-15,9:-9,9.5:-8,10:-8,12:-15,16:-13}},
-   {rpm:2000,lope:.03,wet:.45,
-    tone:[-29,-28,-26,-20,-14,-8,-2,-18,-18,-19,-19,-23,-29,-30,-30,-33,-35,-36,-38,-40,-43,-45,-47],
-    noise:[-20,-18,-16,-10,-7,-5,-4,-8,-9,-9,-9,-14,-19,-20,-21,-23,-25,-27,-28,-31,-33,-35,-37],
-    orders:{1:-24,1.5:-24,2:-13,2.5:-7,3:-5,3.5:-18,4.5:-20,5:-9,5.5:-16,6:-10,6.5:-18,7:-14,7.5:-12,8:-14,8.5:-16,9:-9,9.5:-16,10:-15,12:-16,16:-24}}]},
+    orders:{1.5:-18,2:-13,2.5:1,3:-12,3.5:-21,4.5:-20,5:-12,5.5:-7,6:-17,6.5:-19,7:-24,7.5:-19,8:-5,8.5:-15,9:-9,9.5:-8,10:-8,12:-15,16:-13}}],over:{...TWELVE,from:1500}},
  twin:{cylinders:2,gas:.65,steps:[950,1350,2000,2900,4100,5400,6200],seed:3187,
   cylinder:[1,.86],
   at:[
@@ -89,8 +77,6 @@ const KINDS={
  jet:{cylinders:4,steps:[1700,2500,3700,5400,7400],bank:[0,1,1,0],weak:.80,seed:6007,attack:9,decay:32,
   pipes:[[92,.018,1],[180,.012,.9],[340,.007,.62],[650,.004,.36],[1250,.002,.18]],second:1.07,gas:.28,gasTone:2100,uneven:.08,early:.012,tones:{.5:-14,1:-10,1.5:-12,2.5:-13,3:-13,4:-3,6:-5,8:-8,10:-12}}
 };
-// To try from the address: the same boat at idle, and twelve cylinders above.
-KINDS.rivav12={...KINDS.riva,over:{...TWELVE,from:1500}};
 function random(seed){return ()=>{seed=(Math.imul(seed,1664525)+1013904223)|0;return (seed>>>0)/4294967295*2-1;};}
 // How many cycles there are in a loop: about three seconds, so nobody hears it come round.
 const cyclesAt=rpm=>Math.max(16,Math.round(3*rpm/120/4)*4);
@@ -171,7 +157,7 @@ function voiced(k,step){
  // Between two measured speeds the figures are mixed; above the last they hold,
  // so the pipes stay where they are while the orders climb through them.
  let a=0;while(a<k.at.length-2&&rpm>k.at[a+1].rpm)a++;
- const low=k.at[a],high=k.at[a+1],t=Math.max(0,Math.min(1,Math.log(rpm/low.rpm)/Math.log(high.rpm/low.rpm))),blend=(x,y)=>x+(y-x)*t;
+ const low=k.at[a],high=k.at[a+1]||low,t=high===low?0:Math.max(0,Math.min(1,Math.log(rpm/low.rpm)/Math.log(high.rpm/low.rpm))),blend=(x,y)=>x+(y-x)*t;
  const tone=low.tone.map((v,i)=>blend(v,high.tone[i])),hiss=low.noise.map((v,i)=>blend(v,high.noise[i])),orders={};
  for(const o of new Set([...Object.keys(low.orders),...Object.keys(high.orders)]))orders[o]=blend(low.orders[o]??-24,high.orders[o]??-24);
  const bubble=blend(low.bubble||0,high.bubble||0),lope=blend(low.lope,high.lope),wet=blend(low.wet,high.wet),calm=Math.min(1,Math.sqrt(900/rpm));
