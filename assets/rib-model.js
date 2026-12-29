@@ -281,6 +281,12 @@
   // The engines shake and rock in their mounts, and the wheel feels a little of it.
   const shake=(s,e,i,trim,rpm)=>global.TackShake.outboard('rib',s,e,i,trim,rpm);
   function tremble(s,f){f.wheel.rotation.x=global.TackShake.buzz(global.TackShake.LOOK.rib,s.time,Math.abs(s.motor?.engines?.[0]?.rpm||0)).roll*.8;}
+  // With the screws fighting the water the whole hull shakes.
+  function churn(scene,s){
+    const a=s.motor?.churn||0,own=scene.cameraMode===global.SailingSettings?.FIRST_PERSON_CAMERA;
+    scene.hull.position.y=a*.03*Math.sin(s.time*2*Math.PI*11);
+    if(a&&!own){scene.hull.rotation.x+=a*.012*Math.sin(s.time*2*Math.PI*9.3);scene.hull.rotation.z+=a*.006*Math.sin(s.time*2*Math.PI*13.7);}
+  }
   function update(scene,s,env){
     const f=scene.craft,m=s.motor||{},c=scene.model;
     scene.boatRoot.position.set(s.x,s.heave,-s.y);scene.heading.rotation.y=s.theta;scene.hull.rotation.set(s.heel,0,s.pitch||0,'ZXY');
@@ -294,7 +300,7 @@
       const turns=rpm/60/c.propulsion.gear*(own.gear?1:0);e.spin=(e.spin+(turns*dt>.31?.31+.05*Math.sin(s.time*37+i):turns*dt)*Math.PI*2*way*(i?1:-1))%(Math.PI*2);e.propeller.rotation.x=e.spin;
       f.levers[i].rotation.z=-(own.order??m.order??0)*.62+.12;
     }
-    tremble(s,f);
+    tremble(s,f);churn(scene,s);
     for(const lamp of f.lamps)lamp.visible=!!m.lights;
     pose(scene,f,s,m);
     f.effects.update(scene,s,dt,env);

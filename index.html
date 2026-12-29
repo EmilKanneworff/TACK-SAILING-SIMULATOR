@@ -1585,6 +1585,7 @@ if(typeof module!=='undefined'&&module.exports)module.exports=SailingMap;
 <script src="assets/guests-view.js"></script>
 <script src="assets/fast-water.js"></script>
 <script src="assets/engine-shake.js"></script>
+<script src="assets/handling-tune.js"></script>
 <script src="assets/rib-model.js"></script>
 <script src="assets/jetski-rider.js"></script>
 <script src="assets/jetski-model.js"></script>
@@ -8132,6 +8133,7 @@ function fixedStep(stepNowMs=performance.now()){
   syncGuests();const control=input();if(state.guests)control.guests=state.guests;pendingTaps.clear();pendingTouchSteer=null;previous=snapshot(state);
   const live=globalThis.FriVindLobby;
   if(!keepIfWhole())return;
+  globalThis.TackHandling?.frame(state.boatId,live?.online);
   try{
     if(live?.step(control,stepNowMs,Sim.fixedDt)!==false)Sim.stepBoat(state,control,waters(),Sim.fixedDt,{diagnostics:debug});
   }catch(e){

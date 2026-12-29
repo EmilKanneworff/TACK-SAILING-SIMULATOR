@@ -81,7 +81,7 @@ function forces(s,c,a,wind,P,env,dt){
  e.rpm+=(aim-e.rpm)*(1-Math.exp(-dt/(aim>e.rpm?mix(mix(.30,.07,Math.abs(e.order)),p.spool,m.prime):e.race?.10:p.slow)));if(m.off&&e.rpm<40)e.rpm=0;
  e.shown=root.SailingPowerboat.counter(e.rpm,p.limit,s.time);
  const turns=e.rpm/p.limit,own=p.jet*turns*(1-p.choke*(1-smooth(6,22,ahead))*smooth(.6,1,turns)),jet=Math.sqrt(own*own+p.ram*ahead*ahead)*(turns>.03?1:0);
- const flow=rho*p.area*jet*m.prime,gross=flow*jet,drawn=flow*p.intake*ahead;
+ const flow=rho*p.area*root.SailingPowerboat.pullOf(c)*jet*m.prime,gross=flow*jet,drawn=flow*p.intake*ahead;
  // Half way down the bucket sends as much water forward as aft.
  const way=m.bucket>=0?m.bucket:m.bucket*p.reverse*(1+.5*smooth(3,12,ahead)),t=m.trim;
  const n=root.SailingPowerboat.hub(p,p.nozzle,t),axis={x:Math.cos(angle)*Math.cos(t),y:-Math.sin(t),z:-Math.sin(angle)*Math.cos(t)*(way<0?-.6:1)},w=P.bodyOffset(s,axis),push=gross*way;
