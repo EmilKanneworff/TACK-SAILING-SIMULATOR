@@ -183,7 +183,9 @@ const SKIFF_JIB={...RACER_JIB,
 const FOLK_MAIN={...YACHT_MAIN,cloth:.45,mastTip:5000,mastMass:14,mastDamping:60,boomSpring:90e3,sheetEnd:8e5,sheetSpring:200e3,tip:.10};
 const FOLK_JIB={...YACHT_JIB,cloth:.32,mastTip:7000,mastMass:5,mastDamping:40,clewMass:.9,round:.14,foot:.08,clear:.1,
  lead:{aft:0,y:.86,near:.4,far:1.3,fore:2.4,hard:.7,fade:[60,110]}};
-const CUTS={folkboat:{main:FOLK_MAIN,jib:FOLK_JIB},dinghy:{main:RACER_MAIN,jib:RACER_JIB},yacht:{main:YACHT_MAIN,jib:YACHT_JIB},skiff:{main:SKIFF_MAIN,jib:SKIFF_JIB}};
+// The 29er's are the same film on a smaller rig: the jib and its track scaled with it.
+const SMALL_JIB={...SKIFF_JIB,footLength:1.22,lead:{aft:0,y:.42,near:.16,far:.40,fore:.68,hard:.08}};
+const CUTS={folkboat:{main:FOLK_MAIN,jib:FOLK_JIB},dinghy:{main:RACER_MAIN,jib:RACER_JIB},yacht:{main:YACHT_MAIN,jib:YACHT_JIB},skiff:{main:SKIFF_MAIN,jib:SKIFF_JIB},'29er':{main:SKIFF_MAIN,jib:SMALL_JIB}};
 // What one sail is made of and what it hangs from: `x` and `y` are the lower end of
 // its luff, `psi` the shape the mast or the stay bends in, `drop` how much of
 // that the head follows, and `tall` the height of cloth round each row.
@@ -229,7 +231,7 @@ function spritCut(c){
 }
 const SWEEP=.60;      // m that the Racer's spreaders point aft, straight above her chainplates, so the leech of a jib goes clear of them (estimate)
 // The skiff's shrouds are those that skiff-model.js draws.
-const SHROUDS={skiff:{spreader:.47,aft:[.62,.20],out:[.845,.42]}};
+const SHROUDS={skiff:{spreader:.47,aft:[.62,.20],out:[.845,.42]},'29er':{spreader:.47,aft:[.55,.18],out:[.80,.36]}};
 const SPREADER={yacht:.18}; // m, the cruiser's as they are drawn
 const shroudOf=c=>{
  const own=SHROUDS[c.id],deck=c.deckY,spreader=(own?.spreader??.53)*c.mastTop,top=c.jibHeadY,bends=y=>((y-c.boomY)/c.sailLuff)**2;
@@ -239,7 +241,7 @@ const shroudOf=c=>{
 // A square head: the top row is a batten that slants from the mast out to the
 // corner of the leech, and the last thread hangs it from the halyard.
 function mainCut(c,S){
- const own=c.id==='skiff',corner=.95,tip=own?c.headWidth:S.tip??.32,area=c.mainArea*(S.fuller??1)/(c.sailFoot*c.sailLuff),round=(1-tip)/(1-(area-.5*tip*(1-corner))/corner)-1;
+ const own=!!c.wings,corner=.95,tip=own?c.headWidth:S.tip??.32,area=c.mainArea*(S.fuller??1)/(c.sailFoot*c.sailLuff),round=(1-tip)/(1-(area-.5*tip*(1-corner))/corner)-1;
  const heights=Float64Array.from({length:ROWS+1},(_,j)=>j===ROWS?1:corner*j/(ROWS-1)),gap=spaced(heights);
  return {name:'main',S,x:c.mastX,y:c.boomY,luff:c.sailLuff,rate:S.rate??LEAN,hold:S.hold??3,soft:S.soft??OTHER,heights,psi:v=>v*v,drop:1,
   width:v=>c.sailFoot*(v<corner?1-(1-tip)*(v/corner)**round:tip*(1-v)/(1-corner)),tall:j=>gap(j)*c.sailLuff,

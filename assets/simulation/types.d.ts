@@ -1,4 +1,4 @@
-export type BoatId = 'laser' | 'dinghy' | 'yacht' | 'ac75' | 'ac72' | 'ferry' | 'rib' | 'jetski' | 'mahogni' | 'windsurfer' | 'skiff' | 'longship' | 'gummi' | 'minijet' | 'optimist' | 'speedboat' | 'folkboat';
+export type BoatId = 'laser' | 'dinghy' | 'yacht' | 'ac75' | 'ac72' | 'ferry' | 'rib' | 'jetski' | 'mahogni' | 'windsurfer' | 'skiff' | '29er' | 'longship' | 'gummi' | 'minijet' | 'optimist' | 'speedboat' | 'folkboat';
 export type Difficulty = 'easy' | 'hard';
 export type CrewPose = 1 | 2 | 3;
 
