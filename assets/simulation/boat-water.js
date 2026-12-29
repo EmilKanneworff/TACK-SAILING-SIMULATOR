@@ -286,6 +286,8 @@ class BoatWater{
   let made=this.readers.get(state);
   if(made?.own===own)return made.read;
   const read=(x,y)=>this.feel(x,y,own);read.water=this;
+  // Most points of a hull only ask how high the water stands.
+  read.height=(x,y)=>this.riseAt(x,y,own);
   this.readers.set(state,{own,read});return read;
  }
  reset(){
@@ -950,6 +952,24 @@ class BoatWater{
   const flowX=out[4],flowY=out[5];
   if(!height&&!dx&&!dy&&!flowX&&!flowY)return null;
   return {height,dx,dy,rise,flowX,flowY};
+ }
+ // The height that `feel` gives, and nothing else: nought where it gives null.
+ riseAt(x,y,own){
+  if(this.i0===null)return 0;
+  const n=this.size,d=this.cell,u=x/d-this.i0,v=y/d-this.j0;
+  if(!(u>=2&&v>=2&&u<n-3&&v<n-3))return 0;
+  const i=Math.floor(u),j=Math.floor(v),p=u-i,q=v-j,a=(1-p)*(1-q),b=p*(1-q),c=(1-p)*q,e=p*q,k=j*n+i;
+  let height=0;
+  for(let part=0;part<3;part++){
+   const f=part===0?this.others:part===1?this.past:this.own,share=part<2?1:own?this.selfShare*TUNE.stop:1,box=f.live;
+   if(!share||!box||i<box[0]-2||i>box[2]+2||j<box[1]-2||j>box[3]+2)continue;
+   const eta=f.eta,under=part===2&&own?f.press:f.lift;
+   height+=share*((eta[k]*a+eta[k+1]*b+eta[k+n]*c+eta[k+n+1]*e)+(under[k]*a+under[k+1]*b+under[k+n]*c+under[k+n+1]*e));
+  }
+  const sunk=own&&this.squat;
+  if(sunk){const along=clamp(((x-sunk.x)*sunk.c+(y-sunk.y)*sunk.s)/sunk.half,-1,1);height+=(1-this.selfShare)*(sunk.fore*(1+along)+sunk.aft*(1-along))/2;}
+  if(this.wave)height+=this.followAt(x,y);
+  return height;
  }
  // The highest the hulls' waves stand anywhere.
  get crest(){return this.own.max+this.others.max+this.past.max+(this.wave?.height??0);}
