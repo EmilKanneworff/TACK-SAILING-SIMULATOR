@@ -65,7 +65,7 @@ function drawnWorld(sim, root = path.join(__dirname, '../..')) {
       if (land.heightAt(x, y) < 0) post('beacon', x, y, half, base, one ? Math.max(base + 2.2, height) - 1 : Math.min(height, 5.6));
     }
     if (!one) {
-      const range = { 'lyo-havn': 15, 'avernako-havn': 24, 'korshavn-bro': 10, 'fjellebroen-havn': 20 }[port.id];
+      const range = { 'lyo-havn': 15, 'korshavn-bro': 10, 'fjellebroen-havn': 20 }[port.id];
       for (const { points } of land.ISLANDS) for (let i = 1; i < points.length; i++) {
         const a = points[i - 1], b = points[i], len = Math.hypot(b.x - a.x, b.y - a.y);
         if (len >= 1 && len <= range && [a, b].every(q => Math.hypot(port.x - q.x, port.y - q.y) <= range)) span('small quay', [a.x, a.y], [b.x, b.y], .575, -1.26, .84, { longer: .18 });
