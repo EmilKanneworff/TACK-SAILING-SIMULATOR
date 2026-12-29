@@ -338,7 +338,7 @@ chart.ferryRoute=leg(ferry);
 // south-east of the berth of the Bjørnø ferry.
 const CAR_BERTHS={'faaborg-havn':{x:104.79,y:-56.17,heading:-2.05,quayX:108,quayY:-50,quays:'faaborg-lyo'},
  'lyo-havn':{x:-1304.23,y:-1119.12,heading:2.3,quayX:-1299.6,quayY:-1124.3},
- 'avernako-havn':{x:170.35,y:-1462.37,heading:1.65,quayX:170.9,quayY:-1469.3}};
+ 'avernako-havn':{x:170.45,y:-1453.02,heading:1.65,quayX:171,quayY:-1460}};
 for(const [id,berth] of Object.entries(CAR_BERTHS))chart.ports.find(p=>p.id===id).carBerth=berth;
 // Marks and hazards added by extract-sea-marks.cjs stay.
 const current={};install(chartFile)(current);

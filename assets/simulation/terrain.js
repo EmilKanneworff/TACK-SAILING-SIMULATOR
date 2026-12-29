@@ -357,11 +357,15 @@ for(const port of g.SeaChart?.ports||[]){
    const q={x:a.x+dx*along-dy*.75,y:a.y+dy*along+dx*.75,angle:Math.atan2(dy,dx)},distance=Math.hypot(a.x+dx*along-x,a.y+dy*along-y);
    if((!best||distance<best.distance)&&!gate(q.x,q.y))best={...q,distance};
   }
+  // The island berths have no quay in the outline: there the bollards stand
+  // on the berth's own apron.
+  const apron=f===port.carBerth&&(!best||best.distance>6);
+  if(apron)best={x:f.quayX+s*side*3.2-c*.75,y:f.quayY-c*side*3.2-s*.75,angle:f.heading+Math.PI/2};
   if(!best)continue;
   // The car ferry's bollards are marked apart, so each berth keeps its own two.
   const tag=f===port.carBerth?'carFerry':'ferry';
   let own=list.find(q=>q.what==='bollard'&&!q.ferry&&!q.carFerry&&Math.hypot(q.x-best.x,q.y-best.y)<2.6);
-  if(!own)list.push(own={x:best.x,y:best.y,height:deck+.34,angle:best.angle,what:'bollard'});
+  if(!own)list.push(own={x:best.x,y:best.y,height:apron?1.32:deck+.34,angle:best.angle,what:'bollard'});
   own[tag]=side;
  }
  for(const [,stone,path,width=.85,closed] of port.docks||[])if(!stone)for(let i=1;i<path.length;i++){

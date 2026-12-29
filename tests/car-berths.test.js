@@ -40,6 +40,13 @@ test('there is water enough under her at all three berths', () => {
   }
 });
 
+test('she has two bollards at the berths on Lyø and Avernakø, and Lillebjørn none there', () => {
+  for (const id of ['lyo-havn', 'avernako-havn']) {
+    const list = sim.terrain.mooringsOf(id).filter(q => q.carFerry || q.ferry);
+    assert.deepEqual(list.map(q => q.carFerry).sort(), [-1, 1], id);
+  }
+});
+
 test('each berth in Faaborg has its own two bollards', () => {
   const list = sim.terrain.mooringsOf('faaborg-havn');
   assert.deepEqual(list.filter(q => q.ferry).map(q => q.ferry).sort(), [-1, 1]);
