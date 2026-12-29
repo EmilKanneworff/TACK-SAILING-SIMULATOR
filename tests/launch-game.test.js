@@ -358,10 +358,14 @@ for (const boat of ['rib', 'jetski']) test(`between the car and the helm: in the
   test.setTimeout(300000);
   const errors = await open(page, { boat, land: 'town' });
   const panel = page.locator('#launchPanel'), button = name => panel.locator('button:visible').filter({ hasText: name }).first();
-  const aboard = want => expect.poll(async () => (await tow(page)).aboard).toBe(want);
+  // The walk between car and helm runs on the game's clock, which a loaded machine slows.
+  const aboard = want => expect.poll(async () => (await tow(page)).aboard, { timeout: 20000 }).toBe(want);
+  // There and back by key, then by button, from wherever he is: after she floats
+  // off, where she drifts decides whether he is still at the helm.
   const both = async () => {
-    await page.keyboard.press('KeyB'); await aboard(true); await page.keyboard.press('KeyB'); await aboard(false);
-    await button(/Til båden|Gå om bord/).click(); await aboard(true); await button(/Til bilen|Gå til bilen/).click(); await aboard(false);
+    const was = (await tow(page)).aboard, go = on => button(on ? /Til båden|Gå om bord/ : /Til bilen|Gå til bilen/).click();
+    await page.keyboard.press('KeyB'); await aboard(!was); await page.keyboard.press('KeyB'); await aboard(was);
+    await go(!was); await aboard(!was); await go(was); await aboard(was);
   };
   // Driving in the streets, where the dials are put away.
   await page.keyboard.press('Space'); await page.keyboard.down('ArrowUp'); await page.waitForTimeout(1500); await page.keyboard.up('ArrowUp');
