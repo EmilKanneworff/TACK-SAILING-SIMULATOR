@@ -117,6 +117,9 @@
  if(!root.SailingSpeedboat&&typeof require==='function')require('./speedboat')(root);
  // Windsurfer: one board, six sails, with a fin or a foil under her.
  const windsurfer=(area,foil)=>make('windsurfer','Windsurfer','Ét sejl, ingen ror. Du styrer med rig og fødder.',root.PowerboatLines.windsurfer(area,foil));
+ // The ferry's pull, wheel and throttle, in one place. Before: power 1, steer 1,
+ // 4 s to spin the shaft up and 3 s to run it down for the other way.
+ const FERRY_HANDLING={power:1.5,steer:1.1,spoolSeconds:2.8,reverseSeconds:2.2};
  const CONFIGS={
   // Along the boat the shell's CG is the centre of the drawn shell and deck.
   // Its height is a GAME righting parameter. A weighed boat has it higher (Day 2017).
@@ -371,7 +374,8 @@
    boomMin:0,boomMax:1*D,sheetRate:.3,rudderMax:35*D,rudderRate:18*D,rudderCenterRate:22*D,
    cockpitMinX:-6.0,cockpitMaxX:-1.55,cockpitHalfWidth:1.72,cockpitFloorY:.42,cockpitRadius:.15,crewX:.55,crewFloatVolume:.08,
    hydroNx:16,hydroNz:8,hydroNy:6,mastFloatVolume:.02,rigDragLinear:60,rigDragQuadratic:40,rigRollDamping:9000,rigPitchDamping:18000,rigYawDamping:6000,capsizeAngle:104*D,
-   propulsion:{revs:8.4,diameter:.90,kt0:.48,kt1:.595,wake:.20,astern:.70,idle:.26,slipOrder:.25,slipShaft:.09,clutchSeconds:.9,spoolSeconds:4,reverseSeconds:3,walkAstern:.075,walkAhead:.018,idleDrag:130,sternDrag:620,
+   handling:FERRY_HANDLING,
+   propulsion:{revs:8.4,diameter:.90,kt0:.48,kt1:.595,wake:.20,astern:.70,idle:.26,slipOrder:.25,slipShaft:.09,clutchSeconds:.9,spoolSeconds:FERRY_HANDLING.spoolSeconds,reverseSeconds:FERRY_HANDLING.reverseSeconds,walkAstern:.075,walkAhead:.018,idleDrag:130,sternDrag:620,
     position:{x:-5.05,y:-1.35,z:0},bowThrust:2800,bowPosition:{x:3.35,y:-.45,z:0}},
    windage:{front:15,side:30,point:{x:.2,y:1.55,z:0}},loadPoints:{passengers:{x:-3.4,y:1.4,z:0},car:{x:-3.6,y:1.0,z:0}},rampHinge:{x:-6.1,y:.42},
    ironsSpeed:0,ironsYawAcceleration:0,ironsMaxYawRate:0,courseScale:4,flotationVolume:40,color:'#f0683c'}),

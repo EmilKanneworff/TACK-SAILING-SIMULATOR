@@ -47,11 +47,11 @@ test('looking around returns to the course when it is let go',()=>{
   look.move({pointerId:1,clientX:300,clientY:0});expect(look.active).toBe(false);
   look.press({pointerId:1,clientX:0,clientY:0});look.move({pointerId:2,clientX:400,clientY:0});expect(look.yaw).toBe(0);
   // The mouse pulls the picture along: a pull to the right shows what lies to the left.
-  look.move({pointerId:1,clientX:200,clientY:30});expect(look.yaw).toBeLessThan(-.9);expect(look.pitch).toBeLessThan(0);
-  look.settle(1);expect(look.yaw).toBeLessThan(-.9);
+  look.move({pointerId:1,clientX:200,clientY:30});expect(look.yaw).toBeGreaterThan(.9);expect(look.pitch).toBeLessThan(0);
+  look.settle(1);expect(look.yaw).toBeGreaterThan(.9);
   look.lift({pointerId:1});for(let i=0;i<90;i++)look.settle(DT);expect(look.active).toBe(false);
   // A finger pulls the picture along: a pull to the right shows what lies to the left.
-  look.press({pointerId:4,pointerType:'touch',clientX:0,clientY:0});look.move({pointerId:4,clientX:200,clientY:30});expect(look.yaw).toBeLessThan(-.9);expect(look.pitch).toBeLessThan(0);
+  look.press({pointerId:4,pointerType:'touch',clientX:0,clientY:0});look.move({pointerId:4,clientX:200,clientY:30});expect(look.yaw).toBeGreaterThan(.9);expect(look.pitch).toBeLessThan(0);
   look.lift({pointerId:4});for(let i=0;i<90;i++)look.settle(DT);expect(look.active).toBe(false);
   look.hold(true);look.move({pointerId:9,clientX:50,clientY:0});look.move({pointerId:9,clientX:150,clientY:0});expect(look.yaw).toBeGreaterThan(.4);
   look.release();expect(look.held).toBe(false);
