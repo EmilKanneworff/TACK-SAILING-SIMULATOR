@@ -450,6 +450,9 @@
   // The big diesels shake her slowly and heavily.
   function shake(scene,s,f,m){
     const b=global.TackShake.hull('ferry',scene,s,m.diesels?.[0]?.rpm||0);f.lever.rotation.x=b.roll*9;f.wheel.rotation.y=b.pitch*9;
+    // With the screw fighting the water the whole ship shudders.
+    const a=m.churn||0;scene.hull.position.y+=a*.035*Math.sin(s.time*2*Math.PI*7);
+    if(a&&scene.cameraMode!==global.SailingSettings?.FIRST_PERSON_CAMERA){scene.hull.rotation.x+=a*.010*Math.sin(s.time*2*Math.PI*6.1);scene.hull.rotation.z+=a*.005*Math.sin(s.time*2*Math.PI*8.3);}
   }
   function update(scene,s,env){
     const f=scene.ferry,m=s.motor||{},P=global.TackFerryPeople,{ramp}=f;

@@ -96,6 +96,13 @@ function prepare(s,c,control,dt){
  m.throttle=target;m.shaft=move(m.shaft,against?0:target,dt/pace);
  clutch(s,m,dt);
  diesels(s,m,p,dt);
+ // Screws driving against the way she carries, or biting while she still
+ // stands, whip the water white and set the hull shaking. 0 to 1.
+ if(c.handling){
+  const u=(s.vx-(s.waterX||0))*Math.cos(s.theta)+(s.vy-(s.waterY||0))*Math.sin(s.theta),turns=Math.abs(m.shaft);
+  const fight=Math.max(smooth(.3,1.5,-Math.sign(m.shaft)*u),.6*(1-smooth(.5,2.2,Math.abs(u))));
+  m.churn=move(m.churn||0,smooth(p.idle,.75,turns)*(m.under??1)*fight,dt*2);
+ }
  m.bow=move(m.bow,clamp(ask.bow||0,-1,1),dt/.7);
  m.lights=!!ask.lights;m.searchlight=!!ask.searchlight;m.horn=ask.horn?1:Math.max(0,m.horn-dt*3);
  m.notice=null;
