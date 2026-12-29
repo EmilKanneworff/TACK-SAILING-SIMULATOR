@@ -42,14 +42,16 @@ B.cite({
 const engine=(kind,rows)=>B.add(Object.fromEntries(rows.map(([rpm,cycles,...from])=>[kind+'-'+rpm,{file:kind+'-'+rpm+'.mp3',rpm,loop:cycles*120/rpm,from}])));
 engine('v8',[[740,60,'240671'],[1080,56,'123685'],[1580,80,'432508'],[2320,60,'240671'],[3400,84,'123685'],[5000,124,'rover']]);
 engine('rib',[[740,20,'35499'],[1080,28,'35499'],[1580,40,'35499'],[2320,60,'rover'],[3400,84,'rover'],[5200,132,'637744']]);
+// The wooden boat's V8 above idle, built from the pulses of her idle recording.
+engine('mahogni',[[1300,32,'432508'],[1900,48,'432508'],[2700,68,'432508'],[3600,90,'432508'],[4800,120,'432508']]);
 // The pickup's four-cylinder turbodiesel.
 engine('pickup',[[760,40,'425862'],[1250,32,'827860'],[1750,28,'827860'],[2600,48,'827860']]);
 engine('six',[[690,16,'831842'],[1030,24,'baudouin'],[1540,40,'450541'],[2150,52,'450541']]);
 engine('jet',[[1700,44],[2500,64,'212441'],[3700,92,'212441'],[5400,136,'212441'],[7400,184]]);
 // Loops go round unheard; the single sounds are played at the strength they are needed.
 const loops=rows=>B.add(Object.fromEntries(rows.map(([name,loop,...from])=>[name,{file:name+'.mp3',loop,from}]))),shots=(from,...names)=>B.add(Object.fromEntries(names.map(name=>[name,{file:name+'.mp3',from}])));
-// The gear clunk, told in five stages: creak, push, thud, bang and the
-// big dull blow of the gear sitting.
+// The gear change: the run-up is the lever at the helm, then creak, push, thud
+// and bang. The klonk is the gears sitting down in the box.
 B.cite({
  bsb0795:{by:'Joseph Sardin (BigSoundBank)',title:'Large ratchet',licence:CC0,link:'https://bigsoundbank.com/large-ratchet-s0795.html'},
  bsb1512:{by:'Joseph Sardin (BigSoundBank)',title:'Car trunk 1',licence:CC0,link:'https://bigsoundbank.com/car-trunk-1-s1512.html'},
@@ -57,6 +59,11 @@ B.cite({
  bsb1540:{by:'Joseph Sardin (BigSoundBank)',title:'Barn lock, locking',licence:CC0,link:'https://bigsoundbank.com/barn-lock-locking-s1540.html'}
 });
 shots(['bsb0795','bsb1512','bsb1539','bsb1540'],'gearklonk');
+// The iron klonk when the box takes hold.
+shots(['bsb1512','bsb1539','bsb1540'],'gearbid');
+// The wooden boat's idle, under her worked out engines: a real open-header V8.
+// It is a car's engine, not a boat's.
+loops([['mahogni-tomgang',8,'432508']]);
 // Water round propellers and along the hull.
 loops([['bobler',4.4,'bobler'],['skruevand',6.5,'propel'],['klukken',13,'637945'],['skrog',8,'371169'],['skrog-fart',7,'bovbrus']]);
 // Wind, rig and cloth. Each flap is the body of one recording with the crispness of another.
