@@ -236,7 +236,7 @@ class Fleet {
   for(const [id,s] of this.boats){
    if(id===this.id)continue;
    let actor=this.actors.get(id),silhouette=this.silhouettes.get(id);
-   if(actor&&actor.boatId!==s.boatId){actor.disposeBoat();this.actors.delete(id);actor=null;}
+   if(actor&&(actor.boatId!==s.boatId||actor.look!==lookOf(id))){actor.disposeBoat();this.actors.delete(id);actor=null;}
    if(silhouette&&(silhouette.boatId!==s.boatId||silhouette.root.parent!==scene.scene)){
     this.dropSilhouette(id);silhouette=null;
    }
@@ -270,7 +270,6 @@ class Fleet {
     actor.nameplate=this.makeNameplate(scene,id,s.boatId);actor.hull.add(actor.nameplate);
     this.actors.set(id,actor);
    }
-   actor.look=lookOf(id);
    const pose=view?visualPose(view,now):s;
    const draw={...pose,time:world.time,seaState:world.seaState,waveProfile:world.waveProfile};
    const others=Cloth.has(s)?{...env,lee:Cloth.lees([world,...[...this.boats].filter(boat=>boat[0]!==id).map(boat=>boat[1])])}:env;
