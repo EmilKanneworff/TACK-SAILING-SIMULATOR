@@ -156,6 +156,10 @@ function sternShare(a,x,y){
 function skiffWaves(model,time,way,planing=0){
   const run=smooth(.6,3.2,way),waves=[];
   if(run<=0)return waves;
+  const L=model.length,half=model.beam/2,high=.15*run*(1-.4*planing),back=.22*L*planing;
+  waves.push({x:.47*L-back,z:0,amplitude:high,len:.7,width:.85,angle:0});
+  for(const side of [-1,1])for(const [x,out,share,len] of [[.20,.22,1,1.15],[-.14,.34,-.75,1.2],[-.52,.55,.75,1.25]])
+    waves.push({x:x*L-back,z:side*(half+out),amplitude:high*share,len,width:.66,angle:side*.34});
   // No two humps of the boil behind the motor are alike, and none stands still.
   const transom=-.48*model.length;
   for(let i=0;i<4;i++){
