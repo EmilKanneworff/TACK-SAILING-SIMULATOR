@@ -1720,6 +1720,10 @@ class SailingScene {
   constructor(THREE,canvas,physics,quality='high',{comparison=false,boatId='laser'}={}){
     this.T=THREE; this.P=physics; this.canvas=canvas;
     this.renderer=new THREE.WebGLRenderer({canvas,antialias:true,alpha:false,powerPreference:'high-performance'});
+    // three.js warns when one material's textures pass the limit of one stage, on
+    // every picture. The sea has them in both stages, each within its own limit;
+    // what bounds them together is the combined number.
+    {const gl=this.renderer.getContext();this.renderer.capabilities.maxTextures=gl.getParameter(gl.MAX_COMBINED_TEXTURE_IMAGE_UNITS);}
     this.renderer.setPixelRatio(Math.min(global.devicePixelRatio||1,1.75));
     this.renderer.outputColorSpace=THREE.SRGBColorSpace;
     this.renderer.toneMapping=THREE.ACESFilmicToneMapping;
