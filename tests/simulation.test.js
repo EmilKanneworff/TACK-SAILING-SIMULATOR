@@ -441,6 +441,18 @@ test('an opposing wave at the blade does not reverse helm input until the hull b
   assert.ok(state.rudder < -.2);
 });
 
+test('the cruiser\'s wheel keeps the rudder on its side going astern, while a tiller dinghy turns the bow the way of the key', () => {
+  const { physics: P, createBoat, fixedDt } = createSimulation();
+  const right = { steer: 1 };
+  for (const [id, sign] of [['yacht', 1], ['laser', -1]]) {
+    const field = { boatId: id, speed: 0, direction: 0, gusts: 0, shelter: false, difficulty: 'hard' };
+    const state = createBoat(id, { theta: 0, vx: -1, vy: 0 }, field);
+    for (let i = 0; i < 90; i++) P.updateHelm(state, right, field, fixedDt);
+    assert.equal(state.helmFlowSign, sign, id);
+    assert.ok(state.rudder * sign > .2, `${id}: rudder ${state.rudder}`);
+  }
+});
+
 test('a reefed Laser can bear away in strong wind with independent rudder and sheet input', () => {
   const { physics: P, createBoat, stepBoat, fixedDt } = createSimulation();
   const field = { boatId: 'laser', speed: 16.8, direction: 90, gusts: 0, waveHeight: 0,
