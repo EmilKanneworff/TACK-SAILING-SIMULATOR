@@ -576,13 +576,15 @@ class BoatWater{
   for(let j=1;j<n-1;j++)for(let i=1,k=j*n+1;i<n-1;i++,k++)div[k]=shut[k]?0:(u[k+1]-u[k-1]+v[k+n]-v[k-n])*.5;
   for(let pass=0;pass<12;pass++)for(let j=1;j<n-1;j++)for(let i=1,k=j*n+1;i<n-1;i++,k++){
    if(shut[k])continue;
-   const at=m=>shut[m]?p[k]:p[m];
-   p[k]=(at(k-1)+at(k+1)+at(k-n)+at(k+n)-div[k])*.25;
+   // A wall next door stands as the cell itself. (No function per cell here:
+   // this runs twelve times over every cell, twenty times a second.)
+   const c=p[k];
+   p[k]=((shut[k-1]?c:p[k-1])+(shut[k+1]?c:p[k+1])+(shut[k-n]?c:p[k-n])+(shut[k+n]?c:p[k+n])-div[k])*.25;
   }
   for(let j=1;j<n-1;j++)for(let i=1,k=j*n+1;i<n-1;i++,k++){
    if(shut[k])continue;
-   const at=m=>shut[m]?p[k]:p[m];
-   u[k]-=(at(k+1)-at(k-1))*.5;v[k]-=(at(k+n)-at(k-n))*.5;
+   const c=p[k];
+   u[k]-=((shut[k+1]?c:p[k+1])-(shut[k-1]?c:p[k-1]))*.5;v[k]-=((shut[k+n]?c:p[k+n])-(shut[k-n]?c:p[k-n]))*.5;
    if(shut[k-1]&&u[k]<0||shut[k+1]&&u[k]>0)u[k]=0;
    if(shut[k-n]&&v[k]<0||shut[k+n]&&v[k]>0)v[k]=0;
   }
