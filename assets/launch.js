@@ -9,7 +9,7 @@
   const has=id=>!global.TackRegion?.world&&!!global.SailingTow?.TRAILERS[id],Drive=()=>global.TackTownDrive;
   const metres=x=>(Math.max(0,x)).toFixed(1).replace('.',',')+' m';
   // What the one key does right now, and what is written while it is done.
-  const OFFER={free:'Frigør båden',fasten:'Spænd fast',board:'Gå om bord',leave:'Gå til bilen',line:'Hent med line',hitch:'Kobl på',rescue:'Træk bilen op'};
+  const OFFER={free:'Slip båden',fasten:'Spænd fast',board:'Gå om bord',leave:'Gå til bilen',line:'Hent med line',hitch:'Kobl på',rescue:'Træk bilen op'};
   const DOING={free:'Løsner …',fasten:'Spænder fast …',lashings:'Surringer …',strap:'Stroppen …',line:'Linen …',hitch:'Traileren …'};
   // Why something out of reach did not happen.
   const WHY={held:'Håndbremsen er trukket. Mellemrum slipper den',jackknife:'Trækstangen rører bilen. Kør frem og ret op',bump:'Du ramte noget. Kør den anden vej',cast:'Linen er kastet los',fast:'Båden er spændt fast',home:'Båden er trukket helt op. H og 4 surrer den fast',lashed:'Surringerne holder båden. H og 4 løsner dem',floats:'Båden flyder fri, og krogen er af',shallow:'Båden flyder ikke endnu. Bak længere ud',loose:'Båden er allerede fri',
@@ -195,6 +195,8 @@
       const s=this.state,t=s.tow,car=t.car,W=global.SailingTow,offer=W.offer(s)?.id,u=global.SailingSlipway.local(t.trailer.x,t.trailer.y).u,tied=W.fast(t),still=Math.abs(car.speed)<.05;
       if(t.aboard){
         if(offer==='fasten')return ['home','E spænder båden fast, og spillet trækker den på plads.'];
+        // Aboard while she is still held: let her go, or back further down first.
+        if(offer==='free')return t.deep?['slip','E slipper båden, så den glider af traileren.']:['high','Båden står på traileren. B går til bilen, så du kan bakke i vandet.'];
         if(!t.started)return ['engine',t.tilted?'U sænker motoren. ↑ og ↓ starter den.':'↑ og ↓ starter motoren.'];
         return t.homeward&&!t.parked&&this.near?['return','Vil du op igen? Sejl stævnen ind mellem trailerens ruller.']:null;
       }
@@ -268,7 +270,7 @@
       const S=global.SailingSlipway,w=S.wall,j=S.jetty,y=S.yard;
       this.el.slip.innerHTML=`<path class="water" d="M-60-60H60V0H-60Z"/><path class="ground" d="M${y.left} 0H${y.right}V${-y.from}H${y.left}Z"/><path class="ramp" d="M${-S.half} 0H${S.half}V${-S.waterline}H${-S.half}Z"/><path class="ramp under" d="M${-S.half} ${-S.waterline}H${S.half}V${-S.end}H${-S.half}Z"/><path class="wall" d="M${-w.at} 0V${-w.to}M${w.at} 0V${-w.to}"/><path class="jetty" d="M${j.at-j.half} ${-j.from}H${j.at+j.half}V${-j.to}H${j.at-j.half}Z"/>`+S.posts.map(([u,v,r])=>`<circle class="post" cx="${v}" cy="${-u}" r="${Math.max(r,.3)}"/>`).join('');
     }
-    notices(){const t=this.state?.tow,words=t?.notice&&WHY[t.notice];if(words)this.api.toast(words,2.4);}
+    notices(){const t=this.state?.tow,words=t?.notice&&(t.notice==='shallow'&&t.aboard?'Båden flyder ikke endnu. Tryk B, og bak længere ned i vandet':WHY[t.notice]);if(words)this.api.toast(words,2.4);}
 
     // The cameras of the driver. While the boat is handed over, the view glides
     // from the car to her own, and the other way when he goes back to the car.
