@@ -41,6 +41,27 @@ function create(count=2){
   engines:Array.from({length:count},()=>({order:0,gear:0,rpm:650,thrust:0,wash:0,wet:1})),bottom:null,slam:0,air:0,aloft:0,
   passengers:0,car:false,waiting:{},exchange:0,delivered:0,trips:0,lights:false,searchlight:false,horn:0,lastPort:null,notice:null};
 }
+/* The jolt when a gear bites or lets go: a short half-sine of force and pitch.
+ * dv is the change of speed in m/s and dw of pitch rate in rad/s that the whole
+ * pulse would give a free boat. The water takes some of it at once. A new boat
+ * with a gearbox joins with a line here. */
+// The owner asked for the jolt 15 % softer than first shown (28 Dec): GENTLER scales it all.
+const JOLT=.10,GENTLER=.85,KICKS={rib:{dv:.14*GENTLER,dw:.15*GENTLER},gummi:{dv:.20*GENTLER,dw:.27*GENTLER},mahogni:{dv:.13*GENTLER,dw:.14*GENTLER},ferry:{dv:.04*GENTLER,dw:.03*GENTLER},other:{dv:.13*GENTLER,dw:.13*GENTLER}};
+// kick() is the one place a gear change is felt. It is called in the step where
+// s.motor.engines[i].gear changes (ferry: the sign of s.motor.throttle), the
+// same change the clunk is heard on. `way` is 1 for a bite ahead, -1 astern,
+// and less the other way when it lets go.
+// It is harder the faster the engine idles.
+function kick(m,from,to,rpm,idle,share){
+ const way=(to||-.6*from)*clamp(rpm/idle,1,1.8)*share;
+ if(m.kick?.age===0)m.kick.way+=way;else m.kick={age:0,way};
+}
+function age(m,dt){if(m.kick&&(m.kick.age+=dt)>1.2)delete m.kick;}
+function jolt(m,c,out,dt){
+ const k=m.kick,t=k?k.age+dt/2:JOLT;if(t>=JOLT)return;
+ const size=KICKS[c.id]||KICKS.other,shape=k.way*PI/(2*JOLT)*Math.sin(PI*t/JOLT);
+ out.forward+=c.mass*size.dv*shape;out.pitch+=c.pitchInertia*size.dw*shape;
+}
 // Levers, gears and trim follow the hand at the wheel.
 function prepare(s,c,control,dt){
  const m=s.motor??=create(c.propulsion.positions.length),p=c.propulsion,ask=control?.motor||{};
@@ -56,6 +77,7 @@ function prepare(s,c,control,dt){
  m.aloft=m.bottom&&m.wetArea<.05?m.aloft+dt:0;
  const easy=(control?.difficulty??s.crewDifficulty)!=='hard',flying=m.aloft>.16&&Math.abs(m.shaft)>.4||Math.abs(s.pitch)>(c.bottom?.climb??.26)||Math.abs(s.heel)>.85;
  m.hand=move(m.hand,easy&&flying?.25:1,dt*(easy&&flying?5:.55));
+ age(m,dt);
  // In a hard turn he keeps her at a speed where she grips, and meets the
  // stern with the wheel before it slides away.
  const steer=clamp(Math.abs(control?.steer||0),0,1),vx=s.vx-(s.waterX||0),vy=s.vy-(s.waterY||0),cos=Math.cos(s.theta),sin=Math.sin(s.theta),way=vx*cos+vy*sin;
@@ -72,27 +94,38 @@ function prepare(s,c,control,dt){
   // Through neutral first, and into gear only when the revs have fallen.
   if(gear!==e.gear){
    e.shift=(e.shift||0)+dt;
-   if(e.gear&&e.shift>.15||!e.gear&&e.shift>.25){e.gear=e.gear?0:gear;e.shift=0;}
+   if(e.gear&&e.shift>.15||!e.gear&&e.shift>.25){const was=e.gear;e.gear=was?0:gear;e.shift=0;
+    if(!(s.tow&&!s.tow.started))kick(m,was,e.gear,e.rpm,p.idle,1/m.engines.length);}
   }else e.shift=0;
  });
  // On the trailer the engines are off and tilted up out of harm's way. They can
- // be let down and started anywhere, and starting them lets them down.
+ // be let down and tilted anywhere, and starting them leaves them as they are.
  m.off=!!(s.tow&&!s.tow.started);
- if(m.off){m.order=m.throttle=0;m.trim=move(m.trim,s.tow.tilted?p.trim.tilt*D:0,20*D*dt);for(const e of m.engines){e.order=e.gear=0;}return m;}
+ const push=Math.abs(ask.trim)>.02?clamp(ask.trim,-1,1):0;
+ if(m.off){
+  m.order=m.throttle=0;for(const e of m.engines){e.order=e.gear=0;}
+  // By hand they go where they are put; else where the trailer work left them.
+  if(push){m.trim=clamp(m.trim+push*(p.trim.hand[2]||20)*D*dt,p.trim.in*D,p.trim.tilt*D);m.kept=s.tow.tilted=push>0;}
+  else if(m.kept!==s.tow.tilted){delete m.kept;m.trim=move(m.trim,s.tow.tilted?p.trim.tilt*D:0,20*D*dt);}
+  return m;
+ }
+ delete m.kept;
  m.throttle=m.order;
  trim(m,p.trim,ask,way,steer,dt);
+ if(s.tow&&push)s.tow.tilted=m.trim>(p.trim.out+.5)*D;
  if(s.tow&&!s.tow.tilted&&m.trimAuto&&m.trim>p.trim.out*D)m.trim=move(m.trim,p.trim.out*D,20*D*dt);
  return m;
 }
 // The engines swing about a bracket on the transom: in towards it, or out and
 // up. The trim range is for planing. Beyond it they are tilted up for shallow
-// water, where they must not run hard, and power lowers them again.
+// water, and stay there until they are lowered. Only way on presses a powered
+// tilt back down.
 function trim(m,t,ask,way,steer,dt){
  const push=Math.abs(ask.trim)>.02?clamp(ask.trim,-1,1):0;
  m.trimAuto=ask.trimAuto!==false;
  // A tap moves them a little. Held, they soon run at full pace.
  m.trimHeld=push?m.trimHeld+dt:0;
- if(m.trimAuto&&!push){
+ if(m.trimAuto&&!push&&m.trim<=t.out*D+1e-3){
   const best=mix(t.start,t.best,smooth(8,17,way));
   m.trim=move(m.trim,(way>13?mix(best,t.turn,steer):best)*D,t.rate*(m.trim>t.out*D?1:.45)*D*dt);
  }else if(push){
@@ -101,7 +134,7 @@ function trim(m,t,ask,way,steer,dt){
   const past=m.trim>end+1e-6||m.trimStop>t.stop;
   m.trim=clamp(m.trim+push*mix(t.hand[0],past?t.hand[2]:t.hand[1],smooth(0,.35,m.trimHeld))*D*dt,t.in*D,past?t.tilt*D:end);
  }else m.trimStop=0;
- if(m.trim>t.out*D&&(Math.abs(m.order)>.3||way>6))m.trim=Math.max(t.out*D,m.trim-t.hand[2]*D*dt);
+ if(!t.manual&&m.trim>t.out*D&&way>6)m.trim=Math.max(t.out*D,m.trim-t.hand[2]*D*dt);
 }
 const hub=(p,at,t)=>{const b=p.trim.pivot,x=at.x-b.x,y=at.y-b.y,c=Math.cos(t),s=Math.sin(t);return {x:b.x+x*c+y*s,y:b.y+y*c-x*s,z:at.z};};
 // The lower units as steering blades, and as what touches the seabed first.
@@ -189,6 +222,7 @@ function forces(s,c,a,wind,P,env,dt){
  });
  m.thrust=thrust;m.wash=wash*.85;m.shaft=shaft;
  m.air=m.engines.every(e=>e.wet<.25)?Math.min(1,m.air+dt/.06):m.air<.01?0:m.air*Math.exp(-dt/.35);
+ jolt(m,c,out,dt);
  const f=wind.awx*a.fx+wind.awy*a.fy,r=wind.awx*a.rx+wind.awy*a.ry,q=.5*c.airDensity*Math.hypot(f,r),k=c.windage;
  out.add(k.point,q*k.front*f,q*k.side*r,0);
  return out;
@@ -292,7 +326,9 @@ function hull(s,c,a,env,dt,hydro){
  // to climb it. The water also leaves the transom, which costs its pressure.
  // A bow wave takes a moment to build and to fall away. Where it is strong, as
  // under a light boat heavy aft, it is followed with that lag, from none.
- const wave=hump(fn,k.humpTo)*Math.sign(speed);m.bowWave=k.bowLag?(m.bowWave||0)+(wave-(m.bowWave||0))*(1-Math.exp(-dt/k.bowLag)):wave;
+ // A boat that squats in it has no such wave astern: there it stood her on her
+ // bow, lifted the propeller clear and let the engine race, over and over.
+ const wave=hump(fn,k.humpTo)*(k.squat?speed>0?1:0:Math.sign(speed));m.bowWave=k.bowLag?(m.bowWave||0)+(wave-(m.bowWave||0))*(1-Math.exp(-dt/k.bowLag)):wave;
  const bow=m.bowWave*k.hump*Math.cos(s.heel)**2,trimStiffness=rho*c.gravity*k.waterBeam*c.referenceWaterline**3/12*.62;
  // It fades as the bow comes clear and less of her rests on that wave.
  out.pitch+=trimStiffness*bow*Math.min(1,wettedArea/data.area)**(k.bowFade??3);
@@ -342,5 +378,5 @@ const race=s=>s.motor?.wash||0;
 // a little over the other, and at idle each hunts by itself. The thrust is
 // worked out without it, so it never pulls her off her course.
 const counter=(rpm,limit,time,i=0)=>rpm*(1+(i?-.0034:.0034)+(1-smooth(.12,.35,rpm/limit))*(.009*Math.sin(time*(2.1+i*.43)+i)+.006*Math.sin(time*(5.3+i*.7)))+.0012*Math.sin(time*(.31+i*.17)+i*2));
-root.SailingPowerboat={counter,dipped,create,prepare,setTrim:trim,accumulator,hub,travel,blades,lifted,forces,hull,propeller,race,hump,strips,leverFor};
+root.SailingPowerboat={kick,age,jolt,KICKS,counter,dipped,create,prepare,setTrim:trim,accumulator,hub,travel,blades,lifted,forces,hull,propeller,race,hump,strips,leverFor};
 });
