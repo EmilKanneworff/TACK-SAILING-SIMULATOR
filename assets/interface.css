@@ -707,7 +707,13 @@ body.clear-view #hud .course-card{display:none}
 #launchPanel .launch-more>div button{justify-content:space-between;min-height:32px}
 #launchPanel.aboard .launch-more>div{top:calc(100% + 6px);bottom:auto;left:auto;right:0}
 #launchPanel .launch-foot [data-do=park]:is(.far,:disabled){display:none}
-#launchPanel .launch-gear .gear-dial.far:not(.launch-act){visibility:hidden}
+#launchPanel .launch-gear .gear-dial.far[data-gear=hitch]{visibility:hidden}
+/* One row, as wide as what is in it. The winch is always there, dim when it cannot turn. */
+#launchPanel .launch-gear .dial-row{display:flex;gap:4px}
+#launchPanel:not(.aboard) .launch-gear .gear-dial{flex:1 1 0}
+#launchPanel .launch-gear :is([data-gear=in],[data-gear=out]){touch-action:none}
+@media(min-width:761px) and (min-height:481px){#launchPanel:not(.aboard) .launch-gear{width:min(470px,44vw)}#launchPanel:not(.aboard) .launch-gear .dial-name{white-space:nowrap}#launchPanel:not(.aboard) .launch-gear .gear-dial{flex:1 0 auto}}
+#launchPanel .launch-more>div em{margin-left:auto;font-style:normal;color:var(--muted)}
 .intro-launch{margin-top:10px}
 @media(max-width:760px){#launchPanel{width:calc(100vw - 16px);bottom:calc(8px + env(safe-area-inset-bottom));padding:8px 9px 12px}.launch-row{flex-wrap:wrap;gap:8px}.launch-plan{width:64px;height:88px}.launch-dash{width:58px;gap:4px}.launch-depth{width:44px}.launch-now{min-width:140px}
 .launch-gear{width:100%;grid-template-columns:repeat(4,1fr)}.launch-gear button{flex-direction:column;justify-content:center;gap:0;min-height:36px;padding:2px}.launch-gear em{margin:0}.launch-gear [data-gear=brake]{grid-column:auto}#launchPanel :is(.launch-gear,.launch-foot,.launch-now) kbd{display:none}.launch-foot button{min-height:30px;flex:1;justify-content:center}
