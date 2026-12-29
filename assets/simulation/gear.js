@@ -962,7 +962,8 @@ function load(s,c,a,env,dt,other){
    e.under=J.dipped(depth,p.diameter/2);e.exhaust=J.dipped(depth+P.bodyOffset(s,p.position).up-P.bodyOffset(s,EXHAUST[c.id]).up,.06);
    e.shown=J.counter(e.rpm*(1+.06*(1-e.under)*smooth(.1,.4,Math.abs(e.shaft))),p.maxRpm*1.06,s.time);
   }
-  e.thrust=screw.thrust*wet;e.wash=screw.wash*p.race*wet;
+  const k=J?.pullOf(c)??1;
+  e.thrust=screw.thrust*k*wet;e.wash=(k===1?screw.wash:screw.thrust>0?.72*(Math.sqrt(Math.max(0,u)**2+2*screw.thrust*k/(c.waterDensity*Math.PI*p.diameter**2/4))-Math.max(0,u)):0)*p.race*wet;
   const still=1-smooth(.05,.3,Math.abs(e.shaft));
   // The tunnel sucks less the faster the water runs past it, and nothing in air.
   const b=p.bow,push=(e.bow||0)*b.thrust;
