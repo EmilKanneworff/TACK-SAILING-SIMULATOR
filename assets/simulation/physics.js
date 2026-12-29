@@ -2759,7 +2759,9 @@ function updateHelm(s,controls,inputEnv,dt){
  }
  // A ship's wheel stays the wheel. Going astern, wheel to starboard still lays
  // the rudder to starboard and pulls the stern that way, as when a car reverses.
- if(c.propulsion)s.helmFlowSign=1;
+ // That goes for a sailing yacht with a wheel too; a tiller boat keeps the
+ // bow turning the way the key points.
+ if(c.propulsion||c.wheel)s.helmFlowSign=1;
  const steer=clamp(controls.steer||0,-1,1),sign=Math.sign(steer),previousSign=Math.sign(s.steerIntent||0),digital=controls.steerDigital!==false;
  s.helmHoldSeconds=sign&&sign===previousSign?(s.helmHoldSeconds||0)+dt:sign?dt:0;s.steerIntent=steer;
  const sensitivity=clamp(env.controlSensitivity??1,.35,1.8),rate=clamp(env.controlRate??1,.35,2);
