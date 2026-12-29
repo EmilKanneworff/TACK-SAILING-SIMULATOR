@@ -185,6 +185,12 @@ body:not(.dock-slim) #dockToggle .dock-narrow,body:is(.dock-slim,.dock-away) #do
 .slim-anchor[data-on] kbd{color:inherit;border-color:currentColor}
 @media(pointer:coarse){.slim-anchor kbd{display:none}.slim-anchor{min-height:44px}}
 @media(pointer:coarse) and (max-width:1000px){.slim-dock{flex-wrap:wrap;justify-content:center;width:max-content}}
+/* In a very narrow window a second row of dials takes the room of the menu
+   rail. The anchor stays, and Details, which the wind's figures also open, goes. */
+@media(pointer:fine) and (max-width:360px){
+ body:not(.dial-menu-open) .gear-dial[data-dial=details]{display:none}
+ body:not(.dial-menu-open) .gear-dials .dial-row{grid-auto-flow:column;grid-template-columns:none;grid-auto-columns:minmax(0,1fr)}
+}
 /* A phone under sail keeps its dials behind Mere. The anchor stands beside it,
    and the little compass gives up its room; the wind's figures stay. */
 .dock-anchor{display:none}

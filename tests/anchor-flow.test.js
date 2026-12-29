@@ -70,6 +70,8 @@ async function change(page, boat) {
   await page.waitForFunction(b => SAILING_GAME.state.boatId === b, boat);
   await page.evaluate(() => {
     const { state, env } = SAILING_GAME, P = SailPhysics;
+    // A skiff left to herself can blow over before the keys are pressed.
+    env.speed = 0;
     // The ferry begins made fast at the quay, where she cannot anchor.
     if (state.motor?.moored) Object.assign(state.motor, { moored: null, moorOrder: false, ramp: 0, rampOrder: 0 });
     let y = -140; while (y < 0 && -SailingWorld.heightAt(133, y) > 7) y++;
