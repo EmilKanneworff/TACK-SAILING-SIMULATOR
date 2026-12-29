@@ -349,6 +349,13 @@ function hull(s,c,a,env,dt,hydro){
   const pull=k.suck*Math.max(0,m.thrust||0)*smooth(.55,.8,revs)*hump(fn,k.suckTo??k.humpTo)*(1-smooth(13*D,20*D,s.pitch))*(1-smooth(.15,.45,Math.abs(s.heel)));
   out.add({x:data[0].x,y:0,z:0},0,0,-pull);out.add(hydro.cg,0,0,pull);
  }
+ // Backing, a propeller throws its wash forward under the stern, where it runs
+ // fast and the pressure drops: the stern digs in although the thrust, below the
+ // centre of weight, would lift it. How hard is judged, not measured.
+ if(k.dig&&m.thrust<0){
+  const pull=-k.dig*m.thrust;
+  out.add({x:data[0].x,y:0,z:0},0,0,-pull);out.add(hydro.cg,0,0,pull);
+ }
  const waves=weight*(k.slowWaves*smooth(.12,.34,fn)+k.waves*smooth(.30,.50,fn))*(1-smooth(.75,k.wavesPast,fn));
  const base=k.centre;
  // Run too flat, she pushes her bow through the water instead of over it.

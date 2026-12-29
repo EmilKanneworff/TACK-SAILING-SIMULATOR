@@ -147,7 +147,7 @@ function rib(load){
    positions:[{x:-4.88,y:-.72,z:-.38},{x:-4.88,y:-.72,z:.38}]},
   // Share of the ideal wedge entry, drag of the bottom with wet chines, skin
   // friction with spray, and the wave she makes below planing speed.
-  bottom:{transom:.42,entry:.80,rail:.12,chineWet:.62,skin:1.13,hump:.11,suck:full?.88:1.75,suckTo:1,slowWaves:.024,waves:.034,wavesPast:1.65,pitchDamping:3,rollDamping:4,slamLimit:2,flat:.2,
+  bottom:{transom:.42,entry:.80,rail:.12,chineWet:.62,skin:1.13,hump:.11,suck:full?.88:1.75,dig:1,suckTo:1,slowWaves:.024,waves:.034,wavesPast:1.65,pitchDamping:3,rollDamping:4,slamLimit:2,flat:.2,
    // In a turn: grip of the spray rails and the tubes, how far she leans in and
    // lifts her bow, and the slide in degrees where a skipper eases the wheel.
    strake:.45,tubeGrip:.45,tubeRide:.8,turnTrim:.9,turnDrag:.3,turnRoll:.7,turnLimit:.8,turnWet:.2,turnTime:.5,turnHold:.1,yawHold:750,plough:.009,slipFrom:6,slipTo:10,
@@ -229,7 +229,7 @@ function mahogni(){
    // in the water behind them, so they gurgle well before they go under.
    exhaust:{x:-4.18,y:.225,r:.28},
    positions:[{x:-3.28,y:-.48,z:-.46},{x:-3.28,y:-.48,z:.46}]},
-  bottom:{transom:.42,entry:.55,rail:.08,chineWet:.62,skin:1.36,hump:.16,suck:1.28,suckTo:1,slowWaves:.026,waves:.040,wavesPast:1.65,pitchDamping:3,rollDamping:4,slamLimit:2,flat:.2,
+  bottom:{transom:.42,entry:.55,rail:.08,chineWet:.62,skin:1.36,hump:.16,suck:1.28,suckTo:1,dig:1,slowWaves:.026,waves:.040,wavesPast:1.65,pitchDamping:3,rollDamping:4,slamLimit:2,flat:.2,
    strake:.30,tubeGrip:0,tubeRide:0,turnTrim:.6,turnDrag:.35,turnRoll:.55,turnLimit:.8,turnWet:.2,turnTime:.5,turnHold:.1,yawHold:900,plough:.012,slipFrom:6,slipTo:11,
    centre:{x:-1.2,y:-.2,z:0},waterBeam:2.0,runOut:1.1,fullTo:1.6},
   windage:{front:2.6,side:6.2,point:{x:.2,y:.62,z:0}},
