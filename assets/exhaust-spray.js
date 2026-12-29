@@ -168,7 +168,7 @@
       const power=clamp((rpm-900)/3500,0,1);
       f.stream('tell'+i,45+55*power,{x:at.x,y:at.y,z:at.z},{thread:true,port:e.side?-e.side*.55:-.5,aft:.8+.8*power,up:-.3,spread:.2,life:.55,size:.022,grow:.03,alpha:.65});
       const idle=1-clamp((rpm-1100)/1200,0,1);
-      if(idle>0)f.stream('smoke'+i,15*idle,{x:at.x-leg-.45,y:-.1,z:e.steer.parent.position.z},{aft:.6,up:.05,spread:.3,life:1.6,size:.09,grow:.45,alpha:.2,shade:.58,gravity:0});
+      if(idle>0&&!(scene.model.id==='gummi'&&Math.hypot(s.vx,s.vy)<1.5))f.stream('smoke'+i,15*idle,{x:at.x-leg-.45,y:-.1,z:e.steer.parent.position.z},{aft:.6,up:.05,spread:.3,life:1.6,size:.09,grow:.45,alpha:.2,shade:.58,gravity:0});
     }
   }
   global.TackExhaust={cloud:cloudOf,tick,sail,inboard,jetski,outboard};
