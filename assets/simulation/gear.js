@@ -116,7 +116,7 @@ const DIESEL={wake:.08,idle:.28,spoolSeconds:2.2,reverseSeconds:1.3,clutchSecond
 // The Racer is too shallow forward for a tunnel. Hers is small and folds down
 // below the hull while the engine runs, and leaves no drag when she sails.
 const ENGINE={
- yacht:{...DIESEL,revs:19.6,diameter:.46,kt0:.300,kt1:.360,astern:.45,idleDrag:7,sternDrag:110,walkAstern:.045,walkAhead:.008,position:{x:-2.3,y:-1.02,z:0},maxRpm:3000,
+ yacht:{...DIESEL,revs:19.6,diameter:.46,kt0:.300,kt1:.360,astern:.45,idleDrag:7,sternDrag:110,walkAstern:.045,walkAhead:.008,position:{x:-2.3,y:-1.02,z:0},maxRpm:3000,rudderRace:1.6,
   bow:{thrust:880,diameter:.185,position:{x:4.7,y:-.30,z:0}}},
  dinghy:{...DIESEL,revs:20,diameter:.38,kt0:.225,kt1:.300,astern:.45,spoolSeconds:1.6,idleDrag:3,sternDrag:80,walkAstern:.035,walkAhead:.006,position:{x:-1.75,y:-.80,z:0},maxRpm:3200,
   bow:{thrust:390,diameter:.14,folds:true,position:{x:3.35,y:-.42,z:0}}}
@@ -978,7 +978,11 @@ function load(s,c,a,env,dt,other){
  }
  return out;
 }
-const race=s=>s.gear?.engine?.wash||0;
+// How much of the race the rudder meets. The panel and the foam keep the wash
+// itself, so this is the blade's share alone. The cruiser's deep spade stands
+// in the whole jet: about half its speed reaches the blade, so a short burst
+// with the wheel over throws her stern before she gathers way.
+const race=s=>(s.gear?.engine?.wash||0)*(ENGINE[s.boatId]?.rudderRace??1);
 
 // ---- Reading --------------------------------------------------------------
 function anchorLine(s,c,a){
