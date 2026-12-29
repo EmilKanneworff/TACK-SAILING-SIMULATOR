@@ -9,7 +9,8 @@ const TAU=Math.PI*2,clamp=(x,a,b)=>Math.max(a,Math.min(b,x)),smooth=(a,b,x)=>{co
 // second, so nothing faster than 23 a second is asked for.
 const LOOK={
  gummi:{shift:.0045,roll:.017,kick:.13,order:1,idle:900,fast:3200},
- rib:{shift:.0028,roll:.009,kick:.095,order:1,idle:650,fast:3000},
+ // Her own shake is 15 % less than the rest: the owner liked it so (29 Dec).
+ rib:{shift:.0028*.85,roll:.009*.85,kick:.095,order:1,idle:650,fast:3000},
  jetski:{shift:.0012,roll:.009,kick:0,order:.8,idle:1600,fast:4500},
  mahogni:{shift:.0012,roll:.0032,kick:.012,order:.5,idle:650,fast:2500,lumpy:.6},
  speedboat:{shift:.0024,roll:.007,kick:.085,order:1,idle:650,fast:3000},
