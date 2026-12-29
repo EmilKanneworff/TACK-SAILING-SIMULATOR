@@ -435,7 +435,7 @@ test('the speed log damps short spikes, follows sustained changes and resets wit
   expect(await displayedKnots()).toBeGreaterThanOrEqual(8.9);
 
   await page.evaluate(()=>window.waterSpeedSample=0);
-  await page.keyboard.press('KeyR');
+  await page.evaluate(() => document.querySelector('#restartButton').click());
   await expect(speed).toHaveText('0,0');
 });
 
