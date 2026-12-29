@@ -73,8 +73,12 @@ test('all five boats start underway in deep water with manual steering and trim'
   await page.goto(process.env.TACK_URL||pathToFileURL(path.resolve('index.html')).href);
   await (await introOption(page,'#introBoat')).selectOption('yacht');
   await (await introOption(page,'#introDifficulty')).selectOption('hard');
+  await expect(page.locator('#startButton')).toBeEnabled();
   await page.clock.pauseAt(await page.evaluate(()=>Date.now()+1000));
-  await page.click('#startButton');
+  await page.click('#startButton',{force:true});
+  // One frame puts the loading screen up, and the test ends it.
+  const loaded=async()=>{await page.clock.runFor(50);await page.evaluate(()=>TackLoader.done());};
+  await loaded();
 
   const read=()=>page.evaluate(()=>{
     const {state,env,paused}=SAILING_GAME,P=SailPhysics,model=SailingBoats.get(state),axes=P.axes(state.theta);
@@ -89,6 +93,7 @@ test('all five boats start underway in deep water with manual steering and trim'
     if(id!=='yacht'){
       await page.click('#boatMenuButton');
       await page.locator('[data-boat="'+id+'"]').click();
+      await loaded();
     }
     const start=await read();
     expect(start).toMatchObject({boat:id,ground:false,capsized:false,paused:false});
@@ -116,12 +121,15 @@ test('solo race trim builds forward drive from rest during the countdown',async(
   await page.clock.install();
   await page.goto(process.env.TACK_URL||pathToFileURL(path.resolve('index.html')).href);
   await (await introOption(page,'#introBoat')).selectOption('yacht');
+  await expect(page.locator('#introCourse')).toBeEnabled();
   await page.clock.pauseAt(await page.evaluate(()=>Date.now()+1500));
   // Gusts depend on place, and so do waves: two seconds from rest they shift her
   // by .05 m/s either way, by where the crests stand. Keep the limit about the
   // boat, not where the course lies.
   await page.evaluate(()=>{Object.assign(SAILING_GAME.env,{gusts:0,waveHeight:0});});
-  await page.click('#introCourse');
+  await page.click('#introCourse',{force:true});
+  // One frame puts the loading screen up, and the test ends it.
+  await page.clock.runFor(50);await page.evaluate(()=>TackLoader.done());
   const read=()=>page.evaluate(()=>{
     const {state,course}=SAILING_GAME;
     const {fx,fy}=SailPhysics.axes(state.theta);
@@ -258,7 +266,7 @@ test('the sailing toolbar keeps the helm active while the sheet or reef control 
   await page.clock.install();
   await page.goto(process.env.TACK_URL||pathToFileURL(path.resolve('index.html')).href);
   await page.selectOption('#introDifficulty','hard');
-  await page.click('#startButton');
+  await page.click('#startButton');await page.waitForFunction(()=>SAILING_GAME.state.time>0);
   await page.clock.pauseAt(await page.evaluate(()=>Date.now()+1500));
   const initialHeading=await page.evaluate(()=>{
     const {state,env}=SAILING_GAME,P=SailPhysics,theta=54*P.DEG;
@@ -415,7 +423,7 @@ test('dragging the map during a race keeps its anchor and view',async({page})=>{
 });
 test('typing clears a held helm command and leaves digits in the input',async({page})=>{await page.goto(pathToFileURL(path.resolve('index.html')).href);await page.waitForFunction(()=>!!window.SAILING_GAME);await page.click('#startButton');await page.keyboard.down('ArrowLeft');await page.waitForTimeout(900);expect(await page.evaluate(()=>SAILING_GAME.state.steerIntent)).toBeLessThan(-.3);await page.evaluate(()=>{let i=document.createElement('input');i.id='testName';i.type='text';document.body.appendChild(i);i.focus()});await page.waitForTimeout(100);const left=await page.evaluate(()=>SAILING_GAME.state.steerIntent);await page.keyboard.type('123');await page.waitForTimeout(300);expect(await page.locator('#testName').inputValue()).toBe('123');expect(Math.abs(await page.evaluate(()=>SAILING_GAME.state.steerIntent)-left)).toBeLessThan(.12);await page.keyboard.up('ArrowLeft')});
 test('slack sheet is taken in faster on all models without invalidating physics self tests',async({page})=>{await page.goto(pathToFileURL(path.resolve('index.html')).href);await page.waitForFunction(()=>!!window.SAILING_GAME);const result=await page.evaluate(()=>{const out=[];for(const boatId of ['laser','dinghy','yacht','ac75','ac72']){const env={...SAILING_GAME.env,boatId},slow=SailPhysics.createState({},env),fast=SailPhysics.createState({},env);for(const s of [slow,fast]){s.sheet=0;s.boom=.15;s.boomRate=0}for(let i=0;i<15;i++){SailPhysics.step(slow,{trim:1,crewPose:2},env,1/60);SailPhysics.step(fast,{trim:1,trimFast:true,crewPose:2},env,1/60)}out.push({boatId,slow:slow.sheet,fast:fast.sheet,finite:Number.isFinite(fast.heel)&&Number.isFinite(fast.boom)});}return {out,failed:SAILING_GAME.selfTests().filter(x=>!x.pass)};});expect(result.failed).toEqual([]);for(const r of result.out){expect(r.fast).toBeGreaterThan(r.slow);expect(r.finite).toBe(true)}});
-test('up arrow takes in a loose sheet in the running browser',async({page})=>{await page.goto(pathToFileURL(path.resolve('index.html')).href);await page.waitForFunction(()=>!!window.SAILING_GAME);await page.click('#startButton');await page.evaluate(()=>{SAILING_GAME.state.sheet=0;SAILING_GAME.state.boom=.15;SAILING_GAME.state.boomRate=0});await page.keyboard.down('ArrowUp');await page.waitForTimeout(500);await page.keyboard.up('ArrowUp');const s=await page.evaluate(()=>({sheet:SAILING_GAME.state.sheet,time:SAILING_GAME.state.time}));expect(s.sheet).toBeGreaterThan(.2)});
+test('up arrow takes in a loose sheet in the running browser',async({page})=>{await page.goto(pathToFileURL(path.resolve('index.html')).href);await page.waitForFunction(()=>!!window.SAILING_GAME);await page.click('#startButton');await page.waitForFunction(()=>SAILING_GAME.state.time>0);await page.evaluate(()=>{SAILING_GAME.state.sheet=0;SAILING_GAME.state.boom=.15;SAILING_GAME.state.boomRate=0});await page.keyboard.down('ArrowUp');await page.waitForTimeout(500);await page.keyboard.up('ArrowUp');const s=await page.evaluate(()=>({sheet:SAILING_GAME.state.sheet,time:SAILING_GAME.state.time}));expect(s.sheet).toBeGreaterThan(.2)});
 test('five pictured cards select their actual boat',async({page})=>{await page.goto(pathToFileURL(path.resolve('index.html')).href);await page.waitForFunction(()=>!!window.SAILING_GAME);await page.click('#startButton');for(const boat of ['laser','dinghy','yacht','ac75','ac72']){await page.click('#boatMenuButton');const card=page.locator(`[data-boat="${boat}"]`);expect(await card.locator('img').evaluate(i=>i.complete&&i.naturalWidth>0)).toBe(true);await card.click();await expect(page.locator('#boatPicker')).toBeHidden();expect(await page.evaluate(()=>SAILING_GAME.state.boatId)).toBe(boat);await page.click('#boatMenuButton');await expect(card).toHaveAttribute('aria-pressed','true');await page.keyboard.press('Escape')} });
 test('boat and crew visuals follow the current simulated pose on every boat',async({page})=>{
   const errors=[];
