@@ -4,7 +4,7 @@ const assert = require('node:assert/strict');
 const { test } = require('node:test');
 const sim = require('../assets/simulation/node').createSimulation();
 
-// Mahogni V8 has the size and power of the big Italian runabouts of the 1960s
+// Mahogni V12 has the size and power of the big Italian runabouts of the 1960s
 // and 70s: 8.45 m, 2.8 tonnes and twin 220 hp V8 engines on shafts. Listings of
 // such boats give 40 knots, a cruise of 32 and a draught of .60 to .63 m. Those
 // are held to within 5 per cent. How she rises and turns is judged from film.

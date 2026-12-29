@@ -28,7 +28,7 @@
         const kind=item&&this.kinds.find(k=>k.dial===item.id);
         return kind?{...item,name:kind.name,icon:kind.icon||item.icon,card:null,group:null,menu:true,press:()=>this.toggle(kind)}:item;});
       items.kind=c=>{if(!this.kind)return own.kind.call(items,c);this.read(c);return 'menu'+this.kind.id+[...this.now.keys()];};
-      items.list=c=>this.kind?[...this.items(),this.kind.more?.(c),{id:'shut',name:'Luk',key:this.kind.letter,menu:true,press:()=>this.close(),read:()=>({})}].filter(Boolean):own.list.call(items,c);
+      items.list=c=>this.kind?[...this.items(),this.kind.more?.(c),items.anchor(),{id:'shut',name:'Luk',key:this.kind.letter,menu:true,press:()=>this.close(),read:()=>({})}].filter(Boolean):own.list.call(items,c);
       items.note=kind=>kind.startsWith('menu')?[this.note]:own.note.call(items,kind);
       addEventListener('keydown',event=>this.key(event),true);
       // A dial and its part in the picture light up together.
