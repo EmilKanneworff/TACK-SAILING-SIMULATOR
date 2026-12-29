@@ -174,6 +174,41 @@ test('by the trailer 5 is the line, but with Havn open it is the anchor', async 
   expect(errors).toEqual([]);
 });
 
+test.describe('on a phone with the whole bar', () => {
+  test.use({ viewport: { width: 390, height: 800 }, hasTouch: true, isMobile: true });
+  test('a boat under sail has the anchor beside Mere, for a finger', async ({ page }) => {
+    test.setTimeout(400000);
+    const errors = []; page.on('pageerror', e => errors.push(e.message));
+    await sail(page, 'laser', '');
+    const button = page.locator('.dock-anchor'), more = page.locator('#dockMore');
+    for (const boat of ['laser', 'yacht', 'ac75']) {
+      await change(page, boat); await stow(page);
+      for (const size of [{ width: 390, height: 800 }, { width: 844, height: 390 }]) {
+        await page.setViewportSize(size); await page.clock.runFor(400);
+        const where = boat + ' ' + size.width;
+        await expect(button, where).toBeVisible();
+        const box = await button.boundingBox(), next = await more.boundingBox();
+        expect(box.width, where).toBeGreaterThanOrEqual(44); expect(box.height, where).toBeGreaterThanOrEqual(44);
+        expect(box.x, where).toBeGreaterThanOrEqual(0); expect(box.x + box.width, where).toBeLessThanOrEqual(next.x);
+        // Nothing of the readings lies under it.
+        for (const id of ['#speed', '#compactWindSpeed', '#compactHeading']) {
+          const b = await page.locator(id).boundingBox();
+          expect(b.x + b.width <= box.x || b.x >= box.x + box.width || b.y + b.height <= box.y || b.y >= box.y + box.height, where + ' ' + id).toBe(true);
+        }
+      }
+      await page.setViewportSize({ width: 390, height: 800 }); await page.clock.runFor(400);
+      await button.tap(); await page.clock.runFor(300);
+      expect(await ordered(page), boat).toBe(true);
+      await page.locator('#gearFold .gear-close').tap(); await stow(page);
+      // With Mere open the dial is there, and the button beside it is away.
+      await more.tap(); await page.clock.runFor(200);
+      await expect(page.locator('#gearDials [data-dial=anchor]'), boat).toBeVisible(); await expect(button, boat).toBeHidden();
+      await more.tap(); await page.clock.runFor(200);
+    }
+    expect(errors).toEqual([]);
+  });
+});
+
 test.describe('on a phone', () => {
   test.use({ viewport: { width: 390, height: 800 }, hasTouch: true, isMobile: true });
   test('the strip and its button are within reach of a finger', async ({ page }) => {

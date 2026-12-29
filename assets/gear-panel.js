@@ -246,7 +246,7 @@
         this.boat=c.model.id;this.pending={};this.reasons={};this.reasonsAt=-1;this.light(null);
         c.gear=new Set(global.SailingGear?.list(c.model.id)||[]);this.readReasons(c,true);this.layout?.build();this.fillHelp(c);
       }
-      this.readReasons(c);this.settle(c);this.slimBar(c);
+      this.readReasons(c);this.settle(c);this.anchorButtons(c);
       if(global.TackAnchor)(this.anchorWatch??=new global.TackAnchor.Watch((text,seconds)=>this.say(text,seconds))).update(c.g.anchor,c.model.id,c.gear.has('engine')||c.model.kind==='motor');
       if(global.TackKnocks)(this.knocks??=new global.TackKnocks.Teller((text,seconds)=>this.say(text,seconds))).update(c.s,c.env);
       for(const parts of this.views.values())this.draw(parts,c);
@@ -255,16 +255,23 @@
         if(!this.api.ready())return;global.TackAnchor.press(this.context(),this);this.api.wake();this.update();this.api.focusSea();
       })).update(c.g.anchor,c.command);else if(this.strip){this.strip.remove();this.strip=null;}
     }
-    // The narrow bar has nothing else to press, but the anchor is always at hand.
-    slimBar(c){
-      const root=document.getElementById('slimDock');if(!root)return;
-      if(!this.slimAnchor){
-        const b=this.slimAnchor=make('button',{type:'button',class:'slim-anchor','aria-haspopup':'dialog',html:svg('anchor')+'<b></b><kbd aria-hidden="true">R</kbd>'});
-        b.onclick=event=>{this.press(this.tool('anchor'),b);if(event.detail)this.api.focusSea();};root.append(b);
+    // The anchor is always at hand, also where the dials are put away: on the
+    // narrow dock, and on a phone's whole dock under sail, beside Mere.
+    anchorButtons(c){
+      if(!this.spare){
+        const places=[document.getElementById('slimDock'),document.querySelector('#sailingDock .dock-navigation')];if(!places[0]||!places[1])return;
+        this.spare=places.map((place,i)=>{
+          const b=make('button',{type:'button',class:i?'dock-anchor':'slim-anchor','aria-haspopup':'dialog',html:svg('anchor')+'<b></b><kbd aria-hidden="true">R</kbd>'});
+          b.onclick=event=>{this.press(this.tool('anchor'),b);if(event.detail)this.api.focusSea();};
+          if(i)place.insertBefore(b,document.getElementById('dockMore'));else place.append(b);return b;
+        });
       }
-      const b=this.slimAnchor,has=c.gear.has('anchor');if(b.hidden===has)b.hidden=!has;
-      if(!has)return;
-      const out=c.g.anchor.phase!=='stowed';this.api.setText(b.querySelector('b'),out?'Anker '+Math.round(c.g.anchor.rode||0)+' m':'Anker');b.toggleAttribute('data-on',out);
+      const has=c.gear.has('anchor'),out=has&&c.g.anchor.phase!=='stowed',word=out?Math.round(c.g.anchor.rode||0)+' m':'Anker';
+      for(const b of this.spare){
+        if(b.hidden===has)b.hidden=!has;
+        if(!has)continue;
+        this.api.setText(b.querySelector('b'),b.className==='slim-anchor'&&out?'Anker '+word:word);b.toggleAttribute('data-on',out);b.setAttribute('aria-label','Anker'+(out?': '+word+' line':''));
+      }
     }
     // Orders the crew refuses or gives up are taken back.
     fillHelp(c){

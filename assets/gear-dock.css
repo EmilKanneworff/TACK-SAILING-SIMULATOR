@@ -185,6 +185,18 @@ body:not(.dock-slim) #dockToggle .dock-narrow,body:is(.dock-slim,.dock-away) #do
 .slim-anchor[data-on] kbd{color:inherit;border-color:currentColor}
 @media(pointer:coarse){.slim-anchor kbd{display:none}.slim-anchor{min-height:44px}}
 @media(pointer:coarse) and (max-width:1000px){.slim-dock{flex-wrap:wrap;justify-content:center;width:max-content}}
+/* A phone under sail keeps its dials behind Mere. The anchor stands beside it,
+   and the little compass gives up its room; the wind's figures stay. */
+.dock-anchor{display:none}
+@media(pointer:coarse) and (max-width:1000px){
+ body:not(.dock-open):not(.lever-mode) #sailingDock .dock-anchor:not([hidden]){display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;position:absolute;right:68px;top:0;width:52px;min-height:44px;padding:0;border:1px solid #52717a;border-radius:10px;background:none;color:#f4f7f3;font-size:11px;line-height:1.1;touch-action:manipulation}
+ body:not(.dock-open):not(.lever-mode) #sailingDock .dock-navigation:has(.dock-anchor:not([hidden])){padding-right:126px}
+ body:not(.dock-open):not(.lever-mode) #sailingDock .dock-navigation:has(.dock-anchor:not([hidden])) .wind-compass{display:none}
+ .dock-anchor svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round}
+ .dock-anchor b{font-weight:600}
+ .dock-anchor kbd{display:none}
+ #sailingDock .dock-anchor[data-on]{background:#92eddb;border-color:#92eddb;color:#092833}
+}
 /* The anchor: what it is doing now, and a side view of it. */
 .anchor-controls{width:min(330px,calc(100vw - 40px))}
 .gear-controls .anchor-now{display:flex;align-items:center;gap:7px;min-height:18px;color:var(--cream);font-size:13px;font-weight:600}
