@@ -127,19 +127,18 @@ function prepare(s,c,control,dt){
 }
 // Extra axial speed the propeller race gives the rudder behind it.
 function race(s){return s.motor?.wash||0;}
+// Thrust and race with her own standard: the same propeller, pushing harder.
+function stronger(p,c,{thrust,wash},u){
+ const k=root.SailingPowerboat?.boostOf(c)??1;if(k===1)return [thrust,wash];
+ const T=thrust*k,area=Math.PI*p.diameter**2/4;
+ return [T,T>0?.72*(Math.sqrt(Math.max(0,u)**2+2*T/(c.waterDensity*area))-Math.max(0,u)):0];
+}
 // Open-water thrust, linear in the advance ratio, and the race behind it.
 function propeller(p,rho,shaft,u){
  const n=shaft*p.revs,D=p.diameter,area=Math.PI*D*D/4,way=Math.sign(n)||1;
  const kt=n?clamp(p.kt0-p.kt1*way*u*(1-p.wake)/(Math.abs(n)*D),-.15,p.kt0*1.15):0;
  const thrust=way*rho*n*n*D**4*kt*(n<0?p.astern:1);
  return {n,thrust,wash:thrust>0?.72*(Math.sqrt(Math.max(0,u)**2+2*thrust/(rho*area))-Math.max(0,u)):0};
-}
-// Thrust and race with the player's pull setting: the same propeller, pushing
-// that much harder.
-function stronger(p,c,{thrust,wash},u){
- const k=root.SailingPowerboat?.pullOf(c)??1;if(k===1)return [thrust,wash];
- const T=thrust*k,area=Math.PI*p.diameter**2/4;
- return [T,T>0?.72*(Math.sqrt(Math.max(0,u)**2+2*T/(c.waterDensity*area))-Math.max(0,u)):0];
 }
 function forces(s,c,a,wind,P,env,dt){
  const m=s.motor,p=c.propulsion,out={forward:0,side:0,vertical:0,roll:0,pitch:0,yaw:0};
@@ -148,7 +147,8 @@ function forces(s,c,a,wind,P,env,dt){
  const u=(s.vx-(s.waterX||0))*a.fx+(s.vy-(s.waterY||0))*a.fy;
  // The part of the disc a sea lifts clear of the water gives nothing.
  m.under=root.SailingPowerboat?root.SailingPowerboat.dipped(P.waterContact(s,p.position,env).depth,p.diameter/2):1;
- const screw=propeller(p,c.waterDensity,m.shaft,u),n=screw.n,[full,race]=stronger(p,c,screw,u),thrust=full*m.under,wash=race*m.under;
+ // With the player's power setting the screw turns as much faster as that engine would swing it.
+ const screw=propeller(p,c.waterDensity,m.shaft*(root.SailingPowerboat?.revsOf(c)??1),u),n=screw.n,[full,race]=stronger(p,c,screw,u),thrust=full*m.under,wash=race*m.under;
  m.thrust=thrust;m.wash=wash;
  // A propeller that stands still is a brake, and the square stern digs in
  // when she goes astern.
