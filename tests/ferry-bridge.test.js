@@ -60,7 +60,7 @@ test('power ahead at the quay only says what to do first; the player casts off, 
   expect(await lines()).toBe(2);
   // The lever alone never casts off or raises the ramp (owner, 29 Dec): it says how.
   await page.keyboard.down('ArrowUp'); await page.waitForTimeout(1200); await page.keyboard.up('ArrowUp');
-  await expect(page.locator('#toast')).toContainText(/først \(F [12]\)/);
+  await expect(page.locator('#toast')).toContainText(/først \(F [45]\)/);
   await page.waitForTimeout(1000);
   expect((await motor(page)).moored).not.toBe(null);
   expect(await lines()).toBe(2);

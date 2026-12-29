@@ -94,7 +94,8 @@
       kit.quad([along(a,FLOOR),FLOOR,w(a,FLOOR)],[along(b,FLOOR),FLOOR,w(b,FLOOR)],[along(b,TOP-.1),TOP-.1,w(b,TOP-.1)],[along(a,TOP-.1),TOP-.1,w(a,TOP-.1)],INNER);}
     kit.quad([STERN+.1,FLOOR,-5.1],[STERN+.1,FLOOR,5.1],[STERN+.1,TOP-.1,5.1],[STERN+.1,TOP-.1,-5.1],INNER);
     floor(kit,STERN,HINGE,TOP-.1,INNER,24,.1);floor(kit,STERN,HINGE,TOP,DECK,24);
-    for(const z of [-1.55,1.55])for(let x=-16;x<13;x+=2.4)kit.box(x,FLOOR+.012,z,1.4,.012,.09,'#d8d29a');
+    // The lane marks stand clear of the deck, or the two fight for the same depth and flicker.
+    for(const z of [-1.55,1.55])for(let x=-16;x<13;x+=2.4)kit.box(x,FLOOR+.03,z,1.4,.012,.09,'#d8d29a');
     for(let x=-16;x<15;x+=6)kit.box(x,TOP-.14,0,.5,.05,.2,'#fffbe0');
     // Fender marks low on the white and the boxed anchor at each bow.
     for(const s of both){
@@ -107,14 +108,17 @@
     const low=[[HOUSE.x0,-HOUSE.half],[9.2,-HOUSE.half],[HOUSE.x1,-3.2],[HOUSE.x1,3.2],[9.2,HOUSE.half],[HOUSE.x0,HOUSE.half]];
     const high=[[HOUSE.x0,-HOUSE.half],[8.4,-HOUSE.half],[9.3,-3.2],[9.3,3.2],[8.4,HOUSE.half],[HOUSE.x0,HOUSE.half]];
     house(kit,low,high,TOP,HOUSE.top,WHITE);
-    for(const s of both)for(let i=0;i<5;i++)glass.box(6.5-i*2.1,7.95,s*(HOUSE.half+.02),1.5,1.35,.04,GLASS);
+    // Panes, door and ports stand a little proud of the wall: flush, the two fight
+    // for the same depth and flicker.
+    for(const s of both)for(let i=0;i<5;i++)glass.box(6.5-i*2.1,7.95,s*(HOUSE.half+.035),1.5,1.35,.04,GLASS);
     const rake=Math.atan2(1.2,HOUSE.top-TOP);
     for(const z of [-2.25,-.75,.75,2.25])glass.box(mix(HOUSE.x1,9.3,.55)+.03,8.15,z,.05,1.25,1.3,GLASS,0,0,rake);
     for(const s of both)glass.box(9.35,8.15,s*4.1,.05,1.15,1.35,GLASS,0,s*-.95,rake*.8);
     // The small deck house under the wheelhouse.
     house(kit,oct(1.2,8.6,3.6,.8),oct(1.2,8.2,3.6,.8),HOUSE.top,BRIDGE.floor,WHITE);
-    // A door and two ports low on each side of the passenger house.
-    for(const s of both){kit.box(-4.6,TOP+1.05,s*(HOUSE.half+.02),.9,2.1,.04,GREY);for(const x of [-2.9,-2])glass.box(x,TOP+1.5,s*(HOUSE.half+.02),.5,.5,.04,GLASS);}
+    // A door and two ports low on each side of the passenger house, between the
+    // door and the last window.
+    for(const s of both){kit.box(-4.6,TOP+1.05,s*(HOUSE.half+.035),.9,2.1,.04,GREY);for(const x of [-3.7,-3.05])glass.box(x,TOP+1.5,s*(HOUSE.half+.035),.5,.5,.04,GLASS);}
 
     // The wheelhouse: floor, wall up to the sill, raked windows all round and
     // a blue edge on an overhanging roof.
@@ -274,7 +278,7 @@
     scene.deckMaterial=material;
     lettering(scene);
     const port=visor(scene,material);scene.hullMesh=port.children[0];
-    const plate=(length,half,color)=>{const k=new Kit(T);k.box(0,length/2,0,.1,length,half*2,color);k.box(.07,length/2,0,.02,length,.12,'#d4a92c');for(let y=.35;y<length;y+=.35)k.box(.065,y,0,.03,.05,half*2-.2,'#aab2b2');for(const s of [-1,1])k.box(.1,length/2,s*(half-.07),.14,length,.12,'#d4a92c');return k.build(material);};
+    const plate=(length,half,color)=>{const k=new Kit(T);k.box(0,length/2,0,.1,length,half*2,color);k.box(.08,length/2,0,.02,length,.12,'#d4a92c');for(let y=.35;y<length;y+=.35)k.box(.065,y,0,.03,.05,half*2-.2,'#aab2b2');for(const s of [-1,1])k.box(.1,length/2,s*(half-.07),.14,length,.12,'#d4a92c');return k.build(material);};
     const ramp=new T.Group();ramp.position.set(RAMP.x,FLOOR,0);ramp.add(plate(RAMP.length,RAMP.half,'#2c4437'));ramp.name='faaborg-ramp';scene.hull.add(ramp);
     const flap=plate(RAMP.flap,RAMP.half-.1,'#2c4437');flap.position.y=RAMP.length;ramp.add(flap);
     // The two hydraulic cylinders, seen while the ramp still stands.
