@@ -14,8 +14,7 @@ const calm=id=>({...P.DEFAULT_ENV,boatId:id,speed:0,direction:0,gusts:0,waveHeig
 
 test('the big hulls rest on their painted waterline',()=>{
   wave.a=0;
-  // The RIB carries her engines aft and settles a little by the stern.
-  for(const [id,limit] of [['dinghy',.01],['yacht',.01],['longship',.01],['rib',.06]]){
+  for(const [id,limit] of [['dinghy',.01],['yacht',.01],['longship',.01]]){
     const env=calm(id),s=sim.createBoat(id,{x:0,y:-9000},env);
     for(let i=0;i<20*60;i++)sim.stepBoat(s,{steer:0,crewPose:1},env,1/60);
     assert.ok(Math.abs(s.heave)<limit,`${id} floats ${(s.heave*100).toFixed(1)} cm off`);

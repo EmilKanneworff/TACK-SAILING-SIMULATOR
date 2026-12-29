@@ -6,7 +6,7 @@
  * Jetski 320: length 3.66 m, beam 1.19 m, 367 kg dry and 320 hp are published
  * for the craft she is modelled on. Lines, pump and centre of gravity are
  * estimates.
- * Mahogni V8: length 8.45 m, beam 2.60 m, draught 0.60 m, about 2800 kg, twin
+ * Mahogni V12: length 8.45 m, beam 2.60 m, draught 0.60 m, about 2800 kg, twin
  * 220 hp V8 engines on shafts, 40 knots and a cruise of 32 are published for
  * the boat she is modelled on. Deadrise, propellers, gears, rudders and the
  * split of the weights are estimates.
@@ -39,14 +39,11 @@ function line(points){
   return (2*v-3*u+1)*y0+(v-2*u+t)*w*tangent[i-1]+(3*u-2*v)*y1+(v-u)*w*tangent[i];
  };
 }
-// How far the RIB's underside is raised so that she floats on her painted
-// waterline. It fades out up the stem, which is clear of the water anyway.
-const raised=(lift,points)=>line(points.map(([x,y])=>[x,y+lift*clamp(1-y/.3,0,1)]));
 const RIB={
  transom:-4.20,stem:4.45,
  // The V-bottom: keel, chine height and chine half-beam. 24 degrees aft.
- keel:raised(.127,[[-4.2,-.50],[0,-.50],[1.6,-.47],[2.8,-.33],[3.6,-.08],[4.15,.28],[4.45,.58]]),
- chineY:raised(.127,[[-4.2,-.075],[-1,-.065],[1,-.03],[2.4,.07],[3.4,.22],[4.1,.42],[4.45,.58]]),
+ keel:line([[-4.2,-.50],[0,-.50],[1.6,-.47],[2.8,-.33],[3.6,-.08],[4.15,.28],[4.45,.58]]),
+ chineY:line([[-4.2,-.075],[-1,-.065],[1,-.03],[2.4,.07],[3.4,.22],[4.1,.42],[4.45,.58]]),
  chineZ:line([[-4.2,.96],[-1,.98],[1,.94],[2.4,.78],[3.4,.50],[4.1,.20],[4.45,.02]]),
  // The tubes run past the transom and end in cones.
  tube:{aft:-4.72,bow:4.45,
@@ -123,7 +120,7 @@ function rib(load){
   helmInitialFraction:.45,helmGrowthSeconds:.40,helmSpeedReference:9,helmMinimumFraction:.03,helmReverseThreshold:.25,helmForwardThreshold:.25,helmGain:.8,
   sailArea:.2,mastTop:2.3,mastDragArea:0,railDragArea:0,broachYaw:0,boomY:1.6,boomLength:.3,sailLuff:.6,sailCPChord:.1,sailCPHeight:1.8,
   // A short keel strip, and the lower units as the steering blades.
-  daggerArea:.012,daggerDepth:.60,daggerCPY:-.55,daggerChord:.5,daggerX:-3.2,keelTopY:-.36,keelBottomY:-.42,keelDownwash:0,
+  daggerArea:.012,daggerDepth:.60,daggerCPY:-.55,daggerChord:.5,daggerX:-3.2,keelTopY:-.48,keelBottomY:-.54,keelDownwash:0,
   rudderArea:.22,rudderDepth:1.53,rudderRootY:-.50,rudderChord:.27,rudderX:-4.78,rudderOffsets:[-.38,.38],
   foilLiftSlope:2.4,foilInducedCD:.20,foilProfileCD:.021,
   rollInertia:1750,pitchInertia:5600,yawInertia:5900,boomInertia:1,boomDamping:2,boomMin:0,boomMax:1*D,sheetRate:.3,
@@ -203,7 +200,7 @@ function jetski(){
 function mahogni(){
  const length=8.45,beam=2.60,half=beam/2,stations=[-4.15,-3.4,-2.6,-.8,.8,2,3,3.8,4.1,4.29];
  return {
-  shortName:'Mahogni V8',kind:'motor',vee:true,shafts:true,length,referenceWaterline:7.1,beam,hullDepth:1.05,deckY:.72,rocker:0,chinePower:1,
+  shortName:'Mahogni V12',kind:'motor',vee:true,shafts:true,length,referenceWaterline:7.1,beam,hullDepth:1.05,deckY:.72,rocker:0,chinePower:1,
   shape:stations.map(x=>[x/length,Math.max(.02,MAHOGANY.side.z(x))/half]),
   // Two cast V8 engines of about 390 kg with their gears lie side by side
   // behind the sun bed, over the point she balances on.
