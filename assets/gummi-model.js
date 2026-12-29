@@ -215,9 +215,18 @@
   }
   // A small twin shakes on its clamps, and rocks on them when the gear bites.
   const shake=(s,e,trim,rpm)=>global.TackShake.outboard('gummi',s,e,0,trim,rpm);
+  // Drawn only. At half speed a small inflatable stands with her bow up over her
+  // own bow wave. The simulation planes her through that range almost at once,
+  // so the drawing lifts the bow there, about the foot of the transom, and leaves
+  // her forces and her speed alone. Metres a second in, radians out.
+  const BOW_UP=9*Math.PI/180,TRANSOM=1.8;
+  const bowUp=(speed,pitch)=>smooth(3,4.1,speed)*(1-smooth(5.6,7.7,speed))*Math.max(0,BOW_UP-pitch);
   function update(scene,s,env){
     const f=scene.craft,m=s.motor||{},c=scene.model,e=f.motor,own=m.engines?.[0]||{},rpm=Math.abs(own.rpm||0);
     scene.boatRoot.position.set(s.x,s.heave,-s.y);scene.heading.rotation.y=s.theta;scene.hull.rotation.set(s.heel,0,s.pitch||0,'ZXY');
+    const rise=bowUp(Math.hypot(s.vx-(s.waterX||0),s.vy-(s.waterY||0)),s.pitch||0);
+    f.rise=f.time!=null&&s.time>f.time&&s.time-f.time<.5?f.rise+(rise-f.rise)*(1-Math.exp(-(s.time-f.time)/.4)):rise;
+    scene.hull.rotation.z+=f.rise;scene.boatRoot.position.y+=TRANSOM*Math.sin(f.rise);
     const dt=f.time!=null&&s.time>f.time&&s.time-f.time<.5?s.time-f.time:0;f.time=s.time;
     const helm=s.rudder||0;f.helm=dt?f.helm+(helm-f.helm)*(1-Math.exp(-dt/.05)):helm;
     const trim=m.trim||0;f.trim=dt?mix(f.trim??trim,trim,1-Math.exp(-dt/.18)):trim;
@@ -232,5 +241,5 @@
     const list=scene.craft.list;inside(kit,metal,list);trimmings(kit,metal,list);
     return {vaneAt:[-1.5,.9,-.5],vaneSize:.2,vane:false};
   }
-  global.TackGummi={build,update,fittings,PIVOT};
+  global.TackGummi={build,update,fittings,PIVOT,bowUp};
 })(globalThis);
