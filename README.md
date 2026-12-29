@@ -102,6 +102,8 @@ Spillets udgave af øhavet bruger en fjerdedel af de geografiske afstande på å
 
 Kystlinjer, veje, stednavne, skove, marker og hegn er udtrukket og forenklet fra OpenStreetMap. Terrænhøjden er interpoleret fra Copernicus GLO-30. Det samme terræn bruges af landkontakt, kystlæ og 3D-scenen, mens bølgefeltet også bruger vandstrækningen op mod vinden. Havbunden er en beregnet spilmodel, og havnenes bygningsdetaljer er stiliserede. [Datakilder og licenser](ASSETS.md)
 
+Kysten ved Faaborg Fjord mod Dyreborg er fra GeoDanmark (© Klimadatastyrelsen og kommunerne, CC BY 4.0). Kajkanter, kanalen og resten af øhavet er stadig fra OpenStreetMap, fordi GeoDanmark ikke har en samlet kajlinje i havnene. Dybden i bugten er fra Geodatastyrelsen: indeholder data fra Geodatastyrelsen, Danmarks Dybdemodel, 50 m opløsning, hentet 29. december 2026. Model og data er ikke egnet til navigation. [Vilkår](https://dataforsyningen.dk/data/danmarks-dybdemodel).
+
 ### Havne i 1:1
 
 Målestokken er 1:1 inden for 300 m af midten af Faaborg Havn, 105 m i Dyreborg og 85 m ved Bjørnø Bro. Derfra trækkes kortet jævnt sammen og går over i kvartmålet henholdsvis 525, 180 og 175 spilmeter fra midten. Mod vest og nordvest rækker 1:1 i Faaborg ud til bugtens bredder, 1,2-1,9 km fra midten (`reach`), så bugten har sin rigtige facon; bag bredden trækkes landet tilsvarende hårdere sammen. `fromMetric` og `toMetric` i `assets/archipelago.js` er de eneste steder, hvor omregningen sker.

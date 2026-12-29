@@ -210,9 +210,10 @@ function surveyedDepth(x,y){
 // The quarter-scale landings have no zone of their own.
 const KEEP={'faaborg-havn':450,'dyreborg-havn':200,'bjorno-havn':170};
 const KEPT=[...HARBOURS.map(h=>{const from=KEEP[h.id]??h.radius*1.3;return {x:h.x,y:h.y,from,to:from+110};}),
- // Faaborg's marina lies in the bay, further out than the harbour's circle.
- {x:-320,y:405,from:150,to:260},
  ...(g.SeaChart?.ports||[]).filter(p=>p.scale!==1).map(p=>({x:p.x,y:p.y,from:60,to:110}))];
+// The bay north west of Faaborg Harbour has its own shallow bed up to the
+// harbour. Its marina keeps water enough under the boats.
+const BAY={x:-130,y:-400,ease:110},MARINA={x:-360,y:350,from:220,to:330,depth:3};
 const fairways=new Map(),square=v=>Math.floor(v/64);
 for(const points of [...(g.SeaChart?.routes||[]).map(r=>r[2]),g.SeaChart?.ferryRoute||[]])for(let k=1;k<points.length;k++){
  const [ax,ay]=points[k-1],[bx,by]=points[k],edge=[ax,ay,bx-ax,by-ay];
@@ -227,6 +228,7 @@ function bedDepth(x,y,depth,distance){
   const d2=(x-k.x)**2+(y-k.y)**2;
   if(d2<k.to*k.to)share=Math.min(share,smooth((Math.sqrt(d2)-k.from)/(k.to-k.from)));
  }
+ share=Math.max(share,smooth((BAY.x-x)/BAY.ease)*smooth((y-BAY.y)/BAY.ease));
  const real=share>0?surveyedDepth(x,y):null;
  if(real===null)return depth;
  let target=real*clamp(distance/SHELF,0,1);
@@ -236,6 +238,8 @@ function bedDepth(x,y,depth,distance){
   near=Math.min(near,(x-ax-t*dx)**2+(y-ay-t*dy)**2);
  }
  if(near<900)target=Math.max(target,Math.min(depth,FAIRWAY)*(1-smooth((Math.sqrt(near)-12)/18)));
+ const berth=(x-MARINA.x)**2+(y-MARINA.y)**2;
+ if(berth<MARINA.to**2)target=Math.max(target,Math.min(depth,MARINA.depth)*(1-smooth((Math.sqrt(berth)-MARINA.from)/(MARINA.to-MARINA.from))));
  return depth+(target-depth)*share;
 }
 function sample(x,y,bare){
