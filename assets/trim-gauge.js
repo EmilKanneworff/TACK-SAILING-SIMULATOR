@@ -31,8 +31,7 @@
     $('p').textContent=reason;$('p').hidden=!reason;
     popup.dataset.way=way;popup.classList.toggle('tilts',!!most);popup.classList.toggle('lifted',up);
   }
-  // It stands while the player trims, a moment after, and as long as the engines
-  // are tilted up. The automatic trims all the time under way, so its own small
+  // It stands while the player trims or tilts, and a moment after. The automatic trims all the time under way, so its own small
   // moves do not bring the picture up: the dial shows them.
   function frame(){
     requestAnimationFrame(frame);
@@ -41,7 +40,7 @@
     const deg=m.trim/DEG;
     if(last!=null&&Math.abs(deg-last)>.01&&!m.trimAuto){way=Math.sign(deg-last);moving=t;}else if(t-moving>250)way=0;
     last=deg;
-    const show=!!at.getClientRects().length&&(moving&&t-moving<1600||!!now().button||!!now().run||lifted(m));
+    const show=!!at.getClientRects().length&&(moving&&t-moving<1600||!!now().button||!!now().run);
     popup??=build();popup.hidden=!show;if(!show)return;
     paint(m);
     const a=at.getBoundingClientRect(),dock=document.getElementById('sailingDock').getBoundingClientRect();
