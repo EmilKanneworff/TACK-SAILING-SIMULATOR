@@ -8644,10 +8644,12 @@ function coachText(instruments){
   }
   const way=state.steering?.meanForward??instruments.waterSpeed;
   const tightLaser=state.boatId==='laser'&&P.trimFromSheet(state.sheet,state)>.75;
-  // A wheel tapped towards the wind lays a few degrees, and she stops head to
-  // wind on them. Say so while she still has way to carry her through.
-  if(P.configFor(state).wheel&&helmStays()&&windward&&Math.sign(state.steerIntent||0)===windward&&state.wind.tws>.6&&
-     Math.abs(state.wind.twa)<30*DEG&&Math.abs(state.rudder)<8*DEG&&way>1){
+  // A short tap towards the wind lays only a few degrees, and she stops head to
+  // wind on them. Say so while she still has way to carry her through. The light
+  // planing boats need far more rudder than a keel boat. A square sail does not tack.
+  const tacking=P.configFor(state),enough={optimist:30,'29er':20,skiff:20}[tacking.id]??8;
+  if(tacking.kind!=='motor'&&tacking.id!=='longship'&&helmStays()&&windward&&Math.sign(state.steerIntent||0)===windward&&state.wind.tws>.6&&
+     Math.abs(state.wind.twa)<(tacking.id==='optimist'?35:30)*DEG&&Math.abs(state.rudder)<enough*DEG&&way>1){
     return ['Mere ror til vendingen',(touchLayout.matches?'Træk roret længere ud':'Hold '+(windward<0?'←':'→')+' nede')+', til sejlet fylder på den nye side',true];
   }
   if(state.wind.tws>.6&&Math.abs(state.wind.twa)<32*DEG&&(s.flow==='luff'||instruments.waterSpeed<.8||tightLaser&&Math.abs(way)<.9)){
