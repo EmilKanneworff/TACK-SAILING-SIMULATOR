@@ -21,7 +21,7 @@
 
   const SPIN=[['På stedet','Motorerne trækker hver sin vej, så båden drejer på stedet mod bagbord'],['På stedet','Motorerne trækker hver sin vej, så båden drejer på stedet mod styrbord']],STAND='Tager gassen af og bakker til sidst, til båden ligger stille. Tryk igen for at afbryde';
   // Her own page of help. The rest of the page is about sails.
-  const COMMON=[['H · Y','Åbn havneudstyret · Kast eller hæv ankeret.'],['C · K · G','Skift kamera · Kig bagud fra rattet, tryk igen for at se frem · Hold G, og bevæg musen for at kigge rundt. Du kan også trække på vandet.'],['Mellemrum · R','Pause og fortsæt · Begynd forfra'],['? · V · B','Hjælp · Vejr og vind · Vælg båd']];
+  const COMMON=[['H · R','Åbn havneudstyret · Kast anker, stop og hal ind.'],['C · K · G','Skift kamera · Kig bagud fra rattet, tryk igen for at se frem · Hold G, og bevæg musen for at kigge rundt. Du kan også trække på vandet.'],['Mellemrum','Pause og fortsæt. Start forfra ligger i Menu'],['? · V · B','Hjælp · Vejr og vind · Vælg båd']];
   const page=({eyebrow,title,intro,keys,tips,pause='Mellemrum'})=>'<div class="eyebrow">'+eyebrow+'</div><h2>'+title+'</h2><p>'+intro+'</p><div class="help-grid">'+[...keys,...COMMON.map(([key,text])=>[key.replace('Mellemrum',pause),text])].map(([key,text])=>'<span>'+key+'</span><span>'+text+'</span>').join('')+'</div>'+tips.map(([name,text])=>'<p><b>'+name+'</b> '+text+'</p>').join('');
 
   // Where the engines stand, in degrees and in words.
@@ -360,7 +360,7 @@
     constructor(api){this.api=api;this.ferry=new global.TackFerryBridge(api);this.craft=new CraftHelm(api);}
     get now(){return this.craft.craft?this.craft:this.ferry;}
     // The words the page shows about her elsewhere.
-    get cameraWords(){return this.craft.craft?.camera||'BOVPROPEL Q / E · RAMPE F · FORTØJ M';}
+    get cameraWords(){return this.craft.craft?.camera||(this.ferry.api.boat()==='faaborg3'?'BOVPROPEL Q / E · BROVINGE U · RAMPE F · FORTØJ M':'BOVPROPEL Q / E · RAMPE F · FORTØJ M');}
     difficultyWords(easy){return (this.craft.craft||(this.ferry.active?FERRY:null))?.difficulty[easy?'easy':'hard'];}
     get groundWords(){return this.craft.craft?.ground||'Bak stille ud mod dybere vand';}
     get rescueWords(){return this.craft.craft?.rescue||'Motoren er stoppet';}
@@ -371,7 +371,7 @@
     // A sail in the picture of the dock, or nothing for an engine.
     sail(state){return this.craft.craft?.sail?.(state)||null;}
     get quayWords(){return this.craft.craft?.quay||'Sæt motoren i neutral, og skub fri med bovpropellen';}
-    cameraName(mode){return (this.craft.craft?.cameras||(this.ferry.active?{2:'Agter',4:'Styrehus'}:{}))[mode];}
+    cameraName(mode){return (this.craft.craft?.cameras||(this.ferry.active?{2:this.ferry.bow?'Porten':'Agter',4:'Styrehus'}:{}))[mode];}
     get order(){return this.now.order;}
     // A short press on a button in the dock is one notch of the lever.
     get taps(){return this.now.taps;}

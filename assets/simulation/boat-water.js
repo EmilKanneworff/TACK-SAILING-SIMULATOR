@@ -88,7 +88,7 @@ const CURRENT_CELL=2,CURRENT_SECONDS=7;
  * times as long as an outboard's. All four are for tuning. */
 // The ferry's full, round bilge spreads her pressure further still, m.
 const FERRY_ROUND=.3;
-const FERRY_CELL=1,FERRY_SHARE=.7,FERRY_CURRENT_SECONDS=20,FERRY_LEAD=16;
+const BIG_SHIP_CELL=1.25,FERRY_CELL=1,FERRY_SHARE=.7,FERRY_CURRENT_SECONDS=20,FERRY_LEAD=16;
 /* What the flow round a hull does to the surface beside it, which the field's
  * pressure patch cannot show: the water stops and climbs at the stem and stern
  * and runs fast and sinks along the sides. It is the flow round an elliptic
@@ -287,8 +287,11 @@ class BoatWater{
   this.squat={x:state.x,y:state.y,c,s,half,fore:(was?.fore??0)+(fore-(was?.fore??0))*rate,aft:(was?.aft??0)+(aft-(was?.aft??0))*rate};
  }
  // The grid follows the sailor's boat: the ferry has longer waves.
+ // Faaborg III is 40 m long and sails at 8 to 10 knots, where her waves are
+ // 11 to 17 m: cells of 1.25 m hold them with eight cells or more, reach 160 m
+ // round her and cost a third of the small cells.
  suit(state){
-  const cell=state.boatId==='ferry'?Math.max(FERRY_CELL,this.baseCell):this.baseCell;
+  const own=state.boatId==='ferry'?FERRY_CELL:state.boatId==='faaborg3'?BIG_SHIP_CELL:0,cell=Math.max(own,this.baseCell);
   if(cell===this.cell)return false;
   this.cell=cell;this.kernels=kernelsFor(cell);this.streamSize=Math.round(this.size*cell/CURRENT_CELL);
   const cells=this.streamSize**2;

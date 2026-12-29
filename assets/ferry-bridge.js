@@ -125,10 +125,13 @@
     // What the button for an order says, and whether it is on.
     face(name,state){
       const m=state.motor||{},on=!!this.order[name]||name==='moor'&&!!this.api.berthed?.(),key=Object.keys(KEYS).find(code=>KEYS[code]===name)?.slice(3);
-      return {on,key,label:name==='ramp'?m.ramp>.02&&m.ramp<.98?(m.rampOrder?'Rampe ned ':'Rampe op ')+Math.round(m.ramp*100)+' %':on?'Hæv rampe':'Sænk rampe'
+      return {on,key,label:name==='ramp'?m.ramp>.02&&m.ramp<.98?(m.rampOrder?'Rampe ned ':'Rampe op ')+Math.round(m.ramp*100)+' %':this.bow?on?'Luk porten':'Åbn porten':on?'Hæv rampe':'Sænk rampe'
         :name==='moor'?m.moored||on?'Kast los':'Fortøj':{lights:'Lanterner',searchlight:'Projektør'}[name]};
     }
-    get active(){return this.api.boat()==='ferry';}
+    get active(){return global.SailingFerry.isFerry(this.api.boat());}
+    // Faaborg III has her port in the bow, so she lies the other way round.
+    get config(){return global.SailingBoats.CONFIGS[this.api.boat()];}
+    get bow(){return !!this.config?.berthBow;}
     reset(state){this.order=fresh();this.held.clear();this.standing=false;this.leverHeld=0;this.taps=[];this.said=null;this.leaving=null;if(state?.motor?.moored){this.order.moor=true;this.order.ramp=state.motor.ramp>.5;}}
     release(){this.held.clear();}
     toggle(name){
@@ -160,7 +163,7 @@
       const o=this.order;push=this.run(push,dt,state);
       // Power ahead at the quay is the order to leave: the crew lets go and
       // raises the ramp, so she can never pull at lines the player forgot.
-      if(this.said&&o.moor&&o.throttle>.08){o.moor=o.ramp=false;this.api.toast('Trosserne kastes, og rampen hæves',4);}
+      if(this.said&&o.moor&&(this.bow?o.throttle<-.08:o.throttle>.08)){o.moor=o.ramp=false;this.api.toast(this.bow?'Porten lukkes, og trosserne kastes':'Trosserne kastes, og rampen hæves',4);}
       const down=c=>this.held.has(c)?1:0;
       return {throttle:Math.abs(o.throttle)<.03&&!push?0:o.throttle,// Named after the water it throws: E blows to starboard and the bow goes
         // to port.
@@ -180,8 +183,8 @@
     moorAdvice(state){
       const F=global.SailingFerry,b=F.nearestBerth(state);
       if(!b||b.distance>60)return 'Der er intet færgeleje her';
-      if(b.off>F.BERTH.angle)return 'Vend agterenden mod kajen, før du fortøjer';
-      if(b.distance>F.BERTH.distance)return 'Bak tættere på kajen · '+comma(b.distance)+' m endnu';
+      if(b.off>F.BERTH.angle)return 'Vend '+(this.bow?'stævnen':'agterenden')+' mod kajen, før du fortøjer';
+      if(b.distance>F.BERTH.distance)return (this.bow?'Sejl':'Bak')+' tættere på kajen · '+comma(b.distance)+' m endnu';
       return 'For hurtigt til at få trosserne i land';
     }
     update(state){
@@ -194,22 +197,47 @@
         const face=this.face(b.dataset.toggle,state),label=b.querySelector('span');b.setAttribute('aria-pressed',String(face.on));if(label)set(label,face.label);
       }
       for(const b of this.panel.querySelectorAll('[data-hold]'))b.classList.toggle('input-active',this.held.has(b.dataset.hold));
-      set(this.loadText,m.car?'1 bil om bord':m.passengers+' af 20 passagerer');
+      const room=this.config?.service;
+      set(this.loadText,room?(m.cars||0)+' af '+room.cars+' biler · '+m.passengers+' af '+room.passengers+' passagerer':m.car?'1 bil om bord':m.passengers+' af 20 passagerer');
       // The same number as the engines are heard at. They idle near 650, and give full power at 2500.
       const d=m.diesels;set(this.revsText,revs(d?(d[0].shown+d[1].shown)/2:Math.max(650,2500*Math.abs(shaft))));
       const F=global.SailingFerry,b=F.nearestBerth(state);
       set(this.berthText,m.moored?'Ved '+F.nameOf(m.moored)+(m.ramp<.98?' · rampen er oppe':''):this.destination(state,b));
     }
     destination(state,nearest){
-      const F=global.SailingFerry,all=F.berths();if(!all.length)return '';
-      const goal=nearest?.distance<60?nearest:all.find(b=>b.id!==state.motor.lastPort)||nearest;
+      const F=global.SailingFerry,all=F.berths(this.api.boat());if(!all.length)return '';
+      // Her route goes round in the order of her berths.
+      const route=this.config?.berthPorts,last=route?.indexOf(state.motor.lastPort)??-1,next=route&&route.slice(last+1).concat(route).map(id=>all.find(b=>b.id===id)).find(Boolean);
+      const goal=nearest?.distance<60?nearest:next||all.find(b=>b.id!==state.motor.lastPort)||nearest;
       const d=Math.hypot(goal.x-state.x,goal.y-state.y);
       return F.nameOf(goal.id)+' · '+(d>950?comma(d/1000,1)+' km':Math.round(d)+' m');
+    }
+    bowAdvice(state,m,F,b,speed){
+      if(m.moored){
+        if(m.ramp<.98)return m.rampOrder?['Porten åbnes','Vent, til rampen ligger på kajen',false]:m.ramp>.02?['Porten lukkes','Bak med ↓, når den er lukket',false]:
+          m.lastPort===m.moored&&(m.passengers||m.cars)?['Klar til afgang','Bak ud med ↓. Trosserne kastes af sig selv',false]:['Ved kajen','Åbn porten med F',false];
+        if(m.exchange>0)return [m.lastPort!==m.moored?m.cars?'Bilerne kører i land':'Passagererne går i land':m.waiting?.[m.moored]?.cars?'Bilerne kører om bord':'Der bordes','Vent, eller giv bak med ↓ for at sejle nu',false];
+        return ['Alle er om bord','Bak ud med ↓. Porten og trosserne klares af besætningen',false];
+      }
+      if(m.ramp>.02&&speed>1.5)return ['Porten er åben','Luk porten med F, før du sejler',true];
+      if(this.standing)return ['Færgen bremser','Skruerne arbejder imod farten, til hun ligger stille',false];
+      if(state.ground?.contact&&speed<2.5)return ['Færgen ligger mod kajen','Bak fri med ↓, og drej stævnen væk med Q eller E',true];
+      if(b&&b.distance<130&&this.leaving!==b.id){
+        if(speed>4.5)return ['For høj fart i havnen','Tag gassen af nu. Færgen løber langt.',true];
+        if(b.off>F.BERTH.angle)return ['Læg til med stævnen','Drej stævnen mod kajen med Q og E',false];
+        if(F.canMoor(state,b))return ['Klar til at fortøje','Tryk M',false];
+        return ['Sejl ind til kajen','Lidt frem ad gangen · hold hende lige med Q og E',false];
+      }
+      if(b&&b.distance>=130)this.leaving=null;
+      if(!m.throttle&&speed>=.4)return ['Færgen glider','Gashåndtaget står i neutral. Tryk X for at bremse helt ned',false];
+      if(speed<.4)return ['Færgen ligger stille','Frem med ↑ · rattet alene drejer skruerne på tværs · bovpropel med Q og E',false];
+      return ['På vej mod '+(this.destination(state,b)||'åbent vand'),'Begynd drejet i god tid, og tag farten af tidligt',false];
     }
     // What to do next, in the order a skipper does it.
     advice(state){
       const m=state.motor,F=global.SailingFerry;if(!m)return null;
       const speed=Math.hypot(state.vx,state.vy)*1.943844,b=F.nearestBerth(state);
+      if(this.bow)return this.bowAdvice(state,m,F,b,speed);
       if(m.moored&&m.throttle<0)return ['Færgen er fortøjet','Giv frem med ↑ for at sejle ud',true];
       if(m.moored){
         const busy=m.exchange>0;

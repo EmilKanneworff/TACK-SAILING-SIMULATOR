@@ -12,7 +12,7 @@ const Bank=global.TackSoundBank,Knob=Bank.Knob,GROUPS=['motor','vand','vind','om
 const clamp=(x,a=0,b=1)=>Math.max(a,Math.min(b,x)),number=x=>Number.isFinite(x)?x:0,mix=(a,b,t)=>a+(b-a)*t;
 const smooth=(a,b,x)=>{x=clamp((x-a)/(b-a));return x*x*(3-2*x);};
 // Where the camera follows each boat from, in metres. There she sounds as she is.
-const NEAR={laser:12.5,optimist:6,skiff:15.6,'29er':14,dinghy:28,yacht:34,ac75:49,ac72:74,windsurfer:10,ferry:28,rib:15.5,jetski:7.5,mahogni:14.6,longship:40,gummi:7,minijet:6.5,speedboat:13};
+const NEAR={laser:12.5,optimist:6,skiff:15.6,'29er':14,dinghy:28,yacht:34,ac75:49,ac72:74,windsurfer:10,ferry:28,faaborg3:45,rib:15.5,jetski:7.5,mahogni:14.6,longship:40,gummi:7,minijet:6.5,speedboat:13};
 const LEVEL=.38;
 // A straight line up to `knee`, and from there a bend that never reaches 1.
 function ceiling(reach,knee=.80){
@@ -66,7 +66,7 @@ class SeaAudio{
   this.knob.side?.to(.6*(m[0]*x+m[1]*y+m[2]*z)/far*smooth(1,6,far),.10,t);
   const w=s.wind;if(w?.aws>.5)this.knob.lee?.to(clamp(-.45*(m[0]*number(w.avx)-m[2]*number(w.avy))/w.aws,-.45,.45),.4,t);
   // On deck and in the wheelhouse of the ferry there is steel between.
-  const dull=clamp(20000*(1.7*near/far)**1.35,260,this.top);this.knob.air.to(this.aboard&&s.boatId==='ferry'?2600:dull,.15,t);
+  const dull=clamp(20000*(1.7*near/far)**1.35,260,this.top);this.knob.air.to(this.aboard&&global.SailingFerry.isFerry(s.boatId)?2600:dull,.15,t);
   this.knob.foam.to(Math.max(500,dull),.15,t);this.knob.wake.to(clamp((near/far)**.6,.10,1.1),.12,t);
   let deep=0;if(m[13]<2.6){const wave=global.SailPhysics.waveHeightAt(m[12],-m[14],s.time,this.game.env()),low=m[13]-wave;deep=low<0?1:ears.head?smooth(.19,.165,low):0;}
   if(deep||this.dunked){this.dunked=deep;this.knob.hush.to(deep?mix(this.top**.5,420**.5,deep)**2:this.top,deep?.05:.12,t);}
@@ -108,7 +108,7 @@ class SeaAudio{
   // Every second picture is enough for an engine: each value glides to the next.
   if(t-this.turned<.022)return;this.turned=t;
   const engines=this.engines,vand=this.wake,around=this.group.omgivelser;
-  if(s.boatId==='ferry')this.ferry??=global.TackFerryAudio?.create(c,engines,{water:vand,around});
+  if(global.SailingFerry.isFerry(s.boatId))this.ferry??=global.TackFerryAudio?.create(c,engines,{water:vand,around});
   this.ferry?.update(s,on,this.aboard,env.waveHeight);
   if(['rib','jetski','mahogni','gummi','minijet','speedboat'].includes(s.boatId))this.craft??=global.TackOutboardAudio?.create(c,engines,{water:vand,around});
   this.craft?.update(s,on);

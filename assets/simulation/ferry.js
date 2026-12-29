@@ -18,8 +18,16 @@ const RAMP={seconds:9,length:1.9,maxSpeed:2.5*KNOT};
 // How close the ferry must lie before the crew can get the lines ashore.
 const BERTH={distance:4.5,speed:.75,angle:30*Math.PI/180};
 const ORDER=['faaborg-havn','bjorno-havn'];
-const berths=()=>(root.SeaChart?.ports||[]).filter(p=>p.ferryBerth).map(p=>({id:p.id,...p.ferryBerth}));
-const nameOf=id=>({'faaborg-havn':'Faaborg','bjorno-havn':'Bjørnø','dyreborg-havn':'Dyreborg'})[id]||id;
+// Which boats are ferries, and where each lies at a quay. A longer ferry than
+// Lillebjørn lies further out from the same ramp (berthReach in her config),
+// and one with her port in the bow lies bow to the quay (berthBow).
+const config=id=>root.SailingBoats?.CONFIGS?.[id];
+const isFerry=id=>id==='ferry'||!!config(id)?.carFerry;
+const berths=id=>{const c=config(id),reach=c?.berthReach;// A car ferry has her own berth where the chart lays one, such as in Faaborg.
+ const at=p=>(c?.carFerry&&p.carBerth)||p.ferryBerth;
+ return (root.SeaChart?.ports||[]).filter(p=>at(p)&&(!c?.berthPorts||c.berthPorts.includes(p.id))).map(p=>{
+ const b=at(p),fx=Math.cos(b.heading),fy=Math.sin(b.heading),aside=c?.berthAside||0;return reach?{...b,id:p.id,x:b.quayX+fx*reach+fy*aside,y:b.quayY+fy*reach-fx*aside,quayHeading:b.heading,heading:b.heading+(c.berthBow?Math.PI:0)}:{id:p.id,...b};});};
+const nameOf=id=>({'faaborg-havn':'Faaborg','bjorno-havn':'Bjørnø','dyreborg-havn':'Dyreborg','avernako-havn':'Avernakø','lyo-havn':'Lyø'})[id]||id;
 
 function create(){
  return {throttle:0,order:0,shaft:0,thrust:0,wash:0,bow:0,bowForce:0,ramp:0,rampOrder:0,moored:null,moorOrder:false,
@@ -50,14 +58,14 @@ function clutch(s,m,dt){
 const loadMass=m=>m.passengers*PERSON+(m.car?CAR:0);
 function nearestBerth(s){
  let best=null;
- for(const b of berths()){
+ for(const b of berths(s.boatId)){
   const distance=Math.hypot(b.x-s.x,b.y-s.y);
   if(!best||distance<best.distance)best={...b,distance,off:Math.abs(wrap(s.theta-b.heading))};
  }
  return best;
 }
 function canMoor(s,berth=nearestBerth(s)){
- return (s.boatId??'ferry')==='ferry'&&!!berth&&berth.distance<BERTH.distance&&berth.off<BERTH.angle&&Math.hypot(s.vx,s.vy)<BERTH.speed;
+ return isFerry(s.boatId??'ferry')&&!!berth&&berth.distance<BERTH.distance&&berth.off<BERTH.angle&&Math.hypot(s.vx,s.vy)<BERTH.speed;
 }
 // People waiting repeat for the same trip number, also in another browser.
 function crowd(id,trip){
@@ -105,7 +113,7 @@ function prepare(s,c,control,dt){
  m.moorOrder=!!ask.moor;
  if(!m.moorOrder)m.moored=null;
  else if(!m.moored){const b=nearestBerth(s);if(canMoor(s,b))m.moored=b.id;else m.notice='moor-far';}
- service(s,m,dt);
+ if(c.azimuth)root.SailingAzimuth.service(s,m,c,dt);else service(s,m,dt);
  return m;
 }
 // Extra axial speed the propeller race gives the rudder behind it.
@@ -144,14 +152,15 @@ function forces(s,c,a,wind,P,env,dt){
  // A lowered gate drags through the water once she moves.
  if(m.ramp>.6&&!m.moored)add({x:c.rampHinge.x-1,y:0,z:0},-(m.ramp-.6)*900*u*Math.abs(u),0);
  root.SailingPowerboat?.jolt(m,c,out,dt);
- const b=m.moored&&berths().find(b=>b.id===m.moored);
+ const b=m.moored&&berths(s.boatId).find(b=>b.id===m.moored);
  if(b){
-  const dx=b.x-s.x,dy=b.y-s.y,k=9000,d=16000,limit=26000;
+  const hold=c.berthHold||{k:9000,d:16000,limit:26000,yawK:130000,yawD:160000,yawLimit:90000};
+  const dx=b.x-s.x,dy=b.y-s.y,{k,d,limit}=hold;
   const fx=k*dx-d*s.vx,fy=k*dy-d*s.vy,scale=Math.min(1,limit/(Math.hypot(fx,fy)||1));
   add({x:0,y:0,z:0},(fx*a.fx+fy*a.fy)*scale,(fx*a.rx+fy*a.ry)*scale);
-  out.yaw+=clamp(-130000*wrap(s.theta-b.heading)-160000*s.omega,-90000,90000);
+  out.yaw+=clamp(-hold.yawK*wrap(s.theta-b.heading)-hold.yawD*s.omega,-hold.yawLimit,hold.yawLimit);
  }
  return out;
 }
-root.SailingFerry={create,prepare,forces,propeller,race,canMoor,nearestBerth,berths,nameOf,crowd,loadMass,RAMP,BERTH,PERSON,CAR,ORDER,REVS};
+root.SailingFerry={create,prepare,forces,propeller,race,canMoor,isFerry,nearestBerth,berths,nameOf,crowd,loadMass,RAMP,BERTH,PERSON,CAR,ORDER,REVS};
 });
