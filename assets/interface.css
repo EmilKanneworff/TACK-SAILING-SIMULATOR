@@ -855,3 +855,11 @@ body.clear-view #hud .course-card{display:none}
  #launchPanel:not(.aboard) .key-left{grid-area:2/1}#launchPanel:not(.aboard) .key-right{grid-area:2/2}#launchPanel:not(.aboard) .key-up{grid-area:2/4}#launchPanel:not(.aboard) .key-down{grid-area:2/5}
  #launchPanel:not(.aboard) .launch-row .launch-gear{grid-column:1/-1;width:auto;padding:0;border:0}
 }
+
+/* Pause and the other messages of the middle stand high, under the top edge,
+   and leave the view ahead clear. The reversing guide keeps the very top. */
+#pauseBadge{top:calc(12px + env(safe-area-inset-top,0px))}
+body:has(#launchGuide:not([hidden])) #pauseBadge{top:calc(56px + env(safe-area-inset-top,0px))}
+#recoverPanel{top:calc(76px + env(safe-area-inset-top,0px));transform:translateX(-50%)}
+/* A phone held upright: beside the chart, not under it. */
+@media(max-width:600px){#pauseBadge{left:calc(50% - 68px)}#recoverPanel{top:calc(152px + env(safe-area-inset-top,0px));width:calc(100vw - 124px)}}
