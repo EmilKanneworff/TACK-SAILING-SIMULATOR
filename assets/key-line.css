@@ -2,7 +2,7 @@
 .key-line{bottom:calc(8px + env(safe-area-inset-bottom,0px));flex-wrap:wrap;width:max-content;max-width:calc(100vw - 24px);padding:5px 14px;pointer-events:none}
 .key-pop{bottom:calc(132px + env(safe-area-inset-bottom,0px));flex-wrap:wrap;width:max-content;max-width:min(560px,calc(100vw - 24px));padding:8px 14px;pointer-events:none}
 .key-pop b{width:100%;text-align:center;font-size:12px}
-body:not(.dock-slim) :is(.key-line,.key-pop),.clear-view :is(.key-line,.key-pop),.key-line:empty,.key-pop[hidden],.key-line[data-mode=b]{display:none}
+body:not(.dock-slim,.key-group-open,.dial-menu-open) :is(.key-line,.key-pop),.clear-view :is(.key-line,.key-pop),.key-line:empty,.key-pop[hidden],.key-line[data-mode=b]{display:none}
 .key-chip{display:inline-flex;align-items:center;gap:4px;white-space:nowrap}
 .key-chip kbd{min-width:18px;padding:1px 5px;border:1px solid #ffffff55;border-bottom-width:2px;border-radius:5px;font:600 10px/15px inherit;text-align:center}
 .key-chip.pressed kbd{background:#7ae4cf;color:#06222b;border-color:#7ae4cf}

@@ -41,7 +41,7 @@
       if(laser&&spread(parts,'main')<.5)add('main',[m.mastX,deck+.4,0],[m.mastX,m.boomY+2.4,0],.1);
     }
     if(m.jibArea&&spread(parts,'jib')<.5){
-      const at=t=>[m.jibTackX+(m.jibHeadX-m.jibTackX)*t,m.jibTackY+(m.jibHeadY-m.jibTackY)*t,0];
+      const at=t=>[m.jibTackX+(m.jibHeadX-m.jibTackX)*t,m.jibTackY+((m.drawnRig?.jibHeadY??m.jibHeadY)-m.jibTackY)*t,0];
       add('jib',at(.03),at(.6),thin*1.3);
     }
     if(m.extraSails)if(m.gennakerTackX)add('bag',[bow+.35,deck+.09,0],[m.gennakerTackX-.1,deck+.12,0],.15);

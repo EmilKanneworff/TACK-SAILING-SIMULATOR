@@ -27,7 +27,8 @@ test('the chart, land mesh and collision use the same archipelago',async({page})
  for(const c of r.comparisons){expect(c.identical).toBe(true);expect(c.missing,c.id).toBe(0)}
  expect(r.version).toBe('faaborg-harbours-1');
  for(const [measured,reference] of r.harborDistances.map((d,i)=>[d,[805,1754,1567][i]]))expect(Math.abs(measured-reference)).toBeLessThan(5);
- expect(r.ends[0]).toBeGreaterThan(2450);expect(r.ends[1]).toBeLessThan(-2125);
+ // Fyn's coast leaves the chart at its east edge and at its north edge.
+ expect(r.ends[0]).toBeGreaterThan(4600);expect(r.ends[1]).toBeLessThan(-1400);
  expect(r.water.height).toBeLessThan(-2);expect(r.waterSouth).toBeLessThan(-10);expect(r.mode).toBe('area');
 });
 test('dry shore triangles rise above calm water and offscreen terrain tiles are culled',async({page})=>{
@@ -178,7 +179,8 @@ test('named settlements and island roads appear on the shared chart and in the s
    roads:w.ROADS.map(x=>x.id),roadVertices:scene.coast.getObjectByName('Veje og Drejet').geometry.attributes.position.count,
    stones:scene.coast.getObjectByName('Drejets stensætning').count};
  },shoreNames);
- for(const name of ['Bjørnø','Lyø','Avernakø','Svelmø'])expect(r.overview).toContain(name);
+ // The whole sea on one chart leaves no room to name the smallest islands.
+ for(const name of ['Bjørnø','Lyø','Avernakø','Drejø','Ærø'])expect(r.overview).toContain(name);
  for(const name of ['Faaborg','Dyreborg','Ny Dyreborg','Bjørnø By','Lyø By','Skovhuse','Avernak By','Munke','Korshavn','Nakkenshuse'])expect(r.towns).toContain(name);
  expect(r.detail).toEqual(shoreNames);
  for(const place of r.settlements)expect(place.height,place.name).toBeGreaterThanOrEqual(0);
@@ -203,7 +205,7 @@ test('marked routes, harbour geometry and moving seamarks remain separate from r
   return {a,b,lyo,ports:shore.landmarks.length,unchanged:courseMarks===JSON.stringify(course.model?.buoys),
    batched:shore.cylinders.isInstancedMesh&&shore.tops.isInstancedMesh&&shore.landmarks.every(h=>h.parts.length<=3)};
  });
- expect(check.ports).toBe(7);
+ expect(check.ports).toBe(12);
  expect(check.batched&&check.unchanged).toBe(true);
  expect(check.a.id).toBe(796256931);
  expect(check.a.count).toBeLessThanOrEqual(24);
