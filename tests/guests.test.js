@@ -81,7 +81,9 @@ test('left to themselves the guests hold her level, so she runs straight',()=>{
 
 test('leaning forward gets four persons up onto the plane sooner',()=>{
   const back=launch('3'),forward=launch('3',{lean:true});
-  assert.ok(forward.t12<back.t12-3&&forward.t15<back.t15-2,'back '+back.t12+'/'+back.t15+', forward '+forward.t12+'/'+forward.t15);
+  // With the pull her propeller now has at low speed the four are up in eight
+  // seconds sitting back, so leaning forward saves less than it did.
+  assert.ok(forward.t12<back.t12-.5&&forward.t15<back.t15-.4,'back '+back.t12+'/'+back.t15+', forward '+forward.t12+'/'+forward.t15);
 });
 
 test('a guest moved by hand weighs where he now sits, and nobody shares a place',()=>{

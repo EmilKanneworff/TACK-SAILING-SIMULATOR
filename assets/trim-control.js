@@ -72,7 +72,7 @@
     release(){this.button=this.run=0;this.shift=false;this.taken=false;this.dragging=false;}
     toggle(){this.auto=!this.auto;this.wish=null;this.run=0;}
     // All the way with one press. The same key again stops it where it is.
-    travel(way){if(!this.run&&way>0)this.was=this.auto;this.run=this.run===way?0:way;this.wake();}
+    travel(way){if(!this.run&&way>0)this.was=this.auto;this.run=this.run===way?0:way;this.still=0;this.lastDeg=null;this.wake();}
     // U: all the way down when they are up, else all the way up. A press
     // while they run stops them.
     flip(m){const deg=(m?.trim||0)/DEG;this.travel(this.run||(deg>(this.tilts?OUT+.5:OUT-.5)?-1:1));}
@@ -85,7 +85,13 @@
       if(push){this.auto=false;this.wish=null;this.run=0;return push;}
       if(this.run){
         this.auto=false;this.wish=null;
-        if(this.run>0?deg<limit-.05:deg>IN+.05)return this.run;
+        // A boat whose engines stop short of the picture's bottom (the
+        // Daycruiser goes down to -5°) ends the run down where they stand
+        // still. On the way up they rest a moment at the end of the trim
+        // before they tilt, so there it is not a sign.
+        this.still=this.run<0&&Math.abs(deg-(this.lastDeg??NaN))<.002?(this.still||0)+1:0;this.lastDeg=deg;
+        if((this.run>0?deg<limit-.05:deg>IN+.05)&&this.still<20)return this.run;
+        this.still=0;this.lastDeg=null;
         // Down again, the automatic takes over if it had them before.
         if(this.run<0&&this.was)this.auto=true;if(this.run<0)this.was=false;this.run=0;return 0;
       }

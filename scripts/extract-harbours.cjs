@@ -333,6 +333,13 @@ for(const zone of zones){
 // The sailable ferry route between the two berths, in game metres.
 const ferry=byId(layers[0],25844837).geometry.map(metric).reverse();
 chart.ferryRoute=leg(ferry);
+// The berths of the car ferry to Lyø and Avernakø, from the ends of her routes
+// in OpenStreetMap (ways 36973884 and 141509969). In Faaborg it lies 200 m
+// south-east of the berth of the Bjørnø ferry.
+const CAR_BERTHS={'faaborg-havn':{x:104.79,y:-56.17,heading:-2.05,quayX:108,quayY:-50,quays:'faaborg-lyo'},
+ 'lyo-havn':{x:-1304.23,y:-1119.12,heading:2.3,quayX:-1299.6,quayY:-1124.3},
+ 'avernako-havn':{x:170.45,y:-1453.02,heading:1.65,quayX:171,quayY:-1460}};
+for(const [id,berth] of Object.entries(CAR_BERTHS))chart.ports.find(p=>p.id===id).carBerth=berth;
 // Marks and hazards added by extract-sea-marks.cjs stay.
 const current={};install(chartFile)(current);
 const known=new Set(chart.marks.map(m=>m[0]));
