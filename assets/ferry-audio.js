@@ -95,7 +95,7 @@ function create(ctx,destination,{water:sea=destination,around=destination}={}){
   if(all===lone){lone[0].rpm=Math.max(IDLE,FULL*shaft);lone[0].load=clamp(.1+.65*push+.5*Math.max(0,order-shaft),0,1);}
   // In gear at low revs the propeller drags on her, astern more than ahead.
   const way=shaft>.03?Math.sign(m.shaft):0,strain=(way<0?1:way?.6:0)*(1-smooth((shaft-.3)/.4));
-  all.forEach((e,i)=>g.engines[i].update({rpm:number(e.shown??e.rpm),load:number(e.load),exhaust:e.exhaust,volume:all.length>1?(i?.62:.74):1.25,strain,gear,lever:gear},t,.05));
+  all.forEach((e,i)=>g.engines[i].update({rpm:number(e.shown??e.rpm),load:number(e.load),exhaust:e.exhaust,volume:all.length>1?(i?.62:.74):1.25,strain,gear},t,.05));
   if(g.prop){const e=all[0];g.prop.update({rpm:number(e.shown??e.rpm),full:m.full||FULL,gear:way,order:gear,bite:m.water==='sail'?(shaft>=.10?Math.sign(m.shaft):0):gear,gas:order,under:number(m.under??e.under??1),exhaust:number(e.exhaust??0),thrust:m.thrust},t);}
   // The clutch takes hold, or lets go.
   if(before&&before.gear!==gear)strike(t,gear?1.1:.55,.03);

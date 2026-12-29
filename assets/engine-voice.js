@@ -40,10 +40,7 @@ const HEARD={
   // is nothing to hear change. Each is heard alone at its knot and fades all the
   // way to the next. at: its revs. The worked out voice steps back to `back` as
   // they take over, `rasp` is dB of raw edge added to them towards full speed, and `swell` is how much louder she gets towards full speed.
-  real:[{name:'mahogni-tomgang',knot:850,at:865},{name:'mahogni-1300',knot:1300,at:1300,level:1.2},{name:'mahogni-1900',knot:1900,at:1900,level:1.6},{name:'mahogni-2700',knot:2700,at:2700,level:1},{name:'mahogni-3600',knot:3600,at:3600,level:.95},{name:'mahogni-4800',knot:4800,at:4800,level:.95}],back:.3,swell:.6,rasp:7,
-  // As the lever goes she falls away for a moment, as an engine out of gear,
-  // so that the box is heard going home. depth: how much of her goes.
-  duck:{depth:.9,sag:110}},
+  real:[{name:'mahogni-tomgang',knot:850,at:865},{name:'mahogni-1300',knot:1300,at:1300,level:1.2},{name:'mahogni-1900',knot:1900,at:1900,level:1.6},{name:'mahogni-2700',knot:2700,at:2700,level:1},{name:'mahogni-3600',knot:3600,at:3600,level:.95},{name:'mahogni-4800',knot:4800,at:4800,level:.95}],back:.3,swell:.6,rasp:7},
  twin:{rest:.6,open:{tone:1.4,bite:3,level:1.12},full:6000,tone:[6000,10000],quiet:.5,level:1.25,roar:.08,heavy:3,bite:1,rough:[.08,.04],band:[260,560],dip:180},
  rib:{rest:1,still:0,open:{tone:3.5,bite:9,level:1.30},full:6200,tone:[500,1300],quiet:.62,level:1.28,roar:.45,heavy:3,bite:1.5,shelf:180,floor:3,rough:[.10,.04],band:[260,560],sub:.022,dip:190},
  six:{rest:0,open:{tone:1,bite:0,level:1},full:2500,tone:[1350,1000],quiet:.80,level:1.5,roar:.36,heavy:6,bite:.5,sub:.012,dip:80},
@@ -94,7 +91,7 @@ function popsOf(ctx){
 class EngineVoice{
  // seat: which engine in the boat it is. It starts its loops another place.
  constructor(ctx,out,kind,seat=0){
-  this.ctx=ctx;this.kind=kind;this.seat=seat;this.set=loopsOf(ctx,kind);this.look=HEARD[kind];this.nodes=[];this.sources=[];this.rows=[];this.turn=-1;this.pull=0;this.worked=0;this.over=0;this.lever=null;this.thrown=-9;this.held=0;this.geared=null;this.bit=-9;this.pop=0;this.seed=6007+seat*389;
+  this.ctx=ctx;this.kind=kind;this.seat=seat;this.set=loopsOf(ctx,kind);this.look=HEARD[kind];this.nodes=[];this.sources=[];this.rows=[];this.turn=-1;this.pull=0;this.worked=0;this.over=0;this.geared=null;this.bit=-9;this.pop=0;this.seed=6007+seat*389;
   const gain=(to,value=0)=>{const g=ctx.createGain();g.gain.value=value;g.connect(to);this.nodes.push(g);return g;};
   const filter=(type,f,q,to,boost=0)=>{const b=ctx.createBiquadFilter();b.type=type;b.frequency.value=f;b.Q.value=q;b.gain.value=boost;b.connect(to);this.nodes.push(b);return b;};
   this.out=gain(out,1);this.gain=out;
@@ -138,15 +135,7 @@ class EngineVoice{
  // exhaust: the share of the pipe's mouth under water. cut: held at the limiter.
  // strain: 0 in neutral, towards 1 in gear and most astern. gear: which way the
  // box stands, so that the revs can sag as the clutch goes home.
- update({rpm,load,volume=1,bright=1,exhaust,cut=false,strain=0,gear,lever},t,glide=.03){
-  if(this.look.duck&&lever!==undefined){
-   const now=Math.sign(number(lever));
-   // From ahead to astern the box has further to go.
-   if(this.lever!==null&&now!==this.lever){this.thrown=t;this.held=now&&this.lever?.45:.3;}
-   this.lever=now;
-   const late=t-this.thrown-this.held,fall=late<0?1:Math.exp(-late/.16);
-   if(fall>.02){volume*=1-this.look.duck.depth*fall;rpm-=this.look.duck.sag*fall;glide=Math.min(glide,.02);}
-  }
+ update({rpm,load,volume=1,bright=1,exhaust,cut=false,strain=0,gear},t,glide=.03){
   if(gear!==undefined){const now=Math.sign(number(gear));if(now&&this.geared===0)this.bit=t;this.geared=now;}
   const since=t-this.bit;if(this.look.dip&&since<1)rpm=Math.max(rpm*.7,rpm-this.look.dip*1.5*Math.min(1,since/.07)*Math.exp(-since/.25));
   this.fit(t);const look=this.look,k=this.knob,turns=clamp(rpm/look.full,0,1.35);strain=clamp(number(strain));

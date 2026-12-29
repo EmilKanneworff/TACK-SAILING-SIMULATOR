@@ -84,7 +84,7 @@ function create(ctx,destination,{water:sea=destination,around=destination}={}){
    // An engine with nothing to push races, but it does not roar as under load.
    // In gear at low revs the propeller drags on her, astern more than ahead.
    const strain=!e.gear||voices.pump&&e.gear>0?0:(e.gear<0?1:.7)*wet*smooth(200,600,rpm);
-   engine.update({rpm,load:number(e.load)*(e.gear===0?1:mix(.45,1,wet)),exhaust,cut:!!e.cut,volume,gear:voices.pump?undefined:e.gear,lever:Math.abs(number(e.order??e.gear))<.04?0:e.order??e.gear,strain:strain*(1-smooth(.25,.65,rpm/voices.full))},t);
+   engine.update({rpm,load:number(e.load)*(e.gear===0?1:mix(.45,1,wet)),exhaust,cut:!!e.cut,volume,gear:voices.pump?undefined:e.gear,strain:strain*(1-smooth(.25,.65,rpm/voices.full))},t);
    prop.update({rpm,full:voices.full,gear:e.gear,order:Math.abs(number(e.order??e.gear))<.04?0:e.order??e.gear,bite:e.gear,gas:e.order,under,wet,exhaust:number(exhaust??0),thrust:e.thrust,volume},t);
    if(g.pump){
     const p=g.pump,turns=clamp(rpm/voices.full,0,1.1),dry=(1-wet)*smooth(.16,.5,turns),note=rpm/60*3;

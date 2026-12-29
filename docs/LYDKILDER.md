@@ -131,11 +131,9 @@ CC BY kræver, at ophavsmanden nævnes. Det sker her og i spillet.
 
 ## Gearklonk
 
-Spilles, når en motor går i eller ud af gear. Der er ikke fundet en fri optagelse af et bådgear, så de to filer er sat sammen af optagelser af Joseph Sardin fra BigSoundBank, alle CC0. `gearklonk` lyder, når grebet flyttes: stallåsens klik og et lille tik fra skralden, et knirk (en [stor skralde](https://bigsoundbank.com/large-ratchet-s0795.html), spillet langsomt), et skub ([bagagerumslåget](https://bigsoundbank.com/car-trunk-1-s1512.html) bagfra) og et dybt dunk (samme låg, langsomt og uden diskant). `gearbid` er klonket af jern, når gearet griber og båden får sit ryk ([stallås, der låses op](https://bigsoundbank.com/barn-lock-unlocking-s1539.html) og [låses](https://bigsoundbank.com/barn-lock-locking-s1540.html), med vægt fra bagagerumslåget). Slaget er spillet en trediedel dybere og uden det meste af diskanten, med et regnet dybt dunk under, så det mest er bas og kun lidt metal. Hvad der er tilbage af `gearklonk`, dæmpes, når klonket kommer.
+Der er ikke fundet en fri optagelse af et bådgear, så de to filer er lavet af optagelser af Joseph Sardin fra BigSoundBank, alle CC0, og de er lavpasfiltreret, så der ingen lys metalklang er. `gearklonk` lyder, når grebet flyttes: et kort skrab (en [stor skralde](https://bigsoundbank.com/large-ratchet-s0795.html)) med et svagere lag af knirk og dunk ([bagagerumslåget](https://bigsoundbank.com/car-trunk-1-s1512.html), [stallås, der låses op](https://bigsoundbank.com/barn-lock-unlocking-s1539.html) og [låses](https://bigsoundbank.com/barn-lock-locking-s1540.html)). `gearbid` er ét dybt, dæmpet bump, når gearet griber og båden får sit ryk (mest bunden af bagagerumslåget, med et beregnet dumpt tryk under). Går gearet i neutral, lyder der intet bump.
 
 Optagelserne hedder hos BigSoundBank "Large ratchet", "Car trunk 1", "Barn lock, unlocking" og "Barn lock, locking".
-
-På Mahognien falder motoren kort væk, mens grebet flyttes, så gearet kan høres over den.
 
 ## Lyde, spillet selv beregner
 
