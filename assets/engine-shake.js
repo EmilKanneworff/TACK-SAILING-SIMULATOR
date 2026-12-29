@@ -9,16 +9,16 @@ const TAU=Math.PI*2,clamp=(x,a,b)=>Math.max(a,Math.min(b,x)),smooth=(a,b,x)=>{co
 // second, so nothing faster than 23 a second is asked for.
 const LOOK={
  gummi:{shift:.0045,roll:.017,kick:.13,order:1,idle:900,fast:3200},
- rib:{shift:.0028,roll:.009,kick:.095,order:1,idle:650,fast:3000},
+ // Her own shake is 15 % less than the rest: the owner liked it so (29 Dec).
+ rib:{shift:.0028*.85,roll:.009*.85,kick:.095,order:1,idle:650,fast:3000},
  jetski:{shift:.0012,roll:.009,kick:0,order:.8,idle:1600,fast:4500},
  mahogni:{shift:.0012,roll:.0032,kick:.012,order:.5,idle:650,fast:2500,lumpy:.6},
  speedboat:{shift:.0024,roll:.007,kick:.085,order:1,idle:650,fast:3000},
  minijet:{shift:.0012,roll:.009,kick:0,order:.8,idle:1600,fast:4500},
  ferry:{shift:.0035,roll:.0012,kick:.007,order:.75,idle:650,fast:1800}
 };
-// The owner asked for 15 % less than first shown (28 Dec), and then 15 % less
-// again on every motorboat (29 Dec).
-const SHAKE=.85*.85;
+// The owner asked for 15 % less than first shown (28 Dec).
+const SHAKE=.85;
 const now={x:0,y:0,z:0,roll:0,pitch:0};
 // The tremble at these revs. It is strongest at idle and a third as much under way.
 function buzz(look,time,rpm,i=0){
