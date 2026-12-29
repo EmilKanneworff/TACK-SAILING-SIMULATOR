@@ -976,8 +976,11 @@ root.SailingBoatWater={BoatWater,TUNE,STEP,DEPTHS,CURRENT_CELL,fitKernel,ARMS,mi
   return (x,y)=>{
    const depth=-(root.SailingWorld?.heightAt(x,y)??-60);
    moles??=(root.SeaChart?.ports||[]).flatMap(port=>(port.docks||[]).filter(dock=>dock[1]).flatMap(([,,path,width=1.45])=>
-    path.slice(1).map(([u,v],i)=>({a:path[i][0],b:path[i][1],u,v,half:width/2}))));
+    path.slice(1).map(([u,v],i)=>{const a=path[i][0],b=path[i][1],reach=width/2+2.2;
+     return {a,b,u,v,half:width/2,left:Math.min(a,u)-reach,right:Math.max(a,u)+reach,low:Math.min(b,v)-reach,high:Math.max(b,v)+reach};})));
    for(const m of moles){
+    // A mole further off than 2.2 m changes nothing.
+    if(x<m.left||x>m.right||y<m.low||y>m.high)continue;
     const dx=m.u-m.a,dy=m.v-m.b,t=clamp(((x-m.a)*dx+(y-m.b)*dy)/(dx*dx+dy*dy||1),0,1),away=Math.hypot(x-m.a-t*dx,y-m.b-t*dy)-m.half;
     if(away<.4)return 0;
     if(away<2.2)return Math.min(depth,.3+(away-.4)*.4);
