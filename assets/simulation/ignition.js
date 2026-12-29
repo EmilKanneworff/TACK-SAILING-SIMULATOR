@@ -20,7 +20,7 @@ const KINDS={
  ferry:{crank:2.2,turn:150,beat:5.5,fires:[1.05,1.45,1.72,1.98],flare:1.35,settle:3.4,gap:1.6,stop:2,cough:1.35},
  aux:{crank:.95,turn:240,beat:8.5,fires:[.55,.76],flare:1.55,settle:1,gap:0,stop:.9,cough:.55}
 };
-const BOATS={rib:'outboard',gummi:'outboard',mahogni:'v8',speedboat:'v8',jetski:'jet',minijet:'jet',ferry:'ferry'};
+const BOATS={rib:'outboard',gummi:'outboard',mahogni:'v8',speedboat:'v8',jetski:'jet',minijet:'jet',ferry:'ferry',faaborg3:'ferry'};
 const kindOf=id=>BOATS[id]||'aux';
 // The time on engine i's own timeline.
 const own=(k,key,i)=>key.t-i*k.gap*(key.off?.25:1);

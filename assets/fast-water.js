@@ -54,6 +54,7 @@
       const P=scene.P,a=P.axes(s.theta),V=(s.vx-(s.waterX||0))*a.fx+(s.vy-(s.waterY||0))*a.fy;
       const list=this.streams(s);
       if(scene.model.sailboard)this.splash(scene,s,a,env);this.throwDrops(scene,s,a,V,dt,list,env);
+      if(!scene.isRemoteActor)this.plume(scene,s,a,V,dt,list,env);
     }
     // The sailor and the rig hit the water each at their own moment and place.
     // How much they throw up depends on how hard they come down: slung over the
@@ -134,13 +135,10 @@
         for(const [rise,aside,share] of [[r0+r1*V,0,.6],[s0+s1*V,.9,.25],[s0+s1*V,-.9,.25]])
           scene.shedDrops(s,{x:at.x,y:at.y,h:h+.05,vx:a.fx*V*.10+a.rx*aside*(1+.04*V),vy:a.fy*V*.10+a.ry*aside*(1+.04*V),vh:rise,ax:wind.vx*.12,ay:wind.vy*.12,strength:Math.min(1,power*1.15),drops:true},(low?90:this.look.cloud)*many*cloud*share*elapsed,.6,elapsed);
       }
-      // The rooster tail: a narrow plume of small torn puffs and loose drops,
-      // kept small because every puff it covers the picture with is drawn over
-      // the others. It pulses as the blades come round.
+      // Loose drops round the rooster tail. Its white body is drawn by plume().
       if(own)for(const [i,e] of list.entries()){const q=this.tail(s,V,i);if(!q||q.strength<.04)continue;
-        const at=scene.P.bodyPoint(s,{x:e.x-.35,y:0,z:e.z}),h=scene.P.waveHeightAt(at.x,at.y,s.time,env),jag=1+.11*Math.sin(s.time*23+i*2)+.08*Math.sin(s.time*41+i*5);
-        for(const [share,drops] of [[.55,false],[.8,false],[1,false],[1.08,true]]){const aside=(this.random()-.5)*(.25+.6*q.up);
-          scene.shedDrops(s,{x:at.x,y:at.y,h:h+.05,vx:s.vx*.5+a.rx*aside,vy:s.vy*.5+a.ry*aside,vh:q.vh*share*jag,ax:wind.vx*.12,ay:wind.vy*.12,strength:clamp(q.strength,0,1),heft:.8,drops,fall:12,life:1.1},(low?50:170)*(drops?5:1)*many*q.strength*elapsed,.4,elapsed);}}
+        const at=scene.P.bodyPoint(s,{x:e.x-.35,y:0,z:e.z}),h=scene.P.waveHeightAt(at.x,at.y,s.time,env),aside=(this.random()-.5)*(.4+1.4*q.up);
+        scene.shedDrops(s,{x:at.x,y:at.y,h:h+.05,vx:s.vx*.5+a.rx*aside,vy:s.vy*.5+a.ry*aside,vh:q.vh*(.6+.5*this.random()),ax:wind.vx*.12,ay:wind.vy*.12,strength:clamp(q.strength,0,1),drops:true,life:1.4},(low?90:320)*many*q.strength*elapsed,.5,elapsed);}
       // In a turn a wall of white water leaves her outer quarter.
       const pull=this.pull(s),hard=smooth(.15,.6,Math.abs(pull))*smooth(2.5,6,V)*wet;
       if(hard>.03){const side=-Math.sign(pull);
@@ -161,6 +159,70 @@
       const up=smooth(1,t.out,(s.motor.trim||0)*180/Math.PI),power=smooth(1800,4200,Math.abs(e.rpm||0))*smooth(.05,.45,e.under??e.wet??1)*smooth(6,15,V);
       // Metres a second upwards: 5 carries the top of the tail some 1.2 m high.
       return {up,power,vh:.5+.04*V+5*up*smooth(6,16,V),strength:power*(.25+.75*up)};
+    }
+    // The body of the rooster tail: one arch of torn water from the motors and
+    // aft. Puffs did the same with dozens of clear layers over each other; the
+    // arch lays at most two on a point of the picture.
+    plume(scene,s,a,V,dt,list,env){
+      let strength=0,up=0,across=0,aft=0,z=0,n=0;
+      for(const [i,e] of list.entries()){const q=this.tail(s,V,i);if(!q||q.strength<.04)continue;strength+=q.strength;up+=q.up;aft+=e.x;z+=e.z;n++;across=Math.max(across,Math.abs(e.z));}
+      strength=n?strength/n:0;up=n?up/n:0;
+      // It grows out from the motors and sinks back, it does not switch on.
+      const f=this.fan??={strength:0,up:0,aft:0,z:0,across:0};
+      const rise=1-Math.exp(-dt/(strength>f.strength?.45:.25));f.strength+=(strength-f.strength)*rise;f.up+=(up-f.up)*rise;
+      if(n){f.aft=aft/n;f.z=z/n;f.across=across-Math.abs(z/n);}
+      const show=f.strength>.03&&!!scene.foamPoints?.visible;
+      if(!show){if(f.mesh)f.mesh.visible=false;return;}
+      const T=scene.T,NU=26,NV=12;
+      if(!f.mesh){
+        const g=new T.BufferGeometry(),uv=new Float32Array((NU+1)*(NV+1)*2),index=[];
+        g.setAttribute('position',new T.BufferAttribute(new Float32Array((NU+1)*(NV+1)*3),3).setUsage(T.DynamicDrawUsage));
+        for(let i=0;i<=NU;i++)for(let j=0;j<=NV;j++){uv.set([i/NU,j/NV],(i*(NV+1)+j)*2);if(i<NU&&j<NV){const k=i*(NV+1)+j;index.push(k,k+NV+1,k+1,k+1,k+NV+1,k+NV+2);}}
+        g.setAttribute('uv',new T.BufferAttribute(uv,2));g.setIndex(index);
+        const material=new T.ShaderMaterial({transparent:true,depthWrite:false,side:T.DoubleSide,forceSinglePass:true,
+          uniforms:{foamPattern:{value:scene.hullWater.texture},flow:{value:0},amount:{value:0},light:{value:1},length:{value:8}},
+          vertexShader:`varying vec2 at;varying vec3 away,facing;void main(){at=uv;vec4 world=modelViewMatrix*vec4(position,1.);away=-world.xyz;facing=normalMatrix*normal;gl_Position=projectionMatrix*world;}`,
+          fragmentShader:`uniform sampler2D foamPattern;uniform float flow,amount,light,length;varying vec2 at;varying vec3 away,facing;
+            void main(){
+              // The pattern streams aft, fast enough to be seen as water flung.
+              vec2 run=vec2(at.x*length*.20-flow,at.y*1.6);
+              vec3 broad=texture2D(foamPattern,run*vec2(.55,.8)).rgb,fine=texture2D(foamPattern,run*vec2(1.7,2.6)+broad.rg*.35).rgb,
+                puffs=texture2D(foamPattern,vec2(at.x*length*.09-flow*.47,at.y*.9+.37)).rgb;
+              float grain=broad.r*.35+broad.g*.2+puffs.r*.25+puffs.g*.2,speck=fine.r*.5+fine.g*.5;
+              float top=1.-abs(at.y*2.-1.);
+              // Dense by the motors; thinner and torn towards the crest and far aft.
+              float body=1.17-.85*at.x*at.x-.75*top*top+(grain-.55)*(1.3+1.1*at.x+2.1*top);
+              // Seen along its skin it fades out, so it has no edge to see.
+              float soft=smoothstep(.02,.46,abs(dot(normalize(facing),normalize(away))));
+              float ends=smoothstep(0.,.04,at.x)*(1.-smoothstep(.55,1.,at.x));
+              float alpha=smoothstep(.05,1.15,body)*(.72+.56*speck)*soft*ends*amount;
+              // Loose drops where it has torn open.
+              alpha=max(alpha,step(.74,speck)*smoothstep(-.45,.25,body)*(.35+.65*soft)*ends*amount*.75);
+              if(alpha<.015)discard;
+              gl_FragColor=vec4(mix(vec3(.66,.77,.81),vec3(1.,1.,.985),clamp(.45+.5*top+(grain-.5)*1.6,0.,1.))*light,alpha);
+              #include <tonemapping_fragment>
+              #include <colorspace_fragment>
+            }`});
+        f.mesh=new T.Mesh(g,material);f.mesh.frustumCulled=false;f.mesh.renderOrder=4;f.mesh.name='Rooster tail';scene.scene.add(f.mesh);
+      }
+      // One motor throws a shorter and lower tail than two.
+      const size=.72+.28*clamp(list.length-1,0,1),from=scene.P.bodyPoint(s,{x:f.aft-.3,y:0,z:f.z}),length=(4+13*f.up)*size,height=(.3+2.25*f.up*smooth(6,16,V))*(.5+.5*f.strength)*size,g=f.mesh.geometry,position=g.attributes.position;
+      const level=[0,.5,1].map(u=>scene.P.waveHeightAt(from.x-a.fx*u*length,from.y-a.fy*u*length,s.time,env));
+      for(let i=0,k=0;i<=NU;i++){
+        const u=i/NU,d=u*length,sea=u<.5?mix(level[0],level[1],u*2):mix(level[1],level[2],u*2-1);
+        const crest=height*1.55*(1-Math.exp(-u*6))*Math.pow(1-u*u,.8),half=.28+f.across*(1-.6*u)+1.0*u*(.5+.5*f.up);
+        for(let j=0;j<=NV;j++,k++){
+          const turn=Math.PI*j/NV,arch=Math.pow(Math.sin(turn),.85),run=d*1.3-s.time*13;
+          // The crest heaves slowly and the heaps travel aft. The fine rags
+          // are the pattern's work, for so few corners would show as peaks.
+          const rag=1+(.13*Math.sin(run+j*.7)+.09*Math.sin(run*1.9-j*1.3))*smooth(0,.2,u);
+          const side=Math.cos(turn)*half*(.9+.1*rag);
+          position.setXYZ(k,from.x-a.fx*d+a.rx*side,sea+.02+crest*arch*rag,-(from.y-a.fy*d+a.ry*side));
+        }
+      }
+      position.needsUpdate=true;g.computeVertexNormals();
+      const u=f.mesh.material.uniforms;u.flow.value=(s.time*2.3)%64;u.amount.value=clamp(f.strength*1.25,0,1)*.95;u.length.value=length;
+      u.light.value=clamp(.70+scene.waterUniforms.sunStrength.value*.27,.65,1);
     }
     // Metres the sheet has run out from her side.
     reach(q){return .3+Math.min(1,1.6*Math.abs(q.pull))*(2.2+.11*q.V)*2.4*this.look.sheet*(1-Math.exp(-(q.age+.12)/.8));}
@@ -235,7 +297,7 @@
         }
       }
     }
-    dispose(){this.path.length=0;}
+    dispose(){this.path.length=0;const m=this.fan?.mesh;if(m){m.removeFromParent();m.geometry.dispose();m.material.dispose();this.fan=null;}}
   }
   FastWater.wakeSlope=wakeSlope;
   global.TackFastWater=FastWater;

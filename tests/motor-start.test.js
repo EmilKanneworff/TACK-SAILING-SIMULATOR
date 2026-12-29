@@ -1,6 +1,6 @@
-// The key in the browser: she cranks and shakes, settles to idle, and stops
-// into silence and stillness. No key or button is bound yet for the motor
-// boats, so the order is given to the helm directly.
+// The key in the browser: I, or the Nøglen dial, on the motor boats and M on
+// the sailing boats. She cranks and shakes, settles to idle, and stops into
+// silence and stillness.
 const {test,expect}=require('@playwright/test');
 const {spawn}=require('node:child_process');
 test.use({launchOptions:{executablePath:process.env.CHROME_PATH||'/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',args:['--enable-unsafe-swiftshader','--autoplay-policy=no-user-gesture-required']}});
@@ -25,17 +25,18 @@ test('the key starts and stops her, heard and seen',async({page})=>{
  try{
   await page.goto('http://127.0.0.1:34193');await page.waitForFunction(()=>window.SAILING_GAME&&window.TackStartAudio);
   await page.locator('#quality').evaluate(select=>{select.value='1';select.dispatchEvent(new Event('change',{bubbles:true}));});
-  for(const id of ['mahogni','rib','ferry']){
+  for(const id of ['mahogni','rib','ferry','faaborg3']){
    await page.evaluate(id=>{document.querySelector(`[data-boat="${id}"]`).click();document.querySelector('#restartButton').click();},id);
    await page.waitForFunction(id=>SAILING_GAME.state.boatId===id&&SAILING_GAME.state.motor,id,{timeout:20000});
    await page.evaluate(()=>SAILING_GAME.audio.start());await page.waitForTimeout(2500);
    const idle=await watch(page,1000);expect(idle.loud).toBeGreaterThan(.005);
-   await page.evaluate(()=>{SAILING_GAME.helm.order.off=true;});
+   await page.keyboard.press('i');
    await page.waitForFunction(()=>SAILING_GAME.state.motor.key?.off&&SAILING_GAME.state.motor.key.t>4,null,{timeout:30000});
    await page.waitForTimeout(500);
    const still=await watch(page,1000);
    expect(still.rpm).toBe(0);expect(still.loud).toBeLessThan(idle.loud*.1);expect(still.shake).toBeLessThan(1e-4);
-   const started=watch(page,4000);await page.evaluate(()=>{SAILING_GAME.helm.order.off=false;});
+   // Started again from the dial.
+   const started=watch(page,4000);await page.locator('#gearDials [data-dial=off]').click();
    const starting=await started;
    expect(starting.loud).toBeGreaterThan(still.loud*5+.005);expect(starting.shake).toBeGreaterThan(.001);
    await page.waitForFunction(()=>!SAILING_GAME.state.motor.key,null,{timeout:30000});

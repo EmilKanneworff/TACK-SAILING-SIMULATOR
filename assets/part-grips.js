@@ -77,7 +77,7 @@
 
   // Everything that can be pressed besides what gear-view.js has found itself.
   function grips(parts){
-    const {scene}=parts,list=scene.craft?scene.craft.grips():scene.ferry?ferry(scene):sailing(parts);
+    const {scene}=parts,list=scene.craft?scene.craft.grips():scene.ferry?scene.ferry.grips?.()||ferry(scene):sailing(parts);
     // Hung out, a fender covers its own length of the side. Stowed, the place
     // on the rail where it belongs is what one takes hold of.
     if(parts.fender)for(const {x,side} of parts.fender.places){

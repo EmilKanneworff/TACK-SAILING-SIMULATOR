@@ -68,7 +68,7 @@
   </div>
   <div class="launch-gear gear-dials" role="group" aria-label="Udstyr"><div class="dial-row">${DIALS}</div></div>
 </div>
-<div class="launch-foot"><button type="button" data-do="view"><span></span> <kbd>C</kbd></button><button type="button" data-do="park">Parkér bilen <kbd>P</kbd></button><button type="button" data-do="brake">Håndbremse</button><details class="launch-more"><summary>Mere</summary><div>${SELDOM}<button type="button" data-do="lines">Hjælpelinjer</button><button type="button" data-do="tips">Tip</button><button type="button" data-do="again">Start forfra</button><button type="button" data-do="skip">Direkte i vandet</button></div></details></div>`;
+<div class="launch-foot"><button type="button" data-do="view"><span></span> <kbd>C</kbd></button><button type="button" data-do="park">Parkér bilen <kbd>P</kbd></button><button type="button" data-do="brake">Håndbremse</button><button type="button" class="launch-board" data-do="swap">Til båden <kbd>B</kbd></button><details class="launch-more"><summary>Mere</summary><div>${SELDOM}<button type="button" data-do="lines">Hjælpelinjer</button><button type="button" data-do="tips">Tip</button><button type="button" data-do="again">Start forfra</button><button type="button" data-do="skip">Direkte i vandet</button></div></details></div>`;
   // What the reversing camera shows on top of the picture.
   const GUIDE=`<svg><path class="far"/><path class="mid"/><path class="close"/><path class="marks"/></svg><p><b>Bakkamera</b><span class="bend"></span><span class="depth"></span></p>`;
 
@@ -121,8 +121,8 @@
     get state(){return this.api.state();}
     // The keys drive the car.
     get on(){const t=this.state?.tow;return !!t&&!t.aboard;}
-    // Aboard, but still so close to the slipway that the car matters.
-    get near(){const s=this.state,t=s?.tow;return !!t&&t.aboard&&Math.min(Math.hypot(s.x-t.car.x,s.y-t.car.y),Math.hypot(s.x-t.trailer.x,s.y-t.trailer.y))<80;}
+    // Aboard, and he can still go back to the car: the car's button and keys are there.
+    get near(){const s=this.state,t=s?.tow;return !!t&&t.aboard&&!global.SailingTow.ACTS.leave.why(t,s);}
     begin(state,difficulty){
       const start=has(state.boatId)&&(this.api.wanted()||this.fetched===state.boatId)&&!this.past;this.past=false;this.blend=this.facing=this.ahead=this.calm=0;this.ask={};this.aboard=false;this.stale=false;this.tip={id:null,since:0,until:0};
       if(!start)return false;
@@ -243,6 +243,9 @@
         const way=g.id==='in'?1:g.id==='out'?-1:0;
         const why=way<0&&W.aground(t)?'shallow':way?(t.lashed?way>0?'home':null:winch):W.ACTS[g.id]?.why(t,s);
         set(g.word,why?FAR[why]||'':way?t.strap.way===way?'Kører':'Hold':g.id==='engines'&&!v&&t.started?'Kører':v?g.on:g.off);flag(b,'far',why);}
+      // Out in the streets the panel is the map's, but not from the helm.
+      const street=on&&Drive().out(t);flag(this.box,'driving',street);
+      if(e.way.hidden===street)e.way.hidden=!street;
       if(!on)return;
       const car=t.car,bend=Math.round(Math.abs(angle(t))/DEG),S=global.SailingSlipway;
       set(e.gear,car.park?'P':car.gear<0?'R':car.gear>0?'D':'N');set(e.speed,String(Math.round(Math.abs(car.speed)*3.6)));
@@ -251,7 +254,7 @@
       set(e.load,t.depth<=0?'På land':'Vand '+metres(t.depth));
       const put=(node,p)=>{const at=S.local(p.x,p.y),turn=(p.theta-S.heading)/DEG;node.setAttribute('transform',`translate(${at.v.toFixed(2)} ${(-at.u).toFixed(2)}) rotate(${(180-turn).toFixed(1)})`);};
       put(e.car,t.car);put(e.trailer,t.trailer);put(e.boat,s);flag(e.boat,'small',t.id==='jetski');
-      const c=S.local(car.x,car.y),p=S.local(t.trailer.x,t.trailer.y),middle=t.hitched?p:{u:c.u+4,v:clamp(c.v,-28,28)};const street=Drive().out(t),w=Drive().span;flag(e.plan,'street',street);flag(this.box,'driving',street);if(e.way.hidden===street)e.way.hidden=!street;
+      const c=S.local(car.x,car.y),p=S.local(t.trailer.x,t.trailer.y),middle=t.hitched?p:{u:c.u+4,v:clamp(c.v,-28,28)};const w=Drive().span;flag(e.plan,'street',street);
       // Out in the streets the map turns with the car, so left is left.
       const swing=street?`rotate(${((t.car.theta-S.heading)/DEG-180).toFixed(1)} ${c.v.toFixed(1)} ${(-c.u).toFixed(1)})`:'';if(e.turn.getAttribute('transform')!==swing)e.turn.setAttribute('transform',swing);
       if(street){const [turn,left]=this.advice();set(e.way.firstChild,turn);set(e.way.lastChild,left);}

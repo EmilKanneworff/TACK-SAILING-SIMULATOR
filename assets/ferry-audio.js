@@ -78,7 +78,7 @@ function create(ctx,destination,{water:sea=destination,around=destination}={}){
  }
  // aboard: heard on her own deck. waves: height of the sea, m.
  function update(state,volume,aboard=false,waves=0){
-  const t=ctx.currentTime,m=state?.boatId==='ferry'?state.motor:null,on=clamp(number(volume),0,1);
+  const t=ctx.currentTime,m=state&&global.SailingFerry.isFerry(state.boatId)?state.motor:null,on=clamp(number(volume),0,1);
   const before=last,ramp=clamp(number(m?.ramp),0,1);
   const gear=Math.sign(number(m?.throttle));
   last=m?{ramp,moored:m.moored||null,gear}:null;
@@ -96,7 +96,7 @@ function create(ctx,destination,{water:sea=destination,around=destination}={}){
   // In gear at low revs the propeller drags on her, astern more than ahead.
   const way=shaft>.03?Math.sign(m.shaft):0,strain=(way<0?1:way?.6:0)*(1-smooth((shaft-.3)/.4));
   all.forEach((e,i)=>g.engines[i].update({rpm:number(e.shown??e.rpm),load:number(e.load),exhaust:e.exhaust,volume:all.length>1?(i?.62:.74):1.25,strain,gear},t,.05));
-  if(g.prop){const e=all[0];g.prop.update({rpm:number(e.shown??e.rpm),full:m.full||FULL,gear:way,order:gear,under:number(m.under??e.under??1),exhaust:number(e.exhaust??0),thrust:m.thrust},t);}
+  if(g.prop){const e=all[0];g.prop.update({rpm:number(e.shown??e.rpm),full:m.full||FULL,gear:way,order:gear,bite:m.water==='sail'?(shaft>=.10?Math.sign(m.shaft):0):gear,gas:order,under:number(m.under??e.under??1),exhaust:number(e.exhaust??0),thrust:m.thrust,kick:m.water==='sail'?undefined:m.kick??null},t);}
   // The clutch takes hold, or lets go.
   if(before&&before.gear!==gear)strike(t,gear?1.1:.55,.03);
   const bow=clamp(Math.abs(number(m.bow)),0,1);

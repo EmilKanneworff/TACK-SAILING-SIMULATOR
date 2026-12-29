@@ -233,7 +233,7 @@
     }
     // The words and buttons of the craft that has the helm now.
     fit(craft){
-      this.fitted?.leave?.();this.fitted=craft;this.helpPage.innerHTML=page(craft.help);this.trim.fit(craft.trim||undefined);this.trim.box.hidden=true;
+      this.fitted?.leave?.();this.fitted=craft;this.helpPage.innerHTML=page(craft.kit?craft.help:{...craft.help,keys:[...craft.help.keys,['I','Nøglen: tænd og sluk motoren']]});this.trim.fit(craft.trim||undefined);this.trim.box.hidden=true;
       const q=(s)=>this.panel.querySelector(s),spin=craft.side||SPIN;
       ['KeyQ','KeyE'].forEach((code,i)=>{const b=q('[data-press='+code+']'),[word,title]=spin[i];b.title=title;b.setAttribute('aria-label',title+'. Hold nede');b.childNodes[i?0:1].textContent=i?word+' ':' '+word+' ';});
       for(const code of ['KeyQ','KeyE'])q('[data-press='+code+']').hidden=!!craft.hide?.includes('spin');
@@ -263,7 +263,7 @@
     toggle(name){
       if(name==='trimAuto'){this.trim.toggle();return;}
       if(name==='cruise'){this.standing=false;this.order.cruise=!this.order.cruise&&this.order.throttle>.03;this.pressed=true;return;}
-      if(name!=='moor'){this.order[name]=!this.order[name];return;}
+      if(name!=='moor'){this.order[name]=!this.order[name];if(name==='off'&&this.order.off)this.neutral();return;}
       const fast=!!this.api.berthed();
       if(this.api.moor(!fast)){this.neutral();if(fast)this.api.toast('Trosserne er inde',3);}
       else this.api.toast(this.api.berthRefusal()||'Der er intet at fortøje ved her',4);
@@ -275,6 +275,8 @@
       if(LEVER[code]&&(!this.trim.shift||this.craft.trim===false))this.taps.push(LEVER[code]);
       if(this.craft.key?.(code,this))return true;
       if(code==='KeyF'&&this.craft.lean){this.toggle('lean');return true;}
+      // The key in the lock. The windsurfer has no engine.
+      if(code==='KeyI'&&!this.craft.kit){this.toggle('off');return true;}
       if(code==='KeyM'){if(!this.craft.hide?.includes('moor'))this.toggle('moor');return true;}
       if(code==='KeyL'){if(!this.craft.hide?.includes('lights'))this.toggle('lights');return true;}
       if(code==='KeyO'){if(this.craft.trim!==false)this.toggle('trimAuto');return true;}
@@ -297,6 +299,8 @@
       this.motor=state.motor;
       const o=this.order,fixed=this.craft?.trim===false&&!this.craft.tilt,trimming=!fixed&&this.trim.takes(push)?push:0,trim=fixed?0:this.trim.order(this.trim.shift?trimming:0,state.motor,this.highest(state));
       push=trimming?0:push;if(this.craft?.spring)this.trigger(push,dt,state);else this.run(push,dt,state);this.trimPush=trim;
+      // No gas without the engine: the lever stays at rest until she is started.
+      if(o.off)o.throttle=0;
       // Power on her lines lets them go, so she never pulls at the quay.
       if(Math.abs(o.throttle)>.08&&this.api.berthed()){this.api.moor(false);this.api.toast('Trosserne kastes',3);}
       const down=c=>this.held.has(c)?1:0;
@@ -348,6 +352,7 @@
     showBar(from,to){const a=(from*100).toFixed(1)+'%',b=(to*100).toFixed(1)+'%';if(this.bar!==a+b){this.bar=a+b;this.slider.style.setProperty('--from',a);this.slider.style.setProperty('--to',b);this.shown=null;}}
     advice(state){
       if(!state.motor?.engines)return null;
+      if(this.order.off)return ['Motoren er slukket','Tryk I, eller Nøglen, for at starte',false];
       return this.api.berthed()?['Båden er fortøjet','Giv frem med ↑. Trosserne kastes af sig selv',false]:this.craft.advice(state,this);
     }
   }
@@ -360,7 +365,7 @@
     constructor(api){this.api=api;this.ferry=new global.TackFerryBridge(api);this.craft=new CraftHelm(api);}
     get now(){return this.craft.craft?this.craft:this.ferry;}
     // The words the page shows about her elsewhere.
-    get cameraWords(){return this.craft.craft?.camera||'BOVPROPEL Q / E · RAMPE F · FORTØJ M';}
+    get cameraWords(){return this.craft.craft?.camera||(this.ferry.api.boat()==='faaborg3'?'BOVPROPEL Q / E · BROVINGE U · RAMPE F · FORTØJ M':'BOVPROPEL Q / E · RAMPE F · FORTØJ M');}
     difficultyWords(easy){return (this.craft.craft||(this.ferry.active?FERRY:null))?.difficulty[easy?'easy':'hard'];}
     get groundWords(){return this.craft.craft?.ground||'Bak stille ud mod dybere vand';}
     get rescueWords(){return this.craft.craft?.rescue||'Motoren er stoppet';}
@@ -371,7 +376,7 @@
     // A sail in the picture of the dock, or nothing for an engine.
     sail(state){return this.craft.craft?.sail?.(state)||null;}
     get quayWords(){return this.craft.craft?.quay||'Sæt motoren i neutral, og skub fri med bovpropellen';}
-    cameraName(mode){return (this.craft.craft?.cameras||(this.ferry.active?{2:'Agter',4:'Styrehus'}:{}))[mode];}
+    cameraName(mode){return (this.craft.craft?.cameras||(this.ferry.active?{2:this.ferry.bow?'Porten':'Agter',4:'Styrehus'}:{}))[mode];}
     get order(){return this.now.order;}
     // A short press on a button in the dock is one notch of the lever.
     get taps(){return this.now.taps;}
