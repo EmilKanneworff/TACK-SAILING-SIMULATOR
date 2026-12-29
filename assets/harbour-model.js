@@ -14,7 +14,7 @@
  // Roofs: 0 pantiles, 1 slate, 2 flat, 3 grey sheet, 4 thatch, 5 black seam,
  // 6 black glazed tiles, 7 brown tiles, 8 orange tiles. Ten more means a
  // half-hipped roof, twenty more a roof hipped down to the eaves.
- const ROOFS=['#bd6c4c','#4b4d50','#74746f','#8d9291','#8f8068','#3a3c3f','#35383b','#7d5c4b','#cf7a4c'];
+ const ROOFS=['#bd6c4c','#4b4d50','#74746f','#8d9291','#6c6355','#3a3c3f','#35383b','#7d5c4b','#cf7a4c'];
  const TILES=['#c07350','#ad6248','#99604a','#c97f58','#b26a4e','#a0664f','#c97450'];
  const CELL={plain:0,window:1,door:2,hatch:3,tiles:4,boards:5,slate:6,stone:7,brick:8,brickwindow:9,frame:10,framewindow:11,boardwindow:12,gate:13,thatch:14,deck:15,
   concrete:16,rubble:17,skylight:19,shop:20,twin:21,pair:22,seam:23,brickdoor:24,lantern:25,clad:26,painted:27};
@@ -216,7 +216,7 @@
  const TRAITS={
   // Faaborg
   692533336:{ridge:9,window:CELL.pair,glazed:4,tight:2.6},287557308:{ridge:6,trim:1},287557307:{ridge:5.5,trim:1},
-  376425860:{ridge:11.2,window:CELL.shop,glazed:5},376425861:{ridge:11.2,window:CELL.shop,glazed:5},376425859:{ridge:7.5,window:CELL.shop},
+  376425860:{ridge:11.2,window:CELL.shop,glazed:5},376425861:{ridge:11.2,window:CELL.shop,glazed:5},376425859:{ridge:7.5},
   376425862:{ridge:10,window:CELL.shop},376425863:{ridge:10,window:CELL.shop},376425858:{ridge:5,window:CELL.shop},
   379780897:{ridge:9.8,chimneys:2},586255401:{tent:6.3},369928415:{ridge:5.6,trim:1},379780176:{ridge:6.4,trim:1,gates:1},379780195:{ridge:6,trim:1},
   379780177:{ridge:5.6,trim:1},379780196:{ridge:8.6,gates:1},544385969:{ridge:7.4,gates:1},544385970:{ridge:5.6,gates:1},586257918:{ridge:9.8,dormers:2,chimneys:2},
