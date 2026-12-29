@@ -43,7 +43,7 @@
     view(id){return (this.gear.layout?.dials.views||[]).find(v=>v.item.id===id);}
     // A dial as a button on the line: it stands lit while the thing is in use,
     // and the anchor says how much line is out.
-    button(view,c){const {item}=view,now=item.read(c);return [item.key||'',item.name,item.id==='anchor'&&now.on?now.figure:'',item.id,!!now.on];}
+    button(view,c){const {item}=view,now=item.read(c);return [item.key||this.groups?.path(item.id)||'',item.name,item.id==='anchor'&&now.on?now.figure:'',item.id,!!now.on];}
     // The boat's extra functions. The trim's own keys are left out where 4, 5
     // and 6 already stand first on the line with the same orders.
     all(){

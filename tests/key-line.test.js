@@ -58,3 +58,22 @@ test('the ferry has her own functions on the line, and they can be pressed there
   await fenders.click();
   await expect(fenders).toHaveAttribute('data-on');
 });
+
+// Every dial has a key on it (owner, 29 Dec: "der er nogle funktioner som
+// mangler keyboard shortcut"), and Å opens Detaljer.
+test('every dial of the ferry shows its key, and the keys reach what they name', async ({ page }) => {
+  await page.goto(url());
+  await page.waitForFunction(() => window.SAILING_GAME && !document.getElementById('startButton').disabled);
+  await page.evaluate(() => { const pick = document.getElementById('introBoat'); pick.value = 'ferry'; pick.onchange(); });
+  await page.click('#startButton');
+  await page.waitForFunction(() => SAILING_GAME.state.time > .2);
+  const marks = () => page.evaluate(() => Object.fromEntries([...document.querySelectorAll('#gearDials .gear-dial')]
+    .map(d => [d.dataset.dial, d.querySelector('kbd')?.textContent || ''])));
+  await expect.poll(marks).toMatchObject({ ramp: 'F 4', moor: 'F 5', fenders: 'H 6', anchor: 'R', details: 'Å' });
+  expect(Object.values(await marks()).filter(k => !k)).toEqual([]);
+  await page.keyboard.press('KeyH'); await page.keyboard.press('Digit6');
+  await expect(page.locator('#gearDials [data-dial=fenders]')).toHaveAttribute('data-on');
+  await page.keyboard.press('Escape');
+  await page.keyboard.press('BracketLeft'); await expect(page.locator('#telemetryPanel')).toBeVisible();
+  await page.keyboard.press('BracketLeft'); await expect(page.locator('#telemetryPanel')).toBeHidden();
+});
