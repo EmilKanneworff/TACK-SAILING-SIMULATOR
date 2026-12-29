@@ -211,6 +211,10 @@
    hydroNx:14,hydroNz:8,hydroNy:5,mastFloatVolume:.027,rigDragLinear:17,rigDragQuadratic:11,rigRollDamping:1700,rigPitchDamping:3300,rigYawDamping:1400,capsizeAngle:100*D,
    ironsSpeed:.8,ironsYawAcceleration:.045,ironsMaxYawRate:7*D,flotationVolume:15,color:'#163e66'}),
   yacht:make('yacht','Turbåd 43','Nem og stabil turbåd på 13,1 meter.',{
+   // She is steered with a wheel, so going astern the rudder follows it.
+   wheel:true,
+   // Under engine at harbour speed the wheel goes hard over, to the stops.
+   harbourRudderMax:40*D,
    // The immersed spade needs less travel once there is flow over the blade.
    helmInitialFraction:.28,helmGrowthSeconds:.39,helmSpeedReference:3.8,helmMinimumFraction:.34,
    crewPoseRate:1.95,crewPoseAcceleration:6.2,crewPoseResponse:.16,

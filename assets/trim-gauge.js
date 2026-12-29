@@ -11,7 +11,7 @@
   const top=()=>{const p=global.SailingBoats?.get?.(global.SAILING_GAME.state.boatId)?.propulsion?.trim;return p&&p.tilt>p.out?p.tilt:0;};
   const free=m=>{const s=global.SAILING_GAME.state;return Math.abs(m.order||0)<=.3&&s.vx*Math.cos(s.theta)+s.vy*Math.sin(s.theta)<=6;};
   const lifted=m=>!!range&&m.trim/DEG>range.out+.5;
-  const why=m=>!top()?'':lifted(m)?'Motoren er vippet op. J sænker den':free(m)?'':'Helt op kræver lavt gas og under 12 knob';
+  const why=m=>!top()?'':lifted(m)?'Motoren er vippet op. U sænker den':free(m)?'':'Helt op kræver lavt gas og under 12 knob';
 
   function build(){
     const p=document.createElement('div');p.className='trim-popup';p.hidden=true;

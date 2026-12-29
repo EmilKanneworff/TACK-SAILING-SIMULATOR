@@ -181,9 +181,10 @@ test('the trim switch is quick, stops at the end of the range, and then tilts', 
   assert.ok(s.motor.engines.every(e => e.wet < .05), 'propellers clear of the water');
   const lowest = p => sim.powerboat.lifted(s, model, p).y;
   assert.ok(lowest({ kind: 'rudder', x: -4.78, y: -1.5, z: .38 }) > -.45, 'nothing hangs below her keel');
-  // Power brings them down again by itself, and the automatic finds the best angle.
-  drive(s, 3, { throttle: .5, trimAuto: false });
-  between(DEG(s.motor), 13.9, 14.01, 'power lowers them into the range');
+  // Power and the automatic leave them up; lowered by hand, the automatic finds the best angle.
+  drive(s, 3, { throttle: .5 });
+  between(DEG(s.motor), 71, 72.1, 'they stay up until they are lowered');
+  hold(-1, 1.6);
   drive(s, 14, { throttle: .8 });
   between(DEG(s.motor), 4, 6, 'left to itself');
   assert.ok(hold(-1, 1.5) <= -5.99, 'and all the way in');

@@ -447,6 +447,10 @@
     if(!Number.isFinite(f.helm))f.helm=rudder;
     f.wheel.rotation.x=f.helm/c.rudderMax*Math.PI*2;
   }
+  // The big diesels shake her slowly and heavily.
+  function shake(scene,s,f,m){
+    const b=global.TackShake.hull('ferry',scene,s,m.diesels?.[0]?.rpm||0);f.lever.rotation.x=b.roll*9;f.wheel.rotation.y=b.pitch*9;
+  }
   function update(scene,s,env){
     const f=scene.ferry,m=s.motor||{},P=global.TackFerryPeople,{ramp}=f;
     // The close detail is made the first time it is wanted.
@@ -457,6 +461,7 @@
     const dt=s.time>f.time&&s.time-f.time<.5?s.time-f.time:0;f.time=s.time;
     f.spin=(f.spin+dt*(m.shaft||0)*scene.model.propulsion.revs*Math.PI*2)%(Math.PI*2);f.propeller.rotation.x=f.spin;
     scene.rudder.rotation.y=s.rudder||0;turnWheel(f,s,dt);f.lever.rotation.z=-(m.order||0)*.75;
+    shake(scene,s,f,m);
     // The skipper would block the view from the skipper's own eyes.
     f.skipper.group.visible=scene.isRemoteActor||scene.cameraMode!==4;P.pose(scene,f.skipper,f,s,m,dt);
     f.effects.update(scene,s,dt,env);
