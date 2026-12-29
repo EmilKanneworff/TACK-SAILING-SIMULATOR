@@ -35,12 +35,12 @@ const HEARD={
  // The wooden boat and the small outboard carry the measured colour of pipes and
  // water in their loops, so little is done to them on the way.
  riva:{rest:.25,calm:.2,open:{tone:1.5,bite:4,level:1.12},full:4800,tone:[6000,10000],quiet:.55,level:1.45,roar:.5,heavy:3,bite:2,shelf:150,floor:0,rough:[.24,.05],band:[90,240],pops:1,dip:130,growl:8,
-  // Real V8s under the worked out engines all the way up: the raw idle first,
-  // then pulls recorded at higher revs. knot: where each is heard alone. at: the
-  // revs it was recorded at. The worked out voice steps back to `back` as they
-  // take over, `rasp` is dB of bark added to the recordings towards full speed,
-  // and `swell` is how much louder she gets towards full speed.
-  real:[{name:'mahogni-tomgang',knot:950,at:865},{name:'v8-1580',knot:1580,at:1580,level:1.35},{name:'v8-2320',knot:2320,at:2320,level:1.15},{name:'v8-3400',knot:3400,at:3400,level:.65},{name:'v8-5000',knot:4800,at:5000,level:.65}],back:.5,swell:.38,rasp:6},
+  // One real V8 under the worked out engines all the way up: the idle as it
+  // was recorded, and loops built from its own pulses at higher revs, so there
+  // is nothing to hear change. Each is heard alone at its knot and fades all the
+  // way to the next. at: its revs. The worked out voice steps back to `back` as
+  // they take over, `rasp` is dB of raw edge added to them towards full speed, and `swell` is how much louder she gets towards full speed.
+  real:[{name:'mahogni-tomgang',knot:850,at:865},{name:'mahogni-1300',knot:1300,at:1300,level:1.2},{name:'mahogni-1900',knot:1900,at:1900,level:1.6},{name:'mahogni-2700',knot:2700,at:2700,level:1},{name:'mahogni-3600',knot:3600,at:3600,level:.95},{name:'mahogni-4800',knot:4800,at:4800,level:.95}],back:.3,swell:.6,rasp:7},
  twin:{rest:.6,open:{tone:1.4,bite:3,level:1.12},full:6000,tone:[6000,10000],quiet:.5,level:1.25,roar:.08,heavy:3,bite:1,rough:[.08,.04],band:[260,560],dip:180},
  rib:{rest:1,still:0,open:{tone:3.5,bite:9,level:1.30},full:6200,tone:[500,1300],quiet:.62,level:1.28,roar:.45,heavy:3,bite:1.5,shelf:180,floor:3,rough:[.10,.04],band:[260,560],sub:.022,dip:190},
  six:{rest:0,open:{tone:1,bite:0,level:1},full:2500,tone:[1350,1000],quiet:.80,level:1.5,roar:.36,heavy:6,bite:.5,sub:.012,dip:80},
@@ -98,7 +98,7 @@ class EngineVoice{
   // At the limiter the ignition stutters. Under water all but the depth is held back.
   const stutter=gain(this.out,1);this.limit=gain(stutter.gain,0);const trip=ctx.createOscillator();trip.frequency.value=13.5+1.1*seat;trip.connect(this.limit);trip.start();this.sources.push(trip);
   const level=gain(stutter,0),muffle=filter('lowpass',14000,.5,level),tone=filter('lowpass',900,.6,muffle),bite=filter('peaking',950,.6,tone),throat=this.look.growl?filter('peaking',110,1,bite):bite,shelf=filter('lowshelf',this.look.shelf||130,.7,throat),beat=gain(shelf,1);
-  this.beat=beat;this.real=(this.look.real||[]).map(()=>null);this.bus=this.look.real?filter('highshelf',800,.7,shelf):null;this.rasp=this.bus&&new Knob(this.bus.gain,0,.02);for(const r of this.look.real||[])Bank.load(ctx,r.name);
+  this.beat=beat;this.under=shelf;this.bus=this.look.real?filter('highshelf',700,.7,shelf):null;this.rasp=this.bus&&new Knob(this.bus.gain,0,.02);this.real=(this.look.real||[]).map(()=>null);for(const r of this.look.real||[])Bank.load(ctx,r.name);
   // Air and gas rush in time with the pistons: noise let through by the engine's own sound.
   const roar=gain(stutter,0),band=filter('bandpass',320,.7,roar),gate=gain(band,0),swing=gain(gate.gain,5);beat.connect(swing);
   const noise=this.start(this.noise(),gate);noise.playbackRate.value=1+.07*seat;
@@ -147,7 +147,7 @@ class EngineVoice{
   if(last>=0){
    let i=0;while(i<last-1&&rpm>rows[i+1].rpm)i++;
    const f=clamp(Math.log(rpm/rows[i].rpm)/Math.log(rows[i+1].rpm/rows[i].rpm)),q=smooth(.12,.88,f)*Math.PI/2;
-   const back=this.look.back?mix(1,this.look.back,smooth(1800,3200,rpm)):1;
+   const back=this.look.back?mix(1,this.look.back,smooth(900,2200,rpm)):1;
    rows.forEach((row,n)=>row.knob.to(back*row.scale*(n===i?Math.cos(q)**1.4:n===i+1?Math.sin(q)**1.4:0),glide*1.3,t));
   }
   // First she draws breath: the throttle opens and the gas goes in before the revs come.
@@ -171,9 +171,9 @@ class EngineVoice{
  // The recordings, each started when it has arrived. The two nearest the revs
  // are mixed, as with the worked out loops.
  tick(rpm,glide,t){
-  this.rasp.to(this.look.rasp*smooth(1200,3800,rpm),glide*3,t);
+  this.rasp.to(this.look.rasp*smooth(1200,3600,rpm),glide*3,t);
   const list=this.look.real,last=list.length-1;let i=0;while(i<last-1&&rpm>list[i+1].knot)i++;
-  const q=smooth(.12,.88,clamp(Math.log(rpm/list[i].knot)/Math.log(list[i+1].knot/list[i].knot)))*Math.PI/2;
+  const q=clamp(Math.log(rpm/list[i].knot)/Math.log(list[i+1].knot/list[i].knot))*Math.PI/2;
   list.forEach((r,n)=>{
    let row=this.real[n];
    if(!row){
