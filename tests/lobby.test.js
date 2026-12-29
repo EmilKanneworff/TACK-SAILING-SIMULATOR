@@ -45,6 +45,7 @@ test('an invitation opens the lobby and two browsers sail without the host tab',
     expect(link).toBe(url+'?lobby='+code);
     const guest=await pageFor('Gæst',link,75);
     await expect(guest.locator('#lobbyCodeInput')).toHaveValue(code);
+    await expect(guest.locator('#lobbyTabJoin')).toHaveAttribute('aria-pressed','true');
     await guest.click('#lobbyJoin');
     await expect(host.locator('#lobbyCount')).toHaveText('2 / 6 spillere');
     await guest.click('#lobbyReady');

@@ -242,10 +242,12 @@ class Fleet {
   if(!this.inWorld||!this.session)return;
   const scene=this.bridge.scene(),env=this.bridge.env(),world=this.bridge.state(),now=performance.now();
   const {remoteDistance}=scene.graphicsProfile,eye=scene.camera.position;scene.others=this.boats;
+  const View=globalThis.TackCharacterView,lookOf=id=>View.look(this.players.find(p=>p.id===id));
+  scene.look=lookOf(this.id);
   for(const [id,s] of this.boats){
    if(id===this.id)continue;
    let actor=this.actors.get(id),silhouette=this.silhouettes.get(id);
-   if(actor&&actor.boatId!==s.boatId){actor.disposeBoat();this.actors.delete(id);actor=null;}
+   if(actor&&(actor.boatId!==s.boatId||actor.look!==lookOf(id))){actor.disposeBoat();this.actors.delete(id);actor=null;}
    if(silhouette&&(silhouette.boatId!==s.boatId||silhouette.root.parent!==scene.scene)){
     this.dropSilhouette(id);silhouette=null;
    }
@@ -275,7 +277,7 @@ class Fleet {
    }
    if(silhouette)silhouette.root.visible=false;
    if(!actor){
-    actor=scene.createBoatActor(s.boatId);
+    actor=scene.createBoatActor(s.boatId,lookOf(id));
     actor.nameplate=this.makeNameplate(scene,id,s.boatId);actor.hull.add(actor.nameplate);
     this.actors.set(id,actor);
    }
@@ -302,6 +304,8 @@ class Fleet {
  }
  resetWorld(){
   for(const actor of this.actors.values())actor.disposeBoat();
+  // Ashore from the shared game she has her usual sailor again.
+  const scene=this.inWorld&&this.bridge.scene();if(scene)scene.look=null;
   this.actors.clear();
   for(const id of this.silhouettes.keys())this.dropSilhouette(id);
   this.boats.clear();this.views.clear();this.pending=[];this.history=[];this.replayedAt=-Infinity;this.lastControl=null;

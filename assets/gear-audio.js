@@ -83,6 +83,9 @@ function create(ctx,destination){
  }
  let heardAt=-9,groundAt=-9;
  function update(s,volume){
+  // The anchor's recordings are fetched as soon as there is a boat that carries
+  // one, ahead of the other sounds, so that they are there the first time it goes.
+  if(s&&globalThis.SailingGear?.ANCHOR[s.boatId])for(const name of ANCHORING)Bank.load(ctx,name,true);
   const t=ctx.currentTime,on=clamp(number(volume),0,1),before=last,now=last=s?listen(s):null;
   if(!now||!on)return silence(t);
   const same=before&&before.boat===now.boat&&now.time>=before.time&&now.time-before.time<1;
@@ -98,7 +101,6 @@ function create(ctx,destination){
   const speed=Math.abs(now.run),size=clamp(.35+Math.cbrt(now.mass/20)*.45,.4,1);
   // The anchor's own recordings take over once they are all there. Chain is
   // heard as long as chain runs over the roller, then the rope.
-  if(now.out||before?.out)for(const name of ANCHORING)Bank.load(ctx,name);
   const own=ANCHORING.every(Bank.get),f=fit(now.boat),pace=clamp(speed/2.4,0,1),eased=clamp(pace,.3,1),hauling=now.run<-.05,paying=now.run>.05,quick=mix(.88,1.08,pace);
   g.cable.to(own&&running?now.chain*eased*f.links*(hauling?.9:1.3):0,f.pitch*quick,running?.04:.07,t);
   g.rode.to(own&&running?(1-now.chain)*eased*f.loud*.6:0,f.line*quick,running?.06:.08,t);
