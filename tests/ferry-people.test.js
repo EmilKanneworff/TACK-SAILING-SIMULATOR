@@ -128,13 +128,16 @@ test('the ramp in the quay is drawn where people and cars walk, in one line with
     for(const m of [...built.parts,built.middle(),built.small(),built.streets?.()].flat())if(m?.isObject3D)group.add(m);group.updateMatrixWorld(true);
     const drawn=(x,z)=>{ray.set(new THREE.Vector3(x,5,z),new THREE.Vector3(0,-1,0));return ray.intersectObject(group,true).find(h=>h.point.y<1.7)?.point.y??-9;};
     let off=0,through=9;for(let back=.13;back<5;back+=.1)for(const z of [-.83,.03,.87]){const p=TackFerryPeople.ashore(b,back,z);if(SailingWorld.heightAt(p.x,-p.z)>.9)off=Math.max(off,Math.abs(drawn(p.x,p.z)-p.y));}
+    // The close detail of High and Ultra lays no coping or timber across it.
+    const close=new THREE.Group();TackHarbourClose.plan(built.close()).show(close,b.x,b.y,true);close.updateMatrixWorld(true);
+    let across=0;for(let back=-.3;back<2;back+=.1)for(let z=-.9;z<.95;z+=.15){const p=TackFerryPeople.ashore(b,back,z);ray.set(new THREE.Vector3(p.x,3,p.z),new THREE.Vector3(0,-1,0));across+=ray.intersectObject(close,true).some(h=>h.point.y>p.y+.05);}
     for(let i=0;i<60*11;i++)step();actor.hull.updateMatrixWorld(true);
     // All the way from the hinge the gate lies over the edge and the ramp.
     const q=new THREE.Vector3();for(const z of [-1,0,1]){for(let y=.6;y<1.5;y+=.05){q.set(0,y,z).applyMatrix4(f.ramp.matrixWorld);const h=drawn(q.x,q.z);if(h>0)through=Math.min(through,q.y-h);}for(let y=0;y<.5;y+=.05){q.set(0,y,z).applyMatrix4(f.flap.matrixWorld);through=Math.min(through,q.y-drawn(q.x,q.z));}}
-    const turn=(Math.PI/2-f.ramp.rotation.z)*180/Math.PI;done();return {id,off,through,turn};
+    const turn=(Math.PI/2-f.ramp.rotation.z)*180/Math.PI;done();return {id,off,through,turn,across};
   }));
   console.log(JSON.stringify(result));
-  for(const r of result){expect(r.off,r.id).toBeLessThan(.12);expect(r.through,r.id).toBeGreaterThan(-.03);expect(r.turn,r.id).toBeLessThan(27);}
+  for(const r of result){expect(r.off,r.id).toBeLessThan(.12);expect(r.through,r.id).toBeGreaterThan(-.03);expect(r.turn,r.id).toBeLessThan(27);expect(r.across,r.id).toBe(0);}
 });
 
 test('the ways on the quays keep clear of houses, lamps and edges',async({page})=>{
