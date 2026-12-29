@@ -92,7 +92,7 @@
       if(this.mode==='c'&&this.open){this.writeRow(all);return;}
       if(this.mode==='a'){this.root.replaceChildren(...all.map(k=>chip(k)));return;}
       // A key that opens more always stands on the short line (owner, 28 Dec).
-      const used=['← →','↑ ↓','1–3','1','2','3','F','G','H','J','M','C','Esc'],opens=this.opens(),few=all.filter(k=>used.includes(k[0])||opens.has(k[0]));
+      const used=['← →','↑ ↓','1–3','1','2','3','F','G','H','J','M','R','C','Esc'],opens=this.opens(),few=all.filter(k=>used.includes(k[0])||opens.has(k[0]));
       this.root.replaceChildren(...few.map(k=>chip(k)),this.toggle('Alle taster'));
     }
     // The button that lays the whole row out, or folds it again.

@@ -18,7 +18,7 @@ test('changing between boats on trailers keeps one pickup and one trailer',async
  const count=()=>page.evaluate(()=>{const n={pickup:0,trailer:0,line:0};SAILING_GAME.scene.scene.traverse(o=>{if(o.name==='pickup')n.pickup++;if(o.name==='trailer')n.trailer++;if(o.name==='mooring-line'&&o.parent===SAILING_GAME.scene.scene)n.line++;});return {...n,geometries:SAILING_GAME.scene.renderer.info.memory.geometries,textures:SAILING_GAME.scene.renderer.info.memory.textures};});
  let first=null;
  for(let i=0;i<6;i++){
-  await page.evaluate(boat=>{document.querySelector(`[data-boat="${boat}"]`).click();const l=document.getElementById('introLaunch');l.value='land';l.dispatchEvent(new Event('change',{bubbles:true}));document.getElementById('sea').dispatchEvent(new KeyboardEvent('keydown',{code:'KeyR',key:'r',bubbles:true}));},i%2?'jetski':'rib');
+  await page.evaluate(boat=>{document.querySelector(`[data-boat="${boat}"]`).click();const l=document.getElementById('introLaunch');l.value='land';l.dispatchEvent(new Event('change',{bubbles:true}));document.querySelector('#restartButton').click();},i%2?'jetski':'rib');
   await page.waitForFunction(()=>!!SAILING_GAME.state.tow,null,{timeout:20000});
   await page.waitForTimeout(600);
   if(i===1)first=await count();

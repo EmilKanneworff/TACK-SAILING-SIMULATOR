@@ -70,7 +70,7 @@ test('up in the town the map shows the way, and the full panel waits by the slip
   await page.evaluate(() => { const s = SAILING_GAME.state; SailingTow.begin(s, s.boatId, { place: { u: -20, v: 0, turn: 0 } }); });
   await expect(panel).not.toHaveClass(/driving/); await expect(page.locator('.launch-gear')).toBeVisible(); await expect(page.locator('.launch-way')).toBeHidden();
   // Set back, she stands in the town once more, and the choice is remembered.
-  await page.keyboard.press('KeyR'); await expect(panel).toHaveClass(/driving/);
+  await page.evaluate(() => document.querySelector('#restartButton').click()); await expect(panel).toHaveClass(/driving/);
   expect(errors).toEqual([]);
 });
 
@@ -232,7 +232,7 @@ test('brake, cameras, guide lines, again and past the harbour', async ({ page })
   expect(await tow(page)).toBeFalsy();
   expect(await page.evaluate(() => SailingWorld.heightAt(SAILING_GAME.state.x, SAILING_GAME.state.y))).toBeLessThan(-1);
   // The next start is on land again.
-  await page.keyboard.press('KeyR');
+  await page.evaluate(() => document.querySelector('#restartButton').click());
   await expect(page.locator('#launchPanel')).toBeVisible();
   expect(errors).toEqual([]);
 });
@@ -264,11 +264,11 @@ test('back to the start and past the harbour work whatever has happened', async 
   const errors = await open(page), at = async (u, set) => { await onRamp(page, u, set); if (set?.off) await letGo(page); };
   for (const [name, u, set] of [['on the ramp', 5], ['loose', 19, { off: true }], ['trailer let go', 5, { hitched: false }], ['aboard', 19, { off: true, aboard: true }], ['under way', 19, { off: true, aboard: true, started: true }]]) {
     await at(u, set); await page.waitForTimeout(250);
-    await page.keyboard.press('KeyR');
+    await page.evaluate(() => document.querySelector('#restartButton').click());
     await expect.poll(async () => { const t = await tow(page); return t && t.lashed && t.strap && t.park && t.hitched && !t.aboard; }, { message: 'Sæt tilbage: ' + name }).toBe(true);
     await at(u, set); await page.waitForTimeout(250);
     await more(page, 'skip'); await expect(page.locator('#launchPanel')).toBeHidden(); expect(await tow(page), 'Direkte i vandet: ' + name).toBeFalsy();
-    await page.keyboard.press('KeyR'); await expect(page.locator('#launchPanel')).toBeVisible();
+    await page.evaluate(() => document.querySelector('#restartButton').click()); await expect(page.locator('#launchPanel')).toBeVisible();
   }
   // An engine full of water: E pulls the car up again.
   await onRamp(page, 24); await page.evaluate(() => { SAILING_GAME.state.tow.car.stalled = true; SAILING_GAME.state.tow.car.flood = .8; }); await expect(page.locator('.launch-act')).toHaveText(/Træk bilen op/);
@@ -284,7 +284,7 @@ test('a boat already afloat goes back on land by a dial of its own', async ({ pa
   await expect(page.locator('#launchPanel')).toBeVisible();
   expect((await tow(page)).lashed).toBe(true);
   // Again starts on land again, and past the harbour ends it.
-  await page.keyboard.press('KeyR');
+  await page.evaluate(() => document.querySelector('#restartButton').click());
   await expect(page.locator('#launchPanel')).toBeVisible();
   // It was asked for this boat only: the next one begins where the start page says.
   const change = boat => page.evaluate(b => document.querySelector(`[data-boat="${b}"]`).click(), boat);
@@ -296,12 +296,12 @@ test('a boat already afloat goes back on land by a dial of its own', async ({ pa
   await expect(page.locator('#launchPanel')).toBeHidden();
   // The choice on the start page is the player's own, so the next start is afloat.
   await expect(page.locator('#introLaunch')).toHaveValue('water');
-  await page.keyboard.press('KeyR');
+  await page.evaluate(() => document.querySelector('#restartButton').click());
   await expect.poll(() => page.evaluate(() => SAILING_GAME.state.time)).toBeGreaterThan(.2);
   expect(await tow(page)).toBeFalsy();
   // A boat without a trailer has no such button.
   await page.evaluate(() => { const e = document.getElementById('introBoat'); e.value = 'yacht'; e.onchange(); });
-  await page.keyboard.press('KeyR'); await page.keyboard.press('KeyH');
+  await page.evaluate(() => document.querySelector('#restartButton').click()); await page.keyboard.press('KeyH');
   await expect(page.locator('.key-line')).toContainText('Havn 1/');
   await expect(land).toHaveCount(0);
   expect(errors).toEqual([]);
