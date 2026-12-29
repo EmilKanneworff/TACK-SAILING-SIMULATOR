@@ -12,12 +12,12 @@ test.beforeAll(async () => {
 });
 test.afterAll(() => server?.kill());
 
-async function aboard(page) {
+async function aboard(page, boat = 'rib') {
   const errors = [];
   page.on('pageerror', e => errors.push(e.message));
   await page.goto('http://127.0.0.1:' + PORT);
   await page.waitForFunction(() => window.SAILING_GAME);
-  await page.evaluate(() => { const pick = document.getElementById('introBoat'); pick.value = 'rib'; pick.onchange(); });
+  await page.evaluate(boat => { const pick = document.getElementById('introBoat'); pick.value = boat; pick.onchange(); }, boat);
   await page.click('#startButton');
   // Open water, clear of the harbour.
   await page.evaluate(() => { const s = SAILING_GAME.state; s.x = 0; s.y = -13000; });
@@ -150,6 +150,16 @@ test('+ and − trim, the picture shows it, and Vip lifts the engines out of the
   await expect(popup.locator('p')).toContainText('U sænker');
   await dial('trimLift').click();
   await expect.poll(angle, { timeout: 30000 }).toBeLessThan(0);
+  expect(errors).toEqual([]);
+});
+
+test('U lifts the engines with one press after J has taken them down, also where they stop short of the picture', async ({ page }) => {
+  test.setTimeout(90000);
+  // The Daycruiser trims down to -5°, short of the -6° the picture is drawn to.
+  const errors = await aboard(page, 'speedboat'), angle = () => page.evaluate(() => SAILING_GAME.state.motor.trim * 180 / Math.PI);
+  await page.keyboard.press('KeyJ'); await expect.poll(angle, { timeout: 25000 }).toBeLessThan(-4.9);
+  await page.waitForTimeout(1200);
+  await page.keyboard.press('KeyU'); await expect.poll(angle, { timeout: 25000 }).toBeGreaterThan(20);
   expect(errors).toEqual([]);
 });
 
