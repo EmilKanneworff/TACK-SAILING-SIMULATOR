@@ -426,7 +426,7 @@
       // Lifted from the deck, over the rail and down along the side.
       const lift=mix(Math.PI*.96,-Math.PI/2,out*out*(3-2*out)),c=Math.cos(lift),t=Math.sin(lift);
       for(let i=0;i<fender.places.length;i++){
-        const {x,side}=fender.places[i],rail=global.SailingBoats.sideBeamAt(m,x)+.03,y=m.vee?global.PowerboatLines.LINES[m.id].sheer.y(x)+.02:m.kind==='motor'?(x>-1?1.75:1.25):m.deckY+.03;
+        const {x,side}=fender.places[i],rail=global.SailingBoats.sideBeamAt(m,x)+.03,y=m.vee?global.PowerboatLines.LINES[m.id].sheer.y(x)+.02:m.id==='faaborg3'?2.3:m.kind==='motor'?(x>-1?1.75:1.25):m.deckY+.03;
         // Squeezed it keeps the length of its skin: thinner one way, wider the
         // other. Caught between two sides it rolls, and drags its lanyard aft.
         const given=f.press?.[i]||0,pressed=fender.press[i]+=(given-fender.press[i])*quick,along=given?f.slide||0:0;

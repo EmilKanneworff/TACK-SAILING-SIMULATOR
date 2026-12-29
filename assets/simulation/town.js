@@ -71,7 +71,7 @@ const KANALVEJ=376425858,S=Math.SQRT1_2,WORKSHOP=[[12.8,25.35,-8.42,-4.45],[16.1
 // Kanalvej 12-16: the two timber houses with their stairs, the deck wall with
 // the letter boxes, the hedge and what stands by the front door. u and v as in
 // assets/kanalvej16.js, measured from the canal end of number 16.
-const TIMBER=[376425860,376425861],WALK=[[0,16.7,-5.1,7.25,9.8],[0,16.15,-7.1,-5.1,4],[0,16.7,7.25,9.15,6],[0,10.6,16.4,28.8,9.8],[0,10.6,14.8,16.4,6],
+const TIMBER=[376425860,376425861],WALK=[[0,16.7,-5.1,7.25,9.8],[0,16.15,-7.1,-5.1,4],[0,16.7,7.25,8.25,6],[4.65,5.75,8.25,11.4,3],[12.75,13.85,8.25,11.4,3],[1.5,3.8,9.4,14,2.4],[12.3,16.4,19.4,23.3,1],[0,10.6,16.4,28.8,9.8],[0,10.6,14.8,16.4,6],
  [15.05,15.45,8.3,16.8],[19.85,21.15,-6.9,11.1],[9.55,11.75,-8.35,-7.3]].map(([a,b,c,d,roof])=>{const u=(a+b)/2-8.35,v=(c+d)/2;return [[35.9-.722*u+.690*v,19.4-.692*u-.724*v,Math.atan2(-.692,-.722),(b-a)/2,(d-c)/2],roof||0];});
 /* The way down to the water with a boat behind the car: from the upper town,
  * through the old streets, down the hill to the harbour and along Kanalvej to

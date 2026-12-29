@@ -22,6 +22,7 @@ async function setUpLaserTack(page,side,{speed=9,difficulty='hard'}={}){
  await page.goto(game);
  await page.selectOption('#introDifficulty',difficulty);
  await page.click('#startButton');
+ await page.waitForFunction(()=>SAILING_GAME.state.time>0);
  await page.clock.pauseAt(await page.evaluate(()=>Date.now()+500));
  await page.evaluate(({side,speed})=>{
   const P=SailPhysics,{env,state}=SAILING_GAME;

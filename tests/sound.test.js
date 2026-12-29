@@ -31,6 +31,13 @@ test('a sailing boat fetches water, wind and cloth, and nothing of what she has 
   expect(page.errors).toEqual([]);
 });
 
+test('the anchor is heard with its own recordings the first time it goes: they are there before anyone lets go', async ({ page }) => {
+  await aboard(page, 'mahogni');
+  await expect.poll(() => page.evaluate(() => ['ud', 'tov', 'hal', 'haand', 'plask', 'bund', 'laas'].filter(n => !TackSoundBank.get('anker-' + n)))).toEqual([]);
+  expect(await page.evaluate(() => !!SAILING_GAME.state.gear?.anchor)).toBe(false);
+  expect(page.errors).toEqual([]);
+});
+
 test('the ferry fires at the revs on her panel, each diesel by itself', async ({ page }) => {
   await aboard(page, 'ferry');
   await expect.poll(() => page.files.filter(f => /^six-/.test(f)).length).toBe(4);
@@ -80,7 +87,7 @@ test('a propeller lifted out of the water: rush and bubbles stop, and the engine
   await aboard(page, 'rib');
   const heard = await page.evaluate(async code => {
     const listen = new Function(code + 'return listen;')(), ctx = new OfflineAudioContext(1, 1, 22050);
-    for (const kind of ['rib', 'v8', 'jet']) await TackEngineVoice.recorded(ctx, kind);
+    for (const kind of ['rib', 'v8', 'riva', 'jet']) await TackEngineVoice.recorded(ctx, kind);
     await TackSoundBank.loadAll(ctx, TackPropAudio.names);
     // Down, up in half a second, and down again, with the revs the physics gives.
     const u = t => t < 3 ? 1 : t < 3.5 ? 1 - (t - 3) * 2 : t < 6 ? 0 : t < 6.3 ? (t - 6) / .3 : 1;
@@ -98,8 +105,10 @@ test('a propeller lifted out of the water: rush and bubbles stop, and the engine
     expect(Math.abs(again.high - down.high), name + ' is deep again').toBeLessThan(.08);
     expect(h.jump, name + ' clicks at ' + h.at).toBeLessThan(16);
   }
-  // At idle only the engine is left. With the gas on she cries out.
-  expect(heard.rib0.windows[1].loud).toBeLessThan(heard.rib0.windows[0].loud * .75);
+  // At idle only the engine is left. With the gas on she cries out. The
+  // bubbles in the water were turned down on the owner's word (round 7), so
+  // less is lost when the propeller comes up.
+  expect(heard.rib0.windows[1].loud).toBeLessThan(heard.rib0.windows[0].loud * .88);
   expect(heard.rib1.windows[1].loud).toBeGreaterThan(heard.rib1.windows[0].loud * 1.1);
   expect(page.errors).toEqual([]);
 });
@@ -243,11 +252,12 @@ test('the winch clicks while a sailor turns it, and is silent while nobody does'
 
 test('every boat has her own hull, rig and distance, by the name the game calls her', async ({ page }) => {
   await aboard(page, 'dinghy');
-  const { ids, hulls, rigs, near } = await page.evaluate(() => ({ ids: [...document.getElementById('introBoat').options].map(o => o.value), hulls: Object.keys(TackHullAudio.HULLS), rigs: Object.keys(TackSailAudio.RIGS), near: Object.keys(TackSeaAudio.NEAR) }));
+  const { ids, hulls, rigs, near, motor } = await page.evaluate(() => ({ ids: [...document.getElementById('introBoat').options].map(o => o.value), hulls: Object.keys(TackHullAudio.HULLS), rigs: Object.keys(TackSailAudio.RIGS), near: Object.keys(TackSeaAudio.NEAR),
+    motor: SailingBoats.ALL.filter(c => c.kind === 'motor').map(c => c.id) }));
   expect(ids.length).toBeGreaterThan(9); expect(ids).toContain('laser');
   expect([...hulls].sort()).toEqual([...ids].sort()); expect([...near].sort()).toEqual([...ids].sort());
-  // Boats without an entry here have no sail, or a voice of their own.
-  expect(ids.filter(id => !rigs.includes(id)).sort()).toEqual(['ferry', 'gummi', 'jetski', 'mahogni', 'minijet', 'rib', 'speedboat', 'windsurfer']);
+  // Boats without an entry here are those under engine, or with a voice of their own (the windsurfer).
+  expect(ids.filter(id => !rigs.includes(id)).sort()).toEqual([...motor].sort());
   for (const id of rigs) expect(ids).toContain(id);
 });
 
@@ -313,7 +323,7 @@ test('few pictures a second change nothing, for any boat', async ({ page }) => {
   await aboard(page, 'dinghy');
   const heard = await page.evaluate(async code => {
     const { hear, rib, sails, fetched } = new Function(code + 'return {hear,rib,sails,fetched};')(), out = {}; await fetched();
-    const ctx = new OfflineAudioContext(1, 1, 22050); for (const kind of ['v8', 'rib', 'jet', 'six']) await TackEngineVoice.recorded(ctx, kind); await TackSoundBank.loadAll(ctx, TackPropAudio.names);
+    const ctx = new OfflineAudioContext(1, 1, 22050); for (const kind of ['v8', 'riva', 'rib', 'jet', 'six']) await TackEngineVoice.recorded(ctx, kind); await TackSoundBank.loadAll(ctx, TackPropAudio.names);
     const diesels = [0, 1].map(i => ({ rpm: 1500, shown: 1500 - 9 * i, load: .5, under: 1, exhaust: 0 }));
     const state = boat => t => boat === 'ferry' ? { ...sails(t, 'ferry', 5, 8), motor: { shaft: .6, throttle: .6, thrust: 7000, ramp: 0, horn: 0, diesels } } : ['rib', 'jetski', 'mahogni'].includes(boat) ? { ...rib(t), boatId: boat } : sails(t, boat, 5, 9, boat[0] === 'a' ? { foiling: { hullWetFraction: .3, liftFraction: .5 } } : {});
     for (const boat of ['laser', 'skiff', 'dinghy', 'yacht', 'ac75', 'ac72', 'windsurfer', 'ferry', 'rib', 'jetski', 'mahogni']) { out[boat] = []; for (const fps of [60, 12]) { const h = await hear(state(boat), 5, [[2, 5]], {}, 600, fps); out[boat].push({ loud: h.windows[0].loud, over: h.over }); } }

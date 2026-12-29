@@ -351,7 +351,8 @@ test('her lee is as large as her rig, and the wind keeps its momentum in it', ()
 test('the leech of the mainsail is drawn as one curve, without a knee at every batten', () => {
   const page = { SailingCloth: K, SailForces: {} }, end = K.ROWS - 1;
   require('node:vm').runInNewContext(require('node:fs').readFileSync(require.resolve('../assets/sail-view.js'), 'utf8'), page);
-  const view = new page.SailView({ model: c, V: (x, y, z) => ({ x, y, z, set(a, b, d) { this.x = a; this.y = b; this.z = d; return this; } }) });
+  // Without the taller rig that is only drawn, which the next test is about.
+  const view = new page.SailView({ model: { ...c, drawnRig: undefined }, V: (x, y, z) => ({ x, y, z, set(a, b, d) { this.x = a; this.y = b; this.z = d; return this; } }) });
   // Degrees that the leech turns from one row to the next, and how much more or less at the row after.
   const knees = at => {
     const step = j => { const a = at(j), b = at(j + 1), l = Math.hypot(...a.map((v, k) => b[k] - v)); return a.map((v, k) => (b[k] - v) / l); }, turn = [];
@@ -375,4 +376,24 @@ test('the leech of the mainsail is drawn as one curve, without a knee at every b
     assert.ok(moved < .03, `${at}: drawn ${(100 * moved).toFixed(1)} cm from the net`);
     assert.deepEqual(['x', 'y', 'z'].map(k => [...view.front[k]]), ['x', 'y', 'z'].map(k => [...t.jib[k]]), `${at}: the jib needs no evening out`);
   }
+});
+
+test('the Racer is drawn with the Melges 32 rig, over the same foot and the same cloth', () => {
+  const page = { SailingCloth: K, SailForces: {} };
+  require('node:vm').runInNewContext(require('node:fs').readFileSync(require.resolve('../assets/sail-view.js'), 'utf8'), page);
+  const scene = model => ({ model, V: (x, y, z) => ({ x, y, z, set(a, b, d) { this.x = a; this.y = b; this.z = d; return this; } }) });
+  const env = field(5), s = hold(launch(env, 90, .55), env, 90, 10);
+  const views = [{ ...c, drawnRig: undefined }, c].map(model => { const view = new page.SailView(scene(model)); view.read(s, env, dt); return view; });
+  // Luff of the main up the mast, its foot, and the area of the net between them.
+  const of = view => {
+    const at = n => [view.x[n], view.y[n], view.z[n]], gap = (a, b) => Math.hypot(...at(a).map((v, k) => v - at(b)[k]));
+    const cross = (a, b, d) => { const [o, p, q] = [at(a), at(b), at(d)], u = p.map((v, k) => v - o[k]), w = q.map((v, k) => v - o[k]); return Math.hypot(u[1] * w[2] - u[2] * w[1], u[2] * w[0] - u[0] * w[2], u[0] * w[1] - u[1] * w[0]) / 2; };
+    let area = 0;
+    for (let j = 0; j < K.ROWS - 1; j++) for (let i = 0; i < K.COLS; i++) { const n = j * K.WIDE + i; area += cross(n, n + 1, n + K.WIDE) + cross(n + K.WIDE, n + 1, n + K.WIDE + 1); }
+    return { luff: view.y[K.HEAD] - c.boomY, foot: gap(0, K.COLS), area };
+  };
+  const [physics, drawn] = views.map(of);
+  assert.ok(Math.abs(drawn.luff / physics.luff - c.drawnRig.sailLuff / c.sailLuff) < .002, `${physics.luff} and ${drawn.luff} m`);
+  assert.ok(Math.abs(drawn.foot - physics.foot) < .01, `${physics.foot} and ${drawn.foot} m`);
+  assert.ok(Math.abs(drawn.area / physics.area - 1) < .02, `${physics.area} and ${drawn.area} m2`);
 });

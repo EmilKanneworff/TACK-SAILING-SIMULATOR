@@ -35,9 +35,9 @@ test('the ferry starts at the quay and leaves on the bridge controls', async ({ 
   await expect(page.locator('#gearDials [data-dial=ramp]')).toBeVisible();
   await expect(page.locator('#sheetControl')).toBeHidden();
   await expect.poll(async () => (await motor(page)).passengers, { timeout: 15000 }).toBeGreaterThan(1);
-  await page.keyboard.press('KeyF');
+  await page.keyboard.press('KeyF'); await page.keyboard.press('Digit4');
   await expect.poll(async () => (await motor(page)).ramp, { timeout: 25000 }).toBe(0);
-  await page.keyboard.press('KeyM');
+  await page.keyboard.press('Digit5');
   await expect.poll(async () => (await motor(page)).moored).toBe(null);
   await page.locator('#haulKey').hover();
   await page.mouse.down(); await page.waitForTimeout(500); await page.mouse.up();
@@ -69,7 +69,7 @@ test('power ahead lets go the lines, raises the ramp and takes her out against t
 
 test('the lever stops at neutral, and sailing boats keep their own dock', async ({ page }) => {
   await board(page);
-  await page.keyboard.press('KeyF'); await page.keyboard.press('KeyM');
+  for (const key of ['KeyF', 'Digit4', 'Digit5', 'Escape']) await page.keyboard.press(key);
   await page.keyboard.down('ArrowUp'); await page.waitForTimeout(700); await page.keyboard.up('ArrowUp');
   await page.keyboard.down('ArrowDown');
   await expect(page.locator('#bridgeOrder')).toContainText('Neutral');
@@ -87,7 +87,7 @@ test('the lever stops at neutral, and sailing boats keep their own dock', async 
 test('the lever runs smoothly in per cent, and the brake brings her to rest by herself', async ({ page }) => {
   test.setTimeout(120000);
   await board(page);
-  await page.keyboard.press('KeyF'); await page.keyboard.press('KeyM');
+  for (const key of ['KeyF', 'Digit4', 'Digit5', 'Escape']) await page.keyboard.press(key);
   const lever = await page.evaluate(() => {
     const bridge = Object.create(TackFerryBridge.prototype), dt = 1 / 60, seen = [];
     Object.assign(bridge, { order: { throttle: 0 }, taps: [1], held: new Set(), leverHeld: 0 });

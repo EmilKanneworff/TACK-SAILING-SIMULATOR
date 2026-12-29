@@ -99,7 +99,7 @@
    }
    const list=[],details=[];
    // Raised quay faces follow the same shore vertices used for grounding.
-   const quayRadius={'lyo-havn':15,'avernako-havn':24,'korshavn-bro':10,'fjellebroen-havn':20}[port.id];
+   const quayRadius={'lyo-havn':15,'korshavn-bro':10,'fjellebroen-havn':20}[port.id];
    for(const island of g.ArchipelagoData.lands){
     const pts=island.points;
     for(let i=1;i<pts.length;i++){
@@ -113,6 +113,16 @@
       details.push(['#383f42',px,.42,pz,.31,1.18,1.34,yaw],['#302f2b',px,1.08,pz,.42,.3,.36,yaw]);
      }
     }
+   }
+   // The car ferry's berth: a concrete way out along the pier, an apron at the
+   // head with its ramp plate, and two fender piles to lie against.
+   const berth=port.carBerth,ways=g.TackFerryPeople?.CAR_QUAYS?.[port.id];
+   if(berth&&ways){
+    const fx=Math.cos(berth.heading),fy=Math.sin(berth.heading),at=(back,off)=>[berth.quayX-fx*back+fy*off,berth.quayY-fy*back-fx*off];
+    const slab=(a,b,width,top,tint)=>list.push([tint,(a[0]+b[0])/2,top-.55,-(a[1]+b[1])/2,Math.hypot(b[0]-a[0],b[1]-a[1])+width*.4,1.1,width,Math.atan2(b[1]-a[1],b[0]-a[0])]);
+    ways.road.forEach((p,i)=>{if(i)slab(ways.road[i-1],p,3.2,.965-.002*(i%2),'#8f8d85');});
+    slab(at(3.4,0),at(0,0),7,.975,'#a39f95');slab(at(.5,0),at(-.5,0),5,1.0,'#4d565a');
+    for(const side of [-1,1]){const [x,y]=at(-.25,side*3.3);list.push(['#383f42',x,-.3,-y,.5,3.2,.5,0],['#d4a92c',x,1.36,-y,.56,.14,.56,0]);}
    }
    for(const [id,x,y,color,height] of port.beacons){
     const h=Math.min(height,5.6),tint=color==='green'?'#05934e':'#d43c2b';

@@ -20,15 +20,15 @@
 
   class Menu{
     constructor(dock){
-      this.dock=dock;this.panel=dock.panel;this.dials=dock.dials;this.kinds=KINDS.map(Kind=>new Kind(this));this.kind=null;this.now=new Map();this.said='';
+      this.page=0;this.dock=dock;this.panel=dock.panel;this.dials=dock.dials;this.kinds=KINDS.map(Kind=>new Kind(this));this.kind=null;this.now=new Map();this.said='';
       this.note=make('span',{role:'status'});this.ring=make('div',{class:'menu-ring',hidden:''});this.shelf=make('span',{hidden:''});dock.dock.append(this.ring,this.shelf);
       const {items}=this.dials,own={kind:items.kind,list:items.list,note:items.note,sails:items.sails};
       // A dial that opened a card before becomes the way into its menu.
       items.sails=c=>own.sails.call(items,c).map(item=>{
         const kind=item&&this.kinds.find(k=>k.dial===item.id);
         return kind?{...item,name:kind.name,icon:kind.icon||item.icon,card:null,group:null,menu:true,press:()=>this.toggle(kind)}:item;});
-      items.kind=c=>{if(!this.kind)return own.kind.call(items,c);this.read(c);return 'menu'+this.kind.id+[...this.now.keys()];};
-      items.list=c=>this.kind?[...this.items(),this.kind.more?.(c),{id:'shut',name:'Luk',key:this.kind.letter,menu:true,press:()=>this.close(),read:()=>({})}].filter(Boolean):own.list.call(items,c);
+      items.kind=c=>{if(!this.kind)return own.kind.call(items,c);this.read(c);return 'menu'+this.kind.id+this.page+[...this.now.keys()];};
+      items.list=c=>this.kind?[...this.items(),this.kind.more?.(c),items.anchor(),{id:'shut',name:'Luk',key:this.kind.letter,menu:true,press:()=>this.close(),read:()=>({})}].filter(Boolean):own.list.call(items,c);
       items.note=kind=>kind.startsWith('menu')?[this.note]:own.note.call(items,kind);
       addEventListener('keydown',event=>this.key(event),true);
       // A dial and its part in the picture light up together.
@@ -49,14 +49,24 @@
       return c.command.engine!=null?'Motoren er tændt. M sætter sejlene igen.':'';
     }
     read(c){this.stopped=this.stop(c);const list=this.kind.read(c,this.stopped);this.said=this.stopped||list.find(p=>p.wait)?.wait||'';this.now=new Map(list.map(p=>[p.id,p]));return list;}
-    items(){const {id}=this.kind;return [...this.now.values()].map(p=>({id:id+'-'+p.id,point:p.id,name:p.name,key:p.to?p.n+'–'+p.to:String(p.n),icon:p.icon,press:()=>this.press(p.n),read:()=>this.now.get(p.id)||{}}));}
+    // 4, 5 and 6 pick among three at a time. The letter again turns the page.
+    get pages(){return Math.max(1,Math.ceil(this.now.size/3));}
+    items(){const {id}=this.kind;return [...this.now.values()].map((p,i)=>({id:id+'-'+p.id,point:p.id,name:p.name,key:Math.floor(i/3)===this.page?String(4+i%3):'',icon:p.icon,press:()=>this.press(p.n),read:()=>this.now.get(p.id)||{}}));}
+    turn(){this.page=(this.page+1)%this.pages;this.panel.update();}
+    // A key picks by its place on the page, and does what a press on its dial does.
+    choose(slot){this.read(this.panel.context());const point=[...this.now.values()][this.page*3+slot];if(point)this.press(point.n,true);}
+    // The open menu as the key line shows it: its name, the page and the three.
+    line(){
+      if(!this.kind)return null;const list=[...this.now.values()];
+      return {title:this.kind.name,page:this.page,pages:this.pages,keys:list.slice(this.page*3,this.page*3+3).map((p,i)=>[String(4+i),p.name,p.text||'',this.kind.id+'-'+p.id])};
+    }
     toggle(kind){this.kind===kind?this.close():this.open(kind);}
     // With the dock narrow or put away a menu brings it out, and puts it back.
     stage(){const {classList}=document.body;return classList.contains('dock-slim')?1:classList.contains('dock-away')?2:0;}
     toStage(n){for(let i=0;i<3&&this.stage()!==n;i++)$('dockToggle').click();}
     open(kind){
       if(!this.panel.api.ready())return;const c=this.panel.context();if(c.model.kind==='motor')return;
-      this.close();this.dock.close();this.panel.card.reveal(false);if(!$('telemetryPanel').hidden)$('telemetryClose').click();
+      this.close();global.TackKeyGroups?.now?.close();this.page=0;this.dock.close();this.panel.card.reveal(false);if(!$('telemetryPanel').hidden)$('telemetryClose').click();
       // With the instruments hidden a menu would open where nobody sees it.
       if(document.body.classList.contains('clear-view'))$('viewButton').click();
       // With the keys on the narrow dock the menu is read there, and the dock stays narrow.
@@ -82,23 +92,24 @@
     key(event){
       const {code,target}=event;if(event.metaKey||event.ctrlKey||event.altKey)return;
       if(target.matches?.('input,select,textarea,[contenteditable=true]')&&!target.closest('#sailingDock,.gear-fold')||!this.panel.api.ready())return;
-      const letter=code.slice(3),{kind}=this,digit=/^(?:Digit|Numpad)([1-9])$/.exec(code);
-      if(kind&&letter!==kind.letter&&/^Key[FGHM]$/.test(code))this.close();
+      const letter=code.slice(3),{kind}=this,digit=/^(?:Digit|Numpad)([4-6])$/.exec(code);
+      if(kind&&letter!==kind.letter&&/^Key[FGHJM]$/.test(code))this.close();
       const state=this.dials.items.kind(this.panel.context()),wanted=code.startsWith('Key')&&letter!=='G'&&this.kinds.find(k=>k.letter===letter);
       const mine=wanted?this.kind===wanted||(wanted.opens?.(state)??state==='sails'):this.kind&&(code==='Escape'||digit||this.kind.key?.(event));if(!mine)return;
       event.preventDefault();event.stopImmediatePropagation();if(event.repeat)return;
-      if(wanted)this.toggle(wanted);else if(digit)this.press(+digit[1],true);else if(code==='Escape')this.close();
+      if(wanted){if(this.kind===wanted&&this.pages>1)this.turn();else this.toggle(wanted);}else if(digit)this.choose(digit[1]-4);else if(code==='Escape')this.close();
     }
     press(n,typed){
       if(!this.panel.api.ready())return;
-      const c=this.panel.context(),list=this.read(c),point=list.find(p=>p.n===n||p.n<=n&&p.to>=n);
-      if(!point){if(!this.stopped&&this.kind.typed?.(n,c))this.after();return;}
+      const c=this.panel.context(),list=this.read(c),point=list.find(p=>p.n===n);
+      if(!point)return;
       const why=point.off||point.fixed&&point.text;
       if(why){this.say((point.off&&point.off===this.stopped?'':point.name+': ')+why+(/[.!]$/.test(why)?'':'.'));this.view(point.id)?.root.animate?.([{transform:'none'},{transform:'translateX(-4px)'},{transform:'translateX(4px)'},{transform:'none'}],{duration:190});return;}
       this.say(this.kind.told?.(point,c)||'');
       // The game takes the keys back after an order. A dial reached by Tab keeps its place.
       const at=document.activeElement;
-      if(point.to&&typed)point.set(n-point.n);else point.run(typed);
+      // From the keys the main is taken down and set; a press on its dial reefs.
+      if(typed&&point.typed)point.typed();else point.run();
       if(this.dials.root.contains(at))at.focus({preventScroll:true});
       this.after();
     }
@@ -134,6 +145,13 @@
     if(menu.shown&&menu.stage()>(menu.inLine?1:0)){menu.was=0;menu.close();}
     if(menu.shown&&(!menu.panel.api.ready()||!$('telemetryPanel').hidden))menu.close();
   },(dock,[c])=>menu.draw(c));
+  // G looks round while it is held, so its short press comes by way of the dials
+  // and not by the menu's own keys. It turns the page as F does.
+  const dialKey=Dials.prototype.key;
+  Dials.prototype.key=function(event){
+    if(menu?.shown&&menu.kind.letter==='G'&&event.code==='KeyG'&&menu.pages>1){menu.turn();return true;}
+    return dialKey.call(this,event);
+  };
   wrap(Dock.prototype,'open',()=>menu?.close());
   wrap(Card.prototype,'press',()=>menu?.close());
   wrap(Card.prototype,'reveal',(card,[on])=>{if(on)menu?.close();});
@@ -146,5 +164,5 @@
     // The arc of the main is in three parts, one for each size.
     if(now.split!=null)dataset.split=now.split;
   });
-  global.TackDialMenu={add:Kind=>KINDS.push(Kind),Picture,TOUCH};
+  global.TackDialMenu={add:Kind=>KINDS.push(Kind),Picture,TOUCH,state:()=>menu?.line()||null,close:()=>menu?.close()};
 })(globalThis);

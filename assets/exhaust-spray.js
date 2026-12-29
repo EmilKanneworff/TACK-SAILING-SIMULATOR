@@ -134,13 +134,33 @@
     }
     f.stream('tell',80+70*power,tell,{strong:true,thread:true,port:1.3+.9*power,up:.75+.3*power,aft:.3+1.2*fast,spread:.07,life:.22,size:.032,grow:.02,alpha:.9});
   }
-  // Outboards: drops off the end of each tell-tale, and blue-grey smoke that
-  // wells up behind the leg while she ticks over.
+  // Outboards: drops off the end of each tell-tale, and a little blue-grey smoke
+  // while she ticks over. The exhaust leaves through the hub under water, so it
+  // is first seen where its bubbles break the surface, astern of the propeller.
   const tip=new WeakMap();
+  // Spray off a small inflatable: ragged bursts from both sides that break into
+  // drops and fall. No two are alike, or they would draw two straight lines.
+  function torn(f,scene,s){
+    const m=scene.model,speed=Math.hypot(s.vx,s.vy),fly=clamp((speed-3.5)/4,0,1),half=m.beam/2,boil=clamp((speed-1.2)/3,0,1);
+    if(boil>0)f.stream('boil',(70+110*fly)*boil,{x:-.47*m.length-.55-.9*Math.random(),y:.02,z:(Math.random()-.5)*.55},
+      {aft:.3,up:.35+.9*Math.random()*boil,spread:1,carry:.12,life:.7,size:.07,grow:.22,alpha:.7,spray:true});
+    if(fly<=0)return;
+    for(const side of [-1,1]){
+      // Bursts come and go on each side on their own.
+      const beat=Math.max(0,Math.sin(s.time*(6.1+side*.9))+.7*Math.sin(s.time*(14.3-side*1.7)+2));
+      const at=m.length*(.08-.45*Math.random()),out=1+1.7*Math.random();
+      const from={x:at,y:.10,z:side*(half+.02)},way={port:-side*out,up:.5+1.5*Math.random(),aft:.4,carry:.45};
+      f.stream('fly'+side,fly*(20+150*beat*beat),from,{...way,spread:1.5,life:.6,size:.024,grow:.02,alpha:.8,spray:true});
+      // Most of it tears into round drops of every size, which fall back.
+      for(const [part,size] of [['drop',.022],['bead',.045]])
+        f.stream(part+side,fly*(45+230*beat*beat)*(part==='drop'?1:.45),from,{...way,spread:2.2,life:.7,size,grow:.01,alpha:.95});
+    }
+  }
   function outboard(scene,s,dt,env,engines,leg){
     tick(scene,s);
     if(!(dt>0))return;
     let f=null;
+    if(scene.model.id==='gummi'&&engines.some((e,i)=>Math.abs(s.motor?.engines?.[i]?.rpm||0)>200))torn(f=frame(scene,s,dt,env),scene,s);
     for(const [i,e] of engines.entries()){
       const rpm=Math.abs(s.motor?.engines?.[i]?.rpm||0);if(rpm<=200)continue;
       f||=frame(scene,s,dt,env);
@@ -149,9 +169,9 @@
       at.set(0,0,0);
       for(let o=e.jet;o&&o!==scene.hull;o=o.parent){o.updateMatrix();at.applyMatrix4(o.matrix);}
       const power=clamp((rpm-900)/3500,0,1);
-      f.stream('tell'+i,45+55*power,{x:at.x,y:at.y,z:at.z},{thread:true,port:e.side?-e.side*.55:-.5,aft:.8+.8*power,up:-.3,spread:.2,life:.28,size:.022,grow:.03,alpha:.65});
+      f.stream('tell'+i,45+55*power,{x:at.x,y:at.y,z:at.z},{thread:true,port:e.side?-e.side*.55:-.5,aft:.8+.8*power,up:-.3,spread:.2,life:.55,size:.022,grow:.03,alpha:.65});
       const idle=1-clamp((rpm-1100)/1200,0,1);
-      if(idle>0)f.stream('smoke'+i,15*idle,{x:at.x-leg,y:.08,z:e.steer.parent.position.z},{aft:.45,up:.18,spread:.3,life:2,size:.16,grow:.9,alpha:.3,shade:.7,gravity:0});
+      if(idle>0&&!(scene.model.id==='gummi'&&Math.hypot(s.vx,s.vy)<1.5))f.stream('smoke'+i,15*idle,{x:at.x-leg-.45,y:-.1,z:e.steer.parent.position.z},{aft:.6,up:.05,spread:.3,life:1.6,size:.09,grow:.45,alpha:.2,shade:.58,gravity:0});
     }
   }
   global.TackExhaust={cloud:cloudOf,tick,sail,inboard,jetski,outboard};

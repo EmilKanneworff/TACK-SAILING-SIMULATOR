@@ -8,8 +8,8 @@
   // A key, what it does and, in a menu, how it stands now. Not all have a key.
   const chip=([key,name,state],className)=>make('span','key-chip'+(className?' '+className:''),...(key?[make('kbd','',key)]:[]),name,...(state?[make('small','',state)]:[]));
   class KeyLine{
-    constructor(gear,mode){
-      this.gear=gear;this.mode=['a','b','c'].includes(mode)?mode:'c';this.shown='';this.timer=0;
+    constructor(gear,mode,groups){
+      this.gear=gear;this.groups=groups;this.mode=['a','b','c'].includes(mode)?mode:'c';this.shown='';this.timer=0;
       this.root=make('section','key-line');this.root.setAttribute('aria-label','Genvejstaster');this.root.dataset.mode=this.mode;
       this.open=false;
       // The wheel rolls the open row sideways where it is longer than the window.
@@ -29,16 +29,30 @@
     // The boat's keys, as they stand now.
     // H opens the harbour tools also on a boat that has no dial for them.
     own(){
-      const keys=(this.gear.layout?.dials.views||[]).map(v=>[v.item.key,v.item.name]).filter(([key])=>key);
-      if(this.gear.tools('harbour').length&&!keys.some(([key])=>key==='H'))keys.push(['H','Havn']);
-      return keys;
+      const letters=this.groups?.letters()||[],taken=new Set([...letters.map(k=>k[0]),'1–3','4–6','4','5','6']);
+      return [...letters,...(this.gear.layout?.dials.views||[]).map(v=>[v.item.key,v.item.name]).filter(([key])=>key&&!taken.has(key))];
     }
+    // The weight, and on a motor boat the trim that 4, 5 and 6 are with no group open.
+    weight(){
+      const motor=this.gear.context().model.kind==='motor',place=this.groups?.stance();
+      if(motor)return place?[['1','for'],['2','midt'],['3','agter']].map(([key,name],i)=>[key,name,(place.stance||0)===1-i?'✓':'']):[];
+      return [['1–3','Vægt'],['Q E',this.gear.context().command.engine!=null?'Bov':'Side']];
+    }
+    trim(){
+      const home=this.groups?.home();
+      return home?{title:home.title,keys:home.items.map((item,i)=>item&&[String(4+i),item.name,item.state||'','group-'+i]).filter(Boolean)}:null;
+    }
+    // The letters whose dial opens a card or a group of tools.
+    opens(){return new Set((this.gear.layout?.dials.views||[]).filter(v=>v.item.key&&(v.item.group||v.item.card||v.item.menu)).map(v=>v.item.key));}
     arrows(){const c=this.gear.context(),motor=c.model.kind==='motor'||c.command.engine!=null;return [['← →','Ror'],['↑ ↓',motor?'Gas':'Skøde']];}
-    all(){return [...this.arrows(),...(this.gear.context().model.kind==='motor'?[]:[['0','Midt']]),...this.own(),['C','Kamera'],['Mellemrum','Pause'],['V','Vejr'],['B','Båd'],['?','Hjælp'],['Esc','Bjælke']];}
+    all(){return [...this.arrows(),...(this.gear.context().model.kind==='motor'?[]:[['0','Midt']]),...this.weight(),...(this.trim()?.keys||[]),...this.own(),['C','Kamera'],['Mellemrum','Pause'],['V','Vejr'],['B','Båd'],['?','Hjælp'],['Esc','Bjælke']];}
     // What is open just now, with its own keys, or null. An open card comes
     // first, then a menu on the dials, then the engine of a boat with sails.
     context(){
-      const back=['Esc','tilbage'],fold=document.querySelector('#gearFold:not([hidden])'),views=this.gear.layout?.dials.views||[],c=this.gear.context();
+      const back=['Esc','tilbage'],fold=document.querySelector('#gearFold:not([hidden])'),c=this.gear.context();
+      // An open group or menu: its name, the page and its three.
+      const group=this.groups?.current()||global.TackDialMenu?.state();
+      if(group)return {title:group.title+' '+(group.page+1)+'/'+group.pages,keys:group.keys,back:['Esc','luk']};
       if(fold){
         const keys=[...fold.querySelectorAll('.gear-buttons button,.card-body button')].filter(b=>b.getClientRects().length).map(b=>{
           const key=b.getAttribute('aria-keyshortcuts')||b.querySelector('kbd')?.textContent||'';
@@ -47,23 +61,21 @@
         }).filter(k=>k[1]);
         return keys.length?{title:fold.querySelector('.gear-fold-top b')?.textContent||'',keys,back}:null;
       }
-      if(document.body.classList.contains('dial-menu-open')){
-        // Also what has no key, such as "Mere": it is pressed with the mouse.
-        const keys=views.filter(v=>v.item.id!=='shut').map(v=>[v.item.key||'',v.item.name,v.item.read(c).text||'',v.item.id]);
-        return {title:document.body.classList.contains('trim-menu-open')?'Trim':'Sejl',keys,back};
-      }
-      // Under engine the sailing boat's dials are the engine's own.
-      if(c.model.kind!=='motor'&&c.command.engine!=null)return {title:c.model.oars?'Årer':'Motor',keys:[...this.arrows(),...this.own().filter(([key])=>key!=='M')],back:['M','tilbage til sejl']};
+      // Under engine the sailing boat's keys are the engine's own.
+      if(c.model.kind!=='motor'&&c.command.engine!=null)return {title:c.model.oars?'Årer':'Motor',keys:[...this.arrows(),['Q E',c.model.oars?'Drej':'Bov'],...(this.groups?.letters()||[]).filter(([key])=>key!=='F'&&key!=='G')],back:['M, så 4','tilbage til sejl']};
       return null;
     }
     // The line is only written again when a key or a word has changed.
     update(){
-      if(!document.body.classList.contains('dock-slim')){this.pop.hidden=true;if(this.open){this.open=false;this.shown='';this.root.removeAttribute('data-open');}return;}
-      if(this.mode==='b')return;
-      const now=this.context(),all=now?now.keys:this.all(),text=JSON.stringify([now||all,this.open]);if(text===this.shown)return;this.shown=text;
+      const open=this.groups?.letter||global.TackDialMenu?.state();
+      if(!document.body.classList.contains('dock-slim')&&!open){this.pop.hidden=true;if(this.open){this.open=false;this.shown='';this.root.removeAttribute('data-open');}return;}
+      if(this.mode==='b'&&!open)return;
+      const now=this.context(),all=now?now.keys:this.all(),trim=now?null:this.trim(),text=JSON.stringify([now||all,trim,this.open]);if(text===this.shown)return;this.shown=text;
       this.root.toggleAttribute('data-context',!!now);
       this.root.toggleAttribute('data-open',this.open&&!now);
       this.write(now,all);
+      // The trim stands first, with its own name, while no group is open.
+      if(trim&&!this.open)this.root.prepend(make('b','key-title',trim.title+':'),...trim.keys.map(k=>this.pressable(k)));
       if(this.open&&!now)this.edges();
       // The readings and the cards stand above the line, however tall it is.
       this.measure();
@@ -71,15 +83,16 @@
     measure(){const tall=this.root.offsetHeight;if(tall>0)document.body.style.setProperty('--key-line-height',tall+'px');}
     // A choice of a menu can be pressed on the line, as on its dial.
     pressable(entry){
-      const id=entry[3],node=chip(entry,id?'press':'');
-      if(id)node.addEventListener('click',()=>{document.querySelector('#gearDials [data-dial="'+id+'"]')?.click();document.getElementById('sea').focus({preventScroll:true});});
+      const id=entry[3],node=chip(entry,id?'press':'');node.dataset.key=entry[0];
+      if(id)node.addEventListener('click',()=>{if(id.startsWith('group-'))this.groups.pick(+id.slice(6));else document.querySelector('#gearDials [data-dial="'+id+'"]')?.click();document.getElementById('sea').focus({preventScroll:true});});
       return node;
     }
     write(now,all){
       if(now){this.root.replaceChildren(make('b','key-title',now.title),...all.map(k=>this.pressable(k)),chip(now.back,'back'));return;}
       if(this.mode==='c'&&this.open){this.writeRow(all);return;}
       if(this.mode==='a'){this.root.replaceChildren(...all.map(k=>chip(k)));return;}
-      const used=['← →','↑ ↓','M','H','C','Esc'],few=all.filter(k=>used.includes(k[0]));
+      // A key that opens more always stands on the short line (owner, 28 Dec).
+      const used=['← →','↑ ↓','1–3','1','2','3','F','G','H','J','M','R','C','Esc'],opens=this.opens(),few=all.filter(k=>used.includes(k[0])||opens.has(k[0]));
       this.root.replaceChildren(...few.map(k=>chip(k)),this.toggle('Alle taster'));
     }
     // The button that lays the whole row out, or folds it again.

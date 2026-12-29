@@ -27,7 +27,7 @@ const emit = (room,message,replaceable=false) => {
 const validName = value => typeof value==='string' && value.trim().length>0 && value.trim().length<=32 && !/[\u0000-\u001f]/.test(value);
 const validBoat = value => typeof value==='string' && Object.hasOwn(Sim.profiles.CONFIGS,value);
 const members = room => [...room.players.values()].map(p=>({
-  id:p.id,name:p.name,boat:p.boat,color:p.color,ready:p.ready,connected:!!p.ws,host:p.id===room.hostId
+  id:p.id,name:p.name,boat:p.boat,color:p.color,who:p.who,tint:p.tint,ready:p.ready,connected:!!p.ws,host:p.id===room.hostId
 }));
 const roomInfo = room => ({ phase:room.sim.phase, settings:room.sim.settings, env:room.sim.env, players:members(room), hostId:room.hostId });
 function roster(room) {
@@ -77,10 +77,13 @@ function joined(ws,room,p) {
   }
 }
 
-function add(ws,room,name,boat) {
+// The figure and colour she chose. Left out by an older page, and then nobody sees one.
+const figure = m => ['mand','dame','pige','dreng'].includes(m.who)&&[0,1,2,3,4].includes(m.tint) ? {who:m.who,tint:m.tint} : {};
+
+function add(ws,room,{name,boat,...m}) {
   const used = new Set([...room.players.values()].map(p=>p.slot));
   const slot = playerPalette.findIndex((_,index)=>!used.has(index));
-  const p = { id:id(),token:id()+id(),name:name.trim(),boat,ws,ready:false,slot,color:playerPalette[slot],
+  const p = { id:id(),token:id()+id(),name:name.trim(),boat,ws,ready:false,slot,color:playerPalette[slot],...figure(m),
     lastSeq:-1,inputAt:0,control:neutral(),timer:null };
   // Membership and code reservation run synchronously on one process.
   room.players.set(p.id,p);
@@ -182,7 +185,7 @@ function connect(ws,m) {
     const env=roomWeather(m.env,{ windSeed:randomInt(1,2147483647) });
     const room={ code:newCode(rooms),id:id(),hostId:null,world:m.world,players:new Map(),sim:new RoomSimulation(env),seq:0,updated:Date.now() };
     rooms.set(room.code,room);
-    add(ws,room,m.name,m.boat);
+    add(ws,room,m);
     return;
   }
   if (!validCode(m.code)) return fail(ws,'Koden skal have seks cifre.');
@@ -191,7 +194,7 @@ function connect(ws,m) {
   if (!sameWorld(ws,room,m)) return;
   if (room.players.size>=MAX_PLAYERS) return fail(ws,'Lobbyen er fuld.','full');
   if (!['free','lobby'].includes(room.sim.phase)) return fail(ws,'Kapsejladsen er i gang. Deltag, når værten åbner lobbyen igen.','race');
-  add(ws,room,m.name,m.boat);
+  add(ws,room,m);
 }
 
 function readControl(m,boat) {
@@ -223,9 +226,9 @@ function readControl(m,boat) {
   if (motorboat) {
     const motor=m.motor===undefined?{}:m.motor;
     if (!motor||typeof motor!=='object'||Array.isArray(motor)||!validUnit(motor.throttle)||!validUnit(motor.bow)||!validUnit(motor.trim)||
-        ![motor.ramp,motor.moor,motor.lights,motor.searchlight,motor.horn,motor.trimAuto,motor.foil,motor.lean].every(validSwitch)||![undefined,4,5,6,7,8,9].includes(motor.sail)) return null;
+        ![motor.ramp,motor.moor,motor.lights,motor.searchlight,motor.horn,motor.trimAuto,motor.foil,motor.lean].every(validSwitch)||![undefined,4,5,6,7,8,9].includes(motor.sail)||![undefined,-1,0,1].includes(motor.stance)) return null;
     // Kept even when empty, so that neutral() can stop the engine later.
-    control.motor={throttle:motor.throttle,bow:motor.bow,ramp:motor.ramp,moor:motor.moor,lights:motor.lights,searchlight:motor.searchlight,horn:motor.horn,trim:motor.trim,trimAuto:motor.trimAuto,...(boat==='windsurfer'?{sail:motor.sail,foil:motor.foil}:{}),...(boat==='gummi'?{lean:motor.lean}:{})};
+    control.motor={throttle:motor.throttle,bow:motor.bow,ramp:motor.ramp,moor:motor.moor,lights:motor.lights,searchlight:motor.searchlight,horn:motor.horn,trim:motor.trim,trimAuto:motor.trimAuto,...motor.stance?{stance:motor.stance}:{},...(boat==='windsurfer'?{sail:motor.sail,foil:motor.foil}:{}),...(boat==='gummi'?{lean:motor.lean}:{})};
   }
   if (m.gear!==undefined) {
     const gear=Sim.gear.sanitize(m.gear);

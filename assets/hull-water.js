@@ -24,6 +24,7 @@ const profiles={
   laser:{wake:.46,wave:.103,spacing:.32,life:24,response:.12},
   // A short pram at walking pace: a small, close wake, as a 2.3 m waterline makes.
   optimist:{wake:.40,wave:.075,spacing:.24,life:16,response:.10},
+  folkboat:{wake:.48,wave:.12,spacing:.47,life:28,response:.17},
   dinghy:{wake:.46,wave:.11,spacing:.48,life:26,response:.15},
   yacht:{wake:.62,wave:.155,spacing:.61,life:32,response:.27},
   ferry:{wake:.72,wave:.17,spacing:.61,life:34,response:.30,beside:.30},
@@ -129,6 +130,46 @@ vec4 packetWave(vec2 p) {
 vec4 contactWave(vec2 p){return packetWave(p)+fieldWave(p);}
 `;
 
+// Behind a small motor boat her own wave field stands as a broad, smooth hump
+// that mirrors the sky like a plate. The picture of it is lowered there and the
+// water is stirred; the water the physics feels is as before.
+const STERN_CALM=.75;
+function sternOf(water){
+  const s=water?.main;if(!s||s.airborne)return null;
+  const m=root.SailPhysics.configFor(s);
+  // Heavier hulls move more water than the game's small craft, up to 15 m3.
+  if(m.kind!=='motor'||m.sailboard||m.mass/m.waterDensity>15)return null;
+  const strength=smooth(.6,2.5,Math.hypot((s.vx||0)-(s.waterX||0),(s.vy||0)-(s.waterY||0)));
+  return strength?{x:s.x,y:s.y,cos:Math.cos(s.theta),sin:Math.sin(s.theta),length:m.length,beam:m.beam,strength}:null;
+}
+// How much of the field is taken away at a place, from 0 to STERN_CALM.
+function sternShare(a,x,y){
+  if(!a)return 0;
+  const dx=x-a.x,dy=y-a.y,far=3*a.length;
+  if(Math.abs(dx)>far||Math.abs(dy)>far)return 0;
+  const along=(dx*a.cos+dy*a.sin)/a.length,across=Math.abs(dx*a.sin-dy*a.cos)/a.beam;
+  return STERN_CALM*a.strength*smooth(-2.4,-1.6,along)*(1-smooth(.1,.55,along))*(1-smooth(.8,1.8,across));
+}
+
+// A small inflatable is too narrow for the shared water grid, so the water
+// round her is laid as short stretches of wave. Positions are metres: x forward,
+// z to the side.
+function skiffWaves(model,time,way,planing=0){
+  const run=smooth(.6,3.2,way),waves=[];
+  if(run<=0)return waves;
+  const L=model.length,half=model.beam/2,high=.15*run*(1-.4*planing),back=.22*L*planing;
+  waves.push({x:.47*L-back,z:0,amplitude:high,len:.7,width:.85,angle:0});
+  for(const side of [-1,1])for(const [x,out,share,len] of [[.20,.22,1,1.15],[-.14,.34,-.75,1.2],[-.52,.55,.75,1.25]])
+    waves.push({x:x*L-back,z:side*(half+out),amplitude:high*share,len,width:.66,angle:side*.34});
+  // No two humps of the boil behind the motor are alike, and none stands still.
+  const transom=-.48*model.length;
+  for(let i=0;i<4;i++){
+    const beat=Math.sin(time*(8.3+2.9*i)+1.7*i)*.6+Math.sin(time*(13.1-1.3*i)+4.2*i)*.4;
+    waves.push({x:transom-.45-.6*i,z:.30*Math.sin(time*(5.3+1.9*i)+2.1*i),amplitude:run*(.03+.085*beat)*(1-.17*i),len:.62,width:.55,angle:0});
+  }
+  return waves;
+}
+
 class HullWater {
   constructor(scene){
     this.scene=scene;const T=this.T=scene.T;
@@ -149,6 +190,7 @@ class HullWater {
     const field=new T.DataTexture(new Uint16Array(128*128*4),128,128,T.RGBAFormat,T.HalfFloatType);
     field.minFilter=field.magFilter=T.LinearFilter;field.generateMipmaps=false;
     this.uniforms.hullField={value:field};this.uniforms.hullFieldBox={value:new T.Vector4()};
+    this.uniforms.sternChurn={value:new T.Vector4()};this.uniforms.sternChurnSize={value:new T.Vector3()};
     this.fieldStep=-1;
     // The harbours' moored boats ride the same water.
     root.SailingHullWater.field={hullField:this.uniforms.hullField,hullFieldBox:this.uniforms.hullFieldBox};
@@ -256,6 +298,10 @@ class HullWater {
   // Hand the drawing the water that the hulls are sailing in.
   publishField(){
     const water=root.SailingWater?.current,box=this.uniforms.hullFieldBox.value,map=this.uniforms.hullField.value;
+    const stern=this.layers.has('lokale-boelger')?null:sternOf(water),size3=this.uniforms.sternChurnSize.value;
+    size3.set(stern?.length??0,stern?.beam??0,stern?.strength??0);
+    // The scene's z runs south.
+    if(stern)this.uniforms.sternChurn.value.set(stern.x,-stern.y,stern.cos,-stern.sin);
     if(!water||water.i0===null||this.layers.has('lokale-boelger')||!(water.own.live||water.others.live||water.past.live||water.wave)){box.w=0;this.fieldStep=-1;return;}
     const {cell,size,i0,j0}=water;
     const late=water.lag;
@@ -266,7 +312,12 @@ class HullWater {
     const height=this.fieldHeights??=new Float32Array(size*size),every=this.fieldAll??=new Float32Array(size*size);height.fill(0);every.fill(0);
     for(const f of fields){
       const [x0,y0,x1,y1]=f.live;
-      for(let j=y0;j<=y1;j++)for(let i=x0,k=j*size+x0;i<=x1;i++,k++){const h=f.eta[k]+f.press[k]+f.lift[k];every[k]+=h;if(!f.tracked)height[k]+=h;}
+      for(let j=y0;j<=y1;j++)for(let i=x0,k=j*size+x0;i<=x1;i++,k++){
+        let h=f.eta[k]+f.press[k]+f.lift[k];
+        // Her own waves, also those just left behind her.
+        if(stern&&f!==water.others)h*=1-sternShare(stern,(i0+i)*cell+late.x,(j0+j)*cell+late.y);
+        every[k]+=h;if(!f.tracked)height[k]+=h;
+      }
     }
     // The following wave is not in any field.
     if(water.wave)for(let j=1;j<size-1;j++)for(let i=1,k=j*size+1;i<size-1;i++,k++){const h=water.followAt((i0+i)*cell+late.x,(j0+j)*cell+late.y);height[k]+=h;every[k]+=h;}
@@ -283,7 +334,7 @@ class HullWater {
   contactHeight(x,y){
     // The drawing fades the hulls' water out at the rim of its grid, and so does this.
     const water=root.SailingWater?.current;let hulls=water?.drawnAt(x,y)??0;
-    if(hulls){const u=x/water.cell-water.i0,v=y/water.cell-water.j0;hulls*=smooth(0,8,Math.min(u,v,127-u,127-v));}
+    if(hulls){const u=x/water.cell-water.i0,v=y/water.cell-water.j0;hulls*=smooth(0,8,Math.min(u,v,127-u,127-v))*(1-sternShare(sternOf(water),x,y));}
     return hulls+this.packetHeight(x,y);
   }
 
@@ -814,6 +865,11 @@ class HullWater {
           fx.packets.push({...at,dirX:forwardX,dirY:forwardY,amplitude:-dry*.55,len:long*.9,width:beam*.8,phase:0,heap:true});
         }
       }
+      if(model.id==='gummi'&&!recovering&&wetHull>.1)for(const w of skiffWaves(model,s.time,way,planing)){
+        const c=Math.cos(w.angle),n=Math.sin(w.angle);
+        fx.packets.push({x:s.x+forwardX*w.x+rx*w.z,y:s.y+forwardY*w.x+ry*w.z,dirX:forwardX*c-rx*n,dirY:forwardY*c-ry*n,
+          amplitude:w.amplitude*wetHull,len:w.len,width:w.width,phase:0,heap:true,skiff:true});
+      }
       if(!recovering){
         const fore=shoulders.filter((_,i)=>i%2===0).reduce((a,b)=>a.depth>=b.depth?a:b);
         const root=bow.depth>-.055?bow:belly&&fore.depth<-.055?belly:fore;
@@ -942,8 +998,8 @@ class HullWater {
     for(const [,fx] of inView){
       {
         // Her own crests first, then the water she shoves aside in a slide.
-        const own=fx.packets.filter(p=>!p.shove).slice(0,fx.local?(fx.actor.isCat||fx.actor.model.kind==='dinghy'?8:4):1);
-        for(const p of fx.local?[...own,...fx.packets.filter(p=>p.shove)]:own)push(p,p.kx||0,p.ky||0,p.heap||p.kx?.0001:0);
+        const own=fx.packets.filter(p=>!p.shove&&!p.skiff).slice(0,fx.local?(fx.actor.isCat||fx.actor.model.kind==='dinghy'?8:4):1);
+        for(const p of fx.local?[...fx.packets.filter(p=>p.skiff),...own,...fx.packets.filter(p=>p.shove)]:own)push(p,p.kx||0,p.ky||0,p.heap||p.kx?.0001:0);
       }
       this.wakeWaves(fx,s.time,s,push,!fx.local?{along:1,arms:1}:light?{along:fx.actor.isCat?2:4,arms:fx.actor.isCat?2:3,inner:1}:{along:fx.actor.isCat?3:5,arms:fx.actor.isCat?3:4,inner:2});
       for(const p of fx.windows){
@@ -1014,6 +1070,6 @@ class HullWater {
   }
 }
 
-HullWater.waveShader=waveShader;HullWater.reflectLayer=reflectLayer;
+HullWater.waveShader=waveShader;HullWater.reflectLayer=reflectLayer;HullWater.stern={of:sternOf,share:sternShare};HullWater.skiffWaves=skiffWaves;
 root.SailingHullWater=HullWater;
 })(typeof window==='undefined'?globalThis:window);

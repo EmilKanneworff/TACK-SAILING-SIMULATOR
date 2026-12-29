@@ -14,7 +14,7 @@ test('guest rejoins the same boat and menus keep the shared world running',async
    await page.goto('http://127.0.0.1:34114');await page.waitForFunction(()=>window.SAILING_GAME);
    await page.locator('#quality').evaluate(select=>{select.value='1';select.dispatchEvent(new Event('change',{bubbles:true}));});
    await (await introOption(page, '#introLobby')).click();await page.fill('#lobbyName',i?'Gæst':'Vært');
-   if(i){await page.fill('#lobbyCodeInput',await contexts[0].pages()[0].locator('#lobbyCode').innerText());await page.click('#lobbyJoin');}else await page.click('#lobbyCreate');
+   if(i){await page.click('#lobbyTabJoin');await page.fill('#lobbyCodeInput',await contexts[0].pages()[0].locator('#lobbyCode').innerText());await page.click('#lobbyJoin');}else await page.click('#lobbyCreate');
    await expect(page.locator('#lobbyRoom')).toBeVisible();
   }
   const host=contexts[0].pages()[0],guest=contexts[1].pages()[0];await host.click('#lobbySail');

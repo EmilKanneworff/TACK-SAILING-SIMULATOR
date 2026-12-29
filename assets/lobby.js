@@ -4,13 +4,15 @@
   'use strict';
   const $ = id=>document.getElementById(id);
   const assets=new URL('.',document.currentScript.src);
-  const protocol=globalThis.TackLiveProtocol, reconnectMs=30000, sessionKey='tack.live.session';
+  const protocol=globalThis.TackLiveProtocol, reconnectMs=30000, sessionKey='tack.live.session', nameKey='tack.lobby.name', figureKey='tack.lobby.figure';
+  let figure={who:'mand',tint:0};
   const phases={lobby:'Venter på start',free:'Fri sejlads',countdown:'Nedtælling',race:'Kapsejlads',results:'Resultater'};
   let ws,room,adapter,fleet,pending,retryTimer,openTimer,reconnectDeadline=0,attempt=0;
   let worker,workerRun,settingsDraft;
   const direct=()=>globalThis.TackDirect?.ready;
 
-  const message=text=>{ $('lobbyMessage').textContent=text; };
+  const message=(text,bad=false)=>{const line=$('lobbyMessage');line.textContent=text;line.classList.toggle('bad',bad);};
+  const noRoom=code=>'Ingen lobby har koden '+code+'. Tjek tallene og prøv igen.';
   const send=data=>{
     if(ws?.readyState===WebSocket.OPEN&&ws.bufferedAmount<65536) {
       const whole=room?{...data,session:room.session}:data;
@@ -32,12 +34,13 @@
   function setPending(type){
     pending=type;
     $('lobbyCreate').disabled=$('lobbyJoin').disabled=Boolean(type);
-    $('lobbyCreate').textContent=type==='create'?'Opretter spil…':'Opret spil';
-    $('lobbyJoin').textContent=type==='join'?'Tilslutter…':'Deltag i spil';
+    $('lobbyCreate').textContent=type==='create'?'Opretter…':'Opret lobby';
+    $('lobbyJoin').textContent=type==='join'?'Tilslutter…':'Tilmeld';
   }
   function view(){
     $('lobbyConnect').hidden=Boolean(room);
     $('lobbyRoom').hidden=!room;
+    $('lobbyTitle').textContent=room&&room.phase==='lobby'?'Venterum':'Sejl sammen';
     if(!room)return;
     $('lobbySetup').hidden=!(room.host&&room.phase==='lobby');
     $('lobbyCourse').hidden=$('lobbyCourseLabel').hidden=(settingsDraft??room.settings).mode!=='course';
@@ -45,6 +48,64 @@
     $('lobbySail').hidden=!(room.host&&room.phase==='lobby');
     $('lobbyReturn').hidden=!room.host||room.phase==='lobby';
     $('lobbyInvite').hidden=location.protocol==='file:';
+  }
+  // Open a room or join one: two tabs, one way at a time.
+  let joining=false;
+  function tab(join){
+    joining=join;
+    const [create,form]=document.querySelector('.lobby-ways').children;
+    create.hidden=join;form.hidden=!join;
+    $('lobbyTabCreate').setAttribute('aria-pressed',String(!join));
+    $('lobbyTabJoin').setAttribute('aria-pressed',String(join));
+    if($('lobbyMessage').classList.contains('bad'))message('');
+  }
+  function tabs(){
+    const bar=document.createElement('div');bar.className='lobby-tabs';
+    for(const [id,text,join] of [['lobbyTabCreate','Opret lobby',false],['lobbyTabJoin','Tilmeld med kode',true]]){
+      const b=document.createElement('button');b.type='button';b.id=id;b.textContent=text;
+      b.onclick=()=>{tab(join);if(join)$('lobbyCodeInput').focus();};
+      bar.append(b);
+    }
+    document.querySelector('.lobby-ways').before(bar);
+    tab(false);
+    $('lobbyName').onkeydown=event=>{
+      if(event.key!=='Enter')return;
+      event.preventDefault();connect(joining?'join':'create');
+    };
+  }
+  // The waiting room in two halves. A tall screen reads them as one column; a
+  // phone on its side puts them next to each other.
+  function sides(){
+    const side=parts=>{const box=document.createElement('div');box.className='room-side';box.append(...parts);return box;};
+    const room=$('lobbyRoom');
+    room.append(side([room.querySelector('.lobby-code'),$('lobbyInviteLink'),$('lobbyWaiting'),$('lobbySail').parentElement]),
+      side(['lobbyPlayers','lobbyCount','lobbySetup','lobbySettingsSummary','lobbyAuthority'].map($)));
+  }
+  // The figure and the colour are chosen before the game and sent with the hello.
+  function figures(){
+    const View=globalThis.TackCharacterView,LOOKS=globalThis.TackGuestsView.LOOKS;
+    try{const kept=JSON.parse(localStorage.getItem(figureKey));if(View.look(kept))figure={who:kept.who,tint:kept.tint};}catch{}
+    const button=(label,pick,on)=>{
+      const b=document.createElement('button');b.type='button';b.setAttribute('aria-label',label);b.onclick=()=>{
+        Object.assign(figure,pick);
+        try{localStorage.setItem(figureKey,JSON.stringify(figure));}catch{}
+        draw();
+      };
+      b.setAttribute('aria-pressed',String(on));return b;
+    };
+    const names={mand:'Mand',dame:'Dame',pige:'Pige',dreng:'Dreng'};
+    function draw(){
+      const focus=document.activeElement?.getAttribute('aria-label');
+      $('lobbyPeople').replaceChildren(...View.PEOPLE.filter(who=>LOOKS[who]).map(who=>{
+        const b=button(names[who],{who},figure.who===who);
+        b.innerHTML=View.icon(who,figure.tint)+'<span>'+names[who]+'</span>';return b;
+      }));
+      $('lobbyColours').replaceChildren(...View.COLOURS.map(({name,hex},tint)=>{
+        const b=button(name,{tint},figure.tint===tint);b.style.setProperty('--tint',hex);return b;
+      }));
+      if(focus)$('lobbyConnect').querySelector('[aria-label="'+focus+'"]')?.focus();
+    }
+    draw();
   }
   function roster(info){
     room.phase=info.phase;
@@ -55,15 +116,36 @@
     const ready=$('lobbyReady');
     ready.textContent=self?.ready?'Meld ikke klar':'Meld klar';
     ready.setAttribute('aria-pressed',String(Boolean(self?.ready)));
+    const free=room.capacity-info.players.length;
     $('lobbyCount').textContent=`${info.players.length} / ${room.capacity} spillere`;
+    $('lobbyCount').dataset.free=info.phase!=='lobby'?'':free?` · ${free} ${free===1?'ledig plads':'ledige pladser'}`:' · fuld';
     $('lobbyAuthority').hidden=room.authority!=='browser';
+    const el=(tag,name,text)=>{const e=document.createElement(tag);e.className=name;e.textContent=text;return e;};
+    // The list is redrawn often; keep the place she has scrolled to.
+    const scrolled=$('lobbyPlayers').scrollTop;
     $('lobbyPlayers').replaceChildren(...info.players.map(p=>{
       const li=document.createElement('li');
-      const flag=p.host?' · Vært':'';
-      const status=p.connected?(p.ready?' · Klar':' · Forbundet'):' · Afbrudt';
-      li.textContent=p.name+' · '+SailingBoats.get(p.boat).name+flag+status;
+      li.classList.toggle('ready',Boolean(p.connected&&p.ready));
+      const status=p.connected?(p.ready?'Klar':'Ikke klar'):'Afbrudt';
+      const View=globalThis.TackCharacterView;
+      let dot;
+      if(View.look(p)){dot=document.createElement('span');dot.innerHTML=View.icon(p.who,p.tint);}
+      else{dot=document.createElement('i');dot.style.background=p.color;}
+      // The hidden dots let the line still read as one sentence.
+      const who=el('span','who',''),top=el('b','',p.name);
+      if(p.host)top.append(el('span','tag','Vært'));
+      who.append(top,el('span','sep',' · '),el('small','',SailingBoats.get(p.boat).name));
+      li.append(dot,who,el('span','sep',' · '),el('span','badge',status));
       return li;
     }));
+    // A free place shows that the room still takes people.
+    const open=info.phase==='lobby'&&info.players.length<room.capacity;
+    if(open){
+      $('lobbyPlayers').append(el('li','lobby-seat','Plads til '+free+' mere'));
+    }
+    $('lobbyPlayers').scrollTop=scrolled;
+    $('lobbyWaiting').textContent=info.phase!=='lobby'?'':!room.host?'Du er med. Vent på, at værten starter.':
+      info.players.length<2?'Venter på, at nogen skriver koden …':'';
     const courses={gates:'Op/ned',triangle:'Trekant'};
     const detail=info.settings.mode==='course'?'Kapsejlads · '+courses[info.settings.courseType]+
       (info.settings.courseVariant==='long'?' · Lang':info.settings.courseVariant==='short'?' · Kort':' · Egen bane'):'Fri sejlads';
@@ -114,7 +196,7 @@
     else if(data.action==='resume')
       send({type:'authority-failed',run:data.run,message:'Værtens fane blev lukket eller genindlæst. Start igen fra lobbyen.'});
   }
-  function stop(text,open=false){
+  function stop(text,open=false,bad=false){
     clearTimeout(retryTimer);clearTimeout(openTimer);
     reconnectDeadline=attempt=0;
     const socket=ws;ws=null;
@@ -123,7 +205,7 @@
     stopWorker();fleet.clear();room=null;settingsDraft=undefined;saveSession(null);setPending(null);view();
     adapter.wait(false);
     if(active&&open)adapter.openPanel('lobbyPanel',null,false);
-    message(text);
+    message(text,bad);
   }
   function retry(credentials){
     if(!reconnectDeadline)reconnectDeadline=Date.now()+reconnectMs;
@@ -144,8 +226,10 @@
     const recovering=first.type==='resume';
     const deadline=recovering?Math.max(50,Math.min(7000,reconnectDeadline-Date.now())):80000;
     openTimer=setTimeout(()=>{if(ws===socket)socket.close();},deadline);
+    // No host's browser had the code, and the live service may not answer either.
+    const {missing,...asked}=first;
     socket.addEventListener('open',()=>{
-      const hello={...first,protocol,world:ArchipelagoData.version};
+      const hello={...asked,protocol,world:ArchipelagoData.version};
       if(ws===socket)socket.send(socket.local?hello:JSON.stringify(hello));
     });
     socket.addEventListener('message',event=>{
@@ -177,13 +261,14 @@
       }else if(m.type==='error'){
         // Not with a host's browser: perhaps the room lies at the live service.
         if(!relayed&&url()&&!room&&(m.code==='no-meeting'||m.code==='not-found'&&first.type==='join')){
-          ws=null;clearTimeout(openTimer);socket.close();openSocket({...first,relay:true});
+          ws=null;clearTimeout(openTimer);socket.close();openSocket({...first,relay:true,missing:m.code==='not-found'});
           return;
         }
         // A service that is behind the game is not mended by reloading the page.
         const words=m.code==='version'&&!/værten/.test(m.message)?'Spillet og live-tjenesten har ikke samme version. Genindlæs siden. Hjælper det ikke, skal live-tjenesten opdateres.':m.message;
-        if(!room||recovering&&reconnectDeadline)stop(words,true);
-        else message(m.message);
+        const wrong=m.code==='not-found'&&first.type==='join';
+        if(!room||recovering&&reconnectDeadline)stop(wrong?noRoom(first.code):words,true,true);
+        else message(m.message,true);
       }else fleet.onMessage(m);
     });
     socket.addEventListener('close',()=>{
@@ -192,18 +277,20 @@
       if(room||recovering){
         const {code,session,token,relay}=room||first;
         retry({type:'resume',code,session,token,relay});
-      }else stop('Kunne ikke forbinde til live-tjenesten. Prøv igen.');
+      }else stop(missing?noRoom(first.code):'Kunne ikke forbinde til live-tjenesten. Prøv igen.',false,true);
     });
   }
   function connect(type){
     if(pending||ws||room)return;
     if(!url()&&!direct())return message('Live-tjenesten er midlertidigt utilgængelig.');
     if(!direct()&&location.protocol==='https:'&&!url().startsWith('wss://'))return message('Live-tjenesten kræver en sikker forbindelse.');
-    const name=$('lobbyName').value.trim(),code=$('lobbyCodeInput').value.trim();
-    if(!name){message('Skriv dit navn.');$('lobbyName').focus();return;}
-    if(type==='join'&&!/^\d{6}$/.test(code)){message('Koden skal have seks cifre.');$('lobbyCodeInput').focus();return;}
+    const typed=$('lobbyName').value.trim(),code=$('lobbyCodeInput').value.trim();
+    // A code is all it takes: without a name she is simply "Sejler".
+    const name=typed||'Sejler';
+    try{localStorage.setItem(nameKey,typed);}catch{}
+    if(type==='join'&&!/^\d{6}$/.test(code)){message('Koden skal have seks cifre.',true);$('lobbyCodeInput').focus();return;}
     setPending(type);message(type==='create'?'Opretter spil…':'Tilslutter…');
-    openSocket({type,name,code,boat:adapter.getBoat(),...(type==='create'?{env:adapter.sharedWeather()}: {})});
+    openSocket({type,name,code,boat:adapter.getBoat(),...figure,...(type==='create'?{env:adapter.sharedWeather()}: {})});
   }
   async function copy(text,confirmation){
     try{await navigator.clipboard.writeText(text);message(confirmation);}
@@ -215,6 +302,7 @@
   }
   function init(options){
     adapter=options;fleet=new globalThis.FriVindFleet(adapter,send);
+    figures();tabs();sides();
     for(const id of ['lobbyButton','introLobby'])$(id).onclick=event=>adapter.openPanel('lobbyPanel',event.currentTarget);
     $('lobbyClose').onclick=()=>adapter.closePanel('lobbyPanel');
     $('lobbyCreate').onclick=()=>connect('create');
@@ -237,11 +325,12 @@
     };
     $('lobbyCopy').onclick=()=>copy(room.code,'Koden er kopieret.');
     $('lobbyInvite').onclick=()=>copy(inviteUrl(),'Invitationslinket er kopieret.');
+    try{$('lobbyName').value=localStorage.getItem(nameKey)??'';}catch{}
     const code=new URLSearchParams(location.search).get('lobby');
     if(/^\d{6}$/.test(code??'')){
-      $('lobbyCodeInput').value=code;
+      $('lobbyCodeInput').value=code;tab(true);
       adapter.openPanel('lobbyPanel',null,false);
-      $('lobbyName').focus();
+      $('lobbyJoin').focus();
     }
     let credentials;
     try{credentials=JSON.parse(sessionStorage.getItem(sessionKey));}catch{}
@@ -259,5 +348,5 @@
   }
   globalThis.FriVindLobby={init,boatChanged,startFree:()=>fleet?.startFree(),startRace:(...args)=>fleet?.startRace(...args),
     step:(...args)=>fleet?.step(...args),release:()=>fleet?.release(),render:(...args)=>fleet?.render(...args),
-    back:()=>send({type:'lobby'}),get fleet(){return fleet;}};
+    back:()=>send({type:'lobby'}),get online(){return !!room;},get fleet(){return fleet;}};
 })();
