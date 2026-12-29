@@ -16,7 +16,8 @@ test.afterAll(() => server?.kill());
 const more = async (page, what) => { await page.click('.launch-more>summary'); await page.click(`[data-do=${what}]`); };
 // The winch is slackened from the car's group on H, by holding 4 until she
 // floats and the hook comes off.
-const slacken = async page => { for (const code of ['Escape', 'KeyH', 'KeyH']) await page.keyboard.press(code); await page.keyboard.down('Digit4'); await expect.poll(async () => (await tow(page)).strap, { timeout: 40000 }).toBe(false); await page.keyboard.up('Digit4'); };
+const closeGroup = page => page.evaluate(() => TackKeyGroups.now.close());
+const slacken = async page => { await closeGroup(page); for (const code of ['KeyH', 'KeyH']) await page.keyboard.press(code); await page.keyboard.down('Digit4'); await expect.poll(async () => (await tow(page)).strap, { timeout: 40000 }).toBe(false); await page.keyboard.up('Digit4'); };
 async function open(page, { land = true, boat = 'rib', difficulty = 'easy' } = {}) {
   const errors = [];
   page.on('pageerror', e => errors.push(e.message));
@@ -152,7 +153,7 @@ test('every piece of gear has its own button and its place on H, in any order', 
   const errors = await open(page), gear = id => page.locator(`[data-gear=${id}]`).last(), on = async (id, value) => expect(gear(id)).toHaveAttribute('aria-pressed', String(value), { timeout: 15000 });
   // H opens the car's gear, and H again turns to the next three.
   const AT = { lashings: [0, 4], strap: [0, 5], in: [0, 6], out: [1, 4], line: [1, 5], engines: [1, 6], hitch: [2, 4] };
-  const key = async id => { await page.keyboard.press('Escape'); for (let i = 0; i <= AT[id][0]; i++) await page.keyboard.press('KeyH'); return 'Digit' + AT[id][1]; };
+  const key = async id => { await closeGroup(page); for (let i = 0; i <= AT[id][0]; i++) await page.keyboard.press('KeyH'); return 'Digit' + AT[id][1]; };
   // What is seldom wanted waits under Mere.
   const click = async id => { if (id !== 'hitch') await page.click('.launch-more>summary'); await gear(id).click(); };
   for (const [id, was] of [['hitch', true], ['line', false], ['lashings', true], ['engines', true], ['strap', true]]) {

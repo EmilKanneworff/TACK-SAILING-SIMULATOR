@@ -25,7 +25,9 @@
     hold(code,name){const helm=this.api.helm();return {name,state:'Hold nede',down:()=>helm.held.add(code),up:()=>helm.held.delete(code)};}
     // Down with the car and the trailer: the winch runs while it is held.
     car(){
-      const launch=this.api.launch(),button=id=>document.querySelector('#launchPanel [data-gear='+id+']');
+      // A thing can have two buttons, its dial and one under Mere. The one that
+      // is not put away speaks for it.
+      const launch=this.api.launch(),button=id=>{const all=[...document.querySelectorAll('#launchPanel [data-gear='+id+']')];return all.find(b=>!b.hidden)||all[0];};
       return [['lashings','Surringer'],['strap','Strop'],['in','Spil ind'],['out','Slæk spil'],['line','Line'],['engines','Motorer'],['hitch','Trailer'],['brake','Håndbremse']]
         .filter(([id])=>button(id)&&!button(id).hidden).map(([id,name])=>({name,state:button(id).querySelector('em')?.textContent||'',...id==='in'||id==='out'
           ?{down:()=>launch.turnWinch(id==='in'?1:-1),up:()=>launch.turnWinch(0)}:{run:()=>launch.use(id)}}));
