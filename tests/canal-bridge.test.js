@@ -28,7 +28,8 @@ test('a jetski, a RIB, a Mahogni and the inflatable go under the middle of the f
   for (const id of ['jetski', 'rib', 'mahogni', 'gummi']) for (const off of [-.8, 0, .8]) {
     // A quarter of 20 hp is a walk, and below planing speed the inflatable climbs
     // her own bow wave, so she is given more throttle and more time.
-    const r = id === 'gummi' ? run(id, off, .45, 12) : run(id, off), at = `${id}, ${off} m from the middle`;
+    // The RIB's stronger engines make a quarter throttle 12 knots; .18 is the same walk as before.
+    const r = id === 'gummi' ? run(id, off, .45, 12) : run(id, off, id === 'rib' ? .18 : .25), at = `${id}, ${off} m from the middle`;
     assert.deepEqual(r.struck, [], `${at}: struck the bridge with ${r.struck}`);
     assert.ok(r.along > 15, `${at}: only ${r.along.toFixed(1)} m into the canal`);
   }
