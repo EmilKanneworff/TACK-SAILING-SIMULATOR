@@ -1,6 +1,6 @@
 /* The trim of outboard engines and jets: in towards the hull, or out from it.
    Shift with the lever keys, the two buttons, and a drag on the picture all ask
-   for the same thing. U and J run it all the way up or down by themselves.
+   for the same thing. U runs it all the way up or down by itself, J down.
    Left alone, the trim looks after itself. */
 (function(global){
   'use strict';
@@ -41,9 +41,9 @@
     constructor(root,wake){
       this.auto=true;this.wish=null;this.button=0;this.run=0;this.shift=false;this.drawn=null;
       const box=this.box=document.createElement('div');box.className='trim-control';box.setAttribute('role','group');box.setAttribute('aria-label','Motorernes trim');
-      box.innerHTML=`<button type="button" class="keycap" data-way="-1" aria-label="Trim motorerne ned. Hold nede" title="Trim ned. Stævnen kommer ned. Til start og skarpe sving (− eller Shift og ↓). J sænker dem helt">Ned</button>
-<span class="trim-face" title="Træk her for at trimme, eller hold Shift nede med ↑ og ↓. U er helt op, J er helt ned. Grønt er bedst til fart"><small>Trim</small><b></b></span>
-<button type="button" class="keycap" data-way="1" aria-label="Trim motorerne op. Hold nede" title="Trim op. Stævnen løfter sig, og farten stiger. U vipper motorerne helt op (+ eller Shift og ↑)">Op</button>
+      box.innerHTML=`<button type="button" class="keycap" data-way="-1" aria-label="Trim motorerne ned. Hold nede" title="Trim ned. Stævnen kommer ned. Til start og skarpe sving (− eller Shift og ↓). U vipper dem helt op og ned igen">Ned</button>
+<span class="trim-face" title="Træk her for at trimme, eller hold Shift nede med ↑ og ↓. U er helt op eller helt ned. Grønt er bedst til fart"><small>Trim</small><b></b></span>
+<button type="button" class="keycap" data-way="1" aria-label="Trim motorerne op. Hold nede" title="Trim op. Stævnen løfter sig, og farten stiger. U vipper motorerne helt op og ned igen (+ eller Shift og ↑)">Op</button>
 <button type="button" class="keycap" data-auto aria-pressed="true" title="Motorerne finder selv den bedste vinkel (O)">Auto</button>`;
       root.append(box);this.output=box.querySelector('.trim-face > b');this.picture=box.querySelector('.trim-face');this.autoButton=box.querySelector('[data-auto]');this.autoButton.onclick=()=>this.toggle();
       Trim.now=this;this.wake=wake;for(const b of box.querySelectorAll('[data-way]'))Trim.hold(b,+b.dataset.way);
@@ -54,12 +54,12 @@
     }
     // The range, the picture and the words of the craft that has the helm.
     fit(craft={}){
-      ({in:IN,out:OUT,good:GOOD,air:AIR}={...RANGE,...craft});const jet=craft.kind==='jet',name=new URLSearchParams(location.search).get('trim');this.face=FACES[name]||(jet?FACES.dyse:FACES.motor);
+      ({in:IN,out:OUT,good:GOOD,air:AIR}={...RANGE,...craft});this.tilts=craft.tilt>OUT;const jet=craft.kind==='jet',name=new URLSearchParams(location.search).get('trim');this.face=FACES[name]||(jet?FACES.dyse:FACES.motor);
       const old=this.picture.firstElementChild;if(old.localName!=='small')old.remove();this.picture.insertAdjacentHTML('afterbegin',this.face.html());this.drawn=null;
       const [lower,raise]=['-1','1'].map(way=>this.box.querySelector('[data-way="'+way+'"]')),say=(b,word,label,title)=>{b.textContent=word;b.setAttribute('aria-label',label+'. Hold nede');b.title=title;};
       this.box.setAttribute('aria-label',jet?'Vandstrålens trim':'Motorernes trim');
       if(jet){say(lower,'Ned','Trim dysen ned','Dysen peger ned. Stævnen bliver nede. Til sving og bølger (− eller Shift og ↓)');say(raise,'Op','Trim dysen op','Dysen peger op. Stævnen løfter sig, og farten stiger. For meget, og den hopper (+ eller Shift og ↑)');}
-      else{say(lower,'Ned','Trim motorerne ned','Trim ned. Stævnen kommer ned. Til start og skarpe sving (− eller Shift og ↓). J sænker dem helt');say(raise,'Op','Trim motorerne op','Trim op. Stævnen løfter sig, og farten stiger. U vipper motorerne helt op (+ eller Shift og ↑)');}
+      else{say(lower,'Ned','Trim motorerne ned','Trim ned. Stævnen kommer ned. Til start og skarpe sving (− eller Shift og ↓). U vipper dem helt op og ned igen');say(raise,'Op','Trim motorerne op','Trim op. Stævnen løfter sig, og farten stiger. U vipper motorerne helt op og ned igen (+ eller Shift og ↑)');}
       this.autoButton.title=(jet?'Dysen':'Motorerne')+' finder selv den bedste vinkel (O)';
     }
     // Makes a button trim one way for as long as it is held.
@@ -73,6 +73,9 @@
     toggle(){this.auto=!this.auto;this.wish=null;this.run=0;}
     // All the way with one press. The same key again stops it where it is.
     travel(way){if(!this.run&&way>0)this.was=this.auto;this.run=this.run===way?0:way;this.wake();}
+    // U: all the way down when they are up, else all the way up. A press
+    // while they run stops them.
+    flip(m){const deg=(m?.trim||0)/DEG;this.travel(this.run||(deg>(this.tilts?OUT+.5:OUT-.5)?-1:1));}
     // The lever keys belong to the trim while Shift is down, and until they are
     // let go again, so the throttle does not run off with them.
     takes(push){if(!push)this.taken=false;else if(this.shift)this.taken=true;return !!this.taken;}

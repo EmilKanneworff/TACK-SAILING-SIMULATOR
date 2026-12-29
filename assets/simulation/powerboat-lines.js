@@ -271,7 +271,7 @@ function gummi(){
    load:[[900,1.8],[1300,2.4],[1800,4.6],[2500,7.2],[3200,9.4],[4000,13.4],[5000,18.6],[5800,23],[6000,24]],droop:1.5,
    gearcase:.04,air:.5,bounce:.955,airFrom:5,airTo:10,
    // No power trim: a pin in the bracket, and the engine tips up by hand.
-   trim:{in:0,out:0,tilt:70,start:0,best:0,turn:0,rate:0,hand:[0,0,0],stop:9,pivot:{x:-1.46,y:.30}},
+   trim:{in:0,out:0,tilt:70,manual:true,start:0,best:0,turn:0,rate:0,hand:[45,45,45],stop:0,pivot:{x:-1.46,y:.30}},
    positions:[{x:-1.85,y:-.40,z:0}]},
   // Heavy aft with engine and helmsman: two seconds after full throttle her bow
   // stands fourteen degrees up in the hollow of her own wave. Between seven and
