@@ -18,6 +18,7 @@ const HULLS={
  // A short pram: her flat bow slaps the chop, smaller and higher than the Laser.
  optimist:{hard:1.4,lap:.46,flow:[.25,1.8,.30],fast:[1.4,3.6,.32],rate:1.28,long:1.1,slap:'shell',splash:.9},
  skiff:{hard:1.1,lap:.50,flow:[.3,2.8,.36],fast:[3,9,.46],rate:1.08,long:2.4,slap:'shell',splash:1.05},
+ folkboat:{hard:.6,lap:.64,flow:[.4,3.2,.40],fast:[2.6,5.5,.34],rate:.98,long:4.5,slap:'shell',splash:.85},
  '29er':{hard:1.05,lap:.46,flow:[.3,2.8,.33],fast:[3,9,.42],rate:1.13,long:2.3,slap:'shell',splash:.95},
  dinghy:{hard:0.5,lap:.60,flow:[.4,3.4,.40],fast:[2.6,7,.42],rate:1,long:4,slap:'shell',splash:.95},
  yacht:{hard:0.25,lap:.70,flow:[.4,3.4,.42],fast:[2.6,5.5,.38],rate:.88,long:5.5,slap:'glass',splash:.80},

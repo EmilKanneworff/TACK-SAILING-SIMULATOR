@@ -64,7 +64,7 @@ function aux(scene,key){
 // With the engines on the transom the hull only answers while the key is at work.
 function rock(scene,s){
  const kind=global.TackIgnition.kindOf(s.boatId);
- if(!['rib','gummi','speedboat','faaborg3'].includes(s.boatId))return;
+ if(!global.SailingBoats.get(s.boatId).keyRocks)return;
  const node=scene.hull,home=node.userData.restY??=node.position.y,j=s.motor?.key?global.TackIgnition.jerk(kind,s.motor.key,0):0;
  node.position.y=home+.005*j;if(j&&scene.cameraMode!==global.SailingSettings?.FIRST_PERSON_CAMERA)node.rotation.x+=.006*j;
 }

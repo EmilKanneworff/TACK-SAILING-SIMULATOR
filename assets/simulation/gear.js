@@ -21,6 +21,7 @@ const GEAR={
  // The Optimist's rudder is a fixed blade; her daggerboard is pulled up by hand.
  optimist:['board','anchor','release','vang','berth'],
  dinghy:['anchor','release','heaveTo','vang','traveller','engine','furl','berth','fenders'],
+ folkboat:['anchor','release','heaveTo','vang','traveller','mooring','berth','fenders'],
  yacht:['anchor','release','heaveTo','vang','traveller','preventer','pilot','mooring','engine','furl','berth','fenders'],
  ac75:['anchor','release','berth'],
  ac72:['anchor','release','berth'],
@@ -48,6 +49,7 @@ const ANCHOR={
  optimist:{mass:1.5,chain:1,rope:20,chainMass:.4,EA:9e3,pull:150,maxDepth:10},
  // Her line goes to a cockpit winch. Two hands alone lose to a fresh wind.
  dinghy:{mass:10,chain:6,rope:85,chainMass:1.4,EA:6e4,pull:1200,maxDepth:26},
+ folkboat:{mass:12,chain:6,rope:25,chainMass:1,EA:5e4,pull:500,maxDepth:16},
  yacht:{mass:20,chain:60,rope:70,chainMass:2.3,EA:1.5e5,pull:5000,maxDepth:32},
  ac75:{mass:35,chain:20,rope:100,chainMass:2.3,EA:1.8e5,pull:4000,maxDepth:30},
  ac72:{mass:45,chain:20,rope:100,chainMass:2.3,EA:1.8e5,pull:4000,maxDepth:30},
@@ -83,7 +85,7 @@ const BOTTOM={
  weed:{name:'ålegræs',hold:10,dig:.55},stone:{name:'sten',hold:14,dig:.5}
 };
 // Mooring lines: stiffness EA and the pull of the crew that takes them in.
-const LINE={laser:[1.5e4,120],optimist:[9e3,80],dinghy:[6e4,450],yacht:[1.2e5,900],ac75:[1.6e5,1800],ac72:[1.6e5,1800],ferry:[2.4e5,1600],faaborg3:[3e6,16000],rib:[5e4,500],jetski:[9e3,180],mahogni:[6e4,600],gummi:[9e3,180],skiff:[1.5e4,150],'29er':[1.2e4,130],minijet:[9e3,160],speedboat:[4e4,420]};
+const LINE={laser:[1.5e4,120],optimist:[9e3,80],dinghy:[6e4,450],yacht:[1.2e5,900],folkboat:[5e4,400],ac75:[1.6e5,1800],ac72:[1.6e5,1800],ferry:[2.4e5,1600],faaborg3:[3e6,16000],rib:[5e4,500],jetski:[9e3,180],mahogni:[6e4,600],gummi:[9e3,180],skiff:[1.5e4,150],'29er':[1.2e4,130],minijet:[9e3,160],speedboat:[4e4,420]};
 // Weight of a mooring line per metre, for each newton of its stiffness EA: a
 // 14 mm polyester rope of 1.2e5 N weighs some .15 kg a metre. An estimate.
 const LINE_WEIGHT=1.2e-5;
@@ -93,6 +95,7 @@ const LINE_WEIGHT=1.2e-5;
 // one fender for every ten feet.
 const FENDER={
  dinghy:{across:.20,length:.58,at:[-.32,-.13,.05,.21]},
+ folkboat:{across:.16,length:.50,at:[-.30,-.08,.14]},
  yacht:{across:.25,length:.76,at:[-.32,-.13,.05,.21]},
  ferry:{across:.35,length:1,at:[-.36,-.14,.08,.27]},
  faaborg3:{across:.6,length:1.8,at:[-.34,-.12,.12,.28]},
@@ -187,7 +190,7 @@ const overGround=s=>Math.hypot(s.vx,s.vy);
 const bowPoint=c=>({x:c.stemHead?.x??c.hullSections.at(-1)[0],y:c.stemHead?.y??c.deckY+.05,z:0});
 const depthAt=(s,c)=>{const p=root.SailPhysics.bodyPoint(s,bowPoint(c));return -bedAt(p.x,p.y);};
 // Main sheet and how far the jib is hauled to windward, in degrees.
-const HOVE={dinghy:{sheet:.55,jib:58},yacht:{sheet:.42,jib:62}};
+const HOVE={dinghy:{sheet:.55,jib:58},folkboat:{sheet:.48,jib:60},yacht:{sheet:.42,jib:62}};
 const no=reason=>({ok:false,reason}),yes=()=>({ok:true,reason:''});
 const deadWind=s=>!((s.wind?.tws??0)>1.5);
 function available(s,env,name){
@@ -903,7 +906,7 @@ function fendOff(a,ca,b,cb,dt){
 // the dinghies takes least, and the ferry's strake is made for it. These are
 // estimates. Drop tests on thin glass laminate mark it from some ten joules,
 // with a much smaller thing than a quay. The RIB has none: her tubes give.
-const MARK={laser:40,skiff:40,'29er':35,dinghy:60,yacht:90,ac75:60,ac72:60,ferry:1500,faaborg3:3500,mahogni:60,jetski:45,gummi:40,windsurfer:25,longship:250,minijet:35,optimist:30,speedboat:55},MOST_MARKS=10,APART=.6;
+const MARK={laser:40,skiff:40,'29er':35,dinghy:60,yacht:90,folkboat:55,ac75:60,ac72:60,ferry:1500,faaborg3:3500,mahogni:60,jetski:45,gummi:40,windsurfer:25,longship:250,minijet:35,optimist:30,speedboat:55},MOST_MARKS=10,APART=.6;
 // Writes down that she touched something. `hit` tells what, where along the
 // hull, how fast it closed, the force and the work done on the hull itself.
 // It costs nothing until she touches, and it stays with the boat.

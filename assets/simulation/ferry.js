@@ -117,7 +117,7 @@ function prepare(s,c,control,dt){
   m.churn=move(m.churn||0,bite*Math.max(against,.6*(1-smooth(.5,2.2,Math.abs(u)))),dt*2);
   m.shudder=move(m.shudder||0,bite*against,dt*2);
  }
- m.bow=move(m.bow,m.key?.off?0:clamp(ask.bow||0,-1,1),dt/.7);
+ m.bow=move(m.bow,m.key?.off?0:clamp(ask.bow||0,-1,1),dt/(c.propulsion.bowSpool||.7));
  m.lights=!!ask.lights;m.searchlight=!!ask.searchlight;m.horn=ask.horn?1:Math.max(0,m.horn-dt*3);
  m.notice=null;
  if(ask.ramp&&speed>RAMP.maxSpeed&&!m.moored){m.notice='ramp-speed';m.rampOrder=0;}
@@ -161,7 +161,8 @@ function forces(s,c,a,wind,P,env,dt){
  add(p.position,thrust,-(n<0?p.walkAstern:p.walkAhead)*Math.abs(thrust));
  // The tunnel loses grip when water runs past the openings. It is weaker the
  // faster she goes, but always worth using: two fifths are left from 5 knots.
- m.bowForce=m.bow*p.bowThrust*(1-.6*smooth(0,2.6,Math.abs(u)));
+ // A tunnel thruster loses its grip as the water streams past its mouth.
+ m.bowForce=m.bow*p.bowThrust*(1-(p.bowFade??.6)*smooth(0,p.bowFadeSpeed||2.6,Math.abs(u)));
  add(p.bowPosition,0,m.bowForce);
  // Air drag on hull and wheelhouse.
  const f=wind.awx*a.fx+wind.awy*a.fy,r=wind.awx*a.rx+wind.awy*a.ry,q=.5*c.airDensity*Math.hypot(f,r),w=c.windage;

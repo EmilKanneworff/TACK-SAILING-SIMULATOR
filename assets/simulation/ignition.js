@@ -20,8 +20,9 @@ const KINDS={
  ferry:{crank:2.2,turn:150,beat:4,fires:[1.05,1.45,1.72,1.98],flare:1.35,settle:3.4,gap:1.6,stop:2,cough:1.35},
  aux:{crank:1.4,turn:240,beat:5.6,fires:[1,1.21],flare:1.55,settle:1,gap:0,stop:.9,cough:.55}
 };
-const BOATS={rib:'outboard',gummi:'outboard',mahogni:'v8',speedboat:'v8',jetski:'jet',minijet:'jet',ferry:'ferry',faaborg3:'ferry'};
-const kindOf=id=>BOATS[id]||'aux';
+// Every motor boat names her kind of engine in her own config; a boat that names
+// none has the small diesel of a sailing boat.
+const kindOf=id=>root.SailingBoats.get(id).ignition||'aux';
 // The time on engine i's own timeline.
 const own=(k,key,i)=>key.t-i*k.gap*(key.off?.25:1);
 const length=(kind,off,engines=1)=>{const k=KINDS[kind];return (off?k.stop+.6:k.crank+k.settle)+(engines-1)*k.gap*(off?.25:1);};

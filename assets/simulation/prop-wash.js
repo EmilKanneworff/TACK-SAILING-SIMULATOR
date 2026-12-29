@@ -24,11 +24,14 @@ const speedOf=(K,b,V)=>(Math.sqrt(V*V+4*K/(b*b))-V)/2;
 // `air` is the share of it that is torn white from the start.
 function streams(s,m){
   const motor=s.motor||{},p=m.propulsion,out=[];
-  if(m.id==='ferry'){
+  if(m.id==='ferry'||m.carFerry){
     const T=motor.thrust||0,ahead=motor.shaft>0,bend=ahead?.75*(s.rudder||0):0;
-    if(Math.abs(motor.shaft||0)>.03)out.push({...p.position,D:p.diameter,T:Math.abs(T),x1:ahead?-Math.cos(bend):1,z1:ahead?Math.sin(bend):0,rise:ahead?.20+.60*(motor.churn||0):.90,air:Math.max(.30+.70*smooth(.15,.85,Math.abs(motor.shaft)),motor.churn||0),astern:!ahead});
+    // A pod throws its race the way it points, against its own thrust.
+    if(m.azimuth)(motor.pods||[]).forEach((pod,i)=>{const at=p.pods[i];if(at&&pod.thrust>60&&(motor.revs||0)>.03)
+      out.push({...at,D:p.diameter,T:pod.thrust,x1:-Math.cos(pod.angle),z1:-Math.sin(pod.angle),rise:Math.cos(pod.angle)>0?.20+.60*(motor.churn||0):.90,air:Math.max(.30+.70*smooth(.15,.85,motor.revs),motor.churn||0),astern:Math.cos(pod.angle)<0});});
+    else if(Math.abs(motor.shaft||0)>.03)out.push({...p.position,D:p.diameter,T:Math.abs(T),x1:ahead?-Math.cos(bend):1,z1:ahead?Math.sin(bend):0,rise:ahead?.20+.60*(motor.churn||0):.90,air:Math.max(.30+.70*smooth(.15,.85,Math.abs(motor.shaft)),motor.churn||0),astern:!ahead});
     const force=Math.abs(motor.bowForce||0),side=-Math.sign(motor.bow||0);
-    if(force>60)out.push({x:p.bowPosition.x,y:p.bowPosition.y,z:side*root.SailingBoats.halfBeamAt(m,p.bowPosition.x),D:.45,T:force,x1:0,z1:side,rise:.10,air:.9});
+    if(force>60)out.push({x:p.bowPosition.x,y:p.bowPosition.y,z:side*root.SailingBoats.halfBeamAt(m,p.bowPosition.x),D:p.bowDiameter||.45,T:force,x1:0,z1:side,rise:p.bowRise??.10,air:.9});
     return out;
   }
   if(p?.positions&&motor.engines&&!m.sailboard){

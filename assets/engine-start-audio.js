@@ -14,12 +14,11 @@ const RATE=22050,TAU=Math.PI*2;
 // full scale so that it never clips on top of the engine.
 const HEARD={
  outboard:{starter:1.12,thud:78,peak:.46},v8:{starter:.8,thud:52,peak:.45},jet:{starter:1.3,thud:105,peak:.42},
- ferry:{starter:.66,thud:40,peak:.5},aux:{starter:.95,thud:66,peak:.42}
+ ferry:{starter:.66,thud:40,peak:.5},aux:{starter:.95,thud:66,peak:.75}
 };
-// The engine voice of each boat, as outboard-audio.js, ferry-audio.js and the
-// small diesel of the sailing boats use them.
-const VOICE={rib:'rib',jetski:'jet',minijet:'jet',mahogni:'riva',gummi:'twin',speedboat:'v8'};
-const voiceOf=s=>VOICE[s.boatId]||(global.SailingFerry?.isFerry(s.boatId)?s.motor?.voice||'six':'four');
+// The engine voice of each boat, asked of those who play it: the craft with
+// their engines on show, the ferries, and the small diesel of a sailing boat.
+const voiceOf=s=>global.TackOutboardAudio?.VOICES[s.boatId]?.engine||(global.SailingFerry?.isFerry(s.boatId)?s.motor?.voice||'six':'four');
 // Plays a loop from `from` seconds on, at `pitch` times its own speed.
 const reader=(own,pitch,rate,from=0)=>{const n=own.samples.length;let at=from*own.rate%n;return ()=>{const i=Math.floor(at),f=at-i,v=own.samples[i]*(1-f)+own.samples[(i+1)%n]*f;at=(at+pitch*own.rate/rate)%n;return v;};};
 // Where her loudest firings lie in the loop, seconds, the strongest first.
@@ -79,7 +78,7 @@ function render(kind,off,engines=1,rate=RATE,voice={}){
  return out;
 }
 // How many engines of this boat answer the key.
-const enginesOf=s=>s.motor?.diesels?.length||(s.boatId==='ferry'?2:s.motor?.engines?.length||1);
+const enginesOf=s=>s.motor?.diesels?.length||s.motor?.engines?.length||1;
 const BASE=global.document?.currentScript?.src?.replace(/engine-start-audio\.js.*$/,'sound/');
 function create(ctx,destination){
  const made=new Map(),gain=ctx.createGain();gain.gain.value=0;gain.connect(destination);

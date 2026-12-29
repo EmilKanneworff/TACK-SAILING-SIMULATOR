@@ -1,5 +1,5 @@
 // The key in the browser: I, or the Nøglen dial, on the motor boats and M on
-// the sailing boats. She cranks and shakes, settles to idle, and stops into
+// the sailing boats' M group. She cranks and shakes, settles to idle, and stops into
 // silence and stillness.
 const {test,expect}=require('@playwright/test');
 const {spawn}=require('node:child_process');
@@ -44,14 +44,20 @@ test('the key starts and stops her, heard and seen',async({page})=>{
    expect(starting.loud).toBeGreaterThan(still.loud*5+.005);expect(starting.shake).toBeGreaterThan(.001);
    await page.waitForFunction(()=>!SAILING_GAME.state.motor.key,null,{timeout:30000});
   }
-  // The sailing boats have had the key all along: M.
+  // The sailing boats have had the key all along: M, then 4.
   await page.evaluate(()=>{document.querySelector('[data-boat="yacht"]').click();document.querySelector('#restartButton').click();});
   await page.waitForFunction(()=>SAILING_GAME.state.boatId==='yacht');
   await loaded();
-  await page.keyboard.press('m');
+  await page.keyboard.press('m');await page.keyboard.press('4');
   await page.waitForFunction(()=>SAILING_GAME.state.gear?.engine?.rpm>800&&!SAILING_GAME.state.gear.engine.key,null,{timeout:40000});
-  await page.keyboard.press('m');
+  await page.keyboard.press('4');
   await page.waitForFunction(()=>!SAILING_GAME.state.gear?.engine,null,{timeout:30000});
+  // The Folkboat has no engine, so there is no key to turn.
+  await page.evaluate(()=>{document.querySelector('[data-boat="folkboat"]').click();document.querySelector('#restartButton').click();});
+  await page.waitForFunction(()=>SAILING_GAME.state.boatId==='folkboat');
+  await loaded();
+  await page.keyboard.press('i');await page.keyboard.press('m');await page.waitForTimeout(1500);
+  expect(await page.evaluate(()=>[SailingGear.list('folkboat').includes('engine'),!!SAILING_GAME.state.gear?.engine,!!document.querySelector('#gearDials [data-dial=off]')])).toEqual([false,false,false]);
   await expect(page.locator('#fatal')).toBeHidden();
   expect(errors).toEqual([]);
  }finally{service.kill();}
