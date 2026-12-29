@@ -100,6 +100,11 @@ class SeaAudio{
   // Sixty oars in time, and oak that creaks.
   if(s.boatId==='longship')this.longship??=global.TackLongshipAudio?.create(c,this.wake);
   this.longship?.update(s,on);
+  // The other players, from where they are.
+  if(this.game.others){
+   this.peers??=global.TackOthersAudio.create(c,this.group,noise,{env:this.game.env,eye:()=>this.game.ears?.()?.eye});
+   try{this.peers.update(this.game.others(),on,s.time);}catch(e){global.TackCrashLog?.record('contained',e,{part:'lyd'});}
+  }
   // Every second picture is enough for an engine: each value glides to the next.
   if(t-this.turned<.022)return;this.turned=t;
   const engines=this.engines,vand=this.wake,around=this.group.omgivelser;

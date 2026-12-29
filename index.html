@@ -382,8 +382,11 @@ and application hashes so results can be matched to this deliverable.
 .course-card .course-top,.course-card .course-foot{min-width:0;overflow-wrap:anywhere}
 .course-card #raceResults{overflow-wrap:anywhere;max-height:3.3rem;overflow:auto}
 #lobbyConnect,#lobbyJoinForm,#lobbySetup{display:grid;gap:.55rem}
-.lobby-code-row{display:flex;justify-content:space-between;align-items:center;gap:1rem;flex-wrap:wrap}
-.lobby-code-row strong{display:block;font-size:2.4rem;font-variant-numeric:tabular-nums;letter-spacing:.1em}
+.lobby-figures{border:0;margin:.7rem 0 0;padding:0}.lobby-figures legend{padding:0;margin-bottom:.35rem}#lobbyPeople{display:grid;grid-template-columns:repeat(4,1fr);gap:.45rem}#lobbyPeople button{display:flex;flex-direction:column;align-items:center;gap:2px;padding:6px 2px;border-radius:10px;border:1px solid var(--line);background:rgba(255,255,255,.07);color:inherit}#lobbyPeople svg{width:34px;height:51px}#lobbyColours{display:flex;justify-content:center;gap:.6rem;margin-top:.55rem}.lobby-modal #lobbyColours button{width:44px;height:44px;border-radius:50%;border:3px solid transparent}#lobbyPeople button[aria-pressed=true]{border-color:var(--teal);box-shadow:inset 0 0 0 1px var(--teal)}.lobby-modal #lobbyColours button[aria-pressed=true]{border-color:#fff;box-shadow:0 0 0 2px var(--teal)}#lobbyPlayers li svg{flex:none;width:24px;height:36px}
+.lobby-ways{display:grid;grid-template-columns:1fr 1fr;gap:.7rem;margin-top:.9rem}.lobby-ways>*{display:flex;flex-direction:column;gap:.5rem;padding:.8rem;border:1px solid var(--line);border-radius:12px}.lobby-ways h3,.lobby-ways p{margin:0}.lobby-ways h3{font-size:1rem}.lobby-ways h3 label{margin:0}.lobby-ways p{font-size:.82rem;color:var(--muted);flex:1}.lobby-ways button{width:100%;padding:10px;border-radius:8px}.lobby-modal #lobbyCodeInput{text-align:center;font-size:1.6rem;letter-spacing:.25em;font-variant-numeric:tabular-nums;flex:1;padding:4px}
+.lobby-code{text-align:center}.lobby-code strong{display:block;font-size:3.6rem;line-height:1.15;font-variant-numeric:tabular-nums;letter-spacing:.18em;user-select:all}.lobby-code .lobby-share{justify-content:center}.lobby-code .lobby-share button{padding:8px 14px;border-radius:8px;border:1px solid var(--line);background:rgba(255,255,255,.07);color:inherit;font-size:.85rem}
+#lobbyWaiting{margin:.9rem 0 .4rem;color:var(--muted);text-align:center}.lobby-modal ul#lobbyPlayers{list-style:none;margin:0;padding:0;display:grid;gap:.3rem;line-height:1.35}#lobbyPlayers li{display:flex;align-items:center;gap:.6rem;padding:.5rem .7rem;border-radius:10px;background:rgba(255,255,255,.07)}#lobbyPlayers li i{flex:none;width:14px;height:14px;border-radius:50%}#lobbyPlayers li.lobby-seat{background:none;border:1px dashed var(--line);color:var(--muted)}#lobbyCount{text-align:right;font-size:.82rem;color:var(--muted);margin:.3rem 0}
+@media(max-width:440px){.lobby-ways{grid-template-columns:1fr}.lobby-code strong{font-size:2.8rem}}
 .lobby-share{display:flex;gap:.45rem;flex-wrap:wrap}
 .lobby-modal li,.lobby-modal p,.race-preview h3,.race-preview p{overflow-wrap:anywhere}
 @media(min-width:851px) and (max-width:1050px){.sailing-dock{width:calc(100% - var(--rail-width) - 34px);left:calc((100% - var(--rail-width))/2)}}
@@ -460,6 +463,7 @@ body:not(.craft-mode) .craft-help,.craft-mode #help .modal>:not(.close,.craft-he
 <link rel="stylesheet" href="assets/part-card.css">
 <link rel="stylesheet" href="assets/look.css">
 <link rel="stylesheet" href="assets/loader.css">
+<link rel="stylesheet" href="assets/lobby.css">
 </head>
 <body>
 <div id="loader" role="status">
@@ -795,34 +799,42 @@ body:not(.craft-mode) .craft-help,.craft-mode #help .modal>:not(.close,.craft-he
     <h2 id="lobbyTitle">Sejl sammen</h2>
     <div id="lobbyConnect">
       <label for="lobbyName">Dit navn</label>
-      <input id="lobbyName" type="text" maxlength="32" autocomplete="nickname">
-      <button type="button" class="primary" id="lobbyCreate">Opret spil</button>
-      <form id="lobbyJoinForm">
-        <label for="lobbyCodeInput">Lobbykode</label>
-        <input id="lobbyCodeInput" type="text" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" autocomplete="off">
-        <button type="submit" id="lobbyJoin">Deltag i spil</button>
-      </form>
+      <input id="lobbyName" type="text" maxlength="32" autocomplete="nickname" placeholder="Sejler">
+      <fieldset class="lobby-figures"><legend>Din figur</legend><div id="lobbyPeople"></div><div id="lobbyColours"></div></fieldset>
+      <div class="lobby-ways">
+        <section>
+          <h3>Ny lobby</h3>
+          <p>Du får en kode, som de andre skriver.</p>
+          <button type="button" class="primary" id="lobbyCreate">Opret lobby</button>
+        </section>
+        <form id="lobbyJoinForm">
+          <h3><label for="lobbyCodeInput">Har du en kode?</label></h3>
+          <input id="lobbyCodeInput" type="text" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" autocomplete="off" placeholder="000000">
+          <button type="submit" id="lobbyJoin">Tilmeld</button>
+        </form>
+      </div>
     </div>
     <div id="lobbyRoom" hidden>
-      <div class="lobby-code-row">
-        <div><span class="eyebrow">Lobbykode</span><strong id="lobbyCode"></strong></div>
+      <div class="lobby-code">
+        <span class="eyebrow">Lobbykode</span><strong id="lobbyCode"></strong>
         <div class="lobby-share"><button type="button" id="lobbyCopy">Kopiér kode</button>
         <button type="button" id="lobbyInvite">Kopiér invitationslink</button></div>
       </div>
       <input id="lobbyInviteLink" type="text" readonly aria-label="Invitationslink" hidden>
-      <p id="lobbyCount"></p>
-      <p id="lobbyAuthority" hidden>Værtens browser kører sejladsen. Hold fanen åben under spillet.</p>
+      <p id="lobbyWaiting"></p>
       <ul id="lobbyPlayers" aria-label="Spillere"></ul>
-      <p id="lobbySettingsSummary"></p>
+      <p id="lobbyCount"></p>
       <div id="lobbySetup" hidden>
         <label for="lobbyMode">Sejlads</label>
         <select id="lobbyMode"><option value="free">Fri sejlads</option><option value="course">Kapsejlads</option></select>
         <label id="lobbyCourseLabel" for="lobbyCourse" hidden>Bane</label>
         <select id="lobbyCourse" hidden><option value="gates:short">Op/ned · Kort</option><option value="gates:long">Op/ned · Lang</option><option value="triangle:short">Trekant · Kort</option><option value="triangle:long">Trekant · Lang</option></select>
       </div>
+      <p id="lobbySettingsSummary"></p>
+      <p id="lobbyAuthority" hidden>Værtens browser kører sejladsen. Hold fanen åben under spillet.</p>
       <div class="two-buttons">
-        <button type="button" id="lobbyReady" aria-pressed="false">Meld klar</button>
         <button type="button" class="primary" id="lobbySail" hidden>Start sejlads</button>
+        <button type="button" id="lobbyReady" aria-pressed="false">Meld klar</button>
         <button type="button" id="lobbyReturn" hidden>Tilbage til lobby</button>
         <button type="button" id="lobbyLeave">Forlad lobby</button>
       </div>
@@ -1589,6 +1601,7 @@ if(typeof module!=='undefined'&&module.exports)module.exports=SailingMap;
 <script src="assets/hull-audio.js"></script>
 <script src="assets/sail-audio.js"></script>
 <script src="assets/place-audio.js"></script>
+<script src="assets/others-audio.js"></script>
 <script src="assets/sea-audio.js"></script>
 <script src="assets/ferry-bridge.js"></script>
 <script src="assets/engine-lever.js"></script>
@@ -1597,6 +1610,7 @@ if(typeof module!=='undefined'&&module.exports)module.exports=SailingMap;
 <script src="assets/craft-kit.js"></script>
 <script src="assets/ferry-people.js"></script>
 <script src="assets/guests-view.js"></script>
+<script src="assets/character-view.js"></script>
 <script src="assets/fast-water.js"></script>
 <script src="assets/engine-shake.js"></script>
 <script src="assets/handling-tune.js"></script>
@@ -3691,6 +3705,7 @@ class SailingScene {
     root.userData.gear?.dispose();
     this.scene.remove(root);
     this.hullWater.forget(this);
+    if(this.isRemoteActor){this.tubeView?.dispose();this.tubeView=null;}
     this.boatRoot=null;this.winches=this.winchHandles=null;
     if(retainPrograms)this.retiredBoat=root;
     else this.releaseBoatResources(root);
@@ -3723,10 +3738,12 @@ class SailingScene {
     if(global.requestIdleCallback)global.requestIdleCallback(release,{timeout:180});
     else global.setTimeout(release,32);
   }
-  createBoatActor(id){
+  createBoatActor(id,look=null){
     const actor=Object.create(this);
-    actor.boatRoot=null;actor.boatId=null;actor.isRemoteActor=true;actor.foamTime=NaN;
+    actor.look=look;actor.boatRoot=null;actor.boatId=null;actor.isRemoteActor=true;actor.foamTime=NaN;
     actor.retiredBoat=null;
+    // Her own, made when she needs them. Yours, inherited, would work with your boat.
+    actor.race=actor.sheetRope=actor.tubeView=actor.exhaustDue=actor.spinnakerShape=actor.asymmetricFeet=null;
     actor.configureWaterMask=()=>{};actor.updateWaterMask=()=>{};
     actor.buildBoat(id);
     return actor;
@@ -3763,7 +3780,7 @@ class SailingScene {
     this.boatId=m.id||id;this.isFoiler=m.kind==='foiler';this.isCat=m.hullType==='catamaran';this.isYacht=m.kind==='keelboat'||!!m.wings;this.isMotor=m.kind==='motor';this.mastX=m.mastX;
     // The incoming boat can retain shared shader programs through its first
     // draw. Only the detached boat's resources survive until that draw.
-    this.disposeBoat(!this.isRemoteActor);
+    this.disposeBoat(!this.isRemoteActor);this.builtLook=this.look||'';
     this.axisFore ||= this.V(1,0,0);this.crewGrip ||= new T.Matrix4();this.crewBalance=null;this.crewBalances=[];this.crewBuilt=0;this.helmPerson=null;
     this.cabin=this.helmWheel=this.racerTiller=this.racerTillerExtension=null;
     this.daggerboard=this.keel=this.catHulls=this.catRudders=this.foilVisuals=this.rudderElevator=null;
@@ -4870,6 +4887,7 @@ class SailingScene {
     return held.map((q,i)=>this.V(q.bar.x,q.bar.y,q.bar.z).addScaledVector(q.along,i?0:.09));
   }
   posePerson(person,body){
+    if(person.build)body=global.TackCharacterView.fit(person,body);
     const v=point=>this.V(point.x,point.y,point.z);
     const geometry=global.SailingGraphics.crewGeometry(this.T),detailed=this.crewDetail!==false;
     const hip=v(body.pelvis),chest=v(body.chest),head=v(body.head),up=head.clone().sub(chest).normalize();
@@ -4909,7 +4927,7 @@ class SailingScene {
     }
     for(const [part,offset] of [[person.cap,this.isFoiler?[0,.026,.019]:[0,.043,.013]],[person.brim,this.isFoiler?[0,.036,.112]:[0,.047,.110]],[person.glasses,[0,.004,.046]]]){
       part.quaternion.copy(person.head.quaternion);
-      part.position.copy(head).add(this.V(...offset).applyQuaternion(part.quaternion));
+      part.position.copy(head).add(this.V(...offset).multiplyScalar(person.build?.head??1).applyQuaternion(part.quaternion));
     }
     for(let i=0;i<2;i++){
       person.feet[i].position.copy(v(body.feet[i]));
@@ -4927,6 +4945,8 @@ class SailingScene {
   }
   // All but the suit, which bends with the sailor.
   drawCrewTogether(people){
+    // The figure that is dressed by hand is drawn by itself.
+    if(this.look)people=people.filter(person=>person!==(this.helmPerson||this.person));
     if(people.length<2)return;
     const parts=people.flatMap(p=>[p.torso,...p.vestDetails,p.belt,p.harness,p.neck,p.head,p.cap,p.brim,p.glasses,...p.feet,...p.hands]).filter(part=>part?.isMesh);
     new global.TackPartBatch(this.T,this.hull,parts,this.model.length,true);
@@ -5079,6 +5099,7 @@ class SailingScene {
   }
   sailPoint(u,v,s){this.sailView.read(s,null,0,true);return this.sailView.at(u,v,this.V(0,0,0));}
   updateBoat(s,env,dt){
+    global.TackCharacterView.update(this);
     this.updateBoatModel(s,env,dt);
     global.TackGuestsView.update(this,s);
     if(this.isMotor||s.gear?.engine)(this.race??=new global.TackPropRace.Race(this)).update(s);
@@ -6894,7 +6915,7 @@ window.addEventListener('error',e=>{
 });
 window.addEventListener('unhandledrejection',e=>survive(e.reason));
 
-const audio=new globalThis.TackSeaAudio({volume:()=>personal.volume,winch:()=>world?.jibWork,mix:()=>personal.mix,rain:s=>W.read(s,env).rain,env:()=>liveEnv(),launch:()=>launch,ears:()=>world&&{eye:world.camera,head:world.cameraMode===globalThis.SailingSettings.FIRST_PERSON_CAMERA}});
+const audio=new globalThis.TackSeaAudio({others:()=>{const fleet=globalThis.FriVindLobby?.fleet;return fleet?.inWorld?fleet.boats:null;},volume:()=>personal.volume,winch:()=>world?.jibWork,mix:()=>personal.mix,rain:s=>W.read(s,env).rain,env:()=>liveEnv(),launch:()=>launch,ears:()=>world&&{eye:world.camera,head:world.cameraMode===globalThis.SailingSettings.FIRST_PERSON_CAMERA}});
 let bridge=null,gear=null,engineLever=null,helmView=null,launch=null,surf=null;
 function toast(message,seconds=4){$('toast').textContent=message;$('toast').hidden=false;toastTime=performance.now()+seconds*1000;}
 function clearInput(){
@@ -9352,7 +9373,7 @@ try{
       mode:[mode,paused?'pause':'',started?'':'startskærm',graphicsUnavailable?'uden grafikkort':'',launch?.on?'søsætning':''].filter(Boolean).join(', '),
       speed:+Math.hypot(s.vx,s.vy).toFixed(1),heel:+(+s.heel||0).toFixed(2),camera:cameraMode,debt:+acc.toFixed(2)};
   });
-  window.SAILING_GAME={get state(){return state;},standings:raceStandings,get env(){return env;},get course(){return course;},get scene(){return world;},get map(){return raceMap;},get previewMap(){return previewMap;},get startLocationMap(){return startLocationMap;},get track(){return track;},get networkView(){return {...networkView};},get simulationDebt(){return acc;},get performanceBudget(){return {fps,tier:effectiveQuality,cpuDetail,sharp:quality!=='auto'||autoLevel.sharp,load:autoLevel.load,gpuMs:world.gpuMs};},get steeringDiagnostics(){return {step:state.forces?.steering??null,network:lastNetworkCorrection};},get sheetDiagnostics(){return sheetDiagnostics();},get seaDiagnostics(){return seaDiagnostics();},measureSeaAtBoat(){return seaDiagnostics(true);},get paused(){return paused||modalPaused;},get audio(){return audio;},get helm(){return bridge?.now;},selfTests};
+  window.SAILING_GAME={get audio(){return audio;},get helm(){return bridge?.now;},get state(){return state;},get sound(){return audio;},get water(){return boatWater;},standings:raceStandings,get env(){return env;},get course(){return course;},get scene(){return world;},get map(){return raceMap;},get previewMap(){return previewMap;},get startLocationMap(){return startLocationMap;},get track(){return track;},get networkView(){return {...networkView};},get simulationDebt(){return acc;},get performanceBudget(){return {fps,tier:effectiveQuality,cpuDetail,sharp:quality!=='auto'||autoLevel.sharp,load:autoLevel.load,gpuMs:world.gpuMs};},get steeringDiagnostics(){return {step:state.forces?.steering??null,network:lastNetworkCorrection};},get sheetDiagnostics(){return sheetDiagnostics();},get seaDiagnostics(){return seaDiagnostics();},measureSeaAtBoat(){return seaDiagnostics(true);},get paused(){return paused||modalPaused;},selfTests};
   gameRunning=true;requestAnimationFrame(frame);
 }catch(e){fatal(e);}
 })();
