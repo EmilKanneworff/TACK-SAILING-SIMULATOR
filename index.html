@@ -3703,6 +3703,7 @@ class SailingScene {
     root.userData.gear?.dispose();
     this.scene.remove(root);
     this.hullWater.forget(this);
+    if(this.isRemoteActor){this.tubeView?.dispose();this.tubeView=null;}
     this.boatRoot=null;this.winches=this.winchHandles=null;
     if(retainPrograms)this.retiredBoat=root;
     else this.releaseBoatResources(root);
@@ -3739,6 +3740,8 @@ class SailingScene {
     const actor=Object.create(this);
     actor.look=look;actor.boatRoot=null;actor.boatId=null;actor.isRemoteActor=true;actor.foamTime=NaN;
     actor.retiredBoat=null;
+    // Her own, made when she needs them. Yours, inherited, would work with your boat.
+    actor.race=actor.sheetRope=actor.tubeView=actor.exhaustDue=actor.spinnakerShape=actor.asymmetricFeet=null;
     actor.configureWaterMask=()=>{};actor.updateWaterMask=()=>{};
     actor.buildBoat(id);
     return actor;
