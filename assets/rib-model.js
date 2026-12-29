@@ -278,6 +278,9 @@
     f.pose.knuckles=[{x:0,y:.2,z:1},{x:0,y:c,z:q}];
     scene.posePerson(f.person,f.pose);
   }
+  // The engines shake and rock in their mounts, and the wheel feels a little of it.
+  const shake=(s,e,i,trim,rpm)=>global.TackShake.outboard('rib',s,e,i,trim,rpm);
+  function tremble(s,f){f.wheel.rotation.x=global.TackShake.buzz(global.TackShake.LOOK.rib,s.time,Math.abs(s.motor?.engines?.[0]?.rpm||0)).roll*.8;}
   function update(scene,s,env){
     const f=scene.craft,m=s.motor||{},c=scene.model;
     scene.boatRoot.position.set(s.x,s.heave,-s.y);scene.heading.rotation.y=s.theta;scene.hull.rotation.set(s.heel,0,s.pitch||0,'ZXY');
@@ -286,13 +289,12 @@
     const trim=m.trim||0;f.trim=dt?mix(f.trim??trim,trim,1-Math.exp(-dt/.18)):trim;
     for(const [i,e] of f.engines.entries()){
       const own=m.engines?.[i]||{},rpm=Math.abs(own.rpm||0),way=(own.gear||0)<0?-1:1;
-      e.tilt.rotation.z=-f.trim;e.steer.rotation.y=s.rudder||0;
+      e.steer.rotation.y=s.rudder||0;shake(s,e,i,f.trim,rpm);
       // Fast blades are a blur: turn them by an odd share of a turn each picture.
       const turns=rpm/60/c.propulsion.gear*(own.gear?1:0);e.spin=(e.spin+(turns*dt>.31?.31+.05*Math.sin(s.time*37+i):turns*dt)*Math.PI*2*way*(i?1:-1))%(Math.PI*2);e.propeller.rotation.x=e.spin;
-      // Idle shakes the engines a little in their mounts.
-      const shake=rpm>200&&rpm<1300?.0016*Math.sin(s.time*61+i*2):0;e.steer.position.y=shake;
       f.levers[i].rotation.z=-(own.order??m.order??0)*.62+.12;
     }
+    tremble(s,f);
     for(const lamp of f.lamps)lamp.visible=!!m.lights;
     pose(scene,f,s,m);
     f.effects.update(scene,s,dt,env);
