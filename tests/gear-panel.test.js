@@ -96,6 +96,8 @@ const shown = page => page.evaluate(([groups, own]) => {
   return [...new Set(found)].sort(); // The board is in the trim menu and has its own dial.
 }, [GROUPS, OWN]);
 
+// M opens the engine's group, and 4 starts or stops her.
+const engine = async page => { for (const key of ['KeyM', 'Digit4', 'Escape']) await page.keyboard.press(key); };
 test('each boat shows its own gear and nothing else', async ({ page }) => {
   test.setTimeout(120000);
   await sail(page, 'laser');
@@ -138,19 +140,20 @@ test('keys give the same orders as the buttons', async ({ page }) => {
   await expect(page.locator('#gearFold')).toHaveAttribute('aria-label', 'Reb'); await expect(page.locator('body')).not.toHaveClass(/sail-menu-open/);
   await page.locator('#gear-furl').fill('50'); expect((await orders(page)).furl).toBeCloseTo(.5);
   await page.evaluate(() => TackGear.order('furl', null)); await page.keyboard.press('Escape');
-  for (const [key, open] of [['KeyG', '.menu-ring'], ['KeyH', '#gearFold[aria-label=Havn]']]) {
+  for (const [key, open] of [['KeyG', '.menu-ring'], ['KeyH', '.key-line']]) {
     expect(await press(key)).toEqual({}); await expect(page.locator(open)).toBeVisible();
-    await press(key); await expect(page.locator(open)).toBeHidden();
+    await press('Escape'); expect(await page.evaluate(() => TackDialMenu.state() || TackKeyGroups.now.current())).toBeNull();
   }
   expect((await press('KeyK')).vang).toBeDefined();
   expect((await press('KeyT')).traveller).toBeDefined();
-  expect((await press('Digit6')).fenders).toBe(true);
+  // Fenders are on the harbour's second page.
+  await press('KeyH'); await press('KeyH'); expect((await press('Digit4')).fenders).toBe(true); await press('Escape');
   expect((await press('KeyP')).pilot).toMatchObject({ mode: 'course' });
   expect((await press('Period')).engine).toBeGreaterThan(0);
   // The Laser has no pilot, engine or fenders to answer the same keys.
   await change(page, 'laser'); await openWater(page);
   for (const key of ['KeyP', 'Period', 'Digit6', 'KeyF', 'Escape', 'KeyO']) expect(await press(key), key).toEqual({});
-  expect((await press('KeyJ')).board).toBe(.5);
+  await press('KeyJ'); expect((await press('Digit4')).board).toBe(.5); await press('Escape');
   expect((await press('KeyU')).rudderUp).toBe(true);
 });
 
@@ -162,18 +165,22 @@ for (const boat of ['yacht', 'dinghy']) test('under engine the ' + boat + ' has 
   await expect(dial('harbour')).toBeVisible(); await expect(dial('fenders')).toHaveCount(0);
   await page.keyboard.down('KeyE'); await page.clock.runFor(200); await page.keyboard.up('KeyE');
   expect((await orders(page)).bow).toBeUndefined();
-  await page.keyboard.press('KeyM'); await page.clock.runFor(4000);
+  await engine(page); await page.clock.runFor(4000);
   await expect(dial('harbour')).toHaveCount(0);
-  for (const [id, key] of Object.entries({ fenders: '6', berth: '4', anchor: 'Y', bowPort: 'Q', bowStarboard: 'E' })) {
+  await expect(dial('anchor')).toBeVisible(); await expect(dial('anchor').locator('kbd')).toHaveText('R');
+  for (const [id, key] of Object.entries({ bowPort: 'Q', bowStarboard: 'E' })) {
     await expect(dial(id)).toBeVisible(); await expect(dial(id)).toHaveAttribute('aria-keyshortcuts', key);
   }
-  // Fenders by the dial, and back by the key.
+  await expect(dial('fenders')).toBeVisible(); await expect(dial('berth')).toBeVisible();
+  // Fenders by the dial, and back through H.
   await dial('fenders').click(); await page.clock.runFor(200);
   expect((await orders(page)).fenders).toBe(true); await expect(dial('fenders')).toHaveAttribute('aria-pressed', 'true');
-  await page.keyboard.press('Digit6'); await page.clock.runFor(200); expect((await orders(page)).fenders).toBeUndefined();
-  // H still folds the whole group out.
-  await page.keyboard.press('KeyH'); await expect(page.locator('#gearFold')).toHaveAttribute('aria-label', 'Havn'); await page.keyboard.press('KeyH');
-  await expect(page.locator('#gearFold')).toBeHidden();
+  // Which of H's pages the fenders stand on is the boat's own matter.
+  await page.keyboard.press('KeyH');
+  let slot;
+  for (let i = 0; i < 3 && !(slot = await page.evaluate(() => TackKeyGroups.now.current().keys.find(k => k[1] === 'Fendere')?.[0])); i++) await page.keyboard.press('KeyH');
+  await page.keyboard.press('Digit' + slot); await page.keyboard.press('Escape');
+  await page.clock.runFor(200); expect((await orders(page)).fenders).toBeUndefined();
   // Q pushes water to port, as on the ferry, so her bow goes to starboard for as long as it is held.
   const from = await heading();
   await page.keyboard.down('KeyQ'); await page.clock.runFor(3000);
@@ -187,7 +194,7 @@ for (const boat of ['yacht', 'dinghy']) test('under engine the ' + boat + ' has 
   expect((await orders(page)).bow).toBe(-1); await page.mouse.up(); await page.clock.runFor(200);
   expect((await orders(page)).bow).toBeUndefined();
   // With the sails up again the crew has the keys.
-  await page.keyboard.down('KeyQ'); await page.keyboard.press('KeyM'); await page.clock.runFor(200);
+  await page.keyboard.down('KeyQ'); await engine(page); await page.clock.runFor(200);
   expect(await orders(page)).toEqual({}); await page.keyboard.up('KeyQ');
 });
 
@@ -197,7 +204,7 @@ for (const boat of ['yacht', 'dinghy']) test('M starts the ' + boat + ' engine w
   const now = () => page.evaluate(() => { const s = SAILING_GAME.state; return { engine: TackGear.command.engine, main: s.sailSet?.main ?? 1, jib: s.sailSet?.jib ?? 1, reef: Math.round(s.cruiserRig?.reefTarget ?? +document.getElementById('reefSetting').value) }; });
   await chooseReef(page, 1); await page.clock.runFor(2500);
   await expect(field).toHaveAccessibleName('Motor: Slukket'); await expect(lever).toBeHidden();
-  await page.keyboard.press('KeyM'); await page.clock.runFor(1000);
+  await engine(page); await page.clock.runFor(1000);
   await expect(lever).toBeVisible(); await expect(page.locator('#sheetControl')).toBeHidden(); await expect(field).toBeHidden();
   // The jib goes first, then the main, and the engine idles in neutral.
   let s = await now(); expect(s.engine).toBe(0); expect(s.main).toBeGreaterThan(s.jib);
@@ -206,7 +213,7 @@ for (const boat of ['yacht', 'dinghy']) test('M starts the ' + boat + ' engine w
   await page.keyboard.down('ArrowUp'); await page.clock.runFor(700); await page.keyboard.up('ArrowUp'); await page.clock.runFor(100);
   expect((await now()).engine).toBeGreaterThan(.4); await expect(page.locator('#engineOrder')).toContainText('Frem');
   await page.keyboard.press('Space'); await page.clock.runFor(100); expect((await now()).engine).toBe(0);
-  await page.keyboard.press('KeyM'); await page.clock.runFor(8000);
+  await engine(page); await page.clock.runFor(8000);
   s = await now(); expect(s).toEqual({ engine: undefined, main: 1, jib: 1, reef: 1 });
   await expect(lever).toBeHidden(); await expect(page.locator('#sheetControl')).toBeVisible();
 });
@@ -217,7 +224,7 @@ test('a boat without an engine says so', async ({ page }) => {
 });
 
 test('the engine lever on the yacht is the lever on the ferry', async ({ page }) => {
-  await sail(page, 'yacht'); await page.keyboard.press('KeyM'); await page.clock.runFor(500);
+  await sail(page, 'yacht'); await engine(page); await page.clock.runFor(500);
   const shape = id => page.locator(id + ' .bridge-lever').evaluate(e => [...e.querySelectorAll('*')].map(n => n.tagName + '.' + n.className).join(' '));
   const box = async id => { const b = await page.locator(id).boundingBox(); return [b.x, b.width].map(Math.round); };
   const own = await shape('#engineLever'), place = await box('#engineLever');
@@ -227,9 +234,10 @@ test('the engine lever on the yacht is the lever on the ferry', async ({ page })
 
 test('a grey button says why and gives no order', async ({ page }) => {
   await sail(page, 'yacht'); await openWater(page, { vx: 4 });
-  const anchor = await tool(page, 'anchor');
-  await expect(anchor).toHaveAttribute('aria-disabled', 'true');
-  await expect(anchor).toContainText(/For (høj fart|dybt)/);
+  // The anchor has its own dial now: grey, with the reason in its name.
+  const anchor = page.locator('#gearDials [data-dial=anchor]');
+  await expect(anchor).toHaveAttribute('data-off', '');
+  await expect(anchor).toHaveAttribute('aria-label', /For (høj fart|dybt)/);
   await anchor.click({ force: true }); await page.clock.runFor(100);
   expect((await orders(page)).anchor).toBeUndefined();
   await expect(page.locator('#toast')).toContainText(/\S/);
@@ -258,16 +266,23 @@ test('the anchor shows and says each step, in its panel and with the panel close
   await page.keyboard.press('Escape');
   await expect(page.locator('#gearDials [data-dial=harbour]')).toHaveAccessibleName(/Anker: line ud/i);
   await expect(page.locator('#gearDials [data-dial=harbour] .dial-unit')).toHaveText('m');
-  await page.keyboard.press('KeyY'); await page.clock.runFor(700);
+  // R is the next press: stop, and the line is held as long as it is then.
+  const next = () => page.keyboard.press('KeyR');
+  await next(); await page.clock.runFor(100);
+  const held = (await read(page)).anchor.rode;
+  await page.clock.runFor(5000);
+  expect(Math.abs((await read(page)).anchor.rode - held)).toBeLessThan(.6);
+  await next(); await page.clock.runFor(700);
   await expect(toast).toHaveText('Båden hales op til ankeret.');
-  // Regret it with the button: she gives line again. Then bring the anchor home.
+  // Regret it with the card: stop hauling, give line again, and then bring it home.
   await (await tool(page, 'anchor')).click(); await page.clock.runFor(300);
-  await expect(now).toHaveText('Ankeret er på bunden. Linen løber ud');
-  await page.locator('.anchor-controls').getByRole('button', { name: 'Hæv ankeret (Y)' }).click();
+  const go = page.locator('.anchor-controls .anchor-go');
+  await expect(go).toHaveText('Stop'); await go.click(); await page.clock.runFor(300);
+  await expect(go).toHaveText('Hal ind'); await go.click();
   await page.clock.runFor(40000);
   expect((await read(page)).anchor.phase).toBe('stowed');
   await expect(now).toHaveText('Ankeret er oppe');
-  await expect(page.locator('.anchor-controls').getByRole('button', { name: 'Kast ankeret (Y)' })).toBeVisible();
+  await expect(go).toHaveText('Slip anker');
 });
 
 test('a knock is told once and leaves scratches in the side; fenders are squeezed and save the paint', async ({ page }) => {
@@ -453,7 +468,9 @@ test('the dock goes narrow, then away, then comes back, and she still answers he
   await page.clock.runFor(300);
   expect(await slim.textContent()).toContain(await page.locator('#speed').textContent());
   await expect(slim.locator('.slim-reading:visible small')).toHaveText(['Fart', 'Vind', 'Relativ vind', 'Kurs', /^(Krængning|Balance|Flyvehøjde|Foiling)/, 'Skøde']);
-  await expect(slim.locator('svg')).toHaveCount(0);
+  // The readings have no pictures, and the anchor is the one thing to press.
+  await expect(slim.locator('.slim-reading svg')).toHaveCount(0);
+  await expect(slim.getByRole('button')).toHaveCount(1); await expect(slim.locator('.slim-anchor')).toBeVisible();
   const narrow = await slim.boundingBox(), screen = page.viewportSize();
   expect(Math.abs(narrow.x + narrow.width / 2 - screen.width / 2)).toBeLessThan(2);
   expect(narrow.height).toBeLessThan(60); expect(narrow.y + narrow.height).toBeLessThanOrEqual(screen.height);
@@ -473,6 +490,10 @@ test('the dock goes narrow, then away, then comes back, and she still answers he
   }
   await page.keyboard.press('ArrowRight', { delay: 300 });
   expect(await page.evaluate(() => Math.abs(SAILING_GAME.state.helmTarget ?? SAILING_GAME.state.rudder))).toBeGreaterThan(0);
+  // Esc shuts the menu and the dock is away again. 7 is then the dock's own key:
+  // inside a menu only 4, 5 and 6 pick.
+  await page.keyboard.press('Escape');
+  await expect(dock).toBeHidden(); await expect(tab).toHaveAttribute('aria-expanded', 'false');
   await page.keyboard.press('Digit7');
   await expect(dock).toBeVisible(); await expect(tab).toHaveAttribute('aria-expanded', 'true');
 });

@@ -7,7 +7,7 @@ const test = require('node:test'), assert = require('node:assert/strict');
 const { createSimulation } = require('../assets/simulation/node');
 const { drawnWorld } = require('./fixtures/drawn-world'), { bumper, CALM, BARE, WAYS, KNOT } = require('./fixtures/bump');
 const sim = createSimulation(), W = drawnWorld(sim), H = bumper(sim, W), B = sim.profiles, P = sim.physics, C = sim.contact, FULL = process.env.CONTACT === 'all';
-const TOP = { laser: 9, dinghy: 12, skiff: 25, '29er': 21, yacht: 10, ac75: 50, ac72: 44, ferry: 10, rib: 62, jetski: 66, mahogni: 40, windsurfer: 32, longship: 17, gummi: 24, minijet: 33, optimist: 5, speedboat: 40, folkboat: 7 }, BOATS = Object.keys(TOP);
+const TOP = { laser: 9, dinghy: 12, skiff: 25, '29er': 21, yacht: 10, ac75: 50, ac72: 44, ferry: 10, rib: 62, jetski: 66, mahogni: 40, windsurfer: 32, longship: 17, gummi: 24, minijet: 33, optimist: 5, speedboat: 40, faaborg3: 13, folkboat: 7 }, BOATS = Object.keys(TOP);
 const HARD = ['quay', 'revetment', 'pier', 'pier end', 'pile', 'mole', 'mole end', 'moored boat', 'moored boat end', 'beacon', 'small pier', 'small mole', 'small quay', 'small boat'];
 const D = Math.PI / 180, dt = 1 / 60, speedOf = s => Math.hypot(s.vx, s.vy);
 
@@ -268,7 +268,9 @@ test('a buoy gives way, is pushed under, and stands up again', () => {
 // she just floats free.
 function strand(id, kind, speed) {
   const c = B.get(id), L = sim.terrain, deep = Math.max(c.waterBlades ? -c.waterBlades.board.tip : 0, c.waterBlades ? -c.waterBlades.rudder.tip : 0, c.foilDrop || 0, c.hullDepth - c.deckY, .4) + .3;
-  for (const face of H.faces(kind)) {
+  // The sand is tried on the straight edge that closes Fyn in the north: the
+  // same beach everywhere, whatever is added along the real coasts.
+  for (const face of kind === 'shore' ? [{ x: 0, y: L.bounds.maxY - 12.5, n: [0, 1] }] : H.faces(kind)) {
     const n = face.n, bed = d => L.heightAt(face.x + n[0] * d, face.y + n[1] * d); if (L.dockClear(face.x + n[0] * 25, face.y + n[1] * 25, 35) === false) continue;
     if (![45, 50, 55, 60, 65, 70, 75].every(d => bed(d) < -deep - .3)) continue;
     let d = 2; while (d < 70 && -bed(d) < deep) d += .5;

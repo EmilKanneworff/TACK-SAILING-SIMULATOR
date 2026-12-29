@@ -88,19 +88,19 @@
       view:c=>{const p=c.g.pilot,on=p.mode!=='off';return {state:on?p.mode==='wind'?windAngle(p.value):heading(p.value):'Fra',full:on?p.mode==='wind'?'Holder vinklen til vinden':'Holder kursen':'Fra',
         value:on&&p.mode==='course'?90-p.value/DEG:0,pressed:!!c.command.pilot,off:c.reason('pilot')};},
       press:(c,p)=>{if(c.command.pilot)p.order('pilot',null);else{p.order('heaveTo',null);p.order('pilot',{mode:'course',value:c.s.theta});}}},
-    {id:'anchor',name:'Anker',group:'harbour',key:'KeyY',hint:'Y',part:'anchor',on:has('anchor'),detail:'anchor',
+    {id:'anchor',name:'Anker',group:'harbour',hint:'R',part:'anchor',on:has('anchor'),detail:'anchor',
       view:c=>{const a=c.g.anchor,A=global.TackAnchor;return {state:A.word(a),full:A.sentence(a),
         lit:a.phase!=='stowed',busy:A.tone(a)==='work'||a.dragging,pressed:!!c.command.anchor,off:c.reason('anchor')};},
-      press:(c,p)=>{const out=!p.ordered('anchor');p.order('rode',null);p.order('anchor',out||null);if(out)p.order('pilot',null);}},
-    {id:'berth',name:'Fortøj',group:'harbour',key:'Digit4',hint:'4',on:c=>c.gear.has('berth')&&c.model.kind!=='motor',
+      press:(c,p)=>global.TackAnchor.press(c,p)},
+    {id:'berth',name:'Fortøj',group:'harbour',hint:'',on:c=>c.gear.has('berth')&&c.model.kind!=='motor',
       view:c=>{const b=c.g.berth;return {state:b.phase==='fast'?'Fast':b.phase==='taking'?!c.command.berth?'Kaster los':b.reason?'Når ikke ind':'Haler ind':b.distance<30?metres(b.distance):'Fri',
         full:b.phase==='fast'?'Fortøjet ved '+b.name:b.phase==='taking'?!c.command.berth?'Linerne tages ind':b.reason||'Linerne sættes':b.distance<30?metres(b.distance)+' til broen':'Fri af broen',
         pressed:!!c.command.berth,busy:b.phase==='taking'&&!b.reason,off:c.reason('berth')};},
       press:toggle('berth',(c,p)=>{p.order('pilot',null);p.order('engine',c.command.engine==null?null:0);})},
-    {id:'fenders',name:'Fendere',group:'harbour',key:'Digit6',hint:'6',part:null,on:has('fenders'),
+    {id:'fenders',name:'Fendere',group:'harbour',hint:'',part:null,on:has('fenders'),
       view:c=>{const f=c.g.fenders,goal=c.command.fenders?1:0,still=Math.abs(f.out-goal)<.02;
         return {state:f.jammed?'Ingen plads':!still?goal?'Sættes':'Tages ind':goal?'Ude':'Inde',value:f.out,pressed:!!goal,off:c.reason('fenders')};},press:toggle('fenders')},
-    {id:'mooring',name:'Bøje',group:'harbour',key:'Digit5',hint:'5',part:'mooring',on:has('mooring'),
+    {id:'mooring',name:'Bøje',group:'harbour',hint:'',part:'mooring',on:has('mooring'),
       view:c=>{const m=c.g.mooring;return {state:m.phase==='fast'?'Fast':m.distance<200?metres(m.distance):'Fri',full:m.phase==='fast'?'Fortøjet ved bøjen':m.distance<200?metres(m.distance)+' til bøjen':'Fri',
         pressed:!!c.command.mooring,off:c.reason('mooring')};},press:toggle('mooring',(c,p)=>p.order('pilot',null))},
     {id:'tube',name:'Badering',group:'harbour',part:null,on:has('tube'),detail:'slider',step:1,
@@ -124,14 +124,14 @@
   };
 
   // What each tool does, for the help panel.
-  const OARS_DOES='M tager sejlet ned og lægger årerne ud. ↑ og ↓ sætter takten frem og bak, mellemrum lader roerne hvile, og X bremser. Q drejer stævnen mod styrbord og E mod bagbord: den ene side ror, den anden bakker. Spurter de længe, bliver de trætte. M igen tager årerne ind og sætter sejlet.';
+  const OARS_DOES='M og så 4 tager sejlet ned og lægger årerne ud. ↑ og ↓ sætter takten frem og bak, mellemrum lader roerne hvile, og X bremser. Q drejer stævnen mod styrbord og E mod bagbord: den ene side ror, den anden bakker. Spurter de længe, bliver de trætte. M igen tager årerne ind og sætter sejlet.';
   const DOES={
     furl:'Forsejlet rulles ind i trin. Skift+F ruller det ud.',release:'Sejlene blafrer, og farten går af båden.',heaveTo:'Båden ligger næsten stille, mens fokken står bak.',
     vang:'Stram kickeren, så bommen holdes nede. Skift+K slækker.',traveller:'Flyt skødevognen mod styrbord. Skift+T flytter den mod bagbord.',preventer:'Sæt bomsikring på læns, så bommen ikke slår over.',
     board:'Løft sværdet i trin. Med sværdet oppe driver båden mere til siden, men glider lettere.',rudder:'Løft roret op eller sænk det. Med roret oppe kan båden næsten ikke styres.',
     balance:'På Svær sætter du selv vægten med 1, 2 og 3, og de to giver sig kun lidt inden for trinnet. Slå hjælpen til, hvis de to selv skal gå ind, når vinden slipper. De går aldrig længere ud, end du har valgt.',
-    engine:'M tager sejlene ned og starter motoren. ↑ og ↓ giver gas frem og bak, mellemrum er neutral, og X bremser. Q drejer stævnen mod styrbord og E mod bagbord med bovpropellen. M igen sætter sejlene, som de var.',pilot:'Autopiloten holder kursen. Rører du roret, styrer du selv.',
-    anchor:'Kast eller hæv anker, når farten er under 2 knob. 8 haler 5 meter line ind, og 9 giver 5 meter mere.',berth:'Gør fast ved en bro, eller kast los.',fenders:'Sæt fendere ud, eller tag dem ind.',mooring:'Gør fast ved en bøje, eller slip den.',tube:'Sæt badering ud på 18 meter reb. Tryk igen, så holder de fast, og en tredje gang tager ringen ind. Skyderen vælger 1 til 3 personer.',land:'Begynd på land med pickup og trailer. Bak ned ad rampen, og sæt båden i vandet.'
+    engine:'M og så 4 tager sejlene ned og starter motoren. ↑ og ↓ giver gas frem og bak, mellemrum er neutral, og X bremser. Q drejer stævnen mod styrbord og E mod bagbord med bovpropellen. M og så 4 igen sætter sejlene, som de var.',pilot:'Autopiloten holder kursen. Rører du roret, styrer du selv.',
+    anchor:'R, H og så 5 eller ankerknappen. Slip anker, når farten er under 2 knob. Tryk Stop, når der er 5 til 7 gange dybden ude, og Hal ind tager det op. 8 haler 5 meter line ind, og 9 slipper 5 meter mere.',berth:'Gør fast ved en bro, eller kast los.',fenders:'Sæt fendere ud, eller tag dem ind.',mooring:'Gør fast ved en bøje, eller slip den.',tube:'Sæt badering ud på 18 meter reb. Tryk igen, så holder de fast, og en tredje gang tager ringen ind. Skyderen vælger 1 til 3 personer.',land:'Begynd på land med pickup og trailer. Bak ned ad rampen, og sæt båden i vandet.'
   };
 
   // A grey button says why in two or three words. The whole reason is in its
@@ -174,7 +174,7 @@
     // The name over an icon and the state.
     button(tool){
       const name=make('span',{class:'gear-name'},tool.name),state=make('small',{class:'gear-state','aria-hidden':'true'}),full=make('span',{class:'sr-only'});
-      const root=make(tool.status?'div':'button',{class:'gear-tool gear-card','data-tool':tool.id,...(tool.status?{role:'status'}:{type:'button','aria-keyshortcuts':tool.hint&&tool.hint.length===1?tool.hint:null})});
+      const root=make(tool.status?'div':'button',{class:'gear-tool gear-card','data-tool':tool.id,...(tool.status?{role:'status'}:{type:'button','aria-keyshortcuts':tool.hint?.length===1&&tool.id!=='mooring'?tool.hint:null})});
       const parts={root,tool,name,state,full};
       const face=make('span',{class:'gear-face',html:tool.sail?sailIcon(tool.sail):svg(tool.icon||tool.id)});parts.svg=face.firstElementChild;
       face.append(state);root.append(face,name,full);
@@ -195,7 +195,8 @@
       const full=v.full||v.state,said=': '+full+(off?'. '+off:'');
       setText(parts.full,said);
       // Fra land has its own card, and the browser's tooltip would lie over it.
-      const title=tool.id==='land'&&!off?'':name+' · '+(off||full)+(tool.hint?' ('+tool.hint+')':'');
+      // Havn open, 5 is the anchor, so the buoy has no number there.
+      const hint=tool.id==='mooring'?'':tool.hint,title=tool.id==='land'&&!off?'':name+' · '+(off||full)+(hint?' ('+hint+')':'');
       if(parts.title!==title)root.title=parts.title=title;
       if(parts.on!==!!using)root.toggleAttribute('data-on',parts.on=!!using);
       if(parts.busy!==!!v.busy)root.toggleAttribute('data-busy',parts.busy=!!v.busy);
@@ -214,6 +215,15 @@
       const v=tool.view(c);this.api.wake();
       if(tool.sail){tool.press(c,this);if(v.off)this.say(v.off);this.update();return;}
       if(v.off&&!v.pressed){this.say(v.off+(/[.!]$/.test(v.off)?'':'.'));return;}
+      if(tool.id==='anchor'){
+        // In look B the dial is the button. In look A it opens the card, and
+        // lets the anchor go when that is the next thing to do.
+        const b=global.TackAnchor.look==='b';
+        if(b||global.TackAnchor.next(c.g.anchor,c.command)==='slip')tool.press(c,this);
+        // The strip has the button from here on, so an open group is put away.
+        if(b)this.layout?.close();else if(anchor)this.layout?.fold(tool,anchor);
+        this.update();return;
+      }
       if(!v.pressed||!tool.detail)tool.press?.(c,this);
       if(tool.detail&&anchor)this.layout?.fold(tool,anchor);
       this.update();
@@ -236,17 +246,38 @@
         this.boat=c.model.id;this.pending={};this.reasons={};this.reasonsAt=-1;this.light(null);
         c.gear=new Set(global.SailingGear?.list(c.model.id)||[]);this.readReasons(c,true);this.layout?.build();this.fillHelp(c);
       }
-      this.readReasons(c);this.settle(c);
+      this.readReasons(c);this.settle(c);this.anchorButtons(c);
       if(global.TackAnchor)(this.anchorWatch??=new global.TackAnchor.Watch((text,seconds)=>this.say(text,seconds))).update(c.g.anchor,c.model.id,c.gear.has('engine')||c.model.kind==='motor');
       if(global.TackKnocks)(this.knocks??=new global.TackKnocks.Teller((text,seconds)=>this.say(text,seconds))).update(c.s,c.env);
       for(const parts of this.views.values())this.draw(parts,c);
       this.layout?.update(c);
+      if(global.TackAnchor?.look==='b'&&c.gear.has('anchor'))(this.strip??=new global.TackAnchor.Strip(()=>{
+        if(!this.api.ready())return;global.TackAnchor.press(this.context(),this);this.api.wake();this.update();this.api.focusSea();
+      })).update(c.g.anchor,c.command);else if(this.strip){this.strip.remove();this.strip=null;}
+    }
+    // The anchor is always at hand, also where the dials are put away: on the
+    // narrow dock, and on a phone's whole dock under sail, beside Mere.
+    anchorButtons(c){
+      if(!this.spare){
+        const places=[document.getElementById('slimDock'),document.querySelector('#sailingDock .dock-navigation')];if(!places[0]||!places[1])return;
+        this.spare=places.map((place,i)=>{
+          const b=make('button',{type:'button',class:i?'dock-anchor':'slim-anchor','aria-haspopup':'dialog',html:svg('anchor')+'<b></b><kbd aria-hidden="true">R</kbd>'});
+          b.onclick=event=>{this.press(this.tool('anchor'),b);if(event.detail)this.api.focusSea();};
+          if(i)place.insertBefore(b,document.getElementById('dockMore'));else place.append(b);return b;
+        });
+      }
+      const has=c.gear.has('anchor'),out=has&&c.g.anchor.phase!=='stowed',word=out?Math.round(c.g.anchor.rode||0)+' m':'Anker';
+      for(const b of this.spare){
+        if(b.hidden===has)b.hidden=!has;
+        if(!has)continue;
+        this.api.setText(b.querySelector('b'),b.className==='slim-anchor'&&out?'Anker '+word:word);b.toggleAttribute('data-on',out);b.setAttribute('aria-label','Anker'+(out?': '+word+' line':''));
+      }
     }
     // Orders the crew refuses or gives up are taken back.
     fillHelp(c){
       const threads=document.getElementById('telltaleHelp');if(threads)threads.hidden=c.model.kind==='motor';
       const list=document.getElementById('gearHelp');if(!list)return;
-      list.replaceChildren(...TOOLS.filter(t=>DOES[t.id]&&t.on(c)).flatMap(t=>[make('span',{},t.hint||'F'),make('span',{},make('b',{},(t.id==='engine'&&c.model.oars?'Årer':t.name)+': '),t.id==='engine'&&c.model.oars?OARS_DOES:DOES[t.id])]));
+      list.replaceChildren(...TOOLS.filter(t=>DOES[t.id]&&t.on(c)).flatMap(t=>[make('span',{},t.hint||(t.group==='harbour'?'H':'F')),make('span',{},make('b',{},(t.id==='engine'&&c.model.oars?'Årer':t.name)+': '),t.id==='engine'&&c.model.oars?OARS_DOES:DOES[t.id])]));
     }
     settle(c){
       const stuck=c.g.berth?.reason||'';if(stuck!==this.stuck){this.stuck=stuck;if(stuck)this.say(stuck+'.',6);}
@@ -315,17 +346,23 @@
           for(const b of [...steps,stop])b.disabled=!p;
           setText(value,!p?'Fra':p.mode==='wind'?windAngle(p.value):heading(p.value));};
       }else{
-        const A=global.TackAnchor,now=make('p',{class:'anchor-now',role:'status'}),picture=new A.Picture();root.classList.add('anchor-controls');root.append(now,picture.root);
-        const read=row(),work=row(),depth=cell(read,'Dybde'),rode=cell(read,'Line ude'),hold=cell(read,'Træk i linen');
-        const less=button(work,'Hal 5 m ind','Hal 5 meter line ind (8)',()=>this.stepRode(-5)),more=button(work,'Giv 5 m line','Giv 5 meter mere line (9)',()=>this.stepRode(5)),stop=button(work,'Hæv','Hæv ankeret (Y)',()=>this.turnOff(tool));
+        const A=global.TackAnchor,now=make('p',{class:'anchor-now',role:'status'}),picture=new A.Picture();root.classList.add('anchor-controls');
+        const go=button(root,'Slip anker','Slip anker (R)',c=>A.press(c,this));go.className='anchor-go';
+        const read=row(),meter=make('div',{class:'anchor-scope','aria-hidden':'true'},make('i'));
+        const rode=cell(read,'Line ude'),depth=cell(read,'Dybde'),scope=cell(read,'Forhold'),hold=cell(read,'Træk');
+        const graded=make('small',{class:'anchor-grade'});root.append(meter,graded,now,picture.root);
+        const work=row(),less=button(work,'Hal 5 m ind','Hal 5 meter line ind (8)',()=>this.stepRode(-5)),more=button(work,'Slip 5 m mere','Slip 5 meter mere line (9)',()=>this.stepRode(5));
         const note=make('p');root.append(note);
         sync=c=>{
-          const a=c.g.anchor,down=a.phase==='down',out=a.phase!=='stowed',v=tool.view(c),off=!c.command.anchor&&v.off;
+          const a=c.g.anchor,down=a.phase==='down',out=a.phase!=='stowed',v=tool.view(c),step=A.next(a,c.command),off=step==='slip'&&!out&&v.off,f=A.figures(a);
+          setText(go,A.LABEL[step]);go.dataset.step=step;go.disabled=!!off;if(go.title!==A.LABEL[step]+' (R)'){go.title=A.LABEL[step]+' (R)';go.setAttribute('aria-label',go.title);}
           setText(now,A.sentence(a));if(now.dataset.tone!==A.tone(a))now.dataset.tone=A.tone(a);picture.update(a,c.s,c.model);
-          setText(depth,metres(Math.max(0,a.depth)));setText(rode,out?whole(a.rode)+(down&&Math.abs(a.wanted-a.rode)>.6?' → '+whole(a.wanted):'')+' m':'–');
+          setText(depth,f.depth);setText(rode,f.rode);setText(scope,f.scope);
+          // The bar is full at eight times the depth; the green part is five to seven.
+          const fill=Math.min(100,out?(a.scope||0)/8*100:0).toFixed(0)+'%';if(meter.firstChild.style.width!==fill)meter.firstChild.style.width=fill;
+          meter.dataset.grade=graded.dataset.grade=f.grade;setText(graded,A.GRADE[f.grade]);
           setText(hold,down||a.stage==='hauling'||a.stage==='breaking'?a.load<9950?whole(a.load/9.81)+' kg':(a.load/9810).toFixed(1).replace('.',',')+' t':'–');hold.toggleAttribute('data-warn',!!a.dragging);
-          less.disabled=more.disabled=!down;stop.disabled=!!off;
-          const label=c.command.anchor?'Hæv ankeret':'Kast ankeret';setText(stop,label.split(' ')[0]);if(stop.title!==label+' (Y)'){stop.title=label+' (Y)';stop.setAttribute('aria-label',stop.title);}
+          less.disabled=more.disabled=!down;work.hidden=step!=='haul';
           setText(note,off?off+'.':out?A.advice(a,c.gear.has('engine')||c.model.kind==='motor'):'');
         };
       }
@@ -366,17 +403,24 @@
       // Held down, G looks around, so its dial waits for tap below.
       if(code!=='KeyG'&&this.layout?.dials.key(event))return true;
       const c=this.context(),run=act=>{act();this.api.wake();this.update();return true;};
-      if(code==='KeyM'&&c.model.kind!=='motor'){if(!repeat)this.toggleEngine();return true;}
+      // Where there is no engine, M says so.
+      if(code==='KeyM'&&c.model.kind!=='motor'&&!c.gear.has('engine')){if(!repeat)this.toggleEngine();return true;}
       if(c.gear.has('engine')){
         const push=sign=>{const off=c.command.engine==null,now=c.command.engine??0;if(now)this.stepEngine(sign*.1);else this.setEngine(sign*.5);
           const v=c.command.engine;this.say((c.model.oars?off?'Årerne ud: ':'Årer: ':off?'Motoren starter: ':'Motor: ')+(v?(v>0?'frem ':'bak ')+percent(Math.abs(v)):'neutral'),2);};
         if(code==='Comma')return run(()=>push(-1));
         if(code==='Period')return run(()=>push(1));
       }
+      // The anchor is R, and also H and then 5, on every boat that has one (owner, 29 Dec).
+      if((code==='KeyR'||(code==='Digit5'||code==='Numpad5')&&this.layout?.group==='harbour')&&c.gear.has('anchor')){
+        const anchor=this.tool('anchor');
+        if(!repeat){if(c.g.anchor.phase!=='stowed'||anchor.view(c).pressed)run(()=>this.turnOff(anchor));else this.press(anchor);}
+        return true;
+      }
       if((code==='Digit8'||code==='Digit9')&&c.g.anchor.phase!=='stowed')return run(()=>this.stepRode(code==='Digit9'?5:-5));
       const tool=TOOLS.find(t=>t.key===code&&t.on(c));if(!tool)return false;
       if(tool.step)return run(()=>this.step(tool,shiftKey?-1:1));
-      if(!repeat){if(tool.view(c).pressed)run(()=>this.turnOff(tool));else this.press(tool);}
+      if(!repeat){if(tool.view(c).pressed||tool.id==='anchor'&&c.g.anchor.phase!=='stowed')run(()=>this.turnOff(tool));else this.press(tool);}
       return true;
     }
     // A short press on a key that does something else while it is held.

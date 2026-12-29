@@ -33,6 +33,7 @@ const MATTER={
 // The skin of each boat. The tubes of the RIB hold some 25 kPa.
 const SKIN={
  ferry:{name:'steel',mu:.9,e:.9,give:.05,press:2.4e6,damp:.5},
+ faaborg3:{name:'steel',mu:.9,e:.9,give:.08,press:6e7,damp:.6},
  rib:{name:'tube',mu:1.2,e:1,give:.16,press:7e4,damp:.22},
  gummi:{name:'tube',mu:1.2,e:1,give:.30,press:3.5e3,damp:.5},
  mahogni:{name:'wood',mu:1,e:1},folkboat:{name:'wood',mu:1,e:1},jetski:{name:'plastic',mu:.8,e:1.3},windsurfer:{name:'plastic',mu:.8,e:1.2},minijet:{name:'plastic',mu:.8,e:1.3},speedboat:{name:'laminate',mu:.9,e:1.2},
@@ -136,7 +137,7 @@ function build(){
    const half=!whole?.19:color==='leading'?.175:.35;post('beacon','beacon','steel',x,y,half*1.12,-20,whole?Math.max(1.2,height-1):Math.min(height,5.6));
   }
   // The small harbours have a low wall along the shore in the middle of them.
-  const range={'lyo-havn':15,'avernako-havn':24,'korshavn-bro':10,'fjellebroen-havn':20}[port.id];
+  const range={'lyo-havn':15,'korshavn-bro':10,'fjellebroen-havn':20}[port.id];
   if(range)for(const {points} of W.ISLANDS)for(let i=1;i<points.length;i++){
    const a=points[i-1],b=points[i],len=Math.hypot(b.x-a.x,b.y-a.y);
    if(len>=1&&len<=range&&[a,b].every(q=>Math.hypot(port.x-q.x,port.y-q.y)<=range)){
@@ -215,7 +216,7 @@ function stones(){
  // A land cut in two by a canal keeps the stones of its whole outline.
  for(const [index,island] of W.ISLANDS.entries())if(island.id!=='faaborg-havnekvarter')for(let i=0;i<130;i++){
   if(hash(i*13+index*193)>.30||Math.sin(i*.16+index)<.12)continue;
-  const p=W.shorePoint(island.whole||island,i/130*2*PI,-.45-hash(i*19)*4.8),h=W.heightAt(p.x,p.y);
+  const p=W.shorePoint(island.stones||island.whole||island,i/130*2*PI,-.45-hash(i*19)*4.8),h=W.heightAt(p.x,p.y);
   if(h>.13&&h<2&&!ports.some(q=>(p.x-q.x)**2+(p.y-q.y)**2<q.radius**2))add(coast,p.x,p.y,h,.28+hash(i*59+index)*1.28,i*23+index);
  }
  for(const port of root.SeaChart.ports)for(const [x,y,u,v] of ROCKS[port.id]||[]){
@@ -312,7 +313,7 @@ const line=(part,ax,ay,az,bx,by,bz,r)=>({part,ax,ay,az,bx,by,bz,r,chord:0,boom:f
 const BODY={mu:.5,e:.05,give:.16,press:9e3,damp:.9};
 function fixedBars(c){
  const out=[],deck=c.deckY;if(!c.hullSections)return out;
- if(c.kind!=='motor')out.push(line('mast',c.mastX,deck,0,c.mastX,c.mastTop,0,Math.max(.03,.0065*c.length)));
+ if(c.kind!=='motor')out.push(line('mast',c.mastX,deck,0,c.mastX,c.drawnRig?.mastTop??c.mastTop,0,Math.max(.03,.0065*c.length)));
  if(c.id==='rib'){
   // Console and screen, and the arch over the stern.
   out.push(line('console',-.05,.5,0,-.05,1.7,0,.42));
@@ -1098,7 +1099,7 @@ function soundings(c){
  // Up on land she lies on her decks and her rig as well.
  add(.40*c.length,c.deckY,0,'hull');add(-.40*c.length,c.deckY,0,'hull');
  for(const side of [-1,1])add(0,c.deckY,side*B.halfBeamAt(c,0),'hull');
- if(c.kind!=='motor')add(c.mastX,c.mastTop,0,'mast');
+ if(c.kind!=='motor')add(c.mastX,c.drawnRig?.mastTop??c.mastTop,0,'mast');
  POINT.set(c,out);return out;
 }
 // How far a part of her is over the bed. A propeller or a pump that lies in a few
@@ -1132,7 +1133,7 @@ function look(rec,s,c,flat){
  // The list holds until she has gone so far that something new may be in reach:
  // about four times a second at speed, and seldom when she goes slowly.
  rec.nearX=s.x;rec.nearY=s.y;rec.flat=flat;rec.nearFor=clamp(.25*Math.hypot(s.vx||0,s.vy||0),3,9);
- const all=shapesNear(s.x,s.y),reach=formOf(c).reach+(flat?Math.min(c.mastTop||0,18):Math.max(c.boomLength||0,2))+2+rec.nearFor;
+ const all=shapesNear(s.x,s.y),reach=formOf(c).reach+(flat?Math.min(c.drawnRig?.mastTop??c.mastTop??0,18):Math.max(c.boomLength||0,2))+2+rec.nearFor;
  rec.floats=0;const car=s.tow&&Math.hypot(s.tow.car.x-s.x,s.tow.car.y-s.y)<60;if(!all.length&&!car){rec.near=NONE;rec.car=false;return;}
  rec.near=all.filter(q=>Math.hypot(q.x-s.x,q.y-s.y)<q.reach+reach);if(rec.car=!!car)rec.near.push(...rig(rec,s.tow));
  for(const q of rec.near)if(q.form===3)rec.floats++;
@@ -1451,7 +1452,7 @@ function meet(entries,models,gear){
  for(let i=0;i<at.length;i++)for(let j=i+1;j<at.length;j++){
   const a=at[i],b=at[j],d=Math.hypot(a.s.x-b.s.x,a.s.y-b.s.y),swift=(Math.hypot(a.s.vx,a.s.vy)+Math.hypot(b.s.vx,b.s.vy))*STEP;
   if(gear&&(a.s.gear?.fenders||b.s.gear?.fenders)&&d<(a.c.length+b.c.length)/2+1)gear.fendOff(a.s,a.c,b.s,b.c,STEP);
-  const rig=(a.c.mastTop||0)*Math.abs(Math.sin(a.s.heel||0))+(b.c.mastTop||0)*Math.abs(Math.sin(b.s.heel||0))+(a.c.kind==='foiler'?3:0)+(b.c.kind==='foiler'?3:0);
+  const rig=(a.c.drawnRig?.mastTop??a.c.mastTop??0)*Math.abs(Math.sin(a.s.heel||0))+(b.c.drawnRig?.mastTop??b.c.mastTop??0)*Math.abs(Math.sin(b.s.heel||0))+(a.c.kind==='foiler'?3:0)+(b.c.kind==='foiler'?3:0);
   if(d<a.r+b.r+swift+rig+.5){at[find(i)].group=find(j);close=true;}
  }
  if(close)for(let k=0;k<at.length;k++){

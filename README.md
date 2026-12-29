@@ -56,6 +56,10 @@ FRI_VIND_TEST_FRONTEND=dist npm run test:physical-fleet
 npm run test:six-rigs               # seks klienter med blandede rigs
 ```
 
+`npm test` og `npm run test:browser` finder selv testfilerne i `tests/` (`scripts/run-tests.cjs`). En ny test skal ikke skrives ind i `package.json`. Lange browserkørsler med deres eget script står i `BROWSER_APART`. `node scripts/run-tests.cjs node --list` viser listen.
+
+Før en landing kører man kun ændringens egne tests og `node --test tests/all-boats-finite.test.js` (ca. 18 s), som sejler alle både og fejler ved ugyldige tal og nedbrud. Den fulde pakke (`npm test`, `npm run test:browser` og `node scripts/run-tests.cjs long`) kører bagefter i skyen ved hver ændring på main (`.github/workflows/full-tests.yml`).
+
 Browserprøverne bruger Playwright og Chrome. Standardkørslen bruger én testarbejder, så lokale flerklientprøver ikke konkurrerer om maskinen. Angiv `CHROME_PATH` for en anden Chrome-installation. Optagelser i afleveringen kan genskabes med `node scripts/review-manoeuvres.cjs` og kræver også ffmpeg.
 
 ## Simulation og live-tjeneste
@@ -317,9 +321,9 @@ Pumpen kaster vandet bagud hurtigere, end det kommer ind, og trykket er forskell
 
 Fysikken ligger i `assets/simulation/jetski.js` og bruger samme V-bund som RIB'en i `assets/simulation/powerboat.js`. Modellen er `assets/jetski-model.js`.
 
-## Mahogni V8
+## Mahogni V12
 
-En lakeret mahognibåd på 8,45 x 2,60 m med to V8-motorer på 220 hk, aksler og ror. Mål, vægt og fart følger de italienske sportsbåde fra 1960'erne og 70'erne, som de står i salgsannoncer.
+En lakeret mahognibåd på 8,45 x 2,60 m med to V12-motorer på 220 hk, aksler og ror. Mål, vægt og fart følger de italienske sportsbåde fra 1960'erne og 70'erne, som de står i salgsannoncer.
 
 | | Mål | Spillet |
 | --- | --- | --- |

@@ -21,7 +21,7 @@
 
   const SPIN=[['På stedet','Motorerne trækker hver sin vej, så båden drejer på stedet mod bagbord'],['På stedet','Motorerne trækker hver sin vej, så båden drejer på stedet mod styrbord']],STAND='Tager gassen af og bakker til sidst, til båden ligger stille. Tryk igen for at afbryde';
   // Her own page of help. The rest of the page is about sails.
-  const COMMON=[['H · Y','Åbn havneudstyret · Kast eller hæv ankeret.'],['C · K · G','Skift kamera · Kig bagud fra rattet, tryk igen for at se frem · Hold G, og bevæg musen for at kigge rundt. Du kan også trække på vandet.'],['Mellemrum · R','Pause og fortsæt · Begynd forfra'],['? · V · B','Hjælp · Vejr og vind · Vælg båd']];
+  const COMMON=[['H · R','Åbn havneudstyret · Kast anker, stop og hal ind.'],['C · K · G','Skift kamera · Kig bagud fra rattet, tryk igen for at se frem · Hold G, og bevæg musen for at kigge rundt. Du kan også trække på vandet.'],['Mellemrum','Pause og fortsæt. Start forfra ligger i Menu'],['? · V · B','Hjælp · Vejr og vind · Vælg båd']];
   const page=({eyebrow,title,intro,keys,tips,pause='Mellemrum'})=>'<div class="eyebrow">'+eyebrow+'</div><h2>'+title+'</h2><p>'+intro+'</p><div class="help-grid">'+[...keys,...COMMON.map(([key,text])=>[key.replace('Mellemrum',pause),text])].map(([key,text])=>'<span>'+key+'</span><span>'+text+'</span>').join('')+'</div>'+tips.map(([name,text])=>'<p><b>'+name+'</b> '+text+'</p>').join('');
 
   // Where the engines stand, in degrees and in words.
@@ -40,7 +40,7 @@
       ['+ / −','Trim motorerne op / ned, så længe du holder. Shift + ↑ / ↓ virker også.'],
       ['O','Auto-trim til og fra. Motorerne finder selv den bedste vinkel.'],
       ['X · N','Brems, til båden ligger stille · Neutral, så båden glider'],
-      ['M','Fortøj ved en bro, eller kast los.'],
+      ['H, så 4–6','Fortøj ved en bro, eller kast los.'],
       ['L · T','Lanterner · Horn']],tips:[
       ['Kom op at plane.','Giv rigeligt gas. Stævnen løfter sig først. Ved cirka 19 knob falder den igen, og båden bliver hurtig og let at styre.'],
       ['Sving.','Båden lægger sig indad i svinget og mister fart. Under 30 knob vender den på et par bådlængder. Ved fuld fart bliver svinget større, så tag gassen af først.'],
@@ -95,7 +95,7 @@
       ['U','Trim dysen helt op eller helt ned med ét tryk. J trimmer den også ned.'],
       ['+ / −','Trim dysen op / ned, så længe du holder. Shift + ↑ / ↓ virker også.'],
       ['O','Auto-trim til og fra.'],
-      ['X · M','Brems til stop · Fortøj ved en bro, eller kast los']],tips:[
+      ['X · H','Brems til stop · Fortøj ved en bro, eller kast los']],tips:[
       ['Giv gas for at styre.','Det er strålen, der drejer båden. Slipper du gassen i fart, holder motoren lidt kraft til svinget, men den drejer mindre. Langsomt og uden gas glider den ligeud, så giv lidt gas for at dreje.'],
       ['Sving.','Føreren læner sig selv indad. Fra 40 knob vender den helt rundt på godt fire sekunder og mister en del fart.'],
       ['Bølger.','Den hopper let. Når den er i luften, suger pumpen luft, og motoren løber op i omdrejninger. På Let slipper føreren selv gassen. På Svær gør du det.'],
@@ -135,7 +135,7 @@
   const MAHOGNI={
     // Her shafts are fixed, so there is nothing to trim.
     trim:false,
-    help:{eyebrow:'Mahogni V8',title:'To motorer. To ror. Rolig hånd.',intro:'En lakeret mahognibåd på 8,45 meter med to V8-motorer på 220 hk. Skruerne sidder på faste aksler under bunden, og bag dem drejer to ror båden. Den når cirka 40 knob og kører roligt ved 32.',keys:[
+    help:{eyebrow:'Mahogni V12',title:'To motorer. To ror. Rolig hånd.',intro:'En lakeret mahognibåd på 8,45 meter med to V12-motorer på 220 hk. Skruerne sidder på faste aksler under bunden, og bag dem drejer to ror båden. Den når cirka 40 knob og kører roligt ved 32.',keys:[
       ['↑ / ↓','Skub gashåndtagene frem eller tilbage. Hold tasten nede. Gassen bliver, hvor du slipper den, og standser i neutral.'],
       ['← / →','Drej rattet. De to ror drejer med. 0 retter rattet op.'],
       ['Q / E','Drej på stedet mod bagbord / styrbord. Den ene motor går frem, den anden bak.'],
@@ -182,10 +182,10 @@
     help:{eyebrow:'Gummibåd 380',title:'Håndstyr. Lille motor. Tæt på vandet.',intro:'En gummibåd på 3,76 meter med bund af aluminium og en sort 20 hk påhængsmotor, som du styrer med håndtaget på motoren. Med én om bord når den cirka 23 knob.',keys:[
       ['↑ / ↓','Drej gashåndtaget op eller ned. Hold tasten nede. Gassen bliver, hvor du slipper den, og standser i neutral.'],
       ['← / →','Båden drejer den vej. Du skubber håndstyret den modsatte vej, og hele motoren drejer med. 0 retter op.'],
-      ['F','Læn frem til og fra. Vægten rykker mod stævnen, så båden lettere kommer op at plane.'],
+      ['M, så 4–6','Læn frem til og fra. Vægten rykker mod stævnen, så båden lettere kommer op at plane.'],
       ['U','Vip motoren helt op af vandet, og tryk igen for at sænke den. Den bliver, hvor du sætter den, også når du starter den.'],
       ['X · N','Brems, til båden ligger stille · Neutral, så båden glider'],
-      ['M','Fortøj ved en bro, eller kast los.'],
+      ['H, så 4–6','Fortøj ved en bro, eller kast los.'],
       ['T','Horn']],tips:[
       ['Kom op at plane.','Giv fuld gas. Stævnen løfter sig, og efter cirka 7 sekunder ligger båden oven på vandet ved 15 knob.'],
       ['Sving.','Motoren drejer langt, så båden kan vende næsten på stedet. Ved fuld gas og fuldt udslag skrider den og mister det meste af farten.'],
@@ -254,7 +254,7 @@
     get revsNote(){return this.status.map(e=>e.textContent).join(' · ');}
     face(name){
       const on=name==='moor'?!!this.api.berthed():name==='trimAuto'?this.trim.auto:!!this.order[name];
-      return {on,key:{moor:'M',lights:'L',trimAuto:'O',cruise:'N',lean:'F'}[name],label:name==='moor'?on?'Kast los':'Fortøj':{lean:'Læn frem',lights:'Lanterner',trimAuto:'Auto-trim',cruise:'Hold gas'}[name]};
+      return {on,key:{moor:'H',lights:'L',trimAuto:'O',cruise:'N',lean:'M'}[name],label:name==='moor'?on?'Kast los':'Fortøj':{lean:'Læn frem',lights:'Lanterner',trimAuto:'Auto-trim',cruise:'Hold gas'}[name]};
     }
     actionsFor(card,c,part){return this.craft.actions[part]?.(card,c);}
     get craft(){return CRAFT[this.api.boat()]||null;}
@@ -300,7 +300,7 @@
       // Power on her lines lets them go, so she never pulls at the quay.
       if(Math.abs(o.throttle)>.08&&this.api.berthed()){this.api.moor(false);this.api.toast('Trosserne kastes',3);}
       const down=c=>this.held.has(c)?1:0;
-      return {throttle:Math.abs(o.throttle)<.03&&!push?0:o.throttle,bow:down('KeyE')-down('KeyQ'),lights:o.lights,horn:!!down('KeyT'),trim,trimAuto:this.trim.auto,...this.craft?.orders?.(state,this)};
+      return {throttle:Math.abs(o.throttle)<.03&&!push?0:o.throttle,bow:down('KeyE')-down('KeyQ'),lights:o.lights,horn:!!down('KeyT'),trim,trimAuto:this.trim.auto,...o.stance?{stance:o.stance}:{},...this.craft?.orders?.(state,this)};
     }
     // Off the water altogether only when she is slow and out of gear.
     highest(state){
@@ -360,7 +360,7 @@
     constructor(api){this.api=api;this.ferry=new global.TackFerryBridge(api);this.craft=new CraftHelm(api);}
     get now(){return this.craft.craft?this.craft:this.ferry;}
     // The words the page shows about her elsewhere.
-    get cameraWords(){return this.craft.craft?.camera||'BOVPROPEL Q / E · RAMPE F · FORTØJ M';}
+    get cameraWords(){return this.craft.craft?.camera||(this.ferry.api.boat()==='faaborg3'?'BOVPROPEL Q / E · BROVINGE U · RAMPE F · FORTØJ M':'BOVPROPEL Q / E · RAMPE F · FORTØJ M');}
     difficultyWords(easy){return (this.craft.craft||(this.ferry.active?FERRY:null))?.difficulty[easy?'easy':'hard'];}
     get groundWords(){return this.craft.craft?.ground||'Bak stille ud mod dybere vand';}
     get rescueWords(){return this.craft.craft?.rescue||'Motoren er stoppet';}
@@ -371,7 +371,7 @@
     // A sail in the picture of the dock, or nothing for an engine.
     sail(state){return this.craft.craft?.sail?.(state)||null;}
     get quayWords(){return this.craft.craft?.quay||'Sæt motoren i neutral, og skub fri med bovpropellen';}
-    cameraName(mode){return (this.craft.craft?.cameras||(this.ferry.active?{2:'Agter',4:'Styrehus'}:{}))[mode];}
+    cameraName(mode){return (this.craft.craft?.cameras||(this.ferry.active?{2:this.ferry.bow?'Porten':'Agter',4:'Styrehus'}:{}))[mode];}
     get order(){return this.now.order;}
     // A short press on a button in the dock is one notch of the lever.
     get taps(){return this.now.taps;}

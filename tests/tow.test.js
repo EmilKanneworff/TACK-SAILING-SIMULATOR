@@ -94,7 +94,8 @@ test('the one key takes what is nearest',()=>{
  g.step({park:false});assert.ok(until(g,()=>E()==='hitch',{drive:-.6},20),'krogen er henne ved traileren');g.step({park:true});run(g,{},1);g.step({act:true});run(g,{},1);assert.equal(t.hitched,true);
  g.step({park:false});until(g,()=>t.deep,{drive:-1},40);g.step({park:true});run(g,{},1);g.step({act:true});run(g,{},1.5);assert.equal(E(),'board');g.step({act:true});run(g,{},.1);assert.equal(t.aboard,true);assert.equal(E(),'leave');
  // Out of the way with the car she can be hauled in by a line.
- const far=yard(),b=S.world(60,0);far.t.lashed=far.t.strap.on=false;Object.assign(far.s,{x:b.x,y:b.y,heave:.2});run(far,{},1);assert.equal(T.offer(far.s).id,'line');far.step({do:'board'});assert.equal(far.t.notice,'far');assert.equal(far.t.aboard,false);
+ const far=yard(),b=S.world(60,0);far.t.lashed=far.t.strap.on=false;Object.assign(far.s,{x:b.x,y:b.y,heave:.2});run(far,{},1);assert.equal(T.offer(far.s).id,'line');far.step({do:'board'});run(far,{},.1);assert.equal(far.t.aboard,true,'en gåtur væk kan man stadig om bord');
+ far.step({do:'leave'});run(far,{},.1);assert.equal(far.t.aboard,false);const out=S.world(170,0);Object.assign(far.s,{x:out.x,y:out.y});run(far,{},.1);far.step({do:'board'});assert.equal(far.t.notice,'far');assert.equal(far.t.aboard,false);
 });
 
 /* ---- What comes of it ---- */

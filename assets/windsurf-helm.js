@@ -39,7 +39,7 @@
       ['W / S','Det samme som ↑ og ↓.'],
       ['Shift + ↑ / ↓','På foilen på Svær: løft eller sænk brættet med vægten på fødderne.'],
       ['X · N','Slip sejlet, så det flagrer frit.'],
-      ['4–9 · F','Skift sejl, fra 4 til 9 m² · Skift mellem finne og foil. Lig stille imens.']],tips:[
+      ['F, så 4–6','Skift sejl, fra 4 til 9 m², eller mellem finne og foil. F igen viser de næste tre. Lig stille imens.']],tips:[
       ['Kom op at plane.','Sejl på tværs af vinden, og hal ind. Med 8 m² og finne planer brættet fra cirka 6–7 m/s. Så går sejleren bagud i stropperne.'],
       ['Trapezen.','Når sejlet trækker hårdt nok, hægter sejleren krogen i linen på bommen. Så er det kropsvægten, der holder sejlet, og armene styrer kun. Pumper du, hægter sejleren sig af.'],
       ['Vend og bom.','Drej gennem vinden, og sejleren går rundt om masten. Drej væk fra vinden, og sejlet svinger rundt foran. Hav fart på, når du bommer.'],
@@ -53,8 +53,8 @@
     names:{bridge:'Sejl og styring',kit:'Sejl og finne'},
     actions:{kit:card=>{
         const pick=(id,label,next)=>({id,label,on:next.sail===kit.sail&&next.foil===kit.foil,run:()=>choose(next,card.api.bridge())});
-        return [{id:'size',as:'choice',label:'Sejl i m²',key:'4–9',children:SIZES.map(sail=>pick('sail-'+sail,String(sail),{...kit,sail}))},
-          {id:'under',as:'choice',label:'Under brættet',key:'F',children:[pick('fin','Finne',{...kit,foil:false}),pick('foil','Foil',{...kit,foil:true})]},
+        return [{id:'size',as:'choice',label:'Sejl i m²',key:'F',children:SIZES.map(sail=>pick('sail-'+sail,String(sail),{...kit,sail}))},
+          {id:'under',as:'choice',label:'Under brættet',children:[pick('fin','Finne',{...kit,foil:false}),pick('foil','Foil',{...kit,foil:true})]},
           {id:'kit-how',as:'note',state:kit.sail+' m² passer til cirka '+comma(windFor(kit.sail))+' m/s. Lig stille for at skifte.'}];},
       bridge:(card,c)=>[...card.lever(c),card.held('horn','Pump','KeyT','T'),...(rides(c)?[{id:'height',as:'title',label:'Højde på foilen'},card.held('rise','Op','FoilUp','⇧ ↑'),card.held('sink','Ned','FoilDown','⇧ ↓')]:[]),{id:'wheel',as:'title',label:'Drej'},...card.steer(),{id:'lean',as:'title',label:'Læn dig'},card.held('lean-port','Bagbord','KeyQ','Q'),card.held('lean-starboard','Styrbord','KeyE','E')]},
     falls:{thrown:s=>(FELL[s.motor.why]||FELL.back)[0]+' · gør klar til at komme op igen',aboard:s=>s.motor.start?'Oppe igen med vandstart':'Oppe igen. Hal ind for at sejle'},
@@ -71,14 +71,11 @@
     // Space pumps, as the arms do it: held down. The game is paused with P.
     takes:(code,helm)=>code==='Space'||!!LIFT[code]&&helm.trim.shift&&rides(helm),
     key(code,helm){
-      const digit=/^(?:Digit|Numpad)([4-9])$/.exec(code);
-      if(digit){choose({...kit,sail:+digit[1]},helm);return true;}
-      if(code==='KeyF'){choose({...kit,foil:!kit.foil},helm);return true;}
       if(code==='KeyP'){const b=document.getElementById('pauseButton');if(!b.hidden)b.click();return true;}
       return false;
     },
     // Her own two choices, for the dials and the card they open.
-    kit:{now:()=>kit,swap:helm=>choose({...kit,foil:!kit.foil},helm)},
+    kit:{now:()=>kit,size:(sail,helm)=>choose({...kit,sail},helm),swap:helm=>choose({...kit,foil:!kit.foil},helm)},
     readings(m){return [name({sail:m.sail,foil:m.foil})+(m.foil&&m.lift>.3?' · '+Math.round(Math.max(0,m.high||0)*10)*10+' cm oppe':''),m.pump>.1?'Pumper med sejl og ben':!m.rider.on?'':(m.line||0)>.1?'Trapez '+Math.round(m.line*100)+' % af trækket':'Armene holder sejlet'];},
     word(state,helm){
       const m=state.motor,v=helm.order.throttle;if(!m)return '';
