@@ -42,35 +42,36 @@ const GEAR={
 const VANG=.55;
 // Anchor mass, chain and rope lengths, chain mass per metre and the pull of the
 // windlass or the crew. The stretch of the rope is its stiffness EA in newtons.
+// windlass: what hauls it in, a 'big' or a 'small' electric one, or 'hands'.
 // The AC boats carry none in a race: theirs is what a cruising boat of their
 // length and windage would carry, handled from the chase boat.
 const ANCHOR={
- laser:{mass:2.5,chain:2,rope:48,chainMass:.7,EA:2e4,pull:260,maxDepth:18},
- optimist:{mass:1.5,chain:1,rope:20,chainMass:.4,EA:9e3,pull:150,maxDepth:10},
+ laser:{mass:2.5,chain:2,rope:48,chainMass:.7,EA:2e4,pull:260,maxDepth:18,windlass:'hands'},
+ optimist:{mass:1.5,chain:1,rope:20,chainMass:.4,EA:9e3,pull:150,maxDepth:10,windlass:'hands'},
  // Her line goes to a cockpit winch. Two hands alone lose to a fresh wind.
- dinghy:{mass:10,chain:6,rope:85,chainMass:1.4,EA:6e4,pull:1200,maxDepth:26},
- folkboat:{mass:12,chain:6,rope:25,chainMass:1,EA:5e4,pull:500,maxDepth:16},
- yacht:{mass:20,chain:60,rope:70,chainMass:2.3,EA:1.5e5,pull:5000,maxDepth:32},
- ac75:{mass:35,chain:20,rope:100,chainMass:2.3,EA:1.8e5,pull:4000,maxDepth:30},
- ac72:{mass:45,chain:20,rope:100,chainMass:2.3,EA:1.8e5,pull:4000,maxDepth:30},
- ferry:{mass:70,chain:110,rope:0,chainMass:4,EA:1e7,pull:11000,maxDepth:30},
-  faaborg3:{mass:900,chain:200,rope:0,chainMass:25,EA:1.5e8,pull:90000,maxDepth:35},
+ dinghy:{mass:10,chain:6,rope:85,chainMass:1.4,EA:6e4,pull:1200,maxDepth:26,windlass:'hands'},
+ folkboat:{mass:12,chain:6,rope:25,chainMass:1,EA:5e4,pull:500,maxDepth:16,windlass:'hands'},
+ yacht:{mass:20,chain:60,rope:70,chainMass:2.3,EA:1.5e5,pull:5000,maxDepth:32,windlass:'big'},
+ ac75:{mass:35,chain:20,rope:100,chainMass:2.3,EA:1.8e5,pull:4000,maxDepth:30,windlass:'big'},
+ ac72:{mass:45,chain:20,rope:100,chainMass:2.3,EA:1.8e5,pull:4000,maxDepth:30,windlass:'big'},
+ ferry:{mass:70,chain:110,rope:0,chainMass:4,EA:1e7,pull:11000,maxDepth:30,windlass:'big'},
+  faaborg3:{mass:900,chain:200,rope:0,chainMass:25,EA:1.5e8,pull:90000,maxDepth:35,windlass:'big'},
   // A small electric windlass under the bow hatch.
-  rib:{mass:12,chain:6,rope:60,chainMass:1.6,EA:7e4,pull:1200,maxDepth:22},
+  rib:{mass:12,chain:6,rope:60,chainMass:1.6,EA:7e4,pull:1200,maxDepth:22,windlass:'small'},
   // A small folding anchor from the locker in the bow, hauled by hand.
-  jetski:{mass:1.6,chain:1,rope:24,chainMass:.4,EA:9e3,pull:200,maxDepth:10},
+  jetski:{mass:1.6,chain:1,rope:24,chainMass:.4,EA:9e3,pull:200,maxDepth:10,windlass:'hands'},
   // A bright anchor on the fore deck, with a small windlass under the hatch.
-  mahogni:{mass:14,chain:8,rope:60,chainMass:1.6,EA:7e4,pull:1400,maxDepth:24},
+  mahogni:{mass:14,chain:8,rope:60,chainMass:1.6,EA:7e4,pull:1400,maxDepth:24,windlass:'small'},
   // A small folding anchor and a line in a bag, hauled by hand.
-  gummi:{mass:2.5,chain:1,rope:24,chainMass:.5,EA:9e3,pull:220,maxDepth:12},
+  gummi:{mass:2.5,chain:1,rope:24,chainMass:.5,EA:9e3,pull:220,maxDepth:12,windlass:'hands'},
   // A small folding one and a line in the locker under the bow.
-  speedboat:{mass:8,chain:4,rope:40,chainMass:1.2,EA:5e4,pull:800,maxDepth:18},
-  minijet:{mass:1.6,chain:1,rope:20,chainMass:.4,EA:9e3,pull:200,maxDepth:10},
+  speedboat:{mass:8,chain:4,rope:40,chainMass:1.2,EA:5e4,pull:800,maxDepth:18,windlass:'hands'},
+  minijet:{mass:1.6,chain:1,rope:20,chainMass:.4,EA:9e3,pull:200,maxDepth:10,windlass:'hands'},
   // As for the Laser: a small folding one, taken along for a stop.
-  skiff:{mass:2.5,chain:2,rope:48,chainMass:.7,EA:2e4,pull:300,maxDepth:18},
- '29er':{mass:2,chain:1.5,rope:40,chainMass:.6,EA:1.5e4,pull:280,maxDepth:16},
+  skiff:{mass:2.5,chain:2,rope:48,chainMass:.7,EA:2e4,pull:300,maxDepth:18,windlass:'hands'},
+ '29er':{mass:2,chain:1.5,rope:40,chainMass:.6,EA:1.5e4,pull:280,maxDepth:16,windlass:'hands'},
   // A forged iron anchor on a walrus-hide rope, hauled in by many hands.
-  longship:{mass:20,chain:3,rope:60,chainMass:1,EA:3e4,pull:2400,maxDepth:24}
+  longship:{mass:20,chain:3,rope:60,chainMass:1,EA:3e4,pull:2400,maxDepth:24,windlass:'hands'}
 };
 // How fast the line runs, in m/s. It runs out as fast as the anchor falls, so
 // that there is time to say stop. By the owner's choice hauling is a game's pace:
