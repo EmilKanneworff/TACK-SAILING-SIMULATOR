@@ -44,10 +44,10 @@ function prepare(s,c,control,dt){
  m.shaft=m.revs*along;m.throttle*=order<0?-1:1;
  return m;
 }
-function forces(s,c,a,wind,P,env){
+function forces(s,c,a,wind,P,env,dt){
  const F=root.SailingFerry,m=s.motor,p=c.propulsion,shaft=m.shaft;
  // Air, loads, port, bow thrusters and the hold of the berth are the ferry's.
- m.shaft=0;const out=F.forces(s,c,a,wind,P,env);m.shaft=shaft;
+ m.shaft=0;const out=F.forces(s,c,a,wind,P,env,dt);m.shaft=shaft;
  const add=(point,forward,side,up=0)=>{const t=P.forceMoment(s,point,forward,side,up);
   out.forward+=forward;out.side+=side;out.vertical+=up;out.roll+=t.roll;out.pitch+=t.pitch;out.yaw+=t.yaw;};
  const u=(s.vx-(s.waterX||0))*a.fx+(s.vy-(s.waterY||0))*a.fy,v=(s.vx-(s.waterX||0))*a.rx+(s.vy-(s.waterY||0))*a.ry,omega=s.omega||0;
