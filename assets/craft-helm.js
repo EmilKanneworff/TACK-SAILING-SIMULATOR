@@ -300,7 +300,7 @@
       // Power on her lines lets them go, so she never pulls at the quay.
       if(Math.abs(o.throttle)>.08&&this.api.berthed()){this.api.moor(false);this.api.toast('Trosserne kastes',3);}
       const down=c=>this.held.has(c)?1:0;
-      return {throttle:Math.abs(o.throttle)<.03&&!push?0:o.throttle,bow:down('KeyE')-down('KeyQ'),lights:o.lights,horn:!!down('KeyT'),trim,trimAuto:this.trim.auto,...this.craft?.orders?.(state,this)};
+      return {throttle:Math.abs(o.throttle)<.03&&!push?0:o.throttle,bow:down('KeyE')-down('KeyQ'),lights:o.lights,horn:!!down('KeyT'),trim,trimAuto:this.trim.auto,off:o.off,...this.craft?.orders?.(state,this)};
     }
     // Off the water altogether only when she is slow and out of gear.
     highest(state){

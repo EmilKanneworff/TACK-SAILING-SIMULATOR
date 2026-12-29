@@ -33,7 +33,9 @@ function prepare(s,c,control,dt){
  const over=s.capsized||s.recovering;
  if(r.on&&(over||r.struck)){r.struck=false;r.on=false;r.away=0;r.side=Math.sign(s.heel)||1;r.side=root.SailingContact?.overSide(s,r.side,SPLASH)??r.side;m.notice='thrown';}
  if(!r.on){r.away+=dt;if(over)r.away=Math.min(r.away,BACK*.72);if(r.away>=BACK){r.on=true;m.notice='aboard';}}
- m.off=!r.on||!!(s.tow&&!s.tow.started);if(m.off)m.order=0;
+ m.off=!r.on||!!(s.tow&&!s.tow.started);
+ root.TackIgnition.turn(m,root.TackIgnition.kindOf(c.id),ask.off,dt,[e.rpm]);
+ if(m.off||m.key)m.order=0;
  m.throttle=m.order;
  // On Easy the rider lets go of some of the lever in the air and in a turn.
  const gas=easy?(m.aloft>.1?.35:1)*(1-.38*Math.abs(steer)*smooth(15,28,way)):1;
@@ -79,7 +81,8 @@ function forces(s,c,a,wind,P,env,dt){
  e.race=aim>e.target*1.03||!!e.race&&e.rpm>e.target*1.03;
  e.under=root.SailingPowerboat.dipped(inlet.depth,.07);e.exhaust=root.SailingPowerboat.dipped(inlet.depth+P.bodyOffset(s,p.inlet).up-P.bodyOffset(s,{x:p.exhaust.x,y:p.exhaust.y,z:0}).up,p.exhaust.r);e.cut=free>.3&&e.rpm>p.limit*.985;
  e.rpm+=(aim-e.rpm)*(1-Math.exp(-dt/(aim>e.rpm?mix(mix(.30,.07,Math.abs(e.order)),p.spool,m.prime):e.race?.10:p.slow)));if(m.off&&e.rpm<40)e.rpm=0;
- e.shown=root.SailingPowerboat.counter(e.rpm,p.limit,s.time);
+ if(m.key)e.rpm=root.TackIgnition.revs(root.TackIgnition.kindOf(c.id),m.key,0,p.idle);
+ e.shown=m.key?e.rpm:root.SailingPowerboat.counter(e.rpm,p.limit,s.time);
  const turns=e.rpm/p.limit,own=p.jet*turns*(1-p.choke*(1-smooth(6,22,ahead))*smooth(.6,1,turns)),jet=Math.sqrt(own*own+p.ram*ahead*ahead)*(turns>.03?1:0);
  const flow=rho*p.area*jet*m.prime,gross=flow*jet,drawn=flow*p.intake*ahead;
  // Half way down the bucket sends as much water forward as aft.

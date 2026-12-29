@@ -110,6 +110,9 @@ function prepare(s,c,control,dt){
   return m;
  }
  delete m.kept;
+ // Off means no drive, whatever the lever says.
+ root.TackIgnition.turn(m,root.TackIgnition.kindOf(c.id),ask.off,dt,m.engines.map(e=>e.rpm));
+ if(m.key){m.order=0;m.bow=0;}
  m.throttle=m.order;
  trim(m,p.trim,ask,way,steer,dt);
  if(s.tow&&push)s.tow.tilted=m.trim>(p.trim.out+.5)*D;
@@ -207,7 +210,8 @@ function forces(s,c,a,wind,P,env,dt){
   e.cut=e.cut?free>.1&&e.rpm>p.limit*.965:free>.3&&e.rpm>p.limit;
   const pull=e.cut?-45-.03*omega:clamp(drag+6*(target-omega),-45-.03*omega,Math.min(open,curve(p.torque,e.rpm)));
   e.rpm=m.off?Math.max(0,e.rpm-2500*dt):Math.max(p.idle*.6,e.rpm+(pull-drag)/p.inertia*dt*30/PI);
-  e.shown=counter(e.rpm,p.limit,s.time,i);
+  if(m.key)e.rpm=root.TackIgnition.revs(root.TackIgnition.kindOf(c.id),m.key,i,p.idle);
+  e.shown=m.key?e.rpm:counter(e.rpm,p.limit,s.time,i);
   e.thrust=load.thrust;e.wash=load.wash;e.cavitation=load.cavitation;e.load=clamp(pull/curve(p.torque,e.rpm)||0,0,1);
   out.add(point,load.thrust*w.f,load.thrust*w.r,load.thrust*w.up);
   // The gearcase below the hull meets the water at the trim she runs at. Set

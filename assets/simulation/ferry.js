@@ -38,7 +38,8 @@ function diesels(s,m,p,dt){
   const wanted=Math.max(REVS.idle,REVS.full*turns*(1+.06*(1-(m.under??1))))-85*e.sag;
   e.rpm+=(wanted-e.rpm)*(1-Math.exp(-dt/(wanted>e.rpm?.55+.13*i:.60+.10*i)));
   e.load+=(load-e.load)*(1-Math.exp(-dt/.18));
-  e.shown=root.SailingPowerboat?root.SailingPowerboat.counter(e.rpm,REVS.full,s.time*.6,i):e.rpm;
+  if(m.key){e.rpm=root.TackIgnition.revs('ferry',m.key,i,REVS.idle);e.load=Math.max(e.load,.8*root.TackIgnition.smoke('ferry',m.key,i));}
+  e.shown=m.key?e.rpm:root.SailingPowerboat?root.SailingPowerboat.counter(e.rpm,REVS.full,s.time*.6,i):e.rpm;
  });
 }
 // The gear is thrown with the order, as the clunk is heard: ahead, astern or out.
@@ -87,6 +88,9 @@ function prepare(s,c,control,dt){
  const m=s.motor??=create(),p=c.propulsion,ask=control?.motor||{};
  if(Number.isFinite(ask.throttle))m.order=clamp(ask.throttle,-1,1);
  const speed=Math.hypot(s.vx-(s.waterX||0),s.vy-(s.waterY||0));
+ root.TackIgnition?.turn(m,'ferry',ask.off,dt,(m.diesels||[{rpm:REVS.idle},{rpm:REVS.idle}]).map(e=>e.rpm));
+ // No drive and no thruster with the engines off.
+ if(m.key)m.order=0;
  // The gearbox goes through neutral before it takes the other way.
  // In gear the propeller turns with the idling engine at once, 650 of 2500 rpm.
  // The lowest notches slip the clutch, so she can be moved at a walking pace.
@@ -96,7 +100,7 @@ function prepare(s,c,control,dt){
  m.throttle=target;m.shaft=move(m.shaft,against?0:target,dt/pace);
  clutch(s,m,dt);
  diesels(s,m,p,dt);
- m.bow=move(m.bow,clamp(ask.bow||0,-1,1),dt/.7);
+ m.bow=move(m.bow,m.key?.off?0:clamp(ask.bow||0,-1,1),dt/.7);
  m.lights=!!ask.lights;m.searchlight=!!ask.searchlight;m.horn=ask.horn?1:Math.max(0,m.horn-dt*3);
  m.notice=null;
  if(ask.ramp&&speed>RAMP.maxSpeed&&!m.moored){m.notice='ramp-speed';m.rampOrder=0;}

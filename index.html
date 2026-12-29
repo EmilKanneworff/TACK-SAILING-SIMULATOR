@@ -983,6 +983,7 @@ body:not(.craft-mode) .craft-help,.craft-mode #help .modal>:not(.close,.craft-he
 <script src="assets/wind-field.js"></script>
 <!-- TACK_ARCHIPELAGO_FIELDS -->
 <script src="assets/simulation/ferry.js"></script>
+<script src="assets/simulation/ignition.js"></script>
 <script src="assets/simulation/powerboat.js"></script>
 <script src="assets/simulation/jetski.js"></script>
 <script src="assets/simulation/windsurf-falls.js"></script>
@@ -1569,6 +1570,7 @@ if(typeof module!=='undefined'&&module.exports)module.exports=SailingMap;
 <script src="assets/engine-voice.js"></script>
 <script src="assets/propeller-audio.js"></script>
 <script src="assets/ferry-audio.js"></script>
+<script src="assets/engine-start-audio.js"></script>
 <script src="assets/gear-audio.js"></script>
 <script src="assets/hull-audio.js"></script>
 <script src="assets/sail-audio.js"></script>
@@ -5008,7 +5010,7 @@ class SailingScene {
     this.crewBow=bow;this.crewStep=dt;
     this.fittings.update(this,s);
     this.updateClothSea(s,env,dt);
-    if(this.isMotor){motorCraft(this.model).update(this,s,env);this.ashore?.(s);this.updateWaterMask(s,env);this.fittings.follow(this,s);return;}
+    if(this.isMotor){motorCraft(this.model).update(this,s,env);global.TackShake.rock(this,s);this.ashore?.(s);this.updateWaterMask(s,env);this.fittings.follow(this,s);return;}
     if(this.isCat||this.isFoiler||this.isYacht){
       if(this.isCat)this.updateCatBoat(s,env);
       else if(this.isFoiler)this.updateFoilerBoat(s,env,dt);
@@ -9228,7 +9230,7 @@ try{
       mode:[mode,paused?'pause':'',started?'':'startskærm',graphicsUnavailable?'uden grafikkort':'',launch?.on?'søsætning':''].filter(Boolean).join(', '),
       speed:+Math.hypot(s.vx,s.vy).toFixed(1),heel:+(+s.heel||0).toFixed(2),camera:cameraMode,debt:+acc.toFixed(2)};
   });
-  window.SAILING_GAME={get state(){return state;},standings:raceStandings,get env(){return env;},get course(){return course;},get scene(){return world;},get map(){return raceMap;},get previewMap(){return previewMap;},get startLocationMap(){return startLocationMap;},get track(){return track;},get networkView(){return {...networkView};},get simulationDebt(){return acc;},get performanceBudget(){return {fps,tier:effectiveQuality,cpuDetail,sharp:quality!=='auto'||autoLevel.sharp,load:autoLevel.load,gpuMs:world.gpuMs};},get steeringDiagnostics(){return {step:state.forces?.steering??null,network:lastNetworkCorrection};},get sheetDiagnostics(){return sheetDiagnostics();},get seaDiagnostics(){return seaDiagnostics();},measureSeaAtBoat(){return seaDiagnostics(true);},get paused(){return paused||modalPaused;},selfTests};
+  window.SAILING_GAME={get state(){return state;},standings:raceStandings,get env(){return env;},get course(){return course;},get scene(){return world;},get map(){return raceMap;},get previewMap(){return previewMap;},get startLocationMap(){return startLocationMap;},get track(){return track;},get networkView(){return {...networkView};},get simulationDebt(){return acc;},get performanceBudget(){return {fps,tier:effectiveQuality,cpuDetail,sharp:quality!=='auto'||autoLevel.sharp,load:autoLevel.load,gpuMs:world.gpuMs};},get steeringDiagnostics(){return {step:state.forces?.steering??null,network:lastNetworkCorrection};},get sheetDiagnostics(){return sheetDiagnostics();},get seaDiagnostics(){return seaDiagnostics();},measureSeaAtBoat(){return seaDiagnostics(true);},get paused(){return paused||modalPaused;},get audio(){return audio;},get helm(){return bridge?.now;},selfTests};
   gameRunning=true;requestAnimationFrame(frame);
 }catch(e){fatal(e);}
 })();

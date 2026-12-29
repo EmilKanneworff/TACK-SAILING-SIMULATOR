@@ -103,6 +103,8 @@ class SeaAudio{
   // Every second picture is enough for an engine: each value glides to the next.
   if(t-this.turned<.022)return;this.turned=t;
   const engines=this.engines,vand=this.wake,around=this.group.omgivelser;
+  // The starter and the last cough, on the timeline the shaking follows.
+  this.starter??=global.TackStartAudio?.create(c,engines);this.starter?.update(s,on);
   if(s.boatId==='ferry')this.ferry??=global.TackFerryAudio?.create(c,engines,{water:vand,around});
   this.ferry?.update(s,on,this.aboard,env.waveHeight);
   if(['rib','jetski','mahogni','gummi','minijet','speedboat'].includes(s.boatId))this.craft??=global.TackOutboardAudio?.create(c,engines,{water:vand,around});

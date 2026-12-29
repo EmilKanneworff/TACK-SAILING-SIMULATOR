@@ -69,7 +69,9 @@
         this.labour=(this.labour||0)+(change-(this.labour||0))*(1-Math.exp(-dt/.45));
         // Under load it comes in puffs, not as an even ribbon.
         const puff=1+this.labour*1.4*Math.sin(s.time*7.5)*Math.sin(s.time*3.1+1);
-        this.due.smoke+=dt*detail*(24+22*Math.abs(shaft)+34*this.labour*puff);
+        // None with the engines off, and a black cloud as they catch.
+        const lit=!m.diesels||m.diesels.some(d=>d.rpm>200)?1:0,caught=m.key?globalThis.TackIgnition.smoke('ferry',m.key,0):0;
+        this.due.smoke+=dt*detail*lit*(1+2*caught)*(24+22*Math.abs(shaft)+34*this.labour*puff);
         while(this.due.smoke>1){this.due.smoke--;
           const at=scene.P.bodyPoint(s,{x:-2.22,y:4.56,z:-1.42}),a=scene.P.axes(s.theta),k=this.labour;
           this.smoke.add({x:at.x,y:at.y,h:at.z,vx:s.vx-a.fx*(1.2+1.5*k)+(Math.random()-.5)*(.5+.9*k),vy:s.vy-a.fy*(1.2+1.5*k)+(Math.random()-.5)*(.5+.9*k),vh:(1.1+1.6*k)*(.85+.3*Math.random()),size:(.42+.3*k)*(.75+.6*Math.random()),life:2.8+2.4*k,strength:Math.min(1,(.5+.22*Math.abs(shaft)+.6*k)*(.7+.6*Math.random())),shade:mix(.10,.025,k)});

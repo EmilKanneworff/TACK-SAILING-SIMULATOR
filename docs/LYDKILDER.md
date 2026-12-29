@@ -145,3 +145,4 @@ Jeg har søgt på nettet efter en fri optagelse af foil, wire og bovpropel uden 
 - jetskiens skovl over strålen og Mahogniens knitren, når gassen slippes
 - små dieselmotorer i sejlbådene
 - propel, der slår i overfladen
+- starteren, tændingerne og det sidste host, når nøglen drejes (engine-start-audio.js, efter samme tidslinje som rystelsen)

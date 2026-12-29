@@ -164,7 +164,7 @@
       const down=c=>this.held.has(c)?1:0;
       return {throttle:Math.abs(o.throttle)<.03&&!push?0:o.throttle,// Named after the water it throws: E blows to starboard and the bow goes
         // to port.
-        bow:down('KeyQ')-down('KeyE'),ramp:o.ramp,moor:o.moor,lights:o.lights,searchlight:o.searchlight,horn:!!down('KeyT')};
+        bow:down('KeyQ')-down('KeyE'),ramp:o.ramp,moor:o.moor,lights:o.lights,searchlight:o.searchlight,horn:!!down('KeyT'),off:o.off};
     }
     // Orders the ship refuses go back, so the buttons show the truth.
     notices(state){
