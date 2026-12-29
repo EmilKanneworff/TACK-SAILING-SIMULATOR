@@ -78,6 +78,16 @@ function hull(scene,under){
  const rail=scene.mesh(new T.TubeGeometry(new T.CatmullRomCurve3(edge,true,'centripetal'),160,.018,6,true),skin,scene.hull);rail.castShadow=true;rail.name='optimist-gunwale';
  scene.deckMaterial=skin;
 }
+/* A child in a pram sits with the knees up and together and the feet in the
+ * middle, under the toe strap, not astride. Only the picture: the physics keeps
+ * its own joints, and hands stay on the tiller and the sheet. */
+function sit(person,body){
+ if(body.overboard)return body;
+ const side=Math.sign(body.side)||-1,size=person.build.size,{pelvis}=body;
+ const feet=body.feet.map((foot,i)=>({x:pelvis.x+(body.hips[i].x-pelvis.x)*.75,y:foot.y,z:Math.max(-.40,Math.min(.40,pelvis.z-side*.52*size))}));
+ const knees=body.hips.map((hip,i)=>global.SailingBoats.jointBetween(hip,feet[i],.42*size,.42*size,{x:0,y:1,z:-side*.3}));
+ return {...body,feet,knees};
+}
 function update(scene,s){
  const view=scene.sailView,m=scene.model;
  if(scene.sprit&&view?.net){
@@ -86,7 +96,11 @@ function update(scene,s){
   scene.rod(scene.sprit,heel,peak.clone().addScaledVector(peak.clone().sub(heel).normalize(),.05));
  }
  const sailor=scene.sailor,hip=scene.person?.belt?.position;
- if(sailor&&hip){sailor.scale.setScalar(CHILD);sailor.position.copy(hip).multiplyScalar(1-CHILD);}
+ const person=scene.person;
+ if(person){person.build??={size:1,head:1,wide:1,hips:1};person.sit=sit;}
+ // The usual sailor is drawn child-sized. A chosen figure has its own size.
+ const scale=person?.chosen?1:CHILD;
+ if(sailor&&hip){sailor.scale.setScalar(scale);sailor.position.copy(hip).multiplyScalar(1-scale);}
 }
-global.TackOptimist={fittings,update,hull,CHILD};
+global.TackOptimist={fittings,update,hull,sit,CHILD};
 })(globalThis);
