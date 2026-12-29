@@ -149,8 +149,11 @@
       // Bursts come and go on each side on their own.
       const beat=Math.max(0,Math.sin(s.time*(6.1+side*.9))+.7*Math.sin(s.time*(14.3-side*1.7)+2));
       const at=m.length*(.08-.45*Math.random()),out=1+1.7*Math.random();
-      f.stream('fly'+side,fly*(60+420*beat*beat),{x:at,y:.10,z:side*(half+.02)},
-        {port:-side*out,up:.5+1.5*Math.random(),aft:.4,spread:1.5,carry:.45,life:.75,size:.032,grow:.03,alpha:.85,spray:true});
+      const from={x:at,y:.10,z:side*(half+.02)},way={port:-side*out,up:.5+1.5*Math.random(),aft:.4,carry:.45};
+      f.stream('fly'+side,fly*(20+150*beat*beat),from,{...way,spread:1.5,life:.6,size:.024,grow:.02,alpha:.8,spray:true});
+      // Most of it tears into round drops of every size, which fall back.
+      for(const [part,size] of [['drop',.022],['bead',.045]])
+        f.stream(part+side,fly*(45+230*beat*beat)*(part==='drop'?1:.45),from,{...way,spread:2.2,life:.7,size,grow:.01,alpha:.95});
     }
   }
   function outboard(scene,s,dt,env,engines,leg){
