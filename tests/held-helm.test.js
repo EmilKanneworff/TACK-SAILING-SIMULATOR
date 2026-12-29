@@ -114,3 +114,25 @@ test('every wheel turns the way the bow goes, and the ferry wheel leads her rudd
   for(const boat of ['yacht','ac75','ferry']){expect(result[boat][0],boat).toBeGreaterThan(.03);expect(result[boat][1],boat).toBeLessThan(-.03);}
   expect(Math.abs(result.rest)).toBeLessThan(.01);expect(result.lead).toBeGreaterThan(.5);
 });
+
+// Two short taps in a tack leave about 4 degrees of rudder, and she hangs in the
+// wind. The coach says what is missing while she still has way on.
+test('the cruiser asks for more rudder when a tack is begun with two taps',async({page})=>{
+  await page.clock.install();
+  await page.goto(game);
+  await page.selectOption('#introDifficulty','hard');
+  await page.evaluate(()=>{const b=document.getElementById('introBoat');b.value='yacht';b.dispatchEvent(new Event('change',{bubbles:true}));document.getElementById('startButton').click();});
+  await page.clock.pauseAt(await page.evaluate(()=>Date.now()+500));
+  await page.evaluate(()=>{
+    const P=SailPhysics,{env,state}=SAILING_GAME;
+    Object.assign(env,{speed:8,direction:0,waveHeight:0,chop:0,gusts:0,shelter:false});
+    const theta=135*P.DEG;
+    Object.assign(state,P.createState({boatId:'yacht',x:0,y:-5000,theta,vx:3.6*Math.cos(theta),vy:3.6*Math.sin(theta),sheet:.85},env));
+    SailingWeather.initialize(state,env);
+    document.getElementById('sea').focus({preventScroll:true});
+  });
+  await page.clock.runFor(1000);
+  for(let i=0;i<2;i++){await page.keyboard.down('ArrowRight');await page.clock.runFor(250);await page.keyboard.up('ArrowRight');await page.clock.runFor(750);}
+  await expect(async()=>{await page.clock.runFor(500);expect(await page.locator('#coachText').textContent()).toBe('Mere ror til vendingen');}).toPass({timeout:120000,intervals:[10]});
+  await expect(page.locator('#coachSub')).toContainText('→');
+});
