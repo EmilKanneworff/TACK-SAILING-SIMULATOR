@@ -4,7 +4,8 @@
   'use strict';
   const $ = id=>document.getElementById(id);
   const assets=new URL('.',document.currentScript.src);
-  const protocol=globalThis.TackLiveProtocol, reconnectMs=30000, sessionKey='tack.live.session', nameKey='tack.lobby.name';
+  const protocol=globalThis.TackLiveProtocol, reconnectMs=30000, sessionKey='tack.live.session', nameKey='tack.lobby.name', figureKey='tack.lobby.figure';
+  let figure={who:'mand',tint:0};
   const phases={lobby:'Venter på start',free:'Fri sejlads',countdown:'Nedtælling',race:'Kapsejlads',results:'Resultater'};
   let ws,room,adapter,fleet,pending,retryTimer,openTimer,reconnectDeadline=0,attempt=0;
   let worker,workerRun,settingsDraft;
@@ -47,6 +48,32 @@
     $('lobbyReturn').hidden=!room.host||room.phase==='lobby';
     $('lobbyInvite').hidden=location.protocol==='file:';
   }
+  // The figure and the colour are chosen before the game and sent with the hello.
+  function figures(){
+    const View=globalThis.TackCharacterView,LOOKS=globalThis.TackGuestsView.LOOKS;
+    try{const kept=JSON.parse(localStorage.getItem(figureKey));if(View.look(kept))figure={who:kept.who,tint:kept.tint};}catch{}
+    const button=(label,pick,on)=>{
+      const b=document.createElement('button');b.type='button';b.setAttribute('aria-label',label);b.onclick=()=>{
+        Object.assign(figure,pick);
+        try{localStorage.setItem(figureKey,JSON.stringify(figure));}catch{}
+        draw();
+      };
+      b.setAttribute('aria-pressed',String(on));return b;
+    };
+    const names={mand:'Mand',dame:'Dame',pige:'Pige',dreng:'Dreng'};
+    function draw(){
+      const focus=document.activeElement?.getAttribute('aria-label');
+      $('lobbyPeople').replaceChildren(...View.PEOPLE.filter(who=>LOOKS[who]).map(who=>{
+        const b=button(names[who],{who},figure.who===who);
+        b.innerHTML=View.icon(who,figure.tint)+'<span>'+names[who]+'</span>';return b;
+      }));
+      $('lobbyColours').replaceChildren(...View.COLOURS.map(({name,hex},tint)=>{
+        const b=button(name,{tint},figure.tint===tint);b.style.background=hex;return b;
+      }));
+      if(focus)$('lobbyConnect').querySelector('[aria-label="'+focus+'"]')?.focus();
+    }
+    draw();
+  }
   function roster(info){
     room.phase=info.phase;
     room.host=info.hostId===room.id;
@@ -62,7 +89,10 @@
       const li=document.createElement('li');
       const flag=p.host?' · Vært':'';
       const status=p.connected?(p.ready?' · Klar':' · Forbundet'):' · Afbrudt';
-      const dot=document.createElement('i');dot.style.background=p.color;
+      const View=globalThis.TackCharacterView;
+      let dot;
+      if(View.look(p)){dot=document.createElement('span');dot.innerHTML=View.icon(p.who,p.tint);}
+      else{dot=document.createElement('i');dot.style.background=p.color;}
       li.append(dot,p.name+' · '+SailingBoats.get(p.boat).name+flag+status);
       return li;
     }));
@@ -215,7 +245,7 @@
     try{localStorage.setItem(nameKey,typed);}catch{}
     if(type==='join'&&!/^\d{6}$/.test(code)){message('Koden skal have seks cifre.');$('lobbyCodeInput').focus();return;}
     setPending(type);message(type==='create'?'Opretter spil…':'Tilslutter…');
-    openSocket({type,name,code,boat:adapter.getBoat(),...(type==='create'?{env:adapter.sharedWeather()}: {})});
+    openSocket({type,name,code,boat:adapter.getBoat(),...figure,...(type==='create'?{env:adapter.sharedWeather()}: {})});
   }
   async function copy(text,confirmation){
     try{await navigator.clipboard.writeText(text);message(confirmation);}
@@ -227,6 +257,7 @@
   }
   function init(options){
     adapter=options;fleet=new globalThis.FriVindFleet(adapter,send);
+    figures();
     for(const id of ['lobbyButton','introLobby'])$(id).onclick=event=>adapter.openPanel('lobbyPanel',event.currentTarget);
     $('lobbyClose').onclick=()=>adapter.closePanel('lobbyPanel');
     $('lobbyCreate').onclick=()=>connect('create');

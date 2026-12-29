@@ -180,5 +180,5 @@ function panel(root,boat,name,changed){
     }
   }
 }
-global.TackGuestsView={update,keyFor,seatsFor,set,panel,build,click};
+global.TackGuestsView={LOOKS,update,keyFor,seatsFor,set,panel,build,click};
 })(globalThis);
