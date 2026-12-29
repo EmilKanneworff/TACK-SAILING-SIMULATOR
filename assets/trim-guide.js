@@ -7,25 +7,49 @@
   const STEPS=16,GOOD=.90,ROOM=.05,clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
   // Side force costs leeway and heel, so it counts a little against the drive.
   const COST=.10;
-  function tryTrim(P,s,env,c,line,trim,slack){
+  function tryTrim(P,s,env,c,line,trim,slack,hold){
     const sheet=P.sheetFromTrim(trim,c);
     if(line==='jib')s.cruiserRig={...s.cruiserRig,jibSheet:sheet};
     else{
       s.sheet=sheet;const awa=s.wind?.awa||0;
       s.boom=-(Math.sign(awa)||1)*Math.min(P.boomLimit(sheet,c)+slack,Math.abs(awa));
     }
-    const sail=P.aero(s,env);return sail.drive-COST*Math.abs(sail.sideForce);
+    const sail=P.aero(s,env),pull=sail.drive-COST*Math.abs(sail.sideForce);
+    // A sail that heels her more than the crew can hold down only lays her over,
+    // and is worth less the further past it goes.
+    const over=hold.lever*Math.abs(sail.rollMoment)/hold.most;
+    return over>1&&pull>0?pull/(over*over):pull;
+  }
+  // The most heel the crew can hold, in newton metres: the boat's own righting with
+  // every hand as far out as it goes, at the heel she still sails well at (degrees).
+  // Asking the hull for it takes longer than a picture may, so it is written here,
+  // and the test holds it to what `holdable` finds. A boat not named is never held back.
+  const HELD={'29er':[10,2043],skiff:[10,4025],laser:[10,665],optimist:[10,344],dinghy:[20,16792],yacht:[34,59576]};
+  function holdable(P,id,heel){
+    const env={...P.DEFAULT_ENV,boatId:id,waveHeight:0,chop:0,speed:0,gusts:0};
+    const s=P.createState({boatId:id,crewPose:3,crewPoseBlend:3,crewSide:-1,crewSideBlend:-1,heel:heel*P.DEG},env);
+    s.heave=P.equilibriumHeave(s,env);return Math.abs(P.hydrostatics(s,env,false).roll);
+  }
+  // The board and the rudder lean her over with the sail, as the boat feels it now.
+  function leverOf(state){
+    const f=state.forces,sail=f?.rollSail,foils=f?.rollHydro;
+    return Number.isFinite(sail)&&Number.isFinite(foils)&&Math.abs(sail)>1?clamp((sail+foils)/sail,1,2):1;
   }
   // A loaded sheet gives, and the boom stands a few degrees further out than the
   // sheet alone would have it.
   const slackOf=(P,s,c)=>clamp(Math.abs(s.boom||0)-P.boomLimit(s.sheet,c),0,.16);
   // One picture of the boat for the whole row, and at rest: a roll or a
   // swinging boom would otherwise count as wind.
-  const atRest=s=>({...s,rig:{...s.rig},omega:0,heelRate:0,pitchRate:0,heaveVelocity:0,boomRate:0});
+  // A boat the crew could hold is seen at the heel they would hold her at, for a boat
+  // laid flat on the water feels little wind and would always ask for more sheet.
+  const atRest=(P,s,c)=>{
+    const most=HELD[s.boatId]?HELD[s.boatId][0]*P.DEG:Infinity;
+    return {...s,rig:{...s.rig},omega:0,heelRate:0,pitchRate:0,heaveVelocity:0,boomRate:0,heel:clamp(s.heel||0,-most,most)};
+  };
   // The whole row at once. Returns the good range and the best trim, 0 to 1.
   function look(P,state,env,line){
-    const c=P.configFor(state),s=atRest(state),slack=slackOf(P,state,c),row=[];
-    for(let i=0;i<=STEPS;i++)row.push(tryTrim(P,s,env,c,line,i/STEPS,slack));
+    const c=P.configFor(state),s=atRest(P,state,c),slack=slackOf(P,state,c),row=[],hold={most:HELD[state.boatId]?.[1]??Infinity,lever:leverOf(state)};
+    for(let i=0;i<=STEPS;i++)row.push(tryTrim(P,s,env,c,line,i/STEPS,slack,hold));
     return {...pick(row),row};
   }
   function pick(row){
@@ -39,7 +63,7 @@
   // The same row, two trims at a time, so that a weak computer never waits.
   class Guide{
     constructor(P){this.P=P;this.clear();}
-    clear(){this.slack=.07;this.i=0;this.row=[];this.full=null;this.key='';this.range=null;}
+    clear(){this.slack=.07;this.lever=1.3;this.i=0;this.row=[];this.full=null;this.key='';this.range=null;}
     // A big light sail has its best sheet from the crew already.
     step(state,env,line,sail,dt){
       const key=state.boatId+line+(Math.sign(state.wind?.awa||0));
@@ -57,8 +81,10 @@
           if(this.rest=!this.rest)return this.range;
           if(this.i%4===0)for(const k of ['from','to','best'])this.range[k]+=(this.goal[k]-this.range[k])*.6;
         }
-        const s=this.i?this.still:this.still=atRest(state),most=dear?1:2;
-        for(let n=0;n<most&&this.i<=STEPS;n++,this.i++)this.row.push(tryTrim(P,s,env,c,line,this.i/STEPS,this.slack));
+        // The lever is taken slowly too, for it swings with every roll.
+        this.lever+=(leverOf(state)-this.lever)*.02;
+        const s=this.i?this.still:this.still=atRest(P,state,c),most=dear?1:2,hold={most:HELD[state.boatId]?.[1]??Infinity,lever:this.lever};
+        for(let n=0;n<most&&this.i<=STEPS;n++,this.i++)this.row.push(tryTrim(P,s,env,c,line,this.i/STEPS,this.slack,hold));
         if(this.i<=STEPS)return this.range;
         next=pick(this.row);this.i=0;this.full=this.row;this.row=[];
         if(dear&&next.drive>0){this.goal=next;return this.range||={...next};}
@@ -82,6 +108,6 @@
       return this.said=trim<r.from-slack?1:trim>r.to+slack?-1:0;
     }
   }
-  global.TackTrimGuide={look,Guide};
-  if(typeof module!=='undefined')module.exports={look,Guide};
+  global.TackTrimGuide={look,Guide,HELD,holdable};
+  if(typeof module!=='undefined')module.exports={look,Guide,HELD,holdable};
 })(globalThis);
