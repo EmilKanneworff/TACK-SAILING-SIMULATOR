@@ -17,9 +17,14 @@ function fit(person,body){
   const {size,wide,hips}=person.build,{pelvis}=body,chest=between(pelvis,body.chest,size);
   const shoulders=body.shoulders.map(p=>between(chest,moved(p,body.chest,chest),size*wide));
   const hip=body.hips.map(p=>between(pelvis,p,size*hips));
-  return {...body,chest,head:between(chest,moved(body.head,body.chest,chest),size),shoulders,hips:hip,
+  // Shorter and narrower legs stand closer. A rider astride keeps his, or they
+  // would go into the seat.
+  const stance=person.astride?1:size*Math.min(1,hips);
+  const close=p=>({x:pelvis.x+(p.x-pelvis.x)*stance,y:p.y,z:pelvis.z+(p.z-pelvis.z)*stance});
+  const fitted={...body,chest,head:between(chest,moved(body.head,body.chest,chest),size),shoulders,hips:hip,
     elbows:body.elbows.map((p,i)=>between(p,moved(p,body.shoulders[i],shoulders[i]),.6)),
-    knees:body.knees.map((p,i)=>between(p,moved(p,body.hips[i],hip[i]),.5))};
+    knees:body.knees.map(close),feet:body.feet.map(close)};
+  return person.sit?person.sit(person,fitted):fitted;
 }
 // Thinner arms and legs, the legs in the figure's trousers and the arms in the
 // chosen colour. The mesh is the sailor's own copy.
@@ -40,6 +45,7 @@ function dress(scene,person,who,tint){
   const paint=(more={})=>new T.MeshStandardMaterial({color:top,roughness:.88,envMapIntensity:.2,...more});
   const size=L.size,head=size*L.head;
   person.build={size,head,wide:L.shoulder/.20,hips:L.hip/.145};
+  person.chosen=true;person.astride=scene.boatId==='jetski';
   // The vest or jersey, whatever this boat had dressed him in.
   if(person.torso.isMesh){
     const colours=person.torso.geometry.attributes.color;

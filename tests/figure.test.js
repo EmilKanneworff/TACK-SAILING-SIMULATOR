@@ -22,13 +22,24 @@ test('the room passes on a known figure, and seats a sailor without one as befor
   assert.deepEqual(players.map(p=>[p.name,View.look(p)]),[['new','pige:3'],['old',null],['odd',null]]);
 });
 
-test('a smaller figure keeps hands, feet and seat where the boat put them',()=>{
+test('a smaller figure keeps hands and seat, and stands with its feet closer',()=>{
   const at=(x,y,z)=>({x,y,z}),pair=(y,z)=>[at(0,y,-z),at(0,y,z)];
   const body={pelvis:at(0,.5,0),chest:at(0,1,0),head:at(0,1.3,0),shoulders:pair(1,.2),hips:pair(.5,.15),elbows:pair(.8,.25),knees:pair(.5,.15),hands:pair(.7,.1),feet:pair(0,.1),side:1};
   const small=View.fit({build:{size:.66,head:.84,wide:.82,hips:1}},body);
   assert.equal(small.hands,body.hands);
-  assert.equal(small.feet,body.feet);
+  assert.ok(small.feet.every((foot,i)=>foot.y===body.feet[i].y&&Math.abs(foot.z)<Math.abs(body.feet[i].z)));
   assert.equal(small.pelvis,body.pelvis);
   assert.ok(Math.abs(small.chest.y-.83)<1e-9);
   assert.ok(small.head.y<body.head.y&&small.shoulders[1].z<body.shoulders[1].z);
+});
+
+test('in the Optimist the knees are up and the feet no wider apart than the hips',()=>{
+  if(!globalThis.SailingBoats)require('../assets/simulation/boats')(globalThis);
+  require('../assets/optimist-model');
+  const at=(x,y,z)=>({x,y,z}),body={side:-1,pelvis:at(-.3,.35,-.5),hips:[at(-.12,.35,-.5),at(-.48,.35,-.5)],
+    knees:[at(.1,.4,-.2),at(-.7,.4,-.2)],feet:[at(-.03,.09,-.05),at(-.57,.09,-.05)]};
+  const sat=globalThis.TackOptimist.sit({build:{size:1}},body);
+  assert.ok(Math.abs(sat.feet[0].x-sat.feet[1].x)<=Math.abs(body.hips[0].x-body.hips[1].x));
+  assert.ok(sat.knees.every(knee=>knee.y>body.pelvis.y));
+  assert.equal(sat.hips,body.hips);
 });
