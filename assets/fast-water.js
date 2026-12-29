@@ -134,6 +134,12 @@
         for(const [rise,aside,share] of [[r0+r1*V,0,.6],[s0+s1*V,.9,.25],[s0+s1*V,-.9,.25]])
           scene.shedDrops(s,{x:at.x,y:at.y,h:h+.05,vx:a.fx*V*.10+a.rx*aside*(1+.04*V),vy:a.fy*V*.10+a.ry*aside*(1+.04*V),vh:rise,ax:wind.vx*.12,ay:wind.vy*.12,strength:Math.min(1,power*1.15),drops:true},(low?90:this.look.cloud)*many*cloud*share*elapsed,.6,elapsed);
       }
+      // The rooster tail: dense water from the surface to the top, in soft puffs
+      // under loose drops. It pulses as the blades come round.
+      if(own)for(const [i,e] of list.entries()){const q=this.tail(s,V,i);if(!q||q.strength<.04)continue;
+        const at=scene.P.bodyPoint(s,{x:e.x-.35,y:0,z:e.z}),h=scene.P.waveHeightAt(at.x,at.y,s.time,env),jag=1+.11*Math.sin(s.time*23+i*2)+.08*Math.sin(s.time*41+i*5);
+        for(const [share,drops] of [[.4,false],[.6,false],[.8,false],[1,false],[1.08,true]]){const aside=(this.random()-.5)*(.4+1.4*q.up);
+          scene.shedDrops(s,{x:at.x,y:at.y,h:h+.05,vx:s.vx*.5+a.rx*aside,vy:s.vy*.5+a.ry*aside,vh:q.vh*share*jag,ax:wind.vx*.12,ay:wind.vy*.12,strength:clamp(q.strength,0,1),heft:.9,drops,fall:12,life:1.7},(low?30:110)*(drops?2:1)*many*q.strength*elapsed,.5,elapsed);}}
       // In a turn a wall of white water leaves her outer quarter.
       const pull=this.pull(s),hard=smooth(.15,.6,Math.abs(pull))*smooth(2.5,6,V)*wet;
       if(hard>.03){const side=-Math.sign(pull);
@@ -143,6 +149,17 @@
         const at=scene.P.bodyPoint(s,{x:stern+.1,y:0,z:side*half*.70}),h=scene.P.waveHeightAt(at.x,at.y,s.time,env);
         scene.shedDrops(s,{x:at.x,y:at.y,h,vx:a.fx*V*.12+a.rx*side*1.2,vy:a.fy*V*.12+a.ry*side*1.2,vh:.9+this.look.kick*V,ax:wind.vx*.12,ay:wind.vy*.12,strength:.7*fast,drops:true},(low?20:this.look.quarter)*many*fast*(.3+smooth(13,26,V))*elapsed,.7,elapsed);
       }
+    }
+    // The rooster tail. Trimmed out, the propeller runs near the surface and
+    // points its wash up astern, so the water it takes rises behind her; trimmed
+    // in, it stays flat and low. A propeller on shafts cannot be trimmed, and
+    // one that is out of the water, or slow, throws nothing.
+    tail(s,V,i){
+      const c=this.scene.model,t=c.propulsion.trim,e=s.motor?.engines?.[i];
+      if(c.shafts||c.sailboard||!e||!(t?.out>1)||(e.gear||0)<=0)return null;
+      const up=smooth(1,t.out,(s.motor.trim||0)*180/Math.PI),power=smooth(1800,4200,Math.abs(e.rpm||0))*smooth(.05,.45,e.under??e.wet??1)*smooth(6,15,V);
+      // Metres a second upwards: 7 carries the top of the tail some 2 m high.
+      return {up,power,vh:.5+.04*V+7*up*smooth(6,16,V),strength:power*(.25+.75*up)};
     }
     // Metres the sheet has run out from her side.
     reach(q){return .3+Math.min(1,1.6*Math.abs(q.pull))*(2.2+.11*q.V)*2.4*this.look.sheet*(1-Math.exp(-(q.age+.12)/.8));}
