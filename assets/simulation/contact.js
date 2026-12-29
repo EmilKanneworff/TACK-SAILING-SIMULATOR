@@ -136,7 +136,7 @@ function build(){
    const half=!whole?.19:color==='leading'?.175:.35;post('beacon','beacon','steel',x,y,half*1.12,-20,whole?Math.max(1.2,height-1):Math.min(height,5.6));
   }
   // The small harbours have a low wall along the shore in the middle of them.
-  const range={'lyo-havn':15,'avernako-havn':24,'korshavn-bro':10,'fjellebroen-havn':20}[port.id];
+  const range={'lyo-havn':15,'korshavn-bro':10,'fjellebroen-havn':20}[port.id];
   if(range)for(const {points} of W.ISLANDS)for(let i=1;i<points.length;i++){
    const a=points[i-1],b=points[i],len=Math.hypot(b.x-a.x,b.y-a.y);
    if(len>=1&&len<=range&&[a,b].every(q=>Math.hypot(port.x-q.x,port.y-q.y)<=range)){
@@ -215,7 +215,7 @@ function stones(){
  // A land cut in two by a canal keeps the stones of its whole outline.
  for(const [index,island] of W.ISLANDS.entries())if(island.id!=='faaborg-havnekvarter')for(let i=0;i<130;i++){
   if(hash(i*13+index*193)>.30||Math.sin(i*.16+index)<.12)continue;
-  const p=W.shorePoint(island.whole||island,i/130*2*PI,-.45-hash(i*19)*4.8),h=W.heightAt(p.x,p.y);
+  const p=W.shorePoint(island.stones||island.whole||island,i/130*2*PI,-.45-hash(i*19)*4.8),h=W.heightAt(p.x,p.y);
   if(h>.13&&h<2&&!ports.some(q=>(p.x-q.x)**2+(p.y-q.y)**2<q.radius**2))add(coast,p.x,p.y,h,.28+hash(i*59+index)*1.28,i*23+index);
  }
  for(const port of root.SeaChart.ports)for(const [x,y,u,v] of ROCKS[port.id]||[]){

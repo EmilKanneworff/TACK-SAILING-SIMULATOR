@@ -37,7 +37,7 @@ async function chooseSail(page, type) {
 // One press sets the sail or takes it down, and the menu is put away again.
 async function pressSail(page, type) {
   await openSails(page);
-  if (type === 'main') await page.keyboard.press('Digit5');
+  if (type === 'main') await page.keyboard.press('Digit4');
   else await sailDial(page, type).click();
   await closeSails(page);
 }
@@ -52,7 +52,11 @@ async function openDial(page, name) {
 // Mere, the way a player does it.
 async function chooseReef(page, level, field = 'reefSetting') {
   await openSails(page);
-  if (field === 'reefSetting') await page.keyboard.press('Digit'+(level + 1));
+  if (field === 'reefSetting') {
+    // Reb is one of 4, 5 and 6, and each press takes the next reef.
+    const key = await page.evaluate(() => TackDialMenu.state().keys.find(k => k[1] === 'Reb' || k[1] === 'Kraft')[0]);
+    for (let i = 0; i < 3 && await page.evaluate(() => +document.getElementById('reefSetting').value) !== level; i++) await page.keyboard.press('Digit'+key);
+  }
   else {
     await page.locator('#gearDials [data-dial=more]').click();
     await page.locator('.part-card [data-act="'+field+'-'+level+'"]').click();

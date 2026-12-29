@@ -35,9 +35,9 @@ test('F leans them forward, and a click moves a guest while a drag only looks', 
   await page.evaluate(() => { const s = SAILING_GAME.state; s.x = 0; s.y = -13000; });
   await page.waitForFunction(() => SAILING_GAME.scene.hull.userData.guests?.mesh);
   await expect(page.locator('#gearDials [data-dial=lean]')).toBeVisible();
-  await page.keyboard.press('KeyF');
+  await page.locator('#gearDials [data-dial=lean]').click();
   await page.waitForFunction(() => SAILING_GAME.state.motor?.lean > .95);
-  await page.keyboard.press('KeyF');
+  await page.locator('#gearDials [data-dial=lean]').click();
   await page.waitForFunction(() => SAILING_GAME.state.motor?.lean < .05);
   // Seen from above and to the side, with nothing in front of the boat.
   await page.evaluate(() => {

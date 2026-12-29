@@ -232,7 +232,7 @@
       if(b&&b.distance<130){
         if(speed>4.5)return ['For høj fart i havnen','Tag gassen af nu. Færgen løber langt.',true];
         if(b.off>F.BERTH.angle)return ['Læg til med agterenden','Drej stævnen fra kajen med Q og E',false];
-        if(F.canMoor(state,b))return ['Klar til at fortøje','Tryk M',false];
+        if(F.canMoor(state,b))return ['Klar til at fortøje','Tryk F, og vælg Trosser',false];
         return ['Bak ind til kajen','Lidt bak ad gangen · hold agterenden lige med Q og E',false];
       }
       if(m.throttle&&m.throttle*m.shaft<0)return ['Gearet skifter','Skruen skal stoppe, før den går den anden vej',false];

@@ -95,6 +95,8 @@ const shown = page => page.evaluate(([groups, own]) => {
   return [...new Set(found)].sort(); // The board is in the trim menu and has its own dial.
 }, [GROUPS, OWN]);
 
+// M opens the engine's group, and 4 starts or stops her.
+const engine = async page => { for (const key of ['KeyM', 'Digit4', 'Escape']) await page.keyboard.press(key); };
 test('each boat shows its own gear and nothing else', async ({ page }) => {
   test.setTimeout(120000);
   await sail(page, 'laser');
@@ -137,19 +139,20 @@ test('keys give the same orders as the buttons', async ({ page }) => {
   await expect(page.locator('#gearFold')).toHaveAttribute('aria-label', 'Reb'); await expect(page.locator('body')).not.toHaveClass(/sail-menu-open/);
   await page.locator('#gear-furl').fill('50'); expect((await orders(page)).furl).toBeCloseTo(.5);
   await page.evaluate(() => TackGear.order('furl', null)); await page.keyboard.press('Escape');
-  for (const [key, open] of [['KeyG', '.menu-ring'], ['KeyH', '#gearFold[aria-label=Havn]']]) {
+  for (const [key, open] of [['KeyG', '.menu-ring'], ['KeyH', '.key-line']]) {
     expect(await press(key)).toEqual({}); await expect(page.locator(open)).toBeVisible();
-    await press(key); await expect(page.locator(open)).toBeHidden();
+    await press('Escape'); expect(await page.evaluate(() => TackDialMenu.state() || TackKeyGroups.now.current())).toBeNull();
   }
   expect((await press('KeyK')).vang).toBeDefined();
   expect((await press('KeyT')).traveller).toBeDefined();
-  expect((await press('Digit6')).fenders).toBe(true);
+  // Fenders are on the harbour's second page.
+  await press('KeyH'); await press('KeyH'); expect((await press('Digit4')).fenders).toBe(true); await press('Escape');
   expect((await press('KeyP')).pilot).toMatchObject({ mode: 'course' });
   expect((await press('Period')).engine).toBeGreaterThan(0);
   // The Laser has no pilot, engine or fenders to answer the same keys.
   await change(page, 'laser'); await openWater(page);
   for (const key of ['KeyP', 'Period', 'Digit6', 'KeyF', 'Escape', 'KeyO']) expect(await press(key), key).toEqual({});
-  expect((await press('KeyJ')).board).toBe(.5);
+  await press('KeyJ'); expect((await press('Digit4')).board).toBe(.5); await press('Escape');
   expect((await press('KeyU')).rudderUp).toBe(true);
 });
 
@@ -161,18 +164,21 @@ for (const boat of ['yacht', 'dinghy']) test('under engine the ' + boat + ' has 
   await expect(dial('harbour')).toBeVisible(); await expect(dial('fenders')).toHaveCount(0);
   await page.keyboard.down('KeyE'); await page.clock.runFor(200); await page.keyboard.up('KeyE');
   expect((await orders(page)).bow).toBeUndefined();
-  await page.keyboard.press('KeyM'); await page.clock.runFor(4000);
+  await engine(page); await page.clock.runFor(4000);
   await expect(dial('harbour')).toHaveCount(0);
-  for (const [id, key] of Object.entries({ fenders: '6', berth: '4', anchor: 'Y', bowPort: 'Q', bowStarboard: 'E' })) {
+  for (const [id, key] of Object.entries({ anchor: 'Y', bowPort: 'Q', bowStarboard: 'E' })) {
     await expect(dial(id)).toBeVisible(); await expect(dial(id)).toHaveAttribute('aria-keyshortcuts', key);
   }
-  // Fenders by the dial, and back by the key.
+  await expect(dial('fenders')).toBeVisible(); await expect(dial('berth')).toBeVisible();
+  // Fenders by the dial, and back through H.
   await dial('fenders').click(); await page.clock.runFor(200);
   expect((await orders(page)).fenders).toBe(true); await expect(dial('fenders')).toHaveAttribute('aria-pressed', 'true');
-  await page.keyboard.press('Digit6'); await page.clock.runFor(200); expect((await orders(page)).fenders).toBeUndefined();
-  // H still folds the whole group out.
-  await page.keyboard.press('KeyH'); await expect(page.locator('#gearFold')).toHaveAttribute('aria-label', 'Havn'); await page.keyboard.press('KeyH');
-  await expect(page.locator('#gearFold')).toBeHidden();
+  // Which of H's pages the fenders stand on is the boat's own matter.
+  await page.keyboard.press('KeyH');
+  let slot;
+  for (let i = 0; i < 3 && !(slot = await page.evaluate(() => TackKeyGroups.now.current().keys.find(k => k[1] === 'Fendere')?.[0])); i++) await page.keyboard.press('KeyH');
+  await page.keyboard.press('Digit' + slot); await page.keyboard.press('Escape');
+  await page.clock.runFor(200); expect((await orders(page)).fenders).toBeUndefined();
   // Q pushes water to port, as on the ferry, so her bow goes to starboard for as long as it is held.
   const from = await heading();
   await page.keyboard.down('KeyQ'); await page.clock.runFor(3000);
@@ -186,7 +192,7 @@ for (const boat of ['yacht', 'dinghy']) test('under engine the ' + boat + ' has 
   expect((await orders(page)).bow).toBe(-1); await page.mouse.up(); await page.clock.runFor(200);
   expect((await orders(page)).bow).toBeUndefined();
   // With the sails up again the crew has the keys.
-  await page.keyboard.down('KeyQ'); await page.keyboard.press('KeyM'); await page.clock.runFor(200);
+  await page.keyboard.down('KeyQ'); await engine(page); await page.clock.runFor(200);
   expect(await orders(page)).toEqual({}); await page.keyboard.up('KeyQ');
 });
 
@@ -196,7 +202,7 @@ for (const boat of ['yacht', 'dinghy']) test('M starts the ' + boat + ' engine w
   const now = () => page.evaluate(() => { const s = SAILING_GAME.state; return { engine: TackGear.command.engine, main: s.sailSet?.main ?? 1, jib: s.sailSet?.jib ?? 1, reef: Math.round(s.cruiserRig?.reefTarget ?? +document.getElementById('reefSetting').value) }; });
   await chooseReef(page, 1); await page.clock.runFor(2500);
   await expect(field).toHaveAccessibleName('Motor: Slukket'); await expect(lever).toBeHidden();
-  await page.keyboard.press('KeyM'); await page.clock.runFor(1000);
+  await engine(page); await page.clock.runFor(1000);
   await expect(lever).toBeVisible(); await expect(page.locator('#sheetControl')).toBeHidden(); await expect(field).toBeHidden();
   // The jib goes first, then the main, and the engine idles in neutral.
   let s = await now(); expect(s.engine).toBe(0); expect(s.main).toBeGreaterThan(s.jib);
@@ -205,7 +211,7 @@ for (const boat of ['yacht', 'dinghy']) test('M starts the ' + boat + ' engine w
   await page.keyboard.down('ArrowUp'); await page.clock.runFor(700); await page.keyboard.up('ArrowUp'); await page.clock.runFor(100);
   expect((await now()).engine).toBeGreaterThan(.4); await expect(page.locator('#engineOrder')).toContainText('Frem');
   await page.keyboard.press('Space'); await page.clock.runFor(100); expect((await now()).engine).toBe(0);
-  await page.keyboard.press('KeyM'); await page.clock.runFor(8000);
+  await engine(page); await page.clock.runFor(8000);
   s = await now(); expect(s).toEqual({ engine: undefined, main: 1, jib: 1, reef: 1 });
   await expect(lever).toBeHidden(); await expect(page.locator('#sheetControl')).toBeVisible();
 });
@@ -216,7 +222,7 @@ test('a boat without an engine says so', async ({ page }) => {
 });
 
 test('the engine lever on the yacht is the lever on the ferry', async ({ page }) => {
-  await sail(page, 'yacht'); await page.keyboard.press('KeyM'); await page.clock.runFor(500);
+  await sail(page, 'yacht'); await engine(page); await page.clock.runFor(500);
   const shape = id => page.locator(id + ' .bridge-lever').evaluate(e => [...e.querySelectorAll('*')].map(n => n.tagName + '.' + n.className).join(' '));
   const box = async id => { const b = await page.locator(id).boundingBox(); return [b.x, b.width].map(Math.round); };
   const own = await shape('#engineLever'), place = await box('#engineLever');
@@ -472,6 +478,10 @@ test('the dock goes narrow, then away, then comes back, and she still answers he
   }
   await page.keyboard.press('ArrowRight', { delay: 300 });
   expect(await page.evaluate(() => Math.abs(SAILING_GAME.state.helmTarget ?? SAILING_GAME.state.rudder))).toBeGreaterThan(0);
+  // Esc shuts the menu and the dock is away again. 7 is then the dock's own key:
+  // inside a menu only 4, 5 and 6 pick.
+  await page.keyboard.press('Escape');
+  await expect(dock).toBeHidden(); await expect(tab).toHaveAttribute('aria-expanded', 'false');
   await page.keyboard.press('Digit7');
   await expect(dock).toBeVisible(); await expect(tab).toHaveAttribute('aria-expanded', 'true');
 });
