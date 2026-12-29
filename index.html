@@ -2026,7 +2026,7 @@ class SailingScene {
         }
         return hullCount>1&&maskOneHull(p-vec3(0.,0.,hullOffsets.y));
       }`;
-    const fragment=`uniform float time;uniform float windSpeed;uniform float windDirection;uniform float gustStrength;uniform float rain;uniform float fogDensity;uniform float sunStrength;uniform vec3 sunTint;uniform float detailShare;uniform vec4 whitecap;
+    const fragment=`uniform float time;uniform float windSpeed;uniform float windDirection;uniform float gustStrength;uniform float rain;uniform float fogDensity;uniform float sunStrength;uniform vec3 sunTint;uniform float detailShare;uniform vec4 whitecap;uniform vec4 sternChurn;uniform vec3 sternChurnSize;
       ${global.SailingWaterDetail.shader}
       ${global.TackShortSea.shader}${global.SailingShelter.echoShader}
       uniform sampler2D skyPhoto,skyOvercast;uniform float photoMix,overcastMix,skyDusk;uniform vec3 skyBlue;uniform vec3 skyCloud;uniform float cloudCover;uniform vec3 sunDir;uniform vec3 nearColor;uniform vec3 deepColor;uniform vec3 horizonColor;uniform vec3 seaDeep,seaSun,seaShoal;uniform vec4 wavePartHeights;uniform int waterView;uniform float brightest;uniform sampler2D boatShade;uniform mat4 boatShadeMatrix;uniform float boatShadeOn;
@@ -2369,6 +2369,16 @@ class SailingScene {
           rough=max(rough,.20*laid.z);
         }
         small*=1.-.42*laid.w*(1.-laid.z);small*=1.-.55*glassy;small+=heave;
+        // The water closing behind a small motor boat is broken, not a mirror.
+        if(sternChurnSize.z>0.&&distanceToEye<90.){
+          vec2 from=vWorld.xz-sternChurn.xy;
+          float along=dot(from,sternChurn.zw)/sternChurnSize.x,across=abs(from.x*sternChurn.w-from.y*sternChurn.z)/sternChurnSize.y;
+          float churned=sternChurnSize.z*smoothstep(-2.2,-1.2,along)*(1.-smoothstep(-.45,-.25,along))*(1.-smoothstep(.45,1.1,across));
+          if(churned>.001){
+            small+=(wavelets2(vWorld.xz*2.9+vec2(time*.8,-time*.6),.1).xy+wavelets2(vWorld.xz.yx*6.3-vec2(time*1.3),-.3).xy)*.11*churned*(1.-smoothstep(45.,90.,distanceToEye));
+            rough=max(rough,.22*churned);
+          }
+        }
         // The eddies of a race break up every small wave that runs into it.
         if(slowWakeHulls>0)small+=slowWake(vWorld.xz,shortLift)*(1.-.9*cloud);
         float calm=1.-smoothstep(.6,3.5,air.z);
