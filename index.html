@@ -490,7 +490,7 @@ body:not(.craft-mode) .craft-help,.craft-mode #help .modal>:not(.close,.craft-he
       
       
       
-      <button class="icon weather-button" id="settingsButton" title="Vejr og vind (V)" aria-label="Vejr og vind"><svg viewBox="0 0 24 24"><path d="M7 16h10a4 4 0 1 0-.8-7.9A6 6 0 0 0 4.5 11 2.6 2.6 0 0 0 7 16Zm-2 4h8m3 0h3"></path></svg><span>Vejr</span></button>
+      <button class="icon weather-button" id="settingsButton" title="Vejr og vind" aria-label="Vejr og vind"><svg viewBox="0 0 24 24"><path d="M7 16h10a4 4 0 1 0-.8-7.9A6 6 0 0 0 4.5 11 2.6 2.6 0 0 0 7 16Zm-2 4h8m3 0h3"></path></svg><span>Vejr</span></button>
       <button class="icon icon-text" id="dockToggle" type="button" aria-controls="sailingDock" aria-expanded="true" aria-label="Gør bjælken smal" title="Gør bjælken smal (7)"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2.5" y="4" width="19" height="16" rx="2.5"></rect><path class="dock-whole" d="M5.5 15h13"></path><path class="dock-narrow" d="M8.5 16.5h7"></path></svg><span>Bjælke</span></button>
     </div>
   </header>
@@ -7881,7 +7881,7 @@ function bind(){
     e.preventDefault();if(e.repeat)return;
     if(e.code==='Escape')return;
     if(/^(Digit|Numpad)[123]$/.test(e.code)){setPose(+e.code.slice(-1));return;}
-    if(e.code==='KeyV'){openSettings('weather',started?$('settingsButton'):$('introWeatherEdit'));return;}if(e.code==='KeyB'){openPanel('boatPicker');return;}if(!started)return;
+    if(e.code==='KeyB'){openPanel('boatPicker');return;}if(!started)return;
     audio.start();
     if(e.code==='Space'){if(!globalThis.FriVindLobby?.fleet?.inWorld)setPause(!paused);return;}if(e.code==='KeyC'){switchCamera();return;}if(e.code==='KeyR'){start();return;}
     if(e.code==='Digit0'||e.code==='Numpad0'){centreHelm();return;}
@@ -8646,7 +8646,7 @@ function coachText(instruments){
     }
   }
   if(assisted())return ['Hjælp i vindøjet','Hold ← eller → · besætningen hjælper stævnen ud af vinden',false];
-  if(state.wind.tws<.15&&state.speed<.15)return ['Vindstille','Åbn Vejr (V) for at ændre vinden',false];
+  if(state.wind.tws<.15&&state.speed<.15)return ['Vindstille','Ændr vinden under Vejr og vind',false];
   const windward=P.windwardCrewSide(state.wind);
   const crewSide=Math.sign(state.crewCG?.z||state.crew||0),towardCrew=state.heel*crewSide;
   if(env.difficulty==='hard'&&windward&&state.crewSide===crewSide&&crewSide!==windward&&

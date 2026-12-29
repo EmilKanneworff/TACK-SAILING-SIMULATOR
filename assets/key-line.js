@@ -34,7 +34,7 @@
       return keys;
     }
     arrows(){const c=this.gear.context(),motor=c.model.kind==='motor'||c.command.engine!=null;return [['← →','Ror'],['↑ ↓',motor?'Gas':'Skøde']];}
-    all(){return [...this.arrows(),...(this.gear.context().model.kind==='motor'?[]:[['0','Midt']]),...this.own(),['C','Kamera'],['Mellemrum','Pause'],['V','Vejr'],['B','Båd'],['?','Hjælp'],['Esc','Bjælke']];}
+    all(){return [...this.arrows(),...(this.gear.context().model.kind==='motor'?[]:[['0','Midt']]),...this.own(),['C','Kamera'],['Mellemrum','Pause'],...(this.gear.tools('leg').length?[['V','Vandsport']]:[]),['B','Båd'],['?','Hjælp'],['Esc','Bjælke']];}
     // What is open just now, with its own keys, or null. An open card comes
     // first, then a menu on the dials, then the engine of a boat with sails.
     context(){

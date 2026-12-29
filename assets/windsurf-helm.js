@@ -102,7 +102,7 @@
       if(m.act==='climb')return m.start?['Vandstart','Vinden tager fat i sejlet og løfter sejleren op på brættet',false]:['Sejlet trækkes op','Sejleren står på brættet og haler i snoren',false];
       if(m.act==='tack')return ['Vender','Sejleren går rundt om masten',false];
       if(m.act==='gybe')return ['Bommer','Sejlet svinger rundt foran, og fødderne skifter',false];
-      if((w.tws??9)<.4)return ['Vindstille','Åbn Vejr (V) for at ændre vinden',false];
+      if((w.tws??9)<.4)return ['Vindstille','Ændr vinden under Vejr og vind',false];
       if(m.pump>.4)return ['Pumper','Hvert tag i sejlet, og benene skubber brættet og '+(m.foil?'foilen':'finnen')+' frem',false];
       if(helm.order.throttle<.03)return ['Sejlet flagrer','Hal ind med ↑, så begynder brættet at sejle',false];
       if(wide<38)return ['For tæt på vinden','Drej væk fra vinden, så sejlet kan trække',true];

@@ -85,9 +85,10 @@
         return {on,busy:v.busy,off:on?'':v.off,text:v.full||v.state,...tool.id==='anchor'?{value:Math.min(1,(anchor.rode||0)/50),figure:on?whole(anchor.rode||0)+' m':''}
           :tool.id==='pilot'?{value:v.value,figure:on?v.state:''}:{value:v.value??+on}};}})).concat(this.play());
     }
-    // The toys that are towed have a group of their own, Vandsport, behind one dial.
+    // The toys that are towed have a group of their own, Vandsport, behind one dial
+    // that V opens. The weather, which V once opened, is under the settings.
     play(){
-      return this.panel.tools('leg').length?[{id:'play',name:'Vandsport',icon:'tube',group:'leg',read:c=>{const out=!!c.command.tube;return {on:out,value:+out,text:out?'Ringen er ude':'Badering'};}}]:[];
+      return this.panel.tools('leg').length?[{id:'play',name:'Vandsport',key:'V',icon:'tube',group:'leg',read:c=>{const out=!!c.command.tube;return {on:out,value:+out,text:out?'Ringen er ude':'Badering'};}}]:[];
     }
     // A button that works for as long as it is held, on the bridge or on the
     // helm that `by` names.
