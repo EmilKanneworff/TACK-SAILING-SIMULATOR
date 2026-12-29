@@ -109,7 +109,42 @@ function bottom(p,x,z){
  const t=v.tube,R=t.radius(x),off=clamp(r-t.z(x),-R,R);
  return Math.min(p.deckY,Math.max(v.chineY(x),t.y(x)-Math.sqrt(R*R-off*off)));
 }
+// RIB 600: all the numbers for turning, grip and pulling away, in one place.
+// "was" is the value before 29 December 2026. The sliders under Detaljer in the
+// game multiply the pull and the steering on top of these.
+const RIB_HANDLING={
+ // Pull. The thrust and the engines' torque at these times the real twin 300
+ // hp, and how fast she may rev astern (rpm), which is how hard she brakes.
+ power:1.5,      // was 1
+ astern:4500,    // was 3400
+ // The wheel. How much of the lock a key gives at once and how soon the rest
+ // comes (s), and how fast the engines swing over and back (degrees a second).
+ helmInitialFraction:.75, // was .45
+ helmGrowthSeconds:.18,   // was .40
+ rudderRate:70*D,         // was 36
+ rudderCenterRate:130*D,  // was 45
+ rudderMax:40*D,          // was 32
+ // Lock at each speed in metres a second: less the faster she goes. Above some
+ // 11 degrees at 55 knots the hull skids off the water and stops turning, so
+ // the last figure stays.
+ hand:[[0,40*D],[6,38*D],[14.4,24*D],[20.6,15*D],[28,10*D]], // was 32, 32, 20, 13, 10
+ // Grip in a turn: spray rails, tubes, how hard the hull resists turning at
+ // speed (yawHold) and the way the turn takes off her (turnDrag).
+ strake:.7,      // was .45
+ tubeGrip:.45,   // was .45
+ yawHold:600,    // was 750
+ turnDrag:.4,    // was .3
+ // Lean into the turn.
+ turnRoll:.7,    // was .7
+ // With the wheel amidships the hull stops the turn (N m s a radian).
+ stopGrip:45000, // was 0
+ // On Easy the skipper eases the gas in a fast turn, by up to this share.
+ gasCut:.4,      // was .75
+ // How fast he gives the gas back when the wheel is straightened, a second.
+ gasBack:4       // was .7
+};
 function rib(load){
+ const H=RIB_HANDLING;
  const full=load==='full',length=9.45,beam=2.70,half=beam/2,stations=[-4.2,-2,0,1,1.8,2.4,3,3.4,3.8,4.1,4.4,4.6,4.72];
  return {
   shortName:'RIB 600',kind:'motor',vee:true,length,referenceWaterline:7.9,beam,hullDepth:1.08,deckY:.58,rocker:0,chinePower:1,
@@ -117,22 +152,23 @@ function rib(load){
   // Two engines of about 270 kg hang on the transom. Full load is three
   // people, their gear and a filled tank.
   hullMass:1105+(full?325:0),hullCGX:-.50,hullCGY:full?.06:-.02,equipmentMass:560,equipmentCGX:-4.62,rigMass:225,mastX:-1.25,rigCGY:.95,crewMass:85,
-  helmInitialFraction:.45,helmGrowthSeconds:.40,helmSpeedReference:9,helmMinimumFraction:.03,helmReverseThreshold:.25,helmForwardThreshold:.25,helmGain:.8,
+  helmInitialFraction:H.helmInitialFraction,helmGrowthSeconds:H.helmGrowthSeconds,helmSpeedReference:9,helmMinimumFraction:.03,helmReverseThreshold:.25,helmForwardThreshold:.25,helmGain:.8,
   sailArea:.2,mastTop:2.3,mastDragArea:0,railDragArea:0,broachYaw:0,boomY:1.6,boomLength:.3,sailLuff:.6,sailCPChord:.1,sailCPHeight:1.8,
   // A short keel strip, and the lower units as the steering blades.
   daggerArea:.012,daggerDepth:.60,daggerCPY:-.55,daggerChord:.5,daggerX:-3.2,keelTopY:-.48,keelBottomY:-.54,keelDownwash:0,
   rudderArea:.22,rudderDepth:1.53,rudderRootY:-.50,rudderChord:.27,rudderX:-4.78,rudderOffsets:[-.38,.38],
   foilLiftSlope:2.4,foilInducedCD:.20,foilProfileCD:.021,
   rollInertia:1750,pitchInertia:5600,yawInertia:5900,boomInertia:1,boomDamping:2,boomMin:0,boomMax:1*D,sheetRate:.3,
-  rudderMax:32*D,rudderRate:36*D,rudderCenterRate:45*D,
+  rudderMax:H.rudderMax,rudderRate:H.rudderRate,rudderCenterRate:H.rudderCenterRate,
   // How far a hand turns the engines at each speed in metres a second.
-  hand:[[0,32*D],[6,32*D],[14.4,20*D],[20.6,13*D],[28,10*D]],
+  hand:H.hand,
+  handling:H,
   // powerboat.js works out the resistance of the bottom, strip by strip.
   hullLinearDrag:0,hullQuadraticDrag:0,hullWaveDrag:0,hullWaveHeelDrag:0,hullLateralLinear:0,hullCrossflowCD:0,
   yawLinearDamping:900,yawQuadraticDamping:2500,heaveDamping:9500,rollDamping:1700,pitchDamping:7000,
   cockpitMinX:-3.9,cockpitMaxX:2.5,cockpitHalfWidth:.80,cockpitFloorY:.14,cockpitRadius:.15,crewX:-1.0,crewFloatVolume:.08,
   hydroNx:18,hydroNz:12,hydroNy:5,mastFloatVolume:.01,rigDragLinear:12,rigDragQuadratic:8,rigRollDamping:400,rigPitchDamping:700,rigYawDamping:300,capsizeAngle:104*D,
-  propulsion:{idle:650,limit:6300,astern:3400,gear:1.75,diameter:.387,pitch:.4826,inertia:.55,
+  propulsion:{idle:650,limit:6300,astern:H.astern,gear:1.75,diameter:.387,pitch:.4826,inertia:.55,
    kt:.45,advance:1.38,kq0:.1165,kq1:.0778,blade:.0765,cavitation:.0725,reverse:.55,twist:{ahead:.18,astern:.50},
    torque:[[0,150],[650,220],[2000,330],[3000,372],[4000,392],[5000,378],[6000,342],[6200,318],[6400,0]],
    // Torque with the throttle set for these revs, and what the governor adds
@@ -150,7 +186,7 @@ function rib(load){
   bottom:{transom:.42,entry:.80,rail:.12,chineWet:.62,skin:1.13,hump:.11,slowWaves:.024,waves:.034,wavesPast:1.65,pitchDamping:3,rollDamping:4,slamLimit:2,flat:.2,
    // In a turn: grip of the spray rails and the tubes, how far she leans in and
    // lifts her bow, and the slide in degrees where a skipper eases the wheel.
-   strake:.45,tubeGrip:.45,tubeRide:.8,turnTrim:.9,turnDrag:.3,turnRoll:.7,turnLimit:.8,turnWet:.2,turnTime:.5,turnHold:.1,yawHold:750,plough:.009,slipFrom:6,slipTo:10,
+   strake:H.strake,tubeGrip:H.tubeGrip,tubeRide:.8,turnTrim:.9,turnDrag:H.turnDrag,turnRoll:H.turnRoll,turnLimit:.8,turnWet:.2,turnTime:.5,turnHold:.1,yawHold:H.yawHold,plough:.009,slipFrom:6,slipTo:10,
    // Where wave drag acts, the mean width at the waterline, how far ahead of
    // the transom the pressure has built up, and where the bottom starts to rise.
    centre:{x:-1.2,y:-.2,z:0},waterBeam:1.9,runOut:1.1,fullTo:2},

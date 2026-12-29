@@ -47,7 +47,7 @@ function streams(s,m){
       const angle=m.shafts?(way>0?.75*(s.rudder||0):0):s.rudder||0,trim=motor.trim||0,at=drive.hub(p,p.positions[i],trim),hard=smooth(.05,.6,Math.abs(e.order||0));
       if(!m.shafts){at.x-=(Math.cos(angle)-1)*.25;at.z+=Math.sin(angle)*.25;}
       // The exhaust of an outboard leaves through the hub, so its race is white even at low revs.
-      out.push({...at,D:p.diameter,T,x1:-way*Math.cos(angle),z1:way*Math.sin(angle),rise:way>0?(m.shafts?.16:.20+Math.max(0,trim)*.5):.50,air:m.shafts?.24+.60*hard:.55+.45*hard,astern:way<0});
+      out.push({...at,D:p.diameter,T,x1:-way*Math.cos(angle),z1:way*Math.sin(angle),rise:way>0?(m.shafts?.16:.20+Math.max(0,trim)*.5):.50+.45*(motor.churn||0),air:m.shafts?.24+.60*hard:Math.max(.55+.45*hard,motor.churn||0),astern:way<0});
     });
     return out;
   }

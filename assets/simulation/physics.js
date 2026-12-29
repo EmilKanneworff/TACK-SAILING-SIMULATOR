@@ -2778,7 +2778,7 @@ function updateHelm(s,controls,inputEnv,dt){
  const available=helmTravel(c,{steer,digital,easy,flight,speed,forward:easy&&!c.hand?u:meanForward,heldSeconds:s.helmHoldSeconds,motor:s.motor,engine:s.gear?.engine});
  s.helmTarget=clamp(demand*(sign?sensitivity:1),-1,1)*available*s.helmFlowSign;
  s.helmMaximum=available;s.helmDigital=digital;
- s.rudder=move(s.rudder,s.helmTarget,(sign||steady?c.rudderRate:c.rudderCenterRate)*rate*dt);
+ s.rudder=move(s.rudder,s.helmTarget,(sign||steady?c.rudderRate:c.rudderCenterRate)*rate*(c.handling?root.SailingPowerboat.steerFactor(c,meanForward):1)*dt);
  s.steering={mode:'rudder',input:steer,targetRudder:s.helmTarget,localForward:u,meanForward,flowSign:s.helmFlowSign};
 
  // Backing the sail is a separate, opt-in manoeuvre for getting out of irons.
