@@ -1,25 +1,43 @@
-/* The loading screen. It stays until the picture is really ready: the shaders are
+/* The loading screen, behind the start menu. It stays until the picture is really ready: the shaders are
  * compiled, the textures lie on the graphics card, the boat has been drawn and the
  * frames come evenly. The game asks `watch` at the start of every frame, and it
  * covers again when the play opens, the boat is changed or she is put on land.
- * Nothing here waits for longer than LIMIT. */
+ * Nothing here waits for longer than LIMIT.
+ * A start button pressed too early is remembered and pressed again when ready. */
 (function(global){
 'use strict';
 const LIMIT=10000,SETTLE=2000,STEADY=5,document=global.document,cover=document.getElementById('loader');
-const bar=cover.querySelector('progress'),steps=[...cover.querySelectorAll('li')];
-let key=null,land=false,job=null,whenReady=[],safety=0;
-function show(step){
-  bar.value=step+.5;
-  steps.forEach((item,i)=>item.className=i<step?'done':i===step?'now':'');
+const STEPS=['Loader spillet','Loader spillets grafik','Loader båden'],text=document.getElementById('loaderText');
+let key=null,land=false,job=null,whenReady=[],safety=0,wanted=null;
+function show(step){text.textContent=STEPS[step];}
+// Before the game is ready its buttons only say which way the player wants.
+function want(button){
+  wanted?.classList.remove('waiting');wanted?.removeAttribute('aria-busy');
+  wanted=button;
+  button?.classList.add('waiting');button?.setAttribute('aria-busy','true');
 }
+document.addEventListener('click',event=>{
+  const button=event.target.closest?.('#startButton,#introCourse,#introLobby,#beginRace');
+  if(button?.getAttribute('aria-disabled')!=='true')return;
+  event.preventDefault();event.stopPropagation();want(button);
+},true);
 function begin(){
   job={from:performance.now(),wait:2,phase:'graphics',last:0,gaps:[]};
   clearTimeout(safety);safety=setTimeout(done,LIMIT);
   cover.hidden=false;show(1);
 }
 function done(){
-  clearTimeout(safety);job=null;cover.hidden=true;
+  clearTimeout(safety);job=null;
   for(const call of whenReady.splice(0))call();
+  const button=wanted;
+  if(!button||button.getAttribute('aria-disabled')==='true'){cover.hidden=true;return;}
+  want(null);
+  // The screen stays up over the press: opening the play covers it again, and
+  // nothing shows in between. The press waits for this frame to be over.
+  requestAnimationFrame(()=>{
+    button.click();
+    requestAnimationFrame(()=>requestAnimationFrame(()=>{if(!job)cover.hidden=true;}));
+  });
 }
 // Every texture that a material in the scene holds.
 function textures(scene){
