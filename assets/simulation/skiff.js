@@ -8,6 +8,10 @@
  * This file holds what is only hers: the numbers, the two people, the wings and
  * the foredeck in the water, and the help with the balance. All other forces are
  * the common ones in physics.js.
+ *
+ * The 29er is built on the same: 4.45 x 1.77 m, hull 72 kg, 12.5 m2 upwind and
+ * a gennaker of 16.83 m2. She has no wings but a flared hull, and only her crew
+ * goes out on the wire; the helm hikes. All but those five figures are estimates.
  */
 (function(install){
  if(typeof module!=='undefined'&&module.exports)module.exports=install;
@@ -68,8 +72,47 @@ const config=()=>({
  flotationVolume:1.6,color:'#d9dee0'
 });
 
+// The 29er. Her "wings" are the gunwale of the flared hull: the edge the crew
+// stands on. The flare is in her lines, so it floats her with the rest of the hull.
+const FLARE={from:-1.90,to:.25,inner:.66,outer:.885,low:.335,rise:.015,thick:0,strips:5,hull:true};
+const config29=()=>({...config(),
+ shortName:'29er',wings:FLARE,
+ // Under the gennaker she is light for her sail. More of her weight goes on to the
+ // plane than on the 49er, less of her skin is then wet, the wave drag stops
+ // growing at Froude .70, above what she makes to windward, and the gennaker
+ // lifts a quarter more. Set for some 13, 16, 17.5 and 20 knots at 140 degrees
+ // in 6, 7, 8 and 10 m/s of wind. All estimates.
+ planingDry:.95,planingLiftSlope:2.6,
+ residuary:[...config().residuary.slice(0,24),21.6,21.6],
+ downwindSails:{gennaker:{...config().downwindSails.gennaker,polar:{...POLAR,lift:POLAR.lift.map(x=>x*1.25)}}},length:4.45,referenceWaterline:4.20,beam:1.77,hullBeam:1.77,hullDepth:.44,deckY:.33,courseScale:1.2,
+ lines:[[-2.18,.700,.320,-.026,6.4,.22],[-1.74,.765,.323,-.049,6.2,.25],[-1.20,.825,.328,-.073,6.0,.29],[-.67,.858,.334,-.092,5.6,.32],
+  [-.13,.865,.340,-.106,4.6,.34],[.40,.800,.347,-.112,3.7,.34],[.89,.660,.356,-.108,3.0,.34],[1.34,.475,.367,-.097,2.4,.38],
+  [1.74,.290,.378,-.076,1.9,.42],[1.98,.170,.385,-.047,1.55,.45],[2.16,.074,.391,.000,1.35,.48],[2.27,.026,.394,.135,1.25,.50]],
+ gunwale:.018,deckCrown:.040,stemHead:{x:2.23,y:.42},
+ planingStrips:[[-.44,.30],[0,.40],[.44,.30]],
+ hullMass:72,rigMass:13,equipmentMass:5,hullCGX:-.28,hullCGY:.14,rigCGY:2.8,equipmentCGX:-.09,crewMass:135,
+ rollInertia:45,pitchInertia:160,yawInertia:180,
+ sailArea:12.5,mainArea:8.8,jibArea:3.7,mastX:.45,mastTop:6.85,boomY:.92,boomLength:2.25,sailLuff:5.75,headWidth:.34,
+ sailCPHeight:3.15,mainCPX:-.45,mainCPHeight:3.15,jibCPX:1.15,jibCPHeight:2.35,sailCPChord:.86,
+ jibTackX:2.12,jibTackY:.50,jibHeadX:.45,jibHeadY:5.40,jibLuff:5.17,
+ mastDragArea:.17,boomInertia:5,boomDamping:14,
+ gennakerArea:16.83,gennakerTackX:3.35,gennakerTackY:.66,gennakerReach:1.75,
+ daggerArea:.30,daggerDepth:1.20,daggerChord:.27,daggerX:.02,rudderX:-2.25,rudderArea:.115,rudderDepth:1.02,rudderChord:.175,
+ trimDrag:440,hullLateralLinear:21,yawLinearDamping:36,yawQuadraticDamping:30,rollDamping:230,
+ // She is lighter against her crew than the 49er: with its step inside the hull
+ // she rocked from rail to rail when aground.
+ shiftReach:.75,
+ crewX:-.82,crewOffsets:[-.36,.36],crewForeAftRange:.70,poseNames:['Inde','På kanten','Trapez'],
+ cockpitMinX:-2.12,cockpitMaxX:.18,cockpitHalfWidth:.50,cockpitFloorY:.105,
+ rigDragLinear:8,rigDragQuadratic:5,rigRollDamping:170,rigPitchDamping:160,rigYawDamping:120,mastFloatVolume:.022,
+ flotationVolume:1.1,color:'#3a3f45',
+ // How she is drawn, see skiff-model.js.
+ look:{name:'29er',number:'29',hull:'#3a3f45',dark:'#272d31',letters:'#f3f4f0',chain:[-.12,.80],tiller:.88}
+});
+
 // Extra cells of hull for the buoyancy sum: the two wings.
 function floats(c,points,x0,dx){
+ if(c.wings.hull)return 0;
  const w=c.wings,nx=8,nz=3,step=(w.to-w.from)/nx,across=(w.outer-w.inner)/nz;let volume=0;
  for(const side of [-1,1])for(let i=0;i<nx;i++)for(let j=0;j<nz;j++){
   const x=w.from+(i+.5)*step,z=w.inner+(j+.5)*across,y=w.low+w.rise*(j+.5)/nz-w.thick/2,v=step*across*w.thick*.8;
@@ -112,6 +155,12 @@ function inWater(s,c,a,env){
 const RAIL={r:1.485,y:WINGS.low+WINGS.rise+.045};
 const HELM=[{r:.36,y:.56,lean:-.10,foot:.05,sole:.20,turn:.55,step:.17},{r:1.20,y:.625,lean:.16,foot:.70,sole:.23,turn:.35,step:.19},{r:RAIL.r+.89,y:.66,lean:69*D,foot:RAIL.r,sole:RAIL.y,turn:.10,step:.17}];
 const CREW=[{r:-.30,y:.55,lean:-.14,foot:.06,sole:.20,turn:.80,step:.18},{r:1.16,y:.63,lean:.10,foot:.66,sole:.23,turn:.55,step:.16},{r:RAIL.r+.915,y:.56,lean:80*D,foot:RAIL.r,sole:RAIL.y,turn:.04,step:.14}];
+// On the 29er the helm never leaves the boat: from the middle out on to the side,
+// and then hiking with the feet under the strap. The crew goes by the gunwale
+// out on the wire.
+const EDGE={r:FLARE.outer+.02,y:FLARE.low+FLARE.rise+.04};
+const HIKER=[{r:.22,y:.50,lean:-.08,foot:.04,sole:.19,turn:.55,step:.17},{r:.74,y:.52,lean:.18,foot:.24,sole:.17,turn:.30,step:.19},{r:.93,y:.50,lean:50*D,foot:.30,sole:.19,turn:.12,step:.18}];
+const WIRE=[{r:-.20,y:.49,lean:-.12,foot:.05,sole:.19,turn:.80,step:.18},{r:.76,y:.53,lean:.12,foot:.34,sole:.18,turn:.50,step:.16},{r:EDGE.r+.915,y:EDGE.y+.08,lean:80*D,foot:EDGE.r,sole:EDGE.y,turn:.04,step:.14}];
 // How far out each is at a stance of 1 to 3: 0 inside, 1 on the wing, 2 on the wire.
 const placeOf=(crew,degree)=>crew?clamp((degree-1)*2,0,2):clamp(degree-1,0,1)+clamp((degree-2)*1,0,1);
 const point=(x,y,z)=>({x,y,z});
@@ -131,15 +180,15 @@ function bend(hip,boot,way){
 }
 // The boots leave the cockpit floor for the rail by way of the wing.
 function member(p,index,degree,side,motion){
- const B=boats(),crew=index===1,seats=crew?CREW:HELM,sg=clamp(side,-1,1),off=1-Math.abs(sg);
+ const B=boats(),crew=index===1,hiker=p.wings.hull&&!crew,seats=p.wings.hull?(crew?WIRE:HIKER):crew?CREW:HELM,sg=clamp(side,-1,1),off=1-Math.abs(sg);
  // They come in off the wing and duck under the boom before they cross.
  const inward=smooth(.10,.62,off),q=placeOf(crew,clamp(degree,1,3))*(1-inward),lo=q>=1?1:0,t=ease(clamp(q-lo,0,1)),A=seats[lo],Z=seats[lo+1];
  const crossing=smooth(.35,.95,off),inside=1-smooth(0,.8,q),trim=clamp(motion?.crewTrim??0,-1,1);
  const along=clamp(motion?.crewForeAft??0,-1,1)*p.crewForeAftRange*(crew?1:.9),x=p.crewX+p.crewOffsets[index]+along-(crew?0:.10*crossing);
  // Planing off the wind they stand well aft and more upright, as on the films.
- const stand=lo*t*smooth(.45,1,-(motion?.crewForeAft??0));
+ const stand=hiker?0:lo*t*smooth(.45,1,-(motion?.crewForeAft??0));
  const lane=mix(A.r,Z.r,t)-.06*stand,z=lane*sg+inside*(1-crossing)*trim*.50,y=mix(A.y,Z.y,t)+.27*stand,hop=Math.sin(Math.PI*t);
- const lean=mix(A.lean,Z.lean,t)*(1-.45*stand)*(1-crossing)*(sg<0?-1:1),fold=.30*inside+.72*crossing,hip=y+(lo?.10*hop:.02*hop)-.05*crossing;
+ const lean=mix(A.lean,Z.lean,t)*(1-.45*stand)*(1-crossing)*(sg<0?-1:1),fold=.30*inside+.72*crossing,hip=y+(lo&&!hiker?.10*hop:.02*hop)-.05*crossing;
  // Amidships they look straight ahead. Any other angle would turn their trunks over
  // from one side to the other in no time, and throw the hull the opposite way.
  const turn=mix(mix(A.turn,Z.turn,t),Math.PI/2,crossing),out=sg<0?-1:1,ahead=point(Math.sin(turn),0,-Math.cos(turn)*out),across=point(Math.cos(turn),0,Math.sin(turn)*out);
@@ -147,7 +196,7 @@ function member(p,index,degree,side,motion){
  const spine=(from,length)=>point(from.x+bow*ahead.x*length,from.y+up*length,from.z+(aside+bow*ahead.z)*length);
  const pelvis=point(x,hip,z),chest=spine(pelvis,.49),head=spine(chest,.225);
  const hips=[1,-1].map(k=>point(x+k*.17*across.x,hip,z+k*.17*across.z));
- const stepLength=mix(A.step,Z.step,t),footR=mix(A.foot,Z.foot,t),sole=mix(A.sole,Z.sole,t)+(lo?.10:0)*hop;
+ const stepLength=mix(A.step,Z.step,t),footR=mix(A.foot,Z.foot,t),sole=mix(A.sole,Z.sole,t)+(lo&&!hiker?.10:0)*hop;
  // Halfway across the boots stand side by side: the one in front on this side is
  // the one behind on the other, and there they change over.
  const feet=[1,-1].map(k=>point(x+k*stepLength*(1-crossing),sole,footR*sg+inside*(1-crossing)*trim*.30+k*.14*across.z*crossing));
@@ -155,7 +204,7 @@ function member(p,index,degree,side,motion){
  const shoulders=[-1,1].map(k=>point(chest.x+k*.18*across.x,chest.y-.035,chest.z+k*.18*across.z));
  // Out on the wire the arms are long: the helm to the tiller extension, the crew
  // to the sheet. Inside they rest in front of the chest.
- const wire=clamp(q-1,0,1),reach=mix(.25,.50,wire),lift=mix(-.20,.10,wire);
+ const wire=hiker?0:clamp(q-1,0,1),reach=mix(.25,.50,wire),lift=mix(-.20,.10,wire);
  const hands=[[mix(-.20,-.18,crossing),.02*(1-crossing)],[mix(.16,.18,crossing),0]].map(([wide,high])=>point(chest.x+wide*across.x+reach*ahead.x*(1-wire)-(wire?.12*wire*(wide<0?1:-1)*.5:0),chest.y+lift+high,chest.z+wide*across.z+reach*(wire?-out*wire:0)+reach*ahead.z*(1-wire)));
  const elbows=shoulders.map((q0,i)=>B.jointBetween(q0,hands[i],.32,.31,point(-.3*ahead.x,-1,-.3*ahead.z)));
  return {pelvis,chest,head,hips,knees,feet,shoulders,elbows,hands,lean,side:sg,turn,twist:-turn*out,rest:0,degree:q+1,wire,index};
@@ -248,7 +297,7 @@ function balance(s,c,sail,ordered,automatic,dt){
   s.crewSpill=0;
   if(s.capsized||s.recovering){shift(s,0,1.6,dt);return ordered;}
   const side=(s.crewSideBlend??-1)<0?-1:1,lever=wanted(s,c,sail,side,dt),degree=clamp(degreeFor(c,lever),ordered-GIVE,ordered),rest=lever-leverAt(c,degree);
-  shift(s,clamp(rest/.42,-1,1)*side*(1-smooth(1,1.8,degree)),SHIFT.speed,dt);
+  shift(s,clamp(rest/(c.shiftReach??.42),-1,1)*side*(1-smooth(1,1.8,degree)),SHIFT.speed,dt);
   return degree;
  }
  // The pull goes out of the sails as she bears away into a gybe. They come in off
@@ -257,12 +306,12 @@ function balance(s,c,sail,ordered,automatic,dt){
  if(Math.abs(angle)>105*D&&left>0&&left<GYBE)ordered=Math.min(ordered,1);
  const side=(s.crewSideBlend??-1)<0?-1:1,lever=wanted(s,c,sail,side,dt),degree=Math.min(ordered,degreeFor(c,lever)),rest=lever-leverAt(c,degree);
  // The last bit is made inside: a step to one side or the other, .5 m at most.
- shift(s,clamp(rest/.42,-1,1)*side*(1-smooth(1,1.8,degree)),SHIFT.speed,dt);
+ shift(s,clamp(rest/(c.shiftReach??.42),-1,1)*side*(1-smooth(1,1.8,degree)),SHIFT.speed,dt);
  // On Let the crew also plays the mainsheet, as on the real boat: with both out and
  // still too little weight, the head of the main opens and the pressure goes.
  const over=automatic?clamp((lever-leverAt(c,3))/.9,0,1.6):0;
  s.crewSpill=(s.crewSpill??0)+(over-(s.crewSpill??0))*-Math.expm1(-dt/(over>(s.crewSpill??0)?.25:1.4));
  return degree;
 }
-root.SailingSkiff={config,WINGS,RAIL,floats,inWater,pose,balance,helped,leverAt,degreeFor,pace,free};
+root.SailingSkiff={config,config29,WINGS,RAIL,floats,inWater,pose,balance,helped,leverAt,degreeFor,pace,free};
 });
