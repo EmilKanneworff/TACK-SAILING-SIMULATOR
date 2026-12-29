@@ -478,6 +478,10 @@ test('the dock goes narrow, then away, then comes back, and she still answers he
   }
   await page.keyboard.press('ArrowRight', { delay: 300 });
   expect(await page.evaluate(() => Math.abs(SAILING_GAME.state.helmTarget ?? SAILING_GAME.state.rudder))).toBeGreaterThan(0);
+  // Esc shuts the menu and the dock is away again. 7 is then the dock's own key:
+  // inside a menu only 4, 5 and 6 pick.
+  await page.keyboard.press('Escape');
+  await expect(dock).toBeHidden(); await expect(tab).toHaveAttribute('aria-expanded', 'false');
   await page.keyboard.press('Digit7');
   await expect(dock).toBeVisible(); await expect(tab).toHaveAttribute('aria-expanded', 'true');
 });

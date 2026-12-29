@@ -145,6 +145,13 @@
     if(menu.shown&&menu.stage()>(menu.inLine?1:0)){menu.was=0;menu.close();}
     if(menu.shown&&(!menu.panel.api.ready()||!$('telemetryPanel').hidden))menu.close();
   },(dock,[c])=>menu.draw(c));
+  // G looks round while it is held, so its short press comes by way of the dials
+  // and not by the menu's own keys. It turns the page as F does.
+  const dialKey=Dials.prototype.key;
+  Dials.prototype.key=function(event){
+    if(menu?.shown&&menu.kind.letter==='G'&&event.code==='KeyG'&&menu.pages>1){menu.turn();return true;}
+    return dialKey.call(this,event);
+  };
   wrap(Dock.prototype,'open',()=>menu?.close());
   wrap(Card.prototype,'press',()=>menu?.close());
   wrap(Card.prototype,'reveal',(card,[on])=>{if(on)menu?.close();});
