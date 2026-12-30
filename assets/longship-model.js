@@ -3,8 +3,9 @@
    starboard quarter. Axes of the hull: x forward, y up from the still
    waterline, z starboard. Below the gunwale the shell is the very surface the
    buoyancy is worked out from; the sheer and the posts rise above it.
-   What moves (oars, rowers) is drawn as instances; everything else that does
-   not move is merged into the two meshes of the fittings. */
+   What moves (oars, rowers' bodies, heads and arms) is drawn as instances;
+   everything else that does not move, the rowers' legs and sea chests too, is
+   merged into the two meshes of the fittings. */
 (function(global){
   'use strict';
   const {clamp,mix,smooth}=global.TackCraftKit;
@@ -22,6 +23,11 @@
   // Rowers: seat, hip and where the hip sits forward of the port.
   const SEAT=.62,HIP=.73,AFT_OF_PORT=.40;
   const TUNICS=['#7b3f2e','#3f5560','#6a6a42','#8a7350','#4c4440','#9a5b35','#566b52','#6f5a6e'];
+  const SKIN='#b97f5c',IRON='#4a4641',ROPE='#8d7a55',CARVE='#3a2616';
+  // Half the shoulders of a rower, and the two bones of his arm.
+  const SHOULDER=.19,UPPER=.31,FORE=.32;
+  // Three kinds of head, so the benches do not look cast in one mould.
+  const HEADS=[{beard:'#7a5634',helmet:true},{hair:'#c49a52',beard:'#b88c4a',long:true},{hair:'#5a3a24',beard:'#8a4a28'}];
 
   const sheer=x=>1.05*clamp((Math.abs(x)-6.5)/8.15,0,1)**2.1;
   const gunwale=(m,x)=>m.deckY+sheer(x);
@@ -65,7 +71,7 @@
   function shell(scene){
     const T=scene.T,m=scene.model,end=m.hullSections.at(-1)[0];
     // Stations lie closer towards the ends, where she turns fastest.
-    const xs=range(-1,1,76).map(q=>end*Math.sin(q*Math.PI/2*.94)/Math.sin(Math.PI/2*.94)),sections=xs.map(x=>section(m,x));
+    const xs=range(-1,1,54).map(q=>end*Math.sin(q*Math.PI/2*.94)/Math.sin(Math.PI/2*.94)),sections=xs.map(x=>section(m,x));
     const out=empty(),inside=empty();
     for(const side of [-1,1])for(let k=0;k<STRAKES;k++){
       const t0=k/STRAKES,t1=(k+1)/STRAKES;
@@ -79,7 +85,7 @@
       const tone=(x,y)=>y<.04?TAR:OAK[(k+Math.floor((x+31+k*2.3)/6.1))%OAK.length];
       sheet(T,face,(i,j,p)=>new T.Color(tone(p[0],p[1])).multiplyScalar(lit[j]),side<0,out);
       sheet(T,lip,(i,j,p)=>p[1]<.04?'#17110d':DARK,side<0,out);
-      sheet(T,xs.map((x,i)=>[at(i,t0,-.055),at(i,t1,-.055)]),(i,j,p)=>INSIDE[k%2],side>0,inside);
+      sheet(T,xs.map((x,i)=>[at(i,t0,-.055),at(i,t1,-.055)]).filter((_,i)=>i%2===0||i===xs.length-1),(i,j,p)=>INSIDE[k%2],side>0,inside);
     }
     const material=scene.materials.shell=new T.MeshStandardMaterial({vertexColors:true,roughness:.72,envMapIntensity:.25,side:T.DoubleSide,bumpMap:scene.detailTexture('deck'),bumpScale:.002});
     for(const part of [out,inside]){part.uv=[];for(let i=0;i<part.position.length;i+=3)part.uv.push(part.position[i]*.5,part.position[i+1]*2);}
@@ -145,52 +151,71 @@
       // Where the oar lies when it is taken in.
       const cx=clamp(x,-8.4,8.4),room=Math.min(breadthAt(m,cx-2.6,1),breadthAt(m,cx+2.6,1),breadthAt(m,cx,1));
       list.push({side,i,x,port,hip:Math.max(.30,port-1.02),
+        // Which head he has, and how far it is turned.
+        kind:(i*2+(side>0?1:0)+(i>>2))%HEADS.length,turned:((i*7+(side>0?3:0))%9-4)*.07,
         stow:[cx-1.35+(i%2?.18:-.18),.99+.05*(i%4),side*Math.max(.12,room-.14-.075*(i%3))]});
     }
     return list;
+  }
+  // Darkens or colours the points of a moulded part between two heights.
+  function paintBand(T,g,from,to,color,keep=0){
+    const p=g.attributes.position,c=g.attributes.color,tone=new T.Color(color);
+    for(let i=0;i<p.count;i++){const y=p.getY(i);if(y>=from&&y<=to)c.setXYZ(i,mix(tone.r,c.getX(i),keep),mix(tone.g,c.getY(i),keep),mix(tone.b,c.getZ(i),keep));}
+    return g;
+  }
+  // The trunk of a rower, seen from the hip, facing aft (towards -x): the skirt
+  // of his tunic, a belted waist and broad shoulders.
+  function torso(scene){
+    const K=global.TackCraftKit,ring=(y,a,b,x=0)=>({x,y,a,b,p:2.4});
+    return paintBand(scene.T,moulded(scene,kit=>K.loft(kit,[ring(-.08,.135,.175),ring(.035,.103,.140),ring(.075,.098,.132),ring(.115,.102,.140),ring(.30,.128,.172,-.012),ring(.43,.112,.215),ring(.505,.082,.182),ring(.55,.05,.066)],'#ffffff',{sides:7})),.06,.09,'#4a4038');
+  }
+  function head(scene,look){
+    const T=scene.T;
+    return moulded(scene,kit=>{
+      const dome=(x,y,z,sx,sy,sz,color,to,rz=0,sides=7,rows=3)=>kit.place(new T.SphereGeometry(1,sides,rows,0,Math.PI*2,0,to),color,x,y,z,0,0,rz,sx,sy,sz);
+      kit.rod([0,.52,0],[-.004,.61,0],.047,SKIN,5,.043,true);
+      kit.place(new T.SphereGeometry(1,7,4),SKIN,-.012,.672,0,0,0,0,.094,.116,.090);
+      // Nose and eyes, on the side he faces.
+      kit.place(new T.ConeGeometry(.019,.052,3,1,true),SKIN,-.108,.668,0,0,0,.35);
+      for(const z of [-.031,.031])kit.quad([-.107,.686,z-.010],[-.107,.686,z+.010],[-.105,.699,z+.010],[-.105,.699,z-.010],'#2a1d15');
+      // The beard hangs from the jaw onto the chest.
+      kit.place(new T.SphereGeometry(1,5,3),look.beard,-.062,.605,0,0,0,-.28,.050,.070,.066);
+      if(look.helmet){
+        dome(-.008,.698,0,.113,.114,.107,IRON,Math.PI*.54);
+        kit.box(-.111,.680,0,.016,.062,.022,'#6a645c');
+      }else{
+        dome(.004,.690,0,.106,.112,.103,look.hair,Math.PI*.55,-.45);
+        kit.place(new T.SphereGeometry(1,5,3),look.hair,.052,look.long?.615:.655,0,0,0,.2,.058,look.long?.115:.075,.088);
+      }
+    });
+  }
+  // A sleeve from the shoulder to the elbow, and a bare forearm ending in a
+  // fist. Both are one unit long along y and are stretched to the joints.
+  function limb(scene,rings,sides){
+    const K=global.TackCraftKit;
+    return moulded(scene,kit=>K.loft(kit,rings.map(([y,r])=>({y,a:r,b:r})),'#ffffff',{sides,cap:false}));
   }
   function crew(scene){
     const T=scene.T,m=scene.model,L=scene.longship,list=L.seats,n=list.length;
     const wood=new T.MeshStandardMaterial({vertexColors:true,roughness:.7,envMapIntensity:.2}),cloth=new T.MeshStandardMaterial({vertexColors:true,roughness:.9,envMapIntensity:.18});
     const out=m.oars.length-m.oars.loom,inboard=m.oars.loom;
     L.oars=instances(scene,moulded(scene,kit=>{
-      kit.rod([-inboard,0,0],[-inboard+.35,0,0],.028,'#b08858',6);
-      kit.rod([-inboard+.35,0,0],[.5,0,0],.052,'#b8925f',6);
-      kit.rod([.5,0,0],[out-.8,0,0],.045,'#b8925f',6,.032);
-      kit.box(out-.45,0,0,.9,.17,.022,'#c4a06c');kit.box(out-.04,0,0,.08,.12,.022,'#7c3b26');
+      kit.rod([-inboard,0,0],[-inboard+.35,0,0],.028,'#b08858',5);
+      kit.rod([-inboard+.35,0,0],[.5,0,0],.052,'#b8925f',4,.052,true);
+      kit.rod([.5,0,0],[out-.86,0,0],.045,'#b8925f',4,.030,true);
+      // A long narrow blade that swells from the neck, its tip painted.
+      kit.place(new T.CylinderGeometry(.092,.036,.82,6,1,true),'#c4a06c',out-.47,0,0,0,0,-Math.PI/2,1,1,.15);
+      kit.place(new T.CylinderGeometry(.045,.092,.10,6),'#7c3b26',out-.01,0,0,0,0,-Math.PI/2,1,1,.15);
     }),n,wood,'longship-oars');
-    // Seen from the hip, facing aft (towards -x).
-    L.bodies=instances(scene,moulded(scene,kit=>{
-      kit.place(new T.CylinderGeometry(.17,.14,.50,8),'#ffffff',0,.27,0,0,0,0,.72,1,1.12);
-      kit.ball(0,.49,0,.13,.09,.22,'#ffffff',8);
-      kit.drum(0,.02,0,.15,.09,'#5b4632',.15,8);
-    }),n,cloth,'longship-rowers');
-    L.heads=instances(scene,moulded(scene,kit=>{
-      kit.drum(0,.55,0,.05,.10,'#c9936f',.05,6);
-      kit.ball(-.01,.68,0,.11,.125,.105,'#d2a07b',9);
-      kit.ball(.02,.715,0,.125,.115,.12,'#6b4a2a',9);
-      kit.ball(-.07,.63,0,.06,.07,.075,'#7a5634',6);
-    }),n,cloth,'longship-heads');
-    L.arms=instances(scene,moulded(scene,kit=>{kit.rod([0,-.5,0],[0,.22,0],.058,'#ffffff',6,.045);kit.rod([0,.22,0],[0,.5,0],.038,'#ffffff',6,.032);}),n*2,cloth,'longship-arms',false);
-    const legs=instances(scene,moulded(scene,kit=>{
-      for(const z of [-.11,.11]){kit.rod([0,0,z],[-.40,.04,z],.075,'#4d4436',7,.06);kit.rod([-.40,.04,z],[-.62,-.45,z],.058,'#3d362c',7,.045);kit.box(-.66,-.46,z,.20,.07,.09,DARK);}
-    }),n,cloth,'longship-legs');
-    const chests=instances(scene,moulded(scene,kit=>{
-      kit.box(0,.16,0,.42,.32,.56,'#6f4b2b');kit.box(0,.345,0,.46,.05,.60,'#8a6239');
-      for(const z of [-.19,.19])kit.box(0,.17,z,.435,.34,.035,'#2d2b29');
-    }),n,wood,'longship-chests');
-    const ports=instances(scene,moulded(scene,kit=>{
-      kit.place(new T.TorusGeometry(.085,.022,5,12),'#3a2817',0,0,0);kit.place(new T.CircleGeometry(.082,12),'#0f0b08',0,0,.008);
-    }),n,wood,'longship-ports',false);
-    const at=new T.Object3D(),tint=new T.Color();
+    L.bodies=instances(scene,torso(scene),n,cloth,'longship-rowers');
+    L.heads=HEADS.map((look,kind)=>instances(scene,head(scene,look),list.filter(q=>q.kind===kind).length,cloth,'longship-heads-'+kind));
+    L.arms=instances(scene,limb(scene,[[-.60,.012],[-.50,.072],[-.08,.060],[.54,.044]],4),n*2,cloth,'longship-arms',false);
+    L.forearms=instances(scene,paintBand(T,limb(scene,[[-.56,.012],[-.48,.047],[.34,.028],[.44,.047],[.60,.014]],4),-1,1,SKIN),n*2,cloth,'longship-forearms',false);
+    const tint=new T.Color(),used=HEADS.map(()=>0);
     list.forEach((q,k)=>{
-      tint.set(TUNICS[(q.i*3+(q.side>0?1:0))%TUNICS.length]);L.bodies.setColorAt(k,tint);L.arms.setColorAt(2*k,tint);L.arms.setColorAt(2*k+1,tint);
-      at.rotation.set(0,0,0);at.scale.set(1,1,1);
-      at.position.set(q.x+AFT_OF_PORT,HIP,q.side*q.hip);at.updateMatrix();legs.setMatrixAt(k,at.matrix);
-      at.position.y=m.cockpitFloorY;at.updateMatrix();chests.setMatrixAt(k,at.matrix);
-      // Flat on the planking, facing out.
-      const z=breadthAt(m,q.x,PORT_Y),ahead=(breadthAt(m,q.x+.2,PORT_Y)-breadthAt(m,q.x-.2,PORT_Y))/.4;
-      at.position.set(q.x,PORT_Y,q.side*(z+LAP+.012));at.rotation.y=(q.side>0?0:Math.PI)-Math.atan(ahead);at.updateMatrix();ports.setMatrixAt(k,at.matrix);
+      q.slot=used[q.kind]++;
+      tint.set(TUNICS[(q.i*3+(q.side>0?1:0))%TUNICS.length]);L.bodies.setColorAt(k,tint);
+      tint.multiplyScalar(.86);L.arms.setColorAt(2*k,tint);L.arms.setColorAt(2*k+1,tint);
     });
   }
 
@@ -219,6 +244,13 @@
     const k=L.puddleCount++*3;L.puddles[k]=x;L.puddles[k+1]=z;L.puddles[k+2]=catching?1:0;
   }
 
+  // One bone of an arm, laid from one joint to the next.
+  function segment(t,mesh,i,from,to){
+    const length=t.shaft.subVectors(to,from).length()||1;
+    t.at.position.copy(from).addScaledVector(t.shaft,.5);t.at.quaternion.setFromUnitVectors(t.up,t.shaft.divideScalar(length));
+    t.at.scale.set(1,length,1);t.at.updateMatrix();mesh.setMatrixAt(i,t.at.matrix);t.at.scale.copy(t.one);
+  }
+
   // Oars and rowers for one instant of the stroke. Without `s` they are not yet
   // at sea and take no notice of the water.
   function row(scene,oars,s,env){
@@ -245,7 +277,7 @@
     }
     L.puddleCount=0;
     const t=L.scratch??={at:new T.Object3D(),X:new T.Vector3(),Y:new T.Vector3(),Z:new T.Vector3(),up:new T.Vector3(0,1,0),frame:new T.Matrix4(),row:new T.Quaternion(),
-      pivot:new T.Vector3(),hip:new T.Vector3(),shoulder:new T.Vector3(),hand:new T.Vector3(),rest:new T.Vector3(),feather:new T.Quaternion(),shaft:new T.Vector3(),axisX:new T.Vector3(1,0,0),axisZ:new T.Vector3(0,0,1),one:new T.Vector3(1,1,1),arm:new T.Vector3()};
+      pivot:new T.Vector3(),hip:new T.Vector3(),shoulder:new T.Vector3(),elbow:new T.Vector3(),bend:new T.Vector3(),turned:new T.Quaternion(),hand:new T.Vector3(),rest:new T.Vector3(),feather:new T.Quaternion(),shaft:new T.Vector3(),axisX:new T.Vector3(1,0,0),axisZ:new T.Vector3(0,0,1),one:new T.Vector3(1,1,1),arm:new T.Vector3()};
     const time=s?.time;
     L.seats.forEach((q,k)=>{
       // Turning on the spot, one side backs water.
@@ -316,19 +348,24 @@
       const lean=mix(.10,mix(.46,-.30,stroke),run);
       t.hip.set(q.x+AFT_OF_PORT,HIP,q.side*q.hip);
       t.at.position.copy(t.hip);t.at.quaternion.setFromAxisAngle(t.axisZ,lean);t.at.updateMatrix();
-      L.bodies.setMatrixAt(k,t.at.matrix);L.heads.setMatrixAt(k,t.at.matrix);
+      L.bodies.setMatrixAt(k,t.at.matrix);
+      t.at.quaternion.multiply(t.turned.setFromAxisAngle(t.up,q.turned));t.at.updateMatrix();L.heads[q.kind].setMatrixAt(q.slot,t.at.matrix);
       for(let j=0;j<2;j++){
-        const z=j?.2:-.2;
-        t.shoulder.set(-Math.sin(lean)*.47,Math.cos(lean)*.47,z).add(t.hip);
+        const z=j?SHOULDER:-SHOULDER;
+        t.shoulder.set(-Math.sin(lean)*.45,Math.cos(lean)*.45,z).add(t.hip);
         t.rest.set(t.hip.x-.33,HIP+.10,t.hip.z+z*.6);
         t.arm.copy(t.hand);t.arm.x+=(j?1:-1)*q.side*.10*Math.sin(sweep);t.arm.z-=(j?1:-1)*.10;
         t.rest.lerp(t.arm,run);
-        const length=t.arm.subVectors(t.rest,t.shoulder).length();
-        t.at.position.copy(t.shoulder).addScaledVector(t.arm,.5);t.at.quaternion.setFromUnitVectors(t.up,t.arm.divideScalar(length||1));
-        t.at.scale.set(1,length,1);t.at.updateMatrix();L.arms.setMatrixAt(2*k+j,t.at.matrix);t.at.scale.copy(t.one);
+        // The elbow: down and a little out. A reach longer than the arm stretches it.
+        const far=t.arm.subVectors(t.rest,t.shoulder).length()||1,more=Math.max(1,far/(UPPER+FORE-.004)),a1=UPPER*more,a2=FORE*more;
+        t.arm.divideScalar(far);
+        const along=(a1*a1-a2*a2+far*far)/(2*far),off=Math.sqrt(Math.max(0,a1*a1-along*along));
+        t.bend.set(0,-1,z>0?.8:-.8);t.bend.addScaledVector(t.arm,-t.bend.dot(t.arm)).normalize();
+        t.elbow.copy(t.shoulder).addScaledVector(t.arm,along).addScaledVector(t.bend,off);
+        segment(t,L.arms,2*k+j,t.shoulder,t.elbow);segment(t,L.forearms,2*k+j,t.elbow,t.rest);
       }
     });
-    for(const mesh of [L.oars,L.bodies,L.heads,L.arms])mesh.instanceMatrix.needsUpdate=true;
+    for(const mesh of [L.oars,L.bodies,...L.heads,L.arms,L.forearms])mesh.instanceMatrix.needsUpdate=true;
   }
 
   /* ---- Steering oar ------------------------------------------------------ */
@@ -342,10 +379,13 @@
       const c=m.rudderChord;
       kit.rod([0,.9,0],[0,length,0],.085,'#9b7246',8,.06);
       // Leading edge just ahead of the shaft, the broad of the blade behind it.
-      const shape=new T.Shape([[.09,1.55],[.10,.30],[0,0],[-c*.55,.03],[-c*.95,.35],[-c*.9,.95],[-.07,1.6]].map(p=>new T.Vector2(...p)));
+      const shape=new T.Shape([[.09,1.55],[.11,.80],[.10,.30],[.07,.08],[0,0],[-c*.32,-.02],[-c*.68,.09],[-c*.93,.32],[-c*.98,.62],[-c*.86,1.02],[-c*.52,1.34],[-.07,1.6]].map(p=>new T.Vector2(...p)));
       const g=new T.ExtrudeGeometry(shape,{depth:.07,bevelEnabled:true,bevelSize:.015,bevelThickness:.015,bevelSegments:1});g.translate(0,0,-.035);
       if(!g.index)g.setIndex([...Array(g.attributes.position.count).keys()]);
       kit.add(g,'#8c6238');
+      // The withy that slings it from the quarter, and the grip at its head.
+      for(const y of [1.78,2.30,2.37,2.44])if(y<length-.1)kit.place(new T.TorusGeometry(.094,.016,4,9),ROPE,0,y,0,Math.PI/2,0,0);
+      kit.ball(0,length+.02,0,.085,.07,.085,'#6f4a29',7);
     });
     const oar=scene.mesh(geometry,scene.longship.wood,pivot);oar.castShadow=true;oar.name='longship-steering-oar';
     const lean=new T.Quaternion().setFromUnitVectors(new T.Vector3(0,1,0),axis);oar.quaternion.copy(lean);
@@ -426,31 +466,106 @@
     scene.visibleCrewCG=(s.crewJoints||B().crewPoseAt(s)).cg;scene.updateWaterMask(s,env);
   }
 
+  /* ---- The small things --------------------------------------------------- */
+  // A stem or stern post: a deep, narrow timber that tapers into its curl, with
+  // carved beads along both faces, bands round it and a snake's head.
+  function stem(kit,T,points,way){
+    const K=global.TackCraftKit,last=points.length-1,fat=i=>smooth(.25,1,i/last);
+    K.sweep(kit,points,i=>[mix(.19,.055,fat(i)),mix(.105,.045,fat(i))],POST,{sides:7,up:[0,0,1]});
+    for(const face of [-1,1])for(const inset of [-.5,.5]){
+      const along=K.frames(T,points,[0,0,1]).map((f,i)=>f.p.clone().addScaledVector(f.side,inset*mix(.19,.055,fat(i))).add(new T.Vector3(0,0,face*(mix(.105,.045,fat(i))*.92))).toArray());
+      K.sweep(kit,along.filter((_,i)=>i>5&&i%2===0),()=>[.016,.016],CARVE,{sides:3,up:[0,0,1],caps:false});
+    }
+    for(const [f,i] of K.frames(T,points,[0,0,1]).map((f,i)=>[f,i]))if(i>7&&i<last-2&&i%5===0){
+      const band=new T.TorusGeometry(1,.09,3,8),a=mix(.19,.055,fat(i)),b=mix(.105,.045,fat(i));
+      kit.add(band,CARVE,new T.Matrix4().makeBasis(f.side,f.lift,f.t).scale(new T.Vector3(a,b,a*.6)).setPosition(f.p));
+    }
+    const [x,y]=points[last],[px,py]=points[last-1],turn=Math.atan2(y-py,x-px);
+    kit.place(new T.SphereGeometry(1,7,4),POST,x,y,0,0,0,turn,.13,.09,.07);
+    for(const z of [-.062,.062])kit.ball(x+.03*way,y+.02,z,.022,.022,.016,'#d8c79a',6);
+  }
+  // Iron nails clenched through each lap, the mark of a clinker built hull.
+  function rivets(kit,m){
+    for(const side of [-1,1])for(let k=3;k<STRAKES;k++)for(let x=-13.2+(k%2)*.35;x<13.2;x+=.70){
+      const t=(k+.09)/STRAKES,at=(x,t)=>{const q=section(m,x)(t);return [x,q.y+q.ny*(LAP+.006),side*(q.z+q.nz*(LAP+.006))];};
+      const c=[at(x-.022,t),at(x,t-.0035),at(x+.022,t),at(x,t+.0035)];
+      kit.quad(...(side>0?c:c.reverse()),'#231d18');
+    }
+  }
+  // The batten the shields are hung on, with its blocks, and the few shields that
+  // stay up at the ends, where they are clear of the oars.
+  function shieldRack(kit,metal,scene,side){
+    const T=scene.T,m=scene.model,o=m.oars,step=(o.to-o.from)/(o.each-1);
+    const out=(x,y,d)=>[x,y,side*(breadthAt(m,x,y)+d)],low=x=>gunwale(m,x)-.055;
+    global.TackCraftKit.sweep(kit,range(-1,1,32).map(q=>{const x=q*13.4;return out(x,low(x),LAP+.045);}),()=>[.028,.018],'#5e3d20',{sides:4,up:[0,0,1]});
+    for(let i=0;i<o.each-1;i+=2){const x=o.from+step*(i+.5);kit.box(...out(x,low(x),LAP+.02),.09,.10,.06,DARK);}
+    [-13.15,-12.5,12.55,13.2].forEach((x,i)=>{
+      const y=gunwale(m,x)-.10,z=breadthAt(m,x,y)+LAP+.10,yaw=(side>0?0:Math.PI)-Math.atan((breadthAt(m,x+.2,y)-breadthAt(m,x-.2,y))/.4);
+      const at=new T.Matrix4().compose(new T.Vector3(x,y,side*z),new T.Quaternion().setFromEuler(new T.Euler(0,yaw,0)),new T.Vector3(1,1,1));
+      const disc=new T.CylinderGeometry(.29,.29,.03,12);disc.rotateX(Math.PI/2);kit.add(disc,(i+(side>0?0:1))%2?'#9c4a2c':WOOL,at);
+      kit.add(new T.TorusGeometry(.29,.018,3,12),'#3a2a1c',at);
+      const boss=new T.SphereGeometry(.075,8,3,0,Math.PI*2,0,Math.PI/2);boss.rotateX(Math.PI/2);boss.translate(0,0,.014);metal.add(boss,'#8d8a82',at);
+    });
+  }
+  // The mast fish: a great fish shaped block of oak that steadies the mast.
+  function mastFish(kit,m){
+    const plan=(grow)=>[[-1.75,.20],[-1.45,.04],[-1.15,.09],[-.55,.22],[.15,.27],[.65,.18],[.95,0],[.65,-.18],[.15,-.27],[-.55,-.22],[-1.15,-.09],[-1.45,-.04],[-1.75,-.20],[-1.62,0]].map(([x,z])=>[m.mastX+x*grow,z*grow]);
+    global.TackCraftKit.cap(kit,plan(1),plan(.93),.93,1.08,'#8a6239',{r:.045,corner:.08,steps:2});
+    for(const z of [-.11,.11])kit.ball(m.mastX+.62,1.08,z,.035,.016,.035,CARVE,6);
+  }
+  // Legs, sea chests and oar ports: they never move, so they cost no draw call.
+  function rowersBelow(kit,scene){
+    const T=scene.T,m=scene.model,f=m.cockpitFloorY;
+    for(const q of scene.longship.seats){
+      const x=q.x+AFT_OF_PORT,z=q.side*q.hip;
+      for(const d of [-.10,.10]){
+        const knee=[x-.40,HIP+.04,z+d*1.2];
+        kit.rod([x,HIP,z+d*.8],knee,.078,'#4d4436',3,.064,true);kit.rod(knee,[x-.62,HIP-.45,z+d*1.1],.064,'#3d362c',3,.046,true);
+        kit.box(x-.66,HIP-.47,z+d*1.1,.21,.075,.095,DARK);
+      }
+      // His sea chest, with a barrel lid.
+      kit.box(x,f+.15,z,.42,.30,.56,'#6f4b2b');
+      kit.place(new T.CylinderGeometry(.23,.23,.60,3,1,false,0,Math.PI),'#8a6239',x,f+.30,z,-Math.PI/2,0,0,1,1,.34);
+      // The port, flat on the planking and facing out.
+      const beam=breadthAt(m,q.x,PORT_Y),ahead=(breadthAt(m,q.x+.2,PORT_Y)-breadthAt(m,q.x-.2,PORT_Y))/.4;
+      const at=new T.Matrix4().compose(new T.Vector3(q.x,PORT_Y,q.side*(beam+LAP+.012)),new T.Quaternion().setFromEuler(new T.Euler(0,(q.side>0?0:Math.PI)-Math.atan(ahead),0)),new T.Vector3(1,1,1));
+      kit.add(new T.TorusGeometry(.085,.022,3,6),'#3a2817',at);
+      const hole=new T.CircleGeometry(.082,6);hole.translate(0,0,.008);kit.add(hole,'#0f0b08',at);
+    }
+  }
+  // Wooden horn cleats inside the rail, where the braces and sheets are made fast.
+  function cleats(kit,m){
+    for(const side of [-1,1])for(const x of [-8.5,-5.2,1.9,4.4,9]){
+      const y=gunwale(m,x)-.09,z=side*(B().halfBeamAt(m,x)-.10);
+      for(const d of [-.06,.06])kit.rod([x+d,y-.07,z],[x+d,y+.01,z],.022,'#5e3d20',5,.022,true);
+      kit.rod([x-.17,y+.04,z],[x,y+.015,z],.018,'#5e3d20',5,.032);kit.rod([x,y+.015,z],[x+.17,y+.04,z],.032,'#5e3d20',5,.018);
+    }
+  }
+
   /* ---- Fittings that never move ------------------------------------------ */
   function fittings(kit,metal,scene){
     const T=scene.T,m=scene.model,f=m.cockpitFloorY,end=m.hullSections.at(-1)[0];
     const bottom=x=>B().hullBottom(m,x,0),along=(a,b,n,y,z,r,color,sides=6)=>kit.tube(range(a,b,n).map(x=>[x,y(x),z(x)]),r,color,sides);
     // Keel, and the stem and stern posts curling up from it.
-    along(-13.4,13.4,44,x=>bottom(x)-.07,()=>0,.085,POST,6);
+    along(-13.4,13.4,32,x=>bottom(x)-.07,()=>0,.085,POST,5);
     const post=[[13.4,bottom(13.4)-.05],[14.2,.16],[14.6,.7],[14.72,1.4],[14.74,2.05],[14.86,2.7],[14.80,3.22],[14.52,3.52],[14.20,3.48],[14.05,3.22],[14.16,3.0],[14.38,3.03]];
     const curve=new T.CatmullRomCurve3(post.map(p=>new T.Vector3(p[0],p[1],0)),false,'centripetal');
-    for(const way of [-1,1]){
-      const q=curve.getPoints(60).map(p=>[way*p.x,p.y,0]);
-      for(let i=1;i<q.length;i++){const r=j=>mix(.135,.05,smooth(.2,1,j/60));kit.rod(q[i-1],q[i],r(i-1),POST,8,r(i),i>1&&i<q.length-1);}
-    }
+    for(const way of [-1,1])stem(kit,T,curve.getPoints(32).map(p=>[way*p.x,p.y,0]),way);
+    rivets(kit,m);
     for(const side of [-1,1]){
       const z=(x,y)=>side*(breadthAt(m,x,y)-.02);
       // The gunwale, and a rubbing strake under the ports.
-      kit.tube(range(-1,1,60).map(q=>{const x=q*end*.995;return [x,gunwale(m,x)+.02,z(x,9)];}),.055,'#5e3d20',6);
-      kit.tube(range(-1,1,48).map(q=>{const x=q*12.6;return [x,.62,side*(breadthAt(m,x,.62)+LAP+.01)];}),.03,DARK,5);
+      kit.tube(range(-1,1,46).map(q=>{const x=q*end*.995;return [x,gunwale(m,x)+.02,z(x,9)];}),.055,'#5e3d20',6);
+      shieldRack(kit,metal,scene,side);
+      kit.tube(range(-1,1,44).map(q=>{const x=q*12.6;return [x,.62,side*(breadthAt(m,x,.62)+LAP+.01)];}),.03,DARK,4);
       // Stringer inside, on which the beams rest.
-      along(-12.6,12.6,32,()=>.55,x=>z(x,.55)-side*.11,.04,'#6f4a29',5);
+      along(-12.6,12.6,24,()=>.55,x=>z(x,.55)-side*.11,.04,'#6f4a29',4);
     }
     // Frames up the inside, a beam under every other pair of thwarts.
     const o=m.oars,step=(o.to-o.from)/(o.each-1);
     for(let i=-1;i<o.each;i+=2){
       const x=o.from+step*(i+.5),w=B().halfBeamAt(m,x),top=gunwale(m,x)-.03;
-      for(const side of [-1,1]){const rib=range(0,1,8).map(t=>{const z=w*Math.sin(t*Math.PI/2);return [x,B().hullBottom(m,x,z)+.09,side*Math.max(0,z-.09)];});rib.push([x,top,side*(w-.09)]);kit.tube(rib,.05,'#7a522d',5);}
+      for(const side of [-1,1]){const rib=range(0,1,4).map(t=>{const z=w*Math.sin(t*Math.PI/2);return [x,B().hullBottom(m,x,z)+.09,side*Math.max(0,z-.09)];});rib.push([x,top,side*(w-.09)]);kit.tube(rib,.05,'#7a522d',4);}
       kit.box(x,.56,0,.13,.09,2*breadthAt(m,x,.56)-.16,'#6a4626');
     }
     // Loose floor boards.
@@ -464,8 +579,14 @@
       const a=way*(12.4+i*.32),b=way*(12.4+(i+1)*.32),y=.62,wa=breadthAt(m,a,y)-.07,wb=breadthAt(m,b,y)-.07,q=[[a,y,-wa],[a,y,wa],[b,y,wb],[b,y,-wb]];
       kit.quad(...(way>0?q:q.reverse()),i%2?'#8c653e':'#9a7248');
     }
-    // The mast step and the great partner that holds it.
-    kit.box(m.mastX,f+.08,0,1.7,.16,.5,'#5e3d20');kit.box(m.mastX-.12,.95,0,.55,.18,2*breadthAt(m,m.mastX,.9)-.2,'#7a522d');
+    // The mast step, the beam that holds the mast and the mast fish on it.
+    kit.box(m.mastX,f+.08,0,1.7,.16,.5,'#5e3d20');kit.box(m.mastX-.12,.88,0,.34,.12,2*breadthAt(m,m.mastX,.9)-.2,'#7a522d');
+    mastFish(kit,m);
+    rowersBelow(kit,scene);
+    cleats(kit,m);
+    // Lines coiled down on the small decks and by the mast.
+    for(const [x,y,z,r] of [[-12.75,.63,-.25,.17],[-13.1,.63,.18,.13],[12.8,.63,.16,.17],[m.mastX+.75,f+.02,.02,.19]])
+      for(let i=0;i<2;i++)kit.place(new T.TorusGeometry(r*(1-.24*i),.02,3,11),i%2?'#9d8a62':ROPE,x,y+.018+i*.018,z,Math.PI/2,0,0);
     // Spare spars and a water butt amidships.
     for(const z of [-.17,.17])kit.rod([-6.5,f+.09,z],[5.5,f+.09,z],.055,'#9b7a50',6);
     kit.drum(3.4,f+.34,0,.30,.66,'#6f4b2b',.27,10);
