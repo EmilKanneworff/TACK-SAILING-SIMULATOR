@@ -314,6 +314,8 @@ function fixedBars(c){
   out.push(line('arch',-3.28,1.92,-.66,-3.28,1.92,.66,.3));
  }
  if(c.id==='mahogni')out.push(line('windscreen',.55,.7,-.75,.55,1.12,-.75,.08),line('windscreen',.55,.7,.75,.55,1.12,.75,.08),line('windscreen',.7,1.1,-.6,.7,1.1,.6,.08));
+ // A boat may name fixed parts above her deck in her config: [part, a, b, radius].
+ for(const b of c.bars||[])out.push(line(...b));
  if(c.wings&&c.gennakerTackX){
   // The pole ahead of the bow.
   out.push(line('sprit',c.stemHead.x-.3,c.stemHead.y,0,c.gennakerTackX,c.gennakerTackY,0,.04));
