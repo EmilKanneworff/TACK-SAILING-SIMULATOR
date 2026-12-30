@@ -773,7 +773,7 @@ body:not(.ferry-mode) .ferry-key,body:not(.craft-mode) .craft-help,.craft-mode #
 <h3>Om spillet</h3>
 <div class="menu-card about">
   <p class="about-line"><span>Version <code id="buildRevision">Lokal fil</code></span><button type="button" class="text-button" id="crashLogButton">Vis crashlog</button></p>
-  <details class="menu-fold" id="aboutGame"><summary>Kilder</summary><div class="credits"><p class="credits" id="soundCredits"></p><p>Kort: © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap-bidragydere</a> (<a href="https://opendatacommons.org/licenses/odbl/1-0/" target="_blank" rel="noopener">ODbL</a>)</p><p>Kysten ved Faaborg Fjord, moler, skrænter, siv og huse langs vandet samt skove, krat, hegn og træer: © GeoDanmark, Klimadatastyrelsen og kommunerne (<a href="https://creativecommons.org/licenses/by/4.0/deed.da" target="_blank" rel="noopener">CC BY 4.0</a>)</p><p>Dybder i bugten og det ydre hav: Indeholder data fra Geodatastyrelsen, Danmarks Dybdemodel, 50 m opløsning, hentet 29. og 30. december 2026. Model og data er ikke egnet til navigation. (<a href="https://dataforsyningen.dk/data/danmarks-dybdemodel" target="_blank" rel="noopener">Vilkår</a>)</p><p>Dybder: <a href="https://doi.org/10.12770/cf51df64-56f9-4a99-b1aa-36b8d7b743a1" target="_blank" rel="noopener">EMODnet Bathymetry (DTM 2024)</a> (<a href="https://creativecommons.org/licenses/by/4.0/deed.da" target="_blank" rel="noopener">CC BY 4.0</a>)</p><p>Terræn: Produced using Copernicus WorldDEM-30 © DLR e.V. 2010–2014 and © Airbus Defence and Space GmbH 2014–2018 provided under COPERNICUS by the European Union and ESA. All rights reserved. Organisationerne, der er ansvarlige for Copernicus-programmet i henhold til lov eller delegation, påtager sig intet ansvar for brugen af Copernicus WorldDEM-30.</p></div></details>
+  <details class="menu-fold" id="aboutGame"><summary>Kilder</summary><div class="credits"><p class="credits" id="soundCredits"></p><p>Kort: © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap-bidragydere</a> (<a href="https://opendatacommons.org/licenses/odbl/1-0/" target="_blank" rel="noopener">ODbL</a>)</p><p>Kysten ved Faaborg Fjord, moler, skrænter, siv og huse langs vandet samt skove, krat, hegn og træer: © GeoDanmark, Klimadatastyrelsen og kommunerne (<a href="https://creativecommons.org/licenses/by/4.0/deed.da" target="_blank" rel="noopener">CC BY 4.0</a>)</p><p>Huse ved Faaborg havn og på Lyø, Avernakø og Bjørnø: omrids og tagkant fra GeoDanmark, tagform og farver aflæst på Skråfoto, Klimadatastyrelsen og GeoDanmark (<a href="https://creativecommons.org/licenses/by/4.0/deed.da" target="_blank" rel="noopener">CC BY 4.0</a>)</p><p>Dybder i bugten og det ydre hav: Indeholder data fra Geodatastyrelsen, Danmarks Dybdemodel, 50 m opløsning, hentet 29. og 30. december 2026. Model og data er ikke egnet til navigation. (<a href="https://dataforsyningen.dk/data/danmarks-dybdemodel" target="_blank" rel="noopener">Vilkår</a>)</p><p>Dybder: <a href="https://doi.org/10.12770/cf51df64-56f9-4a99-b1aa-36b8d7b743a1" target="_blank" rel="noopener">EMODnet Bathymetry (DTM 2024)</a> (<a href="https://creativecommons.org/licenses/by/4.0/deed.da" target="_blank" rel="noopener">CC BY 4.0</a>)</p><p>Terræn: Produced using Copernicus WorldDEM-30 © DLR e.V. 2010–2014 and © Airbus Defence and Space GmbH 2014–2018 provided under COPERNICUS by the European Union and ESA. All rights reserved. Organisationerne, der er ansvarlige for Copernicus-programmet i henhold til lov eller delegation, påtager sig intet ansvar for brugen af Copernicus WorldDEM-30.</p></div></details>
 </div>
 </div></aside>
 <section class="modal-layer" id="lobbyPanel" role="dialog" aria-labelledby="lobbyTitle" aria-modal="true" hidden>
@@ -1690,11 +1690,13 @@ if(typeof module!=='undefined'&&module.exports)module.exports=SailingMap;
 <script src="assets/spray-sheet.js"></script>
 <script src="assets/bow-roller.js"></script>
 <script src="assets/film.js"></script>
+<script src="assets/shader-ahead.js"></script>
 <script src="assets/water-debug.js"></script>
 <script src="assets/land-cover-data.js"></script>
 <script src="assets/land-cover.js"></script>
 <script src="assets/outer-view.js"></script>
 <script src="assets/outer-towns.js"></script>
+<script src="assets/house-factory.js"></script>
 <script src="assets/landscape.js"></script>
 <script src="assets/ultra.js"></script>
 <script src="assets/boat-finish.js"></script>
@@ -8430,6 +8432,8 @@ function updateRenderBudget(seconds,active){
   if(!active||document.hidden){autoLevel.pause();meter.clear();return;}
   const programs=world.renderer.info.programs?.length??0,built=programs>shaders;shaders=programs;
   if(personal.meter)meter.add(seconds*1000);
+  // Auto judges nothing while the next level is being made ready.
+  if(globalThis.TackShaderAhead.waiting){autoLevel.pause();return;}
   const choose=quality==='auto',before=autoLevel.step;
   if(!autoLevel.frame(seconds,{choose,limit:personal.fpsLimit,debt:acc,gpuMs:performance.now()-world.gpuAt<1800?world.gpuMs:null,built}))return;
   fps=autoLevel.fps;
@@ -8498,12 +8502,14 @@ function frame(now){
     if(multiplayer){render.x+=networkView.x;render.y+=networkView.y;render.theta+=networkView.theta;}
     const weather=liveEnv();
     const auto=quality==='auto'&&active,renderStart=auto?performance.now():0;
-    world.setSharp(quality!=='auto'||autoLevel.sharp);world.setScale(quality==='auto'?autoLevel.scale:1);world.setGraphicsProfile(effectiveQuality);world.setCpuDetail(cpuDetail);
+    world.setSharp(quality!=='auto'||autoLevel.sharp);world.setScale(quality==='auto'?autoLevel.scale:1);
+    // The old level is drawn until the next one's programs are built.
+    const level=globalThis.TackShaderAhead.level(world,effectiveQuality);world.setGraphicsProfile(level);world.setCpuDetail(cpuDetail);
     globalThis.FriVindLobby?.render(renderDt);
     launch.draw(world,render);
     if(debug||showShapes||shapesOn)TackContactView.update(world,[render,...(fleet?.mapBoats()||[])],shapesOn=debug||showShapes);
     if(loading)globalThis.TackLoader.before(world);
-    world.timedDraw(()=>world.update(render,weather,course,renderDt,{cameraMode:launch.on?0:cameraMode,lookBack:!launch.on&&lookBack,quality:effectiveQuality,helpers:env.helpers,windArrows:personal.windArrows,crestSpray:personal.crestSpray,motionBlur:personal.motionBlur,rudderDebug:debug,look,paused:!active}),auto);
+    world.timedDraw(()=>world.update(render,weather,course,renderDt,{cameraMode:launch.on?0:cameraMode,lookBack:!launch.on&&lookBack,quality:level,helpers:env.helpers,windArrows:personal.windArrows,crestSpray:personal.crestSpray,motionBlur:personal.motionBlur,rudderDebug:debug,look,paused:!active}),auto);
     if(auto)autoLevel.drawMs+=performance.now()-renderStart;
     if(loading)globalThis.TackLoader.drawn(world);
     const chartInterval=(touchLayout.matches?90:55)+cpuDetail*25;
