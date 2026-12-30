@@ -10,7 +10,7 @@ test.use({launchOptions:{executablePath:process.env.CHROME_PATH||'/Applications/
   args:['--enable-unsafe-swiftshader','--disable-background-timer-throttling','--disable-renderer-backgrounding','--disable-backgrounding-occluded-windows']}});
 const PORT=34137;
 // Every boat that has an engine, the two sailing boats with one among them.
-const BOATS=['ferry','faaborg3','rib','jetski','gummi','minijet','speedboat','mahogni','windsurfer','yacht','dinghy'];
+const BOATS=['ferry','faaborg3','rib','jetski','gummi','minijet','speedboat','wakeboard','mahogni','windsurfer','yacht','dinghy'];
 let frontend;
 test.beforeAll(async()=>{frontend=spawn(process.execPath,['server/static.js'],{env:{...process.env,FRONTEND_PORT:String(PORT)}});await once(frontend.stdout,'data');});
 test.afterAll(()=>frontend.kill());
