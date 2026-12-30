@@ -140,12 +140,15 @@
       if(this.mode==='follow'&&Number.isFinite(s?.x)&&Number.isFinite(s?.y)){
         const q=map.chartPoint(s.x,s.y);
         this.view.x=this.goal.x=q.x;this.view.y=this.goal.y=q.y;
-        this.goal.scale=Math.min(this.maxScale,this.fitScale/Math.sqrt(size(s)));
+        // Only the change is applied, so the player's own zoom stays.
+        const near=1/Math.sqrt(size(s));
+        this.goal.scale=Math.min(this.maxScale,this.goal.scale*near/(this._near||1));this._near=near;
       }
       draw.call(this);
     },
     fitCourse(course,immediate=true){
       const goal=this.goal;
+      this._near=null;
       fitCourse.call(this,course,immediate);
       if(this.goal===goal||this.mode!=='course')return;
       // The fit was made in the world. Move it to the chart and scale it there.

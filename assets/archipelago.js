@@ -34,7 +34,7 @@ const zones=[
  // `reach` gives the true-scale radius by direction, as [east, north, metres].
  // Pressed into the 300 m circle, the bay came out as a thin curved arm.
  {id:'faaborg-havn',x:-20,y:130,inner:300,outer:2100,deck:1.5,depth:5,reach:[
-  [-128,-100,300],[-150,-100,1220],[-275,-100,1370],[-567,-100,1600],[-100,0,1940],[-567,100,1600],
+  [-100,-100,300],[-150,-100,1220],[-275,-100,1370],[-567,-100,1600],[-100,0,1940],[-567,100,1600],
   [-275,100,1400],[-173,100,1220],[-119,100,1190],[-84,100,1090],[-62,100,820],[-32,100,550],[-35,1000,300]]},
  {id:'dyreborg-havn',x:-1465,y:-2325,inner:105,outer:720,deck:1.3,depth:3.6},
  {id:'bjorno-havn',x:735,y:-2805,inner:85,outer:700,deck:1.3,depth:3.8}
@@ -54,23 +54,38 @@ function towards(z,dx,dy){
  const a=bearing(dx,dy),at=z.turns.findIndex(([b])=>b>a);
  if(at<1)return z;
  const [p,m]=z.turns[at-1],[q,n]=z.turns[at],inner=m+(n-m)*(a-p)/(q-p);
- return curve(z,inner,Math.max(z.outer,inner*5.1));
+ const side=curve(z,inner,Math.max(z.outer,inner*5.1)),mean=(side.outer*horizontalScale-inner)/side.span;
+ // All of it from 30 m of widening, none at the harbour's own radius.
+ side.sharp=Math.max(0,Math.min(1,(inner-z.inner)/30));
+ side.even=(mean-(1+horizontalScale)/101)/(1-2/101);
+ return side;
 }
 // Repeated multiplication gives the same bits in every JavaScript engine.
 const power21=x=>{const a=x*x,b=a*a,c=b*b;return c*c*b*x;};
+const power101=x=>{const a=x*x,b=a*a,c=b*b,d=c*c,e=d*d,f=e*e;return f*e*c*x;};
+// Where the true-scale radius has been widened, the ring is wide in real metres
+// and narrow in the game. Ends as sharp as these leave its middle evener, so no
+// stretch of water there is squeezed far harder than the rest. `sharp` is how
+// much of that profile a direction takes.
+function profile(z,t){
+ const n=z.middle*t+(1-z.middle)*(1-power21(1-t))/21+(horizontalScale-z.middle)*power21(t)/21;
+ if(!z.sharp)return n;
+ const sharp=z.even*t+(1-z.even)*(1-power101(1-t))/101+(horizontalScale-z.even)*power101(t)/101;
+ return n+(sharp-n)*z.sharp;
+}
 function warpRadius(z,r){
  if(r<=z.inner)return r;
  if(r>=z.outer)return r*horizontalScale;
- const t=(r-z.inner)/z.span;
- return z.inner+z.span*(z.middle*t+(1-z.middle)*(1-power21(1-t))/21+(horizontalScale-z.middle)*power21(t)/21);
+ return z.inner+z.span*profile(z,(r-z.inner)/z.span);
 }
 function unwarpRadius(z,d){
  if(d<=z.inner)return d;
  if(d>=z.outer*horizontalScale)return d/horizontalScale;
  let low=z.inner,high=z.outer;
- for(let i=0;i<10;i++){const r=(low+high)/2;if(warpRadius(z,r)<d)low=r;else high=r;}
+ // Halving is exact in every engine and safe where the profile bends sharply.
+ for(let i=0;i<(z.sharp?32:10);i++){const r=(low+high)/2;if(warpRadius(z,r)<d)low=r;else high=r;}
  let r=(low+high)/2;
- for(let i=0;i<4;i++){
+ if(!z.sharp)for(let i=0;i<4;i++){
   const t=(r-z.inner)/z.span,s=1-t,a=t*t,b=s*s,c=a*a,e=b*b,f=c*c,g=e*e;
   r-=(warpRadius(z,r)-d)/(z.middle+(1-z.middle)*g*g*e+(horizontalScale-z.middle)*f*f*c);
  }
