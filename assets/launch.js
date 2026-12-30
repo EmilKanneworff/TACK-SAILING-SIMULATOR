@@ -5,7 +5,8 @@
   'use strict';
   const clamp=(x,a,b)=>Math.max(a,Math.min(b,x)),mix=(a,b,t)=>a+(b-a)*t,smooth=(a,b,x)=>{x=clamp((x-a)/(b-a),0,1);return x*x*(3-2*x);};
   const DEG=Math.PI/180,VIEWS=['Følg bilen','Oppefra','Bakkamera','Fra broen'];
-  const has=id=>!!global.SailingTow?.TRAILERS[id],Drive=()=>global.TackTownDrive;
+  // The ramp and the town are Faaborg's: on another map no boat begins ashore.
+  const has=id=>!global.TackRegion?.world&&!!global.SailingTow?.TRAILERS[id],Drive=()=>global.TackTownDrive;
   const metres=x=>(Math.max(0,x)).toFixed(1).replace('.',',')+' m';
   // What the one key does right now, and what is written while it is done.
   const OFFER={free:'Frigør båden',fasten:'Spænd fast',board:'Gå om bord',leave:'Gå til bilen',line:'Hent med line',hitch:'Kobl på',rescue:'Træk bilen op'};

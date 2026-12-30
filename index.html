@@ -773,7 +773,7 @@ body:not(.ferry-mode) .ferry-key,body:not(.craft-mode) .craft-help,.craft-mode #
 <h3>Om spillet</h3>
 <div class="menu-card about">
   <p class="about-line"><span>Version <code id="buildRevision">Lokal fil</code></span><button type="button" class="text-button" id="crashLogButton">Vis crashlog</button></p>
-  <details class="menu-fold" id="aboutGame"><summary>Kilder</summary><div class="credits"><p class="credits" id="soundCredits"></p><p>Kort: © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap-bidragydere</a> (<a href="https://opendatacommons.org/licenses/odbl/1-0/" target="_blank" rel="noopener">ODbL</a>)</p><p>Kysten ved Faaborg Fjord: © GeoDanmark, Klimadatastyrelsen og kommunerne (<a href="https://creativecommons.org/licenses/by/4.0/deed.da" target="_blank" rel="noopener">CC BY 4.0</a>)</p><p>Huse ved Faaborg havn og på Lyø, Avernakø og Bjørnø: omrids og tagkant fra GeoDanmark, tagform og farver aflæst på Skråfoto, Klimadatastyrelsen og GeoDanmark (<a href="https://creativecommons.org/licenses/by/4.0/deed.da" target="_blank" rel="noopener">CC BY 4.0</a>)</p><p>Bugtens dybder: Indeholder data fra Geodatastyrelsen, Danmarks Dybdemodel, 50 m opløsning, hentet 29. december 2026. Model og data er ikke egnet til navigation. (<a href="https://dataforsyningen.dk/data/danmarks-dybdemodel" target="_blank" rel="noopener">Vilkår</a>)</p><p>Dybder: <a href="https://doi.org/10.12770/cf51df64-56f9-4a99-b1aa-36b8d7b743a1" target="_blank" rel="noopener">EMODnet Bathymetry (DTM 2024)</a> (<a href="https://creativecommons.org/licenses/by/4.0/deed.da" target="_blank" rel="noopener">CC BY 4.0</a>)</p><p>Terræn: Produced using Copernicus WorldDEM-30 © DLR e.V. 2010–2014 and © Airbus Defence and Space GmbH 2014–2018 provided under COPERNICUS by the European Union and ESA. All rights reserved. Organisationerne, der er ansvarlige for Copernicus-programmet i henhold til lov eller delegation, påtager sig intet ansvar for brugen af Copernicus WorldDEM-30.</p></div></details>
+  <details class="menu-fold" id="aboutGame"><summary>Kilder</summary><div class="credits"><p class="credits" id="soundCredits"></p><p>Kort: © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap-bidragydere</a> (<a href="https://opendatacommons.org/licenses/odbl/1-0/" target="_blank" rel="noopener">ODbL</a>)</p><p>Kysten ved Faaborg Fjord samt skove, krat, hegn og træer: © GeoDanmark, Klimadatastyrelsen og kommunerne (<a href="https://creativecommons.org/licenses/by/4.0/deed.da" target="_blank" rel="noopener">CC BY 4.0</a>)</p><p>Huse ved Faaborg havn og på Lyø, Avernakø og Bjørnø: omrids og tagkant fra GeoDanmark, tagform og farver aflæst på Skråfoto, Klimadatastyrelsen og GeoDanmark (<a href="https://creativecommons.org/licenses/by/4.0/deed.da" target="_blank" rel="noopener">CC BY 4.0</a>)</p><p>Dybder i bugten og det ydre hav: Indeholder data fra Geodatastyrelsen, Danmarks Dybdemodel, 50 m opløsning, hentet 29. og 30. december 2026. Model og data er ikke egnet til navigation. (<a href="https://dataforsyningen.dk/data/danmarks-dybdemodel" target="_blank" rel="noopener">Vilkår</a>)</p><p>Dybder: <a href="https://doi.org/10.12770/cf51df64-56f9-4a99-b1aa-36b8d7b743a1" target="_blank" rel="noopener">EMODnet Bathymetry (DTM 2024)</a> (<a href="https://creativecommons.org/licenses/by/4.0/deed.da" target="_blank" rel="noopener">CC BY 4.0</a>)</p><p>Terræn: Produced using Copernicus WorldDEM-30 © DLR e.V. 2010–2014 and © Airbus Defence and Space GmbH 2014–2018 provided under COPERNICUS by the European Union and ESA. All rights reserved. Organisationerne, der er ansvarlige for Copernicus-programmet i henhold til lov eller delegation, påtager sig intet ansvar for brugen af Copernicus WorldDEM-30.</p></div></details>
 </div>
 </div></aside>
 <section class="modal-layer" id="lobbyPanel" role="dialog" aria-labelledby="lobbyTitle" aria-modal="true" hidden>
@@ -963,9 +963,11 @@ body:not(.ferry-mode) .ferry-key,body:not(.craft-mode) .craft-help,.craft-mode #
 <script src="assets/simulation/boats.js"></script>
 <script src="assets/boat-order.js"></script>
 <script src="assets/simulation/guests.js"></script>
+<script src="assets/regions.js"></script>
 <script src="assets/archipelago.js"></script>
 <script src="assets/sea-chart.js"></script>
 <script src="assets/sea-depth-data.js"></script>
+<script src="assets/region-apply.js"></script>
 <script src="assets/landmark-houses.js"></script>
 <script src="assets/kanalvej.js"></script>
 <script src="assets/kanalvej16.js"></script>
@@ -6511,12 +6513,17 @@ class SailingScene {
     if(on===(this.sharp!==false))return;
     this.sharp=on;if(this.graphicsProfile)this.updatePixelBudget();
   }
+  // Auto's smaller picture. It builds no new shader, unlike another level.
+  setScale(scale){
+    if(scale===(this.autoScale??1))return;
+    this.autoScale=scale;if(this.graphicsProfile)this.updatePixelBudget();
+  }
   updatePixelBudget(){
     const profile=this.graphicsProfile;
     const width=this.canvas.clientWidth||global.innerWidth,height=this.canvas.clientHeight||global.innerHeight;
     const {pixelRatio,pixelBudget}=profile.sharp&&this.sharp!==false?profile.sharp:profile;
     const native=Math.min(global.devicePixelRatio||1,pixelRatio)*(this.renderScale??profile.scale);
-    const ratio=Math.min(native,Math.sqrt(pixelBudget/(width*height)));
+    const ratio=Math.min(native,Math.sqrt(pixelBudget/(width*height)))*(this.autoScale??1);
     if(Math.abs(this.renderer.getPixelRatio()-ratio)>.001)this.renderer.setPixelRatio(ratio);
   }
   updateRudderDebug(s,env,enabled){
@@ -6762,7 +6769,7 @@ const waveTrial=trial==='boelger',windTrial=trial==='lae';
 const dinghyTrial=waveTrial&&query.get('baad')==='laser';
 const trialHeading=dinghyTrial?-1.16:.36,trialSpeed=dinghyTrial?3.7:2.4;
 const geography=globalThis.ArchipelagoData;
-const startLocations={
+const startLocations=globalThis.TackRegion?.data?.starts||{
   default:null,
   bjorno:{x:185,y:-590},
   dyreborg:{x:-330,y:-480},
@@ -8328,7 +8335,7 @@ function restoreLastGood(reason){
 // The game is saved every ten seconds of free sailing alone. When the last
 // visit ended in a fault, a lost graphics card or a tab that closed without
 // saying goodbye, the start page offers to sail on from where she was.
-const RESUME_KEY='tack.resume.v1',RESUME_AGE=3*864e5,revision=document.querySelector('meta[name="fri-vind-revision"]')?.content||'lokal';
+const RESUME_KEY='tack.resume.v1'+(globalThis.TackRegion?.world?'.'+globalThis.TackRegion.id:''),RESUME_AGE=3*864e5,revision=document.querySelector('meta[name="fri-vind-revision"]')?.content||'lokal';
 let resumeSavedAt=-Infinity;
 function resumable(){
   const fleet=globalThis.FriVindLobby?.fleet;
@@ -8391,15 +8398,17 @@ function interpolate(alpha){
   return s;
 }
 let cpuDetail=quality==='auto'?autoLevel.detail:0;
+let shaders=0;
 function updateRenderBudget(seconds,active){
   if(!active||document.hidden){autoLevel.pause();meter.clear();return;}
+  const programs=world.renderer.info.programs?.length??0,built=programs>shaders;shaders=programs;
   if(personal.meter)meter.add(seconds*1000);
   const choose=quality==='auto',before=autoLevel.step;
-  if(!autoLevel.frame(seconds,{choose,limit:personal.fpsLimit,debt:acc,gpuMs:performance.now()-world.gpuAt<1800?world.gpuMs:null}))return;
+  if(!autoLevel.frame(seconds,{choose,limit:personal.fpsLimit,debt:acc,gpuMs:performance.now()-world.gpuAt<1800?world.gpuMs:null,built}))return;
   fps=autoLevel.fps;
   if(choose&&autoLevel.step!==before){
     effectiveQuality=autoLevel.tier;cpuDetail=autoLevel.detail;
-    personal.autoLevel={tier:autoLevel.tier,detail:autoLevel.detail,...(!autoLevel.sharp&&{sharp:false})};savePreferences();
+    personal.autoLevel={tier:autoLevel.tier,detail:autoLevel.detail,...(!autoLevel.sharp&&{sharp:false}),...(autoLevel.small&&{small:true})};savePreferences();
   }
   if(personal.meter)showMeter();
 }
@@ -8462,7 +8471,7 @@ function frame(now){
     if(multiplayer){render.x+=networkView.x;render.y+=networkView.y;render.theta+=networkView.theta;}
     const weather=liveEnv();
     const auto=quality==='auto'&&active,renderStart=auto?performance.now():0;
-    world.setSharp(quality!=='auto'||autoLevel.sharp);world.setGraphicsProfile(effectiveQuality);world.setCpuDetail(cpuDetail);
+    world.setSharp(quality!=='auto'||autoLevel.sharp);world.setScale(quality==='auto'?autoLevel.scale:1);world.setGraphicsProfile(effectiveQuality);world.setCpuDetail(cpuDetail);
     globalThis.FriVindLobby?.render(renderDt);
     launch.draw(world,render);
     if(debug||showShapes||shapesOn)TackContactView.update(world,[render,...(fleet?.mapBoats()||[])],shapesOn=debug||showShapes);
@@ -9267,7 +9276,7 @@ try{
   helmView=new globalThis.TackHelmView(P,setText);
   gear=createGearPanel();
   launch=globalThis.TackLaunch.now=new globalThis.TackLaunch({state:()=>state,easy:()=>env.difficulty==='easy',toast,setText,holdKey,wake:()=>audio.start(),focusSea:()=>$('sea').focus({preventScroll:true}),
-    restart:()=>start('free'),camera:()=>{lastRenderAt=0;updateUI();},wanted:()=>!waveTrial&&!windTrial&&personal.launch!=='water'&&personal.launch,
+    restart:()=>start('free'),camera:()=>{lastRenderAt=0;updateUI();},wanted:()=>!globalThis.TackRegion?.world&&!waveTrial&&!windTrial&&personal.launch!=='water'&&personal.launch,
     lever:()=>!!bridge.order.throttle,neutral:()=>bridge.now.neutral?.(),kept:key=>personal[key],keep:(key,value)=>{personal[key]=value;savePreferences();updateUI();},
     choose:value=>{personal.launch=value;savePreferences();syncSettings();}});
   // The pickup's bar, and the cards of the gear, stand at the bottom too.

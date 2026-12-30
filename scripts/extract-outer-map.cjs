@@ -6,6 +6,8 @@
 // buildings.json, the EMODnet raster emodnet.tif and the Copernicus GLO-30 tiles
 // N54_00_E010_00.tif and N55_00_E010_00.tif. All of the box 54.93-55.15 N,
 // 10.05-10.54 E. Writes assets/outer-map-data.js and assets/outer-towns.js.
+// The depths written here are EMODnet's alone: run scripts/bake-outer-depth.cjs
+// afterwards for Danmarks Dybdemodel.
 const fs=require('node:fs'),path=require('node:path');
 const root=path.resolve(__dirname,'..'),dir=process.argv[2];
 if(!dir)throw Error('Usage: extract-outer-map.cjs <dir>');
