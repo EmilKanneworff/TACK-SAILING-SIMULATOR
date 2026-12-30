@@ -6,7 +6,7 @@
 // heights-*.json ([lon,lat,metres] from GeoDanmark's road and slope lines inland), glo30/*.tif
 // (Copernicus GLO-30, where GeoDanmark has no heights), ddm.tiff (Danmarks Dybdemodel), emodnet.tiff
 // (depths where the Danish model has none), osm.json, osm-kyst.json and osm-se.json (Overpass "out body
-// geom": only what GeoDanmark does not hold or cover).
+// geom": only what GeoDanmark does not hold or cover), osm-broer.json (canals and bridges at Helsingborg).
 const fs=require('node:fs'),path=require('node:path'),{DatabaseSync}=require('node:sqlite');
 const {readTiff,sampler}=require('./bake-sea-depth.cjs');
 const root=path.resolve(__dirname,'..'),dir=process.argv[2];
@@ -175,6 +175,34 @@ const lands=[
   return {id:ven?'ven':'holm-'+i,name:ven?'Ven':'',hill:ven?20:2,forest:.06,metric:outline(r)};
  })
 ];
+// ---- Canals that the coastline leaves out: cut through the land between their two mouths. ----
+const extra=read('osm-broer.json').filter(e=>e.geometry);
+const nearOn=(ring,p)=>ring.reduce((best,a,i)=>{const b=ring[(i+1)%ring.length],dx=b[0]-a[0],dy=b[1]-a[1],t=Math.max(0,Math.min(1,((p[0]-a[0])*dx+(p[1]-a[1])*dy)/(dx*dx+dy*dy||1))),q=[a[0]+t*dx,a[1]+t*dy],d=dist(p,q);return d<best.d?{d,i,t,q}:best;},{d:Infinity});
+// `banks` are the two sides of the canal, each from one mouth to the other.
+function cut(ring,[a,b]){
+ const ends=[a[0],a.at(-1),b[0],b.at(-1)].map((p,k)=>({k,...nearOn(ring,p)}));
+ if(ends.some(e=>e.d>6))throw Error('A canal mouth is off the shore');
+ const marks=[...ends].sort((m,n)=>m.i-n.i||m.t-n.t),n=ring.length;
+ const arc=(from,to)=>{const out=[from.q];for(let i=(from.i+1)%n,left=(to.i-from.i+n)%n||(to.t<from.t?n:0);left--;i=(i+1)%n)out.push(ring[i]);out.push(to.q);return out;};
+ const pieces=[];
+ for(let k=0;k<4;k++){
+  const from=marks[k],to=marks[(k+1)%4],bank=[a,b].find((_,s)=>Math.floor(from.k/2)===s&&Math.floor(to.k/2)===s);
+  // A stretch between two ends of the same bank is closed by that bank; the others are the mouths.
+  if(bank)pieces.push([...arc(from,to),...(to.k%2?[...bank].reverse():bank).slice(1,-1)]);
+ }
+ if(pieces.length!==2)throw Error('A canal does not split its land in two');
+ return pieces.sort((x,y)=>Math.abs(area(y))-Math.abs(area(x)));
+}
+const oceanhamnen=extra.find(e=>e.id===1076639371);
+{
+ const p=geometry(oceanhamnen).slice(0,-1),skaane=lands.find(l=>l.id==='skaane');
+ const [main,pier]=cut(skaane.metric,[p.slice(0,8),p.slice(8,14)]);
+ skaane.metric=main;
+ lands.push({id:'oceanpiren',name:'',hill:2,forest:0,metric:pier});
+}
+// Harbours whose shore is stone quay all the way round, though no jetty line says so.
+const QUAYED=['helsingborg-soedra'];
+
 // Quays: the edges in a harbour that a jetty line or a mole of either source runs along.
 const gdHarbour=layer('havn'),gdBridges=layer('badebaadebro');
 const osmMoles=osm.filter(e=>e.type==='way'&&e.tags?.man_made==='breakwater').map(e=>({id:e.id,line:geometry(e),closed:closedWay(e)}));
@@ -184,7 +212,7 @@ for(const land of lands){
  const p=land.metric,quays=[];
  for(let i=1;i<p.length;i++){
   const a=p[i-1],b=p[i],mid=[(a[0]+b[0])/2,(a[1]+b[1])/2];
-  if(!inZone(mid)||!built(a,3.5)||!built(mid,3.5)||!built(b,3.5))continue;
+  if(!inZone(mid)||!zones.some(z=>QUAYED.includes(z.id)&&Math.hypot(mid[0]-z.x,mid[1]-z.y)<z.inner)&&!(built(a,3.5)&&built(mid,3.5)&&built(b,3.5)))continue;
   if(quays.length&&quays.at(-1)[1]===i-1)quays.at(-1)[1]=i;else quays.push([i-1,i]);
  }
  if(quays.length)land.quays=quays;
@@ -274,7 +302,8 @@ const look=h=>{
  return [wall,h.real>600?2:m>.8?1:0,Math.round(eaves*10)];
 };
 // Kronborg: four wings between the footprint's outer wall and its courtyard,
-// both GeoDanmark's. The towers' heights are judged by eye. Palette number 9 is copper.
+// both GeoDanmark's. Which tower stands where, and how tall, is judged by eye
+// from photographs. Palette number 9 is the castle's dark red tiles.
 const castleAt=at(56.03905,12.62178);
 function kronborg(c){
  const hull=houses.filter(h=>h.holes.length&&Math.hypot(h.x-c[0],h.y-c[1])<90).sort((a,b)=>b.real-a.real)[0];
@@ -283,17 +312,29 @@ function kronborg(c){
  const C=Math.cos(angle),S=Math.sin(angle),p=(u,v)=>[u*C-v*S,u*S+v*C];
  const span=ring=>{const u=ring.map(q=>q[0]*C+q[1]*S),v=ring.map(q=>q[1]*C-q[0]*S);return {u0:Math.min(...u),u1:Math.max(...u),v0:Math.min(...v),v1:Math.max(...v)};};
  const O=span(hull.ring),I=span(hull.holes[0]),eaves=Math.round(Math.max(12,Math.min(17,(hull.top??20)-ground(hull.x,hull.y)))*10);
- const part=(id,u0,u1,v0,v1,high,roof)=>{const along=u1-u0>=v1-v0;return {id:900000+id,wall:12,roof,eaves:high,angle:angle+(along?0:Math.PI/2),
+ const part=(id,u0,u1,v0,v1,high,roof)=>{const along=u1-u0>=v1-v0;return {id:900000+id,wall:15,roof,eaves:high,angle:angle+(along?0:Math.PI/2),
   at:p((u0+u1)/2,(v0+v1)/2),w:along?u1-u0:v1-v0,d:along?v1-v0:u1-u0};};
- const tower=(id,u,v,size,high)=>part(id,u-size/2,u+size/2,v-size/2,v+size/2,high,29);
+ // [kind, size, height of the stone shaft above the ground, x, y], in metric:
+ // 0 the flat cannon tower (south east), 1 the trumpeter's tower with the tall spire
+ // (south wing), 2 the king's (north west), 3 the queen's (north east), 4 the
+ // pigeon tower (south west), 5 a small copper dome on a wing.
+ const high=eaves/10,W=O.u1-O.u0,H=O.v1-O.v0;
+ const towers=[[0,17,high+13,O.u1-7,O.v0+7],[1,10,high+12,O.u0+W*.6,I.v0-3],[2,11,high+9,O.u0+4,O.v1-4],
+  [3,7,high+9,O.u1-2,O.v1-2],[4,9,high+5,O.u0+3,O.v0+3],
+  [5,5,high+4,(I.u1+O.u1)/2,(O.v0+O.v1)/2+8],[5,5,high+4,O.u0+W*.3,(I.v1+O.v1)/2]]
+  .map(([kind,size,tall,u,v])=>[kind,size,tall,...p(u,v)]);
+ // Stone gables over the outer walls: [x, y, bearing of the wall].
+ const gables=[];
+ for(const [u0,v0,u1,v1] of [[O.u0,O.v0,O.u1,O.v0],[O.u1,O.v0,O.u1,O.v1],[O.u1,O.v1,O.u0,O.v1],[O.u0,O.v1,O.u0,O.v0]]){
+  const run=Math.hypot(u1-u0,v1-v0),n=Math.floor((run-20)/13)+1;
+  for(let i=0;i<n;i++){const t=n>1?(12+(run-24)*i/(n-1))/run:.5,u=u0+(u1-u0)*t,v=v0+(v1-v0)*t;gables.push([...p(u,v),angle+Math.atan2(v1-v0,u1-u0)]);}
+ }
  return {centre:[hull.x,hull.y],reach:Math.max(hull.w,hull.d)/2+6,
-  size:{outer:[round(O.u1-O.u0),round(O.v1-O.v0)],court:[round(I.u1-I.u0),round(I.v1-I.v0)],eaves:eaves/10},
+  size:{outer:[round(O.u1-O.u0),round(O.v1-O.v0)],court:[round(I.u1-I.u0),round(I.v1-I.v0)],eaves:high},
+  eaves:high,angle,towers,gables,
   parts:[
    part(1,O.u0,O.u1,I.v1,O.v1,eaves,9),part(2,O.u0,O.u1,O.v0,I.v0,eaves,9),
-   part(3,I.u1,O.u1,I.v0,I.v1,eaves,9),part(4,O.u0,I.u0,I.v0,I.v1,eaves,9),
-   tower(5,O.u0+7,O.v1-7,14,eaves+170),tower(6,O.u1-7,O.v1-7,12,eaves+110),
-   tower(7,O.u1-7,O.v0+7,14,eaves+90),tower(8,O.u0+7,O.v0+7,12,eaves+60),
-   tower(9,O.u0+7,O.v1-7,6,eaves+280),tower(10,(O.u0+O.u1)/2+8,O.v0+6,10,eaves+240)]};
+   part(3,I.u1,O.u1,I.v0,I.v1,eaves,9),part(4,O.u0,I.u0,I.v0,I.v1,eaves,9)]};
 }
 const royal=kronborg(castleAt);
 // The ramparts round it: walls (GeoDanmark's structures), grass banks (the upper
@@ -314,6 +355,12 @@ const harbourLines=index(lands.flatMap(l=>[[...l.metric,l.metric[0]]]));
 const moles=index(osmMoles.map(m=>m.line));
 const beacons=osm.filter(e=>e.type==='node'&&/beacon|light_minor/.test(e.tags?.['seamark:type']||'')).map(e=>({id:e.id,p:metric(e.lon,e.lat),
  colour:e.tags['seamark:light:colour']||e.tags['seamark:beacon_lateral:colour']||'',height:Number(e.tags['seamark:light:height'])||4}));
+// Bridges over water: [width, height above the sea, x, y, ...]. They are drawn only; nothing stops at them.
+function bridges(port){
+ return extra.filter(e=>e.type==='way'&&e.tags?.bridge==='yes').map(e=>geometry(e))
+  .filter(line=>line.every(q=>Math.hypot(q[0]-port.x,q[1]-port.y)<port.radius)&&densify(line,3).some(q=>!onLand(game(q))))
+  .map(line=>[4,3.4,...simplify(line,.5).flatMap(q=>[round(q[0]-port.x),round(q[1]-port.y)])]);
+}
 const count={};
 const ports=PORTS.map(port=>{
  const {zone}=port,centre=game([port.x,port.y],3),local=p=>[round(p[0]-port.x),round(p[1]-port.y)];
@@ -375,7 +422,8 @@ const ports=PORTS.map(port=>{
  count[port.name]={jetties:docks.length,boats:boats.length,houses:buildings.length};
  return {id:port.id,name:port.name,x:centre[0],y:centre[1],docks,houses:[],
   beacons:beacons.filter(b=>near(b.p,30)).map(b=>[b.id,...game(b.p),/green/.test(b.colour)?'green':/red/.test(b.colour)?'red':'leading',b.height]),
-  scale:1,cx:centre[0],cy:centre[1],radius:port.radius,deck:zone.deck,boats,piles:[],buildings,town:[],roads:streets,parking:[],areas:[],...port.id==='kronborg'?{ramparts:ramparts(port)}:{}};
+  scale:1,cx:centre[0],cy:centre[1],radius:port.radius,deck:zone.deck,boats,piles:[],buildings,town:[],roads:streets,parking:[],areas:[],...port.id==='kronborg'?{ramparts:ramparts(port),castle:{eaves:royal.eaves,angle:round(royal.angle,3),
+   towers:royal.towers.map(([kind,size,tall,...q])=>[kind,size,round(tall),...local(q)]),gables:royal.gables.map(([x,y,turn])=>[...local([x,y]),round(turn,3)])}}:{},...bridges(port).length?{bridges:bridges(port)}:{}};
 });
 // ---- Sea marks and ferry lines ----
 const marks=osm.filter(e=>e.type==='node'&&/^buoy/.test(e.tags?.['seamark:type']||'')).flatMap(e=>{
