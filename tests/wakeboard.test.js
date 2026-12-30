@@ -41,9 +41,29 @@ test('full tanks make her heavier by the water and put her deeper', () => {
   assert.ok(!full.wakeBallast && Math.abs(full.hydro.weight - empty.hydro.weight) < 50);
 });
 
-test('the tanks fill over half a minute, not at once', () => {
-  const s = lie(boat(), 10, { ballast: 1 });
-  assert.ok(s.gear.ballast > .2 && s.gear.ballast < .5, `${s.gear.ballast}`);
+test('the tanks fill over some fifteen seconds, not at once', () => {
+  const s = lie(boat(), 5, { ballast: 1 });
+  assert.ok(s.wakeBallast > .2 * c.ballast.max && s.wakeBallast < .5 * c.ballast.max, `${s.wakeBallast}`);
+  lie(s, 15, { ballast: 1 });
+  assert.equal(s.wakeBallast, c.ballast.max);
+});
+
+// The orders the Bølge button gives.
+const WAVE = { ballast: 1, wedge: 1, surf: 1 };
+
+test('ready for the wave her stern sits clearly deeper, at rest and at surf speed', () => {
+  const stern = s => s.heave + c.hullSections[0][0] * Math.sin(s.pitch);
+  const flat = lie(boat(), 40), wave = lie(boat(), 40, WAVE);
+  assert.equal(wave.wakeBallast, c.ballast.max);assert.equal(wave.sternTrim, 1);assert.equal(wave.surfSide, 1);
+  assert.ok(wave.pitch > flat.pitch + 3.5 * D, `rest trim ${flat.pitch / D} to ${wave.pitch / D}`);
+  assert.ok(stern(wave) < stern(flat) - .2, `stern ${stern(flat)} to ${stern(wave)}`);
+  const at = (throttle, gear) => run(lie(boat(), 30, gear), 45, { steer: 0, motor: { throttle }, gear });
+  const plain = at(.37), surf = at(.62, WAVE);
+  for (const s of [plain, surf]) assert.ok(knots(s) > 9.5 && knots(s) < 11.5, `${knots(s)} knots`);
+  assert.ok(surf.pitch > plain.pitch + 3 * D, `under way ${plain.pitch / D} to ${surf.pitch / D}`);
+  // Pressed again, the orders are taken back and she comes up.
+  lie(wave, 45, {});
+  assert.ok(!wave.wakeBallast && !wave.sternTrim && !wave.surfSide && wave.pitch < flat.pitch + .5 * D);
 });
 
 test('she makes some 36 knots empty and still planes with full tanks', () => {
@@ -53,7 +73,7 @@ test('she makes some 36 knots empty and still planes with full tanks', () => {
   assert.ok(knots(full) > 27 && knots(full) < knots(empty) - 2, `full ${knots(full)}`);
 });
 
-test('she can be held at surf speed and at wakeboard speed', () => {
+test('full tanks can be held at surf speed, a light boat at wakeboard speed', () => {
   const at = (throttle, ballast) => knots(run(lie(boat(), 35, { ballast }), 50, { steer: 0, motor: { throttle }, gear: { ballast } }));
   const surf = at(.57, 1), board = at(.5, .25);
   assert.ok(surf > 8.5 && surf < 12.5, `surf ${surf}`);
@@ -71,10 +91,10 @@ test('the surf gate and the wedge are set by order, stay in range and stay finit
   assert.equal(sim.gear.sanitize({ ballast: -1 }), null);
 });
 
-test('the wedge presses her bow down when she planes', () => {
-  const go = wedge => run(lie(boat(), 5), 40, { steer: 0, motor: { throttle: 1 }, gear: { wedge } });
+test('the wedge pulls her stern down when she moves', () => {
+  const go = wedge => run(lie(boat(), 5), 40, { steer: 0, motor: { throttle: .45 }, gear: { wedge } });
   const up = go(0), down = go(1);
-  assert.ok(down.pitch < up.pitch - .3 * D, `${up.pitch / D} to ${down.pitch / D}`);
+  assert.ok(down.pitch > up.pitch + .3 * D, `${up.pitch / D} to ${down.pitch / D}`);
 });
 
 test('a hard turn at full speed leans her in and does not roll her over', () => {

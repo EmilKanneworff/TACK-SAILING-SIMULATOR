@@ -215,9 +215,9 @@ function prepare(s,c,env,dt,ctrl,order,rescue){
   const jammed=ask.fenders&&g.fenders>.8&&g.fenders<1&&s.ground?.fenders?.press.some(x=>x>.5);
   follow('fenders',ask.fenders?jammed?.98:1:0,0,.28);
  }
- // A tow boat's pumps fill and empty the tanks, some half a minute for all of
+ // A tow boat's pumps fill and empty the tanks, some quarter of a minute for all of
  // it; the gates and the wedge swing over in a couple of seconds.
- if(has(c,'ballast'))follow('ballast',clamp(ask.ballast||0,0,1),0,1/30);
+ if(has(c,'ballast'))follow('ballast',clamp(ask.ballast||0,0,1),0,1/15);
  if(has(c,'surf'))follow('surf',clamp(ask.surf||0,-1,1),0,.7);
  if(has(c,'wedge'))follow('wedge',clamp(ask.wedge||0,0,1),0,.5);
  // What the water round her is made from, by the names the wake code reads.

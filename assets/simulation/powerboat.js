@@ -389,11 +389,12 @@ function hull(s,c,a,env,dt,hydro){
  if(k.squat)out.add({x:k.squatX??data[0].x,y:0,z:0},0,0,-k.squat*weight*Math.max(0,m.bowWave)*Math.min(1,wettedArea/data.area));
  const waves=weight*(k.slowWaves*smooth(.12,.34,fn)+k.waves*smooth(.30,.50,fn))*(1-smooth(.75,k.wavesPast,fn));
  const base=k.centre;
- // A wedge under the transom lifts the stern, which presses the bow down.
+ // A wake boat's wedge under the transom is a foil that pulls the stern down.
+ // Past some speed it is feathered, so the pull grows no further.
  const down=c.wedge&&s.sternTrim||0;
  if(down&&speed>0){
-  const w=c.wedge,at={x:w.x,y:w.y,z:0},hit=P.waterContact(s,at,env),load=.5*rho*speed*speed*w.area*w.lift*w.angle*down*smooth(0,.15,hit.depth);
-  if(load)out.add(at,-load*w.angle*down*.5,0,load);
+  const w=c.wedge,at={x:w.x,y:w.y,z:0},hit=P.waterContact(s,at,env),load=.5*rho*Math.min(speed,w.full)**2*w.area*w.lift*w.angle*down*smooth(0,.15,hit.depth);
+  if(load)out.add(at,-load*w.angle*down*.5,0,-load);
  }
  // Run too flat, she pushes her bow through the water instead of over it.
  const plough=.5*rho*k.plough*speed*Math.abs(speed)*smooth(1.7,.1,s.pitch/D)*smooth(9,16,Math.abs(speed))*deep;

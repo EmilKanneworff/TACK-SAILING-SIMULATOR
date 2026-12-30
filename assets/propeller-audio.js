@@ -27,7 +27,7 @@ const KINDS={
  mahogni:{gear:1.40,push:8000,rush:.55,low:[200,1100],gurgle:1.0,chop:.8,spit:.10,splash:1.1,clunk:['stern',1.8,1],deep:1,back:.9,calm:1},
  sportsfisker:{gear:2.0,push:36000,rush:.80,low:[140,800],gurgle:.8,chop:.9,spit:.05,splash:1.4,clunk:['deep',1.7,.8],deep:1,back:.85,calm:1},
  gummi:{gear:2.08,push:900,rush:.40,low:[320,1700],gurgle:.55,chop:.6,spit:.05,splash:.55,clunk:['metal',3,1.3],deep:1,back:.7,slosh:.8,calm:1},
- wakeboard:{gear:1.50,push:7000,rush:.55,low:[200,1100],gurgle:.95,chop:.8,spit:.08,splash:1.0,clunk:['stern',1.8,1],deep:1,back:.85,calm:1},
+ wakeboard:{gear:1.70,push:7000,rush:.55,low:[200,1100],gurgle:.95,chop:.8,spit:.08,splash:1.0,clunk:['stern',1.8,1],deep:1,back:.85,calm:1},
  racerkat:{gear:1.60,push:11000,rush:.75,low:[180,1200],gurgle:.7,chop:1,spit:.15,splash:1.2,clunk:['stern',1.9,1],deep:1,back:.85,calm:1},
  jetski:{gear:1,push:6000,rush:.58,low:[340,1500],gurgle:.45,chop:.55,spit:.05,splash:.7},
  // The Daycruiser's sterndrive shifts like the Mahogni's: a dog clutch down in the leg.

@@ -6,19 +6,20 @@
   const {CRAFT,page:{ahead,KNOT}}=global.TackHelms,OTHER=CRAFT.mahogni;
   CRAFT.wakeboard={...OTHER,
     hide:['spin'],
-    help:{eyebrow:'Wakeboard 23',title:'Fyld tankene. Vælg side.',intro:'En båd på 7,0 meter til wakeboard og surf med tårn, en V8 på 400 hk og 1700 kg vand i tankene, når de er fulde. Hun når cirka 36 knob tom.',keys:[
+    help:{eyebrow:'Wakeboard 23',title:'Tryk Bølge.',intro:'En båd på 7,0 meter til wakeboard og surf med tårn, en V8 på 400 hk og 1700 kg vand i tankene, når de er fulde. Hun når cirka 36 knob tom.',keys:[
       ['↑ / ↓','Skub gashåndtaget frem eller tilbage. Gassen bliver, hvor du slipper den, og standser i neutral.'],
       ['← / →','Drej rattet. Roret bag skruen drejer båden. 0 retter rattet op.'],
-      ['Y, så 4–6','Badering · Ballast · Surf-side (fra, bagbord, styrbord)'],
-      ['Y to gange, så 4','Wedge under hækken: oppe, halvt nede, nede.'],
+      ['Y, så 5','Bølge: fulde tanke, wedge nede og surf-side med ét tryk. Igen tømmer.'],
+      ['Y, så 4 og 6','Badering · Surf-side'],
+      ['Y to gange, så 4–5','Ballast · Wedge (oppe, halvt nede, nede)'],
       ['X · N','Brems, til båden ligger stille · Neutral, så båden glider'],
       ['H, så 4–6','Fortøj ved en bro · Fendere ud eller ind'],
       ['L · T','Lanterner · Horn']],tips:[
-      ['Surf.','Fyld tankene, vælg side med Surf-side, og hold 10–12 mph (9–10 knob).'],
+      ['Surf.','Tryk Bølge (Y, så 5), og hold 10–11 knob.'],
       ['Wakeboard.','Hold 19–24 mph (17–21 knob). Vand i tankene giver en dybere båd.'],
       ['Med fuld ballast.','Båden vejer over 4 ton. Hun skal have meget gas for at komme op at plane, og hun glider langt.'],
       ['I havnen.','Roret virker kun, når der løber vand forbi det. Giv korte tryk frem, mens rattet er lagt over.']]},
-    camera:'BALLAST OG SURF Y · BREMS X · FORTØJ H',
+    camera:'BØLGE Y 5 · BREMS X · FORTØJ H',
     names:{bridge:'Rat og gas',motor:'Motor'},
     actions:{bridge:OTHER.actions.bridge,motor:(card,c)=>[...card.lever(c)],moor:OTHER.actions.moor},
     readings(m){const e=m.engines[0];return ['Motor '+global.TackLever.revs(e.shown??e.rpm)+(e.gear<0?' bak':''),''];},

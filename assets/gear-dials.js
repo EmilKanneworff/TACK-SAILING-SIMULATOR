@@ -85,7 +85,7 @@
     }
     // The toys that are towed have a group of their own, Vandsport, behind one dial.
     play(){
-      return this.panel.tools('leg').length?[{id:'play',name:'Vandsport',key:'Y',icon:'tube',group:'leg',read:c=>{const out=!!c.command.tube;return {on:out,value:+out,text:out?'Ringen er ude':c.gear.has('ballast')?'Badering, ballast og surf':'Badering'};}}]:[];
+      return this.panel.tools('leg').length?[{id:'play',name:'Vandsport',key:'Y',icon:'tube',group:'leg',read:c=>{const out=!!c.command.tube;return {on:out,value:+out,text:out?'Ringen er ude':c.gear.has('ballast')?'Badering, bølge og surf':'Badering'};}}]:[];
     }
     gearDial(tool){
       return {id:tool.id,name:tool.name,key:tool.hint||'',spare:!['fenders','berth','anchor'].includes(tool.id),detail:tool.detail,press:button=>this.panel.press(tool,button),read:c=>{
