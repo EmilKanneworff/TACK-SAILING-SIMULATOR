@@ -41,7 +41,7 @@ const zones=(R.zones||[
   [-275,100,1400],[-173,100,1220],[-119,100,1190],[-84,100,1090],[-62,100,820],[-32,100,550],[-35,1000,300]]},
  {id:'dyreborg-havn',x:-1465,y:-2325,inner:105,outer:720,deck:1.3,depth:3.6},
  {id:'bjorno-havn',x:735,y:-2805,inner:85,outer:700,deck:1.3,depth:3.8}
-].map(z=>({...curve(z,z.inner,z.outer),turns:z.reach&&z.reach.map(([x,y,m])=>[bearing(x,y),m])}));
+]).map(z=>({...curve(z,z.inner,z.outer),turns:z.reach&&z.reach.map(([x,y,m])=>[bearing(x,y),m])}));
 // slope = middle + (1-middle)(1-t)^20 + (quarter-middle)t^20
 function curve(z,inner,outer){
  const span=outer-inner,mean=(outer*horizontalScale-inner)/span;
@@ -103,7 +103,7 @@ const mapPoints=points=>points.map(([x,y])=>fromMetric(x,y));
 // water gives the room back until `end`, so that nothing further off moves.
 // Only the island and what stands on it grows. The marks, routes and courses
 // are where they were. Directions from the harbour never change.
-const growths=[
+const growths=R.growths||[
  {id:'lyo',x:-1299.125,y:-1123.9,s:1.3,r0:70,r1:160,R:720,end:1356},
  {id:'avernako',x:171.9,y:-1470.3,s:1.2,r0:70,r1:160,R:810,end:1262}
 ];
@@ -159,7 +159,7 @@ function terrainMetric(x,y){
 }
 const onGrown=points=>points.map(p=>grown(p.x,p.y));
 const harbours=zones.map(z=>({id:z.id,x:z.x*horizontalScale,y:z.y*horizontalScale,
- radius:z.inner,outer:z.outer*horizontalScale,deck:z.deck,depth:z.depth}));
+ radius:z.inner,outer:z.outer*horizontalScale,deck:z.deck,depth:z.depth,keep:z.keep}));
 // The canal through Faaborg runs on under Kanalvej to the channel that comes in
 // from the sea east of the harbour, and a boat can take it from end to end (the
 // owner asked for this on 27 December). Between the two, the land of Fyn is cut
@@ -195,12 +195,12 @@ function cutCanal(list){
  out.push({...fyn,id:'faaborg-havnekvarter',name:'Faaborg havnekvarter',points:south,quays:harbour,chartCoast:null,whole,banks:[[0,1]]});
  return out;
 }
-const landsCut=cutCanal(lands);
+const landsCut=cutCanal(R.lands||lands);
 g.ArchipelagoData={
- version:'faaborg-harbours-1',quarterVersion:'faaborg-quarter-1',horizontalScale,origin,growths,grown,terrainMetric,fromMetric,toMetric,fromLatLon,harbours,
+ version:R.version||'faaborg-harbours-1',quarterVersion:'faaborg-quarter-1',horizontalScale,origin,growths,grown,terrainMetric,fromMetric,toMetric,fromLatLon,harbours,
  lands:landsCut.map(l=>({...l,points:growths.find(z=>z.id===l.id)?.after.points??mapPoints(l.points),chartCoast:l.chartCoast&&mapPoints(l.chartCoast),whole:l.whole&&{...l.whole,points:mapPoints(l.whole.points)}})),
- roads:roads.map(r=>({...r,points:onGrown(mapPoints(r.points))})),
- landmarks:landmarks.map(mark=>{const p=fromMetric(mark.x,mark.y);return {...mark,...grown(p.x,p.y)};}),
- bounds:mapBounds(bounds),fieldBounds:mapBounds(fieldBounds),spawn:fromMetric(0,0),windTrial:fromMetric(-1150,-2273)
+ roads:(R.roads||roads).map(r=>({...r,points:onGrown(mapPoints(r.points))})),
+ landmarks:(R.landmarks||landmarks).map(mark=>{const p=fromMetric(mark.x,mark.y);return {...mark,...grown(p.x,p.y)};}),
+ bounds:mapBounds(R.bounds||bounds),fieldBounds:mapBounds(R.fieldBounds||fieldBounds),spawn:fromMetric(...(R.spawn||[0,0])),windTrial:fromMetric(-1150,-2273)
 };
 });

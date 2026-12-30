@@ -231,7 +231,7 @@ function bedDepth(x,y,depth,distance){
   const d2=(x-k.x)**2+(y-k.y)**2;
   if(d2<k.to*k.to)share=Math.min(share,smooth((Math.sqrt(d2)-k.from)/(k.to-k.from)));
  }
- share=Math.max(share,smooth((BAY.x-x)/BAY.ease)*smooth((y-BAY.y)/BAY.ease));
+ if(!g.TackRegion?.world)share=Math.max(share,smooth((BAY.x-x)/BAY.ease)*smooth((y-BAY.y)/BAY.ease));
  const real=share>0?surveyedDepth(x,y):null;
  if(real===null)return depth;
  let target=real*clamp(distance/SHELF,0,1);
@@ -242,7 +242,7 @@ function bedDepth(x,y,depth,distance){
  }
  if(near<900)target=Math.max(target,Math.min(depth,FAIRWAY)*(1-smooth((Math.sqrt(near)-12)/18)));
  const berth=(x-MARINA.x)**2+(y-MARINA.y)**2;
- if(berth<MARINA.to**2)target=Math.max(target,Math.min(depth,MARINA.depth)*(1-smooth((Math.sqrt(berth)-MARINA.from)/(MARINA.to-MARINA.from))));
+ if(!g.TackRegion?.world&&berth<MARINA.to**2)target=Math.max(target,Math.min(depth,MARINA.depth)*(1-smooth((Math.sqrt(berth)-MARINA.from)/(MARINA.to-MARINA.from))));
  return depth+(target-depth)*share;
 }
 function sample(x,y,bare){

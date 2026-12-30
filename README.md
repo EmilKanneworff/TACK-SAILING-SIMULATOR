@@ -102,13 +102,11 @@ Spillets udgave af øhavet bruger en fjerdedel af de geografiske afstande på å
 
 Kystlinjer, veje, stednavne, skove, marker og hegn er udtrukket og forenklet fra OpenStreetMap. Terrænhøjden er interpoleret fra Copernicus GLO-30. Det samme terræn bruges af landkontakt, kystlæ og 3D-scenen, mens bølgefeltet også bruger vandstrækningen op mod vinden. Havbunden er en beregnet spilmodel, og havnenes bygningsdetaljer er stiliserede. [Datakilder og licenser](ASSETS.md)
 
-<<<<<<< HEAD
+Kysten ved Faaborg Fjord mod Dyreborg er fra GeoDanmark (© Klimadatastyrelsen og kommunerne, CC BY 4.0). Kajkanter, kanalen og resten af øhavet er stadig fra OpenStreetMap, fordi GeoDanmark ikke har en samlet kajlinje i havnene. Dybden i bugten er fra Geodatastyrelsen: indeholder data fra Geodatastyrelsen, Danmarks Dybdemodel, 50 m opløsning, hentet 29. december 2026. Model og data er ikke egnet til navigation. [Vilkår](https://dataforsyningen.dk/data/danmarks-dybdemodel).
+
 ### Et andet kort: Nivå Bugt til Helsingør (udkast)
 
 Vælges under **Kort** på startskærmen eller i Menu, eller med `?kort=oeresund`. `assets/regions.js` har listen over kort; `assets/oeresund-data.js` er bygget af `scripts/build-oeresund.cjs` ud fra GeoDanmark (© Klimadatastyrelsen og kommunerne, CC BY 4.0), Danmarks Dybdemodel, EMODnet og OpenStreetMap (© bidragydere, ODbL 1.0) til det, de første ikke dækker. Ikke til navigation.
-=======
-Kysten ved Faaborg Fjord mod Dyreborg er fra GeoDanmark (© Klimadatastyrelsen og kommunerne, CC BY 4.0). Kajkanter, kanalen og resten af øhavet er stadig fra OpenStreetMap, fordi GeoDanmark ikke har en samlet kajlinje i havnene. Dybden i bugten er fra Geodatastyrelsen: indeholder data fra Geodatastyrelsen, Danmarks Dybdemodel, 50 m opløsning, hentet 29. december 2026. Model og data er ikke egnet til navigation. [Vilkår](https://dataforsyningen.dk/data/danmarks-dybdemodel).
->>>>>>> origin/main
 
 ### Havne i 1:1
 
