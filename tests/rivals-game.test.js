@@ -30,10 +30,18 @@ test('a race alone starts with four computer boats, and they sail', async ({ pag
   await page.waitForTimeout(8000);
   const after = await page.evaluate(() => ({ boats: [...TackRivalView.fleet.boats.values()].map(s => [s.x, s.y]),
     behind: SAILING_GAME.state.time - TackRivalView.info.time,
-    drawn: [...TackRivalView.fleet.actors.values()].filter(a => a.boatRoot.visible).length + [...TackRivalView.fleet.silhouettes.values()].filter(a => a.root.visible).length }));
+    drawn: [...TackRivalView.fleet.actors.values()].filter(a => a.boatRoot.visible).length + [...TackRivalView.fleet.silhouettes.values(), ...TackRivalView.fleet.lites.values()].filter(a => a.root.visible).length }));
   after.boats.forEach((at, i) => expect(Math.hypot(at[0] - before[i][0], at[1] - before[i][1])).toBeGreaterThan(5));
   expect(Math.abs(after.behind)).toBeLessThan(1);
   expect(after.drawn).toBe(4);
+  // The player over the line: the others sail on.
+  await page.evaluate(() => {
+    const course = SAILING_GAME.course, update = course.update;
+    course.update = function () { this.update = update; this.finished = true; this.phase = 'finished'; return [{ type: 'finish' }]; };
+  });
+  await page.waitForSelector('#finish:not([hidden])');
+  const then = await page.evaluate(() => TackRivalView.info.time);
+  await page.waitForFunction(then => TackRivalView.info.time > then + 3, then, { timeout: 60000 });
   // Leaving the race takes them away.
   await page.evaluate(() => document.querySelector('#finishFree').click());
   await page.waitForFunction(() => !TackRivalView.fleet);

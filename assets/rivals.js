@@ -61,6 +61,8 @@
       return { id: 'rival' + (i + 1), name: NAMES[i], colour: COLOURS[i], level: mine, state, course, helm, time: null, control: null };
     });
     let ticks = 0, measured = !measure;
+    // The others' stern waves, where the simulation keeps them (wakes.js).
+    const wakes = sim.wakes?.();
 
     function learn(steps) {
       if (measured || !measure.run(steps)) return measured;
@@ -78,6 +80,8 @@
       const others = boats.map(b => ({ id: b.id, x: b.state.x, y: b.state.y, vx: b.state.vx, vy: b.state.vy, length: boat.length }));
       if (player) others.push({ ...player, id: 'player' });
       const stepped = [];
+      if (player) Object.assign(ghost, player, { boatId: player.boatId || boatId });
+      wakes?.record([...boats.map(b => b.state), ...(player ? [ghost] : [])], world.time);
       for (const b of boats) {
         const s = b.state;
         // On a slow computer a boat far off is reckoned every other step, at
@@ -100,10 +104,10 @@
         before.set(b.id, { x: s.x, y: s.y, theta: s.theta, heel: s.heel, pitch: s.pitch, capsized: s.capsized, recovering: s.recovering });
         sim.stepFleetBoat(s, b.control, { ...own, lee: lees.filter(l => l.id !== b.id), ironsHelp: b.control.ironsHelp, helmHold: false,
           controlRate: b.control.controlRate, controlSensitivity: b.control.controlSensitivity, motionDamping: b.control.motionDamping,
-          marks: model.buoys }, h, world, world.time * 1000);
+          marks: model.buoys, wakes }, h, world, world.time * 1000);
         entries.push({ id: b.id, state: s });
       }
-      if (player) { Object.assign(ghost, player, { boatId: player.boatId || boatId }); entries.push({ id: 'player', state: ghost }); }
+      if (player) entries.push({ id: 'player', state: ghost });
       sim.resolveContacts(entries);
       for (const { b, h } of stepped) {
         // A bump moves her only a little. Her track is judged as the player's is alone.

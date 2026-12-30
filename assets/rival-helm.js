@@ -145,7 +145,8 @@
       }
       for (let i = 1; i <= 5; i++) {
         const angle = arc.startAngle + arc.rotation * (arc.sweep + .35) * i / 5;
-        points.push({ x: mark.x + Math.cos(angle) * radius, y: mark.y + Math.sin(angle) * radius, tight: true });
+        // Near enough is well inside the ring, or she cuts across it and misses.
+        points.push({ x: mark.x + Math.cos(angle) * radius, y: mark.y + Math.sin(angle) * radius, tight: true, ring: radius * .7, from: mark });
       }
       ranges.push({ first, last: points.length - 1 });
     }
@@ -159,9 +160,10 @@
     // Her habits: which side she likes and which buoy of a gate.
     const favourite = next() < .5 ? -1 : 1, gateChoice = next() < .5 ? 0 : 1, phase = next() * 100;
     const { points, ranges } = waypoints(course.model, course.route, gateChoice);
-    const lane = (next() - .5) * 2;
-    let returning = false, wasReturning = false, spot = null;
-    let know = numbers || guess(c), target = 0, tack = favourite, thought = -Infinity, heading = null;
+    // Where on the line she goes for: straight ahead of where she lay, so a
+    // full fleet does not all make for its middle.
+    let lane = null, returning = false, wasReturning = false, spot = null, irons = 0, stalled = 0, held = 0;
+    let wide = 1, rounding = -1, know = numbers || guess(c), target = 0, tack = favourite, thought = -Infinity, heading = null;
     let turnedAt = -Infinity, slow = 0, escape = 0, escapeSide = 1, escapeFrom = null, bestDistance = Infinity, progressAt = 0, lastTarget = -1;
     const margin = Math.max(.7, (c.hullDepth || .5) + .9);
     const deep = (x, y) => !terrain || -terrain.heightAt(x, y) > margin;
@@ -187,23 +189,25 @@
       const { centre, a, b } = course.model.startLine, axis = course.model.axis;
       const width = Math.hypot(b.x - a.x, b.y - a.y), tx = (b.x - a.x) / width, ty = (b.y - a.y) / width;
       const over = (s.x - centre.x) * axis.x + (s.y - centre.y) * axis.y;
-      const lateral = (s.x - centre.x) * tx + (s.y - centre.y) * ty;
-      const bearing = Math.atan2(centre.y - s.y, centre.x - s.x);
+      const across = (s.x - centre.x) * tx + (s.y - centre.y) * ty;
+      if (lane === null) lane = clamp(across, -width * .35, width * .35);
+      const lateral = across - lane, gate = { x: centre.x + tx * lane, y: centre.y + ty * lane };
+      const bearing = Math.atan2(gate.y - s.y, gate.x - s.x);
       const fetching = side => {
         const h = origin + side * know.upTrack, rise = Math.cos(h) * axis.x + Math.sin(h) * axis.y;
-        return over < 0 && rise > .2 && Math.abs(lateral - over / rise * (Math.cos(h) * tx + Math.sin(h) * ty)) < width * .4;
+        return over < 0 && rise > .2 && Math.abs(across - over / rise * (Math.cos(h) * tx + Math.sin(h) * ty)) < width * .4;
       };
       const free = over < 0 && Math.abs(wrap(bearing - origin)) >= know.upTrack;
       const side = fetching(tack) ? tack : fetching(-tack) ? -tack : 0;
       const run = Math.max(30, c.length * 2 + 16, know.upSpeed * 9), h = origin + favourite * know.upTrack;
-      const back = { x: centre.x - Math.cos(h) * run, y: centre.y - Math.sin(h) * run };
+      const back = { x: gate.x - Math.cos(h) * run, y: gate.y - Math.sin(h) * run };
       if (over > 1 || !free && !side) returning = true;
       if (returning && over < -c.length - 2 && (free || side) &&
           (over < -run * .5 || Math.hypot(s.x - back.x, s.y - back.y) < Math.max(10, c.length * 2))) returning = false;
       if (returning) return back;
       if (side) tack = side;
       // Behind the line and able to fetch it: straight across.
-      return { x: centre.x, y: centre.y, heading: free ? bearing : origin + tack * know.up };
+      return { x: gate.x, y: gate.y, heading: free ? bearing : origin + tack * know.up };
     }
 
     // The point she sails for, moved on as she reaches each.
@@ -217,14 +221,26 @@
       }
       const point = points[Math.min(target, points.length - 1)];
       const distance = Math.hypot(point.x - s.x, point.y - s.y);
-      const reach = point.reach ?? Math.max(point.tight ? 5.5 : 7, c.length * (point.tight ? 1.2 : 1.8), know.upSpeed * (point.tight ? 1.2 : 2));
+      const plain = point.reach ?? Math.max(point.tight ? 5.5 : 7, c.length * (point.tight ? 1.2 : 1.8), know.upSpeed * (point.tight ? 1.2 : 2));
+      const reach = point.ring ? Math.min(plain, Math.max(c.length * .8, point.ring * wide)) : plain;
       // Past it and close by counts too: she does not go back for a point.
       const after = points[Math.min(target + 1, points.length - 1)];
-      const past = distance < reach * 2.5 && (s.x - point.x) * (after.x - point.x) + (s.y - point.y) * (after.y - point.y) > 0;
+      // On another go she sails right back to the start of the mark first.
+      const again = wide > 1 && range && target === range.first;
+      const past = !again && distance < reach * 2.5 && (s.x - point.x) * (after.x - point.x) + (s.y - point.y) * (after.y - point.y) > 0;
       // The last point of a mark is held until the course has taken the rounding.
       if ((distance < reach || past) && target < points.length - 1 && !(range && target === range.last)) target++;
-      else if (range && target === range.last && distance < reach) target = range.first;
-      return points[Math.min(target, points.length - 1)];
+      // Round and still not taken: she goes again, wider.
+      else if (range && target === range.last && distance < reach) { target = range.first; wide = Math.min(2, wide + .3); }
+      const goal = points[Math.min(target, points.length - 1)];
+      if (course.index !== rounding) { rounding = course.index; wide = 1; }
+      if (wide > 1 && range && target === range.first) {
+        // Back farther than the first time, to come in straight.
+        const on = points[range.first + 1];
+        return { ...goal, x: goal.x + (goal.x - on.x) * (wide - 1), y: goal.y + (goal.y - on.y) * (wide - 1) };
+      }
+      if (!goal.from || wide === 1) return goal;
+      return { ...goal, x: goal.from.x + (goal.x - goal.from.x) * wide, y: goal.from.y + (goal.y - goal.from.y) * wide };
     }
 
     // The heading she wants for a point, given where the wind comes from.
@@ -303,6 +319,25 @@
           progressAt = now; slow = 0; spot = null;
           return controls(P, c, s, env, order);
         }
+        // In irons: head to wind with no way forward, drifting astern or not. She
+        // keeps the rudder hard one way until she has fallen well off; a
+        // helm that changes its mind as she swings holds her there.
+        const forward = s.vx * Math.cos(s.theta) + s.vy * Math.sin(s.theta);
+        stalled = Math.abs(twa) < 40 * D && forward < .4 ? stalled + dt : 0;
+        if (!irons && stalled > .7) { irons = Math.sign(twa) || tack; held = 0; }
+        if (irons) {
+          if (Math.abs(twa) > 45 * D) {
+            tack = Math.sign(twa); turnedAt = now; thought = -Infinity; irons = 0; stalled = 0;
+            escape = 16; escapeSide = tack; escapeFrom = null; slow = 0; progressAt = now; spot = null;
+          } else {
+            // Not round after a long try: the other way.
+            held += dt;
+            if (held > 7) { irons = -irons; held = 0; }
+            order.sheet = .65; order.noExtra = true;
+            order.steer = (forward < -.05 ? -1 : 1) * -irons;
+            return controls(P, c, s, env, order);
+          }
+        }
         // Stopped and fallen onto the other tack: sail that one.
         if (speed < .6 && Math.abs(twa) > 20 * D && Math.abs(twa) < 100 * D && Math.sign(twa) !== tack) {
           tack = Math.sign(twa); turnedAt = now; thought = -Infinity;
@@ -327,7 +362,7 @@
         // Nor when she has lain within a few metres too long.
         if (!spot || Math.hypot(s.x - spot.x, s.y - spot.y) > 6) spot = { x: s.x, y: s.y, since: now };
         // Head to wind and dead in the water: no waiting.
-        if (escape <= 0 && (slow > 4 || speed < .3 && Math.abs(twa) < 30 * D && slow > 1 || aground || now - spot.since > 11 || now - progressAt > 45)) {
+        if (escape <= 0 && (slow > 4 || aground || now - spot.since > 11 || now - progressAt > 45)) {
           spot = null;
           escape = 16;
           escapeSide = Math.sign(twa) || tack;
@@ -337,20 +372,11 @@
         if (escape > 0) {
           escape -= dt;
           // Done as soon as she has way on again and is off the ground.
-          if (speed > know.upSpeed * .65 && !aground) escape = 0;
+          if (forward > know.upSpeed * .65 && !aground) escape = 0;
           // Bear away and get way on her; off the ground, make for deep water.
           want = escapeFrom ?? origin + escapeSide * 95 * D;
           if (escapeFrom !== null && Math.abs(wrap(want - origin)) < 50 * D) want = origin + (wrap(want - origin) >= 0 ? 1 : -1) * 55 * D;
           order.bias = 0;
-          if (Math.abs(twa) < 40 * D && speed < .7) {
-            // In irons: let go, and let the rudder swing her off as she drifts.
-            order.sheet = .1;
-            // Help her the way she is already falling.
-            if (Math.abs(twa) > 6 * D) escapeSide = Math.sign(twa);
-            const forward = s.vx * Math.cos(s.theta) + s.vy * Math.sin(s.theta);
-            order.steer = (forward < -.05 ? -1 : 1) * -escapeSide;
-            return controls(P, c, s, env, order);
-          }
         } else {
           // The buoys are things to keep off too.
           want = clearOf(s, want, [...others, ...course.model.buoys.map(b => ({ x: b.x, y: b.y, length: 0 }))]);
@@ -381,8 +407,9 @@
         // Slow and pointing high: bear away until she has way on again.
         if (escape <= 0 && speed < know.upSpeed * .4 && Math.abs(twa) < know.up + 8 * D && Math.abs(wrap(want - origin)) < know.up + 8 * D)
           want = origin + (Math.sign(twa) || tack) * (know.up + 16 * D);
-        // Slow, she lets the sheet out a little so the sail draws and does not stall.
-        if (speed < know.upSpeed * .5) order.bias -= .15;
+        // Slow and close to the wind she gets going soonest with the sheet well in;
+        // further off, eased, so the sail draws and does not stall.
+        if (speed < know.upSpeed * .5) order.bias = Math.abs(twa) < 75 * D ? .2 : -.15;
         order.steer = steerTo(s, want);
         // A blade put hard over on a slow boat only brakes her.
         if (speed < know.upSpeed * .5 && Math.abs(wrap(want - origin) - twa) < 60 * D) order.steer = clamp(order.steer, -.55, .55);

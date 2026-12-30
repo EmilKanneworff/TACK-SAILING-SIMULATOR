@@ -93,6 +93,17 @@ for (const level of ['easy', 'medium', 'hard']) {
   });
 }
 
+for (const level of ['easy', 'medium', 'hard']) {
+  test(`with eight ${level} computer boats none goes more than 20 s without getting anywhere`, t => {
+    const run = race({ level, count: 8 });
+    t.diagnostic(report(run));
+    for (const q of run.boats) {
+      assert.ok(q.b.time !== null, report(run));
+      assert.ok(q.stuck <= 20, report(run));
+    }
+  });
+}
+
 test('boats reckoned at half rate far from the player still finish', t => {
   const run = race({ coarse: true });
   t.diagnostic(report(run));

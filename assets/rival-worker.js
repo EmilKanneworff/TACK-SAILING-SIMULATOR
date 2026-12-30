@@ -12,7 +12,7 @@ else importScripts('land-cover-data.js', 'land-cover.js');
 
 const Sim = { ...self.TackSimulation, Course: self.SailingCourse, terrain: self.SailingWorld };
 const dt = Sim.fixedDt;
-let fleet = null, run = 0, world = null, coarse = false, behind = 0;
+let fleet = null, run = 0, world = null, coarse = false, behind = 0, cost = 0;
 
 async function handle(data) {
   if (precomputed) await self.TackArchipelagoFieldsReady;
@@ -33,7 +33,10 @@ async function handle(data) {
   while (data.world.time - world.time > dt * .5 && performance.now() - started < 120) {
     const left = data.world.time - world.time;
     Object.assign(world, data.world, { time: world.time + Math.min(dt, left) });
+    const before = performance.now();
     fleet.step(dt, { world, gunTime: data.gunTime, env: data.env, player: data.player, lee: data.lee, coarse });
+    // What a step of the computer boats takes, smoothed, in milliseconds.
+    cost += (performance.now() - before - cost) * .02;
   }
   // What the boat can do is measured a little at a time.
   while (!fleet.measured && performance.now() - started < 14) fleet.learn(20);
@@ -42,7 +45,7 @@ async function handle(data) {
 
 function publish() {
   postMessage({
-    type: 'rivals', run, time: world.time, coarse, measured: fleet.measured,
+    type: 'rivals', run, time: world.time, coarse, cost, measured: fleet.measured,
     boats: Object.fromEntries(fleet.boats.map(b => [b.id, fleet.pack(b.state)])),
     races: Object.fromEntries(fleet.boats.map(b => [b.id, { index: b.course.index, started: b.course.started, finished: b.course.finished, time: b.time }]))
   });

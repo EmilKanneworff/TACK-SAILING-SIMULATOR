@@ -32,7 +32,7 @@ function menu() {
   }
 }
 
-let worker = null, run = 0, game = null, fleet = null, last = null, sentAt = -Infinity, ghosts = new Map(), info = null;
+let worker = null, run = 0, game = null, fleet = null, last = null, sentAt = -Infinity, gun = 0, ghosts = new Map(), info = null;
 
 function stop() {
   run++;
@@ -52,15 +52,16 @@ function start(bridge, course) {
   stop();
   game = { bridge, course };
   const state = bridge.state(), boat = Sim.profiles.get(state.boatId);
-  if (!choice.count || boat.kind === 'motor' || globalThis.TackRegion?.world || !globalThis.Worker) return;
+  // Nor a square sail: the helm knows only how to beat under fore-and-aft canvas.
+  if (!choice.count || boat.kind === 'motor' || boat.squareSail || globalThis.TackRegion?.world || !globalThis.Worker) return;
   const url = new URL('rival-worker.js', script);
   if (globalThis.TackRequireArchipelagoFields) url.searchParams.set('fields', 'precomputed');
   try { worker = new Worker(url); } catch { return; }
   const id = run;
   fleet = new globalThis.FriVindFleet({ scene: bridge.scene, env: bridge.env, state: bridge.state, lee: bridge.lee,
-    results() {}, weather() {}, race() {}, free() {}, correct() {}, wait() {}, enter() {}, lobby() {} }, () => {});
+    limit: bridge.limit, results() {}, weather() {}, race() {}, free() {}, correct() {}, wait() {}, enter() {}, lobby() {} }, () => {});
   const { NAMES, COLOURS } = globalThis.TackRivals;
-  Object.assign(fleet, { inWorld: true, session: 'rivals', id: ME, host: true, phase: 'race',
+  Object.assign(fleet, { budget: true, inWorld: true, session: 'rivals', id: ME, host: true, phase: 'race',
     players: [{ id: ME, name: 'Dig', boat: state.boatId }, ...Array.from({ length: choice.count }, (_, i) => (
       { id: 'rival' + (i + 1), name: NAMES[i], color: COLOURS[i], boat: state.boatId }))] });
   worker.onmessage = ({ data }) => {
@@ -71,8 +72,9 @@ function start(bridge, course) {
   };
   worker.onerror = () => { if (id === run) stop(); };
   sentAt = state.time;
+  gun = gunOf(state, course);
   worker.postMessage({ action: 'start', run: id, boatId: state.boatId, count: choice.count, level: choice.level,
-    env: weather(bridge.env()), model: course.model, world: worldOf(state), gunTime: gunOf(state, course) });
+    env: weather(bridge.env()), model: course.model, world: worldOf(state), gunTime: gun });
 }
 
 // After each step of the player's boat.
@@ -83,7 +85,9 @@ function step() {
   if (state.time - sentAt < Sim.fixedDt * 2.5 && state.time >= sentAt) return;
   sentAt = state.time;
   const id = run;
-  worker.postMessage({ action: 'advance', run: id, env: weather(bridge.env()), world: worldOf(state), gunTime: gunOf(state, course),
+  // The player's race clock stops at the finish; the gun stays where it was.
+  if (!course.finished) gun = gunOf(state, course);
+  worker.postMessage({ action: 'advance', run: id, env: weather(bridge.env()), world: worldOf(state), gunTime: gun,
     player: pose(state), lee: Sim.cloth.lees([state]) });
 }
 
@@ -113,5 +117,9 @@ function crowd() {
 
 menu();
 globalThis.TackRivalView = { start, stop, step, render, choice,
-  get crowd() { return crowd(); }, get info() { return info; }, get fleet() { return fleet; } };
+  get crowd() { return crowd(); },
+  // Some computer boat is still out on the course.
+  get racing() { return !!worker && Object.values(fleet?.races ?? {}).some(race => !race.finished); },
+  // Only the boats drawn in full disturb the water.
+  get peers() { return fleet ? [...fleet.boats].filter(([id]) => !fleet.lites.get(id)?.root.visible).map(([, s]) => s) : []; }, get info() { return info; }, get fleet() { return fleet; } };
 })();

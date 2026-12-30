@@ -39,12 +39,12 @@ async function measure(browser, quality, slow, count) {
   await sleep(20000);
   const after = await metrics(), seconds = (Date.now() - from) / 1000;
   const seen = await page.evaluate(() => ({ times: pictures, lag: TackRivalView.info ? SAILING_GAME.state.time - TackRivalView.info.time : 0,
-    coarse: !!TackRivalView.info?.coarse, quality: SAILING_GAME.performanceBudget.tier }));
+    coarse: !!TackRivalView.info?.coarse, stepMs: TackRivalView.info?.cost ?? 0, full: TackRivalView.fleet?.full ?? 0, quality: SAILING_GAME.performanceBudget.tier }));
   await context.close();
   const gaps = seen.times.slice(1).map((t, i) => t - seen.times[i]).sort((a, b) => a - b);
   return { quality, slow, count, load, fps: +(gaps.length / (gaps.reduce((a, b) => a + b, 0) / 1000)).toFixed(1),
     ms95: +gaps[Math.floor(gaps.length * .95)].toFixed(1), busyMs: +((after.TaskDuration - before.TaskDuration) * 1000 / Math.max(1, seen.times.length)).toFixed(1),
-    lag: +seen.lag.toFixed(2), coarse: seen.coarse, errors };
+    lag: +seen.lag.toFixed(2), coarse: seen.coarse, stepMs: +seen.stepMs.toFixed(2), full: seen.full, errors };
 }
 
 (async () => {
