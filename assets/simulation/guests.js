@@ -43,6 +43,9 @@
    seat(2.7,1.11,-.78,-1,1.11,{long:true}),seat(2.7,1.11,.78,1,1.11,{long:true}),seat(3.7,1.14,-.60,-1,1.14,{long:true}),seat(3.7,1.14,.60,1,1.14,{long:true})],dog:seat(4.6,1.09,0)},
   // Seven aboard with the driver: the port bucket, the sofa across the stern and its arm along the port side.
   speedboat:{max:6,seats:[seat(-.40,.74,-.60,0,.26),seat(-2.17,.78,.25,0,.26),seat(-2.17,.78,-.70,0,.26),seat(-1.30,.78,-.72,1,.26),seat(-2.17,.78,-.22,0,.26),seat(-1.85,.78,-.72,1,.26)],dog:seat(-1.0,.26,.35,2)},
+  // Two on the sofa across the stern, one on each side bench and two in the
+  // open bow.
+  wakeboard:{max:6,seats:[seat(-2.05,.66,-.45,0,.30),seat(-2.05,.66,.45,0,.30),seat(-1.0,.66,-.82,1,.30),seat(-1.0,.66,.82,-1,.30),seat(2.0,.72,-.50,0,.36),seat(2.0,.72,.50,0,.36)],dog:seat(-.6,.22,-.3,2)},
   // Beside the throttle man and the two behind them: four seats in all.
   racerkat:{max:3,seats:[seat(-3.05,.72,-.45,0,.40),seat(-4.15,.72,.45,0,.40),seat(-4.15,.72,-.45,0,.40)],dog:seat(-3.7,.40,0,2)},
   // Her crew fill and cross the cockpit, so these sit on the deck clear of it:

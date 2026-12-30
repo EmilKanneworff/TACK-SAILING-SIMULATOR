@@ -26,7 +26,7 @@ hvis det er småt og sikkert. Større ombygning kræver ejerens ja.
 En motorbåd får gear-ryk, røg, start- og gearlyd automatisk: tjek kun hendes tal.
 Kølvandet regnes ud af bådens mål (`SailingBoatCards.water` i `simulation/boat-cards.js`, #248): vandlinje, bredde, `draft`, vægt og skrogform.
 Ingen båd har håndsatte kølvandstal; `tests/water-by-numbers.test.js` fejler, hvis et kort får `wake` eller mangler `draft`.
-Vil en båd noget særligt med vandet, bruges felter som `wakeBallast`, `sternTrim` og `surfSide` (surfbølge, på `update/kolvand-faelles`).
+Vil en båd noget særligt med vandet, bruges felter som `wakeBallast`, `sternTrim` og `surfSide` (surfbølge: højde i `boat-cards.js`, form, grøn flade og hvid kam i `hull-water.js`, `surf`).
 
 Figurer, alle både kan bruge, ligger i `craft-kit.js`: `soft`, `plank`, `cap`, `frame`, `loft`, `pipe`, `dRing`, `valve`
 og `pad` (rund hynde eller sokkel med kantsnor, billigere end `soft`). Billigere trekanter: `soft({seg:3})`,
@@ -128,6 +128,7 @@ Kystens udseende: `scripts/bake-coast.cjs`; skov og marker: `scripts/extract-lan
 - Faste grænser i tests knækker på nye både (kontaktfart, besætningens krydsning, `jibBlownTurn`, røgens kW-loft):
   regn grænsen af bådens data. Kør hele suiten på main før landing.
 - Nye knapper i bjælken ændrer listerne i `rib-game` og `jetski-game`: kør dem for alle motorbåde.
+- Ballast og surf: Bølge-knappen og surfbølgen læser kun `ballast`, `wedge` og `surf` på kortet, så en ny wakeboardbåd får dem uden egen kode.
 - Pickup og trailer: test hele kæden (kør, parkér, kobl, søsæt, kobl fra, kør) i én test.
 
 **Udgivelse og samarbejde**
@@ -164,6 +165,7 @@ Navneregler = steder uden for bådens egne filer, `boats.js` og kortet, der næv
 | 12 Metre (#236) | 19 | 504 | 1 t 27 m | 2 |
 | Sportsfisker (#242) | 23 | 601 | 2 t 53 m | 14 |
 | Racerkat (#243) | 26 | 584 | 1 t 27 m | 14 |
+| Wakeboard 23 (denne PR) | 31 | 874 | ca. 4 t | 16 |
 
 I alt 30. dec: 431 navneregler i 44 filer (168 grene og lister, 263 tabelrækker) plus 137 tjek på bådtype.
 Værst: `index.html` 50, `hull-water.js` 32, `helm-view.js` 31, `sea-audio.js` 31.
