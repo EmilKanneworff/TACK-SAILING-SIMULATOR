@@ -92,7 +92,7 @@
       }
       const range=this.line?this.range(state,env,line):null,say=range?this.advice(range,trim):null;
       if(this.say!==say||this.card.dataset.trim==null){this.say=say;this.card.dataset.trim=say==null?'':say>0?'haul':say<0?'ease':'good';}
-      if(!engine)setText(this.word,reason??(say==null?'Fald af, så sejlet fylder':say>0?'Hal ind':say<0?'Slæk':'Rigtigt'));
+      if(!engine)setText(this.word,reason??(say==null?(Math.abs(state.steerIntent||0)>.5&&Math.abs(state.omega||0)>.05?'Hold roret, båden drejer':'Fald af, så sejlet fylder'):say>0?'Hal ind':say<0?'Slæk':'Rigtigt'));
       // The hint stays until the player has moved a sheet.
       if(hands&&this.line)this.touched=true;
       if(!this.touched&&this.line)setText(this.hint,'Træk i '+(line!=='main'?'sejlet':this.P.configFor(state).rigidWing?'vingen':'bommen'));
