@@ -36,9 +36,15 @@
     let out = Promise.resolve(), into = Promise.resolve(), held = 0;
     channel.binaryType = 'arraybuffer';
     channel.addEventListener('message', ({ data }) => {
+      // Unpacking starts at once and only the handing over waits its turn. A busy
+      // window takes many turns to unpack, and one at a time the queue only grew.
+      const fits = (data.length ?? data.byteLength) <= MOST_IN;
+      const text = !fits ? null : typeof data === 'string' ? data
+        : new Response(new Blob([data]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).text();
+      text?.catch?.(() => {});
       into = into.then(async () => {
-        if ((data.length ?? data.byteLength) > MOST_IN) throw Error('Too long');
-        hear(typeof data === 'string' ? data : await new Response(new Blob([data]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).text());
+        if (!fits) throw Error('Too long');
+        hear(await text);
       }).catch(() => channel.close());
     });
     return {

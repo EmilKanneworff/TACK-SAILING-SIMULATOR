@@ -9321,7 +9321,10 @@ try{
       if(recovered){discardTrimInput();releaseRigControls();toast(s.reboardedInside?'Båden er klar. Vælg kant eller hæng, når sejlet trækker.':'Båden er klar igen',3);}
       const fleet=globalThis.FriVindLobby?.fleet;
       fleet?.remember(state);
-      for(const p of pending){Sim.stepBoat(state,p.control,waters(),p.dt,{waitForWind:false});fleet?.remember(state);}
+      // Without the water the hulls move: the host's boat feels none of it, and on a
+      // slow machine replaying it took so long that the host's answers piled up.
+      const still=waters();delete still.boatWater;
+      for(const p of pending){Sim.stepBoat(state,p.control,still,p.dt,{waitForWind:false});fleet?.remember(state);}
       const dx=shown.x-state.x,dy=shown.y-state.y;
       lastNetworkCorrection={time:state.time,headingDelta:P.wrap(state.theta-shown.theta),distance:Math.hypot(dx,dy),pending:pending.length,launch};
       const limit=Math.max(6,B.get(state).length*2);
