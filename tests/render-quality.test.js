@@ -290,18 +290,21 @@ test('auto lowers resolution for GPU load and keeps it for CPU load', async ({ p
       const cpu = step(66, 40, 2, 24);
       const cpuTriangles = scene.water.geometry.index.count / 3;
       const recovered = step(740, 16, 2);
-      const gpu = step(70, 40, 16);
+      const ratio = scene.renderer.getPixelRatio();
+      const small = step(70, 40, 16), smallRatio = scene.renderer.getPixelRatio();
+      const gpu = step(60, 40, 16);
       const gpuTriangles = scene.water.geometry.index.count / 3;
       setQuality('3');
       const manual = step(80, 40, 16);
       setQuality('0');
+      step(60, 40, null); // a smaller picture first
       const noTimer = step(60, 40, null);
       const stale = step(60, 40, 2, 0, 2000);
       const minimumTriangles = scene.water.geometry.index.count / 3;
       const sustained = step(125, 40, null, 24);
       setQuality('1');
       const fixed = step(60, 40, null);
-      return { start, cpu, recovered, gpu, manual, noTimer, stale, sustained, fixed,
+      return { start, cpu, recovered, small, ratio, smallRatio, gpu, manual, noTimer, stale, sustained, fixed,
         cpuTriangles, gpuTriangles, minimumTriangles, far: scene.camera.far };
     } finally { scene.update = update; scene.timedDraw = timedDraw; }
   });
@@ -309,6 +312,7 @@ test('auto lowers resolution for GPU load and keeps it for CPU load', async ({ p
     start: { tier: 'balanced', cpuDetail: 0 },
     cpu: { tier: 'balanced', cpuDetail: 1, load: 'scene' },
     recovered: { cpuDetail: 0 },
+    small: { tier: 'balanced', cpuDetail: 0, load: 'gpu' },
     gpu: { tier: 'low', cpuDetail: 0, load: 'gpu' },
     manual: { tier: 'high', cpuDetail: 0 }, far: 8000,
     noTimer: { tier: 'low', load: 'unmeasured' },
@@ -316,6 +320,7 @@ test('auto lowers resolution for GPU load and keeps it for CPU load', async ({ p
     sustained: { tier: 'minimum', cpuDetail: 2 },
     fixed: { tier: 'low', cpuDetail: 0 }
   });
+  expect(result.smallRatio).toBeCloseTo(result.ratio * .8, 2);
   expect(result.gpuTriangles).toBeLessThan(result.cpuTriangles);
   expect(result.minimumTriangles).toBeLessThan(result.gpuTriangles);
 });

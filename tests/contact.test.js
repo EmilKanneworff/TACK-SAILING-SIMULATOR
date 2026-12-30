@@ -7,7 +7,7 @@ const test = require('node:test'), assert = require('node:assert/strict');
 const { createSimulation } = require('../assets/simulation/node');
 const { drawnWorld } = require('./fixtures/drawn-world'), { bumper, CALM, BARE, WAYS, KNOT } = require('./fixtures/bump');
 const sim = createSimulation(), W = drawnWorld(sim), H = bumper(sim, W), B = sim.profiles, P = sim.physics, C = sim.contact, FULL = process.env.CONTACT === 'all';
-const TOP = { laser: 9, dinghy: 12, skiff: 25, '29er': 21, yacht: 10, ac75: 50, ac72: 44, ferry: 10, rib: 62, jetski: 66, mahogni: 40, windsurfer: 32, longship: 17, gummi: 24, minijet: 33, optimist: 5, speedboat: 40, faaborg3: 13, folkboat: 7, racerkat: 99 }, BOATS = Object.keys(TOP);
+const TOP = { '12metre': 9, laser: 9, dinghy: 12, skiff: 25, '29er': 21, yacht: 10, ac75: 50, ac72: 44, ferry: 10, rib: 62, jetski: 66, mahogni: 40, windsurfer: 32, longship: 17, gummi: 24, minijet: 33, optimist: 5, speedboat: 40, faaborg3: 13, folkboat: 7, racerkat: 99 }, BOATS = Object.keys(TOP);
 const HARD = ['quay', 'revetment', 'pier', 'pier end', 'pile', 'mole', 'mole end', 'moored boat', 'moored boat end', 'beacon', 'small pier', 'small mole', 'small quay', 'small boat'];
 const D = Math.PI / 180, dt = 1 / 60, speedOf = s => Math.hypot(s.vx, s.vy);
 
@@ -295,7 +295,8 @@ test('sand stops her softly and holds her, stone stops her hard, and she always 
       const spot = strand(id, kind, speed), at = `${id} on ${kind}`, n = spot.face.n, out = s => (s.x - spot.face.x) * n[0] + (s.y - spot.face.y) * n[1]; let struck = 0, first = 0, slid = null;
       const r = H.run(id, spot, speed, { seconds: 8, every: 1e9, control: (s, t) => {
         // How far she slides out in the second after she has settled.
-        if (!struck && s.ground?.contact) struck = t; if (struck && !first && t > struck + .7) first = out(s); if (first && slid === null && t > struck + 1.7) slid = out(s) - first;
+        // 27 t in her long keel plough on for a second and a half before she lies still.
+        if (!struck && s.ground?.contact) struck = t; if (struck && !first && t > struck + (id === '12metre' ? 1.5 : .7)) first = out(s); if (first && slid === null && t > struck + (id === '12metre' ? 2.5 : 1.7)) slid = out(s) - first;
         return engine && !struck ? { ...BARE, motor: { throttle: .1 } } : BARE;
       } }), s = r.state;
       assert.equal(r.broke, false, at); assert.ok(struck, `${at}: she never got there`); assert.ok(r.fast < Math.max(speed, H.open(id, 'ahead', speed, 8).fast) + 1, `${at}: ${r.fast}`); assert.ok(r.shake < .2, `${at}: she shakes by ${r.shake.toFixed(3)} g`); assert.ok(r.lift < .3, `${at}: lifted ${r.lift.toFixed(2)} m`); blow[kind] = r.jerk;

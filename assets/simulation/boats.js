@@ -121,6 +121,8 @@
  if(!root.SailingFolkboat&&typeof require==='function')require('./folkboat')(root);
  // Hobie 16: a beach catamaran with two on the wire. Everything is in hobie16.js.
  if(!root.SailingHobie16&&typeof require==='function')require('./hobie16')(root);
+ // 12 Metre: a classic racing yacht with a crew of eleven. Everything is in tolvmeter.js.
+ if(!root.SailingTolvMeter&&typeof require==='function')require('./tolvmeter')(root);
  // Windsurfer: one board, six sails, with a fin or a foil under her.
  const windsurfer=(area,foil)=>make('windsurfer','Windsurfer','Ét sejl, ingen ror. Du styrer med rig og fødder.',root.PowerboatLines.windsurfer(area,foil));
  // The ferry's pull, wheel and throttle, in one place. Before: power 1, steer 1,
@@ -461,6 +463,7 @@
   speedboat:make('speedboat','Daycruiser 21','Daycruiser på 6,30 meter med kahyt, til syv. 220 hk V6 indenbords med hækaggregat.',root.SailingSpeedboat.config()),
   racerkat:make('racerkat','Racerkat 40','Offshore-katamaran på 13,4 meter med to påhængsmotorer på 500 hk. Over 90 knob.',root.SailingRacerkat.config()),
   optimist:make('optimist','Optimistjolle','2,31 meter. Børnenes jolle med sprydsejl.',root.SailingOptimist.config()),
+  '12metre':make('12metre','12 Metre','Klassisk kapsejler på 21 meter med elleve om bord.',root.SailingTolvMeter.config()),
   folkboat:make('folkboat','Folkebåd','Klinkbygget træbåd på 7,68 meter med lang køl og rorpind.',root.SailingFolkboat.config()),
   hobie16:make('hobie16','Hobie 16','Strandkatamaran på 5,05 meter med to i trapez og ingen sværd.',root.SailingHobie16.config())
  };
@@ -491,7 +494,7 @@
   return lineAt(p,x,2)+p.gunwale+p.deckCrown*(edge*edge-out*out);
  }
  // Use the same span limits as the drawn blades and split twin-rudder area.
- for(const p of [CONFIGS.laser,CONFIGS.dinghy,CONFIGS.yacht,CONFIGS.ferry,CONFIGS.rib,CONFIGS.rib.loads.full,CONFIGS.jetski,CONFIGS.mahogni,CONFIGS.gummi,CONFIGS.windsurfer,...Object.values(CONFIGS.windsurfer.loads),CONFIGS.skiff,CONFIGS['29er'],CONFIGS.longship,CONFIGS.minijet,CONFIGS.optimist,CONFIGS.speedboat,CONFIGS.faaborg3,CONFIGS.folkboat,CONFIGS.hobie16,CONFIGS.racerkat]){
+ for(const p of [CONFIGS.laser,CONFIGS.dinghy,CONFIGS.yacht,CONFIGS.ferry,CONFIGS.rib,CONFIGS.rib.loads.full,CONFIGS.jetski,CONFIGS.mahogni,CONFIGS.gummi,CONFIGS.windsurfer,...Object.values(CONFIGS.windsurfer.loads),CONFIGS.skiff,CONFIGS['29er'],CONFIGS.longship,CONFIGS.minijet,CONFIGS.optimist,CONFIGS.speedboat,CONFIGS.faaborg3,CONFIGS.folkboat,CONFIGS.hobie16,CONFIGS.racerkat,CONFIGS['12metre']]){
   const taper=.82;
   let rudderRoot=p.rudderRootY??p.deckY-.10;
   if(p.family==='laser'){
@@ -684,6 +687,9 @@
    {out:2,hang:0,inside:{turn:-.20,step:.20},rail:{turn:-.25,lean:.34,step:.24},wire:{turn:.95,lean:.20,step:.16,r:-.04}},
    {out:3,hang:1,inside:{turn:-.60,step:.16},rail:{turn:-1.45,lean:.30,step:.10,r:.02,rest:1},wire:{turn:-.10,lean:.36,step:.22,r:-.02}}
   ],
+  // Eleven who do not sit like one: turned, leant and set each their own way.
+  '12metre':[[1.45,.10],[.55,.30],[-.35,.06],[.15,-.12],[.80,.22],[-.60,.34],[.30,-.05],[-.15,.28],[.65,.02],[-.45,.18],[.05,.36]]
+   .map(([turn,lean],i)=>({out:i%4,hang:0,inside:{turn:turn*.8,step:.15},rail:{turn,lean,step:.16+.02*(i%3),r:i%2?-.14:0}})),
   folkboat:[
    {out:0,hang:0,inside:{turn:1.35,step:.15},rail:{turn:.45,lean:.12,step:.20}},
    {out:1,hang:1,inside:{turn:.30,step:.17},rail:{turn:.55,lean:.04,step:.17}},
@@ -729,7 +735,7 @@
   }
   // On the cruiser the aftmost sailor steers and stays within reach of the wheel.
   const seatNumber=single&&p.crewOffsets?p.crewOffsets.indexOf(offset):-1,place=PLACES[p.id]?.[seatNumber];
-  const helm=(p.id==='yacht'||p.id==='folkboat')&&seatNumber===0,requested=helm?Math.min(asked,2):place?motion?.seatDegree??placeDegree(place,asked):asked,sg=clamp(side,-1,1),overboard=p.crewSlipAngle&&motion?clamp(swim,0,1):0,k=overboard?0:clamp(swim,0,1);
+  const helm=(p.wheel||p.id==='folkboat')&&seatNumber===0,requested=helm?Math.min(asked,2):place?motion?.seatDegree??placeDegree(place,asked):asked,sg=clamp(side,-1,1),overboard=p.crewSlipAngle&&motion?clamp(swim,0,1):0,k=overboard?0:clamp(swim,0,1);
   const smooth=a=>{const q=clamp(a,0,1);return q*q*(3-2*q);};
   // Cross the Laser cockpit from a low, inboard stance. The same joints
   // carry the body mass and drive the visible sailor during the transfer.
@@ -741,7 +747,7 @@
   const lo=Math.min(1,Math.floor(d-1)),u=d-1-lo,t=u*u*u*(u*(u*6-15)+10);
   const along=helm?0:motion?.crewForeAft??0,steps=place&&(along<0?p.crewStepsAft:p.crewStepsFore);
   const seatX=p.crewX+offset+along*(steps?.[seatNumber]??p.crewForeAftRange);
-  const cruiser=p.id==='yacht'||p.id==='folkboat';
+  const cruiser=p.wheel||p.id==='folkboat';
   const edge=p.kind==='keelboat'?halfBeamAt(p,seatX):p.beam*.5;
   const trapezeFeet=p.racingYacht?[halfBeamAt(p,seatX+.15)-.04,halfBeamAt(p,seatX-.15)-.04]:null;
   // Fixed human segment lengths across all hulls and through the transfer.
@@ -950,7 +956,7 @@
  }
  // Course over ground from the wind that gives the best way to windward,
  // measured in this model at 4-10 m/s. Used for the chart's laylines.
- for(const [id,angle] of Object.entries({laser:42,dinghy:41,yacht:43,ac75:61,ac72:64,skiff:43,'29er':43,optimist:45,folkboat:42}))CONFIGS[id].upwindCourse=angle;
+ for(const [id,angle] of Object.entries({laser:42,dinghy:41,yacht:43,ac75:61,ac72:64,skiff:43,'29er':43,optimist:45,folkboat:42,'12metre':40}))CONFIGS[id].upwindCourse=angle;
  root.SailingBoats={CONFIGS,cruiserSails,extraSailProfile,polarAt,extraSailInducedCD,cruiserSailPoint,cruiserSailSwing,cruiserSailSheet,fairLine,LIST:Object.values(CONFIGS).filter(c=>c.kind!=='motor'),ALL:Object.values(CONFIGS),get,halfBeamAt,sideBeamAt,hullBottom,deckAt,cockpitFloorAt,cockpitHalfAt,rudderPoint,laserRudderOutline,insideCockpit,crewPose,crewPoseAt,goOverboard,boomDistance,foilerCrewPositions,softSailReefScale,headsailScale,sailSpread,foilerSailScale,jointBetween,addPointInertia};
 
 });

@@ -205,7 +205,7 @@
     return {cranks:true,vaneAt:[bow+1.56,deck+1.37,0],vaneSize:1.2,ropes:[['catRigLines',.022,'#79868a']],sheet:{x:aftX-.05,y:deck+.46,span:half-1.3}};
   }
 
-  const BUILDERS={laser:dinghy,optimist:(kit,metal,scene)=>global.TackOptimist.fittings(kit,metal,scene),dinghy:racer,yacht:(kit,metal,scene)=>global.TackYacht.fittings(kit,metal,scene),folkboat:(kit,metal,scene)=>global.TackFolkboat.fittings(kit,metal,scene),ac75:foiler,ac72:catamaran,
+  const BUILDERS={laser:dinghy,optimist:(kit,metal,scene)=>global.TackOptimist.fittings(kit,metal,scene),dinghy:racer,yacht:(kit,metal,scene)=>global.TackYacht.fittings(kit,metal,scene),folkboat:(kit,metal,scene)=>global.TackFolkboat.fittings(kit,metal,scene),'12metre':(kit,metal,scene)=>global.TackTolvMeter.fittings(kit,metal,scene),ac75:foiler,ac72:catamaran,
     faaborg3:(kit,metal,scene)=>global.TackFaaborg3.fittings(kit,metal,scene),
     ferry:(kit,metal,scene)=>global.TackFerry.fittings(kit,metal,scene),rib:(kit,metal,scene)=>global.TackRib.fittings(kit,metal,scene),jetski:(kit,metal,scene)=>global.TackJetski.fittings(kit,metal,scene),gummi:(kit,metal,scene)=>global.TackGummi.fittings(kit,metal,scene),speedboat:(kit,metal,scene)=>global.TackSpeedboat.fittings(kit,metal,scene),racerkat:(kit,metal,scene)=>global.TackRacerkat.fittings(kit,metal,scene),minijet:(kit,metal,scene)=>global.TackMinijet.fittings(kit,metal,scene),mahogni:(kit,metal,scene)=>global.TackMahogni.fittings(kit,metal,scene),
     windsurfer:(kit,metal,scene)=>global.TackWindsurf.fittings(kit,metal,scene),
