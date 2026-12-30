@@ -142,6 +142,7 @@
       // At any other quay she lies on ordinary mooring lines.
       if(name==='moor'&&this.api.moor?.(!this.order.moor)){this.order.throttle=0;this.standing=false;return;}
       this.order[name]=!this.order[name];
+      if(name==='off'&&this.order.off){this.order.throttle=0;this.standing=false;}
       // Making fast means stopping the engine first.
       if(name==='moor'&&this.order.moor){this.order.throttle=0;this.standing=false;}
       if(name==='moor'&&!this.order.moor&&this.order.ramp){this.order.ramp=false;this.api.toast('Rampen hæves, og trosserne går',3);}
@@ -151,6 +152,7 @@
       if(!this.active)return false;
       // Counted here, so two quick taps between two steps both move the lever.
       if(code==='ArrowUp'||code==='KeyW')this.taps.push(1);else if(code==='ArrowDown'||code==='KeyS')this.taps.push(-1);
+      if(code==='KeyI'){this.toggle('off');return true;}
       if(KEYS[code]){this.toggle(KEYS[code]);return true;}
       if(code==='KeyN'){this.neutral();return true;}
       if(code==='KeyX'){this.stand();return true;}
@@ -165,6 +167,7 @@
     // One simulation step.
     control(push,dt,state){
       const o=this.order;push=this.run(push,dt,state);
+      if(o.off){o.throttle=0;push=0;}
       // Power ahead at the quay is the order to leave: the crew lets go and
       // raises the ramp, so she can never pull at lines the player forgot.
       // The player casts off and raises the ramp; the lever and the wheel never do
@@ -175,7 +178,7 @@
       const down=c=>this.held.has(c)?1:0;
       return {throttle:Math.abs(o.throttle)<.03&&!push?0:o.throttle,// Named after the water it throws: E blows to starboard and the bow goes
         // to port.
-        bow:down('KeyQ')-down('KeyE'),ramp:o.ramp,moor:o.moor,lights:o.lights,searchlight:o.searchlight,horn:!!down('KeyT')};
+        bow:down('KeyQ')-down('KeyE'),ramp:o.ramp,moor:o.moor,lights:o.lights,searchlight:o.searchlight,horn:!!down('KeyT'),off:o.off};
     }
     // Orders the ship refuses go back, so the buttons show the truth.
     notices(state){
@@ -246,6 +249,7 @@
     // What to do next, in the order a skipper does it.
     advice(state){
       const m=state.motor,F=global.SailingFerry;if(!m)return null;
+      if(this.order.off)return ['Motoren er slukket','Tryk I, eller Nøglen, for at starte',false];
       const speed=Math.hypot(state.vx,state.vy)*1.943844,b=F.nearestBerth(state);
       if(this.bow)return this.bowAdvice(state,m,F,b,speed);
       if(m.moored&&m.throttle<0)return ['Færgen er fortøjet','Giv frem med ↑ for at sejle ud',true];

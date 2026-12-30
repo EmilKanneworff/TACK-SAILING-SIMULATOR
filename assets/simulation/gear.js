@@ -234,15 +234,20 @@ function prepare(s,c,env,dt,ctrl,order,rescue){
 // The bow thruster has power while the engine is on.
 function engineOrder(g,p,order,bow,dt){
  if(order==null&&!g.engine)return;
- const e=g.engine??={order:0,shaft:0,thrust:0,wash:0,rpm:0};
+ const fresh=!g.engine,I=root.TackIgnition,e=g.engine??={order:0,shaft:0,thrust:0,wash:0,rpm:0};
+ // A fresh engine is started with the key, and the key stops it again.
+ if(fresh)e.key={off:false,t:0};else I.turn(e,'aux',order==null,dt,[e.rpm]);
  e.order=clamp(finite(order)?order:0,-1,1);
- const asked=Math.abs(e.order),runs=e.rpm>=p.idleRpm*.95,target=asked<.04||!runs?0:Math.sign(e.order)*mix(p.idle,1,(asked-.04)/.96),against=target*e.shaft<0;
+ const asked=Math.abs(e.order),runs=!e.key&&e.rpm>=p.idleRpm*.95,target=asked<.04||!runs?0:Math.sign(e.order)*mix(p.idle,1,(asked-.04)/.96),against=target*e.shaft<0;
  const pace=against?p.reverseSeconds:target&&Math.abs(e.shaft)<p.idle?p.clutchSeconds/p.idle:p.spoolSeconds;
  e.shaft=move(e.shaft,against?0:target,dt/pace);
+ // The box takes hold where the clunk is heard: at a tenth of full turns.
+ const J=root.SailingPowerboat,was=e.clutch||0,now=Math.abs(e.shaft)>=.10?Math.sign(e.shaft):0;
+ J?.age(e,dt);if(now!==was){e.clutch=now;J?.kick(e,was,now,e.rpm,p.idleRpm,1);}
  const wanted=order==null&&!e.shaft?0:p.idleRpm+(p.maxRpm-p.idleRpm)*clamp((Math.abs(e.shaft)-p.idle)/(1-p.idle),0,1);
- e.rpm=move(e.rpm,wanted,(wanted&&!runs?p.startRate:1400)*dt);
+ e.rpm=e.key?I.revs('aux',e.key,0,p.idleRpm):move(e.rpm,wanted,1400*dt);
  e.bow=move(e.bow||0,order==null?0:clamp(finite(bow)?bow:0,-1,1),dt/.35);
- if(order==null&&!e.shaft&&!e.rpm)delete g.engine;
+ if(order==null&&!e.shaft&&I.still('aux',e.key))delete g.engine;
 }
 // The oars answer the engine's orders: out, a stroke rate ahead or astern, and
 // one side backing to turn her. What they do with it is in longship.js.
@@ -905,6 +910,7 @@ function load(s,c,a,env,dt,other){
  if(has(c,'tube')&&(g.ask?.tube||g.tube))root.SailingTube?.step(s,c,g,g.ask||{},a,dt,pull,env);
  if(g.engine){
   const e=g.engine,p=ENGINE[c.id],u=(s.vx-(s.waterX||0))*a.fx+(s.vy-(s.waterY||0))*a.fy;
+  root.SailingPowerboat?.jolt(e,c,out,dt);
   const screw=root.SailingFerry.propeller(p,c.waterDensity,e.shaft*(root.SailingPowerboat?.revsOf(c)??1),u);
   // Ventilated or out of the water it only spins.
   const depth=P.waterContact(s,p.position,env).depth,wet=smooth(.02,.3,depth),J=root.SailingPowerboat;

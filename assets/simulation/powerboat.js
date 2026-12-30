@@ -46,9 +46,10 @@ function create(count=2){
  * pulse would give a free boat. The water takes some of it at once. A new boat
  * with a gearbox joins with a line here. */
 // The owner asked for the jolt 15 % softer than first shown (28 Dec): GENTLER scales it all.
-const JOLT=.10,GENTLER=.85,KICKS={rib:{dv:.14*GENTLER,dw:.15*GENTLER},gummi:{dv:.20*GENTLER,dw:.27*GENTLER},mahogni:{dv:.13*GENTLER,dw:.14*GENTLER},ferry:{dv:.04*GENTLER,dw:.03*GENTLER},faaborg3:{dv:.04*GENTLER,dw:.03*GENTLER},other:{dv:.13*GENTLER,dw:.13*GENTLER}};
+const JOLT=.10,GENTLER=.85,KICKS={rib:{dv:.14*GENTLER,dw:.15*GENTLER},gummi:{dv:.20*GENTLER,dw:.27*GENTLER},mahogni:{dv:.13*GENTLER,dw:.14*GENTLER},ferry:{dv:.04*GENTLER,dw:.03*GENTLER},faaborg3:{dv:.04*GENTLER,dw:.03*GENTLER},yacht:{dv:.05*GENTLER,dw:.06*GENTLER},dinghy:{dv:.07*GENTLER,dw:.08*GENTLER},other:{dv:.13*GENTLER,dw:.13*GENTLER}};
 // kick() is the one place a gear change is felt. It is called in the step where
-// s.motor.engines[i].gear changes (ferry: the sign of s.motor.throttle), the
+// s.motor.engines[i].gear changes (ferry: the sign of s.motor.throttle; a sailing
+// boat's diesel: when the shaft takes hold, on s.gear.engine), the
 // same change the clunk is heard on. `way` is 1 for a bite ahead, -1 astern,
 // and less the other way when it lets go.
 // It is harder the faster the engine idles.
@@ -112,6 +113,9 @@ function prepare(s,c,control,dt){
   return m;
  }
  delete m.kept;
+ // Off means no drive, whatever the lever says.
+ root.TackIgnition.turn(m,root.TackIgnition.kindOf(c.id),ask.off,dt,m.engines.map(e=>e.rpm));
+ if(m.key){m.order=0;m.bow=0;}
  m.throttle=m.order;
  trim(m,p.trim,ask,way,steer,dt);
  if(s.tow&&push)s.tow.tilted=m.trim>(p.trim.out+.5)*D;
@@ -152,7 +156,10 @@ const lifted=(s,c,p)=>p.kind==='rudder'?{...p,...hub(c.propulsion,p,s.motor?.tri
 // her engines are and how hard she steers, times her standard. Kept by the page,
 // never sent to others. 1 is the boat as she is.
 const TUNABLE=['rib','gummi','mahogni','speedboat','minijet','jetski','yacht','dinghy','ferry','faaborg3'];
-const tuning={},tuned=(c,key)=>clamp(tuning[c.id]?.[key]??1,.5,key==='power'?5:2);
+const tuning={},tuned=(c,key)=>clamp(tuning[c.id]?.[key]??1,.5,key==='steer'?2:10);
+// Boats with sails of their own get a third slider: how hard the sails drive
+// her. Only the push ahead grows, not the heel, so she sails faster upright.
+const sailable=c=>c.kind==='dinghy'||c.kind==='keelboat',sailOf=c=>sailable(c)?tuned(c,'sail'):1;
 const pullOf=c=>(c.handling?.power??1)*tuned(c,'power');
 // A bigger engine is matched to its propeller: with k times the power the
 // propeller turns the cube root of k faster, as with a taller gear or more
@@ -227,7 +234,8 @@ function forces(s,c,a,wind,P,env,dt){
   e.cut=e.cut?free>.1&&e.rpm>p.limit*.965:free>.3&&e.rpm>p.limit;
   const pull=e.cut?-45-.03*omega:clamp(drag+6*(target-omega),-45-.03*omega,Math.min(open,curve(p.torque,e.rpm))*strength);
   e.rpm=m.off?Math.max(0,e.rpm-2500*dt):Math.max(p.idle*.6,e.rpm+(pull-drag)/p.inertia*dt*30/PI);
-  e.shown=counter(e.rpm,p.limit,s.time,i);
+  if(m.key)e.rpm=root.TackIgnition.revs(root.TackIgnition.kindOf(c.id),m.key,i,p.idle);
+  e.shown=m.key?e.rpm:counter(e.rpm,p.limit,s.time,i);
   e.thrust=load.thrust;e.wash=load.wash;e.cavitation=load.cavitation;e.load=clamp(pull/(curve(p.torque,e.rpm)*strength)||0,0,1);
   out.add(point,load.thrust*w.f,load.thrust*w.r,load.thrust*w.up);
   // The gearcase below the hull meets the water at the trim she runs at. Set
@@ -394,5 +402,5 @@ const race=s=>s.motor?.wash||0;
 // a little over the other, and at idle each hunts by itself. The thrust is
 // worked out without it, so it never pulls her off her course.
 const counter=(rpm,limit,time,i=0)=>rpm*(1+(i?-.0034:.0034)+(1-smooth(.12,.35,rpm/limit))*(.009*Math.sin(time*(2.1+i*.43)+i)+.006*Math.sin(time*(5.3+i*.7)))+.0012*Math.sin(time*(.31+i*.17)+i*2));
-root.SailingPowerboat={TUNABLE,tuning,pullOf,revsOf,boostOf,steerFactor,kick,age,jolt,KICKS,counter,dipped,create,prepare,setTrim:trim,accumulator,hub,travel,blades,lifted,forces,hull,propeller,race,hump,strips,leverFor};
+root.SailingPowerboat={TUNABLE,tuning,sailable,sailOf,pullOf,revsOf,boostOf,steerFactor,kick,age,jolt,KICKS,counter,dipped,create,prepare,setTrim:trim,accumulator,hub,travel,blades,lifted,forces,hull,propeller,race,hump,strips,leverFor};
 });

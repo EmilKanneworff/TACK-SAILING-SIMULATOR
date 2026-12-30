@@ -12,6 +12,7 @@
   const ICONS={
     // Two oars crossed, blades down.
     oars:'<path d="M4 3l13.5 13.5M20 3 6.5 16.5"/><path class="fill" d="M16 15l4.5 2.5-3 3-2.5-4.5zM8 15l-4.5 2.5 3 3 2.5-4.5z"/>',
+    ignition:'<circle cx="7.5" cy="12" r="4.5"/><circle class="fill" cx="6.5" cy="12" r="1.2"/><path d="M12 12h10M18 12v4M21.5 12v3"/>',
     crew:'<path d="M3 14h18c-1 4.5-4 6.5-9 6.5S4 18.5 3 14z"/><g class="live" style="transform:translateX(calc(var(--v,0)*8.5px))"><circle class="fill" cx="12" cy="5.5" r="2.3"/><path d="M12 8v6"/></g>',
     balance:'<path d="M12 5v14M7 20h10M12 6.5 4 8.5M12 6.5l8 2"/><path class="fill" d="M1.5 14 4 8.5 6.5 14zM17.5 14 20 8.5l2.5 5.5z"/>',
     reef:'<path d="M18 3v18"/><path class="ghost" d="M16 4 4 18.5h12z"/><path class="live fill" style="transform-origin:16px 18.5px;transform:scale(calc(.4 + .6*var(--v,1)))" d="M16 4 4 18.5h12z"/>',
@@ -99,11 +100,14 @@
     held(id,name,key,code,picture,more){const helm=more.by||this.helm;return {id,name,key,hold:code,icon:picture,...more,by:helm,read:()=>({on:helm.held.has(code)})};}
     order(name,label,key,read,more){return {id:name,name:label,key,press:()=>this.helm.toggle(name),read,...more};}
     lamp(name,label,key){return this.order(name,label,key,()=>{const on=!!this.helm.order[name];return {on,value:+on,text:on?'Tændt':'Slukket'};},{spare:true});}
+    // The key in the lock, I.
+    engineKey(){return this.order('off','Nøglen','I',c=>{const off=!!this.helm.order.off,turning=!!c.s.motor?.key&&!off;return {on:!off,busy:turning,value:+!off,text:off?'Motoren er slukket':turning?'Motoren starter':'Motoren går'};},{icon:'ignition',about:'Tænd og sluk motoren'});}
     stand(helm,name='Brems'){return {id:'stand',name,key:'X',press:()=>helm().stand(),read:()=>({on:helm().standing,value:+helm().standing})};}
 
     ferry(){
       const {helm}=this,motor=c=>c.s.motor||{};
       return [
+        this.engineKey(),
         this.order('ramp','Rampe','',c=>{const r=motor(c).ramp||0;return {on:r>.02,busy:r>.02&&r<.98,value:r,text:r>.98?'Nede':r>.02?percent(r)+' nede':'Oppe'};}),
         this.order('moor','Trosser','',c=>{const {on}=helm.face('moor',c.s);return {on,value:+on,text:on?'Fast':'Inde'};}),
         this.held('bowPort','Bov','Q','KeyQ','thrustPort',{about:'Bovpropel skubber vand mod bagbord. Stævnen drejer mod styrbord. Hold nede'}),
@@ -135,6 +139,7 @@
       return [
         // One engine cannot turn her on the spot.
         ...hides('spin')?[]:[this.held('turnPort',word,'Q','KeyQ',lean?'leanPort':'spinPort',{about:port[1]+'. Hold nede'}),this.held('turnStarboard',word,'E','KeyE',lean?'leanStarboard':'spinStarboard',{about:starboard[1]+'. Hold nede'})],
+        kit?null:this.engineKey(),
         ...this.trim(craft),
         hides('moor')?null:this.order('moor','Trosser','',()=>{const {on}=helm.face('moor');return {on,value:+on,text:on?'Fast':'Inde'};}),
         {...this.stand(()=>this.helm,craft.stopWord),...craft.stopWord?{icon:'letGo'}:null},

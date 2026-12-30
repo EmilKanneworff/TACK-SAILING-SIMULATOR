@@ -93,6 +93,41 @@
     };
   }
 
+  // The puff as an engine catches, one entry for every boat with an engine. at:
+  // her outlets in the hull's measure (none here: her config names them). Outboards
+  // and drive legs blow out through the hub, so theirs breaks the surface astern.
+  // size: a dot as it leaves, m. aft and up: how fast it is blown out, m/s.
+  const START={
+    rib:{at:[{x:-5.35,y:.1,z:-.38},{x:-5.35,y:.1,z:.38}],size:.42,aft:1.4,up:.45},
+    gummi:{at:[{x:-2.3,y:.1,z:0}],size:.3,aft:1,up:.4},
+    speedboat:{at:[{x:-3.95,y:.1,z:0}],size:.48,aft:1.4,up:.45},
+    mahogni:{at:[{x:-4.27,y:.225,z:-.44},{x:-4.27,y:.225,z:.44}],size:.42,aft:2,up:.4},
+    jetski:{at:[{x:-1.86,y:.12,z:-.455},{x:-1.86,y:.12,z:.455}],size:.26,aft:1.2,up:.45},
+    minijet:{at:[{x:-1.62,y:.1,z:0}],size:.3,aft:1.2,up:.45},
+    yacht:{at:[{x:-6.2,y:.28,z:-1}],size:.55,aft:1.3,up:.45},
+    dinghy:{at:[{x:-4.7,y:.28,z:-.6}],size:.45,aft:1.2,up:.45},
+    ferry:{at:[{x:-2.22,y:4.56,z:-1.42}],size:.8,aft:1.2,up:1.8},
+    faaborg3:{size:1.2,aft:1.6,up:2.2}
+  };
+  // Thick and dark as she catches, thinner and paler as she settles. The dots
+  // already out drift off down the wind for a few seconds.
+  function start(scene,s,dt,env){
+    const look=START[scene.model.id],key=s.motor?.key||s.gear?.engine?.key;
+    if(!look||!key||key.off||!(dt>0))return;
+    const I=global.TackIgnition,kind=I.kindOf(scene.model.id),engines=s.motor?.engines?.length||s.motor?.diesels?.length||1,
+      outlets=look.at||scene.model.exhausts;
+    let f;
+    // Two engines may share a funnel, and one engine may have two pipes.
+    for(let i=0;i<Math.max(engines,outlets.length);i++){
+      const puff=I.smoke(kind,key,i%engines);if(puff<.03)continue;
+      f||=frame(scene,s,dt,env);
+      // Coughed out unevenly, so it rolls up in billows and not as one smooth ball.
+      const o=outlets[i%outlets.length],jolt=()=>(Math.random()-.5)*look.size;
+      f.stream('start'+i,120*puff,{x:o.x+jolt(),y:o.y+.5*jolt(),z:o.z+jolt()},{aft:look.aft*(.4+1.2*Math.random()),up:look.up*(.3+1.4*Math.random()),spread:2.6,carry:.6,
+        life:3.8,size:look.size*(.6+1.1*Math.random()),grow:look.size*3.6,alpha:.45+.35*puff,shade:mix(.45,.16,puff),gravity:0});
+    }
+  }
+
   // The sailing boats' small diesel: cooling water in beats out of the port side
   // just above the water, and a little grey smoke at the quarter.
   function sail(scene,s,dt,env,engine){
@@ -174,5 +209,5 @@
       if(idle>0&&!(scene.model.id==='gummi'&&Math.hypot(s.vx,s.vy)<1.5))f.stream('smoke'+i,15*idle,{x:at.x-leg-.45,y:-.1,z:e.steer.parent.position.z},{aft:.6,up:.05,spread:.3,life:1.6,size:.09,grow:.45,alpha:.2,shade:.58,gravity:0});
     }
   }
-  global.TackExhaust={cloud:cloudOf,tick,sail,inboard,jetski,outboard};
+  global.TackExhaust={cloud:cloudOf,tick,start,START,sail,inboard,jetski,outboard};
 })(globalThis);
