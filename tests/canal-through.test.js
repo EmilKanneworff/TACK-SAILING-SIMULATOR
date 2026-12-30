@@ -33,6 +33,13 @@ test('the land is cut along the road, and there is water under it', () => {
   }
 });
 
+test('the chart does not fill the harbour quarter as land up to its top edge', () => {
+  // An open coast (chartCoast) is closed by the map along the top of the chart,
+  // which hid the bay north west of the harbour.
+  const quarter = sim.map.lands.find(l => l.id === 'faaborg-havnekvarter');
+  assert.ok(!quarter.chartCoast);
+});
+
 test('a jetski, a RIB and a Mahogni go through under Kanalvej', () => {
   for (const id of ['jetski', 'rib', 'mahogni']) {
     const r = run(id);
