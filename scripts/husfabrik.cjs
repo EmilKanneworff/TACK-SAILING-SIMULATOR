@@ -84,6 +84,14 @@ function boxOf(area){
 const TYPES={havneskur:[5,5],havnehus:[5,5],moerkt:[8,5],vaerftshal:[5,3],pladeskur:[7,3],nyt:[8,5],villa:[4,1],koebstad:[null,null],laenge:[null,null],stuehus:[null,null],bindingsvaerk:[13,null],straatag:[null,4]};
 const rgb=hex=>[1,3,5].map(k=>parseInt(hex.slice(k,k+2),16)),light=([r,g,b])=>.3*r+.59*g+.11*b;
 const tint=hex=>{const c=rgb(hex),[r,g,b]=c,y=light(c);return r>g*1.17&&r>b*1.22?'roed':y<95?'moerk':y>170?'lys':r>b*1.2&&g>b*1.1?'gul':'graa';};
+// Seen from above, a tank or silo is a circle: many corners and all but no
+// room between the outline and its own circumference.
+function round_(ring){
+ let area=0,around=0;
+ ring.forEach((p,i)=>{const q=ring[(i+1)%ring.length];area+=p[0]*q[1]-q[0]*p[1];around+=Math.hypot(q[0]-p[0],q[1]-p[1]);});
+ return ring.length>=16&&2*Math.PI*Math.abs(area)/around**2>.98;
+}
+const across=ring=>2*Math.sqrt(Math.abs(ring.reduce((n,p,i)=>{const q=ring[(i+1)%ring.length];return n+p[0]*q[1]-q[0]*p[1];},0))/2/Math.PI);
 function typeOf({source,edge,area,long,short,wall,roof,form,material,was}){
  const harbour=source.port&&source.list==='buildings',red=wall==='roed',greyRoof=roof&&roof!=='roed';
  // What is on the roof decides before anything about the house.
@@ -228,6 +236,7 @@ async function run(area){
   // No measured ridge but a hipped roof on the photograph: a usual pitch.
   if(edge!==null&&ridge===null&&/valm/i.test(house.tagform.v||'')&&(house.tagform.sikkerhed??1)>=.6)
    house.hoejdeKip=field(round(edge+Math.min(Math.min(main[2],main[3])/2*Math.tan(40*Math.PI/180),7),2),GUESS);
+  if(round_(house.omrids.v))house.hustype=field('tank',DATA);
   for(const [key,v] of Object.entries(rules[b.id]||{}))if(house[key]?.kilde)house[key]=field(v.v??v,v.kilde||GUESS);
   if(rules[b.id]?.springOver)house.beskyttet=house.beskyttet||'rettelsesfilen';
   if(sure){
@@ -243,7 +252,7 @@ async function run(area){
   `{"kilde":"Indeholder data fra GeoDanmark og Skråfoto, Klimadatastyrelsen og GeoDanmark, CC BY 4.0","bbox":${JSON.stringify(bbox)},"crs":"EPSG:25832","huse":[\n${out.map(o=>JSON.stringify(o.house)).join(',\n')}\n]}\n`);
 
  if(listing)fs.writeFileSync(path.join(REF,`ids-${name}.json`),JSON.stringify(out.filter(o=>o.match&&!o.house.beskyttet&&!stil.has(o.house.id)).map(o=>o.house.id))+'\n');
- const mine=out.filter(o=>o.match&&!o.house.beskyttet&&o.house.hoejdeTagkant.v!==null);
+ const mine=out.filter(o=>o.match&&!o.house.beskyttet&&(o.house.hoejdeTagkant.v!==null||o.house.hustype.v==='tank'));
  if(toGame)for(const o of mine)changes[o.match.h.id]=change(o,o.match.h);
  summary[name]={bygninger:buildings.length,spil:houses.length,parret:out.filter(o=>o.match).length,beskyttet:out.filter(o=>o.match&&o.house.beskyttet).length,
   rettet:mine.length,medFoto:mine.filter(o=>stil.has(o.house.id)).length,omrids:mine.filter(o=>changes[o.match.h.id]?.parts).length,
@@ -264,6 +273,8 @@ function fits(h,boxes,angle){
  return wet(after)<Math.max(limit,wet(before)+.05);
 }
 function change(o,h){
+ // A tank stands where the game had its box; a low one if no height is mapped.
+ if(o.house.hustype.v==='tank')return {type:'tank',across:round(across(o.house.omrids.v)),eaves:Math.round((o.house.hoejdeTagkant.v??2)*10),angle:h.house[4]};
  const port=h.source.port&&world.SeaChart.ports.find(p=>p.id===h.source.port);
  const own=rules[o.house.id]?.fløje,[bx,by,bw,bd]=o.shape.out[0],ca=Math.cos(o.shape.angle),sa=Math.sin(o.shape.angle);
  const boxes=own?own.map(([u,v,w,d])=>[bx+u*bw*ca-v*bd*sa,by+u*bw*sa+v*bd*ca,w*bw,d*bd]):o.shape.out,c={eaves:Math.round(o.house.hoejdeTagkant.v*10),angle:h.house[4]};

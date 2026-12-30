@@ -1,0 +1,113 @@
+'use strict';
+const test=require('node:test'),assert=require('node:assert'),fs=require('node:fs'),path=require('node:path');
+const {check,all,asset}=require('../scripts/husfabrik-beskriv.cjs');
+const stored=require('../assets/house-details.js'),parts=require('../assets/house-parts.js');
+const made=Object.fromEntries(Object.entries(stored).map(([id,r])=>[id,parts.unpack(r)]));
+const root=path.resolve(__dirname,'..');
+const CELL=new Proxy({},{get:()=>0});
+// A writer that only notes what is drawn.
+function writer(){
+ const points=[];
+ return {points,face:v=>points.push(...v),box:(x,y,z,...rest)=>points.push([x,y,z]),spar:(a,b)=>points.push(a,b),solid(){},mesh(){}};
+}
+const draw=(house,far)=>{
+ const out=writer(),boxes=house.floeje_rammer?[[0,0,20,16]]:house.floeje.map((w,i)=>[i*25,0,20,9]);
+ const counts=parts.house(out,CELL,house,boxes,.3,{eaves:5,ridge:8,level:()=>({floor:1,base:0}),far});
+ return {out,counts};
+};
+
+test('every reading can be built, and a broken one is refused',()=>{
+ const houses=all();
+ assert.ok(houses.length>=40);
+ assert.equal(new Set(houses.map(h=>h.s)).size,houses.length,'one reading a house');
+ for(const house of houses)check(house);
+ const bad=structuredClone(houses[0]);bad.t[1]='grey';
+ assert.throws(()=>check(bad),/roof/);
+ const gap=structuredClone(houses[0]);gap.f[0]={S:{w:[[[1.4],1,1,1]]}};
+ assert.throws(()=>check(gap),/window row/);
+});
+test('the file the game loads holds what the readings say, and nothing about the reading',()=>{
+ assert.deepStrictEqual(stored,JSON.parse(JSON.stringify(asset(all()))));
+ assert.ok(JSON.stringify(stored).length/Object.keys(stored).length<1500,'a house stays small to download');
+});
+test('a count of windows spreads them evenly',()=>{
+ assert.deepStrictEqual(parts.unpack({v:['#ffffff','puds'],so:[0,'#000000'],e:1,t:['sadel','#000000','tegl'],f:[{S:{w:[[4,1,1,1]]}}]}).floeje[0].sider.S.vinduer[0].x,[.125,.375,.625,.875]);
+});
+test('every described house is built from the parts, with numbers only',()=>{
+ const sum=list=>(list||[]).reduce((n,row)=>n+row.x.length,0);
+ for(const house of Object.values(made)){
+  const {out,counts}=draw(house);
+  assert.ok(out.points.length>50);
+  for(const p of out.points)assert.ok(p.every(Number.isFinite),'not a number in a house');
+  assert.equal(counts.skorstene,(house.skorstene||[]).length);
+  assert.equal(counts.porte,house.floeje.reduce((n,w)=>n+Object.values(w.sider||{}).reduce((m,s)=>m+(s.porte||[]).length,0),0));
+  const facade=house.floeje.reduce((n,w)=>n+Object.values(w.sider||{}).reduce((m,s)=>m+sum(s.vinduer),0),0);
+  assert.ok(counts.vinduer>=facade);
+ }
+});
+test('the close houses take the place of the simple ones near the player, as one mesh',()=>{
+ const array=Uint16Array.from({length:12},(_,i)=>i),simple={geometry:{index:{array,needsUpdate:false}},layers:{mask:1}};
+ class Attribute{constructor(array,itemSize){this.array=array;this.itemSize=itemSize;this.count=array.length/itemSize;}}
+ class Geometry{constructor(){this.attributes={};}setAttribute(n,a){this.attributes[n]=a;}setIndex(i){this.index=i;}computeBoundingSphere(){}dispose(){}}
+ class Mesh{constructor(geometry){this.geometry=geometry||new Geometry();this.layers={mask:0};this.visible=true;}}
+ let built=0;
+ const make=()=>{built++;const m=new Mesh();m.geometry.setAttribute('position',new Attribute(new Float32Array(9),3));m.geometry.index={array:[0,1,2]};return m;};
+ const list=[{x:0,y:0,from:3,to:6,make},{x:5,y:0,from:6,to:9,make}],held=new Set(),group={add:m=>held.add(m),remove:m=>held.delete(m)};
+ parts.near(list,simple,group,parts.REACH+10,0,true);
+ parts.near(list,simple,group,0,0,false);
+ assert.equal(built,0,'nothing is built far away or on Low');
+ parts.near(list,simple,group,2,0,true);
+ assert.deepStrictEqual([...array],[0,1,2,3,3,3,6,6,6,9,10,11]);
+ assert.equal(held.size,1,'one draw call for both');
+ assert.deepStrictEqual([...held][0].geometry.index,[0,1,2,3,4,5]);
+ parts.near(list,simple,group,parts.REACH+10,0,true);
+ assert.deepStrictEqual([...array],[0,1,2,3,4,5,6,7,8,9,10,11]);
+ assert.equal(list.mesh.visible,false);
+ parts.near(list,simple,group,2,0,true);
+ assert.equal(built,2,'each built once');
+ assert.equal(held.size,1);
+});
+test('the page loads the descriptions and the parts',()=>{
+ const html=fs.readFileSync(path.join(root,'index.html'),'utf8'),at=name=>html.indexOf('assets/'+name);
+ assert.ok(at('house-details.js')>0&&at('house-details.js')<at('house-parts.js'));
+ assert.ok(at('house-parts.js')>0);
+});
+const triangles=(house,far)=>{
+ let n=0;const out={face:v=>n+=v.length-2,box:()=>n+=12,spar:()=>n+=12};
+ parts.house(out,CELL,house,house.floeje_rammer?[[0,0,20,16]]:house.floeje.map((w,i)=>[i*25,0,20,9]),.3,{eaves:5,ridge:8,level:()=>({floor:1,base:0}),far});
+ return n;
+};
+test('from afar a house is the same shell with far less in it',()=>{
+ for(const house of Object.values(made)){
+  const near=draw(house),far=draw(house,true);
+  assert.deepStrictEqual(far.counts,near.counts,'the same openings in both');
+  assert.ok(triangles(house,true)<triangles(house)*.75);
+ }
+});
+test('every face of an arched window looks out of its wall',()=>{
+ const faces=[],out={face:v=>faces.push(v),box(){},spar(){}};
+ const at=(t,h,o=0)=>[t*10,h,o];
+ parts.parts.window(out,{p:at,length:10},.5,1,{b:1.2,h:2,bue:1,fag:2});
+ for(const [a,b,c] of faces.filter(f=>f.length===3))assert.ok((b[0]-a[0])*(c[1]-a[1])-(b[1]-a[1])*(c[0]-a[0])>0,'a face turned inward is not drawn');
+});
+test('a round outline is a tank, not a house',()=>{
+ const world={};for(const name of ['archipelago','sea-chart','island-towns','house-factory'])require('../assets/'+name)(world);
+ const tanks=Object.entries(world.HouseFactory).filter(([,h])=>h.type==='tank');
+ assert.ok(tanks.some(([id])=>id==='396312365'),'the slurry tank on Lyo');
+ for(const [id,h] of tanks){assert.ok(h.across>5&&h.across<30,id);assert.equal(made[id],undefined);}
+});
+test('the reader asks only for houses not yet read from these photographs',()=>{
+ const reader=require('../scripts/husfabrik-laes.cjs'),done=[{i:'1',d:'2025-04-01'},{i:'2',d:'2023-04-01'}];
+ assert.deepStrictEqual(reader.todo(['1','2','3'],{1:'2025-04-01',2:'2025-04-01',3:'2025-04-01'},done),['2','3']);
+ assert.deepStrictEqual(reader.groups([1,2,3,4,5],2),[[1,2],[3,4],[5]]);
+ assert.deepStrictEqual(reader.answers('Here:\n{"i":"1"}\n\n {"i":"2"}\ndone'),[{i:'1'},{i:'2'}]);
+ const cost=reader.estimate(Array(8).fill({w:1500,h:900}),4,3500);
+ assert.equal(cost.calls,2);assert.ok(cost.usd['claude-haiku-5-5']<cost.usd['claude-opus-5-6']);
+});
+test('gables can be turned, and stepped gables stand above the roof',()=>{
+ const wing=more=>parts.unpack({v:['#ffffff','puds'],so:[0,'#000000'],e:1,t:['sadel','#000000','tegl'],f:[{S:{},...more}]});
+ const span=house=>{const points=[],out={face:v=>points.push(...v),spar(){},box:(x,y,z,w,h)=>points.push([x,y+h,z])};parts.house(out,CELL,house,[[0,0,12,8]],0,{eaves:3,ridge:6,level:()=>({floor:0,base:0})});const at=Math.max(...points.map(p=>p[1]));return [at,points.filter(p=>p[1]>5.9&&p[1]<6.01&&Math.abs(p[0])<.01).length>0];};
+ assert.ok(span(wing({}))[0]<6.3,'ridge at its height');
+ assert.equal(span(wing({gavle:'N'}))[1],true,'the ridge now runs north');
+ assert.ok(span(wing({kam:1}))[0]>6.3);
+});
