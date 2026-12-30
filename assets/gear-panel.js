@@ -117,7 +117,7 @@
     {id:'wave',name:'Bølge',group:'leg',part:null,on:has('ballast'),
       view:c=>{const on=waving(c),now=c.g.ballast??0,filling=on&&now<.99;
         return {state:!on?'Fra':filling?'Fylder '+percent(now):'Klar',full:!on?'Tryk for den store bølge':(filling?'Fylder tankene, ':'Klar. Fulde tanke, ')+'bølge i '+(c.command.surf<0?'bagbord':'styrbord')+' side. Hold 10–11 knob',value:on?now:0,lit:on,busy:filling,off:c.reason('ballast')};},
-      press:(c,p)=>{const on=waving(c);p.order('ballast',on?null:1);p.order('wedge',on?null:1);p.order('surf',on?null:c.command.surf||1);}},
+      press:(c,p)=>{const on=waving(c);p.order('ballast',on?null:1);if(c.gear.has('wedge'))p.order('wedge',on?null:1);if(c.gear.has('surf'))p.order('surf',on?null:c.command.surf||1);}},
     {id:'surf',name:'Surf-side',group:'leg',part:null,on:has('surf'),
       view:c=>{const o=c.command.surf??0;return {state:!o?'Fra':o<0?'Bagbord':'Styrbord',full:!o?'Begge klapper er inde':'Bølgen til surf i '+(o<0?'bagbord':'styrbord')+' side',value:(o+1)/2,lit:!!o,off:c.reason('surf')};},
       press:(c,p)=>{const o=c.command.surf??0;// Ready for the big wave, the gate only changes sides.
@@ -133,7 +133,7 @@
     {id:'land',name:'Fra land',group:'harbour',part:null,on:c=>!!global.TackLaunch?.has(c.model.id),
       view:()=>({state:'Bil og trailer',full:'Start på land med pickup og trailer. Bak ned ad rampen, og slæk spillet',off:global.FriVindLobby?.fleet?.session?'Kun når du sejler alene':''}),press:()=>global.TackLaunch.now.fromLand()}
   ];
-  const waving=c=>c.command.ballast===1&&c.command.wedge===1&&!!c.command.surf;
+  const waving=c=>c.command.ballast===1&&(!c.gear.has('wedge')||c.command.wedge===1)&&(!c.gear.has('surf')||!!c.command.surf);
   const riders=n=>n?n+(n===1?' person':' personer'):'Tom ring';
   // Orders the crew may refuse or give up. They are taken back, so that a
   // control never claims something the boat is not doing.
