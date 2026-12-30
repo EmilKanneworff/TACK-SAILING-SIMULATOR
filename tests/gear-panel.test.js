@@ -23,9 +23,10 @@ const GEAR = {
   '29er': ['release', 'vang', 'board', 'anchor', 'berth']
 };
 // The dials that open a group: a menu in the dials themselves, or a fold-out.
-const GROUPS = ['trim', 'foils', 'harbour'];
+// Vandsport (the dial 'play') opens the towed toys, the tube (owner's choice B, 29 Dec).
+const GROUPS = ['trim', 'foils', 'harbour', 'play'];
 // Under power each tool of the harbour has a dial of its own.
-const HARBOUR = ['pilot', 'anchor', 'berth', 'fenders', 'mooring', 'land', 'tube'], OWN = HARBOUR.map(id => `#gearDials [data-dial=${id}]`).join();
+const HARBOUR = ['pilot', 'anchor', 'berth', 'fenders', 'mooring', 'land'], OWN = HARBOUR.map(id => `#gearDials [data-dial=${id}]`).join();
 const errors = [];
 test.beforeEach(({ page }) => { errors.length = 0; page.on('pageerror', e => errors.push(e.message)); });
 test.afterEach(() => expect(errors).toEqual([]));
@@ -385,7 +386,8 @@ test('changing boat, restarting and quick clicks in the middle of a movement', a
     expect(await orders(page), boat).toEqual({});
     for (const id of GEAR[boat]) for (let i = 0; i < 3; i++) {
       const button = await tool(page, id);
-      if (id === 'land' && i && !await button.count()) break; // On the trailer her gear is away, this button with it.
+      // On the trailer her gear is away, this button with it, and Vandsport too.
+      if ((id === 'land' && i || id === 'tube') && !await button.count()) break;
       await button.evaluate(b => b.click()); await page.clock.runFor(30);
     }
     await page.evaluate(() => document.querySelector('#restartButton').click()); await page.clock.runFor(200);
