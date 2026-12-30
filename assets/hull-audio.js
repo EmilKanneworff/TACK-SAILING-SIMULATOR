@@ -37,6 +37,8 @@ const HULLS={
  // Overlapping oak planks: a long, heavy wooden hull, deep and slow to answer.
  longship:{hard:0.2,lap:.75,flow:[.3,2.6,.42],fast:[2,6.5,.40],rate:.80,long:12,slap:'wood',splash:.85}
 };
+// A boat's card (simulation/boat-cards.js) may bring her own, under 'hull'.
+Object.assign(HULLS,global.SailingBoatCards?.table('hull'));
 // tone and ring: the note the hull answers with, Hz, and how long it lasts, s.
 // body, knock and spray: the hull itself, the dull blow, and the water thrown up.
 const SLAPS={
