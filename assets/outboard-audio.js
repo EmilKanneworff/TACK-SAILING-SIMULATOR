@@ -21,6 +21,8 @@ const VOICES={
  // the gas is shut and the two engines a little out of step.
  racerkat:{engine:'v8',engines:2,full:5300,level:1,detune:.018,
   tune:{level:1.2,tone:[420,1050],quiet:.85,roar:1.5,heavy:12,bite:5,growl:12,sub:.08,rough:[.46,.26],pops:2.8,blower:{order:9,level:.05}}},
+ // Two big diesels below the salon floor: the ferry's slow six.
+ sportsfisker:{engine:'six',engines:2,full:2300,level:1},
  // The Minijet has a water scooter's engine, smaller than the jetski's.
  minijet:{engine:'jet',engines:1,full:7000,level:.78,pump:true}
 };

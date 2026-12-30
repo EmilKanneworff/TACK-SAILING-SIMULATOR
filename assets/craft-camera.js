@@ -63,6 +63,14 @@
       // Behind the wheel, over the curved screen and the long deck.
       aboard:{eye:[.02,1.27,-.46],look:[6,.80,-.10],fov:66}
     },
+    sportsfisker:{
+      dip:.07,
+      chase:{back:28,side:8,up:8.5,look:[8,-2.2],grow:.15},
+      top:{up:55,grow:.40,back:30,look:-3},
+      side:{out:28,up:3.6,ahead:2,look:1.9,grow:.10},
+      // At the skipper's eyes on the flybridge, over the screen and the bow.
+      aboard:{eye:[-.95,4.95,.35],look:[10,2.4,0],fov:68}
+    },
     windsurfer:{
       dip:.20,
       // Far enough back that the whole mast is in the picture.

@@ -337,6 +337,8 @@ function fixedBars(c){
   const y=(c.tunnelRoof+deck)/2,r=(deck-c.tunnelRoof)/2,w=c.hullOffsets[1],x0=c.hullSections[0][0],x1=c.hullSections[c.hullSections.length-1][0];
   for(const x of [x0+.5,(x0+x1)/2,x1-.3*(x1-x0)])out.push(line('beam',x,y,-w,x,y,w,r));
  }
+ // A boat may name fixed parts above her deck in her config: [part, a, b, radius].
+ for(const b of c.bars||[])out.push(line(...b));
  if(c.wings&&c.gennakerTackX){
   // The pole ahead of the bow.
   out.push(line('sprit',c.stemHead.x-.3,c.stemHead.y,0,c.gennakerTackX,c.gennakerTackY,0,.04));
