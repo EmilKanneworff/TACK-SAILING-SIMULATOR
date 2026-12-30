@@ -382,7 +382,11 @@ test('boats that are put inside each other are led apart, and not thrown', () =>
 
 test('a light craft that is flung off at any speed comes to rest again', () => {
   for (const id of BOATS) for (const v of [12, 20, 30]) for (const way of [0, 45, 90, 135, 180]) for (const spin of [0, 5]) {
-    const s = calmBoat(id, { x: 0, vx: v * Math.cos(way * D), vy: v * Math.sin(way * D) }); s.omega = spin; s.heelRate = spin; let most = 0;
+    // Flung off a hard thing, her ends move no faster than she was flung, so a
+    // forty-metre ferry is not set spinning like a dinghy: 5 rad/s on Faaborg III
+    // would be 100 m/s at her bow, more energy than the throw itself.
+    const turn = Math.min(spin, v / (B.get(id).length / 2));
+    const s = calmBoat(id, { x: 0, vx: v * Math.cos(way * D), vy: v * Math.sin(way * D) }); s.omega = turn; s.heelRate = turn; let most = 0;
     for (let i = 0; i < 120; i++) { sim.stepBoat(s, BARE, { ...CALM, boatId: id }, dt); most = Math.max(most, Math.hypot(s.vx, s.vy, s.heaveVelocity || 0)); }
     // Two blades of a metre and a half under a hull of 94 kg: flung off astern and
     // spinning, they turn the skiff's spin into way. A finer step gives the same.
