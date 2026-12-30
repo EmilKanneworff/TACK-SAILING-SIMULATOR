@@ -11,7 +11,7 @@
   <div class="bridge-buttons">
     <button type="button" data-press="KeyQ" title="Motorerne trækker hver sin vej, så båden drejer på stedet mod bagbord" aria-label="Drej på stedet mod bagbord. Hold nede"><span aria-hidden="true">◀</span> På stedet <kbd>Q</kbd></button>
     <button type="button" data-press="KeyE" title="Motorerne trækker hver sin vej, så båden drejer på stedet mod styrbord" aria-label="Drej på stedet mod styrbord. Hold nede">På stedet <span aria-hidden="true">▶</span> <kbd>E</kbd></button>
-    <button type="button" data-order="moor" aria-pressed="false"><span>Fortøj</span> <kbd>M</kbd></button>
+    <button type="button" data-order="moor" aria-pressed="false"><span>Fortøj</span> <kbd>H 4</kbd></button>
     <button type="button" data-order="lights" aria-pressed="false">Lanterner <kbd>L</kbd></button>
     <button type="button" data-stand aria-pressed="false" title="Tager gassen af og bakker til sidst, til båden ligger stille. Tryk igen for at afbryde">Brems <kbd>X</kbd></button>
     <button type="button" data-press="KeyT" aria-label="Horn. Hold nede">Horn <kbd>T</kbd></button>

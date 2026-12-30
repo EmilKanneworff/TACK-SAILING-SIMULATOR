@@ -19,10 +19,10 @@
     // A tool of the gear: what it is called, how it stands, and one press of it.
     tool(t){
       const v=t.view(this.context());
-      return {name:t.name,state:v.state||'',run:()=>{if(t.view(this.context()).pressed)this.panel.turnOff(t);else this.panel.press(t);}};
+      return {id:t.id,name:t.name,state:v.state||'',run:()=>{if(t.view(this.context()).pressed)this.panel.turnOff(t);else this.panel.press(t);}};
     }
-    order(name,label){const helm=this.api.helm(),{on}=helm.face(name,this.context().s);return {name:label,state:on?'Til':'Fra',run:()=>helm.toggle(name)};}
-    hold(code,name){const helm=this.api.helm();return {name,state:'Hold nede',down:()=>helm.held.add(code),up:()=>helm.held.delete(code)};}
+    order(name,label){const helm=this.api.helm(),{on}=helm.face(name,this.context().s);return {id:name,name:label,state:on?'Til':'Fra',run:()=>helm.toggle(name)};}
+    hold(code,name){const helm=this.api.helm();return {id:'horn',name,state:'Hold nede',down:()=>helm.held.add(code),up:()=>helm.held.delete(code)};}
     // Down with the car and the trailer: the winch runs while it is held.
     car(){
       // A thing can have two buttons, its dial and one under Mere. The one that
@@ -55,7 +55,7 @@
         if(helm?.active)return [{name:'Neutral',run:()=>helm.neutral()},{name:'Brems',state:helm.standing?'Til':'',run:()=>helm.stand()}];
         const craft=helm?.craft;if(!craft||craft.kit)return [];
         const items=[];
-        if(craft.trim!==false||craft.tilt)items.push({name:'Vip motor',run:()=>global.TackTrim.now.flip(this.context().s.motor)});
+        if(craft.trim!==false||craft.tilt)items.push({id:'trimLift',name:'Vip motor',run:()=>global.TackTrim.now.flip(this.context().s.motor)});
         if(craft.spring)items.push(this.order('cruise','Hold gas'));else items.push({name:'Neutral',run:()=>helm.neutral()});
         if(!craft.hide?.includes('stand'))items.push({name:craft.stopWord||'Brems',state:helm.standing?'Til':'',run:()=>helm.stand()});
         if(craft.lean)items.push(this.order('lean','Læn frem'));
@@ -63,7 +63,7 @@
       }
       if(!c.gear.has('engine'))return [];
       const oars=!!c.model.oars,now=c.command.engine,on=now!=null;
-      const start={name:on?'Sæt sejl':oars?'Årer ud':'Start motor',state:'',run:()=>this.panel.toggleEngine()};
+      const start={id:'engine',name:on?'Sæt sejl':oars?'Årer ud':'Start motor',state:'',run:()=>this.panel.toggleEngine()};
       if(!on)return [start];
       const gas=by=>this.panel.stepEngine(by);
       return [start,{name:'Frem',state:now>0?percent(now):'',run:()=>gas(.2)},{name:'Bak',state:now<0?percent(-now):'',run:()=>gas(-.2)},
@@ -82,7 +82,7 @@
       else if(letter==='F'&&helm?.active){title='Færgen';items=[this.order('ramp','Rampe'),this.order('moor','Trosser'),this.order('lights','Lanterner'),this.order('searchlight','Projektør'),this.hold('KeyT','Horn')];}
       else if(letter==='F'&&motor&&helm?.craft?.kit){
         const {kit}=helm.craft,now=kit.now();title='Sejl';
-        items=[...[4,5,6,7,8,9].map(size=>({name:size+' m²',state:now.sail===size?'Valgt':'',run:()=>kit.size(size,helm)})),{name:now.foil?'Finne':'Foil',state:'Skift',run:()=>kit.swap(helm)}];
+        items=[...[4,5,6,7,8,9].map(size=>({name:size+' m²',state:now.sail===size?'Valgt':'',run:()=>kit.size(size,helm)})),{id:'under',name:now.foil?'Finne':'Foil',state:'Skift',run:()=>kit.swap(helm)}];
       }
       return items.length?{title,items}:null;
     }
@@ -92,6 +92,20 @@
       if(!car&&!motor)out.push(['F','Sejl'],...this.panel.tools('sail').length?[['G','Trim']]:[]);
       for(const letter of car?['H']:motor?['F','H','M','Y']:['H','J','M','Y']){const g=this.group(letter);if(g)out.push([letter,g.title]);}
       return out;
+    }
+    // The keys that reach a thing with no key of its own: the group's letter,
+    // once for each page to turn, and the number in it. Empty where no group
+    // holds it.
+    path(id){
+      // Læn frem has F to itself where F opens no group.
+      if(id==='lean'&&!this.group('F'))return 'F';
+      let best='';
+      for(const [letter] of this.letters()){
+        const at=this.group(letter)?.items.findIndex(item=>item.id===id)??-1;if(at<0)continue;
+        const keys=(letter+' ').repeat(Math.floor(at/PAGE)+1)+(4+at%PAGE);
+        if(!best||keys.length<best.length)best=keys;
+      }
+      return best;
     }
     // A motor boat with no group open: 4, 5 and 6 are the trim, and on a water
     // jet the nozzle. An engine with only a tilt has down and up.

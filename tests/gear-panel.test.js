@@ -470,9 +470,9 @@ test('the dock goes narrow, then away, then comes back, and she still answers he
   await page.clock.runFor(300);
   expect(await slim.textContent()).toContain(await page.locator('#speed').textContent());
   await expect(slim.locator('.slim-reading:visible small')).toHaveText(['Fart', 'Vind', 'Relativ vind', 'Kurs', /^(Krængning|Balance|Flyvehøjde|Foiling)/, 'Skøde']);
-  // The readings have no pictures, and the anchor is the one thing to press.
+  // The readings have no pictures and nothing to press: the anchor is on the key line.
   await expect(slim.locator('.slim-reading svg')).toHaveCount(0);
-  await expect(slim.getByRole('button')).toHaveCount(1); await expect(slim.locator('.slim-anchor')).toBeVisible();
+  await expect(slim.getByRole('button')).toHaveCount(0); await expect(page.locator('.key-line [data-key=R]')).toBeVisible();
   const narrow = await slim.boundingBox(), screen = page.viewportSize();
   expect(Math.abs(narrow.x + narrow.width / 2 - screen.width / 2)).toBeLessThan(2);
   expect(narrow.height).toBeLessThan(60); expect(narrow.y + narrow.height).toBeLessThanOrEqual(screen.height);
