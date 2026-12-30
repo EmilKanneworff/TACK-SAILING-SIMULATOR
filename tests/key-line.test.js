@@ -51,8 +51,9 @@ test('the ferry has her own functions on the line, and they can be pressed there
   await page.waitForFunction(() => SAILING_GAME.state.time > .2);
   await page.locator('#dockToggle').click();
   const chips = page.locator('.key-line .key-chip');
-  await expect(chips).toContainText(['Færgen', 'Havn', 'Motor', 'Bov', 'Bov', 'Brems', 'Lanterner', 'Projektør', 'Horn', 'Anker', 'Autopilot', 'Rampe', 'Trosser', 'Fendere']);
-  await expect(chips).toHaveCount(14);
+  await expect(chips).toContainText(['Færgen', 'Havn', 'Motor', 'Nøglen', 'Bov', 'Bov', 'Brems', 'Lanterner', 'Projektør', 'Horn', 'Anker', 'Autopilot', 'Rampe', 'Trosser', 'Fendere']);
+  // Nøglen starts and stops her engines, as on every boat with an engine.
+  await expect(chips).toHaveCount(15);
   const fenders = chips.filter({ hasText: 'Fendere' });
   await expect(fenders).not.toHaveAttribute('data-on');
   await fenders.click();

@@ -4,7 +4,7 @@ const test = require('node:test'), assert = require('node:assert/strict');
 const sim = require('../assets/simulation/node').createSimulation();
 const scope = {};require('../assets/simulation/boat-cards')(scope);
 const { CARDS } = scope.SailingBoatCards;
-const KEYS = ['gear', 'anchor', 'line', 'fender', 'hove', 'mark', 'skin', 'course', 'near', 'hull', 'rig', 'draft', 'upright', 'kick'];
+const KEYS = ['gear', 'anchor', 'line', 'fender', 'hove', 'mark', 'skin', 'course', 'near', 'hull', 'rig', 'draft', 'upright', 'startSheet', 'kick'];
 
 test('every boat has a card with her gear, and every card is a boat', () => {
   const ids = sim.profiles.ALL.map(c => c.id);

@@ -18,6 +18,8 @@
  *   (rad/s) for a free boat (powerboat.js).
  * skin: what her side is made of against a quay (contact.js's MATTER).
  * course: the practice course laid for her (course.js).
+ * startSheet: how far home the sheet is when she starts under sail, 0 to 1
+ *   (index.html). Without it a keelboat starts at .45.
  *
  * A card may also bring what is heard and seen of her, in the form those files
  * use: near (sea-audio.js), hull (hull-audio.js), rig (sail-audio.js)
@@ -283,6 +285,7 @@ const CARDS={
  hobie16:{
   // Modellen flydende i ro; et skrog, uden sværd.
   draft:.26,
+  startSheet:.30,
   // No daggerboard and no kicker: the sheet, a small anchor and the two on the wire.
   gear:['anchor','release','berth','balance'],
   anchor:{mass:2.5,chain:2,rope:40,chainMass:.7,EA:2e4,pull:300,maxDepth:16,windlass:'hands'},
