@@ -12,7 +12,7 @@
       ['X · N','Brems, til båden ligger stille · Neutral, så båden glider'],
       ['H, så 4–6','Fortøj ved en bro, eller kast los.'],
       ['L · T','Lanterner · Horn']],tips:[
-      ['Fuld fart.','Der går cirka 25 sekunder fra stille til over 90 knob.'],
+      ['Fuld fart.','Der går cirka 15 sekunder fra stille til over 90 knob.'],
       ['Sving.','Ved høj fart skal rattet næsten ikke flyttes. Svinget bliver stort, så tag gassen af først.'],
       ['Bølger.','I store bølger flyver hun. På Let tager føreren selv gas af. På Svær gør du det, ellers kan hun gå rundt.'],
       ['I havnen.','Hun er lang og hurtig. Sejl under 5 knob, og drej med Q og E.']]},
