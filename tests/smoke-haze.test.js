@@ -24,3 +24,12 @@ test('petrol exhaust is paler and thinner than a diesel of the same power',()=>{
   const petrol=E.haze(100,1,0,true),diesel=E.haze(100,1);
   assert.ok(petrol.alpha<diesel.alpha/2&&petrol.shade>diesel.shade);
 });
+
+test('one knob makes every engine\'s smoke thicker and darker',()=>{
+  assert.equal(E.SMOKE.thick,0);
+  const thin=[E.haze(300,1),E.haze(100,1,0,true)];
+  E.SMOKE.thick=1;
+  const thick=[E.haze(300,1),E.haze(100,1,0,true)];
+  E.SMOKE.thick=0;
+  thick.forEach((h,i)=>assert.ok(h.rate>thin[i].rate&&h.alpha>thin[i].alpha&&h.shade<thin[i].shade));
+});

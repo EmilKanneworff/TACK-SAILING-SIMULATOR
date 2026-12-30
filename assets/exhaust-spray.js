@@ -93,7 +93,7 @@
     };
   }
 
-  // One rule for the running smoke of every engine, new boats' too: thin, grey
+  // One rule for the running smoke of every engine, new boats' too: grey
   // and spreading. The boat gives only her engine's figures.
   // The power of one engine, kW: from her torque curve, her water jet, or the
   // thrust of her screw at a standstill. No engine, no power and no smoke.
@@ -105,6 +105,10 @@
     return 0;
   }
   const petrol=c=>!!c.ignition&&c.ignition!=='ferry';
+  // One knob for every engine: 0 is the thin grey haze, 1 a thick, dark plume.
+  // Thicker means more dots, each less see-through and darker; petrol darkens
+  // less than diesel.
+  const SMOKE={thick:0};
   // gas: 0 at tickover to 1 flat out. strain: asked for more than she can give.
   // rate: dots a second. size: across as it leaves, m, and grow: how much wider
   // it gets. A bigger engine breathes more; more gas, more smoke.
@@ -112,7 +116,8 @@
   // diesel's.
   function haze(kw,gas=0,strain=0,petrol=false){
     const big=Math.cbrt(Math.max(0,kw)),g=clamp(gas,0,1),k=clamp(strain,0,1),size=.07*big*(.6+.4*g);
-    return {rate:big?(12+3*big)*(.45+.55*g)*(1+k):0,size,grow:8*size,alpha:(.24+.18*g+.14*k)*(petrol?.35:1),shade:(petrol?.68:.47)-.12*k,life:2+.3*big};
+    const t=clamp(SMOKE.thick,0,1);
+    return {rate:big?(12+3*big)*(.45+.55*g)*(1+k)*(1+.5*t):0,size,grow:8*size,alpha:Math.min(1,(.24+.18*g+.14*k)*(petrol?.35:1)*(1+.75*t)),shade:((petrol?.68:.47)-.12*k)*(1-(petrol?.35:.75)*t),life:2+.3*big};
   }
 
   // The puff as an engine catches, one entry for every boat with an engine. at:
@@ -237,5 +242,5 @@
       }
     }
   }
-  global.TackExhaust={cloud:cloudOf,tick,power,haze,start,START,sail,inboard,jetski,outboard};
+  global.TackExhaust={cloud:cloudOf,tick,power,haze,SMOKE,start,START,sail,inboard,jetski,outboard};
 })(globalThis);
