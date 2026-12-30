@@ -159,6 +159,9 @@ vec4 heldNear(vec4 wave,vec2 p){
 // Surfing speed: one tall clean face on that side, the other washed out and
 // broken. Towing speed: two sharp crests that run out from both quarters.
 uniform int surfCount;uniform vec4 surfAt[${SURFS}],surfSize[${SURFS}];
+// Across the crest, q metres out from its top: a hollow face that stands almost
+// upright under the lip on the boat's side, and a long back.
+float surfFace(float q){return q<0.?exp(-(sqrt(q*q+.04)-.2)/.62):exp(-q*q/1.21);}
 float surfShape(vec4 at,vec4 size,vec2 p){
   vec2 rel=p-at.xy;
   float d=-dot(rel,at.zw),lat=rel.y*at.z-rel.x*at.w,half_=size.x;
@@ -168,8 +171,8 @@ float surfShape(vec4 at,vec4 size,vec2 p){
   float fade=max(d-3.5,0.),surf=size.y*smoothstep(0.,2.2,d)*exp(-fade*fade/42.);
   float late=max(d-4.,0.),tow=size.z*smoothstep(0.,2.,d)*exp(-late*late/81.);
   for(int i=0;i<2;i++){
-    float one=i==0?-1.:1.,across=lat*one,q=across-(.85*half_+.29*d),w=q<0.?1.35:.85;
-    float share=size.w==0.?.75:one*size.w>0.?1.:.22,crest=share*surf*exp(-q*q/(w*w));
+    float one=i==0?-1.:1.,across=lat*one,q=across-(.85*half_+.29*d);
+    float share=size.w==0.?.75:one*size.w>0.?1.:.22,crest=share*surf*surfFace(q);
     if(share<.5)crest*=1.+.8*sin(d*2.3+lat*1.7+sternTime*3.)*sin(lat*3.1-d*1.1+sternTime*5.);
     float t=across-(.8*half_+.34*d);
     h+=crest+tow*exp(-t*t/.56);
@@ -305,7 +308,37 @@ function surfs(water){
   }
   return list;
 }
+// What the surf wave looks like at a place: how much of it is the thin upper face
+// that the daylight shines through, and how much the white lip that breaks along
+// the top and spills out over the back. Only for the picture of the sea.
+const surfLookShader=`
+uniform int surfCount;uniform vec4 surfAt[${SURFS}],surfSize[${SURFS}];
+vec2 surfLook(vec2 p){
+  vec2 look=vec2(0.);
+  for(int i=0;i<${SURFS};i++){
+    if(i>=surfCount)break;
+    vec4 at=surfAt[i],size=surfSize[i];vec2 rel=p-at.xy;
+    float d=-dot(rel,at.zw),lat=rel.y*at.z-rel.x*at.w,half_=size.x;
+    if(d<0.||d>30.||abs(lat)>half_+5.+.45*d)continue;
+    float tall=smoothstep(.25,1.,size.y),towed=smoothstep(.25,.9,size.z),fade=max(d-4.,0.),late=max(d-4.,0.);
+    for(int j=0;j<2;j++){
+      float one=j==0?-1.:1.,across=lat*one,q=across-(.85*half_+.29*d);
+      float share=size.w==0.?.75:one*size.w>0.?1.:.2,clean=step(.5,share);
+      float tear=.5+.5*sin(d*3.1+lat*2.3-time*6.)*sin(lat*4.7-d*1.9+time*4.3);
+      float face=clean*tall*smoothstep(0.,1.8,d)*exp(-fade*fade/60.)*smoothstep(-1.5,-.35,q)*(1.-smoothstep(-.08,.22,q));
+      // Narrow and solid where it first pitches, wider and more torn further aft.
+      float wide=.2+.045*d,x=(q-.06-.025*d)/(q<.06+.025*d?wide*.7:wide*1.6);
+      float lip=tall*(clean+.3*(1.-clean)*tear)*smoothstep(.7,2.2,d)*exp(-fade*fade/130.)*exp(-x*x)*(.72+.28*tear);
+      float t=across-(.8*half_+.34*d);
+      lip=max(lip,.7*towed*smoothstep(.5,2.,d)*exp(-late*late/81.)*exp(-t*t/.18)*(.6+.4*tear));
+      look=max(look,vec2(face,lip));
+    }
+  }
+  return look;
+}
+`;
 // The shader's surfShape, for what reads the drawn height in the program.
+const surfFace=q=>q<0?Math.exp(-(Math.sqrt(q*q+.04)-.2)/.62):Math.exp(-q*q/1.21);
 function surfShape({at,size},time,x,z){
   const [half,high,towed,side]=size,dx=x-at[0],dz=z-at[1];
   const d=-(dx*at[2]+dz*at[3]),lat=dz*at[2]-dx*at[3];
@@ -314,8 +347,8 @@ function surfShape({at,size},time,x,z){
   let h=-(.38*high+.3*towed)*hole;
   const surf=high*smooth(0,2.2,d)*Math.exp(-(Math.max(d-3.5,0)**2)/42),tow=towed*smooth(0,2,d)*Math.exp(-(Math.max(d-4,0)**2)/81);
   for(const one of [-1,1]){
-    const across=lat*one,q=across-(.85*half+.29*d),w=q<0?1.35:.85,share=side===0?.75:one*side>0?1:.22;
-    let crest=share*surf*Math.exp(-q*q/(w*w));
+    const across=lat*one,q=across-(.85*half+.29*d),share=side===0?.75:one*side>0?1:.22;
+    let crest=share*surf*surfFace(q);
     if(share<.5)crest*=1+.8*Math.sin(d*2.3+lat*1.7+time*3)*Math.sin(lat*3.1-d*1.1+time*5);
     const t=across-(.8*half+.34*d);
     h+=crest+tow*Math.exp(-t*t/.56);
@@ -1288,6 +1321,6 @@ class HullWater {
   }
 }
 
-HullWater.waveShader=waveShader;HullWater.reflectLayer=reflectLayer;HullWater.stern={of:sternOf,share:sternShare};HullWater.skiffWaves=skiffWaves;HullWater.surf={of:surfs,shape:surfShape};HullWater.transoms=transoms;
+HullWater.waveShader=waveShader;HullWater.reflectLayer=reflectLayer;HullWater.stern={of:sternOf,share:sternShare};HullWater.skiffWaves=skiffWaves;HullWater.surf={of:surfs,shape:surfShape,look:surfLookShader};HullWater.transoms=transoms;
 root.SailingHullWater=HullWater;
 })(typeof window==='undefined'?globalThis:window);

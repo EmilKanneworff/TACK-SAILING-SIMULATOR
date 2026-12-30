@@ -323,7 +323,7 @@ function surf(m,s){
  // The surf wave stands as high as her size and her water make it: fully
  // ballasted with the stern held down, about .8 of the cube root of the water
  // she displaces, in metres. With empty tanks she has none.
- const height=.8*Math.cbrt(m.mass/1025)*clamp(share/.4,0,1)*(.65+.35*trim);
+ const height=.93*Math.cbrt(m.mass/1025)*clamp(share/.4,0,1)*(.65+.35*trim);
  return {rise:1+1.5*share+.5*trim,steep:1+.5*share+.25*trim,side,height};
 }
 // The size of the cells of the water round her (boat-water.js): a ship's long
