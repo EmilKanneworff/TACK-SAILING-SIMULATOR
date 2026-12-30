@@ -390,7 +390,7 @@ function hull(s,c,a,env,dt,hydro){
  const waves=weight*(k.slowWaves*smooth(.12,.34,fn)+k.waves*smooth(.30,.50,fn))*(1-smooth(.75,k.wavesPast,fn));
  const base=k.centre;
  // A wedge under the transom lifts the stern, which presses the bow down.
- const down=c.wedge&&s.gear?.wedge||0;
+ const down=c.wedge&&s.sternTrim||0;
  if(down&&speed>0){
   const w=c.wedge,at={x:w.x,y:w.y,z:0},hit=P.waterContact(s,at,env),load=.5*rho*speed*speed*w.area*w.lift*w.angle*down*smooth(0,.15,hit.depth);
   if(load)out.add(at,-load*w.angle*down*.5,0,load);

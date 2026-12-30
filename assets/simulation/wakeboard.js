@@ -7,23 +7,14 @@
  * propeller, gearing and the split of the weights are estimates. The forces are
  * in powerboat.js.
  *
- * FOR THE SHARED STERN-WAVE CODE (nothing here draws or makes a wave). Grow the
- * wave from these, read every step:
- *   configFor(s).mass            kg, with ballast and guests (configFor is
- *                                what the physics uses; SailingBoats.ballasted
- *                                gives the same for a config and a fill)
- *   configFor(s).length          7.0 m;  .beam 2.6 m;  .draught .40 m at rest,
- *                                empty; her real draught follows from s.heave
- *   configFor(s).ballast.max     1700 kg;  .tanks: where each tank lies (x aft
- *                                is negative, y up, z starboard)
- *   s.gear?.ballast              0..1, how full the tanks are now (0 if unset)
- *   s.gear?.surf                 -1 port gate, 0 off, +1 starboard gate: the
- *                                side the surf wave forms on
- *   s.gear?.wedge                0..1, how far the wedge is down
- *   configFor(s).wedge.angle     its angle when fully down, rad
- *   s.pitch                      stern trim, rad, bow up positive
- *   speed                        surf 4.5-5.4 m/s (10-12 mph), wakeboard
- *                                8.5-10.7 m/s (19-24 mph), top some 18 m/s
+ * FOR THE SHARED STERN-WAVE CODE (nothing here draws or makes a wave). On the
+ * boat's state, set by gear.js once her gear is in use (unset means 0):
+ *   s.wakeBallast   kg of water in the tanks now; already part of her mass
+ *   s.sternTrim     0..1, how far the wedge holds her stern down
+ *   s.surfSide      -1 port, 0 none, +1 starboard: where the surf wave forms
+ * Her draft, .36 m at rest and empty, is on her card (boat-cards.js). The mass
+ * with water and guests is configFor(s).mass; length 7.0 m, beam 2.6 m.
+ * Surf is 4.5-5.4 m/s (10-12 mph), wakeboard 8.5-10.7 m/s, top some 18 m/s.
  */
 (function(install){
  if(typeof module!=='undefined'&&module.exports)module.exports=install;
@@ -48,7 +39,7 @@ root.PowerboatLines.LINES.wakeboard=LINES;
 function config(){
  const length=7.0,beam=2.6,half=beam/2,stations=[-3.25,-2.4,-1.2,0,1.2,2.4,3.3,3.6,3.72];
  return {
-  shortName:'Wakeboard 23',kind:'motor',ignition:'v8',keyRocks:true,vee:true,shafts:true,length,referenceWaterline:6.3,beam,hullDepth:1.5,deckY:.90,rocker:0,chinePower:1,draught:.40,
+  shortName:'Wakeboard 23',kind:'motor',ignition:'v8',keyRocks:true,vee:true,shafts:true,length,referenceWaterline:6.3,beam,hullDepth:1.5,deckY:.90,rocker:0,chinePower:1,
   shape:stations.map(x=>[x/length,Math.max(.02,LINES.side.z(x))/half]),
   // Some 2300 kg dry: hull, deck, tanks and fittings; the V8 with its V-drive
   // and fuel in the locker aft; the tower up high; and the driver.

@@ -220,6 +220,10 @@ function prepare(s,c,env,dt,ctrl,order,rescue){
  if(has(c,'ballast'))follow('ballast',clamp(ask.ballast||0,0,1),0,1/30);
  if(has(c,'surf'))follow('surf',clamp(ask.surf||0,-1,1),0,.7);
  if(has(c,'wedge'))follow('wedge',clamp(ask.wedge||0,0,1),0,.5);
+ // What the water round her is made from, by the names the wake code reads.
+ if(has(c,'ballast'))s.wakeBallast=(g.ballast||0)*c.ballast.max;
+ if(has(c,'wedge'))s.sternTrim=g.wedge||0;
+ if(has(c,'surf'))s.surfSide=Math.round(g.surf||0);
  if(has(c,'engine'))(c.oars?oarOrder:engineOrder)(g,ENGINE[c.id],down?0:ask.engine,down?0:ask.bow,dt);
  if(c.kind!=='motor')sheets(s,c,g,ask,out,down,dt);
  if(has(c,'preventer'))preventer(s,c,g,ask.preventer&&!down);

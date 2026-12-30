@@ -9,6 +9,7 @@
  * line: a mooring line's stiffness EA (N) and the pull of the crew on it (N).
  * fender: how far fenders stand out and their length (m), and where they hang
  *   as a share of her length from the middle.
+ * draft: how deep the hull itself goes at rest, without keel or drive (m).
  * hove: hove to, the main sheet and how far the jib is hauled to windward (°).
  * mark: the blow her side takes before it marks (J).
  * skin: what her side is made of against a quay (contact.js's MATTER).
@@ -186,6 +187,8 @@ const CARDS={
   wake:{wake:.82,wave:.17,spacing:.62,life:34,response:.28,beside:.4}
  },
  wakeboard:{
+  // Her own simulation at rest with empty tanks: the keel .36 m under.
+  draft:.36,
   gear:['anchor','berth','fenders','tube','ballast','surf','wedge'],
   anchor:{mass:10,chain:5,rope:45,chainMass:1.4,EA:6e4,pull:1000,maxDepth:20,windlass:'hands'},
   line:[5e4,450],

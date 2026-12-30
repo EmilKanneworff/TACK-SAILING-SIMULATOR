@@ -30,6 +30,7 @@ test('she floats level and lies still', () => {
 test('full tanks make her heavier by the water and put her deeper', () => {
   const empty = lie(boat(), 45), full = lie(boat(), 45, { ballast: 1 });
   assert.equal(full.gear.ballast, 1);
+  assert.equal(full.wakeBallast, c.ballast.max);
   const added = (full.hydro.weight - empty.hydro.weight) / 9.81;
   assert.ok(Math.abs(added - c.ballast.max) < 5, `${added} kg more`);
   assert.ok(full.heave < empty.heave - .07, `heave ${empty.heave} to ${full.heave}`);
@@ -37,7 +38,7 @@ test('full tanks make her heavier by the water and put her deeper', () => {
   assert.ok(Math.abs(full.heel) < .5 * D);
   // And the pumps empty them again.
   lie(full, 45, {});
-  assert.ok(!full.gear.ballast && Math.abs(full.hydro.weight - empty.hydro.weight) < 50);
+  assert.ok(!full.wakeBallast && Math.abs(full.hydro.weight - empty.hydro.weight) < 50);
 });
 
 test('the tanks fill over half a minute, not at once', () => {
@@ -62,7 +63,7 @@ test('she can be held at surf speed and at wakeboard speed', () => {
 test('the surf gate and the wedge are set by order, stay in range and stay finite', () => {
   for (const side of [-1, 1]) {
     const s = run(boat(), 25, { steer: 0, motor: { throttle: .6 }, gear: { surf: side, wedge: 1, ballast: 1 } });
-    assert.equal(s.gear.surf, side);assert.equal(s.gear.wedge, 1);assert.ok(sound(s));
+    assert.equal(s.surfSide, side);assert.equal(s.sternTrim, 1);assert.ok(sound(s));
     const read = sim.gear.read(s, env);
     assert.equal(read.surf, side);assert.equal(read.wedge, 1);assert.ok(read.ballast > 0);
   }
