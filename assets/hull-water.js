@@ -1163,7 +1163,11 @@ class HullWater {
     // and shells only. The above-water clipping plane excludes appendages.
     const now=s.time;
     const aspect=camera.aspect;
-    if(this.reflectionMode===this.scene.cameraMode&&this.reflectionQuality===graphicsProfile.id&&this.reflectionAspect===aspect&&now>=this.lastReflection&&now-this.lastReflection<graphicsProfile.reflectionInterval){
+    // The image stays where it was drawn, so a fast boat runs out from under it.
+    // Once she is half a metre on, it is drawn again, at most every .016 s.
+    const moved=Math.hypot(s.x-this.reflectionX,s.y-this.reflectionY);
+    const interval=moved<.5?graphicsProfile.reflectionInterval:.016;
+    if(this.reflectionMode===this.scene.cameraMode&&this.reflectionQuality===graphicsProfile.id&&this.reflectionAspect===aspect&&now>=this.lastReflection&&now-this.lastReflection<interval){
       if(camera.position.y<=u.boatReflectionHeight.value+.21)u.boatReflectionEnabled.value=0;
       return;
     }
@@ -1172,7 +1176,7 @@ class HullWater {
     const width=graphicsProfile.reflectionSize;
     const height=Math.round(limit(width/aspect,160,512));
     if(this.target.width!==width||this.target.height!==height)this.target.setSize(width,height);
-    this.lastReflection=now;
+    this.lastReflection=now;this.reflectionX=s.x;this.reflectionY=s.y;
     const mirror=this.mirror,P=this.scene.P,{fx,fy,rx,ry}=P.axes(s.theta),m=this.scene.model;
     const samples=[[0,0],[-m.length*.24,0],[m.length*.24,0],[0,-m.beam*.32],[0,m.beam*.32]];
     // Anchor the common reflection pass to the surface beneath the boat.

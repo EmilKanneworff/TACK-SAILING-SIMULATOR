@@ -115,6 +115,8 @@
  if(!root.SailingMinijet&&typeof require==='function')require('./minijet')(root);
  // Daycruiser 21: a day cruiser with a cuddy and a sterndrive. Lines and weights in speedboat.js.
  if(!root.SailingSpeedboat&&typeof require==='function')require('./speedboat')(root);
+ // Racerkat 40: an offshore racing catamaran. Lines and weights in racerkat.js.
+ if(!root.SailingRacerkat&&typeof require==='function')require('./racerkat')(root);
  // Sportsfisker 54: a convertible sport fishing boat on two shafts. Lines and weights in sportsfisker.js.
  if(!root.SailingSportsfisker&&typeof require==='function')require('./sportsfisker')(root);
  // Nordisk Folkebåd: a clinker-built long-keeler. Everything is in folkboat.js.
@@ -463,6 +465,7 @@
   longship:make('longship','Langskibet','Vikingeskib på 29,3 meter med råsejl og 60 årer.',root.SailingLongship.config()),
   minijet:make('minijet','Minijet 22','Lille jetbåd i aluminium på 3,05 meter. 60 hk og vandstråle.',root.SailingMinijet.config()),
   speedboat:make('speedboat','Daycruiser 21','Daycruiser på 6,30 meter med kahyt, til syv. 220 hk V6 indenbords med hækaggregat.',root.SailingSpeedboat.config()),
+  racerkat:make('racerkat','Racerkat 40','Offshore-katamaran på 13,4 meter med to påhængsmotorer på 500 hk. Over 90 knob.',root.SailingRacerkat.config()),
   sportsfisker:make('sportsfisker','Sportsfisker 54','Sportsfiskerbåd på 16,6 meter med flybridge og to dieselmotorer på 1550 hk.',root.SailingSportsfisker.config()),
   optimist:make('optimist','Optimistjolle','2,31 meter. Børnenes jolle med sprydsejl.',root.SailingOptimist.config()),
   '12metre':make('12metre','12 Metre','Klassisk kapsejler på 21 meter med elleve om bord.',root.SailingTolvMeter.config()),
@@ -496,7 +499,7 @@
   return lineAt(p,x,2)+p.gunwale+p.deckCrown*(edge*edge-out*out);
  }
  // Use the same span limits as the drawn blades and split twin-rudder area.
- for(const p of [CONFIGS.laser,CONFIGS.dinghy,CONFIGS.yacht,CONFIGS.ferry,CONFIGS.rib,CONFIGS.rib.loads.full,CONFIGS.jetski,CONFIGS.mahogni,CONFIGS.gummi,CONFIGS.windsurfer,...Object.values(CONFIGS.windsurfer.loads),CONFIGS.skiff,CONFIGS['29er'],CONFIGS.longship,CONFIGS.minijet,CONFIGS.optimist,CONFIGS.speedboat,CONFIGS.faaborg3,CONFIGS.folkboat,CONFIGS.hobie16,CONFIGS['12metre'],CONFIGS.sportsfisker]){
+ for(const p of [CONFIGS.laser,CONFIGS.dinghy,CONFIGS.yacht,CONFIGS.ferry,CONFIGS.rib,CONFIGS.rib.loads.full,CONFIGS.jetski,CONFIGS.mahogni,CONFIGS.gummi,CONFIGS.windsurfer,...Object.values(CONFIGS.windsurfer.loads),CONFIGS.skiff,CONFIGS['29er'],CONFIGS.longship,CONFIGS.minijet,CONFIGS.optimist,CONFIGS.speedboat,CONFIGS.faaborg3,CONFIGS.folkboat,CONFIGS.hobie16,CONFIGS['12metre'],CONFIGS.sportsfisker,CONFIGS.racerkat]){
   const taper=.82;
   let rudderRoot=p.rudderRootY??p.deckY-.10;
   if(p.family==='laser'){
