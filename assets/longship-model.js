@@ -602,4 +602,5 @@
   function rigged(scene){for(const name of ['braces','sheets','shrouds','stays'])scene[name]=scene.longship[name];}
 
   global.TackLongship={build(scene){build(scene);rigged(scene);},update,fittings,breadthAt,sheer};
+  Object.assign(global.TackBoatViews??={},{longship:global.TackLongship});
 })(globalThis);
