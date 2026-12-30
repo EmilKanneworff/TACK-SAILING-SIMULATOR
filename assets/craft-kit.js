@@ -201,3 +201,82 @@
     if(piping)loft(kit,[ring(1-dome-.07,1),ring(1-dome,1.035),ring(1-dome+.07,.995)],piping,{sides,cap:false});
   };
 })(globalThis);
+// Deck gear and a racing crew's clothes, for any boat. Keep new things here, at the end.
+(function(global){
+  'use strict';
+  const kit_=global.TackCraftKit,TAU=Math.PI*2;
+  // A hatch in the deck at y: a raised frame, the lid in it and two latches.
+  kit_.hatch=(kit,x,y,z,sx,sz,color='#111a1f',{rim='#56666c',latch='#c3ccce'}={})=>{
+    kit_.plank(kit,x,y+.010,z,sx,.020,sz,rim,{e:.008,sides:10});
+    kit_.plank(kit,x,y+.022,z,sx-.09,.014,sz-.09,color,{e:.006,sides:10});
+    for(const q of [-1,1])kit.box(x-sx*.5+.10,y+.032,z+q*sz*.22,.05,.010,.07,latch);
+  };
+  // A deck winch: flared base, waisted drum and a flat top.
+  kit_.winch=(kit,x,y,z,r,{body='#c3ccce',base='#0f181d',sides=10}={})=>{
+    const ring=(h,k)=>({x,z,y:y+h*r,a:r*k,b:r*k});
+    kit_.loft(kit,[ring(0,1.3),ring(.28,1.3),ring(.28,1.05),ring(.34,1)],base,{sides,cap:false});
+    kit_.loft(kit,[ring(.34,1),ring(.75,.72),ring(1.25,1.02),ring(1.33,.96),ring(1.34,.01)],body,{sides,cap:false});
+    kit_.loft(kit,[ring(1.34,.45),ring(1.52,.40),ring(1.53,.01)],base,{sides:6,cap:false});
+  };
+
+  // ---- A racing sailor seen from a few metres: helmet, flotation vest,
+  // gloves and boots, at under half the triangles of the plain sailor. ----
+  let shapes=null;
+  // Rings round an axis; point(row,angle) gives [position,shade].
+  function rings(T,rows,sides,point){
+    const position=[],color=[],uv=[],index=[];
+    rows.forEach((row,j)=>{for(let i=0;i<=sides;i++){
+      const [p,s]=point(row,i/sides*TAU);position.push(...p);color.push(s,s,s);uv.push(i/sides,j/(rows.length-1));
+      if(j&&i){const a=(j-1)*(sides+1)+i-1,b=a+sides+1;index.push(a,b,a+1,a+1,b,b+1);}
+    }});
+    const g=new T.BufferGeometry();
+    g.setAttribute('position',new T.Float32BufferAttribute(position,3));g.setAttribute('color',new T.Float32BufferAttribute(color,3));
+    g.setAttribute('uv',new T.Float32BufferAttribute(uv,2));g.setIndex(index);g.computeVertexNormals();return g;
+  }
+  // A shell that comes down over the ears and the neck and leaves the face
+  // open. Its measures are those of the cap it replaces.
+  function helmet(T){
+    const sides=16,R=.098,position=[],normal=[],index=[];
+    const rows=[[0,R],[.28,R],[.55,R],[.80,R],[1,R],[1,R*.93]];
+    for(const [t,r] of rows)for(let i=0;i<=sides;i++){
+      const az=i/sides*TAU,front=Math.max(0,Math.cos(az))**2,back=Math.max(0,-Math.cos(az));
+      const phi=t*Math.PI*(.66-.19*front+.04*back),ridge=1+.04*Math.max(0,1-Math.abs(Math.sin(az))*4)*Math.sin(phi);
+      const n=[Math.sin(phi)*Math.sin(az),Math.cos(phi),Math.sin(phi)*Math.cos(az)];
+      position.push(...n.map(v=>v*r*ridge));normal.push(...n);
+    }
+    for(let j=0;j<rows.length-1;j++)for(let i=0;i<sides;i++){const a=j*(sides+1)+i,b=a+sides+1;if(j)index.push(a,b,a+1);index.push(a+1,b,b+1);}
+    const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(position,3));g.setAttribute('normal',new T.Float32BufferAttribute(normal,3));g.setIndex(index);return g;
+  }
+  kit_.raceShapes=T=>{
+    if(shapes)return shapes;
+    const human=global.SailingGraphics.crewGeometry(T);
+    // The heights and widths of the vest in scene-resources.js, with its straps
+    // and panels painted on: crew-close lays its own on the same surface.
+    const vest=rings(T,[[-.49,.082,.06],[-.43,.147,.089],[-.28,.170,.106],[-.12,.170,.113],[.07,.186,.131],[.22,.200,.123],[.34,.182,.110],[.44,.130,.092],[.51,.070,.060]],12,([y,w,d],a)=>{
+      const x=w*Math.cos(a),front=Math.max(0,Math.sin(a)),pad=front*Math.min(1,Math.abs(x)*24)*.032*Math.max(0,1-Math.abs(y-.06)*1.8);
+      return [[x,y,d*Math.sin(a)+pad],(y<-.30?.30:y>.40?.45:1)*(.80+.20*front)];
+    });
+    const boot=rings(T,[[-.097,.002,.019],[-.072,.040,.050],[.010,.048,.058],[.090,.032,.052],[.125,.001,.003]],8,([x,rise,width],a)=>{
+      const y=.006+rise*Math.cos(a);return [[x,Math.max(-.038,y),-width*Math.sin(a)],y<-.019?.35:.76+.15*Math.cos(a)];
+    });
+    shapes={head:human.headFar,headFar:human.headFar,grip:human.gripFar,gripFar:human.gripFar,vest,boot,helmet:helmet(T),belt:new T.SphereGeometry(.17,8,5)};
+    for(const name of ['vest','boot','helmet','belt'])shapes[name].userData.sharedGraphics=true;
+    return shapes;
+  };
+  // Dress a sailor that scene.buildSailor() has just made.
+  kit_.raceCrew=(scene,person,{seated=false,limbs=8,gloves='#182126'}={})=>{
+    const T=scene.T,g=kit_.raceShapes(T);
+    person.shapes=g;
+    const glove=scene.mat(gloves,{roughness:.82});
+    person.head.geometry=g.head;
+    for(const hand of person.hands){hand.geometry=g.grip;hand.material=glove;}
+    for(const foot of person.feet)foot.geometry=g.boot;
+    if(person.torso.isMesh)person.torso.geometry=g.vest;
+    person.belt.geometry=g.belt;
+    person.cap.geometry=g.helmet;person.brim.visible=false;
+    // The visor stands a little out under the helmet's edge.
+    person.glasses.scale.set(1.09,1.15,1.09);
+    const old=person.rig.mesh,rig=new global.SailingCrewRig(T,old.material,seated,limbs);
+    rig.mesh.castShadow=rig.mesh.receiveShadow=true;old.parent.add(rig.mesh);old.parent.remove(old);person.rig=rig;
+  };
+})(globalThis);

@@ -24,8 +24,8 @@
       this.chain=[];
       this.bones=[this.root,this.upperBody];
       const vertices=[], colors=[], indices=[], skinIndices=[], weights=[],uv=[];
-      // A plain figure, one of many aboard, has coarser limbs.
-      const sides=plain?8:12,stride=sides+1,shape=`${!!seated} ${!!plain}`;
+      // A plain figure, one of many aboard, has coarser limbs. A number sets them.
+      const sides=typeof plain==='number'?plain:plain?8:12,stride=sides+1,shape=`${!!seated} ${sides}`;
       const cached=garmentMeshes.get(shape);
 
       for(const limb of limbs)for(const side of [0,1]){
