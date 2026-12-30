@@ -101,8 +101,11 @@ test('the reader asks only for houses not yet read from these photographs',()=>{
  assert.deepStrictEqual(reader.todo(['1','2','3'],{1:'2025-04-01',2:'2025-04-01',3:'2025-04-01'},done),['2','3']);
  assert.deepStrictEqual(reader.groups([1,2,3,4,5],2),[[1,2],[3,4],[5]]);
  assert.deepStrictEqual(reader.answers('Here:\n{"i":"1"}\n\n {"i":"2"}\ndone'),[{i:'1'},{i:'2'}]);
- const cost=reader.estimate(Array(8).fill({w:1500,h:900}),4,3500);
- assert.equal(cost.calls,2);assert.ok(cost.usd['claude-haiku-5-5']<cost.usd['claude-opus-5-6']);
+ assert.deepStrictEqual(reader.answers('```json\n{"i":"3",\n "q":["a } brace"]}\n```'),[{i:'3',q:['a } brace']}]);
+ assert.equal(reader.imageTokens([280,281]),110);
+ const calls=Array(10).fill({own:1000,houses:4}),cheap=reader.estimate(calls,700,'claude-haiku-5-5'),dear=reader.estimate(calls,700,'claude-sonnet-5-6');
+ assert.ok(cheap.usd<dear.usd&&cheap.usd<cheap.most,'the ceiling is above the guess');
+ assert.throws(()=>reader.estimate(calls,700,'some-model'),/No price/);
 });
 test('gables can be turned, and stepped gables stand above the roof',()=>{
  const wing=more=>parts.unpack({v:['#ffffff','puds'],so:[0,'#000000'],e:1,t:['sadel','#000000','tegl'],f:[{S:{},...more}]});
@@ -110,4 +113,12 @@ test('gables can be turned, and stepped gables stand above the roof',()=>{
  assert.ok(span(wing({}))[0]<6.3,'ridge at its height');
  assert.equal(span(wing({gavle:'N'}))[1],true,'the ridge now runs north');
  assert.ok(span(wing({kam:1}))[0]>6.3);
+});
+test('a reading scores 100 against itself and less when it differs',()=>{
+ const {score}=require('../scripts/husfabrik-score.cjs'),house=all().find(h=>h.sk&&h.f[0].S?.w);
+ assert.equal(Math.round(score(house,house).total),100);
+ const worse=structuredClone(house);delete worse.sk;worse.t[0]=worse.t[0]==='fladt'?'sadel':'fladt';worse.f[0].S.w=[];
+ const got=score(house,worse);
+ assert.ok(got.total<80&&got.fields.skorstene===0&&got.fields.tagform===0&&got.fields.vinduer<1);
+ assert.equal(score(house,undefined).total,0);
 });
