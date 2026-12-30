@@ -3125,9 +3125,18 @@ class SailingScene {
     crowns.name='Trækroner i havnen';crowns.computeBoundingSphere();group.add(crowns);this.ultra.replaces(crowns);
   }
   buildCoastTreeSector({sector}){
-    const T=this.T,trees=sector.points.filter(q=>q.h!==undefined||global.TackOuterView.root(q));
+    const trees=sector.points.filter(q=>q.h!==undefined||global.TackOuterView.root(q));
     sector.pending=false;
     sector.points=null;
+    for(const shore of [false,true]){
+      const own=trees.filter(q=>!!q.shore===shore);
+      if(own.length)this.plantCoastTrees(own,shore?this.coastShore.full:this.coastDecorations);
+    }
+    this.coastTreeCount+=trees.length;
+    this.sceneRangeEye=null;
+  }
+  plantCoastTrees(trees,parent){
+    const T=this.T;
     const {canopy,smallCanopy,trunkGeometry,woodMaterial,leafMaterial}=this.treeParts();
     const trunks=new T.InstancedMesh(trunkGeometry,woodMaterial,trees.length);
     const crowns=new T.InstancedMesh(canopy,leafMaterial,trees.length);
@@ -3144,12 +3153,10 @@ class SailingScene {
       this.ultra.plant({x:q.x,y:position.y,z:-q.y,size:q.size,wide:.49,tall:.47,seed:i});
       crowns.setColorAt(i,tone.copy(darkerLeaf).lerp(lighterLeaf,seed-Math.floor(seed)));
     });
-    this.coastDecorations.add(trunks,crowns);
+    parent.add(trunks,crowns);
     this.coastDetail(trunks,0);
     this.coastDetail(crowns,2,smallCanopy);
     this.ultra.replaces(crowns);
-    this.coastTreeCount+=trees.length;
-    this.sceneRangeEye=null;
   }
   buildShoreFoam(islands){
     const T=this.T,tiles=new Map(),tileSize=220;
@@ -6489,6 +6496,7 @@ class SailingScene {
     if(changed){
       this.graphicsProfile={id,remoteDistance:REMOTE_BOAT_RANGE,...profile};
       this.quality=profile===GRAPHICS_PROFILES.minimum?'low':id==='ultra'?'high':id;
+      global.SailingCoast?.level(this);
       this.crewDetail=profile!==GRAPHICS_PROFILES.minimum;
       this.sky.scale.setScalar(5);
       this.renderer.shadowMap.enabled=profile.shadows;
