@@ -1,5 +1,5 @@
 'use strict';
-const {introOption,chooseReef}=require('../scripts/browser-setup.cjs');
+const { chooseReef, chooseBoat, openWeather }=require('../scripts/browser-setup.cjs');
 const {test,expect}=require('@playwright/test');const {pathToFileURL}=require('node:url');const path=require('node:path');
 const game=process.env.TACK_URL||pathToFileURL(path.resolve('index.html')).href;
 test.use({launchOptions:{executablePath:process.env.CHROME_PATH||'/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',args:['--enable-unsafe-swiftshader']}});
@@ -27,7 +27,7 @@ test('both foilers have more direct rudder travel in flight than on the water',a
 test('AC72 in the reported downwind position accepts helm in both directions',async({page})=>{
  await page.clock.install();
  await page.goto(game);
- await (await introOption(page,'#introBoat')).selectOption('ac72');
+ await chooseBoat(page, 'ac72');
  await page.selectOption('#introDifficulty','hard');
  await page.click('#startButton');
  await page.clock.pauseAt(await page.evaluate(()=>Date.now()+500));
@@ -231,9 +231,9 @@ test('20 m/s from Faaborg leaves trim to the player and accepts keyboard helm an
  await page.clock.install();
  await page.goto(game);
  await page.waitForFunction(()=>window.SAILING_GAME);
- await (await introOption(page,'#introBoat')).selectOption('ac75');
+ await chooseBoat(page, 'ac75');
  await page.selectOption('#introDifficulty','hard');
- await page.click('#introWeatherEdit');
+ await openWeather(page);
  for(const [id,v] of Object.entries({windSpeed:'20',windDirection:'0',waveHeight:'.65',windGusts:'.25'}))await page.locator('#'+id).fill(v);
  await page.keyboard.press('Escape');
  await page.click('#startButton');

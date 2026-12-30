@@ -20,7 +20,7 @@ const [, , ports, wind = '7', qualities = 'balanced', boat = 'dinghy', rounds = 
       await page.addInitScript(([quality, wind]) => localStorage.setItem('fri-vind.settings.v3', JSON.stringify({
         weather: { direction: 250, gusts: .2, speed: +wind, waveHeight: wind > 10 ? 1.2 : .3, chop: .3, clouds: .3 }, personal: { quality, difficulty: 'easy', volume: 0 } })), [quality, wind]);
       await page.goto(`http://127.0.0.1:${port}/`); await page.waitForFunction(() => window.SAILING_GAME);
-      await page.evaluate(id => { const pick = document.getElementById('introBoat'); pick.value = id; pick.onchange(); }, boat);
+      await page.evaluate(id => { document.querySelector('#boatPicker [data-boat="'+id+'"]').click(); }, boat);
       await page.click('#startButton', { force: true }); await page.waitForTimeout(1500);
       await page.evaluate(place => { const s = SAILING_GAME.state; [s.x, s.y] = place; s.vx = 4 * Math.cos(s.theta); s.vy = 4 * Math.sin(s.theta); }, (process.env.STED || '-1500,-3500').split(',').map(Number));
       await page.waitForTimeout(9000);
