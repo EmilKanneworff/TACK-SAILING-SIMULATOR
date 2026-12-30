@@ -53,8 +53,8 @@ function build(scene){
  add(body,new T.CylinderGeometry(.02,.02,.7,6),metal,c.tail.arm-.05,0,-.05).rotation.z=.5;
  // Skids and their cross tubes.
  const sk=c.skids;
- for(const y of [sk.half??1,-(sk.half??1)]){
-  const z=sk.z??-1.05;
+ for(const y of [sk[0][1],-sk[0][1]]){
+  const z=sk[0][2];
   add(body,new T.CylinderGeometry(.035,.035,2.6,8),metal,.1,y,z).rotation.z=Math.PI/2;
   const tip=add(body,new T.CylinderGeometry(.035,.035,.38,8),metal,1.5,y,z+.12);tip.rotation.z=-(Math.PI/2-.75);
   for(const x of [.75,-.55]){const leg=add(body,new T.CylinderGeometry(.03,.03,Math.hypot(.62,.52),6),metal,x,y*.72,z+.3);leg.rotation.x=(y>0?1:-1)*.88;}

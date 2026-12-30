@@ -50,7 +50,6 @@ function enter(id,game){
  let at={x:st.x,y:st.y,theta:st.theta||0};
  if(craft.physics.CARD.type==='helicopter'){const pad=padNear(world,st.x,st.y);if(pad)at={...at,x:pad.x,y:pad.y,z:pad.h+1.06};else at={...at,z:world.water(st.x,st.y,st.time||0)+30,flying:true};}
  const s=craft.physics.create(world,{...at});s.time=st.time||0;
- if(at.flying){s.engineOn=true;s.engineStart=1;s.rotorSpeed=craft.physics.CARD.rotor.rpm*2*Math.PI/60;s.onGround=false;}
  const saved={};for(const k of ['x','y','theta','vx','vy','omega','heave','airborne'])saved[k]=st[k];
  Object.assign(mode,{active:true,id,s,camera:0,world,game,saved,camPos:null});
  document.body.classList.add('air-on');

@@ -22,7 +22,9 @@ const CARD={
  mass:622,inertia:[220,700,550],
  length:8.8,height:2.7,
  rotor:{radius:3.835,blades:2,chord:.19,slope:5.7,twist:-8*D,cd0:.010,rpm:520,inertia:140,hub:[0,0,1.55],
-  collective:{low:-1*D,high:15*D},cyclic:14*D,lag:.09,inflowLag:.12,blowback:.06},
+  // Blade pitch at the root; with the twist that is about 0° to 13° three quarters out,
+  // low enough that the air coming up through the disc keeps her turning with the engine off.
+  collective:{low:5*D,high:20*D},cyclic:14*D,lag:.09,inflowLag:.12,blowback:.06},
  tail:{radius:.535,rpm:3330,arm:-4.4,height:.55,pitch:{low:-8*D,high:22*D},slope:5.5,solidity:.12,cd0:.012},
  engine:{power:97700,idle:.18,governor:{p:6,i:3}},
  // Fuselage drag areas: forward, side and up-down, and where they act.
@@ -33,14 +35,16 @@ const CARD={
  // The cabin and tail boom: where water or ground first touches if not on the skids.
  hullPoints:[[1.6,0,-.4],[.4,.6,-.6],[.4,-.6,-.6],[-1.2,0,-.5],[-4.6,0,.2],[-4.6,0,.9],[0,0,1.2]],
  limits:{landing:2.5,crash:4.5,roll:28*D},
- easy:{climb:3.5,sink:3,bank:20*D,pitchMax:18*D,yawRate:45*D,speedHold:true}
+ easy:{climb:3.5,sink:3,slowSink:1.5,touch:.45,glide:28,turnBank:30*D,cruise:44,bank:20*D,pitchMax:18*D,yawRate:45*D,speedHold:true}
 };
 
-function create(world,{x=0,y=0,z,theta=0,card=CARD}={}){
+function create(world,{x=0,y=0,z,theta=0,card=CARD,flying=false,speed=0}={}){
  const g=world.ground?.(x,y),floor=g==null?world.water(x,y,0):g,s=A.createBody(card,{x,y,z:z??floor+1.05,theta});
  Object.assign(s,{kind:'helicopter',rotorSpeed:0,rotorAngle:0,tailAngle:0,engineOn:false,engineStart:0,
   collective:0,pedal:0,cyclic:[0,0],tilt:[0,0],inflow:0,thrust:0,power:0,torque:0,tailThrust:0,
   gov:0,vrs:0,groundEffect:1,onGround:true,wet:0,hold:{x,y},climbI:0,load:0});
+ // Already in the air: engine running, rotor at speed, lever where she hovers.
+ if(flying)Object.assign(s,{engineOn:true,engineStart:1,rotorSpeed:card.rotor.rpm*2*Math.PI/60,onGround:false,vx:Math.cos(theta)*speed,vy:Math.sin(theta)*speed,collective:hoverCollective(s,card)});
  return s;
 }
 
@@ -68,6 +72,7 @@ function substep(s,input,world,dt,env){
  if(input.engine==='stop')s.engineOn=false;
  if(s.engineOn)s.engineStart=Math.min(1,s.engineStart+dt/8);
  // Controls. Easy: the sticks ask for climb, attitude and turn; Hard: they are the controls.
+ s.agl=s.z+c.skids[0][2]-surfaceUnder(world,s.x,s.y,t);
  controls(s,input,ang,easy,dt,c);
  // Rotor disc: tilted by the cyclic through the flapping lag.
  const lag=1-Math.exp(-dt/r.lag);
@@ -151,22 +156,41 @@ function controls(s,input,ang,easy,dt,c){
  // Easy: climb or sink at the rate asked, hold the attitude asked and turn at the rate asked.
  // She waits on the ground with the lever down until the rotor is up to speed.
  const omega0=c.rotor.rpm*2*Math.PI/60,ready=s.engineOn&&s.rotorSpeed>.95*omega0;
- const up=(input.climb||0),wantVz=up>0?up*e.climb:up*e.sink,hover=hoverCollective(s,c);
- if(!ready||(s.onGround&&up<=0)){s.collective=ramp(s.collective,ready?hover*.55:0,.6);s.climbI=0;}
+ // Coming down she sinks slowly when she has little speed, which keeps her out of
+ // her own downwash (vortex ring), and slower still as the skids near the ground.
+ const up=(input.climb||0),slow=Math.hypot(s.vx,s.vy)<8,sink=Math.min(slow?e.slowSink:e.sink,Math.max(e.touch,(s.agl??99)*.35));
+ const wantVz=up>0?up*e.climb:up*sink,hover=hoverCollective(s,c);
+ // Engine stopped in the air: Easy flies the autorotation. The lever keeps the
+ // rotor at its revolutions, the nose holds the gliding speed, and near the
+ // ground she flares to slow down and pulls the lever to cushion the touch.
+ const auto=!s.engineOn&&!s.onGround&&s.rotorSpeed>.3*omega0,h=s.agl??99,glide=e.glide;
+ if(auto){const rpm=s.rotorSpeed/omega0;
+  const cushion=h<1.2+Math.max(0,-s.vz)*.45;
+  if(!cushion){s.climbI=clamp(s.climbI+(rpm-1.03)*dt*.6,0,.6);s.collective=ramp(s.collective,clamp(s.climbI+(rpm-1.03)*3,0,1),1.5);}
+  else s.collective=ramp(s.collective,1,2.5);}
+ else if(!ready||(s.onGround&&up<=0)){s.collective=ramp(s.collective,ready?hover*.55:0,.6);s.climbI=0;}
  else{s.climbI=clamp(s.climbI+(wantVz-s.vz)*dt*.08,-.3,.3);s.collective=ramp(s.collective,clamp(hover+(wantVz-s.vz)*.09+s.climbI,0,1),1.2);}
  // Wanted attitude: from the stick, or to stop her drifting when the stick is let go.
  const f=[Math.cos(ang.theta),Math.sin(ang.theta)],l=[-f[1],f[0]];
  const vf=s.vx*f[0]+s.vy*f[1],vl=s.vx*l[0]+s.vy*l[1],flying=s.onGround?0:1;
- const wantPitch=input.pitch?-input.pitch*e.pitchMax:clamp(vf*.09,-.6,.6)*e.pitchMax*flying;
+ const autoPitch=h>12?clamp((vf-glide)*.06,-.5,.5):h>3?clamp(vf*.05-Math.max(0,s.vz)*.4,0,.9):0;
+ // Forward stick asks for speed up to her cruise, and gives way when the lever
+ // cannot hold the height.
+ const short=clamp((wantVz-s.vz-1)*.4,0,.7),room=input.pitch>0?(1-smooth(.85,1,vf/e.cruise))*(1-short):1;
+ const wantPitch=input.pitch?-input.pitch*e.pitchMax*room+(vf>e.cruise?(vf-e.cruise)*.02:0):auto?autoPitch*e.pitchMax:clamp(vf*.09,-.6,.6)*e.pitchMax*flying;
  // Drifting left she banks right to stop, and drifting right she banks left.
  // A slow memory of the drift trims out the tail rotor's push to the side.
  s.driftI=flying&&!input.roll?clamp((s.driftI||0)+vl*dt*.04,-.15,.15):(s.driftI||0)*.99;
- const wantRoll=input.roll?input.roll*e.bank:(clamp(vl*.09,-.6,.6)+s.driftI)*e.bank*flying;
+ // With speed, A and D bank her into a turn as a pilot would, and the pedals
+ // keep the nose along the way she goes.
+ const fast=smooth(8,16,Math.abs(vf))*flying,yaw=clamp(input.yaw||0,-1,1),speed=Math.max(8,Math.hypot(s.vx,s.vy));
+ const level=input.roll?input.roll*e.bank:(clamp(vl*.09,-.6,.6)+s.driftI)*e.bank*flying;
+ const wantRoll=input.roll?level:mix(level,yaw*e.turnBank,fast*Math.abs(yaw));
  // Cyclic tips the disc; pitch nose down is forward cyclic.
  s.cyclic[0]=clamp((ang.pitch-wantPitch)*3.2+s.w[1]*-.9,-1,1);
  s.cyclic[1]=clamp((wantRoll-ang.roll)*3.2-s.w[0]*.9,-1,1);
  // Pedals: hold the turn rate asked; the integral finds the pedal that the torque needs.
- const wantYaw=-(input.yaw||0)*e.yawRate,err=s.w[2]-wantYaw;
+ const turning=-G*Math.tan(ang.roll)/speed+clamp(vl/speed,-.3,.3)*1.5,wantYaw=mix(-yaw*e.yawRate,turning,fast),err=s.w[2]-wantYaw;
  s.yawI=clamp((s.yawI||0)-err*dt*6,-1,1);
  s.pedal=clamp(.2+s.yawI-err*6,-1,1);
 }
