@@ -287,7 +287,7 @@ function sectionsOf(c){
   // The ferry's rubbing strake is her widest line, on the height of her deck edge.
   if(c.strake){const w=B.sideBeamAt(c,x);add(c.deckY,Math.max(w,.02));}
   // Wings are whole panels, from the gunwale up and out to the rail the crew stand on.
-  if(w&&x>w.from-.002&&x<w.to+.002)add(Math.max(deck,w.low+w.rise),w.outer);
+  if(w&&!c.hullOffsets&&x>w.from-.002&&x<w.to+.002)add(Math.max(deck,w.low+w.rise),w.outer);
   out.push({x,n:ys.length,y:Float64Array.from(ys),z:Float64Array.from(zs)});
  }
  return out;
@@ -314,7 +314,7 @@ function fixedBars(c){
   out.push(line('arch',-3.28,1.92,-.66,-3.28,1.92,.66,.3));
  }
  if(c.id==='mahogni')out.push(line('windscreen',.55,.7,-.75,.55,1.12,-.75,.08),line('windscreen',.55,.7,.75,.55,1.12,.75,.08),line('windscreen',.7,1.1,-.6,.7,1.1,.6,.08));
- if(c.wings){
+ if(c.wings&&c.gennakerTackX){
   // The pole ahead of the bow.
   out.push(line('sprit',c.stemHead.x-.3,c.stemHead.y,0,c.gennakerTackX,c.gennakerTackY,0,.04));
  }
