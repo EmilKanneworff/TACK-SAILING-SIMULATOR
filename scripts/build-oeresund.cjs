@@ -359,11 +359,22 @@ const moles=index(osmMoles.map(m=>m.line));
 const share=(line,test)=>{const q=densify(line,3);return q.filter(p=>test(p)).length/q.length;};
 const beacons=osm.filter(e=>e.type==='node'&&/beacon|light_minor/.test(e.tags?.['seamark:type']||'')).map(e=>({id:e.id,p:metric(e.lon,e.lat),
  colour:e.tags['seamark:light:colour']||e.tags['seamark:beacon_lateral:colour']||'',height:Number(e.tags['seamark:light:height'])||4}));
-// Bridges over water: [width, height above the sea, x, y, ...]. They are drawn only; nothing stops at them.
+// Bridges over water: [width, height above the sea, x, y, ...], as drawn and as
+// felt by boats: the deck is DECK thick, so the room under it is height - DECK.
+// The room is OSM's clearance where it has one, on the way or on the outline of
+// the bridge it lies on; else a guess. maxheight is left alone: on a road it is
+// the room for cars on the bridge, not for boats under it.
+const DECK=.35,GUESS=3.05;
+const room=e=>parseFloat(e.tags?.['seamark:bridge:clearance_height']??e.tags?.['seamark:bridge:clearance']??e.tags?.clearance);
+const outlines=extra.filter(e=>e.type==='way'&&e.tags&&(e.tags.man_made==='bridge'||e.tags['seamark:type']==='bridge')&&room(e)>0).map(e=>({line:geometry(e),room:room(e)}));
+const onOutline=(p,line)=>inside(p,line)||nearOn(line,p).d<8;
 function bridges(port){
- return extra.filter(e=>e.type==='way'&&e.tags?.bridge==='yes').map(e=>geometry(e))
-  .filter(line=>line.every(q=>Math.hypot(q[0]-port.x,q[1]-port.y)<port.radius)&&densify(line,3).some(q=>!onLand(game(q))))
-  .map(line=>[4,3.4,...simplify(line,.5).flatMap(q=>[round(q[0]-port.x),round(q[1]-port.y)])]);
+ return extra.filter(e=>e.type==='way'&&e.tags?.bridge==='yes').map(e=>({e,line:geometry(e)}))
+  .filter(({line})=>line.every(q=>Math.hypot(q[0]-port.x,q[1]-port.y)<port.radius)&&densify(line,3).some(q=>!onLand(game(q))))
+  .map(({e,line})=>{
+   const known=room(e)>0?room(e):outlines.find(o=>densify(line,3).every(q=>onOutline(q,o.line)))?.room;
+   return {known:!!known,line:[4,round((known||GUESS)+DECK,2),...simplify(line,.5).flatMap(q=>[round(q[0]-port.x),round(q[1]-port.y)])]};
+  });
 }
 const count={};
 const ports=PORTS.map(port=>{
@@ -450,7 +461,7 @@ const ports=PORTS.map(port=>{
  return {id:port.id,name:port.name,x:centre[0],y:centre[1],docks,houses:[],
   beacons:beacons.filter(b=>near(b.p,30)).map(b=>[b.id,...game(b.p),/green/.test(b.colour)?'green':/red/.test(b.colour)?'red':'leading',b.height]),
   scale:1,cx:centre[0],cy:centre[1],radius:port.radius,deck:zone.deck,boats,piles:[],buildings,town:[],roads:streets,parking:[],areas:[],...port.id==='kronborg'?{ramparts:ramparts(port),castle:{eaves:royal.eaves,angle:round(royal.angle,3),
-   towers:royal.towers.map(([kind,size,tall,...q])=>[kind,size,round(tall),...local(q)]),gables:royal.gables.map(([x,y,turn])=>[...local([x,y]),round(turn,3)])}}:{},...bridges(port).length?{bridges:bridges(port)}:{}};
+   towers:royal.towers.map(([kind,size,tall,...q])=>[kind,size,round(tall),...local(q)]),gables:royal.gables.map(([x,y,turn])=>[...local([x,y]),round(turn,3)])}}:{},...(list=>list.length?{bridges:list.map(q=>q.line),bridgesGuessed:list.flatMap((q,i)=>q.known?[]:[i])}:{})(bridges(port))};
 });
 // ---- Sea marks and ferry lines ----
 const marks=osm.filter(e=>e.type==='node'&&/^buoy/.test(e.tags?.['seamark:type']||'')).flatMap(e=>{
