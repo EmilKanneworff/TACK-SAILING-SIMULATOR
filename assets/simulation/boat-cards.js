@@ -145,6 +145,18 @@ const CARDS={
   mark:55,
   skin:{name:'laminate',mu:.9,e:1.2}
  },
+ racerkat:{
+  gear:['anchor','berth','fenders'],
+  // A folding one and a line in a sponson locker.
+  anchor:{mass:14,chain:8,rope:50,chainMass:1.6,EA:7e4,pull:1400,maxDepth:22,windlass:'hands'},
+  line:[6e4,600],
+  fender:{across:.20,length:.56,at:[-.30,-.08,.12]},
+  mark:80,
+  skin:{name:'laminate',mu:.9,e:1.2},
+  near:18,
+  hull:{lap:.55,flow:[.4,4,.30],fast:[5,30,.40],rate:.90,long:3.0,slap:'shell',splash:1},
+  wake:{wake:.80,wave:.15,spacing:.56,life:30,response:.2,beside:.5}
+ },
  windsurfer:{
   gear:[],
   mark:25,
