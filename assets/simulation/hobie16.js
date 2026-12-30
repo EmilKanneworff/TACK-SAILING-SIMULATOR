@@ -48,7 +48,10 @@ function config(){
   wings:{hull:true,seats:[seats(false),seats(true)],from:-1.75,to:.20,inner:APART-HULL/2,outer:EDGE.r,low:DECK,rise:.02,thick:0,strips:5,rides:13*D},
   hullMass:105,rigMass:30,equipmentMass:10,crewMass:150,hullCGX:-.18,hullCGY:.26,rigCGY:3.6,equipmentCGX:-.60,
   rollInertia:45,pitchInertia:330,yawInertia:360,
-  sailArea:18.89,mainArea:13.77,jibArea:5.12,mastX:.55,mastTop:8.55,boomY:1.12,boomLength:2.45,sailLuff:7.25,headWidth:.26,sailStrips:[[.44,.16],[.34,.49],[.22,.81]],
+  sailArea:18.89,mainArea:13.77,jibArea:5.12,
+  // Light, on two hulls and with little to turn, her jib alone blows her bow
+  // round from head to wind at .13 rad/s, which is no tack.
+  jibBlownTurn:.2,mastX:.55,mastTop:8.55,boomY:1.12,boomLength:2.45,sailLuff:7.25,headWidth:.26,sailStrips:[[.44,.16],[.34,.49],[.22,.81]],
   drawnCloth:true,oneRig:true,
   // Drawn with the 29er's film; her jib has its own foot and sheets to the front beam's track.
   cut:'29er',jibCloth:{footLength:1.65,lead:{aft:0,y:.50,near:.35,far:.60,fore:.90,hard:.15}},sailCPChord:.95,sailCPHeight:3.85,mainCPX:-.35,mainCPHeight:3.95,jibCPX:1.05,jibCPHeight:2.75,

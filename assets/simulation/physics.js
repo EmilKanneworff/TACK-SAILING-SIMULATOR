@@ -2163,7 +2163,8 @@ function backJib(s,c,ctrl,awa,h){
  const idle=s.capsized||s.recovering||s.gear?.hove||(s.gear?.furl??0)>.05||(s.sailSet?.jib??1)<.95||jibHauled(s,c)>34*DEG;
  if(!s.jibLee||hauling||idle||Math.abs(awa??PI)>22*DEG)s.jibLee=lee;
  // A jib of cloth in a hard sheet blows her bow round from head to wind by itself, at up to .2 rad/s. That is no tack.
- const back=s.jibLee!==lee,held=back&&(s.jibBack?turn>0||helm>.1:turn>.05&&(helm>.1||turn>(c.cloth?.3:.12)));
+ // A light boat that turns easily is blown round faster: her own jibBlownTurn.
+ const back=s.jibLee!==lee,held=back&&(s.jibBack?turn>0||helm>.1:turn>.05&&(helm>.1||turn>(c.jibBlownTurn??(c.cloth?.3:.12))));
  if(s.jibBack&&back&&!held)s.jibLee=lee;
  s.jibBack=held;
  // Up as the wind takes it, and across in most of a second when it is let go.
