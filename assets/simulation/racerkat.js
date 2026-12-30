@@ -45,8 +45,9 @@ function config(){
   foilLiftSlope:2.4,foilInducedCD:.20,foilProfileCD:.012,
   rollInertia:3500,pitchInertia:32000,yawInertia:35000,boomInertia:1,boomDamping:2,boomMin:0,boomMax:1*D,sheetRate:.3,
   rudderMax:28*D,rudderRate:26*D,rudderCenterRate:40*D,
-  // Small movements of the wheel at speed: at 90 knots two degrees turn her.
-  hand:[[0,28*D],[6,26*D],[12,16*D],[20,8*D],[30,5.5*D],[40,4*D],[52,3*D]],
+  // Small movements of the wheel at speed, a little more lock than at first
+  // (owner, 30 Dec): full wheel at 99 knots turns her on some 500 m.
+  hand:[[0,34*D],[6,32*D],[12,24*D],[20,13*D],[30,8.5*D],[40,6*D],[52,4.5*D]],
   // She does not lean out in a turn, so on Easy the skipper barely lifts.
   handling:{gasCut:.1,gasBack:2},
   hullLinearDrag:0,hullQuadraticDrag:0,hullWaveDrag:0,hullWaveHeelDrag:0,hullLateralLinear:0,hullCrossflowCD:0,
