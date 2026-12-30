@@ -117,6 +117,8 @@
  if(!root.SailingSpeedboat&&typeof require==='function')require('./speedboat')(root);
  // Nordisk Folkebåd: a clinker-built long-keeler. Everything is in folkboat.js.
  if(!root.SailingFolkboat&&typeof require==='function')require('./folkboat')(root);
+ // Hobie 16: a beach catamaran with two on the wire. Everything is in hobie16.js.
+ if(!root.SailingHobie16&&typeof require==='function')require('./hobie16')(root);
  // Windsurfer: one board, six sails, with a fin or a foil under her.
  const windsurfer=(area,foil)=>make('windsurfer','Windsurfer','Ét sejl, ingen ror. Du styrer med rig og fødder.',root.PowerboatLines.windsurfer(area,foil));
  // The ferry's pull, wheel and throttle, in one place. Before: power 1, steer 1,
@@ -178,7 +180,7 @@
   // The stable 'dinghy' identity is retained for existing multiplayer rooms.
   dinghy:make('dinghy','Racer 32','Let kapsejladsbåd på 9,75 meter med fire sejlere i trapez.',{
    cloth:true,gybeHaul:3800,
-   shortName:'Racer 32',kind:'keelboat',racingYacht:true,tackTaps:true,courseScale:2.55,
+   shortName:'Racer 32',kind:'keelboat',racingYacht:true,courseScale:2.55,
    // One big asymmetric on a retractable sprit. Melges sells two sizes for the
    // Melges 32, 103.4 and 121 m2 (melges.com/melges-32). This is the smaller,
    // all-round one.
@@ -229,8 +231,6 @@
   yacht:make('yacht','Turbåd 43','Nem og stabil turbåd på 13,1 meter.',{
    // She is steered with a wheel, so going astern the rudder follows it.
    wheel:true,
-   // Quick taps of the helm keys put it over for a tack.
-   tackTaps:true,
    // Under engine at harbour speed the wheel goes hard over, to the stops.
    harbourRudderMax:40*D,
    // The immersed spade needs less travel once there is flow over the blade.
@@ -458,7 +458,8 @@
   minijet:make('minijet','Minijet 22','Lille jetbåd i aluminium på 3,05 meter. 60 hk og vandstråle.',root.SailingMinijet.config()),
   speedboat:make('speedboat','Daycruiser 21','Daycruiser på 6,30 meter med kahyt, til syv. 220 hk V6 indenbords med hækaggregat.',root.SailingSpeedboat.config()),
   optimist:make('optimist','Optimistjolle','2,31 meter. Børnenes jolle med sprydsejl.',root.SailingOptimist.config()),
-  folkboat:make('folkboat','Folkebåd','Klinkbygget træbåd på 7,68 meter med lang køl og rorpind.',root.SailingFolkboat.config())
+  folkboat:make('folkboat','Folkebåd','Klinkbygget træbåd på 7,68 meter med lang køl og rorpind.',root.SailingFolkboat.config()),
+  hobie16:make('hobie16','Hobie 16','Strandkatamaran på 5,05 meter med to i trapez og ingen sværd.',root.SailingHobie16.config())
  };
  // The same boat with fuel, gear and people for the published speed test.
  CONFIGS.rib.loads={full:powerboat('full')};
@@ -487,7 +488,7 @@
   return lineAt(p,x,2)+p.gunwale+p.deckCrown*(edge*edge-out*out);
  }
  // Use the same span limits as the drawn blades and split twin-rudder area.
- for(const p of [CONFIGS.laser,CONFIGS.dinghy,CONFIGS.yacht,CONFIGS.ferry,CONFIGS.rib,CONFIGS.rib.loads.full,CONFIGS.jetski,CONFIGS.mahogni,CONFIGS.gummi,CONFIGS.windsurfer,...Object.values(CONFIGS.windsurfer.loads),CONFIGS.skiff,CONFIGS['29er'],CONFIGS.longship,CONFIGS.minijet,CONFIGS.optimist,CONFIGS.speedboat,CONFIGS.faaborg3,CONFIGS.folkboat]){
+ for(const p of [CONFIGS.laser,CONFIGS.dinghy,CONFIGS.yacht,CONFIGS.ferry,CONFIGS.rib,CONFIGS.rib.loads.full,CONFIGS.jetski,CONFIGS.mahogni,CONFIGS.gummi,CONFIGS.windsurfer,...Object.values(CONFIGS.windsurfer.loads),CONFIGS.skiff,CONFIGS['29er'],CONFIGS.longship,CONFIGS.minijet,CONFIGS.optimist,CONFIGS.speedboat,CONFIGS.faaborg3,CONFIGS.folkboat,CONFIGS.hobie16]){
   const taper=.82;
   let rudderRoot=p.rudderRootY??p.deckY-.10;
   if(p.family==='laser'){
