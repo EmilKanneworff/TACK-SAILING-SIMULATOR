@@ -162,4 +162,5 @@ Jeg har søgt på nettet efter en fri optagelse af foil, wire og bovpropel uden 
 - jetskiens skovl over strålen og Mahogniens knitren, når gassen slippes
 - små dieselmotorer i sejlbådene
 - propel, der slår i overfladen
+- kompressorhylet på Racerkat 40: to svage toner, gearet til krumtappen, så de stiger med omdrejningerne (engine-voice.js). Selve motorerne er V8-klippene ovenfor; ingen nye lydfiler
 - starteren, tændingerne og det sidste host, når nøglen drejes (engine-start-audio.js, efter samme tidslinje som rystelsen)

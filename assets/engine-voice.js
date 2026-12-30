@@ -90,8 +90,9 @@ function popsOf(ctx){
 }
 class EngineVoice{
  // seat: which engine in the boat it is. It starts its loops another place.
- constructor(ctx,out,kind,seat=0){
-  this.ctx=ctx;this.kind=kind;this.seat=seat;this.set=loopsOf(ctx,kind);this.look=HEARD[kind];this.nodes=[];this.sources=[];this.rows=[];this.turn=-1;this.pull=0;this.worked=0;this.over=0;this.geared=null;this.bit=-9;this.pop=0;this.seed=6007+seat*389;
+ // tune: what a boat's own engine changes in the look of its kind.
+ constructor(ctx,out,kind,seat=0,tune){
+  this.ctx=ctx;this.kind=kind;this.seat=seat;this.set=loopsOf(ctx,kind);this.look=tune?{...HEARD[kind],...tune}:HEARD[kind];this.nodes=[];this.sources=[];this.rows=[];this.turn=-1;this.pull=0;this.worked=0;this.over=0;this.geared=null;this.bit=-9;this.pop=0;this.seed=6007+seat*389;
   const gain=(to,value=0)=>{const g=ctx.createGain();g.gain.value=value;g.connect(to);this.nodes.push(g);return g;};
   const filter=(type,f,q,to,boost=0)=>{const b=ctx.createBiquadFilter();b.type=type;b.frequency.value=f;b.Q.value=q;b.gain.value=boost;b.connect(to);this.nodes.push(b);return b;};
   this.out=gain(out,1);this.gain=out;
@@ -111,6 +112,12 @@ class EngineVoice{
   drift.connect(this.sway);drift.start(0,seat*1.3);this.sources.push(drift);
   this.knob={rpm:new Knob(this.drive.offset,undefined,.0004),level:new Knob(level.gain,0,.01),tone:new Knob(tone.frequency,undefined,.01),muffle:new Knob(muffle.frequency,undefined,.02),limit:new Knob(this.limit.gain,0,.05),shelf:new Knob(shelf.gain,0,.02),bite:new Knob(bite.gain,0,.02),roar:new Knob(roar.gain,0,.01),band:new Knob(band.frequency,undefined,.02),sway:new Knob(this.sway.gain,0,.05),rough:new Knob(this.rough.gain,0,.05),sub:new Knob(low.gain,0,.02)};
   if(throat!==bite)Object.assign(this.knob,{throat:new Knob(throat.frequency,undefined,.02),growl:new Knob(throat.gain,0,.02)});
+  // A supercharger: a faint whine geared to the crank, so it climbs with the
+  // revs, with a second rotor tone just off the first.
+  if(this.look.blower){
+   const whine=gain(this.out,0);this.blower={level:new Knob(whine.gain,0,.001),
+    tones:[1,1.503].map((r,i)=>{const o=ctx.createOscillator(),part=gain(whine,i?.45:1),turn=gain(o.frequency,r*this.look.blower.order/60);o.frequency.value=0;this.drive.connect(turn);o.connect(part);o.start();this.sources.push(o);return o;})};
+  }
  }
  noise(){
   const set=EngineVoice.hiss??=new WeakMap();let b=set.get(this.ctx);if(b)return b;const rate=22050,n=rate*5;b=this.ctx.createBuffer(1,n,rate);const x=b.getChannelData(0);let seed=5150,low=0;
@@ -166,6 +173,7 @@ class EngineVoice{
   k.roar.to(look.roar*(.05+load*(.30+.70*turns)+1.3*this.pull)*(1+air*(open.bite/11)*mix(3,.6,clamp(turns*2)))*running*volume,glide*2,t);k.band.to(mix(...(look.band||[210,620]),turns)*(1+.25*this.pull),glide*2,t);
   k.sub.to((look.sub||0)*(.15+.85*smooth(.3,.9,turns))*smooth(.08,.25,turns)*(.55+.45*load)*(1-lifted)*running,glide*3,t);
   k.throat?.to(clamp(rpm/30,55,220),glide*3,t);k.growl?.to(look.growl*(.5+.5*load)*(.45+.55*clamp(turns))*(1-lifted)*running,glide*3,t);
+  this.blower?.level.to(look.blower.level*Math.pow(clamp(turns),2)*(.35+.65*load+.3*this.pull)*running*volume*(1-.7*lifted),glide*2,t);
   k.sway.to(rpm*.0007,.3,t);k.rough.to(mix(...(look.rough||[.13,.05]),turns)*(1+2.6*heavy),.12,t);
  }
  // The recordings, each started when it has arrived. The two nearest the revs
@@ -194,7 +202,7 @@ class EngineVoice{
   if(t<this.pop)return;
   const chance=()=>{this.seed=(Math.imul(this.seed,1664525)+1013904223)|0;return (this.seed>>>0)/4294967295;};
   const source=this.ctx.createBufferSource(),level=this.ctx.createGain(),pops=popsOf(this.ctx);source.buffer=pops[Math.floor(chance()*pops.length)%pops.length];source.playbackRate.value=mix(.8,1.25,chance());
-  level.gain.value=volume*this.over*(.25+.75*chance()**2)*.8;source.connect(level);level.connect(this.out);source.onended=()=>level.disconnect();source.start(t+.001);
+  level.gain.value=volume*this.over*(.25+.75*chance()**2)*.8*this.look.pops;source.connect(level);level.connect(this.out);source.onended=()=>level.disconnect();source.start(t+.001);
   this.pop=t+mix(.035,.22,chance()**1.5)/Math.max(.3,this.over);
  }
  stop(){for(const s of [...this.sources,...this.rows.map(r=>r.source)])try{s.stop();}catch{}for(const n of [...this.nodes,...this.rows.flatMap(r=>[r.gain,r.rate])])n.disconnect();this.rows=[];}
