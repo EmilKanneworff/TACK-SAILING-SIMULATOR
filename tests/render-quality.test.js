@@ -261,9 +261,17 @@ test('auto lowers resolution for GPU load and keeps it for CPU load', async ({ p
     window.spend = ms => { time += ms; };
   });
   await page.goto(game);
+  await page.waitForFunction(() => window.SAILING_GAME && window.tickGame);
+  await page.evaluate(() => { window.tickGame(16); TackLoader.done(); });
   await page.click('#startButton');
+  // One frame puts the loading screen up, and the test ends it.
+  await page.evaluate(() => { window.tickGame(16); TackLoader.done(); });
   const result = await page.evaluate(() => {
     const { scene } = SAILING_GAME, update = scene.update, timedDraw = scene.timedDraw;
+    // A level is shown only when its drawing programs are built, which takes
+    // real time between pictures. These pictures follow each other at once.
+    const has = scene.renderer.extensions.has;
+    scene.renderer.extensions.has = name => name !== 'KHR_parallel_shader_compile' && has(name);
     let cpuCost = 0;
     scene.update = () => window.spend(cpuCost);
     scene.timedDraw = callback => callback();
@@ -286,18 +294,21 @@ test('auto lowers resolution for GPU load and keeps it for CPU load', async ({ p
       const cpu = step(66, 40, 2, 24);
       const cpuTriangles = scene.water.geometry.index.count / 3;
       const recovered = step(740, 16, 2);
-      const gpu = step(70, 40, 16);
+      const ratio = scene.renderer.getPixelRatio();
+      const small = step(70, 40, 16), smallRatio = scene.renderer.getPixelRatio();
+      const gpu = step(60, 40, 16);
       const gpuTriangles = scene.water.geometry.index.count / 3;
       setQuality('3');
       const manual = step(80, 40, 16);
       setQuality('0');
+      step(60, 40, null); // a smaller picture first
       const noTimer = step(60, 40, null);
       const stale = step(60, 40, 2, 0, 2000);
       const minimumTriangles = scene.water.geometry.index.count / 3;
       const sustained = step(125, 40, null, 24);
       setQuality('1');
       const fixed = step(60, 40, null);
-      return { start, cpu, recovered, gpu, manual, noTimer, stale, sustained, fixed,
+      return { start, cpu, recovered, small, ratio, smallRatio, gpu, manual, noTimer, stale, sustained, fixed,
         cpuTriangles, gpuTriangles, minimumTriangles, far: scene.camera.far };
     } finally { scene.update = update; scene.timedDraw = timedDraw; }
   });
@@ -305,6 +316,7 @@ test('auto lowers resolution for GPU load and keeps it for CPU load', async ({ p
     start: { tier: 'balanced', cpuDetail: 0 },
     cpu: { tier: 'balanced', cpuDetail: 1, load: 'scene' },
     recovered: { cpuDetail: 0 },
+    small: { tier: 'balanced', cpuDetail: 0, load: 'gpu' },
     gpu: { tier: 'low', cpuDetail: 0, load: 'gpu' },
     manual: { tier: 'high', cpuDetail: 0 }, far: 8000,
     noTimer: { tier: 'low', load: 'unmeasured' },
@@ -312,10 +324,29 @@ test('auto lowers resolution for GPU load and keeps it for CPU load', async ({ p
     sustained: { tier: 'minimum', cpuDetail: 2 },
     fixed: { tier: 'low', cpuDetail: 0 }
   });
+  expect(result.smallRatio).toBeCloseTo(result.ratio * .8, 2);
   expect(result.gpuTriangles).toBeLessThan(result.cpuTriangles);
   expect(result.minimumTriangles).toBeLessThan(result.gpuTriangles);
 });
 
+
+test('a new level is shown only when its drawing programs are built', async ({ page }) => {
+  await page.goto(game);
+  await page.waitForFunction(() => window.SAILING_GAME && !document.querySelector('#startButton').hasAttribute('aria-disabled'));
+  const choose = value => page.locator('#quality').evaluate((select, value) => {
+    select.value = value;
+    select.dispatchEvent(new Event('change', { bubbles: true }));
+  }, value);
+  const shown = () => page.evaluate(() => SAILING_GAME.scene.graphicsProfile.id);
+  await choose('2');
+  await page.click('#startButton');
+  await page.waitForFunction(() => SAILING_GAME.state.time > .1 && !TackLoader.busy && SAILING_GAME.scene.graphicsProfile.id === 'balanced');
+  await choose('3');
+  await page.waitForFunction(() => TackShaderAhead.waiting);
+  expect(await shown()).toBe('balanced');
+  await expect.poll(shown, { timeout: 60000 }).toBe('high');
+  expect(await page.evaluate(() => TackShaderAhead.waiting)).toBe(false);
+});
 
 test('slow frames retain the fixed-step time and give the same physical result across graphics tiers', async ({ browser }) => {
   async function sail(quality, cadence) {
@@ -333,7 +364,10 @@ test('slow frames retain the fixed-step time and give the same physical result a
         };
       }, quality);
       await page.goto(game);
+      await page.waitForFunction(() => window.SAILING_GAME && window.tickGame);
+      await page.evaluate(() => { tickGame(1); TackLoader.done(); });
       await page.click('#startButton');
+      await page.evaluate(() => { tickGame(1); TackLoader.done(); });
       return await page.evaluate(cadence => {
         const {scene, state} = SAILING_GAME;
         scene.update = () => {};
@@ -501,6 +535,7 @@ test('the frame limit holds, the meter is optional, and Auto starts where it end
   expect(await page.evaluate(() => SAILING_GAME.performanceBudget)).toMatchObject({ tier: 'low', cpuDetail: 1 });
   await expect(page.locator('#performanceMeter')).toBeHidden();
   await page.click('#startButton');
+  await page.waitForFunction(() => SAILING_GAME.state.time > 0);
   const pictures = limit => page.evaluate(async limit => {
     const choose = (id, value) => { const field = document.getElementById(id); field.value = value; field.dispatchEvent(new Event('change', { bubbles: true })); };
     choose('fpsLimit', limit); choose('meterSetting', limit === '30' ? 'on' : 'off');

@@ -17,7 +17,7 @@ async function aboard(page) {
   page.on('pageerror', e => errors.push(e.message));
   await page.goto('http://127.0.0.1:' + PORT);
   await page.waitForFunction(() => window.SAILING_GAME, null, { timeout: 60000 });
-  await page.evaluate(() => { const pick = document.getElementById('introBoat'); pick.value = 'jetski'; pick.onchange(); });
+  await page.evaluate(() => { document.querySelector('#boatPicker [data-boat="jetski"]').click(); });
   await page.click('#startButton');
   await page.evaluate(() => { const s = SAILING_GAME.state; s.x = 0; s.y = -13000; });
   await page.waitForFunction(() => SAILING_GAME.state.motor?.rider);
@@ -37,7 +37,7 @@ test('the picker shows Jetski 320, and she has her own bar and help', async ({ p
   await expect(card).toHaveAttribute('aria-pressed', 'true');
   expect(await card.locator('img').evaluate(img => img.decode().then(() => img.naturalWidth))).toBe(960);
   await page.click('[data-close="boatPicker"]');
-  await expect(page.locator('#gearDials .dial-name')).toHaveText(['Læn', 'Læn', 'Ned', 'Op', 'Helt op', 'Auto', 'Trosser', 'Brems', 'Anker', 'Fra land', 'Detaljer']);
+  await expect(page.locator('#gearDials .dial-name')).toHaveText(['Læn', 'Læn', 'Nøglen', 'Ned', 'Op', 'Helt op', 'Auto', 'Trosser', 'Brems', 'Anker', 'Fra land', 'Vandsport', 'Detaljer']);
   await expect(page.locator('#craftPanel [data-press="KeyQ"]')).toContainText('Læn dig');
   for (const other of ['#bridgePanel', '#enginePanel', '#sheetControl']) await expect(page.locator(other)).toBeHidden();
   await page.keyboard.press('?');

@@ -11,7 +11,7 @@
       ['↓','Brems. Holder du længere, bakker den.'],
       ['← / →','Drej rattet. Dysen drejer med, og det er strålen, der svinger båden. 0 retter rattet op.'],
       ['N','Hold pedalen, hvor den er. Tryk en pil for at slippe den.'],
-      ['X · M','Brems til stop · Fortøj ved en bro, eller kast los']],tips:[
+      ['X · H','Brems til stop · Fortøj ved en bro, eller kast los']],tips:[
       ['Giv gas for at styre.','Det er strålen, der drejer båden. Uden gas drejer den kun lidt, selv med rattet helt over.'],
       ['Kom op at plane.','Træd pedalen helt ned. Stævnen løfter sig lidt, og efter cirka 3 sekunder ligger den oven på vandet ved 20 knob.'],
       ['Sving.','Den drejer skarpt. Ved fuld fart og fuldt rat krænger den og mister fart.'],

@@ -23,6 +23,12 @@ scope.SeaChart.ports.find(p => p.id === 'bjorno-havn').ferryBerth = ISLAND;
 const Room = require('../assets/simulation/live-room')(sim, require('../assets/settings'), require('../assets/course-editor-model'));
 const KNOT = .514444, D = Math.PI / 180, dt = sim.fixedDt;
 const calm = { speed: 0, direction: 0, gusts: 0, waveHeight: 0, chop: 0, shelter: false, difficulty: 'hard' };
+// The figures below are the real ship's. The owner asked for much more force and
+// wheel, so they are measured without it; the new handling has its own test.
+const model = sim.profiles.get('ferry'), handling = model.handling, times = { ...model.propulsion };
+const asBuilt = () => { model.handling = { power: 1, steer: 1 }; Object.assign(model.propulsion, { spoolSeconds: 4, reverseSeconds: 3 }); };
+const asTuned = () => { model.handling = handling; Object.assign(model.propulsion, { spoolSeconds: times.spoolSeconds, reverseSeconds: times.reverseSeconds }); };
+asBuilt();
 const ferry = (initial = {}, env = calm) => sim.createBoat('ferry', { x: 0, y: -13000, theta: 0, vx: 0, vy: 0, ...initial }, env);
 const speed = s => Math.hypot(s.vx, s.vy) / KNOT;
 const ahead = s => (s.vx * Math.cos(s.theta) + s.vy * Math.sin(s.theta)) / KNOT;
@@ -364,4 +370,27 @@ test('the live service checks the ferry controls and passes them on', async t =>
   if (await next(m => m.type === 'error' || m.type === 'roster' && m.players[0].boat === 'laser').then(m => m.type === 'roster'))
     assert.equal((await answer({ motor: { throttle: 0 } })).type, 'error', 'a sailing boat has no engine');
   else assert.fail('the boat was not changed');
+});
+
+test('the owner\'s ferry pulls harder, turns sharper and whips the water from astern to ahead', () => {
+  asTuned();
+  try {
+    let t95;
+    sail(ferry(), 20, { throttle: 1 }, { each: (s, t) => { if (!t95 && ahead(s) >= 8.5) t95 = t; } });
+    between(t95, 6, 10.5, 'seconds from rest to the old full speed');
+    const s = sail(ferry(), 30, { throttle: -1 });
+    let stopped, churn = 0, shudder = 0;
+    sail(s, 20, { throttle: 1 }, { each: (b, t) => { churn = Math.max(churn, b.motor.churn); shudder = Math.max(shudder, b.motor.shudder); if (!stopped && ahead(b) >= 0) stopped = t; } });
+    between(stopped, 3.5, 7, 'seconds to stop her from full astern');
+    assert.ok(ahead(s) > 7, 'she shoots ahead: ' + ahead(s));
+    assert.ok(churn > .9, 'churn ' + churn);
+    assert.ok(shudder > .9, 'shudder ' + shudder);
+    sail(s, 30, { throttle: 1 });
+    assert.ok(s.motor.churn < .01, 'still churning under way ' + s.motor.churn);
+    assert.ok(s.motor.shudder < .01, 'still shuddering under way ' + s.motor.shudder);
+    let biting = 0;
+    sail(ferry(), 2.5, { throttle: 1 }, { each: b => { biting = Math.max(biting, b.motor.shudder); } });
+    assert.equal(biting, 0, 'no shudder pulling away from rest');
+    assert.equal(s.capsized, false);
+  } finally { asBuilt(); }
 });

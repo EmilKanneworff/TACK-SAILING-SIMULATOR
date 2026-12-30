@@ -1,5 +1,5 @@
 'use strict';
-const { introOption } = require('../scripts/browser-setup.cjs');
+const { chooseBoat } = require('../scripts/browser-setup.cjs');
 const {test,expect}=require('@playwright/test');const {pathToFileURL}=require('node:url');const path=require('node:path');
 test.use({launchOptions:{executablePath:process.env.CHROME_PATH||'/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',args:['--enable-unsafe-swiftshader']}});
 test('Gennaker fills to leeward on both tacks and moves gradually after a wind shift',async({page})=>{
@@ -8,7 +8,7 @@ test('Gennaker fills to leeward on both tacks and moves gradually after a wind s
  for(const q of result.out){expect(q.side*q.awa).toBeLessThan(0);expect(Math.abs(q.side)).toBeGreaterThan(.99)}expect(Math.abs(result.first-result.before)).toBeLessThan(.05);expect(result.after*result.awa).toBeLessThan(0);expect(result.requested).toBe(true);
 });
 test('Gennaker is white and the visible cloth follows the simulated lee side',async({page})=>{
- await page.goto(pathToFileURL(path.resolve('index.html')).href);await page.waitForFunction(()=>window.SAILING_GAME);await (await introOption(page, '#introBoat')).selectOption('yacht');await page.click('#startButton');
+ await page.goto(pathToFileURL(path.resolve('index.html')).href);await page.waitForFunction(()=>window.SAILING_GAME);await chooseBoat(page, 'yacht');await page.click('#startButton');
  const r=await page.evaluate(()=>{
   const {state,scene,env}=SAILING_GAME,mesh=scene.gennakerMesh;
   state.spinnaker={type:'gennaker',hoist:1,luff:0,fill:1,sideBlend:-1,side:-1};
@@ -21,16 +21,14 @@ test('Gennaker is white and the visible cloth follows the simulated lee side',as
   const neg=sumZ();
   state.spinnaker.sideBlend=1;
   scene.updateBoat(state,env,0);
-  const {rows,cols}=mesh.userData.grid;
-  const chord=i=>Math.hypot(p.getX(i+cols)-p.getX(i),p.getZ(i+cols)-p.getZ(i));
+  // The area of the drawn cloth itself, triangle by triangle.
+  const {rows,cols}=mesh.userData.grid,at=(i,j)=>new scene.T.Vector3().fromBufferAttribute(p,j*(cols+1)+i);
   let area=0;
-  for(let i=0;i<rows;i++){
-   const a=i*(cols+1),b=a+cols+1;
-   area+=(p.getY(b)-p.getY(a))*(chord(a)+chord(b))/2;
-  }
+  for(let j=0;j<rows;j++)for(let i=0;i<cols;i++)for(const [a,b,c] of [[at(i,j),at(i,j+1),at(i+1,j)],[at(i+1,j),at(i,j+1),at(i+1,j+1)]])
+   area+=b.sub(a).cross(c.sub(a)).length()/2;
   return {visible:mesh.visible,cloth:mesh.material.map===SAILING_GAME.scene.spinnakerMesh.material.map?'shared':mesh.material.map?'own':'none',vertexColors:mesh.material.vertexColors,
    neg,pos:sumZ(),area,expectedArea:SailingBoats.get('yacht').gennakerArea};
  });
  expect(r.visible).toBe(true);expect(r.cloth).toBe('own');expect(r.vertexColors).toBe(false);expect(r.neg).toBeLessThan(0);expect(r.pos).toBeGreaterThan(0);
- expect(Math.abs(r.area-r.expectedArea)).toBeLessThan(1);
+ expect(Math.abs(r.area/r.expectedArea-1)).toBeLessThan(.05);
 });

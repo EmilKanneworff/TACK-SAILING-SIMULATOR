@@ -3,11 +3,11 @@
 // boat, the physics and the wave packets are the real ones; only the scene
 // graph around them is a stub.
 const scope={performance,TackFieldSamplers:{},SailingSettings:require('../../assets/settings')};
-for(const name of ['simulation/boats','archipelago','sea-chart','sea-depth-data','archipelago-relief','simulation/terrain','shelter','water-depth','land-cover-data','land-cover','wind-field','simulation/ferry','simulation/gear','simulation/sail-cloth','simulation/sea-spectrum','simulation/boat-water','simulation/physics','simulation/foils'])
+for(const name of ['simulation/boat-cards','simulation/boats','archipelago','sea-chart','sea-depth-data','archipelago-relief','simulation/terrain','shelter','water-depth','land-cover-data','land-cover','wind-field','simulation/ferry','simulation/gear','simulation/sail-cloth','simulation/sea-spectrum','simulation/boat-water','simulation/physics','simulation/foils'])
   require('../../assets/'+name)(scope);
 const P=scope.SailPhysics,B=scope.SailingBoats;
 globalThis.SailingWater=scope.SailingWater;
-globalThis.SailingBoats=B;globalThis.FoilingPhysics=scope.FoilingPhysics;globalThis.location??={search:''};
+globalThis.SailingBoats=B;globalThis.SailingBoatCards=scope.SailingBoatCards;globalThis.FoilingPhysics=scope.FoilingPhysics;globalThis.location??={search:''};
 class Vector{
   constructor(...v){this.set(...v);}
   set(x=0,y=0,z=0,w=0){this.x=x;this.y=y;this.z=z;this.w=w;return this;}

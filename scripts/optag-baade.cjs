@@ -175,7 +175,7 @@ async function optag(browser,job,o){
       personal:{quality:q,difficulty:'easy',windArrows:false,volume:0}})),{job,q:o.kvalitet});
     await page.goto(`http://127.0.0.1:${o.port}/`);
     await page.waitForFunction(()=>window.SAILING_GAME,null,{timeout:30000});
-    await page.evaluate(id=>{const e=document.getElementById('introBoat');e.value=id;e.onchange();},job.id);
+    await page.evaluate(id=>{document.querySelector('#boatPicker [data-boat="'+id+'"]').click();},job.id);
     await page.click('#startButton',{force:true});await page.waitForTimeout(1800);
     await page.evaluate(klargoer);await page.evaluate(q=>{window.__kvalitet=q;},o.kvalitet);await page.waitForTimeout(150);
     await page.evaluate(begynd,{kode:forloeb.toString(),maalekode:maaling.toString(),job,side:o.side});

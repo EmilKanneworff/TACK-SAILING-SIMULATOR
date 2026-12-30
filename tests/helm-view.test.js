@@ -13,7 +13,7 @@ async function sail(page, boat, size = { width: 1440, height: 840 }) {
   await page.setViewportSize(size); await page.clock.install(); await page.goto(game);
   await page.waitForFunction(() => window.SAILING_GAME);
   await page.locator('#quality').evaluate(s => { s.value = '1'; s.dispatchEvent(new Event('change', { bubbles: true })); });
-  await page.evaluate(id => { const pick = document.getElementById('introBoat'); pick.value = id; pick.onchange(); }, boat);
+  await page.evaluate(id => { document.querySelector('#boatPicker [data-boat="'+id+'"]').click(); }, boat);
   await page.locator('#startButton').click();
   await page.waitForFunction(() => SAILING_GAME.state.time > .15);
   await page.clock.pauseAt(await page.evaluate(() => Date.now() + 100));
@@ -106,7 +106,7 @@ test('sail or engine, every boat has the same keys in the same places', async ({
     await page.evaluate(id => document.querySelector('[data-boat="' + id + '"]').click(), boat); await page.clock.runFor(400);
     expect(await places(), boat).toEqual(first);
     if (boat === 'dinghy' || boat === 'yacht') {
-      await page.locator('#sea').focus(); await page.keyboard.press('KeyM'); await page.clock.runFor(400);
+      await page.locator('#sea').focus(); for (const key of ['KeyM', 'Digit4', 'Escape']) await page.keyboard.press(key); await page.clock.runFor(400);
       expect(await places(), boat + ' under engine').toEqual(first);
     }
   }
@@ -115,7 +115,7 @@ test('sail or engine, every boat has the same keys in the same places', async ({
 
 test('under engine the same keys give power, one notch for a tap, and the arrow shows the propeller', async ({ page }) => {
   test.setTimeout(90000);
-  await sail(page, 'yacht'); await place(page, 70); await page.keyboard.press('KeyM'); await page.clock.runFor(4000);
+  await sail(page, 'yacht'); await place(page, 70); for (const key of ['KeyM', 'Digit4', 'Escape']) await page.keyboard.press(key); await page.clock.runFor(4000);
   const order = () => page.evaluate(() => TackGear.command.engine);
   await expect(page.locator('#engineOrder')).toContainText('Neutral'); await expect(word(page)).toBeHidden();
   // Below three per cent the lever is still in neutral.

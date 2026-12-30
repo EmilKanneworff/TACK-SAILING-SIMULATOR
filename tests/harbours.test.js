@@ -9,12 +9,37 @@ const chart=scope.SeaChart,port=id=>chart.ports.find(p=>p.id===id);
 const MAPPED=['faaborg-havn','dyreborg-havn','bjorno-havn'];
 const quarter=map.horizontalScale;
 
+// Compass 232 to 358 degrees: west to north of Faaborg harbour.
+const towardsBay=(east,north)=>{const a=(Math.atan2(east,north)*180/Math.PI+360)%360;return a>225&&a<358;};
+const BAY={x:-20,y:130,far:14000};
+
+test('the bay north west of Faaborg has its true shape, without a fold',()=>{
+  // Points on the mapped shore of the bay, metres from the map origin: the
+  // north shore, the inner west end and the west shore.
+  for(const [x,y] of [[-670,930],[-321,621],[-1083,-469],[-1450,558],[-1800,200]]){
+    const p=map.fromMetric(x,y),off=Math.hypot(p.x-(x+15),p.y-(y-97.5));
+    assert.ok(off<25,`${x}, ${y} is ${off.toFixed(0)} m off`);
+  }
+  for(let a=233;a<358;a+=3){
+    const c=Math.sin(a*Math.PI/180),s=Math.cos(a*Math.PI/180);let last=0;
+    for(let r=10;r<=BAY.far;r+=10){
+      const p=map.fromMetric(BAY.x+r*c,BAY.y+r*s),value=Math.hypot(p.x-BAY.x*quarter,p.y-BAY.y*quarter);
+      assert.ok(value>last,`${a} degrees keeps its order at ${r}`);
+      last=value;
+    }
+    assert.ok(Math.abs(last-BAY.far*quarter)<1e-6,'quarter scale far out');
+  }
+});
+
 test('each harbour is 1:1 locally and joins the quarter-scale map without a fold',()=>{
   assert.deepEqual(map.harbours.map(h=>h.id),MAPPED);
   for(const h of map.harbours){
     const cx=h.x/quarter,cy=h.y/quarter,outer=h.outer/quarter;
     for(let k=0;k<16;k++){
       const c=Math.cos(k*Math.PI/8),s=Math.sin(k*Math.PI/8);
+      // Towards the bay north west of Faaborg the true scale reaches further;
+      // that is checked by itself below.
+      if(h.id==='faaborg-havn'&&towardsBay(c,s))continue;
       const at=r=>{const p=map.fromMetric(cx+r*c,cy+r*s);return (p.x-h.x)*c+(p.y-h.y)*s;};
       assert.ok(Math.abs(at(h.radius)-h.radius)<1e-9,'true scale at the inner edge');
       let last=0,slope=1;
@@ -37,6 +62,7 @@ test('the map can be inverted and is unchanged outside the harbour zones',()=>{
     const x=-7000+15000*((i*.6180339887)%1),y=-9500+10500*((i*.7548776662)%1);
     const p=map.fromMetric(x,y),q=map.toMetric(p.x,p.y);
     assert.ok(Math.hypot(q.x-x,q.y-y)<1e-6);
+    if(towardsBay(x-BAY.x,y-BAY.y)&&Math.hypot(x-BAY.x,y-BAY.y)<BAY.far)continue;
     if(map.harbours.every(h=>Math.hypot(x*quarter-h.x,y*quarter-h.y)>h.outer))
       assert.deepEqual(p,{x:x*quarter,y:y*quarter});
   }
@@ -178,7 +204,8 @@ test('Lyø and Avernakø grow about their harbours in their real shape and leave
   for(const z of map.growths){
     const before=z.before.points;
     // The harbour's own water and works are as they were.
-    for(const [,,path] of port(z.id+'-havn').docks)for(const [x,y] of path){const p=map.grown(x,y);assert.deepEqual([p.x,p.y],[x,y],z.id+' dock');}
+    // Avernakø's marina is in full size and was drawn after the island had grown.
+    if(z.id==='lyo')for(const [,,path] of port(z.id+'-havn').docks)for(const [x,y] of path){const p=map.grown(x,y);assert.deepEqual([p.x,p.y],[x,y],z.id+' dock');}
     // Away from it every bit of the coast is `s` times as far off, in the same direction.
     let same=0;
     for(const {x,y} of before){
@@ -201,6 +228,8 @@ test('Lyø and Avernakø grow about their harbours in their real shape and leave
 
 test('the villages stand with houses in full size on their own shore',()=>{
   require('../assets/island-towns')(globalThis);
+  // Beside the sea that came later, what stood out in it is left out.
+  globalThis.SailingWorld??=W;require('../assets/outer-towns')(globalThis);
   for(const id of ['lyo-by','avernako-by','bjorno-by','svendborgvej-1'])assert.ok(IslandTowns.some(t=>t.id===id),id);
   for(const town of IslandTowns){
     // The villages on the two grown islands are whole; elsewhere there are only
@@ -209,6 +238,27 @@ test('the villages stand with houses in full size on their own shore',()=>{
     else assert.ok(town.houses.length>0,town.id);
     for(const [id,,,,,x,y] of town.houses)assert.ok(W.sample(x,y).distance<0,id+' stands ashore');
   }
+});
+
+test('Avernakø Havn has its marina in full size where the map data has it',()=>{
+  const p=port('avernako-havn');
+  assert.equal(p.scale,1);
+  const dock=id=>p.docks.find(d=>d[0]===id);
+  // The two rubble moles, the three jetties and the ferry's pier with its dolphins.
+  for(const id of [264780688,264780689,93193543,93193478,93193428,170393258,619763887,619763888])assert.ok(dock(id),'dock '+id);
+  const long=id=>{const xs=dock(id)[2].map(q=>q[0]),ys=dock(id)[2].map(q=>q[1]);return Math.hypot(Math.max(...xs)-Math.min(...xs),Math.max(...ys)-Math.min(...ys));};
+  assert.ok(long(264780689)>100&&long(93193478)>90,'a metre of the harbour is a metre in the game');
+  for(const id of [93978018,93978412,93978263,448846329,1558472813])assert.ok(p.buildings.some(b=>b[0]===id),'house '+id);
+  // Houses stand ashore, boats lie afloat and clear of one another.
+  for(const b of p.buildings)assert.ok(W.sample(p.cx+b[5],p.cy+b[6]).distance<0,b[0]+' stands ashore');
+  assert.ok(p.boats.length>=25,'boats '+p.boats.length);
+  for(const [i,[x,y]] of p.boats.entries()){
+    assert.ok(W.heightAt(p.cx+x,p.cy+y)<-1.5,'boat '+i+' afloat');
+    for(const [u,v] of p.boats.slice(i+1))assert.ok(Math.hypot(x-u,y-v)>3,'boats apart');
+  }
+  // The way in between the mole heads is open water, and so are the buoys off it.
+  for(const [x,y] of [[281,-1465],[310,-1459],[349,-1447]])assert.ok(W.heightAt(x,y)<-1.5,x+', '+y);
+  for(const id of [1815255317,865381652]){const [,x,y]=chart.marks.find(m=>m[0]===id);assert.ok(W.heightAt(x,y)<-1.5,'buoy '+id);}
 });
 
 test('the close detail is built square by square and only around the player',()=>{

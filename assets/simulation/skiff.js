@@ -135,8 +135,8 @@ function inWater(s,c,a,env){
   const f=-q*u*Math.abs(u)*.020*wet;add(p,f,0,Math.max(0,q*u*Math.abs(u)*.012*wet*Math.cos(s.heel)));total.wing=Math.max(total.wing,wet);
  }
  const B=boats(),bow=c.hullSections.at(-1)[0];
- for(const [x,length] of [[bow-.22,.4],[bow-.70,.55],[bow-1.30,.65]]){
-  const p={x,y:B.deckAt(c,x,0),z:0},at=phys.waterContact(s,p,env);if(at.depth<=0)continue;
+ for(const offset of c.hullOffsets||[0])for(const [x,length] of [[bow-.22,.4],[bow-.70,.55],[bow-1.30,.65]]){
+  const p={x,y:B.deckAt(c,x,0),z:offset},at=phys.waterContact(s,p,env);if(at.depth<=0)continue;
   const u=Math.max(0,at.relativeX*a.fx+at.relativeY*a.fy),wet=smooth(0,.20,at.depth),width=2*B.halfBeamAt(c,x),dive=Math.max(0,Math.sin(-(s.pitch||0)));
   const pressure=q*u*u*width*wet;
   // Drag of the water piled on the deck, and its lift downwards, which grows as
@@ -180,7 +180,8 @@ function bend(hip,boot,way){
 }
 // The boots leave the cockpit floor for the rail by way of the wing.
 function member(p,index,degree,side,motion){
- const B=boats(),crew=index===1,hiker=p.wings.hull&&!crew,seats=p.wings.hull?(crew?WIRE:HIKER):crew?CREW:HELM,sg=clamp(side,-1,1),off=1-Math.abs(sg);
+ // A boat may bring places of her own, one set for the helm and one for the crew.
+ const B=boats(),crew=index===1,own=p.wings.seats,hiker=!own&&p.wings.hull&&!crew,seats=own?own[index]:p.wings.hull?(crew?WIRE:HIKER):crew?CREW:HELM,sg=clamp(side,-1,1),off=1-Math.abs(sg);
  // They come in off the wing and duck under the boom before they cross.
  const inward=smooth(.10,.62,off),q=placeOf(crew,clamp(degree,1,3))*(1-inward),lo=q>=1?1:0,t=ease(clamp(q-lo,0,1)),A=seats[lo],Z=seats[lo+1];
  const crossing=smooth(.35,.95,off),inside=1-smooth(0,.8,q),trim=clamp(motion?.crewTrim??0,-1,1);
@@ -283,7 +284,10 @@ function wanted(s,c,sail,side,dt){
  // Inside the hull they answer gently. Two who weigh more than the boat would
  // otherwise set her rocking with every step.
  const inside=1-smooth(1.05,1.5,s.crewPoseBlend??1);
- return -side*(1.2*s.crewFeel+mix(2,1.4,inside)*wrap(s.heel)+mix(1,.6,inside)*(s.heelRate||0));
+ // A cat is sailed with her windward hull just clear of the water: they let
+ // her lie at that angle once the sails pull hard enough (`wings.rides`).
+ const rides=c.wings.rides?Math.sign(s.crewFeel)*c.wings.rides*smooth(.08,.30,Math.abs(s.crewFeel)):0;
+ return -side*(1.2*s.crewFeel+mix(2,1.4,inside)*(wrap(s.heel)-rides)+mix(1,.6,inside)*(s.heelRate||0));
 }
 function balance(s,c,sail,ordered,automatic,dt){
  // On Let they are free to use the whole way out.

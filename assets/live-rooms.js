@@ -7,11 +7,13 @@
   else globalThis.TackLiveRooms = create;
 })(function ({ Sim,RoomSimulation,neutral,roomWeather,identity,validCode,newCode,id,randomInt,log,hostLeaves=false,maxBuffer=256*1024 }) {
 const protocol = identity.protocol, browserAuthority = identity.authority==='browser', MAX_PLAYERS = identity.capacity;
-const GRACE_MS = 30000, LOBBY_TTL = 60*60*1000, MAX_BUFFER = maxBuffer;
+const GRACE_MS = 30000, LOBBY_TTL = 60*60*1000, MAX_BUFFER = maxBuffer, MAX_WAITING_PICTURES = 24*1024;
 const playerPalette = ['#fbbf4c','#63cbd7','#ee785c','#bd9cf5','#8dcc6b','#ef89ba','#7d9bff','#f2f0e6'];
 const rooms = new Map(), attempts = new Map();
 const send = (ws,message,replaceable=false) => {
   if (ws?.readyState !== 1) return;
+  // A newer picture follows, so on a full line this one is skipped, not queued.
+  if (replaceable && ws.bufferedAmount > MAX_WAITING_PICTURES) return;
   if (ws.bufferedAmount > MAX_BUFFER) {
     if (!replaceable) ws.terminate();
     return;
@@ -27,7 +29,7 @@ const emit = (room,message,replaceable=false) => {
 const validName = value => typeof value==='string' && value.trim().length>0 && value.trim().length<=32 && !/[\u0000-\u001f]/.test(value);
 const validBoat = value => typeof value==='string' && Object.hasOwn(Sim.profiles.CONFIGS,value);
 const members = room => [...room.players.values()].map(p=>({
-  id:p.id,name:p.name,boat:p.boat,color:p.color,ready:p.ready,connected:!!p.ws,host:p.id===room.hostId
+  id:p.id,name:p.name,boat:p.boat,color:p.color,who:p.who,tint:p.tint,ready:p.ready,connected:!!p.ws,host:p.id===room.hostId
 }));
 const roomInfo = room => ({ phase:room.sim.phase, settings:room.sim.settings, env:room.sim.env, players:members(room), hostId:room.hostId });
 function roster(room) {
@@ -77,10 +79,13 @@ function joined(ws,room,p) {
   }
 }
 
-function add(ws,room,name,boat) {
+// The figure and colour she chose. Left out by an older page, and then nobody sees one.
+const figure = m => ['mand','dame','pige','dreng'].includes(m.who)&&[0,1,2,3,4].includes(m.tint) ? {who:m.who,tint:m.tint} : {};
+
+function add(ws,room,{name,boat,...m}) {
   const used = new Set([...room.players.values()].map(p=>p.slot));
   const slot = playerPalette.findIndex((_,index)=>!used.has(index));
-  const p = { id:id(),token:id()+id(),name:name.trim(),boat,ws,ready:false,slot,color:playerPalette[slot],
+  const p = { id:id(),token:id()+id(),name:name.trim(),boat,ws,ready:false,slot,color:playerPalette[slot],...figure(m),
     lastSeq:-1,inputAt:0,control:neutral(),timer:null };
   // Membership and code reservation run synchronously on one process.
   room.players.set(p.id,p);
@@ -182,7 +187,7 @@ function connect(ws,m) {
     const env=roomWeather(m.env,{ windSeed:randomInt(1,2147483647) });
     const room={ code:newCode(rooms),id:id(),hostId:null,world:m.world,players:new Map(),sim:new RoomSimulation(env),seq:0,updated:Date.now() };
     rooms.set(room.code,room);
-    add(ws,room,m.name,m.boat);
+    add(ws,room,m);
     return;
   }
   if (!validCode(m.code)) return fail(ws,'Koden skal have seks cifre.');
@@ -191,7 +196,7 @@ function connect(ws,m) {
   if (!sameWorld(ws,room,m)) return;
   if (room.players.size>=MAX_PLAYERS) return fail(ws,'Lobbyen er fuld.','full');
   if (!['free','lobby'].includes(room.sim.phase)) return fail(ws,'Kapsejladsen er i gang. Deltag, når værten åbner lobbyen igen.','race');
-  add(ws,room,m.name,m.boat);
+  add(ws,room,m);
 }
 
 function readControl(m,boat) {
@@ -212,7 +217,11 @@ function readControl(m,boat) {
   // relay leaves the field out, and then they are simply not shown to others.
   if(typeof m.guests==='string'&&/^\d\d?(,\d\d?){0,4}$/.test(m.guests))control.guests=m.guests;
   // The helm has gone ashore. Left out by an older page, and ignored by an older relay.
-  if(m.ashore===true)control.ashore=true;
+  if(m.ashore===true){
+    control.ashore=true;
+    // Where he stands: x, y, height, heading, speed and stride. Others draw him there.
+    if(Array.isArray(m.foot)&&m.foot.length===6&&m.foot.every(Number.isFinite))control.foot=m.foot.slice();
+  }
   if(m.crewInput!==undefined){
     const input=m.crewInput;
     if(input!==null&&(!input||typeof input!=='object'||Array.isArray(input)||
@@ -225,9 +234,9 @@ function readControl(m,boat) {
   if (motorboat) {
     const motor=m.motor===undefined?{}:m.motor;
     if (!motor||typeof motor!=='object'||Array.isArray(motor)||!validUnit(motor.throttle)||!validUnit(motor.bow)||!validUnit(motor.trim)||
-        ![motor.ramp,motor.moor,motor.lights,motor.searchlight,motor.horn,motor.trimAuto,motor.foil,motor.lean].every(validSwitch)||![undefined,4,5,6,7,8,9].includes(motor.sail)) return null;
+        ![motor.ramp,motor.moor,motor.lights,motor.searchlight,motor.horn,motor.trimAuto,motor.foil,motor.lean,motor.off].every(validSwitch)||![undefined,4,5,6,7,8,9].includes(motor.sail)||![undefined,-1,0,1].includes(motor.stance)) return null;
     // Kept even when empty, so that neutral() can stop the engine later.
-    control.motor={throttle:motor.throttle,bow:motor.bow,ramp:motor.ramp,moor:motor.moor,lights:motor.lights,searchlight:motor.searchlight,horn:motor.horn,trim:motor.trim,trimAuto:motor.trimAuto,...(boat==='windsurfer'?{sail:motor.sail,foil:motor.foil}:{}),...(boat==='gummi'?{lean:motor.lean}:{})};
+    control.motor={throttle:motor.throttle,bow:motor.bow,ramp:motor.ramp,moor:motor.moor,lights:motor.lights,searchlight:motor.searchlight,horn:motor.horn,trim:motor.trim,trimAuto:motor.trimAuto,off:motor.off,...motor.stance?{stance:motor.stance}:{},...(boat==='windsurfer'?{sail:motor.sail,foil:motor.foil}:{}),...(boat==='gummi'?{lean:motor.lean}:{})};
   }
   if (m.gear!==undefined) {
     const gear=Sim.gear.sanitize(m.gear);
@@ -241,7 +250,7 @@ function readControl(m,boat) {
       (rig.reef!==undefined&&![0,1,2].includes(rig.reef))||(rig.headsail!==undefined&&![0,1].includes(rig.headsail))||
       !sheet(rig.jibSheet)||!sheet(rig.extraSheet)||!validSwitch(rig.mainDown)||!validSwitch(rig.jibDown)||
       (boat!=='yacht'&&rig.headsail!==undefined)||
-      (!['yacht','dinghy','skiff','29er'].includes(boat)&&rig.extraSheet!==undefined)||
+      (!['yacht','dinghy','skiff','29er','12metre'].includes(boat)&&rig.extraSheet!==undefined)||
       (boat==='laser'&&rig.jibSheet!==undefined)) return null;
   control.rig={reef:rig.reef,headsail:rig.headsail,jibSheet:rig.jibSheet,extraSheet:rig.extraSheet,mainDown:rig.mainDown,jibDown:rig.jibDown};
   return control;

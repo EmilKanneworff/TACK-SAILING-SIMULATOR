@@ -180,6 +180,59 @@
   // Keys that still do their work while he is ashore.
   const PASS=new Set(['Escape','Space','Tab','Digit7','Numpad7','Backquote']),SHIFT=new Set(['ShiftLeft','ShiftRight']);
 
+  // A figure on foot, made as the crew of the boats are, standing in the world.
+  // With a look chosen in multiplayer it is that person in that colour.
+  function figure(scene,look){
+    const keep=[scene.person,scene.sailor];scene.buildSailor();
+    const person=scene.person,group=scene.sailor;group.name='walker';[scene.person,scene.sailor]=keep;
+    if(look){const [who,tint]=look.split(':');global.TackCharacterView.dress(scene,person,who,+tint);}
+    else person.torso.material.color?.set('#e77948');
+    scene.scene.add(group);return {person,group,scene,look,built:scene.boatId,pace:0,step:0};
+  }
+  // `at` is where he stands, `under` the floor below each foot.
+  function pose(fig,at,{face,pace,step,way=0,time},floor){
+    const {scene,person,group}=fig;
+    group.visible=true;group.position.set(at.x,at.h,-at.y);group.rotation.set(0,face,0);
+    // The floor under each foot: his x is forward and z to the right.
+    const c=Math.cos(face),q=Math.sin(face),under=(a,b)=>clamp(floor(at.x+a*c+b*q,at.y+a*q-b*c)-at.h,-.22,.22);
+    let body=at.pose??gait({pace,step,way,time,under});
+    if(person.build)body=global.TackCharacterView.fit(person,body);
+    scene.posePerson(person,body);
+  }
+  // What other players are told of him: where, which way, how fast and the stride.
+  const told=(at,face,pace,step)=>[at.x,at.y,at.h,face,pace,step%1].map(v=>Math.round(v*100)/100);
+  // The other players' sailors who are ashore, drawn where they say they are.
+  class Others{
+    constructor(walk){this.walk=walk;this.figures=new Map();}
+    draw(scene,fleet,dt){
+      const seen=new Set();
+      for(const [id,s] of fleet?.inWorld?fleet.boats:[]){
+        const f=s.foot;if(id===fleet.id||!s.ashore||!f)continue;
+        const [x,y,h,face,pace,step]=f;
+        if(Math.hypot(x-scene.camera.position.x,y+scene.camera.position.z)>250)continue;
+        const look=global.TackCharacterView.look(fleet.players.find(p=>p.id===id));
+        let fig=this.figures.get(id);
+        if(fig&&(fig.scene!==scene||fig.look!==look)){fig.group.removeFromParent();fig=null;}
+        if(!fig){fig=figure(scene,look);fig.at={x,y,h};fig.face=face;fig.step=step;this.figures.set(id,fig);}
+        // Twenty words a second arrive: he is let glide between them.
+        const k=1-Math.exp(-dt*12),at=fig.at;at.x+=(x-at.x)*k;at.y+=(y-at.y)*k;at.h+=(h-at.h)*k;fig.face=wrap(fig.face+wrap(face-fig.face)*k);
+        fig.pace+=(pace-fig.pace)*k;if(fig.pace>.2)fig.step+=fig.pace*dt/strideOf(fig.pace,0).stride;
+        pose(fig,at,{face:fig.face,pace:fig.pace,step:fig.step,time:s.time},(px,py)=>this.walk.ground(px,py)??at.h);
+        seen.add(id);
+      }
+      for(const [id,fig] of this.figures)if(!seen.has(id)){fig.group.removeFromParent();this.figures.delete(id);}
+    }
+  }
+
+  // The walker's keys are heard before any other part of the page: this file is
+  // loaded ahead of them, so that nothing aboard moves while he is out.
+  let current=null;
+  if(global.addEventListener){
+    global.addEventListener('keydown',e=>current?.keyDown(e),true);
+    global.addEventListener('keyup',e=>current?.keyUp(e),true);
+    global.addEventListener('blur',()=>{if(current){current.down.clear();current.tap=null;}});
+  }
+
   class Walker{
     constructor(api){
       this.api=api;this.on=false;this.at=null;this.down=new Set();this.tap=null;this.hop=null;this.turn=0;this.face=0;this.tilt=0;this.pace=0;this.step=0;this.way=0;this.ahead=0;this.side=0;this.running=false;this.spot=null;this.checked=0;
@@ -194,18 +247,15 @@
       }
       this.sprint=box.querySelector('.walk-run');
       this.sprint.onclick=()=>{this.running=!this.running;this.sprint.setAttribute('aria-pressed',this.running);api.focusSea();};
-      // Ahead of the page's own keys, so that nothing aboard moves while he is out.
-      global.addEventListener('keydown',e=>this.keyDown(e),true);
-      global.addEventListener('keyup',e=>this.keyUp(e),true);
-      global.addEventListener('blur',()=>{this.down.clear();this.tap=null;});
+      this.others=new Others(this.walk);current=this;
     }
     keyDown(e){
       if(e.metaKey||e.ctrlKey||e.altKey||!this.api.ready()||!this.api.keys())return;
       if(!this.on){
-        // With the harbour's tools open, E is the one for going ashore.
-        if(e.code==='KeyE'&&document.querySelector('#gearFold:not([hidden]) [data-tool="ashore"]')){
+        // With the harbour's tools open (H), E is the one for going ashore.
+        if(e.code==='KeyE'&&this.spot&&(global.TackKeyGroups?.now?.letter==='H'||document.querySelector('#gearFold:not([hidden]) [data-tool="ashore"]'))){
           e.preventDefault();e.stopImmediatePropagation();this.tap=null;
-          if(!e.repeat&&this.spot&&this.api.free())this.act();
+          if(!e.repeat&&this.api.free())this.act();
           return;
         }
         // Aboard, E keeps its own work. Only a short tap takes him ashore.
@@ -247,7 +297,7 @@
     }
     reset(){
       if(this.group)this.group.visible=false;
-      delete this.state?.ashore;
+      delete this.state?.ashore;delete this.state?.foot;
       this.on=false;this.hop=null;this.down.clear();this.spot=null;this.tap=null;this.cameraOn=false;document.body.classList.remove('on-foot');this.box.hidden=true;
     }
     show(){
@@ -258,15 +308,16 @@
     }
     // Once a picture, before the boat is drawn.
     frame(scene,s,dt,active,now=performance.now()){
-      if(scene!==this.scene){this.scene=scene;this.group=null;}
+      this.others.draw(scene,global.FriVindLobby?.fleet,dt);
+      if(scene!==this.scene){this.scene=scene;this.fig=null;this.group=null;}
       // Told to the physics, and by way of the controls to other players.
-      if(this.on)s.ashore=true;else if(s?.ashore)delete s.ashore;
+      if(this.on)s.ashore=true;else if(s?.ashore){delete s.ashore;delete s.foot;}
       if(!this.on){
         // Whether one can get ashore is looked at a few times a second.
         if(now-this.checked<250)return;this.checked=now;
         const spot=this.api.ready()&&this.api.free()&&this.api.keys()&&moored(this.state)&&global.SailingTown.inside(s.x,s.y)?landingSpot(this.walk,this.boat(),this.state.tow):null;
         const fresh=spot&&!this.spot;this.spot=spot;
-        if(fresh&&!this.told){this.told=true;this.api.toast('Båden er fortøjet. Tryk kort på E for at gå i land',4);}
+        if(fresh&&!this.told){this.told=true;this.api.toast('Båden er fortøjet. Gå i land: kort tryk på E, eller H og så E',4);}
         if(!spot)this.told&&=moored(this.state);
         this.show();return;
       }
@@ -298,6 +349,8 @@
       if(gone){this.way=way;this.step+=gone/strideOf(pace,way).stride;}
       this.pace+=(pace-this.pace)*(1-Math.exp(-dt*9));
       this.draw(scene,s,dt);this.show();
+      // On the way over the side others only see the helm gone.
+      if(this.hop)delete s.foot;else s.foot=told(this.at,this.face,this.pace,this.step);
     }
     // Where he is this instant, also on the way over the side.
     place(){
@@ -311,19 +364,12 @@
       const {s,h,pose}=climb(this.hop.ashore?this.hop.k:1-this.hop.k,{D:from.h,Q:to.h,sR,sE,sL});
       return {x:from.x+ux*s,y:from.y+uy*s,h,pose,face:Math.atan2(uy,ux)};
     }
-    // His own figure, made as the crew of the boats are, standing in the world.
-    build(scene){
-      const keep=[scene.person,scene.sailor];scene.buildSailor();
-      this.person=scene.person;this.group=scene.sailor;this.group.name='walker';[scene.person,scene.sailor]=keep;
-      this.person.torso.material.color?.set('#e77948');scene.scene.add(this.group);this.built=scene.boatId;
-    }
+    // His own figure.
     draw(scene,s,dt){
-      if(!this.group||this.built!==scene.boatId){this.group?.removeFromParent();this.build(scene);}
-      const at=this.place(),floor=(x,y)=>this.walk.ground(x,y)??at.h;
-      this.group.visible=true;this.group.position.set(at.x,at.h,-at.y);this.group.rotation.set(0,this.face,0);
-      // The floor under each foot: his x is forward and z to the right.
-      const c=Math.cos(this.face),q=Math.sin(this.face),under=(a,b)=>clamp(floor(at.x+a*c+b*q,at.y+a*q-b*c)-at.h,-.22,.22);
-      scene.posePerson(this.person,at.pose??gait({pace:this.pace,step:this.step,way:this.way,time:s.time,under}));
+      const look=scene.look||null;
+      if(!this.fig||this.fig.built!==scene.boatId||this.fig.look!==look){this.group?.removeFromParent();this.fig=figure(scene,look);this.group=this.fig.group;}
+      const at=this.place();
+      pose(this.fig,at,{face:this.face,pace:this.pace,step:this.step,way:this.way,time:s.time},(x,y)=>this.walk.ground(x,y)??at.h);
     }
     // Dragging turns him, and the eyes with him; up and down only the eyes.
     camera(scene,s,dt,look){
@@ -354,7 +400,7 @@
       scene.cameraMode=-1;scene.sky.position.copy(scene.boatRoot.position);return true;
     }
   }
-  const api={rules,hullOf,hullGap,canBoard,landingSpot,moored,unmanned,gait,climb,strideOf,REACH,WALK,RUN,Walker};
+  const api={Others,rules,hullOf,hullGap,canBoard,landingSpot,moored,unmanned,gait,climb,strideOf,REACH,WALK,RUN,Walker};
   global.TackWalk=api;
   if(typeof module!=='undefined'&&module.exports)module.exports=api;
 })(typeof globalThis!=='undefined'?globalThis:this);
