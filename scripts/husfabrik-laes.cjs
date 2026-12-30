@@ -64,7 +64,7 @@ function jobs(ids){
   const h=data.find(h=>h.id===id),tuple=h&&game.find(b=>b[0]===h.spilId);
   if(!tuple)throw Error('No house '+id+' in the game');
   const [,,,eaves,angle,...p]=tuple;
-  return {id,s:h.spilId,angle,eaves:eaves/10,boxes:Array.from({length:p.length/4},(_,k)=>p.slice(k*4,k*4+4)),ring:h.omrids.v.map(q=>[q[0],q[1]]),top:h.hoejdeKip.v||(h.hoejdeTagkant.v||3)+3};
+  return {id,s:h.spilId,angle,eaves:eaves/10,boxes:Array.from({length:p.length/4},(_,k)=>p.slice(k*4,k*4+4)),ring:h.omrids.v.map(q=>[q[0],q[1]]),top:Math.max(h.hoejdeKip.v||(h.hoejdeTagkant.v||3)+3,eaves/10+3)};
  });
 }
 // The boxes in words: cheaper than a drawn plan.
@@ -122,7 +122,8 @@ async function main(argv){
  if(!opt.fotos||!opt.kendte&&(!area||!opt.ids))throw Error('usage: husfabrik-laes.cjs (<area> --ids id,id | --kendte) --fotos <folder>');
  const readings=all(),ids=opt.kendte?readings.map(r=>r.i):opt.ids.split(',');
  const dates=Object.fromEntries(ids.map(id=>[id,Object.values(JSON.parse(fs.readFileSync(`${opt.fotos}/${id}_kamera.json`)).fotos).map(f=>f.dato).sort().at(-1)]));
- const models=opt.navn.split(','),guide=fs.readFileSync(path.join(__dirname,'husfabrik-vejledning.txt'),'utf8');
+ // Answers read by hand are one reading, whatever models are named.
+ const models=opt.svar&&!opt.kendte?['svar']:opt.navn.split(','),guide=fs.readFileSync(path.join(__dirname,'husfabrik-vejledning.txt'),'utf8');
  const store=model=>opt.kendte?path.join(opt.fotos,'svar-'+model+'.jsonl'):path.join(DIR,area+'.jsonl');
  const stored=file=>fs.existsSync(file)?fs.readFileSync(file,'utf8').split('\n').filter(Boolean).map(l=>JSON.parse(l)):[];
  const save=(model,made,found)=>{
@@ -139,7 +140,7 @@ async function main(argv){
   }
  };
  for(const model of models){
-  const left=todo(ids,dates,opt.kendte?stored(store(model)):readings);
+  const left=todo(ids,dates,opt.kendte?stored(store(model)):all());
   console.log(`\n== ${model}: ${ids.length-left.length} læst, ${left.length} mangler`);
   if(opt.svar){
    save(model,jobs(left),left.flatMap(id=>{const f=`${opt.svar}/${id}.json`;return fs.existsSync(f)?answers(fs.readFileSync(f,'utf8')):[];}));

@@ -122,3 +122,6 @@ test('a reading scores 100 against itself and less when it differs',()=>{
  assert.ok(got.total<80&&got.fields.skorstene===0&&got.fields.tagform===0&&got.fields.vinduer<1);
  assert.equal(score(house,undefined).total,0);
 });
+test('no house is kept twice',()=>{
+ const ids=all().map(r=>r.i);assert.strictEqual(new Set(ids).size,ids.length);
+});
