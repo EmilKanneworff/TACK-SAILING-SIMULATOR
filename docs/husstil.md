@@ -21,5 +21,5 @@ stilparametre. Håndbyggede huse fredes på id; en rettelsesfil pr. id vinder ov
 
 ## Kendte grænser (20 huse ved Faaborg havn, set efter med øjet)
 - Tagform rigtig på 12 af 19. Flade, ensidige og sammensatte tage opdages ikke.
-- Tagfarve rigtig/næsten på 18 af 19, vægfarve 15 af 19.
+- Tagfarve rigtig/næsten på 18 af 19, vægfarve 16 af 19.
 - Vinduesrækker og skorstene virker ikke; tagmateriale kan kun skelne rødt tegl.
