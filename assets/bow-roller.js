@@ -87,7 +87,10 @@ class BowRoller{
   clear(){this.state.clear();this.fallen=[];this.fell=NaN;this.mesh.geometry.setDrawRange(0,0);this.mesh.visible=false;}
   // hulls: one entry for each hull, with the water thrown on its two sides.
   update(s,hulls,gap,way){
-    const u=this.scene.waterUniforms,on=!!u.foamReady?.value&&way>1&&!s.recovering&&!s.capsized;
+    // Sailing hulls only. A boat under engine breaks her bow wave into the foam
+    // on the water; the roll left over from a sailing boat stood as two flat,
+    // white triangles at a ferry's sides.
+    const u=this.scene.waterUniforms,on=this.scene.model.kind!=='motor'&&!!u.foamReady?.value&&way>1&&!s.recovering&&!s.capsized;
     const dt=clamp(s.time-(this.time??s.time),0,.2);this.time=s.time;
     let vertex=0,quads=0;this.fallen=[];
     const g=this.mesh.geometry,position=g.attributes.position.array,water=g.attributes.water.array,lean=g.attributes.lean.array,index=g.index.array;

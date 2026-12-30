@@ -73,7 +73,7 @@
         const funnels=scene.model.exhausts||FUNNEL;
         // Her engines' power is shared among her funnels.
         const E=globalThis.TackExhaust,engines=scene.model.propulsion?.pods?.length||1,
-          haze=E.haze(E.power(scene.model)*engines/funnels.length,Math.abs(shaft),this.labour);
+          haze=E.haze(E.power(scene.model)*engines/funnels.length,Math.abs(shaft),this.labour,false,E.thick(scene,s));
         this.due.smoke+=dt*detail*lit*haze.rate*funnels.length;
         while(this.due.smoke>1){this.due.smoke--;
           const at=scene.P.bodyPoint(s,funnels[(this.puffs=(this.puffs||0)+1)%funnels.length]),a=scene.P.axes(s.theta),k=this.labour;
