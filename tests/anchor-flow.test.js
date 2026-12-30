@@ -90,7 +90,7 @@ test('every boat with an anchor has its button in the bar, whole or narrow, and 
   test.setTimeout(600000);
   const errors = []; page.on('pageerror', e => errors.push(e.message));
   await sail(page, 'yacht', '');
-  const own = page.locator('#gearDials [data-dial=anchor]'), slim = page.locator('.slim-anchor'), fold = page.locator('#gearFold');
+  const own = page.locator('#gearDials [data-dial=anchor]'), slim = page.locator('.key-line [data-key=R]'), fold = page.locator('#gearFold');
   for (const boat of ANCHORED) {
     await change(page, boat);
     await expect(fold, boat).toBeHidden();
@@ -109,6 +109,7 @@ test('every boat with an anchor has its button in the bar, whole or narrow, and 
     await stow(page);
     await page.locator('#dockToggle').click(); await page.clock.runFor(200);
     await expect(slim, boat + ' narrow').toBeVisible();
+    await expect(page.locator('.slim-anchor'), boat + ' left the readings').toBeHidden();
     await slim.click(); await page.clock.runFor(300);
     expect(await ordered(page), boat + ' narrow').toBe(true);
     await expect(page.locator('.anchor-controls .anchor-go'), boat).toBeVisible();

@@ -149,6 +149,10 @@
   const SAILS=[['main','Storsejl'],['jib','Fok'],['code0','Code 0'],['gennaker','Gennaker'],['spinnaker','Spiler']].map(entry=>sailTool(...entry));
   const ALL=[...TOOLS,...SAILS];
 
+  // The keys that do a tool's work. F, G, H, J and M open groups, so a tool
+  // with one of those, or with none, shows the way through its group.
+  const keys=tool=>{const own=tool.hint;return own&&!'FGHJM'.includes(own)?own:global.TackKeyGroups?.now?.path(tool.id)||own;};
+
   class GearPanel{
     constructor(api){
       this.api=api;this.views=new Map();this.changed=new Set();this.boat=null;this.pending={};this.noticed='';this.reasons={};this.reasonsAt=-1;
@@ -174,10 +178,10 @@
     // The name over an icon and the state.
     button(tool){
       const name=make('span',{class:'gear-name'},tool.name),state=make('small',{class:'gear-state','aria-hidden':'true'}),full=make('span',{class:'sr-only'});
-      const root=make(tool.status?'div':'button',{class:'gear-tool gear-card','data-tool':tool.id,...(tool.status?{role:'status'}:{type:'button','aria-keyshortcuts':tool.hint?.length===1&&tool.id!=='mooring'?tool.hint:null})});
-      const parts={root,tool,name,state,full};
+      const root=make(tool.status?'div':'button',{class:'gear-tool gear-card','data-tool':tool.id,...(tool.status?{role:'status'}:{type:'button','aria-keyshortcuts':tool.hint?.length===1?tool.hint:null})});
+      const key=make('kbd',{'aria-hidden':'true'}),parts={root,tool,name,state,full,key};
       const face=make('span',{class:'gear-face',html:tool.sail?sailIcon(tool.sail):svg(tool.icon||tool.id)});parts.svg=face.firstElementChild;
-      face.append(state);root.append(face,name,full);
+      face.append(state);root.append(face,name,full);if(!tool.status)root.append(key);
       if(tool.detail)root.setAttribute('aria-haspopup','dialog');
       root.onclick=event=>{this.press(tool,root);if(event.detail&&!tool.detail)this.api.focusSea();};
       root.addEventListener('pointerenter',event=>{if(event.pointerType==='mouse')this.light(tool.part||null);});
@@ -195,8 +199,8 @@
       const full=v.full||v.state,said=': '+full+(off?'. '+off:'');
       setText(parts.full,said);
       // Fra land has its own card, and the browser's tooltip would lie over it.
-      // Havn open, 5 is the anchor, so the buoy has no number there.
-      const hint=tool.id==='mooring'?'':tool.hint,title=tool.id==='land'&&!off?'':name+' · '+(off||full)+(hint?' ('+hint+')':'');
+      const hint=keys(tool);setText(parts.key,hint);
+      const title=tool.id==='land'&&!off?'':name+' · '+(off||full)+(hint?' ('+hint+')':'');
       if(parts.title!==title)root.title=parts.title=title;
       if(parts.on!==!!using)root.toggleAttribute('data-on',parts.on=!!using);
       if(parts.busy!==!!v.busy)root.toggleAttribute('data-busy',parts.busy=!!v.busy);
@@ -277,7 +281,7 @@
     fillHelp(c){
       const threads=document.getElementById('telltaleHelp');if(threads)threads.hidden=c.model.kind==='motor';
       const list=document.getElementById('gearHelp');if(!list)return;
-      list.replaceChildren(...TOOLS.filter(t=>DOES[t.id]&&t.on(c)).flatMap(t=>[make('span',{},t.hint||(t.group==='harbour'?'H':'F')),make('span',{},make('b',{},(t.id==='engine'&&c.model.oars?'Årer':t.name)+': '),t.id==='engine'&&c.model.oars?OARS_DOES:DOES[t.id])]));
+      list.replaceChildren(...TOOLS.filter(t=>DOES[t.id]&&t.on(c)).flatMap(t=>[make('span',{},keys(t)||(t.group==='harbour'?'H':'F')),make('span',{},make('b',{},(t.id==='engine'&&c.model.oars?'Årer':t.name)+': '),t.id==='engine'&&c.model.oars?OARS_DOES:DOES[t.id])]));
     }
     settle(c){
       const stuck=c.g.berth?.reason||'';if(stuck!==this.stuck){this.stuck=stuck;if(stuck)this.say(stuck+'.',6);}
@@ -403,6 +407,8 @@
       // Held down, G looks around, so its dial waits for tap below.
       if(code!=='KeyG'&&this.layout?.dials.key(event))return true;
       const c=this.context(),run=act=>{act();this.api.wake();this.update();return true;};
+      // Å is Detaljer, as every letter is taken.
+      if(code==='BracketLeft'){if(!repeat)document.getElementById('telemetryToggle').click();return true;}
       // Where there is no engine, M says so.
       if(code==='KeyM'&&c.model.kind!=='motor'&&!c.gear.has('engine')){if(!repeat)this.toggleEngine();return true;}
       if(c.gear.has('engine')){
