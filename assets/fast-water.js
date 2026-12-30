@@ -116,10 +116,13 @@
     }
     // Torn water that leaves the bottom, the transom and the propellers.
     throwDrops(scene,s,a,V,dt,list,env){
+      // Past 66 knots a sheet is drawn out into thin straight lines over the
+      // wake: the water is torn to drops instead.
+      const held=1-smooth(34,37,V),thinned=threads=>held<1?threads.map(p=>p&&{...p,strength:p.strength*held}):threads;
       if(!scene.foamPoints?.visible)return;
       const low=scene.quality==='low',own=!scene.isRemoteActor;
       if(own&&V>3.2){const sides=this.edges(scene,s,env,V,low?6:12);this.last=sides;
-        if(this.look!==TENDER)sides.forEach((threads,i)=>scene.spraySheet.weave('craft'+i,s.time,threads,{interval:.036,life:.62}));}
+        if(this.look!==TENDER)sides.forEach((threads,i)=>scene.spraySheet.weave('craft'+i,s.time,thinned(threads),{interval:.036,life:.62}));}
       this.shed+=dt;const step=low?.08:.04;if(this.shed<step)return;
       const elapsed=Math.min(.12,this.shed),wet=clamp((s.motor?.wetArea??2)/(this.look.full??2.2),0,1),fast=smooth(5,17,V)*wet;this.shed=0;
       const wind=s.wind||{vx:0,vy:0},stern=scene.model.hullSections[0][0],half=scene.halfBeamAt(stern),many=scene.isRemoteActor?.4:1;
@@ -139,7 +142,7 @@
           scene.shedDrops(s,{x:at.x,y:at.y,h:h+.05,vx:a.fx*V*.10+a.rx*aside*(1+.04*V),vy:a.fy*V*.10+a.ry*aside*(1+.04*V),vh:rise,ax:wind.vx*.12,ay:wind.vy*.12,strength:Math.min(1,power*1.15),drops:true},(low?90:this.look.cloud)*many*cloud*share*elapsed,.6,elapsed);
       }
       // Loose drops round the rooster tail. Its white body is drawn by plume().
-      if(own)for(const [i,e] of list.entries()){const q=this.tail(s,V,i);if(!q||q.strength<.04)continue;
+      if(own&&this.arches(list).length<2)for(const [i,e] of list.entries()){const q=this.tail(s,V,i);if(!q||q.strength<.04)continue;
         const at=scene.P.bodyPoint(s,{x:e.x-.35,y:0,z:e.z}),h=scene.P.waveHeightAt(at.x,at.y,s.time,env),aside=(this.random()-.5)*(.4+1.4*q.up),grow=this.grow(V);
         scene.shedDrops(s,{x:at.x,y:at.y,h:h+.05,vx:s.vx*.5+a.rx*aside,vy:s.vy*.5+a.ry*aside,vh:q.vh*Math.sqrt(grow)*(.6+.5*this.random()),ax:wind.vx*.12,ay:wind.vy*.12,strength:clamp(q.strength,0,1),drops:true,life:1.4},(low?90:320)*grow*many*q.strength*elapsed,.5,elapsed);}
       // In a turn a wall of white water leaves her outer quarter.
@@ -224,10 +227,24 @@
               float alpha=smoothstep(.05,1.15,body)*(.72+.56*speck)*soft*ends*amount;
               // Loose drops where it has torn open.
               alpha=max(alpha,step(.74,speck)*smoothstep(-.45,.25,body)*(.35+.65*soft)*ends*amount*.75);
-              // A motor's own narrow tail is seen through close behind it, and
-              // is broken into strands and drops rather than a whole skin. Right
-              // in front of the eye it is mist, never a wall.
-              alpha*=mix(1.,(.6+.4*smoothstep(0.,.2,at.x))*(.55+.65*smoothstep(.2,.68,grain*.55+speck*.45))*smoothstep(2.,11.,sqrt(dot(away,away))),thin);
+              // A motor's own narrow tail is no skin but torn water: whole in
+              // its root, full of holes and in lumps towards the top and the end.
+              // Right in front of the eye it is mist, never a wall.
+              if(thin>.5){
+                float lumps=texture2D(foamPattern,vec2(at.x*length*.55-flow*2.6,at.y*3.5)+broad.rg*.25).r*.55+
+                  texture2D(foamPattern,vec2(at.x*length*1.4-flow*6.3,at.y*9.)+fine.rg*.15).g*.45;
+                // A thin mist holds it together; the white is in the lumps.
+                float cut=.39+.13*at.x+.14*top*top,water=smoothstep(cut-.08,cut+.2,lumps*.7+speck*.3);
+                alpha=(water*.8+.2*(1.-top*top)*(1.-at.x))*(.25+.75*soft)*smoothstep(0.,.05,at.x)*(1.-smoothstep(.55,1.,at.x))*amount*smoothstep(2.,8.,sqrt(dot(away,away)));
+                // Looked at along its length, as from a boat that follows, there is
+                // far more water on the way of the eye than across it.
+                // The pattern is averaged away when seen so slantwise: the column
+                // keeps its own white then, in clots.
+                float across=1.-smoothstep(.12,.6,abs(dot(normalize(facing),normalize(away))));
+                alpha=min(.93,max(alpha*(1.+.9*across*(1.-smoothstep(.3,.75,at.x))),across*(1.-.75*top*top*top)*(.25+.5*smoothstep(.3,.65,puffs.r*.6+broad.g*.4))*
+                  smoothstep(0.,.05,at.x)*(1.-smoothstep(.3,.75,at.x))*amount*smoothstep(2.,8.,sqrt(dot(away,away)))));
+
+              }
               if(alpha<.015)discard;
               gl_FragColor=vec4(mix(vec3(.66,.77,.81),vec3(1.,1.,.985),clamp(.45+.5*top+(grain-.5)*1.6,0.,1.))*light,alpha);
               #include <tonemapping_fragment>
@@ -238,7 +255,7 @@
       const g=f.mesh.geometry,position=g.attributes.position;
       let longest=0;
       for(const [n,h] of f.arches.entries()){
-        const {length,height,spread}=this.tailSize(V,h.up,h.strength,groups[n].length),from=scene.P.bodyPoint(s,{x:h.aft-.3,y:0,z:h.z});
+        const {length,height,spread}=this.tailSize(V,h.up,h.strength,list.length),from=scene.P.bodyPoint(s,{x:h.aft-.3,y:0,z:h.z});
         const level=[0,.5,1].map(u=>scene.P.waveHeightAt(from.x-a.fx*u*length,from.y-a.fy*u*length,s.time,env));
         // A motor that throws nothing keeps its arch folded away at the motor.
         const fold=split&&h.strength<=.03?0:1;
@@ -246,20 +263,48 @@
         for(let i=0,k=n*EACH;i<=NU;i++){
           const u=i/NU,d=u*length*fold,sea=u<.5?mix(level[0],level[1],u*2):mix(level[1],level[2],u*2-1);
           // Its own tail climbs more slowly and stays narrow.
-          const crest=height*1.55*(1-Math.exp(-u*(split?4.5:6)))*Math.pow(1-u*u,.8)*fold,half=(split?.18+.62*u*(.5+.5*h.up)*spread:.28+h.across*(1-.6*u)+1.0*u*(.5+.5*h.up)*spread)*fold;
+          const crest=height*1.55*(1-Math.exp(-u*6))*Math.pow(1-u*u,.8)*fold,half=(split?.14+.5*u*(.5+.5*h.up)*spread:.28+h.across*(1-.6*u)+1.0*u*(.5+.5*h.up)*spread)*fold;
           for(let j=0;j<=NV;j++,k++){
             const turn=Math.PI*j/NV,arch=Math.pow(Math.sin(turn),.85),run=d*1.3-s.time*13+n*2.4;
             // The crest heaves slowly and the heaps travel aft. The fine rags
             // are the pattern's work, for so few corners would show as peaks.
             const rag=1+(.13*Math.sin(run+j*.7)+.09*Math.sin(run*1.9-j*1.3))*smooth(0,.2,u);
             const side=Math.cos(turn)*half*(.9+.1*rag);
-            position.setXYZ(k,from.x-a.fx*d+a.rx*side,sea+.02+crest*arch*rag,-(from.y-a.fy*d+a.ry*side));
+            // A narrow tail has no ruled edge: its crest is heaped and broken.
+            const heap=split?1+.2*Math.sin(run*1.3+j*.9)*Math.sin(run*.6-j*1.7)*smooth(.02,.15,u):1;
+            position.setXYZ(k,from.x-a.fx*d+a.rx*side,sea+.02+crest*arch*rag*heap,-(from.y-a.fy*d+a.ry*side));
           }
         }
       }
       position.needsUpdate=true;g.computeVertexNormals();
       const u=f.mesh.material.uniforms;u.flow.value=(s.time*2.3)%64;u.amount.value=clamp(strongest*1.25,0,1)*.95;u.length.value=longest;
       u.light.value=clamp(.70+scene.waterUniforms.sunStrength.value*.27,.65,1);
+      if(split&&scene.shedDrops)this.crown(scene,s,a,V,dt,list,env,groups);
+    }
+    // Drops and lumps all along a narrow tail, thickest towards its top and end
+    // where the water comes apart. They are born on the arch and fall from it.
+    crown(scene,s,a,V,dt,list,env,groups){
+      this.lumps=(this.lumps||0)+dt;if(this.lumps<.03)return;
+      const elapsed=Math.min(.1,this.lumps),low=scene.quality==='low',wind=s.wind||{vx:0,vy:0},random=()=>scene.sprayRandom();this.lumps=0;
+      for(const [n,h] of this.fan.arches.entries()){
+        if(h.strength<=.03)continue;
+        const {length,height,spread}=this.tailSize(V,h.up,h.strength,list.length),from=scene.P.bodyPoint(s,{x:h.aft-.3,y:0,z:h.z});
+        for(let i=Math.round((low?180:850)*h.strength*elapsed);i>0;i--){
+          const u=.04+.96*random(),d=u*length,x=from.x-a.fx*d,y=from.y-a.fy*d,half=.14+.5*u*(.5+.5*h.up)*spread;
+          const turn=Math.PI*random(),top=height*1.55*(1-Math.exp(-u*6))*Math.pow(1-u*u,.8),side=Math.cos(turn)*half*1.15,aside=(random()-.5)*2.4;
+          const born=scene.spray.length;
+          scene.shedDrops(s,{x:x+a.rx*side,y:y+a.ry*side,h:scene.P.waveHeightAt(x,y,s.time,env)+top*Math.pow(Math.sin(turn),.85)*(.75+.55*random()),
+            vx:s.vx*.45+a.rx*aside,vy:s.vy*.45+a.ry*aside,vh:(random()-.25)*7,ax:wind.vx*.12,ay:wind.vy*.12,strength:1,drops:true,life:.3+.4*random()},2,.8,elapsed);
+          // Single heavy drops, handfuls that fly together and, between them,
+          // the water dust that gives the column its body from any side.
+          for(let k=born;k<scene.spray.length;k++){
+            const q=scene.spray[k],kind=random(),one=kind<.35,dust=kind>.78;
+            q.size=one?.05+.05*random():dust?.55+.45*random():.3+.35*random()*(.4+u);
+            q.grow=one?0:dust?.9:.35;q.alpha=dust?.45+.25*random():.75+.25*random();
+            q.seed=one||dust?Math.abs(q.seed):-Math.abs(q.seed)-.1;
+          }
+        }
+      }
     }
     // Metres the sheet has run out from her side.
     reach(q){return .3+Math.min(1,1.6*Math.abs(q.pull))*(2.2+.11*q.V)*2.4*this.look.sheet*(1-Math.exp(-(q.age+.12)/.8));}
