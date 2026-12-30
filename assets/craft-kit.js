@@ -179,4 +179,16 @@
       elbows:shoulders.map((p,i)=>joint(p,grips[i],.32,.31,{...elbow,z:elbow.z+(i?-1:1)*spread}))};
   }
   global.TackCraftKit={soft,plank,dRing,valve,cap,frame,roundPlan,loft,extrude,pipe,bend,frames,Ride,upright,body,clamp,mix,smooth};
+  // A timber or spar swept along points, its section an ellipse that may change
+  // on the way: at(i) gives the half axes [across the line, along the other way].
+  // With up given the first axis lies in the plane square to it.
+  (function(kitOf){
+    kitOf.sweep=function(kit,points,at,color,{sides=8,up,caps=true}={}){
+      const T=kit.T,list=kitOf.frames(T,points,up),position=[],index=[],row=sides+1;
+      list.forEach((f,i)=>{const [a,b]=at(i);for(let j=0;j<=sides;j++){const t=j/sides*Math.PI*2,p=f.p.clone().addScaledVector(f.side,Math.cos(t)*a).addScaledVector(f.lift,Math.sin(t)*b);position.push(p.x,p.y,p.z);}});
+      for(let i=0;i<list.length-1;i++)for(let j=0;j<sides;j++){const a=i*row+j,b=a+row;index.push(a,a+1,b,a+1,b+1,b);}
+      if(caps)for(const [i,end] of [[0,false],[list.length-1,true]]){const c=position.length/3;position.push(...list[i].p.toArray());for(let j=0;j<sides;j++){const a=i*row+j;if(end)index.push(a,a+1,c);else index.push(a+1,a,c);}}
+      const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(position,3));g.setIndex(index);g.computeVertexNormals();kit.add(g,color);
+    };
+  })(global.TackCraftKit);
 })(globalThis);

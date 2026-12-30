@@ -18,6 +18,7 @@ hvis det er småt og sikkert. Større ombygning kræver ejerens ja.
 | Sprøjt, udstødning | `crest-spray.js`, `fast-water.js`, `exhaust-spray.js` |
 | Styring | `held-helm.js`, `simulation/physics.js`, `simulation/powerboat.js` (`rudderGrip`, `lockOf`) |
 | Lyd | `sea-audio.js`, `hull-audio.js`, `sail-audio.js`, `outboard-audio.js`, `engine-voice.js` |
+| Former til både | `craft-kit.js` (bløde kasser, loft, bøjede rør, `sweep`: bjælke der bliver smallere langs en kurve) |
 | Kollision | `simulation/contact.js` (`hullWall`, `tunnel`), `collisions.js` |
 | Bådens udstyr og kort | `simulation/boat-cards.js`, `simulation/gear.js` |
 
