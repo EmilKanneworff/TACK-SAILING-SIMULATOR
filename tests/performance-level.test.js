@@ -69,6 +69,32 @@ test('a break is not counted as a slow second', () => {
   assert.equal(auto.tier, 'balanced'); assert.equal(auto.slow, 0);
 });
 
+test('a freeze or new shaders do not turn anything down', () => {
+  const auto = new AutoLevel({ tier: 'high', detail: 0 }); auto.frame(0);
+  for (let second = 0; second < 6; second++) {
+    for (let i = 0; i < 70; i++) auto.frame(1 / 60);
+    auto.frame(3); auto.frame(.2, { built: true });
+  }
+  assert.equal(auto.tier, 'high'); assert.equal(auto.sharp, true); assert.equal(auto.slow, 0);
+});
+
+test('a machine that only stalls is still found to be slow', () => {
+  const auto = new AutoLevel({ tier: 'high', detail: 0 }); auto.frame(0);
+  for (let i = 0; i < 40; i++) auto.frame(.7);
+  assert.notEqual(auto.tier, 'high');
+});
+
+test('a smaller picture is tried before a level that needs new shaders', () => {
+  const auto = new AutoLevel({ tier: 'high', detail: 0 }), moves = [];
+  auto.frame(0);
+  for (let i = 0; i < 800 && auto.tier === 'high'; i++) {
+    if (auto.frame(.025, { gpuMs: 22 })) moves.push([auto.tier, auto.sharp, auto.small]);
+  }
+  assert.deepEqual(moves.filter((m, i) => String(m) !== String(moves[i - 1])),
+    [['high', true, false], ['high', false, false], ['high', false, true], ['balanced', false, true]]);
+  assert.equal(new AutoLevel({ tier: 'low', detail: 0, small: true }).scale, .8);
+});
+
 test('the limit holds on every kind of screen', () => {
   for (const [screen, limit, expected] of [[60, 60, 60], [60, 30, 30], [120, 60, 60], [144, 60, 60], [144, 30, 30], [75, 60, 60], [50, 60, 50], [60, 0, 60], [120, 0, 120]]) {
     const pace = new Pace(); let shown = 0;
