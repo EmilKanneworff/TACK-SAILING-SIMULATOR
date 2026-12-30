@@ -3,10 +3,12 @@
  * (calibrate), and it trims from her own boom limits, so a new boat needs no
  * numbers of her own here. */
 (function (root, factory) {
-  if (typeof module !== 'undefined' && module.exports) module.exports = factory();
-  else root.TackRivalHelm = factory();
-})(typeof globalThis !== 'undefined' ? globalThis : this, function () {
+  if (typeof module !== 'undefined' && module.exports) {
+    module.exports = factory(require('./race-rules.js'));
+  } else root.TackRivalHelm = factory(root.TackRaceRules);
+})(typeof globalThis !== 'undefined' ? globalThis : this, function (Rules) {
   'use strict';
+  const ME = 'me';
   const D = Math.PI / 180;
   const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
   const wrap = a => Math.atan2(Math.sin(a), Math.cos(a));
@@ -163,6 +165,8 @@
     // Where on the line she goes for: straight ahead of where she lay, so a
     // full fleet does not all make for its middle.
     let lane = null, returning = false, wasReturning = false, spot = null, irons = 0, stalled = 0, held = 0;
+    // Turns still owed for a foul: how far round, which way, and since when.
+    let owed = 0, round = 0, way = 0, last = 0, since = 0;
     let wide = 1, rounding = -1, know = numbers || guess(c), target = 0, tack = favourite, thought = -Infinity, heading = null;
     let turnedAt = -Infinity, slow = 0, escape = 0, escapeSide = 1, escapeFrom = null, bestDistance = Infinity, progressAt = 0, lastTarget = -1;
     const margin = Math.max(.7, (c.hullDepth || .5) + .9);
@@ -274,28 +278,84 @@
       return { heading: from + tack * angle, beat: upwind ? 1 : 2 };
     }
 
-    // Keep off the others: pass behind what would otherwise be hit.
-    function clearOf(s, want, others) {
+    // Keep off the buoys: turn away from where one is going to be passed.
+    function clearOf(s, want, marks) {
       let turn = 0;
-      for (const o of others) {
-        const dx = o.x - s.x, dy = o.y - s.y, distance = Math.hypot(dx, dy), size = (c.length + (o.length ?? c.length)) / 2;
-        const rvx = (o.vx || 0) - s.vx, rvy = (o.vy || 0) - s.vy, v2 = rvx * rvx + rvy * rvy;
-        const time = v2 > .01 ? clamp(-(dx * rvx + dy * rvy) / v2, 0, 5) : 0;
-        const miss = Math.hypot(dx + rvx * time, dy + rvy * time);
-        if (distance > size * 7 || miss > size * 1.5) continue;
-        const bearing = wrap(Math.atan2(dy, dx) - want);
-        if (Math.abs(bearing) > 110 * D) continue;
-        const urge = clamp(1.6 - distance / (size * 5), .25, 1);
-        // Away from where the other is going to be.
-        const then = wrap(Math.atan2(dy + rvy * time, dx + rvx * time) - want);
-        turn += (then > .02 ? -1 : 1) * urge * 32 * D;
+      for (const o of marks) {
+        const dx = o.x - s.x, dy = o.y - s.y, distance = Math.hypot(dx, dy), size = c.length / 2;
+        if (distance > size * 7) continue;
+        const v = Math.max(.5, Math.hypot(s.vx, s.vy)), bearing = wrap(Math.atan2(dy, dx) - want);
+        if (Math.abs(bearing) > 110 * D || distance * Math.abs(Math.sin(bearing)) > size * 1.5) continue;
+        turn += (bearing > .02 ? -1 : 1) * clamp(1.6 - distance / (size * 5), .25, 1) * 32 * D;
       }
       return want + clamp(turn, -55 * D, 55 * D);
     }
 
+    /* The other boats, by the racing rules (race-rules.js). Where she must keep
+     * clear she does what the rules' answer says, in good time; with the right
+     * of way she holds her course until it is plain the other will not keep
+     * clear. */
+    const rooms = new Map();
+    function sailByRules(s, want, origin, others, mark) {
+      const me = asRuled({ ...s, id: ME, length: c.length }, origin);
+      let worst = null;
+      for (const o of others) {
+        const size = (c.length + (o.length ?? c.length)) / 2, distance = Math.hypot(o.x - s.x, o.y - s.y);
+        if (distance > size * 8) { rooms.delete(o.id); continue; }
+        const them = asRuled({ ...o, length: o.length ?? c.length }, origin);
+        const ctx = { windFrom: origin, mark };
+        // Rule 18 has a memory: who had room when the first reached the zone.
+        if (mark) {
+          let held = rooms.get(o.id);
+          if (!held || held.visit !== course.index) {
+            const zone = Rules.markRoomAtZone(me, them, ctx);
+            if (zone.applies) rooms.set(o.id, held = { to: zone.to, visit: course.index });
+          }
+          if (held?.visit === course.index) ctx.markRoom = held.to;
+        }
+        const ruling = Rules.rightOfWay(me, them, ctx), mine = ruling.keepClear === 'a';
+        const action = mine ? ruling.action : ruling.rowAction;
+        const time = ruling.closest?.time ?? 0;
+        // Boats lengths apart and a while off are left to later.
+        if (action === 'hold' || time > 8) continue;
+        const urgency = time + distance / size;
+        if (!worst || urgency < worst.urgency) worst = { them, mine, action, time, size, urgency, distance };
+      }
+      return worst;
+    }
+
+    // A boat as the rules read her.
+    function asRuled(o, origin) {
+      const heading = o.theta ?? Math.atan2(o.vy || 0, o.vx || 0);
+      return { x: o.x, y: o.y, vx: o.vx || 0, vy: o.vy || 0, heading, length: o.length,
+        // From head to wind until close hauled she is tacking (rule 13).
+        tacking: Math.abs(wrap(heading - origin)) < 30 * D,
+        boomSide: (o.boom || 0) > 0 ? 'starboard' : 'port' };
+    }
+
+    // What that answer means for the rudder and the sheet.
+    function keepClear(s, want, origin, twa, ruled, now) {
+      const { them, action, size, time, distance } = ruled, side = Math.sign(twa) || tack;
+      const off = Math.abs(wrap(want - origin)), turn = clamp(1.8 - distance / (size * 5), .4, 1);
+      if (action === 'bear-away') {
+        // Behind her stern where she will be.
+        const x = them.x + them.vx * time - Math.cos(them.heading) * size * 1.8, y = them.y + them.vy * time - Math.sin(them.heading) * size * 1.8;
+        const astern = Math.atan2(y - s.y, x - s.x), below = origin + side * Math.min(165 * D, off + turn * 45 * D);
+        return { want: Math.sign(wrap(astern - origin)) === side && Math.abs(wrap(astern - origin)) > off ? astern : below };
+      }
+      if (action === 'luff') return { want: origin + side * Math.max(know.up, off - turn * 40 * D), ease: distance < size * 2.5 };
+      if (action === 'tack' && Math.hypot(s.vx, s.vy) > know.upSpeed * .65 && now - turnedAt > 6) {
+        tack = -side; turnedAt = now; thought = -Infinity;
+        return { want: origin + tack * know.up };
+      }
+      return { want, ease: true };
+    }
+
     return {
       level, get numbers() { return know; }, set numbers(value) { know = value; },
-      get status() { return { target, tack, escape: escape > 0, heading }; },
+      get status() { return { target, tack, escape: escape > 0, heading, penalty: owed > 0 }; },
+      // Rule 44: she takes her turns when she has got clear.
+      penalize(turns) { if (!owed) { owed = turns * 2 * Math.PI; round = 0; way = 0; } },
       control(s, env, { now, dt, others = [] }) {
         const wind = P.windForState(s, env), from = wrap(s.theta + (wind.twa ?? 0) * -1);
         // Where the wind comes from, as a heading on the chart.
@@ -313,8 +373,14 @@
           const left = course.gunAtMs / 1000 - now, going = left < away / Math.max(.6, know.upSpeed * .7) + 1 && away > c.length * .9;
           const want = goal.heading ?? Math.atan2(goal.y - s.y, goal.x - s.x);
           const held = Math.abs(wrap(want - origin)) < know.up ? origin + (wrap(want - origin) >= 0 ? 1 : -1) * know.up : want;
-          order.steer = steerTo(s, held);
+          const ruled = sailByRules(s, held, origin, others, null);
+          const clear = ruled ? keepClear(s, held, origin, twa, ruled, now) : { want: held };
+          order.steer = steerTo(s, clear.want);
           if (!going) order.sheet = Math.max(0, speed < .3 ? .12 : 0);
+          // Never over the line before the gun: she lets go of the sheet in time.
+          const closing = s.vx * course.model.axis.x + s.vy * course.model.axis.y;
+          if (clear.ease || closing * left > away - c.length * .8) order.sheet = 0;
+          if (closing * 2 > away - c.length * .8) order.steer = steerTo(s, origin + (Math.sign(twa) || tack) * 90 * D);
           order.noExtra = true;
           progressAt = now; slow = 0; spot = null;
           return controls(P, c, s, env, order);
@@ -336,6 +402,20 @@
             order.sheet = .65; order.noExtra = true;
             order.steer = (forward < -.05 ? -1 : 1) * -irons;
             return controls(P, c, s, env, order);
+          }
+        }
+        // The penalty: round she goes, both through the wind and stern through it.
+        if (owed > 0) {
+          if (!way) {
+            // Only when clear of the others.
+            if (!others.some(o => Math.hypot(o.x - s.x, o.y - s.y) < c.length * 2)) { way = Math.sign(twa) || tack; last = s.theta; since = now; }
+          } else {
+            round += wrap(s.theta - last) * way; last = s.theta;
+            if (round >= owed || now - since > 90) { owed = 0; way = 0; tack = Math.sign(twa) || tack; thought = -Infinity; spot = null; progressAt = now; }
+            else {
+              order.steer = steerTo(s, s.theta + way * 70 * D); order.noExtra = true;
+              return controls(P, c, s, env, order);
+            }
           }
         }
         // Stopped and fallen onto the other tack: sail that one.
@@ -378,8 +458,14 @@
           if (escapeFrom !== null && Math.abs(wrap(want - origin)) < 50 * D) want = origin + (wrap(want - origin) >= 0 ? 1 : -1) * 55 * D;
           order.bias = 0;
         } else {
-          // The buoys are things to keep off too.
-          want = clearOf(s, want, [...others, ...course.model.buoys.map(b => ({ x: b.x, y: b.y, length: 0 }))]);
+          // The buoys are things to keep off too, and then the boats.
+          want = clearOf(s, want, course.model.buoys);
+          const ruled = sailByRules(s, want, origin, others, goal.from ?? null);
+          if (ruled) {
+            const clear = keepClear(s, want, origin, twa, ruled, now);
+            want = clear.want;
+            if (clear.ease) order.sheet = .1;
+          }
           // Never dead into the wind.
           const into = wrap(want - origin);
           // Keeping clear never takes her through the wind: that costs all her way.

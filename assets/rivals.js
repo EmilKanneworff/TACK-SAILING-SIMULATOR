@@ -2,9 +2,10 @@
  * their own judging of the course. The same code runs in the browser's worker
  * and in the tests. They are stepped as the guests of a shared race are. */
 (function (root, factory) {
-  if (typeof module !== 'undefined' && module.exports) module.exports = factory(require('./rival-helm.js'));
-  else root.TackRivals = factory(root.TackRivalHelm);
-})(typeof globalThis !== 'undefined' ? globalThis : this, function (Helm) {
+  if (typeof module !== 'undefined' && module.exports) {
+    module.exports = factory(require('./rival-helm.js'), require('./race-rules.js'));
+  } else root.TackRivals = factory(root.TackRivalHelm, root.TackRaceRules);
+})(typeof globalThis !== 'undefined' ? globalThis : this, function (Helm, Rules) {
   'use strict';
   const MAX = 8, FAR = 90;
   const COLOURS = ['#e8473f', '#3f7fe8', '#f2b233', '#38b36a', '#9b5de5', '#f15bb5', '#00b4d8', '#8d6e63'];
@@ -46,6 +47,7 @@
     count = Math.max(0, Math.min(MAX, Math.floor(count) || 0));
     const measure = calibrate && count ? Helm.calibrate({ sim, boatId, env: field }) : null;
     const places = grid(model, boat, count), ghost = { boatId, buoys: undefined };
+    const fouled = [];
     const boats = places.map((place, i) => {
       const initial = { ...place, time: world.time, crewPose: 2 };
       initial.crewSide = P.windwardCrewSide(P.windForState(initial, field)) || -1;
@@ -61,6 +63,8 @@
       return { id: 'rival' + (i + 1), name: NAMES[i], colour: COLOURS[i], level: mine, state, course, helm, time: null, control: null };
     });
     let ticks = 0, measured = !measure;
+    // Pairs that have touched lately: one foul, one penalty.
+    const fouls = new Map();
     // The others' stern waves, where the simulation keeps them (wakes.js).
     const wakes = sim.wakes?.();
 
@@ -71,13 +75,46 @@
       return true;
     }
 
+    // Two have touched: the one who should have kept clear takes her turns.
+    function judge({ a, b }, time, env) {
+      const key = a < b ? a + b : b + a, was = fouls.get(key);
+      fouls.set(key, time);
+      if (was !== undefined && time - was < 8) return;
+      const find = id => id === 'player' ? { id, state: ghost } : boats.find(q => q.id === id);
+      const one = find(a), two = find(b);
+      if (!one || !two) return;
+      const wind = P.windForState(one.state, { ...env, boatId });
+      const windFrom = Math.atan2(-wind.vy, -wind.vx);
+      const pose = q => ({ x: q.state.x, y: q.state.y, vx: q.state.vx, vy: q.state.vy, heading: q.state.theta, length: boat.length,
+        tacking: Math.abs(Math.atan2(Math.sin(q.state.theta - windFrom), Math.cos(q.state.theta - windFrom))) < Math.PI / 6,
+        boomSide: q.state.boom > 0 ? 'starboard' : 'port' });
+      const ruling = Rules.rightOfWay(pose(one), pose(two), { windFrom });
+      const guilty = ruling.keepClear === 'a' ? one : two;
+      guilty.helm?.penalize(Rules.penalty({ rules: [ruling.rule] }).turns);
+      fouled.push({ time, boat: guilty.id, rule: ruling.rule, pair: [a, b] });
+    }
+
+    // Rule 31: her hull against a mark of the course costs one turn.
+    function marks(q, time) {
+      const s = q.state, cos = Math.cos(s.theta), sin = Math.sin(s.theta), half = boat.length / 2;
+      for (const mark of model.buoys) {
+        const along = Math.max(-half, Math.min(half, (mark.x - s.x) * cos + (mark.y - s.y) * sin));
+        if (Math.hypot(mark.x - s.x - cos * along, mark.y - s.y - sin * along) > (mark.radius ?? .5) + boat.beam * .4) continue;
+        const key = q.id + mark.id, was = fouls.get(key);
+        fouls.set(key, time);
+        if (was !== undefined && time - was < 8) continue;
+        q.helm.penalize(Rules.penalty({ rules: ['31'] }).turns);
+        fouled.push({ time, boat: q.id, rule: '31', pair: [q.id, mark.id] });
+      }
+    }
+
     /* One step of the shared clock. `world` is the player's sea and wind after
      * the step, `player` her pose, `lee` the air her sails leave. */
     function step(dt, { world, gunTime, env: now = env, player = null, lee = [], coarse = false }) {
       ticks++;
       const entries = [], before = new Map();
       const lees = [...lee.map(l => ({ ...l, id: 'player' })), ...boats.flatMap(b => sim.cloth.lees([b.state]).map(l => ({ id: b.id, ...l })))];
-      const others = boats.map(b => ({ id: b.id, x: b.state.x, y: b.state.y, vx: b.state.vx, vy: b.state.vy, length: boat.length }));
+      const others = boats.map(b => ({ id: b.id, x: b.state.x, y: b.state.y, vx: b.state.vx, vy: b.state.vy, theta: b.state.theta, boom: b.state.boom, length: boat.length }));
       if (player) others.push({ ...player, id: 'player' });
       const stepped = [];
       if (player) Object.assign(ghost, player, { boatId: player.boatId || boatId });
@@ -108,16 +145,18 @@
         entries.push({ id: b.id, state: s });
       }
       if (player) entries.push({ id: 'player', state: ghost });
-      sim.resolveContacts(entries);
+      const met = sim.resolveContacts(entries)?.pairs ?? [];
+      for (const pair of met) judge(pair, world.time, now);
       for (const { b, h } of stepped) {
         // A bump moves her only a little. Her track is judged as the player's is alone.
         const was = before.get(b.id), events = b.course.update(was, b.state, h, { nowMs: world.time * 1000,
           discontinuity: !!(b.state.recovering || was.recovering || b.state.capsized || was.capsized) });
         if (events.some(e => e.type === 'finish')) b.time = b.course.time;
+        if (b.time === null) marks(b, world.time);
       }
     }
 
-    return { boats, learn, step, pack, get measured() { return measured; }, get numbers() { return measure?.result(); } };
+    return { boats, fouled, learn, step, pack, get measured() { return measured; }, get numbers() { return measure?.result(); } };
   }
 
   return { create, grid, pack, MAX, FAR, COLOURS, NAMES, POSE };
