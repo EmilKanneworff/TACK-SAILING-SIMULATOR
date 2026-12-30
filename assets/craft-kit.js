@@ -81,6 +81,27 @@
       for(let j=0;j<sides;j++){const k=(j+1)%sides;if(up)index.push(base+j,c,base+k);else index.push(base+j,base+k,c);}}
     const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(position,3));g.setIndex(index);g.computeVertexNormals();kit.add(g,color);
   }
+  // A board lying flat: its corners round in plan (p, the lower the rounder)
+  // and its edges rolled over with radius e.
+  function plank(kit,x,y,z,sx,sy,sz,color,{p=6,e=.014,sides=28}={}){
+    const h=sy/2,E=Math.min(e,h),ring=(up,in_)=>({x,y:y+up,z,a:sx/2-in_,b:sz/2-in_,p});
+    loft(kit,[ring(-h,E),ring(-h+E*.3,E*.3),ring(-h+E,0),ring(h-E,0),ring(h-E*.3,E*.3),ring(h,E)],color,{sides});
+  }
+  // A frame on a skin: x along, z out of the skin, standing at a point.
+  function onSkin(T,at,normal,along){
+    const n=new T.Vector3(...normal).normalize(),t=new T.Vector3(...along);t.addScaledVector(n,-t.dot(n)).normalize();
+    return new T.Matrix4().makeBasis(t,n.clone().cross(t),n).setPosition(...at);
+  }
+  // A steel D-ring lying on a skin, its flat bar along the line given.
+  function dRing(kit,at,normal,along,color,r=.028){
+    const T=kit.T,m=onSkin(T,at,normal,along),wire=r*.2,half=new T.TorusGeometry(r,wire,4,8,Math.PI),bar=new T.CylinderGeometry(wire,wire,r*2,5,1,true);
+    bar.rotateZ(Math.PI/2);for(const g of [half,bar]){g.translate(0,0,wire);kit.add(g,color,m);}
+  }
+  // The valve of an air chamber: a round seat and its screw cap.
+  function valve(kit,at,normal,seat,cap){
+    const T=kit.T,m=onSkin(T,at,normal,[1,0,0]);
+    for(const [r,top,h,color] of [[.038,.034,.012,seat],[.022,.019,.024,cap]]){const g=new T.CylinderGeometry(top,r,h,12);g.rotateX(Math.PI/2).translate(0,0,h/2);kit.add(g,color,m);}
+  }
   // A flat outline of [x,y] drawn out across the craft, with soft edges.
   function extrude(kit,outline,width,color,{z=0,bevel=.025}={}){
     const T=kit.T,g=new T.ExtrudeGeometry(new T.Shape(outline.map(p=>new T.Vector2(...p))),{depth:Math.max(.001,width-2*bevel),bevelEnabled:bevel>0,bevelSize:bevel,bevelThickness:bevel,bevelOffset:-bevel,bevelSegments:3});
@@ -157,5 +178,5 @@
       knees:hips.map((p,i)=>joint(p,soles[i],.47,.47,{...knee,z:knee.z+(i?-1:1)*spread*.4})),
       elbows:shoulders.map((p,i)=>joint(p,grips[i],.32,.31,{...elbow,z:elbow.z+(i?-1:1)*spread}))};
   }
-  global.TackCraftKit={soft,cap,frame,roundPlan,loft,extrude,pipe,bend,frames,Ride,upright,body,clamp,mix,smooth};
+  global.TackCraftKit={soft,plank,dRing,valve,cap,frame,roundPlan,loft,extrude,pipe,bend,frames,Ride,upright,body,clamp,mix,smooth};
 })(globalThis);
