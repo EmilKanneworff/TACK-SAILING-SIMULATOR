@@ -46,10 +46,10 @@ function create(count=2){
 }
 /* The jolt when a gear bites or lets go: a short half-sine of force and pitch.
  * dv is the change of speed in m/s and dw of pitch rate in rad/s that the whole
- * pulse would give a free boat. The water takes some of it at once. A new boat
- * with a gearbox joins with a line here. */
+ * pulse would give a free boat. The water takes some of it at once. A boat's
+ * own numbers are `kick` on her card (boat-cards.js); the others get `other`. */
 // The owner asked for the jolt 15 % softer than first shown (28 Dec): GENTLER scales it all.
-const JOLT=.10,GENTLER=.85,KICKS={rib:{dv:.14*GENTLER,dw:.15*GENTLER},gummi:{dv:.20*GENTLER,dw:.27*GENTLER},mahogni:{dv:.13*GENTLER,dw:.14*GENTLER},racerkat:{dv:.10*GENTLER,dw:.08*GENTLER},ferry:{dv:.04*GENTLER,dw:.03*GENTLER},faaborg3:{dv:.04*GENTLER,dw:.03*GENTLER},sportsfisker:{dv:.06*GENTLER,dw:.05*GENTLER},yacht:{dv:.05*GENTLER,dw:.06*GENTLER},dinghy:{dv:.07*GENTLER,dw:.08*GENTLER},other:{dv:.13*GENTLER,dw:.13*GENTLER}};
+const JOLT=.10,GENTLER=.85,KICKS=Object.fromEntries(Object.entries({...root.SailingBoatCards.table('kick'),other:{dv:.13,dw:.13}}).map(([id,k])=>[id,{dv:k.dv*GENTLER,dw:k.dw*GENTLER}]));
 // kick() is the one place a gear change is felt. It is called in the step where
 // s.motor.engines[i].gear changes (ferry: the sign of s.motor.throttle; a sailing
 // boat's diesel: when the shaft takes hold, on s.gear.engine), the
@@ -160,7 +160,8 @@ const lifted=(s,c,p)=>p.kind==='rudder'?{...p,...hub(c.propulsion,p,s.motor?.tri
 // The boats with a motor. Each has two settings of the player's own: how strong
 // her engines are and how hard she steers, times her standard. Kept by the page,
 // never sent to others. 1 is the boat as she is.
-const TUNABLE=['rib','gummi','mahogni','speedboat','minijet','jetski','yacht','dinghy','ferry','faaborg3','sportsfisker','racerkat'];
+// A windsurfer has no engine, and the longship's `engine` is her oars.
+const TUNABLE=root.SailingBoats.ALL.filter(c=>c.kind==='motor'&&!c.sailboard||!c.oars&&root.SailingBoatCards.CARDS[c.id]?.gear.includes('engine')).map(c=>c.id);
 const tuning={},tuned=(c,key)=>clamp(tuning[c.id]?.[key]??1,.5,key==='steer'?2:10);
 // Boats with sails of their own get a third slider: how hard the sails drive
 // her. Only the push ahead grows, not the heel, so she sails faster upright.

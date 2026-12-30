@@ -506,4 +506,5 @@
     f.lines.update(f.sail.C.B,down,j?hook:null,(rig.hooked||0)>.5,haul,dt);
   }
   global.TackWindsurf={build,update,fittings,RIG};
+  Object.assign(global.TackBoatViews??={},{windsurfer:global.TackWindsurf});
 })(globalThis);

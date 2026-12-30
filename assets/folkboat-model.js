@@ -299,4 +299,5 @@
   }
 
   global.TackFolkboat={hull,rudder,rig,sails,fittings,update};
+  Object.assign(global.TackBoatViews??={},{folkboat:global.TackFolkboat});
 })(globalThis);

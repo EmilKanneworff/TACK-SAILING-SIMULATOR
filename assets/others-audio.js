@@ -7,7 +7,6 @@
 'use strict';
 // How many are heard at once, and how far off the last of them can be.
 const VOICES=2,REACH=160,CLOSE=14;
-const MOTOR=['rib','jetski','mahogni','gummi','minijet','speedboat','sportsfisker','racerkat'];
 const clamp=(x,a=0,b=1)=>Math.max(a,Math.min(b,x)),smooth=(a,b,x)=>{x=clamp((x-a)/(b-a));return x*x*(3-2*x);};
 function create(ctx,groups,noise,{env,eye,winch=0}){
  const slots=[];let turn=0;
@@ -33,7 +32,7 @@ function create(ctx,groups,noise,{env,eye,winch=0}){
   const v=one.voices,{motor,water,wind}=one.ways,engines={water:water.in,around:water.in};
   v.hull??=global.TackHullAudio.create(ctx,water.in,{noise});v.hull.feel(s);v.hull.update(s,on,env().waveHeight);
   v.sail??=global.TackSailAudio.create(ctx,wind.in,{noise,breeze:one.nowhere});v.sail.feel(s);v.sail.update(s,on,winch);
-  if(MOTOR.includes(s.boatId))v.craft??=global.TackOutboardAudio?.create(ctx,motor.in,engines);
+  if(global.TackOutboardAudio?.VOICES[s.boatId])v.craft??=global.TackOutboardAudio?.create(ctx,motor.in,engines);
   v.craft?.update(s,on);
   if(s.boatId==='ferry')v.ferry??=global.TackFerryAudio?.create(ctx,motor.in,engines);
   v.ferry?.update(s,on,false,env().waveHeight);

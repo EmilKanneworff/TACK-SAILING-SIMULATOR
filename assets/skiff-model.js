@@ -328,4 +328,5 @@
   }
 
   global.TackSkiff={build,update,fittings,sprit,advice};
+  Object.assign(global.TackBoatViews??={},{skiff:global.TackSkiff,'29er':global.TackSkiff});
 })(globalThis);

@@ -287,4 +287,5 @@
     return {vane:false,staff:[-6.3,.80,0],flag:[.42,.30]};
   }
   global.TackRacerkat={build,update,fittings,HELM};
+  Object.assign(global.TackBoatViews??={},{racerkat:global.TackRacerkat});
 })(globalThis);

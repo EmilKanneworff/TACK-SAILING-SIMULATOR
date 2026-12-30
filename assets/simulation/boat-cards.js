@@ -14,6 +14,8 @@
  *   drive (m). The water she leaves is worked out from it and her other
  *   numbers below, so no card holds numbers for wake or waves.
  * mark: the blow her side takes before it marks (J).
+ * kick: the jolt when her gear bites: change of speed (m/s) and of pitch rate
+ *   (rad/s) for a free boat (powerboat.js).
  * skin: what her side is made of against a quay (contact.js's MATTER).
  * course: the practice course laid for her (course.js).
  *
@@ -49,6 +51,7 @@ const CARDS={
  dinghy:{
   // Modellen flydende i ro, uden køl; Melges 32 ORC-attest styrer skroget.
   draft:.23,
+  kick:{dv:.07,dw:.08},
   gear:['anchor','release','heaveTo','vang','traveller','engine','furl','berth','fenders'],
   // Her line goes to a cockpit winch. Two hands alone lose to a fresh wind.
   anchor:{mass:10,chain:6,rope:85,chainMass:1.4,EA:6e4,pull:1200,maxDepth:26,windlass:'hands'},
@@ -90,6 +93,7 @@ const CARDS={
  yacht:{
   // Modellen flydende i ro, uden køl; ingen klasse.
   draft:.59,
+  kick:{dv:.05,dw:.06},
   gear:['anchor','release','heaveTo','vang','traveller','preventer','pilot','mooring','engine','furl','berth','fenders'],
   anchor:{mass:20,chain:60,rope:70,chainMass:2.3,EA:1.5e5,pull:5000,maxDepth:32,windlass:'big'},
   line:[1.2e5,900],
@@ -119,6 +123,7 @@ const CARDS={
  ferry:{
   // Modellen flydende i ro; oplyst dybgang 2,03 m er med kølen (ferry.js).
   draft:.83,
+  kick:{dv:.04,dw:.03},
   gear:['anchor','pilot','berth','fenders'],
   anchor:{mass:70,chain:110,rope:0,chainMass:4,EA:1e7,pull:11000,maxDepth:30,windlass:'big'},
   line:[2.4e5,1600],
@@ -129,6 +134,7 @@ const CARDS={
  faaborg3:{
   // Modellen flydende i ro; oplyst dybgang er med thrustere og køl.
   draft:1.77,
+  kick:{dv:.04,dw:.03},
   gear:['anchor','pilot','berth','fenders'],
   anchor:{mass:900,chain:200,rope:0,chainMass:25,EA:1.5e8,pull:90000,maxDepth:35,windlass:'big'},
   line:[3e6,16000],
@@ -139,6 +145,7 @@ const CARDS={
  rib:{
   // Modellen flydende i ro, uden drev.
   draft:.49,
+  kick:{dv:.14,dw:.15},
   gear:['anchor','berth','tube'],
   // A small electric windlass under the bow hatch.
   anchor:{mass:12,chain:6,rope:60,chainMass:1.6,EA:7e4,pull:1200,maxDepth:22,windlass:'small'},
@@ -158,6 +165,7 @@ const CARDS={
  mahogni:{
   // Modellen flydende i ro; oplyst dybgang 0,60 m er med skruer (powerboat-lines.js).
   draft:.37,
+  kick:{dv:.13,dw:.14},
   gear:['anchor','berth','fenders','tube'],
   // A bright anchor on the fore deck, with a small windlass under the hatch.
   anchor:{mass:14,chain:8,rope:60,chainMass:1.6,EA:7e4,pull:1400,maxDepth:24,windlass:'small'},
@@ -169,6 +177,7 @@ const CARDS={
  gummi:{
   // Modellen flydende i ro, uden motorben.
   draft:.14,
+  kick:{dv:.20,dw:.27},
   gear:['anchor','berth'],
   // A small folding anchor and a line in a bag, hauled by hand.
   anchor:{mass:2.5,chain:1,rope:24,chainMass:.5,EA:9e3,pull:220,maxDepth:12,windlass:'hands'},
@@ -198,6 +207,7 @@ const CARDS={
  racerkat:{
   // No stated draught found; 55 % of the hull depth, as the drawing uses.
   draft:.69,
+  kick:{dv:.10,dw:.08},
   gear:['anchor','berth','fenders'],
   // A folding one and a line in a sponson locker.
   anchor:{mass:14,chain:8,rope:50,chainMass:1.6,EA:7e4,pull:1400,maxDepth:22,windlass:'hands'},
@@ -211,6 +221,7 @@ const CARDS={
  sportsfisker:{
   // Modellen flydende i ro; oplyst dybgang 1,50 m (sportsfisker.js).
   draft:1.54,
+  kick:{dv:.06,dw:.05},
   gear:['anchor','berth','fenders'],
   // A big anchor on the bow pulpit with an electric windlass.
   anchor:{mass:60,chain:80,rope:40,chainMass:3.5,EA:2.5e5,pull:8000,maxDepth:35,windlass:'big'},

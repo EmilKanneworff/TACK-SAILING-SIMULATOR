@@ -103,4 +103,5 @@ function update(scene,s){
  if(sailor&&hip){sailor.scale.setScalar(scale);sailor.position.copy(hip).multiplyScalar(1-scale);}
 }
 global.TackOptimist={fittings,update,hull,sit,CHILD};
+Object.assign(global.TackBoatViews??={},{optimist:global.TackOptimist});
 })(globalThis);

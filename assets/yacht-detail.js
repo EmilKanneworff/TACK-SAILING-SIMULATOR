@@ -526,4 +526,5 @@
   }
 
   global.TackYacht={hull,rig,sails,fittings,update,follow,JIB_LIFT};
+  Object.assign(global.TackBoatViews??={},{yacht:global.TackYacht});
 })(globalThis);

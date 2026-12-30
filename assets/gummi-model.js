@@ -288,4 +288,5 @@
     return {vaneAt:[-1.5,.9,-.5],vaneSize:.2,vane:false};
   }
   global.TackGummi={build,update,fittings,PIVOT,bowUp};
+  Object.assign(global.TackBoatViews??={},{gummi:global.TackGummi});
 })(globalThis);
