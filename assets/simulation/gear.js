@@ -100,7 +100,7 @@ function bottomAt(x,y,depth=-bedAt(x,y)){
 }
 
 // ---- Orders ---------------------------------------------------------------
-const RANGE={board:[0,1],rode:[0,200],vang:[0,1],traveller:[-1,1],engine:[-1,1],bow:[-1,1],furl:[0,1],tubeRiders:[0,3]};
+const RANGE={board:[0,1],rode:[0,200],vang:[0,1],traveller:[-1,1],engine:[-1,1],bow:[-1,1],furl:[0,1],tubeRiders:[0,3],ballast:[0,1],surf:[-1,1],wedge:[0,1]};
 const SWITCH=['rudderUp','anchor','release','heaveTo','preventer','mooring','berth','fenders','balance','tube','tubeHold'];
 // A clean copy of an order from outside, or null if any field is wrong.
 function sanitize(order){
@@ -121,7 +121,7 @@ function sanitize(order){
  return out;
 }
 const unusual=o=>o.board!=null&&o.board<1||o.rudderUp||o.anchor||o.release||o.heaveTo||o.vang!=null&&o.vang!==VANG||
- !!o.traveller||o.preventer||o.pilot&&o.pilot.mode!=='off'||o.mooring||o.engine!=null||!!o.furl||o.berth||o.fenders||o.balance===true||!!o.tube;
+ !!o.traveller||o.preventer||o.pilot&&o.pilot.mode!=='off'||o.mooring||o.engine!=null||!!o.furl||o.berth||o.fenders||o.balance===true||!!o.tube||!!o.ballast||!!o.surf||!!o.wedge;
 // The order that keeps the boat as she is, for a player who comes back.
 function orders(s){
  const out={...(s?.gear?.ask||{})};
@@ -215,6 +215,11 @@ function prepare(s,c,env,dt,ctrl,order,rescue){
   const jammed=ask.fenders&&g.fenders>.8&&g.fenders<1&&s.ground?.fenders?.press.some(x=>x>.5);
   follow('fenders',ask.fenders?jammed?.98:1:0,0,.28);
  }
+ // A tow boat's pumps fill and empty the tanks, some half a minute for all of
+ // it; the gates and the wedge swing over in a couple of seconds.
+ if(has(c,'ballast'))follow('ballast',clamp(ask.ballast||0,0,1),0,1/30);
+ if(has(c,'surf'))follow('surf',clamp(ask.surf||0,-1,1),0,.7);
+ if(has(c,'wedge'))follow('wedge',clamp(ask.wedge||0,0,1),0,.5);
  if(has(c,'engine'))(c.oars?oarOrder:engineOrder)(g,ENGINE[c.id],down?0:ask.engine,down?0:ask.bow,dt);
  if(c.kind!=='motor')sheets(s,c,g,ask,out,down,dt);
  if(has(c,'preventer'))preventer(s,c,g,ask.preventer&&!down);
@@ -1005,7 +1010,8 @@ function read(s,env){
   berth:b?{phase:b.phase,name:b.name,distance:b.phase==='fast'?0:nearestDock(s,c)?.distance??Infinity,reason:b.reason??'',lines:b.lines.map(l=>({from:{...l.from},to:{...l.to},cleat:l.cleat&&{...l.cleat},tension:l.tension,sag:lineSag(c,l.rest,gapTo(s,l.from,l.to))}))}
    :{phase:moored?'fast':'free',name:moored?root.SailingFerry.nameOf(moored):dock?portName(dock.x,dock.y):'',distance:moored?0:dock?.distance??Infinity,reason:'',lines:moored?sternLines(s,c,moored):[]},
   fenders:{out:g.fenders??0,load:s.ground?.fenders?.load??0,side:s.ground?.fenders?.side??0,jammed:!!g.ask?.fenders&&g.fenders>=.97&&g.fenders<1,slide:s.ground?.fenders?.slide??0,press:s.ground?.fenders?.press??[]},
-  tube:root.SailingTube?.read(s)??null
+  tube:root.SailingTube?.read(s)??null,
+  ballast:g.ballast??0,surf:g.surf??0,wedge:g.wedge??0
  };
 }
 root.SailingGear={list,has:(id,name)=>has(config(id),name),available,read,buoys,sanitize,orders,prepare,load,race,boardModel,rudderModel,lifted,rightingGrip,leech,

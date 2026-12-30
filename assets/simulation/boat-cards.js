@@ -185,6 +185,17 @@ const CARDS={
   hull:{lap:.60,flow:[.4,4,.34],fast:[5,20,.34],rate:.80,long:3.4,slap:'shell',splash:1},
   wake:{wake:.82,wave:.17,spacing:.62,life:34,response:.28,beside:.4}
  },
+ wakeboard:{
+  gear:['anchor','berth','fenders','tube','ballast','surf','wedge'],
+  anchor:{mass:10,chain:5,rope:45,chainMass:1.4,EA:6e4,pull:1000,maxDepth:20,windlass:'hands'},
+  line:[5e4,450],
+  fender:{across:.20,length:.56,at:[-.30,-.07,.14]},
+  mark:60,
+  skin:{name:'laminate',mu:.9,e:1.2},
+  near:14.6,
+  hull:{lap:.55,flow:[.4,4,.30],fast:[5,20,.30],rate:.94,long:3.0,slap:'shell',splash:1},
+  wake:{wake:.76,wave:.15,spacing:.52,life:28,response:.2,beside:.55}
+ },
  windsurfer:{
   gear:[],
   mark:25,
