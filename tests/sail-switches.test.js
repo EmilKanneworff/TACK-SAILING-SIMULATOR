@@ -1,5 +1,5 @@
 'use strict';
-const { introOption, openSails, sailDial, chooseSail } = require('../scripts/browser-setup.cjs');
+const { openSails, sailDial, chooseSail, chooseBoat } = require('../scripts/browser-setup.cjs');
 const path = require('node:path');
 const { pathToFileURL } = require('node:url');
 const { test, expect } = require('@playwright/test');
@@ -11,7 +11,7 @@ async function sail(page, boat, difficulty = 'easy') {
   await page.clock.install();
   await page.goto(game);
   await page.waitForFunction(() => window.SAILING_GAME);
-  await (await introOption(page, '#introBoat')).selectOption(boat);
+  await chooseBoat(page, boat);
   await page.selectOption('#introDifficulty', difficulty);
   await page.click('#startButton');
   await page.clock.runFor(500);
@@ -40,7 +40,7 @@ for (const difficulty of ['easy', 'hard']) test('one press takes a sail down and
   await sail(page, 'yacht', difficulty);
   await openSails(page);
   await says(page, 'main', /^Storsejl: Fuldt, \d+ m²$/);
-  await page.keyboard.press('Digit5');
+  await page.keyboard.press('Digit4');
   await isOn(page, 'main', false);
   await page.clock.runFor(1000);
   const falling = await percent(page, 'main'), high = await inRing(page, 'main').evaluate(e => e.getBoundingClientRect().height);
@@ -52,7 +52,7 @@ for (const difficulty of ['easy', 'hard']) test('one press takes a sail down and
   await expect(inRing(page, 'main')).not.toHaveAttribute('data-up', '');
   expect(await page.evaluate(() => SAILING_GAME.state.sailSet.main)).toBe(0);
 
-  await page.keyboard.press('Digit5');
+  await page.keyboard.press('Digit4');
   await isOn(page, 'main', true);
   await page.clock.runFor(2000);
   const early = await percent(page, 'main');
@@ -125,10 +125,11 @@ test('every sail is set by itself, and the sheet moves only when the sailor pick
   await sailDial(page, 'jib').click();
   await page.clock.runFor(4000);
   await says(page, 'jib', 'Fok: Oppe');
-  // 9 hands the sheet to the next sail that is up.
-  await page.keyboard.press('Digit9');
+  // Skøde, on the third page, hands the sheet to the next sail that is up.
+  await page.keyboard.press('KeyF'); await page.keyboard.press('KeyF');
+  await page.keyboard.press('Digit4');
   await expect(page.locator('#sailPlanName')).toHaveText('Fok');
-  await page.keyboard.press('Digit9');
+  await page.keyboard.press('Digit4');
   await expect(page.locator('#sailPlanName')).toHaveText('Storsejl');
 });
 
@@ -155,7 +156,7 @@ test('a capsized boat and a fixed wing refuse the order with a reason', async ({
   await sail(page, 'ac72');
   await openSails(page);
   await says(page, 'main', /^Vinge: Fuld kraft, \d+ m²$/);
-  await page.keyboard.press('Digit5');
+  await page.keyboard.press('Digit4');
   await page.clock.runFor(100);
   await isOn(page, 'main', true);
   await expect(page.locator('#toast')).toHaveText('Vingen er fast og kan ikke tages ned på vandet.');
@@ -188,9 +189,9 @@ test('the keyboard opens the sails, reefs one and keeps the sailing keys', async
   await page.clock.runFor(1000);
   await expect(sailDial(page, 'main')).toBeFocused();
   await says(page, 'main', /^Storsejl: Reb 1, [\d,]+ m²$/);
-  await page.keyboard.press('Digit5');
+  await page.keyboard.press('Digit4');
   await isOn(page, 'main', false);
-  await page.keyboard.press('Digit5');
+  await page.keyboard.press('Digit4');
   await isOn(page, 'main', true);
   await page.keyboard.down('ArrowRight');
   await page.clock.runFor(500);

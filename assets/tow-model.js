@@ -912,7 +912,7 @@
         // Tar in the joints of the asphalt.
         if(Math.abs(e-S.wall.at-4.6)<.05||Math.abs(u+apron)<.05&&e<S.wall.at+4.6||Math.abs(u+13.1)<.035||Math.abs(v+1.7)<.03&&u<-apron){for(let i=0;i<3;i++)o[i]*=.42;alpha=Math.min(1,alpha*1.6);}}
       // Tracks that swing out from the ramp, darkest where the wheels are wet.
-      const bend=.018*u*u,t=Math.min(...[-.95,.95].flatMap(w=>[Math.abs(v-w),Math.abs(v-w-bend),Math.abs(v-w+bend)])),wear=Math.exp(-((t/.17)**2))*smooth(-17,-2,u)*(.35+.65*b);
+      const bend=.018*u*u,t=Math.min(Math.abs(v+.95),Math.abs(v+.95-bend),Math.abs(v+.95+bend),Math.abs(v-.95),Math.abs(v-.95-bend),Math.abs(v-.95+bend)),wear=Math.exp(-((t/.17)**2))*smooth(-17,-2,u)*(.35+.65*b);
       const drip=smooth(.58,.78,patch(u*3.1+5,v*3.7)*.7+c*.3)*smooth(-9,0,u)*smooth(3.4,1.0,e),spot=smooth(.74,.90,patch(u*1.3+31,v*1.3+3)*.70+b*.18+c*.12)*.34,dark=1-.24*wear-.22*drip-spot;
       if(!slabs)alpha=Math.min(1,alpha+.5*wear+spot*alpha);for(let i=0;i<3;i++)o[i]*=dark;
       const [b0,b1]=YARD.bay,line=u>YARD.from&&u<YARD.to&&(Math.abs(e-b0)<.06||Math.abs(e-b1)<.06)||e>b0&&e<b1&&Math.abs(u-YARD.from)<.06;

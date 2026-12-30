@@ -17,7 +17,7 @@ async function aboard(page, boat = 'rib') {
   page.on('pageerror', e => errors.push(e.message));
   await page.goto('http://127.0.0.1:' + PORT);
   await page.waitForFunction(() => window.SAILING_GAME);
-  await page.evaluate(boat => { const pick = document.getElementById('introBoat'); pick.value = boat; pick.onchange(); }, boat);
+  await page.evaluate(boat => { document.querySelector('#boatPicker [data-boat="'+boat+'"]').click(); }, boat);
   await page.click('#startButton');
   // Open water, clear of the harbour.
   await page.evaluate(() => { const s = SAILING_GAME.state; s.x = 0; s.y = -13000; });
@@ -80,7 +80,7 @@ test('lever, neutral, brake and the turn on the spot work from the keys', async 
   await expect.poll(async () => (await motor(page)).horn).toBe(1);
   await page.keyboard.up('KeyT');
   // Nothing to tie up to out here, and she says why.
-  await page.keyboard.press('KeyM');
+  await page.keyboard.press('KeyH'); await page.keyboard.press('Digit4'); await page.keyboard.press('Escape');
   await expect(page.locator('#toast')).toContainText('bro');
   expect(errors).toEqual([]);
 });
@@ -211,7 +211,7 @@ test('she makes fast at a jetty, and power on the lines lets her go', async ({ p
     return false;
   });
   expect(found).toBe(true);
-  await page.keyboard.press('KeyM');
+  await page.keyboard.press('KeyH'); await page.keyboard.press('Digit4'); await page.keyboard.press('Escape');
   await expect(page.locator('#craftPanel [data-order="moor"]')).toHaveAttribute('aria-pressed', 'true');
   await expect(page.locator('#craftPanel [data-order="moor"]')).toContainText('Kast los');
   await page.keyboard.down('ArrowUp'); await page.waitForTimeout(500); await page.keyboard.up('ArrowUp');
@@ -332,10 +332,10 @@ test('another player sees her sail, with her helmsman, her lights and a wake at 
       await page.addInitScript(url => { window.FRI_VIND_REALTIME_URL = url; }, 'ws://127.0.0.1:' + live);
       await page.goto('http://127.0.0.1:' + PORT);
       await page.waitForFunction(() => window.SAILING_GAME);
-      await page.evaluate(id => { const pick = document.getElementById('introBoat'); pick.value = id; pick.onchange(); }, boat);
+      await page.evaluate(id => { document.querySelector('#boatPicker [data-boat="'+id+'"]').click(); }, boat);
       await page.click('#introLobby');
       await page.fill('#lobbyName', boat);
-      if (code) { await page.fill('#lobbyCodeInput', code); await page.click('#lobbyJoin'); } else await page.click('#lobbyCreate');
+      if (code) { await page.click('#lobbyTabJoin');await page.fill('#lobbyCodeInput', code); await page.click('#lobbyJoin'); } else await page.click('#lobbyCreate');
       await expect(page.locator('#lobbyRoom')).toBeVisible();
       code ??= await page.locator('#lobbyCode').innerText();
     }

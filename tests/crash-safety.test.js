@@ -74,3 +74,28 @@ test('the log lives through a crash and finds a game that never said goodbye',as
  // Newest first: on a busy machine a freeze while loading may lie above it.
  await expect(page.locator('#crashLog summary',{hasText:'Spillet sluttede uventet'})).toBeVisible();
 });
+
+test('a freeze over a second is written down with what was going on',async({page})=>{
+ test.setTimeout(240000);
+ await sail(page);
+ await later(page,1500);
+ // Stand still as a heavy picture would, twice, the same length.
+ const stall=()=>page.evaluate(()=>new Promise(r=>setTimeout(()=>{const end=performance.now()+1300;while(performance.now()<end);setTimeout(r,800);},0)));
+ await page.evaluate(()=>{TackCrashLog.clear();TackCrashLog.action('prøve','før frys');});
+ await stall();await stall();
+ const log=await page.evaluate(()=>TackCrashLog.entries().filter(e=>e.kind==='freeze'));
+ expect(log.length).toBeGreaterThanOrEqual(2);
+ const e=log.at(-1);
+ expect(e.seconds).toBeGreaterThan(1);
+ expect(e.time).toMatch(/^\d{4}-\d\d-\d\dT/);
+ expect(e.players).toBe(1);
+ expect(e.game.boat).toBeDefined();
+ expect(e.game.quality).toBeDefined();
+ expect(e.during.shaders[1]).toBeGreaterThan(0);
+ expect(e.actions.some(a=>a.name==='prøve')).toBe(true);
+ await page.evaluate(()=>TackCrashLog.show());
+ const item=page.locator('#crashLog details',{hasText:'Spillet frøs'}).first();
+ await item.locator('summary').click();
+ await expect(item.locator('pre')).toContainText('Under fryset: oversatte shadere');
+ await expect(item.locator('pre')).toContainText('Spillere: 1');
+});

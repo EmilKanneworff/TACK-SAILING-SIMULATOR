@@ -213,7 +213,8 @@ test('the anchor gives no energy, is refused at speed and in deep water, and com
   sail(boat, 40, bare);
   assert.equal(Gear.read(boat.s, boat.env).anchor.phase, 'stowed');
   assert.equal(Gear.available(under('yacht', 5, 90, 3).s, {}, 'anchor').reason, 'For høj fart til at ankre');
-  assert.match(Gear.available(launch('yacht', 5).s, {}, 'anchor').reason, /^For dybt til ankeret/);
+  // Far from every land, where the bed lies deepest.
+  assert.match(Gear.available(launch('yacht', 5, { y: -50000 }).s, {}, 'anchor').reason, /^For dybt til ankeret/);
 });
 
 // A level bottom ten metres down, for times that can be compared.
@@ -693,8 +694,8 @@ test('the yacht engine is switched on and off, and drives only while it runs', (
   const boat = launch('yacht', 0, { theta: 0 }), read = () => Gear.read(boat.s, boat.env).engine;
   const way = () => Math.hypot(boat.s.vx, boat.s.vy);
   sail(boat, 1, { ...bare, gear: { engine: 1 } });
-  assert.ok(read().rpm > 300 && read().rpm < 850 && read().shaft === 0, 'the starter turns the engine before it takes a gear');
-  sail(boat, 1, { ...bare, gear: { engine: 0 } });
+  assert.ok(read().rpm > 150 && read().rpm < 350 && read().shaft === 0, 'the starter turns the engine before it takes a gear');
+  sail(boat, 2, { ...bare, gear: { engine: 0 } });
   assert.deepEqual([read().rpm, read().shaft], [850, 0], 'it idles in neutral');
   assert.ok(way() < .05, 'and neutral does not move her');
   sail(boat, 15, { ...bare, gear: { engine: 1 } });

@@ -17,6 +17,7 @@ const RIGS={
  laser:{rig:.30,halyard:0,pitch:1.14,flap:.95,strain:0,pawl:3200},
  optimist:{rig:.24,halyard:0,pitch:1.30,flap:.80,strain:0,pawl:3600},
  skiff:{rig:.55,halyard:0,pitch:1.04,flap:1,strain:.3,pawl:3000},
+ folkboat:{rig:.62,halyard:.5,pitch:1.0,flap:.95,strain:.6,pawl:2800},
  '29er':{rig:.50,halyard:0,pitch:1.12,flap:.95,strain:.28,pawl:3000},
  dinghy:{rig:.70,halyard:.5,pitch:.96,flap:1,strain:.8,pawl:2700},
  yacht:{rig:1,halyard:1,pitch:.86,flap:1.05,strain:1,pawl:2400},
@@ -26,6 +27,8 @@ const RIGS={
  // nothing to tap, no winch; the big cloth flaps low and the sheets creak.
  longship:{rig:.25,halyard:0,pitch:.78,flap:1.1,strain:.8,pawl:0}
 };
+// A boat's card (simulation/boat-cards.js) may bring her own, under 'rig'.
+Object.assign(RIGS,global.SailingBoatCards?.table('rig'));
 // Motor boats have no stays to whistle in, and their wind is a deep buffeting.
 const MOTOR=['rib','gummi','jetski','mahogni','speedboat','minijet'];
 const FLAPS=['dug-1','dug-2','dug-3','dug-4','dug-5'],CRACKS=['smaeld-1','smaeld-2'];

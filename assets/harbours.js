@@ -99,7 +99,7 @@
    }
    const list=[],details=[];
    // Raised quay faces follow the same shore vertices used for grounding.
-   const quayRadius={'lyo-havn':15,'avernako-havn':24,'korshavn-bro':10,'fjellebroen-havn':20}[port.id];
+   const quayRadius={'lyo-havn':15,'korshavn-bro':10,'fjellebroen-havn':20}[port.id];
    for(const island of g.ArchipelagoData.lands){
     const pts=island.points;
     for(let i=1;i<pts.length;i++){

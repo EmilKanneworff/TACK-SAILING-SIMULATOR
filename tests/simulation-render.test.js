@@ -1,7 +1,7 @@
 'use strict';
 
 const { test, expect } = require('@playwright/test');
-const { introOption, openDial, chooseReef } = require('../scripts/browser-setup.cjs');
+const { openDial, chooseReef, openWeather } = require('../scripts/browser-setup.cjs');
 const { pathToFileURL } = require('node:url');
 const path = require('node:path');
 const game = process.env.TACK_URL || pathToFileURL(path.resolve('index.html')).href;
@@ -46,7 +46,7 @@ test('a hard crew command survives the safety posture during righting', async ({
   await page.clock.install();
   await page.goto(process.env.TACK_URL || pathToFileURL(path.resolve('index.html')).href);
   await page.locator('#startButton:enabled').waitFor();
-  await (await introOption(page,'#introWeatherEdit')).click();
+  await openWeather(page);
   await page.locator('#windSpeed').fill('0');
   await page.keyboard.press('Escape');
   await page.click('#startButton');

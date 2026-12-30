@@ -122,7 +122,7 @@ function create(ctx,destination,{water:sea=destination,around=destination}={}){
   k.horn.to(horn&&!real?.32:0,horn?.07:.11,t);
   if(m.diesels){
    const load=(number(all[0].load)+number(all[1]?.load))/2,turns=number(all[0].shown)/FULL;
-   g.rattle.to(aboard?.075*(.5+load)*(1.15-.5*turns):0,.2,t);
+   g.rattle.to(aboard?smooth(turns*8)*.075*(.5+load)*(1.15-.5*turns):0,.2,t);
    g.storm.to(.55*smooth(clamp((number(waves)-.35)/1.3,0,1))*smooth((number(state.wind?.aws)-4)/12)*(aboard?1:.55),aboard?1:.94,.6,t);
   }
   k.hornLow.to(horn?116.5:112,.09,t);

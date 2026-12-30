@@ -21,7 +21,7 @@ async function aboard(page, { level = 'hard', knots = 9, twa = 60, trim = .5 } =
   await page.addInitScript(level => localStorage.setItem('fri-vind.settings.v3', JSON.stringify({ personal: { difficulty: level, quality: 'low' } })), level);
   await page.goto('http://127.0.0.1:' + PORT);
   await page.waitForFunction(() => window.SAILING_GAME, null, { timeout: 60000 });
-  await page.evaluate(() => { const pick = document.getElementById('introBoat'); pick.value = 'skiff'; pick.onchange(); });
+  await page.evaluate(() => { document.querySelector('#boatPicker [data-boat="skiff"]').click(); });
   await page.click('#startButton');
   await place(page, { knots, twa, trim });
   return errors;
@@ -43,7 +43,7 @@ test('the picker shows Skiff 49, and she has her own dials and places', async ({
   expect(await card.locator('img').evaluate(img => img.decode().then(() => img.naturalWidth))).toBe(960);
   await page.click('[data-close="boatPicker"]');
   // F opens the sails as on every boat, and the help with the balance is beside it.
-  await expect(page.locator('#gearDials .dial-name')).toHaveText(['Vægt', 'Sejl', 'Balance', 'Trim', 'Sværd', 'Havn', 'Detaljer']);
+  await expect(page.locator('#gearDials .dial-name')).toHaveText(['Vægt', 'Sejl', 'Balance', 'Trim', 'Sværd', 'Anker', 'Havn', 'Detaljer']);
   await dial(page, 'crew').click();
   for (const name of ['Inde', 'En ude', 'Trapez']) await expect(page.locator('#gearFold, .part-card').getByRole('button', { name: new RegExp('^' + name) }).first()).toBeVisible();
   // The main's card offers no reef either.

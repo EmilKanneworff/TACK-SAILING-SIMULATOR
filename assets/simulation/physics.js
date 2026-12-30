@@ -201,18 +201,20 @@ const DEFAULT_ENV=Object.freeze({speed:5,direction:0,gusts:.20,waves:.35,autoBal
     return hulls?root.SailingBoatWater.add(sea,hulls):sea;
   };
   const waveHeightAt=(x,y,time,env,depth)=>(injectedWater
-    ?injectedWater(x,y,time,env,depth).height:analyticWaveAt(x,y,time,env,0,true))+(env?.hullWater?.(x,y)?.height??0);
+    ?injectedWater(x,y,time,env,depth).height:analyticWaveAt(x,y,time,env,0,true))+(env?.hullWater?hullRise(env.hullWater,x,y):0);
+  // How much higher the water stands for the hulls' waves.
+  function hullRise(hulls,x,y){return hulls.height?hulls.height(x,y):hulls(x,y)?.height??0;}
   function withHulls(water,hulls){
     if(!water||!(hulls.water.crest>0||hulls.water.streams.some(c=>c.live)))return water;
     const {add}=root.SailingBoatWater;
     const wet=(sample,x,y)=>{const w=hulls(x,y);return w?add(sample,w):sample;};
-    const height=(x,y,t,field)=>water.height(x,y,t,field)+(hulls(x,y)?.height??0);
+    const height=(x,y,t,field)=>water.height(x,y,t,field)+hullRise(hulls,x,y);
     return {
       crest:water.crest+hulls.water.crest,
       cell:(x,y,t,field,depth)=>wet(water.cell(x,y,t,field,depth),x,y),
       sample:(x,y,t,field,depth)=>wet(water.sample(x,y,t,field,depth),x,y),
       height,
-      dry:(x,y,t,field,z)=>{const w=hulls(x,y);return w?height(x,y,t,field)<=z:water.dry(x,y,t,field,z);}
+      dry:(x,y,t,field,z)=>{const rise=hullRise(hulls,x,y);return rise?water.height(x,y,t,field)+rise<=z:water.dry(x,y,t,field,z);}
     };
   }
   const waveBands=new WeakMap(),openWater={v:1,dx:0,dy:0},openPath={v:0,dx:0,dy:0};
@@ -1101,7 +1103,11 @@ function hullWaveForce(c,u,froude,displacementDrag){
  if(c.residuary)return displacementDrag*Math.sign(u)*residuaryShare(c.residuary,froude)*c.mass*c.gravity/1000;
  const rise=c.hullWaveRise,speed=Math.abs(u);
  const waveDrag=displacementDrag*(c.hullWaveDrag*(.68+.32*smooth(.12,.44,froude))+(rise?rise.extra*smooth(rise.from,rise.to,froude):0));
- return waveDrag*u*speed**3;
+ // Past the hump of her own wave a hull driven harder no longer climbs a wall:
+ // the wave grows no longer than she is, and its drag rises no faster than the
+ // speed. Only a hull with that set ever gets there, on a bigger engine.
+ const past=c.hullWaveRelease&&froude>c.hullWaveRelease?(c.hullWaveRelease/froude)**3:1;
+ return waveDrag*u*speed**3*past;
 }
 // Total drag of the floating hull upright on flat water, along its own way.
 function hullDrag(model,u){
@@ -3176,7 +3182,8 @@ function stepOnce(s,controls,inputEnv,dt){
  const geared=s.gear?root.SailingGear.load(s,c,a,env,h,engine):engine;
  // The longship's oars: sixty rowers pulling together.
  const motor=c.oars?root.SailingLongship.load(s,c,a,ctrl.oars,h,geared,wetEnv):geared;
- const forceF=(motor?.forward??0)+sail.drive+board.forward+rudder.forward+hullF+planingSurge+(mast?.forward??0)+(topside?.forward??0)+(cloth?.forward??0)+(rail?.forward??0);
+ const push=root.SailingPowerboat?.sailOf(c)??1;
+ const forceF=(motor?.forward??0)+(push!==1&&sail.drive>0?sail.drive*push:sail.drive)+board.forward+rudder.forward+hullF+planingSurge+(mast?.forward??0)+(topside?.forward??0)+(cloth?.forward??0)+(rail?.forward??0);
  const forceR=(motor?.side??0)+sail.sideForce+board.side+rudder.side+hullR+planingSide+(mast?.side??0)+(topside?.side??0)+(cloth?.side??0)+(bottom?.side??0)+(rail?.side??0);
  const damping=clamp(env.motionDamping??1,.35,2),yawDamping=(-c.yawLinearDamping*s.omega-c.yawQuadraticDamping*s.omega*Math.abs(s.omega)-wetRig*c.rigYawDamping*s.omega)*damping;
  const ground=root.SailingWorld?.contact(s,c,env)||{fx:0,fy:0,fz:0,yaw:0,roll:0,pitch:0,contact:false,depth:80,distance:Infinity};s.ground=ground;

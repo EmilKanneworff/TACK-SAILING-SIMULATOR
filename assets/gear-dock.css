@@ -33,6 +33,9 @@
 .gear-card{display:grid;justify-items:center;align-content:start;min-width:84px;padding:8px 8px 7px;gap:2px}
 .gear-card svg{width:24px;height:24px}
 .gear-card .gear-name{order:-1}
+.gear-card kbd{padding:0 4px;border:1px solid currentColor;border-radius:4px;opacity:.75;font:500 10px/14px inherit;white-space:nowrap}
+.gear-card kbd:empty{display:none}
+@media(pointer:coarse){.gear-card kbd{display:none}}
 .gear-card[aria-expanded=true]{border-color:#7ae4cf}
 
 /* Blocks */

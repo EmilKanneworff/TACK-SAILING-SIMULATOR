@@ -15,7 +15,7 @@ test.afterAll(() => server?.kill());
 async function aboard(page, boat) {
   await page.goto('http://127.0.0.1:' + PORT);
   await page.waitForFunction(() => window.SAILING_GAME);
-  await page.evaluate(id => { const pick = document.getElementById('introBoat'); pick.value = id; pick.onchange(); }, boat);
+  await page.evaluate(id => { document.querySelector('#boatPicker [data-boat="'+id+'"]').click(); }, boat);
   await page.click('#startButton');
   await page.waitForFunction(id => SAILING_GAME.state.boatId === id && SAILING_GAME.state.time > .2, boat);
   await page.evaluate(() => document.getElementById('telemetryToggle').click());

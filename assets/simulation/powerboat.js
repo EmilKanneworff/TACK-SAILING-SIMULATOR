@@ -70,6 +70,8 @@ function prepare(s,c,control,dt){
  m.bow=move(m.bow,clamp(ask.bow||0,-1,1),dt/.35);
  // They lean forward or sit back in under half a second.
  if(c.lean)m.lean=move(m.lean||0,ask.lean?1:0,dt/.4);
+ // 1, 2 and 3 send the people forward, amidships or aft, at a walking pace.
+ if(ask.stance||m.shift)m.shift=move(m.shift||0,ask.stance||0,dt/.6);
  m.lights=!!ask.lights;m.searchlight=!!ask.searchlight;m.horn=ask.horn?1:Math.max(0,m.horn-dt*3);m.notice=null;
  // On Easy the hand on the levers eases off when she leaves the water, and
  // opens up again once she has settled. On Hard that is up to the player. A
@@ -110,6 +112,9 @@ function prepare(s,c,control,dt){
   return m;
  }
  delete m.kept;
+ // Off means no drive, whatever the lever says.
+ root.TackIgnition.turn(m,root.TackIgnition.kindOf(c.id),ask.off,dt,m.engines.map(e=>e.rpm));
+ if(m.key){m.order=0;m.bow=0;}
  m.throttle=m.order;
  trim(m,p.trim,ask,way,steer,dt);
  if(s.tow&&push)s.tow.tilted=m.trim>(p.trim.out+.5)*D;
@@ -149,9 +154,18 @@ const lifted=(s,c,p)=>p.kind==='rudder'?{...p,...hub(c.propulsion,p,s.motor?.tri
 // The boats with a motor. Each has two settings of the player's own: how strong
 // her engines are and how hard she steers, times her standard. Kept by the page,
 // never sent to others. 1 is the boat as she is.
-const TUNABLE=['rib','gummi','mahogni','speedboat','minijet','jetski','yacht','dinghy','ferry'];
-const tuning={},tuned=(c,key)=>clamp(tuning[c.id]?.[key]??1,.5,key==='power'?5:2);
+const TUNABLE=['rib','gummi','mahogni','speedboat','minijet','jetski','yacht','dinghy','ferry','faaborg3'];
+const tuning={},tuned=(c,key)=>clamp(tuning[c.id]?.[key]??1,.5,key==='steer'?2:10);
+// Boats with sails of their own get a third slider: how hard the sails drive
+// her. Only the push ahead grows, not the heel, so she sails faster upright.
+const sailable=c=>c.kind==='dinghy'||c.kind==='keelboat',sailOf=c=>sailable(c)?tuned(c,'sail'):1;
 const pullOf=c=>(c.handling?.power??1)*tuned(c,'power');
+// A bigger engine is matched to its propeller: with k times the power the
+// propeller turns the cube root of k faster, as with a taller gear or more
+// pitch, so it both pushes harder and screws itself on faster.
+const revsOf=c=>Math.cbrt(tuned(c,'power'));
+// Her own standard pushes harder with the same propeller, as set for her handling.
+const boostOf=c=>c.handling?.power??1;
 // More steering counts in full up to half speed and not at all at top speed,
 // where more lock or a quicker wheel would throw her over.
 const steerFactor=(c,way=0)=>{const f=(c.handling?.steer??1)*tuned(c,'steer');return f>1?mix(f,1,smooth(8,20,Math.abs(way))):f;};
@@ -165,11 +179,12 @@ function wantedRpm(p,e){
 // The lever position that asks for these revs ahead.
 const leverFor=(c,rpm)=>.04+.96*clamp((rpm-c.propulsion.idle)/(c.propulsion.limit-c.propulsion.idle),0,1);
 // Thrust and torque of one propeller at the given turns per second and inflow.
-function propeller(p,rho,n,u,wet){
+// `blade` is how much more blade a bigger engine's propeller carries before it cavitates.
+function propeller(p,rho,n,u,wet,blade=1){
  const d=p.diameter,way=Math.sign(n)||1,turns=Math.abs(n);
  if(turns<.2||wet<=0)return {thrust:-wet*18*u*Math.abs(u),torque:0,wash:0,cavitation:0};
  const J=way*u/(turns*d),kt=clamp(p.kt*(p.advance-J),-.25,p.kt*p.advance*1.1),q=rho*turns*turns*d**4;
- const tip=.5*rho*(u*u+(.7*PI*turns*d)**2),limit=p.cavitation*Math.pow(9.4e5/tip,.6)*tip*p.blade,raw=kt*q*(way<0?p.reverse:1);
+ const tip=.5*rho*(u*u+(.7*PI*turns*d)**2),limit=p.cavitation*Math.pow(9.4e5/tip,.6)*tip*p.blade*blade,raw=kt*q*(way<0?p.reverse:1);
  const held=Math.abs(raw)/Math.pow(1+Math.pow(Math.abs(raw)/limit,6),1/6),loss=Math.abs(raw)>1?held/Math.abs(raw):1;
  const thrust=way*Math.sign(raw)*held*wet,area=PI*d*d/4;
  const torque=Math.max(.012,p.kq0-p.kq1*J)*q*d*mix(.25,1,loss)*mix(.12,1,wet)*(way<0?.8:1);
@@ -198,9 +213,8 @@ function forces(s,c,a,wind,P,env,dt){
   // Near the surface, or tilted far out at speed, the propeller draws air.
   e.wet=smooth(-.12,.16,hit.depth)*(1-p.air*smooth(p.airFrom,p.airTo,m.trim/D-34*(hit.depth-.42))*smooth(9,18,u)*smooth(.1,.5,Math.abs(e.order)));
   if(s.ground?.depth<c.length)e.wet*=smooth(.04,.35,hit.depth+root.SailingContact.overBed(s,point));
-  const load=propeller(p,c.waterDensity,e.gear*e.rpm/60/p.gear,u,e.wet),strength=pullOf(c);
-  // A stronger engine swings a propeller that takes as much more from it.
-  if(strength!==1){load.thrust*=strength;load.torque*=strength;
+  const strength=pullOf(c),rev=revsOf(c),boost=boostOf(c),load=propeller(p,c.waterDensity,e.gear*e.rpm/60/p.gear*rev,u,e.wet,rev*rev);
+  if(boost!==1){load.thrust*=boost;load.torque*=boost;
    load.wash=load.thrust>0?Math.sqrt(Math.max(0,u)**2+8*load.thrust/(c.waterDensity*PI*p.diameter**2))-Math.max(0,u):0;}
   // What the eye would say: the share of the disc below the surface, tilted as
   // it is, and the same for the mouth of the exhaust. The outboards blow out
@@ -213,13 +227,14 @@ function forces(s,c,a,wind,P,env,dt){
   const free=e.gear&&!m.off?(1-smooth(.1,.7,e.wet))*smooth(.04,.16,Math.abs(e.order)):0,half=4*e.under*(1-e.under);
   // Blade by blade in and out of the water the load comes and goes.
   const chop=1+.6*half*(Math.sin(s.time*(9.1+i)+i)+.7*Math.sin(s.time*(15.3-i)+2*i));
-  const omega=e.rpm*PI/30,target=mix(wantedRpm(p,e),p.limit*1.02,free)*PI/30,drag=e.gear?load.torque/p.gear/.97*chop:0;
+  const omega=e.rpm*PI/30,target=mix(wantedRpm(p,e),p.limit*1.02,free)*PI/30,drag=e.gear?load.torque*rev/p.gear/.97*chop:0;
   const open=curve(p.load,wantedRpm(p,e))*(1+p.droop*Math.max(0,1-omega/target));
   // At the limit the ignition is cut until the revs have fallen a little.
   e.cut=e.cut?free>.1&&e.rpm>p.limit*.965:free>.3&&e.rpm>p.limit;
   const pull=e.cut?-45-.03*omega:clamp(drag+6*(target-omega),-45-.03*omega,Math.min(open,curve(p.torque,e.rpm))*strength);
   e.rpm=m.off?Math.max(0,e.rpm-2500*dt):Math.max(p.idle*.6,e.rpm+(pull-drag)/p.inertia*dt*30/PI);
-  e.shown=counter(e.rpm,p.limit,s.time,i);
+  if(m.key)e.rpm=root.TackIgnition.revs(root.TackIgnition.kindOf(c.id),m.key,i,p.idle);
+  e.shown=m.key?e.rpm:counter(e.rpm,p.limit,s.time,i);
   e.thrust=load.thrust;e.wash=load.wash;e.cavitation=load.cavitation;e.load=clamp(pull/(curve(p.torque,e.rpm)*strength)||0,0,1);
   out.add(point,load.thrust*w.f,load.thrust*w.r,load.thrust*w.up);
   // The gearcase below the hull meets the water at the trim she runs at. Set
@@ -375,14 +390,16 @@ function hull(s,c,a,env,dt,hydro){
  // Weight moved forward presses the bow down, about the centre of it all.
  const leaning=c.lean&&m.lean?m.lean*c.gravity*(c.lean.helm*c.crewMass+c.lean.others*(c.guestMass||0))*Math.min(1,deep*4):0;
  m.slam=Math.max(0,lift/weight-1.25);m.wetArea=wettedArea;m.wetLength=Math.max(0,length-data[0].x);m.friction=friction;
- // With the wheel amidships a hull with the handling for it soon stops turning.
- const stop=c.handling?.stopGrip?-slowed(c.handling.stopGrip*steerFactor(c,speed)*(1-clamp(Math.abs(s.steerIntent||0),0,1))*(1-Math.abs(m.bow))*smooth(0,.1,deep),c.yawInertia,dt)*s.omega:0;
- return {lift,drag:-forward,surge:forward,side,rise:s.heaveVelocity||0,power:0,moment:{roll:roll+steadyRoll,pitch:pitch+steadyPitch-leaning,yaw:yaw+stop}};
+  // Their weight moved along her, a tenth of her length at most 60 cm.
+  const shifted=m.shift?m.shift*c.gravity*(c.crewMass+(c.guestMass||0))*Math.min(.6,.1*c.referenceWaterline)*Math.min(1,deep*4):0;
+  // With the wheel amidships a hull with the handling for it soon stops turning.
+  const stop=c.handling?.stopGrip?-slowed(c.handling.stopGrip*steerFactor(c,speed)*(1-clamp(Math.abs(s.steerIntent||0),0,1))*(1-Math.abs(m.bow))*smooth(0,.1,deep),c.yawInertia,dt)*s.omega:0;
+  return {lift,drag:-forward,surge:forward,side,rise:s.heaveVelocity||0,power:0,moment:{roll:roll+steadyRoll,pitch:pitch+steadyPitch-leaning-shifted,yaw:yaw+stop}};
 }
 const race=s=>s.motor?.wash||0;
 // What the counter on the panel shows. No two engines run quite alike: one lies
 // a little over the other, and at idle each hunts by itself. The thrust is
 // worked out without it, so it never pulls her off her course.
 const counter=(rpm,limit,time,i=0)=>rpm*(1+(i?-.0034:.0034)+(1-smooth(.12,.35,rpm/limit))*(.009*Math.sin(time*(2.1+i*.43)+i)+.006*Math.sin(time*(5.3+i*.7)))+.0012*Math.sin(time*(.31+i*.17)+i*2));
-root.SailingPowerboat={TUNABLE,tuning,pullOf,steerFactor,kick,age,jolt,KICKS,counter,dipped,create,prepare,setTrim:trim,accumulator,hub,travel,blades,lifted,forces,hull,propeller,race,hump,strips,leverFor};
+root.SailingPowerboat={TUNABLE,tuning,sailable,sailOf,pullOf,revsOf,boostOf,steerFactor,kick,age,jolt,KICKS,counter,dipped,create,prepare,setTrim:trim,accumulator,hub,travel,blades,lifted,forces,hull,propeller,race,hump,strips,leverFor};
 });
