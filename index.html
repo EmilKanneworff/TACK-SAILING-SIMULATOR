@@ -8823,6 +8823,7 @@ function coachText(instruments){
   const way=state.steering?.meanForward??instruments.waterSpeed;
   const tightLaser=state.boatId==='laser'&&P.trimFromSheet(state.sheet,state)>.75;
   if(state.wind.tws>.6&&Math.abs(state.wind.twa)<32*DEG&&(s.flow==='luff'||instruments.waterSpeed<.8||tightLaser&&Math.abs(way)<.9)){
+    if(Math.abs(state.steerIntent||0)>.5&&Math.abs(state.omega||0)>.05)return ['Båden drejer','Hold roret, til sejlet fylder',false];
     const turn=windward<0?'→':windward>0?'←':'← eller →';
     if(state.boatId==='laser'){
       if(tightLaser)return ['For tæt på vinden','Slæk med ↓, og hold '+turn+' for at falde af',true];
