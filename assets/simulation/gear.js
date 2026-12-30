@@ -31,12 +31,12 @@ const ANCHOR=root.SailingBoatCards.table('anchor');
 // The fall is close to the real one for an anchor with its chain.
 const LINE_SPEED={fall:2.4,pay:2.4,haul:3.4,start:2.5};
 // How much harder a dragged anchor bites per m/s the boat pulls away, and at most.
-const GRIP_SPEED=.4,GRIP_MOST=12,STRETCH_MOST=1.12;
+const GRIP_SPEED=.15,GRIP_MOST=25,STRETCH_MOST=1.12;
 // Holding power as a multiple of the anchor's weight, on a level pull, and how
 // deep the flukes can dig.
 const BOTTOM={
- sand:{name:'sand',hold:150,dig:1},mud:{name:'mudder',hold:80,dig:1},
- weed:{name:'ålegræs',hold:30,dig:.55},stone:{name:'sten',hold:40,dig:.5}
+ sand:{name:'sand',hold:52,dig:1},mud:{name:'mudder',hold:26,dig:1},
+ weed:{name:'ålegræs',hold:10,dig:.55},stone:{name:'sten',hold:14,dig:.5}
 };
 // Mooring lines: stiffness EA and the pull of the crew that takes them in.
 const LINE=root.SailingBoatCards.table('line');
@@ -539,7 +539,7 @@ function anchorLoad(s,c,g,frame,dt,pull){
  // Towed faster through the ground it bites harder: the boat's own pull away
  // from it is what the flukes and chain dig against, so lying to it under gas
  // she makes little way. Hauled home it is not held back.
- const grip=a.phase==='down'?1+Math.min(GRIP_MOST,Math.max(0,away)/GRIP_SPEED):1;
+ const level=clamp(1-line.uplift/(25*DEG),0,1),grip=a.phase==='down'?1+level*Math.min(GRIP_MOST,Math.max(0,away)/GRIP_SPEED):1;
  const resist=1.4*a.capacity+40,ploughs=(a.capacity+1.2*resist)*grip;let speed=line.H>a.capacity?Math.min(1.2,(line.H-a.capacity)/(resist*grip)):0;
  // A taut chain hardly stretches, so a wave can ask for any pull. The boat
  // never feels more than the anchor gives while it ploughs through the bottom.
