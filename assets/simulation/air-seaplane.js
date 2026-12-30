@@ -29,9 +29,9 @@ const CARD={
  length:7.0,span:10.73,height:3.2,
  // The cambered wing is set at 4 degrees: it lifts at a level body, as in cruise.
  wing:{area:16.58,height:1.25,x:.05,cd0:.012,induced:.061,incidence:4*D,
-  curve:{slope:4.9,stall:15*D,clMax:1.4},
+  curve:{slope:4.9,stall:16.5*D,clMax:1.4},
   // Flap notches 0, 25 and 50 degrees as 0, .5 and 1.
-  flap:{lift:.7,alpha:5*D,drag:.06,stall:2*D},notches:[0,.5,1],
+  flap:{lift:.7,alpha:10*D,drag:.06,stall:2*D},notches:[0,.5,1],
   aileron:{span:.28,y:4.55,lift:.55,alpha:9*D}},
  tail:{at:[-4.35,0,.55],area:2.75,slope:3.9,cd0:.012,incidence:-1.5*D,elevator:{lift:.75,alpha:14*D}},
  fin:{at:[-4.5,0,1.05],area:1.45,slope:3.2,cd0:.012,rudder:{lift:.7,alpha:16*D}},

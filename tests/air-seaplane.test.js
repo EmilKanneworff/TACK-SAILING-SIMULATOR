@@ -1,0 +1,135 @@
+'use strict';
+// The seaplane on her floats and in the air: taxi, the hump and the step,
+// take-off, climb, top speed, the stall, landings soft and hard, weathervaning,
+// porpoising, and no broken numbers in rough water.
+const test = require('node:test'), assert = require('node:assert/strict');
+const scope = {}; require('../assets/simulation/air.js')(scope); require('../assets/simulation/air-seaplane.js')(scope);
+const A = scope.TackAir, P = scope.TackSeaplane, D = A.D, dt = 1 / 60;
+
+const calm = (o = {}) => A.world(o);
+function run(s, w, seconds, input, env = {}) {
+  for (let i = 0; i < seconds * 60; i++) {
+    const h = P.hud(s, w);
+    P.step(s, typeof input === 'function' ? input(h, s, i / 60) : input, w, dt, env);
+    if (s.crashed) break;
+  }
+  return P.hud(s, w);
+}
+function started(w, o = {}) {
+  const s = P.create(w, o);
+  run(s, w, 3, (h, _, t) => ({ engine: t === 0 ? 'start' : null, throttle: 0 }));
+  return s;
+}
+// In the air at a height and speed, level, as if she had taken off.
+function flying(w, z, v, o = {}) {
+  const s = P.create(w, { z, ...o });
+  s.vx = v * Math.cos(o.theta || 0); s.vy = v * Math.sin(o.theta || 0);
+  s.engineOn = true; s.engineStart = 1; s.rpm = 2400; s.flown = true; s.onWater = false; s.easyHold = 0;
+  return s;
+}
+// A pilot who holds a climb rate with the stick.
+const holdClimb = (want, throttle, k = .25) => h => ({ throttle, pitch: clamp(-(want - h.climb) * k, -1, 1) });
+const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
+
+test('she floats level on her floats and stays put', () => {
+  const w = calm(), s = P.create(w, {});
+  run(s, w, 6, {});
+  const a = A.angles(s.q), draft = -(s.z + P.CARD.floats.keel);
+  assert.ok(draft > .12 && draft < .4, `draft ${draft.toFixed(2)} m`);
+  assert.ok(Math.abs(a.roll) < 1 * D && Math.abs(a.pitch) < 6 * D, `pitch ${(a.pitch / D).toFixed(1)} roll ${(a.roll / D).toFixed(1)}`);
+  assert.ok(Math.hypot(s.vx, s.vy) < .05 && !s.crashed);
+});
+
+test('at idle she taxis slowly, below the handbook\'s 6-7 knots', () => {
+  const w = calm(), s = started(w);
+  const h = run(s, w, 40, { throttle: 0 });
+  assert.ok(h.speed > .8 && h.speed < 3.6, `idle taxi ${h.speed.toFixed(2)} m/s`);
+  assert.equal(h.phase, 'tomgang');
+});
+
+test('full power: she plows, gets over the hump onto the step and lifts off', () => {
+  const w = calm(), s = started(w); s.notch = 1;
+  const seen = new Set(); let lift = null, x0 = s.x, maxPitchPlow = 0;
+  run(s, w, 40, (h, _, t) => {
+    seen.add(h.phase);
+    if (h.phase === 'pløjer') maxPitchPlow = Math.max(maxPitchPlow, h.pitch);
+    if (!lift && h.height > 1) lift = { t, d: s.x - x0, v: h.airspeed };
+    return { throttle: 1, pitch: h.airspeed > 21 && h.height < .5 ? -.6 : 0 };
+  });
+  for (const p of ['pløjer', 'på trinet', 'i luften']) assert.ok(seen.has(p), `went through ${p}: ${[...seen]}`);
+  assert.ok(maxPitchPlow > 3.5 * D, `nose up while plowing ${(maxPitchPlow / D).toFixed(1)}°`);
+  assert.ok(lift && lift.t > 7 && lift.t < 25, `lift-off after ${lift?.t?.toFixed(1)} s`);
+  assert.ok(lift.d > 120 && lift.d < 420, `take-off run ${lift.d.toFixed(0)} m (handbook-type figure 237-358 m)`);
+  assert.ok(lift.v > 20 && lift.v < 28, `lift-off at ${lift.v.toFixed(1)} m/s`);
+  assert.ok(!s.crashed, s.crashed);
+});
+
+test('she climbs about as a real one on floats does, and has her top speed', () => {
+  const w = calm(), s = flying(w, 300, 31);
+  const h = run(s, w, 40, h => ({ throttle: 1, pitch: clamp((h.airspeed - 31) * -.06, -1, 1) }));
+  assert.ok(h.climb > 3.2 && h.climb < 5.6, `climb ${h.climb.toFixed(2)} m/s at ${h.airspeed.toFixed(1)} m/s (4.2-4.7)`);
+  const f = flying(w, 300, 45);
+  const g = run(f, w, 90, holdClimb(0, 1));
+  assert.ok(g.airspeed > 44 && g.airspeed < 55, `top speed ${g.airspeed.toFixed(1)} m/s (about 51)`);
+  assert.ok(Math.abs(g.climb) < .5, `level ${g.climb.toFixed(2)}`);
+});
+
+test('she stalls when slowed too far, lower with flaps', () => {
+  const stallAt = notch => {
+    const w = calm(), s = flying(w, 400, 30); s.notch = notch;
+    let at = null;
+    run(s, w, 60, (h, _, t) => { if (h.stall && at == null) at = h.airspeed; return { throttle: 0, pitch: -Math.min(1, .2 + t / 15) }; }, { difficulty: 'hard' });
+    return at;
+  };
+  const clean = stallAt(0), full = stallAt(2);
+  assert.ok(clean > 19 && clean < 27, `clean stall at ${clean?.toFixed(1)} m/s (23.7)`);
+  assert.ok(full > 15 && full < clean - 1.5, `flaps 50° stall at ${full?.toFixed(1)} m/s (19)`);
+});
+
+test('a gentle landing on the water: soft, and she comes to rest', () => {
+  const w = calm(), s = flying(w, 15, 25); s.notch = 2; s.flaps = 1;
+  const h = run(s, w, 70, h => h.height > 1.2 ? { throttle: .2, pitch: clamp(-(-.7 - h.climb) * .3, -1, 1) }
+    : { throttle: 0, pitch: clamp(-(-.4 - h.climb) * .4, -1, 1) });
+  assert.ok(!s.crashed, s.crashed);
+  assert.ok(['blød', 'fast'].includes(s.landing), `landing ${s.landing}`);
+  assert.ok(h.speed < 4, `slowed to ${h.speed.toFixed(1)} m/s`);
+});
+
+test('flown into the water hard she is wrecked', () => {
+  const w = calm(), s = flying(w, 12, 35);
+  run(s, w, 20, { throttle: 0, pitch: .6 }, { difficulty: 'hard' });
+  assert.ok(s.crashed, `landing ${s.landing}`);
+});
+
+test('drifting at idle she turns her nose into the wind', () => {
+  const w = calm({ wind: () => [0, -8] }), s = started(w, { theta: 0 });
+  run(s, w, 60, { throttle: 0 });
+  const t = A.angles(s.q).theta;
+  assert.ok(Math.abs(A.clamp(t, -4, 4) - Math.PI / 2) < 35 * D, `heading ${(t / D).toFixed(0)}° (wind from 90°)`);
+});
+
+test('on the step with the nose held too low she porpoises', () => {
+  const w = calm(), s = started(w);
+  let worst = 0;
+  run(s, w, 40, h => { worst = Math.max(worst, s.porpoise); return { throttle: 1, pitch: h.phase === 'på trinet' ? .7 : 0 }; }, { difficulty: 'hard' });
+  assert.ok(worst > .25 || /næsen|kolbøtte|kæntret/.test(s.crashed || ''), `porpoise ${worst.toFixed(2)} ${s.crashed || ''}`);
+});
+
+test('the keys: F steps the flaps, G lifts the water rudders', () => {
+  const w = calm(), s = P.create(w, {});
+  assert.equal(P.tap('KeyF', s), 'Flaps 25°'); assert.equal(P.tap('KeyF', s), 'Flaps 50°'); assert.equal(P.tap('KeyF', s), 'Flaps op');
+  assert.equal(P.tap('KeyG', s), 'Vandror oppe'); assert.equal(P.tap('KeyX', s), null);
+});
+
+test('rough water and wild controls never break the numbers', () => {
+  const sea = (x, y, t) => ({ height: .45 * Math.sin(x * .35 - t * 1.8) + .2 * Math.sin(y * .5 + t), slopeX: .16 * Math.cos(x * .35 - t * 1.8), slopeY: .1 * Math.cos(y * .5 + t), vx: 0, vy: 0, vz: 0 });
+  const w = calm({ water: (x, y, t) => sea(x, y, t).height, wind: () => [6, 3] }); w.sea = sea;
+  for (const mode of ['easy', 'hard']) {
+    const s = started(w); let seed = 7;
+    const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647 * 2 - 1;
+    run(s, w, 60, () => ({ throttle: (rnd() + 1) / 2, pitch: rnd(), roll: rnd(), yaw: rnd() }), { difficulty: mode, waveHeight: .9 });
+    for (const v of [s.x, s.y, s.z, s.vx, s.vy, s.vz, ...s.q, ...s.w]) assert.ok(Number.isFinite(v), `${mode}: ${v}`);
+    const h = P.hud(s, w);
+    for (const k of ['speed', 'height', 'climb', 'pitch', 'roll', 'rpm']) assert.ok(Number.isFinite(h[k]), `${mode} hud ${k}`);
+  }
+});
