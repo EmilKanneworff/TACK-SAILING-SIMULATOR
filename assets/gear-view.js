@@ -494,7 +494,7 @@
     updateEngine(s,env,step,gear){
       const e=gear.engine||{},running=(e.rpm||0)>50;
       global.TackExhaust.tick(this.scene,s);
-      global.TackShake.aux(this.scene,s.gear?.engine?.key);
+      global.TackShake.aux(this.scene,s);
       if(!this.wash){
         if(!running)return;
         this.wash=new (washClass())(this.scene);this.motor={shaft:0,running:false};
@@ -600,7 +600,7 @@
     if(!(s.gear.engine?.rpm>50))return null;
     const e=G.read(s,env).engine;
     if(!(e?.rpm>50))return null;
-    const shaft=shaftOf(e);voice.time=s.time;Object.assign(voice.motor,{shaft,throttle:e.order||0,thrust:e.thrust||0,bow:e.bow||0,bowWet:e.bow?clamp(Math.abs(e.bowForce)/(.4*Math.abs(e.bow)*(G.ENGINE[s.boatId]?.bow?.thrust||Infinity)),0,1):1});
+    const shaft=shaftOf(e);voice.time=s.time;Object.assign(voice.motor,{kick:s.gear.engine.kick??null,shaft,throttle:e.order||0,thrust:e.thrust||0,bow:e.bow||0,bowWet:e.bow?clamp(Math.abs(e.bowForce)/(.4*Math.abs(e.bow)*(G.ENGINE[s.boatId]?.bow?.thrust||Infinity)),0,1):1});
     Object.assign(own,{shown:e.shown,under:e.under,exhaust:e.exhaust,load:clamp(.12+.6*Math.abs(e.thrust||0)/3200+.7*Math.max(0,Math.abs(e.order)-Math.abs(shaft)),0,1)});
     return voice;
   }
