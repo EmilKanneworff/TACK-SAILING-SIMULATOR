@@ -18,6 +18,7 @@ hvis det er småt og sikkert. Større ombygning kræver ejerens ja.
 | Sprøjt, udstødning | `crest-spray.js`, `fast-water.js`, `exhaust-spray.js` |
 | Styring | `held-helm.js`, `simulation/physics.js`, `simulation/powerboat.js` (`rudderGrip`, `lockOf`) |
 | Lyd | `sea-audio.js`, `hull-audio.js`, `sail-audio.js`, `outboard-audio.js`, `engine-voice.js` |
+| Kapsejladsregler (vigepligt, zone, start, straf) | `race-rules.js`, beskrevet i `docs/KAPSEJLADSREGLER.md` |
 | Former til både | `craft-kit.js` (bløde kasser, loft, bøjede rør, `sweep`: bjælke der bliver smallere langs en kurve) |
 | Kollision | `simulation/contact.js` (`hullWall`, `tunnel`), `collisions.js` |
 | Bådens udstyr og kort | `simulation/boat-cards.js`, `simulation/gear.js` |
@@ -31,6 +32,8 @@ Vil en båd noget særligt med vandet, bruges felter som `wakeBallast`, `sternTr
 Figurer, alle både kan bruge, ligger i `craft-kit.js`: `soft`, `plank`, `cap`, `frame`, `loft`, `pipe`, `dRing`, `valve`
 og `pad` (rund hynde eller sokkel med kantsnor, billigere end `soft`). Billigere trekanter: `soft({seg:3})`,
 `pipe({steps,caps:false})`, flade småting som `kit.box`, og færre ringe på pontoner, hvor de løber lige (`thin` i `rib-model.js`).
+Sidst i `craft-kit.js` ligger også `deckHatch` (dæksluge; `hatch` er skiffens runde inspektionslem), `winch` og `raceCrew(scene,person,{seated})`: hjelm, redningsvest,
+handsker og støvler til kapsejlere, ca. 2.300 trekanter pr. mand mod 5.400. Kald den lige efter `scene.buildSailor()`.
 
 ## Sådan tilføjer du en båd
 
@@ -40,6 +43,10 @@ Læs forælderens PR (`gh pr view N --json files`) og gå listen igennem.
 **Hendes egne filer**
 1. `assets/simulation/<båd>.js`: kun hvis fysikken er ny.
 2. `assets/<båd>-model.js`: saml faste dele i få meshes (loft ca. 45.000 trekanter og 36 tegnekald).
+   Tegnekald spares med `TackCraftKit.join` (flader med samme materiale) og masteled med fast andel i radius (tegnes i ét kald).
+   Færdige småting: `cleat`, `hatch`, `block`.
+   Spil, pullert-øje og redningskrans: `TackRigParts` (øverst i `folkboat-model.js`); glat skrogskind og hornklampe: `TackBoatParts`
+   (øverst i `minijet-model.js`). Begge hører til i `craft-kit.js`. Nye småting lægges i bådens samlede `kit`/`metal`, så koster de ingen tegnekald.
 3. `assets/<båd>-helm.js`: kun motorbåde med egen førerplads.
 4. `assets/model-<båd>.webp`: billede til bådvalget, optaget fra spillet.
 5. `tests/<båd>.test.js`.

@@ -3992,7 +3992,7 @@ class SailingScene {
     });
   }
   makeWingElement(flap){
-    const T=this.T,rows=48,cols=flap?9:18,vertices=[],uv=[],indices=[],count=(rows+1)*(cols+1),hinge=1-(this.model.wingFlapFraction??.28),lo=flap?hinge+.004:0,hi=flap?1:hinge-.004;
+    const T=this.T,rows=32,cols=flap?8:14,vertices=[],uv=[],indices=[],count=(rows+1)*(cols+1),hinge=1-(this.model.wingFlapFraction??.28),lo=flap?hinge+.004:0,hi=flap?1:hinge-.004;
     for(let side=0;side<2;side++)for(let j=0;j<=rows;j++)for(let i=0;i<=cols;i++){vertices.push(0,0,0);uv.push(lo+(hi-lo)*i/cols,j/rows);if(j<rows&&i<cols){const a=side*count+j*(cols+1)+i,b=a+cols+1;if(side)indices.push(a,b,a+1,a+1,b,b+1);else indices.push(a,a+1,b,a+1,b+1,b);}}
     for(const j of [0,rows])for(let i=0;i<cols;i++){const a=j*(cols+1)+i,b=a+count;indices.push(a,b,a+1,a+1,b,b+1);}for(const i of [0,cols])for(let j=0;j<rows;j++){const a=j*(cols+1)+i,b=a+cols+1;indices.push(a,a+count,b,b,a+count,b+count);}
     const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(vertices,3));g.setAttribute('uv',new T.Float32BufferAttribute(uv,2));g.setIndex(indices);g.userData.wing={rows,cols,lo,hi};const paint=this.mat('#e5e9e2',{map:this.catWingTexture(),roughness:.46,metalness:.025,side:T.DoubleSide});paint.onBeforeCompile=this.readableMarks(paint);const mesh=this.mesh(g,paint,this.hull);mesh.frustumCulled=false;mesh.castShadow=mesh.receiveShadow=true;return mesh;
@@ -4878,7 +4878,7 @@ class SailingScene {
     position.needsUpdate=true;global.SailingGraphics.smoothNormals(mesh.geometry);
   }
   foilWingGeometry(span,chord,flap=false,spanPart=0){
-    const T=this.T,vertices=[],indices=[],ns=spanPart?12:24,nc=flap?5:12,layer=(ns+1)*(nc+1);
+    const T=this.T,vertices=[],indices=[],ns=spanPart?8:16,nc=flap?4:8,layer=(ns+1)*(nc+1);
     for(const side of [-1,1])for(let j=0;j<=ns;j++)for(let i=0;i<=nc;i++){
       const z=spanPart<0?(j/ns-1)*span*.5:spanPart>0?j/ns*span*.5:(j/ns-.5)*span,t=Math.abs(z)/(span*.5),c=chord*(1-.34*t*t),sweep=-.15*chord*t*t,u=i/nc,hinge=-.19*chord,leading=sweep+c*.5,trailing=sweep-c*.5;
       const x=flap?(trailing-hinge)*u:leading+(hinge-leading)*u,thick=side*chord*.055*(1-.45*t*t)*Math.sin(Math.PI*u),anhedral=global.FoilingPhysics.foilWingDrop(span,t);
@@ -4935,7 +4935,7 @@ class SailingScene {
   posePerson(person,body){
     if(person.build)body=global.TackCharacterView.fit(person,body);
     const v=point=>this.V(point.x,point.y,point.z);
-    const geometry=global.SailingGraphics.crewGeometry(this.T),detailed=this.crewDetail!==false&&!this.model.plainCrew;
+    const geometry=person.shapes||global.SailingGraphics.crewGeometry(this.T),detailed=this.crewDetail!==false&&!this.model.plainCrew;
     const hip=v(body.pelvis),chest=v(body.chest),head=v(body.head),up=head.clone().sub(chest).normalize();
     // The imported mesh includes the upper neck. Seat it closer to the vest collar.
     head.addScaledVector(up,-.065);
@@ -7319,6 +7319,13 @@ function reset(which=mode,preparedCourse){
   state=Sim.createBoat(env.boatId,initial,env);
   if(quay)state.motor=Object.assign(globalThis.SailingFerry.create(),{moored:quay.id,moorOrder:true,ramp:1,rampOrder:1});
   if(ordinaryFree)launch?.begin(state,env.difficulty);
+  // Her start sheet is the one on her card. Without one, a keelboat (ballast, no
+  // engine) starts 45 % home, so the first tack comes through, and the rest as before.
+  const rig=P.configFor(state),startSheet=SailingBoatCards.CARDS[state.boatId]?.startSheet??(rig.ballastMass&&!rig.propulsion?.45:null);
+  if(mode==='free'&&!waveTrial&&!windTrial&&!state.tow&&startSheet!=null){
+    state.sheet=P.sheetFromTrim(startSheet,state);
+    state.boom=Math.sign(state.boom)*Math.min(Math.abs(state.boom),P.boomLimit(state.sheet,state));
+  }
   bridge?.reset(state);heldHelm.centre();look.reset();
   sheetTarget=state.sheet;previous=snapshot(state);acc=0;track=[];lastTrack=-1;
   if(world){world.lastTime=-1;world.cameraReady=false;}
