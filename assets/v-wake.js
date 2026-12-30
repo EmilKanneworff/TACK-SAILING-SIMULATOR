@@ -7,6 +7,8 @@
 // direction 35.26 degrees off the track. The arms follow where the boat has
 // been. Physics does not read this; the hulls' water does that.
 const limit=(x,a=0,b=1)=>Math.max(a,Math.min(b,x)),smooth=(a,b,x)=>{const t=limit((x-a)/(b-a));return t*t*(3-2*t);},mix=(a,b,t)=>a+(b-a)*t;
+// A very broad hull, a car ferry's, ploughs up a far heavier arm.
+const broad=beam=>mix(1,1.8,smooth(5,11,beam));
 const G=9.81,HULLS=6,POINTS=6,KELVIN=Math.tan(Math.asin(1/3));
 // Shares of the wake's length at which her track is read, closest together near her.
 const AT=[0,.07,.18,.36,.62,1];
@@ -49,7 +51,7 @@ class VWake{
     // A dinghy the size of a Laser is small in the picture, so her arms are
     // drawn a little steeper and wider to read as well as a motor boat's.
     const dinghy=smooth(2.2,3.6,waterline)*(1-smooth(4.5,7,waterline));
-    const strength=steepness(speed,waterline,now.planing||0,wet,fx.heaviness??0)*mix(.95,1.05,smooth(2,7,waterline))*(1+.22*dinghy)*(m.carFerry?1.8:1);
+    const strength=steepness(speed,waterline,now.planing||0,wet,fx.heaviness??0)*mix(.95,1.05,smooth(2,7,waterline))*(1+.22*dinghy)*broad(beam);
     if(strength<.012)return false;
     const reach=limit(5.5*length+7*speed,12,150),stem=m.hullSections?.at(-1)?.[0]??length*.46;
     let back=0,x=0,z=0,left=Infinity,right=-Infinity,low=Infinity,high=-Infinity;
@@ -79,13 +81,14 @@ class VWake{
     const offset=actor.isCat?Math.max(...m.hullOffsets.map(Math.abs)):0;
     const spread=back*slope+offset+2*wave;
     u.vwBox.value[n].set((left+right)/2,(low+high)/2,Math.hypot(right-left,high-low)/2+spread,straight?0:1);
-    u.vwShape.value[n].set(wave,limit(.11+.035*length,.16,.8)*(m.carFerry?1.8:1)+.05*dinghy,slope,offset+beam*.14);
+    u.vwShape.value[n].set(wave,limit(.11+.035*length,.16,.8)*broad(beam)+.05*dinghy,slope,offset+beam*.14);
     // White along the ridge: a trace at hull speed, a clear line on the plane.
     u.vwMore.value[n].set(length,froude,.07*smooth(.28,.45,froude)+.30*smooth(.5,1.1,froude),back);
     // Behind a motor boat's transom the water is broken: half her beam, how
     // much (nothing at rest) and how far behind her stem the transom stands.
-    const motor=m.kind==='motor'&&!m.sailboard&&!m.carFerry;
-    u.vwStern.value[n].set(beam/2,motor?smooth(.6,3,speed)*smooth(.04,.6,wet):0,stem-(m.hullSections?.[0]?.[0]??-length*.5),0);
+    // Under engine the screw churns it too; under sail only a driven hull does.
+    const churn=m.kind==='motor'?1:.6*smooth(.3,.7,froude);
+    u.vwStern.value[n].set(beam/2,churn*smooth(.6,3,speed)*smooth(.04,.6,wet),stem-(m.hullSections?.[0]?.[0]??-length*.5),0);
     return true;
   }
 }
@@ -146,17 +149,11 @@ const shader=`
       if(n>-4.6*w){ridge=exp(-one*one);hollow=exp(-two*two);}
       // Drawn closer than the waves themselves, so several show on a short arm.
       float k=10.5/wave,phase=k*(back*.8165-out_*.5774),sn=sin(phase),cs=cos(phase);
-      // Near a motor boat the arm is lower and torn up along its length.
-      float torn=0.;
-      if(close>0.&&n>-4.6*w&&pixel<.45){
-        // Bent sines, not one more read of the ripple picture.
-        vec2 bits=sin(p.yx*vec2(6.3,7.9)+2.2*sin(p*vec2(2.9,3.7)+time*vec2(2.1,-2.6)));
-        torn=close*clamp(bits.x+bits.y,-1.,1.);
-        sum+=bits*.09*close*smoothstep(0.,.1,S)*max(ridge,hollow);
-      }
+      // Near a motor boat the arm is lower. It is not torn up: lumps of noise on
+      // the ridge mirrored the sky as a row of grey ovals.
       S*=1.-.25*close;
       // The ridge is made up of the slanting crests that run off it.
-      float beads=.86+.24*cs,across=S*1.17*(-2.*one*ridge*beads+1.3*two*hollow)*(1.+.7*torn);
+      float across=S*1.17*(-2.*one*ridge+1.3*two*hollow);
       float fine=1.-smoothstep(.1,.23,pixel/wave);
       float inside=0.,feather=0.,athwart=0.;
       if(n<.3*w){
@@ -166,23 +163,19 @@ const shader=`
         feather=-1.05*S*sn*inside;
         // Athwart crests between the arms, seen only below hull speed.
         // A ship of thirty metres and more leaves a high wave astern of her too.
-        float deep=more.x>30.?.15*wave:wave;
-        if(more.y<.65&&n<-deep)athwart=(more.x>30.?.7:.2)*S*sin(4.1888/wave*back)*smoothstep(deep,2.*deep,-n)*exp(min(0.,n+deep)/(2.*wave))*(1.-smoothstep(.45,.65,more.y))*fine;
+        float ship=smoothstep(18.,35.,more.x),deep=wave*(1.-.85*ship);
+        if(more.y<.65&&n<-deep)athwart=(.2+.5*ship)*S*sin(4.1888/wave*back)*smoothstep(deep,2.*deep,-n)*exp(min(0.,n+deep)/(2.*wave))*(1.-smoothstep(.45,.65,more.y))*fine;
       }
-      if(more.x>30.)shade.x+=1.6*athwart;
+      shade.x+=1.6*smoothstep(18.,35.,more.x)*athwart;
       float dBack=-sine*across+feather*.8165-athwart,dSide=cosine*across-feather*.5774;
       sum+=astern*dBack+aside*dSide;
       // Nor is it painted light and even there.
-      float strong=clamp(S/.2,0.,1.)*(1.-.65*close)*(1.+.8*torn);
-      shade.x+=strong*(ridge*beads-.7*hollow+.35*inside*cs);
-      // The crests slant off the arm, light on top and dark between. White lies
-      // along the ridge and runs out on each crest. It is smooth: a torn foam
-      // picture laid over it showed its own repeats as a lattice.
-      float band=smoothstep(-2.4*w,-.5*w,n)*(1.-smoothstep(.3*w,1.5*w,n)),crest=mix(.3,smoothstep(.1,1.,cs),fine);
-      // On a motor boat they are not painted as a row of even, grey beads.
-      float beaded=stern.y>0.?.3+.3*clamp(torn,0.,1.):1.;
-      shade.x+=strong*.55*band*cs*fine*beaded;
-      shade.y=max(shade.y,beaded*more.z*strong*(.34*smoothstep(.3,.95,ridge)*(.7+.3*cs*fine)+.5*band*crest)*exp(-back/(4.*more.x)));
+      float strong=clamp(S/.2,0.,1.)*(1.-.65*close);
+      shade.x+=strong*(ridge-.7*hollow+.2*inside*cs);
+      // The arm is read as height, lit and shaded. White only along the ridge:
+      // painted crests read as a row of grey blobs.
+      float white=.34*smoothstep(.3,.95,ridge)*(1.-.7*close);
+      shade.y=max(shade.y,more.z*strong*white*exp(-back/(4.*more.x)));
     }
     // One read of the ripple picture for all hulls, outside the loop.
     if(broken>.001)sum+=wavelets2(p*2.7+vec2(time*1.3,-time*.9),-.2).xy*.26*broken;

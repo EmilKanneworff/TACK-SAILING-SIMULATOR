@@ -186,16 +186,17 @@
       const at=m.length*(.08-.45*Math.random()),out=1+1.7*Math.random();
       const from={x:at,y:.10,z:side*(half+.02)},way={port:-side*out,up:.5+1.5*Math.random(),aft:.4,carry:.45};
       f.stream('fly'+side,fly*(20+150*beat*beat),from,{...way,spread:1.5,life:.6,size:.024,grow:.02,alpha:.8,spray:true});
-      // Most of it tears into round drops of every size, which fall back.
-      for(const [part,size] of [['drop',.022],['bead',.045]])
-        f.stream(part+side,fly*(45+230*beat*beat)*(part==='drop'?1:.45),from,{...way,spread:2.2,life:.7,size,grow:.01,alpha:.95});
+      // Most of it tears into small drops, drawn out the way they fly.
+      for(const [part,size] of [['drop',.012],['bead',.022]])
+        f.stream(part+side,fly*(45+230*beat*beat)*(part==='drop'?1:.45),from,{...way,spread:2.2,life:.7,size,grow:.01,alpha:.95,spray:true});
     }
   }
   function outboard(scene,s,dt,env,engines,leg){
     tick(scene,s);
     if(!(dt>0))return;
     let f=null;
-    if(scene.model.id==='gummi'&&engines.some((e,i)=>Math.abs(s.motor?.engines?.[i]?.rpm||0)>200))torn(f=frame(scene,s,dt,env),scene,s);
+    // A narrow hull throws it off her sides.
+    if(scene.model.beam<2&&engines.some((e,i)=>Math.abs(s.motor?.engines?.[i]?.rpm||0)>200))torn(f=frame(scene,s,dt,env),scene,s);
     for(const [i,e] of engines.entries()){
       const rpm=Math.abs(s.motor?.engines?.[i]?.rpm||0);if(rpm<=200)continue;
       f||=frame(scene,s,dt,env);
