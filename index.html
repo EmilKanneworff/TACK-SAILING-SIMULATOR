@@ -5757,7 +5757,22 @@ class SailingScene {
     const eye=this.camera.position,reach=this.model.length*.3;
     // A motor boat runs on through the spray her bow threw: it stays beside and
     // behind her and never hangs as a cloud over her own deck (owner, 30 Dec).
-    const B=global.SailingBoats,beside=this.model.kind==='motor'&&B?.halfBeamAt,ahead=Math.cos(s.theta),across=Math.sin(s.theta);
+    // Nor does it show through the two nearest boats of one hull. Each hull
+    // is measured only for drops within half her length and a little more.
+    const B=global.SailingBoats,hulls=[];
+    const hull=(x,y,theta,model)=>hulls.push({x,y,model,ahead:Math.cos(theta),across:Math.sin(theta),reach:(model.length*.6+3)**2});
+    if(B?.halfBeamAt){
+      if(this.model.kind==='motor')hull(s.x,s.y,s.theta,this.model);
+      const near=[];
+      for(const a of sea.actors?.values()??[]){
+        const m=a.actor?.model;
+        if(a.local||!m||m.hullOffsets||!(Math.abs(time-a.time)<.5))continue;
+        const far=Math.hypot(a.x-s.x,a.y-s.y);
+        if(far<m.length+this.model.length+30)near.push([far,a,m]);
+      }
+      near.sort((a,b)=>a[0]-b[0]);
+      for(const [,a,m] of near.slice(0,2))hull(a.x,a.y,a.state.theta,m);
+    }
     for(let i=0,all=this.spray.length;i<all;i++){
       const p=this.spray[i],age=time-p.t,halfSquare=.5*age*age;
       const life=p.life||lifetime;
@@ -5790,10 +5805,12 @@ class SailingScene {
       pp[visible*3]=x;pp[visible*3+1]=z;pp[visible*3+2]=-y;
       if(Math.abs(x-eye.x)<reach&&Math.abs(y+eye.z)<reach&&Math.abs(z-eye.y)<reach)near++;
       const left=Math.max(0,1-age/life),size=(p.size+age*p.grow)*bead;let clear=1;
-      if(beside){
+      for(const q of hulls){
+        const dx=x-q.x,dy=y-q.y;
+        if(dx*dx+dy*dy>q.reach)continue;
         // How far out from her side the drop is, against how big it has grown.
-        const dx=x-s.x,dy=y-s.y,along=dx*ahead+dy*across,half=B.halfBeamAt(this.model,along);
-        if(half>0)clear=this.T.MathUtils.smoothstep(Math.abs(dy*ahead-dx*across)-half,0,.5*size+.25);
+        const half=B.halfBeamAt(q.model,dx*q.ahead+dy*q.across);
+        if(half>0)clear=Math.min(clear,this.T.MathUtils.smoothstep(Math.abs(dy*q.ahead-dx*q.across)-half,0,.5*size+.25));
       }
       if(!(clear>.02)){this.sprayPool.push(p);continue;}
       op[visible]=p.alpha*left*Math.sqrt(left)*(1.04-.04*left)*(bead<1?.75:1)*clear;
