@@ -178,7 +178,7 @@
   // The stable 'dinghy' identity is retained for existing multiplayer rooms.
   dinghy:make('dinghy','Racer 32','Let kapsejladsbåd på 9,75 meter med fire sejlere i trapez.',{
    cloth:true,gybeHaul:3800,
-   shortName:'Racer 32',kind:'keelboat',racingYacht:true,courseScale:2.55,
+   shortName:'Racer 32',kind:'keelboat',racingYacht:true,tackTaps:true,courseScale:2.55,
    // One big asymmetric on a retractable sprit. Melges sells two sizes for the
    // Melges 32, 103.4 and 121 m2 (melges.com/melges-32). This is the smaller,
    // all-round one.
@@ -229,6 +229,8 @@
   yacht:make('yacht','Turbåd 43','Nem og stabil turbåd på 13,1 meter.',{
    // She is steered with a wheel, so going astern the rudder follows it.
    wheel:true,
+   // Quick taps of the helm keys put it over for a tack.
+   tackTaps:true,
    // Under engine at harbour speed the wheel goes hard over, to the stops.
    harbourRudderMax:40*D,
    // The immersed spade needs less travel once there is flow over the blade.
