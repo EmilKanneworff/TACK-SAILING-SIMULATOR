@@ -131,19 +131,19 @@
     soft(kit,.08,FLOOR_Y+.11,-.10,.34,.21,.24,RED,{r:.04});soft(kit,.08,FLOOR_Y+.23,-.10,.16,.03,.06,'#a9261f',{r:.015});kit.drum(.22,FLOOR_Y+.23,-.02,.032,.03,BLACK);
     for(const x of [-.02,.18])soft(kit,x,FLOOR_Y+.11,-.10,.035,.222,.252,'#2a2e30',{r:.04,seg:3});
     pipe(kit,[[.20,FLOOR_Y+.17,.0],[.20,FLOOR_Y+.03,.24],[-.6,FLOOR_Y+.03,.20],[-1.2,FLOOR_Y+.06,.10],[-1.40,.30,.05]],.008,BLACK,{round:.12,sides:5,caps:false,steps:3});
-    // Two oars on top of the tubes, blades aft, each held in an oarlock and a
-    // clip. They lie forward of the one at the tiller.
+    // Two oars stowed low along the inside of the tubes, blades aft, under the
+    // thwarts and the legs: people sit on top of the tubes.
     for(const s of [-1,1]){
-      const at=(x,out=0)=>{const r=L.tube.radius(x)+out;return [x,L.tube.y(x)+r*.974,s*(L.tube.z(x)-r*.227)];},y=x=>at(x,.022)[1],z=x=>at(x,.022)[2];
-      metal.rod(at(-.55,.022),at(.92,.022),.016,OAR,8);
-      plank(kit,-.70,y(-.70),z(-.70),.40,.016,.12,BLADE,{p:3,e:.007,sides:18});
-      kit.rod(at(.86,.022),at(1.0,.022),.022,BLACK,10);
-      // The oarlock: a rubber seat glued to the tube, and the fork over the oar.
-      for(const [x,fork] of [[.36,true],[-.40,false]]){
-        plank(kit,x,at(x,.004)[1],at(x)[2],.12,.02,.085,RUBBER,{p:3,e:.008,sides:16});
-        const q=(dz,up)=>[x,y(x)+up,z(x)+dz];
-        pipe(kit,[q(-.03,-.015),q(-.028,.022),q(0,.032),q(.028,.022),q(.03,-.015)],.009,fork?'#16191a':PAD,{round:.02,sides:6,caps:false,steps:1});
-      }
+      const at=x=>{const r=L.tube.radius(x)+.02,d=.12+.035*smooth(.2,.6,x);return [x,L.tube.y(x)-d,s*(L.tube.z(x)-Math.sqrt(r*r-d*d))];};
+      pipe(metal,range(-.55,.92,7).map(at),.016,OAR,{sides:8,caps:false,steps:0});
+      const blade=at(-.70);kit.ball(blade[0],blade[1]+.03,blade[2],.21,.048,.012,BLADE,16);
+      kit.rod(at(.86),at(1.0),.022,BLACK,10);
+      // The straps that hold it.
+      for(const x of [-.40,.45]){const [,y,z]=at(x);soft(kit,x,y+.008,z+s*.006,.035,.05,.046,RUBBER,{r:.014,seg:3});}
+      // The oarlock stands ready on top of the tube, between the places.
+      const x=.40,r=L.tube.radius(x),y=L.tube.y(x)+r*.974,z=s*(L.tube.z(x)-r*.227);
+      plank(kit,x,y+.004,z,.11,.02,.08,RUBBER,{p:3,e:.008,sides:16});
+      pipe(kit,[[x-.026,y+.008,z],[x-.026,y+.04,z],[x,y+.05,z],[x+.026,y+.04,z],[x+.026,y+.008,z]],.009,'#16191a',{round:.02,sides:6,caps:false,steps:1});
     }
   }
   // Bands, handles, rubbing strake and lifeline on the tubes.
