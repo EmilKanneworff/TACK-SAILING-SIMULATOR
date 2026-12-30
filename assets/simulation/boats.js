@@ -373,7 +373,7 @@
   // M/F Lillebjørn, built in Faaborg in 1994 for the route to Bjørnø. Length,
   // beam and draught are published. The rest is estimated; see ferry.js.
   ferry:make('ferry','M/F Lillebjørn','Bjørnøfærgen fra 1994 med motor, bovpropel og agterrampe.',{
-   shortName:'Lillebjørn',kind:'motor',length:12.5,referenceWaterline:11.5,beam:4.23,hullDepth:2.0,deckY:1.15,rocker:.26,chinePower:4.2,
+   shortName:'Lillebjørn',kind:'motor',ignition:'ferry',length:12.5,referenceWaterline:11.5,beam:4.23,hullDepth:2.0,deckY:1.15,rocker:.26,chinePower:4.2,
    // The body in the water. The stem rakes forward .85 m from here to the fender.
    shape:[[-.5,.92],[-.42,.96],[-.25,1],[.04,1],[.16,.95],[.25,.83],[.33,.60],[.39,.33],[.42,.14],[.434,.02]],stemHead:{x:6.4,y:2.0},
    // The rubbing strake is the widest line, and what meets a quay.
@@ -400,7 +400,7 @@
   // thrusters are published. Displacement (450 t), engine size, thruster force
   // and the shape of the hull are estimates; see ferry-azimuth.js.
   faaborg3:make('faaborg3','Faaborg III','Lyøfærgen med bildæk, stor stævnport og to drejelige skruer.',{
-   shortName:'Faaborg III',kind:'motor',carFerry:true,azimuth:true,length:39.9,referenceWaterline:37,beam:11.5,hullDepth:3.31,deckY:1.5,rocker:.45,chinePower:5,
+   shortName:'Faaborg III',kind:'motor',ignition:'ferry',keyRocks:true,carFerry:true,azimuth:true,length:39.9,referenceWaterline:37,beam:11.5,hullDepth:3.31,deckY:1.5,rocker:.45,chinePower:5,
    // The bulb under her bow lengthens the waterline she makes waves with and
     // damps her pitching (the lower hullWaveDrag and higher pitchDamping
     // below), but drags when she creeps, and more so astern.

@@ -151,7 +151,7 @@ function rib(load){
  const H=RIB_HANDLING;
  const full=load==='full',length=9.45,beam=2.70,half=beam/2,stations=[-4.2,-2,0,1,1.8,2.4,3,3.4,3.8,4.1,4.4,4.6,4.72];
  return {
-  shortName:'RIB 600',kind:'motor',vee:true,length,referenceWaterline:7.9,beam,hullDepth:1.08,deckY:.58,rocker:0,chinePower:1,
+  shortName:'RIB 600',kind:'motor',ignition:'outboard',keyRocks:true,vee:true,length,referenceWaterline:7.9,beam,hullDepth:1.08,deckY:.58,rocker:0,chinePower:1,
   shape:stations.map(x=>[x/length,x>4.45?Math.max(.02,Math.sqrt(Math.max(0,.0729-(x-4.45)**2)))/half:Math.min(half,RIB.tube.z(x)+RIB.tube.radius(x))/half]),
   // Two engines of about 270 kg hang on the transom. Full load is three
   // people, their gear and a filled tank.
@@ -201,7 +201,7 @@ function rib(load){
 function jetski(){
  const length=3.66,beam=1.19,half=beam/2;
  return {
-  shortName:'Jetski 320',kind:'motor',vee:true,jet:true,length,referenceWaterline:3.1,beam,hullDepth:.62,deckY:.35,rocker:0,chinePower:1,
+  shortName:'Jetski 320',kind:'motor',ignition:'jet',vee:true,jet:true,length,referenceWaterline:3.1,beam,hullDepth:.62,deckY:.35,rocker:0,chinePower:1,
   shape:[[-1.76,.90],[-1,1],[.2,1],[.7,.90],[1.15,.66],[1.55,.34],[1.83,.05]].map(([x,w])=>[x/length,w]),
   // 367 kg dry, 45 kg of fuel, and one rider. The engine sits under the seat.
   hullMass:246,hullCGX:-.10,hullCGY:.12,equipmentMass:158,equipmentCGX:-.75,rigMass:8,mastX:.45,rigCGY:.75,crewMass:85,
@@ -240,7 +240,7 @@ function jetski(){
 function mahogni(){
  const length=8.45,beam=2.60,half=beam/2,stations=[-4.15,-3.4,-2.6,-.8,.8,2,3,3.8,4.1,4.29];
  return {
-  shortName:'Mahogni V12',kind:'motor',vee:true,shafts:true,length,referenceWaterline:7.1,beam,hullDepth:1.05,deckY:.72,rocker:0,chinePower:1,
+  shortName:'Mahogni V12',kind:'motor',ignition:'v8',vee:true,shafts:true,length,referenceWaterline:7.1,beam,hullDepth:1.05,deckY:.72,rocker:0,chinePower:1,
   shape:stations.map(x=>[x/length,Math.max(.02,MAHOGANY.side.z(x))/half]),
   // Two cast V8 engines of about 390 kg with their gears lie side by side
   // behind the sun bed, over the point she balances on.
@@ -279,7 +279,7 @@ function mahogni(){
 function gummi(){
  const length=3.76,beam=1.70,half=beam/2,stations=[-1.88,-1.8,-1.68,-1.42,0,.6,1.1,1.5,1.75,1.88];
  return {
-  shortName:'Gummibåd 380',kind:'motor',vee:true,tiller:true,length,referenceWaterline:3.1,beam,hullDepth:.58,deckY:.36,rocker:0,chinePower:1,
+  shortName:'Gummibåd 380',kind:'motor',ignition:'outboard',keyRocks:true,vee:true,tiller:true,length,referenceWaterline:3.1,beam,hullDepth:.58,deckY:.36,rocker:0,chinePower:1,
   shape:stations.map(x=>[x/length,Math.max(.02,Math.min(half,GUMMI.tube.z(x)+GUMMI.tube.radius(x)))/half]),
   // 48 kg of boat and 22 kg of aluminium floor, a 45 kg engine with 12 kg of
   // fuel on the transom, and the one at the tiller.
