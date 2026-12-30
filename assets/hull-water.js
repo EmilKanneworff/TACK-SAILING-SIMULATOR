@@ -8,7 +8,7 @@ const MAX_WAVES=34,MAX_WINDOWS=12;
 // Displacement-length ratio, volume over (waterline/10)³, from a light racer to a
 // heavy workboat, and the share of the speed head the dead water behind such a
 // broad, deep transom gives back as it closes in: most of it.
-const STERNS=4,NEAR=4;
+const STERNS=4,NEAR=4,SURFS=2;
 const HEAVY_FROM=4,HEAVY_FULL=12,HEAVY_HEAD=.8;
 // The crest behind a transom that is running dry stands about as high as the
 // transom was deep.
@@ -21,29 +21,13 @@ const SHOVE_STATIONS=[-.44,-.25,.30],SHOVE_FROM=.45,SHOVE_FULL=2.2,SHOVE_HEAD=.8
 const WET_STATIONS=8,WET_SECONDS=5;
 const G=9.81,CUSP_COS=Math.sqrt(2/3),PATH_STEP=.15,PATH_SECONDS=40;
 const SURFACE_COLUMNS=19,SURFACE_ROWS=11,SURFACE_RANGE=12;
-const profiles={
-  laser:{wake:.46,wave:.103,spacing:.32,life:24,response:.12},
-  // A short pram at walking pace: a small, close wake, as a 2.3 m waterline makes.
-  optimist:{wake:.40,wave:.075,spacing:.24,life:16,response:.10},
-  folkboat:{wake:.48,wave:.12,spacing:.47,life:28,response:.17},
-  dinghy:{wake:.46,wave:.11,spacing:.48,life:26,response:.15},
-  yacht:{wake:.62,wave:.155,spacing:.61,life:32,response:.27},
-  ferry:{wake:.72,wave:.17,spacing:.61,life:34,response:.30,beside:.30},
-  rib:{wake:.80,wave:.14,spacing:.52,life:26,response:.20,beside:.65},
-  jetski:{wake:.60,wave:.10,spacing:.34,life:20,response:.12,beside:.65},
-  gummi:{wake:.55,wave:.09,spacing:.32,life:20,response:.12,beside:.6},
-  speedboat:{wake:.72,wave:.13,spacing:.46,life:24,response:.18,beside:.62},
-  minijet:{wake:.66,wave:.12,spacing:.40,life:22,response:.15,beside:.55},
-  mahogni:{wake:.78,wave:.15,spacing:.52,life:28,response:.20,beside:.35},
-  windsurfer:{wake:.34,wave:.055,spacing:.26,life:14,response:.12,beside:.45},
-  skiff:{wake:.50,wave:.085,spacing:.36,life:22,response:.11},
-  '29er':{wake:.45,wave:.075,spacing:.34,life:20,response:.11},
-  ac75:{wake:.46,wave:.15,spacing:.67,life:22,response:.23},
-  ac72:{wake:.42,wave:.12,spacing:.67,life:20,response:.20}
-};
-// A boat's card (simulation/boat-cards.js) may bring her own, under 'wake'.
-Object.assign(profiles,root.SailingBoatCards?.table('wake'));
+// How much water each hull leaves is worked out from her own numbers
+// (simulation/boat-cards.js), once for each.
+const worked=new WeakMap();
+const numbersOf=model=>worked.get(model)??(worked.set(model,root.SailingBoatCards.water(model)),worked.get(model));
 const reflectLayer=7;
+// Further than this between two drawings is a jump, not sailing.
+const CARRY_REACH=8;
 
 function foamTexture(T){
   const size=128,data=new Uint8Array(size*size*4);
@@ -169,6 +153,32 @@ vec4 heldNear(vec4 wave,vec2 p){
   }
   return wave;
 }
+// The big wave a loaded tow boat pulls behind her. At: her transom and way
+// forward. Size: half beam, height at surfing speed, height at towing speed,
+// and the side the surf gate throws it (1 starboard, -1 port, 0 both).
+// Surfing speed: one tall clean face on that side, the other washed out and
+// broken. Towing speed: two sharp crests that run out from both quarters.
+uniform int surfCount;uniform vec4 surfAt[${SURFS}],surfSize[${SURFS}];
+// Across the crest, q metres out from its top: a hollow face that stands almost
+// upright under the lip on the boat's side, and a long back.
+float surfFace(float q){return q<0.?exp(-(sqrt(q*q+.04)-.2)/.62):exp(-q*q/1.21);}
+float surfShape(vec4 at,vec4 size,vec2 p){
+  vec2 rel=p-at.xy;
+  float d=-dot(rel,at.zw),lat=rel.y*at.z-rel.x*at.w,half_=size.x;
+  if(d<0.||d>26.||abs(lat)>half_+4.+.45*d)return 0.;
+  float hole=exp(-(d-1.8)*(d-1.8)/4.8)*exp(-lat*lat/(half_*half_))*smoothstep(0.,.7,d);
+  float h=-(.38*size.y+.3*size.z)*hole;
+  float fade=max(d-3.5,0.),surf=size.y*smoothstep(0.,2.2,d)*exp(-fade*fade/42.);
+  float late=max(d-4.,0.),tow=size.z*smoothstep(0.,2.,d)*exp(-late*late/81.);
+  for(int i=0;i<2;i++){
+    float one=i==0?-1.:1.,across=lat*one,q=across-(.85*half_+.29*d);
+    float share=size.w==0.?.75:one*size.w>0.?1.:.22,crest=share*surf*surfFace(q);
+    if(share<.5)crest*=1.+.8*sin(d*2.3+lat*1.7+sternTime*3.)*sin(lat*3.1-d*1.1+sternTime*5.);
+    float t=across-(.8*half_+.34*d);
+    h+=crest+tow*exp(-t*t/.56);
+  }
+  return h;
+}
 vec4 contactWave(vec2 p){
   vec4 wave=heldNear(packetWave(p)+fieldWave(p),p);
   for(int i=0;i<${STERNS};i++){
@@ -179,6 +189,14 @@ vec4 contactWave(vec2 p){
     float height=wave.x*(1.-here.y)+here.x;
     wave.yz=wave.yz*(1.-here.y)+(vec2(east.x,south.x)-here.x)/.2-wave.x*(vec2(east.y,south.y)-here.y)/.2;
     wave.w+=height-wave.x;wave.x=height;
+  }
+  for(int i=0;i<${SURFS};i++){
+    if(i>=surfCount)break;
+    float here=surfShape(surfAt[i],surfSize[i],p);
+    if(here==0.)continue;
+    wave.y+=(surfShape(surfAt[i],surfSize[i],p+vec2(.2,0.))-here)/.2;
+    wave.z+=(surfShape(surfAt[i],surfSize[i],p+vec2(0.,.2))-here)/.2;
+    wave.x+=here;wave.w+=here;
   }
   return wave;
 }
@@ -271,6 +289,78 @@ function sternShape({at,size,keep},time,x,z){
   return [(line+lumps)*across*w,w];
 }
 
+// The boats that pull a surf wave now, and how high it stands at their way
+// through the water: it builds from 6 to 9 knots, is gone by 15, comes back as
+// the towing wake from 14 to 17 knots and dies away above 21.
+function surfs(water){
+  const list=[];
+  for(const s of water?.main?[water.main,...(water.peers||[])]:[]){
+    if(list.length===SURFS)break;
+    if(!s||s.airborne||s.capsized||list.length&&s===water.main)continue;
+    const m=root.SailPhysics.configFor(s),load=root.SailingBoatCards.surf(m,s);
+    if(!(load?.height>0))continue;
+    const cos=Math.cos(s.theta),sin=Math.sin(s.theta),aft=m.hullSections[0][0];
+    const way=((s.vx||0)-(s.waterX||0))*cos+((s.vy||0)-(s.waterY||0))*sin;
+    const surf=load.height*smooth(2.8,4.6,way)*(1-smooth(6,7.6,way));
+    const tow=.85*load.height*smooth(6.8,8.6,way)*(1-smooth(11,14,way));
+    if(surf+tow<.01)continue;
+    list.push({at:[s.x+aft*cos,-(s.y+aft*sin),cos,-sin],size:[(m.hullBeam??m.beam)/2,surf,tow,load.side]});
+  }
+  return list;
+}
+// What the surf wave looks like at a place, only for the picture of the sea:
+// face (the clean wall of water the daylight shines through), lip (the white,
+// aerated band on top and down the back), zone (the sea's own froth is kept off
+// there) and thin (1 under the lip, 0 at the foot, where the wall is thick).
+const surfLookShader=`
+uniform int surfCount;uniform vec4 surfAt[${SURFS}],surfSize[${SURFS}];
+vec4 surfLook(vec2 p){
+  vec4 look=vec4(0.);
+  for(int i=0;i<${SURFS};i++){
+    if(i>=surfCount)break;
+    vec4 at=surfAt[i],size=surfSize[i];vec2 rel=p-at.xy;
+    float d=-dot(rel,at.zw),lat=rel.y*at.z-rel.x*at.w,half_=size.x;
+    if(d<0.||d>30.||abs(lat)>half_+5.+.45*d)continue;
+    float tall=smoothstep(.25,1.,size.y),towed=smoothstep(.25,.9,size.z),fade=max(d-4.,0.),late=max(d-4.,0.);
+    for(int j=0;j<2;j++){
+      float one=j==0?-1.:1.,across=lat*one,q=across-(.85*half_+.29*d);
+      float share=size.w==0.?.75:one*size.w>0.?1.:.2,clean=step(.5,share);
+      float tear=.5+.5*sin(d*3.1+lat*2.3-time*6.)*sin(lat*4.7-d*1.9+time*4.3);
+      float wall=clean*tall*smoothstep(0.,1.4,d)*exp(-fade*fade/70.);
+      float face=wall*smoothstep(-2.2,-1.2,q)*(1.-smoothstep(.8,1.7,q));
+      // From just behind the edge of the lip, wider the further aft.
+      float back=.55+.07*d;
+      float lip=tall*(clean+.3*(1.-clean)*tear)*smoothstep(.6,2.,d)*exp(-fade*fade/130.)
+        *smoothstep(-.16-.008*d,.06,q+.07*(tear-.5))*(1.-smoothstep(back,back+.55,q+.3*(tear-.5)));
+      float t=across-(.8*half_+.34*d);
+      lip=max(lip,.7*towed*smoothstep(.5,2.,d)*exp(-late*late/81.)*exp(-t*t/.18)*(.6+.4*tear));
+      float zone=wall*smoothstep(-2.6,-1.6,q)*(1.-smoothstep(2.,2.8,q));
+      if(face>look.x)look.w=exp(-max(-q,0.)/.75);
+      look.xyz=max(look.xyz,vec3(face,lip,zone));
+    }
+  }
+  return look;
+}
+`;
+// The shader's surfShape, for what reads the drawn height in the program.
+const surfFace=q=>q<0?Math.exp(-(Math.sqrt(q*q+.04)-.2)/.62):Math.exp(-q*q/1.21);
+function surfShape({at,size},time,x,z){
+  const [half,high,towed,side]=size,dx=x-at[0],dz=z-at[1];
+  const d=-(dx*at[2]+dz*at[3]),lat=dz*at[2]-dx*at[3];
+  if(d<0||d>26||Math.abs(lat)>half+4+.45*d)return 0;
+  const hole=Math.exp(-((d-1.8)**2)/4.8)*Math.exp(-lat*lat/(half*half))*smooth(0,.7,d);
+  let h=-(.38*high+.3*towed)*hole;
+  const surf=high*smooth(0,2.2,d)*Math.exp(-(Math.max(d-3.5,0)**2)/42),tow=towed*smooth(0,2,d)*Math.exp(-(Math.max(d-4,0)**2)/81);
+  for(const one of [-1,1]){
+    const across=lat*one,q=across-(.85*half+.29*d),share=side===0?.75:one*side>0?1:.22;
+    let crest=share*surf*surfFace(q);
+    if(share<.5)crest*=1+.8*Math.sin(d*2.3+lat*1.7+time*3)*Math.sin(lat*3.1-d*1.1+time*5);
+    const t=across-(.8*half+.34*d);
+    h+=crest+tow*Math.exp(-t*t/.56);
+  }
+  return h;
+}
+
 // A small inflatable is too narrow for the shared water grid, so the water
 // round her is laid as short stretches of wave. Positions are metres: x forward,
 // z to the side.
@@ -300,6 +390,7 @@ class HullWater {
     this.mirrorClip=[new T.Plane(new T.Vector3(0,1,0),.025)];
     this.clear=new T.Color();this.look=new T.Vector3();
     this.actors=new Map();this.lastReflection=-Infinity;
+    this.drawnMatrix=new T.Matrix4();this.shift=new T.Matrix4();
     const layers=new URLSearchParams(root.location.search).get('vandlag');
     this.layers=new Set(layers?.split(',')||[]);
     this.uniforms={
@@ -312,9 +403,10 @@ class HullWater {
     this.uniforms.hullField={value:field};this.uniforms.hullFieldBox={value:new T.Vector4()};
     this.uniforms.sternChurn={value:new T.Vector4()};this.uniforms.sternChurnSize={value:new T.Vector3()};
     this.fieldStep=-1;
-    this.sterns=[];this.near=[];
+    this.sterns=[];this.near=[];this.surfs=[];
     Object.assign(this.uniforms,{hullNearCount:{value:0},hullNearAt:{value:vectors(NEAR)},hullNearPlan:{value:vectors(NEAR)},hullNearCap:{value:Array.from({length:NEAR},()=>new T.Vector2())}});
     Object.assign(this.uniforms,{sternCount:{value:0},sternTime:{value:0},sternAt:{value:vectors(STERNS)},sternSize:{value:vectors(STERNS)},sternKeep:{value:new Array(STERNS).fill(0)}});
+    Object.assign(this.uniforms,{surfCount:{value:0},surfAt:{value:vectors(SURFS)},surfSize:{value:vectors(SURFS)}});
     // The harbours' moored boats ride the same water.
     root.SailingHullWater.field={hullField:this.uniforms.hullField,hullFieldBox:this.uniforms.hullFieldBox};
     this.texture=foamTexture(T);
@@ -447,6 +539,9 @@ class HullWater {
     this.uniforms.hullNearCount.value=this.near.length;
     this.near.forEach(({at,plan,cap},i)=>{this.uniforms.hullNearAt.value[i].set(...at);this.uniforms.hullNearPlan.value[i].set(...plan);this.uniforms.hullNearCap.value[i].set(...cap);});
     this.sterns.forEach(({at,size,keep},i)=>{this.uniforms.sternKeep.value[i]=keep;this.uniforms.sternAt.value[i].set(...at);this.uniforms.sternSize.value[i].set(...size);});
+    this.surfs=this.layers.has('lokale-boelger')?[]:surfs(water);
+    this.uniforms.surfCount.value=this.surfs.length;
+    this.surfs.forEach(({at,size},i)=>{this.uniforms.surfAt.value[i].set(...at);this.uniforms.surfSize.value[i].set(...size);});
     const stern=this.layers.has('lokale-boelger')?null:sternOf(water),size3=this.uniforms.sternChurnSize.value;
     size3.set(stern?.length??0,stern?.beam??0,stern?.strength??0);
     // The scene's z runs south.
@@ -486,6 +581,7 @@ class HullWater {
     if(hulls){const u=x/water.cell-water.i0,v=y/water.cell-water.j0;hulls*=smooth(0,8,Math.min(u,v,127-u,127-v))*(1-sternShare(sternOf(water),x,y));}
     let height=heldNear(this.near,hulls+this.packetHeight(x,y),x,-y);
     for(const stern of this.sterns){const [t,w]=sternShape(stern,this.uniforms.sternTime.value,x,-y);height=height*(1-w)+t;}
+    for(const wave of this.surfs)height+=surfShape(wave,this.uniforms.sternTime.value,x,-y);
     return height;
   }
 
@@ -673,12 +769,7 @@ class HullWater {
   wakeWaves(fx,time,centre,push,{along,arms,inner=arms}){
     const {path,actor}=fx,model=actor.model,length=model.length,beam=model.hullBeam??model.beam;
     const offsets=actor.isCat?model.hullOffsets:[0],waterline=model.referenceWaterline??length*.91;
-    const beside=(profiles[model.id]?.beside)??1;
     const segments=this.scene.graphicsProfile?.waterSegments||144;
-    // The height comes from the drag and holds for the wave a boat trails. A
-    // full, slow hull carries its displacement deep and hardly bends the
-    // water along its own side, so there the waves are still building.
-    const built=(back)=>mix(beside,1,smooth(.62,1.12,back/length));
     const visible=(x,y,k)=>{
       // The water grid opens out with distance. Drop waves it cannot carry.
       const r=Math.hypot(x-centre.x,y-centre.y),step=Math.max(.33+.045*Math.max(0,r-14),2*Math.PI*r/segments);
@@ -711,12 +802,14 @@ class HullWater {
       // down flat, as she gets up on the plane.
       const transomDepth=fx.sternDepth??0,fT=p.speed/Math.sqrt(G*Math.max(.02,transomDepth));
       const rooster=actor.isMotor?ROOSTER*transomDepth*smooth(1.2,2.6,fT)*(1-smooth(4,6.5,fT)):0;
-      const heap=Math.max(Math.max(p.height*.95*smooth(.20,.36,f0)*(1-smooth(.55,.85,f0)),closing)*lifted,rooster)
+      const loaded=root.SailingBoatCards.surf(model,fx.state);
+      const heap=(loaded?.rise??1)*Math.max(Math.max(p.height*.95*smooth(.20,.36,f0)*(1-smooth(.55,.85,f0)),closing)*lifted,rooster)
         // It stands only as long as the hull drives it, and falls with the speed.
         *limit(Math.hypot(fx.state.vx-p.driftX,fx.state.vy-p.driftY)/Math.max(.3,p.speed));
       fx.sternHeap=null;
       if(heap>.006){
-        const long=Math.min(2*Math.PI*p.speed*p.speed/G,length)*.62,k=2*Math.PI/long,at=place(p,0,-length*.5-long*.42,offset,0,0);
+        const long=Math.min(2*Math.PI*p.speed*p.speed/G,length)*.62/(loaded?.steep??1),k=2*Math.PI/long,
+          at=place(p,0,-length*.5-long*.42,offset+(loaded?.side??0)*beam*.35,0,0);
         // The ferry's stern wave stands in the hulls' water itself; a second one
         // tied to her stern would follow her track like a wall.
         if(!(model.kind==='motor'&&length>10))push({...at,dirX:p.forwardX,dirY:p.forwardY,amplitude:heap,len:long*.72,width:beam*.72,phase:0},k*p.forwardX,k*p.forwardY,.0001);
@@ -736,7 +829,7 @@ class HullWater {
         if(!p)break;
         const k=G/Math.max(.09,p.speed*p.speed),distance=p.speed*age*.5;
         const froude=p.speed/Math.sqrt(G*waterline),at=place(p,age,length*.46,offset,p.forwardX*p.speed*.5,p.forwardY*p.speed*.5);
-        const amplitude=p.height*1.1/(1+(froude/.62)**5)/Math.sqrt(1+distance*k/(2*Math.PI)*.6)*Math.exp(-age/30)*visible(at.x,at.y,k)*built(distance);
+        const amplitude=p.height*1.1/(1+(froude/.62)**5)/Math.sqrt(1+distance*k/(2*Math.PI)*.6)*Math.exp(-age/30)*visible(at.x,at.y,k);
         if(amplitude<.004){if(p.speed<.6)age+=.5;continue;}
         const width=1.3*(beam*.6+.385*distance);
         push({...at,dirX:p.forwardX,dirY:p.forwardY,amplitude,len:size,width,phase:-k*distance},
@@ -767,7 +860,7 @@ class HullWater {
           const wx=p.forwardX*cos+side*sin*p.forwardY,wy=p.forwardY*cos-side*sin*p.forwardX,travel=v*cos*.5;
           const at=place(p,age,length*start,offset+side*out*beam,wx*travel,wy*travel);
           const r=Math.hypot(back,aside),distance=v*age*r;
-          const amplitude=p.height*share*Math.cbrt(1/(1+distance*k/(2*Math.PI)*.5))*Math.exp(-age/32)*visible(at.x,at.y,k)*(1-.3*i/count)*built(.47*length-start*length+v*age*back);
+          const amplitude=p.height*share*Math.cbrt(1/(1+distance*k/(2*Math.PI)*.5))*Math.exp(-age/32)*visible(at.x,at.y,k)*(1-.3*i/count);
           if(amplitude<.004){if(p.speed<.6)age+=.5;continue;}
           push({...at,dirX:(p.forwardX*back-side*aside*p.forwardY)/r,dirY:(p.forwardY*back+side*aside*p.forwardX)/r,
             amplitude,len:size,width:(.62-.30*(1-cos/CUSP_COS))*2*Math.PI/k*(cos/CUSP_COS)+.10*distance*(cos/CUSP_COS)+beam*.12,phase:-k*travel*age},k*wx,k*wy,.0001);
@@ -789,7 +882,7 @@ class HullWater {
 
   sample(id,actor,s,env,{reset=false,local=false}={}){
     this.bind(actor);
-    const model=actor.model,profile=profiles[model.id]||(model.racingYacht?profiles.dinghy:profiles.yacht);
+    const model=actor.model,profile=numbersOf(model);
     let fx=this.actors.get(id);
     const recovering=!!s.recovering;
     if(reset||!fx||fx.actor!==actor||fx.boat!==actor.boatRoot||s.time<fx.time||
@@ -842,7 +935,7 @@ class HullWater {
     };
     for(const [index,offset] of offsets.entries()){
       const wetHull=actor.isFoiler?limit((s.foiling?.hulls?.[index]?.wetFraction??s.foiling?.hullWetFraction??s.hydro?.hullWetFraction??1)*4.6):1;
-      const sternX=model.id==='laser'?model.hullSections[0][0]+.02:model.length*-.465;
+      const sternX=model.flatRun?model.hullSections[0][0]+.02:model.length*-.465;
       const bowX=model.length*.37;
       const span=actor.halfBeamAt(sternX)*.63;
       const sternProbes=[0,-span,span].map(z=>probe(sternX,offset+z,actor.bottomAt(sternX,z)));
@@ -858,7 +951,7 @@ class HullWater {
       for(const side of [-1,1])for(const [station,x] of [[0,model.length*.20],[1,-model.length*.22]]){
         const z=side*actor.halfBeamAt(x)*.72;
         let hit=probe(x,offset+z,actor.bottomAt(x,z));
-        if(model.id!=='laser'&&wetHull>.025){
+        if(!model.flatRun&&wetHull>.025){
           // On the larger hulls the shoulders can be dry while the round
           // bottom is already displacing water and making a surface wave.
           const inner=z*.37,belly=probe(x,offset+inner,actor.bottomAt(x,inner));
@@ -917,8 +1010,8 @@ class HullWater {
       // keelboat does so when the sea tosses her; on flat water she runs clean.
       // Two big propellers fill the hollow behind her transom with foam at once.
       const churned=actor.craft?.effects?.churn?.(s)??0;
-      const boil=actor.isMotor?churned:smooth(.44,.74,way/Math.sqrt(G*model.length))*(model.id==='laser'?1:fx.tossed);
-      const keel=model.id==='laser'&&makingWake?probe(aftStation,0,actor.bottomAt(aftStation,0)):null;
+      const boil=actor.isMotor?churned:smooth(.44,.74,way/Math.sqrt(G*model.length))*(model.flatRun?1:fx.tossed);
+      const keel=model.flatRun&&makingWake?probe(aftStation,0,actor.bottomAt(aftStation,0)):null;
       if(!actor.isCat)for(const side of [-1,1]){
         const corner=sternProbes[side<0?1:2],shoulder=shoulders[side<0?1:3];
         // A planing transom can run dry on both sides while the aft
@@ -945,12 +1038,12 @@ class HullWater {
         const contact=makingWake&&(immersion>.025||planing>.1||churned>.1)&&current.speed>.48&&strength>.020
           ?{x:mix(corner.x,releaseX,forwardMix),y:mix(corner.y,releaseY,forwardMix),...current}:null;
         this.track(fx,key,contact,{
-          spacing:profile.spacing,width:beam*((model.id==='laser'?.25:.36)+.05*pressure+(model.id==='laser'?0:.14*smooth(.42,.72,way/Math.sqrt(G*model.length)))),life:profile.life,strength,
+          spacing:profile.spacing,width:beam*((model.flatRun?.25:.36)+.05*pressure+(model.flatRun?0:.14*smooth(.42,.72,way/Math.sqrt(G*model.length)))),life:profile.life,strength,
           wakeHeight:wakeHeight*immersion,wakeSide:side,hollow:transom*(1-churned),boil,
           // The flat run of a dinghy leaves a strip of fine bubbles straight aft.
           // A keelboat has dark water there on a flat sea. Tossed about by the
           // waves she churns the whole width of her wake into one torn band.
-          clear:actor.isMotor?0:(model.id==='laser'?.18:.92*(1-fx.tossed))*(1-.7*boil)*smooth(.42,.72,way/Math.sqrt(G*model.length))
+          clear:actor.isMotor?0:(model.flatRun?.18:.92*(1-fx.tossed))*(1-.7*boil)*smooth(.42,.72,way/Math.sqrt(G*model.length))
         },s);
       }
       // The bow wave breaks along both sides and lies there as a band of foam
@@ -961,15 +1054,15 @@ class HullWater {
         // the bottom meets it further aft. Those two bands are then the wake.
         const fast=actor.isMotor?0:smooth(.42,.72,way/Math.sqrt(G*model.length));
         const breaks=makingWake?Math.max(smooth(.045,.17,height)*(1-.6*planing),.95*fast)+.5*smooth(.3,1.1,bow.closing)*bow.entry:0;
-        const stem=model.length*mix(.40,model.id==='laser'?.06:.22,fast),out=actor.halfBeamAt(stem);
+        const stem=model.length*mix(.40,model.flatRun?.06:.22,fast),out=actor.halfBeamAt(stem);
         for(const side of [-1,1]){
           const hit=probe(stem,offset+side*out*.8,actor.bottomAt(stem,side*out*.8)),key=side<0?'bowPort':'bowStarboard';
           // A light hull skims: she only folds over a low crest where the bottom meets the sea.
           const thrown=makingWake?.9*(fx.thrown?.[side<0?0:1]??0):0;
-          const target=limit(Math.max(thrown,breaks*(model.id==='laser'?1-.62*fast:1)*smooth(-.7,-.1,hit.depth+height))),before=fx.strengths[key]??0;
+          const target=limit(Math.max(thrown,breaks*(model.flatRun?1-.62*fast:1)*smooth(-.7,-.1,hit.depth+height))),before=fx.strengths[key]??0;
           const strength=fx.strengths[key]=mix(before,target,1-Math.exp(-dt/.25));
           this.track(fx,key,makingWake&&strength>.04?{...hit,...flow(hit)}:null,
-            {spacing:profile.spacing,width:Math.min(beam*.10+2.6*height,beam*(model.id==='laser'?.13:.24))*(1+.9*Math.max(fast,.6*strength)),life:profile.life*(model.id==='laser'?.25:.4),strength:strength*.9,wakeSide:side,bow:true,run:model.length*.20,throwOut:beam*(model.id==='laser'?.06:.32)*fast},s);
+            {spacing:profile.spacing,width:Math.min(beam*.10+2.6*height,beam*(model.flatRun?.13:.24))*(1+.9*Math.max(fast,.6*strength)),life:profile.life*(model.flatRun?.25:.4),strength:strength*.9,wakeSide:side,bow:true,run:model.length*.20,throwOut:beam*(model.flatRun?.06:.32)*fast},s);
         }
       }
       if(actor.isYacht&&!actor.isCat){
@@ -1016,7 +1109,7 @@ class HullWater {
           fx.packets.push({...at,dirX:forwardX,dirY:forwardY,amplitude:-dry*.55,len:long*.9,width:beam*.8,phase:0,heap:true});
         }
       }
-      if(model.id==='gummi'&&!recovering&&wetHull>.1)for(const w of skiffWaves(model,s.time,way,planing)){
+      if(root.SailingBoatCards.form(model).tender&&!recovering&&wetHull>.1)for(const w of skiffWaves(model,s.time,way,planing)){
         const c=Math.cos(w.angle),n=Math.sin(w.angle);
         fx.packets.push({x:s.x+forwardX*w.x+rx*w.z,y:s.y+forwardY*w.x+ry*w.z,dirX:forwardX*c-rx*n,dirY:forwardY*c-ry*n,
           amplitude:w.amplitude*wetHull,len:w.len,width:w.width,phase:0,heap:true,skiff:true});
@@ -1184,7 +1277,15 @@ class HullWater {
     // and shells only. The above-water clipping plane excludes appendages.
     const now=s.time;
     const aspect=camera.aspect;
-    if(this.reflectionMode===this.scene.cameraMode&&this.reflectionQuality===graphicsProfile.id&&this.reflectionAspect===aspect&&now>=this.lastReflection&&now-this.lastReflection<graphicsProfile.reflectionInterval){
+    // Between two drawings the picture is carried along with the boat, camera
+    // and all, so a fast boat does not run out from under it. That holds for one
+    // boat: with others in the picture, or after a jump, it is drawn again once
+    // she is half a metre on, at most every .016 s.
+    const goneX=s.x-this.reflectionX,goneY=s.y-this.reflectionY,moved=Math.hypot(goneX,goneY);
+    const carried=this.actors.size<2&&moved<CARRY_REACH;
+    const interval=carried||moved<.5?graphicsProfile.reflectionInterval:.016;
+    if(this.reflectionMode===this.scene.cameraMode&&this.reflectionQuality===graphicsProfile.id&&this.reflectionAspect===aspect&&now>=this.lastReflection&&now-this.lastReflection<interval){
+      if(carried)u.boatReflectionMatrix.value.copy(this.drawnMatrix).multiply(this.shift.makeTranslation(-goneX,0,goneY));
       if(camera.position.y<=u.boatReflectionHeight.value+.21)u.boatReflectionEnabled.value=0;
       return;
     }
@@ -1193,7 +1294,7 @@ class HullWater {
     const width=graphicsProfile.reflectionSize;
     const height=Math.round(limit(width/aspect,160,512));
     if(this.target.width!==width||this.target.height!==height)this.target.setSize(width,height);
-    this.lastReflection=now;
+    this.lastReflection=now;this.reflectionX=s.x;this.reflectionY=s.y;
     const mirror=this.mirror,P=this.scene.P,{fx,fy,rx,ry}=P.axes(s.theta),m=this.scene.model;
     const samples=[[0,0],[-m.length*.24,0],[m.length*.24,0],[0,-m.beam*.32],[0,m.beam*.32]];
     // Anchor the common reflection pass to the surface beneath the boat.
@@ -1210,6 +1311,7 @@ class HullWater {
     mirror.projectionMatrixInverse.copy(camera.projectionMatrixInverse);
     mirror.updateMatrixWorld();
     u.boatReflectionMatrix.value.multiplyMatrices(mirror.projectionMatrix,mirror.matrixWorldInverse);
+    this.drawnMatrix.copy(u.boatReflectionMatrix.value);
     this.mirrorClip[0].constant=-plane+.074;
     const target=renderer.getRenderTarget(),background=scene.background,clipping=renderer.clippingPlanes,
       shadow=renderer.shadowMap.enabled,alpha=renderer.getClearAlpha();
@@ -1224,6 +1326,6 @@ class HullWater {
   }
 }
 
-HullWater.waveShader=waveShader;HullWater.reflectLayer=reflectLayer;HullWater.stern={of:sternOf,share:sternShare};HullWater.skiffWaves=skiffWaves;HullWater.transoms=transoms;
+HullWater.waveShader=waveShader;HullWater.reflectLayer=reflectLayer;HullWater.stern={of:sternOf,share:sternShare};HullWater.skiffWaves=skiffWaves;HullWater.surf={of:surfs,shape:surfShape,look:surfLookShader};HullWater.transoms=transoms;
 root.SailingHullWater=HullWater;
 })(typeof window==='undefined'?globalThis:window);

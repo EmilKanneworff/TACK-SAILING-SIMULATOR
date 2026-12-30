@@ -258,6 +258,19 @@ class Fleet {
   }
   this.silhouettes.delete(id);
  }
+ drawSilhouette(scene,id,s,view,bodyPose,fraction,distance){
+  let silhouette=this.silhouettes.get(id);
+  if(!silhouette){silhouette=scene.createBoatSilhouette(s.boatId);this.silhouettes.set(id,silhouette);}
+  silhouette.root.visible=true;
+  silhouette.root.position.set(bodyPose.x,bodyPose.heave,-bodyPose.y);
+  silhouette.root.rotation.y=view?view.from.theta+P.wrap(view.to.theta-view.from.theta)*fraction:s.theta;
+  silhouette.body.rotation.set(bodyPose.heel,0,bodyPose.pitch||0,'ZXY');
+  silhouette.boom.rotation.y=bodyPose.boom||0;
+  if(distance<460&&!silhouette.nameplate){
+   silhouette.nameplate=this.makeNameplate(scene,id,s.boatId);silhouette.body.add(silhouette.nameplate);
+  }
+  if(silhouette.nameplate)this.updateNameplate(silhouette.nameplate,distance);
+ }
  render(dt){
   if(!this.inWorld||!this.session)return;
   const scene=this.bridge.scene(),env=this.bridge.env(),world=this.bridge.state(),now=performance.now();
@@ -267,6 +280,7 @@ class Fleet {
   const byDistance=[...this.boats].filter(([id])=>id!==this.id)
    .map(([id,s])=>[id,Math.hypot(s.x-eye.x,s.y+eye.z)]).sort((a,b)=>a[1]-b[1]);
   const crowded=byDistance.length>=CROWD.others;
+  this.asked=false;
   const nearest=new Set(byDistance.filter(([,d],i)=>i<CROWD.full||d<CROWD.near).map(([id])=>id));
   for(const [id,s] of this.boats){
    if(id===this.id)continue;
@@ -287,20 +301,8 @@ class Fleet {
     if(silhouette)silhouette.root.visible=false;
     continue;
    }
-   if(!showDetail){
-    if(!silhouette){silhouette=scene.createBoatSilhouette(s.boatId);this.silhouettes.set(id,silhouette);}
-    silhouette.root.visible=true;
-    silhouette.root.position.set(bodyPose.x,bodyPose.heave,-bodyPose.y);
-    silhouette.root.rotation.y=view?view.from.theta+P.wrap(view.to.theta-view.from.theta)*fraction:s.theta;
-    silhouette.body.rotation.set(bodyPose.heel,0,bodyPose.pitch||0,'ZXY');
-    silhouette.boom.rotation.y=bodyPose.boom||0;
-    if(distance<460&&!silhouette.nameplate){
-     silhouette.nameplate=this.makeNameplate(scene,id,s.boatId);silhouette.body.add(silhouette.nameplate);
-    }
-    if(silhouette.nameplate)this.updateNameplate(silhouette.nameplate,distance);
-    continue;
-   }
-   if(silhouette)silhouette.root.visible=false;
+   const stand=()=>this.drawSilhouette(scene,id,s,view,bodyPose,fraction,distance);
+   if(!showDetail){stand();continue;}
    if(!actor){
     actor=scene.createBoatActor(s.boatId,lookOf(id));
     actor.nameplate=this.makeNameplate(scene,id,s.boatId);actor.hull.add(actor.nameplate);
@@ -309,7 +311,6 @@ class Fleet {
    const pose=view?visualPose(view,now):s;
    const draw={...pose,time:world.time,seaState:world.seaState,waveProfile:world.waveProfile};
    const others=Cloth.has(s)?{...env,lee:Cloth.lees([world,...[...this.boats].filter(boat=>boat[0]!==id).map(boat=>boat[1])])}:env;
-   actor.boatRoot.visible=actor.hull.visible=true;
    this.updateNameplate(actor.nameplate,distance);
    const crewRange=(scene.quality==='low'?34:96)*(1-.12*scene.cpuDetail)*(simple?CROWD.crew:1);
    actor.crewDetail=distance<crewRange+(actor.crewDetail?5:0);
@@ -335,7 +336,27 @@ class Fleet {
     actor.unwetted=0;actor.wettedAt=world.time;actor.wettedNow=now;
     scene.hullWater.remote(id,actor,draw,env,distance<(scene.quality==='low'?20:50)*reach);
    }
+   // Her silhouette sails for her until the graphics card is ready for her. The
+   // water has had its say first, for it changes her materials.
+   if(!this.drawable(scene,actor)){actor.boatRoot.visible=actor.hull.visible=false;stand();continue;}
+   actor.boatRoot.visible=actor.hull.visible=true;
+   const shown=this.silhouettes.get(id);if(shown)shown.root.visible=false;
   }
+ }
+ // A boat that has just been built needs drawing programs that the graphics
+ // card may spend seconds on. Say no until they are there. Only one boat in
+ // each picture asks for hers.
+ drawable(scene,actor){
+  const Ahead=globalThis.TackShaderAhead;
+  if(!Ahead?.able(scene)||actor.warmed===actor.boatRoot)return true;
+  if(actor.job?.root!==actor.boatRoot)actor.job={root:actor.boatRoot};
+  if(!actor.job.list||actor.job.list.length){
+   if(this.asked)return false;
+   this.asked=true;
+  }
+  try{if(!Ahead.ready(scene,actor.job))return false;}
+  catch(error){globalThis.TackCrashLog?.record('contained',error,{part:'forvarmning'});}
+  actor.warmed=actor.boatRoot;actor.job=null;return true;
  }
  resetWorld(){
   for(const actor of this.actors.values())actor.disposeBoat();

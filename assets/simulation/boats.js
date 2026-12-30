@@ -117,6 +117,8 @@
  if(!root.SailingSpeedboat&&typeof require==='function')require('./speedboat')(root);
  // Racerkat 40: an offshore racing catamaran. Lines and weights in racerkat.js.
  if(!root.SailingRacerkat&&typeof require==='function')require('./racerkat')(root);
+ // Wakeboard 23: a tow boat with ballast, surf gates and a wedge. Lines and weights in wakeboard.js.
+ if(!root.SailingWakeboard&&typeof require==='function')require('./wakeboard')(root);
  // Sportsfisker 54: a convertible sport fishing boat on two shafts. Lines and weights in sportsfisker.js.
  if(!root.SailingSportsfisker&&typeof require==='function')require('./sportsfisker')(root);
  // Nordisk Folkebåd: a clinker-built long-keeler. Everything is in folkboat.js.
@@ -136,6 +138,8 @@
   laser:make('laser','Laserjolle','4,23 meter. Let skrog, stort sejl og aktiv balance.',{
    // The single-handers that sail as she does say so: see family in physics.js.
    family:'laser',
+   // A flat run aft that the water leaves along the middle: see hull-water.js.
+   flatRun:true,
    length:4.23,referenceWaterline:3.81,beam:1.37,hullDepth:.34,deckY:.245,planing:true,planingAreaFraction:.12,planingLiftSlope:1.2,planingMaxWeightFraction:.70,
    planingStrips:[[-.60,.28],[0,.44],[.60,.28]],
    pressureTwist:38*D,pressureFlattening:.4,pressureTwistFrom:49,pressureTwistFull:169,crewHikingInset:.08,crewHikingLean:1.27,crewForeAftRange:.70,crewRoll:26*D,planingTrim:[2.6,4.2],crewCrossRate:2.05,boomSwingRate:4.4,
@@ -465,6 +469,7 @@
   speedboat:make('speedboat','Daycruiser 21','Daycruiser på 6,30 meter med kahyt, til syv. 220 hk V6 indenbords med hækaggregat.',root.SailingSpeedboat.config()),
   racerkat:make('racerkat','Racerkat 40','Offshore-katamaran på 13,4 meter med to påhængsmotorer på 500 hk. Over 90 knob.',root.SailingRacerkat.config()),
   sportsfisker:make('sportsfisker','Sportsfisker 54','Sportsfiskerbåd på 16,6 meter med flybridge og to dieselmotorer på 1550 hk.',root.SailingSportsfisker.config()),
+  wakeboard:make('wakeboard','Wakeboard 23','Wakeboard- og surfbåd på 7,0 meter med tårn, ballasttanke og en V8 på 400 hk.',root.SailingWakeboard.config()),
   optimist:make('optimist','Optimistjolle','2,31 meter. Børnenes jolle med sprydsejl.',root.SailingOptimist.config()),
   '12metre':make('12metre','12 Metre','Klassisk kapsejler på 21 meter med elleve om bord.',root.SailingTolvMeter.config()),
   folkboat:make('folkboat','Folkebåd','Klinkbygget træbåd på 7,68 meter med lang køl og rorpind.',root.SailingFolkboat.config()),
@@ -477,6 +482,17 @@
  // Scale the explicit wing outline once to its stated projected area. Physics
  // and the two-element render mesh use this exact, inspectable table.
  {const p=CONFIGS.ac72,a=p.wingSections,raw=a.slice(1).reduce((sum,v,i)=>sum+(v[0]-a[i][0])*(v[1]+a[i][1])*.5,0)*p.sailLuff,factor=p.mainArea/raw;p.wingSections=a.map(([v,chord])=>[v,chord*factor]);p.boomLength=p.wingSections[0][1];p.sailFoot=p.boomLength;}
+ // A boat with tanks, with them filled to `fill` of full: the water is so much
+ // more mass where each tank lies, so that she floats deeper and trims by it.
+ const filled=new WeakMap();
+ function ballasted(c,fill){
+  const steps=Math.round(clamp(fill||0,0,1)*50);if(!c.ballast||!steps)return c;
+  let own=filled.get(c);if(!own)filled.set(c,own=[]);
+  if(own[steps])return own[steps];
+  const share=steps/50,add=c.ballast.tanks.map(t=>({mass:t.mass*share,x:t.x,y:t.y,z:t.z})),extra=add.reduce((sum,m)=>sum+m.mass,0),inertia={...c.originInertia};
+  for(const m of add)addPointInertia(inertia,m,m.mass);
+  return own[steps]={...c,water:extra,mass:c.mass+extra,hullRigMass:c.hullRigMass+extra,massPoints:[...c.massPoints,...add],originInertia:inertia,rollInertia:inertia.roll,pitchInertia:inertia.pitch,yawInertia:inertia.yaw};
+ }
  function get(id){let guests;if(id&&typeof id==='object'){if(id.hullSections)return id;guests=id.guests&&root.TackGuests.aboard(id);id=id.boatId||id.id;}const c=CONFIGS[id]||CONFIGS.laser;return guests?root.TackGuests.load(c,guests):c;}
  // One column of a measured hull at x, from the even rows of its fair table.
  function lineAt(p,x,column){
@@ -497,7 +513,7 @@
   return lineAt(p,x,2)+p.gunwale+p.deckCrown*(edge*edge-out*out);
  }
  // Use the same span limits as the drawn blades and split twin-rudder area.
- for(const p of [CONFIGS.laser,CONFIGS.dinghy,CONFIGS.yacht,CONFIGS.ferry,CONFIGS.rib,CONFIGS.rib.loads.full,CONFIGS.jetski,CONFIGS.mahogni,CONFIGS.gummi,CONFIGS.windsurfer,...Object.values(CONFIGS.windsurfer.loads),CONFIGS.skiff,CONFIGS['29er'],CONFIGS.longship,CONFIGS.minijet,CONFIGS.optimist,CONFIGS.speedboat,CONFIGS.faaborg3,CONFIGS.folkboat,CONFIGS.hobie16,CONFIGS['12metre'],CONFIGS.sportsfisker,CONFIGS.racerkat]){
+ for(const p of [CONFIGS.laser,CONFIGS.dinghy,CONFIGS.yacht,CONFIGS.ferry,CONFIGS.rib,CONFIGS.rib.loads.full,CONFIGS.jetski,CONFIGS.mahogni,CONFIGS.gummi,CONFIGS.windsurfer,...Object.values(CONFIGS.windsurfer.loads),CONFIGS.skiff,CONFIGS['29er'],CONFIGS.longship,CONFIGS.minijet,CONFIGS.optimist,CONFIGS.speedboat,CONFIGS.faaborg3,CONFIGS.folkboat,CONFIGS.hobie16,CONFIGS['12metre'],CONFIGS.sportsfisker,CONFIGS.racerkat,CONFIGS.wakeboard]){
   const taper=.82;
   let rudderRoot=p.rudderRootY??p.deckY-.10;
   if(p.family==='laser'){
@@ -960,6 +976,6 @@
  // Course over ground from the wind that gives the best way to windward,
  // measured in this model at 4-10 m/s. Used for the chart's laylines.
  for(const [id,angle] of Object.entries({laser:42,dinghy:41,yacht:43,ac75:61,ac72:64,skiff:43,'29er':43,optimist:45,folkboat:42,'12metre':40}))CONFIGS[id].upwindCourse=angle;
- root.SailingBoats={CONFIGS,cruiserSails,extraSailProfile,polarAt,extraSailInducedCD,cruiserSailPoint,cruiserSailSwing,cruiserSailSheet,fairLine,LIST:Object.values(CONFIGS).filter(c=>c.kind!=='motor'),ALL:Object.values(CONFIGS),get,halfBeamAt,sideBeamAt,hullBottom,deckAt,cockpitFloorAt,cockpitHalfAt,rudderPoint,laserRudderOutline,insideCockpit,crewPose,crewPoseAt,goOverboard,boomDistance,foilerCrewPositions,softSailReefScale,headsailScale,sailSpread,foilerSailScale,jointBetween,addPointInertia};
+ root.SailingBoats={ballasted,CONFIGS,cruiserSails,extraSailProfile,polarAt,extraSailInducedCD,cruiserSailPoint,cruiserSailSwing,cruiserSailSheet,fairLine,LIST:Object.values(CONFIGS).filter(c=>c.kind!=='motor'),ALL:Object.values(CONFIGS),get,halfBeamAt,sideBeamAt,hullBottom,deckAt,cockpitFloorAt,cockpitHalfAt,rudderPoint,laserRudderOutline,insideCockpit,crewPose,crewPoseAt,goOverboard,boomDistance,foilerCrewPositions,softSailReefScale,headsailScale,sailSpread,foilerSailScale,jointBetween,addPointInertia};
 
 });
