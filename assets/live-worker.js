@@ -1,7 +1,7 @@
 'use strict';
 
 importScripts('settings.js','simulation/boat-modules.js');
-importScripts(...self.TackBoatModules.map(name=>'simulation/'+name+'.js'),'simulation/boats.js','simulation/guests.js','archipelago.js','sea-chart.js','sea-depth-data.js','kanal.js','archipelago-relief.js','outer-map-data.js','outer-map.js','simulation/slipway.js','simulation/town.js','simulation/pickup.js','simulation/tow.js',
+importScripts(...self.TackBoatModules.map(name=>'simulation/'+name+'.js'),'simulation/boats.js','simulation/guests.js','archipelago.js','sea-chart.js','house-factory.js','sea-depth-data.js','kanal.js','archipelago-relief.js','outer-map-data.js','outer-map.js','simulation/slipway.js','simulation/town.js','simulation/pickup.js','simulation/tow.js',
   'simulation/terrain.js','shelter.js','water-depth.js','wind-field.js','simulation/ferry.js','simulation/ferry-azimuth.js','simulation/ignition.js','simulation/powerboat.js','simulation/jetski.js','simulation/windsurf-falls.js','simulation/windsurf.js','simulation/gear.js','simulation/tube.js','simulation/sail-cloth.js','simulation/contact.js','simulation/prop-wash.js','simulation/sea-spectrum.js','simulation/physics.js',
   'simulation/foils.js','simulation/recovery.js','simulation/weather.js','simulation/course.js',
   'course-editor-model.js','simulation/runtime.js','simulation/live-room.js');

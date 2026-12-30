@@ -247,7 +247,7 @@
   // Ridges follow the long side; in the street fronts they follow the street.
   if(d>w&&!traits.street){[w,d]=[d,w];angle+=PI/2;}
   const c=Math.cos(angle),s=Math.sin(angle),at=(u,v,h)=>[x+u*c-v*s,h,-(y+u*s+v*c)];
-  const color=WALLS[wall],timber=TIMBER.has(wall),shade=.91+.16*hash(seed+1.7);
+  const color=traits.paint||WALLS[wall],timber=TIMBER.has(wall),shade=.91+.16*hash(seed+1.7);
   const kind=timber?[CELL.boards,CELL.boardwindow,CELL.gate]:wall===4?[CELL.brick,CELL.brickwindow,CELL.brickdoor]:wall===13?[CELL.frame,CELL.framewindow,CELL.door]:[CELL.plain,hash(seed+2)<.55?CELL.window:CELL.twin,CELL.door];
   const plain=kind[0],window=traits.window??kind[1],door=kind[2];
   const top=floor+eaves,floors=Math.max(1,Math.round(eaves/2.95)),storey=eaves/floors;
@@ -277,7 +277,7 @@
    return;
   }
   const pitch=roof===4?.5:roof===0||roof>=6?.43+.1*hash(seed+6):roof===3||roof===5?.26:.34;
-  const rise=traits.ridge?(traits.ridge-eaves)*Math.min(1,d/main):Math.min(d*pitch,d>14?4.4:5.4),over=roof===4?.5:.3,drop=over*rise/b;
+  const ridge=traits.ridge||traits.high,rise=ridge?(ridge-eaves)*Math.min(1,d/main):Math.min(d*pitch,d>14?4.4:5.4),over=roof===4?.5:.3,drop=over*rise/b;
   const tone=traits.tone||(roof?ROOFS[roof]:TILES[Math.floor(hash(seed)*TILES.length)]),skin=[CELL.tiles,CELL.slate,0,CELL.seam,CELL.thatch,CELL.seam,CELL.tiles,CELL.tiles,CELL.tiles][roof];
   // A half-hipped roof cuts the top off each gable and slopes back from it.
   const hip=hipped?full?Math.min(a*.95,b):Math.min(w*.22,b*.8):0,cut=full?b+over:b*.5,under=top+rise*.5;
@@ -333,7 +333,9 @@
   }
  }
  function building(out,extra,[id,wall,roof,eaves,angle,...parts],heightAt,cx,cy,town){
-  const traits=id<200?{...TRAITS[id],street:1}:TRAITS[id]||{};let main=0;
+  // The house factory gives the measured ridge and, when photographs have been
+  // read, the colours. `eaves` is the roof edge, so the roof is laid on top.
+  const made=g.HouseFactory?.[id],traits=id<200?{...TRAITS[id],street:1}:made?{high:made.ridge,paint:made.wall,tone:made.roof,measured:1}:TRAITS[id]||{};let main=0;
   for(let k=0;k<parts.length;k+=4)main=Math.max(main,Math.min(parts[k+2],parts[k+3]));
   if(traits.tent){
    // The octagonal pavilion.
@@ -345,7 +347,7 @@
   for(let k=0;k<parts.length;k+=4){
    const [x,y,w,d]=parts.slice(k,k+4),long=w>=d,span=Math.max(w,d);
    // Terraces are drawn as separate fronts of about eleven metres.
-   const row=town&&!roof&&!traits.ridge&&eaves>50&&span>17,n=row?Math.round(span/10.5):1;
+   const row=town&&!roof&&!traits.ridge&&!traits.measured&&eaves>50&&span>17,n=row?Math.round(span/10.5):1;
    for(let i=0;i<n;i++){
     const shift=((i+.5)/n-.5)*span,a=angle+(long?0:PI/2),px=x+shift*Math.cos(a),py=y+shift*Math.sin(a);
     const pw=long?w/n:w,pd=long?d:d/n,seed=id%9973+i*17+k,c=Math.cos(angle),s=Math.sin(angle);
