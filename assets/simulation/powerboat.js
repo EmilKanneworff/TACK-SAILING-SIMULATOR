@@ -49,7 +49,7 @@ function create(count=2){
  * pulse would give a free boat. The water takes some of it at once. A new boat
  * with a gearbox joins with a line here. */
 // The owner asked for the jolt 15 % softer than first shown (28 Dec): GENTLER scales it all.
-const JOLT=.10,GENTLER=.85,KICKS={rib:{dv:.14*GENTLER,dw:.15*GENTLER},gummi:{dv:.20*GENTLER,dw:.27*GENTLER},mahogni:{dv:.13*GENTLER,dw:.14*GENTLER},racerkat:{dv:.10*GENTLER,dw:.08*GENTLER},ferry:{dv:.04*GENTLER,dw:.03*GENTLER},faaborg3:{dv:.04*GENTLER,dw:.03*GENTLER},sportsfisker:{dv:.06*GENTLER,dw:.05*GENTLER},yacht:{dv:.05*GENTLER,dw:.06*GENTLER},dinghy:{dv:.07*GENTLER,dw:.08*GENTLER},other:{dv:.13*GENTLER,dw:.13*GENTLER}};
+const JOLT=.10,GENTLER=.85,KICKS={rib:{dv:.14*GENTLER,dw:.15*GENTLER},gummi:{dv:.20*GENTLER,dw:.27*GENTLER},mahogni:{dv:.13*GENTLER,dw:.14*GENTLER},racerkat:{dv:.10*GENTLER,dw:.08*GENTLER},wakeboard:{dv:.12*GENTLER,dw:.12*GENTLER},ferry:{dv:.04*GENTLER,dw:.03*GENTLER},faaborg3:{dv:.04*GENTLER,dw:.03*GENTLER},sportsfisker:{dv:.06*GENTLER,dw:.05*GENTLER},yacht:{dv:.05*GENTLER,dw:.06*GENTLER},dinghy:{dv:.07*GENTLER,dw:.08*GENTLER},other:{dv:.13*GENTLER,dw:.13*GENTLER}};
 // kick() is the one place a gear change is felt. It is called in the step where
 // s.motor.engines[i].gear changes (ferry: the sign of s.motor.throttle; a sailing
 // boat's diesel: when the shaft takes hold, on s.gear.engine), the
@@ -160,7 +160,7 @@ const lifted=(s,c,p)=>p.kind==='rudder'?{...p,...hub(c.propulsion,p,s.motor?.tri
 // The boats with a motor. Each has two settings of the player's own: how strong
 // her engines are and how hard she steers, times her standard. Kept by the page,
 // never sent to others. 1 is the boat as she is.
-const TUNABLE=['rib','gummi','mahogni','speedboat','minijet','jetski','yacht','dinghy','ferry','faaborg3','sportsfisker','racerkat'];
+const TUNABLE=['rib','gummi','mahogni','speedboat','minijet','jetski','yacht','dinghy','ferry','faaborg3','sportsfisker','racerkat','wakeboard'];
 const tuning={},tuned=(c,key)=>clamp(tuning[c.id]?.[key]??1,.5,key==='steer'?2:10);
 // Boats with sails of their own get a third slider: how hard the sails drive
 // her. Only the push ahead grows, not the heel, so she sails faster upright.
@@ -389,6 +389,13 @@ function hull(s,c,a,env,dt,hydro){
  if(k.squat)out.add({x:k.squatX??data[0].x,y:0,z:0},0,0,-k.squat*weight*Math.max(0,m.bowWave)*Math.min(1,wettedArea/data.area));
  const waves=weight*(k.slowWaves*smooth(.12,.34,fn)+k.waves*smooth(.30,.50,fn))*(1-smooth(.75,k.wavesPast,fn));
  const base=k.centre;
+ // A wake boat's wedge under the transom is a foil that pulls the stern down.
+ // Past some speed it is feathered, so the pull grows no further.
+ const down=c.wedge&&s.sternTrim||0;
+ if(down&&speed>0){
+  const w=c.wedge,at={x:w.x,y:w.y,z:0},hit=P.waterContact(s,at,env),load=.5*rho*Math.min(speed,w.full)**2*w.area*w.lift*w.angle*down*smooth(0,.15,hit.depth);
+  if(load)out.add(at,-load*w.angle*down*.5,0,-load);
+ }
  // Run too flat, she pushes her bow through the water instead of over it.
  const plough=.5*rho*k.plough*speed*Math.abs(speed)*smooth(1.7,.1,s.pitch/D)*smooth(9,16,Math.abs(speed))*deep;
  out.add(base,-plough,0,0);
@@ -415,10 +422,13 @@ function hull(s,c,a,env,dt,hydro){
   const stop=c.handling?.stopGrip?-slowed(c.handling.stopGrip*steerFactor(c,speed)*(1-clamp(Math.abs(s.steerIntent||0),0,1))*(1-Math.abs(m.bow))*smooth(0,.1,deep),c.yawInertia,dt)*s.omega:0;
   return {lift,drag:-forward,surge:forward,side,rise:s.heaveVelocity||0,power:0,moment:{roll:roll+steadyRoll,pitch:pitch+steadyPitch-leaning-shifted,yaw:yaw+stop}};
 }
+// Whether moving the people fore and aft (keys 1, 2 and 3) is worth offering:
+// only where they weigh at least 30 % of the boat. Below that it hardly trims her.
+const weightShifts=c=>c?.kind==='motor'&&!c.sailboard&&((c.crewMass||0)+(c.guestMass||0))/Math.max(1,c.mass||0)>=.30;
 const race=s=>s.motor?.wash||0;
 // What the counter on the panel shows. No two engines run quite alike: one lies
 // a little over the other, and at idle each hunts by itself. The thrust is
 // worked out without it, so it never pulls her off her course.
 const counter=(rpm,limit,time,i=0)=>rpm*(1+(i?-.0034:.0034)+(1-smooth(.12,.35,rpm/limit))*(.009*Math.sin(time*(2.1+i*.43)+i)+.006*Math.sin(time*(5.3+i*.7)))+.0012*Math.sin(time*(.31+i*.17)+i*2));
-root.SailingPowerboat={TUNABLE,tuning,sailable,sailOf,rudderGrip,lockOf,pullOf,revsOf,boostOf,steerFactor,kick,age,jolt,KICKS,counter,dipped,create,prepare,setTrim:trim,accumulator,hub,travel,blades,lifted,forces,hull,propeller,race,hump,strips,leverFor,tunnelLift};
+root.SailingPowerboat={weightShifts,TUNABLE,tuning,sailable,sailOf,rudderGrip,lockOf,pullOf,revsOf,boostOf,steerFactor,kick,age,jolt,KICKS,counter,dipped,create,prepare,setTrim:trim,accumulator,hub,travel,blades,lifted,forces,hull,propeller,race,hump,strips,leverFor,tunnelLift};
 });

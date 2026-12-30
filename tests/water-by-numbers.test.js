@@ -55,3 +55,34 @@ test('ballast, stern trim and a surf gate shape the stern wave only of a boat th
   assert.equal(full.side, -1);
   assert.equal(surf({ ...boat, surfSide: 1 }, { surfSide: 0 }), null);
 });
+
+// A stand-in for a loaded tow boat until she is on main: 7.0 x 2.6 m, 2385 kg
+// and 1700 kg of water aboard.
+test('a ballasted tow boat pulls a surf wave of over a metre, at the right speeds only', () => {
+  const tow = { mass: 2385 + 1700, beam: 2.6, length: 7, hullSections: [[-3.25, 1.2]] };
+  const saved = { physics: globalThis.SailPhysics, cards: globalThis.SailingBoatCards };
+  globalThis.SailPhysics = { configFor: () => tow };
+  globalThis.SailingBoatCards = scope.SailingBoatCards;
+  require('../assets/hull-water.js');
+  const { of, shape } = globalThis.SailingHullWater.surf;
+  const at = (way, more = {}) => of({ main: { x: 0, y: 0, theta: 0, vx: way, vy: 0, wakeBallast: 1700, sternTrim: 1, surfSide: 1, ...more } });
+  // The highest point of the water on each side and straight astern of the transom.
+  const top = list => {
+    const out = { port: 0, starboard: 0 };
+    for (const wave of list) for (let d = 0; d < 20; d += .1) for (let lat = -9; lat < 9; lat += .1) {
+      const x = -3.25 - d, h = shape(wave, 0, x, lat), side = lat > 0 ? 'starboard' : 'port';
+      out[side] = Math.max(out[side], h);
+    }
+    return out;
+  };
+  const surf = top(at(5.4));
+  assert.ok(surf.starboard > 1 && surf.starboard < 1.5, 'surf side ' + surf.starboard);
+  assert.ok(surf.port < .45 * surf.starboard, 'washed side ' + surf.port);
+  const towed = top(at(9.5, { surfSide: 0 }));
+  assert.ok(towed.port > .8 && towed.starboard > .8, 'towing ' + towed.port);
+  assert.equal(at(1.5).length, 0);
+  assert.equal(at(17).length, 0);
+  assert.equal(at(5.4, { wakeBallast: 0 }).length, 0);
+  assert.equal(at(5.4, { wakeBallast: undefined, sternTrim: undefined, surfSide: undefined }).length, 0);
+  Object.assign(globalThis, { SailPhysics: saved.physics, SailingBoatCards: saved.cards });
+});
