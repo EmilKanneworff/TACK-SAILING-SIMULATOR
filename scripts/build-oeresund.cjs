@@ -379,7 +379,8 @@ const ports=PORTS.map(port=>{
    if(piece.length>1&&length(piece)>2){
     // A line that mostly follows a breakwater is one: no yachts are laid along it.
     const stone=share(piece,p=>moles(p,3.5))>.5?1:0,pts=simplify(piece,.15);
-    real.push({line:pts,stone});docks.push([port.id+':'+(serial++),stone,pts.map(p=>game(p)),stone?1.45:.5,...flag(pts)]);
+    // Yachts still lie inside a mole that is not stone from end to end.
+    real.push({line:pts,stone,inside:!piece.every(p=>moles(p,3.5))});docks.push([port.id+':'+(serial++),stone,pts.map(p=>game(p)),stone?1.45:.5,...flag(pts)]);
    }
    piece=[];
   };
@@ -421,8 +422,8 @@ const ports=PORTS.map(port=>{
  const boats=[],taken=[];
  const water=p=>!onLand(game(p))&&!harbourLines(p,1);
  let n=0;
- for(const {line,stone} of real){
-  if(stone)continue;
+ for(const {line,stone,inside} of real){
+  if(stone&&!inside)continue;
   for(let k=1;k<line.length;k++){
    const a=line[k-1],b=line[k],len=dist(a,b);if(len<9)continue;
    const dx=(b[0]-a[0])/len,dy=(b[1]-a[1])/len;
@@ -430,6 +431,8 @@ const ports=PORTS.map(port=>{
     const r=hash(++n),size=6.4+4.2*hash(n*3)**1.4,off=1.2+size/2,nx=-dy*side,ny=dx*side;
     const p=[a[0]+dx*along+nx*off,a[1]+dy*along+ny*off];
     if(r<.25||boats.length>=110||!near(p,-3))continue;
+    // Along a mole only on the side toward the middle of the harbour.
+    if(stone&&dist(p,[port.x,port.y])>dist([a[0]+dx*along,a[1]+dy*along],[port.x,port.y]))continue;
     const ends=[-1,0,1].map(e=>[p[0]+nx*e*size/2,p[1]+ny*e*size/2]);
     // Six metres of fairway off her outer end, so that no harbour mouth is moored shut.
     const fairway=[2,4,6].map(e=>[p[0]+nx*(size/2+e),p[1]+ny*(size/2+e)]);
