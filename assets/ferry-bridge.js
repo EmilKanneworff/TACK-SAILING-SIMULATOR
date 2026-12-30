@@ -16,8 +16,8 @@
   <div class="bridge-buttons">
     <button type="button" data-hold="KeyQ" title="Skubber vand mod bagbord, så stævnen drejer mod styrbord" aria-label="Bovpropel skubber vand mod bagbord. Stævnen drejer mod styrbord. Hold nede"><span aria-hidden="true">◀</span> Bov <kbd>Q</kbd></button>
     <button type="button" data-hold="KeyE" title="Skubber vand mod styrbord, så stævnen drejer mod bagbord" aria-label="Bovpropel skubber vand mod styrbord. Stævnen drejer mod bagbord. Hold nede">Bov <span aria-hidden="true">▶</span> <kbd>E</kbd></button>
-    <button type="button" data-toggle="ramp" aria-pressed="false"><span>Sænk rampe</span> <kbd>F</kbd></button>
-    <button type="button" data-toggle="moor" aria-pressed="false"><span>Fortøj</span> <kbd>M</kbd></button>
+    <button type="button" data-toggle="ramp" aria-pressed="false"><span>Sænk rampe</span> <kbd>F 4</kbd></button>
+    <button type="button" data-toggle="moor" aria-pressed="false"><span>Fortøj</span> <kbd>F 5</kbd></button>
     <button type="button" data-toggle="lights" aria-pressed="false">Lanterner <kbd>L</kbd></button>
     <button type="button" data-toggle="searchlight" aria-pressed="false">Projektør <kbd>K</kbd></button>
     <button type="button" data-stand aria-pressed="false" title="Motoren bakker selv, til færgen ligger stille, og går så i neutral. Tryk igen for at afbryde">Brems <kbd>X</kbd></button>
@@ -142,6 +142,7 @@
       // At any other quay she lies on ordinary mooring lines.
       if(name==='moor'&&this.api.moor?.(!this.order.moor)){this.order.throttle=0;this.standing=false;return;}
       this.order[name]=!this.order[name];
+      if(name==='off'&&this.order.off){this.order.throttle=0;this.standing=false;}
       // Making fast means stopping the engine first.
       if(name==='moor'&&this.order.moor){this.order.throttle=0;this.standing=false;}
       if(name==='moor'&&!this.order.moor&&this.order.ramp){this.order.ramp=false;this.api.toast('Rampen hæves, og trosserne går',3);}
@@ -151,6 +152,7 @@
       if(!this.active)return false;
       // Counted here, so two quick taps between two steps both move the lever.
       if(code==='ArrowUp'||code==='KeyW')this.taps.push(1);else if(code==='ArrowDown'||code==='KeyS')this.taps.push(-1);
+      if(code==='KeyI'){this.toggle('off');return true;}
       if(KEYS[code]){this.toggle(KEYS[code]);return true;}
       if(code==='KeyN'){this.neutral();return true;}
       if(code==='KeyX'){this.stand();return true;}
@@ -165,6 +167,7 @@
     // One simulation step.
     control(push,dt,state){
       const o=this.order;push=this.run(push,dt,state);
+      if(o.off){o.throttle=0;push=0;}
       // Power ahead at the quay is the order to leave: the crew lets go and
       // raises the ramp, so she can never pull at lines the player forgot.
       // The player casts off and raises the ramp; the lever and the wheel never do
@@ -175,7 +178,7 @@
       const down=c=>this.held.has(c)?1:0;
       return {throttle:Math.abs(o.throttle)<.03&&!push?0:o.throttle,// Named after the water it throws: E blows to starboard and the bow goes
         // to port.
-        bow:down('KeyQ')-down('KeyE'),ramp:o.ramp,moor:o.moor,lights:o.lights,searchlight:o.searchlight,horn:!!down('KeyT')};
+        bow:down('KeyQ')-down('KeyE'),ramp:o.ramp,moor:o.moor,lights:o.lights,searchlight:o.searchlight,horn:!!down('KeyT'),off:o.off};
     }
     // Orders the ship refuses go back, so the buttons show the truth.
     notices(state){
@@ -183,7 +186,7 @@
       if(m.notice==='ramp-speed'){this.order.ramp=false;this.api.toast('Rampen kan først sænkes under 2,5 knob',4);}
       if(m.notice==='moor-far'&&this.order.moor){this.order.moor=false;this.api.toast(this.moorAdvice(state),5);}
       const event=m.moored?m.moored:'';
-      if(this.said!=null&&event!==this.said){const F=global.SailingFerry;this.api.toast(event?'Fortøjet i '+F.nameOf(event)+(m.ramp<.5?' · sænk rampen med F':''):'Trosserne er inde',4);}
+      if(this.said!=null&&event!==this.said){const F=global.SailingFerry;this.api.toast(event?'Fortøjet i '+F.nameOf(event)+(m.ramp<.5?' · sænk rampen med F 4':''):'Trosserne er inde',4);}
       // Until she is clear of the harbour the crew is leaving, not arriving.
       if(this.said&&!event)this.leaving=this.said;else if(event)this.leaving=null;
       this.said=event;
@@ -229,7 +232,7 @@
         if(m.exchange>0)return [m.lastPort!==m.moored?m.cars?'Bilerne kører i land':'Passagererne går i land':m.waiting?.[m.moored]?.cars?'Bilerne kører om bord':'Der bordes','Vent, eller luk porten (F 4) og kast trosserne (F 5) for at sejle nu',false];
         return ['Alle er om bord','Luk porten (F 4), kast trosserne (F 5), og bak ud med ↓',false];
       }
-      if(m.ramp>.02&&speed>1.5)return ['Porten er åben','Luk porten med F, før du sejler',true];
+      if(m.ramp>.02&&speed>1.5)return ['Porten er åben','Luk porten med F 4, før du sejler',true];
       if(this.standing)return ['Færgen bremser','Skruerne arbejder imod farten, til hun ligger stille',false];
       if(state.ground?.contact&&speed<2.5)return ['Færgen ligger mod kajen','Bak fri med ↓, og drej stævnen væk med Q eller E',true];
       if(b&&b.distance<130&&this.leaving!==b.id){
@@ -246,6 +249,7 @@
     // What to do next, in the order a skipper does it.
     advice(state){
       const m=state.motor,F=global.SailingFerry;if(!m)return null;
+      if(this.order.off)return ['Motoren er slukket','Tryk I, eller Nøglen, for at starte',false];
       const speed=Math.hypot(state.vx,state.vy)*1.943844,b=F.nearestBerth(state);
       if(this.bow)return this.bowAdvice(state,m,F,b,speed);
       if(m.moored&&m.throttle<0)return ['Færgen er fortøjet','Giv frem med ↑ for at sejle ud',true];
@@ -256,7 +260,7 @@
         if(busy)return [m.car&&m.lastPort!==m.moored?'Bilen kører i land':m.lastPort!==m.moored?'Passagererne går i land':'Der bordes','Vent, til alle er over rampen',false];
         return ['Alle er om bord','Hæv rampen (F 4), kast trosserne (F 5), og giv frem med ↑',false];
       }
-      if(m.ramp>.3&&speed>1.5)return ['Rampen er nede','Hæv rampen med F, før du sejler',true];
+      if(m.ramp>.3&&speed>1.5)return ['Rampen er nede','Hæv rampen med F 4, før du sejler',true];
       if(this.standing)return ['Færgen bremser','Motoren arbejder imod farten, til hun ligger stille',false];
       if(state.ground?.contact&&speed<2.5)return ['Færgen ligger mod kajen','Bak fri med ↓, og drej stævnen væk med Q eller E',true];
       const leaving=b&&this.leaving===b.id;
@@ -270,7 +274,7 @@
       if(b&&b.distance<130){
         if(speed>4.5)return ['For høj fart i havnen','Tag gassen af nu. Færgen løber langt.',true];
         if(b.off>F.BERTH.angle)return ['Læg til med agterenden','Drej stævnen fra kajen med Q og E',false];
-        if(F.canMoor(state,b))return ['Klar til at fortøje','Tryk F, og vælg Trosser',false];
+        if(F.canMoor(state,b))return ['Klar til at fortøje','Tryk F 5 for at fortøje',false];
         return ['Bak ind til kajen','Lidt bak ad gangen · hold agterenden lige med Q og E',false];
       }
       if(m.throttle&&m.throttle*m.shaft<0)return ['Gearet skifter','Skruen skal stoppe, før den går den anden vej',false];

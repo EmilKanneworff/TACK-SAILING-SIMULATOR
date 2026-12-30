@@ -297,7 +297,7 @@
     const e=f.engine,own=m.engines?.[0]||{},rpm=Math.abs(own.rpm||0),way=(own.gear||0)<0?-1:1;
     global.TackShake.outboard('speedboat',s,e,0,f.trim,rpm);e.steer.rotation.y=s.rudder||0;
     const turns=rpm/60/c.propulsion.gear*(own.gear?1:0);e.spin=(e.spin+(turns*dt>.31?.31+.05*Math.sin(s.time*37):turns*dt)*Math.PI*2*way)%(Math.PI*2);e.propeller.rotation.x=e.spin;
-    f.wheel.lever.rotation.z=-(own.order??m.order??0)*.62+.12;
+    f.wheel.lever.rotation.z=-global.TackShake.notch(own.order??m.order??0,own.gear||0)*.62+.12;
     for(const lamp of f.lamps)lamp.visible=!!m.lights;
     pose(scene,f,s);
     f.effects.update(scene,s,dt,env);

@@ -103,14 +103,15 @@
     {id:'mooring',name:'Bøje',group:'harbour',hint:'',part:'mooring',on:has('mooring'),
       view:c=>{const m=c.g.mooring;return {state:m.phase==='fast'?'Fast':m.distance<200?metres(m.distance):'Fri',full:m.phase==='fast'?'Fortøjet ved bøjen':m.distance<200?metres(m.distance)+' til bøjen':'Fri',
         pressed:!!c.command.mooring,off:c.reason('mooring')};},press:toggle('mooring',(c,p)=>p.order('pilot',null))},
-    {id:'tube',name:'Badering',group:'harbour',part:null,on:has('tube'),detail:'slider',step:1,
+    {id:'tube',name:'Badering',group:'leg',part:null,on:has('tube'),detail:'slider',step:1,
       view:c=>{const o=!!c.command.tube,hold=!!c.command.tubeHold,t=c.g.tube,on=t?t.riders.filter(r=>r.on).length:0,all=t?.riders.length??c.command.tubeRiders??2;
-        return {state:!o?'Inde':hold?'Holder fast':'Ude',full:!o?'Ringen ligger i båden':'Ringen er ude, '+on+' af '+all+' på'+(hold?'. De holder fast':'. Sving hårdt, og de falder af'),value:+o,pressed:o,off:c.reason('tube')};},
+        return {state:!o?'Inde':hold?'Holder fast':'Ude',full:!o?'Ringen ligger i båden':!all?'Ringen er ude uden nogen på':'Ringen er ude, '+on+' af '+all+' på'+(hold?'. De holder fast':'. Kun hårde sving begge veje med fuld gas smider dem af'),value:+o,pressed:o,off:c.reason('tube')};},
       press:(c,p)=>{if(!c.command.tube)p.order('tube',true);else if(!c.command.tubeHold)p.order('tubeHold',true);else{p.order('tube',null);p.order('tubeHold',null);}},
-      slider:{min:1,max:3,get:c=>c.command.tubeRiders??2,text:v=>Math.round(v)+(Math.round(v)===1?' person':' personer'),set:(v,p)=>p.order('tubeRiders',Math.round(v)),ends:['1','3']}},
+      slider:{min:0,max:3,get:c=>c.command.tubeRiders??2,text:v=>riders(Math.round(v)),set:(v,p)=>p.order('tubeRiders',Math.round(v)),ends:['Tom','3']}},
     {id:'land',name:'Fra land',group:'harbour',part:null,on:c=>!!global.TackLaunch?.has(c.model.id),
       view:()=>({state:'Bil og trailer',full:'Start på land med pickup og trailer. Bak ned ad rampen, og slæk spillet',off:global.FriVindLobby?.fleet?.session?'Kun når du sejler alene':''}),press:()=>global.TackLaunch.now.fromLand()}
   ];
+  const riders=n=>n?n+(n===1?' person':' personer'):'Tom ring';
   // Orders the crew may refuse or give up. They are taken back, so that a
   // control never claims something the boat is not doing.
   const HELD={anchor:g=>g.anchor.phase!=='stowed',heaveTo:g=>g.heaveTo.on,preventer:g=>g.preventer.on,mooring:g=>g.mooring.phase==='fast',berth:g=>g.berth.phase!=='free',pilot:g=>g.pilot.mode!=='off'};
@@ -149,6 +150,10 @@
   const SAILS=[['main','Storsejl'],['jib','Fok'],['code0','Code 0'],['gennaker','Gennaker'],['spinnaker','Spiler']].map(entry=>sailTool(...entry));
   const ALL=[...TOOLS,...SAILS];
 
+  // The keys that do a tool's work. F, G, H, J and M open groups, so a tool
+  // with one of those, or with none, shows the way through its group.
+  const keys=tool=>{const own=tool.hint;return own&&!'FGHJM'.includes(own)?own:global.TackKeyGroups?.now?.path(tool.id)||own;};
+
   class GearPanel{
     constructor(api){
       this.api=api;this.views=new Map();this.changed=new Set();this.boat=null;this.pending={};this.noticed='';this.reasons={};this.reasonsAt=-1;
@@ -174,10 +179,10 @@
     // The name over an icon and the state.
     button(tool){
       const name=make('span',{class:'gear-name'},tool.name),state=make('small',{class:'gear-state','aria-hidden':'true'}),full=make('span',{class:'sr-only'});
-      const root=make(tool.status?'div':'button',{class:'gear-tool gear-card','data-tool':tool.id,...(tool.status?{role:'status'}:{type:'button','aria-keyshortcuts':tool.hint?.length===1&&tool.id!=='mooring'?tool.hint:null})});
-      const parts={root,tool,name,state,full};
+      const root=make(tool.status?'div':'button',{class:'gear-tool gear-card','data-tool':tool.id,...(tool.status?{role:'status'}:{type:'button','aria-keyshortcuts':tool.hint?.length===1?tool.hint:null})});
+      const key=make('kbd',{'aria-hidden':'true'}),parts={root,tool,name,state,full,key};
       const face=make('span',{class:'gear-face',html:tool.sail?sailIcon(tool.sail):svg(tool.icon||tool.id)});parts.svg=face.firstElementChild;
-      face.append(state);root.append(face,name,full);
+      face.append(state);root.append(face,name,full);if(!tool.status)root.append(key);
       if(tool.detail)root.setAttribute('aria-haspopup','dialog');
       root.onclick=event=>{this.press(tool,root);if(event.detail&&!tool.detail)this.api.focusSea();};
       root.addEventListener('pointerenter',event=>{if(event.pointerType==='mouse')this.light(tool.part||null);});
@@ -195,8 +200,8 @@
       const full=v.full||v.state,said=': '+full+(off?'. '+off:'');
       setText(parts.full,said);
       // Fra land has its own card, and the browser's tooltip would lie over it.
-      // Havn open, 5 is the anchor, so the buoy has no number there.
-      const hint=tool.id==='mooring'?'':tool.hint,title=tool.id==='land'&&!off?'':name+' · '+(off||full)+(hint?' ('+hint+')':'');
+      const hint=keys(tool);setText(parts.key,hint);
+      const title=tool.id==='land'&&!off?'':name+' · '+(off||full)+(hint?' ('+hint+')':'');
       if(parts.title!==title)root.title=parts.title=title;
       if(parts.on!==!!using)root.toggleAttribute('data-on',parts.on=!!using);
       if(parts.busy!==!!v.busy)root.toggleAttribute('data-busy',parts.busy=!!v.busy);
@@ -277,7 +282,7 @@
     fillHelp(c){
       const threads=document.getElementById('telltaleHelp');if(threads)threads.hidden=c.model.kind==='motor';
       const list=document.getElementById('gearHelp');if(!list)return;
-      list.replaceChildren(...TOOLS.filter(t=>DOES[t.id]&&t.on(c)).flatMap(t=>[make('span',{},t.hint||(t.group==='harbour'?'H':'F')),make('span',{},make('b',{},(t.id==='engine'&&c.model.oars?'Årer':t.name)+': '),t.id==='engine'&&c.model.oars?OARS_DOES:DOES[t.id])]));
+      list.replaceChildren(...TOOLS.filter(t=>DOES[t.id]&&t.on(c)).flatMap(t=>[make('span',{},keys(t)||(t.group==='harbour'?'H':'F')),make('span',{},make('b',{},(t.id==='engine'&&c.model.oars?'Årer':t.name)+': '),t.id==='engine'&&c.model.oars?OARS_DOES:DOES[t.id])]));
     }
     settle(c){
       const stuck=c.g.berth?.reason||'';if(stuck!==this.stuck){this.stuck=stuck;if(stuck)this.say(stuck+'.',6);}
@@ -329,7 +334,14 @@
         const line=row();line.classList.add('gear-slide');line.append(input);row().append(make('small',{},slider.ends[0]),output,make('small',{},slider.ends[1]));let dragging=false;
         input.onpointerdown=()=>{dragging=true;};input.onpointerup=input.onpointercancel=()=>{dragging=false;};
         input.oninput=()=>{slider.set(+input.value/100,this);this.update();};
+        // A second press on the tool only opens this, so the tube is held on to
+        // and taken in from here.
+        let hold,take;
+        if(tool.id==='tube'){const r=row();hold=button(r,'Holder fast','Bed dem holde fast',c=>this.order('tubeHold',c.command.tubeHold?null:true));
+          take=button(r,'Tag ind','Tag baderingen ind',c=>{const out=!c.command.tube;this.order('tube',out?true:null);this.order('tubeHold',null);});}
         sync=c=>{
+          if(hold){const out=!!c.command.tube;hold.disabled=!out;hold.setAttribute('aria-pressed',String(!!c.command.tubeHold));
+            setText(take,out?'Tag ind':'Sæt ud');const label=out?'Tag baderingen ind':'Sæt baderingen ud';if(take.title!==label){take.title=label;take.setAttribute('aria-label',label);}}
           const v=slider.get(c),value=String(Math.round(v*100));
           if(!dragging&&input.value!==value)input.value=value;
           const fill=((input.value/100-slider.min)/(slider.max-slider.min)*100).toFixed(0)+'%';
@@ -403,6 +415,8 @@
       // Held down, G looks around, so its dial waits for tap below.
       if(code!=='KeyG'&&this.layout?.dials.key(event))return true;
       const c=this.context(),run=act=>{act();this.api.wake();this.update();return true;};
+      // Å is Detaljer, as every letter is taken.
+      if(code==='BracketLeft'){if(!repeat)document.getElementById('telemetryToggle').click();return true;}
       // Where there is no engine, M says so.
       if(code==='KeyM'&&c.model.kind!=='motor'&&!c.gear.has('engine')){if(!repeat)this.toggleEngine();return true;}
       if(c.gear.has('engine')){

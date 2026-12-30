@@ -15,6 +15,11 @@ const smooth=(a,b,x)=>{const t=limit((x-a)/(b-a));return t*t*(3-2*t);};
 const LENGTHS=240,DOMES=300,EVERY=.1;
 // Seconds until a third of the air is left. The large bubbles go first.
 const AIR_STAYS=8;
+// A car ferry's two screws tear far more water up than a boat's: it comes to the
+// surface close under her stern, wells up in broad heads, stands white and lies
+// long in the basin. Drawn only; the streams other boats feel are prop-wash.js's.
+const SMALL={rise:1,air:1,wild:1,size:1,high:.10,swell:1,white:1,last:1,stays:AIR_STAYS,most:99,spread:1,wide:1};
+const FERRY={rise:3.5,air:4,wild:7,size:1,most:1.7,high:.30,swell:4,white:1.8,last:1.8,stays:30,spread:2.6,wide:1.5};
 // Pixels along each side of the picture.
 const SIZES={ultra:384,high:320,balanced:256,low:160};
 
@@ -22,7 +27,7 @@ const pool=n=>({items:Array.from({length:n},()=>({life:0})),next:0,
   add(values){const q=this.items[this.next];this.next=(this.next+1)%this.items.length;return Object.assign(q,values,{age:0});}});
 
 class Race{
-  constructor(actor){this.actor=actor;this.lengths=pool(LENGTHS);this.domes=pool(DOMES);this.due=[];this.last=[];this.time=null;this.live=0;this.shore=null;this.turn=0;}
+  constructor(actor){this.actor=actor;this.boil=actor.model?.carFerry?FERRY:SMALL;this.lengths=pool(LENGTHS);this.domes=pool(DOMES);this.due=[];this.last=[];this.time=null;this.live=0;this.shore=null;this.turn=0;}
   random(){return Math.random();}
   // Speed of a length: its thrust drives all the water that has joined it, at
   // the rate at which new water passes. V is how fast the propeller runs away.
@@ -48,10 +53,10 @@ class Race{
     // her stern, boils there and runs forward along both sides.
     // At a standstill the rudder and the swirl of the blades throw it upwards at once.
     const fan=(this.random()-.5)*.14+this.sway(s.time)*(1-.6*limit(V/4))+part*(.38+.80*this.random()),c=Math.cos(fan),d=Math.sin(fan);
-    this.lengths.add({x:at.x-vx*late,y:at.y-vy*late,z:Math.max(.05,level-at.z),ux:ux*c-uy*d,uy:uy*c+ux*d,K,V,b,b0:b,v:w,rise:e.rise+(e.astern?0:.34*Math.exp(-V/1.1)),wx:0,wy:0,
+    this.lengths.add({x:at.x-vx*late,y:at.y-vy*late,z:Math.max(.05,level-at.z),ux:ux*c-uy*d,uy:uy*c+ux*d,K,V,b,b0:b,v:w,rise:(e.rise+(e.astern?0:.34*Math.exp(-V/1.1)))*this.boil.rise,stays:this.boil.stays,wx:0,wy:0,
       // The air it holds, as thick as it looks from above: the same all the way
       // along a jet from a standstill, thinner the faster she runs away from it.
-      air:(e.astern?1.4:1)*e.air*b*b*(w+V),up:0,lift:e.astern?.80:.21,follow:e.astern?.12*this.actor.model.length:.36*this.actor.model.length,life:60,seed:this.random(),under:!!e.astern,wild:e.astern?1.8:1});
+      air:this.boil.air*(e.astern?1.4:1)*e.air*b*b*(w+V),up:0,lift:e.astern?.80:.21,follow:e.astern?.12*this.actor.model.length:.36*this.actor.model.length,life:60,seed:this.random(),under:!!e.astern,wild:(e.astern?1.8:1)*this.boil.wild});
   }
   // The race does not point one way for long: it swings slowly from side to side,
   // never twice alike, so its edges bulge and draw back.
@@ -104,7 +109,7 @@ class Race{
         const each=room*q.wild*3.6*q.v*(q.v+q.V)*EVERY/(q.b*q.b)*q.up;
         if(this.random()<each*dt){
           const u=this.random(),w=q.v*(.34+.80*u*u);
-          this.dome(q,w,q.b*(.26+.78*Math.pow(this.random(),1.5)),(this.random()+this.random()-1)*1.25*q.b,(this.random()-.5)*q.b);
+          this.dome(q,w,q.b*(.26+.78*Math.pow(this.random(),1.5)),(this.random()+this.random()-1)*1.25*q.b*this.boil.spread,(this.random()-.5)*q.b*this.boil.spread);
         }
       }
     });
@@ -117,9 +122,9 @@ class Race{
   // Water that comes up spreads at once, so it stands only a hand's breadth above
   // the sea. Most of the boiling is the small bubbles of water the sea draws itself.
   dome(q,w,size,across,along,splash=0){
-    const last=limit(1.7*size/Math.max(.2,w),.45,3.2),R=Math.max(.12,size);
+    const k=this.boil,last=limit(1.7*size/Math.max(.2,w),.45,3.2)*k.last,R=Math.max(.12,Math.min(k.most,size*k.size)*(k.most<99?.45+1.1*this.random():1));
     const d=this.domes.add({x:q.x-q.uy*across+q.ux*along,y:q.y+q.ux*across+q.uy*along,vx:(q.ux*q.v+q.wx)*.62,vy:(q.uy*q.v+q.wy)*.62,w,R,last,life:last*2.6,
-      seed:this.random(),spin:(this.random()-.5)*1.5,high:Math.min(.09*R,.10,.8*w*w/(2*G)),white:limit(smooth(.06,1.,w*w/(G*R*.5))*(.05+.95*limit(q.air/(q.b*(q.v+q.V))/.22))+.35*splash)});
+      seed:this.random(),spin:(this.random()-.5)*1.5,high:Math.min(.09*R,k.high,k.swell*.8*w*w/(2*G)),white:limit(k.white*(smooth(.06,1.,w*w/(G*R*.5))*(.05+.95*limit(q.air/(q.b*(q.v+q.V))/.22))+.35*splash))});
     this.born?.(d);
   }
   clear(){for(const q of [...this.lengths.items,...this.domes.items])q.life=0;this.live=0;}
@@ -200,7 +205,7 @@ class Picture{
         if(!(q.life>0)||n*4>=p.length)continue;
         // Neighbours overlap. Each gives its share, so the sum is the speed.
         const gap=(q.v+q.V)*EVERY,wide=.62*q.b,long=Math.max(.62*q.b,.75*gap),share=gap/(long*2.5066),k=q.up*share*.92,seen=Math.exp(-1.1*Math.max(0,q.z-.5*q.b));
-        const col=q.air/(q.b*(q.v+q.V))*Math.exp(-q.age/AIR_STAYS)*Math.min(1,q.age*Math.max(4,.33*q.v/q.b));
+        const col=q.air/(q.b*(q.v+q.V))*Math.exp(-q.age/(q.stays||AIR_STAYS))*Math.min(1,q.age*Math.max(4,.33*q.v/q.b));
         p.set([q.x,-q.y,wide,long],n*4);u.set([(q.ux*q.v+q.wx)*k,-(q.uy*q.v+q.wy)*k,col*share*seen*11,q.seed],n*4);
         if(!u[n*4]&&!u[n*4+1]){u[n*4]=q.ux*1e-3;u[n*4+1]=-q.uy*1e-3;}
         n++;
