@@ -43,15 +43,11 @@
     return planAt(xb)*flare*bilge;
   }
   const paint=y=>y<0?RED:y<1.4?BOOT:y<4.4?WHITE:y<TOP?BLUE:WHITE;
-  // One part of the shell between two frames and two heights, on both sides.
+  // One part of the shell between two frames and two heights, on both sides,
+  // shaded as one curved skin.
   function shell(kit,x0,x1,heights,steps){
-    for(const side of [-1,1])for(let i=0;i<steps;i++){
-      const a=mix(x0,x1,i/steps),b=mix(x0,x1,(i+1)/steps);
-      for(let j=1;j<heights.length;j++){
-        const u=heights[j-1],v=heights[j],p=(xb,y)=>[along(xb,y),y,side*halfAt(xb,y)],q=[p(a,u),p(b,u),p(b,v),p(a,v)];
-        kit.quad(...(side>0?q:q.reverse()),paint((u+v)/2));
-      }
-    }
+    const rows=Array.from({length:steps+1},(_,i)=>{const xb=mix(x0,x1,i/steps);return heights.map(y=>[along(xb,y),y,halfAt(xb,y)]);});
+    global.TackBoatParts.skin(kit,rows,WHITE,{colors:j=>paint((heights[j]+heights[j+1])/2)});
   }
   // A flat floor between the sides at one height.
   function floor(kit,x0,x1,y,color,steps=16,inset=0){
@@ -77,10 +73,12 @@
     for(const side of [-1,1])metal.tube(CUT.map(y=>[along(cut(y),y),y,side*Math.min(notch(y),halfAt(cut(y),y))]),.055,BLACK,4);
     // The posts on the forecastle that carry the visor's arms.
     for(const z of [-1.7,1.7]){kit.box(15.7,TOP+.75,z,.5,1.5,.3,WHITE,0,0,-.22);metal.rod([14.6,TOP,z],[15.8,TOP+1.3,z],.09,GREY,6);}
-    // The bulwark over the hull side, and the ledge that takes the knocks.
-    for(const s of both)for(let i=0;i<36;i++){const a=mix(STERN,HINGE,i/36),b=mix(STERN,HINGE,(i+1)/36),p=(x,y,d=0)=>[along(x,y),y,s*(halfAt(x,y)+d)],
-        wall=[p(a,TOP),p(b,TOP),p(b,sheer(b)),p(a,sheer(a))],ledge=[[p(a,1.3,.2),p(b,1.3,.2),p(b,1.45,.2),p(a,1.45,.2)],[p(a,1.45,.2),p(b,1.45,.2),p(b,1.55),p(a,1.55)]];
-      for(const q of [wall,...ledge])kit.quad(...(s>0?q:[...q].reverse()),q===wall?WHITE:BOOT);}
+    // The bulwark over the hull side with its rounded capping, and the ledge
+    // that takes the knocks.
+    const along36=Array.from({length:37},(_,i)=>mix(STERN,HINGE,i/36)),at=(x,y,d=0)=>[along(x,y),y,halfAt(x,y)+d];
+    global.TackBoatParts.skin(kit,along36.map(x=>[at(x,TOP),at(x,sheer(x))]),WHITE);
+    global.TackBoatParts.skin(kit,along36.map(x=>[at(x,1.3,.2),at(x,1.45,.2),at(x,1.55)]),BOOT,{folds:[1]});
+    for(const s of both)global.TackCraftKit.pipe(kit,along36.map(x=>[along(x,sheer(x)),sheer(x),s*halfAt(x,sheer(x))]),.07,BLUE,{steps:0,sides:5,caps:false});
     // The bulb: a big round stem under water, standing out ahead of the bow.
     kit.ball(17.2,-.9,0,2.5,.82,.9,RED,20);
     for(const [u,v] of [[KEEL,-1.3],[-1.3,-.7],[-.7,0],[0,PORT.low]]){const p=(y,s)=>[along(BOW,y),y,s*halfAt(BOW,y)];kit.quad(p(u,-1),p(u,1),p(v,1),p(v,-1),paint((u+v)/2));}
@@ -107,18 +105,26 @@
     // The passenger house, its front raked, with five square windows a side.
     const low=[[HOUSE.x0,-HOUSE.half],[9.2,-HOUSE.half],[HOUSE.x1,-3.2],[HOUSE.x1,3.2],[9.2,HOUSE.half],[HOUSE.x0,HOUSE.half]];
     const high=[[HOUSE.x0,-HOUSE.half],[8.4,-HOUSE.half],[9.3,-3.2],[9.3,3.2],[8.4,HOUSE.half],[HOUSE.x0,HOUSE.half]];
-    house(kit,low,high,TOP,HOUSE.top,WHITE);
+    const {cap,frame,roundPlan,pipe}=global.TackCraftKit,{discs}=global.TackBoatParts,{lifebuoy}=global.TackRigParts;
+    const SEAL='#4a555b',box=(w,h,r)=>roundPlan([[-w/2,-h/2],[w/2,-h/2],[w/2,h/2],[-w/2,h/2]],r,3);
+    cap(kit,low,high,TOP,HOUSE.top,WHITE,{r:.14,corner:.45});
     // Panes, door and ports stand a little proud of the wall: flush, the two fight
     // for the same depth and flicker.
-    for(const s of both)for(let i=0;i<5;i++)glass.box(6.5-i*2.1,7.95,s*(HOUSE.half+.035),1.5,1.35,.04,GLASS);
+    // Each window in a rounded frame.
+    for(const s of both)for(let i=0;i<5;i++){const x=6.5-i*2.1;glass.box(x,7.95,s*(HOUSE.half+.035),1.5,1.35,.04,GLASS);
+      frame(kit,(u,y,inset)=>[x+u,7.95+y,s*(HOUSE.half+.058-inset)],roundPlan([[-.67,-.595],[.67,-.595],[.67,.595],[-.67,.595]],.24,2),roundPlan([[-.82,-.745],[.82,-.745],[.82,.745],[-.82,.745]],.34,2),SEAL,{proud:.04,flip:s<0});}
     const rake=Math.atan2(1.2,HOUSE.top-TOP);
     for(const z of [-2.25,-.75,.75,2.25])glass.box(mix(HOUSE.x1,9.3,.55)+.03,8.15,z,.05,1.25,1.3,GLASS,0,0,rake);
     for(const s of both)glass.box(9.35,8.15,s*4.1,.05,1.15,1.35,GLASS,0,s*-.95,rake*.8);
     // The small deck house under the wheelhouse.
-    house(kit,oct(1.2,8.6,3.6,.8),oct(1.2,8.2,3.6,.8),HOUSE.top,BRIDGE.floor,WHITE);
+    cap(kit,oct(1.2,8.6,3.6,.8),oct(1.2,8.2,3.6,.8),HOUSE.top,BRIDGE.floor,WHITE,{r:.08,corner:.35});
     // A door and two ports low on each side of the passenger house, between the
     // door and the last window.
-    for(const s of both){kit.box(-4.6,TOP+1.05,s*(HOUSE.half+.035),.9,2.1,.04,GREY);for(const x of [-3.7,-3.05])glass.box(x,TOP+1.5,s*(HOUSE.half+.035),.5,.5,.04,GLASS);}
+    for(const s of both){kit.box(-4.6,TOP+1.05,s*(HOUSE.half+.035),.9,2.1,.04,GREY);
+      frame(kit,(u,y,inset)=>[-4.6+u,TOP+1.08+y,s*(HOUSE.half+.058-inset)],box(.86,2.04,.3),box(1.04,2.22,.38),SEAL,{proud:.03,flip:s<0});
+      metal.rod([-4.33,TOP+1.0,s*(HOUSE.half+.09)],[-4.33,TOP+1.3,s*(HOUSE.half+.09)],.022,STEEL,5);
+      for(const x of [-3.7,-3.05])discs(glass,x,TOP+1.5,s*(HOUSE.half+.04),[[.25,GLASS]],{axis:'z',way:s,sides:10});
+      for(const x of [-3.7,-3.05])metal.place(new T.TorusGeometry(.27,.035,4,10),SEAL,x,TOP+1.5,s*(HOUSE.half+.075));}
 
     // The wheelhouse: floor, wall up to the sill, raked windows all round and
     // a blue edge on an overhanging roof.
@@ -134,7 +140,8 @@
       for(let k=0;k<n;k++){glass.quad(at((k+.05)/n,sill,0),at((k+.95)/n,sill,0),at((k+.95)/n,head,0),at((k+.05)/n,head,0),'#2a4450');metal.rod(at(k/n,sill),at(k/n,head),.055,WHITE,4);}
     }
     house(kit,wing(.14,.28),wing(.3,.45),head,roof,WHITE,null);
-    house(kit,wing(.34,.5),wing(.34,.5),roof,roof+.32,BLUE,WHITE);
+    cap(kit,wing(.34,.5),wing(.34,.5),roof,roof+.27,BLUE,{r:.1,corner:.5});
+    cap(kit,wing(.14,.3),wing(.14,.3),roof+.24,roof+.34,WHITE,{r:.07,corner:.45,steps:2});
     // The bridge inside: desk, screens, wheel and a chair.
     kit.box(8.75,base+.4,0,.8,.8,4.2,'#8d969a');kit.box(8.65,base+.82,0,1.0,.06,4.4,'#47545b',0,0,.16);
     for(const z of [-1.4,-.5,.5,1.4])kit.box(8.95,base+.98,z,.08,.26,.62,'#0d5a66',0,0,-.25);
@@ -162,7 +169,8 @@
     global.SailingBoatDetails.mark('motor',[kit,metal],()=>{
       for(const s of both){
         const z=s*4.25,ring=(x0,x1,w=.8)=>[[x0,z-w],[x1,z-w],[x1,z+w],[x0,z+w]],deck=TOP,lid=8.8,cage=10.0;
-        house(kit,ring(-17.2,-11.6),ring(-17.2,-13.4),deck,lid,BLUE,GREY);
+        cap(kit,ring(-17.2,-11.6),ring(-17.2,-13.4),deck,lid,BLUE,{r:.14,corner:.28});
+        kit.box(-15.3,lid+.01,z,3.55,.03,1.3,GREY);
         house(kit,ring(-17.28,-11.5,.86),ring(-17.28,-11.62,.86),deck,deck+.28,WHITE);
         house(kit,ring(-17.22,-13.36,.84),ring(-17.22,-13.36,.84),lid-.12,lid+.02,WHITE);
         // Louvres on the outer side and aft, and a door with its handle.
@@ -184,6 +192,37 @@
         for(const x of [-18.3,-10.9]){kit.drum(x,deck+.28,z,.12,.56,WHITE);kit.ball(x,deck+.6,z,.24,.12,.24,WHITE,10);}
       }
     });
+    // Lifebuoys on the rails and the wheelhouse front.
+    for(const s of both){
+      for(const x of [-11.2,-7.4])lifebuoy(kit,x,TOP+.72,s*5.68,.33,'#e2571e',{rx:0});
+      // Twin bollards aft, amidships and on the forecastle.
+      for(const [x,z] of [[-18.7,4.5],[-7.6,5.15],[14.9,2.9]]){
+        for(const d of [-.22,.22]){metal.drum(x+d,TOP+.22,s*z,.11,.36,BLACK,.10,8);metal.drum(x+d,TOP+.42,s*z,.145,.07,BLACK,.12,8);}
+        metal.box(x,TOP+.06,s*z,.78,.06,.34,BLACK);
+      }
+      // Freeing ports low in the bulwark, the mooring fairleads and the
+      // load line and draught marks.
+      const skinZ=(x,y,d)=>s*(halfAt(x,y)+d),lie=(x,y)=>Math.atan2(halfAt(x-.4,y)-halfAt(x+.4,y),.8)*s;
+      for(const x of [-17,-13,-9,-5,-1,3,7])kit.box(x,TOP+.2,skinZ(x,TOP+.2,.012),.75,.16,.03,SEAL,0,lie(x,TOP+.2));
+      for(const x of [-18.4,13.2]){const y=TOP+.55,w=along(x,y);metal.place(new T.TorusGeometry(.19,.05,4,10),SEAL,w,y,skinZ(x,y,.03),0,lie(x,y),0,1.5,1,1);}
+      const mid=halfAt(0,.75)+.03;
+      metal.place(new T.TorusGeometry(.24,.03,4,16),WHITE,0,.75,s*mid);metal.box(0,.75,s*mid,.66,.055,.02,WHITE);
+      for(const x of [-17.6,14.6])for(let k=0;k<6;k++){const y=.15+k*.22;kit.box(along(x,y),y,skinZ(x,y,.02),k%2?.16:.28,.06,.02,WHITE,0,lie(x,y));}
+      // The anchor in its pocket: shank and two flukes.
+      const az=s*(halfAt(14.2,5.0)+.17);
+      metal.rod([13.7,5.32,az],[13.7,4.72,az],.07,BLACK,6);
+      for(const d of [-1,1])metal.rod([13.7,4.72,az],[13.7+d*.42,4.98,az],.065,BLACK,6,.025);
+      // Backs and legs for the benches aft.
+      for(const x of [-16.5,-13.5,-10.5]){kit.box(x,TOP+.82,s*.96,1.8,.34,.07,'#8d6b45',-s*.16);
+        for(const d of [-.75,.75]){kit.box(x+d,TOP+.22,s*1.2,.07,.44,.38,SEAL);metal.rod([x+d,TOP+.45,s*.98],[x+d,TOP+.92,s*.93],.025,SEAL,4);}}
+      // Aerials and a floodlight on each side of the wheelhouse roof.
+      metal.rod([3.6,BRIDGE.roof+.32,s*4.6],[3.5,BRIDGE.roof+2.2,s*4.75],.028,WHITE,4,.012);
+      metal.rod([9.2,BRIDGE.roof+.32,s*5.4],[9.2,BRIDGE.roof+.55,s*5.4],.05,SEAL,5);
+      kit.box(9.24,BRIDGE.roof+.62,s*5.4,.2,.2,.3,WHITE,0,0,-.3);metal.box(9.36,BRIDGE.roof+.59,s*5.4,.03,.15,.24,'#fff6d0',0,0,-.3);
+      kit.ball(4.6,BRIDGE.roof+.5,s*2.4,.2,.18,.2,WHITE,8);
+    }
+    // A door from the car deck house onto the fore deck, with its rounded sill.
+    pipe(kit,[[HOUSE.x1+.02,TOP+.12,-3.1],[HOUSE.x1+.02,TOP+.12,3.1]],.09,SEAL,{steps:0,sides:6});
     // Mast: two legs with cross bars, a yard, the radar and two stays.
     const M=5.2,up=roof+.32;
     // The radar on its own white post, forward and to port.
@@ -261,7 +300,8 @@
   // A small family car, 4.2 m, nose towards +x. White parts take the paint.
   function carShape(T){
     const kit=new global.SailingBoatDetails.Kit(T);
-    kit.box(0,.62,0,4.2,.56,1.74,'#ffffff');kit.box(-.3,1.11,0,2.2,.46,1.62,GLASS);kit.box(-.38,1.37,0,1.85,.09,1.58,'#ffffff');
+    const {soft}=global.TackCraftKit;
+    soft(kit,0,.62,0,4.2,.58,1.74,'#ffffff',{r:.22,seg:3});soft(kit,-.3,1.12,0,2.3,.50,1.62,GLASS,{r:.18,taper:.82,seg:3});soft(kit,-.36,1.37,0,1.75,.11,1.38,'#ffffff',{r:.05,seg:3});
     for(const x of [-1.35,1.35])for(const z of [-.82,.82])kit.place(new T.CylinderGeometry(.33,.33,.22,12),'#121314',x,.33,z,Math.PI/2);
     for(const z of [-.6,.6]){kit.box(2.11,.68,z,.03,.14,.3,'#fff3c4');kit.box(-2.11,.7,z,.03,.14,.26,'#8e1712');}
     return kit.build(null).geometry;

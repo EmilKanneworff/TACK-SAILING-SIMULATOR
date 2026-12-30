@@ -1,3 +1,33 @@
+/* Small gear that more than one sailing boat carries. It lives here, in the
+   first of those model files to load, and belongs in craft-kit.js. The shared
+   shapes are looked up when a boat is built, as they load after this file. */
+(function(global){
+  'use strict';
+  // A winch or a small capstan standing on (x,y,z): flared foot, waisted drum
+  // and a cap. With a handle's bearing given, the handle lies in it.
+  function winch(kit,x,y,z,r,h,color,{handle,grip='#1b1e20',sides=10}={}){
+    global.TackCraftKit.loft(kit,[[0,1.18],[.16,.80],[.68,.84],[.80,1.08],[.94,.88],[1,.45],[1,.03]].map(([v,k])=>({x,y:y+v*h,z,a:r*k,b:r*k})),color,{sides,cap:false});
+    if(handle==null)return;
+    const end=[x+Math.cos(handle)*r*3,y+h*1.12,z+Math.sin(handle)*r*3];
+    kit.rod([x,y+h,z],[x,y+h*1.12,z],r*.22,color,5);kit.rod([x,y+h*1.12,z],end,r*.14,color,5);
+    kit.rod(end,[end[0],end[1]+h*.6,end[2]],r*.2,grip,6);
+  }
+  // A block: two cheeks and the sheave between them, seen from the side.
+  function block(kit,x,y,z,color,{r=.035,sheave='#c3cacc',axis='z'}={}){
+    global.TackBoatParts.discs(kit,x,y,z,[[r,color,-r*.34],[r,color,r*.34],[r*.72,sheave,0]],{axis,way:1,sides:8,thick:r*.2});
+  }
+  // A fairlead or pad eye: a closed loop standing on the deck, along x.
+  function eye(kit,x,y,z,color,{size=.05,wire=.009}={}){
+    global.TackCraftKit.pipe(kit,[[x-size,y,z],[x-size*.6,y+size*.8,z],[x+size*.6,y+size*.8,z],[x+size,y,z]],wire,color,{steps:0,sides:5,caps:false});
+  }
+  // A lifebuoy lying flat, open towards a bearing when it is a horseshoe.
+  function lifebuoy(kit,x,y,z,r,color,{band='#f4f2ea',open=0,turn=0,rx=Math.PI/2}={}){
+    const T=kit.T,arc=Math.PI*2-open;
+    kit.place(new T.TorusGeometry(r,r*.27,6,18,arc),color,x,y,z,rx,0,turn);
+    for(let i=0;i<3;i++)kit.place(new T.TorusGeometry(r,r*.29,6,2,.22),band,x,y,z,rx,0,turn+arc*(i+.5)/3-.11);
+  }
+  global.TackRigParts={winch,block,eye,lifebuoy};
+})(globalThis);
 /* Nordisk Folkebåd above and below the water: clinker planks that overlap, a
    flat raked transom, a long keel with the rudder hung on its sternpost, a
    tiller, a small wooden cabin and a fractional rig with jumper struts on a
@@ -272,14 +302,22 @@
       const rail=range(-.85,.55,4).map(x=>[x,shape.roof(x,shape.width(x)*.8)+.055,side*shape.width(x)*.8]);
       kit.tube(rail,.014,TEAK,5);for(const [x,y,z] of rail)kit.rod([x,y-.05,z],[x,y,z],.012,TEAK,5);
     }
-    // Sliding hatch, and the knobs on the doors.
+    const {pipe,plank,loft}=global.TackCraftKit,{cleat,discs}=global.TackBoatParts,{winch,block,eye,lifebuoy}=global.TackRigParts;
+    // Sliding hatch on its two runners, washboards, and the knobs on the doors.
     const top=shape.roof(ROOF_AFT,0);
-    kit.box(ROOF_AFT+.30,shape.roof(ROOF_AFT+.30,0)+.028,0,.58,.035,.62,VARNISH,0,0,-.04);
+    plank(kit,ROOF_AFT+.30,shape.roof(ROOF_AFT+.30,0)+.032,0,.60,.042,.62,VARNISH,{e:.018,sides:20});
+    for(const z of [-.34,.34])kit.rod([ROOF_AFT,shape.roof(ROOF_AFT,z)+.016,z],[ROOF_AFT+.82,shape.roof(ROOF_AFT+.82,z)+.016,z],.014,TEAK,6);
+    for(const z of [-.12,.12])kit.box(ROOF_AFT+.04,shape.roof(ROOF_AFT+.04,z)+.062,z,.035,.016,.06,BRONZE);
+    for(let k=1;k<=4;k++)kit.box(ROOF_AFT-.004,mix(c.floorY+.05,top,k/5),0,.006,.008,.56,DEEP);
     kit.box(ROOF_AFT-.006,(c.floorY+top)/2,0,.008,top-c.floorY-.05,.012,BRONZE);
     for(const z of [-.05,.05])metal.ball(ROOF_AFT-.02,top-.18,z,.016,.016,.016,BRONZE,8);
-    // Forehatch, stem head fitting, and the horse for the mainsheet.
-    kit.box(2.05,B.deckAt(m,2.05,0)+.02,0,.48,.045,.46,VARNISH);
-    kit.box(2.05,B.deckAt(m,2.05,0)+.047,0,.40,.012,.38,CANVAS);
+    // Forehatch with rounded corners, hinges and a handle.
+    const hatch=B.deckAt(m,2.05,0);
+    plank(kit,2.05,hatch+.025,0,.50,.055,.48,VARNISH,{e:.018,sides:20});
+    plank(kit,2.05,hatch+.054,0,.40,.014,.38,CANVAS,{e:.006,sides:20});
+    for(const z of [-.13,.13])metal.box(2.29,hatch+.058,z,.07,.012,.045,BRONZE);
+    eye(metal,1.83,hatch+.06,0,BRONZE,{size:.04});
+    // Stem head fitting, and the horse for the mainsheet.
     metal.box(bow-.10,B.deckAt(m,bow-.1,0)+.03,0,.18,.035,.06,BRONZE);
     metal.rod([-2.10,c.floorY+.28,-.55],[-2.10,c.floorY+.28,.55],.014,BRONZE,6);
     for(const z of [-.55,.55])metal.rod([-2.10,c.floorY,z],[-2.10,c.floorY+.28,z],.014,BRONZE,6);
@@ -288,10 +326,42 @@
     global.SailingBoatDetails.mark('berth',[kit],()=>{
       for(const {x} of m.cleats)for(const side of [-1,1]){
         const z=side*(rim(x)-.13),y=B.deckAt(m,x,z);
-        metal.rod([x-.04,y,z],[x-.04,y+.04,z],.011,BRONZE,5);metal.rod([x+.04,y,z],[x+.04,y+.04,z],.011,BRONZE,5);
-        metal.rod([x-.11,y+.045,z],[x+.11,y+.045,z],.013,BRONZE,6);
+        cleat(metal,x,y,z,BRONZE,{size:1.15});
       }
     });
+    // Fairleads in the toe rail forward and aft, and the straps of the rudder head.
+    for(const side of [-1,1]){
+      for(const x of [3.25,-3.55]){const z=side*Math.max(.03,rim(x)-.05);eye(metal,x,B.deckAt(m,x,z)+.012,z,BRONZE);}
+      for(const y of [.22,.52])metal.box(transom(y)-.012,y,side*.06,.012,.05,.07,BRONZE,0,0,-.55);
+    }
+    // Round capping on the coamings, and a winch for each jib sheet on top.
+    for(const side of [-1,1]){
+      const sill=range(c.x0,ROOF_AFT,12).map(x=>{const t=clamp((x-c.x0)/(ROOF_AFT-c.x0),0,1),z=mix(Math.min(c.halfWidth,rim(x)-.1),shape.width(ROOF_AFT),t**5)+.012;
+        return [x,B.deckAt(m,x,z-.012)+mix(.085,.215,t*t)+.004,side*z];});
+      pipe(kit,sill,.021,TEAK,{steps:0,sides:6});
+      const x=c.x1-.20,z=side*(c.halfWidth+.035),y=B.deckAt(m,x,z)+.125;
+      plank(kit,x,y,z,.19,.03,.15,VARNISH,{sides:14});
+      winch(metal,x,y+.015,z,.058,.10,BRONZE,{handle:side*2.4});
+      // A block for the sheet on its track, and the jib car's eye.
+      block(kit,.02,B.deckAt(m,.02,.86)+.092,side*.86,BLACK);
+    }
+    for(const z of [-.04,.04])block(kit,-2.10,c.floorY+.325,z,BLACK,{r:.038});
+    // Compass in a brass ring beside the doors.
+    const dial=(c.floorY+top)/2+.14;
+    discs(metal,ROOF_AFT-.012,dial,.40,[[.082,BRONZE],[.064,'#e9e6da',.008],[.014,BLACK,.014]],{sides:16});
+    kit.box(ROOF_AFT-.028,dial,.40,.004,.10,.012,'#b8342a',.6);
+    // Mushroom ventilator, the boat hook lashed along the roof, and the mast's boot.
+    const vy=shape.roof(.52,0);
+    loft(metal,[[0,.055],[.05,.055],[.055,.105],[.085,.095],[.105,.04],[.106,.004]].map(([v,r])=>({x:.52,y:vy+v,a:r,b:r})),BRONZE,{sides:14,cap:false});
+    const hook=range(-.75,.70,3).map(x=>[x,shape.roof(x,.36)+.035,-.36]);
+    pipe(kit,hook,.017,'#c29052',{steps:0,sides:6});
+    pipe(metal,[hook.at(-1),[.79,hook.at(-1)[1],-.36],[.81,hook.at(-1)[1],-.31],[.75,hook.at(-1)[1],-.30]],.008,BRONZE,{round:.03,sides:5,steps:3});
+    for(const x of [-.5,.45])kit.box(x,shape.roof(x,.36)+.035,-.36,.035,.045,.07,DEEP);
+    kit.place(new T.TorusGeometry(.066,.022,6,14),BLACK,m.mastX,shape.roof(m.mastX,0)+.012,0,Math.PI/2);
+    for(const z of [-.14,.14])cleat(metal,m.mastX-.14,shape.roof(m.mastX-.14,z)+.008,z,BRONZE,{size:.8});
+    // A horseshoe buoy on the after deck, and the tail of the sheet coiled below.
+    lifebuoy(kit,-3.24,B.deckAt(m,-3.24,-.34)+.06,-.34,.17,'#e2571e',{open:1.5,turn:.75,rx:Math.PI/2});
+    kit.coil(c.x0+.45,c.floorY+.02,.30,.12,'#cfc6ac',3);
     // The anchor lies on the foredeck.
     const anchor=new global.SailingBoatDetails.Kit(T),x=2.75,y=B.deckAt(m,x,0)+.035,iron='#8e979a';
     anchor.rod([x-.32,y,0],[x+.22,y,0],.014,iron);anchor.rod([x+.22,y,-.14],[x+.22,y,.14],.014,iron);anchor.rod([x-.30,y,-.17],[x-.30,y,.17],.016,iron);
