@@ -179,7 +179,7 @@
   // Fittings that never move.
   function fittings(kit,metal,scene){
     const T=scene.T,m=scene.model,y=beamY(m),z=Math.max(...m.hullOffsets),half=z-m.hullBeam*.35,deck=x=>B().deckAt(m,x),top=x=>deck(x)+.043;
-    const {pipe,plank,loft}=global.TackCraftKit,{cleat,discs}=global.TackBoatParts,{block,eye}=global.TackRigParts;
+    const {pipe,plank,loft,cleat,hatch,block}=global.TackCraftKit,{discs}=global.TackBoatParts;
     const STRAP='#3a4248',TRIM='#8d979c';
     for(const side of m.hullOffsets){
       // Rounded castings where the beams end and where the pylons enter the hull.
@@ -189,8 +189,7 @@
         loft(kit,[[0,.092,.078],[.018,.092,.078],[.055,.064,.058],[.056,.01,.01]].map(([v,a,b])=>({x,y:top(x)-.012+v,z:side,a,b,p:3})),TRIM,{sides:12,cap:false});
       }
       // A round inspection hatch on each deck, ringed and with its two grips.
-      discs(kit,1.02,top(1.02)+.006,side,[[.095,BLACK],[.078,'#dcdcd4',.007],[.012,BLACK,.01]],{axis:'y',way:1,sides:16});
-      kit.box(1.02,top(1.02)+.02,side,.10,.006,.014,TRIM);
+      hatch(kit,[1.02,top(1.02)+.002,side],[0,1,0],BLACK,{r:.095,lid:'#dcdcd4'});
       // Tang for the bridle at the bow, a drain plug and the gudgeons aft.
       const bow=m.hullSections.at(-1)[0]-.35,stern=m.hullSections[0][0];
       metal.box(bow,deck(bow)+.04,side,.07,.035,.010,ALU);
@@ -205,8 +204,8 @@
       metal.box(.20,m.deckY+.05,side*(z+.12),.07,.03,.012,ALU);
       metal.rod([.20,m.deckY+.06,side*(z+.12)],[.20,m.deckY+.20,side*(z+.115)],.009,ALU,5);
       // Jib sheet cleats and blocks on the front beam.
-      block(kit,.95,y+.075,side*.55,BLACK,{axis:'x'});
-      cleat(metal,FRONT,y+.040,side*.30,ALU,{size:.85});
+      block(kit,.95,y+.045,side*.55,BLACK,TRIM,{r:.03});
+      cleat(kit,FRONT,y+.040,side*.30,BLACK,{ry:Math.PI,jaw:ALU,size:1.2});
       // Padded toe straps along the trampoline, held down at each end.
       pipe(kit,[[AFT+.05,y+.02,side*.30],[AFT+.30,y+.07,side*.34],[-.40,y+.07,side*.34],[-.15,y+.02,side*.30]],.022,BLACK,{round:.12,sides:6,steps:3});
       for(const x of [AFT+.05,-.15])kit.box(x,y+.02,side*.31,.06,.012,.09,STRAP);
@@ -223,7 +222,7 @@
     metal.tube(range(-1,1,8).map(q=>[AFT-.02,y+.055,q*.85]),.012,ALU,6);
     for(const q of [-.87,.87])kit.box(AFT-.02,y+.055,q,.05,.035,.035,BLACK);
     plank(kit,AFT-.02,y+.072,0,.10,.032,.15,BLACK,{sides:14});
-    block(kit,AFT,y+.125,0,BLACK,{r:.045});block(kit,AFT+.09,y+.085,0,BLACK,{r:.026,sheave:'#c4332b'});
+    block(kit,AFT-.02,y+.085,0,BLACK,TRIM,{r:.045});block(kit,AFT+.09,y+.055,0,BLACK,'#c4332b',{r:.026});
     for(const side of [-1,1])kit.box(AFT+.15,y+.062,side*.035,.05,.03,.026,TRIM);
     // Mast step ball and rotator arm, and the lines coiled on the cloth.
     metal.ball(m.mastX,y+.055,0,.045,.045,.045,ALU,10);

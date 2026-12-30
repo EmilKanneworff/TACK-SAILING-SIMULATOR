@@ -183,7 +183,7 @@
   // Fixed gear, merged into the shared painted and metal fittings.
   function fittings(kit,metal,scene){
     const T=scene.T,m=scene.model,B=global.SailingBoats,D=m.deckY,c=m.cockpit,bow=m.hullSections.at(-1)[0],aft=m.hullSections[0][0];
-    const {pipe,plank,loft}=global.TackCraftKit,{discs}=global.TackBoatParts,{winch,block,eye}=global.TackRigParts;
+    const {pipe,plank,loft}=global.TackCraftKit,{discs}=global.TackBoatParts,{winch,eye}=global.TackRigParts;
     const xs=stations(m),rim=x=>Math.max(.01,B.halfBeamAt(m,x)),level=x=>B.deckAt(m,x,rim(x));
     for(const side of [-1,1]){
       // Low varnished toe rail, rounded over, and the gold cove line under it.
@@ -237,7 +237,7 @@
       winch(metal,m.mastX-.55,on(m.mastX-.55,side*.34),side*.34,.085,.17,BRONZE,{sides:8});
       const track=side*(rim(-.9)-.22);
       metal.box(-1.6,on(-1.6,track)+.022,track,2.0,.025,.05,BRONZE);
-      block(metal,-1.6,on(-1.6,track)+.10,track,BRONZE,{r:.075,sheave:BLACK});
+      metal.box(-1.6,on(-1.6,track)+.065,track,.20,.06,.09,BRONZE);
       eye(metal,aft+.55,level(aft+.55)+.01,side*(rim(aft+.55)-.14),BRONZE,{size:.09,wire:.018});
     }
     // The binnacle before the wheel: a varnished column with the compass under its dome.

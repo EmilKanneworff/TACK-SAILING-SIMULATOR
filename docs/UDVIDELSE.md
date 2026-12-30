@@ -42,6 +42,8 @@ Læs forælderens PR (`gh pr view N --json files`) og gå listen igennem.
 2. `assets/<båd>-model.js`: saml faste dele i få meshes (loft ca. 45.000 trekanter og 36 tegnekald).
    Tegnekald spares med `TackCraftKit.join` (flader med samme materiale) og masteled med fast andel i radius (tegnes i ét kald).
    Færdige småting: `cleat`, `hatch`, `block`.
+   Spil, pullert-øje og redningskrans: `TackRigParts` (øverst i `folkboat-model.js`); glat skrogskind og hornklampe: `TackBoatParts`
+   (øverst i `minijet-model.js`). Begge hører til i `craft-kit.js`. Nye småting lægges i bådens samlede `kit`/`metal`, så koster de ingen tegnekald.
 3. `assets/<båd>-helm.js`: kun motorbåde med egen førerplads.
 4. `assets/model-<båd>.webp`: billede til bådvalget, optaget fra spillet.
 5. `tests/<båd>.test.js`.

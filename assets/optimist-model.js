@@ -23,11 +23,11 @@ function fittings(kit,metal,scene){
  const silver=scene.mat('#b9c0c3',{metalness:.55,roughness:.35});for(const part of scene.mast||[])part.material=silver;
  // The mast goes through a thwart across the bow, and stands on a step on the floor.
  const mast=m.mastX,wide=half(mast)-.03;
- const {soft,plank,pipe,loft,cap,valve}=global.TackCraftKit,{cleat}=global.TackBoatParts,{block,eye}=global.TackRigParts;
+ const {soft,plank,pipe,loft,cap,valve,cleat,block}=global.TackCraftKit,{eye}=global.TackRigParts;
  plank(kit,mast,deck-.035,0,.14,.026,2*wide,THWART,{p:10,e:.011,sides:24});
  // The mast's collar in the thwart, and a cleat each side of it for the sail's lines.
  kit.place(new scene.T.TorusGeometry(.032,.010,6,14),DARK,mast,deck-.019,0,Math.PI/2);
- for(const side of [-1,1])cleat(kit,mast,deck-.022,side*.16,DARK,{size:.62});
+ for(const side of [-1,1])cleat(kit,mast,deck-.022,side*.16,DARK,{size:.85});
  // The bottom climbs towards the bow, so what stands forward stands on it where it is.
  const on=x=>Math.max(floor,scene.bottomAt(x,0)+.01);
  kit.box(mast,on(mast)+.02,0,.10,.04,.10,THWART);
@@ -74,7 +74,7 @@ function fittings(kit,metal,scene){
  scene.travelerBlock?.position.set(pin,floor+.055,0);for(const rope of scene.travelerRope||[])rope.visible=false;
  scene.sheetFoot=scene.V(lead,floor+.11,0);scene.sheetLead?.position.copy(scene.sheetFoot);
  kit.box(lead,floor+.018,0,.09,.022,.07,'#25292b');
- block(kit,lead,floor+.092,0,DARK,{r:.036,sheave:'#b9392d'});block(kit,pin,floor+.055,0,DARK,{r:.022});
+ block(kit,lead,floor+.028,0,DARK,'#b9392d',{r:.036});block(kit,pin,floor+.012,0,DARK,ALU,{r:.022});
  // Corner knees under the gunwale, the inner edge of the rail, and what sits on the two transoms.
  const T_=scene.T,ends=m.hullSections.map(q=>q[0]),aft=ends[0],fore=ends.at(-1),sheer=x=>global.SailingBoats.deckAt(m,x)-m.gunwale;
  for(const [x,to] of [[aft,1],[fore,-1]])for(const side of [-1,1]){

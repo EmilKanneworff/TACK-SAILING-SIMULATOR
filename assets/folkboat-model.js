@@ -1,6 +1,7 @@
-/* Small gear that more than one sailing boat carries. It lives here, in the
-   first of those model files to load, and belongs in craft-kit.js. The shared
-   shapes are looked up when a boat is built, as they load after this file. */
+/* Small gear that more than one sailing boat carries, beside the cleats, hatches
+   and blocks of craft-kit.js. It lives here, in the first of those model files
+   to load, and belongs there too. craft-kit.js loads after this file, so its
+   shapes are looked up when a boat is built. */
 (function(global){
   'use strict';
   // A winch or a small capstan standing on (x,y,z): flared foot, waisted drum
@@ -12,10 +13,6 @@
     kit.rod([x,y+h,z],[x,y+h*1.12,z],r*.22,color,5);kit.rod([x,y+h*1.12,z],end,r*.14,color,5);
     kit.rod(end,[end[0],end[1]+h*.6,end[2]],r*.2,grip,6);
   }
-  // A block: two cheeks and the sheave between them, seen from the side.
-  function block(kit,x,y,z,color,{r=.035,sheave='#c3cacc',axis='z'}={}){
-    global.TackBoatParts.discs(kit,x,y,z,[[r,color,-r*.34],[r,color,r*.34],[r*.72,sheave,0]],{axis,way:1,sides:8,thick:r*.2});
-  }
   // A fairlead or pad eye: a closed loop standing on the deck, along x.
   function eye(kit,x,y,z,color,{size=.05,wire=.009}={}){
     global.TackCraftKit.pipe(kit,[[x-size,y,z],[x-size*.6,y+size*.8,z],[x+size*.6,y+size*.8,z],[x+size,y,z]],wire,color,{steps:0,sides:5,caps:false});
@@ -26,7 +23,7 @@
     kit.place(new T.TorusGeometry(r,r*.27,6,18,arc),color,x,y,z,rx,0,turn);
     for(let i=0;i<3;i++)kit.place(new T.TorusGeometry(r,r*.29,6,2,.22),band,x,y,z,rx,0,turn+arc*(i+.5)/3-.11);
   }
-  global.TackRigParts={winch,block,eye,lifebuoy};
+  global.TackRigParts={winch,eye,lifebuoy};
 })(globalThis);
 /* Nordisk Folkebåd above and below the water: clinker planks that overlap, a
    flat raked transom, a long keel with the rudder hung on its sternpost, a
@@ -302,7 +299,7 @@
       const rail=range(-.85,.55,4).map(x=>[x,shape.roof(x,shape.width(x)*.8)+.055,side*shape.width(x)*.8]);
       kit.tube(rail,.014,TEAK,5);for(const [x,y,z] of rail)kit.rod([x,y-.05,z],[x,y,z],.012,TEAK,5);
     }
-    const {pipe,plank,loft}=global.TackCraftKit,{cleat,discs}=global.TackBoatParts,{winch,block,eye,lifebuoy}=global.TackRigParts;
+    const {pipe,plank,loft,block,cleat:camCleat}=global.TackCraftKit,{cleat,discs}=global.TackBoatParts,{winch,eye,lifebuoy}=global.TackRigParts;
     // Sliding hatch on its two runners, washboards, and the knobs on the doors.
     const top=shape.roof(ROOF_AFT,0);
     plank(kit,ROOF_AFT+.30,shape.roof(ROOF_AFT+.30,0)+.032,0,.60,.042,.62,VARNISH,{e:.018,sides:20});
@@ -343,9 +340,9 @@
       plank(kit,x,y,z,.19,.03,.15,VARNISH,{sides:14});
       winch(metal,x,y+.015,z,.058,.10,BRONZE,{handle:side*2.4});
       // A block for the sheet on its track, and the jib car's eye.
-      block(kit,.02,B.deckAt(m,.02,.86)+.092,side*.86,BLACK);
+      block(kit,.02,B.deckAt(m,.02,.86)+.056,side*.86,BLACK,STEEL,{r:.032});
     }
-    for(const z of [-.04,.04])block(kit,-2.10,c.floorY+.325,z,BLACK,{r:.038});
+    for(const z of [-.04,.04])block(kit,-2.10,c.floorY+.290,z,BLACK,STEEL,{r:.032});
     // Compass in a brass ring beside the doors.
     const dial=(c.floorY+top)/2+.14;
     discs(metal,ROOF_AFT-.012,dial,.40,[[.082,BRONZE],[.064,'#e9e6da',.008],[.014,BLACK,.014]],{sides:16});
@@ -358,7 +355,7 @@
     pipe(metal,[hook.at(-1),[.79,hook.at(-1)[1],-.36],[.81,hook.at(-1)[1],-.31],[.75,hook.at(-1)[1],-.30]],.008,BRONZE,{round:.03,sides:5,steps:3});
     for(const x of [-.5,.45])kit.box(x,shape.roof(x,.36)+.035,-.36,.035,.045,.07,DEEP);
     kit.place(new T.TorusGeometry(.066,.022,6,14),BLACK,m.mastX,shape.roof(m.mastX,0)+.012,0,Math.PI/2);
-    for(const z of [-.14,.14])cleat(metal,m.mastX-.14,shape.roof(m.mastX-.14,z)+.008,z,BRONZE,{size:.8});
+    for(const z of [-.14,.14])camCleat(kit,m.mastX-.14,shape.roof(m.mastX-.14,z)+.006,z,BLACK,{jaw:BRONZE,size:1.3});
     // A horseshoe buoy on the after deck, and the tail of the sheet coiled below.
     lifebuoy(kit,-3.24,B.deckAt(m,-3.24,-.34)+.06,-.34,.17,'#e2571e',{open:1.5,turn:.75,rx:Math.PI/2});
     kit.coil(c.x0+.45,c.floorY+.02,.30,.12,'#cfc6ac',3);
