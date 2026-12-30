@@ -2479,6 +2479,8 @@ function appendageBlade(s,a,model,blade,angle,env,dt,previous,waterInertia){
  if(geometry)geometry.sections=[];
  let airSupply=0,wetSpan=0,wetCentre=0,wetAcceleration=0;
  const build=laser&&bladeLiftLag(laser.sections,{a,along,across},blade,angle,dt,previous),lagSlope=build?Math.tan(build.lag):0;
+ // The player's steering setting on a sailing boat: the rudder grips harder.
+ const grip=blade.steering?root.SailingPowerboat?.rudderGrip(model)??1:1;
  const downwash=blade.steering?keelDownwash(s,model):0,race=blade.steering?(model.propulsion?root.SailingFerry.race(s):s.gear?.engine?root.SailingGear.race(s):0):0;
  for(let i=0;i<4;i++){
   const fraction=(i+.5)/4;
@@ -2503,7 +2505,7 @@ function appendageBlade(s,a,model,blade,angle,env,dt,previous,waterInertia){
   const nearSurface=1-smooth(blade.chord*.35,blade.chord*1.5,contact.depth);
   // An outboard's leg drags air down with it when it comes in from a jump.
   const ventilation=Math.max((previous?.ventilation||0)*(.30+.70*nearSurface),blade.steering&&s.motor?.air||0);
-  const force=foil(u,v,angle,blade.area*areaFraction,model,ventilation,blade.steering);
+  const force=foil(u,v,angle,blade.area*areaFraction*grip,model,ventilation,blade.steering);
   const forward=along.f*force.forward+across.f*force.side,side=along.r*force.forward+across.r*force.side,vertical=along.up*force.forward+across.up*force.side;
   const q=bodyOffset(s,p),m=forceMoment(s,p,forward,side);
   if(waterInertia){
@@ -2721,7 +2723,7 @@ function helmTravel(c,o){
  if(c.hand&&o.steer)return root.SailingPowerboat.travel(c,o.forward,o.motor);
  const travel=bladeTravel(c,o),more=c.hand?1:root.SailingPowerboat?.steerFactor(c,o.forward)??1;
  // The player's steering setting, short of laying a blade across the stream.
- return more===1?travel:Math.min(travel*more,Math.max(travel,60*DEG));
+ return more===1?travel:Math.min(travel*more,Math.max(travel,root.SailingPowerboat?.lockOf(c)??60*DEG));
 }
 function bladeTravel(c,{steer,digital,easy,flight,speed,forward,heldSeconds,engine}){
  const waterborneMax=c.waterborneRudderMax??c.rudderMax;

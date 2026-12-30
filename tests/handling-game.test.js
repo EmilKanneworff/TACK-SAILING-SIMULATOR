@@ -1,4 +1,5 @@
-// The two sliders under Detaljer in the game itself: on boats with a motor only,
+// The sliders under Detaljer in the game itself: engine and steering on boats
+// with a motor, steering and sails on sailing boats,
 // kept in the browser, and read by the physics.
 const { test, expect } = require('@playwright/test');
 const { spawn } = require('node:child_process');
@@ -30,7 +31,7 @@ for (const boat of ['rib', 'gummi', 'ferry']) test(`${boat} has the two sliders,
   await expect(page.locator('#handlingTune')).toBeVisible();
   for (const key of ['power', 'steer']) {
     await expect(page.locator('#handling-' + key)).toHaveValue('1');
-    await expect(page.locator('#handling-' + key)).toHaveAttribute('max', key === 'power' ? '5' : '2');
+    await expect(page.locator('#handling-' + key)).toHaveAttribute('max', key === 'power' ? '10' : '2');
   }
   await set(page, 'power', '5');
   await set(page, 'steer', '1.5');
@@ -41,7 +42,20 @@ for (const boat of ['rib', 'gummi', 'ferry']) test(`${boat} has the two sliders,
   expect(errors).toEqual([]);
 });
 
-test('a boat without a motor has no sliders', async ({ page }) => {
+// A sailing boat without a motor steers by her rudder alone: she gets steering
+// and sail power, but no engine (owner, 30 Dec).
+test('a sailing boat without a motor has steering and sails, no engine', async ({ page }) => {
+  test.setTimeout(120000);
   await aboard(page, 'laser');
+  await expect(page.locator('#handlingTune')).toBeVisible();
+  await expect(page.locator('#handling-steer')).toBeVisible();
+  await expect(page.locator('#handling-sail')).toBeVisible();
+  await expect(page.locator('#handling-power')).toBeHidden();
+  await set(page, 'steer', '2');
+  expect(await page.evaluate(() => SailingPowerboat.tuning.laser.steer)).toBe(2);
+});
+
+test('a windsurfer has no sliders', async ({ page }) => {
+  await aboard(page, 'windsurfer');
   await expect(page.locator('#handlingTune')).toBeHidden();
 });

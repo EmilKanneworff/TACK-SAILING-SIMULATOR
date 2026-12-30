@@ -169,6 +169,10 @@ const revsOf=c=>Math.cbrt(tuned(c,'power'));
 const boostOf=c=>c.handling?.power??1;
 // More steering counts in full up to half speed and not at all at top speed,
 // where more lock or a quicker wheel would throw her over.
+// A sailing boat with only a rudder gets more lock, but no more than 40
+// degrees, where a rudder starts to stall and turns her less, and a blade
+// that grips harder (owner, 30 Dec).
+const ruddered=c=>sailable(c)&&!TUNABLE.includes(c.id),rudderGrip=c=>ruddered(c)?tuned(c,'steer'):1,lockOf=c=>ruddered(c)?40*D:60*D;
 const steerFactor=(c,way=0)=>{const f=(c.handling?.steer??1)*tuned(c,'steer');return f>1?mix(f,1,smooth(8,20,Math.abs(way))):f;};
 // The angle a full wheel gives the engines at this speed.
 const travel=(c,forward,m)=>Math.min(50*D,curve(c.hand,Math.abs(forward))*steerFactor(c,forward))*(m?.ease??1);
@@ -402,5 +406,5 @@ const race=s=>s.motor?.wash||0;
 // a little over the other, and at idle each hunts by itself. The thrust is
 // worked out without it, so it never pulls her off her course.
 const counter=(rpm,limit,time,i=0)=>rpm*(1+(i?-.0034:.0034)+(1-smooth(.12,.35,rpm/limit))*(.009*Math.sin(time*(2.1+i*.43)+i)+.006*Math.sin(time*(5.3+i*.7)))+.0012*Math.sin(time*(.31+i*.17)+i*2));
-root.SailingPowerboat={TUNABLE,tuning,sailable,sailOf,pullOf,revsOf,boostOf,steerFactor,kick,age,jolt,KICKS,counter,dipped,create,prepare,setTrim:trim,accumulator,hub,travel,blades,lifted,forces,hull,propeller,race,hump,strips,leverFor};
+root.SailingPowerboat={TUNABLE,tuning,sailable,sailOf,rudderGrip,lockOf,pullOf,revsOf,boostOf,steerFactor,kick,age,jolt,KICKS,counter,dipped,create,prepare,setTrim:trim,accumulator,hub,travel,blades,lifted,forces,hull,propeller,race,hump,strips,leverFor};
 });
