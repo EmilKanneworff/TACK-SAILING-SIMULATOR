@@ -1464,6 +1464,19 @@ class SailingMap {
    this.lastFrame.buoys.push({id:buoy.id,position:{x:buoy.x,y:buoy.y},screen:p,active:selected||isActive,color:colour(buoy.color),label:buoy.label});
   }
  }
+ // Those who have been thrown off a towed tube and lie in the water.
+ _drawSwimmers(plot){
+  this.lastFrame.swimmers=[];
+  for(const r of this.state?.gear?.tube?.riders||[]){
+   if(r.on||!finitePoint(r))continue;
+   const q=this.worldToScreen(r),x=clamp(q.x,plot.left+8,plot.right-8),y=clamp(q.y,plot.top+8,plot.bottom-8),c=this.ctx;
+   // A head over two strokes of water, in the colour of a life jacket.
+   c.beginPath();c.arc(x,y,7,0,TAU);c.fillStyle='#ff7a2f';c.fill();c.lineWidth=1.5;c.strokeStyle='#fff';c.stroke();
+   c.beginPath();c.arc(x,y-2,2,0,TAU);c.fillStyle='#fff';c.fill();
+   this._line([{x:x-4,y:y+2.5},{x:x-2,y:y+1},{x,y:y+2.5},{x:x+2,y:y+1},{x:x+4,y:y+2.5}],'#fff',1.3);
+   this.lastFrame.swimmers.push({x:r.x,y:r.y,screen:{x,y}});
+  }
+ }
  _drawBoat(){
   const state=this.state;if(!finitePoint(state))return;
   const c=this.ctx,p=this.worldToScreen(state),plot=this._plot(),inside=p.x>plot.left+8&&p.x<plot.right-8&&p.y>plot.top+10&&p.y<plot.bottom-10;
@@ -1531,7 +1544,7 @@ class SailingMap {
   this.lastFrame={buoys:[],roundings:[],trackSegments:[],route:[],mode:this.mode};
   this._labels=[];
   const p=this._plot();c.save();c.beginPath();c.rect(p.left,p.top,p.right-p.left,p.bottom-p.top);c.clip();
-  this._drawCachedCoast(p);this._drawRoute();this._drawLaylines();this._drawTrack();this._drawLines();this._drawRoundings();this._drawBuoys();this._drawBoat();
+  this._drawCachedCoast(p);this._drawRoute();this._drawLaylines();this._drawTrack();this._drawLines();this._drawRoundings();this._drawBuoys();this._drawBoat();this._drawSwimmers(p);
   for(const other of this.remoteBoats||[]){if(!finitePoint(other))continue;const point=this.worldToScreen(other);if(point.x<p.left||point.x>p.right||point.y<p.top||point.y>p.bottom)continue;c.beginPath();c.arc(point.x,point.y,4,0,TAU);c.fillStyle=other.player?.color||'#efb86e';c.fill();this._queueLabel(other.player?.name||'Sejler',{x:point.x,y:point.y-11},c.fillStyle,9,2);}
   this._drawLabels(p);c.restore();
   this._drawWind();this._drawFurniture();
@@ -8219,7 +8232,7 @@ const boatWater=new globalThis.SailingBoatWater.BoatWater({depth:globalThis.Sail
 // The buoys of the course lie in the water she sails in.
 function waters(){
   const fleet=globalThis.FriVindLobby?.fleet;
-  boatWater.main=state;boatWater.peers=fleet?.inWorld?[...fleet.boats.values()]:[];
+  boatWater.main=state;boatWater.peers=fleet?.inWorld?[...fleet.boats.values()]:[];boatWater.pads=state.gear?.tube?.pads??null;
   return mode==='course'&&course?.model?{...env,marks:course.model.buoys,boatWater}:{...env,boatWater};
 }
 function fixedStep(stepNowMs=performance.now()){
