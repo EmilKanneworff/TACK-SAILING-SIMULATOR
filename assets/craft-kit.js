@@ -81,6 +81,27 @@
       for(let j=0;j<sides;j++){const k=(j+1)%sides;if(up)index.push(base+j,c,base+k);else index.push(base+j,base+k,c);}}
     const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(position,3));g.setIndex(index);g.computeVertexNormals();kit.add(g,color);
   }
+  // A board lying flat: its corners round in plan (p, the lower the rounder)
+  // and its edges rolled over with radius e.
+  function plank(kit,x,y,z,sx,sy,sz,color,{p=6,e=.014,sides=28}={}){
+    const h=sy/2,E=Math.min(e,h),ring=(up,in_)=>({x,y:y+up,z,a:sx/2-in_,b:sz/2-in_,p});
+    loft(kit,[ring(-h,E),ring(-h+E*.3,E*.3),ring(-h+E,0),ring(h-E,0),ring(h-E*.3,E*.3),ring(h,E)],color,{sides});
+  }
+  // A frame on a skin: x along, z out of the skin, standing at a point.
+  function onSkin(T,at,normal,along){
+    const n=new T.Vector3(...normal).normalize(),t=new T.Vector3(...along);t.addScaledVector(n,-t.dot(n)).normalize();
+    return new T.Matrix4().makeBasis(t,n.clone().cross(t),n).setPosition(...at);
+  }
+  // A steel D-ring lying on a skin, its flat bar along the line given.
+  function dRing(kit,at,normal,along,color,r=.028){
+    const T=kit.T,m=onSkin(T,at,normal,along),wire=r*.2,half=new T.TorusGeometry(r,wire,4,8,Math.PI),bar=new T.CylinderGeometry(wire,wire,r*2,5,1,true);
+    bar.rotateZ(Math.PI/2);for(const g of [half,bar]){g.translate(0,0,wire);kit.add(g,color,m);}
+  }
+  // The valve of an air chamber: a round seat and its screw cap.
+  function valve(kit,at,normal,seat,cap){
+    const T=kit.T,m=onSkin(T,at,normal,[1,0,0]);
+    for(const [r,top,h,color] of [[.038,.034,.012,seat],[.022,.019,.024,cap]]){const g=new T.CylinderGeometry(top,r,h,12);g.rotateX(Math.PI/2).translate(0,0,h/2);kit.add(g,color,m);}
+  }
   // A flat outline of [x,y] drawn out across the craft, with soft edges.
   function extrude(kit,outline,width,color,{z=0,bevel=.025}={}){
     const T=kit.T,g=new T.ExtrudeGeometry(new T.Shape(outline.map(p=>new T.Vector2(...p))),{depth:Math.max(.001,width-2*bevel),bevelEnabled:bevel>0,bevelSize:bevel,bevelThickness:bevel,bevelOffset:-bevel,bevelSegments:3});
@@ -157,5 +178,26 @@
       knees:hips.map((p,i)=>joint(p,soles[i],.47,.47,{...knee,z:knee.z+(i?-1:1)*spread*.4})),
       elbows:shoulders.map((p,i)=>joint(p,grips[i],.32,.31,{...elbow,z:elbow.z+(i?-1:1)*spread}))};
   }
-  global.TackCraftKit={soft,cap,frame,roundPlan,loft,extrude,pipe,bend,frames,Ride,upright,body,clamp,mix,smooth};
+  global.TackCraftKit={soft,plank,dRing,valve,cap,frame,roundPlan,loft,extrude,pipe,bend,frames,Ride,upright,body,clamp,mix,smooth};
+  // A timber or spar swept along points, its section an ellipse that may change
+  // on the way: at(i) gives the half axes [across the line, along the other way].
+  // With up given the first axis lies in the plane square to it.
+  (function(kitOf){
+    kitOf.sweep=function(kit,points,at,color,{sides=8,up,caps=true}={}){
+      const T=kit.T,list=kitOf.frames(T,points,up),position=[],index=[],row=sides+1;
+      list.forEach((f,i)=>{const [a,b]=at(i);for(let j=0;j<=sides;j++){const t=j/sides*Math.PI*2,p=f.p.clone().addScaledVector(f.side,Math.cos(t)*a).addScaledVector(f.lift,Math.sin(t)*b);position.push(p.x,p.y,p.z);}});
+      for(let i=0;i<list.length-1;i++)for(let j=0;j<sides;j++){const a=i*row+j,b=a+row;index.push(a,a+1,b,a+1,b+1,b);}
+      if(caps)for(const [i,end] of [[0,false],[list.length-1,true]]){const c=position.length/3;position.push(...list[i].p.toArray());for(let j=0;j<sides;j++){const a=i*row+j;if(end)index.push(a,a+1,c);else index.push(a+1,a,c);}}
+      const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(position,3));g.setIndex(index);g.computeVertexNormals();kit.add(g,color);
+    };
+  })(global.TackCraftKit);
+  // An upright upholstered cushion or moulded stool: round in plan (p: how
+  // square) with a domed top. waist draws the middle in, dome is how much of the
+  // height turns over at the top, piping a colour for the welt round its edge.
+  // About 10 x sides triangles, less than a soft() box.
+  global.TackCraftKit.pad=(kit,x,y,z,sx,sy,sz,color,{p=4,sides=24,waist=1,dome=.35,piping}={})=>{
+    const ring=(h,k)=>({x,z,y:y+(h-.5)*sy,a:sx/2*k,b:sz/2*k,p}),low=waist<1?[ring(0,1),ring(.4,waist),ring(1-dome,.96)]:[ring(0,.9),ring(.2,1),ring(1-dome,1)];
+    loft(kit,[...low,ring(1-dome*.4,.94),ring(.99,.76),ring(1,.01)],color,{sides,cap:false});
+    if(piping)loft(kit,[ring(1-dome-.07,1),ring(1-dome,1.035),ring(1-dome+.07,.995)],piping,{sides,cap:false});
+  };
 })(globalThis);
