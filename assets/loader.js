@@ -8,7 +8,7 @@
 'use strict';
 const LIMIT=10000,SETTLE=2000,STEADY=5,document=global.document,cover=document.getElementById('loader');
 const STEPS=['Loader spillet','Loader spillets grafik','Loader båden'],text=document.getElementById('loaderText');
-let key=null,land=false,job=null,whenReady=[],safety=0,wanted=null;
+let key=null,land=false,job=null,whenReady=[],safety=0,wanted=null,first=true;
 function show(step){text.textContent=STEPS[step];}
 // Before the game is ready its buttons only say which way the player wants.
 function want(button){
@@ -25,6 +25,18 @@ function begin(){
   job={from:performance.now(),wait:2,phase:'graphics',last:0,gaps:[]};
   clearTimeout(safety);safety=setTimeout(done,LIMIT);
   cover.hidden=false;show(1);
+}
+// The shaders are asked for before the first picture, all at once. A picture
+// drawn first waits for them one by one with the page standing still.
+function compile(world){
+  const renderer=world.renderer,film=world.film;
+  world.close?.update();world.crewClose?.update();world.sunShade?.before();
+  if(film){film.fit();renderer.setRenderTarget(film.picture);}
+  // compile() keeps the clipping of the last picture drawn, which is the mirror
+  // in the water. An empty picture puts it right.
+  renderer.render(new world.T.Scene(),world.camera);
+  try{return [...renderer.compile(world.scene,world.camera)];}
+  finally{if(film)renderer.setRenderTarget(null);world.sunShade?.after();}
 }
 function done(){
   clearTimeout(safety);job=null;
@@ -71,7 +83,17 @@ global.TackLoader={
     if(now!==key||onLand&&!land)begin();
     key=now;land=onLand;
     if(!job)return false;
-    return job.wait>0&&job.wait--?'hold':'draw';
+    // No picture while the shaders are on their way: it would wait for them.
+    return job.wait>0&&job.wait--||job.materials&&job.phase==='compiling'?'hold':'draw';
+  },
+  // Called before each picture while loading. The very first one only asks for
+  // the shaders, once the scene has been brought up to date. Later loads have
+  // most of them already, and are drawn as before.
+  before(world){
+    const mine=job;
+    if(!first||mine?.phase!=='graphics')return;
+    first=false;
+    world.render=()=>{delete world.render;mine.materials=compile(world);};
   },
   // Called after each picture drawn while loading.
   drawn(world){
@@ -81,9 +103,20 @@ global.TackLoader={
       mine.phase='compiling';
       // Not compileAsync: in r160 it throws when a material is thrown away
       // while it waits, as when a sailor joins or leaves.
-      const compiled=()=>{if(mine.phase==='compiling')mine.phase='upload';};
+      // Then the textures that are here, a few at a time.
+      const compiled=()=>{
+        const here=textures(world.scene).filter(arrived);
+        const some=()=>{
+          if(job!==mine)return;
+          const until=performance.now()+30;
+          while(here.length&&performance.now()<until)renderer.initTexture(here.pop());
+          if(here.length)setTimeout(some);else mine.phase='upload';
+        };
+        // Without a first round of shaders the picture already holds them.
+        if(mine.materials)some();else if(mine.phase==='compiling')mine.phase='upload';
+      };
       try{
-        const materials=[...renderer.compile(world.scene,world.camera)];
+        const materials=mine.materials||compile(world);
         const wait=()=>{
           const waiting=materials.some(m=>renderer.properties.get(m).currentProgram?.isReady()===false);
           if(waiting&&job===mine)setTimeout(wait,10);else compiled();
