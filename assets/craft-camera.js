@@ -39,6 +39,14 @@
       // Behind the wheel, over the screen.
       aboard:{eye:[-.55,2.05,-.12],look:[6,.9,-.05],fov:66}
     },
+    wakeboard:{
+      dip:.10,
+      chase:{back:13,side:4,up:3.8,look:[6,-1.6],grow:.16},
+      top:{up:30,grow:.45,back:18,look:-2},
+      side:{out:14,up:1.7,ahead:1,look:.8,grow:.11},
+      // At the wheel on the starboard side, over the screen.
+      aboard:{eye:[-.75,1.85,.55],look:[7,1.0,.20],fov:68}
+    },
     racerkat:{
       dip:.10,
       chase:{back:18,side:5,up:4.6,look:[9,-2.2],grow:.15},
