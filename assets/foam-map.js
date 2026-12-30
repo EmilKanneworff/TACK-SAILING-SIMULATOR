@@ -422,14 +422,20 @@ class FoamMap{
       // broad band, which follows the crest aslant out from her side.
       const near=smooth(.32,.42,V/Math.sqrt(G*(m.referenceWaterline??m.length*.91)))*smooth(7,11,m.length)*upright;
       if(near>.02)for(const side of [-1,1]){
-        const rows=[];
+        const rows=[],outer=[];
         for(let i=0;i<=12;i++){
           const u=i/12,d=1+u*m.length,x=stem-d,clear=w(Math.max(stern,stem-.3*m.length));
           const tumble=1+.22*Math.sin(t*4.1+side*2+11*u)+.14*Math.sin(t*7.9+23*u);
           const middle=Math.min(x>stern?w(x):clear,clear*u*4)+.22*d,half=(.25+1.1*Math.sin(Math.PI*Math.min(1,.12+u)))*tumble,power=near*(1-u*u)*(.5+.2*tumble);
-          rows.push({a:at(x,side*Math.max(x>stern?w(x)-.12:0,middle-half)),b:at(x-.6,side*(middle+half)),amount:[power,.35*power,.6*power,0]});
+          // Its outer rim is ragged where it lies on the water, and thins out
+          // into open sea: no ruled line along the wake.
+          const spot=at(x,side*middle),along=spot.x*a.fx-spot.z*a.fy;
+          const ragged=Math.max(.35,1+.35*Math.sin(.8*along+side)+.3*Math.sin(2.3*along+1.7*side));
+          const inner=Math.max(x>stern?w(x)-.12:0,middle-half*.8);
+          rows.push({a:at(x,side*inner),b:at(x-.6,side*(middle+half*.6*ragged)),amount:[power,.35*power,.6*power,0]});
+          outer.push({a:at(x,side*inner),b:at(x-.6,side*(middle+half*(.6+1.4*ragged))),amount:[.32*power,.12*power,.25*power,0]});
         }
-        this.band(rows,2.2);
+        this.band(rows,2.2);this.band(outer,3);
       }
       // Along the side runs a thin broken line of foam.
       const rub=smooth(1.4,4.4,V)*upright;

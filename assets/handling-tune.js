@@ -29,11 +29,14 @@ function build(panel){
   panel.querySelector('header').after(box);
 }
 // Called each step with the boat being sailed.
-// Which sliders a boat has: the engine's where there is one, the sails' where she has her own.
+// Which sliders a boat has: the engine's where there is one, steering and the
+// sails' where she has her own.
 function rows(id){
   const P=global.SailingPowerboat,c=global.SailingBoats?.CONFIGS?.[id],list=[];
   if(P?.TUNABLE.includes(id))list.push('power','steer');
-  if(c&&P?.sailable(c))list.push('sail');
+  // A sailing boat without an engine steers by her rudder alone, so she gets
+  // the steering slider too (owner, 30 Dec).
+  if(c&&P?.sailable(c)){if(!list.includes('steer'))list.push('steer');list.push('sail');}
   return list;
 }
 function frame(id,shared){
