@@ -57,6 +57,7 @@ def main():
     ap.add_argument('--ud', required=True)
     ap.add_argument('--retninger', default='north,south,east,west,nadir')
     ap.add_argument('--noglefil', default='~/Documents/TACK-referencer/byer/dataforsyningen-token.txt')
+    ap.add_argument('--min-hoejde', type=float, default=0, help='for taarne: huskortet kender ikke altid hoejden')
     a = ap.parse_args()
     token = open(os.path.expanduser(a.noglefil)).read().strip()
     huse = {h['id']: h for h in json.load(open(a.data))['huse']}
@@ -70,6 +71,7 @@ def main():
             ground = h['jordhoejde']['v'] or 2
             top = (h['hoejdeKip']['v'] or (h['hoejdeTagkant']['v'] or 3) + 3)
             c = ring[:, :2].mean(0)
+            top = max(top, a.min_hoejde)
             mid = np.array([c[0], c[1], ground + top / 2])
             box = np.array([[x, y, z] for x, y in ring[:, :2] for z in (ground, ground + top)])
             fotos = [Foto(i) for i in hent_items(token, [c[0] - 5, c[1] - 5, c[0] + 5, c[1] + 5])]

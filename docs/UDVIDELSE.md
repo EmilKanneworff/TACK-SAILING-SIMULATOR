@@ -45,9 +45,10 @@ Læs forælderens PR (`gh pr view N --json files`) og gå listen igennem.
 1. `assets/simulation/<båd>.js`: kun hvis fysikken er ny.
 2. `assets/<båd>-model.js`: saml faste dele i få meshes (loft ca. 45.000 trekanter og 36 tegnekald).
    Tegnekald spares med `TackCraftKit.join` (flader med samme materiale) og masteled med fast andel i radius (tegnes i ét kald).
-   Færdige småting: `cleat`, `hatch`, `block`.
-   Spil, pullert-øje og redningskrans: `TackRigParts` (øverst i `folkboat-model.js`); glat skrogskind og hornklampe: `TackBoatParts`
-   (øverst i `minijet-model.js`). Begge hører til i `craft-kit.js`. Nye småting lægges i bådens samlede `kit`/`metal`, så koster de ingen tegnekald.
+   Færdige småting i `TackCraftKit`: `cleat` (skødeklampe), `hornCleat` (fortøjningsklampe), `hatch` (rund inspektionsluge), `block`,
+   `sheetWinch` (skødespil med håndtag), `eye` (pullert-øje), `lifebuoy`, `discs` (ure, højttalere), `seat` (formet stol), `skin` (glat skrogskind) og `curve` (rund linje gennem punkter).
+   Laver du en ny småting, som to både kan bruge, så læg den i `craft-kit.js` med det samme, ikke øverst i en modelfil.
+   Nye småting lægges i bådens samlede `kit`/`metal`, så koster de ingen tegnekald.
 3. `assets/<båd>-helm.js`: kun motorbåde med egen førerplads.
 4. `assets/model-<båd>.webp`: billede til bådvalget, optaget fra spillet.
 5. `tests/<båd>.test.js`.

@@ -1726,15 +1726,15 @@ const SEA_COLOUR={seaDeep:[.36,.30,.33],seaSun:[.004,.014,.008],seaShoal:[.066,.
 const GRAPHICS_PROFILES={
   // Chosen by hand only. Auto stops at high.
   ultra:{waterSegments:240,waterFade:[330,620],waterOptics:[260,560],waterDetail:1.1,pixelRatio:1.6,pixelBudget:5_200_000,scale:1,
-    detailRanges:[240,700,2400],fixtureRange:320,shadows:true,reflectionSize:1024,reflectionInterval:.016,shoreFoam:true,birds:true,ambientFoam:true,rainDrops:1100},
+    detailRanges:[240,700,2400],fixtureRange:320,shadows:true,reflectionSize:1024,reflectionInterval:.016,shoreFoam:true,birds:true,ambientFoam:true,rainDrops:1100,sprayDrops:1},
   high:{waterSegments:144,waterFade:[245,460],waterOptics:[185,410],waterDetail:1,pixelRatio:1.5,pixelBudget:1_700_000,sharp:{pixelRatio:1.8,pixelBudget:2_800_000},scale:1,
-    detailRanges:[80,250,700],fixtureRange:120,shadows:true,reflectionSize:448,reflectionInterval:.050,shoreFoam:true,birds:true,ambientFoam:true,rainDrops:520},
+    detailRanges:[80,250,700],fixtureRange:120,shadows:true,reflectionSize:448,reflectionInterval:.050,shoreFoam:true,birds:true,ambientFoam:true,rainDrops:520,sprayDrops:1},
   balanced:{waterSegments:120,waterFade:[205,355],waterOptics:[135,300],waterDetail:.85,waterSharp:4,pixelRatio:1.4,pixelBudget:1_100_000,scale:.84,
-    detailRanges:[70,195,480],fixtureRange:90,shadows:false,reflectionSize:288,reflectionInterval:.092,shoreFoam:true,birds:false,ambientFoam:true,rainDrops:260},
+    detailRanges:[70,195,480],fixtureRange:90,shadows:false,reflectionSize:288,reflectionInterval:.092,shoreFoam:true,birds:false,ambientFoam:true,rainDrops:260,sprayDrops:.5},
   low:{waterSegments:96,waterFade:[140,240],waterOptics:[58,125],farRingGrowth:.026,waterDetail:.64,waterSharp:2,pixelRatio:1,pixelBudget:390_000,scale:.74,
-    landRange:2600,filmSpacing:.42,compactSails:true,detailRanges:[52,135,310],fixtureRange:64,shadows:false,reflectionSize:0,reflectionInterval:0,shoreFoam:false,birds:false,ambientFoam:false,rainDrops:95},
+    landRange:2600,filmSpacing:.42,compactSails:true,detailRanges:[52,135,310],fixtureRange:64,shadows:false,reflectionSize:0,reflectionInterval:0,shoreFoam:false,birds:false,ambientFoam:false,rainDrops:95,sprayDrops:.5},
   minimum:{waterSegments:80,waterFade:[100,170],waterOptics:[42,96],farRingGrowth:.045,waterDetail:.50,waterSharp:2,pixelRatio:1,pixelBudget:215_000,scale:.58,
-    landRange:2050,filmSpacing:.52,compactSails:true,detailRanges:[38,95,210],fixtureRange:46,shadows:false,reflectionSize:0,reflectionInterval:0,shoreFoam:false,birds:false,ambientFoam:false,rainDrops:0}
+    landRange:2050,filmSpacing:.52,compactSails:true,detailRanges:[38,95,210],fixtureRange:46,shadows:false,reflectionSize:0,reflectionInterval:0,shoreFoam:false,birds:false,ambientFoam:false,rainDrops:0,sprayDrops:.35}
 };
 // The cut of the sails that are tacked on the bow. `girth` is the width at the
 // foot, a quarter, half and three quarters up, and at the head, as a share of
@@ -5543,7 +5543,7 @@ class SailingScene {
       p.size=.014+grain*grain*(.058+.039*energy);p.alpha=.31+.44*scatter;
       this.flight(p,0);
       p.landing=energy>.66&&i===count-1?{dirX:hit.dirX,dirY:hit.dirY,driftX:hit.driftX,driftY:hit.driftY}:null;
-      this.spray.push(p);
+      this.addDrop(p);
     }
   }
   // Repeatable noise. Numbers taken from one golden-ratio row fall in lines.
@@ -5568,7 +5568,7 @@ class SailingScene {
       p.ax=wind.vx*(mist?.34:.1);p.ay=wind.vy*(mist?.34:.1);p.t=s.time-lag;
       p.size=mist?(.10+.20*a)*Math.sqrt(scale)*cloud:.012+.030*a*a*scale;p.alpha=mist?.30+.34*drive:.60+.35*c;p.landing=null;
       this.flight(p,mist?2.2+1.6*c:0,wind);
-      this.spray.push(p);
+      this.addDrop(p);
     }
   }
   // How a drop flies. fall is the steady speed at which the air lets it sink,
@@ -5579,6 +5579,19 @@ class SailingScene {
   newDrop(){
     const p=this.sprayPool.pop()||new SprayDrop();
     this.grain=((this.grain||0)+.61803399)%1;p.seed=this.grain*7;p.grow=.014;return p;
+  }
+  // The lower graphics levels keep only a share of the drops, spread evenly, and
+  // draw each one a little larger and denser. A drop that leaves foam where it
+  // lands is always kept, so the foam on the water is the same on every level.
+  sprayShare(){return this.graphicsProfile?.sprayDrops??1;}
+  addDrop(p){
+    const share=this.sprayShare();
+    if(share<1&&!p.landing){
+      this.dropDue=(this.dropDue||0)+share;
+      if(this.dropDue<1){this.sprayPool.push(p);return;}
+      this.dropDue--;
+    }
+    this.spray.push(p);
   }
   flight(p,fall,wind,life=0){p.fall=fall;p.life=life;p.wx=(wind?.vx||0)*.6;p.wy=(wind?.vy||0)*.6;}
   // A strut that cuts the surface throws up a sheet at its nose and leaves a
@@ -5624,7 +5637,7 @@ class SailingScene {
       if(kind<.2){p.size=.014+.035*b*b;p.grow=.01;p.alpha=.7;this.flight(p,9,wind);}
       else if(kind<.62){p.size=.20+.28*b;p.grow=.8+.08*jet;p.alpha=.36+.44*power;this.flight(p,4.5+2*c,wind,1.3);}
       else{p.size=.45+.40*b;p.grow=1.3+.14*jet;p.alpha=.20+.30*power;this.flight(p,1.8+1.4*c,wind,2.4);}
-      this.spray.push(p);
+      this.addDrop(p);
     }
   }
   // A lee rail that digs in throws a sheet of water along its whole length,
@@ -5680,7 +5693,7 @@ class SailingScene {
       const f=this.sprayTurn,v=((f*5.31)%1)**2*(1-f)*.8;
       const at=this.P.bodyPoint(s,{x:m.mastX-Math.cos(s.boom)*foot*f,y:m.boomY+luff*v,z:Math.sin(s.boom)*foot*f}),p=this.newDrop();
       Object.assign(p,{x:at.x,y:at.y,h:at.z,vx:s.vx,vy:s.vy,vh:-.2,ax:(s.wind?.vx||0)*.1,ay:(s.wind?.vy||0)*.1,t:time,size:.016+.03*((f*9.7)%1),alpha:.7,landing:null,fall:0,life:0});
-      this.spray.push(p);
+      this.addDrop(p);
     }
   }
   updateEffects(s,env,dt,reset){
@@ -5795,7 +5808,8 @@ class SailingScene {
     // Off a dinghy the drops are fine: at full size they read as white balls.
     const bead=this.fineSpray?.5:1;
     const g=this.foamPoints.geometry,pp=g.attributes.position.array,op=g.attributes.opacity.array,ss=g.attributes.size.array,sd=g.attributes.seed.array;
-    const lifetime=1.15,budget=this.quality==='low'?300:g.attributes.position.count;
+    const share=this.sprayShare(),swell=1+.25*(1/share-1),dense=1+.15*(1/share-1);
+    const lifetime=1.15,budget=this.quality==='low'?Math.round(300*share):g.attributes.position.count;
     let visible=0;
     const first=Math.max(0,this.spray.length-budget);
     let heightAt,near=0;
@@ -5851,7 +5865,7 @@ class SailingScene {
       }
       pp[visible*3]=x;pp[visible*3+1]=z;pp[visible*3+2]=-y;
       if(Math.abs(x-eye.x)<reach&&Math.abs(y+eye.z)<reach&&Math.abs(z-eye.y)<reach)near++;
-      const left=Math.max(0,1-age/life),size=(p.size+age*p.grow)*bead;let clear=1;
+      const left=Math.max(0,1-age/life),size=(p.size+age*p.grow)*bead*swell;let clear=1;
       for(const q of hulls){
         const dx=x-q.x,dy=y-q.y;
         if(age<q.after||dx*dx+dy*dy>q.reach)continue;
@@ -5860,11 +5874,11 @@ class SailingScene {
         if(half>0)for(const off of q.model.hullOffsets||[0])clear=Math.min(clear,this.T.MathUtils.smoothstep(Math.abs(side-off)-half,0,.5*size+.25));
       }
       if(!(clear>.02)){this.sprayPool.push(p);continue;}
-      op[visible]=p.alpha*left*Math.sqrt(left)*(1.04-.04*left)*(bead<1?.75:1)*clear;
+      op[visible]=p.alpha*left*Math.sqrt(left)*(1.04-.04*left)*(bead<1?.75:1)*clear*dense;
       ss[visible]=size;sd[visible]=p.seed;
       this.spray[visible++]=p;
     }
-    this.spray.length=visible;this.sprayNear=near;
+    this.spray.length=visible;this.sprayNear=near/share;
     g.setDrawRange(0,visible);
     if(visible)for(const a of [g.attributes.position,g.attributes.opacity,g.attributes.size,g.attributes.seed]){
       a.clearUpdateRanges();a.addUpdateRange(0,visible*a.itemSize);a.needsUpdate=true;
@@ -5975,7 +5989,7 @@ class SailingScene {
       q.alpha=puff?.16+.62*p.strength:.55+.35*b;q.landing=null;this.flight(q,puff?p.fall||3.2+2*c:0,s.wind,p.life);
       // The hardest jets also leave a fine mist that hangs and drifts to leeward.
       if(puff&&reach>2.4&&a<.3*fine){q.vh*=planing?1:1.25;q.size*=planing?1.2:1.6;q.grow*=planing?1.5:2.6;q.alpha*=.42;this.flight(q,planing?2.6+1.2*c:1.3+1.2*c,s.wind,planing?1.2:1.9);}
-      this.spray.push(q);
+      this.addDrop(q);
     }
   }
   updateContactFoam(s,env,fx){
