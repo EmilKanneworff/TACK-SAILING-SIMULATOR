@@ -241,7 +241,7 @@
  // bay), the roof's pitch where no ridge is known, chimneys, gates and trim.
  // Each is fitted to the house's own outline, height and colours.
  const KINDS={havneskur:{chimneys:0,dormers:0,trim:1,tight:3.2,pitch:.42},havnehus:{chimneys:0,dormers:0,trim:1,tight:3.2,pitch:.42},
-  moerkt:{chimneys:0,dormers:0,tight:4.5,pitch:.2},vaerftshal:{chimneys:0,dormers:0,gates:1,tight:5.5,pitch:.16},pladeskur:{chimneys:0,dormers:0,gates:1,tight:6,pitch:.16},
+  moerkt:{chimneys:0,dormers:0,tight:4.5,pitch:.2},vaerftshal:{chimneys:0,dormers:0,gates:1,bare:1,floors:1,tight:5.5,pitch:.16},pladeskur:{chimneys:0,dormers:0,gates:1,tight:6,pitch:.16},
   nyt:{chimneys:0,dormers:0,tight:4,pitch:.2},villa:{chimneys:2,cornice:1,tight:3.2,pitch:.4},koebstad:{chimneys:2,cornice:1,tight:3.2},
   laenge:{chimneys:0,dormers:0,gates:1,tight:4},stuehus:{chimneys:1,dormers:0,tight:3.6,pitch:.46},bindingsvaerk:{chimneys:1,dormers:0,tight:3.3,pitch:.46},straatag:{chimneys:1,dormers:0,tight:3.6}};
  // Windows, doors, roofs and hulls as they are drawn, noted down for the
@@ -257,7 +257,7 @@
   const color=traits.paint||WALLS[wall],timber=TIMBER.has(wall),shade=.91+.16*hash(seed+1.7);
   const kind=timber?[CELL.boards,CELL.boardwindow,CELL.gate]:wall===4?[CELL.brick,CELL.brickwindow,CELL.brickdoor]:wall===13?[CELL.frame,CELL.framewindow,CELL.door]:[CELL.plain,hash(seed+2)<.55?CELL.window:CELL.twin,CELL.door];
   const plain=kind[0],window=traits.window??kind[1],door=kind[2];
-  const top=floor+eaves,floors=Math.max(1,Math.round(eaves/2.95)),storey=eaves/floors;
+  const top=floor+eaves,floors=traits.floors||Math.max(1,Math.round(eaves/2.95)),storey=eaves/floors;
   const bay=traits.tight||(timber?3.6:wall===13?2.5:2.45+.9*hash(seed+4));
   const side=(u0,v0,u1,v1,face)=>{
    // Seen from far off a wall is one plain face.
@@ -269,8 +269,8 @@
     // A side without openings is one quad per floor.
     if(length/n<1.5||storey<1.9||(!long&&d<5)){out.face([p(0,floor+k*storey),p(1,floor+k*storey),p(1,floor+(k+1)*storey),p(0,floor+(k+1)*storey)],color,plain,null,shade);continue;}
     for(let i=0;i<n;i++){
-     const a=i/n,b=(i+1)/n,open=long?!timber||window!==kind[1]||hash(seed+i*3+face)<.6:hash(seed+i*5+face)<.62;
-     const cell=k===0&&i===entry?door:traits.gates&&k===0&&i%2===0&&long?CELL.gate:traits.hatches&&i%3===1?CELL.hatch:open?window:plain;
+     const a=i/n,b=(i+1)/n,open=!traits.bare&&(long?!timber||window!==kind[1]||hash(seed+i*3+face)<.6:hash(seed+i*5+face)<.62);
+     const cell=k===0&&i===entry?door:traits.gates&&k===0&&(long?i%2===0:traits.bare&&i===(n>>1))?CELL.gate:traits.hatches&&i%3===1?CELL.hatch:open?window:plain;
      const quad=[p(a,floor+k*storey),p(b,floor+k*storey),p(b,floor+(k+1)*storey),p(a,floor+(k+1)*storey)];
      out.face(quad,color,cell,null,shade);
      if(cell!==plain)notes?.openings.push({from:quad[0],to:quad[1],top:quad[2][1],cell});

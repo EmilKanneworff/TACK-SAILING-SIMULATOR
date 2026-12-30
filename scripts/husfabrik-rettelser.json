@@ -4,5 +4,8 @@
  "1221160736": {"tagform": {"v": "fladt", "kilde": "aflæst fra foto"}},
  "1240864808": {"hustype": {"v": "havneskur", "kilde": "aflæst fra foto"}, "afsnit": {"v": 6, "kilde": "aflæst fra foto"}},
  "1072404023": {"vaegfarve": {"v": "#dcd9d2", "kilde": "aflæst fra foto"}, "tagfarve": {"v": "#62646a", "kilde": "aflæst fra foto"}, "tagform": {"v": "fladt", "kilde": "gættet"}, "hustype": {"v": "koebstad", "kilde": "aflæst fra foto"}},
- "1036654466": {"springOver": true}
+ "1036654466": {"springOver": true},
+ "1036658498": {"hvorfor": "Stråtag på fotoet, men spillet havde røde tegl. Farven kan ikke skelne strå fra gammel eternit, så der er ingen sikker regel.", "tagmateriale": {"v": "straa", "kilde": "aflæst fra foto"}, "tagform": {"v": "halvvalm", "kilde": "aflæst fra foto"}},
+ "1036658495": {"hvorfor": "Kortet sagde stråtag; fotoet viser pladetag. Stråtaget ligger på nabohuset.", "tagmateriale": {"v": "fibercement/metal", "kilde": "aflæst fra foto"}},
+ "1036654077": {"hvorfor": "Rådhuset har en gård, som GeoDanmarks omrids ikke viser. Fløjene er sat efter lodfotoet. Vægfarven er aflæst i hånden, for målingen var for usikker.", "vaegfarve": {"v": "#c4ae86", "kilde": "aflæst fra foto"}, "fløje": [[0, 0.3, 1, 0.4], [0.3, -0.2, 0.4, 0.6], [-0.34, -0.2, 0.32, 0.6]]}
 }

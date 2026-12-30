@@ -9,6 +9,8 @@
 // houses get their real outline, roof edge, house type and colours. Houses built
 // or measured by hand are never touched. Exceptions go in
 // scripts/husfabrik-rettelser.json.
+// tag-<area>.json (scripts/husfabrik-tag.py) gives every roof the colour of the
+// whole roof seen from above, sun and shade alike.
 // Indeholder data fra GeoDanmark og Skråfoto, Klimadatastyrelsen og GeoDanmark, CC BY 4.0.
 const fs=require('node:fs'),path=require('node:path'),os=require('node:os'),{DatabaseSync}=require('node:sqlite');
 const hent=require('./husfabrik-hent.cjs');
@@ -82,15 +84,17 @@ function boxOf(area){
 const TYPES={havneskur:[5,5],havnehus:[5,5],moerkt:[8,5],vaerftshal:[5,3],pladeskur:[7,3],nyt:[8,5],villa:[4,1],koebstad:[null,null],laenge:[null,null],stuehus:[null,null],bindingsvaerk:[13,null],straatag:[null,4]};
 const rgb=hex=>[1,3,5].map(k=>parseInt(hex.slice(k,k+2),16)),light=([r,g,b])=>.3*r+.59*g+.11*b;
 const tint=hex=>{const c=rgb(hex),[r,g,b]=c,y=light(c);return r>g*1.17&&r>b*1.22?'roed':y<95?'moerk':y>170?'lys':r>b*1.2&&g>b*1.1?'gul':'graa';};
-function typeOf({source,edge,area,long,short,wall,roof,form,was}){
+function typeOf({source,edge,area,long,short,wall,roof,form,material,was}){
  const harbour=source.port&&source.list==='buildings',red=wall==='roed',greyRoof=roof&&roof!=='roed';
- if(was[1]%10===4)return 'straatag';
+ // What is on the roof decides before anything about the house.
+ if(/straa/.test(material)||was[1]%10===4&&!material)return 'straatag';
  if(was[0]===13)return 'bindingsvaerk';
  if(/flad/i.test(form))return 'nyt';
+ // A big, low, grey-roofed harbour building is a hall.
+ if(harbour&&area>250&&edge<6.5&&roof&&greyRoof)return 'vaerftshal';
  if(edge>=4.3&&area>90)return red?'villa':'koebstad';
  if(harbour){
   if(area<35&&edge<3)return 'havneskur';
-  if(area>250&&greyRoof)return 'vaerftshal';
   if(red)return 'havnehus';
   if(wall==='moerk')return 'moerkt';
   return greyRoof?'pladeskur':'laenge';
@@ -100,6 +104,8 @@ function typeOf({source,edge,area,long,short,wall,roof,form,was}){
  if(wall==='moerk'&&edge<3.6)return 'moerkt';
  return source.port?'koebstad':'stuehus';
 }
+// The roof material when a photograph, a register or a correction says it.
+const material=house=>house.tagmateriale.kilde!==GUESS&&house.tagmateriale.v||'';
 const inside=([x,y],ring)=>{let hit=false;for(let i=0,j=ring.length-1;i<ring.length;j=i++){const a=ring[i],b=ring[j];if(a[1]>y!==b[1]>y&&x<a[0]+(y-a[1])/(b[1]-a[1])*(b[0]-a[0]))hit=!hit;}return hit;};
 const inBox=([x,y],[u,v,w,d],angle)=>{const c=Math.cos(angle),s=Math.sin(angle),a=(x-u)*c+(y-v)*s,b=(y-v)*c-(x-u)*s;return Math.abs(a)<=w/2&&Math.abs(b)<=d/2;};
 // Shared ground of a game house and a mapped footprint, as a share of both.
@@ -172,9 +178,9 @@ async function run(area){
  for(const p of pairs.sort((a,b)=>b.share-a.share))if(!of.has(p.b.id)&&!taken.has(p.h)){of.set(p.b.id,p);taken.add(p.h);}
  // Photograph readings: any stil*-<area>.json beside the raw data, later ones win.
  const stil=new Map();
- for(const file of [`stil-${name}.json`,`stil2-${name}.json`].map(f=>path.join(REF,f)).filter(f=>fs.existsSync(f))){
+ for(const file of [`stil-${name}.json`,`stil2-${name}.json`,`tag-${name}.json`].map(f=>path.join(REF,f)).filter(f=>fs.existsSync(f))){
   const read=JSON.parse(fs.readFileSync(file,'utf8'));
-  for(const [id,v] of Object.entries(Array.isArray(read.huse)?Object.fromEntries(read.huse.map(h=>[h.id,h])):read.huse||read))stil.set(id,v);
+  for(const [id,v] of Object.entries(Array.isArray(read.huse)?Object.fromEntries(read.huse.map(h=>[h.id,h])):read.huse||read))stil.set(id,{...stil.get(id),...v});
  }
  const out=buildings.map(b=>{
   const ring=b.line.slice(0,-1),centre=[ring.reduce((n,p)=>n+p[0],0)/ring.length,ring.reduce((n,p)=>n+p[1],0)/ring.length];
@@ -228,7 +234,7 @@ async function run(area){
    const at=key=>{const f=house[key];return f.v&&(f.sikkerhed??1)>=(key==='tagfarve'?.5:.4)?f.v:null;};
    const colour=key=>/^#[0-9a-f]{6}$/i.test(at(key))?tint(at(key)):null;
    if(house.hustype.v===null&&edge!==null)house.hustype=field(typeOf({source:sure.h.source,edge,area:shape.area,long:Math.max(main[2],main[3]),short:Math.min(main[2],main[3]),
-    wall:colour('vaegfarve'),roof:colour('tagfarve'),form:(house.tagform.sikkerhed??1)>=.6&&house.tagform.v||'',was:[sure.h.house[1],sure.h.house[2]]}),GUESS);
+    wall:colour('vaegfarve'),material:material(house),roof:colour('tagfarve'),form:(house.tagform.sikkerhed??1)>=.6&&house.tagform.v||'',was:[sure.h.house[1],sure.h.house[2]]}),GUESS);
   }
   return {house,match:sure,centre,area:shape.area,shape};
  });
@@ -259,7 +265,8 @@ function fits(h,boxes,angle){
 }
 function change(o,h){
  const port=h.source.port&&world.SeaChart.ports.find(p=>p.id===h.source.port);
- const boxes=o.shape.out,c={eaves:Math.round(o.house.hoejdeTagkant.v*10),angle:h.house[4]};
+ const own=rules[o.house.id]?.fløje,[bx,by,bw,bd]=o.shape.out[0],ca=Math.cos(o.shape.angle),sa=Math.sin(o.shape.angle);
+ const boxes=own?own.map(([u,v,w,d])=>[bx+u*bw*ca-v*bd*sa,by+u*bw*sa+v*bd*ca,w*bw,d*bd]):o.shape.out,c={eaves:Math.round(o.house.hoejdeTagkant.v*10),angle:h.house[4]};
  if(fits(h,boxes,o.shape.angle)){c.angle=round(o.shape.angle,3);c.parts=boxes.flatMap(([x,y,w,d])=>[round(x-h.shift[0]-(port?port.cx:0)),round(y-h.shift[1]-(port?port.cy:0)),round(w),round(d)]);}
  const type=o.house.hustype.v,[typeWall,typeRoof]=TYPES[type];
  c.type=type;
@@ -278,6 +285,7 @@ function change(o,h){
   const [r,g,b]=rgb(top),t=r>g*1.12&&r>b*1.17?'roed':tint(top);c.roof='#'+rgb(top).map(v=>Math.round(v*(t==='roed'?.9:.78)).toString(16).padStart(2,'0')).join('');
   if(type!=='straatag')roof=t==='roed'?0:t==='moerk'?5:3;
  }else if(surveyed[h.id]!==undefined)roof=surveyed[h.id];
+ if(/straa/.test(material(o.house)))roof=4;else if(material(o.house)&&roof===null&&h.house[2]%10===4)roof=3;
  if(wall!==null&&wall!==undefined)c.w=wall;
  if(roof!==null&&roof!==undefined)c.r=roof;
  const form=good('tagform',.6)||'';
