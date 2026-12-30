@@ -335,7 +335,7 @@ test('another player sees her sail, with her helmsman, her lights and a wake at 
       await page.evaluate(id => { document.querySelector('#boatPicker [data-boat="'+id+'"]').click(); }, boat);
       await page.click('#introLobby');
       await page.fill('#lobbyName', boat);
-      if (code) { await page.fill('#lobbyCodeInput', code); await page.click('#lobbyJoin'); } else await page.click('#lobbyCreate');
+      if (code) { await page.click('#lobbyTabJoin');await page.fill('#lobbyCodeInput', code); await page.click('#lobbyJoin'); } else await page.click('#lobbyCreate');
       await expect(page.locator('#lobbyRoom')).toBeVisible();
       code ??= await page.locator('#lobbyCode').innerText();
     }

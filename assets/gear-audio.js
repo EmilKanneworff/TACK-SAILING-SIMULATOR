@@ -8,14 +8,14 @@
 const Bank=globalThis.TackSoundBank,BLOWS=['stoed-1','stoed-2','stoed-3','stoed-4','stoed-5'],CREAKS=['knirk-1','knirk-2'];
 // One anchor sound for every boat: chain, rope, windlass or hands, splash, the
 // blow on the bottom and the catch. Each boat bends it to her own gear.
-const ANCHORING=['anker-ud','anker-tov','anker-hal','anker-haand','anker-plask','anker-bund','anker-laas'];
+const ANCHORING=['anker-ud','anker-tov','anker-hal','anker-haand','anker-hal-lille','anker-plask','anker-bund','anker-laas'];
 // Loudness and pitch from the anchor's mass and the chain's mass per metre; the
-// recordings are made for Turbaad 43's 20 kg and 2.3 kg. A windlass only where
-// the pull is more than hands manage, and never in the longship.
+// recordings are made for Turbaad 43's 20 kg and 2.3 kg. What hauls it in
+// stands with the anchor in SailingGear.ANCHOR.
 function fit(boat){
- const k=globalThis.SailingGear?.ANCHOR[boat]??{mass:20,chainMass:2.3,pull:5000};
+ const k=globalThis.SailingGear?.ANCHOR[boat]??{mass:20,chainMass:2.3,windlass:'big'};
  return {loud:clamp(.35+.65*Math.cbrt(k.mass/20),.6,1.25),tone:clamp((20/k.mass)**(1/6),.78,1.45),links:clamp(Math.cbrt(k.chainMass/2.3),.6,1.2),
-  pitch:clamp((2.3/k.chainMass)**.35,.75,1.6),line:clamp((10/k.mass)**.15,.8,1.3),windlass:k.pull>2000&&boat!=='longship'};
+  pitch:clamp((2.3/k.chainMass)**.35,.75,1.6),line:clamp((10/k.mass)**.15,.8,1.3),windlass:k.windlass??'hands'};
 }
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x)),number=x=>Number.isFinite(x)?x:0,mix=(a,b,t)=>a+(b-a)*t;
 function random(seed){return ()=>{seed=(Math.imul(seed,1664525)+1013904223)|0;return (seed>>>0)/4294967295*2-1;};}
@@ -60,8 +60,8 @@ function create(ctx,destination){
   tone('triangle',412,clank);tone('triangle',1033,clank);
   // Rubber on a wet hull: a tone that sticks and slips, never quite steady.
   const squeak=gain(output),rubber=tone('sawtooth',520,filter('bandpass',760,3.2,squeak)),wobble=gain(rubber.detune,170);tone('sine',11.3,wobble);
-  const chain2=new Bank.Bed(ctx,'kaede',output),[cable,rode,windlass,hands]=ANCHORING.slice(0,4).map(n=>new Bank.Bed(ctx,n,output));
-  return {chain2,cable,rode,windlass,hands,output,rattle,links,motor,hum,rope,ropeTone,water,waterTone,knock,knockTone,scrape,scrapeTone,sand,sandTone,body,bodyTone,clank,squeak,rubber,sources};
+  const chain2=new Bank.Bed(ctx,'kaede',output),[cable,rode,windlass,hands,whine]=ANCHORING.slice(0,5).map(n=>new Bank.Bed(ctx,n,output));
+  return {chain2,cable,rode,windlass,hands,whine,output,rattle,links,motor,hum,rope,ropeTone,water,waterTone,knock,knockTone,scrape,scrapeTone,sand,sandTone,body,bodyTone,clank,squeak,rubber,sources};
  }
  const to=(param,value,seconds,t=ctx.currentTime)=>param.setTargetAtTime(value,t,seconds);
  function hit(param,strength,rise,fall,t=ctx.currentTime){param.cancelScheduledValues(t);to(param,strength,rise,t);to(param,0,fall,t+rise*4);}
@@ -83,6 +83,9 @@ function create(ctx,destination){
  }
  let heardAt=-9,groundAt=-9;
  function update(s,volume){
+  // The anchor's recordings are fetched as soon as there is a boat that carries
+  // one, ahead of the other sounds, so that they are there the first time it goes.
+  if(s&&globalThis.SailingGear?.ANCHOR[s.boatId])for(const name of ANCHORING)Bank.load(ctx,name,true);
   const t=ctx.currentTime,on=clamp(number(volume),0,1),before=last,now=last=s?listen(s):null;
   if(!now||!on)return silence(t);
   const same=before&&before.boat===now.boat&&now.time>=before.time&&now.time-before.time<1;
@@ -98,12 +101,13 @@ function create(ctx,destination){
   const speed=Math.abs(now.run),size=clamp(.35+Math.cbrt(now.mass/20)*.45,.4,1);
   // The anchor's own recordings take over once they are all there. Chain is
   // heard as long as chain runs over the roller, then the rope.
-  if(now.out||before?.out)for(const name of ANCHORING)Bank.load(ctx,name);
   const own=ANCHORING.every(Bank.get),f=fit(now.boat),pace=clamp(speed/2.4,0,1),eased=clamp(pace,.3,1),hauling=now.run<-.05,paying=now.run>.05,quick=mix(.88,1.08,pace);
   g.cable.to(own&&running?now.chain*eased*f.links*(hauling?.9:1.3):0,f.pitch*quick,running?.04:.07,t);
   g.rode.to(own&&running?(1-now.chain)*eased*f.loud*.6:0,f.line*quick,running?.06:.08,t);
-  g.windlass.to(own&&hauling&&f.windlass?clamp(pace,.45,1)*f.loud*.9:0,Math.sqrt(f.tone)*quick,hauling?.06:.08,t);
-  g.hands.to(own&&hauling&&!f.windlass?clamp(pace,.45,1)*f.loud*.9:0,f.line*quick,hauling?.06:.08,t);
+  g.windlass.to(own&&hauling&&f.windlass==='big'?clamp(pace,.45,1)*f.loud*.9:0,Math.sqrt(f.tone)*quick,hauling?.06:.08,t);
+  // A small windlass hums higher and more quietly than the big one.
+  g.whine.to(own&&hauling&&f.windlass==='small'?clamp(pace,.45,1)*f.loud*.6:0,quick,hauling?.06:.08,t);
+  g.hands.to(own&&hauling&&f.windlass==='hands'?clamp(pace,.45,1)*f.loud*.9:0,f.line*quick,hauling?.06:.08,t);
   const clatter=running&&!own?now.chain*size*clamp(speed/2.6,.15,1):0,real=g.chain2.here&&clatter>0;
   g.chain2.to(clatter*1.5,clamp(.74+.15*speed,.74,1.2),running?.05:.09,t);
   to(g.rattle.gain,clatter*(real?.12:.85),running?.05:.09);

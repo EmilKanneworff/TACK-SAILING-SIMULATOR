@@ -1,5 +1,10 @@
 'use strict';
 
+// A control on the start screen or in the game, by its selector.
+async function introOption(page, selector) {
+  return page.locator(selector);
+}
+
 // A boat is chosen in the boat picker on B, the weather on V, also before start.
 async function pressGameKey(page, key) {
   await page.evaluate(() => document.activeElement?.blur());
@@ -71,4 +76,4 @@ async function chooseReef(page, level, field = 'reefSetting') {
   await page.keyboard.press('Escape');
 }
 
-module.exports = { chooseBoat, openWeather, dragMap, openSails, closeSails, sailDial, chooseSail, pressSail, openDial, chooseReef };
+module.exports = { introOption, chooseBoat, openWeather, dragMap, openSails, closeSails, sailDial, chooseSail, pressSail, openDial, chooseReef };

@@ -34,7 +34,7 @@ function crew(browser){
   }};
 }
 const create=async host=>{await host.click('#lobbyCreate');await expect(host.locator('#lobbyRoom')).toBeVisible({timeout:20000});return host.locator('#lobbyCode').textContent();};
-const join=async(page,code)=>{await page.fill('#lobbyCodeInput',code);await page.click('#lobbyJoin');};
+const join=async(page,code)=>{await page.click('#lobbyTabJoin');await page.fill('#lobbyCodeInput',code);await page.click('#lobbyJoin');};
 
 test('four sailors share one race from browser to browser',async({browser})=>{
   test.setTimeout(180000);
@@ -98,7 +98,7 @@ test('a guest who loses the line gets his seat back, and a host who leaves close
     await expect(guest.locator('#lobbyMessage')).toHaveText('Værten har lukket spillet.',{timeout:20000});
     await expect(guest.locator('#lobbyConnect')).toBeVisible();
     const late=await sailor('Sen');await join(late,code);
-    await expect(late.locator('#lobbyMessage')).toHaveText('Lobbyen findes ikke.',{timeout:20000});
+    await expect(late.locator('#lobbyMessage')).toContainText('Ingen lobby har koden',{timeout:20000});
     expect(errors).toEqual([]);
   }finally{await Promise.all(contexts.map(context=>context.close()));}
 });

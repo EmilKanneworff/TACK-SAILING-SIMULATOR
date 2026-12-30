@@ -30,7 +30,7 @@ test('the host and guest use the same developing and settled sea', async ({ brow
       await page.locator('#introLobby').click();
       await page.fill('#lobbyName', name);
       if (code) {
-        await page.fill('#lobbyCodeInput', code);
+        await page.click('#lobbyTabJoin');await page.fill('#lobbyCodeInput', code);
         await page.click('#lobbyJoin');
       } else {
         await page.click('#lobbyCreate');
