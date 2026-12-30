@@ -40,6 +40,8 @@ const profiles={
   ac75:{wake:.46,wave:.15,spacing:.67,life:22,response:.23},
   ac72:{wake:.42,wave:.12,spacing:.67,life:20,response:.20}
 };
+// A boat's card (simulation/boat-cards.js) may bring her own, under 'wake'.
+Object.assign(profiles,root.SailingBoatCards?.table('wake'));
 const reflectLayer=7;
 
 function foamTexture(T){
