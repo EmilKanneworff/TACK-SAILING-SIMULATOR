@@ -8,20 +8,21 @@ const HeldHelm = require('../assets/held-helm.js');
 
 const sim = createSimulation(), P = sim.physics, D = P.DEG, dt = 1 / 60;
 
-function tack(boatId, wind, difficulty, { gusts = 0, sea = .15, reef } = {}) {
+function tack(boatId, wind, difficulty, { gusts = 0, sea = .15, reef, push = 1 } = {}) {
   const env = { ...P.DEFAULT_ENV, boatId, difficulty, speed: wind, direction: 0, gusts, waveHeight: sea, chop: .2, waves: sea, shelter: false, autoRecovery: false };
-  const course = 135 * D, sheet = .95;
-  const s = sim.createBoat(boatId, { x: 0, y: -13000, theta: course, vx: 2 * Math.cos(course), vy: 2 * Math.sin(course), sheet, crewPose: 2, crewSide: -1, crewSideBlend: -1 }, env);
+  // push 1 is D held and -1 is A held, each from the close-hauled course it tacks away from.
+  const course = (90 + 45 * push) * D, sheet = .95;
+  const s = sim.createBoat(boatId, { x: 0, y: -13000, theta: course, vx: 2 * Math.cos(course), vy: 2 * Math.sin(course), sheet, crewPose: 2, crewSide: -push, crewSideBlend: -push }, env);
   const orders = { trim: 0, sheetTarget: sheet, crewPose: 2, difficulty, steerDigital: false, ...(reef && { rig: { reef } }) };
   for (let i = 0; i < 40 / dt; i++) sim.stepBoat(s, { ...orders, steer: P.clamp(2 * P.wrap(s.theta - course) + 1.5 * s.omega, -1, 1) }, env, dt);
   const helm = new HeldHelm(P), entry = Math.hypot(s.vx, s.vy);
   let slowest = entry, way = 0;
   for (let i = 0; i < 30 / dt; i++) {
-    helm.step(1, s, env, dt);
+    helm.step(push, s, env, dt);
     sim.stepBoat(s, { ...orders, steer: helm.steer(s, env) }, env, dt);
     const speed = Math.hypot(s.vx, s.vy);
     slowest = Math.min(slowest, speed); way += speed * dt;
-    if (P.wrap(s.theta - 90 * D) < -40 * D) return { seconds: i * dt, lengths: way / P.configFor(s).length, kept: slowest / entry, capsized: s.capsized };
+    if (push * P.wrap(s.theta - 90 * D) < -40 * D) return { seconds: i * dt, lengths: way / P.configFor(s).length, kept: slowest / entry, capsized: s.capsized };
   }
   return { seconds: Infinity };
 }
@@ -34,6 +35,15 @@ for (const [boatId, wind, difficulty, within] of [['yacht', 5, 'hard', 10], ['ya
     assert.ok(run.lengths < 3, seen);
     // She glides through on her way, and does not stop head to wind.
     assert.ok(run.kept > .4, seen);
+    assert.ok(!run.capsized, seen);
+  });
+}
+
+// The owner's case: nothing but A held, at the winds he sails the cruisers in.
+for (const boatId of ['yacht', 'folkboat']) for (const wind of [4, 8, 10]) {
+  test(`${boatId} tacks through in ${wind} m/s with only A held`, () => {
+    const run = tack(boatId, wind, 'hard', { push: -1, gusts: .2, sea: { 4: .1, 8: .41, 10: .64 }[wind] }), seen = JSON.stringify(run);
+    assert.ok(run.seconds < 14, seen);
     assert.ok(!run.capsized, seen);
   });
 }
