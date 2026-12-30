@@ -7,7 +7,7 @@ for(const name of ['simulation/boat-cards','simulation/boats','archipelago','sea
   require('../../assets/'+name)(scope);
 const P=scope.SailPhysics,B=scope.SailingBoats;
 globalThis.SailingWater=scope.SailingWater;
-globalThis.SailingBoats=B;globalThis.FoilingPhysics=scope.FoilingPhysics;globalThis.location??={search:''};
+globalThis.SailingBoats=B;globalThis.SailingBoatCards=scope.SailingBoatCards;globalThis.FoilingPhysics=scope.FoilingPhysics;globalThis.location??={search:''};
 class Vector{
   constructor(...v){this.set(...v);}
   set(x=0,y=0,z=0,w=0){this.x=x;this.y=y;this.z=z;this.w=w;return this;}
