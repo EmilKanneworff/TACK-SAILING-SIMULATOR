@@ -17,7 +17,7 @@ async function aboard(page) {
   page.on('pageerror', e => errors.push(e.message));
   await page.goto('http://127.0.0.1:' + PORT);
   await page.waitForFunction(() => window.SAILING_GAME, null, { timeout: 60000 });
-  await page.evaluate(() => { const pick = document.getElementById('introBoat'); pick.value = 'mahogni'; pick.onchange(); });
+  await page.evaluate(() => { document.querySelector('#boatPicker [data-boat="mahogni"]').click(); });
   await page.click('#startButton');
   await page.evaluate(() => { const s = SAILING_GAME.state; s.x = 0; s.y = -13000; });
   await page.waitForFunction(() => SAILING_GAME.state.motor?.engines);

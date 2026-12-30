@@ -1,5 +1,5 @@
 'use strict';
-const { introOption, openSails, closeSails, sailDial, chooseSail, pressSail, chooseReef } = require('../scripts/browser-setup.cjs');
+const { introOption, openSails, closeSails, sailDial, chooseSail, pressSail, chooseReef, chooseBoat } = require('../scripts/browser-setup.cjs');
 const {test,expect}=require('@playwright/test');const {pathToFileURL}=require('node:url');const {spawn}=require('node:child_process');const path=require('node:path');
 test.use({launchOptions:{executablePath:process.env.CHROME_PATH||'/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',args:['--enable-unsafe-swiftshader']}});
 test('four crew move the actual mass and all three sails produce different downwind forces',async({page})=>{
@@ -27,7 +27,7 @@ test('four crew move the actual mass and all three sails produce different downw
 test('switching sails lowers the old sail before showing the new one',async({page})=>{
  await page.clock.install();
  await page.goto(process.env.TACK_URL||pathToFileURL(path.resolve('index.html')).href);
- await (await introOption(page,'#introBoat')).selectOption('yacht');
+ await chooseBoat(page, 'yacht');
  await page.click('#startButton');
  const sail=()=>page.evaluate(()=>{
   const {state,scene}=SAILING_GAME;
@@ -64,7 +64,7 @@ test('switching sails lowers the old sail before showing the new one',async({pag
 test('the working jib has its own camber and disappears from the rig when furled',async({page})=>{
  await page.clock.install();
  await page.goto(process.env.TACK_URL||pathToFileURL(path.resolve('index.html')).href);
- await (await introOption(page,'#introBoat')).selectOption('yacht');
+ await chooseBoat(page, 'yacht');
  await page.click('#startButton');
  const data=await page.evaluate(()=>{
   const {scene,env}=SAILING_GAME,P=SailPhysics;
@@ -105,7 +105,7 @@ for(const {type,waiting,bearing} of [
  test(type+' waits with the jib up and fills when the wind opens after a single click',async({page})=>{
   await page.clock.install();
   await page.goto(pathToFileURL(path.resolve('index.html')).href);
-  await (await introOption(page,'#introBoat')).selectOption('yacht');
+  await chooseBoat(page, 'yacht');
   await page.selectOption('#introDifficulty','easy');
   await page.click('#startButton');
   await page.evaluate(()=>{
@@ -157,7 +157,7 @@ test('hard-mode luff advice names the deployed sail and the button that lowers i
  test.setTimeout(60000);
  await page.clock.install();
  await page.goto(process.env.TACK_URL||pathToFileURL(path.resolve('index.html')).href);
- await (await introOption(page,'#introBoat')).selectOption('yacht');
+ await chooseBoat(page, 'yacht');
  await page.selectOption('#introDifficulty','hard');
  await page.click('#startButton');
  for(const [type,label,heading] of [
@@ -196,7 +196,7 @@ test('hard-mode luff advice names the deployed sail and the button that lowers i
 });
 test('Gennaker and four crew are synchronised between two live browser clients',async({browser})=>{
  test.setTimeout(120000);const services=[spawn(process.execPath,['server/index.js'],{env:{...process.env,PORT:'33122'},stdio:['ignore','pipe','inherit']}),spawn(process.execPath,['server/static.js'],{env:{...process.env,FRONTEND_PORT:'34122'},stdio:['ignore','pipe','inherit']})];await Promise.all(services.map(p=>new Promise((resolve,reject)=>{p.stdout.once('data',resolve);p.once('error',reject)})));const cs=[],errors=[];
- try{for(let i=0;i<2;i++){const c=await browser.newContext();cs.push(c);const p=await c.newPage();p.on('pageerror',e=>errors.push(e.message));await p.addInitScript(()=>{window.FRI_VIND_REALTIME_URL='ws://127.0.0.1:33122';const Native=WebSocket;window.testSockets=[];window.WebSocket=class extends Native{constructor(...args){super(...args);testSockets.push(this);}};});await p.goto(process.env.TACK_URL||'http://127.0.0.1:34122');await p.waitForFunction(()=>window.SAILING_GAME);if(i)await (await introOption(p, '#introBoat')).selectOption('yacht');await (await introOption(p, '#introLobby')).click();await p.fill('#lobbyName',i?'Gæst':'Vært');if(i){await p.click('#lobbyTabJoin');await p.fill('#lobbyCodeInput',await cs[0].pages()[0].locator('#lobbyCode').innerText());await p.click('#lobbyJoin')}else await p.click('#lobbyCreate');await expect(p.locator('#lobbyRoom')).toBeVisible();}const h=cs[0].pages()[0],g=cs[1].pages()[0];await h.click('#lobbySail');await g.waitForFunction(()=>FriVindLobby.fleet.synced);const id=await g.evaluate(()=>FriVindLobby.fleet.id);
+ try{for(let i=0;i<2;i++){const c=await browser.newContext();cs.push(c);const p=await c.newPage();p.on('pageerror',e=>errors.push(e.message));await p.addInitScript(()=>{window.FRI_VIND_REALTIME_URL='ws://127.0.0.1:33122';const Native=WebSocket;window.testSockets=[];window.WebSocket=class extends Native{constructor(...args){super(...args);testSockets.push(this);}};});await p.goto(process.env.TACK_URL||'http://127.0.0.1:34122');await p.waitForFunction(()=>window.SAILING_GAME);if(i)await chooseBoat(p, 'yacht');await (await introOption(p, '#introLobby')).click();await p.fill('#lobbyName',i?'Gæst':'Vært');if(i){await p.click('#lobbyTabJoin');await p.fill('#lobbyCodeInput',await cs[0].pages()[0].locator('#lobbyCode').innerText());await p.click('#lobbyJoin')}else await p.click('#lobbyCreate');await expect(p.locator('#lobbyRoom')).toBeVisible();}const h=cs[0].pages()[0],g=cs[1].pages()[0];await h.click('#lobbySail');await g.waitForFunction(()=>FriVindLobby.fleet.synced);const id=await g.evaluate(()=>FriVindLobby.fleet.id);
  await pressSail(g,'gennaker');
  await g.keyboard.press('3');
  await expect.poll(()=>h.evaluate(id=>{

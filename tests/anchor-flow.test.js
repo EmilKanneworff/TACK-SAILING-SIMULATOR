@@ -1,6 +1,6 @@
 'use strict';
 // Let go, stop, haul in: the anchor in the bar, in both looks, by mouse and touch.
-const { introOption } = require('../scripts/browser-setup.cjs');
+const { chooseBoat } = require('../scripts/browser-setup.cjs');
 const path = require('node:path');
 const { pathToFileURL } = require('node:url');
 const { test, expect } = require('@playwright/test');
@@ -13,7 +13,7 @@ async function sail(page, boat, query) {
   await page.goto(game + query);
   await page.waitForFunction(() => window.SAILING_GAME && window.TackGear);
   await page.locator('#quality').evaluate(s => { s.value = '1'; s.dispatchEvent(new Event('change', { bubbles: true })); });
-  await (await introOption(page, '#introBoat')).selectOption(boat);
+  await chooseBoat(page, boat);
   await page.click('#startButton');
   // At anchor off Faaborg in 13 m of water, sails down and little wind.
   await page.evaluate(() => {
@@ -90,7 +90,7 @@ test('every boat with an anchor has its button in the bar, whole or narrow, and 
   test.setTimeout(600000);
   const errors = []; page.on('pageerror', e => errors.push(e.message));
   await sail(page, 'yacht', '');
-  const own = page.locator('#gearDials [data-dial=anchor]'), slim = page.locator('.slim-anchor'), fold = page.locator('#gearFold');
+  const own = page.locator('#gearDials [data-dial=anchor]'), slim = page.locator('.key-line [data-key=R]'), fold = page.locator('#gearFold');
   for (const boat of ANCHORED) {
     await change(page, boat);
     await expect(fold, boat).toBeHidden();
@@ -109,6 +109,7 @@ test('every boat with an anchor has its button in the bar, whole or narrow, and 
     await stow(page);
     await page.locator('#dockToggle').click(); await page.clock.runFor(200);
     await expect(slim, boat + ' narrow').toBeVisible();
+    await expect(page.locator('.slim-anchor'), boat + ' left the readings').toBeHidden();
     await slim.click(); await page.clock.runFor(300);
     expect(await ordered(page), boat + ' narrow').toBe(true);
     await expect(page.locator('.anchor-controls .anchor-go'), boat).toBeVisible();

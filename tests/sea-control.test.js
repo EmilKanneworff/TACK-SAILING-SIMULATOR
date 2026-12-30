@@ -1,4 +1,4 @@
-const { introOption } = require('../scripts/browser-setup.cjs');
+const { openWeather } = require('../scripts/browser-setup.cjs');
 const {test,expect}=require('@playwright/test');const {pathToFileURL}=require('node:url');const path=require('node:path');
 test.use({launchOptions:{executablePath:process.env.CHROME_PATH||'/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',args:['--enable-unsafe-swiftshader']}});
 test('oblique seas change the motion while keyboard helm remains responsive',async({browser})=>{
@@ -9,7 +9,7 @@ test('oblique seas change the motion while keyboard helm remains responsive',asy
    await page.clock.install();
    await page.goto(pathToFileURL(path.resolve('index.html')).href);
    await page.waitForFunction(()=>window.SAILING_GAME);
-   await (await introOption(page,'#introWeatherEdit')).click();
+   await openWeather(page);
    await page.locator('#windSpeed').fill('6');
    await page.locator('#windDirection').fill('225');
    await page.locator('#waveHeight').fill(waves?'0.85':'0');
@@ -48,7 +48,7 @@ test('slackening the sheet and steering from the cockpit builds way in following
  test.setTimeout(60000);
  await page.clock.install();
  await page.goto(process.env.TACK_URL||pathToFileURL(path.resolve('index.html')).href);
- await (await introOption(page,'#introWeatherEdit')).click();
+ await openWeather(page);
  await page.locator('#windSpeed').fill('8');
  await page.locator('#windDirection').fill('270');
  await page.locator('#windGusts').fill('0');

@@ -63,7 +63,7 @@ function create(ctx,destination,{water:sea=destination,around=destination}={}){
   const blast=new Bank.Bed(ctx,'horn',call),storm=new Bank.Bed(ctx,'faerge-storm',wet);
   const hornLow=tone('sawtooth',116.5,bell),hornHigh=tone('sawtooth',146.8,bell);
   const dials=Object.fromEntries(Object.entries({thruster:thruster.gain,thrusterTone:thrusterTone.frequency,whine:whine.gain,whineTone:whineTone.frequency,pump:pump.gain,pumpTone:pumpTone.frequency,horn:horn.gain,hornLow:hornLow.frequency,hornHigh:hornHigh.frequency}).map(([name,param])=>[name,dial(param)]));
-  return {outlets,kind,engines,prop,clunk,blast,storm,dials,rattle:new Bank.Knob(rattle.gain,0,.03),sources,nodes};
+  return {outlets,kind,water,engines,prop,clunk,blast,storm,dials,rattle:new Bank.Knob(rattle.gain,0,.03),sources,nodes};
  }
  function to(param,value,seconds,t=ctx.currentTime){param.setTargetAtTime(value,t,seconds);}
  // Fade out, then take the graph off the output so it costs nothing at all.
@@ -84,12 +84,16 @@ function create(ctx,destination,{water:sea=destination,around=destination}={}){
   last=m?{ramp,moored:m.moored||null,gear}:null;
   if(!m||!on)return silence(t);
   const all=m.diesels||lone,kind=m.voice||'six';
-  if(graph&&(graph.kind!==kind||graph.engines.length!==all.length)){const keep=last;stop();last=keep;}
-  graph??=build(all.length,kind,m.water??(m.diesels?'ferry':null));
+  // The propeller is heard by how she is driven, as the boat's own data has it.
+  const water=m.water??(m.diesels?global.SailingBoats?.CONFIGS[state.boatId]?.azimuth?'pods':'ferry':null);
+  if(graph&&(graph.kind!==kind||graph.water!==water||graph.engines.length!==all.length)){const keep=last;stop();last=keep;}
+  graph??=build(all.length,kind,water);
   if(!connected){for(const o of graph.outlets){o.gain.cancelScheduledValues(t);o.gain.setValueAtTime(0,t);o.level.last=0;o.connect(o.target);}connected=true;}
   quietAt=0;
   const g=graph,k=g.dials;
-  for(const o of g.outlets)o.level.to(on,.08,t);
+  // While the horn sounds, engines and water give way to it, as ears do.
+  const give=number(m.horn)>=1&&m.diesels?.4:1,[machine,sea,call]=g.outlets;
+  machine.level.to(on*give,.08,t);sea.level.to(on*give,.08,t);call.level.to(on,.08,t);
   const shaft=clamp(Math.abs(number(m.shaft)),0,1),order=clamp(Math.abs(number(m.throttle)),0,1);
   const push=clamp(Math.abs(number(m.thrust))/BOLLARD,0,1);
   if(all===lone){lone[0].rpm=Math.max(IDLE,FULL*shaft);lone[0].load=clamp(.1+.65*push+.5*Math.max(0,order-shaft),0,1);}
@@ -118,11 +122,11 @@ function create(ctx,destination,{water:sea=destination,around=destination}={}){
   if(m.diesels)Bank.load(ctx,'horn');
   // One recorded blast, if it is here when she sounds it.
   if(horn&&!blowing)real=!!Bank.get('horn');blowing=horn;
-  g.blast.to(horn&&real?2.1:0,horn?1:.97,horn?.05:.10,t);
-  k.horn.to(horn&&!real?.32:0,horn?.07:.11,t);
+  g.blast.to(horn&&real?(m.diesels?7:2.1):0,horn?1:.97,horn?.05:.10,t);
+  k.horn.to(horn&&!real?(m.diesels?.75:.32):0,horn?.07:.11,t);
   if(m.diesels){
    const load=(number(all[0].load)+number(all[1]?.load))/2,turns=number(all[0].shown)/FULL;
-   g.rattle.to(aboard?.075*(.5+load)*(1.15-.5*turns):0,.2,t);
+   g.rattle.to(aboard?smooth(turns*8)*.075*(.5+load)*(1.15-.5*turns):0,.2,t);
    g.storm.to(.55*smooth(clamp((number(waves)-.35)/1.3,0,1))*smooth((number(state.wind?.aws)-4)/12)*(aboard?1:.55),aboard?1:.94,.6,t);
   }
   k.hornLow.to(horn?116.5:112,.09,t);

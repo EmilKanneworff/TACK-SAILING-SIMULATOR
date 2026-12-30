@@ -131,10 +131,11 @@ const shader=`
       // The ridge and its hollow are only reckoned where they reach.
       float one=n/w,two=(n+1.75*w)/w,ridge=0.,hollow=0.;
       if(n>-4.6*w){ridge=exp(-one*one);hollow=exp(-two*two);}
-      float k=6.2832/wave,phase=k*(back*.8165-out_*.5774),sn=sin(phase),cs=cos(phase);
+      // Drawn closer than the waves themselves, so several show on a short arm.
+      float k=10.5/wave,phase=k*(back*.8165-out_*.5774),sn=sin(phase),cs=cos(phase);
       // The ridge is made up of the slanting crests that run off it.
       float beads=.86+.24*cs,across=S*1.17*(-2.*one*ridge*beads+1.3*two*hollow);
-      float fine=1.-smoothstep(.16,.38,pixel/wave);
+      float fine=1.-smoothstep(.1,.23,pixel/wave);
       float inside=0.,feather=0.,athwart=0.;
       if(n<.3*w){
         inside=smoothstep(-.3*w,1.4*w,-n)*exp(min(0.,n)/(2.*wave))*smoothstep(-4.*wave-2.*w,-3.*wave,n)*fine;
@@ -142,15 +143,19 @@ const shader=`
         // Athwart crests between the arms, seen only below hull speed.
         // A ship of thirty metres and more leaves a high wave astern of her too.
         float deep=more.x>30.?.15*wave:wave;
-        if(more.y<.65&&n<-deep)athwart=(more.x>30.?.7:.2)*S*sin(k*.6667*back)*smoothstep(deep,2.*deep,-n)*exp(min(0.,n+deep)/(2.*wave))*(1.-smoothstep(.45,.65,more.y))*fine;
+        if(more.y<.65&&n<-deep)athwart=(more.x>30.?.7:.2)*S*sin(4.1888/wave*back)*smoothstep(deep,2.*deep,-n)*exp(min(0.,n+deep)/(2.*wave))*(1.-smoothstep(.45,.65,more.y))*fine;
       }
       if(more.x>30.)shade.x+=1.6*athwart;
       float dBack=-sine*across+feather*.8165-athwart,dSide=cosine*across-feather*.5774;
       sum+=astern*dBack+aside*dSide;
       float strong=clamp(S/.2,0.,1.);
       shade.x+=strong*(ridge*beads-.7*hollow+.35*inside*cs);
-      // White on the tops of the crests, thinning between them.
-      shade.y=max(shade.y,more.z*strong*smoothstep(.45,.95,ridge)*(.6+.4*cs)*exp(-back/(4.*more.x)));
+      // The crests slant off the arm, light on top and dark between. White lies
+      // along the ridge and runs out on each crest. It is smooth: a torn foam
+      // picture laid over it showed its own repeats as a lattice.
+      float band=smoothstep(-2.4*w,-.5*w,n)*(1.-smoothstep(.3*w,1.5*w,n)),crest=mix(.3,smoothstep(.1,1.,cs),fine);
+      shade.x+=strong*.55*band*cs*fine;
+      shade.y=max(shade.y,more.z*strong*(.34*smoothstep(.3,.95,ridge)*(.7+.3*cs*fine)+.5*band*crest)*exp(-back/(4.*more.x)));
     }
     shade.x=clamp(shade.x,-1.,1.);
     return sum/max(1.,length(sum)/.45);
