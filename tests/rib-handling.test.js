@@ -145,11 +145,24 @@ for (const id of sim.powerboat.TUNABLE) test(`${id}: the sliders change her pull
   assert.ok(run({ steer: .5 }).most < plain.most, 'less steering, less lock');
 });
 
-test('motor power goes to five times and steering to two', () => {
-  const P = sim.powerboat, c = sim.profiles.get('gummi');
-  P.tuning.gummi = { power: 9, steer: 9 };
+test('motor power and sail power go to ten times and steering to two', () => {
+  const P = sim.powerboat, c = sim.profiles.get('gummi'), laser = sim.profiles.get('laser');
+  P.tuning.gummi = { power: 19, steer: 9 }; P.tuning.laser = { sail: 19 };
   try {
-    assert.equal(P.pullOf(c), 5);
+    assert.equal(P.pullOf(c), 10);
     assert.equal(P.steerFactor(c, 0), 2);
-  } finally { delete P.tuning.gummi; }
+    assert.equal(P.sailOf(laser), 10);
+    assert.equal(P.sailOf(c), 1, 'a motor boat has no sails to drive harder');
+  } finally { delete P.tuning.gummi; delete P.tuning.laser; }
+});
+
+// At ten times every boat still keeps to sane numbers and stays afloat.
+for (const [id, key] of [['rib', 'power'], ['mahogni', 'power'], ['ferry', 'power'], ['jetski', 'power'], ['laser', 'sail'], ['dinghy', 'sail'], ['yacht', 'sail']]) test(`${id} at ten times ${key} keeps finite numbers`, () => {
+  const sailer = key === 'sail', water = env('easy');
+  sim.powerboat.tuning[id] = { [key]: 10 };
+  try {
+    const s = sim.createBoat(id, { x: 0, y: -13000, theta: sailer ? 0 : 0, vx: 0, vy: 0 }, water);
+    for (let i = 0; i < Math.round(30 / dt); i++) sim.stepBoat(s, { steer: 0, motor: { throttle: 1 }, difficulty: 'easy', helmHold: true }, water, dt);
+    for (const v of [s.x, s.y, s.vx, s.vy, s.theta, s.heel, s.pitch]) assert.ok(Number.isFinite(v), `${id} ${v}`);
+  } finally { delete sim.powerboat.tuning[id]; }
 });
