@@ -46,9 +46,9 @@ test('all five boats can tack and gybe on easy with player-controlled helm and s
  console.log('MANOEUVRES',JSON.stringify(results));
  for(const row of results){
   const evidence=JSON.stringify(row);
-  // A square sail cannot be braced in close enough to carry the longship
-  // through the wind in 5.5 m/s: she hangs head to wind and is worn round
-  // instead, as her crews did. Her gybe below is held to the same marks.
+  // Going about takes the longship about a minute, far longer than the time
+  // given here; tests/longship-tack.test.js holds her to that. Her gybe below
+  // is held to the same marks as the others'.
   if(row.boatId==='longship'&&row.manoeuvre==='stagvending')continue;
   expect(row.crossed,evidence).toBe(true);
   expect(row.capped,evidence).toBe(false);

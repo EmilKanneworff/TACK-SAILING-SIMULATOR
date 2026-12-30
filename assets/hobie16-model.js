@@ -178,16 +178,60 @@
 
   // Fittings that never move.
   function fittings(kit,metal,scene){
-    const m=scene.model,y=beamY(m),z=Math.max(...m.hullOffsets);
-    for(const side of [-1,1]){
-      metal.box(.20,m.deckY+.05,side*(z+.12),.07,.03,.012,ALU);
-      kit.box(.95,y+.07,side*.55,.06,.05,.035,BLACK);
-      // Toe straps along the trampoline.
-      kit.tube([[AFT+.05,y+.02,side*.30],[AFT+.30,y+.07,side*.34],[-.40,y+.07,side*.34],[-.15,y+.02,side*.30]],.012,BLACK,6);
+    const T=scene.T,m=scene.model,y=beamY(m),z=Math.max(...m.hullOffsets),half=z-m.hullBeam*.35,deck=x=>B().deckAt(m,x),top=x=>deck(x)+.043;
+    const {pipe,plank,loft,cleat,hatch,block}=global.TackCraftKit,{discs}=global.TackCraftKit;
+    const STRAP='#3a4248',TRIM='#8d979c';
+    for(const side of m.hullOffsets){
+      // Rounded castings where the beams end and where the pylons enter the hull.
+      for(const x of [FRONT,AFT]){
+        const out=Math.sign(side);
+        metal.ball(x,y,out*(z+.03),.052,.052,.038,ALU,10);
+        loft(kit,[[0,.092,.078],[.018,.092,.078],[.055,.064,.058],[.056,.01,.01]].map(([v,a,b])=>({x,y:top(x)-.012+v,z:side,a,b,p:3})),TRIM,{sides:12,cap:false});
+      }
+      // A round inspection hatch on each deck, ringed and with its two grips.
+      hatch(kit,[1.02,top(1.02)+.002,side],[0,1,0],BLACK,{r:.095,lid:'#dcdcd4'});
+      // Tang for the bridle at the bow, a drain plug and the gudgeons aft.
+      const bow=m.hullSections.at(-1)[0]-.35,stern=m.hullSections[0][0];
+      metal.box(bow,deck(bow)+.04,side,.07,.035,.010,ALU);
+      discs(kit,stern-.004,deck(stern)-.12,side,[[.024,TRIM],[.013,BLACK,.007]],{sides:10});
+      for(const v of [-.04,-.18])metal.box(m.rudderX+.03,deck(stern)+v,side,.07,.02,.05,ALU);
+      // A dark sealing strip where the deck meets the hull's side.
+      const xs=range(stern+.04,m.hullSections.at(-1)[0]-.12,18);
+      for(const e of [-1,1])pipe(kit,xs.map(x=>[x,deck(x)+.003,side+e*B().halfBeamAt(m,x)*.985]),.007,TRIM,{steps:0,sides:4,caps:false});
     }
+    for(const side of [-1,1]){
+      // Shroud chainplates with their adjuster holes.
+      metal.box(.20,m.deckY+.05,side*(z+.12),.07,.03,.012,ALU);
+      metal.rod([.20,m.deckY+.06,side*(z+.12)],[.20,m.deckY+.20,side*(z+.115)],.009,ALU,5);
+      // Jib sheet cleats and blocks on the front beam.
+      block(kit,.95,y+.045,side*.55,BLACK,TRIM,{r:.03});
+      cleat(kit,FRONT,y+.040,side*.30,BLACK,{ry:Math.PI,jaw:ALU,size:1.2});
+      // Padded toe straps along the trampoline, held down at each end.
+      pipe(kit,[[AFT+.05,y+.02,side*.30],[AFT+.30,y+.07,side*.34],[-.40,y+.07,side*.34],[-.15,y+.02,side*.30]],.022,BLACK,{round:.12,sides:6,steps:3});
+      for(const x of [AFT+.05,-.15])kit.box(x,y+.02,side*.31,.06,.012,.09,STRAP);
+      // The side lacing: a tube along each edge of the cloth and grommets in it.
+      pipe(metal,[[AFT+.04,y+.008,side*half],[FRONT-.05,y+.008,side*half]],.016,ALU,{steps:0,sides:6,caps:false});
+      pipe(kit,range(0,1,20).map((t,i)=>[mix(AFT+.1,FRONT-.1,t),y+.026,side*(half-(i&1?.075:.01))]),.0045,'#d8d8d0',{steps:0,sides:3,caps:false});
+      // A sheet pocket sewn to the cloth at each side of the mast.
+      plank(kit,.22,y+.028,side*.55,.34,.035,.24,STRAP,{p:4,e:.015,sides:16});
+      kit.box(.22,y+.048,side*.55,.28,.006,.014,BLACK);
+    }
+    // Grommets along the middle lacing.
+    for(let i=0;i<12;i++){const t=(i+.5)/12;for(const side of [-1,1])kit.drum(mix(AFT+.1,FRONT-.1,t),y+.016-.03*Math.sin(Math.PI*t),side*.055,.014,.006,TRIM,.014,6);}
+    // The rear track with the mainsheet car, its block and cam cleat.
     metal.tube(range(-1,1,8).map(q=>[AFT-.02,y+.055,q*.85]),.012,ALU,6);
-    kit.drum(AFT,y+.075,0,.04,.04,BLACK,.035);
-    kit.drum(m.mastX,y+.05,0,.07,.05,BLACK,.055);
+    for(const q of [-.87,.87])kit.box(AFT-.02,y+.055,q,.05,.035,.035,BLACK);
+    plank(kit,AFT-.02,y+.072,0,.10,.032,.15,BLACK,{sides:14});
+    block(kit,AFT-.02,y+.085,0,BLACK,TRIM,{r:.045});block(kit,AFT+.09,y+.055,0,BLACK,'#c4332b',{r:.026});
+    for(const side of [-1,1])kit.box(AFT+.15,y+.062,side*.035,.05,.03,.026,TRIM);
+    // Mast step ball and rotator arm, and the lines coiled on the cloth.
+    metal.ball(m.mastX,y+.055,0,.045,.045,.045,ALU,10);
+    kit.drum(m.mastX,y+.025,0,.085,.03,BLACK,.07,14);
+    metal.rod([m.mastX,y+.11,0],[m.mastX-.24,y+.11,0],.012,ALU,6);
+    kit.coil(-.05,y+.012,-.62,.11,'#2f6fa8',3);
+    pipe(kit,[[-.05,y+.02,-.51],[.20,y+.03,-.45],[.34,y+.02,-.30],[FRONT-.04,y+.05,-.30]],.005,'#2f6fa8',{round:.1,sides:4,caps:false,steps:3});
+    // The righting line, lying along the front beam.
+    pipe(kit,[[FRONT+.04,y+.04,-.45],[FRONT+.06,y+.01,-.15],[FRONT+.05,y+.02,.20],[FRONT+.04,y+.04,.45]],.011,'#d9462f',{round:.1,sides:5,caps:false,steps:3});
     return {strut:.012,vaneSize:.5,vaneAt:[m.mastX,m.mastTop+.12,0],ropes:[['mainSheet',.0045,RED],['sheetTail',.0045,RED],['shrouds',.0032,'#7c878b'],['bridle',.0032,'#7c878b'],['forestay',.0032,'#7c878b'],['jibSheets',.0040,'#2f6fa8'],['trapezeLines',.0032,'#c4cccd']]};
   }
 

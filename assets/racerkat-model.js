@@ -8,7 +8,7 @@
    simulation. */
 (function(global){
   'use strict';
-  const {soft,loft,pipe,Ride,upright,body,clamp,mix,smooth}=global.TackCraftKit,{curve,cleat,discs,seat}=global.TackBoatParts;
+  const {soft,loft,pipe,Ride,upright,body,clamp,mix,smooth}=global.TackCraftKit,{curve,hornCleat:cleat,discs,seat}=global.TackCraftKit;
   const RED='#a80f18',DARKRED='#6c090f',SILVER='#8d969c',WHITE='#eef0ec',CARBON='#1c1f23',BOTTOM='#d9dbd8',SEAT='#26292e',PIPING='#c7ccd0',CHROME='#d5dcde',DRIVE='#2a2f33',GLASS='#10151a',DARK='#101315';
   const data=()=>global.SailingRacerkat,range=(a,b,n)=>Array.from({length:n+1},(_,i)=>mix(a,b,i/n));
   // The cockpit and the engine covers, and the driver's place to starboard.

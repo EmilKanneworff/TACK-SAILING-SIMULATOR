@@ -114,7 +114,7 @@ class SeaAudio{
   this.starter??=global.TackStartAudio?.create(c,engines);this.starter?.update(s,on);
   if(global.SailingFerry.isFerry(s.boatId))this.ferry??=global.TackFerryAudio?.create(c,engines,{water:vand,around});
   this.ferry?.update(s,on,this.aboard,env.waveHeight);
-  if(['rib','jetski','mahogni','gummi','minijet','speedboat','sportsfisker','racerkat'].includes(s.boatId))this.craft??=global.TackOutboardAudio?.create(c,engines,{water:vand,around});
+  if(['rib','jetski','mahogni','gummi','minijet','speedboat','sportsfisker','racerkat','wakeboard'].includes(s.boatId))this.craft??=global.TackOutboardAudio?.create(c,engines,{water:vand,around});
   this.craft?.update(s,on);
   // The yacht's small diesel is the same engine, only quieter.
   const engine=global.SailingGearView?.engineVoice(s,env);
