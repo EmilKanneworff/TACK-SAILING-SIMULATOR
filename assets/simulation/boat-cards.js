@@ -196,8 +196,8 @@ const CARDS={
   skin:{name:'laminate',mu:.9,e:1.2}
  },
  racerkat:{
-  // Modellen flydende i ro.
-  draft:.34,
+  // No stated draught found; 55 % of the hull depth, as the drawing uses.
+  draft:.69,
   gear:['anchor','berth','fenders'],
   // A folding one and a line in a sponson locker.
   anchor:{mass:14,chain:8,rope:50,chainMass:1.6,EA:7e4,pull:1400,maxDepth:22,windlass:'hands'},
