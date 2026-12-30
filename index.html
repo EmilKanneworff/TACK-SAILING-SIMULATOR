@@ -2653,7 +2653,7 @@ class SailingScene {
         }
         // The band of air and water along the top of a surf wave.
         if(surf.y>.01){
-          float boil=texture2D(rippleNormals,vWorld.xz*.9+time*vec2(.21,-.17)).w+texture2D(rippleNormals,vWorld.zx*2.7-time*vec2(.13,.29)).w-1.;
+          float boil=texture2D(rippleNormals,vWorld.xz*.37+time*vec2(.09,-.07)).w+texture2D(rippleNormals,mat2(.8,-.6,.6,.8)*vWorld.xz*1.9-time*vec2(.11,.23)).w-1.;
           color=mix(color,vec3(.84,.89,.89)*(.42+.5*sunStrength)*light*(.88+.55*boil),clamp(surf.y*(1.+2.2*boil),0.,.97)*foamShown);
         }
         // The foam the boat has made. It gathers on the lumps of the churned
