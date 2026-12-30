@@ -27,7 +27,7 @@
     // H opens the harbour tools also on a boat that has no dial for them.
     own(){
       const letters=this.groups?.letters()||[],taken=new Set([...letters.map(k=>k[0]),'1–3','4–6','4','5','6']);
-      return [...letters,...(this.gear.layout?.dials.views||[]).map(v=>[v.item.key,v.item.name]).filter(([key])=>key&&!taken.has(key))];
+      return [...letters,...(this.gear.layout?.dials.views||[]).filter(v=>v.item.id!=='details').map(v=>[v.item.key,v.item.name]).filter(([key])=>key&&!taken.has(key))];
     }
     // Where the people stand on a motor boat. The weight of a sailing boat is
     // one of her basic keys and is not listed.
