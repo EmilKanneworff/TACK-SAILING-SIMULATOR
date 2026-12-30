@@ -195,16 +195,34 @@ function hazardHeight(x,y){
 // Surveyed depths (assets/sea-depth-data.js) take over from the synthetic bed in
 // open water. The harbours keep their own basins, the fairways stay deep enough
 // for the ferry, and the last metres shelve from the waterline.
-const SURVEY=g.SeaDepthData,CELLS=SURVEY&&atob(SURVEY.data),SHELF=12,FAIRWAY=4;
-// Beyond the first survey lies a coarser one (assets/outer-map-data.js).
-const OUTER=g.OuterMapData?.depth,OUTER_CELLS=OUTER&&atob(OUTER.data);
+// A grid is bytes in base64, or packed by scripts/bake-outer-depth.cjs: what each
+// cell differs from its three neighbours above and left, in runs where it does not.
+function unpack({packed,data,width,height}){
+ const out=new Uint8Array(width*height);
+ if(!packed){const raw=atob(data);for(let k=0;k<out.length;k++)out[k]=raw.charCodeAt(k);return out;}
+ let at=0,k=0;
+ const next=()=>{const c=packed.charCodeAt(at++);return c-35-(c>92);};
+ while(at<packed.length){
+  const s=next(),value=s===89?next()*91+next():null;
+  let run=s>40&&s<89?s-39:1;
+  const change=s>40?0:s-20;
+  while(run--){
+   const x=k%width;
+   out[k]=value??(x?out[k-1]:0)+(k>=width?out[k-width]-(x?out[k-width-1]:0):0)+change;k++;
+  }
+ }
+ return out;
+}
+const SURVEY=g.SeaDepthData,CELLS=SURVEY&&unpack(SURVEY),SHELF=12,FAIRWAY=4;
+// Beyond the first survey lies another (assets/outer-map-data.js).
+const OUTER=g.OuterMapData?.depth,OUTER_CELLS=OUTER&&unpack(OUTER);
 function surveyedDepth(x,y){
  const outside=OUTER&&(x<SURVEY.minX||y<SURVEY.minY||x>SURVEY.minX+(SURVEY.width-1)*SURVEY.step||y>SURVEY.minY+(SURVEY.height-1)*SURVEY.step);
  const CELL=outside?OUTER_CELLS:CELLS,{minX,minY,step,unit,width,height}=outside?OUTER:SURVEY,u=(x-minX)/step,v=(y-minY)/step,i=Math.floor(u),j=Math.floor(v);
  let sum=0,weight=0;
  for(let dj=0;dj<2;dj++)for(let di=0;di<2;di++){
   const a=i+di,b=j+dj;if(a<0||b<0||a>=width||b>=height)continue;
-  const value=CELL.charCodeAt(b*width+a),w=(di?u-i:1-u+i)*(dj?v-j:1-v+j);
+  const value=CELL[b*width+a],w=(di?u-i:1-u+i)*(dj?v-j:1-v+j);
   if(value){sum+=value*w;weight+=w;}
  }
  return weight>.05?sum/weight*unit:null;
@@ -212,7 +230,7 @@ function surveyedDepth(x,y){
 // The harbours keep their bed out past their last jetty, moored boat and buoy.
 // The quarter-scale landings have no zone of their own.
 const KEEP={'faaborg-havn':450,'dyreborg-havn':200,'bjorno-havn':170};
-const KEPT=[...HARBOURS.map(h=>{const from=KEEP[h.id]??h.radius*1.3;return {x:h.x,y:h.y,from,to:from+110};}),
+const KEPT=[...HARBOURS.map(h=>{const from=KEEP[h.id]??h.keep??h.radius*1.3;return {x:h.x,y:h.y,from,to:from+110};}),
  ...(g.SeaChart?.ports||[]).filter(p=>p.scale!==1||p.id==='avernako-havn').map(p=>({x:p.x,y:p.y,...p.id==='avernako-havn'?{from:170,to:240}:{from:60,to:110}}))];
 // The bay north west of Faaborg Harbour has its own shallow bed up to the
 // harbour. Its marina keeps water enough under the boats.
@@ -231,7 +249,7 @@ function bedDepth(x,y,depth,distance){
   const d2=(x-k.x)**2+(y-k.y)**2;
   if(d2<k.to*k.to)share=Math.min(share,smooth((Math.sqrt(d2)-k.from)/(k.to-k.from)));
  }
- share=Math.max(share,smooth((BAY.x-x)/BAY.ease)*smooth((y-BAY.y)/BAY.ease));
+ if(!g.TackRegion?.world)share=Math.max(share,smooth((BAY.x-x)/BAY.ease)*smooth((y-BAY.y)/BAY.ease));
  const real=share>0?surveyedDepth(x,y):null;
  if(real===null)return depth;
  let target=real*clamp(distance/SHELF,0,1);
@@ -242,7 +260,7 @@ function bedDepth(x,y,depth,distance){
  }
  if(near<900)target=Math.max(target,Math.min(depth,FAIRWAY)*(1-smooth((Math.sqrt(near)-12)/18)));
  const berth=(x-MARINA.x)**2+(y-MARINA.y)**2;
- if(berth<MARINA.to**2)target=Math.max(target,Math.min(depth,MARINA.depth)*(1-smooth((Math.sqrt(berth)-MARINA.from)/(MARINA.to-MARINA.from))));
+ if(!g.TackRegion?.world&&berth<MARINA.to**2)target=Math.max(target,Math.min(depth,MARINA.depth)*(1-smooth((Math.sqrt(berth)-MARINA.from)/(MARINA.to-MARINA.from))));
  return depth+(target-depth)*share;
 }
 function sample(x,y,bare){
@@ -284,7 +302,7 @@ function floorAt(x,y){
 // hill of full height on a quarter of the ground stands like a volcano, so the
 // drawn land is lower there. Wind and grounding still use the surveyed height.
 function shownHeight(x,y,height=heightAt(x,y)){
- if(height<=1.5)return height;
+ if(height<=1.5||DATA.horizontalScale===1)return height;
  let far=1;
  for(const h of HARBOURS){
   const edge=h.radius*1.3;
@@ -300,7 +318,7 @@ function shorePoint(i,a,offset=0){
 }
 const LANDMARKS=DATA.landmarks;
 const areaBounds={...DATA.bounds},mapMargin=50*DATA.horizontalScale;
-for(const i of ISLANDS.filter(q=>q.id!=='fyn'&&q.id!=='faaborg-havnekvarter')){areaBounds.minX=Math.min(areaBounds.minX,i.minX-mapMargin);areaBounds.maxX=Math.max(areaBounds.maxX,i.maxX+mapMargin);areaBounds.minY=Math.min(areaBounds.minY,i.minY-mapMargin);areaBounds.maxY=Math.max(areaBounds.maxY,i.maxY+mapMargin);}
+for(const i of ISLANDS.filter(q=>q.id!=='fyn'&&q.id!=='faaborg-havnekvarter'&&!q.mainland)){areaBounds.minX=Math.min(areaBounds.minX,i.minX-mapMargin);areaBounds.maxX=Math.max(areaBounds.maxX,i.maxX+mapMargin);areaBounds.minY=Math.min(areaBounds.minY,i.minY-mapMargin);areaBounds.maxY=Math.max(areaBounds.maxY,i.maxY+mapMargin);}
 // Pier widths follow the drawing. Older quarter-scale ports have no width.
 // Index only fixed structures. A moving buoy is a visual aid, not a wall.
 // Expand each bucket by the reach of the largest boat to avoid searching

@@ -171,9 +171,11 @@ function step(s,c,g,ask,a,dt,pull,env){
  // The drag goes with the way through the water, and a wake's water moves.
  const rx=t.vx-(wet?wx:0),ry=t.vy-(wet?wy:0);
  const u=rx*h.x+ry*h.y,w=rx*n.x+ry*n.y,v=Math.hypot(u,w),speed=Math.abs(u),[low,high,later,longer]=LOAD.plane,plane=smooth(low+later*load,high+longer*load,v);
- const planing=weight*(DRAG.plane+DRAG.rise*v*v)*(LOAD.drag[0]+LOAD.drag[1]*load)/(v||1);
+ // Divided by at least a micrometre a second: a way so small it is no number
+ // any more would make the drag endless and the tube NaN.
+ const slow=Math.max(v,1e-6),planing=weight*(DRAG.plane+DRAG.rise*v*v)*(LOAD.drag[0]+LOAD.drag[1]*load)/slow;
  t.slack+=((tension>0?0:1)-t.slack)*(1-Math.exp(-dt/SLACK.settle));
- const dig=weight*SLACK.drag*t.slack/(v||1);
+ const dig=weight*SLACK.drag*t.slack/slow;
  const along=wet?mix(weight*DRAG.slow*v*Math.abs(u),planing*Math.abs(u),plane):.5*1.2*.6*u*u;
  const across=wet?mix(.5*RHO*(.10+.05*load)*w*w+25*Math.abs(w),DRAG.side*(LOAD.side[0]+LOAD.side[1]*load)/(LOAD.drag[0]+LOAD.drag[1]*load)*planing*Math.abs(w),plane):.5*1.2*.8*w*w;
  // On the face of a wake it slides down the slope, as a floating thing does.
