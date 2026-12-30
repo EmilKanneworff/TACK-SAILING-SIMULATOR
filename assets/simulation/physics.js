@@ -992,6 +992,10 @@ function wettedGirth(perimeter,depthAt){
  }
  return {length,point:{x:perimeter[0].x,y:y/(length||1),z:z/(length||1)}};
 }
+// The hulls of a multihull, by how far each lies from the middle. A foiler's
+// are worked out in foils.js.
+const ONE_HULL=[0];
+const hullsOf=c=>c.kind!=='foiler'&&c.hullOffsets||ONE_HULL;
 function loadedWaterline(c){
  const {points}=hullSamples(c);
  let lo=c.deckY-c.hullDepth,hi=c.deckY;
@@ -1013,7 +1017,8 @@ function hullDragSamples(c){
   hullStart+(i+.5)*(hullEnd-hullStart)/sectionCount,1/sectionCount
  ]):resistanceStations.map(([station,share])=>[station*c.length,share]);
  let referenceArea=0;
- for(const [x,share] of stations){
+ const hulls=hullsOf(c);
+ for(const offset of hulls)for(const [x,share] of stations){
   const beam=B.halfBeamAt(c,x);
   const deck=B.deckAt(c,x),perimeter=[{x,y:deck,z:-beam}];
   for(const fraction of [-.93,-.69,-.40,0,.40,.69,.93]){
@@ -1021,10 +1026,11 @@ function hullDragSamples(c){
    perimeter.push({x,y:B.hullBottom(c,x,z),z});
   }
   perimeter.push({x,y:deck,z:beam});
+  if(offset)for(const p of perimeter)p.z+=offset;
   const levelGirth=wettedGirth(perimeter,p=>waterline-p.y).length;
   const length=share*(keelboat?hullEnd-hullStart:(c.referenceWaterline??c.length*.91));
   const levelWeight=smooth(-.07,.09,waterline-B.hullBottom(c,x,.38*beam)-c.hullDepth*.16);
-  sections.push({perimeter,share,length,girthScale:keelboat||c.residuary?length:share*levelWeight/(levelGirth||1)});
+  sections.push({perimeter,share:share/hulls.length,length,girthScale:keelboat||c.residuary?length:share*levelWeight/(levelGirth||1)});
   referenceArea+=levelGirth*length;
  }
  // The tuned coefficients refer to the entire upright wetted area.
@@ -1055,7 +1061,7 @@ function hullCrossflow(s,c,a,env,sections,rigFactor,waterInertia){
   const slopeF=surface.dx*a.fx+surface.dy*a.fy,slopeR=surface.dx*a.rx+surface.dy*a.ry;
   const depthY=slopeF*upAxis.f+slopeR*upAxis.r-upAxis.up;
   const depthZ=slopeF*sideAxis.f+slopeR*sideAxis.r-sideAxis.up;
-  const depthAt=point=>surface.depth+depthY*(point.y-centre.y)+depthZ*point.z;
+  const depthAt=point=>surface.depth+depthY*(point.y-centre.y)+depthZ*(point.z-centre.z);
   const girth=wettedGirth(perimeter,depthAt);
   if(girth.length>0)longitudinal.push({...girth.point,w:girth.length*girthScale});
   let lowest=centre,deepest=surface.depth,shallowest=surface.depth;
@@ -1244,7 +1250,7 @@ function hullWindage(s,c,a,env){
  let shape=topsides.get(c);
  if(!shape){
   const waterline=loadedWaterline(c),freeboard=c.deckY-waterline;
-  shape={front:.816*freeboard*(c.hullBeam??c.beam),side:.816*freeboard*c.length,
+  shape={front:.816*freeboard*(c.hullBeam??c.beam)*hullsOf(c).length,side:.816*freeboard*c.length,
    point:{x:(c.hullSections[0][0]+c.hullSections.at(-1)[0])/2,y:waterline+.66*freeboard,z:0}};
   topsides.set(c,shape);
  }
@@ -1563,12 +1569,12 @@ function hullSamples(model){
  const c=configFor(model);if(hullCache.has(c.id))return hullCache.get(c.id);
  const points=[],nx=c.hydroNx,nz=c.hydroNz,ny=c.hydroNy,x0=c.hullSections[0][0],x1=c.hullSections.at(-1)[0],dx=(x1-x0)/nx;
  let volume=0,outerVolume=0;
- for(let ix=0;ix<nx;ix++){
+ for(const offset of hullsOf(c))for(let ix=0;ix<nx;ix++){
   const x=x0+(ix+.5)*dx,w=B.halfBeamAt(c,x),dz=2*w/nz;
   for(let iz=0;iz<nz;iz++){
    const z=-w+(iz+.5)*dz,bottom=B.hullBottom(c,x,z),deck=B.deckAt(c,x,z),inside=B.insideCockpit(c,x,z),floor=Math.max(bottom,B.cockpitFloorAt(c,x)),layers=inside?[[bottom,floor,3,false],[floor,deck,2,true]]:[[bottom,deck,ny,false]];
    for(const [low,top,count,dryAir]of layers){if(top<=low)continue;const dy=(top-low)/count;
-    for(let iy=0;iy<count;iy++){const v=dx*dy*dz;points.push({x,y:low+(iy+.5)*dy,z,dx,dy,dz,volume:v,dryAir,strip:ix});outerVolume+=v;if(!dryAir)volume+=v;}
+    for(let iy=0;iy<count;iy++){const v=dx*dy*dz;points.push({x,y:low+(iy+.5)*dy,z:z+offset,dx,dy,dz,volume:v,dryAir,strip:ix});outerVolume+=v;if(!dryAir)volume+=v;}
    }
   }
  }
@@ -1814,13 +1820,14 @@ function hullStrips(model){
   const x=x0+(ix+.5)*dx,half=B.halfBeamAt(c,x),cells=[],across=24,layers=16;
   for(let j=0;j<across;j++){
    const dz=2*half/across,z=-half+(j+.5)*dz,bottom=B.hullBottom(c,x,z),deck=B.deckAt(c,x,z),dy=(deck-bottom)/layers;
-   if(dy>0)for(let k=0;k<layers;k++)cells.push({y:bottom+(k+.5)*dy,z,dy,dz});
+   if(dy>0)for(const offset of hullsOf(c))for(let k=0;k<layers;k++)cells.push({y:bottom+(k+.5)*dy,z:z+offset,dy,dz});
   }
   const breadth=[],draught=[];let full=0;
   for(let h=0;h<STRIP_HEELS;h++){breadth.push(new Float64Array(STRIP_AREAS+1));draught.push(new Float64Array(STRIP_AREAS+1));full=stripRow(c,x,cells,h*STRIP_HEEL_STEP,breadth[h],draught[h]);}
   strips.push({x,dx,full,breadth,draught});
  }
- const carried=(b,t)=>b>0?c.waterDensity*PI/8*b*b*(.60+.018*Math.min(12,b/Math.max(1e-6,t))):0;
+ // Each hull of a multihull carries the water of its own breadth.
+ const hulls=hullsOf(c).length,carried=(b,t)=>b>0?c.waterDensity*PI/8*b*b/hulls*(.60+.018*Math.min(12,b/hulls/Math.max(1e-6,t))):0;
  // The hull's own heave frequency, afloat at rest: waterplane stiffness over
  // hull and carried water.
  const level=loadedWaterline(c),share=(p,h)=>clamp(.5+(h-p.y)/p.dy,0,1);
@@ -1838,7 +1845,7 @@ function hullStrips(model){
    const mass=new Float64Array(STRIP_AREAS+1),growth=new Float64Array(STRIP_AREAS+1),damping=new Float64Array(STRIP_AREAS+1),b=strip.breadth[h],t=strip.draught[h];
    for(let n=1;n<=STRIP_AREAS;n++){
     mass[n]=Math.max(mass[n-1],carried(b[n],t[n]));
-    const xi=k*b[n]/2,wave=2*xi/(1+.8*xi**.75)*Math.exp(-.3*k*t[n]);
+    const xi=k*b[n]/2/hulls,wave=2*xi/(1+.8*xi**.75)*Math.exp(-.3*k*t[n]);
     damping[n]=c.waterDensity*c.gravity**2*wave*wave/w**3;
    }
    // Growth of the carried mass per metre the slice goes under.
@@ -2612,6 +2619,16 @@ function trimmerHolds(s,c,control,env,dt){
  s.sheetRun=Math.min(0,s.sheetRun||0);
  return true;
 }
+// Two blades as one for the books: forces added, the rest averaged.
+function joinBlades(blades){
+ const load={parts:blades.map(b=>b.load)},moment={roll:0,pitch:0,yaw:0};
+ for(const key of Object.keys(blades[0].load)){
+  const total=blades.reduce((sum,b)=>sum+b.load[key],0);
+  load[key]=['forward','side','vertical','power','profileDrag','inducedDrag','stallDrag'].includes(key)?total:total/blades.length;
+ }
+ for(const b of blades)for(const axis of ['roll','pitch','yaw'])moment[axis]+=b.moment[axis];
+ return {load,moment};
+}
 function updateSheet(s,c,control,env,dt){
  if(c.sheetTrimmer&&trimmerHolds(s,c,control,env,dt))return;
  if(c.sheetHelp&&(control.difficulty??env.difficulty)==='easy'&&Number.isFinite(control.sheetTarget)&&sailorEases(s,c,control,dt))return;
@@ -3148,7 +3165,10 @@ function stepOnce(s,controls,inputEnv,dt){
  const waterInertia=c.id==='laser'?{attached:c.attachedSwayFlow??1,sway:0,firstMoment:0,secondMoment:0,incidentSway:0,incidentFirstMoment:0}:null;
  const boardModel=s.gear?root.SailingGear.boardModel(s,c):c,rudderModel=c.vee?root.SailingPowerboat.blades(s,c):s.gear?root.SailingGear.rudderModel(s,c):c;
  const blades={board:boardModel.waterBlades.board,rudder:rudderModel.waterBlades.rudder},offsets=c.rudderOffsets??[0];
- const {load:board,moment:bMoment}=appendageBlade(s,a,boardModel,blades.board,0,wetEnv,h,s.forces?.board,waterInertia);
+ // A multihull has a board, or its hull acting as one, on each side.
+ const boardAt=c.boardOffsets??ONE_HULL;
+ const boards=boardAt.map(z=>appendageBlade(s,a,boardModel,boardAt.length>1?{...blades.board,z,area:blades.board.area/boardAt.length}:blades.board,0,wetEnv,h,s.forces?.board?.parts?.[boardAt.indexOf(z)]??s.forces?.board,waterInertia));
+ const {load:board,moment:bMoment}=boards.length>1?joinBlades(boards):boards[0];
  const rudders=offsets.map((z,i)=>{
   const blade={...blades.rudder,z,area:blades.rudder.area/offsets.length};
   const prior=s.forces?.rudder?.parts?.[i]??s.forces?.rudder;

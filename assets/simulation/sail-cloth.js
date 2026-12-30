@@ -192,7 +192,7 @@ const CUTS={folkboat:{main:FOLK_MAIN,jib:FOLK_JIB},dinghy:{main:RACER_MAIN,jib:R
 const cuts=new WeakMap();
 function cutOf(c,name='main'){
  let all=cuts.get(c);if(!all)cuts.set(c,all={});
- return all[name]||(all[name]=c.sprit?spritCut(c):c.id==='laser'?laserCut(c):name==='jib'?jibCut(c,CUTS[c.id].jib):mainCut(c,CUTS[c.id].main));
+ return all[name]||(all[name]=c.sprit?spritCut(c):c.id==='laser'?laserCut(c):name==='jib'?jibCut(c,{...CUTS[c.cut??c.id].jib,...c.jibCloth}):mainCut(c,CUTS[c.cut??c.id].main));
 }
 const laserCut=c=>({name:'main',S:SETUP,x:c.mastX,y:c.boomY,luff:c.sailLuff,rate:RATE,hold:HOLD,soft:EACH,heights:HEIGHT,psi:bent,drop:1,width:v=>widthOf(c,v),tall:j=>(j?1:.5)*(c.sailLuff/ROWS),
  boom:true,battens:[3,6,9],strut:false,push:1.96,turn:7.9,induced:c.sailInducedCD});
