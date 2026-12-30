@@ -7,10 +7,11 @@
   const smooth=(a,b,x)=>{const t=clamp((x-a)/(b-a),0,1);return t*t*(3-2*t);};
 
   // A box whose edges are rounded with radius r. taper narrows the top.
-  function soft(kit,x,y,z,sx,sy,sz,color,{r=.04,rx=0,ry=0,rz=0,taper=1}={}){
-    const T=kit.T,h=[sx/2,sy/2,sz/2],R=Math.min(r,...h),g=new T.BoxGeometry(2,2,2,5,5,5),p=g.attributes.position,n=g.attributes.normal,q=[0,0,0];
+  // seg 3 gives a small part a third of the triangles.
+  function soft(kit,x,y,z,sx,sy,sz,color,{r=.04,rx=0,ry=0,rz=0,taper=1,seg=5}={}){
+    const T=kit.T,h=[sx/2,sy/2,sz/2],R=Math.min(r,...h),g=new T.BoxGeometry(2,2,2,seg,seg,seg),p=g.attributes.position,n=g.attributes.normal,q=[0,0,0];
     for(let i=0;i<p.count;i++){
-      const at=[p.getX(i),p.getY(i),p.getZ(i)].map((v,k)=>{const step=Math.round((Math.abs(v)*5-1)/2),s=Math.sign(v);return s*[h[k]-R,h[k]-.42*R,h[k]][step];});
+      const at=[p.getX(i),p.getY(i),p.getZ(i)].map((v,k)=>{const step=Math.round((Math.abs(v)*seg-1)/2)+(seg<5&&Math.abs(v)>.99?1:0),s=Math.sign(v);return s*[h[k]-R,h[k]-.42*R,h[k]][step];});
       const inner=at.map((v,k)=>clamp(v,R-h[k],h[k]-R)),d=at.map((v,k)=>v-inner[k]),l=Math.hypot(...d)||1;
       for(let k=0;k<3;k++)q[k]=inner[k]+d[k]/l*R;
       const t=mix(1,taper,(q[1]+h[1])/sy);
@@ -33,6 +34,27 @@
     if(cap)for(const [q,up] of [[rings[0],false],[rings.at(-1),true]]){const base=row(q),c=position.length/3;position.push(q.x||0,q.y,q.z||0);
       for(let j=0;j<sides;j++){const k=(j+1)%sides;if(up)index.push(base+j,c,base+k);else index.push(base+j,base+k,c);}}
     const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(position,3));g.setIndex(index);g.computeVertexNormals();kit.add(g,color);
+  }
+  // A board lying flat: its corners round in plan (p, the lower the rounder)
+  // and its edges rolled over with radius e.
+  function plank(kit,x,y,z,sx,sy,sz,color,{p=6,e=.014,sides=28}={}){
+    const h=sy/2,E=Math.min(e,h),ring=(up,in_)=>({x,y:y+up,z,a:sx/2-in_,b:sz/2-in_,p});
+    loft(kit,[ring(-h,E),ring(-h+E*.3,E*.3),ring(-h+E,0),ring(h-E,0),ring(h-E*.3,E*.3),ring(h,E)],color,{sides});
+  }
+  // A frame on a skin: x along, z out of the skin, standing at a point.
+  function onSkin(T,at,normal,along){
+    const n=new T.Vector3(...normal).normalize(),t=new T.Vector3(...along);t.addScaledVector(n,-t.dot(n)).normalize();
+    return new T.Matrix4().makeBasis(t,n.clone().cross(t),n).setPosition(...at);
+  }
+  // A steel D-ring lying on a skin, its flat bar along the line given.
+  function dRing(kit,at,normal,along,color,r=.028){
+    const T=kit.T,m=onSkin(T,at,normal,along),wire=r*.2,half=new T.TorusGeometry(r,wire,4,8,Math.PI),bar=new T.CylinderGeometry(wire,wire,r*2,5,1,true);
+    bar.rotateZ(Math.PI/2);for(const g of [half,bar]){g.translate(0,0,wire);kit.add(g,color,m);}
+  }
+  // The valve of an air chamber: a round seat and its screw cap.
+  function valve(kit,at,normal,seat,cap){
+    const T=kit.T,m=onSkin(T,at,normal,[1,0,0]);
+    for(const [r,top,h,color] of [[.038,.034,.012,seat],[.022,.019,.024,cap]]){const g=new T.CylinderGeometry(top,r,h,12);g.rotateX(Math.PI/2).translate(0,0,h/2);kit.add(g,color,m);}
   }
   // A flat outline of [x,y] drawn out across the craft, with soft edges.
   function extrude(kit,outline,width,color,{z=0,bevel=.025}={}){
@@ -61,8 +83,10 @@
     }
     return out;
   }
-  function pipe(kit,points,r,color,{round=.1,sides=8,caps=true}={}){
-    const T=kit.T,list=frames(T,points.length>2?bend(points,round):points),position=[],normal=[],index=[];
+  // steps is how many pieces each bend is drawn with; a line already drawn
+  // fair needs only one.
+  function pipe(kit,points,r,color,{round=.1,sides=8,caps=true,steps=5}={}){
+    const T=kit.T,list=frames(T,points.length>2?bend(points,round,steps):points),position=[],normal=[],index=[];
     for(const f of list)for(let j=0;j<=sides;j++){const a=j/sides*Math.PI*2,n=f.side.clone().multiplyScalar(Math.cos(a)).addScaledVector(f.lift,Math.sin(a));
       position.push(f.p.x+n.x*r,f.p.y+n.y*r,f.p.z+n.z*r);normal.push(n.x,n.y,n.z);}
     for(let i=0;i<list.length-1;i++)for(let j=0;j<sides;j++){const a=i*(sides+1)+j,b=a+sides+1;index.push(a,a+1,b,a+1,b+1,b);}
@@ -109,5 +133,5 @@
       knees:hips.map((p,i)=>joint(p,soles[i],.47,.47,{...knee,z:knee.z+(i?-1:1)*spread*.4})),
       elbows:shoulders.map((p,i)=>joint(p,grips[i],.32,.31,{...elbow,z:elbow.z+(i?-1:1)*spread}))};
   }
-  global.TackCraftKit={soft,loft,extrude,pipe,bend,frames,Ride,upright,body,clamp,mix,smooth};
+  global.TackCraftKit={soft,plank,dRing,valve,loft,extrude,pipe,bend,frames,Ride,upright,body,clamp,mix,smooth};
 })(globalThis);

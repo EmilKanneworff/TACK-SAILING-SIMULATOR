@@ -5,8 +5,8 @@
    and the one at the tiller follow the simulation. No names or marks. */
 (function(global){
   'use strict';
-  const {soft,loft,pipe,frames,Ride,upright,body,clamp,mix,smooth}=global.TackCraftKit;
-  const TUBE='#d3d3cc',WORN='#dedfd8',SEAM='#b4b5ae',BAND='#262c4f',RED='#c8322a',HULL='#c9cdca',FLOOR='#a9b0b2',RIBBED='#959c9f',SEAT='#d2d5d2',BLACK='#121516',GLOSS='#08090a',STEEL='#c9d1d3',OAR='#b8bdbd',BLADE='#d9dcda';
+  const {soft,plank,dRing,valve,loft,pipe,frames,Ride,upright,body,clamp,mix,smooth}=global.TackCraftKit;
+  const TUBE='#d3d3cc',WORN='#dedfd8',SEAM='#b4b5ae',BAND='#262c4f',RED='#c8322a',HULL='#c9cdca',STRAKE='#262c4f',BEAD='#4b5176',RUBBER='#3b4042',ALU='#bcc2c3',PAD='#c9ccc9',FLOOR='#a9b0b2',RIBBED='#959c9f',SEAT='#d2d5d2',BLACK='#121516',GLOSS='#08090a',STEEL='#c9d1d3',OAR='#b8bdbd',BLADE='#d9dcda';
   // The point the engine swings about, and the hand on the tiller.
   const PIVOT={x:-1.56,y:.30},TILLER=.60,SEATS=[-.62,.32],FLOOR_Y=-.02;
   const lines=()=>global.PowerboatLines.LINES.gummi,range=(a,b,n)=>Array.from({length:n+1},(_,i)=>mix(a,b,i/n));
@@ -92,8 +92,18 @@
       const shape=new kit.T.Shape();[...half,...half.slice().reverse().map(([z,y])=>[-z,y])].forEach(([z,y],i)=>shape[i?'lineTo':'moveTo'](z,y));
       const board=new kit.T.ExtrudeGeometry(shape,{depth:.04,bevelEnabled:true,bevelThickness:.006,bevelSize:.006,bevelSegments:1,curveSegments:4});
       board.rotateY(Math.PI/2).translate(x-.046,0,0);kit.add(board,'#c2c6c3');
-      kit.box(x-.026,top+.008,0,.062,.022,2*(tz-r*.55)+.01,'#3b4042');
-      kit.box(x-.050,.29,0,.008,.15,.30,'#9ea4a6');
+      const wide=tz-r*.55;
+      // A rounded rubber cap along the top, and the ribbed pad in its frame.
+      plank(kit,x-.026,top+.008,0,.066,.024,2*wide+.02,RUBBER,{p:8,e:.01});
+      soft(kit,x-.050,.29,0,.014,.16,.32,'#9ea4a6',{r:.006,seg:3});
+      for(const y of [.245,.275,.305,.335])kit.box(x-.058,y,0,.004,.008,.28,'#848a8c');
+      // The drain plug low in the middle, a D-ring and a hand grip each side.
+      kit.rod([x-.046,k+.05,0],[x-.066,k+.05,0],.022,RUBBER,10);kit.rod([x-.066,k+.05,0],[x-.076,k+.05,0],.012,'#16191a',8);
+      for(const s of [-1,1]){
+        dRing(kit,[x-.048,.16,s*.27],[-1,0,0],[0,0,1],STEEL,.032);soft(kit,x-.048,.19,s*.27,.008,.05,.08,PAD,{r:.003,seg:3});
+        pipe(kit,[[x-.04,.33,s*.23],[x-.085,.33,s*.23],[x-.085,.33,s*.33],[x-.04,.33,s*.33]],.009,RUBBER,{round:.025,sides:6,caps:false,steps:2});
+        soft(kit,x-.028,top-.03,s*(wide-.02),.072,.09,.05,PAD,{r:.02,seg:3});
+      }
     }
     const mesh=kit.build(paint);mesh.name='gummi-transom';mesh.userData.unmirrored=true;mesh.castShadow=mesh.receiveShadow=true;scene.hull.add(mesh);
   }
@@ -104,15 +114,37 @@
     // Aluminium boards, ribbed, with the joins between them.
     const xs=range(-1.40,1.25,14);
     for(let i=0;i<xs.length-1;i++){const [a,b]=[xs[i],xs[i+1]],ya=Math.max(FLOOR_Y,L.keel(a)+.11),yb=Math.max(FLOOR_Y,L.keel(b)+.11);kit.quad([a,ya,half(a)],[b,yb,half(b)],[b,yb,-half(b)],[a,ya,-half(a)],FLOOR);}
-    for(const x of [-.72,0,.62])kit.box(x,FLOOR_Y+.004,0,.012,.006,2*half(x)-.02,RIBBED);
+    const floorY=x=>Math.max(FLOOR_Y,L.keel(x)+.11);
+    for(const x of [-.72,0,.62])pipe(kit,[[x,floorY(x)-.001,-half(x)+.02],[x,floorY(x)-.001,half(x)-.02]],.009,RIBBED,{sides:6});
+    // The rounded aluminium edge round the boards, closed across the bow end.
+    const edge=range(-1.40,1.25,11).map(x=>[x,floorY(x)+.004,half(x)-.014]);
+    pipe(kit,[...edge,...edge.slice().reverse().map(([x,y,z])=>[x,y,-z])],.015,ALU,{round:.07,sides:8,steps:2});
     for(let k=-3;k<=3;k++)kit.box(-.25,FLOOR_Y+.003,k*.1,2.1,.004,.008,RIBBED);
     // Two seats across the boat, their ends on the tubes, each in a grey loop.
-    for(const x of SEATS){const y=L.tube.y(x)+.10,w=2*(L.tube.z(x)-.02);soft(kit,x,y,0,.25,.035,w,SEAT,{r:.012});soft(kit,x,y-.03,0,.20,.03,w-.5,'#c3c7c4',{r:.01});for(const s of [-1,1])soft(kit,x,y+.004,s*(w/2-.13),.27,.042,.10,'#aeb3b0',{r:.015});}
+    for(const x of SEATS){const y=L.tube.y(x)+.10,w=2*(L.tube.z(x)-.02);
+      // A rounded board with its stiffening rail under it.
+      plank(kit,x,y,0,.22,.031,w,SEAT,{p:3.2,e:.015,sides:32});
+      for(const d of [-.108,.108])pipe(kit,[[x+d,y,-w/2+.03],[x+d,y,w/2-.03]],.0175,ALU,{sides:10});
+      plank(kit,x,y-.03,0,.19,.03,w-.5,'#c3c7c4',{p:3.2,e:.014,sides:20});
+      for(const s of [-1,1]){plank(kit,x,y+.004,s*(w/2-.13),.272,.044,.10,'#aeb3b0',{p:5,e:.016,sides:20});for(const d of [-.085,.085])kit.drum(x+d,y+.027,s*(w/2-.13),.011,.006,STEEL,.009,8);}}
     // The red tank on the floor, strapped down, its hose to the engine.
     soft(kit,.08,FLOOR_Y+.11,-.10,.34,.21,.24,RED,{r:.04});soft(kit,.08,FLOOR_Y+.23,-.10,.16,.03,.06,'#a9261f',{r:.015});kit.drum(.22,FLOOR_Y+.23,-.02,.032,.03,BLACK);
-    pipe(kit,[[.20,FLOOR_Y+.17,.0],[.20,FLOOR_Y+.03,.24],[-.6,FLOOR_Y+.03,.20],[-1.2,FLOOR_Y+.06,.10],[-1.40,.30,.05]],.008,BLACK,{round:.12,sides:5});
-    // Two oars on top of the tubes, blades aft, in their locks.
-    for(const s of [-1,1]){const y=x=>L.tube.y(x)+.15,z=x=>s*(L.tube.z(x)-.12);metal.rod([-1.05,y(-1.05),z(-1.05)],[.70,y(.70),z(.70)],.014,STEEL,7);soft(kit,-1.30,y(-1.3)-.005,z(-1.3),.44,.012,.13,BLADE,{r:.006,ry:-s*.05});kit.drum(.72,y(.72),z(.72),.018,.06,BLACK);soft(kit,-.30,y(-.3)-.03,z(-.3),.08,.06,.07,'#9aa09d',{r:.02});}
+    for(const x of [-.02,.18])soft(kit,x,FLOOR_Y+.11,-.10,.035,.222,.252,'#2a2e30',{r:.04,seg:3});
+    pipe(kit,[[.20,FLOOR_Y+.17,.0],[.20,FLOOR_Y+.03,.24],[-.6,FLOOR_Y+.03,.20],[-1.2,FLOOR_Y+.06,.10],[-1.40,.30,.05]],.008,BLACK,{round:.12,sides:5,caps:false,steps:3});
+    // Two oars on top of the tubes, blades aft, each held in an oarlock and a
+    // clip. They lie forward of the one at the tiller.
+    for(const s of [-1,1]){
+      const at=(x,out=0)=>{const r=L.tube.radius(x)+out;return [x,L.tube.y(x)+r*.974,s*(L.tube.z(x)-r*.227)];},y=x=>at(x,.022)[1],z=x=>at(x,.022)[2];
+      metal.rod(at(-.55,.022),at(.92,.022),.016,OAR,8);
+      plank(kit,-.70,y(-.70),z(-.70),.40,.016,.12,BLADE,{p:3,e:.007,sides:18});
+      kit.rod(at(.86,.022),at(1.0,.022),.022,BLACK,10);
+      // The oarlock: a rubber seat glued to the tube, and the fork over the oar.
+      for(const [x,fork] of [[.36,true],[-.40,false]]){
+        plank(kit,x,at(x,.004)[1],at(x)[2],.12,.02,.085,RUBBER,{p:3,e:.008,sides:16});
+        const q=(dz,up)=>[x,y(x)+up,z(x)+dz];
+        pipe(kit,[q(-.03,-.015),q(-.028,.022),q(0,.032),q(.028,.022),q(.03,-.015)],.009,fork?'#16191a':PAD,{round:.02,sides:6,caps:false,steps:1});
+      }
+    }
   }
   // Bands, handles, rubbing strake and lifeline on the tubes.
   function trimmings(kit,metal,list){
@@ -122,29 +154,43 @@
     // As on the boat in the photograph: navy over the top and the inside of the
     // after half, cut off on a slant, and the cones navy on top.
     both(.04,1.95,1.20,2.95,.008,BAND,10);both(1.95,2.25,1.45,2.95,.008,BAND,8);both(2.25,2.45,1.80,2.95,.008,BAND,6);
-    // A thin navy line low along the outside.
-    both(.05,total/2-.04,-.36,-.27,.006,BAND,2);
+    // The rubbing strake: a broad navy rubber low along the outside, with a
+    // raised bead down its middle.
+    both(.05,total/2-.01,-.44,-.18,.016,STRAKE,3);both(.08,total/2-.04,-.34,-.28,.024,BEAD,2);
+    // The taped seams where the lengths of cloth are joined, and at the cones.
+    for(const q of [.34,.62,1.55,2.55]){both(q-.03,q+.03,-1.25,-.46,.003,SEAM,4);both(q-.03,q+.03,-.16,1.18,.003,SEAM,7);}
+    // A valve to each chamber, on the inside where no one sits on it.
+    for(const run of [1.36,total-1.36,total/2-.55]){const f=at(run),p=onTube(f,2.75),n=p.clone().sub(f.p);valve(kit,p.toArray(),n.toArray(),PAD,'#2a2e30');}
     // Handles on the bands, and on the cones aft.
     for(const [run,angle] of [[.55,.05],[1.5,.05],[2.9,.05],[1.0,2.2],[2.1,2.2]])for(const f of [at(run),at(total-run)]){
-      const a=onTube(at(f.run-.07),angle,.012),b=onTube(at(f.run+.07),angle,.012),up=onTube(f,angle,.05);patch(kit,list,f.run-.11,f.run+.11,angle-.16,angle+.16,.005,'#c9ccc9',3);pipe(kit,[a.toArray(),a.clone().lerp(up,.9).toArray(),b.clone().lerp(up,.9).toArray(),b.toArray()],.011,'#b3b8b5',{round:.02,sides:6});}
+      const a=onTube(at(f.run-.07),angle,.012),b=onTube(at(f.run+.07),angle,.012),up=onTube(f,angle,.05);patch(kit,list,f.run-.11,f.run+.11,angle-.16,angle+.16,.005,PAD,3);pipe(kit,[a.toArray(),a.clone().lerp(up,.9).toArray(),b.clone().lerp(up,.9).toArray(),b.toArray()],.012,'#b3b8b5',{round:.035,sides:6,caps:false,steps:2});
+      // The black grip round the middle of the strap.
+      pipe(kit,[a.clone().lerp(up,.9).lerp(b.clone().lerp(up,.9),.2).toArray(),a.clone().lerp(up,.9).lerp(b.clone().lerp(up,.9),.8).toArray()],.017,RUBBER,{sides:6,caps:false});}
     // The lifeline round the outside, from eye to eye.
     const eyes=[.45,.95,1.45,1.95,2.45,2.95,3.45,total/2-.02];
     for(const start of [0,1]){let last=null;for(const run of eyes){
-      const f=at(start?total-run:run),p=onTube(f,.85,.012);kit.ball(p.x,p.y,p.z,.018,.014,.018,'#1d2448',8);patch(kit,list,f.run-.05,f.run+.05,.70,1.0,.004,'#c9ccc9',3);
-      if(last!=null){const n=7,q=[];for(let i=0;i<=n;i++){const t=i/n,g=at(mix(start?total-last:last,f.run,t));q.push(onTube(g,.85-.30*4*t*(1-t),.014).toArray());}pipe(kit,q,.007,'#1d2448',{sides:5,caps:false,round:.02});}
+      const f=at(start?total-run:run),p=onTube(f,.85,.012);dRing(metal,p.toArray(),p.clone().sub(f.p).toArray(),f.t.toArray(),STEEL,.03);patch(kit,list,f.run-.06,f.run+.06,.66,1.04,.004,PAD,3);
+      if(last!=null){const n=7,q=[];for(let i=0;i<=n;i++){const t=i/n,g=at(mix(start?total-last:last,f.run,t));q.push(onTube(g,.85-.30*4*t*(1-t),.014).toArray());}pipe(kit,q,.008,'#1d2448',{sides:5,caps:false,round:.02,steps:1});}
       last=run;}}
     // Bow handle and towing eye.
-    const L=lines(),y=L.tube.y(1.78)+L.tube.radius(1.78);global.SailingBoatDetails.mark('moor',[kit,metal],()=>{soft(kit,1.74,y+.01,0,.16,.03,.10,'#b9bdba',{r:.012});metal.place(new metal.T.TorusGeometry(.028,.007,6,14),STEEL,1.92,.30,0,0,0,0);});
+    const L=lines(),y=L.tube.y(1.78)+L.tube.radius(1.78);global.SailingBoatDetails.mark('moor',[kit,metal],()=>{plank(kit,1.74,y+.01,0,.17,.03,.11,'#b9bdba',{p:3,sides:18});pipe(kit,[[1.70,y+.02,-.035],[1.70,y+.055,-.025],[1.70,y+.055,.025],[1.70,y+.02,.035]],.008,RUBBER,{round:.02,sides:6,caps:false,steps:2});metal.place(new metal.T.TorusGeometry(.028,.007,6,14),STEEL,1.92,.30,0,0,0,0);});
   }
 
   /* The engine, drawn about the point it steers round: a black cowl over a
      short leg, a three-blade propeller, and a tiller with a twist grip. */
   function engine(scene,paint,gloss,metalPaint){
     const T=scene.T,Kit=global.SailingBoatDetails.Kit,cowl=new Kit(T),leg=new Kit(T),bright=new Kit(T),X=-.10,ring=(y,a,b,x=X,tilt=0,p=4)=>({x,y,a,b,p,tilt});
-    // Cowl: rounded at the front, with a lower pan and a parting line.
-    loft(cowl,[ring(.18,.16,.12,X+.02),ring(.22,.21,.15),ring(.29,.225,.16),ring(.29,.225,.16)],BLACK,{cap:true});
-    loft(cowl,[ring(.295,.23,.165),ring(.295,.23,.165),ring(.40,.235,.168),ring(.48,.228,.162,X-.005,-.04),ring(.53,.20,.14,X-.01,-.05),ring(.555,.14,.09,X-.012,-.04),ring(.562,.06,.035,X-.014,-.02)],GLOSS);
-    soft(cowl,X-.09,.42,0,.10,.012,.30,'#26292b',{r:.004});for(const s of [-1,1])soft(cowl,X-.04,.36,s*.166,.20,.012,.006,'#3a3f42',{r:.003});
+    // Cowl: a round back and crown over a lower pan, with a rubber seal between.
+    loft(cowl,[ring(.176,.13,.095,X+.02,0,2.6),ring(.186,.165,.12,X+.02,0,2.8),ring(.22,.208,.148,X,0,3),ring(.29,.224,.160,X,0,3.2)],BLACK,{cap:true,sides:34});
+    loft(cowl,[ring(.286,.232,.167,X,0,3.2),ring(.298,.232,.167,X,0,3.2)],'#3a3f42',{sides:34,cap:false});
+    loft(cowl,[ring(.298,.226,.162,X,0,3.2),ring(.31,.232,.167,X,0,3.3),ring(.40,.236,.170,X,0,3.4),ring(.47,.232,.166,X-.004,-.02,3.2),ring(.51,.218,.154,X-.008,-.04,3),ring(.538,.19,.132,X-.01,-.05,2.8),ring(.556,.15,.10,X-.012,-.045,2.5),ring(.567,.095,.058,X-.013,-.03,2.2),ring(.571,.04,.024,X-.014,-.015,2)],GLOSS,{sides:34});
+    // The silver stripe along each side, the air intake and the carrying handle
+    // at the back, and the latch and starter grip at the front.
+    for(const s of [-1,1]){pipe(cowl,[[X-.17,.355,s*.163],[X-.05,.362,s*.171],[X+.12,.385,s*.163]],.006,'#8b9498',{sides:5,round:.1,steps:4});soft(cowl,X-.06,.485,s*.158,.13,.022,.012,'#26292b',{r:.005,seg:3});}
+    soft(cowl,X-.228,.355,0,.016,.028,.16,'#26292b',{r:.008});
+    pipe(cowl,[[X-.215,.335,-.075],[X-.265,.33,-.06],[X-.265,.33,.06],[X-.215,.335,.075]],.012,'#26292b',{round:.03,sides:8,caps:false,steps:3});
+    soft(cowl,X+.228,.295,0,.028,.05,.05,'#4a5054',{r:.01,seg:3});
+    cowl.rod([X+.215,.39,.05],[X+.262,.39,.05],.010,STEEL,8);soft(cowl,X+.272,.39,.05,.03,.032,.085,'#16191a',{r:.014});
     // Leg, plate, gearcase and skeg.
     loft(leg,[ring(-.44,.13,.035,-.06,0,2),ring(-.10,.12,.040,-.05,0,2.2),ring(.10,.15,.07,X+.02,0,2.6),ring(.18,.16,.10,X+.02,0,3)],BLACK,{sides:22});
     soft(leg,-.10,-.445,0,.34,.012,.17,BLACK,{r:.005});
