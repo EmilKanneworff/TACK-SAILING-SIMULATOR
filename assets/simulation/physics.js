@@ -2163,7 +2163,8 @@ function backJib(s,c,ctrl,awa,h){
  const idle=s.capsized||s.recovering||s.gear?.hove||(s.gear?.furl??0)>.05||(s.sailSet?.jib??1)<.95||jibHauled(s,c)>34*DEG;
  if(!s.jibLee||hauling||idle||Math.abs(awa??PI)>22*DEG)s.jibLee=lee;
  // A jib of cloth in a hard sheet blows her bow round from head to wind by itself, at up to .2 rad/s. That is no tack.
- const back=s.jibLee!==lee,held=back&&(s.jibBack?turn>0||helm>.1:turn>.05&&(helm>.1||turn>(c.cloth?.3:.12)));
+ // A light boat that turns easily is blown round faster: her own jibBlownTurn.
+ const back=s.jibLee!==lee,held=back&&(s.jibBack?turn>0||helm>.1:turn>.05&&(helm>.1||turn>(c.jibBlownTurn??(c.cloth?.3:.12))));
  if(s.jibBack&&back&&!held)s.jibLee=lee;
  s.jibBack=held;
  // Up as the wind takes it, and across in most of a second when it is let go.
@@ -2193,12 +2194,14 @@ function cruiserSailWind(s,c,env,sp,overrideWind){
 }
 // Halyard and furling line. A rigid wing cannot be struck at sea.
 function updateSailSet(s,c,rig,dt){
- if(!s.sailSet&&!rig?.mainDown&&!rig?.jibDown)return;
+ // A genoa that is changed for a spinnaker comes down once that has been hoisted.
+ const under=!!(c.jibDownUnderExtra&&s.spinnaker?.requested&&s.spinnaker.hoist>.6);
+ if(!s.sailSet&&!under&&!rig?.mainDown&&!rig?.jibDown)return;
  const set=s.sailSet??(s.sailSet={main:1,jib:1,mainDown:false,jibDown:false});
  if(typeof rig?.mainDown==='boolean')set.mainDown=rig.mainDown&&!c.rigidWing;
  if(typeof rig?.jibDown==='boolean')set.jibDown=rig.jibDown&&!!c.jibArea;
  set.main=move(set.main,set.mainDown?0:1,dt*(set.mainDown?.24:.16));
- set.jib=move(set.jib,set.jibDown?0:1,dt*.32);
+ set.jib=move(set.jib,set.jibDown||under?0:1,dt*.32);
 }
 function updateSoftRig(s,control,env,dt){
  const r=s.cruiserRig??(s.cruiserRig={reef:0,headsail:0,jibSheet:null,extraSheet:null});

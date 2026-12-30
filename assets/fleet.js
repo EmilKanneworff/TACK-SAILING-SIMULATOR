@@ -3,6 +3,10 @@
 'use strict';
 const Sim=globalThis.TackSimulation,P=Sim.physics,Cloth=Sim.cloth;
 const clamp=(value,min,max)=>Math.max(min,Math.min(max,value));
+// With many others on the water, only the nearest are posed and wetted as often
+// as alone. The rest wait some pictures and some time, keep their sailors shown
+// only closer by and turn into their simple shape sooner. They move every picture.
+const CROWD={others:3,full:2,near:15,pictures:3,water:100,stale:.25,detail:.6,crew:.6};
 // The name over another sailor, in one place. width and height are today's
 // plate in metres. Within `full` metres the plate shrinks on the screen, evenly
 // with the distance, to nearShare of its size there at `near`.
@@ -260,6 +264,10 @@ class Fleet {
   const {remoteDistance}=scene.graphicsProfile,eye=scene.camera.position;scene.others=this.boats;
   const View=globalThis.TackCharacterView,lookOf=id=>View.look(this.players.find(p=>p.id===id));
   scene.look=lookOf(this.id);
+  const byDistance=[...this.boats].filter(([id])=>id!==this.id)
+   .map(([id,s])=>[id,Math.hypot(s.x-eye.x,s.y+eye.z)]).sort((a,b)=>a[1]-b[1]);
+  const crowded=byDistance.length>=CROWD.others;
+  const nearest=new Set(byDistance.filter(([,d],i)=>i<CROWD.full||d<CROWD.near).map(([id])=>id));
   for(const [id,s] of this.boats){
    if(id===this.id)continue;
    let actor=this.actors.get(id),silhouette=this.silhouettes.get(id);
@@ -271,7 +279,8 @@ class Fleet {
    const fraction=view?clamp((now-view.at)/view.duration,0,1):1;
    const bodyPose=view?blendFields(view.from,view.to,fraction,['x','y','heave','heel','pitch','boom']):s;
    const distance=Math.hypot(bodyPose.x-eye.x,bodyPose.y+eye.z);
-   const detailRange=scene.graphicsProfile.detailRanges[1]*(1-.14*scene.cpuDetail);
+   const simple=crowded&&!nearest.has(id);
+   const detailRange=scene.graphicsProfile.detailRanges[1]*(1-.14*scene.cpuDetail)*(simple?CROWD.detail:1);
    const showDetail=distance<detailRange+(actor?.boatRoot.visible?20:0);
    if(!showDetail&&actor){actor.boatRoot.visible=actor.hull.visible=false;}
    if(distance>=remoteDistance){
@@ -302,11 +311,15 @@ class Fleet {
    const others=Cloth.has(s)?{...env,lee:Cloth.lees([world,...[...this.boats].filter(boat=>boat[0]!==id).map(boat=>boat[1])])}:env;
    actor.boatRoot.visible=actor.hull.visible=true;
    this.updateNameplate(actor.nameplate,distance);
-   const crewRange=(scene.quality==='low'?34:96)*(1-.12*scene.cpuDetail);
+   const crewRange=(scene.quality==='low'?34:96)*(1-.12*scene.cpuDetail)*(simple?CROWD.crew:1);
    actor.crewDetail=distance<crewRange+(actor.crewDetail?5:0);
    const baseInterval=scene.quality==='low'?(distance<37?65:140):distance<160?30:125;
    const detailInterval=baseInterval+(distance>50?scene.cpuDetail*30:0);
-   if(!actor.lastDetailAt||now-actor.lastDetailAt>=detailInterval){
+   // Counted in pictures too: a slow computer's pictures are further apart than
+   // the intervals, and would otherwise pose every boat in every one.
+   actor.posed=(actor.posed??0)+1;
+   if(!actor.lastDetailAt||now-actor.lastDetailAt>=detailInterval&&(!simple||actor.posed>=CROWD.pictures)){
+    actor.posed=0;
     const detailDt=actor.lastDetailAt?Math.min(.2,(now-actor.lastDetailAt)*.001):dt;
     actor.lastDetailAt=now;actor.updateBoat(draw,others,detailDt);
    }else{
@@ -315,7 +328,13 @@ class Fleet {
    }
    // A fast craft is soon far off, and her white track is seen from afar.
    const reach=actor.craft?3.6:1;
-   scene.hullWater.remote(id,actor,draw,env,distance<(scene.quality==='low'?20:50)*reach);
+   actor.unwetted=(actor.unwetted??CROWD.pictures)+1;
+   // Never so long apart that her waves drop out of the water (game seconds).
+   if(!simple||actor.wettedAt==null||Math.abs(world.time-actor.wettedAt)>=CROWD.stale||
+     actor.unwetted>=CROWD.pictures&&now-actor.wettedNow>=CROWD.water){
+    actor.unwetted=0;actor.wettedAt=world.time;actor.wettedNow=now;
+    scene.hullWater.remote(id,actor,draw,env,distance<(scene.quality==='low'?20:50)*reach);
+   }
   }
  }
  resetWorld(){

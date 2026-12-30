@@ -17,6 +17,7 @@ function config(){
  return {
   // Short for the lists that are tight for room.
   shortName:'Folkebåd',
+  drawnBy:'TackFolkboat',
   kind:'keelboat',length:7.68,referenceWaterline:6.0,beam:2.20,hullDepth:1.05,deckY:.62,rocker:.2,chinePower:2.4,
   // The hull above the keel, read off the lines plan. Columns: x, half beam and
   // height at the sheer, the bottom at the middle, fullness of the section and
