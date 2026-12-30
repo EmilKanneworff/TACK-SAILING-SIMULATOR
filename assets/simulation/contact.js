@@ -125,6 +125,17 @@ function build(){
   for(const boat of port.boats||[])lying(cx,cy,boat);
   // A bridge deck over a canal: a hull goes under it, a mast does not.
   for(const [a,b,u,v,half,low,high] of root.TackCanal?.bars[port.id]||[])bar('bridge','pier','timber',cx+a,cy+b,cx+u,cy+v,half,low,high);
+  // The road and foot bridges of a map's data, as harbour-model.js draws them: a
+  // deck with a rail that stops hull and mast, on piers that stop a hull. `air`:
+  // the superstructure of a motorboat meets these too.
+  for(const [wide,top,...line] of port.bridges||[]){
+   const p=[];for(let i=0;i<line.length;i+=2)p.push([cx+line[i],cy+line[i+1]]);
+   for(let i=1;i<p.length;i++){
+    const [a,b]=p[i-1],[u,v]=p[i];
+    bar('bridge','pier','concrete',a,b,u,v,wide/2,top-.35,top+1,{longer:.3,openA:i>1&&straight(p[i-2],p[i-1],p[i]),openB:i+1<p.length&&straight(p[i-1],p[i],p[i+1]),air:true});
+   }
+   for(const [x,y] of p)block('bridge','pier','concrete',[[x-.3,y-.3],[x+.3,y-.3],[x+.3,y+.3],[x-.3,y+.3]],-20,top-.35,{capped:true,air:true});
+  }
   (port.piles||[]).forEach(([x,y],i)=>post('pile','pile','timber',cx+x,cy+y,.24*square,-8,1.4+hash(i)*.6));
   for(const [,x,y,color,height] of port.beacons||[])if(W.heightAt(x,y)<0){
    const half=!whole?.19:color==='leading'?.175:.35;post('beacon','beacon','steel',x,y,half*1.12,-20,whole?Math.max(1.2,height-1):Math.min(height,5.6));
@@ -310,6 +321,9 @@ const BODY={mu:.5,e:.05,give:.16,press:9e3,damp:.9};
 function fixedBars(c){
  const out=[],deck=c.deckY;if(!c.hullSections)return out;
  if(c.kind!=='motor')out.push(line('mast',c.mastX,deck,0,c.mastX,c.drawnRig?.mastTop??c.mastTop,0,Math.max(.03,.0065*c.length)));
+ // How high a motorboat reaches, for what hangs over the water: `tower` meets
+ // nothing but that.
+ if(c.kind==='motor'&&!c.sailboard&&c.mastTop>deck+.2)out.push(line('tower',c.mastX||0,deck,0,c.mastX||0,c.mastTop,0,.2));
  if(c.id==='rib'){
   // Console and screen, and the arch over the stern.
   out.push(line('console',-.05,.5,0,-.05,1.7,0,.42));
@@ -794,6 +808,7 @@ function stretch(shape){
 function barShape(b,p,shape,margin,one,df,dr,mate=null){
  // The crew who haul her off lift the pole and the boom clear of what they hang in.
  if((p.part==='sprit'||p.part==='foil'||p.part==='boom')&&b.rec&&b.s&&working(b.s,b.rec))return;
+ if(p.part==='tower'&&!shape.air)return;
  if(shape.form===2){if(!barIn(b,p,-60,shape.high))return;}
  else if(!barIn(b,p,shape.low,shape.high))return;
  if(shape.form===0){
@@ -932,7 +947,7 @@ function chooseBoth(a,b,part,theirs,one,two,bar,their){
  for(let i=from;i<count;i++){pool[i].shape=theirs;pool[i].their=their;}
 }
 function barHull(a,p,b,margin,one,two){
- if(!barIn(a,p,b.z+b.low,b.z+b.high))return;
+ if(p.part==='tower'||!barIn(a,p,b.z+b.low,b.z+b.high))return;
  const lo=Math.min(U1,U2)+a.z-p.r,hi=Math.max(U1,U2)+a.z+p.r;
  // Too far away to matter?
  const f=(F1+F2)/2,r=(R1+R2)/2,x=a.x+f*a.ct+r*a.st-b.x,y=a.y+f*a.st-r*a.ct-b.y,far=b.reach+margin+Math.hypot(F1-F2,R1-R2)/2+p.r;if(x*x+y*y>far*far)return;
