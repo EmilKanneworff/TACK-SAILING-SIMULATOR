@@ -153,8 +153,21 @@ function groundContact(acc,s,world,r,{k=60000,c=6000,mu=.6}={}){
 
 // The world as the flying craft see it. Plain functions so that tests can
 // make a flat calm sea or a hill.
-function world({water=()=>0,ground=()=>null,wind=()=>[0,0],obstacles=()=>null,edge=null,ceiling=1500}={}){
- return {water,ground,wind,obstacles,edge,ceiling};
+// water(x,y,t): the sea's height in metres. sea(x,y,t): the same point in full,
+// {height, slopeX, slopeY, vx, vy, vz} as SailingPhysics.waveAt gives it, for
+// floats that feel the slope and the water's own motion. ground(x,y): dry land,
+// quay or roof height, or null over water. wind(x,y,t): [vx,vy], the way the air
+// moves, at 10 m. obstacles(x,y,z,r): a reason string when the craft hits a
+// house, bridge or mast, else null. edge(x,y): {nx,ny} pointing back in, near
+// the map's edge.
+//
+// Input to a craft's step, all optional: pitch, roll, yaw -1..1 (stick and
+// pedals: pitch +1 is the stick forward, roll +1 right, yaw +1 right pedal);
+// climb -1..1 (W/S held: Easy climbs or sinks, Hard moves the collective or
+// throttle lever, which stays where it is left); engine 'start' or 'stop'.
+// A craft's own taps (flaps, water rudder) come through its tap() in air-mode.js.
+function world({water=()=>0,sea=null,ground=()=>null,wind=()=>[0,0],obstacles=()=>null,edge=null,ceiling=1500}={}){
+ return {water,sea:sea||((x,y,t)=>({height:water(x,y,t),slopeX:0,slopeY:0,vx:0,vy:0,vz:0})),ground,wind,obstacles,edge,ceiling};
 }
 // Checks the craft against the map's edge and the height limit, and pushes it back.
 function limits(s,w){

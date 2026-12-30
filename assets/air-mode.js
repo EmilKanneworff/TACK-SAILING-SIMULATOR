@@ -1,0 +1,172 @@
+/* Flying in the game: the craft of the "Luft" group in the boat picker.
+ *
+ * While a craft flies, the boat is put aside: she is neither stepped nor drawn,
+ * and the boats' keys are not touched, because the flying keys are caught
+ * before the boats' handlers see them and only while a craft is chosen. The
+ * sea, its waves, the wind and the land are the boats' own (SailingPhysics,
+ * SailingWorld), read through TackAir.world.
+ *
+ * A craft is a record in TackAirCraft: its physics (create, step, hud, CARD)
+ * and its model (build, update). The picker, camera, instruments, keys and
+ * sound are here, the same for all of them.
+ */
+(function(global){
+'use strict';
+const A=global.TackAir,D=Math.PI/180,KNOT=1.943844;
+const CRAFT=global.TackAirCraft=global.TackAirCraft||{};
+
+const mode={active:false,id:null,s:null,model:null,camera:0,keys:new Set(),toast:null,audio:null,lastHud:0};
+
+// The world the craft fly in, from the game's own sea, wind and land.
+function worldFor(env){
+ const P=global.SailingPhysics,W=global.SailingWorld,T=global.SailingTown,bounds=W?.bounds;
+ const sea={...env,waveCurrent:env.waveCurrent??env.waves};
+ return A.world({
+  water:(x,y,t)=>P.waveHeightAt(x,y,t,sea),
+  sea:(x,y,t)=>{const w=P.waveAt(x,y,t,sea);return {height:w.height,slopeX:w.dx,slopeY:w.dy,vx:w.waterVx,vy:w.waterVy,vz:w.waterVz};},
+  // Land, quays and roofs. Below the water line nothing is ground: there it is water.
+  ground:(x,y)=>{const h=W?.heightAt?.(x,y);const roof=T?.roof?.(x,y);const top=Math.max(h??-99,roof??-99);return top>.05?top:null;},
+  wind:(x,y,t)=>{const w=P.windAt(x,y,t,env,10);return [w.vx,w.vy];},
+  edge:bounds?(x,y)=>{const m=60;if(x<bounds.minX+m)return {nx:1,ny:0};if(x>bounds.maxX-m)return {nx:-1,ny:0};if(y<bounds.minY+m)return {nx:0,ny:1};if(y>bounds.maxY-m)return {nx:0,ny:-1};return null;}:null,
+  ceiling:1200
+ });
+}
+
+// A flat piece of dry land near (x,y) to stand a helicopter on, or null.
+function padNear(world,x,y){
+ for(let r=15;r<=600;r+=15)for(let k=0;k<Math.max(8,Math.round(r/6));k++){
+  const a=k/Math.max(8,Math.round(r/6))*Math.PI*2,px=x+Math.cos(a)*r,py=y+Math.sin(a)*r,h=world.ground(px,py);
+  if(h==null||h>40)continue;
+  let flat=true;for(const [dx,dy] of [[4,0],[-4,0],[0,4],[0,-4],[3,3],[-3,-3]]){const g=world.ground(px+dx,py+dy);if(g==null||Math.abs(g-h)>.25){flat=false;break;}}
+  if(flat)return {x:px,y:py,h};
+ }
+ return null;
+}
+
+function enter(id,game){
+ const craft=CRAFT[id];if(!craft)return false;
+ if(global.FriVindLobby?.fleet?.inWorld){message('Fly og helikopter kan ikke bruges i multiplayer endnu.');return false;}
+ const st=game.state,world=worldFor(game.env());
+ let at={x:st.x,y:st.y,theta:st.theta||0};
+ if(craft.physics.CARD.type==='helicopter'){const pad=padNear(world,st.x,st.y);if(pad)at={...at,x:pad.x,y:pad.y,z:pad.h+1.06};else at={...at,z:world.water(st.x,st.y,st.time||0)+30,flying:true};}
+ const s=craft.physics.create(world,{...at});s.time=st.time||0;
+ if(at.flying){s.engineOn=true;s.engineStart=1;s.rotorSpeed=craft.physics.CARD.rotor.rpm*2*Math.PI/60;s.onGround=false;}
+ Object.assign(mode,{active:true,id,s,camera:0,world});
+ document.body.classList.add('air-on');
+ hud(true);
+ message(craft.physics.CARD.name+': '+(craft.help||'I starter motoren.'));
+ return true;
+}
+function exit(){
+ if(!mode.active)return;
+ mode.active=false;document.body.classList.remove('air-on');
+ if(mode.model){mode.model.group.parent?.remove(mode.model.group);mode.model=null;}
+ mode.audio?.stop?.();mode.audio=null;hud(false);
+}
+
+// Flying keys: caught only while a craft is chosen.
+const KEYS={KeyW:1,KeyS:1,KeyA:1,KeyD:1,ArrowUp:1,ArrowDown:1,ArrowLeft:1,ArrowRight:1,KeyI:1,KeyC:1,KeyF:1,KeyG:1,KeyR:1,KeyQ:1,KeyE:1,KeyH:1};
+addEventListener('keydown',e=>{
+ if(!mode.active||!KEYS[e.code]||e.target?.closest?.('input,textarea,select'))return;
+ e.stopImmediatePropagation();e.preventDefault();
+ if(!e.repeat)tap(e.code);mode.keys.add(e.code);
+},true);
+addEventListener('keyup',e=>{if(!mode.active||!KEYS[e.code])return;e.stopImmediatePropagation();mode.keys.delete(e.code);},true);
+addEventListener('blur',()=>mode.keys.clear());
+function tap(code){
+ const s=mode.s,craft=CRAFT[mode.id];
+ if(code==='KeyI'){mode.pending={engine:s.engineOn?'stop':'start'};message(s.engineOn?'Motoren stopper.':'Motoren starter.');}
+ if(code==='KeyC'){mode.camera=(mode.camera+1)%CAMERAS.length;message('Kamera: '+CAMERAS[mode.camera].name);}
+ if(code==='KeyR'&&s.crashed){restart();}
+ if(code==='KeyH')mode.help=!mode.help;
+ craft.tap?.(code,s,mode);
+}
+function restart(){const id=mode.id,game=mode.game;exit();enter(id,game);}
+
+// The sticks from the keys. Up arrow is the stick forward: nose down.
+function inputFrom(keys){
+ const k=c=>keys.has(c)?1:0;
+ return {pitch:k('ArrowUp')-k('ArrowDown'),roll:k('ArrowRight')-k('ArrowLeft'),yaw:k('KeyD')-k('KeyA'),
+  climb:k('KeyW')-k('KeyS'),collectiveUp:k('KeyW')-k('KeyS'),throttleUp:k('KeyW')-k('KeyS')};
+}
+
+// One fixed step of the physics. The boat's state carries where the craft is,
+// so that the sea, the sky and the shadows are drawn around her.
+function fixed(state,env,dt,game){
+ mode.game=game;
+ const craft=CRAFT[mode.id],s=mode.s,world=mode.world=worldFor(env);
+ const input={...inputFrom(mode.keys),...(mode.pending||{})};mode.pending=null;
+ craft.physics.step(s,input,world,dt,{difficulty:env.difficulty});
+ const ang=A.angles(s.q);
+ state.time=(state.time||0)+dt;s.time=state.time;
+ state.x=s.x;state.y=s.y;state.theta=ang.theta;state.vx=0;state.vy=0;state.omega=0;state.airborne=true;
+ for(const e of s.events.splice(0)){if(e==='havari')message('Havari: '+s.crashed+'. Tryk R for at starte igen.');if(e==='loft')message('Højdegrænse: 1.200 m.');if(e==='kant')message('Kortets kant.');}
+}
+
+// Cameras: behind and above, from the cockpit, and from the side.
+const CAMERAS=[{name:'Bagfra',back:14,up:4.5},{name:'Cockpit',cockpit:true},{name:'Fra siden',side:16,up:2},{name:'Langt bagfra',back:40,up:12}];
+function draw(scene,env,dt){
+ const s=mode.s,craft=CRAFT[mode.id],T=scene.T;
+ if(!mode.model){mode.model=craft.build(scene);scene.scene.add(mode.model.group);}
+ scene.boatRoot.visible=false;
+ const ang=A.angles(s.q),g=mode.model.group;
+ // World x east, y north, z up; three.js has y up and z south.
+ g.position.set(s.x,s.z,-s.y);
+ g.quaternion.set(s.q[1],s.q[3],-s.q[2],s.q[0]);
+ craft.update(mode.model,s,dt,mode);
+ // The camera.
+ const cam=CAMERAS[mode.camera],pos=g.position,f=new T.Vector3(Math.cos(ang.theta),0,-Math.sin(ang.theta)),c=scene.camera;
+ if(cam.cockpit){const eye=craft.eye||[.6,0,.45],p=A.pointWorld(s,eye),ahead=A.pointWorld(s,[eye[0]+10,eye[1],eye[2]-.4]);
+  c.position.set(p[0],p[2],-p[1]);c.up.set(...(()=>{const u=A.angles(s.q).up;return [u[0],u[2],-u[1]];})());c.lookAt(ahead[0],ahead[2],-ahead[1]);c.fov=70;}
+ else{
+  let want;if(cam.side){const l=new T.Vector3(-f.z,0,f.x);want=pos.clone().addScaledVector(l,-cam.side).add(new T.Vector3(0,cam.up,0));}
+  else want=pos.clone().addScaledVector(f,-cam.back).add(new T.Vector3(0,cam.up,0));
+  // Never under the water or the land.
+  const floor=Math.max(mode.world.water(want.x,-want.z,s.time),mode.world.ground(want.x,-want.z)??-99)+1.2;want.y=Math.max(want.y,floor);
+  mode.camPos=mode.camPos?mode.camPos.lerp(want,1-Math.exp(-dt*4)):want.clone();
+  c.position.copy(mode.camPos);c.up.set(0,1,0);c.lookAt(pos.x,pos.y+1,pos.z);c.fov=55;
+ }
+ c.far=Math.max(c.far,8000);c.updateProjectionMatrix();c.updateMatrixWorld(true);
+ effects(scene,s,env);
+ if(performance.now()-mode.lastHud>90){mode.lastHud=performance.now();hud(true);}
+ mode.audio=craft.sound?.(mode.audio,s,scene)||mode.audio;
+}
+
+// Rotor downwash and floats throw spray on the water.
+function effects(scene,s,env){
+ const craft=CRAFT[mode.id];craft.spray?.(scene,s,mode.world,env);
+}
+
+// The instruments and the help on the screen.
+function hud(show){
+ let el=document.getElementById('airHud');
+ if(!show){if(el)el.hidden=true;return;}
+ if(!el){el=document.createElement('div');el.id='airHud';el.className='air-hud';document.body.appendChild(el);
+  const css=document.createElement('style');css.textContent=`.air-hud{position:fixed;left:16px;bottom:16px;z-index:40;font:13px/1.35 -apple-system,system-ui,sans-serif;color:#fff;background:rgba(10,22,30,.62);border-radius:14px;padding:12px 14px;min-width:230px;pointer-events:none;backdrop-filter:blur(6px)}
+.air-hud b{font-size:22px;font-weight:600}.air-hud .row{display:flex;gap:16px}.air-hud .row div{min-width:64px}.air-hud small{opacity:.75}.air-hud .warn{color:#ffcf6b}.air-hud .bad{color:#ff7a6b}.air-hud .keys{margin-top:8px;opacity:.85;font-size:12px}
+body.air-on .dock,body.air-on .bottom-bar,body.air-on #dock,body.air-on .hud-bottom{display:none!important}`;document.head.appendChild(css);}
+ el.hidden=false;const craft=CRAFT[mode.id],h=craft.physics.hud(mode.s,mode.world);
+ const n=(v,d=0)=>(Math.round(v*10**d)/10**d).toLocaleString('da-DK',{minimumFractionDigits:d,maximumFractionDigits:d});
+ el.innerHTML=`<div class="row"><div><small>Fart</small><br><b>${n(h.speed*KNOT)}</b> kn</div><div><small>Højde</small><br><b>${n(Math.max(0,h.height))}</b> m</div><div><small>Stig</small><br><b>${n(h.climb,1)}</b> m/s</div></div>`
+  +`<div class="row" style="margin-top:6px">${(craft.readings?.(h)||[]).map(([k,v,cls])=>`<div class="${cls||''}"><small>${k}</small><br>${v}</div>`).join('')}</div>`
+  +(h.crashed?`<div class="bad" style="margin-top:6px">Havari: ${h.crashed}. R starter igen.</div>`:'')
+  +`<div class="keys">${mode.help!==false?(craft.keys||''):''} · C kamera · H hjælp · B bådvalg</div>`;
+}
+
+function message(text){const t=document.getElementById('toast');if(t){t.textContent=text;t.hidden=false;clearTimeout(mode.toast);mode.toast=setTimeout(()=>t.hidden=true,3500);}}
+
+// The "Luft" group in the boat picker, after the boats.
+function picker(choose){
+ const list=document.getElementById('boatPicker');if(!list||document.getElementById('airGroup'))return;
+ const box=list.querySelector('.boat-list,.boat-options')||list.querySelector('.boat-option')?.parentElement||list;
+ const head=document.createElement('div');head.id='airGroup';head.className='air-group';head.innerHTML='<h3 style="margin:14px 0 6px;font-size:14px;letter-spacing:.04em;opacity:.8">LUFT</h3>';
+ box.appendChild(head);
+ for(const [id,craft] of Object.entries(CRAFT)){
+  const b=document.createElement('button');b.className='boat-option air-option';b.dataset.air=id;b.type='button';
+  b.innerHTML=`<strong>${craft.physics.CARD.name}</strong><span>${craft.about||''}</span>`;
+  b.onclick=()=>choose(id);box.appendChild(b);
+ }
+}
+
+global.TackAirMode={get active(){return mode.active;},get id(){return mode.id;},get state(){return mode.s;},enter,exit,fixed,draw,picker,worldFor,padNear,inputFrom,mode};
+})(globalThis);
