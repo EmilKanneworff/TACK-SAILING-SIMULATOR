@@ -102,7 +102,14 @@ function readings(h){
 }
 
 global.TackAirCraft=global.TackAirCraft||{};
-global.TackAirCraft.libel={physics:H,build,update,readings,eye:[.85,.32,.25],
+// The sound: the shared rotor voice, from her own numbers. Inside the bubble
+// the engine behind the seats is nearer than the blades.
+function sound(voice,s,scene,mode){
+ if(!voice){const audio=global.SAILING_GAME?.audio;if(!audio?.ctx||!global.TackRotorVoice)return null;
+  const c=H.CARD;voice=global.TackRotorVoice.create(audio,{blades:c.rotor.blades,rpm:c.rotor.rpm,tailBlades:2,tailRpm:c.tail.rpm,engineRpm:c.engine.rpm||2652,cylinders:c.engine.cylinders||4});}
+ voice?.update(s,mode?.camera===1?1.6:1);return voice;
+}
+global.TackAirCraft.libel={physics:H,build,update,readings,sound,eye:[.85,.32,.25],
  about:'Tosædet helikopter',
  help:'I starter motoren, W stiger, S synker, pilene flytter den og A/D drejer halen.',
  keys:'I motor · W/S op og ned · pile fly · A/D drej'};

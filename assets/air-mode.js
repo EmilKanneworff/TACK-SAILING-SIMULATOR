@@ -18,18 +18,51 @@ const CRAFT=global.TackAirCraft=global.TackAirCraft||{};
 const mode={active:false,id:null,s:null,model:null,camera:0,keys:new Set(),toast:null,audio:null,lastHud:0};
 
 // The world the craft fly in, from the game's own sea, wind and land.
+// The world is made once; it reads the weather and the sea of the latest step.
 function worldFor(env,boat){
+ const now={env,boat};
  const P=global.TackSimulation.physics,W=global.TackSimulation.terrain??global.SailingWorld,T=global.SailingTown,bounds=W?.bounds;
- const sea={...env,waveCurrent:boat?.seaState??env.waveCurrent,waveProfile:boat?.waveProfile??env.waveProfile};
- return A.world({
-  water:(x,y,t)=>P.waveHeightAt(x,y,t,sea),
-  sea:(x,y,t)=>{const w=P.waveAt(x,y,t,sea);return {height:w.height,slopeX:w.dx,slopeY:w.dy,vx:w.waterVx,vy:w.waterVy,vz:w.waterVz};},
+ let seaOf=null,seaKey=null;const sea=()=>{const e=now.env,b=now.boat;if(seaKey!==e||seaOf?.waveCurrent!==b?.seaState){seaKey=e;seaOf={...e,waveCurrent:b?.seaState??e.waveCurrent,waveProfile:b?.waveProfile??e.waveProfile};}return seaOf;};
+ const world=A.world({
+  water:(x,y,t)=>P.waveHeightAt(x,y,t,sea()),
+  sea:(x,y,t)=>{const w=P.waveAt(x,y,t,sea());return {height:w.height,slopeX:w.dx,slopeY:w.dy,vx:w.waterVx,vy:w.waterVy,vz:w.waterVz};},
   // Land, quays and roofs. Below the water line nothing is ground: there it is water.
   ground:(x,y)=>{const h=W?.heightAt?.(x,y);const roof=T?.roof?.(x,y);const top=Math.max(h??-99,roof??-99);return top>.05?top:null;},
-  wind:(x,y,t)=>{const w=P.windAt(x,y,t,env,10);return [w.vx,w.vy];},
+  obstacles:null,
+  wind:(x,y,t)=>{const w=P.windAt(x,y,t,now.env,10);return [w.vx,w.vy];},
   edge:bounds?(x,y)=>{const m=60;if(x<bounds.minX+m)return {nx:1,ny:0};if(x>bounds.maxX-m)return {nx:-1,ny:0};if(y<bounds.minY+m)return {nx:0,ny:1};if(y>bounds.maxY-m)return {nx:0,ny:-1};return null;}:null,
   ceiling:1200
  });
+ world.obstacles=obstacles(world.ground);world.now=now;
+ return world;
+}
+
+// Houses of the islands and harbours as boxes in a grid of 50 m cells: each
+// record has parts of [x, y, length, width] after its eaves in decimetres and its angle.
+let houseGrid=null;
+function houses(){
+ if(houseGrid)return houseGrid;houseGrid=new Map();
+ const lists=[...(global.SeaChart?.ports||[]).flatMap(p=>[p.buildings||[],p.town||[]]),...(global.IslandTowns||[]).map(t=>t.houses)];
+ for(const list of lists)for(const h of list){if(!Array.isArray(h)||h.length<9)continue;const eaves=(+h[3]||30)/10,a=+h[4]||0,c=Math.cos(a),sn=Math.sin(a);
+  for(let k=5;k+3<h.length;k+=4){const box={x:h[k],y:h[k+1],l:h[k+2]/2,w:h[k+3]/2,c,s:sn,top:eaves+Math.min(h[k+2],h[k+3])*.45};
+   const r=Math.hypot(box.l,box.w);for(let i=Math.floor((box.x-r)/50);i<=Math.floor((box.x+r)/50);i++)for(let j=Math.floor((box.y-r)/50);j<=Math.floor((box.y+r)/50);j++){const key=i+':'+j;(houseGrid.get(key)||houseGrid.set(key,[]).get(key)).push(box);}}}
+ return houseGrid;
+}
+function houseAt(x,y,z,ground){
+ for(const b of houses().get(Math.floor(x/50)+':'+Math.floor(y/50))||[]){const u=x-b.x,v=y-b.y;
+  if(Math.abs(u*b.c+v*b.s)<b.l&&Math.abs(v*b.c-u*b.s)<b.w&&z<(ground(b.x,b.y)??0)+b.top)return true;}
+ return false;
+}
+// What the craft hits: houses, and quays, piles, bridges and beacons from the
+// boats' own contact shapes. Tried at the middle and at the rotor tips or wing tips.
+function obstacles(ground){
+ const C=global.SailingContact;
+ return (x,y,z,r=0)=>{
+  for(const [dx,dy] of [[0,0],[r,0],[-r,0],[0,r],[0,-r]]){const px=x+dx,py=y+dy;
+   if(houseAt(px,py,z,ground))return 'ramte et hus';
+   const hit=C?.solidAt?.(px,py,z);if(hit)return 'ramte '+(hit.kind==='bridge'||hit.bridge?'broen':'en kaj eller pæl');}
+  return null;
+ };
 }
 
 // A flat piece of dry land near (x,y) to stand a helicopter on, or null.
@@ -83,26 +116,51 @@ function tap(code){
  if(code==='KeyH')mode.help=!mode.help;
  craft.tap?.(code,s,mode);
 }
+// The mouse: drag on the picture is the stick (up is forward), the wheel moves
+// the lever on Hard and climbs or sinks a little on Easy. Caught before the
+// boats' camera drag, and only while a craft flies.
+const onSea=e=>e.target?.id==='sea'||e.target?.id==='lensDrops';
+addEventListener('pointerdown',e=>{
+ if(!mode.active||e.button!==0||!onSea(e))return;
+ e.stopImmediatePropagation();mode.stick={x:e.clientX,y:e.clientY,pitch:0,roll:0,id:e.pointerId};
+},true);
+addEventListener('pointermove',e=>{const k=mode.stick;if(!mode.active||!k||e.pointerId!==k.id)return;e.stopImmediatePropagation();
+ const span=Math.min(innerWidth,innerHeight)*.18;k.pitch=Math.max(-1,Math.min(1,(k.y-e.clientY)/span));k.roll=Math.max(-1,Math.min(1,(e.clientX-k.x)/span));},true);
+addEventListener('pointerup',e=>{if(mode.stick&&e.pointerId===mode.stick.id){if(mode.active)e.stopImmediatePropagation();mode.stick=null;}},true);
+addEventListener('wheel',e=>{
+ if(!mode.active||!onSea(e))return;e.stopImmediatePropagation();e.preventDefault();
+ const step=-Math.sign(e.deltaY);mode.wheel=(mode.wheel||0)+step;
+},{capture:true,passive:false});
 function restart(){const id=mode.id,game=mode.game;exit();enter(id,game);}
 
 // The sticks from the keys. Up arrow is the stick forward: nose down.
-function inputFrom(keys){
- const k=c=>keys.has(c)?1:0;
- return {pitch:k('ArrowUp')-k('ArrowDown'),roll:k('ArrowRight')-k('ArrowLeft'),yaw:k('KeyD')-k('KeyA'),
+function inputFrom(keys,stick=null){
+ const k=c=>keys.has(c)?1:0,pitch=k('ArrowUp')-k('ArrowDown'),roll=k('ArrowRight')-k('ArrowLeft');
+ return {pitch:pitch||stick?.pitch||0,roll:roll||stick?.roll||0,yaw:k('KeyD')-k('KeyA'),
   climb:k('KeyW')-k('KeyS'),collectiveUp:k('KeyW')-k('KeyS'),throttleUp:k('KeyW')-k('KeyS')};
+}
+// A wheel notch: on Hard the lever moves 3 %, on Easy she climbs or sinks for a moment.
+function wheelInput(input,s,dt,hard){
+ const n=mode.wheel||0;
+ if(hard){if(n){input.collective=Math.max(0,Math.min(1,(s.collective??0)+n*.03));if(s.throttle!=null)input.throttle=Math.max(0,Math.min(1,s.throttle+n*.05));}mode.wheel=0;return;}
+ if(n){mode.wheelClimb=Math.max(-1,Math.min(1,(mode.wheelClimb||0)+n*.5));mode.wheel=0;}
+ if(mode.wheelClimb){if(!input.climb)input.climb=mode.wheelClimb;mode.wheelClimb*=Math.exp(-dt*1.5);if(Math.abs(mode.wheelClimb)<.05)mode.wheelClimb=0;}
 }
 
 // One fixed step of the physics. The boat's state carries where the craft is,
 // so that the sea, the sky and the shadows are drawn around her.
 function fixed(state,env,dt,game){
  mode.game=game;
- const craft=CRAFT[mode.id],s=mode.s,world=mode.world=worldFor(env,state);
- const input={...inputFrom(mode.keys),...(mode.pending||{})};mode.pending=null;
+ // Multiplayer has no craft that fly yet: joining a game ends the flight.
+ if(global.FriVindLobby?.fleet?.inWorld){exit();message('Fly og helikopter kan ikke bruges i multiplayer endnu.');return;}
+ const craft=CRAFT[mode.id],s=mode.s,world=mode.world;world.now.env=env;world.now.boat=state;
+ const input={...inputFrom(mode.keys,mode.stick),...(mode.pending||{})};mode.pending=null;wheelInput(input,s,dt,env.difficulty==='hard');
  craft.physics.step(s,input,world,dt,{difficulty:env.difficulty});
  const ang=A.angles(s.q);
  state.time=(state.time||0)+dt;s.time=state.time;
  state.x=s.x;state.y=s.y;state.theta=ang.theta;state.vx=0;state.vy=0;state.omega=0;state.airborne=true;
- for(const e of s.events.splice(0)){if(e==='havari')message('Havari: '+s.crashed+'. Tryk R for at starte igen.');if(e==='loft')message('Højdegrænse: 1.200 m.');if(e==='kant')message('Kortets kant.');}
+ for(const e of new Set(s.events.splice(0))){const now=performance.now();if(mode.said?.[e]>now-4000)continue;(mode.said??={})[e]=now;
+  if(e==='havari')message('Havari: '+s.crashed+'. Tryk R for at starte igen.');if(e==='loft')message('Højdegrænse: 1.200 m.');if(e==='kant')message('Kortets kant.');}
 }
 
 // Cameras: behind and above, from the cockpit, and from the side.
@@ -131,7 +189,7 @@ function draw(scene,env,dt){
  c.far=Math.max(c.far,8000);c.updateProjectionMatrix();c.updateMatrixWorld(true);
  effects(scene,s,env);
  if(performance.now()-mode.lastHud>90){mode.lastHud=performance.now();hud(true);}
- mode.audio=craft.sound?.(mode.audio,s,scene)||mode.audio;
+ mode.audio=craft.sound?.(mode.audio,s,scene,mode)||mode.audio;
 }
 
 // Rotor downwash and floats throw spray on the water.

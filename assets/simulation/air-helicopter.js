@@ -26,7 +26,8 @@ const CARD={
   // low enough that the air coming up through the disc keeps her turning with the engine off.
   collective:{low:5*D,high:20*D},cyclic:14*D,lag:.09,inflowLag:.12,blowback:.06},
  tail:{radius:.535,rpm:3330,arm:-4.4,height:.55,pitch:{low:-8*D,high:22*D},slope:5.5,solidity:.12,cd0:.012},
- engine:{power:97700,idle:.18,governor:{p:6,i:3}},
+ // Lycoming O-320 class: four cylinders at 2,652 o/min geared down to the rotor.
+ engine:{rpm:2652,cylinders:4,power:97700,idle:.18,governor:{p:6,i:3}},
  // Fuselage drag areas: forward, side and up-down, and where they act.
  drag:{front:.65,side:3.2,down:3.0},
  fin:{at:[-4.3,0,.5],area:.32},
