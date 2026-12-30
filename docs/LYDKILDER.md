@@ -132,12 +132,17 @@ CC BY kræver, at ophavsmanden nævnes. Det sker her og i spillet.
 | maciej janasik | [Akti Miaouli, Chania - flaping in the wind](https://archive.org/details/aporee_38243_43735) | fri af ophavsret |
 | mbrein | [Hack Kampmanns Pl. 1, 8000 Aarhus, Denmark - Feeding seagulls](https://archive.org/details/aporee_44066_50133) | fri af ophavsret |
 | Sunset Editorial | [SSE Library, både](https://archive.org/details/SSE_Library_BOATS): Submarine prop churning, Excursion boat with water surges on bow, Boat creaking | CC0 1.0 |
+| Sunset Editorial | [SSE Library, køretøjer](https://archive.org/details/SSE_Library_VEHICLES): Large car engine tries to start; never does | CC0 1.0 |
 | Sunset Editorial | [SSE Library, vind](https://archive.org/details/SSE_Library_WIND): Gusty desert wind | CC0 1.0 |
 
 ## Optagelser, der er lyttet igennem med måling, men ikke brugt
 
 - 252670, AugustSandberg, "Sailboat sailing interior 2", CC0: optaget inde i kahytten. Spillet bliver altid hørt udefra eller fra dækket.
 - 544119, bruno.auzet, "atlantic storm", CC0: stormen om færgen er taget fra 138014 i stedet, som er optaget på en færge.
+
+## Nøglen: starter og stop
+
+Selve startermotoren er `key-krank.mp3`: SSE, Large car engine tries to start, 0,5-1,9 s, højpas 28 Hz, lavpas 1100 Hz to gange og +7 dB bas, så den ikke hviner. Den afspilles hurtigere eller langsommere efter motorens størrelse. Kompressionsslag, tænding, greb og sidste host klippes i browseren ud af bådens egen tomgangssløjfe (`engine-start-audio.js`), så starten har samme klang som motoren.
 
 ## Gearklonk
 
@@ -157,3 +162,4 @@ Jeg har søgt på nettet efter en fri optagelse af foil, wire og bovpropel uden 
 - jetskiens skovl over strålen og Mahogniens knitren, når gassen slippes
 - små dieselmotorer i sejlbådene
 - propel, der slår i overfladen
+- starteren, tændingerne og det sidste host, når nøglen drejes (engine-start-audio.js, efter samme tidslinje som rystelsen)

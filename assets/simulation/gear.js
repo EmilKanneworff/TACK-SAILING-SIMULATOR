@@ -234,15 +234,17 @@ function prepare(s,c,env,dt,ctrl,order,rescue){
 // The bow thruster has power while the engine is on.
 function engineOrder(g,p,order,bow,dt){
  if(order==null&&!g.engine)return;
- const e=g.engine??={order:0,shaft:0,thrust:0,wash:0,rpm:0};
+ const fresh=!g.engine,I=root.TackIgnition,e=g.engine??={order:0,shaft:0,thrust:0,wash:0,rpm:0};
+ // A fresh engine is started with the key, and the key stops it again.
+ if(fresh)e.key={off:false,t:0};else I.turn(e,'aux',order==null,dt,[e.rpm]);
  e.order=clamp(finite(order)?order:0,-1,1);
- const asked=Math.abs(e.order),runs=e.rpm>=p.idleRpm*.95,target=asked<.04||!runs?0:Math.sign(e.order)*mix(p.idle,1,(asked-.04)/.96),against=target*e.shaft<0;
+ const asked=Math.abs(e.order),runs=!e.key&&e.rpm>=p.idleRpm*.95,target=asked<.04||!runs?0:Math.sign(e.order)*mix(p.idle,1,(asked-.04)/.96),against=target*e.shaft<0;
  const pace=against?p.reverseSeconds:target&&Math.abs(e.shaft)<p.idle?p.clutchSeconds/p.idle:p.spoolSeconds;
  e.shaft=move(e.shaft,against?0:target,dt/pace);
  const wanted=order==null&&!e.shaft?0:p.idleRpm+(p.maxRpm-p.idleRpm)*clamp((Math.abs(e.shaft)-p.idle)/(1-p.idle),0,1);
- e.rpm=move(e.rpm,wanted,(wanted&&!runs?p.startRate:1400)*dt);
+ e.rpm=e.key?I.revs('aux',e.key,0,p.idleRpm):move(e.rpm,wanted,1400*dt);
  e.bow=move(e.bow||0,order==null?0:clamp(finite(bow)?bow:0,-1,1),dt/.35);
- if(order==null&&!e.shaft&&!e.rpm)delete g.engine;
+ if(order==null&&!e.shaft&&I.still('aux',e.key))delete g.engine;
 }
 // The oars answer the engine's orders: out, a stroke rate ahead or astern, and
 // one side backing to turn her. What they do with it is in longship.js.

@@ -694,8 +694,8 @@ test('the yacht engine is switched on and off, and drives only while it runs', (
   const boat = launch('yacht', 0, { theta: 0 }), read = () => Gear.read(boat.s, boat.env).engine;
   const way = () => Math.hypot(boat.s.vx, boat.s.vy);
   sail(boat, 1, { ...bare, gear: { engine: 1 } });
-  assert.ok(read().rpm > 300 && read().rpm < 850 && read().shaft === 0, 'the starter turns the engine before it takes a gear');
-  sail(boat, 1, { ...bare, gear: { engine: 0 } });
+  assert.ok(read().rpm > 150 && read().rpm < 350 && read().shaft === 0, 'the starter turns the engine before it takes a gear');
+  sail(boat, 2, { ...bare, gear: { engine: 0 } });
   assert.deepEqual([read().rpm, read().shaft], [850, 0], 'it idles in neutral');
   assert.ok(way() < .05, 'and neutral does not move her');
   sail(boat, 15, { ...bare, gear: { engine: 1 } });

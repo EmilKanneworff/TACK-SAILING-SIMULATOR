@@ -36,7 +36,8 @@ B.cite({
  propel:{by:SSE,title:'BOATUndwtr_Submarine prop churning; surf or rushing',licence:CC0,link:'https://archive.org/details/SSE_Library_BOATS'},
  bovbrus:{by:SSE,title:'BOATWash_Excursion boat with water surges on bow',licence:CC0,link:'https://archive.org/details/SSE_Library_BOATS'},
  knirk:{by:SSE,title:'BOATMisc-CREAKS_Boat creaking; moving against dock',licence:CC0,link:'https://archive.org/details/SSE_Library_BOATS'},
- vind:{by:SSE,title:'WIND_Gusty desert wind',licence:CC0,link:'https://archive.org/details/SSE_Library_WIND'}
+ vind:{by:SSE,title:'WIND_Gusty desert wind',licence:CC0,link:'https://archive.org/details/SSE_Library_WIND'},
+ krank:{by:SSE,title:'VEHCar_Large car engine tries to start; never does',licence:CC0,link:'https://archive.org/details/SSE_Library_VEHICLES'}
 });
 // Engines: a loop of whole working cycles at `rpm`.
 const engine=(kind,rows)=>B.add(Object.fromEntries(rows.map(([rpm,cycles,...from])=>[kind+'-'+rpm,{file:kind+'-'+rpm+'.mp3',rpm,loop:cycles*120/rpm,from}])));

@@ -493,6 +493,7 @@
     updateEngine(s,env,step,gear){
       const e=gear.engine||{},running=(e.rpm||0)>50;
       global.TackExhaust.tick(this.scene,s);
+      global.TackShake.aux(this.scene,s.gear?.engine?.key);
       if(!this.wash){
         if(!running)return;
         this.wash=new (washClass())(this.scene);this.motor={shaft:0,running:false};
