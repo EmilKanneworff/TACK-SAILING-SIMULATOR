@@ -415,10 +415,13 @@ function hull(s,c,a,env,dt,hydro){
   const stop=c.handling?.stopGrip?-slowed(c.handling.stopGrip*steerFactor(c,speed)*(1-clamp(Math.abs(s.steerIntent||0),0,1))*(1-Math.abs(m.bow))*smooth(0,.1,deep),c.yawInertia,dt)*s.omega:0;
   return {lift,drag:-forward,surge:forward,side,rise:s.heaveVelocity||0,power:0,moment:{roll:roll+steadyRoll,pitch:pitch+steadyPitch-leaning-shifted,yaw:yaw+stop}};
 }
+// Whether moving the people fore and aft (keys 1, 2 and 3) is worth offering:
+// only where they weigh at least 30 % of the boat. Below that it hardly trims her.
+const weightShifts=c=>c?.kind==='motor'&&!c.sailboard&&((c.crewMass||0)+(c.guestMass||0))/Math.max(1,c.mass||0)>=.30;
 const race=s=>s.motor?.wash||0;
 // What the counter on the panel shows. No two engines run quite alike: one lies
 // a little over the other, and at idle each hunts by itself. The thrust is
 // worked out without it, so it never pulls her off her course.
 const counter=(rpm,limit,time,i=0)=>rpm*(1+(i?-.0034:.0034)+(1-smooth(.12,.35,rpm/limit))*(.009*Math.sin(time*(2.1+i*.43)+i)+.006*Math.sin(time*(5.3+i*.7)))+.0012*Math.sin(time*(.31+i*.17)+i*2));
-root.SailingPowerboat={TUNABLE,tuning,sailable,sailOf,rudderGrip,lockOf,pullOf,revsOf,boostOf,steerFactor,kick,age,jolt,KICKS,counter,dipped,create,prepare,setTrim:trim,accumulator,hub,travel,blades,lifted,forces,hull,propeller,race,hump,strips,leverFor,tunnelLift};
+root.SailingPowerboat={weightShifts,TUNABLE,tuning,sailable,sailOf,rudderGrip,lockOf,pullOf,revsOf,boostOf,steerFactor,kick,age,jolt,KICKS,counter,dipped,create,prepare,setTrim:trim,accumulator,hub,travel,blades,lifted,forces,hull,propeller,race,hump,strips,leverFor,tunnelLift};
 });
