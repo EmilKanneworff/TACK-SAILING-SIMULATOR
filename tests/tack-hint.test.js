@@ -66,3 +66,18 @@ for(const boatId of ['yacht','folkboat','dinghy']){
   await expect(page.locator('#coachText')).toHaveText('For tæt på vinden');
  });
 }
+
+// A new boat under sail starts with the sheet 45 % home; engines and boards do not.
+test('a new sailing boat starts with the sheet 45 % home',async({page})=>{
+ await page.goto(game);
+ await page.click('#startButton');
+ await page.waitForFunction(()=>SAILING_GAME.state.time>0);
+ for(const boatId of ['laser','optimist','dinghy','yacht','folkboat','skiff','29er','hobie16','longship','windsurfer','rib']){
+  await page.evaluate(id=>{document.querySelector('#boatPicker [data-boat="'+id+'"]').click();
+   document.querySelector('#restartButton').click();},boatId);
+  await page.waitForFunction(id=>SAILING_GAME.state.boatId===id,boatId);
+  const dial=await page.locator('#sheetControl').inputValue();
+  if(boatId==='windsurfer'||boatId==='rib')expect(dial,boatId).not.toBe('45');
+  else expect(dial,boatId).toBe('45');
+ }
+});
