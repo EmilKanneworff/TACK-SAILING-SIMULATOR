@@ -197,7 +197,7 @@ function cutCanal(list){
 }
 const landsCut=cutCanal(R.lands||lands);
 g.ArchipelagoData={
- version:R.version||'faaborg-harbours-1',quarterVersion:'faaborg-quarter-1',horizontalScale,origin,growths,grown,terrainMetric,fromMetric,toMetric,fromLatLon,harbours,
+ version:R.version||'faaborg-harbours-1',cell:R.cell,quarterVersion:'faaborg-quarter-1',horizontalScale,origin,growths,grown,terrainMetric,fromMetric,toMetric,fromLatLon,harbours,
  lands:landsCut.map(l=>({...l,points:growths.find(z=>z.id===l.id)?.after.points??mapPoints(l.points),chartCoast:l.chartCoast&&mapPoints(l.chartCoast),whole:l.whole&&{...l.whole,points:mapPoints(l.whole.points)}})),
  roads:(R.roads||roads).map(r=>({...r,points:onGrown(mapPoints(r.points))})),
  landmarks:(R.landmarks||landmarks).map(mark=>{const p=fromMetric(mark.x,mark.y);return {...mark,...grown(p.x,p.y)};}),

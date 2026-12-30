@@ -106,7 +106,7 @@ Kysten ved Faaborg Fjord mod Dyreborg er fra GeoDanmark (© Klimadatastyrelsen o
 
 ### Et andet kort: Nivå Bugt til Helsingør (udkast)
 
-Vælges under **Kort** på startskærmen eller i Menu, eller med `?kort=oeresund`. `assets/regions.js` har listen over kort; `assets/oeresund-data.js` er bygget af `scripts/build-oeresund.cjs` ud fra GeoDanmark (© Klimadatastyrelsen og kommunerne, CC BY 4.0), Danmarks Dybdemodel, EMODnet og OpenStreetMap (© bidragydere, ODbL 1.0) til det, de første ikke dækker. Ikke til navigation.
+Vælges under **Kort** på startskærmen eller i Menu, eller med `?kort=oeresund`. Kortet er i fuld størrelse (1:1) fra lidt syd for Rungsted til lidt nord for Kronborg, med Ven og den svenske kyst. `assets/regions.js` har listen over kort og henter kun kortets data, når det er valgt; `assets/oeresund-data.js` bygges af `scripts/build-oeresund.cjs`. [Datakilder](ASSETS.md). Ikke til navigation.
 
 ### Havne i 1:1
 

@@ -19,7 +19,7 @@ const sim = createRuntime(scope), world = scope.SailingWorld, map = scope.Archip
 
 test('the map is the chosen one, with all its harbours', () => {
   assert.equal(scope.TackRegion.id, 'oeresund');
-  assert.equal(map.version, 'oeresund-draft-1');
+  assert.equal(map.version, 'oeresund-draft-2');
   for (const id of ['rungsted-havn', 'nivaa-havn', 'sletten-havn', 'humlebaek-havn', 'espergaerde-havn',
     'snekkersten-havn', 'helsingoer-nordhavn', 'helsingoer-havn', 'kronborg', 'baeckviken'])
     assert.ok(scope.SeaChart.ports.some(p => p.id === id), id);

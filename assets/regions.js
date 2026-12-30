@@ -12,9 +12,13 @@ const KEY='tack.kort',LIST=[
 ];
 let asked;
 try{asked=new URLSearchParams(g.location?.search||'').get('kort')||g.localStorage?.getItem(KEY);}catch{}
-const id=LIST.some(r=>r.id===asked)&&g.TackRegionData?.[asked]?asked:'faaborg';
-const data=id==='faaborg'?null:g.TackRegionData[id];
-g.TackRegion={id,list:LIST,world:data?.world||null,data};
+const id=LIST.some(r=>r.id===asked)?asked:'faaborg';
+// A map's data is fetched only when it is chosen. The tag written here runs
+// before the next script of the page, from the same folder as this one.
+const here=g.document?.currentScript?.src;
+if(id!=='faaborg'&&!g.TackRegionData?.[id]&&here)g.document.write('<script src="'+new URL(id+'-data.js',here).href+'"><\/script>');
+const chosen=()=>id==='faaborg'?null:g.TackRegionData?.[id]||null;
+g.TackRegion={id,list:LIST,get data(){return chosen();},get world(){return chosen()?.world||null;}};
 function choose(next){
  try{g.localStorage.setItem(KEY,next);}catch{}
  const url=new URL(g.location.href);url.searchParams.set('kort',next);g.location.assign(url);
@@ -22,6 +26,7 @@ function choose(next){
 g.TackRegion.choose=choose;
 // The chooser stands on the start screen and in the menu.
 g.document?.addEventListener('DOMContentLoaded',()=>{
+ const data=chosen();
  if(data)for(const credit of g.document.querySelectorAll('.map-attribution')){
   credit.title='Spilkort · ikke til navigation. Kyst og bygninger: GeoDanmark. Dybder: Danmarks Dybdemodel og EMODnet Bathymetry. Havne, sømærker, Ven og Sverige: OpenStreetMap.';
   credit.textContent='Spilkort · © GeoDanmark · OpenStreetMap · EMODnet';

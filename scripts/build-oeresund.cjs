@@ -1,15 +1,18 @@
 'use strict';
 // node --max-old-space-size=8000 scripts/build-oeresund.cjs <data folder>
 // Writes assets/oeresund-data.js, the map from Rungsted to Helsingør with Ven and the Swedish coast.
+// True size: one game metre is one metre.
 // The folder holds: gd*.gpkg (GeoDanmark from Dataforsyningen, CRS84, strip along the Danish coast),
-// ddm.tiff (Danmarks Dybdemodel), emodnet.tiff (depths where the Danish model has none),
-// osm.json and osm-se.json (Overpass "out body geom": only what GeoDanmark does not hold or cover).
+// heights-*.json ([lon,lat,metres] from GeoDanmark's road and slope lines inland), glo30/*.tif
+// (Copernicus GLO-30, where GeoDanmark has no heights), ddm.tiff (Danmarks Dybdemodel), emodnet.tiff
+// (depths where the Danish model has none), osm.json, osm-kyst.json and osm-se.json (Overpass "out body
+// geom": only what GeoDanmark does not hold or cover).
 const fs=require('node:fs'),path=require('node:path'),{DatabaseSync}=require('node:sqlite');
 const {readTiff,sampler}=require('./bake-sea-depth.cjs');
 const root=path.resolve(__dirname,'..'),dir=process.argv[2];
 if(!dir)throw Error('Usage: build-oeresund.cjs <data folder>');
 const round=(n,d=1)=>+n.toFixed(d),hash=n=>{const a=Math.sin(n*127.1+311.7)*43758.5453;return a-Math.floor(a);};
-const origin={lat:55.965,lon:12.62},metresPerDegree={east:62300,north:111340},quarter=.25;
+const origin={lat:55.965,lon:12.62},metresPerDegree={east:62300,north:111340};
 const metric=(lon,lat)=>[(lon-origin.lon)*metresPerDegree.east,(lat-origin.lat)*metresPerDegree.north];
 const at=(lat,lon)=>metric(lon,lat);
 const dist=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1]);
@@ -41,13 +44,13 @@ const middle=ring=>{const xs=ring.map(p=>p[0]),ys=ring.map(p=>p[1]);return [(Mat
 // ---- GeoDanmark ----
 function wkb(b,o){
  const type=b.readUInt32LE(o+1),dim=2+(Math.floor(type/1000)===3?2:Math.floor(type/1000)?1:0),kind=type%1000;o+=5;
- const points=()=>{const n=b.readUInt32LE(o);o+=4;const out=[];for(let i=0;i<n;i++){out.push(metric(b.readDoubleLE(o),b.readDoubleLE(o+8)));o+=8*dim;}return out;};
+ const points=()=>{const n=b.readUInt32LE(o);o+=4;const out=[];for(let i=0;i<n;i++){const p=metric(b.readDoubleLE(o),b.readDoubleLE(o+8));if(dim>2){const z=b.readDoubleLE(o+16);if(z>-5&&z<200)p.push(z);}out.push(p);o+=8*dim;}return out;};
  if(kind===2)return [[points()],o];
- if(kind===3){const n=b.readUInt32LE(o);o+=4;const rings=[];for(let i=0;i<n;i++)rings.push(points());return [[rings[0]],o];}
+ if(kind===3){const n=b.readUInt32LE(o);o+=4;const rings=[];for(let i=0;i<n;i++)rings.push(points());rings[0].holes=rings.slice(1);return [[rings[0]],o];}
  if(kind===1)return [[],o+8*dim];
  const n=b.readUInt32LE(o);o+=4;const out=[];for(let i=0;i<n;i++){const [g,next]=wkb(b,o);out.push(...g);o=next;}return [out,o];
 }
-const sheets=fs.readdirSync(dir).filter(f=>/^gd\d*\.gpkg$/.test(f)).map(f=>new DatabaseSync(path.join(dir,f),{readOnly:true}));
+const sheets=fs.readdirSync(dir).filter(f=>/^gd(x-)?[\d_]*\.gpkg$/.test(f)).map(f=>new DatabaseSync(path.join(dir,f),{readOnly:true}));
 function layer(name){
  const seen=new Map();
  for(const db of sheets)for(const row of db.prepare('select id_lokalid id,geometri blob from '+name).all()){
@@ -59,7 +62,7 @@ function layer(name){
 
 // ---- OpenStreetMap, where GeoDanmark has no coast, no pontoon name or no ground ----
 const read=file=>JSON.parse(fs.readFileSync(path.join(dir,file),'utf8')).elements;
-const osm=read('osm.json'),swedish=read('osm-se.json');
+const osm=[...new Map([...read('osm.json'),...read('osm-kyst.json'),...read('osm-se.json').filter(e=>e.tags?.man_made)].map(e=>[e.type+e.id,e])).values()],swedish=read('osm-se.json');
 const geometry=e=>e.geometry.map(g=>metric(g.lon,g.lat));
 const closedWay=e=>e.nodes?e.nodes[0]===e.nodes.at(-1):dist(geometry(e)[0],geometry(e).at(-1))<.5;
 function stitch(lines){
@@ -80,53 +83,63 @@ function stitch(lines){
  return out;
 }
 
-// ---- The harbours. Centre, the reach of true scale, and where the compression ends. ----
+// ---- The harbours: where the quays are level and the basins dredged. ----
 const HARBOURS=[
- // id, name, lat, lon, radius of the zone, outer
- ['rungsted-havn','Rungsted',55.8847,12.5462,330,2100],
- ['nivaa-havn','Nivå',55.9398,12.5281,210,950],
- ['sletten-havn','Sletten',55.9536,12.5369,140,660],
- ['humlebaek-havn','Humlebæk',55.9710,12.5462,170,900],
- ['espergaerde-havn','Espergærde',55.9924,12.5624,170,900],
- ['snekkersten-havn','Snekkersten',56.0079,12.5889,170,800],
- ['helsingoer','Helsingør',56.0385,12.6175,680,2900]
+ // id, name, lat, lon, radius of the zone, deepest the dredged bed reaches
+ ['rungsted-havn','Rungsted',55.8847,12.5462,330],
+ ['nivaa-havn','Nivå',55.9398,12.5281,210],
+ ['sletten-havn','Sletten',55.9536,12.5369,140],
+ ['humlebaek-havn','Humlebæk',55.9710,12.5462,170],
+ ['espergaerde-havn','Espergærde',55.9924,12.5624,170],
+ ['snekkersten-havn','Snekkersten',56.0079,12.5889,170],
+ ['helsingoer','Helsingør',56.0385,12.6175,680],
+ ['baeckviken','Bäckviken',55.9032,12.7222,240],
+ ['kyrkbacken','Kyrkbacken',55.9098,12.6735,240],
+ ['norreborg','Norreborg',55.9201,12.6975,200],
+ ['helsingborg-norra','Helsingborg Norra Hamnen',56.0492,12.6856,380],
+ ['helsingborg-soedra','Helsingborg Södra Hamnen',56.0426,12.6921,380],
+ ['raa','Råå',55.9903,12.7403,320],
+ ['aalabodarna','Ålabodarna',55.9398,12.7724,220]
 ];
 // `keep`: how far from the middle the dredged bed holds before the surveyed depths take over.
-const zones=HARBOURS.map(([id,name,lat,lon,inner,outer])=>{const [x,y]=at(lat,lon);return {id,name,x:round(x),y:round(y),inner,outer,deck:1.4,depth:4,keep:Math.round(inner*.75)};});
+const zones=HARBOURS.map(([id,name,lat,lon,inner])=>{const [x,y]=at(lat,lon);return {id,name,x:round(x),y:round(y),inner,outer:inner+400,deck:1.4,depth:4,keep:Math.round(inner*.75)};});
 // Three parts of Helsingør share its zone, each drawn as a harbour of its own.
-const PORTS=[...zones.slice(0,6).map(z=>({id:z.id,name:z.name,x:z.x,y:z.y,radius:z.inner,zone:z})),
- ...[['helsingoer-nordhavn','Helsingør Nordhavn',56.0428,12.6178,230],['helsingoer-havn','Helsingør Havn',56.0342,12.6163,320],['kronborg','Kronborg',56.0390,12.6213,195]]
+const PORTS=[...zones.filter(z=>z.id!=='helsingoer').map(z=>({id:z.id,name:z.name,x:z.x,y:z.y,radius:z.inner,zone:z})),
+ ...[['helsingoer-nordhavn','Helsingør Nordhavn',56.0428,12.6178,230],['helsingoer-havn','Helsingør Havn',56.0342,12.6163,320],['kronborg','Kronborg',56.0390,12.6213,270]]
   .map(([id,name,lat,lon,radius])=>{const [x,y]=at(lat,lon);return {id,name,x,y,radius,zone:zones[6]};})];
 const inZone=(p,pad=0)=>zones.some(z=>Math.hypot(p[0]-z.x,p[1]-z.y)<z.inner+pad);
 
-// ---- Coast. GeoDanmark outside the harbours, OpenStreetMap in them and in Sweden. ----
-const gdCoast=stitch(layer('kyst').map(k=>k.line));
-function fromGeoDanmark(run){
- let best=null;
- for(const chain of gdCoast){
-  const near=p=>chain.reduce((b,q,i)=>{const d=dist(p,q);return d<b[0]?[d,i]:b;},[Infinity,0]);
-  const a=near(run[0]),b=near(run.at(-1));
-  if(a[0]>25||b[0]>25||a[1]===b[1])continue;
-  const part=a[1]<b[1]?chain.slice(a[1],b[1]+1):chain.slice(b[1],a[1]+1).reverse();
-  if(length(part)<length(run)*1.3&&(!best||a[0]+b[0]<best.score))best={part,score:a[0]+b[0]};
+// ---- Coast. OpenStreetMap's line holds it together; on the Danish side every point
+// of it is moved onto GeoDanmark's coast or quay line, where one runs close by. ----
+const gdLines=[...layer('kyst'),...layer('havn')].map(k=>k.line);
+function nearest(lines){
+ const cells=new Map(),SIZE=50;
+ for(const line of lines)for(let k=1;k<line.length;k++){
+  const a=line[k-1],b=line[k];
+  for(let i=Math.floor((Math.min(a[0],b[0])-25)/SIZE);i<=Math.floor((Math.max(a[0],b[0])+25)/SIZE);i++)
+   for(let j=Math.floor((Math.min(a[1],b[1])-25)/SIZE);j<=Math.floor((Math.max(a[1],b[1])+25)/SIZE);j++){
+    const id=i+':'+j;if(!cells.has(id))cells.set(id,[]);cells.get(id).push([a,b]);
+   }
  }
- return best?.part;
+ return (p,reach)=>{
+  let best=null,far=reach;
+  for(const [a,b] of cells.get(Math.floor(p[0]/SIZE)+':'+Math.floor(p[1]/SIZE))||[]){
+   const dx=b[0]-a[0],dy=b[1]-a[1],t=Math.max(0,Math.min(1,((p[0]-a[0])*dx+(p[1]-a[1])*dy)/(dx*dx+dy*dy||1))),q=[a[0]+t*dx,a[1]+t*dy],d=dist(p,q);
+   if(d<far){far=d;best=q;}
+  }
+  return best&&{point:best,moved:far};
+ };
 }
-let replaced=0,kept=0;
-function preferGeoDanmark(chain){
- const out=[];
- for(let i=0;i<chain.length;){
-  if(inZone(chain[i],20)){out.push(chain[i++]);continue;}
-  // Short runs, so that a gap in one only costs that run.
-  let j=i+1;while(j<chain.length&&!inZone(chain[j],20)&&length(chain.slice(i,j+1))<400)j++;
-  const run=chain.slice(i,j),part=run.length>1&&fromGeoDanmark(run);
-  if(part){out.push(...part);replaced+=length(run);}else{out.push(...run);kept+=length(run);}
-  i=j;
- }
- return out;
-}
+const onGd=nearest(gdLines),snap={onIt:0,total:0,sum:0,max:0};
+const densify=(line,step)=>line.flatMap((a,i)=>{const b=line[i+1];if(!b)return [a];const n=Math.ceil(dist(a,b)/step)||1;return Array.from({length:n},(_,k)=>[a[0]+(b[0]-a[0])*k/n,a[1]+(b[1]-a[1])*k/n]);});
+const preferGeoDanmark=chain=>densify(chain,4).map(p=>{
+ snap.total++;const hit=onGd(p,inZone(p,30)?8:20);
+ if(!hit)return p;
+ snap.onIt++;snap.sum+=hit.moved;snap.max=Math.max(snap.max,hit.moved);
+ return hit.point;
+});
 const coast=stitch(osm.filter(e=>e.tags?.natural==='coastline').map(geometry));
-const LAT=[at(55.858,0)[1],at(56.069,0)[1]],LON=[metric(12.44,0)[0],metric(12.84,0)[0]];
+const LAT=[at(55.848,0)[1],at(56.092,0)[1]],LON=[metric(12.42,0)[0],metric(12.858,0)[0]];
 const within=p=>p[1]>=LAT[0]&&p[1]<=LAT[1]&&p[0]>LON[0]&&p[0]<LON[1];
 const rings=[],open=[];
 for(const chain of coast){
@@ -139,23 +152,19 @@ const sound=metric(12.66,0)[0];
 const mainland=(side,name)=>{
  const runs=open.filter(r=>(middle(r)[0]<sound)===(side<0)).sort((a,b)=>length(b)-length(a));
  if(!runs.length)throw Error('No coast for '+name);
- const line=runs[0],edge=side<0?metric(12.455,0)[0]:metric(12.825,0)[0],end=line.at(-1),start=line[0];
+ const line=runs[0],edge=side<0?metric(12.43,0)[0]:metric(12.86,0)[0],end=line.at(-1),start=line[0];
  return [...(side<0?preferGeoDanmark(line):line),[edge,end[1]],[edge,start[1]]];
 };
-// Fine in the harbours, coarse in the compressed water, and no long edges near a
-// zone, where the scale bends.
+// Fine in the harbours, a little coarser between them.
 function outline(points){
  const out=[];
  for(let i=0;i<points.length;){
   const fine=inZone(points[i],60);let j=i+1;
   while(j<points.length&&inZone(points[j],60)===fine)j++;
-  out.push(...simplify(points.slice(i,Math.min(points.length,j+1)),fine?.3:7).slice(0,j<points.length?-1:undefined));
+  out.push(...simplify(points.slice(i,Math.min(points.length,j+1)),fine?.3:1.5).slice(0,j<points.length?-1:undefined));
   i=j;
  }
- return out.flatMap((a,i)=>{
-  const b=out[(i+1)%out.length],bent=zones.some(z=>toSegment([z.x,z.y],a,b)<z.outer),n=bent?Math.max(1,Math.ceil(dist(a,b)/60)):1;
-  return Array.from({length:n},(_,k)=>[a[0]+(b[0]-a[0])*k/n,a[1]+(b[1]-a[1])*k/n]);
- }).filter((p,i,list)=>!i||dist(p,list[i-1])>.6);
+ return out.filter((p,i,list)=>!i||dist(p,list[i-1])>.6);
 }
 const venAt=at(55.908,12.70);
 const lands=[
@@ -183,9 +192,14 @@ for(const land of lands){
 
 // ---- The warp needs the zones first; everything after is in game metres. ----
 const landmark=(id,name,lat,lon,kind='town')=>{const [x,y]=at(lat,lon);return {id,name,kind,x:round(x),y:round(y)};};
-const world={id:'oeresund',version:'oeresund-draft-1',origin,metresPerDegree,
+const BOX={minX:metric(12.45,0)[0],maxX:metric(12.835,0)[0],minY:at(55.858,0)[1],maxY:at(56.082,0)[1]};
+// Whole cells of the wind's and the depths' grids.
+const spread=m=>{const whole=(n,f)=>f(n/160)*160;return {minX:whole(BOX.minX-m,Math.floor),maxX:whole(BOX.maxX+m,Math.ceil),minY:whole(BOX.minY-m,Math.floor),maxY:whole(BOX.maxY+m,Math.ceil)};};
+const world={id:'oeresund',version:'oeresund-draft-2',origin,metresPerDegree,horizontalScale:1,
+ // Coarser grids than South Funen's: the sea here is 25 km across.
+ cell:{depth:40,wind:80},
  zones:zones.map(({id,x,y,inner,outer,deck,depth,keep})=>({id,x,y,inner,outer,deck,depth,keep})),growths:[],
- bounds:{minX:-8300,maxX:8700,minY:-10900,maxY:10900},fieldBounds:{minX:-8800,maxX:9200,minY:-11400,maxY:11400},
+ bounds:spread(0),fieldBounds:spread(500),
  spawn:at(56.030,12.628).map(n=>round(n)),roads:[],
  lands:lands.map(({metric:points,...l})=>({...l,points:points.map(p=>p.map(n=>round(n)))})),
  landmarks:[landmark('rungsted','Rungsted',55.8875,12.536),landmark('nivaa','Nivå',55.936,12.508),landmark('sletten','Sletten',55.954,12.53),
@@ -200,6 +214,39 @@ const game=(p,d=2)=>{const q=map.fromMetric(...p);return [round(q.x,d),round(q.y
 const shore=map.lands.map(l=>l.points.map(p=>[p.x,p.y]));
 const onLand=(p,margin=0)=>shore.some((ring,i)=>inside(p,ring));
 
+// ---- Heights. GeoDanmark's lines carry their height; Copernicus GLO-30 elsewhere. ----
+const RELIEF=50,field=map.fieldBounds,wide_=Math.ceil((field.maxX-field.minX)/RELIEF)+1,high_=Math.ceil((field.maxY-field.minY)/RELIEF)+1;
+const sum=new Float64Array(wide_*high_),hits=new Int32Array(wide_*high_);
+const add=(x,y,z)=>{const i=Math.round((x-field.minX)/RELIEF),j=Math.round((y-field.minY)/RELIEF);if(i>=0&&j>=0&&i<wide_&&j<high_){sum[j*wide_+i]+=z;hits[j*wide_+i]++;}};
+for(const file of fs.readdirSync(dir).filter(f=>/^heights-\d+\.json$/.test(f)))for(const [lon,lat,z] of JSON.parse(fs.readFileSync(path.join(dir,file),'utf8')))add(...metric(lon,lat),z);
+for(const name of ['vejmidte','skraent'])for(const {line} of layer(name))for(const p of line)if(p.length>2)add(p[0],p[1],p[2]);
+const tiles=fs.readdirSync(path.join(dir,'glo30')).filter(f=>f.endsWith('.tif')).map(f=>readTiff(fs.readFileSync(path.join(dir,'glo30',f))));
+function copernicus(x,y){
+ const lat=origin.lat+y/metresPerDegree.north,lon=origin.lon+x/metresPerDegree.east;
+ for(const t of tiles){
+  const u=(lon-t.left)/t.scaleX,v=(t.top-lat)/t.scaleY,i=Math.floor(u),j=Math.floor(v),a=u-i,b=v-j;
+  if(i<0||j<0||i>=t.width-1||j>=t.height-1)continue;
+  const at_=(p,q)=>t.values[q*t.width+p];
+  return (at_(i,j)*(1-a)+at_(i+1,j)*a)*(1-b)+(at_(i,j+1)*(1-a)+at_(i+1,j+1)*a)*b;
+ }
+ return 0;
+}
+const heights=new Float32Array(wide_*high_),check={cells:0,difference:0,fromGeoDanmark:0};
+for(let j=0;j<high_;j++)for(let i=0;i<wide_;i++){
+ const k=j*wide_+i,x=field.minX+i*RELIEF,y=field.minY+j*RELIEF;
+ if(hits[k]){heights[k]=sum[k]/hits[k];check.cells++;check.difference+=copernicus(x,y)-heights[k];check.fromGeoDanmark++;continue;}
+ // Nearby measured cells, weighted by nearness; inland gaps between the sample boxes are up to 500 m.
+ let total=0,weight=0;
+ for(let dj=-6;dj<=6;dj++)for(let di=-6;di<=6;di++){
+  const u=i+di,v=j+dj;if(u<0||v<0||u>=wide_||v>=high_||!hits[v*wide_+u])continue;
+  const w=1/(di*di+dj*dj)**2;total+=w*sum[v*wide_+u]/hits[v*wide_+u];weight+=w;
+ }
+ if(weight){heights[k]=total/weight;check.fromGeoDanmark++;}else heights[k]=copernicus(x,y);
+}
+const ground=(x,y)=>{const i=Math.max(0,Math.min(wide_-1,Math.round((x-field.minX)/RELIEF))),j=Math.max(0,Math.min(high_-1,Math.round((y-field.minY)/RELIEF)));return heights[j*wide_+i];};
+const relief={minX:field.minX,minY:field.minY,step:RELIEF,unit:.5,width:wide_,height:high_,
+ data:Buffer.from(Array.from(heights,h=>Math.max(0,Math.min(255,Math.round(h*2))))).toString('base64')};
+
 // ---- Buildings ----
 // The smallest rectangle round a footprint: centre, width along `angle`, depth.
 function box(ring){
@@ -212,30 +259,54 @@ function box(ring){
  if(best.d>best.w)[best.w,best.d,best.angle]=[best.d,best.w,best.angle+Math.PI/2];
  return best;
 }
-const houses=[...layer('bygning').map(b=>b.line),...swedish.filter(e=>e.geometry&&e.tags?.building).map(geometry)]
- .filter(r=>r.length>3&&Math.abs(area(r))>12).map((ring,i)=>({ring,i,...box(ring),real:Math.abs(area(ring))}));
+const footprints=layer('bygning').map(b=>b.line);
+const houses=[...footprints,...swedish.filter(e=>e.geometry&&e.tags?.building).map(geometry)]
+ .filter(r=>r.length>3&&Math.abs(area(r))>12).map((ring,i)=>{
+  const z=ring.map(p=>p[2]).filter(n=>n!==undefined).sort((a,b)=>a-b);
+  return {ring,i,...box(ring),real:Math.abs(area(ring)),top:z.length?z[z.length>>1]:null,holes:ring.holes||[]};
+ });
+// GeoDanmark's building heights are the roof edge above the sea.
 const look=h=>{
- const n=hash(h.i),eaves=h.real<30?2.3:h.real<70?2.7:h.real<420?(n<.5?5.4:3.5):6.4;
+ const n=hash(h.i),measured=h.top===null?null:h.top-ground(h.x,h.y);
+ const eaves=measured>1.8&&measured<30?measured:h.real<30?2.3:h.real<70?2.7:h.real<420?(n<.5?5.4:3.5):6.4;
  const wall=[[.2,0],[.33,9],[.5,1],[.74,2],[.87,4],[.91,3],[.96,12],[1,13]].find(([limit])=>hash(h.i*3+1)<limit)[1];
  const m=hash(h.i*7+2);
  return [wall,h.real>600?2:m>.8?1:0,Math.round(eaves*10)];
 };
-// Kronborg: the four wings round the courtyard, the towers and copper roofs.
-// Palette number 9 is copper (assets/harbour-model.js). Measured by eye on the footprint.
-const castle=at(56.03905,12.62178);
+// Kronborg: four wings between the footprint's outer wall and its courtyard,
+// both GeoDanmark's. The towers' heights are judged by eye. Palette number 9 is copper.
+const castleAt=at(56.03905,12.62178);
 function kronborg(c){
- const hull=houses.filter(h=>Math.hypot(h.x-c[0],h.y-c[1])<75&&h.real>400).sort((a,b)=>b.real-a.real)[0]||{x:c[0],y:c[1],w:88,d:84,angle:-.08};
+ const hull=houses.filter(h=>h.holes.length&&Math.hypot(h.x-c[0],h.y-c[1])<90).sort((a,b)=>b.real-a.real)[0];
+ if(!hull)throw Error('No courtyard building at Kronborg');
  let angle=hull.angle%(Math.PI/2);if(angle>Math.PI/4)angle-=Math.PI/2;if(angle<-Math.PI/4)angle+=Math.PI/2;
- const w=Math.min(96,hull.w),d=Math.min(96,hull.d),C=Math.cos(angle),S=Math.sin(angle),p=(u,v)=>[hull.x+u*C-v*S,hull.y+u*S+v*C];
- const part=(id,u,v,a,b,eaves,wall,roof,turn=0)=>({id,wall,roof,eaves,angle:angle+turn,at:p(u,v),w:a,d:b});
- return {centre:[hull.x,hull.y],reach:Math.max(w,d)/2+6,parts:[
-  part(1,0,d/2-8,w,16,160,12,9),part(2,0,-d/2+8,w,16,160,12,9),
-  part(3,w/2-8,0,d-30,15,150,12,9,Math.PI/2),part(4,-w/2+8,0,d-30,15,150,12,9,Math.PI/2),
-  part(5,-w/2+6,d/2-6,13,13,330,12,29),part(6,w/2-6,d/2-6,11,11,270,12,29),
-  part(7,w/2-6,-d/2+6,13,13,250,12,29),part(8,-w/2+6,-d/2+6,12,12,220,12,29),
-  part(9,-w/2+6,d/2-6,5,5,440,12,29),part(10,8,-d/2+8,9,9,300,12,29)]};
+ const C=Math.cos(angle),S=Math.sin(angle),p=(u,v)=>[u*C-v*S,u*S+v*C];
+ const span=ring=>{const u=ring.map(q=>q[0]*C+q[1]*S),v=ring.map(q=>q[1]*C-q[0]*S);return {u0:Math.min(...u),u1:Math.max(...u),v0:Math.min(...v),v1:Math.max(...v)};};
+ const O=span(hull.ring),I=span(hull.holes[0]),eaves=Math.round(Math.max(12,Math.min(17,(hull.top??20)-ground(hull.x,hull.y)))*10);
+ const part=(id,u0,u1,v0,v1,high,roof)=>{const along=u1-u0>=v1-v0;return {id:900000+id,wall:12,roof,eaves:high,angle:angle+(along?0:Math.PI/2),
+  at:p((u0+u1)/2,(v0+v1)/2),w:along?u1-u0:v1-v0,d:along?v1-v0:u1-u0};};
+ const tower=(id,u,v,size,high)=>part(id,u-size/2,u+size/2,v-size/2,v+size/2,high,29);
+ return {centre:[hull.x,hull.y],reach:Math.max(hull.w,hull.d)/2+6,
+  size:{outer:[round(O.u1-O.u0),round(O.v1-O.v0)],court:[round(I.u1-I.u0),round(I.v1-I.v0)],eaves:eaves/10},
+  parts:[
+   part(1,O.u0,O.u1,I.v1,O.v1,eaves,9),part(2,O.u0,O.u1,O.v0,I.v0,eaves,9),
+   part(3,I.u1,O.u1,I.v0,I.v1,eaves,9),part(4,O.u0,I.u0,I.v0,I.v1,eaves,9),
+   tower(5,O.u0+7,O.v1-7,14,eaves+170),tower(6,O.u1-7,O.v1-7,12,eaves+110),
+   tower(7,O.u1-7,O.v0+7,14,eaves+90),tower(8,O.u0+7,O.v0+7,12,eaves+60),
+   tower(9,O.u0+7,O.v1-7,6,eaves+280),tower(10,(O.u0+O.u1)/2+8,O.v0+6,10,eaves+240)]};
 }
-const royal=kronborg(castle);
+const royal=kronborg(castleAt);
+// The ramparts round it: walls (GeoDanmark's structures), grass banks (the upper
+// lines of its slopes) and the moats. [kind, height above the sea, x, y, ...]
+function ramparts(port){
+ const out=[],near=line=>line.every(q=>Math.hypot(q[0]-port.x,q[1]-port.y)<port.radius);
+ const put=(kind,top,line)=>out.push([kind,round(top),...simplify(line,.8).flatMap(q=>[round(q[0]-port.x),round(q[1]-port.y)])]);
+ const tall=line=>{const z=line.map(q=>q[2]).filter(n=>n!==undefined);return z.length?z.reduce((a,b)=>a+b,0)/z.length:null;};
+ for(const [name,kind,least] of [['bygvaerk',0,2],['skraent',1,4.5],['soe',2,-5]])for(const {line} of layer(name)){
+  const top=tall(line);if(line.length>1&&top!==null&&top>least&&near(line)&&length(line)>8)put(kind,top,line);
+ }
+ return out;
+}
 
 // ---- Ports ----
 const roads=layer('vejmidte').map(r=>r.line);
@@ -262,6 +333,12 @@ const ports=PORTS.map(port=>{
   };
   for(const p of line)if(harbourLines(p,1.8))flush();else piece.push(p);
   flush();
+ }
+ // Jetties where GeoDanmark does not reach.
+ const abroad=!gdHarbour.some(h=>h.line.some(p=>near(p)));
+ if(abroad)for(const m of osmPiers){
+  if(!m.line.every(p=>near(p,15))||length(m.line)<10)continue;
+  const pts=simplify(m.line,.4);real.push({line:pts,stone:0});docks.push([port.id+':'+(serial++),0,pts.map(p=>game(p)),.6,...m.closed?[]:[1]]);
  }
  // Breakwaters that neither the shore nor GeoDanmark's lines hold.
  const drawn=index(real.map(r=>r.line));
@@ -291,25 +368,15 @@ const ports=PORTS.map(port=>{
    }
   }
  }
- const buildings=houses.filter(h=>near([h.x,h.y],-3)&&Math.hypot(h.x-royal.centre[0],h.y-royal.centre[1])>royal.reach&&game([h.x,h.y]))
+ const buildings=houses.filter(h=>near([h.x,h.y],-3)&&Math.hypot(h.x-royal.centre[0],h.y-royal.centre[1])>royal.reach)
   .filter(h=>onLand(game([h.x,h.y]))).map(h=>{const [wall,roof,eaves]=look(h);return [port.id==='kronborg'?1000+h.i:100000+h.i,wall,roof,eaves,round(h.angle,3),...local([h.x,h.y]),round(h.w),round(h.d)];});
  if(port.id==='kronborg')buildings.push(...royal.parts.map(q=>[q.id,q.wall,q.roof,q.eaves,round(q.angle,3),...local(q.at),round(q.w),round(q.d)]));
  const streets=roads.filter(r=>r.some(p=>near(p))).map(r=>[5,...simplify(r,.8).flatMap(local)]);
  count[port.name]={jetties:docks.length,boats:boats.length,houses:buildings.length};
  return {id:port.id,name:port.name,x:centre[0],y:centre[1],docks,houses:[],
   beacons:beacons.filter(b=>near(b.p,30)).map(b=>[b.id,...game(b.p),/green/.test(b.colour)?'green':/red/.test(b.colour)?'red':'leading',b.height]),
-  scale:1,cx:centre[0],cy:centre[1],radius:port.radius,deck:zone.deck,boats,piles:[],buildings,town:[],roads:streets,parking:[],areas:[]};
+  scale:1,cx:centre[0],cy:centre[1],radius:port.radius,deck:zone.deck,boats,piles:[],buildings,town:[],roads:streets,parking:[],areas:[],...port.id==='kronborg'?{ramparts:ramparts(port)}:{}};
 });
-// Ven and Sweden: coarse harbours in the compressed scale, moles and jetties only.
-for(const [id,name,lat,lon,reach] of [['baeckviken','Bäckviken',55.9032,12.7222,260],['kyrkbacken','Kyrkbacken',55.9098,12.6735,260],['norreborg','Norreborg',55.9201,12.6975,220],
- ['helsingborg-norra','Helsingborg Norra Hamnen',56.0492,12.6856,450],['helsingborg-soedra','Helsingborg Södra Hamnen',56.0426,12.6921,450],['raa','Råå',55.9903,12.7403,350],['aalabodarna','Ålabodarna',55.9398,12.7724,250]]){
- const c=at(lat,lon),[x,y]=game(c);
- const docks=[...osmMoles,...osmPiers].filter(m=>m.line.every(p=>dist(p,c)<reach)&&length(m.line)>12)
-  .map((m,i)=>[id+':'+i,osmPiers.includes(m)?0:1,simplify(m.line,3).map(p=>game(p)),osmPiers.includes(m)?.85:1.45]).filter(d=>d[2].length>1);
- count[name]={jetties:docks.length};
- ports.push({id,name,x,y,docks,houses:[],beacons:[]});
-}
-
 // ---- Sea marks and ferry lines ----
 const marks=osm.filter(e=>e.type==='node'&&/^buoy/.test(e.tags?.['seamark:type']||'')).flatMap(e=>{
  const t=e.tags,type=t['seamark:type']==='buoy_lateral'?t['seamark:buoy_lateral:category']:t['seamark:type']==='buoy_cardinal'?t['seamark:buoy_cardinal:category']:'special';
@@ -320,7 +387,7 @@ const routes=osm.filter(e=>e.type==='way'&&e.tags?.route==='ferry').map(e=>{
  return [e.id,0,simplify(dense.map(p=>game(p)),.6)];
 }).filter(r=>r[2].length>1);
 
-// ---- Villages between the harbours: thinned, since the ground there is a quarter. ----
+// ---- Villages between the harbours. ----
 const covered=h=>PORTS.some(p=>Math.hypot(h.x-p.x,h.y-p.y)<p.radius+8);
 const placed=new Map(),towns=new Map();
 for(const h of [...houses].sort((a,b)=>b.real-a.real)){
@@ -348,7 +415,7 @@ for(const [name,kind] of [['skov','wood'],['lavbebyggelse','town']])for(const {l
 
 // ---- Depths: the Danish model, EMODnet where it has nothing. ----
 const danish=sampler(readTiff(fs.readFileSync(path.join(dir,'ddm.tiff')))),wide=sampler(readTiff(fs.readFileSync(path.join(dir,'emodnet.tiff'))));
-const b=map.fieldBounds,STEP=20,UNIT=.25,width=Math.ceil((b.maxX-b.minX)/STEP)+1,height=Math.ceil((b.maxY-b.minY)/STEP)+1;
+const b=map.fieldBounds,STEP=60,UNIT=.25,width=Math.ceil((b.maxX-b.minX)/STEP)+1,height=Math.ceil((b.maxY-b.minY)/STEP)+1;
 let fromDanish=0,fromWide=0;
 let cells=Array.from({length:width*height},(_,k)=>{
  const m=map.toMetric(b.minX+(k%width)*STEP,b.minY+Math.floor(k/width)*STEP),lat=origin.lat+m.y/metresPerDegree.north,lon=origin.lon+m.x/metresPerDegree.east;
@@ -368,11 +435,18 @@ const starts={default:null};
 for(const [id,lat,lon] of [['rungsted',55.884,12.556],['nivaa',55.941,12.542],['sletten',55.9535,12.543],['humlebaek',55.972,12.553],['espergaerde',55.992,12.569],
  ['snekkersten',56.007,12.597],['helsingoer',56.033,12.626],['kronborg',56.040,12.630],['ven',55.899,12.733],['open',55.96,12.62]]){const [x,y]=game(at(lat,lon),0);starts[id]={x,y};}
 const names={rungsted:'Rungsted',nivaa:'Nivå',sletten:'Sletten',humlebaek:'Humlebæk',espergaerde:'Espergærde',snekkersten:'Snekkersten',helsingoer:'Helsingør Havn',kronborg:'Kronborg',ven:'Ven',open:'Midt i Sundet'};
-const data={world,chart:{marks,ports,routes,hazards:[],shoreMarks:[]},depth,cover,towns:villages,starts,names,
- coverBox:{x0:-2200,x1:2200,y0:-2720,y1:2720}};
+// Lakes and the small places' names on the sea chart, in the form South Funen's chart uses.
+const lakes=layer('soe').map(l=>l.line).filter(r=>r.length>3&&Math.abs(area(r))>5000).map(r=>simplify(r,5).map(p=>{const [x,y]=game(p,0);return {x,y};}));
+const taken=new Set(world.landmarks.map(l=>l.name));
+const places=osm.filter(e=>e.type==='node'&&/^(town|village|suburb|hamlet)$/.test(e.tags?.place||'')&&e.tags.name).filter(e=>!taken.has(e.tags.name)&&taken.add(e.tags.name));
+world.landmarks.push(...places.map(e=>landmark('sted-'+e.id,e.tags.name,e.lat,e.lon,'name')).filter(l=>l.x>BOX.minX&&l.x<BOX.maxX&&l.y>BOX.minY&&l.y<BOX.maxY));
+const data={world,chart:{marks,ports,routes,hazards:[],shoreMarks:[],lakes},depth,relief,cover,towns:villages,starts,names,
+ coverBox:{x0:field.minX,x1:field.minX+Math.ceil((field.maxX-field.minX)/12)*12,y0:field.minY,y1:field.minY+Math.ceil((field.maxY-field.minY)/12)*12},coverCell:12};
 const out=path.join(root,'assets/oeresund-data.js');
 fs.writeFileSync(out,`/* Nivå Bugt to Helsingør with Ven and the Swedish coast. Draft. Not for navigation.
- * Coast, jetties, buildings, roads and woods on the Danish side: © GeoDanmark (Klimadatastyrelsen and the municipalities), CC BY 4.0.
+ * Coast, jetties, buildings, roads, woods and land heights on the Danish side: © GeoDanmark (Klimadatastyrelsen and the municipalities), CC BY 4.0.
+ * Heights in Sweden, on Ven and where GeoDanmark has none: Copernicus GLO-30 DEM, © DLR e.V. 2010-2014
+ * and © Airbus Defence and Space GmbH 2014-2018, provided under COPERNICUS by the European Union and ESA.
  * Depths: Danmarks Dybdemodel (Geodatastyrelsen) and EMODnet Bathymetry (DTM 2024), CC BY 4.0.
  * Harbour basins, moles, sea marks, fields, Ven and Sweden: © OpenStreetMap contributors, ODbL 1.0.
  * Generated by scripts/build-oeresund.cjs. */
@@ -381,4 +455,5 @@ fs.writeFileSync(out,`/* Nivå Bugt to Helsingør with Ven and the Swedish coast
 });
 `);
 console.log(JSON.stringify({count,lands:world.lands.map(l=>[l.id,l.points.length,l.quays?.length||0]),marks:marks.length,routes:routes.length,villages:villages.length,houses:villages.reduce((n,t)=>n+t.houses.length,0),
- cells:[width,height,fromDanish,fromWide],geodanmarkCoastKm:round(replaced/1000),osmOutsideZonesKm:round(kept/1000),bytes:fs.statSync(out).size}));
+ cells:[width,height,fromDanish,fromWide],coast:{onGeoDanmark:round(snap.onIt/snap.total,3),meanMoved:round(snap.sum/snap.onIt,2),maxMoved:round(snap.max)},
+ heights:{copernicusMinusGd:round(check.difference/check.cells,2),gdCells:check.fromGeoDanmark,cells:heights.length},castle:royal.size,ramparts:ports.find(p=>p.id==='kronborg').ramparts.length,bytes:fs.statSync(out).size}));

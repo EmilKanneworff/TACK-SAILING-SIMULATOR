@@ -7,7 +7,7 @@
   'use strict';
   const metricBounds=root.ArchipelagoData?.fieldBounds;
   const bounds=Object.freeze(metricBounds??{minX:-1300,maxX:1300,minY:-1500,maxY:600});
-  const resolution=metricBounds?20*(root.ArchipelagoData.horizontalScale??1):10;
+  const resolution=metricBounds?root.ArchipelagoData.cell?.depth??20*(root.ArchipelagoData.horizontalScale??1):10;
   const width=1+Math.ceil((bounds.maxX-bounds.minX)/resolution),height=1+Math.ceil((bounds.maxY-bounds.minY)/resolution),minDepth=-8,span=48;
   const stepX=(bounds.maxX-bounds.minX)/(width-1),stepY=(bounds.maxY-bounds.minY)/(height-1);
   const open={depth:minDepth+span,dx:0,dy:0};

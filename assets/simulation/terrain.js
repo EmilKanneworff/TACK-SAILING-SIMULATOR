@@ -284,7 +284,7 @@ function floorAt(x,y){
 // hill of full height on a quarter of the ground stands like a volcano, so the
 // drawn land is lower there. Wind and grounding still use the surveyed height.
 function shownHeight(x,y,height=heightAt(x,y)){
- if(height<=1.5)return height;
+ if(height<=1.5||DATA.horizontalScale===1)return height;
  let far=1;
  for(const h of HARBOURS){
   const edge=h.radius*1.3;
