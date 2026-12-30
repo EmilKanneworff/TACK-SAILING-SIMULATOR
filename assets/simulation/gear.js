@@ -16,63 +16,14 @@ const smooth=(a,b,x)=>{const t=clamp((x-a)/(b-a),0,1);return t*t*(3-2*t);};
 const wrap=x=>Math.atan2(Math.sin(x),Math.cos(x)),finite=Number.isFinite;
 const config=s=>root.SailingBoats.get(typeof s==='string'?s:s.boatId);
 
-const GEAR={
- laser:['board','rudder','anchor','release','vang','berth'],
- // The Optimist's rudder is a fixed blade; her daggerboard is pulled up by hand.
- optimist:['board','anchor','release','vang','berth'],
- dinghy:['anchor','release','heaveTo','vang','traveller','engine','furl','berth','fenders'],
- folkboat:['anchor','release','heaveTo','vang','traveller','mooring','berth','fenders'],
- yacht:['anchor','release','heaveTo','vang','traveller','preventer','pilot','mooring','engine','furl','berth','fenders'],
- ac75:['anchor','release','berth'],
- ac72:['anchor','release','berth'],
- ferry:['anchor','pilot','berth','fenders'],
- faaborg3:['anchor','pilot','berth','fenders'],
- rib:['anchor','berth','tube'],
- jetski:['anchor','berth','tube'],
- mahogni:['anchor','berth','fenders','tube'],
- gummi:['anchor','berth'],
- minijet:['anchor','berth'],
- speedboat:['anchor','berth','tube'],
- windsurfer:[],
- skiff:['board','anchor','release','vang','berth','balance'],
- '29er':['board','anchor','release','vang','berth','balance'],
- // The longship's oars take the engine's place: the same keys and the same lever.
- longship:['anchor','engine','berth']
-};
+const GEAR=root.SailingBoatCards.table('gear');
 const VANG=.55;
 // Anchor mass, chain and rope lengths, chain mass per metre and the pull of the
 // windlass or the crew. The stretch of the rope is its stiffness EA in newtons.
 // windlass: what hauls it in, a 'big' or a 'small' electric one, or 'hands'.
 // The AC boats carry none in a race: theirs is what a cruising boat of their
 // length and windage would carry, handled from the chase boat.
-const ANCHOR={
- laser:{mass:2.5,chain:2,rope:48,chainMass:.7,EA:2e4,pull:260,maxDepth:18,windlass:'hands'},
- optimist:{mass:1.5,chain:1,rope:20,chainMass:.4,EA:9e3,pull:150,maxDepth:10,windlass:'hands'},
- // Her line goes to a cockpit winch. Two hands alone lose to a fresh wind.
- dinghy:{mass:10,chain:6,rope:85,chainMass:1.4,EA:6e4,pull:1200,maxDepth:26,windlass:'hands'},
- folkboat:{mass:12,chain:6,rope:25,chainMass:1,EA:5e4,pull:500,maxDepth:16,windlass:'hands'},
- yacht:{mass:20,chain:60,rope:70,chainMass:2.3,EA:1.5e5,pull:5000,maxDepth:32,windlass:'big'},
- ac75:{mass:35,chain:20,rope:100,chainMass:2.3,EA:1.8e5,pull:4000,maxDepth:30,windlass:'big'},
- ac72:{mass:45,chain:20,rope:100,chainMass:2.3,EA:1.8e5,pull:4000,maxDepth:30,windlass:'big'},
- ferry:{mass:70,chain:110,rope:0,chainMass:4,EA:1e7,pull:11000,maxDepth:30,windlass:'big'},
-  faaborg3:{mass:900,chain:200,rope:0,chainMass:25,EA:1.5e8,pull:90000,maxDepth:35,windlass:'big'},
-  // A small electric windlass under the bow hatch.
-  rib:{mass:12,chain:6,rope:60,chainMass:1.6,EA:7e4,pull:1200,maxDepth:22,windlass:'small'},
-  // A small folding anchor from the locker in the bow, hauled by hand.
-  jetski:{mass:1.6,chain:1,rope:24,chainMass:.4,EA:9e3,pull:200,maxDepth:10,windlass:'hands'},
-  // A bright anchor on the fore deck, with a small windlass under the hatch.
-  mahogni:{mass:14,chain:8,rope:60,chainMass:1.6,EA:7e4,pull:1400,maxDepth:24,windlass:'small'},
-  // A small folding anchor and a line in a bag, hauled by hand.
-  gummi:{mass:2.5,chain:1,rope:24,chainMass:.5,EA:9e3,pull:220,maxDepth:12,windlass:'hands'},
-  // A small folding one and a line in the locker under the bow.
-  speedboat:{mass:8,chain:4,rope:40,chainMass:1.2,EA:5e4,pull:800,maxDepth:18,windlass:'hands'},
-  minijet:{mass:1.6,chain:1,rope:20,chainMass:.4,EA:9e3,pull:200,maxDepth:10,windlass:'hands'},
-  // As for the Laser: a small folding one, taken along for a stop.
-  skiff:{mass:2.5,chain:2,rope:48,chainMass:.7,EA:2e4,pull:300,maxDepth:18,windlass:'hands'},
- '29er':{mass:2,chain:1.5,rope:40,chainMass:.6,EA:1.5e4,pull:280,maxDepth:16,windlass:'hands'},
-  // A forged iron anchor on a walrus-hide rope, hauled in by many hands.
-  longship:{mass:20,chain:3,rope:60,chainMass:1,EA:3e4,pull:2400,maxDepth:24,windlass:'hands'}
-};
+const ANCHOR=root.SailingBoatCards.table('anchor');
 // How fast the line runs, in m/s. It runs out as fast as the anchor falls, so
 // that there is time to say stop. By the owner's choice hauling is a game's pace:
 // a yacht's windlass really makes .3 to .5 m/s, so hauling is seven to ten
@@ -86,7 +37,7 @@ const BOTTOM={
  weed:{name:'ålegræs',hold:10,dig:.55},stone:{name:'sten',hold:14,dig:.5}
 };
 // Mooring lines: stiffness EA and the pull of the crew that takes them in.
-const LINE={laser:[1.5e4,120],optimist:[9e3,80],dinghy:[6e4,450],yacht:[1.2e5,900],folkboat:[5e4,400],ac75:[1.6e5,1800],ac72:[1.6e5,1800],ferry:[2.4e5,1600],faaborg3:[3e6,16000],rib:[5e4,500],jetski:[9e3,180],mahogni:[6e4,600],gummi:[9e3,180],skiff:[1.5e4,150],'29er':[1.2e4,130],minijet:[9e3,160],speedboat:[4e4,420]};
+const LINE=root.SailingBoatCards.table('line');
 // Weight of a mooring line per metre, for each newton of its stiffness EA: a
 // 14 mm polyester rope of 1.2e5 N weighs some .15 kg a metre. An estimate.
 const LINE_WEIGHT=1.2e-5;
@@ -94,14 +45,7 @@ const LINE_WEIGHT=1.2e-5;
 // hang on each side, as a share of her length from the middle. The sizes follow
 // the usual rule, an inch of thickness for every four or five feet of boat and
 // one fender for every ten feet.
-const FENDER={
- dinghy:{across:.20,length:.58,at:[-.32,-.13,.05,.21]},
- folkboat:{across:.16,length:.50,at:[-.30,-.08,.14]},
- yacht:{across:.25,length:.76,at:[-.32,-.13,.05,.21]},
- ferry:{across:.35,length:1,at:[-.36,-.14,.08,.27]},
- faaborg3:{across:.6,length:1.8,at:[-.34,-.12,.12,.28]},
- mahogni:{across:.20,length:.56,at:[-.30,-.07,.14]}
-};
+const FENDER=root.SailingBoatCards.table('fender');
 // How far she can stir from the quay before her lines hold, as a share of her
 // length: a hand's breadth for ten metres.
 const PLAY=.01;
@@ -191,7 +135,7 @@ const overGround=s=>Math.hypot(s.vx,s.vy);
 const bowPoint=c=>({x:c.stemHead?.x??c.hullSections.at(-1)[0],y:c.stemHead?.y??c.deckY+.05,z:0});
 const depthAt=(s,c)=>{const p=root.SailPhysics.bodyPoint(s,bowPoint(c));return -bedAt(p.x,p.y);};
 // Main sheet and how far the jib is hauled to windward, in degrees.
-const HOVE={dinghy:{sheet:.55,jib:58},folkboat:{sheet:.48,jib:60},yacht:{sheet:.42,jib:62}};
+const HOVE=root.SailingBoatCards.table('hove');
 const no=reason=>({ok:false,reason}),yes=()=>({ok:true,reason:''});
 const deadWind=s=>!((s.wind?.tws??0)>1.5);
 function available(s,env,name){
@@ -905,7 +849,7 @@ function fendOff(a,ca,b,cb,dt){
 // the dinghies takes least, and the ferry's strake is made for it. These are
 // estimates. Drop tests on thin glass laminate mark it from some ten joules,
 // with a much smaller thing than a quay. The RIB has none: her tubes give.
-const MARK={laser:40,skiff:40,'29er':35,dinghy:60,yacht:90,folkboat:55,ac75:60,ac72:60,ferry:1500,faaborg3:3500,mahogni:60,jetski:45,gummi:40,windsurfer:25,longship:250,minijet:35,optimist:30,speedboat:55},MOST_MARKS=10,APART=.6;
+const MARK=root.SailingBoatCards.table('mark'),MOST_MARKS=10,APART=.6;
 // Writes down that she touched something. `hit` tells what, where along the
 // hull, how fast it closed, the force and the work done on the hull itself.
 // It costs nothing until she touches, and it stays with the boat.
