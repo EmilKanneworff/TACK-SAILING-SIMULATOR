@@ -19,7 +19,9 @@ function strips(c){
  let data=shapes.get(c.id);if(data)return data;
  const v=root.PowerboatLines.LINES[c.id],k=c.bottom,dx=(v.stem-.15-v.transom)/STRIPS,at=(x,z)=>root.PowerboatLines.bottom(c,x,z);
  data=[];
- for(let i=0;i<STRIPS;i++){
+ // A multihull has these strips under each of her hulls, `offset` from her middle.
+ const offsets=c.hullOffsets||[0];
+ for(const offset of offsets)for(let i=0;i<STRIPS;i++){
   const x=v.transom+(i+.5)*dx,keel=v.keel(x),half=v.chineZ(x),chine=v.chineY(x),rise=(chine-keel)/half,beta=Math.atan(rise);
   const slope=(at(x+.05,half*.45)-at(x-.05,half*.45))/.1;
   const panels=[-1,1].map(side=>{
@@ -28,12 +30,13 @@ function strips(c){
   });
   // Close to the transom the pressure runs out into the open air.
   const end=.35+.65*smooth(0,k.runOut,x-v.transom);
-  data.push({x,dx,keel,half,chine,beta,panels,end,
+  data.push({offset,x,dx,keel,half,chine,beta,panels,end,
    entry:k.entry*PI*PI/4*end,wet:.5*k.chineWet/Math.cos(beta)**2*end});
  }
  // The tubes: four short lengths a side that only work when they are down.
  data.tubes=!v.tube?[]:(v.tube.stations||[-3.7,-1.6,.5,2.5]).flatMap(x=>[-1,1].map(side=>({x,side,dx:v.tube.step||2.1,z:side*(v.tube.z(x)+.05),y:v.tube.y(x)-v.tube.radius(x),radius:v.tube.radius(x)})));
  data.area=data.reduce((sum,q)=>sum+2*q.half/Math.cos(q.beta)*q.dx*(q.x<k.fullTo?1:.4),0);
+ data.hulls=offsets.length;
  shapes.set(c.id,data);return data;
 }
 function create(count=2){
@@ -46,7 +49,7 @@ function create(count=2){
  * pulse would give a free boat. The water takes some of it at once. A new boat
  * with a gearbox joins with a line here. */
 // The owner asked for the jolt 15 % softer than first shown (28 Dec): GENTLER scales it all.
-const JOLT=.10,GENTLER=.85,KICKS={rib:{dv:.14*GENTLER,dw:.15*GENTLER},gummi:{dv:.20*GENTLER,dw:.27*GENTLER},mahogni:{dv:.13*GENTLER,dw:.14*GENTLER},ferry:{dv:.04*GENTLER,dw:.03*GENTLER},faaborg3:{dv:.04*GENTLER,dw:.03*GENTLER},yacht:{dv:.05*GENTLER,dw:.06*GENTLER},dinghy:{dv:.07*GENTLER,dw:.08*GENTLER},other:{dv:.13*GENTLER,dw:.13*GENTLER}};
+const JOLT=.10,GENTLER=.85,KICKS={rib:{dv:.14*GENTLER,dw:.15*GENTLER},gummi:{dv:.20*GENTLER,dw:.27*GENTLER},mahogni:{dv:.13*GENTLER,dw:.14*GENTLER},racerkat:{dv:.10*GENTLER,dw:.08*GENTLER},ferry:{dv:.04*GENTLER,dw:.03*GENTLER},faaborg3:{dv:.04*GENTLER,dw:.03*GENTLER},sportsfisker:{dv:.06*GENTLER,dw:.05*GENTLER},yacht:{dv:.05*GENTLER,dw:.06*GENTLER},dinghy:{dv:.07*GENTLER,dw:.08*GENTLER},other:{dv:.13*GENTLER,dw:.13*GENTLER}};
 // kick() is the one place a gear change is felt. It is called in the step where
 // s.motor.engines[i].gear changes (ferry: the sign of s.motor.throttle; a sailing
 // boat's diesel: when the shaft takes hold, on s.gear.engine), the
@@ -157,7 +160,7 @@ const lifted=(s,c,p)=>p.kind==='rudder'?{...p,...hub(c.propulsion,p,s.motor?.tri
 // The boats with a motor. Each has two settings of the player's own: how strong
 // her engines are and how hard she steers, times her standard. Kept by the page,
 // never sent to others. 1 is the boat as she is.
-const TUNABLE=['rib','gummi','mahogni','speedboat','minijet','jetski','yacht','dinghy','ferry','faaborg3'];
+const TUNABLE=['rib','gummi','mahogni','speedboat','minijet','jetski','yacht','dinghy','ferry','faaborg3','sportsfisker','racerkat'];
 const tuning={},tuned=(c,key)=>clamp(tuning[c.id]?.[key]??1,.5,key==='steer'?2:10);
 // Boats with sails of their own get a third slider: how hard the sails drive
 // her. Only the push ahead grows, not the heel, so she sails faster upright.
@@ -206,6 +209,14 @@ function accumulator(s,P){
  out.add=(point,forward,side,up)=>{const t=P.forceMoment(s,point,forward,side,up);
   out.forward+=forward;out.side+=side;out.vertical+=up;out.roll+=t.roll;out.pitch+=t.pitch;out.yaw+=t.yaw;};
  return out;
+}
+// The lift of the air rammed in under a wing deck between two hulls, N. `head`
+// is the wind met from ahead. It grows as her bow comes up and breaks away past
+// twelve degrees, and it never carries more than its share of her weight, so it
+// helps her over the waves and cannot throw her over backwards.
+function tunnelLift(s,c,head){
+ const t=c.tunnel,pitch=s.pitch||0,cl=clamp(t.lift+t.slope*pitch,0,t.most)*(1-smooth(12*D,20*D,pitch))*Math.max(0,Math.cos(s.heel));
+ return head>0?Math.min(.5*c.airDensity*head*head*t.area*cl,t.share*c.mass*c.gravity):0;
 }
 function forces(s,c,a,wind,P,env,dt){
  // On shafts the propellers stay put and the rudders behind them turn.
@@ -265,6 +276,7 @@ function forces(s,c,a,wind,P,env,dt){
  jolt(m,c,out,dt);
  const f=wind.awx*a.fx+wind.awy*a.fy,r=wind.awx*a.rx+wind.awy*a.ry,q=.5*c.airDensity*Math.hypot(f,r),k=c.windage;
  out.add(k.point,q*k.front*f,q*k.side*r,0);
+ if(c.tunnel)out.add({x:c.tunnel.x,y:c.tunnel.y,z:0},0,0,tunnelLift(s,c,-f));
  return out;
 }
 // Slope of the water she sits in: she climbs her own bow wave below planing speed.
@@ -282,7 +294,7 @@ function hull(s,c,a,env,dt,hydro){
  const speed=(s.vx-(s.waterX||0))*a.fx+(s.vy-(s.waterY||0))*a.fy,fn=Math.abs(speed)/Math.sqrt(c.gravity*c.referenceWaterline);
  const reynolds=Math.max(1e5,Math.abs(speed)*4/VISCOSITY),cf=.075/(Math.log10(reynolds)-2)**2+.0004;
  for(const strip of data){
-  const keel={x:strip.x,y:strip.keel,z:0},water=P.waterContact(s,keel,env),slopeF=water.dx*a.fx+water.dy*a.fy,slopeR=water.dx*a.rx+water.dy*a.ry;
+  const keel={x:strip.x,y:strip.keel,z:strip.offset},water=P.waterContact(s,keel,env),slopeF=water.dx*a.fx+water.dy*a.fy,slopeR=water.dx*a.rx+water.dy*a.ry;
   const depthY=slopeF*upAxis.f+slopeR*upAxis.r-upAxis.up,depthZ=slopeF*sideAxis.f+slopeR*sideAxis.r-sideAxis.up;
   if(water.depth<-1.6)continue;
   const keelMotion=P.pointMotion(s,P.bodyOffset(s,keel),a),flowX=keelMotion.x-water.relativeX,flowY=keelMotion.y-water.relativeY,flowZ=keelMotion.z-water.relativeZ;
@@ -291,7 +303,7 @@ function hull(s,c,a,env,dt,hydro){
    const low=Math.max(water.depth,chineDepth),high=Math.min(water.depth,chineDepth);
    if(low<=0)continue;
    const fromKeel=water.depth>=chineDepth;
-   const at=share=>({x:strip.x,y:mix(strip.keel,strip.chine,share),z:side*strip.half*share});
+   const at=share=>({x:strip.x,y:mix(strip.keel,strip.chine,share),z:strip.offset+side*strip.half*share});
    const middle=P.pointMotion(s,P.bodyOffset(s,at(.4)),a),mx=middle.x-flowX,my=middle.y-flowY,mz=middle.z-flowZ;
    const n=P.bodyOffset(s,normal),mf=mx*a.fx+my*a.fy,mr=mx*a.rx+my*a.ry,press=n.f*mf+n.r*mr+n.up*mz;
    // The spray root runs ahead of the still waterline while she pushes down.
@@ -318,7 +330,7 @@ function hull(s,c,a,env,dt,hydro){
     if(reach){
      const jet=Math.min(9,1.4*press/rise),rail=reach*rho*k.rail*strip.dx*strip.end*jet*jet;
      stiff+=2*rail*jet/Math.max(.05,press)*jet/Math.max(1,jet);
-     out.add({x:strip.x,y:strip.chine,z:side*strip.half},upAxis.f*rail,upAxis.r*rail,upAxis.up*rail);
+     out.add({x:strip.x,y:strip.chine,z:strip.offset+side*strip.half},upAxis.f*rail,upAxis.r*rail,upAxis.up*rail);
     }
    }
    // The spray rails run fore and aft and stand up from the bottom. Water that
@@ -346,8 +358,8 @@ function hull(s,c,a,env,dt,hydro){
  const deep=clamp(wettedArea/data.area,0,1);
  // With the engines too far out this grip is lost and she porpoises.
  const calm=1-c.propulsion.bounce*smooth(8,12,(s.motor?.trim||0)/D);
- const steadyPitch=-slowed(k.pitchDamping*calm*rho*PI/2*data[0].half**2*Math.abs(speed)*data[0].x**2*deep,c.pitchInertia,dt)*s.pitchRate;
- const steadyRoll=-slowed(k.rollDamping*rho*data[0].half**4*Math.abs(speed)*deep,c.rollInertia,dt)*s.heelRate;
+ const steadyPitch=-slowed(k.pitchDamping*calm*data.hulls*rho*PI/2*data[0].half**2*Math.abs(speed)*data[0].x**2*deep,c.pitchInertia,dt)*s.pitchRate;
+ const steadyRoll=-slowed(k.rollDamping*data.hulls*rho*data[0].half**4*Math.abs(speed)*deep,c.rollInertia,dt)*s.heelRate;
  out.yaw-=k.yawHold/steerFactor(c,speed)*Math.abs(speed)*deep*smooth(5,13,Math.abs(speed))*s.omega;
  // What a steady turn does to her, as it is seen on film: the bow stays up and
  // she leans well in. A blow from a wave is too short to have this effect.
@@ -408,5 +420,5 @@ const race=s=>s.motor?.wash||0;
 // a little over the other, and at idle each hunts by itself. The thrust is
 // worked out without it, so it never pulls her off her course.
 const counter=(rpm,limit,time,i=0)=>rpm*(1+(i?-.0034:.0034)+(1-smooth(.12,.35,rpm/limit))*(.009*Math.sin(time*(2.1+i*.43)+i)+.006*Math.sin(time*(5.3+i*.7)))+.0012*Math.sin(time*(.31+i*.17)+i*2));
-root.SailingPowerboat={TUNABLE,tuning,sailable,sailOf,rudderGrip,lockOf,pullOf,revsOf,boostOf,steerFactor,kick,age,jolt,KICKS,counter,dipped,create,prepare,setTrim:trim,accumulator,hub,travel,blades,lifted,forces,hull,propeller,race,hump,strips,leverFor};
+root.SailingPowerboat={TUNABLE,tuning,sailable,sailOf,rudderGrip,lockOf,pullOf,revsOf,boostOf,steerFactor,kick,age,jolt,KICKS,counter,dipped,create,prepare,setTrim:trim,accumulator,hub,travel,blades,lifted,forces,hull,propeller,race,hump,strips,leverFor,tunnelLift};
 });

@@ -25,7 +25,9 @@ const smooth=(a,b,x)=>{x=clamp((x-a)/(b-a));return x*x*(3-2*x);};
 const KINDS={
  rib:{gear:1.75,push:7000,rush:.62,low:[220,1300],gurgle:.45,chop:.95,spit:0,splash:1,clunk:['metal',2.6,1],deep:1,back:1,slosh:1,calm:1},
  mahogni:{gear:1.40,push:8000,rush:.55,low:[200,1100],gurgle:1.0,chop:.8,spit:.10,splash:1.1,clunk:['stern',1.8,1],deep:1,back:.9,calm:1},
+ sportsfisker:{gear:2.0,push:36000,rush:.80,low:[140,800],gurgle:.8,chop:.9,spit:.05,splash:1.4,clunk:['deep',1.7,.8],deep:1,back:.85,calm:1},
  gummi:{gear:2.08,push:900,rush:.40,low:[320,1700],gurgle:.55,chop:.6,spit:.05,splash:.55,clunk:['metal',3,1.3],deep:1,back:.7,slosh:.8,calm:1},
+ racerkat:{gear:1.60,push:11000,rush:.75,low:[180,1200],gurgle:.7,chop:1,spit:.15,splash:1.2,clunk:['stern',1.9,1],deep:1,back:.85,calm:1},
  jetski:{gear:1,push:6000,rush:.58,low:[340,1500],gurgle:.45,chop:.55,spit:.05,splash:.7},
  // The Daycruiser's sterndrive shifts like the Mahogni's: a dog clutch down in the leg.
  speedboat:{gear:1.50,push:4500,rush:.58,low:[240,1400],gurgle:.42,chop:.85,spit:0,splash:.9,clunk:['stern',1.6,1],deep:1,back:.9,calm:1},

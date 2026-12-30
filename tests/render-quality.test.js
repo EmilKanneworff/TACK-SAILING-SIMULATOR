@@ -268,6 +268,10 @@ test('auto lowers resolution for GPU load and keeps it for CPU load', async ({ p
   await page.evaluate(() => { window.tickGame(16); TackLoader.done(); });
   const result = await page.evaluate(() => {
     const { scene } = SAILING_GAME, update = scene.update, timedDraw = scene.timedDraw;
+    // A level is shown only when its drawing programs are built, which takes
+    // real time between pictures. These pictures follow each other at once.
+    const has = scene.renderer.extensions.has;
+    scene.renderer.extensions.has = name => name !== 'KHR_parallel_shader_compile' && has(name);
     let cpuCost = 0;
     scene.update = () => window.spend(cpuCost);
     scene.timedDraw = callback => callback();
@@ -325,6 +329,24 @@ test('auto lowers resolution for GPU load and keeps it for CPU load', async ({ p
   expect(result.minimumTriangles).toBeLessThan(result.gpuTriangles);
 });
 
+
+test('a new level is shown only when its drawing programs are built', async ({ page }) => {
+  await page.goto(game);
+  await page.waitForFunction(() => window.SAILING_GAME && !document.querySelector('#startButton').hasAttribute('aria-disabled'));
+  const choose = value => page.locator('#quality').evaluate((select, value) => {
+    select.value = value;
+    select.dispatchEvent(new Event('change', { bubbles: true }));
+  }, value);
+  const shown = () => page.evaluate(() => SAILING_GAME.scene.graphicsProfile.id);
+  await choose('2');
+  await page.click('#startButton');
+  await page.waitForFunction(() => SAILING_GAME.state.time > .1 && !TackLoader.busy && SAILING_GAME.scene.graphicsProfile.id === 'balanced');
+  await choose('3');
+  await page.waitForFunction(() => TackShaderAhead.waiting);
+  expect(await shown()).toBe('balanced');
+  await expect.poll(shown, { timeout: 60000 }).toBe('high');
+  expect(await page.evaluate(() => TackShaderAhead.waiting)).toBe(false);
+});
 
 test('slow frames retain the fixed-step time and give the same physical result across graphics tiers', async ({ browser }) => {
   async function sail(quality, cadence) {
