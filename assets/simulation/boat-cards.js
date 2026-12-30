@@ -35,7 +35,6 @@ const CARDS={
   course:{expectedUpwindVMG:1.8,gateWidth:16, roundingRadius:5, reach:1}
  },
  optimist:{
-  startSheet:.45,
   // The Optimist's rudder is a fixed blade; her daggerboard is pulled up by hand.
   gear:['board','anchor','release','vang','berth'],
   anchor:{mass:1.5,chain:1,rope:20,chainMass:.4,EA:9e3,pull:150,maxDepth:10,windlass:'hands'},
