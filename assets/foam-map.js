@@ -464,6 +464,19 @@ class FoamMap{
         }
         this.band(rows,1);
       }
+      // Nearest the stern the water boils white over her whole breadth. It opens
+      // into a net within a few seconds and thins out. The harder a hull is
+      // driven and the heavier she is, the thicker it lies.
+      const boil=smooth(2.5,7,V)*upright*(.7+.3*smooth(.4,3,m.length/4));
+      if(boil>.02)for(const [from_,to,white,lace,torn] of [[0,.9,1,.6,.8],[.7,3,.45,1,2.4]]){
+        const rows=[];
+        for(let i=0;i<=8;i++){
+          const u=i/8,age=mix(from_,to,u),then=t-age,back=age*V,lump=.5+.25*(Math.sin(6.1*then)+Math.sin(10.7*then+2.1));
+          const power=boil*(1-.75*(age/to)**2)*(.7+.45*lump),wide=half*(1.05+.35*age)*(.85+.3*lump),sway=.18*half*Math.sin(3.3*then);
+          rows.push({a:at(stern-.1-back,sway-wide),b:at(stern-.1-back,sway+wide),amount:[Math.min(1,white*power),Math.min(1,lace*power),boil,0]});
+        }
+        this.band(rows,torn);
+      }
       trail.stern=now;trail.dir=turn;
     }else trail.stern=null;
     this.turnWater(actor,s,fx);
