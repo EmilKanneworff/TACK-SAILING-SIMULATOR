@@ -26,6 +26,8 @@ const SURFACE_COLUMNS=19,SURFACE_ROWS=11,SURFACE_RANGE=12;
 const worked=new WeakMap();
 const numbersOf=model=>worked.get(model)??(worked.set(model,root.SailingBoatCards.water(model)),worked.get(model));
 const reflectLayer=7;
+// Further than this between two drawings is a jump, not sailing.
+const CARRY_REACH=8;
 
 function foamTexture(T){
   const size=128,data=new Uint8Array(size*size*4);
@@ -157,6 +159,9 @@ vec4 heldNear(vec4 wave,vec2 p){
 // Surfing speed: one tall clean face on that side, the other washed out and
 // broken. Towing speed: two sharp crests that run out from both quarters.
 uniform int surfCount;uniform vec4 surfAt[${SURFS}],surfSize[${SURFS}];
+// Across the crest, q metres out from its top: a hollow face that stands almost
+// upright under the lip on the boat's side, and a long back.
+float surfFace(float q){return q<0.?exp(-(sqrt(q*q+.04)-.2)/.62):exp(-q*q/1.21);}
 float surfShape(vec4 at,vec4 size,vec2 p){
   vec2 rel=p-at.xy;
   float d=-dot(rel,at.zw),lat=rel.y*at.z-rel.x*at.w,half_=size.x;
@@ -166,8 +171,8 @@ float surfShape(vec4 at,vec4 size,vec2 p){
   float fade=max(d-3.5,0.),surf=size.y*smoothstep(0.,2.2,d)*exp(-fade*fade/42.);
   float late=max(d-4.,0.),tow=size.z*smoothstep(0.,2.,d)*exp(-late*late/81.);
   for(int i=0;i<2;i++){
-    float one=i==0?-1.:1.,across=lat*one,q=across-(.85*half_+.29*d),w=q<0.?1.35:.85;
-    float share=size.w==0.?.75:one*size.w>0.?1.:.22,crest=share*surf*exp(-q*q/(w*w));
+    float one=i==0?-1.:1.,across=lat*one,q=across-(.85*half_+.29*d);
+    float share=size.w==0.?.75:one*size.w>0.?1.:.22,crest=share*surf*surfFace(q);
     if(share<.5)crest*=1.+.8*sin(d*2.3+lat*1.7+sternTime*3.)*sin(lat*3.1-d*1.1+sternTime*5.);
     float t=across-(.8*half_+.34*d);
     h+=crest+tow*exp(-t*t/.56);
@@ -303,7 +308,42 @@ function surfs(water){
   }
   return list;
 }
+// What the surf wave looks like at a place, only for the picture of the sea:
+// face (the clean wall of water the daylight shines through), lip (the white,
+// aerated band on top and down the back), zone (the sea's own froth is kept off
+// there) and thin (1 under the lip, 0 at the foot, where the wall is thick).
+const surfLookShader=`
+uniform int surfCount;uniform vec4 surfAt[${SURFS}],surfSize[${SURFS}];
+vec4 surfLook(vec2 p){
+  vec4 look=vec4(0.);
+  for(int i=0;i<${SURFS};i++){
+    if(i>=surfCount)break;
+    vec4 at=surfAt[i],size=surfSize[i];vec2 rel=p-at.xy;
+    float d=-dot(rel,at.zw),lat=rel.y*at.z-rel.x*at.w,half_=size.x;
+    if(d<0.||d>30.||abs(lat)>half_+5.+.45*d)continue;
+    float tall=smoothstep(.25,1.,size.y),towed=smoothstep(.25,.9,size.z),fade=max(d-4.,0.),late=max(d-4.,0.);
+    for(int j=0;j<2;j++){
+      float one=j==0?-1.:1.,across=lat*one,q=across-(.85*half_+.29*d);
+      float share=size.w==0.?.75:one*size.w>0.?1.:.2,clean=step(.5,share);
+      float tear=.5+.5*sin(d*3.1+lat*2.3-time*6.)*sin(lat*4.7-d*1.9+time*4.3);
+      float wall=clean*tall*smoothstep(0.,1.4,d)*exp(-fade*fade/70.);
+      float face=wall*smoothstep(-2.2,-1.2,q)*(1.-smoothstep(.8,1.7,q));
+      // From just behind the edge of the lip, wider the further aft.
+      float back=.55+.07*d;
+      float lip=tall*(clean+.3*(1.-clean)*tear)*smoothstep(.6,2.,d)*exp(-fade*fade/130.)
+        *smoothstep(-.16-.008*d,.06,q+.07*(tear-.5))*(1.-smoothstep(back,back+.55,q+.3*(tear-.5)));
+      float t=across-(.8*half_+.34*d);
+      lip=max(lip,.7*towed*smoothstep(.5,2.,d)*exp(-late*late/81.)*exp(-t*t/.18)*(.6+.4*tear));
+      float zone=wall*smoothstep(-2.6,-1.6,q)*(1.-smoothstep(2.,2.8,q));
+      if(face>look.x)look.w=exp(-max(-q,0.)/.75);
+      look.xyz=max(look.xyz,vec3(face,lip,zone));
+    }
+  }
+  return look;
+}
+`;
 // The shader's surfShape, for what reads the drawn height in the program.
+const surfFace=q=>q<0?Math.exp(-(Math.sqrt(q*q+.04)-.2)/.62):Math.exp(-q*q/1.21);
 function surfShape({at,size},time,x,z){
   const [half,high,towed,side]=size,dx=x-at[0],dz=z-at[1];
   const d=-(dx*at[2]+dz*at[3]),lat=dz*at[2]-dx*at[3];
@@ -312,8 +352,8 @@ function surfShape({at,size},time,x,z){
   let h=-(.38*high+.3*towed)*hole;
   const surf=high*smooth(0,2.2,d)*Math.exp(-(Math.max(d-3.5,0)**2)/42),tow=towed*smooth(0,2,d)*Math.exp(-(Math.max(d-4,0)**2)/81);
   for(const one of [-1,1]){
-    const across=lat*one,q=across-(.85*half+.29*d),w=q<0?1.35:.85,share=side===0?.75:one*side>0?1:.22;
-    let crest=share*surf*Math.exp(-q*q/(w*w));
+    const across=lat*one,q=across-(.85*half+.29*d),share=side===0?.75:one*side>0?1:.22;
+    let crest=share*surf*surfFace(q);
     if(share<.5)crest*=1+.8*Math.sin(d*2.3+lat*1.7+time*3)*Math.sin(lat*3.1-d*1.1+time*5);
     const t=across-(.8*half+.34*d);
     h+=crest+tow*Math.exp(-t*t/.56);
@@ -350,6 +390,7 @@ class HullWater {
     this.mirrorClip=[new T.Plane(new T.Vector3(0,1,0),.025)];
     this.clear=new T.Color();this.look=new T.Vector3();
     this.actors=new Map();this.lastReflection=-Infinity;
+    this.drawnMatrix=new T.Matrix4();this.shift=new T.Matrix4();
     const layers=new URLSearchParams(root.location.search).get('vandlag');
     this.layers=new Set(layers?.split(',')||[]);
     this.uniforms={
@@ -1236,11 +1277,15 @@ class HullWater {
     // and shells only. The above-water clipping plane excludes appendages.
     const now=s.time;
     const aspect=camera.aspect;
-    // The image stays where it was drawn, so a fast boat runs out from under it.
-    // Once she is half a metre on, it is drawn again, at most every .016 s.
-    const moved=Math.hypot(s.x-this.reflectionX,s.y-this.reflectionY);
-    const interval=moved<.5?graphicsProfile.reflectionInterval:.016;
+    // Between two drawings the picture is carried along with the boat, camera
+    // and all, so a fast boat does not run out from under it. That holds for one
+    // boat: with others in the picture, or after a jump, it is drawn again once
+    // she is half a metre on, at most every .016 s.
+    const goneX=s.x-this.reflectionX,goneY=s.y-this.reflectionY,moved=Math.hypot(goneX,goneY);
+    const carried=this.actors.size<2&&moved<CARRY_REACH;
+    const interval=carried||moved<.5?graphicsProfile.reflectionInterval:.016;
     if(this.reflectionMode===this.scene.cameraMode&&this.reflectionQuality===graphicsProfile.id&&this.reflectionAspect===aspect&&now>=this.lastReflection&&now-this.lastReflection<interval){
+      if(carried)u.boatReflectionMatrix.value.copy(this.drawnMatrix).multiply(this.shift.makeTranslation(-goneX,0,goneY));
       if(camera.position.y<=u.boatReflectionHeight.value+.21)u.boatReflectionEnabled.value=0;
       return;
     }
@@ -1266,6 +1311,7 @@ class HullWater {
     mirror.projectionMatrixInverse.copy(camera.projectionMatrixInverse);
     mirror.updateMatrixWorld();
     u.boatReflectionMatrix.value.multiplyMatrices(mirror.projectionMatrix,mirror.matrixWorldInverse);
+    this.drawnMatrix.copy(u.boatReflectionMatrix.value);
     this.mirrorClip[0].constant=-plane+.074;
     const target=renderer.getRenderTarget(),background=scene.background,clipping=renderer.clippingPlanes,
       shadow=renderer.shadowMap.enabled,alpha=renderer.getClearAlpha();
@@ -1280,6 +1326,6 @@ class HullWater {
   }
 }
 
-HullWater.waveShader=waveShader;HullWater.reflectLayer=reflectLayer;HullWater.stern={of:sternOf,share:sternShare};HullWater.skiffWaves=skiffWaves;HullWater.surf={of:surfs,shape:surfShape};HullWater.transoms=transoms;
+HullWater.waveShader=waveShader;HullWater.reflectLayer=reflectLayer;HullWater.stern={of:sternOf,share:sternShare};HullWater.skiffWaves=skiffWaves;HullWater.surf={of:surfs,shape:surfShape,look:surfLookShader};HullWater.transoms=transoms;
 root.SailingHullWater=HullWater;
 })(typeof window==='undefined'?globalThis:window);

@@ -83,7 +83,7 @@
     /* `line` is the chosen sheet, `hands` whether the player hauls or eases it,
        and `reason` why it cannot be trimmed now.
        `shaft` is given under engine, and nothing about the sails is shown then. */
-    update(state,env,{line,trim,reason,hands,shaft=null,bow=0,board=null}){
+    update(state,env,{line,trim,reason,hands,shaft=null,bow=0,board=null,fresh=false}){
       const engine=shaft!=null,{setText}=this,words=board?'sail':engine;this.state=state;this.line=engine||reason!=null?null:line;
       if(this.engine!==words){
         this.engine=words;this.guide.clear();
@@ -93,9 +93,11 @@
           key.lastElementChild.textContent=word;key.setAttribute('aria-label',label);key.title=hold;
         });
       }
-      const range=this.line?this.range(state,env,line):null,say=range?this.advice(range,trim):null;
+      const range=this.line?this.range(state,env,line):null,advised=range?this.advice(range,trim):null;
+      // At the start the card does not say "Slæk": the sheet is as she was given it.
+      const hush=fresh&&advised<0,say=hush?null:advised;
       if(this.say!==say||this.card.dataset.trim==null){this.say=say;this.card.dataset.trim=say==null?'':say>0?'haul':say<0?'ease':'good';}
-      if(!engine)setText(this.word,reason??(say==null?(Math.abs(state.steerIntent||0)>.5&&Math.abs(state.omega||0)>.05?'Hold roret, båden drejer':'Fald af, så sejlet fylder'):say>0?'Hal ind':say<0?'Slæk':'Rigtigt'));
+      if(!engine)setText(this.word,reason??(hush?'Skøde':say==null?(Math.abs(state.steerIntent||0)>.5&&Math.abs(state.omega||0)>.05?'Hold roret, båden drejer':'Fald af, så sejlet fylder'):say>0?'Hal ind':say<0?'Slæk':'Rigtigt'));
       // The hint stays until the player has moved a sheet.
       if(hands&&this.line)this.touched=true;
       if(!this.touched&&this.line)setText(this.hint,'Træk i '+(line!=='main'?'sejlet':this.P.configFor(state).rigidWing?'vingen':'bommen'));
