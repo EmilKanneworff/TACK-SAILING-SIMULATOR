@@ -93,8 +93,40 @@
     };
   }
 
-  // The smoke as an engine catches, from the same timeline as its sound.
-  const puffOf=(s,holder,i)=>holder?.key?global.TackIgnition.smoke(global.TackIgnition.kindOf(s.boatId),holder.key,i):0;
+  // The puff as an engine catches, one entry for every boat with an engine. at:
+  // her outlets in the hull's measure (none here: her config names them). Outboards
+  // and drive legs blow out through the hub, so theirs breaks the surface astern.
+  // size: a dot as it leaves, m. aft and up: how fast it is blown out, m/s.
+  const START={
+    rib:{at:[{x:-5.35,y:.1,z:-.38},{x:-5.35,y:.1,z:.38}],size:.42,aft:1.4,up:.45},
+    gummi:{at:[{x:-2.3,y:.1,z:0}],size:.3,aft:1,up:.4},
+    speedboat:{at:[{x:-3.95,y:.1,z:0}],size:.48,aft:1.4,up:.45},
+    mahogni:{at:[{x:-4.27,y:.225,z:-.44},{x:-4.27,y:.225,z:.44}],size:.42,aft:2,up:.4},
+    jetski:{at:[{x:-1.86,y:.12,z:-.455},{x:-1.86,y:.12,z:.455}],size:.26,aft:1.2,up:.45},
+    minijet:{at:[{x:-1.62,y:.1,z:0}],size:.3,aft:1.2,up:.45},
+    yacht:{at:[{x:-6.2,y:.28,z:-1}],size:.55,aft:1.3,up:.45},
+    dinghy:{at:[{x:-4.7,y:.28,z:-.6}],size:.45,aft:1.2,up:.45},
+    ferry:{at:[{x:-2.22,y:4.56,z:-1.42}],size:.8,aft:1.2,up:1.8},
+    faaborg3:{size:1.2,aft:1.6,up:2.2}
+  };
+  // Thick and dark as she catches, thinner and paler as she settles. The dots
+  // already out drift off down the wind for a few seconds.
+  function start(scene,s,dt,env){
+    const look=START[scene.model.id],key=s.motor?.key||s.gear?.engine?.key;
+    if(!look||!key||key.off||!(dt>0))return;
+    const I=global.TackIgnition,kind=I.kindOf(scene.model.id),engines=s.motor?.engines?.length||s.motor?.diesels?.length||1,
+      outlets=look.at||scene.model.exhausts;
+    let f;
+    // Two engines may share a funnel, and one engine may have two pipes.
+    for(let i=0;i<Math.max(engines,outlets.length);i++){
+      const puff=I.smoke(kind,key,i%engines);if(puff<.03)continue;
+      f||=frame(scene,s,dt,env);
+      // Coughed out unevenly, so it rolls up in billows and not as one smooth ball.
+      const o=outlets[i%outlets.length],jolt=()=>(Math.random()-.5)*look.size;
+      f.stream('start'+i,120*puff,{x:o.x+jolt(),y:o.y+.5*jolt(),z:o.z+jolt()},{aft:look.aft*(.4+1.2*Math.random()),up:look.up*(.3+1.4*Math.random()),spread:2.6,carry:.6,
+        life:3.8,size:look.size*(.6+1.1*Math.random()),grow:look.size*3.6,alpha:.45+.35*puff,shade:mix(.45,.16,puff),gravity:0});
+    }
+  }
 
   // The sailing boats' small diesel: cooling water in beats out of the port side
   // just above the water, and a little grey smoke at the quarter.
@@ -103,8 +135,7 @@
     const f=frame(scene,s,dt,env),power=Math.abs(engine.shaft),stern=scene.model.hullSections[0][0],x=stern+1.8,half=scene.halfBeamAt(x);
     const beat=Math.pow(.5+.5*Math.sin(s.time*Math.PI*2*(1.7+2.6*power)),2),push=.35+.65*beat;
     f.stream('water',(130+200*power)*(.3+.7*beat),{x,y:.30,z:-half-.02},{port:(.9+1.1*power)*(.6+.4*push),up:.35+.45*power*push,aft:.15,spread:.14,life:.55,size:.06+.025*power,grow:.04,alpha:.92});
-    const puff=puffOf({boatId:'aux'},s.gear?.engine,0);
-    f.stream('smoke',(3+7*power)*(1+8*puff),{x:stern-.05,y:.28,z:-scene.halfBeamAt(stern)*.55},{aft:.9,up:.22+.25*puff,spread:.15,life:1.4,size:.13*(1+puff),grow:.9,alpha:.13+.10*power+.2*puff,shade:.62,gravity:0});
+    f.stream('smoke',3+7*power,{x:stern-.05,y:.28,z:-scene.halfBeamAt(stern)*.55},{aft:.9,up:.22,spread:.15,life:1.4,size:.13,grow:.9,alpha:.13+.10*power,shade:.62,gravity:0});
   }
   // Two big petrol engines that blow out through the transom: water that splutters
   // and boils at idle, and is thrown far astern under power.
@@ -123,8 +154,7 @@
       f.stream('mist'+i,30*power,pipe,{spray:true,aft:1.5+3*power,up:.5+power,spread:1.2,carry,life:1,size:.14,grow:.55,alpha:.18,shade:.95,gravity:1.5});
       // Foam and bubbles that stay on the water behind her.
       f.stream('foam'+i,14+40*power,{x:pipe.x-.25-.3*Math.random(),y:pipe.y-.06,z:pipe.z},{spray:true,aft:.7+2*power,spread:.7,carry:mix(1,.15,fast),life:1+.6*power,size:.07,grow:.12+.5*power,alpha:.55,gravity:2});
-      const puff=puffOf(s,s.motor,i);
-      f.stream('smoke'+i,(7+9*power)*cough*(1+6*puff),pipe,{aft:.9+1.6*power,up:.2+.3*puff,spread:.3,carry:mix(1,.3,fast),life:1.7,size:.16*(1+puff),grow:1+power,alpha:.17+.22*puff,shade:.74,gravity:0});
+      f.stream('smoke'+i,(7+9*power)*cough,pipe,{aft:.9+1.6*power,up:.2,spread:.3,carry:mix(1,.3,fast),life:1.7,size:.16,grow:1+power,alpha:.17,shade:.74,gravity:0});
     }
   }
   // The water jet's two pipes under the corner boxes, and the thin stream from
@@ -135,8 +165,7 @@
     const f=frame(scene,s,dt,env),power=clamp((rpm-1600)/6000,0,1),fast=clamp(Math.hypot(s.vx,s.vy)/14,0,1),splutter=.6+.4*Math.sin(s.time*21)*Math.sin(s.time*8.3);
     for(const [i,pipe] of pipes.entries()){
       f.stream('splash'+i,(55+70*power)*splutter,pipe,{strong:true,spray:true,aft:.8+2.6*power,up:.15+.5*power,spread:.35+.8*power,carry:mix(1,.6,fast),life:.5,size:.045+.015*power,grow:.08*power,alpha:.85});
-      const puff=puffOf(s,s.motor,0);
-      f.stream('steam'+i,(10+8*power)*(1+5*puff),pipe,{strong:true,aft:.6+1.4*power,up:.3+.2*puff,spread:.25,carry:mix(1,.35,fast),life:1.1,size:.09,grow:.6+.5*power,alpha:.24+.16*puff,shade:.86,gravity:0});
+      f.stream('steam'+i,10+8*power,pipe,{strong:true,aft:.6+1.4*power,up:.3,spread:.25,carry:mix(1,.35,fast),life:1.1,size:.09,grow:.6+.5*power,alpha:.24,shade:.86,gravity:0});
     }
     f.stream('tell',80+70*power,tell,{strong:true,thread:true,port:1.3+.9*power,up:.75+.3*power,aft:.3+1.2*fast,spread:.07,life:.22,size:.032,grow:.02,alpha:.9});
   }
@@ -177,9 +206,8 @@
       const power=clamp((rpm-900)/3500,0,1);
       f.stream('tell'+i,45+55*power,{x:at.x,y:at.y,z:at.z},{thread:true,port:e.side?-e.side*.55:-.5,aft:.8+.8*power,up:-.3,spread:.2,life:.55,size:.022,grow:.03,alpha:.65});
       const idle=1-clamp((rpm-1100)/1200,0,1);
-      const puff=puffOf(s,s.motor,i);
-      if(idle>0&&!(scene.model.id==='gummi'&&!puff&&Math.hypot(s.vx,s.vy)<1.5))f.stream('smoke'+i,15*idle*(1+7*puff),{x:at.x-leg-.45,y:-.1,z:e.steer.parent.position.z},{aft:.6,up:.05+.25*puff,spread:.3,life:1.6,size:.09*(1+puff),grow:.45,alpha:.2+.25*puff,shade:.58,gravity:0});
+      if(idle>0&&!(scene.model.id==='gummi'&&Math.hypot(s.vx,s.vy)<1.5))f.stream('smoke'+i,15*idle,{x:at.x-leg-.45,y:-.1,z:e.steer.parent.position.z},{aft:.6,up:.05,spread:.3,life:1.6,size:.09,grow:.45,alpha:.2,shade:.58,gravity:0});
     }
   }
-  global.TackExhaust={cloud:cloudOf,tick,sail,inboard,jetski,outboard};
+  global.TackExhaust={cloud:cloudOf,tick,start,START,sail,inboard,jetski,outboard};
 })(globalThis);
