@@ -192,7 +192,7 @@ test('the wave trial starts offshore with an active cockpit and movable crew', a
  const errors = [];
  page.on('pageerror', error => errors.push(error.message));
  await page.goto(url.href);
- await expect(page.locator('#introBoat')).toHaveValue('yacht');
+ await page.waitForFunction(() => window.SAILING_GAME?.state.boatId === 'yacht');
  await page.click('#startButton');
  await page.waitForFunction(() => SAILING_GAME.state.time > .6);
  const before = await page.evaluate(() => {
