@@ -60,8 +60,10 @@ function kick(m,from,to,rpm,idle,share){
 function age(m,dt){if(m.kick&&(m.kick.age+=dt)>1.2)delete m.kick;}
 function jolt(m,c,out,dt){
  const k=m.kick,t=k?k.age+dt/2:JOLT;if(t>=JOLT)return;
- const size=KICKS[c.id]||KICKS.other,shape=k.way*PI/(2*JOLT)*Math.sin(PI*t/JOLT);
- out.forward+=c.mass*size.dv*shape;out.pitch+=c.pitchInertia*size.dw*shape;
+ // The lurch goes forward and back again: a gear taking hold gives the hull no
+ // way of its own, so it peaks at dv and leaves the speed where the shaft has it.
+ const size=KICKS[c.id]||KICKS.other,shape=k.way*PI/(2*JOLT)*Math.sin(PI*t/JOLT),lurch=k.way*PI/JOLT*Math.sin(2*PI*t/JOLT);
+ out.forward+=c.mass*size.dv*lurch;out.pitch+=c.pitchInertia*size.dw*shape;
 }
 // Levers, gears and trim follow the hand at the wheel.
 function prepare(s,c,control,dt){

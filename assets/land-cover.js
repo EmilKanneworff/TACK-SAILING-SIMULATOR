@@ -1,14 +1,14 @@
 /* What grows where: the mapped woods, fields and hedges, and grids to look them up in. */
 (function(install){const g=globalThis;if(typeof module==='object'&&module.exports)module.exports=install;else install(g);})(function(g){
 'use strict';
-const BOX={x0:-2300,x1:2620,y0:-2560,y1:980},CELL=4,COLUMNS=(BOX.x1-BOX.x0)/CELL,ROWS=(BOX.y1-BOX.y0)/CELL;
+const BOX=g.TackRegion?.data?.coverBox||{x0:-2300,x1:2620,y0:-2560,y1:980},CELL=g.TackRegion?.data?.coverCell||4,COLUMNS=(BOX.x1-BOX.x0)/CELL,ROWS=(BOX.y1-BOX.y0)/CELL;
 const unpack=steps=>{const line=[];for(let i=0,x=0,y=0;i<steps.length;i+=2)line.push([x+=steps[i],y+=steps[i+1]]);return line;};
 let shapes;
 // The woods and fields grow with Lyø and Avernakø. Long edges are cut up first.
-function grown(points,closed){
+function grown(points,closed){ // closed null: separate places, not a line
   const move=g.ArchipelagoData.grown,out=[];
   points.forEach(([x,y],i)=>{
-    const next=points[i+1]||(closed?points[0]:null),n=next?Math.max(1,Math.ceil(Math.hypot(next[0]-x,next[1]-y)/25)):1;
+    const next=closed===null?null:points[i+1]||(closed?points[0]:null),n=next?Math.max(1,Math.ceil(Math.hypot(next[0]-x,next[1]-y)/25)):1;
     for(let k=0;k<n;k++){const u=k?x+(next[0]-x)*k/n:x,v=k?y+(next[1]-y)*k/n:y,p=move(u,v);out.push([p.x,p.y]);}
   });
   return out.every((p,i)=>points[i]&&p[0]===points[i][0]&&p[1]===points[i][1])?points:out;
@@ -17,9 +17,11 @@ function grown(points,closed){
 function areas(){
   if(shapes)return shapes;
   shapes={};
-  for(const [kind,list] of Object.entries(g.TackLandCoverData))if(kind!=='hedges')
+  for(const [kind,list] of Object.entries(g.TackLandCoverData))if(!['hedges','groves','singles'].includes(kind))
     shapes[kind]=list.map((rings,i)=>({rings:rings.map(r=>grown(unpack(r),true)),seed:Math.abs(Math.sin((rings[0][0]*.37+rings[0][1]*1.31+i)*12.9898)*43758.5453)%1}));
   shapes.hedges=g.TackLandCoverData.hedges.map(l=>grown(unpack(l),false));
+  // Trees mapped one by one, and small groups of them, each a place.
+  for(const kind of ['groves','singles'])shapes[kind]=grown(unpack(g.TackLandCoverData[kind]||[]),null);
   return shapes;
 }
 // Fills the cells whose centre lies inside a shape. Holes are left open.
