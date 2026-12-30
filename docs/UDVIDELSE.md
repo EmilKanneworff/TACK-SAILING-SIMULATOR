@@ -23,8 +23,9 @@ hvis det er småt og sikkert. Større ombygning kræver ejerens ja.
 
 `sailable(c)` (kind `dinghy`/`keelboat`) giver Styring og Sejl af sig selv; en motorbåd skal i `TUNABLE` for Kraft.
 En motorbåd får gear-ryk, røg, start- og gearlyd automatisk: tjek kun hendes tal.
-Grenen `update/kolvand-faelles` (ikke på main 30. dec.) fjerner håndsatte hækbølgeprofiler. Når den er inde:
-vand styres af felter som `wakeBallast`, `sternTrim` og `surfSide`, ikke af profiler i `hull-water.js`. Ret så her.
+Kølvandet regnes ud af bådens mål (`SailingBoatCards.water` i `simulation/boat-cards.js`, #248): vandlinje, bredde, `draft`, vægt og skrogform.
+Ingen båd har håndsatte kølvandstal; `tests/water-by-numbers.test.js` fejler, hvis et kort får `wake` eller mangler `draft`.
+Vil en båd noget særligt med vandet, bruges felter som `wakeBallast`, `sternTrim` og `surfSide` (surfbølge, på `update/kolvand-faelles`).
 
 ## Sådan tilføjer du en båd
 
@@ -40,7 +41,7 @@ Læs forælderens PR (`gh pr view N --json files`) og gå listen igennem.
 
 **Skal altid med**
 6. `assets/simulation/boats.js`: `make(...)` (ca. :466), `require` øverst (:119) og listen efter :500.
-7. `assets/simulation/boat-cards.js:27` (`CARDS`): udstyr, anker, fendere, `near`, `hull`, `rig`, `wake`, `upright`.
+7. `assets/simulation/boat-cards.js:27` (`CARDS`): `draft` (påkrævet), udstyr, anker, fendere, `near`, `hull`, `rig`, `upright`, evt. `startSheet`. Aldrig `wake`.
    Brug kortet frem for egne linjer i lyd-, vand- og ror-filerne: 12 Metre og Hobie 16 klarede sig med 2 og 1 navneregler.
 8. `assets/simulation/boat-modules.js:7` (hvis der er en ny simulationsfil).
 9. `index.html`: script-tags (simulation før `boats.js` :966, model og helm ved :1632 og :1643) og knap i `#boatPicker` (:828).
