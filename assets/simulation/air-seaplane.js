@@ -95,7 +95,8 @@ function create(world,{x=0,y=0,z,theta=0,card=CARD}={}){
 function step(s,input,world,dt,env={}){
  if(s.crashed){settleWreck(s,world,dt);return s;}
  const sub=4,h=dt/sub;
- for(let i=0;i<sub;i++)substep(s,input||{},world,h,env);
+ for(let i=0;i<sub&&!s.crashed;i++)substep(s,input||{},world,h,env);
+ if(s.crashed){s.airspeed=0;s.stall=false;}
  s.time+=dt;
  return s;
 }
