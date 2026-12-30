@@ -16,7 +16,7 @@
  const mix=(a,b,t)=>a+(b-a)*t;
 
  function coastRays(direction){
-  const rad=direction*Math.PI/180,dx=Math.sin(rad),dy=Math.cos(rad),buckets=new Map(),bucketSize=70;
+  const rad=direction*Math.PI/180,dx=Math.sin(rad),dy=Math.cos(rad),buckets=new Map(),bucketSize=8;
   for(const island of g.SailingWorld?.ISLANDS||[]){
    const points=(island.sea||island.points).map(p=>[p.x*dx+p.y*dy,p.x*dy-p.y*dx]);
    for(let k=0,j=points.length-1;k<points.length;j=k++){

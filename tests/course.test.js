@@ -83,8 +83,8 @@ test('an open shared preview resizes when the largest entrant changes boat',asyn
     fleet.id='host';
     fleet.roster([{id:'host',boat:'laser',host:true},{id:'guest',boat:'yacht'}],'lobby');
   });
-  await page.click('#introSetup summary');
-  await page.click('#introCourseSetup');
+  // Banevalg sits in the menu; before the start there is no button for it.
+  await page.evaluate(()=>document.getElementById('raceSetup').click());
   const selector=page.locator('#raceBoat');
   await expect(selector).toBeDisabled();
   await expect(selector).toHaveValue('yacht');

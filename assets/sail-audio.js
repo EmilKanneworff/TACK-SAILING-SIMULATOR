@@ -27,6 +27,8 @@ const RIGS={
  // nothing to tap, no winch; the big cloth flaps low and the sheets creak.
  longship:{rig:.25,halyard:0,pitch:.78,flap:1.1,strain:.8,pawl:0}
 };
+// A boat's card (simulation/boat-cards.js) may bring her own, under 'rig'.
+Object.assign(RIGS,global.SailingBoatCards?.table('rig'));
 // Motor boats have no stays to whistle in, and their wind is a deep buffeting.
 const MOTOR=['rib','gummi','jetski','mahogni','speedboat','minijet'];
 const FLAPS=['dug-1','dug-2','dug-3','dug-4','dug-5'],CRACKS=['smaeld-1','smaeld-2'];

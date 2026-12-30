@@ -18,7 +18,7 @@ async function open(page) {
   page.on('pageerror', e => errors.push(e.message));
   await page.goto('http://127.0.0.1:' + PORT);
   await page.waitForFunction(() => window.SAILING_GAME, null, { timeout: 60000 });
-  await page.evaluate(() => { const pick = document.getElementById('introBoat'); pick.value = 'windsurfer'; pick.onchange(); });
+  await page.evaluate(() => { document.querySelector('#boatPicker [data-boat="windsurfer"]').click(); });
   return errors;
 }
 async function aboard(page) {
@@ -46,10 +46,10 @@ test('the start page lets her take a sail and a foil, and the game remembers the
   await expect.poll(async () => { const r = await rig(page); return [r.sail, r.foil]; }, wait).toEqual([5, true]);
   await page.reload();
   await page.waitForFunction(() => window.SAILING_GAME, null, { timeout: 60000 });
-  await page.evaluate(() => { const pick = document.getElementById('introBoat'); pick.value = 'windsurfer'; pick.onchange(); });
+  await page.evaluate(() => { document.querySelector('#boatPicker [data-boat="windsurfer"]').click(); });
   await expect(page.locator('#introSail')).toHaveValue('5'); await expect(page.locator('#introFoil')).toHaveValue('foil');
   // No other craft shows the row.
-  await page.evaluate(() => { const pick = document.getElementById('introBoat'); pick.value = 'laser'; pick.onchange(); });
+  await page.evaluate(() => { document.querySelector('#boatPicker [data-boat="laser"]').click(); });
   await expect(row).toBeHidden();
   expect(errors).toEqual([]);
 });

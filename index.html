@@ -418,17 +418,11 @@ body:not(.craft-mode) .craft-help,.craft-mode #help .modal>:not(.close,.craft-he
 .boat-picker .boat-options{grid-template-columns:repeat(4,minmax(0,1fr))}
 @media(max-width:1000px){.boat-picker .boat-options{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media(max-width:850px){.boat-picker .boat-options{grid-template-columns:repeat(2,minmax(0,1fr))}}
-.intro-setup{margin-top:16px}
-.intro-setup summary{min-height:44px;font-size:.9rem;font-weight:550;color:#274b52}
-.intro-setup .intro-boat{margin:10px 0 14px}
-.intro-setup-actions{display:flex;flex-wrap:wrap;gap:8px}
-.intro-setup-actions button{background:#204b52;min-height:44px;padding:8px 12px}
 .intro-layer #loadingText{margin:10px 0 0}
 @media(max-height:640px){
  .intro-layer .intro{padding-block:16px}
  .intro-wordmark{margin-bottom:16px;gap:.42rem;padding-block:16px}
  .intro-layer .intro-actions .primary{min-height:48px;padding-block:10px}
- .intro-setup{margin-top:12px}
 }
 .race-preview #beginRace{min-height:44px}
 .tools #raceButton span{white-space:normal;line-height:1.15;text-align:left}
@@ -664,17 +658,6 @@ body:not(.craft-mode) .craft-help,.craft-mode #help .modal>:not(.close,.craft-he
       <button id="introCourse" class="primary" type="button" aria-disabled="true">Kapsejlads</button>
       <button id="introLobby" class="primary" type="button" aria-disabled="true">Sejl sammen</button>
     </div>
-    <details id="introSetup" class="intro-setup">
-      <summary>Opsætning</summary>
-      <div class="intro-boat">
-        <label for="introBoat">Båd</label>
-        <select id="introBoat"><option value="laser">Laserjolle</option><option value="optimist">Optimistjolle</option><option value="folkboat">Folkebåd</option><option value="dinghy">Racer 32</option><option value="yacht">Turbåd 43</option><option value="ac75">Foilmonohull</option><option value="ac72">Foilkatamaran</option><option value="ferry">Færgen Lillebjørn</option><option value="rib">RIB 600</option><option value="jetski">Jetski 320</option><option value="gummi">Gummibåd 380</option><option value="minijet">Minijet 22</option><option value="speedboat">Daycruiser 21</option><option value="mahogni">Mahogni V12</option><option value="windsurfer">Windsurfer</option><option value="skiff">Skiff 49</option><option value="29er">29er</option><option value="longship">Langskibet</option><option value="faaborg3">Faaborg III</option></select>
-      </div>
-      <div class="intro-setup-actions">
-        <button id="introWeatherEdit" type="button">Vejr</button>
-        <button id="introCourseSetup" type="button">Banevalg</button>
-      </div>
-    </details>
     <p class="loading" id="loadingText" role="status" hidden>Indlæser spillet …</p>
   </div>
 </section>
@@ -968,6 +951,7 @@ body:not(.craft-mode) .craft-help,.craft-mode #help .modal>:not(.close,.craft-he
 <noscript>Spillet kræver JavaScript. Åbn index.html i en browser med JavaScript og WebGL.</noscript>
 <script src="assets/crash-log.js"></script>
 <script src="assets/three-r160.min.js"></script>
+<script src="assets/simulation/boat-cards.js"></script>
 <script src="assets/simulation/powerboat-lines.js"></script>
 <script src="assets/simulation/minijet.js"></script>
 <script src="assets/simulation/optimist.js"></script>
@@ -2879,11 +2863,13 @@ class SailingScene {
     const contour=island.points.map(p=>new T.Vector2(p.x,p.y));
     const faces=T.ShapeUtils.triangulateShape(contour,[]);
     const positions=[],colors=[],indices=[],vertices=new Map(),tiles=new Map(),point=new T.Vector3();
-    const wetSand=new T.Color(0x6b6554),field=new T.Color();
+    const wetSand=new T.Color(0x6b6554),field=new T.Color(),color=new T.Color();
     const heightAt=(x,y)=>Math.max(0,W.shownHeight(x,y,W.islandSample(island,x,y).height));
     const vertex=(p,height)=>{
-      const {x,y}=p,key=x+':'+y;
-      const known=vertices.get(key);
+      const {x,y}=p;
+      // Two numbers as keys: joining them into a text took longer than the height.
+      let row=vertices.get(x);if(!row)vertices.set(x,row=new Map());
+      const known=row.get(y);
       if(known!==undefined)return known;
       let h=height??heightAt(x,y);
       // The finer ground of a 1:1 harbour covers the ordinary terrain.
@@ -2893,13 +2879,13 @@ class SailingScene {
       // The last channel says how much of the ground is grown over. There the
       // painted map of fields and meadows takes the place of this colour.
       const grown=clamp((h-.22)/(.35+.75*shade),0,1);
-      const color=wetSand.clone().lerp(sand,clamp(h/.75,0,1));
+      color.copy(wetSand).lerp(sand,clamp(h/.75,0,1));
       // Beyond the painted map the corner itself carries the field or wood.
       const outer=global.TackOuterView?.outside(x,y);
       color.lerp(outer?field.set(global.TackOuterView.colourAt(x,y)):grass,grown);
       const index=positions.length/3;
       positions.push(x,h,-y);colors.push(color.r,color.g,color.b,outer?0:grown);
-      vertices.set(key,index);
+      row.set(y,index);
       return index;
     };
     const face=(a,b,c)=>{
@@ -7637,7 +7623,7 @@ function syncSettings(){
   $('foilHelp').hidden=!foiler;
   syncWeatherFields();
   updateWeatherWind();
-  $('introBoat').value=env.boatId;$('brandBoat').textContent=B.get(env.boatId).name.toUpperCase();
+  $('brandBoat').textContent=B.get(env.boatId).name.toUpperCase();
   $('foilBoatLabel').textContent=cat?'AC72 · KATAMARAN':'AC75 · MONOHULL';$('trimTitle').textContent=cat?'Vinge':'Skøde';$('boomLabel').textContent=cat?'Faktisk vinge':'Faktisk bom';
   $('flightHeightLabel').textContent=cat?'LAVESTE SKROG OVER VAND':'SKROGBUND OVER VAND';$('flightHeight').parentElement.title=cat?'Laveste af de to skrogbunde midtskibs over hver lokal bølgeflade. Negative værdier er neddykket.':'Skrogbunden midtskibs over den lokale bølgeflade. Negative værdier er neddykket.';
   $('rudderTrimLabel').textContent=cat?'Pitch BB/SB':'Pitchtrim';
@@ -7765,7 +7751,7 @@ function bind(){
   $('telemetryClose').onclick=()=>toggleTelemetry(false);$('viewButton').onclick=()=>{closePanel('settings');toggleView();};$('boatMenuButton').onclick=()=>openPanel('boatPicker');
   $('raceButton').onclick=()=>start(mode==='free'?'course':'free');
   for(const boat of B.ALL)$('raceBoat').add(new Option(boat.name,boat.id));
-  for(const id of ['raceSetup','introCourseSetup'])$(id).onclick=e=>{
+  $('raceSetup').onclick=e=>{
     $('raceBoat').value=env.boatId;
     openPanel('racePreview',e.currentTarget);
   };
@@ -7836,8 +7822,6 @@ function bind(){
   $('touchBoatMenu').onclick=e=>openPanel('boatPicker',e.currentTarget);
   $('touchRaceMenu').onclick=()=>$('raceButton').click();
   $('settingsButton').onclick=e=>openSettings('weather',e.currentTarget);$('settingsHelp').onclick=()=>openPanel('help');$('detailsButton').onclick=()=>openPanel('details');
-  $('introWeatherEdit').onclick=e=>openSettings('weather',e.currentTarget);
-  $('introBoat').onchange=()=>chooseBoat($('introBoat').value);
   for(const id of ['introDifficulty','difficulty'])$(id).onchange=()=>setDifficulty($(id).value);
   $('foilBoatButton').onclick=()=>openPanel('boatPicker');
   document.querySelectorAll('[data-boat]').forEach(b=>b.onclick=()=>chooseBoat(b.dataset.boat));
@@ -8019,7 +8003,7 @@ function bind(){
     e.preventDefault();if(e.repeat)return;
     if(e.code==='Escape')return;
     if(/^(Digit|Numpad)[123]$/.test(e.code)){setPose(+e.code.slice(-1));return;}
-    if(e.code==='KeyV'){openSettings('weather',started?$('settingsButton'):$('introWeatherEdit'));return;}if(e.code==='KeyB'){openPanel('boatPicker');return;}if(!started)return;
+    if(e.code==='KeyV'){openSettings('weather',started?$('settingsButton'):$('startButton'));return;}if(e.code==='KeyB'){openPanel('boatPicker');return;}if(!started)return;
     audio.start();
     if(e.code==='Space'){if(!globalThis.FriVindLobby?.fleet?.inWorld)setPause(!paused);return;}if(e.code==='KeyC'){switchCamera();return;}
     if(e.code==='Digit0'||e.code==='Numpad0'){centreHelm();return;}
@@ -8446,6 +8430,7 @@ function frame(now){
     globalThis.FriVindLobby?.render(renderDt);
     launch.draw(world,render);
     if(debug||showShapes||shapesOn)TackContactView.update(world,[render,...(fleet?.mapBoats()||[])],shapesOn=debug||showShapes);
+    if(loading)globalThis.TackLoader.before(world);
     world.timedDraw(()=>world.update(render,weather,course,renderDt,{cameraMode:launch.on?0:cameraMode,lookBack:!launch.on&&lookBack,quality:effectiveQuality,helpers:env.helpers,windArrows:personal.windArrows,crestSpray:personal.crestSpray,motionBlur:personal.motionBlur,rudderDebug:debug,look,paused:!active}),auto);
     if(auto)autoLevel.drawMs+=performance.now()-renderStart;
     if(loading)globalThis.TackLoader.drawn(world);
