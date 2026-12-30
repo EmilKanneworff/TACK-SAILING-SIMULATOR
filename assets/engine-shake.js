@@ -20,6 +20,9 @@ const LOOK={
 // The owner asked for 15 % less than first shown (28 Dec).
 const SHAKE=.85;
 const now={x:0,y:0,z:0,roll:0,pitch:0};
+// The clunk seen in the hull: a short nod along her length, rad at its most.
+// Every boat with a gearbox has a line here.
+const NOD={rib:.007,gummi:.008,mahogni:.010,speedboat:.008,ferry:.0025,faaborg3:.0025,yacht:.006,dinghy:.008};
 // The tremble at these revs. It is strongest at idle and a third as much under way.
 function buzz(look,time,rpm,i=0,key,kind){
  const level=rpm>200?1-.65*smooth(look.idle*1.3,look.fast,rpm):0,f=clamp(rpm/60*look.order,4,23)*TAU,p=time*f*(i?1.031:1)+i*2.1;
@@ -56,17 +59,27 @@ function hull(id,scene,s,rpm){
  if(!own)scene.hull.rotation.x+=b.roll+look.kick*swing(s.motor?.kick);
  return b;
 }
+// Drawn on top of the jolt the physics gives her. Ahead her bow lifts first.
+// The skipper's own eyes hang on the hull, so their view is left alone.
+function nod(scene,s){
+ const size=NOD[s.boatId],w=size?swing(s.motor?.kick??s.gear?.engine?.kick):0;
+ if(w&&scene.cameraMode!==global.SailingSettings?.FIRST_PERSON_CAMERA)scene.hull.rotation.z+=size*w;
+}
+// A lever thrown into gear: it jumps a notch as the box takes hold.
+const notch=(order,gear)=>.8*order+.2*Math.sign(gear);
 // A sailing boat's small diesel, felt through her hull as it starts and stops.
-function aux(scene,key){
- const node=scene.hull,home=node.userData.restY??=node.position.y,j=key?global.TackIgnition.jerk('aux',key,0):0;
+function aux(scene,s){
+ nod(scene,s);
+ const key=s.gear?.engine?.key,node=scene.hull,home=node.userData.restY??=node.position.y,j=key?global.TackIgnition.jerk('aux',key,0):0;
  node.position.y=home+.006*j;if(j)node.rotation.x+=.007*j;
 }
 // With the engines on the transom the hull only answers while the key is at work.
 function rock(scene,s){
+ nod(scene,s);
  const kind=global.TackIgnition.kindOf(s.boatId);
  if(!global.SailingBoats.get(s.boatId).keyRocks)return;
  const node=scene.hull,home=node.userData.restY??=node.position.y,j=s.motor?.key?global.TackIgnition.jerk(kind,s.motor.key,0):0;
  node.position.y=home+.005*j;if(j&&scene.cameraMode!==global.SailingSettings?.FIRST_PERSON_CAMERA)node.rotation.x+=.006*j;
 }
-global.TackShake={LOOK,buzz,swing,outboard,hull,aux,rock};
+global.TackShake={LOOK,NOD,buzz,swing,outboard,hull,nod,notch,aux,rock};
 })(globalThis);
