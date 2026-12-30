@@ -29,7 +29,7 @@
   // (Rabaud and Moisy, Phys. Rev. Lett. 110, 2013).
   const wakeSlope=(V,L)=>Math.min(Math.tan(Math.asin(1/3)),Math.sqrt(9.81*L)/(2*Math.sqrt(2*Math.PI)*Math.max(.1,Math.abs(V))));
   class FastWater{
-    constructor(scene){this.scene=scene;this.look=scene.model.sailboard?BOARD:scene.model.jet?JET:scene.model.shafts?SHAFTS:scene.model.id==='gummi'?TENDER:PROPELLERS;this.path=[];this.struck=[[],[]];this.due=[0,0];this.shed=0;this.turn=0;this.near=0;this.wetness=1;}
+    constructor(scene){this.scene=scene;this.look=scene.model.sailboard?BOARD:scene.model.jet?JET:scene.model.shafts?SHAFTS:global.SailingBoatCards.form(scene.model).tender?TENDER:PROPELLERS;this.path=[];this.struck=[[],[]];this.due=[0,0];this.shed=0;this.turn=0;this.near=0;this.wetness=1;}
     // How hard she is turning, in g: over nought to starboard. The water she
     // leans on is thrown the other way.
     pull(s){return clamp(-(s.omega||0)*Math.hypot(s.vx,s.vy)/9.81,-1,1);}
@@ -116,7 +116,7 @@
       if(!scene.foamPoints?.visible)return;
       const low=scene.quality==='low',own=!scene.isRemoteActor;
       if(own&&V>3.2){const sides=this.edges(scene,s,env,V,low?6:12);this.last=sides;
-        if(scene.model.id!=='gummi')sides.forEach((threads,i)=>scene.spraySheet.weave('craft'+i,s.time,threads,{interval:.036,life:.62}));}
+        if(this.look!==TENDER)sides.forEach((threads,i)=>scene.spraySheet.weave('craft'+i,s.time,threads,{interval:.036,life:.62}));}
       this.shed+=dt;const step=low?.08:.04;if(this.shed<step)return;
       const elapsed=Math.min(.12,this.shed),wet=clamp((s.motor?.wetArea??2)/(this.look.full??2.2),0,1),fast=smooth(5,17,V)*wet;this.shed=0;
       const wind=s.wind||{vx:0,vy:0},stern=scene.model.hullSections[0][0],half=scene.halfBeamAt(stern),many=scene.isRemoteActor?.4:1;

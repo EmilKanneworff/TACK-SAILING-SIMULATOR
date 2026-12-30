@@ -10,6 +10,7 @@ const sim = require('../assets/simulation/node').createSimulation();
 const clamp = (x, a, b) => Math.max(a, Math.min(b, x)), mix = (a, b, t) => a + (b - a) * t;
 const smooth = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
 const scope = { TackCraftKit: { clamp, mix, smooth } };
+require('../assets/simulation/boat-cards')(scope);
 vm.runInNewContext(fs.readFileSync(path.join(__dirname, '../assets/fast-water.js'), 'utf8'), scope);
 
 const tail = (id, { trim = 0, rpm = 4800, under = 1, V = 20 } = {}) => new scope.TackFastWater({ model: sim.profiles.get(id) })

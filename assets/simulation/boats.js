@@ -130,6 +130,8 @@
   laser:make('laser','Laserjolle','4,23 meter. Let skrog, stort sejl og aktiv balance.',{
    // The single-handers that sail as she does say so: see family in physics.js.
    family:'laser',
+   // A flat run aft that the water leaves along the middle: see hull-water.js.
+   flatRun:true,
    length:4.23,referenceWaterline:3.81,beam:1.37,hullDepth:.34,deckY:.245,planing:true,planingAreaFraction:.12,planingLiftSlope:1.2,planingMaxWeightFraction:.70,
    planingStrips:[[-.60,.28],[0,.44],[.60,.28]],
    pressureTwist:38*D,pressureFlattening:.4,pressureTwistFrom:49,pressureTwistFull:169,crewHikingInset:.08,crewHikingLean:1.27,crewForeAftRange:.70,crewRoll:26*D,planingTrim:[2.6,4.2],crewCrossRate:2.05,boomSwingRate:4.4,

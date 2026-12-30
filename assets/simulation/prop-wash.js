@@ -24,7 +24,7 @@ const speedOf=(K,b,V)=>(Math.sqrt(V*V+4*K/(b*b))-V)/2;
 // `air` is the share of it that is torn white from the start.
 function streams(s,m){
   const motor=s.motor||{},p=m.propulsion,out=[];
-  if(m.id==='ferry'||m.carFerry){
+  if(m.kind==='motor'&&!m.vee){
     const T=motor.thrust||0,ahead=motor.shaft>0,bend=ahead?.75*(s.rudder||0):0;
     // A pod throws its race the way it points, against its own thrust.
     if(m.azimuth)(motor.pods||[]).forEach((pod,i)=>{const at=p.pods[i];if(at&&pod.thrust>60&&(motor.revs||0)>.03)
