@@ -4,9 +4,10 @@
    engines, propellers, wheel, levers and helmsman follow the simulation. */
 (function(global){
   'use strict';
-  const {soft,loft,extrude,pipe,frames,Ride,upright,body,clamp,mix,smooth}=global.TackCraftKit;
-  const BOTTOM='#d3d8d6',SIDE='#30373a',TUBE='#2b3033',PATCH='#3b4245',STRAKE='#666e71',FLOOR='#747e80',GREY='#667175',PALE='#8c9799',BLACK='#171b1d',CUSHION='#1f2427',STEEL='#c9d1d3',ORANGE='#e8642c',WHITE='#eef0ec';
+  const {soft,pad,cap,loft,extrude,pipe,bend,frames,Ride,upright,body,clamp,mix,smooth}=global.TackCraftKit;
+  const BOTTOM='#d3d8d6',SIDE='#30373a',TUBE='#2b3033',PATCH='#3b4245',STRAKE='#666e71',FLOOR='#747e80',GREY='#667175',PALE='#8c9799',BLACK='#171b1d',CUSHION='#1f2427',PIPING='#77838a',STEEL='#c9d1d3',ORANGE='#e8642c',WHITE='#eef0ec';
   const FLOOR_Y=.14,WELL=-3.70,FORE=2.80,ENGINE={x:-4.42,y:.40,z:.38},HELM={x:-1.10,wheel:[-.70,1.16,0],lever:[-.60,1.06,.36]};
+  const SEAMS=[1.55,3.25,4.95,6.65];
   const lines=()=>global.PowerboatLines.LINES.rib,range=(a,b,n)=>Array.from({length:n+1},(_,i)=>mix(a,b,i/n));
 
   // The outline of the tubes from the port cone round the bow to the starboard
@@ -31,24 +32,32 @@
     list.forEach((f,i)=>{f.r=path[i][3];if(i)run+=f.p.distanceTo(list[i-1].p);f.run=run;f.lift.set(0,0,0).crossVectors(f.t,f.side).multiplyScalar(-1);if(f.lift.y<0)f.lift.negate();});
     return list;
   }
+  // The skin needs rings close together only where the tube turns or has a seam.
+  function thin(list,seams,total){
+    const out=[list[0]];
+    for(let i=1;i<list.length-1;i++){const f=list[i],last=out.at(-1);
+      if(f.run-last.run>.17||f.t.angleTo(last.t)>.045||Math.abs(f.r-last.r)>.006||seams.some(q=>Math.abs(f.run-q)<.09||Math.abs(total-f.run-q)<.09))out.push(f);}
+    out.push(list.at(-1));return out;
+  }
   // A point on the skin of the tube. Angle 0 is outboard, a quarter turn is up.
   const onTube=(f,angle,out=0)=>f.p.clone().addScaledVector(f.side,Math.cos(angle)*(f.r+out)).addScaledVector(f.lift,Math.sin(angle)*(f.r+out));
   function tubes(scene,list){
-    const T=scene.T,n=26,position=[],color=[],index=[],base=new T.Color(TUBE),seam=new T.Color('#191d1f'),worn=new T.Color('#363c3f');
-    const seams=[1.55,3.25,4.95,6.65];const total=list.at(-1).run;
-    for(const f of list){
-      const near=Math.min(...seams.flatMap(q=>[Math.abs(f.run-q),Math.abs(total-f.run-q)]));
+    const T=scene.T,n=28,position=[],color=[],index=[],base=new T.Color(TUBE),seam=new T.Color('#191d1f'),worn=new T.Color('#363c3f');
+    const total=list.at(-1).run,rings=thin(list,SEAMS,total);
+    for(const f of rings){
+      const near=Math.min(...SEAMS.flatMap(q=>[Math.abs(f.run-q),Math.abs(total-f.run-q)]));
       for(let j=0;j<=n;j++){const a=j/n*Math.PI*2,p=onTube(f,a);position.push(p.x,p.y,p.z);
         // Dust and sun pale the top a little.
         const c=base.clone().lerp(worn,Math.max(0,Math.sin(a))*.75);if(near<.05)c.lerp(seam,.75);color.push(c.r,c.g,c.b);}
     }
-    for(let i=0;i<list.length-1;i++)for(let j=0;j<n;j++){const a=i*(n+1)+j,b=a+n+1;index.push(a,b,a+1,a+1,b,b+1);}
+    for(let i=0;i<rings.length-1;i++)for(let j=0;j<n;j++){const a=i*(n+1)+j,b=a+n+1;index.push(a,b,a+1,a+1,b,b+1);}
     const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(position,3));g.setAttribute('color',new T.Float32BufferAttribute(color,3));g.setIndex(index);g.computeVertexNormals();
     const mesh=scene.mesh(g,new T.MeshStandardMaterial({vertexColors:true,roughness:.52,envMapIntensity:.55,side:T.DoubleSide}),scene.hull);mesh.castShadow=mesh.receiveShadow=true;mesh.name='rib-tubes';return mesh;
   }
   // A strip that lies on the tube between two runs and two angles.
   function patch(kit,list,from,to,a0,a1,out,color,steps=6){
-    const T=kit.T,position=[],index=[],ends=list.filter(f=>f.run>=from&&f.run<=to);if(ends.length<2)return;
+    const T=kit.T,position=[],index=[],all=list.filter(f=>f.run>=from&&f.run<=to);if(all.length<2)return;
+    const ends=all.filter((f,i)=>{if(!i||i===all.length-1)return true;return Math.floor(f.run/.16)!==Math.floor(all[i-1].run/.16);});
     const ring=[[a0,-.004],...range(a0,a1,steps).map((a,i,q)=>[a,out*(i===0||i===q.length-1?.65:1)]),[a1,-.004]],w=ring.length;
     ends.forEach(f=>ring.forEach(([a,o])=>{const p=onTube(f,a,o);position.push(p.x,p.y,p.z);}));
     for(let i=0;i<ends.length-1;i++)for(let j=0;j<w-1;j++){const a=i*w+j,b=a+w;index.push(a,b,a+1,a+1,b,b+1);}
@@ -102,72 +111,98 @@
     const L=lines(),strip=(xs,half,y,color)=>{for(let i=0;i<xs.length-1;i++){const [a,b]=[xs[i],xs[i+1]];kit.quad([a,y(a),half(a)],[b,y(b),half(b)],[b,y(b),-half(b)],[a,y(a),-half(a)],color);}};
     strip(range(-4.0,FORE+.02,16),x=>Math.min(L.chineZ(x)+.05,L.tube.z(x)-.10),()=>FLOOR_Y,FLOOR);
     // Grip boards underfoot, with the seams of the hatches between them.
-    for(const [a,b,h] of [[-3.55,-2.72,.62],[-2.66,-1.72,.62],[-1.66,-.62,.62]])soft(kit,(a+b)/2,FLOOR_Y+.004,0,b-a,.014,h*2,'#59646a',{r:.006});
+    for(const [a,b,h] of [[-3.55,-2.72,.62],[-2.66,-1.72,.62],[-1.66,-.62,.62]])cap(kit,[[a,-h],[b,-h],[b,h],[a,h]],[[a+.008,-h+.008],[b-.008,-h+.008],[b-.008,h-.008],[a+.008,h-.008]],FLOOR_Y-.003,FLOOR_Y+.011,'#59646a',{r:.006,corner:.07,steps:2});
     const deck=x=>L.tube.y(x)+.045,edge=x=>Math.max(.03,L.tube.z(x)-.10);
     strip(range(FORE,4.28,12),edge,deck,GREY);
     const w=edge(FORE);kit.quad([FORE,FLOOR_Y,-w],[FORE,deck(FORE),-w],[FORE,deck(FORE),w],[FORE,FLOOR_Y,w],GREY);
     // Hatch with its hinges, and the post for the anchor line.
-    soft(kit,3.13,deck(3.13)+.012,0,.46,.03,.50,'#454f53',{r:.012,rz:.09});soft(kit,3.13,deck(3.13)+.026,0,.38,.012,.42,'#525d61',{r:.006,rz:.09});
-    for(const z of [-.15,.15])soft(kit,3.38,deck(3.38)+.026,z,.05,.018,.07,'#c9d1d3',{r:.006,rz:.09});
+    soft(kit,3.13,deck(3.13)+.012,0,.46,.03,.50,'#454f53',{r:.012,rz:.09,seg:3});soft(kit,3.13,deck(3.13)+.026,0,.38,.012,.42,'#525d61',{r:.006,rz:.09,seg:3});
+    for(const z of [-.15,.15])kit.box(3.38,deck(3.38)+.026,z,.05,.018,.07,'#c9d1d3',0,0,.09);
     kit.box(2.795,.36,0,.012,.26,.52,'#3b4549');for(const z of [-.09,.09])kit.drum(2.79,.36,z,.018,.05,'#c9d1d3');
-    // Motor well: a locker with a cushion against it, and steps at the quarters.
-    soft(kit,WELL-.02,.40,0,.22,.54,1.72,GREY,{r:.05});soft(kit,WELL-.24,.47,0,.34,.05,1.72,GREY,{r:.02});
-    soft(kit,WELL+.12,.42,0,.07,.36,1.30,CUSHION,{r:.03,rz:.1});
-    for(const s of [-1,1]){soft(kit,-4.02,.60,s*.86,.56,.05,.36,WHITE,{r:.02});for(let i=0;i<4;i++)kit.box(-4.20+i*.12,.627,s*.86,.05,.006,.28,'#9aa4a5');}
+    // Motor well: a moulded locker with a cushion against it, and steps at the quarters.
+    const slab=(x0,x1,h,d=0)=>[[x0+d,-h+d],[x1-d,-h+d],[x1-d,h-d],[x0+d,h-d]];
+    cap(kit,slab(WELL-.13,WELL+.09,.86),slab(WELL-.13,WELL+.09,.86,.025),.13,.67,GREY,{r:.05,corner:.10});
+    cap(kit,slab(WELL-.41,WELL-.07,.86),slab(WELL-.41,WELL-.07,.86,.012),.445,.497,GREY,{r:.02,corner:.09});
+    soft(kit,WELL+.12,.42,0,.07,.36,1.30,CUSHION,{r:.035,rz:.1,seg:3});for(const z of [-.22,.22])kit.box(WELL+.156,.415,z,.012,.33,.008,'#333a3e',0,0,.1);
+    for(const s of [-1,1]){cap(kit,[[-4.30,s*.86-.18],[-3.74,s*.86-.18],[-3.74,s*.86+.18],[-4.30,s*.86+.18]],[[-4.29,s*.86-.17],[-3.75,s*.86-.17],[-3.75,s*.86+.17],[-4.29,s*.86+.17]],.575,.625,WHITE,{r:.018,corner:.06});for(let i=0;i<4;i++)kit.box(-4.20+i*.12,.627,s*.86,.05,.006,.28,'#9aa4a5');}
   }
 
+  // The body of the console: one moulding, round in plan, its brow falling forward.
+  function moulding(kit){
+    const ring=(y,aft,fore,b,tilt=0,p=4.4)=>({x:(aft+fore)/2,y,a:(fore-aft)/2,b,p,tilt});
+    // A dark plinth, a waist, a raised joint between the two mouldings and a rolled brow.
+    loft(kit,[ring(.14,-.575,.475,.475),ring(.19,-.565,.465,.468),ring(.19,-.565,.465,.468)],'#4b565a',{sides:34,cap:false});
+    loft(kit,[ring(.19,-.550,.450,.455),ring(.40,-.530,.420,.448),ring(.69,-.520,.405,.462),ring(.69,-.520,.405,.462)],GREY,{sides:34,cap:false});
+    loft(kit,[ring(.69,-.530,.418,.476),ring(.725,-.530,.416,.476),ring(.725,-.530,.416,.476)],PALE,{sides:34,cap:false});
+    loft(kit,[ring(.725,-.520,.398,.462),ring(.90,-.495,.355,.455),ring(1.02,-.470,.305,.445,-.02),ring(1.10,-.455,.190,.428,-.055,4),ring(1.165,-.445,.035,.405,-.07,3.6),ring(1.205,-.420,-.14,.370,-.035,3.2),ring(1.225,-.37,-.23,.28,0,2.6)],GREY,{sides:34});
+  }
   function console_(kit,metal,glass){
-    // The body of the console and its instrument face.
-    const outline=[[-.55,.14],[.44,.14],[.40,.62],[.30,1.02],[-.02,1.17],[-.38,1.22],[-.54,1.10],[-.50,.70]];
-    extrude(kit,outline,.90,GREY,{bevel:.045});
-    extrude(kit,[[-.555,.72],[-.50,.72],[-.40,1.16],[-.455,1.16]],.78,BLACK,{bevel:.012});
+    moulding(kit);
+    extrude(kit,[[-.557,.73],[-.44,.73],[-.35,1.165],[-.458,1.165]],.78,BLACK,{bevel:.03});
+    // A padded brow over the instruments.
+    pipe(kit,[[-.452,1.10,-.41],[-.450,1.185,-.33],[-.450,1.185,.33],[-.452,1.10,.41]],.028,CUSHION,{round:.10,sides:8,steps:3});
     // Two screens, gauges for the two engines, and a row of switches.
-    const face=(z,y,w,h,color,out=.004)=>{const t=(y-.72)/.44;soft(kit,-.560+.10*t-out,y,z,.02,h,w,color,{r:.008,rz:-.225});};
+    const face=(z,y,w,h,color,out=.004)=>{const t=(y-.72)/.44;kit.box(-.560+.10*t-out,y,z,.02,h,w,color,0,0,-.225);};
     face(-.21,.99,.30,.21,'#262c2f');face(-.21,.99,.265,.175,'#1c5f86',.014);face(.12,.99,.24,.18,'#262c2f');face(.12,.99,.205,.145,'#17734f',.014);
-    for(const z of [-.28,-.16,-.04,.08])kit.place(new kit.T.CylinderGeometry(.045,.045,.02,18),'#e9ebe6',-.555+.012,.815,z,0,0,Math.PI/2-.225);
+    for(const z of [-.28,-.16,-.04,.08]){kit.place(new kit.T.CylinderGeometry(.045,.045,.02,18),'#e9ebe6',-.555+.012,.815,z,0,0,Math.PI/2-.225);metal.place(new metal.T.TorusGeometry(.047,.006,4,14),STEEL,-.553,.816,z,0,Math.PI/2,-.225);}
     for(let i=0;i<6;i++)face(.20+i*.032,.80,.018,.035,i%3?'#d6dad8':ORANGE,.012);
-    kit.drum(-.10,1.23,0,.06,.05,BLACK);kit.ball(-.10,1.262,0,.052,.035,.052,'#b9c9cd',12);
-    // Round vents and a grab rail along each side, a cushion in front.
+    // A compass on top.
+    kit.drum(-.10,1.205,0,.075,.06,BLACK,.06,20);kit.ball(-.10,1.242,0,.052,.035,.052,'#b9c9cd',14);
+    // Round vents, a locker door and a grab rail along each side, a seat in front.
     for(const s of [-1,1]){
-      for(const [x,y] of [[-.34,.42],[-.34,.72]]){kit.place(new kit.T.CylinderGeometry(.085,.085,.012,20),BLACK,x,y,s*.452,Math.PI/2);kit.place(new kit.T.TorusGeometry(.086,.010,6,20),'#4b565a',x,y,s*.458);}
-      pipe(metal,[[-.42,.90,s*.455],[-.42,.93,s*.50],[.20,.86,s*.50],[.20,.83,s*.455]],.013,STEEL,{round:.04,sides:7});
-      kit.box(.12,.40,s*.4515,.34,.42,.006,'#5a6569');
+      for(const [x,y] of [[-.34,.40],[-.34,.59]]){kit.place(new kit.T.CylinderGeometry(.085,.085,.012,20),BLACK,x,y,s*.452,Math.PI/2);kit.place(new kit.T.TorusGeometry(.086,.010,6,20),'#4b565a',x,y,s*.458);}
+      pipe(metal,[[-.42,.90,s*.445],[-.42,.93,s*.50],[.20,.86,s*.50],[.20,.83,s*.445]],.013,STEEL,{round:.05,sides:7,steps:3,caps:false});
+      soft(kit,.08,.41,s*.449,.36,.44,.014,'#5a6569',{r:.007,seg:3});soft(kit,.20,.43,s*.459,.028,.075,.010,STEEL,{r:.004,seg:3});
     }
-    soft(kit,.56,.40,0,.34,.52,.62,GREY,{r:.05});soft(kit,.57,.69,0,.36,.09,.62,CUSHION,{r:.04});soft(kit,.415,.90,0,.07,.32,.60,CUSHION,{r:.035,rz:.22});
-    // The windscreen wraps round three sides in a steel frame.
-    const foot=[[-.46,1.215,-.41],[.05,1.16,-.41],[.25,1.07,-.33],[.25,1.07,.33],[.05,1.16,.41],[-.46,1.215,.41]],head=[[-.40,1.74,-.37],[-.02,1.73,-.37],[.09,1.71,-.29],[.09,1.71,.29],[-.02,1.73,.37],[-.40,1.74,.37]];
-    pipe(metal,[foot[0],...head,foot[5]],.014,STEEL,{round:.07,sides:8});pipe(metal,foot,.010,STEEL,{round:.05,sides:6});
-    for(const i of [2,3])pipe(metal,[foot[i],head[i]],.009,STEEL,{sides:6});
-    for(let i=0;i<5;i++)glass.quad(foot[i],foot[i+1],head[i+1],head[i],'#243238');
+    // The seat in front: a rounded locker, a cushion and a backrest against the console.
+    pad(kit,.56,.40,0,.36,.52,.63,GREY,{p:6,dome:.25});pad(kit,.575,.69,0,.37,.11,.62,CUSHION,{p:5,piping:PIPING});soft(kit,.415,.90,0,.08,.32,.60,CUSHION,{r:.04,rz:.22,seg:3});
+    for(const z of [-.10,.10])kit.box(.458,.895,z,.012,.29,.010,'#343b3f',0,0,.22);
+    screen(metal,glass);
     // A leaning seat for the helmsman, on one leg.
-    soft(kit,-1.50,.34,0,.30,.40,.44,GREY,{r:.05});soft(kit,-1.50,.90,0,.30,.13,.56,CUSHION,{r:.055});metal.drum(-1.50,.68,0,.05,.32,STEEL);
-    soft(kit,-1.655,1.06,0,.07,.24,.54,CUSHION,{r:.035,rz:.10});for(const s of [-1,1])pipe(metal,[[-1.60,.88,s*.29],[-1.42,.90,s*.31],[-1.40,1.06,s*.31],[-1.62,1.08,s*.29]],.013,STEEL,{round:.05,sides:7});
+    pad(kit,-1.50,.34,0,.32,.40,.45,GREY,{p:6,dome:.2});pad(kit,-1.50,.90,0,.32,.15,.57,CUSHION,{p:3.6,piping:PIPING});metal.drum(-1.50,.68,0,.05,.32,STEEL);metal.drum(-1.50,.548,0,.085,.016,STEEL);
+    soft(kit,-1.655,1.06,0,.085,.24,.54,CUSHION,{r:.042,rz:.10,seg:3});for(const s of [-1,1])pipe(metal,[[-1.60,.88,s*.29],[-1.42,.90,s*.31],[-1.40,1.06,s*.31],[-1.62,1.08,s*.29]],.013,STEEL,{round:.07,sides:7,steps:3,caps:false});
+  }
+  // The windscreen wraps round three sides in one bent steel frame.
+  function screen(metal,glass){
+    const half=[[-.46,1.19,-.41],[.02,1.15,-.40],[.24,1.085,-.30],[.27,1.07,0]],top=[[-.40,1.74,-.37],[-.04,1.73,-.36],[.085,1.71,-.27],[.11,1.705,0]];
+    const whole=h=>{const q=bend(h,.26,4);return [...q,...q.slice(0,-1).reverse().map(([x,y,z])=>[x,y,-z])];};
+    const foot=whole(half),head=whole(top);
+    pipe(metal,bend([foot[0],head[0],head[1]],.07,3),.014,STEEL,{steps:0,sides:8,caps:false});
+    pipe(metal,head.slice(1,-1),.014,STEEL,{steps:0,sides:8,caps:false});
+    pipe(metal,bend([head.at(-2),head.at(-1),foot.at(-1)],.07,3),.014,STEEL,{steps:0,sides:8,caps:false});
+    pipe(metal,foot,.018,BLACK,{steps:0,sides:6});
+    const n=foot.length;for(let i=0;i<n-1;i++)glass.quad(foot[i],foot[i+1],head[i+1],head[i],'#243238');
+    // A stay on each shoulder.
+    for(const i of [6,n-7])pipe(metal,[foot[i],head[i]],.009,STEEL,{sides:6,caps:false});
   }
   function seats(kit,metal){
     // Ten saddles in pairs, narrower towards the bow, each with a handle.
     for(const [i,x] of [.98,1.42,1.86,2.24,2.58].entries())for(const s of [-1,1]){
       const z=s*mix(.38,.27,i/4);
-      soft(kit,x,.33,z,.36,.40,.25,GREY,{r:.05,taper:.92});soft(kit,x,.58,z,.40,.13,.28,CUSHION,{r:.055});soft(kit,x-.17,.70,z,.06,.20,.25,CUSHION,{r:.028,rz:.12});
-      pipe(metal,[[x-.20,.55,z-.10],[x-.23,.88,z-.10],[x-.23,.88,z+.10],[x-.20,.55,z+.10]],.012,STEEL,{round:.05,sides:7});
+      pad(kit,x,.33,z,.34,.40,.24,GREY,{p:4,sides:16,waist:.8});pad(kit,x+.005,.585,z,.41,.14,.28,CUSHION,{p:3,sides:18,piping:PIPING});
+      soft(kit,x-.17,.70,z,.075,.20,.25,CUSHION,{r:.036,rz:.12,seg:3});
+      pipe(metal,[[x-.20,.55,z-.10],[x-.23,.88,z-.10],[x-.23,.88,z+.10],[x-.20,.55,z+.10]],.012,STEEL,{round:.07,sides:6,steps:3,caps:false});
     }
     // Two bucket seats behind the helm.
     for(const s of [-1,1]){const z=s*.40,x=-2.62;
-      metal.drum(x,.26,z,.05,.26,STEEL);soft(kit,x,.42,z,.46,.14,.46,CUSHION,{r:.06});for(const k of [-1,1])soft(kit,x+.02,.50,z+k*.20,.42,.12,.08,CUSHION,{r:.038});
-      soft(kit,x-.25,.76,z,.11,.66,.42,CUSHION,{r:.05,rz:.16,taper:.86});for(const k of [-1,1])soft(kit,x-.21,.74,z+k*.19,.10,.46,.07,CUSHION,{r:.034,rz:.16});
-      soft(kit,x-.305,1.17,z,.09,.20,.26,CUSHION,{r:.042,rz:.16});kit.box(x-.225,1.02,z,.012,.04,.14,'#394246',0,0,.16);
-      soft(kit,x-.185,.80,z,.012,.34,.10,ORANGE,{r:.005,rz:.16});}
+      metal.drum(x,.26,z,.05,.26,STEEL);metal.drum(x,.148,z,.11,.018,STEEL);pad(kit,x,.42,z,.47,.15,.46,CUSHION,{p:3.6,sides:18,piping:PIPING});for(const k of [-1,1])soft(kit,x+.02,.50,z+k*.20,.42,.12,.09,CUSHION,{r:.044,seg:3});
+      soft(kit,x-.25,.76,z,.12,.66,.42,CUSHION,{r:.058,rz:.16,taper:.86,seg:3});for(const k of [-1,1])soft(kit,x-.21,.74,z+k*.19,.11,.46,.085,CUSHION,{r:.042,rz:.16,seg:3});
+      soft(kit,x-.305,1.17,z,.10,.20,.27,CUSHION,{r:.048,rz:.16,seg:3});kit.box(x-.225,1.02,z,.012,.04,.14,'#394246',0,0,.16);
+      kit.box(x-.185,.80,z,.012,.34,.10,ORANGE,0,0,.16);}
   }
   // The arch of steel tubes over the stern, with everything that must be high.
   function arch(kit,metal){
     const top=1.92,zt=.66;
     for(const s of [-1,1]){
-      pipe(metal,[[-4.10,.62,s*.98],[-3.78,top,s*zt],[-2.78,top,s*zt],[-2.36,.62,s*.93]],.024,STEEL,{round:.16,sides:10});
+      pipe(metal,[[-4.10,.62,s*.98],[-3.78,top,s*zt],[-2.78,top,s*zt],[-2.36,.62,s*.93]],.024,STEEL,{round:.22,sides:10,caps:false});
+      // A grab handle on each leg.
+      pipe(metal,[[-2.56,1.22,s*.79],[-2.47,1.25,s*.77],[-2.40,1.02,s*.83],[-2.49,.99,s*.86]],.012,STEEL,{round:.04,sides:6,steps:2,caps:false});
       pipe(metal,[[-3.98,1.12,s*.86],[-2.52,1.12,s*.83]],.016,STEEL,{sides:8});
-      for(const [x,z] of [[-4.10,.98],[-2.36,.93]])metal.drum(x,.625,s*z,.055,.014,STEEL);
+      for(const [x,z] of [[-4.10,.98],[-2.36,.93]]){metal.drum(x,.625,s*z,.055,.014,STEEL);metal.drum(x,.645,s*z,.034,.035,STEEL,.028);}
       kit.place(new kit.T.CylinderGeometry(.085,.065,.12,18),BLACK,-2.74,top+.12,s*.56,0,0,-Math.PI/2);kit.place(new kit.T.CylinderGeometry(.078,.078,.012,18),'#f3efd8',-2.675,top+.12,s*.56,0,0,-Math.PI/2);metal.rod([-2.76,top,s*.56],[-2.76,top+.07,s*.56],.012,STEEL,6);
     }
     for(const x of [-3.74,-3.42,-3.10,-2.80])metal.rod([x,top,-zt],[x,top,zt],.018,STEEL,8);
-    soft(kit,-3.28,top+.025,0,.46,.022,.66,WHITE,{r:.01});
+    cap(kit,[[-3.52,-.34],[-3.04,-.34],[-3.04,.34],[-3.52,.34]],[[-3.50,-.32],[-3.06,-.32],[-3.06,.32],[-3.50,.32]],top+.014,top+.038,WHITE,{r:.01,corner:.10,steps:2});
     // Ladder up the starboard quarter.
     for(const y of [.86,1.12,1.38,1.64]){const t=(y-.62)/(top-.62);metal.rod([mix(-4.10,-3.78,t),y,mix(.98,.66,t)],[mix(-4.10,-3.78,t)+.05,y,mix(.98,.66,t)-.34],.014,STEEL,7);}
     metal.rod([-4.05,.62,.64],[-3.75,top,.32],.018,STEEL,8);
@@ -175,30 +210,41 @@
     kit.drum(-3.28,top+.10,0,.27,.12,WHITE,.285,26);kit.drum(-3.28,top+.20,0,.285,.09,WHITE,.20,26);kit.drum(-3.28,top+.065,0,.272,.014,'#59646a',.272,26);
     kit.rod([-3.70,top,-.52],[-3.86,top+1.35,-.52],.010,'#e9ece8',6,.004);kit.drum(-3.70,top+.03,-.52,.022,.08,BLACK);
     metal.rod([-3.70,top,.40],[-3.70,top+.42,.40],.012,STEEL,6);kit.drum(-3.70,top+.46,.40,.028,.07,'#f6f3e2');
-    kit.place(new kit.T.TorusGeometry(.265,.062,10,28),ORANGE,-3.02,top-.115,0,Math.PI/2);for(let i=0;i<4;i++){const a=i*Math.PI/2+.4;kit.place(new kit.T.TorusGeometry(.066,.010,6,12),WHITE,-3.02+.265*Math.cos(a),top-.115,.265*Math.sin(a),0,-a,0);}
+    kit.place(new kit.T.TorusGeometry(.265,.062,8,20),ORANGE,-3.02,top-.115,0,Math.PI/2);for(let i=0;i<4;i++){const a=i*Math.PI/2+.4;kit.place(new kit.T.TorusGeometry(.066,.010,6,12),WHITE,-3.02+.265*Math.cos(a),top-.115,.265*Math.sin(a),0,-a,0);}
+  }
+  // A horn cleat: two feet and a bar with rounded ends.
+  function horn(metal,x,y,z){
+    for(const d of [-.035,.035])metal.drum(x+d,y+.015,z,.013,.03,STEEL,.011,8);
+    pipe(metal,[[x-.10,y+.040,z],[x-.055,y+.034,z],[x+.055,y+.034,z],[x+.10,y+.040,z]],.013,STEEL,{sides:7,round:.03,steps:2});
   }
   function trimmings(kit,metal,list){
     const total=list.at(-1).run,at=run=>list.reduce((a,f)=>Math.abs(f.run-run)<Math.abs(a.run-run)?f:a),sides=run=>[at(run),at(total-run)];
     // Rubber strakes along the widest line of the tubes.
-    patch(kit,list,.62,total-.62,-.30,.10,.030,STRAKE);patch(kit,list,.62,total-.62,-.62,-.44,.016,'#4d5558',4);
+    patch(kit,list,.62,total-.62,-.32,.12,.034,STRAKE,5);patch(kit,list,.62,total-.62,-.62,-.44,.018,'#4d5558',2);
+    // The taped seams round the tubes, and a valve in each chamber.
+    for(const run of SEAMS)for(const f of sides(run))patch(kit,list,f.run-.09,f.run+.09,.14,2.9,.005,PATCH,8);
+    for(const run of [1.25,3.6,5.3,7.0])for(const f of sides(run)){kit.rod(onTube(f,1.75,-.004).toArray(),onTube(f,1.75,.014).toArray(),.036,BLACK,10);kit.rod(onTube(f,1.75,.012).toArray(),onTube(f,1.75,.022).toArray(),.018,'#8c9799',8);}
     for(const run of [.95,3.35,5.05,6.75])for(const f of sides(run))patch(kit,list,f.run-.26,f.run+.26,1.18,1.96,.007,PATCH,5);
     // Lifting handles on the inner side, and a lifeline that sags between eyes.
     for(const run of [2.35,4.15,5.85,7.55])for(const f of sides(run)){
       patch(kit,list,f.run-.14,f.run+.14,1.95,2.45,.008,BLACK,4);
-      const a=onTube(at(f.run-.09),2.2,.01),b=onTube(at(f.run+.09),2.2,.01),up=onTube(f,2.2,.055);pipe(kit,[a.toArray(),a.clone().lerp(up,.9).toArray(),b.clone().lerp(up,.9).toArray(),b.toArray()],.012,BLACK,{round:.03,sides:6});}
+      const a=onTube(at(f.run-.09),2.2,.01),b=onTube(at(f.run+.09),2.2,.01),up=onTube(f,2.2,.055);pipe(kit,[a.toArray(),a.clone().lerp(up,.9).toArray(),b.clone().lerp(up,.9).toArray(),b.toArray()],.013,BLACK,{round:.04,sides:6,steps:2,caps:false});}
     const eyes=[3.35,4.40,5.45,6.50,7.55,8.60];
     for(const start of [0,1]){let last=null;for(const run of eyes){
-      const f=at(start?total-run:run),p=onTube(f,.62,.02);kit.ball(p.x,p.y,p.z,.026,.026,.026,'#565f63',8);patch(kit,list,f.run-.07,f.run+.07,.42,.82,.006,PATCH,3);
-      if(last!=null){const n=8,q=[];for(let i=0;i<=n;i++){const t=i/n,g=at(mix(start?total-last:last,f.run,t));q.push(onTube(g,.62-.42*4*t*(1-t),.018).toArray());}pipe(kit,q,.0075,'#c9ccc4',{sides:5,caps:false,round:.02});}
+      const f=at(start?total-run:run),p=onTube(f,.62,.02);kit.ball(p.x,p.y,p.z,.026,.026,.026,'#565f63',6);patch(kit,list,f.run-.07,f.run+.07,.42,.82,.006,PATCH,3);
+      if(last!=null){const n=10,q=[];for(let i=0;i<=n;i++){const t=i/n,g=at(mix(start?total-last:last,f.run,t));q.push(onTube(g,.62-.42*4*t*(1-t),.018).toArray());}pipe(kit,q,.0075,'#c9ccc4',{sides:5,caps:false,steps:0});}
       last=run;}}
     // Post, bow eye and cleats.
     const L=lines(),y=L.tube.y(3.66)+.045;global.SailingBoatDetails.mark('moor',[metal],()=>{metal.drum(3.66,y+.16,0,.042,.32,STEEL);metal.rod([3.66,y+.25,-.13],[3.66,y+.25,.13],.017,STEEL,8);metal.drum(3.66,y+.008,0,.09,.016,STEEL);metal.ball(3.66,y+.32,0,.043,.02,.043,STEEL,12);});
     metal.place(new metal.T.TorusGeometry(.045,.011,7,16),STEEL,4.36,.36,0,0,0,0);
     global.SailingBoatDetails.mark('moor',[metal],()=>{
-    for(const s of [-1,1]){metal.box(-3.98,.655,s*.72,.17,.018,.03,STEEL);for(const d of [-.04,.04])metal.drum(-3.98+d,.638,s*.72,.012,.03,STEEL);}
+    for(const s of [-1,1])horn(metal,-3.98,.625,s*.72);
     });
+    // Cleats amidships, on the shoulders of the foredeck.
+    for(const s of [-1,1])horn(metal,2.96,L.tube.y(2.96)+.05,s*(L.tube.z(2.96)-L.tube.radius(2.96)-.07));
     // Name plate lamps: red to port and green to starboard, on the console.
     global.SailingBoatDetails.mark('lights',[kit],()=>{
+    for(const s of [-1,1])soft(kit,.262,1.035,s*.375,.05,.055,.036,BLACK,{r:.016,seg:3});
     kit.ball(.28,1.035,-.38,.028,.022,.022,'#c8281f',8);kit.ball(.28,1.035,.38,.028,.022,.022,'#1f9b4f',8);
     });
   }
@@ -215,6 +261,12 @@
     // Air intakes: thin shelves with dark gaps under a rounded lid.
     for(let i=0;i<4;i++){const y=.730+i*.030,k=1-.035*i;loft(cowl,[ring(y,.336*k,.224*k,X-.012,-.06),ring(y+.014,.336*k,.224*k,X-.012,-.06)],'#020303');loft(cowl,[ring(y+.014,.362*k,.249*k,X-.012,-.06),ring(y+.014,.362*k,.249*k,X-.012,-.06),ring(y+.030,.360*k,.247*k,X-.012,-.06),ring(y+.030,.360*k,.247*k,X-.012,-.06)],'#0b0e0f');}
     loft(cowl,[ring(.852,.322,.220,X-.012,-.06),ring(.885,.316,.214,X-.012,-.06),ring(.915,.288,.188,X-.014,-.06),ring(.934,.215,.130,X-.016,-.05),ring(.941,.10,.055,X-.018,-.02)],GLOSS);
+    // A carrying grip aft, latches on the pan and a flush plug, on her own engines.
+    if(at===ENGINE){
+      pipe(cowl,[[X-.34,.66,-.11],[X-.41,.665,-.09],[X-.41,.665,.09],[X-.34,.66,.11]],.016,'#0d1011',{round:.05,sides:7,steps:2,caps:false});
+      for(const s of [-1,1])for(const x of [X-.22,X+.20])cowl.box(x,.232,s*.272,.055,.045,.016,'#8f999b');
+      cowl.ball(X,.944,0,.035,.010,.028,'#8f999b',10);
+    }
     for(const s of [-1,1]){soft(cowl,X-.10,.445,s*.287,.44,.018,.012,ORANGE,{r:.004});soft(cowl,X-.13,.412,s*.288,.34,.010,.010,'#dfe4e2',{r:.003});soft(leg,X+.10,.205,s*.283,.09,.035,.012,'#8f999b',{r:.005});}
     // Midsection down to the plate, the gear case and the skeg.
     loft(leg,[ring(-.98,.085,.006,-.43,0,2),ring(-.62,.20,.011,-.36,0,2)],BLACK,{sides:18});
