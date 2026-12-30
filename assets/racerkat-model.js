@@ -9,7 +9,7 @@
 (function(global){
   'use strict';
   const {soft,pipe,Ride,upright,body,clamp,mix,smooth}=global.TackCraftKit;
-  const RED='#b3141c',DARKRED='#7e0d13',WHITE='#eef0ec',CARBON='#1c1f23',BOTTOM='#d9dbd8',SEAT='#26292e',PIPING='#c7ccd0',CHROME='#d5dcde',DRIVE='#2a2f33',GLASS='#10151a',DARK='#101315';
+  const RED='#a80f18',DARKRED='#6c090f',SILVER='#8d969c',WHITE='#eef0ec',CARBON='#1c1f23',BOTTOM='#d9dbd8',SEAT='#26292e',PIPING='#c7ccd0',CHROME='#d5dcde',DRIVE='#2a2f33',GLASS='#10151a',DARK='#101315';
   const data=()=>global.SailingRacerkat,range=(a,b,n)=>Array.from({length:n+1},(_,i)=>mix(a,b,i/n));
   // The cockpit and the engine covers, and the driver's place to starboard.
   const WELL={aft:-4.55,fore:-2.05,half:.98,floor:.40};
@@ -17,53 +17,98 @@
   // Where the outboards' brackets hang; their propellers lie .6 m aft of this
   // and 1.12 m under it.
   const ENGINE={x:-6.45,y:.60};
+  // The deck edge as she is drawn: it falls away to a low, sharp nose and a
+  // little towards the transoms. The sea still floats her on the lines above.
+  const edge=x=>data().LINES.sheer.y(x)-.30*smooth(2.4,6.4,x)-.10*smooth(-4.8,-6.4,x);
   // The top of the deck: all but flat, with a long low swell towards the cockpit.
   const swell=(x,z)=>.15*smooth(5.2,-1.6,x)*(1-smooth(.5,1.7,Math.abs(z)));
-  const top=(x,z)=>data().LINES.sheer.y(x)+swell(x,z);
+  const top=(x,z)=>edge(x)+swell(x,z);
   // Where the wing deck ends forward, at this distance from the middle.
   const nose=z=>3.55+1.40*clamp(Math.abs(z)/data().HULLS,0,1)**2;
 
   // A grid of points made into one surface, with its own colour for each cell.
-  function grid(kit,rows,color){
+  // The shading runs smoothly over it, except across the columns named in `folds`.
+  function grid(kit,rows,color,folds=[]){
+    const T=kit.T,sub=(a,b)=>[a[0]-b[0],a[1]-b[1],a[2]-b[2]],cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]];
+    const normal=(i,j,cj)=>{
+      const left=folds.includes(j)&&cj===j?j:Math.max(0,j-1),right=folds.includes(j)&&cj<j?j:Math.min(rows[i].length-1,j+1);
+      const n=cross(sub(rows[Math.min(rows.length-1,i+1)][j],rows[Math.max(0,i-1)][j]),sub(rows[i][right],rows[i][left])),l=Math.hypot(...n)||1;
+      return n.map(v=>v/l);
+    };
     for(let i=0;i<rows.length-1;i++)for(let j=0;j<rows[i].length-1;j++){
-      const q=[rows[i][j],rows[i+1][j],rows[i+1][j+1],rows[i][j+1]],c=color(i,j);
-      if(c)kit.quad(q[0],q[1],q[2],q[3],c);
+      const c=color(i,j);if(!c)continue;
+      const at=[[i,j],[i+1,j],[i+1,j+1],[i,j+1]],g=new T.BufferGeometry();
+      g.setAttribute('position',new T.Float32BufferAttribute(at.flatMap(([u,v])=>rows[u][v]),3));
+      g.setAttribute('normal',new T.Float32BufferAttribute(at.flatMap(([u,v])=>normal(u,v,j)),3));
+      g.setIndex([0,1,2,0,2,3]);kit.add(g,c);
     }
   }
-  // Both sponsons: V-bottom, chine, side with its white flash, deck edge, and
-  // the flat transom that closes each.
+  // Half a sponson's section at x, keel to deck edge, as [height, breadth]: the
+  // V of the bottom, the chine, a full rounded topside and a soft shoulder.
+  function section(x){
+    const L=data().LINES,dip=smooth(4.6,6.4,x),k=L.keel(x)-.22*dip,cy=L.chineY(x)-.20*dip,cz=L.chineZ(x),sy=L.side.y(x)-.14*dip,sz=Math.max(cz+.008,L.side.z(x)),hy=edge(x),hz=L.sheer.z(x);
+    const full=Math.max(sz,hz)+.035*Math.min(1,hz/.4),h=u=>mix(cy,hy,u);
+    return [[k,0],[mix(k,cy,.5),cz*.52],[cy,cz],[cy+.012,cz+(sz-cz)*.8],[h(.22),mix(sz,full,.6)],[h(.40),full],[h(.55),full*.998],[h(.70),mix(full,hz,.15)],[h(.83),mix(full,hz,.45)],[h(.93),hz*.985],[hy,hz*.93],[hy+.012,hz*.80]];
+  }
+  // The bottom, the chine and the red of her sides; the rest of the graphics is
+  // painted on in livery().
+  const shade=j=>j<2?BOTTOM:j===2?CARBON:j>7?DARKRED:RED;
   function sponsons(kit){
-    const {LINES:L,HULLS}=data(),xs=[...range(L.transom,2.6,18),...range(3.0,L.stem-.002,16)];
-    // The flash rises from low aft to the deck edge at the bow.
-    const section=x=>{
-      const k=L.keel(x),cy=L.chineY(x),cz=L.chineZ(x),sy=L.side.y(x),sz=Math.max(cz+.008,L.side.z(x)),hy=L.sheer.y(x),hz=L.sheer.z(x);
-      const low=mix(.10,.80,smooth(-5,5.6,x)),up=u=>[mix(cy,sy,u),mix(cz,sz,Math.sin(u*Math.PI/2))];
-      return [[k,0],[mix(k,cy,.5),cz*.5],[cy,cz],up(clamp(low-.34,.04,1)),up(clamp(low,.08,1)),up(Math.max(.94,low)),[hy,hz]];
-    };
-    const PAINT=[BOTTOM,BOTTOM,CARBON,WHITE,RED,DARKRED];
+    const {LINES:L,HULLS}=data(),xs=[...range(L.transom,2.4,34),...range(2.62,L.stem-.002,22)];
     for(const hull of [-HULLS,HULLS])for(const side of [-1,1]){
       const rows=xs.map(x=>section(x).map(([y,z])=>[x,y,hull+side*z]));
-      grid(kit,rows,(i,j)=>PAINT[j]);
-      // The deck of the sponson, from its edge to its middle.
-      grid(kit,xs.map(x=>[0,.5,1].map(t=>{const z=hull+side*L.sheer.z(x)*(1-t);return [x,top(x,z),z];})),()=>side*Math.sign(hull)>0?RED:DARKRED);
-      const x=L.transom,edge=section(x);
-      for(let j=0;j<edge.length-1;j++){const [a,b]=[edge[j],edge[j+1]];kit.quad([x,a[0],hull],[x,b[0],hull],[x,b[0],hull+side*b[1]],[x,a[0],hull+side*a[1]],j<2?BOTTOM:RED);}
+      grid(kit,rows,(i,j)=>shade(j),[2,3]);
+      // The deck of the sponson, from its shoulder to its middle.
+      grid(kit,xs.map(x=>[1,.6,.3,0].map(t=>{const z=hull+side*L.sheer.z(x)*.80*t;return [x,t===1?edge(x)+.012:top(x,z)+.012*t,z];})),(i,j)=>deck(xs[i],hull+side*L.sheer.z(xs[i])*.80*(1-j/3)));
+      const x=L.transom,cut=section(x);
+      for(let j=0;j<cut.length-1;j++){const [a,b]=[cut[j],cut[j+1]];kit.quad([x,a[0],hull],[x,b[0],hull],[x,b[0],hull+side*b[1]],[x,a[0],hull+side*a[1]],j<2?BOTTOM:CARBON);}
+    }
+  }
+  // The deck's paint: a black centre, black nose and tail, red between.
+  function deck(x,z){
+    if(Math.abs(z)<.34&&x>-1.7&&x<3.9)return CARBON;
+    return x>4.9||x<-5.6?CARBON:RED;
+  }
+  // Two sweeps of white and silver along the deck of each sponson.
+  function sweeps(kit){
+    for(const s of [-1,1])for(const [from,to,off,half,color] of [[-2.2,5.6,0,.075,WHITE],[-3.4,4.4,.24,.055,SILVER]]){
+      const rows=range(from,to,32).map(x=>{const a=1.52-.11*(x+1.5)-off,w=half*Math.sin(Math.PI*clamp((x-from)/(to-from),.04,.96))**.4;return [a-w,a+w].map(z=>[x,top(x,z)+(x>4?.016:.008),s*z]);});
+      grid(kit,rows,()=>color);
     }
   }
   // The wing deck over the tunnel: its top with the cockpit cut out of it, its
   // underside, the rounded leading edge and the after end.
   function wing(kit){
-    const {HULLS,TUNNEL_ROOF:ROOF,LINES:L}=data(),zs=[-HULLS,-WELL.half,-.62,-.30,0,.30,.62,WELL.half,HULLS];
-    const xs=[L.transom,-5.3,WELL.aft,-3.7,-2.9,WELL.fore,-1.2,0,1.2,2.2];
-    const rows=[...xs.map(x=>zs.map(z=>[x,top(x,z),z])),...[.25,.55,.8,1].map(t=>zs.map(z=>{const x=mix(2.2,nose(z),t);return [x,top(x,z),z];}))];
+    const {HULLS,TUNNEL_ROOF:ROOF,LINES:L}=data();
+    const zs=[...range(-HULLS,-WELL.half,1),...range(-.84,.84,14),...range(WELL.half,HULLS,1)];
+    const xs=[L.transom,-5.3,...range(WELL.aft,WELL.fore,5),...range(-1.5,2.2,12)];
+    const rows=[...xs.map(x=>zs.map(z=>[x,top(x,z),z])),...[.2,.4,.6,.8,1].map(t=>zs.map(z=>{const x=mix(2.2,nose(z),t);return [x,top(x,z),z];}))];
     grid(kit,rows,(i,j)=>{
-      const x=rows[i][j][0],inWell=x>=WELL.aft-.01&&x<WELL.fore-.01&&j>=1&&j<=6;
-      return inWell?null:j===3||j===4?CARBON:j===2||j===5?WHITE:RED;
+      const x=(rows[i][j][0]+rows[i+1][j][0])/2,z=(zs[j]+zs[j+1])/2;
+      return x>WELL.aft&&x<WELL.fore&&Math.abs(z)<WELL.half?null:deck(x,z);
     });
     // Underneath, flat, rising in a soft curve to meet the top at the front.
     const under=[...[L.transom,0,1.8].map(x=>zs.map(z=>[x,ROOF,z])),...[.4,.75,1].map(t=>zs.map(z=>{const x=mix(1.8,nose(z),t);return [x,mix(ROOF,top(x,z),t**2.4),z];}))];
     grid(kit,under,()=>CARBON);
-    const end=rows[0];for(let j=0;j<zs.length-1;j++)kit.quad([L.transom,ROOF,zs[j]],end[j],end[j+1],[L.transom,ROOF,zs[j+1]],DARKRED);
+    const end=rows[0];for(let j=0;j<zs.length-1;j++)kit.quad([L.transom,ROOF,zs[j]],end[j],end[j+1],[L.transom,ROOF,zs[j+1]],CARBON);
+    coaming(kit);sweeps(kit);
+    // The board between the transoms, with its step.
+    soft(kit,L.transom-.03,.55,0,.12,.34,1.30,CARBON,{r:.04});soft(kit,L.transom-.14,.36,0,.26,.05,1.10,SEAT,{r:.02});
+    // Engine vents aft, and air scoops ahead of the screen.
+    for(const s of [-1,1]){
+      for(let i=0;i<5;i++)kit.box(-5.05-.17*i,top(-5.4,s*.58)+.052,s*.58,.07,.012,.46-.03*i,DARK,0,0,-.08);
+      const z=s*.66;kit.quad([-.55,top(-.55,z)+.075,z-.16],[-.55,top(-.55,z)+.075,z+.16],[.45,top(.45,z)+.006,z+.04],[.45,top(.45,z)+.006,z-.04],DARK);
+      for(const w of [-1,1])kit.quad([-.55,top(-.55,z)+.004,z+w*.16],[-.55,top(-.55,z)+.078,z+w*.16],[.45,top(.45,z)+.008,z+w*.04],[.45,top(.45,z)+.004,z+w*.04],RED);
+    }
+  }
+  // The raised lip round the cockpit: high by the screen, running out aft.
+  const lip=x=>.19*smooth(-5.3,-3.1,x);
+  function coaming(kit){
+    const xs=[...range(-5.3,-2.4,10),-2.05,-1.82,-1.62];
+    for(const s of [-1,1]){
+      const rows=xs.map(x=>{const h=lip(x)*(1-smooth(-2.1,-1.6,x));return [[WELL.half,0],[WELL.half+.03,h],[WELL.half+.14,h*1.05],[WELL.half+.34,h*.55],[WELL.half+.54,0]].map(([z,y])=>[x,top(x,z)+y+.004,s*z]);});
+      grid(kit,rows,(i,j)=>j===0?SEAT:j===1?CARBON:j===2?RED:DARKRED);
+    }
   }
   function cockpit(kit){
     const {aft,fore,half,floor}=WELL,T=kit.T;
@@ -79,7 +124,8 @@
       for(const s of [-1,1])soft(kit,x-.06,floor+.30,z+s*.27,.46,.22,.08,DARKRED,{r:.03});
       kit.box(x-.20,floor+.46,z,.02,.40,.05,PIPING,0,0,.16);
       // The fairing behind the head.
-      soft(kit,x-.42,top(x,z)+.09,z,.42,.20,.42,RED,{r:.09,taper:.6});
+      soft(kit,x-.42,top(x,z)+.11,z,.52,.26,.44,CARBON,{r:.11,taper:.55});
+      soft(kit,x-.30,floor+.60,z,.10,.16,.30,SEAT,{r:.04,rz:.16});kit.box(x-.245,floor+.60,z,.012,.09,.18,RED,0,0,.16);
     }
     soft(kit,-2.26,.74,0,.34,.14,1.84,CARBON,{r:.05,rz:.12});
     for(const z of [.28,.46,.64])kit.place(new T.CylinderGeometry(.06,.06,.02,14),PIPING,-2.43,.77,z,0,0,Math.PI/2);
@@ -90,22 +136,67 @@
     const {HULLS,LINES:L}=data();
     for(const s of [-1,1]){
       const z=s*.62;
-      soft(kit,-5.45,top(-5.4,z)+.02,z,1.20,.06,.72,CARBON,{r:.025});
+      soft(kit,-5.45,top(-5.4,z)+.02,z,1.20,.06,.66,CARBON,{r:.025});
       // A skid strip along the deck of each sponson and its cleats.
-      kit.box(1.6,L.sheer.y(1.6)+.006,s*HULLS,3.6,.008,.16,CARBON);
-      for(const x of [-6.1,-.9,4.6]){const out=s*(HULLS+L.sheer.z(x)-.07);metal.box(x,L.sheer.y(x)+.03,out,.20,.035,.04,CHROME);}
+      // Running lights in the nose, a round port in each bow and the fuel caps.
+      for(const x of [3.9,-4.9])metal.ball(x,top(x,s*HULLS)+.012,s*HULLS,.055,.012,.055,CHROME,10);
+      metal.place(new kit.T.CylinderGeometry(.075,.075,.02,14),CHROME,3.7,edge(3.7)-.17,s*(HULLS+L.side.z(3.7)+.028),Math.PI/2);
+      metal.place(new kit.T.CylinderGeometry(.055,.055,.02,14),DARK,3.7,edge(3.7)-.17,s*(HULLS+L.side.z(3.7)+.036),Math.PI/2);
+      // The bright rail along the deck edge, both sides of the sponson.
+      for(const w of [-1,1])metal.tube(range(-6.35,6.3,26).map(x=>[x,edge(x)+.004,s*HULLS+w*L.sheer.z(x)*.985]),.016,w===s?CHROME:CARBON,5);
+      for(const x of [-6.1,-.9,4.6]){const out=s*(HULLS+L.sheer.z(x)-.07);metal.box(x,edge(x)+.035,out,.20,.035,.04,CHROME);}
       pipe(metal,[[-4.5,top(-4.5,s*1.0),s*1.06],[-4.38,top(-4.4,s*1.0)+.13,s*1.06],[-2.3,top(-2.3,s*1.0)+.13,s*1.06],[-2.18,top(-2.2,s*1.0),s*1.06]],.016,CHROME,{round:.05,sides:6});
     }
-    soft(kit,1.5,top(1.5,0)+.012,0,.70,.03,.56,WHITE,{r:.01});
+    soft(kit,1.5,top(1.5,0)+.012,0,.70,.03,.56,CARBON,{r:.01});
+    // A radar dome and two whip aerials behind the cockpit.
+    kit.ball(-4.95,top(-4.95,0)+.16,0,.19,.09,.19,WHITE,14);kit.drum(-4.95,top(-4.95,0)+.05,0,.05,.12,CARBON);
+    for(const s of [-1,1])metal.rod([-5.15,top(-5.15,s*.3),s*.3],[-5.45,top(-5.15,s*.3)+1.05,s*.3],.008,CARBON,5);
   }
   // The screen: low and dark, round the front of the cockpit and back along its sides.
-  const SCREEN=[[-3.55,1.04,.13],[-2.7,1.04,.31],[-2.05,.98,.41],[-1.78,.62,.45],[-1.68,.22,.46],[-1.66,0,.46]];
+  const SCREEN=[[-4.05,1.10,.06],[-3.35,1.08,.24],[-2.7,1.05,.40],[-2.05,.98,.50],[-1.74,.66,.54],[-1.62,.30,.55],[-1.60,0,.55]];
   function screen(metal,glass){
     for(const side of [-1,1]){
-      const B=SCREEN.map(([x,z])=>[x,top(x,z),z*side]),U=SCREEN.map(([x,z,h])=>[x-h*.75,top(x,z)+h,z*side*.95]);
+      const sill=(x,z)=>top(x,z)+lip(x)*(1-smooth(-2.1,-1.6,x))*(Math.abs(z)>.9?1:.25);
+      const B=SCREEN.map(([x,z])=>[x,sill(x,z),z*side]),U=SCREEN.map(([x,z,h])=>[x-h*.95,sill(x,z)+h,z*side*.90]);
       for(let i=0;i<B.length-1;i++){const q=[B[i],B[i+1],U[i+1],U[i]];glass.quad(...(side>0?q:q.reverse()),'#24343f');}
-      pipe(metal,U,.016,CARBON,{round:.15,sides:6,caps:false});
+      pipe(metal,U,.034,CARBON,{round:.15,sides:7,caps:false});pipe(metal,B,.020,CHROME,{round:.15,sides:5,caps:false});
+      for(const i of [2,4])metal.rod(B[i],U[i],.024,CARBON,6);
     }
+  }
+  // The graphics on both outer sides: black nose and tail, a white and a silver
+  // blade running forward and up, her name and number. One canvas, a row for
+  // each side, laid on the painted surface.
+  function livery(scene){
+    const T=scene.T,{HULLS,LINES:L}=data(),W=2048,H=256,canvas=global.document.createElement('canvas');canvas.width=W;canvas.height=H*2;
+    const g=canvas.getContext('2d');
+    for(const [row,side] of [[0,1],[1,-1]]){
+      // u runs forward along her, v up her side; on the port side the nose is to the left.
+      const X=u=>(side>0?u:1-u)*W,Y=v=>(row+1-v)*H,shape=(points,color)=>{g.beginPath();points.forEach(([u,v],i)=>g[i?'lineTo':'moveTo'](X(u),Y(v)));g.closePath();g.fillStyle=color;g.fill();};
+      const blade=(low,rise,width,from,to,color)=>{const at=range(from,to,30),mid=u=>low+rise*u*u,w=u=>width*Math.sin(Math.PI*clamp((u-from)/(to-from),.03,.97))**.5;
+        shape([...at.map(u=>[u,mid(u)+w(u)]),...at.reverse().map(u=>[u,mid(u)-w(u)])],color);};
+      shape([[0,0],[.07,0],[.23,1],[0,1]],CARBON);shape([[.90,1],[.72,0],[1,0],[1,1]],CARBON);
+      blade(.20,.62,.05,.12,.95,WHITE);blade(.03,.62,.04,.08,.74,SILVER);blade(.40,.56,.018,.30,.86,CARBON);
+      g.save();g.textBaseline='middle';g.lineJoin='round';
+      // Where her name starts, in metres from the middle, read from either side.
+      const at=(x)=>((side>0?x+6.4:6.4-x)/12.8)*W,y=Y(.52);
+      g.font='italic 900 104px "Arial Black", Arial, sans-serif';g.lineWidth=12;g.strokeStyle=WHITE;
+      const start=at(side>0?-2.9:1.5);g.strokeText('RACERKAT',start,y,4.4/12.8*W);g.fillStyle=DARK;g.fillText('RACERKAT',start,y,4.4/12.8*W);
+      const badge=at(side>0?2.2:-3.5);g.fillStyle=WHITE;g.beginPath();g.ellipse(badge,y,42,66,0,0,7);g.fill();g.fillStyle=RED;g.beginPath();g.ellipse(badge,y,33,54,0,0,7);g.fill();
+      g.fillStyle=WHITE;g.textAlign='center';g.font='italic 900 52px Arial';g.fillText('40',badge-2,y+3,56);g.restore();
+    }
+    const texture=new T.CanvasTexture(canvas);texture.colorSpace=T.SRGBColorSpace;texture.anisotropy=8;
+    const position=[],uv=[],index=[],xs=range(L.transom+.01,L.stem-.01,46),cuts=[3,4,5,6,7,8,9,10];
+    for(const side of [-1,1]){
+      const base=position.length/3,n=cuts.length,row=side>0?0:1;
+      xs.forEach((x,i)=>{
+        const cut=section(x),u=(x+6.4)/12.8;
+        cuts.forEach((j,k)=>{const [y,z]=cut[j];position.push(x,y+.003,side*(HULLS+z+.005));uv.push(side>0?u:1-u,1-(row+1-k/(n-1))/2);});
+        if(i<xs.length-1)for(let k=0;k<n-1;k++){const a=base+i*n+k,q=[a,a+n,a+n+1,a,a+n+1,a+1];index.push(...(side>0?q:q.reverse()));}
+      });
+    }
+    const geometry=new T.BufferGeometry();geometry.setAttribute('position',new T.Float32BufferAttribute(position,3));geometry.setAttribute('uv',new T.Float32BufferAttribute(uv,2));geometry.setIndex(index);geometry.computeVertexNormals();
+    const mesh=new T.Mesh(geometry,new T.MeshPhysicalMaterial({map:texture,transparent:true,depthWrite:false,roughness:.26,clearcoat:1,clearcoatRoughness:.05,envMapIntensity:.65,polygonOffset:true,polygonOffsetFactor:-2}));
+    mesh.name='racerkat-livery';mesh.receiveShadow=true;scene.hull.add(mesh);
   }
   function wheel(scene,paint){
     const T=scene.T,Kit=global.SailingBoatDetails.Kit,k=new Kit(T);
@@ -122,7 +213,10 @@
     sponsons(kit);wing(kit);
     scene.deckMaterial=gloss;scene.hullMesh=kit.build(gloss);scene.hullMesh.name='racerkat-hull';scene.hullMesh.castShadow=scene.hullMesh.receiveShadow=true;scene.hull.add(scene.hullMesh);
     scene.laserHullSurfaces=[scene.hullMesh];
-    const at={...ENGINE,z:data().HULLS},drives=[-1,1].map(side=>global.TackRib.engine(scene,side,paint,gloss,steel,at,'500 hk'));scene.rudder=drives[1].steer;
+    const at={...ENGINE,z:data().HULLS},drives=[-1,1].map(side=>global.TackRib.engine(scene,side,paint,gloss,steel,at,'500R'));scene.rudder=drives[1].steer;
+    // Racing outboards: a bigger, deeper cowl than the RIB's, and its badge with it.
+    for(const {steer} of drives){const [cowl,,,badge]=steer.children;cowl.scale.set(1.22,1.10,1.24);badge.position.x*=1.22;badge.position.y*=1.10;badge.scale.set(1.25,1.25,1.25);}
+    livery(scene);
     const helm=wheel(scene,paint);
     scene.buildSailor();const person=scene.person;scene.helmPerson=person;
     const {LINES:L,HULLS}=data(),lamp=(x,y,z,color)=>{const mesh=scene.mesh(new T.SphereGeometry(.035,8,6),new T.MeshBasicMaterial({color}),scene.hull);mesh.position.set(x,y,z);mesh.visible=false;return mesh;};
