@@ -178,5 +178,42 @@
       knees:hips.map((p,i)=>joint(p,soles[i],.47,.47,{...knee,z:knee.z+(i?-1:1)*spread*.4})),
       elbows:shoulders.map((p,i)=>joint(p,grips[i],.32,.31,{...elbow,z:elbow.z+(i?-1:1)*spread}))};
   }
-  global.TackCraftKit={soft,plank,dRing,valve,cap,frame,roundPlan,loft,extrude,pipe,bend,frames,Ride,upright,body,clamp,mix,smooth};
+  // Several finished surfaces of one material as one geometry, so that they are
+  // drawn in one call. `colors` tints those that carry no colours of their own.
+  function join(T,parts,colors=[]){
+    const names=['position','normal','color','uv'].filter((n,k)=>k<2||parts.some((g,i)=>g.attributes[n]||(n==='color'&&colors[i]))),out={},index=[];
+    for(const n of names)out[n]=[];
+    parts.forEach((g,i)=>{const base=out.position.length/3,count=g.attributes.position.count,tint=colors[i]&&new T.Color(colors[i]);
+      for(const n of names){const a=g.attributes[n];
+        if(a&&!(n==='color'&&tint))for(let k=0;k<a.array.length;k++)out[n].push(a.array[k]);
+        else for(let k=0;k<count;k++)out[n].push(...(n==='uv'?[0,0]:tint?[tint.r,tint.g,tint.b]:[1,1,1]));}
+      const at=g.index;for(let k=0;k<(at?at.count:count);k++)index.push(base+(at?at.getX(k):k));
+      g.dispose();});
+    const g=new T.BufferGeometry();for(const n of names)g.setAttribute(n,new T.Float32BufferAttribute(out[n],n==='uv'?2:3));g.setIndex(index);return g;
+  }
+  // A cam cleat lying along x (turned by ry): a soft base, two jaws and the
+  // fairlead bar the rope passes under.
+  function cleat(kit,x,y,z,color,{ry=0,jaw='#8d979a',size=1}={}){
+    const s=size,c=Math.cos(ry),n=Math.sin(ry),at=(u,v)=>[x+(u*c+v*n)*s,z+(v*c-u*n)*s];
+    soft(kit,x,y+.008*s,z,.082*s,.018*s,.052*s,color,{r:.008*s,ry,seg:3});
+    for(const v of [-.013,.013]){const [px,pz]=at(.008,v);kit.drum(px,y+.028*s,pz,.012*s,.024*s,jaw,.009*s,8);}
+    const [px,pz]=at(-.028,0);soft(kit,px,y+.030*s,pz,.012*s,.012*s,.050*s,color,{r:.005*s,ry,seg:3});
+  }
+  // A screwed inspection hatch in any wall or deck: rim, sunk lid and grip bar.
+  function hatch(kit,at,normal,color,{r=.08,lid=color}={}){
+    const T=kit.T,m=onSkin(T,at,normal,Math.abs(normal[0])>.9?[0,0,1]:[1,0,0]);
+    const disc=new T.CylinderGeometry(r*.82,r*.82,.006,18);disc.rotateX(Math.PI/2).translate(0,0,.004);kit.add(disc,lid,m);
+    const rim=new T.TorusGeometry(r*.9,r*.11,6,18);rim.translate(0,0,.006);kit.add(rim,color,m);
+    const bar=new T.BoxGeometry(r*1.25,r*.2,.010);bar.translate(0,0,.011);kit.add(bar,color,m);
+  }
+  // A pulley block standing on a swivel: two round cheeks, the sheave between
+  // them and the spring that holds it up.
+  function block(kit,x,y,z,cheek,sheave,{r=.036}={}){
+    const T=kit.T,up=y+r*1.5;
+    kit.drum(x,y+.006,z,r*.8,.012,cheek,r*.65,10);
+    for(let i=0;i<3;i++)kit.place(new T.TorusGeometry(r*.36,r*.08,4,10),sheave,x,y+.015+i*r*.18,z,Math.PI/2);
+    for(const k of [-1,1])kit.place(new T.CylinderGeometry(r,r,r*.16,14),cheek,x,up,z+k*r*.3,Math.PI/2);
+    kit.place(new T.CylinderGeometry(r*.72,r*.72,r*.42,12),sheave,x,up,z,Math.PI/2);
+  }
+  global.TackCraftKit={join,cleat,hatch,block,soft,plank,dRing,valve,cap,frame,roundPlan,loft,extrude,pipe,bend,frames,Ride,upright,body,clamp,mix,smooth};
 })(globalThis);

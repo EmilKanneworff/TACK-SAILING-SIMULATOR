@@ -35,6 +35,8 @@ Læs forælderens PR (`gh pr view N --json files`) og gå listen igennem.
 **Hendes egne filer**
 1. `assets/simulation/<båd>.js`: kun hvis fysikken er ny.
 2. `assets/<båd>-model.js`: saml faste dele i få meshes (loft ca. 45.000 trekanter og 36 tegnekald).
+   Tegnekald spares med `TackCraftKit.join` (flader med samme materiale) og masteled med fast andel i radius (tegnes i ét kald).
+   Færdige småting: `cleat`, `hatch`, `block`.
 3. `assets/<båd>-helm.js`: kun motorbåde med egen førerplads.
 4. `assets/model-<båd>.webp`: billede til bådvalget, optaget fra spillet.
 5. `tests/<båd>.test.js`.
