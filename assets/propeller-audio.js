@@ -30,7 +30,10 @@ const KINDS={
  // The Daycruiser's sterndrive shifts like the Mahogni's: a dog clutch down in the leg.
  speedboat:{gear:1.50,push:4500,rush:.58,low:[240,1400],gurgle:.42,chop:.85,spit:0,splash:.9,clunk:['stern',1.6,1],deep:1,back:.9,calm:1},
  minijet:{gear:1,push:2500,rush:.48,low:[340,1400],gurgle:.40,chop:.5,spit:.03,splash:.45,calm:1},
- ferry:{gear:4.96,push:15900,rush:.95,low:[120,620],gurgle:0,chop:1,spit:0,splash:1.6,clunk:['deep',1.7,.72],back:.8},
+ ferry:{gear:4.96,push:15900,rush:.95,low:[120,620],gurgle:0,chop:1,spit:0,splash:1.6,clunk:['deep',1.7,.72],back:.8,tune:.72},
+ // A ferry on pods: astern they swing round, and the screws go on turning the
+ // right way in clean water, so nothing chops or chatters.
+ pods:{gear:4.96,push:15900,rush:.95,low:[120,620],gurgle:0,chop:1,spit:0,splash:1.6,clunk:['deep',1.7,.72],back:0,tune:.72},
  sail:{gear:2.55,push:3200,rush:.30,low:[170,900],gurgle:.60,chop:.6,spit:.34,splash:.8,clunk:['deep',3.2,1.3],back:.7,slosh:.8}
 };
 // The gear change is made from real recordings (docs/LYDKILDER.md), in two
@@ -101,7 +104,7 @@ class PropVoice{
  feed(){
   if(this.fed||!LOOPS.every(Bank.get))return;this.fed=true;
   const start=(name,rate,...to)=>{const s=Bank.source(this.ctx,name);s.playbackRate.value=rate;for(const n of to)s.connect(n);s.start(0,s.loopStart+(.4+this.seat*1.9)%2.5);this.sources.push(s);return s;};
-  this.bubbles=new Knob(start('bobler',1,this.lump).playbackRate,1,.02);start('skruevand',this.look===KINDS.ferry?.72:1-.06*this.seat,...this.water);
+  this.bubbles=new Knob(start('bobler',1,this.lump).playbackRate,1,.02);start('skruevand',this.look.tune||1-.06*this.seat,...this.water);
  }
  // The lever moves (order), and a moment later the box takes hold (bite). The
  // bump is harder with fast revs, with gas on the lever and when she comes from
