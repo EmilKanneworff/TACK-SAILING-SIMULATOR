@@ -308,13 +308,14 @@ function surfs(water){
   }
   return list;
 }
-// What the surf wave looks like at a place: how much of it is the thin upper face
-// that the daylight shines through, and how much the white lip that breaks along
-// the top and spills out over the back. Only for the picture of the sea.
+// What the surf wave looks like at a place, only for the picture of the sea:
+// face (the clean wall of water the daylight shines through), lip (the white,
+// aerated band on top and down the back), zone (the sea's own froth is kept off
+// there) and thin (1 under the lip, 0 at the foot, where the wall is thick).
 const surfLookShader=`
 uniform int surfCount;uniform vec4 surfAt[${SURFS}],surfSize[${SURFS}];
-vec2 surfLook(vec2 p){
-  vec2 look=vec2(0.);
+vec4 surfLook(vec2 p){
+  vec4 look=vec4(0.);
   for(int i=0;i<${SURFS};i++){
     if(i>=surfCount)break;
     vec4 at=surfAt[i],size=surfSize[i];vec2 rel=p-at.xy;
@@ -325,13 +326,17 @@ vec2 surfLook(vec2 p){
       float one=j==0?-1.:1.,across=lat*one,q=across-(.85*half_+.29*d);
       float share=size.w==0.?.75:one*size.w>0.?1.:.2,clean=step(.5,share);
       float tear=.5+.5*sin(d*3.1+lat*2.3-time*6.)*sin(lat*4.7-d*1.9+time*4.3);
-      float face=clean*tall*smoothstep(0.,1.8,d)*exp(-fade*fade/60.)*smoothstep(-1.5,-.35,q)*(1.-smoothstep(-.08,.22,q));
-      // Narrow and solid where it first pitches, wider and more torn further aft.
-      float wide=.27+.05*d,x=(q-.06-.025*d)/(q<.06+.025*d?wide*.7:wide*1.15);
-      float lip=.95*tall*(clean+.3*(1.-clean)*tear)*smoothstep(.7,2.2,d)*exp(-fade*fade/130.)*exp(-x*x)*(.72+.28*tear);
+      float wall=clean*tall*smoothstep(0.,1.4,d)*exp(-fade*fade/70.);
+      float face=wall*smoothstep(-2.2,-1.2,q)*(1.-smoothstep(.8,1.7,q));
+      // From just behind the edge of the lip, wider the further aft.
+      float back=.55+.07*d;
+      float lip=tall*(clean+.3*(1.-clean)*tear)*smoothstep(.6,2.,d)*exp(-fade*fade/130.)
+        *smoothstep(-.16-.008*d,.06,q+.07*(tear-.5))*(1.-smoothstep(back,back+.55,q+.3*(tear-.5)));
       float t=across-(.8*half_+.34*d);
       lip=max(lip,.7*towed*smoothstep(.5,2.,d)*exp(-late*late/81.)*exp(-t*t/.18)*(.6+.4*tear));
-      look=max(look,vec2(face,lip));
+      float zone=wall*smoothstep(-2.6,-1.6,q)*(1.-smoothstep(2.,2.8,q));
+      if(face>look.x)look.w=exp(-max(-q,0.)/.75);
+      look.xyz=max(look.xyz,vec3(face,lip,zone));
     }
   }
   return look;

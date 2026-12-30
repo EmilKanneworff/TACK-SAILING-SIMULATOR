@@ -2378,7 +2378,7 @@ class SailingScene {
         // afterwards a smooth streak where the wind finds no ripples to hold.
         vec4 laid=foamLaid(vWorld.xz,distanceToEye);laid.xyz*=foamShown;
         // A surf wave: a glassy face, and its lip laid down as fresh foam.
-        vec2 surf=surfLook(vWorld.xz);small*=1.-.75*surf.x;laid.xy=max(laid.xy,vec2(1.,.55)*surf.y*foamShown);vec2 onFoam=vWorld.xz-foamDrift;float stirred=laid.z;
+        vec4 surf=surfLook(vWorld.xz);small*=1.-.75*surf.x;laid.xyz*=1.-max(surf.x,surf.z);laid.xy=max(laid.xy,vec2(.55,.45)*surf.y*foamShown);vec2 onFoam=vWorld.xz-foamDrift;float stirred=laid.z;
         // \`breaking\` counts standard deviations above the breaking level.
         float breaking=-9.,capBack=0.;vec2 onWind=vec2(dot(vWorld.xz,detailAxis),dot(vWorld.xz,vec2(-detailAxis.y,detailAxis.x)));
         float capsHere=capShare(air.z)*foamShown;
@@ -2575,7 +2575,6 @@ class SailingScene {
         float milky=clamp(.55*laid.x+.62*laid.y+.10*laid.z+.45*smoothstep(.05,.5,stirred)*(laid.x+.5*laid.y),0.,1.);
         body=mix(body,vec3(.20,.29,.27)*(.30+.70*sunStrength)*light,.62*milky);
         body=mix(body,vec3(.185,.315,.235)*(.34+.70*sunStrength)*light,.80*cloud);
-        body=mix(body,vec3(.10,.245,.14)*(.4+.6*sunStrength),.82*surf.x);
         float crest=smoothstep(.25,1.9,seaFold*whitecap.x);
         float backlit=.25+.75*max(0.,-dot(normalize(eye.xz+1e-4),normalize(sunDir.xz)));
         // The upper part of a wave is a wall of water a metre or less through, and
@@ -2622,6 +2621,9 @@ class SailingScene {
         }
         // Facets below the horizon see other water, not sky.
         vec3 color=seen(body,reflection,reflectance,finest)*gustShade*cloudDim+glint;
+        // The wall of a surf wave is lit from within: dark at the foot, clear
+        // green where it grows thin. It mirrors little of the sky.
+        color=mix(color,mix(vec3(.012,.060,.032),vec3(.135,.355,.175),surf.w*surf.w)*(.35+.65*sunStrength)*cloudDim+.12*reflectance*reflection.rgb+glint,.92*surf.x);
         // Its ridge catches the light and its hollow lies dark, from any height.
         color*=1.+arm.x*(arm.x>0.?.42:.34);
         if(arm.y>.01){
@@ -2646,7 +2648,13 @@ class SailingScene {
           curl*=smoothstep(-.05,1.35,torn+.75*(curl-.62));
           // Far off the bubbles are too fine to draw. The crest is then only paler.
           curl*=.30+.70*smoothstep(-.05,.85,lace.w+bubbles.w+.3*fine.w);
+          curl*=1.-surf.z;
           color=mix(color,vec3(.80,.86,.85)*(.34+.48*sunStrength)*light,curl*(.80+.2*lace.z));
+        }
+        // The band of air and water along the top of a surf wave.
+        if(surf.y>.01){
+          float boil=texture2D(rippleNormals,vWorld.xz*.9+time*vec2(.21,-.17)).w+texture2D(rippleNormals,vWorld.zx*2.7-time*vec2(.13,.29)).w-1.;
+          color=mix(color,vec3(.84,.89,.89)*(.42+.5*sunStrength)*light*(.9+.3*boil),clamp(surf.y*(1.05+1.1*boil),0.,.96)*foamShown);
         }
         // The foam the boat has made. It gathers on the lumps of the churned
         // water, and the older it gets the more open water shows between.
