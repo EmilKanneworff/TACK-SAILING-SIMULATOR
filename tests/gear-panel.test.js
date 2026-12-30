@@ -20,7 +20,8 @@ const GEAR = {
   skiff: ['release', 'vang', 'board', 'anchor', 'berth'],
   folkboat: ['release', 'vang', 'traveller', 'heaveTo', 'anchor', 'mooring', 'berth', 'fenders'],
   optimist: ['release', 'vang', 'board', 'anchor', 'berth'],
-  '29er': ['release', 'vang', 'board', 'anchor', 'berth']
+  '29er': ['release', 'vang', 'board', 'anchor', 'berth'],
+  '12metre': ['release', 'vang', 'traveller', 'heaveTo', 'anchor', 'berth', 'fenders']
 };
 // The dials that open a group: a menu in the dials themselves, or a fold-out.
 // Vandsport (the dial 'play') opens the towed toys, the tube (owner's choice B, 29 Dec).
