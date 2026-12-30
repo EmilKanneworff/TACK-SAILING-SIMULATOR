@@ -7,7 +7,7 @@
    bucket, wheel and driver follow the simulation. */
 (function(global){
   'use strict';
-  const {soft,loft,pipe,Ride,upright,body,clamp,mix,smooth}=global.TackCraftKit;
+  const {soft,loft,pipe,cleat,discs,Ride,upright,body,clamp,mix,smooth}=global.TackCraftKit;
   const STEEL='#c4ccce',DARK='#0d0f10';
   const lines=()=>global.PowerboatLines.LINES.minijet,range=(a,b,n)=>Array.from({length:n+1},(_,i)=>mix(a,b,i/n));
   // A monotone line through a few points, as the simulation draws its own.
@@ -103,12 +103,6 @@
     metal.box(1.43,SHEER(1.43)-.21,0,.06,.05,.04,STEEL);
     for(const s of [-1,1])metal.box(lines().transom-.016,.16,s*.41,.02,.09,.045,STEEL);
   }
-  // A horn cleat: two feet and the bar across them.
-  function cleat(metal,x,y,z,yaw=0){
-    const dx=Math.cos(yaw)*.055,dz=Math.sin(yaw)*.055;
-    for(const k of [-.45,.45])metal.rod([x+dx*k,y,z+dz*k],[x+dx*k,y+.028,z+dz*k],.009,STEEL,6);
-    pipe(metal,[[x-dx,y+.036,z-dz],[x-dx*.4,y+.030,z-dz*.4],[x+dx*.4,y+.030,z+dz*.4],[x+dx,y+.036,z+dz]],.0085,STEEL,{round:.02,sides:6});
-  }
   // The small things on her: the rubbing strake and a sweep of paint along the
   // side, cleats, lamps, the padded dash with its instruments, and on the
   // transom the drain plugs and the step up out of the water.
@@ -123,13 +117,13 @@
           q=[at(a,lo(a)),at(b,lo(b)),at(b,hi(b)),at(a,hi(a))];mats.quad(...(side>0?q:q.reverse()),color);}};
       band(.16,.66,'#171b1e',.004);band(.72,.80,'#b02a22',.005);
       const deckZ=(x,in_=.11)=>side*(edge(x)-in_);
-      cleat(metal,.60,SHEER(.60),deckZ(.60,.06));cleat(metal,-1.30,SHEER(-1.30),deckZ(-1.30,.10));
+      for(const [x,in_] of [[.60,.06],[-1.30,.10]])cleat(metal,x,SHEER(x),deckZ(x,in_),STEEL,{size:.7});
       // Side lights on the foredeck.
       const lx=1.28,lz=side*Math.max(.05,edge(lx)-.075),ly=foreAt(lx,Math.abs(lz)/edge(lx));
       soft(mats,lx,ly+.016,lz,.07,.03,.034,'#16191b',{r:.012});
       mats.ball(lx+.012,ly+.026,lz+side*.008,.018,.014,.014,side>0?'#1fbf6a':'#d8362b',8);
       // Speakers in the sides of the well.
-      for(const [r,c,d] of [[.075,'#14171a',0],[.05,'#3b4145',.004],[.016,C.frame,.008]])mats.place(new mats.T.CylinderGeometry(r,r,.012,14),c,-.50,.30,side*(WELL.half-.022-d),Math.PI/2);
+      discs(mats,-.50,.30,side*(WELL.half-.022),[[.075,'#14171a'],[.05,'#3b4145',.004],[.016,C.frame,.008]],{axis:'z',way:-side});
       // Fuel cap and deck vent beside the hatch.
       metal.drum(-.90,SHEER(-.90)+.006,side*.55,.036,.014,STEEL);metal.drum(-.90,SHEER(-.90)+.015,side*.55,.022,.006,'#2b3033');
       // Drain plugs in the transom.
@@ -143,7 +137,7 @@
     // on the slant of the dash.
     const lean=Math.atan(.14/(ridge(WELL.fore)-WELL.floor)),face=(y,out=0)=>WELL.fore+(ridge(WELL.fore)-y)*Math.tan(lean)-out;
     soft(mats,face(.45,.008),.45,WHEEL.z,.016,.17,.46,'#9aa3a8',{r:.008,rz:lean});
-    for(const dz of [-.16,.16])for(const [r,c,d] of [[.052,STEEL,.020],[.042,'#101315',.024]])mats.place(new mats.T.CylinderGeometry(r,r,.008,16),c,face(.47,d),.47,WHEEL.z+dz,0,0,Math.PI/2+lean);
+    for(const dz of [-.16,.16])discs(mats,face(.47),.47,WHEEL.z+dz,[[.052,STEEL,.020],[.042,'#101315',.024]],{lean,sides:16,thick:.008});
     for(const dz of [-.16,.16])mats.box(face(.485,.030),.485,WHEEL.z+dz+.008,.004,.040,.006,'#e2532f',.55,0,lean);
     soft(mats,face(.33,.018),.33,0,.03,.14,.24,'#15181a',{r:.012,rz:lean});mats.box(face(.33,.036),.33,0,.004,.11,.20,'#2b7ea6',0,0,lean);
     for(let i=0;i<5;i++)mats.box(face(.385,.022),.385,WHEEL.z-.12+i*.06,.014,.024,.022,i===4?'#b02a22':'#15181a',0,0,lean);

@@ -9,7 +9,7 @@
    follow the simulation. */
 (function(global){
   'use strict';
-  const {soft,pipe,Ride,upright,body,clamp,mix,smooth}=global.TackCraftKit;
+  const {soft,pipe,skin:surface,curve,cleat,discs,Ride,upright,body,clamp,mix,smooth}=global.TackCraftKit;
   const HULL='#f3f3ef',BOTTOM='#e4e6e2',BAND='#1a2740',PIN='#8e2f2c',RUB='#8b9297',DECK='#eff0ec',TEAK='#a0703f',GROOVE='#3d2a1a',INLAY='#d9d5c9',
     CUSHION='#ddd0b4',PIPING='#1f2a3e',DARK='#101315',DASH='#222a33',GLASS='#14191c',CHROME='#d5dcde',STEEL='#c9d1d3',DRIVE='#2a2f33';
   const lines=()=>global.PowerboatLines.LINES.speedboat,range=(a,b,n)=>Array.from({length:n+1},(_,i)=>mix(a,b,i/n));
@@ -27,25 +27,6 @@
   // The foredeck from the deck edge (t 1) to the middle (t 0).
   const foreAt=(x,t)=>{const L=lines();return L.sheer.y(x)+dome(x)*(1-t*t);};
 
-  // Strips between rows of points of the same length, on both sides. The shading
-  // runs smoothly from strip to strip, except across the columns named in folds.
-  function surface(kit,rows,color,{flip=false,colors=null,folds=[]}={}){
-    const T=kit.T,m=rows.length,ends=[0,...folds,rows[0].length-1];
-    for(const side of [-1,1])for(let k=0;k<ends.length-1;k++){
-      const from=ends[k],n=ends[k+1]-from+1,all=[],faces=[];
-      rows.forEach(r=>{for(const q of r.slice(from,from+n))all.push(q[0],q[1],q[2]*side);});
-      for(let i=0;i<m-1;i++)for(let j=0;j<n-1;j++){const a=i*n+j,b=a+n;if((side>0)!==flip)faces.push(a,b,a+1,a+1,b,b+1);else faces.push(a,a+1,b,a+1,b+1,b);}
-      const whole=new T.BufferGeometry();whole.setAttribute('position',new T.Float32BufferAttribute(all,3));whole.setIndex(faces);whole.computeVertexNormals();
-      const normals=whole.attributes.normal;
-      for(let j=0;j<n-1;j++){
-        const position=[],normal=[],index=[];
-        for(let i=0;i<m;i++)for(const c of [j,j+1]){const v=i*n+c;position.push(all[v*3],all[v*3+1],all[v*3+2]);normal.push(normals.getX(v),normals.getY(v),normals.getZ(v));}
-        for(let i=0;i<m-1;i++){const a=i*2;if((side>0)!==flip)index.push(a,a+2,a+1,a+1,a+2,a+3);else index.push(a,a+1,a+2,a+1,a+3,a+2);}
-        const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(position,3));g.setAttribute('normal',new T.Float32BufferAttribute(normal,3));g.setIndex(index);kit.add(g,colors?colors(from+j):color);
-      }
-      whole.dispose();
-    }
-  }
   // Outside of the hull: keel, V-bottom, the chine with its lip, the flared side
   // with its navy band and pin stripe, the grey rubbing strake where hull meets
   // deck, and the rounded shoulder of the deck moulding in to the deck edge.
@@ -121,13 +102,6 @@
   // The screen: long and low, from beside the helm forward and round to a
   // centre light that opens, in a bright frame, leaning aft.
   const SCREEN=[[-.78,.90,.02],[-.38,.93,.19],[.08,.93,.31],[.52,.88,.39],[.86,.73,.43],[1.04,.48,.44],[1.12,.22,.45],[1.14,0,.45]];
-  // The same line with a rounder run through the points it passes.
-  function curve(points,each=2){
-    const at=i=>points[clamp(i,0,points.length-1)],out=[];
-    for(let i=0;i<points.length-1;i++)for(let j=0;j<each;j++){const t=j/each,[a,b,c,d]=[at(i-1),at(i),at(i+1),at(i+2)];
-      out.push(b.map((v,k)=>.5*(2*v+(c[k]-a[k])*t+(2*a[k]-5*v+4*c[k]-d[k])*t*t+(3*v-a[k]-3*c[k]+d[k])*t*t*t)));}
-    out.push(points.at(-1));return out;
-  }
   function screen(metal,glass){
     const L=lines(),deckAt=(x,z)=>x>WELL.fore?foreAt(x,Math.min(1,z/L.sheer.z(x))):L.sheer.y(x)+.015+rise(x);
     const base=([x,z])=>[x,deckAt(x,z),z],top=p=>{const [x,z,h]=p,b=base(p),lean=mix(.34,.08,clamp((z-.2)/.7,0,1));return [x-lean*h/.45,b[1]+h,z*.955];};
@@ -142,11 +116,6 @@
     const foot=base(SCREEN[5]),mid=top(SCREEN[5]);
     metal.drum(foot[0]+.035,foot[1]+.02,foot[2],.022,.035,DARK);
     metal.rod([foot[0]+.03,foot[1]+.035,foot[2]],[mix(foot[0],mid[0],.75)+.035,mix(foot[1],mid[1],.75),foot[2]-.14],.006,DARK,5);
-  }
-  // A horn cleat: two feet and the bar across them.
-  function cleat(metal,x,y,z){
-    for(const k of [-.04,.04])metal.rod([x+k,y,z],[x+k,y+.038,z],.012,CHROME,6);
-    pipe(metal,[[x-.10,y+.052,z],[x-.04,y+.042,z],[x+.04,y+.042,z],[x+.10,y+.052,z]],.012,CHROME,{round:.03,sides:6});
   }
   // The small things on her: a rounded rubbing strake with its bright insert, her
   // type on the quarters, lamps, the anchor on its roller, seams in the
@@ -176,7 +145,7 @@
       const lx=2.9,lz=s*(L.sheer.z(lx)-.02),ly=L.sheer.y(lx)+.035;
       soft(kit,lx-.035,ly,lz,.09,.045,.05,CHROME,{r:.018});kit.ball(lx+.012,ly+.004,lz,.02,.018,.022,s>0?'#1d9d58':'#c8342a',8);
       // Speakers in the coaming beside the sofa.
-      for(const [r,c,d] of [[.085,CHROME,0],[.066,DARK,.006],[.020,STEEL,.012]])kit.place(new kit.T.CylinderGeometry(r,r,.012,16),c,-2.0,f+.20,s*(inner(-2.0)-.022-d),Math.PI/2);
+      discs(kit,-2.0,f+.20,s*(inner(-2.0)-.022),[[.085,CHROME],[.066,DARK,.006],[.020,STEEL,.012]],{axis:'z',way:-s,sides:16});
       // A trim tab under the quarter and a drain in the transom.
       soft(metal,x0-.10,L.chineY(x0)-.01,s*.72,.24,.018,.34,STEEL,{r:.006,rz:.10});
       metal.rod([x0,.14,s*.72],[x0-.14,L.chineY(x0),s*.72],.016,CHROME,6);
@@ -303,7 +272,7 @@
       // A rail on the coaming beside the sofa.
       const c=(x,h)=>[x,L.sheer.y(x)+h,s*(L.sheer.z(x)-.06)];
       pipe(metal,[c(-2.35,0),c(-2.22,.15),c(-1.25,.15),c(-1.10,0)],.013,CHROME,{round:.06,sides:6});
-      for(const x of [-2.75,-.95,3.0])cleat(metal,x,(x>WELL.fore?foreAt(x,.9):L.sheer.y(x))+.012,s*Math.max(.07,L.sheer.z(x)-.09));
+      for(const x of [-2.75,-.95,3.0])cleat(metal,x,(x>WELL.fore?foreAt(x,.9):L.sheer.y(x))+.012,s*Math.max(.07,L.sheer.z(x)-.09),CHROME);
     }
     metal.box(3.30,L.sheer.y(3.3)+.04,0,.24,.05,.09,CHROME);
     metal.rod([-2.85,L.sheer.y(-2.85),-.98],[-2.87,L.sheer.y(-2.85)+.95,-.98],.012,STEEL,6);
