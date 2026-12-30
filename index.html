@@ -4901,7 +4901,7 @@ class SailingScene {
   posePerson(person,body){
     if(person.build)body=global.TackCharacterView.fit(person,body);
     const v=point=>this.V(point.x,point.y,point.z);
-    const geometry=global.SailingGraphics.crewGeometry(this.T),detailed=this.crewDetail!==false;
+    const geometry=global.SailingGraphics.crewGeometry(this.T),detailed=this.crewDetail!==false&&!this.model.plainCrew;
     const hip=v(body.pelvis),chest=v(body.chest),head=v(body.head),up=head.clone().sub(chest).normalize();
     // The imported mesh includes the upper neck. Seat it closer to the vest collar.
     head.addScaledVector(up,-.065);
@@ -5092,22 +5092,22 @@ class SailingScene {
     }
     const box=new T.BoxGeometry(),reflective=this.mat('#bac8bd',{roughness:.66,envMapIntensity:.44});
     p.vestDetails=[this.instances(box,darkCloth,p.torso,trim),this.instances(box,reflective,p.torso,panels)];
-    p.belt=this.mesh(new T.SphereGeometry(.17,12,8),suit,this.sailor);p.belt.scale.set(1.05,.47,.77);
+    const plain=this.model.plainCrew;p.belt=this.mesh(new T.SphereGeometry(.17,...(plain?[8,5]:[12,8])),suit,this.sailor);p.belt.scale.set(1.05,.47,.77);
     if(this.model.racingYacht||this.model.wings)p.harness=this.mesh(new T.TorusGeometry(.028,.006,5,12),this.materials.metal,this.sailor);
     p.neck=this.cylinder([0,0,0],[0,1,0],.048,skin,this.sailor,.046);
     p.head=this.mesh(geometry.head,skin.clone(),this.sailor);p.head.material.vertexColors=true;p.head.name='MakeHuman face';
     const helmet=this.isFoiler;
     const capMaterial=this.mat(helmet?'#eaebe0':this.crewBuilt%3===1?'#435e66':'#e3e3d7',{roughness:helmet?.38:.92});
-    p.cap=this.mesh(new T.SphereGeometry(.095,15,10,0,TAU,0,Math.PI*.54),capMaterial,this.sailor);
+    p.cap=this.mesh(new T.SphereGeometry(.095,...(plain?[8,4]:[15,10]),0,TAU,0,Math.PI*.54),capMaterial,this.sailor);
     p.cap.scale.set(helmet?1.08:.97,helmet?1.10:.95,helmet?1.20:1.13);
-    p.brim=this.mesh(new T.SphereGeometry(1,12,7),capMaterial,this.sailor);p.brim.scale.set(.074,.007,helmet?.030:.058);p.brim.rotation.x=.16;
+    p.brim=this.mesh(new T.SphereGeometry(1,...(plain?[7,4]:[12,7])),capMaterial,this.sailor);p.brim.scale.set(.074,.007,helmet?.030:.058);p.brim.rotation.x=.16;
     p.glasses=this.mesh(new T.CylinderGeometry(.080,.076,.030,14,1,true,-1.12,2.24),this.mat('#1d2b30',{roughness:.22,metalness:.2,side:T.DoubleSide,envMapIntensity:.8}),this.sailor);
-    p.rig=new global.SailingCrewRig(T,this.mat('#34434a',{roughness:.9,vertexColors:true,normalMap:fabric,normalScale:new T.Vector2(.21,.21)}),this.isFoiler&&!this.isCat);
+    p.rig=new global.SailingCrewRig(T,this.mat('#34434a',{roughness:.9,vertexColors:true,normalMap:fabric,normalScale:new T.Vector2(.21,.21)}),this.isFoiler&&!this.isCat,plain);
     this.sailor.add(p.rig.mesh);
     p.feet=[0,1].map(()=>this.mesh(geometry.boot,boot,this.sailor));
     p.hands=[0,1].map(i=>{const hand=this.mesh(geometry.grip,skin,this.sailor);hand.scale.x=i===0?1:-1;return hand;});
     this.sailor.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true;}});
-    this.crewClose?.add(p);
+    if(!plain)this.crewClose?.add(p);
   }
   sailPoint(u,v,s){this.sailView.read(s,null,0,true);return this.sailView.at(u,v,this.V(0,0,0));}
   updateBoat(s,env,dt){
@@ -8640,7 +8640,8 @@ function sailWork(type,model){
   const phase=waiting?'waiting':level>=1&&rising?'up':level<=0&&!rising?'down':rising?'rising':'lowering';
   const text={waiting:'Venter',up:'Oppe',down:furls?'Rullet ind':'Nede',
     rising:furls?'Rulles ud…':'Sættes…',lowering:furls?'Rulles ind…':'Tages ned…'}[phase];
-  return {name,ordered,level,phase,doused,blocked,text};
+  const under=type==='jib'&&model.jibDownUnderExtra&&ordered&&level<1&&state.spinnaker?.requested&&state.spinnaker.hoist>.6;
+  return {name,ordered,level,phase,doused,blocked,text:under?'Nede under spileren':text};
 }
 function toggleSail(type){
   const model=P.configFor(state),work=sailWork(type,model);

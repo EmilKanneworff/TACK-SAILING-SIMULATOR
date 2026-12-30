@@ -19,6 +19,10 @@ function config(){
   kind:'keelboat',length:21.2,referenceWaterline:14.0,beam:3.66,hullDepth:2.3,deckY:.95,rocker:.3,chinePower:2.4,
   // She is steered with a wheel.
   wheel:true,
+  // Eleven figures are many: they are drawn as the far figure, without a face.
+  plainCrew:true,
+  // Her genoa is taken down while the spinnaker stands.
+  jibDownUnderExtra:true,
   // The hull above the keel. Columns: x, half beam and height at the sheer, the
   // bottom at the middle, fullness of the section and the rise of the bottom.
   // Long overhangs: the waterline is about 13.7 m.
@@ -51,7 +55,7 @@ function config(){
   // The cloth of the cruiser's sails.
   cut:'yacht',
   // Class, country and number on her mainsail.
-  sailMark:['12','US','15'],
+  sailMark:['12','D','12'],
   cleats:[{x:8.4,rise:.35},{x:.6,rise:0},{x:-9.0,rise:.06}],
   // A long, shallow working deck from the wheel to abaft the mast.
   cockpitMinX:-8.0,cockpitMaxX:-.4,cockpitHalfWidth:.95,cockpitFloorY:.42,cockpitRadius:.18,crewX:-7.3,

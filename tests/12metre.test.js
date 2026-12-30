@@ -80,3 +80,12 @@ test('she comes through the wind and sails on the other tack', () => {
   assert.ok(Math.abs(P.wrap(s.theta - 132 * D)) < 15 * D, `heading ${s.theta / D}`);
   assert.ok(Math.hypot(s.vx, s.vy) / KNOT > 4.5, 'way after the tack');
 });
+
+test('her genoa comes down once the spinnaker is up, and goes up again when it is taken down', () => {
+  const env = field(6), s = launch(env, 140, .3), theta = -50 * D;
+  const hold = (spinnaker, seconds) => { for (let i = 0; i < seconds * 60; i++) sim.stepBoat(s, { steer: helm(s, theta), trim: 0, crewPose: 2, difficulty: 'easy', spinnaker, downwindType: 'spinnaker' }, env, dt); };
+  hold(true, 25);
+  assert.ok(s.spinnaker.hoist > .99 && s.sail.jib.area < .005, `jib ${s.sail.jib.area} with hoist ${s.spinnaker.hoist}`);
+  hold(false, 25);
+  assert.ok(s.sail.jib.area > c.jibArea * .9, `jib ${s.sail.jib.area} after the spinnaker`);
+});
