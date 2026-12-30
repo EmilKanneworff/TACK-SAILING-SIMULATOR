@@ -104,6 +104,56 @@ for (const level of ['easy', 'medium', 'hard']) {
   });
 }
 
+// Two boats on a collision course halfway up the first beat. `tack` 1 has the
+// wind over her starboard side.
+function crossing(withPort) {
+  const env = weather('laser'), model = sim.Course.geometry.makeModel(env, sim.profiles.get('laser'), 'gates');
+  const Helm = require('../assets/rival-helm.js');
+  const world = { time: 40, boatId: 'laser', seaState: P.seaTarget(env) };
+  P.advanceWaveProfile(world, env);
+  const from = (90 - env.direction) * P.DEG, mark = model.buoys.find(b => b.id === 'mark-1');
+  const start = model.startLine.centre, meet = { x: (start.x + mark.x) / 2, y: (start.y + mark.y) / 2 };
+  const boats = (withPort ? [1, -1] : [1]).map(tack => {
+    const theta = from + tack * 45 * P.DEG;
+    const state = sim.createBoat('laser', { x: meet.x - 18 * Math.cos(theta), y: meet.y - 18 * Math.sin(theta), theta,
+      vx: 2.3 * Math.cos(theta), vy: 2.3 * Math.sin(theta), sheet: .9, crewSide: -1, time: world.time }, env);
+    const course = new sim.Course(env, 'course', 'gates', model);
+    course.storage = false;
+    course.beginCountdown(0, state);
+    course.started = true; course.phase = 'racing';
+    // One whose habit is this tack to begin with.
+    let helm;
+    for (let seed = 1; seed < 40; seed++) {
+      helm = Helm.createHelm({ sim, boatId: 'laser', course, level: 'hard', seed });
+      helm.control({ ...state }, env, { now: 40, dt });
+      if (helm.status.tack === tack) break;
+    }
+    return { id: tack > 0 ? 'starboard' : 'port', state, helm, track: [] };
+  });
+  let touches = 0, near = Infinity;
+  for (let n = 0; n < 60 * 12; n++) {
+    world.time += dt;
+    P.advanceSea(world, env, dt);
+    for (const b of boats) {
+      const others = boats.filter(o => o !== b).map(o => ({ id: o.id, x: o.state.x, y: o.state.y, vx: o.state.vx, vy: o.state.vy, theta: o.state.theta, length: 4.23 }));
+      if (n % 3 === 0) b.control = b.helm.control(b.state, env, { now: world.time, dt: dt * 3, others });
+      sim.stepFleetBoat(b.state, b.control, { ...env, ironsHelp: b.control.ironsHelp, helmHold: false }, dt, world, world.time * 1000);
+      b.track.push(b.state.theta);
+    }
+    touches += sim.resolveContacts(boats.map(b => ({ id: b.id, state: b.state })))?.pairs?.length ?? 0;
+    if (boats.length > 1) near = Math.min(near, Math.hypot(boats[0].state.x - boats[1].state.x, boats[0].state.y - boats[1].state.y));
+  }
+  return { boats, touches, near };
+}
+
+test('on crossing tacks the port boat keeps clear and the starboard boat holds her course', t => {
+  const alone = crossing(false), both = crossing(true);
+  const turned = Math.max(...both.boats[0].track.map((theta, i) => Math.abs(P.wrap(theta - alone.boats[0].track[i]))));
+  t.diagnostic(`nærmest ${both.near.toFixed(1)} m, styrbordsbåden drejede ${(turned / P.DEG).toFixed(1)} grader af sin kurs`);
+  assert.equal(both.touches, 0);
+  assert.ok(turned < 8 * P.DEG);
+});
+
 test('boats reckoned at half rate far from the player still finish', t => {
   const run = race({ coarse: true });
   t.diagnostic(report(run));

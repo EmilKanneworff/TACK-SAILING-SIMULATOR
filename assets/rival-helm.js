@@ -295,7 +295,7 @@
      * clear she does what the rules' answer says, in good time; with the right
      * of way she holds her course until it is plain the other will not keep
      * clear. */
-    const rooms = new Map();
+    const rooms = new Map(), doing = new Map();
     function sailByRules(s, want, origin, others, mark) {
       const me = asRuled({ ...s, id: ME, length: c.length }, origin);
       let worst = null;
@@ -314,8 +314,13 @@
           if (held?.visit === course.index) ctx.markRoom = held.to;
         }
         const ruling = Rules.rightOfWay(me, them, ctx), mine = ruling.keepClear === 'a';
-        const action = mine ? ruling.action : ruling.rowAction;
+        let action = mine ? ruling.action : ruling.rowAction;
         const time = ruling.closest?.time ?? 0;
+        // Once she has begun to keep clear she goes on until there is a length
+        // to spare, or she would swing back towards the other each time.
+        const begun = doing.get(o.id);
+        if (mine && action === 'hold' && begun && time > 0 && ruling.margin < c.length) action = begun;
+        if (mine && action !== 'hold') doing.set(o.id, action); else doing.delete(o.id);
         // Boats lengths apart and a while off are left to later.
         if (action === 'hold' || time > 8) continue;
         const urgency = time + distance / size;
