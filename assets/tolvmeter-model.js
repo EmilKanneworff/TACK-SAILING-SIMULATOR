@@ -26,20 +26,20 @@
       }};
   }
 
-  const stations=m=>{const a=m.hullSections[0][0],b=m.hullSections.at(-1)[0];return range(0,1,60).map(t=>mix(a,b,.5*t+.25*(1-Math.cos(Math.PI*t))));};
+  const stations=m=>{const a=m.hullSections[0][0],b=m.hullSections.at(-1)[0];return range(0,1,36).map(t=>mix(a,b,.5*t+.25*(1-Math.cos(Math.PI*t))));};
 
   // The shell: rounded sections from the sheer down to the middle, and the
   // narrow transom at the end of the counter.
   function shell(T,m){
     const B=global.SailingBoats,out=soup(),xs=stations(m);
     const half=x=>Math.max(.008,B.halfBeamAt(m,x));
-    const section=(x,side)=>range(0,1,30).map(t=>{const r=1-t**1.8,z=r*half(x);return [x,B.hullBottom(m,x,z),side*z];});
+    const section=(x,side)=>range(0,1,16).map(t=>{const r=1-t**1.8,z=r*half(x);return [x,B.hullBottom(m,x,z),side*z];});
     for(const side of [-1,1]){
       const rows=xs.map(x=>[[x,B.deckAt(m,x,half(x)),side*half(x)],...section(x,side)]);
       out.grid(T,side>0?rows:rows.slice().reverse(),()=>'#ffffff');
     }
     const aft=xs[0],w=half(aft);
-    out.grid(T,range(-1,1,16).map(f=>[[aft,B.hullBottom(m,aft,Math.abs(f)*w),f*w],[aft,B.deckAt(m,aft,f*w),f*w]]),()=>'#ffffff');
+    out.grid(T,range(-1,1,10).map(f=>[[aft,B.hullBottom(m,aft,Math.abs(f)*w),f*w],[aft,B.deckAt(m,aft,f*w),f*w]]),()=>'#ffffff');
     return out.build(T);
   }
 
@@ -57,8 +57,8 @@
   // Teak laid fore and aft, with the long well cut out.
   function deck(T,m,mould){
     const B=global.SailingBoats,c=m.cockpit,bow=m.hullSections.at(-1)[0],aft=m.hullSections[0][0];
-    const xs=[...range(aft,c.x0-.001,6),c.x0,...range(c.x0+.3,c.x1-.3,18),c.x1,c.x1+.001,...range(c.x1+.4,bow,26)];
-    const half=x=>Math.max(.008,B.halfBeamAt(m,x)),open=x=>x>=c.x0&&x<=c.x1,planks=18;
+    const xs=[...range(aft,c.x0-.001,4),c.x0,...range(c.x0+.3,c.x1-.3,10),c.x1,c.x1+.001,...range(c.x1+.4,bow,16)];
+    const half=x=>Math.max(.008,B.halfBeamAt(m,x)),open=x=>x>=c.x0&&x<=c.x1,planks=10;
     for(const side of [-1,1])for(let k=0;k<planks;k++){
       const rows=xs.map(x=>{const w=half(x),inner=open(x)?Math.min(c.halfWidth,w-.12):0;
         return [mix(inner,w,k/planks),mix(inner,w,(k+.9)/planks),mix(inner,w,(k+1)/planks)].map(z=>[x,B.deckAt(m,x,z),side*z]);});
@@ -72,7 +72,7 @@
   // The well: varnished sides, a teak floor and two bulkheads. Towards the
   // stern the hull rises, and the floor stays inside its planking.
   function well(T,m,mould){
-    const B=global.SailingBoats,c=m.cockpit,z=x=>Math.min(c.halfWidth,Math.max(.02,B.halfBeamAt(m,x)-.12)),xs=range(c.x0,c.x1,20);
+    const B=global.SailingBoats,c=m.cockpit,z=x=>Math.min(c.halfWidth,Math.max(.02,B.halfBeamAt(m,x)-.12)),xs=range(c.x0,c.x1,12);
     const low=x=>{let w=z(x)-.05;while(w>.05&&B.hullBottom(m,x,w+.05)>c.floorY-.03)w-=.02;return w;};
     for(const side of [-1,1]){
       const wall=xs.map(x=>[[x,B.deckAt(m,x,z(x)),side*z(x)],[x,c.floorY,side*low(x)]]);
@@ -101,7 +101,7 @@
     const keel=scene.mesh(extrude(T,[[3.4,-1.45],[2.2,-2.05],[1.2,-2.66],[-2.6,-2.70],[-4.45,-1.0],...under.slice().reverse()],.20),
       scene.mat(ANTIFOUL,{roughness:.6}),scene.hull);
     keel.name='tolv-keel';keel.castShadow=true;keel.userData.physicalDepth=2.7;scene.keel=keel;
-    const lead=scene.mesh(new T.SphereGeometry(1,24,12),keel.material,scene.hull);
+    const lead=scene.mesh(new T.SphereGeometry(1,16,8),keel.material,scene.hull);
     lead.scale.set(2.3,.36,.34);lead.position.set(-.6,-2.34,0);lead.castShadow=true;lead.name='tolv-lead';
   }
 
@@ -119,13 +119,13 @@
     // The wheel on its pedestal. It turns about the boat's length.
     const wheel=scene.helmWheel=new T.Group();wheel.position.set(WHEEL.x,WHEEL.y,0);wheel.userData.radius=WHEEL.radius;scene.hull.add(wheel);
     const wood=scene.mat(VARNISH,{roughness:.3});
-    const rim=scene.mesh(new T.TorusGeometry(WHEEL.radius,.032,8,40),wood,wheel);rim.rotation.y=Math.PI/2;rim.castShadow=true;
+    const rim=scene.mesh(new T.TorusGeometry(WHEEL.radius,.032,6,24),wood,wheel);rim.rotation.y=Math.PI/2;rim.castShadow=true;
     for(let i=0;i<8;i++){const a=i*TAU/8;scene.cylinder([0,0,0],[0,Math.cos(a)*(WHEEL.radius+.10),Math.sin(a)*(WHEEL.radius+.10)],.018,wood,wheel);}
     scene.cylinder([WHEEL.x+.03,m.cockpit.floorY,0],[WHEEL.x+.03,WHEEL.y,0],.075,scene.mat(BRONZE,{metalness:.7,roughness:.35}),scene.hull);
     scene.winches=[];
     // A tall mast, tapering above the hounds and bending with the sail.
     const spar=scene.sparMaterial=new T.MeshStandardMaterial({color:SPAR,roughness:.35,metalness:.25,envMapIntensity:.5});
-    const sides=12,rows=24,foot=m.cockpit.floorY,position=[],index=[];
+    const sides=8,rows=16,foot=m.cockpit.floorY,position=[],index=[];
     for(let j=0;j<=rows;j++)for(let i=0;i<=sides;i++){
       const a=-i/sides*TAU,r=.16*mix(1,.45,Math.max(0,j/rows-.5)*2);position.push(Math.cos(a)*r*1.25,j/rows,Math.sin(a)*r);
       if(j<rows&&i<sides){const p=j*(sides+1)+i,q=p+sides+1;index.push(p,q,p+1,p+1,q,q+1);}
