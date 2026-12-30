@@ -7323,6 +7323,13 @@ function reset(which=mode,preparedCourse){
   state=Sim.createBoat(env.boatId,initial,env);
   if(quay)state.motor=Object.assign(globalThis.SailingFerry.create(),{moored:quay.id,moorOrder:true,ramp:1,rampOrder:1});
   if(ordinaryFree)launch?.begin(state,env.difficulty);
+  // Her start sheet is the one on her card. Without one, a keelboat (ballast, no
+  // engine) starts 45 % home, so the first tack comes through, and the rest as before.
+  const rig=P.configFor(state),startSheet=SailingBoatCards.CARDS[state.boatId]?.startSheet??(rig.ballastMass&&!rig.propulsion?.45:null);
+  if(mode==='free'&&!waveTrial&&!windTrial&&!state.tow&&startSheet!=null){
+    state.sheet=P.sheetFromTrim(startSheet,state);
+    state.boom=Math.sign(state.boom)*Math.min(Math.abs(state.boom),P.boomLimit(state.sheet,state));
+  }
   bridge?.reset(state);heldHelm.centre();look.reset();
   sheetTarget=state.sheet;previous=snapshot(state);acc=0;track=[];lastTrack=-1;
   if(world){world.lastTime=-1;world.cameraReady=false;}
