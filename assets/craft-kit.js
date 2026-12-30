@@ -1,22 +1,69 @@
-/* Shapes shared by the fast craft: soft boxes, lofted bodies, bent pipes and
-   swept tubes for the fittings kit, and a person who stands or rides and
-   gives in the knees when the craft does not. */
+/* Shapes shared by the boats: soft boxes, soft roofs, window surrounds, lofted
+   bodies, bent pipes and swept tubes for the fittings kit, and a person who
+   stands or rides and gives in the knees when the craft does not. */
 (function(global){
   'use strict';
   const clamp=(x,a,b)=>Math.max(a,Math.min(b,x)),mix=(a,b,t)=>a+(b-a)*t;
   const smooth=(a,b,x)=>{const t=clamp((x-a)/(b-a),0,1);return t*t*(3-2*t);};
 
-  // A box whose edges are rounded with radius r. taper narrows the top.
-  function soft(kit,x,y,z,sx,sy,sz,color,{r=.04,rx=0,ry=0,rz=0,taper=1}={}){
-    const T=kit.T,h=[sx/2,sy/2,sz/2],R=Math.min(r,...h),g=new T.BoxGeometry(2,2,2,5,5,5),p=g.attributes.position,n=g.attributes.normal,q=[0,0,0];
+  // A box whose edges are rounded with radius r. taper narrows the top. Small
+  // boxes can do with seg 3: 108 triangles instead of 300.
+  function soft(kit,x,y,z,sx,sy,sz,color,{r=.04,rx=0,ry=0,rz=0,taper=1,seg=5}={}){
+    const T=kit.T,h=[sx/2,sy/2,sz/2],R=Math.min(r,...h),g=new T.BoxGeometry(2,2,2,seg,seg,seg),p=g.attributes.position,n=g.attributes.normal,q=[0,0,0];
     for(let i=0;i<p.count;i++){
-      const at=[p.getX(i),p.getY(i),p.getZ(i)].map((v,k)=>{const step=Math.round((Math.abs(v)*5-1)/2),s=Math.sign(v);return s*[h[k]-R,h[k]-.42*R,h[k]][step];});
+      const at=[p.getX(i),p.getY(i),p.getZ(i)].map((v,k)=>{const step=Math.round((Math.abs(v)*seg-1)/2),s=Math.sign(v);return s*(seg===3?[h[k]-R,h[k]]:[h[k]-R,h[k]-.42*R,h[k]])[step];});
       const inner=at.map((v,k)=>clamp(v,R-h[k],h[k]-R)),d=at.map((v,k)=>v-inner[k]),l=Math.hypot(...d)||1;
       for(let k=0;k<3;k++)q[k]=inner[k]+d[k]/l*R;
       const t=mix(1,taper,(q[1]+h[1])/sy);
       p.setXYZ(i,q[0]*t,q[1],q[2]*t);n.setXYZ(i,d[0]/l,d[1]/l,d[2]/l);
     }
     kit.place(g,color,x,y,z,rx,ry,rz);
+  }
+  // A flat plan with its corners rounded. No corner takes more than its edges give.
+  function roundPlan(points,r,steps=4){
+    const out=[];
+    points.forEach((p,i)=>{
+      const a=points.at(i-1),b=points[(i+1)%points.length],la=Math.hypot(a[0]-p[0],a[1]-p[1]),lb=Math.hypot(b[0]-p[0],b[1]-p[1]),cut=Math.min(r,la*.45,lb*.45);
+      const from=[0,1].map(k=>p[k]+(a[k]-p[k])*cut/la),to=[0,1].map(k=>p[k]+(b[k]-p[k])*cut/lb);
+      for(let j=0;j<=steps;j++){const t=j/steps;out.push([0,1].map(k=>(1-t)**2*from[k]+2*t*(1-t)*p[k]+t*t*to[k]));}
+    });
+    return out;
+  }
+  // A moulded roof or lid: from the plan lower at y0 to the plan upper at y1
+  // (outlines of [x,z], point for point), with round corners and soft edges.
+  function cap(kit,lower,upper,y0,y1,color,{under=color,r=.06,corner=.12,steps=3}={}){
+    const T=kit.T,area=lower.reduce((q,p,i)=>{const n=lower[(i+1)%lower.length];return q+p[0]*n[1]-n[0]*p[1];},0);
+    let low=roundPlan(lower,corner,steps),high=roundPlan(upper,corner,steps);
+    if(area<0){low.reverse();high.reverse();}
+    const n=low.length;
+    // Each point of a plan drawn in by d, square to the outline.
+    const inset=(plan,d)=>plan.map((p,i)=>{const a=plan[(i+n-1)%n],b=plan[(i+1)%n],x=b[0]-a[0],z=b[1]-a[1],l=Math.hypot(x,z)||1;return [p[0]-z/l*d,p[1]+x/l*d];});
+    const lip=Math.min(r*.5,(y1-y0)*.3),foot=inset(low,lip),top=inset(high,r);
+    const rings=[foot.map(p=>[p[0],y0,p[1]]),low.map(p=>[p[0],y0+lip,p[1]]),low.map(p=>[p[0],y0+2*lip,p[1]])];
+    // Where the side meets the top it turns over in a quarter round.
+    const edge=low.map((p,i)=>{const c=[high[i][0],y1,high[i][1]],d=[p[0]-c[0],y0+2*lip-y1,p[1]-c[2]],l=Math.hypot(...d)||1,cut=Math.min(r,l*.6);
+      return [c.map((v,k)=>v+d[k]/l*cut),c,[top[i][0],y1,top[i][1]]];});
+    for(let j=0;j<=2;j++){const t=j/2;rings.push(edge.map(([a,c,b])=>a.map((v,k)=>(1-t)**2*v+2*t*(1-t)*c[k]+t*t*b[k])));}
+    const position=rings.flat(2),index=[];
+    for(let j=0;j<rings.length-1;j++)for(let i=0;i<n;i++){const k=(i+1)%n,a=j*n+i,b=j*n+k;index.push(a,a+n,b+n,a,b+n,b);}
+    const side=new T.BufferGeometry();side.setAttribute('position',new T.Float32BufferAttribute(position,3));side.setIndex(index);side.computeVertexNormals();kit.add(side,color);
+    for(const [plan,y,c] of [[top,y1,color],[foot,y0,under]]){
+      const g=new T.ShapeGeometry(new T.Shape(plan.map(p=>new T.Vector2(...p)))),p=g.attributes.position;
+      for(let i=0;i<p.count;i++)p.setXYZ(i,p.getX(i),y,p.getY(i));
+      if(y===y1){const q=g.index;for(let i=0;i<q.count;i+=3){const t=q.getX(i+1);q.setX(i+1,q.getX(i+2));q.setX(i+2,t);}}
+      g.computeVertexNormals();kit.add(g,c);
+    }
+  }
+  // A raised, rounded surround for a window or hatch on any wall. hole and rim
+  // are matching outlines of [u,y]; at(u,y,inset) lays them on the boat, with
+  // inset counted inwards. flip says that u runs the other way, seen from outside.
+  function frame(kit,at,hole,rim,color,{proud=.022,flip=false}={}){
+    const T=kit.T,n=hole.length,position=[],index=[];
+    for(const [t,inset] of [[0,-.004],[.5,-proud],[1,-.008]])
+      for(let i=0;i<n;i++)position.push(...at(mix(rim[i][0],hole[i][0],t),mix(rim[i][1],hole[i][1],t),inset));
+    for(let j=0;j<2;j++)for(let i=0;i<n;i++){const k=(i+1)%n,a=(j+1)*n+i,b=(j+1)*n+k,c=j*n+k,d=j*n+i;
+      if(flip)index.push(a,b,c,a,c,d);else index.push(d,c,b,d,b,a);}
+    const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(position,3));g.setIndex(index);g.computeVertexNormals();kit.add(g,color);
   }
   // Rings {x,y,z,a,b,p,tilt}: half-axes along x and z, how square the ring is,
   // and how much its fore end lies above the aft end.
@@ -61,8 +108,9 @@
     }
     return out;
   }
-  function pipe(kit,points,r,color,{round=.1,sides=8,caps=true}={}){
-    const T=kit.T,list=frames(T,points.length>2?bend(points,round):points),position=[],normal=[],index=[];
+  // steps 0 takes the points as they are, for a line that is already curved.
+  function pipe(kit,points,r,color,{round=.1,sides=8,caps=true,steps=5}={}){
+    const T=kit.T,list=frames(T,steps&&points.length>2?bend(points,round,steps):points),position=[],normal=[],index=[];
     for(const f of list)for(let j=0;j<=sides;j++){const a=j/sides*Math.PI*2,n=f.side.clone().multiplyScalar(Math.cos(a)).addScaledVector(f.lift,Math.sin(a));
       position.push(f.p.x+n.x*r,f.p.y+n.y*r,f.p.z+n.z*r);normal.push(n.x,n.y,n.z);}
     for(let i=0;i<list.length-1;i++)for(let j=0;j<sides;j++){const a=i*(sides+1)+j,b=a+sides+1;index.push(a,a+1,b,a+1,b+1,b);}
@@ -109,5 +157,5 @@
       knees:hips.map((p,i)=>joint(p,soles[i],.47,.47,{...knee,z:knee.z+(i?-1:1)*spread*.4})),
       elbows:shoulders.map((p,i)=>joint(p,grips[i],.32,.31,{...elbow,z:elbow.z+(i?-1:1)*spread}))};
   }
-  global.TackCraftKit={soft,loft,extrude,pipe,bend,frames,Ride,upright,body,clamp,mix,smooth};
+  global.TackCraftKit={soft,cap,frame,roundPlan,loft,extrude,pipe,bend,frames,Ride,upright,body,clamp,mix,smooth};
 })(globalThis);

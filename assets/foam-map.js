@@ -369,7 +369,7 @@ class FoamMap{
   // newest seconds are laid: from then on the picture remembers and fades it.
   hullTrail(actor,s){
     const g=actor.wakeGeometry,{capacity:n,rails,ages,counts}=g.userData,D=this.drift;if(!counts)return;
-    const froude=Math.hypot(s.vx-(s.waterX||0),s.vy-(s.waterY||0))/Math.sqrt(G*(actor.model.referenceWaterline??actor.model.length*.91)),whipped=mix(.30,1,smooth(.36,.60,froude)),planes=actor.boatId==='laser'?0:smooth(.52,.74,froude);
+    const froude=Math.hypot(s.vx-(s.waterX||0),s.vy-(s.waterY||0))/Math.sqrt(G*(actor.model.referenceWaterline??actor.model.length*.91)),whipped=mix(.30,1,smooth(.36,.60,froude)),planes=actor.model.flatRun?0:smooth(.52,.74,froude);
     // A small light hull stirs only the top hand's breadth of the sea. Her bubbles are
     // up and gone in a few seconds, and what is left is a thin net.
     const lasts=mix(.34,.54,smooth(1.5,3,actor.model.beam));
