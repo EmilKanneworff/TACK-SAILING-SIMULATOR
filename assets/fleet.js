@@ -72,6 +72,25 @@ class SailMemory {
  }
  clear(){this.kept.length=0;}
 }
+// The longest a new boat may wait for her drawing programs.
+const WARM_MS=6000;
+// Compile what the next picture will need of a new boat, and give back the
+// programs that are new. Only the main picture: asking for her mirror image too
+// made many programs that are never used.
+function warm(scene,boat){
+ const {renderer,camera,film}=scene,programs=renderer.info?.programs;
+ if(!programs)return [];
+ const had=new Set(programs),target=renderer.getRenderTarget();
+ try{
+  if(film){film.fit();renderer.setRenderTarget(film.picture);}
+  renderer.compile(boat,camera,scene.scene);
+ }catch(e){
+  globalThis.TackCrashLog?.record('contained',e,{part:'forvarmning'});
+ }finally{
+  renderer.setRenderTarget(target);
+ }
+ return programs.filter(p=>!had.has(p));
+}
 class Fleet {
  constructor(bridge,send){
   this.bridge=bridge;this.send=send;this.players=[];this.boats=new Map();this.actors=new Map();
@@ -238,6 +257,30 @@ class Fleet {
   }
   this.silhouettes.delete(id);
  }
+ drawSilhouette(scene,id,s,view,bodyPose,fraction,distance){
+  let silhouette=this.silhouettes.get(id);
+  if(!silhouette){silhouette=scene.createBoatSilhouette(s.boatId);this.silhouettes.set(id,silhouette);}
+  silhouette.root.visible=true;
+  silhouette.root.position.set(bodyPose.x,bodyPose.heave,-bodyPose.y);
+  silhouette.root.rotation.y=view?view.from.theta+P.wrap(view.to.theta-view.from.theta)*fraction:s.theta;
+  silhouette.body.rotation.set(bodyPose.heel,0,bodyPose.pitch||0,'ZXY');
+  silhouette.boom.rotation.y=bodyPose.boom||0;
+  if(distance<460&&!silhouette.nameplate){
+   silhouette.nameplate=this.makeNameplate(scene,id,s.boatId);silhouette.body.add(silhouette.nameplate);
+  }
+  if(silhouette.nameplate)this.updateNameplate(silhouette.nameplate,distance);
+ }
+ // A boat that has just been built needs drawing programs that the graphics
+ // card may spend seconds on. Ask for them ahead, without waiting, and say no
+ // until they are there. Without the browser's help this says yes at once.
+ drawable(scene,actor,now){
+  if(actor.warmed!==actor.boatRoot){actor.warmed=actor.boatRoot;actor.warming={until:now+WARM_MS,programs:warm(scene,actor.boatRoot)};}
+  const warming=actor.warming;
+  if(!warming)return true;
+  const live=scene.renderer.info.programs;
+  if(now<warming.until&&warming.programs.some(p=>live.includes(p)&&!p.isReady()))return false;
+  actor.warming=null;return true;
+ }
  render(dt){
   if(!this.inWorld||!this.session)return;
   const scene=this.bridge.scene(),env=this.bridge.env(),world=this.bridge.state(),now=performance.now();
@@ -262,20 +305,8 @@ class Fleet {
     if(silhouette)silhouette.root.visible=false;
     continue;
    }
-   if(!showDetail){
-    if(!silhouette){silhouette=scene.createBoatSilhouette(s.boatId);this.silhouettes.set(id,silhouette);}
-    silhouette.root.visible=true;
-    silhouette.root.position.set(bodyPose.x,bodyPose.heave,-bodyPose.y);
-    silhouette.root.rotation.y=view?view.from.theta+P.wrap(view.to.theta-view.from.theta)*fraction:s.theta;
-    silhouette.body.rotation.set(bodyPose.heel,0,bodyPose.pitch||0,'ZXY');
-    silhouette.boom.rotation.y=bodyPose.boom||0;
-    if(distance<460&&!silhouette.nameplate){
-     silhouette.nameplate=this.makeNameplate(scene,id,s.boatId);silhouette.body.add(silhouette.nameplate);
-    }
-    if(silhouette.nameplate)this.updateNameplate(silhouette.nameplate,distance);
-    continue;
-   }
-   if(silhouette)silhouette.root.visible=false;
+   const stand=()=>this.drawSilhouette(scene,id,s,view,bodyPose,fraction,distance);
+   if(!showDetail){stand();continue;}
    if(!actor){
     actor=scene.createBoatActor(s.boatId,lookOf(id));
     actor.nameplate=this.makeNameplate(scene,id,s.boatId);actor.hull.add(actor.nameplate);
@@ -284,7 +315,6 @@ class Fleet {
    const pose=view?visualPose(view,now):s;
    const draw={...pose,time:world.time,seaState:world.seaState,waveProfile:world.waveProfile};
    const others=Cloth.has(s)?{...env,lee:Cloth.lees([world,...[...this.boats].filter(boat=>boat[0]!==id).map(boat=>boat[1])])}:env;
-   actor.boatRoot.visible=actor.hull.visible=true;
    this.updateNameplate(actor.nameplate,distance);
    const crewRange=(scene.quality==='low'?34:96)*(1-.12*scene.cpuDetail);
    actor.crewDetail=distance<crewRange+(actor.crewDetail?5:0);
@@ -300,6 +330,11 @@ class Fleet {
    // A fast craft is soon far off, and her white track is seen from afar.
    const reach=actor.craft?3.6:1;
    scene.hullWater.remote(id,actor,draw,env,distance<(scene.quality==='low'?20:50)*reach);
+   // Her silhouette sails for her until the graphics card is ready for her. The
+   // water has had its say first, for it changes her materials.
+   if(!this.drawable(scene,actor,now)){actor.boatRoot.visible=actor.hull.visible=false;stand();continue;}
+   actor.boatRoot.visible=actor.hull.visible=true;
+   const shown=this.silhouettes.get(id);if(shown)shown.root.visible=false;
   }
  }
  resetWorld(){
