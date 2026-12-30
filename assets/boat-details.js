@@ -96,13 +96,6 @@
   }
 
   // The small things of a racing keelboat, in low-poly rounded shapes.
-  // A moulded hatch: rounded lip, smoked lid and two hinges.
-  function hatch(kit,metal,x,y,sx,sz,lid){
-    const {cap}=global.TackCraftKit,plan=(a,b)=>[[x-a,-b],[x+a,-b],[x+a,b],[x-a,b]];
-    cap(kit,plan(sx/2,sz/2),plan(sx/2-.02,sz/2-.02),y,y+.034,'#2a353b',{corner:.11,r:.018,steps:2});
-    cap(kit,plan(sx/2-.055,sz/2-.055),plan(sx/2-.075,sz/2-.075),y+.030,y+.046,lid,{corner:.08,r:.012,steps:2});
-    for(const side of [-1,1])metal.box(x-sx/2+.02,y+.040,side*sz*.24,.05,.014,.04,STEEL);
-  }
   // Rope clutches: a rounded body for each line with its lever lying along it.
   function jammers(kit,x,y,z,count){
     const {loft}=global.TackCraftKit;
@@ -113,7 +106,7 @@
     }
   }
   function racer(kit,metal,scene){
-    const {soft,loft,pipe}=global.TackCraftKit,m=scene.model,c=scene.cockpitFor(),deck=m.deckY,bow=m.hullSections.at(-1)[0]-.25,mast=m.mastX;
+    const {soft,loft,pipe,deckHatch}=global.TackCraftKit,m=scene.model,c=scene.cockpitFor(),deck=m.deckY,bow=m.hullSections.at(-1)[0]-.25,mast=m.mastX;
     const panel='#aeb3ad',dark='#2c363b';
     grip(kit,scene,c.x1+.10,bow-.55,x=>x<mast+.55?.52:.10,.13,panel);
     grip(kit,scene,c.x0+.05,c.x1+.04,()=>c.halfWidth+.10,.10,panel);
@@ -161,8 +154,8 @@
     }
     metal.rod([bow-.18,deck+.50,-.14],[bow-.18,deck+.50,.14],.014,STEEL);
     // Forehatch and the long gennaker hatch, both flush with rounded corners.
-    hatch(kit,metal,mast+1.35,deck+.006,.58,.56,'#4f6771');
-    hatch(kit,metal,mast+2.50,deck+.002,1.05,.42,'#46535a');
+    deckHatch(kit,mast+1.35,deck+.006,0,.58,.56,'#4f6771',{rim:'#2a353b'});
+    deckHatch(kit,mast+2.50,deck+.002,0,1.05,.42,'#46535a',{rim:'#2a353b'});
     kit.drum(mast,deck+.035,0,.15,.07,dark,.13);
     // The collar where the sprit leaves the bow, and the tack block ahead of it.
     kit.place(new kit.T.TorusGeometry(.046,.016,5,12),BLACK,bow-.20,deck+.048,0,0,Math.PI/2);
