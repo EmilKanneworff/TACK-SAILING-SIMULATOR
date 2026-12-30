@@ -37,7 +37,7 @@ function config(){
   // tower and the outriggers up high.
   hullMass:23500,hullCGX:-1.4,hullCGY:.15,equipmentMass:11000,equipmentCGX:-3.5,rigMass:2000,mastX:-.4,rigCGY:3.4,crewMass:85,
   helmInitialFraction:.4,helmGrowthSeconds:.7,helmSpeedReference:9,helmMinimumFraction:.03,helmReverseThreshold:.25,helmForwardThreshold:.25,helmGain:.7,
-  sailArea:.4,mastTop:7.4,mastDragArea:0,railDragArea:0,broachYaw:0,boomY:4.0,boomLength:.3,sailLuff:.8,sailCPChord:.2,sailCPHeight:3.0,
+  sailArea:.4,mastTop:9.7,mastDragArea:0,railDragArea:0,broachYaw:0,boomY:4.0,boomLength:.3,sailLuff:.8,sailCPChord:.2,sailCPHeight:3.0,
   // The shaft struts and keel aft, and two big rudders behind the propellers.
   daggerArea:.9,daggerDepth:1.25,daggerCPY:-1.05,daggerChord:3.5,daggerX:-3.0,keelTopY:-.98,keelBottomY:-1.15,keelDownwash:0,
   rudderArea:.45,rudderDepth:2.75,rudderRootY:-.65,rudderChord:.50,rudderX:-7.25,rudderOffsets:[-1.15,1.15],
@@ -62,7 +62,7 @@ function config(){
    strake:.35,tubeGrip:0,tubeRide:0,turnTrim:.6,turnDrag:.35,turnRoll:.22,turnLimit:.8,turnWet:.2,turnTime:.8,turnHold:.1,yawHold:22000,plough:.012,slipFrom:6,slipTo:11,
    centre:{x:-2.3,y:-.55,z:0},waterBeam:4.4,runOut:2.2,fullTo:3.2},
   // Her flybridge and tower, for what she runs into under a bridge.
-  bars:[['flybridge',-2.6,3.6,0,.6,3.6,0,1.6],['tower',-.9,4.6,0,-.9,7.4,0,.5]],
+  bars:[['flybridge',-2.6,3.6,0,.6,3.6,0,1.6],['tower',-1.1,5.2,0,-1.5,9.7,0,.6]],
   windage:{front:14,side:44,point:{x:-.2,y:2.3,z:0}},
   ironsSpeed:0,ironsYawAcceleration:0,ironsMaxYawRate:0,courseScale:4,flotationVolume:60,color:'#f2f3f0'
  };
