@@ -773,7 +773,7 @@ body:not(.ferry-mode) .ferry-key,body:not(.craft-mode) .craft-help,.craft-mode #
 <h3>Om spillet</h3>
 <div class="menu-card about">
   <p class="about-line"><span>Version <code id="buildRevision">Lokal fil</code></span><button type="button" class="text-button" id="crashLogButton">Vis crashlog</button></p>
-  <details class="menu-fold" id="aboutGame"><summary>Kilder</summary><div class="credits"><p class="credits" id="soundCredits"></p><p>Kort: © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap-bidragydere</a> (<a href="https://opendatacommons.org/licenses/odbl/1-0/" target="_blank" rel="noopener">ODbL</a>)</p><p>Kysten ved Faaborg Fjord samt skove, krat, hegn og træer: © GeoDanmark, Klimadatastyrelsen og kommunerne (<a href="https://creativecommons.org/licenses/by/4.0/deed.da" target="_blank" rel="noopener">CC BY 4.0</a>)</p><p>Huse ved Faaborg havn og på Lyø, Avernakø og Bjørnø: omrids og tagkant fra GeoDanmark, tagform og farver aflæst på Skråfoto, Klimadatastyrelsen og GeoDanmark (<a href="https://creativecommons.org/licenses/by/4.0/deed.da" target="_blank" rel="noopener">CC BY 4.0</a>)</p><p>Dybder i bugten og det ydre hav: Indeholder data fra Geodatastyrelsen, Danmarks Dybdemodel, 50 m opløsning, hentet 29. og 30. december 2026. Model og data er ikke egnet til navigation. (<a href="https://dataforsyningen.dk/data/danmarks-dybdemodel" target="_blank" rel="noopener">Vilkår</a>)</p><p>Dybder: <a href="https://doi.org/10.12770/cf51df64-56f9-4a99-b1aa-36b8d7b743a1" target="_blank" rel="noopener">EMODnet Bathymetry (DTM 2024)</a> (<a href="https://creativecommons.org/licenses/by/4.0/deed.da" target="_blank" rel="noopener">CC BY 4.0</a>)</p><p>Terræn: Produced using Copernicus WorldDEM-30 © DLR e.V. 2010–2014 and © Airbus Defence and Space GmbH 2014–2018 provided under COPERNICUS by the European Union and ESA. All rights reserved. Organisationerne, der er ansvarlige for Copernicus-programmet i henhold til lov eller delegation, påtager sig intet ansvar for brugen af Copernicus WorldDEM-30.</p></div></details>
+  <details class="menu-fold" id="aboutGame"><summary>Kilder</summary><div class="credits"><p class="credits" id="soundCredits"></p><p>Kort: © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap-bidragydere</a> (<a href="https://opendatacommons.org/licenses/odbl/1-0/" target="_blank" rel="noopener">ODbL</a>)</p><p>Kysten ved Faaborg Fjord, moler, skrænter, siv og huse langs vandet samt skove, krat, hegn og træer: © GeoDanmark, Klimadatastyrelsen og kommunerne (<a href="https://creativecommons.org/licenses/by/4.0/deed.da" target="_blank" rel="noopener">CC BY 4.0</a>)</p><p>Huse ved Faaborg havn og på Lyø, Avernakø og Bjørnø: omrids og tagkant fra GeoDanmark, tagform og farver aflæst på Skråfoto, Klimadatastyrelsen og GeoDanmark (<a href="https://creativecommons.org/licenses/by/4.0/deed.da" target="_blank" rel="noopener">CC BY 4.0</a>)</p><p>Dybder i bugten og det ydre hav: Indeholder data fra Geodatastyrelsen, Danmarks Dybdemodel, 50 m opløsning, hentet 29. og 30. december 2026. Model og data er ikke egnet til navigation. (<a href="https://dataforsyningen.dk/data/danmarks-dybdemodel" target="_blank" rel="noopener">Vilkår</a>)</p><p>Dybder: <a href="https://doi.org/10.12770/cf51df64-56f9-4a99-b1aa-36b8d7b743a1" target="_blank" rel="noopener">EMODnet Bathymetry (DTM 2024)</a> (<a href="https://creativecommons.org/licenses/by/4.0/deed.da" target="_blank" rel="noopener">CC BY 4.0</a>)</p><p>Terræn: Produced using Copernicus WorldDEM-30 © DLR e.V. 2010–2014 and © Airbus Defence and Space GmbH 2014–2018 provided under COPERNICUS by the European Union and ESA. All rights reserved. Organisationerne, der er ansvarlige for Copernicus-programmet i henhold til lov eller delegation, påtager sig intet ansvar for brugen af Copernicus WorldDEM-30.</p></div></details>
 </div>
 </div></aside>
 <section class="modal-layer" id="lobbyPanel" role="dialog" aria-labelledby="lobbyTitle" aria-modal="true" hidden>
@@ -1003,6 +1003,8 @@ body:not(.ferry-mode) .ferry-key,body:not(.craft-mode) .craft-help,.craft-mode #
 <script src="assets/simulation/gear.js"></script>
 <script src="assets/simulation/tube.js"></script>
 <script src="assets/simulation/sail-cloth.js"></script>
+<script src="assets/coast-data.js"></script>
+<script src="assets/coast.js"></script>
 <script src="assets/simulation/contact.js"></script>
 <script src="assets/simulation/prop-wash.js"></script>
 <script src="assets/simulation/sea-spectrum.js"></script>
@@ -2886,7 +2888,7 @@ class SailingScene {
       const shade=.5+.5*Math.sin(x*.031+y*.022)*Math.cos(x*.015-y*.026);
       // The last channel says how much of the ground is grown over. There the
       // painted map of fields and meadows takes the place of this colour.
-      const grown=clamp((h-.22)/(.35+.75*shade),0,1);
+      const grown=global.SailingCoast?.grown(x,y,h)??clamp((h-.22)/(.35+.75*shade),0,1);
       color.copy(wetSand).lerp(sand,clamp(h/.75,0,1));
       // Beyond the painted map the corner itself carries the field or wood.
       const outer=global.TackOuterView?.outside(x,y);
@@ -3063,7 +3065,7 @@ class SailingScene {
       });
       mesh.name=name;this.coastDecorations.add(mesh);this.coastDetail(mesh,0);
     }
-    this.planCoastTrees(landscape.trees().concat(global.TackOuterView?.trees()??[]));
+    this.planCoastTrees(landscape.trees().concat(global.TackOuterView?.trees()??[],global.SailingCoast?.build(this)??[]));
     global.TackOuterView?.build(this);
     // Thin broken foam at actual world-space shore contours gives a clear
     // land/water boundary. Its height reads the same surface as the hulls.
@@ -3125,9 +3127,18 @@ class SailingScene {
     crowns.name='Trækroner i havnen';crowns.computeBoundingSphere();group.add(crowns);this.ultra.replaces(crowns);
   }
   buildCoastTreeSector({sector}){
-    const T=this.T,trees=sector.points.filter(q=>q.h!==undefined||global.TackOuterView.root(q));
+    const trees=sector.points.filter(q=>q.h!==undefined||global.TackOuterView.root(q));
     sector.pending=false;
     sector.points=null;
+    for(const shore of [false,true]){
+      const own=trees.filter(q=>!!q.shore===shore);
+      if(own.length)this.plantCoastTrees(own,shore?this.coastShore.full:this.coastDecorations);
+    }
+    this.coastTreeCount+=trees.length;
+    this.sceneRangeEye=null;
+  }
+  plantCoastTrees(trees,parent){
+    const T=this.T;
     const {canopy,smallCanopy,trunkGeometry,woodMaterial,leafMaterial}=this.treeParts();
     const trunks=new T.InstancedMesh(trunkGeometry,woodMaterial,trees.length);
     const crowns=new T.InstancedMesh(canopy,leafMaterial,trees.length);
@@ -3144,12 +3155,10 @@ class SailingScene {
       this.ultra.plant({x:q.x,y:position.y,z:-q.y,size:q.size,wide:.49,tall:.47,seed:i});
       crowns.setColorAt(i,tone.copy(darkerLeaf).lerp(lighterLeaf,seed-Math.floor(seed)));
     });
-    this.coastDecorations.add(trunks,crowns);
+    parent.add(trunks,crowns);
     this.coastDetail(trunks,0);
     this.coastDetail(crowns,2,smallCanopy);
     this.ultra.replaces(crowns);
-    this.coastTreeCount+=trees.length;
-    this.sceneRangeEye=null;
   }
   buildShoreFoam(islands){
     const T=this.T,tiles=new Map(),tileSize=220;
@@ -3205,6 +3214,7 @@ class SailingScene {
       mesh.renderOrder=2;mesh.visible=false;this.shoreFoam.add(mesh);
       this.shoreFoamTiles.push({x:tile.x,y:tile.y,mesh});
     }
+    global.SailingCoast?.foam(this,this.shoreFoam,this.shoreFoamTiles);
   }
   setCpuDetail(level){
     if(level===this.cpuDetail)return;
@@ -3311,7 +3321,7 @@ class SailingScene {
     const {x,z}=this.camera.position,origin=this.shoreFoamEye;
     if(origin&&Math.hypot(x-origin.x,z-origin.z)<18)return;
     this.shoreFoamEye={x,z};
-    for(const tile of this.shoreFoamTiles)tile.mesh.visible=(tile.x-x)**2+(tile.y+z)**2<475**2;
+    for(const tile of this.shoreFoamTiles)tile.mesh.visible=(tile.x-x)**2+(tile.y+z)**2<(tile.reach??475)**2;
   }
   buildShoreDetails(){
     const T=this.T,W=global.SailingWorld;this.landmarkNodes=[];this.shoreFixtures=[];this.fixtureQueue=[];this.shoreWindowMaterial=this.mat('#d4e2de',{emissive:'#f2b875',emissiveIntensity:.05,roughness:.28});
@@ -6497,6 +6507,7 @@ class SailingScene {
     if(changed){
       this.graphicsProfile={id,remoteDistance:REMOTE_BOAT_RANGE,...profile};
       this.quality=profile===GRAPHICS_PROFILES.minimum?'low':id==='ultra'?'high':id;
+      global.SailingCoast?.level(this);
       this.crewDetail=profile!==GRAPHICS_PROFILES.minimum;
       this.sky.scale.setScalar(5);
       this.renderer.shadowMap.enabled=profile.shadows;
