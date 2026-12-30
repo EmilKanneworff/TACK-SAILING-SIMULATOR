@@ -10,7 +10,7 @@ const MAPPED=['faaborg-havn','dyreborg-havn','bjorno-havn'];
 const quarter=map.horizontalScale;
 
 // Compass 232 to 358 degrees: west to north of Faaborg harbour.
-const towardsBay=(east,north)=>{const a=(Math.atan2(east,north)*180/Math.PI+360)%360;return a>232&&a<358;};
+const towardsBay=(east,north)=>{const a=(Math.atan2(east,north)*180/Math.PI+360)%360;return a>225&&a<358;};
 const BAY={x:-20,y:130,far:14000};
 
 test('the bay north west of Faaborg has its true shape, without a fold',()=>{
