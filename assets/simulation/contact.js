@@ -155,6 +155,8 @@ function build(){
  // Stones are round enough that a post fits each of them.
  for(const q of [...S.dam,...S.coast])if(q.h<1.6)post('stone','stone','stone',q.x,q.y,.72*q.size,-20,q.h+q.size*(.19+.8*q.tall));
  for(const list of Object.values(S.harbour))for(const q of list)if(W.heightAt(q.x,q.y)<1.6)post('stone','stone','stone',q.x,q.y,.62*q.size,-20,W.heightAt(q.x,q.y)-.25+q.size);
+ // Moles and groynes along the open shores, as assets/coast.js draws them.
+ for(const [a,b] of root.SailingCoast?.moles()||[])heap(.8,.15,(out,low,high)=>bar('mole','mole','stone',a.x,a.y,b.x,b.y,1.1+out,low,high,{longer:.8,rests:true}));
  // Buoys lie on a chain and give way.
  for(const q of root.SailingGear?.buoys||[])place({form:3,key:q.id,kind:MOORING,x:q.x,y:q.y,reach:3});
  for(const [id,x,y] of chart.marks||[])place({form:3,key:'m'+id,kind:SEAMARK,x,y,reach:3});
@@ -177,8 +179,9 @@ function build(){
     const loose=port?.id==='faaborg-havn'&&onRevetment(x-port.cx,y-port.cy);
     if(loose){
      // Stones heaped against the wall, from 2.3 m out at 1.6 m down to the top.
+     // None of the steps lies behind the face of that wall, which stands to the deck.
      const at=(q,out)=>[q.x+nx*out,q.y+ny*out];
-     heap(deck+.1,2.8/3.2,(out,low,high)=>block('quay','quay','stone',[at(a,out-.5),at(b,out-.5),at(b,-4),at(a,-4)].reverse(),low,high,{rests:true}));continue;
+     heap(deck+.1,2.8/3.2,(out,low,high)=>block('quay','quay','stone',[at(a,Math.max(0,out-.5)),at(b,Math.max(0,out-.5)),at(b,-4),at(a,-4)].reverse(),low,high,{rests:true}));continue;
     }
     place({form:2,id:'quay',what:'quay',matter:MATTER.concrete,stuff:'concrete',x,y,reach:len/2,low:-1e3,high:deck,ax:a.x,ay:a.y,tx:dx/len,ty:dy/len,len,nx,ny,face:port?.21:0,cornerA:turn(line[k-1],line[k]),cornerB:line[k+1]?turn(line[k],line[k+1]):true});
    }
@@ -739,8 +742,27 @@ function hullWall(b,shape,margin,one){
   }
   if(shape.cornerA)corner(q,af,ar,margin,nf,nr);
   if(shape.cornerB)corner(q,af+tf*shape.len,ar+tr*shape.len,margin,nf,nr);
+  // The flare of a high bow can stand out over the edge of the deck and come down
+  // on it as she settles. The way out is then up, not back through the wall.
+  let least=0;for(let i=0;i<found;i++)least=Math.min(least,cand[i].gap);
+  if(least<-.02&&shape.high<2){
+   const over=shape.high-b.z-wallOver(b,off,shape,af,ar,tf,tr,nf,nr);
+   if(over>0&&(over<Math.min(.35,-1.5*least)||over<Math.min(.9,-3*least)&&aboard(b,shape,false))&&nearing(b)<CLIMB&&aboard(b,shape,true)!==null)for(let i=0;i<found;i++){const p=cand[i];p.gap=-over*Math.min(1,p.gap/least);p.nf=0;p.nr=0;p.nu=1;}
+  }
   choose(b,null,shape,'hull',margin,one,shape.matter);
  }
+}
+// How low the part of her is that lies in over that wall: the points of her
+// sections behind its face, and where her skin goes in through it.
+function wallOver(b,off,shape,af,ar,tf,tr,nf,nr){
+ const {ch,sh,cp,sp}=b;let least=Infinity,pd=0,pu=0,pt=0;
+ for(const q of b.form.sections)for(let side=-1;side<2;side+=2)for(let i=0;i<q.n;i++){
+  const y=q.y[i],z=off+side*q.z[i],uy=ch*y-sh*z,f=cp*q.x-sp*uy-af,r=sh*y+ch*z-ar,d=f*nf+r*nr,u=sp*q.x+cp*uy,t=f*tf+r*tr;
+  if(t>=0&&t<=shape.len&&d<=0&&u<least)least=u;
+  if(i&&d<=0!==pd<=0){const k=pd/(pd-d),at=pu+(u-pu)*k,along=pt+(t-pt)*k;if(along>=0&&along<=shape.len&&at<least)least=at;}
+  pd=d;pu=u;pt=t;
+ }
+ return least;
 }
 function corner(q,f,r,margin,nf,nr){if(toSlice(q,f,r)<margin&&-NF*nf-NR*nr>-.2)offer(DIST,CF,CR,CU,-NF,-NR,0);}
 // The stretch of a bar that lies in a band of heights: two ends, seen from above.
