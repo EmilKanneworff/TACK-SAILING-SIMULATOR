@@ -37,7 +37,7 @@ const zones=(R.zones||[
  // `reach` gives the true-scale radius by direction, as [east, north, metres].
  // Pressed into the 300 m circle, the bay came out as a thin curved arm.
  {id:'faaborg-havn',x:-20,y:130,inner:300,outer:2100,deck:1.5,depth:5,reach:[
-  [-128,-100,300],[-150,-100,1220],[-275,-100,1370],[-567,-100,1600],[-100,0,1940],[-567,100,1600],
+  [-100,-100,300],[-150,-100,1220],[-275,-100,1370],[-567,-100,1600],[-100,0,1940],[-567,100,1600],
   [-275,100,1400],[-173,100,1220],[-119,100,1190],[-84,100,1090],[-62,100,820],[-32,100,550],[-35,1000,300]]},
  {id:'dyreborg-havn',x:-1465,y:-2325,inner:105,outer:720,deck:1.3,depth:3.6},
  {id:'bjorno-havn',x:735,y:-2805,inner:85,outer:700,deck:1.3,depth:3.8}
@@ -57,23 +57,38 @@ function towards(z,dx,dy){
  const a=bearing(dx,dy),at=z.turns.findIndex(([b])=>b>a);
  if(at<1)return z;
  const [p,m]=z.turns[at-1],[q,n]=z.turns[at],inner=m+(n-m)*(a-p)/(q-p);
- return curve(z,inner,Math.max(z.outer,inner*5.1));
+ const side=curve(z,inner,Math.max(z.outer,inner*5.1)),mean=(side.outer*horizontalScale-inner)/side.span;
+ // All of it from 30 m of widening, none at the harbour's own radius.
+ side.sharp=Math.max(0,Math.min(1,(inner-z.inner)/30));
+ side.even=(mean-(1+horizontalScale)/101)/(1-2/101);
+ return side;
 }
 // Repeated multiplication gives the same bits in every JavaScript engine.
 const power21=x=>{const a=x*x,b=a*a,c=b*b;return c*c*b*x;};
+const power101=x=>{const a=x*x,b=a*a,c=b*b,d=c*c,e=d*d,f=e*e;return f*e*c*x;};
+// Where the true-scale radius has been widened, the ring is wide in real metres
+// and narrow in the game. Ends as sharp as these leave its middle evener, so no
+// stretch of water there is squeezed far harder than the rest. `sharp` is how
+// much of that profile a direction takes.
+function profile(z,t){
+ const n=z.middle*t+(1-z.middle)*(1-power21(1-t))/21+(horizontalScale-z.middle)*power21(t)/21;
+ if(!z.sharp)return n;
+ const sharp=z.even*t+(1-z.even)*(1-power101(1-t))/101+(horizontalScale-z.even)*power101(t)/101;
+ return n+(sharp-n)*z.sharp;
+}
 function warpRadius(z,r){
  if(r<=z.inner)return r;
  if(r>=z.outer)return r*horizontalScale;
- const t=(r-z.inner)/z.span;
- return z.inner+z.span*(z.middle*t+(1-z.middle)*(1-power21(1-t))/21+(horizontalScale-z.middle)*power21(t)/21);
+ return z.inner+z.span*profile(z,(r-z.inner)/z.span);
 }
 function unwarpRadius(z,d){
  if(d<=z.inner)return d;
  if(d>=z.outer*horizontalScale)return d/horizontalScale;
  let low=z.inner,high=z.outer;
- for(let i=0;i<10;i++){const r=(low+high)/2;if(warpRadius(z,r)<d)low=r;else high=r;}
+ // Halving is exact in every engine and safe where the profile bends sharply.
+ for(let i=0;i<(z.sharp?32:10);i++){const r=(low+high)/2;if(warpRadius(z,r)<d)low=r;else high=r;}
  let r=(low+high)/2;
- for(let i=0;i<4;i++){
+ if(!z.sharp)for(let i=0;i<4;i++){
   const t=(r-z.inner)/z.span,s=1-t,a=t*t,b=s*s,c=a*a,e=b*b,f=c*c,g=e*e;
   r-=(warpRadius(z,r)-d)/(z.middle+(1-z.middle)*g*g*e+(horizontalScale-z.middle)*f*f*c);
  }
@@ -158,6 +173,53 @@ function terrainMetric(x,y){
  return toMetric(p.x,p.y);
 }
 const onGrown=points=>points.map(p=>grown(p.x,p.y));
+// The chart is drawn to the true scale, though the sea and the harbours are not
+// built to one scale. A chart point is real metres at the quarter scale, so open
+// water looks as before. Round a grown island the reversal of its growth fades
+// out over the water, so that nothing jumps on the chart.
+const SHORE_FADE={from:10,to:90};
+function shoreShare(shape,x,y){
+ const {box,points}=shape,{from,to}=SHORE_FADE;
+ if(x<box[0]-to||x>box[1]+to||y<box[2]-to||y>box[3]+to)return 0;
+ if(onLand(shape,x,y,from))return 1;
+ let near=to*to;
+ for(let i=0,j=points.length-1;i<points.length;j=i++){
+  const a=points[i],dx=points[j].x-a.x,dy=points[j].y-a.y,t=Math.max(0,Math.min(1,((x-a.x)*dx+(y-a.y)*dy)/(dx*dx+dy*dy||1)));
+  near=Math.min(near,(x-a.x-t*dx)**2+(y-a.y-t*dy)**2);
+ }
+ const t=(to-Math.sqrt(near))/(to-from);
+ return t>0?t*t*(3-2*t):0;
+}
+function chartPoint(x,y){
+ let px=x,py=y;
+ for(const z of growths){
+  const share=shoreShare(z.after,x,y);if(!share)continue;
+  const p=radial(z,x,y,shrunkRadius);px=x+(p.x-x)*share;py=y+(p.y-y)*share;break;
+ }
+ const m=toMetric(px,py);return {x:m.x*horizontalScale,y:m.y*horizontalScale};
+}
+// The place in the world under a chart point, for a tap on the chart: Newton's
+// method from whichever side of the growth lands nearer, with shorter steps
+// where the world is squeezed hard.
+function chartPlace(x,y){
+ const miss=q=>{const p=chartPoint(q.x,q.y);return {...q,ex:x-p.x,ey:y-p.y,e:Math.hypot(x-p.x,y-p.y)};};
+ const first=fromMetric(x/horizontalScale,y/horizontalScale);
+ let best=miss(first);
+ const other=miss(grown(first.x,first.y));if(other.e<best.e)best=other;
+ // Near an island the chart is close to the world: step by what was missed.
+ for(let q=best,i=0;i<20&&q.e>1e-3;i++){q=miss({x:q.x+q.ex*.8,y:q.y+q.ey*.8});if(q.e<best.e)best=q;}
+ for(let i=0;i<40&&best.e>1e-3;i++){
+  const {x:u,y:v,ex,ey}=best,d=.01,a=miss({x:u+d,y:v}),b=miss({x:u,y:v+d}),
+   xx=(ex-a.ex)/d,yx=(ey-a.ey)/d,xy=(ex-b.ex)/d,yy=(ey-b.ey)/d,det=xx*yy-xy*yx;
+  if(!(Math.abs(det)>1e-9))break;
+  const du=(ex*yy-ey*xy)/det,dv=(ey*xx-ex*yx)/det;
+  let next=null;
+  for(let step=1;step>.01&&!next;step/=2){const q=miss({x:u+du*step,y:v+dv*step});if(q.e<best.e)next=q;}
+  if(!next)break;
+  best=next;
+ }
+ return {x:best.x,y:best.y};
+}
 const harbours=zones.map(z=>({id:z.id,x:z.x*horizontalScale,y:z.y*horizontalScale,
  radius:z.inner,outer:z.outer*horizontalScale,deck:z.deck,depth:z.depth,keep:z.keep}));
 // The canal through Faaborg runs on under Kanalvej to the channel that comes in
@@ -192,12 +254,12 @@ function cutCanal(list){
  // The quarter goes last, so that every other land keeps its place in the
  // list: the stones along the shores are laid out by it.
  out.splice(at,1,{...fyn,points:north,quays,chartCoast:chart,whole,banks:[[westN,westN+1]]});
- out.push({...fyn,id:'faaborg-havnekvarter',name:'Faaborg havnekvarter',points:south,quays:harbour,chartCoast:null,whole,banks:[[0,1]]});
+ out.push({...fyn,id:'faaborg-havnekvarter',name:'',points:south,quays:harbour,chartCoast:null,whole,banks:[[0,1]]});
  return out;
 }
 const landsCut=cutCanal(R.lands||lands);
 g.ArchipelagoData={
- version:R.version||'faaborg-harbours-1',cell:R.cell,quarterVersion:'faaborg-quarter-1',horizontalScale,origin,growths,grown,terrainMetric,fromMetric,toMetric,fromLatLon,harbours,
+ version:R.version||'faaborg-harbours-1',cell:R.cell,quarterVersion:'faaborg-quarter-1',horizontalScale,origin,growths,grown,terrainMetric,chartPoint,chartPlace,fromMetric,toMetric,fromLatLon,harbours,
  lands:landsCut.map(l=>({...l,points:growths.find(z=>z.id===l.id)?.after.points??mapPoints(l.points),chartCoast:l.chartCoast&&mapPoints(l.chartCoast),whole:l.whole&&{...l.whole,points:mapPoints(l.whole.points)}})),
  roads:(R.roads||roads).map(r=>({...r,points:onGrown(mapPoints(r.points))})),
  landmarks:(R.landmarks||landmarks).map(mark=>{const p=fromMetric(mark.x,mark.y);return {...mark,...grown(p.x,p.y)};}),

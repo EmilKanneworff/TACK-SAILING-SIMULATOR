@@ -201,7 +201,7 @@ test('marked routes, harbour geometry and moving seamarks remain separate from r
     count:shore.near.length,ports:shore.landmarks.filter(h=>h.group.visible).map(h=>h.port.id)};
   };
   const courseMarks=JSON.stringify(course.model?.buoys);
-  const a=sample(-304.3,-232.6,1),b=sample(-304.3,-232.6,1.35),lyo=sample(-1300,-1080,2);
+  const a=sample(-450.3,-361.9,1),b=sample(-450.3,-361.9,1.35),lyo=sample(-1300,-1080,2);
   return {a,b,lyo,ports:shore.landmarks.length,unchanged:courseMarks===JSON.stringify(course.model?.buoys),
    batched:shore.cylinders.isInstancedMesh&&shore.tops.isInstancedMesh&&shore.landmarks.every(h=>h.parts.length<=3)};
  });
@@ -209,8 +209,8 @@ test('marked routes, harbour geometry and moving seamarks remain separate from r
  expect(check.batched&&check.unchanged).toBe(true);
  expect(check.a.id).toBe(796256931);
  expect(check.a.count).toBeLessThanOrEqual(24);
- expect(Math.abs(check.a.x+304.3)).toBeLessThan(1);
- expect(Math.abs(check.a.z-232.6)).toBeLessThan(1);
+ expect(Math.abs(check.a.x+450.3)).toBeLessThan(1);
+ expect(Math.abs(check.a.z-361.9)).toBeLessThan(1);
  expect(check.a.y).not.toEqual(check.b.y);
  expect(check.a.ports).toContain('faaborg-havn');
  expect(check.lyo.ports).toContain('lyo-havn');

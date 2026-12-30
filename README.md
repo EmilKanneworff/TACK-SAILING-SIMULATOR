@@ -104,6 +104,8 @@ Kystlinjer, veje, stednavne, skove, marker og hegn er udtrukket og forenklet fra
 
 Kysten ved Faaborg Fjord mod Dyreborg er fra GeoDanmark (© Klimadatastyrelsen og kommunerne, CC BY 4.0). Kajkanter, kanalen og resten af øhavet er stadig fra OpenStreetMap, fordi GeoDanmark ikke har en samlet kajlinje i havnene. Dybden i bugten er fra Geodatastyrelsen: indeholder data fra Geodatastyrelsen, Danmarks Dybdemodel, 50 m opløsning, hentet 29. december 2026. Model og data er ikke egnet til navigation. [Vilkår](https://dataforsyningen.dk/data/danmarks-dybdemodel).
 
+Søkortet tegnes i ét målforhold (`ArchipelagoData.chartPoint`), selv om verdenen ikke er bygget i ét. Søerne på søkortet er fra GeoDanmark (© Klimadatastyrelsen og kommunerne, CC BY 4.0); de bages med `node scripts/bake-chart-water.cjs <mappe med GeoPackage-filer>` efter `extract-outer-map.cjs`.
+
 ### Et andet kort: Nivå Bugt til Helsingør (udkast)
 
 Vælges under **Kort** på startskærmen eller i Menu, eller med `?kort=oeresund`. Kortet er i fuld størrelse (1:1) fra lidt syd for Rungsted til lidt nord for Kronborg, med Ven og den svenske kyst. `assets/regions.js` har listen over kort og henter kun kortets data, når det er valgt; `assets/oeresund-data.js` bygges af `scripts/build-oeresund.cjs`. [Datakilder](ASSETS.md). Ikke til navigation.
