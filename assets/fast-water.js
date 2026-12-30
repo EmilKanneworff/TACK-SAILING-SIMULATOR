@@ -137,8 +137,8 @@
       }
       // Loose drops round the rooster tail. Its white body is drawn by plume().
       if(own)for(const [i,e] of list.entries()){const q=this.tail(s,V,i);if(!q||q.strength<.04)continue;
-        const at=scene.P.bodyPoint(s,{x:e.x-.35,y:0,z:e.z}),h=scene.P.waveHeightAt(at.x,at.y,s.time,env),aside=(this.random()-.5)*(.4+1.4*q.up);
-        scene.shedDrops(s,{x:at.x,y:at.y,h:h+.05,vx:s.vx*.5+a.rx*aside,vy:s.vy*.5+a.ry*aside,vh:q.vh*(.6+.5*this.random()),ax:wind.vx*.12,ay:wind.vy*.12,strength:clamp(q.strength,0,1),drops:true,life:1.4},(low?90:320)*many*q.strength*elapsed,.5,elapsed);}
+        const at=scene.P.bodyPoint(s,{x:e.x-.35,y:0,z:e.z}),h=scene.P.waveHeightAt(at.x,at.y,s.time,env),aside=(this.random()-.5)*(.4+1.4*q.up),grow=this.grow(V);
+        scene.shedDrops(s,{x:at.x,y:at.y,h:h+.05,vx:s.vx*.5+a.rx*aside,vy:s.vy*.5+a.ry*aside,vh:q.vh*Math.sqrt(grow)*(.6+.5*this.random()),ax:wind.vx*.12,ay:wind.vy*.12,strength:clamp(q.strength,0,1),drops:true,life:1.4},(low?90:320)*grow*many*q.strength*elapsed,.5,elapsed);}
       // In a turn a wall of white water leaves her outer quarter.
       const pull=this.pull(s),hard=smooth(.15,.6,Math.abs(pull))*smooth(2.5,6,V)*wet;
       if(hard>.03){const side=-Math.sign(pull);
@@ -160,6 +160,12 @@
       // Metres a second upwards: 5 carries the top of the tail some 1.2 m high.
       return {up,power,vh:.5+.04*V+5*up*smooth(6,16,V),strength:power*(.25+.75*up)};
     }
+    // Far past 60 knots a big engine throws a tail many times longer and higher,
+    // and leaves a longer white trail. 1 for everything slower or smaller.
+    grow(V){this.kW??=global.TackExhaust?.power(this.scene.model)||0;return 1+1.8*smooth(34,50,V)*smooth(150,370,this.kW);}
+    // Length and height of the tail in metres. One motor throws less than two.
+    tailSize(V,up,strength,engines){const size=.72+.28*clamp(engines-1,0,1),grow=this.grow(V);
+      return {length:(4+13*up)*size*grow,height:(.3+2.25*up*smooth(6,16,V))*(.5+.5*strength)*size*grow,spread:Math.sqrt(grow)};}
     // The body of the rooster tail: one arch of torn water from the motors and
     // aft. Puffs did the same with dozens of clear layers over each other; the
     // arch lays at most two on a point of the picture.
@@ -205,12 +211,11 @@
             }`});
         f.mesh=new T.Mesh(g,material);f.mesh.frustumCulled=false;f.mesh.renderOrder=4;f.mesh.name='Rooster tail';scene.scene.add(f.mesh);
       }
-      // One motor throws a shorter and lower tail than two.
-      const size=.72+.28*clamp(list.length-1,0,1),from=scene.P.bodyPoint(s,{x:f.aft-.3,y:0,z:f.z}),length=(4+13*f.up)*size,height=(.3+2.25*f.up*smooth(6,16,V))*(.5+.5*f.strength)*size,g=f.mesh.geometry,position=g.attributes.position;
+      const {length,height,spread}=this.tailSize(V,f.up,f.strength,list.length),from=scene.P.bodyPoint(s,{x:f.aft-.3,y:0,z:f.z}),g=f.mesh.geometry,position=g.attributes.position;
       const level=[0,.5,1].map(u=>scene.P.waveHeightAt(from.x-a.fx*u*length,from.y-a.fy*u*length,s.time,env));
       for(let i=0,k=0;i<=NU;i++){
         const u=i/NU,d=u*length,sea=u<.5?mix(level[0],level[1],u*2):mix(level[1],level[2],u*2-1);
-        const crest=height*1.55*(1-Math.exp(-u*6))*Math.pow(1-u*u,.8),half=.28+f.across*(1-.6*u)+1.0*u*(.5+.5*f.up);
+        const crest=height*1.55*(1-Math.exp(-u*6))*Math.pow(1-u*u,.8),half=.28+f.across*(1-.6*u)+1.0*u*(.5+.5*f.up)*spread;
         for(let j=0;j<=NV;j++,k++){
           const turn=Math.PI*j/NV,arch=Math.pow(Math.sin(turn),.85),run=d*1.3-s.time*13;
           // The crest heaves slowly and the heaps travel aft. The fine rags
@@ -259,7 +264,7 @@
           const core=q=>this.look.core(q,turn(q));
           for(const [i,e] of list.entries())if(e.way>0)strip(q=>e.z*(1-(this.look.meet??.62)*smooth(0,.45,q.age)),q=>core(q)?.half??.15+.09*q.drive+(.46*Math.pow(q.age,.55)+.5*turn(q))*(.45+.55*plane)+q.load*(.10+.16*Math.sqrt(q.age)),q=>{
             const p=q.wet*smooth(.06,.62,q.drive)*smooth(1.2,4.5,q.V)*(.90+.10*beat(q,i));// It holds its white longer the faster she goes and the harder she turns.
-            const last=(core(q)?.last??.75+.05*q.V+3*Math.abs(q.pull)+turn(q))+1.1*q.load;return [this.look.white*p*Math.exp(-q.age/last),(.26+.72*fast+.5*q.load)*this.look.old*p,.95*this.look.swell*p*Math.exp(-q.age/2.4),0];},this.look.torn);
+            const last=(core(q)?.last??.75+.05*q.V+3*Math.abs(q.pull)+turn(q))*this.grow(q.V)+1.1*q.load;return [this.look.white*p*Math.exp(-q.age/last),(.26+.72*fast+.5*q.load)*this.look.old*p,.95*this.look.swell*p*Math.exp(-q.age/2.4),0];},this.look.torn);
           // Where the hollow behind the transom closes, two crests run out from
           // the middle and break as they go. They leave little: what lies between
           // them and the band is dark water.
@@ -275,7 +280,7 @@
             const lit=q=>q.wet*(.42*smooth(2.2,5.5,q.V)+.45*smooth(6,14,q.V))*clamp(1+side*q.sway*.17,.4,1.7)*beat(q,side+3);
             for(const [out,wide,share] of [[0,1,1],[1.1,2.1,.42]])
               strip(q=>side*(arm(behind(q),q.V)+out*half(q)),q=>wide*half(q),q=>{
-                const p=share*lit(q),b=this.look.sides;return [.85*b*p*Math.exp(-q.age/this.look.trace),.10*b*p*Math.exp(-q.age/.7),.60*b*p*Math.exp(-q.age/.7),0];},1.6);
+                const p=share*lit(q),b=this.look.sides;return [.85*b*p*Math.exp(-q.age/(this.look.trace*this.grow(q.V))),.10*b*p*Math.exp(-q.age/.7),.60*b*p*Math.exp(-q.age/.7),0];},1.6);
           }else for(const side of [-1,1]){
             const share=q=>clamp(1+side*q.sway*.17,.4,1.7);
             strip(q=>side*(w(stern)*.80+(.42+.026*q.V*share(q)+.55*q.age)*near+(gap+.5*fan)*run*smooth(4,11,q.V)*share(q)),q=>(.28+.013*q.V+.14*Math.sqrt(q.age))*near+.5*fan*run*smooth(4,11,q.V),q=>{
