@@ -6915,7 +6915,7 @@ let lookBack=false;const canLookBack=()=>!!(world&&globalThis.TackCraftCamera?.c
 function toggleLookBack(){lookBack=!lookBack;if(world)world.cameraMode=-1;lastRenderAt=0;updateUI();}
 const continuousKeys=new Set(['KeyA','KeyD','KeyW','KeyS','ArrowLeft','ArrowRight','ArrowUp','ArrowDown','KeyZ','KeyX']);
 const heldButtons=new Map();
-let touchSteer=0,pendingTouchSteer=null,helmPointer=null,sheetPointer=null,spinCommand=false,spinType='spinnaker',sheetTarget=.62,track=[],lastTrack=-1,lastRenderAt=0,crashed=false;
+let touchSteer=0,pendingTouchSteer=null,helmPointer=null,sheetPointer=null,spinCommand=false,spinType='spinnaker',sheetTarget=.62,sheetTouched=false,track=[],lastTrack=-1,lastRenderAt=0,crashed=false;
 let crewRequest=null,crewOrder=-1,engineCrew=null;
 const heldHelm=new SailingHeldHelm(P),look=new SailingLook();
 let graphicsUnavailable=false,graphicsReloadTimer=0,reloadingGraphics=false;
@@ -8269,6 +8269,8 @@ function input(){
   gear?.hands(steeringInput(),!underEngine&&(haulPressed()||easePressed()||sheetPointer!==null));
   if(R.active(state))return{steer:0,steerDigital:true,trim:0,crewInput:null,crewPose:1,difficulty};
   const trimKeys=!underEngine&&canTrimSelectedSail()?Number(haulPressed())-Number(easePressed()):0,cfg=P.configFor(state);
+  // Until the player has had the sheet in hand, nobody is told to ease it.
+  if(trimKeys)sheetTouched=true;
   const selected=selectedTrimLine();
   const time=clamp(env.controlRate??1,.35,2)*Sim.fixedDt;
   if(selected!=='main'&&trimKeys){
@@ -8566,6 +8568,7 @@ const canTrimSelectedSail=()=>canTrimSail(trimSail);
 // Orders the sheet of one sail, from 0 all the way out to 1 all the way in.
 function setSheet(type,share){
   if(R.active(state)||!canTrimSail(type))return;
+  sheetTouched=true;
   const value=clamp(share,0,1),line=trimLineOf(type);
   if(line==='main')sheetTarget=P.sheetFromTrim(value,state);
   else if(line==='jib')rigCommand.jibSheet=P.sheetFromTrim(value,state);
@@ -8618,7 +8621,7 @@ function updateLiveControls(numbers=true){
     if(slider.value!==value)slider.value=value;
   }
   // Put away, the picture takes no time. On a phone its keys are still there.
-  if(touchLayout.matches||dockShown)helmView?.update(state,env,{line:selected,trim:appliedPercent/100,reason,hands:up||down,
+  if(touchLayout.matches||dockShown)helmView?.update(state,env,{line:selected,trim:appliedPercent/100,reason,hands:up||down,fresh:!sheetTouched,
     shaft:isFerry()?state.motor?.shaft||0:engine?state.gear?.engine?.shaft||0:null,bow:isFerry()?state.motor?.bow||0:engine?state.gear?.engine?.bow||0:0,board:bridge?.sail(state)});
 }
 function activeTrimSail(selected){
@@ -8923,10 +8926,10 @@ function coachText(instruments){
   if(sailHeelingToLee&&env.difficulty!=='easy'&&!isYacht()&&state.heel*Math.sign(s.sideForce)>15*DEG&&selectedCrew().pose<3)return ['Mere modvægt','Prøv '+(selectedCrew().pose+1)+' – '+(P.configFor(state).poseNames||['','Kant','Hæng'])[selectedCrew().pose]+', eller slæk sejlet',true];
   if(state.boatId==='laser'&&Math.abs(instruments.leeway)>27*DEG&&instruments.waterSpeed*Math.abs(Math.sin(instruments.leeway))>.32)
     return ['Jollen skrider sidelæns','Hold roret roligt, og byg fart fremad',true];
-  if(downwind&&a>135*DEG&&state.sheet>.45)return ['Slæk på læns','Giv bommen plads til at åbne med ↓',false];
+  if(sheetTouched&&downwind&&a>135*DEG&&state.sheet>.45)return ['Slæk på læns','Giv bommen plads til at åbne med ↓',false];
   if(s.flow==='running')return ['Læns · sejlet trækker','Hold en rolig kurs og ret med små rorudslag',false];
   if(s.flow==='luff')return ['Sejlet blafrer','Hal forsigtigt ind, eller fald lidt af',true];
-  if(s.flow==='stalled')return ['For stor angrebsvinkel','Prøv at slække storskødet',true];
+  if(s.flow==='stalled')return sheetTouched?['For stor angrebsvinkel','Prøv at slække storskødet',true]:['Sejlet er sat','Prøv skødet med ↑ og ↓',false];
   if(s.drive<0)return ['Sejlet bremser','Find en mere åben kurs',true];
   return ['God strømning','Små ændringer i kurs og skøde gør forskellen',false];
 }
