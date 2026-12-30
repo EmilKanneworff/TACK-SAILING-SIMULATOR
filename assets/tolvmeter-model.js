@@ -57,8 +57,8 @@
   // Teak laid fore and aft, with the long well cut out.
   function deck(T,m,mould){
     const B=global.SailingBoats,c=m.cockpit,bow=m.hullSections.at(-1)[0],aft=m.hullSections[0][0];
-    const xs=[...range(aft,c.x0-.001,4),c.x0,...range(c.x0+.3,c.x1-.3,10),c.x1,c.x1+.001,...range(c.x1+.4,bow,16)];
-    const half=x=>Math.max(.008,B.halfBeamAt(m,x)),open=x=>x>=c.x0&&x<=c.x1,planks=10;
+    const xs=[...range(aft,c.x0-.001,4),c.x0,...range(c.x0+.3,c.x1-.3,6),c.x1,c.x1+.001,...range(c.x1+.4,bow,11)];
+    const half=x=>Math.max(.008,B.halfBeamAt(m,x)),open=x=>x>=c.x0&&x<=c.x1,planks=9;
     for(const side of [-1,1])for(let k=0;k<planks;k++){
       const rows=xs.map(x=>{const w=half(x),inner=open(x)?Math.min(c.halfWidth,w-.12):0;
         return [mix(inner,w,k/planks),mix(inner,w,(k+.9)/planks),mix(inner,w,(k+1)/planks)].map(z=>[x,B.deckAt(m,x,z),side*z]);});
@@ -183,18 +183,20 @@
   // Fixed gear, merged into the shared painted and metal fittings.
   function fittings(kit,metal,scene){
     const T=scene.T,m=scene.model,B=global.SailingBoats,D=m.deckY,c=m.cockpit,bow=m.hullSections.at(-1)[0],aft=m.hullSections[0][0];
+    const {pipe,plank,loft}=global.TackCraftKit,{discs}=global.TackBoatParts,{winch,eye}=global.TackRigParts;
     const xs=stations(m),rim=x=>Math.max(.01,B.halfBeamAt(m,x)),level=x=>B.deckAt(m,x,rim(x));
     for(const side of [-1,1]){
-      // Low varnished toe rail, and the gold cove line under it.
-      kit.tube(xs.map(x=>[x,level(x)+.045,side*Math.max(.01,rim(x)-.035)]),.038,VARNISH,6);
-      kit.tube(xs.slice(1,-1).map(x=>[x,level(x)-.15,side*(rim(x)+.004)]),.014,GOLD,4);
+      // Low varnished toe rail, rounded over, and the gold cove line under it.
+      pipe(kit,xs.map(x=>[x,level(x)+.040,side*Math.max(.01,rim(x)-.035)]),.042,VARNISH,{steps:0,sides:5,caps:false});
+      for(let i=1;i<xs.length-2;i++){const [a,b]=[xs[i],xs[i+1]],p=(x,v)=>[x,level(x)-.15+v,side*(rim(x)+.008)],q=[p(a,-.013),p(b,-.013),p(b,.013),p(a,.013)];
+        kit.quad(...(side>0?q:q.reverse()),GOLD);}
       // Coaming round the well.
       const sill=range(c.x0,c.x1,16).map(x=>{const z=Math.min(c.halfWidth,rim(x)-.12)+.04;return [x,B.deckAt(m,x,z)+.07,side*z];});
-      kit.tube(sill,.055,VARNISH,6);
+      pipe(kit,sill,.055,VARNISH,{steps:0,sides:5});
       // Winches on the side deck by the grinders, and on the after deck.
       for(const [x,size] of [[-5.2,.15],[-3.4,.17],[-1.4,.14],[-7.9,.11]]){
         const z=side*Math.min(c.halfWidth+.24,rim(x)-.2),y=B.deckAt(m,x,z);
-        metal.rod([x,y,z],[x,y+.16,z],size,BRONZE,12,size*.82);metal.rod([x,y+.16,z],[x,y+.21,z],size*.6,BRONZE,12);
+        winch(metal,x,y,z,size*.92,.24,BRONZE,{handle:size>.16?side*2.3:undefined,sides:8});
       }
       // Chainplates.
       metal.box(m.mastX-.55,level(m.mastX-.55)+.04,side*(rim(m.mastX-.55)-.08),.3,.08,.03,STEEL);
@@ -209,8 +211,8 @@
     // Skylights and hatches: varnished boxes with glass under bars.
     for(const [x,long,wide] of [[3.1,1.1,.72],[5.0,.7,.6],[.55,.55,.8],[-9.0,.6,.55]]){
       const y=B.deckAt(m,x,0);
-      kit.box(x,y+.09,0,long,.18,wide,VARNISH);kit.box(x,y+.19,0,long-.12,.025,wide-.12,GLASS);
-      for(const z of [-.14,0,.14])metal.rod([x-long/2+.06,y+.21,z],[x+long/2-.06,y+.21,z],.008,BRONZE,4);
+      plank(kit,x,y+.09,0,long,.19,wide,VARNISH,{p:8,e:.035,sides:10});kit.box(x,y+.19,0,long-.14,.025,wide-.14,GLASS);
+      for(const z of [-.14,0,.14])metal.box(x,y+.208,z,long-.12,.012,.016,BRONZE);
     }
     // Stem head, tack fitting, and the pole lying along the fore deck.
     metal.box(bow-.25,level(bow-.25)+.05,0,.4,.07,.12,BRONZE);
@@ -224,6 +226,33 @@
         metal.rod([x-.2,y+.09,z],[x+.2,y+.09,z],.028,BRONZE,6);
       }
     });
+    const on=(x,z)=>B.deckAt(m,x,z);
+    // Two cowl vents by the mast, turned to catch the air.
+    for(const side of [-1,1]){
+      const x=m.mastX-1.5,z=side*.55,y=on(x,z);
+      pipe(kit,[[x,y,z],[x,y+.30,z],[x+.20,y+.34,z]],.085,'#eceae2',{round:.14,sides:7,caps:false,steps:3});
+      kit.place(new T.TorusGeometry(.092,.018,5,14),BRONZE,x+.21,y+.342,z,0,Math.PI/2,0);
+      kit.place(new T.CircleGeometry(.08,12),'#9c2f22',x+.205,y+.342,z,0,Math.PI/2,0);
+      // Halyard winches by the mast, sheet leads on their tracks and a fairlead aft.
+      winch(metal,m.mastX-.55,on(m.mastX-.55,side*.34),side*.34,.085,.17,BRONZE,{sides:8});
+      const track=side*(rim(-.9)-.22);
+      metal.box(-1.6,on(-1.6,track)+.022,track,2.0,.025,.05,BRONZE);
+      metal.box(-1.6,on(-1.6,track)+.065,track,.20,.06,.09,BRONZE);
+      eye(metal,aft+.55,level(aft+.55)+.01,side*(rim(aft+.55)-.14),BRONZE,{size:.09,wire:.018});
+    }
+    // The binnacle before the wheel: a varnished column with the compass under its dome.
+    const bx=WHEEL.x+.55;
+    loft(kit,[[0,.17],[.10,.13],[.90,.12],[.98,.17],[1.06,.17]].map(([v,r])=>({x:bx,y:c.floorY+v*.86,a:r,b:r})),VARNISH,{sides:12});
+    metal.ball(bx,c.floorY+.92,0,.13,.085,.13,BRONZE,8);
+    discs(metal,bx,c.floorY+1.006,0,[[.075,'#e9e6da'],[.012,BLACK,.004]],{axis:'y',way:1,sides:10});
+    // The companionway's sliding hatch at the fore end of the well.
+    const hx=c.x1+.55;plank(kit,hx,on(hx,0)+.07,0,.85,.14,.80,VARNISH,{p:6,e:.05,sides:12});
+    plank(kit,hx-.06,on(hx,0)+.155,0,.62,.05,.62,DEEP,{p:6,e:.02,sides:12});
+    // The spinnaker pole along the deck in its chocks, and the collar at the mast.
+    const px=[m.mastX+.6,m.mastX+4.4],py=x=>on(x,.42)+.11;
+    metal.rod([px[0],py(px[0]),.42],[px[1],py(px[1]),.42],.05,SPAR,8);
+    for(const x of px){metal.rod([x-.09,py(x),.42],[x+.09,py(x),.42],.062,BRONZE,8);kit.box(x,py(x)-.075,.42,.09,.07,.16,VARNISH);}
+    kit.place(new T.TorusGeometry(.21,.045,4,12),BLACK,m.mastX,on(m.mastX,0)+.03,0,Math.PI/2,0,0,1.2,1,1);
     // The anchor is stowed on the fore deck.
     const anchor=new global.SailingBoatDetails.Kit(T),x=7.0,y=B.deckAt(m,x,0)+.06,iron='#59636a';
     anchor.rod([x-.55,y,0],[x+.4,y,0],.028,iron);anchor.rod([x+.4,y,-.26],[x+.4,y,.26],.028,iron);anchor.rod([x-.5,y,-.3],[x-.5,y,.3],.03,iron);
