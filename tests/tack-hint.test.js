@@ -19,7 +19,7 @@ async function closeHauled(page,boatId,side){
  await page.evaluate(id=>{document.querySelector('#boatPicker [data-boat="'+id+'"]').click();
   document.querySelector('#restartButton').click();},boatId);
  await page.waitForFunction(id=>SAILING_GAME.state.boatId===id&&SAILING_GAME.state.time>0,boatId);
- await page.clock.pauseAt(await page.evaluate(()=>Date.now()+500));
+ await page.clock.pauseAt(await page.evaluate(()=>Date.now()+5000));
  await page.evaluate(({boatId,side})=>{
   const P=SailPhysics,{env,state}=SAILING_GAME,theta=(90+45*side)*P.DEG;
   Object.assign(env,{speed:8,direction:0,waveHeight:.35,gusts:0,shelter:false});
@@ -47,6 +47,8 @@ for(const boatId of ['yacht','folkboat','dinghy'])for(const [key,side] of [['a',
   for(let i=0;i<40;i++){
    await page.clock.runFor(250);
    now=await read(page);seen.push(now.title);
+   // Nothing is asked of her then, so the hint stays off the screen.
+   if(now.title==='Båden drejer')await expect(page.locator('#coach')).toHaveClass(/quiet/);
    if(now.twa*from<-35)break;
   }
   await page.keyboard.up(key);
