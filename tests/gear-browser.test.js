@@ -1,5 +1,5 @@
 // The gear orders reach the model on the page, alone and through the live server.
-const { introOption } = require('../scripts/browser-setup.cjs');
+
 const {test,expect}=require('@playwright/test');
 const {spawn}=require('node:child_process');
 test.use({launchOptions:{executablePath:process.env.CHROME_PATH||'/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',args:['--enable-unsafe-swiftshader']}});
@@ -34,7 +34,7 @@ test('the gear follows orders alone and online, and starts clean with a new boat
   // Online, where the server steps the boat.
   await page.goto('http://127.0.0.1:34171');await page.waitForFunction(()=>window.SAILING_GAME&&window.TackGear);
   await page.locator('#quality').evaluate(select=>{select.value='1';select.dispatchEvent(new Event('change',{bubbles:true}));});
-  await (await introOption(page,'#introLobby')).click();await page.fill('#lobbyName','Vært');await page.click('#lobbyCreate');
+  await page.locator('#introLobby').click();await page.fill('#lobbyName','Vært');await page.click('#lobbyCreate');
   await expect(page.locator('#lobbyRoom')).toBeVisible();
   await page.click('#lobbySail');await page.waitForFunction(()=>FriVindLobby.fleet.synced);
   await page.evaluate(()=>TackGear.order('vang',.1));

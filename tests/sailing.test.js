@@ -1,4 +1,4 @@
-const { introOption } = require('../scripts/browser-setup.cjs');
+const { chooseBoat, openWeather } = require('../scripts/browser-setup.cjs');
 const {test,expect}=require('@playwright/test');const {pathToFileURL}=require('node:url');const path=require('node:path');const fs=require('node:fs');
 test.use({launchOptions:{executablePath:process.env.CHROME_PATH||'/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',args:['--enable-unsafe-swiftshader']}});
 // The clock stands still between the steps, so a busy computer cannot give the
@@ -6,8 +6,8 @@ test.use({launchOptions:{executablePath:process.env.CHROME_PATH||'/Applications/
 async function voyage(browser,{waves,theta,boat='laser',seconds=50,wind=6,start=20}){
  const context=await browser.newContext({viewport:{width:900,height:600},recordVideo:{dir:'/tmp/frivind-sailing-video',size:{width:900,height:600}}});const page=await context.newPage();await page.clock.install();await page.goto(pathToFileURL(path.resolve('index.html')).href);await page.waitForFunction(()=>window.SAILING_GAME);
  const now=await page.evaluate(()=>Date.now());await page.clock.pauseAt(now+1500);
- if(boat==='ac75'){await (await introOption(page, '#introBoat')).selectOption('ac75');}
- await (await introOption(page, '#introWeatherEdit')).click();await page.locator('#windSpeed').fill(String(wind));await page.locator('#windDirection').fill('225');await page.locator('#waveHeight').fill(waves?'0.85':'0');await page.click('[data-close="settings"]');await page.click('#startButton');await page.clock.runFor(500);
+ if(boat==='ac75'){await chooseBoat(page, 'ac75');}
+ await openWeather(page);await page.locator('#windSpeed').fill(String(wind));await page.locator('#windDirection').fill('225');await page.locator('#waveHeight').fill(waves?'0.85':'0');await page.click('[data-close="settings"]');await page.click('#startButton');await page.clock.runFor(500);
  // Only the initial heading/velocity are set; the subsequent path is integrated.
  await page.evaluate(({theta,start})=>{const s=SAILING_GAME.state;s.time=start;s.x=0;s.y=-5000;SAILING_GAME.scene.lastTime=-1;s.theta=theta;s.vx=0;s.vy=0;SailPhysics.refresh(s,SAILING_GAME.env)}, {theta,start});
  await page.keyboard.down(theta<2?'ArrowDown':'ArrowUp');await page.clock.runFor(700);await page.keyboard.up(theta<2?'ArrowDown':'ArrowUp');let samples=[];

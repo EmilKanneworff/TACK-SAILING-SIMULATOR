@@ -8,7 +8,7 @@ const {gzipSync,gunzipSync} = require('node:zlib');
 function load(root) {
  const install = name => require(path.resolve(root, 'assets', name));
  const scope = {performance, SailingSettings: install('settings')};
- for (const name of ['simulation/boats','archipelago','archipelago-relief','simulation/terrain','simulation/contact','shelter',
+ for (const name of ['simulation/boat-cards','simulation/boats','archipelago','archipelago-relief','simulation/terrain','simulation/contact','shelter',
   'water-depth','land-cover-data','land-cover','wind-field','simulation/sail-cloth','simulation/sea-spectrum','simulation/physics','simulation/foils','simulation/recovery','simulation/weather',
   'simulation/course']) install(name)(scope);
  return {...scope, ...install('simulation/runtime')(scope)};

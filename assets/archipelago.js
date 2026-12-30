@@ -109,8 +109,12 @@ function onLand(shape,x,y,margin){
  if(x<box[0]-margin||x>box[1]+margin||y<box[2]-margin||y>box[3]+margin)return false;
  let inside=false;
  for(let i=0,j=points.length-1;i<points.length;j=i++){
-  const a=points[i],b=points[j],dx=b.x-a.x,dy=b.y-a.y,t=Math.max(0,Math.min(1,((x-a.x)*dx+(y-a.y)*dy)/(dx*dx+dy*dy||1)));
-  if((x-a.x-t*dx)**2+(y-a.y-t*dy)**2<margin*margin)return true;
+  const a=points[i],b=points[j],dx=b.x-a.x,dy=b.y-a.y;
+  // Only an edge whose own box is within the margin can be that near.
+  if(!(a.x<x-margin&&b.x<x-margin||a.x>x+margin&&b.x>x+margin||a.y<y-margin&&b.y<y-margin||a.y>y+margin&&b.y>y+margin)){
+   const t=Math.max(0,Math.min(1,((x-a.x)*dx+(y-a.y)*dy)/(dx*dx+dy*dy||1)));
+   if((x-a.x-t*dx)**2+(y-a.y-t*dy)**2<margin*margin)return true;
+  }
   if(a.y>y!==b.y>y&&x<a.x+(y-a.y)/dy*dx)inside=!inside;
  }
  return inside;

@@ -13,7 +13,7 @@ async function sail(page, boat, size = { width: 1440, height: 840 }) {
   await page.setViewportSize(size); await page.clock.install(); await page.goto(game);
   await page.waitForFunction(() => window.SAILING_GAME);
   await page.locator('#quality').evaluate(s => { s.value = '1'; s.dispatchEvent(new Event('change', { bubbles: true })); });
-  await page.evaluate(id => { const pick = document.getElementById('introBoat'); pick.value = id; pick.onchange(); }, boat);
+  await page.evaluate(id => { document.querySelector('#boatPicker [data-boat="'+id+'"]').click(); }, boat);
   await page.locator('#startButton').click();
   await page.waitForFunction(() => SAILING_GAME.state.time > .15);
   await page.clock.pauseAt(await page.evaluate(() => Date.now() + 100));

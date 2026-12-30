@@ -65,7 +65,7 @@
     get helm(){return this.panel.card.actions.api.bridge();}
     get engine(){return this.panel.card.actions.api.engine();}
     pose(){return [1,2,3].find(n=>$('pose'+n).getAttribute('aria-pressed')==='true')||2;}
-    details(){return {id:'details',name:'Detaljer',spare:true,root:$('telemetryToggle'),read:()=>({on:!$('telemetryPanel').hidden})};}
+    details(){return {id:'details',name:'Detaljer',key:'Å',spare:true,root:$('telemetryToggle'),read:()=>({on:!$('telemetryPanel').hidden})};}
     // A name for each thing in the harbour that is in use, the weightiest first.
     moored(c){
       const {g}=c,out=[];if(g.anchor.phase!=='stowed')out.push('Anker: '+this.panel.tool('anchor').view(c).state.toLowerCase()+', '+whole(g.anchor.rode||0)+' m line');
@@ -144,10 +144,10 @@
     power(c){
       const by=this.engine;
       // The longship's rowers turn her on the spot: one side pulls, the other backs.
-      if(c?.model.oars)return [{id:'sails',name:'Sæt sejl',key:'M',press:()=>this.panel.toggleEngine(),read:()=>({text:'Tag årerne ind, og sæt sejlet igen'})},this.stand(()=>this.engine),
+      if(c?.model.oars)return [{id:'sails',name:'Sæt sejl',key:'M 4',press:()=>this.panel.toggleEngine(),read:()=>({text:'Tag årerne ind, og sæt sejlet igen'})},this.stand(()=>this.engine),
         this.held('bowPort','Drej','Q','KeyQ','spinStarboard',{by,about:'Bagbords årer ror, og styrbords bakker. Stævnen drejer mod styrbord. Hold nede'}),this.held('bowStarboard','Drej','E','KeyE','spinPort',{by,about:'Styrbords årer ror, og bagbords bakker. Stævnen drejer mod bagbord. Hold nede'}),
         ...this.atHand(),this.details()];
-      return [{id:'sails',name:'Sæt sejl',key:'M',press:()=>this.panel.toggleEngine(),read:()=>({text:'Sluk motoren, og sæt sejlene igen, som de var'})},this.stand(()=>this.engine),
+      return [{id:'sails',name:'Sæt sejl',key:'M 4',press:()=>this.panel.toggleEngine(),read:()=>({text:'Sluk motoren, og sæt sejlene igen, som de var'})},this.stand(()=>this.engine),
         this.held('bowPort','Bov','Q','KeyQ','thrustPort',{by,about:'Bovpropel skubber vand mod bagbord. Stævnen drejer mod styrbord. Hold nede'}),this.held('bowStarboard','Bov','E','KeyE','thrustStarboard',{by,about:'Bovpropel skubber vand mod styrbord. Stævnen drejer mod bagbord. Hold nede'}),
         ...this.atHand(),this.details()];
     }
@@ -204,7 +204,7 @@
     dial(item){
       const root=item.root||make('button',{type:'button'}),figure=make('span',{class:'dial-figure'}),unit=make('small',{class:'dial-unit'}),face=make('span',{class:'dial-face',html:icon(item.icon||item.id)});
       root.className='gear-dial';root.dataset.dial=item.id;root.toggleAttribute('data-spare',!!item.spare);set(root,'aria-keyshortcuts',item.key?.length===1?item.key:null);
-      root.replaceChildren(make('span',{class:'dial-ring',html:RING}),make('span',{class:'dial-under'},make('span',{class:'dial-name'},item.name),...(item.key?[make('kbd',{'aria-hidden':'true'},item.key)]:[])));
+      root.replaceChildren(make('span',{class:'dial-ring',html:RING}),make('span',{class:'dial-under'},make('span',{class:'dial-name'},item.name),make('kbd',{'aria-hidden':'true'},item.key||'')));
       root.firstChild.append(face,figure,unit);
       if(item.wire){item.wire(root);root.oncontextmenu=event=>event.preventDefault();}
       else if(item.hold){item.by.holdButton(root,item.hold);root.oncontextmenu=event=>event.preventDefault();}
@@ -233,9 +233,9 @@
       if(now.icon&&view.icon!==now.icon){view.icon=now.icon;root.querySelector('.dial-face').innerHTML=icon(now.icon);}
       const value=(now.value||0).toFixed(2);if(view.value!==value){view.value=value;root.style.setProperty('--v',value);root.style.setProperty('--arc',Math.round(Math.abs(value)*100));root.toggleAttribute('data-empty',Math.abs(value)<.01);}
       const about=item.about||item.name+(now.text?': '+now.text:'')+(now.off?'. '+now.off:'');
-      // Havn open, 5 is the anchor, so the buoy shows no number.
-      const key=item.id==='mooring'&&this.dock.group==='harbour'?'':item.key,kbd=item.id==='mooring'&&root.querySelector('kbd');if(kbd)kbd.hidden=!key;
-      if(view.about!==about+key){view.about=about+key;root.setAttribute('aria-label',about);// Fra land has its own card, and the browser's tooltip would lie over it.
+      // A dial with no key of its own shows the way to it through a group.
+      const key=item.key||global.TackKeyGroups?.now?.path(item.id)||'';
+      if(view.about!==about+key){view.about=about+key;root.setAttribute('aria-label',about);const kbd=root.querySelector('kbd');if(kbd)kbd.textContent=key;// Fra land has its own card, and the browser's tooltip would lie over it.
         root.title=item.id==='land'&&!now.off?'':about+(key?' ('+key+')':'');
         set(root,'aria-keyshortcuts',key?.length===1?key:null);}
       if(item.press)set(root,'aria-pressed',String(!!now.on));
