@@ -42,7 +42,7 @@
   // A point on the skin of the tube. Angle 0 is outboard, a quarter turn is up.
   const onTube=(f,angle,out=0)=>f.p.clone().addScaledVector(f.side,Math.cos(angle)*(f.r+out)).addScaledVector(f.lift,Math.sin(angle)*(f.r+out));
   function tubes(scene,list){
-    const T=scene.T,n=28,position=[],color=[],index=[],base=new T.Color(TUBE),seam=new T.Color('#191d1f'),worn=new T.Color('#363c3f');
+    const T=scene.T,n=26,position=[],color=[],index=[],base=new T.Color(TUBE),seam=new T.Color('#191d1f'),worn=new T.Color('#363c3f');
     const total=list.at(-1).run,rings=thin(list,SEAMS,total);
     for(const f of rings){
       const near=Math.min(...SEAMS.flatMap(q=>[Math.abs(f.run-q),Math.abs(total-f.run-q)]));
@@ -144,7 +144,7 @@
     // Two screens, gauges for the two engines, and a row of switches.
     const face=(z,y,w,h,color,out=.004)=>{const t=(y-.72)/.44;kit.box(-.560+.10*t-out,y,z,.02,h,w,color,0,0,-.225);};
     face(-.21,.99,.30,.21,'#262c2f');face(-.21,.99,.265,.175,'#1c5f86',.014);face(.12,.99,.24,.18,'#262c2f');face(.12,.99,.205,.145,'#17734f',.014);
-    for(const z of [-.28,-.16,-.04,.08]){kit.place(new kit.T.CylinderGeometry(.045,.045,.02,18),'#e9ebe6',-.555+.012,.815,z,0,0,Math.PI/2-.225);metal.place(new metal.T.TorusGeometry(.047,.006,4,14),STEEL,-.553,.816,z,0,Math.PI/2,-.225);}
+    for(const z of [-.28,-.16,-.04,.08]){kit.place(new kit.T.CylinderGeometry(.045,.045,.02,18),'#e9ebe6',-.555+.012,.815,z,0,0,Math.PI/2-.225);metal.place(new metal.T.TorusGeometry(.047,.006,3,12),STEEL,-.553,.816,z,0,Math.PI/2,-.225);}
     for(let i=0;i<6;i++)face(.20+i*.032,.80,.018,.035,i%3?'#d6dad8':ORANGE,.012);
     // A compass on top.
     kit.drum(-.10,1.205,0,.075,.06,BLACK,.06,20);kit.ball(-.10,1.242,0,.052,.035,.052,'#b9c9cd',14);
@@ -232,7 +232,7 @@
     const eyes=[3.35,4.40,5.45,6.50,7.55,8.60];
     for(const start of [0,1]){let last=null;for(const run of eyes){
       const f=at(start?total-run:run),p=onTube(f,.62,.012);dRing(metal,p.toArray(),onTube(f,.62,1).sub(onTube(f,.62,0)).toArray(),f.t.toArray(),STEEL,.038);patch(kit,list,f.run-.07,f.run+.07,.42,.82,.006,PATCH,3);
-      if(last!=null){const n=10,q=[];for(let i=0;i<=n;i++){const t=i/n,g=at(mix(start?total-last:last,f.run,t));q.push(onTube(g,.62-.42*4*t*(1-t),.018).toArray());}pipe(kit,q,.0075,'#c9ccc4',{sides:5,caps:false,steps:0});}
+      if(last!=null){const n=8,q=[];for(let i=0;i<=n;i++){const t=i/n,g=at(mix(start?total-last:last,f.run,t));q.push(onTube(g,.62-.42*4*t*(1-t),.018).toArray());}pipe(kit,q,.0075,'#c9ccc4',{sides:5,caps:false,steps:0});}
       last=run;}}
     // Post, bow eye and cleats.
     const L=lines(),y=L.tube.y(3.66)+.045;global.SailingBoatDetails.mark('moor',[metal],()=>{metal.drum(3.66,y+.16,0,.042,.32,STEEL);metal.rod([3.66,y+.25,-.13],[3.66,y+.25,.13],.017,STEEL,8);metal.drum(3.66,y+.008,0,.09,.016,STEEL);metal.ball(3.66,y+.32,0,.043,.02,.043,STEEL,12);});
