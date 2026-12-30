@@ -94,7 +94,7 @@ const shader=`
   // Slope of the water, and into shade: how high the ridge stands here (-1..1)
   // and how white it is.
   vec2 sharpV(vec2 p,float pixel,out vec2 shade){
-    vec2 sum=vec2(0.);shade=vec2(0.);
+    vec2 sum=vec2(0.);shade=vec2(0.);float broken=0.;
     for(int i=0;i<${HULLS};i++){
       if(i>=vwHulls)break;
       float back=0.,strength=0.,out_=0.;vec2 astern=vec2(0.),aside=vec2(0.);
@@ -121,15 +121,7 @@ const shader=`
         if(back<=0.)continue;
       }
       if(strength<=0.)continue;
-      vec4 shape=vwShape[i],more=vwMore[i],stern=vwStern[i];
-      // Close astern of a motor boat the water is churned: short, steep lumps
-      // from the transom out, and no broad, even faces that mirror the sky.
-      float aft=back-stern.z,close=stern.y*(1.-smoothstep(.8*more.x,3.*more.x,aft));
-      if(close>0.){
-        float half_=stern.x*(1.+.3*max(0.,aft)/more.x);
-        float core=close*smoothstep(-.7,-.2,aft)*(1.-smoothstep(half_,half_+.5+.25*max(0.,aft),out_))*(1.-smoothstep(.12,.45,pixel));
-        if(core>.001)sum+=wavelets2(p*2.7+vec2(time*1.3,-time*.9),-.2).xy*.26*core;
-      }
+      vec4 shape=vwShape[i],more=vwMore[i];
       float wave=shape.x,slope=shape.z,cosine=inversesqrt(1.+slope*slope),sine=slope*cosine;
       // Across the arm, outward positive.
       float n=(out_-shape.w-slope*back)*cosine;
@@ -138,6 +130,15 @@ const shader=`
       // An arm far under a pixel wide shows nothing worth the sums.
       if(thin<.12*pixel)continue;
       if(n>2.8*w||n<-4.*wave-2.*w)continue;
+      vec4 stern=vwStern[i];
+      // Close astern of a motor boat the water is churned: short, steep lumps
+      // from the transom out, and no broad, even faces that mirror the sky.
+      float aft=back-stern.z,close=stern.y*(1.-smoothstep(.8*more.x,3.*more.x,aft));
+      if(close>0.){
+        float half_=stern.x*(1.+.3*max(0.,aft)/more.x);
+        float core=close*smoothstep(-.7,-.2,aft)*(1.-smoothstep(half_,half_+.5+.25*max(0.,aft),out_))*(1.-smoothstep(.12,.45,pixel));
+        broken=max(broken,core);
+      }
       float S=strength*sqrt(thin/w)*pow(1.+back/(2.5*more.x),-.42)
         *smoothstep(0.,.3*more.x,back)*(1.-smoothstep(.65*more.w,more.w,back));
       // The ridge and its hollow are only reckoned where they reach.
@@ -183,6 +184,8 @@ const shader=`
       shade.x+=strong*.55*band*cs*fine*beaded;
       shade.y=max(shade.y,beaded*more.z*strong*(.34*smoothstep(.3,.95,ridge)*(.7+.3*cs*fine)+.5*band*crest)*exp(-back/(4.*more.x)));
     }
+    // One read of the ripple picture for all hulls, outside the loop.
+    if(broken>.001)sum+=wavelets2(p*2.7+vec2(time*1.3,-time*.9),-.2).xy*.26*broken;
     shade.x=clamp(shade.x,-1.,1.);
     return sum/max(1.,length(sum)/.45);
   }
