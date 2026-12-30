@@ -444,4 +444,5 @@
     f.folk.forEach((mesh,k)=>{mesh.count=count[k];mesh.instanceMatrix.needsUpdate=true;});
   }
   global.TackFaaborg3={build,update,fittings,slot,LANES,ROWS,follow};
+  Object.assign(global.TackBoatViews??={},{faaborg3:global.TackFaaborg3});
 })(globalThis);

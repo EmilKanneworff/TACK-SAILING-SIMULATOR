@@ -269,4 +269,5 @@
     return {vane:false,vaneAt:[-1,.5,0],vaneSize:.01};
   }
   global.TackMinijet={build,update,fittings,WHEEL,LOOK:'scout',LOOKS:['scout']};
+  Object.assign(global.TackBoatViews??={},{minijet:global.TackMinijet});
 })(globalThis);
