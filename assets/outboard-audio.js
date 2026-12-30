@@ -16,6 +16,11 @@ const VOICES={
  // One small twin on the transom of the inflatable, under a hand.
  gummi:{engine:'twin',engines:1,full:6000,level:.8},
  speedboat:{engine:'v8',engines:1,full:4800,level:.9},
+ // Two supercharged racing V8s with open pipes: the V8 loops, harsher and
+ // louder than in any other boat, with the blower's whine, hard spitting when
+ // the gas is shut and the two engines a little out of step.
+ racerkat:{engine:'v8',engines:2,full:5300,level:1,detune:.018,
+  tune:{level:1.2,tone:[420,1050],quiet:.85,roar:1.5,heavy:12,bite:5,growl:12,sub:.08,rough:[.46,.26],pops:2.8,blower:{order:9,level:.05}}},
  // Two big diesels below the salon floor: the ferry's slow six.
  sportsfisker:{engine:'six',engines:2,full:2300,level:1},
  // The Minijet has a water scooter's engine, smaller than the jetski's.
@@ -54,7 +59,7 @@ function create(ctx,destination,{water:sea=destination,around=destination}={}){
   const tone=(type,frequency,to)=>{const o=ctx.createOscillator();o.type=type;o.frequency.value=frequency;o.connect(to);o.start();sources.push(o);return o;};
   const outlet=target=>{const g=ctx.createGain();g.gain.value=0;g.target=target;nodes.push(g);return g;},output=outlet(destination),wet=outlet(sea),call=outlet(around),outlets=[output,wet,call];
   const engines=Array.from({length:voices.engines},(_,i)=>{
-   const seat=voices.engines<2?0:i?.28:-.28,engine=new global.TackEngineVoice.EngineVoice(ctx,pan(output,seat),voices.engine,i);
+   const seat=voices.engines<2?0:i?.28:-.28,engine=new global.TackEngineVoice.EngineVoice(ctx,pan(output,seat),voices.engine,i,voices.tune);
    return {engine,prop:new global.TackPropAudio.PropVoice(ctx,pan(wet,seat),boat,engine,i,pan(output,seat))};
   });
   const n=rush(),water=gain(wet),waterTone=filter('lowpass',600,.6,water);
@@ -82,7 +87,7 @@ function create(ctx,destination,{water:sea=destination,around=destination}={}){
   const g=graph,speed=Math.hypot(number(state.vx),number(state.vy));
   for(const o of g.outlets)to(o.gain,on,.08);
   g.engines.forEach(({engine,prop},i)=>{
-   const e=m.engines[i],rpm=number(e.shown??e.rpm),wet=clamp(number(e.wet??1)),under=clamp(number(e.under??wet)),exhaust=e.exhaust,volume=voices.level*(i?.86:1);
+   const e=m.engines[i],rpm=number(e.shown??e.rpm)*(1-(voices.detune||0)*i),wet=clamp(number(e.wet??1)),under=clamp(number(e.under??wet)),exhaust=e.exhaust,volume=voices.level*(i?.86:1);
    // An engine with nothing to push races, but it does not roar as under load.
    // In gear at low revs the propeller drags on her, astern more than ahead.
    const strain=!e.gear||voices.pump&&e.gear>0?0:(e.gear<0?1:.7)*wet*smooth(200,600,rpm);
