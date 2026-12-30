@@ -8,7 +8,7 @@
 
   const baseStep=g.ArchipelagoData?.fieldBounds?25:10;
   const CONFIG=Object.freeze({
-    referenceHeight:g.SailingSettings?.WIND_REFERENCE_HEIGHT??2,roughnessLength:.0002,maxSpeed:20,gridStep:baseStep*(g.ArchipelagoData?.horizontalScale??1),directionStep:5,maxDeficit:.78,
+    referenceHeight:g.SailingSettings?.WIND_REFERENCE_HEIGHT??2,roughnessLength:.0002,maxSpeed:20,gridStep:g.ArchipelagoData?.cell?.wind??baseStep*(g.ArchipelagoData?.horizontalScale??1),directionStep:5,maxDeficit:.78,
     terrainMemory:155,landFetch:55,edgeFade:140,seed:2647
   });
   const B=Object.freeze(g.ArchipelagoData?.fieldBounds??{minX:-1300,maxX:1300,minY:-1500,maxY:600});

@@ -36,3 +36,7 @@
 - Terrænhøjder i `assets/archipelago-relief.js` kommer fra Copernicus GLO-30, feltnavn `Copernicus_DSM_COG_10_N55_00_E010_00_DEM`, interpoleret til et 40 m gitter med 0,5 m vertikale trin. [Copernicus DEM og licensvilkår](https://doi.org/10.5270/ESA-c5d3d65) · [AWS-kildedata](https://registry.opendata.aws/copernicus-dem/)
 
 Produced using Copernicus WorldDEM-30 © DLR e.V. 2010–2014 and © Airbus Defence and Space GmbH 2014–2018 provided under COPERNICUS by the European Union and ESA. All rights reserved. Organisationerne, der er ansvarlige for Copernicus-programmet i henhold til lov eller delegation, påtager sig intet ansvar for brugen af Copernicus WorldDEM-30.
+
+## Kortet Nivå Bugt til Helsingør (`assets/oeresund-data.js`)
+
+Kyst, moler, broer, bygninger, veje, skove, Kronborgs mure og volde og landhøjderne på den danske side: GeoDanmark, hentet gennem Dataforsyningen, © Klimadatastyrelsen og kommunerne (CC BY 4.0); højderne er taget fra Z-værdierne på veje og skrænter. Højder i Sverige, på Ven og hvor GeoDanmark ingen har: Copernicus GLO-30, felterne `N55_00_E012_00` og `N56_00_E012_00` (samme vilkår og ophavslinje som ovenfor). Dybder: Danmarks Dybdemodel (Geodatastyrelsen) og EMODnet Bathymetry (CC BY 4.0). Sømærker, marker, Ven og Sverige: © OpenStreetMap-bidragydere (ODbL 1.0). Ikke til navigation.

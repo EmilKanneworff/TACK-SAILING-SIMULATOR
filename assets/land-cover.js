@@ -1,7 +1,7 @@
 /* What grows where: the mapped woods, fields and hedges, and grids to look them up in. */
 (function(install){const g=globalThis;if(typeof module==='object'&&module.exports)module.exports=install;else install(g);})(function(g){
 'use strict';
-const BOX={x0:-2300,x1:2620,y0:-2560,y1:980},CELL=4,COLUMNS=(BOX.x1-BOX.x0)/CELL,ROWS=(BOX.y1-BOX.y0)/CELL;
+const BOX=g.TackRegion?.data?.coverBox||{x0:-2300,x1:2620,y0:-2560,y1:980},CELL=g.TackRegion?.data?.coverCell||4,COLUMNS=(BOX.x1-BOX.x0)/CELL,ROWS=(BOX.y1-BOX.y0)/CELL;
 const unpack=steps=>{const line=[];for(let i=0,x=0,y=0;i<steps.length;i+=2)line.push([x+=steps[i],y+=steps[i+1]]);return line;};
 let shapes;
 // The woods and fields grow with Lyø and Avernakø. Long edges are cut up first.

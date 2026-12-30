@@ -963,9 +963,11 @@ body:not(.ferry-mode) .ferry-key,body:not(.craft-mode) .craft-help,.craft-mode #
 <script src="assets/simulation/boats.js"></script>
 <script src="assets/boat-order.js"></script>
 <script src="assets/simulation/guests.js"></script>
+<script src="assets/regions.js"></script>
 <script src="assets/archipelago.js"></script>
 <script src="assets/sea-chart.js"></script>
 <script src="assets/sea-depth-data.js"></script>
+<script src="assets/region-apply.js"></script>
 <script src="assets/landmark-houses.js"></script>
 <script src="assets/kanalvej.js"></script>
 <script src="assets/kanalvej16.js"></script>
@@ -6764,7 +6766,7 @@ const waveTrial=trial==='boelger',windTrial=trial==='lae';
 const dinghyTrial=waveTrial&&query.get('baad')==='laser';
 const trialHeading=dinghyTrial?-1.16:.36,trialSpeed=dinghyTrial?3.7:2.4;
 const geography=globalThis.ArchipelagoData;
-const startLocations={
+const startLocations=globalThis.TackRegion?.data?.starts||{
   default:null,
   bjorno:{x:185,y:-590},
   dyreborg:{x:-330,y:-480},
@@ -8330,7 +8332,7 @@ function restoreLastGood(reason){
 // The game is saved every ten seconds of free sailing alone. When the last
 // visit ended in a fault, a lost graphics card or a tab that closed without
 // saying goodbye, the start page offers to sail on from where she was.
-const RESUME_KEY='tack.resume.v1',RESUME_AGE=3*864e5,revision=document.querySelector('meta[name="fri-vind-revision"]')?.content||'lokal';
+const RESUME_KEY='tack.resume.v1'+(globalThis.TackRegion?.world?'.'+globalThis.TackRegion.id:''),RESUME_AGE=3*864e5,revision=document.querySelector('meta[name="fri-vind-revision"]')?.content||'lokal';
 let resumeSavedAt=-Infinity;
 function resumable(){
   const fleet=globalThis.FriVindLobby?.fleet;
@@ -9269,7 +9271,7 @@ try{
   helmView=new globalThis.TackHelmView(P,setText);
   gear=createGearPanel();
   launch=globalThis.TackLaunch.now=new globalThis.TackLaunch({state:()=>state,easy:()=>env.difficulty==='easy',toast,setText,holdKey,wake:()=>audio.start(),focusSea:()=>$('sea').focus({preventScroll:true}),
-    restart:()=>start('free'),camera:()=>{lastRenderAt=0;updateUI();},wanted:()=>!waveTrial&&!windTrial&&personal.launch!=='water'&&personal.launch,
+    restart:()=>start('free'),camera:()=>{lastRenderAt=0;updateUI();},wanted:()=>!globalThis.TackRegion?.world&&!waveTrial&&!windTrial&&personal.launch!=='water'&&personal.launch,
     lever:()=>!!bridge.order.throttle,neutral:()=>bridge.now.neutral?.(),kept:key=>personal[key],keep:(key,value)=>{personal[key]=value;savePreferences();updateUI();},
     choose:value=>{personal.launch=value;savePreferences();syncSettings();}});
   // The pickup's bar, and the cards of the gear, stand at the bottom too.

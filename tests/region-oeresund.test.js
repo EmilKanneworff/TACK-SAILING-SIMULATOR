@@ -1,0 +1,52 @@
+'use strict';
+
+// The second map, Nivå Bugt to Helsingør: the same simulation with another
+// coast. Harbours must lie by deep enough water and every boat must sail there.
+const assert = require('node:assert/strict');
+const { test } = require('node:test');
+const createRuntime = require('../assets/simulation/runtime');
+
+const scope = { performance, TackFieldSamplers: {}, SailingSettings: require('../assets/settings'),
+  location: { search: '?kort=oeresund' } };
+for (const name of [...require('../assets/simulation/boat-modules').map(name => 'simulation/' + name), 'simulation/boats',
+  'simulation/guests', 'oeresund-data', 'regions', 'archipelago', 'sea-chart', 'sea-depth-data', 'region-apply', 'kanal',
+  'archipelago-relief', 'outer-map-data', 'outer-map', ...['slipway', 'town', 'pickup', 'tow', 'terrain'].map(n => 'simulation/' + n),
+  'shelter', 'water-depth', 'land-cover-data', 'land-cover', 'wind-field',
+  ...['ferry', 'ferry-azimuth', 'ignition', 'powerboat', 'jetski', 'windsurf-falls', 'windsurf', 'gear', 'tube', 'sail-cloth',
+    'contact', 'prop-wash', 'sea-spectrum', 'boat-water', 'physics', 'foils', 'recovery', 'weather', 'course'].map(n => 'simulation/' + n)])
+  require('../assets/' + name)(scope);
+const sim = createRuntime(scope), world = scope.SailingWorld, map = scope.ArchipelagoData, starts = scope.TackRegion.data.starts;
+
+test('the map is the chosen one, with all its harbours', () => {
+  assert.equal(scope.TackRegion.id, 'oeresund');
+  assert.equal(map.version, 'oeresund-draft-2');
+  for (const id of ['rungsted-havn', 'nivaa-havn', 'sletten-havn', 'humlebaek-havn', 'espergaerde-havn',
+    'snekkersten-havn', 'helsingoer-nordhavn', 'helsingoer-havn', 'kronborg', 'baeckviken'])
+    assert.ok(scope.SeaChart.ports.some(p => p.id === id), id);
+  assert.ok(map.lands.some(l => l.id === 'ven'));
+});
+
+test('a boat can start off every harbour and at the open sound', () => {
+  assert.ok(world.heightAt(map.spawn.x, map.spawn.y) < -4, 'spawn');
+  for (const [name, p] of Object.entries(starts)) if (p) assert.ok(world.heightAt(p.x, p.y) < -3, name + ' ' + world.heightAt(p.x, p.y));
+});
+
+test('the true size harbours have water inside and land behind', () => {
+  for (const port of scope.SeaChart.ports.filter(p => p.scale === 1)) {
+    let wet = 0, dry = 0;
+    for (let x = -port.radius; x <= port.radius; x += 12) for (let y = -port.radius; y <= port.radius; y += 12)
+      world.heightAt(port.cx + x, port.cy + y) < -2 ? wet++ : dry++;
+    assert.ok(wet > 50 && dry > 50, `${port.id} ${wet} wet, ${dry} dry`);
+  }
+});
+
+test('every boat sails at the start without an invalid number', () => {
+  const invalid = (v, d = 0) => typeof v === 'number' ? !Number.isFinite(v) : !!v && typeof v === 'object' && d < 5 && Object.values(v).some(x => invalid(x, d + 1));
+  const env = { speed: 9, direction: 200, gusts: .2, waveHeight: .6, chop: .2, shelter: true, difficulty: 'easy' };
+  for (const id of new Set(sim.profiles.ALL.map(c => c.id))) {
+    const s = sim.createBoat(id, { ...map.spawn, theta: 0, vx: 0, vy: 0 }, env);
+    for (let i = 0; i < Math.round(3 / sim.fixedDt); i++)
+      sim.stepBoat(s, { steer: .3, trim: 0, sheetTarget: .5, crewPose: 2, motor: { throttle: 1 } }, env, sim.fixedDt);
+    assert.equal(invalid(s), false, id);
+  }
+});

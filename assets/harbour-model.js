@@ -14,7 +14,7 @@
  // Roofs: 0 pantiles, 1 slate, 2 flat, 3 grey sheet, 4 thatch, 5 black seam,
  // 6 black glazed tiles, 7 brown tiles, 8 orange tiles. Ten more means a
  // half-hipped roof, twenty more a roof hipped down to the eaves.
- const ROOFS=['#bd6c4c','#4b4d50','#74746f','#8d9291','#6c6355','#3a3c3f','#35383b','#7d5c4b','#cf7a4c'];
+ const ROOFS=['#bd6c4c','#4b4d50','#74746f','#8d9291','#6c6355','#3a3c3f','#35383b','#7d5c4b','#cf7a4c','#5f9283'];
  const TILES=['#c07350','#ad6248','#99604a','#c97f58','#b26a4e','#a0664f','#c97450'];
  const CELL={plain:0,window:1,door:2,hatch:3,tiles:4,boards:5,slate:6,stone:7,brick:8,brickwindow:9,frame:10,framewindow:11,boardwindow:12,gate:13,thatch:14,deck:15,
   concrete:16,rubble:17,skylight:19,shop:20,twin:21,pair:22,seam:23,brickdoor:24,lantern:25,clad:26,painted:27};
@@ -250,7 +250,7 @@
   const color=WALLS[wall],timber=TIMBER.has(wall),shade=.91+.16*hash(seed+1.7);
   const kind=timber?[CELL.boards,CELL.boardwindow,CELL.gate]:wall===4?[CELL.brick,CELL.brickwindow,CELL.brickdoor]:wall===13?[CELL.frame,CELL.framewindow,CELL.door]:[CELL.plain,hash(seed+2)<.55?CELL.window:CELL.twin,CELL.door];
   const plain=kind[0],window=traits.window??kind[1],door=kind[2];
-  const top=floor+eaves,floors=Math.max(1,Math.round(eaves/2.95)),storey=eaves/floors;
+  const top=floor+eaves,floors=Math.max(1,Math.round(eaves/(traits.storey||2.95))),storey=eaves/floors;
   const bay=traits.tight||(timber?3.6:wall===13?2.5:2.45+.9*hash(seed+4));
   const side=(u0,v0,u1,v1,face)=>{
    const length=Math.hypot(u1-u0,v1-v0),long=face%2===0,n=Math.max(1,Math.round(length/bay)),entry=long?Math.floor(hash(seed+face)*n):-1;
@@ -278,7 +278,7 @@
   }
   const pitch=roof===4?.5:roof===0||roof>=6?.43+.1*hash(seed+6):roof===3||roof===5?.26:.34;
   const rise=traits.ridge?(traits.ridge-eaves)*Math.min(1,d/main):Math.min(d*pitch,d>14?4.4:5.4),over=roof===4?.5:.3,drop=over*rise/b;
-  const tone=traits.tone||(roof?ROOFS[roof]:TILES[Math.floor(hash(seed)*TILES.length)]),skin=[CELL.tiles,CELL.slate,0,CELL.seam,CELL.thatch,CELL.seam,CELL.tiles,CELL.tiles,CELL.tiles][roof];
+  const tone=traits.tone||(roof?ROOFS[roof]:TILES[Math.floor(hash(seed)*TILES.length)]),skin=[CELL.tiles,CELL.slate,0,CELL.seam,CELL.thatch,CELL.seam,CELL.tiles,CELL.tiles,CELL.tiles,CELL.seam][roof];
   // A half-hipped roof cuts the top off each gable and slopes back from it.
   const hip=hipped?full?Math.min(a*.95,b):Math.min(w*.22,b*.8):0,cut=full?b+over:b*.5,under=top+rise*.5;
   if(!full)for(const e of [-1,1]){
@@ -333,7 +333,8 @@
   }
  }
  function building(out,extra,[id,wall,roof,eaves,angle,...parts],heightAt,cx,cy,town){
-  const traits=id<200?{...TRAITS[id],street:1}:TRAITS[id]||{};let main=0;
+  // Kronborg's wings and towers have tall storeys and no chimneys.
+  const traits=id>=900000&&id<900100?{storey:4.6,chimneys:0}:id<200?{...TRAITS[id],street:1}:TRAITS[id]||{};let main=0;
   for(let k=0;k<parts.length;k+=4)main=Math.max(main,Math.min(parts[k+2],parts[k+3]));
   if(traits.tent){
    // The octagonal pavilion.
@@ -818,6 +819,24 @@
    else building(solid,later,b,heightAt,cx,cy,town);
   }
   for(const b of port.town)if(!g.TackLandmarks?.[b[0]])building(solid,later,b,heightAt,cx,cy,town);
+  // A castle's walls, grass banks and moats, each along its line at its height above the sea.
+  for(const [kind,top,...line] of port.ramparts||[]){
+   const p=pairs(line).map(([x,y])=>[cx+x,cy+y]);
+   if(kind===2){for(const [a,b,c] of T.ShapeUtils.triangulateShape(p.slice(0,-1).map(q=>new T.Vector2(...q)),[]).map(f=>f.map(i=>p[i]))){
+     const turn=(b[0]-a[0])*(c[1]-a[1])-(b[1]-a[1])*(c[0]-a[0]);
+     solid.face((turn>0?[a,b,c]:[a,c,b]).map(([x,y])=>[x,heightAt(x,y)+.12,-y]),'#3f6170');}continue;}
+   for(let i=1;i<p.length;i++){
+    const [ax,ay]=p[i-1],[bx,by]=p[i],len=Math.hypot(bx-ax,by-ay);if(len<.2)continue;
+    const nx=-(by-ay)/len,ny=(bx-ax)/len,low=[heightAt(ax,ay)-.3,heightAt(bx,by)-.3],wide=kind?5:.7;
+    for(const side of [-1,1]){
+     const foot=(x,y,h)=>[x+side*nx*wide,h,-(y+side*ny*wide)],edge=(x,y,h)=>[x+side*nx*(kind?.6:.7),h,-(y+side*ny*(kind?.6:.7))];
+     const q=[foot(ax,ay,low[0]),foot(bx,by,low[1]),edge(bx,by,top),edge(ax,ay,top)];
+     solid.face(side<0?q:[q[1],q[0],q[3],q[2]],kind?'#6f8249':'#8d5a48',kind?PAINT:CELL.stone);
+    }
+    const t=(x,y,s)=>[x+s*nx*(kind?.6:.7),top,-(y+s*ny*(kind?.6:.7))];
+    solid.face([t(ax,ay,-1),t(bx,by,-1),t(bx,by,1),t(ax,ay,1)],kind?'#7b8d52':'#a59d92',PAINT);
+   }
+  }
   g.TackCanal?.draw[port.id]?.({out:solid,extra:later,cx,cy,CELL,deck});
   notes=null;
 

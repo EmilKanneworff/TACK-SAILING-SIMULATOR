@@ -106,6 +106,10 @@ Kysten ved Faaborg Fjord mod Dyreborg er fra GeoDanmark (© Klimadatastyrelsen o
 
 Søkortet tegnes i ét målforhold (`ArchipelagoData.chartPoint`), selv om verdenen ikke er bygget i ét. Søerne på søkortet er fra GeoDanmark (© Klimadatastyrelsen og kommunerne, CC BY 4.0); de bages med `node scripts/bake-chart-water.cjs <mappe med GeoPackage-filer>` efter `extract-outer-map.cjs`.
 
+### Et andet kort: Nivå Bugt til Helsingør (udkast)
+
+Vælges under **Kort** på startskærmen eller i Menu, eller med `?kort=oeresund`. Kortet er i fuld størrelse (1:1) fra lidt syd for Rungsted til lidt nord for Kronborg, med Ven og den svenske kyst. `assets/regions.js` har listen over kort og henter kun kortets data, når det er valgt; `assets/oeresund-data.js` bygges af `scripts/build-oeresund.cjs`. [Datakilder](ASSETS.md). Ikke til navigation.
+
 ### Havne i 1:1
 
 Målestokken er 1:1 inden for 300 m af midten af Faaborg Havn, 105 m i Dyreborg og 85 m ved Bjørnø Bro. Derfra trækkes kortet jævnt sammen og går over i kvartmålet henholdsvis 525, 180 og 175 spilmeter fra midten. Mod vest og nordvest rækker 1:1 i Faaborg ud til bugtens bredder, 1,2-1,9 km fra midten (`reach`), så bugten har sin rigtige facon; bag bredden trækkes landet tilsvarende hårdere sammen. `fromMetric` og `toMetric` i `assets/archipelago.js` er de eneste steder, hvor omregningen sker.
