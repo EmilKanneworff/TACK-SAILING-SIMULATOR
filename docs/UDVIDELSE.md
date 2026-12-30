@@ -32,6 +32,7 @@ Vil en båd noget særligt med vandet, bruges felter som `wakeBallast`, `sternTr
 Figurer, alle både kan bruge, ligger i `craft-kit.js`: `soft`, `plank`, `cap`, `frame`, `loft`, `pipe`, `dRing`, `valve`
 og `pad` (rund hynde eller sokkel med kantsnor, billigere end `soft`). Billigere trekanter: `soft({seg:3})`,
 `pipe({steps,caps:false})`, flade småting som `kit.box`, og færre ringe på pontoner, hvor de løber lige (`thin` i `rib-model.js`).
+Store slugere, man let overser: løse tovender i `deck-life.js` (brug 3 sider) og et skrog delt jævnt på tværs (færre trin, tættest ved kanten).
 Sidst i `craft-kit.js` ligger også `deckHatch` (dæksluge; `hatch` er skiffens runde inspektionslem), `winch` og `raceCrew(scene,person,{seated})`: hjelm, redningsvest,
 handsker og støvler til kapsejlere, ca. 2.300 trekanter pr. mand mod 5.400. Kald den lige efter `scene.buildSailor()`.
 
