@@ -80,6 +80,7 @@ Lydene i `dug-1` til `smaeld-2` er klippet mellem de slag, hvor wiren rammer fla
 | `anker-ud` | 199282 og beregnede stød | fire sekunder af kæden, spillet langsommere | kæden over rullen, på alle både |
 | `anker-tov` | beregnet, oven på en svag bid af 434079 | tre sekunder | tovet gennem klyset |
 | `anker-hal` | beregnet elspil med palklik | 3,2 sekunder | spillet, på de tunge ankre |
+| `anker-hal-lille` | beregnet lille elspil med palklik | 3,2 sekunder | det lille spil på RIB 600 og Mahogni |
 | `anker-haand` | beregnede træk i vådt tov | 3,2 sekunder | hal ind med hænderne, på de lette ankre |
 | `anker-plask` | 434978 og et beregnet dybt slag | 11,6 s | ankeret rammer vandet |
 | `anker-bund` | 103996 og et beregnet dybt slag | 0,1 s | ankeret rammer bunden |
