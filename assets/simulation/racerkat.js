@@ -33,7 +33,7 @@ const HULLS=1.18,HULL_BEAM=1.05,DECK=.78,TUNNEL_ROOF=.34;
 function config(){
  const length=12.2,beam=2*HULLS+HULL_BEAM,stations=[-6.1,-4,-2,0,1.4,2.6,3.4,4.2,4.8,5.3,5.85,6.05];
  return {
-  shortName:'Racerkat 40',kind:'motor',ignition:'v8',vee:true,length,referenceWaterline:10.6,beam,hullBeam:HULL_BEAM,hullOffsets:[-HULLS,HULLS],hullDepth:1.25,deckY:DECK,tunnelRoof:TUNNEL_ROOF,rocker:0,chinePower:1,
+  shortName:'Racerkat 40',kind:'motor',hullType:'catamaran',ignition:'v8',vee:true,length,referenceWaterline:10.6,beam,hullBeam:HULL_BEAM,hullOffsets:[-HULLS,HULLS],hullDepth:1.25,deckY:DECK,tunnelRoof:TUNNEL_ROOF,rocker:0,chinePower:1,
   shape:stations.map(x=>[x/length,Math.max(.02,LINES.side.z(x))/(HULL_BEAM/2)]),
   // Hull, deck and fuel; two engines of some 600 kg with their drives aft.
   hullMass:3500,hullCGX:-.90,hullCGY:.12,equipmentMass:1500,equipmentCGX:-4.3,rigMass:100,mastX:-1.0,rigCGY:.9,crewMass:85,

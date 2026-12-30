@@ -14,6 +14,7 @@ const LOOK={
  jetski:{shift:.0012,roll:.009,kick:0,order:.8,idle:1600,fast:4500},
  mahogni:{shift:.0012,roll:.0032,kick:.012,order:.5,idle:650,fast:2500,lumpy:.6},
  speedboat:{shift:.0024,roll:.007,kick:.085,order:1,idle:650,fast:3000},
+ racerkat:{shift:.0020,roll:.0026,kick:.012,order:.5,idle:750,fast:3000,lumpy:.6},
  minijet:{shift:.0012,roll:.009,kick:0,order:.8,idle:1600,fast:4500},
  ferry:{shift:.0035,roll:.0012,kick:.007,order:.75,idle:650,fast:1800}
 };
@@ -22,7 +23,7 @@ const SHAKE=.85;
 const now={x:0,y:0,z:0,roll:0,pitch:0};
 // The clunk seen in the hull: a short nod along her length, rad at its most.
 // Every boat with a gearbox has a line here.
-const NOD={rib:.007,gummi:.008,mahogni:.010,speedboat:.008,ferry:.0025,faaborg3:.0025,yacht:.006,dinghy:.008};
+const NOD={rib:.007,gummi:.008,mahogni:.010,speedboat:.008,racerkat:.007,ferry:.0025,faaborg3:.0025,yacht:.006,dinghy:.008};
 // The tremble at these revs. It is strongest at idle and a third as much under way.
 function buzz(look,time,rpm,i=0,key,kind){
  const level=rpm>200?1-.65*smooth(look.idle*1.3,look.fast,rpm):0,f=clamp(rpm/60*look.order,4,23)*TAU,p=time*f*(i?1.031:1)+i*2.1;

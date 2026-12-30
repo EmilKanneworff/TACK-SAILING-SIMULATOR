@@ -39,6 +39,14 @@
       // Behind the wheel, over the screen.
       aboard:{eye:[-.55,2.05,-.12],look:[6,.9,-.05],fov:66}
     },
+    racerkat:{
+      dip:.10,
+      chase:{back:18,side:5,up:4.6,look:[9,-2.2],grow:.15},
+      top:{up:40,grow:.45,back:24,look:-2.5},
+      side:{out:19,up:1.8,ahead:1.5,look:.7,grow:.11},
+      // Behind the screen, over the long deck.
+      aboard:{eye:[-3.25,1.52,.46],look:[8,.75,.20],fov:68}
+    },
     minijet:{
       dip:.28,
       chase:{back:8.6,side:2.2,up:2.6,look:[5.5,-1.2],grow:.22},
