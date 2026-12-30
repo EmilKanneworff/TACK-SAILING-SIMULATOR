@@ -101,3 +101,14 @@ test('a motor boat has its trim on 4, 5 and 6 until a group is open, and its peo
   await press(page, 'Escape');
   expect(await open(page)).toBeNull();
 });
+
+test('Y opens Vandsport where a tube can be towed, and its key puts the tube out', async ({ page }) => {
+  await sail(page, 'speedboat');
+  await press(page, 'KeyY');
+  expect(await open(page)).toMatchObject({ title: 'Vandsport', page: 1 });
+  expect((await open(page)).keys[0]).toMatch(/^4 Badering/);
+  await press(page, 'Digit4');
+  expect((await orders(page)).tube).toBeTruthy();
+  await press(page, 'Escape');
+  expect(await open(page)).toBeNull();
+});

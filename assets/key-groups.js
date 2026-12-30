@@ -76,6 +76,8 @@
       let title,items=[];
       if(letter==='H'){title='Havn';items=this.harbour();}
       else if(letter==='J'&&!motor){title='Sværd og ror';items=this.panel.tools('foils').map(t=>this.tool(t));}
+      // What is towed for fun, the tube, is Y (owner, 29 Dec).
+      else if(letter==='Y'){title='Vandsport';items=this.panel.tools('leg').map(t=>this.tool(t));}
       else if(letter==='M'){title=c.model.oars?'Årer':'Motor';items=this.engine();}
       else if(letter==='F'&&helm?.active){title='Færgen';items=[this.order('ramp','Rampe'),this.order('moor','Trosser'),this.order('lights','Lanterner'),this.order('searchlight','Projektør'),this.hold('KeyT','Horn')];}
       else if(letter==='F'&&motor&&helm?.craft?.kit){
@@ -88,7 +90,7 @@
     letters(){
       const c=this.context(),motor=c.model.kind==='motor',car=this.api.launch()?.on,out=[];
       if(!car&&!motor)out.push(['F','Sejl'],...this.panel.tools('sail').length?[['G','Trim']]:[]);
-      for(const letter of car?['H']:motor?['F','H','M']:['H','J','M']){const g=this.group(letter);if(g)out.push([letter,g.title]);}
+      for(const letter of car?['H']:motor?['F','H','M','Y']:['H','J','M','Y']){const g=this.group(letter);if(g)out.push([letter,g.title]);}
       return out;
     }
     // A motor boat with no group open: 4, 5 and 6 are the trim, and on a water
@@ -146,7 +148,7 @@
       if(order){take();if(!e.repeat){order.stance=[1,0,-1][place[1]-1];this.api.changed();}return;}
       if(code==='Escape'){if(this.close())take();return;}
       if(code==='KeyB'||code==='KeyR'){this.close();return;}
-      const letter=/^Key([FGHJM])$/.exec(code)?.[1];if(!letter)return;
+      const letter=/^Key([FGHJMY])$/.exec(code)?.[1];if(!letter)return;
       const motor=this.context().model.kind==='motor',car=this.api.launch()?.on;
       // F and G are menus of their own where there are sails.
       if((letter==='F'||letter==='G')&&!motor&&!car){this.close();return;}
