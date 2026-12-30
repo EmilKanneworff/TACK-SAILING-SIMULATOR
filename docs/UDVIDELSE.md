@@ -18,6 +18,7 @@ hvis det er småt og sikkert. Større ombygning kræver ejerens ja.
 | Sprøjt, udstødning | `crest-spray.js`, `fast-water.js`, `exhaust-spray.js` |
 | Styring | `held-helm.js`, `simulation/physics.js`, `simulation/powerboat.js` (`rudderGrip`, `lockOf`) |
 | Lyd | `sea-audio.js`, `hull-audio.js`, `sail-audio.js`, `outboard-audio.js`, `engine-voice.js` |
+| Kapsejladsregler (vigepligt, zone, start, straf) | `race-rules.js`, beskrevet i `docs/KAPSEJLADSREGLER.md` |
 | Former til både | `craft-kit.js` (bløde kasser, loft, bøjede rør, `sweep`: bjælke der bliver smallere langs en kurve) |
 | Kollision | `simulation/contact.js` (`hullWall`, `tunnel`), `collisions.js` |
 | Bådens udstyr og kort | `simulation/boat-cards.js`, `simulation/gear.js` |
@@ -41,6 +42,10 @@ Læs forælderens PR (`gh pr view N --json files`) og gå listen igennem.
 **Hendes egne filer**
 1. `assets/simulation/<båd>.js`: kun hvis fysikken er ny.
 2. `assets/<båd>-model.js`: saml faste dele i få meshes (loft ca. 45.000 trekanter og 36 tegnekald).
+   Tegnekald spares med `TackCraftKit.join` (flader med samme materiale) og masteled med fast andel i radius (tegnes i ét kald).
+   Færdige småting: `cleat`, `hatch`, `block`.
+   Spil, pullert-øje og redningskrans: `TackRigParts` (øverst i `folkboat-model.js`); glat skrogskind og hornklampe: `TackBoatParts`
+   (øverst i `minijet-model.js`). Begge hører til i `craft-kit.js`. Nye småting lægges i bådens samlede `kit`/`metal`, så koster de ingen tegnekald.
 3. `assets/<båd>-helm.js`: kun motorbåde med egen førerplads.
 4. `assets/model-<båd>.webp`: billede til bådvalget, optaget fra spillet.
 5. `tests/<båd>.test.js`.
@@ -121,6 +126,8 @@ Kystens udseende: `scripts/bake-coast.cjs`; skov og marker: `scripts/extract-lan
   felter som `kick` og `crewJoints`: effekter skal tåle det, og se båden fra en anden spillers skærm.
 - Hak: shadere bygges på forhånd (#244). En ny shader eller model må ikke bygges ved første gas.
 - Højst 16 teksturer i vandets shader.
+- Trekanter i en båd: det meste ligger i tynde ringe, spil, blokke og bøjede rør. En ring under 1 cm tyk klarer sig
+  med 3 sider, og et rør, der allerede er en blød kurve, skal ikke afrundes igen (`corner`/`steps` 0).
 - Egne billeder af spillet: stop rAF, og før render `cam.updateMatrixWorld`, `sc.camera.copy(cam)`, flyt himlen,
   `hullWater.publish`, `lastReflection=-Infinity`, så spejlet. Ellers falske striber. Kamera `far` 8000, ikke 6000 (blå kuppel).
 

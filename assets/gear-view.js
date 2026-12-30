@@ -306,7 +306,7 @@
       // Up means flush with the bottom, still held by its case.
       // A Laser's boom stops the board a little before that.
       this.boardLift=Math.min(m.waterBlades.board.root-m.waterBlades.board.tip-.05,m.boomY-.05-scene.boardHead);
-      const grip=scene.mesh(new this.T.BoxGeometry(m.daggerChord*.72,.035,.055),scene.materials.black,this.board);
+      const grip=scene.mesh(scene.boardGrip?.()??new this.T.BoxGeometry(m.daggerChord*.72,.035,.055),scene.materials.black,this.board);
       grip.position.set(0,scene.boardHead+.005,.014);grip.name='board-handle';
       this.own('board',[this.board,grip]);
     }
