@@ -1,0 +1,190 @@
+{
+ "id": "1036658661",
+ "spil": 183152870,
+ "navn": "Laden på Lyø",
+ "vaeg": {
+  "farve": {
+   "v": "#e2e0d8",
+   "kilde": "aflaest"
+  },
+  "materiale": {
+   "v": "hvidkalk",
+   "kilde": "aflaest"
+  }
+ },
+ "sokkel": {
+  "v": {
+   "h": 0.2,
+   "farve": "#aaa79e"
+  },
+  "kilde": "gaettet"
+ },
+ "etager": {
+  "v": 1,
+  "kilde": "aflaest"
+ },
+ "tag": {
+  "form": {
+   "v": "sadel",
+   "kilde": "aflaest"
+  },
+  "farve": {
+   "v": "#7f7a75",
+   "kilde": "aflaest"
+  },
+  "materiale": {
+   "v": "eternit",
+   "kilde": "aflaest"
+  }
+ },
+ "floeje": [
+  {
+   "sider": {
+    "S": {
+     "vinduer": {
+      "v": [
+       {
+        "x": [
+         0.17,
+         0.23
+        ],
+        "b": 0.85,
+        "h": 0.65,
+        "z": 0.8,
+        "fag": 2,
+        "ramme": "#6e4a3a"
+       }
+      ],
+      "kilde": "aflaest"
+     },
+     "porte": {
+      "v": [
+       {
+        "x": 0.55,
+        "b": 1.1,
+        "h": 2,
+        "farve": "#7a3a2a"
+       }
+      ],
+      "kilde": "aflaest"
+     }
+    },
+    "N": {
+     "vinduer": {
+      "v": [],
+      "kilde": "aflaest"
+     },
+     "doere": {
+      "v": [
+       {
+        "x": 0.22,
+        "b": 1.4,
+        "h": 2.2,
+        "farve": "#2e2a26"
+       }
+      ],
+      "kilde": "aflaest"
+     }
+    },
+    "E": {
+     "vinduer": {
+      "v": [
+       {
+        "x": [
+         0.5
+        ],
+        "b": 0.7,
+        "h": 0.6,
+        "z": 3.1
+       }
+      ],
+      "kilde": "aflaest"
+     },
+     "porte": {
+      "v": [
+       {
+        "x": 0.5,
+        "b": 3,
+        "h": 2.4,
+        "farve": "#6e1f1c"
+       }
+      ],
+      "kilde": "aflaest"
+     }
+    },
+    "W": {
+     "vinduer": {
+      "v": [
+       {
+        "x": [
+         0.3,
+         0.62
+        ],
+        "b": 0.6,
+        "h": 0.6,
+        "z": 2.6
+       }
+      ],
+      "kilde": "aflaest"
+     }
+    }
+   }
+  }
+ ],
+ "tilbygninger": {
+  "v": [
+   {
+    "floej": 0,
+    "side": "S",
+    "x": 0.05,
+    "b": 3.2,
+    "dybde": 2.6,
+    "h": 2.1,
+    "tag": "sadel",
+    "farve": "#e2e0d8",
+    "vinduer": [
+     {
+      "x": [
+       0.6
+      ],
+      "b": 0.8,
+      "h": 0.6,
+      "z": 0.8
+     }
+    ],
+    "sidedoer": {
+     "ende": "W",
+     "b": 0.9,
+     "h": 1.8,
+     "farve": "#8c2f28"
+    }
+   }
+  ],
+  "kilde": "aflaest"
+ },
+ "skorstene": {
+  "v": [],
+  "kilde": "aflaest"
+ },
+ "kviste": {
+  "v": [],
+  "kilde": "aflaest"
+ },
+ "foto": {
+  "vinduer": {
+   "0S": 3,
+   "0E": 1,
+   "0W": 3
+  },
+  "doere": 4,
+  "skorstene": 0
+ },
+ "til_ejeren": [
+  "Nordsiden er næsten helt skjult af træer; døren dér er usikker."
+ ],
+ "laesning": {
+  "af": "Claude (billederne set direkte)",
+  "billeder": 5,
+  "aar": 2025
+ }
+}

@@ -242,6 +242,8 @@
       const detailed=scene.quality==='high'&&away<60;
       if(detailed&&g.TackHarbourClose)built.near||=g.TackHarbourClose.plan(built.close());
       built.near?.show(group,s.x,s.y,detailed);
+      // Houses with a description of their own, near the player only.
+      if(g.TackHouseParts)g.TackHouseParts.near(built.details,built.solid,group,s.x,s.y,!simple);
       // The driver of the car sees what stands in his way at any quality.
       const driven=!!s.tow&&!s.tow.aboard,wanted={middle:away<(simple?70:240),small:(!simple||driven)&&away<60};
       if((driven||!simple)&&away<20&&built.streetMesh===undefined){built.streetMesh=built.streets();if(built.streetMesh)add(built.streetMesh);}
@@ -273,6 +275,7 @@
      const close=!simple&&away<90;
      if(close&&!village.detail)group.add(village.detail=village.built.small());
      if(village.detail)village.detail.visible=close;
+     if(village.built&&g.TackHouseParts)g.TackHouseParts.near(village.built.details,village.built.solid,group,s.x,s.y,!simple&&!far);
     }
     for(const m of marks){
      const d=(s.x-m[1])**2+(s.y-m[2])**2;

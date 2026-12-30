@@ -1,0 +1,407 @@
+{
+ "id": "1036654077",
+ "spil": 465162788,
+ "navn": "Rådhuset",
+ "vaeg": {
+  "farve": {
+   "v": "#c4b49a",
+   "kilde": "aflaest"
+  },
+  "materiale": {
+   "v": "puds",
+   "kilde": "aflaest"
+  }
+ },
+ "sokkel": {
+  "v": {
+   "h": 0.5,
+   "farve": "#8f887c"
+  },
+  "kilde": "aflaest"
+ },
+ "etager": {
+  "v": 2,
+  "kilde": "aflaest"
+ },
+ "tag": {
+  "form": {
+   "v": "valm",
+   "kilde": "aflaest"
+  },
+  "farve": {
+   "v": "#6d6c6a",
+   "kilde": "aflaest"
+  },
+  "materiale": {
+   "v": "skifer",
+   "kilde": "aflaest"
+  }
+ },
+ "floeje": [
+  {
+   "sider": {
+    "N": {
+     "vinduer": {
+      "v": [
+       {
+        "x": [
+         0.11,
+         0.235,
+         0.36,
+         0.485,
+         0.61,
+         0.735,
+         0.86
+        ],
+        "b": 1.15,
+        "h": 2.1,
+        "z": 3.4,
+        "bue": 1,
+        "fag": 2
+       },
+       {
+        "x": [
+         0.11,
+         0.237,
+         0.363,
+         0.49,
+         0.617,
+         0.743,
+         0.87
+        ],
+        "b": 0.9,
+        "h": 0.75,
+        "z": 0.7,
+        "fag": 2
+       }
+      ],
+      "kilde": "aflaest"
+     }
+    },
+    "E": {
+     "vinduer": {
+      "v": [
+       {
+        "x": [
+         0.5
+        ],
+        "b": 1.1,
+        "h": 1.7,
+        "z": 3.2,
+        "fag": 2
+       },
+       {
+        "x": [
+         0.5
+        ],
+        "b": 0.9,
+        "h": 0.75,
+        "z": 0.7,
+        "fag": 2
+       }
+      ],
+      "kilde": "aflaest"
+     }
+    },
+    "W": {
+     "vinduer": {
+      "v": [
+       {
+        "x": [
+         0.3,
+         0.72
+        ],
+        "b": 1.1,
+        "h": 1.7,
+        "z": 3.2,
+        "fag": 2
+       },
+       {
+        "x": [
+         0.6
+        ],
+        "b": 0.8,
+        "h": 0.6,
+        "z": 0.8
+       }
+      ],
+      "kilde": "aflaest"
+     }
+    },
+    "S": {
+     "vinduer": {
+      "v": [
+       {
+        "x": [
+         0.45,
+         0.58
+        ],
+        "b": 1,
+        "h": 1.7,
+        "z": 3.2,
+        "bue": 1,
+        "fag": 2
+       }
+      ],
+      "kilde": "aflaest"
+     }
+    }
+   }
+  },
+  {
+   "sider": {
+    "E": {
+     "vinduer": {
+      "v": [
+       {
+        "x": [
+         0.1,
+         0.24,
+         0.66,
+         0.8,
+         0.94
+        ],
+        "b": 1.15,
+        "h": 1.75,
+        "z": 3.3,
+        "bue": 1,
+        "fag": 2
+       },
+       {
+        "x": [
+         0.1,
+         0.24,
+         0.7,
+         0.84,
+         0.95
+        ],
+        "b": 0.9,
+        "h": 0.75,
+        "z": 0.6,
+        "fag": 2
+       }
+      ],
+      "kilde": "aflaest"
+     },
+     "doere": {
+      "v": [
+       {
+        "x": 0.46,
+        "b": 1.8,
+        "h": 3.1,
+        "z": 1.7,
+        "bue": 1,
+        "farve": "#4a2c25"
+       },
+       {
+        "x": 0.33,
+        "b": 0.9,
+        "h": 1.4,
+        "z": 0,
+        "farve": "#3a3430"
+       }
+      ],
+      "kilde": "aflaest"
+     }
+    },
+    "S": {
+     "vinduer": {
+      "v": [
+       {
+        "x": [
+         0.3,
+         0.62
+        ],
+        "b": 0.9,
+        "h": 0.75,
+        "z": 0.7,
+        "fag": 2
+       }
+      ],
+      "kilde": "aflaest"
+     }
+    },
+    "W": {
+     "vinduer": {
+      "v": [],
+      "kilde": "gaettet"
+     }
+    },
+    "N": {
+     "vinduer": {
+      "v": [],
+      "kilde": "gaettet"
+     }
+    }
+   }
+  },
+  {
+   "tagform": {
+    "v": "fladt",
+    "kilde": "aflaest"
+   },
+   "vaeg": {
+    "v": "#a89e8c",
+    "kilde": "aflaest"
+   },
+   "sider": {
+    "W": {
+     "vinduer": {
+      "v": [
+       {
+        "x": [
+         0.2,
+         0.5,
+         0.8
+        ],
+        "b": 0.95,
+        "h": 0.65,
+        "z": 0.9
+       },
+       {
+        "x": [
+         0.2,
+         0.5,
+         0.8
+        ],
+        "b": 0.95,
+        "h": 0.65,
+        "z": 3.2
+       },
+       {
+        "x": [
+         0.2,
+         0.5,
+         0.8
+        ],
+        "b": 0.95,
+        "h": 0.65,
+        "z": 5.7
+       }
+      ],
+      "kilde": "aflaest"
+     },
+     "gesims": {
+      "v": [
+       4.9
+      ],
+      "kilde": "aflaest"
+     }
+    },
+    "S": {
+     "vinduer": {
+      "v": [],
+      "kilde": "gaettet"
+     }
+    },
+    "E": {
+     "vinduer": {
+      "v": [],
+      "kilde": "gaettet"
+     }
+    },
+    "N": {
+     "vinduer": {
+      "v": [],
+      "kilde": "gaettet"
+     }
+    }
+   }
+  }
+ ],
+ "skorstene": {
+  "v": [
+   {
+    "floej": 0,
+    "side": "N",
+    "x": 0.17,
+    "ind": 0.9,
+    "b": 1.1,
+    "h": 1.1,
+    "farve": "#8d8474"
+   },
+   {
+    "floej": 0,
+    "side": "S",
+    "x": 0.55,
+    "ind": 0.9,
+    "b": 1.1,
+    "h": 1.1,
+    "farve": "#8d8474"
+   },
+   {
+    "floej": 1,
+    "side": "E",
+    "x": 0.75,
+    "ind": 1,
+    "b": 1.1,
+    "h": 1.1,
+    "farve": "#8d8474"
+   },
+   {
+    "floej": 1,
+    "side": "E",
+    "x": 0.6,
+    "ind": 0.95,
+    "b": 1.1,
+    "h": 1.1,
+    "farve": "#8d8474"
+   }
+  ],
+  "kilde": "aflaest"
+ },
+ "ovenlys": {
+  "v": [
+   {
+    "floej": 0,
+    "side": "N",
+    "x": [
+     0.3,
+     0.55,
+     0.78
+    ],
+    "ind": 0.45,
+    "b": 0.45,
+    "h": 0.45
+   },
+   {
+    "floej": 1,
+    "side": "E",
+    "x": [
+     0.2,
+     0.4
+    ],
+    "ind": 0.3,
+    "b": 0.45,
+    "h": 0.55
+   }
+  ],
+  "kilde": "aflaest"
+ },
+ "kviste": {
+  "v": [],
+  "kilde": "aflaest"
+ },
+ "foto": {
+  "vinduer": {
+   "0N": 14,
+   "0W": 3,
+   "0E": 2,
+   "0S": 2,
+   "1E": 10,
+   "1S": 2,
+   "2W": 9
+  },
+  "doere": 2,
+  "skorstene": 4
+ },
+ "til_ejeren": [
+  "Gårdfacaderne inde i gården kan kun ses delvist. De manglende vinduer dér er ikke gættet ind.",
+  "Østfløjens og vestfløjens placering kommer fra spillets tre kasser, der kun passer nogenlunde."
+ ],
+ "laesning": {
+  "af": "Claude (billederne set direkte)",
+  "billeder": 5,
+  "aar": 2025
+ }
+}

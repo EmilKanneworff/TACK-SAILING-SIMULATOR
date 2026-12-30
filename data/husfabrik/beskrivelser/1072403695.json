@@ -1,0 +1,326 @@
+{
+ "id": "1072403695",
+ "spil": 523187177,
+ "navn": "Det hvide hus med kviste",
+ "vaeg": {
+  "farve": {
+   "v": "#e8e7e1",
+   "kilde": "aflaest"
+  },
+  "materiale": {
+   "v": "puds",
+   "kilde": "aflaest"
+  }
+ },
+ "sokkel": {
+  "v": {
+   "h": 0.35,
+   "farve": "#6e5a50"
+  },
+  "kilde": "aflaest"
+ },
+ "etager": {
+  "v": 1,
+  "kilde": "aflaest"
+ },
+ "tag": {
+  "form": {
+   "v": "halvvalm",
+   "kilde": "aflaest"
+  },
+  "farve": {
+   "v": "#a8694c",
+   "kilde": "aflaest"
+  },
+  "materiale": {
+   "v": "tegl",
+   "kilde": "aflaest"
+  }
+ },
+ "floeje": [
+  {
+   "sider": {
+    "S": {
+     "vinduer": {
+      "v": [
+       {
+        "x": [
+         0.07,
+         0.22,
+         0.66,
+         0.84
+        ],
+        "b": 1,
+        "h": 1.15,
+        "z": 1,
+        "fag": 2,
+        "ramme": "#f4f2ea"
+       },
+       {
+        "x": [
+         0.33,
+         0.45
+        ],
+        "b": 1,
+        "h": 1.15,
+        "z": 1,
+        "fag": 2,
+        "ramme": "#f4f2ea"
+       },
+       {
+        "x": [
+         0.34,
+         0.45,
+         0.55
+        ],
+        "b": 0.95,
+        "h": 1.2,
+        "z": 3.7,
+        "fag": 2,
+        "ramme": "#f4f2ea"
+       }
+      ],
+      "kilde": "aflaest"
+     }
+    },
+    "N": {
+     "vinduer": {
+      "v": [
+       {
+        "x": [
+         0.08,
+         0.18,
+         0.44,
+         0.54,
+         0.72,
+         0.84
+        ],
+        "b": 1,
+        "h": 1.15,
+        "z": 1,
+        "fag": 2,
+        "ramme": "#f4f2ea"
+       }
+      ],
+      "kilde": "aflaest"
+     },
+     "doere": {
+      "v": [
+       {
+        "x": 0.31,
+        "b": 1.2,
+        "h": 2.2,
+        "farve": "#e2e0da",
+        "skaerm": 1
+       }
+      ],
+      "kilde": "aflaest"
+     }
+    },
+    "W": {
+     "vinduer": {
+      "v": [
+       {
+        "x": [
+         0.35,
+         0.62
+        ],
+        "b": 0.85,
+        "h": 1.05,
+        "z": 3.3,
+        "fag": 2,
+        "ramme": "#f4f2ea"
+       },
+       {
+        "x": [
+         0.25
+        ],
+        "b": 0.85,
+        "h": 1.05,
+        "z": 1,
+        "fag": 2,
+        "ramme": "#f4f2ea"
+       }
+      ],
+      "kilde": "aflaest"
+     },
+     "doere": {
+      "v": [
+       {
+        "x": 0.55,
+        "b": 1.3,
+        "h": 2.2,
+        "farve": "#dcdcd6",
+        "skaerm": 1
+       }
+      ],
+      "kilde": "aflaest"
+     }
+    },
+    "E": {
+     "vinduer": {
+      "v": [
+       {
+        "x": [
+         0.4,
+         0.62
+        ],
+        "b": 0.8,
+        "h": 1.05,
+        "z": 3.3,
+        "fag": 2,
+        "ramme": "#f4f2ea"
+       },
+       {
+        "x": [
+         0.33,
+         0.68
+        ],
+        "b": 0.95,
+        "h": 1.1,
+        "z": 1,
+        "fag": 2,
+        "ramme": "#f4f2ea"
+       }
+      ],
+      "kilde": "aflaest"
+     }
+    }
+   }
+  }
+ ],
+ "gavlkviste": {
+  "v": [
+   {
+    "floej": 0,
+    "side": "S",
+    "x": 0.45,
+    "b": 6,
+    "rejs": 1.6,
+    "frem": 0.3,
+    "tag": "sadel",
+    "tagfarve": "#66686b"
+   }
+  ],
+  "kilde": "aflaest"
+ },
+ "kviste": {
+  "v": [
+   {
+    "floej": 0,
+    "side": "S",
+    "x": 0.17,
+    "b": 1.5,
+    "h": 1.3,
+    "type": "flad",
+    "vinduer": 1
+   },
+   {
+    "floej": 0,
+    "side": "S",
+    "x": 0.76,
+    "b": 1.5,
+    "h": 1.3,
+    "type": "flad",
+    "vinduer": 1
+   },
+   {
+    "floej": 0,
+    "side": "N",
+    "x": 0.24,
+    "b": 1.4,
+    "h": 1.35,
+    "type": "sadel",
+    "vinduer": 1
+   },
+   {
+    "floej": 0,
+    "side": "N",
+    "x": 0.47,
+    "b": 1.4,
+    "h": 1.35,
+    "type": "sadel",
+    "vinduer": 1
+   },
+   {
+    "floej": 0,
+    "side": "N",
+    "x": 0.72,
+    "b": 1.4,
+    "h": 1.35,
+    "type": "sadel",
+    "vinduer": 1
+   }
+  ],
+  "kilde": "aflaest"
+ },
+ "ovenlys": {
+  "v": [
+   {
+    "floej": 0,
+    "side": "S",
+    "x": [
+     0.07
+    ],
+    "ind": 0.35,
+    "b": 0.45,
+    "h": 0.6
+   },
+   {
+    "floej": 0,
+    "side": "N",
+    "x": [
+     0.11,
+     0.17,
+     0.62
+    ],
+    "ind": 0.3,
+    "b": 0.55,
+    "h": 0.7,
+    "moerk": 1
+   }
+  ],
+  "kilde": "aflaest"
+ },
+ "skorstene": {
+  "v": [
+   {
+    "floej": 0,
+    "side": "S",
+    "x": 0.37,
+    "ind": 0.95,
+    "b": 0.85,
+    "h": 1.3,
+    "farve": "#e8e7e1"
+   },
+   {
+    "floej": 0,
+    "side": "S",
+    "x": 0.66,
+    "ind": 0.95,
+    "b": 0.85,
+    "h": 1.3,
+    "farve": "#e8e7e1"
+   }
+  ],
+  "kilde": "aflaest"
+ },
+ "foto": {
+  "vinduer": {
+   "0S": 14,
+   "0N": 9,
+   "0W": 3,
+   "0E": 4
+  },
+  "doere": 2,
+  "skorstene": 2
+ },
+ "til_ejeren": [
+  "Der står en byggeplads ved huset på fotoet; soklen og kælderen er usikre."
+ ],
+ "laesning": {
+  "af": "Claude (billederne set direkte)",
+  "billeder": 5,
+  "aar": 2025
+ }
+}

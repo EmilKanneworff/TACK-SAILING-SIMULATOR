@@ -208,7 +208,7 @@
    geometry.computeBoundingSphere();
    return result;
   }
-  return {face,skin,box,spar,solid,mesh,moor};
+  return {face,skin,box,spar,solid,mesh,moor,mark:()=>indices.length};
  }
 
  // Ridge height above ground in metres and special traits per building,
@@ -342,14 +342,41 @@
    const u=(hash(seed+14+e)-.5)*w*.6,k=e*.4;extra.face([roofAt(u+k,e*b*.62,.05),roofAt(u-k,e*b*.62,.05),roofAt(u-k,e*b*.38,.05),roofAt(u+k,e*b*.38,.05)],'#ffffff',CELL.skylight);
   }
  }
+ // Where a box of a house meets the ground: its floor, and the foot of its wall.
+ function level(heightAt,cx,cy,px,py,pw,pd,angle){
+  const c=Math.cos(angle),s=Math.sin(angle);
+  const corners=[[-1,-1],[1,-1],[1,1],[-1,1]].map(([p,q])=>heightAt(cx+px+p*pw/2*c-q*pd/2*s,cy+py+p*pw/2*s+q*pd/2*c));
+  const high=Math.max(...corners,.6),floor=Math.max(high-1.1,(corners[0]+corners[1]+corners[2]+corners[3])/4,.6)+.12,base=Math.max(-1,Math.min(...corners))-.5;
+  return {floor,base};
+ }
+ // A house with a description of its own (house-details.js): the simple house
+ // is drawn with its colours, and what is needed to put the close one in its
+ // place is noted in `list`.
+ function described(T,solid,extra,house,heightAt,cx,cy,town,list){
+  const [id,,,eaves,angle,...parts]=house,own=g.HouseDetails?.[id];
+  if(!own||!g.TackHouseParts){building(solid,extra,house,heightAt,cx,cy,town);return;}
+  const from=solid.mark(),openings=notes?.openings.length,roofs=notes?.roofs.length;
+  const nothing={face(){},spar(){},box(){},moor(){}};
+  building(solid,nothing,house,heightAt,cx,cy,town);
+  // The close detail along the quays must not frame windows that are replaced.
+  if(notes){notes.openings.length=openings;notes.roofs.length=roofs;}
+  const boxes=Array.from({length:parts.length/4},(_,k)=>[cx+parts[k*4],cy+parts[k*4+1],parts[k*4+2],parts[k*4+3]]);
+  list.push({id,x:boxes[0][0],y:boxes[0][1],from,to:solid.mark(),mesh:null,make(){
+   const out=writer(T);
+   g.TackHouseParts.house(out,CELL,own,boxes,angle,{eaves:eaves/10,ridge:g.HouseFactory?.[id]?.ridge,level:(x,y,w,d)=>level(heightAt,0,0,x,y,w,d,angle)});
+   return out.mesh(shared,'Hus '+id+' tæt på');
+  }});
+ }
  function building(out,extra,[id,wall,roof,eaves,angle,...parts],heightAt,cx,cy,town,far){
   // The house factory gives the kind of house, the measured ridge and, when
   // photographs have been read, the colours. `eaves` is the roof edge, so the
   // roof is laid on top.
-  const made=g.HouseFactory?.[id];let main=0;
+  const made=g.HouseFactory?.[id],own=g.HouseDetails?.[id];let main=0;
   // Kronborg's wings have tall storeys, steep roofs and no chimneys.
   let traits=id>=900000&&id<900100?{storey:4.6,chimneys:0,ridge:eaves/10+7.5}:id<200?{...TRAITS[id],street:1}:made?{...KINDS[made.type],high:made.ridge,paint:made.wall,tone:made.roof,sections:made.sections,measured:1}:TRAITS[id]||{};
   if(far)traits={...traits,far:1};
+  // A described house wears its own wall and roof colour, near and far.
+  if(own)traits={...traits,paint:own.vaeg.farve,tone:own.tag.farve};
   for(let k=0;k<parts.length;k+=4)main=Math.max(main,Math.min(parts[k+2],parts[k+3]));
   if(traits.tent){
    // The octagonal pavilion.
@@ -364,9 +391,8 @@
    const row=town&&!roof&&!traits.ridge&&!traits.measured&&eaves>50&&span>17,n=row?Math.round(span/10.5):1;
    for(let i=0;i<n;i++){
     const shift=((i+.5)/n-.5)*span,a=angle+(long?0:PI/2),px=x+shift*Math.cos(a),py=y+shift*Math.sin(a);
-    const pw=long?w/n:w,pd=long?d:d/n,seed=id%9973+i*17+k,c=Math.cos(angle),s=Math.sin(angle);
-    const corners=[[-1,-1],[1,-1],[1,1],[-1,1]].map(([p,q])=>heightAt(cx+px+p*pw/2*c-q*pd/2*s,cy+py+p*pw/2*s+q*pd/2*c));
-    const high=Math.max(...corners,.6),floor=Math.max(high-1.1,(corners[0]+corners[1]+corners[2]+corners[3])/4,.6)+.12,base=Math.max(-1,Math.min(...corners))-.5;
+    const pw=long?w/n:w,pd=long?d:d/n,seed=id%9973+i*17+k;
+    const {floor,base}=level(heightAt,cx,cy,px,py,pw,pd,angle);
     // A row of small gables across one long footprint.
     if(traits.sections){
      const along=angle+(long?0:PI/2),length=Math.max(w,d),depth=Math.min(w,d),step=length/traits.sections;
@@ -877,13 +903,13 @@
   const solid=writer(T),fittings=[],near=make=>fittings.push(make),town=port.radius>200,F=FURNITURE[port.id]||{};
   // Small parts of the houses are recorded now and written later.
   const later={face:(...a)=>near(o=>o.face(...a)),spar:(...a)=>near(o=>o.spar(...a)),box:(...a)=>near(o=>o.box(...a)),moor:(...a)=>near(o=>o.moor(...a))};
-  const drawnClose=notes={openings:[],roofs:[],hulls:[]};
+  const drawnClose=notes={openings:[],roofs:[],hulls:[]},details=[];
   for(const b of port.buildings){
    if(b[0]===586254782)belfry(solid,[...b.slice(0,5),cx+b[5],cy+b[6],b[7],b[8]],heightAt(cx+b[5],cy+b[6]));
    else if(g.TackLandmarks?.[b[0]])g.TackLandmarks[b[0]]({out:solid,extra:later,heightAt,cx,cy,CELL,angle:b[4],part:b.slice(5)});
-   else building(solid,later,b,heightAt,cx,cy,town);
+   else described(T,solid,later,b,heightAt,cx,cy,town,details);
   }
-  for(const b of port.town)if(!g.TackLandmarks?.[b[0]])building(solid,later,b,heightAt,cx,cy,town);
+  for(const b of port.town)if(!g.TackLandmarks?.[b[0]])described(T,solid,later,b,heightAt,cx,cy,town,details);
   // A castle's walls, grass banks and moats, each along its line at its height above the sea.
   for(const [kind,top,...line] of port.ramparts||[]){
    const p=pairs(line).map(([x,y])=>[cx+x,cy+y]);
@@ -1059,7 +1085,7 @@
    return {openings:drawnClose.openings,roofs:drawnClose.roofs,boats,cars:cars.map(c=>({...c,colour:carColour(c.seed)})),quays,bollards:world.mooringsOf(port.id).filter(m=>m.what==='bollard'),
     deck,cx,cy,town,tyres:port.id==='faaborg-havn',landing:g.TackFerryLanding?.of(port),rim:fair,writer:()=>writer(T),material:shared,CELL};
   };
-  return {parts,middle,small,streets,trees,close};
+  return {parts,middle,small,streets,trees,close,details,solid:parts[1]};
  }
  // The streets, hedges and garden trees round a village, in the same mesh as
  // its houses so that they cost no more draw calls.
@@ -1096,10 +1122,11 @@
   shared||=atlasMaterial(T);
   const solid=writer(T),fittings=[],heightAt=(x,y)=>g.SailingWorld.shownHeight(x,y);
   const later=Object.fromEntries(['face','spar','box'].map(name=>[name,(...a)=>fittings.push(out=>out[name](...a))]));
-  for(const house of town.houses)building(solid,later,house,heightAt,0,0,false,far);
+  const details=[];
+  for(const house of town.houses)if(far)building(solid,later,house,heightAt,0,0,false,far);else described(T,solid,later,house,heightAt,0,0,false,details);
   grounds(solid,town,heightAt);
   const small=()=>{const out=writer(T);for(const make of fittings)make(out);fittings.length=0;return out.mesh(shared,'Kviste og gavle i '+town.id);};
-  return {solid:solid.mesh(shared,'Huse i '+town.id),small};
+  return {solid:solid.mesh(shared,'Huse i '+town.id),small,details};
  }
  g.TackHarbourModel={wet,build,village,FURNITURE,
   record(port){standing=Object.assign([],{cx:port.cx,cy:port.cy});},recorded(){const list=standing;standing=null;return list;}};
