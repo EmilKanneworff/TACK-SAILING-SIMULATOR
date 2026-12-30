@@ -46,7 +46,7 @@ function create(count=2){
  * pulse would give a free boat. The water takes some of it at once. A new boat
  * with a gearbox joins with a line here. */
 // The owner asked for the jolt 15 % softer than first shown (28 Dec): GENTLER scales it all.
-const JOLT=.10,GENTLER=.85,KICKS={rib:{dv:.14*GENTLER,dw:.15*GENTLER},gummi:{dv:.20*GENTLER,dw:.27*GENTLER},mahogni:{dv:.13*GENTLER,dw:.14*GENTLER},ferry:{dv:.04*GENTLER,dw:.03*GENTLER},faaborg3:{dv:.04*GENTLER,dw:.03*GENTLER},yacht:{dv:.05*GENTLER,dw:.06*GENTLER},dinghy:{dv:.07*GENTLER,dw:.08*GENTLER},other:{dv:.13*GENTLER,dw:.13*GENTLER}};
+const JOLT=.10,GENTLER=.85,KICKS={rib:{dv:.14*GENTLER,dw:.15*GENTLER},gummi:{dv:.20*GENTLER,dw:.27*GENTLER},mahogni:{dv:.13*GENTLER,dw:.14*GENTLER},ferry:{dv:.04*GENTLER,dw:.03*GENTLER},faaborg3:{dv:.04*GENTLER,dw:.03*GENTLER},sportsfisker:{dv:.06*GENTLER,dw:.05*GENTLER},yacht:{dv:.05*GENTLER,dw:.06*GENTLER},dinghy:{dv:.07*GENTLER,dw:.08*GENTLER},other:{dv:.13*GENTLER,dw:.13*GENTLER}};
 // kick() is the one place a gear change is felt. It is called in the step where
 // s.motor.engines[i].gear changes (ferry: the sign of s.motor.throttle; a sailing
 // boat's diesel: when the shaft takes hold, on s.gear.engine), the
@@ -157,7 +157,7 @@ const lifted=(s,c,p)=>p.kind==='rudder'?{...p,...hub(c.propulsion,p,s.motor?.tri
 // The boats with a motor. Each has two settings of the player's own: how strong
 // her engines are and how hard she steers, times her standard. Kept by the page,
 // never sent to others. 1 is the boat as she is.
-const TUNABLE=['rib','gummi','mahogni','speedboat','minijet','jetski','yacht','dinghy','ferry','faaborg3'];
+const TUNABLE=['rib','gummi','mahogni','speedboat','minijet','jetski','yacht','dinghy','ferry','faaborg3','sportsfisker'];
 const tuning={},tuned=(c,key)=>clamp(tuning[c.id]?.[key]??1,.5,key==='steer'?2:10);
 // Boats with sails of their own get a third slider: how hard the sails drive
 // her. Only the push ahead grows, not the heel, so she sails faster upright.

@@ -207,7 +207,7 @@
 
   const BUILDERS={laser:dinghy,optimist:(kit,metal,scene)=>global.TackOptimist.fittings(kit,metal,scene),dinghy:racer,yacht:(kit,metal,scene)=>global.TackYacht.fittings(kit,metal,scene),folkboat:(kit,metal,scene)=>global.TackFolkboat.fittings(kit,metal,scene),'12metre':(kit,metal,scene)=>global.TackTolvMeter.fittings(kit,metal,scene),ac75:foiler,ac72:catamaran,
     faaborg3:(kit,metal,scene)=>global.TackFaaborg3.fittings(kit,metal,scene),
-    ferry:(kit,metal,scene)=>global.TackFerry.fittings(kit,metal,scene),rib:(kit,metal,scene)=>global.TackRib.fittings(kit,metal,scene),jetski:(kit,metal,scene)=>global.TackJetski.fittings(kit,metal,scene),gummi:(kit,metal,scene)=>global.TackGummi.fittings(kit,metal,scene),speedboat:(kit,metal,scene)=>global.TackSpeedboat.fittings(kit,metal,scene),minijet:(kit,metal,scene)=>global.TackMinijet.fittings(kit,metal,scene),mahogni:(kit,metal,scene)=>global.TackMahogni.fittings(kit,metal,scene),
+    ferry:(kit,metal,scene)=>global.TackFerry.fittings(kit,metal,scene),rib:(kit,metal,scene)=>global.TackRib.fittings(kit,metal,scene),jetski:(kit,metal,scene)=>global.TackJetski.fittings(kit,metal,scene),gummi:(kit,metal,scene)=>global.TackGummi.fittings(kit,metal,scene),speedboat:(kit,metal,scene)=>global.TackSpeedboat.fittings(kit,metal,scene),sportsfisker:(kit,metal,scene)=>global.TackSportsfisker.fittings(kit,metal,scene),minijet:(kit,metal,scene)=>global.TackMinijet.fittings(kit,metal,scene),mahogni:(kit,metal,scene)=>global.TackMahogni.fittings(kit,metal,scene),
     windsurfer:(kit,metal,scene)=>global.TackWindsurf.fittings(kit,metal,scene),
     skiff:(kit,metal,scene)=>global.TackSkiff.fittings(kit,metal,scene),
     hobie16:(kit,metal,scene)=>global.TackBeachcat.fittings(kit,metal,scene),

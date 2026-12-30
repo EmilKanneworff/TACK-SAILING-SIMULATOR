@@ -161,6 +161,18 @@ const CARDS={
   mark:55,
   skin:{name:'laminate',mu:.9,e:1.2}
  },
+ sportsfisker:{
+  gear:['anchor','berth','fenders'],
+  // A big anchor on the bow pulpit with an electric windlass.
+  anchor:{mass:60,chain:80,rope:40,chainMass:3.5,EA:2.5e5,pull:8000,maxDepth:35,windlass:'big'},
+  line:[2.5e5,2500],
+  fender:{across:.32,length:.90,at:[-.34,-.14,.06,.24]},
+  mark:400,
+  skin:{name:'laminate',mu:.9,e:1},
+  near:24,
+  hull:{lap:.60,flow:[.4,4,.34],fast:[5,20,.34],rate:.80,long:3.4,slap:'shell',splash:1},
+  wake:{wake:.82,wave:.17,spacing:.62,life:34,response:.28,beside:.4}
+ },
  windsurfer:{
   gear:[],
   mark:25,
