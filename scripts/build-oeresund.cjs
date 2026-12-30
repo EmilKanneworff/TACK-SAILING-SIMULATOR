@@ -350,9 +350,13 @@ function ramparts(port){
 }
 
 // ---- Ports ----
+// A dock whose line closes on itself is a platform or a mole with a filled top.
+const flag=line=>line.length>3&&dist(line[0],line.at(-1))<.5?[1]:[];
 const roads=layer('vejmidte').map(r=>r.line);
 const harbourLines=index(lands.flatMap(l=>[[...l.metric,l.metric[0]]]));
 const moles=index(osmMoles.map(m=>m.line));
+// How much of a line's length, not of its corners, passes the test.
+const share=(line,test)=>{const q=densify(line,3);return q.filter(p=>test(p)).length/q.length;};
 const beacons=osm.filter(e=>e.type==='node'&&/beacon|light_minor/.test(e.tags?.['seamark:type']||'')).map(e=>({id:e.id,p:metric(e.lon,e.lat),
  colour:e.tags['seamark:light:colour']||e.tags['seamark:beacon_lateral:colour']||'',height:Number(e.tags['seamark:light:height'])||4}));
 // Bridges over water: [width, height above the sea, x, y, ...]. They are drawn only; nothing stops at them.
@@ -373,8 +377,9 @@ const ports=PORTS.map(port=>{
   let piece=[];
   const flush=()=>{
    if(piece.length>1&&length(piece)>2){
-    const stone=piece.every(p=>moles(p,3.5))?1:0,pts=simplify(piece,.15);
-    real.push({line:pts,stone});docks.push([port.id+':'+(serial++),stone,pts.map(p=>game(p)),stone?1.45:.5,...stone?[]:[1]]);
+    // A line that mostly follows a breakwater is one: no yachts are laid along it.
+    const stone=share(piece,p=>moles(p,3.5))>.5?1:0,pts=simplify(piece,.15);
+    real.push({line:pts,stone});docks.push([port.id+':'+(serial++),stone,pts.map(p=>game(p)),stone?1.45:.5,...flag(pts)]);
    }
    piece=[];
   };
@@ -385,16 +390,32 @@ const ports=PORTS.map(port=>{
  const abroad=!gdHarbour.some(h=>h.line.some(p=>near(p)));
  if(abroad)for(const m of osmPiers){
   if(!m.line.every(p=>near(p,15))||length(m.line)<10)continue;
-  const pts=simplify(m.line,.4);real.push({line:pts,stone:0});docks.push([port.id+':'+(serial++),0,pts.map(p=>game(p)),.6,...m.closed?[]:[1]]);
+  const pts=simplify(m.line,.4);real.push({line:pts,stone:0});docks.push([port.id+':'+(serial++),0,pts.map(p=>game(p)),.6,...flag(pts)]);
  }
  // Breakwaters that neither the shore nor GeoDanmark's lines hold.
  const drawn=index(real.map(r=>r.line));
  for(const m of osmMoles){
   if(!m.line.every(p=>near(p,40)))continue;
-  const share=m.line.filter(p=>harbourLines(p,3)||drawn(p,3)).length/m.line.length;
-  if(share>.6)continue;
+  if(share(m.line,p=>harbourLines(p,3)||drawn(p,3))>.85)continue;
   const wide=m.closed?Math.max(1.45,Math.min(7,1.4*Math.abs(area(m.line))/length(m.line))):4;
-  const pts=simplify(m.line,.3);real.push({line:pts,stone:1});docks.push([port.id+':'+(serial++),1,pts.map(p=>game(p)),round(wide)]);
+  const pts=simplify(m.line,.3);real.push({line:pts,stone:1});docks.push([port.id+':'+(serial++),1,pts.map(p=>game(p)),round(wide),...flag(pts)]);
+ }
+ // What GeoDanmark does not have of a pontoon, such as the walkway that ties a mole
+ // to the shore: only the stretches nothing else holds.
+ if(!abroad){
+  const held=index(real.map(r=>r.line));
+  for(const m of osmPiers){
+   if(!m.line.every(p=>near(p,15)))continue;
+   let run=[];
+   const flush=()=>{
+    if(run.length>1&&length(run)>6){
+     const pts=simplify(run,.4),stone=share(run,p=>moles(p,3.5))>.5?1:0;real.push({line:pts,stone});docks.push([port.id+':'+(serial++),stone,pts.map(p=>game(p)),stone?1.45:.6,...flag(pts)]);
+    }
+    run=[];
+   };
+   for(const p of densify(m.line,2))if(harbourLines(p,3)||held(p,3.5))flush();else run.push(p);
+   flush();
+  }
  }
  // Yachts along the pontoons, bow or stern to.
  const boats=[],taken=[];
@@ -410,6 +431,9 @@ const ports=PORTS.map(port=>{
     const p=[a[0]+dx*along+nx*off,a[1]+dy*along+ny*off];
     if(r<.25||boats.length>=110||!near(p,-3))continue;
     const ends=[-1,0,1].map(e=>[p[0]+nx*e*size/2,p[1]+ny*e*size/2]);
+    // Six metres of fairway off her outer end, so that no harbour mouth is moored shut.
+    const fairway=[2,4,6].map(e=>[p[0]+nx*(size/2+e),p[1]+ny*(size/2+e)]);
+    if(!fairway.every(q=>water(q)&&!real.some(o=>o.line.some((v,i)=>i&&toSegment(q,o.line[i-1],v)<3))))continue;
     if(!ends.every(water)||taken.some(q=>dist(p,q)<size*.33+1.4)||real.some(o=>o.line.some((v,i)=>i&&toSegment(p,o.line[i-1],v)<size*.42)))continue;
     taken.push(p);boats.push([...local(p),round((Math.atan2(ny,nx)+(r<.6?Math.PI:0))*180/Math.PI,0),Math.round(size),hash(n*7)<.75?0:1]);
    }

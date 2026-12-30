@@ -50,3 +50,36 @@ test('every boat sails at the start without an invalid number', () => {
     assert.equal(invalid(s), false, id);
   }
 });
+
+// A flood from the open water off each harbour must reach its middle with room
+// for a boat: no mole across the mouth and no yachts moored in it.
+test('a boat can get from the sea into the middle of every Danish harbour', () => {
+  const step = 2.5;
+  for (const id of ['rungsted-havn', 'nivaa-havn', 'sletten-havn', 'humlebaek-havn', 'espergaerde-havn',
+    'snekkersten-havn', 'helsingoer-nordhavn', 'helsingoer-havn']) {
+    const port = scope.SeaChart.ports.find(p => p.id === id), n = Math.ceil((port.radius + 180) / step);
+    const free = (i, j) => Math.abs(i) <= n && Math.abs(j) <= n &&
+      world.heightAt(port.cx + i * step, port.cy + j * step) < -.8 && world.dockClear(port.cx + i * step, port.cy + j * step, 1.8);
+    const seen = new Set(), queue = [];
+    const visit = (i, j) => { const k = i + ':' + j; if (!seen.has(k) && free(i, j)) { seen.add(k); queue.push([i, j]); } };
+    for (let a = 0; a < 360; a++) visit(Math.round(Math.cos(a) * (port.radius + 100) / step), Math.round(Math.sin(a) * (port.radius + 100) / step));
+    let near = Infinity;
+    while (queue.length) {
+      const [i, j] = queue.pop();
+      near = Math.min(near, Math.hypot(i, j) * step);
+      for (const [u, v] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) visit(i + u, j + v);
+    }
+    assert.ok(near < 8, `${id}: nearest ${near.toFixed(0)} m from the middle`);
+  }
+});
+
+test('the canal through Oceanhamnen is water, and no boat begins ashore on this map', () => {
+  const { origin, metresPerDegree: m } = scope.TackRegion.world;
+  const at = (lat, lon) => map.fromMetric((lon - origin.lon) * m.east, (lat - origin.lat) * m.north);
+  const canal = at(56.04087, 12.69233);
+  assert.ok(world.heightAt(canal.x, canal.y) < 0, 'canal ' + world.heightAt(canal.x, canal.y));
+  // launch.js is a page script: it reads the page's names when asked.
+  Object.assign(globalThis, { SailingTow: scope.SailingTow, TackRegion: scope.TackRegion });
+  require('../assets/launch');
+  assert.equal(globalThis.TackLaunch.has('rib'), false);
+});
