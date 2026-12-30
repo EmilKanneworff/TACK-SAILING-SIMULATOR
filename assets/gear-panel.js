@@ -92,15 +92,15 @@
       view:c=>{const a=c.g.anchor,A=global.TackAnchor;return {state:A.word(a),full:A.sentence(a),
         lit:a.phase!=='stowed',busy:A.tone(a)==='work'||a.dragging,pressed:!!c.command.anchor,off:c.reason('anchor')};},
       press:(c,p)=>global.TackAnchor.press(c,p)},
-    {id:'berth',name:'Fortøj',group:'harbour',key:'Digit4',hint:'4',on:c=>c.gear.has('berth')&&c.model.kind!=='motor',
+    {id:'berth',name:'Fortøj',group:'harbour',hint:'',on:c=>c.gear.has('berth')&&c.model.kind!=='motor',
       view:c=>{const b=c.g.berth;return {state:b.phase==='fast'?'Fast':b.phase==='taking'?!c.command.berth?'Kaster los':b.reason?'Når ikke ind':'Haler ind':b.distance<30?metres(b.distance):'Fri',
         full:b.phase==='fast'?'Fortøjet ved '+b.name:b.phase==='taking'?!c.command.berth?'Linerne tages ind':b.reason||'Linerne sættes':b.distance<30?metres(b.distance)+' til broen':'Fri af broen',
         pressed:!!c.command.berth,busy:b.phase==='taking'&&!b.reason,off:c.reason('berth')};},
       press:toggle('berth',(c,p)=>{p.order('pilot',null);p.order('engine',c.command.engine==null?null:0);})},
-    {id:'fenders',name:'Fendere',group:'harbour',key:'Digit6',hint:'6',part:null,on:has('fenders'),
+    {id:'fenders',name:'Fendere',group:'harbour',hint:'',part:null,on:has('fenders'),
       view:c=>{const f=c.g.fenders,goal=c.command.fenders?1:0,still=Math.abs(f.out-goal)<.02;
         return {state:f.jammed?'Ingen plads':!still?goal?'Sættes':'Tages ind':goal?'Ude':'Inde',value:f.out,pressed:!!goal,off:c.reason('fenders')};},press:toggle('fenders')},
-    {id:'mooring',name:'Bøje',group:'harbour',key:'Digit5',hint:'5',part:'mooring',on:has('mooring'),
+    {id:'mooring',name:'Bøje',group:'harbour',hint:'',part:'mooring',on:has('mooring'),
       view:c=>{const m=c.g.mooring;return {state:m.phase==='fast'?'Fast':m.distance<200?metres(m.distance):'Fri',full:m.phase==='fast'?'Fortøjet ved bøjen':m.distance<200?metres(m.distance)+' til bøjen':'Fri',
         pressed:!!c.command.mooring,off:c.reason('mooring')};},press:toggle('mooring',(c,p)=>p.order('pilot',null))},
     {id:'tube',name:'Badering',group:'harbour',part:null,on:has('tube'),detail:'slider',step:1,
@@ -124,14 +124,14 @@
   };
 
   // What each tool does, for the help panel.
-  const OARS_DOES='M tager sejlet ned og lægger årerne ud. ↑ og ↓ sætter takten frem og bak, mellemrum lader roerne hvile, og X bremser. Q drejer stævnen mod styrbord og E mod bagbord: den ene side ror, den anden bakker. Spurter de længe, bliver de trætte. M igen tager årerne ind og sætter sejlet.';
+  const OARS_DOES='M og så 4 tager sejlet ned og lægger årerne ud. ↑ og ↓ sætter takten frem og bak, mellemrum lader roerne hvile, og X bremser. Q drejer stævnen mod styrbord og E mod bagbord: den ene side ror, den anden bakker. Spurter de længe, bliver de trætte. M igen tager årerne ind og sætter sejlet.';
   const DOES={
     furl:'Forsejlet rulles ind i trin. Skift+F ruller det ud.',release:'Sejlene blafrer, og farten går af båden.',heaveTo:'Båden ligger næsten stille, mens fokken står bak.',
     vang:'Stram kickeren, så bommen holdes nede. Skift+K slækker.',traveller:'Flyt skødevognen mod styrbord. Skift+T flytter den mod bagbord.',preventer:'Sæt bomsikring på læns, så bommen ikke slår over.',
     board:'Løft sværdet i trin. Med sværdet oppe driver båden mere til siden, men glider lettere.',rudder:'Løft roret op eller sænk det. Med roret oppe kan båden næsten ikke styres.',
     balance:'På Svær sætter du selv vægten med 1, 2 og 3, og de to giver sig kun lidt inden for trinnet. Slå hjælpen til, hvis de to selv skal gå ind, når vinden slipper. De går aldrig længere ud, end du har valgt.',
-    engine:'M tager sejlene ned og starter motoren. ↑ og ↓ giver gas frem og bak, mellemrum er neutral, og X bremser. Q drejer stævnen mod styrbord og E mod bagbord med bovpropellen. M igen sætter sejlene, som de var.',pilot:'Autopiloten holder kursen. Rører du roret, styrer du selv.',
-    anchor:'R, H og så 5 eller ankerknappen. Slip anker, når farten er under 2 knob. Tryk Stop, når der er 5 til 7 gange dybden ude, og Hal ind tager det op. 8 haler 5 meter line ind, og 9 slipper 5 meter mere.',berth:'Gør fast ved en bro, eller kast los.',fenders:'Sæt fendere ud, eller tag dem ind.',mooring:'Gør fast ved en bøje, eller slip den.',tube:'Sæt badering ud på 18 meter reb. Tryk igen, så holder de fast, og en tredje gang tager ringen ind. Skyderen vælger 1 til 3 personer.',land:'Begynd på land med pickup og trailer. Bak ned ad rampen, og sæt båden i vandet.'
+    engine:'M og så 4 tager sejlene ned og starter motoren. ↑ og ↓ giver gas frem og bak, mellemrum er neutral, og X bremser. Q drejer stævnen mod styrbord og E mod bagbord med bovpropellen. M og så 4 igen sætter sejlene, som de var.',pilot:'Autopiloten holder kursen. Rører du roret, styrer du selv.',
+    anchor:'R, H og så 5 eller ankerknappen. Slip anker, når farten er under 2 knob. Linen stopper selv ved 5 gange dybden, og Hal ind tager ankeret op. 8 haler 5 meter line ind, og 9 slipper 5 meter mere.',berth:'Gør fast ved en bro, eller kast los.',fenders:'Sæt fendere ud, eller tag dem ind.',mooring:'Gør fast ved en bøje, eller slip den.',tube:'Sæt badering ud på 18 meter reb. Tryk igen, så holder de fast, og en tredje gang tager ringen ind. Skyderen vælger 1 til 3 personer.',land:'Begynd på land med pickup og trailer. Bak ned ad rampen, og sæt båden i vandet.'
   };
 
   // A grey button says why in two or three words. The whole reason is in its
@@ -148,6 +148,10 @@
     press:(c,p)=>p.api.toggleSail(type)});
   const SAILS=[['main','Storsejl'],['jib','Fok'],['code0','Code 0'],['gennaker','Gennaker'],['spinnaker','Spiler']].map(entry=>sailTool(...entry));
   const ALL=[...TOOLS,...SAILS];
+
+  // The keys that do a tool's work. F, G, H, J and M open groups, so a tool
+  // with one of those, or with none, shows the way through its group.
+  const keys=tool=>{const own=tool.hint;return own&&!'FGHJM'.includes(own)?own:global.TackKeyGroups?.now?.path(tool.id)||own;};
 
   class GearPanel{
     constructor(api){
@@ -174,10 +178,10 @@
     // The name over an icon and the state.
     button(tool){
       const name=make('span',{class:'gear-name'},tool.name),state=make('small',{class:'gear-state','aria-hidden':'true'}),full=make('span',{class:'sr-only'});
-      const root=make(tool.status?'div':'button',{class:'gear-tool gear-card','data-tool':tool.id,...(tool.status?{role:'status'}:{type:'button','aria-keyshortcuts':tool.hint?.length===1&&tool.id!=='mooring'?tool.hint:null})});
-      const parts={root,tool,name,state,full};
+      const root=make(tool.status?'div':'button',{class:'gear-tool gear-card','data-tool':tool.id,...(tool.status?{role:'status'}:{type:'button','aria-keyshortcuts':tool.hint?.length===1?tool.hint:null})});
+      const key=make('kbd',{'aria-hidden':'true'}),parts={root,tool,name,state,full,key};
       const face=make('span',{class:'gear-face',html:tool.sail?sailIcon(tool.sail):svg(tool.icon||tool.id)});parts.svg=face.firstElementChild;
-      face.append(state);root.append(face,name,full);
+      face.append(state);root.append(face,name,full);if(!tool.status)root.append(key);
       if(tool.detail)root.setAttribute('aria-haspopup','dialog');
       root.onclick=event=>{this.press(tool,root);if(event.detail&&!tool.detail)this.api.focusSea();};
       root.addEventListener('pointerenter',event=>{if(event.pointerType==='mouse')this.light(tool.part||null);});
@@ -195,8 +199,8 @@
       const full=v.full||v.state,said=': '+full+(off?'. '+off:'');
       setText(parts.full,said);
       // Fra land has its own card, and the browser's tooltip would lie over it.
-      // Havn open, 5 is the anchor, so the buoy has no number there.
-      const hint=tool.id==='mooring'?'':tool.hint,title=tool.id==='land'&&!off?'':name+' · '+(off||full)+(hint?' ('+hint+')':'');
+      const hint=keys(tool);setText(parts.key,hint);
+      const title=tool.id==='land'&&!off?'':name+' · '+(off||full)+(hint?' ('+hint+')':'');
       if(parts.title!==title)root.title=parts.title=title;
       if(parts.on!==!!using)root.toggleAttribute('data-on',parts.on=!!using);
       if(parts.busy!==!!v.busy)root.toggleAttribute('data-busy',parts.busy=!!v.busy);
@@ -277,7 +281,7 @@
     fillHelp(c){
       const threads=document.getElementById('telltaleHelp');if(threads)threads.hidden=c.model.kind==='motor';
       const list=document.getElementById('gearHelp');if(!list)return;
-      list.replaceChildren(...TOOLS.filter(t=>DOES[t.id]&&t.on(c)).flatMap(t=>[make('span',{},t.hint||'F'),make('span',{},make('b',{},(t.id==='engine'&&c.model.oars?'Årer':t.name)+': '),t.id==='engine'&&c.model.oars?OARS_DOES:DOES[t.id])]));
+      list.replaceChildren(...TOOLS.filter(t=>DOES[t.id]&&t.on(c)).flatMap(t=>[make('span',{},keys(t)||(t.group==='harbour'?'H':'F')),make('span',{},make('b',{},(t.id==='engine'&&c.model.oars?'Årer':t.name)+': '),t.id==='engine'&&c.model.oars?OARS_DOES:DOES[t.id])]));
     }
     settle(c){
       const stuck=c.g.berth?.reason||'';if(stuck!==this.stuck){this.stuck=stuck;if(stuck)this.say(stuck+'.',6);}
@@ -403,7 +407,10 @@
       // Held down, G looks around, so its dial waits for tap below.
       if(code!=='KeyG'&&this.layout?.dials.key(event))return true;
       const c=this.context(),run=act=>{act();this.api.wake();this.update();return true;};
-      if(code==='KeyM'&&c.model.kind!=='motor'){if(!repeat)this.toggleEngine();return true;}
+      // Å is Detaljer, as every letter is taken.
+      if(code==='BracketLeft'){if(!repeat)document.getElementById('telemetryToggle').click();return true;}
+      // Where there is no engine, M says so.
+      if(code==='KeyM'&&c.model.kind!=='motor'&&!c.gear.has('engine')){if(!repeat)this.toggleEngine();return true;}
       if(c.gear.has('engine')){
         const push=sign=>{const off=c.command.engine==null,now=c.command.engine??0;if(now)this.stepEngine(sign*.1);else this.setEngine(sign*.5);
           const v=c.command.engine;this.say((c.model.oars?off?'Årerne ud: ':'Årer: ':off?'Motoren starter: ':'Motor: ')+(v?(v>0?'frem ':'bak ')+percent(Math.abs(v)):'neutral'),2);};

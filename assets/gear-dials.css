@@ -37,7 +37,7 @@
 .gear-dial:is([data-on],:active):not([data-figure]) .dial-face{--tint:#0d5a55;background:#92eddb;color:#092833}
 .gear-dial[data-off] .dial-ring{opacity:.45}
 
-.dial-under{display:flex;align-items:center;justify-content:center;gap:5px;min-height:16px;white-space:nowrap}
+.dial-under{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:1px 5px;max-width:100%;min-height:16px;white-space:nowrap}
 .gear-dials kbd{padding:0 4px;border:1px solid #6b8a8f;border-radius:4px;color:#c4e0df;font:inherit;font-size:10px;font-weight:500;line-height:14px;white-space:nowrap}
 .dial-note{display:flex;justify-content:space-between;gap:10px;min-height:14px;margin:0;color:#b9d2d2;font-size:11px;line-height:14px;white-space:nowrap;font-variant-numeric:tabular-nums}
 
@@ -47,9 +47,10 @@
 [data-rows="2"] .dial-unit{font-size:9px}
 /* Six in a row: the names are a little smaller, so that they keep apart. */
 [data-tight] .gear-dial{font-size:11px;letter-spacing:-.15px}
-[data-tight] .dial-under{gap:3px}
+[data-tight] .dial-under{column-gap:3px}
 [data-tight] kbd{padding:0 3px;font-size:9px;line-height:13px}
 
+.gear-dials kbd:empty{display:none}
 @container (max-width:400px){.gear-dials kbd{display:none}}
 @container (max-width:330px){.dial-name{font-size:11px;letter-spacing:-.2px}}
 @media(pointer:coarse){.gear-dials kbd{display:none}}

@@ -17,7 +17,7 @@ async function aboard(page) {
   page.on('pageerror', e => errors.push(e.message));
   await page.goto('http://127.0.0.1:' + PORT);
   await page.waitForFunction(() => window.SAILING_GAME, null, { timeout: 60000 });
-  await page.evaluate(() => { const pick = document.getElementById('introBoat'); pick.value = 'mahogni'; pick.onchange(); });
+  await page.evaluate(() => { document.querySelector('#boatPicker [data-boat="mahogni"]').click(); });
   await page.click('#startButton');
   await page.evaluate(() => { const s = SAILING_GAME.state; s.x = 0; s.y = -13000; });
   await page.waitForFunction(() => SAILING_GAME.state.motor?.engines);
@@ -92,7 +92,13 @@ test('her parts can be pressed, and her fenders go over the side', async ({ page
   await expect.poll(async () => (await motor(page)).bow, wait).toBe(1);
   await page.mouse.up();
   await page.keyboard.press('Escape');
-  await page.keyboard.press('Digit6');
+  // Fenders are in the harbour group; the pages are turned until they show.
+  await page.keyboard.press('KeyH');
+  for (let i = 0; i < 4; i++) {
+    const key = await page.evaluate(() => TackKeyGroups.now.current().keys.find(k => k[1] === 'Fendere')?.[0]);
+    if (key) { await page.keyboard.press('Digit' + key); break; }
+    await page.keyboard.press('KeyH');
+  }
   await expect.poll(() => page.evaluate(() => SAILING_GAME.state.gear?.fenders ?? 0), wait).toBeGreaterThan(.95);
   const hung = await page.evaluate(() => {
     const w = SAILING_GAME.scene, mesh = w.hull.getObjectByName('fenders'), box = new THREE.Box3(), m = new THREE.Matrix4(), out = [];

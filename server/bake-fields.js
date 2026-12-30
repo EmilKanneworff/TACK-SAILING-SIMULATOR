@@ -22,6 +22,8 @@ function bakeFields() {
     require('../assets/sea-chart'),
     require('../assets/sea-depth-data'),
     require('../assets/archipelago-relief'),
+    require('../assets/outer-map-data'),
+    require('../assets/outer-map'),
     require('../assets/simulation/terrain'),
     require('../assets/water-depth'),
     require('../assets/land-cover-data'),

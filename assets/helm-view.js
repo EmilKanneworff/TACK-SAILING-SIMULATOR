@@ -35,7 +35,9 @@
     <path class="hv-push"/><path class="hv-bow"/></svg>`;
   // Heeled further than this she sails better with a looser sheet, whatever the
   // sails alone would like. The foilers balance their heel in the air.
-  const UPRIGHT={laser:20/DEG,optimist:20/DEG,dinghy:28/DEG,yacht:28/DEG,skiff:9/DEG,'29er':9/DEG};
+  const UPRIGHT={laser:20/DEG,optimist:20/DEG,dinghy:28/DEG,yacht:28/DEG,folkboat:28/DEG,skiff:9/DEG,'29er':9/DEG};
+  // A boat's card may bring her own, under 'upright', in degrees.
+  for(const [id,deg] of Object.entries(global.SailingBoatCards?.table('upright')||{}))UPRIGHT[id]=deg/DEG;
 
   class HelmView{
     constructor(P,setText){

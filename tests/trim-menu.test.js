@@ -1,7 +1,7 @@
 'use strict';
 // The trim menu on G: a dial for each thing that trims the sails, and the boat
 // from behind in a ring above them.
-const { introOption } = require('../scripts/browser-setup.cjs');
+const { chooseBoat } = require('../scripts/browser-setup.cjs');
 const path = require('node:path');
 const { pathToFileURL } = require('node:url');
 const { test, expect } = require('@playwright/test');
@@ -19,7 +19,7 @@ async function sail(page, boat, twa = 60) {
   await page.goto(game);
   await page.waitForFunction(() => window.SAILING_GAME && window.TackGear);
   await page.locator('#quality').evaluate(s => { s.value = '1'; s.dispatchEvent(new Event('change', { bubbles: true })); });
-  await (await introOption(page, '#introBoat')).selectOption(boat);
+  await chooseBoat(page, boat);
   await page.click('#startButton');
   await page.evaluate(twa => {
     const { state, env } = SAILING_GAME, P = SailPhysics, theta = (90 - twa) * P.DEG;
@@ -39,7 +39,7 @@ for (const [boat, list] of Object.entries(TRIM)) test('a short press on G shows 
   await press(page, 'KeyG');
   expect(await dials(page)).toEqual(list);
   await expect(page.locator('.menu-ring')).toBeVisible();
-  await press(page, 'KeyG');
+  await press(page, 'Escape');
   await expect(page.locator('.menu-ring')).toBeHidden();
   // Held, the same key looks round.
   await page.keyboard.down('KeyG');await page.clock.runFor(600);await page.keyboard.up('KeyG');await page.clock.runFor(100);
@@ -64,28 +64,29 @@ test('the numbers work the gear, and the ring shows what the boat has done', asy
   await sail(page, 'yacht');
   await press(page, 'KeyG');
   const twist = async () => parseInt(await page.locator('.ring-sum .dial-figure').innerText(), 10), open = await twist();
-  // 3 shows the kicker's slider, and the slider sets it.
-  await press(page, 'Digit3', 100);
+  // 6 shows the kicker's slider, and the slider sets it.
+  await press(page, 'Digit6', 100);
   await expect(page.locator('.menu-slide output')).toHaveText(/^Kicker: /);
   await expect(page.locator('.menu-slide small')).toHaveText(['Løs', 'Stram']);
   await slide(page, 100, 3500);
   expect((await gear(page)).vang).toBeCloseTo(1, 1);
   await expect(page.locator('.menu-slide output')).toHaveText('Kicker: Helt stram');
   expect(await twist()).toBeLessThan(open);
-  await press(page, 'Digit3', 100);
+  await press(page, 'Digit6', 100);
   await expect(page.locator('.menu-slide')).toHaveCount(0);
-  await press(page, 'Digit1', 1500);
+  await press(page, 'Digit4', 1500);
   expect((await gear(page)).release).toBe(true);
-  await press(page, 'Digit1', 800);
+  await press(page, 'Digit4', 800);
   expect((await gear(page)).release).toBe(false);
   // The traveller's slider counts up towards the wind, on either tack.
+  await press(page, 'KeyG');
   await press(page, 'Digit4', 100);
   await expect(page.locator('.menu-slide small')).toHaveText(['Læ', 'Luv']);
   await slide(page, 60, 3000);
   const { traveller } = await gear(page), side = await page.evaluate(() => Math.sign(SAILING_GAME.state.boom));
   expect(traveller * side).toBeLessThan(-.3);
   // Closing the menu takes the slider with it.
-  await press(page, 'KeyG');
+  await press(page, 'Escape');
   await expect(page.locator('.menu-slide')).toHaveCount(0);
 });
 
@@ -93,6 +94,7 @@ test('what cannot be used says why', async ({ page }) => {
   await sail(page, 'yacht', 40);
   await page.locator('#sheetControl').evaluate(e => { e.value = 100; e.dispatchEvent(new Event('input', { bubbles: true })); });
   await page.clock.runFor(4000);
+  await press(page, 'KeyG');
   await press(page, 'KeyG');
   await press(page, 'Digit5');
   await expect(page.locator('#gearDials .dial-note')).toHaveText(/^Bom\S+: Bommen skal være ude\.$/);

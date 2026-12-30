@@ -36,7 +36,8 @@ B.cite({
  propel:{by:SSE,title:'BOATUndwtr_Submarine prop churning; surf or rushing',licence:CC0,link:'https://archive.org/details/SSE_Library_BOATS'},
  bovbrus:{by:SSE,title:'BOATWash_Excursion boat with water surges on bow',licence:CC0,link:'https://archive.org/details/SSE_Library_BOATS'},
  knirk:{by:SSE,title:'BOATMisc-CREAKS_Boat creaking; moving against dock',licence:CC0,link:'https://archive.org/details/SSE_Library_BOATS'},
- vind:{by:SSE,title:'WIND_Gusty desert wind',licence:CC0,link:'https://archive.org/details/SSE_Library_WIND'}
+ vind:{by:SSE,title:'WIND_Gusty desert wind',licence:CC0,link:'https://archive.org/details/SSE_Library_WIND'},
+ krank:{by:SSE,title:'VEHCar_Large car engine tries to start; never does',licence:CC0,link:'https://archive.org/details/SSE_Library_VEHICLES'}
 });
 // Engines: a loop of whole working cycles at `rpm`.
 const engine=(kind,rows)=>B.add(Object.fromEntries(rows.map(([rpm,cycles,...from])=>[kind+'-'+rpm,{file:kind+'-'+rpm+'.mp3',rpm,loop:cycles*120/rpm,from}])));
@@ -77,6 +78,9 @@ shots(['509322'],'aare-1','aare-2','aare-3','aare-4','aare-5','aare-6');
 shots(['764157'],'takt-1','takt-2','takt-3','takt-4');
 shots(['103996'],'stoed-1','stoed-2','stoed-3','stoed-4','stoed-5');
 loops([['kaede',6,'199282']]);
+// The anchor of every boat.
+loops([['anker-ud',4,'199282'],['anker-tov',3,'434079'],['anker-hal',3.2],['anker-haand',3.2],['anker-hal-lille',3.2]]);
+shots(['434978'],'anker-plask');shots(['103996'],'anker-bund');shots(['199282','103996'],'anker-laas');
 // The ferry's horn, and the storm round her deck.
 loops([['horn',2.6,'157284'],['faerge-storm',11,'138014']]);
 // Harbour and shore.

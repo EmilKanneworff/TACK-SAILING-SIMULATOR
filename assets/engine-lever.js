@@ -8,7 +8,7 @@
   const PANEL=`
 <div class="bridge-panel" role="group" aria-label="Motor">
   <div class="bridge-buttons">
-    <button type="button" data-engine-off title="Sluk motoren, og sæt sejlene igen, som de var">Sæt sejl <kbd>M</kbd></button>
+    <button type="button" data-engine-off title="Sluk motoren, og sæt sejlene igen, som de var">Sæt sejl <kbd>M 4</kbd></button>
     <button type="button" data-stand aria-pressed="false" title="Motoren bakker selv, til båden ligger stille, og går så i neutral. Tryk igen for at afbryde">Brems <kbd>X</kbd></button>
   </div>
   <div class="bridge-status"><span id="engineSails"></span><span id="engineRevs" title="Motorens omdrejninger i minuttet"></span></div>

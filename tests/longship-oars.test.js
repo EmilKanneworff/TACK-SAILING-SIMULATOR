@@ -15,9 +15,9 @@ test('the looms stay on their own side of the longship all through the stroke', 
   test.setTimeout(120000);
   await page.goto('http://127.0.0.1:' + PORT);
   await page.waitForFunction(() => window.SAILING_GAME, null, { timeout: 60000 });
-  await page.evaluate(() => { const pick = document.getElementById('introBoat'); pick.value = 'longship'; pick.onchange(); });
+  await page.evaluate(() => { document.querySelector('#boatPicker [data-boat="longship"]').click(); });
   await page.click('#startButton');
-  await page.keyboard.press('KeyM');
+  for (const key of ['KeyM', 'Digit4', 'Escape']) await page.keyboard.press(key);
   await page.waitForFunction(() => SAILING_GAME.state.oars?.out === 1, null, { timeout: 60000 });
   await page.keyboard.down('ArrowUp');
   await page.waitForFunction(() => SAILING_GAME.state.oars.rate > 10, null, { timeout: 60000 });
@@ -44,11 +44,11 @@ for (const [name, weather] of [['calm water', { speed: .3, waveHeight: .04, chop
     test.setTimeout(240000);
     await page.goto('http://127.0.0.1:' + PORT);
     await page.waitForFunction(() => window.SAILING_GAME, null, { timeout: 60000 });
-    await page.evaluate(() => { const pick = document.getElementById('introBoat'); pick.value = 'longship'; pick.onchange(); });
+    await page.evaluate(() => { document.querySelector('#boatPicker [data-boat="longship"]').click(); });
     const blow = () => page.evaluate(w => Object.assign(SAILING_GAME.env, { gusts: 0, direction: 200, ...w }), weather);
     await blow(); await page.click('#startButton'); await blow();
     await page.evaluate(() => Object.assign(SAILING_GAME.state, { x: 200, y: -3000 }));
-    await page.keyboard.press('KeyM');
+    for (const key of ['KeyM', 'Digit4', 'Escape']) await page.keyboard.press(key);
     await page.waitForFunction(() => SAILING_GAME.state.oars?.out === 1, null, { timeout: 90000 });
     await page.keyboard.down('ArrowUp');
     await page.waitForFunction(() => SAILING_GAME.state.oars.rate > 10, null, { timeout: 90000 });

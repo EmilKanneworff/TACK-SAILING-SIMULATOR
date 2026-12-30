@@ -22,7 +22,7 @@ async function sailRib(page){
 }
 const near=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
 
-test('after a crash the start page offers to sail on from where she was',async({browser})=>{
+test('after a crash the start page starts afresh, with no button to sail on',async({browser})=>{
  test.setTimeout(180000);
  const first=await browser.newContext(),page=await first.newPage();
  const saved=await sailRib(page);
@@ -36,16 +36,7 @@ test('after a crash the start page offers to sail on from where she was',async({
  await second.addInitScript(left=>{if(!sessionStorage.getItem('copied')){for(const [k,v] of Object.entries(left))localStorage.setItem(k,v);sessionStorage.setItem('copied','1');}},left);
  const again=await second.newPage();
  await ready(again);
- const button=again.locator('#continueVoyage');
- await expect(button).toBeVisible();
- await expect(button).toContainText(/RIB/i);
- await button.click();
- await again.waitForFunction(t=>SAILING_GAME.state.time>t+.5,saved.time,{timeout:30000});
- const now=await again.evaluate(()=>{const s=SAILING_GAME.state;return {boat:s.boatId,x:s.x,y:s.y,time:s.time,whole:[s.x,s.y,s.vx,s.vy,s.heel].every(Number.isFinite),tow:!!s.tow};});
- expect(now.boat).toBe('rib');
- expect(now.whole).toBe(true);
- expect(now.tow).toBe(false);
- expect(near(now,saved)).toBeLessThan(30);
+ await expect(again.locator('#continueVoyage')).toHaveCount(0);
  expect(await again.evaluate(()=>window.TackCrashLog.entries().some(e=>e.kind==='exit'))).toBe(true);
  await first.close();await second.close();
 });

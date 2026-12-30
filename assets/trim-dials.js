@@ -52,7 +52,7 @@
     shown(on){if(!on)this.choose(null);}
     picture(c){return new Picture(this.menu,this,c);}
   }
-  Object.assign(Trim,{letter:'G',title:'Trim',help:'Åbner trimmenuen med et kort tryk. 1 slipper skøderne, 2 lægger bi, 3 viser en skyder til kickeren, 4 en skyder til skødevognen, og 5 er bomsikringen. Tryk 3 eller 4 igen for at skjule skyderen. G eller Esc lukker menuen.'});
+  Object.assign(Trim,{letter:'G',title:'Trim',help:'Åbner trimmenuen med et kort tryk. 4, 5 og 6 vælger blandt de tre på siden, og G igen viser de næste tre. Kickeren og skødevognen viser en skyder, og samme tal skjuler den igen. Esc lukker menuen.'});
 
   // ---- The boat from behind ---------------------------------------------------
   // The angles are the boat's own: boom, twist and heel. Her width and the track

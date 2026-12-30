@@ -498,7 +498,7 @@ class FoamMap{
     for(const q of race.lengths.items){
       if(!(q.life>0)||q.up<.08||q.v<.12)continue;
       const wild=q.up*smooth(.25,2.2,q.v),air=limit(q.air/(q.b*(q.v+q.V))/.20),white=q.up*smooth(.35,2.6,q.v)*air;
-      this.disc(q.x-D.x,-q.y-D.z,.80*q.b,[.10*white,.20*white,.75*wild,.8*q.up*smooth(.12,.8,q.v)],q.seed*6.283,1.5);
+      const k=race.boil;this.disc(q.x-D.x,-q.y-D.z,.80*q.b*k.wide,[Math.min(1,.10*white*k.air),Math.min(1,.20*white*k.air),.75*wild,.8*q.up*smooth(.12,.8,q.v)],q.seed*6.283,1.5);
     }
   }
 }
