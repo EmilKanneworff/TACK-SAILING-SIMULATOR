@@ -23,7 +23,7 @@ function fittings(kit,metal,scene){
  const silver=scene.mat('#b9c0c3',{metalness:.55,roughness:.35});for(const part of scene.mast||[])part.material=silver;
  // The mast goes through a thwart across the bow, and stands on a step on the floor.
  const mast=m.mastX,wide=half(mast)-.03;
- const {soft,plank,pipe,loft,cap,valve,cleat,block}=global.TackCraftKit,{eye}=global.TackRigParts;
+ const {soft,plank,pipe,loft,cap,valve,cleat,block,eye}=global.TackCraftKit;
  plank(kit,mast,deck-.035,0,.14,.026,2*wide,THWART,{p:10,e:.011,sides:24});
  // The mast's collar in the thwart, and a cleat each side of it for the sail's lines.
  kit.place(new scene.T.TorusGeometry(.032,.010,6,14),DARK,mast,deck-.019,0,Math.PI/2);
