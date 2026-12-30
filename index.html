@@ -2852,11 +2852,13 @@ class SailingScene {
     const contour=island.points.map(p=>new T.Vector2(p.x,p.y));
     const faces=T.ShapeUtils.triangulateShape(contour,[]);
     const positions=[],colors=[],indices=[],vertices=new Map(),tiles=new Map(),point=new T.Vector3();
-    const wetSand=new T.Color(0x6b6554),field=new T.Color();
+    const wetSand=new T.Color(0x6b6554),field=new T.Color(),color=new T.Color();
     const heightAt=(x,y)=>Math.max(0,W.shownHeight(x,y,W.islandSample(island,x,y).height));
     const vertex=(p,height)=>{
-      const {x,y}=p,key=x+':'+y;
-      const known=vertices.get(key);
+      const {x,y}=p;
+      // Two numbers as keys: joining them into a text took longer than the height.
+      let row=vertices.get(x);if(!row)vertices.set(x,row=new Map());
+      const known=row.get(y);
       if(known!==undefined)return known;
       let h=height??heightAt(x,y);
       // The finer ground of a 1:1 harbour covers the ordinary terrain.
@@ -2866,13 +2868,13 @@ class SailingScene {
       // The last channel says how much of the ground is grown over. There the
       // painted map of fields and meadows takes the place of this colour.
       const grown=clamp((h-.22)/(.35+.75*shade),0,1);
-      const color=wetSand.clone().lerp(sand,clamp(h/.75,0,1));
+      color.copy(wetSand).lerp(sand,clamp(h/.75,0,1));
       // Beyond the painted map the corner itself carries the field or wood.
       const outer=global.TackOuterView?.outside(x,y);
       color.lerp(outer?field.set(global.TackOuterView.colourAt(x,y)):grass,grown);
       const index=positions.length/3;
       positions.push(x,h,-y);colors.push(color.r,color.g,color.b,outer?0:grown);
-      vertices.set(key,index);
+      row.set(y,index);
       return index;
     };
     const face=(a,b,c)=>{
@@ -8412,6 +8414,7 @@ function frame(now){
     globalThis.FriVindLobby?.render(renderDt);
     launch.draw(world,render);
     if(debug||showShapes||shapesOn)TackContactView.update(world,[render,...(fleet?.mapBoats()||[])],shapesOn=debug||showShapes);
+    if(loading)globalThis.TackLoader.before(world);
     world.timedDraw(()=>world.update(render,weather,course,renderDt,{cameraMode:launch.on?0:cameraMode,lookBack:!launch.on&&lookBack,quality:effectiveQuality,helpers:env.helpers,windArrows:personal.windArrows,crestSpray:personal.crestSpray,motionBlur:personal.motionBlur,rudderDebug:debug,look,paused:!active}),auto);
     if(auto)autoLevel.drawMs+=performance.now()-renderStart;
     if(loading)globalThis.TackLoader.drawn(world);
