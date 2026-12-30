@@ -7,7 +7,7 @@ const test = require('node:test'), assert = require('node:assert/strict');
 const { createSimulation } = require('../assets/simulation/node');
 const { drawnWorld } = require('./fixtures/drawn-world'), { bumper, CALM, BARE, WAYS, KNOT } = require('./fixtures/bump');
 const sim = createSimulation(), W = drawnWorld(sim), H = bumper(sim, W), B = sim.profiles, P = sim.physics, C = sim.contact, FULL = process.env.CONTACT === 'all';
-const TOP = { laser: 9, dinghy: 12, skiff: 25, '29er': 21, yacht: 10, ac75: 50, ac72: 44, ferry: 10, rib: 62, jetski: 66, mahogni: 40, windsurfer: 32, longship: 17, gummi: 24, minijet: 33, optimist: 5, speedboat: 40, faaborg3: 13, folkboat: 7 }, BOATS = Object.keys(TOP);
+const TOP = { laser: 9, dinghy: 12, skiff: 25, '29er': 21, yacht: 10, ac75: 50, ac72: 44, ferry: 10, rib: 62, jetski: 66, mahogni: 40, windsurfer: 32, longship: 17, gummi: 24, minijet: 33, optimist: 5, speedboat: 40, faaborg3: 13, folkboat: 7, sportsfisker: 40 }, BOATS = Object.keys(TOP);
 const HARD = ['quay', 'revetment', 'pier', 'pier end', 'pile', 'mole', 'mole end', 'moored boat', 'moored boat end', 'beacon', 'small pier', 'small mole', 'small quay', 'small boat'];
 const D = Math.PI / 180, dt = 1 / 60, speedOf = s => Math.hypot(s.vx, s.vy);
 

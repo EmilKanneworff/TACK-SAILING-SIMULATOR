@@ -152,7 +152,7 @@ const CARDS={
   line:[2.5e5,2500],
   fender:{across:.32,length:.90,at:[-.34,-.14,.06,.24]},
   mark:400,
-  skin:{name:'laminate',mu:.9,e:1,give:.06,press:8e5,damp:.5},
+  skin:{name:'laminate',mu:.9,e:1},
   near:24,
   hull:{lap:.60,flow:[.4,4,.34],fast:[5,20,.34],rate:.80,long:3.4,slap:'shell',splash:1},
   wake:{wake:.82,wave:.17,spacing:.62,life:34,response:.28,beside:.4}
