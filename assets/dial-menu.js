@@ -51,7 +51,7 @@
     read(c){this.stopped=this.stop(c);const list=this.kind.read(c,this.stopped);this.said=this.stopped||list.find(p=>p.wait)?.wait||'';this.now=new Map(list.map(p=>[p.id,p]));return list;}
     // 4, 5 and 6 pick among three at a time. The letter again turns the page.
     get pages(){return Math.max(1,Math.ceil(this.now.size/3));}
-    items(){const {id}=this.kind;return [...this.now.values()].map((p,i)=>({id:id+'-'+p.id,point:p.id,name:p.name,key:Math.floor(i/3)===this.page?String(4+i%3):'',icon:p.icon,press:()=>this.press(p.n),read:()=>this.now.get(p.id)||{}}));}
+    items(){const {id,letter}=this.kind,{pages}=this;return [...this.now.values()].map((p,i)=>({id:id+'-'+p.id,point:p.id,name:p.name,key:(letter+' ').repeat((Math.floor(i/3)-this.page+pages)%pages)+(4+i%3),icon:p.icon,press:()=>this.press(p.n),read:()=>this.now.get(p.id)||{}}));}
     turn(){this.page=(this.page+1)%this.pages;this.panel.update();}
     // A key picks by its place on the page, and does what a press on its dial does.
     choose(slot){this.read(this.panel.context());const point=[...this.now.values()][this.page*3+slot];if(point)this.press(point.n,true);}
@@ -94,6 +94,9 @@
       if(target.matches?.('input,select,textarea,[contenteditable=true]')&&!target.closest('#sailingDock,.gear-fold')||!this.panel.api.ready())return;
       const letter=code.slice(3),{kind}=this,digit=/^(?:Digit|Numpad)([4-6])$/.exec(code);
       if(kind&&letter!==kind.letter&&/^Key[FGHJM]$/.test(code))this.close();
+      // Å is what stands as "Mere" in the menu, as it is Detaljer outside one.
+      const more=code==='BracketLeft'&&this.kind?.more?.(this.panel.context());
+      if(more){event.preventDefault();event.stopImmediatePropagation();if(!event.repeat)more.press();return;}
       const state=this.dials.items.kind(this.panel.context()),wanted=code.startsWith('Key')&&letter!=='G'&&this.kinds.find(k=>k.letter===letter);
       const mine=wanted?this.kind===wanted||(wanted.opens?.(state)??state==='sails'):this.kind&&(code==='Escape'||digit||this.kind.key?.(event));if(!mine)return;
       event.preventDefault();event.stopImmediatePropagation();if(event.repeat)return;

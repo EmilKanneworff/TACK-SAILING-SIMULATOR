@@ -37,8 +37,9 @@
   const LABEL={slip:'Slip anker',stop:'Stop',haul:'Hal ind'};
   // Gives the order for that press. `panel` is the gear panel.
   function press(c,panel){
-    const a=c.g.anchor,step=next(a,c.command),full=global.SailingGear.ANCHOR[c.model.id];
-    if(step==='slip'){panel.order('rode',full.chain+full.rope);panel.order('anchor',true);panel.order('pilot',null);}
+    const a=c.g.anchor,step=next(a,c.command);
+    // No length asked for: the boat lets out five times the depth and stops.
+    if(step==='slip'){panel.order('rode',null);panel.order('anchor',true);panel.order('pilot',null);}
     else if(step==='stop'){panel.order('rode',Math.max(1,a.rode));panel.order('anchor',true);}
     else{panel.order('rode',null);panel.order('anchor',null);}
     return step;
@@ -84,7 +85,7 @@
   // What to do about it, under the picture.
   function advice(a,engine){
     if(a.stage==='slack')return engine?'Båden driver bagud, til linen strammer. Bak lidt, så går det hurtigere.':'Båden driver bagud, til linen strammer.';
-    if(a.stage==='paying')return a.scope<4.95?'Tryk Stop, når der er 5 til 7 gange dybden ude.':'Der er line nok. Tryk Stop.';
+    if(a.stage==='paying')return a.scope<4.95?'Linen stopper selv ved 5 gange dybden.':'Der er line nok.';
     if(a.stage==='dragging')return 'Slip mere line, så trækket bliver fladere.';
     if(a.stage==='digging')return 'Det glider lidt, mens det graver sig ned.';
     if(a.stage==='holding')return a.capacity>0?'Bruger '+Math.min(999,Math.round(100*a.load/a.capacity))+' % af holdekraften i '+(a.bottomName||'bunden')+'.':'';
@@ -101,7 +102,7 @@
       this.stage=now;
       const once=(name,text,seconds)=>{if(!this.told.has(name)){this.told.add(name);this.say(text,seconds);}};
       if(now==='falling'){this.told.clear();this.say('Ankeret falder.',3);}
-      else if(now==='paying'&&before==='falling')this.say('Ankeret er på bunden. Tryk Stop, når der er line nok ude.',4);
+      else if(now==='paying'&&before==='falling')this.say('Ankeret er på bunden. Linen stopper selv ved 5 gange dybden.',4);
       else if(now==='slack')once('slack','Linen er ude, men slæk. '+(engine?'Bak lidt, så strammer den.':'Den strammer, når båden driver bagud.'),4);
       else if(now==='digging')once('digging','Linen strammer. Ankeret bider.',3);
       else if(now==='holding'){if(this.told.has('dragging')){this.told.delete('dragging');this.say('Ankeret holder igen.',4);}else once('holding','Linen er stram. Ankeret holder.',4);}
