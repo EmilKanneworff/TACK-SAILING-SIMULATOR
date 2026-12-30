@@ -383,6 +383,7 @@
       if(this.roll)this.updateRoll(s,gear);
       if(this.anchor)this.updateAnchor(gear,s,env);
       this.updateShoreLines(s,gear,step);
+      global.TackExhaust?.start(this.scene,s,step,env);
       if(this.has.has('engine')&&this.scene.model.kind!=='motor')this.updateEngine(s,env,step,gear);
     }
     // Hull coordinates to the scene, with the pose worked out once per frame.
