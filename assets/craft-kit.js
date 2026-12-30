@@ -215,7 +215,79 @@
     for(const k of [-1,1])kit.place(new T.CylinderGeometry(r,r,r*.16,14),cheek,x,up,z+k*r*.3,Math.PI/2);
     kit.place(new T.CylinderGeometry(r*.72,r*.72,r*.42,12),sheave,x,up,z,Math.PI/2);
   }
-  global.TackCraftKit={join,cleat,hatch,block,soft,plank,dRing,valve,cap,frame,roundPlan,loft,extrude,pipe,bend,frames,Ride,upright,body,clamp,mix,smooth};
+  // Parts first drawn for the new motor boats and sailing boats, shared by all.
+  // Strips between rows of points of the same length, on both sides. The shading
+  // runs smoothly from strip to strip, except across the columns named in folds.
+  function skin(kit,rows,color,{flip=false,colors=null,folds=[]}={}){
+    const T=kit.T,m=rows.length,ends=[0,...folds,rows[0].length-1];
+    for(const side of [-1,1])for(let k=0;k<ends.length-1;k++){
+      const from=ends[k],n=ends[k+1]-from+1,all=[],faces=[];
+      rows.forEach(r=>{for(const q of r.slice(from,from+n))all.push(q[0],q[1],q[2]*side);});
+      for(let i=0;i<m-1;i++)for(let j=0;j<n-1;j++){const a=i*n+j,b=a+n;if((side>0)!==flip)faces.push(a,b,a+1,a+1,b,b+1);else faces.push(a,a+1,b,a+1,b+1,b);}
+      const whole=new T.BufferGeometry();whole.setAttribute('position',new T.Float32BufferAttribute(all,3));whole.setIndex(faces);whole.computeVertexNormals();
+      const normals=whole.attributes.normal;
+      for(let j=0;j<n-1;j++){
+        const position=[],normal=[],index=[];
+        for(let i=0;i<m;i++)for(const c of [j,j+1]){const v=i*n+c;position.push(all[v*3],all[v*3+1],all[v*3+2]);normal.push(normals.getX(v),normals.getY(v),normals.getZ(v));}
+        for(let i=0;i<m-1;i++){const a=i*2;if((side>0)!==flip)index.push(a,a+2,a+1,a+1,a+2,a+3);else index.push(a,a+1,a+2,a+1,a+3,a+2);}
+        const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(position,3));g.setAttribute('normal',new T.Float32BufferAttribute(normal,3));g.setIndex(index);kit.add(g,colors?colors(from+j):color);
+      }
+      whole.dispose();
+    }
+  }
+  // A rounder run through the points of a line: `each` pieces between two of them.
+  function curve(points,each=2){
+    const at=i=>points[clamp(i,0,points.length-1)],out=[];
+    for(let i=0;i<points.length-1;i++)for(let j=0;j<each;j++){const t=j/each,a=at(i-1),b=at(i),c=at(i+1),d=at(i+2);
+      out.push(b.map((v,k)=>.5*(2*v+(c[k]-a[k])*t+(2*a[k]-5*v+4*c[k]-d[k])*t*t+(3*v-a[k]-3*c[k]+d[k])*t*t*t)));}
+    out.push(points.at(-1));return out;
+  }
+  // A horn cleat standing on (x,y,z): two feet and the bar across them, fore and aft.
+  function hornCleat(kit,x,y,z,color,{size=1}={}){
+    const k=size;
+    for(const e of [-.04,.04])kit.rod([x+e*k,y,z],[x+e*k,y+.038*k,z],.012*k,color,6);
+    pipe(kit,[[x-.10*k,y+.052*k,z],[x-.04*k,y+.042*k,z],[x+.04*k,y+.042*k,z],[x+.10*k,y+.052*k,z]],.012*k,color,{round:.03*k,sides:6});
+  }
+  // Rings laid one on the next, for gauges, speakers and cup holders. Each of
+  // `rings` is [radius, colour, how far it stands out]; axis (x, y or z) is the
+  // way they face, towards `way`, and lean tips a disc that faces along x.
+  function discs(kit,x,y,z,rings,{axis='x',way=-1,lean=0,sides=14,thick=.012}={}){
+    for(const [r,color,out=0] of rings)kit.place(new kit.T.CylinderGeometry(r,r,thick,sides),color,
+      x+(axis==='x'?way*out:0),y+(axis==='y'?way*out:0),z+(axis==='z'?way*out:0),axis==='z'?Math.PI/2:0,0,axis==='x'?Math.PI/2+lean:0);
+  }
+  // A moulded seat with its cushion at x and its floor at y: a back that leans
+  // aft with a narrow waist and a headrest, side bolsters and a line of piping.
+  function seat(kit,x,y,z,{color,bolster=color,piping,width=1,height=1,sides=16}={}){
+    const w=width,h=v=>y+v*height,back=v=>x-.23-(v-.22)*.17;
+    loft(kit,[[.09,.22,.22],[.13,.27,.26],[.21,.265,.255],[.245,.20,.20]].map(([v,a,b])=>({x,y:h(v),z,a,b:b*w,p:4})),color,{sides});
+    loft(kit,[[.20,.06,.25],[.36,.085,.27],[.55,.07,.235],[.64,.05,.14],[.70,.065,.16],[.80,.06,.15],[.84,.03,.09]].map(([v,a,b])=>({x:back(v),y:h(v),z,a,b:b*w,p:3.6})),color,{sides});
+    for(const s of [-1,1]){
+      pipe(kit,[[x+.22,h(.24),z+s*.235*w],[x-.18,h(.28),z+s*.265*w],[back(.66)+.04,h(.66),z+s*.175*w]],.047,bolster,{round:.14,sides:7});
+      if(piping)pipe(kit,[[x+.23,h(.252),z+s*.11*w],[back(.27)+.09,h(.255),z+s*.12*w],[back(.55)+.074,h(.55),z+s*.10*w]],.007,piping,{round:.07,sides:4,caps:false});
+    }
+    // Where the panels of a two-tone seat go: across the back at a height.
+    return {front:v=>back(v),at:h};
+  }
+  // A winch or a small capstan standing on (x,y,z): flared foot, waisted drum
+  // and a cap. With a handle's bearing given, the handle lies in it.
+  function sheetWinch(kit,x,y,z,r,h,color,{handle,grip='#1b1e20',sides=10}={}){
+    loft(kit,[[0,1.18],[.16,.80],[.68,.84],[.80,1.08],[.94,.88],[1,.45],[1,.03]].map(([v,k])=>({x,y:y+v*h,z,a:r*k,b:r*k})),color,{sides,cap:false});
+    if(handle==null)return;
+    const end=[x+Math.cos(handle)*r*3,y+h*1.12,z+Math.sin(handle)*r*3];
+    kit.rod([x,y+h,z],[x,y+h*1.12,z],r*.22,color,5);kit.rod([x,y+h*1.12,z],end,r*.14,color,5);
+    kit.rod(end,[end[0],end[1]+h*.6,end[2]],r*.2,grip,6);
+  }
+  // A fairlead or pad eye: a closed loop standing on the deck, along x.
+  function eye(kit,x,y,z,color,{size=.05,wire=.009}={}){
+    pipe(kit,[[x-size,y,z],[x-size*.6,y+size*.8,z],[x+size*.6,y+size*.8,z],[x+size,y,z]],wire,color,{steps:0,sides:5,caps:false});
+  }
+  // A lifebuoy lying flat, open towards a bearing when it is a horseshoe.
+  function lifebuoy(kit,x,y,z,r,color,{band='#f4f2ea',open=0,turn=0,rx=Math.PI/2}={}){
+    const T=kit.T,arc=Math.PI*2-open;
+    kit.place(new T.TorusGeometry(r,r*.27,6,18,arc),color,x,y,z,rx,0,turn);
+    for(let i=0;i<3;i++)kit.place(new T.TorusGeometry(r,r*.29,6,2,.22),band,x,y,z,rx,0,turn+arc*(i+.5)/3-.11);
+  }
+  global.TackCraftKit={join,cleat,hatch,block,skin,curve,hornCleat,discs,seat,sheetWinch,eye,lifebuoy,soft,plank,dRing,valve,cap,frame,roundPlan,loft,extrude,pipe,bend,frames,Ride,upright,body,clamp,mix,smooth};
   // A timber or spar swept along points, its section an ellipse that may change
   // on the way: at(i) gives the half axes [across the line, along the other way].
   // With up given the first axis lies in the plane square to it.
@@ -236,5 +308,84 @@
     const ring=(h,k)=>({x,z,y:y+(h-.5)*sy,a:sx/2*k,b:sz/2*k,p}),low=waist<1?[ring(0,1),ring(.4,waist),ring(1-dome,.96)]:[ring(0,.9),ring(.2,1),ring(1-dome,1)];
     loft(kit,[...low,ring(1-dome*.4,.94),ring(.99,.76),ring(1,.01)],color,{sides,cap:false});
     if(piping)loft(kit,[ring(1-dome-.07,1),ring(1-dome,1.035),ring(1-dome+.07,.995)],piping,{sides,cap:false});
+  };
+})(globalThis);
+// Deck gear and a racing crew's clothes, for any boat. Keep new things here, at the end.
+(function(global){
+  'use strict';
+  const kit_=global.TackCraftKit,TAU=Math.PI*2;
+  // A hatch in the deck at y: a raised frame, the lid in it and two latches.
+  kit_.deckHatch=(kit,x,y,z,sx,sz,color='#111a1f',{rim='#56666c',latch='#c3ccce'}={})=>{
+    kit_.plank(kit,x,y+.010,z,sx,.020,sz,rim,{e:.008,sides:10});
+    kit_.plank(kit,x,y+.022,z,sx-.09,.014,sz-.09,color,{e:.006,sides:10});
+    for(const q of [-1,1])kit.box(x-sx*.5+.10,y+.032,z+q*sz*.22,.05,.010,.07,latch);
+  };
+  // A deck winch: flared base, waisted drum and a flat top.
+  kit_.winch=(kit,x,y,z,r,{body='#c3ccce',base='#0f181d',sides=10}={})=>{
+    const ring=(h,k)=>({x,z,y:y+h*r,a:r*k,b:r*k});
+    kit_.loft(kit,[ring(0,1.3),ring(.28,1.3),ring(.28,1.05),ring(.34,1)],base,{sides,cap:false});
+    kit_.loft(kit,[ring(.34,1),ring(.75,.72),ring(1.25,1.02),ring(1.33,.96),ring(1.34,.01)],body,{sides,cap:false});
+    kit_.loft(kit,[ring(1.34,.45),ring(1.52,.40),ring(1.53,.01)],base,{sides:6,cap:false});
+  };
+
+  // ---- A racing sailor seen from a few metres: helmet, flotation vest,
+  // gloves and boots, at under half the triangles of the plain sailor. ----
+  let shapes=null;
+  // Rings round an axis; point(row,angle) gives [position,shade].
+  function rings(T,rows,sides,point){
+    const position=[],color=[],uv=[],index=[];
+    rows.forEach((row,j)=>{for(let i=0;i<=sides;i++){
+      const [p,s]=point(row,i/sides*TAU);position.push(...p);color.push(s,s,s);uv.push(i/sides,j/(rows.length-1));
+      if(j&&i){const a=(j-1)*(sides+1)+i-1,b=a+sides+1;index.push(a,b,a+1,a+1,b,b+1);}
+    }});
+    const g=new T.BufferGeometry();
+    g.setAttribute('position',new T.Float32BufferAttribute(position,3));g.setAttribute('color',new T.Float32BufferAttribute(color,3));
+    g.setAttribute('uv',new T.Float32BufferAttribute(uv,2));g.setIndex(index);g.computeVertexNormals();return g;
+  }
+  // A shell that comes down over the ears and the neck and leaves the face
+  // open. Its measures are those of the cap it replaces.
+  function helmet(T){
+    const sides=16,R=.098,position=[],normal=[],index=[];
+    const rows=[[0,R],[.28,R],[.55,R],[.80,R],[1,R],[1,R*.93]];
+    for(const [t,r] of rows)for(let i=0;i<=sides;i++){
+      const az=i/sides*TAU,front=Math.max(0,Math.cos(az))**2,back=Math.max(0,-Math.cos(az));
+      const phi=t*Math.PI*(.66-.19*front+.04*back),ridge=1+.04*Math.max(0,1-Math.abs(Math.sin(az))*4)*Math.sin(phi);
+      const n=[Math.sin(phi)*Math.sin(az),Math.cos(phi),Math.sin(phi)*Math.cos(az)];
+      position.push(...n.map(v=>v*r*ridge));normal.push(...n);
+    }
+    for(let j=0;j<rows.length-1;j++)for(let i=0;i<sides;i++){const a=j*(sides+1)+i,b=a+sides+1;if(j)index.push(a,b,a+1);index.push(a+1,b,b+1);}
+    const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(position,3));g.setAttribute('normal',new T.Float32BufferAttribute(normal,3));g.setIndex(index);return g;
+  }
+  kit_.raceShapes=T=>{
+    if(shapes)return shapes;
+    const human=global.SailingGraphics.crewGeometry(T);
+    // The heights and widths of the vest in scene-resources.js, with its straps
+    // and panels painted on: crew-close lays its own on the same surface.
+    const vest=rings(T,[[-.49,.082,.06],[-.43,.147,.089],[-.28,.170,.106],[-.12,.170,.113],[.07,.186,.131],[.22,.200,.123],[.34,.182,.110],[.44,.130,.092],[.51,.070,.060]],12,([y,w,d],a)=>{
+      const x=w*Math.cos(a),front=Math.max(0,Math.sin(a)),pad=front*Math.min(1,Math.abs(x)*24)*.032*Math.max(0,1-Math.abs(y-.06)*1.8);
+      return [[x,y,d*Math.sin(a)+pad],(y<-.30?.30:y>.40?.45:1)*(.80+.20*front)];
+    });
+    const boot=rings(T,[[-.097,.002,.019],[-.072,.040,.050],[.010,.048,.058],[.090,.032,.052],[.125,.001,.003]],8,([x,rise,width],a)=>{
+      const y=.006+rise*Math.cos(a);return [[x,Math.max(-.038,y),-width*Math.sin(a)],y<-.019?.35:.76+.15*Math.cos(a)];
+    });
+    shapes={head:human.headFar,headFar:human.headFar,grip:human.gripFar,gripFar:human.gripFar,vest,boot,helmet:helmet(T),belt:new T.SphereGeometry(.17,8,5)};
+    for(const name of ['vest','boot','helmet','belt'])shapes[name].userData.sharedGraphics=true;
+    return shapes;
+  };
+  // Dress a sailor that scene.buildSailor() has just made.
+  kit_.raceCrew=(scene,person,{seated=false,limbs=8,gloves='#182126'}={})=>{
+    const T=scene.T,g=kit_.raceShapes(T);
+    person.shapes=g;
+    const glove=scene.mat(gloves,{roughness:.82});
+    person.head.geometry=g.head;
+    for(const hand of person.hands){hand.geometry=g.grip;hand.material=glove;}
+    for(const foot of person.feet)foot.geometry=g.boot;
+    if(person.torso.isMesh)person.torso.geometry=g.vest;
+    person.belt.geometry=g.belt;
+    person.cap.geometry=g.helmet;person.brim.visible=false;
+    // The visor stands a little out under the helmet's edge.
+    person.glasses.scale.set(1.09,1.15,1.09);
+    const old=person.rig.mesh,rig=new global.SailingCrewRig(T,old.material,seated,limbs);
+    rig.mesh.castShadow=rig.mesh.receiveShadow=true;old.parent.add(rig.mesh);old.parent.remove(old);person.rig=rig;
   };
 })(globalThis);
