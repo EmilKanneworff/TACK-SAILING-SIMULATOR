@@ -280,10 +280,12 @@ function change(o,h){
  }
  const top=good('tagfarve',.6);
  if(/^#[0-9a-f]{6}$/i.test(top)){
-  // Sunlit on the photograph: a little darker in the game. Red is tile.
-  // A weathered tile roof is only faintly red.
-  const [r,g,b]=rgb(top),t=r>g*1.12&&r>b*1.17?'roed':tint(top);c.roof='#'+rgb(top).map(v=>Math.round(v*(t==='roed'?.9:.78)).toString(16).padStart(2,'0')).join('');
-  if(type!=='straatag')roof=t==='roed'?0:t==='moerk'?5:3;
+  // A weathered tile roof is only faintly red, and haze pales it further: tile
+  // takes the game's tile colours, light or brown. Other roofs take the
+  // photograph's colour, a little darker to make up for the game's sunlight.
+  const [r,g,b]=rgb(top),red=r>g*1.12&&r>b*1.17,straw=type==='straatag';
+  if(red&&!straw)roof=light([r,g,b])<115?7:0;
+  else{c.roof='#'+[r,g,b].map(v=>Math.round(v*.85).toString(16).padStart(2,'0')).join('');if(!straw)roof=tint(top)==='moerk'?5:3;}
  }else if(surveyed[h.id]!==undefined)roof=surveyed[h.id];
  if(/straa/.test(material(o.house)))roof=4;else if(material(o.house)&&roof===null&&h.house[2]%10===4)roof=3;
  if(wall!==null&&wall!==undefined)c.w=wall;
