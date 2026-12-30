@@ -34,6 +34,11 @@ const {box}=data;
 map.outerBounds=box;
 map.bounds={minX:Math.min(map.bounds.minX,box.minX),maxX:Math.max(map.bounds.maxX,box.maxX),minY:Math.min(map.bounds.minY,box.minY),maxY:Math.max(map.bounds.maxY,box.maxY)};
 map.landmarks=[...map.landmarks,...data.landmarks];
+// Names that stand on the sea chart only, at OpenStreetMap's place nodes.
+for(const [name,lat,lon] of [['Millinge',55.13042,10.21578],['Svanninge',55.12523,10.22975],['Diernæs',55.10613,10.29222],
+  ['Bjerne',55.10033,10.18365],['Kaleko',55.10102,10.26779],['Pejrup',55.09470,10.34953],['Bådsted',55.04984,10.15755],
+  ['Åstrup',55.07915,10.34182],['Vester Åby',55.08521,10.37758]])
+ map.landmarks.push({name,kind:'name',...map.fromLatLon(lat,lon)});
 
 // Heights beyond the first relief, on a grid of 80 real metres.
 const near=g.ArchipelagoRelief;
@@ -53,5 +58,7 @@ if(chart){
  const have=new Set(chart.ports.map(p=>p.id));
  chart.ports.push(...data.ports.filter(p=>!have.has(p.id)));
  chart.marks.push(...data.marks);
+ // The lakes, in real metres from the map origin.
+ chart.lakes=(data.lakes||[]).map(steps=>{let x=0,y=0;return Array.from({length:steps.length/2},(_,i)=>({x:x+=steps[i*2],y:y+=steps[i*2+1]}));});
 }
 });
