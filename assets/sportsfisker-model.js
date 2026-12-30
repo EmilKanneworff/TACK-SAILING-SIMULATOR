@@ -35,7 +35,7 @@
   // Keel, V-bottom, chine with its flat, the flared side to the rubbing strake
   // and the deck edge. The bottom paint ends along one level line all round, so
   // each section is cut there.
-  const PAINT_LINE=.14;
+  const PAINT_LINE=.38;
   function section(x){
     const L=lines(),k=L.keel(x),cy=L.chineY(x),cz=L.chineZ(x),sy=L.side.y(x),sz=Math.max(cz+.01,L.side.z(x)),hy=L.sheer.y(x),hz=L.sheer.z(x);
     const lip=Math.min(1,cz*3),hollow=smooth(2.5,7,x),face=u=>[x,mix(cy,sy,u),mix(cz+.06*lip,sz,mix(Math.sin(u*Math.PI/2),u*u,hollow))];

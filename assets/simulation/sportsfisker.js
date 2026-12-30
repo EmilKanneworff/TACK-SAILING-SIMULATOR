@@ -17,9 +17,9 @@ const {line}=root.PowerboatLines;
 // falls from a high bow to a low cockpit.
 const LINES={
  transom:-7.9,stem:8.6,
- keel:line([[-7.9,-.92],[-3,-1.0],[1,-1.02],[3.6,-.90],[5.6,-.55],[7.0,.05],[8.0,.85],[8.6,1.75]]),
- chineY:line([[-7.9,-.30],[-3,-.30],[1,-.18],[3.6,.08],[5.6,.55],[7.0,1.05],[8.0,1.50],[8.6,1.80]]),
- chineZ:line([[-7.9,2.28],[-3,2.40],[1,2.35],[3.6,1.90],[5.6,1.25],[7.0,.66],[8.0,.22],[8.6,.02]]),
+ keel:line([[-7.9,-1.37],[-3,-1.23],[1,-1.02],[3.6,-.90],[5.6,-.55],[7.0,.05],[8.0,.85],[8.6,1.75]]),
+ chineY:line([[-7.9,-.30],[-3,-.08],[1,.27],[3.6,.30],[5.6,.55],[7.0,1.05],[8.0,1.50],[8.6,1.80]]),
+ chineZ:line([[-7.9,1.71],[-3,1.80],[1,1.76],[3.6,1.42],[5.6,.94],[7.0,.49],[8.0,.17],[8.6,.01]]),
  // The widest line of the topsides, at the rubbing strake, and the deck edge.
  side:{y:line([[-7.9,.75],[-3,.85],[1,1.25],[3.6,1.60],[5.6,1.90],[7.0,2.10],[8.6,2.30]]),
   z:line([[-7.9,2.50],[-5,2.62],[-1,2.69],[2,2.60],[4,2.30],[5.6,1.85],[7.0,1.25],[8.0,.60],[8.6,.05]])},
@@ -35,12 +35,12 @@ function config(){
   // Hull, deck and superstructure; two V12s of 2.6 t with their gears under
   // the salon floor and aft of the middle, fuel and water; the flybridge, the
   // tower and the outriggers up high.
-  hullMass:23500,hullCGX:-1.0,hullCGY:.45,equipmentMass:11000,equipmentCGX:-3.0,rigMass:2000,mastX:-.4,rigCGY:4.0,crewMass:85,
+  hullMass:23500,hullCGX:-1.4,hullCGY:.15,equipmentMass:11000,equipmentCGX:-3.5,rigMass:2000,mastX:-.4,rigCGY:3.4,crewMass:85,
   helmInitialFraction:.4,helmGrowthSeconds:.7,helmSpeedReference:9,helmMinimumFraction:.03,helmReverseThreshold:.25,helmForwardThreshold:.25,helmGain:.7,
   sailArea:.4,mastTop:7.4,mastDragArea:0,railDragArea:0,broachYaw:0,boomY:4.0,boomLength:.3,sailLuff:.8,sailCPChord:.2,sailCPHeight:3.0,
   // The shaft struts and keel aft, and two big rudders behind the propellers.
   daggerArea:.9,daggerDepth:1.25,daggerCPY:-1.05,daggerChord:3.5,daggerX:-3.0,keelTopY:-.98,keelBottomY:-1.15,keelDownwash:0,
-  rudderArea:.45,rudderDepth:2.95,rudderRootY:-.80,rudderChord:.50,rudderX:-7.25,rudderOffsets:[-1.15,1.15],
+  rudderArea:.45,rudderDepth:2.75,rudderRootY:-.65,rudderChord:.50,rudderX:-7.25,rudderOffsets:[-1.15,1.15],
   foilLiftSlope:2.3,foilInducedCD:.20,foilProfileCD:.013,
   rollInertia:95000,pitchInertia:520000,yawInertia:560000,boomInertia:1,boomDamping:2,boomMin:0,boomMax:1*D,sheetRate:.3,
   rudderMax:32*D,rudderRate:18*D,rudderCenterRate:22*D,
@@ -56,8 +56,8 @@ function config(){
    load:[[600,330],[900,700],[1200,1300],[1500,2100],[1800,3100],[2100,4300],[2300,5000]],droop:1.5,
    slope:10*D,gearcase:0,air:.5,bounce:0,airFrom:7,airTo:15,
    trim:{in:0,out:0,tilt:0,start:0,best:0,turn:0,rate:0,hand:[0,0,0],stop:9,pivot:{x:-5.8,y:-1.0}},
-   exhaust:{x:-7.95,y:.12,r:.40},
-   positions:[{x:-6.45,y:-1.05,z:-1.15},{x:-6.45,y:-1.05,z:1.15}]},
+   exhaust:{x:-7.95,y:.36,r:.40},
+   positions:[{x:-6.45,y:-.90,z:-1.15},{x:-6.45,y:-.90,z:1.15}]},
   bottom:{transom:.42,entry:.60,rail:.08,chineWet:.62,skin:1.25,hump:.10,slowWaves:.022,waves:.034,wavesPast:1.65,pitchDamping:3,rollDamping:4,slamLimit:2,flat:.2,
    strake:.35,tubeGrip:0,tubeRide:0,turnTrim:.6,turnDrag:.35,turnRoll:.22,turnLimit:.8,turnWet:.2,turnTime:.8,turnHold:.1,yawHold:22000,plough:.012,slipFrom:6,slipTo:11,
    centre:{x:-2.3,y:-.55,z:0},waterBeam:4.4,runOut:2.2,fullTo:3.2},
