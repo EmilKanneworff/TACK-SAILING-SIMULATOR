@@ -385,7 +385,7 @@
    daggerArea:4.6,daggerDepth:3.18,daggerCPY:-1.5,daggerChord:5.6,daggerX:-1.1,keelDownwash:.45,rudderArea:1.25,rudderDepth:2.95,rudderChord:.85,rudderX:-5.75,
    foilLiftSlope:2.6,foilInducedCD:.20,foilProfileCD:.012,
    helmGain:.35,yawInertia:450000,rollInertia:62000,pitchInertia:330000,boomInertia:20,boomDamping:60,
-   hullLinearDrag:60,hullQuadraticDrag:135,hullWaveDrag:17,hullWaveHeelDrag:0,hullLateralLinear:900,hullCrossflowCD:.9,
+   hullLinearDrag:60,hullQuadraticDrag:135,hullWaveDrag:17,hullWaveRelease:.5,hullWaveHeelDrag:0,hullLateralLinear:900,hullCrossflowCD:.9,
    yawLinearDamping:30000,yawQuadraticDamping:330000,rollDamping:380000,pitchDamping:700000,
    boomMin:0,boomMax:1*D,sheetRate:.3,rudderMax:35*D,rudderRate:18*D,rudderCenterRate:22*D,
    cockpitMinX:-6.0,cockpitMaxX:-1.55,cockpitHalfWidth:1.72,cockpitFloorY:.42,cockpitRadius:.15,crewX:.55,crewFloatVolume:.08,
@@ -417,7 +417,7 @@
    daggerArea:6,daggerDepth:2.5,daggerCPY:-1.9,daggerChord:7,daggerX:-6,keelDownwash:0,rudderArea:.01,rudderDepth:2,rudderChord:.1,rudderX:-17,
    foilLiftSlope:2.6,foilInducedCD:.20,foilProfileCD:.012,
    helmGain:.3,yawInertia:52000000,rollInertia:7500000,pitchInertia:50000000,boomInertia:20,boomDamping:60,
-   hullLinearDrag:900,hullQuadraticDrag:380,hullWaveDrag:33,hullWaveHeelDrag:0,hullLateralLinear:16000,hullCrossflowCD:.6,
+   hullLinearDrag:900,hullQuadraticDrag:380,hullWaveDrag:33,hullWaveRelease:.35,hullWaveHeelDrag:0,hullLateralLinear:16000,hullCrossflowCD:.6,
    // A 450 t ship: the water along her sides holds her in a turn and damps
    // her roll, so she turns sluggishly and does not answer small waves.
    yawLinearDamping:900000,yawQuadraticDamping:6000000,rollDamping:20000000,pitchDamping:72000000,
