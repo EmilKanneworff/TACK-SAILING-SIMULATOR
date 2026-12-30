@@ -2,7 +2,7 @@
 
 const fs=require('node:fs/promises');
 const {chromium}=require('@playwright/test');
-const {introOption}=require('./browser-setup.cjs');
+const { chooseBoat }=require('./browser-setup.cjs');
 
 async function main(){
  const [url='http://localhost:4200/',out='/tmp/tack-steering-browser.json']=process.argv.slice(2);
@@ -16,7 +16,7 @@ async function main(){
    const response=await page.goto(url);
    result.revision=await response.headerValue('x-fri-vind-revision');
    await page.waitForFunction(()=>window.SAILING_GAME);
-   await (await introOption(page,'#introBoat')).selectOption(id);
+   await chooseBoat(page, id);
    await page.selectOption('#introDifficulty','hard');
    await page.click('#startButton');
    await page.clock.pauseAt(await page.evaluate(()=>Date.now()+650));

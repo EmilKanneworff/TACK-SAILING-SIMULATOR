@@ -38,7 +38,7 @@ for (const [boat, count] of [['rib', 2], ['gummi', 1], ['jetski', 1], ['mahogni'
     page.on('pageerror', e => errors.push(e.message));
     await page.goto('http://127.0.0.1:' + PORT);
     await page.waitForFunction(() => window.SAILING_GAME);
-    await page.evaluate(id => { const pick = document.getElementById('introBoat'); pick.value = id; pick.onchange(); }, boat);
+    await page.evaluate(id => { document.querySelector('#boatPicker [data-boat="'+id+'"]').click(); }, boat);
     await page.click('#startButton');
     await page.evaluate(() => { const s = SAILING_GAME.state; s.x = 0; s.y = -13000; Object.assign(SAILING_GAME.env, { speed: 1, waveHeight: .02, chop: 0 }); });
     await page.waitForTimeout(4000);

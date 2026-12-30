@@ -1,5 +1,5 @@
 'use strict';
-const { introOption } = require('../scripts/browser-setup.cjs');
+const { chooseBoat } = require('../scripts/browser-setup.cjs');
 const {test,expect}=require('@playwright/test');const {pathToFileURL}=require('node:url');const path=require('node:path');
 test.use({launchOptions:{executablePath:process.env.CHROME_PATH||'/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',args:['--enable-unsafe-swiftshader']}});
 test('Gennaker fills to leeward on both tacks and moves gradually after a wind shift',async({page})=>{
@@ -8,7 +8,7 @@ test('Gennaker fills to leeward on both tacks and moves gradually after a wind s
  for(const q of result.out){expect(q.side*q.awa).toBeLessThan(0);expect(Math.abs(q.side)).toBeGreaterThan(.99)}expect(Math.abs(result.first-result.before)).toBeLessThan(.05);expect(result.after*result.awa).toBeLessThan(0);expect(result.requested).toBe(true);
 });
 test('Gennaker is white and the visible cloth follows the simulated lee side',async({page})=>{
- await page.goto(pathToFileURL(path.resolve('index.html')).href);await page.waitForFunction(()=>window.SAILING_GAME);await (await introOption(page, '#introBoat')).selectOption('yacht');await page.click('#startButton');
+ await page.goto(pathToFileURL(path.resolve('index.html')).href);await page.waitForFunction(()=>window.SAILING_GAME);await chooseBoat(page, 'yacht');await page.click('#startButton');
  const r=await page.evaluate(()=>{
   const {state,scene,env}=SAILING_GAME,mesh=scene.gennakerMesh;
   state.spinnaker={type:'gennaker',hoist:1,luff:0,fill:1,sideBlend:-1,side:-1};

@@ -1,6 +1,6 @@
 'use strict';
 const {test,expect}=require('@playwright/test');
-const {dragMap,introOption}=require('../scripts/browser-setup.cjs');
+const { dragMap, chooseBoat, openWeather } = require('../scripts/browser-setup.cjs');
 const {pathToFileURL}=require('node:url');const path=require('node:path');
 test.use({launchOptions:{executablePath:process.env.CHROME_PATH||'/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',args:['--enable-unsafe-swiftshader']}});
 
@@ -42,7 +42,7 @@ test('the boat picker opens every boat in the game at one scale, with room to sc
 test('free sailing starts with clear water ahead when the wind is straight into the normal route',async({page})=>{
   await page.clock.install();
   await page.goto(process.env.TACK_URL||pathToFileURL(path.resolve('index.html')).href);
-  await (await introOption(page,'#introWeatherEdit')).click();
+  await openWeather(page);
   await page.locator('#windSpeed').fill('10');
   await page.locator('#windDirection').fill('153');
   await page.keyboard.press('Escape');
@@ -71,8 +71,8 @@ test('free sailing starts with clear water ahead when the wind is straight into 
 test('all five boats start underway in deep water with manual steering and trim',async({page})=>{
   await page.clock.install();
   await page.goto(process.env.TACK_URL||pathToFileURL(path.resolve('index.html')).href);
-  await (await introOption(page,'#introBoat')).selectOption('yacht');
-  await (await introOption(page,'#introDifficulty')).selectOption('hard');
+  await chooseBoat(page, 'yacht');
+  await page.locator('#introDifficulty').selectOption('hard');
   await expect(page.locator('#startButton')).toBeEnabled();
   await page.clock.pauseAt(await page.evaluate(()=>Date.now()+1000));
   await page.click('#startButton',{force:true});
@@ -120,7 +120,7 @@ test('all five boats start underway in deep water with manual steering and trim'
 test('solo race trim builds forward drive from rest during the countdown',async({page})=>{
   await page.clock.install();
   await page.goto(process.env.TACK_URL||pathToFileURL(path.resolve('index.html')).href);
-  await (await introOption(page,'#introBoat')).selectOption('yacht');
+  await chooseBoat(page, 'yacht');
   await expect(page.locator('#introCourse')).toBeEnabled();
   await page.clock.pauseAt(await page.evaluate(()=>Date.now()+1500));
   // Gusts depend on place, and so do waves: two seconds from rest they shift her
@@ -475,7 +475,7 @@ test('solo race countdown stops during pause and resumes',async({page})=>{
 test('held keyboard trim spans the full interval in about two seconds for all boats',async({page})=>{await page.goto(pathToFileURL(path.resolve('index.html')).href);await page.waitForFunction(()=>!!window.SAILING_GAME);const results=await page.evaluate(()=>['laser','dinghy','yacht','ac75','ac72'].map(boatId=>{let env={...SAILING_GAME.env,boatId};let s=SailPhysics.createState({},env),out=[];for(const start of [0,1]){s.sheet=start;for(let i=0;i<120;i++)SailPhysics.step(s,{trim:start?-1:1,trimFast:true,crewPose:2},env,1/60);out.push(s.sheet)}return {boatId,out}}));for(const r of results){expect(r.out[0]).toBeGreaterThan(.98);expect(r.out[1]).toBeLessThan(.02)}});
 test('all five boats accept the manual side commands on hard in calm air',async({page})=>{
  await page.goto(pathToFileURL(path.resolve('index.html')).href);
- await (await introOption(page,'#introWeatherEdit')).click();
+ await openWeather(page);
  await page.locator('#windSpeed').fill('0');
  await page.keyboard.press('Escape');
  await page.click('#startButton');
@@ -557,4 +557,17 @@ test('the tablet chart resizes by touch and keeps zoom and navigation',async({br
     await page.tap('#startButton');
     await expect.poll(async()=>(await chart.boundingBox()).width).toBeCloseTo(resized.width,0);
   }finally{await context.close();}
+});
+
+test('the start screen has no setup box, and B and V still choose boat and weather there',async({page})=>{
+  await page.goto(pathToFileURL(path.resolve('index.html')).href);
+  await page.waitForFunction(()=>window.SAILING_GAME);
+  await expect(page.locator('#intro details')).toHaveCount(0);
+  await chooseBoat(page,'yacht');
+  await page.waitForFunction(()=>SAILING_GAME.state.boatId==='yacht');
+  await openWeather(page);
+  await expect(page.locator('#windSpeed')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(page.locator('#settings')).toBeHidden();
+  await expect(page.locator('#startButton')).toBeVisible();
 });

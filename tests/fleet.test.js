@@ -1,4 +1,4 @@
-const { introOption } = require('../scripts/browser-setup.cjs');
+const { introOption, chooseBoat } = require('../scripts/browser-setup.cjs');
 const {test,expect}=require('@playwright/test');const {spawn}=require('node:child_process');
 test.use({launchOptions:{executablePath:process.env.CHROME_PATH||'/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',args:['--enable-unsafe-swiftshader']}});
 test('two browser clients enter the same world and exchange independent steering',async({browser})=>{test.setTimeout(60000);const services=[spawn(process.execPath,['server/index.js'],{env:{...process.env,PORT:'33110'},stdio:['ignore','pipe','inherit']}),spawn(process.execPath,['server/static.js'],{env:{...process.env,FRONTEND_PORT:'34110'},stdio:['ignore','pipe','inherit']})];await Promise.all(services.map(p=>new Promise((r,j)=>{p.stdout.once('data',r);p.once('error',j)})));const contexts=[];try{for(let i=0;i<2;i++){let ctx=await browser.newContext();contexts.push(ctx);let p=await ctx.newPage();await p.addInitScript(()=>window.FRI_VIND_REALTIME_URL='ws://127.0.0.1:33110');p.on('pageerror',e=>console.log('PAGEERROR',i,e.message));await p.goto('http://127.0.0.1:34110');await p.waitForFunction(()=>!!window.SAILING_GAME);if(i)await p.selectOption('#introDifficulty','easy');await (await introOption(p, '#introLobby')).click();await p.fill('#lobbyName',i?'Gæst':'Vært');if(!i)await p.click('#lobbyCreate');else{await p.click('#lobbyTabJoin');await p.fill('#lobbyCodeInput',await contexts[0].pages()[0].locator('#lobbyCode').innerText());await p.click('#lobbyJoin')}await expect(p.locator('#lobbyRoom')).toBeVisible();}
@@ -59,7 +59,7 @@ test('six isolated clients each see six independently configured boats',async({b
      select.value='1';
      select.dispatchEvent(new Event('change',{bubbles:true}));
     });
-    await (await introOption(page,'#introBoat')).selectOption(boat);
+    await chooseBoat(page, boat);
     await page.click('#introLobby');
     await page.fill('#lobbyName','Spiller '+(index+1));
     if(index){await page.click('#lobbyTabJoin');await page.fill('#lobbyCodeInput',code);await page.click('#lobbyJoin');}

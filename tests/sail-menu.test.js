@@ -1,7 +1,7 @@
 'use strict';
 // The sail menu on F: a dial for each sail in the dock, and the boat with the
 // same sails in a ring above them. Both give the game's own orders.
-const { introOption } = require('../scripts/browser-setup.cjs');
+const { chooseBoat } = require('../scripts/browser-setup.cjs');
 const path = require('node:path');
 const { pathToFileURL } = require('node:url');
 const { test, expect } = require('@playwright/test');
@@ -22,8 +22,8 @@ async function sail(page, boat, { twa = 60, speed = 5, touch } = {}) {
   await page.goto(game);
   await page.waitForFunction(() => window.SAILING_GAME && window.TackGear);
   await page.locator('#quality').evaluate(s => { s.value = '1'; s.dispatchEvent(new Event('change', { bubbles: true })); });
-  if (touch) await page.evaluate(id => { const s = document.getElementById('introBoat'); s.value = id; s.onchange(); }, boat);
-  else await (await introOption(page, '#introBoat')).selectOption(boat);
+  if (touch) await page.evaluate(id => { document.querySelector('#boatPicker [data-boat="'+id+'"]').click(); }, boat);
+  else await chooseBoat(page, boat);
   await page.click('#startButton');
   await page.evaluate(({ twa, speed }) => {
     const { state, env } = SAILING_GAME, P = SailPhysics, theta = (90 - twa) * P.DEG;

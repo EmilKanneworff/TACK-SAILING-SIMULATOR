@@ -23,28 +23,27 @@ test('every simulation file a boat brings is loaded in the page before boats.js'
   }
 });
 
-test('every boat can be chosen in the menu and has her picture', () => {
+test('every boat can be chosen in the picker and has her picture', () => {
   for (const id of ids) {
-    assert.ok(html.includes(`<option value="${id}">`), `${id} is missing in the boat list (#introBoat)`);
     assert.ok(html.includes(`data-boat="${id}"`), `${id} is missing in the boat picker (#boatPicker)`);
     assert.ok(fs.existsSync(path.join(root, 'assets', `model-${id}.webp`)), `assets/model-${id}.webp is missing`);
   }
 });
 
-// The menu and the picker are put in order of hull length when the page loads.
-test('the boat lists are put in order of size, shortest first', () => {
+// The picker is put in order of hull length when the page loads.
+test('the boat list is put in order of size, shortest first', () => {
   const boats = html.indexOf('src="assets/simulation/boats.js"'), order = html.indexOf('src="assets/boat-order.js"');
   assert.ok(order > boats, 'assets/boat-order.js must load after boats.js');
   const { createSimulation } = require('../assets/simulation/node');
   const register = createSimulation().profiles, length = id => register.get(id).length;
-  // A page of two lists in the order they are written, which the script sorts.
+  // A page with the list in the order it is written, which the script sorts.
   const list = () => ({ out: [], querySelectorAll: () => ids.map(id => ({ value: id, dataset: { boat: id } })), appendChild(el) { this.out.push(el.value); } });
-  const menu = list(), picker = list();
+  const picker = list();
   const before = globalThis.SailingBoats; globalThis.SailingBoats = register;
   try {
-    require('../assets/boat-order.js').order({ getElementById: () => menu, querySelector: () => picker });
+    require('../assets/boat-order.js').order({ querySelector: () => picker });
   } finally { globalThis.SailingBoats = before; }
-  for (const out of [menu.out, picker.out]) {
+  for (const out of [picker.out]) {
     assert.equal(out.length, ids.length);
     for (let i = 1; i < out.length; i++) assert.ok(length(out[i - 1]) <= length(out[i]), `${out[i - 1]} comes before ${out[i]}`);
   }
