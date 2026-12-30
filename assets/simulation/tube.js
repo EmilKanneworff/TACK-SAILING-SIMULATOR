@@ -33,6 +33,7 @@ const ROPE={length:18,stiff:2100,damp:420};
 // pylon on her transom, in her own frame.
 const TOW={
  speedboat:{x:-2.98,y:.78,z:0},
+ wakeboard:{x:-3.30,y:.90,z:0},
  rib:{x:-4.25,y:1.00,z:0},
  jetski:{x:-1.80,y:.26,z:0},
  mahogni:{x:-4.20,y:.95,z:0}

@@ -7,7 +7,7 @@
 'use strict';
 // How many are heard at once, and how far off the last of them can be.
 const VOICES=2,REACH=160,CLOSE=14;
-const MOTOR=['rib','jetski','mahogni','gummi','minijet','speedboat','sportsfisker','racerkat'];
+const MOTOR=['rib','jetski','mahogni','gummi','minijet','speedboat','sportsfisker','racerkat','wakeboard'];
 const clamp=(x,a=0,b=1)=>Math.max(a,Math.min(b,x)),smooth=(a,b,x)=>{x=clamp((x-a)/(b-a));return x*x*(3-2*x);};
 function create(ctx,groups,noise,{env,eye,winch=0}){
  const slots=[];let turn=0;
