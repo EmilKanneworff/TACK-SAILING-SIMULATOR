@@ -216,4 +216,25 @@
     kit.place(new T.CylinderGeometry(r*.72,r*.72,r*.42,12),sheave,x,up,z,Math.PI/2);
   }
   global.TackCraftKit={join,cleat,hatch,block,soft,plank,dRing,valve,cap,frame,roundPlan,loft,extrude,pipe,bend,frames,Ride,upright,body,clamp,mix,smooth};
+  // A timber or spar swept along points, its section an ellipse that may change
+  // on the way: at(i) gives the half axes [across the line, along the other way].
+  // With up given the first axis lies in the plane square to it.
+  (function(kitOf){
+    kitOf.sweep=function(kit,points,at,color,{sides=8,up,caps=true}={}){
+      const T=kit.T,list=kitOf.frames(T,points,up),position=[],index=[],row=sides+1;
+      list.forEach((f,i)=>{const [a,b]=at(i);for(let j=0;j<=sides;j++){const t=j/sides*Math.PI*2,p=f.p.clone().addScaledVector(f.side,Math.cos(t)*a).addScaledVector(f.lift,Math.sin(t)*b);position.push(p.x,p.y,p.z);}});
+      for(let i=0;i<list.length-1;i++)for(let j=0;j<sides;j++){const a=i*row+j,b=a+row;index.push(a,a+1,b,a+1,b+1,b);}
+      if(caps)for(const [i,end] of [[0,false],[list.length-1,true]]){const c=position.length/3;position.push(...list[i].p.toArray());for(let j=0;j<sides;j++){const a=i*row+j;if(end)index.push(a,a+1,c);else index.push(a+1,a,c);}}
+      const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(position,3));g.setIndex(index);g.computeVertexNormals();kit.add(g,color);
+    };
+  })(global.TackCraftKit);
+  // An upright upholstered cushion or moulded stool: round in plan (p: how
+  // square) with a domed top. waist draws the middle in, dome is how much of the
+  // height turns over at the top, piping a colour for the welt round its edge.
+  // About 10 x sides triangles, less than a soft() box.
+  global.TackCraftKit.pad=(kit,x,y,z,sx,sy,sz,color,{p=4,sides=24,waist=1,dome=.35,piping}={})=>{
+    const ring=(h,k)=>({x,z,y:y+(h-.5)*sy,a:sx/2*k,b:sz/2*k,p}),low=waist<1?[ring(0,1),ring(.4,waist),ring(1-dome,.96)]:[ring(0,.9),ring(.2,1),ring(1-dome,1)];
+    loft(kit,[...low,ring(1-dome*.4,.94),ring(.99,.76),ring(1,.01)],color,{sides,cap:false});
+    if(piping)loft(kit,[ring(1-dome-.07,1),ring(1-dome,1.035),ring(1-dome+.07,.995)],piping,{sides,cap:false});
+  };
 })(globalThis);
