@@ -8,7 +8,7 @@ const MAX_WAVES=34,MAX_WINDOWS=12;
 // Displacement-length ratio, volume over (waterline/10)³, from a light racer to a
 // heavy workboat, and the share of the speed head the dead water behind such a
 // broad, deep transom gives back as it closes in: most of it.
-const STERNS=4;
+const STERNS=4,NEAR=4;
 const HEAVY_FROM=4,HEAVY_FULL=12,HEAVY_HEAD=.8;
 // The crest behind a transom that is running dry stands about as high as the
 // transom was deep.
@@ -145,13 +145,32 @@ vec2 sternShape(vec4 at,vec4 size,float keep,vec2 p){
   float u=far/peak,crest=.8*deep,narrow=half_*(1.-.3*smoothstep(0.,1.,u));
   float line=u<1.?mix(-deep,crest,u*u*(3.-2.*u)):crest*cos(3.14159265*(u-1.))*exp(-.7*(u-1.));
   float across=1.-smoothstep(narrow*.8,narrow*1.45+.1*far,y),k=2.6/sqrt(half_);
-  float lumps=.22*deep*exp(-4.*(u-1.1)*(u-1.1))*sin(d*k*1.3-sternTime*7.+2.*sin(y*k))*sin(y*k*1.7+d*k*.6+sternTime*4.3);
+  float lumps=deep*exp(-1.6*(u-1.1)*(u-1.1))*(.30*sin(d*k*1.3-sternTime*7.+2.*sin(y*k))*sin(y*k*1.7+d*k*.6+sternTime*4.3)+.16*sin(d*k*2.9+y*k*1.3-sternTime*11.)*sin(y*k*3.1-d*k+sternTime*8.));
   float w=size.w*smoothstep(-.25-.1*half_,0.,d)*(1.-smoothstep(2.*peak,3.2*peak,d))*(1.-smoothstep(half_*1.8,half_*3.4+.25*far,y));
   if(keep>0.)w*=smoothstep(.5*keep,2.*keep,d);
   return vec2((line+lumps)*across*w,w);
 }
+// Close round a hull the drawn water stays near its own level: the hulls'
+// water digs a trough at speed that shows keel and bottom, and stands a heap
+// at the stem higher than the hull throws one. At: her middle and way forward.
+// Plan: stern and stem from the middle, half width, how far the hold reaches.
+// Cap: how deep and how high, from her draught. Only the drawing.
+uniform int hullNearCount;uniform vec4 hullNearAt[${NEAR}],hullNearPlan[${NEAR}];uniform vec2 hullNearCap[${NEAR}];
+vec4 heldNear(vec4 wave,vec2 p){
+  for(int i=0;i<${NEAR};i++){
+    if(i>=hullNearCount)break;
+    vec4 at=hullNearAt[i],plan=hullNearPlan[i];vec2 rel=p-at.xy,cap=hullNearCap[i];
+    float along=dot(rel,at.zw),y=abs(rel.x*at.w-rel.y*at.z);
+    float w=(1.-smoothstep(plan.z,plan.z+plan.w,y))*smoothstep(plan.x-plan.w,plan.x,along)*(1.-smoothstep(plan.y,plan.y+plan.w,along));
+    if(w<=0.)continue;
+    float soft=.5*cap.x,a=wave.x+cap.x,ra=sqrt(a*a+soft*soft),low=-cap.x+.5*(a+ra);
+    float b=cap.y-low,rb=sqrt(b*b+soft*soft),height=mix(wave.x,cap.y-.5*(b+rb),w);
+    wave.yz*=mix(1.,.25*(1.+a/ra)*(1.+b/rb),w);wave.w+=height-wave.x;wave.x=height;
+  }
+  return wave;
+}
 vec4 contactWave(vec2 p){
-  vec4 wave=packetWave(p)+fieldWave(p);
+  vec4 wave=heldNear(packetWave(p)+fieldWave(p),p);
   for(int i=0;i<${STERNS};i++){
     if(i>=sternCount)break;
     vec2 here=sternShape(sternAt[i],sternSize[i],sternKeep[i],p);
@@ -172,9 +191,8 @@ const STERN_CALM=.75;
 function sternOf(water){
   const s=water?.main;if(!s||s.airborne)return null;
   const m=root.SailPhysics.configFor(s);
-  // Heavier hulls move more water than the game's small craft, up to 15 m3.
-  if(m.kind!=='motor'||m.sailboard||m.mass/m.waterDensity>15)return null;
-  const strength=smooth(.6,2.5,Math.hypot((s.vx||0)-(s.waterX||0),(s.vy||0)-(s.waterY||0)));
+  // Heavier hulls, from some 15 m3, do stand a broad heap.
+  const strength=smooth(.6,2.5,Math.hypot((s.vx||0)-(s.waterX||0),(s.vy||0)-(s.waterY||0)))*(1-smooth(12,18,m.mass/m.waterDensity));
   return strength?{x:s.x,y:s.y,cos:Math.cos(s.theta),sin:Math.sin(s.theta),length:m.length,beam:m.beam,strength}:null;
 }
 // How much of the field is taken away at a place, from 0 to STERN_CALM.
@@ -186,25 +204,56 @@ function sternShare(a,x,y){
   return STERN_CALM*a.strength*smooth(-2.4,-1.6,along)*(1-smooth(.1,.55,along))*(1-smooth(.8,1.8,across));
 }
 
-// The transoms the drawing hollows out behind: the sailor's own motor boat
-// first, then those of others.
+// The hulls the drawing holds the water close round: the sailor's own first.
+function hullsNear(water){
+  const list=[];
+  for(const s of water?.main?[water.main,...(water.peers||[])]:[]){
+    if(list.length===NEAR)break;
+    if(!s||s.airborne||s.capsized||list.length&&s===water.main)continue;
+    const m=root.SailPhysics.configFor(s),q=m.hullSections,aft=q[0][0],stem=q[q.length-1][0];
+    const offsets=m.hullOffsets||[0],half=Math.max(...offsets.map(Math.abs))+(m.hullBeam??m.beam)/2;
+    const draft=m.draft??m.hullDepth*.55,cos=Math.cos(s.theta),sin=Math.sin(s.theta);
+    // The scene's z runs south.
+    list.push({at:[s.x,-s.y,cos,-sin],plan:[aft,stem,half,Math.max(.6,half*.8)],cap:[.01+.05*draft,.05+.35*draft]});
+  }
+  return list;
+}
+// The shader's heldNear, for what reads the drawn height in the program.
+function heldNear(hulls,height,x,z){
+  for(const {at,plan,cap} of hulls){
+    const dx=x-at[0],dz=z-at[1],along=dx*at[2]+dz*at[3],y=Math.abs(dx*at[3]-dz*at[2]);
+    const w=(1-smooth(plan[2],plan[2]+plan[3],y))*smooth(plan[0]-plan[3],plan[0],along)*(1-smooth(plan[1],plan[1]+plan[3],along));
+    if(w<=0)continue;
+    const soft=.5*cap[0],a=height+cap[0],low=-cap[0]+.5*(a+Math.hypot(a,soft)),b=cap[1]-low;
+    height=mix(height,cap[1]-.5*(b+Math.hypot(b,soft)),w);
+  }
+  return height;
+}
+
+// The transoms the drawing hollows out behind: the sailor's own boat first,
+// then those of others. Every hull has one; how deep, how far and how much
+// comes from her own numbers and her way through the water.
 function transoms(water,drawn){
   const list=[];
   for(const s of water?.main?[water.main,...(water.peers||[])]:[]){
     if(list.length===STERNS)break;
     if(!s||s.airborne||s.capsized||list.length&&s===water.main)continue;
     const m=root.SailPhysics.configFor(s);
-    if(m.kind!=='motor'||m.sailboard)continue;
     const cos=Math.cos(s.theta),sin=Math.sin(s.theta),aft=m.hullSections[0][0];
-    const way=((s.vx||0)-(s.waterX||0))*cos+((s.vy||0)-(s.waterY||0))*sin,run=smooth(.8,2.2,way);
+    // Foilers clear of the water leave none.
+    const wet=m.kind==='foiler'?limit((s.foiling?.hullWetFraction??s.hydro?.hullWetFraction??1)*4.6):1;
+    const way=((s.vx||0)-(s.waterX||0))*cos+((s.vy||0)-(s.waterY||0))*sin,run=smooth(.8,2.2,way)*wet;
     if(!run)continue;
     // The water lets go at the bottom edge of the transom, so the hole goes no
     // deeper than that edge is under.
     let under=Infinity;for(const fx of drawn?.values()??[])if(fx.state===s)under=fx.sternDepth??under;
     const beam=m.hullBeam??m.beam,deep=Math.min(.25*way*way/(2*G),.25*beam,m.hullDepth*mix(.4,.6,smooth(4,10,m.length)),under);
     const peak=m.length*(.15+.75*smooth(.15,.8,way/Math.sqrt(G*m.length)));
-    // The scene's z runs south.
-    list.push({state:s,keep:m.length<10?1.1:0,at:[s.x+aft*cos,-(s.y+aft*sin),cos,-sin],size:[beam/2,deep,peak,run]});
+    // A small boat under engine keeps water round her propeller or jet.
+    const keep=m.kind==='motor'?1.1*(1-smooth(10,12,m.length)):0;
+    // The scene's z runs south. One hole behind each hull.
+    for(const off of m.hullOffsets||[0])if(list.length<STERNS)
+      list.push({state:s,keep,at:[s.x+aft*cos+off*sin,-(s.y+aft*sin-off*cos),cos,-sin],size:[beam/2,deep,peak,run]});
   }
   return list;
 }
@@ -216,7 +265,7 @@ function sternShape({at,size,keep},time,x,z){
   const u=far/peak,crest=.8*deep,narrow=half*(1-.3*smooth(0,1,u));
   const line=u<1?mix(-deep,crest,u*u*(3-2*u)):crest*Math.cos(Math.PI*(u-1))*Math.exp(-.7*(u-1));
   const across=1-smooth(narrow*.8,narrow*1.45+.1*far,y),k=2.6/Math.sqrt(half);
-  const lumps=.22*deep*Math.exp(-4*(u-1.1)*(u-1.1))*Math.sin(d*k*1.3-time*7+2*Math.sin(y*k))*Math.sin(y*k*1.7+d*k*.6+time*4.3);
+  const lumps=deep*Math.exp(-1.6*(u-1.1)*(u-1.1))*(.30*Math.sin(d*k*1.3-time*7+2*Math.sin(y*k))*Math.sin(y*k*1.7+d*k*.6+time*4.3)+.16*Math.sin(d*k*2.9+y*k*1.3-time*11)*Math.sin(y*k*3.1-d*k+time*8));
   let w=much*smooth(-.25-.1*half,0,d)*(1-smooth(2*peak,3.2*peak,d))*(1-smooth(half*1.8,half*3.4+.25*far,y));
   if(keep>0)w*=smooth(.5*keep,2*keep,d);
   return [(line+lumps)*across*w,w];
@@ -263,7 +312,8 @@ class HullWater {
     this.uniforms.hullField={value:field};this.uniforms.hullFieldBox={value:new T.Vector4()};
     this.uniforms.sternChurn={value:new T.Vector4()};this.uniforms.sternChurnSize={value:new T.Vector3()};
     this.fieldStep=-1;
-    this.sterns=[];
+    this.sterns=[];this.near=[];
+    Object.assign(this.uniforms,{hullNearCount:{value:0},hullNearAt:{value:vectors(NEAR)},hullNearPlan:{value:vectors(NEAR)},hullNearCap:{value:Array.from({length:NEAR},()=>new T.Vector2())}});
     Object.assign(this.uniforms,{sternCount:{value:0},sternTime:{value:0},sternAt:{value:vectors(STERNS)},sternSize:{value:vectors(STERNS)},sternKeep:{value:new Array(STERNS).fill(0)}});
     // The harbours' moored boats ride the same water.
     root.SailingHullWater.field={hullField:this.uniforms.hullField,hullFieldBox:this.uniforms.hullFieldBox};
@@ -286,6 +336,7 @@ class HullWater {
     for(const node of [actor.hullMesh,...surface,actor.sailMesh,actor.sailSkinMesh,actor.jibMesh,actor.wingMain,actor.wingFlap]){
       if(node?.isMesh&&!node.userData.unmirrored)node.layers.enable(reflectLayer);
     }
+    this.lid(actor);
     // Low on the water the whole ship is mirrored, not only the topsides.
     if(actor.isMotor)actor.hull.traverse(node=>{if(node.isMesh&&!node.material.transparent&&!node.userData.unmirrored)node.layers.enable(reflectLayer);});
     const materials=new Set(optical.filter(Boolean).map(node=>node.material)),sea=this.scene.waterUniforms;
@@ -368,11 +419,33 @@ class HullWater {
     actor.drawPartsTogether?.(optical);
   }
 
+  // The mirror looks up from under the water, where its clipping takes the
+  // bottom away, and would see what lies inside an open hull as a red or dark
+  // shape in the water. A lid that only the mirror has, and that draws nothing
+  // but hides, stands at her waterline inside each hull, under whatever lies in her.
+  lid(actor){
+    const T=this.T,m=actor.model,q=m.hullSections;
+    if(!actor.hull||!q)return;
+    actor.hull.getObjectByName('mirror-lid')?.removeFromParent();
+    const position=[],index=[],y=0;
+    for(const off of m.hullOffsets||[0]){
+      const first=position.length/3;
+      q.forEach(([x,w])=>position.push(x,y,off-.85*w,x,y,off+.85*w));
+      for(let i=0;i<q.length-1;i++){const a=first+2*i;index.push(a,a+1,a+2,a+1,a+3,a+2);}
+    }
+    const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(position,3));g.setIndex(index);
+    const lid=new T.Mesh(g,new T.MeshBasicMaterial({colorWrite:false,side:T.DoubleSide}));
+    lid.name='mirror-lid';lid.layers.set(reflectLayer);lid.renderOrder=-10;actor.hull.add(lid);
+  }
+
   // Hand the drawing the water that the hulls are sailing in.
   publishField(){
     const water=root.SailingWater?.current,box=this.uniforms.hullFieldBox.value,map=this.uniforms.hullField.value;
     this.sterns=this.layers.has('haekhul')?[]:transoms(water,this.actors);
     this.uniforms.sternCount.value=this.sterns.length;this.uniforms.sternTime.value=(water?.main?.time??0)%600;
+    this.near=this.layers.has('taetvand')?[]:hullsNear(water);
+    this.uniforms.hullNearCount.value=this.near.length;
+    this.near.forEach(({at,plan,cap},i)=>{this.uniforms.hullNearAt.value[i].set(...at);this.uniforms.hullNearPlan.value[i].set(...plan);this.uniforms.hullNearCap.value[i].set(...cap);});
     this.sterns.forEach(({at,size,keep},i)=>{this.uniforms.sternKeep.value[i]=keep;this.uniforms.sternAt.value[i].set(...at);this.uniforms.sternSize.value[i].set(...size);});
     const stern=this.layers.has('lokale-boelger')?null:sternOf(water),size3=this.uniforms.sternChurnSize.value;
     size3.set(stern?.length??0,stern?.beam??0,stern?.strength??0);
@@ -411,7 +484,7 @@ class HullWater {
     // The drawing fades the hulls' water out at the rim of its grid, and so does this.
     const water=root.SailingWater?.current;let hulls=water?.drawnAt(x,y)??0;
     if(hulls){const u=x/water.cell-water.i0,v=y/water.cell-water.j0;hulls*=smooth(0,8,Math.min(u,v,127-u,127-v))*(1-sternShare(sternOf(water),x,y));}
-    let height=hulls+this.packetHeight(x,y);
+    let height=heldNear(this.near,hulls+this.packetHeight(x,y),x,-y);
     for(const stern of this.sterns){const [t,w]=sternShape(stern,this.uniforms.sternTime.value,x,-y);height=height*(1-w)+t;}
     return height;
   }
@@ -646,7 +719,7 @@ class HullWater {
         const long=Math.min(2*Math.PI*p.speed*p.speed/G,length)*.62,k=2*Math.PI/long,at=place(p,0,-length*.5-long*.42,offset,0,0);
         // The ferry's stern wave stands in the hulls' water itself; a second one
         // tied to her stern would follow her track like a wall.
-        if(model.id!=='ferry')push({...at,dirX:p.forwardX,dirY:p.forwardY,amplitude:heap,len:long*.72,width:beam*.72,phase:0},k*p.forwardX,k*p.forwardY,.0001);
+        if(!(model.kind==='motor'&&length>10))push({...at,dirX:p.forwardX,dirY:p.forwardY,amplitude:heap,len:long*.72,width:beam*.72,phase:0},k*p.forwardX,k*p.forwardY,.0001);
         // A crest steeper than about one in seven of its length tumbles over.
         fx.sternHeap={...at,dirX:p.forwardX,dirY:p.forwardY,height:heap,long,width:beam*.72,white:smooth(.10,.16,2*heap/long)*smooth(.13,.30,f0)};
       }

@@ -89,7 +89,7 @@ function forces(s,c,a,wind,P,env,dt){
  const flow=rho*p.area*root.SailingPowerboat.boostOf(c)*jet*m.prime,gross=flow*jet,drawn=flow*p.intake*ahead;
  // Half way down the bucket sends as much water forward as aft.
  const way=m.bucket>=0?m.bucket:m.bucket*p.reverse*(1+.5*smooth(3,12,ahead)),t=m.trim;
- const n=root.SailingPowerboat.hub(p,p.nozzle,t),axis={x:Math.cos(angle)*Math.cos(t),y:-Math.sin(t),z:-Math.sin(angle)*Math.cos(t)*(way<0?-.6:1)},w=P.bodyOffset(s,axis),push=gross*way;
+ const n=root.SailingPowerboat.hub(p,p.nozzle,t),axis={x:Math.cos(angle)*Math.cos(t),y:-Math.sin(t),z:-Math.sin(angle)*Math.cos(t)*(way<0?.6:1)},w=P.bodyOffset(s,axis),push=gross*way;
  out.add(n,push*w.f,push*w.r,push*w.up);
  const ram=P.bodyOffset(s,{x:1,y:0,z:0}),taken=drawn*Math.max(.25,Math.abs(way));out.add(p.inlet,-taken*ram.f,-taken*ram.r,-taken*ram.up);
  e.thrust=push-taken;m.thrust=e.thrust;e.wash=m.prime*Math.max(0,jet-ahead)*way;m.wash=e.wash*.5;m.jet=jet*m.prime;m.shaft=(way<0?-1:1)*Math.max(0,(e.rpm-p.idle)/(p.limit-p.idle));

@@ -5757,18 +5757,20 @@ class SailingScene {
     const first=Math.max(0,this.spray.length-budget);
     let heightAt,near=0;
     const eye=this.camera.position,reach=this.model.length*.3;
-    // A motor boat runs on through the spray her bow threw: it stays beside and
+    // A boat runs on through the spray her bow threw: it stays beside and
     // behind her and never hangs as a cloud over her own deck (owner, 30 Dec).
-    // Nor does it show through the two nearest boats of one hull. Each hull
-    // is measured only for drops within half her length and a little more.
+    // Nor does it show through the two nearest boats. Each boat is measured
+    // only for drops within half her length and a little more.
     const B=global.SailingBoats,hulls=[];
-    const hull=(x,y,theta,model)=>hulls.push({x,y,model,ahead:Math.cos(theta),across:Math.sin(theta),reach:(model.length*.6+3)**2});
+    const hull=(x,y,theta,model,after=0)=>hulls.push({x,y,model,after,ahead:Math.cos(theta),across:Math.sin(theta),reach:(model.length*.6+3)**2});
     if(B?.halfBeamAt){
-      if(this.model.kind==='motor')hull(s.x,s.y,s.theta,this.model);
+      // Under sail her own deck still takes fresh water, and a boat lifted
+      // on her foils has it under her.
+      hull(s.x,s.y,s.theta,this.model,this.model.kind==='motor'?0:(s.heave>.3?Infinity:.2));
       const near=[];
       for(const a of sea.actors?.values()??[]){
         const m=a.actor?.model;
-        if(a.local||!m||m.hullOffsets||!(Math.abs(time-a.time)<.5))continue;
+        if(a.local||!m||!(Math.abs(time-a.time)<.5))continue;
         const far=Math.hypot(a.x-s.x,a.y-s.y);
         if(far<m.length+this.model.length+30)near.push([far,a,m]);
       }
@@ -5809,10 +5811,10 @@ class SailingScene {
       const left=Math.max(0,1-age/life),size=(p.size+age*p.grow)*bead;let clear=1;
       for(const q of hulls){
         const dx=x-q.x,dy=y-q.y;
-        if(dx*dx+dy*dy>q.reach)continue;
+        if(age<q.after||dx*dx+dy*dy>q.reach)continue;
         // How far out from her side the drop is, against how big it has grown.
-        const half=B.halfBeamAt(q.model,dx*q.ahead+dy*q.across);
-        if(half>0)clear=Math.min(clear,this.T.MathUtils.smoothstep(Math.abs(dy*q.ahead-dx*q.across)-half,0,.5*size+.25));
+        const half=B.halfBeamAt(q.model,dx*q.ahead+dy*q.across),side=dx*q.across-dy*q.ahead;
+        if(half>0)for(const off of q.model.hullOffsets||[0])clear=Math.min(clear,this.T.MathUtils.smoothstep(Math.abs(side-off)-half,0,.5*size+.25));
       }
       if(!(clear>.02)){this.sprayPool.push(p);continue;}
       op[visible]=p.alpha*left*Math.sqrt(left)*(1.04-.04*left)*(bead<1?.75:1)*clear;
