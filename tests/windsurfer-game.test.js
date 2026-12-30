@@ -43,6 +43,8 @@ test('the start page lets her take a sail and a foil, and the game remembers the
   await page.selectOption('#introSail', '5'); await page.selectOption('#introFoil', 'foil');
   await expect(row.locator('small')).toContainText('5 m² passer til cirka 11 m/s');
   await page.click('#startButton');
+  // The rig is there from the first step of the game, not from the click.
+  await page.waitForFunction(() => SAILING_GAME.state.motor, null, wait);
   await expect.poll(async () => { const r = await rig(page); return [r.sail, r.foil]; }, wait).toEqual([5, true]);
   await page.reload();
   await page.waitForFunction(() => window.SAILING_GAME, null, { timeout: 60000 });
