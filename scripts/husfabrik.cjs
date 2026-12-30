@@ -1,19 +1,22 @@
 'use strict';
 // Husfabrik, step 1: one area in, house data out. No hand work per house.
-//   node scripts/husfabrik.cjs <area|e0,n0,e1,n1> [--vaelg 20] [--spil <list.json>]
+//   node scripts/husfabrik.cjs <area|e0,n0,e1,n1> [more areas] [--liste] [--spil]
 // An area is a name in AREAS or a box in EPSG:25832. Writes
 // data/husfabrik/<area>.json with every GeoDanmark building in the box; each
 // field carries where it came from: "data", "aflæst fra foto" or "gættet".
-// --spil also writes assets/house-factory.js, which gives the listed houses of
-// the game their real outline, roof edge and ridge. Houses built or measured by
-// hand are never touched. Exceptions go in scripts/husfabrik-rettelser.json.
+// --liste notes which buildings the game shows, for scripts/husstil.py.
+// --spil writes assets/house-factory.js from all the areas named: the game's
+// houses get their real outline, roof edge, house type and colours. Houses built
+// or measured by hand are never touched. Exceptions go in
+// scripts/husfabrik-rettelser.json.
 // Indeholder data fra GeoDanmark og Skråfoto, Klimadatastyrelsen og GeoDanmark, CC BY 4.0.
 const fs=require('node:fs'),path=require('node:path'),os=require('node:os'),{DatabaseSync}=require('node:sqlite');
 const hent=require('./husfabrik-hent.cjs');
 const root=path.resolve(__dirname,'..'),REF=path.join(os.homedir(),'Documents/TACK-referencer/data-klodser/husfabrik');
-const AREAS={'faaborg-havn':{port:'faaborg-havn',reach:320}};
-const args=process.argv.slice(2),area=args[0],option=name=>{const i=args.indexOf(name);return i<0?null:args[i+1];};
-if(!area)throw Error('Usage: husfabrik.cjs <area|e0,n0,e1,n1> [--vaelg n] [--spil list.json]');
+// A harbour chart, or one of the island villages.
+const AREAS={'faaborg-havn':{port:'faaborg-havn',reach:500},'lyoe-by':{village:'lyo-by',reach:340},'avernakoe-by':{village:'avernako-by',reach:340},'bjoernoe-by':{village:'bjorno-by',reach:340}};
+const args=process.argv.slice(2),areas=args.filter(a=>!a.startsWith('--')),listing=args.includes('--liste'),toGame=args.includes('--spil');
+if(!areas.length)throw Error('Usage: husfabrik.cjs <area|e0,n0,e1,n1> [...] [--liste] [--spil]');
 const round=(n,d=1)=>+n.toFixed(d),started=Date.now();
 const DATA='data',PHOTO='aflæst fra foto',GUESS='gættet';
 const field=(v,kilde)=>({v,kilde});
@@ -31,15 +34,6 @@ function utm([lon,lat]){
  return [500000+.9996*N*(A+(1-T+C)*A**3/6+(5-18*T+T*T+72*C-58*p)*A**5/120),
   .9996*(M+N*Math.tan(phi)*(A*A/2+(5-T+9*C+4*C*C)*A**4/24+(61-58*T+T*T+600*C-330*p)*A**6/720))];
 }
-
-// ---- Which box ----
-const preset=AREAS[area];
-let bbox;
-if(preset){
- const port=world.SeaChart.ports.find(p=>p.id===preset.port),centre=[port.cx/quarter,port.cy/quarter];
- const [e,n]=utm(degrees(centre));bbox=[e-preset.reach,n-preset.reach,e+preset.reach,n+preset.reach].map(Math.round);
-}else{bbox=area.split(',').map(Number);if(bbox.length!==4||!bbox.every(Number.isFinite))throw Error('Unknown area: '+area);}
-const name=preset?area:bbox.join('_');
 
 // ---- Houses that are built or measured by hand ----
 function protectedHouses(){
@@ -74,6 +68,37 @@ function gameHouses(){
  }
  for(const town of world.IslandTowns){const v=VILLAGES[town.id];if(!v)continue;for(const h of town.houses)add(h,{town:town.id},p=>p,()=>[v[0][0]-v[1][0],v[0][1]-v[1][1]]);}
  return out;
+}
+function boxOf(area){
+ const preset=AREAS[area];
+ if(!preset){const bbox=area.split(',').map(Number);if(bbox.length!==4||!bbox.every(Number.isFinite))throw Error('Unknown area: '+area);return {preset,bbox,name:bbox.join('_')};}
+ const port=preset.port&&world.SeaChart.ports.find(p=>p.id===preset.port);
+ const [e,n]=utm(degrees(port?[port.cx/quarter,port.cy/quarter]:VILLAGES[preset.village][0]));
+ return {preset,name:area,bbox:[e-preset.reach,n-preset.reach,e+preset.reach,n+preset.reach].map(Math.round)};
+}
+// ---- House types: a handful of kinds, each fitted to the house's own size and colours ----
+// [wall, roof] are the game's palette numbers where the type itself decides the
+// material; null keeps what the game had.
+const TYPES={havneskur:[5,5],havnehus:[5,5],moerkt:[8,5],vaerftshal:[5,3],pladeskur:[7,3],nyt:[8,5],villa:[4,1],koebstad:[null,null],laenge:[null,null],stuehus:[null,null],bindingsvaerk:[13,null],straatag:[null,4]};
+const rgb=hex=>[1,3,5].map(k=>parseInt(hex.slice(k,k+2),16)),light=([r,g,b])=>.3*r+.59*g+.11*b;
+const tint=hex=>{const c=rgb(hex),[r,g,b]=c,y=light(c);return r>g*1.17&&r>b*1.22?'roed':y<95?'moerk':y>170?'lys':r>b*1.2&&g>b*1.1?'gul':'graa';};
+function typeOf({source,edge,area,long,short,wall,roof,form,was}){
+ const harbour=source.port&&source.list==='buildings',red=wall==='roed',greyRoof=roof&&roof!=='roed';
+ if(was[1]%10===4)return 'straatag';
+ if(was[0]===13)return 'bindingsvaerk';
+ if(/flad/i.test(form))return 'nyt';
+ if(edge>=4.3&&area>90)return red?'villa':'koebstad';
+ if(harbour){
+  if(area<35&&edge<3)return 'havneskur';
+  if(area>250&&greyRoof)return 'vaerftshal';
+  if(red)return 'havnehus';
+  if(wall==='moerk')return 'moerkt';
+  return greyRoof?'pladeskur':'laenge';
+ }
+ if(area<40&&edge<2.9)return red?'havneskur':'pladeskur';
+ if(long>2.3*short&&edge<3.6&&roof!=='graa')return 'laenge';
+ if(wall==='moerk'&&edge<3.6)return 'moerkt';
+ return source.port?'koebstad':'stuehus';
 }
 const inside=([x,y],ring)=>{let hit=false;for(let i=0,j=ring.length-1;i<ring.length;j=i++){const a=ring[i],b=ring[j];if(a[1]>y!==b[1]>y&&x<a[0]+(y-a[1])/(b[1]-a[1])*(b[0]-a[0]))hit=!hit;}return hit;};
 const inBox=([x,y],[u,v,w,d],angle)=>{const c=Math.cos(angle),s=Math.sin(angle),a=(x-u)*c+(y-v)*s,b=(y-v)*c-(x-u)*s;return Math.abs(a)<=w/2&&Math.abs(b)<=d/2;};
@@ -111,8 +136,14 @@ function reader(dir){
 const median=list=>{const s=[...list].sort((a,b)=>a-b);return s[s.length>>1];};
 const ringArea=r=>Math.abs(r.reduce((n,p,i)=>{const q=r[(i+1)%r.length];return n+p[0]*q[1]-q[0]*p[1];},0))/2;
 
-(async()=>{
- const raw=path.join(REF,'raa',name);
+const game=gameHouses(),guarded=protectedHouses();
+const rules=JSON.parse(fs.readFileSync(path.join(__dirname,'husfabrik-rettelser.json'),'utf8'));
+// Roofs on Avernakø measured on photographs before the factory.
+const surveyed=require('./avernako-village.json').roofs;
+const changes={},summary={};
+async function run(area){
+ const {preset,bbox,name}=boxOf(area);
+ const raw=path.join(REF,'raa',preset?.reach?name+'-'+preset.reach:name);
  if(!fs.existsSync(raw)||!fs.readdirSync(raw).some(f=>f.endsWith('.gpkg')))await hent(bbox,raw);
  const layer=reader(raw);
  // Ground: GeoDanmark's road, slope and coast lines carry their height.
@@ -128,8 +159,7 @@ const ringArea=r=>Math.abs(r.reduce((n,p,i)=>{const q=r[(i+1)%r.length];return n
   let sum=0,weight=0;for(const [d,z] of near.slice(0,6)){const w=1/Math.max(d,1)**2;sum+=w*z;weight+=w;}
   return sum/weight;
  };
- const houses=gameHouses(),guarded=protectedHouses();
- const rules=JSON.parse(fs.readFileSync(path.join(__dirname,'husfabrik-rettelser.json'),'utf8'));
+ const houses=game.filter(h=>!preset||(preset.port?h.source.port===preset.port:h.source.town===preset.village));
  const {wings}=require('./footprints.cjs')(p=>p);
  const buildings=layer('bygning',',bygningstype,metode3d').flatMap(b=>b.lines.map((line,i)=>({id:b.lines.length>1?b.id+'-'+i:b.id,line,type:b.bygningstype,method:b.metode3d}))).filter(b=>b.line.length>3&&ringArea(b.line)>9);
  // Each game house takes the footprint it shares most ground with, and each footprint one house.
@@ -140,9 +170,12 @@ const ringArea=r=>Math.abs(r.reduce((n,p,i)=>{const q=r[(i+1)%r.length];return n
  }
  const of=new Map(),taken=new Set();
  for(const p of pairs.sort((a,b)=>b.share-a.share))if(!of.has(p.b.id)&&!taken.has(p.h)){of.set(p.b.id,p);taken.add(p.h);}
- const stilFile=path.join(REF,`stil-${name}.json`);
- const stilRaw=fs.existsSync(stilFile)?JSON.parse(fs.readFileSync(stilFile,'utf8')):{};
- const stil=new Map(Object.entries(Array.isArray(stilRaw.huse)?Object.fromEntries(stilRaw.huse.map(h=>[h.id,h])):stilRaw.huse||stilRaw));
+ // Photograph readings: any stil*-<area>.json beside the raw data, later ones win.
+ const stil=new Map();
+ for(const file of [`stil-${name}.json`,`stil2-${name}.json`].map(f=>path.join(REF,f)).filter(f=>fs.existsSync(f))){
+  const read=JSON.parse(fs.readFileSync(file,'utf8'));
+  for(const [id,v] of Object.entries(Array.isArray(read.huse)?Object.fromEntries(read.huse.map(h=>[h.id,h])):read.huse||read))stil.set(id,v);
+ }
  const out=buildings.map(b=>{
   const ring=b.line.slice(0,-1),centre=[ring.reduce((n,p)=>n+p[0],0)/ring.length,ring.reduce((n,p)=>n+p[1],0)/ring.length];
   const z=ring.map(p=>p[2]).filter(v=>v!==undefined),floor=groundAt(centre);
@@ -175,7 +208,7 @@ const ringArea=r=>Math.abs(r.reduce((n,p,i)=>{const q=r[(i+1)%r.length];return n
    hoejdeKip:ridge===null?field(null,GUESS):field(round(ridge,2),DATA),
    tagform:ridge===null?field(null,GUESS):field('saddeltag',DATA),
    tagmateriale:field(null,GUESS),vaegmateriale:field(null,GUESS),etager:field(null,GUESS),byggeaar:field(null,GUESS),
-   anvendelse:field(b.type==='Bygning'?null:b.type,b.type==='Bygning'?GUESS:DATA),tagfarve:field(null,GUESS),vaegfarve:field(null,GUESS)};
+   anvendelse:field(b.type==='Bygning'?null:b.type,b.type==='Bygning'?GUESS:DATA),tagfarve:field(null,GUESS),vaegfarve:field(null,GUESS),hustype:field(null,GUESS),afsnit:field(null,GUESS)};
   // What the photograph and register work has found, keyed by the same id.
   const found=stil.get(b.id)||{};
   for(const key of Object.keys(house)){
@@ -191,64 +224,82 @@ const ringArea=r=>Math.abs(r.reduce((n,p,i)=>{const q=r[(i+1)%r.length];return n
    house.hoejdeKip=field(round(edge+Math.min(Math.min(main[2],main[3])/2*Math.tan(40*Math.PI/180),7),2),GUESS);
   for(const [key,v] of Object.entries(rules[b.id]||{}))if(house[key]?.kilde)house[key]=field(v.v??v,v.kilde||GUESS);
   if(rules[b.id]?.springOver)house.beskyttet=house.beskyttet||'rettelsesfilen';
+  if(sure){
+   const at=key=>{const f=house[key];return f.v&&(f.sikkerhed??1)>=(key==='tagfarve'?.5:.4)?f.v:null;};
+   const colour=key=>/^#[0-9a-f]{6}$/i.test(at(key))?tint(at(key)):null;
+   if(house.hustype.v===null&&edge!==null)house.hustype=field(typeOf({source:sure.h.source,edge,area:shape.area,long:Math.max(main[2],main[3]),short:Math.min(main[2],main[3]),
+    wall:colour('vaegfarve'),roof:colour('tagfarve'),form:(house.tagform.sikkerhed??1)>=.6&&house.tagform.v||'',was:[sure.h.house[1],sure.h.house[2]]}),GUESS);
+  }
   return {house,match:sure,centre,area:shape.area,shape};
  });
  fs.mkdirSync(path.join(root,'data/husfabrik'),{recursive:true});
  fs.writeFileSync(path.join(root,'data/husfabrik',name+'.json'),
   `{"kilde":"Indeholder data fra GeoDanmark og Skråfoto, Klimadatastyrelsen og GeoDanmark, CC BY 4.0","bbox":${JSON.stringify(bbox)},"crs":"EPSG:25832","huse":[\n${out.map(o=>JSON.stringify(o.house)).join(',\n')}\n]}\n`);
- fs.writeFileSync(path.join(root,'data/husfabrik/beskyttet.json'),JSON.stringify(Object.fromEntries(guarded))+'\n');
 
- // ---- The first houses to try: in the harbour, by the water, safely paired ----
- const count=+option('--vaelg')||0;
- if(count){
-  const shore=h=>-world.SailingWorld.sample(...h.game).distance;
-  const chosen=out.filter(o=>o.match&&o.match.share>=.6&&!o.house.beskyttet&&o.match.h.source.list==='buildings'&&o.match.h.source.port===preset?.port&&o.house.hoejdeTagkant.v!==null&&o.area>=35)
-   .sort((a,b)=>shore(a.match.h)-shore(b.match.h)).slice(0,count);
-  fs.mkdirSync(REF,{recursive:true});
-  fs.writeFileSync(path.join(REF,'20-huse.json'),JSON.stringify({omraade:name,crs:'EPSG:25832',huse:chosen.map(o=>{
-   const c=utm(degrees(o.centre)),[lon,lat]=degrees(o.centre);
-   return {id:o.house.id,osmId:o.house.spilId,midte:c.map(v=>round(v,2)),latlon:[round(lat,7),round(lon,7)],spil:o.match.h.game.map(v=>round(v)),jordhoejde:o.house.jordhoejde.v,hoejdeTagkant:o.house.hoejdeTagkant.v,hoejdeKip:o.house.hoejdeKip.v,omrids:o.house.omrids.v};
-  })},null,1)+'\n');
-  console.log('valgt',chosen.length);
+ if(listing)fs.writeFileSync(path.join(REF,`ids-${name}.json`),JSON.stringify(out.filter(o=>o.match&&!o.house.beskyttet&&!stil.has(o.house.id)).map(o=>o.house.id))+'\n');
+ const mine=out.filter(o=>o.match&&!o.house.beskyttet&&o.house.hoejdeTagkant.v!==null);
+ if(toGame)for(const o of mine)changes[o.match.h.id]=change(o,o.match.h);
+ summary[name]={bygninger:buildings.length,spil:houses.length,parret:out.filter(o=>o.match).length,beskyttet:out.filter(o=>o.match&&o.house.beskyttet).length,
+  rettet:mine.length,medFoto:mine.filter(o=>stil.has(o.house.id)).length,omrids:mine.filter(o=>changes[o.match.h.id]?.parts).length,
+  typer:mine.reduce((n,o)=>(n[o.house.hustype.v]=(n[o.house.hustype.v]||0)+1,n),{})};
+}
+// ---- Into the game ----
+// Rectangles of one house apart from another's, and clear of street and water.
+const corners=([x,y,w,d],a)=>{const c=Math.cos(a),s=Math.sin(a);return [[-1,-1],[1,-1],[1,1],[-1,1]].map(([i,j])=>[x+i*w/2*c-j*d/2*s,y+i*w/2*s+j*d/2*c]);};
+const overlap=(p,q)=>[p,q].every(poly=>poly.every((a,i)=>{const b=poly[(i+1)%4],nx=b[1]-a[1],ny=a[0]-b[0],span=pts=>{const v=pts.map(r=>r[0]*nx+r[1]*ny);return [Math.min(...v),Math.max(...v)];},u=span(p),v=span(q);return u[1]>v[0]+1e-6&&v[1]>u[0]+1e-6;}));
+function fits(h,boxes,angle){
+ const real=list=>list.map(b=>corners(b,angle));
+ const before=h.real.map(b=>corners(b,h.angle)),after=real(boxes);
+ const others=game.filter(o=>o!==h&&o.source.port===h.source.port&&o.source.town===h.source.town&&Math.hypot(o.real[0][0]-h.real[0][0],o.real[0][1]-h.real[0][1])<60);
+ // Mapped houses may stand wall to wall; only a new overlap of note counts.
+ if(others.some(o=>o.real.some(b=>{const q=corners(b,o.angle),small=corners([b[0],b[1],Math.max(.5,b[2]-1.2),Math.max(.5,b[3]-1.2)],o.angle);return after.some(p=>overlap(p,small))&&!before.some(p=>overlap(p,q));})))return false;
+ const off=([x,y])=>world.SailingWorld.sample(x-h.shift[0],y-h.shift[1]).distance,limit=h.source.list==='town'?-.5:.4;
+ const wet=list=>Math.max(...list.flat().map(off));
+ return wet(after)<Math.max(limit,wet(before)+.05);
+}
+function change(o,h){
+ const port=h.source.port&&world.SeaChart.ports.find(p=>p.id===h.source.port);
+ const boxes=o.shape.out,c={eaves:Math.round(o.house.hoejdeTagkant.v*10),angle:h.house[4]};
+ if(fits(h,boxes,o.shape.angle)){c.angle=round(o.shape.angle,3);c.parts=boxes.flatMap(([x,y,w,d])=>[round(x-h.shift[0]-(port?port.cx:0)),round(y-h.shift[1]-(port?port.cy:0)),round(w),round(d)]);}
+ const type=o.house.hustype.v,[typeWall,typeRoof]=TYPES[type];
+ c.type=type;
+ const good=(key,least)=>{const f=o.house[key];return f.v!==null&&f.kilde!==GUESS&&(f.sikkerhed??1)>=least?f.v:null;};
+ let wall=typeWall,roof=typeRoof;
+ const paint=good('vaegfarve',.4);
+ if(/^#[0-9a-f]{6}$/i.test(paint)){
+  c.wall=paint;
+  const t=tint(paint),timber=['havneskur','havnehus','moerkt','vaerftshal','nyt'].includes(type);
+  if(type!=='bindingsvaerk')wall=t==='roed'?timber?5:4:t==='moerk'?8:t==='gul'?0:t==='lys'?2:7;
  }
-
- // ---- Into the game ----
- const listFile=option('--spil');
- if(listFile){
-  const wanted=new Set(JSON.parse(fs.readFileSync(listFile,'utf8')).huse.map(h=>h.id)),changes={},skipped=[];
-  for(const o of out){
-   if(!wanted.has(o.house.id))continue;
-   if(!o.match||o.house.beskyttet||o.house.hoejdeTagkant.v===null){skipped.push(o.house.id);continue;}
-   const {h}=o.match;
-   // The measured outline, moved as the game's own house was moved.
-   const parts=o.shape.out.flatMap(([x,y,w,d])=>[round(x-h.shift[0]-(h.source.port?world.SeaChart.ports.find(p=>p.id===h.source.port).cx:0)),
-    round(y-h.shift[1]-(h.source.port?world.SeaChart.ports.find(p=>p.id===h.source.port).cy:0)),round(w),round(d)]);
-   const change={eaves:Math.round(o.house.hoejdeTagkant.v*10),angle:round(o.shape.angle,3),parts};
-   // Only what is measured, or read off a photograph with some certainty.
-   const good=(key,least)=>{const f=o.house[key];return f.kilde!==GUESS&&(f.sikkerhed??1)>=least?f.v:null;};
-   if(o.house.hoejdeKip.v!==null)change.ridge=round(o.house.hoejdeKip.v);
-   for(const [key,as,least] of [['vaegfarve','wall',.5],['tagfarve','roof',.6]])if(/^#[0-9a-f]{6}$/i.test(good(key,least)))change[as]=good(key,least);
-   const form=good('tagform',.6)||'';
-   if(/^halvvalm/i.test(form))change.shape=10;else if(/^valm/i.test(form))change.shape=20;else if(/^sad/i.test(form))change.shape=0;
-   changes[h.id]=change;
-  }
-  fs.writeFileSync(path.join(root,'assets/house-factory.js'),`/* Husfabrik: outline, roof edge and ridge for houses the game already shows.
+ const top=good('tagfarve',.6);
+ if(/^#[0-9a-f]{6}$/i.test(top)){
+  // Sunlit on the photograph: a little darker in the game. Red is tile.
+  // A weathered tile roof is only faintly red.
+  const [r,g,b]=rgb(top),t=r>g*1.12&&r>b*1.17?'roed':tint(top);c.roof='#'+rgb(top).map(v=>Math.round(v*(t==='roed'?.9:.78)).toString(16).padStart(2,'0')).join('');
+  if(type!=='straatag')roof=t==='roed'?0:t==='moerk'?5:3;
+ }else if(surveyed[h.id]!==undefined)roof=surveyed[h.id];
+ if(wall!==null&&wall!==undefined)c.w=wall;
+ if(roof!==null&&roof!==undefined)c.r=roof;
+ const form=good('tagform',.6)||'';
+ if(/^flad|^fladt/i.test(form))c.shape=2;else if(/^halvvalm/i.test(form))c.shape=10;else if(/^valm/i.test(form))c.shape=20;else if(/^sad/i.test(form))c.shape=0;
+ if(o.house.hoejdeKip.v!==null)c.ridge=round(o.house.hoejdeKip.v);
+ if(o.house.afsnit.v)c.sections=o.house.afsnit.v;
+ return c;
+}
+(async()=>{
+ for(const area of areas)await run(area);
+ fs.writeFileSync(path.join(root,'data/husfabrik/beskyttet.json'),JSON.stringify(Object.fromEntries(guarded))+'\n');
+ if(toGame)fs.writeFileSync(path.join(root,'assets/house-factory.js'),`/* Husfabrik: outline, roof edge, type and colours for houses the game shows.
  * Indeholder data fra GeoDanmark og Skråfoto, Klimadatastyrelsen og GeoDanmark, CC BY 4.0.
  * Generated by scripts/husfabrik.cjs. */
 (function(install){if(typeof module!=='undefined'&&module.exports)module.exports=install;else install(globalThis);})(function(g){
 const H=g.HouseFactory=${JSON.stringify(changes)};
 for(const list of [...(g.SeaChart?.ports||[]).flatMap(p=>[p.buildings||[],p.town||[]]),...(g.IslandTowns||[]).map(t=>t.houses)])for(const h of list){
  const c=H[h[0]];if(!c)continue;
- h[3]=c.eaves;h[4]=c.angle;h.splice(5,h.length-5,...c.parts);
+ h[1]=c.w??h[1];h[2]=c.r??h[2];h[3]=c.eaves;h[4]=c.angle;if(c.parts)h.splice(5,h.length-5,...c.parts);
  if(c.shape===2)h[2]=2;else if(c.shape!==undefined)h[2]=h[2]%10+c.shape;
 }
 });
 `);
-  console.log('i spillet',Object.keys(changes).length,'sprunget over',skipped.length);
- }
- const matched=out.filter(o=>o.match&&!o.house.beskyttet);
- console.log('område',name,'bbox',bbox.join(','),'bygninger',out.length,'parret sikkert',out.filter(o=>o.match).length,'(mindst .55 overlap)','heraf beskyttet',out.filter(o=>o.match&&o.house.beskyttet).length,
-  'med tagkant',out.filter(o=>o.house.hoejdeTagkant.v!==null).length,'med kip',out.filter(o=>o.house.hoejdeKip.v!==null).length,
-  'median forskel tagkant mod spil',round(median(matched.filter(o=>o.house.hoejdeTagkant.v!==null).map(o=>Math.abs(o.house.hoejdeTagkant.v-o.match.h.house[3]/10))),2),
-  'sekunder',round((Date.now()-started)/1000));
+ console.log(JSON.stringify(summary),Object.keys(changes).length,'i spillet, sekunder',round((Date.now()-started)/1000));
 })().catch(error=>{console.error(error.message);process.exitCode=1;});

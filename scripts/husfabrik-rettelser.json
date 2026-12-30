@@ -1,1 +1,8 @@
-{}
+{
+ "1036654469": {"tagform": {"v": "fladt", "kilde": "aflæst fra foto"}},
+ "1036654470": {"tagform": {"v": "fladt", "kilde": "aflæst fra foto"}},
+ "1221160736": {"tagform": {"v": "fladt", "kilde": "aflæst fra foto"}},
+ "1240864808": {"hustype": {"v": "havneskur", "kilde": "aflæst fra foto"}, "afsnit": {"v": 6, "kilde": "aflæst fra foto"}},
+ "1072404023": {"vaegfarve": {"v": "#dcd9d2", "kilde": "aflæst fra foto"}, "tagfarve": {"v": "#62646a", "kilde": "aflæst fra foto"}, "tagform": {"v": "fladt", "kilde": "gættet"}, "hustype": {"v": "koebstad", "kilde": "aflæst fra foto"}},
+ "1036654466": {"springOver": true}
+}
