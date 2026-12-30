@@ -361,8 +361,9 @@ test('a fender works only where it hangs, on piles and moored boats too', () => 
     const { fx, fy, fenders: pressed, dockId } = sim.terrain.contact(s, c, env);
     return { force: Math.hypot(fx, fy), pressed, dockId };
   };
-  // A free-standing pile in Faaborg, 12 cm thick to each side.
-  const pile = { x: -310.1, y: 313.8 }, turn = Math.PI / 4, between = (hung[1].x + hung[2].x) / 2;
+  // A free-standing pile in Faaborg, 12 cm thick to each side. It stands in
+  // the marina, which is drawn out to its true size.
+  const pile = { x: -586.98, y: 569.08 }, turn = Math.PI / 4, between = (hung[1].x + hung[2].x) / 2;
   const on = beside(pile, turn, hung[2].x, .22, 1);
   assert.equal(on.dockId, 'pile');
   assert.ok(on.force > 5e3 && on.pressed.press.filter(Boolean).length === 1 && on.pressed.side === 1, JSON.stringify(on));
