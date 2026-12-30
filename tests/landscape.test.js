@@ -57,7 +57,7 @@ test('the woods near the boat are built a piece at a time and then rest',async({
 test('the view climbs over a quay behind the ferry and comes down again at sea',async({page})=>{
  const errors=[];page.on('pageerror',error=>errors.push(error.message));
  await page.goto(game);await page.waitForFunction(()=>window.SAILING_GAME?.scene.landscape);
- await page.evaluate(()=>{const k=document.getElementById('introBoat');k.value='ferry';k.onchange();});
+ await page.evaluate(()=>{document.querySelector('#boatPicker [data-boat="ferry"]').click();});
  await page.click('#startButton');
  await page.waitForFunction(()=>SAILING_GAME.scene.boatId==='ferry'&&SAILING_GAME.scene.navigationFraming);
  const r=await page.evaluate(()=>{
@@ -77,7 +77,7 @@ test('the view climbs over a quay behind the ferry and comes down again at sea',
 
 test('the view draws back while the ferry is under power, so the water behind her is in sight',async({page})=>{
  await page.goto(game);await page.waitForFunction(()=>window.SAILING_GAME?.scene.landscape);
- await page.evaluate(()=>{const k=document.getElementById('introBoat');k.value='ferry';k.onchange();});
+ await page.evaluate(()=>{document.querySelector('#boatPicker [data-boat="ferry"]').click();});
  await page.click('#startButton');
  await page.waitForFunction(()=>SAILING_GAME.scene.boatId==='ferry'&&SAILING_GAME.scene.navigationFraming);
  const r=await page.evaluate(()=>{

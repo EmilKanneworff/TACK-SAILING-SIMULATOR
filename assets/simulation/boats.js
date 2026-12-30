@@ -373,7 +373,7 @@
   // M/F Lillebjørn, built in Faaborg in 1994 for the route to Bjørnø. Length,
   // beam and draught are published. The rest is estimated; see ferry.js.
   ferry:make('ferry','M/F Lillebjørn','Bjørnøfærgen fra 1994 med motor, bovpropel og agterrampe.',{
-   shortName:'Lillebjørn',kind:'motor',length:12.5,referenceWaterline:11.5,beam:4.23,hullDepth:2.0,deckY:1.15,rocker:.26,chinePower:4.2,
+   shortName:'Lillebjørn',kind:'motor',ignition:'ferry',length:12.5,referenceWaterline:11.5,beam:4.23,hullDepth:2.0,deckY:1.15,rocker:.26,chinePower:4.2,
    // The body in the water. The stem rakes forward .85 m from here to the fender.
    shape:[[-.5,.92],[-.42,.96],[-.25,1],[.04,1],[.16,.95],[.25,.83],[.33,.60],[.39,.33],[.42,.14],[.434,.02]],stemHead:{x:6.4,y:2.0},
    // The rubbing strake is the widest line, and what meets a quay.
@@ -385,7 +385,7 @@
    daggerArea:4.6,daggerDepth:3.18,daggerCPY:-1.5,daggerChord:5.6,daggerX:-1.1,keelDownwash:.45,rudderArea:1.25,rudderDepth:2.95,rudderChord:.85,rudderX:-5.75,
    foilLiftSlope:2.6,foilInducedCD:.20,foilProfileCD:.012,
    helmGain:.35,yawInertia:450000,rollInertia:62000,pitchInertia:330000,boomInertia:20,boomDamping:60,
-   hullLinearDrag:60,hullQuadraticDrag:135,hullWaveDrag:17,hullWaveHeelDrag:0,hullLateralLinear:900,hullCrossflowCD:.9,
+   hullLinearDrag:60,hullQuadraticDrag:135,hullWaveDrag:17,hullWaveRelease:.5,hullWaveHeelDrag:0,hullLateralLinear:900,hullCrossflowCD:.9,
    yawLinearDamping:30000,yawQuadraticDamping:330000,rollDamping:380000,pitchDamping:700000,
    boomMin:0,boomMax:1*D,sheetRate:.3,rudderMax:35*D,rudderRate:18*D,rudderCenterRate:22*D,
    cockpitMinX:-6.0,cockpitMaxX:-1.55,cockpitHalfWidth:1.72,cockpitFloorY:.42,cockpitRadius:.15,crewX:.55,crewFloatVolume:.08,
@@ -400,7 +400,7 @@
   // thrusters are published. Displacement (450 t), engine size, thruster force
   // and the shape of the hull are estimates; see ferry-azimuth.js.
   faaborg3:make('faaborg3','Faaborg III','Lyøfærgen med bildæk, stor stævnport og to drejelige skruer.',{
-   shortName:'Faaborg III',kind:'motor',carFerry:true,azimuth:true,length:39.9,referenceWaterline:37,beam:11.5,hullDepth:3.31,deckY:1.5,rocker:.45,chinePower:5,
+   shortName:'Faaborg III',kind:'motor',ignition:'ferry',keyRocks:true,carFerry:true,azimuth:true,length:39.9,referenceWaterline:37,beam:11.5,hullDepth:3.31,deckY:1.5,rocker:.45,chinePower:5,
    // The bulb under her bow lengthens the waterline she makes waves with and
     // damps her pitching (the lower hullWaveDrag and higher pitchDamping
     // below), but drags when she creeps, and more so astern.
@@ -417,7 +417,7 @@
    daggerArea:6,daggerDepth:2.5,daggerCPY:-1.9,daggerChord:7,daggerX:-6,keelDownwash:0,rudderArea:.01,rudderDepth:2,rudderChord:.1,rudderX:-17,
    foilLiftSlope:2.6,foilInducedCD:.20,foilProfileCD:.012,
    helmGain:.3,yawInertia:52000000,rollInertia:7500000,pitchInertia:50000000,boomInertia:20,boomDamping:60,
-   hullLinearDrag:900,hullQuadraticDrag:380,hullWaveDrag:33,hullWaveHeelDrag:0,hullLateralLinear:16000,hullCrossflowCD:.6,
+   hullLinearDrag:900,hullQuadraticDrag:380,hullWaveDrag:33,hullWaveRelease:.35,hullWaveHeelDrag:0,hullLateralLinear:16000,hullCrossflowCD:.6,
    // A 450 t ship: the water along her sides holds her in a turn and damps
    // her roll, so she turns sluggishly and does not answer small waves.
    yawLinearDamping:900000,yawQuadraticDamping:6000000,rollDamping:20000000,pitchDamping:72000000,
@@ -437,9 +437,6 @@
    // She lies bow to the quay at the ramp Lillebjørn uses, only further out.
    // Avernakø and Lyø come into the route when the chart gets a berth there.
    berthPorts:['faaborg-havn','avernako-havn','lyo-havn'],berthReach:21.2,berthAside:1.2,berthBow:true,bridgeWings:true,
-   // The follow view stands further back, so all of a 40 m ship and the water
-   // she churns up are in the picture.
-   cameraBack:1.3,cameraUp:1.15,
    // The tops of her two funnels, at the aft corners of the car deck.
    exhausts:[{x:-15.3,y:11.4,z:-4.2},{x:-15.3,y:11.4,z:4.2}],
    berthHold:{k:180000,d:320000,limit:500000,yawK:26000000,yawD:36000000,yawLimit:18000000},

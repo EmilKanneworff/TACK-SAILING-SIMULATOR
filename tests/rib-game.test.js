@@ -17,7 +17,7 @@ async function aboard(page, boat = 'rib') {
   page.on('pageerror', e => errors.push(e.message));
   await page.goto('http://127.0.0.1:' + PORT);
   await page.waitForFunction(() => window.SAILING_GAME);
-  await page.evaluate(boat => { const pick = document.getElementById('introBoat'); pick.value = boat; pick.onchange(); }, boat);
+  await page.evaluate(boat => { document.querySelector('#boatPicker [data-boat="'+boat+'"]').click(); }, boat);
   await page.click('#startButton');
   // Open water, clear of the harbour.
   await page.evaluate(() => { const s = SAILING_GAME.state; s.x = 0; s.y = -13000; });
@@ -332,7 +332,7 @@ test('another player sees her sail, with her helmsman, her lights and a wake at 
       await page.addInitScript(url => { window.FRI_VIND_REALTIME_URL = url; }, 'ws://127.0.0.1:' + live);
       await page.goto('http://127.0.0.1:' + PORT);
       await page.waitForFunction(() => window.SAILING_GAME);
-      await page.evaluate(id => { const pick = document.getElementById('introBoat'); pick.value = id; pick.onchange(); }, boat);
+      await page.evaluate(id => { document.querySelector('#boatPicker [data-boat="'+id+'"]').click(); }, boat);
       await page.click('#introLobby');
       await page.fill('#lobbyName', boat);
       if (code) { await page.click('#lobbyTabJoin');await page.fill('#lobbyCodeInput', code); await page.click('#lobbyJoin'); } else await page.click('#lobbyCreate');

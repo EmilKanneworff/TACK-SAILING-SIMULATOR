@@ -3,7 +3,7 @@
 const { spawn } = require('node:child_process');
 const { once } = require('node:events');
 const { test, expect } = require('@playwright/test');
-const { introOption, chooseReef } = require('../scripts/browser-setup.cjs');
+const { chooseReef, chooseBoat } = require('../scripts/browser-setup.cjs');
 
 test.use({launchOptions:{executablePath:process.env.CHROME_PATH||'/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',args:['--enable-unsafe-swiftshader']}});
 
@@ -26,8 +26,8 @@ test('the host and guest use the same developing and settled sea', async ({ brow
         localStorage.setItem('fri-vind.settings.v3',JSON.stringify({personal:{difficulty:'hard',quality:'low'}}));
       });
       await page.goto(process.env.TACK_URL || 'http://localhost:34127/');
-      if (code) await (await introOption(page, '#introBoat')).selectOption('yacht');
-      await (await introOption(page, '#introLobby')).click();
+      if (code) await chooseBoat(page, 'yacht');
+      await page.locator('#introLobby').click();
       await page.fill('#lobbyName', name);
       if (code) {
         await page.click('#lobbyTabJoin');await page.fill('#lobbyCodeInput', code);
