@@ -71,6 +71,8 @@ const CARDS={
   course:{expectedUpwindVMG:1.9,gateWidth:28, roundingRadius:8, reach:1.1}
  },
  '12metre':{
+  // Modellen flydende i ro; klassemålet er 2,67 m med kølen (tolvmeter.js).
+  draft:1.56,
   // No engine: a classic racer is towed in. A big anchor, hauled by the crew.
   gear:['anchor','release','heaveTo','vang','traveller','berth','fenders'],
   anchor:{mass:70,chain:30,rope:80,chainMass:3.2,EA:2e5,pull:5000,maxDepth:32,windlass:'hands'},
@@ -83,7 +85,6 @@ const CARDS={
   near:32,
   hull:{hard:.3,lap:.70,flow:[.4,3.6,.44],fast:[2.6,5.5,.40],rate:.82,long:6,slap:'glass',splash:.85},
   rig:{rig:1.05,halyard:.8,pitch:.80,flap:1.05,strain:1,pawl:2200},
-  wake:{wake:.66,wave:.17,spacing:.72,life:34,response:.30},
   upright:28
  },
  yacht:{
@@ -195,6 +196,8 @@ const CARDS={
   skin:{name:'laminate',mu:.9,e:1.2}
  },
  sportsfisker:{
+  // Modellen flydende i ro; oplyst dybgang 1,50 m (sportsfisker.js).
+  draft:1.54,
   gear:['anchor','berth','fenders'],
   // A big anchor on the bow pulpit with an electric windlass.
   anchor:{mass:60,chain:80,rope:40,chainMass:3.5,EA:2.5e5,pull:8000,maxDepth:35,windlass:'big'},
@@ -203,8 +206,7 @@ const CARDS={
   mark:400,
   skin:{name:'laminate',mu:.9,e:1},
   near:24,
-  hull:{lap:.60,flow:[.4,4,.34],fast:[5,20,.34],rate:.80,long:3.4,slap:'shell',splash:1},
-  wake:{wake:.82,wave:.17,spacing:.62,life:34,response:.28,beside:.4}
+  hull:{lap:.60,flow:[.4,4,.34],fast:[5,20,.34],rate:.80,long:3.4,slap:'shell',splash:1}
  },
  windsurfer:{
   // Modellen flydende i ro, uden finne.
@@ -294,11 +296,24 @@ function water(m){
   response:.0278*mass**.222*T**-.143*(f.motor?1.167:1)*(f.planing?.915:1)
  };
 }
-// The size of the cells of the water round her (boat-water.js), from the tonnes
-// she has for each metre of waterline: 0 for the usual cells, 1 for a heavy
-// hull, 2 for a ship.
-const sizeClass=m=>{const load=m.mass/waterline(m);return load>6000?2:load>1500?1:0;};
+// What a boat that is loaded to throw a big wave does to it, from numbers she
+// may carry (read from her state first, so that they can change under way):
+// wakeBallast, the water in her tanks now (kg, part of her mass already);
+// sternTrim, how far the wedge or tabs hold her stern down (0 to 1);
+// surfSide, the side the surf gate throws the wave (-1 port, 1 starboard, 0 none).
+// rise times the stern wave's height, steep divides its length, side moves it
+// that way. Null for a boat with none of them.
+function surf(m,s){
+ const ballast=s?.wakeBallast??m.wakeBallast??0,trim=clamp(s?.sternTrim??m.sternTrim??0,0,1),side=Math.sign(s?.surfSide??m.surfSide??0);
+ if(!(ballast>0||trim||side))return null;
+ const share=clamp(ballast/m.mass,0,.6);
+ return {rise:1+1.5*share+.5*trim,steep:1+.5*share+.25*trim,side};
+}
+// The size of the cells of the water round her (boat-water.js): a ship's long
+// waves need larger ones, the larger the more tonnes she has for each metre of
+// waterline. 0 for the usual cells, 1 for a small ship, 2 for a big one.
+const sizeClass=m=>!form(m).shipHull?0:m.mass/waterline(m)>6000?2:1;
 // One thing of every card that has it, by boat id: the tables the files held.
 const table=key=>Object.fromEntries(Object.entries(CARDS).filter(([,c])=>key in c).map(([id,c])=>[id,c[key]]));
-root.SailingBoatCards={CARDS,table,water,form,draftOf,sizeClass};
+root.SailingBoatCards={CARDS,table,water,form,draftOf,surf,sizeClass};
 });

@@ -45,3 +45,13 @@ test('the cells of the water follow her size', () => {
   assert.equal(sizes.ferry, 1);
   assert.deepEqual(Object.keys(sizes).filter(id => sizes[id]).sort(), ['faaborg3', 'ferry']);
 });
+
+test('ballast, stern trim and a surf gate shape the stern wave only of a boat that has them', () => {
+  const { surf } = scope.SailingBoatCards;
+  for (const boat of boats) assert.equal(surf(boat, {}), null, boat.id);
+  const boat = { mass: 3000 }, empty = surf(boat, { sternTrim: .5 }), full = surf(boat, { wakeBallast: 1000, sternTrim: .5, surfSide: -1 });
+  assert.ok(full.rise > empty.rise && empty.rise > 1);
+  assert.ok(full.steep > empty.steep && empty.steep > 1);
+  assert.equal(full.side, -1);
+  assert.equal(surf({ ...boat, surfSide: 1 }, { surfSide: 0 }), null);
+});

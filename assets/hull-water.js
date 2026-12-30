@@ -688,12 +688,14 @@ class HullWater {
       // down flat, as she gets up on the plane.
       const transomDepth=fx.sternDepth??0,fT=p.speed/Math.sqrt(G*Math.max(.02,transomDepth));
       const rooster=actor.isMotor?ROOSTER*transomDepth*smooth(1.2,2.6,fT)*(1-smooth(4,6.5,fT)):0;
-      const heap=Math.max(Math.max(p.height*.95*smooth(.20,.36,f0)*(1-smooth(.55,.85,f0)),closing)*lifted,rooster)
+      const loaded=root.SailingBoatCards.surf(model,fx.state);
+      const heap=(loaded?.rise??1)*Math.max(Math.max(p.height*.95*smooth(.20,.36,f0)*(1-smooth(.55,.85,f0)),closing)*lifted,rooster)
         // It stands only as long as the hull drives it, and falls with the speed.
         *limit(Math.hypot(fx.state.vx-p.driftX,fx.state.vy-p.driftY)/Math.max(.3,p.speed));
       fx.sternHeap=null;
       if(heap>.006){
-        const long=Math.min(2*Math.PI*p.speed*p.speed/G,length)*.62,k=2*Math.PI/long,at=place(p,0,-length*.5-long*.42,offset,0,0);
+        const long=Math.min(2*Math.PI*p.speed*p.speed/G,length)*.62/(loaded?.steep??1),k=2*Math.PI/long,
+          at=place(p,0,-length*.5-long*.42,offset+(loaded?.side??0)*beam*.35,0,0);
         // The ferry's stern wave stands in the hulls' water itself; a second one
         // tied to her stern would follow her track like a wall.
         if(!(model.kind==='motor'&&length>10))push({...at,dirX:p.forwardX,dirY:p.forwardY,amplitude:heap,len:long*.72,width:beam*.72,phase:0},k*p.forwardX,k*p.forwardY,.0001);
