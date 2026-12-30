@@ -340,14 +340,14 @@ function build(scene){
         for(let k=0;k<2;k++){
           if(hash(x,y,40+k*5)>.55)continue;
           const [px,py]=spread(41+k*5,far,6),h=surface(px,py);
-          if(h>.3&&!harbourAt(px,py,1.2))extra.push({x:px,y:py,h:h-.45,size:hash(x,y,42+k*5)<.14?4.5+2.5*hash(x,y,43):1.6+2*hash(x,y,43+k*5)});
+          if(h>.3&&!harbourAt(px,py,1.2))extra.push({shore:true,x:px,y:py,h:h-.45,size:hash(x,y,42+k*5)<.14?4.5+2.5*hash(x,y,43):1.6+2*hash(x,y,43+k*5)});
         }
       }
     });
   }
   for(const t of trees){
     const h=surface(t.x,t.y);
-    if(h>.3&&!harbourAt(t.x,t.y,1.2))extra.push({x:t.x,y:t.y,h:h-.1,size:4+3.5*hash(t.x,t.y)});
+    if(h>.3&&!harbourAt(t.x,t.y,1.2))extra.push({shore:true,x:t.x,y:t.y,h:h-.1,size:4+3.5*hash(t.x,t.y)});
   }
   // Moles and groynes of rough stone.
   for(const [a,b] of moles()){
@@ -358,6 +358,25 @@ function build(scene){
     }
   }
   houses(data,surface,sector,vertex);
+  // All of this is left out on the low graphics levels. There the moles, which a
+  // boat feels, are plain ridges of six triangles to a stretch.
+  const full=new T.Group(),simple=new T.Group();
+  scene.coastShore={full,simple};scene.coastDecorations.add(full,simple);
+  const ridges=new Map();
+  for(const [a,b] of moles()){
+    const k=key(a.x,a.y,SECTOR),at=ridges.get(k)||[];ridges.set(k,at);
+    const length=Math.hypot(b.x-a.x,b.y-a.y)||1,dx=(b.x-a.x)/length,dy=(b.y-a.y)/length;
+    // Left foot, crest and right foot at both ends.
+    const [al,ac,ar,bl,bc,br]=[[a,-.4],[b,.4]].flatMap(([p,over])=>[[1.4,-.2],[0,.8],[-1.4,-.2]].map(([side,h])=>[p.x+dx*over-dy*side,h,-(p.y+dy*over+dx*side)]));
+    for(const v of [al,bl,bc,al,bc,ac,ac,bc,br,ac,br,ar,al,ac,ar,bl,br,bc])at.push(...v);
+  }
+  const grey=new T.MeshLambertMaterial({color:'#55524b',flatShading:true,side:T.DoubleSide});
+  for(const at of ridges.values()){
+    const geometry=new T.BufferGeometry();
+    geometry.setAttribute('position',new T.Float32BufferAttribute(at,3));geometry.computeVertexNormals();
+    const mesh=new T.Mesh(geometry,grey);mesh.name='Moler, enkle';simple.add(mesh);scene.coastDetail(mesh,2);
+  }
+  level(scene);
   // Drawn just in front of the ground it lies on.
   const material=new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-4});
   material.onBeforeCompile=shader=>{
@@ -375,9 +394,14 @@ function build(scene){
     for(const v of blades)geometry.attributes.normal.setXYZ(v,0,1,0);
     const mesh=new T.Mesh(geometry,material);
     mesh.name=part==='near'?'Kystens småsten':'Kystbælte';mesh.receiveShadow=true;
-    scene.coastDecorations.add(mesh);scene.coastDetail(mesh,part==='near'?0:2);
+    full.add(mesh);scene.coastDetail(mesh,part==='near'?0:2);
   }
   return extra;
+}
+// Follows the graphics level: the whole shore, or only the plain moles.
+function level(scene){
+  const shore=scene.coastShore;if(!shore)return;
+  shore.simple.visible=scene.quality==='low';shore.full.visible=!shore.simple.visible;
 }
 // Foam that washes round the stones and small waves that run up the sand: one
 // thin sheet on the water for each square of shore, shown only close by and
@@ -479,5 +503,5 @@ function houses(data,surface,sector,vertex){
     quad([[E,O,drop],[-E,O,drop],[-E,0,ridge+.08],[E,0,ridge+.08]],roof,.95);
   }
 }
-g.SailingCoast={plan,typeAt,grown,moles,foam,build};
+g.SailingCoast={plan,typeAt,grown,moles,level,foam,build};
 });
