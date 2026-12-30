@@ -100,11 +100,15 @@ Vælg **Baneeditor** i **Banevalg**, og indstil referencevinden. Vælg **Læg ud
 
 Spillets udgave af øhavet bruger en fjerdedel af de geografiske afstande på åbent vand, mens Faaborg, Dyreborg og Bjørnø havn og bugten nordvest for Faaborg Havn er 1:1. Fra Faaborgs færgeleje er der i lige linje cirka 805 m til Bjørnø Bro, 1.754 m til Lyø Havn og 1.567 m til Avernakø Havn. Søkortets målestok viser afstandene i spillet og bruger de samme koordinater som bådene, kysterne og havnene. Standardbanerne måles direkte i spillets meter. Gemte baner og startsteder fra de tidligere kort omregnes, når de åbnes. En bane tæt på en havn flyttes samlet, så form og vindretning bevares.
 
-Kystlinjer, veje, stednavne, skove, marker og hegn er udtrukket og forenklet fra OpenStreetMap. Terrænhøjden er interpoleret fra Copernicus GLO-30. Det samme terræn bruges af landkontakt, kystlæ og 3D-scenen, mens bølgefeltet også bruger vandstrækningen op mod vinden. Havbunden er en beregnet spilmodel, og havnenes bygningsdetaljer er stiliserede. [Datakilder og licenser](ASSETS.md)
+Kystlinjer, veje, stednavne og marker er udtrukket og forenklet fra OpenStreetMap. Skove, krat, hegn og træer på det første kort er fra GeoDanmark, med OpenStreetMap i hullerne. Terrænhøjden er interpoleret fra Copernicus GLO-30. Det samme terræn bruges af landkontakt, kystlæ og 3D-scenen, mens bølgefeltet også bruger vandstrækningen op mod vinden. Havbunden er en beregnet spilmodel, og havnenes bygningsdetaljer er stiliserede. [Datakilder og licenser](ASSETS.md)
 
 Kysten ved Faaborg Fjord mod Dyreborg er fra GeoDanmark (© Klimadatastyrelsen og kommunerne, CC BY 4.0). Kajkanter, kanalen og resten af øhavet er stadig fra OpenStreetMap, fordi GeoDanmark ikke har en samlet kajlinje i havnene. Dybden i bugten er fra Geodatastyrelsen: indeholder data fra Geodatastyrelsen, Danmarks Dybdemodel, 50 m opløsning, hentet 29. december 2026. Model og data er ikke egnet til navigation. [Vilkår](https://dataforsyningen.dk/data/danmarks-dybdemodel).
 
 Søkortet tegnes i ét målforhold (`ArchipelagoData.chartPoint`), selv om verdenen ikke er bygget i ét. Søerne på søkortet er fra GeoDanmark (© Klimadatastyrelsen og kommunerne, CC BY 4.0); de bages med `node scripts/bake-chart-water.cjs <mappe med GeoPackage-filer>` efter `extract-outer-map.cjs`.
+
+### Et andet kort: Nivå Bugt til Helsingør (udkast)
+
+Vælges under **Kort** på startskærmen eller i Menu, eller med `?kort=oeresund`. Kortet er i fuld størrelse (1:1) fra lidt syd for Rungsted til lidt nord for Kronborg, med Ven og den svenske kyst. `assets/regions.js` har listen over kort og henter kun kortets data, når det er valgt; `assets/oeresund-data.js` bygges af `scripts/build-oeresund.cjs`. [Datakilder](ASSETS.md). Ikke til navigation.
 
 ### Havne i 1:1
 
