@@ -1,5 +1,5 @@
 'use strict';
-const {introOption}=require('../scripts/browser-setup.cjs');
+const { chooseBoat }=require('../scripts/browser-setup.cjs');
 const {test,expect}=require('@playwright/test');const {pathToFileURL}=require('node:url');const path=require('node:path');
 const game=process.env.TACK_URL||pathToFileURL(path.resolve('index.html')).href;
 test.use({launchOptions:{executablePath:process.env.CHROME_PATH||'/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',args:['--enable-unsafe-swiftshader']}});
@@ -11,7 +11,7 @@ for(const boat of require('./boats.cjs').ids)test(`${boat} sails on from the men
   await page.goto(game);await page.waitForFunction(()=>window.SAILING_GAME);
   await page.evaluate(d=>{const s=JSON.parse(localStorage.getItem('fri-vind.settings.v3')||'{}');s.personal={...s.personal,difficulty:d,quality:'minimum',volume:0};localStorage.setItem('fri-vind.settings.v3',JSON.stringify(s));},difficulty);
   await page.reload();await page.waitForFunction(()=>window.SAILING_GAME);
-  await (await introOption(page,'#introBoat')).selectOption(boat);
+  await chooseBoat(page, boat);
   await page.click('#startButton');
   await page.waitForFunction(()=>SAILING_GAME.state.time>.5);
   const bad=await page.evaluate(()=>{

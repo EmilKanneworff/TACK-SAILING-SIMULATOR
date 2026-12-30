@@ -3,7 +3,7 @@
 const { chromium } = require('@playwright/test');
 const fs = require('node:fs/promises');
 const path = require('node:path');
-const { introOption } = require('./browser-setup.cjs');
+const { chooseBoat, openWeather } = require('./browser-setup.cjs');
 
 const anchor = { x: -1500, y: -1800 };
 const settings = [[0, 0], [2.5, 0], [0, 1], [2.5, 1]];
@@ -16,8 +16,8 @@ async function setup(page, { height, chop, boat, quality }) {
     personal: { quality, difficulty: 'hard', windArrows: false, volume: 0 }
   })), quality);
   const response = await page.goto(url);
-  if (boat !== 'laser') await (await introOption(page, '#introBoat')).selectOption(boat);
-  await (await introOption(page, '#introWeatherEdit')).click();
+  if (boat !== 'laser') await chooseBoat(page, boat);
+  await openWeather(page);
   await page.locator('#waveHeight').fill(String(height));
   await page.locator('#chop').fill(String(chop));
   await page.evaluate(() => SAILING_GAME.env.windSeed = 2647);

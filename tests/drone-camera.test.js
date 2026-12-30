@@ -20,7 +20,7 @@ for (const boat of ['laser', 'dinghy', 'ac75', 'windsurfer', 'ferry', 'rib', 'je
     const errors = []; page.on('pageerror', e => errors.push(e.message));
     await page.goto(pathToFileURL(path.resolve('index.html')).href);
     await page.waitForFunction(() => window.SAILING_GAME && !document.getElementById('startButton').disabled);
-    await page.evaluate(b => { const s = document.getElementById('introBoat'); s.value = b; s.onchange(); }, boat);
+    await page.evaluate(b => { document.querySelector('#boatPicker [data-boat="'+b+'"]').click(); }, boat);
     await page.click('#startButton');
     await page.evaluate(() => { const s = SAILING_GAME.state; s.x = 0; s.y = -13000; Object.assign(SAILING_GAME.env, { speed: 7, direction: 200, gusts: 0 }); });
     for (let i = 0; i < 5; i++) await page.keyboard.press('KeyC');
@@ -45,7 +45,7 @@ test('the drone swings round after a turn a moment late, as a real one does', as
   const errors = []; page.on('pageerror', e => errors.push(e.message));
   await page.goto(pathToFileURL(path.resolve('index.html')).href);
   await page.waitForFunction(() => window.SAILING_GAME && !document.getElementById('startButton').disabled);
-  await page.evaluate(() => { const s = document.getElementById('introBoat'); s.value = 'rib'; s.onchange(); });
+  await page.evaluate(() => { document.querySelector('#boatPicker [data-boat="rib"]').click(); });
   await page.click('#startButton');
   await page.evaluate(() => { const s = SAILING_GAME.state; s.x = 0; s.y = -13000; });
   for (let i = 0; i < 5; i++) await page.keyboard.press('KeyC');

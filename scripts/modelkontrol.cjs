@@ -1,5 +1,5 @@
 'use strict';
-const { introOption } = require('./browser-setup.cjs');
+const { chooseBoat } = require('./browser-setup.cjs');
 // Capture the actual game meshes with neutral material from repeatable angles.
 const fs = require('node:fs');
 const { chromium } = require('@playwright/test');
@@ -11,7 +11,7 @@ const path = require('node:path');
   await page.waitForFunction(() => window.SAILING_GAME);
   const id=process.argv[2] || 'laser';
   if(!['laser','dinghy'].includes(id)) throw Error('Brug laser eller dinghy');
-  await (await introOption(page, '#introBoat')).selectOption(id);
+  await chooseBoat(page, id);
   await page.click('#startButton');
   await page.waitForTimeout(300);
   for (const [name, camera] of Object.entries({side:[0,4,16],stern:[-13,7,13],bow:[13,7,-13],deck:[-4,14,4]})) {
