@@ -44,6 +44,8 @@ const profiles={
 // A boat's card (simulation/boat-cards.js) may bring her own, under 'wake'.
 Object.assign(profiles,root.SailingBoatCards?.table('wake'));
 const reflectLayer=7;
+// Further than this between two drawings is a jump, not sailing.
+const CARRY_REACH=8;
 
 function foamTexture(T){
   const size=128,data=new Uint8Array(size*size*4);
@@ -300,6 +302,7 @@ class HullWater {
     this.mirrorClip=[new T.Plane(new T.Vector3(0,1,0),.025)];
     this.clear=new T.Color();this.look=new T.Vector3();
     this.actors=new Map();this.lastReflection=-Infinity;
+    this.drawnMatrix=new T.Matrix4();this.shift=new T.Matrix4();
     const layers=new URLSearchParams(root.location.search).get('vandlag');
     this.layers=new Set(layers?.split(',')||[]);
     this.uniforms={
@@ -1184,11 +1187,15 @@ class HullWater {
     // and shells only. The above-water clipping plane excludes appendages.
     const now=s.time;
     const aspect=camera.aspect;
-    // The image stays where it was drawn, so a fast boat runs out from under it.
-    // Once she is half a metre on, it is drawn again, at most every .016 s.
-    const moved=Math.hypot(s.x-this.reflectionX,s.y-this.reflectionY);
-    const interval=moved<.5?graphicsProfile.reflectionInterval:.016;
+    // Between two drawings the picture is carried along with the boat, camera
+    // and all, so a fast boat does not run out from under it. That holds for one
+    // boat: with others in the picture, or after a jump, it is drawn again once
+    // she is half a metre on, at most every .016 s.
+    const goneX=s.x-this.reflectionX,goneY=s.y-this.reflectionY,moved=Math.hypot(goneX,goneY);
+    const carried=this.actors.size<2&&moved<CARRY_REACH;
+    const interval=carried||moved<.5?graphicsProfile.reflectionInterval:.016;
     if(this.reflectionMode===this.scene.cameraMode&&this.reflectionQuality===graphicsProfile.id&&this.reflectionAspect===aspect&&now>=this.lastReflection&&now-this.lastReflection<interval){
+      if(carried)u.boatReflectionMatrix.value.copy(this.drawnMatrix).multiply(this.shift.makeTranslation(-goneX,0,goneY));
       if(camera.position.y<=u.boatReflectionHeight.value+.21)u.boatReflectionEnabled.value=0;
       return;
     }
@@ -1214,6 +1221,7 @@ class HullWater {
     mirror.projectionMatrixInverse.copy(camera.projectionMatrixInverse);
     mirror.updateMatrixWorld();
     u.boatReflectionMatrix.value.multiplyMatrices(mirror.projectionMatrix,mirror.matrixWorldInverse);
+    this.drawnMatrix.copy(u.boatReflectionMatrix.value);
     this.mirrorClip[0].constant=-plane+.074;
     const target=renderer.getRenderTarget(),background=scene.background,clipping=renderer.clippingPlanes,
       shadow=renderer.shadowMap.enabled,alpha=renderer.getClearAlpha();
