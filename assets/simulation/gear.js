@@ -582,7 +582,8 @@ function anchorLoad(s,c,g,frame,dt,pull){
  const line=catenary(k,a.rode,clamp(bow.z-a.bed,.2,a.rode*.995),X),nx=X?dx/X:0,ny=X?dy/X:0;
  const v=P.pointMotion(s,P.bodyOffset(s,point),frame),away=-(v.x*nx+v.y*ny);
  // It holds until the pull is greater than the bottom can take. Then it
- // ploughs. A slow, level pull digs it in; a fast drag tears it loose.
+ // ploughs. A slow pull digs it in, and so does a level one while she lies to
+ // it, also under full gas; a fast, steep drag tears it loose.
  const kind=BOTTOM[a.bottom],most=k.mass*G*kind.hold*angleHold(line.uplift);
  a.capacity=most*(.18+.82*a.set);
  // Hauled home at a steep angle it is not dragged but broken out.
@@ -598,7 +599,8 @@ function anchorLoad(s,c,g,frame,dt,pull){
  a.load=H;a.tension=Math.hypot(H,V);a.uplift=line.uplift;
  if(speed){
   a.x-=nx*speed*dt;a.y-=ny*speed*dt;a.bed=bedAt(a.x,a.y);a.bottom=bottomAt(a.x,a.y,-a.bed);
-  a.set=clamp(a.set+(speed<.35?1/1.2:-1/1.5)*speed*dt,0,BOTTOM[a.bottom].dig);
+  const digs=speed<.35||a.phase==='down'&&line.uplift<13*DEG&&speed<=1.2;
+  a.set=clamp(a.set+(digs?1/1.2:-1/1.5)*speed*dt,0,BOTTOM[a.bottom].dig);
   a.slide+=speed*dt;
  }else a.slide*=Math.exp(-dt/8);
  a.speed=speed;
