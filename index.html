@@ -773,7 +773,7 @@ body:not(.ferry-mode) .ferry-key,body:not(.craft-mode) .craft-help,.craft-mode #
 <h3>Om spillet</h3>
 <div class="menu-card about">
   <p class="about-line"><span>Version <code id="buildRevision">Lokal fil</code></span><button type="button" class="text-button" id="crashLogButton">Vis crashlog</button></p>
-  <details class="menu-fold" id="aboutGame"><summary>Kilder</summary><div class="credits"><p class="credits" id="soundCredits"></p><p>Kort: © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap-bidragydere</a> (<a href="https://opendatacommons.org/licenses/odbl/1-0/" target="_blank" rel="noopener">ODbL</a>)</p><p>Dybder: <a href="https://doi.org/10.12770/cf51df64-56f9-4a99-b1aa-36b8d7b743a1" target="_blank" rel="noopener">EMODnet Bathymetry (DTM 2024)</a> (<a href="https://creativecommons.org/licenses/by/4.0/deed.da" target="_blank" rel="noopener">CC BY 4.0</a>)</p><p>Terræn: Produced using Copernicus WorldDEM-30 © DLR e.V. 2010–2014 and © Airbus Defence and Space GmbH 2014–2018 provided under COPERNICUS by the European Union and ESA. All rights reserved. Organisationerne, der er ansvarlige for Copernicus-programmet i henhold til lov eller delegation, påtager sig intet ansvar for brugen af Copernicus WorldDEM-30.</p></div></details>
+  <details class="menu-fold" id="aboutGame"><summary>Kilder</summary><div class="credits"><p class="credits" id="soundCredits"></p><p>Kort: © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap-bidragydere</a> (<a href="https://opendatacommons.org/licenses/odbl/1-0/" target="_blank" rel="noopener">ODbL</a>)</p><p>Kysten ved Faaborg Fjord: © GeoDanmark, Klimadatastyrelsen og kommunerne (<a href="https://creativecommons.org/licenses/by/4.0/deed.da" target="_blank" rel="noopener">CC BY 4.0</a>)</p><p>Bugtens dybder: Indeholder data fra Geodatastyrelsen, Danmarks Dybdemodel, 50 m opløsning, hentet 29. december 2026. Model og data er ikke egnet til navigation. (<a href="https://dataforsyningen.dk/data/danmarks-dybdemodel" target="_blank" rel="noopener">Vilkår</a>)</p><p>Dybder: <a href="https://doi.org/10.12770/cf51df64-56f9-4a99-b1aa-36b8d7b743a1" target="_blank" rel="noopener">EMODnet Bathymetry (DTM 2024)</a> (<a href="https://creativecommons.org/licenses/by/4.0/deed.da" target="_blank" rel="noopener">CC BY 4.0</a>)</p><p>Terræn: Produced using Copernicus WorldDEM-30 © DLR e.V. 2010–2014 and © Airbus Defence and Space GmbH 2014–2018 provided under COPERNICUS by the European Union and ESA. All rights reserved. Organisationerne, der er ansvarlige for Copernicus-programmet i henhold til lov eller delegation, påtager sig intet ansvar for brugen af Copernicus WorldDEM-30.</p></div></details>
 </div>
 </div></aside>
 <section class="modal-layer" id="lobbyPanel" role="dialog" aria-labelledby="lobbyTitle" aria-modal="true" hidden>
@@ -5758,6 +5758,9 @@ class SailingScene {
     const first=Math.max(0,this.spray.length-budget);
     let heightAt,near=0;
     const eye=this.camera.position,reach=this.model.length*.3;
+    // A motor boat runs on through the spray her bow threw: it stays beside and
+    // behind her and never hangs as a cloud over her own deck (owner, 30 Dec).
+    const B=global.SailingBoats,beside=this.model.kind==='motor'&&B?.halfBeamAt,ahead=Math.cos(s.theta),across=Math.sin(s.theta);
     for(let i=0,all=this.spray.length;i<all;i++){
       const p=this.spray[i],age=time-p.t,halfSquare=.5*age*age;
       const life=p.life||lifetime;
@@ -5789,8 +5792,15 @@ class SailingScene {
       }
       pp[visible*3]=x;pp[visible*3+1]=z;pp[visible*3+2]=-y;
       if(Math.abs(x-eye.x)<reach&&Math.abs(y+eye.z)<reach&&Math.abs(z-eye.y)<reach)near++;
-      const left=Math.max(0,1-age/life);op[visible]=p.alpha*left*Math.sqrt(left)*(1.04-.04*left)*(bead<1?.75:1);
-      ss[visible]=(p.size+age*p.grow)*bead;sd[visible]=p.seed;
+      const left=Math.max(0,1-age/life),size=(p.size+age*p.grow)*bead;let clear=1;
+      if(beside){
+        // How far out from her side the drop is, against how big it has grown.
+        const dx=x-s.x,dy=y-s.y,along=dx*ahead+dy*across,half=B.halfBeamAt(this.model,along);
+        if(half>0)clear=this.T.MathUtils.smoothstep(Math.abs(dy*ahead-dx*across)-half,0,.5*size+.25);
+      }
+      if(!(clear>.02)){this.sprayPool.push(p);continue;}
+      op[visible]=p.alpha*left*Math.sqrt(left)*(1.04-.04*left)*(bead<1?.75:1)*clear;
+      ss[visible]=size;sd[visible]=p.seed;
       this.spray[visible++]=p;
     }
     this.spray.length=visible;this.sprayNear=near;

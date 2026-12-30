@@ -98,17 +98,21 @@ Vælg **Baneeditor** i **Banevalg**, og indstil referencevinden. Vælg **Læg ud
 
 ## Det Sydfynske Øhav omkring Faaborg
 
-Spillets udgave af øhavet bruger en fjerdedel af de geografiske afstande på åbent vand, mens Faaborg, Dyreborg og Bjørnø havn er 1:1. Fra Faaborgs færgeleje er der i lige linje cirka 805 m til Bjørnø Bro, 1.754 m til Lyø Havn og 1.567 m til Avernakø Havn. Søkortets målestok viser afstandene i spillet og bruger de samme koordinater som bådene, kysterne og havnene. Standardbanerne måles direkte i spillets meter. Gemte baner og startsteder fra de tidligere kort omregnes, når de åbnes. En bane tæt på en havn flyttes samlet, så form og vindretning bevares.
+Spillets udgave af øhavet bruger en fjerdedel af de geografiske afstande på åbent vand, mens Faaborg, Dyreborg og Bjørnø havn og bugten nordvest for Faaborg Havn er 1:1. Fra Faaborgs færgeleje er der i lige linje cirka 805 m til Bjørnø Bro, 1.754 m til Lyø Havn og 1.567 m til Avernakø Havn. Søkortets målestok viser afstandene i spillet og bruger de samme koordinater som bådene, kysterne og havnene. Standardbanerne måles direkte i spillets meter. Gemte baner og startsteder fra de tidligere kort omregnes, når de åbnes. En bane tæt på en havn flyttes samlet, så form og vindretning bevares.
 
 Kystlinjer, veje, stednavne, skove, marker og hegn er udtrukket og forenklet fra OpenStreetMap. Terrænhøjden er interpoleret fra Copernicus GLO-30. Det samme terræn bruges af landkontakt, kystlæ og 3D-scenen, mens bølgefeltet også bruger vandstrækningen op mod vinden. Havbunden er en beregnet spilmodel, og havnenes bygningsdetaljer er stiliserede. [Datakilder og licenser](ASSETS.md)
 
+<<<<<<< HEAD
 ### Et andet kort: Nivå Bugt til Helsingør (udkast)
 
 Vælges under **Kort** på startskærmen eller i Menu, eller med `?kort=oeresund`. `assets/regions.js` har listen over kort; `assets/oeresund-data.js` er bygget af `scripts/build-oeresund.cjs` ud fra GeoDanmark (© Klimadatastyrelsen og kommunerne, CC BY 4.0), Danmarks Dybdemodel, EMODnet og OpenStreetMap (© bidragydere, ODbL 1.0) til det, de første ikke dækker. Ikke til navigation.
+=======
+Kysten ved Faaborg Fjord mod Dyreborg er fra GeoDanmark (© Klimadatastyrelsen og kommunerne, CC BY 4.0). Kajkanter, kanalen og resten af øhavet er stadig fra OpenStreetMap, fordi GeoDanmark ikke har en samlet kajlinje i havnene. Dybden i bugten er fra Geodatastyrelsen: indeholder data fra Geodatastyrelsen, Danmarks Dybdemodel, 50 m opløsning, hentet 29. december 2026. Model og data er ikke egnet til navigation. [Vilkår](https://dataforsyningen.dk/data/danmarks-dybdemodel).
+>>>>>>> origin/main
 
 ### Havne i 1:1
 
-Målestokken er 1:1 inden for 300 m af midten af Faaborg Havn, 105 m i Dyreborg og 85 m ved Bjørnø Bro. Derfra trækkes kortet jævnt sammen og går over i kvartmålet henholdsvis 525, 180 og 175 spilmeter fra midten. `fromMetric` og `toMetric` i `assets/archipelago.js` er de eneste steder, hvor omregningen sker.
+Målestokken er 1:1 inden for 300 m af midten af Faaborg Havn, 105 m i Dyreborg og 85 m ved Bjørnø Bro. Derfra trækkes kortet jævnt sammen og går over i kvartmålet henholdsvis 525, 180 og 175 spilmeter fra midten. Mod vest og nordvest rækker 1:1 i Faaborg ud til bugtens bredder, 1,2-1,9 km fra midten (`reach`), så bugten har sin rigtige facon; bag bredden trækkes landet tilsvarende hårdere sammen. `fromMetric` og `toMetric` i `assets/archipelago.js` er de eneste steder, hvor omregningen sker.
 
 | Målt i OpenStreetMap | Anslået |
 | --- | --- |
@@ -116,7 +120,7 @@ Målestokken er 1:1 inden for 300 m af midten af Faaborg Havn, 105 m i Dyreborg 
 
 Tagskæg og rygning på husene langs havnene i Faaborg er målt på to dronefotos, som er kalibreret mod grundplanerne (cirka 1 m usikkerhed). Højderne i Dyreborg og på Bjørnø er skønnet efter fotos, og klokketårnets 31 m er en oplyst højde. Værdierne står i `LOOKS` i `scripts/extract-harbours.cjs` og `TRAITS` i `assets/harbour-model.js`. Alle andre huse har skønnede højder og farver.
 
-Kajerne er lodrette og har dybt vand helt ind til kanten. Både, broer, moler og pæle, som er tegnet, kan også påsejles. Uden for 1:1-zonen er der kun plads til et udvalg af husene; de har rigtig størrelse, men står tættere på havnen end i virkeligheden. Faaborgs store lystbådehavn i vest ligger i den sammentrukne zone. Dens broer følger det sammentrukne kort og har færre pladser, mens bådene har rigtig størrelse.
+Kajerne er lodrette og har dybt vand helt ind til kanten. Både, broer, moler og pæle, som er tegnet, kan også påsejles. Uden for 1:1-zonen er der kun plads til et udvalg af husene; de har rigtig størrelse, men står tættere på havnen end i virkeligheden. Faaborgs store lystbådehavn i vest ligger i bugten, og dens broer har deres rigtige længde. Den har færre både end i virkeligheden.
 
 `SeaChart.ports[].ferryBerth` angiver skibets midte og kurs, når det ligger med agterenden mod kajen, og det punkt på kajen, hvor rampen lander. `SeaChart.ferryRoute` er den kortlagte rute mellem Faaborg og Bjørnø.
 
