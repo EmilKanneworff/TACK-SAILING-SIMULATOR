@@ -65,23 +65,28 @@ function floatPoints(c){
  return out;
 }
 
-// Open water near (x,y), clear of land for a wingspan around, and the heading
-// with the longest free run for a takeoff. Null when there is none in reach.
+// Open water near (x,y), clear of land for a wingspan around, and a heading
+// with a free run of 500 m for the takeoff: the one closest to into the wind,
+// as a pilot would take off, or the longest when it is calm. Null when none.
 function openWater(world,x,y,card=CARD){
  if(!world.ground)return null;
  const dry=(px,py)=>world.ground(px,py)!=null,clear=(px,py)=>{if(dry(px,py))return false;for(let k=0;k<8;k++){const a=k*Math.PI/4;if(dry(px+Math.cos(a)*card.span,py+Math.sin(a)*card.span))return false;}return true;};
  const run=(px,py,a)=>{let d=0;for(;d<600;d+=20)if(dry(px+Math.cos(a)*d,py+Math.sin(a)*d))break;return d;};
  for(let r=0;r<=900;r+=20){const n=r?Math.max(8,Math.round(r/8)):1;let best=null;
   for(let k=0;k<n;k++){const b=k/n*Math.PI*2,px=x+Math.cos(b)*r,py=y+Math.sin(b)*r;if(!clear(px,py))continue;
-   for(let j=0;j<16;j++){const a=j/16*Math.PI*2,d=run(px,py,a);if(!best||d>best.run)best={x:px,y:py,theta:a,run:d};}}
-  if(best&&best.run>=500)return best;
+   const wv=world.wind?.(px,py,0)||[0,0],into=Math.atan2(-wv[1],-wv[0]),windy=Math.hypot(wv[0],wv[1])>1;
+   for(let j=0;j<16;j++){const a=j/16*Math.PI*2,d=run(px,py,a);if(d<500)continue;
+    const off=windy?Math.abs(Math.atan2(Math.sin(a-into),Math.cos(a-into))):-d;
+    if(!best||off<best.off)best={x:px,y:py,theta:a,run:d,off};}}
+  if(best)return best;
  }
  return null;
 }
 
-function create(world,{x=0,y=0,z,theta=0,card=CARD}={}){
- // Start on open water: a seaplane cannot be put on a quay or among moored boats.
- if(z==null&&world.ground){const w=openWater(world,x,y,card);if(w){x=w.x;y=w.y;theta=w.theta;}}
+function create(world,{x=0,y=0,z,theta=0,card=CARD,place=false}={}){
+ // Put in the game (place): on open water, as a seaplane cannot start on a
+ // quay or among moored boats, facing a free run into the wind.
+ if(place&&z==null&&world.ground){const w=openWater(world,x,y,card);if(w){x=w.x;y=w.y;theta=w.theta;}}
  const g=world.ground?.(x,y),water=world.water(x,y,0);
  const s=A.createBody(card,{x,y,z:z??(g!=null&&g>water?g:water)+1.2,theta});
  Object.assign(s,{kind:'seaplane',points:floatPoints(card),throttle:0,engineOn:false,engineStart:0,rpm:0,propAngle:0,
@@ -180,7 +185,10 @@ function controls(s,input,ang,vAir,easy,dt,c){
   else if(s.airspeed>7){const err=s.trim-e.planing;sf.elevator=clamp(err*14-s.w[1]*2,-1,1);}
   else sf.elevator=-.8;
   s.easyHold=ang.pitch;
+  // With the pedals let go she keeps her heading: the pilot holds her against weathervaning.
+  if(yaw||s.easyHeading==null){s.easyHeading=ang.theta;s.easyYaw=0;}
  }else{
+  s.easyHeading=null;
   // In the air the stick moves the attitude she holds, and she keeps it when
   // the stick is let go. Near the stall she lowers the nose herself.
   let hold=(s.easyHold??ang.pitch)-pitch*10*D*dt;
@@ -192,7 +200,9 @@ function controls(s,input,ang,vAir,easy,dt,c){
  sf.aileron=s.onWater?roll:clamp(rollErr*2.6-s.w[0]*.8,-1,1);
  // Coordinated: the rudder takes out the slip; on the water it is the pilot's.
  const slip=vAir[1]/Math.max(5,Math.abs(vAir[0]));
- sf.rudder=s.onWater?yaw:clamp(yaw-slip*3,-1,1);
+ if(s.onWater){const err=Math.atan2(Math.sin(ang.theta-s.easyHeading),Math.cos(ang.theta-s.easyHeading));
+  s.easyYaw=yaw?0:clamp((s.easyYaw||0)+err*2*dt,-.7,.7);sf.rudder=yaw||clamp(err*4+s.w[2]*1.5+s.easyYaw,-1,1);}
+ else sf.rudder=clamp(yaw-slip*3,-1,1);
 }
 
 // The floats on the water (or on land), the water rudders and porpoising.

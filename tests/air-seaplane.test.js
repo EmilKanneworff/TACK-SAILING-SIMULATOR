@@ -103,9 +103,18 @@ test('flown into the water hard she is wrecked', () => {
 
 test('drifting at idle she turns her nose into the wind', () => {
   const w = calm({ wind: () => [0, -8] }), s = started(w, { theta: 0 });
-  run(s, w, 60, { throttle: 0 });
+  run(s, w, 60, { throttle: 0 }, { difficulty: 'hard' });
   const t = A.angles(s.q).theta;
   assert.ok(Math.abs(A.clamp(t, -4, 4) - Math.PI / 2) < 35 * D, `heading ${(t / D).toFixed(0)}° (wind from 90°)`);
+});
+
+test('on Easy she keeps her heading on a takeoff run across the wind', () => {
+  const w = calm({ wind: () => [0, -8] }), s = started(w, { theta: 0 });
+  const h0 = s.easyHeading ?? A.angles(s.q).theta, off = () => Math.abs(Math.atan2(Math.sin(A.angles(s.q).theta - h0), Math.cos(A.angles(s.q).theta - h0)));
+  let worst = 0;
+  run(s, w, 40, h => { if (!s.flown) worst = Math.max(worst, off()); return { throttle: 1 }; });
+  assert.ok(s.flown, 'she flew');
+  assert.ok(worst < 15 * D, `swung ${(worst / D).toFixed(0)}°`);
 });
 
 test('on the step with the nose held too low she porpoises', () => {
@@ -138,7 +147,7 @@ test('she starts on open water facing the longest free run, and a quay at speed 
  // A bay: land everywhere north of y=0 and west of x=-100; open water elsewhere.
  const land=(x,y)=>y>0||x<-100?1:null;
  const world=A.world({water:()=>0,sea:()=>({height:0,slopeX:0,slopeY:0,vx:0,vy:0,vz:0}),ground:land,wind:()=>[0,0]});
- const s=P.create(world,{x:-90,y:5,theta:Math.PI/2});
+ const s=P.create(world,{x:-90,y:5,theta:Math.PI/2,place:true});
  assert.equal(land(s.x,s.y),null,'not on land');
  for(let k=0;k<8;k++){const a=k*Math.PI/4;assert.equal(land(s.x+Math.cos(a)*P.CARD.span,s.y+Math.sin(a)*P.CARD.span),null,'a wingspan clear');}
  const ang=A.angles(s.q);
