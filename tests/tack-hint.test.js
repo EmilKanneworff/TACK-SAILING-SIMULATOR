@@ -66,3 +66,32 @@ for(const boatId of ['yacht','folkboat','dinghy']){
   await expect(page.locator('#coachText')).toHaveText('For tæt på vinden');
  });
 }
+
+// At the start nobody is told to ease a sheet they have not had in hand. Once
+// they have, the hints come as before. The warning of a knockdown always comes.
+test('the ease hints wait until the player has had the sheet in hand',async({page})=>{
+ await page.clock.install();
+ await page.goto(game);
+ await page.click('#startButton');
+ await page.waitForFunction(()=>SAILING_GAME.state.time>0);
+ await page.evaluate(()=>{document.querySelector('#boatPicker [data-boat="yacht"]').click();
+  document.querySelector('#restartButton').click();});
+ await page.waitForFunction(()=>SAILING_GAME.state.boatId==='yacht'&&SAILING_GAME.state.time>0);
+ await page.clock.pauseAt(await page.evaluate(()=>Date.now()+5000));
+ // A beam reach with the sheet hard in: the sail is stalled.
+ const stall=()=>page.evaluate(()=>{
+  const P=SailPhysics,{env,state}=SAILING_GAME;
+  Object.assign(env,{speed:5,direction:0,waveHeight:0,gusts:0,shelter:false});
+  Object.assign(state,P.createState({boatId:'yacht',x:0,y:-3000,theta:0,sheet:1,vx:2,vy:0,crewSide:-1,crewSideBlend:-1},env));
+  SailingWeather.initialize(state,env);
+ });
+ const word=page.locator('#trimWord'),hint=page.locator('#coachText');
+ await stall();await page.clock.runFor(1500);
+ expect(await page.evaluate(()=>SAILING_GAME.state.sail.flow)).toBe('stalled');
+ await expect(hint).toHaveText('Sejlet er sat');
+ await expect(word).toHaveText('Skøde');
+ await page.keyboard.down('ArrowUp');await page.clock.runFor(200);await page.keyboard.up('ArrowUp');
+ await stall();await page.clock.runFor(1500);
+ await expect(hint).toHaveText('For stor angrebsvinkel');
+ await expect(word).toHaveText('Slæk');
+});
