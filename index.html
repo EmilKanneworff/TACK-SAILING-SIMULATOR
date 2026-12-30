@@ -3901,6 +3901,7 @@ class SailingScene {
     const rg=new T.ExtrudeGeometry(rs,{depth:.024,bevelEnabled:true,bevelSegments:1,steps:1,bevelSize:.012,bevelThickness:.006});
     const rm=this.mesh(rg,white,this.rudder);rm.position.z=-.012;
     this.tillerLength=clamp(m.length*.28,.85,1.44);this.tiller=this.cylinder([-.10,.069,0],[this.tillerLength,.13,0],.016,black,this.rudder);this.extension=this.cylinder([m.rudderX+this.tillerLength,deck+.10,0],[strapX,.6,.3],.015,black,this.hull);
+    global.TackLaser.tiller(this);
     this.buildSailor();this.addBoatDetails();this.sportBattens=[];
     const red=this.mat('#b83f39',{roughness:.6});
     for(const x of [-.35,-.52,-.69,-.86,-1.03]){const tie=this.mesh(new T.TorusGeometry(.034,.006,6,14),red,this.boomPivot);tie.rotation.y=Math.PI/2;tie.position.x=x;}
