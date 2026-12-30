@@ -320,7 +320,11 @@ function surf(m,s){
  const ballast=s?.wakeBallast??m.wakeBallast??0,trim=clamp(s?.sternTrim??m.sternTrim??0,0,1),side=Math.sign(s?.surfSide??m.surfSide??0);
  if(!(ballast>0||trim||side))return null;
  const share=clamp(ballast/m.mass,0,.6);
- return {rise:1+1.5*share+.5*trim,steep:1+.5*share+.25*trim,side};
+ // The surf wave stands as high as her size and her water make it: fully
+ // ballasted with the stern held down, about .8 of the cube root of the water
+ // she displaces, in metres. With empty tanks she has none.
+ const height=.8*Math.cbrt(m.mass/1025)*clamp(share/.4,0,1)*(.65+.35*trim);
+ return {rise:1+1.5*share+.5*trim,steep:1+.5*share+.25*trim,side,height};
 }
 // The size of the cells of the water round her (boat-water.js): a ship's long
 // waves need larger ones, the larger the more tonnes she has for each metre of
