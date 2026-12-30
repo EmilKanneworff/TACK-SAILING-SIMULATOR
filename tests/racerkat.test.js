@@ -35,9 +35,10 @@ test('at rest she floats level on both hulls', () => {
   assert.ok(Math.abs(s.heave) < .25, `${s.heave.toFixed(2)} m from her lines`);
 });
 
-test('flat out on calm water she makes 90 to 100 knots and runs straight and level', () => {
+test('flat out on calm water she makes 98 to 100 knots, 90 within ten seconds, and runs straight and level', () => {
   const { s, seen, knots } = sail(60);
-  assert.ok(knots > 90 && knots < 100, `${knots.toFixed(1)} knots`);
+  assert.ok(knots > 97.5 && knots < 100.5, `${knots.toFixed(1)} knots`);
+  assert.ok(sail(10).knots > 90, 'she is slow to get going');
   assert.ok(seen.heel < 2 * D, `${(seen.heel / D).toFixed(1)} degrees of heel`);
   assert.ok(seen.pitch[1] < 6 * D && seen.pitch[0] > -2 * D, `pitch ${seen.pitch.map(v => (v / D).toFixed(1))}`);
   assert.ok(Math.abs(s.pitchRate) < .02, 'she does not porpoise');
@@ -50,6 +51,8 @@ test('full wheel either way at speed turns her and does not throw her over', () 
     assert.ok(Math.abs(s.theta - theta) > 20 * D, `${difficulty}: turned ${((s.theta - theta) / D).toFixed(0)} degrees`);
     assert.ok(seen.heel < 15 * D, `${difficulty}: heeled ${(seen.heel / D).toFixed(0)} degrees`);
     assert.ok(!s.capsized);
+    // The skipper on Easy lifts only a little.
+    assert.ok(seen.heel < 2 * D && Math.hypot(s.vx, s.vy) * KNOT > 80, `${difficulty}: ${(Math.hypot(s.vx, s.vy) * KNOT).toFixed(0)} knots`);
   }
 });
 

@@ -47,8 +47,8 @@ function config(){
   rudderMax:28*D,rudderRate:26*D,rudderCenterRate:40*D,
   // Small movements of the wheel at speed: at 90 knots two degrees turn her.
   hand:[[0,28*D],[6,26*D],[12,16*D],[20,8*D],[30,5.5*D],[40,4*D],[52,3*D]],
-  // On Easy the skipper takes some of the gas off in a fast turn, and gives it back soon.
-  handling:{gasCut:.45,gasBack:2},
+  // She does not lean out in a turn, so on Easy the skipper barely lifts.
+  handling:{gasCut:.1,gasBack:2},
   hullLinearDrag:0,hullQuadraticDrag:0,hullWaveDrag:0,hullWaveHeelDrag:0,hullLateralLinear:0,hullCrossflowCD:0,
   yawLinearDamping:4000,yawQuadraticDamping:12000,heaveDamping:22000,rollDamping:18000,pitchDamping:30000,
   cockpitMinX:-4.6,cockpitMaxX:-2.1,cockpitHalfWidth:.95,cockpitFloorY:.40,cockpitRadius:.2,crewX:-3.1,crewFloatVolume:.08,
@@ -56,11 +56,11 @@ function config(){
   // Two supercharged V8 outboards of 500 hp, their low gearcases running high
   // so that the propellers only just stay under.
   propulsion:{idle:650,limit:6400,astern:3000,gear:1.60,diameter:.40,pitch:.81,inertia:.55,
-   kt:.21,advance:2.24,kq0:.100,kq1:.046,blade:.55,cavitation:.0725,reverse:.55,twist:{ahead:.18,astern:.50},
+   kt:.24,advance:2.38,kq0:.100,kq1:.046,blade:.55,cavitation:.0725,reverse:.55,twist:{ahead:.18,astern:.50},
    torque:[[0,300],[650,400],[2000,560],[3000,620],[4000,660],[5000,660],[6000,620],[6400,560],[6600,0]],
    load:[[650,60],[1500,140],[2500,260],[3500,400],[4500,520],[5500,610],[6400,650]],droop:1.5,
    gearcase:.12,air:.3,bounce:.6,airFrom:8,airTo:16,
-   trim:{in:-5,out:12,tilt:70,start:-1,best:2,turn:1,rate:4,hand:[5,12,30],stop:.5,pivot:{x:-6.45,y:.60}},
+   trim:{in:-5,out:12,tilt:70,start:-1,best:8,turn:4,rate:4,hand:[5,12,30],stop:.5,pivot:{x:-6.45,y:.60}},
    positions:[{x:-7.05,y:-.52,z:-HULLS},{x:-7.05,y:-.52,z:HULLS}]},
   bottom:{transom:.42,entry:.60,rail:.08,chineWet:.55,skin:.42,hump:.05,slowWaves:.018,waves:.026,wavesPast:1.65,pitchDamping:4,rollDamping:4,slamLimit:2,flat:.2,
    strake:.55,tubeGrip:0,tubeRide:0,turnTrim:.25,turnDrag:.25,turnRoll:.08,turnLimit:.7,turnWet:.2,turnTime:.6,turnHold:.1,yawHold:2600,plough:.004,slipFrom:6,slipTo:11,
