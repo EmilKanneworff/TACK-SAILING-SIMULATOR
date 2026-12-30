@@ -612,8 +612,9 @@ test('the easy crew crosses to the new windward side on all six boats',async({pa
   expect(r.before,evidence).toBeLessThan(-.8);
   expect(r.switchedAt,evidence).not.toBeNull();
   // Two sailors cross the wings of the Skiff 49 and the racks of the 29er, so they
-  // get a moment longer. Both boats have the same crew model.
-  expect(r.switchedAt-r.crossedAt,evidence).toBeLessThan(r.boatId==='skiff'||r.boatId==='29er'?1.35:1.25);
+  // get a moment longer. Both boats have the same crew model. On the Hobie 16 the
+  // two cross a trampoline 2.4 m wide from hull to hull, the widest of them.
+  expect(r.switchedAt-r.crossedAt,evidence).toBeLessThan(r.boatId==='hobie16'?1.45:r.boatId==='skiff'||r.boatId==='29er'?1.35:1.25);
   expect(r.after,evidence).toBeGreaterThan(.8);
  }
 });
