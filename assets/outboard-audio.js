@@ -16,6 +16,8 @@ const VOICES={
  // One small twin on the transom of the inflatable, under a hand.
  gummi:{engine:'twin',engines:1,full:6000,level:.8},
  speedboat:{engine:'v8',engines:1,full:4800,level:.9},
+ // Two big diesels below the salon floor: the ferry's slow six.
+ sportsfisker:{engine:'six',engines:2,full:2300,level:1},
  // The Minijet has a water scooter's engine, smaller than the jetski's.
  minijet:{engine:'jet',engines:1,full:7000,level:.78,pump:true}
 };

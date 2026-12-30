@@ -125,6 +125,17 @@ function build(){
   for(const boat of port.boats||[])lying(cx,cy,boat);
   // A bridge deck over a canal: a hull goes under it, a mast does not.
   for(const [a,b,u,v,half,low,high] of root.TackCanal?.bars[port.id]||[])bar('bridge','pier','timber',cx+a,cy+b,cx+u,cy+v,half,low,high);
+  // The road and foot bridges of a map's data, as harbour-model.js draws them: a
+  // deck with a rail that stops hull and mast, on piers that stop a hull. `air`:
+  // the superstructure of a motorboat meets these too.
+  for(const [wide,top,...line] of port.bridges||[]){
+   const p=[];for(let i=0;i<line.length;i+=2)p.push([cx+line[i],cy+line[i+1]]);
+   for(let i=1;i<p.length;i++){
+    const [a,b]=p[i-1],[u,v]=p[i];
+    bar('bridge','pier','concrete',a,b,u,v,wide/2,top-.35,top+1,{longer:.3,openA:i>1&&straight(p[i-2],p[i-1],p[i]),openB:i+1<p.length&&straight(p[i-1],p[i],p[i+1]),air:true});
+   }
+   for(const [x,y] of p)block('bridge','pier','concrete',[[x-.3,y-.3],[x+.3,y-.3],[x+.3,y+.3],[x-.3,y+.3]],-20,top-.35,{capped:true,air:true});
+  }
   (port.piles||[]).forEach(([x,y],i)=>post('pile','pile','timber',cx+x,cy+y,.24*square,-8,1.4+hash(i)*.6));
   for(const [,x,y,color,height] of port.beacons||[])if(W.heightAt(x,y)<0){
    const half=!whole?.19:color==='leading'?.175:.35;post('beacon','beacon','steel',x,y,half*1.12,-20,whole?Math.max(1.2,height-1):Math.min(height,5.6));
@@ -144,6 +155,8 @@ function build(){
  // Stones are round enough that a post fits each of them.
  for(const q of [...S.dam,...S.coast])if(q.h<1.6)post('stone','stone','stone',q.x,q.y,.72*q.size,-20,q.h+q.size*(.19+.8*q.tall));
  for(const list of Object.values(S.harbour))for(const q of list)if(W.heightAt(q.x,q.y)<1.6)post('stone','stone','stone',q.x,q.y,.62*q.size,-20,W.heightAt(q.x,q.y)-.25+q.size);
+ // Moles and groynes along the open shores, as assets/coast.js draws them.
+ for(const [a,b] of root.SailingCoast?.moles()||[])heap(.8,.15,(out,low,high)=>bar('mole','mole','stone',a.x,a.y,b.x,b.y,1.1+out,low,high,{longer:.8,rests:true}));
  // Buoys lie on a chain and give way.
  for(const q of root.SailingGear?.buoys||[])place({form:3,key:q.id,kind:MOORING,x:q.x,y:q.y,reach:3});
  for(const [id,x,y] of chart.marks||[])place({form:3,key:'m'+id,kind:SEAMARK,x,y,reach:3});
@@ -166,8 +179,9 @@ function build(){
     const loose=port?.id==='faaborg-havn'&&onRevetment(x-port.cx,y-port.cy);
     if(loose){
      // Stones heaped against the wall, from 2.3 m out at 1.6 m down to the top.
+     // None of the steps lies behind the face of that wall, which stands to the deck.
      const at=(q,out)=>[q.x+nx*out,q.y+ny*out];
-     heap(deck+.1,2.8/3.2,(out,low,high)=>block('quay','quay','stone',[at(a,out-.5),at(b,out-.5),at(b,-4),at(a,-4)].reverse(),low,high,{rests:true}));continue;
+     heap(deck+.1,2.8/3.2,(out,low,high)=>block('quay','quay','stone',[at(a,Math.max(0,out-.5)),at(b,Math.max(0,out-.5)),at(b,-4),at(a,-4)].reverse(),low,high,{rests:true}));continue;
     }
     place({form:2,id:'quay',what:'quay',matter:MATTER.concrete,stuff:'concrete',x,y,reach:len/2,low:-1e3,high:deck,ax:a.x,ay:a.y,tx:dx/len,ty:dy/len,len,nx,ny,face:port?.21:0,cornerA:turn(line[k-1],line[k]),cornerB:line[k+1]?turn(line[k],line[k+1]):true});
    }
@@ -307,6 +321,9 @@ const BODY={mu:.5,e:.05,give:.16,press:9e3,damp:.9};
 function fixedBars(c){
  const out=[],deck=c.deckY;if(!c.hullSections)return out;
  if(c.kind!=='motor')out.push(line('mast',c.mastX,deck,0,c.mastX,c.drawnRig?.mastTop??c.mastTop,0,Math.max(.03,.0065*c.length)));
+ // How high a motorboat reaches, for what hangs over the water: `tower` meets
+ // nothing but that.
+ if(c.kind==='motor'&&!c.sailboard&&c.mastTop>deck+.2)out.push(line('tower',c.mastX||0,deck,0,c.mastX||0,c.mastTop,0,.2));
  if(c.id==='rib'){
   // Console and screen, and the arch over the stern.
   out.push(line('console',-.05,.5,0,-.05,1.7,0,.42));
@@ -314,6 +331,8 @@ function fixedBars(c){
   out.push(line('arch',-3.28,1.92,-.66,-3.28,1.92,.66,.3));
  }
  if(c.id==='mahogni')out.push(line('windscreen',.55,.7,-.75,.55,1.12,-.75,.08),line('windscreen',.55,.7,.75,.55,1.12,.75,.08),line('windscreen',.7,1.1,-.6,.7,1.1,.6,.08));
+ // A boat may name fixed parts above her deck in her config: [part, a, b, radius].
+ for(const b of c.bars||[])out.push(line(...b));
  if(c.wings&&c.gennakerTackX){
   // The pole ahead of the bow.
   out.push(line('sprit',c.stemHead.x-.3,c.stemHead.y,0,c.gennakerTackX,c.gennakerTackY,0,.04));
@@ -725,8 +744,27 @@ function hullWall(b,shape,margin,one){
   }
   if(shape.cornerA)corner(q,af,ar,margin,nf,nr);
   if(shape.cornerB)corner(q,af+tf*shape.len,ar+tr*shape.len,margin,nf,nr);
+  // The flare of a high bow can stand out over the edge of the deck and come down
+  // on it as she settles. The way out is then up, not back through the wall.
+  let least=0;for(let i=0;i<found;i++)least=Math.min(least,cand[i].gap);
+  if(least<-.02&&shape.high<2){
+   const over=shape.high-b.z-wallOver(b,off,shape,af,ar,tf,tr,nf,nr);
+   if(over>0&&(over<Math.min(.35,-1.5*least)||over<Math.min(.9,-3*least)&&aboard(b,shape,false))&&nearing(b)<CLIMB&&aboard(b,shape,true)!==null)for(let i=0;i<found;i++){const p=cand[i];p.gap=-over*Math.min(1,p.gap/least);p.nf=0;p.nr=0;p.nu=1;}
+  }
   choose(b,null,shape,'hull',margin,one,shape.matter);
  }
+}
+// How low the part of her is that lies in over that wall: the points of her
+// sections behind its face, and where her skin goes in through it.
+function wallOver(b,off,shape,af,ar,tf,tr,nf,nr){
+ const {ch,sh,cp,sp}=b;let least=Infinity,pd=0,pu=0,pt=0;
+ for(const q of b.form.sections)for(let side=-1;side<2;side+=2)for(let i=0;i<q.n;i++){
+  const y=q.y[i],z=off+side*q.z[i],uy=ch*y-sh*z,f=cp*q.x-sp*uy-af,r=sh*y+ch*z-ar,d=f*nf+r*nr,u=sp*q.x+cp*uy,t=f*tf+r*tr;
+  if(t>=0&&t<=shape.len&&d<=0&&u<least)least=u;
+  if(i&&d<=0!==pd<=0){const k=pd/(pd-d),at=pu+(u-pu)*k,along=pt+(t-pt)*k;if(along>=0&&along<=shape.len&&at<least)least=at;}
+  pd=d;pu=u;pt=t;
+ }
+ return least;
 }
 function corner(q,f,r,margin,nf,nr){if(toSlice(q,f,r)<margin&&-NF*nf-NR*nr>-.2)offer(DIST,CF,CR,CU,-NF,-NR,0);}
 // The stretch of a bar that lies in a band of heights: two ends, seen from above.
@@ -772,6 +810,7 @@ function stretch(shape){
 function barShape(b,p,shape,margin,one,df,dr,mate=null){
  // The crew who haul her off lift the pole and the boom clear of what they hang in.
  if((p.part==='sprit'||p.part==='foil'||p.part==='boom')&&b.rec&&b.s&&working(b.s,b.rec))return;
+ if(p.part==='tower'&&!shape.air)return;
  if(shape.form===2){if(!barIn(b,p,-60,shape.high))return;}
  else if(!barIn(b,p,shape.low,shape.high))return;
  if(shape.form===0){
@@ -910,7 +949,7 @@ function chooseBoth(a,b,part,theirs,one,two,bar,their){
  for(let i=from;i<count;i++){pool[i].shape=theirs;pool[i].their=their;}
 }
 function barHull(a,p,b,margin,one,two){
- if(!barIn(a,p,b.z+b.low,b.z+b.high))return;
+ if(p.part==='tower'||!barIn(a,p,b.z+b.low,b.z+b.high))return;
  const lo=Math.min(U1,U2)+a.z-p.r,hi=Math.max(U1,U2)+a.z+p.r;
  // Too far away to matter?
  const f=(F1+F2)/2,r=(R1+R2)/2,x=a.x+f*a.ct+r*a.st-b.x,y=a.y+f*a.st-r*a.ct-b.y,far=b.reach+margin+Math.hypot(F1-F2,R1-R2)/2+p.r;if(x*x+y*y>far*far)return;

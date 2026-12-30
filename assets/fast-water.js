@@ -173,6 +173,8 @@
       if(n){f.aft=aft/n;f.z=z/n;f.across=across-Math.abs(z/n);}
       const show=f.strength>.03&&!!scene.foamPoints?.visible;
       if(!show){if(f.mesh)f.mesh.visible=false;return;}
+      // Hidden when she slowed or stopped, it comes back as she gets going again.
+      if(f.mesh)f.mesh.visible=true;
       const T=scene.T,NU=26,NV=12;
       if(!f.mesh){
         const g=new T.BufferGeometry(),uv=new Float32Array((NU+1)*(NV+1)*2),index=[];
