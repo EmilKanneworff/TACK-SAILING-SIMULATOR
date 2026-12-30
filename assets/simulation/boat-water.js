@@ -90,6 +90,10 @@ const CURRENT_CELL=2,CURRENT_SECONDS=7;
  * times as long as an outboard's. All four are for tuning. */
 // The ferry's full, round bilge spreads her pressure further still, m.
 const FERRY_ROUND=.3;
+// The round motor hull whose big screw sits fixed under her: her waves reach
+// further astern and her screw's eddies live longer.
+const shipScrew=m=>root.SailingBoatCards.form(m).shipHull&&!m.azimuth;
+const shipScrewOf=s=>shipScrew(root.SailPhysics.configFor(s));
 const BIG_SHIP_CELL=1.25,FERRY_CELL=1,FERRY_SHARE=.7,FERRY_CURRENT_SECONDS=20,FERRY_LEAD=16;
 /* What the flow round a hull does to the surface beside it, which the field's
  * pressure patch cannot show: the water stops and climbs at the stem and stern
@@ -323,7 +327,7 @@ class BoatWater{
  // 11 to 17 m: cells of 1.25 m hold them with eight cells or more, reach 160 m
  // round her and cost a third of the small cells.
  suit(state){
-  const own=state.boatId==='ferry'?FERRY_CELL:state.boatId==='faaborg3'?BIG_SHIP_CELL:0,cell=Math.max(own,this.baseCell);
+  const own=[0,FERRY_CELL,BIG_SHIP_CELL][root.SailingBoatCards.sizeClass(root.SailPhysics.configFor(state))],cell=Math.max(own,this.baseCell);
   if(cell===this.cell)return false;
   this.cell=cell;this.kernels=kernelsFor(cell);this.streamSize=Math.round(this.size*cell/CURRENT_CELL);
   const cells=this.streamSize**2;
@@ -630,7 +634,7 @@ class BoatWater{
   const gain=m.kind==='motor'?1+(wakeGain(way/Math.sqrt(G*Math.cbrt(weight)))-1)*(1-smooth(4,15,weight)):1;
  const froude=way/Math.sqrt(G*Math.cbrt(weight));
   const small=m.kind==='motor'&&weight<15?TUNE.wake*(1+(TUNE.slow-1)*smooth(.2,.5,froude)*(1-smooth(.9,1.3,froude))):1;
-  const ferry=m.id==='ferry';
+  const ferry=shipScrew(m);
   return {ferry,vx:(state.vx||0)-(state.waterX||0),vy:(state.vy||0)-(state.waterY||0),gain:ferry?FERRY_SHARE*(.5+.5*smooth(.18,.38,way/Math.sqrt(G*(m.referenceWaterline??m.length*.91)))):gain*small,tracked:m.kind!=='motor',x:state.x,y:state.y,theta:state.theta,length:m.referenceWaterline??m.length*.91,beam:m.hullBeam??m.beam,offsets:m.hullOffsets,transom:!!m.vee&&!m.sailboard,
    // What planing lift carries is not displaced, but the hull still presses the
    // water down with it: most of that weight stays on the surface, further aft.
@@ -668,7 +672,7 @@ class BoatWater{
    this.time+=STEP;this.steps++;
    // The ferry's field reaches further astern of her than ahead; in a turn it
    // leans to the middle of the circle instead.
-   const way=own.boatId==='ferry'?Math.min(FERRY_LEAD,4*Math.hypot(own.vx,own.vy))*(1-smooth(.08,.25,Math.abs(own.omega||0))):0,speed=Math.hypot(own.vx,own.vy)||1,turn=1-Math.exp(-STEP/3);
+   const way=shipScrewOf(own)?Math.min(FERRY_LEAD,4*Math.hypot(own.vx,own.vy))*(1-smooth(.08,.25,Math.abs(own.omega||0))):0,speed=Math.hypot(own.vx,own.vy)||1,turn=1-Math.exp(-STEP/3);
    this.lead.x+=(way*own.vx/speed-this.lead.x)*turn;this.lead.y+=(way*own.vy/speed-this.lead.y)*turn;
    this.lean(own);
    this.centre(own.x-this.lead.x+this.off.x,own.y-this.lead.y+this.off.y);
@@ -677,7 +681,7 @@ class BoatWater{
    this.settleInto(own);
    this.leave(own);if(this.selfShare>0)this.breakUnder(own);
    const [mine,theirs]=this.streams;
-   mine.ferry=own.boatId==='ferry';theirs.ferry=others.some(s=>s&&s!==own&&s.boatId==='ferry');
+   mine.ferry=shipScrewOf(own);theirs.ferry=others.some(s=>s&&s!==own&&shipScrewOf(s));
    this.drive(own,mine);for(const s of others)if(s&&s!==own&&Math.abs(s.x-own.x)<60&&Math.abs(s.y-own.y)<60)this.drive(s,theirs);
    this.runStream(mine,STEP);this.runStream(theirs,STEP);
   }
