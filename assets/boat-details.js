@@ -215,7 +215,7 @@
       const kit=new Kit(T),metal=new Kit(T);
       this.spec=(BUILDERS[m.id]?BUILDERS[m.id](kit,metal,scene):global.TackBoatViews[m.id].fittings(kit,metal,scene))||{};
       global.SailingDeckLife?.fittings(kit,scene);
-      this.paint=new T.MeshStandardMaterial({vertexColors:true,roughness:.68,envMapIntensity:.28,side:m.id==='yacht'||m.id==='ferry'||m.id==='speedboat'||m.id==='faaborg3'?T.DoubleSide:T.FrontSide});
+      this.paint=new T.MeshStandardMaterial({vertexColors:true,roughness:.68,envMapIntensity:.28,side:m.id==='yacht'||m.id==='ferry'||m.id==='speedboat'||m.id==='faaborg3'||m.id==='wakeboard'?T.DoubleSide:T.FrontSide});
       this.metal=new T.MeshStandardMaterial({vertexColors:true,roughness:.30,metalness:.72,envMapIntensity:.75});
       const painted=kit.build(this.paint),steel=metal.build(this.metal);
       painted.name='boat-fittings';steel.name='boat-metalwork';scene.hull.add(painted,steel);

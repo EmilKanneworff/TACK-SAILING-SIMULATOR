@@ -7,18 +7,18 @@ const fs = require('node:fs'), path = require('node:path'), vm = require('node:v
 const sim = require('../assets/simulation/node').createSimulation();
 
 const THEN = ['laser', 'dinghy', 'yacht', 'ac75', 'ac72', 'ferry', 'faaborg3', 'rib', 'jetski', 'mahogni', 'windsurfer',
-  'skiff', '29er', 'gummi', 'longship', 'minijet', 'speedboat', 'racerkat', 'sportsfisker', 'optimist', '12metre', 'folkboat', 'hobie16'];
+  'skiff', '29er', 'gummi', 'longship', 'minijet', 'speedboat', 'racerkat', 'sportsfisker', 'wakeboard', 'optimist', '12metre', 'folkboat', 'hobie16'];
 const then = list => list.filter(id => THEN.includes(id)).sort();
 const read = file => fs.readFileSync(path.join(__dirname, '..', 'assets', file), 'utf8');
 
 test('the sliders are offered for the same boats', () => {
-  assert.deepEqual(then(sim.powerboat.TUNABLE), ['rib', 'gummi', 'mahogni', 'speedboat', 'minijet', 'jetski', 'yacht', 'dinghy', 'ferry', 'faaborg3', 'sportsfisker', 'racerkat'].sort());
+  assert.deepEqual(then(sim.powerboat.TUNABLE), ['rib', 'gummi', 'mahogni', 'speedboat', 'minijet', 'jetski', 'yacht', 'dinghy', 'ferry', 'faaborg3', 'sportsfisker', 'racerkat', 'wakeboard'].sort());
 });
 
 test('every boat gets the same jolt from her gears', () => {
   const G = .85, k = (dv, dw) => ({ dv: dv * G, dw: dw * G });
   const before = { rib: k(.14, .15), gummi: k(.20, .27), mahogni: k(.13, .14), racerkat: k(.10, .08), ferry: k(.04, .03), faaborg3: k(.04, .03),
-    sportsfisker: k(.06, .05), yacht: k(.05, .06), dinghy: k(.07, .08), other: k(.13, .13) };
+    sportsfisker: k(.06, .05), wakeboard: k(.12, .12), yacht: k(.05, .06), dinghy: k(.07, .08), other: k(.13, .13) };
   const { KICKS } = sim.powerboat;
   for (const id of [...THEN, 'other']) assert.deepEqual(KICKS[id], before[id], id);
 });
@@ -26,7 +26,7 @@ test('every boat gets the same jolt from her gears', () => {
 test('the same boats are heard with an outboard voice, here and on other players', () => {
   const scope = vm.createContext({});
   vm.runInContext(read('outboard-audio.js'), scope);
-  assert.deepEqual(then(Object.keys(scope.TackOutboardAudio.VOICES)), ['rib', 'jetski', 'mahogni', 'gummi', 'minijet', 'speedboat', 'sportsfisker', 'racerkat'].sort());
+  assert.deepEqual(then(Object.keys(scope.TackOutboardAudio.VOICES)), ['rib', 'jetski', 'mahogni', 'gummi', 'minijet', 'speedboat', 'sportsfisker', 'racerkat', 'wakeboard'].sort());
   for (const file of ['sea-audio.js', 'others-audio.js']) assert.match(read(file), /if\(global\.TackOutboardAudio\?\.VOICES\[s\.boatId\]\)/, file);
 });
 
@@ -39,7 +39,7 @@ const views = scope.TackBoatViews;
 
 test('every boat is drawn by the same model as before', () => {
   const before = { rib: 'TackRib', jetski: 'TackJetski', mahogni: 'TackMahogni', gummi: 'TackGummi', minijet: 'TackMinijet', speedboat: 'TackSpeedboat',
-    sportsfisker: 'TackSportsfisker', racerkat: 'TackRacerkat', windsurfer: 'TackWindsurf', faaborg3: 'TackFaaborg3', ferry: 'TackFerry',
+    sportsfisker: 'TackSportsfisker', racerkat: 'TackRacerkat', windsurfer: 'TackWindsurf', faaborg3: 'TackFaaborg3', wakeboard: 'TackWakeboard', ferry: 'TackFerry',
     optimist: 'TackOptimist', yacht: 'TackYacht', folkboat: 'TackFolkboat', '12metre': 'TackTolvMeter', skiff: 'TackSkiff', '29er': 'TackSkiff',
     hobie16: 'TackBeachcat', longship: 'TackLongship' };
   assert.deepEqual(then(Object.keys(views)), Object.keys(before).sort());

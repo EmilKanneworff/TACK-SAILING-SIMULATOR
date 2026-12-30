@@ -118,7 +118,9 @@
       if(own&&V>3.2){const sides=this.edges(scene,s,env,V,low?6:12);this.last=sides;
         if(this.look!==TENDER)sides.forEach((threads,i)=>scene.spraySheet.weave('craft'+i,s.time,threads,{interval:.036,life:.62}));}
       this.shed+=dt;const step=low?.08:.04;if(this.shed<step)return;
-      const elapsed=Math.min(.12,this.shed),wet=clamp((s.motor?.wetArea??2)/(this.look.full??2.2),0,1),fast=smooth(5,17,V)*wet;this.shed=0;
+      const elapsed=Math.min(.12,this.shed);
+      if(own)this.lipSpray(scene,s,elapsed,env,low);
+      const wet=clamp((s.motor?.wetArea??2)/(this.look.full??2.2),0,1),fast=smooth(5,17,V)*wet;this.shed=0;
       const wind=s.wind||{vx:0,vy:0},stern=scene.model.hullSections[0][0],half=scene.halfBeamAt(stern),many=scene.isRemoteActor?.4:1;
       if(own&&V>3.2)for(const threads of this.last)for(const p of threads)if(p?.strength>.06)scene.shedDrops(s,{...p,drops:!this.look.arms,vx:p.vx+s.vx*this.look.along,vy:p.vy+s.vy*this.look.along,vh:p.jump<p.vh?p.vh*this.look.rise:p.vh},((low?52:this.look.edge)*p.strength+(low?90:420)*p.burst)*elapsed,.45,elapsed);
       if(fast<.03&&!list.some(q=>q.load>.1))return;
@@ -147,6 +149,21 @@
       for(const side of [-1,1]){
         const at=scene.P.bodyPoint(s,{x:stern+.1,y:0,z:side*half*.70}),h=scene.P.waveHeightAt(at.x,at.y,s.time,env);
         scene.shedDrops(s,{x:at.x,y:at.y,h,vx:a.fx*V*.12+a.rx*side*1.2,vy:a.fy*V*.12+a.ry*side*1.2,vh:.9+this.look.kick*V,ax:wind.vx*.12,ay:wind.vy*.12,strength:.7*fast,drops:true},(low?20:this.look.quarter)*many*fast*(.3+smooth(13,26,V))*elapsed,.7,elapsed);
+      }
+    }
+    // A surf wave throws white water up along its lip: drops, and puffs of the
+    // air and water they break into.
+    lipSpray(scene,s,elapsed,env,low){
+      const wave=global.SailingHullWater?.surf.of({main:s})[0];if(!wave)return;
+      const [ax,az,cos,sin]=wave.at,[half,high,,side]=wave.size,tall=clamp(high/1.4,0,1);if(tall<.15)return;
+      const wind=s.wind||{vx:0,vy:0};
+      for(const one of side?[side]:[-1,1])for(let n=(low?8:24)*tall*elapsed*12;scene.sprayRandom()<n;n--){
+        const d=1.3+8.5*scene.sprayRandom()**1.6,lat=one*(.85*half+.29*d+.05+.3*scene.sprayRandom()),x=ax-d*cos-lat*sin,y=-az+d*sin-lat*cos;
+        // Starboard of her way through the water.
+        const rx=-sin*one,ry=-cos*one,h=scene.P.waveHeightAt(x,y,s.time,env)+global.SailingHullWater.surf.shape(wave,s.time,x,-y);
+        const p={x,y,h,vx:s.vx*.55+rx*(.3+scene.sprayRandom()),vy:s.vy*.55+ry*(.3+scene.sprayRandom()),vh:(1.4+2.4*scene.sprayRandom())*tall,ax:wind.vx*.12,ay:wind.vy*.12,strength:.55*tall,heft:.6};
+        scene.shedDrops(s,{...p,drops:true},9,.35,elapsed);
+        scene.shedDrops(s,p,4,.35,elapsed);
       }
     }
     // The rooster tail. Trimmed out, the propeller runs near the surface and
