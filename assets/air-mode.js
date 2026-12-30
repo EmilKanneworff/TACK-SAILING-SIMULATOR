@@ -18,9 +18,9 @@ const CRAFT=global.TackAirCraft=global.TackAirCraft||{};
 const mode={active:false,id:null,s:null,model:null,camera:0,keys:new Set(),toast:null,audio:null,lastHud:0};
 
 // The world the craft fly in, from the game's own sea, wind and land.
-function worldFor(env){
- const P=global.SailingPhysics,W=global.SailingWorld,T=global.SailingTown,bounds=W?.bounds;
- const sea={...env,waveCurrent:env.waveCurrent??env.waves};
+function worldFor(env,boat){
+ const P=global.TackSimulation.physics,W=global.TackSimulation.terrain??global.SailingWorld,T=global.SailingTown,bounds=W?.bounds;
+ const sea={...env,waveCurrent:boat?.seaState??env.waveCurrent,waveProfile:boat?.waveProfile??env.waveProfile};
  return A.world({
   water:(x,y,t)=>P.waveHeightAt(x,y,t,sea),
   sea:(x,y,t)=>{const w=P.waveAt(x,y,t,sea);return {height:w.height,slopeX:w.dx,slopeY:w.dy,vx:w.waterVx,vy:w.waterVy,vz:w.waterVz};},
@@ -46,12 +46,13 @@ function padNear(world,x,y){
 function enter(id,game){
  const craft=CRAFT[id];if(!craft)return false;
  if(global.FriVindLobby?.fleet?.inWorld){message('Fly og helikopter kan ikke bruges i multiplayer endnu.');return false;}
- const st=game.state,world=worldFor(game.env());
+ const st=game.state,world=worldFor(game.env(),st);
  let at={x:st.x,y:st.y,theta:st.theta||0};
  if(craft.physics.CARD.type==='helicopter'){const pad=padNear(world,st.x,st.y);if(pad)at={...at,x:pad.x,y:pad.y,z:pad.h+1.06};else at={...at,z:world.water(st.x,st.y,st.time||0)+30,flying:true};}
  const s=craft.physics.create(world,{...at});s.time=st.time||0;
  if(at.flying){s.engineOn=true;s.engineStart=1;s.rotorSpeed=craft.physics.CARD.rotor.rpm*2*Math.PI/60;s.onGround=false;}
- Object.assign(mode,{active:true,id,s,camera:0,world});
+ const saved={};for(const k of ['x','y','theta','vx','vy','omega','heave','airborne'])saved[k]=st[k];
+ Object.assign(mode,{active:true,id,s,camera:0,world,game,saved,camPos:null});
  document.body.classList.add('air-on');
  hud(true);
  message(craft.physics.CARD.name+': '+(craft.help||'I starter motoren.'));
@@ -60,6 +61,8 @@ function enter(id,game){
 function exit(){
  if(!mode.active)return;
  mode.active=false;document.body.classList.remove('air-on');
+ const st=mode.game?.state;if(st&&mode.saved){Object.assign(st,mode.saved);if(mode.saved.airborne===undefined)delete st.airborne;}
+ if(mode.scene)mode.scene.boatRoot.visible=true;
  if(mode.model){mode.model.group.parent?.remove(mode.model.group);mode.model=null;}
  mode.audio?.stop?.();mode.audio=null;hud(false);
 }
@@ -94,7 +97,7 @@ function inputFrom(keys){
 // so that the sea, the sky and the shadows are drawn around her.
 function fixed(state,env,dt,game){
  mode.game=game;
- const craft=CRAFT[mode.id],s=mode.s,world=mode.world=worldFor(env);
+ const craft=CRAFT[mode.id],s=mode.s,world=mode.world=worldFor(env,state);
  const input={...inputFrom(mode.keys),...(mode.pending||{})};mode.pending=null;
  craft.physics.step(s,input,world,dt,{difficulty:env.difficulty});
  const ang=A.angles(s.q);
@@ -106,7 +109,7 @@ function fixed(state,env,dt,game){
 // Cameras: behind and above, from the cockpit, and from the side.
 const CAMERAS=[{name:'Bagfra',back:14,up:4.5},{name:'Cockpit',cockpit:true},{name:'Fra siden',side:16,up:2},{name:'Langt bagfra',back:40,up:12}];
 function draw(scene,env,dt){
- const s=mode.s,craft=CRAFT[mode.id],T=scene.T;
+ const s=mode.s,craft=CRAFT[mode.id],T=scene.T;mode.scene=scene;
  if(!mode.model){mode.model=craft.build(scene);scene.scene.add(mode.model.group);}
  scene.boatRoot.visible=false;
  const ang=A.angles(s.q),g=mode.model.group;
@@ -144,7 +147,7 @@ function hud(show){
  if(!el){el=document.createElement('div');el.id='airHud';el.className='air-hud';document.body.appendChild(el);
   const css=document.createElement('style');css.textContent=`.air-hud{position:fixed;left:16px;bottom:16px;z-index:40;font:13px/1.35 -apple-system,system-ui,sans-serif;color:#fff;background:rgba(10,22,30,.62);border-radius:14px;padding:12px 14px;min-width:230px;pointer-events:none;backdrop-filter:blur(6px)}
 .air-hud b{font-size:22px;font-weight:600}.air-hud .row{display:flex;gap:16px}.air-hud .row div{min-width:64px}.air-hud small{opacity:.75}.air-hud .warn{color:#ffcf6b}.air-hud .bad{color:#ff7a6b}.air-hud .keys{margin-top:8px;opacity:.85;font-size:12px}
-body.air-on .dock,body.air-on .bottom-bar,body.air-on #dock,body.air-on .hud-bottom{display:none!important}`;document.head.appendChild(css);}
+body.air-on #sailingDock,body.air-on #coach,body.air-on #recoverPanel,body.air-on .touch-controls{display:none!important}.air-group{grid-column:1/-1}`;document.head.appendChild(css);}
  el.hidden=false;const craft=CRAFT[mode.id],h=craft.physics.hud(mode.s,mode.world);
  const n=(v,d=0)=>(Math.round(v*10**d)/10**d).toLocaleString('da-DK',{minimumFractionDigits:d,maximumFractionDigits:d});
  el.innerHTML=`<div class="row"><div><small>Fart</small><br><b>${n(h.speed*KNOT)}</b> kn</div><div><small>Højde</small><br><b>${n(Math.max(0,h.height))}</b> m</div><div><small>Stig</small><br><b>${n(h.climb,1)}</b> m/s</div></div>`
