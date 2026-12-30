@@ -77,8 +77,10 @@ function projectionOf(epsg){
 // Depth in metres at a point, from the pixels around it that lie in water.
 function sampler(raster){
  const {width,height,values,scaleX,scaleY,left,top,nodata}=raster,project=projectionOf(raster.epsg);
- const valid=[...values].filter(v=>Number.isFinite(v)&&v!==nodata&&v!==0);
- const sign=valid.filter(v=>v<0).length>valid.length/2?-1:1;
+ // Counted in a loop: the national model has too many pixels for an array.
+ let valid=0,below=0;
+ for(const v of values)if(Number.isFinite(v)&&v!==nodata&&v!==0){valid++;if(v<0)below++;}
+ const sign=below>valid/2?-1:1;
  return (lat,lon)=>{
   const [x,y]=project(lat,lon),u=(x-left)/scaleX,v=(top-y)/scaleY,i=Math.floor(u),j=Math.floor(v);
   let sum=0,weight=0;

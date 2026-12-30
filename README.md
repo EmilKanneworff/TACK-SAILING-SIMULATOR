@@ -102,6 +102,10 @@ Spillets udgave af øhavet bruger en fjerdedel af de geografiske afstande på å
 
 Kystlinjer, veje, stednavne, skove, marker og hegn er udtrukket og forenklet fra OpenStreetMap. Terrænhøjden er interpoleret fra Copernicus GLO-30. Det samme terræn bruges af landkontakt, kystlæ og 3D-scenen, mens bølgefeltet også bruger vandstrækningen op mod vinden. Havbunden er en beregnet spilmodel, og havnenes bygningsdetaljer er stiliserede. [Datakilder og licenser](ASSETS.md)
 
+### Et andet kort: Nivå Bugt til Helsingør (udkast)
+
+Vælges under **Kort** på startskærmen eller i Menu, eller med `?kort=oeresund`. `assets/regions.js` har listen over kort; `assets/oeresund-data.js` er bygget af `scripts/build-oeresund.cjs` ud fra GeoDanmark (© Klimadatastyrelsen og kommunerne, CC BY 4.0), Danmarks Dybdemodel, EMODnet og OpenStreetMap (© bidragydere, ODbL 1.0) til det, de første ikke dækker. Ikke til navigation.
+
 ### Havne i 1:1
 
 Målestokken er 1:1 inden for 300 m af midten af Faaborg Havn, 105 m i Dyreborg og 85 m ved Bjørnø Bro. Derfra trækkes kortet jævnt sammen og går over i kvartmålet henholdsvis 525, 180 og 175 spilmeter fra midten. `fromMetric` og `toMetric` i `assets/archipelago.js` er de eneste steder, hvor omregningen sker.

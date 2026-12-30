@@ -75,7 +75,7 @@ const EXHAUST={yacht:{x:-6.1,y:.16,z:-1.0},dinghy:{x:-4.6,y:.16,z:-.6}};
 // Buoys lie just outside the harbours, with room to swing, in 13-14 m of water
 // and at least 85 m from the routes and marks on the chart.
 const buoys=[['faaborg-1','Faaborg 1',133,-140],['faaborg-2','Faaborg 2',313,-110],['dyreborg-1','Dyreborg 1',-286,-611],
- ['dyreborg-2','Dyreborg 2',-426,-701],['bjorno-1','Bjørnø 1',94,-671],['bjorno-2','Bjørnø 2',54,-621]].map(([id,name,x,y])=>({id,name,x,y}));
+ ['dyreborg-2','Dyreborg 2',-426,-701],['bjorno-1','Bjørnø 1',94,-671],['bjorno-2','Bjørnø 2',54,-621]].map(([id,name,x,y])=>({id,name,x,y})).filter(()=>!root.TackRegion?.world);
 const LIMIT={anchorSpeed:2*KNOT,mooringSpeed:1.5*KNOT,mooringReach:4,berthSpeed:1.5*KNOT,berthReach:3.5};
 
 const list=boatId=>(GEAR[config(boatId).id]||[]).slice();
@@ -650,7 +650,7 @@ function portAt(x,y){
  for(const p of root.SeaChart?.ports||[]){const distance=Math.hypot((p.cx??p.x)-x,(p.cy??p.y)-y);if(!best||distance<best.distance)best={port:p,distance};}
  return best?.port;
 }
-const portName=(x,y)=>portNames[portAt(x,y)?.id]||'Broen';
+const portName=(x,y)=>{const p=portAt(x,y);return portNames[p?.id]||p?.name||'Broen';};
 function berthOrder(s,c,g,env,order,dt){
  let b=g.berth;
  if(!b){
