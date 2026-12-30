@@ -221,7 +221,7 @@ class FineWater{
       const sin=Math.sin(kept.heel),halfL=Math.max(.6,hull.length/2);
       // Heeled, she presses a narrower patch out to leeward.
       const halfB=Math.max(CELL*1.2,hull.beam/(cat?3:1)/2*(cat?1:1-.3*Math.abs(sin)));
-      const share=model.id==='ferry'?FERRY:model.kind==='motor'?MOTOR:1+(DINGHY/SHARE-1)*smooth(2.2,3.6,hull.length)*(1-smooth(5,9,hull.length));
+      const share=model.carFerry?1.6:model.id==='ferry'?FERRY:model.kind==='motor'?MOTOR:1+(DINGHY/SHARE-1)*smooth(2.2,3.6,hull.length)*(1-smooth(5,9,hull.length));
       const round=hull.transom?0:.45,lean=clamp(hull.trim*5,-.8,.8);
       let area=0;
       for(let a=0;a<20;a++){const f=(a+.5)/10-1;area+=(1-f*f*(f>0?1:hull.transom?.15:.6))*(1+lean*f)*halfB*Math.sqrt(Math.max(0,1-f*f*(f>0?1:round)))*.1*halfL;}

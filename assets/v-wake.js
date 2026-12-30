@@ -49,7 +49,7 @@ class VWake{
     // A dinghy the size of a Laser is small in the picture, so her arms are
     // drawn a little steeper and wider to read as well as a motor boat's.
     const dinghy=smooth(2.2,3.6,waterline)*(1-smooth(4.5,7,waterline));
-    const strength=steepness(speed,waterline,now.planing||0,wet,fx.heaviness??0)*mix(.95,1.05,smooth(2,7,waterline))*(1+.22*dinghy);
+    const strength=steepness(speed,waterline,now.planing||0,wet,fx.heaviness??0)*mix(.95,1.05,smooth(2,7,waterline))*(1+.22*dinghy)*(m.carFerry?1.8:1);
     if(strength<.012)return false;
     const reach=limit(5.5*length+7*speed,12,150),stem=m.hullSections?.at(-1)?.[0]??length*.46;
     let back=0,x=0,z=0,left=Infinity,right=-Infinity,low=Infinity,high=-Infinity;
@@ -79,7 +79,7 @@ class VWake{
     const offset=actor.isCat?Math.max(...m.hullOffsets.map(Math.abs)):0;
     const spread=back*slope+offset+2*wave;
     u.vwBox.value[n].set((left+right)/2,(low+high)/2,Math.hypot(right-left,high-low)/2+spread,straight?0:1);
-    u.vwShape.value[n].set(wave,limit(.11+.035*length,.16,.8)+.05*dinghy,slope,offset+beam*.14);
+    u.vwShape.value[n].set(wave,limit(.11+.035*length,.16,.8)*(m.carFerry?1.8:1)+.05*dinghy,slope,offset+beam*.14);
     // White along the ridge: a trace at hull speed, a clear line on the plane.
     u.vwMore.value[n].set(length,froude,.07*smooth(.28,.45,froude)+.30*smooth(.5,1.1,froude),back);
     return true;
@@ -141,8 +141,11 @@ const shader=`
         inside=smoothstep(-.3*w,1.4*w,-n)*exp(min(0.,n)/(2.*wave))*smoothstep(-4.*wave-2.*w,-3.*wave,n)*fine;
         feather=-1.05*S*sn*inside;
         // Athwart crests between the arms, seen only below hull speed.
-        if(more.y<.65&&n<-wave)athwart=.2*S*sin(4.1888/wave*back)*smoothstep(wave,2.*wave,-n)*exp(min(0.,n+wave)/(2.*wave))*(1.-smoothstep(.45,.65,more.y))*fine;
+        // A ship of thirty metres and more leaves a high wave astern of her too.
+        float deep=more.x>30.?.15*wave:wave;
+        if(more.y<.65&&n<-deep)athwart=(more.x>30.?.7:.2)*S*sin(4.1888/wave*back)*smoothstep(deep,2.*deep,-n)*exp(min(0.,n+deep)/(2.*wave))*(1.-smoothstep(.45,.65,more.y))*fine;
       }
+      if(more.x>30.)shade.x+=1.6*athwart;
       float dBack=-sine*across+feather*.8165-athwart,dSide=cosine*across-feather*.5774;
       sum+=astern*dBack+aside*dSide;
       float strong=clamp(S/.2,0.,1.);
