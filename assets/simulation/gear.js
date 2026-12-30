@@ -30,6 +30,8 @@ const ANCHOR=root.SailingBoatCards.table('anchor');
 // times too quick. The pull is not, so the boat's weight on the line still slows it.
 // The fall is close to the real one for an anchor with its chain.
 const LINE_SPEED={fall:2.4,pay:2.4,haul:3.4,start:2.5};
+// How much harder a dragged anchor bites per m/s the boat pulls away, and at most.
+const GRIP_SPEED=.15,GRIP_MOST=25,STRETCH_MOST=1.12;
 // Holding power as a multiple of the anchor's weight, on a level pull, and how
 // deep the flukes can dig.
 const BOTTOM={
@@ -537,12 +539,20 @@ function anchorLoad(s,c,g,frame,dt,pull){
  a.capacity=most*(.18+.82*a.set);
  // Hauled home at a steep angle it is not dragged but broken out.
  if(a.heave>1&&line.uplift>0&&line.H>a.capacity)a.loose=true;
- const resist=1.4*a.capacity+40,ploughs=a.capacity+1.2*resist;let speed=line.H>a.capacity?Math.min(1.2,(line.H-a.capacity)/resist):0;
+ // Towed faster through the ground it bites harder: the boat's own pull away
+ // from it is what the flukes and chain dig against, so lying to it under gas
+ // she makes little way. Hauled home it is not held back.
+ const level=clamp(1-line.uplift/(25*DEG),0,1),grip=a.phase==='down'?1+level*Math.min(GRIP_MOST,Math.max(0,away)/GRIP_SPEED):1;
+ const resist=1.4*a.capacity+40,ploughs=(a.capacity+1.2*resist)*grip;let speed=line.H>a.capacity?Math.min(1.2,(line.H-a.capacity)/(resist*grip)):0;
  // A taut chain hardly stretches, so a wave can ask for any pull. The boat
  // never feels more than the anchor gives while it ploughs through the bottom.
  // Hauled in or towed faster than that it comes along: the line gets no longer.
- if(line.H>ploughs)speed+=Math.max(0,X-Math.sqrt(Math.max(0,a.rode**2-(bow.z-a.bed)**2))*(1+ploughs/k.EA))/dt;
- const share=line.H>a.capacity?Math.min(1,ploughs/line.H):1,HL=line.H*share,V=line.V*share;
+ // A rope stretches at most an eighth before it is the anchor that must give,
+ // so a boat that runs out to the end of it at speed tears the anchor along
+ // and is held back by all the ground can give.
+ const reach=Math.sqrt(Math.max(0,a.rode**2-(bow.z-a.bed)**2)),stretched=X>reach*STRETCH_MOST;
+ if(line.H>ploughs||stretched)speed+=Math.max(0,X-reach*Math.min(STRETCH_MOST,1+ploughs/k.EA))/dt;
+ const share=line.H>a.capacity?Math.min(1,ploughs/line.H):1,HL=stretched?Math.max(line.H*share,ploughs):line.H*share,V=line.V*share;
  const drag=HL?clamp(.25*c.mass*away*HL/(HL+.01*c.mass*G),-HL,HL):0,H=HL+drag;
  pull(point,H*nx,H*ny,-V);
  a.load=H;a.tension=Math.hypot(H,V);a.uplift=line.uplift;

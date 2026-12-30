@@ -171,6 +171,21 @@ const CARDS={
   // A forged iron anchor on a walrus-hide rope, hauled in by many hands.
   anchor:{mass:20,chain:3,rope:60,chainMass:1,EA:3e4,pull:2400,maxDepth:24,windlass:'hands'},
   mark:250
+ },
+ hobie16:{
+  // No daggerboard and no kicker: the sheet, a small anchor and the two on the wire.
+  gear:['anchor','release','berth','balance'],
+  anchor:{mass:2.5,chain:2,rope:40,chainMass:.7,EA:2e4,pull:300,maxDepth:16,windlass:'hands'},
+  line:[2e4,180],
+  mark:35,
+  skin:{name:'laminate',mu:.9,e:1.2},
+  course:{expectedUpwindVMG:3.2,gateWidth:26, roundingRadius:8, reach:1.2},
+  near:14.5,
+  hull:{hard:1.05,lap:.48,flow:[.3,2.8,.34],fast:[3,9,.44],rate:1.10,long:2.3,slap:'shell',splash:1},
+  rig:{rig:.55,halyard:0,pitch:1.05,flap:1,strain:.3,pawl:3000},
+  wake:{wake:.45,wave:.075,spacing:.34,life:20,response:.11},
+  // She sails with a hull in the air, so she is further over than a dinghy before it counts.
+  upright:18
  }
 };
 // One thing of every card that has it, by boat id: the tables the files held.

@@ -9,12 +9,37 @@ const chart=scope.SeaChart,port=id=>chart.ports.find(p=>p.id===id);
 const MAPPED=['faaborg-havn','dyreborg-havn','bjorno-havn'];
 const quarter=map.horizontalScale;
 
+// Compass 232 to 358 degrees: west to north of Faaborg harbour.
+const towardsBay=(east,north)=>{const a=(Math.atan2(east,north)*180/Math.PI+360)%360;return a>232&&a<358;};
+const BAY={x:-20,y:130,far:14000};
+
+test('the bay north west of Faaborg has its true shape, without a fold',()=>{
+  // Points on the mapped shore of the bay, metres from the map origin: the
+  // north shore, the inner west end and the west shore.
+  for(const [x,y] of [[-670,930],[-321,621],[-1083,-469],[-1450,558],[-1800,200]]){
+    const p=map.fromMetric(x,y),off=Math.hypot(p.x-(x+15),p.y-(y-97.5));
+    assert.ok(off<25,`${x}, ${y} is ${off.toFixed(0)} m off`);
+  }
+  for(let a=233;a<358;a+=3){
+    const c=Math.sin(a*Math.PI/180),s=Math.cos(a*Math.PI/180);let last=0;
+    for(let r=10;r<=BAY.far;r+=10){
+      const p=map.fromMetric(BAY.x+r*c,BAY.y+r*s),value=Math.hypot(p.x-BAY.x*quarter,p.y-BAY.y*quarter);
+      assert.ok(value>last,`${a} degrees keeps its order at ${r}`);
+      last=value;
+    }
+    assert.ok(Math.abs(last-BAY.far*quarter)<1e-6,'quarter scale far out');
+  }
+});
+
 test('each harbour is 1:1 locally and joins the quarter-scale map without a fold',()=>{
   assert.deepEqual(map.harbours.map(h=>h.id),MAPPED);
   for(const h of map.harbours){
     const cx=h.x/quarter,cy=h.y/quarter,outer=h.outer/quarter;
     for(let k=0;k<16;k++){
       const c=Math.cos(k*Math.PI/8),s=Math.sin(k*Math.PI/8);
+      // Towards the bay north west of Faaborg the true scale reaches further;
+      // that is checked by itself below.
+      if(h.id==='faaborg-havn'&&towardsBay(c,s))continue;
       const at=r=>{const p=map.fromMetric(cx+r*c,cy+r*s);return (p.x-h.x)*c+(p.y-h.y)*s;};
       assert.ok(Math.abs(at(h.radius)-h.radius)<1e-9,'true scale at the inner edge');
       let last=0,slope=1;
@@ -37,6 +62,7 @@ test('the map can be inverted and is unchanged outside the harbour zones',()=>{
     const x=-7000+15000*((i*.6180339887)%1),y=-9500+10500*((i*.7548776662)%1);
     const p=map.fromMetric(x,y),q=map.toMetric(p.x,p.y);
     assert.ok(Math.hypot(q.x-x,q.y-y)<1e-6);
+    if(towardsBay(x-BAY.x,y-BAY.y)&&Math.hypot(x-BAY.x,y-BAY.y)<BAY.far)continue;
     if(map.harbours.every(h=>Math.hypot(x*quarter-h.x,y*quarter-h.y)>h.outer))
       assert.deepEqual(p,{x:x*quarter,y:y*quarter});
   }
