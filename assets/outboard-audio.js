@@ -17,7 +17,7 @@ const VOICES={
  gummi:{engine:'twin',engines:1,full:6000,level:.8},
  speedboat:{engine:'v8',engines:1,full:4800,level:.9},
  // Two racing V8s, the Mahogni's voice wound higher.
- racerkat:{engine:'v8',engines:2,full:6000,level:1},
+ racerkat:{engine:'v8',engines:2,full:6400,level:1},
  // The Minijet has a water scooter's engine, smaller than the jetski's.
  minijet:{engine:'jet',engines:1,full:7000,level:.78,pump:true}
 };

@@ -1,8 +1,8 @@
 /* Racerkat 40, drawn over the lines the simulation floats on: two narrow
    sponsons with sharp noses, a wing deck between them that starts a little aft
-   of the bows, an open cockpit far aft behind a low wrap-round screen, two
-   fairings behind the heads, louvred engine covers and two surface drives out
-   behind the transom. Red with white flashes and a dark centre deck; the
+   of the bows, an open cockpit far aft behind a low wrap-round screen,
+   fairings behind the heads and two V8 racing outboards on the transoms, the
+   RIB's engine with a badge of their own. Red with white flashes and a dark centre deck; the
    shapes are from photographs of offshore catamarans of about 40 feet, the
    name and colours are her own. Wheel, levers, drives and driver follow the
    simulation. */
@@ -14,12 +14,14 @@
   // The cockpit and the engine covers, and the driver's place to starboard.
   const WELL={aft:-4.55,fore:-2.05,half:.98,floor:.40};
   const HELM={x:-3.05,z:.46,wheel:[-2.47,.82,.46],lever:[-2.52,.72,.02]};
-  const DRIVE_AT={x:-6.10,y:-.20};
+  // Where the outboards' brackets hang; their propellers lie .6 m aft of this
+  // and 1.12 m under it.
+  const ENGINE={x:-6.45,y:.60};
   // The top of the deck: all but flat, with a long low swell towards the cockpit.
   const swell=(x,z)=>.15*smooth(5.2,-1.6,x)*(1-smooth(.5,1.7,Math.abs(z)));
   const top=(x,z)=>data().LINES.sheer.y(x)+swell(x,z);
   // Where the wing deck ends forward, at this distance from the middle.
-  const nose=z=>3.35+1.35*clamp(Math.abs(z)/data().HULLS,0,1)**2;
+  const nose=z=>3.55+1.40*clamp(Math.abs(z)/data().HULLS,0,1)**2;
 
   // A grid of points made into one surface, with its own colour for each cell.
   function grid(kit,rows,color){
@@ -83,16 +85,15 @@
     for(const z of [.28,.46,.64])kit.place(new T.CylinderGeometry(.06,.06,.02,14),PIPING,-2.43,.77,z,0,0,Math.PI/2);
     kit.box(-2.44,.75,-.46,.012,.11,.34,'#1f5570',0,0,.12);
   }
-  // Louvred covers over the two engines, a hatch forward and non-slip strips.
+  // Two lockers aft, a hatch forward and non-slip strips.
   function fittingsOnDeck(kit,metal){
     const {HULLS,LINES:L}=data();
     for(const s of [-1,1]){
       const z=s*.62;
-      soft(kit,-5.35,top(-5.3,z)+.07,z,1.30,.18,.80,CARBON,{r:.08,taper:.86});
-      for(let i=0;i<6;i++)kit.box(-5.85+i*.20,top(-5.3,z)+.165,z,.07,.012,.54,DARK);
+      soft(kit,-5.45,top(-5.4,z)+.02,z,1.20,.06,.72,CARBON,{r:.025});
       // A skid strip along the deck of each sponson and its cleats.
       kit.box(1.6,L.sheer.y(1.6)+.006,s*HULLS,3.6,.008,.16,CARBON);
-      for(const x of [-5.8,-.9,4.4]){const out=s*(HULLS+L.sheer.z(x)-.07);metal.box(x,L.sheer.y(x)+.03,out,.20,.035,.04,CHROME);}
+      for(const x of [-6.1,-.9,4.6]){const out=s*(HULLS+L.sheer.z(x)-.07);metal.box(x,L.sheer.y(x)+.03,out,.20,.035,.04,CHROME);}
       pipe(metal,[[-4.5,top(-4.5,s*1.0),s*1.06],[-4.38,top(-4.4,s*1.0)+.13,s*1.06],[-2.3,top(-2.3,s*1.0)+.13,s*1.06],[-2.18,top(-2.2,s*1.0),s*1.06]],.016,CHROME,{round:.05,sides:6});
     }
     soft(kit,1.5,top(1.5,0)+.012,0,.70,.03,.56,WHITE,{r:.01});
@@ -105,24 +106,6 @@
       for(let i=0;i<B.length-1;i++){const q=[B[i],B[i+1],U[i+1],U[i]];glass.quad(...(side>0?q:q.reverse()),'#24343f');}
       pipe(metal,U,.016,CARBON,{round:.15,sides:6,caps:false});
     }
-  }
-  // A surface drive: the housing on the transom, the shaft that runs straight
-  // out aft, a cleaver propeller half out of the water and a rudder behind it.
-  function drive(scene,side,paint,steel){
-    const T=scene.T,Kit=global.SailingBoatDetails.Kit,k=new Kit(T),pk=new Kit(T),z=side*data().HULLS;
-    const tilt=new T.Group(),steer=new T.Group(),propeller=new T.Group();
-    tilt.position.set(DRIVE_AT.x,DRIVE_AT.y,z);tilt.add(steer);
-    soft(k,-.09,.0,0,.20,.30,.34,DRIVE,{r:.06});
-    k.rod([-.10,-.08,0],[-.46,-.32,0],.062,DRIVE,10,.045);
-    k.box(-.30,-.08,0,.46,.022,.30,DRIVE);
-    soft(k,-.72,-.20,0,.18,.62,.035,CHROME,{r:.012,taper:1.2});
-    k.box(-.52,.08,0,.46,.03,.06,DRIVE);
-    steer.add(k.build(paint));
-    for(let i=0;i<5;i++){const a=i*Math.PI*2/5;pk.place(new T.BoxGeometry(.045,.17,.012),'#c3cbcd',0,Math.cos(a)*.11,Math.sin(a)*.11,a,.5,0);}
-    pk.place(new T.ConeGeometry(.045,.12,10),'#c3cbcd',-.06,0,0,0,0,Math.PI/2);
-    propeller.add(pk.build(steel));propeller.position.set(-.50,-.32,0);steer.add(propeller);
-    scene.hull.add(tilt);tilt.name='racerkat-drive';
-    return {tilt,steer,propeller,spin:0};
   }
   function wheel(scene,paint){
     const T=scene.T,Kit=global.SailingBoatDetails.Kit,k=new Kit(T);
@@ -139,18 +122,18 @@
     sponsons(kit);wing(kit);
     scene.deckMaterial=gloss;scene.hullMesh=kit.build(gloss);scene.hullMesh.name='racerkat-hull';scene.hullMesh.castShadow=scene.hullMesh.receiveShadow=true;scene.hull.add(scene.hullMesh);
     scene.laserHullSurfaces=[scene.hullMesh];
-    const drives=[-1,1].map(side=>drive(scene,side,paint,steel));scene.rudder=drives[1].steer;
+    const at={...ENGINE,z:data().HULLS},drives=[-1,1].map(side=>global.TackRib.engine(scene,side,paint,gloss,steel,at,'500 hk'));scene.rudder=drives[1].steer;
     const helm=wheel(scene,paint);
     scene.buildSailor();const person=scene.person;scene.helmPerson=person;
     const {LINES:L,HULLS}=data(),lamp=(x,y,z,color)=>{const mesh=scene.mesh(new T.SphereGeometry(.035,8,6),new T.MeshBasicMaterial({color}),scene.hull);mesh.position.set(x,y,z);mesh.visible=false;return mesh;};
-    const lamps=[lamp(4.6,L.sheer.y(4.6)+.05,HULLS,'#3dff8b'),lamp(4.6,L.sheer.y(4.6)+.05,-HULLS,'#ff4030'),lamp(-6.0,1.20,0,'#fffbe0')];
+    const lamps=[lamp(4.6,L.sheer.y(4.6)+.05,HULLS,'#3dff8b'),lamp(4.6,L.sheer.y(4.6)+.05,-HULLS,'#ff4030'),lamp(-6.3,1.20,0,'#fffbe0')];
     const effects=new global.TackFastWater(scene);
     scene.craft={drives,wheel:helm,lamps,person,ride:new Ride(),effects,helm:0,time:null,trim:null,top:1.6,grips:grips(lamps),lit:{motor:drives.map(d=>d.tilt),bridge:[helm.group,...helm.levers]},detach:()=>effects.dispose()};
     scene.boatRoot.userData.ferry=scene.craft;
   }
   // Where to take hold of her when a part is pressed. See part-grips.js.
   function grips(lamps){
-    const [x,y,z]=HELM.wheel,h=data().HULLS,list=[{part:'bridge',a:[x,y-.2,z],b:[x,y+.2,z],r:.22},...[-h,h].map(s=>({part:'motor',a:[DRIVE_AT.x-.7,-.52,s],b:[DRIVE_AT.x,-.1,s],r:.22})),{part:'moor',a:[5.2,.8,h],b:[5.6,.8,h],r:.16}];
+    const [x,y,z]=HELM.wheel,h=data().HULLS,list=[{part:'bridge',a:[x,y-.2,z],b:[x,y+.2,z],r:.22},...[-h,h].map(s=>({part:'motor',a:[ENGINE.x-.3,ENGINE.y-.9,s],b:[ENGINE.x-.2,ENGINE.y+.8,s],r:.3})),{part:'moor',a:[5.2,.8,h],b:[5.6,.8,h],r:.16}];
     for(const {position:p} of lamps)list.push({part:'lights',a:[p.x,p.y-.03,p.z],b:[p.x,p.y+.03,p.z],r:.12});
     return ()=>list;
   }
@@ -176,19 +159,21 @@
     for(const [i,e] of f.drives.entries()){
       const own=m.engines?.[i]||{},rpm=Math.abs(own.rpm||0),way=(own.gear||0)<0?-1:1;
       global.TackShake.outboard('racerkat',s,e,i,f.trim,rpm);e.steer.rotation.y=s.rudder||0;
-      const turns=rpm/60/c.propulsion.gear*(own.gear?1:0);e.spin=(e.spin+(turns*dt>.19?.19+.04*Math.sin(s.time*37+i):turns*dt)*Math.PI*2*way*(i?-1:1))%(Math.PI*2);e.propeller.rotation.x=e.spin;
+      // Past one blade's turn a frame the eye sees only a blur.
+      const turns=rpm/60/c.propulsion.gear*(own.gear?1:0);e.spin=(e.spin+(turns*dt>.31?.31+.05*Math.sin(s.time*37+e.side):turns*dt)*Math.PI*2*way*-e.side)%(Math.PI*2);e.propeller.rotation.x=e.spin;
       f.wheel.levers[i].rotation.z=-global.TackShake.notch(own.order??m.order??0,own.gear||0)*.62+.05;
     }
     for(const lamp of f.lamps)lamp.visible=!!m.lights;
     pose(scene,f,s);
     f.effects.update(scene,s,dt,env);
+    global.TackExhaust.outboard(scene,s,dt,env,f.drives,.55);
   }
   // Fixed gear, drawn through the shared fittings kit.
   function fittings(kit,metal,scene){
     const T=scene.T,glass=new global.SailingBoatDetails.Kit(T);
     cockpit(kit);fittingsOnDeck(kit,metal);screen(metal,glass);
     const panes=glass.build(new T.MeshStandardMaterial({color:'#1b2830',transparent:true,opacity:.72,roughness:.05,metalness:.2,envMapIntensity:1.7,depthWrite:false,side:T.DoubleSide}));panes.castShadow=false;panes.name='racerkat-glass';scene.hull.add(panes);
-    return {vane:false,staff:[-6.0,.80,0],flag:[.42,.30]};
+    return {vane:false,staff:[-6.3,.80,0],flag:[.42,.30]};
   }
   global.TackRacerkat={build,update,fittings,HELM};
 })(globalThis);

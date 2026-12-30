@@ -459,7 +459,7 @@
   longship:make('longship','Langskibet','Vikingeskib på 29,3 meter med råsejl og 60 årer.',root.SailingLongship.config()),
   minijet:make('minijet','Minijet 22','Lille jetbåd i aluminium på 3,05 meter. 60 hk og vandstråle.',root.SailingMinijet.config()),
   speedboat:make('speedboat','Daycruiser 21','Daycruiser på 6,30 meter med kahyt, til syv. 220 hk V6 indenbords med hækaggregat.',root.SailingSpeedboat.config()),
-  racerkat:make('racerkat','Racerkat 40','Offshore-katamaran på 12,2 meter med to motorer på 1100 hk. Over 90 knob.',root.SailingRacerkat.config()),
+  racerkat:make('racerkat','Racerkat 40','Offshore-katamaran på 13,4 meter med to påhængsmotorer på 500 hk. Over 90 knob.',root.SailingRacerkat.config()),
   optimist:make('optimist','Optimistjolle','2,31 meter. Børnenes jolle med sprydsejl.',root.SailingOptimist.config()),
   folkboat:make('folkboat','Folkebåd','Klinkbygget træbåd på 7,68 meter med lang køl og rorpind.',root.SailingFolkboat.config()),
   hobie16:make('hobie16','Hobie 16','Strandkatamaran på 5,05 meter med to i trapez og ingen sværd.',root.SailingHobie16.config())

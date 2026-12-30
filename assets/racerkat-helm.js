@@ -4,20 +4,21 @@
   'use strict';
   const {CRAFT,page:{ahead,KNOT}}=global.TackHelms,RIB=CRAFT.rib;
   CRAFT.racerkat={...RIB,
-    help:{eyebrow:'Racerkat 40',title:'To skrog. Over 90 knob.',intro:'En offshore-katamaran på 12,2 meter med to racermotorer på 1100 hk. Luften under dækket mellem skrogene bærer noget af vægten ved høj fart. Hun når cirka 97 knob i stille vand.',keys:[
+    help:{eyebrow:'Racerkat 40',title:'To skrog. Over 90 knob.',intro:'En offshore-katamaran på 13,4 meter med to påhængsmotorer på 500 hk. Luften under dækket mellem skrogene bærer noget af vægten ved høj fart. Hun når cirka 94 knob i stille vand.',keys:[
       ['↑ / ↓','Skub gashåndtagene frem eller tilbage. De bliver, hvor du slipper dem, og standser i neutral.'],
-      ['← / →','Drej rattet. Begge drev drejer med. 0 retter rattet op.'],
+      ['← / →','Drej rattet. Begge motorer drejer med. 0 retter rattet op.'],
       ['Q / E','Drej på stedet mod bagbord / styrbord. Den ene motor går frem, den anden bak.'],
-      ['+ / −','Trim drevene op / ned, så længe du holder. O slår auto-trim til og fra.'],
+      ['U','Vip motorerne helt op af vandet eller helt ned med ét tryk. J sænker dem også.'],
+      ['+ / −','Trim motorerne op / ned, så længe du holder. O slår auto-trim til og fra.'],
       ['X · N','Brems, til båden ligger stille · Neutral, så båden glider'],
       ['H, så 4–6','Fortøj ved en bro, eller kast los.'],
       ['L · T','Lanterner · Horn']],tips:[
-      ['Fuld fart.','Der går cirka 15 sekunder fra stille til over 90 knob.'],
+      ['Fuld fart.','Der går cirka 13 sekunder fra stille til over 90 knob.'],
       ['Sving.','Ved høj fart skal rattet næsten ikke flyttes. Svinget bliver stort, så tag gassen af først.'],
       ['Bølger.','I store bølger flyver hun. På Let tager føreren selv gas af. På Svær gør du det, ellers kan hun gå rundt.'],
       ['I havnen.','Hun er lang og hurtig. Sejl under 5 knob, og drej med Q og E.']]},
     difficulty:{easy:'Du styrer gas og rat. Føreren tager selv gas af i skarpe sving og når båden flyver.',hard:'Du styrer alt, også når båden flyver hen over bølgerne.'},
-    camera:'DREJ PÅ STEDET Q / E · DREV OP U / NED J · BREMS X',cameras:{4:'Fra cockpittet'},
+    camera:'DREJ PÅ STEDET Q / E · MOTORER OP U / NED J · BREMS X',cameras:{4:'Fra cockpittet'},
     names:{bridge:'Rat og gas',motor:'Motorer'},
     advice(state,helm){
       const m=state.motor,way=ahead(state)*KNOT,gas=m.order||0,spinning=Math.abs(m.bow||0)>.2;

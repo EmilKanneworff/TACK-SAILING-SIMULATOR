@@ -21,10 +21,11 @@ function sail(seconds, { env = CALM, steer = () => 0, difficulty = 'hard', throt
 }
 
 test('she is a catamaran of the size said', () => {
-  assert.equal(c.length, 12.2);
+  assert.equal(c.length, 13.4);
   assert.ok(c.beam > 3.3 && c.beam < 3.6, `${c.beam} m beam`);
   assert.equal(c.hullOffsets.length, 2);
-  assert.ok(c.mass > 5000 && c.mass < 7000, `${c.mass} kg`);
+  // Fuel and two people; the second is a guest, some 80 kg more.
+  assert.ok(c.mass + 80 > 3800 && c.mass + 80 < 4200, `${c.mass} kg`);
 });
 
 test('at rest she floats level on both hulls', () => {
