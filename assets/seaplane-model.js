@@ -201,7 +201,7 @@ global.TackAirCraft=global.TackAirCraft||{};
 global.TackAirCraft.terne={
  physics:global.TackSeaplane,build,update,tap:(code,s)=>global.TackSeaplane.tap(code,s),readings,eye:[.45,0,1.1],
  spray:(scene,s,world,env)=>spray(scene,s,world,env,global.TackAirCraft.terne._model),
- keys:'W/S gas · ↑/↓ pind (↓ = næsen op) · ←/→ krængeror · A/D sideror · F flaps · G vandror · I motor · C kamera · R igen',
+ keys:'W/S gas · ↑/↓ pind (↓ = næsen op) · ←/→ krængeror · A/D sideror · F flaps · G vandror · I motor',
  help:'Tryk I for motoren, giv fuld gas med W, hold ↓ for at løfte næsen ved ca. 45 knob.',
  about:'Lille højvinget tosædet vandflyver på to pontoner. Tal fra en typisk skoleflyver: 750 kg, 110 kW (150 hk), spændvidde 10,7 m.'
 };

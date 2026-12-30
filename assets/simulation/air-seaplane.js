@@ -65,7 +65,23 @@ function floatPoints(c){
  return out;
 }
 
+// Open water near (x,y), clear of land for a wingspan around, and the heading
+// with the longest free run for a takeoff. Null when there is none in reach.
+function openWater(world,x,y,card=CARD){
+ if(!world.ground)return null;
+ const dry=(px,py)=>world.ground(px,py)!=null,clear=(px,py)=>{if(dry(px,py))return false;for(let k=0;k<8;k++){const a=k*Math.PI/4;if(dry(px+Math.cos(a)*card.span,py+Math.sin(a)*card.span))return false;}return true;};
+ const run=(px,py,a)=>{let d=0;for(;d<600;d+=20)if(dry(px+Math.cos(a)*d,py+Math.sin(a)*d))break;return d;};
+ for(let r=0;r<=900;r+=20){const n=r?Math.max(8,Math.round(r/8)):1;let best=null;
+  for(let k=0;k<n;k++){const b=k/n*Math.PI*2,px=x+Math.cos(b)*r,py=y+Math.sin(b)*r;if(!clear(px,py))continue;
+   for(let j=0;j<16;j++){const a=j/16*Math.PI*2,d=run(px,py,a);if(!best||d>best.run)best={x:px,y:py,theta:a,run:d};}}
+  if(best&&best.run>=500)return best;
+ }
+ return null;
+}
+
 function create(world,{x=0,y=0,z,theta=0,card=CARD}={}){
+ // Start on open water: a seaplane cannot be put on a quay or among moored boats.
+ if(z==null&&world.ground){const w=openWater(world,x,y,card);if(w){x=w.x;y=w.y;theta=w.theta;}}
  const g=world.ground?.(x,y),water=world.water(x,y,0);
  const s=A.createBody(card,{x,y,z:z??(g!=null&&g>water?g:water)+1.2,theta});
  Object.assign(s,{kind:'seaplane',points:floatPoints(card),throttle:0,engineOn:false,engineStart:0,rpm:0,propAngle:0,
@@ -269,6 +285,8 @@ function water(s,acc,world,dt,t,input,env){
 function judge(s,world,t){
  if(s.crashed)return;
  const c=s.card,ang=A.angles(s.q);
+ // Running into a quay, a beach or a roof at speed: floats are not wheels.
+ if(s.contacts.some(k=>k.ground)&&Math.hypot(s.vx,s.vy)>6)return crash(s,'ramte land');
  if(s.onWater||s.contacts.length){
   if(Math.abs(ang.roll)>c.limits.roll)return crash(s,'kæntret');
   if(Math.abs(ang.pitch)>c.limits.pitch&&s.wet>0)return crash(s,'slog kolbøtte');
@@ -277,12 +295,14 @@ function judge(s,world,t){
   if(p[2]<(g!=null&&g>w?g:w)+.05)return crash(s,'vingespidsen ramte '+(g!=null&&g>w?'jorden':'vandet'));}
  if(s.rpm>300){const pr=c.engine.prop,bottom=A.pointWorld(s,[pr.at[0],0,pr.at[2]-pr.radius]),w=world.water(bottom[0],bottom[1],t);
   if(bottom[2]<w)return crash(s,'propellen ramte vandet');}
+ const nose=A.pointWorld(s,c.engine.prop.at),gn=world.ground?.(nose[0],nose[1]);
+ if(gn!=null&&nose[2]<gn)return crash(s,'fløj ind i land');
  if(world.obstacles){const hit=world.obstacles(s.x,s.y,s.z,c.span/2);if(hit)return crash(s,hit);}
 }
-function crash(s,why){if(s.crashed)return;s.crashed=why;s.events.push('havari');s.engineOn=false;s.throttle=0;}
+function crash(s,why){if(s.crashed)return;s.crashed=why;s.events.push('havari');s.engineOn=false;s.throttle=0;s.airspeed=0;s.stall=false;}
 function settleWreck(s,world,dt){
  const water=world.water(s.x,s.y,s.time),g=world.ground?.(s.x,s.y),floor=g!=null&&g>water?g+.3:water-.4;
- s.vx*=.95;s.vy*=.95;s.vz=0;s.w=[0,0,0];s.rpm*=.9;s.z+=(floor-s.z)*Math.min(1,dt*.8);s.time+=dt;
+ s.vx*=.95;s.vy*=.95;s.vz=0;s.w=[0,0,0];s.rpm*=.9;s.airspeed=0;s.alpha=0;s.stall=false;s.spray=0;s.z+=(floor-s.z)*Math.min(1,dt*.8);s.time+=dt;
 }
 
 // Keys of her own: F flaps one notch further (round to up), G water rudders up or down.
@@ -300,5 +320,5 @@ function hud(s,world){
   surface:g!=null&&g>w?'land':'vand'};
 }
 
-root.TackSeaplane={CARD,create,step,hud,tap,keel,floatPoints};
+root.TackSeaplane={CARD,create,step,hud,tap,keel,floatPoints,openWater};
 });

@@ -133,3 +133,19 @@ test('rough water and wild controls never break the numbers', () => {
     for (const k of ['speed', 'height', 'climb', 'pitch', 'roll', 'rpm']) assert.ok(Number.isFinite(h[k]), `${mode} hud ${k}`);
   }
 });
+
+test('she starts on open water facing the longest free run, and a quay at speed is a crash',()=>{
+ // A bay: land everywhere north of y=0 and west of x=-100; open water elsewhere.
+ const land=(x,y)=>y>0||x<-100?1:null;
+ const world=A.world({water:()=>0,sea:()=>({height:0,slopeX:0,slopeY:0,vx:0,vy:0,vz:0}),ground:land,wind:()=>[0,0]});
+ const s=P.create(world,{x:-90,y:5,theta:Math.PI/2});
+ assert.equal(land(s.x,s.y),null,'not on land');
+ for(let k=0;k<8;k++){const a=k*Math.PI/4;assert.equal(land(s.x+Math.cos(a)*P.CARD.span,s.y+Math.sin(a)*P.CARD.span),null,'a wingspan clear');}
+ const ang=A.angles(s.q);
+ assert.ok(Math.sin(ang.theta)<.5,'not facing the shore: '+ang.theta);
+ // Full power straight at the shore: she must not slide up it unharmed.
+ const t=P.create(world,{x:200,y:-120,z:1.2,theta:Math.PI/2});t.engineOn=true;t.engineStart=1;
+ for(let i=0;i<60*40&&!t.crashed;i++)P.step(t,{throttle:1,pitch:0},world,1/60,{difficulty:'easy'});
+ assert.ok(t.crashed,'crashed');assert.match(t.crashed,/land|kæntret|kolbøtte/);
+ assert.equal(t.airspeed,0);
+});
