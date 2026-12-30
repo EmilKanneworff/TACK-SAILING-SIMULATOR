@@ -13,6 +13,8 @@
  * mark: the blow her side takes before it marks (J).
  * skin: what her side is made of against a quay (contact.js's MATTER).
  * course: the practice course laid for her (course.js).
+ * startSheet: how far home the sheet is when she starts under sail, 0 to 1
+ *   (index.html). Without it a keelboat starts at .45.
  *
  * A card may also bring what is heard and seen of her, in the form those files
  * use: near (sea-audio.js), hull (hull-audio.js), rig (sail-audio.js), wake
@@ -33,6 +35,7 @@ const CARDS={
   course:{expectedUpwindVMG:1.8,gateWidth:16, roundingRadius:5, reach:1}
  },
  optimist:{
+  startSheet:.45,
   // The Optimist's rudder is a fixed blade; her daggerboard is pulled up by hand.
   gear:['board','anchor','release','vang','berth'],
   anchor:{mass:1.5,chain:1,rope:20,chainMass:.4,EA:9e3,pull:150,maxDepth:10,windlass:'hands'},
@@ -213,6 +216,7 @@ const CARDS={
   mark:250
  },
  hobie16:{
+  startSheet:.30,
   // No daggerboard and no kicker: the sheet, a small anchor and the two on the wire.
   gear:['anchor','release','berth','balance'],
   anchor:{mass:2.5,chain:2,rope:40,chainMass:.7,EA:2e4,pull:300,maxDepth:16,windlass:'hands'},
