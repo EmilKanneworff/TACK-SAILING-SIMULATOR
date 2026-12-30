@@ -366,9 +366,9 @@
  // changes when the close one takes its place; `list` notes how. On Low, which
  // never shows the close one, it stays the cheap simple house (`lean`).
  function described(T,solid,extra,house,heightAt,cx,cy,town,list,lean){
-  const [id,,,eaves,angle,...parts]=house,own=g.HouseDetails?.[id];
-  if(!own||!g.TackHouseParts){building(solid,extra,house,heightAt,cx,cy,town);return;}
-  const from=solid.mark(),boxes=Array.from({length:parts.length/4},(_,k)=>[cx+parts[k*4],cy+parts[k*4+1],parts[k*4+2],parts[k*4+3]]);
+  const [id,,,eaves,angle,...parts]=house,record=g.HouseDetails?.[id];
+  if(!record||!g.TackHouseParts){building(solid,extra,house,heightAt,cx,cy,town);return;}
+  const own=g.TackHouseParts.unpack(record),from=solid.mark(),boxes=Array.from({length:parts.length/4},(_,k)=>[cx+parts[k*4],cy+parts[k*4+1],parts[k*4+2],parts[k*4+3]]);
   const draw=(out,far)=>g.TackHouseParts.house(out,CELL,own,boxes,angle,{eaves:eaves/10,ridge:g.HouseFactory?.[id]?.ridge,level:(x,y,w,d)=>level(heightAt,0,0,x,y,w,d,angle),far});
   if(lean){
    const openings=notes?.openings.length,roofs=notes?.roofs.length;
@@ -376,7 +376,7 @@
    // The close detail along the quays must not frame windows that are replaced.
    if(notes){notes.openings.length=openings;notes.roofs.length=roofs;}
   }else draw(solid,true);
-  list.push({id,x:boxes[0][0],y:boxes[0][1],from,to:solid.mark(),mesh:null,make(){
+  list.push({id,x:boxes[0][0],y:boxes[0][1],from,to:solid.mark(),built:null,make(){
    const out=writer(T);draw(out);
    return out.mesh(shared,'Hus '+id+' tæt på');
   }});
@@ -391,12 +391,12 @@
   // The house factory gives the kind of house, the measured ridge and, when
   // photographs have been read, the colours. `eaves` is the roof edge, so the
   // roof is laid on top.
-  const made=g.HouseFactory?.[id],own=g.HouseDetails?.[id];let main=0;
+  const made=g.HouseFactory?.[id],record=g.HouseDetails?.[id];let main=0;
   // Kronborg's wings have tall storeys, steep roofs and no chimneys.
   let traits=id>=900000&&id<900100?{storey:4.6,chimneys:0,ridge:eaves/10+7.5}:id<200?{...TRAITS[id],street:1}:made?{...KINDS[made.type],high:made.ridge,paint:made.wall,tone:made.roof,sections:made.sections,measured:1}:TRAITS[id]||{};
   if(far)traits={...traits,far:1};
   // A described house wears its own wall and roof colour, near and far.
-  if(own)traits={...traits,paint:own.vaeg.farve,tone:own.tag.farve};
+  if(record)traits={...traits,paint:record.v[0],tone:record.t[1]};
   for(let k=0;k<parts.length;k+=4)main=Math.max(main,Math.min(parts[k+2],parts[k+3]));
   if(made?.type==='tank'){tank(out,made,cx+parts[0],cy+parts[1],heightAt);return;}
   if(traits.tent){

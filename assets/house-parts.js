@@ -57,7 +57,7 @@
  const lintel=wallColour=>{const [r,g,b]=[1,3,5].map(i=>parseInt(wallColour.slice(i,i+2),16));return .3*r+.59*g+.11*b>140?shade(wallColour,.62):'#e2d6bc';};
  // Set while the house is drawn as it is seen from afar: the same walls, roof
  // and openings in the same places, without the small things.
- let plain=false;
+ let plain=false,soldier=false;
  const parts={
   window(out,w,t,z,{b,h,bue,fag=1,ramme=FRAME,stik='#e2d6bc'},o0=0){
    const half=b/2/w.length,edge=.07/w.length,round=bue?b/2:0,top=z+h-round;
@@ -74,6 +74,10 @@
     rect(out,w,t-.035/w.length,t+.035/w.length,z,top+round*.9,ramme,o0+OUT+.03);
     rect(out,w,t-half,t+half,top-(top-z)*.3,top-(top-z)*.3+.05,ramme,o0+OUT+.03);
    }
+   // Two glazing bars across the casements of a tall window.
+   if(fag>1&&h>=1.2)for(const k of [.24,.48])rect(out,w,t-half,t+half,z+(top-z)*k,z+(top-z)*k+.035,ramme,o0+OUT+.03);
+   // A course of brick on edge over a square-headed window in a brick wall.
+   if(!bue&&soldier)rect(out,w,t-half-edge*1.6,t+half+edge*1.6,top+.07,top+.27,stik,o0+OUT);
    slab(out,w,t-half-edge*1.6,t+half+edge*1.6,z-.14,z-.06,o0+.13,SILL,o0);
   },
   door(out,w,t,z,{b,h,bue,glas,skaerm,farve='#4a3a2c',stik='#e2d6bc'},o0=0){
@@ -134,6 +138,8 @@
   if(part.eaves)eaves=part.eaves;
   // Ridges follow the long side.
   if(d>w){[w,d]=[d,w];angle+=PI/2;}
+  // Unless the description says which walls carry the gables.
+  if(part.gavle&&![[1,1],[-1,-1]].some(([k])=>faces(k*Math.cos(angle),k*Math.sin(angle))===part.gavle)){[w,d]=[d,w];angle+=PI/2;}
   const c=Math.cos(angle),s=Math.sin(angle),at=(u,v,h)=>[x+u*c-v*s,h,-(y+u*s+v*c)];
   const a=w/2,b=d/2,top=floor+eaves,wallColour=part.vaeg||house.vaeg.farve,tone=part.tagfarve||roofOf.farve;
   const thatch=/strå/.test(roofOf.materiale),material=house.vaeg.materiale;
@@ -200,7 +206,7 @@
     }
     counts.gavlkviste++;
    }
-   const stik=lintel(colour);
+   const stik=lintel(colour);soldier=/mursten/.test(material)&&!f.vaeg;
    for(const row of f.vinduer||[])for(const t of row.x){parts.window(out,side,t,floor+row.z,{stik,...row},forward(t));counts.vinduer++;}
    for(const q of f.doere||[]){
     const z=q.z||0;parts.door(out,side,q.x,floor+z,{stik,...q},forward(q.x));counts.doere++;
@@ -208,6 +214,7 @@
    }
    for(const q of f.porte||[]){parts.gate(out,side,q.x,floor,q,forward(q.x));counts.porte++;}
    for(const q of f.skilte||[])parts.sign(out,side,q.x,floor+q.z,q,forward(q.x));
+   soldier=false;
   }
 
   // ---- The roof ----
@@ -253,7 +260,12 @@
    if(thatch)out.box(x,top+rise-.2,-y,2*r+.4,.45,.8,angle,shade(tone,.85),CELL.thatch);
    else if(!plain)out.spar(at(-r,0,top+rise+.04),at(r,0,top+rise+.04),.2,shade(tone,1.15));
    // Gutters along the eaves.
-   if(!thatch&&!plain)for(const v of [-1,1])out.spar(roofAt(-a-over,v*(b+over),-.06),roofAt(a+over,v*(b+over),-.06),.12,'#737a7d');
+   if(!thatch&&!plain)for(const v of [-1,1]){
+    out.spar(roofAt(-a-over,v*(b+over),-.06),roofAt(a+over,v*(b+over),-.06),.12,'#737a7d');
+    // A downpipe at one corner under each gutter.
+    out.spar(at(v*(a-.12),v*(b+over-.05),top-drop-.06),at(v*(a-.12),v*(b+.08),top-drop-.45),.09,'#737a7d');
+    out.spar(at(v*(a-.12),v*(b+.08),top-drop-.45),at(v*(a-.12),v*(b+.08),floor+.05),.09,'#737a7d');
+   }
   }
 
   // A place on the roof above one wall: `t` along it, `ind` of the way from the
@@ -265,6 +277,15 @@
    const u=side.u0+side.du*L*along-side.nu*depth*ind,v=side.v0+side.dv*L*along-side.nv*depth*ind;
    return at(u,v,surface(u,v)+lift);
   };
+  // Stepped gables: blocks climbing each gable above the roof, capped white.
+  if(part.kam&&form==='sadel')for(const e of [-1,1]){
+   const steps=6,wide=b/steps;
+   for(const side of [-1,1])for(let k=0;k<steps;k++){
+    const v=side*(b-(k+.5)*wide),h=top+rise*(k+1)/steps,p=at(e*(a-.1),v,0);
+    out.box(p[0],top-.2,p[2],.4,h-top+.55,wide+.02,angle,wallColour,0);
+    out.box(p[0],h+.35,p[2],.52,.14,wide+.12,angle,'#e8e6de');
+   }
+  }
   for(const q of (house.ovenlys||[]).filter(q=>q.floej===index))for(const t of q.x){
    const L=walls[q.side].length,half=q.b/2/L,depth=walls[q.side].k%2===0?b:hip||b,step=q.h/2/Math.hypot(depth,rise||1);
    const quad=(t0,t1,i0,i1,lift,colour)=>out.face([onRoof(q.side,t0,i0,lift),onRoof(q.side,t1,i0,lift),onRoof(q.side,t1,i1,lift),onRoof(q.side,t0,i1,lift)],colour,-1);
@@ -339,6 +360,7 @@
   }
   const front={...side,p:(t,h,o=0)=>side.p(t0+(t1-t0)*t,h,D+o),length:q.b};
   for(const row of q.vinduer||[])for(const t of row.x){parts.window(out,front,t,floor+row.z,row);counts.vinduer++;}
+  for(const d of q.doere||[]){parts.door(out,front,d.x,floor+(d.z||0),d);counts.doere++;}
   if(q.sidedoer){
    // A door in the end of the annex that faces the given way.
    const d=q.sidedoer,end=sideOf(side,d.ende),u=end>0?t1:t0;
@@ -365,9 +387,35 @@
   boxes.forEach(([x,y,w,d],index)=>wing(out,CELL,description,index,{x,y,w,d,angle,main,eaves,ridge,...level(x,y,w,d)},counts));
   return counts;
  }
+ // A described house is stored short (data/husfabrik/laesninger, and the same in
+ // assets/house-details.js): rows as lists in a fixed order. This is the only
+ // place that knows the order.
+ const spread=x=>typeof x==='number'&&Number.isInteger(x)&&x>0?Array.from({length:x},(_,k)=>Math.round((k+.5)/x*1000)/1000):x;
+ const rows=list=>list.map(([x,b,h,z,more])=>({x:spread(x),b,h,z,...more}));
+ const doors=list=>list.map(([x,b,h,more])=>({x,b,h,...more}));
+ function side({w,d,p,...rest}){
+  const out={...rest};
+  if(w)out.vinduer=rows(w);
+  if(d)out.doere=doors(d);
+  if(p)out.porte=p.map(([x,b,h,farve])=>({x,b,h,...farve&&{farve}}));
+  return out;
+ }
+ function unpack(r){
+  const out={vaeg:{farve:r.v[0],materiale:r.v[1]},sokkel:{h:r.so[0],farve:r.so[1]},etager:r.e,tag:{form:r.t[0],farve:r.t[1],materiale:r.t[2],...r.th},
+   floeje:r.f.map(wing=>{const {N,E,S,W,...rest}=wing,sider={};for(const [key,v] of Object.entries({N,E,S,W}))if(v)sider[key]=side(v);return {...rest,sider};})};
+  out.skorstene=(r.sk||[]).map(([floej,side,x,ind,b,h,farve])=>({floej,side,x,ind,b,h,farve}));
+  out.kviste=(r.kv||[]).map(([floej,side,x,b,h,type,vinduer])=>({floej,side,x,b,h,type,vinduer}));
+  out.ovenlys=(r.ov||[]).map(([floej,side,x,ind,b,h,more])=>({floej,side,x:[].concat(spread(x)),ind,b,h,...more}));
+  if(r.gk)out.gavlkviste=r.gk;
+  if(r.tb)out.tilbygninger=r.tb.map(({w,d,...a})=>({...a,...w&&{vinduer:rows(w)},...d&&{doere:doors(d)}}));
+  if(r.tf)out.tagfelter=r.tf;
+  if(r.r)out.floeje_rammer=r.r;
+  return out;
+ }
  // Puts each house's close version in the place of its simple one when the
  // player is near, and back again behind him. The simple house is part of one
- // big mesh: its triangles are folded to nothing meanwhile.
+ // big mesh: its triangles are folded to nothing meanwhile. All the close
+ // houses are one mesh, so that they cost one draw call however many they are.
  function near(list,simple,group,x,y,on){
   let changed=false;
   for(const house of list){
@@ -376,13 +424,35 @@
    const index=simple.geometry.index,array=index.array;
    house.shown=close;changed=true;
    if(close){
-    if(!house.mesh){house.mesh=house.make();house.mesh.layers.mask=simple.layers.mask;group.add(house.mesh);}
+    if(!house.built)house.built=house.make();
     house.kept=array.slice(house.from,house.to);array.fill(array[house.from],house.from,house.to);
    }else array.set(house.kept,house.from);
-   house.mesh.visible=close;index.needsUpdate=true;
+   index.needsUpdate=true;
   }
+  if(changed)join(list,simple,group);
   return changed;
  }
- g.TackHouseParts={house,parts,near,REACH:110};
+ function join(list,simple,group){
+  const shown=list.filter(h=>h.shown).map(h=>h.built);
+  let mesh=list.mesh;
+  if(mesh){mesh.visible=false;if(!shown.length)return;group.remove(mesh);mesh.geometry.dispose();}
+  if(!shown.length)return;
+  const first=shown[0].geometry,geometry=new first.constructor();
+  for(const [name,{itemSize,normalized,array}] of Object.entries(first.attributes)){
+   const all=new array.constructor(shown.reduce((n,m)=>n+m.geometry.attributes[name].array.length,0));
+   let at=0;for(const m of shown){const a=m.geometry.attributes[name].array;all.set(a,at);at+=a.length;}
+   geometry.setAttribute(name,new first.attributes[name].constructor(all,itemSize,normalized));
+  }
+  if(first.index){
+   const all=[];let base=0;
+   for(const m of shown){for(const i of m.geometry.index.array)all.push(i+base);base+=m.geometry.attributes.position.count;}
+   geometry.setIndex(all);
+  }
+  geometry.computeBoundingSphere();
+  mesh=list.mesh=new shown[0].constructor(geometry,shown[0].material);
+  mesh.name='Huse tæt på';mesh.castShadow=shown[0].castShadow;mesh.receiveShadow=shown[0].receiveShadow;
+  mesh.layers.mask=simple.layers.mask;group.add(mesh);
+ }
+ g.TackHouseParts={house,parts,near,unpack,REACH:110};
  if(typeof module!=='undefined'&&module.exports)module.exports=g.TackHouseParts;
 })(typeof globalThis!=='undefined'?globalThis:this);
