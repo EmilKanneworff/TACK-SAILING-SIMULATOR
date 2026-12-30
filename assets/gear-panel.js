@@ -34,6 +34,9 @@
     balance:'<path d="M12 5v14M7 20h10M12 6.5 4 8.5M12 6.5l8 2"/><path class="fill" d="M1.5 14 4 8.5 6.5 14zM17.5 14 20 8.5l2.5 5.5z"/>',
     land:'<path d="M2 19 22 13"/><path class="fill" d="M3 9h7l3 4-1 2.6-9 2.7z"/><path d="M13 14.5 19 9.5M15 7.5h7l-2 4-6 1.6z"/>',
     tube:'<path d="M2 5h6"/><ellipse class="live fill" style="opacity:calc(.35 + .65*var(--v,0))" cx="15" cy="14" rx="7" ry="4.5"/><ellipse cx="15" cy="14" rx="3" ry="1.8"/><path d="M8 5c2 2 3 4 4 6"/><path class="water" d="M2 21c2-1.6 4 1.6 6 0s4 1.6 6 0 4 1.6 6 0"/>',
+    ballast:'<path d="M3 8h18l-3 11H6z"/><path class="live fill" style="transform-origin:12px 19px;transform:scaleY(var(--v,0))" d="M4.5 9h15l-2.7 9H7.2z"/><path class="water" d="M2 22c2-1.6 4 1.6 6 0s4 1.6 6 0 4 1.6 6 0"/>',
+    surf:'<path d="M12 3c4 4 5 9 4 14H8c-1-5 0-10 4-14z"/><path class="live" style="transform-origin:12px 19px;transform:rotate(calc((var(--v,.5) - .5)*50deg))" d="M12 17v5"/><path class="water" d="M2 21c2-1.6 4 1.6 6 0s4 1.6 6 0 4 1.6 6 0"/>',
+    wedge:'<path d="M3 7h16l-2 6H4z"/><path class="live fill" style="transform-origin:5px 13px;transform:rotate(calc(var(--v,0)*24deg))" d="M5 13h9v2H5z"/><path class="water" d="M2 21c2-1.6 4 1.6 6 0s4 1.6 6 0 4 1.6 6 0"/>',
     mooring:'<circle class="fill" cx="12" cy="13" r="5.5"/><path d="M12 7.5V4a2 2 0 1 1 3 2"/><path class="water" d="M2 20c2-1.6 4 1.6 6 0s4 1.6 6 0 4 1.6 6 0"/>'
   };
   const svg=name=>'<svg viewBox="0 0 24 24" aria-hidden="true">'+ICONS[name]+'</svg>';
@@ -108,6 +111,17 @@
         return {state:!o?'Inde':hold?'Holder fast':'Ude',full:!o?'Ringen ligger i båden':!all?'Ringen er ude uden nogen på':'Ringen er ude, '+on+' af '+all+' på'+(hold?'. De holder fast':'. Kun hårde sving begge veje med fuld gas smider dem af'),value:+o,pressed:o,off:c.reason('tube')};},
       press:(c,p)=>{if(!c.command.tube)p.order('tube',true);else if(!c.command.tubeHold)p.order('tubeHold',true);else{p.order('tube',null);p.order('tubeHold',null);}},
       slider:{min:0,max:3,get:c=>c.command.tubeRiders??2,text:v=>riders(Math.round(v)),set:(v,p)=>p.order('tubeRiders',Math.round(v)),ends:['Tom','3']}},
+    {id:'ballast',name:'Ballast',group:'leg',part:null,on:has('ballast'),detail:'slider',step:.25,
+      view:c=>{const goal=c.command.ballast??0,now=c.g.ballast??0,still=Math.abs(now-goal)<.01,kg=Math.round(now*(c.model.ballast?.max??0)/10)*10;
+        return {state:!still?goal>now?'Fylder':'Tømmer':now<.01?'Tom':percent(now),full:now<.01&&still?'Tankene er tomme':(still?'':(goal>now?'Fylder, ':'Tømmer, '))+kg+' kg vand i tankene',value:now,lit:goal>0||now>.01,busy:!still,off:c.reason('ballast')};},
+      press:(c,p)=>p.order('ballast',c.command.ballast?null:1),
+      slider:{min:0,max:1,get:c=>c.command.ballast??0,text:v=>v<.01?'Tom':percent(v)+' fyldt',set:(v,p)=>p.order('ballast',v||null),ends:['Tom','Fuld']}},
+    {id:'surf',name:'Surf-side',group:'leg',part:null,on:has('surf'),
+      view:c=>{const o=c.command.surf??0;return {state:!o?'Fra':o<0?'Bagbord':'Styrbord',full:!o?'Begge klapper er inde':'Bølgen til surf i '+(o<0?'bagbord':'styrbord')+' side',value:(o+1)/2,lit:!!o,off:c.reason('surf')};},
+      press:(c,p)=>{const o=c.command.surf??0;p.order('surf',!o?-1:o<0?1:null);}},
+    {id:'wedge',name:'Wedge',group:'leg',part:null,on:has('wedge'),
+      view:c=>{const o=c.command.wedge??0;return {state:!o?'Oppe':o<1?'Halvt nede':'Nede',full:!o?'Pladen under hækken er oppe':'Pladen presser hækken ned',value:o,lit:!!o,off:c.reason('wedge')};},
+      press:(c,p)=>{const o=c.command.wedge??0;p.order('wedge',!o?.5:o<1?1:null);}},
     {id:'land',name:'Fra land',group:'harbour',part:null,on:c=>!!global.TackLaunch?.has(c.model.id),
       view:()=>({state:'Bil og trailer',full:'Start på land med pickup og trailer. Bak ned ad rampen, og slæk spillet',off:global.FriVindLobby?.fleet?.session?'Kun når du sejler alene':''}),press:()=>global.TackLaunch.now.fromLand()}
   ];
@@ -127,6 +141,7 @@
   // What each tool does, for the help panel.
   const OARS_DOES='M og så 4 tager sejlet ned og lægger årerne ud. ↑ og ↓ sætter takten frem og bak, mellemrum lader roerne hvile, og X bremser. Q drejer stævnen mod styrbord og E mod bagbord: den ene side ror, den anden bakker. Spurter de længe, bliver de trætte. M igen tager årerne ind og sætter sejlet.';
   const DOES={
+    ballast:'Pumperne fylder eller tømmer tankene i bunden. Fuld ballast gør båden 1700 kg tungere og sætter den dybere.',surf:'Vælg i hvilken side bølgen til surf skal dannes: fra, bagbord eller styrbord.',wedge:'En plade under hækken presser hækken ned: oppe, halvt eller helt nede.',
     furl:'Forsejlet rulles ind i trin. Skift+F ruller det ud.',release:'Sejlene blafrer, og farten går af båden.',heaveTo:'Båden ligger næsten stille, mens fokken står bak.',
     vang:'Stram kickeren, så bommen holdes nede. Skift+K slækker.',traveller:'Flyt skødevognen mod styrbord. Skift+T flytter den mod bagbord.',preventer:'Sæt bomsikring på læns, så bommen ikke slår over.',
     board:'Løft sværdet i trin. Med sværdet oppe driver båden mere til siden, men glider lettere.',rudder:'Løft roret op eller sænk det. Med roret oppe kan båden næsten ikke styres.',
