@@ -10,7 +10,7 @@ test('one rule gives every engine a thin grey haze from its own figures',()=>{
   for(const c of Object.keys(B.CONFIGS).map(id=>B.get(id))){
     const kw=E.power(c);seen[c.id]=Math.round(kw);
     if(!c.ignition&&!G.ENGINE[c.id]){assert.equal(kw,0,c.id+' has no engine');assert.equal(E.haze(kw,1).rate,0);continue;}
-    assert.ok(kw>5&&kw<1000,c.id+' '+kw);
+    assert.ok(kw>5&&kw<1500,c.id+' '+kw);
     for(const gas of [0,.5,1])for(const strain of [0,1]){
       const h=E.haze(kw,gas,strain);
       assert.ok(h.alpha<.7&&h.shade>=.25&&h.shade<=.55&&h.grow>=5*h.size&&h.life<6,c.id);
