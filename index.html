@@ -6510,12 +6510,17 @@ class SailingScene {
     if(on===(this.sharp!==false))return;
     this.sharp=on;if(this.graphicsProfile)this.updatePixelBudget();
   }
+  // Auto's smaller picture. It builds no new shader, unlike another level.
+  setScale(scale){
+    if(scale===(this.autoScale??1))return;
+    this.autoScale=scale;if(this.graphicsProfile)this.updatePixelBudget();
+  }
   updatePixelBudget(){
     const profile=this.graphicsProfile;
     const width=this.canvas.clientWidth||global.innerWidth,height=this.canvas.clientHeight||global.innerHeight;
     const {pixelRatio,pixelBudget}=profile.sharp&&this.sharp!==false?profile.sharp:profile;
     const native=Math.min(global.devicePixelRatio||1,pixelRatio)*(this.renderScale??profile.scale);
-    const ratio=Math.min(native,Math.sqrt(pixelBudget/(width*height)));
+    const ratio=Math.min(native,Math.sqrt(pixelBudget/(width*height)))*(this.autoScale??1);
     if(Math.abs(this.renderer.getPixelRatio()-ratio)>.001)this.renderer.setPixelRatio(ratio);
   }
   updateRudderDebug(s,env,enabled){
@@ -8390,15 +8395,17 @@ function interpolate(alpha){
   return s;
 }
 let cpuDetail=quality==='auto'?autoLevel.detail:0;
+let shaders=0;
 function updateRenderBudget(seconds,active){
   if(!active||document.hidden){autoLevel.pause();meter.clear();return;}
+  const programs=world.renderer.info.programs?.length??0,built=programs>shaders;shaders=programs;
   if(personal.meter)meter.add(seconds*1000);
   const choose=quality==='auto',before=autoLevel.step;
-  if(!autoLevel.frame(seconds,{choose,limit:personal.fpsLimit,debt:acc,gpuMs:performance.now()-world.gpuAt<1800?world.gpuMs:null}))return;
+  if(!autoLevel.frame(seconds,{choose,limit:personal.fpsLimit,debt:acc,gpuMs:performance.now()-world.gpuAt<1800?world.gpuMs:null,built}))return;
   fps=autoLevel.fps;
   if(choose&&autoLevel.step!==before){
     effectiveQuality=autoLevel.tier;cpuDetail=autoLevel.detail;
-    personal.autoLevel={tier:autoLevel.tier,detail:autoLevel.detail,...(!autoLevel.sharp&&{sharp:false})};savePreferences();
+    personal.autoLevel={tier:autoLevel.tier,detail:autoLevel.detail,...(!autoLevel.sharp&&{sharp:false}),...(autoLevel.small&&{small:true})};savePreferences();
   }
   if(personal.meter)showMeter();
 }
@@ -8461,7 +8468,7 @@ function frame(now){
     if(multiplayer){render.x+=networkView.x;render.y+=networkView.y;render.theta+=networkView.theta;}
     const weather=liveEnv();
     const auto=quality==='auto'&&active,renderStart=auto?performance.now():0;
-    world.setSharp(quality!=='auto'||autoLevel.sharp);world.setGraphicsProfile(effectiveQuality);world.setCpuDetail(cpuDetail);
+    world.setSharp(quality!=='auto'||autoLevel.sharp);world.setScale(quality==='auto'?autoLevel.scale:1);world.setGraphicsProfile(effectiveQuality);world.setCpuDetail(cpuDetail);
     globalThis.FriVindLobby?.render(renderDt);
     launch.draw(world,render);
     if(debug||showShapes||shapesOn)TackContactView.update(world,[render,...(fleet?.mapBoats()||[])],shapesOn=debug||showShapes);
