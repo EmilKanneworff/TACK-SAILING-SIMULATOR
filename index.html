@@ -1000,6 +1000,8 @@ body:not(.ferry-mode) .ferry-key,body:not(.craft-mode) .craft-help,.craft-mode #
 <script src="assets/simulation/gear.js"></script>
 <script src="assets/simulation/tube.js"></script>
 <script src="assets/simulation/sail-cloth.js"></script>
+<script src="assets/coast-data.js"></script>
+<script src="assets/coast.js"></script>
 <script src="assets/simulation/contact.js"></script>
 <script src="assets/simulation/prop-wash.js"></script>
 <script src="assets/simulation/sea-spectrum.js"></script>
@@ -1687,8 +1689,6 @@ if(typeof module!=='undefined'&&module.exports)module.exports=SailingMap;
 <script src="assets/ultra.js"></script>
 <script src="assets/boat-finish.js"></script>
 <script src="assets/boat-close.js"></script>
-<script src="assets/coast-data.js"></script>
-<script src="assets/coast.js"></script>
 <script src="assets/shore-detail.js"></script>
 <script src="assets/sharp-sky.js"></script>
 <script src="assets/sun-shade.js"></script>
@@ -3202,6 +3202,7 @@ class SailingScene {
       mesh.renderOrder=2;mesh.visible=false;this.shoreFoam.add(mesh);
       this.shoreFoamTiles.push({x:tile.x,y:tile.y,mesh});
     }
+    global.SailingCoast?.foam(this,this.shoreFoam,this.shoreFoamTiles);
   }
   setCpuDetail(level){
     if(level===this.cpuDetail)return;
@@ -3308,7 +3309,7 @@ class SailingScene {
     const {x,z}=this.camera.position,origin=this.shoreFoamEye;
     if(origin&&Math.hypot(x-origin.x,z-origin.z)<18)return;
     this.shoreFoamEye={x,z};
-    for(const tile of this.shoreFoamTiles)tile.mesh.visible=(tile.x-x)**2+(tile.y+z)**2<475**2;
+    for(const tile of this.shoreFoamTiles)tile.mesh.visible=(tile.x-x)**2+(tile.y+z)**2<(tile.reach??475)**2;
   }
   buildShoreDetails(){
     const T=this.T,W=global.SailingWorld;this.landmarkNodes=[];this.shoreFixtures=[];this.fixtureQueue=[];this.shoreWindowMaterial=this.mat('#d4e2de',{emissive:'#f2b875',emissiveIntensity:.05,roughness:.28});

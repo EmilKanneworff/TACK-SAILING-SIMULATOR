@@ -144,6 +144,8 @@ function build(){
  // Stones are round enough that a post fits each of them.
  for(const q of [...S.dam,...S.coast])if(q.h<1.6)post('stone','stone','stone',q.x,q.y,.72*q.size,-20,q.h+q.size*(.19+.8*q.tall));
  for(const list of Object.values(S.harbour))for(const q of list)if(W.heightAt(q.x,q.y)<1.6)post('stone','stone','stone',q.x,q.y,.62*q.size,-20,W.heightAt(q.x,q.y)-.25+q.size);
+ // Moles and groynes along the open shores, as assets/coast.js draws them.
+ for(const [a,b] of root.SailingCoast?.moles()||[])heap(.8,.15,(out,low,high)=>bar('mole','mole','stone',a.x,a.y,b.x,b.y,1.1+out,low,high,{longer:.8,rests:true}));
  // Buoys lie on a chain and give way.
  for(const q of root.SailingGear?.buoys||[])place({form:3,key:q.id,kind:MOORING,x:q.x,y:q.y,reach:3});
  for(const [id,x,y] of chart.marks||[])place({form:3,key:'m'+id,kind:SEAMARK,x,y,reach:3});

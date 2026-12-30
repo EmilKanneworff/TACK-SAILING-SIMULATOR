@@ -2,9 +2,13 @@
    cliffs, with the trees, bushes, moles and houses by the water. Where there is
    data (assets/coast-data.js for South Funen, assets/<map>-coast.js for others) it decides; elsewhere it
    is guessed from the shelter, the steepness and what grows behind. Works on any
-   map that has SailingWorld.ISLANDS. Only for the eye: nothing here is felt by
-   a boat. Everything of a 400 m square is one mesh, and its small stones one more. */
-(function(g){
+   map that has SailingWorld.ISLANDS. Only the moles and groynes are felt by a
+   boat (contact.js reads moles()); the rest is for the eye. Everything of a
+   400 m square is one mesh, and its small stones one more. */
+(function(install){
+ if(typeof module!=='undefined'&&module.exports)module.exports=install;
+ else install(globalThis);
+})(function(g){
 'use strict';
 const STEP=6,CELL=16,SECTOR=400;
 const hash=(x,y,n=0)=>{const a=Math.sin(x*127.1+y*311.7+n*74.7)*43758.5453;return a-Math.floor(a);};
@@ -21,6 +25,13 @@ const LOOK={
   grass:{width:4,colours:['#45412f','#6f6650','#8a8448','#6c7c3a','#62773d']},
   cliff:{width:3,colours:['#5d513c','#8d7752','#b0895a','#97774a','#5b7336']}
 };
+// Faces of a clay bank, from the water up: yellow, brown, grey and rusty.
+const CLAY=[
+  ['#5d513c','#8d7752','#bb9764','#9d7f50','#5b7336'],
+  ['#463b2c','#685339','#86663f','#6f5634','#56702f'],
+  ['#4b4940','#6b6657','#918a76','#7b715f','#5b7336'],
+  ['#54422f','#7e5e3c','#a5764a','#8a663f','#657a38']
+];
 const REACH={sand:16,shingle:14,stone:12,reed:16,cliff:15};
 let planned,world;
 
@@ -112,11 +123,11 @@ function plan(){
       // Both sides land: an edge of the map inland, not a shore.
       p.dry=W.heightAt(p.x-p.nx*5,p.y-p.ny*5)>0;
       p.data=data(p.x,p.y);
-      if(p.data){p.kind=p.data;return;}
+      // A mapped slope foot with no height behind it is no cliff one would see.
+      if(p.data){p.kind=p.data==='cliff'&&W.heightAt(p.x+p.nx*12,p.y+p.ny*12)<2?'grass':p.data;return;}
       const high=W.heightAt(p.x+p.nx*12,p.y+p.ny*12),land=grows(p.x+p.nx*14,p.y+p.ny*14),mood=noise(p.x*.011,p.y*.011);
       if(harbourAt(p.x,p.y,1.7))p.kind='stone';
       else if(land==='marsh')p.kind='reed';
-      else if(high>5.5&&open>.25&&noise(p.x*.02+9,p.y*.02)>.45)p.kind='cliff';
       else if(land==='town')p.kind=open>.3?'stone':'grass';
       else if(high>3.5)p.kind=open>.3&&mood>.5?'shingle':'grass';
       else if(open>.3)p.kind=mood>.68?'sand':'shingle';
@@ -141,6 +152,38 @@ function typeAt(x,y,reach=CELL){
     const d=(p.x-x)**2+(p.y-y)**2;if(d<best){best=d;found=p.kind;}
   }
   return found;
+}
+// Moles and groynes as straight stretches, outside the harbours and landings
+// that draw their own. The same list is drawn here and hit in contact.js.
+const molesOf=new WeakMap();
+function moles(){
+  const data=source();if(!data)return [];
+  let list=molesOf.get(data);if(list)return list;
+  molesOf.set(data,list=[]);
+  const built=[];
+  for(const port of g.SeaChart?.ports||[]){
+    const {cx=0,cy=0}=port;
+    for(const [,,path] of port.docks||[])for(let i=1;i<path.length;i++)built.push([...path[i-1],...path[i]]);
+    for(const [x,y] of [...port.boats||[],...port.piles||[]])built.push([cx+x,cy+y,cx+x,cy+y]);
+  }
+  const own=(x,y)=>harbourAt(x,y)||built.some(([a,b,u,v])=>{
+    const dx=u-a,dy=v-b,t=clamp(((x-a)*dx+(y-b)*dy)/(dx*dx+dy*dy||1),0,1);return (x-a-t*dx)**2+(y-b-t*dy)**2<400;
+  });
+  for(const packed of data.mole||[]){
+    const line=unpack(packed);
+    for(let i=1;i<line.length;i++){
+      const a=line[i-1],b=line[i],n=Math.ceil(Math.hypot(b.x-a.x,b.y-a.y)/.8);
+      let from=null,to=null;
+      const end=()=>{if(from&&to!==from)list.push([from,to]);from=to=null;};
+      for(let k=0;k<=n;k++){
+        const q={x:a.x+(b.x-a.x)*k/n,y:a.y+(b.y-a.y)*k/n};
+        if(own(q.x,q.y)){end();continue;}
+        from??=q;to=q;
+      }
+      end();
+    }
+  }
+  return list;
 }
 // How much of the ground at the water's edge is grown over: green to the water
 // on banks and behind reed, bare elsewhere. Undefined leaves the terrain's own.
@@ -222,17 +265,25 @@ function build(scene){
       if(p.dry){before=null;return;}
       const {x,y,nx,ny,kind}=p,look=LOOK[kind],s=sector(x,y),mottle=noise(x*.13,y*.13),width=look.width*(.7+.7*noise(x*.04,y*.04));
       const point=d=>[x+nx*d,y+ny*d];
-      let row;
+      let row,clay=null;
       if(kind==='cliff'){
-        const top=clamp(surface(...point(8))+.3,2.2,7.5)*(.8+.3*mottle);
-        row=[[-1,-.2],[.1,.15],[.5,top*.55],[1.3,top],[Math.max(3,top/.63),null]];
+        // No two stretches alike: the height, the lean, the clay and now and
+        // then a slide that has grown over.
+        const rise=noise(x*.045+3,y*.045),lean=1+2.6*noise(x*.07,y*.07+5),grownOver=noise(x*.055+17,y*.055)>.62;
+        const top=clamp(surface(...point(8))+.3,2,7.5)*(.45+.8*rise)*(.85+.3*hash(x,y,21));
+        clay=grownOver?['#4a4634','#66603f','#71763c','#647338','#587036']:CLAY[Math.min(CLAY.length-1,Math.floor(noise(x*.028+11,y*.028)*CLAY.length*1.4-.3*CLAY.length+hash(x,y,22)*.8))]||CLAY[0];
+        const gully=!grownOver&&hash(x,y,23)<.18?.8:0;
+        row=grownOver?[[-1.2,-.2],[.2,.12],[lean*.7,top*.22],[lean*1.6,top*.42],[Math.max(lean*1.6+1.5,top/.63),null]]
+          :[[-1-.6*hash(x,y,24),-.2],[.1+.5*hash(x,y,25),.15],[.4+lean*.35+gully,top*(.3+.4*hash(x,y,26))],[lean+gully,top*(1-.25*(gully>0))],[Math.max(lean+1.5,top/.63),null]];
       }else row=[-1.5,.6,width*.42,width,width+1.8].map((d,k)=>[d,k?null:-.2]);
       const made=row.map(([d,h],k)=>{
         const [px,py]=point(d),high=h??Math.max(0,surface(px,py))+(k===4?.08:Math.min(.34,.14+.022*Math.max(0,d)));
         // A clay face is streaked where the rain has run down it.
         const speckle=kind==='shingle'||kind==='stone'?.75+.5*hash(px,py):kind==='sand'&&k===3?.84+.3*hash(px,py):kind==='cliff'&&k<4?.72+.5*hash(x,y,k):.93+.14*noise(px*.3,py*.3);
-        return vertex(sector(x,y),px,py,high,look.colours[k],speckle);
+        return vertex(sector(x,y),px,py,high,(clay||look.colours)[k],speckle);
       });
+      // Clay that has come down lies in lumps at the foot.
+      if(kind==='cliff'&&hash(x,y,27)<.3)for(let k=0;k<3;k++){const [px,py]=point(-.2+1.1*hash(x,y,28+k));rock(s,px-ny*(k-1)*.9,py+nx*(k-1)*.9,.05,.35+.55*hash(x,y,31+k),['#8d7752','#77694e','#9a835a'][k]);}
       // The row of the last sample is copied over when a new square begins.
       if(before&&before.s!==s){
         before={s,made:before.made.map(v=>{const n=s.at.length/3;for(let c=0;c<3;c++){s.at.push(before.s.at[v*3+c]);s.tint.push(before.s.tint[v*3+c]);}return n;})};
@@ -298,16 +349,12 @@ function build(scene){
     const h=surface(t.x,t.y);
     if(h>.3&&!harbourAt(t.x,t.y,1.2))extra.push({x:t.x,y:t.y,h:h-.1,size:4+3.5*hash(t.x,t.y)});
   }
-  // Moles and groynes of rough stone, outside the harbours that have their own.
-  for(const packed of data?.mole||[]){
-    const line=unpack(packed);
-    for(let i=1;i<line.length;i++){
-      const a=line[i-1],b=line[i],length=Math.hypot(b.x-a.x,b.y-a.y),n=Math.ceil(length/.8);
-      for(let k=0;k<n;k++){
-        const x=a.x+(b.x-a.x)*k/n,y=a.y+(b.y-a.y)*k/n;
-        if(harbourAt(x,y))continue;
-        for(const off of [-.8,0,.8]){const px=x+off*hash(x,y,off+2),py=y+off*hash(y,x,off+3);rock(sector(x,y),px,py,off?.15:.55,.55+.45*hash(px,py),'#706d66');}
-      }
+  // Moles and groynes of rough stone.
+  for(const [a,b] of moles()){
+    const n=Math.ceil(Math.hypot(b.x-a.x,b.y-a.y)/.8);
+    for(let k=0;k<=n;k++){
+      const x=a.x+(b.x-a.x)*k/n,y=a.y+(b.y-a.y)*k/n;
+      for(const off of [-.8,0,.8]){const px=x+off*hash(x,y,off+2),py=y+off*hash(y,x,off+3);rock(sector(x,y),px,py,off?.1:.4,.6+.45*hash(px,py),'#706d66');}
     }
   }
   houses(data,surface,sector,vertex);
@@ -331,6 +378,77 @@ function build(scene){
     scene.coastDecorations.add(mesh);scene.coastDetail(mesh,part==='near'?0:2);
   }
   return extra;
+}
+// Foam that washes round the stones and small waves that run up the sand: one
+// thin sheet on the water for each square of shore, shown only close by and
+// only where the shore foam of the graphics level is on.
+function foam(scene,group,tiles){
+  const T=scene.T,TILE=220,made=new Map();
+  const tile=(x,y)=>{
+    const k=key(x,y,TILE);let t=made.get(k);
+    if(!t)made.set(k,t={x:(Math.floor(x/TILE)+.5)*TILE,y:(Math.floor(y/TILE)+.5)*TILE,at:[],uv:[],wash:[]});
+    return t;
+  };
+  // A four-cornered patch: along the shore, and from `near` to `far` out in the water.
+  const patch=(t,x,y,nx,ny,along,half,near,far,sand,phase)=>{
+    const corner=(u,v)=>{const d=v?near:far,a=along+(u?half:-half);
+      t.at.push(x-nx*d-ny*a,0,-(y-ny*d+nx*a));t.uv.push(u,v);t.wash.push(sand,phase,nx,-ny);};
+    for(const [u,v] of [[0,0],[1,0],[1,1],[0,0],[1,1],[0,1]])corner(u,v);
+  };
+  for(const run of plan().runs)for(const p of run){
+    if(p.dry)continue;
+    const {x,y,nx,ny,kind}=p;
+    if(kind==='sand')patch(tile(x,y),x,y,nx,ny,0,STEP*.55,-.4,.9,1,noise(x*.05,y*.05)*3+.15*hash(x,y,50));
+    else if(kind==='stone'||kind==='shingle'||kind==='cliff')for(let k=0;k<2;k++){
+      if(hash(x,y,51+k)>(kind==='stone'?.85:.5))continue;
+      const out=.7+1.1*hash(x,y,53+k);
+      patch(tile(x,y),x,y,nx,ny,(hash(y,x,55+k)-.5)*STEP,.6+.9*hash(x,y,57+k),out-.8,out+.8,0,hash(x,y,59+k));
+    }
+  }
+  for(const [a,b] of moles()){
+    const dx=b.x-a.x,dy=b.y-a.y,len=Math.hypot(dx,dy),n=Math.ceil(len/2.5);
+    for(let k=0;k<=n;k++)for(const side of [-1,1]){
+      const x=a.x+dx*k/n,y=a.y+dy*k/n,nx=side*dy/len,ny=-side*dx/len;
+      if(hash(x,y,side+62)<.6)patch(tile(x,y),x,y,nx,ny,0,.8,1.1,2.1,0,hash(x,y,side+64));
+    }
+  }
+  const material=new T.ShaderMaterial({
+    uniforms:scene.waterUniforms,transparent:true,depthWrite:false,side:T.DoubleSide,
+    vertexShader:`uniform float time,sea;uniform vec2 waveFlow;attribute vec4 wash;varying vec2 across,place;varying float alpha,sand;
+      ${scene.waveShader}
+      void main(){
+        vec4 p=modelMatrix*vec4(position,1.);
+        sand=wash.x;across=uv;
+        float turn=fract(time*.22+wash.y);
+        // A small wave starts out in the water and runs up the sand, over and over.
+        if(sand>.5)p.xz+=wash.zw*(-3.2+3.2*turn);
+        place=p.xz;
+        float near=1.-smoothstep(70.,200.,distance(cameraPosition,p.xyz));
+        alpha=near*(sand>.5?smoothstep(0.,.35,turn)*(1.-smoothstep(.75,1.,turn)):.45+.55*sin(6.283*turn));
+        p.y=wave(p.xz).x+.06;
+        gl_Position=projectionMatrix*viewMatrix*p;
+      }`,
+    fragmentShader:`uniform float time;varying vec2 across,place;varying float alpha,sand;
+      void main(){
+        // Lacy, broken up: two crossing ripples cut it into flecks.
+        float ragged=.5+.3*sin(place.x*5.3+2.*sin(place.y*3.1+time))*sin(place.y*6.1+2.*sin(place.x*2.7-time*1.3))+.2*sin(place.x*17.+time*2.)*sin(place.y*15.-time*1.7);
+        float shape=sin(3.1416*across.x)*sin(3.1416*across.y);
+        float a=alpha*(sand>.5?min(1.,1.6*shape)*(.35+.75*ragged):smoothstep(.5,.72,ragged)*shape*1.8);
+        if(a<.02)discard;
+        gl_FragColor=vec4(.84,.90,.86,min(.8,a*.8));
+        #include <colorspace_fragment>
+      }`
+  });
+  for(const t of made.values()){
+    const geometry=new T.BufferGeometry();
+    geometry.setAttribute('position',new T.Float32BufferAttribute(t.at,3));
+    geometry.setAttribute('uv',new T.Float32BufferAttribute(t.uv,2));
+    geometry.setAttribute('wash',new T.Float32BufferAttribute(t.wash,4));
+    geometry.computeBoundingSphere();geometry.boundingSphere.radius+=4;
+    const mesh=new T.Mesh(geometry,material);
+    mesh.name='Skum ved bredden';mesh.renderOrder=2;mesh.visible=false;group.add(mesh);
+    tiles.push({x:t.x,y:t.y,reach:320,mesh});
+  }
 }
 // Houses and boat sheds by the water that no town or harbour already has.
 function houses(data,surface,sector,vertex){
@@ -361,5 +479,5 @@ function houses(data,surface,sector,vertex){
     quad([[E,O,drop],[-E,O,drop],[-E,0,ridge+.08],[E,0,ridge+.08]],roof,.95);
   }
 }
-g.SailingCoast={plan,typeAt,grown,build};
-})(globalThis);
+g.SailingCoast={plan,typeAt,grown,moles,foam,build};
+});
