@@ -2575,7 +2575,7 @@ class SailingScene {
         float milky=clamp(.55*laid.x+.62*laid.y+.10*laid.z+.45*smoothstep(.05,.5,stirred)*(laid.x+.5*laid.y),0.,1.);
         body=mix(body,vec3(.20,.29,.27)*(.30+.70*sunStrength)*light,.62*milky);
         body=mix(body,vec3(.185,.315,.235)*(.34+.70*sunStrength)*light,.80*cloud);
-        body=mix(body,vec3(.07,.27,.19)*(.4+.6*sunStrength),.85*surf.x);
+        body=mix(body,vec3(.10,.245,.14)*(.4+.6*sunStrength),.82*surf.x);
         float crest=smoothstep(.25,1.9,seaFold*whitecap.x);
         float backlit=.25+.75*max(0.,-dot(normalize(eye.xz+1e-4),normalize(sunDir.xz)));
         // The upper part of a wave is a wall of water a metre or less through, and

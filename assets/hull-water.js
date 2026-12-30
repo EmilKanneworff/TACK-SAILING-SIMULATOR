@@ -327,8 +327,8 @@ vec2 surfLook(vec2 p){
       float tear=.5+.5*sin(d*3.1+lat*2.3-time*6.)*sin(lat*4.7-d*1.9+time*4.3);
       float face=clean*tall*smoothstep(0.,1.8,d)*exp(-fade*fade/60.)*smoothstep(-1.5,-.35,q)*(1.-smoothstep(-.08,.22,q));
       // Narrow and solid where it first pitches, wider and more torn further aft.
-      float wide=.2+.045*d,x=(q-.06-.025*d)/(q<.06+.025*d?wide*.7:wide*1.6);
-      float lip=tall*(clean+.3*(1.-clean)*tear)*smoothstep(.7,2.2,d)*exp(-fade*fade/130.)*exp(-x*x)*(.72+.28*tear);
+      float wide=.27+.05*d,x=(q-.06-.025*d)/(q<.06+.025*d?wide*.7:wide*1.15);
+      float lip=.95*tall*(clean+.3*(1.-clean)*tear)*smoothstep(.7,2.2,d)*exp(-fade*fade/130.)*exp(-x*x)*(.72+.28*tear);
       float t=across-(.8*half_+.34*d);
       lip=max(lip,.7*towed*smoothstep(.5,2.,d)*exp(-late*late/81.)*exp(-t*t/.18)*(.6+.4*tear));
       look=max(look,vec2(face,lip));
