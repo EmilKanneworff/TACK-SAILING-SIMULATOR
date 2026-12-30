@@ -72,6 +72,8 @@ class SailMemory {
  }
  clear(){this.kept.length=0;}
 }
+// What taking in one picture from the host may cost, and the fewest steps replayed.
+const SLOW_MS=12,LEAST_STEPS=4;
 class Fleet {
  constructor(bridge,send){
   this.bridge=bridge;this.send=send;this.players=[];this.boats=new Map();this.actors=new Map();
@@ -104,7 +106,13 @@ class Fleet {
  onMessage(m){
   if(m.session!==this.session||m.type!=='snapshot'||m.seq<=this.lastSnapshot||!m.state?.boats)return;
   this.lastSnapshot=m.seq;
-  this.receive(m.state);
+  // A slow machine cannot take in every picture. It takes the newest one, once a
+  // frame: the older ones say nothing that the newest does not.
+  const frame=globalThis.requestAnimationFrame;
+  if(!this.waiting&&!(this.replayMs>SLOW_MS&&frame)){this.receive(m.state);return;}
+  const scheduled=!!this.waiting;
+  this.waiting=m.state;
+  if(!scheduled)frame(()=>{const state=this.waiting;this.waiting=null;if(state)this.receive(state);});
  }
  step(control,now,dt){
   if(!this.inWorld||!this.synced)return;
@@ -156,10 +164,15 @@ class Fleet {
  // Replaying every unacknowledged step is the dearest work a client does.
  // Leave the prediction alone while the authority agrees with it, and cap
  // the share of a slow processor that small corrections may take.
+ // As many of the newest steps as a slow machine can replay in SLOW_MS. A fast one
+ // replays them all.
+ replayable(){
+  return this.stepCost?this.pending.slice(-Math.max(LEAST_STEPS,Math.floor(SLOW_MS/this.stepCost))):this.pending;
+ }
  keepPrediction(my,now){
   const local=this.bridge.state(),server=poseOf(my),step=this.pending[0]?.dt||1/60;
   if(my.recovering||local.recovering||!this.history.length)return false;
-  if(Math.abs(local.time-(my.time+this.pending.length*step))>step*4.5)return false;
+  if(Math.abs(local.time-(my.time+this.replayable().length*step))>step*4.5)return false;
   let own=null;
   for(let i=this.history.length-1;i>=0&&!own;i--)if(Math.abs(this.history[i].time-my.time)<=step*.51)own=this.history[i];
   if(!own||own.flags!==server.flags)return false;
@@ -188,8 +201,11 @@ class Fleet {
    if(newStart||!this.keepPrediction(my,started)){
     this.history=[];
     if(newStart)this.sails.clear();else this.sails.dress(my);
-    this.bridge.correct(my,this.pending,newStart,rejoined);
+    const steps=this.replayable();
+    this.bridge.correct(my,steps,newStart,rejoined);
     this.replayedAt=performance.now();this.replayMs=this.replayedAt-started;
+    // Too short a replay says little about the price of a step.
+    if(steps.length>=LEAST_STEPS)this.stepCost=this.replayMs/steps.length;
    }
    this.synced=true;
    this.bridge.wait(false);
@@ -308,7 +324,7 @@ class Fleet {
   const scene=this.inWorld&&this.bridge.scene();if(scene)scene.look=null;
   this.actors.clear();
   for(const id of this.silhouettes.keys())this.dropSilhouette(id);
-  this.boats.clear();this.views.clear();this.pending=[];this.history=[];this.replayedAt=-Infinity;this.lastControl=null;
+  this.boats.clear();this.views.clear();this.pending=[];this.history=[];this.replayedAt=-Infinity;this.lastControl=null;this.waiting=null;
   this.inWorld=false;this.synced=false;this.lastInput=-Infinity;this.serial=null;this.serverTime=0;this.sails.clear();this.bridge.lee?.(null);
  }
  clear(){
