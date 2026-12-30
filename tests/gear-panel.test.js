@@ -1,7 +1,7 @@
 'use strict';
 // The boats' gear in the dock and on the boat: what is shown, what it orders,
 // and that every function is within reach on every screen.
-const { introOption, chooseReef } = require('../scripts/browser-setup.cjs');
+const { chooseReef, chooseBoat } = require('../scripts/browser-setup.cjs');
 const path = require('node:path');
 const { pathToFileURL } = require('node:url');
 const { test, expect } = require('@playwright/test');
@@ -35,7 +35,7 @@ async function sail(page, boat) {
   await page.goto(game);
   await page.waitForFunction(() => window.SAILING_GAME && window.TackGear);
   await page.locator('#quality').evaluate(s => { s.value = '1'; s.dispatchEvent(new Event('change', { bubbles: true })); });
-  await (await introOption(page, '#introBoat')).selectOption(boat);
+  await chooseBoat(page, boat);
   await page.click('#startButton');
   await openWater(page);
 }

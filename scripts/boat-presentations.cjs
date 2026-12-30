@@ -1,5 +1,5 @@
 'use strict';
-const { introOption } = require('./browser-setup.cjs');
+const { chooseBoat } = require('./browser-setup.cjs');
 // Render selection cards from the running game's scene and actual boat meshes.
 const fs = require('node:fs');
 const { chromium } = require('@playwright/test');
@@ -9,7 +9,7 @@ const { chromium } = require('@playwright/test');
     const page = await browser.newPage({viewport:{width:960,height:600}});
     await page.goto(process.env.FRI_VIND_URL || 'http://localhost:5173');
     await page.waitForFunction(() => window.SAILING_GAME);
-    await (await introOption(page, '#introBoat')).selectOption(id);
+    await chooseBoat(page, id);
     await page.click('#startButton');
     await page.waitForTimeout(1800);
     if(process.env.FRI_VIND_CARD_ONLY!=='1')await page.screenshot({path:`gennemgang/modelkontrol/${id}-sejlads-aktuel.png`});

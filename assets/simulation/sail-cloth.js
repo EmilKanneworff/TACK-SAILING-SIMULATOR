@@ -1051,6 +1051,26 @@ function still(t){
  for(let k=0;k<NODES;k++){t.u[k]*=.8;t.v[k]*=.8;t.w[k]*=.8;}
  t.bend[1]*=.8;t.bend[3]*=.8;t.past.fill(0);t.past.set(t.u,0);t.past.set(t.v,NODES);t.past.set(t.w,2*NODES);
 }
+// Cloth that is only for the eye must show a sail that draws as full to leeward. Her
+// coarse nets twist off at the head further than the wind and are backwinded by the
+// other sail, and then belly to windward. So every row of a sail whose foot is filled
+// meets the wind at DRAW at least: the mainsails of the cruiser and the Folkboat, and
+// every drawn jib. The skiffs' mainsails, turned like this, went through the mast.
+// A foot that is let out to the wind still flaps.
+// The row is taken to stand no more than SPILL outside the foot, or the wind that is
+// turned after it would let it twist off without end.
+// More wind than HARDEST stretched the soft nets into a balloon; a crew flattens her sails instead.
+const DRAW=12*DEG,SPILL=30*DEG,FILLED=-5*DEG,HARDEST=6;
+function fill(t,air){
+ const side=Math.sign(t.boom),from=j=>Math.atan2(air.z[j],-air.x[j]);
+ if(!(side*wrap(from(1)-t.boom)>FILLED))return;
+ for(let j=0;j<ROWS;j++){
+  const v=Math.min(HARDEST,Math.hypot(air.x[j],air.z[j])),k=v/(Math.hypot(air.x[j],air.z[j])+1e-9);air.x[j]*=k;air.z[j]*=k;
+  const stands=Math.min(side*rowShape(t,j).angle,side*t.boom+SPILL),short=DRAW-(side*from(j)-stands);
+  if(short<=0)continue;
+  const to=from(j)+side*short;air.x[j]=-v*Math.cos(to);air.z[j]=v*Math.sin(to);
+ }
+}
 // A headsail that is rolled away is not moved at all.
 const jibUp=(s,c)=>root.SailingBoats.sailSpread(c,'jib',s)*(1-(s.gear?.furl??0))>.02;
 // One step of the jib, after the mainsail's. Then the air between the two follows.
@@ -1060,8 +1080,11 @@ function moveJib(t,s,c,env,h,calm,wind=physics().windForState(s,env)){
  if(jib.away){jib.away=false;hangJib(t,s,c,env);}
  fit(jib,s,c);followMast(jib,t);
  const line=jibRopes(jib,s,c,wind,h,t),air=meet(jib,s,c,env,undefined,jibAir);
+ if(c.drawnCloth)fill(jib,air);
  step(jib,air,line,h);if(calm)still(jib);
  {const before=jib.boom;jib.boom=Math.atan2(jib.z[CLEW],jib.cut.x-jib.x[CLEW]);jib.boomRate=wrap(jib.boom-before)/h;}
+ // Nets for the eye send no air across each other: the cruiser's mainsail stood inside out.
+ if(c.drawnCloth)return air;
  const share=Math.min(1,CALM*h);crossAir(jib,t,air,share);crossAir(t,jib,air,share);
  return air;
 }
@@ -1250,13 +1273,13 @@ function sketch(t,s,env,dt){
  if(t.cut.S.turns&&t.jib){
   const tick=Math.max(1,Math.min(3,Math.round(t.owed/SKETCH)))*SKETCH;t.owed=clamp(t.owed-tick,0,SKETCH);
   t.lag=Math.min(4*SKETCH,(t.lag||0)+tick);t.jib.lag=Math.min(4*SKETCH,(t.jib.lag||0)+tick);t.turn=!t.turn;
-  if(t.turn){const line=ropes(s,c,env),air=meet(t,s,c,env);line.swing=wrap(s.boom-t.boom)/t.lag;step(t,air,line,t.lag);t.span=t.lag;t.age=t.lag=0;t.stamp++;}
+  if(t.turn){const line=ropes(s,c,env),air=meet(t,s,c,env);if(t.cut.S.turns)fill(t,air);line.swing=wrap(s.boom-t.boom)/t.lag;step(t,air,line,t.lag);t.span=t.lag;t.age=t.lag=0;t.stamp++;}
   else{moveJib(t,s,c,env,t.jib.lag);t.jib.span=t.jib.lag;t.jib.age=t.jib.lag=0;t.jib.stamp=(t.jib.stamp||0)+1;}
   return between(t);
  }
  // A slow machine takes a longer step rather than more of them.
  const h=Math.min(t.owed,.05);t.owed=0;
- const line=ropes(s,c,env),air=meet(t,s,c,env);line.swing=wrap(s.boom-t.boom)/h;
+ const line=ropes(s,c,env),air=meet(t,s,c,env);if(t.cut.S.turns)fill(t,air);line.swing=wrap(s.boom-t.boom)/h;
  step(t,air,line,h);if(t.jib)moveJib(t,s,c,env,h);
  t.stamp++;return t;
 }

@@ -1,6 +1,6 @@
 'use strict';
 // Let go, stop, haul in: the anchor in the bar, in both looks, by mouse and touch.
-const { introOption } = require('../scripts/browser-setup.cjs');
+const { chooseBoat } = require('../scripts/browser-setup.cjs');
 const path = require('node:path');
 const { pathToFileURL } = require('node:url');
 const { test, expect } = require('@playwright/test');
@@ -13,7 +13,7 @@ async function sail(page, boat, query) {
   await page.goto(game + query);
   await page.waitForFunction(() => window.SAILING_GAME && window.TackGear);
   await page.locator('#quality').evaluate(s => { s.value = '1'; s.dispatchEvent(new Event('change', { bubbles: true })); });
-  await (await introOption(page, '#introBoat')).selectOption(boat);
+  await chooseBoat(page, boat);
   await page.click('#startButton');
   // At anchor off Faaborg in 13 m of water, sails down and little wind.
   await page.evaluate(() => {

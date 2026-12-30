@@ -3,7 +3,7 @@
 const fs=require('node:fs/promises');
 const path=require('node:path');
 const {chromium}=require('@playwright/test');
-const {introOption}=require('./browser-setup.cjs');
+const { chooseBoat }=require('./browser-setup.cjs');
 
 const phase=process.argv[2];
 if(!['foer','efter'].includes(phase))throw Error('Vælg foer eller efter');
@@ -15,7 +15,7 @@ const layers=['samlet','geometri','normaler','refleksion','skum'];
 
 async function prepare(page,setup=shot,freeze=true){
   const response=await page.goto(url);
-  await (await introOption(page,'#introBoat')).selectOption('yacht');
+  await chooseBoat(page, 'yacht');
   await page.click('#startButton');
   if(freeze){
     await page.clock.install();
