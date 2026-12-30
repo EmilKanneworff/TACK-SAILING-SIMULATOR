@@ -191,4 +191,13 @@
       const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(position,3));g.setIndex(index);g.computeVertexNormals();kit.add(g,color);
     };
   })(global.TackCraftKit);
+  // An upright upholstered cushion or moulded stool: round in plan (p: how
+  // square) with a domed top. waist draws the middle in, dome is how much of the
+  // height turns over at the top, piping a colour for the welt round its edge.
+  // About 10 x sides triangles, less than a soft() box.
+  global.TackCraftKit.pad=(kit,x,y,z,sx,sy,sz,color,{p=4,sides=24,waist=1,dome=.35,piping}={})=>{
+    const ring=(h,k)=>({x,z,y:y+(h-.5)*sy,a:sx/2*k,b:sz/2*k,p}),low=waist<1?[ring(0,1),ring(.4,waist),ring(1-dome,.96)]:[ring(0,.9),ring(.2,1),ring(1-dome,1)];
+    loft(kit,[...low,ring(1-dome*.4,.94),ring(.99,.76),ring(1,.01)],color,{sides,cap:false});
+    if(piping)loft(kit,[ring(1-dome-.07,1),ring(1-dome,1.035),ring(1-dome+.07,.995)],piping,{sides,cap:false});
+  };
 })(globalThis);

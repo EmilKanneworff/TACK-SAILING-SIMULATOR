@@ -28,6 +28,10 @@ Kølvandet regnes ud af bådens mål (`SailingBoatCards.water` i `simulation/boa
 Ingen båd har håndsatte kølvandstal; `tests/water-by-numbers.test.js` fejler, hvis et kort får `wake` eller mangler `draft`.
 Vil en båd noget særligt med vandet, bruges felter som `wakeBallast`, `sternTrim` og `surfSide` (surfbølge, på `update/kolvand-faelles`).
 
+Figurer, alle både kan bruge, ligger i `craft-kit.js`: `soft`, `plank`, `cap`, `frame`, `loft`, `pipe`, `dRing`, `valve`
+og `pad` (rund hynde eller sokkel med kantsnor, billigere end `soft`). Billigere trekanter: `soft({seg:3})`,
+`pipe({steps,caps:false})`, flade småting som `kit.box`, og færre ringe på pontoner, hvor de løber lige (`thin` i `rib-model.js`).
+
 ## Sådan tilføjer du en båd
 
 Vælg forælder først (mest genbrug). Tjek opgavens mål mod klasse- eller producentdata. Mærkebåde får eget navn.
