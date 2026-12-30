@@ -320,7 +320,7 @@
     const speed=Math.hypot(s.vx-(s.waterX||0),s.vy-(s.waterY||0)),lee=-s.heel*windward/D,rides=(global.SailingBoats?.get(s)?.wings?.rides||0)/D,kite=(s.spinnaker?.fill||0)>.4,down=windward<0?'→':'←',up=windward<0?'←':'→';
     if(!windward||s.capsized||s.recovering)return null;
     if((s.pitch||0)<-5.5*D&&speed>3)return ['Stævnen graver sig ned',env.difficulty==='easy'||touch?'Slæk med ↓, og hold kursen':'Slæk med ↓, og flyt vægten agter med Z',true];
-    if(lee>14+rides)return kite?['Gennakeren vælter jer','Fald af med '+down+', så farten tager trykket',true]:['For meget sejltryk','Slæk med ↓, eller luf lidt op med '+up,true];
+    if(lee>14+rides)return kite?['Gennakeren vælter jer','Fald af med '+down+', så farten tager trykket',true]:['Båden krænger','Slæk lidt med ↓, eller luf lidt op med '+up,true];
     if(env.difficulty==='easy')return null;
     if(lee>7+rides&&pose<3)return ['Mere modvægt',touch?'Vælg '+(pose+1)+' under Vægt':'Tryk '+(pose+1)+(pose===1?' for at sende den ene ud':' for at få begge ud'),true];
     if(lee<-7&&out>.5)return ['Båden vælter ind over jer',pose>1?'Tryk '+(pose-1)+', eller hal ind med ↑':'Hal ind med ↑',true];

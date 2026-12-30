@@ -43,7 +43,7 @@
 
   class HelmView{
     constructor(P,setText){
-      this.P=P;this.setText=setText;this.guide=new global.TackTrimGuide.Guide(P);this.touched=false;
+      this.P=P;this.setText=setText;this.guide=new global.TackTrimGuide.Guide(P);this.others={};this.touched=false;
       this.card=document.querySelector('#sailingDock .trim-card');
       const box=this.box=this.card.querySelector('.helm-picture'),q=s=>box.querySelector(s);box.innerHTML=SVG;
       this.svg=q('svg');this.hull=q('.hv-hull');this.sector=q('.hv-good');this.wind=q('.hv-windarm');this.rudders=[...box.querySelectorAll('.hv-helm')];this.push=q('.hv-push');this.bow=q('.hv-bow');
@@ -78,6 +78,21 @@
       const most=UPRIGHT[state.boatId],over=most?clamp((-state.heel*Math.sign(state.wind?.awa||0)-most)/(10/DEG),0,1):0;
       return over?{from:r.from*(1-.5*over),to:r.to*(1-.5*over),over}:r;
     }
+    // The tell tales of every sail. The sail in hand has its span from the guide
+    // that draws the sector; the other one has a guide of its own.
+    look(state,env,chosen,range){
+      const T=global.TackTellTales;if(!T?.sailing(this.P.configFor(state))){this.seen=null;return;}
+      const bands={};
+      for(const name of this.P.configFor(state).jibArea?['main','jib']:['main']){
+        if(name===chosen){if(range)bands[name]=this.guide.band();continue;}
+        const guide=this.others[name]??=new global.TackTrimGuide.Guide(this.P);
+        guide.step(state,env,name);bands[name]=guide.band();
+      }
+      if(this.boat!==state.boatId){this.boat=state.boatId;this.memory=T.memory();}
+      this.seen=T.read(this.P,state,env,bands,this.memory);
+    }
+    // What was last said of the sheet in hand, or null when it is old news.
+    heard(state){return Math.abs(state.time-this.toldAt)<1?this.told:null;}
     advice(r,trim){const slack=this.say===0?.02:0;return trim<r.from-slack?1:trim>r.to+slack?-1:0;}
     /* `line` is the chosen sheet, `hands` whether the player hauls or eases it,
        and `reason` why it cannot be trimmed now.
@@ -92,15 +107,30 @@
           key.lastElementChild.textContent=word;key.setAttribute('aria-label',label);key.title=hold;
         });
       }
-      const range=this.line?this.range(state,env,line):null,advised=range?this.advice(range,trim):null;
+      const range=this.line?this.range(state,env,line):null;let advised=range?this.advice(range,trim):null;
+      // Where the tell tales have something to say, the word is theirs. A boat
+      // heeled too far is still told to ease, whatever they show.
+      const chosen=this.line==='main'||this.line==='jib'?this.line:null;
+      this.look(state,env,chosen,range);
+      const told=chosen&&this.seen?global.TackTellTales.say(this.seen,chosen):null;
+      // `heeled`: it is the heel that asks to ease, not the tell tales.
+      this.heeled=!!(range?.over&&advised<0&&told!==-1);if(told!=null&&!this.heeled)advised=told;
+      // A sheet that is all the way out cannot be eased, nor one right in hauled.
+      if(this.heeled&&trim<.015)this.heeled=false;
+      this.limit=advised<0&&trim<.015?'out':advised>0&&trim>.985?'in':null;
+      this.told=advised;this.toldAt=state.time;this.toldLine=this.line;
       // At the start the card does not say "Slæk": the sheet is as she was given it.
-      const hush=fresh&&advised<0,say=hush?null:advised;
+      const hush=fresh&&advised<0,say=hush||this.limit?null:advised;
       if(this.say!==say||this.card.dataset.trim==null){this.say=say;this.card.dataset.trim=say==null?'':say>0?'haul':say<0?'ease':'good';}
-      if(!engine)setText(this.word,reason??(hush?'Skøde':say==null?(Math.abs(state.steerIntent||0)>.5&&Math.abs(state.omega||0)>.05?'Hold roret, båden drejer':'Fald af, så sejlet fylder'):say>0?'Hal ind':say<0?'Slæk':'Rigtigt'));
+      if(!engine)setText(this.word,reason??(this.limit?this.limit==='out'?'Luv op':'Fald af':hush?'Skøde':this.heeled?'Båden krænger · slæk':say==null?(Math.abs(state.steerIntent||0)>.5&&Math.abs(state.omega||0)>.05?'Hold roret, båden drejer':'Fald af, så sejlet fylder'):say>0?'Hal ind':say<0?'Slæk':'Rigtigt'));
       // The hint stays until the player has moved a sheet.
       if(hands&&this.line)this.touched=true;
       if(!this.touched&&this.line)setText(this.hint,'Træk i '+(line!=='main'?'sejlet':this.P.configFor(state).rigidWing?'vingen':'bommen'));
-      const show=!this.touched&&!!this.line;if(this.hint.hidden===show)this.hint.hidden=!show;
+      if(this.word.classList.contains('heeled')!==(this.heeled&&!hush))this.word.classList.toggle('heeled',this.heeled&&!hush);
+      // Once the hint is gone its place tells what the other sail asks for.
+      const beside=this.touched&&chosen&&advised===0&&this.seen?global.TackTellTales.other(this.seen,chosen):'';
+      if(beside)setText(this.hint,beside);
+      const show=!!this.line&&(!this.touched||!!beside);if(this.hint.hidden===show)this.hint.hidden=!show;
       this.draw(state,range,engine&&!board?shaft:null,board?0:bow,board);
     }
     draw(state,range,shaft,bow,board){

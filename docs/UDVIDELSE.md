@@ -65,6 +65,10 @@ Læs forælderens PR (`gh pr view N --json files`) og gå listen igennem.
 18. `assets/helm-view.js` `HULLS`, `assets/live-rooms.js:247` (hvilke sejlfelter flere spillere må sende),
     og søg efter forælderens navn i `sail-cloth.js`, `gear-view.js`, `trim-guide.js`, `crew-motion.js`.
 
+Tell tails kommer af sig selv på alt, der sejler (`kind` ikke `motor`, eller `sailboard`): tilstanden og ordet ved skødet
+ligger i `assets/tell-tales.js`, nærbilledet i `assets/tell-tale-view.js`. Tegningen læser `jibArea`, `squareSail` og `rigidWing`;
+højdernes vinkel kommer af sejlets `sections`, ellers af `sailLuff`, `boomY` og `jibTackY`. `tests/tell-tales.test.js` kører alle sejlbåde.
+
 **Test og papir**
 19. `tests/contact.test.js:10` `TOP`, `tests/browser.test.js:21-22` (navne og længder efter størrelse).
 20. Nyt felt på kortet: `KEYS` i `tests/boat-cards.test.js:7`.
