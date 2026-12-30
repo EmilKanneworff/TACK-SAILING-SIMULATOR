@@ -298,7 +298,7 @@
       e.steer.rotation.y=s.rudder||0;shake(s,e,i,f.trim,rpm);
       // Fast blades are a blur: turn them by an odd share of a turn each picture.
       const turns=rpm/60/c.propulsion.gear*(own.gear?1:0);e.spin=(e.spin+(turns*dt>.31?.31+.05*Math.sin(s.time*37+i):turns*dt)*Math.PI*2*way*(i?1:-1))%(Math.PI*2);e.propeller.rotation.x=e.spin;
-      f.levers[i].rotation.z=-(own.order??m.order??0)*.62+.12;
+      f.levers[i].rotation.z=-global.TackShake.notch(own.order??m.order??0,own.gear||0)*.62+.12;
     }
     tremble(s,f);churn(scene,s);
     for(const lamp of f.lamps)lamp.visible=!!m.lights;
