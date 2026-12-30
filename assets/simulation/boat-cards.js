@@ -16,6 +16,8 @@
  * mark: the blow her side takes before it marks (J).
  * skin: what her side is made of against a quay (contact.js's MATTER).
  * course: the practice course laid for her (course.js).
+ * startSheet: how far home the sheet is when she starts under sail, 0 to 1
+ *   (index.html). Without it a keelboat starts at .45.
  *
  * A card may also bring what is heard and seen of her, in the form those files
  * use: near (sea-audio.js), hull (hull-audio.js), rig (sail-audio.js)
@@ -221,6 +223,18 @@ const CARDS={
   near:24,
   hull:{lap:.60,flow:[.4,4,.34],fast:[5,20,.34],rate:.80,long:3.4,slap:'shell',splash:1}
  },
+ wakeboard:{
+  // Her own simulation at rest with empty tanks: the keel .36 m under.
+  draft:.36,
+  gear:['anchor','berth','fenders','tube','ballast','surf','wedge'],
+  anchor:{mass:10,chain:5,rope:45,chainMass:1.4,EA:6e4,pull:1000,maxDepth:20,windlass:'hands'},
+  line:[5e4,450],
+  fender:{across:.20,length:.56,at:[-.30,-.07,.14]},
+  mark:60,
+  skin:{name:'laminate',mu:.9,e:1.2},
+  near:14.6,
+  hull:{lap:.55,flow:[.4,4,.30],fast:[5,20,.30],rate:.94,long:3.0,slap:'shell',splash:1}
+ },
  windsurfer:{
   // Modellen flydende i ro, uden finne.
   draft:.08,
@@ -259,6 +273,7 @@ const CARDS={
  hobie16:{
   // Modellen flydende i ro; et skrog, uden sværd.
   draft:.26,
+  startSheet:.30,
   // No daggerboard and no kicker: the sheet, a small anchor and the two on the wire.
   gear:['anchor','release','berth','balance'],
   anchor:{mass:2.5,chain:2,rope:40,chainMass:.7,EA:2e4,pull:300,maxDepth:16,windlass:'hands'},
@@ -320,7 +335,11 @@ function surf(m,s){
  const ballast=s?.wakeBallast??m.wakeBallast??0,trim=clamp(s?.sternTrim??m.sternTrim??0,0,1),side=Math.sign(s?.surfSide??m.surfSide??0);
  if(!(ballast>0||trim||side))return null;
  const share=clamp(ballast/m.mass,0,.6);
- return {rise:1+1.5*share+.5*trim,steep:1+.5*share+.25*trim,side};
+ // The surf wave stands as high as her size and her water make it: fully
+ // ballasted with the stern held down, about .8 of the cube root of the water
+ // she displaces, in metres. With empty tanks she has none.
+ const height=.93*Math.cbrt(m.mass/1025)*clamp(share/.4,0,1)*(.65+.35*trim);
+ return {rise:1+1.5*share+.5*trim,steep:1+.5*share+.25*trim,side,height};
 }
 // The size of the cells of the water round her (boat-water.js): a ship's long
 // waves need larger ones, the larger the more tonnes she has for each metre of

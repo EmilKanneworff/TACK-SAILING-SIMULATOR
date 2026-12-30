@@ -119,7 +119,8 @@
     // Forward, amidships and aft. The ferry and the windsurfer have nobody to move.
     stance(){
       const helm=this.api.helm();
-      return this.context().model.kind==='motor'&&!this.api.launch()?.on&&!helm?.active&&helm?.craft&&!helm.craft.kit?helm.order:null;
+      const model=this.context().model;
+      return model.kind==='motor'&&(global.SailingPowerboat?.weightShifts(model)??true)&&!this.api.launch()?.on&&!helm?.active&&helm?.craft&&!helm.craft.kit?helm.order:null;
     }
     pages(items){return Math.max(1,Math.ceil(items.length/PAGE));}
     // The open group as the key line shows it, or null.

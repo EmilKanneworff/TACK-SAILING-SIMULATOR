@@ -1,0 +1,24 @@
+You read one Danish house at a time off oblique aerial photographs, for a game that builds it from parts.
+Each sheet shows four views of the SAME house, labelled with the facade you see (S = the south facade, camera looks north), and a plan of the house's boxes ("wings"), numbered 0,1,2..., with north up. A facade of wing k faces N, E, S or W.
+
+Answer with one JSON object per house, on one line. All lengths in metres. x is the position along a facade, 0..1 from left to right seen from outside; z is the sill height above the floor.
+
+{"i":"<id>","v":["#wall","puds|mursten|hvidkalk|bindingsværk|brædder|plade"],"so":[plinth_height,"#plinth"],"e":storeys,
+ "t":["sadel|valm|halvvalm|fladt|ensidig","#roof","tegl|skifer|pap|eternit|plade|stråtag"],
+ "f":[one object per wing: {"S":side,"N":side,"E":side,"W":side, "gavle":"N|E|S|W" a wall that carries a gable, if the ridge does not follow the long side, "kam":1 stepped gables, "tagform":"fladt" if that wing differs, "tagfarve":"#colour" if it differs, "eaves":metres if it differs, "vaeg":"#colour" if it differs}],
+ "sk":[[wing,"N",x,in,b,h,"#colour"]],        chimneys; "in" is 0 at the eaves of that facade, 1 at the ridge
+ "kv":[[wing,"S",x,b,h,"flad|sadel|oeje",windows]],   dormers
+ "ov":[[wing,"S",x_or_count,in,b,h]],          roof windows
+ "c":[{"0S":windows,...},doors_and_gates,chimneys],   your own count of what you SEE, facade by facade
+Also when needed: "r":[[u,v,p,q],...] splits wing 0 into wings of your own (centre and size as shares of its box, u east, v north);
+ "gk":[{"floej","side","x","b","rejs","frem","tag":"sadel|flad"}] front gables; "tb":[{"floej","side","x","b","dybde","h","tag":"flad|ensidig|sadel|valm","farve","w":rows,"d":doors}] annexes;
+ "tf":[{"floej","side","b","farve"}] another roof colour on a share b of the length from that end.
+ "g":["path",...],    values you guessed rather than saw, e.g. "f.0.N"
+ "q":["..."]}         in Danish: anything unsure. Say it instead of inventing.
+
+side = {"w":[[x,b,h,z,{opts}]], "d":[[x,b,h,{opts}]], "p":[[x,b,h,"#colour"]]}  windows, doors, gates
+x in "w" is a list of positions, or a whole number n for n evenly spread windows.
+Window opts: "bue":1 arched, "fag":2 casements, "ramme":"#frame". Door opts: "farve", "glas":1, "skaerm":1 canopy, "z" height of the threshold.
+Other side keys: "vaeg":"#colour", "gavl":"#colour" (gable triangle), "bindingsvaerk":{"fra":0,"til":1,"farve":"#2e2a29","fag":1.25}, "gesims":[height].
+
+Rules: only what you can see. A hidden facade gets no openings and is listed in "g". Colours as they are in daylight, not as the shadow makes them. Do not count dormer windows as facade windows.
