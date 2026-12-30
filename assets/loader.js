@@ -29,14 +29,11 @@ function begin(){
 // The shaders are asked for before the first picture, all at once. A picture
 // drawn first waits for them one by one with the page standing still.
 function compile(world){
-  const renderer=world.renderer,film=world.film;
-  world.close?.update();world.crewClose?.update();world.sunShade?.before();
-  if(film){film.fit();renderer.setRenderTarget(film.picture);}
-  // compile() keeps the clipping of the last picture drawn, which is the mirror
-  // in the water. An empty picture puts it right.
-  renderer.render(new world.T.Scene(),world.camera);
-  try{return [...renderer.compile(world.scene,world.camera)];}
-  finally{if(film)renderer.setRenderTarget(null);world.sunShade?.after();}
+  const renderer=world.renderer;
+  world.close?.update();world.crewClose?.update();
+  const Ahead=global.TackShaderAhead,had=new Set(renderer.info.programs);
+  Ahead.compile(world,Ahead.meshes(world.scene));
+  return renderer.info.programs.filter(p=>!had.has(p));
 }
 function done(){
   clearTimeout(safety);job=null;
@@ -86,14 +83,15 @@ global.TackLoader={
     // No picture while the shaders are on their way: it would wait for them.
     return job.wait>0&&job.wait--||job.materials&&job.phase==='compiling'?'hold':'draw';
   },
-  // Called before each picture while loading. The very first one only asks for
-  // the shaders, once the scene has been brought up to date. Later loads have
-  // most of them already, and are drawn as before.
+  // Called before each picture while loading. It only asks for the shaders, once
+  // the scene has been brought up to date, the mirror in the water left out.
+  // Without the browser's help later loads are drawn as before.
   before(world){
     const mine=job;
-    if(!first||mine?.phase!=='graphics')return;
+    if(mine?.phase!=='graphics'||mine.programs||!first&&!global.TackShaderAhead.able(world))return;
     first=false;
-    world.render=()=>{delete world.render;mine.materials=compile(world);};
+    if(world.hullWater)world.hullWater.reflect=()=>{};
+    world.render=()=>{delete world.render;delete world.hullWater?.reflect;mine.programs=compile(world);};
   },
   // Called after each picture drawn while loading.
   drawn(world){
@@ -113,13 +111,17 @@ global.TackLoader={
           if(here.length)setTimeout(some);else mine.phase='upload';
         };
         // Without a first round of shaders the picture already holds them.
-        if(mine.materials)some();else if(mine.phase==='compiling')mine.phase='upload';
+        if(mine.programs)some();else if(mine.phase==='compiling')mine.phase='upload';
       };
       try{
-        const materials=mine.materials||compile(world);
+        const programs=mine.programs||compile(world);
         const wait=()=>{
-          const waiting=materials.some(m=>renderer.properties.get(m).currentProgram?.isReady()===false);
-          if(waiting&&job===mine)setTimeout(wait,10);else compiled();
+          const live=renderer.info.programs,waiting=programs.some(p=>live.includes(p)&&!p.isReady());
+          if(waiting&&job===mine)return setTimeout(wait,10);
+          // Asked now, before anything is drawn with them: three.js asks at the
+          // first use, and that answer waits for everything already drawn.
+          for(const p of programs)if(job===mine&&live.includes(p)&&p.isReady()){p.getUniforms();p.getAttributes();}
+          compiled();
         };
         setTimeout(wait,10);
       }catch{compiled();}

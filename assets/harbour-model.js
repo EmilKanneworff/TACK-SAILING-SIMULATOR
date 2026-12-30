@@ -237,6 +237,13 @@
   // Bjørnø
   195733089:{ridge:7.8,dormers:1,chimneys:1},195733064:{ridge:7.6,dormers:2,chimneys:1},195733095:{ridge:7.4,chimneys:1},1155021568:{ridge:5.8}
  };
+ // The house factory's kinds of house: how the windows sit (`tight`, metres a
+ // bay), the roof's pitch where no ridge is known, chimneys, gates and trim.
+ // Each is fitted to the house's own outline, height and colours.
+ const KINDS={havneskur:{chimneys:0,dormers:0,trim:1,tight:3.2,pitch:.42},havnehus:{chimneys:0,dormers:0,trim:1,tight:3.2,pitch:.42},
+  moerkt:{chimneys:0,dormers:0,tight:4.5,pitch:.2},vaerftshal:{chimneys:0,dormers:0,gates:1,bare:1,floors:1,tight:5.5,pitch:.16},pladeskur:{chimneys:0,dormers:0,gates:1,tight:6,pitch:.16},
+  nyt:{chimneys:0,dormers:0,tight:4,pitch:.2},villa:{chimneys:2,cornice:1,tight:3.2,pitch:.4},koebstad:{chimneys:2,cornice:1,tight:3.2},
+  laenge:{chimneys:0,dormers:0,gates:1,tight:4},stuehus:{chimneys:1,dormers:0,tight:3.6,pitch:.46},bindingsvaerk:{chimneys:1,dormers:0,tight:3.3,pitch:.46},straatag:{chimneys:1,dormers:0,tight:3.6}};
  // Windows, doors, roofs and hulls as they are drawn, noted down for the
  // close detail (harbour-close.js). Null while nobody is taking notes.
  let notes=null;
@@ -247,12 +254,14 @@
   // Ridges follow the long side; in the street fronts they follow the street.
   if(d>w&&!traits.street){[w,d]=[d,w];angle+=PI/2;}
   const c=Math.cos(angle),s=Math.sin(angle),at=(u,v,h)=>[x+u*c-v*s,h,-(y+u*s+v*c)];
-  const color=WALLS[wall],timber=TIMBER.has(wall),shade=.91+.16*hash(seed+1.7);
+  const color=traits.paint||WALLS[wall],timber=TIMBER.has(wall),shade=.91+.16*hash(seed+1.7);
   const kind=timber?[CELL.boards,CELL.boardwindow,CELL.gate]:wall===4?[CELL.brick,CELL.brickwindow,CELL.brickdoor]:wall===13?[CELL.frame,CELL.framewindow,CELL.door]:[CELL.plain,hash(seed+2)<.55?CELL.window:CELL.twin,CELL.door];
   const plain=kind[0],window=traits.window??kind[1],door=kind[2];
-  const top=floor+eaves,floors=Math.max(1,Math.round(eaves/(traits.storey||2.95))),storey=eaves/floors;
+  const top=floor+eaves,floors=traits.floors||Math.max(1,Math.round(eaves/(traits.storey||2.95))),storey=eaves/floors;
   const bay=traits.tight||(timber?3.6:wall===13?2.5:2.45+.9*hash(seed+4));
   const side=(u0,v0,u1,v1,face)=>{
+   // Seen from far off a wall is one plain face.
+   if(traits.far){out.face([at(u0,v0,floor),at(u1,v1,floor),at(u1,v1,top),at(u0,v0,top)],color,plain,null,shade);return;}
    const length=Math.hypot(u1-u0,v1-v0),long=face%2===0,n=Math.max(1,Math.round(length/bay)),entry=long?Math.floor(hash(seed+face)*n):-1;
    out.face([at(u0,v0,base),at(u1,v1,base),at(u1,v1,floor),at(u0,v0,floor)],'#77736b',CELL.stone);
    const p=(t,h)=>at(u0+(u1-u0)*t,v0+(v1-v0)*t,h);
@@ -260,8 +269,8 @@
     // A side without openings is one quad per floor.
     if(length/n<1.5||storey<1.9||(!long&&d<5)){out.face([p(0,floor+k*storey),p(1,floor+k*storey),p(1,floor+(k+1)*storey),p(0,floor+(k+1)*storey)],color,plain,null,shade);continue;}
     for(let i=0;i<n;i++){
-     const a=i/n,b=(i+1)/n,open=long?!timber||window!==kind[1]||hash(seed+i*3+face)<.6:hash(seed+i*5+face)<.62;
-     const cell=k===0&&i===entry?door:traits.gates&&k===0&&i%2===0&&long?CELL.gate:traits.hatches&&i%3===1?CELL.hatch:open?window:plain;
+     const a=i/n,b=(i+1)/n,open=!traits.bare&&(long?!timber||window!==kind[1]||hash(seed+i*3+face)<.6:hash(seed+i*5+face)<.62);
+     const cell=k===0&&i===entry?door:traits.gates&&k===0&&(long?i%2===0:traits.bare&&i===(n>>1))?CELL.gate:traits.hatches&&i%3===1?CELL.hatch:open?window:plain;
      const quad=[p(a,floor+k*storey),p(b,floor+k*storey),p(b,floor+(k+1)*storey),p(a,floor+(k+1)*storey)];
      out.face(quad,color,cell,null,shade);
      if(cell!==plain)notes?.openings.push({from:quad[0],to:quad[1],top:quad[2][1],cell});
@@ -276,8 +285,8 @@
    for(const u of [-a,a])out.box(x+u*c,top-.1,-(y+u*s),.22,.42,d+.2,angle,'#d2d0c8');
    return;
   }
-  const pitch=roof===4?.5:roof===0||roof>=6?.43+.1*hash(seed+6):roof===3||roof===5?.26:.34;
-  const rise=traits.ridge?(traits.ridge-eaves)*Math.min(1,d/main):Math.min(d*pitch,d>14?4.4:5.4),over=roof===4?.5:.3,drop=over*rise/b;
+  const pitch=traits.pitch??(roof===4?.5:roof===0||roof>=6?.43+.1*hash(seed+6):roof===3||roof===5?.26:.34);
+  const ridge=traits.ridge||traits.high,rise=ridge?(ridge-eaves)*Math.min(1,d/main):Math.min(d*pitch,d>14?4.4:5.4),over=roof===4?.5:.3,drop=over*rise/b;
   const tone=traits.tone||(roof?ROOFS[roof]:TILES[Math.floor(hash(seed)*TILES.length)]),skin=[CELL.tiles,CELL.slate,0,CELL.seam,CELL.thatch,CELL.seam,CELL.tiles,CELL.tiles,CELL.tiles,CELL.tiles][roof];
   // A half-hipped roof cuts the top off each gable and slopes back from it.
   const hip=hipped?full?Math.min(a*.95,b):Math.min(w*.22,b*.8):0,cut=full?b+over:b*.5,under=top+rise*.5;
@@ -303,6 +312,7 @@
   }
   if(roof===4)out.box(x,top+rise-.18,-y,w-2*hip+.5,.36,.7,angle,'#6f6350',CELL.thatch);
   notes?.roofs.push({x,y,at,w,d,angle,top,base,rise,over,drop,roof,tone,hip});
+  if(traits.far)return;
   const chimneys=traits.chimneys??(!timber&&w>7&&eaves>2.6?hash(seed+3)<.7?1:2:0);
   for(let i=0;i<chimneys;i++){
    const u=(chimneys===1?(hash(seed+3)-.5)*w*.6:(i?.36:-.36)*w)*(hip?.7:1),thick=.6+.3*hash(seed+i);
@@ -332,9 +342,14 @@
    const u=(hash(seed+14+e)-.5)*w*.6,k=e*.4;extra.face([roofAt(u+k,e*b*.62,.05),roofAt(u-k,e*b*.62,.05),roofAt(u-k,e*b*.38,.05),roofAt(u+k,e*b*.38,.05)],'#ffffff',CELL.skylight);
   }
  }
- function building(out,extra,[id,wall,roof,eaves,angle,...parts],heightAt,cx,cy,town){
+ function building(out,extra,[id,wall,roof,eaves,angle,...parts],heightAt,cx,cy,town,far){
+  // The house factory gives the kind of house, the measured ridge and, when
+  // photographs have been read, the colours. `eaves` is the roof edge, so the
+  // roof is laid on top.
+  const made=g.HouseFactory?.[id];let main=0;
   // Kronborg's wings have tall storeys, steep roofs and no chimneys.
-  const traits=id>=900000&&id<900100?{storey:4.6,chimneys:0,ridge:eaves/10+7.5}:id<200?{...TRAITS[id],street:1}:TRAITS[id]||{};let main=0;
+  let traits=id>=900000&&id<900100?{storey:4.6,chimneys:0,ridge:eaves/10+7.5}:id<200?{...TRAITS[id],street:1}:made?{...KINDS[made.type],high:made.ridge,paint:made.wall,tone:made.roof,sections:made.sections,measured:1}:TRAITS[id]||{};
+  if(far)traits={...traits,far:1};
   for(let k=0;k<parts.length;k+=4)main=Math.max(main,Math.min(parts[k+2],parts[k+3]));
   if(traits.tent){
    // The octagonal pavilion.
@@ -346,12 +361,18 @@
   for(let k=0;k<parts.length;k+=4){
    const [x,y,w,d]=parts.slice(k,k+4),long=w>=d,span=Math.max(w,d);
    // Terraces are drawn as separate fronts of about eleven metres.
-   const row=town&&!roof&&!traits.ridge&&eaves>50&&span>17,n=row?Math.round(span/10.5):1;
+   const row=town&&!roof&&!traits.ridge&&!traits.measured&&eaves>50&&span>17,n=row?Math.round(span/10.5):1;
    for(let i=0;i<n;i++){
     const shift=((i+.5)/n-.5)*span,a=angle+(long?0:PI/2),px=x+shift*Math.cos(a),py=y+shift*Math.sin(a);
     const pw=long?w/n:w,pd=long?d:d/n,seed=id%9973+i*17+k,c=Math.cos(angle),s=Math.sin(angle);
     const corners=[[-1,-1],[1,-1],[1,1],[-1,1]].map(([p,q])=>heightAt(cx+px+p*pw/2*c-q*pd/2*s,cy+py+p*pw/2*s+q*pd/2*c));
     const high=Math.max(...corners,.6),floor=Math.max(high-1.1,(corners[0]+corners[1]+corners[2]+corners[3])/4,.6)+.12,base=Math.max(-1,Math.min(...corners))-.5;
+    // A row of small gables across one long footprint.
+    if(traits.sections){
+     const along=angle+(long?0:PI/2),length=Math.max(w,d),depth=Math.min(w,d),step=length/traits.sections;
+     for(let j=0;j<traits.sections;j++){const t=(j+.5)*step-length/2;wing(out,extra,cx+x+t*Math.cos(along),cy+y+t*Math.sin(along),depth,step*.94,along+PI/2,eaves/10,base,floor,wall,roof,seed+j,{...traits,street:1},step*.94);}
+     continue;
+    }
     const front=row?[0,1,2,9,3,1,4,12,2,0][Math.floor(hash(seed)*10)]:wall;
     wing(out,extra,cx+px,cy+py,pw,pd,angle,eaves/10+(row?(hash(seed+5)-.5)*1.5:0),base,floor,front,roof,seed,traits,main);
    }
@@ -1071,11 +1092,11 @@
  }
  // A town behind a small harbour: its mapped houses in one mesh, and their
  // small parts in another that is made when first needed.
- function village(T,town){
+ function village(T,town,far){
   shared||=atlasMaterial(T);
   const solid=writer(T),fittings=[],heightAt=(x,y)=>g.SailingWorld.shownHeight(x,y);
   const later=Object.fromEntries(['face','spar','box'].map(name=>[name,(...a)=>fittings.push(out=>out[name](...a))]));
-  for(const house of town.houses)building(solid,later,house,heightAt,0,0,false);
+  for(const house of town.houses)building(solid,later,house,heightAt,0,0,false,far);
   grounds(solid,town,heightAt);
   const small=()=>{const out=writer(T);for(const make of fittings)make(out);fittings.length=0;return out.mesh(shared,'Kviste og gavle i '+town.id);};
   return {solid:solid.mesh(shared,'Huse i '+town.id),small};
