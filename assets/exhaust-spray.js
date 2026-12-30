@@ -93,7 +93,7 @@
     };
   }
 
-  // One rule for the running smoke of every engine, new boats' too: thin, grey
+  // One rule for the running smoke of every engine, new boats' too: grey
   // and spreading. The boat gives only her engine's figures.
   // The power of one engine, kW: from her torque curve, her water jet, or the
   // thrust of her screw at a standstill. No engine, no power and no smoke.
@@ -105,14 +105,35 @@
     return 0;
   }
   const petrol=c=>!!c.ignition&&c.ignition!=='ferry';
+  // How thick the smoke is: 0 a thin grey haze, 1 a thick, dark plume. Thick as
+  // gas is given or a gear goes in or out, and in a few seconds back down to
+  // STEADY at even revs. One rule for every engine, from what it is doing.
+  const STEADY=.25,work=new WeakMap();
+  function thick(scene,s){
+    const e=s.motor||s.gear?.engine;if(!e)return STEADY;
+    const all=e.engines||e.diesels,rpm=all?all.reduce((n,x)=>n+Math.abs(x.rpm||0),0)/all.length:Math.abs(e.rpm||0),gas=Math.abs(e.throttle??e.order??0);
+    let w=work.get(scene);
+    // Not seen for a while: start from what she is doing now.
+    if(!w||Math.abs(s.time-w.time)>.5){work.set(scene,{time:s.time,gas,rpm,level:0});return STEADY;}
+    const dt=s.time-w.time;
+    if(dt>0){
+      // Gas and revs are held up against what they were about a second ago.
+      const push=Math.max(clamp((gas-w.gas-.03)/.1,0,1),clamp(((rpm-w.rpm)/Math.max(600,w.rpm)-.05)/.1,0,1),e.kick?.age<.4?1:0),
+        lag=1-Math.exp(-dt/.8);
+      w.level=push>w.level?w.level+(push-w.level)*(1-Math.exp(-dt/.15)):Math.max(push,w.level*Math.exp(-dt/1.1));
+      w.gas+=(gas-w.gas)*lag;w.rpm+=(rpm-w.rpm)*lag;w.time=s.time;
+    }
+    return STEADY+(1-STEADY)*w.level;
+  }
   // gas: 0 at tickover to 1 flat out. strain: asked for more than she can give.
   // rate: dots a second. size: across as it leaves, m, and grow: how much wider
   // it gets. A bigger engine breathes more; more gas, more smoke.
   // A petrol engine's, cooled with sea water, is paler and much thinner than a
   // diesel's.
-  function haze(kw,gas=0,strain=0,petrol=false){
+  function haze(kw,gas=0,strain=0,petrol=false,much=STEADY){
     const big=Math.cbrt(Math.max(0,kw)),g=clamp(gas,0,1),k=clamp(strain,0,1),size=.07*big*(.6+.4*g);
-    return {rate:big?(12+3*big)*(.45+.55*g)*(1+k):0,size,grow:8*size,alpha:(.24+.18*g+.14*k)*(petrol?.35:1),shade:(petrol?.68:.47)-.12*k,life:2+.3*big};
+    const t=clamp(much,0,1);
+    return {rate:big?(12+3*big)*(.45+.55*g)*(1+k)*(1+.5*t):0,size,grow:8*size,alpha:Math.min(1,(.24+.18*g+.14*k)*(petrol?.35:1)*(1+.75*t)),shade:((petrol?.68:.47)-.12*k)*(1-(petrol?.35:.75)*t),life:2+.3*big};
   }
 
   // The puff as an engine catches, one entry for every boat with an engine. at:
@@ -157,7 +178,7 @@
     const f=frame(scene,s,dt,env),power=Math.abs(engine.shaft),stern=scene.model.hullSections[0][0],x=stern+1.8,half=scene.halfBeamAt(x);
     const beat=Math.pow(.5+.5*Math.sin(s.time*Math.PI*2*(1.7+2.6*power)),2),push=.35+.65*beat;
     f.stream('water',(130+200*power)*(.3+.7*beat),{x,y:.30,z:-half-.02},{port:(.9+1.1*power)*(.6+.4*push),up:.35+.45*power*push,aft:.15,spread:.14,life:.55,size:.06+.025*power,grow:.04,alpha:.92});
-    const {rate,...look}=haze(global.TackExhaust.power(scene.model),Math.abs(engine.shaft),Math.abs((engine.order||0)-engine.shaft));
+    const {rate,...look}=haze(global.TackExhaust.power(scene.model),Math.abs(engine.shaft),Math.abs((engine.order||0)-engine.shaft),false,thick(scene,s));
     f.stream('smoke',rate,{x:stern-.05,y:.28,z:-scene.halfBeamAt(stern)*.55},{aft:.9,up:.22,spread:.5,...look,gravity:0});
   }
   // Two big petrol engines that blow out through the transom: water that splutters
@@ -166,7 +187,7 @@
     tick(scene,s);
     if(!(dt>0))return;
     const engines=s.motor?.engines||[];if(!engines.some(e=>Math.abs(e?.rpm||0)>200))return;
-    const f=frame(scene,s,dt,env),V=Math.hypot(s.vx,s.vy),fast=clamp(V/14,0,1);
+    const f=frame(scene,s,dt,env),V=Math.hypot(s.vx,s.vy),fast=clamp(V/14,0,1),much=thick(scene,s);
     for(const [i,pipe] of pipes.entries()){
       const rpm=Math.abs(engines[i]?.rpm||0);if(rpm<=200)continue;
       const power=clamp((rpm-700)/3300,0,1),
@@ -177,7 +198,7 @@
       f.stream('mist'+i,30*power,pipe,{spray:true,aft:1.5+3*power,up:.5+power,spread:1.2,carry,life:1,size:.14,grow:.55,alpha:.18,shade:.95,gravity:1.5});
       // Foam and bubbles that stay on the water behind her.
       f.stream('foam'+i,14+40*power,{x:pipe.x-.25-.3*Math.random(),y:pipe.y-.06,z:pipe.z},{spray:true,aft:.7+2*power,spread:.7,carry:mix(1,.15,fast),life:1+.6*power,size:.07,grow:.12+.5*power,alpha:.55,gravity:2});
-      const {rate,...look}=haze(global.TackExhaust.power(scene.model),power,0,petrol(scene.model));
+      const {rate,...look}=haze(global.TackExhaust.power(scene.model),power,0,petrol(scene.model),much);
       f.stream('smoke'+i,rate*cough,pipe,{aft:.9+1.6*power,up:.2,spread:.5,carry:mix(1,.3,fast),...look,gravity:0});
     }
   }
@@ -186,10 +207,10 @@
   function jetski(scene,s,dt,env,{pipes,tell}){
     tick(scene,s);
     const rpm=Math.abs(s.motor?.engines?.[0]?.rpm||0);if(!(dt>0)||rpm<=200)return;
-    const f=frame(scene,s,dt,env),power=clamp((rpm-1600)/6000,0,1),fast=clamp(Math.hypot(s.vx,s.vy)/14,0,1),splutter=.6+.4*Math.sin(s.time*21)*Math.sin(s.time*8.3);
+    const f=frame(scene,s,dt,env),power=clamp((rpm-1600)/6000,0,1),fast=clamp(Math.hypot(s.vx,s.vy)/14,0,1),splutter=.6+.4*Math.sin(s.time*21)*Math.sin(s.time*8.3),much=thick(scene,s);
     for(const [i,pipe] of pipes.entries()){
       f.stream('splash'+i,(55+70*power)*splutter,pipe,{strong:true,spray:true,aft:.8+2.6*power,up:.15+.5*power,spread:.35+.8*power,carry:mix(1,.6,fast),life:.5,size:.045+.015*power,grow:.08*power,alpha:.85});
-      const {rate,...look}=haze(global.TackExhaust.power(scene.model),power,0,petrol(scene.model));
+      const {rate,...look}=haze(global.TackExhaust.power(scene.model),power,0,petrol(scene.model),much);
       f.stream('steam'+i,rate,pipe,{aft:.6+1.4*power,up:.3,spread:.5,carry:mix(1,.35,fast),...look,gravity:0});
     }
     f.stream('tell',80+70*power,tell,{strong:true,thread:true,port:1.3+.9*power,up:.75+.3*power,aft:.3+1.2*fast,spread:.07,life:.22,size:.032,grow:.02,alpha:.9});
@@ -219,7 +240,7 @@
   function outboard(scene,s,dt,env,engines,leg){
     tick(scene,s);
     if(!(dt>0))return;
-    let f=null;
+    let f=null;const much=thick(scene,s);
     if(scene.model.id==='gummi'&&engines.some((e,i)=>Math.abs(s.motor?.engines?.[i]?.rpm||0)>200))torn(f=frame(scene,s,dt,env),scene,s);
     for(const [i,e] of engines.entries()){
       const rpm=Math.abs(s.motor?.engines?.[i]?.rpm||0);if(rpm<=200)continue;
@@ -232,10 +253,10 @@
       f.stream('tell'+i,45+55*power,{x:at.x,y:at.y,z:at.z},{thread:true,port:e.side?-e.side*.55:-.5,aft:.8+.8*power,up:-.3,spread:.2,life:.55,size:.022,grow:.03,alpha:.65});
       const idle=1-clamp((rpm-1100)/1200,0,1);
       if(idle>0&&!(scene.model.id==='gummi'&&Math.hypot(s.vx,s.vy)<1.5)){
-        const {rate,...look}=haze(global.TackExhaust.power(scene.model),power,0,petrol(scene.model));
+        const {rate,...look}=haze(global.TackExhaust.power(scene.model),power,0,petrol(scene.model),much);
         f.stream('smoke'+i,rate*idle,{x:at.x-leg-.45,y:-.1,z:e.steer.parent.position.z},{aft:.6,up:.05,spread:.5,...look,gravity:0});
       }
     }
   }
-  global.TackExhaust={cloud:cloudOf,tick,power,haze,start,START,sail,inboard,jetski,outboard};
+  global.TackExhaust={cloud:cloudOf,tick,power,haze,thick,STEADY,start,START,sail,inboard,jetski,outboard};
 })(globalThis);
