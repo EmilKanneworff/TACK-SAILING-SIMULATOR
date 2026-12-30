@@ -1684,6 +1684,7 @@ if(typeof module!=='undefined'&&module.exports)module.exports=SailingMap;
 <script src="assets/spray-sheet.js"></script>
 <script src="assets/bow-roller.js"></script>
 <script src="assets/film.js"></script>
+<script src="assets/shader-ahead.js"></script>
 <script src="assets/water-debug.js"></script>
 <script src="assets/land-cover-data.js"></script>
 <script src="assets/land-cover.js"></script>
@@ -8424,6 +8425,8 @@ function updateRenderBudget(seconds,active){
   if(!active||document.hidden){autoLevel.pause();meter.clear();return;}
   const programs=world.renderer.info.programs?.length??0,built=programs>shaders;shaders=programs;
   if(personal.meter)meter.add(seconds*1000);
+  // Auto judges nothing while the next level is being made ready.
+  if(globalThis.TackShaderAhead.waiting){autoLevel.pause();return;}
   const choose=quality==='auto',before=autoLevel.step;
   if(!autoLevel.frame(seconds,{choose,limit:personal.fpsLimit,debt:acc,gpuMs:performance.now()-world.gpuAt<1800?world.gpuMs:null,built}))return;
   fps=autoLevel.fps;
@@ -8492,12 +8495,14 @@ function frame(now){
     if(multiplayer){render.x+=networkView.x;render.y+=networkView.y;render.theta+=networkView.theta;}
     const weather=liveEnv();
     const auto=quality==='auto'&&active,renderStart=auto?performance.now():0;
-    world.setSharp(quality!=='auto'||autoLevel.sharp);world.setScale(quality==='auto'?autoLevel.scale:1);world.setGraphicsProfile(effectiveQuality);world.setCpuDetail(cpuDetail);
+    world.setSharp(quality!=='auto'||autoLevel.sharp);world.setScale(quality==='auto'?autoLevel.scale:1);
+    // The old level is drawn until the next one's programs are built.
+    const level=globalThis.TackShaderAhead.level(world,effectiveQuality);world.setGraphicsProfile(level);world.setCpuDetail(cpuDetail);
     globalThis.FriVindLobby?.render(renderDt);
     launch.draw(world,render);
     if(debug||showShapes||shapesOn)TackContactView.update(world,[render,...(fleet?.mapBoats()||[])],shapesOn=debug||showShapes);
     if(loading)globalThis.TackLoader.before(world);
-    world.timedDraw(()=>world.update(render,weather,course,renderDt,{cameraMode:launch.on?0:cameraMode,lookBack:!launch.on&&lookBack,quality:effectiveQuality,helpers:env.helpers,windArrows:personal.windArrows,crestSpray:personal.crestSpray,motionBlur:personal.motionBlur,rudderDebug:debug,look,paused:!active}),auto);
+    world.timedDraw(()=>world.update(render,weather,course,renderDt,{cameraMode:launch.on?0:cameraMode,lookBack:!launch.on&&lookBack,quality:level,helpers:env.helpers,windArrows:personal.windArrows,crestSpray:personal.crestSpray,motionBlur:personal.motionBlur,rudderDebug:debug,look,paused:!active}),auto);
     if(auto)autoLevel.drawMs+=performance.now()-renderStart;
     if(loading)globalThis.TackLoader.drawn(world);
     const chartInterval=(touchLayout.matches?90:55)+cpuDetail*25;
