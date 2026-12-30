@@ -1,0 +1,55 @@
+'use strict';
+/* The computer boats sail here, beside the game, so that they take no time
+ * from the pictures and the player's own boat. */
+importScripts('settings.js', 'simulation/boat-modules.js');
+importScripts(...self.TackBoatModules.map(name => 'simulation/' + name + '.js'), 'simulation/boats.js', 'simulation/guests.js', 'archipelago.js', 'sea-chart.js', 'sea-depth-data.js', 'kanal.js', 'archipelago-relief.js', 'outer-map-data.js', 'outer-map.js', 'simulation/slipway.js', 'simulation/town.js', 'simulation/pickup.js', 'simulation/tow.js',
+  'simulation/terrain.js', 'shelter.js', 'water-depth.js', 'wind-field.js', 'simulation/ferry.js', 'simulation/ferry-azimuth.js', 'simulation/ignition.js', 'simulation/powerboat.js', 'simulation/jetski.js', 'simulation/windsurf-falls.js', 'simulation/windsurf.js', 'simulation/gear.js', 'simulation/tube.js', 'simulation/sail-cloth.js', 'simulation/contact.js', 'simulation/prop-wash.js', 'simulation/sea-spectrum.js', 'simulation/physics.js',
+  'simulation/foils.js', 'simulation/recovery.js', 'simulation/weather.js', 'simulation/course.js', 'simulation/runtime.js', 'rival-helm.js', 'rivals.js');
+
+const precomputed = self.location.search === '?fields=precomputed';
+if (precomputed) importScripts('archipelago-fields.js');
+else importScripts('land-cover-data.js', 'land-cover.js');
+
+const Sim = { ...self.TackSimulation, Course: self.SailingCourse, terrain: self.SailingWorld };
+const dt = Sim.fixedDt;
+let fleet = null, run = 0, world = null, coarse = false, behind = 0;
+
+async function handle(data) {
+  if (precomputed) await self.TackArchipelagoFieldsReady;
+  if (data.action === 'start') {
+    run = data.run; world = data.world; coarse = false; behind = 0;
+    fleet = self.TackRivals.create({ sim: Sim, env: data.env, model: data.model, boatId: data.boatId, count: data.count, level: data.level, world, gunTime: data.gunTime });
+    publish();
+    return;
+  }
+  if (!fleet || data.run !== run || data.action !== 'advance') return;
+  const started = performance.now();
+  // Never more than a second behind: a longer gap is let go.
+  if (data.world.time - world.time > 1) world.time = data.world.time - 1;
+  const owed = data.world.time - world.time;
+  // Falling behind, the far ones are reckoned half as often.
+  behind = owed > .2 ? behind + 1 : Math.max(0, behind - 1);
+  if (behind > 10) coarse = true;
+  while (data.world.time - world.time > dt * .5 && performance.now() - started < 120) {
+    const left = data.world.time - world.time;
+    Object.assign(world, data.world, { time: world.time + Math.min(dt, left) });
+    fleet.step(dt, { world, gunTime: data.gunTime, env: data.env, player: data.player, lee: data.lee, coarse });
+  }
+  // What the boat can do is measured a little at a time.
+  while (!fleet.measured && performance.now() - started < 14) fleet.learn(20);
+  publish();
+}
+
+function publish() {
+  postMessage({
+    type: 'rivals', run, time: world.time, coarse, measured: fleet.measured,
+    boats: Object.fromEntries(fleet.boats.map(b => [b.id, fleet.pack(b.state)])),
+    races: Object.fromEntries(fleet.boats.map(b => [b.id, { index: b.course.index, started: b.course.started, finished: b.course.finished, time: b.time }]))
+  });
+}
+
+// One message at a time, in the order they came.
+let queue = Promise.resolve();
+onmessage = ({ data }) => {
+  queue = queue.then(() => handle(data)).catch(error => postMessage({ type: 'rivals-failed', run: data.run, message: error.message }));
+};

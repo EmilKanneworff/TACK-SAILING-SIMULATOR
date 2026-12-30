@@ -1,0 +1,396 @@
+/* The helm of a computer boat. It gives only what a player gives: rudder, sheet,
+ * weight, reef and the extra sail. What a boat can do it finds by sailing her
+ * (calibrate), and it trims from her own boom limits, so a new boat needs no
+ * numbers of her own here. */
+(function (root, factory) {
+  if (typeof module !== 'undefined' && module.exports) module.exports = factory();
+  else root.TackRivalHelm = factory();
+})(typeof globalThis !== 'undefined' ? globalThis : this, function () {
+  'use strict';
+  const D = Math.PI / 180;
+  const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+  const wrap = a => Math.atan2(Math.sin(a), Math.cos(a));
+
+  // The levels differ in trim, choice of route and reaction. None sails faster
+  // than her boat can.
+  const LEVELS = {
+    // sheet: how far off the sheet she likes; think: seconds between decisions;
+    // over: how far past the layline she sails; wander: heading error;
+    // corridor: how far to the side she goes before turning back, as a share
+    // of the leg; shifts: whether she turns with the wind shifts.
+    easy: { sheet: .2, think: 2.4, over: 14 * D, wander: 6 * D, corridor: .38, shifts: false },
+    medium: { sheet: .11, think: 1.1, over: 8 * D, wander: 3 * D, corridor: .55, shifts: false },
+    hard: { sheet: 0, think: .25, over: 1.5 * D, wander: 0, corridor: .28, shifts: true }
+  };
+
+  // Before she has sailed: ordinary angles to the wind, track over the ground.
+  const guess = c => ({ up: c.kind === 'foiler' ? 55 * D : 46 * D, upTrack: c.kind === 'foiler' ? 58 * D : 51 * D,
+    down: c.kind === 'foiler' ? 140 * D : 155 * D, downTrack: c.kind === 'foiler' ? 138 * D : 155 * D,
+    upSpeed: 1.5, attack: 16 * D });
+
+  // Sheet for the apparent wind: the boom a sail's angle of attack inside it.
+  function sheetFor(c, awa, tws, attack) {
+    const flat = attack - 1.5 * D * Math.max(0, tws - 8);
+    const opening = clamp(Math.abs(awa) - Math.max(6 * D, flat), c.boomMin, c.boomMax);
+    return (c.boomMax - opening) / Math.max(1e-6, c.boomMax - c.boomMin);
+  }
+
+  const reefFor = tws => tws >= 13 ? 2 : tws >= 10 ? 1 : 0;
+
+  // Downwind sail she carries, if any: the one her own definition lists.
+  const extraOf = c => Object.keys(c.extraSails || {}).find(type => /spinnaker|gennaker/.test(type)) || null;
+
+  function controls(P, c, s, env, order) {
+    const wind = P.windForState(s, env), awa = wind.awa ?? 0, tws = wind.tws ?? env.speed;
+    const twa = Math.abs(wind.twa ?? 0);
+    const sheet = clamp(order.sheet ?? sheetFor(c, awa, tws, order.attack) + (order.bias || 0), 0, 1);
+    const heel = Math.abs(wrap(s.heel || 0));
+    // To windward with the sail pulling, out; in light air and downwind, in.
+    const pose = tws < 3.5 || heel < 5 * D && twa > 100 * D ? 1 : heel > 14 * D || tws > 6 ? 3 : 2;
+    const extra = extraOf(c);
+    const out = {
+      steer: order.steer, steerDigital: false, trim: clamp((sheet - s.sheet) * 5, -1, 1), sheetTarget: sheet,
+      trimFast: true, trimKey: 0, crewPose: pose, crew: P.windwardCrewSide(wind) || 0,
+      difficulty: env.difficulty, ironsHelp: !!env.ironsHelp, helmHold: false, controlRate: env.controlRate,
+      controlSensitivity: env.controlSensitivity, motionDamping: env.motionDamping,
+      spinnaker: !!extra && !order.noExtra && twa > 115 * D && tws < 11 && !s.capsized, downwindType: extra || 'spinnaker',
+      rig: { reef: reefFor(tws) }
+    };
+    return out;
+  }
+
+  function steerTo(s, heading) {
+    const forward = s.vx * Math.cos(s.theta) + s.vy * Math.sin(s.theta);
+    const steer = clamp(-wrap(heading - s.theta) * 2.2 + (s.omega || 0) * .9, -1, 1);
+    // Going astern the rudder works the other way round.
+    return forward < -.25 ? -steer : steer;
+  }
+
+  /* What the boat does in this wind: sail her in flat water at a few angles and
+   * keep the best. Done a few steps at a time, so nothing waits for it. */
+  function calibrate({ sim, boatId, env }) {
+    const P = sim.physics, c = sim.profiles.get(boatId), tws = Math.max(2, env.speed || 6);
+    const field = { ...env, boatId, direction: 0, gusts: 0, waveHeight: 0, chop: 0, waves: 0, shelter: false,
+      autoRecovery: true, difficulty: 'easy', rain: 0, current: 0, currentSpeed: 0 };
+    const dt = 1 / 30, settle = 24, measure = 6, result = guess(c);
+    const wide = c.kind === 'foiler';
+    const up = (wide ? [46, 53, 60] : [36, 41, 47]).map(a => ({ twa: a * D, attack: 16 * D, key: 'up' }));
+    const down = (wide ? [125, 140, 155] : [140, 158, 176]).map(a => ({ twa: a * D, attack: 16 * D, key: 'down' }));
+    const trials = [...up, ...down], best = {};
+    let trial = 0, state = null, step = 0, sumX = 0, sumY = 0, attacks = false;
+    const wind = Math.PI / 2; // blowing from the north, seen as a heading
+    function begin() {
+      const t = trials[trial], theta = wind - t.twa;
+      const speed = Math.min(8, tws * (wide ? .9 : .4));
+      state = sim.createBoat(boatId, { x: 0, y: -13000, theta, vx: speed * Math.cos(theta), vy: speed * Math.sin(theta),
+        sheet: t.key === 'up' ? .85 : .2, crewPose: 2, crewSide: -1 }, field);
+      step = 0; sumX = 0; sumY = 0;
+    }
+    function finish() {
+      const t = trials[trial], n = Math.round(measure / dt), x = sumX / n, y = sumY / n;
+      const speed = Math.hypot(x, y), track = Math.abs(wrap(Math.atan2(y, x) - wind));
+      const vmg = (t.key === 'up' ? 1 : -1) * y;
+      if (!state.capsized && Number.isFinite(vmg) && (!best[t.key] || vmg > best[t.key].vmg)) best[t.key] = { vmg, twa: t.twa, attack: t.attack, track, speed };
+      trial++;
+      // With the best angle found, try two other sail angles there.
+      if (trial === trials.length && !attacks && best.up) {
+        attacks = true;
+        for (const a of [11, 22]) trials.push({ twa: best.up.twa, attack: a * D, key: 'up' });
+      }
+      state = null;
+    }
+    return {
+      get done() { return trial >= trials.length; },
+      // Returns true when all is measured.
+      run(steps) {
+        while (steps > 0 && trial < trials.length) {
+          if (!state) begin();
+          const t = trials[trial], theta = wind - t.twa;
+          const order = { steer: steerTo(state, theta), attack: t.attack, noExtra: t.key === 'up' };
+          sim.stepBoat(state, controls(P, c, state, field, order), field, dt, { waitForWind: false });
+          step++; steps--;
+          if (step > settle / dt) { sumX += state.vx; sumY += state.vy; }
+          if (step >= (settle + measure) / dt) finish();
+        }
+        return trial >= trials.length;
+      },
+      result() {
+        if (best.up && best.up.vmg > .1) // Waves and gusts stall a pinched boat, so she is sailed a little freer.
+        Object.assign(result, { up: best.up.twa + 5 * D, upTrack: clamp(best.up.track, best.up.twa, best.up.twa + 14 * D) + 5 * D, upSpeed: best.up.speed, attack: best.up.attack });
+        if (best.down && best.down.vmg > .1) Object.assign(result, { down: best.down.twa, downTrack: clamp(best.down.track, best.down.twa - 6 * D, best.down.twa + 6 * D) });
+        return result;
+      }
+    };
+  }
+
+  // The course as points to sail through, one stretch for every mark.
+  function waypoints(model, route, gateChoice) {
+    const add = (a, b) => ({ x: a.x + b.x, y: a.y + b.y }), scale = (v, n) => ({ x: v.x * n, y: v.y * n });
+    const points = [{ ...add(model.startLine.centre, scale(model.axis, 25)) }], ranges = [];
+    for (const visit of route) {
+      const first = points.length;
+      if (visit.kind === 'finish') {
+        const { centre, normal } = model.finishLine;
+        points.push(add(centre, scale(normal, -20)), { ...add(centre, scale(normal, 30)), reach: 7 });
+        ranges.push({ first, last: points.length - 1 });
+        continue;
+      }
+      const gate = visit.kind === 'gate', arc = visit.roundings[gate ? gateChoice % visit.roundings.length : 0];
+      const mark = model.buoys.find(buoy => buoy.id === arc.buoyId);
+      const radius = gate ? model.gateWidth * .36 : model.roundingRadius * 3.4;
+      if (gate) points.push(add(visit, scale(visit.incoming, -radius * 2)), { ...add(visit, scale(visit.incoming, 2)), tight: true });
+      else {
+        const entry = add(mark, scale({ x: Math.cos(arc.startAngle), y: Math.sin(arc.startAngle) }, radius));
+        points.push(add(entry, scale(visit.incoming, -radius)), { ...add(entry, visit.incoming), tight: true });
+      }
+      for (let i = 1; i <= 5; i++) {
+        const angle = arc.startAngle + arc.rotation * (arc.sweep + .35) * i / 5;
+        points.push({ x: mark.x + Math.cos(angle) * radius, y: mark.y + Math.sin(angle) * radius, tight: true });
+      }
+      ranges.push({ first, last: points.length - 1 });
+    }
+    return { points, ranges };
+  }
+
+  function createHelm({ sim, boatId, course, level = 'medium', seed = 1, numbers }) {
+    const P = sim.physics, c = sim.profiles.get(boatId), L = LEVELS[level] || LEVELS.medium, terrain = sim.terrain;
+    let random = seed * 2654435761 >>> 0;
+    const next = () => (random = (random * 1664525 + 1013904223) >>> 0) / 4294967296;
+    // Her habits: which side she likes and which buoy of a gate.
+    const favourite = next() < .5 ? -1 : 1, gateChoice = next() < .5 ? 0 : 1, phase = next() * 100;
+    const { points, ranges } = waypoints(course.model, course.route, gateChoice);
+    const lane = (next() - .5) * 2;
+    let returning = false, wasReturning = false, spot = null;
+    let know = numbers || guess(c), target = 0, tack = favourite, thought = -Infinity, heading = null;
+    let turnedAt = -Infinity, slow = 0, escape = 0, escapeSide = 1, escapeFrom = null, bestDistance = Infinity, progressAt = 0, lastTarget = -1;
+    const margin = Math.max(.7, (c.hullDepth || .5) + .9);
+    const deep = (x, y) => !terrain || -terrain.heightAt(x, y) > margin;
+    // Water all the way for `length` metres on this heading?
+    function open(s, angle, length) {
+      for (const share of [.2, .45, .7, 1]) if (!deep(s.x + Math.cos(angle) * length * share, s.y + Math.sin(angle) * length * share)) return false;
+      return true;
+    }
+    function deepest(s) {
+      let best = null, depth = -Infinity;
+      for (let i = 0; i < 16; i++) {
+        const angle = i * Math.PI / 8;
+        let least = Infinity;
+        for (const d of [c.length, c.length * 3, 30]) least = Math.min(least, -terrain.heightAt(s.x + Math.cos(angle) * d, s.y + Math.sin(angle) * d));
+        if (least > depth) { depth = least; best = angle; }
+      }
+      return best;
+    }
+
+    // The run at the starting line. With way on and close hauled she must cross
+    // between its ends; where neither tack does that, she goes back for a run-up.
+    function startAim(s, origin) {
+      const { centre, a, b } = course.model.startLine, axis = course.model.axis;
+      const width = Math.hypot(b.x - a.x, b.y - a.y), tx = (b.x - a.x) / width, ty = (b.y - a.y) / width;
+      const over = (s.x - centre.x) * axis.x + (s.y - centre.y) * axis.y;
+      const lateral = (s.x - centre.x) * tx + (s.y - centre.y) * ty;
+      const bearing = Math.atan2(centre.y - s.y, centre.x - s.x);
+      const fetching = side => {
+        const h = origin + side * know.upTrack, rise = Math.cos(h) * axis.x + Math.sin(h) * axis.y;
+        return over < 0 && rise > .2 && Math.abs(lateral - over / rise * (Math.cos(h) * tx + Math.sin(h) * ty)) < width * .4;
+      };
+      const free = over < 0 && Math.abs(wrap(bearing - origin)) >= know.upTrack;
+      const side = fetching(tack) ? tack : fetching(-tack) ? -tack : 0;
+      const run = Math.max(30, c.length * 2 + 16, know.upSpeed * 9), h = origin + favourite * know.upTrack;
+      const back = { x: centre.x - Math.cos(h) * run, y: centre.y - Math.sin(h) * run };
+      if (over > 1 || !free && !side) returning = true;
+      if (returning && over < -c.length - 2 && (free || side) &&
+          (over < -run * .5 || Math.hypot(s.x - back.x, s.y - back.y) < Math.max(10, c.length * 2))) returning = false;
+      if (returning) return back;
+      if (side) tack = side;
+      // Behind the line and able to fetch it: straight across.
+      return { x: centre.x, y: centre.y, heading: free ? bearing : origin + tack * know.up };
+    }
+
+    // The point she sails for, moved on as she reaches each.
+    function aim(s, origin) {
+      if (!course.started) return startAim(s, origin);
+      target = Math.max(target, 1);
+      const range = ranges[course.index];
+      if (range) {
+        target = Math.max(target, range.first);
+        if (target > range.last) target = range.first;
+      }
+      const point = points[Math.min(target, points.length - 1)];
+      const distance = Math.hypot(point.x - s.x, point.y - s.y);
+      const reach = point.reach ?? Math.max(point.tight ? 5.5 : 7, c.length * (point.tight ? 1.2 : 1.8), know.upSpeed * (point.tight ? 1.2 : 2));
+      // Past it and close by counts too: she does not go back for a point.
+      const after = points[Math.min(target + 1, points.length - 1)];
+      const past = distance < reach * 2.5 && (s.x - point.x) * (after.x - point.x) + (s.y - point.y) * (after.y - point.y) > 0;
+      // The last point of a mark is held until the course has taken the rounding.
+      if ((distance < reach || past) && target < points.length - 1 && !(range && target === range.last)) target++;
+      else if (range && target === range.last && distance < reach) target = range.first;
+      return points[Math.min(target, points.length - 1)];
+    }
+
+    // The heading she wants for a point, given where the wind comes from.
+    function route(s, goal, from, meanFrom, now) {
+      if (goal.heading !== undefined) return { heading: goal.heading, beat: 1 };
+      const bearing = Math.atan2(goal.y - s.y, goal.x - s.x), distance = Math.hypot(goal.x - s.x, goal.y - s.y);
+      const off = wrap(bearing - from), upwind = Math.abs(off) < know.upTrack, down = Math.abs(off) > know.downTrack;
+      if (!upwind && !down) return { heading: bearing, beat: 0 };
+      const track = upwind ? know.upTrack : know.downTrack, angle = upwind ? know.up : know.down;
+      // Which tack: +1 has the wind direction to starboard of the track.
+      const side = off >= 0 ? 1 : -1;
+      // The layline: the other tack fetches the mark once it lies this far over.
+      const other = -tack;
+      const past = upwind
+        ? wrap(off * other) >= track + (distance > c.length * 4 ? L.over : 0)
+        : wrap(off * other) > 0 && Math.abs(off) <= track - (distance > c.length * 4 ? L.over : 0);
+      const since = now - turnedAt, patience = Math.max(6, 14 - distance / 20);
+      // How far to the side of the line down the wind to the mark she is.
+      const across = -Math.sin(meanFrom) * (s.x - goal.x) + Math.cos(meanFrom) * (s.y - goal.y);
+      let turn = false;
+      if (past) turn = true;
+      else if (since > patience && distance > c.length * 6) {
+        // Out to her corner, then back towards the middle.
+        const width = Math.max(c.length * 8, distance * L.corridor * (side === favourite ? 1 : .7));
+        const to = Math.cos(meanFrom + tack * track) * -Math.sin(meanFrom) + Math.sin(meanFrom + tack * track) * Math.cos(meanFrom);
+        if (Math.abs(across) > width && across * to > 0) turn = true;
+        // A header of some degrees: the other tack now points higher.
+        if (L.shifts && upwind && wrap(from - meanFrom) * tack > 7 * D) turn = true;
+      }
+      if (turn && since > 4) { tack = -tack; turnedAt = now; }
+      return { heading: from + tack * angle, beat: upwind ? 1 : 2 };
+    }
+
+    // Keep off the others: pass behind what would otherwise be hit.
+    function clearOf(s, want, others) {
+      let turn = 0;
+      for (const o of others) {
+        const dx = o.x - s.x, dy = o.y - s.y, distance = Math.hypot(dx, dy), size = (c.length + (o.length ?? c.length)) / 2;
+        const rvx = (o.vx || 0) - s.vx, rvy = (o.vy || 0) - s.vy, v2 = rvx * rvx + rvy * rvy;
+        const time = v2 > .01 ? clamp(-(dx * rvx + dy * rvy) / v2, 0, 5) : 0;
+        const miss = Math.hypot(dx + rvx * time, dy + rvy * time);
+        if (distance > size * 7 || miss > size * 1.5) continue;
+        const bearing = wrap(Math.atan2(dy, dx) - want);
+        if (Math.abs(bearing) > 110 * D) continue;
+        const urge = clamp(1.6 - distance / (size * 5), .25, 1);
+        // Away from where the other is going to be.
+        const then = wrap(Math.atan2(dy + rvy * time, dx + rvx * time) - want);
+        turn += (then > .02 ? -1 : 1) * urge * 32 * D;
+      }
+      return want + clamp(turn, -55 * D, 55 * D);
+    }
+
+    return {
+      level, get numbers() { return know; }, set numbers(value) { know = value; },
+      get status() { return { target, tack, escape: escape > 0, heading }; },
+      control(s, env, { now, dt, others = [] }) {
+        const wind = P.windForState(s, env), from = wrap(s.theta + (wind.twa ?? 0) * -1);
+        // Where the wind comes from, as a heading on the chart.
+        const origin = Math.atan2(-wind.vy, -wind.vx), mean = (90 - (env.direction || 0)) * D;
+        const speed = Math.hypot(s.vx, s.vy), twa = wrap(s.theta - origin);
+        const bias = L.sheet * Math.sin(now * .23 + phase);
+        const order = { attack: know.attack, bias, steer: 0 };
+        if (course.finished) {
+          order.sheet = 0; order.noExtra = true; order.steer = steerTo(s, open(s, origin + Math.PI / 2, 40) ? origin + Math.PI / 2 : deepest(s) ?? s.theta);
+          return controls(P, c, s, env, order);
+        }
+        if (now < course.gunAtMs / 1000) {
+          // Behind the line: hold her head to the start and ease until it is time.
+          const goal = aim(s, origin), away = -((s.x - course.model.startLine.centre.x) * course.model.axis.x + (s.y - course.model.startLine.centre.y) * course.model.axis.y);
+          const left = course.gunAtMs / 1000 - now, going = left < away / Math.max(.6, know.upSpeed * .7) + 1 && away > c.length * .9;
+          const want = goal.heading ?? Math.atan2(goal.y - s.y, goal.x - s.x);
+          const held = Math.abs(wrap(want - origin)) < know.up ? origin + (wrap(want - origin) >= 0 ? 1 : -1) * know.up : want;
+          order.steer = steerTo(s, held);
+          if (!going) order.sheet = Math.max(0, speed < .3 ? .12 : 0);
+          order.noExtra = true;
+          progressAt = now; slow = 0; spot = null;
+          return controls(P, c, s, env, order);
+        }
+        // Stopped and fallen onto the other tack: sail that one.
+        if (speed < .6 && Math.abs(twa) > 20 * D && Math.abs(twa) < 100 * D && Math.sign(twa) !== tack) {
+          tack = Math.sign(twa); turnedAt = now; thought = -Infinity;
+        }
+        const goal = aim(s, origin);
+        // Close to a mark every sailor looks sooner.
+        const close = goal.tight && Math.hypot(goal.x - s.x, goal.y - s.y) < c.length * 9;
+        if (now - thought >= (close ? Math.min(.5, L.think) : L.think) || heading === null) {
+          thought = now;
+          const chosen = route(s, goal, origin, mean, now);
+          heading = chosen.heading + L.wander * Math.sin(now * .11 + phase * 1.7);
+          // Leeway: point so that she goes where she means to.
+          if (!chosen.beat && speed > 1) heading += clamp(wrap(s.theta - Math.atan2(s.vy, s.vx)), -10 * D, 10 * D);
+        }
+        let want = heading;
+        // Stuck: no way on her for some seconds, or aground.
+        slow = speed < Math.min(.45, know.upSpeed * .3) ? slow + dt : Math.max(0, slow - 2 * dt);
+        const distance = Math.hypot(goal.x - s.x, goal.y - s.y);
+        if (target !== lastTarget || distance < bestDistance - 3) { lastTarget = target; bestDistance = distance; progressAt = now; }
+        const aground = !!s.ground?.contact && !deep(s.x, s.y);
+        if (returning !== wasReturning) { wasReturning = returning; progressAt = now; bestDistance = distance; }
+        // Nor when she has lain within a few metres too long.
+        if (!spot || Math.hypot(s.x - spot.x, s.y - spot.y) > 6) spot = { x: s.x, y: s.y, since: now };
+        // Head to wind and dead in the water: no waiting.
+        if (escape <= 0 && (slow > 4 || speed < .3 && Math.abs(twa) < 30 * D && slow > 1 || aground || now - spot.since > 11 || now - progressAt > 45)) {
+          spot = null;
+          escape = 16;
+          escapeSide = Math.sign(twa) || tack;
+          escapeFrom = aground && terrain ? deepest(s) : null;
+          progressAt = now; bestDistance = distance; slow = 0;
+        }
+        if (escape > 0) {
+          escape -= dt;
+          // Done as soon as she has way on again and is off the ground.
+          if (speed > know.upSpeed * .65 && !aground) escape = 0;
+          // Bear away and get way on her; off the ground, make for deep water.
+          want = escapeFrom ?? origin + escapeSide * 95 * D;
+          if (escapeFrom !== null && Math.abs(wrap(want - origin)) < 50 * D) want = origin + (wrap(want - origin) >= 0 ? 1 : -1) * 55 * D;
+          order.bias = 0;
+          if (Math.abs(twa) < 40 * D && speed < .7) {
+            // In irons: let go, and let the rudder swing her off as she drifts.
+            order.sheet = .1;
+            // Help her the way she is already falling.
+            if (Math.abs(twa) > 6 * D) escapeSide = Math.sign(twa);
+            const forward = s.vx * Math.cos(s.theta) + s.vy * Math.sin(s.theta);
+            order.steer = (forward < -.05 ? -1 : 1) * -escapeSide;
+            return controls(P, c, s, env, order);
+          }
+        } else {
+          // The buoys are things to keep off too.
+          want = clearOf(s, want, [...others, ...course.model.buoys.map(b => ({ x: b.x, y: b.y, length: 0 }))]);
+          // Never dead into the wind.
+          const into = wrap(want - origin);
+          // Keeping clear never takes her through the wind: that costs all her way.
+          if (Math.abs(wrap(want - heading)) > 5 * D && (Math.abs(into) < know.up - 4 * D || into * twa < 0 && Math.abs(into) < 90 * D))
+            want = origin + (Math.sign(twa) || tack) * know.up;
+        }
+        // Land ahead: the nearest heading with water.
+        const ahead = Math.max(14, c.length * 3, speed * 7);
+        if (terrain && !open(s, want, ahead)) {
+          for (let i = 1; i <= 12; i++) {
+            const found = [1, -1].map(side => want + side * i * 15 * D)
+              .find(angle => Math.abs(wrap(angle - origin)) >= know.up - 3 * D && open(s, angle, ahead));
+            if (found !== undefined) {
+              want = found;
+              // She turns back on the other tack, away from the shore.
+              if (escape <= 0 && heading !== null && wrap(found - origin) * tack < 0) { tack = -tack; turnedAt = now; thought = -Infinity; }
+              break;
+            }
+          }
+        }
+        // To come through the wind she needs way on her. Without it she goes the
+        // other way round, stern through the wind.
+        const to = wrap(want - origin), crossing = to * twa < 0 && Math.abs(to) + Math.abs(twa) < Math.PI && Math.abs(twa) > 22 * D;
+        if (crossing && speed < know.upSpeed * .65) want = origin + Math.sign(twa) * 150 * D;
+        // Slow and pointing high: bear away until she has way on again.
+        if (escape <= 0 && speed < know.upSpeed * .4 && Math.abs(twa) < know.up + 8 * D && Math.abs(wrap(want - origin)) < know.up + 8 * D)
+          want = origin + (Math.sign(twa) || tack) * (know.up + 16 * D);
+        // Slow, she lets the sheet out a little so the sail draws and does not stall.
+        if (speed < know.upSpeed * .5) order.bias -= .15;
+        order.steer = steerTo(s, want);
+        // A blade put hard over on a slow boat only brakes her.
+        if (speed < know.upSpeed * .5 && Math.abs(wrap(want - origin) - twa) < 60 * D) order.steer = clamp(order.steer, -.55, .55);
+        // Run by the lee and the boom comes over: a little higher.
+        return controls(P, c, s, env, order);
+      }
+    };
+  }
+
+  return { LEVELS, calibrate, createHelm, waypoints, sheetFor };
+});
