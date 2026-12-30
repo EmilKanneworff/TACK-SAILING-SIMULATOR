@@ -329,4 +329,5 @@
     return {vaneAt:[-.60,3.05,0],vaneSize:.30,staff:[-2.95,1.2,-.85],flag:[.45,.32]};
   }
   global.TackWakeboard={build,update,fittings,HELM};
+  Object.assign(global.TackBoatViews??={},{wakeboard:global.TackWakeboard});
 })(globalThis);
