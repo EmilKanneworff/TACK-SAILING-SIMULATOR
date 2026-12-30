@@ -1766,7 +1766,7 @@ const distanceToBounds=(bounds,x,z)=>Math.hypot(
   Math.max(bounds.min.x-x,0,x-bounds.max.x),Math.max(bounds.min.z-z,0,z-bounds.max.z));
 const inDetailRange=(distance,limit,visible)=>distance<limit+(visible?14:0);
 // Each motor craft has a model of its own.
-const motorCraft=m=>({rib:global.TackRib,jetski:global.TackJetski,mahogni:global.TackMahogni,gummi:global.TackGummi,minijet:global.TackMinijet,speedboat:global.TackSpeedboat,sportsfisker:global.TackSportsfisker,racerkat:global.TackRacerkat,wakeboard:global.TackWakeboard,windsurfer:global.TackWindsurf,faaborg3:global.TackFaaborg3})[m.id]||global.TackFerry;
+const motorCraft=m=>global.TackBoatViews?.[m.id]||global.TackFerry;
 // How far over a motorboat's deck the sea is still left out of the picture, m.
 const DRY_ABOVE_DECK=.8;
 // All drops have the same fields in the same order, so the thousands that a

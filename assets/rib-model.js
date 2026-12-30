@@ -366,4 +366,5 @@
     return {vaneAt:[-2.86,2.30,-.40],vaneSize:.42,staff:[-3.95,1.18,-.80],flag:[.52,.39]};
   }
   global.TackRib={build,update,fittings,HELM,engine};
+  Object.assign(global.TackBoatViews??={},{rib:global.TackRib});
 })(globalThis);
