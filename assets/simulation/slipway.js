@@ -52,5 +52,7 @@ S.opening=(a,b)=>{
  const at=v=>{const t=(v-p.v)/run;return {x:a.x+(b.x-a.x)*t,y:a.y+(b.y-a.y)*t};},near=Math.sign(run);
  return [[a,at(-near*S.wall.at)],[at(near*S.wall.at),b]];
 };
+// The ramp is Faaborg's. On another map it lies out of reach until one is drawn there.
+if(g.TackRegion?.world)S.x=S.y=1e6;
 g.SailingSlipway=S;
 });

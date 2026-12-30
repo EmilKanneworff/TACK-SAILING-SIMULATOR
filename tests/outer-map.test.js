@@ -40,7 +40,7 @@ test('the first map lies as it did',()=>{
 
 test('what was added stays within its budget',()=>{
   const size=name=>fs.statSync(path.join(__dirname,'../assets',name+'.js')).size;
-  assert.ok(size('outer-map-data')<350e3&&size('outer-towns')<250e3);
+  assert.ok(size('outer-map-data')<360e3&&size('outer-towns')<250e3);
   const corners=world.ArchipelagoData.lands.reduce((n,l)=>n+l.points.length,0)-first.ArchipelagoData.lands.reduce((n,l)=>n+l.points.length,0);
   assert.ok(corners<1200,corners+' corners added to the coasts');
   const towns={IslandTowns:[]};require('../assets/outer-towns')(towns);

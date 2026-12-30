@@ -59,6 +59,22 @@ const CARDS={
   skin:{name:'wood',mu:1,e:1},
   course:{expectedUpwindVMG:1.9,gateWidth:28, roundingRadius:8, reach:1.1}
  },
+ '12metre':{
+  // No engine: a classic racer is towed in. A big anchor, hauled by the crew.
+  gear:['anchor','release','heaveTo','vang','traveller','berth','fenders'],
+  anchor:{mass:70,chain:30,rope:80,chainMass:3.2,EA:2e5,pull:5000,maxDepth:32,windlass:'hands'},
+  line:[1.6e5,1600],
+  fender:{across:.30,length:.90,at:[-.28,-.10,.06,.20]},
+  hove:{sheet:.45,jib:60},
+  mark:110,
+  skin:{name:'wood',mu:1,e:1},
+  course:{expectedUpwindVMG:3.0,gateWidth:64, roundingRadius:20,reach:1.25},
+  near:32,
+  hull:{hard:.3,lap:.70,flow:[.4,3.6,.44],fast:[2.6,5.5,.40],rate:.82,long:6,slap:'glass',splash:.85},
+  rig:{rig:1.05,halyard:.8,pitch:.80,flap:1.05,strain:1,pawl:2200},
+  wake:{wake:.66,wave:.17,spacing:.72,life:34,response:.30},
+  upright:28
+ },
  yacht:{
   gear:['anchor','release','heaveTo','vang','traveller','preventer','pilot','mooring','engine','furl','berth','fenders'],
   anchor:{mass:20,chain:60,rope:70,chainMass:2.3,EA:1.5e5,pull:5000,maxDepth:32,windlass:'big'},

@@ -7,11 +7,13 @@
   else globalThis.TackLiveRooms = create;
 })(function ({ Sim,RoomSimulation,neutral,roomWeather,identity,validCode,newCode,id,randomInt,log,hostLeaves=false,maxBuffer=256*1024 }) {
 const protocol = identity.protocol, browserAuthority = identity.authority==='browser', MAX_PLAYERS = identity.capacity;
-const GRACE_MS = 30000, LOBBY_TTL = 60*60*1000, MAX_BUFFER = maxBuffer;
+const GRACE_MS = 30000, LOBBY_TTL = 60*60*1000, MAX_BUFFER = maxBuffer, MAX_WAITING_PICTURES = 24*1024;
 const playerPalette = ['#fbbf4c','#63cbd7','#ee785c','#bd9cf5','#8dcc6b','#ef89ba','#7d9bff','#f2f0e6'];
 const rooms = new Map(), attempts = new Map();
 const send = (ws,message,replaceable=false) => {
   if (ws?.readyState !== 1) return;
+  // A newer picture follows, so on a full line this one is skipped, not queued.
+  if (replaceable && ws.bufferedAmount > MAX_WAITING_PICTURES) return;
   if (ws.bufferedAmount > MAX_BUFFER) {
     if (!replaceable) ws.terminate();
     return;
@@ -242,7 +244,7 @@ function readControl(m,boat) {
       (rig.reef!==undefined&&![0,1,2].includes(rig.reef))||(rig.headsail!==undefined&&![0,1].includes(rig.headsail))||
       !sheet(rig.jibSheet)||!sheet(rig.extraSheet)||!validSwitch(rig.mainDown)||!validSwitch(rig.jibDown)||
       (boat!=='yacht'&&rig.headsail!==undefined)||
-      (!['yacht','dinghy','skiff','29er'].includes(boat)&&rig.extraSheet!==undefined)||
+      (!['yacht','dinghy','skiff','29er','12metre'].includes(boat)&&rig.extraSheet!==undefined)||
       (boat==='laser'&&rig.jibSheet!==undefined)) return null;
   control.rig={reef:rig.reef,headsail:rig.headsail,jibSheet:rig.jibSheet,extraSheet:rig.extraSheet,mainDown:rig.mainDown,jibDown:rig.jibDown};
   return control;
