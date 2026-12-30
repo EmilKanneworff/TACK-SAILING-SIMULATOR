@@ -158,7 +158,7 @@
       metal.box(mast-.5,deck+.03,side*2,.30,.05,.10,STEEL);
       kit.tube([[-1.0,deck+.02,side*.42],[-.1,deck+.02,side*.8],[.55,deck+.02,side*1.75]],.022,mint,5);
       kit.tube([[-1.0,deck+.02,side*.34],[-.05,deck+.02,side*.72],[.65,deck+.02,side*1.70]],.022,BLACK,5);
-      global.TackCraftKit.hatch(kit,5.2,deck,side*.62,.62,.44,'#10191e');
+      global.TackCraftKit.deckHatch(kit,5.2,deck,side*.62,.62,.44,'#10191e');
     }
     // Curved mainsheet track across the stern and its carriage.
     metal.tube(Array.from({length:11},(_,i)=>{const a=(i/10-.5)*.42;return [-7.8+.5-.5*Math.cos(a*3),deck+.05,1.62*(i/5-1)];}),.030,STEEL,6);
@@ -180,7 +180,7 @@
       grip(kit,scene,c.x1+.9,bow-1.2,()=>.03,.10,'#2c3a40',undefined,offset,1.0);
       grip(kit,scene,-10.4,c.x0-.2,()=>.03,.08,'#2c3a40',undefined,offset,.9);
       // Foredeck hatches, mooring points and a cutwater strip.
-      for(const x of [5.4,8.0])global.TackCraftKit.hatch(kit,x,deck,offset,.66,.46);
+      for(const x of [5.4,8.0])global.TackCraftKit.deckHatch(kit,x,deck,offset,.66,.46);
       metal.box(bow-.75,deck+.03,offset,.14,.04,.09,STEEL);
       // Backrests for the crew line the outboard edge.
       const out=Math.sign(offset);

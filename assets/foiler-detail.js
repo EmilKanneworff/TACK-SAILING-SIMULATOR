@@ -142,7 +142,7 @@
     for(const x of [x0-.75,x1+.45,1.55,4.15,6.6])kit.box(x,deck+.004,0,.035,.006,s.beam(x)*2-.16,'#0c1418');
     for(const side of [-1,1]){
       K.winch(kit,1.95,deck,side*.88,.085);K.winch(kit,-8.05,deck,side*.55,.075);
-      K.hatch(kit,.75,deck,side*1.55,.55,.40);K.hatch(kit,-8.35,deck,side*1.05,.50,.38);
+      K.deckHatch(kit,.75,deck,side*1.55,.55,.40);K.deckHatch(kit,-8.35,deck,side*1.05,.50,.38);
       padeyes(kit,[-8.9,-7.6,-1.3,2.7,4.6,6.9].map(x=>[x,side*(s.beam(x)-.20)]),deck);
       // In the trench: hydraulic rams and lines along the inner wall, a
       // display on it and a block for each pair of feet to push against.
@@ -152,7 +152,7 @@
       for(const x of [-4.55,-2.45]){K.soft(kit,x,1.10,wall,.26,.15,.05,DARK,{seg:3,r:.02});kit.box(x,1.10,wall+side*.028,.21,.10,.006,'#5fb9b4');}
       for(const x of [-6.0,-4.9,-3.8,-2.7])for(const q of [-1,1])K.soft(kit,x,floor+.04,side*1.2+q*.23,.10,.08,.18,DARK,{seg:3,r:.02,rx:0,rz:.45});
     }
-    K.hatch(kit,6.0,deck,0,.60,.46);
+    K.deckHatch(kit,6.0,deck,0,.60,.46);
     K.winch(kit,3.95,deck,0,.10);
   }
   function catamaranGear(kit,s,c,offsets,fore,aft){
@@ -161,7 +161,7 @@
       const out=Math.sign(offset),half=offset*out;
       toeRail(kit,s,s.stern+.3,s.bow-.5,offset);
       for(const x of [-9.2,-7.9,3.6,6.7,9.3])kit.box(x,deck+.004,offset,.035,.006,Math.max(.1,s.beam(x)*2-.16),'#0c1418');
-      K.hatch(kit,-8.5,deck,offset,.60,.42);K.hatch(kit,3.0,deck,offset,.56,.40);
+      K.deckHatch(kit,-8.5,deck,offset,.60,.42);K.deckHatch(kit,3.0,deck,offset,.56,.40);
       padeyes(kit,[-10.0,-7.6,4.3,9.0].map(x=>[x,offset+out*Math.max(0,s.beam(x)-.20)]),deck);
       K.winch(kit,fore+1.15,deck,offset-out*.18,.11);K.winch(kit,aft-.95,deck,offset,.095);
       // Saddles where the beams land on the hull, with their strap bolts.

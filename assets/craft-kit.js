@@ -243,7 +243,7 @@
   'use strict';
   const kit_=global.TackCraftKit,TAU=Math.PI*2;
   // A hatch in the deck at y: a raised frame, the lid in it and two latches.
-  kit_.hatch=(kit,x,y,z,sx,sz,color='#111a1f',{rim='#56666c',latch='#c3ccce'}={})=>{
+  kit_.deckHatch=(kit,x,y,z,sx,sz,color='#111a1f',{rim='#56666c',latch='#c3ccce'}={})=>{
     kit_.plank(kit,x,y+.010,z,sx,.020,sz,rim,{e:.008,sides:10});
     kit_.plank(kit,x,y+.022,z,sx-.09,.014,sz-.09,color,{e:.006,sides:10});
     for(const q of [-1,1])kit.box(x-sx*.5+.10,y+.032,z+q*sz*.22,.05,.010,.07,latch);
