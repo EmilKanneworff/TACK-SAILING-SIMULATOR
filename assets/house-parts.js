@@ -51,13 +51,23 @@
  // The half round over an arched opening, as a fan.
  function arch(out,w,t,half,h,rise,color,o){
   const n=8,at=i=>w.p(t-half*Math.cos(i*PI/n),h+rise*Math.sin(i*PI/n),o);
-  for(let i=0;i<n;i++)out.face([w.p(t,h,o),at(i+1),at(i)].reverse(),color,-1);
+  for(let i=0;i<n;i++)out.face([w.p(t,h,o),at(i+1),at(i)],color,-1);
  }
+ // The colour of the brick or stone over an arch: set off from the wall.
+ const lintel=wallColour=>{const [r,g,b]=[1,3,5].map(i=>parseInt(wallColour.slice(i,i+2),16));return .3*r+.59*g+.11*b>140?shade(wallColour,.62):'#e2d6bc';};
+ // Set while the house is drawn as it is seen from afar: the same walls, roof
+ // and openings in the same places, without the small things.
+ let plain=false;
  const parts={
-  window(out,w,t,z,{b,h,bue,fag=1,ramme=FRAME},o0=0){
+  window(out,w,t,z,{b,h,bue,fag=1,ramme=FRAME,stik='#e2d6bc'},o0=0){
    const half=b/2/w.length,edge=.07/w.length,round=bue?b/2:0,top=z+h-round;
+   if(bue){
+    arch(out,w,t,half+.24/w.length,top,round+.24,stik,o0+OUT-.008);
+    rect(out,w,t-half-.24/w.length,t+half+.24/w.length,top-.14,top,stik,o0+OUT-.008);
+   }
    rect(out,w,t-half-edge,t+half+edge,z-.07,top+(bue?0:.07),ramme,o0+OUT);
    rect(out,w,t-half,t+half,z,top,GLASS,o0+OUT+.01);
+   if(plain){if(bue){arch(out,w,t,half+edge,top,round+.07,ramme,o0+OUT+.012);arch(out,w,t,half,top,round,GLASS,o0+OUT+.022);}return;}
    rect(out,w,t-half,t+half,top-(top-z)*.28,top,SHINE,o0+OUT+.015);
    if(bue){arch(out,w,t,half+edge,top,round+.07,ramme,o0+OUT+.012);arch(out,w,t,half,top,round,SHINE,o0+OUT+.022);}
    if(fag>1){
@@ -66,12 +76,17 @@
    }
    slab(out,w,t-half-edge*1.6,t+half+edge*1.6,z-.14,z-.06,o0+.13,SILL,o0);
   },
-  door(out,w,t,z,{b,h,bue,glas,skaerm,farve='#4a3a2c'},o0=0){
+  door(out,w,t,z,{b,h,bue,glas,skaerm,farve='#4a3a2c',stik='#e2d6bc'},o0=0){
    const half=b/2/w.length,edge=.09/w.length,round=bue?Math.min(b/2,h*.3):0,top=z+h-round;
+   if(bue){
+    arch(out,w,t,half+.28/w.length,top,round+.28,stik,o0+OUT-.008);
+    rect(out,w,t-half-.28/w.length,t+half+.28/w.length,top-.16,top,stik,o0+OUT-.008);
+   }
    rect(out,w,t-half-edge,t+half+edge,z,top+(bue?0:.09),SILL,o0+OUT);
    rect(out,w,t-half,t+half,z,top,farve,o0+OUT+.012);
    if(bue){arch(out,w,t,half+edge,top,round+.09,SILL,o0+OUT+.006);arch(out,w,t,half,top,round,farve,o0+OUT+.022);}
    if(glas)rect(out,w,t-half*.72,t+half*.72,z+h*.42,top-.12,GLASS,o0+OUT+.026);
+   if(plain)return;
    if(b>1.4)rect(out,w,t-.02/w.length,t+.02/w.length,z,top,shade(farve,.6),o0+OUT+.03);
    slab(out,w,t+half*.55,t+half*.72,z+1,z+1.09,o0+.1,'#b9a46a',o0+OUT);
    slab(out,w,t-half-edge*2,t+half+edge*2,z-.08,z,o0+.3,SILL,o0);
@@ -81,21 +96,22 @@
    const half=b/2/w.length,edge=.12/w.length;
    rect(out,w,t-half-edge,t+half+edge,z,z+h+.12,SILL,o0+OUT);
    rect(out,w,t-half,t+half,z,z+h,farve,o0+OUT+.012);
+   if(plain)return;
    for(let y=z+.5;y<z+h-.2;y+=.5)rect(out,w,t-half,t+half,y,y+.035,shade(farve,.7),o0+OUT+.018);
    rect(out,w,t-.02/w.length,t+.02/w.length,z,z+h,shade(farve,.6),o0+OUT+.022);
   },
   steps(out,w,t,floor,{b,z},o0=0){
-   const n=Math.round(z/.22),half=(b/2+.45)/w.length;
+   const n=plain?1:Math.round(z/.22),half=(b/2+.45)/w.length;
    for(let k=0;k<n;k++)slab(out,w,t-half,t+half,floor+z*(n-1-k)/n-.05,floor+z*(n-k)/n,o0+.35*(k+1),'#aaa59a',o0);
   },
   sign(out,w,t,z,{b,h},o0=0){
    const half=b/2/w.length;rect(out,w,t-half,t+half,z,z+h,SIGN,o0+OUT+.03);
-   rect(out,w,t-half*.8,t+half*.8,z+h*.4,z+h*.62,'#e8e8e4',o0+OUT+.04);
+   if(!plain)rect(out,w,t-half*.8,t+half*.8,z+h*.4,z+h*.62,'#e8e8e4',o0+OUT+.04);
   },
-  band(out,w,h,color){slab(out,w,0,1,h-.09,h+.09,.08,color);},
+  band(out,w,h,color){if(plain)rect(out,w,0,1,h-.09,h+.09,color,.08);else slab(out,w,0,1,h-.09,h+.09,.08,color);},
   plinth(out,w,floor,base,{h,farve}){
    rect(out,w,0,1,base,floor,shade(farve,.85),.015,-1);
-   if(h>.05){slab(out,w,0,1,floor,floor+h,.025,farve);}
+   if(h>.05){if(plain)rect(out,w,0,1,floor,floor+h,farve,.025);else slab(out,w,0,1,floor,floor+h,.025,farve);}
   },
   // Posts, sills, rails and braces; the panels between them are the wall.
   timber(out,w,{fra=0,til=1,farve='#2e2a29',fag=1.25},floor,top){
@@ -184,9 +200,10 @@
     }
     counts.gavlkviste++;
    }
-   for(const row of f.vinduer||[])for(const t of row.x){parts.window(out,side,t,floor+row.z,row,forward(t));counts.vinduer++;}
+   const stik=lintel(colour);
+   for(const row of f.vinduer||[])for(const t of row.x){parts.window(out,side,t,floor+row.z,{stik,...row},forward(t));counts.vinduer++;}
    for(const q of f.doere||[]){
-    const z=q.z||0;parts.door(out,side,q.x,floor+z,q,forward(q.x));counts.doere++;
+    const z=q.z||0;parts.door(out,side,q.x,floor+z,{stik,...q},forward(q.x));counts.doere++;
     if(z>.6)parts.steps(out,side,q.x,floor,q,forward(q.x));
    }
    for(const q of f.porte||[]){parts.gate(out,side,q.x,floor,q,forward(q.x));counts.porte++;}
@@ -196,12 +213,12 @@
   // ---- The roof ----
   if(flat){
    out.face([at(-a,-b,top),at(a,-b,top),at(a,b,top),at(-a,b,top)],tone,CELL.concrete);
-   for(const side of Object.values(walls))slab(out,side,0,1,top-.1,top+.25,.08,'#d2d0c8');
+   for(const side of Object.values(walls))if(plain)rect(out,side,0,1,top-.1,top+.25,'#d2d0c8',.08);else slab(out,side,0,1,top-.1,top+.25,.08,'#d2d0c8');
   }else if(mono){
    const q=[[-a-over,-b-over],[a+over,-b-over],[a+over,b+over],[-a-over,b+over]];
    const lift=([u,v])=>at(u,v,surface(Math.max(-a,Math.min(a,u)),Math.max(-b,Math.min(b,v)))+.06);
    out.face(q.map(lift),tone,CELL.seam);
-   for(let k=0;k<4;k++){const p=lift(q[k]),r=lift(q[(k+1)%4]);out.spar(p,r,.16,'#d2d0c8');}
+   if(!plain)for(let k=0;k<4;k++){const p=lift(q[k]),r=lift(q[(k+1)%4]);out.spar(p,r,.16,'#d2d0c8');}
   }else{
    const gable=side=>side.f.gavl||side.f.vaeg||wallColour;
    for(const e of [-1,1]){
@@ -230,14 +247,13 @@
    if(hip)for(const e of [-1,1]){
     const tip=roofAt(e*r,0),left=roofAt(e*end,-e*(hipped?b+over:cut)),right=roofAt(e*end,e*(hipped?b+over:cut));
     slope(out,left,right,tip,tip,shade(tone,.94),skin);
-    out.spar(roofAt(e*end,-e*(hipped?b+over:cut),.04),roofAt(e*r,0,.04),.16,shade(tone,1.15));
-    out.spar(roofAt(e*end,e*(hipped?b+over:cut),.04),roofAt(e*r,0,.04),.16,shade(tone,1.15));
+    if(!plain)for(const s_ of [-1,1])out.spar(roofAt(e*end,s_*e*(hipped?b+over:cut),.04),roofAt(e*r,0,.04),.16,shade(tone,1.15));
    }
-   else if(!thatch)for(const u of [-a-over,a+over])for(const v of [-1,1])out.spar(roofAt(u,v*(b+over),-.04),roofAt(u,0,-.04),.18,'#c9c6bd');
+   else if(!thatch&&!plain)for(const u of [-a-over,a+over])for(const v of [-1,1])out.spar(roofAt(u,v*(b+over),-.04),roofAt(u,0,-.04),.18,'#c9c6bd');
    if(thatch)out.box(x,top+rise-.2,-y,2*r+.4,.45,.8,angle,shade(tone,.85),CELL.thatch);
-   else out.spar(at(-r,0,top+rise+.04),at(r,0,top+rise+.04),.2,shade(tone,1.15));
+   else if(!plain)out.spar(at(-r,0,top+rise+.04),at(r,0,top+rise+.04),.2,shade(tone,1.15));
    // Gutters along the eaves.
-   if(!thatch)for(const v of [-1,1])out.spar(roofAt(-a-over,v*(b+over),-.06),roofAt(a+over,v*(b+over),-.06),.12,'#737a7d');
+   if(!thatch&&!plain)for(const v of [-1,1])out.spar(roofAt(-a-over,v*(b+over),-.06),roofAt(a+over,v*(b+over),-.06),.12,'#737a7d');
   }
 
   // A place on the roof above one wall: `t` along it, `ind` of the way from the
@@ -260,8 +276,8 @@
   for(const q of (house.skorstene||[]).filter(q=>q.floej===index)){
    const p=onRoof(q.side,q.x,q.ind),size=q.b,high=q.h;
    out.box(p[0],p[1]-.6,p[2],size,high+.6,size*.75,angle,q.farve,CELL.brick);
-   out.box(p[0],p[1]+high,p[2],size+.14,.1,size*.75+.14,angle,shade(q.farve,.75));
-   for(const e of [-.22,.22])out.box(p[0]+e*size*c,p[1]+high+.1,p[2]-e*size*s,.2,.22,.2,angle,'#8b5a45');
+   if(!plain)out.box(p[0],p[1]+high,p[2],size+.14,.1,size*.75+.14,angle,shade(q.farve,.75));
+   if(!plain)for(const e of [-.22,.22])out.box(p[0]+e*size*c,p[1]+high+.1,p[2]-e*size*s,.2,.22,.2,angle,'#8b5a45');
    counts.skorstene++;
   }
   for(const q of (house.kviste||[]).filter(q=>q.floej===index))parts.dormer(out,CELL,walls[q.side],q,{b,top,rise,surface,at,tone,skin,colour:wallColour,thatch},counts);
@@ -277,7 +293,7 @@
    const n=10,arc=(i,o,lift)=>p(q.x-half*Math.cos(i*PI/n),low+q.h*Math.sin(i*PI/n)+lift,o);
    const meet=i=>{const h=low+q.h*Math.sin(i*PI/n)+.25,o=-Math.min(b,b*(h+.5-top)/rise);return p(q.x-half*1.35*Math.cos(i*PI/n),Math.min(top+rise,h+.5),o);};
    for(let i=0;i<n;i++){
-    out.face([p(q.x,low,front+.01),arc(i+1,front+.01,0),arc(i,front+.01,0)].reverse(),'#d9d4c4',-1);
+    out.face([p(q.x,low,front+.01),arc(i+1,front+.01,0),arc(i,front+.01,0)],'#d9d4c4',-1);
     out.face([arc(i,front+.3,.18),arc(i+1,front+.3,.18),meet(i+1),meet(i)],tone,skin);
     out.face([arc(i+1,front+.3,.18),arc(i,front+.3,.18),arc(i,front,0),arc(i+1,front,0)],shade(tone,.6),skin);
    }
@@ -337,7 +353,8 @@
   return (p[0]-q[0])*dir[0]-(p[2]-q[2])*dir[1]>0?1:-1;
  }
  // The whole house. `boxes` are [x,y,w,d] in the writer's own metres.
- function house(out,CELL,description,boxes,angle,{eaves,ridge,level}){
+ function house(out,CELL,description,boxes,angle,{eaves,ridge,level,far=false}){
+  plain=far;
   const counts={vinduer:0,doere:0,porte:0,skorstene:0,kviste:0,gavlkviste:0,ovenlys:0,tilbygninger:0};
   // A description may split the house into wings of its own, as shares of the first box.
   if(description.floeje_rammer){

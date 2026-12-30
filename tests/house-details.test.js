@@ -9,9 +9,9 @@ function writer(){
  const points=[];
  return {points,face:v=>points.push(...v),box:(x,y,z,...rest)=>points.push([x,y,z]),spar:(a,b)=>points.push(a,b),solid(){},mesh(){}};
 }
-const draw=house=>{
+const draw=(house,far)=>{
  const out=writer(),boxes=house.floeje_rammer?[[0,0,20,16]]:house.floeje.map((w,i)=>[i*25,0,20,9]);
- const counts=parts.house(out,CELL,house,boxes,.3,{eaves:5,ridge:8,level:()=>({floor:1,base:0})});
+ const counts=parts.house(out,CELL,house,boxes,.3,{eaves:5,ridge:8,level:()=>({floor:1,base:0}),far});
  return {out,counts};
 };
 
@@ -60,4 +60,28 @@ test('the page loads the descriptions and the parts',()=>{
  const html=fs.readFileSync(path.join(root,'index.html'),'utf8'),at=name=>html.indexOf('assets/'+name);
  assert.ok(at('house-details.js')>0&&at('house-details.js')<at('house-parts.js'));
  assert.ok(at('house-parts.js')>0);
+});
+const triangles=(house,far)=>{
+ let n=0;const out={face:v=>n+=v.length-2,box:()=>n+=12,spar:()=>n+=12};
+ parts.house(out,CELL,house,house.floeje_rammer?[[0,0,20,16]]:house.floeje.map((w,i)=>[i*25,0,20,9]),.3,{eaves:5,ridge:8,level:()=>({floor:1,base:0}),far});
+ return n;
+};
+test('from afar a house is the same shell with far less in it',()=>{
+ for(const house of Object.values(made)){
+  const near=draw(house),far=draw(house,true);
+  assert.deepStrictEqual(far.counts,near.counts,'the same openings in both');
+  assert.ok(triangles(house,true)<triangles(house)*.75);
+ }
+});
+test('every face of an arched window looks out of its wall',()=>{
+ const faces=[],out={face:v=>faces.push(v),box(){},spar(){}};
+ const at=(t,h,o=0)=>[t*10,h,o];
+ parts.parts.window(out,{p:at,length:10},.5,1,{b:1.2,h:2,bue:1,fag:2});
+ for(const [a,b,c] of faces.filter(f=>f.length===3))assert.ok((b[0]-a[0])*(c[1]-a[1])-(b[1]-a[1])*(c[0]-a[0])>0,'a face turned inward is not drawn');
+});
+test('a round outline is a tank, not a house',()=>{
+ const world={};for(const name of ['archipelago','sea-chart','island-towns','house-factory'])require('../assets/'+name)(world);
+ const tanks=Object.entries(world.HouseFactory).filter(([,h])=>h.type==='tank');
+ assert.ok(tanks.some(([id])=>id==='396312365'),'the slurry tank on Lyo');
+ for(const [id,h] of tanks){assert.ok(h.across>5&&h.across<30,id);assert.equal(made[id],undefined);}
 });

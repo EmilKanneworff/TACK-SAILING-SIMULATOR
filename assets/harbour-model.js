@@ -82,6 +82,7 @@
   map.minFilter=T.LinearMipmapLinearFilter;map.magFilter=T.LinearFilter;map.anisotropy=4;map.needsUpdate=true;
   return map;
  }
+ const WALL_FILL=1.8;
  function atlasMaterial(T){
   const material=new T.MeshLambertMaterial({map:atlas(T),vertexColors:true});
   material.onBeforeCompile=shader=>{
@@ -113,18 +114,29 @@
    }
    // The mesh stands where it was built, so its own heights are heights above the
    // sea. Moored boats keep their paint: their own vertices are marked.
-   shader.vertexShader='varying vec3 vSoak;\n'+shader.vertexShader.replace('#include <fog_vertex>',`#include <fog_vertex>
+   // Upright walls on land take their fill light from streets and houses, not
+   // from the sea's blue-green: the same strength of light in a neutral tone.
+   shader.vertexShader='varying vec3 vSoak;varying float vLand;\n'+shader.vertexShader.replace('#include <fog_vertex>',`#include <fog_vertex>
      vSoak=(modelMatrix*vec4(transformed,1.)).xyz;
+     vLand=vSoak.y;
      #ifdef USE_MOORED
-     if(moored.z>0.)vSoak.y=9.;
+     if(moored.z>0.){vSoak.y=9.;vLand=0.;}
      #endif`);
    if(field)shader.vertexShader='#define USE_MOORED\n'+shader.vertexShader;
-   shader.fragmentShader='varying vec3 vSoak;uniform float soaked;\n'+shader.fragmentShader.replace('#include <color_fragment>',`diffuseColor=vec4(diffuseColor.rgb*mix(vec3(1.),vColor.rgb,sampledDiffuseColor.a),1.);
+   shader.fragmentShader='varying vec3 vSoak;varying float vLand;uniform float soaked;\n'+shader.fragmentShader.replace('#include <color_fragment>',`diffuseColor=vec4(diffuseColor.rgb*mix(vec3(1.),vColor.rgb,sampledDiffuseColor.a),1.);
      // The line wanders, as the last waves have left it, with weed at the foot.
      float tide=vSoak.y+.07*sin(vSoak.x*2.3+vSoak.z*1.7)+.05*sin(vSoak.x*7.1-vSoak.z*5.3);
      float damp=soaked*(1.-smoothstep(.22,.55,tide)),weed=soaked*(1.-smoothstep(.04,.2,tide));
      diffuseColor.rgb*=mix(vec3(1.),vec3(.46,.48,.47),damp);
-     diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*vec3(.55,.75,.38),weed*.8);`);
+     diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*vec3(.55,.75,.38),weed*.8);`)
+    .replace('#include <lights_fragment_end>',`#include <lights_fragment_end>
+     {
+      float upright=(1.-abs(dot(normal,normalize((viewMatrix*vec4(0.,1.,0.,0.)).xyz))))*smoothstep(.6,1.6,vLand);
+      // How strong the fill light is, apart from the wall's own colour.
+      vec3 lum=vec3(.2126,.7152,.0722);
+      float fill=dot(reflectedLight.indirectDiffuse,lum)/max(dot(diffuseColor.rgb,lum),.001);
+      reflectedLight.indirectDiffuse=mix(reflectedLight.indirectDiffuse,diffuseColor.rgb*fill*vec3(1.05,1.,.95)*${WALL_FILL.toFixed(2)},upright);
+     }`);
   };
   material.customProgramCacheKey=()=>'havne-atlas';
   return material;
@@ -349,23 +361,31 @@
   const high=Math.max(...corners,.6),floor=Math.max(high-1.1,(corners[0]+corners[1]+corners[2]+corners[3])/4,.6)+.12,base=Math.max(-1,Math.min(...corners))-.5;
   return {floor,base};
  }
- // A house with a description of its own (house-details.js): the simple house
- // is drawn with its colours, and what is needed to put the close one in its
- // place is noted in `list`.
- function described(T,solid,extra,house,heightAt,cx,cy,town,list){
+ // A house with a description of its own (house-details.js). From afar it is
+ // the same walls, roof and openings without the small things, so that little
+ // changes when the close one takes its place; `list` notes how. On Low, which
+ // never shows the close one, it stays the cheap simple house (`lean`).
+ function described(T,solid,extra,house,heightAt,cx,cy,town,list,lean){
   const [id,,,eaves,angle,...parts]=house,own=g.HouseDetails?.[id];
   if(!own||!g.TackHouseParts){building(solid,extra,house,heightAt,cx,cy,town);return;}
-  const from=solid.mark(),openings=notes?.openings.length,roofs=notes?.roofs.length;
-  const nothing={face(){},spar(){},box(){},moor(){}};
-  building(solid,nothing,house,heightAt,cx,cy,town);
-  // The close detail along the quays must not frame windows that are replaced.
-  if(notes){notes.openings.length=openings;notes.roofs.length=roofs;}
-  const boxes=Array.from({length:parts.length/4},(_,k)=>[cx+parts[k*4],cy+parts[k*4+1],parts[k*4+2],parts[k*4+3]]);
+  const from=solid.mark(),boxes=Array.from({length:parts.length/4},(_,k)=>[cx+parts[k*4],cy+parts[k*4+1],parts[k*4+2],parts[k*4+3]]);
+  const draw=(out,far)=>g.TackHouseParts.house(out,CELL,own,boxes,angle,{eaves:eaves/10,ridge:g.HouseFactory?.[id]?.ridge,level:(x,y,w,d)=>level(heightAt,0,0,x,y,w,d,angle),far});
+  if(lean){
+   const openings=notes?.openings.length,roofs=notes?.roofs.length;
+   building(solid,{face(){},spar(){},box(){},moor(){}},house,heightAt,cx,cy,town);
+   // The close detail along the quays must not frame windows that are replaced.
+   if(notes){notes.openings.length=openings;notes.roofs.length=roofs;}
+  }else draw(solid,true);
   list.push({id,x:boxes[0][0],y:boxes[0][1],from,to:solid.mark(),mesh:null,make(){
-   const out=writer(T);
-   g.TackHouseParts.house(out,CELL,own,boxes,angle,{eaves:eaves/10,ridge:g.HouseFactory?.[id]?.ridge,level:(x,y,w,d)=>level(heightAt,0,0,x,y,w,d,angle)});
+   const out=writer(T);draw(out);
    return out.mesh(shared,'Hus '+id+' tæt på');
   }});
+ }
+ // A round tank or silo: concrete wall and a low cone for a lid.
+ function tank(out,{across,eaves},x,y,heightAt){
+  const n=16,r=across/2,floor=heightAt(x,y),top=floor+eaves/10,ring=(q,h)=>Array.from({length:n},(_,i)=>[x+q*Math.cos(i*2*PI/n),h,-(y+q*Math.sin(i*2*PI/n))]);
+  const low=ring(r,floor-.5),high=ring(r,top),brim=ring(r+.12,top),tip=[x,top+Math.min(1.2,r*.18),-y];
+  low.forEach((p,i)=>{const j=(i+1)%n;out.face([p,low[j],high[j],high[i]],'#a5a398',CELL.concrete);out.face([brim[i],brim[j],tip],'#77766f',CELL.concrete);});
  }
  function building(out,extra,[id,wall,roof,eaves,angle,...parts],heightAt,cx,cy,town,far){
   // The house factory gives the kind of house, the measured ridge and, when
@@ -378,6 +398,7 @@
   // A described house wears its own wall and roof colour, near and far.
   if(own)traits={...traits,paint:own.vaeg.farve,tone:own.tag.farve};
   for(let k=0;k<parts.length;k+=4)main=Math.max(main,Math.min(parts[k+2],parts[k+3]));
+  if(made?.type==='tank'){tank(out,made,cx+parts[0],cy+parts[1],heightAt);return;}
   if(traits.tent){
    // The octagonal pavilion.
    const [x,y,w]=parts,r=w/2,floor=heightAt(cx+x,cy+y)+.12,ring=(q,h)=>Array.from({length:8},(_,i)=>[cx+x+q*Math.cos(angle+(i+.5)*PI/4),h,-(cy+y+q*Math.sin(angle+(i+.5)*PI/4))]);
@@ -907,9 +928,9 @@
   for(const b of port.buildings){
    if(b[0]===586254782)belfry(solid,[...b.slice(0,5),cx+b[5],cy+b[6],b[7],b[8]],heightAt(cx+b[5],cy+b[6]));
    else if(g.TackLandmarks?.[b[0]])g.TackLandmarks[b[0]]({out:solid,extra:later,heightAt,cx,cy,CELL,angle:b[4],part:b.slice(5)});
-   else described(T,solid,later,b,heightAt,cx,cy,town,details);
+   else described(T,solid,later,b,heightAt,cx,cy,town,details,detail===0);
   }
-  for(const b of port.town)if(!g.TackLandmarks?.[b[0]])described(T,solid,later,b,heightAt,cx,cy,town,details);
+  for(const b of port.town)if(!g.TackLandmarks?.[b[0]])described(T,solid,later,b,heightAt,cx,cy,town,details,detail===0);
   // A castle's walls, grass banks and moats, each along its line at its height above the sea.
   for(const [kind,top,...line] of port.ramparts||[]){
    const p=pairs(line).map(([x,y])=>[cx+x,cy+y]);
@@ -1118,12 +1139,12 @@
  }
  // A town behind a small harbour: its mapped houses in one mesh, and their
  // small parts in another that is made when first needed.
- function village(T,town,far){
+ function village(T,town,far,lean){
   shared||=atlasMaterial(T);
   const solid=writer(T),fittings=[],heightAt=(x,y)=>g.SailingWorld.shownHeight(x,y);
   const later=Object.fromEntries(['face','spar','box'].map(name=>[name,(...a)=>fittings.push(out=>out[name](...a))]));
   const details=[];
-  for(const house of town.houses)if(far)building(solid,later,house,heightAt,0,0,false,far);else described(T,solid,later,house,heightAt,0,0,false,details);
+  for(const house of town.houses)if(far)building(solid,later,house,heightAt,0,0,false,far);else described(T,solid,later,house,heightAt,0,0,false,details,lean);
   grounds(solid,town,heightAt);
   const small=()=>{const out=writer(T);for(const make of fittings)make(out);fittings.length=0;return out.mesh(shared,'Kviste og gavle i '+town.id);};
   return {solid:solid.mesh(shared,'Huse i '+town.id),small,details};

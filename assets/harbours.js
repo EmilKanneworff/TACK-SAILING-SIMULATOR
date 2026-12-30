@@ -269,7 +269,7 @@
      if(!group.visible)continue;
      // The factory's villages have a plainer model for when they are far off.
      const far=village.plain&&away>(simple?160:260),which=far?'far':'built';
-     if(!village[which]){village[which]=g.TackHarbourModel.village(T,village.town,far);group.add(village[which].solid);}
+     if(!village[which]){village[which]=g.TackHarbourModel.village(T,village.town,far,scene.quality==='low');group.add(village[which].solid);}
      if(village.built)village.built.solid.visible=!far;
      if(village.far)village.far.solid.visible=far;
      const close=!simple&&away<90;
