@@ -10,7 +10,7 @@ test('in still air the sun\'s patch is soft and rocks gently, and a breeze break
   await page.addInitScript(()=>localStorage.setItem('fri-vind.settings.v3',JSON.stringify({personal:{quality:'high'}})));
   await page.goto(game);
   await page.waitForFunction(()=>window.SAILING_GAME&&!document.getElementById('startButton').disabled,null,{timeout:120000});
-  await page.evaluate(()=>{const s=document.getElementById('introBoat');s.value='ferry';s.onchange();});
+  await page.evaluate(()=>{document.querySelector('#boatPicker [data-boat="ferry"]').click();});
   await page.click('#startButton',{force:true});
   await page.waitForFunction(()=>SAILING_GAME.state.time>1,null,{timeout:90000});
   const creases=async wind=>{

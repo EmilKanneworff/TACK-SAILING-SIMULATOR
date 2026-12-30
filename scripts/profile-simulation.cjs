@@ -5,7 +5,7 @@ const { once } = require('node:events');
 const os = require('node:os');
 const { chromium } = require('@playwright/test');
 const { WebSocket } = require('ws');
-const { introOption } = require('./browser-setup.cjs');
+
 
 const target = process.env.TACK_URL || 'http://localhost:4173/';
 const port = Number(process.env.TACK_PROFILE_PORT || 34786);
@@ -177,7 +177,7 @@ async function runCase(browser, count, quality) {
     }, { live, quality });
     const response = await page.goto(target);
     await page.locator('#startButton:enabled').waitFor();
-    await (await introOption(page, '#introLobby')).click();
+    await page.locator('#introLobby').click();
     await page.locator('#lobbyName').fill('Performance host');
     await page.locator('#lobbyCreate').click();
     await page.waitForFunction(() => /^\d{6}$/.test(document.getElementById('lobbyCode').textContent.trim()));

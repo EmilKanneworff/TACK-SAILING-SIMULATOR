@@ -1,7 +1,7 @@
 'use strict';
 // The owner's keys: 1, 2 and 3 are the people's place wherever one is, a letter
 // opens a group, and 4, 5 and 6 pick in the group that is open.
-const { introOption } = require('../scripts/browser-setup.cjs');
+const { chooseBoat } = require('../scripts/browser-setup.cjs');
 const path = require('node:path');
 const { pathToFileURL } = require('node:url');
 const { test, expect } = require('@playwright/test');
@@ -16,7 +16,7 @@ async function sail(page, boat) {
   await page.clock.install();
   await page.goto(game);
   await page.waitForFunction(() => window.SAILING_GAME && window.TackGear);
-  await (await introOption(page, '#introBoat')).selectOption(boat);
+  await chooseBoat(page, boat);
   await page.click('#startButton');
   await page.clock.runFor(700);
 }

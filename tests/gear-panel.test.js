@@ -1,7 +1,7 @@
 'use strict';
 // The boats' gear in the dock and on the boat: what is shown, what it orders,
 // and that every function is within reach on every screen.
-const { introOption, chooseReef } = require('../scripts/browser-setup.cjs');
+const { chooseReef, chooseBoat } = require('../scripts/browser-setup.cjs');
 const path = require('node:path');
 const { pathToFileURL } = require('node:url');
 const { test, expect } = require('@playwright/test');
@@ -35,7 +35,7 @@ async function sail(page, boat) {
   await page.goto(game);
   await page.waitForFunction(() => window.SAILING_GAME && window.TackGear);
   await page.locator('#quality').evaluate(s => { s.value = '1'; s.dispatchEvent(new Event('change', { bubbles: true })); });
-  await (await introOption(page, '#introBoat')).selectOption(boat);
+  await chooseBoat(page, boat);
   await page.click('#startButton');
   await openWater(page);
 }
@@ -468,9 +468,9 @@ test('the dock goes narrow, then away, then comes back, and she still answers he
   await page.clock.runFor(300);
   expect(await slim.textContent()).toContain(await page.locator('#speed').textContent());
   await expect(slim.locator('.slim-reading:visible small')).toHaveText(['Fart', 'Vind', 'Relativ vind', 'Kurs', /^(Krængning|Balance|Flyvehøjde|Foiling)/, 'Skøde']);
-  // The readings have no pictures, and the anchor is the one thing to press.
+  // The readings have no pictures and nothing to press: the anchor is on the key line.
   await expect(slim.locator('.slim-reading svg')).toHaveCount(0);
-  await expect(slim.getByRole('button')).toHaveCount(1); await expect(slim.locator('.slim-anchor')).toBeVisible();
+  await expect(slim.getByRole('button')).toHaveCount(0); await expect(page.locator('.key-line [data-key=R]')).toBeVisible();
   const narrow = await slim.boundingBox(), screen = page.viewportSize();
   expect(Math.abs(narrow.x + narrow.width / 2 - screen.width / 2)).toBeLessThan(2);
   expect(narrow.height).toBeLessThan(60); expect(narrow.y + narrow.height).toBeLessThanOrEqual(screen.height);
