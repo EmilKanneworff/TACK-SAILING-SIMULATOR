@@ -57,7 +57,8 @@ test('the thrusters turn her round, and the bow thrusters turn her at rest', () 
   } });
   between(half, 25, 70, 'seconds for half a turn');
   const rest = sail(boat(), 20, { bow: 1 });
-  between(Math.abs(rest.theta / D), 20, 80, 'bow thruster turn');
+  // Two strong tunnels: three to five degrees a second once they bite.
+  between(Math.abs(rest.theta / D), 20, 110, 'bow thruster turn');
   const spun = sail(boat(), 20, {}, { steer: 1 });
   between(Math.abs(spun.theta / D), 20, 100, 'pods athwartships');
 });

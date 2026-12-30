@@ -459,7 +459,7 @@ test('a fast hull leaves two white bands with dark water between, a slow one lea
 });
 test('the sea is not drawn through a motorboat that has no water in her',async({page})=>{
  await page.clock.install();await page.goto(game);await page.waitForFunction(()=>window.SAILING_GAME);
- await page.evaluate(()=>{const p=document.getElementById('introBoat');p.value='rib';p.onchange();});await page.click('#startButton');
+ await page.evaluate(()=>{document.querySelector('#boatPicker [data-boat="rib"]').click();});await page.click('#startButton');
  const r=await page.evaluate(()=>{const g=SAILING_GAME,w=g.scene,s=g.state,m=w.model,c=w.cockpitFor();
   const look=state=>{w.updateWaterMask(state,g.env);w.hull.updateMatrixWorld(true);
    const inside=(y,z)=>w.waterMaskedAt(w.hull.localToWorld(new THREE.Vector3(0,y,z)));

@@ -113,5 +113,5 @@ function create(ctx,destination,{water:sea=destination,around=destination}={}){
  }
  return {update,stop};
 }
-global.TackOutboardAudio={create};
+global.TackOutboardAudio={create,VOICES};
 })(globalThis);

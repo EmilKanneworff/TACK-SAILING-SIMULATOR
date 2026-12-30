@@ -99,7 +99,7 @@
     told(point,c){return point.hint&&!point.on&&c.env.difficulty!=='easy'?point.name+' blafrer her. '+point.text:'';}
     // What takes more than a number: the jib rolled part way, and its size.
     more(c){
-      return c.gear.has('furl')?{id:'more',name:'Mere',icon:'reef',about:'Mere: rul fokken, og vælg dens størrelse',read:()=>({}),press:()=>{
+      return c.gear.has('furl')?{id:'more',name:'Mere',key:'Å',icon:'reef',about:'Mere: rul fokken, og vælg dens størrelse',read:()=>({}),press:()=>{
         const {menu}=this;menu.close();this.panel.card.openAt('reef',menu.dials.root.querySelector('[data-dial=reef]')||menu.dock.dock);}}:null;
     }
     // The pictures beside the sheet say the same as 9 does here.

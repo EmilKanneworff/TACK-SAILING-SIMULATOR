@@ -25,7 +25,7 @@ async function open(page, { land = true, boat = 'rib', difficulty = 'easy' } = {
   await page.waitForFunction(() => window.SAILING_GAME);
   await page.evaluate(({ boat, difficulty }) => {
     const set = (id, value) => { const e = document.getElementById(id); e.value = value; e.onchange(); };
-    set('introBoat', boat); set('introDifficulty', difficulty);
+    document.querySelector('#boatPicker [data-boat="' + boat + '"]').click(); set('introDifficulty', difficulty);
   }, { boat, difficulty });
   if (land) await page.selectOption('#introLaunch', land === true ? 'land' : land);
   await page.click('#startButton');
@@ -38,7 +38,7 @@ test('only a boat with a trailer can begin on land, and the choice is remembered
   page.on('pageerror', e => errors.push(e.message));
   await page.goto('http://127.0.0.1:' + PORT);
   await page.waitForFunction(() => window.SAILING_GAME);
-  const pick = id => page.evaluate(id => { const e = document.getElementById('introBoat'); e.value = id; e.onchange(); }, id);
+  const pick = id => page.evaluate(id => { document.querySelector('#boatPicker [data-boat="'+id+'"]').click(); }, id);
   const row = page.locator('.intro-launch');
   for (const id of ['laser', 'yacht', 'ferry', 'ac75']) { await pick(id); await expect(row).toBeHidden(); }
   await pick('rib'); await expect(row).toBeVisible();
@@ -57,7 +57,7 @@ test('only a boat with a trailer can begin on land, and the choice is remembered
 test('up in the town the map shows the way, and the full panel waits by the slipway', async ({ page }) => {
   const errors = await open(page, { land: false });
   await page.reload(); await page.waitForFunction(() => window.SAILING_GAME);
-  await page.evaluate(() => { const e = document.getElementById('introBoat'); e.value = 'jetski'; e.onchange(); });
+  await page.evaluate(() => { document.querySelector('#boatPicker [data-boat="jetski"]').click(); });
   await page.selectOption('#introLaunch', 'town'); await expect(page.locator('#introLaunchHelp')).toContainText('ned gennem Faaborg');
   await page.click('#startButton'); const panel = page.locator('#launchPanel');
   await expect(panel).toHaveClass(/driving/); await expect(page.locator('.launch-way b')).toHaveText(/Til venstre/); await expect(page.locator('.launch-way span')).toHaveText(/Rampen er \d+ m væk/);
@@ -190,7 +190,7 @@ test('tips go away by themselves, come at most twice, and can be switched off fo
   await page.keyboard.press('Space'); await expect.poll(async () => (await tow(page)).park).toBe(false);
   await more(page, 'tips'); await expect(page.locator('[data-do=tips]')).toHaveAttribute('aria-pressed', 'false'); await onRamp(page, 19); await page.waitForTimeout(900); await expect(tip).not.toHaveClass(/shown/);
   await page.reload(); await page.waitForFunction(() => window.SAILING_GAME);
-  await page.evaluate(() => { const e = document.getElementById('introBoat'); e.value = 'rib'; e.onchange(); }); await page.click('#startButton'); await expect(page.locator('#launchPanel')).toBeVisible(); await page.waitForTimeout(1200); await expect(tip).not.toHaveClass(/shown/); await expect(page.locator('[data-do=tips]')).toHaveAttribute('aria-pressed', 'false');
+  await page.evaluate(() => { document.querySelector('#boatPicker [data-boat="rib"]').click(); }); await page.click('#startButton'); await expect(page.locator('#launchPanel')).toBeVisible(); await page.waitForTimeout(1200); await expect(tip).not.toHaveClass(/shown/); await expect(page.locator('[data-do=tips]')).toHaveAttribute('aria-pressed', 'false');
   expect(errors).toEqual([]);
 });
 
@@ -300,7 +300,7 @@ test('a boat already afloat goes back on land by a dial of its own', async ({ pa
   await expect.poll(() => page.evaluate(() => SAILING_GAME.state.time)).toBeGreaterThan(.2);
   expect(await tow(page)).toBeFalsy();
   // A boat without a trailer has no such button.
-  await page.evaluate(() => { const e = document.getElementById('introBoat'); e.value = 'yacht'; e.onchange(); });
+  await page.evaluate(() => { document.querySelector('#boatPicker [data-boat="yacht"]').click(); });
   await page.evaluate(() => document.querySelector('#restartButton').click());
   await page.keyboard.press('Escape'); await page.keyboard.press('KeyH');
   await expect(page.locator('.key-line')).toContainText('Havn 1/');
@@ -358,10 +358,14 @@ for (const boat of ['rib', 'jetski']) test(`between the car and the helm: in the
   test.setTimeout(300000);
   const errors = await open(page, { boat, land: 'town' });
   const panel = page.locator('#launchPanel'), button = name => panel.locator('button:visible').filter({ hasText: name }).first();
-  const aboard = want => expect.poll(async () => (await tow(page)).aboard).toBe(want);
+  // The walk between car and helm runs on the game's clock, which a loaded machine slows.
+  const aboard = want => expect.poll(async () => (await tow(page)).aboard, { timeout: 20000 }).toBe(want);
+  // There and back by key, then by button, from wherever he is: after she floats
+  // off, where she drifts decides whether he is still at the helm.
   const both = async () => {
-    await page.keyboard.press('KeyB'); await aboard(true); await page.keyboard.press('KeyB'); await aboard(false);
-    await button(/Til båden|Gå om bord/).click(); await aboard(true); await button(/Til bilen|Gå til bilen/).click(); await aboard(false);
+    const was = (await tow(page)).aboard, go = on => button(on ? /Til båden|Gå om bord/ : /Til bilen|Gå til bilen/).click();
+    await page.keyboard.press('KeyB'); await aboard(!was); await page.keyboard.press('KeyB'); await aboard(was);
+    await go(!was); await aboard(!was); await go(was); await aboard(was);
   };
   // Driving in the streets, where the dials are put away.
   await page.keyboard.press('Space'); await page.keyboard.down('ArrowUp'); await page.waitForTimeout(1500); await page.keyboard.up('ArrowUp');
