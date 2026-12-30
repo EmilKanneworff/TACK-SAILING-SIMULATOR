@@ -4,7 +4,7 @@
    engines, propellers, wheel, levers and helmsman follow the simulation. */
 (function(global){
   'use strict';
-  const {soft,pad,cap,loft,extrude,pipe,bend,frames,Ride,upright,body,clamp,mix,smooth}=global.TackCraftKit;
+  const {soft,pad,dRing,valve,cap,loft,extrude,pipe,bend,frames,Ride,upright,body,clamp,mix,smooth}=global.TackCraftKit;
   const BOTTOM='#d3d8d6',SIDE='#30373a',TUBE='#2b3033',PATCH='#3b4245',STRAKE='#666e71',FLOOR='#747e80',GREY='#667175',PALE='#8c9799',BLACK='#171b1d',CUSHION='#1f2427',PIPING='#77838a',STEEL='#c9d1d3',ORANGE='#e8642c',WHITE='#eef0ec';
   const FLOOR_Y=.14,WELL=-3.70,FORE=2.80,ENGINE={x:-4.42,y:.40,z:.38},HELM={x:-1.10,wheel:[-.70,1.16,0],lever:[-.60,1.06,.36]};
   const SEAMS=[1.55,3.25,4.95,6.65];
@@ -223,7 +223,7 @@
     patch(kit,list,.62,total-.62,-.32,.12,.034,STRAKE,5);patch(kit,list,.62,total-.62,-.62,-.44,.018,'#4d5558',2);
     // The taped seams round the tubes, and a valve in each chamber.
     for(const run of SEAMS)for(const f of sides(run))patch(kit,list,f.run-.09,f.run+.09,.14,2.9,.005,PATCH,8);
-    for(const run of [1.25,3.6,5.3,7.0])for(const f of sides(run)){kit.rod(onTube(f,1.75,-.004).toArray(),onTube(f,1.75,.014).toArray(),.036,BLACK,10);kit.rod(onTube(f,1.75,.012).toArray(),onTube(f,1.75,.022).toArray(),.018,'#8c9799',8);}
+    for(const run of [1.25,3.6,5.3,7.0])for(const f of sides(run))valve(kit,onTube(f,1.75,0).toArray(),onTube(f,1.75,1).sub(onTube(f,1.75,0)).toArray(),BLACK,'#8c9799');
     for(const run of [.95,3.35,5.05,6.75])for(const f of sides(run))patch(kit,list,f.run-.26,f.run+.26,1.18,1.96,.007,PATCH,5);
     // Lifting handles on the inner side, and a lifeline that sags between eyes.
     for(const run of [2.35,4.15,5.85,7.55])for(const f of sides(run)){
@@ -231,7 +231,7 @@
       const a=onTube(at(f.run-.09),2.2,.01),b=onTube(at(f.run+.09),2.2,.01),up=onTube(f,2.2,.055);pipe(kit,[a.toArray(),a.clone().lerp(up,.9).toArray(),b.clone().lerp(up,.9).toArray(),b.toArray()],.013,BLACK,{round:.04,sides:6,steps:2,caps:false});}
     const eyes=[3.35,4.40,5.45,6.50,7.55,8.60];
     for(const start of [0,1]){let last=null;for(const run of eyes){
-      const f=at(start?total-run:run),p=onTube(f,.62,.02);kit.ball(p.x,p.y,p.z,.026,.026,.026,'#565f63',6);patch(kit,list,f.run-.07,f.run+.07,.42,.82,.006,PATCH,3);
+      const f=at(start?total-run:run),p=onTube(f,.62,.012);dRing(metal,p.toArray(),onTube(f,.62,1).sub(onTube(f,.62,0)).toArray(),f.t.toArray(),STEEL,.038);patch(kit,list,f.run-.07,f.run+.07,.42,.82,.006,PATCH,3);
       if(last!=null){const n=10,q=[];for(let i=0;i<=n;i++){const t=i/n,g=at(mix(start?total-last:last,f.run,t));q.push(onTube(g,.62-.42*4*t*(1-t),.018).toArray());}pipe(kit,q,.0075,'#c9ccc4',{sides:5,caps:false,steps:0});}
       last=run;}}
     // Post, bow eye and cleats.

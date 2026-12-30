@@ -1,0 +1,173 @@
+# Udvid TACK: både, kort og huse
+
+Ret i denne guide, når noget ændrer sig. Skriv ikke bare til i bunden: erstat det forældede.
+Linjetal er fra 30. dec. 2026 og flytter sig; søg på navnet.
+
+Målet: hver ny båd, hvert kort og hvert hus skal være hurtigere end det forrige.
+
+## Fælles kode, ikke særkode
+
+Forskelle styres af bådens data (mål, vægt, skrog, motor, sejl), aldrig af "hvis båden hedder X".
+Skriv felter som `propulsion`, `hullOffsets`, `tunnel`, `drawnBy`, `jet`, `shafts`, `sailboard`, `cloth`.
+Kræver noget en undtagelse, så skriv hvorfor ved linjen. Rører du en særregel, så flyt den til data,
+hvis det er småt og sikkert. Større ombygning kræver ejerens ja.
+
+| Emne | Her bor det (assets/) |
+| --- | --- |
+| Vand, hækbølge | `hull-water.js`, `fast-water.js`, `foam-map.js`, `v-wake.js`, `simulation/boat-water.js`, `simulation/prop-wash.js` |
+| Sprøjt, udstødning | `crest-spray.js`, `fast-water.js`, `exhaust-spray.js` |
+| Styring | `held-helm.js`, `simulation/physics.js`, `simulation/powerboat.js` (`rudderGrip`, `lockOf`) |
+| Lyd | `sea-audio.js`, `hull-audio.js`, `sail-audio.js`, `outboard-audio.js`, `engine-voice.js` |
+| Kollision | `simulation/contact.js` (`hullWall`, `tunnel`), `collisions.js` |
+| Bådens udstyr og kort | `simulation/boat-cards.js`, `simulation/gear.js` |
+
+`sailable(c)` (kind `dinghy`/`keelboat`) giver Styring og Sejl af sig selv; en motorbåd skal i `TUNABLE` for Kraft.
+En motorbåd får gear-ryk, røg, start- og gearlyd automatisk: tjek kun hendes tal.
+Kølvandet regnes ud af bådens mål (`SailingBoatCards.water` i `simulation/boat-cards.js`, #248): vandlinje, bredde, `draft`, vægt og skrogform.
+Ingen båd har håndsatte kølvandstal; `tests/water-by-numbers.test.js` fejler, hvis et kort får `wake` eller mangler `draft`.
+Vil en båd noget særligt med vandet, bruges felter som `wakeBallast`, `sternTrim` og `surfSide` (surfbølge, på `update/kolvand-faelles`).
+
+Figurer, alle både kan bruge, ligger i `craft-kit.js`: `soft`, `plank`, `cap`, `frame`, `loft`, `pipe`, `dRing`, `valve`
+og `pad` (rund hynde eller sokkel med kantsnor, billigere end `soft`). Billigere trekanter: `soft({seg:3})`,
+`pipe({steps,caps:false})`, flade småting som `kit.box`, og færre ringe på pontoner, hvor de løber lige (`thin` i `rib-model.js`).
+
+## Sådan tilføjer du en båd
+
+Vælg forælder først (mest genbrug). Tjek opgavens mål mod klasse- eller producentdata. Mærkebåde får eget navn.
+Læs forælderens PR (`gh pr view N --json files`) og gå listen igennem.
+
+**Hendes egne filer**
+1. `assets/simulation/<båd>.js`: kun hvis fysikken er ny.
+2. `assets/<båd>-model.js`: saml faste dele i få meshes (loft ca. 45.000 trekanter og 36 tegnekald).
+3. `assets/<båd>-helm.js`: kun motorbåde med egen førerplads.
+4. `assets/model-<båd>.webp`: billede til bådvalget, optaget fra spillet.
+5. `tests/<båd>.test.js`.
+
+**Skal altid med**
+6. `assets/simulation/boats.js`: `make(...)` (ca. :466), `require` øverst (:119) og listen efter :500.
+7. `assets/simulation/boat-cards.js:27` (`CARDS`): `draft` (påkrævet), udstyr, anker, fendere, `near`, `hull`, `rig`, `upright`, evt. `startSheet`. Aldrig `wake`.
+   Brug kortet frem for egne linjer i lyd-, vand- og ror-filerne: 12 Metre og Hobie 16 klarede sig med 2 og 1 navneregler.
+8. `assets/simulation/boat-modules.js:7` (hvis der er en ny simulationsfil).
+9. `index.html`: script-tags (simulation før `boats.js` :966, model og helm ved :1632 og :1643) og knap i `#boatPicker` (:828).
+10. `assets/boat-details.js:208` (`BUILDERS`: beslag).
+
+**Motorbåd desuden**
+11. `index.html:1764` `motorCraft`.
+12. `assets/simulation/powerboat.js:52` `KICKS` (ellers `other`) og `:163` `TUNABLE`.
+13. `assets/others-audio.js:10` `MOTOR` og listen i `assets/sea-audio.js:117`.
+14. `assets/outboard-audio.js:12` `VOICES`, `assets/propeller-audio.js:25` `KINDS`.
+15. `assets/engine-shake.js:10` `LOOK` og `:27` `NOD`.
+16. `assets/craft-camera.js:9` `VIEWS`, `assets/helm-view.js:11` `HULLS` og `:29` `HELMS`.
+17. `assets/simulation/guests.js` (pladser til gæster).
+
+**Sejlbåd desuden**
+18. `assets/helm-view.js` `HULLS`, `assets/live-rooms.js:247` (hvilke sejlfelter flere spillere må sende),
+    og søg efter forælderens navn i `sail-cloth.js`, `gear-view.js`, `trim-guide.js`, `crew-motion.js`.
+
+**Test og papir**
+19. `tests/contact.test.js:10` `TOP`, `tests/browser.test.js:21-22` (navne og længder efter størrelse).
+20. Nyt felt på kortet: `KEYS` i `tests/boat-cards.test.js:7`.
+21. Lyde: `docs/LYDKILDER.md`. Billeder og data: `ASSETS.md`. README ved behov.
+
+`node.js`, `live-worker.js` og `scripts/stresstest.cjs` læser listerne selv. Testfiler findes automatisk
+(`scripts/run-tests.cjs`): skriv dem aldrig i `package.json`.
+Flere spillere: en ny båd virker først dér, når ejeren har udgivet serveren på Render.
+
+Tjek til sidst: find alle steder forælderen står: `grep -rnw <forælder> assets index.html tests`.
+
+## Sådan tilføjer du et kort
+
+Forbillede: Nivå Bugt til Helsingør (PR #232, 17 filer).
+1. Byg data med et script som `scripts/build-oeresund.cjs` (GeoDanmark, dybdemodel, OpenStreetMap) til `assets/<id>-data.js`
+   med `chart`, `depth`, `cover`, `towns`, `relief`, `world`, `starts`, `names`. Rådata holdes uden for repoet.
+2. Skriv kortet i `LIST` i `assets/regions.js`. `assets/region-apply.js` sætter data ind, så andre filer ikke skal kende kortet.
+3. Kildetekst i `regions.js`, `ASSETS.md` og README.
+4. Test som `tests/region-oeresund.test.js`. Det første kort skal have samme terræn, havne og moler bagefter.
+
+Kendte huller i mønstret: start på land og bil findes kun på første kort, og kildeteksten i `regions.js`
+er skrevet til Øresund alene. Gør den til et felt i kortets data, før kort nummer tre.
+
+Kystens udseende: `scripts/bake-coast.cjs`; skov og marker: `scripts/extract-land-cover.cjs`; havne: `scripts/extract-harbours.cjs`.
+
+## Sådan tilføjer du huse (husfabrikken)
+
+`node scripts/husfabrik.cjs <område|e0,n0,e1,n1> [flere] [--liste] [--spil]`
+- Områder står i `AREAS` øverst (`faaborg-havn`, `lyoe-by`, `avernakoe-by`, `bjoernoe-by`), ellers en boks i EPSG:25832.
+- Resultat: `data/husfabrik/<område>.json`; hvert felt siger `data`, `aflæst fra foto` eller `gættet`.
+- `--spil` skriver `assets/house-factory.js` ud fra **kun de områder, der er nævnt**: nævn altid alle, ellers forsvinder huse.
+  Ret aldrig den fil i hånden.
+- Tagfarver: `scripts/husfabrik-tag.py`. Den kræver `husstil.py` fra grenen `update/husstil`.
+- Undtagelser: `scripts/husfabrik-rettelser.json` (pr. husnummer, med `hvorfor`). Ret en regel før du tilføjer en undtagelse.
+- `data/husfabrik/beskyttet.json` laves af scriptet: huse målt eller bygget i hånden røres ikke.
+- Nøglen til Dataforsyningen ligger uden for repoet og må aldrig skrives ud eller i git.
+- Test: `node --test tests/house-factory.test.js`. Mål billeder pr. sekund og tegnekald før og efter.
+- Fabrikken dækker kun første kort.
+
+## Fejl vi har set, og hvordan de undgås
+
+**Fysik**
+- NaN/Infinity: del aldrig med en fart, der kan være næsten 0. `(v||1)` redder ikke `1e-316`; brug `Math.max(v,1e-6)`.
+- Ryk (gear, bump) må ikke give gratis fart: det skal gå ud og tilbage til nul, ellers driver havnetest.
+- Anker: forhøj ikke bundens holdekræfter; styr med greb på vandret træk. Prøv en hurtig båd, der når enden af kæden.
+- Kæntring ved start: `tests/all-boats-start.test.js`. Prøv flere steder i bølgerne og mål mod main, før noget kaldes en ny fejl.
+
+**Vand og grafik**
+- Sprøjt og vand gennem skrog eller dæk: løses i den fælles vandkode med skrogets mål, ikke pr. båd.
+- Effekt skjult med `visible=false` skal vises igen (hanehalen forsvandt efter første stop): test stop og i gang igen.
+- Røg og effekter følger gashåndtag og gear, ikke omdrejninger (de stiger også, når båden planer).
+- Sejlbåd for sejl har ingen motorrøg: afgør det af drivkraften, ikke af bådtypen. Andre spilleres både mangler
+  felter som `kick` og `crewJoints`: effekter skal tåle det, og se båden fra en anden spillers skærm.
+- Hak: shadere bygges på forhånd (#244). En ny shader eller model må ikke bygges ved første gas.
+- Højst 16 teksturer i vandets shader.
+- Egne billeder af spillet: stop rAF, og før render `cam.updateMatrixWorld`, `sc.camera.copy(cam)`, flyt himlen,
+  `hullWater.publish`, `lastReflection=-Infinity`, så spejlet. Ellers falske striber. Kamera `far` 8000, ikke 6000 (blå kuppel).
+
+**Data og tests**
+- Kontakt er data: `hullWall`, `hullOffsets` for flere skrog, `tunnel`. I testfixtures `B.deckAt(c,x)??c.deckY`.
+- Faste grænser i tests knækker på nye både (kontaktfart, besætningens krydsning, `jibBlownTurn`, røgens kW-loft):
+  regn grænsen af bådens data. Kør hele suiten på main før landing.
+- Nye knapper i bjælken ændrer listerne i `rib-game` og `jetski-game`: kør dem for alle motorbåde.
+- Pickup og trailer: test hele kæden (kør, parkér, kobl, søsæt, kobl fra, kør) i én test.
+
+**Udgivelse og samarbejde**
+- Fælles lister giver konflikter (`boat-modules.js`, bådvalget, `KICKS`/`TUNABLE`, `VOICES`, `KEYS`): behold begge siders linjer.
+- Kun én opgave ad gangen ændrer `index.html`. `ASSETS.md` og kildelister konflikter også ofte.
+- Hæv ikke versionen i `assets/live-protocol.js` uden udgivelse på Render. Tilføj hellere valgfrie felter.
+- `Lydkilder/` (rå optagelser) må aldrig i git. Kun lyde med kendt licens, kreditér i `docs/LYDKILDER.md`.
+- Tests skriver i `gennemgang/`: `git checkout -- gennemgang` før commit.
+- Browsertests bruger systemets Chrome. Port 9333 er ejerens egen Chrome: rør den ikke.
+- `page.clock.install()` lader uret gå; brug `pauseAt`, når et bestemt øjeblik måles.
+- Maskinen er delt: kør få testfiler ad gangen; `four-sailors` og `fleet` alene.
+- Referencefotos er kun til sammenligning. Synlige ændringer kræver ejerens ja ud fra før/efter. Ejersider: lyd som mp3.
+
+## Måling pr. ny båd
+
+Filer = filer i samlingen (merge). Tid = fra grenens første commit til merge, altså også ventetid på ja.
+Navneregler = steder uden for bådens egne filer, `boats.js` og kortet, der nævner hendes navn (grene, lister, tabelrækker), talt 30. dec.
+
+| Båd (PR) | Filer | Linjer til | Tid | Navneregler nu |
+| --- | ---: | ---: | --- | ---: |
+| RIB 600 (#30) | 46 | 2198 | 11 t 55 m | 29 |
+| Jetski (#32) | 43 | 3168 | 3 t 26 m | 24 |
+| Mahogni (#35) | 30 | 1013 | 2 t 16 m | 23 |
+| Windsurfer (#36) | 37 | 1683 | 1 t 20 m | 16 |
+| Skiff 49 (#69) | 43 | 1197 | 12 t 45 m | 16 |
+| Langskibet (#106) | 27 | 660 | 8 t 16 m | 7 |
+| Gummibåd (#125) | 31 | 464 | 3 t 57 m | 28 |
+| Optimist (#138) | 28 | 338 | ikke målelig (én commit) | 9 |
+| Minijet + Daycruiser + badering (#142) | 48 | 1452 | 2 t 51 m | 17 + 19 |
+| 29er (#155) | 27 | 220 | 6 t 28 m | 17 |
+| Faaborg III (#169) | 39 | 1002 | 26 t 20 m | 12 |
+| Folkebåd (#187) | 22 | 491 | 8 t 49 m | 8 |
+| Hobie 16 (#215) | 16 | 434 | 9 t 26 m | 1 |
+| 12 Metre (#236) | 19 | 504 | 1 t 27 m | 2 |
+| Sportsfisker (#242) | 23 | 601 | 2 t 53 m | 14 |
+| Racerkat (#243) | 26 | 584 | 1 t 27 m | 14 |
+
+I alt 30. dec: 431 navneregler i 44 filer (168 grene og lister, 263 tabelrækker) plus 137 tjek på bådtype.
+Værst: `index.html` 50, `hull-water.js` 32, `helm-view.js` 31, `sea-audio.js` 31.
+
+**Ny række efter hver båd:**
+- Filer og linjer: `git diff --stat <merge>^1 <merge>`.
+- Tid: `gh pr view N --json commits,mergedAt`.
+- Navneregler (grep er en tilnærmelse; tallene ovenfor er talt med TypeScript-parseren): `grep -rnwE "'<id>'|<id>:" assets index.html` minus egne filer, `boats.js` og `boat-cards.js`.
