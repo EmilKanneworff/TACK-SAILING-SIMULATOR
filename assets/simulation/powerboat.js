@@ -46,9 +46,10 @@ function create(count=2){
  * pulse would give a free boat. The water takes some of it at once. A new boat
  * with a gearbox joins with a line here. */
 // The owner asked for the jolt 15 % softer than first shown (28 Dec): GENTLER scales it all.
-const JOLT=.10,GENTLER=.85,KICKS={rib:{dv:.14*GENTLER,dw:.15*GENTLER},gummi:{dv:.20*GENTLER,dw:.27*GENTLER},mahogni:{dv:.13*GENTLER,dw:.14*GENTLER},ferry:{dv:.04*GENTLER,dw:.03*GENTLER},faaborg3:{dv:.04*GENTLER,dw:.03*GENTLER},other:{dv:.13*GENTLER,dw:.13*GENTLER}};
+const JOLT=.10,GENTLER=.85,KICKS={rib:{dv:.14*GENTLER,dw:.15*GENTLER},gummi:{dv:.20*GENTLER,dw:.27*GENTLER},mahogni:{dv:.13*GENTLER,dw:.14*GENTLER},ferry:{dv:.04*GENTLER,dw:.03*GENTLER},faaborg3:{dv:.04*GENTLER,dw:.03*GENTLER},yacht:{dv:.05*GENTLER,dw:.06*GENTLER},dinghy:{dv:.07*GENTLER,dw:.08*GENTLER},other:{dv:.13*GENTLER,dw:.13*GENTLER}};
 // kick() is the one place a gear change is felt. It is called in the step where
-// s.motor.engines[i].gear changes (ferry: the sign of s.motor.throttle), the
+// s.motor.engines[i].gear changes (ferry: the sign of s.motor.throttle; a sailing
+// boat's diesel: when the shaft takes hold, on s.gear.engine), the
 // same change the clunk is heard on. `way` is 1 for a bite ahead, -1 astern,
 // and less the other way when it lets go.
 // It is harder the faster the engine idles.
