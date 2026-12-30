@@ -1,0 +1,109 @@
+/* "Libel", the two-seat helicopter, drawn after the Robinson R22's shape and
+ * size without its name or marks. A glass bubble of a cabin, the mast and the
+ * engine behind the seats, a thin tail boom with the tail rotor on its left,
+ * two skids. The rotor turns at the simulation's speed, tilts with the cyclic
+ * and blurs into a disc when it runs fast.
+ *
+ * Built in the craft's own frame (x forward, y left, z up, from the centre of
+ * gravity) and set into three.js as x, z, -y, the way air-mode.js places her.
+ */
+(function(global){
+'use strict';
+const H=global.TackHelicopter;
+const WHITE='#eef0ec',BLUE='#1f3f6e',STRIPE='#e2a72a',GLASS='#203a4a',METAL='#9aa3a6',DARK='#26292b',BLADE='#2b2f33';
+
+function build(scene){
+ const T=scene.T,c=H.CARD,root=new T.Group();root.name='libel';
+ const body=new T.Group();root.add(body);
+ const mat=(color,o={})=>new T.MeshStandardMaterial({color,roughness:.45,metalness:.1,...o});
+ const white=mat(WHITE),blue=mat(BLUE),stripe=mat(STRIPE),metal=mat(METAL,{metalness:.6,roughness:.35}),dark=mat(DARK),blade=mat(BLADE,{roughness:.6});
+ const glass=mat(GLASS,{transparent:true,opacity:.58,roughness:.04,metalness:.55,depthWrite:false,envMapIntensity:1.4});
+ // Craft frame to the group's frame.
+ const at=(m,x,y,z)=>{m.position.set(x,z,-y);return m;};
+ const add=(parent,geo,material,x,y,z)=>{const m=new T.Mesh(geo,material);at(m,x,y,z);m.castShadow=true;parent.add(m);return m;};
+
+ // The cabin: a teardrop turned about the craft's length, tinted glass above
+ // and a painted tub below. The lathe's length becomes the craft's x.
+ const profile=[[0,-.42],[.46,-.4],[.6,-.15],[.67,.2],[.68,.5],[.63,.85],[.5,1.15],[.3,1.4],[.12,1.52],[0,1.56]].map(([r,y])=>new T.Vector2(r,y));
+ const lathe=(material,from,span,grow=1)=>{const m=new T.Mesh(new T.LatheGeometry(profile,28,from,span),material);m.rotation.z=-Math.PI/2;m.scale.set(grow,1.02*grow,.86*grow);at(m,0,0,-.14);m.castShadow=true;body.add(m);return m;};
+ lathe(blue,0,Math.PI*1.08,1.006);
+ const bubble=lathe(glass,0,Math.PI*2);bubble.renderOrder=2;
+ const band=lathe(stripe,Math.PI*1.04,Math.PI*.06,1.012);band.renderOrder=3;
+ const band2=lathe(stripe,-Math.PI*.1,Math.PI*.06,1.012);band2.renderOrder=3;
+ // Door posts: the frame that holds the glass.
+ for(const [x,r] of [[.42,.67],[-.2,.6]]){const ring=new T.Mesh(new T.TorusGeometry(r,.022,5,30,Math.PI*1.04),white);ring.rotation.set(0,Math.PI/2,Math.PI*.48);ring.scale.set(1,1.02,.86);at(ring,x,0,-.14);body.add(ring);}
+ // Two seats, a centre post, the stick and a small panel seen through the glass.
+ for(const y of [.27,-.27]){add(body,new T.BoxGeometry(.12,.42,.46),dark,-.28,y,-.1);add(body,new T.BoxGeometry(.5,.1,.44),dark,-.05,y,-.36);}
+ add(body,new T.BoxGeometry(.25,.22,.7),dark,1.0,0,-.38).rotation.z=-.5;
+ add(body,new T.CylinderGeometry(.015,.015,.5,5),metal,.45,0,-.3).rotation.z=.25;
+ // Behind the seats: the white cowl over the gearbox, the mast, and the engine below it in the open frame.
+ const cowl=add(body,new T.SphereGeometry(1,18,10),white,-.75,0,.45);cowl.scale.set(.78,.34,.3);
+ add(body,new T.CylinderGeometry(.06,.1,.9,10),white,-.38,0,1.05);
+ add(body,new T.CylinderGeometry(.045,.045,.3,8),metal,-.32,0,1.45);
+ add(body,new T.BoxGeometry(.5,.36,.4),dark,-.8,0,-.2);
+ add(body,new T.CylinderGeometry(.22,.22,.18,14),metal,-.55,0,-.18).rotation.x=Math.PI/2;
+ for(const y of [.28,-.28])add(body,new T.CylinderGeometry(.025,.025,.95,5),metal,-.75,y,.12).rotation.z=.9;
+ add(body,new T.CylinderGeometry(.05,.05,.45,8),dark,-1.05,-.24,-.32).rotation.z=Math.PI/2;
+ // The tail boom, thinner towards the tail.
+ const boomLen=c.tail.arm*-1-1.1,boom=add(body,new T.CylinderGeometry(.06,.11,boomLen,10),white,-1.1-boomLen/2,0,.42);boom.rotation.z=Math.PI/2+.035;
+ add(body,new T.CylinderGeometry(.02,.02,boomLen*.85,5),metal,-1.25-boomLen*.42,-.1,.3).rotation.z=Math.PI/2+.05;
+ // Fin, small stabiliser below and the tail guard.
+ const fin=add(body,new T.BoxGeometry(.55,.9,.03),blue,c.tail.arm+.05,0,.62);fin.rotation.z=-.35;
+ add(body,new T.BoxGeometry(.5,.03,.75),blue,c.tail.arm+.1,0,.25);
+ add(body,new T.CylinderGeometry(.02,.02,.7,6),metal,c.tail.arm-.05,0,-.05).rotation.z=.5;
+ // Skids and their cross tubes.
+ const sk=c.skids;
+ for(const y of [sk.half??1,-(sk.half??1)]){
+  const z=sk.z??-1.05;
+  add(body,new T.CylinderGeometry(.035,.035,2.6,8),metal,.1,y,z).rotation.z=Math.PI/2;
+  const tip=add(body,new T.CylinderGeometry(.035,.035,.38,8),metal,1.5,y,z+.12);tip.rotation.z=-(Math.PI/2-.75);
+  for(const x of [.75,-.55]){const leg=add(body,new T.CylinderGeometry(.03,.03,Math.hypot(.62,.52),6),metal,x,y*.72,z+.3);leg.rotation.x=(y>0?1:-1)*.88;}
+ }
+ for(const x of [.75,-.55])add(body,new T.CylinderGeometry(.03,.03,1.5,6),metal,x,0,-.5).rotation.x=Math.PI/2;
+
+ // The main rotor: a hub that tilts with the cyclic, blades that turn and a
+ // faint disc that takes over from the blades as they blur.
+ const r=c.rotor,tilt=new T.Group(),spin=new T.Group();at(tilt,r.hub[0],r.hub[1],r.hub[2]);body.add(tilt);tilt.add(spin);
+ add(spin,new T.CylinderGeometry(.1,.12,.16,10),metal,0,0,0);
+ const blades=[];
+ for(const side of [1,-1]){const b=new T.Mesh(new T.BoxGeometry(r.radius-.15,.035,r.chord),blade);b.position.set(side*(r.radius/2+.07),0,0);b.castShadow=true;
+  const hinge=new T.Group();hinge.add(b);hinge.userData.side=side;spin.add(hinge);blades.push(hinge);}
+ const disc=new T.Mesh(new T.RingGeometry(.25,r.radius,48,1),new T.MeshBasicMaterial({color:'#3b4246',transparent:true,opacity:0,side:T.DoubleSide,depthWrite:false}));
+ disc.rotation.x=-Math.PI/2;tilt.add(disc);
+ // The tail rotor on the left of the fin.
+ const tr=c.tail,tailHub=new T.Group();at(tailHub,tr.arm,.16,tr.height);body.add(tailHub);
+ const tailSpin=new T.Group();tailHub.add(tailSpin);
+ for(const side of [1,-1]){const b=new T.Mesh(new T.BoxGeometry(.06,tr.radius*1.9/2,.015),blade);b.position.set(0,side*tr.radius*.47,0);tailSpin.add(b);}
+ const tailDisc=new T.Mesh(new T.CircleGeometry(tr.radius,24),disc.material.clone());tailHub.add(tailDisc);
+ // Navigation light and the red beacon on top.
+ const beacon=add(body,new T.SphereGeometry(.05,8,6),new T.MeshBasicMaterial({color:'#ff2a1a'}),-.35,0,.82);
+ return {group:root,body,tilt,spin,blades,disc,tailSpin,tailDisc,beacon};
+}
+
+function update(m,s,dt){
+ const c=H.CARD,omega0=c.rotor.rpm*2*Math.PI/60,run=Math.min(1.2,s.rotorSpeed/omega0);
+ // The disc leans with the cyclic. Craft pitch about y is the group's -z, roll about x is the group's x.
+ m.tilt.rotation.set(-(s.tilt?.[1]||0),0,-(s.tilt?.[0]||0),'XZY');
+ m.spin.rotation.y=s.rotorAngle;
+ // Blades cone up with thrust and droop when they stop.
+ const weight=c.mass*9.81,cone=Math.max(-.05,Math.min(.09,(s.thrust||0)/weight*.05))-(run<.3?.05*(1-run/.3):0);
+ for(const b of m.blades)b.rotation.z=b.userData.side*cone;
+ const blur=Math.max(0,Math.min(1,(run-.25)/.45));
+ m.disc.material.opacity=.3*blur;for(const b of m.blades)b.children[0].material.opacity=1;
+ m.tailSpin.rotation.z=s.tailAngle;m.tailDisc.material.opacity=.25*blur;
+ m.beacon.visible=s.engineOn&&Math.sin((s.time||0)*6)>.2;
+}
+
+// Instruments beyond speed, height and climb.
+function readings(h){
+ const pct=v=>Math.round(v*100)+' %';
+ return [['Rotor',pct(h.rotor),h.rotor<.9||h.rotor>1.08?'warn':''],['Last',pct(h.load),h.load>1?'bad':h.load>.9?'warn':''],['Motor',h.engine?'kører':'stop',h.engine?'':'warn'],
+  ...(h.vrs>.15?[['Vortex ring','pas på','bad']]:h.groundEffect>1.03?[['Jordeffekt','ja','']]:[])];
+}
+
+global.TackAirCraft=global.TackAirCraft||{};
+global.TackAirCraft.libel={physics:H,build,update,readings,eye:[.85,.32,.25],
+ about:'Tosædet helikopter',
+ help:'I starter motoren, W stiger, S synker, pilene flytter den og A/D drejer halen.',
+ keys:'I motor · W/S op og ned · pile fly · A/D drej'};
+})(globalThis);

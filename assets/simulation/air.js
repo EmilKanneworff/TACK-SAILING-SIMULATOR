@@ -112,7 +112,7 @@ function surface(acc,s,air,surf,deflect=0,wash=0,ground=1){
  if(speed2<1e-4)return {alpha:0,q:0,cl:0,cd:0};
  const q=.5*RHO_AIR*speed2,len=Math.sqrt(speed2),alpha=Math.atan2(wn,Math.abs(u));
  const c=surf.curve||{},flap=surf.flap||{};
- const [cl0,cdStall]=liftCurve(alpha,{...c,stall:(c.stall??15*D)-(flap.stall||0)*Math.abs(deflect),clMax:(c.clMax??1.5)+(flap.lift||0)*deflect,zero:-(flap.alpha||0)*deflect});
+ const [cl0,cdStall]=liftCurve(alpha,{...c,stall:(c.stall??15*D)-(flap.stall||0)*Math.abs(deflect),clMax:(c.clMax??1.5)+(flap.lift||0)*deflect,zero:(c.zero||0)-(flap.alpha||0)*deflect});
  // Going backwards a surface is only a plate in the stream.
  const cl=u<0?0:cl0*(ground<1?mix(1,1.08,1-ground):1);
  const cd=u<0?1.2*Math.abs(Math.sin(alpha))+.05:(surf.cd0??.02)+(flap.drag||0)*Math.abs(deflect)+cdStall+(surf.induced?cl*cl*surf.induced*ground:0);
