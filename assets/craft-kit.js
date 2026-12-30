@@ -270,7 +270,7 @@
   }
   // A winch or a small capstan standing on (x,y,z): flared foot, waisted drum
   // and a cap. With a handle's bearing given, the handle lies in it.
-  function winch(kit,x,y,z,r,h,color,{handle,grip='#1b1e20',sides=10}={}){
+  function sheetWinch(kit,x,y,z,r,h,color,{handle,grip='#1b1e20',sides=10}={}){
     loft(kit,[[0,1.18],[.16,.80],[.68,.84],[.80,1.08],[.94,.88],[1,.45],[1,.03]].map(([v,k])=>({x,y:y+v*h,z,a:r*k,b:r*k})),color,{sides,cap:false});
     if(handle==null)return;
     const end=[x+Math.cos(handle)*r*3,y+h*1.12,z+Math.sin(handle)*r*3];
@@ -287,7 +287,7 @@
     kit.place(new T.TorusGeometry(r,r*.27,6,18,arc),color,x,y,z,rx,0,turn);
     for(let i=0;i<3;i++)kit.place(new T.TorusGeometry(r,r*.29,6,2,.22),band,x,y,z,rx,0,turn+arc*(i+.5)/3-.11);
   }
-  global.TackCraftKit={join,cleat,hatch,block,skin,curve,hornCleat,discs,seat,winch,eye,lifebuoy,soft,plank,dRing,valve,cap,frame,roundPlan,loft,extrude,pipe,bend,frames,Ride,upright,body,clamp,mix,smooth};
+  global.TackCraftKit={join,cleat,hatch,block,skin,curve,hornCleat,discs,seat,sheetWinch,eye,lifebuoy,soft,plank,dRing,valve,cap,frame,roundPlan,loft,extrude,pipe,bend,frames,Ride,upright,body,clamp,mix,smooth};
   // A timber or spar swept along points, its section an ellipse that may change
   // on the way: at(i) gives the half axes [across the line, along the other way].
   // With up given the first axis lies in the plane square to it.

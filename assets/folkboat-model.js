@@ -272,7 +272,7 @@
       const rail=range(-.85,.55,4).map(x=>[x,shape.roof(x,shape.width(x)*.8)+.055,side*shape.width(x)*.8]);
       kit.tube(rail,.014,TEAK,5);for(const [x,y,z] of rail)kit.rod([x,y-.05,z],[x,y,z],.012,TEAK,5);
     }
-    const {pipe,plank,loft,block,cleat:camCleat}=global.TackCraftKit,{hornCleat:cleat,discs,winch,eye,lifebuoy}=global.TackCraftKit;
+    const {pipe,plank,loft,block,cleat:camCleat}=global.TackCraftKit,{hornCleat:cleat,discs,sheetWinch:winch,eye,lifebuoy}=global.TackCraftKit;
     // Sliding hatch on its two runners, washboards, and the knobs on the doors.
     const top=shape.roof(ROOF_AFT,0);
     plank(kit,ROOF_AFT+.30,shape.roof(ROOF_AFT+.30,0)+.032,0,.60,.042,.62,VARNISH,{e:.018,sides:20});
