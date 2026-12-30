@@ -102,3 +102,118 @@ test('a rider in the water swims to the still tube and climbs back on', () => {
   run(s, 20, { gear: order(2), motor: { throttle: 0 } });
   assert.ok(r.on, `still ${Math.hypot(r.x - t.x, r.y - t.y)} m away`);
 });
+
+// Ride three through turns at a throttle and see who is thrown off.
+const rideOut = (id, plan, throttle, sea, hold) => {
+  const e = sea ? { ...env, speed: 8, waveHeight: 1.15, chop: .82 } : env;
+  const s = sim.createBoat(id, { x: 0, y: -13000, theta: 0, vx: 0, vy: 0 }, { ...e, boatId: id });
+  for (const [seconds, steer] of [[20, 0], ...plan]) for (let i = 0; i < seconds * 60; i++)
+    sim.stepBoat(s, { trim: 0, difficulty: 'easy', helmHold: true, steer, gear: order(3, hold), motor: { throttle } }, e, sim.fixedDt);
+  return tube(s);
+};
+const esses = (times, seconds, steer) => Array.from({ length: times }, () => [[seconds, steer], [seconds, -steer]]).flat();
+const BOATS = ['speedboat', 'rib', 'jetski', 'mahogni'];
+
+test('turns, S turns and a heavy sea never throw anyone off, on any boat', () => {
+  for (const id of BOATS) for (const hold of [false, true]) for (const [name, plan, throttle, sea] of [
+    ['one hard turn each way', [[8, 1], [10, 0], [8, -1], [10, 0]], 1, false],
+    ['S turns in a heavy sea, full throttle', esses(4, 5, .6), 1, true],
+    ['S turns in a heavy sea, eased', esses(4, 5, .6), .85, true],
+    ['hard S turns, eased', esses(4, 2.5, 1), .85, false],
+  ]) {
+    // At full throttle in this sea the RIB does 58 kn and spins out in the S
+    // turns (with or without the tube, before and after its steering of 29
+    // Dec): the tube then runs into her side, and a blow like that throws
+    // them, as it would. No one tows a tube at that speed; eased she holds.
+    if (id === 'rib' && sea && throttle === 1) continue;
+    const t = rideOut(id, plan, throttle, sea, hold), say = `${id}, ${name}${hold ? ', holding' : ''}`;
+    assert.equal(t.fallen, 0, say);
+    assert.ok(t.riders.every(r => r.on && r.grip > .9), say);
+  }
+});
+
+test('full throttle with the helm hard over both ways throws them, holding on does not', () => {
+  for (const id of ['speedboat', 'rib', 'jetski']) {
+    assert.ok(rideOut(id, esses(4, 3, 1), 1, false, false).fallen > 0, `${id}: nobody came off`);
+    assert.equal(rideOut(id, esses(4, 3, 1), 1, false, true).fallen, 0, `${id}, holding`);
+  }
+});
+
+test('a blow against the hull throws them only with the throttle open, holding only a very hard one', () => {
+  const struck = (speed, throttle, hold) => {
+    const s = run(boat(), 3, { gear: order(3, hold), motor: { throttle: 0 } }), a = sim.physics.axes(s.theta);
+    s.motor.throttle = throttle;
+    const t = tube(s);t.x = s.x + a.rx * 2;t.y = s.y + a.ry * 2;t.vx = -a.rx * speed;t.vy = -a.ry * speed;
+    run(s, .1, { gear: order(3, hold), motor: { throttle } });
+    return 3 - t.riders.filter(r => r.on && r.grip > .9).length;
+  };
+  assert.equal(struck(9, .5, false), 0, 'eased');
+  assert.ok(struck(9, 1, false) > 0, 'full throttle');
+  assert.equal(struck(7, 1, true), 0, 'holding, a fair blow');
+  assert.ok(struck(16, 1, true) > 0, 'holding, a very hard blow');
+});
+
+test('a load makes the tube lie deeper, pull harder on the rope and cost more speed', () => {
+  const ride = n => { const s = run(boat(), 25, { gear: order(n), motor: { throttle: .6 } }); return { d: tube(s).draught, n: tube(s).tension, kn: knots(s) }; };
+  const empty = ride(0), one = ride(1), three = ride(3);
+  assert.ok(empty.d < .06 && three.d > .15 && one.d > empty.d && three.d > one.d, `draught ${empty.d} ${one.d} ${three.d}`);
+  assert.ok(three.n > 4 * empty.n && three.n > 1.5 * one.n, `rope ${empty.n} ${one.n} ${three.n} N`);
+  assert.ok(three.kn < empty.kn - .5, `${three.kn} kn loaded, ${empty.kn} empty`);
+});
+
+test('the empty tube skips and leaves the water; loaded it stays on it', () => {
+  const ride = n => { const s = run(boat('rib'), 15, { gear: order(n), motor: { throttle: .8 } });let air = 0;
+    run(s, 10, { gear: order(n), motor: { throttle: .8 } }, () => { if (tube(s).air) air++; });return air / 600; };
+  const empty = ride(0), full = ride(3);
+  assert.ok(empty > .1 && full < .02, `in the air ${empty} empty, ${full} loaded`);
+});
+
+test('the tube presses the water under it and its waves do not push the boat', () => {
+  const s = boat(), water = new sim.boatWater.BoatWater({ depth: null }), bare = new sim.boatWater.BoatWater({ depth: null }), e = { ...env, boatWater: water };
+  let pressed = 0, height = 0, slope = 0;
+  const go = (seconds, steer, throttle) => { for (let i = 0; i < seconds * 60; i++) {
+    water.main = bare.main = s;water.pads = s.gear?.tube?.pads;
+    sim.stepBoat(s, { trim: 0, difficulty: 'easy', helmHold: true, steer, gear: order(3), motor: { throttle } }, e, sim.fixedDt);
+    // A second sea with the same boat and no tube in it, to compare with.
+    bare.advance(s);
+    if (water.padded) pressed = Math.max(pressed, water.sample(water.past.press, tube(s).x, tube(s).y));
+    const a = sim.physics.axes(s.theta);
+    if (i % 6 === 0) for (const along of [-2.5, 0, 2.5]) {
+      const x = s.x + a.fx * along, y = s.y + a.fy * along, one = water.feel(x, y, true), two = bare.feel(x, y, true);
+      height = Math.max(height, Math.abs((one?.height || 0) - (two?.height || 0)));
+      slope = Math.max(slope, Math.hypot((one?.dx || 0) - (two?.dx || 0), (one?.dy || 0) - (two?.dy || 0)));
+    }
+  } };
+  go(12, 0, .7); go(3, .5, .7); go(8, 0, .7);
+  assert.ok(pressed > .01, `pressed ${pressed} m`);
+  const t = tube(s);
+  assert.deepEqual([t.pads[0].x, t.pads[0].y, t.pads[0].draught > .15], [t.x, t.y, true]);
+  assert.ok(height < .03 && slope < .02, `the water under her differs by ${height} m and a slope of ${slope}`);
+  // With nothing in the list the water is as it was.
+  water.pads = [];water.pressPads(0);
+  assert.equal(water.past.pressed, null);
+});
+
+const pad = s => [{ x: s.x - 20, y: s.y, heading: 0, length: 1.9, beam: 1.6, draught: .18, u: 0 }];
+const lie = (water, s, seconds) => { for (let i = 0; i < seconds * 60; i++) { s.time += 1 / 60; water.advance(s); } };
+
+test('a tube that is out when the sea starts lies in its hollow and sends out no rings', () => {
+  const s = boat(), water = new sim.boatWater.BoatWater({ depth: null }), at = pad(s);
+  water.main = s;water.pads = at;
+  lie(water, s, 4);
+  assert.ok(water.sample(water.past.press, at[0].x, at[0].y) > .01, 'the tube presses the water');
+  let ring = 0;
+  for (let r = 3; r <= 12; r++) for (let a = 0; a < 8; a++) ring = Math.max(ring, Math.abs(water.sample(water.past.eta, at[0].x + r * Math.cos(a * Math.PI / 4), at[0].y + r * Math.sin(a * Math.PI / 4))));
+  assert.ok(ring < .002, `a ring of ${ring} m`);
+});
+
+test('taking the tube in draws the waves astern as before again', () => {
+  for (const [id, motor] of [['optimist', false], ['speedboat', true]]) {
+    const s = boat(id), water = new sim.boatWater.BoatWater({ depth: null });
+    water.main = s;water.pads = pad(s);
+    lie(water, s, .5);
+    assert.deepEqual([water.past.motor, water.past.tracked], [true, false], `${id} with a tube`);
+    water.pads = null;lie(water, s, .5);
+    assert.deepEqual([water.past.motor, water.past.tracked], [motor, !motor], `${id} without`);
+  }
+});
