@@ -74,7 +74,14 @@ function compile(world,meshes,seen=new Set()){
   }
 }
 function meshes(root){
-  const found=[];root.traverse(node=>{if(node.material)found.push(node);});return found;
+  const found=[];
+  root.traverse(node=>{
+    if(!node.material)return;
+    found.push(node);
+    // Other materials the mesh will be given later.
+    for(const material of node.userData.also||[])if(material!==node.material)found.push(new node.constructor(node.geometry,material));
+  });
+  return found;
 }
 // True when all the programs that have come since `job.had` are built and have
 // been asked what they hold. three.js asks that at the first use of a program,

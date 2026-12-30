@@ -2383,7 +2383,12 @@ class SailingScene {
         // afterwards a smooth streak where the wind finds no ripples to hold.
         vec4 laid=foamLaid(vWorld.xz,distanceToEye);laid.xyz*=foamShown;
         // A surf wave: a glassy face, and its lip laid down as fresh foam.
-        vec4 surf=surfLook(vWorld.xz);small*=1.-.75*surf.x;laid.xyz*=1.-max(surf.x,surf.z);laid.xy=max(laid.xy,vec2(.55,.45)*surf.y*foamShown);vec2 onFoam=vWorld.xz-foamDrift;float stirred=laid.z;
+        #ifdef TACK_PLAIN
+        vec4 surf=vec4(0.);
+        #else
+        vec4 surf=surfLook(vWorld.xz);
+        #endif
+        small*=1.-.75*surf.x;laid.xyz*=1.-max(surf.x,surf.z);laid.xy=max(laid.xy,vec2(.55,.45)*surf.y*foamShown);vec2 onFoam=vWorld.xz-foamDrift;float stirred=laid.z;
         // \`breaking\` counts standard deviations above the breaking level.
         float breaking=-9.,capBack=0.;vec2 onWind=vec2(dot(vWorld.xz,detailAxis),dot(vWorld.xz,vec2(-detailAxis.y,detailAxis.x)));
         float capsHere=capShare(air.z)*foamShown;
@@ -2478,6 +2483,7 @@ class SailingScene {
         vec2 tilt=slope+small;tilt-=toEye*dot(tilt,toEye)*closeness+lean;
         vec3 optical=normalize(vec3(-tilt.x,1.,-tilt.y));
 
+        #ifndef TACK_PLAIN
         if(rain>.004&&distanceToEye<70.&&(waterDetail>=1.||distanceToEye<110.*waterDetail)){
           float nearDetail=1.-smoothstep(16.,70.,distanceToEye);
           vec2 drops=floor(vWorld.xz*.7),within=fract(vWorld.xz*.7)-.5;
@@ -2488,6 +2494,7 @@ class SailingScene {
           float ring=sin(phase)*exp(-abs(distanceFromRing)*32.)*(1.-age)*rain*nearDetail*pixelFilter;
           optical=normalize(optical+vec3(fromDrop.x,0.,fromDrop.y)*ring*.027/max(radius,.025));
         }
+        #endif
 
         // A wavelet that leans away from the eye is hidden behind its neighbour.
         // What shows is the part that still faces us.
@@ -2753,8 +2760,14 @@ class SailingScene {
     this.water=this.mesh(this.waterGeometry(GRAPHICS_PROFILES[quality]),new T.ShaderMaterial({uniforms:this.waterUniforms,vertexShader:vertex,fragmentShader:fragment,
       extensions:{derivatives:true},transparent:true,depthWrite:true}));
     this.water.frustumCulled=false;this.water.renderOrder=1;
-    // The same sea with the race of a propeller in it.
-    this.seas=[this.water.material,this.water.material.clone()];this.seas[1].uniforms=this.waterUniforms;this.seas[1].defines={...this.seas[1].defines,TACK_RACE:1};
+    // The same sea with the race of a propeller in it (1 and 3), and without what
+    // is seldom there: surf waves and rain rings (2 and 3). Code
+    // in the shader costs the card time also when it does nothing.
+    const sea=this.water.material;
+    this.seas=[{},{TACK_RACE:1},{TACK_PLAIN:1},{TACK_RACE:1,TACK_PLAIN:1}].map((defines,i)=>{
+      if(!i)return sea;
+      const other=sea.clone();other.uniforms=this.waterUniforms;other.defines=defines;return other;
+    });
     // The shadow picture is ready when the sea is drawn.
     this.water.onBeforeRender=()=>{
       const u=this.waterUniforms,map=this.sun.shadow.map;
@@ -2766,7 +2779,10 @@ class SailingScene {
   // that sea made ready as she comes in, so it is there when she starts it.
   chooseSea(racing){
     const engine=this.isMotor||!!global.SailingGear?.ENGINE?.[this.boatId];if(engine&&!this.seaTried){racing=true;this.seaTried=true;}
-    this.water.material=this.seas[racing?1:0];
+    const u=this.waterUniforms,plain=u.surfCount.value||u.rain.value>.004?0:2;
+    this.water.material=this.seas[(racing?1:0)+plain];
+    // Built ahead with the rest, so that the first rain or surf wave does not stand still.
+    this.water.userData.also=engine?this.seas:[this.seas[0],this.seas[2]];
   }
   // The same trains as in the physics, with the phase each has at this instant.
   updateWaveTrains(from,to,s,env){
