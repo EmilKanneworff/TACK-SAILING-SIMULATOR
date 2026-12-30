@@ -195,16 +195,34 @@ function hazardHeight(x,y){
 // Surveyed depths (assets/sea-depth-data.js) take over from the synthetic bed in
 // open water. The harbours keep their own basins, the fairways stay deep enough
 // for the ferry, and the last metres shelve from the waterline.
-const SURVEY=g.SeaDepthData,CELLS=SURVEY&&atob(SURVEY.data),SHELF=12,FAIRWAY=4;
-// Beyond the first survey lies a coarser one (assets/outer-map-data.js).
-const OUTER=g.OuterMapData?.depth,OUTER_CELLS=OUTER&&atob(OUTER.data);
+// A grid is bytes in base64, or packed by scripts/bake-outer-depth.cjs: what each
+// cell differs from its three neighbours above and left, in runs where it does not.
+function unpack({packed,data,width,height}){
+ const out=new Uint8Array(width*height);
+ if(!packed){const raw=atob(data);for(let k=0;k<out.length;k++)out[k]=raw.charCodeAt(k);return out;}
+ let at=0,k=0;
+ const next=()=>{const c=packed.charCodeAt(at++);return c-35-(c>92);};
+ while(at<packed.length){
+  const s=next(),value=s===89?next()*91+next():null;
+  let run=s>40&&s<89?s-39:1;
+  const change=s>40?0:s-20;
+  while(run--){
+   const x=k%width;
+   out[k]=value??(x?out[k-1]:0)+(k>=width?out[k-width]-(x?out[k-width-1]:0):0)+change;k++;
+  }
+ }
+ return out;
+}
+const SURVEY=g.SeaDepthData,CELLS=SURVEY&&unpack(SURVEY),SHELF=12,FAIRWAY=4;
+// Beyond the first survey lies another (assets/outer-map-data.js).
+const OUTER=g.OuterMapData?.depth,OUTER_CELLS=OUTER&&unpack(OUTER);
 function surveyedDepth(x,y){
  const outside=OUTER&&(x<SURVEY.minX||y<SURVEY.minY||x>SURVEY.minX+(SURVEY.width-1)*SURVEY.step||y>SURVEY.minY+(SURVEY.height-1)*SURVEY.step);
  const CELL=outside?OUTER_CELLS:CELLS,{minX,minY,step,unit,width,height}=outside?OUTER:SURVEY,u=(x-minX)/step,v=(y-minY)/step,i=Math.floor(u),j=Math.floor(v);
  let sum=0,weight=0;
  for(let dj=0;dj<2;dj++)for(let di=0;di<2;di++){
   const a=i+di,b=j+dj;if(a<0||b<0||a>=width||b>=height)continue;
-  const value=CELL.charCodeAt(b*width+a),w=(di?u-i:1-u+i)*(dj?v-j:1-v+j);
+  const value=CELL[b*width+a],w=(di?u-i:1-u+i)*(dj?v-j:1-v+j);
   if(value){sum+=value*w;weight+=w;}
  }
  return weight>.05?sum/weight*unit:null;

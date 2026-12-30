@@ -118,7 +118,10 @@
     const dt=s.time-w.time;
     if(dt>0){
       // Gas and revs are held up against what they were about a second ago.
-      const push=Math.max(clamp((gas-w.gas-.03)/.1,0,1),clamp(((rpm-w.rpm)/Math.max(600,w.rpm)-.05)/.1,0,1),e.kick?.age<.4?1:0),
+      // Revs count only while the lever is still ahead of them: revs that rise at a
+      // steady lever, as she gets onto the plane, are an engine that is let off.
+      const given=clamp((gas-w.gas)/.05,0,1),
+        push=Math.max(clamp((gas-w.gas-.03)/.1,0,1),given*clamp(((rpm-w.rpm)/Math.max(600,w.rpm)-.05)/.1,0,1),e.kick?.age<.4?1:0),
         lag=1-Math.exp(-dt/.8);
       w.level=push>w.level?w.level+(push-w.level)*(1-Math.exp(-dt/.15)):Math.max(push,w.level*Math.exp(-dt/1.1));
       w.gas+=(gas-w.gas)*lag;w.rpm+=(rpm-w.rpm)*lag;w.time=s.time;
