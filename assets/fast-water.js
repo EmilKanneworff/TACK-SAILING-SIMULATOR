@@ -157,13 +157,13 @@
       const wave=global.SailingHullWater?.surf.of({main:s})[0];if(!wave)return;
       const [ax,az,cos,sin]=wave.at,[half,high,,side]=wave.size,tall=clamp(high/1.4,0,1);if(tall<.15)return;
       const wind=s.wind||{vx:0,vy:0};
-      for(const one of side?[side]:[-1,1])for(let n=(low?6:18)*tall*elapsed*12;scene.sprayRandom()<n;n--){
+      for(const one of side?[side]:[-1,1])for(let n=(low?8:24)*tall*elapsed*12;scene.sprayRandom()<n;n--){
         const d=1.3+8.5*scene.sprayRandom()**1.6,lat=one*(.85*half+.29*d+.05+.3*scene.sprayRandom()),x=ax-d*cos-lat*sin,y=-az+d*sin-lat*cos;
         // Starboard of her way through the water.
         const rx=-sin*one,ry=-cos*one,h=scene.P.waveHeightAt(x,y,s.time,env)+global.SailingHullWater.surf.shape(wave,s.time,x,-y);
-        const p={x,y,h,vx:s.vx*.55+rx*(.3+scene.sprayRandom()),vy:s.vy*.55+ry*(.3+scene.sprayRandom()),vh:(.9+1.7*scene.sprayRandom())*tall,ax:wind.vx*.12,ay:wind.vy*.12,strength:.55*tall,heft:.6};
+        const p={x,y,h,vx:s.vx*.55+rx*(.3+scene.sprayRandom()),vy:s.vy*.55+ry*(.3+scene.sprayRandom()),vh:(1.4+2.4*scene.sprayRandom())*tall,ax:wind.vx*.12,ay:wind.vy*.12,strength:.55*tall,heft:.6};
         scene.shedDrops(s,{...p,drops:true},9,.35,elapsed);
-        scene.shedDrops(s,p,1.6,.35,elapsed);
+        scene.shedDrops(s,p,4,.35,elapsed);
       }
     }
     // The rooster tail. Trimmed out, the propeller runs near the surface and

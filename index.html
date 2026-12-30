@@ -2623,7 +2623,7 @@ class SailingScene {
         vec3 color=seen(body,reflection,reflectance,finest)*gustShade*cloudDim+glint;
         // The wall of a surf wave is lit from within: dark at the foot, clear
         // green where it grows thin. It mirrors little of the sky.
-        color=mix(color,mix(vec3(.012,.060,.032),vec3(.135,.355,.175),surf.w*surf.w)*(.35+.65*sunStrength)*cloudDim+.12*reflectance*reflection.rgb+glint,.92*surf.x);
+        color=mix(color,mix(vec3(.015,.055,.034),vec3(.150,.320,.180),surf.w*surf.w)*(.35+.65*sunStrength)*cloudDim+.12*reflectance*reflection.rgb+glint,.92*surf.x);
         // Its ridge catches the light and its hollow lies dark, from any height.
         color*=1.+arm.x*(arm.x>0.?.42:.34);
         if(arm.y>.01){
@@ -2654,7 +2654,7 @@ class SailingScene {
         // The band of air and water along the top of a surf wave.
         if(surf.y>.01){
           float boil=texture2D(rippleNormals,vWorld.xz*.9+time*vec2(.21,-.17)).w+texture2D(rippleNormals,vWorld.zx*2.7-time*vec2(.13,.29)).w-1.;
-          color=mix(color,vec3(.84,.89,.89)*(.42+.5*sunStrength)*light*(.9+.3*boil),clamp(surf.y*(1.05+1.1*boil),0.,.96)*foamShown);
+          color=mix(color,vec3(.84,.89,.89)*(.42+.5*sunStrength)*light*(.88+.55*boil),clamp(surf.y*(1.+2.2*boil),0.,.97)*foamShown);
         }
         // The foam the boat has made. It gathers on the lumps of the churned
         // water, and the older it gets the more open water shows between.
