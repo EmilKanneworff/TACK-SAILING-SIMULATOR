@@ -1,30 +1,3 @@
-/* Small gear that more than one sailing boat carries, beside the cleats, hatches
-   and blocks of craft-kit.js. It lives here, in the first of those model files
-   to load, and belongs there too. craft-kit.js loads after this file, so its
-   shapes are looked up when a boat is built. */
-(function(global){
-  'use strict';
-  // A winch or a small capstan standing on (x,y,z): flared foot, waisted drum
-  // and a cap. With a handle's bearing given, the handle lies in it.
-  function winch(kit,x,y,z,r,h,color,{handle,grip='#1b1e20',sides=10}={}){
-    global.TackCraftKit.loft(kit,[[0,1.18],[.16,.80],[.68,.84],[.80,1.08],[.94,.88],[1,.45],[1,.03]].map(([v,k])=>({x,y:y+v*h,z,a:r*k,b:r*k})),color,{sides,cap:false});
-    if(handle==null)return;
-    const end=[x+Math.cos(handle)*r*3,y+h*1.12,z+Math.sin(handle)*r*3];
-    kit.rod([x,y+h,z],[x,y+h*1.12,z],r*.22,color,5);kit.rod([x,y+h*1.12,z],end,r*.14,color,5);
-    kit.rod(end,[end[0],end[1]+h*.6,end[2]],r*.2,grip,6);
-  }
-  // A fairlead or pad eye: a closed loop standing on the deck, along x.
-  function eye(kit,x,y,z,color,{size=.05,wire=.009}={}){
-    global.TackCraftKit.pipe(kit,[[x-size,y,z],[x-size*.6,y+size*.8,z],[x+size*.6,y+size*.8,z],[x+size,y,z]],wire,color,{steps:0,sides:5,caps:false});
-  }
-  // A lifebuoy lying flat, open towards a bearing when it is a horseshoe.
-  function lifebuoy(kit,x,y,z,r,color,{band='#f4f2ea',open=0,turn=0,rx=Math.PI/2}={}){
-    const T=kit.T,arc=Math.PI*2-open;
-    kit.place(new T.TorusGeometry(r,r*.27,6,18,arc),color,x,y,z,rx,0,turn);
-    for(let i=0;i<3;i++)kit.place(new T.TorusGeometry(r,r*.29,6,2,.22),band,x,y,z,rx,0,turn+arc*(i+.5)/3-.11);
-  }
-  global.TackRigParts={winch,eye,lifebuoy};
-})(globalThis);
 /* Nordisk Folkebåd above and below the water: clinker planks that overlap, a
    flat raked transom, a long keel with the rudder hung on its sternpost, a
    tiller, a small wooden cabin and a fractional rig with jumper struts on a
@@ -299,7 +272,7 @@
       const rail=range(-.85,.55,4).map(x=>[x,shape.roof(x,shape.width(x)*.8)+.055,side*shape.width(x)*.8]);
       kit.tube(rail,.014,TEAK,5);for(const [x,y,z] of rail)kit.rod([x,y-.05,z],[x,y,z],.012,TEAK,5);
     }
-    const {pipe,plank,loft,block,cleat:camCleat}=global.TackCraftKit,{cleat,discs}=global.TackBoatParts,{winch,eye,lifebuoy}=global.TackRigParts;
+    const {pipe,plank,loft,block,cleat:camCleat}=global.TackCraftKit,{hornCleat:cleat,discs,winch,eye,lifebuoy}=global.TackCraftKit;
     // Sliding hatch on its two runners, washboards, and the knobs on the doors.
     const top=shape.roof(ROOF_AFT,0);
     plank(kit,ROOF_AFT+.30,shape.roof(ROOF_AFT+.30,0)+.032,0,.60,.042,.62,VARNISH,{e:.018,sides:20});
