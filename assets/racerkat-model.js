@@ -8,7 +8,7 @@
    simulation. */
 (function(global){
   'use strict';
-  const {soft,pipe,Ride,upright,body,clamp,mix,smooth}=global.TackCraftKit;
+  const {soft,loft,pipe,Ride,upright,body,clamp,mix,smooth}=global.TackCraftKit,{curve,cleat,discs,seat}=global.TackBoatParts;
   const RED='#a80f18',DARKRED='#6c090f',SILVER='#8d969c',WHITE='#eef0ec',CARBON='#1c1f23',BOTTOM='#d9dbd8',SEAT='#26292e',PIPING='#c7ccd0',CHROME='#d5dcde',DRIVE='#2a2f33',GLASS='#10151a',DARK='#101315';
   const data=()=>global.SailingRacerkat,range=(a,b,n)=>Array.from({length:n+1},(_,i)=>mix(a,b,i/n));
   // The cockpit and the engine covers, and the driver's place to starboard.
@@ -106,8 +106,8 @@
   function coaming(kit){
     const xs=[...range(-5.3,-2.4,10),-2.05,-1.82,-1.62];
     for(const s of [-1,1]){
-      const rows=xs.map(x=>{const h=lip(x)*(1-smooth(-2.1,-1.6,x));return [[WELL.half,0],[WELL.half+.03,h],[WELL.half+.14,h*1.05],[WELL.half+.34,h*.55],[WELL.half+.54,0]].map(([z,y])=>[x,top(x,z)+y+.004,s*z]);});
-      grid(kit,rows,(i,j)=>j===0?SEAT:j===1?CARBON:j===2?RED:DARKRED);
+      const rows=xs.map(x=>{const h=lip(x)*(1-smooth(-2.1,-1.6,x));return [[WELL.half,0],[WELL.half+.008,h*.62],[WELL.half+.035,h*.96],[WELL.half+.11,h*1.08],[WELL.half+.23,h*.85],[WELL.half+.36,h*.50],[WELL.half+.54,0]].map(([z,y])=>[x,top(x,z)+y+.004,s*z]);});
+      grid(kit,rows,(i,j)=>j<2?SEAT:j<3?CARBON:j===3?RED:DARKRED,[2]);
     }
   }
   function cockpit(kit){
@@ -117,19 +117,24 @@
     const xs=[aft,-3.7,-2.9,fore],zs=[-half,-.62,0,.62,half];
     for(const s of [-1,1])for(let i=0;i<xs.length-1;i++)wall([xs[i],s*half],[xs[i+1],s*half]);
     for(const x of [aft,fore])for(let j=0;j<zs.length-1;j++)wall([x,zs[j]],[x,zs[j+1]]);
-    // Four shell seats in two rows, and the hood over the instruments.
+    // Four moulded seats in two rows: a rounded cushion, a back that leans aft
+    // with a narrow waist and a headrest, side bolsters and white piping.
     for(const x of [-3.12,-4.22])for(const z of [-.46,.46]){
-      soft(kit,x,floor+.17,z,.50,.14,.52,SEAT,{r:.06});
-      soft(kit,x-.26,floor+.43,z,.14,.56,.52,SEAT,{r:.06,rz:.16});
-      for(const s of [-1,1])soft(kit,x-.06,floor+.30,z+s*.27,.46,.22,.08,DARKRED,{r:.03});
-      kit.box(x-.20,floor+.46,z,.02,.40,.05,PIPING,0,0,.16);
-      // The fairing behind the head.
-      soft(kit,x-.42,top(x,z)+.11,z,.52,.26,.44,CARBON,{r:.11,taper:.55});
-      soft(kit,x-.30,floor+.60,z,.10,.16,.30,SEAT,{r:.04,rz:.16});kit.box(x-.245,floor+.60,z,.012,.09,.18,RED,0,0,.16);
+      const {front:back}=seat(kit,x,floor,z,{color:SEAT,bolster:DARKRED,piping:PIPING,sides:14});
+      kit.quad([back(.33)+.09,floor+.33,z-.085],[back(.33)+.09,floor+.33,z+.085],[back(.53)+.076,floor+.53,z+.072],[back(.53)+.076,floor+.53,z-.072],RED);
+      kit.quad([back(.70)+.068,floor+.70,z-.08],[back(.70)+.068,floor+.70,z+.08],[back(.79)+.062,floor+.79,z+.075],[back(.79)+.062,floor+.79,z-.075],CARBON);
+      // The low fairing behind the head, drawn out aft to a point.
+      const h=top(x,z);
+      loft(kit,[[0,.62,.19],[.06,.54,.17],[.11,.32,.12],[.135,.08,.05]].map(([y,a,b])=>({x:x-.66-y*.8,y:h+y-.01,z,a,b,p:2.2,nose:.45})),CARBON,{sides:12,cap:false});
     }
     soft(kit,-2.26,.74,0,.34,.14,1.84,CARBON,{r:.05,rz:.12});
-    for(const z of [.28,.46,.64])kit.place(new T.CylinderGeometry(.06,.06,.02,14),PIPING,-2.43,.77,z,0,0,Math.PI/2);
-    kit.box(-2.44,.75,-.46,.012,.11,.34,'#1f5570',0,0,.12);
+    for(const z of [.28,.64])discs(kit,-2.43,.77,z,[[.062,CHROME],[.050,DARK,.004]],{thick:.02});
+    for(const [z,w] of [[.46,.19],[-.40,.36],[0,.17]]){kit.box(-2.437,.755,z,.012,.125,w+.025,CHROME,0,0,.12);kit.box(-2.446,.755,z,.006,.108,w,'#1f5570',0,0,.12);kit.box(-2.451,.775,z-w*.12,.002,.008,w*.6,'#8fe0d0',0,0,.12);}
+    for(let i=0;i<6;i++)kit.box(-2.45,.685,-.78+i*.065,.02,.022,.03,i===5?RED:PIPING,0,0,.12);
+    // A padded edge on the hood, and grab handles ahead of the co-driver.
+    pipe(kit,[[-2.40,.815,-.92],[-2.40,.815,.92]],.028,SEAT,{sides:8});
+    // Cup holders and speakers in the sides of the cockpit.
+    for(const s of [-1,1])for(const x of [-2.55,-3.70])discs(kit,x,floor+.22,s*(half-.008),[[.085,CHROME],[.064,DARK,.006]],{axis:'z',way:-s,sides:10});
   }
   // Two lockers aft, a hatch forward and non-slip strips.
   function fittingsOnDeck(kit,metal){
@@ -143,13 +148,24 @@
       metal.place(new kit.T.CylinderGeometry(.075,.075,.02,14),CHROME,3.7,edge(3.7)-.17,s*(HULLS+L.side.z(3.7)+.028),Math.PI/2);
       metal.place(new kit.T.CylinderGeometry(.055,.055,.02,14),DARK,3.7,edge(3.7)-.17,s*(HULLS+L.side.z(3.7)+.036),Math.PI/2);
       // The bright rail along the deck edge, both sides of the sponson.
-      for(const w of [-1,1])metal.tube(range(-6.35,6.3,26).map(x=>[x,edge(x)+.004,s*HULLS+w*L.sheer.z(x)*.985]),.016,w===s?CHROME:CARBON,5);
-      for(const x of [-6.1,-.9,4.6]){const out=s*(HULLS+L.sheer.z(x)-.07);metal.box(x,edge(x)+.035,out,.20,.035,.04,CHROME);}
+      for(const w of [-1,1])metal.tube(range(-6.35,6.3,21).map(x=>[x,edge(x)+.004,s*HULLS+w*L.sheer.z(x)*.985]),.016,w===s?CHROME:CARBON,5);
+      for(const x of [-6.1,-.9,4.6])cleat(metal,x,edge(x)+.012,s*(HULLS+L.sheer.z(x)-.07),CHROME,{size:1.15});
+      // A rubbing strake along the chine, outer side.
+      pipe(metal,range(L.transom+.05,5.9,16).map(x=>{const [y,z]=section(x)[2];return [x,y,s*(HULLS+z+.006)];}),.018,CARBON,{round:.02,sides:5,caps:false});
+      // Bright eye in each nose, hinges and latches on the engine hatches.
+      metal.ball(L.stem-.30,edge(L.stem-.30)+.015,s*HULLS,.06,.02,.022,CHROME,8);
+      for(const w of [-.22,.22]){metal.box(-4.86,top(-4.86,z+w)+.055,z+w,.07,.022,.05,CHROME);metal.box(-6.04,top(-6.04,z+w)+.05,z+w,.05,.018,.10,CHROME);}
+      // On the transom: a trim tab, drain plugs, and the hoses over to the engine.
+      const x0=L.transom,lift=data().HULLS;
+      soft(metal,x0-.11,L.keel(x0)+.17,s*(lift+.30),.24,.022,.24,SILVER,{r:.008,rz:.08});
+      metal.rod([x0,L.keel(x0)+.40,s*(lift+.30)],[x0-.15,L.keel(x0)+.18,s*(lift+.30)],.022,CHROME,6);
+      metal.place(new kit.T.CylinderGeometry(.035,.035,.016,10),CHROME,x0-.008,.36,s*(lift-.30),0,0,Math.PI/2);
+      for(const w of [-.07,.07])pipe(kit,[[x0+.05,.80,s*(lift-.34)+w],[x0-.12,.86,s*(lift-.30)+w],[x0-.22,.70,s*(lift-.14)+w*.5]],.022,DARK,{round:.14,sides:6,caps:false});
       pipe(metal,[[-4.5,top(-4.5,s*1.0),s*1.06],[-4.38,top(-4.4,s*1.0)+.13,s*1.06],[-2.3,top(-2.3,s*1.0)+.13,s*1.06],[-2.18,top(-2.2,s*1.0),s*1.06]],.016,CHROME,{round:.05,sides:6});
     }
     soft(kit,1.5,top(1.5,0)+.012,0,.70,.03,.56,CARBON,{r:.01});
     // A radar dome and two whip aerials behind the cockpit.
-    kit.ball(-4.95,top(-4.95,0)+.16,0,.19,.09,.19,WHITE,14);kit.drum(-4.95,top(-4.95,0)+.05,0,.05,.12,CARBON);
+    kit.ball(-4.95,top(-4.95,0)+.16,0,.19,.09,.19,WHITE,10);kit.drum(-4.95,top(-4.95,0)+.05,0,.05,.12,CARBON);
     for(const s of [-1,1])metal.rod([-5.15,top(-5.15,s*.3),s*.3],[-5.45,top(-5.15,s*.3)+1.05,s*.3],.008,CARBON,5);
   }
   // The screen: low and dark, round the front of the cockpit and back along its sides.
@@ -157,10 +173,10 @@
   function screen(metal,glass){
     for(const side of [-1,1]){
       const sill=(x,z)=>top(x,z)+lip(x)*(1-smooth(-2.1,-1.6,x))*(Math.abs(z)>.9?1:.25);
-      const B=SCREEN.map(([x,z])=>[x,sill(x,z),z*side]),U=SCREEN.map(([x,z,h])=>[x-h*.95,sill(x,z)+h,z*side*.90]);
+      const run=curve(SCREEN),B=run.map(([x,z])=>[x,sill(x,z),z*side]),U=run.map(([x,z,h])=>[x-h*.95,sill(x,z)+h,z*side*.90]);
       for(let i=0;i<B.length-1;i++){const q=[B[i],B[i+1],U[i+1],U[i]];glass.quad(...(side>0?q:q.reverse()),'#24343f');}
-      pipe(metal,U,.034,CARBON,{round:.15,sides:7,caps:false});pipe(metal,B,.020,CHROME,{round:.15,sides:5,caps:false});
-      for(const i of [2,4])metal.rod(B[i],U[i],.024,CARBON,6);
+      metal.tube(U,.032,CARBON,7);metal.tube(B,.019,CHROME,5);metal.tube(U.map(([x,y,z])=>[x,y+.028,z]),.008,CHROME,4);
+      for(const i of [4,8])metal.rod(B[i],U[i],.024,CARBON,6);
     }
   }
   // The graphics on both outer sides: black nose and tail, a white and a silver
@@ -200,7 +216,8 @@
   }
   function wheel(scene,paint){
     const T=scene.T,Kit=global.SailingBoatDetails.Kit,k=new Kit(T);
-    k.place(new T.TorusGeometry(.16,.018,8,28),DARK,0,0,0,0,Math.PI/2,0);
+    k.place(new T.TorusGeometry(.16,.019,8,28),DARK,0,0,0,0,Math.PI/2,0);k.place(new T.TorusGeometry(.137,.008,6,24),CHROME,-.008,0,0,0,Math.PI/2,0);
+    k.ball(-.018,0,0,.022,.042,.042,CHROME,10);
     for(let i=0;i<3;i++){const a=i*Math.PI*2/3;k.rod([0,0,0],[0,Math.cos(a)*.15,Math.sin(a)*.15],.011,'#aeb7b9',6);}
     const group=new T.Group(),rim=k.build(paint);group.add(rim);group.position.set(...HELM.wheel);group.rotation.z=.45;scene.hull.add(group);
     const levers=[-1,1].map(side=>{const lk=new Kit(T);lk.rod([0,0,0],[0,.15,0],.011,'#b9c2c4',6);soft(lk,0,.17,0,.035,.05,.05,side<0?RED:'#1f7a46',{r:.014});const lever=lk.build(paint);lever.position.set(HELM.lever[0],HELM.lever[1],HELM.lever[2]+side*.05);scene.hull.add(lever);return lever;});

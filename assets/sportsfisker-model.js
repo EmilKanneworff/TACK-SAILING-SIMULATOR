@@ -7,7 +7,7 @@
    rudders and the skipper follow the simulation. */
 (function(global){
   'use strict';
-  const {soft,pipe,Ride,upright,body,clamp,mix,smooth}=global.TackCraftKit;
+  const {soft,pipe,Ride,upright,body,clamp,mix,smooth}=global.TackCraftKit,{skin:surface,cleat,discs,seat}=global.TackBoatParts;
   const HULL='#c7cdd2',WHITE='#f4f5f2',BOTTOM='#11161c',DECK='#eef0ec',TEAK='#9c6730',GROOVE='#3d2a1a',
     CUSHION='#e6dfc4',BLUE='#35417a',RED='#b3211f',GOLD='#c9b13a',DARK='#101417',GLASS='#141b20',CHROME='#d8dee0',STEEL='#cbd3d5',BRONZE='#b08a52',BLACK='#1a1d1f';
   // As she is drawn: a straight raked stem and one unbroken sweep of the sheer,
@@ -34,25 +34,6 @@
   const house=x=>Math.min(1.98,lines().sheer.z(x)-.42)*Math.pow(Math.max(.0004,1-Math.max(0,(x-.6)/(HOUSE.fore-.6))**2.2),1/2.2);
   const crown=x=>mix(.20,.06,smooth(3,8.4,x));
 
-  // Strips between rows of points of the same length, on both sides. The normals
-  // are taken over the whole skin, so that one colour meets the next smoothly.
-  function surface(kit,rows,color,{flip=false,colors=null}={}){
-    const T=kit.T,n=rows[0].length,m=rows.length;
-    for(const side of [-1,1]){
-      const all=[],faces=[];
-      rows.forEach(r=>{for(const q of r)all.push(q[0],q[1],q[2]*side);});
-      for(let i=0;i<m-1;i++)for(let j=0;j<n-1;j++){const a=i*n+j,b=a+n;if((side>0)!==flip)faces.push(a,b,a+1,a+1,b,b+1);else faces.push(a,a+1,b,a+1,b+1,b);}
-      const whole=new T.BufferGeometry();whole.setAttribute('position',new T.Float32BufferAttribute(all,3));whole.setIndex(faces);whole.computeVertexNormals();
-      const normals=whole.attributes.normal;
-      for(let j=0;j<n-1;j++){
-        const position=[],normal=[],index=[];
-        for(let i=0;i<m;i++)for(const k of [j,j+1]){const v=i*n+k;position.push(all[v*3],all[v*3+1],all[v*3+2]);normal.push(normals.getX(v),normals.getY(v),normals.getZ(v));}
-        for(let i=0;i<m-1;i++){const a=i*2;if((side>0)!==flip)index.push(a,a+2,a+1,a+1,a+2,a+3);else index.push(a,a+1,a+2,a+1,a+3,a+2);}
-        const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(position,3));g.setAttribute('normal',new T.Float32BufferAttribute(normal,3));g.setIndex(index);kit.add(g,colors?colors(j):color);
-      }
-      whole.dispose();
-    }
-  }
   // Keel, V-bottom, chine with its flat, the flared side and the deck edge. The
   // bottom paint and the stripe over it end along level lines all round, so each
   // section is cut there.
@@ -177,7 +158,7 @@
       soft(kit,-.55,3.40,s*1.45,1.20,.42,.44,WHITE,{r:.08});soft(kit,-.55,3.66,s*1.45,1.16,.11,.40,CUSHION,{r:.05});
       // A helm chair on its pedestal behind the skipper.
       const x=-2.35,z=s*.55;metal.drum(x,BRIDGE.floor+.03,z,.18,.05,CHROME);metal.rod([x,BRIDGE.floor,z],[x,BRIDGE.floor+.62,z],.05,STEEL,10);
-      soft(kit,x,BRIDGE.floor+.70,z,.46,.12,.50,CUSHION,{r:.05});soft(kit,x-.24,BRIDGE.floor+1.04,z,.11,.62,.50,CUSHION,{r:.05,rz:.12});
+      seat(kit,x,BRIDGE.floor+.50,z,{color:CUSHION,piping:BLUE,sides:10});
       for(const k of [-1,1])kit.box(x-.02,BRIDGE.floor+.90,z+k*.29,.42,.05,.07,TEAK);
     }
     // Navigation lanterns on the coaming.
@@ -272,7 +253,7 @@
       for(const rx of [-7.3,-6.3,-5.3,-4.7]){const h=L.sheer.y(rx)+.05;metal.drum(rx,h,s*(inner(rx)+.13),.048,.022,CHROME);kit.drum(rx,h+.014,s*(inner(rx)+.13),.028,.008,DARK);}
       for(const rx of [-7.3,-5.3])rod(kit,metal,[rx,L.sheer.y(rx)+.10,s*(inner(rx)+.13)],[-.28,.90,s*.28],2.3);
       // Cleats on the capping.
-      for(const rx of [-6.8,-4.9])metal.box(rx,L.sheer.y(rx)+.075,s*(L.sheer.z(rx)-.09),.24,.035,.045,CHROME);
+      for(const rx of [-6.8,-4.9])cleat(metal,rx,L.sheer.y(rx)+.04,s*(L.sheer.z(rx)-.09),CHROME,{size:1.3});
     }
     // The rod rack across the flybridge's aft end.
     for(const h of [.62,.98])metal.rod([BRIDGE.aft-.06-h*.10,BRIDGE.floor+h,-1.60],[BRIDGE.aft-.06-h*.10,BRIDGE.floor+h,1.60],.034,CHROME,8);
@@ -290,7 +271,8 @@
       const xs=[4.4,5.4,6.4,7.3,8.0,8.45];
       metal.tube(xs.map((x,i)=>at(x,i?.30:.05)),.020,CHROME,8);
       for(const x of xs.slice(1))metal.rod(at(x-.06,0),at(x,.30),.015,CHROME,8);
-      for(const x of [7.6,3.6,-.6])metal.box(x,up(x)+.055,s*Math.max(.07,L.sheer.z(x)-.14),.26,.038,.048,CHROME);
+      cleat(metal,7.6,up(7.6)+.02,s*Math.max(.07,L.sheer.z(7.6)-.14),CHROME,{size:1.3});
+      for(const x of [3.6,-.6])metal.box(x,up(x)+.055,s*Math.max(.07,L.sheer.z(x)-.14),.26,.038,.048,CHROME);
     }
     kit.box(8.45,up(8.45)+.035,0,.60,.07,.34,WHITE);
     metal.drum(8.80,up(8.5),0,.055,.06,CHROME);metal.rod([8.3,up(8.3)+.09,0],[8.85,up(8.6)+.02,0],.032,STEEL,8);
@@ -298,6 +280,35 @@
     const top=x=>up(x)+crown(x);
     soft(kit,7.5,top(7.5)+.045,0,.40,.11,.30,CHROME,{r:.04});
     for(const x of [4.7,6.1]){kit.box(x,top(x)+.012,0,.66,.035,.66,'#d6d9d8');kit.box(x,top(x)+.03,0,.56,.016,.56,WHITE);}
+  }
+  // The small things: a fine line under the sheer, grab rails on the house,
+  // instruments, speakers, the windlass, the horn and the tower's lamps.
+  function details(kit,metal){
+    const L=lines(),B=BRIDGE.floor;
+    for(const s of [-1,1]){
+      metal.tube(range(L.transom+.04,8.2,14).map(x=>{const y=L.sheer.y(x)-.16;return [x,y,s*(skinAt(x,y)+.028)];}),.012,BRONZE,4);
+      // A grab rail along the house, above the side deck.
+      const hold=x=>[x,L.sheer.y(x)+.34,s*(house(x)+.05)];
+      metal.tube(range(-2.6,.6,6).map(hold),.017,CHROME,6);
+      for(const x of [-2.6,-1.0,.6])metal.rod([x,hold(x)[1],s*(house(x)-.03)],hold(x),.014,CHROME,6);
+      // Speakers in the coaming and drink holders at the helm chairs.
+      discs(kit,-6.6,WELL.floor+.45,s*(inner(-6.6)-.035),[[.11,CHROME],[.085,DARK,.008]],{axis:'z',way:-s,sides:10});
+      discs(metal,-1.10,B+.62,s*1.22,[[.05,CHROME],[.035,DARK,.006]],{axis:'y',way:1,sides:10});
+      // Gauges either side of the screens, and the engine keys.
+      for(const [z,y] of [[.62,4.05],[.62,3.92]])discs(kit,-.90+(y-3.99)*.45,y,s*z,[[.055,CHROME],[.043,DARK,.006]],{sides:10,lean:-.45});
+      // Spreader lights under the hardtop.
+      soft(metal,-.35,5.19,s*1.10,.14,.08,.18,CHROME,{r:.03});kit.box(-.425,5.18,s*1.10,.012,.05,.13,'#fff6d8');
+      // Fairleads at the stem.
+      pipe(metal,[[8.15,L.sheer.y(8.15)+.02,s*.20],[8.20,L.sheer.y(8.2)+.10,s*.20],[8.40,L.sheer.y(8.4)+.10,s*.12],[8.45,L.sheer.y(8.45)+.02,s*.11]],.018,CHROME,{round:.05,sides:6,caps:false});
+    }
+    // Buttons under the screens.
+    for(let i=-4;i<=4;i++)kit.box(-.85,3.83,i*.075,.02,.03,.04,i?DARK:RED);
+    // The windlass behind the anchor and the chain to it.
+    metal.drum(7.95,L.sheer.y(7.95)+.14,0,.12,.14,CHROME);metal.drum(7.95,L.sheer.y(7.95)+.25,0,.07,.09,STEEL);
+    metal.rod([8.02,L.sheer.y(7.95)+.16,0],[8.45,L.sheer.y(8.45)+.11,0],.014,STEEL,5);
+    // Twin horn trumpets and a searchlight on the front of the hardtop.
+    for(const z of [-.13,.13])metal.rod([.62,5.47,z],[.98,5.47,z],.028,CHROME,8,.070);
+    metal.drum(.72,5.52,.55,.035,.12,CHROME);discs(metal,.74,5.66,.55,[[.10,CHROME]],{sides:12,thick:.13});discs(kit,.81,5.66,.55,[[.078,'#dfe9ee']],{way:1,sides:12});
   }
   // Screws, shafts, struts and rudders.
   function drive(scene,paint){
@@ -388,7 +399,7 @@
   // Fixed gear, drawn through the shared fittings kit.
   function fittings(kit,metal,scene){
     const T=scene.T,glass=new global.SailingBoatDetails.Kit(T);
-    saloon(kit,metal);flybridge(kit,metal,glass);tower(kit,metal);riggers(metal);cockpit(kit,metal);bow(kit,metal);
+    saloon(kit,metal);flybridge(kit,metal,glass);tower(kit,metal);riggers(metal);cockpit(kit,metal);bow(kit,metal);details(kit,metal);
     const panes=glass.build(new T.MeshStandardMaterial({color:'#25343c',transparent:true,opacity:.6,roughness:.05,metalness:.1,envMapIntensity:1.7,depthWrite:false,side:T.DoubleSide}));panes.castShadow=false;panes.name='sportsfisker-glass';scene.hull.add(panes);
     return {vane:false,vaneAt:[-1.4,9.7,0],vaneSize:.01,staff:[-7.8,1.2,-2.0],flag:[.75,.5]};
   }
