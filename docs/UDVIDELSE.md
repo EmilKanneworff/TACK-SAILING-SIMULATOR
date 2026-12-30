@@ -120,6 +120,8 @@ Kystens udseende: `scripts/bake-coast.cjs`; skov og marker: `scripts/extract-lan
   felter som `kick` og `crewJoints`: effekter skal tåle det, og se båden fra en anden spillers skærm.
 - Hak: shadere bygges på forhånd (#244). En ny shader eller model må ikke bygges ved første gas.
 - Højst 16 teksturer i vandets shader.
+- Trekanter i en båd: det meste ligger i tynde ringe, spil, blokke og bøjede rør. En ring under 1 cm tyk klarer sig
+  med 3 sider, og et rør, der allerede er en blød kurve, skal ikke afrundes igen (`corner`/`steps` 0).
 - Egne billeder af spillet: stop rAF, og før render `cam.updateMatrixWorld`, `sc.camera.copy(cam)`, flyt himlen,
   `hullWater.publish`, `lastReflection=-Infinity`, så spejlet. Ellers falske striber. Kamera `far` 8000, ikke 6000 (blå kuppel).
 
