@@ -163,7 +163,7 @@ class Landscape{
       for(let s=n>1?1:0;s<=pieces;s++){
         const x=ax+(bx-ax)*s/pieces,y=ay+(by-ay)*s/pieces,h=this.groundAt(x,y),first=at.length/3;
         // No hedge stands in front of a steep shore, from Mellem and up.
-        const bare=this.scene.quality&&this.scene.quality!=='low'&&g.SailingCoast?.steepNear(x,y,14);
+        const quality=this.scene?.quality,bare=quality&&quality!=='low'&&g.SailingCoast?.steepNear(x,y,14);
         if(h<.9||bare||this.inHarbour(x,y)){before=-1;continue;}
         const end=(s===0&&n===1)||(s===pieces&&n===line.length-1),high=end?.5:1.3+2.6*hash(x,y)**2,wide=.8+.9*hash(y,x),lean=(hash(x*3,y)-.5)*.9;
         at.push(x+nx*wide,h-.3,-(y+ny*wide),x+nx*lean,h+high,-(y+ny*lean),x-nx*wide,h-.3,-(y-ny*wide));
