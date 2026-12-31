@@ -88,7 +88,16 @@ function prepare(s,c,control,dt){
  // boat with too much engine for her goes over backwards, quickly, and opens
  // it again slowly as she comes down. Short of that, on Hard, it is up to the
  // player.
- const upright=1-smooth(18*D,26*D,s.pitch||0),hand=Math.min(upright,easy&&flying?.25:1);
+ // He remembers how much she would take: each time the bow goes up too far he
+ // gives her less than he had then, and only slowly more while she runs level.
+ // Opened full again each time, a boat with too heavy an engine for her rode
+ // up and came down for as long as she ran.
+ const upright=1-smooth(18*D,26*D,s.pitch||0);
+ if((m.order??0)<=0)m.most=1;
+ if(upright<1&&!m.over)m.most=Math.min(m.most??1,Math.max(.05,m.hand*.7));
+ m.over=upright<1;
+ if((s.pitch||0)<12*D)m.most=Math.min(1,(m.most??1)+dt*.03);
+ const hand=Math.min(upright,m.most??1,easy&&flying?.25:1);
  m.hand=move(m.hand,hand,dt*(upright<1&&hand<m.hand?10:easy&&flying?5:.55));
  age(m,dt);
  // In a hard turn he keeps her at a speed where she grips, and meets the
