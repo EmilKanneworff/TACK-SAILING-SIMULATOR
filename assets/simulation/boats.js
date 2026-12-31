@@ -478,6 +478,8 @@
  // The same boat with fuel, gear and people for the published speed test.
  CONFIGS.rib.loads={full:powerboat('full')};
  CONFIGS.windsurfer.loads={};
+// Air tubes, drawn on her likeness where she lies asleep (sleepers.js).
+CONFIGS.rib.tubes=CONFIGS.gummi.tubes='#2b2f33';
  for(const [area] of root.PowerboatLines.SAILS)for(const foil of [false,true])if(area!==8||foil)CONFIGS.windsurfer.loads[(foil?'foil':'fin')+area]=windsurfer(area,foil);
  // Scale the explicit wing outline once to its stated projected area. Physics
  // and the two-element render mesh use this exact, inspectable table.
