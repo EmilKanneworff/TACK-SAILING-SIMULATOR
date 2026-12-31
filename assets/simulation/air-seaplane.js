@@ -29,8 +29,10 @@ const CARD={
  length:7.0,span:10.73,height:3.2,
  // The cambered wing is set at 4 degrees: it lifts at a level body, as in cruise.
  // rig (m³): the roll the rigging gives per unit of dynamic pressure, about the
- // torque at cruise; dihedral: the rolling moment per radian of sideslip, as a
- // Cessna 172's (Roskam).
+ // torque at cruise; dihedral: the rolling moment per radian of sideslip. A
+ // Cessna 172's is .09 (Roskam); .15 here, because what this model leaves out
+ // (prop side force, a part-wetted fin) would leave her less spirally stable
+ // than the real one, and with .15 she holds level hands off as it does.
  wing:{area:16.58,height:1.25,x:.05,cd0:.012,induced:.061,incidence:4*D,rig:.48,dihedral:.15,
   curve:{slope:4.9,stall:16.5*D,clMax:1.4},
   // Flap notches 0, 25 and 50 degrees as 0, .5 and 1.
