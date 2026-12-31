@@ -28,7 +28,9 @@ function worldFor(env,boat){
   sea:(x,y,t)=>{const w=P.waveAt(x,y,t,sea());return {height:w.height,slopeX:w.dx,slopeY:w.dy,vx:w.waterVx,vy:w.waterVy,vz:w.waterVz};},
   // Land, the town's quays and streets (its own ground, the one the pickup drives
   // on) and roofs. Below the water line nothing is ground: there it is water.
-  ground:(x,y)=>{const h=W?.heightAt?.(x,y),town=T?.inside?.(x,y)?T.height(x,y):null,roof=T?.roof?.(x,y);const top=Math.max(h??-99,town??-99,roof??-99);return top>.05?top:null;},
+  // The land as it is drawn (shownHeight): away from the harbours the boats' own
+  // terrain (heightAt) stands up to tens of metres higher, and she would land in the air.
+  ground:(x,y)=>{const h=W?.shownHeight?W.shownHeight(x,y):W?.heightAt?.(x,y),town=T?.inside?.(x,y)?T.height(x,y):null,roof=T?.roof?.(x,y);const top=Math.max(h??-99,town??-99,roof??-99);return top>.05?top:null;},
   obstacles:null,
   // The craft's own sea and wind leave out her own rotor's wash.
   wind:(x,y,t)=>{const w=P.windAt(x,y,t,sea(),10);return [w.vx,w.vy];},
