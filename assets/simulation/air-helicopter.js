@@ -197,7 +197,7 @@ function controls(s,input,ang,easy,dt,c){
  // Cyclic tips the disc; pitch nose down is forward cyclic.
  // Standing on the skids the stick is held in the middle: levelling the cabin
  // on a sloping quay would tip the disc and walk her off it.
- const standing=s.onGround&&up<=0&&!auto;
+ const standing=s.onGround&&up<=0&&!auto&&Math.hypot(s.vx,s.vy)<3;
  s.cyclic[0]=standing?ramp(s.cyclic[0],0,2):clamp((ang.pitch-wantPitch)*3.2+s.w[1]*-.9,-1,1);
  s.cyclic[1]=standing?ramp(s.cyclic[1],0,2):clamp((wantRoll-ang.roll)*3.2-s.w[0]*.9,-1,1);
  // Pedals: hold the turn rate asked; the integral finds the pedal that the torque needs.
