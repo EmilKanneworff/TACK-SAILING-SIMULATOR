@@ -46,6 +46,10 @@
       items.push(...tools.filter(t=>t!==anchor).map(t=>this.tool(t)));
       // The anchor is always H and then 5 (owner, 29 Dec), and does what R does.
       if(anchor)items.splice(Math.min(1,items.length),0,{...this.tool(anchor),run:()=>this.panel.key({code:'KeyR',repeat:false,shiftKey:false})});
+      // Going ashore, there only when made fast, is H and then 6 (or E): after
+      // the lines and the anchor, so that their numbers stay as they were.
+      const shore=items.findIndex(item=>item.id==='ashore');
+      if(shore>2)items.splice(2,0,...items.splice(shore,1));
       if(c.g.anchor.phase!=='stowed')items.push({name:'Mere ankerline',run:()=>this.panel.stepRode(5)},{name:'Mindre ankerline',run:()=>this.panel.stepRode(-5)});
       return items;
     }
