@@ -52,13 +52,18 @@ function config(){
   helmInitialFraction:.45,helmGrowthSeconds:.42,helmSpeedReference:9,helmMinimumFraction:.03,helmReverseThreshold:.25,helmForwardThreshold:.25,helmGain:.75,
   sailArea:.1,mastTop:2.4,mastDragArea:0,railDragArea:0,broachYaw:0,boomY:1.6,boomLength:.3,sailLuff:.5,sailCPChord:.1,sailCPHeight:1.8,
   // Two fins along the bottom, the tracking fins of a tow boat, and one rudder
-  // behind the propeller.
-  daggerArea:.11,daggerDepth:.78,daggerCPY:-.55,daggerChord:.9,daggerX:-.9,keelTopY:-.46,keelBottomY:-.60,keelDownwash:0,
-  rudderArea:.095,rudderDepth:1.40,rudderRootY:-.38,rudderChord:.27,rudderX:-2.95,
+  // behind the propeller. The areas of both and the lock at speed are set so
+  // that she carves like a tow boat: a half turn at 26 knots in some 4.3 s on
+  // under 3 of her lengths (owner, 31 Dec). The strips of the hull do not hold
+  // her by themselves, so fins and rudder are larger than on the real boat.
+  daggerArea:.30,daggerDepth:.78,daggerCPY:-.55,daggerChord:.9,daggerX:-.9,keelTopY:-.46,keelBottomY:-.60,keelDownwash:0,
+  rudderArea:.17,rudderDepth:1.40,rudderRootY:-.38,rudderChord:.27,rudderX:-2.95,
   foilLiftSlope:2.3,foilInducedCD:.20,foilProfileCD:.013,
   rollInertia:1900,pitchInertia:6200,yawInertia:6600,boomInertia:1,boomDamping:2,boomMin:0,boomMax:1*D,sheetRate:.3,
-  rudderMax:34*D,rudderRate:36*D,rudderCenterRate:42*D,
-  hand:[[0,34*D],[6,34*D],[11,22*D],[16,13*D],[20,10*D]],
+  rudderMax:34*D,rudderRate:60*D,rudderCenterRate:70*D,
+  hand:[[0,34*D],[6,34*D],[11,30*D],[16,24*D],[20,18*D]],
+  // A held key lays the wheel over in some .6 s, not 1.5.
+  heldHelm:{slow:.3,fast:1.8,growth:.3},
   hullLinearDrag:0,hullQuadraticDrag:0,hullWaveDrag:0,hullWaveHeelDrag:0,hullLateralLinear:0,hullCrossflowCD:0,
   yawLinearDamping:900,yawQuadraticDamping:3000,heaveDamping:10000,rollDamping:2200,pitchDamping:8000,
   cockpitMinX:-2.0,cockpitMaxX:.9,cockpitHalfWidth:1.0,cockpitFloorY:.20,cockpitRadius:.16,crewX:-.10,crewFloatVolume:.08,
@@ -74,7 +79,7 @@ function config(){
    exhaust:{x:-3.28,y:.02,r:.20},
    positions:[{x:-2.45,y:-.56,z:0}]},
   bottom:{transom:.42,entry:.62,rail:.09,chineWet:.62,skin:1.25,hump:0,slowWaves:.020,waves:.022,wavesPast:1.65,pitchDamping:3,rollDamping:4,slamLimit:2,flat:.2,
-   strake:.35,tubeGrip:0,tubeRide:0,turnTrim:.6,turnDrag:.35,turnRoll:.40,turnLimit:.8,turnWet:.2,turnTime:.5,turnHold:.1,yawHold:800,plough:.012,slipFrom:6,slipTo:11,
+   strake:.5,tubeGrip:0,tubeRide:0,turnTrim:.6,turnDrag:.6,turnRoll:.40,turnLimit:.8,turnWet:.2,turnTime:.5,turnHold:.1,yawHold:300,plough:.012,slipFrom:6,slipTo:11,
    centre:{x:-.9,y:-.2,z:0},waterBeam:2.2,runOut:1.0,fullTo:1.6},
   windage:{front:3.6,side:8.0,point:{x:0,y:1.0,z:0}},
   ironsSpeed:0,ironsYawAcceleration:0,ironsMaxYawRate:0,courseScale:2.8,flotationVolume:8,color:'#2f7fb5'

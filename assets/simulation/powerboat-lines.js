@@ -248,12 +248,14 @@ function mahogni(){
   helmInitialFraction:.4,helmGrowthSeconds:.45,helmSpeedReference:9,helmMinimumFraction:.03,helmReverseThreshold:.25,helmForwardThreshold:.25,helmGain:.7,
   sailArea:.1,mastTop:1.7,mastDragArea:0,railDragArea:0,broachYaw:0,boomY:1.4,boomLength:.3,sailLuff:.4,sailCPChord:.1,sailCPHeight:1.4,
   // A low skeg along the after bottom, and two rudders behind the propellers.
-  daggerArea:.09,daggerDepth:1.13,daggerCPY:-.42,daggerChord:1.8,daggerX:-1.6,keelTopY:-.36,keelBottomY:-.43,keelDownwash:0,
-  rudderArea:.075,rudderDepth:1.31,rudderRootY:-.30,rudderChord:.24,rudderX:-3.86,rudderOffsets:[-.46,.46],
+  daggerArea:.19,daggerDepth:1.13,daggerCPY:-.42,daggerChord:1.8,daggerX:-1.6,keelTopY:-.36,keelBottomY:-.43,keelDownwash:0,
+  rudderArea:.15,rudderDepth:1.31,rudderRootY:-.30,rudderChord:.24,rudderX:-3.86,rudderOffsets:[-.46,.46],
   foilLiftSlope:2.3,foilInducedCD:.20,foilProfileCD:.013,
   rollInertia:1500,pitchInertia:8200,yawInertia:8700,boomInertia:1,boomDamping:2,boomMin:0,boomMax:1*D,sheetRate:.3,
-  rudderMax:35*D,rudderRate:34*D,rudderCenterRate:40*D,
-  hand:[[0,35*D],[6,35*D],[12,22*D],[18,13*D],[22,10*D]],
+  rudderMax:35*D,rudderRate:52*D,rudderCenterRate:60*D,
+  hand:[[0,35*D],[6,35*D],[12,30*D],[18,22*D],[22,18*D]],
+  // A held key lays the wheel over in under a second.
+  heldHelm:{slow:.25,fast:1.6,growth:.35},
   hullLinearDrag:0,hullQuadraticDrag:0,hullWaveDrag:0,hullWaveHeelDrag:0,hullLateralLinear:0,hullCrossflowCD:0,
   yawLinearDamping:1100,yawQuadraticDamping:3600,heaveDamping:11000,rollDamping:1900,pitchDamping:9000,
   cockpitMinX:-1.2,cockpitMaxX:1.05,cockpitHalfWidth:.92,cockpitFloorY:-.06,cockpitRadius:.16,crewX:.25,crewFloatVolume:.08,
@@ -270,7 +272,7 @@ function mahogni(){
    exhaust:{x:-4.18,y:.225,r:.28},
    positions:[{x:-3.28,y:-.48,z:-.46},{x:-3.28,y:-.48,z:.46}]},
   bottom:{transom:.42,entry:.55,rail:.08,chineWet:.62,skin:1.36,hump:.16,slowWaves:.026,waves:.040,wavesPast:1.65,pitchDamping:3,rollDamping:4,slamLimit:2,flat:.2,
-   strake:.30,tubeGrip:0,tubeRide:0,turnTrim:.6,turnDrag:.35,turnRoll:.55,turnLimit:.8,turnWet:.2,turnTime:.5,turnHold:.1,yawHold:900,plough:.012,slipFrom:6,slipTo:11,
+   strake:.30,tubeGrip:0,tubeRide:0,turnTrim:.6,turnDrag:.45,turnRoll:.55,turnLimit:.8,turnWet:.2,turnTime:.5,turnHold:.1,yawHold:550,plough:.012,slipFrom:6,slipTo:11,
    centre:{x:-1.2,y:-.2,z:0},waterBeam:2.0,runOut:1.1,fullTo:1.6},
   windage:{front:2.6,side:6.2,point:{x:.2,y:.62,z:0}},
   ironsSpeed:0,ironsYawAcceleration:0,ironsMaxYawRate:0,courseScale:3,flotationVolume:7,color:'#7a2f16'
