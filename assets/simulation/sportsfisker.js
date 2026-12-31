@@ -45,12 +45,12 @@ function config(){
   rudderArea:.50,rudderDepth:2.75,rudderRootY:-.65,rudderChord:.50,rudderX:-7.25,rudderOffsets:[-1.15,1.15],
   foilLiftSlope:2.3,foilInducedCD:.20,foilProfileCD:.013,
   rollInertia:95000,pitchInertia:520000,yawInertia:560000,boomInertia:1,boomDamping:2,boomMin:0,boomMax:1*D,sheetRate:.3,
-  rudderMax:34*D,rudderRate:26*D,rudderCenterRate:30*D,
-  hand:[[0,34*D],[3,32*D],[6,30*D],[10,26*D],[15,21*D],[22,12*D]],
+  rudderMax:40*D,rudderRate:26*D,rudderCenterRate:30*D,
+  hand:[[0,40*D],[3,37*D],[6,30*D],[10,26*D],[15,21*D],[22,12*D]],
   // Power steering: a held key lays the wheel hard over in about 1.3 s.
   heldHelm:{slow:.25,fast:1.4,growth:.4},
   hullLinearDrag:0,hullQuadraticDrag:0,hullWaveDrag:0,hullWaveHeelDrag:0,hullLateralLinear:0,hullCrossflowCD:0,
-  yawLinearDamping:20000,yawQuadraticDamping:200000,heaveDamping:130000,rollDamping:60000,pitchDamping:260000,
+  yawLinearDamping:45000,yawQuadraticDamping:600000,heaveDamping:130000,rollDamping:60000,pitchDamping:260000,
   cockpitMinX:-7.3,cockpitMaxX:-3.3,cockpitHalfWidth:2.0,cockpitFloorY:.55,cockpitRadius:.25,crewX:-1.0,crewFloatVolume:.08,
   hydroNx:22,hydroNz:12,hydroNy:6,mastFloatVolume:.01,rigDragLinear:60,rigDragQuadratic:40,rigRollDamping:4000,rigPitchDamping:7000,rigYawDamping:3000,capsizeAngle:104*D,
   // Two V12 diesels of 1550 hp at 2300 revs, geared down two to one.
