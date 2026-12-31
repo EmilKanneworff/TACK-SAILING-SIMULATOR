@@ -40,6 +40,8 @@ TackAirCraft.<id> = {
 - **`step` får `env`** med `difficulty` (`'easy'` eller `'hard'`), `waveHeight` (m) og `wind` (m/s) fra spillets valgte vejr.
 - **Instrumentpanelet** meldes til spillets egen placering af beskeder (`standsAtBottom`), så beskeder står over det, som de står over bådenes bjælke.
 - **Skift** fra ét fartøj til et andet lægger det første væk og giver båden tilbage først.
+- **Kortets kant:** `edge(x, y)` giver vejen ind (`nx`, `ny`) og gerne `depth` og `zone` i meter. I spillet er zonen 250 m. `limits()` drejer fart og næse sammen som i et sving, hurtigere jo dybere fartøjet er i zonen. Kun helt ude ved kanten fjernes det, der stadig går udad. Over højdeloftet er stigningen væk inden for 20 m.
+- **Huse:** en havns huse (`SeaChart.ports[].buildings` og `town`) er målt fra havnens midte (`cx`, `cy`), som havnemodellen tegner dem. Landsbyernes huse (`IslandTowns`) står i kortkoordinater. `tests/air-world.test.js` holder fast i det.
 
 ## Helikopterens fysik
 Forlægget er en Robinson R22 Beta II, men uden navn og mærker.
