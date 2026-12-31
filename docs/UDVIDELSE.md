@@ -101,6 +101,24 @@ er skrevet til Øresund alene. Gør den til et felt i kortets data, før kort nu
 
 Kystens udseende: `scripts/bake-coast.cjs`; skov og marker: `scripts/extract-land-cover.cjs`; havne: `scripts/extract-harbours.cjs`.
 
+## Sådan får et område veje
+
+`assets/roads.js` lægger alle byers veje, fortov, kantsten og parkeringspladser i husenes mesh
+(intet ekstra tegnekald). Data kommer fra GeoDanmark: vejmidte (hvor, og om der er sti langs vejen),
+vejkant (bredden) og parkering. Ingen særregler pr. vej eller by.
+
+1. En ny by på første kort: den skal stå i `VILLAGES`/`AREAS` i `extract-island-towns.cjs` eller
+   `extract-outer-map.cjs`. Så: `node scripts/bake-roads.cjs fetch <mappe> <nøglefil>` og
+   `node scripts/bake-roads.cjs faaborg <mappe>`.
+2. Et nyt kort: hent GeoPackage-ark, der dækker det (CRS84), og føj kortets navn til `bake-roads.cjs`;
+   filen skal hedde `assets/<id>-roads.js` (`regions.js` henter den selv). Byer uden bagte veje får de
+   gamle fra bydata.
+3. Ark og nøgle holdes uden for repoet. Test: `node --test tests/landscape-roads.test.js`
+   (på jorden, ingen NaN, trekanter under grænsen, også på Lav).
+
+Kendt hul: langs Svendborgvej er afstandene trykket sammen til en fjerdedel, mens huse har fuld
+størrelse; der bliver veje smalle ved husene, og nogle forsvinder ind under dem.
+
 ## Sådan tilføjer du huse (husfabrikken)
 
 `node scripts/husfabrik.cjs <område|e0,n0,e1,n1> [flere] [--liste] [--spil]`
@@ -124,7 +142,7 @@ Kystens udseende: `scripts/bake-coast.cjs`; skov og marker: `scripts/extract-lan
 - En fuld aflæsning i `laesninger/` (i hånden eller fra API'et) vinder altid over den korte; nøglen er husets id og fotoår.
 - Huse, som fabrikken ikke dækker (kun id i spillet, fx Svendborgvej), kan beskrives på samme måde.
 - Byer med beskrevne huse får den enkle fjernmodel over 260 m (`harbours.js`), så de ikke koster på afstand.
-- Avernakø havns huse er sat i hånden, 16-74 m øst for deres rigtige plads, og husfabrikkens fotos af dem peger forkert, før update/husfabrik-avernakoe-havn er med. Grove aflæsninger må ikke lægge trekanter til på Lav (test i render-quality.test.js).
+- En havn i fuld størrelse, hvor kvartskala-kysten er for smal: skriv det rigtige kyststykke i `SHORES` i assets/archipelago.js (spilmeter, fra GeoDanmark), og sæt husene efter GeoDanmarks omrids og lodfotoet. `over:true` på havnen giver dens jordbillede forrang for landskabets. Grove aflæsninger må ikke lægge trekanter til på Lav (test i render-quality.test.js).
 - Kirker og runde tanke har ingen art endnu: de står, som de var.
 - Spilbilleder fra egen Chrome: stop rAF og vent 0,3 s, før kameraet sættes. Ellers flytter et ventende billede det.
 
