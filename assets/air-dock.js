@@ -40,6 +40,7 @@ const lever=(h,id)=>id==='libel'?{name:'Kollektiv',value:h.collective}:{name:'Ga
 const dialIcons={airCamera:'<path d="M3 8h4l2-3h6l2 3h4v11H3z"/><circle cx="12" cy="13" r="3.5"/>',
   airFlaps:'<path d="M3 9c5-3 10-2 13 1"/><path class="fill" d="M15 10l6 6-2.5 1.5-5.5-5z"/>',
   airRudder:'<path d="M4 6h16l-3 6H7z"/><path class="fill live" style="transform:translateY(calc((1 - var(--v,1))*-6px))" d="M10 12h4v8h-4z"/><path class="water" d="M2 16h6M16 16h6"/>',
+  airLevel:'<path d="M4 20h16M6 20v-5M12 20v-9M18 20V7"/>',
   airHelp:'<path d="M9 9a3 3 0 1 1 4.500 2.6c-1 .6-1.500 1.2-1.500 2.4M12 18v.2"/><circle cx="12" cy="12" r="10"/>',
   airPanel:'<path d="M3 6h18v12H3zM3 13h18"/>',
   airBoat:'<path d="M3 15h18c-1 3-4 4.500-9 4.500S4 18 3 15z"/><path class="fill" d="M11 3v10H5z"/>',
@@ -59,6 +60,7 @@ function items(mode){
   return [motor,
     ...terne?[key('airFlaps','Flaps','F','KeyF','airFlaps',()=>({figure:['Op','25°','50°'][mode.s.notch],value:mode.s.notch/2,on:mode.s.notch>0})),
       key('airRudder','Vandror','G','KeyG','airRudder',()=>{const up=!!mode.s.waterRudderUp;return {figure:up?'Oppe':'Nede',value:up?0:1,on:!up,text:up?'Vandroret er trukket op':mode.s.waterRudder?'Vandroret er nede':'Løftet af sig selv i fart'};})]:[],
+    key('airLevel','Niveau','L','KeyL','airLevel',()=>({figure:mode.hard?'Svær':'Let',value:+mode.hard})),
     key('airCamera','Kamera','C','KeyC','airCamera'),
     key('airHelp','Hjælp','H','KeyH','airHelp',()=>({on:mode.help!==false})),
     key('airPanel','Panel','P','KeyP','airPanel',()=>({on:!mode.panelHidden})),
@@ -103,7 +105,7 @@ function keyLine(mode,full){
     ...full?[['ArrowUp','↑',()=>'Pind frem',null,true],['ArrowDown','↓',()=>'Pind tilbage',null,true],['ArrowLeft','←',()=>'Venstre',null,true],['ArrowRight','→',()=>'Højre',null,true]]:[],
     ['KeyA','A',()=>'Sideror BB',null,true],['KeyD','D',()=>'Sideror SB',null,true],
     ...terne?[['KeyF','F',()=>'Flaps',()=>['op','25°','50°'][mode.s.notch]],['KeyG','G',()=>'Vandror',()=>mode.s.waterRudderUp?'oppe':'nede']]:[],
-    ['KeyC','C',()=>'Kamera'],['KeyH','H',()=>'Hjælp'],['KeyP','P',()=>'Panel'],['KeyB','B',()=>'Både']
+    ['KeyL','L',()=>'Niveau',()=>mode.hard?'svær':'let'],['KeyC','C',()=>'Kamera'],['KeyH','H',()=>'Hjælp'],['KeyP','P',()=>'Panel'],['KeyB','B',()=>'Både']
   ];
   const nodes=list.map(([code,letter,name,state,held])=>{
     const small=make('small'),light=code==='KeyI'?make('i',{class:'engine-light'}):null;
