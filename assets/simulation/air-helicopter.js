@@ -27,7 +27,7 @@ const CARD={
   collective:{low:5*D,high:20*D},cyclic:14*D,lag:.09,inflowLag:.12,blowback:.06},
  tail:{radius:.535,rpm:3330,arm:-4.4,height:.55,pitch:{low:-8*D,high:22*D},slope:5.5,solidity:.12,cd0:.012},
  // Lycoming O-320 class: four cylinders at 2,652 o/min geared down to the rotor.
- engine:{rpm:2652,cylinders:4,power:97700,idle:.18,governor:{p:6,i:3}},
+ engine:{rpm:2652,cylinders:4,power:97700,idle:.18,governor:{p:8,i:8,correlator:.55}},
  // Fuselage drag areas: forward, side and up-down, and where they act.
  drag:{front:.65,side:3.2,down:3.0},
  fin:{at:[-4.3,0,.5],area:.32},
@@ -45,7 +45,7 @@ function create(world,{x=0,y=0,z,theta=0,card=CARD,flying=false,speed=0}={}){
   collective:0,pedal:0,cyclic:[0,0],tilt:[0,0],inflow:0,thrust:0,power:0,torque:0,tailThrust:0,
   gov:0,vrs:0,groundEffect:1,onGround:true,wet:0,hold:{x,y},climbI:0,load:0});
  // Already in the air: engine running, rotor at speed, lever where she hovers.
- if(flying)Object.assign(s,{engineOn:true,engineStart:1,rotorSpeed:card.rotor.rpm*2*Math.PI/60,onGround:false,vx:Math.cos(theta)*speed,vy:Math.sin(theta)*speed,collective:hoverCollective(s,card)});
+ if(flying)Object.assign(s,{engineOn:true,engineStart:1,gov:.12,rotorSpeed:card.rotor.rpm*2*Math.PI/60,onGround:false,vx:Math.cos(theta)*speed,vy:Math.sin(theta)*speed,collective:hoverCollective(s,card)});
  return s;
 }
 
@@ -74,6 +74,7 @@ function substep(s,input,world,dt,env){
  if(s.engineOn)s.engineStart=Math.min(1,s.engineStart+dt/8);
  // Controls. Easy: the sticks ask for climb, attitude and turn; Hard: they are the controls.
  s.agl=s.z+c.skids[0][2]-surfaceUnder(world,s.x,s.y,t);
+ {const g=world.ground?.(s.x,s.y);s.overWater=g==null||g<world.water(s.x,s.y,t);}
  controls(s,input,ang,easy,dt,c);
  // Rotor disc: tilted by the cyclic through the flapping lag.
  const lag=1-Math.exp(-dt/r.lag);
@@ -121,7 +122,7 @@ function substep(s,input,world,dt,env){
  const gearTail=tr.rpm/r.rpm,need=rotorTorque+tailTorque*gearTail;
  // The governor's memory only builds once the engine has run up, so the rotor does not overspeed.
  const err=(omega0-s.rotorSpeed)/omega0;s.gov=s.engineStart<1?0:clamp(s.gov+err*c.engine.governor.i*dt*(err<0?3:1),-.2,1.2);
- const throttle=s.engineOn?clamp(c.engine.idle+c.engine.governor.p*err+s.gov+s.collective*.35,0,1)*s.engineStart:0;
+ const throttle=s.engineOn?clamp(c.engine.idle+c.engine.governor.p*err+s.gov+s.collective*(c.engine.governor.correlator??.35),0,1)*s.engineStart:0;
  const engineTorque=throttle*c.engine.power/Math.max(omega0*.5,s.rotorSpeed);
  s.load=s.engineOn?clamp(engineTorque*s.rotorSpeed/c.engine.power,0,1.2):0;s.power=engineTorque*s.rotorSpeed;
  s.rotorSpeed=clamp(s.rotorSpeed+(engineTorque-need)/r.inertia*dt,0,omega0*1.25);
@@ -160,7 +161,18 @@ function controls(s,input,ang,easy,dt,c){
  // Coming down she sinks slowly when she has little speed, which keeps her out of
  // her own downwash (vortex ring), and slower still as the skids near the ground.
  const up=(input.climb||0),slow=Math.hypot(s.vx,s.vy)<8,sink=Math.min(slow?e.slowSink:e.sink,Math.max(e.touch,(s.agl??99)*.35));
- const wantVz=up>0?up*e.climb:up*sink,hover=hoverCollective(s,c);
+ // A pilot does not ask more climb than the engine gives: near full power the
+ // climb asked eases off, so the lever is not pulled until the revolutions sag.
+ const spare=1-smooth(.8,.97,s.load||0),hover=hoverCollective(s,c);
+ let wantVz=up>0?up*e.climb*Math.max(.15,spare):up*sink;
+ // Over water Easy stops a metre above it and warns: skids are no floats. Held
+ // down on past the warning she is let settle in, and then she is lost.
+ const floor=e.waterFloor??1;
+ if(s.overWater&&!s.onGround&&up<0&&!s.dunk){
+  if(s.agl<floor+.6){if(!s.warned){s.warned=true;s.events.push('vandvarsel');}s.dunkHeld=(s.dunkHeld||0)+dt;}
+  wantVz=Math.max(wantVz,clamp((floor-s.agl)*1.2,-sink,1));
+  if(s.dunkHeld>(e.dunkAfter??2.5))s.dunk=true;}
+ if(up>=0){s.dunkHeld=0;if(!s.overWater||s.agl>floor+3){s.warned=false;s.dunk=false;}}
  // Engine stopped in the air: Easy flies the autorotation. The lever keeps the
  // rotor at its revolutions, the nose holds the gliding speed, and near the
  // ground she flares to slow down and pulls the lever to cushion the touch.
@@ -264,8 +276,15 @@ function settleWreck(s,world,dt){
 // What the instruments show.
 function hud(s,world){
  const ang=A.angles(s.q),under=surfaceUnder(world,s.x,s.y,s.time),c=s.card,omega0=c.rotor.rpm*2*Math.PI/60;
+ const rotor=s.rotorSpeed/omega0,start=s.engineStart||0;
+ // The engine runs up on its own while the clutch takes up the belts; once
+ // joined its needle lies on the rotor's. Stopped, it reads nothing.
+ const engineRpm=s.engineOn?Math.max(rotor,.55*Math.min(1,start*5)):Math.max(0,(s.engineRpmLeft||0));
+ // Manifold pressure: the air outside when the engine stands, less at idle, more with load.
+ const manifold=s.engineOn&&start>.05?12+13.5*clamp(s.load,0,1.2):29.9;
  return {speed:Math.hypot(s.vx,s.vy),height:s.z-under,climb:s.vz,heading:ang.theta,pitch:ang.pitch,roll:ang.roll,
-  rotor:s.rotorSpeed/omega0,load:s.load,engine:s.engineOn,collective:s.collective,vrs:s.vrs,groundEffect:s.groundEffect,crashed:s.crashed,overWater:world.ground?.(s.x,s.y)==null};
+  rotor,engineRpm,manifold,starting:s.engineOn&&start<.12,clutch:s.engineOn&&start<1,onGround:s.onGround,
+  load:s.load,engine:s.engineOn,collective:s.collective,vrs:s.vrs,groundEffect:s.groundEffect,crashed:s.crashed,overWater:world.ground?.(s.x,s.y)==null};
 }
 
 root.TackHelicopter={CARD,create,step,hud,bladeElement,hoverCollective};

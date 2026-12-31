@@ -86,9 +86,19 @@ test('sinking straight down into her own downwash she gets into a vortex ring', 
 });
 
 test('settling onto the sea or flown into it, she crashes', () => {
+  // On Easy she stops a metre over the water and warns first; only S held on
+  // past the warning lets her down into it.
   const s = H.create(sea, { z: 20, flying: true });
-  fly(s, sea, [[0, { climb: -1 }]], 40, 'easy');
+  let warned = null, crashedAt = null;
+  fly(s, sea, [[0, { climb: -1 }]], 40, 'easy', (st, t) => {
+    if (warned == null && st.events.includes('vandvarsel')) warned = t;
+    if (crashedAt == null && st.crashed) crashedAt = t;
+  });
   assert.match(s.crashed || '', /vand/);
+  assert.ok(warned != null && crashedAt - warned > 2, `warned at ${warned}, crashed at ${crashedAt}`);
+  const tapped = H.create(sea, { z: 20, flying: true });
+  for (let i = 0; i < 60 * 40; i++) H.step(tapped, { climb: i % 120 < 100 ? -1 : 0 }, sea, dt, { difficulty: 'easy' });
+  assert.ok(!tapped.crashed && tapped.agl > .6, `S in short taps holds her over the water: ${tapped.agl}`);
   const hard = H.create(sea, { z: 20, flying: true });
   fly(hard, sea, [[0, { pitch: 1 }]], 12, 'hard');
   assert.ok(hard.crashed, 'full forward stick at 20 m on Hard');
