@@ -175,3 +175,25 @@ test('glassy water holds on to the floats: a longer run than a light chop', () =
   const glassy = runTo({ waveHeight: 0, wind: 0 }), chop = runTo({ waveHeight: .25, wind: 4 });
   assert.ok(glassy > chop * 1.03, `glassy ${glassy?.toFixed(0)} m, chop ${chop?.toFixed(0)} m`);
 });
+
+test('the free run she is started on is clear of things standing in the water', () => {
+  // Open water, but a pier from (150,-30) to (150,30) across the line east.
+  const pier = (x, y, r = 0) => Math.abs(x - 150) < 2 + r && Math.abs(y) < 30 + r ? 'ramte en bro' : null;
+  const world = A.world({ obstacles: (x, y, z, r) => pier(x, y, r), wind: () => [-6, 0] });
+  const s = P.create(world, { x: 0, y: 0, theta: 0, place: true });
+  const th = A.angles(s.q).theta;
+  for (let d = 0; d < 500; d += 10) assert.equal(pier(s.x + Math.cos(th) * d, s.y + Math.sin(th) * d), null, `pier at ${d} m`);
+});
+
+test('a wreck in the water goes down by the nose and says so', () => {
+  const w = calm(), s = started(w);
+  s.vx = 30; s.z = 1.4; s.flown = true; s.onWater = false;
+  s.q = A.Q.fromEuler(0, -25 * D, 0); s.vz = -9;
+  run(s, w, 1, { throttle: 1 });
+  assert.ok(s.crashed, 'crashed');
+  assert.equal(s.phase, 'havari');
+  for (let i = 0; i < 8 * 60; i++) P.step(s, {}, w, dt, {});
+  const a = A.angles(s.q);
+  assert.ok(a.pitch < -12 * D && Math.abs(a.roll) > 8 * D, `wreck pitch ${(a.pitch / D).toFixed(0)}°, roll ${(a.roll / D).toFixed(0)}°`);
+  assert.ok(s.z < w.water(s.x, s.y, s.time) - .5, 'half under');
+});

@@ -165,7 +165,10 @@ function update(model,s,dt,mode){
 function makeSpray(scene){
  const T=scene.T,n=360,pos=new Float32Array(n*3),vel=new Float32Array(n*3),life=new Float32Array(n);
  const g=new T.BufferGeometry();g.setAttribute('position',new T.BufferAttribute(pos,3));
- const m=new T.PointsMaterial({color:'#f4f8fa',size:.16,transparent:true,opacity:.75,depthWrite:false,sizeAttenuation:true});
+ // Round, soft drops: a small radial texture, not the square points WebGL draws by itself.
+ let map=null;const doc=global.document;if(doc){const c=doc.createElement('canvas');c.width=c.height=32;const g2=c.getContext('2d'),gr=g2.createRadialGradient(16,16,0,16,16,16);
+  gr.addColorStop(0,'rgba(255,255,255,1)');gr.addColorStop(.45,'rgba(255,255,255,.75)');gr.addColorStop(1,'rgba(255,255,255,0)');g2.fillStyle=gr;g2.fillRect(0,0,32,32);map=new T.CanvasTexture(c);}
+ const m=new T.PointsMaterial({color:'#f4f8fa',size:.22,map,transparent:true,opacity:.8,depthWrite:false,sizeAttenuation:true});
  const points=new T.Points(g,m);points.frustumCulled=false;scene.scene.add(points);
  return {points,pos,vel,life,next:0,n,acc:0};
 }
@@ -183,6 +186,12 @@ function makeWake(scene){
 function spray(scene,s,world,env,model){
  if(!model)return;
  const A=global.TackAir,sp=model.spray,c=s.card,f=c.floats,dt=1/60;
+ // A crash in the water throws up one big splash, as hard as she hit.
+ if(s.crashed&&!sp.burst&&s.phase==='havari'){sp.burst=true;const hard=Math.min(1,(s.wreck?.speed||10)/30),base=world.water(s.x,s.y,s.time);
+  if(!world.ground?.(s.x,s.y))for(let i=0;i<sp.n*.7;i++){const k=sp.next,a=Math.random()*Math.PI*2,r=Math.random()*3,out=2+Math.random()*6*hard;
+   sp.pos[k*3]=s.x+Math.cos(a)*r;sp.pos[k*3+1]=base+.1;sp.pos[k*3+2]=-(s.y+Math.sin(a)*r);
+   sp.vel[k*3]=Math.cos(a)*out;sp.vel[k*3+1]=3+Math.random()*9*hard;sp.vel[k*3+2]=-Math.sin(a)*out;sp.life[k]=1+Math.random()*1.2;sp.next=(k+1)%sp.n;}}
+ if(!s.crashed)sp.burst=false;
  // New drops where the floats meet the water, more with speed.
  const speed=Math.hypot(s.vx,s.vy);
  sp.acc+=s.spray*(speed>3?140:30)*dt;
