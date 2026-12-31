@@ -242,19 +242,19 @@ function makeSheets(T,group,f){
  const out=[];
  for(const float of [1,-1])for(const side of [1,-1]){
   const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(pos.slice(),3));g.setAttribute('uv',new T.Float32BufferAttribute(uv,2));g.setIndex(idx);
-  const m=new T.ShaderMaterial({transparent:true,depthWrite:false,side:T.DoubleSide,uniforms:{strength:{value:0},seed:{value:Math.random()*10}},
+  const m=new T.ShaderMaterial({transparent:true,depthWrite:false,side:T.DoubleSide,uniforms:{strength:{value:0},seed:{value:Math.random()*10},grain:{value:new T.Vector2(26,9)}},
    vertexShader:'varying vec2 vUv;void main(){vUv=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
-   fragmentShader:'uniform float strength;uniform float seed;varying vec2 vUv;float h(vec2 p){return fract(sin(dot(p,vec2(12.9898,78.233)))*43758.5453);}void main(){float body=sin(3.14159*vUv.x)*(1.-vUv.y)*(.55+.45*vUv.y);float n=h(floor(vUv*vec2(26.,9.))+seed);float a=strength*body*(.55+.45*n);if(a<.01)discard;gl_FragColor=vec4(.96,.98,1.,a*.85);}'});
+   fragmentShader:'uniform float strength;uniform float seed;uniform vec2 grain;varying vec2 vUv;float h(vec2 p){return fract(sin(dot(p,vec2(12.9898,78.233)))*43758.5453);}void main(){float body=sin(3.14159*vUv.x)*(1.-vUv.y)*(.55+.45*vUv.y);float n=h(floor(vUv*grain)+seed);float a=strength*body*(.55+.45*n);if(a<.01)discard;gl_FragColor=vec4(.96,.98,1.,a*.85);}'});
   const mesh=new T.Mesh(g,m);mesh.frustumCulled=false;mesh.renderOrder=3;mesh.visible=false;group.add(mesh);
   out.push({mesh,float,side,mat:m});
  }
  return out;
 }
-function laySheet(sheet,f,{x0,length,width,height,waterY,strength,t}){
+function laySheet(sheet,f,{x0,length,width,height,waterY,strength,t,grain=[26,9]}){
  const p=sheet.mesh.geometry.attributes.position,zc=sheet.float*f.y+sheet.side*f.width*.5;
  for(let i=0;i<9;i++)for(let j=0;j<4;j++){const u=i/8,v=j/3,k=(i*4+j)*3,wob=.06*Math.sin(t*9+i*1.7+j);
   p.array[k]=x0-u*length;p.array[k+1]=waterY+v*height*(.35+.65*Math.sin(Math.PI*Math.min(1,u*1.3)))+wob;p.array[k+2]=zc+sheet.side*(u*width+v*height*.35);}
- p.needsUpdate=true;sheet.mat.uniforms.strength.value=strength;sheet.mesh.visible=strength>.02;
+ p.needsUpdate=true;sheet.mat.uniforms.strength.value=strength;sheet.mat.uniforms.grain.value.set(grain[0],grain[1]);sheet.mesh.visible=strength>.02;
 }
 
 function spray(scene,s,world,env,model,boat){
@@ -294,14 +294,15 @@ function spray(scene,s,world,env,model,boat){
  // they rise from the middle of the floats, high, and at full power the
  // propeller's blast throws them back into a cloud up to the tailplane. On
  // the step they are low, flat and long, out to the sides from the step, and
- // the water they are made of stays behind her (as filmed: see docs/LUFT.md).
- sp.acc+=s.spray*(s.sprayFrom==='trin'?300:360)*dt;
+ // the water they are made of stays behind her, white, in broad flat flakes
+ // thrown wide (as filmed: see docs/LUFT.md).
+ sp.acc+=s.spray*(s.sprayFrom==='trin'?440:360)*dt;
  const blast=s.propSpray||0;
  while(sp.acc>=1){sp.acc--;const side=Math.random()<.5?1:-1,plow=s.sprayFrom!=='trin';
   const x=plow?mix(f.step-.3,f.bow-1.2,Math.random()):mix(f.step-.6,f.step+.4,Math.random()),p=A.pointWorld(s,[x,side*(f.y+f.width*.45),f.keel+.15]);
-  const out=[-fw[1]*side,fw[0]*side],v=(plow?2+speed*.5:1.5+speed*.3)*(.6+Math.random()*.6),up=(plow?2.6+speed*.6:.8+speed*.12)*(.6+Math.random()*.7);
+  const out=[-fw[1]*side,fw[0]*side],v=(plow?2+speed*.5:2.2+speed*.45)*(.6+Math.random()*.6),up=(plow?2.6+speed*.6:1+speed*.14)*(.6+Math.random()*.7);
   const back=plow?blast*(4+Math.random()*6):0,carry=plow?.55:.25;
-  emit(p[0],p[1],s.vx*carry+out[0]*v-fw[0]*back,s.vy*carry+out[1]*v-fw[1]*back,up+back*.25,(plow?.6:.8)+Math.random()*.7,Math.min(1,.5+s.spray*.6),!plow&&Math.random()<.3,plow?3:4,plow?1.25:1.2);}
+  emit(p[0],p[1],s.vx*carry+out[0]*v-fw[0]*back,s.vy*carry+out[1]*v-fw[1]*back,up+back*.25,(plow?.6:1)+Math.random()*.7,plow?Math.min(1,.5+s.spray*.6):1,!plow&&Math.random()<.12,plow?3:5,plow?1.25:1.5);}
  // A wave that slams into a float throws a burst out of its sides, as big as the blow.
  const blow=s.slamPeak||0;if(blow>.3&&!(sp.slamWas>.3)){const n=Math.round(Math.min(40,8+blow*14));
   for(let i=0;i<n;i++){const side=i%2?1:-1,x=mix(f.step,f.bow-.6,Math.random()),p=A.pointWorld(s,[x,side*(f.y+f.width*.5),f.keel+.1]),out=[-fw[1]*side,fw[0]*side],v=(1.5+blow*1.2)*(.5+Math.random());
@@ -311,7 +312,7 @@ function spray(scene,s,world,env,model,boat){
  // there from the sea under the bows.
  if(model.sheets){const bow=s.sprayFrom!=='trin',xr=bow?f.bow-.9:f.step+.35,wp=A.pointWorld(s,[xr,0,f.keel]),wy=world.water(wp[0],wp[1],s.time)-s.z;
   const k=s.spray||0,st=Math.min(1,k*1.3);
-  for(const sh of model.sheets)laySheet(sh,f,{x0:xr,length:bow?2+speed*.2:2.4+speed*.12,width:bow?.7+speed*.16:.4+speed*.07,height:bow?.4+speed*.17:.2+speed*.06,waterY:wy,strength:st*(bow?1:.7),t:s.time});}
+  for(const sh of model.sheets)laySheet(sh,f,{x0:xr,length:bow?2+speed*.2:3+speed*.18,width:bow?.7+speed*.16:.7+speed*.13,height:bow?.4+speed*.17:.3+speed*.08,waterY:wy,strength:bow?st:Math.min(1,st*1.25),t:s.time,grain:bow?[26,9]:[11,4]});}
  // The propeller's blast tears spray off the water and blows it aft.
  sp.pacc=(sp.pacc||0)+(s.propSpray||0)*120*dt;
  while(sp.pacc>=1){sp.pacc--;const pr=c.engine.prop,a=Math.random()*Math.PI*2,r=Math.sqrt(Math.random())*pr.radius*.9;
