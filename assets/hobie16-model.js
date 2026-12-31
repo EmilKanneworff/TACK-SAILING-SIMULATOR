@@ -179,7 +179,7 @@
   // Fittings that never move.
   function fittings(kit,metal,scene){
     const T=scene.T,m=scene.model,y=beamY(m),z=Math.max(...m.hullOffsets),half=z-m.hullBeam*.35,deck=x=>B().deckAt(m,x),top=x=>deck(x)+.043;
-    const {pipe,plank,loft,cleat,hatch,block}=global.TackCraftKit,{discs}=global.TackBoatParts;
+    const {pipe,plank,loft,cleat,hatch,block}=global.TackCraftKit,{discs}=global.TackCraftKit;
     const STRAP='#3a4248',TRIM='#8d979c';
     for(const side of m.hullOffsets){
       // Rounded castings where the beams end and where the pylons enter the hull.
@@ -236,4 +236,5 @@
   }
 
   global.TackBeachcat={build,update,fittings};
+  Object.assign(global.TackBoatViews??={},{hobie16:global.TackBeachcat});
 })(globalThis);

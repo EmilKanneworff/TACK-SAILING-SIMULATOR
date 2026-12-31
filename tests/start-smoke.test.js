@@ -7,6 +7,7 @@ require('../assets/simulation/ignition')(globalThis);
 require('../assets/exhaust-spray');
 
 const I=globalThis.TackIgnition,E=globalThis.TackExhaust;
+const {engines}=require('./boats.cjs');
 // Three lets the cloud be built; only what is added to it is counted.
 class Attribute{constructor(array){this.array=array;}setUsage(){return this;}setXYZ(){}setXYZW(i,a,b,c,d){this.last=[a,b,c,d];}}
 const T={BufferGeometry:class{setAttribute(){}setDrawRange(){}},BufferAttribute:Attribute,ShaderMaterial:class{constructor(o){Object.assign(this,o);}},
@@ -28,7 +29,9 @@ function run(id,{off=false,key=true,seconds=8}={}){
 }
 
 test('every boat with an engine has a puff as it catches, and none before',()=>{
- const ids=[...new Set(['rib','jetski','mahogni','gummi','speedboat','minijet','ferry','faaborg3','yacht','dinghy',...Object.keys(E.START)])];
+ // These three have no start puff in exhaust-spray.js yet. A new boat must have one.
+ const MISSING=['racerkat','sportsfisker','wakeboard'];
+ const ids=[...new Set([...engines.filter(id=>!MISSING.includes(id)),...Object.keys(E.START)])];
  for(const id of ids){
   assert.ok(E.START[id],id);
   const {count,kind,dt}=run(id),at=t=>count[Math.round(t/dt)],fire=I.KINDS[kind].crank;

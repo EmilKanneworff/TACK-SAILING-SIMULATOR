@@ -101,8 +101,11 @@ test('the reader asks only for houses not yet read from these photographs',()=>{
  assert.deepStrictEqual(reader.todo(['1','2','3'],{1:'2025-04-01',2:'2025-04-01',3:'2025-04-01'},done),['2','3']);
  assert.deepStrictEqual(reader.groups([1,2,3,4,5],2),[[1,2],[3,4],[5]]);
  assert.deepStrictEqual(reader.answers('Here:\n{"i":"1"}\n\n {"i":"2"}\ndone'),[{i:'1'},{i:'2'}]);
- const cost=reader.estimate(Array(8).fill({w:1500,h:900}),4,3500);
- assert.equal(cost.calls,2);assert.ok(cost.usd['claude-haiku-5-5']<cost.usd['claude-opus-5-6']);
+ assert.deepStrictEqual(reader.answers('```json\n{"i":"3",\n "q":["a } brace"]}\n```'),[{i:'3',q:['a } brace']}]);
+ assert.equal(reader.imageTokens([280,281]),110);
+ const calls=Array(10).fill({own:1000,houses:4}),cheap=reader.estimate(calls,700,'claude-haiku-5-5'),dear=reader.estimate(calls,700,'claude-sonnet-5-6');
+ assert.ok(cheap.usd<dear.usd&&cheap.usd<cheap.most,'the ceiling is above the guess');
+ assert.throws(()=>reader.estimate(calls,700,'some-model'),/No price/);
 });
 test('gables can be turned, and stepped gables stand above the roof',()=>{
  const wing=more=>parts.unpack({v:['#ffffff','puds'],so:[0,'#000000'],e:1,t:['sadel','#000000','tegl'],f:[{S:{},...more}]});
@@ -110,4 +113,37 @@ test('gables can be turned, and stepped gables stand above the roof',()=>{
  assert.ok(span(wing({}))[0]<6.3,'ridge at its height');
  assert.equal(span(wing({gavle:'N'}))[1],true,'the ridge now runs north');
  assert.ok(span(wing({kam:1}))[0]>6.3);
+});
+test('a reading scores 100 against itself and less when it differs',()=>{
+ const {score}=require('../scripts/husfabrik-score.cjs'),house=all().find(h=>h.sk&&h.f[0].S?.w);
+ assert.equal(Math.round(score(house,house).total),100);
+ const worse=structuredClone(house);delete worse.sk;worse.t[0]=worse.t[0]==='fladt'?'sadel':'fladt';worse.f[0].S.w=[];
+ const got=score(house,worse);
+ assert.ok(got.total<80&&got.fields.skorstene===0&&got.fields.tagform===0&&got.fields.vinduer<1);
+ assert.equal(score(house,undefined).total,0);
+});
+test('no house is kept twice',()=>{
+ const ids=all().map(r=>r.i);assert.strictEqual(new Set(ids).size,ids.length);
+});
+test('balconies, barrel dormers and many-sided wings are built on any house',()=>{
+ const house={v:['#e0d0a0','puds'],so:[0.3,'#555555'],e:2,t:['sadel','#aa6655','tegl'],
+  f:[{S:{w:[[2,1,1,1]]}}],al:[[0,'S',0.5,3,3]],kv:[[0,'N',0.5,2,1.5,'toende',1]]};
+ const build=r=>draw(parts.unpack(r)),plain=build({...house,al:undefined,kv:undefined}),both=build(house),eight=build({...house,al:undefined,kv:undefined,f:[{kanter:8,S:{w:[[1,0.7,1,1]]},SE:{w:[[1,0.7,1,1]]},NW:{d:[[0.5,1,2]]}}]});
+ assert.equal(both.counts.altaner,1);assert.equal(both.counts.kviste,1);
+ assert.ok(both.out.points.length>plain.out.points.length+40);
+ assert.deepStrictEqual([eight.counts.vinduer,eight.counts.doere],[2,1]);
+ for(const {out} of [both,eight])for(const p of out.points)assert.ok(p.every(Number.isFinite));
+});
+test('a round footprint is known from its outline',()=>{
+ const {round}=require('../scripts/husfabrik-beskriv.cjs');
+ const many=Array.from({length:8},(_,i)=>[Math.cos(i*Math.PI/4)*3,Math.sin(i*Math.PI/4)*3]);
+ assert.ok(round(many));assert.ok(!round([[0,0],[6,0],[6,5],[0,5]]));
+});
+test('every roof form a reading may name is built with nothing more said',()=>{
+ for(const form of ['sadel','valm','halvvalm','fladt','ensidig']){
+  const house=parts.unpack({v:['#e0d0a0','puds'],so:[0.3,'#555555'],e:1,t:[form,'#aa6655','pap'],f:[{S:{w:[[2,1,1,1]]}}]});
+  const {out}=draw(house);
+  assert.ok(out.points.length>50,form);
+  for(const p of out.points)assert.ok(p.every(Number.isFinite),form);
+ }
 });

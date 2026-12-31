@@ -47,7 +47,7 @@
   // shaded as one curved skin.
   function shell(kit,x0,x1,heights,steps){
     const rows=Array.from({length:steps+1},(_,i)=>{const xb=mix(x0,x1,i/steps);return heights.map(y=>[along(xb,y),y,halfAt(xb,y)]);});
-    global.TackBoatParts.skin(kit,rows,WHITE,{colors:j=>paint((heights[j]+heights[j+1])/2)});
+    global.TackCraftKit.skin(kit,rows,WHITE,{colors:j=>paint((heights[j]+heights[j+1])/2)});
   }
   // A flat floor between the sides at one height.
   function floor(kit,x0,x1,y,color,steps=16,inset=0){
@@ -76,8 +76,8 @@
     // The bulwark over the hull side with its rounded capping, and the ledge
     // that takes the knocks.
     const along36=Array.from({length:37},(_,i)=>mix(STERN,HINGE,i/36)),at=(x,y,d=0)=>[along(x,y),y,halfAt(x,y)+d];
-    global.TackBoatParts.skin(kit,along36.map(x=>[at(x,TOP),at(x,sheer(x))]),WHITE);
-    global.TackBoatParts.skin(kit,along36.map(x=>[at(x,1.3,.2),at(x,1.45,.2),at(x,1.55)]),BOOT,{folds:[1]});
+    global.TackCraftKit.skin(kit,along36.map(x=>[at(x,TOP),at(x,sheer(x))]),WHITE);
+    global.TackCraftKit.skin(kit,along36.map(x=>[at(x,1.3,.2),at(x,1.45,.2),at(x,1.55)]),BOOT,{folds:[1]});
     for(const s of both)global.TackCraftKit.pipe(kit,along36.map(x=>[along(x,sheer(x)),sheer(x),s*halfAt(x,sheer(x))]),.07,BLUE,{steps:0,sides:5,caps:false});
     // The bulb: a big round stem under water, standing out ahead of the bow.
     kit.ball(17.2,-.9,0,2.5,.82,.9,RED,20);
@@ -105,7 +105,7 @@
     // The passenger house, its front raked, with five square windows a side.
     const low=[[HOUSE.x0,-HOUSE.half],[9.2,-HOUSE.half],[HOUSE.x1,-3.2],[HOUSE.x1,3.2],[9.2,HOUSE.half],[HOUSE.x0,HOUSE.half]];
     const high=[[HOUSE.x0,-HOUSE.half],[8.4,-HOUSE.half],[9.3,-3.2],[9.3,3.2],[8.4,HOUSE.half],[HOUSE.x0,HOUSE.half]];
-    const {cap,frame,roundPlan,pipe}=global.TackCraftKit,{discs}=global.TackBoatParts,{lifebuoy}=global.TackRigParts;
+    const {cap,frame,roundPlan,pipe}=global.TackCraftKit,{discs,lifebuoy}=global.TackCraftKit;
     const SEAL='#4a555b',box=(w,h,r)=>roundPlan([[-w/2,-h/2],[w/2,-h/2],[w/2,h/2],[-w/2,h/2]],r,3);
     cap(kit,low,high,TOP,HOUSE.top,WHITE,{r:.14,corner:.45});
     // Panes, door and ports stand a little proud of the wall: flush, the two fight
@@ -444,4 +444,5 @@
     f.folk.forEach((mesh,k)=>{mesh.count=count[k];mesh.instanceMatrix.needsUpdate=true;});
   }
   global.TackFaaborg3={build,update,fittings,slot,LANES,ROWS,follow};
+  Object.assign(global.TackBoatViews??={},{faaborg3:global.TackFaaborg3});
 })(globalThis);

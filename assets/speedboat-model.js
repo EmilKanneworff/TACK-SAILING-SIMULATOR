@@ -9,7 +9,7 @@
    follow the simulation. */
 (function(global){
   'use strict';
-  const {soft,pipe,Ride,upright,body,clamp,mix,smooth}=global.TackCraftKit,{skin:surface,curve,cleat,discs}=global.TackBoatParts;
+  const {soft,pipe,Ride,upright,body,clamp,mix,smooth}=global.TackCraftKit,{skin:surface,curve,hornCleat:cleat,discs}=global.TackCraftKit;
   const HULL='#f3f3ef',BOTTOM='#e4e6e2',BAND='#1a2740',PIN='#8e2f2c',RUB='#8b9297',DECK='#eff0ec',TEAK='#a0703f',GROOVE='#3d2a1a',INLAY='#d9d5c9',
     CUSHION='#ddd0b4',PIPING='#1f2a3e',DARK='#101315',DASH='#222a33',GLASS='#14191c',CHROME='#d5dcde',STEEL='#c9d1d3',DRIVE='#2a2f33';
   const lines=()=>global.PowerboatLines.LINES.speedboat,range=(a,b,n)=>Array.from({length:n+1},(_,i)=>mix(a,b,i/n));
@@ -365,4 +365,5 @@
     return {vaneAt:[.80,foreAt(1.14,0)+.45,0],vaneSize:.34,staff:[-2.90,.80,-.62],flag:[.45,.32]};
   }
   global.TackSpeedboat={build,update,fittings,HELM};
+  Object.assign(global.TackBoatViews??={},{speedboat:global.TackSpeedboat});
 })(globalThis);

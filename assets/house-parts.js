@@ -11,6 +11,8 @@
  // Which way a wall faces, from its outward direction (x east, y north).
  const faces=(x,y)=>COMPASS[Math.round(((Math.atan2(x,y)*180/PI)+360)%360/90)%4];
  const shade=(hex,k)=>'#'+[1,3,5].map(i=>Math.max(0,Math.min(255,Math.round(parseInt(hex.slice(i,i+2),16)*k))).toString(16).padStart(2,'0')).join('');
+ // The same in eight directions, for a wing with more than four walls.
+ const EIGHT=['N','NE','E','SE','S','SW','W','NW'],faces8=(x,y)=>EIGHT[Math.round(((Math.atan2(x,y)*180/PI)+360)%360/45)%8];
  // A flat frame of reference along one wall: `t` runs 0..1 from left to right
  // seen from outside, `o` is metres out from the wall.
  function wall(at,u0,v0,u1,v1){
@@ -129,6 +131,43 @@
   }
  };
 
+ // Windows, doors, gates and signs on one wall.
+ function openings(out,side,f,colour,material,floor,forward,counts){
+  const stik=lintel(colour);soldier=/mursten/.test(material)&&!f.vaeg;
+  for(const row of f.vinduer||[])for(const t of row.x){parts.window(out,side,t,floor+row.z,{stik,...row},forward(t));counts.vinduer++;}
+  for(const q of f.doere||[]){
+   const z=q.z||0;parts.door(out,side,q.x,floor+z,{stik,...q},forward(q.x));counts.doere++;
+   if(z>.6)parts.steps(out,side,q.x,floor,q,forward(q.x));
+  }
+  for(const q of f.porte||[]){parts.gate(out,side,q.x,floor,q,forward(q.x));counts.porte++;}
+  for(const q of f.skilte||[])parts.sign(out,side,q.x,floor+q.z,q,forward(q.x));
+  soldier=false;
+ }
+
+ // A wing with more than four walls, such as an octagonal pavilion or a round
+ // house: `kanter` walls within the box, one of them facing along it, under a
+ // tent roof. Openings go on the wall that faces their way (N, NE, E...).
+ function many(out,CELL,house,part,spec,counts){
+  const {x,y,angle,w,d,base,floor,eaves,ridge}=spec,n=Math.max(5,Math.min(16,part.kanter)),roofOf=house.tag;
+  const c=Math.cos(angle),s=Math.sin(angle),at=(u,v,h)=>[x+u*c-v*s,h,-(y+u*s+v*c)];
+  const top=floor+eaves,wallColour=part.vaeg||house.vaeg.farve,tone=part.tagfarve||roofOf.farve,material=house.vaeg.materiale;
+  const cell=/mursten/.test(material)?CELL.brick:/brædder|plade/.test(material)?CELL.boards:0;
+  const skin=/eternit|plade/.test(roofOf.materiale)?CELL.seam:/skifer|pap/.test(roofOf.materiale)?CELL.slate:CELL.tiles;
+  const rise=ridge?Math.max(.8,ridge-eaves):Math.min(w,d)*.3;
+  const point=(k,grow=0)=>{const a=(k-.5)*2*PI/n;return [(w/2*1.04+grow)*Math.cos(a),(d/2*1.04+grow)*Math.sin(a)];};
+  for(let k=0;k<n;k++){
+   const [u0,v0]=point(k),[u1,v1]=point(k+1),side=wall(at,u0,v0,u1,v1),turn=angle+k*2*PI/n;
+   const f=part.sider?.[faces8(Math.cos(turn),Math.sin(turn))]||{},colour=f.vaeg||wallColour;
+   panel(out,side,0,1,floor,top,colour,cell);
+   parts.plinth(out,side,floor,base,f.sokkel||house.sokkel);
+   if(f.bindingsvaerk)parts.timber(out,side,f.bindingsvaerk,floor,top);
+   openings(out,side,f,colour,material,floor,()=>0,counts);
+   const tip=at(0,0,top+rise),low=point(k,.3),next=point(k+1,.3),p=at(...low,top-.05),q=at(...next,top-.05);
+   out.face([p,q,tip],k%2?shade(tone,.92):tone,skin);
+   if(!plain)out.spar(p,tip,.14,shade(tone,1.15));
+  }
+ }
+
  // One wing of a described house. `spec`: x, y, angle, w, d, base, floor,
  // eaves (above floor), ridge (above floor, may be missing), main.
  function wing(out,CELL,house,index,spec,counts){
@@ -136,6 +175,7 @@
   const part=house.floeje[index]||{},roofOf=house.tag;
   const form=part.tagform||roofOf.form;
   if(part.eaves)eaves=part.eaves;
+  if(part.kanter){many(out,CELL,house,part,{x,y,angle,w,d,base,floor,eaves,ridge},counts);return;}
   // Ridges follow the long side.
   if(d>w){[w,d]=[d,w];angle+=PI/2;}
   // Unless the description says which walls carry the gables.
@@ -147,7 +187,7 @@
   const skin=thatch?CELL.thatch:/eternit|plade/.test(roofOf.materiale)?CELL.seam:/skifer|pap/.test(roofOf.materiale)?CELL.slate:CELL.tiles;
   const flat=form==='fladt',mono=form==='ensidig';
   const hipped=form==='valm',half=form==='halvvalm';
-  const rise=flat?0:mono?roofOf.stigning:ridge?Math.max(.8,(ridge-eaves)*Math.min(1,d/main)):Math.min(d*(thatch?.5:.36),5);
+  const rise=flat?0:mono?roofOf.stigning??Math.min(d*.15,1):ridge?Math.max(.8,(ridge-eaves)*Math.min(1,d/main)):Math.min(d*(thatch?.5:.36),5);
   const over=thatch?.45:flat?0:.3,drop=over*rise/b;
   const hip=hipped?Math.min(a*.95,b):half?Math.min(w*.18,b*.75):0,cut=hipped?b+over:b*.55,under=top+rise*(1-Math.min(cut,b)/b);
   // The four walls, keyed by the way they face.
@@ -156,7 +196,8 @@
    const side=wall(at,u0,v0,u1,v1),out_=[[s,-c],[c,s],[-s,c],[-c,-s]][k],key=faces(...out_);
    side.k=k;side.key=key;side.f=part.sider?.[key]||{};walls[key]=side;
   });
-  const high=mono?walls[roofOf.hoej]:null;
+  // A single slope that does not say which wall is high rises to the first.
+  const high=mono?walls[roofOf.hoej]||Object.values(walls)[0]:null;
   // Height of the roof surface at a place in the wing.
   const surface=(u,v)=>{
    if(flat)return top;
@@ -206,15 +247,7 @@
     }
     counts.gavlkviste++;
    }
-   const stik=lintel(colour);soldier=/mursten/.test(material)&&!f.vaeg;
-   for(const row of f.vinduer||[])for(const t of row.x){parts.window(out,side,t,floor+row.z,{stik,...row},forward(t));counts.vinduer++;}
-   for(const q of f.doere||[]){
-    const z=q.z||0;parts.door(out,side,q.x,floor+z,{stik,...q},forward(q.x));counts.doere++;
-    if(z>.6)parts.steps(out,side,q.x,floor,q,forward(q.x));
-   }
-   for(const q of f.porte||[]){parts.gate(out,side,q.x,floor,q,forward(q.x));counts.porte++;}
-   for(const q of f.skilte||[])parts.sign(out,side,q.x,floor+q.z,q,forward(q.x));
-   soldier=false;
+   openings(out,side,f,colour,material,floor,gables.length?forward:()=>0,counts);
   }
 
   // ---- The roof ----
@@ -301,6 +334,7 @@
    if(!plain)for(const e of [-.22,.22])out.box(p[0]+e*size*c,p[1]+high+.1,p[2]-e*size*s,.2,.22,.2,angle,'#8b5a45');
    counts.skorstene++;
   }
+  for(const q of (house.altaner||[]).filter(q=>q.floej===index))parts.balcony(out,walls[q.side],floor,q,counts);
   for(const q of (house.kviste||[]).filter(q=>q.floej===index))parts.dormer(out,CELL,walls[q.side],q,{b,top,rise,surface,at,tone,skin,colour:wallColour,thatch},counts);
   for(const q of (house.tilbygninger||[]).filter(q=>q.floej===index))parts.annex(out,CELL,walls[q.side],q,{floor,base,cell:cell(material),tone,skin,plinth:house.sokkel},counts);
  }
@@ -320,6 +354,22 @@
    }
    rect(out,side,q.x-.35/L,q.x+.35/L,low+.08,low+q.h*.7,GLASS,front+.04);
    rect(out,side,q.x-.03/L,q.x+.03/L,low+.08,low+q.h*.7,FRAME,front+.05);
+  }else if(q.type==='toende'){
+   // A barrel vault in zinc: upright cheeks, then half a round over them.
+   const n=plain?6:10,spring=low+q.h*.45,zinc=q.farve||'#a3a9ad';
+   const rim=i=>[q.x-half*Math.cos(i*PI/n),spring+q.h*.55*Math.sin(i*PI/n)];
+   const meet=(t,h)=>p(t,h,-Math.max(0,Math.min(b,b*(h-top)/(rise||1))));
+   rect(out,side,q.x-half,q.x+half,low,spring,'#e9e7df',front);
+   for(let i=0;i<n;i++){
+    const [t0,h0]=rim(i),[t1,h1]=rim(i+1);
+    out.face([p(q.x,spring,front),p(t1,h1,front),p(t0,h0,front)],'#e9e7df',-1);
+    out.face([p(t0,h0,front+.2),p(t1,h1,front+.2),meet(t1,h1),meet(t0,h0)],i%2?shade(zinc,.93):zinc,CELL.seam);
+    out.face([p(t1,h1,front+.2),p(t0,h0,front+.2),p(t0,h0,front),p(t1,h1,front)],shade(zinc,.7),-1);
+   }
+   for(const [t,flip] of [[q.x-half,0],[q.x+half,1]]){
+    const r=[meet(t,spring),p(t,low,front),p(t,spring,front)];out.face(flip?[r[1],r[0],r[2]]:r,shade(zinc,.8),-1);
+   }
+   parts.window(out,side,q.x,low+.2,{b:q.b*.62,h:q.h*.62,fag:2},front+.01);
   }else{
    const t0=q.x-half,t1=q.x+half;
    rect(out,side,t0,t1,low,high,'#e9e7df',front);
@@ -337,6 +387,20 @@
   }
   counts.kviste++;counts.vinduer+=q.vinduer||0;
  };
+ // A balcony: a slab at `z` above the floor with a rail on its three free
+ // sides. With no depth to speak of it is the rail round a flat roof.
+ parts.balcony=(out,side,floor,{x,b,z,dybde=1.2,farve='#4b5055'},counts)=>{
+  const L=side.length,t0=x-b/2/L,t1=x+b/2/L,y=floor+z,deep=Math.max(.06,dybde);
+  slab(out,side,t0,t1,y-.16,y,deep,'#c6c4bd');
+  counts.altaner=(counts.altaner||0)+1;
+  if(plain){rect(out,side,t0,t1,y+.55,y+1,farve,deep);return;}
+  const rim=[side.p(t0,y+1,0),side.p(t0,y+1,deep),side.p(t1,y+1,deep),side.p(t1,y+1,0)];
+  for(let i=0;i<3;i++)out.spar(rim[i],rim[i+1],.07,farve);
+  const posts=Math.max(2,Math.round(b/.6));
+  for(let i=0;i<=posts;i++){const t=t0+(t1-t0)*i/posts;out.spar(side.p(t,y,deep),side.p(t,y+1,deep),.05,farve);}
+  for(const t of [t0,t1])out.spar(side.p(t,y,deep/2),side.p(t,y+1,deep/2),.05,farve);
+ };
+
  // A lower building against one wall: porch, bay, stair tower or lean-to.
  parts.annex=(out,CELL,side,q,{floor,base,cell,tone,skin,plinth},counts)=>{
   const L=side.length,t0=q.x-q.b/2/L,t1=q.x+q.b/2/L,D=q.dybde,top=floor+q.h,colour=q.farve;
@@ -402,11 +466,12 @@
  }
  function unpack(r){
   const out={vaeg:{farve:r.v[0],materiale:r.v[1]},sokkel:{h:r.so[0],farve:r.so[1]},etager:r.e,tag:{form:r.t[0],farve:r.t[1],materiale:r.t[2],...r.th},
-   floeje:r.f.map(wing=>{const {N,E,S,W,...rest}=wing,sider={};for(const [key,v] of Object.entries({N,E,S,W}))if(v)sider[key]=side(v);return {...rest,sider};})};
+   floeje:r.f.map(wing=>{const {N,NE,E,SE,S,SW,W,NW,...rest}=wing,sider={};for(const [key,v] of Object.entries({N,NE,E,SE,S,SW,W,NW}))if(v)sider[key]=side(v);return {...rest,sider};})};
   out.skorstene=(r.sk||[]).map(([floej,side,x,ind,b,h,farve])=>({floej,side,x,ind,b,h,farve}));
   out.kviste=(r.kv||[]).map(([floej,side,x,b,h,type,vinduer])=>({floej,side,x,b,h,type,vinduer}));
   out.ovenlys=(r.ov||[]).map(([floej,side,x,ind,b,h,more])=>({floej,side,x:[].concat(spread(x)),ind,b,h,...more}));
   if(r.gk)out.gavlkviste=r.gk;
+  if(r.al)out.altaner=r.al.map(([floej,side,x,b,z,dybde,farve])=>({floej,side,x,b,z,...dybde!==undefined&&{dybde},...farve&&{farve}}));
   if(r.tb)out.tilbygninger=r.tb.map(({w,d,...a})=>({...a,...w&&{vinduer:rows(w)},...d&&{doere:doors(d)}}));
   if(r.tf)out.tagfelter=r.tf;
   if(r.r)out.floeje_rammer=r.r;

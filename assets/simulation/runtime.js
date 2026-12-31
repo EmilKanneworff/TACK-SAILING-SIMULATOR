@@ -85,7 +85,9 @@
       const localField = { ...field, boatId: state.boatId, crewPose: control.crewPose, sharedSea: host };
       state.time = host.time - dt;
       SailingRecovery.update(state, localField, nowMs);
-      stepPrepared(state, control, localField, dt);
+      // The others' stern waves, where the host keeps their tracks (wakes.js).
+      const felt = field.wakes?.reader(state);
+      stepPrepared(state, control, felt ? { ...localField, hullWater: felt } : localField, dt);
       SailingRecovery.update(state, localField, nowMs);
       state.windClimate = host.windClimate;
     }
@@ -129,7 +131,7 @@
       if (states.length > 1) for (const state of states) SailingPropWash.pushOn(state, states, dt);
     }
 
-    return { createBoat, stepBoat, stepFleetBoat, runStreams, placeAtSafeSpawn, alignSpawn, resolveContacts,
+    return { wakes: () => new components.SailingWakes.Wakes(), createBoat, stepBoat, stepFleetBoat, runStreams, placeAtSafeSpawn, alignSpawn, resolveContacts,
       fixedDt: SailPhysics.CONFIG.fixedDt, profiles: SailingBoats, physics: SailPhysics,
       recovery: SailingRecovery, wind: SailingWind, cloth: SailingCloth };
   }
