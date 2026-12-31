@@ -159,3 +159,19 @@ test('she starts on open water facing the longest free run, and a quay at speed 
  assert.ok(t.crashed,'crashed');assert.match(t.crashed,/land|kæntret|kolbøtte/);
  assert.equal(t.airspeed,0);
 });
+
+test('in a fast turn on the step the outside float dips', () => {
+  const w = calm(), s = started(w, { theta: 0 });
+  let roll = 0, turned = 0, last = A.angles(s.q).theta;
+  // Right pedal on the step (Hard: nobody helps): she turns right, the left wing goes down.
+  run(s, w, 16, (h, _, t) => { const th = A.angles(s.q).theta; turned += Math.atan2(Math.sin(th - last), Math.cos(th - last)); last = th; if (t > 7) roll = Math.min(roll, A.angles(s.q).roll); return { throttle: h.speed > 13 ? .55 : 1, yaw: t > 6 && h.speed > 12 ? 1 : 0 }; }, { difficulty: 'hard' });
+  assert.ok(!s.crashed && turned < -1, `turned right ${(turned / D).toFixed(0)}°`);
+  assert.ok(roll < -.8 * D, `outside float down ${(roll / D).toFixed(1)}°`);
+});
+
+test('glassy water holds on to the floats: a longer run than a light chop', () => {
+  const runTo = env => { const w = calm(), s = started(w); s.notch = 1; const x0 = s.x; let d = null;
+    run(s, w, 40, h => { if (d == null && h.height > 1) d = s.x - x0; return { throttle: 1, pitch: h.airspeed > 21 && h.height < .5 ? -.6 : 0 }; }, env); return d; };
+  const glassy = runTo({ waveHeight: 0, wind: 0 }), chop = runTo({ waveHeight: .25, wind: 4 });
+  assert.ok(glassy > chop * 1.03, `glassy ${glassy?.toFixed(0)} m, chop ${chop?.toFixed(0)} m`);
+});

@@ -71,9 +71,11 @@ function build(scene){
  shell.box(.42,.82,0,.28,.42,.34,JACKET);shell.ball(.44,1.15,0,.11,.13,.11,SKIN,10);shell.ball(.42,1.21,0,.12,.07,.12,DARK,10);
  // The cockpit as the pilot sees it: panel and glare shield, the dials, the
  // stick, door sills and the window frames, the cabin sides below the glass.
- inside.box(1.08,.84,0,.1,.2,.86,DARK);inside.box(1.02,.96,0,.16,.035,.84,'#1d2326');
- for(let i=0;i<6;i++){const z=-.3+i*.12;inside.place(new T.CylinderGeometry(.045,.045,.012,14),'#0c0f10',1.025,.83+(i%2)*.0,z,0,0,Math.PI/2);inside.place(new T.TorusGeometry(.046,.006,5,14),'#c9ced0',1.02,.83,z,0,Math.PI/2,0);}
- inside.place(new T.SphereGeometry(.05,10,8),'#22282a',1.03,1.0,0);
+ // A small panel low ahead, as in a light high-wing two-seater: five dials, a compass on top.
+ inside.box(1.16,.74,0,.06,.18,.62,DARK);inside.box(1.12,.845,0,.12,.025,.64,'#1d2326');
+ for(let i=0;i<5;i++){const z=-.2+i*.1,y=.75+(i%2)*.01;inside.place(new T.CylinderGeometry(.032,.032,.01,14),'#0c0f10',1.128,y,z,0,0,Math.PI/2);inside.place(new T.TorusGeometry(.033,.004,5,14),'#c9ced0',1.126,y,z,0,Math.PI/2,0);
+  inside.box(1.122,y+.012,z,.004,.024,.003,'#f2f2ee');}
+ inside.place(new T.SphereGeometry(.03,10,8),'#22282a',1.1,.88,0);
  inside.rod([.7,.3,0],[.78,.66,0],.016,DARK,6);inside.ball(.78,.68,0,.03,.03,.03,DARK,8);
  for(const side of [1,-1]){
   inside.quad([1.2,.3,side*.44],[-.62,.3,side*.44],[-.62,.94,side*.45],[1.12,.9,side*.445],SEAT);
