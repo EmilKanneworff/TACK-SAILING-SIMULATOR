@@ -60,7 +60,8 @@ Læs forælderens PR (`gh pr view N --json files`) og gå listen igennem.
 **Skal altid med**
 6. `assets/simulation/boats.js`: `make(...)` (ca. :466), `require` øverst (:119) og listen efter :500.
 7. `assets/simulation/boat-cards.js:27` (`CARDS`): `draft` (påkrævet), udstyr, anker, fendere, `near`, `hull`, `rig`, `upright`, evt. `startSheet`, og
-   for gear-ryk `kick` (uden den får hun standardrykket). Aldrig `wake`.
+   for gear-ryk `kick` (uden den får hun standardrykket), og for motorbåde `shake`, `nod`, `camera` og `guests`
+   (se punkt 11-13). Aldrig `wake`.
    Brug kortet frem for egne linjer i lyd-, vand- og ror-filerne: 12 Metre og Hobie 16 klarede sig med 2 og 1 navneregler.
 8. `assets/simulation/boat-modules.js:7` (hvis der er en ny simulationsfil).
 9. `index.html`: script-tags (simulation før `boats.js` :966, model og helm ved :1632 og :1643) og knap i `#boatPicker` (:828).
@@ -68,9 +69,11 @@ Læs forælderens PR (`gh pr view N --json files`) og gå listen igennem.
 **Motorbåd desuden**
 10. `assets/outboard-audio.js:12` `VOICES`, `assets/propeller-audio.js:25` `KINDS`. En båd i `VOICES` høres også
     hos andre spillere. Skyderne for Kraft og Styring får alle motorbåde og sejlbåde med motor af sig selv.
-11. `assets/engine-shake.js:10` `LOOK` og `:27` `NOD`.
-12. `assets/craft-camera.js:9` `VIEWS`, `assets/helm-view.js:11` `HULLS` og `:29` `HELMS`.
-13. `assets/simulation/guests.js` (pladser til gæster).
+11. Rystelse: `shake` og `nod` på kortet (samme form som `LOOK` og `NOD` i `assets/engine-shake.js`). Rør ikke filen.
+12. Kamera: `camera` på kortet (samme form som `VIEWS` i `assets/craft-camera.js`). Rør ikke filen.
+    `assets/helm-view.js:11` `HULLS` og `:29` `HELMS` skal stadig rettes i filen.
+13. Gæstepladser: `guests` på kortet, `{max, seats:[[x,y,z,face,floor],...], dog:[x,y,z]}` (se `seat()` i
+    `assets/simulation/guests.js`). Rør ikke filen. Sportsfiskeren er eksemplet (ændring 2, 31. dec).
 
 **Sejlbåd desuden**
 14. `assets/helm-view.js` `HULLS`, `assets/live-rooms.js:247` (hvilke sejlfelter flere spillere må sende),

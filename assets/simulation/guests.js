@@ -51,10 +51,11 @@
   // Her crew fill and cross the cockpit, so these sit on the deck clear of it:
   // one on each side ahead of it, and one right aft.
   dinghy:{max:3,seats:[seat(-.12,.68,-.85,-1),seat(-.12,.68,.85,1),seat(-4.46,.68,0)],dog:seat(2.5,.68,0)},
-  // Beside the skipper's bench on the flybridge, the fighting chair and the lid aft.
-  sportsfisker:{max:3,seats:[seat(.20,3.74,-.35,0,3.19),seat(-5.85,1.27,0,2,.55),seat(-.55,3.72,1.45,-1,3.19)],dog:seat(-4.6,.57,.9)},
   longship:{max:10,seats:[-2.6,2.6,-4,4,-5.4,5.4,-6.8,6.8,-8.2,8.2].map(x=>seat(x,.27,0)),dog:seat(9.5,.27,0,2)}
  };
+ // A boat card may bring her own (boat-cards.js), each seat as seat()'s arguments.
+ for(const [id,g] of Object.entries(root.SailingBoatCards?.table('guests')||{}))
+  BOATS[id]={...g,seats:g.seats.map(a=>seat(...a)),...(g.dog?{dog:seat(...g.dog)}:{})};
  // Where one of them can be moved to by hand: the usual places, and `spots`.
  // They are fixed, so nobody ends up through a tube or through another.
  const spots=id=>{const b=BOATS[id];return b?b.all??=[...b.seats,b.dog,...b.spots??[]]:[];};
