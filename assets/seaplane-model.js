@@ -277,6 +277,11 @@ function spray(scene,s,world,env,model,boat){
   const x=bow?mix(f.bow-1.6,f.bow-.5,Math.random()):mix(f.step-.4,f.step+.5,Math.random()),p=A.pointWorld(s,[x,side*(f.y+f.width*.45),f.keel+.15]);
   const out=[-fw[1]*side,fw[0]*side],v=(bow?2.5+speed*.45:1.2+speed*.22)*(.6+Math.random()*.6),up=(bow?2.2+speed*.45:1+speed*.16)*(.5+Math.random()*.7);
   emit(p[0],p[1],s.vx*.55+out[0]*v,s.vy*.55+out[1]*v,up,.5+Math.random()*.7,Math.min(1,.4+s.spray*.6),!bow&&Math.random()<.5);}
+ // A wave that slams into a float throws a burst out of its sides, as big as the blow.
+ const blow=s.slamPeak||0;if(blow>.3&&!(sp.slamWas>.3)){const n=Math.round(Math.min(40,8+blow*14));
+  for(let i=0;i<n;i++){const side=i%2?1:-1,x=mix(f.step,f.bow-.6,Math.random()),p=A.pointWorld(s,[x,side*(f.y+f.width*.5),f.keel+.1]),out=[-fw[1]*side,fw[0]*side],v=(1.5+blow*1.2)*(.5+Math.random());
+   emit(p[0],p[1],s.vx*.6+out[0]*v,s.vy*.6+out[1]*v,(1.2+blow*.9)*(.5+Math.random()*.8),.4+Math.random()*.5,Math.min(1,.4+blow*.3),Math.random()<.6);}}
+ sp.slamWas=blow;
  // The veils, in the model's own frame: x forward, y up; the water's height
  // there from the sea under the bows.
  if(model.sheets){const bow=s.sprayFrom!=='trin',xr=bow?f.bow-.9:f.step+.35,wp=A.pointWorld(s,[xr,0,f.keel]),wy=world.water(wp[0],wp[1],s.time)-s.z;
@@ -313,7 +318,7 @@ function readings(h){
   // Light floatplanes keep out of waves much over half a metre: the floats slam.
   ...(h.rough>.5&&h.height<150?[['Bølger',String(h.rough.toFixed(1)).replace('.',',')+' m: for høje til at lande',h.rough>.9?'bad':'warn']]:[]),
   // On the step at lift-off speed: she will not fly off by herself, the pilot raises the nose.
-  ...(h.phase==='på trinet'&&h.airspeed>22?[['Fart','nok: ↓ for at lette','']]:[]),
+  ...(h.phase==='på trinet'&&h.airspeed>(h.liftoff||22)?[['Fart','nok: ↓ for at lette','']]:[]),
   ...(h.stall?[['STALL','sænk næsen','bad']]:[]),...(h.porpoise>.2?[['Marsvin','ret næsen','warn']]:[]),
   ...(h.landing?[['Landing',h.landing,h.landing==='hård'?'warn':h.landing==='havari'?'bad':'']]:[])];
 }
@@ -326,7 +331,26 @@ function sound(prev,s,scene,given){
  const m=global.TackAirCraft.terne._model,cam=scene?.camera,mode=given||global.TackAirMode?.mode;
  const d=m&&cam?cam.position.distanceTo(m.group.position):10,inside=!!(mode&&(mode.cockpit??mode.camera===1));
  voice.set({rpm:s.crashed?0:s.rpm,load:s.load,airspeed:s.airspeed,splash:s.spray,near:inside?1:Math.min(1,14/Math.max(6,d)),inside});
+ floatSound(voice,s,ctx,audio,inside?.5:Math.min(1,14/Math.max(6,d)));
  return voice;
+}
+// The floats in the water through the boats' own hull sound: the lapping at
+// rest, the rush under way, and a slap each time a wave hits a float, as hard
+// as the physics says. Two riveted aluminium drums: a hollow, ringing blow.
+const FLOATS={lap:.45,flow:[.4,4,.30],fast:[5,20,.34],rate:1.02,long:2.5,slap:'aluminium',splash:.95};
+const ALUMINIUM={tone:142,ring:.12,body:.75,knock:.95,spray:.85};
+function floatSound(voice,s,ctx,audio,near){
+ const H=global.TackHullAudio;if(!H)return;
+ if(!voice.floats){H.HULLS.terne??=FLOATS;H.SLAPS.aluminium??=ALUMINIUM;
+  const out=ctx.createGain();out.connect(audio.group?.vand||audio.master||ctx.destination);
+  const len=ctx.sampleRate*2,buf=ctx.createBuffer(1,len,ctx.sampleRate),d=buf.getChannelData(0);for(let i=0;i<len;i++)d[i]=Math.random()*2-1;
+  const noise=ctx.createBufferSource();noise.buffer=buf;noise.loop=true;noise.start();
+  voice.floats={hull:H.create(ctx,out,{noise}),out,noise};
+  const stop=voice.stop?.bind(voice);voice.stop=()=>{try{noise.stop();}catch{}out.disconnect();stop?.();};}
+ const f=voice.floats,ang=global.TackAir.angles(s.q),wet=!s.crashed&&(s.wetArea||0)>0;
+ f.out.gain.setTargetAtTime(near,ctx.currentTime,.1);
+ const st={boatId:'terne',vx:s.vx,vy:s.vy,time:s.time,heaveVelocity:s.vz,pitchRate:0,heel:ang.roll,heelRate:0,motor:{slam:(s.slamPeak||0)*1.5,wetArea:s.wetArea||0}};
+ f.hull.feel(st);f.hull.update(st,wet,s.rough||0);
 }
 
 // Her own keys answer on the game's message line, as the shared keys do.

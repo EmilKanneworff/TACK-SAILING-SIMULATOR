@@ -47,6 +47,8 @@ const CARD={
  engine:{power:110000,rpm:2700,idle:.07,prop:{at:[2.25,0,.35],radius:1.0,statik:3200,eta:.8}},
  floats:{count:2,y:1.0,length:5.36,width:.74,height:.58,bow:2.5,step:-.25,stepHeight:.10,
   keel:-1.45,top:-.87,afterbody:7*D,rocker:.40,points:11,displacement:1054,
+  // The bottom is a V, its sides rising this far from level to the chines.
+  deadrise:22*D,
   rudder:{x:-2.8,area:.035,downBelow:7}},
  tips:[[0,5.3,1.25],[0,-5.3,1.25]],
  // The planing attitudes the FAA handbook calls safe (degrees of keel trim).
@@ -61,11 +63,20 @@ function keel(c,x){
  if(x>=f.step){const t=smooth(f.bow-1.2,f.bow,x);return {z:f.keel+f.rocker*t,w:f.width*(1-.55*t)};}
  const back=f.step-x;return {z:f.keel+f.stepHeight+back*Math.tan(f.afterbody),w:f.width*(1-.6*smooth(0,f.length*.55,back))};
 }
+// A float's cross-section under water at a depth d over its keel: a V up to
+// the chines, then square sides. `area` (m²) and the half beam the water wets,
+// which in a V meeting the water is wider than the V by the water piled up
+// along its sides (Wagner: pi/2).
+function section(w,h,deadrise,d){
+ const b=w/2,t=Math.tan(deadrise),chine=b*t,dd=Math.min(d,h);
+ const area=dd<chine?dd*dd/t:b*chine+w*(dd-chine);
+ return {area,half:Math.min(b,Math.PI/2*dd/t),chine};
+}
 // Sample points on both floats, with the share of volume each holds, scaled
 // so that a float under water displaces what its maker says.
 function floatPoints(c){
  const f=c.floats,n=f.points,dx=f.length/n,out=[];let volume=0;
- for(let i=0;i<n;i++){const x=f.bow-dx*(i+.5),k=keel(c,x);volume+=k.w*(f.top-k.z)*dx;}
+ for(let i=0;i<n;i++){const x=f.bow-dx*(i+.5),k=keel(c,x);volume+=section(k.w,f.top-k.z,f.deadrise||0,f.top-k.z).area*dx;}
  const fill=f.displacement/RHO_WATER/volume;
  for(const side of [1,-1])for(let i=0;i<n;i++){const x=f.bow-dx*(i+.5),k=keel(c,x);
   out.push({r:[x,side*f.y,k.z],x,side,w:k.w,h:f.top-k.z,dx,fill,after:x<f.step,slope:clamp((keel(c,x+dx*.5).z-keel(c,x-dx*.5).z)/dx,-.5,.5)});}
@@ -108,7 +119,7 @@ function create(world,{x=0,y=0,z,theta=0,card=CARD,place=false}={}){
 
 function step(s,input,world,dt,env={}){
  if(s.crashed){settleWreck(s,world,dt);return s;}
- const sub=4,h=dt/sub;
+ const sub=4,h=dt/sub;s.slamPeak=0;
  for(let i=0;i<sub&&!s.crashed;i++)substep(s,input||{},world,h,env);
  if(s.crashed){s.airspeed=0;s.stall=false;}
  s.time+=dt;
@@ -231,7 +242,7 @@ function controls(s,input,ang,vAir,easy,dt,c){
 // The floats on the water (or on land), the water rudders and porpoising.
 function water(s,acc,world,dt,t,input,env){
  const c=s.card,f=c.floats,pl=c.planing,sea=world.sea||((x,y,tt)=>({height:world.water(x,y,tt),slopeX:0,slopeY:0,vx:0,vy:0,vz:0}));
- const dbg={friction:0,hump:0,bow:0,planing:0,wetPoints:0};s.drag=dbg;let wet=0,support=0,buoyancy=0,touching=false,ground=false,deep=0,bowDeep=0,wetArea=0;
+ const dbg={friction:0,hump:0,bow:0,planing:0,wetPoints:0,slam:0};s.drag=dbg;const fw=[null,null];let wet=0,support=0,buoyancy=0,touching=false,ground=false,deep=0,bowDeep=0,wetArea=0;
  s.contacts.length=0;
  const ang=A.angles(s.q);
  // Keel trim: the forebody's angle to the water, about the body's pitch.
@@ -249,24 +260,36 @@ function water(s,acc,world,dt,t,input,env){
   }
   const depth=sw.height-wp[2];if(depth<=0)continue;
   const d=Math.min(depth,p.h),v=A.pointVelocity(s,p.r),rel=[v[0]-sw.vx,v[1]-sw.vy,v[2]-sw.vz],vb=acc.toBody(rel);
-  touching=true;wet+=d*p.w*p.dx;wetArea+=(p.w+2*d)*p.dx;deep=Math.max(deep,depth);if(p.x>f.bow-1)bowDeep=Math.max(bowDeep,depth);
-  // Buoyancy, square to the water's surface.
-  const lift=RHO_WATER*G*p.w*p.fill*d*p.dx,n=V.norm([-sw.slopeX,-sw.slopeY,1]);
+  const sec=section(p.w,p.h,f.deadrise||0,d),bw=2*sec.half;
+  touching=true;wet+=sec.area*p.dx;wetArea+=(bw+2*Math.max(0,d-sec.chine))*p.dx;deep=Math.max(deep,depth);if(p.x>f.bow-1)bowDeep=Math.max(bowDeep,depth);
+  const k=p.side>0?0:1,o=fw[k]||(fw[k]={side:p.side,front:-Infinity,back:Infinity,beam:0,draft:0});o.front=Math.max(o.front,p.x+p.dx/2);o.back=Math.min(o.back,p.x-p.dx/2);o.beam=Math.max(o.beam,bw);o.draft=Math.max(o.draft,d);
+  // Buoyancy, square to the water's surface, from the V-bottomed section under it.
+  const lift=RHO_WATER*G*sec.area*p.fill*p.dx,n=V.norm([-sw.slopeX,-sw.slopeY,1]);
   acc.at(V.scale(n,lift),p.r);support+=lift;buoyancy+=lift;
+  // Slamming: a V that meets the water faster than it can get out of the way
+  // must set it moving, and the water's push grows with the square of that
+  // speed while the wetted width spreads (von Karman, Wagner). It is what
+  // makes the floats pound on a short chop. It ends at the chines.
+  const into=-V.dot(rel,n);
+  if(into>0&&d<sec.chine*1.2){const fs=RHO_WATER*Math.PI*sec.half*Math.PI/2/Math.tan(f.deadrise||.4)*into*into*p.dx;acc.at(V.scale(n,fs),p.r);support+=fs;dbg.slam+=fs;}
   // Heave and roll damping of the water around the float.
   acc.at([0,0,-rel[2]*720*p.w*p.dx*smooth(0,.06,d)],p.r);
   // Planing: water flowing under the bottom at an angle lifts it.
   const u=Math.max(0,vb[0]),tau=Math.atan2(-vb[2],Math.max(.3,u))+p.slope;
   if(u>.5&&tau>0){
-   const N=.5*RHO_WATER*u*u*p.w*p.dx*1.5*Math.sin(Math.min(tau,25*D))*smooth(0,.05,d);
+   const N=.5*RHO_WATER*u*u*bw*p.dx*1.5*Math.sin(Math.min(tau,25*D))*smooth(0,.05,d);
    acc.body([0,0,N],p.r);support+=N;dbg.planing+=N;
   }
   // Skin friction along the float, more on glassy water.
   const cf=.0032*(s.glassy?pl.glassy:1);
-  const fr=.5*RHO_WATER*vb[0]*Math.abs(vb[0])*cf*(p.w*smooth(0,.05,d)+2*d)*p.dx;acc.body([-fr,0,0],p.r);dbg.friction+=fr;dbg.wetPoints++;
+  const fr=.5*RHO_WATER*vb[0]*Math.abs(vb[0])*cf*(bw/Math.cos(f.deadrise||0)+2*Math.max(0,d-sec.chine))*p.dx;acc.body([-fr,0,0],p.r);dbg.friction+=fr;dbg.wetPoints++;
   // Side resistance: the floats are keels, which is why she weathervanes.
   acc.body([0,-.5*RHO_WATER*vb[1]*Math.abs(vb[1])*1.1*d*p.dx-vb[1]*30*d*p.dx,0],p.r);
  }
+ // How much of each float is in the water, for the wake (body frame, metres).
+ s.floatWet=fw.filter(Boolean).map(o=>({side:o.side,y:o.side*f.y,length:o.front-o.back,x:(o.front+o.back)/2,beam:o.beam,draft:o.draft}));
+ // The blow, in her own weight; the hardest of a frame's steps is kept for the sound.
+ s.slam=dbg.slam/(c.mass*G);s.slamPeak=Math.max(s.slamPeak||0,s.slam);s.wetArea=wetArea;
  s.wet=wet;s.support=support/(c.mass*G);s.buoyancy=buoyancy/(c.mass*G);s.onWater=touching&&!ground;
  // The hump: making waves costs most between plowing and the step.
  const vf=acc.toBody([s.vx,s.vy,s.vz])[0],x=Math.max(0,vf)/9.5;
@@ -381,8 +404,11 @@ function hud(s,world){
  return {speed:Math.hypot(s.vx,s.vy),airspeed:s.airspeed,height:Math.max(0,heightAbove(s,world,s.time)),climb:s.vz,heading:ang.theta,
   pitch:ang.pitch,roll:ang.roll,rpm:s.rpm,throttle:s.throttle,load:s.load,engine:s.engineOn,flaps:['op','25°','50°'][s.notch],
   stall:s.stall,phase:s.phase,waterRudder:s.waterRudder,porpoise:s.porpoise,landing:s.landing,crashed:s.crashed,
-  surface:g!=null&&g>w?'land':'vand',glassy:s.glassy,rough:s.rough};
+  surface:g!=null&&g>w?'land':'vand',glassy:s.glassy,rough:s.rough,liftoff:liftoff(s)};
 }
+// The speed she flies off at with the flaps she has out: a tenth over the
+// stall in level flight, as a pilot lifts off on the step.
+function liftoff(s){const c=s.card,wg=c.wing;return 1.1*Math.sqrt(2*c.mass*G/(RHO_AIR*wg.area*(wg.curve.clMax+wg.flap.lift*s.flaps)));}
 
 root.TackSeaplane={CARD,create,step,hud,tap,keel,floatPoints,openWater};
 });
