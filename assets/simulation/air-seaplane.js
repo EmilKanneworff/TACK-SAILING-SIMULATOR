@@ -31,7 +31,8 @@ const CARD={
  // rig (m³): the roll the rigging gives per unit of dynamic pressure, about the
  // torque at cruise; dihedral: the rolling moment per radian of sideslip. A
  // Cessna 172's is .09 (Roskam); .15 here, because what this model leaves out
- // (prop side force, a part-wetted fin) would leave her less spirally stable
+ // (the prop's side force; here the whole fin sits in the slipstream, not part
+ // of it) would leave her less spirally stable
  // than the real one, and with .15 she holds level hands off as it does.
  wing:{area:16.58,height:1.25,x:.05,cd0:.012,induced:.061,incidence:4*D,rig:.48,dihedral:.15,
   curve:{slope:4.9,stall:16.5*D,clMax:1.4},
