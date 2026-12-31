@@ -278,13 +278,35 @@
  // Everything a port has, worked out once. No drawing here: tests read it.
  function layout(port){
   const W=g.SailingWorld,out={stone:[],tuft:[],gull:[],part:[],foam:[]};let n=0;
+  if(port.shoreParts===false)return out;
+  // How far (x,y) is from the middle of the nearest dock of a kind, less its half width.
+  const clear=(x,y,stone,not)=>{
+   let best=Infinity;
+   for(const dock of port.docks||[]){
+    const [,s,path,width=s?1.45:.85]=dock;if(!!s!==stone||dock===not)continue;
+    for(let i=1;i<path.length;i++){
+     const [a,b]=path[i-1],dx=path[i][0]-a,dy=path[i][1]-b,t=Math.max(0,Math.min(1,((x-a)*dx+(y-b)*dy)/(dx*dx+dy*dy||1)));
+     best=Math.min(best,Math.hypot(x-a-dx*t,y-b-dy*t)-width/2);
+    }
+   }
+   return best;
+  };
+  // Within a mole or quay that is drawn as one closed deck.
+  const decked=(x,y)=>(port.docks||[]).some(([,,path,,closed])=>{
+   if(!closed)return false;
+   let inside=false;
+   for(let i=0,j=path.length-1;i<path.length;j=i++){const [a,b]=path[i],[u,v]=path[j];if((b>y)!==(v>y)&&x<(u-a)*(y-b)/(v-b)+a)inside=!inside;}
+   return inside;
+  });
   // Stones strewn over a slope along a line. `face(h)` is how far out from the
   // line the slope is at the height h; `land`: how far in over the ground.
-  const slope=(ax,ay,bx,by,nx,ny,face,top,land)=>{
+  // `mole`: a heap in the water, whose stones stay off the quays and jetties.
+  const slope=(ax,ay,bx,by,nx,ny,face,top,land,mole)=>{
    const len=Math.hypot(bx-ax,by-ay),steps=Math.ceil(len/.62);
    for(let i=0;i<steps;i++){
     for(let h=-.3;h<=top;h+=.34){
      const k=++n,t=(i+hash(k))/steps,d=face(h)+(hash(k,1)-.6)*.35,x=ax+(bx-ax)*t+nx*d,y=ay+(by-ay)*t+ny*d,r=.2+.3*hash(k,2)**2;
+     if(mole&&(W.shownHeight(x,y)>.5||decked(x,y)||h>.4&&clear(x,y,false)<r))continue;
      out.stone.push({x,y,h:h+(hash(k,3)-.5)*.18,r,k});
      if(h>top-.34&&hash(k,4)<.008)out.gull.push({x,y,h:h+r*.7,turn:hash(k,5)*6.28});
     }
@@ -294,6 +316,7 @@
     }
    }
    const a=face(0);
+   if(mole&&W.shownHeight(ax+nx*a,ay+ny*a)>-.1&&W.shownHeight(bx+nx*a,by+ny*a)>-.1)return;
    out.foam.push([[ax+nx*(a+.05),ay+ny*(a+.05)],[bx+nx*(a+.05),by+ny*(a+.05)],[bx+nx*(a+.7),by+ny*(a+.7)],[ax+nx*(a+.7),ay+ny*(a+.7)]]);
   };
   for(const q of g.SailingContact.banks(port)){
@@ -305,36 +328,51 @@
    }
   }
   const box=(x,y,h,w,hh,d,turn,color)=>out.part.push({x,y,h,w,hh,d,turn,color});
-  for(const [,stone,path,width=stone?1.45:.85,closed] of port.docks||[]){
+  for(const dock of port.docks||[]){
+   const [,stone,path,width=stone?1.45:.85,closed]=dock;
    if(closed)continue;
    for(let i=1;i<path.length;i++){
     const [a,b]=path[i-1],[u,v]=path[i],len=Math.hypot(u-a,v-b);if(len<1)continue;
     const c=(u-a)/len,s=(v-b)/len,turn=Math.atan2(v-b,u-a);
     if(stone){
      // The drawn heap: .7 m out at 1.35 m up, width/2+1.8 m at 2 m down.
-     for(const side of [-1,1])slope(a,b,u,v,-s*side,c*side,h=>.7+(width/2+1.1)*(1.35-h)/3.35,1.2,0);
+     for(const side of [-1,1])slope(a,b,u,v,-s*side,c*side,h=>.7+(width/2+1.1)*(1.35-h)/3.35,1,0,true);
      continue;
     }
    }
    if(stone||path.length<2)continue;
    const total=path.reduce((sum,p,i)=>i?sum+Math.hypot(p[0]-path[i-1][0],p[1]-path[i-1][1]):0,0);
    if(total<15)continue;
-   // The end that stands in deeper water is the outer one.
+   // Ladder and buoy at an end that stands free in the water: not one that
+   // runs ashore, onto a mole or into another jetty. The deeper one is chosen.
    const ends=[[path[0],path[1]],[path[path.length-1],path[path.length-2]]].sort((p,q)=>W.heightAt(...p[0])-W.heightAt(...q[0]));
-   const [[ex,ey],[fx,fy]]=ends[0],back=Math.hypot(ex-fx,ey-fy),ox=(ex-fx)/back,oy=(ey-fy)/back,turn=Math.atan2(oy,ox);
-   // p metres out from the end of the jetty, q metres to the side of its middle.
-   const end=(p,q,h,w,hh,d,color)=>box(ex+ox*p-oy*q,ey+oy*p+ox*q,h,w,hh,d,turn,color);
-   for(const q of [-.24,.24])end(.07,q,-.5,.06,2,.06,'#c3c8ca');
-   for(let h=-.3;h<1.1;h+=.3)end(.07,0,h,.05,.04,.5,'#c3c8ca');
-   end(-.35,width/2-.3,1.03,.09,1.15,.09,'#e4e6dc');
-   for(const [h,q,w,hh] of [[1.98,0,.44,.11],[1.55,0,.44,.11],[1.55,-.17,.11,.54],[1.55,.17,.11,.54]])end(-.29,width/2-.3+q,h,.08,hh,w,'#d8461f');
-   const [[rx,ry],[sx,sy]]=ends[1],near=Math.hypot(sx-rx,sy-ry),ix=(sx-rx)/near,iy=(sy-ry)/near;
-   for(const q of [-.34,.34])box(rx+ix*1.2-iy*q,ry+iy*1.2+ix*q,1.04,.07,1.5,.07,Math.atan2(iy,ix),'#6b7274');
-   box(rx+ix*1.2,ry+iy*1.2,2.2,.06,.5,.85,Math.atan2(iy,ix),'#1f4f86');box(rx+ix*1.165,ry+iy*1.165,2.34,.02,.16,.55,Math.atan2(iy,ix),'#f2f1ea');
+   const free=([[x,y],[u,v]])=>{const d=Math.hypot(x-u,y-v)||1,px=x+(x-u)/d*.5,py=y+(y-v)/d*.5;
+    return W.heightAt(px,py)<-.3&&clear(px,py,false,dock)>.3&&clear(px,py,true)>1;};
+   const outer=ends.find(free);
+   if(outer){
+    const [[ex,ey],[fx,fy]]=outer,back=Math.hypot(ex-fx,ey-fy),ox=(ex-fx)/back,oy=(ey-fy)/back,turn=Math.atan2(oy,ox);
+    // p metres out from the end of the jetty, q metres to the side of its middle.
+    const end=(p,q,h,w,hh,d,color)=>box(ex+ox*p-oy*q,ey+oy*p+ox*q,h,w,hh,d,turn,color);
+    for(const q of [-.24,.24])end(.07,q,-.5,.06,2,.06,'#c3c8ca');
+    for(let h=-.3;h<1.1;h+=.3)end(.07,0,h,.05,.04,.5,'#c3c8ca');
+    end(-.35,width/2-.3,1.03,.09,1.15,.09,'#e4e6dc');
+    for(const [h,q,w,hh] of [[1.98,0,.44,.11],[1.55,0,.44,.11],[1.55,-.17,.11,.54],[1.55,.17,.11,.54]])end(-.29,width/2-.3+q,h,.08,hh,w,'#d8461f');
+   }
+   // The board stands where the other end leaves the shore, if it does.
+   const root=ends.find(e=>e!==outer&&!free(e));
+   if(root){
+    const [[rx,ry],[sx,sy]]=root,near=Math.hypot(sx-rx,sy-ry),ix=(sx-rx)/near,iy=(sy-ry)/near,x=rx+ix*1.2,y=ry+iy*1.2,turn=Math.atan2(iy,ix);
+    if(W.shownHeight(x,y)<1&&clear(x,y,true)>0){
+     for(const q of [-.34,.34])box(x-iy*q,y+ix*q,1.04,.07,1.5,.07,turn,'#6b7274');
+     box(x,y,2.2,.06,.5,.85,turn,'#1f4f86');box(x-ix*.035,y-iy*.035,2.34,.02,.16,.55,turn,'#f2f1ea');
+    }
+   }
    for(let i=1;i<path.length;i++){
     const [a,b]=path[i-1],[u,v]=path[i],len=Math.hypot(u-a,v-b),c=(u-a)/len,s=(v-b)/len;
     for(let m=2.5;m<len-1;m+=5)for(const side of [-1,1]){
      const q=side*(width/2-.16),x=a+c*m-s*q,y=b+s*m+c*q;
+     // None where the planks run ashore, over a mole or across another jetty.
+     if(W.shownHeight(x,y)>.9||clear(x,y,true)<0||clear(x,y,false,dock)<0)continue;
      box(x,y,1.04,.12,.08,.09,Math.atan2(v-b,u-a),'#2c3032');box(x,y,1.11,.34,.05,.07,Math.atan2(v-b,u-a),'#2c3032');
     }
    }

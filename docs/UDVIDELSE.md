@@ -111,6 +111,9 @@ En havn i fuld størrelse (`scale` 1) får dem selv ud fra sine data, på alle g
 - Stenskråninger langs kysten skrives som linjer i spilmeter: `BANKS` i `assets/simulation/contact.js`, eller `banks` på
   havnen i kortets data: `[{grass:true,line:[[x,y],...]}]`. `grass` giver strandgræs bagved. Båden mærker dem.
 
+Delene holder sig selv fra land, fra moler tegnet som et lukket dæk og fra hinanden: ingen sten på kajer, ingen stige
+uden frit vand. Ser en havn alligevel forkert ud, så sæt `shoreParts:false` på havnen i kortets data.
+
 Koden: `TackShoreParts` nederst i `assets/harbour-close.js`. Læg nye småting i `layout` og tegn dem som en af de
 fem samlede meshes. Test: `tests/shore-parts.test.js`.
 

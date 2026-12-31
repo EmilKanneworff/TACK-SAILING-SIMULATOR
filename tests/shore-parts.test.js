@@ -45,3 +45,17 @@ test('nothing is made or drawn on Low, and only a few meshes otherwise',()=>{
   plan.show(group,b.ax,b.ay,false);
   assert.equal(made.visible,false);
 });
+
+test('a keelboat stops before a flat boat, and neither gets through',()=>{
+  const bank=contact.banks(port),nearest={};
+  for(const boat of ['yacht','rib'])for(const i of [1,9])for(const speed of [3,6]){
+    const q=bank[i],x=(q.ax+q.bx)/2,y=(q.ay+q.by)/2,bow=sim.profiles.CONFIGS[boat].hullSections.at(-1)[0];
+    const env={speed:0,direction:0,boatId:boat,courseType:'gates',gustStrength:0,waveHeight:0,current:0},s=sim.createBoat(boat,{},env);
+    Object.assign(s,{x:x+q.nx*16,y:y+q.ny*16,theta:Math.atan2(-q.ny,-q.nx),vx:-q.nx*speed,vy:-q.ny*speed});
+    let min=Infinity;
+    for(let step=0;step<600;step++){sim.stepBoat(s,{},env,1/60);min=Math.min(min,(s.x-x)*q.nx+(s.y-y)*q.ny+bow*(Math.cos(s.theta)*q.nx+Math.sin(s.theta)*q.ny));}
+    assert.ok(min>0&&min<1.3,`${boat} at ${speed} m/s stops at the stones, ${min.toFixed(2)} m out`);
+    nearest[boat]=Math.min(nearest[boat]??Infinity,min);
+  }
+  assert.ok(nearest.yacht>nearest.rib);
+});
