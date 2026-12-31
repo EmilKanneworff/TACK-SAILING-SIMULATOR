@@ -242,7 +242,7 @@ function spray(scene,s,world,env,model,boat){
  // direction, and a low ring of spray around it.
  if(s.crashed&&!sp.burst&&s.phase==='havari'){sp.burst=true;
   if(!world.ground?.(s.x,s.y))sp.burstLeft=.5,sp.burstHard=Math.min(1,(s.wreck?.speed||10)/30),sp.burstAt=[s.x,s.y,s.vx||0,s.vy||0],sp.burstCarry=[...sp.burstAt.slice(2)];}
- if(sp.burstLeft>0){const hard=sp.burstHard,[bx,by]=sp.burstAt,[cx,cy]=sp.burstCarry,base=world.water(bx,by,s.time),m=Math.ceil(sp.n*.3*dt/.5);
+ if(sp.burstLeft>0){const hard=sp.burstHard,[bx,by]=sp.burstAt,[cx,cy]=sp.burstCarry,base=world.water(bx,by,s.time),m=scene.shedDrops&&boat?0:Math.ceil(sp.n*.3*dt/.5);
   sp.burstLeft-=dt;
   for(let i=0;i<m;i++){const k=sp.next,a=Math.random()*Math.PI*2,col=Math.random()<.65,r=col?Math.random()*1.4:1+Math.random()*2.5;
    const out=col?.5+Math.random()*2.5:2+Math.random()*5*hard,up=col?4+Math.random()*8*hard:1+Math.random()*3,carry=col?.3:.15;
@@ -259,13 +259,19 @@ function spray(scene,s,world,env,model,boat){
  const th=A.angles(s.q).theta,fw=[Math.cos(th),Math.sin(th)];
  const drop=(x,y,vx,vy,up,life)=>{const k=sp.next;sp.pos[k*3]=x;sp.pos[k*3+1]=world.water(x,y,s.time)+.05;sp.pos[k*3+2]=-y;
   sp.vel[k*3]=vx;sp.vel[k*3+1]=up;sp.vel[k*3+2]=-vy;sp.life[k]=life;sp.next=(k+1)%sp.n;};
+ // In the game the spray is the game's own, as on every boat: one jet per
+ // drop, which the game turns into drops and swelling puffs. Our own round
+ // drops are only the stand-in where there is no game (the tests).
+ const own=!(scene.shedDrops&&boat),wind=boat?.wind||{vx:0,vy:0},via=own?null:{...boat,theta:th,vx:s.vx,vy:s.vy};
+ const emit=(x,y,vx,vy,up,life,strength,fine)=>own?drop(x,y,vx,vy,up,life):
+  scene.shedDrops(via,{x,y,h:world.water(x,y,s.time)+.05,vx,vy,vh:up,ax:wind.vx*.12,ay:wind.vy*.12,strength,heft:.95,drops:!!fine,life:life*1.6},1.5,.4,.02);
  // Sheets thrown out and up where the floats push the water aside: the bows
  // while she plows, the step once she planes.
  sp.acc+=s.spray*260*dt;
  while(sp.acc>=1){sp.acc--;const side=Math.random()<.5?1:-1,bow=s.sprayFrom!=='trin';
   const x=bow?mix(f.bow-1.6,f.bow-.5,Math.random()):mix(f.step-.4,f.step+.5,Math.random()),p=A.pointWorld(s,[x,side*(f.y+f.width*.45),f.keel+.15]);
   const out=[-fw[1]*side,fw[0]*side],v=(bow?2.5+speed*.45:1.2+speed*.22)*(.6+Math.random()*.6),up=(bow?2.2+speed*.45:1+speed*.16)*(.5+Math.random()*.7);
-  drop(p[0],p[1],s.vx*.55+out[0]*v,s.vy*.55+out[1]*v,up,.5+Math.random()*.7);}
+  emit(p[0],p[1],s.vx*.55+out[0]*v,s.vy*.55+out[1]*v,up,.5+Math.random()*.7,Math.min(1,.4+s.spray*.6),!bow&&Math.random()<.5);}
  // The veils, in the model's own frame: x forward, y up; the water's height
  // there from the sea under the bows.
  if(model.sheets){const bow=s.sprayFrom!=='trin',xr=bow?f.bow-.9:f.step+.35,wp=A.pointWorld(s,[xr,0,f.keel]),wy=world.water(wp[0],wp[1],s.time)-s.z;
@@ -275,7 +281,7 @@ function spray(scene,s,world,env,model,boat){
  sp.pacc=(sp.pacc||0)+(s.propSpray||0)*120*dt;
  while(sp.pacc>=1){sp.pacc--;const pr=c.engine.prop,a=Math.random()*Math.PI*2,r=Math.sqrt(Math.random())*pr.radius*.9;
   const p=A.pointWorld(s,[pr.at[0]-.3-Math.random()*1.5,Math.cos(a)*r,0]),w=8+Math.random()*7;
-  drop(p[0],p[1],s.vx-fw[0]*w+(Math.random()-.5)*2,s.vy-fw[1]*w+(Math.random()-.5)*2,.6+Math.random()*1.6,.35+Math.random()*.45);}
+  emit(p[0],p[1],s.vx-fw[0]*w+(Math.random()-.5)*2,s.vy-fw[1]*w+(Math.random()-.5)*2,.6+Math.random()*1.6,.35+Math.random()*.45,.5,false);}
  for(let i=0;i<sp.n;i++){if(sp.life[i]<=0){sp.pos[i*3+1]=-999;continue;}sp.life[i]-=dt;sp.vel[i*3+1]-=9.81*dt;
   for(let k=0;k<3;k++)sp.pos[i*3+k]+=sp.vel[i*3+k]*dt;}
  sp.points.geometry.attributes.position.needsUpdate=true;
