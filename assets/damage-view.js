@@ -238,7 +238,6 @@ function person(T){
  if(!Kit){const m=new T.Mesh(own(new T.CylinderGeometry(.2,.17,1.7,8)),new T.MeshLambertMaterial({color:VEST}));m.position.y=.85;g.add(m);}
  else{
   const k=new Kit(T);
-  for(const z of [-.1,.1]){k.rod([0,.06,z],[.01,.5,z*1.05],.065,legs,7,.06);k.ball(.01,.5,z*1.05,.062,.062,.062,legs,7);k.rod([.01,.5,z*1.05],[0,.9,z*.9],.08,legs,7,.07);k.ball(.06,.03,z,.13,.05,.055,DARK,7);}
   k.ball(0,.95,0,.13,.12,.17,legs,9);k.ball(0,1.13,0,.12,.17,.155,top,9);
   // The vest over the chest and back, its collar behind the neck.
   k.ball(.035,1.3,0,.15,.2,.2,VEST,10);k.ball(-.035,1.32,0,.13,.19,.19,VEST,10);k.ball(-.06,1.47,0,.06,.07,.12,VEST,8);
@@ -254,8 +253,18 @@ function person(T){
   if(Kit){const k=new Kit(T);k.rod([0,0,0],[0,-.29,s*.03],.05,top,7,.043);k.ball(0,-.29,s*.03,.043,.043,.043,top,6);k.rod([0,-.29,s*.03],[.04,-.55,s*.03],.041,top,7,.031);k.ball(.04,-.58,s*.03,.038,.035,.03,SKIN,6);arm.add(made(k));}
   arm.rotation.x=-s*.5;g.add(arm);g.userData['arm'+s]=arm;
  }
+ // The legs too: a thigh hung from the hip and a shin from the knee, so that
+ // they can push off, tuck and kick.
+ if(Kit)for(const s of [-1,1]){
+  const z=s*.1,hip=new T.Group(),knee=new T.Group();hip.position.set(0,.9,z*.9);
+  let k=new Kit(T);k.rod([0,0,0],[.01,-.4,z*.15],.08,legs,7,.065);k.ball(.01,-.4,z*.15,.062,.062,.062,legs,7);hip.add(made(k));
+  knee.position.set(.01,-.4,z*.15);k=new Kit(T);k.rod([0,0,0],[-.01,-.44,-z*.05],.062,legs,7,.06);k.ball(.05,-.47,-z*.05,.13,.05,.055,DARK,7);knee.add(made(k));
+  hip.add(knee);g.add(hip);g.userData['leg'+s]={hip,knee};
+ }
  return g;
 }
+// Legs: how far the thigh swings forward at the hip and the shin back at the knee.
+function legs(m,hip,knee,s=1){const l=m.userData['leg'+s];if(!l)return;l.hip.rotation.z=hip;l.knee.rotation.z=-knee;}
 // They go the way she was going, about 0.8 of her speed in metres (2-12 m),
 // as people are thrown from a boat that stops dead; off to the side if that
 // would put them on what she hit.
@@ -274,6 +283,13 @@ function movePeople(dt,world,time){
   if(k>=1){right.rotation.set(-1.4-Math.sin(time*5+p.phase)*.4*(wet?1:0),0,0);left.rotation.set(1.4+Math.sin(time*5+p.phase+2)*.4*(wet?1:0),0,0);}
   // In the air the arms swing forward over the head, as one dives clear.
   else{const lift=Math.sin(Math.PI/2*Math.min(1,k*1.4))*2.6;right.rotation.set(-.2,0,lift);left.rotation.set(.2,0,lift);}
+  // They crouch and push off, fold a little in the air and reach straight
+  // for the water; in it they tread water, and ashore they stand.
+  for(const s of [-1,1]){
+   if(k<1){const crouch=1-Math.min(1,k/.25),fold=Math.sin(Math.PI*k)*(1-k)*.9;legs(p.m,.7*crouch+.5*fold+(s>0?.08:0),1.3*crouch+.9*fold,s);}
+   else if(wet){const w=time*3.2+p.phase+(s>0?Math.PI:0);legs(p.m,.45+.3*Math.sin(w),.7+.35*Math.sin(w+1.1),s);}
+   else legs(p.m,0,0,s);
+  }
   if(k>=1&&wet&&!p.splashed){p.splashed=true;splash([x,y,sea],10,2.5);noise(.45,900,'bandpass',.5);}
  }
 }

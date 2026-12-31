@@ -106,6 +106,21 @@ test('every craft takes all three stages, stays finite and is put back', async (
   expect(errors).toEqual([]);
 });
 
+test('those who jump clear push off from bent knees, and their legs move in the water', async ({ page }) => {
+  test.setTimeout(120000);
+  const errors = await aboard(page, 'rib');
+  expect(await page.evaluate(() => TackDamageView.force(3))).toBe(true);
+  const knee = () => page.evaluate(() => { const l = TackDamageView.run?.people?.[0]?.m.userData.leg1; return l ? [l.hip.rotation.z, l.knee.rotation.z] : null; });
+  await page.waitForFunction(() => TackDamageView.run?.people?.[0]?.t > .02);
+  const off = await knee();
+  expect(off, 'the legs have a hip and a knee').not.toBeNull();
+  expect(-off[1], 'the knee is bent at the push-off').toBeGreaterThan(.6);
+  await page.waitForFunction(() => TackDamageView.run?.people?.[0]?.t > 2);
+  const a = await knee();await page.waitForTimeout(400);const b = await knee();
+  expect(Math.abs(a[0] - b[0]) + Math.abs(a[1] - b[1]), 'treading water').toBeGreaterThan(.05);
+  expect(errors).toEqual([]);
+});
+
 test('R is the anchor on a whole boat and starts again only on a damaged one', async ({ page }) => {
   test.setTimeout(120000);
   const errors = await aboard(page, 'speedboat');
