@@ -99,11 +99,12 @@
           }
           // On a wall the crest runs up to about twice its height and the top
           // is thrown off: sqrt(2 g 2a) upwards, some 2 m/s for a 10 cm wake.
-          // The drops fall back seaward, off the face of the quay.
+          // The drops fall back seaward, off the face of the quay. Most of it
+          // goes up as torn sheets, not single drops, whatever boat is sailed.
           if(b.wall&&scene.shedDrops&&state){
             const up=Math.sqrt(4*9.81*b.height),h=P.waveHeightAt(b.x,b.y,time,env)+(root.SailingWater?.current?.heightAt(b.x,b.y)||0);
             scene.shedDrops({...state,theta:Math.atan2(-b.dirX,b.dirY),vx:0,vy:0},{x:b.x-b.dirX*.2,y:b.y-b.dirY*.2,h,vx:-b.dirX*.6*up,vy:-b.dirY*.6*up,vh:up,
-              ax:0,ay:0,strength:clamp(b.strength,.3,1),drops:false,heft:.7,fall:2.5,life:1.2},6+14*b.strength,1.4,.1);
+              ax:0,ay:0,strength:clamp(b.strength,.3,1),drops:false,puffs:.7,heft:1.1,fall:2.5,life:1.2},10+24*b.strength,1.6,.1);
           }
         }
       }
