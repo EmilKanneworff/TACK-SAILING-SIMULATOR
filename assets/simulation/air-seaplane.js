@@ -279,7 +279,11 @@ function water(s,acc,world,dt,t,input,env){
  else if(vf<3.5)s.phase='tomgang';
  else if(s.support>.75&&vf<11)s.phase='pløjer';
  else s.phase='på trinet';
- s.spray=touching?clamp((vf-2)/16,0,1)*Math.min(1,wetArea/3):0;
+ // Spray: heaviest over the hump, while she plows, from the bows; less once on
+ // the step, from the step. At full power and low speed the propeller blows it aft.
+ const sp=smooth(2.5,6,vf)*(1-.6*smooth(11,17,vf))+.3*smooth(12,20,vf);
+ s.spray=touching?clamp(sp,0,1)*Math.min(1,wetArea/3):0;s.sprayFrom=onStep?'trin':'stævn';
+ s.propSpray=touching&&!ground?smooth(1100,2500,s.rpm)*(1-smooth(5,15,vf)):0;
  // A touchdown: remember how she met the water.
  if(touching&&!s.touch&&s.flown){
   const sink=-s.vz;s.touch={sink,speed:vf,pitch:s.trim,time:t};
