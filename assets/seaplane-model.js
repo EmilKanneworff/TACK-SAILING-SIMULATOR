@@ -227,13 +227,13 @@ function spray(scene,s,world,env,model){
  sp.acc+=s.spray*260*dt;
  while(sp.acc>=1){sp.acc--;const side=Math.random()<.5?1:-1,bow=s.sprayFrom!=='trin';
   const x=bow?mix(f.bow-1.6,f.bow-.5,Math.random()):mix(f.step-.4,f.step+.5,Math.random()),p=A.pointWorld(s,[x,side*(f.y+f.width*.45),f.keel+.15]);
-  const out=[-fw[1]*side,fw[0]*side],v=(bow?2+speed*.35:1+speed*.18)*(.6+Math.random()*.6),up=(bow?1.5+speed*.25:.8+speed*.12)*(.5+Math.random()*.7);
+  const out=[-fw[1]*side,fw[0]*side],v=(bow?2.5+speed*.45:1.2+speed*.22)*(.6+Math.random()*.6),up=(bow?2.2+speed*.45:1+speed*.16)*(.5+Math.random()*.7);
   drop(p[0],p[1],s.vx*.55+out[0]*v,s.vy*.55+out[1]*v,up,.5+Math.random()*.7);}
  // The veils, in the model's own frame: x forward, y up; the water's height
  // there from the sea under the bows.
  if(model.sheets){const bow=s.sprayFrom!=='trin',xr=bow?f.bow-.9:f.step+.35,wp=A.pointWorld(s,[xr,0,f.keel]),wy=world.water(wp[0],wp[1],s.time)-s.z;
   const k=s.spray||0,st=Math.min(1,k*1.3);
-  for(const sh of model.sheets)laySheet(sh,f,{x0:xr,length:bow?1.6+speed*.12:2.2+speed*.1,width:bow?.5+speed*.08:.3+speed*.05,height:bow?.25+speed*.09:.12+speed*.045,waterY:wy,strength:st*(bow?1:.7),t:s.time});}
+  for(const sh of model.sheets)laySheet(sh,f,{x0:xr,length:bow?2+speed*.2:2.4+speed*.12,width:bow?.7+speed*.16:.4+speed*.07,height:bow?.4+speed*.17:.2+speed*.06,waterY:wy,strength:st*(bow?1:.7),t:s.time});}
  // The propeller's blast tears spray off the water and blows it aft.
  sp.pacc=(sp.pacc||0)+(s.propSpray||0)*120*dt;
  while(sp.pacc>=1){sp.pacc--;const pr=c.engine.prop,a=Math.random()*Math.PI*2,r=Math.sqrt(Math.random())*pr.radius*.9;
