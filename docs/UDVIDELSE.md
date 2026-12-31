@@ -41,6 +41,8 @@ Til både med forrude findes `wiper(kit,akse,bladEnde1,bladEnde2,farve)`: en vin
 Drejer en motorbåd for stift, så skru på kortet/konfigurationen i den rækkefølge: `rudderArea` (mest virkning,
 men kræng følger med), `hand` (udslag ved fart), finner (`daggerArea`) og `yawHold`, og `heldHelm` (hvor hurtigt
 en holdt tast lægger roret over). Mål med en halv omgang som i `tests/motor-turning.test.js`.
+Enkelt fast skrue: `propulsion.walkAstern` (prop walk i bak; over nul til bagbord, under til styrbord, som i `gear.js`).
+Båd med tanke: `ballast.hold` gør hende træg i svinget, når de er fulde (`powerboat.js`).
 
 ## Sådan tilføjer du en båd
 
