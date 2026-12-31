@@ -1,62 +1,3 @@
-/* Small parts that more than one motor boat is fitted with. They live here,
-   in the first of those model files to load, and belong in craft-kit.js. */
-(function(global){
-  'use strict';
-  const {loft,pipe,clamp}=global.TackCraftKit;
-  // Strips between rows of points of the same length, on both sides. The shading
-  // runs smoothly from strip to strip, except across the columns named in folds.
-  function skin(kit,rows,color,{flip=false,colors=null,folds=[]}={}){
-    const T=kit.T,m=rows.length,ends=[0,...folds,rows[0].length-1];
-    for(const side of [-1,1])for(let k=0;k<ends.length-1;k++){
-      const from=ends[k],n=ends[k+1]-from+1,all=[],faces=[];
-      rows.forEach(r=>{for(const q of r.slice(from,from+n))all.push(q[0],q[1],q[2]*side);});
-      for(let i=0;i<m-1;i++)for(let j=0;j<n-1;j++){const a=i*n+j,b=a+n;if((side>0)!==flip)faces.push(a,b,a+1,a+1,b,b+1);else faces.push(a,a+1,b,a+1,b+1,b);}
-      const whole=new T.BufferGeometry();whole.setAttribute('position',new T.Float32BufferAttribute(all,3));whole.setIndex(faces);whole.computeVertexNormals();
-      const normals=whole.attributes.normal;
-      for(let j=0;j<n-1;j++){
-        const position=[],normal=[],index=[];
-        for(let i=0;i<m;i++)for(const c of [j,j+1]){const v=i*n+c;position.push(all[v*3],all[v*3+1],all[v*3+2]);normal.push(normals.getX(v),normals.getY(v),normals.getZ(v));}
-        for(let i=0;i<m-1;i++){const a=i*2;if((side>0)!==flip)index.push(a,a+2,a+1,a+1,a+2,a+3);else index.push(a,a+1,a+2,a+1,a+3,a+2);}
-        const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(position,3));g.setAttribute('normal',new T.Float32BufferAttribute(normal,3));g.setIndex(index);kit.add(g,colors?colors(from+j):color);
-      }
-      whole.dispose();
-    }
-  }
-  // A rounder run through the points of a line: `each` pieces between two of them.
-  function curve(points,each=2){
-    const at=i=>points[clamp(i,0,points.length-1)],out=[];
-    for(let i=0;i<points.length-1;i++)for(let j=0;j<each;j++){const t=j/each,a=at(i-1),b=at(i),c=at(i+1),d=at(i+2);
-      out.push(b.map((v,k)=>.5*(2*v+(c[k]-a[k])*t+(2*a[k]-5*v+4*c[k]-d[k])*t*t+(3*v-a[k]-3*c[k]+d[k])*t*t*t)));}
-    out.push(points.at(-1));return out;
-  }
-  // A horn cleat standing on (x,y,z): two feet and the bar across them, fore and aft.
-  function cleat(kit,x,y,z,color,{size=1}={}){
-    const k=size;
-    for(const e of [-.04,.04])kit.rod([x+e*k,y,z],[x+e*k,y+.038*k,z],.012*k,color,6);
-    pipe(kit,[[x-.10*k,y+.052*k,z],[x-.04*k,y+.042*k,z],[x+.04*k,y+.042*k,z],[x+.10*k,y+.052*k,z]],.012*k,color,{round:.03*k,sides:6});
-  }
-  // Rings laid one on the next, for gauges, speakers and cup holders. Each of
-  // `rings` is [radius, colour, how far it stands out]; axis (x, y or z) is the
-  // way they face, towards `way`, and lean tips a disc that faces along x.
-  function discs(kit,x,y,z,rings,{axis='x',way=-1,lean=0,sides=14,thick=.012}={}){
-    for(const [r,color,out=0] of rings)kit.place(new kit.T.CylinderGeometry(r,r,thick,sides),color,
-      x+(axis==='x'?way*out:0),y+(axis==='y'?way*out:0),z+(axis==='z'?way*out:0),axis==='z'?Math.PI/2:0,0,axis==='x'?Math.PI/2+lean:0);
-  }
-  // A moulded seat with its cushion at x and its floor at y: a back that leans
-  // aft with a narrow waist and a headrest, side bolsters and a line of piping.
-  function seat(kit,x,y,z,{color,bolster=color,piping,width=1,height=1,sides=16}={}){
-    const w=width,h=v=>y+v*height,back=v=>x-.23-(v-.22)*.17;
-    loft(kit,[[.09,.22,.22],[.13,.27,.26],[.21,.265,.255],[.245,.20,.20]].map(([v,a,b])=>({x,y:h(v),z,a,b:b*w,p:4})),color,{sides});
-    loft(kit,[[.20,.06,.25],[.36,.085,.27],[.55,.07,.235],[.64,.05,.14],[.70,.065,.16],[.80,.06,.15],[.84,.03,.09]].map(([v,a,b])=>({x:back(v),y:h(v),z,a,b:b*w,p:3.6})),color,{sides});
-    for(const s of [-1,1]){
-      pipe(kit,[[x+.22,h(.24),z+s*.235*w],[x-.18,h(.28),z+s*.265*w],[back(.66)+.04,h(.66),z+s*.175*w]],.047,bolster,{round:.14,sides:7});
-      if(piping)pipe(kit,[[x+.23,h(.252),z+s*.11*w],[back(.27)+.09,h(.255),z+s*.12*w],[back(.55)+.074,h(.55),z+s*.10*w]],.007,piping,{round:.07,sides:4,caps:false});
-    }
-    // Where the panels of a two-tone seat go: across the back at a height.
-    return {front:v=>back(v),at:h};
-  }
-  global.TackBoatParts={skin,curve,cleat,discs,seat};
-})(globalThis);
 /* Minijet 22, drawn over the lines the simulation sails on: a small welded
    aluminium jet boat with flat panels and hard chines, a raked pointed stem,
    a flat foredeck with rails, an angular framed windscreen, two seats side by
@@ -66,7 +7,7 @@
    bucket, wheel and driver follow the simulation. */
 (function(global){
   'use strict';
-  const {soft,loft,pipe,Ride,upright,body,clamp,mix,smooth}=global.TackCraftKit,{cleat,discs}=global.TackBoatParts;
+  const {soft,loft,pipe,Ride,upright,body,clamp,mix,smooth}=global.TackCraftKit,{hornCleat:cleat,discs}=global.TackCraftKit;
   const STEEL='#c4ccce',DARK='#0d0f10';
   const lines=()=>global.PowerboatLines.LINES.minijet,range=(a,b,n)=>Array.from({length:n+1},(_,i)=>mix(a,b,i/n));
   // A monotone line through a few points, as the simulation draws its own.
@@ -328,4 +269,5 @@
     return {vane:false,vaneAt:[-1,.5,0],vaneSize:.01};
   }
   global.TackMinijet={build,update,fittings,WHEEL,LOOK:'scout',LOOKS:['scout']};
+  Object.assign(global.TackBoatViews??={},{minijet:global.TackMinijet});
 })(globalThis);

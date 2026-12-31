@@ -7,7 +7,7 @@
    rudders and the skipper follow the simulation. */
 (function(global){
   'use strict';
-  const {soft,pipe,Ride,upright,body,clamp,mix,smooth}=global.TackCraftKit,{skin:surface,cleat,discs,seat}=global.TackBoatParts;
+  const {soft,pipe,Ride,upright,body,clamp,mix,smooth}=global.TackCraftKit,{skin:surface,hornCleat:cleat,discs,seat}=global.TackCraftKit;
   const HULL='#c7cdd2',WHITE='#f4f5f2',BOTTOM='#11161c',DECK='#eef0ec',TEAK='#9c6730',GROOVE='#3d2a1a',
     CUSHION='#e6dfc4',BLUE='#35417a',RED='#b3211f',GOLD='#c9b13a',DARK='#101417',GLASS='#141b20',CHROME='#d8dee0',STEEL='#cbd3d5',BRONZE='#b08a52',BLACK='#1a1d1f';
   // As she is drawn: a straight raked stem and one unbroken sweep of the sheer,
@@ -404,4 +404,5 @@
     return {vane:false,vaneAt:[-1.4,9.7,0],vaneSize:.01,staff:[-7.8,1.2,-2.0],flag:[.75,.5]};
   }
   global.TackSportsfisker={build,update,fittings,HELM};
+  Object.assign(global.TackBoatViews??={},{sportsfisker:global.TackSportsfisker});
 })(globalThis);

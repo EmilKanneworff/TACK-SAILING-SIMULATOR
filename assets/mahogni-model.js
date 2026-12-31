@@ -502,4 +502,5 @@
     return {vane:false,vaneAt:[1,1,0],vaneSize:.01,staff:STAFF,flag:[.50,.38]};
   }
   global.TackMahogni={build,update,fittings,HELM};
+  Object.assign(global.TackBoatViews??={},{mahogni:global.TackMahogni});
 })(globalThis);

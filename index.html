@@ -1727,15 +1727,15 @@ const SEA_COLOUR={seaDeep:[.36,.30,.33],seaSun:[.004,.014,.008],seaShoal:[.066,.
 const GRAPHICS_PROFILES={
   // Chosen by hand only. Auto stops at high.
   ultra:{waterSegments:240,waterFade:[330,620],waterOptics:[260,560],waterDetail:1.1,pixelRatio:1.6,pixelBudget:5_200_000,scale:1,
-    detailRanges:[240,700,2400],fixtureRange:320,shadows:true,reflectionSize:1024,reflectionInterval:.016,shoreFoam:true,birds:true,ambientFoam:true,rainDrops:1100},
+    detailRanges:[240,700,2400],fixtureRange:320,shadows:true,reflectionSize:1024,reflectionInterval:.016,shoreFoam:true,birds:true,ambientFoam:true,rainDrops:1100,sprayDrops:1},
   high:{waterSegments:144,waterFade:[245,460],waterOptics:[185,410],waterDetail:1,pixelRatio:1.5,pixelBudget:1_700_000,sharp:{pixelRatio:1.8,pixelBudget:2_800_000},scale:1,
-    detailRanges:[80,250,700],fixtureRange:120,shadows:true,reflectionSize:448,reflectionInterval:.050,shoreFoam:true,birds:true,ambientFoam:true,rainDrops:520},
+    detailRanges:[80,250,700],fixtureRange:120,shadows:true,reflectionSize:448,reflectionInterval:.050,shoreFoam:true,birds:true,ambientFoam:true,rainDrops:520,sprayDrops:1},
   balanced:{waterSegments:120,waterFade:[205,355],waterOptics:[135,300],waterDetail:.85,waterSharp:4,pixelRatio:1.4,pixelBudget:1_100_000,scale:.84,
-    detailRanges:[70,195,480],fixtureRange:90,shadows:false,reflectionSize:288,reflectionInterval:.092,shoreFoam:true,birds:false,ambientFoam:true,rainDrops:260},
+    detailRanges:[70,195,480],fixtureRange:90,shadows:false,reflectionSize:288,reflectionInterval:.092,shoreFoam:true,birds:false,ambientFoam:true,rainDrops:260,sprayDrops:.5},
   low:{waterSegments:96,waterFade:[140,240],waterOptics:[58,125],farRingGrowth:.026,waterDetail:.64,waterSharp:2,pixelRatio:1,pixelBudget:390_000,scale:.74,
-    landRange:2600,filmSpacing:.42,compactSails:true,detailRanges:[52,135,310],fixtureRange:64,shadows:false,reflectionSize:0,reflectionInterval:0,shoreFoam:false,birds:false,ambientFoam:false,rainDrops:95},
+    landRange:2600,filmSpacing:.42,compactSails:true,detailRanges:[52,135,310],fixtureRange:64,shadows:false,reflectionSize:0,reflectionInterval:0,shoreFoam:false,birds:false,ambientFoam:false,rainDrops:95,sprayDrops:.5},
   minimum:{waterSegments:80,waterFade:[100,170],waterOptics:[42,96],farRingGrowth:.045,waterDetail:.50,waterSharp:2,pixelRatio:1,pixelBudget:215_000,scale:.58,
-    landRange:2050,filmSpacing:.52,compactSails:true,detailRanges:[38,95,210],fixtureRange:46,shadows:false,reflectionSize:0,reflectionInterval:0,shoreFoam:false,birds:false,ambientFoam:false,rainDrops:0}
+    landRange:2050,filmSpacing:.52,compactSails:true,detailRanges:[38,95,210],fixtureRange:46,shadows:false,reflectionSize:0,reflectionInterval:0,shoreFoam:false,birds:false,ambientFoam:false,rainDrops:0,sprayDrops:.35}
 };
 // The cut of the sails that are tacked on the bow. `girth` is the width at the
 // foot, a quarter, half and three quarters up, and at the head, as a share of
@@ -1767,7 +1767,7 @@ const distanceToBounds=(bounds,x,z)=>Math.hypot(
   Math.max(bounds.min.x-x,0,x-bounds.max.x),Math.max(bounds.min.z-z,0,z-bounds.max.z));
 const inDetailRange=(distance,limit,visible)=>distance<limit+(visible?14:0);
 // Each motor craft has a model of its own.
-const motorCraft=m=>({rib:global.TackRib,jetski:global.TackJetski,mahogni:global.TackMahogni,gummi:global.TackGummi,minijet:global.TackMinijet,speedboat:global.TackSpeedboat,sportsfisker:global.TackSportsfisker,racerkat:global.TackRacerkat,wakeboard:global.TackWakeboard,windsurfer:global.TackWindsurf,faaborg3:global.TackFaaborg3})[m.id]||global.TackFerry;
+const motorCraft=m=>global.TackBoatViews?.[m.id]||global.TackFerry;
 // How far over a motorboat's deck the sea is still left out of the picture, m.
 const DRY_ABOVE_DECK=.8;
 // All drops have the same fields in the same order, so the thousands that a
@@ -3855,9 +3855,9 @@ class SailingScene {
     else{
       // These vertices use the identical sectional hull surface as buoyancy.
       // Each station has a rounded bottom, sidewalls and a closed flat transom.
-      const hullSections=[];for(let i=0;i<sections.length-1;i++){const x0=sections[i][0],x1=sections[i+1][0],n=Math.ceil((x1-x0)/.15);for(let j=0;j<n;j++){const x=x0+(x1-x0)*j/n;hullSections.push([x,this.halfBeamAt(x)]);}}hullSections.push(sections[sections.length-1]);
-      const vs=[],idx=[],ringSteps=64,rows=hullSections.length;
-      for(const [x,w] of hullSections){vs.push(x,deck,-w);for(let j=0;j<=ringSteps;j++){const z=(-1+2*j/ringSteps)*w;vs.push(x,this.bottomAt(x,z),z);}vs.push(x,deck,w);}
+      const hullSections=[];for(let i=0;i<sections.length-1;i++){const x0=sections[i][0],x1=sections[i+1][0],n=Math.ceil((x1-x0)/.2);for(let j=0;j<n;j++){const x=x0+(x1-x0)*j/n;hullSections.push([x,this.halfBeamAt(x)]);}}hullSections.push(sections[sections.length-1]);
+      const vs=[],idx=[],ringSteps=32,rows=hullSections.length;
+      for(const [x,w] of hullSections){vs.push(x,deck,-w);for(let j=0;j<=ringSteps;j++){const z=Math.sin((-1+2*j/ringSteps)*Math.PI/2)*w;vs.push(x,this.bottomAt(x,z),z);}vs.push(x,deck,w);}
       const ring=ringSteps+3;
       for(let i=0;i<rows-1;i++)for(let j=0;j<ring-1;j++){const a=i*ring+j,b=a+ring;idx.push(a,b,a+1,a+1,b,b+1);}
       for(const end of [0,rows-1]){
@@ -3874,7 +3874,7 @@ class SailingScene {
       else{shape.closePath();shape.holes.push(this.roundedPath(c.x0,c.x1,-c.halfWidth,c.halfWidth,c.radius));}
       const dg=new T.ShapeGeometry(shape,18);dg.rotateX(-Math.PI/2);this.deckMaterial=white.clone();this.deckMaterial.bumpMap=this.detailTexture(this.isFoiler?'carbon':'deck');this.deckMaterial.bumpScale=.002;this.deckMaterial.roughness=.72;const deckMesh=this.mesh(dg,this.deckMaterial,this.hull);deckMesh.position.y=deck;deckMesh.castShadow=deckMesh.receiveShadow=true;
       const edgePoints=outline.map(([x,z])=>this.V(x,deck+.008,z));if(!m.racingYacht)edgePoints.push(edgePoints[0].clone());
-      const rim=new T.TubeGeometry(new T.CatmullRomCurve3(edgePoints,false,'centripetal'),128,m.racingYacht?.012:.020,5,false);
+      const rim=new T.TubeGeometry(new T.CatmullRomCurve3(edgePoints,false,'centripetal'),80,m.racingYacht?.012:.020,5,false);
       this.mesh(rim,m.racingYacht?dark:white,this.hull).castShadow=true;
       if(!m.racingYacht){
         this.line(edgePoints.map(p=>this.V(p.x,p.y-.055,p.z*1.002)),m.color||'#608b96',this.hull,.88);
@@ -3887,7 +3887,7 @@ class SailingScene {
       const fg=new T.ShapeGeometry(floorShape);fg.rotateX(-Math.PI/2);const floor=this.mesh(fg,this.soleMaterial=this.mat(m.racingYacht?'#4b5052':'#b4c7c5',{roughness:.8}),this.hull);floor.position.y=c.floorY;floor.receiveShadow=true;
       hole.forEach((p,i)=>{wallP.push(p.x,deck,-p.y,cx+(p.x-cx)*.90,c.floorY,-p.y*.85);if(i<hole.length-1){const next=hole[i+1],openAft=m.racingYacht&&p.x<c.x0+.09&&next.x<c.x0+.09;if(!openAft){const a=i*2;wallI.push(a,a+1,a+2,a+2,a+1,a+3);}}});
       const wg=new T.BufferGeometry();wg.setAttribute('position',new T.Float32BufferAttribute(wallP,3));wg.setIndex(wallI);wg.computeVertexNormals();this.mesh(wg,this.mat('#e1e8e5',{side:T.DoubleSide}),this.hull).receiveShadow=true;
-      const coaming=(m.racingYacht?hole.filter(p=>p.x>c.x0+.09):hole).map(p=>this.V(p.x,deck+.012,-p.y));this.mesh(new T.TubeGeometry(new T.CatmullRomCurve3(coaming),72,.013,5,false),white,this.hull);
+      const coaming=(m.racingYacht?hole.filter(p=>p.x>c.x0+.09):hole).map(p=>this.V(p.x,deck+.012,-p.y));this.mesh(new T.TubeGeometry(new T.CatmullRomCurve3(coaming),48,.013,5,false),white,this.hull);
     }
     if(this.isFoiler){this.buildFoilerRig();this.fittings=global.SailingBoatDetails.attach(this);this.configureWaterMask();this.cameraReady=false;this.cameraMode=-1;return;}
     if(this.isYacht){this.buildYachtRig();this.fittings=global.SailingBoatDetails.attach(this);this.configureWaterMask();this.cameraReady=false;this.cameraMode=-1;return;}
@@ -3993,7 +3993,7 @@ class SailingScene {
     });
   }
   makeWingElement(flap){
-    const T=this.T,rows=48,cols=flap?9:18,vertices=[],uv=[],indices=[],count=(rows+1)*(cols+1),hinge=1-(this.model.wingFlapFraction??.28),lo=flap?hinge+.004:0,hi=flap?1:hinge-.004;
+    const T=this.T,rows=32,cols=flap?8:14,vertices=[],uv=[],indices=[],count=(rows+1)*(cols+1),hinge=1-(this.model.wingFlapFraction??.28),lo=flap?hinge+.004:0,hi=flap?1:hinge-.004;
     for(let side=0;side<2;side++)for(let j=0;j<=rows;j++)for(let i=0;i<=cols;i++){vertices.push(0,0,0);uv.push(lo+(hi-lo)*i/cols,j/rows);if(j<rows&&i<cols){const a=side*count+j*(cols+1)+i,b=a+cols+1;if(side)indices.push(a,b,a+1,a+1,b,b+1);else indices.push(a,a+1,b,a+1,b+1,b);}}
     for(const j of [0,rows])for(let i=0;i<cols;i++){const a=j*(cols+1)+i,b=a+count;indices.push(a,b,a+1,a+1,b,b+1);}for(const i of [0,cols])for(let j=0;j<rows;j++){const a=j*(cols+1)+i,b=a+cols+1;indices.push(a,a+count,b,b,a+count,b+count);}
     const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(vertices,3));g.setAttribute('uv',new T.Float32BufferAttribute(uv,2));g.setIndex(indices);g.userData.wing={rows,cols,lo,hi};const paint=this.mat('#e5e9e2',{map:this.catWingTexture(),roughness:.46,metalness:.025,side:T.DoubleSide});paint.onBeforeCompile=this.readableMarks(paint);const mesh=this.mesh(g,paint,this.hull);mesh.frustumCulled=false;mesh.castShadow=mesh.receiveShadow=true;return mesh;
@@ -4259,10 +4259,6 @@ class SailingScene {
     pad([[hatchX,-.26],[hatchX+.14,-.37],[hatchX+.72,-.29],[hatchX+.94,0],[hatchX+.72,.29],[hatchX+.14,.37],[hatchX,.26]],deck+.012,carbon,'racer-flush-hatch');
     this.cylinder([hatchX+.14,deck+.045,-.08],[hatchX+.14,deck+.045,.08],.015,mat.metal,this.hull);
     this.cylinder([c.x1-.40,deck+.028,-c.halfWidth*.87],[c.x1-.40,deck+.028,c.halfWidth*.87],.026,carbon,this.hull);
-    for(const x of [c.x0+.41,c.x0+1.3])for(const z of [-.50,.50]){
-      const brace=this.mesh(new T.BoxGeometry(.10,.09,.44),carbon,this.hull);
-      brace.position.set(x,c.floorY+.026,z);
-    }
     this.racerSprit=this.cylinder([bow-.43,deck+.048,0],[bow+.83,deck+.048,0],.036,carbon,this.hull);this.racerSpritHome=bow+.83;
     this.line([[bow+.80,deck+.048,0],[bow+.14,deck-.23,0]],'#546268',this.hull,.76);
     this.racerTiller=new T.Group();
@@ -4282,7 +4278,7 @@ class SailingScene {
     const keelTop=m.keelTopY??this.bottomAt(keelX,0)+.10,keelBottom=m.keelBottomY??Math.min(keelTop-.8,ballastY+.12),kshape=new T.Shape();kshape.moveTo(keelChord*.62,keelTop);kshape.lineTo(keelChord*.30,keelBottom);kshape.lineTo(-keelChord*.26,keelBottom-.04);kshape.lineTo(-keelChord*.55,keelTop);kshape.closePath();
     if(!own){
     const kg=new T.ExtrudeGeometry(kshape,{depth:.17,bevelEnabled:true,bevelSegments:2,bevelSize:.04,bevelThickness:.035,steps:1});this.keel=this.mesh(kg,this.mat('#365762',{metalness:.2,roughness:.35}),this.hull);this.keel.position.set(keelX,0,-.085);this.keel.userData.physicalDepth=keelDepth;
-    this.ballastBulb=this.mesh(new T.SphereGeometry(1,28,14),this.mat('#294c5a',{metalness:.25,roughness:.31}),this.hull);const bulbX=1.12,bulbY=.22,bulbZ=(m.ballastVolume??.265)/(4/3*Math.PI*bulbX*bulbY);this.ballastBulb.scale.set(bulbX,bulbY,bulbZ);this.ballastBulb.position.set(ballastX,ballastY,0);this.ballastBulb.castShadow=true;
+    this.ballastBulb=this.mesh(new T.SphereGeometry(1,...(m.racingYacht?[16,8]:[28,14])),this.mat('#294c5a',{metalness:.25,roughness:.31}),this.hull);const bulbX=1.12,bulbY=.22,bulbZ=(m.ballastVolume??.265)/(4/3*Math.PI*bulbX*bulbY);this.ballastBulb.scale.set(bulbX,bulbY,bulbZ);this.ballastBulb.position.set(ballastX,ballastY,0);this.ballastBulb.castShadow=true;
     }
     const rd=m.rudderDepth,rc=m.rudderChord,rs=new T.Shape();
     if(m.id==='yacht'){
@@ -4305,7 +4301,7 @@ class SailingScene {
     if(m.racingYacht)this.buildRacerDeck(bow);
     else (own||global.TackYacht).rig(this);
     if(m.racingYacht){
-      this.winches=[];for(const side of [-1,1])for(const x of m.winchX){const z=side*(c.halfWidth+.16),base=this.mesh(new T.CylinderGeometry(.14,.17,.15,16),mat.black,this.hull);base.position.set(x,deck+.11,z);this.mesh(new T.CylinderGeometry(.12,.12,.09,16),mat.metal,this.hull).position.set(x,deck+.22,z);for(let j=0;j<3;j++){const wrap=this.mesh(new T.TorusGeometry(.141,.013,5,24),this.mat('#b34d43'),this.hull);wrap.rotation.x=Math.PI/2;wrap.position.set(x,deck+.08+j*.025,z);}this.winches.push({x,z});}
+      this.winches=[];for(const side of [-1,1])for(const x of m.winchX){const z=side*(c.halfWidth+.16),base=this.mesh(new T.CylinderGeometry(.14,.17,.15,16),mat.black,this.hull);base.position.set(x,deck+.11,z);this.mesh(new T.CylinderGeometry(.12,.12,.09,16),mat.metal,this.hull).position.set(x,deck+.22,z);for(let j=0;j<3;j++){const wrap=this.mesh(new T.TorusGeometry(.141,.013,3,18),this.mat('#b34d43'),this.hull);wrap.rotation.x=Math.PI/2;wrap.position.set(x,deck+.08+j*.025,z);}this.winches.push({x,z});}
       this.mast=[];for(let i=0;i<16;i++){const a=deck+(this.rig.mastTop-deck)*i/16,b=deck+(this.rig.mastTop-deck)*(i+1)/16;const part=this.cylinder([this.mastX,a,0],[this.mastX,b,0],.10*(1-i/35),m.racingYacht?dark:mat.metal,this.hull);part.castShadow=true;this.mast.push(part);}
     }
     this.boomPivot=new T.Group();this.boomPivot.position.set(this.mastX,this.rig.boomY,0);this.hull.add(this.boomPivot);this.boom=this.cylinder([.015,0,0],[-this.rig.boomLength,0,0],.075,dark,this.boomPivot);this.boom.castShadow=true;
@@ -4883,7 +4879,7 @@ class SailingScene {
     position.needsUpdate=true;global.SailingGraphics.smoothNormals(mesh.geometry);
   }
   foilWingGeometry(span,chord,flap=false,spanPart=0){
-    const T=this.T,vertices=[],indices=[],ns=spanPart?12:24,nc=flap?5:12,layer=(ns+1)*(nc+1);
+    const T=this.T,vertices=[],indices=[],ns=spanPart?8:16,nc=flap?4:8,layer=(ns+1)*(nc+1);
     for(const side of [-1,1])for(let j=0;j<=ns;j++)for(let i=0;i<=nc;i++){
       const z=spanPart<0?(j/ns-1)*span*.5:spanPart>0?j/ns*span*.5:(j/ns-.5)*span,t=Math.abs(z)/(span*.5),c=chord*(1-.34*t*t),sweep=-.15*chord*t*t,u=i/nc,hinge=-.19*chord,leading=sweep+c*.5,trailing=sweep-c*.5;
       const x=flap?(trailing-hinge)*u:leading+(hinge-leading)*u,thick=side*chord*.055*(1-.45*t*t)*Math.sin(Math.PI*u),anhedral=global.FoilingPhysics.foilWingDrop(span,t);
@@ -4940,7 +4936,7 @@ class SailingScene {
   posePerson(person,body){
     if(person.build)body=global.TackCharacterView.fit(person,body);
     const v=point=>this.V(point.x,point.y,point.z);
-    const geometry=global.SailingGraphics.crewGeometry(this.T),detailed=this.crewDetail!==false&&!this.model.plainCrew;
+    const geometry=person.shapes||global.SailingGraphics.crewGeometry(this.T),detailed=this.crewDetail!==false&&!this.model.plainCrew;
     const hip=v(body.pelvis),chest=v(body.chest),head=v(body.head),up=head.clone().sub(chest).normalize();
     // The imported mesh includes the upper neck. Seat it closer to the vest collar.
     head.addScaledVector(up,-.065);
@@ -5548,7 +5544,7 @@ class SailingScene {
       p.size=.014+grain*grain*(.058+.039*energy);p.alpha=.31+.44*scatter;
       this.flight(p,0);
       p.landing=energy>.66&&i===count-1?{dirX:hit.dirX,dirY:hit.dirY,driftX:hit.driftX,driftY:hit.driftY}:null;
-      this.spray.push(p);
+      this.addDrop(p);
     }
   }
   // Repeatable noise. Numbers taken from one golden-ratio row fall in lines.
@@ -5573,7 +5569,7 @@ class SailingScene {
       p.ax=wind.vx*(mist?.34:.1);p.ay=wind.vy*(mist?.34:.1);p.t=s.time-lag;
       p.size=mist?(.10+.20*a)*Math.sqrt(scale)*cloud:.012+.030*a*a*scale;p.alpha=mist?.30+.34*drive:.60+.35*c;p.landing=null;
       this.flight(p,mist?2.2+1.6*c:0,wind);
-      this.spray.push(p);
+      this.addDrop(p);
     }
   }
   // How a drop flies. fall is the steady speed at which the air lets it sink,
@@ -5584,6 +5580,19 @@ class SailingScene {
   newDrop(){
     const p=this.sprayPool.pop()||new SprayDrop();
     this.grain=((this.grain||0)+.61803399)%1;p.seed=this.grain*7;p.grow=.014;return p;
+  }
+  // The lower graphics levels keep only a share of the drops, spread evenly, and
+  // draw each one a little larger and denser. A drop that leaves foam where it
+  // lands is always kept, so the foam on the water is the same on every level.
+  sprayShare(){return this.graphicsProfile?.sprayDrops??1;}
+  addDrop(p){
+    const share=this.sprayShare();
+    if(share<1&&!p.landing){
+      this.dropDue=(this.dropDue||0)+share;
+      if(this.dropDue<1){this.sprayPool.push(p);return;}
+      this.dropDue--;
+    }
+    this.spray.push(p);
   }
   flight(p,fall,wind,life=0){p.fall=fall;p.life=life;p.wx=(wind?.vx||0)*.6;p.wy=(wind?.vy||0)*.6;}
   // A strut that cuts the surface throws up a sheet at its nose and leaves a
@@ -5629,7 +5638,7 @@ class SailingScene {
       if(kind<.2){p.size=.014+.035*b*b;p.grow=.01;p.alpha=.7;this.flight(p,9,wind);}
       else if(kind<.62){p.size=.20+.28*b;p.grow=.8+.08*jet;p.alpha=.36+.44*power;this.flight(p,4.5+2*c,wind,1.3);}
       else{p.size=.45+.40*b;p.grow=1.3+.14*jet;p.alpha=.20+.30*power;this.flight(p,1.8+1.4*c,wind,2.4);}
-      this.spray.push(p);
+      this.addDrop(p);
     }
   }
   // A lee rail that digs in throws a sheet of water along its whole length,
@@ -5685,7 +5694,7 @@ class SailingScene {
       const f=this.sprayTurn,v=((f*5.31)%1)**2*(1-f)*.8;
       const at=this.P.bodyPoint(s,{x:m.mastX-Math.cos(s.boom)*foot*f,y:m.boomY+luff*v,z:Math.sin(s.boom)*foot*f}),p=this.newDrop();
       Object.assign(p,{x:at.x,y:at.y,h:at.z,vx:s.vx,vy:s.vy,vh:-.2,ax:(s.wind?.vx||0)*.1,ay:(s.wind?.vy||0)*.1,t:time,size:.016+.03*((f*9.7)%1),alpha:.7,landing:null,fall:0,life:0});
-      this.spray.push(p);
+      this.addDrop(p);
     }
   }
   updateEffects(s,env,dt,reset){
@@ -5800,7 +5809,8 @@ class SailingScene {
     // Off a dinghy the drops are fine: at full size they read as white balls.
     const bead=this.fineSpray?.5:1;
     const g=this.foamPoints.geometry,pp=g.attributes.position.array,op=g.attributes.opacity.array,ss=g.attributes.size.array,sd=g.attributes.seed.array;
-    const lifetime=1.15,budget=this.quality==='low'?300:g.attributes.position.count;
+    const share=this.sprayShare(),swell=1+.25*(1/share-1),dense=1+.15*(1/share-1);
+    const lifetime=1.15,budget=this.quality==='low'?Math.round(300*share):g.attributes.position.count;
     let visible=0;
     const first=Math.max(0,this.spray.length-budget);
     let heightAt,near=0;
@@ -5856,7 +5866,7 @@ class SailingScene {
       }
       pp[visible*3]=x;pp[visible*3+1]=z;pp[visible*3+2]=-y;
       if(Math.abs(x-eye.x)<reach&&Math.abs(y+eye.z)<reach&&Math.abs(z-eye.y)<reach)near++;
-      const left=Math.max(0,1-age/life),size=(p.size+age*p.grow)*bead;let clear=1;
+      const left=Math.max(0,1-age/life),size=(p.size+age*p.grow)*bead*swell;let clear=1;
       for(const q of hulls){
         const dx=x-q.x,dy=y-q.y;
         if(age<q.after||dx*dx+dy*dy>q.reach)continue;
@@ -5865,11 +5875,11 @@ class SailingScene {
         if(half>0)for(const off of q.model.hullOffsets||[0])clear=Math.min(clear,this.T.MathUtils.smoothstep(Math.abs(side-off)-half,0,.5*size+.25));
       }
       if(!(clear>.02)){this.sprayPool.push(p);continue;}
-      op[visible]=p.alpha*left*Math.sqrt(left)*(1.04-.04*left)*(bead<1?.75:1)*clear;
+      op[visible]=p.alpha*left*Math.sqrt(left)*(1.04-.04*left)*(bead<1?.75:1)*clear*dense;
       ss[visible]=size;sd[visible]=p.seed;
       this.spray[visible++]=p;
     }
-    this.spray.length=visible;this.sprayNear=near;
+    this.spray.length=visible;this.sprayNear=near/share;
     g.setDrawRange(0,visible);
     if(visible)for(const a of [g.attributes.position,g.attributes.opacity,g.attributes.size,g.attributes.seed]){
       a.clearUpdateRanges();a.addUpdateRange(0,visible*a.itemSize);a.needsUpdate=true;
@@ -5980,7 +5990,7 @@ class SailingScene {
       q.alpha=puff?.16+.62*p.strength:.55+.35*b;q.landing=null;this.flight(q,puff?p.fall||3.2+2*c:0,s.wind,p.life);
       // The hardest jets also leave a fine mist that hangs and drifts to leeward.
       if(puff&&reach>2.4&&a<.3*fine){q.vh*=planing?1:1.25;q.size*=planing?1.2:1.6;q.grow*=planing?1.5:2.6;q.alpha*=.42;this.flight(q,planing?2.6+1.2*c:1.3+1.2*c,s.wind,planing?1.2:1.9);}
-      this.spray.push(q);
+      this.addDrop(q);
     }
   }
   updateContactFoam(s,env,fx){

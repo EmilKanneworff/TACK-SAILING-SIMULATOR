@@ -183,7 +183,7 @@
   // Fixed gear, merged into the shared painted and metal fittings.
   function fittings(kit,metal,scene){
     const T=scene.T,m=scene.model,B=global.SailingBoats,D=m.deckY,c=m.cockpit,bow=m.hullSections.at(-1)[0],aft=m.hullSections[0][0];
-    const {pipe,plank,loft}=global.TackCraftKit,{discs}=global.TackBoatParts,{winch,eye}=global.TackRigParts;
+    const {pipe,plank,loft}=global.TackCraftKit,{discs,sheetWinch:winch,eye}=global.TackCraftKit;
     const xs=stations(m),rim=x=>Math.max(.01,B.halfBeamAt(m,x)),level=x=>B.deckAt(m,x,rim(x));
     for(const side of [-1,1]){
       // Low varnished toe rail, rounded over, and the gold cove line under it.
@@ -260,4 +260,5 @@
   }
 
   global.TackTolvMeter={hull,rudder,rig,sails,fittings,update};
+  Object.assign(global.TackBoatViews??={},{'12metre':global.TackTolvMeter});
 })(globalThis);
