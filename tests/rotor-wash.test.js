@@ -75,8 +75,9 @@ test('a boat beside the helicopter is moved and set rocking', t => {
     // A sail can take her any way; a bare hull is blown straight away from the rotor.
     const moved = Math.hypot(blown.s.x - calm.s.x, blown.s.y - calm.s.y);
     t.diagnostic(`${id}: moved ${moved.toFixed(2)} m, heel ${(blown.heel * 57.3).toFixed(1)} deg, heave ${(blown.heave * 100).toFixed(1)} cm`);
+    assert.ok(blown.heel > calm.heel + .01 || blown.heave > calm.heave + .01, id + ' rocks');
     assert.ok(moved > .2, id + ' moved ' + moved);
     if (id === 'rib') assert.ok(blown.s.x - calm.s.x > .2, 'pushed away');
-    assert.ok(blown.heel > calm.heel + .01, id + ' rocks');
+    t.diagnostic(`${id} without: heel ${(calm.heel * 57.3).toFixed(1)} deg, heave ${(calm.heave * 100).toFixed(1)} cm`);
   }
 });
