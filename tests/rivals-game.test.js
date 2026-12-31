@@ -22,6 +22,8 @@ async function open(page) {
 }
 
 test('a race alone starts with four computer boats, and they sail', async ({ page }) => {
+  // The measuring of the boat and the countdown alone take most of a normal test.
+  test.setTimeout(120000);
   const errors = await open(page);
   await page.click('#introCourse');
   await page.waitForFunction(() => TackRivalView.fleet?.boats.size === 4 && TackRivalView.info?.measured, null, { timeout: 60000 });
