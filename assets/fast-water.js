@@ -183,12 +183,15 @@
       // Metres a second upwards: 5 carries the top of the tail some 1.2 m high.
       return {up,power,vh:.5+.04*V+5*up*smooth(6,16,V),strength:power*(.25+.75*up)};
     }
-    // Far past 60 knots a big engine throws a tail many times longer and higher,
-    // and leaves a longer white trail. 1 for everything slower or smaller.
+    // Far past 60 knots a big engine throws a tail many times longer and leaves
+    // a longer white trail. 1 for everything slower or smaller.
     grow(V){this.kW??=global.TackExhaust?.power(this.scene.model)||0;return 1+1.8*smooth(34,50,V)*smooth(150,370,this.kW);}
     // Length and height of the tail in metres. One motor throws less than two.
+    // The water leaves the propeller upwards at much the same speed however fast
+    // she goes, so it climbs no higher: the boat only runs away from it, and the
+    // tail grows long. Its height grows as the root of that, for the mist.
     tailSize(V,up,strength,engines){const size=.72+.28*clamp(engines-1,0,1),grow=this.grow(V);
-      return {length:(4+13*up)*size*grow,height:(.3+2.25*up*smooth(6,16,V))*(.5+.5*strength)*size*grow,spread:Math.sqrt(grow)};}
+      return {length:(4+13*up)*size*grow,height:(.3+2.25*up*smooth(6,16,V))*(.5+.5*strength)*size*Math.sqrt(grow),spread:Math.sqrt(grow)};}
     // Which motors share an arch. Close together their water meets in one tail;
     // further apart than one tail is broad, each throws its own.
     arches(list){
