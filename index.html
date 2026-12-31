@@ -7346,7 +7346,8 @@ function drawStartLocationMarker(map){
   else{ctx.moveTo(x-3,y-3);ctx.lineTo(x+3,y+3);ctx.moveTo(x-3,y+3);ctx.lineTo(x+3,y-3);ctx.stroke();}
   ctx.restore();
 }
-function reset(which=mode,preparedCourse){
+// `at` is where a boat lies that is taken over as she is (assets/walk.js).
+function reset(which=mode,preparedCourse,at){
   cancelRecoveryWatchdog();lastNetworkCorrection=null;networkView.x=networkView.y=networkView.theta=0;spinCommand=false;crewRequest=null;resetRigControls();recoveryNotice=null;focusPaused=false;resumeRecoveryOnFocus=false;toggleTelemetry(false);
   
   speedReadout=null;
@@ -7354,7 +7355,7 @@ function reset(which=mode,preparedCourse){
   if(!fleet?.inWorld)delete env.courseScaleBoatId;
   if(!fleet?.inWorld)env.crewPose=2;
   mode=which;coursePauseAt=null;course=mode==='course'?preparedCourse||selectedCourse():new SailingCourse(env);
-  const ordinaryFree=mode==='free'&&!fleet?.inWorld&&!waveTrial&&!windTrial;
+  const ordinaryFree=mode==='free'&&!fleet?.inWorld&&!waveTrial&&!windTrial&&!at;
   const requestedStart=ordinaryFree?startChoice():null;
   const quay=ordinaryFree&&ferryChosen()?ferryQuay(requestedStart):null;
   const chosenSpawn=requestedStart&&!quay?freeSailingSpawn(true,requestedStart):null;
@@ -7369,7 +7370,7 @@ function reset(which=mode,preparedCourse){
     const {x,y}=R.safeLocation(spawn,B.get(env.boatId),spawn.theta);
     Object.assign(spawn,{x,y});
   }
-  let initial=spawn?{vx:0,vy:0,...spawn}:{};
+  let initial=at?{x:at.x,y:at.y,theta:at.theta,vx:0,vy:0}:spawn?{vx:0,vy:0,...spawn}:{};
   if(spawn&&mode==='course'&&!fleet?.inWorld){
     const model=B.get(env.boatId);
     const wind=P.windAt(initial.x,initial.y,0,{...env,gusts:0});
@@ -7383,7 +7384,7 @@ function reset(which=mode,preparedCourse){
   if(ordinaryFree)launch?.begin(state,env.difficulty);
   // Her start sheet is the one on her card. Without one, a keelboat (ballast, no
   // engine) starts 45 % home, so the first tack comes through, and the rest as before.
-  const rig=P.configFor(state),startSheet=SailingBoatCards.CARDS[state.boatId]?.startSheet??(rig.ballastMass&&!rig.propulsion?.45:null);
+  const rig=P.configFor(state),startSheet=at?0:SailingBoatCards.CARDS[state.boatId]?.startSheet??(rig.ballastMass&&!rig.propulsion?.45:null);
   if(mode==='free'&&!waveTrial&&!windTrial&&!state.tow&&startSheet!=null){
     state.sheet=P.sheetFromTrim(startSheet,state);
     state.boom=Math.sign(state.boom)*Math.min(Math.abs(state.boom),P.boomLimit(state.sheet,state));
@@ -9426,6 +9427,7 @@ try{
     keys:()=>!gamePanels.some(id=>!$(id).hidden)&&!document.activeElement?.matches?.('input, select, textarea, [contenteditable=true]'),
     // Where E at the helm already goes to the car, it still does.
     free:()=>!paused&&!modalPaused&&!(launch.near&&globalThis.SailingTow.offer(state)),
+    take:boat=>{env.boatId=boat.id;env.crewPose=2;reset('free',null,boat);},
     leave:()=>{clearInput();bridge.now.neutral?.();gear.escape();globalThis.TackKeyGroups?.now?.close();globalThis.TackDialMenu?.close();}});
   // The pickup's bar, and the cards of the gear, stand at the bottom too.
   standsAtBottom(launch.box);standsAtBottom($('gearFold'));
